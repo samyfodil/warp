@@ -222,6 +222,11 @@ func (m *realm) class(name string, length int, construct func(call js.FunctionCa
 	return webidl.NewLentClass(m.r, name, length, construct)
 }
 
+// rawClass is class with a raw constructor, for the interfaces a server constructs per request.
+func (m *realm) rawClass(name string, length int, construct func(c js.RawCall) (any, error)) (*webidl.Class, error) {
+	return webidl.NewRawClass(m.r, name, length, construct)
+}
+
 // bind is fn(id) with state ahead of its arguments.
 func (m *realm) bind(id fnID, length int, state ...js.Value) (js.Value, error) {
 	return m.r.Bind(m.fn(id), length, state...)
@@ -424,6 +429,9 @@ func (m *realm) val(x any) js.Value {
 // ── promises ────────────────────────────────────────────────────────────────────────────────────
 
 func (m *realm) newPromise() (js.Value, error) { return m.r.NewPendingPromise() }
+
+// rawOf is a raw function's result v.
+func rawOf(v js.Value, err error) (js.Raw, error) { return v.Raw(), err }
 
 func (m *realm) resolved(v js.Value) (js.Value, error) {
 	p, err := m.r.NewPendingPromise()
@@ -695,62 +703,61 @@ func (m *realm) qReset(o js.Value) error {
 		slotVal{sQCount, m.r.Number(0)}, slotVal{sQTotal, m.r.Number(0)})
 }
 
-func (m *realm) qLen(o js.Value) int { return int(m.fnum(o, fQCount) - m.fnum(o, fQHead)) }
+func (v view) qLen() int { return int(v.num(fQCount) - v.num(fQHead)) }
 
-func (m *realm) qTotal(o js.Value) float64 { return m.fnum(o, fQTotal) }
+func (v view) qTotal() float64 { return v.num(fQTotal) }
 
-// qEnqueue is EnqueueValueWithSize.
-func (m *realm) qEnqueue(o js.Value, v js.Value, size float64) error {
+// qEnqueue is EnqueueValueWithSize. The arrays keep the length they grew to (dequeuing clears what
+// it takes): a value is stored at the count, which past the end appends it.
+func (v view) qEnqueue(x js.Value, size float64) error {
+	m := v.m
 	if math.IsNaN(size) || size < 0 || math.IsInf(size, 1) {
 		return m.r.Throw(m.coded("RangeError", "ERR_INVALID_ARG_VALUE", "The argument 'size' is invalid."))
 	}
-	// The arrays' lengths are the count (dequeuing to empty resets both), so a value is pushed.
-	count := m.fnum(o, fQCount)
-	q := field(o, fQueue)
+	count := v.num(fQCount)
+	q := v.get(fQueue)
 	if q.IsUndefined() {
 		var err error
 		if q, err = m.r.NewArray(); err != nil {
 			return err
 		}
-		if err := setField(o, fQueue, q); err != nil {
+		if err := v.set(fQueue, q); err != nil {
 			return err
 		}
 	}
-	if err := q.Push(v); err != nil {
+	if err := q.SetIndex(int64(count), x); err != nil {
 		return err
 	}
-	sizes := field(o, fQSizes)
+	sizes := v.get(fQSizes)
 	if size != 1 && sizes.IsUndefined() {
 		var err error
 		if sizes, err = m.r.NewArray(); err != nil {
 			return err
 		}
 		for i := 0; i < int(count); i++ {
-			if err := sizes.Push(m.r.Number(1)); err != nil {
+			if err := sizes.SetIndex(int64(i), m.r.Number(1)); err != nil {
 				return err
 			}
 		}
-		if err := setField(o, fQSizes, sizes); err != nil {
+		if err := v.set(fQSizes, sizes); err != nil {
 			return err
 		}
 	}
 	if !sizes.IsUndefined() {
-		if err := sizes.Push(m.r.Number(size)); err != nil {
+		if err := sizes.SetIndex(int64(count), m.r.Number(size)); err != nil {
 			return err
 		}
 	}
-	if err := m.setFNum(o, fQCount, count+1); err != nil {
-		return err
-	}
-	return m.setFNum(o, fQTotal, m.fnum(o, fQTotal)+size)
+	v.setNum(fQCount, count+1)
+	v.setNum(fQTotal, v.num(fQTotal)+size)
+	return nil
 }
 
 // qDequeue is DequeueValue.
-func (m *realm) qDequeue(o js.Value) (js.Value, error) {
-	a := field(o, fQueue)
-	head, count := m.fnum(o, fQHead), m.fnum(o, fQCount)
-	k := m.r.Number(head)
-	v, err := a.GetKey(k)
+func (v view) qDequeue() (js.Value, error) {
+	a := v.get(fQueue)
+	head, count := v.num(fQHead), v.num(fQCount)
+	x, err := a.GetIndex(int64(head))
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -758,9 +765,8 @@ func (m *realm) qDequeue(o js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	size := 1.0
-	sizes := field(o, fQSizes)
-	if !sizes.IsUndefined() {
-		s, err := sizes.GetKey(k)
+	if sizes := v.get(fQSizes); !sizes.IsUndefined() {
+		s, err := sizes.GetIndex(int64(head))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -768,35 +774,17 @@ func (m *realm) qDequeue(o js.Value) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	total := m.fnum(o, fQTotal) - size
-	if total < 0 {
-		total = 0
+	v.setNum(fQTotal, max(v.num(fQTotal)-size, 0))
+	if head++; head == count {
+		head = 0
+		v.setNum(fQCount, 0)
 	}
-	if err := m.setFNum(o, fQTotal, total); err != nil {
-		return js.Value{}, err
-	}
-	head++
-	if head == count {
-		head, count = 0, 0
-		if err := a.Set("length", 0); err != nil {
-			return js.Value{}, err
-		}
-		if !sizes.IsUndefined() {
-			if err := sizes.Set("length", 0); err != nil {
-				return js.Value{}, err
-			}
-		}
-		if err := m.setFNum(o, fQCount, 0); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return v, m.setFNum(o, fQHead, head)
+	v.setNum(fQHead, head)
+	return x, nil
 }
 
 // qPeek is PeekQueueValue.
-func (m *realm) qPeek(o js.Value) (js.Value, error) {
-	return field(o, fQueue).GetKey(m.r.Number(m.fnum(o, fQHead)))
-}
+func (v view) qPeek() (js.Value, error) { return v.get(fQueue).GetIndex(int64(v.num(fQHead))) }
 
 // ── strategies ──────────────────────────────────────────────────────────────────────────────────
 

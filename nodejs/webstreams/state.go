@@ -55,13 +55,31 @@ const (
 	tsBackpressureSet = 2
 )
 
-// view is an object's flags, in its fFlags field.
+// view is an object's internal fields, found once for the steps that read and write several of
+// them, and its flags, in the fFlags field.
 type view struct {
 	m *realm
 	o js.Value
+	f js.Fields
 }
 
-func (v view) flags() int { return int(v.m.fnum(v.o, fFlags)) }
+func (m *realm) view(o js.Value) view { return view{m, o, o.Fields()} }
+
+func (v view) flags() int { return int(v.num(fFlags)) }
+
+func (v view) setFlags(f int) { v.f.SetNumber(fFlags, float64(f)) }
+
+// num is the number in field i, 0 for a field not set.
+func (v view) num(i int) float64 {
+	if x, ok := v.f.Number(i); ok && x == x {
+		return x
+	}
+	return 0
+}
+
+func (v view) get(i int) js.Value          { return v.f.Get(i) }
+func (v view) set(i int, x js.Value) error { return v.f.Set(i, x) }
+func (v view) setNum(i int, x float64)     { v.f.SetNumber(i, x) }
 
 // setFlags stores the flags of an object that has its fields: that allocates nothing and fails only
 // on a Runtime already faulted, which its next call reports.
@@ -88,17 +106,17 @@ func (v view) setBit(b int, on bool) {
 	} else {
 		f &^= b
 	}
-	v.m.setFlags(v.o, f)
+	v.setFlags(f)
 }
 
 func (v view) state() int { return v.flags() & stateMask }
 
-func (v view) setState(s int) { v.m.setFlags(v.o, v.flags()&^stateMask|s) }
+func (v view) setState(s int) { v.setFlags(v.flags()&^stateMask | s) }
 
 // rsView is a ReadableStream's slots.
 type rsView struct{ view }
 
-func (m *realm) rs(o js.Value) rsView { return rsView{view{m, o}} }
+func (m *realm) rs(o js.Value) rsView { return rsView{m.view(o)} }
 
 func (s rsView) disturbed() bool                  { return s.bit(rsDisturbed) }
 func (s rsView) setDisturbed()                    { s.setBit(rsDisturbed, true) }
@@ -124,16 +142,16 @@ func (c pullFlags) setPulling(on bool)   { c.setBit(dcPulling, on) }
 // dcView is a ReadableStreamDefaultController's slots.
 type dcView struct{ pullFlags }
 
-func (m *realm) dc(o js.Value) dcView { return dcView{pullFlags{view{m, o}}} }
+func (m *realm) dc(o js.Value) dcView { return dcView{pullFlags{m.view(o)}} }
 
-func (c dcView) hwm() float64 { return c.m.fnum(c.o, fHWM) }
+func (c dcView) hwm() float64 { return c.num(fHWM) }
 
 // bcView is a ReadableByteStreamController's slots.
 type bcView struct{ pullFlags }
 
-func (m *realm) bc(o js.Value) bcView { return bcView{pullFlags{view{m, o}}} }
+func (m *realm) bc(o js.Value) bcView { return bcView{pullFlags{m.view(o)}} }
 
-func (c bcView) hwm() float64      { return c.m.fnum(c.o, fHWM) }
+func (c bcView) hwm() float64      { return c.num(fHWM) }
 func (c bcView) autoAllocate() int { return int(c.m.num(c.o, sAuto)) }
 func (c bcView) total() int        { return int(c.m.num(c.o, sBTotal)) }
 func (c bcView) setTotal(n int) error {
@@ -143,7 +161,7 @@ func (c bcView) setTotal(n int) error {
 // wsView is a WritableStream's slots.
 type wsView struct{ view }
 
-func (m *realm) ws(o js.Value) wsView { return wsView{view{m, o}} }
+func (m *realm) ws(o js.Value) wsView { return wsView{m.view(o)} }
 
 func (w wsView) backpressure() bool                 { return w.bit(wsBackpressure) }
 func (w wsView) setBackpressure(on bool)            { w.setBit(wsBackpressure, on) }
@@ -156,16 +174,16 @@ func (m *realm) isWritableStream(v js.Value) bool   { return v.HasPrivate(sWSFla
 // wcView is a WritableStreamDefaultController's slots.
 type wcView struct{ view }
 
-func (m *realm) wc(o js.Value) wcView { return wcView{view{m, o}} }
+func (m *realm) wc(o js.Value) wcView { return wcView{m.view(o)} }
 
-func (c wcView) hwm() float64  { return c.m.fnum(c.o, fHWM) }
+func (c wcView) hwm() float64  { return c.num(fHWM) }
 func (c wcView) started() bool { return c.bit(wcStarted) }
 func (c wcView) setStarted()   { c.setBit(wcStarted, true) }
 
 // tsView is a TransformStream's slots.
 type tsView struct{ view }
 
-func (m *realm) ts(o js.Value) tsView { return tsView{view{m, o}} }
+func (m *realm) ts(o js.Value) tsView { return tsView{m.view(o)} }
 
 func (t tsView) backpressure() bool      { return t.bit(tsBackpressure) }
 func (t tsView) setBackpressure(on bool) { t.setBit(tsBackpressure, on) }
@@ -216,12 +234,12 @@ func (m *realm) newState(flags int) (js.Value, error) {
 	return o, m.brand(o, sStFlags, flags, fWriter+1)
 }
 
-func (m *realm) st(o js.Value) stView   { return stView{view{m, o}} }
-func (m *realm) iter(o js.Value) stView { return stView{view{m, o}} }
+func (m *realm) st(o js.Value) stView   { return stView{m.view(o)} }
+func (m *realm) iter(o js.Value) stView { return stView{m.view(o)} }
 
 func (s stView) action() int { return s.flags() >> stActionShift }
 func (s stView) setAction(a int) {
-	s.m.setFlags(s.o, s.flags()&(1<<stActionShift-1)|a<<stActionShift)
+	s.setFlags(s.flags()&(1<<stActionShift-1) | a<<stActionShift)
 }
 func (s stView) bytes() bool                    { return s.bit(stBytes) }
 func (s stView) setBytes(on bool)               { s.setBit(stBytes, on) }

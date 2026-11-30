@@ -49,9 +49,9 @@ func (m *realm) initReadableStream(obj js.Value) error {
 }
 
 // constructReadable is new ReadableStream(underlyingSource, strategy).
-func (m *realm) constructReadable(call js.FunctionCall) (any, error) {
+func (m *realm) constructReadable(c js.RawCall) (any, error) {
 	r := m.r
-	source, strategy := call.Argument(0), call.Argument(1)
+	source, strategy := c.Lend(c.Arg(0)), c.Lend(c.Arg(1))
 	if source.IsUndefined() {
 		source = js.Value{}
 	} else if !source.IsObject() {
@@ -74,7 +74,7 @@ func (m *realm) constructReadable(call js.FunctionCall) (any, error) {
 			return nil, err
 		}
 	}
-	obj := call.This
+	obj := c.Lend(c.This())
 	if err := m.initReadableStream(obj); err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (m *realm) cancelStream(stream js.Value, reason js.Value) (js.Value, error)
 func (m *realm) closeStream(stream js.Value) error {
 	s := m.rs(stream)
 	s.setState(stateClosed)
-	reader := field(stream, fReader)
+	reader := s.get(fReader)
 	if reader.IsUndefined() {
 		return nil
 	}
@@ -238,31 +238,37 @@ func (m *realm) takeRequests(reader js.Value) (js.Value, int, error) {
 
 // addRequest appends req to the reader's requests, whose array the first one makes.
 func (m *realm) addRequest(stream, req js.Value) error {
-	reader := field(stream, fReader)
-	reqs := field(reader, fRequests)
+	reader := m.view(field(stream, fReader))
+	reqs := reader.get(fRequests)
 	if reqs.IsUndefined() {
 		var err error
 		if reqs, err = m.r.NewArray(); err != nil {
 			return err
 		}
-		if err := setField(reader, fRequests, reqs); err != nil {
+		if err := reader.set(fRequests, reqs); err != nil {
 			return err
 		}
 	}
 	if err := m.push(reqs, req); err != nil {
 		return err
 	}
-	return m.setFNum(reader, fReqCount, float64(m.pendingReads(reader)+1))
+	reader.setNum(fReqCount, reader.num(fReqCount)+1)
+	return nil
 }
 
-// shiftRequest removes and returns the reader's first request.
+// shiftRequest removes and returns the first request of the stream's reader.
 func (m *realm) shiftRequest(stream js.Value) (js.Value, error) {
-	reader := field(stream, fReader)
-	req, err := m.shift(field(reader, fRequests))
+	return m.shiftFrom(m.view(field(stream, fReader)))
+}
+
+// shiftFrom removes and returns the reader's first request.
+func (m *realm) shiftFrom(reader view) (js.Value, error) {
+	req, err := m.shift(reader.get(fRequests))
 	if err != nil {
 		return js.Value{}, err
 	}
-	return req, m.setFNum(reader, fReqCount, float64(m.pendingReads(reader)-1))
+	reader.setNum(fReqCount, reader.num(fReqCount)-1)
+	return req, nil
 }
 
 // pendingReads is how many requests the reader holds.
@@ -270,7 +276,12 @@ func (m *realm) pendingReads(reader js.Value) int { return int(m.fnum(reader, fR
 
 // fulfillRequest is ReadableStreamFulfillReadRequest (and FulfillReadIntoRequest).
 func (m *realm) fulfillRequest(stream, chunk js.Value, done bool) error {
-	req, err := m.shiftRequest(stream)
+	return m.fulfill(m.view(field(stream, fReader)), chunk, done)
+}
+
+// fulfill is ReadableStreamFulfillReadRequest on the stream's reader.
+func (m *realm) fulfill(reader view, chunk js.Value, done bool) error {
+	req, err := m.shiftFrom(reader)
 	if err != nil {
 		return err
 	}
@@ -376,7 +387,7 @@ func (m *realm) readerInit(reader, stream js.Value) error {
 // reaction), no one can see what it is rejected with, so the error is made when it is first asked
 // for, by closedPromise.
 func (m *realm) releaseClosed(reader js.Value, readable bool) error {
-	f := view{m, reader}
+	f := m.view(reader)
 	if !f.bit(readerFlagClosedUsed) {
 		f.setBit(readerFlagReleasedReadable, readable)
 		f.setBit(readerFlagReleasedOther, !readable)
@@ -400,7 +411,7 @@ func (m *realm) rejectClosed(reader js.Value, readable bool) error {
 // closedPromise is the reader's closed promise as its user or a reaction gets it: the rejection a
 // release left to make is made now.
 func (m *realm) closedPromise(reader js.Value) (js.Value, error) {
-	f := view{m, reader}
+	f := m.view(reader)
 	if f.bit(readerFlagReleasedReadable) || f.bit(readerFlagReleasedOther) {
 		readable := f.bit(readerFlagReleasedReadable)
 		f.setBit(readerFlagReleasedReadable, false)
@@ -453,19 +464,23 @@ func (m *realm) readerRelease(reader js.Value) error {
 
 // readerRead is ReadableStreamDefaultReaderRead.
 func (m *realm) readerRead(reader, req js.Value) error {
-	stream := field(reader, fStream)
+	return m.readStream(field(reader, fStream), req)
+}
+
+// readStream is ReadableStreamDefaultReaderRead (and the read of a BYOB reader's) on the reader's
+// stream.
+func (m *realm) readStream(stream, req js.Value) error {
 	s := m.rs(stream)
-	s.setDisturbed()
-	switch s.state() {
+	f := s.flags()
+	s.setFlags(f | rsDisturbed)
+	switch f & stateMask {
 	case stateClosed:
-		err := m.runRequest(req, reqClose, js.Value{})
-		return err
+		return m.runRequest(req, reqClose, js.Value{})
 	case stateErrored:
-		err := m.runRequest(req, reqError, slot(stream, sStoredError))
-		return err
+		return m.runRequest(req, reqError, slot(stream, sStoredError))
 	}
-	controller := field(stream, fController)
-	if s.bytes() {
+	controller := s.get(fController)
+	if f&rsBytes != 0 {
 		return m.bytePullSteps(controller, req)
 	}
 	return m.defaultPullSteps(controller, req)
@@ -577,53 +592,65 @@ func (m *realm) setupDefaultController(stream, controller js.Value, start func()
 	return m.react(res, fnDefaultStarted, fnDefaultStartFailed, controller)
 }
 
+// controlled is the controller's view and its stream's, and whether CanCloseOrEnqueue holds.
+func (m *realm) controlled(controller js.Value) (dcView, rsView, bool) {
+	c := m.dc(controller)
+	s := m.rs(c.get(fStream))
+	return c, s, !c.closeRequested() && s.state() == stateReadable
+}
+
 func (m *realm) defaultCanCloseOrEnqueue(controller js.Value) bool {
-	s := m.rs(field(controller, fStream))
-	return !m.dc(controller).closeRequested() && s.state() == stateReadable
+	_, _, ok := m.controlled(controller)
+	return ok
 }
 
 func (m *realm) defaultDesiredSize(controller js.Value) (float64, bool) {
-	s := m.rs(field(controller, fStream))
-	switch s.state() {
+	c := m.dc(controller)
+	switch m.rs(c.get(fStream)).state() {
 	case stateErrored:
 		return 0, false
 	case stateClosed:
 		return 0, true
 	}
-	return m.dc(controller).hwm() - m.qTotal(controller), true
+	return c.hwm() - c.qTotal(), true
 }
 
 // defaultShouldPull is ReadableStreamDefaultControllerShouldCallPull for a controller whose flags
 // are flags, reading each slot once: CanCloseOrEnqueue, started, a pending read, the desired size.
-func (m *realm) defaultShouldPull(controller js.Value, flags int) bool {
+func (m *realm) defaultShouldPull(c dcView, flags int) bool {
 	if flags&dcCloseRequested != 0 || flags&dcStarted == 0 {
 		return false
 	}
-	stream := field(controller, fStream)
-	if m.rs(stream).state() != stateReadable {
+	s := m.rs(c.get(fStream))
+	if s.state() != stateReadable {
 		return false
 	}
-	if reader := field(stream, fReader); !reader.IsUndefined() && m.pendingReads(reader) > 0 {
+	if m.view(s.get(fReader)).num(fReqCount) > 0 {
 		return true
 	}
-	return m.fnum(controller, fHWM)-m.qTotal(controller) > 0
+	return c.hwm()-c.qTotal() > 0
 }
 
 func (m *realm) defaultCallPullIfNeeded(controller js.Value) error {
-	flags := int(m.fnum(controller, fFlags))
-	if !m.defaultShouldPull(controller, flags) {
+	return m.pullIfNeeded(m.dc(controller))
+}
+
+// pullIfNeeded is ReadableStreamDefaultControllerCallPullIfNeeded.
+func (m *realm) pullIfNeeded(c dcView) error {
+	flags := c.flags()
+	if !m.defaultShouldPull(c, flags) {
 		return nil
 	}
 	if flags&dcPulling != 0 {
-		m.setFlags(controller, flags|dcPullAgain)
+		c.setFlags(flags | dcPullAgain)
 		return nil
 	}
-	m.setFlags(controller, flags|dcPulling)
-	p, err := m.callAlgorithm(controller, field(controller, fAlgorithm), controller)
+	c.setFlags(flags | dcPulling)
+	p, err := m.callAlgorithm(c.o, c.get(fAlgorithm), c.o)
 	if err != nil {
 		return err
 	}
-	return m.react(p, fnDefaultPulled, fnDefaultPullFailed, controller)
+	return m.react(p, fnDefaultPulled, fnDefaultPullFailed, c.o)
 }
 
 func (m *realm) defaultClearAlgorithms(controller js.Value) error {
@@ -631,48 +658,54 @@ func (m *realm) defaultClearAlgorithms(controller js.Value) error {
 }
 
 func (m *realm) defaultClose(controller js.Value) error {
-	if !m.defaultCanCloseOrEnqueue(controller) {
-		return nil
+	if c, s, ok := m.controlled(controller); ok {
+		return m.closeControlled(c, s)
 	}
-	m.dc(controller).setCloseRequested()
-	if m.qLen(controller) == 0 {
-		if err := m.defaultClearAlgorithms(controller); err != nil {
+	return nil
+}
+
+// closeControlled is ReadableStreamDefaultControllerClose once CanCloseOrEnqueue holds.
+func (m *realm) closeControlled(c dcView, s rsView) error {
+	c.setCloseRequested()
+	if c.qLen() == 0 {
+		if err := m.defaultClearAlgorithms(c.o); err != nil {
 			return err
 		}
-		return m.closeStream(field(controller, fStream))
+		return m.closeStream(s.o)
 	}
 	return nil
 }
 
 func (m *realm) defaultEnqueue(controller, chunk js.Value) error {
-	if int(m.fnum(controller, fFlags))&dcCloseRequested != 0 {
-		return nil
+	if c, s, ok := m.controlled(controller); ok {
+		return m.enqueueControlled(c, s, chunk)
 	}
-	stream := field(controller, fStream)
-	if m.rs(stream).state() != stateReadable {
-		return nil
-	}
-	if reader := field(stream, fReader); !reader.IsUndefined() && m.pendingReads(reader) > 0 {
-		if err := m.fulfillRequest(stream, chunk, false); err != nil {
+	return nil
+}
+
+// enqueueControlled is ReadableStreamDefaultControllerEnqueue once CanCloseOrEnqueue holds.
+func (m *realm) enqueueControlled(c dcView, s rsView, chunk js.Value) error {
+	if reader := m.view(s.get(fReader)); reader.num(fReqCount) > 0 {
+		if err := m.fulfill(reader, chunk, false); err != nil {
 			return err
 		}
 	} else {
-		size, err := sizeOf(field(controller, fSize), chunk)
+		size, err := sizeOf(c.get(fSize), chunk)
 		if err == nil {
-			err = m.qEnqueue(controller, chunk, size)
+			err = c.qEnqueue(chunk, size)
 		}
 		if err != nil {
 			e, ok := thrown(err)
 			if !ok {
 				return err
 			}
-			if err := m.defaultError(controller, e); err != nil {
+			if err := m.defaultError(c.o, e); err != nil {
 				return err
 			}
 			return m.r.Throw(e)
 		}
 	}
-	return m.defaultCallPullIfNeeded(controller)
+	return m.pullIfNeeded(c)
 }
 
 func (m *realm) defaultError(controller, e js.Value) error {
@@ -702,29 +735,28 @@ func (m *realm) defaultCancelSteps(controller, reason js.Value) (js.Value, error
 }
 
 func (m *realm) defaultPullSteps(controller, req js.Value) error {
-	stream := field(controller, fStream)
-	if m.qLen(controller) > 0 {
-		chunk, err := m.qDequeue(controller)
+	c := m.dc(controller)
+	if c.qLen() > 0 {
+		chunk, err := c.qDequeue()
 		if err != nil {
 			return err
 		}
-		if m.dc(controller).closeRequested() && m.qLen(controller) == 0 {
+		if c.closeRequested() && c.qLen() == 0 {
 			if err := m.defaultClearAlgorithms(controller); err != nil {
 				return err
 			}
-			if err := m.closeStream(stream); err != nil {
+			if err := m.closeStream(c.get(fStream)); err != nil {
 				return err
 			}
-		} else if err := m.defaultCallPullIfNeeded(controller); err != nil {
+		} else if err := m.pullIfNeeded(c); err != nil {
 			return err
 		}
-		err = m.runRequest(req, reqChunk, chunk)
+		return m.runRequest(req, reqChunk, chunk)
+	}
+	if err := m.addRequest(c.get(fStream), req); err != nil {
 		return err
 	}
-	if err := m.addRequest(stream, req); err != nil {
-		return err
-	}
-	return m.defaultCallPullIfNeeded(controller)
+	return m.pullIfNeeded(c)
 }
 
 // ── ReadableByteStreamController ────────────────────────────────────────────────────────────────
@@ -1709,7 +1741,7 @@ func (m *realm) readableFns() map[string]js.Func {
 func (m *realm) defineReadable() error {
 	r := m.r
 	var err error
-	if m.readableStream, err = m.class("ReadableStream", 0, m.constructReadable); err != nil {
+	if m.readableStream, err = m.rawClass("ReadableStream", 0, m.constructReadable); err != nil {
 		return err
 	}
 	rsThis := func(call js.FunctionCall) (js.Value, error) {
@@ -1736,30 +1768,30 @@ func (m *realm) defineReadable() error {
 	}); err != nil {
 		return err
 	}
-	if err := c.Method("getReader", 0, func(call js.FunctionCall) (js.Value, error) {
-		this, err := rsThis(call)
-		if err != nil {
-			return js.Value{}, err
+	if err := c.RawMethod("getReader", 0, func(c js.RawCall) (js.Raw, error) {
+		this := c.Lend(c.This())
+		if err := webidl.Branded(r, this, sRSFlags, "ReadableStream"); err != nil {
+			return js.Raw{}, err
 		}
-		opts := call.Argument(0)
+		opts := c.Lend(c.Arg(0))
 		if !webidl.IsDictionary(opts) {
-			return js.Value{}, webidl.InvalidArgType(r, "options", "of type object", opts)
+			return js.Raw{}, webidl.InvalidArgType(r, "options", "of type object", opts)
 		}
 		mode, err := webidl.Dictionary(opts, "mode")
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		if mode.IsUndefined() {
-			return m.acquireDefaultReader(this)
+			return rawOf(m.acquireDefaultReader(this))
 		}
 		s, err := mode.ToString()
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		if s != "byob" {
-			return js.Value{}, webidl.InvalidArgValue(r, "options.mode", mode, "is invalid")
+			return js.Raw{}, webidl.InvalidArgValue(r, "options.mode", mode, "is invalid")
 		}
-		return m.acquireBYOBReader(this)
+		return rawOf(m.acquireBYOBReader(this))
 	}); err != nil {
 		return err
 	}
@@ -1776,21 +1808,24 @@ func (m *realm) defineReadable() error {
 	if err := m.defineReaderCommon(m.defaultReader, "ReadableStreamDefaultReader", false); err != nil {
 		return err
 	}
-	if err := m.defaultReader.Method("read", 0, func(call js.FunctionCall) (js.Value, error) {
-		if !call.This.HasPrivate(sReaderFlags) || m.isBYOBReader(call.This) {
-			return m.rejected(m.invalidThis("ReadableStreamDefaultReader"))
+	if err := m.defaultReader.RawMethod("read", 0, func(c js.RawCall) (js.Raw, error) {
+		this := c.Lend(c.This())
+		reader := m.view(this)
+		if !this.HasPrivate(sReaderFlags) || reader.flags()&readerFlagBYOB != 0 {
+			return rawOf(m.rejected(m.invalidThis("ReadableStreamDefaultReader")))
 		}
-		if field(call.This, fStream).IsUndefined() {
-			return m.rejected(m.invalidState("The reader is not attached to a stream"))
+		stream := reader.get(fStream)
+		if stream.IsUndefined() {
+			return rawOf(m.rejected(m.invalidState("The reader is not attached to a stream")))
 		}
 		p, err := m.newPromise()
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
-		if err := m.readerRead(call.This, p); err != nil {
-			return m.rejectedWith(err)
+		if err := m.readStream(stream, p); err != nil {
+			return rawOf(m.rejectedWith(err))
 		}
-		return p, nil
+		return p.Raw(), nil
 	}); err != nil {
 		return err
 	}
@@ -1837,25 +1872,29 @@ func (m *realm) defineReadable() error {
 	}, nil); err != nil {
 		return err
 	}
-	if err := dco.Method("close", 0, func(call js.FunctionCall) (js.Value, error) {
-		if err := dcThis(call); err != nil {
-			return js.Value{}, err
+	if err := dco.RawMethod("close", 0, func(c js.RawCall) (js.Raw, error) {
+		this := c.Lend(c.This())
+		if err := webidl.Branded(r, this, sDCFlags, "ReadableStreamDefaultController"); err != nil {
+			return js.Raw{}, err
 		}
-		if !m.defaultCanCloseOrEnqueue(call.This) {
-			return js.Value{}, m.throwInvalidState("Controller is already closed")
+		ctl, s, ok := m.controlled(this)
+		if !ok {
+			return js.Raw{}, m.throwInvalidState("Controller is already closed")
 		}
-		return js.Value{}, m.defaultClose(call.This)
+		return js.Raw{}, m.closeControlled(ctl, s)
 	}); err != nil {
 		return err
 	}
-	if err := dco.Method("enqueue", 0, func(call js.FunctionCall) (js.Value, error) {
-		if err := dcThis(call); err != nil {
-			return js.Value{}, err
+	if err := dco.RawMethod("enqueue", 0, func(c js.RawCall) (js.Raw, error) {
+		this := c.Lend(c.This())
+		if err := webidl.Branded(r, this, sDCFlags, "ReadableStreamDefaultController"); err != nil {
+			return js.Raw{}, err
 		}
-		if !m.defaultCanCloseOrEnqueue(call.This) {
-			return js.Value{}, m.throwInvalidState("Controller is already closed")
+		ctl, s, ok := m.controlled(this)
+		if !ok {
+			return js.Raw{}, m.throwInvalidState("Controller is already closed")
 		}
-		return js.Value{}, m.defaultEnqueue(call.This, call.Argument(0))
+		return js.Raw{}, m.enqueueControlled(ctl, s, c.Lend(c.Arg(0)))
 	}); err != nil {
 		return err
 	}

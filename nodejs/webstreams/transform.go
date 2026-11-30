@@ -8,9 +8,9 @@ import (
 // TransformStream slots: "readable", "writable", "controller", "backpressureChange".
 // TransformStreamDefaultController slots: "stream", "transform", "flush", "cancel", "finish".
 
-func (m *realm) constructTransform(call js.FunctionCall) (any, error) {
+func (m *realm) constructTransform(c js.RawCall) (any, error) {
 	r := m.r
-	transformer, wStrategy, rStrategy := call.Argument(0), call.Argument(1), call.Argument(2)
+	transformer, wStrategy, rStrategy := c.Lend(c.Arg(0)), c.Lend(c.Arg(1)), c.Lend(c.Arg(2))
 	if transformer.IsUndefined() {
 		transformer = js.Value{}
 	} else if !transformer.IsObject() {
@@ -71,7 +71,7 @@ func (m *realm) constructTransform(call js.FunctionCall) (any, error) {
 	if !wSize.IsUndefined() && !wSize.IsFunction() {
 		return nil, webidl.InvalidArgType(r, "strategy.size", "of type function", wSize)
 	}
-	stream := call.This
+	stream := c.Lend(c.This())
 	startPromise, err := m.newPromise()
 	if err != nil {
 		return nil, err
@@ -246,7 +246,7 @@ func (m *realm) tsEnqueue(controller, chunk js.Value) error {
 		}
 		return m.r.Throw(slot(readable, sStoredError))
 	}
-	if bp := !m.defaultShouldPull(rc, int(m.fnum(rc, fFlags))); bp != m.ts(stream).backpressure() {
+	if c := m.dc(rc); !m.defaultShouldPull(c, c.flags()) != m.ts(stream).backpressure() {
 		return m.tsSetBackpressure(stream, true)
 	}
 	return nil
@@ -430,7 +430,7 @@ func (m *realm) tsFinish(stream js.Value, onDone, onFailed fnID, reason js.Value
 func (m *realm) defineTransform() error {
 	r := m.r
 	var err error
-	if m.transformStream, err = m.class("TransformStream", 0, m.constructTransform); err != nil {
+	if m.transformStream, err = m.rawClass("TransformStream", 0, m.constructTransform); err != nil {
 		return err
 	}
 	tsThis := func(call js.FunctionCall) error {

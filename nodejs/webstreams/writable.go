@@ -31,9 +31,9 @@ func (m *realm) initWritableStream(obj js.Value) error {
 	return setSlots(obj, slotVal{sController, js.Value{}}, slotVal{sWriter, js.Value{}}, slotVal{sStoredError, js.Value{}}, slotVal{sInFlightWrite, js.Value{}}, slotVal{sCloseRequest, js.Value{}}, slotVal{sInFlightClose, js.Value{}}, slotVal{sAbortPromise, js.Value{}}, slotVal{sAbortReason, js.Value{}}, slotVal{sWriteRequests, reqs})
 }
 
-func (m *realm) constructWritable(call js.FunctionCall) (any, error) {
+func (m *realm) constructWritable(c js.RawCall) (any, error) {
 	r := m.r
-	sink, strategy := call.Argument(0), call.Argument(1)
+	sink, strategy := c.Lend(c.Arg(0)), c.Lend(c.Arg(1))
 	if sink.IsUndefined() {
 		sink = js.Value{}
 	} else if !sink.IsObject() {
@@ -51,7 +51,8 @@ func (m *realm) constructWritable(call js.FunctionCall) (any, error) {
 			return nil, webidl.Coded(r, "RangeError", "ERR_INVALID_ARG_VALUE", "The argument 'type' is invalid. Received %s", webidl.Inspect(r, typ))
 		}
 	}
-	if err := m.initWritableStream(call.This); err != nil {
+	this := c.Lend(c.This())
+	if err := m.initWritableStream(this); err != nil {
 		return nil, err
 	}
 	size, err := webidl.Dictionary(strategy, "size")
@@ -69,7 +70,7 @@ func (m *realm) constructWritable(call js.FunctionCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return nil, m.setupWritableControllerFromSink(call.This, sink, hwm, size)
+	return nil, m.setupWritableControllerFromSink(this, sink, hwm, size)
 }
 
 func (m *realm) setupWritableControllerFromSink(stream, sink js.Value, hwm float64, size js.Value) error {
@@ -216,7 +217,7 @@ func (m *realm) closeWritable(stream js.Value) (js.Value, error) {
 		}
 	}
 	controller := field(stream, fController)
-	if err := m.qEnqueue(controller, m.closeSentinel, 0); err != nil {
+	if err := m.view(controller).qEnqueue(m.closeSentinel, 0); err != nil {
 		return js.Value{}, err
 	}
 	return p, m.writableAdvanceQueue(controller)
@@ -495,8 +496,8 @@ func (m *realm) writerDesiredSize(writer js.Value) (float64, bool) {
 	case wsClosed:
 		return 0, true
 	}
-	controller := field(stream, fController)
-	return m.wc(controller).hwm() - m.qTotal(controller), true
+	c := m.wc(s.get(fController))
+	return c.hwm() - c.qTotal(), true
 }
 
 // releasedError is the error a released writer's promises are rejected with, the same for both: made
@@ -518,7 +519,7 @@ func (m *realm) writerPromise(writer js.Value, key js.Private) (js.Value, error)
 	if key == sClosed {
 		used, left = writerClosedUsed, writerClosedReleased
 	}
-	f := view{m, writer}
+	f := m.view(writer)
 	if f.bit(left) {
 		f.setBit(left, false)
 		if err := m.writerEnsureRejected(writer, key, m.releasedError(writer)); err != nil {
@@ -534,7 +535,7 @@ func (m *realm) writerRelease(writer js.Value) error {
 	if stream.IsUndefined() {
 		return nil
 	}
-	f := view{m, writer}
+	f := m.view(writer)
 	for _, p := range []struct {
 		key        js.Private
 		used, left int
@@ -602,7 +603,8 @@ func (m *realm) writableChunkSize(controller, chunk js.Value) (float64, error) {
 }
 
 func (m *realm) writableDesiredSize(controller js.Value) float64 {
-	return m.wc(controller).hwm() - m.qTotal(controller)
+	c := m.wc(controller)
+	return c.hwm() - c.qTotal()
 }
 
 func (m *realm) writableBackpressure(controller js.Value) bool {
@@ -626,7 +628,7 @@ func (m *realm) writableError(controller, e js.Value) error {
 }
 
 func (m *realm) writableWrite(controller, chunk js.Value, size float64) error {
-	if err := m.qEnqueue(controller, chunk, size); err != nil {
+	if err := m.view(controller).qEnqueue(chunk, size); err != nil {
 		e, ok := thrown(err)
 		if !ok {
 			return err
@@ -644,18 +646,17 @@ func (m *realm) writableWrite(controller, chunk js.Value, size float64) error {
 
 func (m *realm) writableAdvanceQueue(controller js.Value) error {
 	c := m.wc(controller)
-	stream := field(controller, fStream)
-	if !c.started() || !field(stream, fInFlightWrite).IsUndefined() {
+	s := m.ws(c.get(fStream))
+	if !c.started() || !s.get(fInFlightWrite).IsUndefined() {
 		return nil
 	}
-	s := m.ws(stream)
 	if s.state() == wsErroring {
-		return m.finishErroring(stream)
+		return m.finishErroring(s.o)
 	}
-	if m.qLen(controller) == 0 {
+	if c.qLen() == 0 {
 		return nil
 	}
-	v, err := m.qPeek(controller)
+	v, err := c.qPeek()
 	if err != nil {
 		return err
 	}
@@ -670,7 +671,7 @@ func (m *realm) writableProcessClose(controller js.Value) error {
 	if err := setSlots(stream, slotVal{sInFlightClose, field(stream, fCloseRequest)}, slotVal{sCloseRequest, js.Value{}}); err != nil {
 		return err
 	}
-	if _, err := m.qDequeue(controller); err != nil {
+	if _, err := m.view(controller).qDequeue(); err != nil {
 		return err
 	}
 	res, err := m.callAlgorithm(controller, slot(controller, sClose))
@@ -741,7 +742,7 @@ func (m *realm) writableFns() map[string]js.Func {
 				return js.Value{}, err
 			}
 			s := m.ws(stream)
-			if _, err := m.qDequeue(controller); err != nil {
+			if _, err := m.view(controller).qDequeue(); err != nil {
 				return js.Value{}, err
 			}
 			if !m.closeQueuedOrInFlight(stream) && s.state() == wsWritable {
@@ -775,7 +776,7 @@ func (m *realm) writableFns() map[string]js.Func {
 func (m *realm) defineWritable() error {
 	r := m.r
 	var err error
-	if m.writableStream, err = m.class("WritableStream", 0, m.constructWritable); err != nil {
+	if m.writableStream, err = m.rawClass("WritableStream", 0, m.constructWritable); err != nil {
 		return err
 	}
 	c := m.writableStream

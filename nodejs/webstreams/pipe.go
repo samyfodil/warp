@@ -1255,42 +1255,42 @@ func (m *realm) defineAsyncIterator() error {
 func (m *realm) defineReadableMethods() error {
 	r := m.r
 	c := m.readableStream
-	if err := c.Method("pipeThrough", 1, func(call js.FunctionCall) (js.Value, error) {
-		this := call.This
+	if err := c.RawMethod("pipeThrough", 1, func(c js.RawCall) (js.Raw, error) {
+		this := c.Lend(c.This())
 		if !m.isReadableStream(this) {
-			return js.Value{}, r.Throw(m.invalidThis("ReadableStream"))
+			return js.Raw{}, r.Throw(m.invalidThis("ReadableStream"))
 		}
-		transform := call.Argument(0)
+		transform := c.Lend(c.Arg(0))
 		readable, err := webidl.Dictionary(transform, "readable")
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		if !m.isReadableStream(readable) {
-			return js.Value{}, webidl.InvalidArgType(r, "transform.readable", "an instance of ReadableStream", readable)
+			return js.Raw{}, webidl.InvalidArgType(r, "transform.readable", "an instance of ReadableStream", readable)
 		}
 		writable, err := webidl.Dictionary(transform, "writable")
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		if !m.isWritableStream(writable) {
-			return js.Value{}, webidl.InvalidArgType(r, "transform.writable", "an instance of WritableStream", writable)
+			return js.Raw{}, webidl.InvalidArgType(r, "transform.writable", "an instance of WritableStream", writable)
 		}
-		pc, pa, pcan, signal, err := m.pipeOptions(call.Argument(1))
+		pc, pa, pcan, signal, err := m.pipeOptions(c.Lend(c.Arg(1)))
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		if m.isLocked(this) {
-			return js.Value{}, m.throwInvalidState("The ReadableStream is locked")
+			return js.Raw{}, m.throwInvalidState("The ReadableStream is locked")
 		}
 		if m.isWritableLocked(writable) {
-			return js.Value{}, m.throwInvalidState("The WritableStream is locked")
+			return js.Raw{}, m.throwInvalidState("The WritableStream is locked")
 		}
 		p, err := m.pipeTo(this, writable, pc, pa, pcan, signal)
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		r.MarkPromiseHandled(p)
-		return readable, nil
+		return readable.Raw(), nil
 	}); err != nil {
 		return err
 	}
