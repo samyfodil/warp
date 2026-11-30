@@ -2,6 +2,8 @@
 
 package runtime
 
+import "golang.org/x/sys/unix"
+
 // posixConsts are the integer constants posix has on linux.
 var posixConsts = map[string]int64{
 	"CLD_CONTINUED":         6,
@@ -73,8 +75,8 @@ var posixConsts = map[string]int64{
 	"O_ASYNC":               8192,
 	"O_CLOEXEC":             524288,
 	"O_CREAT":               64,
-	"O_DIRECT":              16384,
-	"O_DIRECTORY":           65536,
+	"O_DIRECT":              unix.O_DIRECT,
+	"O_DIRECTORY":           unix.O_DIRECTORY,
 	"O_DSYNC":               4096,
 	"O_EXCL":                128,
 	"O_FSYNC":               1052672,
@@ -82,14 +84,14 @@ var posixConsts = map[string]int64{
 	"O_NDELAY":              2048,
 	"O_NOATIME":             262144,
 	"O_NOCTTY":              256,
-	"O_NOFOLLOW":            131072,
+	"O_NOFOLLOW":            unix.O_NOFOLLOW,
 	"O_NONBLOCK":            2048,
 	"O_PATH":                2097152,
 	"O_RDONLY":              0,
 	"O_RDWR":                2,
 	"O_RSYNC":               1052672,
 	"O_SYNC":                1052672,
-	"O_TMPFILE":             4259840,
+	"O_TMPFILE":             unix.O_TMPFILE,
 	"O_TRUNC":               512,
 	"O_WRONLY":              1,
 	"POSIX_FADV_DONTNEED":   4,
