@@ -102,10 +102,12 @@ func decodeBase64Chunk(chunk []int, throwExtra bool) ([]byte, bool) {
 	}
 }
 
-// decodeBase64 implements the spec FromBase64 abstract op.
-func decodeBase64(s string, url bool, lastChunk, maxLen int) decodeResult {
+// decodeBase64 implements the spec FromBase64 abstract op, reading the interrupt word once per
+// pollBlock characters past the first block. s may be a view of the arena (strViewBE): nothing here
+// allocates in it.
+func (vm *VM) decodeBase64(s string, url bool, lastChunk, maxLen int) (decodeResult, error) {
 	if maxLen == 0 {
-		return decodeResult{}
+		return decodeResult{}, nil
 	}
 	read := 0
 	var bytes []byte
@@ -113,63 +115,70 @@ func decodeBase64(s string, url bool, lastChunk, maxLen int) decodeResult {
 	index := 0
 	length := len(s)
 	overflow := false
+	nextPoll := pollBlock
 	for {
+		if index >= nextPoll {
+			nextPoll = index + pollBlock
+			if err := vm.pollSlow(); err != nil {
+				return decodeResult{}, err
+			}
+		}
 		index = skipB64WS(s, index)
 		if index == length {
 			if len(chunk) > 0 {
 				switch lastChunk {
 				case lcStopBeforePartial:
-					return decodeResult{read: read, bytes: bytes}
+					return decodeResult{read: read, bytes: bytes}, nil
 				case lcLoose:
 					if len(chunk) == 1 {
-						return decodeResult{read: read, bytes: bytes, syntErr: true}
+						return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 					}
 					if overflow {
-						return decodeResult{read: read, bytes: bytes}
+						return decodeResult{read: read, bytes: bytes}, nil
 					}
 					dec, _ := decodeBase64Chunk(chunk, false)
 					bytes = append(bytes, dec...)
 				default: // strict: a partial trailing chunk is an error
-					return decodeResult{read: read, bytes: bytes, syntErr: true}
+					return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 				}
 			}
-			return decodeResult{read: length, bytes: bytes}
+			return decodeResult{read: length, bytes: bytes}, nil
 		}
 		c := s[index]
 		index++
 		if c == '=' {
 			if len(chunk) < 2 {
-				return decodeResult{read: read, bytes: bytes, syntErr: true}
+				return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 			}
 			index = skipB64WS(s, index)
 			if len(chunk) == 2 {
 				if index == length {
 					if lastChunk == lcStopBeforePartial {
-						return decodeResult{read: read, bytes: bytes}
+						return decodeResult{read: read, bytes: bytes}, nil
 					}
-					return decodeResult{read: read, bytes: bytes, syntErr: true}
+					return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 				}
 				if s[index] == '=' {
 					index = skipB64WS(s, index+1)
 				} else {
-					return decodeResult{read: read, bytes: bytes, syntErr: true}
+					return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 				}
 			}
 			if index < length { // anything after the padding is illegal
-				return decodeResult{read: read, bytes: bytes, syntErr: true}
+				return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 			}
 			dec, ok := decodeBase64Chunk(chunk, lastChunk == lcStrict)
 			if !ok {
-				return decodeResult{read: read, bytes: bytes, syntErr: true}
+				return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 			}
 			if overflow {
-				return decodeResult{read: read, bytes: bytes}
+				return decodeResult{read: read, bytes: bytes}, nil
 			}
-			return decodeResult{read: length, bytes: append(bytes, dec...)}
+			return decodeResult{read: length, bytes: append(bytes, dec...)}, nil
 		}
 		v := b64Value(c, url)
 		if v < 0 {
-			return decodeResult{read: read, bytes: bytes, syntErr: true}
+			return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 		}
 		// A chunk the target can't hold is still read to its end, which must be valid (as V8 does), but
 		// its bytes and the characters after it are not taken.
@@ -180,7 +189,7 @@ func decodeBase64(s string, url bool, lastChunk, maxLen int) decodeResult {
 		chunk = append(chunk, v)
 		if len(chunk) == 4 {
 			if overflow {
-				return decodeResult{read: read, bytes: bytes}
+				return decodeResult{read: read, bytes: bytes}, nil
 			}
 			dec, _ := decodeBase64Chunk(chunk, false)
 			bytes = append(bytes, dec...)
@@ -204,25 +213,40 @@ func utf16Length(s string) int {
 	return n
 }
 
-// decodeHex implements the spec FromHex abstract op. Whitespace is not allowed; an input of an odd
-// number of code units is an error before any byte is produced (so setFromHex writes nothing in that
-// case).
-func decodeHex(s string, maxLen int) decodeResult {
+// decodeHex implements the spec FromHex abstract op, reading the interrupt word once per pollBlock
+// characters past the first block. s may be a view of the arena (strViewBE): nothing here allocates
+// in it. Whitespace is not allowed; an input of an odd number of code units is an error before any
+// byte is produced (so setFromHex writes nothing in that case).
+func (vm *VM) decodeHex(s string, maxLen int) (decodeResult, error) {
 	length := len(s)
-	if utf16Length(s)%2 != 0 {
-		return decodeResult{syntErr: true}
+	units := 0
+	for lo := 0; lo < length; lo += pollBlock * 16 {
+		if lo > 0 {
+			if err := vm.pollSlow(); err != nil {
+				return decodeResult{}, err
+			}
+		}
+		units += utf16Length(s[lo:min(lo+pollBlock*16, length)])
+	}
+	if units%2 != 0 {
+		return decodeResult{syntErr: true}, nil
 	}
 	var bytes []byte
 	read := 0
 	for read+2 <= length && len(bytes) < maxLen {
+		if read > 0 && read%pollBlock == 0 {
+			if err := vm.pollSlow(); err != nil {
+				return decodeResult{}, err
+			}
+		}
 		hi, lo := hexValue(s[read]), hexValue(s[read+1])
 		if hi < 0 || lo < 0 {
-			return decodeResult{read: read, bytes: bytes, syntErr: true}
+			return decodeResult{read: read, bytes: bytes, syntErr: true}, nil
 		}
 		bytes = append(bytes, byte(hi<<4|lo))
 		read += 2
 	}
-	return decodeResult{read: read, bytes: bytes}
+	return decodeResult{read: read, bytes: bytes}, nil
 }
 
 func base64Encoding(url, omitPad bool) *base64.Encoding {
@@ -331,7 +355,10 @@ func hostU8FromBase64(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 	if err != nil {
 		return value.Undefined, err
 	}
-	res := decodeBase64(vm.toString(str), url, lastChunk, noMax)
+	res, err := vm.decodeBase64(vm.strViewBE(str.Ref()), url, lastChunk, noMax)
+	if err != nil {
+		return value.Undefined, err
+	}
 	if res.syntErr {
 		return value.Undefined, vm.throwSyntax("invalid base64 string")
 	}
@@ -343,7 +370,10 @@ func hostU8FromHex(vm *VM, _ value.Value, args []value.Value) (value.Value, erro
 	if !str.IsString() {
 		return value.Undefined, vm.throwType("Uint8Array.fromHex requires a string")
 	}
-	res := decodeHex(vm.toString(str), noMax)
+	res, err := vm.decodeHex(vm.strViewBE(str.Ref()), noMax)
+	if err != nil {
+		return value.Undefined, err
+	}
 	if res.syntErr {
 		return value.Undefined, vm.throwSyntax("invalid hex string")
 	}
@@ -404,7 +434,10 @@ func hostU8SetFromBase64(vm *VM, this value.Value, args []value.Value) (value.Va
 	if vm.taOutOfBounds(ta) { // after the option getters, which may have detached the buffer
 		return value.Undefined, vm.throwType("setFromBase64 called on a detached or out-of-bounds Uint8Array")
 	}
-	res := decodeBase64(vm.toString(str), url, lastChunk, int(vm.taLength(ta)))
+	res, err := vm.decodeBase64(vm.strViewBE(str.Ref()), url, lastChunk, int(vm.taLength(ta)))
+	if err != nil {
+		return value.Undefined, err
+	}
 	copy(vm.taByteSlice(ta), res.bytes) // write valid bytes even when ending on an error
 	if res.syntErr {
 		return value.Undefined, vm.throwSyntax("invalid base64 string")
@@ -429,7 +462,10 @@ func hostU8SetFromHex(vm *VM, this value.Value, args []value.Value) (value.Value
 	if vm.taOutOfBounds(ta) {
 		return value.Undefined, vm.throwType("setFromHex called on a detached or out-of-bounds Uint8Array")
 	}
-	res := decodeHex(vm.toString(str), int(vm.taLength(ta)))
+	res, err := vm.decodeHex(vm.strViewBE(str.Ref()), int(vm.taLength(ta)))
+	if err != nil {
+		return value.Undefined, err
+	}
 	copy(vm.taByteSlice(ta), res.bytes)
 	if res.syntErr {
 		return value.Undefined, vm.throwSyntax("invalid hex string")
@@ -478,7 +514,10 @@ func (vm *VM) base64OptionsWord(opts value.Value, decode bool) (value.Value, err
 // u8FromBase64Word is Uint8Array.fromBase64 of string str with the options base64OptionsWord packed
 // in word, which are not read again.
 func (vm *VM) u8FromBase64Word(str value.Value, word int) (value.Value, error) {
-	res := decodeBase64(vm.toString(str), word&1 != 0, word>>2&3, noMax)
+	res, err := vm.decodeBase64(vm.toString(str), word&1 != 0, word>>2&3, noMax)
+	if err != nil {
+		return value.Undefined, err
+	}
 	if res.syntErr {
 		return value.Undefined, vm.throwSyntax("invalid base64 string")
 	}

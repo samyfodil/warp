@@ -32,6 +32,8 @@ var builtinPollCases = []builtinPollCase{
 	{"regexp replace global", `var s = "a".repeat(1 << 24)`, `s.replace(/a/g, "cc")`},
 	{"setFromBase64", `var s = "QUJD".repeat(1 << 26), t = new Uint8Array(1 << 28)`, `t.setFromBase64(s)`},
 	{"setFromHex", `var s = "ff".repeat(1 << 27), t = new Uint8Array(1 << 27)`, `t.setFromHex(s)`},
+	{"setFromHex not ASCII", `var s = "ff".repeat(1 << 27) + "\u00e9\u00e9", t = new Uint8Array(1 << 27); s.length`, `t.setFromHex(s)`},
+	{"setFromBase64 not ASCII", `var s = "QUJD".repeat(1 << 25) + "\u00e9\u00e9", t = new Uint8Array(1 << 27); s.length`, `t.setFromBase64(s)`},
 }
 
 func newPollVM(t *testing.T) *VM {
