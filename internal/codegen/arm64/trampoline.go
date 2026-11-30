@@ -36,6 +36,11 @@ type HostHook struct {
 	Win     *uint64
 	Arena   *byte
 	Consts  *uint64
+	// What callIn enters a call entry with: the callee's frame, the arena offset of the call's operand
+	// region (the function at 16, the arguments from 32), the argument count, the callee's flat id and
+	// this.
+	InFrame, InOps, InArgc, InID uint64
+	InThis                       [2]uint64
 }
 
 // HostHandler steps the host call of a HostHook.
@@ -46,8 +51,21 @@ func runHostHook(h *HostHook) { h.Handler.HostExit(h) }
 const (
 	hdrInterrupt = mem.HdrInterrupt
 	hdrHostCall  = mem.HdrHostCall
+	hdrScratch0  = mem.HdrScratch0
+	hdrScratch3  = mem.HdrScratch3
+	hdrStackSP   = mem.HdrStackSP
+	hdrCurrent   = mem.HdrCurrent
+	hdrFnTable   = mem.HdrFnTable
+	hdrGPreempt  = mem.HdrGPreempt
+
+	fnTabCallOff    = mem.FnTabCallOff
+	fnTabEntryShift = mem.FnTabEntryShift
 )
 
 // callNativeHooked is callNative that runs h at a host call's exit. The Go call is made from its own
 // frame: the code leaves nothing on the stack at an exit, so the Go stack is whole there.
 func callNativeHooked(code *byte, regwin *uint64, membase *byte, consts *uint64, h *HostHook) uint64
+
+// callIn is callNativeHooked entering a function's call entry (TemplateBuf.CallEntry) from Go, as the
+// call kernel does from code, with what h's In fields hold. The code's start checks the interrupt word.
+func callIn(membase *byte, h *HostHook) uint64

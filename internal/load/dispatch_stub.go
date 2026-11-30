@@ -20,6 +20,7 @@ func (c *CompiledFn) Free()                 {}
 func (c *CompiledFn) MappedBytes() int      { return 0 }
 func (c *CompiledFn) EntryAddr() uint64     { return 0 }
 func (c *CompiledFn) CallEntryAddr() uint64 { return 0 }
+func (c *CompiledFn) HasCallEntry() bool    { return false }
 func (c *CompiledFn) FrameSlots() uint32    { return 0 }
 func (c *CompiledFn) YieldResume(int) int   { return 0 }
 func (c *CompiledFn) Code() []byte          { return nil }
@@ -48,6 +49,11 @@ type HostHook struct {
 	Win     *uint64
 	Arena   *byte
 	Consts  *uint64
+	// What callIn enters a call entry with: the callee's frame, the arena offset of the call's operand
+	// region (the function at 16, the arguments from 32), the argument count, the callee's flat id and
+	// this.
+	InFrame, InOps, InArgc, InID uint64
+	InThis                       [2]uint64
 }
 
 // HostHandler steps the host call of a HostHook.
@@ -56,6 +62,11 @@ type HostHandler interface{ HostExit(*HostHook) }
 // EnterHooked is never reached on this host either.
 func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64, h *HostHook) uint64 {
 	panic("load: EnterHooked on a host with no baseline backend")
+}
+
+// CallIn is never reached on this host either.
+func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 {
+	panic("load: CallIn on a host with no baseline backend")
 }
 
 func NoteGoroutine(arena []byte)       {}

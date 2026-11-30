@@ -165,6 +165,9 @@ func (c *CompiledFn) FrameSlots() uint32 { return c.frameSlots }
 // EntryAddr is the code's absolute address, what the native function table holds.
 func (c *CompiledFn) EntryAddr() uint64 { return uint64(uintptr(unsafe.Pointer(c.entry))) }
 
+// HasCallEntry reports whether the code has a call entry (CallEntry).
+func (c *CompiledFn) HasCallEntry() bool { return c.callEntry != 0 && c.entry != nil }
+
 // CallEntryAddr is the absolute address of the code's call entry (CallEntry), 0 if it has none.
 func (c *CompiledFn) CallEntryAddr() uint64 {
 	if c.callEntry == 0 || c.entry == nil {
@@ -215,6 +218,14 @@ func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) 
 // EnterHooked is Enter that runs h at the code's host call exits (HostHook).
 func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64, h *HostHook) uint64 {
 	bits := callNativeHooked(&c.page[off], window, arena, consts, h)
+	runtime.KeepAlive(c)
+	return bits
+}
+
+// CallIn enters c's call entry from Go (callIn) with what h's In fields hold: c is the code of
+// flat function h.InID, which has one (HasCallEntry). h runs at the code's host call exits.
+func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 {
+	bits := callIn(membase, h)
 	runtime.KeepAlive(c)
 	return bits
 }

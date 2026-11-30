@@ -110,3 +110,76 @@ hintr:
 	MOVQ $INTERRUPT_EXIT, ret+40(FP)
 	MOVQ 8(SP), BX
 	RET
+
+// func callIn(membase *byte, h *HostHook) uint64
+//
+// The call entry's registers (TemplateBuf.CallEntry) for a Go caller, from h's In fields: RAX the
+// frame, RCX the operands (the argument count), RDI+R8 the operand region, R9 the callee's table
+// entry, X2 this; the record's word1 (0) and the flat id in HdrScratch3 and HdrScratch0, and
+// HdrCurrent the Go caller's sentinel. The running goroutine is noted for RequestInterrupt
+// (NoteGoroutine). Its exits are callNativeHooked's.
+TEXT ·callIn(SB), $24-24
+	NO_LOCAL_POINTERS
+	MOVQ BX, 8(SP)
+	MOVQ membase+0(FP), SI
+	MOVQ h+8(FP), BX
+	MOVQ (TLS), R14
+	LEAQ const_gStackguard0(R14), R10
+	CMPQ R10, const_hdrGPreempt(SI)
+	JEQ inoted
+	XCHGQ R10, const_hdrGPreempt(SI)
+inoted:
+	MOVQ HostHook_InID(BX), DX
+	MOVQ DX, const_hdrScratch0(SI)
+	MOVQ $0, const_hdrScratch3(SI)
+	MOVQ $0xFFFFFFFF00000000, R10
+	MOVQ R10, const_hdrCurrent(SI)
+	MOVL const_hdrFnTable(SI), R9
+	ADDQ SI, R9
+	SHLQ $const_fnTabEntryShift, DX
+	ADDQ DX, R9
+	MOVQ const_fnTabCallOff(R9), R12
+	MOVQ HostHook_InOps(BX), DI
+	ADDQ SI, DI
+	XORQ R8, R8
+	MOVQ HostHook_InFrame(BX), AX
+	MOVQ HostHook_InArgc(BX), CX
+	SHLQ $32, CX
+	MOVOU HostHook_InThis(BX), X2
+	CALL R12
+echeck:
+	MOVQ $const_HandoffCallFlag, CX
+	TESTQ CX, AX
+	JEQ edone
+	MOVQ membase+0(FP), SI
+	CMPB const_hdrHostCall(SI), $1
+	JNE edone
+	MOVB $0, const_hdrHostCall(SI)
+	MOVQ AX, 16(SP)
+	MOVQ h+8(FP), CX
+	MOVQ AX, HostHook_Code(CX)
+	MOVQ CX, 0(SP)
+	CALL ·runHostHook(SB)
+	MOVQ h+8(FP), CX
+	MOVQ HostHook_Resume(CX), AX
+	TESTQ AX, AX
+	JEQ eback
+	MOVQ HostHook_Win(CX), DI
+	MOVQ HostHook_Arena(CX), SI
+	MOVQ HostHook_Consts(CX), DX
+	MOVQ SI, membase+0(FP)
+	MOVQ (TLS), R14
+	CMPL const_hdrInterrupt(SI), $0
+	JNE eintr
+	CALL AX
+	JMP echeck
+eback:
+	MOVQ 16(SP), AX
+edone:
+	MOVQ AX, ret+16(FP)
+	MOVQ 8(SP), BX
+	RET
+eintr:
+	MOVQ $INTERRUPT_EXIT, ret+16(FP)
+	MOVQ 8(SP), BX
+	RET

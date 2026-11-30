@@ -620,6 +620,9 @@ type VM struct {
 	// driver's state it reads and leaves for the driver.
 	hook load.HostHook
 	run  nativeRun
+	// stagedArgs holds the arguments of CallStaged calls Call takes, as a stack of them: a nested
+	// call's above its caller's.
+	stagedArgs []value.Value
 
 	// idxMemo caches "does this receiver's prototype chain carry indexed properties" for the hole-skipping
 	// array methods (idxHas), so a sparse array is O(real elements) not O(length). It is invalidated

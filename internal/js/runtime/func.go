@@ -1848,6 +1848,12 @@ func (vm *VM) classCtorCallError(fn value.Value, name string) error {
 
 func (vm *VM) Call(fn, this value.Value, args []value.Value) (value.Value, error) {
 	vm.dropIdxMemo() // arbitrary JS runs here; any prototype-chain mutation invalidates the idxHas memo
+	if target, nf := vm.callInFn(fn); nf != nil {
+		if st := vm.CallStage(len(args)); st != nil {
+			copy(st, args)
+			return vm.callIn(fn, target, nf, this, len(args))
+		}
+	}
 	if fn.IsFunction() && vm.useNative && FuncEntryHook == nil {
 		cell := vm.objInternal(uint32(fn.Payload))
 		if vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell && vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
@@ -2247,6 +2253,140 @@ func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byt
 	}
 	if vm.realmID != rid {
 		vm.adoptRealmAt(rid) // a throw out of code the call kernel switched realms in
+	}
+	return res, err
+}
+
+// CallStage is where a call from Go stages its n arguments for CallStaged, at the stack top: the
+// operand region of a call (the function in slot 1, the arguments from slot 2) as the window of a
+// frame not yet pushed. Nil when n is more than the stack limit keeps room for (mem.OutReserve).
+// Nothing may run on the VM between the two calls.
+func (vm *VM) CallStage(n int) []value.Value {
+	if n > maxCallInArgs {
+		return nil
+	}
+	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	ops := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)) + mem.FrameHeaderSize
+	return unsafe.Slice((*value.Value)(unsafe.Add(base, ops+2*mem.SlotSize)), n)
+}
+
+// maxCallInArgs is the most arguments CallStage holds: its frame header, the function and the
+// arguments fit in the room the stack limit keeps past the top.
+const maxCallInArgs = (mem.OutReserve - mem.FrameHeaderSize - 2*mem.SlotSize) / mem.SlotSize
+
+// CallStaged is Call of fn with this and the n arguments CallStage(n) holds.
+func (vm *VM) CallStaged(fn, this value.Value, n int) (value.Value, error) {
+	vm.dropIdxMemo()
+	if target, nf := vm.callInFn(fn); nf != nil {
+		return vm.callIn(fn, target, nf, this, n)
+	}
+	args := append(vm.stagedArgs, vm.CallStage(n)...)
+	vm.stagedArgs = args
+	res, err := vm.Call(fn, this, args[len(args)-n:])
+	vm.stagedArgs = args[:len(args)-n]
+	return res, err
+}
+
+// callInFn is fn's flat id and code when a call from Go enters it at its call entry (callIn): a plain
+// function with baseline code that has one, in the running realm with no other, no entry hook.
+func (vm *VM) callInFn(fn value.Value) (uint32, *shared.Fn) {
+	if !fn.IsFunction() || !vm.useNative || FuncEntryHook != nil || vm.realmsByGlobal != nil {
+		return 0, nil
+	}
+	cell := vm.objInternal(uint32(fn.Payload))
+	if vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
+		return 0, nil
+	}
+	target := vm.readU32(cell, value.FuncTargetOff)
+	if nf := vm.nativeFn(int(target)); nf != nil && nf.Plain && nf.Code.HasCallEntry() {
+		return target, nf
+	}
+	return 0, nil
+}
+
+// callIn is Call for a callee callInFn takes, entered as the call kernel enters it from code, with the
+// arguments staged (CallStage): the stage becomes a frame holding the function and the arguments, the
+// callee's frame is pushed past it, and its call entry binds the parameters from it, a Go caller's
+// record and this. A return without an exit comes straight back here; any exit continues in the
+// driver (enterAtCallEntrySlow).
+func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Value, n int) (value.Value, error) {
+	vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
+	if !nf.Strict && !this.IsObjectLike() {
+		if (this == value.Undefined || this == value.Null) && vm.realmsByGlobal == nil {
+			this = value.NewObject(vm.globalObj)
+		} else {
+			var err error
+			if this, err = vm.bindThisArg(false, this, fn); err != nil {
+				return value.Undefined, err
+			}
+		}
+	}
+	if vm.pendHost.set {
+		vm.makeHost()
+	}
+	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	sp := (*uint64)(unsafe.Add(base, mem.HdrStackSP))
+	stage := *sp
+	slots := uint64(2 + n)
+	f := stage + mem.FrameHeaderSize + slots*mem.SlotSize
+	top := f + mem.FrameHeaderSize + uint64(nf.Code.FrameSlots())*mem.SlotSize
+	if top > *(*uint64)(unsafe.Add(base, mem.HdrStackLimit)) {
+		return value.Undefined, vm.throwStackOverflow(mem.ErrStackOverflow)
+	}
+	*sp = top
+	*(*[2]uint32)(unsafe.Add(base, stage)) = [2]uint32{uint32(stage), uint32(slots)}
+	ops := stage + mem.FrameHeaderSize
+	*(*[2]value.Value)(unsafe.Add(base, ops)) = [2]value.Value{{}, fn}
+	hbase := uint32(*(*uint64)(unsafe.Add(base, mem.HdrHandlerSP)))
+	savedMid, rid := vm.curMid, vm.realmID
+	if mid := int(vm.fnRefMid(target)); mid != savedMid {
+		vm.useModule(mid)
+	}
+	vm.loweredDepth++
+	savedDrv, savedTerm := vm.drvCur, vm.run.term
+	vm.run.term = mem.Ref(f)
+	h := &vm.hook
+	h.InFrame, h.InOps, h.InArgc, h.InID, h.InThis = f, ops, uint64(n), uint64(target), [2]uint64{this.Kind, this.Payload}
+	code := load.CallIn(nf.Code, (*byte)(base), h)
+	vm.loweredDepth--
+	vm.drvCur, vm.run.term = savedDrv, savedTerm
+	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	if vm.run.out.set || code != 0 || *(*uint64)(unsafe.Add(base, mem.HdrCurrent)) != f|uint64(target)<<32 ||
+		*(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID {
+		res, err := vm.enterAtCallEntrySlow(mem.Ref(f), target, hbase, code, savedMid, rid)
+		vm.mem.WriteUint64(mem.HdrStackSP, stage)
+		vm.setHandlerSP(hbase)
+		return res, err
+	}
+	res := *(*value.Value)(unsafe.Add(base, f+regBase))
+	if vm.curMid != savedMid {
+		vm.useModule(savedMid)
+	}
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = stage
+	return res, nil
+}
+
+// enterAtCallEntrySlow is enterAtCallEntry's continuation past an exit: enterNative's after its entry.
+func (vm *VM) enterAtCallEntrySlow(f mem.Ref, target, hbase uint32, code uint64, savedMid int, rid uint8) (value.Value, error) {
+	var out hostOut
+	if vm.run.out.set {
+		out, vm.run.out = vm.run.out, hostOut{}
+	}
+	if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
+		vm.adoptKernelRealm()
+	}
+	var res value.Value
+	var err error
+	if !out.set && code == 0 && vm.mem.ReadUint64(mem.HdrCurrent) == uint64(uint32(f))|uint64(target)<<32 {
+		res = value.FromPair(vm.mem.ReadSlot(f + regBase))
+	} else {
+		res, err = vm.driveNativeSegment(f, f, int(target), hbase, 0, true, code, out)
+	}
+	if vm.curMid != savedMid {
+		vm.useModule(savedMid)
+	}
+	if vm.realmID != rid {
+		vm.adoptRealmAt(rid)
 	}
 	return res, err
 }

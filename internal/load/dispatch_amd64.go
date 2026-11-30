@@ -44,6 +44,10 @@ func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *ui
 	return amd64.EnterHooked(c, off, window, arena, consts, h)
 }
 
+// CallIn enters c's call entry from Go with what h's In fields hold (the callee's frame pushed, the
+// operand region staged); h runs at the code's host call exits.
+func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 { return amd64.CallIn(c, membase, h) }
+
 // NoteGoroutine records the running goroutine for mem.RequestInterrupt, as RunAt does: for code
 // entered other than through RunAt (jitcore.DrainJobs).
 func NoteGoroutine(arena []byte) { amd64.NoteGoroutine(arena) }
