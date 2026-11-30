@@ -6,7 +6,8 @@
 // the case on an event loop with require, process and print set up, on both tiers, and fails on
 // any line that differs from node's. Where node prints what the OS decides (errno numbers, os.type,
 // a directory's size), <case>.node.<GOOS>.txt and .err, recorded by the same gen.js on that OS,
-// stand in for the linux recording.
+// stand in for the linux recording; where it differs by architecture too (the open flags),
+// <case>.node.<GOOS>_<GOARCH>.txt stands in for both.
 //
 // A case that ends the process (an uncaught exception, process.exit, an exit code) is recorded by
 // `gen.js --process`, which also writes <case>.node.err: node's exit code and stderr. CheckProcess
@@ -140,8 +141,11 @@ func Run(t *testing.T, file string, setup func(*js.Runtime) error, opts ...js.Op
 }
 
 // Recording is the file node's output for case base was recorded in (ext ".txt" or ".err"): this
-// OS's own recording when there is one, else the linux one.
+// OS and architecture's own recording when there is one, else this OS's, else the linux one.
 func Recording(base, ext string) string {
+	if p := base + ".node." + runtime.GOOS + "_" + runtime.GOARCH + ext; fileExists(p) {
+		return p
+	}
 	if p := base + ".node." + runtime.GOOS + ext; fileExists(p) {
 		return p
 	}
