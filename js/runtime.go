@@ -812,6 +812,13 @@ func (r *Runtime) MemoryLimit() int { return r.memBytes }
 var ErrConfig = errors.New("js: invalid configuration")
 
 func (r *Runtime) raw(v Value) (value.Value, error) {
+	if v.r == r && (v.p == nil || v.p.local <= 0) {
+		return v.v, nil
+	}
+	return r.rawSlow(v)
+}
+
+func (r *Runtime) rawSlow(v Value) (value.Value, error) {
 	if v.r == nil {
 		return value.Undefined, nil
 	}
@@ -1123,7 +1130,7 @@ func (r *Runtime) leave(err error) error {
 
 // isLimitErr reports whether err is an interrupt or a timeout.
 func isLimitErr(err error) bool {
-	return errors.Is(err, jsruntime.ErrInterrupted) || errors.Is(err, jsruntime.ErrDeadlineExceeded)
+	return err != nil && (errors.Is(err, jsruntime.ErrInterrupted) || errors.Is(err, jsruntime.ErrDeadlineExceeded))
 }
 
 // limitErr adds RunContext's cause to an interrupt it produced, so the error also matches
@@ -2272,6 +2279,15 @@ func (r *Runtime) ProxyParts(v Value) (target, handler Value, ok bool, err error
 		return Value{}, Value{}, false, err
 	}
 	return target, handler, true, nil
+}
+
+// IsProxy reports whether v is a Proxy, revoked or not (V8's Value::IsProxy).
+func (r *Runtime) IsProxy(v Value) bool {
+	if r.faultErr != nil {
+		return false
+	}
+	_, _, ok := r.vm.ProxyParts(r.own(v))
+	return ok
 }
 
 // IsArgumentsObject reports whether v is an arguments object.

@@ -85,8 +85,30 @@ func (c RawCall) NewTarget() Raw { return Raw{v: c.r.vm.HostNewTarget(), ok: tru
 // ToBoolean is ToBoolean(x).
 func (c RawCall) ToBoolean(x Raw) bool { return c.r.vm.ToBoolean(x.val()) }
 
-// Value makes x a Value the function can keep past the call.
-func (c RawCall) Value(x Raw) (Value, error) { return c.r.wrap(x.val()) }
+// Value makes x a Value the function can keep past the call: a pinned one.
+func (c RawCall) Value(x Raw) (Value, error) {
+	v := x.val()
+	if v.IsSmi() {
+		v = v.SmiToNumber()
+	}
+	if !needsPin(v) {
+		return Value{r: c.r, v: v}, nil
+	}
+	return c.r.pinned(v), nil
+}
+
+// Lend is x as a lent Value, good until the call returns, for the Value API: no pin is made, since
+// the caller's frame or the call's locals hold x. Keep pins it past the call.
+func (c RawCall) Lend(x Raw) Value {
+	v := x.val()
+	if v.IsSmi() {
+		v = v.SmiToNumber()
+	}
+	if !needsPin(v) {
+		return Value{r: c.r, v: v}
+	}
+	return Value{r: c.r, v: v, p: lentRec}
+}
 
 // local is v, which an operation of the call made, as a Raw good until the call returns: the
 // caller's frame holds the receiver and the arguments, the call's locals hold what it makes.
@@ -203,6 +225,42 @@ func (c RawCall) HostData(o Raw) (any, bool) {
 	return c.r.HostData(Value{r: c.r, v: o.v})
 }
 
+// HasPrivate reports whether o has a private value for p.
+func (c RawCall) HasPrivate(o Raw, p Private) bool {
+	_, ok := c.Private(o, p)
+	return ok
+}
+
+// SetPrivate sets o's private value for p; o must be an object.
+func (c RawCall) SetPrivate(o Raw, p Private, x Raw) error {
+	return c.Lend(o).SetPrivate(p, c.Lend(x))
+}
+
+// SetHostData attaches data to o, as Runtime.SetHostData.
+func (c RawCall) SetHostData(o Raw, data any) error { return c.r.SetHostData(c.Lend(o), data) }
+
+// SetInternalFieldCount gives o, an object a host constructor makes, n internal fields, as
+// Value.SetInternalFieldCount.
+func (c RawCall) SetInternalFieldCount(o Raw, n int) error { return c.Lend(o).SetInternalFieldCount(n) }
+
+// TypedArrayName is the constructor name of x's typed array kind, "" when x is not a typed array.
+func (c RawCall) TypedArrayName(x Raw) string { return c.r.vm.TypedArrayName(x.val()) }
+
+// AppendUnits appends the UTF-16 code units of the string x to dst, as Value.AppendUnits.
+func (c RawCall) AppendUnits(dst []uint16, x Raw) ([]uint16, error) {
+	return c.r.vm.StringUnits(dst, x.val())
+}
+
+// StringFromUnits is a string holding the UTF-16 code units, good until the call returns.
+func (c RawCall) StringFromUnits(units []uint16) (Raw, error) {
+	c.collectIfPressed()
+	v, err := c.r.vm.StringFromUnits(units)
+	if err != nil {
+		return Raw{}, c.r.convertErr(err)
+	}
+	return c.local(v), nil
+}
+
 // Fields is o's internal fields, as Value.Fields.
 func (c RawCall) Fields(o Raw) RawFields {
 	ctx, n := c.r.vm.InternalFieldsOf(o.val())
@@ -291,7 +349,8 @@ func (c RawCall) rawArgs(args []Raw) ([]value.Value, int) {
 }
 
 // RawFunc is a host function that reads its arguments as Raw values and converts only what it uses
-// (docs/70). Its zero result is undefined.
+// (docs/70). Its zero result is undefined. The Values the Value API makes in its body are lent, as a
+// lent host function's are (NewLentFunction): Keep, or RawCall.Value, makes one it keeps.
 type RawFunc func(c RawCall) (Raw, error)
 
 // NewRawFunction is NewFunction for a RawFunc.
@@ -330,7 +389,8 @@ func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 				res, err = value.Undefined, r.fromPanic(p)
 			}
 		}()
-		r.bodies = append(r.bodies, pinnedBody)
+		// What the Value API makes in the body is lent, as in a lent host function's (Lend).
+		r.bodies = append(r.bodies, lentBody)
 		out, ferr := fn(RawCall{r: r, this: this, args: args})
 		if ferr != nil {
 			return value.Undefined, r.toThrow(ferr)
