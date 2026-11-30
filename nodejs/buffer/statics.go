@@ -17,6 +17,15 @@ func (s *state) jsFn(name string, length int, f js.Func) (js.Value, error) {
 	return v, v.DefineDataProperty("length", s.num(float64(length)), false, false, true)
 }
 
+// rawFn is jsFn for a raw host function (docs/70).
+func (s *state) rawFn(name string, length int, f js.RawFunc) (js.Value, error) {
+	v, err := s.r.NewRawConstructor(name, f)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return v, v.DefineDataProperty("length", s.num(float64(length)), false, false, true)
+}
+
 // method is a function the way node's C++ binding makes one, or an arrow function: no prototype,
 // not a constructor.
 func (s *state) method(name string, length int, f js.Func) (js.Value, error) {
@@ -62,12 +71,14 @@ func (s *state) installStatics() error {
 			return r.ToValue(ok)
 		}, false},
 		{"concat", 2, s.concat, false},
-		{"byteLength", 2, s.byteLengthFn, false},
+		{"byteLength", 2, nil, false},
 	}
 	for _, st := range statics {
 		var fn js.Value
 		var err error
-		if st.arrow {
+		if st.f == nil {
+			fn, err = s.rawFn(st.name, st.length, s.byteLengthFn)
+		} else if st.arrow {
 			fn, err = s.method(st.name, st.length, st.f)
 		} else {
 			fn, err = s.jsFn(st.name, st.length, st.f)
@@ -573,34 +584,43 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 }
 
 // byteLengthFn is Buffer.byteLength(string[, encoding]).
-func (s *state) byteLengthFn(call js.FunctionCall) (js.Value, error) {
-	r := s.r
-	str, enc := call.Argument(0), call.Argument(1)
+func (s *state) byteLengthFn(c js.RawCall) (js.Raw, error) {
+	str, enc := c.Arg(0), c.Arg(1)
 	if !str.IsString() {
-		if str.IsArrayBufferView() || s.isAnyArrayBuffer(str) {
-			return str.Get("byteLength")
+		v := c.Lend(str)
+		if v.IsArrayBufferView() || s.isAnyArrayBuffer(v) {
+			n, err := v.Get("byteLength")
+			return n.Raw(), err
 		}
-		return js.Value{}, errors.ArgType(r, "string", []string{"string", "Buffer", "ArrayBuffer"}, str)
+		return js.Raw{}, errors.ArgType(s.r, "string", []string{"string", "Buffer", "ArrayBuffer"}, v)
 	}
-	v := str.String()
-	if v == "" {
-		return r.ToValue(0)
-	}
-	if !enc.ToBoolean() || enc.IsString() && enc.String() == "utf8" {
-		return r.ToValue(byteLength(v, encUTF8))
-	}
-	if enc.IsString() && enc.String() == "ascii" {
-		return r.ToValue(unitLen(v))
-	}
-	name, err := enc.ToString()
+	v, err := c.ToString(str)
 	if err != nil {
-		return js.Value{}, err
+		return js.Raw{}, err
+	}
+	if v == "" {
+		return js.NumberRaw(0), nil
+	}
+	if !c.ToBoolean(enc) {
+		return js.NumberRaw(float64(byteLength(v, encUTF8))), nil
+	}
+	name, err := c.ToString(enc)
+	if err != nil {
+		return js.Raw{}, err
+	}
+	if enc.IsString() {
+		switch name {
+		case "utf8":
+			return js.NumberRaw(float64(byteLength(v, encUTF8))), nil
+		case "ascii":
+			return js.NumberRaw(float64(unitLen(v))), nil
+		}
 	}
 	e, ok := getEncoding(name)
 	if !ok {
 		e = encUTF8
 	}
-	return r.ToValue(byteLength(v, e))
+	return js.NumberRaw(float64(byteLength(v, e))), nil
 }
 
 // goGet is v[name] for any value.

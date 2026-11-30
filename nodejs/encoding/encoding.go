@@ -39,6 +39,7 @@ type state struct {
 	encoderStreamClass, decoderStreamCls *webidl.Class
 	uint8Array                           js.Value
 	fns                                  map[string]js.Value
+	fatalKey, ignoreBOMKey               js.PropKey
 }
 
 type stateKey struct{}
@@ -64,22 +65,46 @@ func (s *state) bytesValue(b []byte) (js.Value, error) {
 	return s.r.New(s.uint8Array, ab)
 }
 
+// encodeInto writes as much of str's UTF-8 as fits whole in buf, each lone surrogate U+FFFD, and
+// returns the UTF-16 units read and the bytes written.
+func encodeInto(str string, buf []byte) (read, written int) {
+	for i := 0; i < len(str); {
+		c, n := wtf8.DecodeRuneInString(str[i:])
+		units := 1
+		if c >= 0x10000 {
+			units = 2
+		}
+		if c >= 0xD800 && c <= 0xDFFF {
+			c = utf8.RuneError
+		}
+		size := utf8.RuneLen(c)
+		if written+size > len(buf) {
+			break
+		}
+		utf8.EncodeRune(buf[written:], c)
+		written += size
+		read += units
+		i += n
+	}
+	return read, written
+}
+
 // encodeUTF8 is a USVString's UTF-8: each lone surrogate U+FFFD.
 func encodeUTF8(str string) []byte { return []byte(webidl.ToWellFormed(str)) }
 
 // newDecoder reads a decoder's label and options, as node's TextDecoder constructor does.
-func (s *state) newDecoder(label, opts js.Value) (*decoder, error) {
+func (s *state) newDecoder(c js.RawCall, label, opts js.Raw) (*decoder, error) {
 	r := s.r
 	l := "utf-8"
 	if !label.IsUndefined() {
-		str, err := label.ToString()
+		str, err := c.ToString(label)
 		if err != nil {
 			return nil, err
 		}
 		l = str
 	}
-	if !webidl.IsDictionary(opts) && !opts.IsFunction() {
-		return nil, webidl.InvalidArgType(r, "options", "of type object", opts)
+	if !opts.IsNullish() && !opts.IsObject() {
+		return nil, webidl.InvalidArgType(r, "options", "of type object", c.Lend(opts))
 	}
 	name, ok := textcodec.Lookup(l)
 	if !ok {
@@ -87,15 +112,15 @@ func (s *state) newDecoder(label, opts js.Value) (*decoder, error) {
 	}
 	d := &decoder{name: name}
 	if !opts.IsNullish() {
-		f, err := opts.Get("fatal")
+		f, err := c.Get(opts, s.fatalKey)
 		if err != nil {
 			return nil, err
 		}
-		b, err := opts.Get("ignoreBOM")
+		b, err := c.Get(opts, s.ignoreBOMKey)
 		if err != nil {
 			return nil, err
 		}
-		d.fatal, d.ignoreBOM = f.ToBoolean(), b.ToBoolean()
+		d.fatal, d.ignoreBOM = c.ToBoolean(f), c.ToBoolean(b)
 	}
 	d.dec = textcodec.NewDecoder(name, d.fatal, d.ignoreBOM)
 	return d, nil
@@ -227,50 +252,40 @@ func (s *state) defineEncoder() error {
 	}); err != nil {
 		return err
 	}
-	if err := c.Method("encodeInto", 2, func(call js.FunctionCall) (js.Value, error) {
-		if err := this(call); err != nil {
-			return js.Value{}, err
+	readKey, err := r.PropKey("read")
+	if err != nil {
+		return err
+	}
+	writtenKey, err := r.PropKey("written")
+	if err != nil {
+		return err
+	}
+	if err := c.RawMethod("encodeInto", 2, func(call js.RawCall) (js.Raw, error) {
+		if !call.HasPrivate(call.This(), encoderBrand) {
+			return js.Raw{}, webidl.Coded(r, "TypeError", "ERR_INVALID_THIS", "Value of \"this\" must be of type TextEncoder")
 		}
-		src := call.Argument(0)
+		src := call.Arg(0)
 		if !src.IsString() {
-			return js.Value{}, webidl.InvalidArgType(r, "src", "of type string", src)
+			return js.Raw{}, webidl.InvalidArgType(r, "src", "of type string", call.Lend(src))
 		}
-		str, err := src.ToString()
+		str, err := call.ToString(src)
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
-		dest := call.Argument(1)
-		if r.TypedArrayName(dest) != "Uint8Array" {
-			return js.Value{}, webidl.InvalidArgType(r, "dest", "an instance of Uint8Array", dest)
+		dest := call.Arg(1)
+		if call.TypedArrayName(dest) != "Uint8Array" {
+			return js.Raw{}, webidl.InvalidArgType(r, "dest", "an instance of Uint8Array", call.Lend(dest))
 		}
-		buf, _ := r.Bytes(dest)
-		read, written := 0, 0
-		for i := 0; i < len(str); {
-			c, n := wtf8.DecodeRuneInString(str[i:])
-			units := 1
-			if c >= 0x10000 {
-				units = 2
-			}
-			if c >= 0xD800 && c <= 0xDFFF {
-				c = utf8.RuneError
-			}
-			size := utf8.RuneLen(c)
-			if written+size > len(buf) {
-				break
-			}
-			utf8.EncodeRune(buf[written:], c)
-			written += size
-			read += units
-			i += n
-		}
-		o, err := r.NewObject()
+		buf, _ := call.Bytes(dest)
+		read, written := encodeInto(str, buf)
+		o, err := call.NewObject()
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
-		if err := o.Set("read", read); err != nil {
-			return js.Value{}, err
+		if err := call.Set(o, readKey, js.NumberRaw(float64(read))); err != nil {
+			return js.Raw{}, err
 		}
-		return o, o.Set("written", written)
+		return o, call.Set(o, writtenKey, js.NumberRaw(float64(written)))
 	}); err != nil {
 		return err
 	}
@@ -302,8 +317,14 @@ func (s *state) defineEncoder() error {
 func (s *state) defineDecoder() error {
 	r := s.r
 	var err error
-	if s.decoderClass, err = webidl.NewScopedClass(r, "TextDecoder", 0, func(call js.FunctionCall) (any, error) {
-		return s.newDecoder(call.Argument(0), call.Argument(1))
+	if s.fatalKey, err = r.PropKey("fatal"); err != nil {
+		return err
+	}
+	if s.ignoreBOMKey, err = r.PropKey("ignoreBOM"); err != nil {
+		return err
+	}
+	if s.decoderClass, err = webidl.NewRawClass(r, "TextDecoder", 0, func(c js.RawCall) (any, error) {
+		return s.newDecoder(c, c.Arg(0), c.Arg(1))
 	}); err != nil {
 		return err
 	}
@@ -494,15 +515,16 @@ func (s *state) defineStreams() error {
 	}); err != nil {
 		return err
 	}
-	if s.decoderStreamCls, err = webidl.NewScopedClass(r, "TextDecoderStream", 0, func(call js.FunctionCall) (any, error) {
-		d, err := s.newDecoder(call.Argument(0), call.Argument(1))
+	if s.decoderStreamCls, err = webidl.NewRawClass(r, "TextDecoderStream", 0, func(c js.RawCall) (any, error) {
+		d, err := s.newDecoder(c, c.Arg(0), c.Arg(1))
 		if err != nil {
 			return nil, err
 		}
-		if err := r.SetHostData(call.This, d); err != nil {
+		this := c.Lend(c.This())
+		if err := r.SetHostData(this, d); err != nil {
 			return nil, err
 		}
-		return nil, s.transformFor(call.This, "decodeChunk", "decodeFlush")
+		return nil, s.transformFor(this, "decodeChunk", "decodeFlush")
 	}); err != nil {
 		return err
 	}

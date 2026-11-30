@@ -13,7 +13,7 @@ import (
 type method struct {
 	name   string
 	length int
-	fn     js.Func
+	fn     js.RawFunc
 }
 
 func Require(r *js.Runtime, module js.Value) error {
@@ -63,66 +63,82 @@ func (m *mod) namespace(win bool) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	str := func(p units, err error) (js.Value, error) {
+	str := func(c js.RawCall, p units, err error) (js.Raw, error) {
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
-		return m.str(p)
+		return c.StringFromUnits(p)
 	}
-	oneString := func(name string, f func(units) units) js.Func {
-		return func(call js.FunctionCall) (js.Value, error) {
-			p, err := m.validateString(call.Argument(0), name)
+	oneString := func(name string, f func(units) units) js.RawFunc {
+		return func(c js.RawCall) (js.Raw, error) {
+			p, err := m.validateString(c.Lend(c.Arg(0)), name)
 			if err != nil {
-				return js.Value{}, err
+				return js.Raw{}, err
 			}
-			return m.str(f(p))
+			return c.StringFromUnits(f(p))
+		}
+	}
+	all := func(f func([]js.Value) (units, error)) js.RawFunc {
+		return func(c js.RawCall) (js.Raw, error) {
+			args, top := m.lendArgs(c)
+			p, err := f(args)
+			m.args = m.args[:top]
+			return str(c, p, err)
+		}
+	}
+	two := func(f func(a, b js.Value) (units, error)) js.RawFunc {
+		return func(c js.RawCall) (js.Raw, error) {
+			p, err := f(c.Lend(c.Arg(0)), c.Lend(c.Arg(1)))
+			return str(c, p, err)
 		}
 	}
 	var methods []method
 	if win {
 		methods = []method{
-			{"resolve", 0, func(call js.FunctionCall) (js.Value, error) { return str(m.win32Resolve(call.Arguments)) }},
+			{"resolve", 0, all(m.win32Resolve)},
 			{"normalize", 1, oneString("path", win32Normalize)},
-			{"isAbsolute", 1, func(call js.FunctionCall) (js.Value, error) {
-				p, err := m.validateString(call.Argument(0), "path")
+			{"isAbsolute", 1, func(c js.RawCall) (js.Raw, error) {
+				p, err := m.validateString(c.Lend(c.Arg(0)), "path")
 				if err != nil {
-					return js.Value{}, err
+					return js.Raw{}, err
 				}
-				return r.ToValue(win32IsAbsolute(p))
+				return js.BoolRaw(win32IsAbsolute(p)), nil
 			}},
-			{"join", 0, func(call js.FunctionCall) (js.Value, error) { return str(m.win32Join(call.Arguments)) }},
-			{"relative", 2, func(call js.FunctionCall) (js.Value, error) {
-				return str(m.win32Relative(call.Argument(0), call.Argument(1)))
+			{"join", 0, all(m.win32Join)},
+			{"relative", 2, two(m.win32Relative)},
+			{"toNamespacedPath", 1, func(c js.RawCall) (js.Raw, error) {
+				v, err := m.win32ToNamespacedPath(c.Lend(c.Arg(0)))
+				return v.Raw(), err
 			}},
-			{"toNamespacedPath", 1, func(call js.FunctionCall) (js.Value, error) { return m.win32ToNamespacedPath(call.Argument(0)) }},
 			{"dirname", 1, oneString("path", win32Dirname)},
-			{"basename", 2, func(call js.FunctionCall) (js.Value, error) { return m.basename(call, driveStart, isPathSeparator) }},
+			{"basename", 2, func(c js.RawCall) (js.Raw, error) { return m.basename(c, driveStart, isPathSeparator) }},
 			{"extname", 1, oneString("path", func(p units) units { return extname(p, driveStart(p), isPathSeparator) })},
 		}
 	} else {
 		methods = []method{
-			{"resolve", 0, func(call js.FunctionCall) (js.Value, error) { return str(m.posixResolve(call.Arguments)) }},
+			{"resolve", 0, all(m.posixResolve)},
 			{"normalize", 1, oneString("path", posixNormalize)},
-			{"isAbsolute", 1, func(call js.FunctionCall) (js.Value, error) {
-				p, err := m.validateString(call.Argument(0), "path")
+			{"isAbsolute", 1, func(c js.RawCall) (js.Raw, error) {
+				p, err := m.validateString(c.Lend(c.Arg(0)), "path")
 				if err != nil {
-					return js.Value{}, err
+					return js.Raw{}, err
 				}
-				return r.ToValue(len(p) > 0 && p[0] == charForwardSlash)
+				return js.BoolRaw(len(p) > 0 && p[0] == charForwardSlash), nil
 			}},
-			{"join", 0, func(call js.FunctionCall) (js.Value, error) {
-				if p, ok := posixJoinASCII(call.Arguments); ok {
-					return r.ToValue(p)
+			{"join", 0, func(c js.RawCall) (js.Raw, error) {
+				args, top := m.lendArgs(c)
+				defer func() { m.args = m.args[:top] }()
+				if p, ok := posixJoinASCII(args); ok {
+					return c.String(p)
 				}
-				return str(m.posixJoin(call.Arguments))
+				p, err := m.posixJoin(args)
+				return str(c, p, err)
 			}},
-			{"relative", 2, func(call js.FunctionCall) (js.Value, error) {
-				return str(m.posixRelative(call.Argument(0), call.Argument(1)))
-			}},
-			{"toNamespacedPath", 1, func(call js.FunctionCall) (js.Value, error) { return call.Argument(0), nil }},
+			{"relative", 2, two(m.posixRelative)},
+			{"toNamespacedPath", 1, func(c js.RawCall) (js.Raw, error) { return c.Arg(0), nil }},
 			{"dirname", 1, oneString("path", posixDirname)},
-			{"basename", 2, func(call js.FunctionCall) (js.Value, error) {
-				return m.basename(call, func(units) int { return 0 }, isPosixPathSeparator)
+			{"basename", 2, func(c js.RawCall) (js.Raw, error) {
+				return m.basename(c, func(units) int { return 0 }, isPosixPathSeparator)
 			}},
 			{"extname", 1, oneString("path", func(p units) units { return extname(p, 0, isPosixPathSeparator) })},
 		}
@@ -145,14 +161,18 @@ func (m *mod) namespace(win bool) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, f := range []method{
-		{"parse", 1, func(call js.FunctionCall) (js.Value, error) {
-			p, err := m.validateString(call.Argument(0), "path")
+		{"parse", 1, func(c js.RawCall) (js.Raw, error) {
+			p, err := m.validateString(c.Lend(c.Arg(0)), "path")
 			if err != nil {
-				return js.Value{}, err
+				return js.Raw{}, err
 			}
-			return m.parsedObject(parse(p))
+			o, err := m.parsedObject(parse(p))
+			return o.Raw(), err
 		}},
-		{"matchesGlob", 2, func(call js.FunctionCall) (js.Value, error) { return m.matchesGlob(call, win) }},
+		{"matchesGlob", 2, func(c js.RawCall) (js.Raw, error) {
+			ok, err := m.matchesGlob(c.Lend(c.Arg(0)), c.Lend(c.Arg(1)), win)
+			return js.BoolRaw(ok), err
+		}},
 	} {
 		if err := m.define(ns, f); err != nil {
 			return js.Value{}, err
@@ -175,30 +195,39 @@ func (m *mod) namespace(win bool) (js.Value, error) {
 	return ns, nil
 }
 
-// define makes one of path's functions: scoped, since they keep nothing past a call.
+// define makes one of path's functions: raw, since they keep nothing past a call.
 func (m *mod) define(ns js.Value, f method) error {
-	fn, err := m.r.NewScopedMethod(f.name, f.length, f.fn)
+	fn, err := m.r.NewRawMethod(f.name, f.length, f.fn)
 	if err != nil {
 		return err
 	}
 	return ns.Set(f.name, fn)
 }
 
-func (m *mod) basename(call js.FunctionCall, start func(units) int, isSep func(uint16) bool) (js.Value, error) {
-	suffixV := call.Argument(1)
+// lendArgs is c's arguments as lent Values, on a stack the caller pops to top.
+func (m *mod) lendArgs(c js.RawCall) ([]js.Value, int) {
+	top := len(m.args)
+	for i := range c.Len() {
+		m.args = append(m.args, c.Lend(c.Arg(i)))
+	}
+	return m.args[top:len(m.args):len(m.args)], top
+}
+
+func (m *mod) basename(c js.RawCall, start func(units) int, isSep func(uint16) bool) (js.Raw, error) {
+	suffixV := c.Arg(1)
 	var suffix units
 	if !suffixV.IsUndefined() {
-		s, err := m.validateString(suffixV, "suffix")
+		s, err := m.validateString(c.Lend(suffixV), "suffix")
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		suffix = s
 	}
-	p, err := m.validateString(call.Argument(0), "path")
+	p, err := m.validateString(c.Lend(c.Arg(0)), "path")
 	if err != nil {
-		return js.Value{}, err
+		return js.Raw{}, err
 	}
-	return m.str(basename(p, suffix, !suffixV.IsUndefined(), start(p), isSep))
+	return c.StringFromUnits(basename(p, suffix, !suffixV.IsUndefined(), start(p), isSep))
 }
 
 func (m *mod) parsedObject(p parsed) (js.Value, error) {

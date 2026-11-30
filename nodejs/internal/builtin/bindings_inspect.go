@@ -152,7 +152,7 @@ func typesBinding(r *js.Runtime) (js.Value, error) {
 		{"isArrayBuffer", isArrayBuffer},
 		{"isDataView", class("DataView")},
 		{"isSharedArrayBuffer", r.IsSharedArrayBuffer},
-		{"isProxy", func(v js.Value) bool { _, _, ok, err := r.ProxyParts(v); return err == nil && ok }},
+		{"isProxy", r.IsProxy},
 		{"isModuleNamespaceObject", r.IsModuleNamespace},
 		{"isAnyArrayBuffer", func(v js.Value) bool { return isArrayBuffer(v) || r.IsSharedArrayBuffer(v) }},
 		{"isBoxedPrimitive", func(v js.Value) bool { _, ok, err := r.BoxedPrimitive(v); return err == nil && ok }},
@@ -163,8 +163,8 @@ func typesBinding(r *js.Runtime) (js.Value, error) {
 	}
 	for _, c := range checks {
 		is := c.is
-		f, err := r.NewScopedFunction(c.name, func(call js.FunctionCall) (js.Value, error) {
-			return r.ToValue(is(call.Argument(0)))
+		f, err := r.NewRawFunction(c.name, func(call js.RawCall) (js.Raw, error) {
+			return js.BoolRaw(is(call.Lend(call.Arg(0)))), nil
 		})
 		if err != nil {
 			return js.Value{}, err

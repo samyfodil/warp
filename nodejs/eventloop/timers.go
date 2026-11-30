@@ -72,15 +72,14 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 	fns := []struct {
 		name string
 		f    js.Func
+		raw  js.RawFunc
 	}{
-		{"setupTimers", func(call js.FunctionCall) (js.Value, error) {
+		{name: "setupTimers", f: func(call js.FunctionCall) (js.Value, error) {
 			loop.processImmediate, loop.processTimers = call.Argument(0).Keep(), call.Argument(1).Keep()
 			return js.Value{}, nil
 		}},
-		{"getLibuvNow", func(js.FunctionCall) (js.Value, error) {
-			return r.ToValue(loop.getNow())
-		}},
-		{"scheduleTimer", func(call js.FunctionCall) (js.Value, error) {
+		{name: "getLibuvNow", raw: func(js.RawCall) (js.Raw, error) { return js.NumberRaw(loop.getNow()), nil }},
+		{name: "scheduleTimer", f: func(call js.FunctionCall) (js.Value, error) {
 			ms, err := call.Argument(0).ToInteger()
 			if err != nil {
 				return js.Value{}, err
@@ -88,17 +87,23 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 			loop.scheduleTimer(float64(ms))
 			return js.Value{}, nil
 		}},
-		{"toggleTimerRef", func(call js.FunctionCall) (js.Value, error) {
+		{name: "toggleTimerRef", f: func(call js.FunctionCall) (js.Value, error) {
 			loop.timerRefed = call.Argument(0).ToBoolean()
 			return js.Value{}, nil
 		}},
-		{"toggleImmediateRef", func(call js.FunctionCall) (js.Value, error) {
+		{name: "toggleImmediateRef", f: func(call js.FunctionCall) (js.Value, error) {
 			loop.immediateIdle = call.Argument(0).ToBoolean()
 			return js.Value{}, nil
 		}},
 	}
 	for _, f := range fns {
-		if err := goutil.SetScopedFunc(r, o, f.name, f.f); err != nil {
+		if f.raw == nil {
+			if err := goutil.SetScopedFunc(r, o, f.name, f.f); err != nil {
+				return js.Value{}, err
+			}
+			continue
+		}
+		if err := goutil.SetRawFunc(r, o, f.name, f.raw); err != nil {
 			return js.Value{}, err
 		}
 	}

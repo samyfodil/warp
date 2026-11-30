@@ -162,6 +162,7 @@ type mod struct {
 	r *js.Runtime
 	// lower is String.prototype.toLowerCase as path found it, as node's primordials hold it.
 	lower js.Value
+	args  []js.Value
 }
 
 func (m *mod) str(p units) (js.Value, error) { return m.r.StringFromUnits(p) }
@@ -1366,17 +1367,17 @@ func itoa(i int) string {
 }
 
 // matchesGlob is node's internal/fs/glob matchGlobPattern: minimatch with the options node passes.
-func (m *mod) matchesGlob(call js.FunctionCall, windows bool) (js.Value, error) {
+func (m *mod) matchesGlob(pathV, patternV js.Value, windows bool) (bool, error) {
 	if err := warning.Experimental(m.r, "glob"); err != nil {
-		return js.Value{}, err
+		return false, err
 	}
-	path, err := m.validateString(call.Argument(0), "path")
+	path, err := m.validateString(pathV, "path")
 	if err != nil {
-		return js.Value{}, err
+		return false, err
 	}
-	pattern, err := m.validateString(call.Argument(1), "pattern")
+	pattern, err := m.validateString(patternV, "pattern")
 	if err != nil {
-		return js.Value{}, err
+		return false, err
 	}
 	platform := "posix"
 	if windows {
@@ -1391,8 +1392,5 @@ func (m *mod) matchesGlob(call js.FunctionCall, windows bool) (js.Value, error) 
 		Platform:             platform,
 		NoCaseMagicOnly:      true,
 	})
-	if err != nil {
-		return js.Value{}, err
-	}
-	return m.r.ToValue(ok)
+	return ok, err
 }

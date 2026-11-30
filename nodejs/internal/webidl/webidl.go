@@ -53,6 +53,26 @@ func NewLentClass(r *js.Runtime, name string, length int, construct func(call js
 	return c, c.init(ctor, length)
 }
 
+// NewRawClass is NewLentClass with a raw constructor (js.RawFunc), for an interface constructed on a
+// hot path: construct returns the instance's host data, if any.
+func NewRawClass(r *js.Runtime, name string, length int, construct func(c js.RawCall) (any, error)) (*Class, error) {
+	c := &Class{r: r, Name: name, Scoped: true, Lent: true}
+	ctor, err := r.NewRawConstructor(name, func(call js.RawCall) (js.Raw, error) {
+		if call.NewTarget().IsUndefined() {
+			return js.Raw{}, Throw(r, "TypeError", "Class constructor "+name+" cannot be invoked without 'new'")
+		}
+		data, err := construct(call)
+		if err != nil || data == nil {
+			return js.Raw{}, err
+		}
+		return js.Raw{}, call.SetHostData(call.This(), data)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return c, c.init(ctor, length)
+}
+
 // interfaceConstructor is the interface name's constructor running construct.
 func interfaceConstructor(r *js.Runtime, name string, construct func(call js.FunctionCall) (any, error)) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
