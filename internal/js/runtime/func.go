@@ -2205,23 +2205,42 @@ func (vm *VM) callNativePlain(fn value.Value, target uint32, nf *shared.Fn, this
 
 // enterNative runs flat function target's code cf from its start in f, its bound frame whose window
 // is w, to its return: one that takes no exit comes straight back to Go, and any exit continues in
-// the driver (driveNativeResume). hbase is the handler stack's depth at the entry.
+// the driver (driveNativeSegment). A host call the code makes is stepped where it makes it
+// (HostExit), with the driver's state, so a call that returns resumes the code without the driver.
+// hbase is the handler stack's depth at the entry.
 func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byte, hbase uint32) (value.Value, error) {
 	vm.flushHost()
 	entry := uint64(uint32(f)) | uint64(target)<<32
 	vm.mem.WriteUint64(mem.HdrCurrent, entry)
 	savedMid, rid := vm.curMid, vm.realmID
 	vm.useFnModule(int(target))
-	code := load.RunAt(cf, 0, w, vm.mem.Bytes(), int(vm.constBodyRef()))
-	if vm.mem.ReadUint8(mem.HdrRealmID) != rid {
+	arena := vm.mem.Bytes()
+	if vm.loweredDepth == 0 {
+		// A driver further up this goroutine's stack recorded it already.
+		load.NoteGoroutine(arena)
+	}
+	// No host call is out at an entry: HostExit leaves one only for the driver it returns to.
+	vm.loweredDepth++
+	savedDrv, savedTerm := vm.drvCur, vm.run.term
+	vm.run.term = f
+	code := load.EnterHooked(cf, 0, (*uint64)(unsafe.Pointer(&w[0])), &arena[0],
+		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])), &vm.hook)
+	var out hostOut
+	if vm.run.out.set {
+		out, vm.run.out = vm.run.out, hostOut{}
+	}
+	vm.loweredDepth--
+	vm.drvCur, vm.run.term = savedDrv, savedTerm
+	if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
 		vm.adoptKernelRealm()
 	}
 	var res value.Value
 	var err error
-	if code == 0 && vm.mem.ReadUint64(mem.HdrCurrent) == entry {
-		res = value.FromPair(*windowSlot(w, 0))
+	if !out.set && code == 0 && vm.mem.ReadUint64(mem.HdrCurrent) == entry {
+		// A host call may have moved the arena: the return slot is read from where it is now.
+		res = value.FromPair(vm.mem.ReadSlot(f + regBase))
 	} else {
-		res, err = vm.driveNativeResume(f, int(target), hbase, code)
+		res, err = vm.driveNativeSegment(f, f, int(target), hbase, 0, true, code, out)
 	}
 	if vm.curMid != savedMid {
 		vm.useModule(savedMid)

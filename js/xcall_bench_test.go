@@ -74,6 +74,41 @@ func BenchmarkXGoToJS(b *testing.B) {
 	}
 }
 
+// BenchmarkXNested is a Go function calling back into JS whose callback calls Go, the shape of a
+// JSON.parse reviver or a promise reaction making a host call: per iteration a call into Go, one
+// back into JS, and one into Go from there.
+func BenchmarkXNested(b *testing.B) {
+	r, _ := New()
+	defer r.Close()
+	add, err := r.NewRawFunction("add", func(c RawCall) (Raw, error) {
+		x, _ := c.Arg(0).Number()
+		y, _ := c.Arg(1).Number()
+		return NumberRaw(x + y), nil
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	apply, err := r.NewRawFunction("apply", func(c RawCall) (Raw, error) {
+		return c.Call(c.Arg(0), Raw{}, c.Arg(1), c.Arg(2))
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	r.Set("add", add)
+	r.Set("apply", apply)
+	fn, err := r.RunString(`(function (n) { let s = 0; const f = (a, b) => add(a, b); for (let i = 0; i < n; i++) s = apply(f, s, i); return s })`)
+	if err != nil {
+		b.Fatal(err)
+	}
+	n := must(b)(r.ToValue(1000))
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := r.Call(fn, Value{}, n); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkXJSToGoFunc(b *testing.B) {
 	r, _ := New()
 	defer r.Close()

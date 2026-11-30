@@ -90,7 +90,7 @@ func (vm *VM) driveNativeFrom(termFrame, frame mem.Ref, funcIdx int, hbase uint3
 		FuncEntryHook(vm.fnRefMid(uint32(funcIdx)), vm.fnRefIdx(uint32(funcIdx)), true)
 	}
 	rid := vm.realmID
-	v, err := vm.driveNativeSegment(termFrame, frame, funcIdx, hbase, off, false, 0)
+	v, err := vm.driveNativeSegment(termFrame, frame, funcIdx, hbase, off, false, 0, hostOut{})
 	if vm.realmID != rid {
 		vm.adoptRealmAt(rid) // a throw out of code the call kernel switched realms in
 	}
@@ -100,16 +100,17 @@ func (vm *VM) driveNativeFrom(termFrame, frame mem.Ref, funcIdx int, hbase uint3
 // driveNativeResume is driveNative for termFrame running funcIdx, whose code Go already entered at
 // its start and which took exit code.
 func (vm *VM) driveNativeResume(termFrame mem.Ref, funcIdx int, hbase uint32, code uint64) (value.Value, error) {
-	return vm.driveNativeSegment(termFrame, termFrame, funcIdx, hbase, 0, true, code)
+	return vm.driveNativeSegment(termFrame, termFrame, funcIdx, hbase, 0, true, code, hostOut{})
 }
 
 // driveNativeSegment brackets driveNativeExits with the driver's state: a pending exit code is the one
-// the code at frame already took.
-func (vm *VM) driveNativeSegment(termFrame, frame mem.Ref, funcIdx int, hbase uint32, off int, pending bool, code uint64) (value.Value, error) {
+// the code at frame already took, and out the host call HostExit stepped there and did not resume
+// past, if it did.
+func (vm *VM) driveNativeSegment(termFrame, frame mem.Ref, funcIdx int, hbase uint32, off int, pending bool, code uint64, out hostOut) (value.Value, error) {
 	vm.flushHost()
 	vm.loweredDepth++ // native frames on the stack, which the collector walks through the exit stack
 	savedMid, savedDrv, savedRun := vm.curMid, vm.drvCur, vm.run
-	vm.run = nativeRun{term: termFrame}
+	vm.run = nativeRun{term: termFrame, out: out}
 	defer func() {
 		vm.loweredDepth--
 		vm.drvCur, vm.run = savedDrv, savedRun
@@ -143,28 +144,28 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			vm.mem.WriteUint64(mem.HdrCurrent, uint64(uint32(frame))|uint64(uint32(funcIdx))<<32)
 			vm.useFnModule(funcIdx)
 			code = vm.enterNativeCode(fn, frame, off)
-			if vm.run.out.set {
-				// A host call HostExit stepped and did not resume past: it threw, or parked termFrame.
-				o := vm.run.out
-				vm.run.out = hostOut{}
-				if o.err == nil {
-					vm.nat.PopExit(o.saved)
-					return value.Value{}, nil
-				}
-				f, fi, landing, herr := vm.nativeCatch(o.err, termFrame, o.frame, o.funcIdx, hbase, int(o.pc))
-				vm.nat.PopExit(o.saved)
-				if herr != nil {
-					return value.Undefined, herr
-				}
-				frame, funcIdx, off = f, fi, landing
-				fn = vm.nat.Fns[funcIdx]
-				continue
-			}
-			if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
+			if !vm.run.out.set && vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
 				vm.adoptKernelRealm()
 			}
 		}
 		pending = false
+		if vm.run.out.set {
+			// A host call HostExit stepped and did not resume past: it threw, or parked termFrame.
+			o := vm.run.out
+			vm.run.out = hostOut{}
+			if o.err == nil {
+				vm.nat.PopExit(o.saved)
+				return value.Value{}, nil
+			}
+			f, fi, landing, herr := vm.nativeCatch(o.err, termFrame, o.frame, o.funcIdx, hbase, int(o.pc))
+			vm.nat.PopExit(o.saved)
+			if herr != nil {
+				return value.Undefined, herr
+			}
+			frame, funcIdx, off = f, fi, landing
+			fn = vm.nat.Fns[funcIdx]
+			continue
+		}
 		if cur := vm.mem.ReadUint64(mem.HdrCurrent); mem.Ref(uint32(cur)) != frame || int(uint32(cur>>32)) != funcIdx {
 			frame, funcIdx = mem.Ref(uint32(cur)), int(uint32(cur>>32))
 			fn = vm.nat.Fns[funcIdx]
