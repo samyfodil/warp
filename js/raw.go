@@ -35,6 +35,17 @@ func (x Raw) Number() (float64, bool) {
 	return x.v.Number(), true
 }
 
+// IsNullish reports whether x is undefined or null.
+func (x Raw) IsNullish() bool {
+	return !x.ok || x.v.Kind == value.KindUndefined || x.v.Kind == value.KindNull
+}
+
+// IsString reports typeof x === "string".
+func (x Raw) IsString() bool { return x.ok && x.v.IsString() }
+
+// IsObject reports whether x is an object, functions included.
+func (x Raw) IsObject() bool { return x.ok && x.v.IsObjectLike() }
+
 // NumberRaw is the number f as a Raw.
 func NumberRaw(f float64) Raw { return Raw{v: value.Number(f), ok: true} }
 
@@ -68,11 +79,216 @@ func (c RawCall) Arg(i int) Raw {
 // This is the call's receiver.
 func (c RawCall) This() Raw { return Raw{v: c.this, ok: true} }
 
+// NewTarget is the call's new.target: undefined unless it constructs.
+func (c RawCall) NewTarget() Raw { return Raw{v: c.r.vm.HostNewTarget(), ok: true} }
+
 // ToBoolean is ToBoolean(x).
 func (c RawCall) ToBoolean(x Raw) bool { return c.r.vm.ToBoolean(x.val()) }
 
 // Value makes x a Value the function can keep past the call.
 func (c RawCall) Value(x Raw) (Value, error) { return c.r.wrap(x.val()) }
+
+// local is v, which an operation of the call made, as a Raw good until the call returns: the
+// caller's frame holds the receiver and the arguments, the call's locals hold what it makes.
+func (c RawCall) local(v value.Value) Raw {
+	if needsPin(v) {
+		c.r.vm.PushHostLocal(v)
+	}
+	return Raw{v: v, ok: true}
+}
+
+// ToNumber is ToNumber(x): an object's Symbol.toPrimitive, valueOf or toString runs.
+func (c RawCall) ToNumber(x Raw) (float64, error) {
+	v := x.val()
+	if v.IsNumber() {
+		return v.Number(), nil
+	}
+	if v.IsObjectLike() || v.IsBigInt() || v.IsSymbol() {
+		n, err := c.r.vm.ToNumberOrThrow(v)
+		if err != nil {
+			return nan(), c.r.convertErr(err)
+		}
+		return n, nil
+	}
+	return c.r.vm.ToNumber(v), nil
+}
+
+// ToString is ToString(x), read out of the arena into a Go string.
+func (c RawCall) ToString(x Raw) (string, error) {
+	v := x.val()
+	if s, ok := c.r.vm.StringContent(v); ok {
+		return s, nil
+	}
+	s, err := c.r.vm.ToStringOrThrow(v)
+	return s, c.r.convertErr(err)
+}
+
+// Bytes is the store of x, an ArrayBuffer, a SharedArrayBuffer or a typed array, where the engine
+// keeps it: no copy. It is good until JS runs or the call returns, since a resize or a transfer moves
+// or detaches it.
+func (c RawCall) Bytes(x Raw) ([]byte, bool) { return c.r.vm.BufferBytes(x.val()) }
+
+// String is s as a JS string, good until the call returns.
+func (c RawCall) String(s string) (Raw, error) {
+	c.collectIfPressed()
+	v, err := c.r.vm.AllocString(s)
+	if err != nil {
+		return Raw{}, c.r.convertErr(err)
+	}
+	return c.local(v), nil
+}
+
+// NewObject is a new plain object, good until the call returns.
+func (c RawCall) NewObject() (Raw, error) {
+	c.collectIfPressed()
+	v, err := c.r.vm.NewObject()
+	if err != nil {
+		return Raw{}, c.r.convertErr(err)
+	}
+	return c.local(v), nil
+}
+
+// collectIfPressed collects before an allocation once the heap asks for it: everything a raw call
+// holds is rooted, by the caller's frame or as one of the call's locals.
+func (c RawCall) collectIfPressed() {
+	if c.r.vm.HeapPressure() {
+		c.r.maybeCollect()
+	}
+}
+
+// Get is o[k], as Value.GetProp.
+func (c RawCall) Get(o Raw, k PropKey) (Raw, error) {
+	r, v := c.r, o.val()
+	if k.plain && v.IsObjectLike() {
+		res, err := r.vm.GetPropertyCached(v, k.key.val().Ref(), k.ic)
+		if err != nil {
+			return Raw{}, r.convertErr(err)
+		}
+		return c.local(res), nil
+	}
+	res, err := Value{r: r, v: v}.Get(k.name)
+	if err != nil {
+		return Raw{}, err
+	}
+	return c.local(res.v), nil
+}
+
+// Set is o[k] = x in strict mode, as Value.SetProp.
+func (c RawCall) Set(o Raw, k PropKey, x Raw) error {
+	r, v := c.r, o.val()
+	if k.plain && v.IsObjectLike() {
+		return r.convertErr(r.vm.SetPropertyCached(v, k.key.val().Ref(), x.val(), k.ic))
+	}
+	return Value{r: r, v: v}.SetKeyValue(k.key, Value{r: r, v: x.val()})
+}
+
+// Private is o's private value for p, and whether it has one.
+func (c RawCall) Private(o Raw, p Private) (Raw, bool) {
+	k, err := c.r.privSlot(p)
+	if err != nil {
+		return Raw{}, false
+	}
+	x, ok := c.r.vm.GetPrivateAt(o.val(), k.ref, &k.at)
+	if !ok {
+		return Raw{}, false
+	}
+	return c.local(x), true
+}
+
+// HostData is the Go data o was made with (NewHostObject), as Runtime.HostData.
+func (c RawCall) HostData(o Raw) (any, bool) {
+	if !o.IsObject() {
+		return nil, false
+	}
+	return c.r.HostData(Value{r: c.r, v: o.v})
+}
+
+// Fields is o's internal fields, as Value.Fields.
+func (c RawCall) Fields(o Raw) RawFields {
+	ctx, n := c.r.vm.InternalFieldsOf(o.val())
+	return RawFields{c: c, ctx: ctx, n: n}
+}
+
+// RawFields is an object's internal fields read and written as Raw values in a raw call.
+type RawFields struct {
+	c   RawCall
+	ctx uint32
+	n   int
+}
+
+// Len is how many fields there are.
+func (f RawFields) Len() int { return f.n }
+
+// Get is field i, undefined past the last field.
+func (f RawFields) Get(i int) Raw {
+	if uint(i) >= uint(f.n) {
+		return Raw{}
+	}
+	return f.c.local(f.c.r.vm.ReadFieldAt(f.ctx, i))
+}
+
+// Number is field i as a number, false when there is no field i or it is not a number.
+func (f RawFields) Number(i int) (float64, bool) {
+	if uint(i) >= uint(f.n) {
+		return 0, false
+	}
+	x := f.c.r.vm.ReadFieldAt(f.ctx, i)
+	if !x.IsNumber() {
+		return 0, false
+	}
+	return x.Number(), true
+}
+
+// Set stores x in field i; nothing past the last field.
+func (f RawFields) Set(i int, x Raw) {
+	if uint(i) < uint(f.n) {
+		f.c.r.vm.WriteFieldAt(f.ctx, i, x.val())
+	}
+}
+
+// Call calls fn with this and args. JS runs: a Bytes view taken before may be stale after it.
+func (c RawCall) Call(fn, this Raw, args ...Raw) (Raw, error) {
+	r, f := c.r, fn.val()
+	if !f.IsFunction() {
+		return Raw{}, r.ThrowTypeError("%s is not a function", r.vm.ToString(f))
+	}
+	a, top := c.rawArgs(args)
+	lifted := r.enterJS()
+	res, err := r.vm.Call(f, this.val(), a)
+	r.leaveJS(lifted)
+	r.popRaw(top)
+	if err != nil {
+		return Raw{}, r.convertErr(err)
+	}
+	return c.local(res), nil
+}
+
+// Construct is Reflect.construct(ctor, args, newTarget); an undefined newTarget means ctor.
+func (c RawCall) Construct(ctor, newTarget Raw, args ...Raw) (Raw, error) {
+	r, f, nt := c.r, ctor.val(), newTarget.val()
+	if nt.Kind == value.KindUndefined {
+		nt = f
+	}
+	a, top := c.rawArgs(args)
+	lifted := r.enterJS()
+	res, err := r.vm.Construct(f, a, nt)
+	r.leaveJS(lifted)
+	r.popRaw(top)
+	if err != nil {
+		return Raw{}, r.convertErr(err)
+	}
+	return c.local(res), nil
+}
+
+// rawArgs is args as engine values in a window of the Runtime's reused stack, popped with popRaw.
+func (c RawCall) rawArgs(args []Raw) ([]value.Value, int) {
+	r := c.r
+	top := len(r.rawBuf)
+	for _, a := range args {
+		r.rawBuf = append(r.rawBuf, a.val())
+	}
+	return r.rawBuf[top:len(r.rawBuf):len(r.rawBuf)], top
+}
 
 // RawFunc is a host function that reads its arguments as Raw values and converts only what it uses
 // (docs/70). Its zero result is undefined.
@@ -92,12 +308,22 @@ func (r *Runtime) NewRawMethod(name string, length int, fn RawFunc) (Value, erro
 	return r.asMethod(f, length)
 }
 
+// NewRawConstructor is NewConstructor for a RawFunc, whose call's NewTarget is the construct's
+// new.target.
+func (r *Runtime) NewRawConstructor(name string, fn RawFunc) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.newHostConstructor(name, r.rawHostFunc(fn), false) })
+}
+
 // rawHostFunc is hostFunc for a RawFunc: the receiver and arguments are lent, not wrapped.
 func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 	return func(_ *jsruntime.VM, this value.Value, args []value.Value) (res value.Value, err error) {
 		r.depth++
-		frames := len(r.bodies)
+		frames, locals := len(r.bodies), r.vm.HostLocalCount()
 		defer func() {
+			r.vm.TruncateHostLocals(locals)
 			r.bodies = r.bodies[:frames]
 			r.depth--
 			if p := recover(); p != nil {
