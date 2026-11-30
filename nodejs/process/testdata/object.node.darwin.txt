@@ -1,6 +1,6 @@
 version -ec string "v23.11.1"
 versions -ec object
-arch -ec string "arm64"
+arch -ec string
 platform -ec string "darwin"
 release -ec object
 _rawDebug wec fn "_rawDebug"/0 proto

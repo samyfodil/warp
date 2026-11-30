@@ -1,10 +1,11 @@
 // The process object as node builds it: its own properties in node's order, with their attributes
-// and function shapes (values that differ per run masked), and its members' argument checks.
+// and function shapes (values that differ per run or per machine masked), and its members' argument
+// checks.
 // Not yet here: process.report. features.cached_builtins
 // is warp's own (false: its builtins compile from source, with no code cache built in).
 const { format } = require('util');
 const log = (...a) => print(format(...a));
-const masked = new Set(['pid', 'ppid', 'execPath', 'argv0', 'title', 'env', '_eventsCount']);
+const masked = new Set(['pid', 'ppid', 'execPath', 'argv0', 'title', 'env', '_eventsCount', 'arch']);
 for (const k of Reflect.ownKeys(process)) {
   if (k === 'report') continue;
   const d = Object.getOwnPropertyDescriptor(process, k);
