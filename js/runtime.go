@@ -2564,6 +2564,16 @@ func (r *Runtime) ToValue(x any) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
+	switch v := x.(type) {
+	case float64:
+		return Value{r: r, v: value.Number(v)}, nil
+	case int:
+		return Value{r: r, v: value.Number(float64(v))}, nil
+	case bool:
+		return Value{r: r, v: value.Bool(v)}, nil
+	case nil:
+		return Value{r: r, v: value.Null}, nil
+	}
 	r.maybeCollect()
 	return r.toValue(x)
 }

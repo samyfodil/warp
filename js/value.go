@@ -129,6 +129,9 @@ func (v Value) ToNumber() (float64, error) {
 	if v.r == nil {
 		return nan(), nil
 	}
+	if v.v.IsNumber() {
+		return v.v.Number(), nil
+	}
 	if v.IsObject() || v.IsBigInt() || v.IsSymbol() {
 		var n float64
 		err := v.r.opErr(func() (err error) {
