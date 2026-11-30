@@ -127,6 +127,26 @@ func (m *mod) class(name string, length int, construct js.Func) (js.Value, js.Va
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
+	return m.classOf(ctor, length)
+}
+
+// rawClass is class with a raw constructor, for a class a server constructs per request.
+func (m *mod) rawClass(name string, length int, construct js.RawFunc) (js.Value, js.Value, error) {
+	r := m.r
+	ctor, err := r.NewRawConstructor(name, func(c js.RawCall) (js.Raw, error) {
+		if c.NewTarget().IsUndefined() {
+			return js.Raw{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", name)
+		}
+		return construct(c)
+	})
+	if err != nil {
+		return js.Value{}, js.Value{}, err
+	}
+	return m.classOf(ctor, length)
+}
+
+// classOf is the constructor ctor, of the given length, and its prototype.
+func (m *mod) classOf(ctor js.Value, length int) (js.Value, js.Value, error) {
 	if err := ctor.DefineDataProperty("length", m.val(length), false, false, true); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
@@ -312,40 +332,41 @@ func (m *mod) installURL() error {
 		return err
 	}
 	m.urlBrand = brand.Keep()
-	ctor, proto, err := m.class("URL", 1, func(call js.FunctionCall) (js.Value, error) {
-		if err := call.This.SetInternalFieldCount(fieldCount); err != nil {
-			return js.Value{}, err
+	ctor, proto, err := m.rawClass("URL", 1, func(c js.RawCall) (js.Raw, error) {
+		this := c.Lend(c.This())
+		if err := this.SetInternalFieldCount(fieldCount); err != nil {
+			return js.Raw{}, err
 		}
-		if err := call.This.Fields().Set(fieldBrand, m.urlBrand); err != nil {
-			return js.Value{}, err
+		if err := this.Fields().Set(fieldBrand, m.urlBrand); err != nil {
+			return js.Raw{}, err
 		}
-		if err := m.markUncloneable(call.This); err != nil {
-			return js.Value{}, err
+		if err := m.markUncloneable(this); err != nil {
+			return js.Raw{}, err
 		}
-		if len(call.Arguments) == 0 {
-			return js.Value{}, errors.MissingArgs(r, "url")
+		if c.Len() == 0 {
+			return js.Raw{}, errors.MissingArgs(r, "url")
 		}
-		input, err := call.Argument(0).ToString()
+		input, err := c.Lend(c.Arg(0)).ToString()
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		var base *string
-		if b := call.Argument(1); !b.IsUndefined() {
-			s, err := b.ToString()
+		if b := c.Arg(1); !b.IsUndefined() {
+			s, err := c.Lend(b).ToString()
 			if err != nil {
-				return js.Value{}, err
+				return js.Raw{}, err
 			}
 			base = &s
 		}
 		rec, ok := m.parseCached(input, base)
 		if !ok {
-			return js.Value{}, throwInvalidURL(r, input, base)
+			return js.Raw{}, throwInvalidURL(r, input, base)
 		}
 		d := &urlData{}
-		if err := r.SetHostData(call.This, d); err != nil {
-			return js.Value{}, err
+		if err := c.SetHostData(c.This(), d); err != nil {
+			return js.Raw{}, err
 		}
-		return js.Value{}, m.updateContext(call.This, d, rec, false)
+		return js.Raw{}, m.updateContext(this, d, rec, false)
 	})
 	if err != nil {
 		return err

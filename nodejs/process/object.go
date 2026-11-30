@@ -127,6 +127,20 @@ func (b *builder) jsMethod(name, fnName string, length int, f js.Func) js.Value 
 	return v
 }
 
+// rawJSMethod is jsMethod for a raw function.
+func (b *builder) rawJSMethod(name, fnName string, length int, f js.RawFunc) js.Value {
+	if b.err != nil {
+		return js.Value{}
+	}
+	v, err := b.r.NewRawConstructor(fnName, f)
+	if err == nil {
+		err = v.DefineDataProperty("length", b.value(length), false, false, true)
+	}
+	b.err = err
+	b.set(name, v)
+	return v
+}
+
 // method assigns process.name a function named fnName.
 func (b *builder) method(name, fnName string, length int, f js.Func) js.Value {
 	v := b.fn(fnName, length, f)
@@ -565,8 +579,8 @@ func (p *proc) ticks(b *builder) {
 			b.err = err
 		}
 		b.set("nextTick", nt)
-		b.jsMethod("_tickCallback", "runNextTicks", 0, func(js.FunctionCall) (js.Value, error) {
-			return js.Value{}, p.loop.RunNextTicks()
+		b.rawJSMethod("_tickCallback", "runNextTicks", 0, func(js.RawCall) (js.Raw, error) {
+			return js.Raw{}, p.loop.RunNextTicks()
 		})
 		return
 	}
