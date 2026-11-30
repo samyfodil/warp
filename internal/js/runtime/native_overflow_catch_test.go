@@ -47,6 +47,7 @@ func TestNativeOverflowCatchKeepsCallersParked(t *testing.T) {
 			t.Errorf("the catching frame's caller is function %d, want rec's native frame (%d)", callerFunc, rec)
 			return value.Undefined, nil
 		}
+		vm.flushHost() // as the collector does before it scans
 		if ls, ok := vm.nat.ScanParked(); ok {
 			if _, found := ls.Frames[uint32(caller)]; !found {
 				t.Errorf("the native caller (frame %d) of the catching frame is walked as a bytecode frame", caller)

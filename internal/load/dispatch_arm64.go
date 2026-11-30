@@ -34,6 +34,16 @@ func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) 
 	return arm64.Enter(c, off, window, arena, consts)
 }
 
+// HostHook is the Go call code entered by EnterHooked makes at a host call's exit.
+type HostHook = arm64.HostHook
+
+type HostHandler = arm64.HostHandler
+
+// EnterHooked is Enter that runs h at the code's host call exits.
+func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64, h *HostHook) uint64 {
+	return arm64.EnterHooked(c, off, window, arena, consts, h)
+}
+
 // NoteGoroutine records the running goroutine for mem.RequestInterrupt, as RunAt does: for code
 // entered other than through RunAt (jitcore.DrainJobs).
 func NoteGoroutine(arena []byte) { arm64.NoteGoroutine(arena) }

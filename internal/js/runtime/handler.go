@@ -212,6 +212,7 @@ func (vm *VM) closeFastForOfOnThrow(f mem.Ref, fnRef uint32, ip, catchIP int, th
 			continue
 		}
 		idxSlot, srcSlot := r.Idx, r.Src
+		vm.flushHost()
 		savedFrame, savedFunc := vm.activeFrame, vm.activeFunc
 		vm.activeFrame, vm.activeFunc = f, fnRef // return() runs as if called from the loop's frame
 		vm.closeRoots = append(vm.closeRoots, thrown)

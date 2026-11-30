@@ -23,6 +23,7 @@ func (c *CompiledFn) CallEntryAddr() uint64 { return 0 }
 func (c *CompiledFn) FrameSlots() uint32    { return 0 }
 func (c *CompiledFn) YieldResume(int) int   { return 0 }
 func (c *CompiledFn) Code() []byte          { return nil }
+func (c *CompiledFn) At(int) *byte          { return nil }
 
 // RunAt is never reached on this host: no function has baseline code.
 func RunAt(c *CompiledFn, off int, window, arena []byte, constsOff int) uint64 {
@@ -37,6 +38,24 @@ func RunAtNoted(c *CompiledFn, off int, window, arena []byte, constsOff int) uin
 // Enter is never reached on this host either.
 func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) uint64 {
 	panic("load: Enter on a host with no baseline backend")
+}
+
+// HostHook is the backends' host call hook, which no code on this host makes.
+type HostHook struct {
+	Handler HostHandler
+	Code    uint64
+	Resume  *byte
+	Win     *uint64
+	Arena   *byte
+	Consts  *uint64
+}
+
+// HostHandler steps the host call of a HostHook.
+type HostHandler interface{ HostExit(*HostHook) }
+
+// EnterHooked is never reached on this host either.
+func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64, h *HostHook) uint64 {
+	panic("load: EnterHooked on a host with no baseline backend")
 }
 
 func NoteGoroutine(arena []byte)       {}

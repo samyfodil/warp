@@ -106,11 +106,13 @@ func (vm *VM) driveNativeResume(termFrame mem.Ref, funcIdx int, hbase uint32, co
 // driveNativeSegment brackets driveNativeExits with the driver's state: a pending exit code is the one
 // the code at frame already took.
 func (vm *VM) driveNativeSegment(termFrame, frame mem.Ref, funcIdx int, hbase uint32, off int, pending bool, code uint64) (value.Value, error) {
+	vm.flushHost()
 	vm.loweredDepth++ // native frames on the stack, which the collector walks through the exit stack
-	savedMid, savedDrv := vm.curMid, vm.drvCur
+	savedMid, savedDrv, savedRun := vm.curMid, vm.drvCur, vm.run
+	vm.run = nativeRun{term: termFrame}
 	defer func() {
 		vm.loweredDepth--
-		vm.drvCur = savedDrv
+		vm.drvCur, vm.run = savedDrv, savedRun
 		if vm.curMid != savedMid {
 			vm.useModule(savedMid)
 		}
@@ -141,6 +143,23 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			vm.mem.WriteUint64(mem.HdrCurrent, uint64(uint32(frame))|uint64(uint32(funcIdx))<<32)
 			vm.useFnModule(funcIdx)
 			code = vm.enterNativeCode(fn, frame, off)
+			if vm.run.out.set {
+				// A host call HostExit stepped and did not resume past: it threw, or parked termFrame.
+				o := vm.run.out
+				vm.run.out = hostOut{}
+				if o.err == nil {
+					vm.nat.PopExit(o.saved)
+					return value.Value{}, nil
+				}
+				f, fi, landing, herr := vm.nativeCatch(o.err, termFrame, o.frame, o.funcIdx, hbase, int(o.pc))
+				vm.nat.PopExit(o.saved)
+				if herr != nil {
+					return value.Undefined, herr
+				}
+				frame, funcIdx, off = f, fi, landing
+				fn = vm.nat.Fns[funcIdx]
+				continue
+			}
 			if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
 				vm.adoptKernelRealm()
 			}
@@ -198,11 +217,21 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			if vm.census != nil {
 				vm.countHandoff(frame, funcIdx, pc)
 			}
-			saved := vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
-			var next uint32
+			var saved, next uint32
 			var v value.Value
 			var err error
-			if mark := vm.mem.ReadUint8(mem.HdrHostCall); mark == 0 || mark == mem.HostCallAsync {
+			if mark := vm.mem.ReadUint8(mem.HdrHostCall); mark != 0 && mark != mem.HostCallAsync && load.IsCallHandoff(code) {
+				// A host function the call kernel did not finish: the common return goes straight back to
+				// the code past the call. The step makes the handoff's exit only if the call needs it; the
+				// catch below always does.
+				vm.mem.WriteUint8(mem.HdrHostCall, 0)
+				err = vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
+				if err == nil && (vm.suspendKind == suspendNone || frame != termFrame) {
+					off = load.HandoffNext(code)
+					continue
+				}
+				saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
+			} else if saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc)); mark == 0 || mark == mem.HostCallAsync {
 				// The step allocates, as the bytecode tier does: collect first. Not at an async call's
 				// handoff (acct): the frames its body's exit left above the call's charge frame are no
 				// parked exit's until the driver takes that exit, where it collects.
@@ -213,18 +242,9 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 					next, v, err = vm.baselineOp(frame, funcIdx, pc)
 				}
 			} else {
+				vm.mem.WriteUint8(mem.HdrHostCall, 0)
 				vm.collectAtExit()
-				if vm.hostCallMark(code) {
-					// A host function the call kernel did not finish: the common return goes straight back
-					// to the code past the call.
-					if err = vm.hostCallOp(frame, funcIdx, pc); err == nil && (vm.suspendKind == suspendNone || frame != termFrame) {
-						vm.nat.PopExit(saved)
-						off = load.HandoffNext(code)
-						continue
-					}
-				} else {
-					next, v, err = vm.baselineOp(frame, funcIdx, pc)
-				}
+				next, v, err = vm.baselineOp(frame, funcIdx, pc)
 			}
 			switch {
 			case err != nil:
@@ -258,11 +278,70 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 }
 
 // enterNativeCode runs fn's code in frame from code offset off, with the running module's constant
-// pool, and returns the exit code it stops with.
+// pool, and returns the exit code it stops with; HostExit steps its host calls where it makes them.
 func (vm *VM) enterNativeCode(fn *shared.Fn, frame mem.Ref, off int) uint64 {
 	arena := vm.mem.Bytes()
-	return load.Enter(fn.Code, off, (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)])), &arena[0],
-		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])))
+	return load.EnterHooked(fn.Code, off, (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)])), &arena[0],
+		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])), &vm.hook)
+}
+
+// nativeRun is a native driver's state for HostExit: the frame it runs to, and the host call HostExit
+// stepped and did not resume past. The activation the code resumed is HdrCurrent's at the code's exit.
+type nativeRun struct {
+	term mem.Ref
+	out  hostOut
+}
+
+type hostOut struct {
+	set     bool
+	frame   mem.Ref
+	funcIdx int
+	pc      uint32
+	saved   uint32
+	err     error
+}
+
+// HostExit is the driver's step of a host call (the handoff branch of driveNativeExits) where the code
+// makes it, in the trampoline (load.HostHook), which cleared the mark: a call that returns resumes the
+// code past it, as the driver's next entry would; any other outcome goes to the driver (vm.run.out).
+func (vm *VM) HostExit(h *load.HostHook) {
+	if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
+		vm.adoptKernelRealm()
+	}
+	cur := vm.mem.ReadUint64(mem.HdrCurrent)
+	frame, funcIdx := mem.Ref(uint32(cur)), int(uint32(cur>>32))
+	// The driver's module is its activation's (driveNativeExits switches it only where HdrCurrent
+	// names another): a resume gives it back. A throw or a park leaves the call's for the driver.
+	drvMid, mid := vm.curMid, int(vm.fnRefMid(uint32(funcIdx)))
+	if mid != drvMid {
+		vm.useModule(mid)
+	}
+	vm.drvCur = cur
+	code := h.Code
+	pc := load.HandoffPC(code)
+	if vm.census != nil {
+		vm.countHandoff(frame, funcIdx, pc)
+	}
+	err := vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
+	if err != nil || (vm.suspendKind != suspendNone && frame == vm.run.term) {
+		saved := vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
+		vm.run.out = hostOut{set: true, frame: frame, funcIdx: funcIdx, pc: pc, saved: saved, err: err}
+		// A host call that ran JS left the Resume of the last host call it resumed past.
+		h.Resume = nil
+		return
+	}
+	vm.mem.WriteUint64(mem.HdrCurrent, cur)
+	if mid != vm.curMid {
+		vm.useModule(mid)
+	}
+	arena := vm.mem.Bytes()
+	h.Resume = vm.nat.Fns[funcIdx].Code.At(load.HandoffNext(code))
+	h.Win = (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)]))
+	h.Arena = &arena[0]
+	h.Consts = (*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()]))
+	if drvMid != mid {
+		vm.useModule(drvMid)
+	}
 }
 
 // nativeReturn hands a completed activation's value to its native caller, whose resume reads the out
@@ -303,12 +382,44 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 	return rf, rfi, resume, nil
 }
 
-// hostCallMark clears the call kernel's host-call mark (mem.HdrHostCall), which a handoff of any
-// instruction whose kernel enters the call kernel may carry, and reports whether this handoff, the
-// one it marks, is a call instruction's, whose step hostCallOp may take.
-func (vm *VM) hostCallMark(code uint64) bool {
-	vm.mem.WriteUint8(mem.HdrHostCall, 0)
-	return load.IsCallHandoff(code)
+// hostCall steps a host call of instruction pc of frame, a call the call kernel handed Go with
+// mem.HdrHostCall set or the bytecode tier steps (parked: the driver made the handoff's exit, collected
+// and counted the step). cell is the callee's function cell and ops the instruction's operands
+// (dst|base<<16|argc<<32): the call needs neither the instruction's decode nor the callee's
+// classification. Its bookkeeping is made only when the call needs it (pendingHost) and undone after
+// (endHost), and there is no defer, since a panic out of a host function does not come back to this VM
+// (the embedding's fault handler marks it dead).
+func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, parked bool) error {
+	if !parked {
+		// A collection, once the heap reached the trigger, walks the handoff's exit.
+		if vm.hostCallDepth == vm.hostLifted && vm.mem.HeapPressure() {
+			vm.collectAtHostCall(frame, funcIdx, pc)
+		}
+		if ZZBaselineStepHook != nil {
+			ZZBaselineStepHook(bytecode.OpCall)
+		}
+	}
+	a, b, c := uint16(ops), uint16(ops>>16), uint16(ops>>32)
+	sp, realmMark, hostCell := vm.mem.ReadUint64(mem.HdrStackSP), len(vm.realmSaves), vm.hostCell
+	vm.flushHost()
+	saves := len(vm.hostSaves)
+	p := &vm.pendHost
+	p.set, p.parked, p.frame, p.idx, p.ip = true, parked, frame, funcIdx, pc
+	err := vm.callHost(frame, a, b, c, cell, vm.getReg(frame, b+1))
+	p.set = false
+	if len(vm.hostSaves) > saves {
+		vm.endHost(saves)
+	}
+	vm.hostCell = hostCell
+	vm.realmSaveRelease(realmMark)
+	vm.mem.WriteUint64(mem.HdrStackSP, sp)
+	return err
+}
+
+func (vm *VM) collectAtHostCall(frame mem.Ref, funcIdx int, pc uint32) {
+	saved := vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
+	vm.collect()
+	vm.nat.PopExit(saved)
 }
 
 // installNativeTable publishes the native function table, and the global object the call kernel

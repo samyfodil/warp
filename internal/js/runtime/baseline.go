@@ -36,7 +36,7 @@ func (vm *VM) baselineOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value
 		case calleeOther:
 			return vm.baselineStep(frame, idx, int(fn.Entry)+int(ip)*bytecode.InstrSize)
 		case calleeHost:
-			err = vm.stepHostCall(frame, idx, a, b, c, ip, fnVal, cell)
+			err = vm.hostCall(frame, idx, ip, cell, uint64(a)|uint64(b)<<16|uint64(c)<<32, true)
 		default:
 			err = vm.stepDirect(frame, idx, fn, op, a, b, c, ip)
 		}
@@ -158,18 +158,6 @@ func (vm *VM) derivedReturn(frame mem.Ref, fn *bytecode.FuncProto, ret value.Val
 		return ret, nil
 	}
 	return vm.derivedResult(ret, vm.readThis(frame, fn.NumRegs))
-}
-
-// hostCallOp is baselineOp for a call instruction's handoff whose callee the call kernel found a host
-// function it does not finish (hostCallMark): the kernel left the function cell and the operands, so
-// the call needs neither the instruction's decode nor the callee's classification.
-func (vm *VM) hostCallOp(frame mem.Ref, idx int, ip uint32) error {
-	cell, ops := vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1)
-	a, b, c := uint16(ops), uint16(ops>>16), uint16(ops>>32)
-	if ZZBaselineStepHook != nil {
-		ZZBaselineStepHook(bytecode.OpCall)
-	}
-	return vm.stepHostCall(frame, idx, a, b, c, ip, vm.getReg(frame, b+1), cell)
 }
 
 // stepDirect is baselineStep for an instruction whose step is one call of a helper that writes its
@@ -472,34 +460,6 @@ func (vm *VM) endStep(s stepState) {
 	vm.realmSaveRelease(s.realmMark)
 	vm.deoptFrames = vm.deoptFrames[:len(vm.deoptFrames)-1]
 	vm.mem.WriteUint64(mem.HdrStackSP, s.sp)
-}
-
-// stepHostCall is stepDirect for a call of the host function fnVal, whose function cell is cell:
-// beginStep and endStep in line, with no defer, since a panic out of a host function does not come
-// back to this VM (the embedding's fault handler marks it dead). Everything the call changes in
-// callCtx goes back to what it was, so it is saved whole.
-func (vm *VM) stepHostCall(frame mem.Ref, idx int, a, b, c uint16, ip uint32, fnVal value.Value, cell uint32) error {
-	saved := vm.callCtx
-	sp, realmMark := vm.mem.ReadUint64(mem.HdrStackSP), len(vm.realmSaves)
-	vm.flushHost()
-	deopts, segs := len(vm.deoptFrames), len(vm.stackSegs)
-	// The segment and deopt frame an eager push would have made wait in pendHost (pendingHost).
-	vm.pendHost = pendingHost{set: true, deopt: deoptFrame{frame: frame, slots: vm.nat.Fns[idx].Slots},
-		seg: stackSeg{frame: saved.activeFrame, fn: saved.activeFunc, ipFrame: saved.callIPFrame, ip: saved.callIP,
-			exitTop: vm.exitDepth(), dispFrame: saved.dispFrame, dispPC: saved.dispPC}}
-	vm.dispFrame = 0
-	vm.activeFrame, vm.activeFunc, vm.activeLowered = frame, uint32(idx), vm.loweredDepth
-	vm.callIPFrame, vm.callIP = frame, int32(ip)
-	err := vm.callHost(frame, a, b, c, cell, fnVal)
-	vm.callCtx = saved
-	// Anything pushed above segs pushed this call's segment first (flushHost); a nested host call that
-	// panicked can leave its own pending entry behind, which the truncation drops.
-	vm.pendHost.set = false
-	vm.stackSegs = vm.stackSegs[:min(segs, len(vm.stackSegs))]
-	vm.deoptFrames = vm.deoptFrames[:deopts]
-	vm.realmSaveRelease(realmMark)
-	vm.mem.WriteUint64(mem.HdrStackSP, sp)
-	return err
 }
 
 // siteOf is the error site of instruction ip of flat function idx (the bytecode tier's siteAt).

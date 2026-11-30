@@ -182,6 +182,16 @@ func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) 
 	return bits
 }
 
+// EnterHooked is Enter that runs h at the code's host call exits (HostHook).
+func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64, h *HostHook) uint64 {
+	bits := callNativeHooked(&c.page[off], window, arena, consts, h)
+	runtime.KeepAlive(c)
+	return bits
+}
+
+// At is the address of c's code at offset off.
+func (c *CompiledFn) At(off int) *byte { return &c.page[off] }
+
 func runAt(c *CompiledFn, off int, window, arena []byte, constsOff int, note bool) uint64 {
 	entry := (*byte)(unsafe.Pointer(&c.page[off]))
 	var constsPtr *uint64

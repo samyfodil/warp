@@ -23,6 +23,7 @@ func (vm *VM) collect() {
 	if vm.mem.AllocsSinceSweep() == 0 && !vm.mem.HeapPressure() {
 		return
 	}
+	vm.flushHost()
 	if layoutCheckOn {
 		vm.checkLayouts()
 	}

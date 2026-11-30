@@ -545,6 +545,7 @@ func (vm *VM) findActiveFrame(fnVal value.Value) (mem.Ref, bool) {
 // activeChainHead picks the head of the active frame chain: the native driver's HdrCurrent when a
 // lowered activation is running, else the bytecode dispatcher's activeFrame.
 func (vm *VM) activeChainHead() (mem.Ref, uint32, bool) {
+	vm.flushHost()
 	if vm.useNative && vm.loweredDepth > vm.activeLowered {
 		if cur := vm.mem.ReadUint64(mem.HdrCurrent); cur != 0 {
 			// HdrCurrent's high word is the FLAT function id, which is exactly the ref a function
@@ -1790,6 +1791,11 @@ func (vm *VM) enterHostActivation() (hostActivation, error) {
 		vm.hostFrameMark = used // reached from JS, or a JS frame is paying for this lap
 		return ha, nil
 	}
+	return vm.chargeHostActivation(ha)
+}
+
+// chargeHostActivation is enterHostActivation's pure-Go hop, which pushes a frame.
+func (vm *VM) chargeHostActivation(ha hostActivation) (hostActivation, error) {
 	f, err := vm.pushFrame(hostActivationSlots)
 	if err != nil {
 		return ha, err // mark untouched; the caller propagates without a leave
@@ -2084,6 +2090,7 @@ func (vm *VM) bindArgsAndDispatch(fn value.Value, target uint32, callee *bytecod
 // parameters from a Go slice or a mem-stack arg frame (argBase is the first argument's register within
 // argFrame), and drives it to its return. A plain [[Call]] passes an undefined newTarget.
 func (vm *VM) runNativeCallee(fn value.Value, target uint32, callee *bytecode.FuncProto, this value.Value, newTarget value.Value, args []value.Value, argFrame mem.Ref, argBase uint16, argc int, cf *load.CompiledFn, inLoop bool) (value.Value, error) {
+	vm.flushHost()
 	nf := vm.nativeFn(int(target))
 	f, err := vm.pushFrame(cf.FrameSlots())
 	if err != nil {
@@ -2200,6 +2207,7 @@ func (vm *VM) callNativePlain(fn value.Value, target uint32, nf *shared.Fn, this
 // is w, to its return: one that takes no exit comes straight back to Go, and any exit continues in
 // the driver (driveNativeResume). hbase is the handler stack's depth at the entry.
 func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byte, hbase uint32) (value.Value, error) {
+	vm.flushHost()
 	entry := uint64(uint32(f)) | uint64(target)<<32
 	vm.mem.WriteUint64(mem.HdrCurrent, entry)
 	savedMid, rid := vm.curMid, vm.realmID

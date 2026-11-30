@@ -1,6 +1,8 @@
 //go:build arm64
 
 #include "textflag.h"
+#include "funcdata.h"
+#include "go_asm.h"
 
 // func callNative(code *byte, regwin *uint64, membase *byte, consts *uint64) uint64
 //
@@ -50,4 +52,53 @@ intr:
 TEXT ·getg(SB), NOSPLIT, $0-8
 	MOVD g, R0
 	MOVD R0, ret+0(FP)
+	RET
+
+// func callNativeHooked(code *byte, regwin *uint64, membase *byte, consts *uint64, h *HostHook) uint64
+//
+// callNative, and at an exit with HandoffCallFlag and the host call mark set, a call of h's Fn
+// (runHostHook), the mark cleared, instead of a return: a Resume it sets is entered as the code was, with its window,
+// arena and constant pool, the interrupt word checked again; none returns the exit. 16(RSP) keeps the
+// exit across the call, which a nested entry's exits overwrite h's Code with.
+TEXT ·callNativeHooked(SB), $16-48
+	NO_LOCAL_POINTERS
+	MOVD code+0(FP), R9
+	MOVD regwin+8(FP), R0
+	MOVD membase+16(FP), R1
+	MOVD consts+24(FP), R2
+enter:
+	MOVWU const_hdrInterrupt(R1), R10
+	CBNZ R10, hintr
+	CALL (R9)
+	MOVD $const_HandoffCallFlag, R10
+	TST R10, R0
+	BEQ hdone
+	MOVD membase+16(FP), R1
+	MOVBU const_hdrHostCall(R1), R10
+	CMP $1, R10
+	BNE hdone
+	MOVB ZR, const_hdrHostCall(R1)
+	MOVD R0, 16(RSP)
+	MOVD h+32(FP), R3
+	MOVD R0, HostHook_Code(R3)
+	MOVD R3, 8(RSP)
+	CALL ·runHostHook(SB)
+	MOVD h+32(FP), R3
+	MOVD HostHook_Resume(R3), R9
+	CBZ R9, hback
+	MOVD HostHook_Win(R3), R0
+	MOVD HostHook_Arena(R3), R1
+	MOVD HostHook_Consts(R3), R2
+	MOVD R0, regwin+8(FP)
+	MOVD R1, membase+16(FP)
+	MOVD R2, consts+24(FP)
+	JMP enter
+hback:
+	MOVD 16(RSP), R0
+hdone:
+	MOVD R0, ret+40(FP)
+	RET
+hintr:
+	MOVD $INTERRUPT_EXIT, R0
+	MOVD R0, ret+40(FP)
 	RET

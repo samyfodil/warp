@@ -2,6 +2,7 @@
 
 #include "textflag.h"
 #include "funcdata.h"
+#include "go_asm.h"
 
 // func callNative(code *byte, regwin *uint64, membase *byte, consts *uint64) uint64
 //
@@ -56,4 +57,56 @@ intr:
 TEXT ·getg(SB), NOSPLIT, $0-8
 	MOVQ (TLS), AX
 	MOVQ AX, ret+0(FP)
+	RET
+
+// func callNativeHooked(code *byte, regwin *uint64, membase *byte, consts *uint64, h *HostHook) uint64
+//
+// callNative, and at an exit with HandoffCallFlag and the host call mark set, a call of h's Fn
+// (runHostHook), the mark cleared, instead of a return: a Resume it sets is entered as the code was, with its window,
+// arena and constant pool, the interrupt word checked again; none returns the exit. 16(SP) keeps the
+// exit across the call, which a nested entry's exits overwrite h's Code with.
+TEXT ·callNativeHooked(SB), $24-48
+	NO_LOCAL_POINTERS
+	MOVQ BX, 8(SP)
+	MOVQ code+0(FP), AX
+	MOVQ regwin+8(FP), DI
+	MOVQ membase+16(FP), SI
+	MOVQ consts+24(FP), DX
+enter:
+	MOVQ (TLS), R14
+	CMPL const_hdrInterrupt(SI), $0
+	JNE hintr
+	CALL AX
+	MOVQ $const_HandoffCallFlag, CX
+	TESTQ CX, AX
+	JEQ hdone
+	MOVQ membase+16(FP), SI
+	CMPB const_hdrHostCall(SI), $1
+	JNE hdone
+	MOVB $0, const_hdrHostCall(SI)
+	MOVQ AX, 16(SP)
+	MOVQ h+32(FP), CX
+	MOVQ AX, HostHook_Code(CX)
+	MOVQ CX, 0(SP)
+	CALL ·runHostHook(SB)
+	MOVQ h+32(FP), CX
+	MOVQ HostHook_Resume(CX), AX
+	TESTQ AX, AX
+	JEQ hback
+	MOVQ HostHook_Win(CX), DI
+	MOVQ HostHook_Arena(CX), SI
+	MOVQ HostHook_Consts(CX), DX
+	MOVQ DI, regwin+8(FP)
+	MOVQ SI, membase+16(FP)
+	MOVQ DX, consts+24(FP)
+	JMP enter
+hback:
+	MOVQ 16(SP), AX
+hdone:
+	MOVQ AX, ret+40(FP)
+	MOVQ 8(SP), BX
+	RET
+hintr:
+	MOVQ $INTERRUPT_EXIT, ret+40(FP)
+	MOVQ 8(SP), BX
 	RET

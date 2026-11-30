@@ -23,6 +23,7 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/heap"
 	"github.com/samyfodil/warp/internal/jitcore"
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/regexp2"
 	"github.com/samyfodil/warp/internal/value"
@@ -282,8 +283,10 @@ type VM struct {
 	// deoptFrames are the lowered frames currently running a BYTECODE continuation
 	// (dispatchLoweredContinuation), innermost last. See deoptFrame.
 	deoptFrames []deoptFrame
-	// pendHost is a native host call's segment and deopt frame not yet pushed (flushHost).
-	pendHost pendingHost
+	// pendHost is a native host call whose bookkeeping is not made yet (flushHost); hostSaves is what
+	// each flushed one replaced.
+	pendHost  pendingHost
+	hostSaves []hostSave
 
 	// sabAdopted maps every off-arena SharedArrayBuffer store handle this VM holds to its store, ONE
 	// reference per handle (sabstore.go): the ownership record and the lock-free lookup. sabCensus is the
@@ -613,6 +616,10 @@ type VM struct {
 	// drvCur is {frame, flat id} of the native activation whose exit the innermost native driver is
 	// servicing (nativeActivationOf), 0 outside a driver.
 	drvCur uint64
+	// hook is the host call exit the native code makes into Go (HostExit); run is the innermost native
+	// driver's state it reads and leaves for the driver.
+	hook load.HostHook
+	run  nativeRun
 
 	// idxMemo caches "does this receiver's prototype chain carry indexed properties" for the hole-skipping
 	// array methods (idxHas), so a sparse array is O(real elements) not O(length). It is invalidated
@@ -940,6 +947,7 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	vm.heap.Mem = m
 	vm.heap.ChainLinkAppended = vm.chainLinkAppended
 	vm.tracer.H, vm.tracer.Hook = &vm.heap, vm.traceHook
+	vm.hook.Handler = vm
 	m.WriteUint64(mem.HdrJitCore, jitcore.Table())
 	for _, opt := range opts {
 		opt(vm)
@@ -2630,6 +2638,7 @@ func (vm *VM) dispatch(frame mem.Ref, funcRef, pc int, handlerBase uint32) (valu
 func (vm *VM) dispatchSteps(frame mem.Ref, funcRef, pc int, handlerBase uint32, step *int) (value.Value, error) {
 	// funcRef packs (module, FuncProto index). Save the caller's module so a nested dispatch (a host->JS
 	// re-entry, a generator step) restores it on return, then switch to funcRef's module.
+	vm.flushHost()
 	savedMid, savedArt, savedConsts, savedNum, savedIC := vm.curMid, vm.art, vm.constsRef, vm.numConsts, vm.icRef
 	savedActiveFrame, savedActiveFunc, savedActiveLowered := vm.activeFrame, vm.activeFunc, vm.activeLowered
 	// A throw this invocation does not catch returns straight to Go, skipping every OpReturn that would

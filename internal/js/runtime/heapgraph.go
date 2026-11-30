@@ -145,6 +145,7 @@ func (vm *VM) HeapGraph(numbers bool) (*HeapGraph, error) {
 // graphRoots is markRootSet's root list, the tenured cells the barrier caught aside: they are
 // reached through the graph.
 func (vm *VM) graphRoots() ([]value.Value, error) {
+	vm.flushHost()
 	vm.gcLowered = nil
 	if vm.loweredDepth > 0 {
 		ls, ok := vm.nat.ScanParked()

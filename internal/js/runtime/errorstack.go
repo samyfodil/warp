@@ -77,24 +77,68 @@ const InternalScriptName = "<warp internal>"
 // stackWalkMax bounds one walk: a corrupt link must end a trace, never loop it.
 const stackWalkMax = 1 << 16
 
-// pendingHost is the stack segment and deopt frame of a host call from native code (stepHostCall)
-// not pushed yet: a builtin that captures no stack, runs no code and unwinds no lowered frame never
-// needs them, and most builtins do none of that. Whatever reads or pushes either stack pushes them
-// first (flushHost), so it sees what an eager push would have left.
+// pendingHost is a host call from native code (hostCall) whose bookkeeping waits until something
+// reads it: the handoff exit the collector and stack traces walk, its caller's stack segment and deopt
+// frame, and the running activation (activeFrame, callIP and the rest), which an eager call sets to the
+// caller. A builtin that captures no stack, runs no code and does not collect never needs any of it,
+// and most builtins do none of that. Whatever reads or pushes one of them flushes first (flushHost),
+// and sees what an eager call would have left.
 type pendingHost struct {
-	seg   stackSeg
-	deopt deoptFrame
-	set   bool
+	set, parked bool // parked: the driver made the handoff's exit
+	frame       mem.Ref
+	idx         int
+	ip          uint32
 }
 
-// flushHost pushes the pending host call's segment and deopt frame.
+// hostSave is what a flushed host call (flushHost) replaced, which endHost puts back.
+type hostSave struct {
+	activeFrame, callIPFrame, dispFrame mem.Ref
+	activeFunc                          uint32
+	callIP                              int32
+	activeLowered, dispPC               int
+	exit                                uint32
+	pushed                              bool
+	segs, deopts                        int
+}
+
+// flushHost makes the pending host call's bookkeeping, if one is pending (makeHost).
 func (vm *VM) flushHost() {
-	if !vm.pendHost.set {
-		return
+	if vm.pendHost.set {
+		vm.makeHost()
 	}
-	vm.pendHost.set = false
-	vm.stackSegs = append(vm.stackSegs, vm.pendHost.seg)
-	vm.deoptFrames = append(vm.deoptFrames, vm.pendHost.deopt)
+}
+
+// makeHost makes the pending host call's bookkeeping: its handoff exit, its caller's segment and
+// deopt frame, and its activation the running one.
+func (vm *VM) makeHost() {
+	p := &vm.pendHost
+	p.set = false
+	s := hostSave{activeFrame: vm.activeFrame, callIPFrame: vm.callIPFrame, dispFrame: vm.dispFrame, activeFunc: vm.activeFunc,
+		callIP: vm.callIP, activeLowered: vm.activeLowered, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames)}
+	if !p.parked {
+		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(p.frame), p.idx, int32(p.ip)), true
+	}
+	vm.stackSegs = append(vm.stackSegs, stackSeg{frame: s.activeFrame, fn: s.activeFunc, ipFrame: s.callIPFrame, ip: s.callIP,
+		exitTop: vm.exitDepth(), dispFrame: s.dispFrame, dispPC: s.dispPC})
+	vm.deoptFrames = append(vm.deoptFrames, deoptFrame{frame: p.frame, slots: vm.nat.Fns[p.idx].Slots})
+	vm.hostSaves = append(vm.hostSaves, s)
+	vm.dispFrame = 0
+	vm.activeFrame, vm.activeFunc, vm.activeLowered = p.frame, uint32(p.idx), vm.loweredDepth
+	vm.callIPFrame, vm.callIP = p.frame, int32(p.ip)
+}
+
+// endHost ends the host calls flushed past n saves (flushHost): their bookkeeping goes, and what
+// they replaced comes back.
+func (vm *VM) endHost(n int) {
+	s := vm.hostSaves[n]
+	vm.hostSaves = vm.hostSaves[:n]
+	vm.activeFrame, vm.callIPFrame, vm.dispFrame, vm.activeFunc = s.activeFrame, s.callIPFrame, s.dispFrame, s.activeFunc
+	vm.callIP, vm.activeLowered, vm.dispPC = s.callIP, s.activeLowered, s.dispPC
+	vm.stackSegs = vm.stackSegs[:min(s.segs, len(vm.stackSegs))]
+	vm.deoptFrames = vm.deoptFrames[:min(s.deopts, len(vm.deoptFrames))]
+	if s.pushed {
+		vm.nat.PopExit(s.exit)
+	}
 }
 
 func (vm *VM) pushStackSeg(frame mem.Ref, fn uint32) {

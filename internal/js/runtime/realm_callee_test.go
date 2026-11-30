@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -524,4 +525,99 @@ func TestCrossRealmCallKernel(t *testing.T) {
 	if cross > same+4 {
 		t.Fatalf("calls into and back out of the other realm hand off %d times, the same calls in this realm %d", cross, same)
 	}
+}
+
+// TestHostExitResumeKeepsDriverModule: a host call an eval unit's function makes in machine code, called
+// from a main-module function's machine code, resumes past the call (VM.HostExit) in the eval unit's
+// module. When the main-module function's code then hands an instruction to the bytecode tier, the
+// driver must decode it from the main module's code, not the eval unit's.
+func TestHostExitResumeKeepsDriverModule(t *testing.T) {
+	const src = `var g = (0, eval)('(function (x) { return id(x) + 1; })');
+		function a(x) { var y = g(x); return y == "3" ? 1 : 0; }
+		var n = 0;
+		for (var i = 0; i < 50; i++) n += a(2);
+		n`
+	if got := runWithHostID(t, src); got != value.Number(50) {
+		t.Errorf("got %v, want 50", got)
+	}
+}
+
+// TestHostExitThrowAfterNestedResume: a host call that runs JS whose own host call resumed past in the
+// trampoline, and then throws, must not resume the code: the throw goes to the driver.
+func TestHostExitThrowAfterNestedResume(t *testing.T) {
+	const src = `var c = 0;
+		function g(x) { id(x); c++; throw x; }
+		function a(x) { try { call(g, x); } catch (e) { return e; } return 0; }
+		var n = 0;
+		for (var i = 0; i < 50; i++) n += a(1);
+		n * 1000 + c`
+	if got := runWithHostID(t, src); got != value.Number(50050) {
+		t.Errorf("got %v, want 50050", got)
+	}
+}
+
+// TestHostExitStackScan: a Go collection during a host call the trampoline made scans the
+// trampoline's frame (its stack map).
+func TestHostExitStackScan(t *testing.T) {
+	const src = `function f(x) { gc(); return x; }
+		var n = 0;
+		for (var i = 0; i < 3; i++) n += f(1);
+		n`
+	if got := runWithHostID(t, src); got != value.Number(3) {
+		t.Errorf("got %v, want 3", got)
+	}
+}
+
+// runWithHostID runs src in machine code with host functions as globals: id, the identity,
+// call(f, ...args), which calls f, and gc, a Go collection.
+func runWithHostID(t *testing.T, src string) value.Value {
+	t.Helper()
+	ast, perr := parser.Parse("main.js", src)
+	if perr != nil {
+		t.Fatalf("parse: %v", perr)
+	}
+	art, cerr := compiler.Compile(ast)
+	if cerr != nil {
+		t.Fatalf("compile: %v", cerr)
+	}
+	v := New(mem.New(1<<24, 1<<18), WithNative())
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatalf("LoadProgram: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("InstallBuiltins: %v", err)
+	}
+	id, err := v.DefineHostFunc(func(_ *VM, _ value.Value, args []value.Value) (value.Value, error) {
+		return args[0], nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.DefineGlobal("id", id); err != nil {
+		t.Fatal(err)
+	}
+	call, err := v.DefineHostFunc(func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+		return vm.Call(args[0], value.Undefined, args[1:])
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.DefineGlobal("call", call); err != nil {
+		t.Fatal(err)
+	}
+	gc, err := v.DefineHostFunc(func(*VM, value.Value, []value.Value) (value.Value, error) {
+		runtime.GC()
+		return value.Undefined, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.DefineGlobal("gc", gc); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
