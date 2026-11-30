@@ -629,10 +629,11 @@ type VM struct {
 	idxMemoVal   bool
 	idxMemoOK    bool
 
-	// deadlineNanos is a cooperative wall-clock bound (UnixNano; 0 = none) checked at the dispatch safe
-	// point, sampled every few thousand ops via deadlineTick. Set via SetDeadline (see ErrDeadlineExceeded).
-	deadlineNanos int64
-	deadlineTick  uint32
+	// deadline is a cooperative bound (zero: none), on the monotonic clock as the embedder's context's,
+	// checked at the dispatch safe point, sampled every few thousand ops via deadlineTick. Set via
+	// SetDeadline (see ErrDeadlineExceeded).
+	deadline     time.Time
+	deadlineTick uint32
 
 	// OpArrayMethodGuard's table (installArrayMethodTable): per bytecode.ArrayMethod* id, the interned
 	// key and the intrinsic fn ref %Array.prototype% holds under it.
@@ -777,11 +778,10 @@ func (vm *VM) SetDeadline(t time.Time) {
 			}
 		}
 	}
+	vm.deadline = t
 	if t.IsZero() {
-		vm.deadlineNanos = 0
 		return
 	}
-	vm.deadlineNanos = t.UnixNano()
 	vm.intrArmed = true
 	vm.intrSeen = vm.intrFired.Load()
 	vm.intrSet = true
@@ -814,9 +814,9 @@ func (vm *VM) Interrupt() { vm.mem.RequestInterrupt() }
 func (vm *VM) ClearInterrupt() { vm.mem.ClearInterrupt() }
 
 // interruptErr is the error an observed interrupt request aborts with: the deadline's, once its timer
-// fired (on the monotonic clock, which a stepped wall clock can trail) or its time has passed.
+// fired or its time has passed.
 func (vm *VM) interruptErr() error {
-	if vm.intrSet && vm.intrFired.Load() != vm.intrSeen || vm.deadlineNanos != 0 && time.Now().UnixNano() >= vm.deadlineNanos {
+	if vm.intrSet && vm.intrFired.Load() != vm.intrSeen || vm.deadlinePassed() {
 		return ErrDeadlineExceeded
 	}
 	return ErrInterrupted
@@ -876,10 +876,15 @@ func (vm *VM) pollSlow() error {
 	if vm.mem.InterruptRequested() {
 		return vm.interruptErr()
 	}
-	if vm.deadlineNanos != 0 && time.Now().UnixNano() > vm.deadlineNanos {
+	if vm.deadlinePassed() {
 		return ErrDeadlineExceeded
 	}
 	return nil
+}
+
+// deadlinePassed reports whether a deadline is set and its time has come.
+func (vm *VM) deadlinePassed() bool {
+	return !vm.deadline.IsZero() && !time.Now().Before(vm.deadline)
 }
 
 // How the running frame last parked (or that it ran to completion), set by OpYield and read by the
@@ -2758,13 +2763,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		if vm.hostCallDepth == vm.hostLifted && vm.mem.HeapPressure() { // collect() self-defers under unmapped lowered activations
 			vm.collect()
 		}
-		// Cooperative deadline: sample the clock every 8192 ops (one branch when unarmed).
-		if vm.intrArmed || vm.deadlineNanos != 0 {
+		// Cooperative deadline: sample the clock every 8192 ops (one branch when unarmed; a deadline arms it).
+		if vm.intrArmed {
 			if vm.deadlineTick++; vm.deadlineTick&8191 == 0 {
 				if vm.mem.InterruptRequested() {
 					return value.Undefined, vm.interruptErr()
 				}
-				if vm.deadlineNanos != 0 && time.Now().UnixNano() > vm.deadlineNanos {
+				if vm.deadlinePassed() {
 					return value.Undefined, ErrDeadlineExceeded
 				}
 			}

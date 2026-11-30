@@ -284,12 +284,11 @@ func TestBuiltinPollsOnRequest(t *testing.T) {
 	}
 }
 
-// A run stopped by its deadline's timer reports ErrDeadlineExceeded even when the wall clock has not
-// reached the deadline: the timer runs on the monotonic clock, and a wall clock stepped back (as
-// right after a boot) trails it. Both tiers.
+// A run stopped by its deadline's timer reports ErrDeadlineExceeded even when the clock check
+// (deadlinePassed) does not see the deadline yet: the timer and the check race. Both tiers.
 //
-// Ablate: judge the deadline by the wall clock alone in interruptErr; the run reports ErrInterrupted.
-func TestDeadlineWithLaggingWallClock(t *testing.T) {
+// Ablate: judge the deadline by deadlinePassed alone in interruptErr; the run reports ErrInterrupted.
+func TestDeadlineCheckTrailingTimer(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		var opts []Option
 		if native {
@@ -300,7 +299,7 @@ func TestDeadlineWithLaggingWallClock(t *testing.T) {
 			t.Fatal(err)
 		}
 		v.SetDeadline(time.Now().Add(20 * time.Millisecond))
-		v.deadlineNanos += int64(time.Hour) // the wall clock an hour behind the timer's
+		v.deadline = v.deadline.Add(time.Hour) // the check an hour behind the timer
 		_, err := v.EvalScript(`for (var i = 0; ; i++) {}`)
 		v.Close()
 		if !errors.Is(err, ErrDeadlineExceeded) {

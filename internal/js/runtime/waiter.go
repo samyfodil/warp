@@ -141,10 +141,10 @@ func (w *waiterRecord) setTimeoutTime(t float64) {
 
 // deadlineTimer arms a timer for this VM's cooperative deadline, or returns nil when none is set. A blocking wait never reaches the dispatch loop's safe point, so without it the deadline would be ignored. The stop func is always non-nil.
 func (vm *VM) deadlineTimer() (<-chan time.Time, func()) {
-	if vm.deadlineNanos == 0 {
+	if vm.deadline.IsZero() {
 		return nil, func() {}
 	}
-	t := time.NewTimer(time.Until(time.Unix(0, vm.deadlineNanos)))
+	t := time.NewTimer(time.Until(vm.deadline))
 	return t.C, func() { t.Stop() }
 }
 
