@@ -25,6 +25,11 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
+	mapCtor = mapCtor.Keep()
+	setKey, err := r.PropKey("set")
+	if err != nil {
+		return err
+	}
 	enabled := builtin.OptionValue("--experimental-async-context-frame") == true
 	current := func() (js.Value, error) {
 		if !enabled {
@@ -41,9 +46,10 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 	if enabled {
 		parentName = "ActiveAsyncContextFrame"
 	}
-	// The parent's constructor is a class's default derived one, super(...args) to Map.
-	parent, parentProto, err := subclass(r, parentName, 0, mapCtor, mapProto, func(call js.FunctionCall) (js.Value, error) {
-		return r.Construct(mapCtor, call.NewTarget, call.Arguments...)
+	// The parent's constructor is a class's default derived one, super(...args) to Map, which reads
+	// only its first argument.
+	parent, parentProto, err := subclass(r, parentName, 0, mapCtor, mapProto, func(call js.RawCall) (js.Raw, error) {
+		return call.Construct(mapCtor.Raw(), call.NewTarget(), call.Arg(0))
 	})
 	if err != nil {
 		return err
@@ -108,21 +114,21 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 		}
 	}
 	// AsyncContextFrame(store, data): super(AsyncContextFrame.current()), then this.set(store, data).
-	frame, frameProto, err := subclass(r, "AsyncContextFrame", 2, parent, parentProto, func(call js.FunctionCall) (js.Value, error) {
-		cur, err := current()
-		if err != nil {
-			return js.Value{}, err
+	frame, frameProto, err := subclass(r, "AsyncContextFrame", 2, parent, parentProto, func(call js.RawCall) (js.Raw, error) {
+		var cur js.Raw
+		if enabled {
+			cur = r.ContinuationRaw()
 		}
-		f, err := r.Construct(mapCtor, call.NewTarget, cur)
+		f, err := call.Construct(mapCtor.Raw(), call.NewTarget(), cur)
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
-		setFn, err := f.Get("set")
+		setFn, err := call.Get(f, setKey)
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
-		if _, err := setFn.Call(f, call.Argument(0), call.Argument(1)); err != nil {
-			return js.Value{}, err
+		if _, err := call.Call(setFn, f, call.Arg(0), call.Arg(1)); err != nil {
+			return js.Raw{}, err
 		}
 		return f, nil
 	})
@@ -142,12 +148,12 @@ func loadAsyncContextFrame(r *js.Runtime, module js.Value) error {
 	return module.Set("exports", frame)
 }
 
-// subclass makes class name extends base (whose prototype is baseProto): a lent constructor running
+// subclass makes class name extends base (whose prototype is baseProto): a raw constructor running
 // construct, which only new may call.
-func subclass(r *js.Runtime, name string, length int, base, baseProto js.Value, construct js.Func) (ctor, proto js.Value, err error) {
-	ctor, err = r.NewLentConstructor(name, func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Class constructor "+name+" cannot be invoked without 'new'"))
+func subclass(r *js.Runtime, name string, length int, base, baseProto js.Value, construct js.RawFunc) (ctor, proto js.Value, err error) {
+	ctor, err = r.NewRawConstructor(name, func(call js.RawCall) (js.Raw, error) {
+		if call.NewTarget().IsUndefined() {
+			return js.Raw{}, nerrors.Throw(r.NewError("TypeError", "Class constructor "+name+" cannot be invoked without 'new'"))
 		}
 		return construct(call)
 	})
