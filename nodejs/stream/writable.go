@@ -233,7 +233,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 				if chunk, err = m.bufferFrom.Call(m.buffer, chunk, encoding); err != nil {
 					return js.Value{}, err
 				}
-				encoding = m.str("buffer")
+				encoding = m.u.k.buffer.Value()
 			}
 		case chunk.IsArrayBufferView():
 			ok, err := m.isBuffer(chunk)
@@ -245,7 +245,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 					return js.Value{}, err
 				}
 			}
-			encoding = m.str("buffer")
+			encoding = m.u.k.buffer.Value()
 		default:
 			if ok, err := m.isBuffer(chunk); err != nil {
 				return js.Value{}, err
@@ -256,7 +256,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 				}
 				return js.Value{}, m.throw(m.errInvalidArgType, m.str("chunk"), types, chunk)
 			}
-			encoding = m.str("buffer")
+			encoding = m.u.k.buffer.Value()
 		}
 	}
 	var e js.Value
@@ -295,16 +295,16 @@ func (m *writableMod) invokeStream(name string, args ...js.Value) (js.Value, err
 	return f.Call(m.streamCtor, args...)
 }
 
-func (m *writableMod) write(c js.FunctionCall) (js.Value, error) {
-	chunk, encoding, cb := c.Argument(0), c.Argument(1), c.Argument(2)
+func (m *writableMod) write(c js.RawCall) (js.Raw, error) {
+	chunk, encoding, cb := c.Lend(c.Arg(0)), c.Lend(c.Arg(1)), c.Lend(c.Arg(2))
 	if encoding.IsFunction() {
 		cb, encoding = encoding, m.u.null()
 	}
-	ret, err := m.writeChunk(c.This, chunk, encoding, cb)
+	ret, err := m.writeChunk(c.Lend(c.This()), chunk, encoding, cb)
 	if err != nil {
-		return js.Value{}, err
+		return js.Raw{}, err
 	}
-	return m.r.Bool(ret.IsBool() && ret.ToBoolean()), nil
+	return js.BoolRaw(ret.IsBool() && ret.ToBoolean()), nil
 }
 
 func (m *writableMod) cork(c js.FunctionCall) (js.Value, error) {

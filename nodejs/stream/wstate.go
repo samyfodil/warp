@@ -103,7 +103,7 @@ func (v ws) setErrored(x js.Value) error {
 
 func (v ws) defaultEncoding() js.Value {
 	if v.has(wDefaultUTF8Encoding) {
-		return v.m.u.name("utf8")
+		return v.m.u.k.utf8.Value()
 	}
 	return v.field(wfDefaultEncoding)
 }

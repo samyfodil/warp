@@ -34,6 +34,7 @@ func (u *utils) nextTick(fn js.Value, args ...js.Value) error {
 type streamKeys struct {
 	readableState, writableState, read, push, uRead, uWrite, uTransform js.PropKey
 	chunk, encoding, callback                                           js.PropKey
+	buffer, utf8                                                        js.PropKey
 }
 
 // hostFn is a host function and its Go body. A Go caller holding a function that is still h calls
@@ -99,6 +100,7 @@ func utilsOf(r *js.Runtime) (*utils, error) {
 			{&u.k.readableState, "_readableState"}, {&u.k.writableState, "_writableState"}, {&u.k.read, "read"},
 			{&u.k.push, "push"}, {&u.k.uRead, "_read"}, {&u.k.uWrite, "_write"}, {&u.k.uTransform, "_transform"},
 			{&u.k.chunk, "chunk"}, {&u.k.encoding, "encoding"}, {&u.k.callback, "callback"},
+			{&u.k.buffer, "buffer"}, {&u.k.utf8, "utf8"},
 		} {
 			var err error
 			if *k.dst, err = r.PropKey(k.name); err != nil {

@@ -119,7 +119,7 @@ func (v rs) setFlowing(x js.Value) {
 
 func (v rs) defaultEncoding() js.Value {
 	if v.has(rDefaultUTF8Encoding) {
-		return v.m.u.name("utf8")
+		return v.m.u.k.utf8.Value()
 	}
 	return v.field(rfDefaultEncoding)
 }

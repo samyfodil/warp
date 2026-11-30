@@ -413,7 +413,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			}
 			return js.Value{}, m.d.errorOrDestroy(c.This, e, false)
 		}},
-		{"write", 3, m.write},
+		{"write", 3, nil},
 		{"cork", 0, m.cork},
 		{"uncork", 0, m.uncork},
 		{"setDefaultEncoding", 1, m.setDefaultEncoding},
@@ -433,6 +433,10 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 	} {
 		var fn js.Value
 		switch x.key {
+		case "write":
+			if fn, err = r.NewRawMethod("", x.length, m.write); err != nil {
+				return nil, err
+			}
 		case "_writev":
 			fn = m.u.null()
 		case "_undestroy":
