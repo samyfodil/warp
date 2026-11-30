@@ -310,11 +310,20 @@ func (c RawCall) Call(fn, this Raw, args ...Raw) (Raw, error) {
 	if !f.IsFunction() {
 		return Raw{}, r.ThrowTypeError("%s is not a function", r.vm.ToString(f))
 	}
-	a, top := c.rawArgs(args)
 	lifted := r.enterJS()
-	res, err := r.vm.Call(f, this.val(), a)
+	var res value.Value
+	var err error
+	if st := r.vm.CallStage(len(args)); st != nil {
+		for i, a := range args {
+			st[i] = a.val()
+		}
+		res, err = r.vm.CallStaged(f, this.val(), len(args))
+	} else {
+		a, top := c.rawArgs(args)
+		res, err = r.vm.Call(f, this.val(), a)
+		r.popRaw(top)
+	}
 	r.leaveJS(lifted)
-	r.popRaw(top)
 	if err != nil {
 		return Raw{}, r.convertErr(err)
 	}

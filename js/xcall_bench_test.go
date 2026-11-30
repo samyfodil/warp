@@ -18,6 +18,23 @@ func xcallRun(b *testing.B, r *Runtime) {
 	}
 }
 
+// BenchmarkXJSLoop is xcallLoop with the call's work inline, to subtract.
+func BenchmarkXJSLoop(b *testing.B) {
+	r, _ := New()
+	defer r.Close()
+	fn, err := r.RunString(`(function (n) { let s = 0; for (let i = 0; i < n; i++) s = s + i; return s })`)
+	if err != nil {
+		b.Fatal(err)
+	}
+	n := must(b)(r.ToValue(1000))
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := r.Call(fn, Value{}, n); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkXJSToJS(b *testing.B) {
 	r, _ := New()
 	defer r.Close()

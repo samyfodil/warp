@@ -1063,9 +1063,20 @@ func (r *Runtime) enter() {
 		// One outermost run's pins share batches; the next run starts its own, so a batch outlives
 		// the run that filled it by at most the time to the next.
 		r.cur, r.curRec = nil, nil
-		r.sweepPins()
-		r.armLimits()
+		if r.sweepDue() {
+			r.sweepPins()
+		}
+		if r.timeout > 0 || r.ctx != nil || !r.awaitDL.IsZero() {
+			r.armLimits()
+		}
 	}
+}
+
+// sweepDue reports whether sweepPins may have anything to do: a Go cycle ran since the last sweep, or
+// the first is still to come, or a dropped global waits for its slot's release.
+func (r *Runtime) sweepDue() bool {
+	d := r.goCycleDone
+	return d == nil || d.Load() || r.globalReleased.queued.Load()
 }
 
 // armLimits arms the bounds of an outermost Go→JS call: the timeout, Await's deadline, and
@@ -1094,6 +1105,14 @@ func (r *Runtime) armLimits() {
 // call starts clean. A hook or timer that already fired is waited out first (SetDeadline waits for its
 // own): its request would otherwise land after the clear, on the next call.
 func (r *Runtime) disarmLimits() {
+	if r.stopCtx != nil || !r.deadline.IsZero() {
+		r.disarmArmed()
+	}
+	r.vm.ClearInterrupt()
+}
+
+// disarmArmed is disarmLimits' undoing of what armLimits armed.
+func (r *Runtime) disarmArmed() {
 	if r.stopCtx != nil {
 		if !r.stopCtx() {
 			for r.ctxFired.Load() == r.ctxSeen {
@@ -1106,7 +1125,6 @@ func (r *Runtime) disarmLimits() {
 		r.vm.SetDeadline(time.Time{})
 		r.deadline = time.Time{}
 	}
-	r.vm.ClearInterrupt()
 }
 
 func (r *Runtime) leave(err error) error {
@@ -1122,8 +1140,13 @@ func (r *Runtime) leave(err error) error {
 				err = jerr
 			}
 		}
-		err = r.limitErr(err)
+		if r.ctx != nil {
+			err = r.limitErr(err)
+		}
 		r.disarmLimits()
+	}
+	if err == nil {
+		return nil
 	}
 	return r.convertErr(err)
 }
@@ -1486,29 +1509,73 @@ func (r *Runtime) Call(fn, this Value, args ...Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	t, err := r.raw(this)
-	if err != nil {
-		return Value{}, err
+	t := value.Undefined
+	if this.r != nil {
+		if t, err = r.raw(this); err != nil {
+			return Value{}, err
+		}
 	}
-	a, top, err := r.rawArgs(args)
-	if err != nil {
-		return Value{}, err
+	if !f.IsFunction() {
+		return Value{}, r.ThrowTypeError("%s is not a function", r.vm.ToString(f))
 	}
-	defer r.popRaw(top)
-	return r.callRaw(f, t, a)
+	st := r.vm.CallStage(len(args))
+	if st == nil {
+		a, top, err := r.rawArgs(args)
+		if err != nil {
+			return Value{}, err
+		}
+		res, err := r.call(f, t, a, -1)
+		r.popRaw(top)
+		return res, err
+	}
+	for i, a := range args {
+		if a.r != r || a.p != nil && a.p.local > 0 {
+			if st[i], err = r.rawSlow(a); err != nil {
+				return Value{}, err
+			}
+			continue
+		}
+		st[i] = a.v
+	}
+	return r.call(f, t, nil, len(args))
 }
 
-func (r *Runtime) callRaw(fn, this value.Value, args []value.Value) (_ Value, err error) {
+// call calls function fn with this and args, or, n >= 0, the n arguments staged (VM.CallStage). A
+// call from a host function's body runs with no defer of its own: the outer call's recovers a fault.
+func (r *Runtime) call(fn, this value.Value, args []value.Value, n int) (Value, error) {
+	if r.depth == 0 || !r.faultOn {
+		return r.callOuter(fn, this, args, n)
+	}
+	lifted := r.enterJS()
+	var res value.Value
+	var err error
+	if n >= 0 {
+		res, err = r.vm.CallStaged(fn, this, n)
+	} else {
+		res, err = r.vm.Call(fn, this, args)
+	}
+	r.leaveJS(lifted)
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
-	if !fn.IsFunction() {
-		return Value{}, r.ThrowTypeError("%s is not a function", r.vm.ToString(fn))
+	if err != nil {
+		return Value{}, r.convertErr(err)
 	}
+	return r.wrap(res)
+}
+
+// callOuter is call bracketed as a call from Go into JS (enter, leave) and armed against faults in
+// native code (armFault).
+func (r *Runtime) callOuter(fn, this value.Value, args []value.Value, n int) (_ Value, err error) {
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
 	lifted := r.enterJS()
-	res, err := r.vm.Call(fn, this, args)
+	var res value.Value
+	if n >= 0 {
+		res, err = r.vm.CallStaged(fn, this, n)
+	} else {
+		res, err = r.vm.Call(fn, this, args)
+	}
 	r.leaveJS(lifted)
 	var out Value
 	if err == nil {
