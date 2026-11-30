@@ -95,8 +95,8 @@ type Runtime struct {
 	rawBuf    []value.Value // rawArgs' stack
 
 	data     map[any]any
-	hostData map[float64]any
-	nextHost float64
+	hostData map[uint64]any
+	nextHost uint64
 	closed   bool
 
 	postMu sync.Mutex
@@ -316,7 +316,7 @@ func New(opts ...Option) (*Runtime, error) {
 		vm:       v,
 		memBytes: c.memBytes,
 		data:     map[any]any{},
-		hostData: map[float64]any{},
+		hostData: map[uint64]any{},
 		wake:     make(chan struct{}, 1),
 	}
 	for k, v := range c.data {
@@ -333,7 +333,7 @@ func New(opts ...Option) (*Runtime, error) {
 	// The registry that drops an object's Go data once the object is collected (SetHostData).
 	release, err := v.DefineHostFunc(func(_ *jsruntime.VM, _ value.Value, args []value.Value) (value.Value, error) {
 		if len(args) > 0 && args[0].IsNumber() {
-			delete(r.hostData, args[0].Number())
+			delete(r.hostData, uint64(args[0].Number()))
 		}
 		return value.Undefined, nil
 	})
@@ -2498,11 +2498,11 @@ func (r *Runtime) SetHostData(obj Value, data any) error {
 		delete(r.hostData, id)
 		return r.engineErr(err)
 	}
-	if err := r.vm.SetPrivate(o, k, value.Number(id)); err != nil {
+	if err := r.vm.SetPrivate(o, k, value.Number(float64(id))); err != nil {
 		delete(r.hostData, id)
 		return r.convertErr(err)
 	}
-	if err := r.vm.FinalizationRegistryRegister(r.hostReg, o, value.Number(id)); err != nil {
+	if err := r.vm.FinalizationRegistryRegister(r.hostReg, o, value.Number(float64(id))); err != nil {
 		delete(r.hostData, id)
 		return r.convertErr(err)
 	}
@@ -2517,15 +2517,15 @@ func (r *Runtime) HostData(v Value) (any, bool) {
 	if !v.IsObject() {
 		return nil, false
 	}
-	k, err := r.privateKey(hostDataKey)
+	k, err := r.privSlot(hostDataKey)
 	if err != nil {
 		return nil, false
 	}
-	id, ok := r.vm.GetPrivate(v.val(), k)
+	id, ok := r.vm.GetPrivateAt(v.val(), k.ref, &k.at)
 	if !ok || !id.IsNumber() {
 		return nil, false
 	}
-	d, ok := r.hostData[id.Number()]
+	d, ok := r.hostData[uint64(id.Number())]
 	return d, ok
 }
 
