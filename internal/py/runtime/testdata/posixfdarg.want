@@ -1,0 +1,8 @@
+OverflowError Python int too large to convert to C int
+OSError [Errno 9] Bad file descriptor
+True
+True
+TypeError 'float' object cannot be interpreted as an integer
+TypeError 'str' object cannot be interpreted as an integer
+OverflowError Python int too large to convert to C int
+45

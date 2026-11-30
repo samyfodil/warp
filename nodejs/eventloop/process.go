@@ -1,0 +1,231 @@
+package eventloop
+
+import (
+	"errors"
+
+	"github.com/samyfodil/warp/js"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
+)
+
+// The loop's side of the process object: the exit state behind process._exiting and
+// process.exitCode, process.reallyExit, the tick queue's nextTick and runNextTicks
+// (process._tickCallback), and node's global uncaught exception handler (process._fatalException,
+// lib/internal/process/execution.js) with its capture callback. The process module puts them on
+// process where node's bootstrap does.
+
+// Exiting is process._exiting.
+func (loop *EventLoop) Exiting() bool { return loop.exiting }
+
+// SetExiting sets process._exiting. nextTick queues nothing while it is true, and its native builtin
+// is off.
+func (loop *EventLoop) SetExiting(b bool) error {
+	if b == loop.exiting {
+		return nil
+	}
+	loop.exiting = b
+	if b {
+		return loop.vm.ClearFastPath(loop.nextTick)
+	}
+	return loop.vm.SetFastPath(loop.nextTick, js.FastQueueCallback, js.FastPathData{Values: []js.Value{loop.ticks}})
+}
+
+// ExitingAccessor is process._exiting's getter and setter, node's get() and set(value) over the flag.
+func (loop *EventLoop) ExitingAccessor() (get, set js.Value, err error) {
+	vm := loop.vm
+	if get, err = vm.NewMethod("get", 0, func(js.FunctionCall) (js.Value, error) {
+		return vm.ToValue(loop.exiting)
+	}); err != nil {
+		return js.Value{}, js.Value{}, err
+	}
+	set, err = vm.NewMethod("set", 1, func(call js.FunctionCall) (js.Value, error) {
+		return js.Value{}, loop.SetExiting(call.Argument(0).ToBoolean())
+	})
+	return get, set, err
+}
+
+// ProcessExitCode is process.exitCode, has false when it is undefined.
+func (loop *EventLoop) ProcessExitCode() (code int, has bool) { return loop.exitCode, loop.hasExitCode }
+
+// SetProcessExitCode sets process.exitCode, to undefined when has is false.
+func (loop *EventLoop) SetProcessExitCode(code int, has bool) {
+	loop.exitCode, loop.hasExitCode = code, has
+}
+
+// ReallyExit is process.reallyExit(code): the process ends, and nothing after it runs, not even a
+// finally block. The returned error unwinds every JS frame.
+func (loop *EventLoop) ReallyExit(code int) error {
+	loop.fatal = &ExitError{Code: code}
+	return &js.EngineError{Err: loop.fatal}
+}
+
+// NextTick is the tick queue's nextTick, process.nextTick.
+func (loop *EventLoop) NextTick() (js.Value, error) { return loop.nextTick, nil }
+
+// QueueTick is process.nextTick(cb, ...args) from Go, cb a function.
+func (loop *EventLoop) QueueTick(cb js.Value, args ...js.Value) error {
+	if loop.exiting && loop.process.IsObject() {
+		return nil
+	}
+	return loop.vm.QueueCallback(loop.ticks, cb, args...)
+}
+
+// installNextTick makes the nextTick queue and process.nextTick(callback, ...args) (node's
+// lib/internal/process/task_queues.js): a call of callback with args queued under the current
+// async context frame, run by the next checkpoint before the microtasks; nothing while the process
+// is exiting. It is a plain function, as node's is; its native builtin queues a call with no
+// arguments in machine code.
+func (loop *EventLoop) installNextTick() error {
+	vm := loop.vm
+	ticks, err := vm.NewCallbackQueue()
+	if err != nil {
+		return err
+	}
+	loop.ticks = ticks.Keep()
+	nextTick, err := vm.NewLentConstructor("nextTick", func(call js.FunctionCall) (js.Value, error) {
+		cb := call.Argument(0)
+		if err := nerrors.ValidateFunction(vm, cb, "callback"); err != nil {
+			return js.Value{}, err
+		}
+		if loop.exiting && loop.process.IsObject() {
+			return js.Value{}, nil
+		}
+		var args []js.Value
+		if len(call.Arguments) > 1 {
+			args = call.Arguments[1:]
+		}
+		return js.Value{}, vm.QueueCallback(loop.ticks, cb, args...)
+	})
+	if err != nil {
+		return err
+	}
+	one, err := vm.ToValue(1)
+	if err != nil {
+		return err
+	}
+	if err := nextTick.DefineDataProperty("length", one, false, false, true); err != nil {
+		return err
+	}
+	loop.nextTick = nextTick.Keep()
+	return vm.SetFastPath(loop.nextTick, js.FastQueueCallback, js.FastPathData{Values: []js.Value{loop.ticks}})
+}
+
+// installQueueMicrotask makes queueMicrotask (node's lib/internal/process/task_queues.js): a Go plain
+// function whose native builtin queues its callback as a callable job (V8's EnqueueMicrotask), the
+// callback's exception an uncaught exception.
+func (loop *EventLoop) installQueueMicrotask() error {
+	vm := loop.vm
+	qm, err := vm.NewLentConstructor("queueMicrotask", func(call js.FunctionCall) (js.Value, error) {
+		cb := call.Argument(0)
+		if err := nerrors.ValidateFunction(vm, cb, "callback"); err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, vm.QueueJob(cb)
+	})
+	if err != nil {
+		return err
+	}
+	one, err := vm.ToValue(1)
+	if err != nil {
+		return err
+	}
+	if err := qm.DefineDataProperty("length", one, false, false, true); err != nil {
+		return err
+	}
+	loop.queueMicrotask = qm.Keep()
+	vm.SetJobErrorHandler(func(ex js.Value) error { return loop.TriggerUncaughtException(ex, false) })
+	return vm.SetFastPath(loop.queueMicrotask, js.FastQueueJob, js.FastPathData{})
+}
+
+// RunNextTicks is node's runNextTicks (process._tickCallback): the microtasks when no tick is queued,
+// then the ticks and the rejections to report.
+func (loop *EventLoop) RunNextTicks() error { return loop.checkpoint() }
+
+// SetUncaughtExceptionCaptureCallback is process.setUncaughtExceptionCaptureCallback(fn): fn, or null
+// to clear it, takes every uncaught exception in place of 'uncaughtException'.
+func (loop *EventLoop) SetUncaughtExceptionCaptureCallback(fn js.Value) error {
+	vm := loop.vm
+	if fn.IsNull() {
+		loop.captureFn = js.Value{}
+		return nil
+	}
+	if !fn.IsFunction() {
+		return nerrors.ArgType(vm, "fn", []string{"Function", "null"}, fn)
+	}
+	if loop.captureFn.IsFunction() {
+		return nerrors.Coded(vm, "Error", "ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET",
+			"`process.setupUncaughtExceptionCapture()` was called while a capture callback was already active")
+	}
+	loop.captureFn = fn
+	return nil
+}
+
+// HasUncaughtExceptionCaptureCallback is process.hasUncaughtExceptionCaptureCallback().
+func (loop *EventLoop) HasUncaughtExceptionCaptureCallback() bool { return loop.captureFn.IsFunction() }
+
+// OnGlobalUncaughtException is node's global uncaught exception handler, process._fatalException:
+// 'uncaughtExceptionMonitor', then the capture callback or 'uncaughtException'. Unhandled, it emits
+// 'exit' with code 1 and reports false; handled, it keeps the next immediate cycle from being empty
+// so the ticks left behind run.
+func (loop *EventLoop) OnGlobalUncaughtException(er js.Value, fromPromise bool) (bool, error) {
+	vm := loop.vm
+	process := loop.process
+	kind := "uncaughtException"
+	if fromPromise {
+		kind = "unhandledRejection"
+	}
+	emit := func(event string, args ...js.Value) (bool, error) {
+		f, err := process.Get("emit")
+		if err != nil {
+			return false, err
+		}
+		ev, err := vm.ToValue(event)
+		if err != nil {
+			return false, err
+		}
+		v, err := vm.Call(f, process, append([]js.Value{ev}, args...)...)
+		return v.ToBoolean(), err
+	}
+	k, err := vm.ToValue(kind)
+	if err != nil {
+		return false, err
+	}
+	if _, err := emit("uncaughtExceptionMonitor", er, k); err != nil {
+		return false, err
+	}
+	if loop.captureFn.IsFunction() {
+		if _, err := vm.Call(loop.captureFn, js.Value{}, er); err != nil {
+			return false, err
+		}
+	} else if handled, err := emit("uncaughtException", er, k); err != nil {
+		return false, err
+	} else if !handled {
+		if !loop.Exiting() {
+			// Nothing to be done about an exception from these at this point.
+			if err := loop.SetExiting(true); err != nil {
+				return false, err
+			}
+			loop.exitCode, loop.hasExitCode = 1, true
+			code, err := vm.ToValue(1)
+			if err != nil {
+				return false, err
+			}
+			if _, err := emit("exit", code); err != nil {
+				var ex *js.Exception
+				if !errors.As(err, &ex) { // process.exit() in a listener still ends the process
+					return false, err
+				}
+			}
+		}
+		return false, nil
+	}
+	set, err := loop.timers.Get("setImmediate")
+	if err != nil {
+		return false, err
+	}
+	noop, err := vm.NewFunction("noop", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	if err != nil {
+		return false, err
+	}
+	_, err = vm.Call(set, js.Value{}, noop)
+	return true, err
+}

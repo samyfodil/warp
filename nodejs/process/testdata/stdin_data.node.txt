@@ -1,0 +1,3 @@
+paused true string
+resuming
+total chars 85000 at least one chunk true

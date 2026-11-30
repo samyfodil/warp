@@ -1,0 +1,17 @@
+True <class 'dict'> True
+True
+1024 100 True
+True
+True 255
+True True
+True
+ValueError unrecognized configuration name
+TypeError configuration names must be strings or integers
+OverflowError Python int too large to convert to C int
+ValueError unrecognized configuration name
+ValueError unrecognized configuration name
+FileNotFoundError [Errno 2] No such file or directory: '/nonexistent/x'
+OSError [Errno 9] Bad file descriptor
+sysconf 22
+confstr 22
+45

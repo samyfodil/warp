@@ -1,0 +1,69 @@
+true
+CountQueuingStrategy { highWaterMark: 3 }
+ByteLengthQueuingStrategy { highWaterMark: 4 }
+ReadableStream { locked: false, state: 'readable', supportsBYOB: true }
+WritableStream { locked: false, state: 'writable' }
+CountQueuingStrategy NaN NaN CountQueuingStrategy { highWaterMark: NaN }
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+ByteLengthQueuingStrategy NaN NaN ByteLengthQueuingStrategy { highWaterMark: NaN }
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+CountQueuingStrategy abc NaN CountQueuingStrategy { highWaterMark: NaN }
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+ByteLengthQueuingStrategy abc NaN ByteLengthQueuingStrategy { highWaterMark: NaN }
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+CountQueuingStrategy 7 7 CountQueuingStrategy { highWaterMark: 7 }
+  accepted
+  accepted
+  accepted
+ByteLengthQueuingStrategy 7 7 ByteLengthQueuingStrategy { highWaterMark: 7 }
+  accepted
+  accepted
+  accepted
+CountQueuingStrategy -1 -1 CountQueuingStrategy { highWaterMark: -1 }
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+ByteLengthQueuingStrategy -1 -1 ByteLengthQueuingStrategy { highWaterMark: -1 }
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+  throws RangeError ERR_INVALID_ARG_VALUE
+CountQueuingStrategy Infinity Infinity CountQueuingStrategy { highWaterMark: Infinity }
+  accepted
+  accepted
+  accepted
+ByteLengthQueuingStrategy Infinity Infinity ByteLengthQueuingStrategy { highWaterMark: Infinity }
+  accepted
+  accepted
+  accepted
+CountQueuingStrategy null 0 CountQueuingStrategy { highWaterMark: 0 }
+  accepted
+  accepted
+  accepted
+ByteLengthQueuingStrategy null 0 ByteLengthQueuingStrategy { highWaterMark: 0 }
+  accepted
+  accepted
+  accepted
+CountQueuingStrategy true 1 CountQueuingStrategy { highWaterMark: 1 }
+  accepted
+  accepted
+  accepted
+ByteLengthQueuingStrategy true 1 ByteLengthQueuingStrategy { highWaterMark: 1 }
+  accepted
+  accepted
+  accepted
+CountQueuingStrategy 1.5 1.5 CountQueuingStrategy { highWaterMark: 1.5 }
+  accepted
+  accepted
+  accepted
+ByteLengthQueuingStrategy 1.5 1.5 ByteLengthQueuingStrategy { highWaterMark: 1.5 }
+  accepted
+  accepted
+  accepted

@@ -1,0 +1,3 @@
+stdin touched 0 null
+got data unused input
+timer after pause, exiting

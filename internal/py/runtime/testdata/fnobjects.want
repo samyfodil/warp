@@ -1,0 +1,8 @@
+4899
+child:base1 child:base2 Child True
+11 105 one False 11 (1,) True
+3 ['more', 'tag'] {}
+True {'b': <class 'int'>, 'return': <class 'str'>} g (2,) 1 function
+[0, 1, 2] True
+1 2 Q.__init__
+12 child:base1

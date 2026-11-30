@@ -1,0 +1,44 @@
+D.get
+inst
+D.get
+set called again
+D.get
+inst
+D.get
+shadow
+prop
+shadow
+shadow
+shadow
+D.get
+delete called
+D.get
+meth
+instance meth
+meth
+replaced
+prop meth
+AttributeError 'Plain' object has no attribute 'meth'
+A.x
+B.x prop
+A.x
+inst x
+B.x prop
+inst x
+5 [10, 20, 30, 40, 50]
+60 6
+20
+6
+1
+class a
+AttributeError 'S' object has no attribute 'a'
+5
+miss
+ga x
+gb x
+ga x
+miss again
+meta z
+class z
+meta z
+meta prop

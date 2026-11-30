@@ -1,0 +1,9 @@
+stack,message,cause stack
+stack,message
+stack,message,errors
+stack,message,extra
+true true   false true
+true stack
+false undefined
+mine true
+string Error: p

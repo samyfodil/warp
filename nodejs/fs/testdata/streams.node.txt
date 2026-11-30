@@ -1,0 +1,29 @@
+pending before open true true 65536
+read whole abcdefghijklmnopqrstuvwxyz 26 open:number,ready,end,close <tmp>/abc.txt true true
+ranged cdef|ghij|kl 10
+missing ENOENT open ENOENT: no such file or directory, open '<tmp>/nope.txt'
+closed after error true
+start > end ERR_OUT_OF_RANGE The value of "start" is out of range. It must be <= "end" (here: 2). Received 5
+negative start ERR_OUT_OF_RANGE
+bad path ERR_INVALID_ARG_TYPE
+write pending true true
+bytesWritten 12 "hello world\n"
+appended "hello world\nagain\n"
+positioned "hello WORLD\nagain\n"
+corked 1234 4
+write open error ENOENT open
+write stream closed true
+pipe copy 200000 true 13
+pipeline ABCDEFGHIJKLMNOPQRSTUVWXYZ
+fd stream abcd true
+fd still open 26
+handle read uvwxyz
+handle closed by stream EBADF
+handle write via handle
+readLines "first","second","third","","last"
+writev 4 null 2 1
+writev content aEFd
+ReadStream without new true true
+class read ab function
+WriteStream close undefined true
+all done

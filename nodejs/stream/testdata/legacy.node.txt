@@ -1,0 +1,16 @@
+class function 1 true true 2 function
+returns dest true pipe event true
+names data,end,close,error | pipe,drain,error,close
+ended ab 1 0 0
+after cleanup 0 0 0 0 0
+backpressure paused 1
+drain resumed 1
+not readable 1
+close destroys 0 1
+close inside end: once 0 1
+end false 0 0
+stdio 0
+unheard error rethrown boom 0
+heard quiet
+heard cleanup 0 0
+eventNames x,Symbol(z)

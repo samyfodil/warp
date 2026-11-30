@@ -1,0 +1,535 @@
+//go:build arm64 || amd64
+
+package runtime
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"sync"
+
+	"github.com/samyfodil/warp/internal/baseline"
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/load"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+	shared "github.com/samyfodil/warp/internal/vm"
+)
+
+// tier2State is a VM's second tier (docs/74): its compiler, each flat function's state, and the
+// compiles a background goroutine runs and publishes for the JS thread to install.
+type tier2State struct {
+	c baseline.Tier2Compiler
+	// sync compiles on the JS thread at the tick that queues a function (SetTier2ForTest).
+	sync      bool
+	warm, hot uint32
+	state     []uint8
+
+	// cells is each warm function's feedback cell (baseline.Linker.SetRecording); returns counts the
+	// ticks of each function with tier-2 code (tier2MaxReturns).
+	cells   map[int]mem.Ref
+	returns map[int]int
+
+	mu      sync.Mutex
+	queue   []*tier2Job
+	done    []*tier2Job
+	running bool
+
+	stats Tier2Stats
+}
+
+// Tier2Stats counts a VM's second-tier events.
+type Tier2Stats struct {
+	// Recording functions got warm and a body recording their sites' feedback.
+	Recording uint64
+	// Queued functions went hot; Installed got their tier-2 code, Declined kept their baseline code.
+	Queued, Installed, Declined uint64
+	// Entries are calls a counter tick moved onto tier-2 code at the function's entry, OSR running
+	// activations moved there at a back edge.
+	Entries, OSR uint64
+	// Panics are background compiles that panicked, each declined.
+	Panics uint64
+	// Reverted functions went back to their baseline code for good (tier2MaxReturns).
+	Reverted uint64
+}
+
+// The second tier's per-function states: a warm function's recording body is being compiled
+// (t2Recording), then it runs it (t2Warm).
+const (
+	t2Cold uint8 = iota
+	t2Recording
+	t2Warm
+	t2Queued
+	t2Done
+	t2Declined
+)
+
+// tier2MaxOps is the most instructions a function the second tier compiles has.
+var tier2MaxOps = 20000
+
+// tier2MaxReturns is the most ticks a function with tier-2 code takes before it goes back to its
+// baseline code for good (tier2Revert). With the code installed, only activations in its baseline
+// code (or an earlier body) count: one that left the body, by a deoptimization, a caught throw or a
+// handoff's branch, and loops on. A tier-2 compiler's deoptimization should take a weight off the
+// counter too, so that a function whose body keeps failing its guards ticks.
+var tier2MaxReturns = 32
+
+// tier2DoneTicks is the fewest calls and back edges between two ticks of a function with tier-2 code.
+const tier2DoneTicks = 1000
+
+// A tier2Src is what a function's newest code was placed from, the base of its next body, and the
+// first bytes of its baseline code, whose entry check the bodies' entry jump replaced.
+type tier2Src struct {
+	code   *baseline.Tier2Code
+	entry0 []byte
+}
+
+// A tier2Job is one function's compile: the request, built on the JS thread and finished by the
+// background goroutine, and its result. A job with a feedback cell links the warm function's recording
+// body (baseline.Linker.LinkRecordingBody) instead of its tier-2 code.
+type tier2Job struct {
+	idx    int
+	base   *shared.Fn // the code the compile replaces
+	cell   mem.Ref
+	entry0 []byte // tier2Src.entry0
+	req    baseline.Tier2Request
+	code   *baseline.Tier2Code
+	err    error
+}
+
+// initTier2 sets up the second tier New's options or SetTier2ForTest ask for, where there is baseline
+// code and the compiler is registered.
+func (vm *VM) initTier2() {
+	name, sync, calls := vm.t2name, false, uint32(0)
+	if tier2Forced.name != "" {
+		name, sync, calls = tier2Forced.name, true, max(tier2Forced.calls, 1)
+	}
+	if name == "" || !vm.useNative {
+		return
+	}
+	c := baseline.Tier2(name)
+	if c == nil {
+		return
+	}
+	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{}}
+	if sync {
+		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
+	}
+	vm.t2 = t
+}
+
+// Tier2Stats reports the VM's second-tier events; ok is false when it runs no second tier.
+func (vm *VM) Tier2Stats() (s Tier2Stats, ok bool) {
+	if vm.t2 == nil {
+		return Tier2Stats{}, false
+	}
+	return vm.t2.stats, true
+}
+
+// tier2Counters is the TierCountersConst slot of art's constant pool: a pinned cell of one counter per
+// function, each counting down to the function's first tick, or undefined with no second tier.
+func (vm *VM) tier2Counters(art *bytecode.Artifact) (value.Value, error) {
+	if vm.t2 == nil {
+		return value.Undefined, nil
+	}
+	n := max(len(art.Funcs), 1)
+	cell, err := vm.mem.Alloc(value.TagInlineCache, uint32(n)*4)
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.mem.Pin(cell)
+	for i := range n {
+		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(i)*4, vm.t2.warm-1)
+	}
+	return value.NewObject(uint32(cell)), nil
+}
+
+// tier2Counter is the address of flat function idx's hotness counter.
+func (vm *VM) tier2Counter(idx int) mem.Ref {
+	m := vm.modules[vm.fnMid[idx]]
+	slot := mem.Ref(m.constsRef) + mem.CellHeaderSize + mem.Ref(m.art.TierCountersConst())*mem.SlotSize
+	cell := mem.Ref(uint32(vm.mem.ReadUint64(slot + payloadOff)))
+	return cell + mem.CellHeaderSize + mem.Ref(idx-int(m.fnBase))*4
+}
+
+// tier2Yield handles a yield exit of flat function idx, whose code fn took yield site yield, when the
+// VM runs a second tier. A yield of the function's hotness counter ticks it (tier2Tick) and continues
+// where the yield resumes, or on the function's newest body when it has one: at its entry for the
+// entry's check, at the instruction's OSR entry for a back edge's. ok is false for any other yield,
+// which the driver takes as Go's stop request.
+func (vm *VM) tier2Yield(idx int, fn *shared.Fn, yield int) (*shared.Fn, int, bool) {
+	at := vm.tier2Counter(idx)
+	if int32(vm.mem.ReadUint32(at)) >= 0 {
+		return nil, 0, false
+	}
+	vm.tier2Tick(idx, at)
+	if vm.mem.JITReady() {
+		vm.tier2Install()
+	}
+	r := fn.Code.YieldResume(yield)
+	f := vm.nat.Fns[idx]
+	t2 := f.Tier2
+	if t2 == nil || r >= t2.Entry {
+		return fn, r, true
+	}
+	if r == int(f.Offsets[0]) {
+		vm.t2.stats.Entries++
+		return f, t2.Entry, true
+	}
+	if pc := vm.nativePCAt(idx, r); pc >= 0 && pc < len(t2.OSR) && t2.OSR[pc] >= 0 {
+		vm.t2.stats.OSR++
+		return f, int(t2.OSR[pc]), true
+	}
+	return fn, r, true
+}
+
+// tier2Tick moves flat function idx, whose counter at at ran out, on: a cold function gets warm and
+// a recording body, a warm one is queued for its tier-2 compile, and the counter starts again. Where
+// warm is hot, a cold function is queued at once.
+func (vm *VM) tier2Tick(idx int, at mem.Ref) {
+	t := vm.t2
+	for len(t.state) <= idx {
+		t.state = append(t.state, t2Cold)
+	}
+	next := t.hot
+	switch t.state[idx] {
+	case t2Cold:
+		if t.hot > t.warm {
+			vm.tier2Queue(idx, true)
+			next = t.hot - t.warm
+			break
+		}
+		// No calls between warm and hot to record (SetTier2ForTest): straight to the compile.
+		vm.tier2Queue(idx, false)
+	case t2Warm:
+		vm.tier2Queue(idx, false)
+	case t2Done:
+		// Only activations off the body tick now, to move onto it (OSR): at SetTier2ForTest's hot of a
+		// call or two, one its OSR entry turns back would tick at every back edge.
+		next = max(t.hot, tier2DoneTicks)
+		// SetTier2ForTest's thresholds tick far too often to judge a body by: it keeps its bodies.
+		if t.returns[idx]++; !t.sync && t.returns[idx] > tier2MaxReturns && vm.tier2Revert(idx) {
+			t.state[idx] = t2Declined
+			t.stats.Reverted++
+			next = math.MaxInt32
+			if vm.perfMapHost != nil {
+				vm.perfMapTier2(idx, "reverted", "its activations kept leaving the body")
+			}
+		}
+	case t2Declined:
+		next = math.MaxInt32
+	}
+	vm.mem.WriteUint32(at, next-1)
+}
+
+// tier2Queue starts flat function idx's compile, its recording body's (record) or its tier-2 code's:
+// on the background goroutine, or now on the JS thread under SetTier2ForTest. A function the tier will
+// not take is declined at once; one with nothing to record runs warm on its baseline code.
+func (vm *VM) tier2Queue(idx int, record bool) {
+	t := vm.t2
+	f := vm.nat.Fns[idx]
+	m := vm.modules[vm.fnMid[idx]]
+	fi := idx - int(m.fnBase)
+	proto := &m.art.Funcs[fi]
+	if f == nil || proto.IsGenerator || proto.IsAsync || int(proto.Length)/bytecode.InstrSize > tier2MaxOps {
+		t.state[idx] = t2Declined
+		t.stats.Declined++
+		if vm.perfMapHost != nil {
+			vm.perfMapTier2(idx, "declined", "a generator, an async function, too long, or no baseline code")
+		}
+		return
+	}
+	j := &tier2Job{idx: idx, base: f, req: baseline.Tier2Request{Art: m.art, Fi: fi, Self: idx, Indirect: vm.base.linker.Indirect(), Sites: f.Sites, Shapes: vm.shapes}}
+	if record {
+		cell, err := vm.tier2FeedbackCell(proto, m.art)
+		if err != nil || cell == 0 {
+			t.state[idx] = t2Warm
+			return
+		}
+		t.cells[idx] = cell
+		j.cell = cell
+		t.state[idx] = t2Recording
+		t.stats.Recording++
+	} else {
+		if cell, ok := t.cells[idx]; ok {
+			j.req.Feedback = vm.tier2Feedback(proto, m.art, cell)
+		}
+		t.state[idx] = t2Queued
+		t.stats.Queued++
+	}
+	if f.Tier2 != nil {
+		src := f.Tier2.Src.(*tier2Src)
+		j.req.Base = &baseline.Linked{Code: src.code.Code, Yields: src.code.Yields, NumRegs: f.NumRegs, FrameSlots: f.Code.FrameSlots(),
+			NeedsNewTarget: f.NeedsNewTarget, Offsets: f.Offsets, CallResumes: src.code.CallResumes,
+			RetStub: src.code.RetStub, IntrStub: src.code.IntrStub, FwdIns: src.code.FwdIns, Counts: src.code.Counts}
+		j.req.BaseKernels = src.code.Kernels
+		j.entry0 = src.entry0
+	}
+	if t.sync {
+		j.run(t.c)
+		vm.tier2InstallJob(j)
+		return
+	}
+	t.mu.Lock()
+	t.queue = append(t.queue, j)
+	start := !t.running
+	t.running = true
+	t.mu.Unlock()
+	if start {
+		go t.work(vm.mem)
+	}
+}
+
+// tier2FeedbackCell makes a warm function's feedback cell: pinned, baseline.SiteEntries entries of
+// value.ICEntrySize bytes per site (baseline.IsSite) of fn, 0 when it has none.
+func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) (mem.Ref, error) {
+	body := art.Code[fn.Entry : fn.Entry+fn.Length]
+	n := 0
+	for at := 0; at+bytecode.InstrSize <= len(body); at += bytecode.InstrSize {
+		if op, _, _, _ := bytecode.DecodeAt(body, at); baseline.IsSite(op) {
+			n += baseline.SiteEntries(op)
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	cell, err := vm.mem.Alloc(value.TagInlineCache, uint32(n)*value.ICEntrySize)
+	if err != nil {
+		return 0, err
+	}
+	vm.mem.Pin(cell)
+	vm.registerICShapes(uint32(cell), uint32(n))
+	return cell, nil
+}
+
+// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell.
+func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell mem.Ref) *baseline.Feedback {
+	fb := &baseline.Feedback{}
+	body := art.Code[fn.Entry : fn.Entry+fn.Length]
+	n := 0
+	for at := 0; at+bytecode.InstrSize <= len(body); at += bytecode.InstrSize {
+		op, _, _, _ := bytecode.DecodeAt(body, at)
+		if !baseline.IsSite(op) {
+			continue
+		}
+		e := cell + mem.CellHeaderSize + mem.Ref(n)*value.ICEntrySize
+		n += baseline.SiteEntries(op)
+		s := baseline.SiteFeedback{PC: int32(at / bytecode.InstrSize), Op: op}
+		switch {
+		case op == bytecode.OpCall:
+			s.Callee = vm.mem.ReadUint32(e)
+		case baseline.KindSite(op):
+			s.Kinds = [2]uint32{vm.mem.ReadUint32(e), vm.mem.ReadUint32(e + 4)}
+		default:
+			for w := range s.IC {
+				s.IC[w] = vm.mem.ReadUint32(e + mem.Ref(w)*4)
+			}
+			if op == bytecode.OpGetProp {
+				s.Recv = vm.mem.ReadUint32(e + value.ICEntrySize)
+			}
+		}
+		fb.Sites = append(fb.Sites, s)
+	}
+	return fb
+}
+
+// work runs the queued compiles, publishing each for the JS thread (m's JITReady word), and ends when
+// the queue is empty.
+func (t *tier2State) work(m *mem.Memory) {
+	for {
+		t.mu.Lock()
+		if len(t.queue) == 0 {
+			t.running = false
+			t.mu.Unlock()
+			return
+		}
+		j := t.queue[0]
+		t.queue = t.queue[1:]
+		t.mu.Unlock()
+		j.runRecovering(t.c)
+		t.mu.Lock()
+		t.done = append(t.done, j)
+		t.mu.Unlock()
+		m.SetJITReady()
+	}
+}
+
+// errTier2Panic is a background compile that panicked; errTier2Moved one whose function got other
+// code while it ran.
+var (
+	errTier2Panic = errors.New("runtime: tier-2 compile panicked")
+	errTier2Moved = errors.New("runtime: the function's code changed during its tier-2 compile")
+)
+
+// runRecovering is run on the background goroutine, where a compiler's panic would end the process:
+// it declines the function instead (Tier2Stats.Panics).
+func (j *tier2Job) runRecovering(c baseline.Tier2Compiler) {
+	defer func() {
+		if p := recover(); p != nil {
+			j.code, j.err = nil, fmt.Errorf("%w: %v", errTier2Panic, p)
+		}
+	}()
+	j.run(c)
+}
+
+// run compiles j's function: after its installed code (j.req.Base), or else after its baseline code
+// linked again, which must be the installed code's; the recording body, or c's code; with the jump to
+// the new body over its entry.
+func (j *tier2Job) run(c baseline.Tier2Compiler) {
+	if j.req.Base == nil {
+		var k baseline.Linker
+		k.SetIndirect(j.req.Indirect)
+		k.SetSites(j.req.Sites)
+		k.SetShapes(j.req.Shapes)
+		k.SetCounting(true)
+		l, err := k.Link(j.req.Art, j.req.Fi, j.req.Self)
+		if err != nil {
+			j.err = err
+			return
+		}
+		if !slices.Equal(l.Offsets, j.base.Offsets) || l.FrameSlots != j.base.Code.FrameSlots() {
+			j.err = baseline.ErrTier2Base
+			return
+		}
+		base := *l
+		base.Code = slices.Clone(l.Code)
+		base.Handoffs = slices.Clone(l.Handoffs)
+		base.FwdIns, base.Counts = slices.Clone(l.FwdIns), slices.Clone(l.Counts)
+		j.req.Base = &base
+		j.req.BaseKernels = slices.Clone(k.Kernels())
+		j.entry0 = slices.Clone(base.Code[:min(len(base.Code), 8)])
+	}
+	base := j.req.Base
+	var code *baseline.Tier2Code
+	var err error
+	if j.cell != 0 {
+		var k baseline.Linker
+		code, err = k.LinkRecordingBody(&j.req, uint32(j.cell))
+	} else {
+		code, err = c.Compile(&j.req)
+	}
+	if err == nil && (code.Entry < len(base.Code) || code.Entry >= len(code.Code) || !bytes.HasPrefix(code.Code, base.Code) ||
+		len(code.Yields) < len(base.Yields) || len(code.Kernels) < len(j.req.BaseKernels)) {
+		err = baseline.ErrTier2Base
+	}
+	if err != nil {
+		j.err = err
+		return
+	}
+	code.PatchEntry()
+	j.code = code
+}
+
+// tier2Install installs the compiles the background goroutine has published.
+func (vm *VM) tier2Install() {
+	t := vm.t2
+	vm.mem.ClearJITReady()
+	t.mu.Lock()
+	done := t.done
+	t.done = nil
+	t.mu.Unlock()
+	for _, j := range done {
+		vm.tier2InstallJob(j)
+	}
+}
+
+// tier2InstallJob makes j's code its function's: placed, in the function's slot and its native table
+// entry, so the next call runs the new body. A failed compile, or a function whose code changed since,
+// keeps its code: a recording body's runs warm on, tier-2 code's is declined, and a declined function
+// that ran a recording body goes back to its baseline code (tier2Revert), recording no more.
+func (vm *VM) tier2InstallJob(j *tier2Job) {
+	t := vm.t2
+	idx := j.idx
+	fail := t2Declined
+	if j.cell != 0 {
+		fail = t2Warm
+	}
+	if errors.Is(j.err, errTier2Panic) {
+		t.stats.Panics++
+	}
+	err := j.err
+	if err == nil && vm.nat.Fns[idx] != j.base {
+		err = errTier2Moved
+	}
+	var cf *load.CompiledFn
+	if err == nil {
+		cf, err = newTier2Fn(j.code, j.base.Code.FrameSlots())
+	}
+	if err != nil {
+		t.state[idx] = fail
+		if fail == t2Declined {
+			t.stats.Declined++
+			if vm.nat.Fns[idx] == j.base {
+				vm.tier2Revert(idx)
+			}
+		}
+		if vm.perfMapHost != nil {
+			what := "declined"
+			if j.cell != 0 {
+				what = "recording failed"
+			}
+			vm.perfMapTier2(idx, what, err.Error())
+		}
+		return
+	}
+	b := j.base
+	body := &shared.Tier2Body{Start: j.code.Entry, Entry: j.code.Entry, OSR: j.code.OSR, Src: &tier2Src{j.code, j.entry0}}
+	if b.Tier2 != nil {
+		body.Start = b.Tier2.Start
+		body.PCOffs, body.PCs = slices.Clone(b.Tier2.PCOffs), slices.Clone(b.Tier2.PCs)
+	}
+	for _, r := range j.code.PCs {
+		body.PCOffs, body.PCs = append(body.PCOffs, r.Off), append(body.PCs, r.PC)
+	}
+	f := &shared.Fn{Code: cf, NumRegs: b.NumRegs, Metas: b.Metas, NeedsNewTarget: b.NeedsNewTarget, Offsets: b.Offsets, Slots: b.Slots, Tier2: body,
+		Plain: b.Plain, Strict: b.Strict, Params: b.Params}
+	vm.nat.Install(idx, f)
+	vm.fillNativeTabEntry(idx)
+	tier := "t2"
+	if j.cell != 0 {
+		// The body records for the calls and back edges from warm to hot before the function queues.
+		t.state[idx] = t2Warm
+		vm.mem.WriteUint32(vm.tier2Counter(idx), max(t.hot-t.warm, 1)-1)
+		tier = "rec"
+	} else {
+		t.state[idx] = t2Done
+		t.stats.Installed++
+	}
+	if vm.perfMapHost != nil {
+		vm.perfMapNote(idx, f, cf.EntryAddr(), cf.MappedBytes(), tier)
+	}
+}
+
+// tier2Revert puts flat function idx, which has tier-2 code, back on its baseline code for good: its
+// code placed again with the baseline entry check back at offset 0 and its checks counting nothing
+// (baseline.SkipCounts), its bodies kept for the activations in them but entered no more
+// (Tier2Body.Entry -1). It reports whether it did.
+func (vm *VM) tier2Revert(idx int) bool {
+	f := vm.nat.Fns[idx]
+	if f == nil || f.Tier2 == nil {
+		return false
+	}
+	src, ok := f.Tier2.Src.(*tier2Src)
+	if !ok || len(src.entry0) == 0 {
+		return false
+	}
+	code := *src.code
+	code.Code = slices.Clone(src.code.Code)
+	copy(code.Code, src.entry0)
+	baseline.SkipCounts(code.Code, src.code.Counts)
+	cf, err := newTier2Fn(&code, f.Code.FrameSlots())
+	if err != nil {
+		return false
+	}
+	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs}
+	f = &shared.Fn{Code: cf, NumRegs: f.NumRegs, Metas: f.Metas, NeedsNewTarget: f.NeedsNewTarget,
+		Offsets: f.Offsets, Slots: f.Slots, Tier2: body, Plain: f.Plain, Strict: f.Strict, Params: f.Params}
+	vm.nat.Install(idx, f)
+	vm.fillNativeTabEntry(idx)
+	if vm.perfMapHost != nil {
+		vm.perfMapNote(idx, f, cf.EntryAddr(), cf.MappedBytes(), "b")
+	}
+	return true
+}

@@ -1,0 +1,11 @@
+a listening 127.0.0.1 IPv4
+send cb null 3
+a got one from 127.0.0.1 IPv4 true size 3
+a got two from 127.0.0.1 IPv4 true size 3
+a got three from 127.0.0.1 IPv4 true size 5
+connected true
+a got hi from 127.0.0.1 IPv4 true size 2
+a got connected hi
+recvBuf true sendBuf true
+a closed
+b closed

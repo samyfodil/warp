@@ -1,0 +1,6 @@
+<bound method C.foo
+<bound method ? of <class 'int'>>
+<bound method renamed of 1>
+<bound method named of 2>
+<bound method ? of 3>
+KeyError '__qualname__'

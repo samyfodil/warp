@@ -1,0 +1,49 @@
+(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+(0, 20, 30, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 98, 99)
+(5, 1, 2, 3, 4, 5, 6, 7, 8, 0, 10, 11)
+(1, 1, 3, 4)
+(1, 2, 3, 5)
+(1, 10, 7, 8)
+TypeError g() missing 1 required positional argument: 'b'
+TypeError g() missing 2 required positional arguments: 'a' and 'b'
+TypeError g() missing 2 required keyword-only arguments: 'c' and 'd'
+TypeError h() takes from 1 to 3 positional arguments but 4 were given
+TypeError h() got an unexpected keyword argument 'x'
+TypeError h() missing 1 required positional argument: 'a'
+(1, 5, (), [])
+(1, 2, (3, 4), [('y', 2), ('z', 1)])
+(10, ['k1'])
+(1, ['k1', 'k10', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9'])
+skip
+TypeError many() got multiple values for argument 'c'
+(1, 2, 9)
+(1, 2, 9)
+('K', 1, 9) ('K', 2, 8)
+(5, 6, 3)
+[1, 2] [1, 2]
+1
+0
+3
+1
+4611686018427387904
+ValueError __len__() should return >= 0
+OverflowError cannot fit 'int' into an index-sized integer
+OverflowError cannot fit 'int' into an index-sized integer
+TypeError 'float' object cannot be interpreted as an integer
+TypeError 'str' object cannot be interpreted as an integer
+7
+root 4 11
+True True
+1 2 3 4
+caught E9 15
+meta:<class  W>super
+root
+TypeError one() takes from 0 to 1 positional arguments but 2 were given
+TypeError kwo() takes 1 positional argument but 2 positional arguments (and 1 keyword-only argument) were given
+TypeError kwo() takes 1 positional argument but 2 positional arguments (and 2 keyword-only arguments) were given
+TypeError kwo() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+TypeError vk() takes 1 positional argument but 2 were given
+TypeError h() got multiple values for argument 'b'
+TypeError kwo() got an unexpected keyword argument 'z'
+TypeError one() got multiple values for argument 'a'

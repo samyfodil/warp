@@ -1,0 +1,11 @@
+['del x1', 'helper', 'after reassign', 'noop', 'del x2', 'helper', 'after noop']
+['del l0', 'helper', 'iter 1', 'del l1', 'helper', 'iter 2', 'del l2', 'helper', 'iter 3', 'end', 'del l3', 'helper']
+['del r0', 'helper', 'stmt 0', 'del r1', 'helper', 'stmt 1', 'del r2', 'helper', 'stmt 2']
+['same obj', 'del a0', 'helper', 'replaced', 'del a1', 'helper']
+['inner returned', 'del outer-arg', 'helper', 'o deleted', 'del from-inner', 'helper', 'r cleared']
+survived
+[30, ('got', 5)]
+[0, 1, 2, 3] ['del t0', 'helper', 'del t1', 'helper', 'del t2', 'helper', 'loop done', 'del t3', 'helper']
+['caught', 'x is D: True', 'del held', 'helper', 'cleared']
+['after chain', 'del chain', 'helper', 'cleared']
+['kept', 'del m1', 'helper', 'dropped']

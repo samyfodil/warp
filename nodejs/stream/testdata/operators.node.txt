@@ -1,0 +1,19 @@
+map 10,20,30,40,50
+async map concurrency 1,2,3,4,5
+filter 1,3,5
+flatMap 1,-1,2,-2,3,-3,4,-4,5,-5
+take 1,2
+drop 4,5
+reduce 15
+reduce no initial 120
+forEach 1,2,3,4,5
+some true false
+every true false
+find 3 undefined
+chained 4,9
+map validation ERR_INVALID_ARG_TYPE
+reduce validation ERR_INVALID_ARG_TYPE
+reduce empty TypeError ERR_MISSING_ARGS
+take range ERR_OUT_OF_RANGE
+toArray aborted AbortError
+all done

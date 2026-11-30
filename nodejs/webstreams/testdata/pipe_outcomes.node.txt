@@ -1,0 +1,12 @@
+1 err dest false
+1r {"value":"x","done":false}
+1closed ok pending
+2 err d2 d2 false
+3 err src src false
+3w err src
+4 ok undefined [ 1 ] false
+4w [ 1, 2 ] ok pending
+5 err sig sig false false
+6 {"value":"a","done":false} {"done":true} true
+7 1
+7r {"value":2,"done":false}

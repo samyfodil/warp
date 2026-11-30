@@ -1,0 +1,7 @@
+getattr p
+m
+getattr q
+method
+AttributeError no p None
+AttributeError no p p
+getattr p m

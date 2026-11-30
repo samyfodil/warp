@@ -1,0 +1,119 @@
+536
+b'a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80'
+'aé€😀'
+b'\xff\xfea\x00\xe9\x00\xac =\xd8\x00\xde'
+'aé€😀'
+b'a\x00\xe9\x00\xac =\xd8\x00\xde'
+'aé€😀'
+b'\x00a\x00\xe9 \xac\xd8=\xde\x00'
+'aé€😀'
+b'\xff\xfe\x00\x00a\x00\x00\x00\xe9\x00\x00\x00\xac \x00\x00\x00\xf6\x01\x00'
+'aé€😀'
+b'\x00\x00\x00a\x00\x00\x00\xe9\x00\x00 \xac\x00\x01\xf6\x00'
+'aé€😀'
+b'a+AOkgrNg93gA-'
+'aé€😀'
+UnicodeEncodeError 'latin-1' codec can't encode characters in position 2-3: ordinal not in range(256)
+'aé??'
+UnicodeEncodeError 'charmap' codec can't encode character '\U0001f600' in position 3: character maps to <undefined>
+'aé€?'
+UnicodeEncodeError 'charmap' codec can't encode characters in position 2-3: character maps to <undefined>
+'aé??'
+UnicodeEncodeError 'charmap' codec can't encode character '\U0001f600' in position 3: character maps to <undefined>
+'aé€?'
+UnicodeEncodeError 'charmap' codec can't encode characters in position 1-3: character maps to <undefined>
+'a???'
+UnicodeEncodeError 'charmap' codec can't encode character '\U0001f600' in position 3: character maps to <undefined>
+'aé€?'
+b'a\\xe9\\u20ac\\U0001f600'
+'aé€😀'
+b'a\xe9\\u20ac\\U0001f600'
+'aé€😀'
+b'\xef\xbb\xbfa\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80'
+'aé€😀'
+UnicodeEncodeError 'ascii' codec can't encode characters in position 1-3: ordinal not in range(128)
+'a???'
+'|}~\x7f€\\x81‚ƒ„…†‡ˆ‰Š‹Œ\\x8dŽ\\x8f\\x90‘’“”•–—˜™š›œ\\x9džŸ\xa0¡¢£'
+'絼罾膀莂薄螆覈變趌辎醐鎒閔鞖馘鮚鶜龞ꆠꎢ'
+'|}~\x7f\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8a\x8b\x8c\x8d\x8e\x8f\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9a\x9b\x9c\x9d\x9e\x9f\xa0¡¢£'
+'|}~\x7f\\x80\\x81\\x82\\x83\\x84\\x85\\x86\\x87\\x88\\x89\\x8a\\x8b\\x8c\\x8d\\x8e\\x8f\\x90\\x91\\x92\\x93\\x94\\x95\\x96\\x97\\x98\\x99\\x9a\\x9b\\x9c\\x9d\\x9e\\x9f\\xa0\\xa1\\xa2\\xa3'
+utf-8 iso8859-1 cp1252 iso8859-15
+LookupError unknown encoding: nope
+'nop'
+b'616263'
+b'abc'
+b'aGVsbG8=\n'
+b'hello world'
+b'a=3Db=FF'
+b'bcher-kva'
+'bücher'
+LookupError 'rot13' is not a text encoding; use codecs.encode() to handle arbitrary codecs
+UnicodeDecodeError 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+UnicodeDecodeError 'utf-8' codec can't decode byte 0xc3 in position 1: unexpected end of data
+UnicodeDecodeError 'ascii' codec can't decode byte 0x80 in position 0: ordinal not in range(128)
+UnicodeEncodeError 'charmap' codec can't encode character '\u20ac' in position 1: character maps to <undefined>
+UnicodeDecodeError 'charmap' codec can't decode byte 0x81 in position 0: character maps to <undefined>
+UnicodeDecodeError 'utf-16-le' codec can't decode bytes in position 0-1: illegal UTF-16 surrogate
+UnicodeDecodeError 'utf-32-le' codec can't decode bytes in position 0-3: code point not in range(0x110000)
+'abc'
+'😀'
+'aa'
+('a', 1)
+('a', 1)
+('a', 4)
+('a', 4, 1)
+UnicodeDecodeError 'unicodeescape' codec can't decode bytes in position 1-3: truncated \xXX escape
+('a', 1)
+('€\n\tA\\q', 16)
+('€\\\\u20ac\\x', 15)
+(b"A\n'", 8)
+ValueError invalid \x escape at position 0
+(b"a\\'\\n\\x00\\xff", 5)
+UnicodeDecodeError 'charmap' codec can't decode byte 0x02 in position 2: character maps to <undefined>
+(b'\x01xy', 2)
+b'a[1:2 UnicodeEncodeError]b[3:5 UnicodeEncodeError]c'
+'a[1:2 UnicodeDecodeError]b[3:4 UnicodeDecodeError][4:5 UnicodeDecodeError]c'
+LookupError unknown error handler name 'nonesuch'
+b'<x'
+TypeError encoding error handler must return (str/bytes, int) tuple
+IndexError position 100 from error handler out of bounds
+strict strict_errors
+UnicodeEncodeError 'ascii' codec can't encode characters in position 1-2: r
+UnicodeDecodeError 'utf-8' codec can't decode bytes in position 1-3: r
+UnicodeTranslateError can't translate character '\u20ac' in position 1: r
+ignore ignore_errors
+('', 3)
+('', 4)
+('', 2)
+replace replace_errors
+('??', 3)
+('�', 4)
+('�', 2)
+backslashreplace backslashreplace_errors
+('\\udc80\\u20ac', 3)
+('\\xed\\xb2\\x80', 4)
+('\\u20ac', 2)
+xmlcharrefreplace xmlcharrefreplace_errors
+('&#56448;&#8364;', 3)
+TypeError don't know how to handle UnicodeDecodeError in error callback
+TypeError don't know how to handle UnicodeTranslateError in error callback
+surrogateescape surrogateescape
+UnicodeEncodeError 'ascii' codec can't encode characters in position 1-2: r
+('\udced\udcb2\udc80', 4)
+TypeError don't know how to handle UnicodeTranslateError in error callback
+surrogatepass surrogatepass
+UnicodeEncodeError 'ascii' codec can't encode characters in position 1-2: r
+('\udc80', 4)
+TypeError don't know how to handle UnicodeTranslateError in error callback
+LookupError unknown error handler name 'namereplace2'
+'' '' '€'
+'' '' 'a'
+b'\xff\xfea\x00' b'b\x00' b''
+'' 'hi'
+b'\xef\xbb\xbf' b'\xff\xfe' b'\x00\x00\xfe\xff'
+'ascii' codec can't encode character '\xe9' in position 1: nope 1 2 aéb ascii nope ('ascii', 'aéb', 1, 2, 'nope')
+'ascii' codec can't encode characters in position 1-2: nope
+'utf-8' codec can't decode byte 0xff in position 0: bad
+can't translate character '\u20ac' in position 2: tr
+TypeError function takes exactly 5 arguments (1 given)
+TypeError a bytes-like object is required, not 'str'

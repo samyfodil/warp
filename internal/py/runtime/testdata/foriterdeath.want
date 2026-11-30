@@ -1,0 +1,7 @@
+always_break None ['body', 'closed', 'after']
+always_return ret ['body', 'closed']
+break_late None ['body', 'body', 'closed', 'after']
+exhaust None ['body', 'body', 'closed', 'after']
+with_else None ['body', 'closed', 'after']
+nested None ['inner', 'closed', 'outer', 'closed', 'after']
+raises None ['body', 'closed', 'caught']

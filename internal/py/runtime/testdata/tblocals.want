@@ -1,0 +1,33 @@
+recursion in except True
+recursion after False
+unwound in except True
+unwound after False
+unwound in except True
+unwound after False
+unwound in except True
+unwound after False
+native in except [True, True]
+native after [False, False]
+native in except [True, True]
+native after [False, False]
+native in except [True, True]
+native after [False, False]
+native in except [True, True]
+native after [False, False]
+saved in except True
+saved after except True
+f_locals holds c True
+saved after del False
+hasattr False False
+next default None False
+for loop [] False
+builtin in except True
+builtin after False
+finally in except True
+finally after False
+with in except True
+with after False
+unbound in except False
+caught inside False
+after_with f_lineno 2 tb_lineno 2
+in_try f_lineno 4 tb_lineno 2

@@ -1,0 +1,14 @@
+gen 57000 499500
+cleanup
+cleanup
+cleanup
+cleanup
+takeOne 1
+genThrow gen threw {"done":true}
+delegate 1,2,a,ret
+twoWay {"value":4498500,"done":true}
+manual 0 {"value":9,"done":true} {"done":true}
+injected injected {"done":true}
+ticks 01234
+asyncGen 249500
+async sum 4501500 | rej 999 | rej 1999 | rej 2999 | rej 3 | thenable 42 | rejected/fulfilled/rejected | done

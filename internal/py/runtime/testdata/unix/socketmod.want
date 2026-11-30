@@ -1,0 +1,102 @@
+False True
+True True True
+socket herror
+2 1 1
+<AddressFamily.AF_INET: 2> <SocketKind.SOCK_DGRAM: 2>
+True True 0
+b'hello'
+4 bytearray(b'worl')
+b'd!'
+None True
+0.05 True
+timeout timed out
+0.0 False
+blocking True
+None
+b'line1\n' b'line2\n'
+b'x' 0 1 True True
+b'via-fd'
+-1 <socket.socket [closed] fd=-1,
+OSError True
+127.0.0.1 True True
+True 5.0
+3000 b'ABCABC'
+[('127.0.0.1', None)]
+True
+b'dgram' False
+4 True bytearray(b'back')
+::1 4
+True
+b'unix'
+True
+8
+True
+-1 True True
+True
+256 1 16777216 1
+b'\x01\x02\x03\x04' b'\x7f\x00\x00\x01' 127.0.0.1
+b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01' 2001::1
+::ffff:1.2.3.4
+pton illegal IP address string passed to inet_pton
+pton illegal IP address string passed to inet_pton
+pton illegal IP address string passed to inet_pton
+illegal IP address string passed to inet_aton
+htons: can't convert negative Python int to C 16-bit unsigned integer
+htons: Python int too large to convert to C 16-bit unsigned integer
+True True
+None
+2.5 2.5
+Timeout value out of range
+[(<AddressFamily.AF_INET: 2>, <SocketKind.SOCK_STREAM: 1>, 6, '', ('127.0.0.1', 80))]
+[(<AddressFamily.AF_INET: 2>, <SocketKind.SOCK_STREAM: 1>, 6, '', ('0.0.0.0', 0))]
+(<SocketKind.SOCK_DGRAM: 2>, 17, '', ('::1', 0, 0, 0))
+('127.0.0.1', '80')
+Int or String expected
+getaddrinfo() argument 1 must be string or None
+True
+127.0.0.1
+80 ssh 17
+service/proto not found
+True
+True True
+True
+Sub True
+0 'socket' object cannot be interpreted as an integer
+1 'socket' object cannot be interpreted as an integer
+2 cannot pickle 'socket' object
+3 cannot pickle 'socket' object
+4 cannot pickle 'socket' object
+5 cannot pickle 'socket' object
+cannot set 'foo' attribute of immutable type '_socket.socket'
+<class '_socket.socket'> <class '_socket.socket'>
+True True
+CMSG_LEN() argument out of range
+CMSG_LEN() argument out of range
+can't convert negative value to unsigned int
+index is too large
+illegal IP address string passed to inet_pton
+illegal IP address string passed to inet_pton
+illegal IP address string passed to inet_pton
+illegal IP address string passed to inet_pton
+OSError True
+dontwait True
+None True
+False
+False
+True
+TypeError inet_aton() takes exactly 1 argument (0 given)
+TypeError inet_aton() takes exactly 1 argument (2 given)
+OSError illegal IP address string passed to inet_aton
+TypeError getservbyport() takes at most 2 arguments (3 given)
+TypeError 'str' object cannot be interpreted as an integer
+gethostbyname() argument 1 must be encoded string without null bytes, not str
+gethostbyname() argument 1 must be str, bytes or bytearray, not int
+1 ConnectionRefusedError
+TypeError [sendmsg() ancillary data items]() argument must be sequence of length 3, not 2
+TypeError [sendmsg() ancillary data items]() argument must be 3-item sequence, not int
+TypeError 'str' object cannot be interpreted as an integer
+TypeError 'str' object cannot be interpreted as an integer
+TypeError a bytes-like object is required, not 'str'
+TypeError [sendmsg() ancillary data items]() argument must be 3-item sequence, not bytes
+OverflowError signed integer is greater than maximum
+45

@@ -1,0 +1,20 @@
+top ids 1 0
+init MyRes n2 trigger 1 object
+before MyRes n2
+in res exec n2 trigger 1 same true
+after MyRes n2
+init Timeout n3 trigger 1 object
+destroy MyRes n2
+before Timeout n3
+timeout exec n3 trigger 1
+init Immediate n4 trigger n3 object
+after Timeout n3
+destroy Timeout n3
+before Immediate n4
+immediate exec n4
+init PROMISE n5 trigger n4 object
+resolve PROMISE n5
+init PROMISE n6 trigger n5 object
+after Immediate n4
+before PROMISE n6
+then exec n6 trigger n5

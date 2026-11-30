@@ -1,0 +1,157 @@
+package fs_test
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	_ "github.com/samyfodil/warp/nodejs/fs"
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+// check runs a case against node's recording, with TMP a fresh t.TempDir() per tier.
+func check(t *testing.T, file string) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the recordings are node's output on linux (errnos, separators, modes)")
+	}
+	nodetest.Check(t, file, func(vm *js.Runtime) error {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			return err
+		}
+		return vm.Set("TMP", dir)
+	})
+}
+
+// Every sync operation: reads with encodings and Buffers, a 256-byte binary round trip, appends,
+// Stats (bigint, throwIfNoEntry, symlinks), recursive mkdir / readdir / rm, rename, copyFile,
+// access, chmod, truncate, utimes, link, mkdtemp, fd I/O (positioned, appending, options form),
+// file URLs and Buffers as paths; and Node's error for each missing file, directory-for-file mixup
+// and bad argument.
+func TestSync(t *testing.T) { check(t, "testdata/sync.js") }
+
+// Every callback operation, run one after another (callback arity, Node's errors as the first
+// argument, fd reads and writes in all their argument forms), synchronous throws for bad
+// arguments, a callback running after the code that started it, and 40 operations in flight at
+// once.
+func TestCallback(t *testing.T) { check(t, "testdata/callback.js") }
+
+// fs.promises (also require('fs/promises')): each operation resolving or rejecting with Node's
+// error, validation errors rejecting, FileHandle (read / write / readFile / writeFile / stat /
+// truncate / sync / close, and "file closed" after close), and 32 operations under Promise.all.
+func TestPromises(t *testing.T) { check(t, "testdata/promises.js") }
+
+// The fs streams (node's lib/internal/fs/streams.js): ranged and chunked reads, encodings, the
+// open / ready / close events, errors, appending and positioned writes, cork into writev, pipe and
+// pipeline copies, the fd option, the FileHandle streams and readLines, fs.writev.
+func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
+
+// Stats.birthtime is the creation time, which a chmod does not move, through every stat call.
+func TestBirthtime(t *testing.T) { check(t, "testdata/birthtime.js") }
+
+func newVM(t *testing.T, opts ...js.Option) *js.Runtime {
+	t.Helper()
+	vm, err := js.New(append([]js.Option{js.WithHost(hostos.Real())}, opts...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(vm.Close)
+	if _, err := new(require.Registry).Enable(vm); err != nil {
+		t.Fatal(err)
+	}
+	return vm
+}
+
+func run(t *testing.T, vm *js.Runtime, src string) string {
+	t.Helper()
+	v, err := vm.RunString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v.String()
+}
+
+// Without an event loop the callback API still works: the operation runs in place and the
+// callback runs from a promise job, after the script that started it. fs.promises settles the
+// same way.
+func TestCallbackWithoutLoop(t *testing.T) {
+	for _, tier := range nodetest.Tiers {
+		t.Run(tier.Name, func(t *testing.T) {
+			vm := newVM(t, tier.Opts...)
+			if err := vm.Set("TMP", t.TempDir()); err != nil {
+				t.Fatal(err)
+			}
+			if n := run(t, vm, `
+				const fs = require("fs");
+				const path = require("path");
+				var log = [];
+				fs.writeFile(path.join(TMP, "f"), "data", (err) => {
+					log.push("write:" + err);
+					fs.readFile(path.join(TMP, "f"), "utf8", (err, s) => log.push("read:" + err + ":" + s));
+				});
+				fs.promises.stat(TMP).then((s) => log.push("stat:" + s.isDirectory()));
+				fs.readFile(path.join(TMP, "missing"), (err) => log.push("missing:" + err.code));
+				log.push("sync");
+				log.length`); n != "1" {
+				t.Fatalf("callbacks ran synchronously: %s entries before the script ended", n)
+			}
+			got := run(t, vm, `log[0] + "|" + log.slice(1).sort().join(",")`)
+			if want := "sync|missing:ENOENT,read:null:data,stat:true,write:null"; got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// The watcher, Dir and cp APIs are stubs that say so.
+func TestStubs(t *testing.T) {
+	got := run(t, newVM(t), `
+		const fs = require("fs");
+		const out = [];
+		for (const [name, f] of [["watch", fs.watch], ["watchFile", fs.watchFile], ["opendir", fs.opendir], ["cpSync", fs.cpSync],
+		                         ["promises.watch", fs.promises.watch]]) {
+			try { f("x"); out.push(name + ": no throw"); } catch (e) { out.push(e.code + " " + e.message); }
+		}
+		out.join("\n")`)
+	want := `ERR_METHOD_NOT_IMPLEMENTED The fs.watch() method is not implemented: warp has no file watcher
+ERR_METHOD_NOT_IMPLEMENTED The fs.watchFile() method is not implemented: warp has no file watcher
+ERR_METHOD_NOT_IMPLEMENTED The fs.opendir() method is not implemented: Dir is not ported
+ERR_METHOD_NOT_IMPLEMENTED The fs.cpSync() method is not implemented: recursive copy is not ported
+ERR_METHOD_NOT_IMPLEMENTED The fs.promises.watch() method is not implemented: warp has no file watcher`
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// EACCES, which the recorded cases cannot produce portably: a file with no permissions (not
+// meaningful as root, which bypasses them).
+func TestPermissionDenied(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs unix permissions enforced")
+	}
+	f := filepath.Join(t.TempDir(), "locked")
+	if err := os.WriteFile(f, []byte("x"), 0); err != nil {
+		t.Fatal(err)
+	}
+	vm := newVM(t)
+	if err := vm.Set("F", f); err != nil {
+		t.Fatal(err)
+	}
+	got := run(t, vm, `
+		const fs = require("fs");
+		const out = [];
+		for (const op of [() => fs.readFileSync(F), () => fs.accessSync(F, fs.constants.R_OK), () => fs.openSync(F, "r+")]) {
+			try { op(); out.push("ok"); } catch (e) { out.push([e.code, e.errno, e.syscall, e.message.replace(F, "<f>")].join(" ")); }
+		}
+		out.join("\n")`)
+	want := `EACCES -13 open EACCES: permission denied, open '<f>'
+EACCES -13 access EACCES: permission denied, access '<f>'
+EACCES -13 open EACCES: permission denied, open '<f>'`
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}

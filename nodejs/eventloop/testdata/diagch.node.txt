@@ -1,0 +1,23 @@
+false false
+true
+got {"a":1} my-channel
+false
+42
+caught boom
+promise p
+callback null cbv
+start 1
+end 1
+start 2
+error boom
+end 2
+start 3
+end 3
+asyncStart 3
+asyncEnd 3
+start 4
+asyncStart 4
+store {"from":"msg"}
+outside undefined
+after publish
+uncaught sub fail

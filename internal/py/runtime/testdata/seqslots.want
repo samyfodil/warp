@@ -1,0 +1,20 @@
+array ('radd', 'array') ('rmul', 'array') ('mul', 'array') TypeError: can't multiply sequence by non-int of type 'N' TypeError: can't multiply sequence by non-int of type 'N'
+TypeError: can't multiply sequence by non-int of type 'float' TypeError: can't multiply sequence by non-int of type 'float' TypeError: can't multiply sequence by non-int of type 'array.array' TypeError: 'float' object cannot be interpreted as an integer TypeError: 'str' object cannot be interpreted as an integer TypeError: 'NoneType' object cannot be interpreted as an integer OverflowError: cannot fit 'int' into an index-sized integer
+array('i', [1, 1]) TypeError: can only extend array with array (not "int")
+('radd', 'array')
+('rmul', 'array')
+TypeError: 'float' object cannot be interpreted as an integer
+TypeError: can't multiply sequence by non-int of type 'float' TypeError: can only concatenate list (not "array.array") to list TypeError: can only append array (not "int") to array array('i', [1])
+deque ('radd', 'deque') ('rmul', 'deque') ('mul', 'deque') TypeError: can't multiply sequence by non-int of type 'N' TypeError: can't multiply sequence by non-int of type 'N'
+TypeError: can't multiply sequence by non-int of type 'float' TypeError: can't multiply sequence by non-int of type 'float' TypeError: can't multiply sequence by non-int of type 'collections.deque' TypeError: 'float' object cannot be interpreted as an integer TypeError: 'str' object cannot be interpreted as an integer TypeError: 'NoneType' object cannot be interpreted as an integer OverflowError: cannot fit 'int' into an index-sized integer
+deque([1, 1]) TypeError: 'int' object is not iterable
+('radd', 'deque')
+('rmul', 'deque')
+TypeError: 'float' object cannot be interpreted as an integer
+TypeError: can't multiply sequence by non-int of type 'float' TypeError: can only concatenate list (not "collections.deque") to list TypeError: can only concatenate deque (not "int") to deque deque([1])
+deque([1, 2]) TypeError: can only concatenate deque (not "list") to deque TypeError: can only concatenate list (not "collections.deque") to list
+[1, 1] abab TypeError: can't multiply sequence by non-int of type 'collections.deque' TypeError: can't multiply sequence by non-int of type 'list' TypeError: can't multiply sequence by non-int of type 'array.array' TypeError: can't multiply sequence by non-int of type 'str' b'xx' TypeError: can't multiply sequence by non-int of type 'N' TypeError: can't multiply sequence by non-int of type 'N'
+OverflowError: cannot fit 'int' into an index-sized integer TypeError: can't multiply sequence by non-int of type 'float'
+MemoryError:  OverflowError: repeated string is too long OverflowError: repeated bytes are too long OverflowError: cannot fit 'int' into an index-sized integer OverflowError: cannot fit 'int' into an index-sized integer OverflowError: cannot fit 'int' into an index-sized integer
+ []  MemoryError:  MemoryError:  MemoryError:  MemoryError: 
+45 45

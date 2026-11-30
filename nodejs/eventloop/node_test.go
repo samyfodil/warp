@@ -1,0 +1,102 @@
+package eventloop_test
+
+import (
+	"os"
+	"testing"
+	"time"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	_ "github.com/samyfodil/warp/nodejs/fs"
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+)
+
+// The order node v23.11.1 runs callbacks in: nextTick ahead of promise jobs at every checkpoint
+// (the main script's end, each timer, immediate and I/O callback), ticks and promise jobs queued
+// by each other, queueMicrotask, setImmediate before setTimeout(0) from an I/O or timer callback,
+// immediates queued by immediates, expired timers by expiry (fractional delays, a timer cleared by
+// an earlier one in the same phase, one set during the phase), intervals, and an await resumed
+// from an fs callback.
+func TestOrder(t *testing.T) { nodetest.Check(t, "testdata/order.js", nil) }
+
+// AsyncLocalStorage through await, then, queueMicrotask, nextTick, timers, intervals and immediates,
+// nested and parallel stores, exit, enterWith, bind, snapshot, AsyncResource and disable.
+func TestAsyncLocalStorage(t *testing.T) { nodetest.Check(t, "testdata/als.js", nil) }
+
+// AsyncLocalStorage in hot loops on machine code, where AsyncContextFrame's current, set and exchange
+// are native builtins: run, nested run, exit, a throw inside run, enterWith and reactions made in run.
+func TestAsyncLocalStorageHot(t *testing.T) { nodetest.Check(t, "testdata/als_hot.js", nil) }
+
+// perf_hooks over the performance binding: now, timeOrigin, marks and measures, observers,
+// nodeTiming's milestones, event-loop utilization, timerify and the globals.
+func TestPerfHooks(t *testing.T) { nodetest.Check(t, "testdata/perf.js", nil) }
+
+// vm.compileFunction and vm.Script: a function compiled from a body and parameter names (its
+// source text, context extensions, a body that cannot close it early), and frames placed by a script
+// origin's offsets.
+func TestVMCompile(t *testing.T) { nodetest.Check(t, "testdata/vmcompile.js", nil) }
+
+// The language of node's V8: no newer feature's builtins or syntax, Intl.Locale's older getters.
+func TestEngineLanguage(t *testing.T) { nodetest.Check(t, "testdata/engine.js", nil) }
+
+// RegExp.prototype.compile, Annex B's, as node's V8 has it.
+func TestRegExpCompile(t *testing.T) { nodetest.Check(t, "testdata/recompile.js", nil) }
+
+// globalThis's node properties with node's attributes: process and Buffer as accessors, crypto a
+// getter alone.
+func TestGlobals(t *testing.T) { nodetest.Check(t, "testdata/globals.js", nil) }
+
+// process.getActiveResourcesInfo / _getActiveHandles / _getActiveRequests.
+func TestActiveResources(t *testing.T) { nodetest.Check(t, "testdata/resources.js", nil) }
+
+// The client's connect callback and the server's accept come in node's order when the loop's thread
+// is held up between a connect(2) and what follows it, as on a loaded machine.
+func TestActiveResourcesSlowConnect(t *testing.T) {
+	want, err := os.ReadFile(nodetest.Recording("testdata/resources", ".txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := hostos.Real()
+	h.Net = slowConnect{h.Net}
+	for _, tier := range nodetest.Tiers {
+		t.Run(tier.Name, func(t *testing.T) {
+			if got := nodetest.Run(t, "testdata/resources.js", nil, append(tier.Opts, js.WithHost(h))...); got != string(want) {
+				nodetest.Diff(t, got, string(want))
+			}
+		})
+	}
+}
+
+type slowConnect struct{ hostos.Net }
+
+func (n slowConnect) Connect(fd int, sa hostos.Sockaddr) error {
+	err := n.Net.Connect(fd, sa)
+	time.Sleep(50 * time.Millisecond)
+	return err
+}
+
+// An error's stack property as node's V8 has it.
+func TestErrorStackShape(t *testing.T) { nodetest.Check(t, "testdata/errstack.js", nil) }
+
+// constants: every os, fs and crypto constant in node's order, frozen.
+func TestConstants(t *testing.T) { nodetest.Check(t, "testdata/constants.js", nil) }
+
+// diagnostics_channel: channels, subscribe/unsubscribe, tracing channels over sync, promise and
+// callback functions, bindStore/runStores with AsyncLocalStorage, and a throwing subscriber.
+func TestDiagnosticsChannel(t *testing.T) { nodetest.Check(t, "testdata/diagch.js", nil) }
+
+// diagnostics_channel's shapes and errors: the module's exports, the Channel/ActiveChannel
+// prototype swap, instanceof, argument errors, store transforms and the trace* edge cases.
+func TestDiagnosticsChannelMore(t *testing.T) { nodetest.Check(t, "testdata/diagch_more.js", nil) }
+
+// async_hooks.createHook: init, before, after, destroy and promiseResolve for AsyncResource,
+// timers, immediates and promises, and the execution and trigger ids inside each.
+func TestAsyncHooks(t *testing.T) { nodetest.Check(t, "testdata/hooks.js", nil) }
+
+// querystring, constants, punycode, assert and assert/strict: node's own modules.
+func TestCoreModules(t *testing.T) { nodetest.Check(t, "testdata/coremods.js", nil) }
+
+// A tracing channel's trace methods with no subscribers call fn directly, and traced once one subscribes.
+func TestDiagnosticsChannelUntraced(t *testing.T) {
+	nodetest.Check(t, "testdata/diagch_untraced.js", nil)
+}

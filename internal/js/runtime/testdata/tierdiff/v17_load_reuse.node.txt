@@ -1,0 +1,17 @@
+calls 15998000
+del 1,new proto 1,other acc 1,got
+alias 16000000
+getter 8001,8002 8002
+selfmut 1,2,99
+proxy 1,2 2
+proxymix 1002
+arrlen 3:0,3:3,3:4 2667
+elem 1,chg 2,2 undefined,undefined
+string 1:4
+loopstore 404
+loopdelete 17
+loopcall 15
+loopcall2 105
+closure 5,6
+arguments 1,replaced
+strict arguments 1,1

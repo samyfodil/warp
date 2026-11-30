@@ -1,0 +1,42 @@
+DataCloneError 25 Cannot clone object of unsupported type.
+TypeError undefined MessageEvent constructor: 1 argument required, but 0 found.
+TypeError undefined MessageEvent constructor: Expected eventInitDict.ports[0] ("1") to be an instance of MessagePort.
+TypeError undefined MessageEvent constructor: Expected eventInitDict.source ("1") to be an instance of MessagePort.
+TypeError undefined MessageEvent constructor: Expected eventInitDict.source (""s"") to be an instance of MessagePort.
+TypeError undefined MessageEvent constructor: Expected 5 to be one of: Null, Undefined, Object.
+TypeError undefined MessageEvent constructor: eventInitDict.ports (5) is not iterable.
+TypeError undefined MessageEvent constructor: eventInitDict.ports is not iterable.
+TypeError undefined MessageEvent constructor: type is a symbol, which cannot be converted to a DOMString.
+TypeError undefined MessageEvent constructor: eventInitDict.lastEventId is a symbol, which cannot be converted to a DOMString.
+TypeError undefined Class constructor _MessageEvent cannot be invoked without 'new'
+TypeError ERR_INVALID_THIS Illegal invocation
+m { a: 1 } o 1 null [] true true false true
+[
+  'constructor',
+  'data',
+  'origin',
+  'lastEventId',
+  'source',
+  'ports',
+  'initMessageEvent'
+] 1 MessageEvent true [object MessageEvent]
+{
+  get: [Function: get data],
+  set: undefined,
+  enumerable: true,
+  configurable: true
+} {
+  value: 'MessageEvent',
+  writable: false,
+  enumerable: false,
+  configurable: true
+}
+true false
+t d true true false 1 0
+undefined undefined undefined false
+null [] "" "" null
+true 1 true
+65533
+7 sub true true
+TypeError undefined Cannot read private member #eventInit from an object whose class did not declare it
+dispatched z true

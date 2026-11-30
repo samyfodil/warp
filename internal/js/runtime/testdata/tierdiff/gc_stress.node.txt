@@ -1,0 +1,11 @@
+pts 11025:v149v148v147v146v145v144:v-1
+catch 30,31,32,33,34,35,x36live,37,38,39/120
+acc 5150 s0s25s50s75
+flip 157,158,159
+gen 5350
+closures c9797,c9898,c9999
+deep 171
+fill 18 [{"i":1},{"i":2},1.5,{"i":4}]
+map 2866:15
+strs WEMXYZHPABCKSDEFNVGHIQYJKLTBMN
+async 2450

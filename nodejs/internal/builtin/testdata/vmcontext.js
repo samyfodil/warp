@@ -1,0 +1,20 @@
+const vm = require('vm');
+const log = (...a) => print(require('util').format(...a));
+const d = (o, k) => JSON.stringify(Object.getOwnPropertyDescriptor(o, k), (k2, v) => typeof v === 'function' ? 'fn' : v);
+const ctx = { pre: 1 };
+vm.runInNewContext('var x = 1; function f(){}; y = 2; globalThis.z = 3; this.w = 4; Object.defineProperty(this, "q", {value: 5, enumerable: true}); var pre; let l = 9; const c = 8;', ctx);
+for (const k of ['x', 'f', 'y', 'z', 'w', 'q', 'pre', 'l', 'c']) log(k, d(ctx, k));
+log(Object.keys(ctx).join());
+const c2 = vm.createContext({ a: 1, get g() { return 'getter'; } });
+log(vm.runInContext('typeof a + typeof Array + typeof nope + g + (this === globalThis) + Object.keys(this).join("|") + ("a" in this) + ("Array" in this)', c2));
+log(vm.runInContext('delete a; typeof a', c2), 'a' in c2);
+log(vm.runInContext('"use strict"; try { undeclared = 1 } catch (e) { e.constructor.name }', c2));
+log(vm.runInContext('Array === this.Array && [] instanceof Array', c2), vm.runInContext('[]', c2) instanceof Array);
+const c3 = vm.createContext({}); vm.runInContext('var counter = 0; function inc() { counter++ }', c3); c3.inc(); c3.inc(); log(c3.counter, vm.runInContext('counter', c3));
+c3.counter = 10; log(vm.runInContext('counter', c3));
+log(vm.runInNewContext('this.constructor.name'));
+const rsc = {};
+try { vm.runInNewContext('globalThis.__RSC = {a:1}; var x = 5; self = this;', rsc); } catch (e) { log('ERR', e.message); }
+log(JSON.stringify(Object.keys(rsc)), rsc.__RSC && rsc.__RSC.a, rsc.x, typeof globalThis.__RSC);
+const c4 = vm.createContext({ y: 2 }); log(vm.runInContext('y + 1', c4), vm.isContext(c4));
+log(vm.runInNewContext('typeof require'), vm.runInNewContext('[1,2] instanceof Array'), vm.runInNewContext('Array') === Array);

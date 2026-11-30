@@ -1,0 +1,17 @@
+enumerate ok
+map ok
+filter ok
+zip ok
+reversed ok
+[(0, 'a'), (10, 'b')] [(50, 'c'), (60, 'd')]
+[('a', 1), ('b', 2)] Z
+X ['Y'] True
+[3, 2, 1] list_reverseiterator
+[1, 2] [2, 3]
+[('a', 'c'), ('b', 'd')]
+zip() argument 2 is shorter than argument 1
+[(20, 'x'), (30, 'y')]
+True False
+R [2, 1]
+str_ascii_iterator
+45

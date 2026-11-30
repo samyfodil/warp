@@ -1,0 +1,224 @@
+// Command gen/tzdata generates the IANA time zone identifier tables that ECMA-402 requires but Go's
+// time package does not expose: the canonical SPELLING of every identifier (time.LoadLocation is
+// case-sensitive, yet CreateDateTimeFormat must accept "us/eastern" and report "US/Eastern"), and the
+// Link → primary identifier mapping that AvailableNamedTimeZoneIdentifiers defines (Go's compiled
+// zoneinfo stores a Link as an ordinary zone file, so the relationship is unrecoverable at run time).
+//
+// It reads the IANA tzdata distribution tarball — the same source Go's own lib/time/update.bash uses —
+// and emits internal/js/runtime/intl_tzdata.go. Regenerate with:
+//
+//	curl -sSO https://data.iana.org/time-zones/releases/tzdata2026a.tar.gz
+//	go run ./gen/tzdata -tzdata tzdata2026a.tar.gz -o internal/js/runtime/intl_tzdata.go
+//
+// The release is PINNED, not "-latest": the output is checked in (like Go's own unicode tables), so a
+// rerun must reproduce it byte for byte. Bump the version deliberately, and re-run
+// TestIANATimeZonesAreLoadable afterwards — every emitted identifier must exist in the Go toolchain's
+// embedded tzdata or the VM would report a spelling it then cannot load.
+//
+// Only Zone/Link lines are read. backzone is deliberately skipped: it is an alternative pre-1970 data
+// set enabled by PACKRATDATA, and the default distribution (what Go embeds) keeps those identifiers as
+// Links to their modern zone.
+package main
+
+import (
+	"archive/tar"
+	"bufio"
+	"compress/gzip"
+	"flag"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/samyfodil/warp/gen/internal/lazytab"
+)
+
+// The tzdata source files that define Zone and Link entries in the default (non-PACKRAT) build.
+var dataFiles = map[string]bool{
+	"africa": true, "antarctica": true, "asia": true, "australasia": true,
+	"europe": true, "northamerica": true, "southamerica": true,
+	"etcetera": true, "backward": true, "factory": true,
+}
+
+func main() {
+	src := flag.String("tzdata", "", "path to a tzdataNNNNx.tar.gz distribution tarball")
+	out := flag.String("o", "internal/js/runtime/intl_tzdata.go", "output Go file")
+	flag.Parse()
+	if *src == "" {
+		fatal("-tzdata is required")
+	}
+
+	zones := map[string]bool{}   // Zone name → present
+	links := map[string]string{} // Link name → target (may itself be a Link)
+	version := ""
+
+	f, err := os.Open(*src)
+	if err != nil {
+		fatal("open %s: %v", *src, err)
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		fatal("gzip %s: %v", *src, err)
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			break
+		}
+		name := h.Name
+		if i := strings.LastIndexByte(name, '/'); i >= 0 {
+			name = name[i+1:]
+		}
+		if name == "version" {
+			var sb strings.Builder
+			sc := bufio.NewScanner(tr)
+			for sc.Scan() {
+				sb.WriteString(strings.TrimSpace(sc.Text()))
+			}
+			version = sb.String()
+			continue
+		}
+		if !dataFiles[name] {
+			continue
+		}
+		sc := bufio.NewScanner(tr)
+		sc.Buffer(make([]byte, 1<<20), 1<<20)
+		for sc.Scan() {
+			line := sc.Text()
+			if i := strings.IndexByte(line, '#'); i >= 0 {
+				line = line[:i]
+			}
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			switch fields[0] {
+			case "Zone":
+				zones[fields[1]] = true
+			case "Link":
+				if len(fields) >= 3 {
+					links[fields[2]] = fields[1]
+				}
+			}
+		}
+	}
+	if version == "" {
+		fatal("no version file in %s", *src)
+	}
+	if len(zones) == 0 {
+		fatal("no Zone lines found in %s", *src)
+	}
+
+	// primary(id): follow Link targets to a fixed point, then apply the ECMA-402 UTC rule —
+	// AvailableNamedTimeZoneIdentifiers replaces a primary of "Etc/UTC", "Etc/GMT" or "GMT" with "UTC".
+	primary := func(id string) string {
+		seen := map[string]bool{}
+		for {
+			t, ok := links[id]
+			if !ok || seen[id] {
+				break
+			}
+			seen[id] = true
+			id = t
+		}
+		switch id {
+		case "Etc/UTC", "Etc/GMT", "GMT":
+			return "UTC"
+		}
+		return id
+	}
+
+	// Every available identifier: the Zones plus the Links, plus "UTC" itself (which is neither — it is
+	// synthesised by the rule above and must still be a usable, enumerable identifier).
+	all := map[string]bool{"UTC": true}
+	for z := range zones {
+		all[z] = true
+	}
+	for l := range links {
+		all[l] = true
+	}
+
+	spelling := map[string]string{} // lowercased identifier → canonical spelling
+	nonPrimary := map[string]string{}
+	primarySet := map[string]bool{}
+	for id := range all {
+		lc := strings.ToLower(id)
+		if prev, dup := spelling[lc]; dup && prev != id {
+			fatal("case-insensitive collision: %q and %q", prev, id)
+		}
+		spelling[lc] = id
+		if p := primary(id); p != id {
+			nonPrimary[id] = p
+		} else {
+			primarySet[id] = true
+		}
+	}
+	// A Link's target is by construction a primary, but "Factory" and friends are only reachable as a
+	// target; make sure every target is enumerable too.
+	for _, p := range nonPrimary {
+		if !all[p] {
+			fatal("link target %q is not an available identifier", p)
+		}
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "// Code generated by gen/tzdata from IANA tzdata %s; DO NOT EDIT.\n", version)
+	b.WriteString("// IANA time zone identifier data that Go's time package does not expose: canonical spelling\n")
+	b.WriteString("// (for case-insensitive matching) and the Link -> primary identifier relation (for\n")
+	b.WriteString("// AvailableNamedTimeZoneIdentifiers and time zone equality).\n")
+	b.WriteString("package runtime\n\n")
+
+	fmt.Fprintf(&b, "// ianaTZVersion is the tzdata release these tables were generated from.\nconst ianaTZVersion = %q\n\n", version)
+
+	b.WriteString("// ianaTZSpelling maps a lowercased IANA time zone identifier to its canonical spelling.\n")
+	b.WriteString("// It covers every available named identifier: Zones, Links, and UTC.\n")
+	b.WriteString("var ianaTZSpelling = map[string]string{\n")
+	for _, k := range sortedKeys(spelling) {
+		fmt.Fprintf(&b, "\t%q: %q,\n", k, spelling[k])
+	}
+	b.WriteString("}\n\n")
+
+	b.WriteString("// ianaTZPrimary maps a NON-primary identifier (an IANA Link, or one of the Etc/UTC, Etc/GMT,\n")
+	b.WriteString("// GMT spellings ECMA-402 folds into UTC) to its primary identifier. An identifier absent from\n")
+	b.WriteString("// this map is its own primary.\n")
+	b.WriteString("var ianaTZPrimary = map[string]string{\n")
+	for _, k := range sortedKeys(nonPrimary) {
+		fmt.Fprintf(&b, "\t%q: %q,\n", k, nonPrimary[k])
+	}
+	b.WriteString("}\n\n")
+
+	b.WriteString("// ianaTZPrimaryIdentifiers is AvailablePrimaryTimeZoneIdentifiers(): every available identifier\n")
+	b.WriteString("// that is its own primary, sorted by code unit order as Intl.supportedValuesOf requires.\n")
+	b.WriteString("var ianaTZPrimaryIdentifiers = []string{\n")
+	for _, k := range sortedKeys(primarySet) {
+		fmt.Fprintf(&b, "\t%q,\n", k)
+	}
+	b.WriteString("}\n")
+
+	srcOut, err := lazytab.Rewrite([]byte(b.String()))
+	if err != nil {
+		fatal("format: %v", err)
+	}
+	if err := os.WriteFile(*out, srcOut, 0o644); err != nil {
+		fatal("write %s: %v", *out, err)
+	}
+	fmt.Fprintf(os.Stderr, "wrote %s from tzdata %s: %d identifiers, %d non-primary, %d primary\n",
+		*out, version, len(spelling), len(nonPrimary), len(primarySet))
+}
+
+// sortedKeys returns the map's keys in ascending order, so the emitted file is reproducible.
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func fatal(format string, a ...any) {
+	fmt.Fprintf(os.Stderr, format+"\n", a...)
+	os.Exit(1)
+}

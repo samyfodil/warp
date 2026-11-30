@@ -1,0 +1,42 @@
+14850
+caught ZeroDivisionError integer division or modulo by zero ZeroDivisionError('integer division or modulo by zero') ('integer division or modulo by zero',)
+3 None
+lookup list index out of range True True False
+key 'k' KeyError('k') ('k',)
+('bad', 42) ValueError('bad', 42) ('bad', 42) ('bad', 42)
+TypeError() True True
+['body', 'key', 'finally', 'ok', 'else2', 'fin2']
+finally runs before return
+body
+finally wins
+[0, 'f0', 'f1', 2, 'f2', 'f3']
+inner finally
+outer got inner
+re-raised as KeyError('from handler')
+logging
+bare raise kept IndexError('list index out of range')
+unwound bottom
+KeyError('b') None
+2
+deleted: name 'err' is not defined
+ZeroDivisionError True True
+OverflowError True True
+ArithmeticError True True
+True True False True
+<class 'int'> <class 'str'> <class 'list'> <class 'NoneType'> <class 'int'> <class 'ValueError'> <class 'ValueError'>
+True True 13 5 False <class 'type'>
+assert: math is broken
+bare assert: AssertionError()
+7
+cleanup on the way out
+still propagates
+exhausted
+'k' KeyError('k')  KeyError(1, 2) ('a', 'b')
+(5,)
+exceptions must derive from BaseException
+unused except clauses are not evaluated
+catching classes that do not inherit from BaseException is not allowed
+native callee raised: integer division or modulo by zero 5781
+recursion caught: maximum recursion depth exceeded
+still running 135
+memory caught: MemoryError()

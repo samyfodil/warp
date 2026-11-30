@@ -1,0 +1,16 @@
+None
+True
+None
+True
+None
+True
+NotADirectoryError [Errno 20] Not a directory
+NotADirectoryError [Errno 20] Not a directory: 4
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor: 99
+TypeError argument must be an int, or have a fileno() method.
+None
+None
+TypeError chdir: path should be string, bytes, os.PathLike or integer, not F
+None
+45

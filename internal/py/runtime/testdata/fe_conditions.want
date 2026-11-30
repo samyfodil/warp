@@ -1,0 +1,101 @@
+('if', a, a, a, 1) ['bool a', 'bool a', 'bool a']
+('while', a, a, 0) ['bool a', 'bool a']
+('assert', a, a, a, 'ok') ['bool a', 'bool a']
+('comp', [1, 2]) ['bool a', 'bool a', 'bool a', 'bool a', 'bool a', 'bool a']
+('ifexp', 2) ['bool a', 'bool a']
+('if', a, a, b, 2) ['bool a', 'bool a', 'bool b', 'bool a']
+('while', a, a, 0) ['bool a', 'bool a']
+('assert', a, a, b, 'ok') ['bool a', 'bool a']
+('comp', [0, 1, 2]) ['bool a', 'bool b', 'bool a', 'bool b', 'bool a', 'bool b']
+('ifexp', 2) ['bool a', 'bool a']
+('if', a, a, c, 1) ['bool a', 'bool a', 'bool c']
+('while', a, a, 0) ['bool a', 'bool a']
+('assert', a, a, c, 'ok') ['bool a', 'bool a']
+('comp', [1, 2]) ['bool a', 'bool c', 'bool a', 'bool c', 'bool a', 'bool c']
+('ifexp', 2) ['bool a', 'bool a']
+('if', a, b, a, 2) ['bool a', 'bool b', 'bool a']
+('while', a, b, 2) ['bool a', 'bool b', 'bool a', 'bool b', 'bool a', 'bool b']
+('assert', a, b, a, 'ok') ['bool a', 'bool b', 'bool a']
+('comp', [1, 2]) ['bool a', 'bool a', 'bool a', 'bool a', 'bool a', 'bool a']
+('ifexp', 1) ['bool a', 'bool b']
+('if', a, b, b, 2) ['bool a', 'bool b', 'bool a']
+('while', a, b, 2) ['bool a', 'bool b', 'bool a', 'bool b', 'bool a', 'bool b']
+('assert', a, b, b, ('msg',)) ['bool a', 'bool b', 'bool b']
+('comp', [0, 1, 2]) ['bool a', 'bool b', 'bool a', 'bool b', 'bool a', 'bool b']
+('ifexp', 1) ['bool a', 'bool b']
+('if', a, b, c, 2) ['bool a', 'bool b', 'bool a']
+('while', a, b, 2) ['bool a', 'bool b', 'bool a', 'bool b', 'bool a', 'bool b']
+('assert', a, b, c, 'ok') ['bool a', 'bool b', 'bool c']
+('comp', [1, 2]) ['bool a', 'bool c', 'bool a', 'bool c', 'bool a', 'bool c']
+('ifexp', 1) ['bool a', 'bool b']
+('if', b, a, a, 4) ['bool b', 'bool b', 'bool a', 'bool a', 'bool b', 'bool a']
+('while', b, a, 0) ['bool b']
+('assert', b, a, a, 'ok') ['bool b', 'bool a']
+('comp', [1, 2]) ['bool b', 'bool a', 'bool a', 'bool b', 'bool a', 'bool a', 'bool b', 'bool a', 'bool a']
+('ifexp', 2) ['bool b']
+('if', b, a, b, 2) ['bool b', 'bool b', 'bool a', 'bool b']
+('while', b, a, 0) ['bool b']
+('assert', b, a, b, ('msg',)) ['bool b', 'bool b']
+('comp', [0, 1, 2]) ['bool b', 'bool a', 'bool b', 'bool b', 'bool a', 'bool b', 'bool b', 'bool a', 'bool b']
+('ifexp', 2) ['bool b']
+('if', b, a, c, 4) ['bool b', 'bool b', 'bool a', 'bool c', 'bool b', 'bool a']
+('while', b, a, 0) ['bool b']
+('assert', b, a, c, 'ok') ['bool b', 'bool c']
+('comp', [1, 2]) ['bool b', 'bool a', 'bool c', 'bool b', 'bool a', 'bool c', 'bool b', 'bool a', 'bool c']
+('ifexp', 2) ['bool b']
+('if', b, b, a, 3) ['bool b', 'bool b', 'bool b', 'bool b', 'bool b']
+('while', b, b, 0) ['bool b']
+('assert', b, b, a, 'ok') ['bool b', 'bool a']
+('comp', []) ['bool b', 'bool b', 'bool b', 'bool b', 'bool b', 'bool b']
+('ifexp', 2) ['bool b']
+('if', b, b, b, 3) ['bool b', 'bool b', 'bool b', 'bool b', 'bool b']
+('while', b, b, 0) ['bool b']
+('assert', b, b, b, ('msg',)) ['bool b', 'bool b']
+('comp', []) ['bool b', 'bool b', 'bool b', 'bool b', 'bool b', 'bool b']
+('ifexp', 2) ['bool b']
+('if', b, b, c, 3) ['bool b', 'bool b', 'bool b', 'bool b', 'bool b']
+('while', b, b, 0) ['bool b']
+('assert', b, b, c, 'ok') ['bool b', 'bool c']
+('comp', []) ['bool b', 'bool b', 'bool b', 'bool b', 'bool b', 'bool b']
+('ifexp', 2) ['bool b']
+len or
+len ['len la', 'len lb']
+not la
+not len ['len la']
+len and ['len la']
+chain True True
+('chain', True, True) ['lt p', 'bool cmpp', 'lt q', 'bool cmpq']
+('notchain', True, True) ['lt p', 'bool cmpp', 'lt q', 'bool cmpq']
+eq and True True
+('eqand', True, True) ['eq p', 'bool eqp', 'eq r', 'bool eqr']
+('chain', True, False) ['lt p', 'bool cmpp', 'lt q', 'bool cmpq']
+not chain True False
+('notchain', True, False) ['lt p', 'bool cmpp', 'lt q', 'bool cmpq']
+eq and True False
+('eqand', True, False) ['eq p', 'bool eqp', 'eq r', 'bool eqr']
+('chain', False, True) ['lt p', 'bool cmpp']
+not chain False True
+('notchain', False, True) ['lt p', 'bool cmpp']
+('eqand', False, True) ['eq p', 'bool eqp']
+('chain', False, False) ['lt p', 'bool cmpp']
+not chain False False
+('notchain', False, False) ['lt p', 'bool cmpp']
+('eqand', False, False) ['eq p', 'bool eqp']
+falsy-ish None
+member None
+falsy-ish 0
+member 0
+shown 1
+member 1
+member 's'
+falsy-ish []
+shown []
+shown [1]
+always
+lit or
+lit and else
+debug
+1
+132 141
+0 (3, 4)
+walrus 5

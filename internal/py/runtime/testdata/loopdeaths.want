@@ -1,0 +1,45 @@
+[3, 3, 3]
+del 2
+del 1
+del 0
+after del lst
+[3, 3]
+del 11
+del 10
+after del xs
+del 21
+del 20
+after del xs
+del 31
+del 30
+after del xs [1, 1]
+del 41
+del 40
+after del xs [[40, 41], [40, 41]]
+del 51
+del 50
+after del xs [50, 51] [50, 51] 101
+else
+del 60
+after del xs
+del 5
+del 5
+True False
+del 71
+del 70
+after del xs
+del iterator
+after loop 2
+del iterator
+[1, 2]
+after comp
+del aiter
+async else
+after async for 2
+del aiter
+[1, 2]
+after async comp
+del endless
+after break
+NameError name 'e' is not defined
+end

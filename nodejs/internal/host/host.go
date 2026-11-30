@@ -1,0 +1,171 @@
+// Package host is a Node.js runtime's view of its host (docs/57): the hostos.Host the engine was
+// given (js.WithHost), the program's descriptor table over the host's files, and its working
+// directory. Every module that touches the system goes through it.
+package host
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+)
+
+// start is the process's reference time: the high-resolution clock (process.hrtime,
+// performance.now) counts from it, as node's counts from an arbitrary point in the past.
+var start = time.Now()
+
+// Hrtime is the high-resolution monotonic clock in nanoseconds (uv_hrtime).
+func Hrtime() int64 { return int64(time.Since(start)) }
+
+// StartTime is the wall-clock time the clock starts from (performance.timeOrigin).
+func StartTime() time.Time { return start }
+
+// State is one runtime's host state. Its methods lock, since asynchronous operations use it from
+// their worker goroutines.
+type State struct {
+	Host *hostos.Host
+	// CompileCache keeps the units of the user's modules once module.enableCompileCache (or
+	// NODE_COMPILE_CACHE) enabled it; node's own modules stay in the runtime's.
+	CompileCache *js.CompileCache
+	mu           sync.Mutex
+	fds          map[int]*FD
+	cwd          string
+}
+
+// FD is an open descriptor: the host's file, and whether it was opened O_APPEND (a positioned write
+// then appends, as it does on Linux).
+type FD struct {
+	File   hostos.File
+	Append bool
+}
+
+type stateKey struct{}
+
+// Of is r's state, made at first use. Descriptors 0, 1 and 2 are the embedding process's standard
+// streams; the program's other descriptors number what it opened through the host, the lowest free
+// number first, as the C library and libuv number them.
+func Of(r *js.Runtime) *State {
+	if s, ok := r.Data(stateKey{}).(*State); ok {
+		return s
+	}
+	s := &State{Host: r.Host(), fds: map[int]*FD{0: {File: os.Stdin}, 1: {File: os.Stdout}, 2: {File: os.Stderr}}}
+	r.SetData(stateKey{}, s)
+	return s
+}
+
+// Cwd is the working directory: the host process's at first, then what Chdir set.
+func (s *State) Cwd() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cwd == "" {
+		wd, err := s.Host.Proc.Getwd()
+		if err != nil {
+			return "", err
+		}
+		s.cwd = wd
+	}
+	return s.cwd, nil
+}
+
+// Chdir makes dir, which must be a directory on the host, the working directory.
+func (s *State) Chdir(dir string) error {
+	p, err := s.Abs(dir)
+	if err != nil {
+		return err
+	}
+	fi, err := s.Host.FS.Stat(p)
+	if err != nil {
+		return err
+	}
+	if !fi.IsDir() {
+		return syscall.ENOTDIR
+	}
+	s.mu.Lock()
+	s.cwd = p
+	s.mu.Unlock()
+	return nil
+}
+
+// Abs is path resolved against the working directory: the name the host's file system takes.
+func (s *State) Abs(path string) (string, error) {
+	if filepath.IsAbs(path) {
+		return filepath.Clean(path), nil
+	}
+	wd, err := s.Cwd()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(wd, path), nil
+}
+
+// Open opens path on the host and gives it the lowest free descriptor.
+func (s *State) Open(path string, flags int, perm os.FileMode) (int, error) {
+	p, err := s.Abs(path)
+	if err != nil {
+		return 0, err
+	}
+	f, err := s.Host.FS.OpenFile(p, flags, perm)
+	if err != nil {
+		return 0, err
+	}
+	return s.Install(f, flags&os.O_APPEND != 0), nil
+}
+
+// Install gives host file f the lowest free descriptor.
+func (s *State) Install(f hostos.File, append bool) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fd := 0
+	for s.fds[fd] != nil {
+		fd++
+	}
+	s.fds[fd] = &FD{File: f, Append: append}
+	return fd
+}
+
+// Get is descriptor fd; EBADF when it is not open.
+func (s *State) Get(fd int) (*FD, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if d := s.fds[fd]; d != nil {
+		return d, nil
+	}
+	return nil, syscall.EBADF
+}
+
+// Close closes descriptor fd.
+func (s *State) Close(fd int) error {
+	s.mu.Lock()
+	d := s.fds[fd]
+	delete(s.fds, fd)
+	s.mu.Unlock()
+	if d == nil {
+		return syscall.EBADF
+	}
+	return d.File.Close()
+}
+
+// HostFd is the host's own descriptor under program descriptor fd, for the capabilities that take
+// one (hostos.FdTimer, FdOwner, FdStatxer); false for a file the host gave without one.
+func (d *FD) HostFd() (int, bool) {
+	if f, ok := d.File.(hostos.Fder); ok {
+		return int(f.Fd()), true
+	}
+	return 0, false
+}
+
+// ReadEntropy fills p from the host's entropy (hostos.Entropy); an error when the host gives none.
+func ReadEntropy(r *js.Runtime, p []byte) error {
+	e, ok := Of(r).Host.Proc.(hostos.Entropy)
+	if !ok {
+		return errNoEntropy
+	}
+	return e.ReadEntropy(p)
+}
+
+var errNoEntropy = errors.New("the host gives no entropy source")

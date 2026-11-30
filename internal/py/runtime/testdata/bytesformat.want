@@ -1,0 +1,78 @@
+bytes b'plain'
+bytes b'%'
+bytes b'x'
+bytes b'ba'
+bytes b'mv'
+bytes b'<B>'
+str 'TypeError: __bytes__ returned non-bytes (type str)'
+bytes b'raw'
+str "TypeError: %b requires a bytes-like object, or an object that implements __bytes__, not 'str'"
+str "TypeError: %b requires a bytes-like object, or an object that implements __bytes__, not 'int'"
+bytes b"'h\\xe9llo'"
+bytes b"[1, '\\u20ac']"
+bytes b'ab|ab   |   cd'
+bytes b"'"
+bytes b'1 -2 3'
+bytes b'   42|42   |00042|+42| 42'
+bytes b'ff FF 10'
+bytes b'0xff 0XFF 0o10'
+bytes b'0x0000ff|0xff    |+0xff'
+bytes b'00007|00a|    -007'
+bytes b'3'
+str 'TypeError: %x format: an integer is required, not float'
+str 'TypeError: %d format: a real number is required, not str'
+bytes b'42'
+bytes b'2a'
+bytes b'1'
+str 'TypeError: %d format: a real number is required, not Flt'
+str 'ValueError: cannot convert float NaN to integer'
+str 'OverflowError: cannot convert float infinity to integer'
+str 'TypeError: %d format: a real number is required, not complex'
+bytes b'1000000000000000000000000000000'
+bytes b'-56bc75e2d63100000'
+bytes b'1.500000 1.234568e+04 1.234e-05'
+bytes b'3.14| 1.234e+03|2.2       |+2|3.'
+bytes b'INF NAN 1E+20'
+bytes b'2.500000'
+str 'TypeError: float argument required, not str'
+bytes b'-000003.50'
+bytes b'7.000000'
+bytes b'A'
+bytes b'z'
+bytes b'y'
+str 'OverflowError: %c arg not in range(256)'
+str 'OverflowError: %c arg not in range(256)'
+str 'TypeError: %c requires an integer in range(256) or a single byte'
+str 'TypeError: %c requires an integer in range(256) or a single byte'
+bytes b'    a|B  |'
+bytes b'    1|2   |3.14'
+bytes b'7   '
+str 'TypeError: * wants int'
+bytes b'A 2'
+bytes b'xx'
+str "KeyError: b'a'"
+str 'TypeError: format requires a mapping'
+str 'TypeError: not enough arguments for format string'
+str 'TypeError: not all arguments converted during bytes formatting'
+str 'TypeError: not enough arguments for format string'
+str 'ValueError: incomplete format'
+str 'ValueError: incomplete format key'
+str 'ValueError: incomplete format key'
+str "ValueError: unsupported format character 'z' (0x7a) at index 1"
+str "ValueError: unsupported format character '\x01' (0x1) at index 1"
+str 'ValueError: incomplete format'
+str 'ValueError: incomplete format'
+str 'ValueError: incomplete format'
+bytes b'1 2 3.000000'
+str 'TypeError: not all arguments converted during bytes formatting'
+str "TypeError: %b requires a bytes-like object, or an object that implements __bytes__, not 'dict'"
+bytes b''
+str "TypeError: %b requires a bytes-like object, or an object that implements __bytes__, not 'list'"
+bytearray bytearray(b'5-x')
+str 'TypeError: not enough arguments for format string'
+bytes b'\x00\xff'
+bytes b'|'
+bytes b'      abcd|'
+b'5' bytearray(b'q') bytearray
+True True
+45

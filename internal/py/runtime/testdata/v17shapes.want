@@ -1,0 +1,35 @@
+1 4
+{'x': 21, 'y': 2} {'y': 3, 'x': 24}
+AttributeError 'P' object has no attribute 'x'
+back ['y', 'x']
+swapped
+direct
+AttributeError 'P' object has no attribute 'x'
+vars
+fresh
+big 71
+big 36 1225
+bigdict
+165834 165834
+83166
+598
+AttributeError property of 'Pr' object has no setter
+ro
+5 {'_v': 598, 'x': 5}
+299 {}
+AttributeError 'Sl' object has no attribute 'x'
+AttributeError 'Sl' object has no attribute 'x'
+slot again
+Leaf>Mid>Base
+Leaf>Mid2
+Leaf>Mid3>Base
+Leaf>Base
+Leaf>Base
+desc x
+desc y
+desc y
+44850
+300 [None, None, None]
+L1
+L1 {'a': 1, 'x': 'L1'}
+L1 ['a', 'b', 'x']

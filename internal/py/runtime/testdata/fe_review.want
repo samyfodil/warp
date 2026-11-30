@@ -1,0 +1,93 @@
+['a', ('nb', 0), False, 2, 3, 4]
+(6, 2, True, [2, 3], 10)
+[1, True, True, [0], True]
+ZeroDivisionError: float floor division by zero @66 <lambda> ZeroDivisionError: float modulo @66 <lambda> ZeroDivisionError: integer modulo by zero @66 <lambda> ZeroDivisionError: integer division or modulo by zero @66 <lambda>
+lt 1 2
+bool 1<2
+lt 2 3
+bool 2<3
+chain true
+lt 1 2
+bool 1<2
+lt 2 3
+bool 2<3
+not false
+lt 3 2
+bool 3<2
+lt 1 2
+bool 1<2
+lt 2 3
+bool 2<3
+lt 1 2
+bool 1<2
+lt 2 3
+bool 2<3
+lt 1 2
+bool 1<2
+lt 2 3
+bool 2<3
+[1]
+bool t
+bool f
+bool t
+1
+bool f
+bool f
+bool t
+2
+bool f
+bool t
+bool f
+bool t
+3
+bool t
+bool t
+2
+bool f
+bool t
+ifexp y
+bool f
+bool t
+bool f
+assert msg
+UnboundLocalError: cannot access local variable 'b' where it is not associated with a value @108 g1 UnboundLocalError: cannot access local variable 'b' where it is not associated with a value @113 g2 2 0
+bool t
+ValueError: bad @123 __bool__
+bool t
+ValueError: bad @123 __bool__
+bool t
+ValueError: bad @123 __bool__
+TypeError: '<' not supported between instances of 'int' and 'Bad' @139 f4
+bool t
+ValueError: bad @123 __bool__
+bool t
+ValueError: bad @123 __bool__
+True False True [1, 2, 3, 4, 5, 4]
+contains 1
+in c
+contains 0
+not in c false
+contains 1
+contains 0
+True False
+TypeError: unhashable type: 'list' @171 <lambda> TypeError: unhashable type: 'list' @171 <lambda>
+False True
+[1] [-0.0] [0.0]
+1 2 3 100 33 17 -5 
+[1, 2] {3} {1: 1, 2: 1}
+[(1, 4), (1, 5), (2, 4), (2, 5)]
+6 []
+asyncfor 'async for' requires an object with __aiter__ method, got list
+asynccomp 'async for' requires an object with __aiter__ method, got tuple
+1 [0, 5, 0]
+2 [0, 7, 0]
+a 0
+{'x': 1} unhashable type: 'list'
+set p 1
+set q 2
+set r 3
+2
+5 5
+1 2 ('X', 'Y')
+1 2 3
+TypeError: cannot unpack non-iterable int object @1 <module>

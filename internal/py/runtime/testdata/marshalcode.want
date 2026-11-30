@@ -1,0 +1,14 @@
+536
+<class 'bytes'> True
+code mod.py <module> False
+42 ('x', 'k') 15
+3 <lambda> None
+(1, 'two', 3.0)
+False
+True
+EOFError marshal data too short
+None None
+<lambda>() missing 1 required positional argument: 'b'
+(10,) None
+<lambda>() missing 1 required keyword-only argument: 'c'
+12

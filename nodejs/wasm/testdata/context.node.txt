@@ -1,0 +1,4 @@
+object true [object WebAssembly] false true
+5
+true false
+async 9 true

@@ -1,0 +1,295 @@
+package zlib
+
+import (
+	"encoding/binary"
+
+	"github.com/samyfodil/warp/js"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+)
+
+// compressionError is node's CompressionError: the message, its code, and the library's number.
+type compressionError struct {
+	message, code string
+	err           int
+}
+
+// context is node's CompressionContext: one library's stream, stepped over an input and an output
+// buffer at a time. work runs off the loop for an asynchronous write.
+type context interface {
+	setBuffers(in, out []byte)
+	setFlush(flush int)
+	work()
+	// remaining is how much of the input and the output the last step left.
+	remaining() (in, out int)
+	errorInfo() *compressionError
+	reset() *compressionError
+	close()
+}
+
+// stream is node's CompressionStream: a handle over a context. Its object keeps the write state
+// (availOut, availIn, the Uint32Array init gives) and the callback a finished asynchronous write
+// calls, as node's internal fields do, and is weak but while a write is in flight.
+type stream struct {
+	r           *js.Runtime
+	loop        *eventloop.EventLoop
+	wrap        *eventloop.AsyncWrap
+	handle      *eventloop.Handle
+	ctx         context
+	initDone    bool
+	writing     bool
+	pendingDone bool
+	closed      bool
+}
+
+// streamClass is a handle class over contexts newCtx makes from the constructor's arguments; its
+// init reads its own arguments (initArgs), then the write state and callback. Its functions are
+// scoped: the state they keep is the object's private elements.
+func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (context, error),
+	initFn func(s *stream, call js.FunctionCall) (js.Value, error), params js.Func) (js.Value, error) {
+	ctor, err := r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+		ctx, err := newCtx(call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		loop := eventloop.Get(r)
+		if loop == nil {
+			return js.Value{}, nerrors.Throw(r.NewError("Error", "zlib needs an event loop"))
+		}
+		s := &stream{r: r, loop: loop, ctx: ctx, handle: loop.NewHandle()}
+		s.handle.Unref()
+		if s.wrap, err = loop.NewAsyncWrap(call.This, eventloop.Provider("ZLIB")); err != nil {
+			return js.Value{}, err
+		}
+		s.wrap.MakeWeak()
+		return js.Value{}, r.SetHostData(call.This, s)
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return js.Value{}, err
+	}
+	method := func(f func(s *stream, call js.FunctionCall) (js.Value, error)) js.Func {
+		return func(call js.FunctionCall) (js.Value, error) {
+			d, _ := r.HostData(call.This)
+			s, ok := d.(*stream)
+			if !ok {
+				return js.Value{}, nil
+			}
+			return f(s, call)
+		}
+	}
+	for name, f := range map[string]js.Func{
+		"init":      method(initFn),
+		"params":    params,
+		"write":     method(func(s *stream, call js.FunctionCall) (js.Value, error) { return s.write(call, true) }),
+		"writeSync": method(func(s *stream, call js.FunctionCall) (js.Value, error) { return s.write(call, false) }),
+		"close": method(func(s *stream, call js.FunctionCall) (js.Value, error) {
+			s.close()
+			return js.Value{}, nil
+		}),
+		"reset": method(func(s *stream, call js.FunctionCall) (js.Value, error) {
+			if e := s.ctx.reset(); e != nil {
+				return js.Value{}, s.emitError(e)
+			}
+			return js.Value{}, nil
+		}),
+		"getAsyncId": method(func(s *stream, call js.FunctionCall) (js.Value, error) { return r.ToValue(s.wrap.ID) }),
+	} {
+		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return ctor, nil
+}
+
+var (
+	writeResultKey = js.NewPrivate("zlib write result")
+	writeCBKey     = js.NewPrivate("zlib write callback")
+	outBufKey      = js.NewPrivate("zlib output buffer")
+)
+
+// initStream keeps the write state and callback init was given.
+func (s *stream) initStream(writeResult, writeCB js.Value) error {
+	if _, ok := s.r.Bytes(writeResult); !ok || !writeCB.IsFunction() {
+		return nerrors.Throw(s.r.NewError("TypeError", "init: a Uint32Array and a function are required"))
+	}
+	obj := s.wrap.Object()
+	if err := obj.SetPrivate(writeResultKey, writeResult); err != nil {
+		return err
+	}
+	if err := obj.SetPrivate(writeCBKey, writeCB); err != nil {
+		return err
+	}
+	s.initDone = true
+	return nil
+}
+
+func (s *stream) close() {
+	if s.writing {
+		s.pendingDone = true
+		return
+	}
+	s.pendingDone = false
+	s.closed = true
+	s.ctx.close()
+}
+
+// write is write(flush, in, inOff, inLen, out, outOff, outLen): one step of the context. The
+// synchronous form steps in place; the asynchronous one steps copies off the loop, then fills out
+// and calls the write callback.
+func (s *stream) write(call js.FunctionCall, async bool) (js.Value, error) {
+	r := s.r
+	if !s.initDone || s.closed || s.writing {
+		return js.Value{}, nerrors.Throw(r.NewError("Error", "zlib: write before init, after close, or during a write"))
+	}
+	flush, err := call.Argument(0).ToInteger()
+	if err != nil {
+		return js.Value{}, err
+	}
+	u32 := func(i int) (int, error) {
+		n, err := call.Argument(i).ToInteger()
+		return int(uint32(n)), err
+	}
+	var in []byte
+	if !call.Argument(1).IsNull() {
+		b, ok := r.Bytes(call.Argument(1))
+		off, err1 := u32(2)
+		n, err2 := u32(3)
+		if !ok || err1 != nil || err2 != nil || off+n > len(b) {
+			return js.Value{}, nerrors.Throw(r.NewError("RangeError", "zlib: input out of bounds"))
+		}
+		in = b[off : off+n]
+	}
+	outBuf := call.Argument(4)
+	ob, ok := r.Bytes(outBuf)
+	outOff, err1 := u32(5)
+	outLen, err2 := u32(6)
+	if !ok || err1 != nil || err2 != nil || outOff+outLen > len(ob) {
+		return js.Value{}, nerrors.Throw(r.NewError("RangeError", "zlib: output out of bounds"))
+	}
+	s.writing = true
+	if !async {
+		s.ctx.setBuffers(in, ob[outOff:outOff+outLen])
+		s.ctx.setFlush(int(flush))
+		s.ctx.work()
+		if s.checkError() {
+			s.updateWriteResult()
+			s.writing = false
+		}
+		return js.Value{}, nil
+	}
+	if err := call.This.SetPrivate(outBufKey, outBuf); err != nil { // the completion's, as node's JS keeps _outBuffer
+		return js.Value{}, err
+	}
+	inCopy, out := ioBuf(len(in)), ioBuf(outLen)
+	copy(inCopy, in)
+	s.ctx.setBuffers(inCopy, out)
+	s.ctx.setFlush(int(flush))
+	s.handle.Ref()
+	s.wrap.ClearWeak()
+	s.loop.QueueWork(func() {
+		s.ctx.work()
+		s.handle.Post(func(r *js.Runtime) error {
+			// The callback may start the next write, which keeps the object strong in its turn.
+			defer func() {
+				if !s.writing {
+					s.wrap.MakeWeak()
+				}
+			}()
+			defer releaseIOBuf(inCopy)
+			defer releaseIOBuf(out)
+			s.handle.Unref()
+			s.writing = false
+			return r.HandleScope(func() error {
+				obj := s.wrap.Object()
+				outBuf, err := obj.GetPrivate(outBufKey)
+				if err != nil {
+					return err
+				}
+				if ob, ok := r.Bytes(outBuf); ok && outOff+outLen <= len(ob) {
+					_, left := s.ctx.remaining()
+					copy(ob[outOff:], out[:outLen-left])
+				}
+				if !s.checkError() {
+					return nil
+				}
+				s.updateWriteResult()
+				cb, err := obj.GetPrivate(writeCBKey)
+				if err != nil {
+					return err
+				}
+				if _, err := s.loop.MakeCallback(s.wrap, obj, cb); err != nil {
+					return err
+				}
+				if s.pendingDone {
+					s.close()
+				}
+				return nil
+			})
+		})
+	})
+	return js.Value{}, nil
+}
+
+// updateWriteResult is [availOut, availIn] after the step.
+func (s *stream) updateWriteResult() {
+	wr, err := s.wrap.Object().GetPrivate(writeResultKey)
+	if err != nil {
+		return
+	}
+	b, ok := s.r.Bytes(wr)
+	if !ok || len(b) < 8 {
+		return
+	}
+	in, out := s.ctx.remaining()
+	binary.LittleEndian.PutUint32(b[0:], uint32(out))
+	binary.LittleEndian.PutUint32(b[4:], uint32(in))
+}
+
+// checkError hands JS the step's error, if any; false when there was one.
+func (s *stream) checkError() bool {
+	e := s.ctx.errorInfo()
+	if e == nil {
+		return true
+	}
+	if err := s.emitError(e); err != nil {
+		s.loop.HandleError(err)
+	}
+	return false
+}
+
+// emitError is onerror(message, errno, code).
+func (s *stream) emitError(e *compressionError) error {
+	r := s.r
+	obj := s.wrap.Object()
+	onerror, err := obj.Get("onerror")
+	if err != nil {
+		return err
+	}
+	s.writing = false
+	if onerror.IsFunction() {
+		msg, err := r.ToValue(e.message)
+		if err != nil {
+			return err
+		}
+		errno, err := r.ToValue(e.err)
+		if err != nil {
+			return err
+		}
+		code, err := r.ToValue(e.code)
+		if err != nil {
+			return err
+		}
+		if _, err := s.loop.MakeCallback(s.wrap, obj, onerror, msg, errno, code); err != nil {
+			return err
+		}
+	}
+	if s.pendingDone {
+		s.close()
+	}
+	return nil
+}

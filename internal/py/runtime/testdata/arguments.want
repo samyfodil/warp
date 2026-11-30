@@ -1,0 +1,29 @@
+4950 3 6 11 10 9
+(1, 2, 3, (), 4, 5, [])
+(1, 9, 8, (7, 6), 0, 1, [('y', 25), ('z', 26)])
+(1, 2, 3, (4,), 5, 5, [('k', 6)])
+(1, 2, 30, (), 40, 5, [])
+((), {}) ((1, 2), {}) ((), {'a': 1}) ((1, 2, 3, 4), {'x': 5, 'y': 6})
+[1, 2] [1, 2] [3]
+(10, [10]) (1, [10])
+(False, 'n') (True, 'm')
+Box(3, crate, {'color': 'red'}) crate:3! >crate:3? crate:3 Box(1, box, {})
+[3, 2, 1] ['a', 'bb', 'ccc'] [(0, 'z'), (1, 'a'), (1, 'b')]
+['apple', 'pear', 'kiwi', 'fig'] fig apple none 3 2
+a-b|
+xy
+1, 2, 3
+[(1, 'a'), (2, 'b')] 255 31 5 42 -35
+['a', 'b  c'] ['a', 'b,c'] ['a', 'b'] ['x', 'y']
+{'a': 1, 'b': 2} {'k': 1, 'z': 0} {'q': 1, 'r': 2}
+poly() missing 1 required positional argument: 'x'
+poly() takes from 1 to 3 positional arguments but 4 were given
+poly() got an unexpected keyword argument 'c'
+poly() got multiple values for argument 'x'
+kwonly() missing 1 required keyword-only argument: 'name'
+every() missing 1 required positional argument: 'a'
+__main__.gather() got multiple values for keyword argument 'a'
+len() takes no keyword arguments
+'cmp' is an invalid keyword argument for sort()
+Box.__init__() missing 1 required positional argument: 'value'
+Box.describe() takes from 1 to 3 positional arguments but 4 were given

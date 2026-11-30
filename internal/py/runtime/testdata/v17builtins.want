@@ -1,0 +1,52 @@
+f_len 3
+f_isinstance True
+f_getattr 1
+f_hasattr True
+f_type float
+f_abs_min (4, -4, 3)
+f_len global len
+f_isinstance global isinstance
+f_getattr global getattr
+f_hasattr global hasattr
+f_type Obj
+f_abs_min ('global abs', -4, 3)
+f_len 3
+f_isinstance True
+f_getattr 1
+f_hasattr True
+f_type float
+f_abs_min (4, -4, 3)
+f_len builtins len
+f_isinstance builtins isinstance
+f_getattr builtins getattr
+f_hasattr builtins hasattr
+f_type float
+f_abs_min ('builtins abs', -4, 3)
+f_len 3
+f_isinstance True
+f_getattr 1
+f_hasattr True
+f_type float
+f_abs_min (4, -4, 3)
+NameError name 'len' is not defined
+1
+3
+TypeError isinstance expected 2 arguments, got 1
+lambda alias
+42 True True True ga q
+TypeError object of type 'int' has no len()
+TypeError object of type 'NoneType' has no len()
+TypeError object of type 'object' has no len()
+ValueError __len__() should return >= 0
+OverflowError cannot fit 'int' into an index-sized integer
+TypeError 'str' object cannot be interpreted as an integer
+TypeError len() takes exactly one argument (0 given)
+TypeError len() takes exactly one argument (2 given)
+TypeError len() takes no keyword arguments
+TypeError len() takes no keyword arguments
+[True, True, True, False, True]
+[True, True, True, False, True]
+RuntimeError boom
+RuntimeError boom
+dflt False
+<class 'int'> 1

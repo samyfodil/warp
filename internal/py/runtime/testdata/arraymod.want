@@ -1,0 +1,171 @@
+bBuhHiIlLqQfd True <class 'type'> array array array
+['ArrayType', '_array_reconstructor', 'array', 'typecodes']
+b array('b', [1, 2, 3]) 1 b 3 1 3 [1, 2, 3] b'\x01\x02\x03' b 1
+B array('B', [1, 2, 3]) 1 B 3 1 3 [1, 2, 3] b'\x01\x02\x03' B 1
+h array('h', [1, 2, 3]) 2 h 3 1 3 [1, 2, 3] b'\x01\x00\x02\x00\x03\x00' h 2
+H array('H', [1, 2, 3]) 2 H 3 1 3 [1, 2, 3] b'\x01\x00\x02\x00\x03\x00' H 2
+i array('i', [1, 2, 3]) 4 i 3 1 3 [1, 2, 3] b'\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00' i 4
+I array('I', [1, 2, 3]) 4 I 3 1 3 [1, 2, 3] b'\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00' I 4
+q array('q', [1, 2, 3]) 8 q 3 1 3 [1, 2, 3] b'\x01\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00' q 8
+Q array('Q', [1, 2, 3]) 8 Q 3 1 3 [1, 2, 3] b'\x01\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00' Q 8
+f array('f', [1.0, 2.0, 3.0]) 4 f 3 1.0 3.0 [1.0, 2.0, 3.0] b'\x00\x00\x80?\x00\x00\x00@\x00\x00@@' f 4
+d array('d', [1.0, 2.0, 3.0]) 8 d 3 1.0 3.0 [1.0, 2.0, 3.0] b'\x00\x00\x00\x00\x00\x00\xf0?\x00\x00\x00\x00\x00\x00\x00@\x00\x00\x00\x00\x00\x00\x08@' d 8
+array('u', 'hé€') hé€ array('d') array('u') array('f', [0.10000000149011612]) array('d', [1e+300, -0.0, inf])
+TypeError: array() takes at least 1 argument (0 given) ValueError: bad typecode (must be b, B, u, h, H, i, I, l, L, q, Q, f or d) TypeError: array() argument 1 must be a unicode character, not str TypeError: array() argument 1 must be a unicode character, not int TypeError: array() takes at most 2 arguments (3 given) TypeError: array.array() takes no keyword arguments
+TypeError: cannot use a str to initialize an array with typecode 'i' TypeError: cannot use a unicode array to initialize an array with typecode 'i' ValueError: bytes length not a multiple of item size array('i', [1]) array('h', [1, 2])
+array('i', [1, 2]) array('i', [0, 1, 2, 3]) array('i', [5, 6]) array('u', 'xy') array('i', [2])
+ranges
+b ['OverflowError: signed char is less than minimum', -128, 127, 'OverflowError: signed char is greater than maximum', 'OverflowError: signed short integer is greater than maximum', 'OverflowError: Python int too large to convert to C long']
+B ['OverflowError: unsigned byte integer is less than minimum', 0, 255, 'OverflowError: unsigned byte integer is greater than maximum', 'OverflowError: Python int too large to convert to C long']
+h ['OverflowError: signed short integer is less than minimum', 32767, 'OverflowError: signed short integer is greater than maximum']
+H ['OverflowError: unsigned short is less than minimum', 65535, 'OverflowError: unsigned short is greater than maximum', 'OverflowError: signed integer is greater than maximum', 'OverflowError: signed integer is less than minimum']
+i [2147483647, 'OverflowError: signed integer is greater than maximum', -2147483648, 'OverflowError: signed integer is less than minimum']
+I ["OverflowError: can't convert negative value to unsigned int", 4294967295, 'OverflowError: unsigned int is greater than maximum', 'OverflowError: Python int too large to convert to C unsigned long']
+l [9223372036854775807, 'OverflowError: Python int too large to convert to C long']
+L ["OverflowError: can't convert negative value to unsigned int", 18446744073709551615, 'OverflowError: Python int too large to convert to C unsigned long']
+q [-9223372036854775808, 'OverflowError: int too big to convert']
+Q ["OverflowError: can't convert negative int to unsigned", 18446744073709551615, 'OverflowError: int too big to convert']
+TypeError: 'float' object cannot be interpreted as an integer TypeError: 'str' object cannot be interpreted as an integer TypeError: 'NoneType' object cannot be interpreted as an integer TypeError: must be real number, not str TypeError: must be real number, not NoneType
+TypeError: array item must be unicode character TypeError: array item must be unicode character TypeError: array item must be unicode character [1.100000023841858] array('d', [1.0, 3.0])
+array('i', [7]) array('B', [1]) OverflowError: Python int too large to convert to C long
+sequence
+array('i', [2, 3, 4]) array('i', [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) array('i', [0, 3, 6, 9]) array('i', [7, 8, 9]) array('i') <class 'array.array'> IndexError: array index out of range TypeError: array indices must be integers 7
+array('i', [0, 1, 7, 7, 5, 6, 7, 8, 9])
+array('i', [0, 1, 0, 7, 0, 6, 0, 8, 0])
+ValueError: attempt to assign array of size 1 to extended slice of size 5 TypeError: can only assign array (not "list") to array slice TypeError: bad argument type for built-in operation
+IndexError: array assignment index out of range IndexError: array assignment index out of range TypeError: array indices must be integers
+array('i', [1, 0, 7, 0, 6, 0, 8, 0])
+array('i', [1, 0, 6, 0, 8, 0])
+array('i', [0, 0, 0])
+array('i', [0])
+array('i', [0, 1, 2, 3, 4, 6, 7, 9])
+array('i', [8, 0, 1, 2, 3, 4, 9])
+array('i', [-1, 8, 0, 1, 2, 3, 4, 9, 1, 2, 3, 4]) 2 8 4 ValueError: array.index(x): x not in array ValueError: array.index(x): x not in array ValueError: array.index(x): x not in array -3 -4 -2 array('i', [-1, 8, 0, 1, 2, 3, 4, 9, 1, 2, 3, 4])
+IndexError: pop from empty array IndexError: pop index out of range ValueError: array.remove(x): x not in array TypeError: can only extend with array of same kind TypeError: 'int' object is not iterable TypeError: 'str' object cannot be interpreted as an integer array('i', [-1, 8, 0, 1, 2, 3, 4, 9, 1, 2, 3, 4])
+array('i', [4, 3, 2, 1, 4, 3, 2, 1, 0, 8, -1]) True False [4, 3, 2, 1, 4, 3, 2, 1, 0, 8, -1] [-1, 8, 0, 1, 2, 3, 4, 1, 2, 3, 4] 11
+array('h', [256, 512, 513]) TypeError: array.byteswap() takes no arguments (1 given)
+array('d', [1.0])
+arith
+array('i', [1, 2, 3]) array('i', [1, 2, 1, 2]) array('i', [1, 2, 1, 2]) array('i') array('i') TypeError: bad argument type for built-in operation TypeError: can only append array (not "list") to array TypeError: can only append array (not "list") to array TypeError: can't multiply sequence by non-int of type 'float'
+array('i', [1, 2, 3])
+array('i', [1, 2, 3, 1, 2, 3])
+array('i')
+TypeError: can only extend array with array (not "list") TypeError: can only extend with array of same kind
+True False True True True True False True True TypeError: '<' not supported between instances of 'array.array' and 'list'
+TypeError: unhashable type: 'array.array' None
+bytes/list/unicode
+array('h', [1, 2, 3, 4]) ValueError: bytes length not a multiple of item size TypeError: arg must be list TypeError: 'str' object cannot be interpreted as an integer array('h', [1, 2, 3, 4])
+array('h', [1, 2, 3, 4, 5, 6, 7]) TypeError: a bytes-like object is required, not 'str'
+array('u', 'abcd') TypeError: fromunicode() argument must be str, not bytes ValueError: fromunicode() may only be called on unicode type arrays ValueError: tounicode() may only be called on unicode type arrays TypeError: fromunicode() argument must be str, not int
+True 1
+files
+b'\x00\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00\x04\x00\x00\x00'
+array('i', [0, 1, 2, 3, 4]) EOFError: read() didn't return enough bytes array('i', [0, 1, 2, 3, 4]) ValueError: negative count TypeError: 'str' object cannot be interpreted as an integer AttributeError: 'int' object has no attribute 'read'
+ValueError: bytes length not a multiple of item size array('i', [0, 1, 2, 3, 4])
+TypeError: read() didn't return bytes
+153600 True
+[65536, 65536, 22528]
+buffers
+[1, 2, 3] True 12 False (3,) (4,) b'\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00' bytearray(b'\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00') b'\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00'
+array('i', [9, 2, 3])
+BufferError: cannot resize an array that is exporting buffers BufferError: cannot resize an array that is exporting buffers BufferError: cannot resize an array that is exporting buffers BufferError: cannot resize an array that is exporting buffers BufferError: cannot resize an array that is exporting buffers BufferError: cannot resize an array that is exporting buffers
+array('i', [5, 7, 3]) [5, 7, 3]
+BufferError: cannot resize an array that is exporting buffers BufferError: cannot resize an array that is exporting buffers
+array('i', [5, 7, 3, 4])
+[7, 3, 4] True
+array('i', [5, 7, 3, 4, 5]) b'AB'
+(1, 2) None 1 <class 'int'>
+8 array('i', [1, 2])
+[0, 0, 0, 0, 0, 0, 248, 63] w l
+2 64
+[80, 80, 80, 80, 96, 96, 96, 96, 128, 128, 128, 128, 128, 128, 128, 128, 164, 164, 164, 164, 164, 164, 164, 164, 164, 200, 200, 200, 200, 200, 200, 200, 200, 200, 240, 240, 240, 240, 240, 240]
+[240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240, 240]
+64 464 472
+pickle/copy
+(<class 'array.array'>, ('i', [1, 2]), None) (<class 'array.array'>, 'i', 8, b'\x01\x00\x00\x00\x02\x00\x00\x00') <built-in function _array_reconstructor> TypeError: __reduce_ex__ argument should be an integer TypeError: __reduce_ex__() takes exactly 1 positional argument (0 given)
+0 array('i', [1, 2]) array('u', 'hé') array('d', [0.5])
+1 array('i', [1, 2]) array('u', 'hé') array('d', [0.5])
+2 array('i', [1, 2]) array('u', 'hé') array('d', [0.5])
+3 array('i', [1, 2]) array('u', 'hé') array('d', [0.5])
+4 array('i', [1, 2]) array('u', 'hé') array('d', [0.5])
+5 array('i', [1, 2]) array('u', 'hé') array('d', [0.5])
+array('i', [1, 2]) array('i', [1, 2]) False array('i', [1, 2]) array('i', [1, 2]) TypeError: array.__copy__() takes no arguments (1 given)
+Sub('i', [1, 2]) <class '__main__.Sub'> <class 'array.array'> <class 'array.array'> <class 'array.array'> <class 'array.array'> {'attr': 5} {'attr': 5} TypeError: array.array() takes no keyword arguments
+3 AttributeError: 'array.array' object has no attribute '__dict__' AttributeError: 'array.array' object has no attribute 'x'
+Sub('i', [1, 2]) <class '__main__.Sub'> 5 (<class '__main__.Sub'>, ('i', [1, 2]), {'attr': 5})
+Sub('i', [1, 2]) <class '__main__.Sub'> 5
+array.array[int] array.array[int, str]
+array('i', [1]) array('i', [1]) array('h', [-1]) array('d', [1.5])
+array('B', [255]) array('u', 'hé') array('u', 'hé') array('u', 'hé') array('Q', [18446744073709551615]) array('q', [-1])
+array('L', [18446744073709551615]) Sub('q', [5]) <class '__main__.Sub'>
+TypeError: first argument must be a type object, not int TypeError: int is not a subtype of array.array ValueError: second argument must be a valid type code ValueError: third argument must be a valid machine format code. ValueError: third argument must be a valid machine format code. TypeError: fourth argument should be bytes, not str ValueError: string length not a multiple of item size TypeError: _array_reconstructor() argument 2 must be a unicode character, not str TypeError: _array_reconstructor() argument 2 must be a unicode character, not int TypeError: _array_reconstructor expected 4 arguments, got 3
+iterator
+<class 'array.arrayiterator'> arrayiterator array arrayiterator 1 (<built-in function iter>, (array('i', [1, 2, 3]),), 1)
+[] (<built-in function iter>, ((),))
+1
+[2, 3, 4]
+((array('i', [1, 2, 3, 4]),), 0) [1, 2, 3, 4]
+TypeError: cannot create 'array.arrayiterator' instances TypeError: type 'array.arrayiterator' is not an acceptable base type TypeError: an integer is required
+True True True
+['append', 'buffer_info', 'byteswap', 'count', 'extend', 'frombytes', 'fromfile', 'fromlist', 'fromunicode', 'index', 'insert', 'itemsize', 'pop', 'remove', 'reverse', 'tobytes', 'tofile', 'tolist', 'tounicode', 'typecode']
+4 h TypeError: descriptor 'append' for 'array.array' objects doesn't apply to a 'list' object TypeError: descriptor 'typecode' for 'array.array' objects doesn't apply to a 'int' object
+consumers
+b'hello' bytearray(b'hello') b'hello-x' b'abc' bytearray(b'az') False False
+2 2 True 907060870 b'hello' b'68656c6c6f'
+2cf24dba5fb0a30e 4352d88a78aa39750bf70cd6f27bcaa5 b'hello' b'll' b'heLLo'
+True False True hello
+hi 42 2.5 True 42
+b'q|m' b'q' TypeError: %d format: a real number is required, not array.array
+'utf-8' codec can't decode byte 0xff in position 0: bad 'utf-8' codec can't decode byte 0xff in position 0: bad
+array('q', [-5]) [(3,), (4,)] (9,)
+error: pack_into requires a buffer of at least 4 bytes for packing 4 bytes at offset 0 (actual buffer size is 2) 16
+b'own' b'own'
+array('i', [1, 2])
+BufferError: cannot resize an array that is exporting buffers
+array('i', [1, 2, 3])
+BufferError: cannot resize an array that is exporting buffers [1, 2, 3]
+array('i', [1, 2, 3, 4]) [1, 2, 3, 4] TypeError: 'str' object cannot be interpreted as an integer TypeError: expected a memoryview object
+BufferError: cannot resize an array that is exporting buffers
+array('i', [1, 2, 3, 4, 5]) ValueError: operation forbidden on released memoryview object
+argerrors
+TypeError: extend() takes exactly 1 positional argument (0 given)
+TypeError: extend() takes at most 1 argument (2 given)
+TypeError: extend() takes exactly 1 positional argument (0 given)
+TypeError: tofile() takes exactly 1 positional argument (0 given)
+TypeError: fromfile() takes exactly 2 positional arguments (1 given)
+TypeError: __reduce__() takes no arguments
+TypeError: __reduce__() takes no arguments
+TypeError: array.append() takes no keyword arguments
+TypeError: array.index() takes no keyword arguments
+TypeError: array.tolist() takes no keyword arguments
+TypeError: unbound method array.extend() needs an argument
+TypeError: unbound method array.append() needs an argument
+TypeError: array.append() takes exactly one argument (0 given)
+TypeError: array.append() takes exactly one argument (2 given)
+TypeError: array.tolist() takes no arguments (1 given)
+TypeError: index expected at least 1 argument, got 0
+TypeError: insert expected 2 arguments, got 1
+TypeError: pop expected at most 1 argument, got 2
+TypeError: __reduce_ex__() takes exactly 1 positional argument (0 given)
+TypeError: array.__class_getitem__() takes exactly one argument (0 given)
+TypeError: array.count() takes exactly one argument (0 given)
+TypeError: array.fromunicode() takes exactly one argument (0 given)
+TypeError: descriptor 'extend' for 'array.array' objects doesn't apply to a 'list' object
+TypeError: descriptor 'tofile' for 'array.array' objects doesn't apply to a 'int' object
+TypeError: 'str' object cannot be interpreted as an integer
+TypeError: 'str' object cannot be interpreted as an integer
+OverflowError: Python int too large to convert to C ssize_t
+TypeError: slice indices must be integers or have an __index__ method
+TypeError: slice indices must be integers or have an __index__ method
+IndexError: cannot fit 'int' into an index-sized integer
+IndexError: cannot fit 'int' into an index-sized integer
+TypeError: array indices must be integers
+['__add__', '__buffer__', '__class_getitem__', '__contains__', '__copy__', '__deepcopy__', '__delitem__', '__eq__', '__ge__', '__getitem__', '__gt__', '__hash__', '__iadd__', '__imul__', '__iter__', '__le__', '__len__', '__lt__', '__module__', '__mul__', '__ne__', '__new__', '__reduce_ex__', '__release_buffer__', '__repr__', '__rmul__', '__setitem__', '__sizeof__', 'append', 'buffer_info', 'byteswap', 'count', 'extend', 'frombytes', 'fromfile', 'fromlist', 'fromunicode', 'index', 'insert', 'itemsize', 'pop', 'remove', 'reverse', 'tobytes', 'tofile', 'tolist', 'tounicode', 'typecode'] ['__iter__', '__module__', '__next__', '__reduce__', '__setstate__']
+getset_descriptor True None True
+unicode/slices
+True True
+ValueError: character U+ffffffff is not in range [U+0000; U+10ffff] ValueError: character U+ffffffff is not in range [U+0000; U+10ffff] ValueError: character U+ffffffff is not in range [U+0000; U+10ffff] ValueError: chr() arg not in range(0x110000) ValueError: chr() arg not in range(0x110000) 1
+3 True '\ud800' 00d800007800000000f60100 '\ud800x\U0001f600'
+'\ud800x\U0001f600\udc00' TypeError: array item must be unicode character
+slices ok
+45 45

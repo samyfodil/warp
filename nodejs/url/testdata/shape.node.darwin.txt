@@ -1,0 +1,722 @@
+URL length,name,prototype,parse,canParse,createObjectURL,revokeObjectURL
+  length data 1 false false true
+  name data "URL" false false true
+  prototype data object false false false
+  parse data "parse"/1/noproto true true true
+  canParse data "canParse"/1/noproto true true true
+  createObjectURL data "createObjectURL"/1/proto true true true
+  revokeObjectURL data "revokeObjectURL"/1/proto true true true
+URL.prototype constructor,toString,href,origin,protocol,username,password,host,hostname,port,pathname,search,searchParams,hash,toJSON,Symbol(nodejs.util.inspect.custom),Symbol(Symbol.toStringTag)
+  constructor data "URL"/1/proto true false true
+  toString data "toString"/0/noproto true true true
+  href accessor "get href"/0/noproto "set href"/1/noproto true true
+  origin accessor "get origin"/0/noproto - true true
+  protocol accessor "get protocol"/0/noproto "set protocol"/1/noproto true true
+  username accessor "get username"/0/noproto "set username"/1/noproto true true
+  password accessor "get password"/0/noproto "set password"/1/noproto true true
+  host accessor "get host"/0/noproto "set host"/1/noproto true true
+  hostname accessor "get hostname"/0/noproto "set hostname"/1/noproto true true
+  port accessor "get port"/0/noproto "set port"/1/noproto true true
+  pathname accessor "get pathname"/0/noproto "set pathname"/1/noproto true true
+  search accessor "get search"/0/noproto "set search"/1/noproto true true
+  searchParams accessor "get searchParams"/0/noproto - true true
+  hash accessor "get hash"/0/noproto "set hash"/1/noproto true true
+  toJSON data "toJSON"/0/noproto true true true
+  Symbol(nodejs.util.inspect.custom) data "[nodejs.util.inspect.custom]"/2/noproto true false true
+  Symbol(Symbol.toStringTag) data "URL" false false true
+URLSearchParams length,name,prototype
+  length data 0 false false true
+  name data "URLSearchParams" false false true
+  prototype data object false false false
+URLSearchParams.prototype constructor,size,append,delete,get,getAll,has,set,sort,entries,forEach,keys,values,toString,Symbol(nodejs.util.inspect.custom),Symbol(Symbol.toStringTag),Symbol(Symbol.iterator)
+  constructor data "URLSearchParams"/0/proto true false true
+  size accessor "get size"/0/noproto - true true
+  append data "append"/2/noproto true true true
+  delete data "delete"/1/noproto true true true
+  get data "get"/1/noproto true true true
+  getAll data "getAll"/1/noproto true true true
+  has data "has"/1/noproto true true true
+  set data "set"/2/noproto true true true
+  sort data "sort"/0/noproto true true true
+  entries data "entries"/0/noproto true true true
+  forEach data "forEach"/1/noproto true true true
+  keys data "keys"/0/noproto true true true
+  values data "values"/0/noproto true true true
+  toString data "toString"/0/noproto true true true
+  Symbol(nodejs.util.inspect.custom) data "[nodejs.util.inspect.custom]"/2/noproto true false true
+  Symbol(Symbol.toStringTag) data "URLSearchParams" false false true
+  Symbol(Symbol.iterator) data "entries"/0/noproto true false true
+iterator proto next,Symbol(nodejs.util.inspect.custom),Symbol(Symbol.toStringTag)
+  next data "next"/0/noproto true true true
+  Symbol(nodejs.util.inspect.custom) data "[nodejs.util.inspect.custom]"/2/noproto true false true
+  Symbol(Symbol.toStringTag) data "URLSearchParams Iterator" false false true
+true
+true
+true true
+url Url,parse,resolve,resolveObject,format,URL,URLSearchParams,domainToASCII,domainToUnicode,pathToFileURL,fileURLToPath,urlToHttpOptions
+  Url data "Url"/0/proto true true true
+  parse data "urlParse"/3/proto true true true
+  resolve data "urlResolve"/2/proto true true true
+  resolveObject data "urlResolveObject"/2/proto true true true
+  format data "urlFormat"/2/proto true true true
+  URL data "URL"/1/proto true true true
+  URLSearchParams data "URLSearchParams"/0/proto true true true
+  domainToASCII data "domainToASCII"/1/proto true true true
+  domainToUnicode data "domainToUnicode"/1/proto true true true
+  pathToFileURL data "pathToFileURL"/2/proto true true true
+  fileURLToPath data "fileURLToPath"/1/proto true true true
+  urlToHttpOptions data "urlToHttpOptions"/1/proto true true true
+URL() throws TypeError undefined "Class constructor URL cannot be invoked without 'new'"  
+USP() throws TypeError undefined "Class constructor URLSearchParams cannot be invoked without 'new'"  
+new URL() throws TypeError ERR_MISSING_ARGS "The \"url\" argument must be specified"  
+new USP.keys throws TypeError undefined "(intermediate value).keys is not a constructor"  
+new toString throws TypeError undefined "URL.prototype.toString is not a constructor"  
+toString on {} throws TypeError undefined "Receiver must be an instance of class URL"  
+get href on {} throws TypeError undefined "Receiver must be an instance of class URL"  
+get href on proto obj throws TypeError undefined "Receiver must be an instance of class URL"  
+set href on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get origin on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get origin on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get protocol on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get protocol on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set protocol on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get username on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get username on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set username on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get password on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get password on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set password on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get host on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get host on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set host on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get hostname on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get hostname on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set hostname on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get port on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get port on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set port on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get pathname on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get pathname on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set pathname on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get search on {} throws TypeError undefined "Receiver must be an instance of class URL"  
+get search on proto obj throws TypeError undefined "Receiver must be an instance of class URL"  
+set search on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get searchParams on {} throws TypeError undefined "Cannot read private member #searchParams from an object whose class did not declare it"  
+get searchParams on proto obj throws TypeError undefined "Cannot read private member #searchParams from an object whose class did not declare it"  
+get hash on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+get hash on proto obj throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+set hash on {} throws TypeError undefined "Cannot read private member #context from an object whose class did not declare it"  
+toJSON on {} throws TypeError undefined "Receiver must be an instance of class URL"  
+Symbol(nodejs.util.inspect.custom) on {} throws TypeError undefined "Cannot read properties of undefined (reading 'showHidden')"  
+usp get size on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp append on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp append on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp delete on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp delete on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp get on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp get on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp getAll on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp getAll on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp has on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp has on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp set on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp set on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp sort on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp sort on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp entries on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp entries on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp forEach on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp forEach on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp keys on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp keys on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp values on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp values on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp toString on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp toString on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp Symbol(nodejs.util.inspect.custom) on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp Symbol(nodejs.util.inspect.custom) on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp Symbol(Symbol.iterator) on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+usp Symbol(Symbol.iterator) on null throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+iter next on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParamsIterator"  
+iter inspect on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParamsIterator"  
+usp inspect on {} throws TypeError ERR_INVALID_THIS "Value of \"this\" must be of type URLSearchParams"  
+new URL("https://a:b@x.com:8080/p/../q?q=1#h", undefined) [
+  'https://a:b@x.com:8080/q?q=1#h',
+  'https://x.com:8080',
+  'https:',
+  'a',
+  'b',
+  'x.com:8080',
+  'x.com',
+  '8080',
+  '/q',
+  '?q=1',
+  '#h'
+]
+ parse "https://a:b@x.com:8080/q?q=1#h"
+ canParse true
+new URL("/rel", "http://h/a/b") [
+  'http://h/rel',
+  'http://h',
+  'http:',
+  '',
+  '',
+  'h',
+  'h',
+  '',
+  '/rel',
+  '',
+  ''
+]
+ parse "http://h/rel"
+ canParse true
+new URL("nope", undefined) throws TypeError ERR_INVALID_URL "Invalid URL" "nope" 
+ parse null
+ canParse false
+new URL("nope", "also nope") throws TypeError ERR_INVALID_URL "Invalid URL" "nope" "also nope"
+ parse null
+ canParse false
+new URL("http://[::1]:80/", undefined) [
+  'http://[::1]/',
+  'http://[::1]',
+  'http:',
+  '',
+  '',
+  '[::1]',
+  '[::1]',
+  '',
+  '/',
+  '',
+  ''
+]
+ parse "http://[::1]/"
+ canParse true
+new URL("file:///C:/x", undefined) [
+  'file:///C:/x',
+  'null',
+  'file:',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '/C:/x',
+  '',
+  ''
+]
+ parse "file:///C:/x"
+ canParse true
+new URL("blob:https://x.com/uuid", undefined) [
+  'blob:https://x.com/uuid',
+  'https://x.com',
+  'blob:',
+  '',
+  '',
+  '',
+  '',
+  '',
+  'https://x.com/uuid',
+  '',
+  ''
+]
+ parse "blob:https://x.com/uuid"
+ canParse true
+new URL("blob:ftp://x/y", undefined) [
+  'blob:ftp://x/y',
+  'null',
+  'blob:',
+  '',
+  '',
+  '',
+  '',
+  '',
+  'ftp://x/y',
+  '',
+  ''
+]
+ parse "blob:ftp://x/y"
+ canParse true
+new URL("data:text/plain,hi", undefined) [
+  'data:text/plain,hi',
+  'null',
+  'data:',
+  '',
+  '',
+  '',
+  '',
+  '',
+  'text/plain,hi',
+  '',
+  ''
+]
+ parse "data:text/plain,hi"
+ canParse true
+new URL("HTTP://EXAMPLE.com/%7e", undefined) [
+  'http://example.com/%7e',
+  'http://example.com',
+  'http:',
+  '',
+  '',
+  'example.com',
+  'example.com',
+  '',
+  '/%7e',
+  '',
+  ''
+]
+ parse "http://example.com/%7e"
+ canParse true
+new URL("http://ex ample.com", undefined) throws TypeError ERR_INVALID_URL "Invalid URL" "http://ex ample.com" 
+ parse null
+ canParse false
+new URL("http://xn--nxasmq6b.com", undefined) [
+  'http://xn--nxasmq6b.com/',
+  'http://xn--nxasmq6b.com',
+  'http:',
+  '',
+  '',
+  'xn--nxasmq6b.com',
+  'xn--nxasmq6b.com',
+  '',
+  '/',
+  '',
+  ''
+]
+ parse "http://xn--nxasmq6b.com/"
+ canParse true
+new URL("http://é.com/é?é#é", undefined) [
+  'http://xn--9ca.com/%C3%A9?%C3%A9#%C3%A9',
+  'http://xn--9ca.com',
+  'http:',
+  '',
+  '',
+  'xn--9ca.com',
+  'xn--9ca.com',
+  '',
+  '/%C3%A9',
+  '?%C3%A9',
+  '#%C3%A9'
+]
+ parse "http://xn--9ca.com/%C3%A9?%C3%A9#%C3%A9"
+ canParse true
+new URL("ws://x:443/", undefined) [
+  'ws://x:443/', 'ws://x:443',
+  'ws:',         '',
+  '',            'x:443',
+  'x',           '443',
+  '/',           '',
+  ''
+]
+ parse "ws://x:443/"
+ canParse true
+new URL("wss://x:443", undefined) [
+  'wss://x/', 'wss://x',
+  'wss:',     '',
+  '',         'x',
+  'x',        '',
+  '/',        '',
+  ''
+]
+ parse "wss://x/"
+ canParse true
+new URL("ftp://x:21", undefined) [
+  'ftp://x/', 'ftp://x',
+  'ftp:',     '',
+  '',         'x',
+  'x',        '',
+  '/',        '',
+  ''
+]
+ parse "ftp://x/"
+ canParse true
+new URL("http://x:65536", undefined) throws TypeError ERR_INVALID_URL "Invalid URL" "http://x:65536" 
+ parse null
+ canParse false
+new URL("http://x/\ud800", undefined) [
+  'http://x/%EF%BF%BD',
+  'http://x',
+  'http:',
+  '',
+  '',
+  'x',
+  'x',
+  '',
+  '/%EF%BF%BD',
+  '',
+  ''
+]
+ parse "http://x/%EF%BF%BD"
+ canParse true
+new URL("http://obj/", undefined) [
+  'http://obj/', 'http://obj',
+  'http:',       '',
+  '',            'obj',
+  'obj',         '',
+  '/',           '',
+  ''
+]
+ parse "http://obj/"
+ canParse true
+new URL("http://x?", undefined) [
+  'http://x/?',
+  'http://x',
+  'http:',
+  '',
+  '',
+  'x',
+  'x',
+  '',
+  '/',
+  '',
+  ''
+]
+ parse "http://x/?"
+ canParse true
+new URL("http://x#", undefined) [
+  'http://x/#',
+  'http://x',
+  'http:',
+  '',
+  '',
+  'x',
+  'x',
+  '',
+  '/',
+  '',
+  ''
+]
+ parse "http://x/#"
+ canParse true
+new URL("javascript:alert(1)", undefined) [
+  'javascript:alert(1)',
+  'null',
+  'javascript:',
+  '',
+  '',
+  '',
+  '',
+  '',
+  'alert(1)',
+  '',
+  ''
+]
+ parse "javascript:alert(1)"
+ canParse true
+new URL("mailto:a@b", undefined) [ 'mailto:a@b', 'null', 'mailto:', '', '', '', '', '', 'a@b', '', '' ]
+ parse "mailto:a@b"
+ canParse true
+new URL("http://1.2.3/", undefined) [
+  'http://1.2.0.3/',
+  'http://1.2.0.3',
+  'http:',
+  '',
+  '',
+  '1.2.0.3',
+  '1.2.0.3',
+  '',
+  '/',
+  '',
+  ''
+]
+ parse "http://1.2.0.3/"
+ canParse true
+URL.parse() throws TypeError ERR_MISSING_ARGS "The \"url\" argument must be specified"  
+URL.canParse() throws TypeError ERR_MISSING_ARGS "The \"url\" argument must be specified"  
+URL.parse undefined base null
+canParse undefined base false
+canParse with base true
+new URL(sym) throws TypeError undefined "Cannot convert a Symbol value to a string"  
+set protocol="ftp" "ftp://u:p@x.com:8080/p?q=1#h"
+set protocol="https:" "https://u:p@x.com:8080/p?q=1#h"
+set protocol="file" "https://u:p@x.com:8080/p?q=1#h"
+set protocol="bad proto" "https://u:p@x.com:8080/p?q=1#h"
+set protocol="ws" "ws://u:p@x.com:8080/p?q=1#h"
+set username="us er" "https://us%20er:p@x.com:8080/p?q=1#h"
+set username="" "https://:p@x.com:8080/p?q=1#h"
+set username="é" "https://%C3%A9:p@x.com:8080/p?q=1#h"
+set password="pa:ss" "https://u:pa%3Ass@x.com:8080/p?q=1#h"
+set password="" "https://u@x.com:8080/p?q=1#h"
+set host="y.com:99" "https://u:p@y.com:99/p?q=1#h"
+set host="z" "https://u:p@z:8080/p?q=1#h"
+set host="[::2]:1" "https://u:p@[::2]:1/p?q=1#h"
+set host="bad host" "https://u:p@x.com:8080/p?q=1#h"
+set host="" "https://u:p@x.com:8080/p?q=1#h"
+set hostname="q.org" "https://u:p@q.org:8080/p?q=1#h"
+set hostname="a:b" "https://u:p@x.com:8080/p?q=1#h"
+set hostname="" "https://u:p@x.com:8080/p?q=1#h"
+set port="81" "https://u:p@x.com:81/p?q=1#h"
+set port="" "https://u:p@x.com/p?q=1#h"
+set port="abc" "https://u:p@x.com:8080/p?q=1#h"
+set port="99999" "https://u:p@x.com:8080/p?q=1#h"
+set port="443" "https://u:p@x.com/p?q=1#h"
+set port="12abc" "https://u:p@x.com:12/p?q=1#h"
+set pathname="/a b/c" "https://u:p@x.com:8080/a%20b/c?q=1#h"
+set pathname="rel" "https://u:p@x.com:8080/rel?q=1#h"
+set pathname="" "https://u:p@x.com:8080/?q=1#h"
+set pathname="/é" "https://u:p@x.com:8080/%C3%A9?q=1#h"
+set search="?x=1" "https://u:p@x.com:8080/p?x=1#h"
+set search="y=2" "https://u:p@x.com:8080/p?y=2#h"
+set search="" "https://u:p@x.com:8080/p#h"
+set search="?" "https://u:p@x.com:8080/p?#h"
+set search="\ud800" "https://u:p@x.com:8080/p?%EF%BF%BD#h"
+set hash="#f" "https://u:p@x.com:8080/p?q=1#f"
+set hash="g" "https://u:p@x.com:8080/p?q=1#g"
+set hash="" "https://u:p@x.com:8080/p?q=1"
+set hash="#" "https://u:p@x.com:8080/p?q=1#"
+set href bad throws TypeError ERR_INVALID_URL "Invalid URL" "nope" 
+set href good [ 'https://y/?a=b', 'b' ]
+file setters "file://h/x"
+true 2 a=1&b=2
+http://x/?a=1&b=2&c=3+4#h ?a=1&b=2&c=3+4
+http://x/?b=2&c=3+4#h
+9 1 http://x/?z=9#h
+z=9 http://x/?z=9#k
+"http://x/#k" ""
+n m=n
+"http://y/?m=n" http://y/?m=n http://y/?m=n http://y/?m=n
+http://y/?m=o
+usp undefined [ '', [] ]
+usp null [ '', [] ]
+usp '' [ '', [] ]
+usp '?' [ '', [] ]
+usp '?a=1&a=2&b' [ 'a=1&a=2&b=', [ [ 'a', '1' ], [ 'a', '2' ], [ 'b', '' ] ] ]
+usp 'a=1&&b=2&' [ 'a=1&b=2', [ [ 'a', '1' ], [ 'b', '2' ] ] ]
+usp '=x&y=' [ '=x&y=', [ [ '', 'x' ], [ 'y', '' ] ] ]
+usp '%zz=%41%42&+plus+=a+b' [ '%25zz=AB&+plus+=a+b', [ [ '%zz', 'AB' ], [ ' plus ', 'a b' ] ] ]
+usp '%E9=%C3%A9' [ '%EF%BF%BD=%C3%A9', [ [ '�', 'é' ] ] ]
+usp 'a=%' [ 'a=%25', [ [ 'a', '%' ] ] ]
+usp '\ud800=\udc00' [ '%EF%BF%BD=%EF%BF%BD', [ [ '�', '�' ] ] ]
+usp [ [ 'a', '1' ], [ 'b', '2' ] ] [ 'a=1&b=2', [ [ 'a', '1' ], [ 'b', '2' ] ] ]
+usp [ Set(2) { 'x', 'y' } ] [ 'x=y', [ [ 'x', 'y' ] ] ]
+usp { a: 1, b: [ 2, 3 ], [Symbol(s)]: 1 } throws TypeError undefined "Cannot convert a Symbol value to a string"  
+usp URLSearchParams { 'k' => 'v' } [ 'k=v', [ [ 'k', 'v' ] ] ]
+usp Map(1) { 'm' => 'n' } [ 'm=n', [ [ 'm', 'n' ] ] ]
+usp 123 [ '123=', [ [ '123', '' ] ] ]
+usp true [ 'true=', [ [ 'true', '' ] ] ]
+usp { '\ud800': '1', '�': '2' } [ '%EF%BF%BD=2', [ [ '�', '2' ] ] ]
+usp [Function: f] [ '', [] ]
+usp bad tuple throws TypeError ERR_INVALID_TUPLE "Each query pair must be an iterable [name, value] tuple"  
+usp bad tuple 3 throws TypeError ERR_INVALID_TUPLE "Each query pair must be an iterable [name, value] tuple"  
+usp null tuple throws TypeError ERR_INVALID_TUPLE "Each query pair must be an iterable [name, value] tuple"  
+usp num tuple throws TypeError ERR_INVALID_TUPLE "Each query pair must be an iterable [name, value] tuple"  
+usp iter 3 throws TypeError ERR_INVALID_TUPLE "Each query pair must be an iterable [name, value] tuple"  
+usp bad iterator throws TypeError ERR_ARG_NOT_ITERABLE "Query pairs must be iterable"  
+usp throwing toString throws Error undefined "boom"  
+usp non-enumerable "x=1"
+usp proxy "a=1"
+usp getter record "a=g"
+get [ '1', null, [ '1', '3' ], [], true, true, false, false ]
+get() throws TypeError ERR_MISSING_ARGS "The \"name\" argument must be specified"  
+getAll() throws TypeError ERR_MISSING_ARGS "The \"name\" argument must be specified"  
+has() throws TypeError ERR_MISSING_ARGS "The \"name\" argument must be specified"  
+delete() throws TypeError ERR_MISSING_ARGS "The \"name\" argument must be specified"  
+append(1) throws TypeError ERR_MISSING_ARGS "The \"name\" and \"value\" arguments must be specified"  
+set(1) throws TypeError ERR_MISSING_ARGS "The \"name\" and \"value\" arguments must be specified"  
+has undefined value true
+delete value "b=2&a=3&c=4"
+delete undefined value "b=2&c=4"
+set "a=x&b=2&c=4&new=y"
+append "a+b=c%26d%3De&%C3%A9=%F0%9F%98%80&*-._=%7E%21%27%28%29"
+foreach bad throws TypeError ERR_INVALID_ARG_TYPE "The \"callback\" argument must be of type function. Received type number (1)"  
+foreach [
+  'a',  '1',  true, 1,   'b',
+  '2',  true, 1,    'a', '3',
+  true, 1,    'c',  '4', true,
+  1
+]
+foreach mutate [ 'a', 'b', 'c' ]
+keys/values/entries [
+  [ 'a', 'b', 'a', 'c' ],
+  [ '1', '2', '3', '4' ],
+  [ [ 'a', '1' ], [ 'b', '2' ], [ 'a', '3' ], [ 'c', '4' ] ],
+  [ [ 'a', '1' ], [ 'b', '2' ], [ 'a', '3' ], [ 'c', '4' ] ]
+]
+iter mutate [ 'a', 'c' ]
+iter result [
+  { value: [ 'a', '1' ], done: false },
+  { value: undefined, done: true },
+  { value: undefined, done: true }
+]
+size 3
+sort small 41,61,61,62,7a,1f600,ffff 7,2,5,6,1,3,4
+sort big 97.55357:26 97.55357:52 97.55357:104 97.65535:0 97.65535:78 98.55357:41 98.55357:67 98.55357:119 98.65535:15 98.65535:93 99.55357:4 99.55357:56 99.55357:82 99.65535:30 99.65535:108 100.55357:19 100.55357:71 100.55357:97 100.65535:45 100.65535:123 101.55357:8 101.55357:34 101.55357:86 101.55357:112 101.65535:60 102.55357:23 102.55357:49 102.55357:101 102.55357:127 102.65535:75 103.55357:38 103.55357:64 103.55357:116 103.65535:12 103.65535:90 104.55357:1 104.55357:53 104.55357:79 104.65535:27 104.65535:105 105.55357:16 105.55357:68 105.55357:94 105.65535:42 105.65535:120 106.55357:5 106.55357:31 106.55357:83 106.55357:109 106.65535:57 107.55357:20 107.55357:46 107.55357:98 107.55357:124 107.65535:72 108.55357:35 108.55357:61 108.55357:113 108.65535:9 108.65535:87 109.55357:50 109.55357:76 109.55357:128 109.65535:24 109.65535:102 110.55357:13 110.55357:65 110.55357:91 110.65535:39 110.65535:117 111.55357:2 111.55357:28 111.55357:80 111.55357:106 111.65535:54 112.55357:17 112.55357:43 112.55357:95 112.55357:121 112.65535:69 113.55357:32 113.55357:58 113.55357:110 113.65535:6 113.65535:84 114.55357:47 114.55357:73 114.55357:125 114.65535:21 114.65535:99 115.55357:10 115.55357:62 115.55357:88 115.65535:36 115.65535:114 116.55357:25 116.55357:77 116.55357:103 116.65535:51 116.65535:129 117.55357:14 117.55357:40 117.55357:92 117.55357:118 117.65535:66 118.55357:29 118.55357:55 118.55357:107 118.65535:3 118.65535:81 119.55357:44 119.55357:70 119.55357:122 119.65535:18 119.65535:96 120.55357:7 120.55357:59 120.55357:85 120.65535:33 120.65535:111 121.55357:22 121.55357:74 121.55357:100 121.65535:48 121.65535:126 122.55357:11 122.55357:37 122.55357:89 122.55357:115 122.65535:63
+URL {
+  href: 'https://a:b@x.com:8080/p?q=1&r=2#h',
+  origin: 'https://x.com:8080',
+  protocol: 'https:',
+  username: 'a',
+  password: 'b',
+  host: 'x.com:8080',
+  hostname: 'x.com',
+  port: '8080',
+  pathname: '/p',
+  search: '?q=1&r=2',
+  searchParams: URLSearchParams { 'q' => '1', 'r' => '2' },
+  hash: '#h'
+}
+URL {
+  href: 'https://a:b@x.com:8080/p?q=1&r=2#h',
+  origin: 'https://x.com:8080',
+  protocol: 'https:',
+  username: 'a',
+  password: 'b',
+  host: 'x.com:8080',
+  hostname: 'x.com',
+  port: '8080',
+  pathname: '/p',
+  search: '?q=1&r=2',
+  searchParams: URLSearchParams { 'q' => '1', 'r' => '2' },
+  hash: '#h',
+  [Symbol(context)]: URLContext {
+    href: 'https://a:b@x.com:8080/p?q=1&r=2#h',
+    protocol_end: 6,
+    username_end: 9,
+    host_start: 11,
+    host_end: 17,
+    pathname_start: 22,
+    search_start: 24,
+    hash_start: 32,
+    port: 8080,
+    scheme_type: 2,
+    [hasPort]: [Getter],
+    [hasSearch]: [Getter],
+    [hasHash]: [Getter]
+  }
+}
+URL {}
+{ u: URL {} }
+URLSearchParams { 'q' => '1', 'r' => '2' }
+URLSearchParams {}
+URLSearchParams {
+  'a' => 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+  'b' => '2' }
+{ sp: [Object] }
+URLSearchParams Iterator { 'q', 'r' } URLSearchParams Iterator { '1', '2' } URLSearchParams Iterator { [ 'q', '1' ], [ 'r', '2' ] }
+URLSearchParams Iterator { [ 'r', '2' ] }
+URLSearchParams Iterator {
+  [
+  'a',
+  'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'
+],
+  [ 'b', '2' ] }
+{ it: [Object] }
+URLSearchParams { [32m'q'[39m => [32m'1'[39m, [32m'r'[39m => [32m'2'[39m }
+MyURL {
+  href: 'http://m/',
+  origin: 'http://m',
+  protocol: 'http:',
+  username: '',
+  password: '',
+  host: 'm',
+  hostname: 'm',
+  port: '',
+  pathname: '/',
+  search: '',
+  searchParams: URLSearchParams {},
+  hash: ''
+} true http://m/ ["extra"]
+MyParams { 'a' => 'b' }
+[object URL] [object URLSearchParams] [object URLSearchParams Iterator]
+[] {"u":"https://a:b@x.com:8080/p?q=1&r=2#h"}
+clone URL throws DataCloneError 25 "Cannot clone object of unsupported type."  
+clone USP throws DataCloneError 25 "Cannot clone object of unsupported type."  
+true
+true 5 text/plain
+undefined
+createObjectURL bad throws TypeError ERR_INVALID_ARG_TYPE "The \"obj\" argument must be an instance of Blob. Received type string ('x')"  
+revokeObjectURL() throws TypeError ERR_MISSING_ARGS "The \"url\" argument must be specified"  
+revokeObjectURL junk undefined
+fileURLToPath file:///a/b%20c "/a/b c"
+fileURLToPath URL file:///a/b%20c "/a/b c"
+fileURLToPath win file:///a/b%20c throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must be absolute"  
+fileURLToPath file:///a%2fb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded / characters"  
+fileURLToPath URL file:///a%2fb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded / characters"  
+fileURLToPath win file:///a%2fb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded \\ or / characters"  
+fileURLToPath file:///a%2Fb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded / characters"  
+fileURLToPath URL file:///a%2Fb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded / characters"  
+fileURLToPath win file:///a%2Fb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded \\ or / characters"  
+fileURLToPath file://host/a throws TypeError ERR_INVALID_FILE_URL_HOST "File URL host must be \"localhost\" or empty on darwin"  
+fileURLToPath URL file://host/a throws TypeError ERR_INVALID_FILE_URL_HOST "File URL host must be \"localhost\" or empty on darwin"  
+fileURLToPath win file://host/a "\\\\host\\a"
+fileURLToPath http://x/a throws TypeError ERR_INVALID_URL_SCHEME "The URL must be of scheme file"  
+fileURLToPath URL http://x/a throws TypeError ERR_INVALID_URL_SCHEME "The URL must be of scheme file"  
+fileURLToPath win http://x/a throws TypeError ERR_INVALID_URL_SCHEME "The URL must be of scheme file"  
+fileURLToPath file:///%E9 throws URIError undefined "URI malformed"  
+fileURLToPath URL file:///%E9 throws URIError undefined "URI malformed"  
+fileURLToPath win file:///%E9 throws URIError undefined "URI malformed"  
+fileURLToPath file:///C:/x "/C:/x"
+fileURLToPath URL file:///C:/x "/C:/x"
+fileURLToPath win file:///C:/x "C:\\x"
+fileURLToPath file:///a%5cb "/a\\b"
+fileURLToPath URL file:///a%5cb "/a\\b"
+fileURLToPath win file:///a%5cb throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must not include encoded \\ or / characters"  
+fileURLToPath 1 throws TypeError ERR_INVALID_ARG_TYPE "The \"path\" argument must be of type string or an instance of URL. Received type number (1)"  
+fileURLToPath urlish "/x y"
+fileURLToPath legacy throws TypeError ERR_INVALID_ARG_TYPE "The \"path\" argument must be of type string or an instance of URL. Received an instance of Url"  
+fileURLToPath unc "\\\\srv\\share\\x"
+fileURLToPath xn "\\\\βόλοσ\\x"
+fileURLToPath rel win throws TypeError ERR_INVALID_FILE_URL_PATH "File URL path must be absolute"  
+pathToFileURL "/a/b" "file:///a/b"
+pathToFileURL "/a/b/" "file:///a/b/"
+pathToFileURL "rel/x" "file://<cwd>/rel/x"
+pathToFileURL "/a b#c?d%e\n\t\r\\" "file:///a%20b%23c%3Fd%25e%0A%09%0D%5C"
+pathToFileURL "/é" "file:///%C3%A9"
+pathToFileURL "/a/../b" "file:///b"
+pathToFileURL "" "file://<cwd>"
+pathToFileURL win "C:\\a\\b" "file:///C:/a/b"
+pathToFileURL win "C:\\a\\b\\" "file:///C:/a/b/"
+pathToFileURL win "C:/a/b" "file:///C:/a/b"
+pathToFileURL win "\\\\srv\\share\\x" "file://srv/share/x"
+pathToFileURL win "\\\\?\\UNC\\srv\\share\\x" "file://srv/share/x"
+pathToFileURL win "\\\\srv" throws TypeError ERR_INVALID_ARG_VALUE "The argument 'path' Missing UNC resource path. Received '\\\\\\\\srv'"  
+pathToFileURL win "\\\\\\x" throws TypeError ERR_INVALID_ARG_VALUE "The argument 'path' Empty UNC servername. Received '\\\\\\\\\\\\x'"  
+pathToFileURL win "c:\\a b%#" "file:///c:/a%20b%25%23"
+pathToFileURL 1 throws TypeError ERR_INVALID_ARG_TYPE "The \"path\" argument must be of type string. Received type number (1)"  
+urlToHttpOptions [Object: null prototype] {
+  protocol: 'http:',
+  hostname: '::1',
+  hash: '#h',
+  search: '?q',
+  pathname: '/p',
+  path: '/p?q',
+  href: 'http://us%20er:p%40ss@[::1]:81/p?q#h',
+  port: 81,
+  auth: 'us er:p@ss'
+}
+urlToHttpOptions plain [Object: null prototype] {
+  protocol: 'https:',
+  hostname: 'x',
+  hash: '',
+  search: '',
+  pathname: '/',
+  path: '/',
+  href: 'https://x/'
+}
+urlToHttpOptions obj [Object: null prototype] {
+  custom: 1,
+  protocol: 'https:',
+  hostname: 'x',
+  hash: '',
+  search: '',
+  pathname: '/',
+  path: '/',
+  href: 'https://x/'
+}
+domainToASCII "xn--nxasmq6b.com" "xn--nxasmq6b.com"
+domainToUnicode "xn--nxasmq6b.com" "βόλοσ.com"
+domainToASCII "ñ.com" "xn--ida.com"
+domainToUnicode "ñ.com" "ñ.com"
+domainToASCII "EXAMPLE.com" "example.com"
+domainToUnicode "EXAMPLE.com" "example.com"
+domainToASCII "a b" ""
+domainToUnicode "a b" ""
+domainToASCII "" ""
+domainToUnicode "" ""
+domainToASCII "[::1]" "[::1]"
+domainToUnicode "[::1]" "[::1]"
+domainToASCII "xn--" ""
+domainToUnicode "xn--" ""
+domainToASCII "\ud800.com" ""
+domainToUnicode "\ud800.com" ""
+domainToASCII() throws TypeError ERR_MISSING_ARGS "The \"domain\" argument must be specified"  
+domainToUnicode() throws TypeError ERR_MISSING_ARGS "The \"domain\" argument must be specified"  

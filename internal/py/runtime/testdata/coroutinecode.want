@@ -1,0 +1,12 @@
+g 256 f False code
+replace() argument 'co_name' must be str, not int
+'str' object cannot be interpreted as an integer
+replace() argument 'co_varnames' must be tuple, not list
+'nope' is an invalid keyword argument for replace()
+replace() takes no positional arguments
+tick
+result value
+True
+False 256
+object generator can't be used in 'await' expression
+45

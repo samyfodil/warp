@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GO_VERSION: "1.27.x"
+
+defaults:
+  run:
+    shell: bash
+
+# Every OS/arch pair warp JITs on runs the suites natively: the backends, the W^X code mapping
+# (mmap or VirtualAlloc) and the OS layer under nodejs/ and Python's os module are only
+# cross-compiled anywhere else.
+jobs:
+  check:
+    name: gofmt, go vet, cross-compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+      - name: gofmt (internal/regexp2 is kept as upstream ships it)
+        run: |
+          bad=$(git ls-files -z '*.go' ':!internal/regexp2' | xargs -0 gofmt -l)
+          [ -z "$bad" ] || { echo "$bad"; exit 1; }
+      - name: go vet, every module on every JIT target
+        run: |
+          set -e
+          for m in . nodejs cmd/warp cmd/warpbench; do
+            for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+              echo "== $m $t"
+              (cd $m && GOOS=${t%/*} GOARCH=${t#*/} go vet ./...)
+            done
+          done
+      - name: bytecode-only targets build
+        working-directory: cmd/warp
+        run: |
+          set -e
+          for t in linux/riscv64 linux/ppc64le linux/loong64 android/arm64; do
+            echo "== $t"
+            CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null .
+          done
+
+  test:
+    name: test ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,    name: linux-amd64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+          - { os: macos-15,         name: darwin-arm64 }
+          - { os: macos-15-intel,   name: darwin-amd64 }
+          - { os: windows-latest,   name: windows-amd64 }
+          - { os: windows-11-arm,   name: windows-arm64 }
+    steps:
+      # Golden files are compared byte for byte.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+      - name: engine packages
+        run: go test -count=1 -timeout 60m $(go list ./... | grep -v -e '/internal/js/runtime$' -e '/internal/py/runtime$')
+      - name: JavaScript runtime
+        run: go test -count=1 -timeout 150m ./internal/js/runtime/
+      - name: Node.js layer
+        working-directory: nodejs
+        run: go test -count=1 -timeout 60m ./...
+      - name: warp command
+        working-directory: cmd/warp
+        run: go test -count=1 -timeout 60m ./...
+
+  # TestPrograms runs every testdata program in every mode against CPython's output; it is
+  # split by program name to fit a runner's time limit.
+  python:
+    name: python ${{ matrix.platform.name }} (${{ matrix.shard.name }})
+    runs-on: ${{ matrix.platform.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { os: ubuntu-latest,    name: linux-amd64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+          - { os: macos-15,         name: darwin-arm64 }
+          - { os: macos-15-intel,   name: darwin-amd64 }
+          - { os: windows-latest,   name: windows-amd64 }
+          - { os: windows-11-arm,   name: windows-arm64 }
+        shard:
+          - { name: "programs a-n", flag: "-run" }
+          - { name: "the rest",     flag: "-skip" }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+      - run: go test -count=1 -timeout 270m ${{ matrix.shard.flag }} '^TestPrograms$/^[a-n]' ./internal/py/runtime/
+
+  # Each JavaScript core builtin's machine code and Go body against its host function, on the
+  # same arguments (docs/80).
+  oracle:
+    name: core oracle ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,    name: linux-amd64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+      - run: go test -count=1 -timeout 150m -tags coreoracle -run TestJSCoreOracle ./internal/js/runtime/

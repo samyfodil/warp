@@ -1,0 +1,14 @@
+a=1&a=2&b=x%20y&c=%C3%BC%26%3D {"a":["1","2"],"b":"x y","c":"ü&=","d":""}
+a%20b%2Bc a b+c x:1 {"x":"1","y":"2"}
+number number number true
+maana-pta mañana xn--maana-pta.com mañana.com
+AssertionError ERR_ASSERTION strictEqual Expected values to be strictly equal:
+AssertionError ERR_ASSERTION deepStrictEqual Expected values to be strictly deep-equal:
+AssertionError ERR_ASSERTION == custom
+AssertionError ERR_ASSERTION throws The error is expected to be an instance of "RangeError". Received "TypeError"
+AssertionError ERR_ASSERTION notDeepEqual Expected "actual" not to be loosely deep-equal to:
+AssertionError ERR_ASSERTION strictEqual Expected values to be strictly equal:
+AssertionError ERR_ASSERTION match The input did not match the regular expression /x/. Input:
+no throw
+equal false function AssertionError
+rejects ok

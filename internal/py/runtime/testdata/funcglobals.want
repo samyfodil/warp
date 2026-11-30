@@ -1,0 +1,28 @@
+718
+False 3 1 3 1
+True True
+fgmod fgmod True
+False True
+False
+101 101 custom bump
+1 renamed
+5
+42
+name 'len' is not defined
+2 False
+['__main__', 'h']
+'module' object has no attribute 'nope'
+fd() missing 1 required positional argument: 'x'
+7
+TypeError __name__ must be set to a string object
+TypeError __code__ must be set to a code object
+TypeError cannot delete __dict__
+AttributeError readonly attribute
+AttributeError readonly attribute
+None None None {}
+g Q.g {} <function Q.g
+70 30 g True
+g() requires a code object with 0 free vars, not 1
+1 kk True
+True True
+fgmod  math True

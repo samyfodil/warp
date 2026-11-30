@@ -1,0 +1,12 @@
+(slice(1, 2, None), 3)
+(slice(None, None, 2), Ellipsis, slice(1, None, None))
+(slice(None, None, None), slice(None, None, None))
+(slice(1, 2, 3),)
+(slice((1, 2), (3, 4), None), 5)
+set (slice(1, 2, None), 3) v
+del (slice(None, None, None), 0)
+(slice(4, 6, None), slice(-1, None, None))
+((slice(1, 2, None), 3), slice(4, None, None))
+True -2178470213028018262
+-3550055125485641917 5740354900026072187 9181102132670838864 4032618106351268893 -2340833382717974474 -8295105149894459994
+45

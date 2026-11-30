@@ -1,0 +1,8 @@
+45
+1
+5 5
+False ['get x', 'set y', 'get y', 'del y']
+abab default False
+frozen
+42
+done

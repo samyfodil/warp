@@ -1,0 +1,23 @@
+16 2 1 8 4
+11
+11
+[bytearray(b'hel'), bytearray(b'lo world\x00\x00')]
+5
+[bytearray(b'wor'), bytearray(b'ld world\x00\x00')]
+11
+1
+b'hello world!'
+True
+False False True True
+BlockingIOError [Errno 11] Resource temporarily unavailable
+BlockingIOError [Errno 11] Resource temporarily unavailable
+True True True
+False False
+b'ab' b'cd'
+0
+0
+OSError [Errno 22] Invalid argument
+TypeError posix.pipe2() takes exactly one argument (0 given)
+TypeError posix.pipe2() takes no keyword arguments
+TypeError 'str' object cannot be interpreted as an integer
+45

@@ -1,0 +1,22 @@
+// Making Buffers: Buffer.from, alloc, allocUnsafe(Slow), concat, copyBytesFrom, of, and their checks.
+const { format } = require('util');
+const log = (...a) => print(format(...a));
+const t = (f) => { try { const v = f(); return Buffer.isBuffer(v) ? `<${v.length}:${v.toString('hex')}>` : v; } catch (e) { return `${e.name} ${e.code} ${e.message}`; } };
+log(t(() => Buffer.from('héllo')), t(() => Buffer.from('68656c6c6f', 'hex')), t(() => Buffer.from('aGVsbG8=', 'base64')), t(() => Buffer.from('aGVsbG8', 'base64url')));
+log(t(() => Buffer.from('héllo', 'latin1')), t(() => Buffer.from('héllo', 'ascii')), t(() => Buffer.from('hé', 'ucs2')), t(() => Buffer.from('hé', 'utf16le')), t(() => Buffer.from('x', 'nope')));
+log(t(() => Buffer.from([1, 2, 256, -1, 3.7, '4', 'x', null])), t(() => Buffer.from({ length: 3, 0: 1, 1: 2 })), t(() => Buffer.from({ type: 'Buffer', data: [5, 6] })));
+const ab = new ArrayBuffer(8); new Uint8Array(ab).set([1, 2, 3, 4, 5, 6, 7, 8]);
+log(t(() => Buffer.from(ab)), t(() => Buffer.from(ab, 2)), t(() => Buffer.from(ab, 2, 3)), t(() => Buffer.from(ab, 9)), t(() => Buffer.from(ab, 2, 10)), t(() => Buffer.from(ab, -1)));
+const shared = Buffer.from(ab, 1, 2); new Uint8Array(ab)[1] = 99; log(t(() => shared));
+log(t(() => Buffer.from(new Uint16Array([1, 256]))), t(() => Buffer.from(Buffer.from('ab'))), t(() => Buffer.from(new String('str'))), t(() => Buffer.from({ valueOf() { return 'vo'; } })));
+log(t(() => Buffer.from({ [Symbol.toPrimitive]() { return 'tp'; } })), t(() => Buffer.from(5)), t(() => Buffer.from()), t(() => Buffer.from(null)), t(() => Buffer.from(Symbol('s'))), t(() => Buffer.from(() => {})));
+log(t(() => Buffer.alloc(4)), t(() => Buffer.alloc(4, 1)), t(() => Buffer.alloc(5, 'ab')), t(() => Buffer.alloc(4, 'YQ==', 'base64')), t(() => Buffer.alloc(3, Buffer.from([9, 8]))), t(() => Buffer.alloc(2, '')), t(() => Buffer.alloc(2, 'zz', 'hex')));
+log(t(() => Buffer.alloc(-1)), t(() => Buffer.alloc('1')), t(() => Buffer.alloc(NaN)), t(() => Buffer.alloc(2 ** 53)), t(() => Buffer.alloc(1.5)), t(() => Buffer.alloc(0)));
+log(t(() => Buffer.allocUnsafe(3).length), t(() => Buffer.allocUnsafeSlow(3).length), t(() => Buffer.allocUnsafe(-1)), t(() => Buffer.allocUnsafeSlow('x')));
+log(t(() => Buffer.concat([Buffer.from('a'), new Uint8Array([98]), Buffer.from('c')])), t(() => Buffer.concat([Buffer.from('abc')], 2)), t(() => Buffer.concat([Buffer.from('ab')], 4)), t(() => Buffer.concat([])), t(() => Buffer.concat([1])), t(() => Buffer.concat('x')), t(() => Buffer.concat([Buffer.from('a')], -1)));
+log(t(() => Buffer.copyBytesFrom(new Uint16Array([1, 2, 3]), 1, 1)), t(() => Buffer.copyBytesFrom(new Uint8Array([1, 2, 3]))), t(() => Buffer.copyBytesFrom([1])), t(() => Buffer.copyBytesFrom(new Uint8Array(2), -1)));
+log(t(() => Buffer.of(1, 2, 300)), Buffer.poolSize, t(() => Buffer.isEncoding('UTF-8')), t(() => Buffer.isEncoding('')), t(() => Buffer.isEncoding(1)), t(() => Buffer.isEncoding('binary')));
+log(t(() => Buffer.isBuffer(Buffer.alloc(1))), t(() => Buffer.isBuffer(new Uint8Array(1))), t(() => Buffer.byteLength('héllo')), t(() => Buffer.byteLength('aGVsbG8=', 'base64')), t(() => Buffer.byteLength('abc', 'hex')), t(() => Buffer.byteLength(new ArrayBuffer(3))), t(() => Buffer.byteLength(new Uint16Array(2))), t(() => Buffer.byteLength(5)));
+log(t(() => Buffer.compare(Buffer.from('a'), Buffer.from('b'))), t(() => Buffer.compare(Buffer.from('b'), new Uint8Array([97]))), t(() => Buffer.compare('a', Buffer.from('a'))), t(() => Buffer.compare(Buffer.from('a'), 1)));
+log(Object.getPrototypeOf(Buffer.prototype) === Uint8Array.prototype, Object.getPrototypeOf(Buffer) === Uint8Array, Buffer.name, Buffer.length, typeof Buffer.prototype.constructor);
+log(t(() => new Buffer(2)), t(() => Buffer(2)), t(() => new Buffer('ab')));

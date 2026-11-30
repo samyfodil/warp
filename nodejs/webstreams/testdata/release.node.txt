@@ -1,0 +1,11 @@
+after release TypeError ERR_INVALID_STATE Invalid state: Reader released
+closed stream TypeError ERR_INVALID_STATE Invalid state: Reader released
+reaction TypeError ERR_INVALID_STATE Invalid state: Reader released
+true
+errored stream TypeError ERR_INVALID_STATE Invalid state: Reader released
+pending read TypeError ERR_INVALID_STATE Invalid state: Releasing reader
+after pending TypeError ERR_INVALID_STATE Invalid state: Reader released
+byob TypeError ERR_INVALID_STATE Invalid state: Reader released
+1
+1
+true

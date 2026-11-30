@@ -1,0 +1,44 @@
+utf-8 104,195,169,226,130,172,240,159,152,128 0 239,191,189,120
+{"read":2,"written":4} 97,226,130,172,0
+ERR_INVALID_ARG_TYPE The "dest" argument must be an instance of Uint8Array. Received an instance of Array
+utf-8 false false hi 
+2
+"" "€" ""
+"�" "�A"
+TypeError ERR_ENCODING_INVALID_ENCODED_DATA The encoded data was not valid for encoding utf-8
+RangeError ERR_ENCODING_NOT_SUPPORTED The "bogus" encoding is not supported
+RangeError ERR_ENCODING_NOT_SUPPORTED The "replacement" encoding is not supported
+ERR_INVALID_ARG_TYPE The "list" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.
+ UTF8  utf-8
+latin1 windows-1252
+utf-16 utf-16le
+UTF-16BE utf-16be
+windows-1252 windows-1252
+shift_jis shift_jis
+gbk gbk
+big5 big5
+euc-kr euc-kr
+iso-8859-2 iso-8859-2
+x-user-defined ERR The "x-user-defined" encoding is not supported
+koi8-r koi8-r
+h😀 2
+Aé あ 159
+hi hi
+{ encoding: 'utf-8' }
+TextDecoder { encoding: 'utf-8', fatal: false, ignoreBOM: false }
+97 | 240 159 152 128 98
+["€A"] utf-8 false false
+TextEncoderStream {
+  encoding: 'utf-8',
+  readable: ReadableStream { locked: false, state: 'closed', supportsBYOB: false },
+  writable: WritableStream { locked: true, state: 'closed' }
+}
+TextDecoderStream {
+  encoding: 'utf-16le',
+  fatal: true,
+  ignoreBOM: false,
+  readable: ReadableStream { locked: false, state: 'readable', supportsBYOB: false },
+  writable: WritableStream { locked: false, state: 'writable' }
+}
+constructor,decode,encoding,fatal,ignoreBOM constructor,encode,encodeInto,encoding
+true true

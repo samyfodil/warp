@@ -1,0 +1,66 @@
+""
+"a"
+"q\"uote"
+"back\\slash"
+"new\nline"
+"tab\t"
+"\r\n"
+"\b\f\u000b\u0000"
+"\u001fÿ"
+"  "
+"é日本語"
+"😀"
+"\ud800"
+"\udc00"
+"a\ud83d"
+"\ude00b"
+"😀"
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+"</script>"
+"'\"`"
+"­​﻿"
+"\\u0041"
+""
+truetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetruetrue
+549
+23
+{
+  "a": [
+    "",
+    "a",
+    "q\"uote",
+    "back\\slash",
+    "new\nline"
+  ],
+  "b": {
+    "c": " "
+  }
+}
+{"a":1,"c":{"a":3}}
+{"a":"X","b":5}
+[
+--1,
+--"é"
+]
+"to\"json"
+{"a":"key:a"}
+"1970-01-01T00:00:00.000Z"
+
+[null,null,null,null,0,1e+21,true]
+TypeError
+TypeError:Converting circular structure to JSON
+"𐀀x"
+{"\ud800":"\udc00"}
+["􏿿","💩"]
+true
+1
+0
+
+	"\/
+376670
+[{"id":0,"name":"n0é","tags":["a","b\"0"],"nested":{"x":0,"s":""}},{"id":1,"name":"n1é","tags":["a","b\"1"],"nested":{"x
+true
+true
+70014
+xxxx\u0001"}

@@ -1,0 +1,22 @@
+(1176, [14], (None, None, None))
+30
+Traceback (most recent call last):
+  File "F", line 58, in tb_text
+    deep(4)
+  File "F", line 14, in deep
+    raise ValueError("deep %d" % i)
+ValueError: deep 4
+[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, "caught 'k'", 23] ['fin 18', 'fin 19', 'fin 20'] 21
+39
+['caught 0', 'del t0', 'end 0', 'del t1', 'end 1', 'del t2', 'end 2', 'caught 3', 'del t3', 'end 3', 'del t4', 'end 4', 'del t5', 'end 5', 'caught 6', 'del t6', 'end 6', 'del t7', 'end 7', 'del t8', 'end 8']
+(889, [('exception', 'IndexError', 125)])
+220
+270
+True
+90
+2650
+843
+TypeError 'coroutine' object is not iterable
+TypeError 'coroutine' object is not iterable
+TypeError 'coroutine' object is not iterable
+None

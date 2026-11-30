@@ -1,0 +1,11 @@
+true b i 0
+y
+TypeError Cannot assign to read only property 'lastIndex' of object '[object RegExp]' c
+TypeError Method RegExp.prototype.compile called on incompatible receiver #<Object>
+SyntaxError
+SyntaxError Invalid flags supplied to RegExp constructor 'gg'
+/(?:)/ /(?:)/g /null/ /z/m
+/s/y
+TypeError Cannot supply flags when constructing one RegExp from another
+/q/g /w/ 2 compile
+true ["yb","b"] [k]

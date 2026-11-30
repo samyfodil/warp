@@ -1,0 +1,49 @@
+data 1 2 x
+builtin Mapfunction
+shadowed shadowfunction
+unshadowed Mapfunction
+to getter getter:true
+to data data again
+deleted ReferenceError,ReferenceError,ReferenceError
+method fnundefined
+proto protoSet WeakMap
+proto append protoSet protoWeakMap
+proto delete Set protoWeakMap
+setPrototypeOf newProto WeakMap
+object proto Symbol
+object proto append undefined
+object proto delete Symbol
+self true true
+self changed false
+other 7
+other is sandbox true false
+absent none
+defined later later
+before let sandbox
+after let lexical lexical
+global function
+global deleted undefined
+global accessor string acc acc
+var string acc
+many 74
+many after deletes 74
+many after write 144
+many after appends 144
+script 100 200 300
+compileFunction pcfunction changedfunction ReferenceError
+sandbox getter false 300
+null proto nullprotofunction
+frozen nullprotofunction
+write 100 200 200
+proxy sandbox proxied true
+class instance owngetter:truemethod
+class instance changed own2getter:truereplaced
+sandbox on its prototype true
+sandbox on its prototype changed false
+appends 4 6
+non-configurable ro ro TypeError
+read-only store 100:1 1 TypeError
+read-only store, deleted undefined 
+get trap 1 [get a] true [get g] undefined [get Array] undefined [get nope]
+get trap on the chain 2 [get b] undefined [get Map] undefined [get nope]
+has trap only 1 [] function [] ReferenceError []

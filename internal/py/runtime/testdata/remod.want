@@ -1,0 +1,17 @@
+544
+<re.Match object; span=(0, 5), match='ab 12'> ab 12 ('ab', '12') ('ab', '12') {'w': 'ab'} (3, 5) 0 2 None ab 12 re.compile('(?P<w>\\w+) (\\d+)') ab 12 cd 0 8
+re.compile('a+', re.IGNORECASE) re.compile('x', re.IGNORECASE|re.MULTILINE) 32 {'b': 2} 2
+['1', '2'] [('a', '1'), ('b', '2')] [] ['', '', '']
+1a 2b b[a]b ('bba', 2) -a-b- -a-b--d-
+['a', 'b', 'c'] ['a', ',', 'b'] ['', 'a', '', 'b', 'c', ''] ['a', 'b,c'] ['', 'a', ' ', 'b', '']
+[(1, 3), (4, 7)] <re.Match object; span=(0, 3), match='123'> <re.Match object; span=(0, 2), match='ab'> None
+a\.b\*c\?d\ e x\-y_z
+error error True
+a2b10 (None,) ('-',)
+(2, 3) a
+b ['a', 'A'] ab
+['x', 'x'] a b c 12 ['a', 'b']
+['Hello', 'World', 'times'] GO ON True
+('2024', '05') ab
+site at me xa
+

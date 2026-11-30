@@ -1,0 +1,27 @@
+42 3.14159 warp 42 'warp' warp '\xfc' x=42 y=3.14 name = 'warp' {literal} 45
+   42|42   |  42   |    42|00042|+42|-42| 42|2a|0X2A|0o52|101010|0b101010|*
+1,234,567|1_234_567|dead_beef|-1,234,567|1,234.57|0.0|50.000000%|12.5%
+3.14|    3.1416|3.14e+00  |3.14159|1e+20|1e-05|1.23457e+08|0.000123|100|2|4
+1.0|1.23e+05|0.10000000000000000555|1.000e+100|inf|-INF|nan|12.0000|5.00|7.000000e+00
+      warp|****warp****|wa|warp  !|==a|True|     1|1|  None
+       3.142|        warp|0042 nested 42 done 2 1 7
+a, b 02 42 54
+ff 3.5   hi   10 1,234.5 -0007.00
+s 42  3.14 ff FF 10 'r' % ab    | 0002.2 +5 abc
+k-007 Hi     r|l    | 1.234568e+04 1e-05 1e+07 0xff 0o10
+1 [1, 2] 50%     1|2   | 2.00 3 single x
+1 b 3.0 a b a Bob is 30    3.142
+6 v 7    'q' pad   | {} 1
+3x4 1,000,000,000 1010 0.000000e+00 33.33%
+$12.5 $12 Money(1250) $12.5|$12 $12.5 Money(1250)
+Plain() Plain() Plain()
+ValueError: Unknown format code 'd' for object of type 'float'
+ValueError: Unknown format code 'x' for object of type 'float'
+TypeError: %d format: a real number is required, not str
+TypeError: not enough arguments for format string
+TypeError: not all arguments converted during string formatting
+TypeError: unsupported format string passed to Plain.__format__
+ValueError: cannot switch from automatic field numbering to manual field specification
+IndexError: Replacement index 2 out of range for positional args tuple
+ValueError: Sign not allowed in string format specifier
+ValueError: Precision not allowed in integer format specifier

@@ -1,0 +1,15 @@
+realmCall 13495500
+realmThrow TypeError true
+realmPrims function 3 true
+globals 4498500
+implicit now
+deleted none
+globalAcc data
+with 2403000
+unscopables 101
+eval 1800 9 undefined
+evalVar 3
+newFunction 8997000 2 anonymous
+json {"a":[1,2,{"b":"c"}],"d":null,"e":1.5,"f":" \n","g":0} {} [null,null]
+reviver {"a":[10,20],"b":{"c":30}}
+strings 3000 23 2990 106 hij 117 2884

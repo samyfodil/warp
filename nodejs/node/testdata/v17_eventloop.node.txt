@@ -1,0 +1,30 @@
+sync1
+async-start
+sync2
+ee-first
+ee1
+ee-once
+ee-first
+ee1
+ee-count 2
+tick1
+tick2
+tick-in-tick
+promise1
+microtask
+async-after-await
+promise-in-tick
+promise2
+tick-in-microtask
+async-after-timer
+timers/promises tp-value
+tpi
+tpi
+exit 3
+a0,a1,a2,a3,a4,b0,b1,b2,c,refreshed,nested-tick,nested-immediate,nested-timeout,unref'd should still run while loop alive
+iv0,iv1,iv2
+from-tick@uncaughtException
+caught from-promise-then
+from-immediate@uncaughtException
+from-timeout@uncaughtException
+unhandled unhandled-rejection

@@ -1,0 +1,221 @@
+center b'***'
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill b'00000000'
+find (-1, -1, 1)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (b'', b'', b'')
+case (b'', b'', b'', b'', b'')
+is (False, False, False, True, False)
+join b'pqr'
+join int TypeError can only join an iterable
+replace (b'-', b'')
+translate b''
+affixes (b'', b'')
+center b'*a**'
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill b'0000000a'
+find (-1, -1, 2)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (b'a', b'a', b'a')
+case (b'A', b'a', b'A', b'A', b'A')
+is (True, False, False, True, True)
+join b'paqar'
+join int TypeError can only join an iterable
+replace (b'-a-', b'a')
+translate b'\x9e'
+affixes (b'a', b'a')
+center b'**ab*'
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill b'000000ab'
+find (1, -1, 3)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (b'ab', b'ab', b'ab')
+case (b'AB', b'ab', b'AB', b'Ab', b'Ab')
+is (True, False, False, True, True)
+join b'pabqabr'
+join int TypeError can only join an iterable
+replace (b'-a-b-', b'ab')
+translate b'\x9e\x9d'
+affixes (b'ab', b'ab')
+center b'**Hello World lo*'
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill b'Hello World lo'
+find (-1, 12, 4)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (True, False)
+strip (b'Hello World lo', b'ello World lo', b'Hello World lo')
+case (b'HELLO WORLD LO', b'hello world lo', b'hELLO wORLD LO', b'Hello world lo', b'Hello World Lo')
+is (False, False, False, True, False)
+join b'pHello World loqHello World lor'
+join int TypeError can only join an iterable
+replace (b'-H-e-l-l-o- -W-o-r-l-d- -l-o-', b'HeLLlo World lo')
+translate b'\xb7\x9a\x90\xdf\xa8\x90\x8d\x9b\xdf\x90'
+affixes (b'llo World lo', b'Hello World ')
+center b'*  ab c \t\n**'
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill b'  ab c \t\n'
+find (3, -1, 4)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, True)
+strip (b'ab c', b'ab c \t\n', b'  ab c \t')
+case (b'  AB C \t\n', b'  ab c \t\n', b'  AB C \t\n', b'  ab c \t\n', b'  Ab C \t\n')
+is (False, False, False, True, True)
+join b'p  ab c \t\nq  ab c \t\nr'
+join int TypeError can only join an iterable
+replace (b'- - -a-b- -c- -\t-\n-', b'  ab c \t\n')
+translate b'\xdf\xdf\x9e\x9d\xdf\x9c\xdf\xf6\xf5'
+affixes (b'  ab c \t\n', b'  ab c \t\n')
+center b'**\xe9\xffAb*'
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill b'0000\xe9\xffAb'
+find (3, -1, 4)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (b'\xe9\xffAb', b'\xe9\xffAb', b'\xe9\xffAb')
+case (b'\xe9\xffAB', b'\xe9\xffab', b'\xe9\xffaB', b'\xe9\xffab', b'\xe9\xffAb')
+is (False, False, True, False, False)
+join b'p\xe9\xffAbq\xe9\xffAbr'
+join int TypeError can only join an iterable
+replace (b'-\xe9-\xff-A-b-', b'\xe9\xffAb')
+translate b'\x16\x00\xbe\x9d'
+affixes (b'\xe9\xffAb', b'\xe9\xffAb')
+center bytearray(b'***')
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill bytearray(b'00000000')
+find (-1, -1, 1)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (bytearray(b''), bytearray(b''), bytearray(b''))
+case (bytearray(b''), bytearray(b''), bytearray(b''), bytearray(b''), bytearray(b''))
+is (False, False, False, True, False)
+join bytearray(b'pqr')
+join int TypeError can only join an iterable
+replace (bytearray(b'-'), bytearray(b''))
+translate bytearray(b'')
+affixes (bytearray(b''), bytearray(b''))
+center bytearray(b'*a**')
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill bytearray(b'0000000a')
+find (-1, -1, 2)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (bytearray(b'a'), bytearray(b'a'), bytearray(b'a'))
+case (bytearray(b'A'), bytearray(b'a'), bytearray(b'A'), bytearray(b'A'), bytearray(b'A'))
+is (True, False, False, True, True)
+join bytearray(b'paqar')
+join int TypeError can only join an iterable
+replace (bytearray(b'-a-'), bytearray(b'a'))
+translate bytearray(b'\x9e')
+affixes (bytearray(b'a'), bytearray(b'a'))
+center bytearray(b'**ab*')
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill bytearray(b'000000ab')
+find (1, -1, 3)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (bytearray(b'ab'), bytearray(b'ab'), bytearray(b'ab'))
+case (bytearray(b'AB'), bytearray(b'ab'), bytearray(b'AB'), bytearray(b'Ab'), bytearray(b'Ab'))
+is (True, False, False, True, True)
+join bytearray(b'pabqabr')
+join int TypeError can only join an iterable
+replace (bytearray(b'-a-b-'), bytearray(b'ab'))
+translate bytearray(b'\x9e\x9d')
+affixes (bytearray(b'ab'), bytearray(b'ab'))
+center bytearray(b'**Hello World lo*')
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill bytearray(b'Hello World lo')
+find (-1, 12, 4)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (True, False)
+strip (bytearray(b'Hello World lo'), bytearray(b'ello World lo'), bytearray(b'Hello World lo'))
+case (bytearray(b'HELLO WORLD LO'), bytearray(b'hello world lo'), bytearray(b'hELLO wORLD LO'), bytearray(b'Hello world lo'), bytearray(b'Hello World Lo'))
+is (False, False, False, True, False)
+join bytearray(b'pHello World loqHello World lor')
+join int TypeError can only join an iterable
+replace (bytearray(b'-H-e-l-l-o- -W-o-r-l-d- -l-o-'), bytearray(b'HeLLlo World lo'))
+translate bytearray(b'\xb7\x9a\x90\xdf\xa8\x90\x8d\x9b\xdf\x90')
+affixes (bytearray(b'llo World lo'), bytearray(b'Hello World '))
+center bytearray(b'*  ab c \t\n**')
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill bytearray(b'  ab c \t\n')
+find (3, -1, 4)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, True)
+strip (bytearray(b'ab c'), bytearray(b'ab c \t\n'), bytearray(b'  ab c \t'))
+case (bytearray(b'  AB C \t\n'), bytearray(b'  ab c \t\n'), bytearray(b'  AB C \t\n'), bytearray(b'  ab c \t\n'), bytearray(b'  Ab C \t\n'))
+is (False, False, False, True, True)
+join bytearray(b'p  ab c \t\nq  ab c \t\nr')
+join int TypeError can only join an iterable
+replace (bytearray(b'- - -a-b- -c- -\t-\n-'), bytearray(b'  ab c \t\n'))
+translate bytearray(b'\xdf\xdf\x9e\x9d\xdf\x9c\xdf\xf6\xf5')
+affixes (bytearray(b'  ab c \t\n'), bytearray(b'  ab c \t\n'))
+center bytearray(b'**\xe9\xffAb*')
+ljust TypeError ljust() argument 2 must be a byte string of length 1, not memoryview
+rjust TypeError rjust() argument 2 must be a byte string of length 1, not None
+zfill bytearray(b'0000\xe9\xffAb')
+find (3, -1, 4)
+index TypeError slice indices must be integers or None or have an __index__ method
+affix (False, False)
+strip (bytearray(b'\xe9\xffAb'), bytearray(b'\xe9\xffAb'), bytearray(b'\xe9\xffAb'))
+case (bytearray(b'\xe9\xffAB'), bytearray(b'\xe9\xffab'), bytearray(b'\xe9\xffaB'), bytearray(b'\xe9\xffab'), bytearray(b'\xe9\xffAb'))
+is (False, False, True, False, False)
+join bytearray(b'p\xe9\xffAbq\xe9\xffAbr')
+join int TypeError can only join an iterable
+replace (bytearray(b'-\xe9-\xff-A-b-'), bytearray(b'\xe9\xffAb'))
+translate bytearray(b'\x16\x00\xbe\x9d')
+affixes (bytearray(b'\xe9\xffAb'), bytearray(b'\xe9\xffAb'))
+append (None, bytearray(b'A'))
+append (None, bytearray(b'AB'))
+append ValueError byte must be in range(0, 256)
+append TypeError 'str' object cannot be interpreted as an integer
+extend (None, bytearray(b'ABde'))
+extend (None, bytearray(b'ABdeFG'))
+extend (None, bytearray(b'ABdeFGH'))
+extend (None, bytearray(b'ABdeFGHI'))
+extend (None, bytearray(b'ABdeFGHI'))
+extend TypeError 'str' object cannot be interpreted as an integer
+extend TypeError can't extend bytearray with int
+extend ValueError byte must be in range(0, 256)
+extend (None, bytearray(b'ABdeFGHIm'))
+extend (None, bytearray(b'ABdeFGHImABdeFGHIm'))
+insert OverflowError Python int too large to convert to C ssize_t
+pop (109, 74, bytearray(b'ABdeFGHImABdeFGHI'))
+remove (None, bytearray(b'AdeFGHImABdeFGHI'))
+copy (bytearray(b'AdeFGHImABdeFGHI'), None, bytearray(b'IHGFedBAmIHGFedA'))
+exported BufferError Existing exports of data: object cannot be re-sized
+clear (None, bytearray(b''))
+append (None, bytearray(b'abcA'))
+append (None, bytearray(b'abcAB'))
+append ValueError byte must be in range(0, 256)
+append TypeError 'str' object cannot be interpreted as an integer
+extend (None, bytearray(b'abcABde'))
+extend (None, bytearray(b'abcABdeFG'))
+extend (None, bytearray(b'abcABdeFGH'))
+extend (None, bytearray(b'abcABdeFGHI'))
+extend (None, bytearray(b'abcABdeFGHI'))
+extend TypeError 'str' object cannot be interpreted as an integer
+extend TypeError can't extend bytearray with int
+extend ValueError byte must be in range(0, 256)
+extend (None, bytearray(b'abcABdeFGHIm'))
+extend (None, bytearray(b'abcABdeFGHImabcABdeFGHIm'))
+insert OverflowError Python int too large to convert to C ssize_t
+pop (109, 74, bytearray(b'abcABdeFGHImabcABdeFGHI'))
+remove (None, bytearray(b'abcAdeFGHImabcABdeFGHI'))
+copy (bytearray(b'abcAdeFGHImabcABdeFGHI'), None, bytearray(b'IHGFedBAcbamIHGFedAcba'))
+exported BufferError Existing exports of data: object cannot be re-sized
+clear (None, bytearray(b''))
+182 678

@@ -1,0 +1,7 @@
+new WebAssembly.Module(bytes) CompileError WebAssembly.Module(): Wasm code generation disallowed by embedder
+WebAssembly.validate(bytes) true
+typeof WebAssembly.Instance function
+EvalError Code generation from strings disallowed for this context
+EvalError Code generation from strings disallowed for this context
+compile CompileError WebAssembly.compile(): Wasm code generation disallowed by embedder
+instantiate CompileError WebAssembly.instantiate(): Wasm code generation disallowed by embedder

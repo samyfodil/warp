@@ -1,0 +1,810 @@
+package fs
+
+import (
+	"errors"
+	"io"
+	iofs "io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+)
+
+var isWindows = runtime.GOOS == "windows"
+
+// The mode bits Node's Stats tests against (the same numbers on every platform Node supports).
+const (
+	sIFMT   = 0o170000
+	sIFREG  = 0o100000
+	sIFDIR  = 0o040000
+	sIFCHR  = 0o020000
+	sIFBLK  = 0o060000
+	sIFIFO  = 0o010000
+	sIFLNK  = 0o120000
+	sIFSOCK = 0o140000
+)
+
+// libuv's dirent types, which Dirent tests against.
+const (
+	direntUnknown = iota
+	direntFile
+	direntDir
+	direntLink
+	direntFIFO
+	direntSocket
+	direntChar
+	direntBlock
+)
+
+const copyfileExcl = 1
+
+// fsConstant is one of node's fs constants.
+type fsConstant struct {
+	name  string
+	value int
+}
+
+// constants is fs.constants, in src/node_constants.cc's order. The open flags are the Go runtime's
+// own values, which are what this package's open passes to the OS (Node's are the C library's; on
+// Linux and macOS the two agree).
+func constants() []fsConstant {
+	c := []fsConstant{{"UV_FS_SYMLINK_DIR", 1}, {"UV_FS_SYMLINK_JUNCTION", 2},
+		{"O_RDONLY", os.O_RDONLY}, {"O_WRONLY", os.O_WRONLY}, {"O_RDWR", os.O_RDWR},
+		{"UV_DIRENT_UNKNOWN", direntUnknown}, {"UV_DIRENT_FILE", direntFile}, {"UV_DIRENT_DIR", direntDir},
+		{"UV_DIRENT_LINK", direntLink}, {"UV_DIRENT_FIFO", direntFIFO}, {"UV_DIRENT_SOCKET", direntSocket},
+		{"UV_DIRENT_CHAR", direntChar}, {"UV_DIRENT_BLOCK", direntBlock},
+		{"EXTENSIONLESS_FORMAT_JAVASCRIPT", 0}, {"EXTENSIONLESS_FORMAT_WASM", 1},
+		{"S_IFMT", sIFMT}, {"S_IFREG", sIFREG}, {"S_IFDIR", sIFDIR}, {"S_IFCHR", sIFCHR}}
+	if !isWindows {
+		c = append(c, fsConstant{"S_IFBLK", sIFBLK}, fsConstant{"S_IFIFO", sIFIFO})
+	}
+	c = append(c, fsConstant{"S_IFLNK", sIFLNK})
+	if !isWindows {
+		c = append(c, fsConstant{"S_IFSOCK", sIFSOCK})
+	}
+	c = append(c, fsConstant{"O_CREAT", os.O_CREATE}, fsConstant{"O_EXCL", os.O_EXCL}, fsConstant{"UV_FS_O_FILEMAP", uvFSOFilemap})
+	c = append(c, openFlags...)
+	if isWindows {
+		c = append(c, fsConstant{"S_IRUSR", 0o400}, fsConstant{"S_IWUSR", 0o200})
+	} else {
+		c = append(c, fsConstant{"S_IRWXU", 0o700}, fsConstant{"S_IRUSR", 0o400}, fsConstant{"S_IWUSR", 0o200},
+			fsConstant{"S_IXUSR", 0o100}, fsConstant{"S_IRWXG", 0o70}, fsConstant{"S_IRGRP", 0o40},
+			fsConstant{"S_IWGRP", 0o20}, fsConstant{"S_IXGRP", 0o10}, fsConstant{"S_IRWXO", 0o7},
+			fsConstant{"S_IROTH", 0o4}, fsConstant{"S_IWOTH", 0o2}, fsConstant{"S_IXOTH", 0o1})
+	}
+	return append(c, fsConstant{"F_OK", 0}, fsConstant{"R_OK", 4}, fsConstant{"W_OK", 2}, fsConstant{"X_OK", 1},
+		fsConstant{"UV_FS_COPYFILE_EXCL", copyfileExcl}, fsConstant{"COPYFILE_EXCL", copyfileExcl},
+		fsConstant{"UV_FS_COPYFILE_FICLONE", 2}, fsConstant{"COPYFILE_FICLONE", 2},
+		fsConstant{"UV_FS_COPYFILE_FICLONE_FORCE", 4}, fsConstant{"COPYFILE_FICLONE_FORCE", 4})
+}
+
+func constantsObject(r *js.Runtime) (js.Value, error) {
+	o, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, c := range constants() {
+		if err := o.Set(c.name, c.value); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, nil
+}
+
+// genericStat fills statFields' layout from an os.FileInfo alone.
+func genericStat(fi os.FileInfo) []float64 {
+	m := fi.Mode()
+	mode := uint32(m.Perm())
+	switch {
+	case m&os.ModeSymlink != 0:
+		mode |= sIFLNK
+	case m.IsDir():
+		mode |= sIFDIR
+	case m&os.ModeNamedPipe != 0:
+		mode |= sIFIFO
+	case m&os.ModeSocket != 0:
+		mode |= sIFSOCK
+	case m&os.ModeCharDevice != 0:
+		mode |= sIFCHR
+	case m&os.ModeDevice != 0:
+		mode |= sIFBLK
+	default:
+		mode |= sIFREG
+	}
+	t := fi.ModTime()
+	s, ns := float64(t.Unix()), float64(t.Nanosecond())
+	return []float64{0, float64(mode), 1, 0, 0, 0, 4096, 0, float64(fi.Size()), float64((fi.Size() + 511) / 512),
+		s, ns, s, ns, s, ns, s, ns}
+}
+
+// fileMode converts a Node mode number (permission bits plus setuid, setgid, sticky) to Go's.
+func fileMode(m int64) os.FileMode {
+	mode := os.FileMode(m & 0o777)
+	if m&0o4000 != 0 {
+		mode |= os.ModeSetuid
+	}
+	if m&0o2000 != 0 {
+		mode |= os.ModeSetgid
+	}
+	if m&0o1000 != 0 {
+		mode |= os.ModeSticky
+	}
+	return mode
+}
+
+func direntType(m iofs.FileMode) int {
+	switch {
+	case m&os.ModeSymlink != 0:
+		return direntLink
+	case m.IsDir():
+		return direntDir
+	case m&os.ModeNamedPipe != 0:
+		return direntFIFO
+	case m&os.ModeSocket != 0:
+		return direntSocket
+	case m&os.ModeCharDevice != 0:
+		return direntChar
+	case m&os.ModeDevice != 0:
+		return direntBlock
+	case m.IsRegular():
+		return direntFile
+	}
+	return direntUnknown
+}
+
+// callArgs reads a call's arguments. The API has validated and normalized every one before it reaches
+// the binding, so these only convert; a conversion that throws is kept in err, which the caller
+// checks once the operation has its arguments.
+type callArgs struct {
+	js.FunctionCall
+	err error
+}
+
+func (c *callArgs) fail(err error) {
+	if c.err == nil {
+		c.err = err
+	}
+}
+
+func (c *callArgs) str(i int) string { return c.Argument(i).String() }
+
+func (c *callArgs) num(i int) int64 {
+	n, err := c.Argument(i).ToInteger()
+	c.fail(err)
+	return n
+}
+
+func (c *callArgs) flt(i int) float64 {
+	f, err := c.Argument(i).ToNumber()
+	c.fail(err)
+	return f
+}
+
+func (c *callArgs) boolean(i int) bool { return c.Argument(i).ToBoolean() }
+
+// data returns the bytes of a Buffer argument: aliased for a sync call, copied for an async one,
+// whose worker must not read the JS heap.
+func (c *callArgs) data(b *binding, i int, async bool) []byte {
+	p, _ := b.r.Bytes(c.Argument(i))
+	if async {
+		p = append([]byte(nil), p...)
+	}
+	return p
+}
+
+// pathOrFd is readFile / writeFile's first argument: a number is an fd, anything else a path.
+type pathOrFd struct {
+	path string
+	fd   int
+	isFd bool
+}
+
+func (c *callArgs) pathOrFd(i int) pathOrFd {
+	if a := c.Argument(i); a.IsNumber() {
+		return pathOrFd{fd: int(c.num(i)), isFd: true}
+	}
+	return pathOrFd{path: c.str(i)}
+}
+
+// readResult finishes an async read on the JS goroutine: it copies what the worker read into the
+// caller's buffer.
+type readResult struct {
+	buf  js.Value
+	off  int
+	data []byte
+}
+
+func (rr readResult) toJS(r *js.Runtime) (js.Value, error) {
+	if p, ok := r.Bytes(rr.buf); ok && rr.off <= len(p) {
+		copy(p[rr.off:], rr.data)
+	}
+	return r.ToValue(len(rr.data))
+}
+
+// dirents is readdir's withFileTypes result: [name, type, parentPath] triples.
+type dirents [][3]any
+
+func (d dirents) toJS(r *js.Runtime) (js.Value, error) {
+	items := make([]js.Value, len(d))
+	for i, e := range d {
+		var err error
+		if items[i], err = r.ToValue([]any{e[0], e[1], e[2]}); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return r.NewArray(items...)
+}
+
+// readAll reads with read until EOF; size is a hint (a regular file's size, else 0).
+func readAll(read func([]byte) (int, error), size int64) ([]byte, error) {
+	buf := make([]byte, 0, size+512)
+	for {
+		n, err := read(buf[len(buf):cap(buf)])
+		buf = buf[:len(buf)+n]
+		if err == io.EOF {
+			return buf, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(buf) == cap(buf) {
+			buf = append(buf, 0)[:len(buf)]
+		}
+	}
+}
+
+// mkdirp is mkdir -p with Node's result and errors: the first directory it created (or "" when it
+// created none), EEXIST when path exists and is not a directory, and the error names the path the
+// caller gave, not the ancestor that failed.
+func (b *binding) mkdirp(path string, mode os.FileMode) (string, error) {
+	err := b.mkdir(path, mode)
+	if err == nil {
+		return path, nil
+	}
+	if errors.Is(err, iofs.ErrNotExist) {
+		parent := filepath.Dir(path)
+		if parent == path {
+			return "", err
+		}
+		first, perr := b.mkdirp(parent, mode)
+		if perr != nil {
+			return "", perr
+		}
+		if err = b.mkdir(path, mode); err == nil {
+			return first, nil
+		}
+	}
+	if fi, serr := b.stat(path); serr == nil && fi.IsDir() {
+		return "", nil
+	}
+	return "", err
+}
+
+// The host's file system calls on a path resolved against the working directory.
+
+func (b *binding) mkdir(path string, mode os.FileMode) error {
+	p, err := b.st.Abs(path)
+	if err != nil {
+		return err
+	}
+	return b.st.Host.FS.Mkdir(p, mode)
+}
+
+func (b *binding) stat(path string) (os.FileInfo, error) {
+	p, err := b.st.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	return b.st.Host.FS.Stat(p)
+}
+
+func (b *binding) openFile(path string, flags int, perm os.FileMode) (hostos.File, error) {
+	p, err := b.st.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	return b.st.Host.FS.OpenFile(p, flags, perm)
+}
+
+// symlinker is the host's file system with links; ENOSYS without them.
+func (b *binding) symlinker() (hostos.Symlinker, error) {
+	s, ok := b.st.Host.FS.(hostos.Symlinker)
+	if !ok {
+		return nil, syscall.ENOSYS
+	}
+	return s, nil
+}
+
+// abs2 is two paths resolved against the working directory.
+func (b *binding) abs2(x, y string) (string, string, error) {
+	px, err := b.st.Abs(x)
+	if err != nil {
+		return "", "", err
+	}
+	py, err := b.st.Abs(y)
+	return px, py, err
+}
+
+const tempChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+func (b *binding) mkdtemp(prefix string) (string, error) {
+	e, ok := b.st.Host.Proc.(hostos.Entropy)
+	if !ok {
+		return "", wrap(syscall.ENOSYS, "mkdtemp", prefix+"XXXXXX")
+	}
+	for range 100 {
+		var rnd [6]byte
+		if err := e.ReadEntropy(rnd[:]); err != nil {
+			return "", wrap(err, "mkdtemp", prefix+"XXXXXX")
+		}
+		name := []byte(prefix)
+		for _, c := range rnd {
+			name = append(name, tempChars[int(c)%len(tempChars)])
+		}
+		err := b.mkdir(string(name), 0o700)
+		if err == nil {
+			return string(name), nil
+		}
+		if !errors.Is(err, iofs.ErrExist) {
+			return "", wrap(err, "mkdtemp", prefix+"XXXXXX")
+		}
+	}
+	return "", wrap(syscall.EEXIST, "mkdtemp", prefix+"XXXXXX")
+}
+
+func (b *binding) copyFile(src, dest string, mode int64) error {
+	in, err := b.openFile(src, os.O_RDONLY, 0)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	if fi.IsDir() {
+		// libuv on macOS copies with copyfile(3), which refuses a directory without
+		// COPYFILE_RECURSIVE; elsewhere the copy fails on reading it.
+		if runtime.GOOS == "darwin" {
+			return syscall.ENOTSUP
+		}
+		return syscall.EISDIR
+	}
+	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	if mode&copyfileExcl != 0 {
+		flags |= os.O_EXCL
+	}
+	out, err := b.openFile(dest, flags, fi.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	if _, err = io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	c, ok := out.(interface{ Chmod(os.FileMode) error })
+	if !ok {
+		out.Close()
+		return syscall.ENOSYS
+	}
+	if err = c.Chmod(fi.Mode().Perm()); err != nil && !isWindows {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// readDir is the entries of directory path on the host.
+func (b *binding) readDir(path string) ([]os.DirEntry, error) {
+	p, err := b.st.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	d, err := b.st.Host.FS.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer d.Close()
+	ents, err := d.ReadDir(-1)
+	slices.SortFunc(ents, func(x, y os.DirEntry) int { return strings.Compare(x.Name(), y.Name()) })
+	return ents, err
+}
+
+func (b *binding) readdir(path string, withTypes, recursive bool) (any, error) {
+	var names []string
+	var typed dirents
+	queue := []string{path}
+	for i := 0; i < len(queue); i++ {
+		dir := queue[i]
+		entries, err := b.readDir(dir)
+		if err != nil {
+			if i > 0 {
+				continue // a subdirectory that vanished or cannot be read, as Node skips it
+			}
+			return nil, wrap(err, "scandir", path)
+		}
+		for _, e := range entries {
+			t := direntType(e.Type())
+			if withTypes {
+				typed = append(typed, [3]any{e.Name(), t, dir})
+			} else if i == 0 {
+				names = append(names, e.Name())
+			} else {
+				rel, _ := filepath.Rel(path, filepath.Join(dir, e.Name()))
+				names = append(names, rel)
+			}
+			if !recursive {
+				continue
+			}
+			// Node descends into what stat (not lstat) calls a directory when listing names, and
+			// into what the dirent calls one when listing Dirents.
+			descend := t == direntDir
+			if !descend && !withTypes && t == direntLink {
+				fi, err := b.stat(filepath.Join(dir, e.Name()))
+				descend = err == nil && fi.IsDir()
+			}
+			if descend {
+				queue = append(queue, filepath.Join(dir, e.Name()))
+			}
+		}
+	}
+	if withTypes {
+		return typed, nil
+	}
+	if names == nil {
+		names = []string{}
+	}
+	return names, nil
+}
+
+func statResult(fields []float64, err error, syscallName, path string, throwIfNoEntry bool) (any, error) {
+	if err != nil {
+		if !throwIfNoEntry && (errors.Is(err, iofs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)) {
+			return nil, nil
+		}
+		return nil, wrap(err, syscallName, path)
+	}
+	return fields, nil
+}
+
+func seconds(f float64) time.Time {
+	sec := int64(f)
+	return time.Unix(sec, int64((f-float64(sec))*1e9))
+}
+
+var ops = map[string]op{
+	"open": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, flags, mode := call.str(0), int(call.num(1)), call.num(2)
+		return func() (any, error) {
+			fd, err := b.openFD(path, flags, mode)
+			if err != nil {
+				return nil, wrap(err, "open", path)
+			}
+			return fd, nil
+		}
+	}},
+	"close": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd := int(call.num(0))
+		return func() (any, error) { return nil, wrap(b.closeFD(fd), "close", "") }
+	}},
+	// read(fd, buffer, offset, length, position): position < 0 reads at the current position.
+	"read": {5, func(b *binding, call *callArgs, async bool) func() (any, error) {
+		fd, off, length, pos := int(call.num(0)), int(call.num(2)), int(call.num(3)), call.num(4)
+		buf := call.Argument(1)
+		var dst []byte
+		if !async {
+			p, _ := b.r.Bytes(buf)
+			dst = p[off : off+length]
+		} else {
+			buf = buf.Keep()
+			dst = make([]byte, length)
+		}
+		return func() (any, error) {
+			n, err := b.readFD(fd, dst, pos)
+			if err != nil {
+				return nil, wrap(err, "read", "")
+			}
+			if async {
+				return readResult{buf: buf, off: off, data: dst[:n]}, nil
+			}
+			return n, nil
+		}
+	}},
+	// write(fd, buffer, offset, length, position): position < 0 writes at the current position.
+	"write": {5, func(b *binding, call *callArgs, async bool) func() (any, error) {
+		fd, off, length, pos := int(call.num(0)), int(call.num(2)), int(call.num(3)), call.num(4)
+		p, _ := b.r.Bytes(call.Argument(1))
+		src := p[off : off+length]
+		if async {
+			src = append([]byte(nil), src...)
+		}
+		return func() (any, error) {
+			n, err := b.writeFD(fd, src, pos)
+			if err != nil {
+				return nil, wrap(err, "write", "")
+			}
+			return n, nil
+		}
+	}},
+	"readFile": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		target, flags := call.pathOrFd(0), int(call.num(1))
+		return func() (any, error) {
+			if target.isFd {
+				data, err := b.readAllFD(target.fd)
+				if err != nil {
+					return nil, wrap(err, "read", "")
+				}
+				return data, nil
+			}
+			f, err := b.openFile(target.path, flags, 0o666)
+			if err != nil {
+				return nil, wrap(err, "open", target.path)
+			}
+			defer f.Close()
+			var size int64
+			if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
+				size = fi.Size()
+			}
+			data, err := readAll(f.Read, size)
+			if err != nil {
+				return nil, wrap(err, "read", "")
+			}
+			return data, nil
+		}
+	}},
+	"writeFile": {4, func(b *binding, call *callArgs, async bool) func() (any, error) {
+		target, content := call.pathOrFd(0), call.data(b, 1, async)
+		flags, mode := int(call.num(2)), fileMode(call.num(3))
+		return func() (any, error) {
+			if target.isFd {
+				return nil, wrap(b.writeAllFD(target.fd, content), "write", "")
+			}
+			f, err := b.openFile(target.path, flags, mode)
+			if err != nil {
+				return nil, wrap(err, "open", target.path)
+			}
+			defer f.Close()
+			if _, err := f.Write(content); err != nil {
+				return nil, wrap(err, "write", "")
+			}
+			return nil, nil
+		}
+	}},
+	"stat": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, throw := call.str(0), call.boolean(1)
+		return func() (any, error) {
+			fields, err := b.statPath(path, false)
+			return statResult(fields, err, "stat", path, throw)
+		}
+	}},
+	"lstat": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, throw := call.str(0), call.boolean(1)
+		return func() (any, error) {
+			fields, err := b.statPath(path, true)
+			return statResult(fields, err, "lstat", path, throw)
+		}
+	}},
+	"fstat": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd := int(call.num(0))
+		return func() (any, error) {
+			fields, err := b.fstatFD(fd)
+			return statResult(fields, err, "fstat", "", true)
+		}
+	}},
+	"readdir": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, withTypes, recursive := call.str(0), call.boolean(1), call.boolean(2)
+		return func() (any, error) { return b.readdir(path, withTypes, recursive) }
+	}},
+	"mkdir": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, mode, recursive := call.str(0), fileMode(call.num(1)), call.boolean(2)
+		return func() (any, error) {
+			if !recursive {
+				return nil, wrap(b.mkdir(path, mode), "mkdir", path)
+			}
+			first, err := b.mkdirp(path, mode)
+			if err != nil {
+				return nil, wrap(err, "mkdir", path)
+			}
+			if first == "" {
+				return nil, nil
+			}
+			return first, nil
+		}
+	}},
+	// rm(path, recursive, force) is Node's rmSync: a missing path is an lstat ENOENT (ignored with
+	// force), a directory needs recursive (else ERR_FS_EISDIR), anything else is removed.
+	"rm": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, recursive, force := call.str(0), call.boolean(1), call.boolean(2)
+		return func() (any, error) {
+			p, err := b.st.Abs(path)
+			if err != nil {
+				return nil, wrap(err, "lstat", path)
+			}
+			fi, err := b.lstat(p)
+			if err != nil {
+				if force && errors.Is(err, iofs.ErrNotExist) {
+					return nil, nil
+				}
+				return nil, wrap(err, "lstat", path)
+			}
+			if fi.IsDir() {
+				if !recursive {
+					return nil, &systemError{code: "ERR_FS_EISDIR", prefix: "Path is a directory",
+						uv: "EISDIR", uvMessage: "is a directory", errno: eisdir, syscall: "rm", path: path}
+				}
+				return nil, wrap(b.st.Host.RemoveAll(p), "rm", path)
+			}
+			return nil, wrap(b.st.Host.FS.Remove(p), "rm", path)
+		}
+	}},
+	"rmdir": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, recursive := call.str(0), call.boolean(1)
+		return func() (any, error) {
+			if recursive {
+				p, err := b.st.Abs(path)
+				if err != nil {
+					return nil, wrap(err, "rmdir", path)
+				}
+				return nil, wrap(b.st.Host.RemoveAll(p), "rmdir", path)
+			}
+			return nil, wrap(b.rmdir(path), "rmdir", path)
+		}
+	}},
+	"unlink": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path := call.str(0)
+		return func() (any, error) { return nil, wrap(b.unlink(path), "unlink", path) }
+	}},
+	"rename": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		from, to := call.str(0), call.str(1)
+		return func() (any, error) {
+			pf, pt, err := b.abs2(from, to)
+			if err == nil {
+				err = b.st.Host.FS.Rename(pf, pt)
+			}
+			return nil, wrap2(err, "rename", from, to)
+		}
+	}},
+	"copyFile": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		src, dest, mode := call.str(0), call.str(1), call.num(2)
+		return func() (any, error) { return nil, wrap2(b.copyFile(src, dest, mode), "copyfile", src, dest) }
+	}},
+	// realpath(path, native): the JS realpath reports the lstat of the prefix that failed; the
+	// native one reports realpath of the whole path.
+	"realpath": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, native := call.str(0), call.boolean(1)
+		return func() (any, error) {
+			abs, err := b.st.Abs(path)
+			if err == nil {
+				abs, err = b.st.Host.Realpath(abs)
+			}
+			if err != nil {
+				if native {
+					return nil, wrap(err, "realpath", path)
+				}
+				return nil, &fsError{err: err, syscall: "lstat", path: path, usePathErrors: true}
+			}
+			return abs, nil
+		}
+	}},
+	"access": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, mode := call.str(0), int(call.num(1))
+		return func() (any, error) { return nil, wrap(b.access(path, mode), "access", path) }
+	}},
+	"exists": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path := call.str(0)
+		return func() (any, error) {
+			_, err := b.stat(path)
+			return err == nil, nil
+		}
+	}},
+	"readlink": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path := call.str(0)
+		return func() (any, error) {
+			sl, err := b.symlinker()
+			if err != nil {
+				return nil, wrap(err, "readlink", path)
+			}
+			p, err := b.st.Abs(path)
+			if err != nil {
+				return nil, wrap(err, "readlink", path)
+			}
+			target, err := sl.Readlink(p)
+			if err != nil {
+				return nil, wrap(err, "readlink", path)
+			}
+			return target, nil
+		}
+	}},
+	"symlink": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		target, path := call.str(0), call.str(1)
+		return func() (any, error) {
+			sl, err := b.symlinker()
+			if err == nil {
+				var p string
+				if p, err = b.st.Abs(path); err == nil {
+					err = sl.Symlink(target, p)
+				}
+			}
+			return nil, wrap2(err, "symlink", target, path)
+		}
+	}},
+	"link": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		existing, path := call.str(0), call.str(1)
+		return func() (any, error) {
+			sl, err := b.symlinker()
+			if err == nil {
+				var pe, pp string
+				if pe, pp, err = b.abs2(existing, path); err == nil {
+					err = sl.Link(pe, pp)
+				}
+			}
+			return nil, wrap2(err, "link", existing, path)
+		}
+	}},
+	"chmod": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, mode := call.str(0), fileMode(call.num(1))
+		return func() (any, error) {
+			p, err := b.st.Abs(path)
+			if err == nil {
+				err = b.st.Host.FS.Chmod(p, mode)
+			}
+			return nil, wrap(err, "chmod", path)
+		}
+	}},
+	"fchmod": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd, mode := int(call.num(0)), call.num(1)
+		return func() (any, error) { return nil, wrap(b.fchmodFD(fd, mode), "fchmod", "") }
+	}},
+	"chown": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, uid, gid := call.str(0), int(call.num(1)), int(call.num(2))
+		return func() (any, error) { return nil, wrap(b.chown(path, uid, gid, true), "chown", path) }
+	}},
+	"lchown": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, uid, gid := call.str(0), int(call.num(1)), int(call.num(2))
+		return func() (any, error) { return nil, wrap(b.chown(path, uid, gid, false), "lchown", path) }
+	}},
+	"truncate": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, size := call.str(0), call.num(1)
+		return func() (any, error) {
+			f, err := b.openFile(path, os.O_RDWR, 0)
+			if err != nil {
+				return nil, wrap(err, "open", path)
+			}
+			defer f.Close()
+			return nil, wrap(f.Truncate(size), "ftruncate", "")
+		}
+	}},
+	"ftruncate": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd, size := int(call.num(0)), call.num(1)
+		return func() (any, error) { return nil, wrap(b.ftruncateFD(fd, size), "ftruncate", "") }
+	}},
+	// utimes(path, atime, mtime), in seconds.
+	"utimes": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		path, atime, mtime := call.str(0), seconds(call.flt(1)), seconds(call.flt(2))
+		return func() (any, error) {
+			p, err := b.st.Abs(path)
+			if err == nil {
+				err = b.st.Host.FS.Chtimes(p, atime, mtime)
+			}
+			return nil, wrap(err, "utime", path)
+		}
+	}},
+	"futimes": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd, atime, mtime := int(call.num(0)), seconds(call.flt(1)), seconds(call.flt(2))
+		return func() (any, error) { return nil, wrap(b.futimesFD(fd, atime, mtime), "futime", "") }
+	}},
+	"fsync": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		fd := int(call.num(0))
+		return func() (any, error) { return nil, wrap(b.fsyncFD(fd), "fsync", "") }
+	}},
+	"mkdtemp": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		prefix := call.str(0)
+		return func() (any, error) { return b.mkdtemp(prefix) }
+	}},
+}

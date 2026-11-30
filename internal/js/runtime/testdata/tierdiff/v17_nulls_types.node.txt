@@ -1,0 +1,23 @@
+len 20000
+types 2,3,4,9,3,2,0,undefined,undefined,undefined,undefined
+again 2,3,4,9,3,2,0,undefined,undefined,undefined,undefined
+undefined TypeError true
+null TypeError true
+first 7,x,1.5,o,undefined,undefined
+first undefined TypeError
+tostr 1|a|1,2|[object Object]|true|1|function f() { }|Symbol(z)
+protos n1 sa object 1
+getters on primitive object/number object/number object/number
+arith 3 a1 1a 3.5 4294967296 9007199254740992 3 [object Object] 1 NaN 2
+bigint mix TypeError
+cmp true true false true false false true false
+idx undefined undefined 2 b undefined undefined 1 undefined
+store 6 8 8 8 4294967295 4294967295 7
+typed 2 44 2 undefined 2 7
+frozen arr 2 1
+trunc 5 -1 0 0 12 -2147483648 2147483647 1661992960
+shift -2,-1,2147483647 -2147483648,0,0 0,0,0
+mod -1 1 0 0 NaN 1.5 2 true
+div Infinity -Infinity NaN true 3.5 1073741824
+mul 4294967296 4294967296 true 0.30000000000000004 9007199515875288
+inc 2147483648 6 2.5 9007199254740992 NaN 2

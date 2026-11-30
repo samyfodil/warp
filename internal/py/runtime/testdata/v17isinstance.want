@@ -1,0 +1,36 @@
+False False
+True True False
+True False False
+False True
+False True
+False
+True True
+True False
+False
+True True Liar
+True True True True
+True False
+3
+1
+TypeError 'float' object cannot be interpreted as an integer
+TypeError 'int' object is not callable
+6
+TypeError object of type 'Sized' has no len()
+TypeError object of type 'Sized' has no len()
+False dflt
+True ga y
+KeyError 'y'
+KeyError 'y'
+False dflt
+False dflt True 1
+TypeError attribute name must be string, not 'int'
+TypeError attribute name must be string, not 'int'
+TypeError attribute name must be string, not 'NoneType'
+TypeError attribute name must be string, not 'NoneType'
+TypeError attribute name must be string, not 'bytes'
+TypeError attribute name must be string, not 'bytes'
+True None True True True True
+boom ValueError boom
+boom ValueError boom
+attr_err False
+attr_err dflt

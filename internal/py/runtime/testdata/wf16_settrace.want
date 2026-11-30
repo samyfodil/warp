@@ -1,0 +1,9 @@
+[('call', 'top'), ('line', 'top'), ('call', 'mid'), ('line', 'mid'), ('call', 'leaf'), ('line', 'leaf'), ('return', 'leaf'), ('return', 'mid'), ('return', 'top')]
+[]
+[('call', 'leaf'), ('line', 'leaf'), ('return', 'leaf'), ('call', 'leaf'), ('line', 'leaf'), ('return', 'leaf')]
+12 [('call', 'tracee'), ('line', 'tracee'), ('line', 'tracee')] [('line', 'tracee'), ('line', 'tracee')]
+[('call', 'top'), ('call', 'mid'), ('call', 'leaf'), ('return', 'leaf'), ('return', 'mid'), ('return', 'top')]
+[('call', 0), ('line', 1), ('line', 2), ('line', 3), ('return', 3), ('call', 0), ('line', 1), ('line', 2), ('line', 3), ('return', 3), ('call', 0), ('line', 1), ('line', 2), ('line', 3), ('return', 3)]
+[('boom', 'ValueError'), ('mid_b', 'ValueError'), ('top_b', 'ValueError')]
+9
+21

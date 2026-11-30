@@ -1,0 +1,8 @@
+exit 1
+$DIR/tick_fatal.js:2
+process.nextTick(() => { const e = new Error('tick fatal'); e.stack = 'Error: tick fatal'; throw e; });
+                                                                                           ^
+
+[Error: tick fatal]
+
+Node.js v23.11.1

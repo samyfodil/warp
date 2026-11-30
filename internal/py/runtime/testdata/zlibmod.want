@@ -1,0 +1,86 @@
+['DEFLATED', 'DEF_BUF_SIZE', 'DEF_MEM_LEVEL', 'MAX_WBITS', 'ZLIB_RUNTIME_VERSION', 'ZLIB_VERSION', 'Z_BEST_COMPRESSION', 'Z_BEST_SPEED', 'Z_BLOCK', 'Z_DEFAULT_COMPRESSION', 'Z_DEFAULT_STRATEGY', 'Z_FILTERED', 'Z_FINISH', 'Z_FIXED', 'Z_FULL_FLUSH', 'Z_HUFFMAN_ONLY', 'Z_NO_COMPRESSION', 'Z_NO_FLUSH', 'Z_PARTIAL_FLUSH', 'Z_RLE', 'Z_SYNC_FLUSH', 'Z_TREES', '_ZlibDecompressor', 'adler32', 'compress', 'compressobj', 'crc32', 'decompress', 'decompressobj', 'error']
+1.3 1.3 1.0 (<class 'zlib.error'>, <class 'Exception'>, <class 'BaseException'>, <class 'object'>) zlib
+15 8 8 16384 6 4 5
+0 891568578 1617603522 3252201774 899311407 929234843 3951999591 4110462503
+TypeError: crc32 expected at least 1 argument, got 0 TypeError: crc32 expected at most 2 arguments, got 3 TypeError: a bytes-like object is required, not 'str' TypeError: 'float' object cannot be interpreted as an integer TypeError: zlib.crc32() takes no keyword arguments BufferError: memoryview: underlying buffer is not C-contiguous
+1 38600999 4093831806 2465542495 42074420 38994217 47645036 7471218
+TypeError: adler32 expected at least 1 argument, got 0 TypeError: adler32 expected at most 2 arguments, got 3 TypeError: a bytes-like object is required, not 'str' TypeError: 'float' object cannot be interpreted as an integer TypeError: zlib.adler32() takes no keyword arguments BufferError: memoryview: underlying buffer is not C-contiguous
+True True
+-1 aca503def43dc086:8 0 b8f45bcbd81d3edb:11 1 09d469dfeeaf4c43:8 2 4124a9b34347a1f8:8 4 4124a9b34347a1f8:8 6 aca503def43dc086:8 9 b171e283c6145acf:8 
+-1 8ecacf17e3a7f86d:9 0 fe97b7a0de74f936:12 1 8697003ea5c8f20f:9 2 713ac2c2c11b299a:9 4 713ac2c2c11b299a:9 6 8ecacf17e3a7f86d:9 9 324b3f61040f09ab:9 
+-1 0fbe7017e5d62acd:13 0 0b6592f1fcb6f23f:20 1 be370bdc744c05d9:13 2 a51726fc3dadd2f6:13 4 a51726fc3dadd2f6:13 6 0fbe7017e5d62acd:13 9 5683d1d59c7cbaa4:13 
+-1 b9c3ead017139962:1457 0 6628c554aa444765:183606 1 226a103830657c40:3526 2 cd1cfdda9ed2fb0a:3370 4 095c1dfe4197abe4:3341 6 b9c3ead017139962:1457 9 fbcf500da56f8f27:1457 
+-1 736863c6fe0951ad:70031 0 5c3da9b992a742a7:70016 1 878cdd232c76cbad:70031 2 a165793f48b0dc40:70031 4 df919e83e430b713:70031 6 736863c6fe0951ad:70031 9 4a661b9ce55e9b14:70031 
+-1 2cc41b4e501d37eb:21245 0 0227f045ed97e1a3:94016 1 c5a7ab4007680bfb:22252 2 3318acf076d00f80:22177 4 7e03e7efa4d6e940:22064 6 2cc41b4e501d37eb:21245 9 28b8a6c7a977ad17:21245 
+-1 9f3bea4bf5e352f0:120 0 9c95031d333cb0ff:100021 1 3e01ece50185a821:460 2 681866ef1ec20641:460 4 5288f9fbbe1979fb:120 6 9f3bea4bf5e352f0:120 9 4b9733eca729e9a3:120 
+9 1aac376fec491a89:23983 True True
+12 d076a93ecf2c6563:24331 True True
+15 2cc41b4e501d37eb:21245 True True
+-9 8596a5643dc10ab5:23977 True True
+-15 a8269e32db7923af:21239 True True
+25 c47b116ce66c73ba:23995 True True
+31 b4b07f0e30329db3:21257 True True
+ error: Bad compression level b'\x18\x95\xab\x00\x00\x00y\x00y' error: Bad compression level
+TypeError: compress() takes at least 1 positional argument (0 given) TypeError: a bytes-like object is required, not 'str' TypeError: compress() takes at most 3 arguments (4 given) TypeError: 'lvl' is an invalid keyword argument for compress() TypeError: compress() takes at least 1 positional argument (0 given)
+OverflowError: Python int too large to convert to C int TypeError: 'str' object cannot be interpreted as an integer TypeError: 'float' object cannot be interpreted as an integer b'x\x01\xab\x00\x00\x00y\x00y'
+error: Error -5 while decompressing data: incomplete or truncated stream error: Error -5 while decompressing data: incomplete or truncated stream error: Error -3 while decompressing data: incorrect header check error: Error -5 while decompressing data: incomplete or truncated stream
+error: Error -3 while decompressing data: invalid stored block lengths error: Error -3 while decompressing data: invalid window size False False
+ValueError: bufsize must be non-negative False OverflowError: Python int too large to convert to C ssize_t error: Error -2 while preparing to decompress data: inconsistent stream state
+False b'x'
+error: Error -3 while decompressing data: invalid distance too far back
+error: Error -3 while decompressing data: incorrect data check
+error: Error 2 while decompressing data
+-1 15 8 0 [2, 0, 0, 7, 0, 11] 0ca7eed6979c1ccd:92993 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+0 15 8 0 [2, 0, 0, 11, 0, 19] 389f97f873e903cb:447682 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+1 -12 2 0 [0, 0, 0, 7, 0, 11] ef468bf740db11d2:107154 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+9 31 9 1 [10, 0, 0, 7, 0, 11] 5ef8f91f99c0bc3e:93090 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+6 15 1 2 [2, 0, 0, 7, 0, 15] 2b0bd65846b7c6d7:299046 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+3 15 5 3 [2, 0, 0, 7, 0, 15] 80d69a1b0eb6099b:221785 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+5 9 8 4 [2, 0, 0, 7, 0, 11] 676d4ae9ec640706:114538 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+2 10 3 0 [2, 0, 0, 7, 0, 11] 9647ca10be4b6891:105511 True
+error: Error -2 while compressing data: inconsistent stream state error: Error -2 while flushing: inconsistent stream state error: Error -2 while flushing: inconsistent stream state ValueError: Inconsistent stream state b''
+d2d55e56cfe616a8:167 error: Error 2 while decompressing data
+True True
+error: Error 2 while decompressing data False b'' b'\xed\xd9\xa9\r\xc0@\x0c\x00\xc1\xa6\xfc\xf6\xdfX\x1a\x88"\r\x0837\x1b\xb0\xf6\xdd\xb5\xf6Z{\xad\xbd\xd6^k\xaf\xb5\xd7\xda\x7f[\xfb6M\x96A\x96A\x96A\x96A\x96A\x96I\x96I\x96I\x96I\x96ik\x0fY&Y&Y&Y&Y\x16Y\x16Y\x16Y\x16Y\x16Y\x96\xed\xb0dYdYdYd\xd9d\xd9d\xd9d\xd9d\xd9d\xd9d\xd9v\x90\x90e\x93e\x93\xe5\x90\xe5\x90\xe5\x90\xe5\x90\xe5\x90\xe5\x90\xe5\x90\xe5\xd8uI\x96C\x96K\x96K\x96K\x96K\x96K\x96K\x96K\x96\xf7\x9fqo,\x1f\xd3\x0ff\x1c\xac\xe3'
+b91fac06934455a9:4 True error: Error -3 while decompressing data: invalid distance too far back
+ValueError: Invalid dictionary TypeError: a bytes-like object is required, not 'NoneType' TypeError: a bytes-like object is required, not 'str' ValueError: Invalid initialization option
+ValueError: Invalid initialization option ValueError: Invalid initialization option TypeError: compressobj() takes at most 6 arguments (7 given) TypeError: 'bogus' is an invalid keyword argument for compressobj()
+ValueError: Invalid initialization option TypeError: zdict argument must support the buffer protocol True TypeError: decompressobj() takes at most 2 arguments (3 given)
+True 7e03e7efa4d6e940:22064 True Compress Compress ValueError: Inconsistent stream state TypeError: copy() takes no arguments TypeError: __deepcopy__() takes exactly 1 positional argument (0 given)
+75d36dfe73981676:94000 75d36dfe73981676:94000 True True
+b'' ValueError: Inconsistent stream state True
+62 [3000, 3000, 3000, 3000] True b'EXTRA' b'EXTRA' True
+b'' b'EXTRAmore' ValueError: max_length must be non-negative TypeError: a bytes-like object is required, not 'str' TypeError: decompress() takes at least 1 positional argument (0 given) OverflowError: Python int too large to convert to C ssize_t
+True b'EXTRA' True b'' ValueError: length must be greater than zero TypeError: flush() takes at most 1 argument (2 given)
+10 1411 c0ea6964dbd127fd:183570 b'EXTRA' True
+ee7f799c1726ab77:183580 False e3b0c44298fc1c14:0 False b''
+error: Error -3 while decompressing data: incorrect header check error: Error -3 while decompressing data: incorrect header check b'' False
+9655b12378286d80:50 True b'' b'tail'
+error: Error -3 while setting zdict: invalid input data
+True True 1f8b0800000000000203 True
+<class 'zlib._ZlibDecompressor'> False True b''
+500 False False
+29837 True
+True True False b'after' EOFError: End of stream already reached
+True True
+error: Error -3 while decompressing data: incorrect header check error: Error -3 while decompressing data: incorrect header check False True
+100 False 183480 False True
+TypeError: _ZlibDecompressor() takes at most 2 arguments (3 given) ValueError: Invalid initialization option TypeError: 'bad' is an invalid keyword argument for _ZlibDecompressor() OverflowError: signed integer is greater than maximum
+TypeError: a bytes-like object is required, not 'int' TypeError: argument for _ZlibDecompressor() given by name ('wbits') and position (1) TypeError: decompress() missing required argument 'data' (pos 1)
+<class 'zlib.Compress'> <class 'zlib.Decompress'> Compress zlib Compress
+TypeError: cannot create 'zlib.Compress' instances TypeError: cannot create 'zlib.Decompress' instances TypeError: type 'zlib.Compress' is not an acceptable base type TypeError: type 'zlib._ZlibDecompressor' is not an acceptable base type
+['__copy__', '__deepcopy__', 'compress', 'copy', 'flush']
+['__copy__', '__deepcopy__', 'copy', 'decompress', 'eof', 'flush', 'unconsumed_tail', 'unused_data']
+['__new__', 'decompress', 'eof', 'needs_input', 'unused_data']
+AttributeError: readonly attribute AttributeError: readonly attribute member_descriptor
+TypeError: descriptor 'compress' for 'zlib.Compress' objects doesn't apply to a 'zlib.Decompress' object TypeError: descriptor 'flush' for 'zlib.Decompress' objects doesn't apply to a 'zlib.Compress' object
+4cc5c6fd3a9f1290:560056 416c7978a7487f58:557064
+[2, 65536, 74489] 9
+45

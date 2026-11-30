@@ -1,0 +1,33 @@
+[0, 1, 3, 1, 3, 2, 1, 3, 1000, 501, 3, 3, 4, 2, 2, 1, 3, 5, 1, 3]
+[0, 1, 3, 2, 9, 5, 3, 3]
+99 3 3 3 2 10 1 2
+7 3
+3
+'plain' str
+'sub' str
+'substr' StrSub
+'é' str
+'' str
+'5' str
+'None' str
+TypeError __str__ returned non-string (type int)
+True True True
+['int', 'str', 'NoneType', 'list', 'tuple', 'dict', 'set', 'float', 'bool', 'complex', 'bytes', 'Liar', 'M', 'Inst', 'type', 'type', 'function', 'builtin_function_or_method', 'code', 'range', 'list_iterator', 'generator', 'ellipsis', 'NotImplementedType']
+True True True True
+[True, True, False, True, True, True, False, False, True, True, True, True, True, False, True, True, True, True, True, True, False, True, True, True, True, True, True]
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+True
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() argument 2 cannot be a parameterized generic
+TypeError Subscripted generics cannot be used with class and instance checks
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+True
+TypeError typing.Any cannot be used with isinstance()
+True
+True False
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+True True
+False
+False
+True True

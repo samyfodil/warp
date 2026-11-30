@@ -1,0 +1,15 @@
+package zlib_test
+
+import (
+	"testing"
+
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+	_ "github.com/samyfodil/warp/nodejs/node"
+)
+
+// deflate and inflate as node makes and reads them: the bytes, the stream forms, gzip members,
+// dictionaries, params, errors and crc32.
+func TestZlib(t *testing.T) { nodetest.Check(t, "testdata/zlib.js", nil) }
+
+// Many streams' asynchronous writes in flight while the collector runs.
+func TestZlibInFlight(t *testing.T) { nodetest.Check(t, "testdata/inflight.js", nil) }

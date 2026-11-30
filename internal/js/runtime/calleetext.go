@@ -1,0 +1,172 @@
+package runtime
+
+import (
+	"strings"
+
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/callsite"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// errSite is the instruction a TypeError is thrown at, so its message can name the source there as
+// V8 does: instruction ip of function idx in art, or, with top, the running frame's instruction,
+// looked up only once something fails (a native exit). The zero errSite is no instruction, as for a
+// builtin, whose messages name values by type. spread marks a spread element's iteration.
+type errSite struct {
+	art    *bytecode.Artifact
+	idx    int
+	ip     int
+	top    bool
+	spread bool
+}
+
+func (vm *VM) siteAt(idx, pc, entry int) errSite {
+	return errSite{art: vm.art, idx: idx, ip: (pc-entry)/bytecode.InstrSize - 1}
+}
+
+// notCallableError is the TypeError of a call whose callee v is not callable: V8 names the callee as
+// the source has it ("o.f is not a function"), or by its type and value where the call cannot be
+// found.
+func (vm *VM) notCallableError(v value.Value, s errSite) error {
+	return vm.typeErr(vm.calleeOrDefault(v, s, callsite.Call) + " is not a function")
+}
+
+// notConstructorError is notCallableError for a new whose callee is not a constructor.
+func (vm *VM) notConstructorError(v value.Value, s errSite) error {
+	return vm.typeErr(vm.calleeOrDefault(v, s, callsite.Construct) + " is not a constructor")
+}
+
+func (vm *VM) calleeOrDefault(v value.Value, s errSite, kind callsite.Kind) string {
+	if text, top, module, off, ok := vm.siteSource(s); ok {
+		if name, ok := callsite.Callee(text, top, module, off, kind); ok {
+			return name
+		}
+	}
+	return vm.defaultCallSite(v)
+}
+
+// notIterableError is the TypeError of iterating v, which has no callable @@iterator, at s.
+func (vm *VM) notIterableError(v value.Value, s errSite) error {
+	name, hint := "", callsite.NotFound
+	if text, top, module, off, ok := vm.siteSource(s); ok {
+		site := callsite.GetIterator
+		if s.spread {
+			site = callsite.Spread
+		}
+		name, hint = callsite.Iterable(text, top, module, off, site)
+	}
+	switch hint {
+	case callsite.NotIterable:
+		return vm.typeErr(name + " is not iterable")
+	case callsite.CallNotIterable:
+		return vm.typeErr(name + " is not a function or its return value is not iterable")
+	case callsite.NotAsync:
+		return vm.typeErr(name + " is not async iterable")
+	case callsite.CallNotAsync:
+		return vm.typeErr(name + " is not a function or its return value is not async iterable")
+	case callsite.SpreadCall:
+		return vm.typeErr("Spread syntax requires ...iterable[Symbol.iterator] to be a function")
+	}
+	return vm.typeErr(vm.defaultCallSite(v) + " is not iterable (cannot read property Symbol(Symbol.iterator))")
+}
+
+// destructureError is the TypeError of an object pattern at s destructuring v, null or undefined.
+func (vm *VM) destructureError(v value.Value, s errSite) error {
+	var d callsite.Destructuring
+	if text, top, module, off, ok := vm.siteSource(s); ok {
+		d, _ = callsite.Destructure(text, top, module, off)
+	}
+	what := nullishName(v)
+	if !d.Found {
+		if d.HasKey {
+			return vm.typeErr("Cannot read properties of " + what + " (reading '" + d.Key + "')")
+		}
+		return vm.typeErr("Cannot read properties of " + what)
+	}
+	src := d.Source
+	if src == "" {
+		src = vm.defaultCallSite(v)
+	}
+	if d.HasKey {
+		return vm.typeErr("Cannot destructure property '" + d.Key + "' of '" + src + "' as it is " + what + ".")
+	}
+	return vm.typeErr("Cannot destructure '" + src + "' as it is " + what + ".")
+}
+
+// siteSource locates s in the source: the text to re-parse (the function's own, or its unit's for
+// top-level code) and the offset of the instruction's position in it. ok is false without a source.
+func (vm *VM) siteSource(s errSite) (text string, top, module bool, off int, ok bool) {
+	if s.top {
+		frames, _ := vm.captureTrace(1, 0, false)
+		if len(frames) == 0 || frames[0].ip < 0 {
+			return "", false, false, 0, false
+		}
+		m, idx := vm.frameProto(frames[0])
+		s.art, s.idx, s.ip = m.art, idx, int(frames[0].ip)
+	}
+	art := s.art
+	if art == nil || art.Source == "" || s.idx < 0 || s.idx >= len(art.Funcs) || s.ip < 0 {
+		return "", false, false, 0, false
+	}
+	f := &art.Funcs[s.idx]
+	pos, found := f.PosAt(s.ip)
+	if !found || pos < 1 || int(pos)-1 > len(art.Source) {
+		return "", false, false, 0, false
+	}
+	off = int(pos) - 1
+	if s.idx == 0 {
+		return art.Source, true, art.ModuleRecord != nil, off, true
+	}
+	start, found := sourceStart(art.Source, f.SourceText, off)
+	if !found {
+		return "", false, false, 0, false
+	}
+	return f.SourceText, false, false, off - start, true
+}
+
+// sourceStart is where text, a function's source, occurs in src around offset off.
+func sourceStart(src, text string, off int) (int, bool) {
+	if text == "" {
+		return 0, false
+	}
+	for start := 0; ; {
+		i := strings.Index(src[start:], text)
+		if i < 0 {
+			return 0, false
+		}
+		i += start
+		if i <= off && off <= i+len(text) {
+			return i, true
+		}
+		if i > off {
+			return 0, false
+		}
+		start = i + 1
+	}
+}
+
+// defaultCallSite is V8's BuildDefaultCallSite: how a TypeError names a value it has no source for,
+// by its type and, for a primitive, its value ("number 1", "object null", `string "x"`).
+func (vm *VM) defaultCallSite(v value.Value) string {
+	switch {
+	case v == value.Undefined:
+		return "undefined"
+	case v == value.Null:
+		return "object null"
+	case v == value.True:
+		return "boolean true"
+	case v == value.False:
+		return "boolean false"
+	case v.IsNumber():
+		return "number " + vm.toString(v)
+	case v.IsString():
+		return `string "` + vm.toString(v) + `"`
+	case v.IsSymbol():
+		return "symbol"
+	case v.IsBigInt():
+		return "bigint"
+	case v.IsFunction():
+		return "function"
+	}
+	return "object"
+}

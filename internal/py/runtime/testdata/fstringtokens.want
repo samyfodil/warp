@@ -1,0 +1,44 @@
+'A complex trick: 2'
+'\n42'
+'\n# this is not a comment\n6'
+'\n86'
+SyntaxError f-string: valid expression required before '}'
+SyntaxError '{' was never closed
+SyntaxError f-string: unmatched ')'
+"f'{}'" -> SyntaxError f-string: valid expression required before '}' 4
+"f'{ }'" -> SyntaxError f-string: valid expression required before '}' 5
+"f'{!r}'" -> SyntaxError f-string: valid expression required before '!' 4
+"f'{:x}'" -> SyntaxError f-string: valid expression required before ':' 4
+"f'{=}'" -> SyntaxError f-string: valid expression required before '=' 4
+"f'{x!}'" -> SyntaxError f-string: missing conversion character 6
+"f'{x!z}'" -> SyntaxError f-string: invalid conversion character 'z': expected 's', 'r', or 'a' 6
+"f'{x!rr}'" -> SyntaxError f-string: invalid conversion character 'rr': expected 's', 'r', or 'a' 6
+"f'{x! r}'" -> SyntaxError f-string: conversion type must come right after the exclamanation mark 5
+"f'{x!r x}'" -> SyntaxError f-string: expecting ':' or '}' 8
+"f'{x=x}'" -> SyntaxError f-string: expecting '!', or ':', or '}' 6
+"f'{x:{y}z'" -> SyntaxError f-string: expecting '}', or format specs 10
+"f'{lambda x:1}'" -> SyntaxError f-string: lambda expressions are not allowed without parentheses 4
+"f'{a:=1}'" -> TypeError unsupported format string passed to list.__format__
+"f'{(a:=1)}'" -> '1'
+"f'{x=!r:>5}'" -> "x=  'X'"
+"f'{x = }'" -> "x = 'X'"
+"f'{x # c\n=}'" -> "x \n='X'"
+"f'{1:{2:{3}}}'" -> ValueError Invalid format specifier '  2' for object of type 'int'
+'f\'{"a"!r}\'' -> "'a'"
+"f'{x!r:{y}}'" -> "'X'    "
+"f'a{{b}}c'" -> 'a{b}c'
+"rf'\\n{1}\\t'" -> '\\n1\\t'
+"f'\\N{BULLET} {1}'" -> '• 1'
+"f'{x:\\x3e5}'" -> '    X'
+"f'{*a,}'" -> TypeError Value after * must be an iterable, not int
+"f'{x!a}'" -> "'X'"
+"f'''{\n1\n+\n2\n}'''" -> '3'
+'f\'{f"{1}"}\'' -> '1'
+"f'{f'{1}'}'" -> '1'
+"f'{x:}'" -> 'X'
+"f'{x!s:}'" -> 'X'
+"f'{'" -> SyntaxError f-string: expecting '}' 4
+"f'}'" -> SyntaxError f-string: single '}' is not allowed 3
+"f'{x'" -> SyntaxError f-string: expecting '}' 5
+"f'{x:{'" -> SyntaxError f-string: expecting '}' 7
+45

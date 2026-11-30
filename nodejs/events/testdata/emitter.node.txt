@@ -1,0 +1,49 @@
+same ctor true function function
+defaultMaxListeners 10
+emit1 true preonce:1,pre:1,on1:1,on2:1,once:1
+emit2 true pre:2,on1:2,on2:2
+emit none false
+count 3 3 3
+chain true
+args 3 1|two|
+this true
+args 0 
+removal during emit 1 a,b
+removal during emit 2 a
+add during emit 1 first
+add during emit 2 first,added
+raw is wrapper true true true
+off once 0
+call raw once 0
+meta events new:removeListener:function:0,new:ev:function:0,new:ev:function:1,rm:ev:foo,rm:ev:bar,new:Symbol(s):function:0
+eventNames newListener,removeListener,Symbol(s)
+removeAll rm:newListener:,rm:Symbol(s):foo 0
+count with fn 2 3 0
+remove one dup 2 1
+removeAll a b
+static listenerCount 1
+error thrown boom
+unhandled str ERR_UNHANDLED_ERROR Unhandled error. ('str') str
+unhandled none ERR_UNHANDLED_ERROR Unhandled error. (undefined)
+unhandled num Unhandled error. (42)
+unhandled obj Unhandled error. ({ a: 1 })
+handled caught
+emit error handled true
+monitor mon
+after monitor mon
+bad listener TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received undefined
+bad listener TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received type number (1)
+bad listener TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received type string ('x')
+bad listener TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received an instance of Object
+bad listener TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received null
+bad max RangeError ERR_OUT_OF_RANGE The value of "setMaxListeners" is out of range. It must be >= 0. Received -1
+bad max TypeError ERR_INVALID_ARG_TYPE The "setMaxListeners" argument must be of type number. Received type string ('a')
+bad max RangeError ERR_OUT_OF_RANGE The value of "setMaxListeners" is out of range. It must be >= 0. Received NaN
+bad default ERR_OUT_OF_RANGE The value of "defaultMaxListeners" is out of range. It must be >= 0. Received -1
+getMax 10 10
+setMax 2
+unlimited 20
+old style ok
+class style ok true
+own events true 0
+captured async boom

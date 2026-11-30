@@ -1,0 +1,44 @@
+math.degrees() -> TypeError math.degrees() takes exactly one argument (0 given)
+math.radians(1, 2) -> TypeError math.radians() takes exactly one argument (2 given)
+math.isqrt() -> TypeError math.isqrt() takes exactly one argument (0 given)
+math.copysign(1) -> TypeError copysign expected 2 arguments, got 1
+math.gcd -> <built-in function gcd>
+math.ldexp(1) -> TypeError ldexp expected 2 arguments, got 1
+math.dist([1]) -> TypeError dist expected 2 arguments, got 1
+math.isclose(1) -> TypeError isclose() missing required argument 'b' (pos 2)
+math.isclose(1, 2, 3) -> TypeError isclose() takes exactly 2 positional arguments (3 given)
+math.isclose(1, 2, rel_tol=0.5, foo=1) -> TypeError 'foo' is an invalid keyword argument for isclose()
+math.factorial(x=3) -> TypeError math.factorial() takes no keyword arguments
+cmath.phase() -> TypeError cmath.phase() takes exactly one argument (0 given)
+cmath.rect(1) -> TypeError rect expected 2 arguments, got 1
+cmath.isclose(1) -> TypeError isclose() missing required argument 'b' (pos 2)
+time.sleep() -> TypeError time.sleep() takes exactly one argument (0 given)
+time.gmtime(1, 2) -> TypeError gmtime() takes at most 1 argument (2 given)
+time.time(1) -> TypeError time.time() takes no arguments (1 given)
+time.monotonic_ns(1) -> TypeError time.monotonic_ns() takes no arguments (1 given)
+time.strftime() -> TypeError strftime() takes at least 1 argument (0 given)
+gc.collect(1, 2) -> TypeError collect() takes at most 1 argument (2 given)
+gc.isenabled(1) -> TypeError gc.isenabled() takes no arguments (1 given)
+sys.getrecursionlimit(1) -> TypeError sys.getrecursionlimit() takes no arguments (1 given)
+sys.setrecursionlimit() -> TypeError sys.setrecursionlimit() takes exactly one argument (0 given)
+sys.intern() -> TypeError sys.intern() takes exactly one argument (0 given)
+sys.exit(1, 2) -> TypeError exit expected at most 1 argument, got 2
+binascii.crc32() -> TypeError crc32 expected at least 1 argument, got 0
+binascii.hexlify() -> TypeError hexlify() missing required argument 'data' (pos 1)
+binascii.b2a_base64(b'', True) -> TypeError b2a_base64() takes exactly 1 positional argument (2 given)
+_struct.calcsize() -> TypeError _struct.calcsize() takes exactly one argument (0 given)
+unicodedata.name() -> TypeError name expected at least 1 argument, got 0
+unicodedata.lookup('A', 1) -> TypeError unicodedata.lookup() takes exactly one argument (2 given)
+marshal.dumps() -> TypeError dumps expected at least 1 argument, got 0
+marshal.loads(b'', 1) -> TypeError marshal.loads() takes exactly one argument (2 given)
+select.select([]) -> TypeError select expected at least 3 arguments, got 1
+_codecs.lookup() -> TypeError _codecs.lookup() takes exactly one argument (0 given)
+_codecs.encode() -> TypeError encode() missing required argument 'obj' (pos 1)
+_weakref.getweakrefcount() -> TypeError _weakref.getweakrefcount() takes exactly one argument (0 given)
+_string.formatter_parser() -> TypeError _string.formatter_parser() takes exactly one argument (0 given)
+_thread.allocate_lock(1) -> TypeError _thread.allocate_lock() takes no arguments (1 given)
+_thread.get_ident(1) -> TypeError _thread.get_ident() takes no arguments (1 given)
+_locale.setlocale() -> TypeError setlocale expected at least 1 argument, got 0
+atexit._clear(1) -> TypeError atexit._clear() takes no arguments (1 given)
+atexit.unregister() -> TypeError atexit.unregister() takes exactly one argument (0 given)
+45

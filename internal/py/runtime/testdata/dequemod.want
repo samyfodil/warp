@@ -1,0 +1,60 @@
+deque([0, 1, 2, 3, 4]) 5 0 4 None False [4, 3, 2, 1, 0] True False
+deque([-2, -1, 0, 1, 2, 3, 4, 5, 6]) 7 -3 deque([-2, -1, 0, 1, 2, 3, 4, 5, 6])
+deque([5, 6, -2, -1, 0, 1, 2, 3, 4])
+deque([-1, 0, 1, 2, 3, 4, 5, 6, -2])
+deque([-2, -1, 0, 1, 2, 3, 4, 5, 6])
+deque(['w', -2, -1, 'x', 0, 1, 2, 3, 4, 5, 'y', 6, 'z'])
+deque(['w', -2, -1, 0, 1, 2, 3, 4, 5, 'y', 6, 'z']) 9 6 6 1
+ValueError: 99 is not in deque ValueError: 99 is not in deque TypeError: index() takes at least 1 argument (0 given) TypeError: index() takes at most 3 arguments (4 given) TypeError: slice indices must be integers or have an __index__ method
+deque(['z', 6, 'y', 5, 4, 3, 2, 1, 0, -1, -2, 'w'])
+deque([6, 'set', 5, 4, 3, 2, 1, 0, -1, -2]) IndexError: deque index out of range TypeError: sequence index must be integer, not 'str' TypeError: sequence index must be integer, not 'slice'
+IndexError: deque index out of range IndexError: deque index out of range -2 set
+deque([2, 3, 4], maxlen=3)
+deque([0, 2, 3], maxlen=3)
+deque([3, 7, 8], maxlen=3)
+deque([-1, 3, 7], maxlen=3)
+IndexError: deque already at its maximum size 3 AttributeError: attribute 'maxlen' of 'collections.deque' objects is not writable
+deque([], maxlen=0) 0
+deque(['b', 'c'], maxlen=2) deque([]) ValueError: maxlen must be non-negative TypeError: an integer is required OverflowError: Python int too large to convert to C ssize_t TypeError: deque() takes at most 2 arguments (3 given) TypeError: 'nope' is an invalid keyword argument for deque()
+deque([1], maxlen=4) TypeError: argument for deque() given by name ('iterable') and position (1)
+deque([1, 2, 1, 2])
+deque([2, 1, 2, 1, 1, 2, 1, 2])
+deque([2, 1, 2, 1, 1, 2, 1, 2, 9])
+deque([2, 1, 2, 1, 1, 2, 1, 2, 9, 2, 1, 2, 1, 1, 2, 1, 2, 9]) deque([]) deque([1, 1]) deque([])
+deque([1, 2, 3]) TypeError: can only concatenate deque (not "list") to deque TypeError: can only concatenate list (not "collections.deque") to list TypeError: can't multiply sequence by non-int of type 'float'
+TypeError: can't multiply sequence by non-int of type 'float' TypeError: unsupported operand type(s) for -: 'collections.deque' and 'collections.deque'
+deque([1, 1, 1], maxlen=3) deque([2, 1, 2], maxlen=3)
+True True True True True False False TypeError: '<' not supported between instances of 'collections.deque' and 'list'
+TypeError: unhashable type: 'collections.deque' None
+deque([1, [...]]) deque([], maxlen=2)
+_deque_iterator collections 3 1 2 [2, 3] 0
+RuntimeError: deque mutated during iteration RuntimeError: deque mutated during iteration
+_deque_reverse_iterator 4 [3, 2, 1]
+RuntimeError: deque mutated during iteration
+RuntimeError: deque mutated during iteration RuntimeError: deque mutated during iteration IndexError: deque mutated during iteration RuntimeError: deque mutated during iteration
+[2, 3] [1] TypeError: argument 1 must be collections.deque, not list TypeError: function takes at least 1 argument (0 given)
+0 TypeError: type 'collections._deque_iterator' is not an acceptable base type
+deque([1, [2]], maxlen=5) deque([1, [2]], maxlen=5) deque([1, [2]], maxlen=5) True False deque
+(<class 'collections.deque'>, ((), 5)) (<class 'collections.deque'>, ()) [1, [2]]
+deque([1, [2]], maxlen=5) deque(['a', 'b'])
+D([1, 2], maxlen=4) D D D {'attr': 5}
+D([1, 2], maxlen=4) D 5 True
+TypeError: E.__init__() missing 1 required positional argument: 'extra'
+collections.deque[int] collections.deque[str] True
+TypeError: unbound method deque.append() needs an argument TypeError: deque.append() takes exactly one argument (0 given) TypeError: deque.append() takes exactly one argument (2 given) TypeError: deque.pop() takes no arguments (1 given) TypeError: descriptor 'append' for 'collections.deque' objects doesn't apply to a 'list' object
+TypeError: deque.rotate expected at most 1 argument, got 2 TypeError: 'str' object cannot be interpreted as an integer TypeError: insert() takes exactly 2 arguments (1 given)
+[9990, 9991, 9992, 9993, 9994, 9995, 9996, 9997, 9998, 9999] 10
+999 9999 1010 499
+defaultdict(<class 'list'>, {'a': [1], 'b': []}) <class 'list'> {'a': [1], 'b': []} no dict 2
+defaultdict(None, {}) defaultdict(None, {1: 2}) defaultdict(<class 'int'>, {'a': 1}) TypeError: first argument must be callable or None KeyError: 'k'
+defaultdict(<class 'int'>, {'x': 1}) defaultdict(<class 'int'>, {'x': 1}) defaultdict(<class 'int'>, {'x': 1}) defaultdict (<class 'collections.defaultdict'>, (<class 'int'>,), None, None) [('x', 1)]
+defaultdict(<class 'int'>, {'x': 1}) defaultdict(<class 'int'>, {'x': 1, 'y': 2}) defaultdict(<class 'int'>, {'z': 3, 'x': 1}) defaultdict defaultdict
+defaultdict(<class 'int'>, {'x': 1, 'w': 4}) TypeError: unsupported operand type(s) for |: 'collections.defaultdict' and 'int'
+True <class 'str'>
+None KeyError: 'zz'
+defaultdict(<built-in method copy
+collections.defaultdict[str, int] True
+custom DD(<class 'int'>, {}) DD
+21 {'a': 42} True
+OrderedDict({'a': 1, 'b': 2}) collections [('l', 2), ('h', 1)]
+45

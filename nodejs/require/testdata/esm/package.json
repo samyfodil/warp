@@ -1,0 +1,20 @@
+{
+  "name": "esm-fixture",
+  "private": true,
+  "imports": {
+    "#internal/*": "./lib/internal/*.js",
+    "#cfg": {
+      "node": {
+        "import": "./lib/cfg-import.mjs",
+        "require": "./lib/cfg-require.cjs"
+      },
+      "default": "./lib/cfg-default.js"
+    },
+    "#dep": "dual",
+    "#missing": "./lib/missing.js"
+  },
+  "exports": {
+    ".": "./lib/self.mjs",
+    "./self-sub": "./lib/self-sub.cjs"
+  }
+}

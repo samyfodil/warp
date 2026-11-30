@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 752" width="800" height="752" role="img" aria-labelledby="title desc">
+<title id="title">How warp runs a program</title>
+<desc id="desc">A JavaScript or Python 3.12 program is parsed and compiled once into one register bytecode, shared by both languages; bytecode read from bytes is verified first. Each instruction is linked from a per-architecture template into amd64 or arm64 machine code, which calls shared hand-written kernels and native builtins; hot functions can move on to an optimizing second tier. The rare case a template does not handle is handed to the bytecode interpreter, the oracle every tier agrees with, and execution comes back. Every value of both languages lives in one capped arena with a precise, non-moving collector. A program that passes its memory cap, its deadline or an interrupt from Go stops with an error it cannot catch, and the runtime stays usable.</desc>
+<style>
+svg { --card: #151b23; --stroke: #3d444d; --text: #f0f6fc; --muted: #9198a1; --pill: #0d1117; --pillstroke: #3d444d; --line: #656c76; --mod1: #0f2138; --mod2: #1d1736; --modstroke: #1f6feb; --green: #3fb950; --amber: #d29922; --blue: #4493f8; --violet: #ab7df8; --red: #f85149; --dot: #79c0ff; }
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--text); }
+.mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+.tag { font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; }
+.title { font-size: 17px; font-weight: 600; }
+.sub { font-size: 13px; fill: var(--muted); }
+.small { font-size: 11.5px; fill: var(--muted); }
+.chip { font-size: 11px; fill: var(--text); }
+.procname { font-size: 14px; font-weight: 600; fill: var(--blue); }
+.card { fill: var(--card); stroke: var(--stroke); stroke-width: 1; }
+.pill { fill: var(--pill); stroke: var(--pillstroke); stroke-width: 1; }
+.labelpill { fill: var(--card); stroke: var(--stroke); stroke-width: 1; }
+.module { fill: url(#module); stroke: var(--modstroke); stroke-width: 1.2; }
+.wire { stroke: var(--line); stroke-width: 1.5; fill: none; }
+.head { stroke: var(--line); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.miss { stroke: var(--red); stroke-width: 1.5; fill: none; stroke-dasharray: 4 4; opacity: 0.55; }
+.misshead { stroke: var(--red); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
+.badge { stroke-width: 1; fill-opacity: 0.12; }
+.badgetext { font-size: 11px; font-weight: 600; }
+.badgetext.green { fill: var(--green); } .badgetext.amber { fill: var(--amber); } .badgetext.blue { fill: var(--blue); }
+.badgetext.violet { fill: var(--violet); } .badgetext.red { fill: var(--red); }
+.tag.green { fill: var(--green); } .tag.amber { fill: var(--amber); } .tag.blue { fill: var(--blue); } .tag.violet { fill: var(--violet); } .tag.red { fill: var(--red); }
+.glow { fill-opacity: 0.22; stroke-width: 1.5; }
+.glowcard { fill-opacity: 0.09; stroke-width: 1.8; }
+.dot { fill: var(--dot); }
+.reddot { fill: var(--red); }
+.mod1 { stop-color: var(--mod1); } .mod2 { stop-color: var(--mod2); }
+</style>
+<defs><linearGradient id="module" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="mod1"/><stop offset="1" class="mod2"/></linearGradient></defs>
+<rect x="110" y="14" width="580" height="76" rx="12" class="card"/>
+<text x="400.0" y="37.0" class="tag green" text-anchor="middle">PROGRAM</text>
+<text x="400.0" y="59.0" class="title" text-anchor="middle">JavaScript and Python 3.12</text>
+<text x="400.0" y="78.0" class="sub" text-anchor="middle">scripts · ES modules · Node.js apps · CPython's command line</text>
+<rect x="20" y="140" width="760" height="440" rx="16" class="module"/>
+<text x="760.0" y="168.0" class="procname mono" text-anchor="end">warp: one engine in pure Go</text>
+<text x="760.0" y="186.0" class="small" text-anchor="end">no cgo, embeds in any Go program</text>
+<path d="M200,90 L200,196" class="wire"/>
+<path d="M195,191 L200,196 L205,191" class="head"/>
+<rect x="113.8" y="106" width="172.5" height="22" rx="11" class="labelpill"/>
+<text x="200.0" y="121.0" class="small" text-anchor="middle">parsed and compiled once</text>
+<rect x="40" y="196" width="320" height="148" rx="12" class="card"/>
+<text x="58.0" y="221.0" class="tag violet" text-anchor="start">BYTECODE</text>
+<rect x="275.8" y="207" width="70.2" height="22" rx="11" class="badge" style="fill:var(--violet);stroke:var(--violet)"/>
+<text x="310.9" y="222.0" class="badgetext violet" text-anchor="middle">verified</text>
+<text x="58.0" y="246.0" class="title" text-anchor="start">One register bytecode</text>
+<text x="58.0" y="267.0" class="small" text-anchor="start">Both languages compile to one format;</text>
+<text x="58.0" y="283.0" class="small" text-anchor="start">bytecode read from bytes is verified.</text>
+<rect x="56.0" y="300" width="65.0" height="24" rx="6" class="pill"/>
+<text x="88.5" y="316.0" class="chip mono" text-anchor="middle">GETPROP</text>
+<rect x="127.0" y="300" width="38.1" height="24" rx="6" class="pill"/>
+<text x="146.0" y="316.0" class="chip mono" text-anchor="middle">ADD</text>
+<rect x="171.1" y="300" width="31.4" height="24" rx="6" class="pill"/>
+<text x="186.8" y="316.0" class="chip mono" text-anchor="middle">LT</text>
+<rect x="208.5" y="300" width="44.8" height="24" rx="6" class="pill"/>
+<text x="230.9" y="316.0" class="chip mono" text-anchor="middle">CALL</text>
+<rect x="259.4" y="300" width="78.4" height="24" rx="6" class="pill"/>
+<text x="298.6" y="316.0" class="chip mono" text-anchor="middle">PYGETATTR</text>
+<rect x="40" y="366" width="320" height="128" rx="12" class="card"/>
+<text x="58.0" y="391.0" class="tag amber" text-anchor="start">INTERPRETER</text>
+<text x="58.0" y="416.0" class="title" text-anchor="start">The oracle for every tier</text>
+<rect x="56.0" y="428" width="105.8" height="24" rx="6" class="pill"/>
+<text x="108.9" y="444.0" class="chip" text-anchor="middle">every platform</text>
+<rect x="167.8" y="428" width="145.5" height="24" rx="6" class="pill"/>
+<text x="240.5" y="444.0" class="chip mono" text-anchor="middle">WithInterpreterOnly</text>
+<rect x="56.0" y="458" width="124.6" height="24" rx="6" class="pill"/>
+<text x="118.3" y="474.0" class="chip" text-anchor="middle">template handoffs</text>
+<rect x="186.6" y="458" width="111.9" height="24" rx="6" class="pill"/>
+<text x="242.6" y="474.0" class="chip mono" text-anchor="middle">-tier bytecode</text>
+<rect x="440" y="196" width="320" height="298" rx="12" class="card"/>
+<text x="458.0" y="221.0" class="tag blue" text-anchor="start">MACHINE CODE</text>
+<rect x="644.5" y="207" width="101.5" height="22" rx="11" class="badge" style="fill:var(--blue);stroke:var(--blue)"/>
+<text x="695.2" y="222.0" class="badgetext blue" text-anchor="middle">amd64 · arm64</text>
+<text x="458.0" y="246.0" class="title" text-anchor="start">Linked, not compiled</text>
+<text x="458.0" y="267.0" class="small" text-anchor="start">Each instruction links from its template,</text>
+<text x="458.0" y="283.0" class="small" text-anchor="start">so code starts with no compile pause.</text>
+<rect x="456.0" y="300" width="118.3" height="24" rx="6" class="pill"/>
+<text x="515.2" y="316.0" class="chip" text-anchor="middle">per-op templates</text>
+<rect x="580.3" y="300" width="112.0" height="24" rx="6" class="pill"/>
+<text x="636.3" y="316.0" class="chip" text-anchor="middle">jitcore kernels</text>
+<rect x="456.0" y="330" width="112.0" height="24" rx="6" class="pill"/>
+<text x="512.0" y="346.0" class="chip" text-anchor="middle">native builtins</text>
+<rect x="574.0" y="330" width="99.5" height="24" rx="6" class="pill"/>
+<text x="623.8" y="346.0" class="chip" text-anchor="middle">inline caches</text>
+<rect x="456.0" y="360" width="87.0" height="24" rx="6" class="pill"/>
+<text x="499.5" y="376.0" class="chip" text-anchor="middle">AOT at load</text>
+<rect x="549.0" y="360" width="112.0" height="24" rx="6" class="pill"/>
+<text x="605.0" y="376.0" class="chip" text-anchor="middle">JIT on hot code</text>
+<rect x="667.0" y="360" width="36.8" height="24" rx="6" class="pill"/>
+<text x="685.4" y="376.0" class="chip" text-anchor="middle">OSR</text>
+<rect x="456.0" y="390" width="87.0" height="24" rx="6" class="pill"/>
+<text x="499.5" y="406.0" class="chip" text-anchor="middle">second tier</text>
+<rect x="549.0" y="390" width="36.8" height="24" rx="6" class="pill"/>
+<text x="567.4" y="406.0" class="chip" text-anchor="middle">SSA</text>
+<rect x="591.8" y="390" width="93.2" height="24" rx="6" class="pill"/>
+<text x="638.4" y="406.0" class="chip" text-anchor="middle">deopt guards</text>
+<rect x="456.0" y="420" width="187.3" height="24" rx="6" class="pill"/>
+<text x="549.6" y="436.0" class="chip" text-anchor="middle">Python with exact refcounts</text>
+<rect x="40" y="516" width="720" height="48" rx="12" class="card"/>
+<text x="58.0" y="545.0" class="tag green" text-anchor="start">ARENA</text>
+<rect x="126.0" y="528" width="118.6" height="24" rx="6" class="pill"/>
+<text x="185.3" y="544.0" class="chip mono" text-anchor="middle">{kind, payload}</text>
+<rect x="250.6" y="528" width="55.6" height="24" rx="6" class="pill"/>
+<text x="278.5" y="544.0" class="chip" text-anchor="middle">shapes</text>
+<rect x="312.3" y="528" width="61.9" height="24" rx="6" class="pill"/>
+<text x="343.2" y="544.0" class="chip" text-anchor="middle">strings</text>
+<rect x="380.2" y="528" width="155.9" height="24" rx="6" class="pill"/>
+<text x="458.1" y="544.0" class="chip" text-anchor="middle">precise, non-moving GC</text>
+<rect x="542.1" y="528" width="137.1" height="24" rx="6" class="pill"/>
+<text x="610.7" y="544.0" class="chip" text-anchor="middle">one cap per runtime</text>
+<path d="M360,250 L440,250" class="wire"/>
+<path d="M435,245 L440,250 L435,255" class="head"/>
+<text x="400.0" y="242.0" class="small" text-anchor="middle">linked</text>
+<path d="M440,406 L360,406" class="wire"/>
+<path d="M365,401 L360,406 L365,411" class="head"/>
+<path d="M360,450 L440,450" class="wire"/>
+<path d="M435,445 L440,450 L435,455" class="head"/>
+<text x="400.0" y="398.0" class="small" text-anchor="middle">handoff</text>
+<text x="400.0" y="468.0" class="small" text-anchor="middle">back</text>
+<path d="M200,344 L200,366" class="wire"/>
+<path d="M195,361 L200,366 L205,361" class="head"/>
+<path d="M200,494 L200,516" class="wire"/>
+<path d="M195,511 L200,516 L205,511" class="head"/>
+<path d="M600,494 L600,516" class="wire"/>
+<path d="M595,511 L600,516 L605,511" class="head"/>
+<rect x="110" y="606" width="580" height="82" rx="12" class="card"/>
+<text x="400.0" y="630.0" class="tag red" text-anchor="middle">BOUNDS</text>
+<text x="400.0" y="653.0" class="title" text-anchor="middle">memory cap · deadline · interrupt from Go</text>
+<text x="400.0" y="673.0" class="sub" text-anchor="middle">the run stops with an error it cannot catch; the runtime stays usable</text>
+<path d="M40,540 L30,540 L30,647 L110,647" class="miss"/>
+<path d="M105,642 L110,647 L105,652" class="misshead"/>
+<text x="400.0" y="718.0" class="small" text-anchor="middle">Machine code on Linux, macOS and Windows, on amd64 and arm64; the bytecode VM everywhere else.</text>
+<text x="400.0" y="735.0" class="small" text-anchor="middle">A program reaches files, sockets and processes only through the host its embedder grants.</text>
+<circle r="4.5" class="dot" opacity="0">
+  <animateMotion path="M200,90 L200,196" keyPoints="0;0;1;1" keyTimes="0;0.000;0.050;1" calcMode="linear" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.000;0.000;0.055;0.067;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</circle>
+<rect x="56.0" y="300" width="65.0" height="24" rx="6" class="glow" style="fill:var(--violet);stroke:var(--violet)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.048;0.060;0.090;0.102;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="127.0" y="300" width="38.1" height="24" rx="6" class="glow" style="fill:var(--violet);stroke:var(--violet)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.083;0.095;0.125;0.137;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="171.1" y="300" width="31.4" height="24" rx="6" class="glow" style="fill:var(--violet);stroke:var(--violet)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.118;0.130;0.160;0.172;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="208.5" y="300" width="44.8" height="24" rx="6" class="glow" style="fill:var(--violet);stroke:var(--violet)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.153;0.165;0.195;0.207;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="259.4" y="300" width="78.4" height="24" rx="6" class="glow" style="fill:var(--violet);stroke:var(--violet)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.188;0.200;0.230;0.242;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<circle r="4.5" class="dot" opacity="0">
+  <animateMotion path="M360,250 L440,250" keyPoints="0;0;1;1" keyTimes="0;0.240;0.290;1" calcMode="linear" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.228;0.240;0.295;0.307;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</circle>
+<rect x="440.0" y="196" width="320.0" height="298" rx="12" class="glowcard" style="fill:var(--blue);stroke:var(--blue)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.278;0.290;0.330;0.342;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="456.0" y="300" width="118.3" height="24" rx="6" class="glow" style="fill:var(--blue);stroke:var(--blue)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.318;0.330;0.390;0.402;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="580.3" y="300" width="112.0" height="24" rx="6" class="glow" style="fill:var(--blue);stroke:var(--blue)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.343;0.355;0.415;0.427;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="574.0" y="330" width="99.5" height="24" rx="6" class="glow" style="fill:var(--blue);stroke:var(--blue)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.368;0.380;0.440;0.452;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<circle r="4.5" class="dot" opacity="0">
+  <animateMotion path="M440,406 L360,406" keyPoints="0;0;1;1" keyTimes="0;0.440;0.490;1" calcMode="linear" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.428;0.440;0.495;0.507;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</circle>
+<rect x="40.0" y="366" width="320.0" height="128" rx="12" class="glowcard" style="fill:var(--amber);stroke:var(--amber)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.478;0.490;0.540;0.552;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="56.0" y="458" width="124.6" height="24" rx="6" class="glow" style="fill:var(--amber);stroke:var(--amber)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.478;0.490;0.540;0.552;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<circle r="4.5" class="dot" opacity="0">
+  <animateMotion path="M360,450 L440,450" keyPoints="0;0;1;1" keyTimes="0;0.540;0.590;1" calcMode="linear" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.528;0.540;0.595;0.607;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</circle>
+<circle r="4.5" class="dot" opacity="0">
+  <animateMotion path="M600,494 L600,516" keyPoints="0;0;1;1" keyTimes="0;0.600;0.640;1" calcMode="linear" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.588;0.600;0.645;0.657;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</circle>
+<rect x="126.0" y="528" width="118.6" height="24" rx="6" class="glow" style="fill:var(--green);stroke:var(--green)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.628;0.640;0.700;0.712;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="250.6" y="528" width="55.6" height="24" rx="6" class="glow" style="fill:var(--green);stroke:var(--green)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.643;0.655;0.715;0.727;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="380.2" y="528" width="155.9" height="24" rx="6" class="glow" style="fill:var(--green);stroke:var(--green)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.658;0.670;0.730;0.742;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="542.1" y="528" width="137.1" height="24" rx="6" class="glow" style="fill:var(--red);stroke:var(--red)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.708;0.720;0.780;0.792;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<circle r="4.5" class="reddot" opacity="0">
+  <animateMotion path="M40,540 L30,540 L30,647 L110,647" keyPoints="0;0;1;1" keyTimes="0;0.740;0.860;1" calcMode="linear" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.728;0.740;0.865;0.877;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</circle>
+<rect x="110.0" y="606" width="580.0" height="82" rx="12" class="glowcard" style="fill:var(--red);stroke:var(--red)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.848;0.860;0.970;0.982;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+<rect x="40.0" y="516" width="720.0" height="48" rx="12" class="glowcard" style="fill:var(--red);stroke:var(--red)" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0.000;0.868;0.880;0.970;0.982;1.000" dur="9.0s" begin="0.4s" repeatCount="indefinite"/>
+</rect>
+</svg>

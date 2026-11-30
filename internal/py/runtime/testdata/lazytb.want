@@ -1,0 +1,9 @@
+after yield: KeyError(1) 4
+out: None
+[1, 2]
+tb after resume: 14 18
+['h']
+escaped: k 22 ['err']
+locals at exit: 42
+reraise: [40, None]
+format_exc: ['    ~~^^^^^', "KeyError: 'x'"]

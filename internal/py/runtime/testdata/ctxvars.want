@@ -1,0 +1,35 @@
+['Context', 'ContextVar', 'Token', 'copy_context']
+<class '_contextvars.Context'> _contextvars ['copy', 'get', 'items', 'keys', 'run', 'values']
+<class '_contextvars.ContextVar'> _contextvars ['get', 'name', 'reset', 'set']
+<class '_contextvars.Token'> _contextvars ['MISSING', 'old_value', 'var']
+MISSING Token <class 'Token.MISSING'>
+<ContextVar name='x' default=1 <ContextVar name='w' x 1 7
+LookupError <ContextVar name='w'
+TypeError: context variable name must be a str
+TypeError: ContextVar() takes exactly 1 positional argument (0 given)
+RuntimeError: Tokens can only be created by ContextVars
+TypeError: Context() does not accept any arguments
+type '_contextvars.Context' is not an acceptable base type
+type '_contextvars.ContextVar' is not an acceptable base type
+type '_contextvars.Token' is not an acceptable base type
+<Token var=<ContextVar n True True <Token.MISSING> 5
+1
+RuntimeError <Token used var=<ContextVar name='x' default=1
+RuntimeError <Token used var=<ContextVar name='x' default=1
+TypeError expected an instance of Token, got 1
+<class '_contextvars.Context'> False
+3 3 True True keys 3
+TypeError: a ContextVar key was expected, got 1
+TypeError: a ContextVar key was expected, got 1
+KeyError <ContextVar name='x' default=1
+9 3 9
+cannot enter context: <_contextvars.Context object
+TypeError: run() missing 1 required positional argument
+_contextvars.ContextVar[int] _contextvars.Token[int] True
+TypeError: unhashable type: '_contextvars.Context'
+True False 0
+[(None, 0)]
+TypeError: ContextVar.set() takes exactly one argument (0 given)
+42 42 3
+True
+45

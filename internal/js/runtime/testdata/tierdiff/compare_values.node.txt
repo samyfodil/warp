@@ -1,0 +1,12 @@
+0|lt:true|true,true,false,false,false,true|false|3
+true|ge:true|false,true,false,true,true,false|true|1
+true|ge:true|false,false,true,true,false,true|false|1
+0|lt:true|true,true,false,false,false,true|false|3
+0|lt:true|true,true,false,false,false,true|false|3
+0|ge:false|false,false,false,false,false,true|true|1
+0|lt:true|true,true,false,false,false,true|false|3
+true|ge:true|false,false,true,true,false,true|false|1
+true|ge:true|false,true,false,true,true,true|true|1
+0|ge:false|false,false,false,false,false,true|true|1
+0|lt:true|true,true,false,false,false,true|false|3
+loopCmp 5/5 4/3 0/0

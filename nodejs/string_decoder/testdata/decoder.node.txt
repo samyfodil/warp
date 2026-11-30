@@ -1,0 +1,24 @@
+utf8 step 1 "a","","","€","","","","𝄞","","ü","","","✓","z","|"
+utf8 step 2 "a","€","","𝄞","ü","","✓z","|"
+utf8 step 3 "a","€","𝄞","ü","✓z","|"
+utf8 step 5 "a€","𝄞ü","✓z","|"
+utf16le step 1 "","a","","€","","\ud834","","\udd1e","","ü","","✓","","z","|"
+utf16le step 3 "a","€","𝄞","ü✓","z","|"
+base64 "","aGVs","bG8s","","IHdv","cmxk","","|IQ==" "aGVs","bG8s","IHdvcmxk","","|IQ=="
+base64url "","aGVs","bG8s","","IHdv","cmxk","","|IQ" "aGVs","bG8s","IHdvcmxk","","|IQ"
+hex "6865","6c6c","6f2c","2077","6f72","6c64","21","|" "68656c6c","6f2c2077","6f726c64","21","|"
+latin1 "he","ll","o,"," w","or","ld","!","|" "hell","o, w","orld","!","|"
+ascii "he","ll","o,"," w","or","ld","!","|" "hell","o, w","orld","!","|"
+lone continuation "�","a","|"
+truncated at end "","","|�"
+interrupted "","�a","b","|"
+overlong lead "���","|"
+lone high surrogate u16 "","\ud83d","|"
+encoding utf8 utf8 utf16le latin1
+lastNeed 2 lastTotal 3 lastChar 226
+end with extra "€"
+write string "already a string"
+write empty ""
+text() "yz"
+bad encoding ERR_UNKNOWN_ENCODING Unknown encoding: klingon
+bad write ERR_INVALID_ARG_TYPE The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received type number (42)

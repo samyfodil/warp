@@ -1,0 +1,25 @@
+servers ["127.0.0.1:PORT"]
+A ["10.0.0.1","10.0.0.2"]
+A ttl [{"address":"10.0.0.1","ttl":300},{"address":"10.0.0.2","ttl":60}]
+AAAA [{"address":"2001:db8::1","ttl":120}]
+MX [{"exchange":"mail.example.test","priority":10},{"exchange":"mx2.example.test","priority":20}]
+TXT [["v=spf1"," -all"],["hello"]]
+NS ["ns1.example.test"]
+SOA {"nsname":"ns1.example.test","hostmaster":"admin.example.test","serial":2024010101,"refresh":7200,"retry":3600,"expire":1209600,"minttl":300}
+CAA [{"critical":0,"issue":"ca.test"}]
+SRV [{"name":"sip.example.test","port":5060,"priority":1,"weight":5}]
+NAPTR [{"flags":"S","service":"SIP+D2U","regexp":"","replacement":"_sip._udp.example.test","order":100,"preference":10}]
+CNAME ["example.test"]
+A via CNAME [{"address":"10.0.0.1","ttl":50},{"address":"10.0.0.2","ttl":50}]
+PTR ["host.example.test"]
+reverse ["host.example.test"]
+ANY [{"address":"10.0.0.1","ttl":300,"type":"A"},{"address":"10.0.0.2","ttl":60,"type":"A"},{"address":"2001:db8::1","ttl":120,"type":"AAAA"},{"exchange":"mail.example.test","priority":10,"type":"MX"},{"exchange":"mx2.example.test","priority":20,"type":"MX"},{"value":"ns1.example.test","type":"NS"},{"entries":["v=spf1"," -all"],"type":"TXT"},{"entries":["hello"],"type":"TXT"},{"nsname":"ns1.example.test","hostmaster":"admin.example.test","serial":2024010101,"refresh":7200,"retry":3600,"expire":1209600,"minttl":300,"type":"SOA"},{"critical":0,"issue":"ca.test","type":"CAA"}]
+NXDOMAIN error ENOTFOUND queryA missing.example.test
+NODATA error ENODATA querySrv example.test
+SERVFAIL error ESERVFAIL queryA fail.example.test
+timeout error ETIMEOUT queryA drop.example.test
+truncated 1871 [["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0"],["xxxxxxxxxxx
+promises [{"exchange":"mail.example.test","priority":10},{"exchange":"mx2.example.test","priority":20}]
+lookup 127.0.0.1 4
+lookup all [{"address":"::1","family":6}]
+cancelled ECANCELLED

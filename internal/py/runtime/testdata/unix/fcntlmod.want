@@ -1,0 +1,34 @@
+1 False
+0 True
+False
+0 True True
+False True
+read BlockingIOError
+0
+True True
+False
+b'hi'
+False
+0
+True
+recv BlockingIOError
+True None
+b'x'
+TypeError 'float' object cannot be interpreted as an integer
+TypeError 'bytearray' object cannot be interpreted as an integer
+TypeError 'str' object cannot be interpreted as an integer
+ValueError file descriptor cannot be a negative integer (-1)
+ValueError fcntl string arg too long
+TypeError fcntl expected at least 2 arguments, got 0
+unknown command OSError
+TypeError 'float' object cannot be interpreted as an integer
+ValueError ioctl string arg too long
+0 3
+(3,)
+unrecognized lockf argument
+argument must be an int, or have a fileno() method.
+True
+busy BlockingIOError
+waited True
+1 2 4 8
+45

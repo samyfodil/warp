@@ -1,0 +1,130 @@
+// path edge cases, posix and win32. Every result is printed; testdata/path.node.txt is node's output.
+// Results that depend on the working directory print it as <cwd>, and its parent and grandparent
+// (which '..' reaches) as <cwd-1> and <cwd-2>.
+const path = require('path');
+const cwd = process.cwd();
+const dirs = [cwd, path.posix.dirname(cwd), path.posix.dirname(path.posix.dirname(cwd))].filter((d) => d.length > 1);
+function show(v) {
+  let s = JSON.stringify(v);
+  if (typeof s === 'string') {
+    dirs.forEach((d, i) => {
+      const token = i === 0 ? '<cwd>' : `<cwd-${i}>`;
+      const win = JSON.stringify(d.replace(/\//g, '\\')).slice(1, -1);
+      s = s.split(win).join(token).split(d).join(token);
+    });
+  }
+  return s;
+}
+function call(ns, name, args) {
+  let r;
+  try {
+    r = show(path[ns][name](...args));
+  } catch (e) {
+    r = `throws ${e.name} ${e.code} ${e.message}`;
+  }
+  print(`${ns}.${name}(${args.map((a) => JSON.stringify(a)).join(', ')}) = ${r}`);
+}
+
+print('default is posix', path === path.posix, path.sep, path.delimiter);
+print('cross links', path.posix.win32 === path.win32, path.win32.posix === path.posix, path.win32.win32 === path.win32);
+print('require path/posix', require('path/posix') === path.posix, require('path/win32') === path.win32, require('node:path') === path);
+print('seps', path.win32.sep, path.win32.delimiter, path.posix.sep, path.posix.delimiter);
+
+const singles = [
+  '', '.', '..', '/', '//', '///', 'a', 'a/', 'a//', '/a', '/a/', '//a', '///a', 'a/b', 'a/b/', '/a/b',
+  '/a/b/', 'a/./b', 'a/../b', '/a/../..', '/../a', '../a', '../../a/b', './a', './', './/', 'a/..', 'a/../',
+  '/a/b/c/../../d', 'a/b/../../..', '.a', '..a', 'a.', 'a..', '.a.b', 'a.b.c', 'a.b/', '/a.b/c', '/a/b.c.d',
+  'file.txt', '/file.txt/', '.bashrc', '/..', '/../', '/.', 'a\\b', 'a\\b\\', '\\', '\\\\', '\\a', 'C:',
+  'C:\\', 'C:/', 'C:a', 'C:\\a', 'C:\\a\\', 'C:/a/b', 'c:\\a\\..\\..', 'C:..\\a', '\\\\server\\share',
+  '\\\\server\\share\\', '\\\\server\\share\\a\\b', '//server/share/a', '\\\\?\\C:\\a', '\\\\.\\pipe\\x',
+  '\\\\server', '\\\\server\\', 'a:b', 'file:stream', '/a/b/c.', '/a/b/.c', 'x/..', '.../a', 'a/.../b',
+  ' ', 'a b/c d.e', 'dir/file.tar.gz', '/foo/bar/baz/asdf/quux.html', 'C:\\path\\dir\\file.txt',
+];
+
+const fns = ['normalize', 'isAbsolute', 'dirname', 'basename', 'extname', 'parse', 'toNamespacedPath'];
+for (const ns of ['posix', 'win32']) {
+  for (const fn of fns) {
+    for (const s of singles) call(ns, fn, [s]);
+  }
+}
+
+const suffixes = [
+  ['/a/b.txt', '.txt'], ['/a/b.txt', 'txt'], ['/a/b.txt', 'b.txt'], ['/a/b.txt', '.TXT'], ['b.txt', 'x.txt'],
+  ['/a/b.txt/', '.txt'], ['aaa', 'a'], ['aaa', 'aaa'], ['aaa', 'aaaa'], ['a.b', ''], ['/', '/'], ['', ''],
+  ['C:\\a\\b.txt', '.txt'], ['C:\\a\\b.txt', '.TXT'], ['\\\\srv\\share\\x.js', '.js'], ['a/b.js/', 'b.js'],
+];
+for (const ns of ['posix', 'win32']) {
+  for (const args of suffixes) call(ns, 'basename', args);
+}
+
+const joins = [
+  [], [''], ['', ''], ['.', '.'], ['a', 'b'], ['a/', 'b'], ['a', '/b'], ['/a', '/b/'], ['a', '..'], ['a', '../..'],
+  ['/a', '../../..'], ['', 'a'], ['a', ''], ['/', 'a'], ['//', 'a'], ['a', '.', 'b', '..', 'c'], ['/a/', '//b//'],
+  [' ', 'a'], ['a', ' '], ['C:', 'a'], ['C:\\', 'a'], ['\\\\server', 'share'], ['//server', 'share', 'x'],
+  ['\\\\', 'server', 'share'], ['a\\b', 'c'], ['.', '/a'], ['..', 'a'], ['foo', '../../bar'], ['/foo', 'bar', 'baz/asdf', 'quux', '..'],
+  ['//', '/', '//a'], ['C:a', 'b'], ['c:', '\\\\a'],
+];
+for (const ns of ['posix', 'win32']) {
+  for (const args of joins) call(ns, 'join', args);
+}
+
+const resolves = [
+  [], [''], ['/a/b', 'c'], ['/a/b', '/c'], ['/a/b', '../c'], ['/', '..'], ['/a', '', 'b'], ['a/b'], ['.'],
+  ['/foo/bar', './baz'], ['/foo/bar', '/tmp/file/'], ['wwwroot', 'static_files/png/', '../gif/image.gif'],
+  ['/a//b//', 'c//'], ['C:\\a', 'b'], ['C:\\a', 'D:\\b'], ['c:/ignore', 'd:\\a/b\\c/d', '\\e.exe'],
+  ['c:/ignore', 'c:/some/file'], ['d:/ignore', 'd:some/dir//'], ['//server/share', '..', 'relative\\'],
+  ['c:/', '//'], ['c:/', '//dir'], ['c:/', '//server/share'], ['c:/', '//server//share'], ['c:/', '///some//dir'],
+  ['C:\\foo\\tmp.3\\', '..\\tmp.3\\cycles\\root.js'], ['\\\\.\\PHYSICALDRIVE0'], ['\\\\?\\PHYSICALDRIVE0'],
+];
+for (const ns of ['posix', 'win32']) {
+  for (const args of resolves) call(ns, 'resolve', args);
+}
+
+const relatives = [
+  ['/var/lib', '/var'], ['/var/lib', '/bin'], ['/var/lib', '/var/lib'], ['/var/lib', '/var/apache'],
+  ['/var/', '/var/lib'], ['/', '/var/lib'], ['/foo/test', '/foo/test/bar/package.json'],
+  ['/Users/a/web/b/test/mails', '/Users/a/web/b'], ['/foo/bar/baz-quux', '/foo/bar/baz'],
+  ['/foo/bar/baz', '/foo/bar/baz-quux'], ['/baz-quux', '/baz'], ['/baz', '/baz-quux'], ['/page1/page2/foo', '/'],
+  ['', ''], ['a', 'a'], ['a/b', 'a'], ['/a/b/', '/a/b/c/'],
+  ['c:/blah\\blah', 'd:/games'], ['c:/aaaa/bbbb', 'c:/aaaa'], ['c:/aaaa/bbbb', 'c:/cccc'], ['c:/aaaa/bbbb', 'c:/aaaa/bbbb'],
+  ['c:/aaaa/bbbb', 'c:/aaaa/cccc'], ['c:/aaaa/', 'c:/aaaa/cccc'], ['c:/', 'c:\\aaaa\\bbbb'], ['c:/aaaa/bbbb', 'd:\\'],
+  ['c:/AaAa/bbbb', 'c:/aaaa/bbbb'], ['c:/aaaaa/', 'c:/aaaa/cccc'], ['C:\\foo\\bar\\baz\\quux', 'C:\\'],
+  ['C:\\foo\\test', 'C:\\foo\\test\\bar\\package.json'], ['C:\\foo\\bar\\baz-quux', 'C:\\foo\\bar\\baz'],
+  ['C:\\foo\\bar\\baz', 'C:\\foo\\bar\\baz-quux'], ['\\\\foo\\bar', '\\\\foo\\bar\\baz'], ['\\\\foo\\bar\\baz', '\\\\foo\\bar'],
+  ['\\\\foo\\bar\\baz-quux', '\\\\foo\\bar\\baz'], ['\\\\foo\\bar\\baz', '\\\\foo\\bar\\baz-quux'], ['C:\\baz-quux', 'C:\\baz'],
+  ['C:\\baz', 'C:\\baz-quux'], ['\\\\foo\\baz-quux', '\\\\foo\\baz'], ['\\\\foo\\baz', '\\\\foo\\baz-quux'],
+  ['C:\\baz', '\\\\foo\\bar\\baz'], ['\\\\foo\\bar\\baz', 'C:\\baz'],
+];
+for (const ns of ['posix', 'win32']) {
+  for (const args of relatives) call(ns, 'relative', args);
+}
+
+const formats = [
+  { root: '/ignored', dir: '/home/user/dir', base: 'file.txt' }, { root: '/', base: 'file.txt', ext: 'ignored' },
+  { root: '/', name: 'file', ext: '.txt' }, { name: 'file', ext: 'txt' }, { name: 'x', ext: '..' }, { dir: 'd' },
+  { dir: 'd', name: 'n' }, { root: 'C:\\', name: 'f', ext: '.e' }, { dir: 'C:\\path\\dir', base: 'file.txt' }, {},
+  { base: 'b', name: 'n', ext: '.e' }, { root: '/', dir: '/' , base: 'x'},
+];
+for (const ns of ['posix', 'win32']) {
+  for (const o of formats) call(ns, 'format', [o]);
+}
+
+// Round trip: format(parse(p)).
+for (const ns of ['posix', 'win32']) {
+  const out = [];
+  for (const s of singles) out.push(path[ns].format(path[ns].parse(s)));
+  print(`${ns} round trip`, JSON.stringify(out));
+}
+
+// Validation errors.
+for (const ns of ['posix', 'win32']) {
+  call(ns, 'join', ['a', 1]);
+  call(ns, 'resolve', [null]);
+  call(ns, 'normalize', [undefined]);
+  call(ns, 'basename', ['a', 1]);
+  call(ns, 'relative', [{}, 'a']);
+  call(ns, 'format', [null]);
+  call(ns, 'format', ['str']);
+  call(ns, 'dirname', [true]);
+  call(ns, 'toNamespacedPath', [42]);
+}

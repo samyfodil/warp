@@ -1,0 +1,393 @@
+package crypto
+
+import (
+	"bytes"
+	"crypto"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/sha512"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"fmt"
+	"net"
+	"strings"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/buffer"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/certobj"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+// The crypto binding's X509Certificate (src/crypto/crypto_x509.cc), which node's
+// lib/internal/crypto/x509.js wraps: a parsed certificate and what can be asked of it.
+
+// X509_CHECK_FLAG_*, as OpenSSL numbers them.
+const (
+	checkAlwaysSubject      = 0x1
+	checkNoWildcards        = 0x2
+	checkNoPartialWildcards = 0x4
+	checkMultiLabel         = 0x8
+	checkSingleLabelSubdom  = 0x10
+	checkNeverSubject       = 0x20
+)
+
+type x509Handle struct {
+	cert   *x509.Certificate
+	issuer *x509.Certificate // the issuer the chain it came with gave, for getIssuerCert
+}
+
+type bindingKey struct{}
+
+// moduleBinding is the crypto module's binding, made when the module loads.
+func moduleBinding(r *js.Runtime) (*binding, error) {
+	if b, ok := r.Data(bindingKey{}).(*binding); ok {
+		return b, nil
+	}
+	if _, err := require.Require(r, ModuleName); err != nil {
+		return nil, err
+	}
+	b, ok := r.Data(bindingKey{}).(*binding)
+	if !ok {
+		return nil, nerrors.Throw(r.NewError("Error", "the crypto module did not load"))
+	}
+	return b, nil
+}
+
+// printName is X509_NAME_print_ex with node's multiline flags: each attribute on its line, short
+// names, values escaped as RFC 2253 escapes them.
+func printName(n pkix.Name) string {
+	var lines []string
+	for _, a := range n.Names {
+		key, ok := nameKeys[a.Type.String()]
+		if !ok {
+			key = a.Type.String()
+		}
+		lines = append(lines, key+"="+escape2253(fmt.Sprint(a.Value)))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// nameKeys are OpenSSL's short names (certobj's table).
+var nameKeys = certobj.NameKeys
+
+func escape2253(s string) string {
+	var b strings.Builder
+	for i, c := range s {
+		switch {
+		case strings.ContainsRune(",+\"\\<>;", c):
+			b.WriteByte('\\')
+			b.WriteRune(c)
+		case i == 0 && (c == '#' || c == ' '):
+			b.WriteByte('\\')
+			b.WriteRune(c)
+		case i == len(s)-1 && c == ' ':
+			b.WriteString("\\ ")
+		case c < 0x20 || c == 0x7f:
+			fmt.Fprintf(&b, "\\%02X", c)
+		default:
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
+}
+
+// matchHost is X509_check_host's comparison of one certificate name with host.
+func matchHost(pattern, host string, flags int) bool {
+	pattern, host = strings.ToLower(pattern), strings.ToLower(strings.TrimSuffix(host, "."))
+	pattern = strings.TrimSuffix(pattern, ".")
+	if flags&checkSingleLabelSubdom != 0 && strings.HasPrefix(pattern, ".") {
+		return strings.HasSuffix(host, pattern) && !strings.Contains(strings.TrimSuffix(host, pattern), ".")
+	}
+	if pattern == host {
+		return true
+	}
+	star := strings.IndexByte(pattern, '*')
+	if star < 0 || flags&checkNoWildcards != 0 {
+		return false
+	}
+	labels := strings.Split(pattern, ".")
+	if len(labels) < 3 || !strings.Contains(labels[0], "*") || strings.Contains(strings.Join(labels[1:], "."), "*") {
+		return false
+	}
+	first := labels[0]
+	if first != "*" && (flags&checkNoPartialWildcards != 0 || strings.HasPrefix(first, "xn--")) {
+		return false
+	}
+	suffix := "." + strings.Join(labels[1:], ".")
+	if !strings.HasSuffix(host, suffix) {
+		return false
+	}
+	head := strings.TrimSuffix(host, suffix)
+	if head == "" || strings.HasPrefix(head, "xn--") && first != "*" {
+		return false
+	}
+	if strings.Contains(head, ".") && flags&checkMultiLabel == 0 {
+		return false
+	}
+	pre, post := first[:strings.IndexByte(first, '*')], first[strings.IndexByte(first, '*')+1:]
+	return len(head) >= len(pre)+len(post) && strings.HasPrefix(head, pre) && strings.HasSuffix(head, post)
+}
+
+func subjectValues(n pkix.Name, oid string) []string {
+	var out []string
+	for _, a := range n.Names {
+		if a.Type.String() == oid {
+			out = append(out, fmt.Sprint(a.Value))
+		}
+	}
+	return out
+}
+
+// x509Extend adds parseX509, the X509Certificate class and the X509_CHECK_FLAG_ constants to the
+// crypto binding.
+func x509Extend(r *js.Runtime, o js.Value) error {
+	ctor, err := r.NewConstructor("X509Certificate", func(js.FunctionCall) (js.Value, error) {
+		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
+	})
+	if err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	newHandle := func(h *x509Handle) (js.Value, error) { return r.NewHostObject(proto, h) }
+	self := func(this js.Value) (*x509Handle, error) {
+		if d, ok := r.HostData(this); ok {
+			if h, ok := d.(*x509Handle); ok {
+				return h, nil
+			}
+		}
+		return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
+	}
+	method := func(f func(h *x509Handle, call js.FunctionCall) (js.Value, error)) js.Func {
+		return func(call js.FunctionCall) (js.Value, error) {
+			h, err := self(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return f(h, call)
+		}
+	}
+	str := func(f func(c *x509.Certificate) (string, bool)) js.Func {
+		return method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			s, ok := f(h.cert)
+			if !ok {
+				return js.Value{}, nil
+			}
+			return r.ToValue(s)
+		})
+	}
+	keyOf := func(v js.Value) (*keyData, error) {
+		if d, ok := r.HostData(v); ok {
+			if k, ok := d.(*keyData); ok {
+				return k, nil
+			}
+		}
+		return nil, nerrors.Throw(r.NewError("TypeError", "Invalid key handle"))
+	}
+	fns := map[string]js.Func{
+		"subject":        str(func(c *x509.Certificate) (string, bool) { return printName(c.Subject), true }),
+		"issuer":         str(func(c *x509.Certificate) (string, bool) { return printName(c.Issuer), true }),
+		"subjectAltName": str(certobj.AltNames),
+		"infoAccess":     str(certobj.InfoAccess),
+		"validFrom":      str(func(c *x509.Certificate) (string, bool) { return certobj.ASN1Time(c.NotBefore), true }),
+		"validTo":        str(func(c *x509.Certificate) (string, bool) { return certobj.ASN1Time(c.NotAfter), true }),
+		"fingerprint": str(func(c *x509.Certificate) (string, bool) {
+			s := sha1.Sum(c.Raw)
+			return certobj.ColonHex(s[:]), true
+		}),
+		"fingerprint256": str(func(c *x509.Certificate) (string, bool) {
+			s := sha256.Sum256(c.Raw)
+			return certobj.ColonHex(s[:]), true
+		}),
+		"fingerprint512": str(func(c *x509.Certificate) (string, bool) {
+			s := sha512.Sum512(c.Raw)
+			return certobj.ColonHex(s[:]), true
+		}),
+		"serialNumber": str(func(c *x509.Certificate) (string, bool) {
+			return strings.ToUpper(c.SerialNumber.Text(16)), true
+		}),
+		"pem": str(func(c *x509.Certificate) (string, bool) {
+			return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})), true
+		}),
+		"validFromDate": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) { return r.NewDate(h.cert.NotBefore) }),
+		"validToDate":   method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) { return r.NewDate(h.cert.NotAfter) }),
+		"keyUsage": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			u := certobj.ExtKeyUsages(h.cert)
+			if u == nil {
+				return js.Value{}, nil
+			}
+			return r.ToValue(u)
+		}),
+		"raw": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			return buffer.WrapBytes(r, append([]byte(nil), h.cert.Raw...))
+		}),
+		"publicKey": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			b, err := moduleBinding(r)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return b.newHandle(&keyData{pub: h.cert.PublicKey})
+		}),
+		"checkCA": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			return r.ToValue(h.cert.BasicConstraintsValid && h.cert.IsCA)
+		}),
+		"checkHost": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			host := call.Argument(0).String()
+			flags, err := call.Argument(1).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			names := h.cert.DNSNames
+			if (len(names) == 0 || flags&checkAlwaysSubject != 0) && flags&checkNeverSubject == 0 {
+				cns := subjectValues(h.cert.Subject, "2.5.4.3")
+				if len(cns) > 0 {
+					names = append(append([]string(nil), names...), cns[len(cns)-1])
+				}
+			}
+			for _, n := range names {
+				if matchHost(n, host, int(flags)) {
+					return r.ToValue(n)
+				}
+			}
+			return js.Value{}, nil
+		}),
+		"checkEmail": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			email := call.Argument(0).String()
+			flags, err := call.Argument(1).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			names := h.cert.EmailAddresses
+			if (len(names) == 0 || flags&checkAlwaysSubject != 0) && flags&checkNeverSubject == 0 {
+				names = append(append([]string(nil), names...), subjectValues(h.cert.Subject, "1.2.840.113549.1.9.1")...)
+			}
+			for _, n := range names {
+				at, eat := strings.LastIndexByte(n, '@'), strings.LastIndexByte(email, '@')
+				if at >= 0 && eat >= 0 && n[:at] == email[:eat] && strings.EqualFold(n[at:], email[eat:]) {
+					return r.ToValue(n)
+				}
+			}
+			return js.Value{}, nil
+		}),
+		"checkIP": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			ip := net.ParseIP(call.Argument(0).String())
+			if ip == nil {
+				return js.Value{}, nil
+			}
+			for _, a := range h.cert.IPAddresses {
+				if a.Equal(ip) {
+					return r.ToValue(call.Argument(0).String())
+				}
+			}
+			return js.Value{}, nil
+		}),
+		"checkIssued": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			other, err := self(call.Argument(0))
+			if err != nil {
+				return js.Value{}, err
+			}
+			ok := bytes.Equal(h.cert.RawIssuer, other.cert.RawSubject) &&
+				(len(h.cert.AuthorityKeyId) == 0 || len(other.cert.SubjectKeyId) == 0 ||
+					bytes.Equal(h.cert.AuthorityKeyId, other.cert.SubjectKeyId))
+			return r.ToValue(ok)
+		}),
+		"checkPrivateKey": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			k, err := keyOf(call.Argument(0))
+			if err != nil {
+				return js.Value{}, err
+			}
+			if k.priv == nil {
+				return r.ToValue(false)
+			}
+			eq, ok := k.priv.Public().(interface{ Equal(crypto.PublicKey) bool })
+			return r.ToValue(ok && eq.Equal(h.cert.PublicKey))
+		}),
+		"verify": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			k, err := keyOf(call.Argument(0))
+			if err != nil {
+				return js.Value{}, err
+			}
+			pub := k.pub
+			if pub == nil && k.priv != nil {
+				pub = k.priv.Public()
+			}
+			signer := &x509.Certificate{PublicKey: pub}
+			return r.ToValue(signer.CheckSignature(h.cert.SignatureAlgorithm, h.cert.RawTBSCertificate, h.cert.Signature) == nil)
+		}),
+		"toLegacy": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			return certobj.Object(r, h.cert)
+		}),
+		"getIssuerCert": method(func(h *x509Handle, call js.FunctionCall) (js.Value, error) {
+			if h.issuer == nil {
+				return js.Value{}, nil
+			}
+			return newHandle(&x509Handle{cert: h.issuer})
+		}),
+	}
+	for name, f := range fns {
+		if err := goutil.SetFunc(r, proto, name, f); err != nil {
+			return err
+		}
+	}
+	err = goutil.SetFunc(r, o, "parseX509", func(call js.FunctionCall) (js.Value, error) {
+		data, ok := r.Bytes(call.Argument(0))
+		if !ok {
+			return js.Value{}, nerrors.Throw(nerrors.NewTypeError(r, "ERR_INVALID_ARG_TYPE", "The \"buffer\" argument must be a buffer"))
+		}
+		der := data
+		if b, _ := pem.Decode(data); b != nil {
+			der = b.Bytes
+		}
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			e, nerr := nerrors.NewError(r, js.Value{}, "ERR_OSSL_ASN1_HEADER_TOO_LONG", "error:0680007B:asn1 encoding routines::header too long")
+			return js.Value{}, nerrors.Throw(e, nerr)
+		}
+		return newHandle(&x509Handle{cert: c})
+	})
+	if err != nil {
+		return err
+	}
+	for k, v := range map[string]int{
+		"X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT": checkAlwaysSubject, "X509_CHECK_FLAG_NO_WILDCARDS": checkNoWildcards,
+		"X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS": checkNoPartialWildcards, "X509_CHECK_FLAG_MULTI_LABEL_WILDCARDS": checkMultiLabel,
+		"X509_CHECK_FLAG_SINGLE_LABEL_SUBDOMAINS": checkSingleLabelSubdom, "X509_CHECK_FLAG_NEVER_CHECK_SUBJECT": checkNeverSubject,
+	} {
+		if err := o.Set(k, v); err != nil {
+			return err
+		}
+	}
+	return o.Set("X509Certificate", ctor)
+}
+
+// NewX509Handle is a native X509Certificate for c, whose issuer (when known) getIssuerCert gives:
+// for the TLS binding's peer certificates.
+func NewX509Handle(r *js.Runtime, c, issuer *x509.Certificate) (js.Value, error) {
+	b, err := builtinCrypto(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	parse, err := b.Get("parseX509")
+	if err != nil {
+		return js.Value{}, err
+	}
+	raw, err := buffer.WrapBytes(r, append([]byte(nil), c.Raw...))
+	if err != nil {
+		return js.Value{}, err
+	}
+	h, err := r.Call(parse, b, raw)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if d, ok := r.HostData(h); ok {
+		if xh, ok := d.(*x509Handle); ok {
+			xh.issuer = issuer
+		}
+	}
+	return h, nil
+}

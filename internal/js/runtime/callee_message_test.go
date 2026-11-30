@@ -1,0 +1,90 @@
+package runtime
+
+import "testing"
+
+// A call whose callee is not callable, or a new whose callee is not a constructor, names the callee as
+// V8's CallPrinter prints it; a builtin that cannot call its callback names the value by type. Each row
+// is node 23.11's message.
+func TestCalleeMessage(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`var o = {}; o.f()`, "TypeError: o.f is not a function"},
+		{`var o = {}; o['g']()`, "TypeError: o.g is not a function"},
+		{`var o = {}; o[0]()`, "TypeError: o[0] is not a function"},
+		{`var o = {}; o[1.5]()`, "TypeError: o[1.5] is not a function"},
+		{`var o = {}; var k = 'x'; o[k]()`, "TypeError: o[k] is not a function"},
+		{`var o = {}; o['a b']()`, "TypeError: o.a b is not a function"},
+		{`var o = {}; o["it's"]()`, "TypeError: o.it's is not a function"},
+		{`var o = {}; o[Symbol.iterator]()`, "TypeError: o[Symbol.iterator] is not a function"},
+		{`var o = {}, k = 'x'; o[k + 1]()`, "TypeError: o[(k + 1)] is not a function"},
+		{`var o = { a: {} }; o.a.f()`, "TypeError: o.a.f is not a function"},
+		{`var u; u()`, "TypeError: u is not a function"},
+		{`var o = {}; o?.f()`, "TypeError: o?.f is not a function"},
+		{`var o = { a: {} }; o?.a.f()`, "TypeError: o?.a.f is not a function"},
+		{`var o = { a: {} }; o.a?.f()`, "TypeError: o.a?.f is not a function"},
+		{`var o = { g() { return 1 } }; o.g()()`, "TypeError: o.g(...) is not a function"},
+		{`var o = { g() { return {} } }; o.g().h()`, "TypeError: o.g(...).h is not a function"},
+		{`var o = { g() { return {} } }; o.g(1, 2).h(3)`, "TypeError: o.g(...).h is not a function"},
+		{`var o = {}; (0, o.f)()`, "TypeError: (0 , o.f) is not a function"},
+		{`var o = {}; (1, 2, o.f)()`, "TypeError: (1 , 2 , o.f) is not a function"},
+		{`var o = {}; (o.f)()`, "TypeError: o.f is not a function"},
+		{`var a = 1, b = 2; (a + b)()`, "TypeError: (a + b) is not a function"},
+		{`var a = 1, b = 2; (a < b)()`, "TypeError: (a < b) is not a function"},
+		{`var a = 1, b = 2; (a && b)()`, "TypeError: (a && b) is not a function"},
+		{`var a = 1, b = 2; (a ?? b)()`, "TypeError: (a ?? b) is not a function"},
+		{`var a = 1, b = 2; (a ? b : a)()`, "TypeError: (intermediate value)(intermediate value)(intermediate value) is not a function"},
+		{`var a = 1; (typeof a)()`, "TypeError: (typeof a) is not a function"},
+		{`var a = 1; (void a)()`, "TypeError: (void a) is not a function"},
+		{`var a = 1; (!a)()`, "TypeError: (!a) is not a function"},
+		{`var a = 1; (-a)()`, "TypeError: (-a) is not a function"},
+		{`var a = 1; (a++)()`, "TypeError: (a++) is not a function"},
+		{`var a = 1; (++a)()`, "TypeError: (++a) is not a function"},
+		{`var a = 1, b = 2; (a = b)()`, "TypeError: a is not a function"},
+		{`var a = 1; (a += 1)()`, "TypeError: a is not a function"},
+		{`1()`, "TypeError: 1 is not a function"},
+		{`'str'()`, "TypeError: \"str\" is not a function"},
+		{`null()`, "TypeError: null is not a function"},
+		{`true()`, "TypeError: true is not a function"},
+		{`(1n)()`, "TypeError: (intermediate value) is not a function"},
+		{`[1, 2]()`, "TypeError: [1,2] is not a function"},
+		{`[1, 2].f()`, "TypeError: [1,2].f is not a function"},
+		{`[].f()`, "TypeError: [].f is not a function"},
+		{`({}).f()`, "TypeError: {}.f is not a function"},
+		{`({ a: 1, b: 2 }).f()`, "TypeError: {(intermediate value)(intermediate value)}.f is not a function"},
+		{`(function () {}).f()`, "TypeError: (intermediate value).f is not a function"},
+		{`(function () {})()()`, "TypeError: (intermediate value)(...) is not a function"},
+		{`(() => 1)()()`, "TypeError: (intermediate value)(...) is not a function"},
+		{`(() => { var x = 1; return x })()()`, "TypeError: (intermediate value)(intermediate value)(...) is not a function"},
+		{`(class {}).f()`, "TypeError: (intermediate value).f is not a function"},
+		{`new (class {})().f()`, "TypeError: (intermediate value).f is not a function"},
+		{`/re/g.f()`, "TypeError: /re/g.f is not a function"},
+		{"`t`.f()", "TypeError: \"t\".f is not a function"},
+		{"`a${1}b`.f()", "TypeError: 1.f is not a function"},
+		{`this.f()`, "TypeError: this.f is not a function"},
+		{`globalThis.f()`, "TypeError: globalThis.f is not a function"},
+		{"var o = {}; o.f`x`", "TypeError: o.f is not a function"},
+		{`var u; new u()`, "TypeError: u is not a constructor"},
+		{`var o = {}; new o.C()`, "TypeError: o.C is not a constructor"},
+		{`var o = {}; new o['C']()`, "TypeError: o.C is not a constructor"},
+		{`var o = {}; new o.C`, "TypeError: o.C is not a constructor"},
+		{`var o = { g() { return {} } }; new (o.g())()`, "TypeError: o.g(...) is not a constructor"},
+		{`var o = { g() { return {} } }; new o.g().h()`, "TypeError: o.g is not a constructor"},
+		{`new 1()`, "TypeError: 1 is not a constructor"},
+		{`new (function () { return 1 })().f()`, "TypeError: (intermediate value).f is not a function"},
+		{`var C = class { m() { return super.x() } }; new C().m()`, "TypeError: (intermediate value).x is not a function"},
+		{`var C = class { static m() { return super.m2() } }; C.m()`, "TypeError: (intermediate value).m2 is not a function"},
+		{`var C = class { #p = 1; m() { return this.#p() } }; new C().m()`, "TypeError: this[#p] is not a function"},
+		{`var o = { f: 1 }; o.f()`, "TypeError: o.f is not a function"},
+		{`var o = { f: 'x' }; o.f(...[1])`, "TypeError: o.f is not a function"},
+		{`function* g() { yield 1 } var it = g(); it.next().value()`, "TypeError: it.next(...).value is not a function"},
+		{`var o = { f: {} }; o.f.call()`, "TypeError: o.f.call is not a function"},
+		{`var arr = [1]; arr.map(o => o.f())`, "TypeError: o.f is not a function"},
+	}
+	for _, c := range cases {
+		for _, tr := range stackTiers {
+			got, _ := runStackProg(t, `var r; try { `+c.src+` } catch (e) { r = e.constructor.name + ": " + e.message } r`, tr.opts...)
+			if got != c.want {
+				t.Errorf("%s [%s]: got %q, want %q", c.src, tr.name, got, c.want)
+			}
+		}
+	}
+}

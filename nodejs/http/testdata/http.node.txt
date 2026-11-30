@@ -1,0 +1,13 @@
+echo 201 Created text/plain 5 POST 1.1 v data!
+chunked chunked part1,part2 trailer=42
+headers 40 v39
+head 5 []
+204 []
+404 nope
+checkContinue
+POST 1.1 undefined after continue
+keep-alive sockets 1
+clientError HPE_INVALID_METHOD
+bad request -> HTTP/1.1 400 Bad Request
+upgrade test head=0
+client upgrade 101 test head=hi

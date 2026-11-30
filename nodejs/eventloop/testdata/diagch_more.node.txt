@@ -1,0 +1,145 @@
+channel,hasSubscribers,subscribe,tracingChannel,unsubscribe,Channel
+channel channel 1
+hasSubscribers hasSubscribers 1
+subscribe subscribe 2
+tracingChannel tracingChannel 1
+unsubscribe unsubscribe 2
+Channel Channel 1
+  length number undefined false true false 
+  name string undefined false true false 
+  prototype object undefined false false false 
+  Symbol(Symbol.hasInstance) function undefined false true true [Symbol.hasInstance]/1
+  constructor function undefined false true true Channel/1
+  subscribe function undefined false true true subscribe/1
+  unsubscribe function undefined false true true unsubscribe/0
+  bindStore function undefined false true true bindStore/2
+  unbindStore function undefined false true true unbindStore/0
+  hasSubscribers undefined function false true undefined get hasSubscribers/0
+  publish function undefined false true true publish/0
+  runStores function undefined false true true runStores/3
+Channel { _subscribers: undefined, _stores: undefined, name: 'x' } true true
+ActiveChannel {
+  _subscribers: [ [Function: fn1] ],
+  _stores: SafeMap(0) [Map] {},
+  name: 'x'
+} true false ActiveChannel 0
+  constructor function undefined false true true ActiveChannel/0
+  subscribe function undefined false true true subscribe/1
+  unsubscribe function undefined false true true unsubscribe/1
+  bindStore function undefined false true true bindStore/2
+  unbindStore function undefined false true true unbindStore/1
+  hasSubscribers undefined function false true undefined get hasSubscribers/0
+  publish function undefined false true true publish/1
+  runStores function undefined false true true runStores/3
+true true false true
+fn1
+false true Channel { _subscribers: undefined, _stores: undefined, name: 'x' } true
+false false undefined t,2,3
+Channel() throws TypeError undefined Class constructor Channel cannot be invoked without 'new'
+new Channel [
+  Channel { _subscribers: undefined, _stores: undefined, name: 'z' },
+  true
+]
+channel(1) throws TypeError ERR_INVALID_ARG_TYPE The "channel" argument must be one of type string or symbol. Received type number (1)
+channel({}) throws TypeError ERR_INVALID_ARG_TYPE The "channel" argument must be one of type string or symbol. Received an instance of Object
+channel(sym) [
+  Channel {
+    _subscribers: undefined,
+    _stores: undefined,
+    name: Symbol(s)
+  },
+  true
+]
+subscribe bad throws TypeError ERR_INVALID_ARG_TYPE The "subscription" argument must be of type function. Received type number (5)
+subscribe bad active throws TypeError ERR_INVALID_ARG_TYPE The "subscription" argument must be of type function. Received type string ('nope')
+unsubscribe unknown false
+hasInstance [ false, true, false ]
+1 [] ActiveChannel true
+store data
+store2 { wrapped: 'data' }
+store3 undefined
+true false true
+sub m a:m b:m
+a:m,b:m,arg,self
+  start object undefined false false false 
+  end object undefined false false false 
+  asyncStart object undefined false false false 
+  asyncEnd object undefined false false false 
+  error object undefined false false false 
+  constructor function undefined false true true TracingChannel/1
+  hasSubscribers undefined function false true undefined get hasSubscribers/0
+  subscribe function undefined false true true subscribe/1
+  unsubscribe function undefined false true true unsubscribe/1
+  traceSync function undefined false true true traceSync/1
+  tracePromise function undefined false true true tracePromise/1
+  traceCallback function undefined false true true traceCallback/1
+TracingChannel {} true false
+tracing(5) throws TypeError ERR_INVALID_ARG_TYPE The "nameOrChannels" argument must be of type string or an instance of TracingChannel or Object. Received type number (5)
+tracing(null) throws TypeError ERR_INVALID_ARG_TYPE The "nameOrChannels" argument must be of type string or an instance of TracingChannel or Object. Received null
+tracing({}) throws TypeError undefined Cannot convert undefined or null to object
+tracing(chs) [ true, true ]
+tracing(bad member) throws TypeError ERR_INVALID_ARG_TYPE The "nameOrChannels.end" property must be an instance of Channel. Received an instance of Object
+traceSync none [ [String: 'th'], 1 ]
+traceSync bad fn throws TypeError undefined Function.prototype.apply was called on 5, which is a number and not a function
+true
+traceSync 'r'
+traceSync ctx 'v'
+traceSync throw throws undefined undefined undefined
+traceSync bad fn sub throws TypeError undefined Function.prototype.apply was called on 5, which is a number and not a function
+traceCallback bad cb throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type number (5)
+traceCallback default pos 'ret'
+traceCallback pos 1 undefined
+start {}
+end {"result":"r"}
+start {"k":1}
+end {"k":1,"result":"v"}
+start {"k":2}
+error oops
+end {"k":2,"error":"oops"}
+start {"k":3}
+error TypeError: Function.prototype.apply was called on 5, which is a number and not a function
+end {"k":3,"error":"Error:Function.prototype.apply was called on 5, which is a number and not a function"}
+start {"k":4}
+asyncStart {"k":4,"result":2}
+cb null 2 cbthis
+asyncEnd {"k":4,"result":2}
+end {"k":4,"result":2}
+start {"k":5}
+error Error: cberr
+asyncStart {"k":5,"error":"Error:cberr"}
+cb2 cberr 3
+asyncEnd {"k":5,"error":"Error:cberr"}
+end {"k":5,"error":"Error:cberr"}
+p1 is promise true
+uncaught transform
+p1 42
+p2 thenable
+p3 plain
+p4 rej
+p5 sync
+start {"k":6}
+end {"k":6}
+asyncStart {"k":6,"result":42}
+asyncEnd {"k":6,"result":42}
+start {"k":7}
+end {"k":7}
+asyncStart {"k":7,"result":"thenable"}
+asyncEnd {"k":7,"result":"thenable"}
+start {"k":8}
+end {"k":8}
+asyncStart {"k":8,"result":"plain"}
+asyncEnd {"k":8,"result":"plain"}
+start {"k":9}
+end {"k":9}
+error Error: rej
+asyncStart {"k":9,"error":"Error:rej"}
+asyncEnd {"k":9,"error":"Error:rej"}
+start {"k":10}
+error Error: sync
+end {"k":10,"error":"Error:sync"}
+true false false true undefined
+Channel {
+  _subscribers: undefined,
+  _stores: undefined,
+  name: 'tracing:t:start'
+} true

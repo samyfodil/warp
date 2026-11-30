@@ -1,0 +1,12 @@
+exit 1
+$DIR/error_props.js:7
+  throw e;
+  ^
+
+Error: props
+    at fake (x.js:1:1) {
+  code: 'ECODE',
+  num: 3
+}
+
+Node.js v23.11.1

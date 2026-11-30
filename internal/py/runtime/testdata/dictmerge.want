@@ -1,0 +1,15 @@
+update empty []
+update full [('hash', 9), ('hash', 8), ('eq', 9, 2), ('eq', 8, 3)]
+dict() []
+unpack []
+unpack after []
+copy []
+self []
+RuntimeError dict mutated during update
+['H(4)', 'H(5)'] ['H(5)', 'H(6)', 'H(8)'] [('eq', 4, 5), ('hash', 8)]
+RuntimeError dict mutated during update
+['H(4)', 'H(5)'] 0
+['H(10)', 'H(4)', 'H(5)'] ['H(10)', 'H(5)']
+["'w'", "'z'", 'H(11)', 'H(12)']
+[(True, 'new')]
+done {'q': 1}

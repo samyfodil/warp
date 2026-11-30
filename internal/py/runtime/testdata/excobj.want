@@ -1,0 +1,17 @@
+{'code': 7} True 7 ('bad',) KeyError
+True True True
+['first', 'second'] ['__notes__', 'code']
+['__notes__', 'extra'] False
+('x', 2) ('x', 2)
+OtherErr True ('x', 2)
+TypeError exception cause must be None or derive from BaseException
+TypeError exception context must be None or derive from BaseException
+TypeError __traceback__ must be a traceback or None
+TypeError attribute value type must be bool
+True None
+40 39 ('plain',)
+{'only': 1} 1 False
+OtherErr ('deep', 3) 3 3 ('deep', 3)
+ValueError('r') None None False
+ZeroDivisionError False None
+499500

@@ -1,0 +1,27 @@
+1136
+1/2 1/4 Fraction(1, 2) -3/2 3 -1/3 200 3/20
+22/7 355/113
+True True 1537228672809129301
+2 4 33/100 -4 -3 -3
+3/2 5/2 2 1/3 1 3/2 (3, Fraction(1, 2))
+4/9 9/4 8 2.0 0.75 0.25
+True True True True True [0.25, Fraction(1, 2), 1]
+3602879701896397/36028797018963968 (3, 4) True 1 2 False
+1/2 -1/2 1/2 0.125 2 3/2
+ValueError Invalid literal for Fraction: 'x'
+ZeroDivisionError Fraction(1, 0)
+ValueError Invalid literal for Fraction: ''
+Fraction(1, 0)
+True False True
+True True True
+2.5 2.0 5/12 2.0
+2 2.5 2 3
+2 ['a', 'b'] l
+1.2909944487358056 1.118033988749895 1.6666666666666667 1.25
+2.4375 13/72 1.0810874155219827
+2.0 1.6 0
+StatisticsError mean requires at least one data point
+StatisticsError no median for empty data
+StatisticsError variance requires at least two data points
+StatisticsError stdev requires at least two data points
+True

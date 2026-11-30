@@ -1,0 +1,812 @@
+package crypto
+
+import (
+	"bytes"
+	"crypto"
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rsa"
+	"crypto/sha1"
+	"crypto/subtle"
+	"crypto/x509"
+	"encoding/asn1"
+	"encoding/base64"
+	"encoding/pem"
+	"errors"
+	"io"
+	"math/big"
+
+	"github.com/cloudflare/circl/sign/ed448"
+)
+
+// A keyData is what a KeyObject holds: secret bytes, or an asymmetric key (public or private).
+type keyData struct {
+	secret []byte
+	pub    crypto.PublicKey
+	priv   crypto.Signer // *rsa.PrivateKey, *ecdsa.PrivateKey, ed25519.PrivateKey, ed448.PrivateKey; nil for a public key
+	xpriv  *ecdh.PrivateKey
+	x448   *x448Key
+}
+
+func (k *keyData) kind() string {
+	switch {
+	case k.secret != nil:
+		return "secret"
+	case k.priv != nil || k.xpriv != nil || k.x448 != nil:
+		return "private"
+	}
+	return "public"
+}
+
+// asymmetricKeyType is node's: rsa, ec, ed25519, ed448, x25519, x448.
+func (k *keyData) asymmetricKeyType() string {
+	switch k.pub.(type) {
+	case ed448.PublicKey:
+		return "ed448"
+	case x448Public:
+		return "x448"
+	case *rsa.PublicKey:
+		return "rsa"
+	case *ecdsa.PublicKey:
+		return "ec"
+	case ed25519.PublicKey:
+		return "ed25519"
+	case *ecdh.PublicKey:
+		return "x25519"
+	}
+	return ""
+}
+
+// curveNames maps a curve to node's (OpenSSL's) name for it, and back.
+var curveNames = map[elliptic.Curve]string{
+	elliptic.P256(): "prime256v1",
+	elliptic.P384(): "secp384r1",
+	elliptic.P521(): "secp521r1",
+}
+
+var curvesByName = map[string]elliptic.Curve{
+	"prime256v1": elliptic.P256(), "p-256": elliptic.P256(), "secp256r1": elliptic.P256(),
+	"secp384r1": elliptic.P384(), "p-384": elliptic.P384(),
+	"secp521r1": elliptic.P521(), "p-521": elliptic.P521(),
+}
+
+var jwkCurveNames = map[elliptic.Curve]string{elliptic.P256(): "P-256", elliptic.P384(): "P-384", elliptic.P521(): "P-521"}
+
+// ── parsing ──────────────────────────────────────────────────────────────────────────────────────
+
+var (
+	errUnsupportedKey = errors.New("error:1E08010C:DECODER routines::unsupported")
+	errEncryptedKey   = errors.New("error:07880109:common libcrypto routines::interrupted or cancelled")
+)
+
+// parseKey reads a public or private key: PEM (any of its key block types, or a certificate for a
+// public key), or DER of the given type (pkcs1, spki, pkcs8, sec1). wantPrivate false accepts
+// either and makes a private key's public half.
+func parseKey(data []byte, format, typ string, wantPrivate bool) (*keyData, error) {
+	if format == "pem" {
+		rest := data
+		for {
+			var block *pem.Block
+			block, rest = pem.Decode(rest)
+			if block == nil {
+				return nil, errUnsupportedKey
+			}
+			switch block.Type {
+			case "PUBLIC KEY":
+				typ = "spki"
+			case "RSA PUBLIC KEY":
+				typ = "pkcs1-public"
+			case "PRIVATE KEY":
+				typ = "pkcs8"
+			case "RSA PRIVATE KEY":
+				typ = "pkcs1"
+			case "EC PRIVATE KEY":
+				typ = "sec1"
+			case "CERTIFICATE":
+				if wantPrivate {
+					continue
+				}
+				cert, err := x509.ParseCertificate(block.Bytes)
+				if err != nil {
+					return nil, err
+				}
+				return &keyData{pub: cert.PublicKey}, nil
+			case "ENCRYPTED PRIVATE KEY":
+				return nil, errEncryptedKey
+			default:
+				continue
+			}
+			if block.Headers["Proc-Type"] != "" {
+				return nil, errEncryptedKey
+			}
+			data = block.Bytes
+			break
+		}
+	}
+	var k *keyData
+	if typ == "spki" || typ == "pkcs8" {
+		if k448, ok := parse448(data, typ); ok {
+			if wantPrivate && k448.kind() != "private" {
+				return nil, errUnsupportedKey
+			}
+			if !wantPrivate {
+				return &keyData{pub: k448.pub}, nil
+			}
+			return k448, nil
+		}
+	}
+	switch typ {
+	case "spki":
+		pub, err := x509.ParsePKIXPublicKey(data)
+		if err != nil {
+			return nil, errUnsupportedKey
+		}
+		k = &keyData{pub: pub}
+	case "pkcs1-public":
+		pub, err := x509.ParsePKCS1PublicKey(data)
+		if err != nil {
+			return nil, errUnsupportedKey
+		}
+		k = &keyData{pub: pub}
+	case "pkcs1":
+		if pub, err := x509.ParsePKCS1PublicKey(data); err == nil && !wantPrivate {
+			return &keyData{pub: pub}, nil
+		}
+		priv, err := x509.ParsePKCS1PrivateKey(data)
+		if err != nil {
+			return nil, errUnsupportedKey
+		}
+		k = privateKeyData(priv)
+	case "pkcs8":
+		priv, err := x509.ParsePKCS8PrivateKey(data)
+		if err != nil {
+			return nil, errUnsupportedKey
+		}
+		k = privateKeyData(priv)
+	case "sec1":
+		priv, err := x509.ParseECPrivateKey(data)
+		if err != nil {
+			return nil, errUnsupportedKey
+		}
+		k = privateKeyData(priv)
+	default:
+		return nil, errUnsupportedKey
+	}
+	if k == nil {
+		return nil, errUnsupportedKey
+	}
+	if wantPrivate && k.kind() != "private" {
+		return nil, errUnsupportedKey
+	}
+	if !wantPrivate {
+		return &keyData{pub: k.pub}, nil
+	}
+	return k, nil
+}
+
+func privateKeyData(priv any) *keyData {
+	switch p := priv.(type) {
+	case *rsa.PrivateKey:
+		return &keyData{pub: &p.PublicKey, priv: p}
+	case *ecdsa.PrivateKey:
+		return &keyData{pub: &p.PublicKey, priv: p}
+	case ed25519.PrivateKey:
+		return &keyData{pub: p.Public(), priv: p}
+	case ed448.PrivateKey:
+		return &keyData{pub: p.Public(), priv: p}
+	case *ecdh.PrivateKey:
+		if p.Curve() == ecdh.X25519() {
+			return &keyData{pub: p.PublicKey(), xpriv: p}
+		}
+	}
+	return nil
+}
+
+// ── export ───────────────────────────────────────────────────────────────────────────────────────
+
+// exportKey is KeyObject.export for format pem or der, of type pkcs1, spki, pkcs8 or sec1.
+func exportKey(k *keyData, format, typ string) ([]byte, error) {
+	var der []byte
+	var blockType string
+	var err error
+	private := k.kind() == "private"
+	if typ == "spki" || typ == "pkcs8" {
+		d, ok, err := marshal448(k, typ == "pkcs8")
+		if ok {
+			if err != nil {
+				return nil, err
+			}
+			if format == "der" {
+				return d, nil
+			}
+			bt := "PUBLIC KEY"
+			if typ == "pkcs8" {
+				bt = "PRIVATE KEY"
+			}
+			return pem.EncodeToMemory(&pem.Block{Type: bt, Bytes: d}), nil
+		}
+	}
+	switch typ {
+	case "spki":
+		der, err = x509.MarshalPKIXPublicKey(k.pub)
+		blockType = "PUBLIC KEY"
+	case "pkcs1":
+		if private {
+			p, ok := k.priv.(*rsa.PrivateKey)
+			if !ok {
+				return nil, errUnsupportedKey
+			}
+			der, blockType = x509.MarshalPKCS1PrivateKey(p), "RSA PRIVATE KEY"
+		} else {
+			p, ok := k.pub.(*rsa.PublicKey)
+			if !ok {
+				return nil, errUnsupportedKey
+			}
+			der, blockType = x509.MarshalPKCS1PublicKey(p), "RSA PUBLIC KEY"
+		}
+	case "pkcs8":
+		var priv any = k.priv
+		if k.xpriv != nil {
+			priv = k.xpriv
+		}
+		der, err = x509.MarshalPKCS8PrivateKey(priv)
+		blockType = "PRIVATE KEY"
+	case "sec1":
+		p, ok := k.priv.(*ecdsa.PrivateKey)
+		if !ok {
+			return nil, errUnsupportedKey
+		}
+		der, err = x509.MarshalECPrivateKey(p)
+		blockType = "EC PRIVATE KEY"
+	default:
+		return nil, errUnsupportedKey
+	}
+	if err != nil {
+		return nil, err
+	}
+	if format == "der" {
+		return der, nil
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: der}), nil
+}
+
+func b64u(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
+
+// padded is n's big-endian bytes, left-padded to size (a JWK's EC coordinates are fixed-size).
+func padded(n *big.Int, size int) []byte {
+	b := n.Bytes()
+	if len(b) >= size {
+		return b
+	}
+	return append(make([]byte, size-len(b)), b...)
+}
+
+// jwk is KeyObject.export({ format: 'jwk' }): the members in node's order.
+func jwk(k *keyData) ([][2]string, error) {
+	if k.secret != nil {
+		return [][2]string{{"kty", "oct"}, {"k", b64u(k.secret)}}, nil
+	}
+	switch pub := k.pub.(type) {
+	case *rsa.PublicKey:
+		out := [][2]string{{"kty", "RSA"}, {"n", b64u(pub.N.Bytes())}, {"e", b64u(big.NewInt(int64(pub.E)).Bytes())}}
+		if p, ok := k.priv.(*rsa.PrivateKey); ok {
+			p.Precompute()
+			out = append(out, [2]string{"d", b64u(p.D.Bytes())}, [2]string{"p", b64u(p.Primes[0].Bytes())},
+				[2]string{"q", b64u(p.Primes[1].Bytes())}, [2]string{"dp", b64u(p.Precomputed.Dp.Bytes())},
+				[2]string{"dq", b64u(p.Precomputed.Dq.Bytes())}, [2]string{"qi", b64u(p.Precomputed.Qinv.Bytes())})
+		}
+		return out, nil
+	case *ecdsa.PublicKey:
+		size := (pub.Curve.Params().BitSize + 7) / 8
+		pt, err := pub.Bytes() // uncompressed: 0x04 || X || Y
+		if err != nil {
+			return nil, err
+		}
+		out := [][2]string{{"kty", "EC"}, {"x", b64u(pt[1 : 1+size])}, {"y", b64u(pt[1+size:])}, {"crv", jwkCurveNames[pub.Curve]}}
+		if p, ok := k.priv.(*ecdsa.PrivateKey); ok {
+			d, err := p.Bytes()
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, [2]string{"d", b64u(d)})
+		}
+		return out, nil
+	case ed25519.PublicKey:
+		out := [][2]string{{"crv", "Ed25519"}}
+		if p, ok := k.priv.(ed25519.PrivateKey); ok {
+			out = append(out, [2]string{"d", b64u(p.Seed())})
+		}
+		return append(out, [2]string{"x", b64u(pub)}, [2]string{"kty", "OKP"}), nil
+	case *ecdh.PublicKey:
+		out := [][2]string{{"crv", "X25519"}}
+		if k.xpriv != nil {
+			out = append(out, [2]string{"d", b64u(k.xpriv.Bytes())})
+		}
+		return append(out, [2]string{"x", b64u(pub.Bytes())}, [2]string{"kty", "OKP"}), nil
+	case ed448.PublicKey:
+		out := [][2]string{{"crv", "Ed448"}}
+		if p, ok := k.priv.(ed448.PrivateKey); ok {
+			out = append(out, [2]string{"d", b64u(p.Seed())})
+		}
+		return append(out, [2]string{"x", b64u(pub)}, [2]string{"kty", "OKP"}), nil
+	case x448Public:
+		out := [][2]string{{"crv", "X448"}}
+		if k.x448 != nil {
+			out = append(out, [2]string{"d", b64u(k.x448.secret[:])})
+		}
+		return append(out, [2]string{"x", b64u(pub[:])}, [2]string{"kty", "OKP"}), nil
+	}
+	return nil, errUnsupportedKey
+}
+
+// jwkImport makes a key of a JWK's members (kty RSA, EC, OKP or oct).
+func jwkImport(m map[string]string, wantPrivate bool) (*keyData, error) {
+	dec := func(name string) ([]byte, error) {
+		v, ok := m[name]
+		if !ok {
+			return nil, errors.New("missing " + name)
+		}
+		return base64.RawURLEncoding.DecodeString(trimPad(v))
+	}
+	num := func(name string) (*big.Int, error) {
+		b, err := dec(name)
+		if err != nil {
+			return nil, err
+		}
+		return new(big.Int).SetBytes(b), nil
+	}
+	_, hasD := m["d"]
+	if wantPrivate && !hasD {
+		return nil, errors.New("not a private key")
+	}
+	switch m["kty"] {
+	case "oct":
+		b, err := dec("k")
+		if err != nil {
+			return nil, err
+		}
+		return &keyData{secret: b}, nil
+	case "RSA":
+		n, err := num("n")
+		if err != nil {
+			return nil, err
+		}
+		e, err := num("e")
+		if err != nil {
+			return nil, err
+		}
+		pub := &rsa.PublicKey{N: n, E: int(e.Int64())}
+		if !hasD || !wantPrivate {
+			return &keyData{pub: pub}, nil
+		}
+		var parts [3]*big.Int
+		for i, name := range []string{"d", "p", "q"} {
+			if parts[i], err = num(name); err != nil {
+				return nil, err
+			}
+		}
+		priv := &rsa.PrivateKey{PublicKey: *pub, D: parts[0], Primes: []*big.Int{parts[1], parts[2]}}
+		if err := priv.Validate(); err != nil {
+			return nil, err
+		}
+		priv.Precompute()
+		return privateKeyData(priv), nil
+	case "EC":
+		curve := curvesByName[lower(m["crv"])]
+		if curve == nil {
+			return nil, errors.New("unsupported curve")
+		}
+		x, err := dec("x")
+		if err != nil {
+			return nil, err
+		}
+		y, err := dec("y")
+		if err != nil {
+			return nil, err
+		}
+		pub, err := ecdsa.ParseUncompressedPublicKey(curve, append(append([]byte{4}, x...), y...))
+		if err != nil {
+			return nil, err
+		}
+		if !hasD || !wantPrivate {
+			return &keyData{pub: pub}, nil
+		}
+		d, err := dec("d")
+		if err != nil {
+			return nil, err
+		}
+		priv, err := ecdsa.ParseRawPrivateKey(curve, d)
+		if err != nil {
+			return nil, err
+		}
+		if !priv.PublicKey.Equal(pub) {
+			return nil, errors.New("invalid key")
+		}
+		return privateKeyData(priv), nil
+	case "OKP":
+		x, err := dec("x")
+		if err != nil {
+			return nil, err
+		}
+		switch m["crv"] {
+		case "Ed448", "X448":
+			size := map[string]int{"Ed448": ed448.PublicKeySize, "X448": 56}[m["crv"]]
+			if len(x) != size {
+				return nil, errors.New("invalid key")
+			}
+			pub, err := cfrgRaw(m["crv"], x, true)
+			if err != nil || !hasD || !wantPrivate {
+				return pub, err
+			}
+			d, err := dec("d")
+			if err != nil {
+				return nil, err
+			}
+			priv, err := cfrgRaw(m["crv"], d, false)
+			if err != nil {
+				return nil, err
+			}
+			if !(&keyData{pub: priv.pub}).equals(pub) {
+				return nil, errors.New("invalid key")
+			}
+			return priv, nil
+		case "Ed25519":
+			if len(x) != ed25519.PublicKeySize {
+				return nil, errors.New("invalid key")
+			}
+			if !hasD || !wantPrivate {
+				return &keyData{pub: ed25519.PublicKey(x)}, nil
+			}
+			d, err := dec("d")
+			if err != nil || len(d) != ed25519.SeedSize {
+				return nil, errors.New("invalid key")
+			}
+			return privateKeyData(ed25519.NewKeyFromSeed(d)), nil
+		case "X25519":
+			pub, err := ecdh.X25519().NewPublicKey(x)
+			if err != nil {
+				return nil, err
+			}
+			if !hasD || !wantPrivate {
+				return &keyData{pub: pub}, nil
+			}
+			d, err := dec("d")
+			if err != nil {
+				return nil, err
+			}
+			priv, err := ecdh.X25519().NewPrivateKey(d)
+			if err != nil {
+				return nil, err
+			}
+			return privateKeyData(priv), nil
+		}
+	}
+	return nil, errors.New("unsupported key type")
+}
+
+func trimPad(s string) string {
+	for len(s) > 0 && s[len(s)-1] == '=' {
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+func lower(s string) string { return string(bytes.ToLower([]byte(s))) }
+
+func (k *keyData) equals(o *keyData) bool {
+	if k.secret != nil || o.secret != nil {
+		return k.secret != nil && o.secret != nil && len(k.secret) == len(o.secret) &&
+			subtle.ConstantTimeCompare(k.secret, o.secret) == 1
+	}
+	if k.kind() != o.kind() {
+		return false
+	}
+	type equaler interface{ Equal(crypto.PublicKey) bool }
+	if k.priv != nil {
+		e, ok := k.priv.(interface{ Equal(crypto.PrivateKey) bool })
+		return ok && e.Equal(o.priv)
+	}
+	if k.xpriv != nil {
+		return o.xpriv != nil && k.xpriv.Equal(o.xpriv)
+	}
+	if k.x448 != nil {
+		return o.x448 != nil && subtle.ConstantTimeCompare(k.x448.secret[:], o.x448.secret[:]) == 1
+	}
+	if p, ok := k.pub.(x448Public); ok {
+		q, ok := o.pub.(x448Public)
+		return ok && p == q
+	}
+	e, ok := k.pub.(equaler)
+	return ok && e.Equal(o.pub)
+}
+
+// ── key generation ───────────────────────────────────────────────────────────────────────────────
+
+func generateKeyPair(rnd io.Reader, typ string, modulusLength, publicExponent int, namedCurve string) (*keyData, error) {
+	switch typ {
+	case "rsa":
+		if publicExponent != 65537 {
+			return nil, errors.New("error:1C8000AE:Provider routines::invalid exponent") // Go's rsa uses 65537
+		}
+		p, err := rsa.GenerateKey(rnd, modulusLength)
+		if err != nil {
+			return nil, err
+		}
+		return privateKeyData(p), nil
+	case "ec":
+		curve := curvesByName[lower(namedCurve)]
+		if curve == nil {
+			return nil, errors.New("Invalid EC curve name")
+		}
+		p, err := ecdsa.GenerateKey(curve, rnd)
+		if err != nil {
+			return nil, err
+		}
+		return privateKeyData(p), nil
+	case "ed25519":
+		_, p, err := ed25519.GenerateKey(rnd)
+		if err != nil {
+			return nil, err
+		}
+		return privateKeyData(p), nil
+	case "x25519":
+		p, err := ecdh.X25519().GenerateKey(rnd)
+		if err != nil {
+			return nil, err
+		}
+		return privateKeyData(p), nil
+	case "ed448", "x448":
+		return generate448(rnd, typ)
+	}
+	return nil, errors.New("unsupported key type " + typ)
+}
+
+// ── signatures ───────────────────────────────────────────────────────────────────────────────────
+
+// node's RSA padding and PSS salt-length constants.
+const (
+	rsaPKCS1Padding    = 1
+	rsaNoPadding       = 3
+	rsaPKCS1OAEP       = 4
+	rsaPKCS1PSSPadding = 6
+
+	pssSaltLenDigest  = -1
+	pssSaltLenMaxSign = -2
+	pssSaltLenAuto    = -2
+)
+
+type signOpts struct {
+	d          *digest // nil: the key's default (Ed25519 takes none)
+	padding    int     // 0: the key type's default
+	saltLength int
+	hasSalt    bool
+	p1363      bool // ECDSA's r || s rather than DER
+}
+
+func (o signOpts) hash(data []byte) ([]byte, crypto.Hash) {
+	d := o.d
+	if d == nil {
+		d = digests["sha256"]
+	}
+	h := d.new()
+	h.Write(data)
+	return h.Sum(nil), d.std
+}
+
+func (o signOpts) pss(sign bool) *rsa.PSSOptions {
+	salt := rsa.PSSSaltLengthAuto
+	if o.hasSalt {
+		switch o.saltLength {
+		case pssSaltLenDigest:
+			salt = rsa.PSSSaltLengthEqualsHash
+		case pssSaltLenMaxSign: // = pssSaltLenAuto: the longest when signing, detected when verifying
+			salt = rsa.PSSSaltLengthAuto
+		default:
+			salt = o.saltLength
+		}
+	} else if !sign {
+		salt = rsa.PSSSaltLengthAuto
+	}
+	return &rsa.PSSOptions{SaltLength: salt}
+}
+
+var (
+	errNotSigningKey = errors.New("error:03000096:digital envelope routines::operation not supported for this keytype")
+	errInvalidDigest = errors.New("error:1C80007A:Provider routines::invalid digest")
+)
+
+func sign(rnd io.Reader, k *keyData, data []byte, o signOpts) ([]byte, error) {
+	switch p := k.priv.(type) {
+	case *rsa.PrivateKey:
+		sum, h := o.hash(data)
+		if o.padding == rsaPKCS1PSSPadding {
+			return rsa.SignPSS(rnd, p, h, sum, o.pss(true))
+		}
+		return rsa.SignPKCS1v15(rnd, p, h, sum)
+	case *ecdsa.PrivateKey:
+		sum, _ := o.hash(data)
+		sig, err := ecdsa.SignASN1(rnd, p, sum)
+		if err != nil || !o.p1363 {
+			return sig, err
+		}
+		return derToP1363(sig, (p.Curve.Params().BitSize+7)/8)
+	case ed25519.PrivateKey:
+		if o.d != nil {
+			return nil, errInvalidDigest // Ed25519 hashes itself
+		}
+		return ed25519.Sign(p, data), nil
+	}
+	return nil, errNotSigningKey
+}
+
+func verify(k *keyData, data, sig []byte, o signOpts) (bool, error) {
+	switch p := k.pub.(type) {
+	case *rsa.PublicKey:
+		sum, h := o.hash(data)
+		if o.padding == rsaPKCS1PSSPadding {
+			return rsa.VerifyPSS(p, h, sum, sig, o.pss(false)) == nil, nil
+		}
+		return rsa.VerifyPKCS1v15(p, h, sum, sig) == nil, nil
+	case *ecdsa.PublicKey:
+		sum, _ := o.hash(data)
+		if o.p1363 {
+			der, err := p1363ToDER(sig, (p.Curve.Params().BitSize+7)/8)
+			if err != nil {
+				return false, nil
+			}
+			sig = der
+		}
+		return ecdsa.VerifyASN1(p, sum, sig), nil
+	case ed25519.PublicKey:
+		if o.d != nil {
+			return false, errInvalidDigest
+		}
+		return ed25519.Verify(p, data, sig), nil
+	}
+	return false, errNotSigningKey
+}
+
+type ecdsaSig struct{ R, S *big.Int }
+
+func derToP1363(der []byte, size int) ([]byte, error) {
+	var s ecdsaSig
+	if _, err := asn1.Unmarshal(der, &s); err != nil {
+		return nil, err
+	}
+	return append(padded(s.R, size), padded(s.S, size)...), nil
+}
+
+func p1363ToDER(sig []byte, size int) ([]byte, error) {
+	if len(sig) != 2*size {
+		return nil, errors.New("invalid signature length")
+	}
+	return asn1.Marshal(ecdsaSig{new(big.Int).SetBytes(sig[:size]), new(big.Int).SetBytes(sig[size:])})
+}
+
+// ── RSA encryption ───────────────────────────────────────────────────────────────────────────────
+
+var (
+	errDecrypt       = errors.New("error:02000079:rsa routines::oaep decoding error")
+	errPKCS1Decrypt  = errors.New("error:0200009F:rsa routines::pkcs decoding error")
+	errDataTooLarge  = errors.New("error:0200006E:rsa routines::data too large for key size")
+	errNotRSAKey     = errNotSigningKey
+	errPaddingNotRSA = errors.New("error:1C8000A5:Provider routines::illegal or unsupported padding mode")
+)
+
+func oaepHash(d *digest) *digest {
+	if d == nil {
+		return &digest{name: "sha1", new: sha1.New, std: crypto.SHA1}
+	}
+	return d
+}
+
+// publicEncrypt / privateDecrypt: OAEP (the default) or PKCS#1 v1.5 type 2.
+func rsaPublicEncrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *digest, label []byte) ([]byte, error) {
+	pub, ok := k.pub.(*rsa.PublicKey)
+	if !ok {
+		return nil, errNotRSAKey
+	}
+	var out []byte
+	var err error
+	switch padding {
+	case rsaPKCS1OAEP:
+		out, err = rsa.EncryptOAEP(oaepHash(h).new(), rnd, pub, data, label)
+	case rsaPKCS1Padding:
+		out, err = rsa.EncryptPKCS1v15(rnd, pub, data)
+	case rsaNoPadding:
+		return rawRSA(pub, data, nil)
+	default:
+		return nil, errPaddingNotRSA
+	}
+	if errors.Is(err, rsa.ErrMessageTooLong) {
+		err = errDataTooLarge
+	}
+	return out, err
+}
+
+func rsaPrivateDecrypt(rnd io.Reader, k *keyData, data []byte, padding int, h *digest, label []byte) ([]byte, error) {
+	priv, ok := k.priv.(*rsa.PrivateKey)
+	if !ok {
+		return nil, errNotRSAKey
+	}
+	switch padding {
+	case rsaPKCS1OAEP:
+		out, err := rsa.DecryptOAEP(oaepHash(h).new(), rnd, priv, data, label)
+		if err != nil {
+			return nil, errDecrypt
+		}
+		return out, nil
+	case rsaPKCS1Padding:
+		out, err := rsa.DecryptPKCS1v15(rnd, priv, data)
+		if err != nil {
+			return nil, errPKCS1Decrypt
+		}
+		return out, nil
+	case rsaNoPadding:
+		return rawRSA(&priv.PublicKey, data, priv)
+	}
+	return nil, errPaddingNotRSA
+}
+
+// privateEncrypt / publicDecrypt: PKCS#1 v1.5 type 1 over the raw data (no DigestInfo).
+func rsaPrivateEncrypt(k *keyData, data []byte, padding int) ([]byte, error) {
+	priv, ok := k.priv.(*rsa.PrivateKey)
+	if !ok {
+		return nil, errNotRSAKey
+	}
+	switch padding {
+	case rsaPKCS1Padding:
+		return rsa.SignPKCS1v15(nil, priv, 0, data)
+	case rsaNoPadding:
+		return rawRSA(&priv.PublicKey, data, priv)
+	}
+	return nil, errPaddingNotRSA
+}
+
+func rsaPublicDecrypt(k *keyData, data []byte, padding int) ([]byte, error) {
+	pub, ok := k.pub.(*rsa.PublicKey)
+	if !ok {
+		return nil, errNotRSAKey
+	}
+	m, err := rawRSA(pub, data, nil)
+	if err != nil || padding == rsaNoPadding {
+		return m, err
+	}
+	if padding != rsaPKCS1Padding {
+		return nil, errPaddingNotRSA
+	}
+	// EM = 0x00 || 0x01 || PS (0xff...) || 0x00 || M
+	if len(m) < 11 || m[0] != 0 || m[1] != 1 {
+		return nil, errors.New("error:02000086:rsa routines::invalid padding")
+	}
+	i := 2
+	for i < len(m) && m[i] == 0xff {
+		i++
+	}
+	if i == len(m) || m[i] != 0 || i < 10 {
+		return nil, errors.New("error:02000086:rsa routines::invalid padding")
+	}
+	return m[i+1:], nil
+}
+
+// rawRSA is RSA without padding: c^e mod n with a public key, c^d mod n with a private one; the
+// result is the key's size.
+func rawRSA(pub *rsa.PublicKey, data []byte, priv *rsa.PrivateKey) ([]byte, error) {
+	size := pub.Size()
+	if len(data) != size {
+		return nil, errDataTooLarge
+	}
+	c := new(big.Int).SetBytes(data)
+	if c.Cmp(pub.N) >= 0 {
+		return nil, errDataTooLarge
+	}
+	var m *big.Int
+	if priv != nil {
+		m = new(big.Int).Exp(c, priv.D, pub.N)
+	} else {
+		m = new(big.Int).Exp(c, big.NewInt(int64(pub.E)), pub.N)
+	}
+	return padded(m, size), nil
+}

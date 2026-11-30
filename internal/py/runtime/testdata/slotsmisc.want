@@ -1,0 +1,12 @@
+312
+1 2
+AttributeError 'P' object has no attribute 'z'
+AttributeError 'P' object has no attribute '__dict__'
+TypeError vars() argument must have __dict__ attribute
+5 6
+1 True
+1 2
+3 3 True 5.0 None skip -5
+True 00 01 02 03 04 61-6263-6465 6162:6364:65 
+1 2
+['b', 'a', 'm']

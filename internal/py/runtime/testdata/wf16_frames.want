@@ -1,0 +1,18 @@
+['leaf', 'mid', 'top', '<module>']
+2
+[('a', 5), ('b', 2), ('c', 7)]
+(True, '__main__')
+11 101
+True
+user 43
+1
+None
+True
+['tb_top', 'tb_mid', 'tb_leaf']
+ValueError
+50
+(['m', 'viaK', '<module>'], ['c', 'viaK', '<module>'], ['s', 'viaK', '<module>'])
+0
+['gen', ['gen', '<module>']]
+(True, 'inner')
+[0, 1, 2]

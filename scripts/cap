@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run a command inside a rootless, memory-capped cgroup-v2 scope so a runaway
+# test/VM (OOM, fork bomb) is killed inside its own cgroup — never the host.
+#
+# Used two ways:
+#   - manually:        scripts/cap [MEM] -- <command...>
+#   - as a binary runner (e.g. go test -exec scripts/cap): scripts/cap <binary> <args...>
+#
+# MEM defaults to $WARP_CAP_MEM or 4G.
+#
+# TWO CONTROLS, AND THE SECOND ONE IS WHY THE DESKTOP KEPT DYING.
+#
+# MemoryMax is the HARD ceiling: cross it and the kernel kills inside this cgroup. It works — every
+# kernel OOM on a development machine since the cap was adopted was "Memory cgroup out of memory",
+# contained, host survived.
+#
+# But a job is free to thrash right up against MemoryMax, and the sustained reclaim that causes is
+# SYSTEM-WIDE memory PRESSURE (PSI). systemd-oomd watches pressure, not limits, and kills the
+# cgroup under the most pressure — which on a desktop is GNOME Shell, not the test. Observed with
+# every kernel kill that boot contained and ZERO global OOMs:
+#
+#	org.gnome.Shell@x11.service: systemd-oomd killed some process(es) in this unit.
+#
+# i.e. the caps held and the desktop died anyway. MemoryHigh is the missing half: it THROTTLES the
+# cgroup and reclaims inside it before the pressure escapes, so the job slows down instead of the
+# desktop dying. Set to 90% of MemoryMax.
+#
+# 90, NOT 75. At 75% a job whose working set legitimately IS its budget lives permanently in
+# reclaim: `go test -c ./internal/js/runtime` has an RSS of 3.17G, and under `cap 4G` the 3.0G MemoryHigh
+# throttled it to 3.6% CPU for 21 minutes without ever finishing. MemoryHigh is meant to catch a
+# RUNAWAY before its pressure escapes the cgroup, not to strangle a job that is using what it was
+# given. 90% leaves a real throttle band under the hard wall and still fires long before MemoryMax.
+#
+# WARP_NO_CAP=1 bypasses entirely (CI without a user systemd session). Unlike the previous version,
+# an unavailable systemd-run is now a HARD ERROR rather than a silent uncapped exec: that silent
+# fallback is how this repo's test262 runner reached 25-28 GB anon-RSS and took the whole machine
+# down twice, and "always safe to invoke" is not the same as "always capping".
+mem="${WARP_CAP_MEM:-4G}"
+case "${1:-}" in
+  [0-9]*[GMK]) mem="$1"; shift ;;
+esac
+[ "${1:-}" = "--" ] && shift
+
+# MemoryHigh = 90% of MemoryMax, in the same unit. Integer arithmetic on the numeric part.
+high="$mem"
+case "$mem" in
+  *G) high="$(( ${mem%G} * 921 ))M" ;;
+  *M) high="$(( ${mem%M} * 9 / 10 ))M" ;;
+  *K) high="$(( ${mem%K} * 9 / 10 ))K" ;;
+esac
+
+if [ "${WARP_NO_CAP:-0}" = "1" ]; then
+  exec "$@"
+fi
+
+runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if ! command -v systemd-run >/dev/null 2>&1 || [ ! -S "$runtime/systemd/private" ]; then
+  echo "scripts/cap: REFUSING to run uncapped — systemd-run --user is unavailable." >&2
+  echo "  This repo's test262 runner has twice hit 25-28 GB and taken the host down when uncapped." >&2
+  echo "  Set WARP_NO_CAP=1 to override deliberately." >&2
+  exit 70
+fi
+
+exec systemd-run --user --scope -q --collect \
+  -p MemoryMax="$mem" -p MemoryHigh="$high" -p MemorySwapMax=0 -p TasksMax=4096 -- "$@"

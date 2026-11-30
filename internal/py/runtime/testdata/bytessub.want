@@ -1,0 +1,7 @@
+b'abc' b'abc' Sub 3 97 b'bc' [97, 98, 99] b'ABC' bytes True True
+True b'abc' bytes b'abcd' bytes b'xabc' b'abcabc' True abc 616263
+b'' b'\x00\x00\x00' b'AB' b'h\xc3\xa9' b'abab' N [b'a', b'b']
+BA(b'xyz') 1 3 120 BA b'xyz' xyz bytearray(b'xyz!') True
+BA(b'Az') b'abc' b'Az' b'abc' b'AB' b'AB' Sub
+891568578 b'x\x9c' (b'abc',) [b'a', b'c'] 1 b'abc' b'abc' b'1abc2'
+45

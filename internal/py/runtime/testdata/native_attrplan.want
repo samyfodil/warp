@@ -1,0 +1,31 @@
+[False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', True, None, False, False, False, False, 'dflt', False, None, True, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, 3, False, False, False]
+[False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', True, None, False, False, False, False, 'dflt', False, None, True, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, 3, False, False, False]
+[False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', True, None, False, False, False, False, 'dflt', False, None, True, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, 3, False, False, False]
+[False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', True, None, False, False, False, False, 'dflt', False, None, True, False, False, False, 'dflt', False, None, False, False, False, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, True, 'dflt', False, None, False, False, True, False, 'dflt', False, None, False, False, False, False, 'dflt', False, 3, False, False, False]
+2400200
+False none
+False none
+False none
+True True
+True True
+True True
+False none
+False none
+False none
+True
+True 7
+True 7
+True 7
+False False
+False False
+False False
+True True True
+True True True
+True True True
+[True, False, False] [0, 0, 0]
+[True, False, False] [1, 1, 1]
+[True, False, False] [2, 2, 2]
+[False, 'dflt']
+[True, 1] [True, 1]
+True
+False

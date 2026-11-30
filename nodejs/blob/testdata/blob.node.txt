@@ -1,0 +1,22 @@
+7 text/plain [object Blob] true
+hé!"x
+ [104,195,169,33,34,120,10] 7
+5 a/b "é!\"x"
+3 0 0
+3,2,2
+a.txt 42 3 text/x true true [object File]
+ERR_MISSING_ARGS The "fileBits" and "fileName" arguments must be specified
+ERR_INVALID_ARG_TYPE The "sources" argument must be a sequence. Received type string ('str')
+ERR_INVALID_ARG_VALUE The property 'options.endings' is invalid. Received 'bad'
+4 A�
+true 50
+7 text/plain hé!"x
+
+undefined
+true true
+Blob { size: 7, type: 'text/plain' }
+File { size: 3, type: 'text/x', name: 'a.txt', lastModified: 42 }
+arrayBuffer,bytes,constructor,size,slice,stream,text,type constructor,lastModified,name
+true 0 2
+7 hé!"x
+

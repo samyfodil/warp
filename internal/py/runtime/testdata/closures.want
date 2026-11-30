@@ -1,0 +1,26 @@
+40425
+15 2 add
+1 2 12 1
+changed
+[2, 2, 2]
+[0, 1, 2]
+49 ((1, 2), ['z']) empty
+['ccc', 'bb', 'a'] []
+[(0, 'z'), (1, 'a'), (1, 'b')] (0, 'z')
+42
+6
+NameError: cannot access free variable 'later' where it is not associated with a value in enclosing scope
+1
+call fn (3,)
+call fn (3,)
+6 12
+8
+25 77.0
+100 212.0 temp 5 temp 6 0 C C
+too cold
+property 'fahrenheit' of 'Temperature' object has no setter
+skip True
+True
+1548008755920
+5 -1
+2

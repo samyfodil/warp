@@ -1,0 +1,13 @@
+max length,name length,name 1
+parse length,name length,name 1
+map length,name length,name 0
+get __proto__ length,name length,name 0
+[Symbol.toPrimitive] length,name length,name 0
+get size length,name length,name 0
+Proxy length,name,revocable length,name 1
+revocable length,name length,name 1
+bind length,name length,name 0
+replace length,name length,name 1
+u/1/2/3,{"k":0}/a/b/,null/p/q/r,1/2/3/4,3,3,2,0,bound f3,bound f3,length:2c name:"bound f3"c,true,false,null/p/z/w,bound bound f3,1,0,true,true,made,true,bound B,0,"bound ",true,true,1,2,0,1falsebound g,0falsebound g,Infinityfalsebound g,0falsebound g,0falsebound g,0falsebound g,2147483647falsebound g,2147483646falsebound g,9007199254740991falsebound g,0falsebound g,0falsebound g,0falsebound g,"bound ","bound é","bound ","bound m0","bound ","bound ","bound xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","bound ",length:0c name:"bound "c,bound later,1,5,bound max,1,9,bound p,null/0/1/2,0,null/v0/v1/v2,0,TypeError:Bind must be called on a function,getter,2,getter,true
+u/1/2/3,{"k":3}/a/b/,null/p/q/r,1/2/3/4,3,3,2,0,bound f3,bound f3,length:2c name:"bound f3"c,true,false,null/p/z/w,bound bound f3,1,399,true,true,made,true,bound B,0,"bound ",true,true,400,2,0,1falsebound g,0falsebound g,Infinityfalsebound g,0falsebound g,0falsebound g,0falsebound g,2147483647falsebound g,2147483646falsebound g,9007199254740991falsebound g,0falsebound g,0falsebound g,0falsebound g,"bound ","bound é","bound ","bound nnnm399","bound ","bound ","bound xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","bound ",length:0c name:"bound "c,bound later,1,399,bound max,1,9,bound p,null/0/1/2,0,null/v0/v1/v2,0,TypeError:Bind must be called on a function,getter,2,getter,true
+276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276,276

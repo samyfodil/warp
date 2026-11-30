@@ -1,0 +1,13 @@
+KeyboardInterrupt
+TypeError signum() takes at most 1 argument (2 given)
+ValueError signal number out of range
+ValueError signal number out of range
+TypeError 'str' object cannot be interpreted as an integer
+None
+True
+None
+None
+KeyboardInterrupt
+set()
+interrupted waiting True
+45

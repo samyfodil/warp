@@ -1,0 +1,51 @@
+petruefalsetruetrue||undefined|falseTypeError
+petruefalsefalsefalse|a:vwec|10|falseok
+petruefalsefalsefalse|a:vwec g:aec h:aec|10|falseok
+petruefalsefalsefalse|a:vwec b:v|10|falseok
+petruefalsefalsefalse|z:vwec Symbol(s):vwec|undefined|falseTypeError
+petruefalsefalsefalse|a:vwec|10|falseok2
+petruefalsetruetrue||undefined|falseTypeError
+petruefalsetruetrue||undefined|falseTypeError
+sealtruefalsetruetrue||undefined|falseTypeError
+sealtruefalsetruefalse|a:vwe b:vwe|10|falseok
+sealtruefalsetruefalse|a:vwe g:ae h:ae|10|falseok
+sealtruefalsetruefalse|a:vwe b:v|10|falseok
+sealtruefalsetruefalse|z:vwe Symbol(s):vwe|undefined|falseTypeError
+sealtruefalsetruefalse|a:vwe|10|falseok2
+sealtruefalsetruefalse|b:vwe|undefined|falseTypeError
+sealtruefalsetruetrue||undefined|falseTypeError
+freezetruefalsetruetrue||undefined|falseTypeError
+freezetruefalsetruetrue|a:ve b:ve|1|falseTypeError
+freezetruefalsetruetrue|a:ve g:ae h:ae|1|falseTypeError
+freezetruefalsetruetrue|a:ve b:v|1|falseTypeError
+freezetruefalsetruetrue|z:ve Symbol(s):ve|undefined|falseTypeError
+freezetruefalsetruetrue|a:ve|2|falseTypeError2
+freezetruefalsetruetrue|b:ve|undefined|falseTypeError
+freezetruefalsetruetrue||undefined|falseTypeError
+petruefalsetruetrue||undefined|falseTypeError
+petruefalsefalsefalse|a:vwec|10|falseok
+petruefalsefalsefalse|a:vwec g:aec h:aec|10|falseok
+petruefalsefalsefalse|a:vwec b:v|10|falseok
+petruefalsefalsefalse|z:vwec Symbol(s):vwec|undefined|falseTypeError
+petruefalsefalsefalse|a:vwec|10|falseok2
+petruefalsetruetrue||undefined|falseTypeError
+petruefalsetruetrue||undefined|falseTypeError
+sealtruefalsetruetrue||undefined|falseTypeError
+sealtruefalsetruefalse|a:vwe b:vwe|10|falseok
+sealtruefalsetruefalse|a:vwe g:ae h:ae|10|falseok
+sealtruefalsetruefalse|a:vwe b:v|10|falseok
+sealtruefalsetruefalse|z:vwe Symbol(s):vwe|undefined|falseTypeError
+sealtruefalsetruefalse|a:vwe|10|falseok2
+sealtruefalsetruefalse|b:vwe|undefined|falseTypeError
+sealtruefalsetruetrue||undefined|falseTypeError
+freezetruefalsetruetrue||undefined|falseTypeError
+freezetruefalsetruetrue|a:ve b:ve|1|falseTypeError
+freezetruefalsetruetrue|a:ve g:ae h:ae|1|falseTypeError
+freezetruefalsetruetrue|a:ve b:v|1|falseTypeError
+freezetruefalsetruetrue|z:ve Symbol(s):ve|undefined|falseTypeError
+freezetruefalsetruetrue|a:ve|2|falseTypeError2
+freezetruefalsetruetrue|b:ve|undefined|falseTypeError
+freezetruefalsetruetrue||undefined|falseTypeError
+2,3,xy/1,3,y
+number2ok11g8functionfunction,function0TypeError1g8functionfunction,true,true,true,true,true,true,true,true,true
+1,s,null,undefined,symbol

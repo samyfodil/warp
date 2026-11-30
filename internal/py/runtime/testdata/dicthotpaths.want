@@ -1,0 +1,17 @@
+c_store_int 352 None
+c_str_then_int 352 None
+c_lit_mix (352, 224, 352, 272) None
+c_pop_ins (352, [1, 2, 3, 6, 7, 8]) None
+c_pop_setdefault (352, [1, 2, 3, 4, 6, 7]) None
+c_pop_update (352, [1, 2, 3, 7, 8]) None
+c_pop_copy (224, 352, [1, 2, 3, 9, 10, 11]) None
+c_del_copy (352, 352, 352) None
+c_clear_reuse [64, 184, 352, 224] None
+c_clear_big (64, 184) None
+c_sd_empty (224, 352) None
+c_sd_conv 352 None
+c_update_conv (352, 184) None
+c_update_room (352, [1, 2, 3, 4, 5, 6]) None
+c_kw (184, 272) None
+c_popitem_all (632, 616, [0, 1, 2, 100]) None
+c_or (224, 224) None

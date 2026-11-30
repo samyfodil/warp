@@ -1,0 +1,17 @@
+391
+6 6 12
+'hello wörld\nline two, 42\n'
+'hello wörld\n' 'line' ' two, 42\n' '' 25
+'hello Wörld\nline two, 42\n' 25 False
+['a\n', 'bb\n', '\n', 'ccc'] ''
+['a\n', 'bb\n', '\n', 'ccc'] True
+'a' '\n'
+'a\nbb'
+ctx False
+True
+ValueError: I/O operation on closed file
+TypeError: string argument expected, got 'bytes'
+b'\x00' b'ab' 2 b'\x00abcd' 5
+b'\x00Zbcd' 4 b'd'
+'xy\nz' True False
+['a', '-', 'b', '!']

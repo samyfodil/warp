@@ -1,0 +1,26 @@
+own
+class-get
+own
+data-get
+own
+data-get
+own
+own
+class-get
+[1, 2]
+compute 0
+compute 1
+compute 2
+[0, 200, 400]
+compute 1
+20
+1000
+40
+1 2
+1 2 1 2 
+class-get class-get
+1 2
+1 2
+many-own
+class-get
+many-own

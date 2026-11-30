@@ -1,0 +1,66 @@
+
+class Base:
+    def __init__(self, n):
+        self.n = n
+
+class A(Base):
+    def render(self, x):
+        return self.n + x
+
+class B(Base):
+    def render(self, x):
+        return self.n * x
+
+class C(Base):
+    def __init__(self, n):
+        self.n = n
+        self.extra = 1
+    def render(self, x):
+        return self.n - x + self.extra
+
+class D(Base):
+    def render(self, x):
+        return -self.n
+
+class E(A):
+    pass
+
+class F(B):
+    def render(self, x):
+        return super().render(x) + 1
+
+class G(Base):
+    render = 5
+
+def run(objs, rounds):
+    total = 0
+    for _ in range(rounds):
+        for o in objs:
+            total += o.render(2)
+    return total
+
+def sites(objs, rounds):
+    return run(objs, rounds)
+
+objs = [A(1), B(2), C(3), D(4), E(5), F(6), A(7), B(8), C(9)]
+print(sites(objs, 100))
+print(sites(objs, 100))
+B.render = lambda self, x: 1000
+print(sites(objs, 50))
+o = objs[0]
+o.render = lambda x: 7
+print(sites(objs, 50))
+del o.render
+print(sites(objs, 50))
+objs[2].extra = 5
+objs[4].more = 1
+print(sites(objs, 50))
+del objs[4].more
+print(sites(objs, 50))
+A.render = lambda self, x: 11
+print(sites(objs, 50))
+objs.append(G(1))
+try:
+    print(sites(objs, 3))
+except TypeError as e:
+    print("TypeError")

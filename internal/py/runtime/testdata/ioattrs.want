@@ -1,0 +1,19 @@
+_IOBase [('__dict__', 'getset_descriptor'), ('closed', 'getset_descriptor')]
+_TextIOBase [('encoding', 'getset_descriptor'), ('newlines', 'getset_descriptor'), ('errors', 'getset_descriptor')]
+FileIO [('_blksize', 'member_descriptor'), ('_finalizing', 'member_descriptor'), ('closed', 'getset_descriptor'), ('closefd', 'getset_descriptor'), ('mode', 'getset_descriptor')]
+BytesIO [('closed', 'getset_descriptor')]
+BufferedReader [('raw', 'member_descriptor'), ('_finalizing', 'member_descriptor'), ('closed', 'getset_descriptor'), ('name', 'getset_descriptor'), ('mode', 'getset_descriptor')]
+StringIO [('closed', 'getset_descriptor'), ('newlines', 'getset_descriptor'), ('line_buffering', 'getset_descriptor')]
+TextIOWrapper [('encoding', 'member_descriptor'), ('buffer', 'member_descriptor'), ('line_buffering', 'member_descriptor'), ('write_through', 'member_descriptor'), ('_finalizing', 'member_descriptor'), ('name', 'getset_descriptor'), ('closed', 'getset_descriptor'), ('newlines', 'getset_descriptor'), ('errors', 'getset_descriptor'), ('_CHUNK_SIZE', 'getset_descriptor')]
+IncrementalNewlineDecoder [('newlines', 'getset_descriptor')]
+closed attribute 'closed' of '_io.StringIO' objects is not writable
+newlines attribute 'newlines' of '_io.StringIO' objects is not writable
+line_buffering attribute 'line_buffering' of '_io.StringIO' objects is not writable
+<attribute 'closed' of '_io.StringIO' objects> closed <class '_io.StringIO'> StringIO.closed
+encoding readonly attribute
+buffer readonly attribute
+errors attribute 'errors' of '_io.TextIOWrapper' objects is not writable
+name attribute 'name' of '_io.TextIOWrapper' objects is not writable
+descriptor 'closed' for '_io.StringIO' objects doesn't apply to a 'int' object
+True False
+45

@@ -1,0 +1,26 @@
+package crypto_test
+
+import (
+	"testing"
+
+	"github.com/samyfodil/warp/nodejs/crypto"
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+
+	_ "github.com/samyfodil/warp/nodejs/fs" // the cases read their key fixtures
+)
+
+// Each case compares what it prints, on both tiers, with what node v23.11.1 printed for it
+// (nodetest/gen.js). Randomized operations are checked by their properties, and by verifying or
+// decrypting what node produced (testdata/keys/vectors.json).
+
+func check(t *testing.T, file string) {
+	nodetest.Check(t, file, crypto.Enable)
+}
+
+func TestHash(t *testing.T)      { check(t, "testdata/hash.js") }
+func TestKDF(t *testing.T)       { check(t, "testdata/kdf.js") }
+func TestRandom(t *testing.T)    { check(t, "testdata/random.js") }
+func TestCipher(t *testing.T)    { check(t, "testdata/cipher.js") }
+func TestKeys(t *testing.T)      { check(t, "testdata/keys.js") }
+func TestWebCrypto(t *testing.T) { check(t, "testdata/webcrypto.js") }
+func TestSubtle(t *testing.T)    { check(t, "testdata/subtle.js") }

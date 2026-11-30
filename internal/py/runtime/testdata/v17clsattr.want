@@ -1,0 +1,49 @@
+ABC 258 {'a': 0, 'b': 0} [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+TypeError descriptor 'upper' for 'str' objects doesn't apply to a 'int' object
+TypeError cannot convert 'str' object to bytes
+TypeError descriptor 'append' for 'list' objects doesn't apply to a 'tuple' object
+1 meth static cm K property K K __main__
+2 meth2 static2 cm2 K
+AttributeError type object 'K' has no attribute 'x'
+back
+back cm2 Sub static2 meth2
+sub x back
+back
+k again
+meta prop for WithMeta class y meta getattr zz meta getattr nope
+class y
+ga2 zz
+AttributeError type object 'WithMeta' has no attribute 'zz'
+[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] [101] [1]
+TypeError super(type, obj): obj must be an instance or subtype of type
+extra list list True True
+[('int', 'int', 'builtins'), ('str', 'str', 'builtins'), ('list', 'list', 'builtins'), ('dict', 'dict', 'builtins'), ('type', 'type', 'builtins'), ('object', 'object', 'builtins'), ('Exception', 'Exception', 'builtins'), ('K', 'K', '__main__'), ('WithMeta', 'WithMeta', '__main__')]
+__doc__ str
+__dict__ mappingproxy
+__mro__ tuple
+__bases__ tuple
+__base__ type
+__class__ type
+__flags__ int
+TypeError cannot set 'zz' attribute of immutable type 'int'
+TypeError cannot set 'upper' attribute of immutable type 'str'
+getset_descriptor 3 3 True
+member_descriptor a Slotted ('a', 'b')
+5 5
+1 2 ['T1', 'T2']
+manual 1
+Fact1 Fact22 Fact3 Fact24
+new Fact25 Fact26
+TypeError cannot convert 'str' object to bytes
+TypeError cannot convert 'int' object to bytes
+TypeError cannot convert 'NoneType' object to bytes
+TypeError cannot convert 'float' object to bytes
+258
+1
+1
+1
+1
+2
+3
+258
+7

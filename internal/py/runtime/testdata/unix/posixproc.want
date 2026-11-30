@@ -1,0 +1,13 @@
+True True list
+times_result posix 5 True True True
+tuple 3 True
+True None True times_result
+16 5
+ProcessLookupError [Errno 3] No such process
+ProcessLookupError [Errno 3] No such process
+ProcessLookupError [Errno 3] No such process
+ProcessLookupError [Errno 3] No such process
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 22] Invalid argument
+TypeError 'str' object cannot be interpreted as an integer
+45

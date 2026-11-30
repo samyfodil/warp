@@ -1,0 +1,40 @@
+{'a': 7, 'b': 8, 'c': 9} ['a', 'b', 'c']
+{'x': 2}
+[['n1', 'n2'], ['pre', 'n1', 'n2'], ['n1', 'n2'], ['pre', 'n1', 'n2']] 1200
+getter {'attr': 1} ['setter 2']
+3 {'attr': 3}
+D.get {'attr': 1, 'via_D': 4} ['D.set']
+5 {'attr': 5}
+60 ['hook attr']
+7
+None {} ['Hooked', 'Plain']
+('hooked', 3) 3
+9
+AttributeError 'S' object has no attribute 'x'
+1 {'x': 1}
+82 ['k118', 'k119', 'k0'] end
+['del0', 'del1'] 2
+['del0', 'del1', 'del2']
+['del0', 'del1', 'del2', 'delw']
+['del0', 'del1', 'del2', 'delw', 'delz']
+['del0', 'del1'] 2
+['del0', 'del1', 'del2']
+['del0', 'del1', 'del2', 'delw']
+['del0', 'del1', 'del2', 'delw', 'delz']
+['del0', 'del1'] 2
+['del0', 'del1', 'del2']
+['del0', 'del1', 'del2', 'delw']
+['del0', 'del1', 'del2', 'delw', 'delz']
+['del0', 'del1'] 2
+['del0', 'del1', 'del2']
+['del0', 'del1', 'del2', 'delw']
+['del0', 'del1', 'del2', 'delw', 'delz']
+['del0', 'del1'] 2
+['del0', 'del1', 'del2']
+['del0', 'del1', 'del2', 'delw']
+['del0', 'del1', 'del2', 'delw', 'delz']
+True True
+['delcyc']
+True 20
+{}
+[1999, 1999, 1999, 1999] 80 [0, 100, 200]

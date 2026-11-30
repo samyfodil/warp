@@ -1,0 +1,16 @@
+(1, 2)
+(0, 1, 2)
+(1, 2, 3, 1, 2)
+(1, 2, slice(1, 2, None))
+()
+(Ts,)
+__main__.C[int, str]
+tuple[int, typing.Unpack[Ts]]
+tuple[*tuple[int, str]]
+{'args': typing.Unpack[Ts]}
+(1, 2)
+ok x[*a] = 1
+ok del x[*a]
+ok x[a, *b, c:d]
+list[typing.List[int]] dict[str, typing.Unpack[Ts]] tuple[int, ...] None
+45

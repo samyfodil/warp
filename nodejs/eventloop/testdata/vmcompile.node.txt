@@ -1,0 +1,18 @@
+"function (a, b) {\nreturn 1\n}" "" 2 1
+Error: x |     at f.js:5:9
+Error: y |     at h.js:4:12
+41undefined "function () {\nreturn x + typeof $ext0\n}"
+[1,3,"undefined"]
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+5
+["Error: z","    at sc.js:4:1"]
+["Error: z","    at sc2.js:3:5"]
+undefined 3
+    at q.js:1:8
+    at inner (i.js:2:29) "function inner() { return new Error(\"i\").stack.split(\"\\n\")[1] }"
+    at c.js:1:37
+42
+    at n.js:13:1

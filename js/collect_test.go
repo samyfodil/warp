@@ -1,0 +1,167 @@
+package js
+
+import (
+	"strings"
+	"testing"
+)
+
+// Code a forwarding builtin calls (Reflect.apply and construct, Function.prototype.call and apply,
+// and the bound forms node's primordials make of them) collects like code JS calls directly: each
+// allocates ten times the memory limit in garbage.
+func TestForwardedCallsCollect(t *testing.T) {
+	for _, call := range []string{
+		`Reflect.apply(churn, null, [])`,
+		`Reflect.construct(function () { churn(); }, [])`,
+		`churn.call(null)`,
+		`churn.apply(null, [])`,
+		`Function.prototype.call.bind(Function.prototype.call)(churn, null)`,
+		`Reflect.apply(Reflect.apply, null, [churn, null, []])`,
+	} {
+		for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20)}} {
+			r := newRT(t, opts...)
+			src := `function churn() {
+				let keep = [];
+				for (let i = 0; i < 800000; i++) {
+					keep.push({ i, s: "x" + i });
+					if (keep.length === 10000) keep = [];
+				}
+			}
+			` + call + `; "ok"`
+			v, err := r.RunString(src)
+			if err != nil {
+				t.Fatalf("%s: %v", call, err)
+			}
+			if v.String() != "ok" {
+				t.Fatalf("%s: %v", call, v)
+			}
+		}
+	}
+}
+
+// JS a Go host function calls back into collects, as does a microtask checkpoint run from one (node's
+// runMicrotasks): the host function's own hold on collection is lifted while the JS it called runs.
+func TestHostCallbacksCollect(t *testing.T) {
+	const churn = `function churn() {
+		let keep = [];
+		for (let i = 0; i < 800000; i++) {
+			keep.push({ i, s: "x" + i });
+			if (keep.length === 10000) keep = [];
+		}
+	}`
+	for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20)}} {
+		r := newRT(t, opts...)
+		callBack, err := r.NewFunction("callBack", func(call FunctionCall) (Value, error) {
+			return r.Call(call.Argument(0), Value{})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkpoint, err := r.NewFunction("checkpoint", func(call FunctionCall) (Value, error) {
+			return Value{}, r.PerformMicrotaskCheckpoint()
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Set("callBack", callBack); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Set("checkpoint", checkpoint); err != nil {
+			t.Fatal(err)
+		}
+		v, err := r.RunString(churn + `
+			callBack(churn);
+			callBack(() => callBack(churn));
+			let done = false;
+			Promise.resolve().then(churn).then(() => { done = true; });
+			checkpoint();
+			done ? "ok" : "jobs did not run"`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.String() != "ok" {
+			t.Fatal(v.String())
+		}
+	}
+}
+
+// A script, a program or a script from an origin a host function runs collects as JS it calls does: each
+// churns ten times the memory limit in garbage from inside a host function.
+func TestScriptsRunFromHostFunctionsCollect(t *testing.T) {
+	const churn = `function churn() {
+		let keep = [];
+		for (let i = 0; i < 800000; i++) {
+			keep.push({ i, s: "x" + i });
+			if (keep.length === 10000) keep = [];
+		}
+	}`
+	prog, err := Compile("churn.js", "churn(); 'program'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := map[string]func(r *Runtime) (Value, error){
+		"RunString":  func(r *Runtime) (Value, error) { return r.RunString("churn(); 'script'") },
+		"RunProgram": func(r *Runtime) (Value, error) { return r.RunProgram(prog) },
+		"RunScriptFrom": func(r *Runtime) (Value, error) {
+			return r.RunScriptFrom(Value{}, "churn(); 'from'", ScriptOrigin{Name: "from.js"})
+		},
+	}
+	for name, run := range runs {
+		r := newRT(t, WithMemoryLimit(8<<20))
+		host, err := r.NewFunction("host", func(FunctionCall) (Value, error) { return run(r) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Set("host", host); err != nil {
+			t.Fatal(err)
+		}
+		v, err := r.RunString(churn + "; host()")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if v.String() == "" {
+			t.Fatalf("%s: no result", name)
+		}
+	}
+}
+
+// The values a React or ThenBound reaction is bound to live while it waits, however much is
+// collected meanwhile: one object (held by the reaction itself) and several values (an array).
+func TestBoundReactionsKeepTheirValues(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	var got []string
+	rec := must(t)(r.NewFunction("rec", func(call FunctionCall) (Value, error) {
+		for _, a := range call.Arguments[:len(call.Arguments)-1] {
+			s := a.String()
+			if a.IsObject() {
+				s = must(t)(a.Get("tag")).String()
+			}
+			got = append(got, s)
+		}
+		return Value{}, nil
+	}))
+	mk := func(tag string) Value {
+		return must(t)(r.RunString(`({ tag: "` + tag + `", pad: new Array(64).fill("` + tag + `") })`))
+	}
+	p := must(t)(r.NewPendingPromise())
+	if err := r.React(p, rec, Value{}, mk("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.React(p, rec, Value{}, mk("a"), must(t)(r.ToValue(2))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ThenBound(p, rec, Value{}, mk("then")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`{ let keep = []; for (let i = 0; i < 400000; i++) { keep.push({ i, s: "x" + i }); if (keep.length === 5000) keep = []; } }`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ResolvePromise(p, must(t)(r.ToValue("v"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PerformMicrotaskCheckpoint(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, ",") != "one,a,2,then" {
+		t.Fatalf("bound values %v", got)
+	}
+}

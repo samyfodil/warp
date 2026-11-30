@@ -1,0 +1,3 @@
+warned at once: ["coroutine 'f' was never awaited"]
+frame outlives its generator: g 13
+done

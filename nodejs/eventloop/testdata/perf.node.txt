@@ -1,0 +1,11 @@
+number true true
+true function function
+a-b measure true true
+a,b
+node node true true number
+number number number
+true eventLoopUtilization,nodeTiming,timeOrigin
+2 timerified f
+observed mark:c
+later true -1
+["name","entryType","startTime","duration","nodeStart","v8Start","bootstrapComplete","environment","loopStart","loopExit","idleTime"]

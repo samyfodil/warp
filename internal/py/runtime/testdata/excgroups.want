@@ -1,0 +1,24 @@
+684
+eg (3 sub-exceptions) ExceptionGroup('eg', [ValueError('a'), TypeError('b'), ExceptionGroup('inner', [ValueError('c'), KeyError('d')])]) eg (ValueError('a'), TypeError('b'), ExceptionGroup('inner', [ValueError('c'), KeyError('d')]))
+ExceptionGroup('eg', [ValueError('a'), ExceptionGroup('inner', [ValueError('c')])]) ExceptionGroup('eg', [TypeError('b'), ExceptionGroup('inner', [KeyError('d')])])
+ExceptionGroup('eg', [ExceptionGroup('inner', [KeyError('d')])]) None ExceptionGroup('eg', [ValueError(9)])
+ExceptionGroup True True True
+TypeError Cannot nest BaseExceptions in an ExceptionGroup
+ValueError second argument (exceptions) must be a non-empty sequence
+ValueError Item 0 of second argument (exceptions) is not an exception
+caught ExceptionGroup('eg', [ValueError(1)])
+caught ExceptionGroup('eg', [TypeError(2)])
+KeyError KeyError('k')
+ExceptionGroup ExceptionGroup('eg', [OSError(2)])
+TypeError TypeError('t')
+KeyError KeyError('k')
+ExceptionGroup ExceptionGroup('', [KeyError('k'), ExceptionGroup('eg', [OSError(2)])])
+ExceptionGroup ExceptionGroup('', (ValueError('naked'),))
+ExceptionGroup ExceptionGroup('eg', [ValueError(1), TypeError(2)])
+tuple got ExceptionGroup('eg', [ValueError(1), TypeError(2)])
+handled
+else ran
+finally ran
+handled
+['n1', 'n2']
+TypeError: catching ExceptionGroup with except* is not allowed. Use except instead.

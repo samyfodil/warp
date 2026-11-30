@@ -1,0 +1,1118 @@
+// Package streambase is node's stream handles over a descriptor of the host's: HandleWrap,
+// StreamBase and LibuvStreamWrap (src/handle_wrap.cc, src/stream_base.cc, src/stream_wrap.cc) as
+// libuv's uv_stream_t drives them, and internalBinding('stream_wrap'). A handle reads while JS wants
+// data, into onread through the shared streamBaseState; a write is tried at once and what the
+// descriptor does not take is queued and finished when the poller says it is writable; shutdown
+// waits for the queue; close runs its callback in the loop's closing phase. The descriptor is
+// non-blocking and every operation on it goes through the host (hostos.FdIO).
+//
+// A handle's class (TCP, Pipe) builds on Stream: it supplies the descriptor and the events beyond
+// reading and writing (accepting, connecting) through Hooks.
+package streambase
+
+import (
+	"encoding/binary"
+	"errors"
+	"io"
+	"sync"
+	"syscall"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/buffer"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+)
+
+// StreamBase's state fields (src/stream_base.h).
+const (
+	kReadBytesOrError = iota
+	kArrayBufferOffset
+	kBytesWritten
+	kLastWriteWasAsync
+	kNumStreamBaseStateFields
+)
+
+// readSize is libuv's read buffer, node's suggested allocation.
+const readSize = 64 * 1024
+
+// readBufs are read's buffers: every listener copies what it keeps of a read before returning.
+var readBufs = sync.Pool{New: func() any { return new([readSize]byte) }}
+
+// Hooks are what a handle's class does on its descriptor's events beyond reading and writing.
+type Hooks struct {
+	// Readable runs instead of reading when the class waits for its own readiness (a listening
+	// socket's connections).
+	Readable func() error
+	// Writable runs instead of writing when the class waits for its own (a connect finishing).
+	Writable func() error
+	// WantRead and WantWrite are the class's own interest, beside the stream's.
+	WantRead, WantWrite func() bool
+	// Closed runs when the handle closes, before its descriptor is closed.
+	Closed func()
+}
+
+// Base is StreamBase: a stream as its handle object's JS methods see it, whatever carries its bytes
+// (a descriptor's Stream, a TLS session over another stream, JS callbacks).
+type Base interface {
+	ReadStart() int
+	ReadStop() int
+	Write(req js.Value, data []byte) (int, error)
+	Shutdown(req js.Value) (int, error)
+	Core() *Common
+	FD() int
+}
+
+// Listener is a StreamListener pushed on a stream (an HTTP parser consuming its socket, a TLS
+// session over it): it gets every read, nread > 0 with the bytes, or a negative libuv code for the
+// end or an error.
+type Listener func(nread int, data []byte) error
+
+// Common is what every Base keeps: its async identity (which holds its object), its read listener,
+// the user's read buffer, and its byte counts.
+type Common struct {
+	Loop *eventloop.EventLoop
+	R    *js.Runtime
+	Wrap *eventloop.AsyncWrap
+	// Listener, when set, takes the reads instead of onread.
+	Listener Listener
+
+	userBuf                 js.Value
+	BytesRead, BytesWritten int64
+}
+
+// Core is c itself, for a Base that embeds it.
+func (c *Common) Core() *Common { return c }
+
+// Object is the stream's handle object.
+func (c *Common) Object() js.Value { return c.Wrap.Object() }
+
+// EmitRead hands a read to the listener, or to JS's onread.
+func (c *Common) EmitRead(nread int, data []byte) error {
+	if c.Listener != nil {
+		return c.Listener(nread, data)
+	}
+	return c.EmitToJS(nread, data)
+}
+
+// Stream is a handle over a descriptor: HandleWrap and LibuvStreamWrap's state.
+type Stream struct {
+	Common
+	Hooks  Hooks
+	Handle *eventloop.Handle
+	Ext    any // the handle class's own state
+
+	fd      int
+	fdio    hostos.FdIO
+	watcher *eventloop.IOWatcher
+
+	reading   bool
+	eof       bool
+	active    bool // libuv's active handle: it has had something to do
+	refWanted bool // not unref'd by JS
+	writes    []*write
+	shutdown  *request
+	closing   bool
+	untrack   func() // out of the loop's handle wraps
+}
+
+// request is a write or shutdown: a JS request object (its oncomplete), or Go's done.
+type request struct {
+	obj     js.Value
+	wrap    *eventloop.AsyncWrap
+	done    func(status int) error
+	untrack func() // out of the loop's pending requests
+}
+
+type write struct {
+	request
+	data []byte
+}
+
+// object is the request's JS object: its own, or its wrap's for a request that keeps none.
+func (req *request) object() js.Value {
+	if req.obj.IsObject() || req.wrap == nil {
+		return req.obj
+	}
+	return req.wrap.Object()
+}
+
+// state is the binding's per-Runtime state: streamBaseState and the prototypes.
+type state struct {
+	streamBaseState js.Value
+	streamProto     js.Value // LibuvStreamWrap.prototype
+	asyncProto      js.Value // AsyncWrap.prototype
+	handleProto     js.Value // HandleWrap.prototype
+	binding         js.Value
+}
+
+type stateKey struct{}
+
+func init() {
+	builtin.RegisterBinding("stream_wrap", streamWrapBinding)
+}
+
+func getState(r *js.Runtime) (*state, error) {
+	if s, ok := r.Data(stateKey{}).(*state); ok {
+		return s, nil
+	}
+	if _, err := builtin.Binding(r, "stream_wrap"); err != nil {
+		return nil, err
+	}
+	return r.Data(stateKey{}).(*state), nil
+}
+
+// StreamPrototype is LibuvStreamWrap.prototype, for a handle class to inherit.
+func StreamPrototype(r *js.Runtime) (js.Value, error) {
+	s, err := getState(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.streamProto, nil
+}
+
+// HandlePrototype is HandleWrap.prototype (close, ref, unref, hasRef), for a handle class that is
+// not a stream (a UDP socket) to inherit.
+func HandlePrototype(r *js.Runtime) (js.Value, error) {
+	s, err := getState(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.handleProto, nil
+}
+
+// AsyncWrapPrototype is AsyncWrap.prototype, for a request class (a connect request) to inherit.
+func AsyncWrapPrototype(r *js.Runtime) (js.Value, error) {
+	s, err := getState(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.asyncProto, nil
+}
+
+func (s *state) setState(r *js.Runtime, field int, v int32) {
+	if b, ok := r.Bytes(s.streamBaseState); ok && len(b) >= 4*(field+1) {
+		binary.NativeEndian.PutUint32(b[4*field:], uint32(v))
+	}
+}
+
+// New makes the stream of a handle object obj, of provider provider, with no descriptor yet. The
+// handle keeps the loop alive until it closes or JS unrefs it, as a libuv handle does once active;
+// a handle that does nothing yet is not active, so New leaves it unreferenced until Activate.
+func New(r *js.Runtime, obj js.Value, provider int) (*Stream, error) {
+	loop := eventloop.Get(r)
+	if loop == nil {
+		return nil, nerrors.Throw(r.NewError("Error", "a stream handle needs an event loop"))
+	}
+	fdio, ok := r.Host().Proc.(hostos.FdIO)
+	if !ok {
+		return nil, nerrors.Throw(r.NewError("Error", "the host has no descriptor I/O"))
+	}
+	st := &Stream{Common: Common{Loop: loop, R: r}, fd: -1, fdio: fdio}
+	st.Handle = loop.NewHandle()
+	st.Handle.Unref()
+	st.refWanted = true
+	w, err := loop.NewAsyncWrap(obj, provider)
+	if err != nil {
+		return nil, err
+	}
+	st.Wrap = w
+	st.untrack = loop.TrackHandleWrap(w, func() bool { return st.refWanted })
+	if err := r.SetHostData(obj, st); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// Of is the Stream behind a handle object.
+func Of(r *js.Runtime, v js.Value) (*Stream, bool) {
+	d, ok := r.HostData(v)
+	if !ok {
+		return nil, false
+	}
+	st, ok := d.(*Stream)
+	return st, ok
+}
+
+// BaseOf is the Base behind a stream handle object.
+func BaseOf(r *js.Runtime, v js.Value) (Base, bool) {
+	d, ok := r.HostData(v)
+	if !ok {
+		return nil, false
+	}
+	b, ok := d.(Base)
+	return b, ok
+}
+
+// Fd is the descriptor, -1 before Open.
+func (st *Stream) Fd() int { return st.fd }
+
+// FD is the descriptor, StreamBase's fd.
+func (st *Stream) FD() int { return st.fd }
+
+// Open gives the stream its descriptor, which must be non-blocking.
+func (st *Stream) Open(fd int) {
+	st.fd = fd
+	st.watcher = st.Loop.NewIOWatcher(fd, st.onEvents)
+}
+
+// Closing reports that close was called.
+func (st *Stream) Closing() bool { return st.closing }
+
+// Activate references the loop for the stream (an active libuv handle), unless JS unref'd it.
+func (st *Stream) Activate() {
+	st.active = true
+	st.syncRef()
+}
+
+// Settle is settle, for a class whose own wait (a connect) ended.
+func (st *Stream) Settle() { st.settle() }
+
+// settle makes the stream inactive once nothing keeps it so: not reading, nothing queued, and nothing
+// its class waits for (a listening server, a connect), as libuv's uv_read_stop stops a handle whose
+// pending requests keep the loop alive by themselves.
+func (st *Stream) settle() {
+	if st.reading || len(st.writes) > 0 || st.shutdown != nil ||
+		st.Hooks.WantRead != nil && st.Hooks.WantRead() || st.Hooks.WantWrite != nil && st.Hooks.WantWrite() {
+		return
+	}
+	st.active = false
+	st.syncRef()
+}
+
+func (st *Stream) syncRef() {
+	if st.active && st.refWanted && !st.closing {
+		st.Handle.Ref()
+	} else {
+		st.Handle.Unref()
+	}
+}
+
+// Arm re-arms the watcher for what the stream and its class wait for.
+func (st *Stream) Arm() error {
+	if st.watcher == nil || st.closing {
+		return nil
+	}
+	var ev int16
+	if st.reading || (st.Hooks.WantRead != nil && st.Hooks.WantRead()) {
+		ev |= eventloop.PollIn
+	}
+	if len(st.writes) > 0 || (st.Hooks.WantWrite != nil && st.Hooks.WantWrite()) {
+		ev |= eventloop.PollOut
+	}
+	if ev == 0 {
+		st.watcher.Stop()
+		return nil
+	}
+	return st.watcher.Start(ev)
+}
+
+// onEvents runs the descriptor's events in a handle scope: the buffers, handles and addresses it hands
+// JS die with it.
+func (st *Stream) onEvents(revents int16) error {
+	return st.R.HandleScope(func() error { return st.events(revents) })
+}
+
+func (st *Stream) events(revents int16) error {
+	if st.closing {
+		return nil
+	}
+	in := revents&(eventloop.PollIn|eventloop.PollHup|eventloop.PollErr) != 0
+	out := revents&(eventloop.PollOut|eventloop.PollHup|eventloop.PollErr) != 0
+	if out {
+		if st.Hooks.WantWrite != nil && st.Hooks.WantWrite() {
+			if err := st.Hooks.Writable(); err != nil {
+				return err
+			}
+		} else if len(st.writes) > 0 {
+			if err := st.flush(); err != nil {
+				return err
+			}
+		}
+	}
+	if in && !st.closing {
+		if st.Hooks.WantRead != nil && st.Hooks.WantRead() {
+			if err := st.Hooks.Readable(); err != nil {
+				return err
+			}
+		} else if st.reading {
+			if err := st.read(); err != nil {
+				return err
+			}
+		}
+	}
+	return st.Arm()
+}
+
+// read is uv__read: up to 32 reads while the buffer fills and JS keeps reading, each delivered to
+// onread; the end and errors stop reading.
+func (st *Stream) read() error {
+	bp := readBufs.Get().(*[readSize]byte)
+	defer readBufs.Put(bp)
+	buf := bp[:]
+	for count := 0; count < 32 && st.reading && !st.closing; count++ {
+		n, err := st.fdio.Read(st.fd, buf)
+		switch {
+		case n > 0:
+			st.BytesRead += int64(n)
+			if err := st.EmitRead(n, buf[:n]); err != nil {
+				return err
+			}
+			if n < len(buf) {
+				return nil
+			}
+		case errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EINTR):
+			return nil
+		case err == nil || errors.Is(err, io.EOF):
+			st.eof = true
+			st.reading = false
+			code, _ := builtin.UVErrno("EOF")
+			return st.EmitRead(code, nil)
+		default:
+			st.reading = false
+			_, code, _ := builtin.UVError(err)
+			return st.EmitRead(code, nil)
+		}
+	}
+	return nil
+}
+
+// EmitToJS is CallJSOnreadMethod: streamBaseState gets nread (and the offset), and onread gets the
+// ArrayBuffer of the bytes read, or undefined at the end or an error.
+func (st *Common) EmitToJS(nread int, data []byte) error {
+	s, err := getState(st.R)
+	if err != nil {
+		return err
+	}
+	onread, err := st.Object().Get("onread")
+	if err != nil {
+		return err
+	}
+	if !onread.IsFunction() {
+		return nil
+	}
+	var ab js.Value
+	if data != nil {
+		if st.userBuf.IsObject() {
+			if b, ok := st.R.Bytes(st.userBuf); ok {
+				copy(b, data)
+			}
+		} else if ab, err = st.R.NewArrayBuffer(data); err != nil {
+			return err
+		}
+	}
+	s.setState(st.R, kReadBytesOrError, int32(nread))
+	s.setState(st.R, kArrayBufferOffset, 0)
+	_, err = st.Loop.MakeCallback(st.Wrap, st.Object(), onread, ab)
+	return err
+}
+
+// ReadStart starts reading (uv_read_start).
+func (st *Stream) ReadStart() int {
+	if st.fd < 0 {
+		return uvErr("EBADF")
+	}
+	st.reading = true
+	st.Activate()
+	if err := st.Arm(); err != nil {
+		return uvCode(err)
+	}
+	return 0
+}
+
+// ReadStop stops reading (uv_read_stop).
+func (st *Stream) ReadStop() int {
+	st.reading = false
+	st.settle()
+	if err := st.Arm(); err != nil {
+		return uvCode(err)
+	}
+	return 0
+}
+
+// Write is StreamBase::Write: try the bytes at once; what the descriptor does not take is queued
+// on a write request made for req (its oncomplete runs when it is done). It returns the error code,
+// and sets kBytesWritten and kLastWriteWasAsync.
+func (st *Stream) Write(req js.Value, data []byte) (int, error) {
+	s, err := getState(st.R)
+	if err != nil {
+		return 0, err
+	}
+	s.setState(st.R, kBytesWritten, int32(len(data)))
+	if st.fd < 0 {
+		return uvErr("EBADF"), nil
+	}
+	n := 0
+	if len(st.writes) == 0 {
+		var werr error
+		n, werr = st.tryWrite(data)
+		if werr != nil {
+			return uvCode(werr), nil
+		}
+		st.BytesWritten += int64(n)
+		if n == len(data) {
+			s.setState(st.R, kLastWriteWasAsync, 0)
+			return 0, nil
+		}
+	}
+	w, err := st.Loop.NewAsyncWrap(req, eventloop.Provider("WRITEWRAP"))
+	if err != nil {
+		return 0, err
+	}
+	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: append([]byte(nil), data[n:]...)})
+	s.setState(st.R, kLastWriteWasAsync, 1)
+	return st.queued()
+}
+
+// WriteGo writes data for Go (a stream layered on this one): done gets the status once the
+// descriptor took it all, later, from the loop.
+func (st *Stream) WriteGo(data []byte, done func(status int) error) error {
+	if st.fd < 0 || st.closing {
+		code := uvErr("EBADF")
+		st.Handle.Post(func(*js.Runtime) error { return done(code) })
+		return nil
+	}
+	n := 0
+	if len(st.writes) == 0 {
+		var werr error
+		if n, werr = st.tryWrite(data); werr != nil {
+			code := uvCode(werr)
+			st.Handle.Post(func(*js.Runtime) error { return done(code) })
+			return nil
+		}
+		st.BytesWritten += int64(n)
+		if n == len(data) {
+			st.Handle.Post(func(*js.Runtime) error { return done(0) })
+			return nil
+		}
+	}
+	st.writes = append(st.writes, &write{request: request{done: done}, data: append([]byte(nil), data[n:]...)})
+	if _, err := st.queued(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// queued is a write queued: the queue size published, the handle active and watching for room.
+func (st *Stream) queued() (int, error) {
+	if err := st.updateWriteQueueSize(); err != nil {
+		return 0, err
+	}
+	st.Activate()
+	if err := st.Arm(); err != nil {
+		return uvCode(err), nil
+	}
+	return 0, nil
+}
+
+func (st *Stream) tryWrite(data []byte) (int, error) {
+	total := 0
+	for total < len(data) {
+		n, err := st.fdio.Write(st.fd, data[total:])
+		if n > 0 {
+			total += n
+		}
+		if err != nil {
+			if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) {
+				return total, nil
+			}
+			if errors.Is(err, syscall.EINTR) {
+				continue
+			}
+			return total, err
+		}
+		if n == 0 {
+			break
+		}
+	}
+	return total, nil
+}
+
+// flush writes the queue while the descriptor takes it, completing each write request done.
+func (st *Stream) flush() error {
+	for len(st.writes) > 0 && !st.closing {
+		w := st.writes[0]
+		n, err := st.tryWrite(w.data)
+		st.BytesWritten += int64(n)
+		w.data = w.data[n:]
+		if err != nil {
+			st.writes = st.writes[1:]
+			if err := st.updateWriteQueueSize(); err != nil {
+				return err
+			}
+			if err := st.complete(&w.request, uvCode(err)); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(w.data) > 0 {
+			return st.updateWriteQueueSize()
+		}
+		st.writes = st.writes[1:]
+		if err := st.updateWriteQueueSize(); err != nil {
+			return err
+		}
+		if err := st.complete(&w.request, 0); err != nil {
+			return err
+		}
+	}
+	if len(st.writes) == 0 && st.shutdown != nil {
+		return st.doShutdown()
+	}
+	if len(st.writes) == 0 {
+		st.settle()
+	}
+	return nil
+}
+
+// complete calls req.oncomplete(status, handle, error) in the request's callback scope, or Go's
+// done.
+func (st *Common) complete(req *request, status int) error {
+	if req.untrack != nil {
+		defer req.untrack()
+	}
+	if req.done != nil {
+		return req.done(status)
+	}
+	obj := req.object()
+	oncomplete, err := obj.Get("oncomplete")
+	if err != nil {
+		return err
+	}
+	if !oncomplete.IsFunction() {
+		return nil
+	}
+	sv, err := st.R.ToValue(status)
+	if err != nil {
+		return err
+	}
+	_, err = st.Loop.MakeCallback(req.wrap, obj, oncomplete, sv, st.Object(), js.Value{})
+	if err := st.Loop.EmitDestroy(req.wrap.ID); err != nil {
+		return err
+	}
+	return err
+}
+
+func (st *Stream) updateWriteQueueSize() error {
+	n := 0
+	for _, w := range st.writes {
+		n += len(w.data)
+	}
+	return st.Object().Set("writeQueueSize", n)
+}
+
+// Shutdown is uv_shutdown: once the queued writes are done, the write side shuts, and
+// req.oncomplete(status) runs.
+func (st *Stream) Shutdown(req js.Value) (int, error) {
+	if st.fd < 0 {
+		return uvErr("ENOTCONN"), nil
+	}
+	w, err := st.Loop.NewAsyncWrap(req, eventloop.Provider("SHUTDOWNWRAP"))
+	if err != nil {
+		return 0, err
+	}
+	// The wrap's object is req (a strong Global until the request is done): the request keeps no Value.
+	st.shutdown = &request{wrap: w, untrack: st.Loop.TrackRequestWrap(w)}
+	st.Activate()
+	if len(st.writes) == 0 {
+		// libuv shuts down from the poll phase, never inside the call.
+		st.Handle.Post(func(*js.Runtime) error {
+			if st.shutdown == nil || len(st.writes) > 0 {
+				return nil
+			}
+			return st.R.HandleScope(st.doShutdown)
+		})
+	}
+	return 0, nil
+}
+
+// ShutdownGo is Shutdown for Go (a stream layered on this one): done gets the status.
+func (st *Stream) ShutdownGo(done func(status int) error) {
+	if st.fd < 0 {
+		code := uvErr("ENOTCONN")
+		st.Handle.Post(func(*js.Runtime) error { return done(code) })
+		return
+	}
+	st.shutdown = &request{done: done}
+	st.Activate()
+	if len(st.writes) == 0 {
+		st.Handle.Post(func(*js.Runtime) error {
+			if st.shutdown == nil || len(st.writes) > 0 {
+				return nil
+			}
+			return st.doShutdown()
+		})
+	}
+}
+
+func (st *Stream) doShutdown() error {
+	req := st.shutdown
+	st.shutdown = nil
+	status := 0
+	if net := st.R.Host().Net; net == nil {
+		status = uvErr("ENOSYS")
+	} else if err := net.Shutdown(st.fd, shutWR); err != nil {
+		status = uvCode(err)
+	}
+	st.settle()
+	return st.complete(req, status)
+}
+
+// Close is HandleWrap::Close: the descriptor stops being watched and is closed now, the handle
+// stops keeping the loop alive, and cb (when a function) runs in the loop's closing phase.
+func (st *Stream) Close(cb js.Value) error {
+	if st.closing {
+		return nil
+	}
+	st.closing = true
+	st.reading = false
+	if st.watcher != nil {
+		st.watcher.Stop()
+	}
+	if st.Hooks.Closed != nil {
+		st.Hooks.Closed()
+	}
+	if st.fd >= 0 {
+		if err := st.fdio.Close(st.fd); err != nil {
+			return err
+		}
+		st.fd = -1
+	}
+	// Writes still queued are cancelled (uv__stream_destroy reports UV_ECANCELED).
+	pending := st.writes
+	st.writes = nil
+	shutdown := st.shutdown
+	st.shutdown = nil
+	if cb.IsFunction() {
+		onclose, err := st.oncloseKey()
+		if err != nil {
+			return err
+		}
+		if err := st.Object().SetKey(onclose, cb); err != nil {
+			return err
+		}
+	}
+	// The closing callback runs in a scope of its own: the Values it makes die with it.
+	st.Loop.Closing(func() error { return st.R.HandleScope(func() error { return st.closed(pending, shutdown) }) })
+	st.syncRef()
+	return nil
+}
+
+// oncloseKey is the handle_onclose symbol, the key Close keeps the close callback under.
+func (st *Stream) oncloseKey() (js.Value, error) {
+	sym, err := builtin.Binding(st.R, "symbols")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return sym.Get("handle_onclose")
+}
+
+// closed is Close's closing-phase half: the cancelled requests complete, the handle closes, and the
+// close callback runs.
+func (st *Stream) closed(pending []*write, shutdown *request) error {
+	canceled := uvErr("ECANCELED")
+	for _, w := range pending {
+		if err := st.complete(&w.request, canceled); err != nil {
+			return err
+		}
+	}
+	if shutdown != nil {
+		if err := st.complete(shutdown, canceled); err != nil {
+			return err
+		}
+	}
+	st.Handle.Close()
+	st.untrack()
+	onclose, err := st.oncloseKey()
+	if err != nil {
+		return err
+	}
+	fn, err := st.Object().GetKey(onclose)
+	if err != nil {
+		return err
+	}
+	if fn.IsFunction() {
+		if _, err := st.Loop.MakeCallback(st.Wrap, st.Object(), fn); err != nil {
+			return err
+		}
+	}
+	st.Wrap.MakeWeak()
+	return st.Loop.EmitDestroy(st.Wrap.ID)
+}
+
+func uvErr(code string) int {
+	n, _ := builtin.UVErrno(code)
+	return n
+}
+
+func uvCode(err error) int {
+	_, n, _ := builtin.UVError(err)
+	return n
+}
+
+// UVCode is err's (negative) libuv error number.
+func UVCode(err error) int { return uvCode(err) }
+
+// UVErr is the (negative) libuv number of the code ("EINVAL").
+func UVErr(code string) int { return uvErr(code) }
+
+// writeData is the bytes a write call gives: a buffer's, or a string's in an encoding.
+func writeData(r *js.Runtime, v js.Value, enc string) []byte {
+	if b, ok := r.Bytes(v); ok {
+		return append([]byte(nil), b...)
+	}
+	codec := buffer.StringCodecByName(enc)
+	if codec == nil {
+		codec = buffer.StringCodecByName("utf8")
+	}
+	return codec.Decode(v.String())
+}
+
+func streamWrapBinding(r *js.Runtime) (js.Value, error) {
+	s := &state{}
+	o, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	s.binding = o
+	prim, err := builtin.Primordials(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ctor, err := prim.Get("Int32Array")
+	if err != nil {
+		return js.Value{}, err
+	}
+	size, err := r.ToValue(kNumStreamBaseStateFields)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if s.streamBaseState, err = r.New(ctor, size); err != nil {
+		return js.Value{}, err
+	}
+	for _, c := range []struct {
+		k string
+		v any
+	}{{"streamBaseState", s.streamBaseState}, {"kReadBytesOrError", kReadBytesOrError},
+		{"kArrayBufferOffset", kArrayBufferOffset}, {"kBytesWritten", kBytesWritten},
+		{"kLastWriteWasAsync", kLastWriteWasAsync}} {
+		if err := o.Set(c.k, c.v); err != nil {
+			return js.Value{}, err
+		}
+	}
+	// AsyncWrap.prototype: a resource's ids.
+	asyncCtor, err := r.NewConstructor("AsyncWrap", func(js.FunctionCall) (js.Value, error) {
+		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	if s.asyncProto, err = asyncCtor.Get("prototype"); err != nil {
+		return js.Value{}, err
+	}
+	wrapOf := func(this js.Value) *eventloop.AsyncWrap {
+		if st, ok := Of(r, this); ok {
+			return st.Wrap
+		}
+		if d, ok := r.HostData(this); ok {
+			if w, ok := d.(*eventloop.AsyncWrap); ok {
+				return w
+			}
+		}
+		return nil
+	}
+	if err := methods(r, s.asyncProto, map[string]js.Func{
+		"getAsyncId": func(call js.FunctionCall) (js.Value, error) {
+			if w := wrapOf(call.This); w != nil {
+				return r.ToValue(w.ID)
+			}
+			return r.ToValue(-1)
+		},
+		"getProviderType": func(call js.FunctionCall) (js.Value, error) {
+			if w := wrapOf(call.This); w != nil {
+				return r.ToValue(w.Provider)
+			}
+			return r.ToValue(0)
+		},
+		"asyncReset": func(call js.FunctionCall) (js.Value, error) {
+			w := wrapOf(call.This)
+			if w == nil {
+				return js.Value{}, nil
+			}
+			id := -1.0
+			if v := call.Argument(1); v.IsNumber() {
+				f, err := v.ToNumber()
+				if err != nil {
+					return js.Value{}, err
+				}
+				id = f
+			}
+			return js.Value{}, w.Reset(call.Argument(0), id)
+		},
+	}); err != nil {
+		return js.Value{}, err
+	}
+	// HandleWrap.prototype: close, ref, unref, hasRef.
+	handleCtor, err := r.NewConstructor("HandleWrap", func(js.FunctionCall) (js.Value, error) {
+		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	if s.handleProto, err = handleCtor.Get("prototype"); err != nil {
+		return js.Value{}, err
+	}
+	if err := s.handleProto.SetPrototype(s.asyncProto); err != nil {
+		return js.Value{}, err
+	}
+	if err := methods(r, s.handleProto, map[string]js.Func{
+		"close": func(call js.FunctionCall) (js.Value, error) {
+			if st, ok := Of(r, call.This); ok {
+				return js.Value{}, st.Close(call.Argument(0))
+			}
+			return js.Value{}, nil
+		},
+		"ref": func(call js.FunctionCall) (js.Value, error) {
+			if st, ok := Of(r, call.This); ok {
+				st.refWanted = true
+				st.syncRef()
+			}
+			return js.Value{}, nil
+		},
+		"unref": func(call js.FunctionCall) (js.Value, error) {
+			if st, ok := Of(r, call.This); ok {
+				st.refWanted = false
+				st.syncRef()
+			}
+			return js.Value{}, nil
+		},
+		"hasRef": func(call js.FunctionCall) (js.Value, error) {
+			if st, ok := Of(r, call.This); ok {
+				return r.ToValue(st.refWanted && !st.closing)
+			}
+			return r.ToValue(false)
+		},
+	}); err != nil {
+		return js.Value{}, err
+	}
+	// LibuvStreamWrap.prototype: StreamBase's methods and accessors.
+	streamCtor, err := r.NewConstructor("LibuvStreamWrap", func(js.FunctionCall) (js.Value, error) {
+		return js.Value{}, nerrors.Throw(r.NewError("TypeError", "Illegal constructor"))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	if s.streamProto, err = streamCtor.Get("prototype"); err != nil {
+		return js.Value{}, err
+	}
+	if err := s.streamProto.SetPrototype(s.handleProto); err != nil {
+		return js.Value{}, err
+	}
+	if err := AddStreamBaseMethods(r, s.streamProto); err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("LibuvStreamWrap", streamCtor); err != nil {
+		return js.Value{}, err
+	}
+	// ShutdownWrap and WriteWrap are plain request objects JS makes; a write or shutdown that
+	// waits gives one its async identity.
+	for _, name := range []string{"ShutdownWrap", "WriteWrap"} {
+		c, err := r.NewScopedConstructor(name, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+		if err != nil {
+			return js.Value{}, err
+		}
+		p, err := c.Get("prototype")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := p.SetPrototype(s.asyncProto); err != nil {
+			return js.Value{}, err
+		}
+		if err := o.Set(name, c); err != nil {
+			return js.Value{}, err
+		}
+	}
+	r.SetData(stateKey{}, s)
+	return o, nil
+}
+
+// AddStreamBaseMethods puts StreamBase's methods and accessors (StreamBase::AddMethods) on proto,
+// for a stream class whose objects' host data is a Base. They are scoped: a Base keeps the request
+// objects it is handed with Keep.
+func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
+	if err := proto.Set("isStreamBase", true); err != nil {
+		return err
+	}
+	stream := func(this js.Value) (Base, error) {
+		st, ok := BaseOf(r, this)
+		if !ok {
+			return nil, nerrors.Throw(r.NewError("TypeError", "Illegal invocation"))
+		}
+		return st, nil
+	}
+	writeString := func(enc string) js.Func {
+		return func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), enc))
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(n)
+		}
+	}
+	if err := methods(r, proto, map[string]js.Func{
+		"readStart": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(st.ReadStart())
+		},
+		"readStop": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(st.ReadStop())
+		},
+		"shutdown": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			n, err := st.Shutdown(call.Argument(0))
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(n)
+		},
+		"useUserBuffer": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			st.Core().userBuf = call.Argument(0).Keep()
+			return js.Value{}, nil
+		},
+		"writeBuffer": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			n, err := st.Write(call.Argument(0), writeData(r, call.Argument(1), "buffer"))
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(n)
+		},
+		"writev": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			chunks := call.Argument(1)
+			allBuffers := call.Argument(2).ToBoolean()
+			lv, err := chunks.Get("length")
+			if err != nil {
+				return js.Value{}, err
+			}
+			l, err := lv.ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			var data []byte
+			step := int64(2)
+			if allBuffers {
+				step = 1
+			}
+			for i := int64(0); i < l; i += step {
+				c, err := chunks.Get(itoa(i))
+				if err != nil {
+					return js.Value{}, err
+				}
+				enc := "buffer"
+				if !allBuffers {
+					e, err := chunks.Get(itoa(i + 1))
+					if err != nil {
+						return js.Value{}, err
+					}
+					enc = e.String()
+				}
+				data = append(data, writeData(r, c, enc)...)
+			}
+			n, err := st.Write(call.Argument(0), data)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return r.ToValue(n)
+		},
+		"writeAsciiString":  writeString("latin1"),
+		"writeLatin1String": writeString("latin1"),
+		"writeUtf8String":   writeString("utf8"),
+		"writeUcs2String":   writeString("utf16le"),
+		"setBlocking": func(call js.FunctionCall) (js.Value, error) {
+			st, err := stream(call.This)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := setBlocking(r, st.FD(), call.Argument(0).ToBoolean()); err != nil {
+				return r.ToValue(uvCode(err))
+			}
+			return r.ToValue(0)
+		},
+	}); err != nil {
+		return err
+	}
+	for _, a := range []struct {
+		name string
+		get  func(Base) any
+	}{
+		{"bytesRead", func(st Base) any { return st.Core().BytesRead }},
+		{"bytesWritten", func(st Base) any { return st.Core().BytesWritten }},
+		{"fd", func(st Base) any { return st.FD() }},
+	} {
+		a := a
+		getter, err := r.NewScopedFunction("get "+a.name, func(call js.FunctionCall) (js.Value, error) {
+			st, ok := BaseOf(r, call.This)
+			if !ok {
+				return js.Value{}, nil
+			}
+			return r.ToValue(a.get(st))
+		})
+		if err != nil {
+			return err
+		}
+		if err := proto.DefineAccessorProperty(a.name, getter, js.Value{}, false, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func methods(r *js.Runtime, proto js.Value, fns map[string]js.Func) error {
+	for name, f := range fns {
+		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func itoa(i int64) string {
+	if i == 0 {
+		return "0"
+	}
+	var b [20]byte
+	n := len(b)
+	for i > 0 {
+		n--
+		b[n] = byte('0' + i%10)
+		i /= 10
+	}
+	return string(b[n:])
+}

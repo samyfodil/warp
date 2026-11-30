@@ -1,0 +1,25 @@
+536
+TextIOWrapper w UTF-8 True True False
+12 14
+'héllo\nwörld\nx\ny\nz'
+['héllo\n', 'wörld\n', 'x\n', 'y\r\n', 'z']
+BufferedReader b'h\xc3\xa9' b'll' b'llo\n' 7 0 b'h\xc3\xa9llo\n' True
+'héllo\n' ['wörld\n', 'x\n', 'y\n', 'z!']
+b'z!\xe9'
+'z!�'
+FileIO 8 True
+b'\x00\x01binary' b'' False
+True
+ValueError
+FNF 2 No such file or directory
+ValueError
+IsADirectoryError 21
+b'\xff\xfea\x00b\x00\xac '
+'ab€'
+['line1\n', 'line2\n', 'line3\n']
+b'abc' b'def'
+True True True True
+8
+2
+b'SHOUT'
+done

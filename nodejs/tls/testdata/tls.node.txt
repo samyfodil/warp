@@ -1,0 +1,24 @@
+rootCertificates true true
+getCiphers true true
+secureConnect authorized true null
+protocol TLSv1.3 alpn http/1.1
+cipher true true TLSv1.3
+peer subject {"C":"US","O":"Warp","CN":"localhost"} issuer {"C":"US","ST":"Texas","O":"Warp Test CA","CN":"Warp Test Root"}
+peer san DNS:localhost, IP Address:127.0.0.1 ca false bits 256 curve prime256v1 P-256
+peer ext_key_usage ["1.3.6.1.5.5.7.3.1"]
+peer fingerprint256 95 raw true
+chain Warp Test Root true
+x509 function
+client end echo:hello
+client close
+tls1.2 TLSv1.2 ECDHE-ECDSA-AES128-GCM-SHA256 TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLSv1.2 true
+tls1.2 ephemeral ECDH X25519 253
+untrusted error UNABLE_TO_VERIFY_LEAF_SIGNATURE unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca
+server tlsClientError ECONNRESET
+not rejected authorized false undefined
+hostname error ERR_TLS_CERT_ALTNAME_INVALID Host: wrong.example. is not in the cert's altnames: DNS:localhost, IP Address:127.0.0.1
+server tlsClientError ECONNRESET
+self-signed error DEPTH_ZERO_SELF_SIGNED_CERT self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca
+self-signed as ca authorized true
+self-signed data bye
+https 200 text/plain hi GET /x?y=1

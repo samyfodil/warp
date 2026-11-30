@@ -1,0 +1,18 @@
+listen 127.0.0.1 IPv4 number true
+connect 127.0.0.1 IPv4 true 127.0.0.1 open
+echo hello world
+close false 11 11 true
+server saw end
+half-open got after end
+large write returned false
+large write callback
+large 8388608 true
+concurrent 50
+refused ECONNREFUSED connect 127.0.0.1 true
+refused close true
+in use EADDRINUSE listen
+timeout 30
+destroy error gone
+destroyed true
+localhost true true true true true
+isIP 4 6 0 true true

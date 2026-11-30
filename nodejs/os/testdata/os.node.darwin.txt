@@ -1,0 +1,37 @@
+exports EOL:string arch:function availableParallelism:function constants:object cpus:function devNull:string endianness:function freemem:function getPriority:function homedir:function hostname:function loadavg:function machine:function networkInterfaces:function platform:function release:function setPriority:function tmpdir:function totalmem:function type:function uptime:function userInfo:function version:function
+EOL "\n" devNull /dev/null endianness LE
+platform true arch true
+type Darwin release string true version string machine string true
+hostname string true
+homedir string true
+tmpdir string true true
+tmpdir from TMPDIR /some/where
+memory number number true true true true
+uptime number true
+loadavg array 3 true
+availableParallelism number true
+cpus array true
+cpu keys model,speed,times user,nice,sys,idle,irq string number true true
+networkInterfaces object true
+loopback v4 true address,netmask,family,mac,internal,cidr 127.0.0.1 255.0.0.0 127.0.0.1/8 00:00:00:00:00:00
+v6 entry address,netmask,family,mac,internal,cidr,scopeid
+entry types true
+userInfo uid,gid,username,homedir,shell number number string string string
+userInfo buffer true true true
+userInfo hex true
+userInfo bad encoding falls back true
+getPriority number true true
+setPriority same true
+setPriority [0,20] ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be >= -20 && <= 19. Received 20
+setPriority [0,-21] ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be >= -20 && <= 19. Received -21
+setPriority ["x",0] ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type string ('x')
+setPriority [0,1.5] ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be an integer. Received 1.5
+getPriority bad ERR_INVALID_ARG_TYPE
+getPriority no such pid SystemError ERR_SYSTEM_ERROR ESRCH uv_os_getpriority
+toPrimitive true true true true LE true
+constants keys UV_UDP_REUSEADDR,dlopen,errno,signals,priority
+signals {"SIGHUP":1,"SIGINT":2,"SIGQUIT":3,"SIGILL":4,"SIGTRAP":5,"SIGABRT":6,"SIGIOT":6,"SIGBUS":10,"SIGFPE":8,"SIGKILL":9,"SIGUSR1":30,"SIGSEGV":11,"SIGUSR2":31,"SIGPIPE":13,"SIGALRM":14,"SIGTERM":15,"SIGCHLD":20,"SIGCONT":19,"SIGSTOP":17,"SIGTSTP":18,"SIGTTIN":21,"SIGTTOU":22,"SIGURG":16,"SIGXCPU":24,"SIGXFSZ":25,"SIGVTALRM":26,"SIGPROF":27,"SIGWINCH":28,"SIGIO":23,"SIGINFO":29,"SIGSYS":12}
+errno {"E2BIG":7,"EACCES":13,"EADDRINUSE":48,"EADDRNOTAVAIL":49,"EAFNOSUPPORT":47,"EAGAIN":35,"EALREADY":37,"EBADF":9,"EBADMSG":94,"EBUSY":16,"ECANCELED":89,"ECHILD":10,"ECONNABORTED":53,"ECONNREFUSED":61,"ECONNRESET":54,"EDEADLK":11,"EDESTADDRREQ":39,"EDOM":33,"EDQUOT":69,"EEXIST":17,"EFAULT":14,"EFBIG":27,"EHOSTUNREACH":65,"EIDRM":90,"EILSEQ":92,"EINPROGRESS":36,"EINTR":4,"EINVAL":22,"EIO":5,"EISCONN":56,"EISDIR":21,"ELOOP":62,"EMFILE":24,"EMLINK":31,"EMSGSIZE":40,"EMULTIHOP":95,"ENAMETOOLONG":63,"ENETDOWN":50,"ENETRESET":52,"ENETUNREACH":51,"ENFILE":23,"ENOBUFS":55,"ENODATA":96,"ENODEV":19,"ENOENT":2,"ENOEXEC":8,"ENOLCK":77,"ENOLINK":97,"ENOMEM":12,"ENOMSG":91,"ENOPROTOOPT":42,"ENOSPC":28,"ENOSR":98,"ENOSTR":99,"ENOSYS":78,"ENOTCONN":57,"ENOTDIR":20,"ENOTEMPTY":66,"ENOTSOCK":38,"ENOTSUP":45,"ENOTTY":25,"ENXIO":6,"EOPNOTSUPP":102,"EOVERFLOW":84,"EPERM":1,"EPIPE":32,"EPROTO":100,"EPROTONOSUPPORT":43,"EPROTOTYPE":41,"ERANGE":34,"EROFS":30,"ESPIPE":29,"ESRCH":3,"ESTALE":70,"ETIME":101,"ETIMEDOUT":60,"ETXTBSY":26,"EWOULDBLOCK":35,"EXDEV":18}
+priority {"PRIORITY_LOW":19,"PRIORITY_BELOW_NORMAL":10,"PRIORITY_NORMAL":0,"PRIORITY_ABOVE_NORMAL":-7,"PRIORITY_HIGH":-14,"PRIORITY_HIGHEST":-20}
+dlopen {"RTLD_LAZY":1,"RTLD_NOW":2,"RTLD_GLOBAL":8,"RTLD_LOCAL":4} 4
+constants frozen? false false

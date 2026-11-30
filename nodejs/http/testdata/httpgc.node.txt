@@ -1,0 +1,6 @@
+sockets left true
+requests left true
+responses left true
+client requests left true
+gzip left true
+gunzip left true

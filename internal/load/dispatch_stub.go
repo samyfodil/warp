@@ -1,0 +1,52 @@
+//go:build !amd64 && !arm64
+
+package load
+
+import "errors"
+
+// CompiledFn is a baseline function's machine code: none on this host.
+type CompiledFn struct{}
+
+// Errors of the backends, which this host has none of.
+var (
+	ErrUnsupported = errors.New("load: native code unsupported on this platform")
+	ErrEmptyCode   = errors.New("load: no code to map")
+)
+
+// Supported reports whether this host runs baseline code.
+const Supported = false
+
+func (c *CompiledFn) Free()                 {}
+func (c *CompiledFn) MappedBytes() int      { return 0 }
+func (c *CompiledFn) EntryAddr() uint64     { return 0 }
+func (c *CompiledFn) CallEntryAddr() uint64 { return 0 }
+func (c *CompiledFn) FrameSlots() uint32    { return 0 }
+func (c *CompiledFn) YieldResume(int) int   { return 0 }
+func (c *CompiledFn) Code() []byte          { return nil }
+
+// RunAt is never reached on this host: no function has baseline code.
+func RunAt(c *CompiledFn, off int, window, arena []byte, constsOff int) uint64 {
+	panic("load: RunAt on a host with no baseline backend")
+}
+
+// RunAtNoted is never reached on this host either.
+func RunAtNoted(c *CompiledFn, off int, window, arena []byte, constsOff int) uint64 {
+	panic("load: RunAtNoted on a host with no baseline backend")
+}
+
+// Enter is never reached on this host either.
+func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) uint64 {
+	panic("load: Enter on a host with no baseline backend")
+}
+
+func NoteGoroutine(arena []byte)       {}
+func IsInterruptExit(code uint64) bool { return false }
+func IsYieldExit(code uint64) bool     { return false }
+func IsParkExit(code uint64) bool      { return false }
+func IsAwaitPark(code uint64) bool     { return false }
+func YieldExitIndex(code uint64) int   { return 0 }
+func HandoffPC(code uint64) uint32     { return 0 }
+func HandoffNext(code uint64) int      { return 0 }
+func IsOwedHandoff(code uint64) bool   { return false }
+func IsCallHandoff(code uint64) bool   { return false }
+func IsReturnHandoff(code uint64) bool { return false }

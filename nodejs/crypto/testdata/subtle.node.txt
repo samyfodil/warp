@@ -1,0 +1,220 @@
+digest SHA-1 ced71fa7235231bed383facfdc41c4ddcc22ecf1
+digest SHA-256 9ecb36561341d18eb65484e833efea61edc74b84cf5e6ae1b81c63533e25fc8f
+digest SHA-384 15af9ec8be783f25c583626e9491dbf129dd6dd620466fdf05b3a1d0bb8381d30f4d3ec29f923ff1e09a0f6b337365a6
+digest SHA-512 d9d380f29b97ad6a1d92e987d83fa5a02653301e1006dd2bcd51afa59a9147e9caedaf89521abc0f0b682adcd47fb512b8343c834a32f326fe9bef00542ce887
+digest sha-256 9ecb36561341d18eb65484e833efea61edc74b84cf5e6ae1b81c63533e25fc8f
+digest empty e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 9a5751d5acecf26ff7eb2b33c144efce1c69fe9a
+hmac key CryptoKey {
+  type: 'secret',
+  extractable: true,
+  algorithm: { name: 'HMAC', hash: [Object], length: 80 },
+  usages: [ 'sign', 'verify' ]
+} { name: 'SHA-256' }
+hmac 4d13eb0a465bc0435a27069725f5f50cac5e36bf35719fcca6e9673ac539b482 true false
+hmac jwk {
+  key_ops: [ 'sign', 'verify' ],
+  ext: true,
+  kty: 'oct',
+  k: 'c2VjcmV0IGtleQ',
+  alg: 'HS256'
+}
+hmac jwk import { name: 'HMAC', hash: { name: 'SHA-512' }, length: 48 } eb1e7b1825a0a5764e20228d8234b4597c9950e9ebab83b5bf4beb01ee757ecd3216c5a125bed7fbd720902160452c446791f05c3987add03b0d1a5bc22b7d7c
+hmac length mismatch threw DataError 0 Invalid key length
+hmac bad usage threw SyntaxError 12 Unsupported key usage for an HMAC key
+hmac spki threw Error 0 Unable to import HMAC key with format spki
+hmac jwk alg threw DataError 0 JWK "alg" does not match the requested algorithm
+hkdf key CryptoKey {
+  type: 'secret',
+  extractable: false,
+  algorithm: { name: 'HKDF' },
+  usages: [ 'deriveBits', 'deriveKey' ]
+}
+hkdf f1840c1f388c8fc7a9137c561360962da050de51672f0d7c9fee3ff15c251fec
+hkdf 0 0
+hkdf null threw OperationError 0 length cannot be null
+hkdf odd threw OperationError 0 length must be a multiple of 8
+hkdf too long threw OperationError 0 The operation failed for an operation-specific reason cause=Invalid key length ERR_CRYPTO_INVALID_KEYLEN
+pbkdf2 ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957
+derived CryptoKey {
+  type: 'secret',
+  extractable: true,
+  algorithm: { name: 'AES-GCM', length: 128 },
+  usages: [ 'encrypt', 'decrypt' ]
+} 632c2812e46d4604102ba7618e9d6d7d
+derived hmac { name: 'HMAC', hash: { name: 'SHA-384' }, length: 1024 } 09256b9cd6bf96c81a497b1944f89d312a62924d566456cbdc0d849fd329feb65e8c297d5885c8899d1ef95adf63514e6784473aa9eac6fb2b4dd2b3e76ab387ef017778c5661062750be887ce01559b3fa549b7c2a8178bc9e79e1f8ac68ee475e24d3e44dde05dc1ef85a82064a9ac04dfdce9b67f674563709194851bdc9b
+pbkdf2 extractable threw SyntaxError 12 PBKDF2 keys are not extractable
+pbkdf2 zero iterations threw OperationError 0 iterations cannot be zero
+derive wrong usage threw InvalidAccessError 15 Key algorithm mismatch
+aes-ctr c7ec8984c2ec7cc448d5e09b4ff22a79468075 the quick brown fox
+aes-ctr wrap 3c441f32ce07822364d7a2990e50bb1390dcf07a729615b8537aaafb90b8ec834be90bda27f92f1d
+aes-ctr exhausted threw OperationError 0 The operation failed for an operation-specific reason cause=Cipher job failed
+aes-ctr bad counter threw OperationError 0 algorithm.counter must contain exactly 16 bytes
+aes-ctr bad length threw OperationError 0 AES-CTR algorithm.length must be between 1 and 128
+aes-cbc 5fd0c6a03021e2d6096ca0e57f0fc5d366939ce722badeb0a3434c0f0c186df3 the quick brown fox
+aes-cbc bad pad threw OperationError 0 The operation failed for an operation-specific reason cause=error:1C800064:Provider routines::bad decrypt
+aes-cbc bad iv threw OperationError 0 algorithm.iv must contain exactly 16 bytes
+aes-gcm undefined 90f7360f12dff2c23c1b67890f02ef3be63edb9ae682e20619764ee660e6665f1e720a the quick brown fox
+aes-gcm 32 90f7360f12dff2c23c1b67890f02ef3be63edb9ae682e2 the quick brown fox
+aes-gcm 64 90f7360f12dff2c23c1b67890f02ef3be63edb9ae682e20619764e the quick brown fox
+aes-gcm 96 90f7360f12dff2c23c1b67890f02ef3be63edb9ae682e20619764ee660e666 the quick brown fox
+aes-gcm 104 90f7360f12dff2c23c1b67890f02ef3be63edb9ae682e20619764ee660e6665f the quick brown fox
+aes-gcm 128 90f7360f12dff2c23c1b67890f02ef3be63edb9ae682e20619764ee660e6665f1e720a the quick brown fox
+aes-gcm iv16 8061d7752576afe683552a1333adb2ede1e3d0df6d353aef1768a571a6a0c5aef39f89 the quick brown fox
+aes-gcm iv7 threw OperationError 0 The operation failed for an operation-specific reason cause=Invalid initialization vector ERR_CRYPTO_INVALID_IV
+aes-gcm iv129 threw OperationError 0 The operation failed for an operation-specific reason cause=error:1C80006D:Provider routines::invalid iv length
+aes-gcm tampered threw OperationError 0 The operation failed for an operation-specific reason cause=Cipher job failed
+aes-gcm short threw OperationError 0 The provided data is too small.
+aes-gcm bad tag threw OperationError 0 100 is not a valid AES-GCM tag length
+aes-kw key CryptoKey {
+  type: 'secret',
+  extractable: true,
+  algorithm: { name: 'AES-KW', length: 128 },
+  usages: [ 'wrapKey', 'unwrapKey' ]
+}
+wrap raw 07ddd9af11e648f383bed6569e421a1182e0c315d71427cee3d76544f7bc3805
+unwrap raw CryptoKey {
+  type: 'secret',
+  extractable: true,
+  algorithm: { name: 'AES-GCM', length: 192 },
+  usages: [ 'decrypt' ]
+} 030303030303030303030303030303030303030303030303
+wrap jwk 96
+unwrap jwk { name: 'HMAC', hash: { name: 'SHA-256' }, length: 80 }
+wrap gcm without usage threw InvalidAccessError 15 The requested operation is not valid for the provided key
+wrap gcm 206 [ 'verify' ]
+unwrap garbage threw OperationError 0 The operation failed for an operation-specific reason cause=error:1C800066:Provider routines::cipher operation failed
+aes encrypt with kw threw NotSupportedError 9 Unrecognized algorithm name
+aes bad length threw DataError 0 Invalid key length
+aes jwk alg threw DataError 0 JWK "alg" does not match the requested algorithm
+aes jwk use threw DataError 0 Invalid JWK "use" Parameter
+aes jwk ops threw DataError 0 Key operations and usage mismatch
+aes jwk dup ops threw DataError 0 Duplicate key operation
+aes jwk ext threw DataError 0 JWK "ext" Parameter and extractable mismatch
+aes generate CryptoKey {
+  type: 'secret',
+  extractable: true,
+  algorithm: { name: 'AES-CBC', length: 192 },
+  usages: [ 'encrypt', 'decrypt' ]
+} 24 A192CBC
+aes generate bad length threw OperationError 0 AES key length must be 128, 192, or 256 bits
+aes generate empty usages threw SyntaxError 12 Usages cannot be empty when creating a key.
+rsa keys CryptoKey {
+  type: 'private',
+  extractable: true,
+  algorithm: {
+    name: 'RSASSA-PKCS1-v1_5',
+    modulusLength: 1024,
+    publicExponent: [Uint8Array],
+    hash: [Object]
+  },
+  usages: [ 'sign' ]
+} {
+  name: 'RSASSA-PKCS1-v1_5',
+  modulusLength: 1024,
+  publicExponent: Uint8Array(3) [ 1, 0, 1 ],
+  hash: { name: 'SHA-256' }
+}
+rsassa a57d30f589b42f2ff38c9386bda69126692a8092c67bd632a3cc9b0e5b932e19c2103d854ce15fd259f4f0aa91c245c3eaa872d01134f6452afee3c8d6066a1f6f72ab7dacba553b65543256c5d86bfeeb5dc84c52789576365b39c2d16cfdf1ab98538b8dac6aaf8c8588f3682ec55edd055f550b8b3e1d0e42f65169b60971 true false
+rsa spki 30819f300d06092a864886f70d010101050003818d0030818902818100c4f42d1d98c9601340af5bafc0fe3872c597cc3038021ba783dd8d7f29d3185d6a049a79ab088a4d2f622f1732f551e9b499f90e4c8a0ae4744d5f212b7019612afce6dde079123dc82fc33e5db2e178f91c31dec0b0be19fb16b130ae07312b888ccc2a8c30dedecc0835f6fe369caf0c35037e227d60e692fae7943d37f8a10203010001 pkcs8 len 635
+rsa-pss 128 true false
+rsa-pss salt too big threw OperationError 0 The operation failed for an operation-specific reason cause=The value of "algorithm.saltLength" is out of range. It must be >= 0 && <= 78. Received 1000 ERR_OUT_OF_RANGE
+rsa-oaep 128 the quick brown fox
+rsa-oaep wrong label threw OperationError 0 The operation failed for an operation-specific reason cause=error:02000079:rsa routines::oaep decoding error
+rsa-oaep with private threw InvalidAccessError 15 The requested operation is not valid for the provided key
+rsa-oaep jwk RSA-OAEP RSA-OAEP
+rsa wrap { name: 'AES-GCM', length: 192 }
+rsa sign with public threw InvalidAccessError 15 Unable to use this key to sign
+rsa bad usage threw SyntaxError 12 Unsupported key usage for an RSA-OAEP key
+rsa jwk alg threw DataError 0 JWK "alg" does not match the requested algorithm
+rsa garbage spki threw DataError 0 Invalid keyData cause=Failed to read asymmetric key
+rsa ec spki threw DataError 0 Invalid key type
+rsa e=3 Uint8Array(1) [ 3 ] [ 'encrypt', 'wrapKey' ] [ 'decrypt' ] false true
+rsa e=3 round trip the quick brown fox
+rsa big exponent threw OperationError 0 The publicExponent must be equivalent to an unsigned 32-bit value
+ecdsa 64 true false
+ec raw 04ef4a73c6c89e643b81202ed90ea863d1e46a15caf0d3f7bbb4fb5543bd5d0add2d58f3b5b855e4852e0ed35221131333d8d9c6d4bb37722d9caca7c5d61538cd 3059301306072a8648ce3d020106082a8648ce3d03010703420004ef4a73c6c89e643b81202ed90ea863d1e46a15caf0d3f7bbb4fb5543bd5d0add2d58f3b5b855e4852e0ed35221131333d8d9c6d4bb37722d9caca7c5d61538cd
+ec compressed true
+ecdsa p521 132 true
+ec pkcs8 round trip true
+ecdh 26dc228ace11738efc886d4687909a79ccd236adc7aa541a86e0e5eeb2457ba07ea721afd5a0b750b3565bb8453f5f88 26d8 48
+ecdh derived key 26dc228ace11738efc886d4687909a79ccd236adc7aa541a86e0e5eeb2457ba0
+ecdh too long threw OperationError 0 derived bit length is too small
+ecdh curve mismatch threw InvalidAccessError 15 Named curve mismatch
+ecdh private as public threw InvalidAccessError 15 algorithm.public must be a public key
+ec wrong curve threw DataError 0 JWK "crv" does not match the requested algorithm
+ec bad curve threw NotSupportedError 9 Unrecognized namedCurve
+ec bad point threw DataError 0 Invalid keyData
+ec jwk alg threw DataError 0 JWK "alg" does not match the requested algorithm
+ecdh public usage threw SyntaxError 12 Unsupported key usage for a ECDH key
+ec generate [] [ 'deriveKey', 'deriveBits' ] { name: 'ECDH', namedCurve: 'P-521' }
+ed25519 6318e6376dd2b60b558064e7041b1f46798806a574bcc5bb4b994dc42a5af5293cc5bf198e230ba078f3055cd65bd4a14845d2f937950466aba90e3d84b3e305 true a32c07675e4e9b9c435075ea9d0ed258f4ff3b6c93c1b24c0837ff25af9308ef 302a300506032b6570032100a32c07675e4e9b9c435075ea9d0ed258f4ff3b6c93c1b24c0837ff25af9308ef 302e020100300506032b65700422042005534ac2a661cd86e8ee90d78b93f74466ea1c72453072855d8b2d9e554d1d7d
+ed448 b4bf3e6ea3af967c0725e6b4c7a5a380a5ba7283e1af2ac1b58b043a205109c3a3f545e741737fd2a2c658f91840f0397cba4f3303a95264004405d664ccacbfeaf86fb961b92cb2be28b1b5c55483e5d163b1925d64fcefa7733d49f4abe978973a44b78cd8c81a7eee0388e044832b0800 true 3043300506032b6571033a0034e37333ec85eceb251e7d4f1782e4e3d92e726070cfc40dfdd307379efde8220e4500de24f2ec3cad37911983cc6d93e13de9e95cb7d97f80 3047020100300506032b6571043b0439f733ee638699a91aee4c8cb2e81f2aee4dc2a4393ae1d72008104e7021e390ced7255d72bc3c9b48f385d0df11641a843f159fae79ea735cbc {
+  key_ops: [ 'sign' ],
+  ext: true,
+  crv: 'Ed448',
+  d: '9zPuY4aZqRruTIyy6B8q7k3CpDk64dcgCBBOcCHjkM7XJV1yvDybSPOF0N8RZBqEPxWfrnnqc1y8',
+  x: 'NONzM-yF7OslHn1PF4Lk49kucmBwz8QN_dMHN5796CIORQDeJPLsPK03kRmDzG2T4T3p6Vy32X-A',
+  kty: 'OKP',
+  alg: 'Ed448'
+}
+ed448 context threw NotSupportedError 9 Non zero-length context is not supported.
+x25519 b2e6735045a859ae777bdc3b6f1f145a1a08418c69042ffb1246a0163b8fb20c 302e020100300506032b656e042204206878572189864e00c0fe92d04cd776c9d2be88dd1860e4b06934cff44e18bf67
+x448 21660e901c560a3f7987631963c5ac31c530cffb43a17c1a9b2477386284158bfe08e9a6fc8fae415cd47767e1b40499210038ca4a1005df 3042300506032b656f0339003aea2a760a65dc485d6e42a48c033375eb0d3af9778ddbb7c680af90f9396b7c3d4b5acf1b0d2944c208f1c6df8540059ef96efff68bfcde
+x25519 raw size threw DataError 0 X25519 raw keys must be exactly 32-bytes
+cfrg crv mismatch threw DataError 0 JWK "crv" Parameter and algorithm name mismatch
+cfrg jwk mismatch threw DataError 0 Invalid keyData cause=Invalid JWK data ERR_CRYPTO_INVALID_JWK
+cfrg wrong type threw DataError 0 Invalid key type
+cfrg generate [ 'privateKey', 'publicKey' ] { name: 'X448' } [ 'deriveBits' ] 56
+KeyObject.from secret 10 true
+toCryptoKey CryptoKey {
+  type: 'secret',
+  extractable: true,
+  algorithm: { name: 'AES-GCM', length: 128 },
+  usages: [ 'encrypt' ]
+} 16
+toCryptoKey asym public { name: 'Ed25519' } true
+KeyObject.from bad threw TypeError ERR_INVALID_ARG_TYPE The "key" argument must be an instance of CryptoKey. Received an instance of Object
+toCryptoKey bad alg threw TypeError ERR_MISSING_OPTION Failed to normalize algorithm: passed algorithm can not be converted to 'RsaHashedImportParams' because 'hash' is required in 'RsaHashedImportParams'.
+unknown op name threw NotSupportedError 9 Unrecognized algorithm name
+missing name threw TypeError ERR_MISSING_OPTION Failed to normalize algorithm: passed algorithm can not be converted to 'Algorithm' because 'name' is required in 'Algorithm'.
+symbol name threw TypeError ERR_INVALID_ARG_TYPE Failed to normalize algorithm: 'name' of 'Algorithm' (passed algorithm) is a Symbol and cannot be converted to a string.
+number alg threw NotSupportedError 9 Unrecognized algorithm name
+bad usage enum threw TypeError ERR_INVALID_ARG_VALUE Failed to execute 'generateKey' on 'SubtleCrypto': 3rd argument[0] value 'nope' is not a valid enum value of type KeyUsage.
+usages not a sequence threw TypeError ERR_INVALID_ARG_TYPE Failed to execute 'generateKey' on 'SubtleCrypto': 3rd argument can not be converted to sequence.
+bad format threw TypeError ERR_INVALID_ARG_VALUE Failed to execute 'importKey' on 'SubtleCrypto': 1st argument value 'pem' is not a valid enum value of type KeyFormat.
+jwk not object threw TypeError ERR_INVALID_ARG_TYPE Failed to execute 'importKey' on 'SubtleCrypto': 2nd argument can not be converted to a dictionary
+not a key threw TypeError ERR_INVALID_ARG_TYPE Failed to execute 'sign' on 'SubtleCrypto': 2nd argument is not of type CryptoKey.
+wrong key usage threw InvalidAccessError 15 Unable to use this key to sign
+export non-extractable threw InvalidAccessException 0 key is not extractable
+export spki of secret threw InvalidAccessError 15 Unable to export a raw HMAC secret key
+export raw of private threw InvalidAccessError 15 Unable to export a raw ECDSA private key
+rsa gen missing threw TypeError ERR_MISSING_OPTION Failed to normalize algorithm: passed algorithm can not be converted to 'RsaHashedKeyGenParams' because 'publicExponent' is required in 'RsaHashedKeyGenParams'.
+rsa gen bad exponent type threw TypeError ERR_INVALID_ARG_TYPE Failed to normalize algorithm: 'publicExponent' of 'RsaHashedKeyGenParams' (passed algorithm) is not an Uint8Array object.
+rsa gen modulus range threw TypeError ERR_OUT_OF_RANGE Failed to normalize algorithm: 'modulusLength' of 'RsaHashedKeyGenParams' (passed algorithm) is outside the expected range of 0 to 4294967295.
+getRandomValues 3 1
+getRandomValues big threw QuotaExceededError 22 The requested length exceeds 65,536 bytes
+getRandomValues none threw TypeError ERR_MISSING_ARGS Failed to execute 'getRandomValues' on 'Crypto': 1 argument required, but only 0 present.
+getRandomValues this threw TypeError ERR_INVALID_THIS Value of "this" must be of type Crypto
+uuid true
+shapes [object SubtleCrypto] [object Crypto] true true true getRandomValues
+proto [
+  'constructor', 'encrypt',
+  'decrypt',     'sign',
+  'verify',      'digest',
+  'generateKey', 'deriveKey',
+  'deriveBits',  'importKey',
+  'exportKey',   'wrapKey',
+  'unwrapKey'
+] [ 'constructor', 'subtle', 'getRandomValues', 'randomUUID' ] [ 'constructor', 'type', 'extractable', 'algorithm', 'usages' ]
+lengths 3,3,3,4,2,3,5,2,5,2,4,7
+new SubtleCrypto threw TypeError ERR_ILLEGAL_CONSTRUCTOR Illegal constructor
+CryptoKey getter this threw TypeError ERR_INVALID_THIS Value of "this" must be of type CryptoKey
+key shape true true true [] true true
+inspect depth CryptoKey [Object] {
+  k: CryptoKey {
+    type: 'secret',
+    extractable: true,
+    algorithm: [Object],
+    usages: [Array]
+  }
+}

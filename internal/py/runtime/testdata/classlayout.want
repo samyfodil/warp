@@ -1,0 +1,44 @@
+['__dict__', '__doc__', '__module__', '__weakref__', 'x']
+getset_descriptor getset_descriptor None
+['__doc__', '__module__']
+['__doc__', '__module__', '__slots__', 'a']
+['__dict__', '__doc__', '__module__', '__weakref__'] doc
+{} __dict__ True
+<attribute '__dict__' of 'A' objects>
+object ['__dict__', '__weakref__']
+int ['__dict__']
+str ['__dict__', '__weakref__']
+bytes ['__dict__']
+tuple ['__dict__']
+list ['__dict__', '__weakref__']
+dict ['__dict__', '__weakref__']
+set ['__dict__']
+float ['__dict__', '__weakref__']
+Exception ['__weakref__']
+BaseException ['__weakref__']
+type []
+bytearray ['__dict__', '__weakref__']
+property ['__dict__', '__weakref__']
+staticmethod ['__weakref__']
+classmethod ['__weakref__']
+OSError ['__weakref__']
+TypeError cannot create weak reference to 'I' object
+TypeError cannot create weak reference to 'Exception' object
+ReferenceType
+type
+TypeError multiple bases have instance lay-out conflict
+X
+TypeError __dict__ slot disallowed: we already got one
+TypeError __dict__ slot disallowed: we already got one
+TypeError __weakref__ slot disallowed: we already got one
+TypeError nonempty __slots__ not supported for subtype of 'I'
+['__doc__', '__module__', '__slots__', 'b']
+S,D ['__dict__', '__weakref__']
+D,S ['__dict__', '__weakref__']
+{'y': 2} dictionary for instance variables list of weak references to the object
+3 {'z': 3}
+TypeError __dict__ must be set to a dictionary, not a 'int'
+AttributeError attribute '__weakref__' of 'A' objects is not writable
+TypeError descriptor '__dict__' for 'A' objects doesn't apply to a 'int' object
+True None
+45

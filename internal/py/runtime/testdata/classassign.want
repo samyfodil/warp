@@ -1,0 +1,32 @@
+536
+method TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+builtin_function_or_method TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+method-wrapper TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+method-wrapper TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+function TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+list_iterator TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+int TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+str TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+NoneType TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+M2
+__class__ assignment only supported for mutable types or ModuleType subclasses
+cannot set '__class__' attribute of immutable type 'int'
+__class__ must be set to a class, not 'int' object
+__class__ assignment: 'N' object layout differs from 'M2'
+outer.<locals>.inner.<locals>.IC ig IC2
+TypeError can't delete __class__ attribute
+TypeError can't delete __class__ attribute
+TypeError can't delete __class__ attribute
+TypeError can't delete __class__ attribute
+TypeError can't delete __class__ attribute
+TypeError can't delete __class__ attribute
+TypeError cannot set '__class__' attribute of immutable type 'int'
+TypeError can't delete __class__ attribute
+TypeError cannot set 'foo' attribute of immutable type 'int'
+TypeError cannot set 'foo' attribute of immutable type 'str'
+(T,) ()
+__type_params__ must be set to a tuple
+__type_params__ must be set to a tuple
+__type_params__ must be set to a tuple
+__type_params__ must be set to a tuple
+(T,) False

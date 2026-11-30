@@ -1,0 +1,14 @@
+clear then write: 1 {'w': 1}
+cleared: None {} False True
+written through the old view: 5 {'w': 5}
+set after clear: {'w': 5, 'y': 6}
+plain: 6 6 1
+finalized
+after clear of a finalizable value
+L.__init__ False
+D.__init__ False
+D lock ('D.__getattr__', 'other')
+L.__init__ True
+D.__init__ True
+{'_lock': 'lock'}
+Other

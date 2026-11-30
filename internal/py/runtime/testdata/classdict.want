@@ -1,0 +1,18 @@
+mappingproxy True
+['a', 'm'] 1 False doc __main__
+TypeError 'mappingproxy' object does not support item assignment
+TypeError 'mappingproxy' object does not support item deletion
+3 True True none
+False False
+['b', 'm']
+{'x': 1, 'y': 2} 2 2 ['x', 'y'] [('x', 1), ('y', 2)] True True {'x': 1, 'y': 2, 'z': 3}
+TypeError 'mappingproxy' object does not support item assignment
+TypeError mappingproxy() argument must be a mapping, not list
+TypeError unhashable type: 'dict'
+False 1
+one 2 ['s']
+Renamed Outer.Renamed <class '__main__.Outer.Re
+TypeError can only assign string to Renamed.__name__, not 'int'
+CacheInfo(hits=15, misses=5, maxsize=None, currsize=5)
+435 2 T3 True
+499500

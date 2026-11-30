@@ -1,0 +1,17 @@
+pipeline cb undefined ABC
+pipeline error mid failed true true true
+premature ERR_STREAM_PREMATURE_CLOSE Premature close
+generators [q][r]
+async sink result 6
+rejected nope
+aborted AbortError ABORT_ERR The operation was aborted true
+finished writable undefined true
+finished readable error r failed
+finished premature ERR_STREAM_PREMATURE_CLOSE function
+promises.finished resolved true
+promises.finished rejected bad write
+addAbortSignal AbortError ABORT_ERR true
+promisified z true true
+too few ERR_INVALID_ARG_TYPE The "streams[stream.length - 1]" property must be of type function. Received an instance of Readable
+no callback ERR_INVALID_ARG_TYPE TypeError
+all done

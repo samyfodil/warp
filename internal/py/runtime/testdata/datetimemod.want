@@ -1,0 +1,30 @@
+1730
+2024-02-29 datetime.date(2024, 2, 29) 3 4 2024-02-29 2024-03-01 738945 2023-02-28
+Thursday 29 February 2024, day 060, week 08/09, Thu Feb 24 2024/02/29 0001-01-01 0001-01-01 9999-12-31
+(2024, 9, 4) 2024-02-29 time.struct_time(tm_year=2024, tm_mon=2, tm_mday=29, tm_hour=0, tm_min=0, tm_sec=0, tm_wday=3, tm_yday=60, tm_isdst=-1)
+1 day, 3:04:05.500000 datetime.timedelta(days=1, seconds=11045, microseconds=500000) 97445.5 2 days, 6:08:11 -2 days, 20:55:54.500000 27 13:32:02.750000 2:04:05.500000 1 day, 3:04:05.500000
+-1 day, 23:59:59.999999 21 days, 0:00:00 0:00:00 False 999999999 days, 23:59:59.999999 0:00:00.000001
+(1, datetime.timedelta(seconds=3600)) True 0:00:01.000001
+2024-03-01 12:30:45.123456 datetime.datetime(2024, 3, 1, 12, 30, 45, 123456) 2024-03-01T12:30:45.123456 2024-03-01 12:30:45.123 60 days, 12:30:45.123456 2024-03-01 12:30:45.123456
+2024-03-01 12:30:45.123456 12 PM Fri Mar  1 12:30:45 2024 (2024, 3, 1, 12, 30, 45) 4 2024-03-01 12:30:45
+2024-03-01 12:30:45.123456-05:00 2024-03-01 17:30:45.123456+00:00 UTC -1 day, 19:00:00 EST None datetime.timezone(datetime.timedelta(days=-1, seconds=68400), 'EST') UTC+05:30
+1709314245.123456 1970-01-01 00:00:00+00:00 2023-11-14 22:13:20.500000+00:00 -0500 EST
+2024-03-01 12:30:45+02:00 2024-03-01 2024-03-01 10:00:00.250000
+10:20:30.500000 10:20:30 01:02:03.000004-05:00 00:00:00 23:59:59.999999
+2024-03-01 10:20:00 2023-03-05 13:02:00
+2024-03-01 10:20:30.500000+05:30 1999-07-15 00:00:00
+2024-03-06 00:00:00 2024-02-29 00:00:00 1900-04-10 00:00:00
+ValueError time data '2024-13-01' does not match format '%Y-%m-%d'
+ValueError unconverted data remains:  extra
+ValueError 'Q' is a bad directive in format '%Q'
+True True True True [datetime.date(2000, 1, 1), datetime.date(2024, 2, 29)]
+2024-02-29 05:06:00 1 9999 2024-03-01 366
+('day must be in 1..28', 29)
+cannot mix naive and timezone-aware time
+2024-06-01 12:00:00+01:00 2024-06-01 11:00:00+00:00 FIX (2024, 6, 1, 11, 0, 0)
+time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=22, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) 2023 318 GMT 0 (2023, 11, 14, 22, 13, 20, 1, 318, 0)
+2023-11-14 22:13:20 Tue Tuesday Nov November 318 46 46 2 2 46 2023 23 14 20 11/14/23 2023-11-14 22:13:20 22:13 10 PM %
+Tue Nov 14 22:13:20 2023 Tue Nov 14 22:13:20 2023|11/14/23|22:13:20 time.struct_time(tm_year=2020, tm_mon=1, tm_mday=2, tm_hour=3, tm_min=4, tm_sec=5, tm_wday=3, tm_yday=2, tm_isdst=0)
+(2023, 11, 14, 22, 13, 20, 1, 318) (1970, 1, 1, 0, 0, 0) (1969, 12, 31)
+<class 'float'> True True True True
+month out of range

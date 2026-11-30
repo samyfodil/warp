@@ -1,0 +1,12 @@
+3 2 True
+0 0
+0 5
+0 2748
+255 15803205
+-16776961 256 -1 -1
+OverflowError can't convert negative int to unsigned
+OverflowError int too big to convert
+TypeError an integer is required
+OverflowError Python int too large to convert to C int
+0
+45

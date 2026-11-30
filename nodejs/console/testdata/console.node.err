@@ -1,0 +1,7 @@
+exit 0
+error { level: 'error' } [ 1, 2 ]
+warn formatted Map(1) { 1 => { deep: { deeper: {} } } }
+Error: logged error
+    at somewhere (file.js:1:1) {
+  code: 'E_LOGGED'
+}

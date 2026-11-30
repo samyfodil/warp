@@ -1,0 +1,25 @@
+shadow
+7 shadow
+107 shadow
+207 shadow
+307 shadow
+shadow
+shadow2
+nondata {'attr': 'shadow2'}
+nondata {'attr': 'shadow2', 'via_data_set': 'assigned'}
+shadow2
+set via NonData now again
+nondata
+once more
+property
+['property', 'property', 'property', 'property'] {'_stored': 1}
+100 100
+0 200
+['via_data_set', 'attr', 'via_data_set', 'via_data_set']
+slot
+AttributeError 'SS' object has no attribute 'attr'
+instance go
+replaced go
+static go
+class method of M
+partial 1

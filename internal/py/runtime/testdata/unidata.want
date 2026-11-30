@@ -1,0 +1,99 @@
+1336
+'σας οδος' 'ΣΑΣ ΟΔΟΣ' 'Σας Οδος' 'σασ οδοσ' 'σας οδος' 'Σας οδος'
+'ß' 'SS' 'Ss' 'ss' 'SS' 'Ss'
+'ǆungla' 'ǄUNGLA' 'ǅungla' 'ǆungla' 'ǅUNGLA' 'ǅungla'
+'ﬁ' 'FI' 'Fi' 'fi' 'FI' 'Fi'
+'i̇stanbul' 'İSTANBUL' 'İstanbul' 'i̇stanbul' 'i̇STANBUL' 'İstanbul'
+'ⅻ' 'Ⅻ' 'Ⅻ' 'ⅻ' 'ⅻ' 'Ⅻ'
+'hello world' 'HELLO WORLD' 'Hello World' 'hello world' 'HELLO WORLD' 'Hello world'
+'ŉ' 'ʼN' 'ʼN' 'ʼn' 'ʼN' 'ʼN'
+'ΰ' 'Ϋ́' 'Ϋ́' 'ΰ' 'Ϋ́' 'Ϋ́'
+'ᾳ' 'ΑΙ' 'ᾼ' 'αι' 'ΑΙ' 'ᾼ'
+'ﬀ' 'FF' 'Ff' 'ff' 'FF' 'Ff'
+'aͅ' 'AΙ' 'Aͅ' 'aι' 'AΙ' 'Aͅ'
+'άς.' 'ΆΣ.' 'Άς.' 'άσ.' 'άς.' 'Άς.'
+'σ' 'Σ' 'Σ' 'σ' 'σ' 'Σ'
+'aσb' 'AΣB' 'Aσb' 'aσb' 'AσB' 'Aσb'
+'aς' 'AΣ' 'Aς' 'aσ' 'Aς' 'Aς'
+'a.ς' 'A.Σ' 'A.Σ' 'a.σ' 'A.ς' 'A.ς'
+'٣' False True True True False True False False False True False
+'五' True False False True False True False False False True True
+'Ⅳ' False False False True False True False True True True True
+'½' False False False True False True False False False True False
+'²' False False True True False True False False False True False
+'a' True False False False False True True False False True True
+'A' True False False False False True False True True True True
+'ǅ' True False False False False True False False True True True
+'\u2028' False False False False True False False False False False False
+'\x1c' False False False False True False False False False False False
+'\xa0' False False False False True False False False False False False
+'\u200b' False False False False False False False False False False False
+'ߛ' True False False False False True False False False True True
+'_' False False False False False True False False False False True
+'̀' False False False False False True False False False False False
+'𝔘' True False False False False True False True True True True
+34 12 1.5 (3+4j) 7
+invalid literal for int() with base 10: '五'
+invalid literal for int() with base 10: '½'
+invalid literal for int() with base 10: '٣x'
+'\u200b̀😀\x85\u2028\ufeff' ['a', 'b', 'c'] x
+False True True False
+i̇ 2 FFI Ss
+['ς', 'σ']
+15.0.0 3.2.0 UCD unicodedata
+'a' Ll L 0 Na 0 '' None None None LATIN SMALL LETTER A Ll LATIN SMALL LETTER A ''
+'A' Lu L 0 Na 0 '' None None None LATIN CAPITAL LETTER A Lu LATIN CAPITAL LETTER A ''
+'1' Nd EN 0 Na 0 '' 1 1 1.0 DIGIT ONE Nd DIGIT ONE ''
+'½' No ON 0 A 0 '<fraction> 0031 2044 0032' None None 0.5 VULGAR FRACTION ONE HALF No VULGAR FRACTION ONE HALF '<fraction> 0031 2044 0032'
+'٣' Nd AN 0 N 0 '' 3 3 3.0 ARABIC-INDIC DIGIT THREE Nd ARABIC-INDIC DIGIT THREE ''
+'́' Mn NSM 230 A 0 '' None None None COMBINING ACUTE ACCENT Mn COMBINING ACUTE ACCENT ''
+'ǅ' Lt L 0 N 0 '<compat> 0044 017E' None None None LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON Lt LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON '<compat> 0044 017E'
+'€' Sc ET 0 A 0 '' None None None EURO SIGN Sc EURO SIGN ''
+'ȡ' Ll L 0 N 0 '' None None None LATIN SMALL LETTER D WITH CURL Cn None ''
+'😀' So ON 0 W 0 '' None None None GRINNING FACE Cn None ''
+'가' Lo L 0 W 0 '' None None None HANGUL SYLLABLE GA Lo HANGUL SYLLABLE GA ''
+'一' Lo L 0 W 0 '' None None 1.0 CJK UNIFIED IDEOGRAPH-4E00 Lo CJK UNIFIED IDEOGRAPH-4E00 ''
+• • a 'Ā̀' True
+KeyError "undefined character name 'XX'"
+KeyError "undefined character name 'LINE FEED'"
+ValueError no such name
+KeyError "undefined character name 'XX'"
+ValueError not a decimal
+ValueError invalid normalization form
+TypeError category() argument must be a unicode character, not str
+ValueError not a numeric character
+TypeError category() argument must be a unicode character, not int
+TypeError normalize() argument 1 must be str, not int
+NFC '\xe9 \ufb01 \xc5 \u03a9 \u338f \uac00' False '\xe9 \ufb01 \xc5 \u03a9 \u338f \uac00'
+NFD 'e\u0301 \ufb01 A\u030a \u03a9 \u338f \u1100\u1161' False 'e\u0301 \ufb01 A\u030a \u03a9 \u338f \u1100\u1161'
+NFKC '\xe9 fi \xc5 \u03a9 kg \uac00' False '\xe9 fi \xc5 \u03a9 kg \uac00'
+NFKD 'e\u0301 fi A\u030a \u03a9 kg \u1100\u1161' False 'e\u0301 fi A\u030a \u03a9 kg \u1100\u1161'
+True
+cannot create 'unicodedata.UCD' instances
+['UCD', '_ucnhash_CAPI', 'bidirectional', 'category', 'combining', 'decimal', 'decomposition', 'digit', 'east_asian_width', 'is_normalized', 'lookup', 'mirrored', 'name', 'normalize', 'numeric', 'ucd_3_2_0', 'unidata_version']
+b'a\\N{EURO SIGN}\\N{COMBINING ACUTE ACCENT}\\N{GRINNING FACE}\\ue000\\N{LATIN SMALL LETTER SHARP S}' b'a\\N{EURO SIGN}\\N{COMBINING ACUTE ACCENT}\\N{GRINNING FACE}\\ue000\xdf'
+('\\N{EURO SIGN}\\N{COMBINING ACUTE ACCENT}', 3)
+don't know how to handle UnicodeDecodeError in error callback
+• 
+x
+0 2 malformed \N character escape
+0 2 malformed \N character escape
+0 3 malformed \N character escape
+0 3 malformed \N character escape
+0 8 unknown Unicode character name
+0 9 malformed \N character escape
+• •
+'x' '•y'
+<built-in function namereplace_errors>
+b'xn--mnchen-3ya.de' münchen.de b'xn--bcher-kva.example'
+True True ss True
+σασ b'fi.com'
+1
+2
+SE invalid character '€' (U+20AC) 1 1
+SE invalid non-printable character U+200D 1 2
+3
+• • a
+SE (unicode error) 'unicodeescape' codec can't decode bytes in position 0-7: unknown Unicode character name 1 7
+5
+각 一

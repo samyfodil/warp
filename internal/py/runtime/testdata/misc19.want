@@ -1,0 +1,19 @@
+120
+Module docstring.
+'Return a twice.\n\n    More text.\n    ' None Class doc. None Method doc. Method doc.
+Ellipsis Ellipsis True ellipsis Ellipsis Ellipsis True [Ellipsis] 1
+None True True
+True True True True False
+enumerate zip map filter range_iterator list_reverseiterator
+[(1, 'a'), (2, 'b')] [(1, 2)] ['1'] [1] [2, 1, 0] enumerate [(5, 'x'), (6, 'y')]
+reversed True [20, 10, 0]
+[1, 2, 3]
+callable_iterator 1 1
+[1, 2, 3] [4]
+TypeError: iter(object, sentinel): object must be callable
+[(97, 120), (98, 121), (99, 122), (100, None)] xyz-e heLL
+13
+abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 0123456789abcdefABCDEF 01234567
+' \t\n\r\x0b\x0c' !"#$%&'()*+,-./:;<=>?@[\]^_`{|}~ 100
+Hello Wide World A-B-C AFKPUZ
+ValueError: the first two maketrans arguments must have equal length

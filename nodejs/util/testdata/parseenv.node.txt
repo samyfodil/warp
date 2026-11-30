@@ -1,0 +1,12 @@
+{
+  A: '1',
+  B: 'two words',
+  D: '4',
+  E: 'x\\ny',
+  F: 'a\nb',
+  G: 'tick',
+  H: 'spaced',
+  I: 'val'
+}
+{ A: 'second', M: 'multi\nline', N: 'single \\', Z: 'crlf' }
+TypeError ERR_INVALID_ARG_TYPE The "content" argument must be of type string. Received type number (1)

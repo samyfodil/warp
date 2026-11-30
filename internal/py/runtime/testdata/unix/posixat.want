@@ -1,0 +1,252 @@
+-- conversion
+ValueError embedded null byte None None
+ValueError stat: embedded null character in path None None
+TypeError rename: src should be string, bytes or os.PathLike, not int None None
+TypeError rename: dst should be string, bytes or os.PathLike, not int None None
+TypeError argument should be integer or None, not str None None
+OverflowError fd is greater than maximum None None
+OverflowError fd is less than minimum None None
+ValueError stat: can't specify dir_fd without matching path None None
+TypeError stat: path should be string, bytes, os.PathLike or integer, not NoneType None None
+TypeError listdir: path should be string, bytes, os.PathLike, integer or None, not float None None
+OverflowError fd is greater than maximum None None
+OSError 14 -1 None
+TypeError chdir: path should be string, bytes, os.PathLike or integer, not float None None
+FileNotFoundError 2 missing None
+TypeError expected Bad.__fspath__() to return str or bytes, not int None None
+-- stat
+5
+5
+True
+True
+FileNotFoundError 2 nope None
+OSError 9 x None
+NotADirectoryError 20 x None
+5
+FileNotFoundError 2  None
+ValueError stat: cannot use fd and follow_symlinks together None None
+TypeError lstat: path should be string, bytes or os.PathLike, not int None None
+OSError 9 99 None
+OSError 9 None None
+-- make, remove, rename, links
+None
+True
+FileExistsError 17 sub None
+OSError 9 x None
+TypeError 'str' object cannot be interpreted as an integer None None
+None
+'0o700'
+None
+None
+FileNotFoundError 2 nope z
+TypeError argument should be integer or None, not str None None
+None
+'h'
+b'h'
+OSError 22 h None
+FileExistsError 17 h hl
+None
+None
+None
+TypeError rmdir() takes exactly 1 positional argument (2 given) None None
+FileNotFoundError 2 nope None
+FileNotFoundError 2 nope None
+None
+None
+2
+None
+True
+None
+False
+FileNotFoundError 2 nope x
+FileExistsError 17 f hard
+OSError 9 f y
+None
+True
+FileExistsError 17 None None
+OSError 9 None None
+-- open
+b'hello'
+FileNotFoundError 2 nope None
+OSError 9 f None
+TypeError 'str' object cannot be interpreted as an integer None None
+-- listdir, scandir
+['dangling', 'f', 'ln']
+[b'dangling', b'f', b'ln']
+OSError 9 None None
+True
+NotADirectoryError 20 4 None
+dangling dangling False False True - 10
+f f False True False 5 8
+ln ln False True True 5 10
+dangling dangling False False True
+f f False True False
+ln ln False True True
+OSError 9 None None
+NotADirectoryError 20 4 None
+TypeError scandir: path should be string, bytes, os.PathLike, integer or None, not float None None
+-- truncate, statvfs, pathconf
+None
+3
+OverflowError Python int too large to convert to C long None None
+TypeError 'str' object cannot be interpreted as an integer None None
+OSError 22 f None
+IsADirectoryError 21 . None
+FileNotFoundError 2 nope None
+None
+2
+None
+1
+OSError 9 None None
+OSError 9 None None
+OSError 14 -1 None
+OSError 22 None None
+True
+True
+True
+OSError 9 99 None
+OSError 9 None None
+FileNotFoundError 2 nope None
+True
+OSError 9 99 None
+FileNotFoundError 2 nope None
+TypeError pathconf: path should be string, bytes, os.PathLike or integer, not float None None
+-- access, chmod, chown
+True
+False
+True
+False
+True
+TypeError 'str' object cannot be interpreted as an integer None None
+False
+TypeError access: path should be string, bytes or os.PathLike, not int None None
+None
+'0o600'
+None
+'0o604'
+None
+None
+OSError 9 99 None
+OSError 14 -1 None
+FileNotFoundError 2 nope None
+None
+'0o644'
+None
+None
+None
+ValueError chown: cannot use fd and follow_symlinks together None None
+ValueError chown: can't specify both dir_fd and fd None None
+FileNotFoundError 2 nope None
+None
+None
+-- utime
+None
+(1000000000, 2000000000)
+None
+(1500000000, 2250000000)
+None
+(-1500000000, 2999999999)
+None
+(1000000005, 3000000007)
+ValueError utime: you may specify either 'times' or 'ns' but not both None None
+TypeError utime: 'times' must be either a tuple of two ints or None None None
+TypeError utime: 'times' must be either a tuple of two ints or None None None
+TypeError 'str' object cannot be interpreted as an integer None None
+ValueError Invalid value NaN (not a number) None None
+OverflowError timestamp out of range for platform time_t None None
+TypeError 'float' object cannot be interpreted as an integer None None
+TypeError utime: 'ns' must be a tuple of two ints None None
+TypeError unsupported operand type(s) for divmod(): 'str' and 'int' None None
+OverflowError timestamp out of range for platform time_t None None
+None
+((5000000000, 6000000000), (1000000005, 3000000007))
+None
+(9000000000, 10000000000)
+None
+(11000000000, 12000000000)
+None
+(13, 14)
+ValueError utime: cannot use fd and follow_symlinks together None None
+ValueError utime: can't specify dir_fd without matching path None None
+OSError 9 None None
+FileNotFoundError 2 None None
+None
+True
+TypeError utime: 'ns' must be a tuple of two ints None None
+-- fwalk, rmtree
+True
+[('a', ['b', 'linkdir'], ['1'], True), ('a/b', ['c'], ['2'], True), ('a/b/c', [], ['3'], True)]
+['a', 'a/b', 'a/b/c', 'a/linkdir'] a True
+(False, True)
+[('lstat', 'missing', 'FileNotFoundError')]
+OSError Cannot call rmtree on a symbolic link None None
+False
+False
+open ('str', 'str', (1, True))
+open ('str', None, (0, True))
+open ('str', None, (2, True))
+os.chmod ('str', 384, 3)
+os.chmod ('str', 388, -1)
+os.chmod (-1, 388, -1)
+os.chmod (4, 388, -1)
+os.chmod (4, 388, 3)
+os.chmod (4, 420, -1)
+os.chmod (99, 388, -1)
+os.chown ('str', 'uid', 'gid', -1)
+os.chown ('str', 'uid', 'gid', 3)
+os.chown ('str', 4294967295, 'gid', 3)
+os.chown (4, 'uid', 4294967295, -1)
+os.chown (4, 4294967295, 4294967295, -1)
+os.fwalk ('str', False, None, True, None)
+os.fwalk ('str', True, None, False, None)
+os.link ('str', 'str', -1, -1)
+os.link ('str', 'str', 3, 3)
+os.link ('str', 'str', 99, -1)
+os.listdir ('bytes',)
+os.listdir (-1,)
+os.listdir (3,)
+os.listdir (4,)
+os.listdir (99,)
+os.listdir (None,)
+os.mkdir ('str', 448, -1)
+os.mkdir ('str', 448, 99)
+os.mkdir ('str', 511, -1)
+os.mkdir ('str', 511, 3)
+os.remove ('str', -1)
+os.remove ('str', 3)
+os.remove ('str', 4)
+os.remove ('str', 5)
+os.remove ('str', 6)
+os.remove ('str', 7)
+os.rename ('str', 'str', 3, -1)
+os.rename ('str', 'str', 3, 3)
+os.rmdir ('str', -1)
+os.rmdir ('str', 3)
+os.rmdir ('str', 5)
+os.rmdir ('str', 6)
+os.scandir ('str',)
+os.scandir (3,)
+os.scandir (4,)
+os.scandir (5,)
+os.scandir (6,)
+os.scandir (7,)
+os.scandir (99,)
+os.symlink ('str', 'str', -1)
+os.symlink ('str', 'str', 3)
+os.truncate ('str', -1)
+os.truncate ('str', 1)
+os.truncate ('str', 3)
+os.truncate (-1, 1)
+os.truncate (4, 1)
+os.truncate (4, 2)
+os.truncate (5, 0)
+os.truncate (99, 1)
+os.utime ('str', 'tuple', None, -1)
+os.utime ('str', 'tuple', None, 3)
+os.utime ('str', None, 'tuple', -1)
+os.utime ('str', None, None, -1)
+os.utime (4, 'tuple', None, -1)
+os.utime (4, None, 'tuple', -1)
+os.utime (99, 'tuple', None, -1)
+shutil.rmtree ('str', None)
+45

@@ -1,0 +1,22 @@
+('outer', 3, ['a', 'b'])
+[0, 5, 17]
+10
+fails_len ([('tb_lines', 2, 'f(*a)'), ('fails_len', 2, 'return len(x)')], 'TypeError', "object of type 'int' has no len()")
+fails_getattr ([('tb_lines', 2, 'f(*a)'), ('fails_getattr', 1, 'return getattr(x, "nope")')], 'AttributeError', "'int' object has no attribute 'nope'")
+fails_index ([('tb_lines', 2, 'f(*a)'), ('fails_index', 1, 'return x[10]')], 'KeyError', '10')
+fails_index ([('tb_lines', 2, 'f(*a)'), ('fails_index', 1, 'return x[10]')], 'IndexError', 'list index out of range')
+fails_call ([('tb_lines', 2, 'f(*a)'), ('fails_call', 1, 'return x()')], 'TypeError', "'int' object is not callable")
+fails_div ([('tb_lines', 2, 'f(*a)'), ('fails_div', 1, 'return 1 // x')], 'ZeroDivisionError', 'integer division or modulo by zero')
+fails_isinstance ([('tb_lines', 2, 'f(*a)'), ('fails_isinstance', 1, 'return isinstance(x, 5)')], 'TypeError', 'isinstance() arg 2 must be a type, a tuple of types, or a union')
+fails_add ([('tb_lines', 2, 'f(*a)'), ('fails_add', 1, 'return x + "s"')], 'TypeError', "unsupported operand type(s) for +: 'int' and 'str'")
+20 [('call', 'hot'), ('line', 'hot'), ('line', 'hot'), ('line', 'hot'), ('call', 'callee'), ('line', 'callee')] 3
+[('call', 'hot'), ('call', 'callee'), ('return', 'callee'), ('call', 'callee'), ('return', 'callee'), ('return', 'hot'), ('c_call', 'len'), ('c_return', 'len')]
+1 [('a', 1), ('b', 2)]
+RecursionError maximum recursion depth exceeded
+RecursionError maximum recursion depth exceeded
+RecursionError maximum recursion depth exceeded
+[0, 1, 2]
+42
+('ZeroDivisionError', (3,))
+TypeError ("object of type 'int' has no len()",)
+((5,), 1) (None, None, None)

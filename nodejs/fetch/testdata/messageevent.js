@@ -1,0 +1,28 @@
+const log = (...a) => print(require('util').format(...a));
+const tryLog = (f) => { try { f(); } catch (e) { log(e.name, e.code, e.message); } };
+tryLog(() => structuredClone(new MessageEvent('x')));
+tryLog(() => new MessageEvent());
+tryLog(() => new MessageEvent('x', { ports: [1] }));
+tryLog(() => new MessageEvent('x', { source: 1 }));
+tryLog(() => new MessageEvent('x', { source: 's' }));
+tryLog(() => new MessageEvent('x', 5));
+tryLog(() => new MessageEvent('x', { ports: 5 }));
+tryLog(() => new MessageEvent('x', { ports: {} }));
+tryLog(() => new MessageEvent(Symbol('q')));
+tryLog(() => new MessageEvent('x', { lastEventId: Symbol('q') }));
+tryLog(() => MessageEvent('x'));
+tryLog(() => Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data').get.call({}));
+const m = new MessageEvent('m', { data: { a: 1 }, origin: 'o', lastEventId: 1, bubbles: true });
+log(m.type, m.data, m.origin, m.lastEventId, m.source, m.ports, Object.isFrozen(m.ports), m.bubbles, m.cancelable, m instanceof Event);
+log(Object.getOwnPropertyNames(MessageEvent.prototype), MessageEvent.length, MessageEvent.name, Object.getPrototypeOf(MessageEvent) === Event, Object.prototype.toString.call(m));
+log(Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data'), Object.getOwnPropertyDescriptor(MessageEvent.prototype, Symbol.toStringTag));
+log(Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'initMessageEvent').enumerable, Object.getOwnPropertyDescriptor(MessageEvent, 'prototype').writable);
+const i = m.initMessageEvent('t', true, true, 'd'); log(i.type, i.data, i.bubbles, i.cancelable, i === m, m.initMessageEvent.length, i.ports.length);
+const a = new MessageEvent('x', null); log(a.data, a.ports, a.origin, a.bubbles);
+const d = new MessageEvent('x'); log(d.data, d.ports, JSON.stringify(d.origin), JSON.stringify(d.lastEventId), d.source);
+const { port1 } = new MessageChannel(); const e = new MessageEvent('x', { source: port1, ports: [port1] }); log(e.source === port1, e.ports.length, e.ports === e.ports); port1.close();
+log(new MessageEvent('x', { origin: '\ud800' }).origin.charCodeAt(0));
+class Sub extends MessageEvent { constructor() { super('sub', { data: 7 }); } }
+const sub = new Sub(); log(sub.data, sub.type, sub instanceof Sub, Object.getPrototypeOf(sub) === Sub.prototype);
+tryLog(() => Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data').get.call(Object.create(MessageEvent.prototype)));
+const et = new EventTarget(); et.addEventListener('message', (ev) => log('dispatched', ev.data, ev.target === et)); et.dispatchEvent(new MessageEvent('message', { data: 'z' }));

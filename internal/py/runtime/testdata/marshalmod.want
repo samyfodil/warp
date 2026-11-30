@@ -1,0 +1,37 @@
+536
+True NoneType
+True bool
+True bool
+True ellipsis
+True type
+True int
+True int
+True int
+True int
+True int
+True int
+True float
+True float
+True float
+True complex
+True str
+True str
+True str
+True str
+True bytes
+True tuple
+True tuple
+True list
+True dict
+True set
+True frozenset
+True str
+True tuple
+b'\xe9\x01\x00\x00\x00' b'\xec\x03\x00\x00\x00\x00\x00\x00\x00\x00\x04' b'\xe7\x00\x00\x00\x00\x00\x00\xf8?' b'\xda\x02ab' b'\xa9\x02\xe9\x01\x00\x00\x00\xda\x01x' b'{\xda\x01kN0'
+[1, 2] x
+EOFError EOF read where object expected
+EOFError marshal data too short
+ValueError bad marshal data (unknown type code)
+ValueError bad marshal data (invalid reference)
+ValueError unmarshallable object
+4

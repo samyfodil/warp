@@ -1,0 +1,28 @@
+None
+'0o640'
+None
+('0o600', '0o640')
+None
+(True, True)
+None
+'0o700'
+PermissionError 1
+PermissionError 1
+None
+False
+OSError 22
+None
+1
+None
+None
+(1, 0)
+None
+0
+FileNotFoundError 2
+TypeError chflags() argument 'flags' must be int, not str
+None
+supports_fd ['chdir', 'chmod', 'chown', 'listdir', 'pathconf', 'scandir', 'stat', 'statvfs', 'truncate', 'utime']
+supports_dir_fd ['access', 'chmod', 'chown', 'link', 'mkdir', 'mkfifo', 'mknod', 'open', 'readlink', 'rename', 'rmdir', 'stat', 'symlink', 'unlink', 'utime']
+supports_follow_symlinks ['access', 'chflags', 'chmod', 'chown', 'link', 'stat', 'utime']
+supports_effective_ids ['access']
+45

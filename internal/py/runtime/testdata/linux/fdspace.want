@@ -1,0 +1,53 @@
+None
+100
+None
+150
+OSError [Errno 22] Invalid argument
+OSError [Errno 22] Invalid argument
+OSError [Errno 9] Bad file descriptor
+OverflowError Python int too large to convert to C long
+TypeError 'str' object cannot be interpreted as an integer
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor
+None
+OSError [Errno 22] Invalid argument
+OSError [Errno 29] Illegal seek
+OSError [Errno 9] Bad file descriptor
+5
+b'hello'
+5
+b'world'
+ValueError negative value for 'count' not allowed
+OSError [Errno 9] Bad file descriptor
+TypeError 'str' object cannot be interpreted as an integer
+3
+5
+b'hello'
+3
+3
+b'helld\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00abc'
+OSError [Errno 22] Invalid argument
+ValueError negative value for 'count' not allowed
+ValueError value must be positive
+1
+b'\x00'
+None
+None
+None
+None
+OSError [Errno 22] Invalid argument
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor
+None
+OverflowError Python int too large to convert to C long
+None
+os.lockf (1, 0)
+os.lockf (3, 0)
+os.lockf (2, 10)
+os.lockf (0, 0)
+os.lockf (99, 0)
+os.lockf (1, 0)
+os.lockf (1, 0)
+os.lockf (1, -5)
+os.lockf (0, 0)
+45

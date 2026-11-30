@@ -1,0 +1,42 @@
+[ 'a', 'b' ]
+plain string
+two strings 3 true null undefined 10n -0 Symbol(s)
+{
+  a: 1,
+  nested: { deep: { deeper: [Object] } },
+  list: [ 1, 'two', [ 3, [Array] ] ]
+}
+obj: { a: 1 } arr: [ 1, 2 ] map: Map(1) { 'k' => 'v' }
+Bob is 42.5 years and 3 days, 1.25% extra { x: 1 }
+{
+  f: [Function: f] { [length]: 0, [name]: 'f' },
+  a: [ 1, [length]: 1 ]
+} and { b: { c: { d: [Object] } } }
+{"json":[1,"x"]} %s
+ styled
+
+
+Set(2) { 1, 2 } Uint8Array(2) [ 1, 2 ] <Buffer 68 69> Promise { 'done' }
+[Function: named] [class K] [Function (anonymous)] Inst { v: 1 }
+circular <ref *1> { name: 'c', me: [Circular *1] }
+[
+   0,  3,  6,  9, 12, 15, 18, 21, 24,
+  27, 30, 33, 36, 39, 42, 45, 48, 51,
+  54, 57, 60, 63, 66, 69, 72, 75, 78,
+  81, 84, 87
+]
+{
+  key1: 'a fairly long string value',
+  key2: 'another fairly long string value',
+  key3: [ 1, 2, 3 ]
+}
+multi
+line string
+info { level: 'info' }
+debug [ 'd' ]
+logged error { err: 'as prop' }
+null undefined NaN [ undefined, null ] { u: undefined }
+1970-01-01T00:00:00.000Z /x/g no
+[Object: null prototype] {} [Object: null prototype] { a: 1 }
+print still works
+after print

@@ -1,0 +1,56 @@
+plain hit -> 1
+plain miss -> True
+plain miss none -> None
+plain no default raised AttributeError 'Plain' object has no attribute 'zz'
+hasattr hit -> True
+hasattr miss -> False
+getattr dyn -> 42
+getattr missing -> d
+getattr other error raised ValueError other other
+hasattr dyn -> True
+hasattr missing -> False
+hasattr other error raised ValueError other other
+override x -> x!
+override miss -> d
+override boom raised KeyError 'boom'
+override hasattr -> (True, False)
+override hasattr boom raised KeyError 'boom'
+prop attr error -> d
+prop other error raised ZeroDivisionError from q
+prop ok -> ok
+prop hasattr p -> False
+prop hasattr q raised ZeroDivisionError from q
+slotted unset -> d
+slotted other -> d
+subclass of dict -> (True, 'd', True)
+both -> (1, 'fallback q', True)
+int attr -> (1, 'd', True)
+class attr -> ('d', True)
+module attr -> ('d', True)
+bad name raised TypeError attribute name must be string, not 'int'
+hasattr bad name raised TypeError attribute name must be string, not 'int'
+inner missing True None
+outer AttributeError missing None
+True False
+default inside handler d False
+ctx KeyError True
+ctx2 KeyError True
+rt ctx KeyError('k')
+none (None, None, None)
+nested KeyError('k') ValueError('v')
+after inner True
+after getattr True
+after outer (None, None, None)
+in handler ValueError
+closing GeneratorExit
+gen finally <class 'GeneratorExit'>
+after (None, None, None)
+caught in gen KeyError('thrown') None
+KeyError
+AttributeError True True
+None True True
+150 (None, None, None)
+d False
+1 True d
+'Plain' object has no attribute 'undefined' undefined True ("'Plain' object has no attribute 'undefined'",)
+name 'undefined_name' is not defined undefined_name

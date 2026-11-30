@@ -1,0 +1,24 @@
+spawnSync {"status":5,"signal":null,"stdout":"out\n","stderr":"err\n","output":[null,"out\n","err\n"],"pid":"number"}
+buffers true true 3 null
+encoding {"status":0,"signal":null,"stdout":"enc\n","stderr":"","output":[null,"enc\n",""],"pid":"number"} string
+input {"status":0,"signal":null,"stdout":"MAKE ME LOUD\n","stderr":"","output":[null,"MAKE ME LOUD\n",""],"pid":"number"}
+input buffer {"status":0,"signal":null,"stdout":" 1000\n","stderr":"","output":[null," 1000\n",""],"pid":"number"}
+missing {"status":null,"signal":null,"output":null,"pid":"number","error":"ENOENT"} spawnSync definitely-not-a-command-warp definitely-not-a-command-warp ["a"]
+signaled {"status":null,"signal":"SIGTERM","stdout":"","stderr":"","output":[null,"",""],"pid":"number"}
+timeout {"status":null,"signal":"SIGTERM","stdout":"","stderr":"","output":[null,"",""],"pid":"number","error":"ETIMEDOUT"} true
+killSignal {"status":null,"signal":"SIGKILL","stdout":"","stderr":"","output":[null,"",""],"pid":"number","error":"ETIMEDOUT"}
+maxBuffer ENOBUFS null SIGTERM true
+cwd {"status":0,"signal":null,"stdout":"/\n","stderr":"","output":[null,"/\n",""],"pid":"number"}
+stdio ignore {"status":0,"signal":null,"stdout":null,"stderr":null,"output":[null,null,null],"pid":"number"}
+execSync "42\n"
+execSync encoding "hi"
+execSync input "piped in"
+execSync throws 9 null "partial\n" "bad\n" Command failed: echo partial; echo bad >&2; exit 9 [null,"partial\n","bad\n"]
+execFileSync "arg one\n"
+execFileSync missing ENOENT spawnSync definitely-not-a-command-warp true
+execFileSync status 3 Command failed: sh -c exit 3
+sync ipc ERR_IPC_SYNC_FORK
+spawnSync throws ERR_INVALID_ARG_TYPE
+spawnSync throws ERR_INVALID_ARG_TYPE
+spawnSync throws ERR_OUT_OF_RANGE
+spawnSync throws ERR_OUT_OF_RANGE

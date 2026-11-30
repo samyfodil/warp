@@ -1,0 +1,13 @@
+b'blue' 300 ['user.color', 'user.size']
+b'blue' ['user.color', 'user.size']
+['user.size'] 1 2 65536
+OSError [Errno 61] No data available: 'D/f'
+FileExistsError [Errno 17] File exists: 'D/f'
+FileNotFoundError [Errno 2] No such file or directory: 'D/no'
+ValueError getxattr: cannot use fd and follow_symlinks together
+OSError [Errno 61] No data available: 'D/f'
+TypeError getxattr() missing required argument 'attribute' (pos 2)
+TypeError a bytes-like object is required, not 'str'
+[]
+True
+45

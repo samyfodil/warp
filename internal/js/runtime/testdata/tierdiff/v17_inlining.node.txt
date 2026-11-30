@@ -1,0 +1,28 @@
+add 8002000
+patched 42
+arity 2/1
+builtin 9
+class TypeError
+generator [object Generator]
+async [object Promise]
+restored 7
+throw r999,r1999,r2999,r3999 8006000
+rethrow 4
+stack 3
+names names>n1>n2
+recursion 3628800 2432902008176640000
+fib 2584
+overflow RangeError 500
+this object object object object
+strict this number object undef
+defaults 1,2,0|1,5,0|1,2,2
+spread 1-2-3 -- a-b-
+closures 4001 1 4002
+calls 3001
+method swapped1
+shared swapped2 own
+missing TypeError
+protomethod proto get
+callbacks 10 3
+map 2,4,6 1,2,3
+reduce 3,1,2 6

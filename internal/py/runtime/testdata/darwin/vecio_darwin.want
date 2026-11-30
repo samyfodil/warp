@@ -1,0 +1,9 @@
+5
+NotImplementedError preadv2: flags unavailable on this platform
+NotImplementedError pwritev2: flags unavailable on this platform
+TypeError preadv2() arg 2 must be a sequence
+OSError [Errno 22] Invalid argument
+False
+OSError [Errno 22] Invalid argument
+OSError [Errno 22] Invalid argument
+45

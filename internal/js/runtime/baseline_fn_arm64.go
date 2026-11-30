@@ -1,0 +1,25 @@
+package runtime
+
+import (
+	"errors"
+
+	"github.com/samyfodil/warp/internal/baseline"
+	"github.com/samyfodil/warp/internal/codegen/arm64"
+	"github.com/samyfodil/warp/internal/load"
+)
+
+// newBaselineFn makes linked baseline code executable, its kernel jumps set where it is placed.
+func newBaselineFn(l *baseline.Linked, kernels []arm64.KernelRef) (*load.CompiledFn, error) {
+	return arm64.NewBaselineFn(l.Code, kernels, l.Yields, l.FrameSlots, int(l.CallEntry))
+}
+
+// placedFar reports whether newBaselineFn's err is code placed past its kernel jumps' reach.
+func placedFar(err error) bool { return errors.Is(err, arm64.ErrFar) }
+
+// kernelsNear reports whether baseline code is placed in a direct jump's reach of the kernels.
+func kernelsNear() bool { return arm64.KernelsNear() }
+
+// newTier2Fn makes a compiled hot function's code executable (newBaselineFn), in a frame of frameSlots.
+func newTier2Fn(c *baseline.Tier2Code, frameSlots uint32) (*load.CompiledFn, error) {
+	return arm64.NewBaselineFn(c.Code, c.Kernels, c.Yields, frameSlots, 0)
+}

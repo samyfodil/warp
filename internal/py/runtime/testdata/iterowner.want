@@ -1,0 +1,15 @@
+list True True True
+tuple True True True
+set True True True
+frozenset True True True
+dict True True True
+str True True True
+bytes True True True
+bytearray True True True
+reversed list True True True
+reversed dict True True True
+count held 1
+L True 1
+list_iterator [2, 3] [2, 3]
+count after the end 0
+T [4, 5] (<built-in function iter>, ((),))

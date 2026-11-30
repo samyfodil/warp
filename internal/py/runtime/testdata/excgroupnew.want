@@ -1,0 +1,25 @@
+TypeError second argument (exceptions) must be a sequence
+TypeError second argument (exceptions) must be a sequence
+TypeError Cannot nest BaseExceptions in 'MyEG'
+TypeError Cannot nest BaseExceptions in an ExceptionGroup
+TypeError BaseExceptionGroup.__new__() takes exactly 2 arguments (1 given)
+TypeError BaseExceptionGroup.__new__() takes exactly 2 arguments (1 given)
+TypeError BaseExceptionGroup.__new__() argument 1 must be str, not int
+TypeError BaseExceptionGroup.__new__() argument 1 must be str, not int
+TypeError second argument (exceptions) must be a sequence
+TypeError second argument (exceptions) must be a sequence
+ValueError second argument (exceptions) must be a non-empty sequence
+ValueError second argument (exceptions) must be a non-empty sequence
+ValueError Item 0 of second argument (exceptions) is not an exception
+ValueError Item 0 of second argument (exceptions) is not an exception
+<class '__main__.MyEG'> (ValueError(1),) m True
+(ValueError(1),) m m (1 sub-exception) MyEG('x', [])
+True True
+(ValueError(1),) ('m', [])
+<class '__main__.S'> <class '__main__.S'> <class 'ExceptionGroup'>
+3 (ValueError(),) ('m', [ValueError()])
+<class 'ExceptionGroup'> m (1 sub-exception) None
+v ExceptionGroup('g', [ValueError(1)])
+t ExceptionGroup('g', [TypeError(2)])
+(ValueError(),)
+45

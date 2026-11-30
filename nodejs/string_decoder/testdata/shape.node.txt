@@ -1,0 +1,55 @@
+StringDecoder StringDecoder 1 length,name,prototype
+constructor,write,end,text,lastChar,lastNeed,lastTotal object,undefined,true,false,false function,undefined,true,false,true
+write write 1 length,name,prototype function,undefined,true,true,true true true
+end end 1 length,name,prototype function,undefined,true,true,true true true
+text text 2 length,name,prototype function,undefined,true,true,true true true
+lastChar undefined,function,,true,true get 0 false undefined
+lastNeed undefined,function,,true,true get 0 false undefined
+lastTotal undefined,function,,true,true get 0 false undefined
+encoding Symbol(kNativeDecoder) utf8 {"encoding":"utf8"} StringDecoder {
+  encoding: 'utf8',
+  [Symbol(kNativeDecoder)]: <Buffer 00 00 00 00 00 00 01>
+}
+Buffer 7 0,0,0,0,0,0,1
+1 3 Buffer 226,130,0,0 226,130,0,0,1,2,1
+lastChar aliases the state 65
+undefined utf8
+null utf8
+"" utf8
+"utf8" utf8
+"UTF-8" utf8
+"Utf8" utf8
+"ucs2" utf16le
+"UCS-2" utf16le
+"utf-16le" utf16le
+"UTF16LE" utf16le
+"latin1" latin1
+"BINARY" latin1
+"Base64" base64
+"base64URL" base64url
+"HEX" hex
+"ascii" ascii
+{"length":4} utf8
+["u","t","f","8"] ERR_UNKNOWN_ENCODING Unknown encoding: [ 'u', 't', 'f', '8' ]
+TypeError ERR_UNKNOWN_ENCODING Unknown encoding: buffer
+TypeError ERR_UNKNOWN_ENCODING Unknown encoding: utf9
+TypeError ERR_UNKNOWN_ENCODING Unknown encoding: 5
+TypeError ERR_UNKNOWN_ENCODING Unknown encoding: true
+TypeError ERR_UNKNOWN_ENCODING Unknown encoding: {}
+TypeError ERR_UNKNOWN_ENCODING Unknown encoding: Symbol(s)
+no new: TypeError Cannot set properties of undefined (setting 'encoding')
+call on object hex 1
+call on 5: Cannot create property 'encoding' on number '5'
+detached write: Cannot read properties of undefined (reading 'Symbol(kNativeDecoder)')
+ERR_INVALID_THIS Value of "this" must be of type StringDecoder
+ERR_INVALID_ARG_TYPE The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received type number (1)
+ERR_INVALID_ARG_TYPE The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received null
+ERR_INVALID_ARG_TYPE The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received an instance of Array
+ERR_INVALID_ARG_TYPE The "buf" argument must be an instance of Buffer, TypedArray, or DataView. Received an instance of ArrayBuffer
+write "str"
+write "\u0000"
+write "A\u0000"
+end uses this.write <z>
+text "llo" ""
+proto lastNeed: Cannot read properties of undefined (reading '4')
+subclass true base64  YWI=

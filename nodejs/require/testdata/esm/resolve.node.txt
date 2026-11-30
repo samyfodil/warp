@@ -1,0 +1,45 @@
+dual esm dual-esm feature-esm dual
+patterns pattern-a pattern-util-b data
+imports internal-a cfg-import esm
+self self-esm self-sub-cjs
+legacy legacy x
+scoped @scope/pkg 42
+relative count,rel 1
+type module mod-pkg-default esm-by-type cjs-in-module-scope
+meta file://$DIR/resolve.mjs $DIR/resolve.mjs $DIR
+meta keys dirname,filename,resolve,url null
+meta.resolve file://$DIR/lib/rel.mjs node:fs node:fs file://$DIR/node_modules/dual/esm/index.mjs file://$DIR/nothere.js
+meta.resolve bare: ERR_MODULE_NOT_FOUND Error Cannot find package 'no-such-pkg' imported from $DIR/resolve.mjs
+file url true
+query false 2
+data: module 42 88 b
+data: json 1,2
+data: builtin /
+data: ERR_UNSUPPORTED_RESOLVE_REQUEST TypeError Failed to resolve module specifier "./rel.mjs" from "data:text/javascript,import "./rel.mjs";": Invalid relative URL or base scheme is not hierarchical.
+data: ERR_UNSUPPORTED_RESOLVE_REQUEST TypeError Failed to resolve module specifier "dual" from "data:text/javascript,import "dual";": Invalid relative URL or base scheme is not hierarchical.
+data: ERR_UNKNOWN_MODULE_FORMAT RangeError Unknown module format: text/plain for URL data:text/plain,x
+dynamic json true default
+core true true function a/b / y.js function function function
+core names true
+core dyn true true true
+missing file: ERR_MODULE_NOT_FOUND Error Cannot find module '$DIR/lib/nope.mjs' imported from $DIR/resolve.mjs
+missing extension: ERR_MODULE_NOT_FOUND Error Cannot find module '$DIR/lib/cjsfile' imported from $DIR/resolve.mjs
+Did you mean to import "./lib/cjsfile.js"?
+directory: ERR_UNSUPPORTED_DIR_IMPORT Error Directory import '$DIR/lib' is not supported resolving ES modules imported from $DIR/resolve.mjs
+missing package: ERR_MODULE_NOT_FOUND Error Cannot find package 'no-such-pkg' imported from $DIR/resolve.mjs
+null target: ERR_PACKAGE_PATH_NOT_EXPORTED Error Package subpath './internal/x' is not defined by "exports" in $DIR/node_modules/patterns/package.json imported from $DIR/resolve.mjs
+not exported: ERR_PACKAGE_PATH_NOT_EXPORTED Error Package subpath './nope' is not defined by "exports" in $DIR/node_modules/dual/package.json imported from $DIR/resolve.mjs
+no main export: ERR_PACKAGE_PATH_NOT_EXPORTED Error No "exports" main defined in $DIR/node_modules/patterns/package.json imported from $DIR/resolve.mjs
+import not defined: ERR_PACKAGE_IMPORT_NOT_DEFINED TypeError Package import specifier "#nope" is not defined in package $DIR/package.json imported from $DIR/resolve.mjs
+import target missing: ERR_MODULE_NOT_FOUND Error Cannot find module '$DIR/lib/missing.js' imported from $DIR/resolve.mjs
+unknown extension: ERR_UNKNOWN_FILE_EXTENSION TypeError Unknown file extension ".txt" for $DIR/lib/file.txt
+unknown builtin: ERR_UNKNOWN_BUILTIN_MODULE Error No such built-in module: node:nope
+json without type: ERR_IMPORT_ATTRIBUTE_MISSING TypeError Module "file://$DIR/lib/data.json" needs an import attribute of "type: json"
+bad scheme: ERR_UNSUPPORTED_ESM_URL_SCHEME Error Only URLs with a scheme in: file and data are supported by the default ESM loader. Received protocol 'https:'
+invalid target: ERR_INVALID_PACKAGE_TARGET Error Invalid "exports" main target "../outside.js" defined in the package config $DIR/node_modules/badpkg/package.json imported from $DIR/resolve.mjs; targets must start with "./"
+invalid package name: ERR_INVALID_MODULE_SPECIFIER TypeError Invalid module "@scope" is not a valid package name imported from $DIR/resolve.mjs
+missing export: undefined SyntaxError The requested module './rel.mjs' does not provide an export named 'helper'
+missing static dependency: ERR_MODULE_NOT_FOUND Error Cannot find module '$DIR/lib/missing-dep.mjs' imported from $DIR/lib/bad-static.mjs
+ambiguous export: undefined SyntaxError The requested module './star-conflict.mjs' contains conflicting star exports for name 'rel'
+json type on js: ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE TypeError Module "file://$DIR/lib/rel.mjs" is not of type "json"
+css type: ERR_IMPORT_ATTRIBUTE_UNSUPPORTED TypeError Import attribute "type" with value "css" is not supported

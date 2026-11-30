@@ -1,0 +1,11 @@
+1000
+True
+102400 True
+True
+0
+TypeError 'str' object cannot be interpreted as an integer
+OverflowError Python int too large to convert to C int
+TypeError 'str' object cannot be interpreted as an integer
+OSError 9
+full True
+45

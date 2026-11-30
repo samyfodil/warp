@@ -1,0 +1,151 @@
+package js
+
+import (
+	"bytes"
+	"encoding/json"
+	"testing"
+)
+
+type snapshotFile struct {
+	Snapshot struct {
+		NodeCount int `json:"node_count"`
+		EdgeCount int `json:"edge_count"`
+	} `json:"snapshot"`
+	Nodes   []uint64 `json:"nodes"`
+	Edges   []uint64 `json:"edges"`
+	Strings []string `json:"strings"`
+}
+
+// A snapshot is V8's format, consistent with itself, and names what the script holds; the walk
+// leaves the collector as it found it.
+func TestHeapSnapshot(t *testing.T) {
+	for _, opts := range [][]Option{nil, {WithInterpreterOnly()}} {
+		r := newRT(t, opts...)
+		foo, err := r.RunString(`
+			class Foo { constructor(n) { this.n = n; this.label = "foo-" + n; } }
+			const counter = (() => { let hits = 0; return function counterFn() { return ++hits; }; })();
+			globalThis.keep = {
+				foos: [new Foo(1), new Foo(2)],
+				map: new Map([["k", { inMap: true }]]),
+				text: "hello-snapshot",
+				counter,
+				re: /snap+/g,
+				big: 12345678901234567890n,
+				sym: Symbol("snapsym"),
+				pi: 3.25,
+			};
+			keep.self = keep;
+			Foo`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err := r.WriteHeapSnapshot(&buf, true); err != nil {
+			t.Fatal(err)
+		}
+		var s snapshotFile
+		if err := json.Unmarshal(buf.Bytes(), &s); err != nil {
+			t.Fatalf("not JSON: %v", err)
+		}
+		if len(s.Nodes) != s.Snapshot.NodeCount*7 || len(s.Edges) != s.Snapshot.EdgeCount*3 {
+			t.Fatalf("counts: %d nodes (%d fields), %d edges (%d fields)", s.Snapshot.NodeCount, len(s.Nodes), s.Snapshot.EdgeCount, len(s.Edges))
+		}
+		sum := 0
+		for i := 0; i < len(s.Nodes); i += 7 {
+			sum += int(s.Nodes[i+4])
+		}
+		if sum != s.Snapshot.EdgeCount {
+			t.Fatalf("edge counts sum to %d, want %d", sum, s.Snapshot.EdgeCount)
+		}
+		for i := 0; i < len(s.Edges); i += 3 {
+			if to := s.Edges[i+2]; to%7 != 0 || int(to) >= len(s.Nodes) {
+				t.Fatalf("edge %d points at %d", i/3, to)
+			}
+		}
+		types := map[string]int{}
+		names := map[string]bool{}
+		typeNames := []string{"hidden", "array", "string", "object", "code", "closure", "regexp", "number", "native", "synthetic", "concatenated string", "sliced string", "symbol", "bigint", "object shape"}
+		for i := 0; i < len(s.Nodes); i += 7 {
+			name := s.Strings[s.Nodes[i+1]]
+			names[typeNames[s.Nodes[i]]+":"+name] = true
+			if name == "Foo" {
+				types[typeNames[s.Nodes[i]]]++
+			}
+		}
+		for _, want := range []string{"synthetic:(GC roots)", "string:hello-snapshot", "closure:counterFn", "closure:Foo",
+			"regexp:snap+", "bigint:bigint", "symbol:symbol", "object:Map", "object:Array", "number:3.25", "object:system / Context"} {
+			if !names[want] {
+				t.Errorf("no %s node", want)
+			}
+		}
+		if types["object"] != 2 {
+			t.Errorf("%d Foo objects, want 2", types["object"])
+		}
+		edges := map[string]bool{}
+		for i := 0; i < len(s.Edges); i += 3 {
+			if s.Edges[i] == 2 {
+				edges[s.Strings[s.Edges[i+1]]] = true
+			}
+		}
+		for _, want := range []string{"foos", "label", "self", "__proto__", "counter"} {
+			if !edges[want] {
+				t.Errorf("no property edge %q", want)
+			}
+		}
+
+		proto, err := foo.Get("prototype")
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := r.QueryObjects(proto)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) != 2 {
+			t.Errorf("QueryObjects found %d, want 2", len(found))
+		}
+		v, err := r.RunString(`
+			let junk = [];
+			for (let i = 0; i < 20000; i++) junk.push({ i, s: "x" + i });
+			junk = null;
+			for (let i = 0; i < 20000; i++) ({ i });
+			keep.foos.map(f => f.label).join() + "," + keep.counter() + keep.counter() + "," + keep.self.text`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.String(); got != "foo-1,foo-2,12,hello-snapshot" {
+			t.Errorf("after the snapshot: %q", got)
+		}
+	}
+}
+
+// OnGC hears a collection begin and end, and HeapSpaces add up to what HeapStatistics reports.
+func TestHeapStatistics(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(64<<20))
+	var starts, ends int
+	r.OnGC(func(start bool) {
+		if start {
+			starts++
+		} else {
+			ends++
+		}
+	})
+	if _, err := r.RunString(`for (let i = 0; i < 300000; i++) ({ i, s: "x" + i });`); err != nil {
+		t.Fatal(err)
+	}
+	if starts == 0 || starts != ends {
+		t.Errorf("%d collections began, %d ended", starts, ends)
+	}
+	st := r.HeapStatistics()
+	if st.HeapSizeLimit != 64<<20 || st.UsedHeapSize <= 0 || st.TotalHeapSize < st.UsedHeapSize || st.NativeContexts != 1 {
+		t.Errorf("statistics: %+v", st)
+	}
+	used, size := 0, 0
+	for _, s := range r.HeapSpaces() {
+		used += s.Used
+		size += s.Size
+	}
+	if used != st.UsedHeapSize || size != st.TotalHeapSize {
+		t.Errorf("spaces sum to used %d size %d; statistics say %d and %d", used, size, st.UsedHeapSize, st.TotalHeapSize)
+	}
+}

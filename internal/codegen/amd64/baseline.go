@@ -1,0 +1,517 @@
+//go:build amd64
+
+// Package amd64 is the amd64 baseline backend (docs/71): the hand-written templates bytecode links
+// from, the per-function return and interrupt stubs, the entry and back-edge checks, and the
+// executable page and trampoline baseline code runs through.
+package amd64
+
+import (
+	"encoding/binary"
+	"errors"
+	"runtime"
+	"sync/atomic"
+	"unsafe"
+
+	"github.com/samyfodil/warp/internal/jitcore"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// Errors of the exec helpers.
+var (
+	// ErrUnsupported is returned when a page cannot be mapped.
+	ErrUnsupported = errors.New("load: native code unsupported on this platform")
+	// ErrEmptyCode is returned when there are no bytes to map.
+	ErrEmptyCode = errors.New("load: no code to map")
+	// ErrFar is returned when the code would be placed out of its kernel jumps' reach.
+	ErrFar = errors.New("load: code out of its kernels' reach")
+)
+
+// InterruptExitFlag is the RAX code of an interrupt abort (docs/08 "Bounded execution"): a check found
+// the arena's HdrInterrupt word nonzero. Nothing resumes, so the code carries no site index; the
+// driver unwinds the whole run with an uncatchable error.
+const InterruptExitFlag = 0x20000000
+
+// YieldExitFlag tags a loop yield's RAX code: YieldExitFlag|j, j indexing the yield sites. A back
+// edge found the goroutine's g.stackguard0 set to stackPreempt; the driver gives Go a safe point and
+// re-enters at the site's resume offset.
+const YieldExitFlag = 0x10000000
+
+// ParkExitFlag tags the RAX code of a generator's or async function's park (OpYield's template):
+// ParkExitFlag, or'ed with 1 for an await. The template left the resume point on the running generator
+// and the operand in the arena's scratch words (mem.HdrScratch2 and 3); the activation is over.
+const ParkExitFlag = jitcore.ParkExitFlag
+
+// ParkExit is a park's exit code, an await's when await is set.
+func ParkExit(await bool) uint64 {
+	if await {
+		return ParkExitFlag | 1
+	}
+	return ParkExitFlag
+}
+
+// stackPreempt is the runtime's g.stackguard0 value for "preempt this goroutine" (runtime/stack.go:
+// uintptrMask & -1314), and gStackguard0 the field's offset in runtime.g, after g.stack.
+const (
+	stackPreempt = -1314
+	gStackguard0 = 16
+)
+
+// A slot is two words, its kind then its payload (mem.SlotSize).
+const (
+	slotSize   = 16
+	payloadOff = 8
+)
+
+// HandoffExit is a handoff's exit code, left in RAX: HandoffExitFlag, the instruction the bytecode
+// tier steps (bits 32-62) and the next instruction's code offset (bits 0-31), where the driver
+// re-enters when the step falls through. The code names both, so an exit reads no table of its
+// function's.
+func HandoffExit(pc uint32, next int32) uint64 {
+	return HandoffExitFlag | uint64(pc)<<32 | uint64(uint32(next))
+}
+
+const HandoffExitFlag = 1 << 63
+
+// HandoffCallFlag marks a call instruction's (OpCall's) handoff exit code, for the driver to take the
+// call its kernel leaves to Go without decoding the instruction.
+const HandoffCallFlag = 1 << 62
+
+// HandoffOwedFlag marks an owed exit's code (a Python template's, past its writes): the driver lets
+// go of what the instruction owes and goes on at the next one, stepping nothing.
+const HandoffOwedFlag = 1 << 61
+
+// HandoffReturnFlag marks a return's exit code in a frame Go entered: the driver returns the frame's
+// result to Go, stepping nothing.
+const HandoffReturnFlag = 1 << 60
+
+// A CompiledFn is a baseline function's machine code in an executable page, its yield sites' resume
+// offsets and the frame it runs in.
+type CompiledFn struct {
+	page       []byte
+	entry      *byte
+	frameSlots uint32
+	yields     []int
+	callEntry  int // CallEntry's offset in the code, 0 if none
+}
+
+// A KernelRef is the rel32 at At of linked code, a jmp to hand kernel K.
+type KernelRef struct {
+	At int32
+	K  jitcore.HandKernel
+}
+
+// KernelReach is how far a placement's rel32 reaches: SetNear's reach, less a margin.
+const KernelReach = 1<<31 - 1<<24
+
+// NewBaselineFn makes linked baseline code executable: a function that returns its value in window
+// slot 0, with the given yield sites and frame size, and its kernel jmps set where it is placed. It
+// fails with ErrFar placed past a rel32's reach of a kernel.
+func NewBaselineFn(code []byte, kernels []KernelRef, yields []int, frameSlots uint32, callEntry int) (*CompiledFn, error) {
+	page, entry, err := mapExec(code, func(at, _ uintptr) bool {
+		for _, r := range kernels {
+			d := int64(jitcore.Addr(r.K)) - int64(at+uintptr(r.At)+4)
+			if d != int64(int32(d)) {
+				return false
+			}
+			binary.LittleEndian.PutUint32(code[r.At:], uint32(int32(d)))
+		}
+		return true
+	})
+	if err != nil {
+		return nil, err
+	}
+	c := &CompiledFn{page: page, entry: entry, frameSlots: frameSlots, yields: yields, callEntry: callEntry}
+	runtime.SetFinalizer(c, (*CompiledFn).Free)
+	return c, nil
+}
+
+// YieldResume is the resume offset of yield site j.
+func (c *CompiledFn) YieldResume(j int) int { return c.yields[j] }
+
+// FrameSlots is the frame this code runs in: its window and its metadata.
+func (c *CompiledFn) FrameSlots() uint32 { return c.frameSlots }
+
+// EntryAddr is the code's absolute address, what the native function table holds.
+func (c *CompiledFn) EntryAddr() uint64 { return uint64(uintptr(unsafe.Pointer(c.entry))) }
+
+// CallEntryAddr is the absolute address of the code's call entry (CallEntry), 0 if it has none.
+func (c *CompiledFn) CallEntryAddr() uint64 {
+	if c.callEntry == 0 || c.entry == nil {
+		return 0
+	}
+	return c.EntryAddr() + uint64(c.callEntry)
+}
+
+// MappedBytes is the size of the mapped code; 0 after Free.
+func (c *CompiledFn) MappedBytes() int { return len(c.page) }
+
+// Code is the mapped code.
+func (c *CompiledFn) Code() []byte { return c.page }
+
+// Free unmaps the code. It is idempotent, and not safe to call concurrently with a RunAt of it.
+func (c *CompiledFn) Free() {
+	if c == nil || c.page == nil {
+		return
+	}
+	munmap(c.page)
+	c.page = nil
+	c.entry = nil
+}
+
+// RunAt jumps into c's code at byte offset off and runs to a ret, returning the exit code RAX holds
+// there: 0 when the function returned, a handoff's index plus one, a yield or an interrupt. The code
+// reads the window through RDI, the arena through RSI and the constant pool, at constsOff in the
+// arena, through RDX.
+func RunAt(c *CompiledFn, off int, window, arena []byte, constsOff int) uint64 {
+	return runAt(c, off, window, arena, constsOff, true)
+}
+
+// RunAtNoted is RunAt for a caller that recorded the goroutine itself (NoteGoroutine) once for the
+// entries it makes, as the native driver does for each exit it resumes.
+func RunAtNoted(c *CompiledFn, off int, window, arena []byte, constsOff int) uint64 {
+	return runAt(c, off, window, arena, constsOff, false)
+}
+
+// Enter is RunAtNoted for a driver that keeps the pointers RunAt takes from its slices: it enters
+// c's code at offset off with window, arena and consts as the code reads them, arena at least a
+// header long.
+func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) uint64 {
+	bits := callNative(&c.page[off], window, arena, consts)
+	runtime.KeepAlive(c)
+	return bits
+}
+
+func runAt(c *CompiledFn, off int, window, arena []byte, constsOff int, note bool) uint64 {
+	entry := (*byte)(unsafe.Pointer(&c.page[off]))
+	var constsPtr *uint64
+	if constsOff >= 0 && constsOff < len(arena) {
+		constsPtr = (*uint64)(unsafe.Pointer(&arena[constsOff]))
+	}
+	// Every check reads the arena header's interrupt word, so code run without an arena gets a zeroed
+	// header to read instead of address 0.
+	if len(arena) < mem.HdrGPreempt+8 {
+		arena = make([]byte, mem.HdrGPreempt+8)
+	}
+	arenaPtr := &arena[0]
+	// Record the goroutine for mem.RequestInterrupt before callNative reads the interrupt word: the
+	// interrupter stores the word first and reads this after, so one of the two sees the other.
+	if note {
+		NoteGoroutine(arena)
+	}
+	bits := callNative(entry, (*uint64)(unsafe.Pointer(&window[0])), arenaPtr, constsPtr)
+	runtime.KeepAlive(window)
+	runtime.KeepAlive(arena)
+	runtime.KeepAlive(c)
+	return bits
+}
+
+// NoteGoroutine records the running goroutine in arena's header for mem.RequestInterrupt, as every
+// entry into code does first.
+func NoteGoroutine(arena []byte) {
+	hdr := (*unsafe.Pointer)(unsafe.Pointer(&arena[mem.HdrGPreempt]))
+	if g := unsafe.Add(getg(), gStackguard0); atomic.LoadPointer(hdr) != g {
+		atomic.StorePointer(hdr, g)
+	}
+}
+
+// BaselineCheck is a baseline function's check at its entry or ahead of a back edge, and the words the
+// linker patches in it: Intr the rel32 of the jump to the interrupt stub (PatchRel32), Yield the exit
+// code YieldExitFlag|k (PatchImm32), -1 for none. The code resumes at len(Code). Count, in a check
+// that counts (BaselineEntryCounting), is where its count starts, which a JMP to len(Code) skips; 0 for
+// none.
+type BaselineCheck struct {
+	Code               []byte
+	Intr, Yield, Count int
+}
+
+// BaselineEntry is a baseline function's entry check: an interrupt exits to the interrupt stub.
+func BaselineEntry() BaselineCheck {
+	var a asm
+	var c BaselineCheck
+	a.emit(0x83, 0xBE) // cmp dword [rsi+HdrInterrupt], 0
+	a.u32(uint32(mem.HdrInterrupt))
+	a.emit(0x00)
+	c.Intr = a.jLongCond(0x85) // jne the interrupt stub
+	c.Yield = -1
+	c.Code = a.buf
+	return c
+}
+
+// BaselineBackEdge is a baseline loop's check, ahead of a back edge: when Go asks the goroutine to
+// stop (g.stackguard0 is stackPreempt, through R14), an interrupt exits to the interrupt stub and
+// anything else yields.
+func BaselineBackEdge() BaselineCheck {
+	var a asm
+	var c BaselineCheck
+	a.emit(0x49, 0x81, 0x7E, gStackguard0) // cmp qword [r14+disp8], imm32
+	a.u32(1<<32 + stackPreempt)            // sign-extended to 64 bits
+	running := a.jLongCond(0x85)           // jne past the check
+	a.emit(0x83, 0xBE)                     // cmp dword [rsi+HdrInterrupt], 0
+	a.u32(uint32(mem.HdrInterrupt))
+	a.emit(0x00)
+	c.Intr = a.jLongCond(0x85) // jne the interrupt stub
+	a.emit(0xB8)               // mov eax, YieldExitFlag|k
+	c.Yield = len(a.buf)
+	a.u32(YieldExitFlag)
+	a.emit(0xC3) // ret
+	a.patchRel32At(running, len(a.buf))
+	c.Code = a.buf
+	return c
+}
+
+// BaselineEntryCounting is BaselineEntry that also counts the call, weight down, on the function's
+// hotness counter (docs/74 §2.1): a u32 at byte counterDisp of the cell whose ref is the payload of the
+// constant-pool slot at byte constDisp. The count going below zero yields, the driver's cue to tick
+// the function.
+func BaselineEntryCounting(constDisp, counterDisp, weight uint32) BaselineCheck {
+	var a asm
+	var c BaselineCheck
+	a.emit(0x83, 0xBE) // cmp dword [rsi+HdrInterrupt], 0
+	a.u32(uint32(mem.HdrInterrupt))
+	a.emit(0x00)
+	c.Intr = a.jLongCond(0x85) // jne the interrupt stub
+	c.Count = len(a.buf)
+	a.countDown(constDisp, counterDisp, weight)
+	past := a.jLongCond(0x89) // jns past the yield
+	a.emit(0xB8)              // mov eax, YieldExitFlag|k
+	c.Yield = len(a.buf)
+	a.u32(YieldExitFlag)
+	a.emit(0xC3) // ret
+	a.patchRel32At(past, len(a.buf))
+	c.Code = a.buf
+	return c
+}
+
+// BaselineBackEdgeCounting is BaselineBackEdge that also counts the iteration on the function's
+// hotness counter (BaselineEntryCounting): Go's stop request and the count going below zero both
+// yield, past an interrupt.
+func BaselineBackEdgeCounting(constDisp, counterDisp uint32) BaselineCheck {
+	var a asm
+	var c BaselineCheck
+	a.emit(0x49, 0x81, 0x7E, gStackguard0) // cmp qword [r14+disp8], imm32
+	a.u32(1<<32 + stackPreempt)            // sign-extended to 64 bits
+	stop := a.jLongCond(0x84)              // je .slow
+	c.Count = len(a.buf)
+	a.countDown(constDisp, counterDisp, 1)
+	past := a.jLongCond(0x89) // jns past the check
+	a.patchRel32At(stop, len(a.buf))
+	a.emit(0x83, 0xBE) // .slow: cmp dword [rsi+HdrInterrupt], 0
+	a.u32(uint32(mem.HdrInterrupt))
+	a.emit(0x00)
+	c.Intr = a.jLongCond(0x85) // jne the interrupt stub
+	a.emit(0xB8)               // mov eax, YieldExitFlag|k
+	c.Yield = len(a.buf)
+	a.u32(YieldExitFlag)
+	a.emit(0xC3) // ret
+	a.patchRel32At(past, len(a.buf))
+	c.Code = a.buf
+	return c
+}
+
+// countDown takes weight, below 128, off the hotness counter of BaselineEntryCounting, through EAX,
+// leaving the flags of the result.
+func (a *asm) countDown(constDisp, counterDisp, weight uint32) {
+	a.emit(0x8B, 0x82) // mov eax, [rdx+constDisp]
+	a.u32(constDisp)
+	a.emit(0x83, 0xAC, 0x06) // sub dword [rsi+rax+counterDisp], weight
+	a.u32(counterDisp)
+	a.emit(byte(weight))
+}
+
+// BaselineStubs are a baseline function's return and interrupt stubs, for a function whose metadata
+// starts at slot metaBase; their offsets in code.
+//
+// The return stub returns the value a return left in window slot 0: to the driver (exit code 0) when
+// the frame's call record is the Go-entered sentinel's, else to the caller, popping the frame,
+// switching the window and the constant pool to the caller's and jumping to its resume, where the
+// value is in the caller's out slot (mem.OutSlot(0)).
+func BaselineStubs(metaBase uint16) (code []byte, retStub, intrStub int) {
+	var a asm
+	return a.stubs(metaBase)
+}
+
+// stubs is BaselineStubs into a, which is empty.
+func (a *asm) stubs(metaBase uint16) (code []byte, retStub, intrStub int) {
+	recDisp := uint32(metaBase) * slotSize // record word0; word1 at +8
+	retStub = a.label()
+	a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+recDisp] (record word0)
+	a.u32(recDisp)
+	a.emit(0x48, 0x89, 0xC1)       // mov rcx, rax
+	a.emit(0x48, 0xC1, 0xE9, 0x20) // shr rcx, 32              (callerFunc)
+	a.emit(0x48, 0x85, 0xC0)       // test rax, rax
+	a.emit(0x74, 0x05)             // jz .exit
+	a.emit(0x83, 0xF9, 0xFF)       // cmp ecx, -1              (the Go-entry sentinel)
+	a.emit(0x75, 0x03)             // jne .direct (over the 3-byte exit)
+	a.emit(0x31, 0xC0)             // xor eax, eax             .exit:
+	a.emit(0xC3)                   // ret
+	// .direct: rax = word0, rcx = callerFunc. Load word1 before popping.
+	a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+recDisp+8]      (word1 = callerOff|dst<<32)
+	a.u32(recDisp + 8)
+	// Pop the own frame: SP = own frame ref, which HdrCurrent's low word names.
+	a.emit(0x44, 0x8B, 0x5E, mem.HdrCurrent)            // mov r11d, [rsi+HdrCurrent]
+	a.emit(0x4C, 0x89, 0x5C, 0x26, mem.HdrStackSP)      // mov [rsi+HdrStackSP], r11
+	a.emit(0x48, 0x89, 0x44, 0x26, mem.HdrCurrent)      // mov [rsi+HdrCurrent], rax (word0 is frame|funcIdx<<32)
+	a.emit(0x41, 0x89, 0xC3)                            // mov r11d, eax             (callerFrame)
+	a.emit(0x4A, 0x8D, 0x7C, 0x1E, mem.FrameHeaderSize) // lea rdi, [rsi+r11+frameHeaderSize] (caller window)
+	// Resume the caller: entry = table[callerFunc] + callerOff, and RDX = the caller's constant pool.
+	a.emit(0x8B, 0x44, 0x26, mem.HdrFnTable)      // mov eax, [rsi+HdrFnTable]  (table body offset)
+	a.emit(0x48, 0xC1, 0xE1, mem.FnTabEntryShift) // shl rcx, FnTabEntryShift
+	a.emit(0x48, 0x01, 0xC8)                      // add rax, rcx               (rax = &table[callerFunc], arena-relative)
+	a.realmBack()                                 // a callee entered in another realm: the caller's back
+	a.emit(0x8B, 0x54, 0x06, mem.FnTabConstsOff)  // mov edx, [rsi+rax+FnTabConstsOff]
+	a.emit(0x48, 0x01, 0xF2)                      // add rdx, rsi               (arena-relative → absolute)
+	a.emit(0x48, 0x8B, 0x04, 0x06)                // mov rax, [rsi+rax]         (the caller's entry address)
+	a.emit(0x45, 0x89, 0xD2)                      // mov r10d, r10d             (callerOff, dst cleared)
+	a.emit(0x4C, 0x01, 0xD0)                      // add rax, r10
+	a.emit(0xFF, 0xE0)                            // jmp rax
+	intrStub = a.label()
+	a.emit(0xB8) // mov eax, InterruptExitFlag
+	a.u32(InterruptExitFlag)
+	a.emit(0xC3) // ret
+	return a.buf, retStub, intrStub
+}
+
+// realmBack is the return stub's switch back to the caller's realm from a callee the call kernel
+// entered in another realm (word1 in R10 has jitcore.RealmReturnBit): HandRealmBack, back to
+// what follows.
+func (a *asm) realmBack() {
+	a.emit(0x49, 0x0F, 0xBA, 0xE2, 0x3F) // bt r10, 63
+	a.emit(0x73, 21)                     // jnc .same
+	a.emit(0x4C, 0x8D, 0x1D)             // lea r11, [rip+.same]
+	a.u32(14)
+	a.emit(0x4C, 0x8B, 0x8E) // mov r9, [rsi+HdrJitCore]
+	a.u32(uint32(mem.HdrJitCore))
+	a.emit(0x41, 0xFF, 0xA1) // jmp [r9+8*HandRealmBack]
+	a.u32(uint32(8 * jitcore.HandIndex(jitcore.HandRealmBack)))
+}
+
+// PatchRel32 points the rel32 at code[at:] to code[target:].
+func PatchRel32(code []byte, at, target int) {
+	binary.LittleEndian.PutUint32(code[at:], uint32(int32(target-(at+4))))
+}
+
+// PatchImm32 sets the 32-bit field at code[at:] to x.
+func PatchImm32(code []byte, at int, x uint32) { binary.LittleEndian.PutUint32(code[at:], x) }
+
+// PatchImm64 sets the 64-bit field at code[at:] to x.
+func PatchImm64(code []byte, at int, x uint64) { binary.LittleEndian.PutUint64(code[at:], x) }
+
+// asm accumulates encoded instructions.
+type asm struct{ buf []byte }
+
+func (a *asm) emit(b ...byte) { a.buf = append(a.buf, b...) }
+
+func (a *asm) u32(v uint32) { a.buf = binary.LittleEndian.AppendUint32(a.buf, v) }
+
+func (a *asm) u64(v uint64) { a.buf = binary.LittleEndian.AppendUint64(a.buf, v) }
+
+func (a *asm) label() int { return len(a.buf) }
+
+// jLongCond emits a Jcc rel32 (0F cc) and returns its rel32's offset.
+func (a *asm) jLongCond(cc byte) int {
+	a.emit(0x0F, cc)
+	a.u32(0)
+	return len(a.buf) - 4
+}
+
+// patchRel32At points the rel32 at offset at to offset target.
+func (a *asm) patchRel32At(at, target int) {
+	binary.LittleEndian.PutUint32(a.buf[at:], uint32(int32(target-(at+4))))
+}
+
+// CallEntry is a JavaScript function's call entry, placed at offset at of its code: what the call
+// kernel (jitcore's handCall) jumps to with the callee's frame of frameSlots pushed and its
+// record's word1, this and its flat id ready, in place of writing the frame from the native table
+// entry. RAX is the frame, RCX the call's operands, R8 the call's this slot in the caller's window, R9
+// the callee's table entry, X2 this, HdrScratch3 the record's word1 and HdrScratch0 the id. The entry
+// writes the header and the parameters (undefined past the arguments), zeroes the other registers and
+// any metadata slot past the record, this and the function, writes those three, and enters the code at
+// its start. nil: more parameters than the entry copies.
+func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint32) []byte {
+	if params > 29 {
+		return nil
+	}
+	a := &b.reset().a
+	meta := uint32(numRegs) * slotSize
+	a.emit(0x89, 0x04, sibRAX)       // mov [rsi+rax], eax: the header's previous top
+	a.emit(0xC7, 0x44, sibRAX, 0x04) // mov dword [rsi+rax+4], the frame's slots
+	a.u32(frameSlots)
+	a.emit(0x4C, 0x8D, 0x54, sibRAX, mem.FrameHeaderSize) // lea r10, [rsi+rax+frameHeaderSize]
+	for i := range uint32(params) {
+		a.emit(0x42, 0x0F, 0x10, 0x84, 0x07) // movups xmm0, [rdi+r8+argument i]
+		a.u32(32 + 16*i)
+		a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+parameter i], xmm0
+		a.u32(16 * i)
+	}
+	if params > 0 {
+		// Every parameter was copied, those past the arguments from the new frame's own slots, which
+		// the stack check covers: undefined for them.
+		a.emit(0x48, 0xC1, 0xE9, 0x20)       // shr rcx, 32
+		a.emit(0x81, 0xE1, 0xFF, 0xFF, 0, 0) // and ecx, 0xFFFF: the arguments
+		a.emit(0x83, 0xF9, byte(params))     // cmp ecx, params
+		a.emit(0x73, 0)                      // jae past the undefined
+		skip := a.label()
+		a.emit(0x48, 0xC1, 0xE1, 0x04) // shl rcx, 4
+		loop := a.label()
+		a.emit(0x49, 0xC7, 0x04, 0x0A) // mov qword [r10+rcx], KindUndefined
+		a.u32(value.KindUndefined)
+		a.emit(0x49, 0xC7, 0x44, 0x0A, 0x08, 0, 0, 0, 0) // mov qword [r10+rcx+8], 0
+		a.emit(0x48, 0x83, 0xC1, 0x10)                   // add rcx, 16
+		a.emit(0x48, 0x81, 0xF9)                         // cmp rcx, 16*params
+		a.u32(16 * uint32(params))
+		a.emit(0x72, byte(int8(loop-(a.label()+2)))) // jb the loop
+		a.buf[skip-1] = byte(a.label() - skip)
+	}
+	var zero []uint32
+	for s := uint32(params); s < uint32(numRegs); s++ {
+		zero = append(zero, s)
+	}
+	for s := uint32(numRegs) + 3; s < frameSlots; s++ {
+		zero = append(zero, s)
+	}
+	if len(zero) > 0 {
+		a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0
+	}
+	if len(zero) > 16 && len(zero) == int(numRegs)-int(params) {
+		a.emit(0x4D, 0x8D, 0x9A) // lea r11, [r10+the first]
+		a.u32(16 * zero[0])
+		a.emit(0xB9) // mov ecx, the slots
+		a.u32(uint32(len(zero)))
+		loop := a.label()
+		a.emit(0x41, 0x0F, 0x11, 0x03)               // movups [r11], xmm0
+		a.emit(0x49, 0x83, 0xC3, 0x10)               // add r11, 16
+		a.emit(0xFF, 0xC9)                           // dec ecx
+		a.emit(0x75, byte(int8(loop-(a.label()+2)))) // jnz the loop
+	} else {
+		for _, s := range zero {
+			a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+slot], xmm0
+			a.u32(16 * s)
+		}
+	}
+	// The record (the caller's HdrCurrent, word1), this and the function.
+	a.emit(0x4C, 0x8B, 0x5E, mem.HdrCurrent) // mov r11, [rsi+HdrCurrent]
+	a.emit(0x4D, 0x89, 0x9A)                 // mov [r10+meta], r11
+	a.u32(meta)
+	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch3]
+	a.u32(mem.HdrScratch3)
+	a.emit(0x4D, 0x89, 0x9A) // mov [r10+meta+8], r11
+	a.u32(meta + 8)
+	a.emit(0x41, 0x0F, 0x11, 0x92) // movups [r10+meta+16], xmm2
+	a.u32(meta + 16)
+	a.emit(0x42, 0x0F, 0x10, 0x44, 0x07, 0x10) // movups xmm0, [rdi+r8+16]: the function
+	a.emit(0x41, 0x0F, 0x11, 0x82)             // movups [r10+meta+32], xmm0
+	a.u32(meta + 32)
+	// Enter: HdrCurrent the frame and the id, the window and the constant pool the callee's.
+	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch0]
+	a.u32(mem.HdrScratch0)
+	a.emit(0x49, 0xC1, 0xE3, 0x20)               // shl r11, 32
+	a.emit(0x49, 0x09, 0xC3)                     // or r11, rax
+	a.emit(0x4C, 0x89, 0x5E, mem.HdrCurrent)     // mov [rsi+HdrCurrent], r11
+	a.emit(0x4C, 0x89, 0xD7)                     // mov rdi, r10
+	a.emit(0x41, 0x8B, 0x51, mem.FnTabConstsOff) // mov edx, [r9+consts]
+	a.emit(0x48, 0x01, 0xF2)                     // add rdx, rsi
+	a.emit(0xE9)                                 // jmp the code's start
+	a.u32(uint32(int32(-(at + len(a.buf) + 4))))
+	return a.buf
+}

@@ -1,0 +1,12 @@
+300
+{'x': <class 'int'>, 'y': 'List[int]', 'z': dict[str, int]} 5 False
+{'x': <class 'int'>, 'y': <class 'float'>, 'label': 'str', 'tags': list[str]} 0.5 p False 3
+['__module__', '__annotations__', '__doc__', 'y']
+False
+1
+4
+list[int] dict[str, list[int]] tuple[int, ...] tuple[()] type[__main__.Point] <class 'list'> (<class 'int'>,) True [1, 2]
+int | None int | str __main__.Point | None list[int] | dict[str, int] (<class 'int'>, <class 'NoneType'>) True True False True
+GenericAlias UnionType True
+Box of int
+TypeError: isinstance() argument 2 cannot be a parameterized generic

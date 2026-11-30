@@ -1,0 +1,243 @@
+version -ec string "v23.11.1"
+versions -ec object
+arch -ec string "arm64"
+platform -ec string "darwin"
+release -ec object
+_rawDebug wec fn "_rawDebug"/0 proto
+moduleLoadList -ec array
+binding wec fn "binding"/1 proto
+_linkedBinding wec fn "_linkedBinding"/1 proto
+_events wec object
+_eventsCount wec number
+_maxListeners wec undefined undefined
+domain wec null
+_exiting -ec accessor "get" "set"
+exitCode -e- accessor "get" "set"
+config -ec object
+dlopen wec fn "dlopen"/0
+uptime wec fn "uptime"/0
+_getActiveRequests wec fn "_getActiveRequests"/0
+_getActiveHandles wec fn "_getActiveHandles"/0
+getActiveResourcesInfo wec fn "getActiveResourcesInfo"/0
+reallyExit wec fn "reallyExit"/0
+_kill wec fn "_kill"/0
+loadEnvFile wec fn "loadEnvFile"/0 proto
+cpuUsage wec fn "cpuUsage"/1 proto
+threadCpuUsage wec fn "threadCpuUsage"/1 proto
+resourceUsage wec fn "resourceUsage"/0 proto
+memoryUsage wec fn "memoryUsage"/0 proto
+constrainedMemory wec fn "constrainedMemory"/0
+availableMemory wec fn "availableMemory"/0
+kill wec fn "kill"/2 proto
+exit wec fn "exit"/1 proto
+execve wec fn "execve"/3 proto
+ref wec fn "ref"/1 proto
+unref wec fn "unref"/1 proto
+finalization -ec accessor "get" "set"
+hrtime wec fn "hrtime"/1 proto
+openStdin wec fn ""/0 proto
+getuid wec fn "getuid"/0
+geteuid wec fn "geteuid"/0
+getgid wec fn "getgid"/0
+getegid wec fn "getegid"/0
+getgroups wec fn "getgroups"/0
+allowedNodeEnvironmentFlags -ec accessor "get" "set"
+features -e- object
+_fatalException wec fn ""/2
+setUncaughtExceptionCaptureCallback wec fn "setUncaughtExceptionCaptureCallback"/1 proto
+hasUncaughtExceptionCaptureCallback wec fn "hasUncaughtExceptionCaptureCallback"/0 proto
+emitWarning wec fn "emitWarning"/4 proto
+nextTick wec fn "nextTick"/1 proto
+_tickCallback wec fn "runNextTicks"/0 proto
+sourceMapsEnabled -ec accessor "get" undefined
+setSourceMapsEnabled wec fn "setSourceMapsEnabled"/1 proto
+getBuiltinModule wec fn "getBuiltinModule"/1 proto
+_debugProcess wec fn "_debugProcess"/0
+_debugEnd wec fn "_debugEnd"/0
+_startProfilerIdleNotifier wec fn ""/0
+_stopProfilerIdleNotifier wec fn ""/0
+stdout -ec accessor "getStdout" undefined
+stdin -ec accessor "getStdin" undefined
+stderr -ec accessor "getStderr" undefined
+abort wec fn "abort"/0
+umask wec fn "wrappedUmask"/1 proto
+chdir wec fn "wrappedChdir"/1 proto
+cwd wec fn "wrappedCwd"/0 proto
+initgroups wec fn "initgroups"/2 proto
+setgroups wec fn "setgroups"/1 proto
+setegid wec fn ""/1 proto
+seteuid wec fn ""/1 proto
+setgid wec fn ""/1 proto
+setuid wec fn ""/1 proto
+env wec object
+title wec string
+argv wec array
+execArgv wec array
+pid -ec number
+ppid wec number
+execPath wec string
+debugPort wec number 9229
+argv0 -e- string
+_preload_modules -ec array
+mainModule wec object
+Symbol(shapeMode) wec boolean false
+Symbol(kCapture) wec boolean false
+Symbol(Symbol.toStringTag) w-- string "process"
+[ 'newListener', 'removeListener', 'warning' ] startListeningIfSignal stopListeningIfSignal
+process true
+node [ 'name', 'sourceUrl', 'headersUrl' ] true true number
+[
+  'inspector',
+  'debug',
+  'uv',
+  'ipv6',
+  'tls_alpn',
+  'tls_sni',
+  'tls_ocsp',
+  'tls',
+  'cached_builtins',
+  'require_module',
+  'typescript'
+] strip
+TypeError ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type string ('x') TypeError ERR_UNKNOWN_SIGNAL Unknown signal: SIGNOPE Error ESRCH kill ESRCH
+RangeError ERR_OUT_OF_RANGE The value of "time" is out of range. It must be 2. Received 1 TypeError ERR_INVALID_ARG_TYPE The "time" argument must be an instance of Array. Received type string ('x') 2 bigint
+RangeError ERR_INVALID_ARG_VALUE The property 'prevValue.user' is invalid. Received -1 TypeError ERR_INVALID_ARG_TYPE The "prevValue.user" property must be of type number. Received type string ('a') [ 'user', 'system' ] [
+  'userCPUTime',
+  'systemCPUTime',
+  'maxRSS',
+  'sharedMemorySize',
+  'unsharedDataSize',
+  'unsharedStackSize',
+  'minorPageFault',
+  'majorPageFault',
+  'swappedOut',
+  'fsRead',
+  'fsWrite',
+  'ipcSent',
+  'ipcReceived',
+  'signalsCount',
+  'voluntaryContextSwitches',
+  'involuntaryContextSwitches'
+]
+TypeError ERR_INVALID_ARG_TYPE The "code" argument must be of type number. Received type string ('x') RangeError ERR_OUT_OF_RANGE The value of "code" is out of range. It must be an integer. Received 1.5 7 undefined
+TypeError ERR_INVALID_ARG_VALUE The argument 'mask' must be a 32-bit unsigned integer or an octal string. Received '9' RangeError ERR_OUT_OF_RANGE The value of "mask" is out of range. It must be >= 0 && <= 4294967295. Received -1 number true
+true true true true false false true true true false true
+{
+  value: NodeEnvironmentFlagsSet(0) [Set] {
+    '--node-memory-debug',
+    '--trace-promises',
+    '--no-trace-promises',
+    '--inspect-publish-uid',
+    '--tls-keylog',
+    '--experimental-quic',
+    '--max-old-space-size',
+    '--global-search-paths',
+    '--no-global-search-paths',
+    '--perf-basic-prof',
+    '--heap-prof-interval',
+    '--experimental-specifier-resolution',
+    '--watch',
+    '--no-watch',
+    '--verify-base-objects',
+    '--no-verify-base-objects',
+    '--interpreted-frames-native-stack',
+    '--test-name-pattern',
+    '--inspect-brk',
+    '--no-inspect-brk',
+    '--trace-require-module',
+    '--perf-prof-unwinding-info',
+    '--preserve-symlinks-main',
+    '--no-preserve-symlinks-main',
+    '--expose-gc',
+    '--tls-min-v1.3',
+    '--no-tls-min-v1.3',
+    '--trace-tls',
+    '--no-trace-tls',
+    '--experimental-shadow-realm',
+    '--no-experimental-shadow-realm',
+    '--frozen-intrinsics',
+    '--no-frozen-intrinsics',
+    '--disable-proto',
+    '--trace-env',
+    '--no-trace-env',
+    '--track-heap-objects',
+    '--no-track-heap-objects',
+    '--experimental-detect-module',
+    '--no-experimental-detect-module',
+    '--max-semi-space-size',
+    '--experimental-json-modules',
+    '--trace-sync-io',
+    '--no-trace-sync-io',
+    '--max-http-header-size',
+    '--trace-env-js-stack',
+    '--no-trace-env-js-stack',
+    '--use-system-ca',
+    '--no-use-system-ca',
+    '--stack-trace-limit',
+    '--report-signal',
+    '--experimental-modules',
+    '--experimental-async-context-frame',
+    '--no-experimental-async-context-frame',
+    '--dns-result-order',
+    '--experimental-sqlite',
+    '--no-experimental-sqlite',
+    '--jitless',
+    '--perf-prof',
+    '--test-shard',
+    '--disable-wasm-trap-handler',
+    '--no-disable-wasm-trap-handler',
+    '--heapsnapshot-near-heap-limit',
+    '--experimental-top-level-await',
+    '--tls-cipher-list',
+    '--report-uncaught-exception',
+    '--no-report-uncaught-exception',
+    '--tls-max-v1.2',
+    '--no-tls-max-v1.2',
+    '--trace-warnings',
+    '--no-trace-warnings',
+    '--report-exclude-env',
+    '--no-report-exclude-env',
+    '--heap-prof-name',
+    '--heap-prof',
+    '--no-heap-prof',
+    '--tls-min-v1.0',
+    '--no-tls-min-v1.0',
+    '--redirect-warnings',
+    '--tls-min-v1.2',
+    '--no-tls-min-v1.2',
+    '--report-exclude-network',
+    '--no-report-exclude-network',
+    '--tls-max-v1.3',
+    '--no-tls-max-v1.3',
+    '--disallow-code-generation-from-strings',
+    '--enable-etw-stack-walking',
+    '--unhandled-rejections',
+    '--trace-env-native-stack',
+    '--no-trace-env-native-stack',
+    '--inspect-wait',
+    '--no-inspect-wait',
+    '--trace-exit',
+    '--no-trace-exit',
+    '--throw-deprecation',
+    '--no-throw-deprecation',
+    '--report-on-signal',
+    '--no-report-on-signal',
+    '--test-coverage-exclude',
+    '--abort-on-uncaught-exception',
+    ... 164 more items,
+    [Symbol(internal properties)]: { array: [Array], set: [Set] }
+  },
+  writable: true,
+  enumerable: true,
+  configurable: true
+}
+function true undefined undefined TypeError ERR_INVALID_ARG_TYPE The "id" argument must be of type string. Received type number (1)
+TypeError ERR_INVALID_ARG_TYPE The "fn" argument must be of type function or null. Received type number (1) false
+Error ERR_UNCAUGHT_EXCEPTION_CAPTURE_ALREADY_SET `process.setupUncaughtExceptionCapture()` was called while a capture callback was already active true
+false false TypeError ERR_INVALID_ARG_TYPE The "enabled" argument must be of type boolean. Received type string ('yes')
+9229 RangeError ERR_OUT_OF_RANGE process.debugPort must be 0 or in range 1024 to 65535 1234 0
+42 number true
+["multi\nline","2","three"] true Error ENOENT ENOENT: no such file or directory, open '$TMP/none.env'
+TypeError undefined Cannot convert undefined or null to object TypeError ERR_MISSING_ARGS process.dlopen needs at least 2 arguments number number
+[ 'register', 'registerBeforeExit', 'unregister' ] [] 0 0
+TypeError ERR_INVALID_ARG_TYPE The "id" argument must be one of type number or string. Received an instance of Object TypeError ERR_INVALID_ARG_TYPE The "groups" argument must be an instance of Array. Received type string ('x') number true

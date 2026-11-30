@@ -1,0 +1,14 @@
+sameCode 4501500 1001 2 -5
+alternate 1501500
+bound 14 106 9
+builtins 2 1 255 AB 2 true 7 false Symbol(d)
+class TypeError
+generator 1,2
+arrow 1,2,object
+arity 2 ; 499 ; 499|1| ; 2 ; 500 ; 499+1
+arity2 undefined 1|| 1|2|3 10 10 1 0 1+2+3
+this global,undef,obj/object,object/object,object,number,global,obj
+fused hi p0,hello p0,getter p1,getter p2,TypeError,str 3,number,TypeError
+rebind 1100 10
+new {"x":1} {"y":2} {"z":3} {"x":8,"d":true} 0 3 1 false TypeError TypeError
+async 3

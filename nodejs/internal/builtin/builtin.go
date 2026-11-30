@@ -1,0 +1,694 @@
+// Package builtin runs the core modules that are Node's own lib/*.js under node's own builtin
+// loader: lib/internal/bootstrap/realm.js, whose BuiltinModule runs each file once per Runtime,
+// wrapped as
+//
+//	(function (exports, require, module, process, internalBinding, primordials) { ... })
+//
+// The builtin ids are the files registered here (node's "internal/..." modules and the public
+// modules ported this way) and the core modules written in Go (buffer, events, fs, path, util,
+// ...), which BuiltinModule loads through require. internalBinding(name) is a Go binding
+// registered with RegisterBinding: node's C++ bindings, written in Go.
+//
+// primordials is node's own lib/internal/per_context/primordials.js, run once per Runtime; the
+// sources are node v23.11.1's, unchanged where they can be and annotated where they are not.
+//
+// A package that ports a node module registers its sources (RegisterFS) and its bindings from its
+// init, and registers the public module with require.RegisterCoreModule through CoreModule.
+package builtin
+
+import (
+	"embed"
+	stderrors "errors"
+	"io/fs"
+	"path"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+//go:embed lib
+var libFS embed.FS
+
+var (
+	mu        sync.RWMutex
+	sources   = map[string]string{}
+	bindings  = map[string]func(*js.Runtime) (js.Value, error){}
+	extenders = map[string][]func(*js.Runtime, js.Value) error{}
+	internals = map[string]func(*js.Runtime, js.Value) error{}
+	regErr    error // what RegisterFS could not read: an init cannot return it, so the first Runtime does
+)
+
+func init() {
+	RegisterFS(libFS, "lib")
+	CoreModule("timers", "timers")
+	CoreModule("timers/promises", "timers/promises")
+	CoreModule("async_hooks", "async_hooks")
+	CoreModule("perf_hooks", "perf_hooks")
+	require.RegisterCoreModule("diagnostics_channel", requireDiagnosticsChannel)
+	require.RegisterCoreModule("constants", requireConstants)
+	CoreModule("assert", "assert")
+	CoreModule("assert/strict", "assert/strict")
+	CoreModule("tty", "tty")
+}
+
+// Register adds the source of the module id (node's name for it: "stream",
+// "internal/streams/readable").
+func Register(id, src string) {
+	mu.Lock()
+	defer mu.Unlock()
+	sources[id] = src
+}
+
+// RegisterFS registers every .js file under root in fsys, named by its path below root without
+// the extension, as node names lib/<id>.js. A failure to read fsys is reported by the first
+// Runtime that loads a builtin module.
+func RegisterFS(fsys fs.FS, root string) {
+	err := fs.WalkDir(fsys, root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path.Ext(p) != ".js" {
+			return err
+		}
+		b, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return err
+		}
+		Register(strings.TrimSuffix(strings.TrimPrefix(p, root+"/"), ".js"), string(b))
+		return nil
+	})
+	if err != nil {
+		mu.Lock()
+		regErr = stderrors.Join(regErr, err)
+		mu.Unlock()
+	}
+}
+
+// RegisterInternal registers the internal module id ("internal/querystring") as written in Go:
+// node's lib files require it, user code cannot. load fills the module object's exports, once per
+// Runtime.
+func RegisterInternal(id string, load func(r *js.Runtime, module js.Value) error) {
+	mu.Lock()
+	defer mu.Unlock()
+	internals[id] = load
+}
+
+// RegisterBinding makes fn the internalBinding(name) of every Runtime; it runs once per Runtime,
+// on the first internalBinding(name).
+func RegisterBinding(name string, fn func(*js.Runtime) (js.Value, error)) {
+	mu.Lock()
+	defer mu.Unlock()
+	bindings[name] = fn
+}
+
+// ExtendBinding makes fn add to internalBinding(name) of every Runtime, after the function
+// RegisterBinding gave makes it: a binding whose members two packages own (node's crypto binding:
+// the crypto module's and TLS's).
+func ExtendBinding(name string, fn func(r *js.Runtime, binding js.Value) error) {
+	mu.Lock()
+	defer mu.Unlock()
+	extenders[name] = append(extenders[name], fn)
+}
+
+// CoreModule registers the public module name, whose exports are those of the builtin module id.
+func CoreModule(name, id string) {
+	require.RegisterCoreModule(name, func(r *js.Runtime, module js.Value) error {
+		exports, err := Require(r, id)
+		if err != nil {
+			return err
+		}
+		return module.Set("exports", exports)
+	})
+}
+
+type stateKey struct{}
+
+type state struct {
+	bindings    map[string]js.Value
+	private     map[string]js.Value // node's private symbols, by name
+	primordials js.Value
+	require     js.Value // realm.js's requireBuiltin
+	binding     js.Value // realm.js's internalBinding
+	realm       js.Value // realm.js, compiled, until it has run
+	getLinked   js.Value
+	getInternal js.Value
+}
+
+// get is r's builtin loader, made on first use: node's primordials, then node's
+// internal/bootstrap/realm.js, which hands back its BuiltinModule loader through the builtins
+// binding's setInternalLoaders.
+func get(r *js.Runtime) (_ *state, err error) {
+	if s, ok := r.Data(stateKey{}).(*state); ok {
+		return s, nil
+	}
+	mu.RLock()
+	err = regErr
+	mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	s := &state{bindings: map[string]js.Value{}}
+	r.SetData(stateKey{}, s)
+	defer func() {
+		if err != nil {
+			r.SetData(stateKey{}, nil) // a half-built state must not answer the next call
+		}
+	}()
+	prim, err := r.NewObject()
+	if err != nil {
+		return nil, err
+	}
+	install, err := r.CompileFunction(js.Value{}, source("internal/per_context/primordials"), js.ScriptOrigin{Name: "node:internal/per_context/primordials"},
+		[]string{"exports", "primordials"}, nil)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = r.Call(install, js.Value{}, js.Value{}, prim); err != nil {
+		return nil, err
+	}
+	s.primordials = prim
+	getInternal, err := r.NewFunction("getInternalBinding", func(call js.FunctionCall) (js.Value, error) {
+		return internalBinding(r, s, call.Argument(0).String())
+	})
+	if err != nil {
+		return nil, err
+	}
+	getLinked, err := r.NewFunction("getLinkedBinding", func(call js.FunctionCall) (js.Value, error) {
+		return js.Value{}, errors.Throw(r.NewError("Error", "No such binding: "+call.Argument(0).String()))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if s.realm, err = r.CompileFunction(js.Value{}, source("internal/bootstrap/realm"), js.ScriptOrigin{Name: "node:internal/bootstrap/realm"},
+		[]string{"process", "getLinkedBinding", "getInternalBinding", "primordials"}, nil); err != nil {
+		return nil, err
+	}
+	s.getLinked, s.getInternal = getLinked, getInternal
+	// Making the process object runs realm.js on it (BootstrapRealm), where node's CreateProcessObject
+	// is followed by it; a process object made already gets it now.
+	proc, err := processObject(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.runRealm(r, proc); err != nil {
+		return nil, err
+	}
+	if !s.require.IsFunction() {
+		return nil, stderrors.New("internal/bootstrap/realm did not set the internal loaders")
+	}
+	return s, nil
+}
+
+// runRealm runs realm.js over proc, once.
+func (s *state) runRealm(r *js.Runtime, proc js.Value) error {
+	realm := s.realm
+	if !realm.IsFunction() {
+		return nil
+	}
+	s.realm = js.Value{}
+	_, err := r.Call(realm, js.Value{}, proc, s.getLinked, s.getInternal, s.primordials)
+	return err
+}
+
+// BootstrapRealm runs node's internal/bootstrap/realm.js over the process object being made, which
+// gives it moduleLoadList, binding and _linkedBinding after what node's CreateProcessObject made.
+// The process module calls it; it does nothing once realm.js has run.
+func BootstrapRealm(r *js.Runtime, proc js.Value) error {
+	if s, ok := r.Data(stateKey{}).(*state); ok {
+		return s.runRealm(r, proc)
+	}
+	_, err := get(r)
+	return err
+}
+
+// processObject is the process object the builtin modules get: the global one, or the process
+// module's when the Runtime has no global process.
+func processObject(r *js.Runtime) (js.Value, error) {
+	proc, err := r.Get("process")
+	if err != nil || !proc.IsUndefined() {
+		return proc, err
+	}
+	return require.Require(r, "process")
+}
+
+// internalBinding is binding name, made once, under Unscoped: the state keeps it.
+func internalBinding(r *js.Runtime, s *state, name string) (js.Value, error) {
+	if v, ok := s.bindings[name]; ok {
+		return v, nil
+	}
+	mu.RLock()
+	fn, ok := bindings[name]
+	ext := extenders[name]
+	mu.RUnlock()
+	if !ok {
+		return js.Value{}, errors.Throw(r.NewError("Error", "No such binding: "+name))
+	}
+	var v js.Value
+	err := r.Unscoped(func() (err error) {
+		if v, err = fn(r); err != nil {
+			return err
+		}
+		s.bindings[name] = v
+		for _, e := range ext {
+			if err := e(r, v); err != nil {
+				delete(s.bindings, name)
+				return err
+			}
+		}
+		return nil
+	})
+	return v, err
+}
+
+func source(id string) string {
+	mu.RLock()
+	defer mu.RUnlock()
+	return sources[id]
+}
+
+// builtinIDs are the ids of the builtin modules: node's lib files registered here, and the core
+// modules written in Go.
+func builtinIDs() []string {
+	mu.RLock()
+	ids := make([]string, 0, len(sources))
+	for id := range sources {
+		ids = append(ids, id)
+	}
+	for id := range internals {
+		ids = append(ids, id)
+	}
+	for _, name := range require.CoreModuleNames() {
+		if _, ok := sources[name]; !ok && !strings.HasPrefix(name, "node:") {
+			ids = append(ids, name)
+		}
+	}
+	mu.RUnlock()
+	sort.Strings(ids)
+	return ids
+}
+
+// builtinParams are a builtin module's parameters.
+var builtinParams = []string{"exports", "require", "module", "process", "internalBinding", "primordials"}
+
+// compileFunction is BuiltinLoader::LookupAndCompile: the function that runs builtin module id,
+// taking (exports, require, module, process, internalBinding, primordials). A core module written
+// in Go is the one require gives, so it has one instance whichever loader asks.
+func compileFunction(r *js.Runtime, id string) (js.Value, error) {
+	mu.RLock()
+	src, ok := sources[id]
+	mu.RUnlock()
+	if ok {
+		return r.CompileFunction(js.Value{}, src, js.ScriptOrigin{Name: "node:" + id}, builtinParams, nil)
+	}
+	mu.RLock()
+	load, internal := internals[id]
+	mu.RUnlock()
+	if internal {
+		return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
+			return js.Value{}, load(r, call.Argument(2))
+		})
+	}
+	if !require.IsCoreModule(id) {
+		return js.Value{}, errors.Throw(errors.NewError(r, js.Value{}, "ERR_UNKNOWN_BUILTIN_MODULE", "No such built-in module: %s", id))
+	}
+	return r.NewFunction(id, func(call js.FunctionCall) (js.Value, error) {
+		exports, err := require.Require(r, id)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, call.Argument(2).Set("exports", exports)
+	})
+}
+
+// PrivateSymbol is r's node private symbol name (src/env_properties.h's
+// PER_ISOLATE_PRIVATE_SYMBOL_PROPERTIES), the same one for every binding that reads it.
+func PrivateSymbol(r *js.Runtime, name string) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if v, ok := s.private[name]; ok {
+		return v, nil
+	}
+	desc, ok := privateSymbols[name]
+	if !ok {
+		return js.Value{}, stderrors.New("no private symbol " + name)
+	}
+	sym, err := r.NewPrivateSymbol(desc)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if s.private == nil {
+		s.private = map[string]js.Value{}
+	}
+	sym = sym.Keep() // a scoped caller's local otherwise
+	s.private[name] = sym
+	return sym, nil
+}
+
+// privateSymbols is node's PER_ISOLATE_PRIVATE_SYMBOL_PROPERTIES: name → description.
+var privateSymbols = map[string]string{
+	"arrow_message_private_symbol":           "node:arrowMessage",
+	"contextify_context_private_symbol":      "node:contextify:context",
+	"decorated_private_symbol":               "node:decorated",
+	"transfer_mode_private_symbol":           "node:transfer_mode",
+	"host_defined_option_symbol":             "node:host_defined_option_symbol",
+	"js_transferable_wrapper_private_symbol": "node:js_transferable_wrapper",
+	"entry_point_module_private_symbol":      "node:entry_point_module",
+	"entry_point_promise_private_symbol":     "node:entry_point_promise",
+	"module_source_private_symbol":           "node:module_source",
+	"module_export_names_private_symbol":     "node:module_export_names",
+	"module_circular_visited_private_symbol": "node:module_circular_visited",
+	"module_export_private_symbol":           "node:module_export",
+	"module_parent_private_symbol":           "node:module_parent",
+	"napi_type_tag":                          "node:napi:type_tag",
+	"napi_wrapper":                           "node:napi:wrapper",
+	"untransferable_object_private_symbol":   "node:untransferableObject",
+	"exit_info_private_symbol":               "node:exit_info_private_symbol",
+	"promise_trace_id":                       "node:promise_trace_id",
+	"source_map_data_private_symbol":         "node:source_map_data_private_symbol",
+}
+
+// RunMainModule runs node's internal/main/run_main_module.js, which runs process.argv[1] as the
+// main module through node's own loaders, as node does for `node file`. Like node's other
+// internal/main scripts it takes (process, require, internalBinding, primordials).
+func RunMainModule(r *js.Runtime) error {
+	s, err := get(r)
+	if err != nil {
+		return err
+	}
+	fn, err := r.CompileFunction(js.Value{}, source("internal/main/run_main_module"), js.ScriptOrigin{Name: "node:internal/main/run_main_module"},
+		[]string{"process", "require", "internalBinding", "primordials"}, nil)
+	if err != nil {
+		return err
+	}
+	proc, err := processObject(r)
+	if err != nil {
+		return err
+	}
+	_, err = r.Call(fn, js.Value{}, proc, s.require, s.binding, s.primordials)
+	return err
+}
+
+// Binding is internalBinding(name) for r, made on first use.
+func Binding(r *js.Runtime, name string) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return internalBinding(r, s, name)
+}
+
+// Primordials is r's primordials object, for a binding written in JS.
+func Primordials(r *js.Runtime) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.primordials, nil
+}
+
+// Require returns the exports of the builtin module id, loading it on first use: node's
+// requireBuiltin. It returns what the module threw, as require.Require does.
+func Require(r *js.Runtime, id string) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	n, err := r.ToValue(strings.TrimPrefix(id, "node:"))
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.Call(s.require, js.Value{}, n)
+}
+
+func init() {
+	require.SourceMapsEnabled = func(r *js.Runtime) bool { return ErrorHooksOf(r).SourceMapsEnabled }
+	buffer.Builtin.PrivateSymbol = PrivateSymbol
+	buffer.Builtin.Require = Require
+	buffer.Builtin.OptionValue = OptionValue
+	buffer.Builtin.IsInsideNodeModules = IsInsideNodeModules
+	// internalBinding('errors'): what lib/internal/errors.js needs from Go. newError builds an
+	// error the way every coded error of this port is built (errors.NewError: the code, the
+	// "Name [CODE]: message" toString and stack header).
+	RegisterBinding("errors", func(r *js.Runtime) (js.Value, error) {
+		o, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "newError", func(call js.FunctionCall) (js.Value, error) {
+			return errors.NewError(r, call.Argument(0), call.Argument(1).String(), "%s", call.Argument(2).String())
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "fixStack", func(call js.FunctionCall) (js.Value, error) {
+			return js.Value{}, errors.FixStack(r, call.Argument(0))
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "triggerUncaughtException", func(call js.FunctionCall) (js.Value, error) {
+			if TriggerUncaught == nil {
+				return js.Value{}, r.Throw(call.Argument(0))
+			}
+			return js.Value{}, TriggerUncaught(r, call.Argument(0), call.Argument(1).ToBoolean())
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		// The callbacks node's lib registers for V8's error hooks, kept for the Runtime's error
+		// reporting (ErrorHooks).
+		h := ErrorHooksOf(r)
+		hooks := map[string]*js.Value{
+			"setPrepareStackTraceCallback":    &h.PrepareStackTrace,
+			"setGetSourceMapErrorSource":      &h.SourceMapErrorSource,
+			"setMaybeCacheGeneratedSourceMap": &h.MaybeCacheGeneratedSourceMap,
+		}
+		for name, slot := range hooks {
+			slot, name := slot, name
+			if err := goutil.SetFunc(r, o, name, func(call js.FunctionCall) (js.Value, error) {
+				*slot = call.Argument(0)
+				if name == "setPrepareStackTraceCallback" {
+					r.SetPrepareStackTrace(call.Argument(0))
+				}
+				return js.Value{}, nil
+			}); err != nil {
+				return js.Value{}, err
+			}
+		}
+		err = goutil.SetFunc(r, o, "setEnhanceStackForFatalException", func(call js.FunctionCall) (js.Value, error) {
+			h.EnhanceBeforeInspector, h.EnhanceAfterInspector = call.Argument(0), call.Argument(1)
+			return js.Value{}, nil
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "setSourceMapsEnabled", func(call js.FunctionCall) (js.Value, error) {
+			h.SourceMapsEnabled = call.Argument(0).ToBoolean()
+			return js.Value{}, nil
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "noSideEffectsToString", func(call js.FunctionCall) (js.Value, error) {
+			return r.ToValue(r.NoSideEffectsToString(call.Argument(0)))
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		codes, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, c := range exitCodes {
+			if err := codes.Set("k"+c.name, c.code); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return o, o.Set("exitCodes", codes)
+	})
+
+	// internalBinding('mksnapshot'): warp builds no startup snapshot, so isBuildingSnapshotBuffer[0]
+	// is always 0 and the callbacks, which only a snapshot build runs, are kept and never called.
+	RegisterBinding("mksnapshot", func(r *js.Runtime) (js.Value, error) {
+		o, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		s, err := get(r)
+		if err != nil {
+			return js.Value{}, err
+		}
+		ctor, err := s.primordials.Get("Uint8Array")
+		if err != nil {
+			return js.Value{}, err
+		}
+		one, err := r.ToValue(1)
+		if err != nil {
+			return js.Value{}, err
+		}
+		building, err := r.New(ctor, one)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := o.Set("isBuildingSnapshotBuffer", building); err != nil {
+			return js.Value{}, err
+		}
+		if err := o.Set("anonymousMainPath", "__node_anonymous_main"); err != nil {
+			return js.Value{}, err
+		}
+		for _, name := range []string{"setSerializeCallback", "setDeserializeCallback", "setDeserializeMainFunction"} {
+			name := name
+			if err := goutil.SetFunc(r, o, name, func(call js.FunctionCall) (js.Value, error) {
+				return js.Value{}, o.Set("_"+name, call.Argument(0))
+			}); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return o, nil
+	})
+
+	// internalBinding('trace_events'): no trace category is ever enabled (warp has no tracing
+	// agent yet), so each category's enabled byte is 0, there are no enabled categories, and trace
+	// is never reached by node's lib, which checks the byte first.
+	RegisterBinding("trace_events", func(r *js.Runtime) (js.Value, error) {
+		o, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		s, err := get(r)
+		if err != nil {
+			return js.Value{}, err
+		}
+		u8, err := s.primordials.Get("Uint8Array")
+		if err != nil {
+			return js.Value{}, err
+		}
+		one, err := r.ToValue(1)
+		if err != nil {
+			return js.Value{}, err
+		}
+		fns := map[string]js.Func{
+			"getCategoryEnabledBuffer": func(js.FunctionCall) (js.Value, error) { return r.New(u8, one) },
+			"getEnabledCategories":     func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
+			"isTraceCategoryEnabled":   func(js.FunctionCall) (js.Value, error) { return r.ToValue(false) },
+			"trace":                    func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil },
+			"setTraceCategoryStateUpdateHandler": func(call js.FunctionCall) (js.Value, error) {
+				return js.Value{}, o.Set("_stateUpdateHandler", call.Argument(0))
+			},
+		}
+		for name, f := range fns {
+			if err := goutil.SetFunc(r, o, name, f); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return o, nil
+	})
+
+	// internalBinding('permission'): node's permission model, which warp runs as node does without
+	// --permission: every access is granted.
+	RegisterBinding("permission", func(r *js.Runtime) (js.Value, error) {
+		o, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		err = goutil.SetFunc(r, o, "has", func(js.FunctionCall) (js.Value, error) { return r.ToValue(true) })
+		return o, err
+	})
+
+	// internalBinding('symbols'): node's per-isolate symbols (src/env_properties.h), one set per
+	// Runtime.
+	RegisterBinding("symbols", func(r *js.Runtime) (js.Value, error) {
+		o, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, s := range isolateSymbols {
+			sym, err := r.NewSymbol(s.desc)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := o.Set(s.desc, sym); err != nil { // node keys them by description
+				return js.Value{}, err
+			}
+		}
+		return o, nil
+	})
+}
+
+// ErrorHooks are the callbacks node's lib gives the errors binding for V8's error hooks.
+type ErrorHooks struct {
+	PrepareStackTrace                             js.Value
+	SourceMapErrorSource                          js.Value
+	MaybeCacheGeneratedSourceMap                  js.Value
+	EnhanceBeforeInspector, EnhanceAfterInspector js.Value
+	SourceMapsEnabled                             bool
+}
+
+type errorHooksKey struct{}
+
+// ErrorHooksOf is r's ErrorHooks.
+func ErrorHooksOf(r *js.Runtime) *ErrorHooks {
+	if h, ok := r.Data(errorHooksKey{}).(*ErrorHooks); ok {
+		return h
+	}
+	h := &ErrorHooks{SourceMapsEnabled: OptionValue("--enable-source-maps") == true}
+	r.SetData(errorHooksKey{}, h)
+	return h
+}
+
+// TriggerUncaught is node's triggerUncaughtException for the errors binding: the event loop's, set
+// by the eventloop package, which this one cannot import.
+var TriggerUncaught func(r *js.Runtime, err js.Value, fromPromise bool) error
+
+// exitCodes is node's EXIT_CODE_LIST (src/node_exit_code.h).
+var exitCodes = []struct {
+	name string
+	code int
+}{
+	{"NoFailure", 0}, {"GenericUserError", 1}, {"InternalJSParseError", 3},
+	{"InternalJSEvaluationFailure", 4}, {"V8FatalError", 5}, {"InvalidFatalExceptionMonkeyPatching", 6},
+	{"ExceptionInFatalExceptionHandler", 7}, {"InvalidCommandLineArgument", 9}, {"BootstrapFailure", 10},
+	{"InvalidCommandLineArgument2", 12}, {"UnsettledTopLevelAwait", 13}, {"StartupSnapshotFailure", 14},
+	{"Abort", 134},
+}
+
+// isolateSymbols is node's PER_ISOLATE_SYMBOL_PROPERTIES (src/env_properties.h).
+var isolateSymbols = []struct{ name, desc string }{
+	{"fs_use_promises_symbol", "fs_use_promises_symbol"},
+	{"async_id_symbol", "async_id_symbol"},
+	{"constructor_key_symbol", "constructor_key_symbol"},
+	{"handle_onclose_symbol", "handle_onclose"},
+	{"no_message_symbol", "no_message_symbol"},
+	{"messaging_deserialize_symbol", "messaging_deserialize_symbol"},
+	{"imported_cjs_symbol", "imported_cjs_symbol"},
+	{"messaging_transfer_symbol", "messaging_transfer_symbol"},
+	{"messaging_clone_symbol", "messaging_clone_symbol"},
+	{"messaging_transfer_list_symbol", "messaging_transfer_list_symbol"},
+	{"oninit_symbol", "oninit"},
+	{"owner_symbol", "owner_symbol"},
+	{"onpskexchange_symbol", "onpskexchange"},
+	{"resource_symbol", "resource_symbol"},
+	{"trigger_async_id_symbol", "trigger_async_id_symbol"},
+	{"source_text_module_default_hdo", "source_text_module_default_hdo"},
+	{"vm_context_no_contextify", "vm_context_no_contextify"},
+	{"vm_dynamic_import_default_internal", "vm_dynamic_import_default_internal"},
+	{"vm_dynamic_import_main_context_default", "vm_dynamic_import_main_context_default"},
+	{"vm_dynamic_import_missing_flag", "vm_dynamic_import_missing_flag"},
+	{"vm_dynamic_import_no_callback", "vm_dynamic_import_no_callback"},
+}
+
+type envObjectKey struct{}
+
+// SetEnvObject records process.env, the instance of node's env proxy template.
+func SetEnvObject(r *js.Runtime, env js.Value) { r.SetData(envObjectKey{}, env) }
+
+// IsEnvObject is env_proxy_ctor_template()->HasInstance(v): v is process.env.
+func IsEnvObject(r *js.Runtime, v js.Value) bool {
+	env, ok := r.Data(envObjectKey{}).(js.Value)
+	return ok && env.SameAs(v)
+}

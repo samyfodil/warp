@@ -1,0 +1,17 @@
+false function [object ReadableStream]
+a,b,p1,p2
+{"value":1,"done":false} {"value":1,"done":false} {"value":2,"done":false} {"done":true}
+x,y,closed
+QRS
+false [ 1, 2, 3 ] 3
+ok release
+read TypeError ERR_INVALID_STATE Invalid state: Releasing reader
+closed TypeError ERR_INVALID_STATE Invalid state: Reader released
+TypeError ERR_INVALID_STATE Invalid state: ReadableStream is locked
+1 [object ReadableStreamDefaultController]
+2
+1
+5
+rejected boom
+true
+cancel,constructor,getReader,locked,pipeThrough,pipeTo,tee,values

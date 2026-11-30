@@ -1,0 +1,23 @@
+'héllo' () 0 14 2
+'héllo' (1,) 14 14 1
+'ö' () 7 7 1
+'\udc80' () 12 12 1
+'' () 0 19 20
+'' (5, 3) -1 -1 0
+'x' () -1 -1 0
+'o' (5, 9) -1 -1 0
+'héllo' (-6,) 14 14 1
+'lo' (0, 4) -1 -1 0
+'héllo wörld \udc80 héllo' () 0 0 1
+'héllo wörld \udc80 hélloa' () -1 -1 0
+substring not found
+-1 0 500000 500000 1
+45
+['b\udcc3\udca1z\udce2\udc80\udca8q'] ['a', 'b', 'c', 'd', 'e', 'f'] ['a\x85', 'b\r\n']
+['x\udcff\n', 'y']
+UnicodeEncodeError
+UnicodeEncodeError
+UnicodeEncodeError
+UnicodeEncodeError
+UnicodeEncodeError
+UnicodeEncodeError

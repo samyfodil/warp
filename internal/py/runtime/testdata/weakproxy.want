@@ -1,0 +1,22 @@
+True <class 'weakref.CallableProxyType'> (<class 'weakref.CallableProxyType'>, <class 'object'>) True <class '__main__.C'>
+3 ((1,), {'x': 2}) 2 40 ('add', 1) ('radd', 1) lt [1, 2] True False neg 8
+9
+False
+TE TypeError
+True False 3
+2
+type 'weakref.ProxyType' is not an acceptable base type
+type 'bool' is not an acceptable base type
+cannot create weak reference to 'weakref.CallableProxyType' object
+cannot create weak reference to 'int' object
+ProxyType False True
+True True
+[True]
+RE weakly-referenced object no longer exists
+RE weakly-referenced object no longer exists
+True
+weakref ProxyType CallableProxyType
+end []
+TypeError Weakref proxy referenced a non-iterator 'N' object
+[0, 1, 2, 3] True True
+45

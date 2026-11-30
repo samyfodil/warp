@@ -1,0 +1,19 @@
+fresh 32000 /a/b|?x=1&y=2|#top
+pathname set 36000 /c%20d|?x=1&y=2|#top
+search set 28000 /c%20d|?z=9|#top 9
+hash set 34000 /c%20d|?z=9|#bottom
+params append 44000 /c%20d|?z=9&a=1|#bottom https://example.com/c%20d?z=9&a=1#bottom
+params delete 36000 /c%20d|?a=1|#bottom https://example.com/c%20d?a=1#bottom
+params empty 26000 /c%20d||#bottom https://example.com/c%20d#bottom
+href set 16000 /p|?q=1|#h 1
+search cleared 8000 /p||#h false
+same params true true
+sub 12000 /x|?y=z| /x?y=z
+sub set 12000 /x|?y=w| /x?y=w
+plain TypeError Cannot read private member #context from an object whose class did not declare it
+plain TypeError Cannot read private member #searchParams from an object whose class did not declare it
+parse 26000 /dir/up|?k=v|#f
+bare 4000 /p||
+bare append 12000 /p|?k=v| ?k=v http://q.org/p?k=v
+patched 0 /p  0
+patched search ?a=1 true

@@ -1,0 +1,33 @@
+300
+str now
+NameError name 'counter' is not defined
+5
+9
+global pow
+9
+builtins pow
+NameError name 'pow' is not defined
+9.0
+9
+from builtins
+from globals
+from builtins
+1 2
+changed
+NameError name 'v' is not defined
+third changed
+third changed
+1
+gone
+301 1 302
+3 [1, 2] [5, 5]
+[5, 5] [6, 6]
+4951
+4951
+(2, 12)
+('12', 12.0)
+custom len 3
+3
+NameError name 'len' is not defined
+set through module
+viamod gone

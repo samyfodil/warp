@@ -1,0 +1,9 @@
+exit 1
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+RangeError: in async
+    at f (f.js:1:1)
+
+Node.js v23.11.1

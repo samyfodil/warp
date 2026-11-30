@@ -1,0 +1,20 @@
+to stdout via fd 1
+bytes to fd 1
+string, null position
+stdio fds 0 1 2
+read stdin 0
+readFileSync(0) ""
+fstat 0 true false number
+fstat 1 true false number
+fstat 2 true false number
+stdout.write
+hi
+returns true true true
+with a callback
+after the write
+ERR_INVALID_ARG_TYPE The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (42)
+reopened as 0
+fstat of it is this file true
+EBADF fstat
+EBADF close
+write callback 1 null

@@ -1,0 +1,8 @@
+args one two app.js
+hi warp
+greet.js has 4 lines
+77617270
+tick
+promise
+immediate
+exit 3

@@ -1,0 +1,55 @@
+1 TypeError TypeError ERR_INVALID_ARG_TYPE Value is not an object
+2 DOMException DataCloneError 25 Found invalid value in transferList.
+3 TypeError TypeError ERR_INVALID_ARG_TYPE Failed to execute 'structuredClone': transfer in Options can not be converted to sequence.
+4 TypeError TypeError ERR_INVALID_ARG_TYPE Failed to execute 'structuredClone': Options cannot be converted to a dictionary
+5 TypeError TypeError ERR_MISSING_ARGS The "The value argument must be specified" argument must be specified
+6 TypeError TypeError ERR_CONSTRUCT_CALL_REQUIRED Cannot call constructor without `new`
+0 1
+7 DOMException DataCloneError 25 Cannot transfer object of unsupported type.
+8 DOMException DataCloneError 25 Transfer list contains duplicate ArrayBuffer
+9 TypeError TypeError ERR_INVALID_ARG_TYPE Optional options.transfer argument must be an iterable
+10 ok true
+11 TypeError TypeError ERR_INVALID_ARG_TYPE Optional transferList argument must be an iterable
+12 DOMException DataCloneError 25 Transfer list contains source port
+13 DOMException DataCloneError 25 Object that needs transfer was found in message but not listed in transferList
+14 DOMException DataCloneError 25 Transfer list contains duplicate MessagePort
+15 DOMException DataCloneError 25 () => 1 could not be cloned.
+16 DOMException DataCloneError 25 Symbol() could not be cloned.
+7
+17 ok true
+18 ok { _events: {}, _eventsCount: 0, _maxListeners: undefined }
+19 TypeError TypeError ERR_MISSING_ARGS Not enough arguments to MessagePort.postMessage
+function
+{ message: { a: 1, d: 1970-01-01T00:00:00.000Z } } { message: 'two' } undefined
+detached 0
+[
+  'postMessage',
+  'start',
+  'constructor',
+  'ref',
+  'unref',
+  'hasRef',
+  'onmessage',
+  'onmessageerror',
+  'close'
+] false
+msg {
+  hello: 'x',
+  port: MessagePort [EventTarget] {
+    active: true,
+    refed: false,
+    [Symbol(kEvents)]: SafeMap(2) [Map] {
+      'newListener' => [Object],
+      'removeListener' => [Object]
+    },
+    [Symbol(events.maxEventTargetListeners)]: 10,
+    [Symbol(events.maxEventTargetListenersWarned)]: false,
+    [Symbol(kHandlers)]: SafeMap(0) [Map] {},
+    [Symbol(kNewListener)]: [Function (anonymous)],
+    [Symbol(kRemoveListener)]: [Function (anonymous)],
+    [Symbol(nodejs.internal.kCurrentlyReceivingPorts)]: undefined
+  },
+  buf: ArrayBuffer { [Uint8Contents]: <00 00 00 00>, byteLength: 4 }
+}
+bc { z: [ 1, 2 ] }
+via transferred through

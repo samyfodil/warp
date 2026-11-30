@@ -1,0 +1,20 @@
+x {"value":1,"writable":true,"enumerable":true,"configurable":true}
+f {"value":"fn","writable":true,"enumerable":true,"configurable":true}
+y {"value":2,"writable":true,"enumerable":true,"configurable":true}
+z {"value":3,"writable":true,"enumerable":true,"configurable":true}
+w {"value":4,"writable":true,"enumerable":true,"configurable":true}
+q {"value":5,"writable":false,"enumerable":true,"configurable":false}
+pre {"value":1,"writable":true,"enumerable":true,"configurable":true}
+l undefined
+c undefined
+pre,f,x,y,z,w,q
+numberfunctionundefinedgettertruea|gtruetrue
+undefined false
+ReferenceError
+true false
+2 2
+10
+Object
+["__RSC","x","self"] 1 5 undefined
+3 true
+undefined true false

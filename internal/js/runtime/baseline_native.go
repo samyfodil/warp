@@ -1,0 +1,179 @@
+//go:build arm64 || amd64
+
+package runtime
+
+import (
+	"github.com/samyfodil/warp/internal/baseline"
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+	shared "github.com/samyfodil/warp/internal/vm"
+)
+
+// baselineOn runs the functions a native VM (WithNative) calls on baseline code (docs/67, docs/71),
+// linked from templates at their first call. Off, they run on the bytecode tier.
+var baselineOn = true
+
+// SetBaselineForTest turns the baseline tier on or off, returning the func that restores it.
+func SetBaselineForTest(v bool) (restore func()) {
+	old := baselineOn
+	baselineOn = v
+	return func() { baselineOn = old }
+}
+
+// baselineState is a VM's baseline tier: the functions it could not link, and its linker.
+type baselineState struct {
+	refused map[int]bool
+	linker  baseline.Linker
+}
+
+// siteTables makes the property-site tables of art's functions (baseline.Linker.SetSites), each
+// site's own inline cache entry, born cold, in one pinned, untraced cell the unit's functions share,
+// as its per-name cell is made at load: per function the base of its first entry, 0 for one with no
+// property site. Nil for a VM whose functions never run baseline code.
+func (vm *VM) siteTables(art *bytecode.Artifact) ([]uint32, error) {
+	if !baselineOn || !vm.useNative {
+		return nil, nil
+	}
+	tables := make([]uint32, len(art.Funcs)) // each function's count of sites, then its table
+	n := uint32(0)
+	for i := range art.Funcs {
+		fn := &art.Funcs[i]
+		tables[i] = uint32(baseline.PropSites(art.Code[fn.Entry : fn.Entry+fn.Length]))
+		n += tables[i]
+	}
+	if n == 0 {
+		return nil, nil
+	}
+	cell, err := vm.mem.Alloc(value.TagInlineCache, n*value.ICEntrySize)
+	if err != nil {
+		return nil, err
+	}
+	vm.mem.Pin(cell)
+	vm.registerICShapes(uint32(cell), n)
+	at := uint32(cell)
+	for i, c := range tables {
+		if c != 0 {
+			tables[i], at = at, at+c*value.ICEntrySize
+		}
+	}
+	return tables, nil
+}
+
+// baselineOwns reports whether flat function idx runs baseline code, when the tier is on: a
+// JavaScript function but an env-mode one (direct eval, with), which gets its activation environment
+// from the bytecode tier's calls alone (installFrameEnv). The main program's body is a script's
+// without a top-level direct eval (Run enters it; a module's main publishes its bindings to the
+// module environment record as it starts).
+func (vm *VM) baselineOwns(idx int) bool {
+	if !baselineOn || !vm.useNative {
+		return false
+	}
+	m := vm.modules[vm.fnMid[idx]]
+	fn := m.art.Funcs[idx-int(m.fnBase)]
+	if idx == 0 && (m.art.ModuleRecord != nil || fn.TopLevelEval) {
+		return false
+	}
+	return m.art.Lang == bytecode.LangJS && fn.EnvRole == bytecode.EnvNone
+}
+
+// baselineFn reports whether flat function idx runs baseline code.
+func (vm *VM) baselineFn(idx int) bool { return vm.nativeFn(idx) != nil }
+
+// baselineGenSlots links generator or async function idx's baseline code when the tier owns it and
+// returns the frame its code takes, which the heap frame of each generator born from now on must
+// hold (docs/68); 0 when it has none.
+func (vm *VM) baselineGenSlots(idx int) uint32 {
+	cf, ok := vm.callCf(idx)
+	if !ok {
+		return 0
+	}
+	return cf.FrameSlots()
+}
+
+// genRunBaseline runs the parked heap frame of generator or async function idx on its baseline code
+// from instruction pc until it parks, returns or throws, as dispatch would on the bytecode tier
+// (docs/68): the code enters at that instruction's offset, a park is the step that ends the
+// activation (driveNativeExits), and the frame's sentinel call record makes a return the Go-entered
+// one. It reports false, running nothing, when the function has no baseline code or the frame was
+// born too small for it (before the function linked).
+func (vm *VM) genRunBaseline(frame mem.Ref, idx, pc int) (value.Value, bool, error) {
+	f := vm.nativeFn(idx)
+	if f == nil || (vm.mem.Cell(frame).Size-uint32(mem.CellHeaderSize))/uint32(mem.SlotSize) < f.Code.FrameSlots() {
+		return value.Undefined, false, nil
+	}
+	off := int(f.Offsets[(pc-int(vm.protoRef(uint32(idx)).Entry))/bytecode.InstrSize])
+	savedCurrent := vm.mem.ReadUint64(mem.HdrCurrent)
+	defer vm.mem.WriteUint64(mem.HdrCurrent, savedCurrent)
+	vm.writeNativeSentinelRecord(frame, f.NumRegs)
+	// The record's low word, which a sentinel leaves free, names the generator running the frame for
+	// its code (OpGenStart's and OpYield's templates).
+	vm.mem.WriteUint32(frame+regBase+mem.Ref(f.NumRegs)*mem.SlotSize, vm.curGen)
+	vm.lastRanNative = true
+	vm.genBaselineRuns++
+	v, err := vm.driveNativeFrom(frame, frame, idx, 0, off)
+	return v, true, err
+}
+
+// baselineLink links flat function idx's baseline code and installs it; nil when the tier does not
+// own the function (baselineOwns), it has code, or it cannot be linked.
+func (vm *VM) baselineLink(idx int) *shared.Fn {
+	if !vm.baselineOwns(idx) || vm.nativeFn(idx) != nil {
+		return nil
+	}
+	b := vm.base
+	if b == nil {
+		b = &baselineState{refused: map[int]bool{}}
+		b.linker.SetIndirect(!kernelsNear())
+		b.linker.SetCounting(vm.t2 != nil)
+		b.linker.SetShapes(vm.shapes)
+		vm.base = b
+	}
+	if b.refused[idx] {
+		return nil
+	}
+	m := vm.modules[vm.fnMid[idx]]
+	var sites uint32
+	if m.sites != nil {
+		sites = m.sites[idx-int(m.fnBase)]
+	}
+	b.linker.SetSites(sites)
+	l, err := b.linker.Link(m.art, idx-int(m.fnBase), idx)
+	if err != nil {
+		b.refused[idx] = true
+		return nil
+	}
+	cf, err := newBaselineFn(l, b.linker.Kernels())
+	if placedFar(err) {
+		// Code placed out of a direct jump's reach of the kernels: this function and every one after
+		// enter them through the kernel table.
+		b.linker.SetIndirect(true)
+		if l, err = b.linker.Link(m.art, idx-int(m.fnBase), idx); err == nil {
+			cf, err = newBaselineFn(l, b.linker.Kernels())
+		}
+	}
+	if err != nil {
+		b.refused[idx] = true
+		return nil
+	}
+	p := &m.art.Funcs[idx-int(m.fnBase)]
+	f := &shared.Fn{Code: cf, NumRegs: l.NumRegs, Metas: uint16(l.FrameSlots) - l.NumRegs,
+		NeedsNewTarget: l.NeedsNewTarget, Offsets: l.Offsets, Slots: frameSlots(p), Sites: sites,
+		Plain:  !p.IsClassCtor && !p.IsGenerator && !p.IsAsync && !p.UsesArguments && !p.HasRest,
+		Strict: p.Strict, Params: p.NumParams}
+	vm.nat.Install(idx, f)
+	// A unit registered since the table was last published left it short of this function: a return
+	// into one resolves through its entry there.
+	if vm.nat.Tab == 0 || idx >= vm.nat.TabEntries() {
+		if vm.installNativeTable() != nil {
+			vm.nat.Fns[idx] = nil
+			b.refused[idx] = true
+			return nil
+		}
+	}
+	vm.fillNativeTabEntry(idx)
+	if vm.perfMapHost != nil {
+		vm.perfMapNote(idx, f, cf.EntryAddr(), cf.MappedBytes(), "b")
+	}
+	return f
+}

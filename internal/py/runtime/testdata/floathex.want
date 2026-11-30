@@ -1,0 +1,25 @@
+536
+0x1.8000000000000p+1 True
+-0x0.0p+0 True
+0x1.999999999999ap-4 True
+0x0.012688b70e62bp-1022 True
+0x0.0000000000001p-1022 True
+0x1.fffffffffffffp+1023 True
+inf True
+nan True
+0x0.0p+0 True
+'0x1.8p1' 3.0
+' -0X.8 ' -0.5
+'1p-1074' 5e-324
+'1p-1080' 0.0
+'0x1.ffffffffffffffp1023' OverflowError hexadecimal value too large to represent as a float
+'inf' inf
+'-Infinity' -inf
+'x' ValueError invalid hexadecimal floating-point string
+'0x' ValueError invalid hexadecimal floating-point string
+'1.2.3' ValueError invalid hexadecimal floating-point string
+'0x1p' ValueError invalid hexadecimal floating-point string
+'1_0' ValueError invalid hexadecimal floating-point string
+IEEE, little-endian
+0 None True
+True True

@@ -1,0 +1,4 @@
+exit 0
+to stderr via fd 2
+stderr.write
+buf

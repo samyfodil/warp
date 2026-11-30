@@ -1,0 +1,9 @@
+536
+list[int] <class 'types.GenericAlias'> <class 'list'> (<class 'int'>,) () True list True True
+[] [1, 2] (<class 'list'>,) dict[str, list[int]] tuple[()] tuple[int, ...]
+list[__main__.Foo] list[int] True
+isinstance() argument 2 cannot be a parameterized generic
+int | str <class 'types.UnionType'> (<class 'int'>, <class 'str'>) True True int | None True True
+*list[int] [*tuple[int, str]] True False
+G!list[int] <class 'list'> (<class 'int'>,) True True G
+(<class 'types.GenericAlias'>, (<class 'dict'>, (<class 'str'>, <class 'int'>))) <class 'types.GenericAlias'>

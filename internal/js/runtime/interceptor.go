@@ -1,0 +1,586 @@
+package runtime
+
+import (
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// Intercepted globals: a realm whose global object an embedder intercepts, as V8 does for a context
+// made from a global template with named and indexed property handlers (node's vm contexts).
+//
+// The realm's global object (its `this`, `globalThis`, the key it is known by) is a global proxy: a
+// cell shaped like a Proxy's whose target is the realm's own global object, which InstallBuiltins
+// filled, and whose handler is a marker object naming the Interceptor. Every operation that reaches
+// the proxy (the Proxy dispatch already threaded through the engine) asks the interceptor first; one
+// it declines goes on against the target as the ordinary operation, with none of Proxy's invariant
+// checks, as V8's LookupIterator visits its INTERCEPTOR state before the global's own properties.
+//
+// Global variable access follows V8: a load asks the getter; a contextual store (`x = v`, and a
+// declared global's initialization) asks the setter with contextual set, then stores on the target
+// unless intercepted; a `var` declaration defines on the target without asking (V8's
+// OWN_SKIP_INTERCEPTOR); a let/const/class lives in the realm's lexical record and is never
+// intercepted. The free-global box cache only caches the global object's own properties, and the proxy
+// has none, so lowered code always resolves an intercepted realm's globals through these paths.
+
+// Interceptor is an embedder's handlers on a realm's global object. Each reports whether it
+// intercepted the operation; declining lets the operation go on against the realm's own global
+// properties. global is the realm's global object (its proxy); key is a String or Symbol.
+type Interceptor interface {
+	// Get is [[Get]]: the value, when intercepted.
+	Get(global, key value.Value) (v value.Value, intercepted bool, err error)
+	// Set is [[Set]]. contextual is a store to a variable (`x = v`) rather than to a property of the
+	// global (`this.x = v`); throwOnError is the store's strictness.
+	Set(global, key, v value.Value, contextual, throwOnError bool) (intercepted bool, err error)
+	// Query reports a property's presence and its attribute flags (value.PropWritable,
+	// PropEnumerable, PropConfigurable).
+	Query(global, key value.Value) (flags uint32, intercepted bool, err error)
+	// Delete is [[Delete]]: the result, when intercepted.
+	Delete(global, key value.Value) (deleted, intercepted bool, err error)
+	// Define is [[DefineOwnProperty]] with a property descriptor object.
+	Define(global, key, desc value.Value) (intercepted bool, err error)
+	// Descriptor is [[GetOwnProperty]]: a property descriptor object, when intercepted.
+	Descriptor(global, key value.Value) (desc value.Value, intercepted bool, err error)
+	// Keys is the interceptor's own keys, reported after the global's own.
+	Keys(global value.Value) ([]value.Value, error)
+}
+
+// ForwardingInterceptor is an Interceptor whose Get of a string key is declarative: the [[Get]] of the
+// object Forward names when that object has the key, on itself or its prototype chain (the object the
+// receiver), else the realm's own global object's (declining when neither has it), a result that is
+// the forward object reading as the global. The forward object is the same while the global lives
+// (undefined while there is none). The engine may then read such a realm's global variables from its
+// global box cache (cacheForwardedGlobal), without asking Get.
+type ForwardingInterceptor interface {
+	Interceptor
+	Forward(global value.Value) value.Value
+}
+
+// interceptorEntry is the handlers of an intercepted realm's global proxy or of an intercepted object
+// (holder). named answers string and symbol keys, indexed array-index keys; a nil one declines.
+type interceptorEntry struct {
+	named, indexed Interceptor
+	global         uint32
+	object         bool
+}
+
+// handlerFor is the interceptor answering keyRef, nil when none does.
+func (vm *VM) handlerFor(e *interceptorEntry, keyRef uint32) Interceptor {
+	if !vm.isSymbolKey(keyRef) {
+		if _, ok := canonicalIndexString(vm.mem.ReadString(keyRef)); ok {
+			return e.indexed
+		}
+	}
+	return e.named
+}
+
+// CreateInterceptedRealm builds a fresh realm (CreateRealm) whose global object ic intercepts, and
+// returns that global object. Its globalThis is the global object too.
+func (vm *VM) CreateInterceptedRealm(ic Interceptor) (value.Value, error) {
+	inner, err := vm.CreateRealm()
+	if err != nil {
+		return value.Undefined, err
+	}
+	handler, err := vm.newObject()
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.writeU32(handler.Ref(), value.ObjProtoOff, 0)
+	proxy, err := vm.newProxy(inner, handler)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if vm.interceptors == nil {
+		vm.interceptors = map[uint32]*interceptorEntry{}
+	}
+	vm.interceptors[handler.Ref()] = &interceptorEntry{named: ic, indexed: ic, global: proxy.Ref()}
+	r := vm.realmsByGlobal[inner.Ref()]
+	delete(vm.realmsByGlobal, inner.Ref())
+	r.globalObj = proxy.Ref()
+	vm.realmsByGlobal[proxy.Ref()] = r
+	for fp, g := range vm.realmByFuncProto {
+		if g == inner.Ref() {
+			vm.realmByFuncProto[fp] = proxy.Ref()
+		}
+	}
+	key, err := vm.internPropKey("globalThis")
+	if err != nil {
+		return value.Undefined, err
+	}
+	if err := vm.defineOwnProp(inner.Ref(), key, proxy, value.PropWritable|value.PropConfigurable); err != nil {
+		return value.Undefined, err
+	}
+	return proxy, nil
+}
+
+// NewInterceptedObject makes an object whose properties named (string and symbol keys) and indexed
+// (array-index keys) intercept, either nil to intercept none: an instance of a V8 object template
+// with named and indexed property handlers. Its prototype is proto, an object or null.
+//
+// It is a global proxy's kind of cell over an ordinary object, with V8's rules for an object with
+// interceptors: the setter runs only when the object is the receiver of the store (an inheriting
+// receiver gets its own property, unless the interceptor's query reports the key read-only), and the
+// object cannot be made non-extensible.
+func (vm *VM) NewInterceptedObject(named, indexed Interceptor, proto value.Value) (value.Value, error) {
+	target, err := vm.newObject()
+	if err != nil {
+		return value.Undefined, err
+	}
+	var p uint32
+	if proto.IsObjectLike() {
+		p = proto.Ref()
+	}
+	vm.writeU32(target.Ref(), value.ObjProtoOff, p)
+	handler, err := vm.newObject()
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.writeU32(handler.Ref(), value.ObjProtoOff, 0)
+	obj, err := vm.newProxy(target, handler)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if vm.interceptors == nil {
+		vm.interceptors = map[uint32]*interceptorEntry{}
+	}
+	vm.interceptors[handler.Ref()] = &interceptorEntry{named: named, indexed: indexed, global: obj.Ref(), object: true}
+	return obj, nil
+}
+
+// pruneInterceptors forgets the intercepted objects the collector found dead (run after marking), and
+// the dead objects forwarded global reads rested on, whose cells the sweep may hand to new objects:
+// those reads' entries die with them.
+func (vm *VM) pruneInterceptors() {
+	for h, e := range vm.interceptors {
+		if e.object && !vm.finRegLive(h) {
+			delete(vm.interceptors, h)
+		}
+	}
+	dead := false
+	for o := range vm.globalWatch {
+		if !vm.finRegLive(o) {
+			delete(vm.globalWatch, o)
+			dead = true
+		}
+	}
+	if dead {
+		vm.bumpGlobalGen()
+	}
+}
+
+// isIntercepted reports whether objRef is an intercepted object or global proxy.
+func (vm *VM) isIntercepted(objRef uint32) bool {
+	_, h, ok := vm.proxyParts(objRef)
+	return ok && vm.interceptorOf(h) != nil
+}
+
+// interceptorOf is the interceptor of a proxy's handler, nil for an ordinary Proxy.
+func (vm *VM) interceptorOf(handlerRef uint32) *interceptorEntry {
+	if len(vm.interceptors) == 0 || handlerRef == 0 {
+		return nil
+	}
+	return vm.interceptors[handlerRef]
+}
+
+// globalInterceptor is the running realm's interceptor and its own global object, when its global is
+// intercepted.
+func (vm *VM) globalInterceptor() (*interceptorEntry, uint32) {
+	if len(vm.interceptors) == 0 || vm.globalObj == 0 {
+		return nil, 0
+	}
+	cell := vm.objInternal(vm.globalObj)
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagProxy {
+		return nil, 0
+	}
+	e := vm.interceptors[vm.readU32(cell, value.ProxyHandlerOff)]
+	if e == nil {
+		return nil, 0
+	}
+	return e, vm.readU32(cell, value.ProxyTargetOff)
+}
+
+// globalBacking is the object holding the running realm's global properties: its global object, or
+// for an intercepted realm the object behind its global proxy. The object record's own bindings
+// (declarations, the host's globals) live there.
+func (vm *VM) globalBacking() uint32 {
+	if _, target := vm.globalInterceptor(); target != 0 {
+		return target
+	}
+	return vm.globalObj
+}
+
+// RealGet reads key from an intercepted realm's own global properties (and their prototype chain),
+// skipping the interceptor: V8's GetRealNamedProperty on a global proxy. global may be any object,
+// whose chain is walked as V8's LookupIterator walks it: an intercepted object answers by the object
+// behind it, a Proxy by its get trap (found whatever it returns) or, without one, by its target, and
+// any other object by its own property, a getter called with global as the receiver. found is false
+// for an absent key.
+func (vm *VM) RealGet(global, key value.Value) (v value.Value, found bool, err error) {
+	obj, keyRef, err := vm.realTarget(global, key)
+	if err != nil {
+		return value.Undefined, false, err
+	}
+	for o := obj; o != 0; {
+		if t, h, ok := vm.proxyParts(o); ok {
+			if vm.interceptorOf(h) == nil {
+				trap, err := vm.getTrap(h, "get")
+				if err != nil {
+					return value.Undefined, false, err
+				}
+				if trap != value.Undefined {
+					v, err = vm.proxyGet(t, h, keyRef, global)
+					return v, true, err
+				}
+			}
+			o = t
+			continue
+		}
+		own, err := vm.hasOwnProperty(o, keyRef)
+		if err != nil {
+			return value.Undefined, false, err
+		}
+		if own {
+			v, err = vm.readMember(global, o, keyRef)
+			return v, true, err
+		}
+		o = vm.readU32(o, value.ObjProtoOff)
+	}
+	return value.Undefined, false, nil
+}
+
+// RealOwnFlags is the attribute flags of key on an intercepted realm's own global properties or
+// their prototype chain, skipping the interceptor: V8's GetRealNamedPropertyAttributes.
+func (vm *VM) RealOwnFlags(global, key value.Value) (flags uint32, found bool, err error) {
+	obj, keyRef, err := vm.realTarget(global, key)
+	if err != nil {
+		return 0, false, err
+	}
+	for o := obj; o != 0; {
+		if _, _, f, ok := vm.ownEntry(o, keyRef); ok && f&value.PropDeleted == 0 {
+			return f & (value.PropWritable | value.PropEnumerable | value.PropConfigurable), true, nil
+		}
+		if t, h, ok := vm.proxyParts(o); ok && vm.interceptorOf(h) != nil {
+			o = t
+			continue
+		}
+		o = vm.readU32(o, value.ObjProtoOff)
+	}
+	return 0, false, nil
+}
+
+func (vm *VM) realTarget(global, key value.Value) (uint32, uint32, error) {
+	if !global.IsObjectLike() {
+		return 0, 0, vm.throwType("not an object")
+	}
+	obj := global.Ref()
+	if t, h, ok := vm.proxyParts(obj); ok && vm.interceptorOf(h) != nil {
+		obj = t
+	}
+	keyRef, err := vm.propKeyOf(key)
+	return obj, keyRef, err
+}
+
+// ── the global variable paths, for an intercepted realm ───────────────────────────────────────────
+
+// cacheForwardedGlobal is cacheGlobalEntry for a realm whose global proxy e forwards its reads
+// (ForwardingInterceptor) and whose own global object is target. keyRef read there is the forward
+// object's own data property, or, when no object on the forward object's prototype chain has it,
+// target's own data property: the entry names that value's slot with the forwarded flavor
+// (value.GCacheForwardBits), and the cell's forward ref is the forward object. A getter, a key the
+// prototype chain or target's own chain answers, and a link with exotic named properties stay
+// uncached. The objects the verdict rests on are watched (watchForGlobals).
+func (vm *VM) cacheForwardedGlobal(gcacheRef, constIdx uint32, e *interceptorEntry, target, keyRef uint32) {
+	fi, ok := e.named.(ForwardingInterceptor)
+	if !ok || vm.isSymbolKey(keyRef) {
+		return
+	}
+	fwd := fi.Forward(value.NewObject(e.global))
+	if !fwd.IsObject() {
+		return
+	}
+	var slot uint32
+	for o := fwd.Ref(); o != 0; o = vm.readU32(o, value.ObjProtoOff) {
+		if vm.objInternal(o) != 0 || vm.readU32(o, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjDeferredNamespace) != 0 {
+			return
+		}
+		cell, off, flags, found := vm.ownEntry(o, keyRef)
+		if !found || flags&value.PropDeleted != 0 {
+			continue
+		}
+		if o != fwd.Ref() || flags&value.PropAccessor != 0 {
+			return
+		}
+		if raw := vm.entryRaw(cell, off); raw.IsBox() {
+			slot = raw.Ref()
+		} else {
+			slot = cell + uint32(off) + value.PropValueOff
+		}
+		vm.watchForGlobals(o, true)
+		break
+	}
+	if slot == 0 {
+		cell, off, flags, found := vm.ownEntry(target, keyRef)
+		if !found || flags&(value.PropDeleted|value.PropAccessor) != 0 {
+			return
+		}
+		raw := vm.entryRaw(cell, off)
+		if !raw.IsBox() {
+			return
+		}
+		slot = raw.Ref()
+		for o := fwd.Ref(); o != 0; o = vm.readU32(o, value.ObjProtoOff) {
+			vm.watchForGlobals(o, true)
+		}
+		vm.watchForGlobals(target, false)
+	}
+	if prev := vm.mem.ReadU32(mem.Ref(gcacheRef), value.GCacheForwardOff); prev != fwd.Ref() {
+		if prev != 0 {
+			vm.bumpGlobalGen()
+		}
+		vm.mem.WriteU32(mem.Ref(gcacheRef), value.GCacheForwardOff, fwd.Ref())
+	}
+	off := value.GCacheEntriesOff + int(constIdx)*value.GCacheEntrySize
+	vm.mem.WriteU32(mem.Ref(gcacheRef), off, slot)
+	vm.mem.WriteU32(mem.Ref(gcacheRef), off+4, vm.mem.ReadU32(mem.Ref(gcacheRef), value.GCacheGenOff)|value.GCacheForwardBits)
+}
+
+// watchForGlobals records that a forwarded global box cache entry rests on objRef: a delete or a
+// repurpose of its entries bumps the global generation, and for a prototype chain link (link), which
+// gets value.ObjAppendProto, so does a new entry or a new prototype (chainLinkAppended,
+// noteProtoChange). A watched object without that flag is a global object (value.ObjBoxedProps).
+func (vm *VM) watchForGlobals(objRef uint32, link bool) {
+	if vm.globalWatch == nil {
+		vm.globalWatch = map[uint32]bool{}
+	}
+	vm.globalWatch[objRef] = true
+	if f := vm.readU32(objRef, value.ObjFlagsOff); link && f&value.ObjAppendProto == 0 {
+		vm.writeU32(objRef, value.ObjFlagsOff, f|value.ObjAppendProto)
+	}
+}
+
+// watchedForGlobals reports whether a forwarded global box cache entry rests on objRef.
+func (vm *VM) watchedForGlobals(objRef uint32) bool {
+	return len(vm.globalWatch) != 0 && vm.readU32(objRef, value.ObjFlagsOff)&(value.ObjAppendProto|value.ObjBoxedProps) != 0 &&
+		vm.globalWatch[objRef]
+}
+
+// icReadGlobal is a global variable load: the getter, then the realm's own global properties.
+// typeofSoft makes an unresolvable name undefined rather than a ReferenceError.
+func (vm *VM) icReadGlobal(e *interceptorEntry, target, keyRef uint32, typeofSoft bool) (value.Value, error) {
+	v, hit, err := e.named.Get(value.NewObject(e.global), vm.keyValue(keyRef))
+	if err != nil || hit {
+		return v, err
+	}
+	if typeofSoft && !vm.hasPropertyLazyRef(target, keyRef) {
+		return value.Undefined, nil
+	}
+	return vm.readGlobalFromRef(target, keyRef)
+}
+
+// icPutGlobal is a contextual store (`x = v`): the setter; declined, a store on the realm's own
+// global, which in strict code must find the name with the interceptor or on the global. A name the
+// query reports read-only is not stored (V8's SetPropertyInternal at an interceptor that declines:
+// WriteToReadOnlyProperty), a TypeError in strict code.
+func (vm *VM) icPutGlobal(e *interceptorEntry, target, keyRef uint32, v value.Value, strict bool) error {
+	global, key := value.NewObject(e.global), vm.keyValue(keyRef)
+	flags, queried, err := e.named.Query(global, key)
+	if err != nil {
+		return err
+	}
+	found := queried || vm.hasPropertyLazyRef(target, keyRef)
+	hit, err := e.named.Set(global, key, v, true, strict)
+	if err != nil || hit {
+		return err
+	}
+	if queried && flags&value.PropWritable == 0 {
+		return vm.strictSetFail(strict, global, keyRef)
+	}
+	if strict && !found {
+		thrown, err := vm.referenceError(vm.strContentBE(keyRef))
+		if err != nil {
+			return err
+		}
+		return &ThrownError{Value: thrown}
+	}
+	ok, err := vm.setPropResult(target, keyRef, v)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return vm.strictSetFail(strict, vm.refValue(target), keyRef)
+	}
+	return nil
+}
+
+// ── the proxy operations, for a global proxy or an intercepted object ─────────────────────────────
+
+func (vm *VM) icGet(e *interceptorEntry, targetRef, keyRef uint32, receiver value.Value) (value.Value, error) {
+	if ic := vm.handlerFor(e, keyRef); ic != nil {
+		v, hit, err := ic.Get(value.NewObject(e.global), vm.keyValue(keyRef))
+		if err != nil || hit {
+			return v, err
+		}
+	}
+	return vm.targetGet(targetRef, keyRef, receiver)
+}
+
+func (vm *VM) icSet(e *interceptorEntry, targetRef, keyRef uint32, v, receiver value.Value) (bool, error) {
+	ic := vm.handlerFor(e, keyRef)
+	if ic == nil {
+		return vm.setWithReceiver(vm.refValue(targetRef), keyRef, v, receiver)
+	}
+	holder, key := value.NewObject(e.global), vm.keyValue(keyRef)
+	isReceiver := receiver.IsObjectLike() && receiver.Ref() == e.global
+	if e.object && !isReceiver {
+		// V8's SetPropertyInternal at an interceptor that is not the receiver's: no setter; a key the
+		// query reports goes to the receiver as its own property, read-only refusing.
+		flags, hit, err := ic.Query(holder, key)
+		if err != nil {
+			return false, err
+		}
+		if !hit {
+			return vm.setWithReceiver(vm.refValue(targetRef), keyRef, v, receiver)
+		}
+		if flags&value.PropWritable == 0 {
+			return false, nil
+		}
+		return vm.createDataOnReceiver(keyRef, v, receiver)
+	}
+	hit, err := ic.Set(holder, key, v, !isReceiver, false)
+	if err != nil {
+		return false, err
+	}
+	if hit {
+		return true, nil
+	}
+	return vm.setWithReceiver(vm.refValue(targetRef), keyRef, v, receiver)
+}
+
+func (vm *VM) icHas(e *interceptorEntry, targetRef, keyRef uint32) (bool, error) {
+	if ic := vm.handlerFor(e, keyRef); ic != nil {
+		_, hit, err := ic.Query(value.NewObject(e.global), vm.keyValue(keyRef))
+		if err != nil || hit {
+			return hit, err
+		}
+	}
+	return vm.hasPropertyRef(targetRef, keyRef, vm.keyNameForArray(keyRef))
+}
+
+func (vm *VM) icDelete(e *interceptorEntry, targetRef, keyRef uint32) (bool, error) {
+	if ic := vm.handlerFor(e, keyRef); ic != nil {
+		deleted, hit, err := ic.Delete(value.NewObject(e.global), vm.keyValue(keyRef))
+		if err != nil || hit {
+			return deleted, err
+		}
+	}
+	return vm.targetDeleteResult(targetRef, keyRef)
+}
+
+// icOwnKeys is the holder's own keys, each interceptor's after the own keys of its kind as V8's
+// KeyAccumulator collects them: indices, the indexed interceptor's, the other own keys, the named
+// interceptor's. A realm's global proxy has one interceptor for both, its keys after all own keys.
+func (vm *VM) icOwnKeys(e *interceptorEntry, targetRef uint32) ([]value.Value, error) {
+	own, err := vm.allOwnKeys(targetRef)
+	if err != nil {
+		return nil, err
+	}
+	holder := value.NewObject(e.global)
+	var indexed, named []value.Value
+	if e.object && e.indexed != nil {
+		if indexed, err = e.indexed.Keys(holder); err != nil {
+			return nil, err
+		}
+	}
+	if e.named != nil {
+		if named, err = e.named.Keys(holder); err != nil {
+			return nil, err
+		}
+	}
+	seen := make(map[uint32]bool, len(own)+len(indexed)+len(named))
+	out := make([]value.Value, 0, len(own)+len(indexed)+len(named))
+	var kerr error
+	add := func(ks []value.Value) {
+		for _, k := range ks {
+			id, err := vm.keyID(k)
+			if err != nil {
+				kerr = err
+				return
+			}
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, k)
+			}
+		}
+	}
+	n := 0
+	if e.object {
+		for n < len(own) && own[n].IsString() {
+			if _, ok := vm.canonicalIndexKeyRef(own[n].Ref()); !ok {
+				break
+			}
+			n++
+		}
+	}
+	add(own[:n])
+	add(indexed)
+	add(own[n:])
+	add(named)
+	return out, kerr
+}
+
+// icGetOwnProperty asks the descriptor callback, then as V8 does without one, the query and the
+// getter: a key the query reports is a data property with its flags and the getter's value.
+func (vm *VM) icGetOwnProperty(e *interceptorEntry, targetRef, keyRef uint32) (value.Value, error) {
+	ic := vm.handlerFor(e, keyRef)
+	if ic == nil {
+		return vm.targetOwnDescriptor(targetRef, keyRef)
+	}
+	holder, key := value.NewObject(e.global), vm.keyValue(keyRef)
+	desc, hit, err := ic.Descriptor(holder, key)
+	if err != nil || hit {
+		return desc, err
+	}
+	flags, hit, err := ic.Query(holder, key)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if !hit {
+		return vm.targetOwnDescriptor(targetRef, keyRef)
+	}
+	v, hit, err := ic.Get(holder, key)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if !hit {
+		v = value.Undefined
+	}
+	return vm.fromDescFields(descFields{hasValue: true, value: v,
+		hasWritable: true, writable: flags&value.PropWritable != 0,
+		hasEnum: true, enumerable: flags&value.PropEnumerable != 0,
+		hasConfig: true, configurable: flags&value.PropConfigurable != 0})
+}
+
+func (vm *VM) icDefineOwnProperty(e *interceptorEntry, targetRef, keyRef uint32, descObj value.Value, rec *descFields) (bool, error) {
+	if ic := vm.handlerFor(e, keyRef); ic != nil {
+		if descObj == value.Undefined && rec != nil {
+			var err error
+			if descObj, err = vm.fromDescFields(*rec); err != nil {
+				return false, err
+			}
+		}
+		hit, err := ic.Define(value.NewObject(e.global), vm.keyValue(keyRef), descObj)
+		if err != nil {
+			return false, err
+		}
+		if hit {
+			return true, nil
+		}
+	}
+	if rec != nil {
+		return vm.defineFromFields(targetRef, keyRef, vm.keyNameForArray(keyRef), *rec)
+	}
+	d, err := vm.toDescFields(descObj)
+	if err != nil {
+		return false, err
+	}
+	return vm.defineFromFields(targetRef, keyRef, vm.keyNameForArray(keyRef), d)
+}

@@ -1,0 +1,24 @@
+997
+prepare A {'flag': 1}
+set injected
+set __module__
+set __qualname__
+set x
+set m
+set y
+set __classcell__
+new NS ['injected', 'm', 'x', 'y']
+8 16 True
+11 10
+5 1
+['__module__', '__qualname__']
+False
+__main__ D
+[2, 4]
+NameError name 't' is not defined
+C nox nom
+init_subclass D {'b': 2, 'a': 1}
+Base
+RuntimeError __class__ not set defining 'Bad' as <class '__main__.Bad'>. Was __classcell__ propagated to type.__new__?
+TypeError BadPrep.__prepare__() must return a mapping, not int
+(T,) <class 'int'> gdoc

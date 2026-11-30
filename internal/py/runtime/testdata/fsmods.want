@@ -1,0 +1,15 @@
+536
+True True
+['a.txt', 'sub']
+alpha
+ 6 .txt b
+['a.txt', 'sub', 'sub/b.py']
+['sub/b.py']
+['a.txt', 'c.txt', 'sub', 'sub2'] True
+['a.txt', 'sub'] ['b.py', 'c.txt']
+named True
+1
+b'anon'
+['.tar', '.gz'] ('x', 'y') True
+True True
+False

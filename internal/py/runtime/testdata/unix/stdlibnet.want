@@ -1,0 +1,15 @@
+200 OK text/plain b'path=/x?y=1'
+201 b'fedcba'
+200 b'path=/via-urllib'
+b'ECHO ME\n'
+héllo multipart/mixed ['x.bin']
+('Name', 'n@x.org') Thu, 01 Jan 1970 00:00:00 GMT
+['dir/b.txt', 'hello.txt'] b'hello zip' None
+200 b'gzip data'
+['f.txt'] b'tar contents'
+['s', 't'] 12 1
+5 ['rest']
+('text/html', None) .json
+{'a': 1, 't': {'b': 'x', 'c': [1, 2]}}
+Return file bytes for name. 'pwd' is the password to decrypt
+45

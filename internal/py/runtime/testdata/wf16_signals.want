@@ -1,0 +1,6 @@
+bottom [('SIGUSR1', 'deep')]
+KI caught
+['finally', 'KI']
+from handler
+alarm handled in function
+[0, 2, 4, 6, 8]

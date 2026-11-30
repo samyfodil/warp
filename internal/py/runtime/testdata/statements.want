@@ -1,0 +1,35 @@
+5050
+returned
+enter a
+body A
+exit a ok
+enter b
+enter c
+both C
+exit c ok
+exit b ok
+enter d
+exit d ValueError
+caught boom
+enter e
+exit e KeyError
+after e
+enter loop0
+exit loop0 ok
+enter loop1
+exit loop1 ok
+[1, 4, 5, 6]
+[4, 6]
+{'x': 1, 'z': 3} 2
+{'z': 3} 1 dflt ('y', 9) {'z': 3}
+NameError: name 'v' is not defined
+cannot access local variable 't' where it is not associated with a value
+['j']
+long 4
+[6, 16, 18] 18
+21 21
+chunk [3, 8]
+chunk [1, 9]
+'int' object does not support the context manager protocol
+KeyError 'missing'
+'Obj' object has no attribute 'nothing'

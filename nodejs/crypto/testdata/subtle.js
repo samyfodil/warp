@@ -1,0 +1,226 @@
+// SubtleCrypto against node: every algorithm's known answers over fixed keys, round trips,
+// the key formats, and the errors of each operation.
+const K = {"rsa":{"pub":{"kty":"RSA","n":"xPQtHZjJYBNAr1uvwP44csWXzDA4Ahung92NfynTGF1qBJp5qwiKTS9iLxcy9VHptJn5DkyKCuR0TV8hK3AZYSr85t3geRI9yC_DPl2y4Xj5HDHewLC-GfsWsTCuBzEriIzMKoww3t7MCDX2_jacrww1A34ifWDmkvrnlD03-KE","e":"AQAB"},"priv":{"kty":"RSA","n":"xPQtHZjJYBNAr1uvwP44csWXzDA4Ahung92NfynTGF1qBJp5qwiKTS9iLxcy9VHptJn5DkyKCuR0TV8hK3AZYSr85t3geRI9yC_DPl2y4Xj5HDHewLC-GfsWsTCuBzEriIzMKoww3t7MCDX2_jacrww1A34ifWDmkvrnlD03-KE","e":"AQAB","d":"g8qYvetVJTL839rMeqoif7p03y-M6uwyZezFGEiWdwFbRgVQUQB_-zIv0y8E7F-JsU4u-ECDRtKkeHmlqnlyoQLieBMGlHRp12FvGbgAinmprq01bkQNpQrOuoPoMqTFV0X33QSU7CJffyUUHXB-45sIzDI2OthSEzjP8ByDMAE","p":"9mGOkRNOybaPXKhTgIvFUkWrJIddtpWKIUDDtpYAAa23Rs75AN1RQkQf8CPxcZh9fm3ddBL92pCSD4De5n3SwQ","q":"zKSe--mY2jhYnsNJ_3Pk8zl4Rhfpgy2Qa5zCNI2C7J3XjwKa4tfi4_kWrYzkIvzEgkCS_EgL0j36mR622pn94Q","dp":"XkGUOQwZ6DFfRyNeTp8qLf9ZKfBfeapb3bzZItDfz8SViRFFUX9ZxvApB8W4aKzd1bBSOEXLuAH23td-bs9UAQ","dq":"cEpQdphaaDuM3Sj5nLOCSLgbOBL87h79ZR8yLVYNJjsCQhXC2YBunntap0ZtFImwZmx6evYpjma18Hk7Cr5-4Q","qi":"tNzX7oM20x6-LVYwWAs2y_FyS3b8CNU7kRVO3OHiKaq7VEnCtcqVrQauPjuIocQ7C_ZQde-RAVaR1KNKsgvu3w"}},"p256":{"pub":{"kty":"EC","x":"70pzxsieZDuBIC7ZDqhj0eRqFcrw0_e7tPtVQ71dCt0","y":"LVjztbhV5IUuDtNSIRMTM9jZxtS7N3ItnKynxdYVOM0","crv":"P-256"},"priv":{"kty":"EC","x":"70pzxsieZDuBIC7ZDqhj0eRqFcrw0_e7tPtVQ71dCt0","y":"LVjztbhV5IUuDtNSIRMTM9jZxtS7N3ItnKynxdYVOM0","crv":"P-256","d":"5mrxU4FzKIvoAW32wTVEBzYmToZdFj0gEGUsqo9BqTM"}},"p384":{"pub":{"kty":"EC","x":"hUb4TFCiuODw1yvBeiSWxrtXip75lfWdLCTMR_mcnwP4Y6LXHMCLYQU_Dv4UWzz5","y":"iWZTg7SSGq2QPihUwxEDs_XltzIgFMtaAY7t4SfXNlx-6-T6uT_9OH421hl45h5r","crv":"P-384"},"priv":{"kty":"EC","x":"hUb4TFCiuODw1yvBeiSWxrtXip75lfWdLCTMR_mcnwP4Y6LXHMCLYQU_Dv4UWzz5","y":"iWZTg7SSGq2QPihUwxEDs_XltzIgFMtaAY7t4SfXNlx-6-T6uT_9OH421hl45h5r","crv":"P-384","d":"LlSpMv9GodfmnV07Q_MzRur4UVIhgw2lRBAY3U5gzyR8H7PvsLPkSja9MlXhbq-4"}},"p384b":{"pub":{"kty":"EC","x":"Og2YdLrx0zZI8hC1G80nH_rN4qKzaVBI1jbBXnNtycrgSYql7ehp8hHqaJBdjdbc","y":"K-LSdUvdpmbXzmNtk3uFgoITj56QyKIHGefVlslWNJ-7dzYxT6mVR_diHIN2kBz4","crv":"P-384"},"priv":{"kty":"EC","x":"Og2YdLrx0zZI8hC1G80nH_rN4qKzaVBI1jbBXnNtycrgSYql7ehp8hHqaJBdjdbc","y":"K-LSdUvdpmbXzmNtk3uFgoITj56QyKIHGefVlslWNJ-7dzYxT6mVR_diHIN2kBz4","crv":"P-384","d":"3a9dybVMA_60B3t9rIDqxHkFv2g7Yd27YgHePxiYWv7ggMk04PNcet0mvRN6mKLL"}},"p521":{"pub":{"kty":"EC","x":"AFnIuwpRvBdYsmKtFcTLypXd78SrgcK02Rt4CVOvl1ESHvVZVJOQntDzFCLfCkPI3YzUvNiph18EDbMVTHgOVknS","y":"AFHF26swTw2k6R3Yfm8ByjXUGJ-wTs3m6fuCmG2YyeGUC9TgnCHg6PcpIpU2hg6ilmQl6O0iwTQF-eJpftwwc-u_","crv":"P-521"},"priv":{"kty":"EC","x":"AFnIuwpRvBdYsmKtFcTLypXd78SrgcK02Rt4CVOvl1ESHvVZVJOQntDzFCLfCkPI3YzUvNiph18EDbMVTHgOVknS","y":"AFHF26swTw2k6R3Yfm8ByjXUGJ-wTs3m6fuCmG2YyeGUC9TgnCHg6PcpIpU2hg6ilmQl6O0iwTQF-eJpftwwc-u_","crv":"P-521","d":"AGyeEXoDiZZA940fXMV87CZZ2p_7H6CeFikwJB1nYYxfwl1pL_j8v-u8ERV7bcHeWOU3kNdAgZ8MLUCKJ5wEHW1R"}},"ed25519":{"pub":{"crv":"Ed25519","x":"oywHZ15Om5xDUHXqnQ7SWPT_O2yTwbJMCDf_Ja-TCO8","kty":"OKP"},"priv":{"crv":"Ed25519","d":"BVNKwqZhzYbo7pDXi5P3RGbqHHJFMHKFXYstnlVNHX0","x":"oywHZ15Om5xDUHXqnQ7SWPT_O2yTwbJMCDf_Ja-TCO8","kty":"OKP"}},"ed448":{"pub":{"crv":"Ed448","x":"NONzM-yF7OslHn1PF4Lk49kucmBwz8QN_dMHN5796CIORQDeJPLsPK03kRmDzG2T4T3p6Vy32X-A","kty":"OKP"},"priv":{"crv":"Ed448","d":"9zPuY4aZqRruTIyy6B8q7k3CpDk64dcgCBBOcCHjkM7XJV1yvDybSPOF0N8RZBqEPxWfrnnqc1y8","x":"NONzM-yF7OslHn1PF4Lk49kucmBwz8QN_dMHN5796CIORQDeJPLsPK03kRmDzG2T4T3p6Vy32X-A","kty":"OKP"}},"x25519":{"pub":{"crv":"X25519","x":"IQfCOkS_RJzpru9D74SicSTXo8VS--Hpq4SIUNLBPl8","kty":"OKP"},"priv":{"crv":"X25519","d":"aHhXIYmGTgDA_pLQTNd2ydK-iN0YYOSwaTTP9E4Yv2c","x":"IQfCOkS_RJzpru9D74SicSTXo8VS--Hpq4SIUNLBPl8","kty":"OKP"}},"x25519b":{"pub":{"crv":"X25519","x":"niYp0W1g6Qrq46EF3zlulvtrXjNuUKEpHhBLNbCtTlk","kty":"OKP"},"priv":{"crv":"X25519","d":"aKSlp5aJKlPJWa0yvr_6S7q63BmVYORYqCTEtsYbzVQ","x":"niYp0W1g6Qrq46EF3zlulvtrXjNuUKEpHhBLNbCtTlk","kty":"OKP"}},"x448":{"pub":{"crv":"X448","x":"uHyX4uXvj6OA9q5qQCNy62I5RQPT-0nvUcUWRBl3bkcjQy2HRGCKPKavBT76M6Out8BKSJMFlT0","kty":"OKP"},"priv":{"crv":"X448","d":"VP8kX0-NbPLCMg8yAfhEg_uUoorXC2iQgGTnN4_Eyb4DON-UkXXNmqbQGp4nL4pJFZ7QMKPdFZA","x":"uHyX4uXvj6OA9q5qQCNy62I5RQPT-0nvUcUWRBl3bkcjQy2HRGCKPKavBT76M6Out8BKSJMFlT0","kty":"OKP"}},"x448b":{"pub":{"crv":"X448","x":"Ouoqdgpl3EhdbkKkjAMzdesNOvl3jdu3xoCvkPk5a3w9S1rPGw0pRMII8cbfhUAFnvlu__aL_N4","kty":"OKP"},"priv":{"crv":"X448","d":"xIy4BW_iH0jyjMx_4zkgzRqrVyvlYew2V1qmw4LxFNoDbGmmEWZ9_fxcUzi6QyXwdeh994lf44U","x":"Ouoqdgpl3EhdbkKkjAMzdesNOvl3jdu3xoCvkPk5a3w9S1rPGw0pRMII8cbfhUAFnvlu__aL_N4","kty":"OKP"}}};
+const s = crypto.subtle;
+const hex = (b) => Buffer.from(b instanceof ArrayBuffer ? b : b.buffer, b.byteOffset || 0, b.byteLength).toString('hex');
+const bytes = (str) => new TextEncoder().encode(str);
+const log = (...a) => print(require('util').format(...a));
+const err = (e) => `${e.name} ${e.code} ${e.message}${e.cause ? ' cause=' + e.cause.message + (e.cause.code ? ' ' + e.cause.code : '') : ''}`;
+const attempt = async (label, f) => { try { log(label, await f()); } catch (e) { log(label, 'threw', err(e)); } };
+const data = bytes('the quick brown fox');
+(async () => {
+  for (const h of ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512', 'sha-256']) log('digest', h, hex(await s.digest(h, data)));
+  log('digest empty', hex(await s.digest({ name: 'SHA-256' }, new ArrayBuffer(0))), hex(await s.digest('SHA-1', new DataView(data.buffer, 4, 5))));
+
+  // HMAC
+  const hk = await s.importKey('raw', bytes('secret key'), { name: 'HMAC', hash: 'SHA-256' }, true, ['sign', 'verify']);
+  log('hmac key', hk, hk.algorithm.hash);
+  const mac = await s.sign('HMAC', hk, data);
+  log('hmac', hex(mac), await s.verify('HMAC', hk, mac, data), await s.verify('HMAC', hk, mac.slice(1), data));
+  log('hmac jwk', await s.exportKey('jwk', hk));
+  const hk2 = await s.importKey('jwk', { kty: 'oct', k: 'c2VjcmV0', alg: 'HS512' }, { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);
+  log('hmac jwk import', hk2.algorithm, hex(await s.sign('HMAC', hk2, data)));
+  await attempt('hmac length mismatch', () => s.importKey('raw', bytes('abc'), { name: 'HMAC', hash: 'SHA-256', length: 16 }, true, ['sign']));
+  await attempt('hmac bad usage', () => s.importKey('raw', bytes('abc'), { name: 'HMAC', hash: 'SHA-256' }, true, ['encrypt']));
+  await attempt('hmac spki', () => s.importKey('spki', bytes('abc'), { name: 'HMAC', hash: 'SHA-256' }, true, ['sign']));
+  await attempt('hmac jwk alg', () => s.importKey('jwk', { kty: 'oct', k: 'c2VjcmV0', alg: 'HS256' }, { name: 'HMAC', hash: 'SHA-1' }, true, ['sign']));
+
+  // HKDF, PBKDF2
+  const ikm = await s.importKey('raw', bytes('input key material'), 'HKDF', false, ['deriveBits', 'deriveKey']);
+  log('hkdf key', ikm);
+  log('hkdf', hex(await s.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: bytes('salt'), info: bytes('info') }, ikm, 256)));
+  log('hkdf 0', (await s.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new Uint8Array(0) }, ikm, 0)).byteLength);
+  await attempt('hkdf null', () => s.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: bytes('s'), info: bytes('i') }, ikm));
+  await attempt('hkdf odd', () => s.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: bytes('s'), info: bytes('i') }, ikm, 12));
+  await attempt('hkdf too long', () => s.deriveBits({ name: 'HKDF', hash: 'SHA-1', salt: bytes('s'), info: bytes('i') }, ikm, 255 * 160 + 8));
+  const pw = await s.importKey('raw', bytes('password'), { name: 'PBKDF2' }, false, ['deriveKey', 'deriveBits']);
+  log('pbkdf2', hex(await s.deriveBits({ name: 'PBKDF2', hash: 'SHA-1', salt: bytes('salt'), iterations: 2 }, pw, 160)));
+  const dk = await s.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes('salt'), iterations: 1000 }, pw, { name: 'AES-GCM', length: 128 }, true, ['encrypt', 'decrypt']);
+  log('derived', dk, hex(await s.exportKey('raw', dk)));
+  const dh = await s.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: bytes('s'), info: bytes('i') }, ikm, { name: 'HMAC', hash: 'SHA-384' }, true, ['sign']);
+  log('derived hmac', dh.algorithm, hex(await s.exportKey('raw', dh)));
+  await attempt('pbkdf2 extractable', () => s.importKey('raw', bytes('p'), 'PBKDF2', true, ['deriveBits']));
+  await attempt('pbkdf2 zero iterations', () => s.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes('s'), iterations: 0 }, pw, 128));
+  await attempt('derive wrong usage', () => s.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: bytes('s'), info: bytes('i') }, pw, 128));
+
+  // AES
+  const raw16 = new Uint8Array(16).map((_, i) => i), iv16 = new Uint8Array(16).map((_, i) => 255 - i);
+  const ctr = await s.importKey('raw', raw16, 'AES-CTR', true, ['encrypt', 'decrypt']);
+  const c1 = await s.encrypt({ name: 'AES-CTR', counter: iv16, length: 64 }, ctr, data);
+  log('aes-ctr', hex(c1), new TextDecoder().decode(await s.decrypt({ name: 'AES-CTR', counter: iv16, length: 64 }, ctr, c1)));
+  const wrapCounter = new Uint8Array(16).fill(255);
+  log('aes-ctr wrap', hex(await s.encrypt({ name: 'AES-CTR', counter: wrapCounter, length: 8 }, ctr, new Uint8Array(40))));
+  await attempt('aes-ctr exhausted', () => s.encrypt({ name: 'AES-CTR', counter: wrapCounter, length: 1 }, ctr, new Uint8Array(48)));
+  await attempt('aes-ctr bad counter', () => s.encrypt({ name: 'AES-CTR', counter: new Uint8Array(8), length: 64 }, ctr, data));
+  await attempt('aes-ctr bad length', () => s.encrypt({ name: 'AES-CTR', counter: iv16, length: 0 }, ctr, data));
+  const cbc = await s.importKey('raw', new Uint8Array(32).fill(7), { name: 'AES-CBC' }, true, ['encrypt', 'decrypt']);
+  const c2 = await s.encrypt({ name: 'AES-CBC', iv: iv16 }, cbc, data);
+  log('aes-cbc', hex(c2), new TextDecoder().decode(await s.decrypt({ name: 'AES-CBC', iv: iv16 }, cbc, c2)));
+  await attempt('aes-cbc bad pad', () => s.decrypt({ name: 'AES-CBC', iv: iv16 }, cbc, new Uint8Array(16)));
+  await attempt('aes-cbc bad iv', () => s.encrypt({ name: 'AES-CBC', iv: new Uint8Array(12) }, cbc, data));
+  const gcm = await s.importKey('raw', new Uint8Array(24).fill(3), 'AES-GCM', true, ['encrypt', 'decrypt']);
+  for (const tagLength of [undefined, 32, 64, 96, 104, 128]) {
+    const p = { name: 'AES-GCM', iv: new Uint8Array(12).fill(1), additionalData: bytes('aad') };
+    if (tagLength) p.tagLength = tagLength;
+    const c = await s.encrypt(p, gcm, data);
+    log('aes-gcm', tagLength, hex(c), new TextDecoder().decode(await s.decrypt(p, gcm, c)));
+  }
+  const odd = await s.encrypt({ name: 'AES-GCM', iv: new Uint8Array(16).fill(9) }, gcm, data);
+  log('aes-gcm iv16', hex(odd), new TextDecoder().decode(await s.decrypt({ name: 'AES-GCM', iv: new Uint8Array(16).fill(9) }, gcm, odd)));
+  await attempt('aes-gcm iv7', () => s.encrypt({ name: 'AES-GCM', iv: new Uint8Array(7) }, gcm, data));
+  await attempt('aes-gcm iv129', () => s.decrypt({ name: 'AES-GCM', iv: new Uint8Array(129) }, gcm, new Uint8Array(32)));
+  await attempt('aes-gcm tampered', async () => { const c = new Uint8Array(await s.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, gcm, data)); c[0] ^= 1; return s.decrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, gcm, c); });
+  await attempt('aes-gcm short', () => s.decrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, gcm, new Uint8Array(4)));
+  await attempt('aes-gcm bad tag', () => s.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12), tagLength: 100 }, gcm, data));
+  const kw = await s.importKey('jwk', { kty: 'oct', k: Buffer.from(raw16).toString('base64url'), alg: 'A128KW' }, 'AES-KW', true, ['wrapKey', 'unwrapKey']);
+  log('aes-kw key', kw);
+  const wrapped = await s.wrapKey('raw', gcm, kw, 'AES-KW');
+  log('wrap raw', hex(wrapped));
+  const back = await s.unwrapKey('raw', wrapped, kw, 'AES-KW', 'AES-GCM', true, ['decrypt']);
+  log('unwrap raw', back, hex(await s.exportKey('raw', back)));
+  const wj = await s.wrapKey('jwk', hk, kw, 'AES-KW');
+  log('wrap jwk', wj.byteLength);
+  log('unwrap jwk', (await s.unwrapKey('jwk', wj, kw, 'AES-KW', { name: 'HMAC', hash: 'SHA-256' }, true, ['sign'])).algorithm);
+  await attempt('wrap gcm without usage', () => s.wrapKey('jwk', hk, gcm, { name: 'AES-GCM', iv: new Uint8Array(12) }));
+  const gcmW = await s.importKey('raw', new Uint8Array(16).fill(5), 'AES-GCM', false, ['wrapKey', 'unwrapKey']);
+  const wg = await s.wrapKey('jwk', hk, gcmW, { name: 'AES-GCM', iv: new Uint8Array(12) });
+  log('wrap gcm', hex(wg).length, (await s.unwrapKey('jwk', wg, gcmW, { name: 'AES-GCM', iv: new Uint8Array(12) }, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])).usages);
+  await attempt('unwrap garbage', () => s.unwrapKey('raw', new Uint8Array(24), kw, 'AES-KW', 'AES-GCM', true, ['decrypt']));
+  await attempt('aes encrypt with kw', () => s.encrypt({ name: 'AES-KW' }, kw, data));
+  await attempt('aes bad length', () => s.importKey('raw', new Uint8Array(17), 'AES-CBC', true, ['encrypt']));
+  await attempt('aes jwk alg', () => s.importKey('jwk', { kty: 'oct', k: Buffer.from(raw16).toString('base64url'), alg: 'A256GCM' }, 'AES-GCM', true, ['encrypt']));
+  await attempt('aes jwk use', () => s.importKey('jwk', { kty: 'oct', k: Buffer.from(raw16).toString('base64url'), use: 'sig' }, 'AES-GCM', true, ['encrypt']));
+  await attempt('aes jwk ops', () => s.importKey('jwk', { kty: 'oct', k: Buffer.from(raw16).toString('base64url'), key_ops: ['decrypt'] }, 'AES-GCM', true, ['encrypt']));
+  await attempt('aes jwk dup ops', () => s.importKey('jwk', { kty: 'oct', k: Buffer.from(raw16).toString('base64url'), key_ops: ['encrypt', 'encrypt'] }, 'AES-GCM', true, ['encrypt']));
+  await attempt('aes jwk ext', () => s.importKey('jwk', { kty: 'oct', k: Buffer.from(raw16).toString('base64url'), ext: false }, 'AES-GCM', true, ['encrypt']));
+  const gk = await s.generateKey({ name: 'AES-CBC', length: 192 }, true, ['encrypt', 'decrypt', 'encrypt']);
+  log('aes generate', gk, (await s.exportKey('raw', gk)).byteLength, (await s.exportKey('jwk', gk)).alg);
+  await attempt('aes generate bad length', () => s.generateKey({ name: 'AES-CBC', length: 100 }, true, ['encrypt']));
+  await attempt('aes generate empty usages', () => s.generateKey({ name: 'AES-GCM', length: 128 }, true, []));
+
+  // RSA
+  const rsaPriv = await s.importKey('jwk', K.rsa.priv, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['sign']);
+  const rsaPub = await s.importKey('jwk', K.rsa.pub, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
+  log('rsa keys', rsaPriv, rsaPub.algorithm);
+  const rs = await s.sign('RSASSA-PKCS1-v1_5', rsaPriv, data);
+  log('rsassa', hex(rs), await s.verify('RSASSA-PKCS1-v1_5', rsaPub, rs, data), await s.verify('RSASSA-PKCS1-v1_5', rsaPub, rs, bytes('other')));
+  const spki = await s.exportKey('spki', rsaPub), pkcs8 = await s.exportKey('pkcs8', rsaPriv);
+  log('rsa spki', hex(spki), 'pkcs8 len', pkcs8.byteLength);
+  const pss = await s.importKey('spki', spki, { name: 'RSA-PSS', hash: 'SHA-384' }, false, ['verify']);
+  const pssPriv = await s.importKey('pkcs8', pkcs8, { name: 'RSA-PSS', hash: 'SHA-384' }, false, ['sign']);
+  const ps = await s.sign({ name: 'RSA-PSS', saltLength: 32 }, pssPriv, data);
+  log('rsa-pss', ps.byteLength, await s.verify({ name: 'RSA-PSS', saltLength: 32 }, pss, ps, data), await s.verify({ name: 'RSA-PSS', saltLength: 20 }, pss, ps, data));
+  await attempt('rsa-pss salt too big', () => s.sign({ name: 'RSA-PSS', saltLength: 1000 }, pssPriv, data));
+  const oaepPub = await s.importKey('jwk', K.rsa.pub, { name: 'RSA-OAEP', hash: 'SHA-1' }, true, ['encrypt', 'wrapKey']);
+  const oaepPriv = await s.importKey('jwk', K.rsa.priv, { name: 'RSA-OAEP', hash: 'SHA-1' }, true, ['decrypt', 'unwrapKey']);
+  const oc = await s.encrypt({ name: 'RSA-OAEP', label: bytes('L') }, oaepPub, data);
+  log('rsa-oaep', oc.byteLength, new TextDecoder().decode(await s.decrypt({ name: 'RSA-OAEP', label: bytes('L') }, oaepPriv, oc)));
+  await attempt('rsa-oaep wrong label', () => s.decrypt({ name: 'RSA-OAEP', label: bytes('M') }, oaepPriv, oc));
+  await attempt('rsa-oaep with private', () => s.encrypt('RSA-OAEP', oaepPriv, data));
+  log('rsa-oaep jwk', (await s.exportKey('jwk', oaepPub)).alg, (await s.exportKey('jwk', pss.extractable ? pss : oaepPub)).alg);
+  const ow = await s.wrapKey('raw', gcm, oaepPub, 'RSA-OAEP');
+  log('rsa wrap', (await s.unwrapKey('raw', ow, oaepPriv, 'RSA-OAEP', 'AES-GCM', false, ['encrypt'])).algorithm);
+  await attempt('rsa sign with public', () => s.sign('RSASSA-PKCS1-v1_5', rsaPub, data));
+  await attempt('rsa bad usage', () => s.importKey('jwk', K.rsa.pub, { name: 'RSA-OAEP', hash: 'SHA-1' }, true, ['decrypt']));
+  await attempt('rsa jwk alg', () => s.importKey('jwk', { ...K.rsa.pub, alg: 'RS512' }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']));
+  await attempt('rsa garbage spki', () => s.importKey('spki', new Uint8Array(10), { name: 'RSA-PSS', hash: 'SHA-256' }, true, ['verify']));
+  await attempt('rsa ec spki', async () => s.importKey('spki', await s.exportKey('spki', await s.importKey('jwk', K.p256.pub, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify'])), { name: 'RSA-PSS', hash: 'SHA-256' }, true, ['verify']));
+  const g3 = await s.generateKey({ name: 'RSA-OAEP', modulusLength: 1024, publicExponent: new Uint8Array([3]), hash: 'SHA-256' }, false, ['encrypt', 'decrypt', 'wrapKey']);
+  log('rsa e=3', g3.publicKey.algorithm.publicExponent, g3.publicKey.usages, g3.privateKey.usages, g3.privateKey.extractable, g3.publicKey.extractable);
+  const ge = new Uint8Array(await s.encrypt('RSA-OAEP', g3.publicKey, data));
+  log('rsa e=3 round trip', new TextDecoder().decode(await s.decrypt('RSA-OAEP', g3.privateKey, ge)));
+  await attempt('rsa big exponent', () => s.generateKey({ name: 'RSA-OAEP', modulusLength: 1024, publicExponent: new Uint8Array([1, 0, 0, 0, 0, 1]), hash: 'SHA-256' }, true, ['encrypt']));
+
+  // EC
+  const ecPriv = await s.importKey('jwk', K.p256.priv, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  const ecPub = await s.importKey('jwk', K.p256.pub, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']);
+  const es = await s.sign({ name: 'ECDSA', hash: 'SHA-256' }, ecPriv, data);
+  log('ecdsa', es.byteLength, await s.verify({ name: 'ECDSA', hash: 'SHA-256' }, ecPub, es, data), await s.verify({ name: 'ECDSA', hash: 'SHA-384' }, ecPub, es, data));
+  const ecRaw = await s.exportKey('raw', ecPub);
+  log('ec raw', hex(ecRaw), hex(await s.exportKey('spki', ecPub)));
+  const compressed = new Uint8Array(33); const u = new Uint8Array(ecRaw); compressed[0] = 2 + (u[64] & 1); compressed.set(u.subarray(1, 33), 1);
+  log('ec compressed', hex(await s.exportKey('raw', await s.importKey('raw', compressed, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']))) === hex(ecRaw));
+  const ec521 = await s.importKey('jwk', K.p521.priv, { name: 'ECDSA', namedCurve: 'P-521' }, true, ['sign']);
+  const es521 = await s.sign({ name: 'ECDSA', hash: 'SHA-512' }, ec521, data);
+  log('ecdsa p521', es521.byteLength, await s.verify({ name: 'ECDSA', hash: 'SHA-512' }, await s.importKey('jwk', K.p521.pub, { name: 'ECDSA', namedCurve: 'P-521' }, true, ['verify']), es521, data));
+  const ecPk8 = await s.importKey('pkcs8', await s.exportKey('pkcs8', ecPriv), { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  log('ec pkcs8 round trip', (await s.exportKey('jwk', ecPk8)).d === K.p256.priv.d);
+  const a = await s.importKey('jwk', K.p384.priv, { name: 'ECDH', namedCurve: 'P-384' }, true, ['deriveBits', 'deriveKey']);
+  const bpub = await s.importKey('jwk', K.p384b.pub, { name: 'ECDH', namedCurve: 'P-384' }, true, []);
+  log('ecdh', hex(await s.deriveBits({ name: 'ECDH', public: bpub }, a, 384)), hex(await s.deriveBits({ name: 'ECDH', public: bpub }, a, 13)), (await s.deriveBits({ name: 'ECDH', public: bpub }, a, null)).byteLength);
+  log('ecdh derived key', hex(await s.exportKey('raw', await s.deriveKey({ name: 'ECDH', public: bpub }, a, { name: 'AES-CBC', length: 256 }, true, ['encrypt']))));
+  await attempt('ecdh too long', () => s.deriveBits({ name: 'ECDH', public: bpub }, a, 512));
+  await attempt('ecdh curve mismatch', async () => s.deriveBits({ name: 'ECDH', public: await s.importKey('jwk', K.p256.pub, { name: 'ECDH', namedCurve: 'P-256' }, true, []) }, a, 128));
+  await attempt('ecdh private as public', () => s.deriveBits({ name: 'ECDH', public: a }, a, 128));
+  await attempt('ec wrong curve', () => s.importKey('jwk', K.p256.pub, { name: 'ECDSA', namedCurve: 'P-384' }, true, ['verify']));
+  await attempt('ec bad curve', () => s.importKey('raw', ecRaw, { name: 'ECDSA', namedCurve: 'P-192' }, true, ['verify']));
+  await attempt('ec bad point', () => s.importKey('raw', new Uint8Array(65).fill(4), { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']));
+  await attempt('ec jwk alg', () => s.importKey('jwk', { ...K.p256.pub, alg: 'ES384' }, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']));
+  await attempt('ecdh public usage', () => s.importKey('jwk', K.p384b.pub, { name: 'ECDH', namedCurve: 'P-384' }, true, ['deriveBits']));
+  const egen = await s.generateKey({ name: 'ECDH', namedCurve: 'P-521' }, true, ['deriveKey', 'deriveBits', 'deriveKey']);
+  log('ec generate', egen.publicKey.usages, egen.privateKey.usages, egen.publicKey.algorithm);
+
+  // CFRG
+  const edPriv = await s.importKey('jwk', K.ed25519.priv, 'Ed25519', true, ['sign']);
+  const edPub = await s.importKey('jwk', K.ed25519.pub, 'Ed25519', true, ['verify']);
+  const eds = await s.sign('Ed25519', edPriv, data);
+  log('ed25519', hex(eds), await s.verify('Ed25519', edPub, eds, data), hex(await s.exportKey('raw', edPub)), hex(await s.exportKey('spki', edPub)), hex(await s.exportKey('pkcs8', edPriv)));
+  const ed4Priv = await s.importKey('jwk', K.ed448.priv, 'Ed448', true, ['sign']);
+  const ed4Pub = await s.importKey('jwk', K.ed448.pub, { name: 'Ed448' }, true, ['verify']);
+  const ed4s = await s.sign({ name: 'Ed448' }, ed4Priv, data);
+  log('ed448', hex(ed4s), await s.verify('Ed448', ed4Pub, ed4s, data), hex(await s.exportKey('spki', ed4Pub)), hex(await s.exportKey('pkcs8', ed4Priv)), await s.exportKey('jwk', ed4Priv));
+  await attempt('ed448 context', () => s.sign({ name: 'Ed448', context: new Uint8Array(1) }, ed4Priv, data));
+  const xa = await s.importKey('jwk', K.x25519.priv, 'X25519', true, ['deriveBits']);
+  const xb = await s.importKey('jwk', K.x25519b.pub, 'X25519', true, []);
+  log('x25519', hex(await s.deriveBits({ name: 'X25519', public: xb }, xa, 256)), hex(await s.exportKey('pkcs8', xa)));
+  const x4a = await s.importKey('jwk', K.x448.priv, 'X448', true, ['deriveBits']);
+  const x4b = await s.importKey('raw', Buffer.from(K.x448b.pub.x, 'base64url'), 'X448', true, []);
+  log('x448', hex(await s.deriveBits({ name: 'X448', public: x4b }, x4a, 448)), hex(await s.exportKey('spki', x4b)));
+  await attempt('x25519 raw size', () => s.importKey('raw', new Uint8Array(31), 'X25519', true, []));
+  await attempt('cfrg crv mismatch', () => s.importKey('jwk', K.ed25519.pub, 'Ed448', true, ['verify']));
+  await attempt('cfrg jwk mismatch', () => s.importKey('jwk', { ...K.ed25519.priv, x: K.ed25519.pub.x.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')) }, 'Ed25519', true, ['sign']));
+  await attempt('cfrg wrong type', async () => s.importKey('spki', await s.exportKey('spki', edPub), 'X25519', true, []));
+  const cg = await s.generateKey('X448', true, ['deriveBits']);
+  log('cfrg generate', Object.keys(cg), cg.publicKey.algorithm, cg.privateKey.usages, (await s.exportKey('raw', cg.publicKey)).byteLength);
+
+  // KeyObject interop
+  const { KeyObject, createSecretKey } = require('crypto');
+  const ko = KeyObject.from(hk);
+  log('KeyObject.from', ko.type, ko.symmetricKeySize, ko === KeyObject.from(hk));
+  const tk = createSecretKey(raw16).toCryptoKey('AES-GCM', true, ['encrypt']);
+  log('toCryptoKey', tk, KeyObject.from(tk).export().length);
+  const ak = KeyObject.from(edPub).toCryptoKey({ name: 'Ed25519' }, true, ['verify']);
+  log('toCryptoKey asym', ak.type, ak.algorithm, await s.verify('Ed25519', ak, eds, data));
+  await attempt('KeyObject.from bad', async () => KeyObject.from({}));
+  await attempt('toCryptoKey bad alg', async () => createSecretKey(raw16).toCryptoKey('RSA-OAEP', true, ['encrypt']));
+
+  // the operations' own errors
+  await attempt('unknown op name', () => s.generateKey('FOO', true, []));
+  await attempt('missing name', () => s.digest({}, data));
+  await attempt('symbol name', () => s.digest({ name: Symbol('x') }, data));
+  await attempt('number alg', () => s.digest(256, data));
+  await attempt('bad usage enum', () => s.generateKey({ name: 'AES-GCM', length: 128 }, true, ['nope']));
+  await attempt('usages not a sequence', () => s.generateKey({ name: 'AES-GCM', length: 128 }, true, 5));
+  await attempt('bad format', () => s.importKey('pem', data, 'AES-GCM', true, ['encrypt']));
+  await attempt('jwk not object', () => s.importKey('jwk', 5, 'AES-GCM', true, ['encrypt']));
+  await attempt('not a key', () => s.sign('HMAC', {}, data));
+  await attempt('wrong key usage', async () => s.sign('HMAC', await s.importKey('raw', bytes('k'), { name: 'HMAC', hash: 'SHA-1' }, true, ['verify']), data));
+  await attempt('export non-extractable', async () => s.exportKey('raw', hk2));
+  await attempt('export spki of secret', () => s.exportKey('spki', hk));
+  await attempt('export raw of private', () => s.exportKey('raw', ecPriv));
+  await attempt('rsa gen missing', () => s.generateKey({ name: 'RSA-PSS', modulusLength: 1024, hash: 'SHA-256' }, true, ['sign']));
+  await attempt('rsa gen bad exponent type', () => s.generateKey({ name: 'RSA-PSS', modulusLength: 1024, publicExponent: [1, 0, 1], hash: 'SHA-256' }, true, ['sign']));
+  await attempt('rsa gen modulus range', () => s.generateKey({ name: 'RSA-PSS', modulusLength: -1, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign']));
+  log('getRandomValues', crypto.getRandomValues(new Uint32Array(3)).length, crypto.getRandomValues(new BigInt64Array(1)).length);
+  await attempt('getRandomValues big', async () => crypto.getRandomValues(new Uint8Array(65537)));
+  await attempt('getRandomValues none', async () => crypto.getRandomValues());
+  await attempt('getRandomValues this', async () => crypto.getRandomValues.call({}, new Uint8Array(1)));
+  log('uuid', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(crypto.randomUUID()));
+  log('shapes', Object.prototype.toString.call(s), Object.prototype.toString.call(crypto), crypto.subtle === s, require('crypto').webcrypto === crypto, require('crypto').subtle === s, require('crypto').getRandomValues.name);
+  log('proto', Object.getOwnPropertyNames(SubtleCrypto.prototype), Object.getOwnPropertyNames(Crypto.prototype), Object.getOwnPropertyNames(CryptoKey.prototype));
+  log('lengths', [s.encrypt, s.decrypt, s.sign, s.verify, s.digest, s.generateKey, s.deriveKey, s.deriveBits, s.importKey, s.exportKey, s.wrapKey, s.unwrapKey].map((f) => f.length).join());
+  await attempt('new SubtleCrypto', async () => new SubtleCrypto());
+  await attempt('CryptoKey getter this', async () => Object.getOwnPropertyDescriptor(CryptoKey.prototype, 'type').get.call({}));
+  log('key shape', Object.getPrototypeOf(Object.getPrototypeOf(hk)) === CryptoKey.prototype, hk instanceof CryptoKey, hk.constructor === CryptoKey, Object.keys(hk), hk.usages === hk.usages, hk.algorithm === hk.algorithm);
+  log('inspect depth', require('util').inspect(hk, { depth: 0 }), require('util').inspect({ k: hk }, { depth: 1 }));
+})();

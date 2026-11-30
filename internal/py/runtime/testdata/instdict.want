@@ -1,0 +1,24 @@
+{'x': 1, 'y': 2} True True dict
+3 ['x', 'y', 'z'] 3
+{'y': 2, 'z': 3} False
+[('y', 2), ('z', 3), ('x', 10)]
+{'y': 2, 'z': 3, 'x': 10, 1: 'one'} 2 10
+one 4 ['w', 'x', 'y', 'z']
+{'y': 2, 'z': 3, 'x': 10, 'w': 4}
+{'u': 1, 'v': 2} 1 2 2 True
+{'x': 5, 'y': 6} {'m': 7} 7 False
+False {'m': 7}
+{'m': 7, 'n': 8} {'x': 99, 'y': 6}
+{'m': 7, 'n': 8}
+TypeError __dict__ must be set to a dictionary, not a 'list'
+33 ['a1', 'a2', 'a4', 'a5', 'a7'] 49 None
+a3 back
+Big {'\x00PyClass': 'user'}
+B 1 True
+TypeError __class__ assignment: 'S' object layout differs from 'B'
+TypeError __class__ must be set to a class, not 'int' object
+TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+True False
+{'y': 2, 'z': 3, 'x': 10, 'w': 4}
+19900 2646700
+499500

@@ -1,0 +1,9 @@
+[(5, 4)] False epoll True FileExistsError: [Errno 17] File exists OSError: [Errno 9] Bad file descriptor ValueError: maxevents must be greater than 0, got 0
+[(4, 1)] [(4, 1)]
+[]
+False
+True ValueError: I/O operation on closed epoll object ValueError: I/O operation on closed epoll object TypeError: type 'select.epoll' is not an acceptable base type ValueError: negative sizehint OSError: invalid flags
+True
+[(True, 'data', 1)]
+EpollSelector
+45

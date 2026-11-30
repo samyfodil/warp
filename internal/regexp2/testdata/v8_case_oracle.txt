@@ -1,0 +1,130 @@
+# Curated case-folding differential suite. Columns: flags <TAB> pattern <TAB> input.
+# The expected column is filled in by testdata/gen_case_oracle.mjs — never by hand.
+#
+# -- non-unicode Canonicalize: toUppercase, and step 8's "a non-ASCII character never canonicalizes
+#    to an ASCII one" (language/literals/regexp/u-case-mapping.js and its neighbours)
+i	\u212a	k	null
+i	\u212a	K	null
+i	\u212a	\u212a	["\u212a"@0]
+u	\u212a	k	null
+u	\u212a	K	null
+iu	\u212a	k	["k"@0]
+iu	\u212a	K	["K"@0]
+i	\u017f	s	null
+i	\u017f	S	null
+iu	\u017f	s	["s"@0]
+iu	\u017f	S	["S"@0]
+i	k	\u212a	null
+iu	k	\u212a	["\u212a"@0]
+i	s	\u017f	null
+iu	s	\u017f	["\u017f"@0]
+i	\u00e5	\u212b	null
+iu	\u00e5	\u212b	["\u212b"@0]
+i	\u03c9	\u2126	null
+iu	\u03c9	\u2126	["\u2126"@0]
+i	\u00b5	\u03bc	["\u03bc"@0]
+iu	\u00b5	\u03bc	["\u03bc"@0]
+i	\u00b5	\u039c	["\u039c"@0]
+iu	\u00b5	\u039c	["\u039c"@0]
+# -- full case folding must NOT apply, simple/common folding must (built-ins/RegExp/unicode_full_case_folding.js)
+iu	[\u0390]	\u1fd3	["\u1fd3"@0]
+iu	[\u1fd3]	\u0390	["\u0390"@0]
+iu	[\u03b0]	\u1fe3	["\u1fe3"@0]
+iu	[\u1fe3]	\u03b0	["\u03b0"@0]
+iu	[\ufb05]	\ufb06	["\ufb06"@0]
+iu	[\ufb06]	\ufb05	["\ufb05"@0]
+i	[\u0390]	\u1fd3	null
+i	[\ufb05]	\ufb06	null
+iu	\u00df	ss	null
+iu	ss	\u00df	null
+iu	\u00df	\u1e9e	["\u1e9e"@0]
+i	\u00df	\u1e9e	null
+iu	\ufb00	ff	null
+# -- the plain ASCII cases the two models agree on, so a rewrite cannot quietly drop them
+i	a	A	["A"@0]
+i	A	a	["a"@0]
+i	[a]	A	["A"@0]
+i	[A]	a	["a"@0]
+i	[a-z]	Q	["Q"@0]
+i	[A-Z]	q	["q"@0]
+i	[^a]	A	null
+i	[^a]	b	["b"@0]
+i	[^a-z]	Q	null
+i	abc	ABC	["ABC"@0]
+i	^abc$	AbC	["AbC"@0]
+i	(a)\1	aA	["aA"@0, "a"@0]
+i	(a)\1	Aa	["Aa"@0, "A"@0]
+iu	(a)\1	aA	["aA"@0, "a"@0]
+i	(?<x>a)\k<x>	aA	["aA"@0, "a"@0]
+# -- \w, \W and the word boundary under the modifiers in scope
+#    (built-ins/RegExp/regexp-modifiers/{add,remove}-ignoreCase-affects-slash-*)
+	(?i:\w)	A	["A"@0]
+	(?i:\w)	a	["a"@0]
+u	(?i:\w)	\u017f	["\u017f"@0]
+u	(?i:\w)	\u212a	["\u212a"@0]
+u	(?i-:\w)	\u017f	["\u017f"@0]
+u	(?i-:\w)	\u212a	["\u212a"@0]
+u	\w	\u017f	null
+u	\w	\u212a	null
+iu	\w	\u017f	["\u017f"@0]
+iu	\w	\u212a	["\u212a"@0]
+u	(?i:\W)	\u017f	null
+u	(?i:\W)	\u212a	null
+iu	\W	\u017f	null
+iu	\W	s	null
+iu	[\W]	\u017f	null
+iu	[\W]	s	null
+iu	[\w]	\u017f	["\u017f"@0]
+u	(?i:[\w])	\u017f	["\u017f"@0]
+ui	(?-i:\b)	\u017f	null
+ui	(?-i:\b)	\u212a	null
+ui	\b	\u017f	[""@0]
+ui	(?-i:\B)	Z\u017f	[""@2]
+ui	Z(?-i:\B)\u017f	Z\u017f	null
+ui	(?i:\B)	Z\u017f	[""@1]
+	\b.	\u00df	null
+	\b.	a	["a"@0]
+	.\b	a	["a"@0]
+	\b\w+\b	ab\u00dfcd	["ab"@0]
+u	\b\w+\b	ab\u00dfcd	["ab"@0]
+iu	\b\w+\b	ab\u017fcd	["ab\u017fcd"@0]
+# -- \p{...} categories under `i`: the negated form has to gain 'A' too
+#    (built-ins/RegExp/regexp-modifiers/add-ignoreCase-affects-slash-upper-p.js)
+u	(?i:\P{Lu})	A	["A"@0]
+u	(?i:\P{Lu})	a	["a"@0]
+u	(?i:\p{Lu})	A	["A"@0]
+u	(?i:\p{Lu})	a	["a"@0]
+iu	\p{Lu}	a	["a"@0]
+iu	\P{Lu}	A	["A"@0]
+u	\p{Lu}	a	null
+u	\P{Lu}	A	null
+iu	\p{Ll}	A	["A"@0]
+iu	[\p{Lu}]	a	["a"@0]
+iu	[\p{Ll}]	A	["A"@0]
+# -- inline modifiers must not leak out of their group
+	a(?i:b)c	aBc	["aBc"@0]
+	a(?i:b)c	ABC	null
+i	a(?-i:b)c	AbC	["AbC"@0]
+i	a(?-i:b)c	ABC	null
+i	(?-i:(?i:a))	A	["A"@0]
+i	(?i:(?-i:a))	A	null
+# -- multi-character literals take the string path, not the character path
+i	kelvin	KELVIN	["KELVIN"@0]
+iu	kelvin	KELVIN	["KELVIN"@0]
+i	stra\u00dfe	STRASSE	null
+i	\u017f\u017f	SS	null
+iu	\u017f\u017f	SS	["SS"@0]
+# -- \p / \P are property escapes ONLY under `u` or `v`; Annex B makes them the letter otherwise
+	\p{L}	p{L}	["p{L}"@0]
+	\p{L}	x	null
+i	\p{L}	P{l}	["P{l}"@0]
+	[\p{L}]	p	["p"@0]
+	[\p{L}]	{	["{"@0]
+	[\p{L}]	x	null
+	\P{L}	P{L}	["P{L}"@0]
+u	\p{L}	x	["x"@0]
+u	\p{L}	p{L}	["p"@0]
+v	\p{L}	x	["x"@0]
+iu	\p{L}	x	["x"@0]
+	^\p{L}$	x	null
+	^p\{L\}$	p{L}	["p{L}"@0]

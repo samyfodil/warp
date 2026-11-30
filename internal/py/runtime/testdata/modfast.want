@@ -1,0 +1,30 @@
+50 1275
+250 2450
+250 2450
+150 -1225 25 20
+AttributeError module 'm' has no attribute 'X'
+27
+21
+AttributeError module has no attribute 'f'
+6 8
+[(0, 0, 0), (0, 1, 0), (0, 1, 0), (1, 1, -1), (1, 2, -1), (1, 2, -1), (2, 2, -2), (2, 3, -2)]
+floor ceil 1
+11 12 3
+1 0 2 -3 True
+int 1180591620717411303424
+floor ValueError cannot convert float NaN to integer
+ceil ValueError cannot convert float NaN to integer
+trunc ValueError cannot convert float NaN to integer
+floor OverflowError cannot convert float infinity to integer
+ceil OverflowError cannot convert float infinity to integer
+trunc OverflowError cannot convert float infinity to integer
+floor OverflowError cannot convert float infinity to integer
+ceil OverflowError cannot convert float infinity to integer
+trunc OverflowError cannot convert float infinity to integer
+TypeError must be real number, not str
+partially initialized module 'mm' has no attribute 'zz' (most likely due to a circular import)
+cannot access submodule 'zz' of module 'mm' (most likely due to a circular import)
+module 'mm' has no attribute 'zz'
+module 'mm' has no attribute 'zz'
+module 'mm' has no attribute 'zz'
+module has no attribute 'zz'

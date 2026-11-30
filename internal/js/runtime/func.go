@@ -1,0 +1,2549 @@
+package runtime
+
+// Calls. A function value (value.KindFunction) is a host (Go) builtin, whose payload indexes the
+// VM's hostFuncs table, or a JS function (a pushed frame with bound parameters); the call op and ABI
+// are shared.
+//
+// The call frame is laid out in consecutive registers starting at base: R[base] is `this`,
+// R[base+1] the function, R[base+2 .. base+1+argc] the arguments (see bytecode.OpCall).
+
+import (
+	"errors"
+	"fmt"
+	shared "github.com/samyfodil/warp/internal/vm"
+	"maps"
+	"reflect"
+	"slices"
+	"unsafe"
+
+	"github.com/samyfodil/warp/internal/arenastr"
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/load"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+	"github.com/samyfodil/warp/internal/wtf8"
+)
+
+// HostNewTarget is new.target of the host function running: the constructor `new` named, or
+// undefined on a plain call.
+func (vm *VM) HostNewTarget() value.Value { return vm.hostNewTarget }
+
+// takeNewTarget hands construct()'s staged newTarget to the host function about to be invoked, and
+// only to it: pendingNewTarget is consumed, so any host call that function makes in turn sees
+// Undefined and reads itself as a plain call. Returns the previous hostNewTarget for the caller to
+// restore, which is what keeps a constructor's own view intact across its nested calls.
+func (vm *VM) takeNewTarget() value.Value {
+	saved := vm.hostNewTarget
+	vm.hostNewTarget, vm.pendingNewTarget = vm.pendingNewTarget, value.Undefined
+	return saved
+}
+
+// requireNewTarget is step 1 of every built-in constructor that has no [[Call]] behavior — Map
+// 24.1.1.1, Set 24.2.1.1, WeakMap 24.3.1.1, WeakSet 24.4.1.1, WeakRef 26.1.1.1, FinalizationRegistry
+// 26.2.1.1: "If NewTarget is undefined, throw a TypeError exception."
+//
+// The signal is NewTarget, never the receiver: testing `this` would let `Map.call({})` through and
+// brand the CALLER's object as a Map via setObjInternal. vm.hostNewTarget is what construct()
+// staged for exactly this invocation: undefined on [[Call]], the constructor on [[Construct]]/super().
+func (vm *VM) requireNewTarget(name string) error {
+	if vm.hostNewTarget.IsFunction() {
+		return nil
+	}
+	return vm.throwType("Constructor " + name + " requires 'new'")
+}
+
+// HostFunc is a host (Go) builtin callable from JS. It receives the resolved `this` and the
+// argument values, and returns the result. A returned error of type *ThrownError is a JS
+// throw (e.g. an assertion failure) that unwinds like any other; any other error is an
+// engine fault. A host function may call back into the VM (allocate strings/objects, read
+// properties) through the vm it is given. args alias the caller's registers: a host function
+// never writes them and never keeps the slice past its return.
+type HostFunc func(vm *VM, this value.Value, args []value.Value) (value.Value, error)
+
+// DefineHostFunc registers fn in the host-function table and returns a callable value: a
+// (callable) object whose internal cell is tagged host with the table index as its target. The
+// runner uses the returned value as a global binding or an object property (a method). It
+// allocates, so it can fail on a full heap.
+//
+// fn is Go memory: the collector never sees what it captures. Its table slot is freed, and later
+// reused, once the collector sweeps the function's cell (reclaimHostFuncs). A built-in that needs a
+// fresh function carrying JS state per call (a thunk, a revoke function, a bound format) binds a
+// shared per-realm target with newBoundHost instead (boundhost.go).
+func (vm *VM) DefineHostFunc(fn HostFunc) (value.Value, error) {
+	id := vm.newHostID(fn)
+	f, err := vm.newFunction(value.FuncKindHost, id)
+	if err != nil {
+		vm.releaseHostID(id)
+		return f, err
+	}
+	cell := vm.objInternal(f.Ref())
+	vm.hostOwner[id] = cell
+	vm.hostYoung = append(vm.hostYoung, id)
+	return f, nil
+}
+
+// newHostID is a free host-table entry holding fn, kept for good until DefineHostFunc names its cell.
+func (vm *VM) newHostID(fn HostFunc) uint32 {
+	if n := len(vm.hostFree); n > 0 {
+		id := vm.hostFree[n-1]
+		vm.hostFree = vm.hostFree[:n-1]
+		vm.hostFuncs[id], vm.hostTraits[id], vm.hostOwner[id] = fn, hostTraitOf(fn), 0
+		return id
+	}
+	vm.hostFuncs = append(vm.hostFuncs, fn)
+	vm.hostTraits = append(vm.hostTraits, hostTraitOf(fn))
+	vm.hostOwner = append(vm.hostOwner, 0)
+	return uint32(len(vm.hostFuncs) - 1)
+}
+
+// releaseHostID frees host-table entry id, whose function no cell carries.
+func (vm *VM) releaseHostID(id uint32) {
+	vm.hostFuncs[id], vm.hostTraits[id], vm.hostOwner[id] = nil, hostTraitNone, 0
+	vm.hostFree = append(vm.hostFree, id)
+}
+
+// keepHostID keeps host-table entry id for good: a table outside the function's cell names it.
+func (vm *VM) keepHostID(id uint32) {
+	if id < uint32(len(vm.hostOwner)) {
+		vm.hostOwner[id] = 0
+	}
+}
+
+// reclaimHostFuncs frees the host-table entries whose function cells the finished mark left for the
+// sweep, dropping their Go functions. A tenured cell is immortal and leaves the young list.
+func (vm *VM) reclaimHostFuncs() {
+	young := vm.hostYoung[:0]
+	for _, id := range vm.hostYoung {
+		cell := vm.hostOwner[id]
+		switch {
+		case cell == 0 || vm.mem.IsTenured(mem.Ref(cell)):
+		case vm.mem.IsMarked(mem.Ref(cell)) || vm.mem.IsPinned(mem.Ref(cell)):
+			young = append(young, id)
+		default:
+			vm.releaseHostID(id)
+		}
+	}
+	vm.hostYoung = young
+}
+
+// HostFuncCount is the size of the host-function table.
+func (vm *VM) HostFuncCount() int { return len(vm.hostFuncs) }
+
+// TruncateHostFuncs drops the host functions appended to the table after it held n, so a failed
+// construction does not keep the Go closures it registered. The caller guarantees no reachable
+// function refers to them. An entry the construction reused from the free list stays until the
+// collector frees it with its cell.
+func (vm *VM) TruncateHostFuncs(n int) {
+	clear(vm.hostFuncs[n:])
+	vm.hostFuncs, vm.hostTraits, vm.hostOwner = vm.hostFuncs[:n], vm.hostTraits[:n], vm.hostOwner[:n]
+	appended := func(id uint32) bool { return id >= uint32(n) }
+	vm.hostFree = slices.DeleteFunc(vm.hostFree, appended)
+	vm.hostYoung = slices.DeleteFunc(vm.hostYoung, appended)
+}
+
+// The host builtins some calls answer without running: returnThisFns (every @@species getter, an
+// iterator's @@iterator), whose answer is its receiver; hostFuncCall (Function.prototype.call), which
+// a bound function forwards past (callBound); hostPromiseThen, which a promise's adoption of a plain
+// promise does without (runResolveThenable); mapPrototypeSetFn and setPrototypeAddFn, which new Map(map) and a
+// collection built from an array insert past; hostPromiseResolveStatic, which Promise.all does
+// without for a plain promise or a primitive (aggThenNative).
+const (
+	hostTraitNone = iota
+	hostTraitReturnThis
+	hostTraitCall
+	hostTraitPromiseThen
+	hostTraitMapSet
+	hostTraitSetAdd
+	hostTraitPromiseResolve
+)
+
+// returnThisFns are the builtins whose answer is their receiver.
+var returnThisFns []HostFunc
+
+func init() {
+	returnThisFns = []HostFunc{arrayGetSpeciesFn, mapGetSpeciesFn, setGetSpeciesFn, promiseGetSpeciesFn, regExpGetSpeciesFn,
+		arrayBufferGetSpeciesFn, sharedArrayBufferGetSpeciesFn, typedArrayGetSpeciesFn, iteratorPrototypeIteratorFn,
+		arrayIteratorPrototypeIteratorFn, stringIteratorPrototypeIteratorFn, regExpStringIteratorPrototypeIteratorFn,
+		generatorPrototypeIteratorFn, asyncIteratorPrototypeAsyncIteratorFn}
+}
+
+func hostTraitOf(fn HostFunc) uint8 {
+	p := reflect.ValueOf(fn).Pointer()
+	for _, r := range returnThisFns {
+		if p == reflect.ValueOf(r).Pointer() {
+			return hostTraitReturnThis
+		}
+	}
+	switch p {
+	case reflect.ValueOf(hostFuncCall).Pointer():
+		return hostTraitCall
+	case reflect.ValueOf(hostPromiseThen).Pointer():
+		return hostTraitPromiseThen
+	case reflect.ValueOf(mapPrototypeSetFn).Pointer():
+		return hostTraitMapSet
+	case reflect.ValueOf(setPrototypeAddFn).Pointer():
+		return hostTraitSetAdd
+	case reflect.ValueOf(hostPromiseResolveStatic).Pointer():
+		return hostTraitPromiseResolve
+	}
+	return hostTraitNone
+}
+
+// hostTrait is fn's host trait, hostTraitNone for anything but a host function.
+func (vm *VM) hostTrait(fn value.Value) uint8 {
+	if !fn.IsFunction() {
+		return hostTraitNone
+	}
+	cell := vm.objInternal(fn.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
+		return hostTraitNone
+	}
+	if t := vm.readU32(cell, value.FuncTargetOff); t < uint32(len(vm.hostTraits)) {
+		return vm.hostTraits[t]
+	}
+	return hostTraitNone
+}
+
+// newFunction builds a callable: an ordinary object cell (so the function has property storage
+// — a callable object) whose internal-data cell is a FuncCell{kind, target} carrying the
+// [[Call]] target. Host and JS functions share this representation; kind selects which table
+// target indexes (host-function table or artifact FuncProto table). Returns a KindFunction
+// value referencing the object.
+func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
+	// A function object cell has a smaller inline capacity (FuncDirectProps) than a plain object:
+	// it is born with [length, name] (ordinary/arrow/method) or [length, name, prototype] (class
+	// ctor / generator, eager). directCap recovers the capacity from the header Size, so the
+	// property machinery treats this cell exactly like a plain one.
+	obj, err := vm.newObjectSized(value.FuncObjBodySize)
+	if err != nil {
+		return value.Undefined, err
+	}
+	cell, err := vm.mem.Alloc(value.TagFuncCell, value.FuncBodySize)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if vm.funcProto != 0 { // functions inherit Function.prototype
+		vm.writeU32(obj.Ref(), value.ObjProtoOff, vm.funcProto)
+	}
+	vm.writeU32(cell, value.FuncKindOff, kind)
+	vm.writeU32(cell, value.FuncTargetOff, target)
+	vm.setObjInternal(obj.Ref(), cell)
+	fnVal := value.NewFunction(obj.Ref())
+
+	if kind != value.FuncKindJS {
+		// Host functions get a .prototype only when they are constructors (set by InstallBuiltins);
+		// most are plain callables that never appear after `new`.
+		vm.stampHostRealm(cell)
+		return fnVal, nil
+	}
+	if target <= value.ObjFuncIDMax {
+		vm.writeU32(obj.Ref(), value.ObjFlagsOff, (target+1)<<value.ObjFuncIDShift)
+	}
+	meta := vm.protoRef(target) // target is a packed (module, index) ref for a JS function
+
+	// The instance's [[Prototype]] and .prototype shape depend on the function kind. An ordinary
+	// function inherits %Function.prototype% and gets a constructable .prototype (with .constructor); a
+	// generator / async-generator inherits %Generator% / %AsyncGenerator% and its .prototype inherits
+	// the matching %…Prototype% with NO .constructor; an async function inherits %AsyncFunction.prototype%
+	// and has NO .prototype property. (Until installFunctionFamilies runs, the intrinsics are 0 → fall
+	// back to %Function.prototype% and the ordinary shape.)
+	instProto := vm.funcProto
+	hasPrototype, wantCtor := true, true
+	dotProtoParent := uint32(0) // 0 ⇒ the default object prototype (newObject's default); else an override
+	switch {
+	case meta.IsAsync && meta.IsGenerator:
+		instProto, dotProtoParent, wantCtor = orDefault(vm.asyncGenFuncProto, vm.funcProto), vm.asyncGenProto, false
+	case meta.IsGenerator:
+		instProto, dotProtoParent, wantCtor = orDefault(vm.genFuncProto, vm.funcProto), vm.generatorProto, false
+	case meta.IsAsync:
+		instProto, hasPrototype = orDefault(vm.asyncFuncProto, vm.funcProto), false // async functions have no .prototype
+	}
+	if meta.NoPrototype && !meta.IsGenerator { // an arrow / concise method / getter / setter — but a generator method keeps its .prototype
+		hasPrototype = false
+	}
+	if instProto != 0 {
+		vm.writeU32(obj.Ref(), value.ObjProtoOff, instProto)
+	}
+	// .length and .name come FIRST (own-property order is [length, name, prototype] per spec): each a
+	// non-writable, non-enumerable, configurable own prop. The name is the declared name, or — for an
+	// anonymous function in a named binding context — the inferred binding name (Named Evaluation).
+	if err := vm.defineFuncMeta(obj.Ref(), meta.Name, float64(meta.ArgCount)); err != nil {
+		return value.Undefined, err
+	}
+	// An ORDINARY function (has .prototype, not a class ctor / generator / async) defers its whole
+	// own-property tail [prototype, (caller, arguments)] — the .prototype object is ~224 bytes almost
+	// always wasted on a closure that is never `new`'d or reflected (V8's lazy .prototype). Set the
+	// FuncFlagLazyTail bit; ownEntry / forEachEntry materialize on first observation via
+	// materializeFuncTail, which reproduces exactly the eager tail below.
+	if hasPrototype && !meta.IsClassCtor && !meta.IsGenerator && !meta.IsAsync {
+		cell := vm.objInternal(obj.Ref())
+		vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagLazyTail)
+		return fnVal, nil
+	}
+	// A function (other than async) then gets a .prototype object — writable, non-enumerable,
+	// non-configurable. Its [[Prototype]] is %Object.prototype% for an ordinary function, or the matching
+	// %…Prototype% for a generator / async-generator (which carry NO .constructor).
+	if hasPrototype {
+		proto, err := vm.newObject()
+		if err != nil {
+			return value.Undefined, err
+		}
+		if dotProtoParent != 0 {
+			vm.writeU32(proto.Ref(), value.ObjProtoOff, dotProtoParent)
+			vm.shapeDemote(proto.Ref())
+		}
+		// An ordinary function's .prototype is writable; a CLASS constructor's is non-writable (and
+		// non-enumerable, non-configurable like every .prototype).
+		protoFlags := uint32(value.PropWritable)
+		if meta.IsClassCtor {
+			protoFlags = 0
+		}
+		if err := vm.defineOwnProp(obj.Ref(), vm.protoKeyRef(), proto, protoFlags); err != nil {
+			return value.Undefined, err
+		}
+		if wantCtor {
+			if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
+				return value.Undefined, err
+			}
+		}
+	}
+	// A non-strict ORDINARY function (not strict / generator / async / arrow / method / class ctor) gets
+	// its own legacy caller/arguments accessors, shadowing the Function.prototype poison. (Ordinary
+	// functions take the lazy-tail path above; this remains for any non-lazy caller.)
+	if !meta.Strict && !meta.IsGenerator && !meta.IsAsync && !meta.NoPrototype && !meta.IsClassCtor {
+		if err := vm.installLegacyFunctionAccessors(obj.Ref()); err != nil {
+			return value.Undefined, err
+		}
+	}
+	return fnVal, nil
+}
+
+// materializeFuncTail builds the deferred own-property tail of an ordinary function whose
+// FuncFlagLazyTail bit is set: [prototype (+ its .constructor), caller, arguments] in spec order,
+// exactly as newFunction's eager arm would have. The flag is cleared FIRST so the defineOwnProp /
+// appendSlot calls below (which re-enter ownEntry) do not recurse back here. Best-effort: an alloc
+// failure is terminal (OOM), so a returned error is swallowed by the property paths that have no
+// error channel — the flag stays set and a retry happens on the next observation.
+func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
+	flags := vm.readU32(cell, value.FuncFlagsOff)
+	if flags&value.FuncFlagLazyTail == 0 {
+		return nil // already materialized (re-entry guard)
+	}
+	vm.writeU32(cell, value.FuncFlagsOff, flags&^value.FuncFlagLazyTail)
+	userCount := int(vm.readU32(objRef, value.ObjCountOff)) - 2 // own props added while lazy (after length,name)
+
+	meta := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	fnVal := value.NewFunction(objRef)
+	proto, err := vm.newObject()
+	if err != nil {
+		return err
+	}
+	// MakeConstructor step 7.a is OrdinaryObjectCreate(%Object.prototype%) of the realm the function
+	// was BORN in. Materialization happens at first OBSERVATION, which can be any realm (a function
+	// built by `new otherRealm.Function()` inspected from here), so restamp it from the
+	// function's own realm (10.2.5, modelled by its [[Prototype]]). Free until a second realm exists.
+	if vm.realmsByGlobal != nil {
+		if g := vm.functionRealmOrCurrent(fnVal); g != vm.globalObj {
+			if rf, ok := vm.realmsByGlobal[g]; ok && rf.objectProto != 0 {
+				vm.writeU32(proto.Ref(), value.ObjProtoOff, rf.objectProto)
+				vm.shapeDemote(proto.Ref())
+			}
+		}
+	}
+	if err := vm.defineOwnProp(objRef, vm.protoKeyRef(), proto, value.PropWritable); err != nil {
+		return err
+	}
+	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
+		return err
+	}
+	if !meta.Strict { // sloppy ordinary: the legacy caller/arguments own accessors come after .prototype
+		if err := vm.installLegacyFunctionAccessors(objRef); err != nil {
+			return err
+		}
+	}
+	// The tail [prototype (+caller, arguments)] was just APPENDED after any own props the user added
+	// while the tail was lazy. But its birth position is right after [length, name] — spec
+	// [[OwnPropertyKeys]] order fixes .prototype at function-definition time, so `f.a=1; f.prototype`
+	// must enumerate [length,name,prototype,a], not [length,name,a,prototype] (V8-identical for a
+	// strict function). Rotate the [2,count) window LEFT by userCount so the tail leads: a pure
+	// in-place value permutation over already-allocated slots — no allocation, so no GC window and the
+	// object roots every entry throughout (unlike a snapshot-truncate-reappend, which would orphan the
+	// user props mid-rebuild). Skipped entirely when no user props were added (the common `new f` /
+	// bare `f.prototype` case, count == 2).
+	if userCount > 0 {
+		count := int(vm.readU32(objRef, value.ObjCountOff))
+		vm.reverseEntries(objRef, 2, 2+userCount)     // user props
+		vm.reverseEntries(objRef, 2+userCount, count) // the appended tail
+		vm.reverseEntries(objRef, 2, count)           // three-reversal = left-rotate by userCount
+		vm.objHashAfterMutation(objRef)               // logical slots' names moved: rebuild the index if present
+	}
+	return nil
+}
+
+// entryLoc returns the (cell, body offset) of an object's logical entry idx (idx < count), walking
+// the direct block then the extension chain. No allocation — every slot already exists.
+func (vm *VM) entryLoc(objRef uint32, idx int) (uint32, int) {
+	dc := vm.directCap(objRef)
+	if idx < dc {
+		return objRef, value.ObjEntriesOff + idx*value.PropEntrySize
+	}
+	j := idx - dc
+	cellRef := vm.readU32(objRef, value.ObjNextOff)
+	for b := 0; b < j/value.ExtProps; b++ {
+		cellRef = vm.readU32(cellRef, value.ExtNextOff)
+	}
+	return cellRef, value.ExtEntriesOff + (j%value.ExtProps)*value.PropEntrySize
+}
+
+// swapEntries exchanges the (name, flags, raw value) of two logical entries in place. No allocation.
+func (vm *VM) swapEntries(objRef uint32, i, j int) {
+	vm.shapeDemote(objRef)
+	ci, oi := vm.entryLoc(objRef, i)
+	cj, oj := vm.entryLoc(objRef, j)
+	ni, fi, vi := vm.readU32(ci, oi+value.PropNameOff), vm.readU32(ci, oi+value.PropFlagsOff), vm.entryRaw(ci, oi)
+	nj, fj, vj := vm.readU32(cj, oj+value.PropNameOff), vm.readU32(cj, oj+value.PropFlagsOff), vm.entryRaw(cj, oj)
+	vm.writeU32(ci, oi+value.PropNameOff, nj)
+	vm.writeU32(ci, oi+value.PropFlagsOff, fj)
+	vm.writeCellValue(ci, oi+value.PropValueOff, vj)
+	vm.writeU32(cj, oj+value.PropNameOff, ni)
+	vm.writeU32(cj, oj+value.PropFlagsOff, fi)
+	vm.writeCellValue(cj, oj+value.PropValueOff, vi)
+}
+
+// reverseEntries reverses the object's logical entries [lo, hi) in place.
+func (vm *VM) reverseEntries(objRef uint32, lo, hi int) {
+	for lo < hi-1 {
+		vm.swapEntries(objRef, lo, hi-1)
+		lo, hi = lo+1, hi-1
+	}
+}
+
+// isTailKey reports whether keyRef is one of the three lazy-tail keys (prototype/caller/arguments),
+// caching the interned refs on first use (tailKeys). Gates the ownEntry materialization check so a
+// lookup of any other key pays only these compares, inline.
+func (vm *VM) isTailKey(keyRef uint32) bool {
+	if vm.tailKeyArgs == 0 {
+		vm.tailKeys()
+	}
+	return keyRef == vm.protoKey || keyRef == vm.tailKeyCaller || keyRef == vm.tailKeyArgs
+}
+
+// tailKeys interns isTailKey's three keys.
+func (vm *VM) tailKeys() {
+	vm.protoKeyRef()
+	vm.tailKeyCaller, _ = vm.internPropKey("caller")
+	vm.tailKeyArgs, _ = vm.internPropKey("arguments")
+}
+
+// maybeMaterializeFuncTail materializes objRef's deferred tail if it is a function carrying
+// FuncFlagLazyTail. Called by ownEntry (gated on a tail key) and forEachEntry (before enumerating).
+func (vm *VM) maybeMaterializeFuncTail(objRef uint32) {
+	cell := vm.objInternal(objRef)
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell {
+		return
+	}
+	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyTail == 0 {
+		return
+	}
+	_ = vm.materializeFuncTail(objRef, cell) // OOM is terminal; flag stays set for a retry
+}
+
+// orDefault returns v if non-zero, else dflt — for the function-family intrinsics, which are 0 until
+// installFunctionFamilies runs (functions created earlier fall back to %Function.prototype%).
+func orDefault(v, dflt uint32) uint32 {
+	if v != 0 {
+		return v
+	}
+	return dflt
+}
+
+// defineFuncMeta installs a function's non-writable/non-enumerable/configurable .length then .name (own-
+// property order is [length, name, …] per spec). The name here is STATIC (a FuncProto's declared or
+// inferred binding name), so it is interned — one pinned cell shared by every closure of the same
+// function — rather than a fresh string cell per creation. (setFuncName stays allocating for its
+// dynamic-name callers: interning an unbounded computed name would pin it forever.)
+func (vm *VM) defineFuncMeta(objRef uint32, name string, length float64) error {
+	if err := vm.setFuncLength(objRef, length); err != nil {
+		return err
+	}
+	nameRef, err := vm.internPropKey(name)
+	if err != nil {
+		return err
+	}
+	return vm.defineOwnProp(objRef, vm.nameKeyRef(), value.NewString(nameRef), value.PropConfigurable)
+}
+
+// setFuncName installs a function's .name: a non-writable, non-enumerable, configurable own property
+// (the attributes every built-in / user function's name carries).
+// hostFuncToString is Function.prototype.toString(): a user JS function returns its exact source text
+// ([[SourceText]]); a built-in / bound / source-less function returns a NativeFunction representation
+// `function name() { [native code] }`. A non-function receiver is a TypeError.
+func hostFuncToString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	if !this.IsFunction() {
+		return value.Undefined, vm.throwType("Function.prototype.toString requires that 'this' be a Function")
+	}
+	cell := vm.objInternal(this.Ref())
+	if cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell && vm.readU32(cell, value.FuncKindOff) == value.FuncKindJS {
+		if fp := vm.protoRef(vm.readU32(cell, value.FuncTargetOff)); fp.SourceText != "" {
+			return vm.AllocString(fp.SourceText)
+		}
+	}
+	name := ""
+	if n, _ := vm.getMember(this.Ref(), "name"); n.IsString() {
+		name = vm.strContentBE(n.Ref())
+	}
+	return vm.AllocString("function " + name + "() { [native code] }")
+}
+
+// hostThrowTypeError is %ThrowTypeError%: it unconditionally throws a TypeError. It backs the
+// Function.prototype caller/arguments poison-pill accessors and (per spec) is a frozen, anonymous,
+// length-0 intrinsic with no own prototype.
+func hostThrowTypeError(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+	return value.Undefined, vm.throwType("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
+}
+
+// funcStrictJS reports whether fnVal is a JS function and, if so, whether it is strict. A host built-in
+// or a non-function returns isJS=false (they keep the %ThrowTypeError% poison for .caller/.arguments).
+func (vm *VM) funcStrictJS(fnVal value.Value) (strict, isJS bool) {
+	if !fnVal.IsFunction() {
+		return false, false
+	}
+	cell := vm.objInternal(fnVal.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
+		return false, false
+	}
+	return vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict, true
+}
+
+// findActiveFrame walks the active frame chain and returns the topmost frame whose running function
+// is fnVal, or ok=false if fnVal is not currently executing. Used by the legacy .caller/.arguments
+// getters.
+//
+// The chain has TWO possible heads. vm.activeFrame is bytecode-dispatch bookkeeping, updated at each
+// dispatch frame transition; the NATIVE driver never touches it (doing so would put a write on every
+// call transition of the hot path for a legacy web-compat feature). What the native side does
+// maintain — in machine code, for free — is HdrCurrent, the same {frame, funcIdx} pair. So when a
+// lowered activation is on the stack, seed the walk from there instead.
+//
+// Without this a natively-running function is simply invisible to the walk, and .caller returns
+// null. That reads as "no caller", but `fn.caller === undefined` is FALSE for null, so the standard
+// legacy-feature-detection idiom (`arguments.callee.caller === undefined ? ... : caller(...)`) takes
+// the wrong branch and calls null.
+//
+// Gated on useNative, not on loweredDepth alone: the EMULATOR also bumps loweredDepth but never
+// publishes HdrCurrent, so its value would be stale there.
+func (vm *VM) findActiveFrame(fnVal value.Value) (mem.Ref, bool) {
+	target := vm.readU32(vm.objInternal(fnVal.Ref()), value.FuncTargetOff)
+	if frame, fn, ok := vm.activeChainHead(); ok {
+		if f, found := vm.walkActiveChain(frame, fn, target); found {
+			return f, true
+		}
+	}
+	return 0, false
+}
+
+// activeChainHead picks the head of the active frame chain: the native driver's HdrCurrent when a
+// lowered activation is running, else the bytecode dispatcher's activeFrame.
+func (vm *VM) activeChainHead() (mem.Ref, uint32, bool) {
+	if vm.useNative && vm.loweredDepth > vm.activeLowered {
+		if cur := vm.mem.ReadUint64(mem.HdrCurrent); cur != 0 {
+			// HdrCurrent's high word is the FLAT function id, which is exactly the ref a function
+			// value's target holds — so the walk compares them directly.
+			return mem.Ref(uint32(cur)), uint32(cur >> 32), true
+		}
+	}
+	if vm.activeFrame == 0 {
+		return 0, 0, false
+	}
+	return vm.activeFrame, vm.activeFunc, true
+}
+
+func (vm *VM) walkActiveChain(frame mem.Ref, fn, target uint32) (mem.Ref, bool) {
+	for frame != 0 {
+		if fn == target {
+			return frame, true
+		}
+		caller, retFunc := vm.legacyCallRecord(frame, fn)
+		if retFunc == shared.SentinelFunc {
+			return 0, false // a Go-entered native frame: the chain ends at the host boundary
+		}
+		frame, fn = caller, retFunc
+	}
+	return 0, false
+}
+
+// nativeActivation reports whether frame is a lowered activation, whose registers live in visa
+// registers and reach its window slots only at spill points: a frame the parked-exit registry
+// attributes and that is not running a deopted continuation, or any frame when the registry cannot
+// attribute every lowered one.
+func (vm *VM) nativeActivation(frame mem.Ref) bool {
+	if !vm.useNative {
+		return false
+	}
+	if _, deopt := vm.deoptSlots(frame); deopt {
+		return false
+	}
+	found := false
+	_, ok := vm.nat.ParkedFrames(vm.nat.ExitStack, nil, func(f uint32, _ shared.ParkedFrame) {
+		found = found || f == uint32(frame)
+	})
+	return found || !ok
+}
+
+// legacyCallRecord is the (caller frame, caller function) pair of fn's activation at frame, for the
+// legacy caller walk. A native activation that a bytecode frame called in-loop (callNativeInLoop) is
+// a Go-entered root, so its record holds the sentinel; its caller is the bytecode frame that made
+// the call, which vm.inLoopNative remembers for the innermost such call.
+func (vm *VM) legacyCallRecord(frame mem.Ref, fn uint32) (mem.Ref, uint32) {
+	caller, retFunc, _, _ := vm.bytecodeCallRecord(frame, fn)
+	if retFunc == shared.SentinelFunc && frame != 0 && frame == vm.inLoopNative.root {
+		return vm.inLoopNative.caller, vm.inLoopNative.fn
+	}
+	return caller, retFunc
+}
+
+// hostLegacyCaller is get Function.prototype.caller: a strict JS function, a host built-in, or a
+// non-function receiver keeps the %ThrowTypeError% poison (throws). A NON-strict function returns the
+// function that called its currently-executing activation, or null (not executing, no caller, or a strict
+// caller — which is hidden, not thrown).
+func hostLegacyCaller(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	if strict, isJS := vm.funcStrictJS(this); !isJS || strict {
+		return hostThrowTypeError(vm, this, nil)
+	}
+	frame, ok := vm.findActiveFrame(this)
+	if !ok {
+		return value.Null, nil
+	}
+	target := vm.readU32(vm.objInternal(this.Ref()), value.FuncTargetOff)
+	callerFrame, callerFunc := vm.legacyCallRecord(frame, target)
+	if callerFrame == 0 || callerFunc == shared.SentinelFunc {
+		return value.Null, nil // called from the top level / a host boundary — no caller
+	}
+	callerMeta := vm.protoRef(callerFunc)
+	if callerMeta.Strict {
+		return value.Null, nil // a strict caller is hidden
+	}
+	// A native caller keeps its funcObj where a bytecode one does. Validate the read: the slot must
+	// hold a function — junk yields null, never a wild value.
+	if callerFn := vm.readFuncObj(callerFrame, callerMeta.NumRegs); callerFn.IsFunction() {
+		return callerFn, nil
+	}
+	return value.Null, nil
+}
+
+// hostLegacyArguments is get Function.prototype.arguments: same poison rule; a non-strict function returns
+// its currently-executing activation's arguments object if one was materialized, else null.
+func hostLegacyArguments(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	if strict, isJS := vm.funcStrictJS(this); !isJS || strict {
+		return hostThrowTypeError(vm, this, nil)
+	}
+	frame, ok := vm.findActiveFrame(this)
+	if !ok {
+		return value.Null, nil
+	}
+	target := vm.readU32(vm.objInternal(this.Ref()), value.FuncTargetOff)
+	meta := vm.protoRef(target)
+	if !meta.UsesArguments {
+		return value.Null, nil // no arguments object exists for this activation
+	}
+	// Unlike .caller, this reads a bytecode REGISTER, not a metadata slot. A LOWERED activation
+	// keeps its registers in visa registers and writes a window slot only at spill points, so
+	// ArgumentsReg's slot holds whatever was last spilled — stale the moment the body reassigns the
+	// `arguments` binding. Reading it would hand out a since-replaced object (or, with the kind word
+	// and payload word going stale independently, a forged value). A native activation reports null.
+	// .caller is unaffected: it reads the call RECORD, which the native driver does maintain.
+	if vm.nativeActivation(frame) {
+		return value.Null, nil
+	}
+	if argv := vm.getReg(frame, meta.ArgumentsReg); argv.IsObjectLike() {
+		return argv, nil
+	}
+	return value.Null, nil
+}
+
+// installThrowTypeError builds the per-realm %ThrowTypeError% function (frozen: non-extensible, with
+// non-writable/non-configurable length 0 and name "") and installs it as the SET of
+// Function.prototype.{caller, arguments} (assignment always throws). The GET is the legacy accessor
+// (hostLegacyCaller/hostLegacyArguments): it throws for a strict/built-in function (the poison) but
+// returns the caller / arguments for a non-strict function (legacy web-compat behavior V8/Node match).
+func (vm *VM) installThrowTypeError(funcProto value.Value) error {
+	fn, err := vm.DefineHostFunc(functionPrototypeSetCallerFn)
+	if err != nil {
+		return err
+	}
+	empty, err := vm.AllocString("")
+	if err != nil {
+		return err
+	}
+	// length 0 and name "": present but non-writable, non-enumerable, non-configurable (frozen intrinsic).
+	if err := vm.defineOwnProp(fn.Ref(), vm.mustKey("length"), value.Number(0), 0); err != nil {
+		return err
+	}
+	if err := vm.defineOwnProp(fn.Ref(), vm.mustKey("name"), empty, 0); err != nil {
+		return err
+	}
+	vm.preventExtensions(fn.Ref())
+	vm.throwTypeErrorFn = fn
+
+	// Function.prototype.{caller, arguments}: get === set === %ThrowTypeError% (a strict/built-in/generator/
+	// arrow function inherits this poison). A non-strict ORDINARY function additionally gets its OWN
+	// caller/arguments accessors (installLegacyFunctionAccessors, from newFunction) whose GET returns the
+	// legacy caller / arguments — shadowing this poison. Those shared getters are created once here.
+	callerGet, err := vm.DefineHostFunc(hostLegacyCaller)
+	if err != nil {
+		return err
+	}
+	argsGet, err := vm.DefineHostFunc(hostLegacyArguments)
+	if err != nil {
+		return err
+	}
+	vm.legacyCallerGet, vm.legacyArgumentsGet = callerGet, argsGet
+	for _, name := range []string{"arguments", "caller"} {
+		key, kerr := vm.internPropKey(name)
+		if kerr != nil {
+			return kerr
+		}
+		if derr := vm.defineAccessor(funcProto.Ref(), key, fn, fn, value.PropConfigurable); derr != nil {
+			return derr
+		}
+	}
+	// The realm's shared accessor cells over those getters, built NOW rather than at the first sloppy
+	// function: they are per-realm state (realmFields), and a realm's snapshot is taken when CreateRealm
+	// finishes — a cell built lazily while the realm runs later would live only in the live fields and
+	// be dropped at the next realm switch, and rebuilt (a fresh pinned pair, never freed) on every
+	// cross-realm call that made a sloppy function.
+	return vm.ensureLegacyAccessors()
+}
+
+// installLegacyFunctionAccessors gives a non-strict ORDINARY function its own caller/arguments accessors
+// (get = the legacy getter, set = %ThrowTypeError%), shadowing the Function.prototype poison so
+// `fn.caller` returns the caller / arguments instead of throwing. Not for strict/generator/async/arrow/
+// method functions (they keep the inherited poison — the restricted-properties tests require no own prop).
+func (vm *VM) installLegacyFunctionAccessors(fnObj uint32) error {
+	if !vm.legacyCallerGet.IsFunction() {
+		return nil // %ThrowTypeError% not installed yet (early bootstrap; a fresh realm's field is zero)
+	}
+	if err := vm.ensureLegacyAccessors(); err != nil {
+		return err
+	}
+	// The function object is freshly built (only length/name/prototype defined), so both keys are
+	// absent: append entries pointing at the shared cells directly — no lookup, no per-function cell.
+	for _, a := range [2]struct{ key, acc uint32 }{
+		{vm.legacyCallerKey, vm.legacyCallerAcc}, {vm.legacyArgumentsKey, vm.legacyArgumentsAcc},
+	} {
+		count := vm.readU32(fnObj, value.ObjCountOff)
+		cellRef, eOff, err := vm.appendSlot(fnObj, count)
+		if err != nil {
+			return err
+		}
+		vm.writeU32(cellRef, eOff+value.PropNameOff, a.key)
+		vm.writeCellValue(cellRef, eOff+value.PropValueOff, value.Value{Kind: 0, Payload: uint64(a.acc)})
+		vm.writeU32(cellRef, eOff+value.PropFlagsOff, value.PropConfigurable|value.PropAccessor)
+		vm.writeU32(fnObj, value.ObjCountOff, count+1)
+		if err := vm.objHashAfterAppend(fnObj, a.key, cellRef, eOff, count+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ensureLegacyAccessors builds the running realm's two shared caller/arguments accessor cells and the
+// interned keys, once per realm (installThrowTypeError calls it as soon as the getters exist).
+func (vm *VM) ensureLegacyAccessors() error {
+	if vm.legacyCallerAcc == 0 {
+		// Build the running realm's two shared accessor cells + interned keys once (see the field
+		// comment for why sharing is sound). Pinned: every function points at them, and pinned cells
+		// are never swept — their getter/setter referents are realm GC roots (markRealm), so nothing
+		// inside dangles either. Each realm builds its own, over ITS getters and %ThrowTypeError%.
+		callerAcc, err := vm.makeAccessor(vm.legacyCallerGet, vm.throwTypeErrorFn)
+		if err != nil {
+			return err
+		}
+		argsAcc, err := vm.makeAccessor(vm.legacyArgumentsGet, vm.throwTypeErrorFn)
+		if err != nil {
+			return err
+		}
+		callerKey, err := vm.internPropKey("caller")
+		if err != nil {
+			return err
+		}
+		argsKey, err := vm.internPropKey("arguments")
+		if err != nil {
+			return err
+		}
+		vm.mem.Pin(mem.Ref(callerAcc))
+		vm.mem.Pin(mem.Ref(argsAcc))
+		vm.legacyCallerAcc, vm.legacyArgumentsAcc = callerAcc, argsAcc
+		vm.legacyCallerKey, vm.legacyArgumentsKey = callerKey, argsKey
+		// Publish both shared cells in the machine-visible header (together — the lowered sloppy
+		// function birth guards ONE and reads both). Until they exist the words are 0 and the inline
+		// path routes to the service; a realm switch republishes them (publishRealmHeader).
+		vm.mem.WriteUint64(mem.HdrLegacyCallerAcc, uint64(callerAcc))
+		vm.mem.WriteUint64(mem.HdrLegacyArgsAcc, uint64(argsAcc))
+	}
+	return nil
+}
+
+// funcNameFromKey derives a function's Named-Evaluation name from a property key (already a primitive
+// property key via ToPropertyKey): a symbol yields "[description]" — or "" when it has no description —
+// and any other key yields its string form. Used by OpSetFnName for computed object/class members.
+func (vm *VM) funcNameFromKey(key value.Value) string {
+	if key.IsSymbol() {
+		d := vm.readU32(key.Ref(), value.SymDescOff)
+		if d == 0 {
+			return "" // an anonymous symbol contributes no name
+		}
+		return "[" + vm.strContentBE(d) + "]"
+	}
+	return vm.toString(key) // a string key as-is; any other primitive key ToString'd (no user code)
+}
+
+// setFuncName gives a function its name. One with no length yet takes length 0 first, so that its own
+// keys come in CreateBuiltinFunction's order, length then name; setFuncLength sets the value in place.
+func (vm *VM) setFuncName(objRef uint32, name string) error {
+	if _, _, _, found := vm.ownEntry(objRef, vm.lengthKeyRef()); !found {
+		if err := vm.setFuncLength(objRef, 0); err != nil {
+			return err
+		}
+	}
+	nameVal, err := vm.AllocString(name)
+	if err != nil {
+		return err
+	}
+	return vm.defineOwnProp(objRef, vm.nameKeyRef(), nameVal, value.PropConfigurable)
+}
+
+// setFuncLength installs a function's .length (the formal-parameter count): non-writable,
+// non-enumerable, configurable.
+func (vm *VM) setFuncLength(objRef uint32, length float64) error {
+	return vm.defineOwnProp(objRef, vm.lengthKeyRef(), value.Number(length), value.PropConfigurable)
+}
+
+// markNonConstructor flags a host function as having no [[Construct]] (a method, static, getter, or
+// global function), so `new` on it throws. fnVal must be a host function value.
+// MarkNonConstructor makes a host function one `new` refuses (V8's ConstructorBehavior::kThrow).
+func (vm *VM) MarkNonConstructor(fnVal value.Value) { vm.markNonConstructor(fnVal) }
+
+func (vm *VM) markNonConstructor(fnVal value.Value) {
+	cell := vm.objInternal(fnVal.Ref())
+	vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagNonCtor)
+}
+
+// markSelfCreatesThis flags a host constructor as creating its own `this` (via ordinaryCreateFromConstructor
+// after argument validation), so construct() must not pre-create it. fnVal must be a host function value.
+func (vm *VM) markSelfCreatesThis(fnVal value.Value) {
+	vm.setHostFlag(fnVal, value.FuncFlagSelfThis)
+}
+
+// setHostFlag sets flag in host function fnVal's flags.
+func (vm *VM) setHostFlag(fnVal value.Value, flag uint32) {
+	cell := vm.objInternal(fnVal.Ref())
+	vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|flag)
+}
+
+// hostSelfCreatesThis reports whether a host constructor's cell carries the self-this flag.
+func (vm *VM) hostSelfCreatesThis(funcCell uint32) bool {
+	return vm.readU32(funcCell, value.FuncFlagsOff)&value.FuncFlagSelfThis != 0
+}
+
+// isMarkedNonConstructor reports whether a function object carries the non-constructor marker — used
+// for the Promise combinator resolve/reject element functions, which are bound functions (so their
+// state is GC-traced) but must not be constructable.
+func (vm *VM) isMarkedNonConstructor(ref uint32) bool {
+	if vm.notCtorKey == 0 {
+		return false
+	}
+	if cell := vm.objInternal(ref); cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell {
+		return false // the marker only ever goes on bound functions (newAnonBoundFnLen)
+	}
+	_, ok := vm.privateEntry(ref, vm.notCtorKey)
+	return ok
+}
+
+// hostConstructable reports whether a host (builtin) function is a constructor: every host function is,
+// unless explicitly flagged FuncFlagNonCtor (methods/statics/getters/global functions). Constructors —
+// Object/Array/Error/Map/Set/Promise and ad-hoc host constructors alike — are never flagged. (User JS
+// functions take the separate FuncKindJS construct path and never reach this check.)
+func (vm *VM) hostConstructable(funcCell uint32) bool {
+	return vm.readU32(funcCell, value.FuncFlagsOff)&value.FuncFlagNonCtor == 0
+}
+
+// isConstructor reports whether v can serve as a [[Construct]] target or newTarget (spec
+// IsConstructor). Mirrors the checks vm.construct performs: a non-constructor host method/static/getter
+// (FuncFlagNonCtor) and a generator JS function are not constructors; bound functions are.
+func (vm *VM) isConstructor(v value.Value) bool {
+	if !v.IsFunction() {
+		return false
+	}
+	cell := vm.objInternal(v.Ref())
+	if cell == 0 {
+		return false
+	}
+	if tag := vm.mem.Cell(mem.Ref(cell)).Tag; tag != value.TagFuncCell {
+		switch tag {
+		case value.TagWrappedFunc:
+			return false // a ShadowRealm wrapped function is never a constructor
+		case value.TagProxy:
+			// A proxy has [[Construct]] iff its target does (the get trap is irrelevant).
+			target := vm.readU32(cell, value.ProxyTargetOff)
+			return target != 0 && vm.isConstructor(value.NewFunction(target))
+		case value.TagBound:
+			// A bound function has [[Construct]] iff its target does — bind() of an arrow is not a constructor.
+			target := vm.readU32(cell, value.BoundTargetOff)
+			return !vm.isMarkedNonConstructor(v.Ref()) && target != 0 && vm.isConstructor(value.NewFunction(target))
+		default:
+			return !vm.isMarkedNonConstructor(v.Ref())
+		}
+	}
+	if vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
+		return vm.hostConstructable(cell)
+	}
+	p := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	// Generator/async functions have no [[Construct]]; nor do arrows, concise methods, and accessors —
+	// all of which carry NoPrototype (a class constructor and an ordinary function keep their .prototype).
+	return !p.IsGenerator && !p.IsAsync && !p.NoPrototype
+}
+
+// bindThisArg implements OrdinaryCallBindThis's ThisMode=global substitution: a non-strict callee
+// invoked with a nullish this binds the global object (globalThis), and a primitive this is boxed via
+// ToObject. A strict callee — or a this that is already an object — keeps the value unchanged. The only
+// error path is an allocation failure while boxing (an engine fault, never a JS throw — the nullish
+// case is handled here, so toObject is reached only for primitives, which never throw).
+//
+// fn is the callee's own function value: step 6.a.i reads globalEnv from calleeRealm.[[GlobalEnv]],
+// so a function built by ANOTHER realm's Function constructor binds THAT realm's globalThis, not the
+// caller's. Free (one nil check) until a second realm exists — realmsByGlobal is nil until the first
+// CreateRealm — and getFunctionRealm falls back to the current global whenever it can't tell.
+func (vm *VM) bindThisArg(strict bool, this, fn value.Value) (value.Value, error) {
+	if strict || this.IsObjectLike() {
+		return this, nil
+	}
+	if this == value.Undefined || this == value.Null {
+		if vm.realmsByGlobal != nil {
+			if g := vm.functionRealmOrCurrent(fn); g != 0 {
+				return value.NewObject(g), nil
+			}
+		}
+		return value.NewObject(vm.globalObj), nil
+	}
+	return vm.toObject(this) // box a String/Number/Boolean/Symbol/BigInt primitive
+}
+
+// newBoundFunction builds a Function.prototype.bind result: a callable object whose internal cell
+// is a TagBound holding the target, the bound `this` (in a value box), and the bound leading
+// arguments (in a dense elements cell). All state lives in mem — no Go closure — so the GC traces it.
+// Bound functions have no own .prototype (using one with `new` is a later refinement).
+//
+// BoundFunctionCreate (10.4.1.3) step 1 is `Let proto be ? targetFunction.[[GetPrototypeOf]]()` and
+// step 5 stamps THAT onto the new object — NOT %Function.prototype%. The difference is visible
+// whenever the target's own [[Prototype]] was moved off %Function.prototype%: for `class B extends A`
+// it is A, so `B.bind(null).make()` must still find A's statics. The read is the real internal method
+// (a Proxy target fires its getPrototypeOf trap), and it runs BEFORE the first Alloc because the trap
+// can execute arbitrary JS — the freshly allocated cells must not be exposed to a collection.
+func (vm *VM) newBoundFunction(target, thisArg value.Value, boundArgs []value.Value) (value.Value, error) {
+	proto, err := vm.getProtoResult(target.Ref())
+	if err != nil {
+		return value.Undefined, err
+	}
+	// A function object's cell: its own length and name, and an anonymous one's non-constructor
+	// marker, fill the three direct entries.
+	obj, err := vm.newObjectSized(value.FuncObjBodySize)
+	if err != nil {
+		return value.Undefined, err
+	}
+	protoRef := uint32(0) // a null [[Prototype]] (the trap may return null, or the target may have none)
+	if proto.IsObjectLike() {
+		protoRef = proto.Ref()
+	}
+	vm.writeU32(obj.Ref(), value.ObjProtoOff, protoRef) // unconditional: newObject seeded Object.prototype
+	// Nothing writes a bound this after this: a function bound to undefined (every promise resolving
+	// function and combinator element) takes the shared box.
+	thisBox := vm.undefThisBox
+	if thisBox == 0 || thisArg != value.Undefined {
+		if thisBox, err = vm.allocBox(thisArg); err != nil {
+			return value.Undefined, err
+		}
+	}
+	// The arguments are a bare elements cell: no array object around them, which nothing could see.
+	n := uint32(len(boundArgs))
+	args, err := vm.mem.Alloc(value.TagElements, value.ElemBodySize(n))
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.writeU32(args, value.ElemLengthOff, n)
+	vm.writeU32(args, value.ElemCapOff, n)
+	for i, a := range boundArgs {
+		vm.setElemAt(uint32(args), uint32(i), a)
+	}
+	cell, err := vm.mem.Alloc(value.TagBound, value.BoundBodySize)
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.writeU32(cell, value.BoundTargetOff, target.Ref())
+	vm.writeU32(cell, value.BoundThisOff, thisBox)
+	vm.writeU32(cell, value.BoundArgsOff, uint32(args))
+	vm.setObjInternal(obj.Ref(), cell)
+	return value.NewFunction(obj.Ref()), nil
+}
+
+// callBound invokes a bound function (internal cell boundCell): call the bound target with this =
+// the bound this and arguments = the bound leading args followed by callArgs.
+func (vm *VM) callBound(boundCell uint32, callArgs []value.Value) (value.Value, error) {
+	target := value.NewFunction(vm.readU32(boundCell, value.BoundTargetOff))
+	thisArg := vm.readBox(vm.readU32(boundCell, value.BoundThisOff))
+	if bound := vm.readU32(boundCell, value.BoundArgsOff); vm.readU32(bound, value.ElemLengthOff) != 0 {
+		// The bound arguments then the call's, in a window of a reused stack a nested call grows past.
+		top := len(vm.boundArgs)
+		vm.boundArgs = vm.appendBoundArgs(vm.boundArgs, boundCell)
+		vm.boundArgs = append(vm.boundArgs, callArgs...)
+		res, err := vm.Call(target, thisArg, vm.boundArgs[top:len(vm.boundArgs):len(vm.boundArgs)])
+		vm.boundArgs = vm.boundArgs[:top]
+		return res, err
+	}
+	// No bound arguments, so the call's are the target's. Function.prototype.call bound to a function
+	// (uncurryThis) calls it as call would, with this the first argument.
+	if thisArg.IsFunction() && vm.hostTrait(target) == hostTraitCall {
+		var rest []value.Value
+		if len(callArgs) > 1 {
+			rest = callArgs[1:]
+		}
+		return vm.Call(thisArg, arg(callArgs, 0), rest)
+	}
+	return vm.Call(target, thisArg, callArgs)
+}
+
+// argUnseen reports whether calling fn cannot observe the argument at index i: fn is an ordinary
+// strict-mode function with fewer than i+1 parameters, no rest parameter, no arguments object and no
+// direct eval (no environment of its own), so nothing it runs can read that argument. A caller may
+// then pass undefined there instead of building the value.
+func (vm *VM) argUnseen(fn value.Value, i int) bool {
+	if !fn.IsFunction() {
+		return false
+	}
+	cell := vm.objInternal(uint32(fn.Payload))
+	if vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
+		return false
+	}
+	p := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	return p.Strict && int(p.NumParams) <= i && !p.HasRest && !p.UsesArguments && !p.HasEnvSlots()
+}
+
+// appendBoundArgs appends the bound function boundCell's bound arguments to dst.
+func (vm *VM) appendBoundArgs(dst []value.Value, boundCell uint32) []value.Value {
+	args := vm.readU32(boundCell, value.BoundArgsOff)
+	for i := range vm.readU32(args, value.ElemLengthOff) {
+		dst = append(dst, vm.elemAt(args, i))
+	}
+	return dst
+}
+
+// buildArgsObject builds an Arguments exotic object (CreateUnmappedArgumentsObject /
+// CreateMappedArgumentsObject): an ORDINARY object (proto = %Object.prototype%, NOT an array) with a
+// non-enumerable `length`, enumerable indexed data properties for vals, @@iterator =
+// %Array.prototype.values%, a `callee` (the function when sloppy, a %ThrowTypeError% poison when
+// strict), and a TagArguments brand cell carrying the [[ParameterMap]]. mapBoxes is nil for an
+// UNMAPPED object; otherwise mapBoxes[i] (when non-zero) is the shared parameter-binding box that
+// arguments[i] aliases — appended in place of a plain copy so reads/writes track the parameter.
+func (vm *VM) buildArgsObject(vals []value.Value, unmapped bool, fnVal value.Value, mapBoxes []uint32) (value.Value, error) {
+	obj, err := vm.newObject()
+	if err != nil {
+		return value.Undefined, err
+	}
+	ref := obj.Ref()
+	if vm.realmProtoMirrorRef != 0 && vm.readU32(vm.realmProtoMirrorRef, value.RealmArgsCalleeSlot*4) == 0 {
+		vm.armArgsBirth()
+	}
+	if len(vals)+3 <= value.DirectProps {
+		if err := vm.fillArgsEntries(ref, vals, unmapped, fnVal, mapBoxes); err != nil {
+			return value.Undefined, err
+		}
+		return vm.brandArgs(obj, mapBoxes)
+	}
+	lenKey, err := vm.internPropKey("length")
+	if err != nil {
+		return value.Undefined, err
+	}
+	if err := vm.appendProp(ref, lenKey, value.Number(float64(len(vals))), value.PropWritable|value.PropConfigurable); err != nil {
+		return value.Undefined, err
+	}
+	for i, v := range vals {
+		idxKey, kerr := vm.indexKey(uint32(i))
+		if kerr != nil {
+			return value.Undefined, kerr
+		}
+		if i < len(mapBoxes) && mapBoxes[i] != 0 { // a mapped index: share the parameter's binding box
+			if err := vm.appendPropBox(ref, idxKey, mapBoxes[i], value.DefaultDataAttrs); err != nil {
+				return value.Undefined, err
+			}
+		} else if err := vm.appendProp(ref, idxKey, v, value.DefaultDataAttrs); err != nil {
+			return value.Undefined, err
+		}
+	}
+	if err := vm.appendProp(ref, vm.symIterator, vm.arrayValuesFn, value.PropWritable|value.PropConfigurable); err != nil {
+		return value.Undefined, err
+	}
+	calleeKey, err := vm.internPropKey("callee")
+	if err != nil {
+		return value.Undefined, err
+	}
+	if unmapped {
+		if vm.throwTypeErrorFn != value.Undefined { // poison-pill accessor (non-enumerable, non-configurable)
+			if err := vm.defineAccessor(ref, calleeKey, vm.throwTypeErrorFn, vm.throwTypeErrorFn, 0); err != nil {
+				return value.Undefined, err
+			}
+		}
+	} else if err := vm.appendProp(ref, calleeKey, fnVal, value.PropWritable|value.PropConfigurable); err != nil {
+		return value.Undefined, err
+	}
+	return vm.brandArgs(obj, mapBoxes)
+}
+
+// fillArgsEntries gives the fresh object ref buildArgsObject's entries for at most DirectProps-3
+// arguments, in its order and attributes, written straight into the direct block: of an append's
+// choke point (appendPropAt, defineAccessor), a fresh object that is no scope object, no prototype
+// and no object a protector watches keeps only the indexed-entry flag and the shape and index upkeep.
+func (vm *VM) fillArgsEntries(ref uint32, vals []value.Value, unmapped bool, fnVal value.Value, mapBoxes []uint32) error {
+	lenKey, err := vm.internPropKey("length")
+	if err != nil {
+		return err
+	}
+	calleeKey, err := vm.internPropKey("callee")
+	if err != nil {
+		return err
+	}
+	put := func(key uint32, v value.Value, flags uint32) error {
+		count := vm.readU32(ref, value.ObjCountOff)
+		cellRef, eOff, err := vm.heap.WriteEntry(ref, count, key, v, flags)
+		if err != nil {
+			return err
+		}
+		vm.heap.ShapeAppended(ref, key, cellRef, eOff, count+1, vm.shapeRoot())
+		return vm.heap.IndexAppended(ref, key, cellRef, eOff, count+1)
+	}
+	if err := put(lenKey, value.Number(float64(len(vals))), value.PropWritable|value.PropConfigurable); err != nil {
+		return err
+	}
+	for i, v := range vals {
+		key, err := vm.indexKey(uint32(i))
+		if err != nil {
+			return err
+		}
+		if i < len(mapBoxes) && mapBoxes[i] != 0 {
+			v = value.NewBox(mapBoxes[i])
+		}
+		if err := put(key, v, value.DefaultDataAttrs); err != nil {
+			return err
+		}
+	}
+	if len(vals) > 0 {
+		vm.writeU32(ref, value.ObjFlagsOff, vm.readU32(ref, value.ObjFlagsOff)|value.ObjHasIndexedEntry)
+		vm.dropIdxMemo()
+	}
+	if err := put(vm.symIterator, vm.arrayValuesFn, value.PropWritable|value.PropConfigurable); err != nil {
+		return err
+	}
+	if !unmapped {
+		return put(calleeKey, fnVal, value.PropWritable|value.PropConfigurable)
+	}
+	if vm.throwTypeErrorFn == value.Undefined {
+		return nil
+	}
+	cell, err := vm.makeAccessor(vm.throwTypeErrorFn, vm.throwTypeErrorFn)
+	if err != nil {
+		return err
+	}
+	return put(calleeKey, value.Value{Kind: 0, Payload: uint64(cell)}, value.PropAccessor)
+}
+
+// armArgsBirth interns the keys the call kernel's arguments object birth reads and republishes the
+// realm protos cell that holds them, at the first arguments object the bytecode tier builds.
+func (vm *VM) armArgsBirth() {
+	if _, err := vm.internPropKey("callee"); err != nil {
+		return
+	}
+	for i := range value.RealmArgsIndexKeys {
+		if _, err := vm.indexKey(uint32(i)); err != nil {
+			return
+		}
+	}
+	vm.publishRealmProtos()
+}
+
+// brandArgs gives the arguments object obj its brand and [[ParameterMap]] cell.
+func (vm *VM) brandArgs(obj value.Value, mapBoxes []uint32) (value.Value, error) {
+	ref := obj.Ref()
+	// Brand + [[ParameterMap]] cell: mapCount is the highest mapped index + 1 (trailing-unmapped slots
+	// within range store 0); 0 = an unmapped object (a pure brand, for Object.prototype.toString).
+	mapCount := uint32(0)
+	for i, b := range mapBoxes {
+		if b != 0 {
+			mapCount = uint32(i) + 1
+		}
+	}
+	cell, err := vm.mem.Alloc(value.TagArguments, value.ArgsBodySize(mapCount))
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.writeU32(cell, value.ArgsMapCountOff, mapCount)
+	for i := uint32(0); i < mapCount; i++ {
+		vm.writeU32(cell, value.ArgsSlotsOff+int(i)*4, mapBoxes[i])
+	}
+	vm.setObjInternal(ref, cell)
+	return obj, nil
+}
+
+// templateObject implements GetTemplateObject for tagged-template site siteIdx in the current
+// module: returns the realm-cached frozen template object if present, else builds it (the cooked
+// `strings` array with a frozen, non-enumerable `.raw` array), freezes it, caches it, and returns
+// it — so every evaluation of the same site hands the tag function the SAME object.
+func (vm *VM) templateObject(siteIdx uint16) (value.Value, error) {
+	key := uint64(vm.curMid)<<32 | uint64(siteIdx)
+	if ref, ok := vm.templateCache[key]; ok {
+		return value.NewObject(ref), nil
+	}
+	site := vm.art.Templates[siteIdx]
+	cooked, err := vm.fixedCookedArray(site.Cooked, site.CookedValid)
+	if err != nil {
+		return value.Undefined, err
+	}
+	raw, err := vm.fixedStringArray(site.Raw)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if err := vm.freezeObjectRef(raw.Ref()); err != nil {
+		return value.Undefined, err
+	}
+	rawKey, err := vm.internPropKey("raw")
+	if err != nil {
+		return value.Undefined, err
+	}
+	if err := vm.defineOwnProp(cooked.Ref(), rawKey, raw, 0); err != nil { // .raw: non-enumerable, non-writable, non-configurable
+		return value.Undefined, err
+	}
+	if err := vm.freezeObjectRef(cooked.Ref()); err != nil {
+		return value.Undefined, err
+	}
+	if vm.templateCache == nil {
+		vm.templateCache = map[uint64]uint32{}
+	}
+	vm.templateCache[key] = cooked.Ref()
+	return cooked, nil
+}
+
+// fixedStringArray builds a fresh Array whose elements are the given strings (each AllocString'd).
+func (vm *VM) fixedStringArray(parts []string) (value.Value, error) {
+	arr, err := vm.newArray(uint32(len(parts)))
+	if err != nil {
+		return value.Undefined, err
+	}
+	elems := vm.arrayElements(arr.Ref())
+	for i, s := range parts {
+		sv, serr := vm.AllocString(s)
+		if serr != nil {
+			return value.Undefined, serr
+		}
+		if elems != 0 {
+			vm.setElemAt(elems, uint32(i), sv)
+		}
+	}
+	return arr, nil
+}
+
+// fixedCookedArray is fixedStringArray for a tagged template's cooked segments: where valid[i] is
+// false (an invalid escape) the element is undefined rather than a string. A nil valid means every
+// segment is valid (the common case).
+func (vm *VM) fixedCookedArray(parts []string, valid []bool) (value.Value, error) {
+	arr, err := vm.newArray(uint32(len(parts)))
+	if err != nil {
+		return value.Undefined, err
+	}
+	elems := vm.arrayElements(arr.Ref())
+	for i, s := range parts {
+		sv := value.Undefined
+		if valid == nil || valid[i] {
+			if sv, err = vm.AllocString(s); err != nil {
+				return value.Undefined, err
+			}
+		}
+		if elems != 0 {
+			vm.setElemAt(elems, uint32(i), sv)
+		}
+	}
+	return arr, nil
+}
+
+// freezeObjectRef applies SetIntegrityLevel(O, frozen): prevent extensions, clear every own
+// property's configurable bit (and a data property's writable bit), and lock an array's dense
+// elements + length. The shared core of Object.freeze and the tagged-template object build.
+func (vm *VM) freezeObjectRef(ref uint32) error {
+	if _, err := vm.doPreventExtensions(vm.refValue(ref)); err != nil {
+		return err
+	}
+	vm.notePromiseObject(ref)
+	vm.forEachEntry(ref, func(cellRef uint32, eOff int, _ uint32) bool {
+		f := vm.readU32(cellRef, eOff+value.PropFlagsOff) &^ value.PropConfigurable
+		if f&value.PropAccessor == 0 {
+			f &^= value.PropWritable
+		}
+		vm.writeU32(cellRef, eOff+value.PropFlagsOff, f)
+		return true
+	})
+	if elems := vm.arrayElements(ref); elems != 0 {
+		return vm.arraySetIntegrity(elems, true)
+	}
+	return nil
+}
+
+// isArgumentsObject reports whether objRef is an Arguments exotic object — it carries a TagArguments
+// internal cell (its [[ParameterMap]] brand). Used by Object.prototype.toString ("[object Arguments]")
+// and the mapped-index alias hooks.
+func (vm *VM) isArgumentsObject(objRef uint32) bool {
+	cell := vm.objInternal(objRef)
+	return cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagArguments
+}
+
+// argMappedBox returns the shared parameter box for a mapped arguments index — the box arguments[i]
+// aliases — or 0 when objRef is not an Arguments object, the key is not an in-range mapped index, or
+// the index has been unmapped (delete / non-writable redefine). cell is the TagArguments internal cell.
+func (vm *VM) argMappedBox(objRef, keyRef uint32) uint32 {
+	cell := vm.objInternal(objRef)
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagArguments {
+		return 0
+	}
+	mapCount := vm.readU32(cell, value.ArgsMapCountOff)
+	if mapCount == 0 || vm.isSymbolKey(keyRef) {
+		return 0
+	}
+	idx, ok := canonicalIndexString(vm.mem.ReadString(keyRef))
+	if !ok || idx >= mapCount {
+		return 0
+	}
+	return vm.readU32(cell, value.ArgsSlotsOff+int(idx)*4)
+}
+
+// argUnmap clears the [[ParameterMap]] entry for a mapped arguments index (delete / non-writable or
+// accessor redefine breaks the alias). A no-op when objRef is not an Arguments object or idx is out
+// of the mapped range.
+func (vm *VM) argUnmap(objRef uint32, idx uint32) {
+	cell := vm.objInternal(objRef)
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagArguments {
+		return
+	}
+	if idx < vm.readU32(cell, value.ArgsMapCountOff) {
+		vm.writeU32(cell, value.ArgsSlotsOff+int(idx)*4, 0)
+	}
+}
+
+// argDetachBox breaks the box sharing of a mapped arguments DATA index: it gives keyRef's entry its
+// own box (a copy of the current value), so the parameter binding (still on the old shared box) and
+// arguments[i] no longer alias. Used when a redefine makes the index non-writable. A no-op for an
+// accessor entry (its storage is already a private accessor cell, not the shared box).
+func (vm *VM) argDetachBox(objRef, keyRef uint32) {
+	vm.forEachEntry(objRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
+		if nameRef != keyRef {
+			return true
+		}
+		if vm.readU32(cellRef, eOff+value.PropFlagsOff)&value.PropAccessor == 0 {
+			// Unshare: replace the KindBox alias with the current value stored INLINE (an unaliased
+			// entry is just an inline value).
+			vm.writeCellValue(cellRef, eOff+value.PropValueOff, vm.entryValue(cellRef, eOff))
+		}
+		return false
+	})
+}
+
+// argumentsValue returns what belongs in the callee's ArgumentsReg.
+//
+// For an ArgsLengthOnly callee (compiler.argumentsLengthOnly: every reference is
+// `arguments.length`) that is the ARGUMENT COUNT as a Number, and NO object is built -- newObject,
+// the "length" intern, an appendProp per index, @@iterator and callee are all skipped. The compiler
+// reads the slot directly for `arguments.length`, so nothing can observe the difference.
+//
+// Every bind path routes through here so the six of them cannot drift.
+func (vm *VM) argumentsValue(callee *bytecode.FuncProto, args []value.Value, fnVal value.Value, mapBoxes []uint32) (value.Value, error) {
+	if callee.ArgsLengthOnly {
+		return value.Number(float64(len(args))), nil
+	}
+	return vm.buildArgsObject(args, callee.Strict || !callee.SimpleParams, fnVal, mapBoxes)
+}
+
+// makeArguments builds the arguments object for a callee that references `arguments`, reading the c
+// call arguments from the caller frame at [base+2, base+2+c). calleeFrame/callee are the callee's
+// freshly-pushed frame + proto: for a MAPPED (sloppy, simple-param) callee, each mapped parameter
+// slot is boxed in place here and its box shared with the matching index, so arguments[i] aliases
+// the parameter binding. (The compiler still EMITS the prologue OpBoxLocal for those slots —
+// compiler.go's mappedArgs arm — and relies on its idempotence; it does not suppress it.)
+func (vm *VM) makeArguments(frame mem.Ref, base, c uint16, calleeFrame mem.Ref, callee *bytecode.FuncProto, fnVal value.Value) (value.Value, error) {
+	vals := make([]value.Value, c)
+	for i := uint16(0); i < c; i++ {
+		vals[i] = vm.getReg(frame, base+2+i)
+	}
+	mapBoxes := vm.mappedArgBoxes(calleeFrame, callee, c)
+	return vm.argumentsValue(callee, vals, fnVal, mapBoxes)
+}
+
+// mappedArgBoxes boxes the mapped parameter slots of a sloppy simple-param callee in its frame and
+// returns the per-index shared box refs (nil for an unmapped callee). Mapped indices are positions
+// [0, min(numFormals, nargs)) whose name is not shadowed by a later duplicate parameter
+// (MappedParamSlots[i] == argUnmapped marks a shadowed/unmapped position). Each mapped slot is
+// boxed in place (R[slot] = box(R[slot])) and the box shared with arguments[i].
+// The compiler does NOT suppress the prologue OpBoxLocal for these slots — it emits it
+// unconditionally and relies on the op being IDEMPOTENT (vm.dispatch's arm re-uses an existing box;
+// SvcBoxLocal returns the same ref). So a slot NOT reached here — index >= min(nargs, numFormals),
+// or a non-register call path — is still boxed by the prologue. Every mapped param therefore holds
+// a box once the prologue has run, whatever the argument count was.
+func (vm *VM) mappedArgBoxes(calleeFrame mem.Ref, callee *bytecode.FuncProto, nargs uint16) []uint32 {
+	if !callee.MappedArgs || len(callee.MappedParamSlots) == 0 {
+		return nil
+	}
+	if callee.ArgsLengthOnly {
+		return nil // no arguments object is built, so there is nothing for a box to alias into
+	}
+	n := len(callee.MappedParamSlots)
+	if int(nargs) < n {
+		n = int(nargs)
+	}
+	boxes := make([]uint32, n)
+	for i := 0; i < n; i++ {
+		slot := callee.MappedParamSlots[i]
+		if slot == bytecode.ArgUnmapped {
+			continue
+		}
+		box, err := vm.allocBox(vm.getReg(calleeFrame, slot))
+		if err != nil {
+			return boxes // an alloc failure leaves the rest unmapped — degrades to a plain copy, never wrong
+		}
+		vm.setReg(calleeFrame, slot, value.NewBox(box))
+		boxes[i] = box
+	}
+	return boxes
+}
+
+// argumentsFromSlice builds the arguments object from a Go slice — the vm.Call / construct / generator
+// path. Always UNMAPPED (mapped aliasing is materialized on the register-call path, which owns the
+// callee frame); strict picks the poison `callee`, fnVal supplies the sloppy data `callee`.
+func (vm *VM) argumentsFromSlice(args []value.Value, strict bool, fnVal value.Value) (value.Value, error) {
+	return vm.buildArgsObject(args, strict, fnVal, nil)
+}
+
+// makeRest builds a rest parameter's array — the call arguments at index numParams onward, read from
+// the caller frame at [base+2+numParams, base+2+c). Empty when there are no extra arguments. The
+// OpCall-path counterpart of makeArguments (which takes all of them).
+func (vm *VM) makeRest(frame mem.Ref, base, numParams, c uint16) (value.Value, error) {
+	var n uint16
+	if c > numParams {
+		n = c - numParams
+	}
+	arr, err := vm.newArray(uint32(n))
+	if err != nil {
+		return value.Undefined, err
+	}
+	if elems := vm.arrayElements(arr.Ref()); elems != 0 {
+		for i := uint16(0); i < n; i++ {
+			vm.setElemAt(elems, uint32(i), vm.getReg(frame, base+2+numParams+i))
+		}
+	}
+	return arr, nil
+}
+
+// restFromSlice builds a rest parameter's array (a real Array, NOT an arguments object) from a Go
+// slice — the vm.Call / construct path.
+func (vm *VM) restFromSlice(args []value.Value, numParams uint16) (value.Value, error) {
+	var tail []value.Value
+	if int(numParams) < len(args) {
+		tail = args[numParams:]
+	}
+	arr, err := vm.newArray(uint32(len(tail)))
+	if err != nil {
+		return value.Undefined, err
+	}
+	if elems := vm.arrayElements(arr.Ref()); elems != 0 {
+		for i, a := range tail {
+			vm.setElemAt(elems, uint32(i), a)
+		}
+	}
+	return arr, nil
+}
+
+// AllocString allocates a JS string with the given contents in the VM's memory and returns
+// its value. Host builtins use it to build thrown-error messages and string results that must
+// live in vm memory (surviving the frame unwind), mirroring the engine's own error strings.
+//
+// "Contents" means a sequence of UTF-16 code units, so the WTF-8 bytes handed in must be canonical —
+// and the Go-side string building that produces them cannot keep that invariant on its own. A builder,
+// a `+` or a strings.Repeat splices byte slices, and a piece ending in a lone high surrogate meeting one
+// starting with a lone low surrogate spells a valid pair in 3+3 bytes where the encoding writes 4;
+// downstream, where string identity is BYTE identity, that value is not === to its own literal. The `+`
+// OPERATOR repairs its own seam in concatStrRefs and a rope repairs its leaf boundaries in flattenStr,
+// neither of which comes through here. This is the same repair for every host builtin at once, applied
+// where Go-built bytes enter the arena instead of at each of Array#join, String#concat, #replace,
+// #replaceAll, #repeat and String.raw — all of which spliced without it. Canonicalize returns s
+// untouched and unallocated when there is nothing to fuse, which is nearly always.
+func (vm *VM) AllocString(s string) (value.Value, error) {
+	s = wtf8.Canonicalize(s)
+	ref, err := vm.mem.AllocString(tagString, s, uint32(len(s)))
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.heap.SetStrASCII(uint32(ref), wtf8.IsASCII(s))
+	return value.NewString(ref), nil
+}
+
+// StringContent returns the contents of a JS string value, or ("", false) if v is not a
+// string. Host builtins use it to inspect string arguments (e.g. SameValue over two strings,
+// which compares by content) and thrown-error messages.
+func (vm *VM) StringContent(v value.Value) (string, bool) {
+	if !v.IsString() {
+		return "", false
+	}
+	flat, err := vm.flattenStr(v.Ref()) // flatten a cons before reading its bytes
+	if err != nil {
+		return "", true
+	}
+	return vm.internedString(flat), true
+}
+
+// DefineHostObject binds a global object whose named properties are host functions — the
+// shape of a builtin namespace such as the test262 `assert`. Each method becomes a callable
+// property reachable by a member call (o.m(args), this = the object). Distinct from a bare
+// DefineHostFunc, which binds a callable directly; a callable that ALSO carries properties
+// (a function object) is a later addition.
+func (vm *VM) DefineHostObject(name string, methods map[string]HostFunc) error {
+	obj, err := vm.newObject()
+	if err != nil {
+		return err
+	}
+	for _, m := range slices.Sorted(maps.Keys(methods)) {
+		key, err := vm.internPropKey(m)
+		if err != nil {
+			return err
+		}
+		fnVal, err := vm.DefineHostFunc(methods[m])
+		if err != nil {
+			return err
+		}
+		if err := vm.setProp(obj.Ref(), key, fnVal); err != nil {
+			return err
+		}
+	}
+	return vm.DefineGlobal(name, obj)
+}
+
+// NewObject allocates an empty plain object and returns its value. Host builtins use it to build
+// result and exotic objects (e.g. a Test262Error instance).
+func (vm *VM) NewObject() (value.Value, error) { return vm.newObject() }
+
+// NewIterResult is CreateIterResultObject(v, done): a plain { value, done }.
+func (vm *VM) NewIterResult(v value.Value, done bool) (value.Value, error) {
+	return vm.iterResult(v, done)
+}
+
+// SetProperty sets property name on an object-or-function value (array-aware). A non-object
+// target is a no-op, mirroring sloppy-mode assignment.
+func (vm *VM) SetProperty(obj value.Value, name string, v value.Value) error {
+	if !obj.IsObjectLike() {
+		return nil
+	}
+	return vm.setMember(obj.Ref(), name, v)
+}
+
+// GetProperty reads property name from an object-or-function value (array-aware); undefined for
+// a non-object target or an absent property.
+func (vm *VM) GetProperty(obj value.Value, name string) (value.Value, error) {
+	if !obj.IsObjectLike() {
+		return value.Undefined, nil
+	}
+	return vm.getMember(obj.Ref(), name)
+}
+
+// GetPropertyRef is GetProperty for a name already interned (InternKey) that PlainPropKey accepts,
+// read with no hashing of the name.
+func (vm *VM) GetPropertyRef(obj value.Value, keyRef uint32) (value.Value, error) {
+	if !obj.IsObjectLike() {
+		return value.Undefined, nil
+	}
+	objRef := obj.Ref()
+	if t, h, ok := vm.proxyParts(objRef); ok {
+		return vm.proxyGet(t, h, keyRef, obj)
+	}
+	return vm.readMember(obj, objRef, keyRef)
+}
+
+// GetPropertyCached is GetPropertyRef with a host's one-word cache, *idx, of where keyRef was last
+// found: the direct-block index of an own data property of a plain object, re-validated on every read
+// as opGetProp's per-name inline cache is, so a stale or foreign index only misses. A miss looks the
+// name up once: an own find refills the cache, and a name the object does not own is answered by the
+// prototype chain cache when it can be.
+func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, idx *uint32) (value.Value, error) {
+	if !obj.IsObjectLike() || vm.anyDeferredNs {
+		return vm.GetPropertyRef(obj, keyRef)
+	}
+	objRef := obj.Ref()
+	if vm.objInternal(objRef) != 0 {
+		return vm.GetPropertyRef(obj, keyRef)
+	}
+	if eOff, ok := vm.ownDataAt(objRef, keyRef, *idx); ok {
+		if v := vm.entryValue(objRef, eOff); !v.IsMissing() {
+			return v, nil
+		}
+	} else if cell, eOff, flags, found := vm.ownEntry(objRef, keyRef); found {
+		if flags&(value.PropAccessor|value.PropDeleted) == 0 {
+			if cell == objRef {
+				*idx = uint32((eOff - value.ObjEntriesOff) / value.PropEntrySize)
+			}
+			if v := vm.entryValue(cell, eOff); !v.IsMissing() {
+				return v, nil
+			}
+		}
+	} else if p := vm.readU32(objRef, value.ObjProtoOff); p != 0 {
+		if v, ok, err := vm.chainProbe(obj, p, keyRef); ok {
+			return v, err
+		}
+	} else {
+		return value.Undefined, nil
+	}
+	return vm.readMember(obj, objRef, keyRef)
+}
+
+// SetPropertyRef is strict-mode obj[key] = v (ObjectSet) for a name already interned that
+// PlainPropKey accepts.
+func (vm *VM) SetPropertyRef(obj value.Value, keyRef uint32, v value.Value) error {
+	return vm.setPropValue(obj, keyRef, v, true)
+}
+
+// SetPropertyCached is SetPropertyRef with the cache GetPropertyCached keeps: a hit on an own
+// writable data property is the whole [[Set]], as opSetProp's inline cache hit is.
+func (vm *VM) SetPropertyCached(obj value.Value, keyRef uint32, v value.Value, idx *uint32) error {
+	if obj.IsObjectLike() && vm.objInternal(obj.Ref()) == 0 && vm.readU32(obj.Ref(), value.ObjFlagsOff)&value.ObjModuleNamespace == 0 {
+		objRef := obj.Ref()
+		eOff, ok := vm.ownDataAt(objRef, keyRef, *idx)
+		if !ok {
+			var cell, flags uint32
+			if cell, eOff, flags, ok = vm.ownEntry(objRef, keyRef); ok {
+				ok = cell == objRef && flags&(value.PropAccessor|value.PropDeleted) == 0
+				if ok {
+					*idx = uint32((eOff - value.ObjEntriesOff) / value.PropEntrySize)
+				}
+			}
+		}
+		if ok && vm.readU32(objRef, eOff+value.PropFlagsOff)&value.PropWritable != 0 {
+			vm.setEntryValue(objRef, eOff, v)
+			return nil
+		}
+	}
+	return vm.SetPropertyRef(obj, keyRef, v)
+}
+
+// ownDataAt is the offset of objRef's direct entry idx when it is a data property named keyRef.
+func (vm *VM) ownDataAt(objRef, keyRef, idx uint32) (int, bool) {
+	eOff, ok := vm.directEntryOff(objRef, idx)
+	if !ok || vm.readU32(objRef, eOff+value.PropNameOff) != keyRef {
+		return 0, false
+	}
+	return eOff, vm.readU32(objRef, eOff+value.PropFlagsOff)&(value.PropAccessor|value.PropDeleted) == 0
+}
+
+// PlainPropKey reports whether name is no array index, no canonical numeric string and not
+// "length", so arrays and typed arrays read it as an ordinary property.
+func PlainPropKey(name string) bool {
+	if name == "length" {
+		return false
+	}
+	if _, ok := canonicalIndexString(name); ok {
+		return false
+	}
+	_, ok := canonicalNumericIndex(name)
+	return !ok
+}
+
+// ToNumber, ToBoolean, and ToString expose JS coercion to host builtins (Number/Boolean/String/
+// isNaN and the like).
+func (vm *VM) ToNumber(v value.Value) float64 { return vm.toNumber(v) }
+func (vm *VM) ToBoolean(v value.Value) bool   { return vm.toBoolean(v) }
+func (vm *VM) ToString(v value.Value) string  { return vm.toString(v) }
+
+// callHost invokes the host (Go) builtin at hostIdx with `this` = R[base] and the argc
+// arguments in R[base+2 .. base+1+argc], writing the result to R[dst]. A *ThrownError it
+// returns unwinds like any JS throw; any other error is an engine fault. The OpCall dispatch
+// in Run resolves host-vs-JS from the function cell and calls this for the host case (the JS
+// case is handled inline there, since it drives the call stack). fn is the callee's own function
+// value, needed (only in the rare cross-realm case) to run it under its own [[Realm]] — see
+// calleeRealmSwitch; the caller already had it in hand to classify the callee, so this costs
+// nothing extra to plumb through.
+//
+// cell is fn's function cell, read once here: it names the builtin and, against the running realm,
+// whether the call needs the switch at all.
+func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32, fn value.Value) error {
+	hostIdx := vm.readU32(cell, value.FuncTargetOff)
+	if hostIdx >= uint32(len(vm.hostFuncs)) || vm.hostFuncs[hostIdx] == nil {
+		return fmt.Errorf("%w: host function id %d out of range", ErrUnknownOpcode, hostIdx)
+	}
+	// A host builtin is arbitrary engine code: Object.defineProperty / setPrototypeOf / delete can
+	// mutate a prototype chain, and the bytecode dispatch loop reaches them HERE rather than through
+	// vm.Call, which is where the idxHas memo is invalidated. Without this,
+	// `Object.defineProperty(Array.prototype,"3",{set})` after the memo warmed would leave `a[3]=9`
+	// taking the dense path past the inherited setter, on the bytecode tier only.
+	vm.dropIdxMemo()
+	this := vm.getReg(frame, base)
+	// An activation, so it may cost stack — see enterHostActivation.
+	ha, ferr := vm.enterHostActivation()
+	if ferr != nil {
+		return ferr
+	}
+	depth := vm.hostCallDepth
+	vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
+	var savedRealm *realmFields
+	var swapped bool
+	if vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) {
+		savedRealm, swapped = vm.calleeRealmSwitch(fn)
+	}
+	savedNT := vm.takeNewTarget()
+	// The arguments are the caller's operand region itself (regWindow), which the caller's frame
+	// keeps alive and nothing writes until the call returns. Convention: a host builtin neither
+	// writes nor retains its args slice (everything durable is copied into mem cells already).
+	vm.hostCell = cell
+	res, err := vm.hostFuncs[hostIdx](vm, this, vm.regWindow(frame, base+2, argc))
+	vm.hostNewTarget = savedNT
+	if swapped {
+		vm.restoreCallerRealm(savedRealm)
+	}
+	vm.hostCallDepth = depth
+	vm.leaveHostActivation(ha)
+	if err != nil {
+		return err
+	}
+	vm.setReg(frame, dst, res)
+	return nil
+}
+
+// regWindow is frame's registers r .. r+n-1 in place, nil for none.
+func (vm *VM) regWindow(frame mem.Ref, r, n uint16) []value.Value {
+	if n == 0 {
+		return nil
+	}
+	return unsafe.Slice((*value.Value)(unsafe.Pointer(&vm.mem.Bytes()[frame+regBase+mem.Ref(r)*mem.SlotSize])), n)
+}
+
+// hostActivationSlots is the frame a HOST (Go builtin) activation charges to the shared mem call stack
+// when it charges at all (enterHostActivation decides): 2 slots, 40 bytes with the header. The window
+// itself is never addressed — a Go builtin keeps its locals and its `this` on the GO stack and reads
+// its args in the caller's frame — so this is a COUNTER, sized to match the smallest JS frame (NumRegs 0 + the call
+// record and `this` slots every frame carries; see frameSlots) so that a lap of a host recursion costs
+// the budget what a lap of a JS recursion costs it.
+//
+// It has to pay SOMETHING, because a host activation can recurse with no JS frame anywhere in the
+// cycle, so the budget would never be charged. Stringifying a deeply nested acyclic array walks
+//
+//	hostArrayJoin → toStringErr → ordinaryToPrimitive → Call → hostArrayToString → Call → hostArrayJoin
+//
+// one lap per nesting level, all in Go (`var a=[]; for (var i=0;i<200000;i++) a=[a]; String(a)`).
+// joinStack bounds a CYCLE, not this acyclic shape, and an uncharged run overflows the Go
+// goroutine stack and kills the PROCESS. node and bun answer with a catchable RangeError.
+//
+// The charge is made at BOTH host-invocation seams, here and in Call, because they are split by
+// TIER: the bytecode dispatch reaches a builtin through callHost, while native and the emulator
+// reach it through PerformCall → Call. Charging one seam would give the same program a different
+// recursion ceiling on different tiers.
+//
+// Why not `len(args)` slots: `Math.max.apply(null, arrayOf100000)` is ordinary code, and charging it
+// 100000 slots (1.6MB) would overflow a V8-sized budget on an activation that is one call deep.
+const hostActivationSlots = 2
+
+// hostActivation is one host activation's charge record: the frame it pushed (if any), and the
+// hostFrameMark to put back on the way out. Returned by value — it lives on the caller's Go frame,
+// which is the only place a per-activation record can live at this seam.
+type hostActivation struct {
+	frame   mem.Ref
+	mark    uintptr
+	charged bool
+}
+
+// enterHostActivation charges this host activation to the mem call stack IF it is a pure-GO hop —
+// i.e. if no JS activation has been pushed since the enclosing host activation. leaveHostActivation
+// undoes it, and must run on the abrupt path too.
+//
+// Conditional on purpose. `f.call(null, n-1)`, `[1].map(cb)`, a `String.prototype.replace`
+// callback and a generator's `.next()` all recurse THROUGH a builtin, and every lap pushes a JS
+// frame that is already charged; charging the host hop too taxes a recursion the budget already
+// bounds and lowers the recursion ceiling below node's (TestHostChargeKeepsTheRecursionCeiling
+// has the rows). The bound is unaffected for `String(a)` on a nested array, where every hop is
+// pure-Go and every hop pays.
+//
+// The test is `mem.StackUsed() > vm.hostFrameMark`: hostFrameMark is where the stack pointer stood at
+// the enclosing host activation, so a strictly higher one means a JS callee's frame (bytecode's
+// bindArgsAndDispatch, native's driver push, the emulator's tryEmulatorCallee — every tier pushes) went
+// on in between. Equal means the two host activations are adjacent Go frames with nothing between them.
+// LOWER is possible too (a suspendable callee parked its frame to the heap under us) and takes the
+// charging arm, which is the conservative direction. A lap that pushes and POPS a JS frame before
+// recursing is also charged, correctly: its Go stack grew and the JS frame is gone.
+//
+// hostCallDepth == 0 is checked FIRST and is not an optimisation. With no host builtin on the Go
+// stack there is no enclosing activation for the mark to be relative to, so the comparison is against a
+// stale value and reads EQUAL whenever the caller's own frame is the bottom of the stack: `vm.Run`
+// driving <main> on the EMULATOR pushes no frame for it. Its host calls would then look like pure-Go
+// hops (charging <main>'s ordinary builtin calls, see TestLoweredEntryChargeMatchesBytecode), and
+// its first host call would set the mark to 0, so a join cycle underneath it would compare EQUAL to
+// 0 and be charged nothing at all.
+func (vm *VM) enterHostActivation() (hostActivation, error) {
+	ha := hostActivation{mark: vm.hostFrameMark}
+	if used := vm.mem.StackUsed(); vm.hostCallDepth == 0 || used > vm.hostFrameMark {
+		vm.hostFrameMark = used // reached from JS, or a JS frame is paying for this lap
+		return ha, nil
+	}
+	f, err := vm.pushFrame(hostActivationSlots)
+	if err != nil {
+		return ha, err // mark untouched; the caller propagates without a leave
+	}
+	ha.frame, ha.charged = f, true
+	vm.hostFrameMark = vm.mem.StackUsed()
+	return ha, nil
+}
+
+// leaveHostActivation releases what enterHostActivation took. Called unconditionally — before the
+// error check, like the arg-window truncation next to it — because a builtin that threw has left the
+// engine exactly as much stack to reclaim as one that returned.
+func (vm *VM) leaveHostActivation(ha hostActivation) {
+	vm.hostFrameMark = ha.mark
+	if ha.charged {
+		vm.mem.PopFrame(ha.frame)
+	}
+}
+
+// Call invokes a function value from Go — the host→JS re-entrancy seam Function.prototype.call/
+// apply/bind, the Array iteration methods, and assert.throws build on. It binds `this` and args,
+// runs fn to completion on a nested dispatch, and returns its result; a throw fn does not catch
+// comes back as a *ThrownError so the caller can observe it (the dispatch's handler floor keeps it
+// from unwinding across this Go boundary). A host-function fn runs directly on the Go stack, but still
+// charges a frame for its activation — see hostActivationSlots.
+// classCtorCallMsg is the TypeError message for invoking a class constructor without `new`.
+func classCtorCallMsg(name string) string {
+	if name == "" {
+		return "Class constructor cannot be invoked without 'new'"
+	}
+	return "Class constructor " + name + " cannot be invoked without 'new'"
+}
+
+// classCtorCallError builds that TypeError. Spec 10.2.1 [[Call]] step 4 raises it AFTER
+// PrepareForOrdinaryCall has already made calleeContext (whose Realm is F.[[Realm]]) the running
+// context, and its NOTE says so explicitly: "the error is created in F's realm". So a class defined
+// in another realm and called without `new` must report THAT realm's %TypeError% — the same rule
+// 10.3.1 applies to built-ins (calleeRealmSwitch). Free when no second realm exists.
+func (vm *VM) classCtorCallError(fn value.Value, name string) error {
+	saved, swapped := vm.calleeRealmSwitch(fn)
+	thrown, err := vm.typeError(classCtorCallMsg(name))
+	if swapped {
+		vm.restoreCallerRealm(saved)
+	}
+	if err != nil {
+		return err
+	}
+	return &ThrownError{Value: thrown}
+}
+
+func (vm *VM) Call(fn, this value.Value, args []value.Value) (value.Value, error) {
+	vm.dropIdxMemo() // arbitrary JS runs here; any prototype-chain mutation invalidates the idxHas memo
+	if fn.IsFunction() && vm.useNative && FuncEntryHook == nil {
+		cell := vm.objInternal(uint32(fn.Payload))
+		if vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell && vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
+			target := vm.readU32(cell, value.FuncTargetOff)
+			if nf := vm.nativeFn(int(target)); nf != nil && nf.Plain {
+				if vm.realmsByGlobal != nil {
+					return vm.callNativeRealm(fn, target, nf, this, args, 0, 0)
+				}
+				return vm.callNativePlain(fn, target, nf, this, args, 0, 0)
+			}
+		}
+	}
+	return vm.callSlow(fn, this, args)
+}
+
+// callSlow is Call for every callee callNativePlain does not take.
+func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, error) {
+	if !fn.IsFunction() {
+		return value.Undefined, vm.typeErr(vm.defaultCallSite(fn) + " is not a function")
+	}
+	cell := vm.objInternal(uint32(fn.Payload)) // function value -> object -> [[Call]] FuncCell
+	if tag := vm.mem.Cell(mem.Ref(cell)).Tag; tag != value.TagFuncCell {
+		// An exotic callable: the eventual target frame's record stays zeroed on the bytecode
+		// tier too, so a pending deopt-caller linkage must not leak into it (or into anything
+		// the exotic path invokes).
+		vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
+	}
+	if tag := vm.mem.Cell(mem.Ref(cell)).Tag; tag == value.TagBound {
+		return vm.callBound(cell, args)
+	} else if tag == value.TagProxy {
+		return vm.proxyCall(vm.readU32(cell, value.ProxyTargetOff), vm.readU32(cell, value.ProxyHandlerOff), this, args)
+	} else if tag == value.TagWrappedFunc {
+		return vm.callWrapped(cell, args)
+	}
+	target := vm.readU32(cell, value.FuncTargetOff)
+	if vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
+		vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0 // a host builtin's nested calls must not inherit the linkage
+		if target >= uint32(len(vm.hostFuncs)) || vm.hostFuncs[target] == nil {
+			return value.Undefined, fmt.Errorf("%w: host function id %d out of range", ErrUnknownOpcode, target)
+		}
+		if vm.hostTraits[target] == hostTraitReturnThis {
+			return this, nil
+		}
+		// The other half of the host-activation charge (see enterHostActivation): this is the seam a
+		// builtin's own re-entry into JS uses, and the one the native/emulator tiers reach a builtin
+		// through, so a host→host recursion that never touches a JS frame is bounded here.
+		ha, ferr := vm.enterHostActivation()
+		if ferr != nil {
+			return value.Undefined, ferr
+		}
+		depth := vm.hostCallDepth
+		vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
+		savedRealm, swapped := vm.calleeRealmSwitch(fn)
+		savedNT := vm.takeNewTarget()
+		vm.hostCell = cell
+		r, e := vm.hostFuncs[target](vm, this, args)
+		vm.hostNewTarget = savedNT
+		if swapped {
+			vm.restoreCallerRealm(savedRealm)
+		}
+		vm.hostCallDepth = depth
+		vm.leaveHostActivation(ha)
+		return r, e
+	}
+
+	// JS function: push its frame, bind this + the arguments (extras dropped, missing → undefined),
+	// and run a nested dispatch until that frame returns. PopFrame(f) reclaims f and anything the
+	// call left above it (e.g. frames an uncaught throw skipped past), so the stack is restored
+	// whether the call returned or threw. target is a packed (module, index) ref; dispatch switches
+	// to its module on entry, so a host builtin can drive a function from any loaded unit.
+	callee := vm.protoRef(target)
+	if callee.IsClassCtor { // a class constructor has no [[Call]] behavior — only `new`/super()/construct
+		return value.Undefined, vm.classCtorCallError(fn, callee.Name)
+	}
+	if callee.IsAsync && callee.IsGenerator {
+		return vm.makeAsyncGen(fn, args, this) // an async generator: returns an async-iterator object
+	}
+	if callee.IsGenerator {
+		return vm.makeGenerator(fn, args, this) // a generator call builds a generator, never runs the body
+	}
+	if callee.IsAsync {
+		return vm.makeAsync(fn, args, this) // an async call returns a result Promise and drives the frame
+	}
+	return vm.bindArgsAndDispatch(fn, target, callee, this, args, 0, 0)
+}
+
+// callWindow invokes fn with `this` and argc arguments read from the mem-stack arg frame at argFrame
+// (its slots i in [0,argc), via getReg) — the no-Go-slice call form that native code and the array-
+// method callbacks produce. It mirrors Call's callee-kind dispatch, but only a plain sync JS callee
+// uses the window directly; any exotic callee (bound/proxy/wrapped/host/class-ctor/generator/async)
+// materializes a Go slice and delegates to Call (rare on the callback path). The caller owns argFrame
+// (PushFrame before, PopFrame after) — its slots are GC roots while live.
+func (vm *VM) callWindow(fn, this value.Value, argFrame mem.Ref, argc int) (value.Value, error) {
+	vm.dropIdxMemo()
+	if !fn.IsFunction() {
+		return value.Undefined, vm.typeErr(vm.defaultCallSite(fn) + " is not a function")
+	}
+	cell := vm.objInternal(uint32(fn.Payload))
+	if vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell { // bound / proxy / wrapped
+		return vm.Call(fn, this, vm.windowSlice(argFrame, argc))
+	}
+	target := vm.readU32(cell, value.FuncTargetOff)
+	if vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
+		return vm.Call(fn, this, vm.windowSlice(argFrame, argc)) // host ABI is still Go-slice based
+	}
+	if vm.useNative && FuncEntryHook == nil {
+		if nf := vm.nativeFn(int(target)); nf != nil && nf.Plain {
+			if vm.realmsByGlobal != nil {
+				return vm.callNativeRealm(fn, target, nf, this, nil, argFrame, argc)
+			}
+			return vm.callNativePlain(fn, target, nf, this, nil, argFrame, argc)
+		}
+	}
+	callee := vm.protoRef(target)
+	if callee.IsClassCtor || callee.IsGenerator || callee.IsAsync {
+		return vm.Call(fn, this, vm.windowSlice(argFrame, argc)) // exotic JS forms retain args
+	}
+	return vm.bindArgsAndDispatch(fn, target, callee, this, nil, argFrame, argc)
+}
+
+// windowSlice materializes the argc args of a stack arg frame into a fresh Go slice (the fallback when a
+// window-form call reaches a callee that retains its args — bound/proxy/host/generator/async).
+func (vm *VM) windowSlice(argFrame mem.Ref, argc int) []value.Value {
+	return vm.windowSliceAt(argFrame, 0, argc)
+}
+
+// windowSliceAt is windowSlice from an arbitrary register base. A dedicated arg frame puts its
+// arguments at slot 0 (base 0), but dispatch's inline OpCall arm never builds one — the outgoing
+// arguments of `R[a] = R[b+1](this=R[b], args R[b+2..])` are already contiguous in the CALLER's
+// window at base b+2, so the native entry reads them in place rather than copying twice.
+func (vm *VM) windowSliceAt(argFrame mem.Ref, base uint16, argc int) []value.Value {
+	s := make([]value.Value, argc)
+	for i := range s {
+		s[i] = vm.getReg(argFrame, base+uint16(i))
+	}
+	return s
+}
+
+// bindArgsAndDispatch pushes a plain (non-generator/async/ctor) JS callee's frame, binds `this` + args
+// into it, and runs a nested dispatch to completion. The args come from a Go slice (argFrame == 0) or a
+// mem-stack arg frame (argFrame != 0, argc slots read via getReg) — the shared frame setup for both the
+// Go-slice Call and the window-form callWindow.
+func (vm *VM) bindArgsAndDispatch(fn value.Value, target uint32, callee *bytecode.FuncProto, this value.Value, args []value.Value, argFrame mem.Ref, argc int) (value.Value, error) {
+	// Consume the native driver's deopt-call linkage EXACTLY ONCE — before anything that can
+	// nest another call — so this callee's record carries the caller (frame, funcIdx) the
+	// dispatch OpCall arm would have written, and nested calls never inherit it. (A native
+	// callee ignores it: its record is the load-bearing Go-entry sentinel.)
+	dcFrame, dcFunc := vm.deoptCallerFrame, vm.deoptCallerFunc
+	vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
+	// 10.2.1 PrepareForOrdinaryCall for the GO-ENTERED ordinary call (a builtin's callback, a proxy
+	// trap, Function.prototype.call/apply, assert.throws): the callee's realm is the running one for
+	// its body, restored when this dispatch returns OR throws past OpReturn. The whole block — and the
+	// closure the defer would allocate — is behind the nil-map test, so a program that never created a
+	// second realm pays one branch. realmSaveRelease drops entries an uncaught throw left behind: the
+	// dispatch unwound past every OpReturn that would have popped them.
+	if vm.realmsByGlobal != nil {
+		mark := vm.realmSaveMark()
+		savedRealm, swapped := vm.calleeRealmSwitch(fn)
+		defer func() {
+			vm.realmSaveRelease(mark)
+			if swapped {
+				vm.restoreCallerRealm(savedRealm)
+			}
+		}()
+	}
+	// A callee with baseline code runs it, so a callback a Go builtin invokes runs compiled.
+	if vm.useNative {
+		if cf, ok := vm.callCf(int(target)); ok {
+			return vm.runNativeCallee(fn, target, callee, this, value.Undefined, args, argFrame, 0, argc, cf, false)
+		}
+	}
+	f, err := vm.pushFrame(frameSlots(callee))
+	if err != nil {
+		return value.Undefined, err
+	}
+	defer vm.mem.PopFrame(f)
+	navail := uint16(argc)
+	if argFrame == 0 {
+		navail = uint16(len(args))
+	}
+	nargs := callee.NumParams
+	if navail < nargs {
+		nargs = navail
+	}
+	for i := range nargs {
+		if argFrame != 0 {
+			vm.setReg(f, i, vm.getReg(argFrame, i))
+		} else {
+			vm.setReg(f, i, args[i])
+		}
+	}
+	if argFrame != 0 && (callee.UsesArguments || callee.HasRest) {
+		args = vm.windowSlice(argFrame, argc) // arguments/rest need the whole vector as a slice
+	}
+	for i := nargs; i < callee.NumParams; i++ {
+		vm.setReg(f, i, value.Undefined)
+	}
+	if callee.UsesArguments {
+		// Mirror the dispatch OpCall arm's makeArguments: a MAPPED (sloppy, simple-param) callee's
+		// parameter slots are boxed in f and shared with the matching indices, so arguments[i]
+		// aliases the parameter binding. This host-re-entry path must not diverge from the
+		// register-call path: a lowered entry routes every call through here (PerformCall), so an
+		// unmapped copy would be a tier divergence (arguments[0]=x invisible to the param).
+		argv, aerr := vm.argumentsValue(callee, args, fn, vm.mappedArgBoxes(f, callee, uint16(len(args))))
+		if aerr != nil {
+			return value.Undefined, aerr
+		}
+		vm.setReg(f, callee.ArgumentsReg, argv)
+	}
+	if callee.HasRest {
+		rv, rerr := vm.restFromSlice(args, callee.NumParams)
+		if rerr != nil {
+			return value.Undefined, rerr
+		}
+		vm.setReg(f, callee.RestReg, rv)
+	}
+	boundThis, berr := vm.bindThisArg(callee.Strict, this, fn)
+	if berr != nil {
+		return value.Undefined, berr
+	}
+	vm.writeThis(f, callee.NumRegs, boundThis)
+	if storesFuncObj(callee) {
+		vm.writeFuncObj(f, callee.NumRegs, fn) // super resolution + legacy .caller
+	}
+	if callee.UsesSuper || callee.UsesNewTarget {
+		vm.writeNewTarget(f, callee.NumRegs, value.Undefined) // a plain call has no new.target
+	}
+	if eerr := vm.installFrameEnv(f, callee, callee.NumRegs, fn); eerr != nil { // env-participating only (inert today)
+		return value.Undefined, eerr
+	}
+	vm.writeCallRecord(f, callee.NumRegs, dcFrame, dcFunc, 0, 0) // retPC/dst never read (dispatch stops at f); the caller linkage feeds the legacy .caller walk
+
+	handlerBase := vm.handlerSP()
+	res, rerr := vm.dispatch(f, int(target), int(callee.Entry), handlerBase)
+	vm.setHandlerSP(handlerBase) // drop any handler a non-local exit inside the call left installed
+	return res, rerr
+}
+
+// runNativeCallee runs callee target on its baseline code from Go: it builds the frame, binds the
+// parameters from a Go slice or a mem-stack arg frame (argBase is the first argument's register within
+// argFrame), and drives it to its return. A plain [[Call]] passes an undefined newTarget.
+func (vm *VM) runNativeCallee(fn value.Value, target uint32, callee *bytecode.FuncProto, this value.Value, newTarget value.Value, args []value.Value, argFrame mem.Ref, argBase uint16, argc int, cf *load.CompiledFn, inLoop bool) (value.Value, error) {
+	nf := vm.nativeFn(int(target))
+	f, err := vm.pushFrame(cf.FrameSlots())
+	if err != nil {
+		return value.Undefined, err
+	}
+	if inLoop {
+		saved := vm.inLoopNative
+		vm.inLoopNative = inLoopCall{root: f, caller: argFrame, fn: vm.activeFunc}
+		defer func() {
+			vm.inLoopNative = saved
+			vm.mem.PopFrame(f)
+		}()
+	} else {
+		defer vm.mem.PopFrame(f)
+	}
+	if err := vm.bindNativeCalleeArgs(f, fn, callee, args, argFrame, argBase, argc); err != nil {
+		return value.Undefined, err
+	}
+	boundThis, berr := vm.bindThisArg(callee.Strict, this, fn)
+	if berr != nil {
+		return value.Undefined, berr
+	}
+	vm.writeNativeThis(f, nf.NumRegs, boundThis.Payload, boundThis.Kind)
+	vm.writeNativeFuncObj(f, nf.NumRegs, fn.Payload, fn.Kind)
+	if nf.NeedsNewTarget {
+		vm.writeNativeNewTarget(f, nf.NumRegs, newTarget)
+	}
+	vm.writeNativeSentinelRecord(f, nf.NumRegs)
+	if FuncEntryHook != nil {
+		FuncEntryHook(vm.fnRefMid(target), vm.fnRefIdx(target), true)
+	}
+	handlerBase := vm.handlerSP()
+	res, rerr := vm.enterNative(f, target, cf, vm.mem.WindowSlots(f, int(cf.FrameSlots())), handlerBase)
+	vm.setHandlerSP(handlerBase)
+	return res, rerr
+}
+
+// callNativeRealm is callNativePlain while a second realm exists: the callee's realm is the running
+// one for its body (10.2.1 PrepareForOrdinaryCall), and the realm saves a throw left are dropped, as
+// bindArgsAndDispatch brackets a call.
+func (vm *VM) callNativeRealm(fn value.Value, target uint32, nf *shared.Fn, this value.Value, args []value.Value, argFrame mem.Ref, argc int) (value.Value, error) {
+	mark := vm.realmSaveMark()
+	var savedRealm *realmFields
+	swapped := false
+	// A function whose code was loaded in the running realm's scope is of that realm
+	// (functionRealmRef's step 1): no switch.
+	if vm.modules[vm.fnRefMid(target)].scopeObj != vm.globalObj {
+		savedRealm, swapped = vm.calleeRealmSwitch(fn)
+	}
+	res, err := vm.callNativePlain(fn, target, nf, this, args, argFrame, argc)
+	vm.realmSaveRelease(mark)
+	if swapped {
+		vm.restoreCallerRealm(savedRealm)
+	}
+	return res, err
+}
+
+// callNativePlain is Call for a plain function with baseline code (no generator, async, class
+// constructor, arguments object or rest parameter) in the running realm: runNativeCallee with the
+// frame bound in place and the first run of the code entered here, so a call that returns without an
+// exit pays no driver. Any exit continues in the driver (driveNativeResume). Only machine code runs
+// between the entry and its return, so the bookkeeping needs no defer. The arguments are args, or argc
+// registers of the mem-stack frame argFrame when it is not 0 (callWindow).
+func (vm *VM) callNativePlain(fn value.Value, target uint32, nf *shared.Fn, this value.Value, args []value.Value, argFrame mem.Ref, argc int) (value.Value, error) {
+	vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
+	boundThis := this
+	if !nf.Strict && !this.IsObjectLike() {
+		var err error
+		if boundThis, err = vm.bindThisArg(false, this, fn); err != nil {
+			return value.Undefined, err
+		}
+	}
+	cf := nf.Code
+	slots := cf.FrameSlots()
+	f, err := vm.mem.PushFrameNoZero(slots)
+	if err != nil {
+		return value.Undefined, vm.throwStackOverflow(err)
+	}
+	// Nothing below allocates until the frame is popped, so the window stays where the arena is.
+	w := vm.mem.WindowSlots(f, int(slots))
+	clear(w)
+	if argFrame == 0 {
+		argc = len(args)
+	}
+	n := nf.Params
+	if argc < int(n) {
+		n = uint16(argc)
+	}
+	for i := range n {
+		if argFrame != 0 {
+			*windowSlot(w, i) = vm.mem.ReadSlot(argFrame + regBase + mem.Ref(i)*mem.SlotSize)
+		} else {
+			*windowSlot(w, i) = args[i].Pair()
+		}
+	}
+	for i := n; i < nf.Params; i++ {
+		*windowSlot(w, i) = value.Undefined.Pair()
+	}
+	r := nf.NumRegs
+	*windowSlot(w, r) = [2]uint64{uint64(shared.SentinelFunc) << 32, 0} // writeNativeSentinelRecord
+	*windowSlot(w, r+1) = boundThis.Pair()
+	*windowSlot(w, r+2) = fn.Pair()
+	if nf.NeedsNewTarget {
+		*windowSlot(w, r+3) = value.Undefined.Pair()
+	}
+	hbase := vm.handlerSP()
+	res, err := vm.enterNative(f, target, cf, w, hbase)
+	vm.mem.PopFrame(f)
+	vm.setHandlerSP(hbase)
+	return res, err
+}
+
+// enterNative runs flat function target's code cf from its start in f, its bound frame whose window
+// is w, to its return: one that takes no exit comes straight back to Go, and any exit continues in
+// the driver (driveNativeResume). hbase is the handler stack's depth at the entry.
+func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byte, hbase uint32) (value.Value, error) {
+	entry := uint64(uint32(f)) | uint64(target)<<32
+	vm.mem.WriteUint64(mem.HdrCurrent, entry)
+	savedMid, rid := vm.curMid, vm.realmID
+	vm.useFnModule(int(target))
+	code := load.RunAt(cf, 0, w, vm.mem.Bytes(), int(vm.constBodyRef()))
+	if vm.mem.ReadUint8(mem.HdrRealmID) != rid {
+		vm.adoptKernelRealm()
+	}
+	var res value.Value
+	var err error
+	if code == 0 && vm.mem.ReadUint64(mem.HdrCurrent) == entry {
+		res = value.FromPair(*windowSlot(w, 0))
+	} else {
+		res, err = vm.driveNativeResume(f, int(target), hbase, code)
+	}
+	if vm.curMid != savedMid {
+		vm.useModule(savedMid)
+	}
+	if vm.realmID != rid {
+		vm.adoptRealmAt(rid) // a throw out of code the call kernel switched realms in
+	}
+	return res, err
+}
+
+// windowSlot is register i of a frame's window w (Memory.WindowSlots).
+func windowSlot(w []byte, i uint16) *[2]uint64 {
+	return (*[2]uint64)(unsafe.Pointer(&w[uintptr(i)*mem.SlotSize]))
+}
+
+// bindNativeCalleeArgs fills callee's parameters in its native frame f from args, or from argc
+// registers of argFrame at argBase, and its rest array and arguments object: what a native callee's
+// prologue reads and only the caller can fill.
+func (vm *VM) bindNativeCalleeArgs(f mem.Ref, fn value.Value, callee *bytecode.FuncProto, args []value.Value, argFrame mem.Ref, argBase uint16, argc int) error {
+	navail := uint16(argc)
+	if argFrame == 0 {
+		navail = uint16(len(args))
+	}
+	nargs := callee.NumParams
+	if navail < nargs {
+		nargs = navail
+	}
+	for i := range nargs {
+		if argFrame != 0 {
+			vm.setReg(f, i, vm.getReg(argFrame, argBase+i))
+		} else {
+			vm.setReg(f, i, args[i])
+		}
+	}
+	for i := nargs; i < callee.NumParams; i++ {
+		vm.setReg(f, i, value.Undefined)
+	}
+	if callee.HasRest || callee.UsesArguments {
+		// Same obligation as bindNativeArgs on the driver's call exit: the lowered prologue reads
+		// RestReg / ArgumentsReg's slot, and only the caller can fill it. The window form needs the
+		// whole vector.
+		if argFrame != 0 {
+			args = vm.windowSliceAt(argFrame, argBase, argc)
+		}
+		if callee.HasRest {
+			rv, rerr := vm.restFromSlice(args, callee.NumParams)
+			if rerr != nil {
+				return rerr
+			}
+			vm.setReg(f, callee.RestReg, rv)
+		}
+		if callee.UsesArguments {
+			// Mapped or unmapped -- see the matching arm in vm.bindNativeArgs.
+			boxes := vm.mappedArgBoxes(f, callee, uint16(len(args)))
+			av, aerr := vm.argumentsValue(callee, args, fn, boxes)
+			if aerr != nil {
+				return aerr
+			}
+			vm.setReg(f, callee.ArgumentsReg, av)
+		}
+	}
+	return nil
+}
+
+// runBaselineDerived runs derived constructor target on its baseline code for construct. Its frame
+// is the bytecode tier's form, which baseline code shares, with `this` unbound: super(), a step on the
+// bytecode tier, binds it there, as it does in an interpreted constructor. It returns the
+// constructor's completion and the `this` super() bound (Missing if it never ran).
+func (vm *VM) runBaselineDerived(ctor value.Value, target uint32, callee *bytecode.FuncProto, newTarget value.Value, args []value.Value, cf *load.CompiledFn) (res, this value.Value, err error) {
+	f, err := vm.pushFrame(cf.FrameSlots())
+	if err != nil {
+		return value.Undefined, value.Missing(0), err
+	}
+	defer vm.mem.PopFrame(f)
+	if err := vm.bindNativeCalleeArgs(f, ctor, callee, args, 0, 0, len(args)); err != nil {
+		return value.Undefined, value.Missing(0), err
+	}
+	vm.writeThis(f, callee.NumRegs, value.Missing(0))
+	vm.writeFuncObj(f, callee.NumRegs, ctor)
+	vm.writeNewTarget(f, callee.NumRegs, newTarget)
+	vm.writeNativeSentinelRecord(f, callee.NumRegs)
+	vm.derivedBaselineRuns++
+	handlerBase := vm.handlerSP()
+	res, err = vm.driveNative(f, f, int(target), handlerBase)
+	vm.setHandlerSP(handlerBase)
+	this = vm.readThis(f, callee.NumRegs)
+	if callee.DerivedThisBoxReg != 0 {
+		if box := vm.getReg(f, callee.DerivedThisBoxReg-1); box.IsBox() {
+			this = vm.readBox(box.Ref())
+		}
+	}
+	return res, this, err
+}
+
+// callNativeInLoop is the NATIVE-tier entry for dispatch's inline OpCall arm: it runs a lowered +
+// emittable JS callee as machine code and hands the result back as a value, so the arm writes R[a]
+// and keeps interpreting — exactly like the host / bound / proxy arms beside it, and unlike the
+// bytecode arm, which instead pushes a frame and transfers control in-loop.
+//
+// Why it exists. The native-entry test lived in bindArgsAndDispatch (the Go re-entry path: a
+// builtin's callback, call/apply, a proxy trap), in super.go's construct path, and in the native
+// driver's own call exit — but NOT here. So a BYTECODE activation calling a fully lowerable,
+// emittable, exit-mapped callee ran it interpreted, and one unlowerable function (a `with`, an eval,
+// a class body — anything that keeps <main> off the native tier) pinned its whole call subtree to
+// the interpreter with it. That is the mechanism behind "one unlowerable <main> costs its program".
+//
+// The realm swap is PrepareForOrdinaryCall (10.2.1 step 5) and must precede the callee's frame
+// being furnished, because runNativeCallee builds the `arguments` object — step 6's
+// FunctionDeclarationInstantiation — whose `callee` poison must be the CALLEE realm's
+// %ThrowTypeError%, not the caller's. This mirrors bindArgsAndDispatch's Go-boundary block rather
+// than the arm's own pushCalleeRealm: that one is keyed by the frame ref and popped by OpReturn /
+// catchThrow's unwind, and this callee's frame is popped inside runNativeCallee, never by either.
+// The watermark form also unwinds a throw that escapes the native drive, which a keyed pop cannot.
+func (vm *VM) callNativeInLoop(fn value.Value, target uint32, callee *bytecode.FuncProto, cf *load.CompiledFn, frame mem.Ref, base, argc uint16) (value.Value, error) {
+	if vm.realmsByGlobal != nil {
+		mark := vm.realmSaveMark()
+		savedRealm, swapped := vm.calleeRealmSwitch(fn)
+		defer func() {
+			vm.realmSaveRelease(mark)
+			if swapped {
+				vm.restoreCallerRealm(savedRealm)
+			}
+		}()
+	}
+	// `this` is R[base] and the arguments are R[base+2..base+2+argc) — read in place out of the
+	// caller's window, so an ordinary call allocates no Go slice (only a `arguments`/rest callee does).
+	return vm.runNativeCallee(fn, target, callee, vm.getReg(frame, base), value.Undefined, nil, frame, base+2, int(argc), cf, true)
+}
+
+// A JS call record occupies the one extra window slot just past a callee's registers (register
+// index NumRegs). It records where OpReturn resumes the caller — packed into the slot's two
+// words: word0 = callerFrame | returnFunc<<32, word1 = returnPC | dstReg<<32. It lives in the
+// callee frame (popped with it) rather than a separate stack, keeping register windows — and
+// thus regBase, which the native/emulator tiers share — unchanged.
+func (vm *VM) writeCallRecord(frame mem.Ref, numRegs uint16, caller mem.Ref, retFunc, retPC uint32, dst uint16) {
+	addr := frame + regBase + mem.Ref(numRegs)*mem.SlotSize
+	vm.mem.WriteSlot(addr, [2]uint64{
+		uint64(caller) | uint64(retFunc)<<32,
+		uint64(retPC) | uint64(dst)<<32,
+	})
+}
+
+func (vm *VM) readCallRecord(frame mem.Ref, numRegs uint16) (caller mem.Ref, retFunc, retPC uint32, dst uint16) {
+	w := vm.mem.ReadSlot(frame + regBase + mem.Ref(numRegs)*mem.SlotSize)
+	return mem.Ref(uint32(w[0])), uint32(w[0] >> 32), uint32(w[1]), uint16(w[1] >> 32)
+}
+
+// The bound `this` receiver occupies the second metadata slot (register index NumRegs+1), the
+// caller writes it at OpCall, and OpLoadThis reads it. It is a full tagged Value, so it gets a
+// whole slot of its own rather than sharing the packed return record.
+func (vm *VM) writeThis(frame mem.Ref, numRegs uint16, this value.Value) {
+	vm.mem.WriteSlot(frame+regBase+mem.Ref(numRegs+1)*mem.SlotSize, this.Pair())
+}
+
+func (vm *VM) readThis(frame mem.Ref, numRegs uint16) value.Value {
+	return value.FromPair(vm.mem.ReadSlot(frame + regBase + mem.Ref(numRegs+1)*mem.SlotSize))
+}
+
+// pushFrame is mem.PushFrame with the stack limit reported the way JS has to see it: as a thrown
+// RangeError, not as an engine sentinel.
+//
+// mem.ErrStackOverflow is a plain Go error, and every call path propagated it verbatim out of Run.
+// Nothing wrapped it into a *ThrownError, so the VM's exception machinery never saw it and neither
+// did any JS `catch` or `finally`:
+//
+//	function f(){ return f(); }
+//	try { f(); } catch (e) { /* never ran */ }
+//
+// aborted the whole program where node 23.11 and bun 1.3.13 both report a catchable RangeError.
+// A `finally` did not run either, so a program could not even release resources on the way out.
+// Routing every activation's frame push through here is what makes the limit a JS-level condition;
+// the CALLERS still have to hand the result to their handler walk (dispatch's catch, the native
+// driver's recoverThrow) for an in-program try to see it.
+//
+// The ThrownError carries mem.ErrStackOverflow as its Cause, so a Go caller that wants the CONDITION
+// (the tier gates, mem's own budget tests) still matches it with errors.Is.
+func (vm *VM) pushFrame(numSlots uint32) (mem.Ref, error) {
+	f, err := vm.mem.PushFrame(numSlots)
+	if err != nil {
+		return 0, vm.throwStackOverflow(err)
+	}
+	return f, nil
+}
+
+// throwStackOverflow turns mem.ErrStackOverflow into the JS-observable RangeError; any other error
+// passes through untouched (a caller can wrap unconditionally).
+//
+// Re-entrancy guard. Building the error runs newError → newObject → SetProperty, and [[Set]] walks
+// the prototype chain: a program that installs a setter for "message" on Error.prototype gets its own
+// JS called HERE, at the exact moment the stack is full, whose first act is to push a frame and land
+// back in this function. The flag breaks that loop by handing back the bare sentinel — an engine error
+// is a bad outcome, but an unrecoverable Go-stack death is a worse one.
+func (vm *VM) throwStackOverflow(err error) error {
+	if !errors.Is(err, mem.ErrStackOverflow) {
+		return err
+	}
+	if vm.buildingOverflowErr {
+		return err
+	}
+	vm.buildingOverflowErr = true
+	ev, eerr := vm.newError("RangeError", "Maximum call stack size exceeded")
+	vm.buildingOverflowErr = false
+	if eerr != nil {
+		return err // out of memory building the error object; the sentinel is all there is
+	}
+	return &ThrownError{Value: ev, Cause: mem.ErrStackOverflow}
+}
+
+// frameSlots is the number of slots a callee frame needs: its register window plus the metadata
+// slots. Every frame has the call record (NumRegs) and `this` (NumRegs+1); hasFuncObjSlots adds the
+// running function value (NumRegs+2) and new.target (NumRegs+3) so super() / super.x / new.target /
+// upvalues / a named self-reference resolve without closures, and hasEnvSlots adds lexEnv (NumRegs+4)
+// and varEnv (NumRegs+5). The metadata-slot OFFSETS are fixed; only how many of them are allocated
+// varies — and only ops in such functions read them. Both predicates are named functions because the
+// GC's by-hand walk of a suspended heap frame has to ask the same questions (see hasFuncObjSlots).
+func frameSlots(callee *bytecode.FuncProto) uint32 {
+	return uint32(callee.NumRegs) + uint32(callee.JSMetaSlots())
+}
+
+// hasFuncObjSlots reports whether a callee's frame has the funcObj (NumRegs+2) and new.target
+// (NumRegs+3) metadata slots ALLOCATED. A non-strict function reserves the running-function slot even
+// when its own body never reads it, so its callee's legacy Function.prototype.caller getter can walk
+// back to it (func.go's hostLegacyCaller).
+//
+// This is the ALLOCATION predicate, and it is deliberately WIDER than the WRITE predicates
+// (storesFuncObj for +2, UsesSuper||UsesNewTarget for +3). It is a named function rather than an
+// expression because it has two consumers that must never disagree: this sizing, and
+// markGeneratorFrame's by-hand walk of a suspended heap frame (object.go). They DID disagree — the
+// walker gated on the much narrower UsesSuper — so a parked generator/async frame that HAD the slots
+// left its funcObj unmarked and a collection swept the function object out from under it. Marking a
+// slot that was allocated but never written is free and safe: mem.Alloc zeroes the body and Kind 0 is
+// KindNumber, which markOne treats as a non-ref no-op. Marking one that was NEVER ALLOCATED is not —
+// it decodes the next cell's header as a tagged Value and can forge a ref out of it — so the marker
+// must use exactly THIS predicate, never a wider one.
+func hasFuncObjSlots(callee *bytecode.FuncProto) bool { return callee.HasFuncObjSlots() }
+
+// hasEnvSlots reports whether a callee's frame has the lexEnv (NumRegs+4) / varEnv (NumRegs+5)
+// metadata slots allocated — the direct-eval environment-record subsystem.
+func hasEnvSlots(callee *bytecode.FuncProto) bool { return callee.HasEnvSlots() }
+
+// storesFuncObj reports whether a callee's frame keeps its running function object in the NumRegs+2 slot
+// (for super/upvalues/named-self, OR — legacy .caller — any non-strict function).
+func storesFuncObj(callee *bytecode.FuncProto) bool { return needsFuncObj(callee) || !callee.Strict }
+
+// hasUpvalues reports whether a function is a closure (captures free variables), through an upvalue
+// array or a context.
+func hasUpvalues(callee *bytecode.FuncProto) bool {
+	return len(callee.Upvalues) > 0 || callee.UsesContext
+}
+
+// needsFuncObj reports whether a function needs the running-function metadata slot filled: a class
+// member resolving super, a closure reaching its upvalue array (OpGetUpval), or a named function
+// expression binding its own name (OpLoadFuncObj).
+func needsFuncObj(callee *bytecode.FuncProto) bool {
+	return callee.UsesSuper || hasUpvalues(callee) || callee.SelfName != ""
+}
+
+// The running function value occupies metadata slot NumRegs+2 (UsesSuper functions only): super()
+// reads its [[Prototype]] as the super-constructor and its FuncCell [[HomeObject]] for super.x.
+func (vm *VM) writeFuncObj(frame mem.Ref, numRegs uint16, fn value.Value) {
+	vm.mem.WriteSlot(frame+regBase+mem.Ref(numRegs+2)*mem.SlotSize, fn.Pair())
+}
+
+func (vm *VM) readFuncObj(frame mem.Ref, numRegs uint16) value.Value {
+	return value.FromPair(vm.mem.ReadSlot(frame + regBase + mem.Ref(numRegs+2)*mem.SlotSize))
+}
+
+// new.target occupies metadata slot NumRegs+3 (UsesSuper functions only): a derived constructor's
+// super() passes it down so the eventual base constructor creates the instance with the
+// most-derived prototype (newTarget.prototype).
+func (vm *VM) writeNewTarget(frame mem.Ref, numRegs uint16, nt value.Value) {
+	vm.mem.WriteSlot(frame+regBase+mem.Ref(numRegs+3)*mem.SlotSize, nt.Pair())
+}
+
+func (vm *VM) readNewTarget(frame mem.Ref, numRegs uint16) value.Value {
+	return value.FromPair(vm.mem.ReadSlot(frame + regBase + mem.Ref(numRegs+3)*mem.SlotSize))
+}
+
+// lexEnv / varEnv occupy metadata slots NumRegs+4 / NumRegs+5 (env-participating functions only —
+// direct-eval subsystem). Stored as KindEnv tagged Values so the stack-slot GC walker traces them
+// like any other live slot (no separate root protocol needed). The frame's varEnv is the target for
+// the eval's sloppy var hoist; the lexEnv is the innermost lexical record.
+func (vm *VM) writeLexEnv(frame mem.Ref, numRegs uint16, env value.Value) {
+	vm.mem.WriteSlot(frame+regBase+mem.Ref(numRegs+4)*mem.SlotSize, env.Pair())
+}
+
+func (vm *VM) readLexEnv(frame mem.Ref, numRegs uint16) value.Value {
+	return value.FromPair(vm.mem.ReadSlot(frame + regBase + mem.Ref(numRegs+4)*mem.SlotSize))
+}
+
+func (vm *VM) writeVarEnv(frame mem.Ref, numRegs uint16, env value.Value) {
+	vm.mem.WriteSlot(frame+regBase+mem.Ref(numRegs+5)*mem.SlotSize, env.Pair())
+}
+
+func (vm *VM) readVarEnv(frame mem.Ref, numRegs uint16) value.Value {
+	return value.FromPair(vm.mem.ReadSlot(frame + regBase + mem.Ref(numRegs+5)*mem.SlotSize))
+}
+
+// LeaveHostCall lifts the running host function's hold on collection for a call into JS it makes
+// holding no raw values; ReenterHostCall restores it when the call returns.
+func (vm *VM) LeaveHostCall() { vm.hostLifted++ }
+
+// ReenterHostCall ends LeaveHostCall.
+func (vm *VM) ReenterHostCall() { vm.hostLifted-- }
+
+// StringUnits appends the UTF-16 code units of the string v to dst, decoded where the string lies;
+// nothing for a value that is no string.
+func (vm *VM) StringUnits(dst []uint16, v value.Value) ([]uint16, error) {
+	if !v.IsString() {
+		return dst, nil
+	}
+	s, err := arenastr.View(vm.mem, v.Ref())
+	if err != nil {
+		return dst, err
+	}
+	return wtf8.AppendDecode(slices.Grow(dst, len(s)), s), nil
+}
+
+// StringFromUnits is a new string holding the code units, written straight into an arena cell.
+func (vm *VM) StringFromUnits(units []uint16) (value.Value, error) {
+	var b arenastr.Builder
+	b.Init(vm.mem)
+	if err := b.Grow(len(units)); err != nil {
+		return value.Undefined, err
+	}
+	for _, u := range units {
+		if err := b.WriteUnit(u); err != nil {
+			return value.Undefined, err
+		}
+	}
+	ref, err := b.Finish()
+	return value.NewString(ref), err
+}

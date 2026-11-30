@@ -1,0 +1,17 @@
+upper HELLO WORLD!
+lines "one" "two" "three" "" "four" true false
+transform error cannot transform true
+passthrough a,b true true
+duplex "from read side" w1,w2 true
+readable ended
+auto-ended writable side true
+b got ping
+a got pong
+compose <3><5><7>
+pipe returns dest true
+pipe done 21 paused seen true bounded true
+pipe event true
+unpipe event true
+flowing after unpipe false
+fanout 12 12
+all done

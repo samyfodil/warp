@@ -1,0 +1,19 @@
+2500
+A 😀 97 8364 0xff -0x2a 0o10 0b1010 -0b101 0x400000000000000000
+2 4 -2 2.67 1200.0 20 20 2 7 0.3 0
+(3, 2) (-4, 3) (3.0, 2.5) ['1', '2'] [4, 10]
+[1, 'x', [0]] [3, 4, 5] 9
+1 dflt True False True False
+{'b': 2} 'h\xe9llo' ['\xfc']
+3 1 13 4 8 -1 7 10
+True True True True hello, world HELLO, WORLD hELLO, wORLD
+pad hi l r| abc***    abc --abc---   ab  00042 -00042
+Hello World Hello strasse True True True True True True True True False
+('a', '=', 'b=c') ('a=b', '=', 'c') ('abc', '', '') ['l1', 'l2', 'l3'] ['x\n', 'y\n'] a   b
+['a b', 'c'] ['a,b', 'c'] ['a', 'b'] x x bba
+['a'] 8 4 True False
+{} 0
+ValueError chr() arg not in range(0x110000)
+TypeError ord() expected a character, but string of length 2 found
+ValueError list.remove(x): x not in list
+ValueError substring not found

@@ -1,0 +1,17 @@
+None
+'0o640'
+NotImplementedError chmod: follow_symlinks unavailable on this platform
+('0o777', '0o640')
+ValueError chmod: cannot use dir_fd and follow_symlinks together
+(False, False)
+IsADirectoryError 21
+IsADirectoryError 21
+None
+True
+True
+TypeError stat: path should be string, bytes, os.PathLike or integer, not bytearray
+supports_fd ['chdir', 'chmod', 'chown', 'listdir', 'pathconf', 'scandir', 'stat', 'statvfs', 'truncate', 'utime']
+supports_dir_fd ['access', 'chmod', 'chown', 'link', 'mkdir', 'mkfifo', 'mknod', 'open', 'readlink', 'rename', 'rmdir', 'stat', 'symlink', 'unlink', 'utime']
+supports_follow_symlinks ['access', 'chown', 'link', 'stat', 'utime']
+supports_effective_ids ['access']
+45

@@ -1,0 +1,405 @@
+package runtime
+
+import (
+	"math/big"
+	"slices"
+
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// The object operations an embedder calls, V8's Object API: each is the operation a script's own
+// syntax or builtin performs, run by the code that runs it.
+
+// ObjectGet is o[key] (V8's Object::Get): a primitive o reads through its wrapper's prototype.
+func (vm *VM) ObjectGet(o, key value.Value) (value.Value, error) { return vm.getIndexValue(o, key) }
+
+// ObjectSet is o[key] = v in strict code (V8's Object::Set): a write that fails throws.
+func (vm *VM) ObjectSet(o, key, v value.Value) error { return vm.setIndexValue(o, key, v, true) }
+
+// ObjectHas is key in o (V8's Object::Has): o not an object throws the in operator's TypeError.
+func (vm *VM) ObjectHas(o, key value.Value) (bool, error) { return vm.inValue(key, o) }
+
+// ObjectDelete is delete o[key] in strict code (V8's Object::Delete): a delete that fails throws.
+func (vm *VM) ObjectDelete(o, key value.Value) error {
+	_, err := vm.deleteIndexValue(o, key, true)
+	return err
+}
+
+// ArrayPush is Array.prototype.push.call(a, ...xs).
+func (vm *VM) ArrayPush(a value.Value, xs ...value.Value) error {
+	_, err := hostArrayPush(vm, a, xs)
+	return err
+}
+
+// DenseElement is a[i] when a is an array and i one of its present dense elements, which [[Get]]
+// reads with no lookup that could run code; ok false otherwise (a hole, past the length, sparse,
+// another object).
+func (vm *VM) DenseElement(a value.Value, i int64) (value.Value, bool) {
+	if !a.IsObjectLike() || uint64(i) >= 1<<32 {
+		return value.Undefined, false
+	}
+	elems := vm.arrayElements(a.Ref())
+	if elems == 0 || uint32(i) >= vm.readU32(elems, value.ElemLengthOff) || !vm.densePresent(elems, uint32(i)) {
+		return value.Undefined, false
+	}
+	return vm.elemAt(elems, uint32(i)), true
+}
+
+// ArrayLength is the length of the array a; ok false when a is no array.
+func (vm *VM) ArrayLength(a value.Value) (uint32, bool) {
+	if !a.IsObjectLike() {
+		return 0, false
+	}
+	elems := vm.arrayElements(a.Ref())
+	if elems == 0 {
+		return 0, false
+	}
+	return vm.readU32(elems, value.ElemLengthOff), true
+}
+
+// ArrayShift is Array.prototype.shift.call(a).
+func (vm *VM) ArrayShift(a value.Value) (value.Value, error) { return hostArrayShift(vm, a, nil) }
+
+// LengthOf is LengthOfArrayLike(o) as Array.prototype's methods read it (V8's Array::Length for an
+// array): o through ToObject, an array's or a typed array's own length, else ToLength(o.length).
+func (vm *VM) LengthOf(o value.Value) (int64, error) {
+	_, n, err := vm.seqLen(o)
+	return n, err
+}
+
+// ObjectGetPrototype is Object.getPrototypeOf(o) (V8's Object::GetPrototypeV2).
+func (vm *VM) ObjectGetPrototype(o value.Value) (value.Value, error) {
+	return hostGetPrototypeOf(vm, value.Undefined, []value.Value{o})
+}
+
+// ObjectSetPrototype is Object.setPrototypeOf(o, proto) (V8's Object::SetPrototypeV2).
+func (vm *VM) ObjectSetPrototype(o, proto value.Value) error {
+	_, err := hostSetPrototypeOf(vm, value.Undefined, []value.Value{o, proto})
+	return err
+}
+
+// ObjectCreate is Object.create(proto): proto an object or null, undefined for the current realm's
+// %Object.prototype%.
+func (vm *VM) ObjectCreate(proto value.Value) (value.Value, error) {
+	if proto == value.Undefined {
+		proto = vm.refValue(vm.objectProto)
+	}
+	return hostObjectCreate(vm, value.Undefined, []value.Value{proto})
+}
+
+// PropertyDescriptor is a property descriptor (V8's PropertyDescriptor): the Has fields say which
+// of the others it carries.
+type PropertyDescriptor struct {
+	Value, Get, Set                                                       value.Value
+	Writable, Enumerable, Configurable                                    bool
+	HasValue, HasWritable, HasGet, HasSet, HasEnumerable, HasConfigurable bool
+}
+
+// DefineOwnProperty is Object.defineProperty(o, key, desc) (V8's Object::DefineProperty): a define
+// that fails throws V8's TypeError for why.
+func (vm *VM) DefineOwnProperty(o, key value.Value, d PropertyDescriptor) error {
+	if !o.IsObjectLike() {
+		return vm.throwType("Object.defineProperty called on non-object")
+	}
+	keyRef, name, err := vm.propKeyArg(key)
+	if err != nil {
+		return err
+	}
+	ok, err := vm.defineFromFields(o.Ref(), keyRef, name, descFields{
+		hasValue: d.HasValue, hasWritable: d.HasWritable, hasGet: d.HasGet, hasSet: d.HasSet,
+		hasEnum: d.HasEnumerable, hasConfig: d.HasConfigurable,
+		value: d.Value, getter: d.Get, setter: d.Set,
+		writable: d.Writable, enumerable: d.Enumerable, configurable: d.Configurable,
+	})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return vm.defineFailure(o.Ref(), keyRef)
+	}
+	return nil
+}
+
+// IsArray is Array.isArray(v): a proxy answers for its target, and a revoked one throws.
+func (vm *VM) IsArray(v value.Value) (bool, error) { return vm.isArray(v) }
+
+// IsArrayBufferView is ArrayBuffer.isView(v) (V8's Value::IsArrayBufferView).
+func (vm *VM) IsArrayBufferView(v value.Value) bool {
+	res, err := arrayBufferIsViewFn(vm, value.Undefined, []value.Value{v})
+	return err == nil && res == value.True
+}
+
+// TypeOf is typeof v.
+func (vm *VM) TypeOf(v value.Value) string { return vm.typeName(v) }
+
+// ToNumberOrThrow is ToNumber(v), as unary plus: a Symbol or a BigInt throws, as an object's
+// conversion may.
+func (vm *VM) ToNumberOrThrow(v value.Value) (float64, error) { return vm.toNumberErr(v) }
+
+// ToStringOrThrow is ToString(v): a Symbol throws, as an object's conversion may.
+func (vm *VM) ToStringOrThrow(v value.Value) (string, error) { return vm.toStringErr(v) }
+
+// DescriptiveString is String(v): a Symbol is "Symbol(desc)", anything else its ToString.
+func (vm *VM) DescriptiveString(v value.Value) (string, error) {
+	if v.IsSymbol() {
+		s, err := hostSymbolToString(vm, v, nil)
+		if err != nil {
+			return "", err
+		}
+		return vm.toString(s), nil
+	}
+	return vm.toStringErr(v)
+}
+
+// NewDate is new Date(ms) in the current realm.
+func (vm *VM) NewDate(ms float64) (value.Value, error) {
+	o, err := vm.ObjectCreate(vm.refValue(vm.dateProto))
+	if err != nil {
+		return value.Undefined, err
+	}
+	c, err := vm.mem.Alloc(value.TagDate, value.DateBodySize)
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.setObjInternal(o.Ref(), uint32(c))
+	vm.setDateValue(uint32(c), timeClip(ms))
+	return o, nil
+}
+
+// DateValue is a Date's time value; ok is false for anything else.
+func (vm *VM) DateValue(v value.Value) (ms float64, ok bool) {
+	if !v.IsObjectLike() {
+		return 0, false
+	}
+	cell := vm.objInternal(v.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagDate {
+		return 0, false
+	}
+	return vm.dateValue(cell), true
+}
+
+// NewBigInt is the BigInt z.
+func (vm *VM) NewBigInt(z *big.Int) (value.Value, error) { return vm.newBigInt(z) }
+
+// BigIntOf is BigInt(v): an integral Number, a numeric string or a boolean as a BigInt.
+func (vm *VM) BigIntOf(v value.Value) (value.Value, error) { return vm.toBigInt(v) }
+
+// NewSymbol is Symbol(desc).
+func (vm *VM) NewSymbol(desc string) (value.Value, error) {
+	d, err := vm.AllocString(desc)
+	if err != nil {
+		return value.Undefined, err
+	}
+	return vm.newSymbol(d)
+}
+
+// wellKnownSymbolNames are the well-known symbols, Symbol's own symbol-valued properties.
+var wellKnownSymbolNames = []string{"iterator", "asyncIterator", "toPrimitive", "toStringTag", "hasInstance", "unscopables",
+	"isConcatSpreadable", "species", "match", "matchAll", "replace", "search", "split", "dispose", "asyncDispose"}
+
+// WellKnownSymbol is the well-known symbol Symbol[name] (Symbol.iterator for "iterator"); ok is false
+// for a name that is none.
+func (vm *VM) WellKnownSymbol(name string) (sym value.Value, ok bool, err error) {
+	if !slices.Contains(wellKnownSymbolNames, name) {
+		return value.Undefined, false, nil
+	}
+	sym, err = vm.wellKnownSymbol(name)
+	return sym, true, err
+}
+
+// Construct is Reflect.construct(ctor, args, newTarget).
+func (vm *VM) Construct(ctor value.Value, args []value.Value, newTarget value.Value) (value.Value, error) {
+	if !vm.isConstructor(ctor) {
+		return value.Undefined, vm.throwType("Reflect.construct target is not a constructor")
+	}
+	if !vm.isConstructor(newTarget) {
+		return value.Undefined, vm.throwType("Reflect.construct newTarget is not a constructor")
+	}
+	return vm.construct(ctor, args, newTarget)
+}
+
+// GlobalLexical reads the script-level let, const or class binding name: bound is false when there is
+// none, and one still in its temporal dead zone throws.
+func (vm *VM) GlobalLexical(name string) (v value.Value, bound bool, err error) {
+	if !vm.hasGlobalLexical(name) {
+		return value.Undefined, false, nil
+	}
+	v, err = vm.readGlobalFrom(vm.globalLexicalObj, name)
+	return v, true, err
+}
+
+// NewPromiseCapability is NewPromiseCapability(%Promise%): a pending promise and the functions that
+// resolve and reject it.
+func (vm *VM) NewPromiseCapability() (promise, resolve, reject value.Value, err error) {
+	c, err := vm.newPromiseCapability(vm.promiseCtor)
+	if err != nil {
+		return value.Undefined, value.Undefined, value.Undefined, err
+	}
+	return c.promise, c.resolve, c.reject, nil
+}
+
+// IterableToArray is [...v]: an array of every value v's iterator yields.
+func (vm *VM) IterableToArray(v value.Value) (value.Value, error) {
+	arr, err := vm.NewArrayFromValues(nil)
+	if err != nil {
+		return value.Undefined, err
+	}
+	defer vm.holdRoots(arr)()
+	return arr, vm.ForOf(v, func(x value.Value) error { return vm.opAppendElem(arr, x) })
+}
+
+// holdRoots keeps vals alive across the script a Go caller runs while it holds them, until the
+// returned func runs.
+func (vm *VM) holdRoots(vals ...value.Value) func() {
+	n := len(vm.closeRoots)
+	vm.closeRoots = append(vm.closeRoots, vals...)
+	return func() { vm.closeRoots = vm.closeRoots[:n] }
+}
+
+// ForOf is for (const x of v) fn(x): an error from fn closes the iterator and is returned.
+func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
+	iter, next, err := vm.getIteratorRecord(v)
+	if err != nil {
+		return err
+	}
+	defer vm.holdRoots(iter, next)()
+	for {
+		if err := vm.poll(); err != nil {
+			return err
+		}
+		x, done, err := vm.iterBindStep(iter, next, false)
+		if err != nil || done {
+			return err
+		}
+		if err := fn(x); err != nil {
+			vm.iterCloseThrowCompletion(iter)
+			return err
+		}
+	}
+}
+
+// NewFinalizationRegistry is a FinalizationRegistry whose cleanup callback is cb, for the embedder's
+// own use: an object with no prototype that no script reaches.
+func (vm *VM) NewFinalizationRegistry(cb value.Value) (value.Value, error) {
+	o, err := vm.ObjectCreate(value.Null)
+	if err != nil {
+		return value.Undefined, err
+	}
+	return o, vm.initFinRegistry(o.Ref(), cb)
+}
+
+// FinalizationRegistryRegister is registry.register(target, held).
+func (vm *VM) FinalizationRegistryRegister(registry, target, held value.Value) error {
+	_, err := hostFinRegRegister(vm, registry, []value.Value{target, held})
+	return err
+}
+
+// IsNativeError reports whether v has an [[ErrorData]] slot (V8's Value::IsNativeError, Error.isError).
+func (vm *VM) IsNativeError(v value.Value) bool { return v.IsObjectLike() && vm.hasErrorData(v.Ref()) }
+
+// BoxedPrimitive is the primitive a Number, String, Boolean, Symbol or BigInt object wraps (V8's
+// NumberObject::ValueOf and its kin); ok is false for anything else.
+func (vm *VM) BoxedPrimitive(v value.Value) (prim value.Value, ok bool) {
+	if !v.IsObjectLike() || v.IsFunction() {
+		return value.Undefined, false
+	}
+	return vm.boxedPrimitive(v.Ref())
+}
+
+// FunctionKind reports whether the function v is a generator function and whether it is async (V8's
+// Value::IsGeneratorFunction and Value::IsAsyncFunction); both are false for anything not written as
+// one in JS.
+func (vm *VM) FunctionKind(v value.Value) (generator, async bool) {
+	if !v.IsFunction() {
+		return false, false
+	}
+	cell := vm.objInternal(v.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
+		return false, false
+	}
+	fp := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	return fp.IsGenerator, fp.IsAsync
+}
+
+// IsSharedArrayBuffer reports whether v is a SharedArrayBuffer (V8's Value::IsSharedArrayBuffer).
+func (vm *VM) IsSharedArrayBuffer(v value.Value) bool {
+	_, ok := vm.SharedArrayBufferHandle(v)
+	return ok
+}
+
+// PropertyFilter is V8's PropertyFilter: the bits that leave keys out of OwnPropertyNames.
+type PropertyFilter uint32
+
+// V8's PropertyFilter bits.
+const (
+	OnlyWritable     PropertyFilter = 1
+	OnlyEnumerable   PropertyFilter = 2
+	OnlyConfigurable PropertyFilter = 4
+	SkipStrings      PropertyFilter = 8
+	SkipSymbols      PropertyFilter = 16
+)
+
+// OwnPropertyNames is V8's Object::GetPropertyNames(KeyCollectionMode::kOwnOnly, filter, index
+// filter): o's own keys in [[OwnPropertyKeys]] order, but those filter leaves out, and its array
+// indices when skipIndices; a proxy's come from its ownKeys trap, their attributes, when filter asks
+// about them, from its getOwnPropertyDescriptor trap.
+func (vm *VM) OwnPropertyNames(o value.Value, filter PropertyFilter, skipIndices bool) ([]value.Value, error) {
+	if !o.IsObjectLike() {
+		return nil, vm.throwType("OwnPropertyNames on a primitive")
+	}
+	keys, err := vm.allOwnKeys(o.Ref())
+	if err != nil {
+		return nil, err
+	}
+	defer vm.holdRoots(keys...)() // a proxy's getOwnPropertyDescriptor trap runs script while Go holds them
+	out := keys[:0:0]
+	for _, k := range keys {
+		name, isString := vm.StringContent(k)
+		if isString && (filter&SkipStrings != 0 || skipIndices && isIndexName(name)) || !isString && filter&SkipSymbols != 0 {
+			continue
+		}
+		if filter&(OnlyWritable|OnlyEnumerable|OnlyConfigurable) != 0 {
+			keyRef, err := vm.propKeyOf(k)
+			if err != nil {
+				return nil, err
+			}
+			desc, err := vm.ownDescriptorResult(o.Ref(), keyRef)
+			if err != nil {
+				return nil, err
+			}
+			if desc == value.Undefined {
+				continue
+			}
+			if has, w := vm.descGet(desc, "writable"); filter&OnlyWritable != 0 && has && w == value.False {
+				continue
+			}
+			if _, e := vm.descGet(desc, "enumerable"); filter&OnlyEnumerable != 0 && !vm.toBoolean(e) {
+				continue
+			}
+			if _, c := vm.descGet(desc, "configurable"); filter&OnlyConfigurable != 0 && !vm.toBoolean(c) {
+				continue
+			}
+		}
+		out = append(out, k)
+	}
+	return out, nil
+}
+
+// isIndexName reports whether name is an array index: the canonical string of an integer below 2^32-1.
+func isIndexName(name string) bool {
+	_, ok := canonicalIndexString(name)
+	return ok
+}
+
+// TypedArrayName is the typed array v's [[TypedArrayName]] ("Uint8Array", ...), "" for anything else.
+func (vm *VM) TypedArrayName(v value.Value) string {
+	if !v.IsObjectLike() {
+		return ""
+	}
+	ta := vm.typedArrayParts(v.Ref())
+	if ta == 0 {
+		return ""
+	}
+	return taCodecs[vm.readU32(ta, value.TAKindOff)].name
+}

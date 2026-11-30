@@ -1,0 +1,7 @@
+<class 'ZeroDivisionError'> <class 'ZeroDivisionError'> <class 'ZeroDivisionError'>
+reraised ZeroDivisionError division by zero
+onexc Cannot call rmtree on a symbolic link
+<class 'ValueError'>
+RuntimeError No active exception to reraise
+(None, None, None)
+45

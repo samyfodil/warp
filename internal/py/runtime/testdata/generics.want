@@ -1,0 +1,12 @@
+536
+imported
+~T typing.Optional[int] typing.Union[int, str] typing.List[int] typing.Callable[[int], str]
+__main__.G[int] (~T,)
+(X,) 3
+(K,) (<class 'list'>, <class 'typing.Generic'>) (<class 'list'>, typing.Generic[K]) C.m (U,) (K,)
+A <class 'typing.TypeAliasType'> dict[K, int] (K,) A[str] A __main__
+<class 'int'> <class 'int'>
+3 True (T, Ts, P) (<class 'int'>, <class 'str'>) g (3,)
+TypeVarTuple ParamSpec P.args [typing.Unpack[Ts]]
+5 Outer.Inner (__U,) 7
+Local list[V] Local[int] (V,)

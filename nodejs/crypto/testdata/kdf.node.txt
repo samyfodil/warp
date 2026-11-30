@@ -1,0 +1,51 @@
+pbkdf2 sha1 1 20 0c60c80f961f0e71f3a9b524af6012062fe037a6
+pbkdf2 sha1 2 20 ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957
+pbkdf2 sha1 4096 25 4b007901b765489abead49d926f721d065a429c12e463f6c4c
+pbkdf2 sha256 1000 32 632c2812e46d4604102ba7618e9d6d7d2f8128f6266b4a03264d2a0460b7dcb3
+pbkdf2 sha512 10 64 ded5fd36ace28019108070acb5acc9db892eb04230f71ecda77c0dbf97e38a8dd7cd384c0b3a5a903fa8137516563d12c6666db019ef7781ef996b4fcd6b62ca
+pbkdf2 md5 3 7 f6acd4bda3e4d3
+pbkdf2 sha3-256 5 40 3ff2e199c86569d228cfdea8ed66c3906721e5f1be10269cd3535a7409b2b79495bec14c58d16a74
+pbkdf2 SHA256 1 1 12
+pbkdf2 buffers e0f582c3417af7dccdfce0801ba16983 1e437a1c79d75be6
+pbkdf2 keylen 0 throws Error undefined Deriving bits failed
+pbkdf2 digest throws TypeError ERR_CRYPTO_INVALID_DIGEST Invalid digest: nope
+pbkdf2 no digest throws TypeError ERR_INVALID_ARG_TYPE The "digest" argument must be of type string. Received undefined
+pbkdf2 iterations throws RangeError ERR_OUT_OF_RANGE The value of "iterations" is out of range. It must be >= 1 && <= 2147483647. Received 0
+pbkdf2 keylen throws RangeError ERR_OUT_OF_RANGE The value of "keylen" is out of range. It must be >= 0 && <= 2147483647. Received -1
+pbkdf2 keylen type throws TypeError ERR_INVALID_ARG_TYPE The "keylen" argument must be of type number. Received type string ('8')
+pbkdf2 password throws TypeError ERR_INVALID_ARG_TYPE The "password" argument must be of type string or an instance of ArrayBuffer, Buffer, TypedArray, or DataView. Received type number (5)
+pbkdf2 callback throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined
+pbkdf2 async digest throws TypeError ERR_CRYPTO_INVALID_DIGEST Invalid digest: nope
+scrypt {} 16 a8430d7e581f9ca03c952df506ac66c7
+scrypt {"N":16,"r":1,"p":1} 64 aec6b7483ed26e08802b41f4032086a0e886be7ac48fcfd92ff0cef8109752f4ac74b077263256a65a99701b7a304d46611c8aa391e799ce10a27753e7e9c09a
+scrypt {"cost":1024,"blockSize":8,"parallelization":16} 32 fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162
+scrypt {"N":2,"r":1,"p":1} 8 a2f63b8c062d3260
+scrypt {"N":0} 10 a8430d7e581f9ca03c95
+scrypt empty 77d6576238657b203b19ca42c18a0497 
+scrypt N throws RangeError ERR_CRYPTO_INVALID_SCRYPT_PARAMS Invalid scrypt params
+scrypt N and cost throws TypeError ERR_INCOMPATIBLE_OPTION_PAIR Option "N" cannot be used in combination with option "cost"
+scrypt maxmem throws RangeError ERR_CRYPTO_INVALID_SCRYPT_PARAMS Invalid scrypt params: error:030000AC:digital envelope routines::memory limit exceeded
+scrypt r type throws TypeError ERR_INVALID_ARG_TYPE The "r" argument must be of type number. Received type string ('x')
+scrypt keylen throws RangeError ERR_OUT_OF_RANGE The value of "keylen" is out of range. It must be >= 0 && <= 2147483647. Received -1
+hkdf length 0 throws Error undefined Deriving bits failed
+hkdf sha256 42 true a55ecbb7581875a5a23aaee7f492ec48b4fccd92d1daa4cfd826c9a4e3c5101cc52f85ccde2f292086dc
+hkdf sha1 20 true 506212bcda2fb0b2fa3511dd3e86de7ea848703f
+hkdf sha512 64 true 5b053e9f5aae00dd80bf7cbb5b097f7d2295cee4e7a36dc5e6d990aecf726bb5a5e856289e3162157b06280d415b83e2a8b31772d4142d93726806ba6fb82e4f
+hkdf md5 5 true 41efbdea94
+hkdf key forms e4993d66ff42f5306afa8c1ebaf61c73 c128f296f53e3db03f72cb213c9b47b8
+hkdf digest throws TypeError ERR_CRYPTO_INVALID_DIGEST Invalid digest: nope
+hkdf too long throws RangeError ERR_CRYPTO_INVALID_KEYLEN Invalid key length
+hkdf info throws RangeError ERR_OUT_OF_RANGE The value of "info" is out of range. It must be must not contain more than 1024 bytes. Received 1025
+hkdf key type throws TypeError ERR_INVALID_ARG_TYPE The "ikm" argument must be of type string or an instance of SecretKeyObject, ArrayBuffer, TypedArray, DataView, or Buffer. Received type number (5)
+hkdf length throws RangeError ERR_OUT_OF_RANGE The value of "length" is out of range. It must be >= 0 && <= 9007199254740991. Received -1
+timingSafeEqual true false true true
+timingSafeEqual length throws RangeError ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH Input buffers must have the same byte length
+timingSafeEqual type throws TypeError ERR_INVALID_ARG_TYPE The "buf1" argument must be an instance of ArrayBuffer, Buffer, TypedArray, or DataView.
+timingSafeEqual type 2 throws TypeError ERR_INVALID_ARG_TYPE The "buf2" argument must be an instance of ArrayBuffer, Buffer, TypedArray, or DataView.
+sync part done
+pbkdf2 async null ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957
+pbkdf2 async keylen 0 Deriving bits failed undefined
+scrypt async null aec6b7483ed26e08802b41f4032086a0
+scrypt async defaults null a8430d7e581f9ca0
+hkdf async null a55ecbb7581875a5a23aaee7f492ec48
+done

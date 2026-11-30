@@ -1,0 +1,9 @@
+(2, 1) (3, 2, 1) (2, 3, 1) (8, 2) (5, 4) (2, 1) (2, 1, 1)
+([2, 99, 3], 1) (5, 4, 3, 2, 1) (2, 1) 2 1 2 1
+skip
+[('get', 'q', 'v'), ('get', 'p', 'v'), ('set', 'p', 'v', 2), ('set', 'q', 'v', 1)]
+ValueError too many values to unpack (expected 2)
+ValueError not enough values to unpack (expected 3, got 2)
+ValueError too many values to unpack (expected 2)
+Unbound cannot access local variable 'b' where it is not associated with a value
+(3, [1, 2], 1, 2, 1)

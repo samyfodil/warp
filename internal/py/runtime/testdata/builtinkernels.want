@@ -1,0 +1,1263 @@
+round 0
+instancecheck Checked NoneType
+instancecheck Checked NoneType
+instancecheck Checked NoneType
+isinstance NoneType 1000000000000000000000000000000010
+instancecheck Checked bool
+instancecheck Checked bool
+isinstance bool 1110000000000000000001010111000000
+instancecheck Checked bool
+instancecheck Checked bool
+isinstance bool 1110000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked float
+instancecheck Checked float
+instancecheck Checked float
+isinstance float 1000000000100000000000000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked bytes
+instancecheck Checked bytes
+instancecheck Checked bytes
+isinstance bytes 1000100000000000000000000000000000
+instancecheck Checked bytearray
+instancecheck Checked bytearray
+instancecheck Checked bytearray
+isinstance bytearray 1000000000000000000000000000000000
+instancecheck Checked list
+instancecheck Checked list
+instancecheck Checked list
+isinstance list 1000010000000000000000100000000000
+instancecheck Checked list
+instancecheck Checked list
+instancecheck Checked list
+isinstance list 1000010000000000000000100000000000
+instancecheck Checked tuple
+instancecheck Checked tuple
+instancecheck Checked tuple
+isinstance () 1000001000000000000000100000000000
+instancecheck Checked tuple
+instancecheck Checked tuple
+instancecheck Checked tuple
+isinstance tuple 1000001000000000000000100000000000
+instancecheck Checked dict
+instancecheck Checked dict
+instancecheck Checked dict
+isinstance dict 1000000100000000000000000000000000
+instancecheck Checked dict
+instancecheck Checked dict
+instancecheck Checked dict
+isinstance dict 1000000100000000000000000000000000
+instancecheck Checked set
+instancecheck Checked set
+instancecheck Checked set
+isinstance set 1000000010000000000000000000000000
+instancecheck Checked frozenset
+instancecheck Checked frozenset
+instancecheck Checked frozenset
+isinstance frozenset 1000000001000000000000000000000000
+instancecheck Checked range
+instancecheck Checked range
+instancecheck Checked range
+isinstance range 1000000000000000000000000000000000
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Plain 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Sub 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Deep 1000000000010000000000000000000000
+instancecheck Checked Meta
+instancecheck Checked Meta
+instancecheck Checked Meta
+isinstance Checked 1000000000010000000000000000001000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Meta 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance type 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance object 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance int 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance str 1000000000010000000000000000000000
+instancecheck Checked Plain
+instancecheck Checked Plain
+instancecheck Checked Plain
+isinstance Plain 1000000000001000000000010000000000
+instancecheck Checked Sub
+instancecheck Checked Sub
+instancecheck Checked Sub
+isinstance Sub 1000000000001100000000010100000000
+instancecheck Checked Deep
+instancecheck Checked Deep
+instancecheck Checked Deep
+isinstance Deep 1000000000001111100000010100000000
+isinstance Checked 1000000000000000001000000011000000
+instancecheck Checked Liar
+instancecheck Checked Liar
+instancecheck Checked Liar
+isinstance Liar 1000000000001000000000010000000000
+instancecheck Checked MyStr
+instancecheck Checked MyStr
+instancecheck Checked MyStr
+isinstance MyStr 1001000000000000000101000100000000
+instancecheck Checked MyInt
+instancecheck Checked MyInt
+isinstance MyInt 1100000000000000000011010111000000
+instancecheck Checked MyList
+instancecheck Checked MyList
+instancecheck Checked MyList
+isinstance MyList 1000010000000000000000100000100000
+instancecheck Checked MyDict
+instancecheck Checked MyDict
+instancecheck Checked MyDict
+isinstance MyDict 1000000100000000000000000000010000
+instancecheck Checked Calls
+instancecheck Checked Calls
+instancecheck Checked Calls
+isinstance Calls 1000000000000000000000000000000000
+instancecheck Checked Sized
+instancecheck Checked Sized
+instancecheck Checked Sized
+isinstance Sized 1000000000000000000000000000000000
+instancecheck Checked ValueError
+instancecheck Checked ValueError
+instancecheck Checked ValueError
+isinstance ValueError 1000000000000001110000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance KeyError 1000000000010000000000000000000000
+instancecheck Checked module
+instancecheck Checked module
+instancecheck Checked module
+isinstance module 1000000000000000000000000000000100
+instancecheck Checked SimpleNamespace
+instancecheck Checked SimpleNamespace
+instancecheck Checked SimpleNamespace
+isinstance SimpleNamespace 1000000000000000000000000000000000
+instancecheck Checked method
+instancecheck Checked method
+instancecheck Checked method
+isinstance method 1000000000000000000000000000000000
+instancecheck Checked method_descriptor
+instancecheck Checked method_descriptor
+instancecheck Checked method_descriptor
+isinstance method_descriptor 1000000000000000000000000000000000
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked Slotted
+instancecheck Checked Slotted
+instancecheck Checked Slotted
+isinstance Slotted 1000000000000000000000000000000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000001001010111000000
+instancecheck Checked ellipsis
+instancecheck Checked ellipsis
+instancecheck Checked ellipsis
+isinstance ellipsis 1000000000000000000000000000000000
+instancecheck Checked NotImplementedType
+instancecheck Checked NotImplementedType
+instancecheck Checked NotImplementedType
+isinstance NotImplementedType 1000000000000000000000000000000000
+instancecheck Checked complex
+instancecheck Checked complex
+instancecheck Checked complex
+isinstance complex 1000000000000000000000000000000000
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+True True
+False True False
+subclasscheck Checked object
+subclasscheck Checked object
+subclasscheck Checked object
+issubclass object 1000000000000000000000000000000000
+subclasscheck Checked int
+subclasscheck Checked int
+issubclass int 1100000000000000001001010111000000
+subclasscheck Checked bool
+subclasscheck Checked bool
+issubclass bool 1110000000000000000001010111000000
+subclasscheck Checked str
+subclasscheck Checked str
+subclasscheck Checked str
+issubclass str 1001000000000000000001000100000000
+subclasscheck Checked Plain
+subclasscheck Checked Plain
+subclasscheck Checked Plain
+issubclass Plain 1000000000001000000000010000000000
+subclasscheck Checked Sub
+subclasscheck Checked Sub
+subclasscheck Checked Sub
+issubclass Sub 1000000000001100000000010100000000
+subclasscheck Checked Deep
+subclasscheck Checked Deep
+subclasscheck Checked Deep
+issubclass Deep 1000000000001111100000010100000000
+subclasscheck Checked Exception
+subclasscheck Checked Exception
+subclasscheck Checked Exception
+issubclass Exception 1000000000000001100000000000000000
+subclasscheck Checked ValueError
+subclasscheck Checked ValueError
+subclasscheck Checked ValueError
+issubclass ValueError 1000000000000001110000000000000000
+subclasscheck Checked Checked
+subclasscheck Checked Checked
+subclasscheck Checked Checked
+issubclass Checked 1000000000000000000000000000000000
+subclasscheck Checked MyStr
+subclasscheck Checked MyStr
+subclasscheck Checked MyStr
+issubclass MyStr 1001000000000000000101000100000000
+subclasscheck Checked MyInt
+subclasscheck Checked MyInt
+issubclass MyInt 1100000000000000000011010111000000
+subclasscheck Checked type
+subclasscheck Checked type
+subclasscheck Checked type
+issubclass type 1000000000010000000000000000000000
+subclasscheck Checked Meta
+subclasscheck Checked Meta
+subclasscheck Checked Meta
+issubclass Meta 1000000000010000000000000000001000
+subclasscheck Checked KeyError
+subclasscheck Checked KeyError
+subclasscheck Checked KeyError
+issubclass KeyError 1000000000000001100000000000000000
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 2 must be a class, a tuple of classes, or a union
+callable 00000000000000000000001111111111100000000010010011100000
+False
+True
+False
+False
+len E E E E E E E E 0 3 2 1 1 0 1 0 2 0 1 0 1 3 E E E E E E E E E E E E E E E E 1 E 1 1 E 5 E E E E E E E E E E E E 3 1000 31 50 40
+1
+ValueError __len__() should return >= 0
+TypeError object of type 'int' has no len()
+type NoneType bool bool int int int int float str str str bytes bytearray list list tuple tuple dict dict set frozenset range builtin_function_or_method builtin_function_or_method type type type Meta type type type type type Plain Sub Deep Checked Liar MyStr MyInt MyList MyDict Calls Sized ValueError type module SimpleNamespace method method_descriptor builtin_function_or_method Slotted int ellipsis NotImplementedType complex
+True True module True
+lower '' upper '' str
+startswith True False False False False False
+replace '' '' '-' '' '' '' '' str
+str '' str True
+ident True True True True True True False
+lower 'abc' upper 'ABC' str
+startswith True True False False True False
+replace 'bbc' 'abc' '-a-b-c-' 'abc' 'abc' 'abc' 'abc' str
+str 'abc' str True
+ident True True True True True True False
+lower 'abc' upper 'ABC' str
+startswith True False False False False False
+replace 'ABC' 'ABC' '-A-B-C-' 'ABC' 'ABC' 'ABC' 'ABC' str
+str 'ABC' str True
+ident True True True True True True False
+lower 'mixed 123' upper 'MIXED 123' str
+startswith True False True False False False
+replace 'MiXeD 123' 'MiXeD 123' '-M-i-X-e-D- -1-2-3-' 'MiXeD 123' 'MiXeD 123' 'MiXeD 123' 'MiXeD 123' str
+str 'MiXeD 123' str True
+ident True True True True True True False
+lower 'äöü' upper 'ÄÖÜ' str
+startswith True False False False False False
+replace 'ÄÖü' 'ÄÖü' '-Ä-Ö-ü-' 'ÄÖü' 'ÄÖü' 'ÄÖü' 'AEÖü' str
+str 'ÄÖü' str True
+ident True True True True True True False
+lower 'ß' upper 'SS' str
+startswith True False False False False False
+replace 'ß' 'ß' '-ß-' 'ß' 'ß' 'ß' 'ß' str
+str 'ß' str True
+ident True True True True True True False
+lower 'i̇x' upper 'İX' str
+startswith True False False False False False
+replace 'İx' 'İx' '-İ-x-' 'İx' 'İx' 'İx' 'İx' str
+str 'İx' str True
+ident True True True True True True False
+lower 'ﬁ' upper 'FI' str
+startswith True False False False False False
+replace 'ﬁ' 'ﬁ' '-ﬁ-' 'ﬁ' 'ﬁ' 'ﬁ' 'ﬁ' str
+str 'ﬁ' str True
+ident True True True True True True False
+lower 'σ' upper 'Σ' str
+startswith True False False False False False
+replace 'Σ' 'Σ' '-Σ-' 'Σ' 'Σ' 'Σ' 'Σ' str
+str 'Σ' str True
+ident True True True True True True False
+lower 'ας' upper 'ΑΣ' str
+startswith True False False False False False
+replace 'ΑΣ' 'ΑΣ' '-Α-Σ-' 'ΑΣ' 'ΑΣ' 'ΑΣ' 'ΑΣ' str
+str 'ΑΣ' str True
+ident True True True True True True False
+lower 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' upper 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' str
+startswith True True False True False False
+replace 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' '-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' str
+str 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' str True
+ident True True True True True True False
+lower 'x-y_z' upper 'X-Y_Z' str
+startswith True False True False False False
+replace 'x-y_z' 'x-y_z' '-x---y-_-z-' 'x-y_z' 'x-y_z' 'x-y_z' 'x-y_z' str
+str 'x-y_z' str True
+ident True True True True True True False
+lower '\t\n' upper '\t\n' str
+startswith True False False False False False
+replace '\t\n' '\t\n' '-\t-\n-' '\t\n' '\t\n' '\t\n' '\t\n' str
+str '\t\n' str True
+ident True True True True True True False
+lower 'sub' upper 'SUB' str
+startswith True False False False False False
+replace 'Sub' 'Sub' '-S-u-b-' 'Sub' 'Sub' 'Sub' 'Sub' str
+str 'Sub' str False
+ident False False False False False True False
+lower 'hello world hello' upper 'HELLO WORLD HELLO' str
+startswith True False True False False True
+replace 'hello world hello' 'hello world hello' '-h-e-l-l-o- -w-o-r-l-d- -h-e-l-l-o-' 'bye world hello' 'heo word heo' 'hello world hello' 'hello world hello' str
+str 'hello world hello' str True
+ident True True True True True True False
+lower 'aaaa' upper 'AAAA' str
+startswith True True False True False False
+replace 'bbbb' 'XX' '-a-a-a-a-' 'aaaa' 'aaaa' 'aaaa' 'aaaa' str
+str 'aaaa' str True
+ident True True True True True True False
+TypeError startswith first arg must be str or a tuple of str, not int
+TypeError startswith() takes at most 3 arguments (4 given)
+TypeError startswith first arg must be str or a tuple of str, not bytes
+TypeError replace expected at least 2 arguments, got 1
+TypeError replace() argument 1 must be str, not int
+TypeError replace() argument 1 must be str, not None
+TypeError replace() argument 2 must be str, not None
+get 'a' 1 1
+get 'b' None None
+get 'c' None dflt
+get 1 one one
+get 1.0 one one
+get 2 two two
+get True one one
+get (1, 2) t t
+eq 1
+eq 1
+get Key k1 k1
+get Key None dflt
+TypeError unhashable type: 'list'
+TypeError get expected at least 1 argument, got 0
+1 0
+dict_values [1, None, 'one'] 6
+5 7
+[] [1]
+hasattr Attrs x True 1
+hasattr Attrs cls_attr True 3
+hasattr Attrs method True <bound metho
+hasattr Attrs nope False 'dflt'
+hasattr Attrs broken False 'dflt'
+hasattr Attrs __class__ True <class '__ma
+hasattr Fallback foo True 'foo'
+hasattr Fallback bar False 'dflt'
+hasattr Slotted a True 1
+hasattr Slotted b False 'dflt'
+hasattr type cls_attr True 3
+hasattr type x False 'dflt'
+hasattr str lower True <built-in me
+hasattr str nope False 'dflt'
+hasattr int real True 1
+hasattr NoneType x False 'dflt'
+hasattr module maxsize True 922337203685
+hasattr module nope False 'dflt'
+ValueError raises
+AttributeError 'Attrs' object has no attribute 'nope'
+TypeError attribute name must be string, not 'int'
+TypeError hasattr expected 2 arguments, got 1
+9 True
+False
+cls
+round 1
+instancecheck Checked NoneType
+instancecheck Checked NoneType
+instancecheck Checked NoneType
+isinstance NoneType 1000000000000000000000000000000010
+instancecheck Checked bool
+instancecheck Checked bool
+isinstance bool 1110000000000000000001010111000000
+instancecheck Checked bool
+instancecheck Checked bool
+isinstance bool 1110000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked float
+instancecheck Checked float
+instancecheck Checked float
+isinstance float 1000000000100000000000000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked bytes
+instancecheck Checked bytes
+instancecheck Checked bytes
+isinstance bytes 1000100000000000000000000000000000
+instancecheck Checked bytearray
+instancecheck Checked bytearray
+instancecheck Checked bytearray
+isinstance bytearray 1000000000000000000000000000000000
+instancecheck Checked list
+instancecheck Checked list
+instancecheck Checked list
+isinstance list 1000010000000000000000100000000000
+instancecheck Checked list
+instancecheck Checked list
+instancecheck Checked list
+isinstance list 1000010000000000000000100000000000
+instancecheck Checked tuple
+instancecheck Checked tuple
+instancecheck Checked tuple
+isinstance () 1000001000000000000000100000000000
+instancecheck Checked tuple
+instancecheck Checked tuple
+instancecheck Checked tuple
+isinstance tuple 1000001000000000000000100000000000
+instancecheck Checked dict
+instancecheck Checked dict
+instancecheck Checked dict
+isinstance dict 1000000100000000000000000000000000
+instancecheck Checked dict
+instancecheck Checked dict
+instancecheck Checked dict
+isinstance dict 1000000100000000000000000000000000
+instancecheck Checked set
+instancecheck Checked set
+instancecheck Checked set
+isinstance set 1000000010000000000000000000000000
+instancecheck Checked frozenset
+instancecheck Checked frozenset
+instancecheck Checked frozenset
+isinstance frozenset 1000000001000000000000000000000000
+instancecheck Checked range
+instancecheck Checked range
+instancecheck Checked range
+isinstance range 1000000000000000000000000000000000
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Plain 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Sub 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Deep 1000000000010000000000000000000000
+instancecheck Checked Meta
+instancecheck Checked Meta
+instancecheck Checked Meta
+isinstance Checked 1000000000010000000000000000001000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Meta 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance type 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance object 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance int 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance str 1000000000010000000000000000000000
+instancecheck Checked Plain
+instancecheck Checked Plain
+instancecheck Checked Plain
+isinstance Plain 1000000000001000000000010000000000
+instancecheck Checked Sub
+instancecheck Checked Sub
+instancecheck Checked Sub
+isinstance Sub 1000000000001100000000010100000000
+instancecheck Checked Deep
+instancecheck Checked Deep
+instancecheck Checked Deep
+isinstance Deep 1000000000001111100000010100000000
+isinstance Checked 1000000000000000001000000011000000
+instancecheck Checked Liar
+instancecheck Checked Liar
+instancecheck Checked Liar
+isinstance Liar 1000000000001000000000010000000000
+instancecheck Checked MyStr
+instancecheck Checked MyStr
+instancecheck Checked MyStr
+isinstance MyStr 1001000000000000000101000100000000
+instancecheck Checked MyInt
+instancecheck Checked MyInt
+isinstance MyInt 1100000000000000000011010111000000
+instancecheck Checked MyList
+instancecheck Checked MyList
+instancecheck Checked MyList
+isinstance MyList 1000010000000000000000100000100000
+instancecheck Checked MyDict
+instancecheck Checked MyDict
+instancecheck Checked MyDict
+isinstance MyDict 1000000100000000000000000000010000
+instancecheck Checked Calls
+instancecheck Checked Calls
+instancecheck Checked Calls
+isinstance Calls 1000000000000000000000000000000000
+instancecheck Checked Sized
+instancecheck Checked Sized
+instancecheck Checked Sized
+isinstance Sized 1000000000000000000000000000000000
+instancecheck Checked ValueError
+instancecheck Checked ValueError
+instancecheck Checked ValueError
+isinstance ValueError 1000000000000001110000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance KeyError 1000000000010000000000000000000000
+instancecheck Checked module
+instancecheck Checked module
+instancecheck Checked module
+isinstance module 1000000000000000000000000000000100
+instancecheck Checked SimpleNamespace
+instancecheck Checked SimpleNamespace
+instancecheck Checked SimpleNamespace
+isinstance SimpleNamespace 1000000000000000000000000000000000
+instancecheck Checked method
+instancecheck Checked method
+instancecheck Checked method
+isinstance method 1000000000000000000000000000000000
+instancecheck Checked method_descriptor
+instancecheck Checked method_descriptor
+instancecheck Checked method_descriptor
+isinstance method_descriptor 1000000000000000000000000000000000
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked Slotted
+instancecheck Checked Slotted
+instancecheck Checked Slotted
+isinstance Slotted 1000000000000000000000000000000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000001001010111000000
+instancecheck Checked ellipsis
+instancecheck Checked ellipsis
+instancecheck Checked ellipsis
+isinstance ellipsis 1000000000000000000000000000000000
+instancecheck Checked NotImplementedType
+instancecheck Checked NotImplementedType
+instancecheck Checked NotImplementedType
+isinstance NotImplementedType 1000000000000000000000000000000000
+instancecheck Checked complex
+instancecheck Checked complex
+instancecheck Checked complex
+isinstance complex 1000000000000000000000000000000000
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+True True
+False True False
+subclasscheck Checked object
+subclasscheck Checked object
+subclasscheck Checked object
+issubclass object 1000000000000000000000000000000000
+subclasscheck Checked int
+subclasscheck Checked int
+issubclass int 1100000000000000001001010111000000
+subclasscheck Checked bool
+subclasscheck Checked bool
+issubclass bool 1110000000000000000001010111000000
+subclasscheck Checked str
+subclasscheck Checked str
+subclasscheck Checked str
+issubclass str 1001000000000000000001000100000000
+subclasscheck Checked Plain
+subclasscheck Checked Plain
+subclasscheck Checked Plain
+issubclass Plain 1000000000001000000000010000000000
+subclasscheck Checked Sub
+subclasscheck Checked Sub
+subclasscheck Checked Sub
+issubclass Sub 1000000000001100000000010100000000
+subclasscheck Checked Deep
+subclasscheck Checked Deep
+subclasscheck Checked Deep
+issubclass Deep 1000000000001111100000010100000000
+subclasscheck Checked Exception
+subclasscheck Checked Exception
+subclasscheck Checked Exception
+issubclass Exception 1000000000000001100000000000000000
+subclasscheck Checked ValueError
+subclasscheck Checked ValueError
+subclasscheck Checked ValueError
+issubclass ValueError 1000000000000001110000000000000000
+subclasscheck Checked Checked
+subclasscheck Checked Checked
+subclasscheck Checked Checked
+issubclass Checked 1000000000000000000000000000000000
+subclasscheck Checked MyStr
+subclasscheck Checked MyStr
+subclasscheck Checked MyStr
+issubclass MyStr 1001000000000000000101000100000000
+subclasscheck Checked MyInt
+subclasscheck Checked MyInt
+issubclass MyInt 1100000000000000000011010111000000
+subclasscheck Checked type
+subclasscheck Checked type
+subclasscheck Checked type
+issubclass type 1000000000010000000000000000000000
+subclasscheck Checked Meta
+subclasscheck Checked Meta
+subclasscheck Checked Meta
+issubclass Meta 1000000000010000000000000000001000
+subclasscheck Checked KeyError
+subclasscheck Checked KeyError
+subclasscheck Checked KeyError
+issubclass KeyError 1000000000000001100000000000000000
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 2 must be a class, a tuple of classes, or a union
+callable 00000000000000000000001111111111100000000010010011100000
+False
+True
+False
+False
+len E E E E E E E E 0 3 2 1 1 0 1 0 2 0 1 0 1 3 E E E E E E E E E E E E E E E E 1 E 1 1 E 5 E E E E E E E E E E E E 3 1000 31 50 40
+1
+ValueError __len__() should return >= 0
+TypeError object of type 'int' has no len()
+type NoneType bool bool int int int int float str str str bytes bytearray list list tuple tuple dict dict set frozenset range builtin_function_or_method builtin_function_or_method type type type Meta type type type type type Plain Sub Deep Checked Liar MyStr MyInt MyList MyDict Calls Sized ValueError type module SimpleNamespace method method_descriptor builtin_function_or_method Slotted int ellipsis NotImplementedType complex
+True True module True
+lower '' upper '' str
+startswith True False False False False False
+replace '' '' '-' '' '' '' '' str
+str '' str True
+ident True True True True True True False
+lower 'abc' upper 'ABC' str
+startswith True True False False True False
+replace 'bbc' 'abc' '-a-b-c-' 'abc' 'abc' 'abc' 'abc' str
+str 'abc' str True
+ident True True True True True True False
+lower 'abc' upper 'ABC' str
+startswith True False False False False False
+replace 'ABC' 'ABC' '-A-B-C-' 'ABC' 'ABC' 'ABC' 'ABC' str
+str 'ABC' str True
+ident True True True True True True False
+lower 'mixed 123' upper 'MIXED 123' str
+startswith True False True False False False
+replace 'MiXeD 123' 'MiXeD 123' '-M-i-X-e-D- -1-2-3-' 'MiXeD 123' 'MiXeD 123' 'MiXeD 123' 'MiXeD 123' str
+str 'MiXeD 123' str True
+ident True True True True True True False
+lower 'äöü' upper 'ÄÖÜ' str
+startswith True False False False False False
+replace 'ÄÖü' 'ÄÖü' '-Ä-Ö-ü-' 'ÄÖü' 'ÄÖü' 'ÄÖü' 'AEÖü' str
+str 'ÄÖü' str True
+ident True True True True True True False
+lower 'ß' upper 'SS' str
+startswith True False False False False False
+replace 'ß' 'ß' '-ß-' 'ß' 'ß' 'ß' 'ß' str
+str 'ß' str True
+ident True True True True True True False
+lower 'i̇x' upper 'İX' str
+startswith True False False False False False
+replace 'İx' 'İx' '-İ-x-' 'İx' 'İx' 'İx' 'İx' str
+str 'İx' str True
+ident True True True True True True False
+lower 'ﬁ' upper 'FI' str
+startswith True False False False False False
+replace 'ﬁ' 'ﬁ' '-ﬁ-' 'ﬁ' 'ﬁ' 'ﬁ' 'ﬁ' str
+str 'ﬁ' str True
+ident True True True True True True False
+lower 'σ' upper 'Σ' str
+startswith True False False False False False
+replace 'Σ' 'Σ' '-Σ-' 'Σ' 'Σ' 'Σ' 'Σ' str
+str 'Σ' str True
+ident True True True True True True False
+lower 'ας' upper 'ΑΣ' str
+startswith True False False False False False
+replace 'ΑΣ' 'ΑΣ' '-Α-Σ-' 'ΑΣ' 'ΑΣ' 'ΑΣ' 'ΑΣ' str
+str 'ΑΣ' str True
+ident True True True True True True False
+lower 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' upper 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' str
+startswith True True False True False False
+replace 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' '-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' str
+str 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' str True
+ident True True True True True True False
+lower 'x-y_z' upper 'X-Y_Z' str
+startswith True False True False False False
+replace 'x-y_z' 'x-y_z' '-x---y-_-z-' 'x-y_z' 'x-y_z' 'x-y_z' 'x-y_z' str
+str 'x-y_z' str True
+ident True True True True True True False
+lower '\t\n' upper '\t\n' str
+startswith True False False False False False
+replace '\t\n' '\t\n' '-\t-\n-' '\t\n' '\t\n' '\t\n' '\t\n' str
+str '\t\n' str True
+ident True True True True True True False
+lower 'sub' upper 'SUB' str
+startswith True False False False False False
+replace 'Sub' 'Sub' '-S-u-b-' 'Sub' 'Sub' 'Sub' 'Sub' str
+str 'Sub' str False
+ident False False False False False True False
+lower 'hello world hello' upper 'HELLO WORLD HELLO' str
+startswith True False True False False True
+replace 'hello world hello' 'hello world hello' '-h-e-l-l-o- -w-o-r-l-d- -h-e-l-l-o-' 'bye world hello' 'heo word heo' 'hello world hello' 'hello world hello' str
+str 'hello world hello' str True
+ident True True True True True True False
+lower 'aaaa' upper 'AAAA' str
+startswith True True False True False False
+replace 'bbbb' 'XX' '-a-a-a-a-' 'aaaa' 'aaaa' 'aaaa' 'aaaa' str
+str 'aaaa' str True
+ident True True True True True True False
+TypeError startswith first arg must be str or a tuple of str, not int
+TypeError startswith() takes at most 3 arguments (4 given)
+TypeError startswith first arg must be str or a tuple of str, not bytes
+TypeError replace expected at least 2 arguments, got 1
+TypeError replace() argument 1 must be str, not int
+TypeError replace() argument 1 must be str, not None
+TypeError replace() argument 2 must be str, not None
+get 'a' 1 1
+get 'b' None None
+get 'c' None dflt
+get 1 one one
+get 1.0 one one
+get 2 two two
+get True one one
+get (1, 2) t t
+eq 1
+eq 1
+get Key k1 k1
+get Key None dflt
+TypeError unhashable type: 'list'
+TypeError get expected at least 1 argument, got 0
+1 0
+dict_values [1, None, 'one'] 6
+5 7
+[] [1]
+hasattr Attrs x True 1
+hasattr Attrs cls_attr True 3
+hasattr Attrs method True <bound metho
+hasattr Attrs nope False 'dflt'
+hasattr Attrs broken False 'dflt'
+hasattr Attrs __class__ True <class '__ma
+hasattr Fallback foo True 'foo'
+hasattr Fallback bar False 'dflt'
+hasattr Slotted a True 1
+hasattr Slotted b False 'dflt'
+hasattr type cls_attr True 3
+hasattr type x True 'cls'
+hasattr str lower True <built-in me
+hasattr str nope False 'dflt'
+hasattr int real True 1
+hasattr NoneType x False 'dflt'
+hasattr module maxsize True 922337203685
+hasattr module nope False 'dflt'
+ValueError raises
+AttributeError 'Attrs' object has no attribute 'nope'
+TypeError attribute name must be string, not 'int'
+TypeError hasattr expected 2 arguments, got 1
+9 True
+True
+cls
+round 2
+instancecheck Checked NoneType
+instancecheck Checked NoneType
+instancecheck Checked NoneType
+isinstance NoneType 1000000000000000000000000000000010
+instancecheck Checked bool
+instancecheck Checked bool
+isinstance bool 1110000000000000000001010111000000
+instancecheck Checked bool
+instancecheck Checked bool
+isinstance bool 1110000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000000001010111000000
+instancecheck Checked float
+instancecheck Checked float
+instancecheck Checked float
+isinstance float 1000000000100000000000000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked str
+instancecheck Checked str
+instancecheck Checked str
+isinstance str 1001000000000000000001000100000000
+instancecheck Checked bytes
+instancecheck Checked bytes
+instancecheck Checked bytes
+isinstance bytes 1000100000000000000000000000000000
+instancecheck Checked bytearray
+instancecheck Checked bytearray
+instancecheck Checked bytearray
+isinstance bytearray 1000000000000000000000000000000000
+instancecheck Checked list
+instancecheck Checked list
+instancecheck Checked list
+isinstance list 1000010000000000000000100000000000
+instancecheck Checked list
+instancecheck Checked list
+instancecheck Checked list
+isinstance list 1000010000000000000000100000000000
+instancecheck Checked tuple
+instancecheck Checked tuple
+instancecheck Checked tuple
+isinstance () 1000001000000000000000100000000000
+instancecheck Checked tuple
+instancecheck Checked tuple
+instancecheck Checked tuple
+isinstance tuple 1000001000000000000000100000000000
+instancecheck Checked dict
+instancecheck Checked dict
+instancecheck Checked dict
+isinstance dict 1000000100000000000000000000000000
+instancecheck Checked dict
+instancecheck Checked dict
+instancecheck Checked dict
+isinstance dict 1000000100000000000000000000000000
+instancecheck Checked set
+instancecheck Checked set
+instancecheck Checked set
+isinstance set 1000000010000000000000000000000000
+instancecheck Checked frozenset
+instancecheck Checked frozenset
+instancecheck Checked frozenset
+isinstance frozenset 1000000001000000000000000000000000
+instancecheck Checked range
+instancecheck Checked range
+instancecheck Checked range
+isinstance range 1000000000000000000000000000000000
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Plain 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Sub 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Deep 1000000000010000000000000000000000
+instancecheck Checked Meta
+instancecheck Checked Meta
+instancecheck Checked Meta
+isinstance Checked 1000000000010000000000000000001000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance Meta 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance type 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance object 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance int 1000000000010000000000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance str 1000000000010000000000000000000000
+instancecheck Checked Plain
+instancecheck Checked Plain
+instancecheck Checked Plain
+isinstance Plain 1000000000001000000000010000000000
+instancecheck Checked Sub
+instancecheck Checked Sub
+instancecheck Checked Sub
+isinstance Sub 1000000000001100000000010100000000
+instancecheck Checked Deep
+instancecheck Checked Deep
+instancecheck Checked Deep
+isinstance Deep 1000000000001111100000010100000000
+isinstance Checked 1000000000000000001000000011000000
+instancecheck Checked Liar
+instancecheck Checked Liar
+instancecheck Checked Liar
+isinstance Liar 1000000000001000000000010000000000
+instancecheck Checked MyStr
+instancecheck Checked MyStr
+instancecheck Checked MyStr
+isinstance MyStr 1001000000000000000101000100000000
+instancecheck Checked MyInt
+instancecheck Checked MyInt
+isinstance MyInt 1100000000000000000011010111000000
+instancecheck Checked MyList
+instancecheck Checked MyList
+instancecheck Checked MyList
+isinstance MyList 1000010000000000000000100000100000
+instancecheck Checked MyDict
+instancecheck Checked MyDict
+instancecheck Checked MyDict
+isinstance MyDict 1000000100000000000000000000010000
+instancecheck Checked Calls
+instancecheck Checked Calls
+instancecheck Checked Calls
+isinstance Calls 1000000000000000000000000000000000
+instancecheck Checked Sized
+instancecheck Checked Sized
+instancecheck Checked Sized
+isinstance Sized 1000000000000000000000000000000000
+instancecheck Checked ValueError
+instancecheck Checked ValueError
+instancecheck Checked ValueError
+isinstance ValueError 1000000000000001110000000000000000
+instancecheck Checked type
+instancecheck Checked type
+instancecheck Checked type
+isinstance KeyError 1000000000010000000000000000000000
+instancecheck Checked module
+instancecheck Checked module
+instancecheck Checked module
+isinstance module 1000000000000000000000000000000100
+instancecheck Checked SimpleNamespace
+instancecheck Checked SimpleNamespace
+instancecheck Checked SimpleNamespace
+isinstance SimpleNamespace 1000000000000000000000000000000000
+instancecheck Checked method
+instancecheck Checked method
+instancecheck Checked method
+isinstance method 1000000000000000000000000000000000
+instancecheck Checked method_descriptor
+instancecheck Checked method_descriptor
+instancecheck Checked method_descriptor
+isinstance method_descriptor 1000000000000000000000000000000000
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+instancecheck Checked builtin_function_or_method
+isinstance builtin_function_or_method 1000000000000000000000000000000001
+instancecheck Checked Slotted
+instancecheck Checked Slotted
+instancecheck Checked Slotted
+isinstance Slotted 1000000000000000000000000000000000
+instancecheck Checked int
+instancecheck Checked int
+isinstance int 1100000000000000001001010111000000
+instancecheck Checked ellipsis
+instancecheck Checked ellipsis
+instancecheck Checked ellipsis
+isinstance ellipsis 1000000000000000000000000000000000
+instancecheck Checked NotImplementedType
+instancecheck Checked NotImplementedType
+instancecheck Checked NotImplementedType
+isinstance NotImplementedType 1000000000000000000000000000000000
+instancecheck Checked complex
+instancecheck Checked complex
+instancecheck Checked complex
+isinstance complex 1000000000000000000000000000000000
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+TypeError isinstance() arg 2 must be a type, a tuple of types, or a union
+True True
+False True False
+subclasscheck Checked object
+subclasscheck Checked object
+subclasscheck Checked object
+issubclass object 1000000000000000000000000000000000
+subclasscheck Checked int
+subclasscheck Checked int
+issubclass int 1100000000000000001001010111000000
+subclasscheck Checked bool
+subclasscheck Checked bool
+issubclass bool 1110000000000000000001010111000000
+subclasscheck Checked str
+subclasscheck Checked str
+subclasscheck Checked str
+issubclass str 1001000000000000000001000100000000
+subclasscheck Checked Plain
+subclasscheck Checked Plain
+subclasscheck Checked Plain
+issubclass Plain 1000000000001000000000010000000000
+subclasscheck Checked Sub
+subclasscheck Checked Sub
+subclasscheck Checked Sub
+issubclass Sub 1000000000001100000000010100000000
+subclasscheck Checked Deep
+subclasscheck Checked Deep
+subclasscheck Checked Deep
+issubclass Deep 1000000000001111100000010100000000
+subclasscheck Checked Exception
+subclasscheck Checked Exception
+subclasscheck Checked Exception
+issubclass Exception 1000000000000001100000000000000000
+subclasscheck Checked ValueError
+subclasscheck Checked ValueError
+subclasscheck Checked ValueError
+issubclass ValueError 1000000000000001110000000000000000
+subclasscheck Checked Checked
+subclasscheck Checked Checked
+subclasscheck Checked Checked
+issubclass Checked 1000000000000000000000000000000000
+subclasscheck Checked MyStr
+subclasscheck Checked MyStr
+subclasscheck Checked MyStr
+issubclass MyStr 1001000000000000000101000100000000
+subclasscheck Checked MyInt
+subclasscheck Checked MyInt
+issubclass MyInt 1100000000000000000011010111000000
+subclasscheck Checked type
+subclasscheck Checked type
+subclasscheck Checked type
+issubclass type 1000000000010000000000000000000000
+subclasscheck Checked Meta
+subclasscheck Checked Meta
+subclasscheck Checked Meta
+issubclass Meta 1000000000010000000000000000001000
+subclasscheck Checked KeyError
+subclasscheck Checked KeyError
+subclasscheck Checked KeyError
+issubclass KeyError 1000000000000001100000000000000000
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 2 must be a class, a tuple of classes, or a union
+callable 00000000000000000000001111111111100000000010010011100000
+False
+True
+False
+False
+len E E E E E E E E 0 3 2 1 1 0 1 0 2 0 1 0 1 3 E E E E E E E E E E E E E E E E 1 E 1 1 E 5 E E E E E E E E E E E E 3 1000 31 50 40
+1
+ValueError __len__() should return >= 0
+TypeError object of type 'int' has no len()
+type NoneType bool bool int int int int float str str str bytes bytearray list list tuple tuple dict dict set frozenset range builtin_function_or_method builtin_function_or_method type type type Meta type type type type type Plain Sub Deep Checked Liar MyStr MyInt MyList MyDict Calls Sized ValueError type module SimpleNamespace method method_descriptor builtin_function_or_method Slotted int ellipsis NotImplementedType complex
+True True module True
+lower '' upper '' str
+startswith True False False False False False
+replace '' '' '-' '' '' '' '' str
+str '' str True
+ident True True True True True True False
+lower 'abc' upper 'ABC' str
+startswith True True False False True False
+replace 'bbc' 'abc' '-a-b-c-' 'abc' 'abc' 'abc' 'abc' str
+str 'abc' str True
+ident True True True True True True False
+lower 'abc' upper 'ABC' str
+startswith True False False False False False
+replace 'ABC' 'ABC' '-A-B-C-' 'ABC' 'ABC' 'ABC' 'ABC' str
+str 'ABC' str True
+ident True True True True True True False
+lower 'mixed 123' upper 'MIXED 123' str
+startswith True False True False False False
+replace 'MiXeD 123' 'MiXeD 123' '-M-i-X-e-D- -1-2-3-' 'MiXeD 123' 'MiXeD 123' 'MiXeD 123' 'MiXeD 123' str
+str 'MiXeD 123' str True
+ident True True True True True True False
+lower 'äöü' upper 'ÄÖÜ' str
+startswith True False False False False False
+replace 'ÄÖü' 'ÄÖü' '-Ä-Ö-ü-' 'ÄÖü' 'ÄÖü' 'ÄÖü' 'AEÖü' str
+str 'ÄÖü' str True
+ident True True True True True True False
+lower 'ß' upper 'SS' str
+startswith True False False False False False
+replace 'ß' 'ß' '-ß-' 'ß' 'ß' 'ß' 'ß' str
+str 'ß' str True
+ident True True True True True True False
+lower 'i̇x' upper 'İX' str
+startswith True False False False False False
+replace 'İx' 'İx' '-İ-x-' 'İx' 'İx' 'İx' 'İx' str
+str 'İx' str True
+ident True True True True True True False
+lower 'ﬁ' upper 'FI' str
+startswith True False False False False False
+replace 'ﬁ' 'ﬁ' '-ﬁ-' 'ﬁ' 'ﬁ' 'ﬁ' 'ﬁ' str
+str 'ﬁ' str True
+ident True True True True True True False
+lower 'σ' upper 'Σ' str
+startswith True False False False False False
+replace 'Σ' 'Σ' '-Σ-' 'Σ' 'Σ' 'Σ' 'Σ' str
+str 'Σ' str True
+ident True True True True True True False
+lower 'ας' upper 'ΑΣ' str
+startswith True False False False False False
+replace 'ΑΣ' 'ΑΣ' '-Α-Σ-' 'ΑΣ' 'ΑΣ' 'ΑΣ' 'ΑΣ' str
+str 'ΑΣ' str True
+ident True True True True True True False
+lower 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' upper 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' str
+startswith True True False True False False
+replace 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' '-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' str
+str 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' str True
+ident True True True True True True False
+lower 'x-y_z' upper 'X-Y_Z' str
+startswith True False True False False False
+replace 'x-y_z' 'x-y_z' '-x---y-_-z-' 'x-y_z' 'x-y_z' 'x-y_z' 'x-y_z' str
+str 'x-y_z' str True
+ident True True True True True True False
+lower '\t\n' upper '\t\n' str
+startswith True False False False False False
+replace '\t\n' '\t\n' '-\t-\n-' '\t\n' '\t\n' '\t\n' '\t\n' str
+str '\t\n' str True
+ident True True True True True True False
+lower 'sub' upper 'SUB' str
+startswith True False False False False False
+replace 'Sub' 'Sub' '-S-u-b-' 'Sub' 'Sub' 'Sub' 'Sub' str
+str 'Sub' str False
+ident False False False False False True False
+lower 'hello world hello' upper 'HELLO WORLD HELLO' str
+startswith True False True False False True
+replace 'hello world hello' 'hello world hello' '-h-e-l-l-o- -w-o-r-l-d- -h-e-l-l-o-' 'bye world hello' 'heo word heo' 'hello world hello' 'hello world hello' str
+str 'hello world hello' str True
+ident True True True True True True False
+lower 'aaaa' upper 'AAAA' str
+startswith True True False True False False
+replace 'bbbb' 'XX' '-a-a-a-a-' 'aaaa' 'aaaa' 'aaaa' 'aaaa' str
+str 'aaaa' str True
+ident True True True True True True False
+TypeError startswith first arg must be str or a tuple of str, not int
+TypeError startswith() takes at most 3 arguments (4 given)
+TypeError startswith first arg must be str or a tuple of str, not bytes
+TypeError replace expected at least 2 arguments, got 1
+TypeError replace() argument 1 must be str, not int
+TypeError replace() argument 1 must be str, not None
+TypeError replace() argument 2 must be str, not None
+get 'a' 1 1
+get 'b' None None
+get 'c' None dflt
+get 1 one one
+get 1.0 one one
+get 2 two two
+get True one one
+get (1, 2) t t
+eq 1
+eq 1
+get Key k1 k1
+get Key None dflt
+TypeError unhashable type: 'list'
+TypeError get expected at least 1 argument, got 0
+1 0
+dict_values [1, None, 'one'] 6
+5 7
+[] [1]
+hasattr Attrs x True 1
+hasattr Attrs cls_attr True 3
+hasattr Attrs method True <bound metho
+hasattr Attrs nope False 'dflt'
+hasattr Attrs broken False 'dflt'
+hasattr Attrs __class__ True <class '__ma
+hasattr Fallback foo True 'foo'
+hasattr Fallback bar False 'dflt'
+hasattr Slotted a True 1
+hasattr Slotted b False 'dflt'
+hasattr type cls_attr True 3
+hasattr type x True 'cls'
+hasattr str lower True <built-in me
+hasattr str nope False 'dflt'
+hasattr int real True 1
+hasattr NoneType x False 'dflt'
+hasattr module maxsize True 922337203685
+hasattr module nope False 'dflt'
+ValueError raises
+AttributeError 'Attrs' object has no attribute 'nope'
+TypeError attribute name must be string, not 'int'
+TypeError hasattr expected 2 arguments, got 1
+9 True
+True
+cls

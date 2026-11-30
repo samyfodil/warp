@@ -1,0 +1,29 @@
+630
+[2, 3, 7, 5, 9, 8] 1 [2, 3, 7, 5, 9, 8]
+2 [5, 6, 7, 10, 9, 8] 0 3 [5, 6, 7, 10, 9, 8]
+[] [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[9, 5, 3] ['a', 'bb']
+(1, 'a')
+IndexError: index out of range
+1 3 3 2
+[1, 3, 3, 3, 4, 5, 7] 1 1
+['bob', 'al', 'carla']
+True False 2 [3, 4] Node
+[[1, 2], {'k': [3]}, (4, [5])] [[1, 2, 9], {'k': [3, 9]}, (4, [5, 9])] True
+True False
+True {1, 2} {'a': 1}
+copied ['deep']
+[0.6394267984578837, 0.025010755222666936, 0.27502931836911926]
+[29, 18, 95, 14, 87] 8 10 1
+a 7 262287575813600340314 0
+[2, 1, 9, 7, 4, 6, 5, 3, 0, 8] [75, 35, 0, 97, 20] ['g', 'f', 'e'] [44, 80, 94, 99, 104]
+1.861707
+0.3537754404730722 10
+0.7304434512634141
+0.8444218515250481 994099537631506943148
+0.32383276483316237
+ValueError: empty range for randrange()
+ValueError: empty range in randrange(5, 5)
+IndexError: Cannot choose from an empty sequence
+ValueError: Sample larger than population or is negative
+True True True True

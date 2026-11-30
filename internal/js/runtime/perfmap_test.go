@@ -1,0 +1,97 @@
+//go:build arm64 || amd64
+
+package runtime
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/samyfodil/warp/hostos"
+)
+
+// TestPerfMap: a VM WithPerfMap names each function's baseline code in /tmp/perf-PID.map, its
+// address and size those of the installed code, its line that of its first instruction, writes its op
+// mix to /tmp/perf-PID.ops and its instructions' code offsets to /tmp/perf-PID.pcs.
+func TestPerfMap(t *testing.T) {
+	src := "function hotPerfMapFn(n) {\n  return n + 1;\n}\nasync function hotPerfMapAsync() { return 1 }\nhotPerfMapAsync(); hotPerfMapFn(41)"
+	if got := evalStrTier(t, src, WithNative(), WithPerfMap(hostos.Real())); got != "42" {
+		t.Fatalf("got %s", got)
+	}
+	m, err := os.ReadFile(fmt.Sprintf("/tmp/perf-%d.map", os.Getpid()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var line string
+	for l := range strings.SplitSeq(string(m), "\n") {
+		if strings.Contains(l, "js:b:hotPerfMapFn test.js:2 #") {
+			line = l
+		}
+	}
+	f := strings.Fields(line)
+	if len(f) < 4 {
+		t.Fatalf("no line for hotPerfMapFn in the map:\n%s", m)
+	}
+	if addr, err := strconv.ParseUint(f[0], 16, 64); err != nil || addr == 0 {
+		t.Fatalf("address %q: %v", f[0], err)
+	}
+	if size, err := strconv.ParseUint(f[1], 16, 64); err != nil || size == 0 {
+		t.Fatalf("size %q: %v", f[1], err)
+	}
+	ops, err := os.ReadFile(fmt.Sprintf("/tmp/perf-%d.ops", os.Getpid()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := f[len(f)-1] + " b "; !strings.Contains(string(ops), want) || !strings.Contains(string(ops), "ADD:1") {
+		t.Fatalf("no op mix %q in:\n%s", want, ops)
+	}
+	checkPerfMapPCs(t, f[0], f[1], f[len(f)-1], "-", "ADD")
+	for l := range strings.SplitSeq(string(m), "\n") {
+		if strings.Contains(l, "js:b:hotPerfMapAsync test.js:4 #") {
+			f = strings.Fields(l)
+			checkPerfMapPCs(t, f[0], f[1], f[len(f)-1], "async", "RETURN")
+			return
+		}
+	}
+	t.Fatalf("no line for hotPerfMapAsync in the map:\n%s", m)
+}
+
+// checkPerfMapPCs checks /tmp/perf-PID.pcs has the line of the code at addr of size bytes, function
+// #idx's, with kinds: its ranges ascending within the code, op among them, and the baseline code's end.
+func checkPerfMapPCs(t *testing.T, addr, size, idx, kinds, op string) {
+	t.Helper()
+	pcs, err := os.ReadFile(fmt.Sprintf("/tmp/perf-%d.pcs", os.Getpid()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f []string
+	for l := range strings.SplitSeq(string(pcs), "\n") {
+		if strings.HasPrefix(l, addr+" "+size+" "+idx+" b ") {
+			f = strings.Fields(l)
+		}
+	}
+	if len(f) < 6 || f[4] != kinds {
+		t.Fatalf("no line %s %s %s b %s in:\n%s", addr, size, idx, kinds, pcs)
+	}
+	n, _ := strconv.ParseUint(size, 16, 64)
+	last, sawOp, sawEnd := int64(-1), false, false
+	for i, r := range f[5:] {
+		p := strings.Split(r, ":")
+		off, err := strconv.ParseInt(p[0], 16, 64)
+		if len(p) != 3 || err != nil || off < last || off > int64(n) {
+			t.Fatalf("range %q after offset %d in %v", r, last, f)
+		}
+		last = off
+		sawOp = sawOp || p[2] == op
+		if p[1] == "-1" {
+			sawEnd = p[2] == "END" && i == len(f)-6
+		} else if p[1] != strconv.Itoa(i) {
+			t.Fatalf("range %q is not instruction %d's", r, i)
+		}
+	}
+	if !sawOp || !sawEnd {
+		t.Fatalf("no %s or no end in %v", op, f)
+	}
+}

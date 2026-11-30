@@ -1,0 +1,16 @@
+224
+Point(x=1, y=2, tags=[]) True True True 0 ['x', 'y', 'tags'] True False
+{'x': 1, 'y': 2, 'tags': []} (1, 2, []) Point(x=1, y=5, tags=[]) ('x', 'y', 'tags') None
+[Version(major=0, minor=9, patch=0), Version(major=1, minor=0, patch=5), Version(major=1, minor=2, patch=0)] True True x
+FrozenInstanceError: cannot assign to field 'major' True
+Inventory(name='bolt', qty=4) 10.0 ABC ['name', 'qty', 'total']
+Child(a=1, b='x', c=2.0, flag=True) Child(a=5, b='b', c=1.0, flag=False) ['a', 'b', 'c', 'flag']
+TypeError: Base.__init__() missing 1 required positional argument: 'a'
+TypeError: Base.__init__() takes from 2 to 3 positional arguments but 5 were given
+TypeError: Base.__init__() got an unexpected keyword argument 'z'
+TypeError: Base.__init__() got multiple values for argument 'a'
+TypeError: non-default argument 'y' follows default argument
+ValueError: mutable default <class 'list'> for field x is not allowed: use default_factory
+{'val': 1, 'children': [{'val': 2, 'children': []}, {'val': 3, 'children': [{'val': 4, 'children': []}]}]}
+matched 3 4
+NotImplemented None

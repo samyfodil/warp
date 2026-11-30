@@ -1,0 +1,2 @@
+go test fuzz v1
+string("var o={};for(var i=0;i<40;){o[\"k\"+i]=i}t..")

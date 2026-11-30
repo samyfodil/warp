@@ -1,0 +1,37 @@
+1225
+16
+10
+property
+10
+getattribute x
+10
+AttributeError 'P' object has no attribute 'x'
+11
+30 P
+replaced
+5
+[0, 1, 2, 3, 4]
+own
+instance
+base property
+(500, 250.0, False) (3, 1.5, True)
+299
+text
+7 {'n': 7, 'f': 250.0, 'flag': False}
+prop [8] 7
+90 ('n', 9)
+10
+299
+AttributeError 'S' object has no attribute 'n'
+1 [2, 3]
+replaced
+100
+instance 400
+100
+via dict
+100
+500
+override 100
+AttributeError 'M' object has no attribute 'get'
+override
+('static', 'N') ('static', 'M')

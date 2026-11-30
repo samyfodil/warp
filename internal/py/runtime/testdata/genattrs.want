@@ -1,0 +1,31 @@
+__name__ gen
+__qualname__ gen
+gi_running False
+gi_suspended False
+gi_yieldfrom None
+gen 4 True None {}
+True None 5 {}
+True list_iterator 6 {'x': 'sent'}
+[3] None False False None 4
+<generator object gen True
+outer.<locals>.inner <generator object outer.<locals>.inner
+co co co False False None co None
+<coroutine object co
+None False
+ag ag False None ag False <async_generator object ag
+[('genattrs.py', 51, 'mk'), ('genattrs.py', 54, '<module>')]
+None
+renamed Q.renamed <generator object Q.renamed
+TypeError __name__ must be set to a string object
+AttributeError attribute 'gi_running' of 'generator' objects is not writable
+AttributeError attribute 'gi_frame' of 'generator' objects is not writable
+AttributeError 'generator' object has no attribute 'nope'
+(True, 73, True, 'selfref') False
+['gi_code', 'gi_frame', 'gi_running', 'gi_suspended', 'gi_yieldfrom'] ['cr_await', 'cr_code', 'cr_frame', 'cr_origin', 'cr_running', 'cr_suspended']
+[('tb', 83), ('<lambda>', 93), ('<genexpr>', 93)]
+[('tb', 83), ('<lambda>', 94)]
+[('tb', 83), ('<lambda>', 95)]
+[('tb', 83), ('<lambda>', 96), ('<lambda>', 96)]
+[('tb', 83), ('h', 100), ('<genexpr>', 101)]
+[('tb', 83), ('multi', 110)]
+45

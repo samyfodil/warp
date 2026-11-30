@@ -1,0 +1,14 @@
+closed TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+ready TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+true true
+true
+after close, ready TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+after close, closed TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+reaction TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+ready not asked before TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+errored ready TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+errored closed TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+backpressure ready TypeError ERR_INVALID_STATE Invalid state: Writer has been released
+a
+true
+piped p

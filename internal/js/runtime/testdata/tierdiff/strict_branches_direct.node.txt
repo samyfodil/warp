@@ -1,0 +1,5 @@
+a1 F F F F F F F T
+a2 F F F F
+a3 F F
+a4 F F T
+a5 0 0 0 0 1 1 1

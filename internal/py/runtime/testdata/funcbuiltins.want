@@ -1,0 +1,8 @@
+536
+A A
+A
+('S', True)
+2
+3 True
+True
+NameError name 'len' is not defined

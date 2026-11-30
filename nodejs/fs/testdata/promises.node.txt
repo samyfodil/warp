@@ -1,0 +1,56 @@
+same object true true object
+writeFile ok undefined
+readFile ok <Buffer 68656c6c6f>
+readFile utf8 ok "hello"
+appendFile ok undefined
+readFile appended ok "hello!"
+readFile missing rejected [Error ENOENT -2 open <tmp>/nope | ENOENT: no such file or directory, open '<tmp>/nope']
+stat ok Stats(file=true dir=false size=6)
+stat missing rejected [Error ENOENT -2 stat <tmp>/nope | ENOENT: no such file or directory, stat '<tmp>/nope']
+lstat ok Stats(file=false dir=true size=(fs-dependent))
+access ok undefined
+access missing rejected [Error ENOENT -2 access <tmp>/nope | ENOENT: no such file or directory, access '<tmp>/nope']
+mkdir recursive ok "<tmp>/d"
+mkdir existing rejected [Error EEXIST -17 mkdir <tmp>/d | EEXIST: file already exists, mkdir '<tmp>/d']
+writeFile nested ok undefined
+readdir ok ["a.txt","d"]
+readdir types ok [Dirent(e dir)]
+readdir recursive ok ["e","e/x"]
+copyFile ok undefined
+copyFile excl rejected [Error EEXIST -17 copyfile <tmp>/a.txt | EEXIST: file already exists, copyfile '<tmp>/a.txt' -> '<tmp>/b.txt']
+rename ok undefined
+unlink ok undefined
+unlink missing rejected [Error ENOENT -2 unlink <tmp>/c.txt | ENOENT: no such file or directory, unlink '<tmp>/c.txt']
+symlink ok undefined
+readlink ok "<tmp>/a.txt"
+realpath ok "<tmp>/a.txt"
+chmod ok undefined
+mode ok "640"
+truncate ok undefined
+utimes ok undefined
+mtime ok 2000
+mkdtemp ok true
+rm dir rejected [SystemError ERR_FS_EISDIR 21 rm <tmp>/d | Path is a directory: rm returned EISDIR (is a directory) <tmp>/d]
+rm recursive ok undefined
+rmdir missing rejected [Error ENOENT -2 rmdir <tmp>/d | ENOENT: no such file or directory, rmdir '<tmp>/d']
+rm force ok undefined
+bad arg rejects rejected [TypeError ERR_INVALID_ARG_TYPE undefined undefined undefined | The "path" argument must be of type string or an instance of Buffer or URL. Received type number (42.5)]
+bad flag rejects rejected [TypeError ERR_INVALID_ARG_VALUE undefined undefined undefined | The argument 'flags' is invalid. Received 'bogus']
+filehandle number true true
+fh.write ok {bytesWritten:11,buffer:<Buffer 68656c6c6f20776f726c64>}
+fh.write string ok {bytesWritten:2,buffer:"HE"}
+fh.read ok {bytesRead:5,buffer:<Buffer 48456c6c6f>}
+fh.read options ok {bytesRead:3,buffer:<Buffer 776f72>}
+fh.readFile ok "HEllo world"
+fh.stat ok Stats(file=true dir=false size=11)
+fh.truncate ok undefined
+fh.sync ok undefined
+fh.close ok undefined
+fh.fd after close ok -1
+fh.close twice ok undefined
+fh.read closed rejected [Error EBADF undefined read undefined | file closed]
+fh.writeFile ok undefined
+readFile w ok "written via handle"
+open missing rejected [Error ENOENT -2 open <tmp>/nope/x | ENOENT: no such file or directory, open '<tmp>/nope/x']
+all ok "v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15"
+done

@@ -1,0 +1,907 @@
+// Package crypto is Node.js's "crypto" core module, on Go's crypto libraries (the standard library,
+// and golang.org/x/crypto for scrypt and ChaCha20-Poly1305): hashes, HMAC, random bytes and numbers,
+// PBKDF2, scrypt and HKDF, timingSafeEqual, AES and ChaCha20-Poly1305 ciphers, key objects, key pair
+// generation, signatures and RSA encryption, and the Web Crypto API (webcrypto*.go), which
+// globalThis.crypto is (Enable).
+//
+// The layering is node's own: the API (api*.go: node's lib/crypto.js and lib/internal/crypto/*.js,
+// argument validation and defaults, encodings, the Hash / Hmac / Cipheriv / KeyObject / Sign
+// classes, node's errors) calls binding functions (module.go) that each do one operation. One given
+// a callback runs off the JS goroutine and calls back on the event loop, as node's crypto jobs run
+// on libuv's thread pool.
+//
+// Not ported: the stream interface of Hash, Hmac, Cipheriv, Sign and Verify, Diffie-Hellman and
+// ECDH, encrypted private keys, DSA and RSA-PSS keys.
+package crypto
+
+import (
+	"crypto/ecdsa"
+	"crypto/rsa"
+	"crypto/subtle"
+	"embed"
+	"errors"
+	"io"
+	"math/big"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/buffer"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+const ModuleName = "crypto"
+
+// errDerive is node's error for a key derivation OpenSSL refuses.
+var errDerive = errors.New("Deriving bits failed")
+
+//go:embed all:lib
+var lib embed.FS
+
+type binding struct {
+	r     *js.Runtime
+	proto js.Value    // the prototype of every handle
+	fns   []namedFunc // what fn queued, for install to define
+	rnd   io.Reader   // the host's entropy (hostos.Entropy)
+	// openssl makes the error of a failed operation, node's OpenSSL error for an OpenSSL message.
+	openssl func(message string) (js.Value, error)
+	// keyObjects are crypto.js's KeyObject classes, which node's lib takes (internal/crypto/keys).
+	keyObjects js.Value
+}
+
+// noEntropy is the entropy of a host that gives none: every read fails.
+type noEntropy struct{}
+
+func (noEntropy) Read([]byte) (int, error) {
+	return 0, errors.New("the host gives no entropy source")
+}
+
+type namedFunc struct {
+	name string
+	f    js.Func
+}
+
+// args reads the arguments of one call. A conversion that fails leaves its error in err and a zero
+// value, so a function reads what it needs and checks err once before it acts on any of it.
+type args struct {
+	js.FunctionCall
+	b   *binding
+	err error
+}
+
+func (a *args) fail(err error) {
+	if a.err == nil {
+		a.err = err
+	}
+}
+
+func (a *args) bytes(i int) []byte {
+	p, err := a.b.bytesOf(a.Argument(i))
+	a.fail(err)
+	return p
+}
+
+func (a *args) int(i int) int {
+	n, err := a.Argument(i).ToInteger()
+	a.fail(err)
+	return int(n)
+}
+
+func (a *args) number(i int) float64 {
+	f, err := a.Argument(i).ToNumber()
+	a.fail(err)
+	return f
+}
+
+// handleOf returns the Go state of the handle object that is argument i: the zero T, and a TypeError
+// in a.err, when it is not one.
+func handleOf[T any](a *args, i int) T {
+	d, ok := a.b.r.HostData(a.Argument(i))
+	t, ok2 := d.(T)
+	if !ok || !ok2 {
+		a.fail(a.b.r.ThrowTypeError("Invalid handle"))
+	}
+	return t
+}
+
+func (b *binding) newHandle(data any) (js.Value, error) { return b.r.NewHostObject(b.proto, data) }
+
+// bytesOf copies the bytes of a Buffer, TypedArray, DataView or ArrayBuffer: the engine's view of
+// them aliases the heap and is only good until the next allocation.
+func (b *binding) bytesOf(v js.Value) ([]byte, error) {
+	if v.IsNullish() {
+		return nil, nil
+	}
+	p, ok := b.r.Bytes(v)
+	if !ok {
+		if v.IsObject() {
+			buf, err := v.Get("buffer")
+			if err != nil {
+				return nil, err
+			}
+			if buf.IsObject() { // a DataView
+				ab, _ := b.r.Bytes(buf)
+				var off, n int64
+				for _, f := range []struct {
+					name string
+					dst  *int64
+				}{{"byteOffset", &off}, {"byteLength", &n}} {
+					prop, err := v.Get(f.name)
+					if err != nil {
+						return nil, err
+					}
+					if *f.dst, err = prop.ToInteger(); err != nil {
+						return nil, err
+					}
+				}
+				if int(off+n) <= len(ab) {
+					return append([]byte(nil), ab[off:off+n]...), nil
+				}
+			}
+		}
+		return nil, b.r.ThrowTypeError("Expected a buffer")
+	}
+	return append([]byte(nil), p...), nil
+}
+
+func (b *binding) buf(p []byte) (js.Value, error) { return buffer.WrapBytes(b.r, p) }
+
+// async runs work off the loop, then calls cb(err) or cb(null, value) on it, as node's crypto jobs
+// do. With no event loop the work runs in place and cb runs from a promise job.
+func (b *binding) async(cb js.Value, work func() (func() (js.Value, error), error)) error {
+	var res func() (js.Value, error)
+	var werr error
+	done := func(r *js.Runtime) error {
+		if werr != nil {
+			e, err := b.errorValue(werr)
+			if err != nil {
+				return err
+			}
+			_, err = cb.Call(js.Value{}, e)
+			return err
+		}
+		null, err := r.ToValue(nil)
+		if err != nil {
+			return err
+		}
+		v, err := res()
+		if err != nil {
+			return err
+		}
+		_, err = cb.Call(js.Value{}, null, v)
+		return err
+	}
+	if loop := eventloop.Get(b.r); loop != nil {
+		loop.RunAsyncErr(func() { res, werr = work() }, done)
+		return nil
+	}
+	res, werr = work()
+	job, err := b.r.NewFunction("", func(js.FunctionCall) (js.Value, error) {
+		return js.Value{}, done(b.r)
+	})
+	if err != nil {
+		return err
+	}
+	return b.r.QueueJob(job)
+}
+
+// errorValue is the JS error for a failed operation: an OpenSSL-style error (crypto.js's
+// opensslError) for one that carries OpenSSL's words, a plain Error otherwise.
+func (b *binding) errorValue(err error) (js.Value, error) {
+	if b.openssl != nil {
+		return b.openssl(err.Error())
+	}
+	return b.r.NewGoError(err)
+}
+
+func (b *binding) throw(err error) error { return nerrors.Throw(b.errorValue(err)) }
+
+// fn queues f as the binding function name, which install defines.
+func (b *binding) fn(name string, f func(a *args) (js.Value, error)) {
+	b.fns = append(b.fns, namedFunc{name, func(c js.FunctionCall) (js.Value, error) {
+		return f(&args{FunctionCall: c, b: b})
+	}})
+}
+
+func (b *binding) install() error {
+	vm := b.r
+	b.webCryptoFns()
+	// ── hashes and HMAC ──
+	b.fn("hashNew", func(a *args) (js.Value, error) {
+		d := lookupDigest(a.Argument(0).String())
+		if d == nil {
+			return js.Value{}, nil
+		}
+		xofLen := -1
+		if !a.Argument(1).IsUndefined() {
+			xofLen = a.int(1)
+			if a.err != nil {
+				return js.Value{}, a.err
+			}
+			if d.xof == nil && xofLen != d.size {
+				return vm.ToValue(false)
+			}
+		}
+		return b.newHandle(newHashState(d, xofLen))
+	})
+	b.fn("hmacNew", func(a *args) (js.Value, error) {
+		d := lookupDigest(a.Argument(0).String())
+		if d == nil {
+			return js.Value{}, nil
+		}
+		if d.xof != nil {
+			return vm.ToValue(false) // OpenSSL cannot key an XOF
+		}
+		key := a.bytes(1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return b.newHandle(newHMAC(d, key))
+	})
+	b.fn("hashUpdate", func(a *args) (js.Value, error) {
+		h, data := handleOf[*hashState](a, 0), a.bytes(1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		h.write(data)
+		return js.Value{}, nil
+	})
+	b.fn("hashDigest", func(a *args) (js.Value, error) {
+		h := handleOf[*hashState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return b.buf(h.sum())
+	})
+	b.fn("hashCopy", func(a *args) (js.Value, error) {
+		xofLen := -1
+		if !a.Argument(1).IsUndefined() {
+			xofLen = a.int(1)
+		}
+		h := handleOf[*hashState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		s, err := h.clone(xofLen)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return b.newHandle(s)
+	})
+	b.fn("hashNames", func(*args) (js.Value, error) { return vm.ToValue(hashNames) })
+	b.fn("hashSize", func(a *args) (js.Value, error) {
+		if d := lookupDigest(a.Argument(0).String()); d != nil {
+			return vm.ToValue(d.size)
+		}
+		return js.Value{}, nil
+	})
+
+	// ── random ──
+	b.fn("randomFill", func(a *args) (js.Value, error) {
+		// (buffer, offset, size[, callback]): the bytes are written in place, on the JS goroutine
+		// even for the callback form (they alias the heap); only the callback is deferred.
+		off, n := a.int(1), a.int(2)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		p, ok := vm.Bytes(a.Argument(0)) // after the conversions, which can run JS and move the heap
+		if !ok || off < 0 || off+n > len(p) {
+			return js.Value{}, vm.ThrowTypeError("Invalid buffer")
+		}
+		if _, err := io.ReadFull(b.rnd, p[off:off+n]); err != nil {
+			return js.Value{}, err
+		}
+		if cb := a.Argument(3); cb.IsFunction() {
+			err := b.async(cb, func() (func() (js.Value, error), error) {
+				return func() (js.Value, error) { return js.Value{}, nil }, nil
+			})
+			return js.Value{}, err
+		}
+		return js.Value{}, nil
+	})
+
+	// ── key derivation ──
+	derive := func(a *args, cbIdx int, work func() ([]byte, error), arrayBuffer bool) (js.Value, error) {
+		wrap := func(p []byte) (js.Value, error) {
+			if arrayBuffer {
+				return vm.NewArrayBuffer(p)
+			}
+			return b.buf(p)
+		}
+		if cb := a.Argument(cbIdx); cb.IsFunction() {
+			err := b.async(cb, func() (func() (js.Value, error), error) {
+				p, err := work()
+				return func() (js.Value, error) { return wrap(p) }, err
+			})
+			return js.Value{}, err
+		}
+		p, err := work()
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return wrap(p)
+	}
+	b.fn("pbkdf2", func(a *args) (js.Value, error) {
+		// (password, salt, iterations, keylen, digest[, callback])
+		pass, salt := a.bytes(0), a.bytes(1)
+		iter, keylen := a.int(2), a.int(3)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		d := lookupDigest(a.Argument(4).String())
+		if d == nil || d.xof != nil {
+			return vm.ToValue(nil) // crypto.js throws ERR_CRYPTO_INVALID_DIGEST
+		}
+		return derive(a, 5, func() ([]byte, error) {
+			if keylen == 0 {
+				return nil, errDerive // OpenSSL derives no zero-length key
+			}
+			return pbkdf2Key(d, pass, salt, iter, keylen)
+		}, false)
+	})
+	b.fn("scrypt", func(a *args) (js.Value, error) {
+		// (password, salt, N, r, p, maxmem, keylen[, callback])
+		pass, salt := a.bytes(0), a.bytes(1)
+		n, r, p := a.int(2), a.int(3), a.int(4)
+		maxmem, keylen := a.number(5), a.int(6)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		// OpenSSL's checks: N a power of two above 1, and 128 * N * r (plus the p lanes) within maxmem.
+		if n < 2 || n&(n-1) != 0 || r < 1 || p < 1 {
+			return vm.ToValue(false)
+		}
+		if float64(128)*float64(n)*float64(r)+float64(128)*float64(r)*float64(p) > maxmem {
+			return vm.ToValue("memory")
+		}
+		return derive(a, 7, func() ([]byte, error) {
+			if keylen == 0 {
+				return []byte{}, nil
+			}
+			return scryptKey(pass, salt, n, r, p, keylen)
+		}, false)
+	})
+	b.fn("hkdf", func(a *args) (js.Value, error) {
+		// (digest, key, salt, info, length[, callback]) → an ArrayBuffer
+		d := lookupDigest(a.Argument(0).String())
+		if d == nil || d.xof != nil {
+			return vm.ToValue(nil)
+		}
+		ikm, salt, info := a.bytes(1), a.bytes(2), a.bytes(3)
+		length := a.int(4)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		if length > 255*d.size {
+			return vm.ToValue(false)
+		}
+		return derive(a, 5, func() ([]byte, error) {
+			if length == 0 {
+				return nil, errDerive
+			}
+			return hkdfKey(d, ikm, salt, info, length)
+		}, true)
+	})
+	b.fn("timingSafeEqual", func(a *args) (js.Value, error) {
+		x, y := a.bytes(0), a.bytes(1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(len(x) == len(y) && subtle.ConstantTimeCompare(x, y) == 1)
+	})
+
+	// ── ciphers ──
+	b.fn("cipherNew", func(a *args) (js.Value, error) {
+		// (name, key, iv|null, decrypt, authTagLength) → a handle, or the reason it failed
+		ivArg := a.Argument(2)
+		tagLen := -1
+		if v := a.Argument(4); !v.IsUndefined() {
+			n, err := v.ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if n >= 0 {
+				tagLen = int(n)
+			}
+		}
+		key, iv := a.bytes(1), a.bytes(2)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		s, why := newCipherState(a.Argument(0).String(), key, iv, !ivArg.IsNull(), a.Argument(3).ToBoolean(), tagLen)
+		if s == nil {
+			return vm.ToValue(why)
+		}
+		return b.newHandle(s)
+	})
+	b.fn("cipherUpdate", func(a *args) (js.Value, error) {
+		s := handleOf[*cipherState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		if s.done {
+			return js.Value{}, nil
+		}
+		data := a.bytes(1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return b.buf(s.update(data))
+	})
+	b.fn("cipherFinal", func(a *args) (js.Value, error) {
+		s := handleOf[*cipherState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		out, why := s.final()
+		if why != "" {
+			return vm.ToValue(why)
+		}
+		return b.buf(out)
+	})
+	b.fn("cipherSetAutoPadding", func(a *args) (js.Value, error) {
+		s := handleOf[*cipherState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(s.setAutoPadding(a.Argument(1).ToBoolean()))
+	})
+	b.fn("cipherSetAAD", func(a *args) (js.Value, error) {
+		s, aad := handleOf[*cipherState](a, 0), a.bytes(1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(s.setAAD(aad))
+	})
+	b.fn("cipherGetAuthTag", func(a *args) (js.Value, error) {
+		s := handleOf[*cipherState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		tag := s.getAuthTag()
+		if tag == nil {
+			return js.Value{}, nil
+		}
+		return b.buf(tag)
+	})
+	b.fn("cipherSetAuthTag", func(a *args) (js.Value, error) {
+		tag := a.bytes(1)
+		s := handleOf[*cipherState](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		ok, badLen := s.setAuthTag(tag)
+		if badLen {
+			return vm.ToValue(-1)
+		}
+		return vm.ToValue(ok)
+	})
+	b.fn("cipherNames", func(*args) (js.Value, error) { return vm.ToValue(cipherNames()) })
+	b.fn("cipherInfo", func(a *args) (js.Value, error) {
+		spec, ok := cipherSpecs[lower(a.Argument(0).String())]
+		if !ok {
+			return js.Value{}, nil
+		}
+		modes := map[cipherMode]string{modeCBC: "cbc", modeECB: "ecb", modeCTR: "ctr", modeCFB: "cfb", modeOFB: "ofb", modeGCM: "gcm", modeChaCha: "stream"}
+		info, err := vm.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		props := []prop{{"mode", modes[spec.mode]}, {"name", spec.name}, {"nid", spec.nid}}
+		switch spec.mode {
+		case modeCBC, modeECB:
+			props = append(props, prop{"blockSize", 16})
+		case modeChaCha: // OpenSSL reports none for a stream cipher
+		default:
+			props = append(props, prop{"blockSize", 1})
+		}
+		if spec.ivLen > 0 {
+			props = append(props, prop{"ivLength", spec.ivLen})
+		}
+		props = append(props, prop{"keyLength", spec.keyLen})
+		return info, setProps(info, props)
+	})
+
+	// ── keys ──
+	b.fn("keySecret", func(a *args) (js.Value, error) {
+		secret := a.bytes(0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return b.newHandle(&keyData{secret: secret})
+	})
+	b.fn("keyParse", func(a *args) (js.Value, error) {
+		// (data, format, type, wantPrivate) → a handle
+		var data []byte
+		if arg := a.Argument(0); arg.IsString() {
+			data = []byte(arg.String())
+		} else {
+			data = a.bytes(0)
+		}
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		k, err := parseKey(data, a.Argument(1).String(), a.Argument(2).String(), a.Argument(3).ToBoolean())
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return b.newHandle(k)
+	})
+	b.fn("keyFromJwk", func(a *args) (js.Value, error) {
+		// (jwk object, wantPrivate)
+		o := a.Argument(0)
+		m := map[string]string{}
+		keys, err := o.Keys()
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, k := range keys {
+			v, err := o.Get(k)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if v.IsString() {
+				m[k] = v.String()
+			}
+		}
+		k, err := jwkImport(m, a.Argument(1).ToBoolean())
+		if err != nil {
+			return js.Value{}, nil
+		}
+		return b.newHandle(k)
+	})
+	b.fn("keyPublic", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return b.newHandle(&keyData{pub: k.pub})
+	})
+	b.fn("keyType", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(k.kind())
+	})
+	b.fn("keyAsymmetricType", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(k.asymmetricKeyType())
+	})
+	b.fn("keyDetails", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		o, err := vm.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		switch p := k.pub.(type) {
+		case *rsa.PublicKey:
+			exponent, err := vm.NewBigInt(big.NewInt(int64(p.E)))
+			if err != nil {
+				return js.Value{}, err
+			}
+			return o, setProps(o, []prop{{"modulusLength", p.N.BitLen()}, {"publicExponent", exponent}})
+		case *ecdsa.PublicKey:
+			return o, setProps(o, []prop{{"namedCurve", curveNames[p.Curve]}})
+		}
+		return o, nil
+	})
+	b.fn("keySymmetricSize", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(len(k.secret))
+	})
+	b.fn("keySecretBytes", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return b.buf(append([]byte(nil), k.secret...))
+	})
+	b.fn("keyExport", func(a *args) (js.Value, error) {
+		// (handle, format pem|der, type) → a PEM string or a DER Buffer
+		format := a.Argument(1).String()
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		out, err := exportKey(k, format, a.Argument(2).String())
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		if format == "pem" {
+			return vm.ToValue(string(out))
+		}
+		return b.buf(out)
+	})
+	b.fn("keyExportJwk", func(a *args) (js.Value, error) {
+		k := handleOf[*keyData](a, 0)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		members, err := jwk(k)
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		o, err := vm.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		props := make([]prop, len(members))
+		for i, m := range members {
+			props[i] = prop{m[0], m[1]}
+		}
+		return o, setProps(o, props)
+	})
+	b.fn("keyEquals", func(a *args) (js.Value, error) {
+		x, y := handleOf[*keyData](a, 0), handleOf[*keyData](a, 1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		return vm.ToValue(x.equals(y))
+	})
+	b.fn("generateKeyPair", func(a *args) (js.Value, error) {
+		// (type, modulusLength, publicExponent, namedCurve[, callback]) → [public, private]
+		typ, modLen, exp, curve := a.Argument(0).String(), a.int(1), a.int(2), a.Argument(3).String()
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		pair := func(k *keyData) (js.Value, error) {
+			pub, err := b.newHandle(&keyData{pub: k.pub})
+			if err != nil {
+				return js.Value{}, err
+			}
+			priv, err := b.newHandle(k)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return vm.NewArray(pub, priv)
+		}
+		if cb := a.Argument(4); cb.IsFunction() {
+			err := b.async(cb, func() (func() (js.Value, error), error) {
+				k, err := generateKeyPair(b.rnd, typ, modLen, exp, curve)
+				return func() (js.Value, error) { return pair(k) }, err
+			})
+			return js.Value{}, err
+		}
+		k, err := generateKeyPair(b.rnd, typ, modLen, exp, curve)
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return pair(k)
+	})
+
+	// ── signatures and RSA encryption ──
+	opts := func(a *args, i int) (signOpts, bool) {
+		// (digest|undefined, padding, saltLength|undefined, dsaEncoding)
+		var o signOpts
+		if arg := a.Argument(i); !arg.IsNullish() {
+			o.d = lookupDigest(arg.String())
+			if o.d == nil || o.d.xof != nil {
+				return o, false
+			}
+		}
+		o.padding = a.int(i + 1)
+		if s := a.Argument(i + 2); !s.IsUndefined() {
+			o.saltLength, o.hasSalt = a.int(i+2), true
+		}
+		o.p1363 = a.Argument(i+3).String() == "ieee-p1363"
+		return o, true
+	}
+	b.fn("sign", func(a *args) (js.Value, error) {
+		// (key, data, digest, padding, saltLength, dsaEncoding[, callback])
+		k, data := handleOf[*keyData](a, 0), a.bytes(1)
+		o, ok := opts(a, 2)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		if !ok {
+			return js.Value{}, b.throw(errInvalidDigest)
+		}
+		if cb := a.Argument(6); cb.IsFunction() {
+			err := b.async(cb, func() (func() (js.Value, error), error) {
+				sig, err := sign(b.rnd, k, data, o)
+				return func() (js.Value, error) { return b.buf(sig) }, err
+			})
+			return js.Value{}, err
+		}
+		sig, err := sign(b.rnd, k, data, o)
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return b.buf(sig)
+	})
+	b.fn("verify", func(a *args) (js.Value, error) {
+		// (key, data, signature, digest, padding, saltLength, dsaEncoding[, callback])
+		k, data, sig := handleOf[*keyData](a, 0), a.bytes(1), a.bytes(2)
+		o, ok := opts(a, 3)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		if !ok {
+			return js.Value{}, b.throw(errInvalidDigest)
+		}
+		if cb := a.Argument(7); cb.IsFunction() {
+			err := b.async(cb, func() (func() (js.Value, error), error) {
+				res, err := verify(k, data, sig, o)
+				return func() (js.Value, error) { return vm.ToValue(res) }, err
+			})
+			return js.Value{}, err
+		}
+		res, err := verify(k, data, sig, o)
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return vm.ToValue(res)
+	})
+	b.fn("rsaCrypt", func(a *args) (js.Value, error) {
+		// (op, key, data, padding, oaepHash|undefined, oaepLabel|undefined)
+		op, k, data, padding := a.Argument(0).String(), handleOf[*keyData](a, 1), a.bytes(2), a.int(3)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		var h *digest
+		if arg := a.Argument(4); !arg.IsUndefined() {
+			if h = lookupDigest(arg.String()); h == nil || h.xof != nil {
+				return js.Value{}, b.throw(errInvalidDigest)
+			}
+		}
+		label := a.bytes(5)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		var out []byte
+		var err error
+		switch op {
+		case "publicEncrypt":
+			out, err = rsaPublicEncrypt(b.rnd, k, data, padding, h, label)
+		case "privateDecrypt":
+			out, err = rsaPrivateDecrypt(b.rnd, k, data, padding, h, label)
+		case "privateEncrypt":
+			out, err = rsaPrivateEncrypt(k, data, padding)
+		case "publicDecrypt":
+			out, err = rsaPublicDecrypt(k, data, padding)
+		}
+		if err != nil {
+			return js.Value{}, b.throw(err)
+		}
+		return b.buf(out)
+	})
+
+	// ── Web Crypto ──
+	b.fn("digestAsync", func(a *args) (js.Value, error) {
+		// (name, data, callback): subtle.digest's job, an ArrayBuffer
+		d := lookupDigest(a.Argument(0).String())
+		data := a.bytes(1)
+		if a.err != nil {
+			return js.Value{}, a.err
+		}
+		err := b.async(a.Argument(2), func() (func() (js.Value, error), error) {
+			h := d.new()
+			h.Write(data)
+			sum := h.Sum(nil)
+			return func() (js.Value, error) { return vm.NewArrayBuffer(sum) }, nil
+		})
+		return js.Value{}, err
+	})
+	return nil
+}
+
+type prop struct {
+	key string
+	v   any
+}
+
+func setProps(o js.Value, props []prop) error {
+	for _, p := range props {
+		if err := o.Set(p.key, p.v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Require is the module's loader.
+func Require(r *js.Runtime, module js.Value) error {
+	proto, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	b := &binding{r: r, proto: proto, rnd: hostos.EntropyReader(r.Host())}
+	if b.rnd == nil {
+		b.rnd = noEntropy{}
+	}
+	if err := b.install(); err != nil {
+		return err
+	}
+	util, err := builtin.Require(r, "internal/crypto/util")
+	if err != nil {
+		return err
+	}
+	kHandle, err := util.Get("kHandle")
+	if err != nil {
+		return err
+	}
+	a := &api{r: r, b: b, kHandle: kHandle.Keep(), fns: make(map[string]js.Func, len(b.fns))}
+	for _, f := range b.fns {
+		a.fns[f.name] = f.f
+	}
+	b.openssl = a.opensslError
+	exports, err := module.Get("exports")
+	if err != nil {
+		return err
+	}
+	if err := a.build(exports); err != nil {
+		return err
+	}
+	r.SetData(bindingKey{}, b)
+	x509, err := builtin.Require(r, "internal/crypto/x509")
+	if err != nil {
+		return err
+	}
+	cert, err := x509.Get("X509Certificate")
+	if err != nil {
+		return err
+	}
+	return exports.Set("X509Certificate", cert)
+}
+
+func builtinCrypto(r *js.Runtime) (js.Value, error) { return builtin.Binding(r, "crypto") }
+
+// cryptoBinding is internalBinding('crypto') (src/crypto/): node's lib's view of the crypto
+// module (its KeyObject classes) and the X509Certificate class; the TLS module adds its
+// SecureContext.
+func cryptoBinding(r *js.Runtime) (js.Value, error) {
+	o, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := x509Extend(r, o); err != nil {
+		return js.Value{}, err
+	}
+	err = goutil.SetFunc(r, o, "keyObjects", func(js.FunctionCall) (js.Value, error) {
+		b, err := moduleBinding(r)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return b.keyObjects, nil
+	})
+	return o, err
+}
+
+// Enable makes globalThis.crypto node's: the Web Crypto API's Crypto object (require('crypto').webcrypto),
+// loaded the first time it is read, as node does.
+func Enable(r *js.Runtime) error {
+	g, err := r.GlobalObject()
+	if err != nil {
+		return err
+	}
+	getter, err := r.NewFunction("get crypto", func(js.FunctionCall) (js.Value, error) {
+		c, err := require.Require(r, ModuleName)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return c.Get("webcrypto")
+	})
+	if err != nil {
+		return err
+	}
+	return g.DefineAccessorProperty("crypto", getter, js.Value{}, true, true)
+}
+
+func init() {
+	require.RegisterCoreModule(ModuleName, Require)
+	builtin.RegisterFS(lib, "lib")
+	builtin.RegisterBinding("crypto", cryptoBinding)
+}

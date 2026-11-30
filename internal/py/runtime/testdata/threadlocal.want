@@ -1,0 +1,21 @@
+536
+True _thread _local _local Thread-local data <class '_thread._local'>
+{'a': 1} 1
+[False, {'a': 2}] 1 {'a': 1}
+TypeError Initialization arguments are not supported
+TypeError Initialization arguments are not supported
+AttributeError '_thread._local' object attribute '__dict__' is read-only
+AttributeError '_thread._local' object attribute '__dict__' is read-only
+AttributeError '_thread._local' object has no attribute 'missing'
+{}
+6 1 prop
+[(6, 2)] 2
+prop
+[('first', 'boom'), ('second', True)] 3
+None
+True (<class '_thread._local'>, <class 'object'>)
+fallback:zzz
+[True, True, True, True, True]
+False
+[True, True, True, True, True, True, True, True, True, True]
+4

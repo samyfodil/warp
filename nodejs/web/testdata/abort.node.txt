@@ -1,0 +1,26 @@
+globals function function function function function
+enumerable 0
+dispatch true false true null
+log fn:ping:2 obj:ping:true once stopper fn:ping:2 obj:ping:true stopper
+preventDefault false true
+not cancelable true
+dedup and remove dup
+event props ping false false false number true
+Event() TypeError ERR_MISSING_ARGS
+signal false undefined true true
+abort event abort true
+after abort true AbortError 20 This operation was aborted 1 true true
+abort is idempotent AbortError
+throwIfAborted AbortError
+custom reason my reason
+AbortSignal.abort true why
+any before false
+any after true second
+DOMException NotFoundError msg 8 8 NotFoundError: msg [object DOMException]
+DOMException default Error 1
+new AbortSignal TypeError ERR_ILLEGAL_CONSTRUCTOR
+timeout TimeoutError 23
+events.once on EventTarget go
+disposable function
+abort listener ran
+once aborted AbortError ABORT_ERR

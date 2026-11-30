@@ -1,0 +1,47 @@
+18953
+b'hello' 5 104 111 b'el' b'olleh' b'hlo' [104, 101, 108, 108, 111] bytes
+b'ab\\n' b"\x00\xff\t\n\r'" b'"' b'\'"' b'AA' b'\\x41'
+b'abcd' b'ababab' b'xx' b'' b'\x00\x00\x00' b'ABC' b'q'
+True True True True True True False
+False True 1 [b'a', b'b'] 122
+104 105 [99, 98, 97]
+b'hello world' b'HI' b'AbC' b'pad' b'hi'
+[b'a', b'b', b'', b'c'] [b'a', b'b', b'c'] [b'a', b'b,c'] [b'a,b', b'c'] (b'k', b'=', b'v')
+b'a-b-c' 2 3 -1 2 2
+True True b'heLLo' b'helo'
+True True True True True True False
+b'**ab**' b'ab  ' b'00ab' 01ab b'\x01\xab\xff' bytearray(b'AB')
+b'h\xc3\xa9llo \xe2\x82\xac' b'abc' b'\xe9' b'?' b'x'
+hé abc é a�b ab
+b'h\xc3\xa9' b'x' b'abc' b'q' b'z' b'y'
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+UnicodeDecodeError: 'utf-8' codec can't decode bytes in position 1-2: unexpected end of data
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe2 in position 0: invalid continuation byte
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc3 in position 0: invalid continuation byte
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte
+UnicodeEncodeError: 'ascii' codec can't encode character '\xe9' in position 0: ordinal not in range(128)
+UnicodeEncodeError: 'ascii' codec can't encode characters in position 1-2: ordinal not in range(128)
+UnicodeEncodeError: 'latin-1' codec can't encode character '\u20ac' in position 0: ordinal not in range(256)
+LookupError: unknown encoding: nope
+bytearray(b'AXYZdefg') 8 65 103 bytearray(b'XYZ') bytearray True
+bytearray(b'd') 102 89 bytearray(b'd')
+bytearray(b'd!!d!!') b'd!!d!!' bytearray(b'') bytearray(b'\x00\x00') bytearray(b'\x01\x02') bytearray(b'hi')
+bytearray(b'!!d!!d') bytearray(b'') !!d!!d bytearray(b'xy') b'yx'
+306 bytearray(b')*+') 33918
+b'\x04\x00' b'\x00\x04\x00\x00' b'\xff\xff' b'\xff'
+1024 1024 -1 256
+b'@\x00\x00\x00\x00\x00\x00\x00\x00' 4722366482869645213696 97
+TypeError: can't concat str to bytes
+IndexError: index out of range
+ValueError: bytes must be in range(0, 256)
+TypeError: string argument without an encoding
+OverflowError: int too big to convert
+OverflowError: can't convert negative int to unsigned
+ValueError: byte must be in range(0, 256)
+TypeError: unhashable type: 'bytearray'
+ValueError: subsection not found
+ValueError: non-hexadecimal number found in fromhex() arg at position 0
+TypeError: byte indices must be integers or slices, not str
+IndexError: pop index out of range
+get
+True frozenset({b'x'}) [b'x', bytearray(b'y')]

@@ -1,0 +1,1120 @@
+// Package events is Node.js's "events" core module: node's lib/events.js (v23.11.1) in Go.
+// EventEmitter keeps its listeners where node's does (this._events, a null-prototype object of
+// functions and arrays of them), since node's own code and programs reach into it.
+package events
+
+import (
+	"strconv"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+const ModuleName = "events"
+
+// mod is the module's state for one runtime: its symbols, functions and the default max listeners.
+type protoMethod struct {
+	v  js.Value
+	fn js.Func
+}
+
+type mod struct {
+	r *js.Runtime
+
+	kCapture, kErrorMonitor, kShapeMode, kRejection, kWatermarkData js.Value
+	kMaxEventTargetListeners, kMaxEventTargetListenersWarned        js.Value
+
+	ctor, proto, emit, onceWrapper, enhanceStackTrace js.Value
+	emitRejection, catchRejection, listenerCount      js.Value
+
+	defaultMaxListeners       js.Value
+	eventEmitterAsyncResource js.Value
+	// closures are the shared host functions events.once and events.on bind per call.
+	closures map[string]js.Value
+	// methods are EventEmitter.prototype's host methods with their Go bodies (Method).
+	methods []protoMethod
+	emitKey js.PropKey
+	// keys are the property keys get and set read and write, by name.
+	keys map[string]js.PropKey
+}
+
+func (m *mod) val(x any) js.Value {
+	v, err := m.r.ToValue(x)
+	if err != nil {
+		return js.Value{}
+	}
+	return v
+}
+
+func (m *mod) get(o js.Value, key string) (js.Value, error) {
+	if o.IsNullish() {
+		return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", o.String(), key)
+	}
+	return o.GetProp(m.key(key))
+}
+
+func (m *mod) set(o js.Value, key string, v js.Value) error {
+	if !o.IsObject() {
+		return goutil.Set(m.r, o, m.key(key).Value(), v)
+	}
+	return o.SetProp(m.key(key), v)
+}
+
+// key is the property key s made once: the keys get and set are given are the module's own
+// (_events, _eventsCount, the option names), read on every emit, and what is kept is kept.
+func (m *mod) key(s string) js.PropKey {
+	if k, ok := m.keys[s]; ok {
+		return k
+	}
+	if m.keys == nil {
+		m.keys = map[string]js.PropKey{}
+	}
+	k, err := m.r.PropKey(s)
+	if err != nil {
+		return js.PropKey{}
+	}
+	m.keys[s] = k
+	return k
+}
+
+func (m *mod) newEvents() (js.Value, error) {
+	o, err := m.r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, o.SetPrototype(m.val(nil))
+}
+
+// call calls o[name](args...), the method looked up on o as node's code does.
+func (m *mod) call(o js.Value, name string, args ...js.Value) (js.Value, error) {
+	f, err := m.get(o, name)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !f.IsFunction() {
+		return js.Value{}, m.r.ThrowTypeError("%s is not a function", name)
+	}
+	return f.Call(o, args...)
+}
+
+func isFunction(v js.Value) bool { return v.IsFunction() }
+
+// internal is a module of node's lib the events code requires.
+func (m *mod) internal(id, name string) (js.Value, error) {
+	mod, err := builtin.Require(m.r, id)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return mod.Get(name)
+}
+
+func (m *mod) codes(name string) (js.Value, error) {
+	codes, err := m.internal("internal/errors", "codes")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return codes.Get(name)
+}
+
+// init is EventEmitter.init.
+func (m *mod) init(this, opts js.Value) error {
+	r := m.r
+	events, err := m.get(this, "_events")
+	if err != nil {
+		return err
+	}
+	fresh := events.IsUndefined()
+	if !fresh {
+		proto, err := this.Prototype()
+		if err != nil {
+			return err
+		}
+		pe, err := m.get(proto, "_events")
+		if err != nil {
+			return err
+		}
+		fresh = events.StrictEquals(pe)
+	}
+	if fresh {
+		e, err := m.newEvents()
+		if err != nil {
+			return err
+		}
+		if err := m.set(this, "_events", e); err != nil {
+			return err
+		}
+		if err := m.set(this, "_eventsCount", m.val(0)); err != nil {
+			return err
+		}
+		if err := goutil.Set(r, this, m.kShapeMode, m.val(false)); err != nil {
+			return err
+		}
+	} else if err := goutil.Set(r, this, m.kShapeMode, m.val(true)); err != nil {
+		return err
+	}
+	ml, err := m.get(this, "_maxListeners")
+	if err != nil {
+		return err
+	}
+	if !ml.ToBoolean() {
+		if err := m.set(this, "_maxListeners", js.Value{}); err != nil {
+			return err
+		}
+	}
+	capture := js.Value{}
+	if !opts.IsNullish() {
+		if capture, err = m.get(opts, "captureRejections"); err != nil {
+			return err
+		}
+	}
+	if capture.ToBoolean() {
+		again, err := m.get(opts, "captureRejections")
+		if err != nil {
+			return err
+		}
+		if err := errors.ValidateBoolean(r, again, "options.captureRejections"); err != nil {
+			return err
+		}
+		third, err := m.get(opts, "captureRejections")
+		if err != nil {
+			return err
+		}
+		return goutil.Set(r, this, m.kCapture, m.val(third.ToBoolean()))
+	}
+	proto, err := m.ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	def, err := goutil.Get(r, proto, m.kCapture)
+	if err != nil {
+		return err
+	}
+	return goutil.Set(r, this, m.kCapture, def)
+}
+
+// maxListeners is _getMaxListeners(that).
+func (m *mod) maxListeners(that js.Value) (js.Value, error) {
+	ml, err := m.get(that, "_maxListeners")
+	if err != nil || !ml.IsUndefined() {
+		return ml, err
+	}
+	return m.ctor.Get("defaultMaxListeners")
+}
+
+// addCatch is node's: a promise a listener returned, its rejection emitted, when captureRejections.
+func (m *mod) addCatch(that, promise, typ js.Value, args js.Value) error {
+	capture, err := that.GetKey(m.kCapture)
+	if err != nil {
+		return err
+	}
+	if !capture.ToBoolean() {
+		return nil
+	}
+	then, err := goutil.Get(m.r, promise, m.val("then"))
+	if err == nil && then.IsFunction() {
+		handler, berr := m.r.Bind(m.catchRejection, 1, that, typ, args)
+		if berr != nil {
+			return berr
+		}
+		_, err = then.Call(promise, js.Value{}, handler)
+	}
+	if err != nil {
+		ex, ok := err.(*js.Exception)
+		if !ok {
+			return err
+		}
+		_, err = m.call(that, "emit", m.val("error"), ex.Value())
+	}
+	return err
+}
+
+// rejected is the rejection handler addCatch hands then: process.nextTick(emitUnhandledRejectionOrErr,
+// that, err, type, args), with (that, type, args) bound ahead of err.
+func (m *mod) rejected(call js.FunctionCall) (js.Value, error) {
+	that, typ, args, err := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+	process, perr := require.Require(m.r, "process")
+	if perr != nil {
+		return js.Value{}, perr
+	}
+	_, perr = m.call(process, "nextTick", m.emitRejection, that, err, typ, args)
+	return js.Value{}, perr
+}
+
+// emitUnhandledRejectionOrErr is node's.
+func (m *mod) emitUnhandledRejectionOrErr(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	ee, er, typ, args := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+	handler, err := goutil.Get(r, ee, m.kRejection)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if handler.IsFunction() {
+		list, err := r.Iterate(args)
+		if err != nil {
+			return js.Value{}, err
+		}
+		_, err = handler.Call(ee, append([]js.Value{er, typ}, list...)...)
+		return js.Value{}, err
+	}
+	prev, err := ee.GetKey(m.kCapture)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := goutil.Set(r, ee, m.kCapture, m.val(false)); err != nil {
+		return js.Value{}, err
+	}
+	_, emitErr := m.call(ee, "emit", m.val("error"), er)
+	if err := goutil.Set(r, ee, m.kCapture, prev); err != nil && emitErr == nil {
+		emitErr = err
+	}
+	return js.Value{}, emitErr
+}
+
+func isErrorType(v js.Value) bool { return v.IsString() && v.String() == "error" }
+
+// emitImpl is EventEmitter.prototype.emit.
+func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, typ := call.This, call.Argument(0)
+	var args []js.Value
+	if len(call.Arguments) > 1 {
+		args = call.Arguments[1:]
+	}
+	doError := isErrorType(typ)
+	events, err := m.get(this, "_events")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !events.IsUndefined() {
+		if doError {
+			monitor, err := goutil.Get(r, events, m.kErrorMonitor)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !monitor.IsUndefined() {
+				if _, err := m.call(this, "emit", append([]js.Value{m.kErrorMonitor}, args...)...); err != nil {
+					return js.Value{}, err
+				}
+			}
+			listener, err := m.get(events, "error")
+			if err != nil {
+				return js.Value{}, err
+			}
+			doError = listener.IsUndefined()
+		}
+	} else if !doError {
+		return m.val(false), nil
+	}
+	if doError {
+		return js.Value{}, m.unhandledError(this, args)
+	}
+	handler, err := goutil.Get(r, events, typ)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if handler.IsUndefined() {
+		return m.val(false), nil
+	}
+	var argsArr js.Value
+	result := func(res js.Value) error {
+		if res.IsNullish() {
+			return nil
+		}
+		if argsArr.IsUndefined() {
+			var err error
+			if argsArr, err = r.NewArray(args...); err != nil {
+				return err
+			}
+		}
+		return m.addCatch(this, res, typ, argsArr)
+	}
+	if handler.IsFunction() {
+		res, err := handler.Call(this, args...)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := result(res); err != nil {
+			return js.Value{}, err
+		}
+		return m.val(true), nil
+	}
+	listeners, err := m.arrayClone(handler)
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, l := range listeners {
+		if !l.IsFunction() {
+			return js.Value{}, r.ThrowTypeError("listeners[i].apply is not a function")
+		}
+		res, err := l.Call(this, args...)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := result(res); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return m.val(true), nil
+}
+
+// unhandledError throws an 'error' event no listener took: the Error itself (its stack enhanced for
+// the uncaught-exception report, as node does), or ERR_UNHANDLED_ERROR for anything else.
+func (m *mod) unhandledError(this js.Value, args []js.Value) error {
+	r := m.r
+	er := js.Value{}
+	if len(args) > 0 {
+		er = args[0]
+	}
+	errorCtor, err := nodeutil.Error(r)
+	if err != nil {
+		return err
+	}
+	if isErr, err := r.InstanceOf(er, errorCtor); err != nil {
+		return err
+	} else if isErr {
+		m.enhanceStack(this, er)
+		return r.Throw(er)
+	}
+	inspect, err := m.internal("internal/util/inspect", "inspect")
+	if err != nil {
+		return err
+	}
+	stringified, ierr := inspect.Call(js.Value{}, er)
+	if ierr != nil {
+		if _, ok := ierr.(*js.Exception); !ok {
+			return ierr
+		}
+		stringified = er
+	}
+	ctor, err := m.codes("ERR_UNHANDLED_ERROR")
+	if err != nil {
+		return err
+	}
+	e, err := r.New(ctor, stringified)
+	if err != nil {
+		return err
+	}
+	if err := e.Set("context", er); err != nil {
+		return err
+	}
+	return r.Throw(e)
+}
+
+// enhanceStack defines er[kEnhanceStackBeforeInspector] as node's emit does, failures ignored as
+// node ignores them.
+func (m *mod) enhanceStack(this, er js.Value) {
+	r := m.r
+	capture, err := r.NewObject()
+	if err != nil {
+		return
+	}
+	captureStack, err := goutil.Global(r, "Error", "captureStackTrace")
+	if err != nil {
+		return
+	}
+	if _, err := captureStack.Call(js.Value{}, capture); err != nil {
+		return
+	}
+	key, err := m.internal("internal/errors", "kEnhanceStackBeforeInspector")
+	if err != nil {
+		return
+	}
+	bind, err := m.enhanceStackTrace.Get("bind")
+	if err != nil {
+		return
+	}
+	bound, err := bind.Call(m.enhanceStackTrace, this, er, capture)
+	if err != nil {
+		return
+	}
+	if err := er.DefineDataProperty(key, bound, false, false, true); err != nil {
+		return
+	}
+}
+
+// enhanceStackTraceImpl is node's enhanceStackTrace(err, own), bound to the emitter.
+func (m *mod) enhanceStackTraceImpl(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, er, own := call.This, call.Argument(0), call.Argument(1)
+	ctorInfo := ""
+	if c, err := goutil.Get(r, this, m.val("constructor")); err == nil {
+		if name, err := goutil.Get(r, c, m.val("name")); err == nil {
+			if !(name.IsString() && name.String() == "EventEmitter") {
+				if s, err := name.ToString(); err == nil {
+					ctorInfo = " on " + s + " instance"
+				}
+			}
+		}
+	}
+	sep := "\nEmitted 'error' event" + ctorInfo + " at:\n"
+	lines := func(e js.Value) (js.Value, error) {
+		stack, err := m.get(e, "stack")
+		if err != nil {
+			return js.Value{}, err
+		}
+		parts, err := m.call(stack, "split", m.val("\n"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		return m.call(parts, "slice", m.val(1))
+	}
+	errStack, err := lines(er)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ownStack, err := lines(own)
+	if err != nil {
+		return js.Value{}, err
+	}
+	identical, err := m.internal("internal/util/inspect", "identicalSequenceRange")
+	if err != nil {
+		return js.Value{}, err
+	}
+	rng, err := identical.Call(js.Value{}, ownStack, errStack)
+	if err != nil {
+		return js.Value{}, err
+	}
+	lenV, err := rng.Get("len")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if n, _ := lenV.ToNumber(); n > 0 {
+		offV, err := rng.Get("offset")
+		if err != nil {
+			return js.Value{}, err
+		}
+		off, _ := offV.ToNumber()
+		if _, err := m.call(ownStack, "splice", m.val(off+1), m.val(n-2), m.val("    [... lines matching original stack trace ...]")); err != nil {
+			return js.Value{}, err
+		}
+	}
+	stack, err := m.get(er, "stack")
+	if err != nil {
+		return js.Value{}, err
+	}
+	joined, err := m.call(ownStack, "join", m.val("\n"))
+	if err != nil {
+		return js.Value{}, err
+	}
+	s, err := stack.ToString()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.ToValue(s + sep + joined.String())
+}
+
+// arrayClone is node's: a copy of a listener array's elements.
+func (m *mod) arrayClone(arr js.Value) ([]js.Value, error) {
+	lv, err := m.get(arr, "length")
+	if err != nil {
+		return nil, err
+	}
+	n, _ := lv.ToNumber()
+	out := make([]js.Value, 0, int(n))
+	for i := 0; i < int(n); i++ {
+		v, err := arr.Get(strconv.Itoa(i))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// addListener is node's _addListener.
+func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Value, error) {
+	r := m.r
+	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+		return js.Value{}, err
+	}
+	events, err := m.get(target, "_events")
+	if err != nil {
+		return js.Value{}, err
+	}
+	var existing js.Value
+	if events.IsUndefined() {
+		if events, err = m.newEvents(); err != nil {
+			return js.Value{}, err
+		}
+		if err := m.set(target, "_events", events); err != nil {
+			return js.Value{}, err
+		}
+		if err := m.set(target, "_eventsCount", m.val(0)); err != nil {
+			return js.Value{}, err
+		}
+	} else {
+		nl, err := m.get(events, "newListener")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !nl.IsUndefined() {
+			inner, err := m.get(listener, "listener")
+			if err != nil {
+				return js.Value{}, err
+			}
+			if inner.IsNullish() {
+				inner = listener
+			}
+			if _, err := m.call(target, "emit", m.val("newListener"), typ, inner); err != nil {
+				return js.Value{}, err
+			}
+			if events, err = m.get(target, "_events"); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if existing, err = goutil.Get(r, events, typ); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if existing.IsUndefined() {
+		if err := goutil.Set(r, events, typ, listener); err != nil {
+			return js.Value{}, err
+		}
+		count, err := m.get(target, "_eventsCount")
+		if err != nil {
+			return js.Value{}, err
+		}
+		n, err := count.ToNumber()
+		if err != nil {
+			return js.Value{}, err
+		}
+		return target, m.set(target, "_eventsCount", m.val(n+1))
+	}
+	if existing.IsFunction() {
+		pair := []js.Value{existing, listener}
+		if prepend {
+			pair = []js.Value{listener, existing}
+		}
+		if existing, err = r.NewArray(pair...); err != nil {
+			return js.Value{}, err
+		}
+		if err := goutil.Set(r, events, typ, existing); err != nil {
+			return js.Value{}, err
+		}
+	} else if prepend {
+		if _, err := m.call(existing, "unshift", listener); err != nil {
+			return js.Value{}, err
+		}
+	} else if _, err := m.call(existing, "push", listener); err != nil {
+		return js.Value{}, err
+	}
+	return target, m.checkLeak(target, typ, existing)
+}
+
+// checkLeak emits node's MaxListenersExceededWarning once per listener array past the limit.
+func (m *mod) checkLeak(target, typ, existing js.Value) error {
+	r := m.r
+	mv, err := m.maxListeners(target)
+	if err != nil {
+		return err
+	}
+	max, _ := mv.ToNumber()
+	lv, err := m.get(existing, "length")
+	if err != nil {
+		return err
+	}
+	n, _ := lv.ToNumber()
+	if !(max > 0 && n > max) {
+		return nil
+	}
+	warned, err := m.get(existing, "warned")
+	if err != nil || warned.ToBoolean() {
+		return err
+	}
+	if err := m.set(existing, "warned", m.val(true)); err != nil {
+		return err
+	}
+	typeName := typ.String()
+	opts, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	if err := opts.Set("depth", -1); err != nil {
+		return err
+	}
+	shown, err := errors.Inspect(r, target, opts)
+	if err != nil {
+		return err
+	}
+	msg := "Possible EventEmitter memory leak detected. " + lv.String() + " " + typeName + " listeners added to " + shown +
+		". MaxListeners is " + mv.String() + ". Use emitter.setMaxListeners() to increase limit"
+	genericNodeError, err := m.internal("internal/errors", "genericNodeError")
+	if err != nil {
+		return err
+	}
+	props, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	for _, kv := range []struct {
+		k string
+		v js.Value
+	}{{"name", m.val("MaxListenersExceededWarning")}, {"emitter", target}, {"type", typ}, {"count", lv}} {
+		if err := props.Set(kv.k, kv.v); err != nil {
+			return err
+		}
+	}
+	w, err := genericNodeError.Call(js.Value{}, m.val(msg), props)
+	if err != nil {
+		return err
+	}
+	process, err := require.Require(r, "process")
+	if err != nil {
+		return err
+	}
+	_, err = m.call(process, "emitWarning", w)
+	return err
+}
+
+// onceWrapperImpl is node's onceWrapper, bound to its state.
+func (m *mod) onceWrapperImpl(call js.FunctionCall) (js.Value, error) {
+	state := call.This
+	fired, err := m.get(state, "fired")
+	if err != nil || fired.ToBoolean() {
+		return js.Value{}, err
+	}
+	target, err := m.get(state, "target")
+	if err != nil {
+		return js.Value{}, err
+	}
+	typ, err := m.get(state, "type")
+	if err != nil {
+		return js.Value{}, err
+	}
+	wrapFn, err := m.get(state, "wrapFn")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := m.call(target, "removeListener", typ, wrapFn); err != nil {
+		return js.Value{}, err
+	}
+	if err := m.set(state, "fired", m.val(true)); err != nil {
+		return js.Value{}, err
+	}
+	listener, err := m.get(state, "listener")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if len(call.Arguments) == 0 {
+		return m.call(listener, "call", target)
+	}
+	args, err := m.r.NewArray(call.Arguments...)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.call(listener, "apply", target, args)
+}
+
+// onceWrap is node's _onceWrap: onceWrapper bound to its state, carrying the listener.
+func (m *mod) onceWrap(target, typ, listener js.Value) (js.Value, error) {
+	state, err := m.r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, kv := range []struct {
+		k string
+		v js.Value
+	}{{"fired", m.val(false)}, {"wrapFn", js.Value{}}, {"target", target}, {"type", typ}, {"listener", listener}} {
+		if err := state.SetValue(kv.k, kv.v); err != nil {
+			return js.Value{}, err
+		}
+	}
+	bind, err := m.onceWrapper.Get("bind")
+	if err != nil {
+		return js.Value{}, err
+	}
+	wrapped, err := bind.Call(m.onceWrapper, state)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := wrapped.SetValue("listener", listener); err != nil {
+		return js.Value{}, err
+	}
+	return wrapped, state.SetValue("wrapFn", wrapped)
+}
+
+// removeListenerImpl is EventEmitter.prototype.removeListener.
+func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, typ, listener := call.This, call.Argument(0), call.Argument(1)
+	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
+		return js.Value{}, err
+	}
+	events, err := m.get(this, "_events")
+	if err != nil || events.IsUndefined() {
+		return this, err
+	}
+	list, err := goutil.Get(r, events, typ)
+	if err != nil || list.IsUndefined() {
+		return this, err
+	}
+	inner, err := m.get(list, "listener")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if list.StrictEquals(listener) || inner.StrictEquals(listener) {
+		count, err := m.get(this, "_eventsCount")
+		if err != nil {
+			return js.Value{}, err
+		}
+		n, err := count.ToNumber()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := m.set(this, "_eventsCount", m.val(n-1)); err != nil {
+			return js.Value{}, err
+		}
+		shape, err := this.GetKey(m.kShapeMode)
+		if err != nil {
+			return js.Value{}, err
+		}
+		after, err := m.get(this, "_eventsCount")
+		if err != nil {
+			return js.Value{}, err
+		}
+		switch {
+		case shape.ToBoolean():
+			if err := goutil.Set(r, events, typ, js.Value{}); err != nil {
+				return js.Value{}, err
+			}
+		case after.IsNumber() && after.String() == "0":
+			e, err := m.newEvents()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := m.set(this, "_events", e); err != nil {
+				return js.Value{}, err
+			}
+		default:
+			if err := m.deleteKey(events, typ); err != nil {
+				return js.Value{}, err
+			}
+			rl, err := m.get(events, "removeListener")
+			if err != nil {
+				return js.Value{}, err
+			}
+			if rl.ToBoolean() {
+				shown := inner
+				if !shown.ToBoolean() {
+					shown = listener
+				}
+				if _, err := m.call(this, "emit", m.val("removeListener"), typ, shown); err != nil {
+					return js.Value{}, err
+				}
+			}
+		}
+		return this, nil
+	}
+	if list.IsFunction() {
+		return this, nil
+	}
+	items, err := m.arrayClone(list)
+	if err != nil {
+		return js.Value{}, err
+	}
+	position := -1
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].StrictEquals(listener) {
+			position = i
+			break
+		}
+		l, err := goutil.Get(r, items[i], m.val("listener"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if l.StrictEquals(listener) {
+			position = i
+			break
+		}
+	}
+	if position < 0 {
+		return this, nil
+	}
+	if position == 0 {
+		if _, err := m.call(list, "shift"); err != nil {
+			return js.Value{}, err
+		}
+	} else if err := m.spliceOne(list, position); err != nil {
+		return js.Value{}, err
+	}
+	lv, err := m.get(list, "length")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if n, _ := lv.ToNumber(); n == 1 {
+		first, err := list.Get("0")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := goutil.Set(r, events, typ, first); err != nil {
+			return js.Value{}, err
+		}
+	}
+	rl, err := m.get(events, "removeListener")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !rl.IsUndefined() {
+		if _, err := m.call(this, "emit", m.val("removeListener"), typ, listener); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return this, nil
+}
+
+// spliceOne is internal/util's: list[index] removed, the rest moved down, the length one less.
+func (m *mod) spliceOne(list js.Value, index int) error {
+	lv, err := m.get(list, "length")
+	if err != nil {
+		return err
+	}
+	n, _ := lv.ToNumber()
+	for i := index; i+1 < int(n); i++ {
+		next, err := list.Get(strconv.Itoa(i + 1))
+		if err != nil {
+			return err
+		}
+		if err := list.Set(strconv.Itoa(i), next); err != nil {
+			return err
+		}
+	}
+	_, err = m.call(list, "pop")
+	return err
+}
+
+func (m *mod) deleteKey(o, key js.Value) error {
+	reflect, err := m.r.Get("Reflect")
+	if err != nil {
+		return err
+	}
+	_, err = m.call(reflect, "deleteProperty", o, key)
+	return err
+}
+
+// removeAllListenersImpl is EventEmitter.prototype.removeAllListeners.
+func (m *mod) removeAllListenersImpl(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, typ := call.This, call.Argument(0)
+	events, err := m.get(this, "_events")
+	if err != nil || events.IsUndefined() {
+		return this, err
+	}
+	rl, err := m.get(events, "removeListener")
+	if err != nil {
+		return js.Value{}, err
+	}
+	reset := func() error {
+		e, err := m.newEvents()
+		if err != nil {
+			return err
+		}
+		return m.set(this, "_events", e)
+	}
+	if rl.IsUndefined() {
+		if len(call.Arguments) == 0 {
+			if err := reset(); err != nil {
+				return js.Value{}, err
+			}
+			if err := m.set(this, "_eventsCount", m.val(0)); err != nil {
+				return js.Value{}, err
+			}
+		} else if cur, err := goutil.Get(r, events, typ); err != nil {
+			return js.Value{}, err
+		} else if !cur.IsUndefined() {
+			count, err := m.get(this, "_eventsCount")
+			if err != nil {
+				return js.Value{}, err
+			}
+			n, err := count.ToNumber()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := m.set(this, "_eventsCount", m.val(n-1)); err != nil {
+				return js.Value{}, err
+			}
+			if n-1 == 0 {
+				if err := reset(); err != nil {
+					return js.Value{}, err
+				}
+			} else if err := m.deleteKey(events, typ); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return this, goutil.Set(r, this, m.kShapeMode, m.val(false))
+	}
+	if len(call.Arguments) == 0 {
+		reflect, err := r.Get("Reflect")
+		if err != nil {
+			return js.Value{}, err
+		}
+		keysV, err := m.call(reflect, "ownKeys", events)
+		if err != nil {
+			return js.Value{}, err
+		}
+		keys, err := m.arrayClone(keysV)
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, key := range keys {
+			if key.IsString() && key.String() == "removeListener" {
+				continue
+			}
+			if _, err := m.call(this, "removeAllListeners", key); err != nil {
+				return js.Value{}, err
+			}
+		}
+		if _, err := m.call(this, "removeAllListeners", m.val("removeListener")); err != nil {
+			return js.Value{}, err
+		}
+		if err := reset(); err != nil {
+			return js.Value{}, err
+		}
+		if err := m.set(this, "_eventsCount", m.val(0)); err != nil {
+			return js.Value{}, err
+		}
+		return this, goutil.Set(r, this, m.kShapeMode, m.val(false))
+	}
+	listeners, err := goutil.Get(r, events, typ)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if listeners.IsFunction() {
+		_, err := m.call(this, "removeListener", typ, listeners)
+		return this, err
+	}
+	if !listeners.IsUndefined() {
+		lv, err := m.get(listeners, "length")
+		if err != nil {
+			return js.Value{}, err
+		}
+		n, _ := lv.ToNumber()
+		for i := int(n) - 1; i >= 0; i-- {
+			l, err := listeners.Get(strconv.Itoa(i))
+			if err != nil {
+				return js.Value{}, err
+			}
+			if _, err := m.call(this, "removeListener", typ, l); err != nil {
+				return js.Value{}, err
+			}
+		}
+	}
+	return this, nil
+}
+
+// listeners is node's _listeners(target, type, unwrap).
+func (m *mod) listeners(target, typ js.Value, unwrap bool) (js.Value, error) {
+	r := m.r
+	events, err := m.get(target, "_events")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if events.IsUndefined() {
+		return r.NewArray()
+	}
+	ev, err := goutil.Get(r, events, typ)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if ev.IsUndefined() {
+		return r.NewArray()
+	}
+	inner := func(l js.Value, mustBeFunction bool) (js.Value, error) {
+		orig, err := goutil.Get(r, l, m.val("listener"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if mustBeFunction && orig.IsFunction() || !mustBeFunction && orig.ToBoolean() {
+			return orig, nil
+		}
+		return l, nil
+	}
+	if ev.IsFunction() {
+		if !unwrap {
+			return r.NewArray(ev)
+		}
+		l, err := inner(ev, false)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.NewArray(l)
+	}
+	items, err := m.arrayClone(ev)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if unwrap {
+		for i, l := range items {
+			if items[i], err = inner(l, true); err != nil {
+				return js.Value{}, err
+			}
+		}
+	}
+	return r.NewArray(items...)
+}
+
+// listenerCountImpl is node's listenerCount(type, listener), EventEmitter.prototype.listenerCount.
+func (m *mod) listenerCountImpl(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, typ, listener := call.This, call.Argument(0), call.Argument(1)
+	events, err := m.get(this, "_events")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if events.IsUndefined() {
+		return m.val(0), nil
+	}
+	ev, err := goutil.Get(r, events, typ)
+	if err != nil {
+		return js.Value{}, err
+	}
+	matches := func(l js.Value) (bool, error) {
+		if l.StrictEquals(listener) {
+			return true, nil
+		}
+		inner, err := goutil.Get(r, l, m.val("listener"))
+		return err == nil && inner.StrictEquals(listener), err
+	}
+	if ev.IsFunction() {
+		if listener.IsNullish() {
+			return m.val(1), nil
+		}
+		ok, err := matches(ev)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if ok {
+			return m.val(1), nil
+		}
+		return m.val(0), nil
+	}
+	if ev.IsUndefined() {
+		return m.val(0), nil
+	}
+	lv, err := m.get(ev, "length")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if listener.IsNullish() {
+		return lv, nil
+	}
+	n, _ := lv.ToNumber()
+	matching := 0
+	for i := 0; i < int(n); i++ {
+		l, err := ev.Get(strconv.Itoa(i))
+		if err != nil {
+			return js.Value{}, err
+		}
+		ok, err := matches(l)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if ok {
+			matching++
+		}
+	}
+	return m.val(matching), nil
+}

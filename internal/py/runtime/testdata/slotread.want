@@ -1,0 +1,11 @@
+500
+100 0
+AttributeError 'V' object has no attribute 'lookups'
+33
+50 32
+30 5
+AttributeError 'U' object has no attribute 'var'
+['x', [1], 'x', 'x']
+0
+-1
+0

@@ -1,0 +1,11 @@
+TypeError '<' not supported between instances of 'complex' and 'complex'
+[(2j, 'a'), (1j, 'b')]
+[(2j, 'a'), (1j, 'b')]
+ValueError key
+[1, 3, 5]
+TypeError '<' not supported between instances of 'str' and 'int'
+[('foo',), (0,)]
+ValueError list modified during sort
+10
+RuntimeError key
+10

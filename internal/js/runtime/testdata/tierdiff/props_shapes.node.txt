@@ -1,0 +1,18 @@
+mono 594000
+poly 16000
+mega u12u45u78u1011u1314u1617u1920u2223u2526u2829u3132u3435u3738uuprotouuuu
+store 2999 a,x
+frozen 1
+nonwritable 9
+protoSetter set 4 0
+nonext undefined false
+strict frozen TypeError
+strict nonext TypeError
+protoGuard cat:a | cat:b | own | cat:b | reparented | cat:b | objproto | TypeError
+protoGetter 105000
+deep top,top,mid,mid,low,low,mid,mid
+len 4 1 L 2 3 0
+lenNull TypeError
+lenUndef TypeError
+computed 1 two two sym onehalf neg undefined 1
+deleteReadd 321,321,301,351,50,950 950 qr

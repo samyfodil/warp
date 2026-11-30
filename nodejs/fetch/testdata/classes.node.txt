@@ -1,0 +1,46 @@
+content-type=text/html | set-cookie=a=1 | set-cookie=b=2 | x-a=1, 2 1, 2 true ["a=1","b=2"]
+content-type,set-cookie,set-cookie,x-a [object Headers Iterator]
+TypeError Headers.append: "bad name" is an invalid header name.
+Headers constructor: expected name/value pair to be length 2, found 1.
+ERR_INVALID_THIS Illegal invocation
+Headers {
+  'Content-Type': 'text/html',
+  'X-A': '1, 2',
+  'Set-Cookie': 'a=1, b=2'
+}
+POST http://example.com/a?b#c text/plain;charset=UTF-8 z cors same-origin default follow about:client false half
+hi true
+Body is unusable: Body has already been read
+Failed to parse URL from /rel ERR_INVALID_URL
+Request with GET/HEAD method cannot have body.
+'TRACE' HTTP method is unsupported.
+Request constructor: bogus is not an accepted type. Expected one of navigate, same-origin, no-cors, cors.
+hi hi
+201 true Made default  false text/plain;charset=UTF-8 1
+{"a":1}
+error 0 http://a/b
+202 application/json {"x":[1,2]}
+Response constructor: Invalid response status code 204
+RangeError init["status"] must be in the range of 200 to 599, inclusive.
+1 1,2 true n.txt 3 a,f,a
+multipart/form-data; boundary=----formdata 62
+1 n.txt xyz text/plain
+application/x-www-form-urlencoded;charset=UTF-8 [["x","1"],["y"," two 3"]]
+a/b 3 120,121
+stream
+function 1 27 arrayBuffer,blob,body,bodyUsed,bytes,clone,constructor,formData,headers,json,ok,redirected,status,statusText,text,type,url
+Response {
+  status: 200,
+  statusText: '',
+  headers: Headers { 'content-type': 'text/plain;charset=UTF-8' },
+  body: ReadableStream { locked: false, state: 'readable', supportsBYOB: true },
+  bodyUsed: false,
+  ok: true,
+  redirected: false,
+  type: 'default',
+  url: ''
+}
+FormData {
+  a: '1',
+  f: File { size: 3, type: 'text/plain', name: 'n.txt', lastModified: 7 }
+}

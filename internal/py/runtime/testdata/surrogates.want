@@ -1,0 +1,21 @@
+536
+1 0xdc80 '\udc80' '\udc80'
+5 'a\udcff\ud83d\ude00b' ['0x61', '0xdcff', '0xd83d', '0xde00', '0x62']
+True True 'A\udcff\ud83d\ude00B' 'b\ude00\ud83d\udcffa'
+2 True b'\xed\xa0\xbd\xed\xb8\x80' True
+UEE 'utf-8' codec can't encode characters in position 1-3: surrogates not allowed
+UEE 'ascii' codec can't encode characters in position 1-2: ordinal not in range(128)
+True
+'a\udcff\udcfeb'
+b'a\xff\xfeb' b'\x80'
+b'\xed\xa0\x80' True
+b'\\xe9\\u20ac\\U0001f600' b'&#233;&#8364;'
+a\xffb
+True
+"\udc80" True
+['x', 'y'] True 2
+  '\udc80'| '\udc80' True False False
+ok
+3
+bad 
+UEE 'utf-8' codec can't encode character '\udc80' in position 0: surrogates not allowed

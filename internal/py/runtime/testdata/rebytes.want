@@ -1,0 +1,9 @@
+536
+[b'abc', b'd', b'f', b'12'] b'x[ab]y [a]' [b'a', b'b', b'c']
+b'123' b'123' (2, 5) {'x': b'123'}
+b'a.c' 0 32
+TypeError cannot use a bytes pattern on a string-like object
+TypeError cannot use a string pattern on a bytes-like object
+ValueError cannot use UNICODE flag with a bytes pattern
+ValueError cannot use LOCALE flag with a str pattern
+b'a\\.b' True b'aYYbYY'

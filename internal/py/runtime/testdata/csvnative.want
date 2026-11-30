@@ -1,0 +1,90 @@
+['Dialect', 'Error', 'QUOTE_ALL', 'QUOTE_MINIMAL', 'QUOTE_NONE', 'QUOTE_NONNUMERIC', 'QUOTE_NOTNULL', 'QUOTE_STRINGS', 'Reader', 'Writer', '_dialects', 'field_size_limit', 'get_dialect', 'list_dialects', 'reader', 'register_dialect', 'unregister_dialect', 'writer']
+<class '_csv.Dialect'> <class '_csv.reader'> <class '_csv.writer'> <class '_csv.Error'> _csv 1.0 (<class '_csv.Error'>, <class 'Exception'>, <class 'BaseException'>, <class 'object'>)
+{'delimiter': ''} -> TypeError: "delimiter" must be a 1-character string
+{'delimiter': 'ab'} -> TypeError: "delimiter" must be a 1-character string
+{'delimiter': 1} -> TypeError: "delimiter" must be string, not int
+{'delimiter': None} -> TypeError: "delimiter" must be string, not NoneType
+{'escapechar': 1} -> TypeError: "escapechar" must be string or None, not int
+{'escapechar': 'ab'} -> TypeError: "escapechar" must be a 1-character string
+{'quotechar': 1} -> TypeError: "quotechar" must be string or None, not int
+{'quotechar': None} -> (',', None, None, 3, '\r\n', True, False, False)
+{'quotechar': None, 'quoting': 0} -> TypeError: quotechar must be set if quoting enabled
+{'quoting': 9} -> TypeError: bad "quoting" value
+{'quoting': '1'} -> TypeError: "quoting" must be an integer
+{'quoting': 1.0} -> TypeError: "quoting" must be an integer
+{'lineterminator': 1} -> TypeError: "lineterminator" must be a string
+{'lineterminator': None} -> TypeError: lineterminator must be set
+{'doublequote': 0} -> (',', None, '"', 0, '\r\n', False, False, False)
+{'strict': []} -> (',', None, '"', 0, '\r\n', True, False, False)
+{'bogus': 1} -> TypeError: 'bogus' is an invalid keyword argument for this function
+{'delimiter': ',', 'quotechar': ','} -> (',', None, ',', 0, '\r\n', True, False, False)
+{'escapechar': ','} -> (',', ',', '"', 0, '\r\n', True, False, False)
+{'delimiter': ' '} -> (' ', None, '"', 0, '\r\n', True, False, False)
+{'delimiter': '\n'} -> ('\n', None, '"', 0, '\r\n', True, False, False)
+{'escapechar': '"'} -> (',', '"', '"', 0, '\r\n', True, False, False)
+{'quoting': True} -> TypeError: "quoting" must be an integer
+';'
+AttributeError: attribute 'delimiter' of '_csv.Dialect' objects is not writable
+AttributeError: attribute 'quoting' of '_csv.Dialect' objects is not writable
+AttributeError: attribute 'lineterminator' of '_csv.Dialect' objects is not writable
+AttributeError: readonly attribute
+AttributeError: readonly attribute
+AttributeError: readonly attribute
+AttributeError: attribute 'escapechar' of '_csv.Dialect' objects is not writable
+AttributeError: attribute 'quotechar' of '_csv.Dialect' objects is not writable
+True
+','
+Error: unknown dialect
+TypeError: unhashable type: 'list'
+Error: unknown dialect
+Error: unknown dialect
+TypeError: dialect name must be a string
+TypeError:  expected at least 1 argument, got 0
+TypeError: limit must be an integer
+131072
+10
+10
+[['a', '\x00b'], ['x\x00y']]
+[['a', 'bc']]
+Error: unexpected end of data
+Error: ',' expected after '"'
+Error: new-line character seen in unquoted field - do you need to open the file with newline=''?
+Error: iterator should return strings, not bytes (the file should be opened in text mode)
+[[1.0, '2', '', 3.0]]
+[['1', '2', '', '3']]
+[['1', '2', '', '3']]
+ValueError: could not convert string to float: 'a'
+TypeError: 'int' object is not iterable
+TypeError: argument 1 must have a "write" method
+TypeError:  expected at least 1 argument, got 0
+TypeError:  expected at most 2 arguments, got 3
+TypeError: cannot create '_csv.reader' instances
+TypeError: cannot create '_csv.reader' instances
+; D
+1 ,
+AttributeError: readonly attribute
+0 '1,1.5,a,,,"x,y","q""q","l\nm","r\rs",True\r\n""\r\n""\r\n'
+1 '"1","1.5","a","","","x,y","q""q","l\nm","r\rs","True"\r\n""\r\n""\r\n'
+2 '1,1.5,"a","","","x,y","q""q","l\nm","r\rs",True\r\n""\r\n""\r\n'
+3 '1,1.5,a,,,x\\,y,q\\"q,l\\\nm,r\\\rs,True\r\nError: single empty field record must be quoted\nError: single empty field record must be quoted\n'
+4 '1,1.5,"a",,"","x,y","q""q","l\nm","r\rs",True\r\n""\r\nError: single empty field record must be quoted\n'
+5 '"1","1.5","a",,"","x,y","q""q","l\nm","r\rs","True"\r\n""\r\nError: single empty field record must be quoted\n'
+Error: iterable expected, not int
+6
+None
+'"a\rb"\n1\n2\n'
+Error: need to escape, but no escapechar set
+'a\\"b,c\\\\d\r\n'
+Error: need to escape, but no escapechar set
+'1.5,1/2,2j,"x"\r\n'
+[['a', 'b']] [['a,b', 'c']] [['a"b']] [['a\n']]
+[['a', 'b'], ['c'], [], ['d']] [['a\nb']] [['ab']]
+Error: field larger than field limit (3)
+['excel', 'excel-tab', 'unix'] ['excel', 'excel-tab', 'unix']
+TypeError: cannot pickle 'Dialect' instances
+<attribute 'delimiter' of '_csv.Dialect' objects> <member 'strict' of '_csv.Dialect' objects> <member 'line_num' of '_csv.reader' objects>
+'a,b\r\n1,"x,y"\r\n'
+[{'a': '1', 'b': '2'}] ;
+TypeError: cannot create 'R' instances
+(<class '__main__.R'>, <class '_csv.reader'>, <class 'object'>)
+45

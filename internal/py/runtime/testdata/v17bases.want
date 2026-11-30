@@ -1,0 +1,32 @@
+A
+B
+B
+B2
+A2
+B2 ['D', 'B', 'A', 'object']
+A2
+AttributeError 'D' object has no attribute 'x'
+TypeError can only assign tuple to P2.__bases__, not type
+['P2', 'P1', 'object']
+TypeError can only assign non-empty tuple to P2.__bases__, not ()
+['P2', 'P1', 'object']
+TypeError P2.__bases__ must be tuple of classes, not 'int'
+['P2', 'P1', 'object']
+TypeError a __bases__ item causes an inheritance cycle
+['P1', 'object']
+TypeError a __bases__ item causes an inheritance cycle
+['P2', 'P1', 'object']
+TypeError __bases__ assignment: 'Q1' object layout differs from 'P1'
+['Q2', 'P1', 'object']
+TypeError duplicate base class P1
+['P2', 'P1', 'object']
+TypeError __bases__ assignment: 'object' deallocator differs from 'P1'
+['P2', 'P1', 'object']
+root ['Bottom', 'Left', 'Right', 'Root', 'object']
+alt ['Bottom', 'Left', 'Alt', 'Right', 'Root', 'object']
+alt ['Bottom', 'Left', 'Right', 'Alt', 'object'] [] ['Left', 'Right']
+(<class '__main__.GB'>,) (<class '__main__.GC'>, <class '__main__.GB'>, <class 'object'>) B <class '__main__.GB'>
+(<class '__main__.GD'>, <class '__main__.GC'>, <class '__main__.GA'>, <class '__main__.GB'>, <class 'object'>) (<class '__main__.GC'>,) (<class '__main__.GA'>, <class '__main__.GB'>) A
+1 10 False
+2 20 X2 getattr zz X2 repr 20 X2 getattr zz
+1 10 False

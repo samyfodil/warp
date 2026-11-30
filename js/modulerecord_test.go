@@ -1,0 +1,268 @@
+package js
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestModuleRecord(t *testing.T) {
+	t.Run("bytecode", func(t *testing.T) { testModuleRecord(t, newRT(t, WithInterpreterOnly())) })
+	t.Run("native", func(t *testing.T) { testModuleRecord(t, newRT(t)) })
+}
+
+func testModuleRecord(t *testing.T, r *Runtime) {
+	var log []string
+	r.Set("log", must(t)(r.NewFunction("log", func(c FunctionCall) (Value, error) {
+		log = append(log, c.Argument(0).String())
+		return Value{}, nil
+	})))
+	mod := func(url, src string) *Module {
+		t.Helper()
+		m, err := r.NewSourceModule(url, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	val := func(x any) Value {
+		t.Helper()
+		return must(t)(r.ToValue(x))
+	}
+	settled := func(p Value) (PromiseState, Value) {
+		t.Helper()
+		if err := r.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+		st, res, ok, err := r.PromiseState(p)
+		if err != nil || !ok {
+			t.Fatalf("not a promise: %v", err)
+		}
+		return st, res
+	}
+
+	t.Run("graph", func(t *testing.T) {
+		log = nil
+		a := mod("file:///g/a.mjs", `import { b, bump } from "./b.mjs"; log("a " + b); bump(); log("a " + b); export const a = 1;`)
+		b := mod("file:///g/b.mjs", `export let b = 1; export function bump() { b++; } log("b");`)
+		if got := a.Requests(); len(got) != 1 || got[0].Specifier != "./b.mjs" || got[0].Referrer != "file:///g/a.mjs" {
+			t.Fatalf("requests %+v", got)
+		}
+		if a.Status() != ModuleUninstantiated {
+			t.Fatalf("status %d", a.Status())
+		}
+		a.Link(map[string]*Module{"./b.mjs": b})
+		if err := a.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		if a.Status() != ModuleInstantiated || b.Status() != ModuleInstantiated {
+			t.Fatalf("status %d %d", a.Status(), b.Status())
+		}
+		p := must(t)(a.Evaluate())
+		if st, _ := settled(p); st != PromiseFulfilled {
+			t.Fatalf("state %v", st)
+		}
+		if got := strings.Join(log, "|"); got != "b|a 1|a 2" {
+			t.Fatalf("log %q", got)
+		}
+		if a.Status() != ModuleEvaluated || b.Status() != ModuleEvaluated {
+			t.Fatalf("status %d %d", a.Status(), b.Status())
+		}
+		if v := must(t)(b.Namespace()).tGet(t, "b").tInt(t); v != 2 {
+			t.Fatalf("b = %d", v)
+		}
+		must(t)(a.Evaluate()) // once
+		if len(log) != 3 {
+			t.Fatalf("re-evaluated: %q", log)
+		}
+	})
+
+	t.Run("cycle", func(t *testing.T) {
+		log = nil
+		a := mod("file:///c/a.mjs", `import { b } from "./b.mjs"; export const a = "a"; log("a sees " + b());`)
+		b := mod("file:///c/b.mjs", `import { a } from "./a.mjs"; export function b() { return a; } log("b");`)
+		a.Link(map[string]*Module{"./b.mjs": b})
+		b.Link(map[string]*Module{"./a.mjs": a})
+		if err := a.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ := settled(must(t)(a.Evaluate())); st != PromiseFulfilled {
+			t.Fatalf("state %v", st)
+		}
+		if got := strings.Join(log, "|"); got != "b|a sees a" {
+			t.Fatalf("log %q", got)
+		}
+	})
+
+	t.Run("tla", func(t *testing.T) {
+		d := mod("file:///t/d.mjs", `await null; export const d = 4;`)
+		m := mod("file:///t/m.mjs", `import { d } from "./d.mjs"; export const m = d + 1;`)
+		m.Link(map[string]*Module{"./d.mjs": d})
+		if !m.IsGraphAsync() {
+			t.Fatal("graph not async")
+		}
+		if err := m.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ := settled(must(t)(m.Evaluate())); st != PromiseFulfilled {
+			t.Fatalf("state %v", st)
+		}
+		if v := must(t)(m.Namespace()).tGet(t, "m").tInt(t); v != 5 {
+			t.Fatalf("m = %d", v)
+		}
+	})
+
+	t.Run("throw", func(t *testing.T) {
+		e := mod("file:///e/e.mjs", `export const x = 1; throw new RangeError("boom");`)
+		if err := e.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		st, why := settled(must(t)(e.Evaluate()))
+		if st != PromiseRejected || why.tGet(t, "message").String() != "boom" {
+			t.Fatalf("state %v %v", st, why)
+		}
+		if e.Status() != ModuleErrored {
+			t.Fatalf("status %d", e.Status())
+		}
+		again := must(t)(e.Evaluate())
+		if _, why2 := settled(again); !why2.StrictEquals(why) || !must(t)(e.Error()).StrictEquals(why) {
+			t.Fatal("a second evaluation threw something else")
+		}
+	})
+
+	t.Run("instantiate", func(t *testing.T) {
+		a := mod("file:///i/a.mjs", `import { nope } from "./b.mjs";`)
+		b := mod("file:///i/b.mjs", `export const yes = 1;`)
+		a.Link(map[string]*Module{"./b.mjs": b})
+		err := a.Instantiate()
+		var ex *Exception
+		if !errors.As(err, &ex) || !strings.Contains(ex.Error(), "SyntaxError") || !strings.Contains(ex.Error(), "nope") {
+			t.Fatalf("instantiate: %v", err)
+		}
+	})
+
+	t.Run("synthetic", func(t *testing.T) {
+		s, err := r.NewSyntheticModule("node:thing", []string{"default", "n"}, func(m *Module) error {
+			if err := m.SetExport("n", val(1)); err != nil {
+				return err
+			}
+			return m.SetExport("default", val("d"))
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u := mod("file:///s/u.mjs", `import d, { n } from "node:thing"; import * as ns from "node:thing"; export const got = () => d + n + ns.n;`)
+		u.Link(map[string]*Module{"node:thing": s})
+		if err := u.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		if st, why := settled(must(t)(u.Evaluate())); st != PromiseFulfilled {
+			t.Fatalf("state %v %v", st, why)
+		}
+		got := must(t)(u.Namespace()).tGet(t, "got")
+		if v := must(t)(r.Call(got, Value{})).String(); v != "d11" {
+			t.Fatalf("got %q", v)
+		}
+		if err := s.SetExport("n", val(5)); err != nil {
+			t.Fatal(err)
+		}
+		if v := must(t)(r.Call(got, Value{})).String(); v != "d55" {
+			t.Fatalf("after SetExport got %q", v)
+		}
+	})
+
+	t.Run("dynamic", func(t *testing.T) {
+		target := mod("file:///d/t.mjs", `export const t = "T";`)
+		if err := target.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		var seen []string
+		r.SetDynamicImport(func(ref ImportReferrer, spec string, attrs map[string]string) (Value, error) {
+			seen = append(seen, ref.Name+" "+ref.HostDefined.String()+" "+spec+" "+attrs["type"])
+			if spec == "missing" {
+				return Value{}, errors.New("no such module")
+			}
+			p := must(t)(target.Evaluate())
+			return r.Call(must(t)(p.Get("then")), p, must(t)(r.NewFunction("", func(FunctionCall) (Value, error) { return target.Namespace() })))
+		})
+		defer r.SetDynamicImport(nil)
+		m := mod("file:///d/m.mjs", `export const p = import("./t.mjs", { with: { type: "x" } }); export const q = import("missing");`)
+		if err := m.SetHostDefined(val("HD")); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		settled(must(t)(m.Evaluate()))
+		ns := must(t)(m.Namespace())
+		if st, v := settled(ns.tGet(t, "p")); st != PromiseFulfilled || v.tGet(t, "t").String() != "T" {
+			t.Fatalf("p %v %v", st, v)
+		}
+		if st, v := settled(ns.tGet(t, "q")); st != PromiseRejected || !strings.Contains(v.String(), "TypeError: no such module") {
+			t.Fatalf("q %v %v", st, v)
+		}
+		if got := strings.Join(seen, "|"); got != "file:///d/m.mjs HD ./t.mjs x|file:///d/m.mjs HD missing " {
+			t.Fatalf("seen %q", got)
+		}
+	})
+
+	t.Run("script", func(t *testing.T) {
+		var seen []string
+		r.SetDynamicImport(func(ref ImportReferrer, spec string, attrs map[string]string) (Value, error) {
+			seen = append(seen, ref.Name+" "+ref.HostDefined.String()+" "+spec)
+			return val(1), nil
+		})
+		defer r.SetDynamicImport(nil)
+		if _, err := r.RunScriptWith("/s/script.js", `import("a"); eval('import("b")'); new Function('return import("c")')();`, val("SHD")); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(seen, "|"); got != "/s/script.js SHD a|/s/script.js SHD b|/s/script.js SHD c" {
+			t.Fatalf("seen %q", got)
+		}
+	})
+
+	t.Run("meta", func(t *testing.T) {
+		r.SetImportMeta(func(m *Module, meta Value) error { return meta.Set("url", m.URL()) })
+		defer r.SetImportMeta(nil)
+		m := mod("file:///m/m.mjs", `export const u = import.meta.url;`)
+		if err := m.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		settled(must(t)(m.Evaluate()))
+		if v := must(t)(m.Namespace()).tGet(t, "u").String(); v != "file:///m/m.mjs" {
+			t.Fatalf("url %q", v)
+		}
+	})
+
+	t.Run("early-namespace", func(t *testing.T) {
+		m := mod("file:///z/m.mjs", `export const x = 1; export function f() {}`)
+		if err := m.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := m.Namespace(); err == nil || !strings.Contains(err.Error(), "ReferenceError") {
+			t.Fatalf("namespace before evaluation: %v", err)
+		}
+		settled(must(t)(m.Evaluate()))
+		ns := must(t)(m.Namespace())
+		if ns.tGet(t, "x").tInt(t) != 1 || !must(t)(m.Namespace()).StrictEquals(ns) {
+			t.Fatal("namespace after evaluation")
+		}
+	})
+
+	t.Run("same-url", func(t *testing.T) {
+		a := mod("file:///u/a.mjs", `export const v = "first";`)
+		b := mod("file:///u/a.mjs", `export const v = "second";`)
+		m := mod("file:///u/m.mjs", `import { v } from "./a.mjs"; export { v };`)
+		m.Link(map[string]*Module{"./a.mjs": b})
+		if err := m.Instantiate(); err != nil {
+			t.Fatal(err)
+		}
+		settled(must(t)(m.Evaluate()))
+		if v := must(t)(m.Namespace()).tGet(t, "v").String(); v != "second" {
+			t.Fatalf("v %q", v)
+		}
+		if a.Status() != ModuleUninstantiated || b.URL() != a.URL() {
+			t.Fatal("the first module was touched")
+		}
+	})
+}

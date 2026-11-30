@@ -1,0 +1,22 @@
+("caught object of type 'int'", 1, 0) (3, 2, 1) [1, 2]
+['fin', 'outer'] [1, 'fin']
+([('far', 'return mid(x)'), ('mid', 'return raiser(y)'), ('raiser', 'return isinstance(x, 5)')], 2) [1, 2, 1]
+(7007, ['int', 'NoneType', 'float'])
+3 gen object of type 'in
+('ZeroDivisionError', 'n/a') 2
+ValueError('wrapped') TypeError("object of type 'NoneType' has True
+len() takes exactly one argument (2 given)
+len() takes exactly one argument (0 given)
+len() takes no keyword arguments
+isinstance expected 2 arguments, got 1
+isinstance expected 2 arguments, got 3
+getattr expected at least 2 arguments, got
+attribute name must be string, not 'int'
+attribute name must be string, not 'NoneTy
+type() takes 1 or 3 arguments
+type() takes 1 or 3 arguments
+str() takes at most 3 arguments (4 given)
+callable() takes exactly one argument (0 g
+issubclass() arg 1 must be a class
+10 (6, 'len failed', ['a', 'b', 'left'])
+SystemExit 3

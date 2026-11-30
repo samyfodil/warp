@@ -1,0 +1,12 @@
+144
+499500
+14850
+25
+17 ZeroDivisionError: integer division or modulo by zero
+['return deep(n - 1) + 1', 'return deep(n - 1) + 1', 'return deep(n - 1) + 1', 'return 1 // 0']
+[-1, 10, 5]
+50
+3
+recursion maximum recursion depth exceeded 150
+recursion maximum recursion depth exceeded 120
+['frames', 'frames', 'frames', 'frames', 'frames', '<module>']

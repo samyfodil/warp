@@ -1,0 +1,54 @@
+randomBytes 0 true 0
+randomBytes 1 true 1
+randomBytes 16 true 16
+randomBytes 1000 true 1000
+distinct 50
+randomBytes negative throws RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be >= 0 && <= 2147483647. Received -1
+randomBytes string throws TypeError ERR_INVALID_ARG_TYPE The "size" argument must be of type number. Received type string ('1')
+randomBytes huge throws RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be >= 0 && <= 2147483647. Received 2147483648
+randomBytes callback type throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type string ('x')
+randomFillSync range 00000000 00000000 true
+randomFillSync typed 0 0 0 0 0 true
+randomFillSync ArrayBuffer true
+randomFillSync DataView 0,0,0,0 0,0,0,0
+randomFillSync offset throws RangeError ERR_OUT_OF_RANGE The value of "offset" is out of range. It must be >= 0 && <= 4. Received 5
+randomFillSync size throws RangeError ERR_OUT_OF_RANGE The value of "size + offset" is out of range. It must be <= 4. Received 5
+randomFillSync type throws TypeError ERR_INVALID_ARG_TYPE The "buf" argument must be an instance of ArrayBuffer or ArrayBufferView. Received an instance of Array
+randomFill callback throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined
+randomInt 0 1 true
+randomInt 0 10 true
+randomInt -5 5 true
+randomInt 1000 1001 true
+randomInt 0 281474976710655 true
+randomInt -140737488355328 140737488355327 true
+randomInt max only true
+randomInt order throws RangeError ERR_OUT_OF_RANGE The value of "max" is out of range. It must be greater than the value of "min" (10). Received 5
+randomInt range throws RangeError ERR_OUT_OF_RANGE The value of "max - min" is out of range. It must be <= 281474976710655. Received 281_474_976_710_657
+randomInt range max throws RangeError ERR_OUT_OF_RANGE The value of "max" is out of range. It must be <= 281474976710655. Received 281_474_976_710_657
+randomInt float throws TypeError ERR_INVALID_ARG_TYPE The "max" argument must be a safe integer. Received type number (1.5)
+randomInt unsafe throws TypeError ERR_INVALID_ARG_TYPE The "max" argument must be a safe integer. Received type number (9007199254740992)
+randomInt callback throws TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type string ('x')
+randomUUID 300 true true
+randomUUID options throws TypeError ERR_INVALID_ARG_TYPE The "options.disableEntropyCache" property must be of type boolean. Received type number (1)
+randomUUID options type throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5)
+getRandomValues Int8Array true 4
+getRandomValues Uint8Array true 4
+getRandomValues Uint8ClampedArray true 4
+getRandomValues Int16Array true 4
+getRandomValues Uint16Array true 4
+getRandomValues Int32Array true 4
+getRandomValues Uint32Array true 4
+getRandomValues BigInt64Array true 4
+getRandomValues BigUint64Array true 4
+getRandomValues Float32Array TypeMismatchError The data argument must be an integer-type TypedArray
+getRandomValues Float64Array TypeMismatchError The data argument must be an integer-type TypedArray
+getRandomValues ArrayBuffer TypeMismatchError The data argument must be an integer-type TypedArray
+getRandomValues Array TypeMismatchError The data argument must be an integer-type TypedArray
+getRandomValues DataView TypeMismatchError The data argument must be an integer-type TypedArray
+getRandomValues Uint8Array QuotaExceededError The requested length exceeds 65,536 bytes
+getRandomValues 65536 65536
+randomBytes async null 12
+randomFill async null true 0000
+randomInt async undefined true
+randomInt async max undefined true
+done

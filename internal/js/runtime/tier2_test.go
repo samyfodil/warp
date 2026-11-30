@@ -1,0 +1,422 @@
+//go:build arm64 || amd64
+
+package runtime
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/internal/baseline"
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/compiler"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// tier2InstallPrograms exercise what the second tier's installation must keep: calls into the body,
+// recursion with baseline activations live across the swap, loops moving onto the body at a back
+// edge, handoffs, throws caught across frames and stack traces naming body offsets.
+var tier2InstallPrograms = []struct{ name, src string }{
+	{"calls", `function add(a, b) { return a + b; }
+		let s = 0; for (let i = 0; i < 50; i++) s = add(s, i); String(s)`},
+	{"recursion", `function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); } String(fib(15))`},
+	{"loop", `function sum(n) { let s = 0; for (let i = 0; i < n; i++) s += i * 2; return s; }
+		String(sum(3) + sum(100000))`},
+	{"nested loops", `function grid(n) { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if ((i ^ j) & 1) c++; return c; }
+		String(grid(300))`},
+	{"objects", `function mk(i) { return {a: i, b: [i, i + 1], s: "x" + i}; }
+		let t = 0; for (let i = 0; i < 200; i++) { const o = mk(i); t += o.a + o.b[1] + o.s.length; } String(t)`},
+	{"throw", `function f(i) { if (i % 7 === 3) throw new Error("e" + i); return i; }
+		function g(n) { let c = 0; for (let i = 0; i < n; i++) { try { c += f(i); } catch (e) { c -= e.message.length; } } return c; }
+		String(g(100))`},
+	{"stack", `function inner() { return new Error("x").stack.split("\n").length; }
+		function outer() { return inner(); } let k = 0; for (let i = 0; i < 20; i++) k += outer(); String(k > 0)`},
+	{"closures", `function counter() { let c = 0; return () => ++c; } const cs = [];
+		for (let i = 0; i < 30; i++) cs.push(counter()); let t = 0; for (const c of cs) { c(); t += c(); } String(t)`},
+	{"nested", `function f(n) { return n > 0 ? [n].map(x => f(x - 1))[0] + 1 : 0; }
+		function h(n) { return n > 0 ? [n].map(x => h(x - 1))[0] + g(n) : 0; } function g(x) { return x * 2; }
+		let t = 0; for (let i = 0; i < 20; i++) t += f(8) + h(6); String(t)`},
+	{"nested in Go", `function a(n) { let r = 0; if (n > 0) "x".replace("x", () => { r = a(n - 1); return "y"; }); return b(n) + r; }
+		function b(n) { return n + 1; } let t = 0; for (let i = 0; i < 10; i++) t += a(6); String(t)`},
+	{"generators", `function* gen(n) { for (let i = 0; i < n; i++) yield i; } let t = 0; for (const v of gen(50)) t += v; String(t)`},
+	{"classes", `class P { constructor(x) { this.x = x; } get d() { return this.x * 2; } }
+		class Q extends P { constructor(x) { super(x + 1); } } let t = 0; for (let i = 0; i < 40; i++) t += new Q(i).d; String(t)`},
+}
+
+// TestTier2RelinkForced runs every program with the trivial second tier forced at each function's
+// first, second and fifth call (activations of its older code still live), and with a recording body
+// from the second call to the sixth: the results match the bytecode tier's, functions install, calls
+// enter the body and loops move onto it.
+func TestTier2RelinkForced(t *testing.T) {
+	for _, th := range [][2]uint32{{1, 1}, {2, 2}, {5, 5}, {2, 6}} {
+		calls := th[0]
+		restore := SetTier2ForTest("relink", calls)
+		tier2Forced.hot = th[1]
+		var total Tier2Stats
+		for _, p := range tier2InstallPrograms {
+			want := evalStrTier(t, p.src)
+			v := evalTier2VM(t, p.src)
+			if got := v.got; got != want {
+				t.Errorf("calls %v %s: tier 2 %q, bytecode %q", th, p.name, got, want)
+			}
+			s, ok := v.vm.Tier2Stats()
+			if !ok {
+				t.Fatalf("%s: no second tier", p.name)
+			}
+			total.Installed += s.Installed
+			total.Recording += s.Recording
+			total.Entries += s.Entries
+			total.OSR += s.OSR
+		}
+		restore()
+		t.Logf("calls %v: %+v", th, total)
+		if total.Installed == 0 || total.Entries == 0 || total.OSR == 0 || th[1] > th[0] && total.Recording == 0 {
+			t.Errorf("calls %v: %+v, want installs, entries and OSR, and recording bodies past warm", th, total)
+		}
+	}
+}
+
+// TestTier2Background: WithTier2 compiles a hot function on the background goroutine and the JS thread
+// installs it at a later tick, without waiting; the calls after it and the running loop move onto it.
+func TestTier2Background(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(10, 100)()
+	src := `function step(x, i) { return (x * 31 + i) % 1000003; }
+		function run(n) { let x = 1; for (let i = 0; i < n; i++) x = step(x, i); return x; }
+		let r = 0; for (let k = 0; k < 40; k++) r = (r + run(20000)) % 1000003; String(r)`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("relink"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	s, _ := v.Tier2Stats()
+	t.Logf("%+v", s)
+	if s.Installed == 0 || s.Entries+s.OSR == 0 {
+		t.Fatalf("%+v: want an install and code run on it", s)
+	}
+}
+
+// tier2Panicky is a second tier whose compiles panic.
+type tier2Panicky struct{}
+
+func (tier2Panicky) Compile(*baseline.Tier2Request) (*baseline.Tier2Code, error) { panic("zzpanic") }
+
+func init() { baseline.RegisterTier2("zzpanic", tier2Panicky{}) }
+
+// TestTier2CompilePanic: a background compile that panics declines its function, which runs on, the
+// process goes on, and the perf map's side file names the function and the panic.
+func TestTier2CompilePanic(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(10, 100)()
+	src := `function step(x, i) { let y = x; for (let k = 0; k < 2; k++) y = (y * 31 + i) % 1000003; return y; }
+		let r = 1; for (let i = 0; i < 300000; i++) r = step(r, i); String(r)`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("zzpanic"), WithPerfMap(hostos.Real()))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	if s, _ := v.Tier2Stats(); s.Panics == 0 || s.Installed != 0 {
+		t.Fatalf("%+v: want panics declined, nothing installed", s)
+	}
+	// The perf map's side file says why.
+	log, err := os.ReadFile(fmt.Sprintf("/tmp/perf-%d.tier2", os.Getpid()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), " test.js declined: runtime: tier-2 compile panicked: zzpanic") &&
+		!strings.Contains(string(log), " test.js:1 declined: runtime: tier-2 compile panicked: zzpanic") {
+		t.Fatalf("no decline in:\n%s", log)
+	}
+}
+
+// TestTier2Revert: a function whose activations keep leaving its tier-2 body, here by throws its
+// handler catches in the baseline code, goes back to its baseline code for good, with the right
+// result.
+func TestTier2Revert(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(10, 100)()
+	defer func(old int) { tier2MaxReturns = old }(tier2MaxReturns)
+	tier2MaxReturns = 4
+	src := `function f(n) { let s = 0; for (let i = 0; i < n; i++) { try { if (i % 3 == 0) throw i; s += i; } catch (e) { s -= 1; } } return s; }
+		let r = 0; for (let k = 0; k < 40; k++) r += f(20000); String(r)`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("relink"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	s, _ := v.Tier2Stats()
+	t.Logf("%+v", s)
+	if s.Reverted == 0 {
+		t.Fatalf("%+v: want f reverted", s)
+	}
+}
+
+// tier2Capture is a second tier that keeps the requests it gets and compiles as relink does.
+type tier2Capture struct {
+	mu   sync.Mutex
+	reqs []*baseline.Tier2Request
+}
+
+func (c *tier2Capture) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, error) {
+	c.mu.Lock()
+	c.reqs = append(c.reqs, req)
+	c.mu.Unlock()
+	var k baseline.Linker
+	return k.LinkBody(req)
+}
+
+var tier2Captured = &tier2Capture{}
+
+func init() { baseline.RegisterTier2("zzcapture", tier2Captured) }
+
+// TestTier2Feedback: a warm function runs a recording body whose sites keep what they saw, and its
+// tier-2 compile gets it: a property site's own inline-cache entry, a call site's one callee, an
+// arithmetic site's operand kinds (an int32, a double or NaN).
+func TestTier2Feedback(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(20, 400)()
+	src := `function g(v) { return v + 1; }
+		function f(o) { o.z = o.x; return g(o.y) + o.z + (o.a - o.w); }
+		let t = 0; for (let i = 0; i < 300000; i++) { const o = {a: 1, x: i, y: 2, w: i & 1 ? NaN : 0.5}; t += f(o) || 0; } String(t)`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("zzcapture"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	var req *baseline.Tier2Request
+	for range 100 {
+		tier2Captured.mu.Lock()
+		for _, r := range tier2Captured.reqs {
+			if r.Art == art && r.Art.Funcs[r.Fi].Name == "f" {
+				req = r
+			}
+		}
+		tier2Captured.mu.Unlock()
+		if req != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	s, _ := v.Tier2Stats()
+	t.Logf("%+v", s)
+	if req == nil || req.Feedback == nil {
+		t.Fatalf("no tier-2 request with feedback for f: %+v", s)
+	}
+	// f's CALL returns into its baseline template, which the base names for a deopt.
+	fn, call := &art.Funcs[req.Fi], int32(-1)
+	for pc := range int32(fn.Length) / bytecode.InstrSize {
+		if op, _, _, _ := bytecode.DecodeAt(art.Code, int(fn.Entry)+int(pc)*bytecode.InstrSize); op == bytecode.OpCall && call < 0 {
+			call = pc
+		}
+	}
+	if r := req.Base.CallResumes; call < 0 || len(r) != 1 || r[0].PC != call || r[0].Off <= req.Base.Offsets[call] || r[0].Off >= req.Base.Offsets[call+1] {
+		t.Fatalf("call resumes %v, CALL at pc %d", r, call)
+	}
+	if s, next := req.Feedback.Site(call), req.Feedback.Site(call+1); s == nil || s.Op != bytecode.OpCall || next != nil && next.PC != call+1 {
+		t.Fatalf("Site(%d) %+v, Site(%d) %+v: want the CALL, then no site or its own", call, s, call+1, next)
+	}
+	var props, plain, calls, adds, subs int
+	for _, site := range req.Feedback.Sites {
+		t.Logf("pc %d %v ic %v callee %d kinds %#x", site.PC, site.Op, site.IC[:3], site.Callee, site.Kinds)
+		switch site.Op {
+		case bytecode.OpAdd:
+			// g's result and o.z: Numbers, int32s.
+			if site.Kinds == [2]uint32{1 << value.KindNumber, 1 << value.KindNumber} {
+				adds++
+			}
+		case bytecode.OpSub:
+			// o.a, an int32, less o.w, 0.5 or NaN.
+			if site.Kinds == [2]uint32{1 << value.KindNumber, 1<<value.KindNumber | baseline.KindNotInt32} {
+				subs++
+			}
+		case bytecode.OpGetProp, bytecode.OpSetProp:
+			if site.IC != [len(site.IC)]uint32{} {
+				props++
+			}
+			// Every read's receiver is the plain object o.
+			if site.Op == bytecode.OpGetProp && site.Recv == baseline.RecvPlain {
+				plain++
+			}
+		case bytecode.OpCall:
+			if site.Callee != 0 && site.Callee != baseline.CalleeMegamorphic && art.Funcs[int(site.Callee)-1-int(req.Self)+req.Fi].Name == "g" {
+				calls++
+			}
+		}
+	}
+	if props == 0 || plain != 5 || calls != 1 || adds == 0 || subs != 1 {
+		t.Fatalf("filled property sites %d, reads of plain receivers %d, monomorphic calls of g %d, int32 adds %d, mixed subtractions %d",
+			props, plain, calls, adds, subs)
+	}
+}
+
+type tier2Run struct {
+	got string
+	vm  *VM
+}
+
+// evalTier2VM is evalStrTier on baseline code, keeping the VM.
+func evalTier2VM(t *testing.T, src string) tier2Run {
+	t.Helper()
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative())
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("builtins: %v", err)
+	}
+	got, err := v.Run()
+	switch {
+	case err != nil:
+		return tier2Run{"<threw> " + err.Error(), v}
+	case got.IsString():
+		return tier2Run{v.strContentBE(got.Ref()), v}
+	}
+	return tier2Run{got.String(), v}
+}
+
+// TestTier2CallResumes: a call instruction's resume in Linked.CallResumes is the offset the call
+// kernel writes into its callee's call record, which a deoptimization materializing that callee's
+// frame has to write.
+func TestTier2CallResumes(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(1<<20, 1<<21)()
+	src := `function g(n) { let s = 0; for (let i = 0; i < n; i++) s += i; return s + probe(); }
+		function f() { const a = g(3); return a + 1; }
+		f()`
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("relink"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	var caller, off int
+	probe, err := v.DefineHostFunc(func(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+		cur := vm.mem.ReadUint64(mem.HdrCurrent)
+		frame, fn := mem.Ref(uint32(cur)), int(uint32(cur>>32))
+		_, caller, off, _ = vm.readNativeCallRecord(frame, vm.nat.Fns[fn].NumRegs)
+		return value.Number(0), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.DefineGlobal("probe", probe); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatal(err)
+	}
+	fi := -1
+	for i, fn := range art.Funcs {
+		if fn.Name == "f" {
+			fi = i
+		}
+	}
+	if caller != fi {
+		t.Fatalf("g's caller is flat function %d, want f, %d", caller, fi)
+	}
+	var k baseline.Linker
+	k.SetCounting(true)
+	k.SetIndirect(v.base.linker.Indirect())
+	l, err := k.Link(art, fi, fi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.CallResumes) != 1 || int(l.CallResumes[0].Off) != off {
+		t.Fatalf("f's call resumes %v, g's call record names %d", l.CallResumes, off)
+	}
+}

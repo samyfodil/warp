@@ -1,0 +1,33 @@
+1280
+True (7, 8) True
+<class 'types.GenericAlias'> <class 'types.UnionType'> <class 'NoneType'> <class 'ellipsis'> <class 'module'>
+<module 'mymod'> mymod docs 3 <module 'sys' (built-in)> <module 'os' (frozen)>
+namespace(a=1, b='two', c=[3]) True namespace(y=1)
+no positional arguments expected
+{'a': 0, 'b': 2, 'c': 3, 'z': 9}
+True True
+Meta hi (<class 'int'>,) <class 'type'>
+1 1 True
+'mappingproxy' object does not support item assignment
+True False True 35 ['_', 'case', 'match', 'type']
+[0, 1, 2, 3, 4, 5, ...] 'xxxxxxxxxxxx...xxxxxxxxxxxxx' {0: 0, 1: 1, 2: 2, 3: 3, ...}
+{0, 1, 2, 3, 4, 5, ...} (1,) 100000000000000000...0000000000000000000 [[[[[[[...]]]]]]]
+[1, 2, ...] frozenset() frozenset({1, 2, 3})
+Node(...)
+(0.5, 0.5, 0.4) (0.2, 0.4, 0.4)
+(0.08333333333333333, 0.5, 1.0) (1.0, 0.6000000000000001, 0.0) (0.49999999999999994, 2.6090241078691177e-17, 4.940492459581946e-17)
+(0.6570438799076213, 0.4089521274513641, 0.5600461893764435)
+a d ['b', 'c']
+[2, 0, 1, 3]
+CycleError nodes are in a cycle [1, 1, 2]
+([('-a', ''), ('-b', 'val'), ('--long', 'x')], ['rest', '-c'])
+([('-a', ''), ('--verbose', '')], ['file', 'more'])
+option -z not recognized z
+option --ver not a unique prefix
+&lt;a href=&quot;x&quot;&gt;&amp;&#x27;&lt;/a&gt; "q"
+<p> &amp; ' ' © é ¬anentity; &
+3 True True True True
+end of main
+decorated handler
+bye second
+bye first

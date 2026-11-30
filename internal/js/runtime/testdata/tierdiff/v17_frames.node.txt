@@ -1,0 +1,13 @@
+names f1>f2>f3 g1>g2
+ctor Ctor>wrap method
+callsites cs:number,cs1:number,cs2:number,null:number
+callee/caller true viaCaller other
+new.target call object true
+finally bottom:0123
+origin thrower>thrown>catcher|made in thrower
+rethrow thrower>thrown>rethrow>catcher2
+depth 5 10
+overflow string
+this object,object,object,object,object object,object,object,object,object
+promise stack  rej
+async stack aw string

@@ -1,0 +1,11 @@
+12 3 4 56 ValueError: invalid literal for int() with base 10: b'x' 10 2
+1.5 2.0 3.0 4.5 ValueError: could not convert string to float: b'x'
+18 35 TypeError: int() can't convert non-string with explicit base TypeError: int() can't convert non-string with explicit base
+TypeError: complex() first argument must be a string or a number, not 'bytes'
+TypeError: complex() first argument must be a string or a number, not 'list' TypeError: complex() second arg can't be a string TypeError: complex() can't take second arg if first is a string TypeError: complex() first argument must be a string or a number, not 'NoneType' TypeError: complex() second argument must be a number, not 'bytes'
+10.0 ValueError: could not convert string to float: '1__0' ValueError: could not convert string to float: '_1' ValueError: could not convert string to float: '1_' ValueError: could not convert string to float: '1_.5' ValueError: could not convert string to float: '0x1p3' ValueError: could not convert string to float: '--inf' nan 100000.0 inf 100000000000.0 ValueError: could not convert string to float: '1e_1' 0.5 5.0 ValueError: could not convert string to float: '.' ValueError: could not convert string to float: 'e5' ValueError: could not convert string to float: '1.5e'
+12.0 ValueError: could not convert string to float: 'infinityx' -inf nan 2.5 ValueError: could not convert string to float: '1.2.3' ValueError: could not convert string to float: '1e1e1'
+12 3
+<class 'bytes'> b'12\n' b'12' 12
+[1, 2]
+45 45

@@ -1,0 +1,17 @@
+named true 13 27 named false false false false null undefined named (F:13:27) 13 1 number 33da67589869de7db51a8475b57e2f901bca32d4c811149ebd6d0d9144e7225f
+class K true new K (F:18:36)
+eval true eval undefined eval at <anonymous> (F:21:24) eval (eval at <anonymous> (F:21:24), <anonymous>:1:1)
+Function true eval eval at <anonymous> (F:23:24)
+receiver TypeError
+proto getColumnNumber,getEnclosingColumnNumber,getEnclosingLineNumber,getEvalOrigin,getFileName,getFunction,getFunctionName,getLineNumber,getMethodName,getPosition,getPromiseIndex,getScriptHash,getScriptNameOrSourceURL,getThis,getTypeName,isAsync,isConstructor,isEval,isNative,isPromiseAll,isToplevel,toString
+first read Late: m
+kept Late: m
+hook at read custom y true
+hook kept custom y true
+any value {"obj":"v"}
+nested outer[Error: inner]
+hook throws hook threw
+capture B: m function function false true
+set replaced
+constructorOpt true
+limit 0 "Error: z"

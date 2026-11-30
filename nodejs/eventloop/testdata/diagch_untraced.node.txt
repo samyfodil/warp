@@ -1,0 +1,12 @@
+undef,0 undef,0 {"t":1},3,1,2,3 7,1,x
+null,1,(e, v) => v undef,0
+TypeError Function.prototype.apply
+TypeError Function.prototype.apply
+TypeError Function.prototype.apply
+TypeError Function.prototype.apply
+0 5
+null,1,9 start:a end:null,1,9
+TypeError 4
+39800 q,0 s2
+false r,1,1 5
+promise 13

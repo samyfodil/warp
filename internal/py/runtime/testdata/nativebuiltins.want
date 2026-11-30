@@ -1,0 +1,879 @@
+[('Derived', None, False, False), ('Meta', None, False, False), ('NoneType', None, False, False), ('bool', None, True, False), ('dict', None, False, True), ('frozenset', None, False, False), ('int', None, True, False), ('list', None, False, True), ('str', True, True, False), ('tuple', None, False, False), ('type', None, False, False)]
+[("''", 0), ("'abc'", 3), ("'héllo'", 5), ('(1, 2)', 2), ('[1, 2, 3]', 3), ("b'xy'", 2), ('frozenset()', 0), ('{1, 2, 3, 4}', 4), ('{1: 2}', 1)]
+[(False, True, True, 1), (True, True, True, 1), (False, True, True, 1), (True, True, True, 1), (False, True, True, 2), (True, True, True, 2)] [(True, True, True, 75), (False, True, True, 75), (True, True, True, 75)] [('k0', 100), ('k1', 100), ('k2', 100), (0, 75), (1, 75), (2, 75), (3, 75)]
+del b0
+del a0
+del b1
+del a1
+del b2
+del a2
+del b3
+del a3
+del b4
+del a4
+del b5
+del a5
+del b6
+del a6
+del b7
+del a7
+del b8
+del a8
+del b9
+del a9
+del b10
+del a10
+del b11
+del a11
+del b12
+del a12
+del b13
+del a13
+del b14
+del a14
+del b15
+del a15
+del b16
+del a16
+del b17
+del a17
+del b18
+del a18
+del b19
+del a19
+del b20
+del a20
+del b21
+del a21
+del b22
+del a22
+del b23
+del a23
+del b24
+del a24
+del b25
+del a25
+del b26
+del a26
+del b27
+del a27
+del b28
+del a28
+del b29
+del a29
+del b30
+del a30
+del b31
+del a31
+del b32
+del a32
+del b33
+del a33
+del b34
+del a34
+del b35
+del a35
+del b36
+del a36
+del b37
+del a37
+del b38
+del a38
+del b39
+del a39
+del b40
+del a40
+del b41
+del a41
+del b42
+del a42
+del b43
+del a43
+del b44
+del a44
+del b45
+del a45
+del b46
+del a46
+del b47
+del a47
+del b48
+del a48
+del b49
+del a49
+del b50
+del a50
+del b51
+del a51
+del b52
+del a52
+del b53
+del a53
+del b54
+del a54
+del b55
+del a55
+del b56
+del a56
+del b57
+del a57
+del b58
+del a58
+del b59
+del a59
+del b60
+del a60
+del b61
+del a61
+del b62
+del a62
+del b63
+del a63
+del b64
+del a64
+del b65
+del a65
+del b66
+del a66
+del b67
+del a67
+del b68
+del a68
+del b69
+del a69
+del b70
+del a70
+del b71
+del a71
+del b72
+del a72
+del b73
+del a73
+del b74
+del a74
+del b75
+del a75
+del b76
+del a76
+del b77
+del a77
+(2, True)
+del b78
+del a78
+(2, True)
+del b79
+del a79
+(2, True)
+object of type 'int' has no len()
+object of type 'int' has no len()
+object of type 'int' has no len()
+object of type 'int' has no len()
+True True True
+True
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd str
+instancecheck Odd int
+instancecheck Odd int
+instancecheck Odd int
+instancecheck Odd int
+(True, True)
+[(2, 'str'), (1, 'list'), (-1, 'str'), (-1, 'list')] [(-1, 'str'), (-1, 'list'), (-1, 'Base'), (-1, 'Base')] [(-1, 'Base'), (-1, 'Base'), (2, 'Base'), (1, 'Base')]
+{'x': 0, 'y': 0, 3: 0, 4.0: 0}
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+del q
+[('Base', (False, False, False, False)), ('Base', (False, True, False, False)), ('Base', (True, False, False, False))]
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+getattribute __class__
+(False, False, False, False)

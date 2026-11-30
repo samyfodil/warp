@@ -1,0 +1,6 @@
+in except 0 True
+after 0 [False]
+in except 1 True
+after 1 [False, False]
+in except 2 True
+after 2 [False, False, False]

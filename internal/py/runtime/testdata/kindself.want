@@ -1,0 +1,21 @@
+True S
+True True
+str
+True True B
+True
+True
+True
+True
+True
+<built-in method upper of S object
+True
+AB AB
+(b'a', bytearray(b'b'), b'c') memoryview
+True bytes
+(bytearray(b'abc'), bytearray(b''), bytearray(b'')) (bytearray(b'a'), bytearray(b'b'), bytearray(b'c'))
+False bytearray True
+True
+AB upper builtin_function_or_method
+None [1, 2] 1
+1 b'\x05' False
+45

@@ -1,0 +1,8 @@
+in-handler KeyError('k')
+caller-handler None
+reraise ValueError('v3')
+delegate-gen KeyError('ok')
+delegate-iter KeyError('ok2')
+delegate-both KeyError('ok3') None
+same None
+asyncgen KeyError('ak')

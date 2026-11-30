@@ -1,0 +1,30 @@
+RuntimeError dictionary changed size during iteration {1: 1, 2: 2, 11: 0}
+RuntimeError dictionary changed size during iteration {2: 2}
+[None, None] {1: 5, 2: 5}
+RuntimeError dictionary changed size during iteration {1: 1, 2: 2, 99: 1}
+RuntimeError dictionary changed size during iteration {}
+RuntimeError Set changed size during iteration
+RuntimeError dictionary changed size during iteration
+[2, 3]
+sticky dictionary changed size during iteration
+sticky dictionary changed size during iteration
+still dictionary changed size during iteration
+1
+RuntimeError dictionary keys changed during iteration
+1
+RuntimeError dictionary changed size during iteration
+1
+RuntimeError dictionary changed size during iteration
+(1, 1)
+RuntimeError dictionary changed size during iteration
+2
+RuntimeError dictionary changed size during iteration
+(2, 2)
+RuntimeError dictionary changed size during iteration
+2 ([2, 3],)
+0
+reduce dictionary changed size during iteration
+0
+45
+[True, True, True, True, True]
+dict_keys ['a'] {'a': 1} mappingproxy

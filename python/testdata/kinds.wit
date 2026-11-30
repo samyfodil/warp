@@ -1,0 +1,55 @@
+package test:kinds@0.1.0;
+
+interface all {
+  record point {
+    x-coord: s32,
+    y-coord: s32,
+    class: string,
+  }
+
+  variant shape {
+    circle(f64),
+    square(point),
+    empty,
+    not-found,
+  }
+
+  enum color { red, dark-green, blue }
+
+  flags perms { read, write, exec-it }
+
+  resource counter {
+    constructor(start: u32);
+    bump: func(by: u32) -> u32;
+    get: func() -> u32;
+    zero: static func() -> counter;
+    merge: static func(a: borrow<counter>, b: counter) -> counter;
+  }
+
+  prims: func(a: bool, b: s8, c: u8, d: s16, e: u16, f: s32, g: u32, h: s64, i: u64, j: f32, k: f64, l: char, m: string) -> tuple<bool, s8, u8, s16, u16, s32, u32, s64, u64, f32, f64, char, string>;
+  echo-point: func(p: point) -> point;
+  echo-shape: func(s: shape) -> shape;
+  echo-color: func(c: color) -> color;
+  echo-perms: func(p: perms) -> perms;
+  echo-opt: func(o: option<u32>) -> option<u32>;
+  echo-nested: func(o: option<option<string>>) -> option<option<string>>;
+  r-full: func(fail: bool) -> result<string, u32>;
+  r-ok-only: func(fail: bool) -> result<string>;
+  r-err-only: func(fail: bool) -> result<_, string>;
+  r-bare: func(fail: bool) -> result;
+  r-nested: func(r: result<u32, string>) -> result<result<u32, string>, string>;
+  bytes: func(b: list<u8>) -> list<u8>;
+  words: func(w: list<u32>) -> list<u32>;
+  strs: func(s: list<string>) -> list<string>;
+  points: func(p: list<point>) -> list<point>;
+  pair: func(t: tuple<u32, string>) -> tuple<string, u32>;
+  count-of: func(c: borrow<counter>) -> u32;
+  take: func(c: counter) -> u32;
+  %import: func(%from: string) -> string;
+  nothing: func();
+  fail-trap: func();
+}
+
+world kinds {
+  import all;
+}

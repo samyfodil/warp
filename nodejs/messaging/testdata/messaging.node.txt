@@ -1,0 +1,10 @@
+1970-01-01T00:00:00.000Z g [ 1, 2n, 'x' ] [ 1 ] Uint8Array(2) [ 1, 2 ] true x
+true true
+DataCloneError () => {} could not be cloned.
+DataCloneError Symbol(s) could not be cloned.
+0 4
+{"message":{"sync":true}} undefined
+[object EventTarget] function function
+{"a":1} [1,"two"]
+closed
+broadcast hi MessageEvent

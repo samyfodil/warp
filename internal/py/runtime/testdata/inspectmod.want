@@ -1,0 +1,47 @@
+4012
+__defaults__ (2, 3)
+__kwdefaults__ {'e': 5}
+__annotations__ {'return': <class 'int'>}
+__globals__ dict
+__closure__ None
+__code__ code
+__name__ f
+__qualname__ f
+__module__ __main__
+__doc__ None
+__dict__ {}
+co_argcount 3
+co_posonlyargcount 2
+co_kwonlyargcount 2
+co_varnames ('a', 'b', 'c', 'd', 'e', 'args', 'kw', 'x')
+co_flags 15
+co_nlocals 8
+co_name f
+co_filename True
+co_firstlineno 10
+co_freevars ()
+co_cellvars ()
+32 128
+(a, b: int = 2, /, c=3, *args: str, d, e: float = 5.0, **kw) -> bool
+[('a', 'POSITIONAL_ONLY', <class 'inspect._empty'>, <class 'inspect._empty'>), ('b', 'POSITIONAL_ONLY', 2, <class 'int'>), ('c', 'POSITIONAL_OR_KEYWORD', 3, <class 'inspect._empty'>), ('args', 'VAR_POSITIONAL', <class 'inspect._empty'>, <class 'str'>), ('d', 'KEYWORD_ONLY', <class 'inspect._empty'>, <class 'inspect._empty'>), ('e', 'KEYWORD_ONLY', 5.0, <class 'float'>), ('kw', 'VAR_KEYWORD', <class 'inspect._empty'>, <class 'inspect._empty'>)]
+<class 'bool'> (x, y=1) (z, *, k=0) (q) (r)
+(c=3, *args: str, d=4, e: float = 5.0, **kw) -> bool
+{'a': 1, 'b': 2, 'c': 3, 'args': (4, 5), 'd': 6, 'kw': {'z': 7}} (1, 2, 3, 4, 5) {'d': 6, 'z': 7}
+<BoundArguments (self=None, z=1, k=0)>
+TypeError missing a required argument: 'd'
+Doc of f.
+
+More. Class doc. a
+  b
+c
+True True True False True
+['__init__', 'm', 's']
+FullArgSpec(args=['a', 'b', 'c'], varargs='args', varkw='kw', defaults=(2, 3), kwonlyargs=['d', 'e'], kwonlydefaults={'e': 5.0}, annotations={'return': <class 'bool'>, 'b': <class 'int'>, 'args': <class 'str'>, 'e': <class 'float'>})
+{'a': 1, 'args': (), 'kw': {}, 'd': 2, 'b': 2, 'c': 3, 'e': 5.0}
+    def m(self, z, *, k=0):
+        return z
+35 True
+<module> <module>
+x=1 <Parameter "x=1"> (*, x=1) <class 'inspect._empty'> (a, b: int = 2, /, c=3, *args: str, d, e: float = 5.0, **kw)
+True True False
+<built-in function max> (1,) {'key': <built-in function abs>} <class 'functools.partial'>

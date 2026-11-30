@@ -1,0 +1,11 @@
+main runs while a reader waits []
+[b'hello']
+b'x' True
+boom
+b'z' 2
+None None None
+EAGAIN BlockingIOError
+b'ab'
+full True
+None
+45

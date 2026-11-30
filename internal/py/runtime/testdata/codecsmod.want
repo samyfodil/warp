@@ -1,0 +1,11 @@
+1012
+ca978112ca1b fb8e20fc2e4c sha256 32 64 22ea1c64 ['blake2b', 'blake2s', 'md5']
+0cc175b9c0f1b6a831c399e269772661 ddaf35a193617aba a7ffc6f8bf1ed766 20
+TypeError: Strings must be encoded before hashing
+b'//4=' b'__4=' b'\xff\xfe' b'NBUQ====' b'6869' b'YQ=='
+b'hi' b'\xff\xfe' b'hi' b'hi' b'eHh4eHh4eH'
+Error Invalid base64-encoded string: number of data characters (1) cannot be 1 more than a multiple of 4 ValueError
+Error Incorrect padding
+b'61-62' b'ab' 2679148245 b'7a' b'aGk=\n'
+Error Odd-length string
+891568578 38600999 b'hellohellohello' True

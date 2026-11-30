@@ -1,0 +1,25 @@
+True ReferenceType True True
+True True 2 2
+None None [('cb', True)] None True False
+TypeError weak object has gone away
+TypeError cannot create weak reference to 'int' object
+TypeError cannot create weak reference to 'str' object
+TypeError cannot create weak reference to 'list' object
+TypeError cannot create weak reference to 'dict' object
+TypeError cannot create weak reference to 'tuple' object
+TypeError cannot create weak reference to 'bytes' object
+TypeError cannot create weak reference to 'NoneType' object
+TypeError cannot create weak reference to 'S' object
+ok
+[0, 1, 2, 3, 4] 5 None
+[0, 1, 4]
+['two'] 1
+1 True
+1 WeakMethod
+None
+True
+['finalized'] False
+7 7 ProxyType
+ReferenceError weakly-referenced object no longer exists
+after None
+499500

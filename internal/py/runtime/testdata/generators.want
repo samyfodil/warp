@@ -1,0 +1,26 @@
+8555
+[0, 1, 2, 3, 4] 5050 [0, 2, 4] 6
+0 1 end []
+0 1 2
+returned list (['a', 'b'],)
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
+[1, 2, 'inner done', 10, 20, 0, 1, 2]
+[1, 2, 1, 3, 1, 2, 1]
+285 ['a', 'c'] True True
+['a1', 'b2'] (0, 0, 0, 1, 0, 2) {'x': 1}
+[1000, 1001, 1002]
+1.0
+lazily raised
+first
+second
+cleanup
+cleanup
+closed
+caught inside bad
+recovered
+propagated 'k'
+generator ignored GeneratorExit
+generator raised StopIteration
+generator already executing
+generator True [(0, 'a'), (1, 'b')] [(0, 0), (1, 1)]
+can't send non-None value to a just-started generator

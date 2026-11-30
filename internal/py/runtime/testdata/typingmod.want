@@ -1,0 +1,13 @@
+210
+typing.Any typing.List typing.List[int] typing.Dict[str, typing.List[int]] typing.Optional[int] typing.Union[int, str] typing.Optional[int] typing.Union[int, str, NoneType]
+typing.Tuple[int, ...] typing.Callable[[int, str], bool] typing.Literal[1, 'a'] typing.ClassVar[int] typing.Final typing.Iterable[str]
+~T +K T typing.Generic[~T] typing.List[~T]
+3 __main__.Stack[int] Generic True
+<class 'list'> (<class 'str'>, <class 'int'>) typing.Union (<class 'int'>, <class 'NoneType'>) ([<class 'int'>], <class 'str'>)
+True True False True True
+TypeError: Subscripted generics cannot be used with class and instance checks
+not really True True True
+Point(x=3, y=4, label='p') 25 ('x', 'y', 'label') {'y': 0, 'label': 'p'} {'x': 3, 'y': 4, 'label': 'p'} Point(x=1, y=0, label='p') True 3
+Pair(a=1, b='x')
+{'title': 'X', 'year': 2000} dict {'title': <class 'str'>, 'year': <class 'int'>}
+2 False

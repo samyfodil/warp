@@ -1,0 +1,348 @@
+// Command warp runs JavaScript and Python with the warp engine (docs/56).
+//
+//	warp py [CPython's options] [-c cmd | -m mod | file | -] [args...]
+//	                             run Python with CPython's command line (also: warp python, or warp
+//	                             run through a link named python, python3 or python3.12)
+//	warp js [flags] <script.js | app.wjs | -> [args...]
+//	                             run JavaScript (also: warp javascript)
+//	warp node app.js [args...]   run a Node.js program (also: warp js -node)
+//	warp <file> [args...]        run a file in the language its extension, .warp header or #! line
+//	                             names; Python's own options (-c, -I, -X...) or `-m module` choose
+//	                             Python, warp's flags (-e, -tier...) JavaScript
+//	warp -o app.wjs app.js       compile without running (-o prog.wpy prog.py for Python)
+//	warp build [-o app.warp] <entry>
+//	                             compile a project, the entry and every module it reaches, into one
+//	                             archive (docs/61)
+//	warp build [dir]             build the project as its package.json says (the build script, then
+//	                             the archive of what the start script runs), in dir or the current one
+//	warp app.warp [args...]      run an archive
+//
+// JavaScript flags (warp js):
+//
+//	-e <src>     evaluate <src> instead of reading a file
+//	-m           treat the source as a MODULE rather than a script
+//	-print       print the completion value (implied by -e)
+//	-tier <t>    aot (default) | jit | bytecode — aot links machine code for every
+//	             function as its unit loads, jit only for hot functions; both fall
+//	             back to bytecode on a platform with no backend
+//	-o <file>    write the compiled artifact to <file> instead of running: .wjs for
+//	             JavaScript, .wpy for Python (the header names the language too)
+//	-mem <MiB>   arena size, default 256
+//	-compile-cache <dir>
+//	             with -node, where compiled modules are kept and read back on the next run (default:
+//	             warp/units in the user's cache directory; warp py takes -X compile_cache=<dir>)
+//	-node        run the file as node does: the main module (CommonJS, or an ES module when it is
+//	             .mjs or under "type": "module"), with require, import and the core modules of
+//	             github.com/samyfodil/warp/nodejs (fs, path, events, util, url, buffer, process, console, crypto),
+//	             timers and the event loop; the exit status is node's (1 after an uncaught exception)
+//
+// Python takes warp's settings as -X options: -X mem=<MiB>.
+//
+// Exit status is 0 on success, 1 on an uncaught JS exception (reported to stderr
+// as `Uncaught <Name>: <message>`), and 2 on a usage, parse, compile or I/O error
+// — so a shell can tell "your program threw" apart from "your program is not
+// valid JavaScript", which a single non-zero status cannot express. Python's are CPython's: 1 after
+// an uncaught exception or a SyntaxError, SystemExit's code, 2 for a bad command line.
+package main
+
+import (
+	"cmp"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/compiler"
+	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
+	"github.com/samyfodil/warp/internal/value"
+	"github.com/samyfodil/warp/js"
+)
+
+const (
+	exitThrew = 1 // the program ran and raised an uncaught exception
+	exitUsage = 2 // it never ran: bad flags, unreadable file, parse or compile error
+)
+
+func main() {
+	lang, args := chooseLang(os.Args[0], os.Args[1:])
+	switch lang {
+	case langPy:
+		os.Exit(pyMain(progName(os.Args[0], lang), os.Args, args))
+	case langNode:
+		os.Exit(jsMain(append([]string{"-node"}, args...)))
+	case langBuild:
+		os.Exit(buildMain(args))
+	case langArchive:
+		code, err := runArchive(args[0], args[1:], 256, nil)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "warp:", err)
+		}
+		os.Exit(code)
+	}
+	os.Exit(jsMain(args))
+}
+
+// jsMain runs `warp js` with args (after the program name and the subcommand) and returns the exit
+// status.
+func jsMain(args []string) int {
+	fs := flag.NewFlagSet("warp", flag.ExitOnError)
+	var (
+		evalSrc  = fs.String("e", "", "evaluate this source instead of reading a file")
+		asModule = fs.Bool("m", false, "treat the source as a module, not a script")
+		doPrint  = fs.Bool("print", false, "print the completion value")
+		tier     = fs.String("tier", "aot", "execution tier: aot (baseline machine code for every function; bytecode where there is no backend) | jit (machine code for hot functions) | bytecode")
+		memMiB   = fs.Int("mem", 256, "arena size in MiB")
+		asNode   = fs.Bool("node", false, "run the file as a Node.js program (require, core modules, event loop)")
+		outPath  = fs.String("o", "", "write the compiled artifact (.wjs or .wpy) instead of running")
+		cacheDir = fs.String("compile-cache", "", "with -node, keep compiled modules in this directory (default: warp/units in the user's cache directory; Python takes -X compile_cache=DIR)")
+		perfMap  = fs.Bool("perf-map", false, "name the machine code for Linux perf in /tmp/perf-PID.map (and each function's opcode counts in /tmp/perf-PID.ops, its instructions' code offsets in /tmp/perf-PID.pcs)")
+		tier2    = fs.String("tier2", "", "with -tier aot or jit, compile hot functions again with this second-tier compiler (relink; default: none)")
+		shapes   = fs.Bool("shapes", false, "give objects hidden classes (docs/45; off by default)")
+		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
+		bigPages = fs.Bool("largepages", false, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory")
+	)
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "usage: warp py [option] ... [-c cmd | -m mod | file | -] [arg] ...\n       warp js [flags] <script.js | app.wjs | -> [args...]\n       warp node app.js [args...]\n       warp <file> [args...]\n       warp -o <app.wjs | prog.wpy> <source>\n\nJavaScript flags:\n")
+		fs.PrintDefaults()
+	}
+	fs.Parse(args)
+
+	if *bigPages {
+		hugeTextLater()
+	}
+	if *asNode {
+		return mainNode(*evalSrc, *asModule, *doPrint, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, fs.Args())
+	}
+	if rest := fs.Args(); *evalSrc == "" && len(rest) > 0 && (*outPath != "" || isPython(rest[0])) {
+		if *outPath != "" {
+			if err := build(rest[0], *outPath, *asModule); err != nil {
+				fmt.Fprintln(os.Stderr, "warp:", err)
+				return exitUsage
+			}
+			return 0
+		}
+		// warp's flags before a Python file: the same run as warp py -X mem=... file, -mem only when
+		// given (Python's arena defaults to pyMaxMemMiB).
+		var pyArgs []string
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "mem" {
+				pyArgs = append(pyArgs, "-X", fmt.Sprintf("mem=%d", *memMiB))
+			}
+		})
+		if *shapes {
+			pyArgs = append(pyArgs, "-X", "shapes")
+		}
+		pyArgs = append(pyArgs, rest...)
+		return pyMain("warp", os.Args, pyArgs)
+	}
+
+	src, name, err := readSource(*evalSrc, fs.Args())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "warp:", err)
+		return exitUsage
+	}
+	// -e is an expression the user typed; printing its value is the only way to see it.
+	if *evalSrc != "" {
+		*doPrint = true
+	}
+
+	opts := []jsruntime.Option{}
+	switch *tier {
+	case "bytecode":
+	case "aot", "native":
+		opts = append(opts, jsruntime.WithNative())
+	case "jit":
+		opts = append(opts, jsruntime.WithJIT())
+	default:
+		fmt.Fprintf(os.Stderr, "warp: unknown -tier %q (want aot, jit or bytecode)\n", *tier)
+		return exitUsage
+	}
+	if *perfMap {
+		opts = append(opts, jsruntime.WithPerfMap(hostos.Real()))
+	}
+	if *tier2 != "" {
+		opts = append(opts, jsruntime.WithTier2(*tier2))
+	}
+	if *shapes {
+		opts = append(opts, jsruntime.WithShapes())
+	}
+	if *jitStats {
+		opts = append(opts, jsruntime.WithHandoffCensus())
+	}
+
+	var code int
+	if filepath.Ext(name) == ".wjs" {
+		art, lerr := loadArtifact(name)
+		if code, err = exitUsage, lerr; lerr == nil {
+			code, err = runArtifact(art, *doPrint, *memMiB, opts)
+		}
+	} else {
+		code, err = run(src, name, *asModule, *doPrint, *memMiB, opts)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "warp:", err)
+	}
+	return code
+}
+
+// mainNode is main for -node. The flags that shape a plain script run do not apply to a node program.
+func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, cacheDir string, perfMap bool, tier2 string, shapes, jitStats bool, args []string) int {
+	if evalSrc != "" || asModule || doPrint {
+		fmt.Fprintln(os.Stderr, "warp: -node runs a file; it does not take -e, -m or -print")
+		return exitUsage
+	}
+	if len(args) == 0 || args[0] == "-" {
+		fmt.Fprintln(os.Stderr, "warp: -node needs a file")
+		return exitUsage
+	}
+	var opts []js.Option
+	if _, off := os.LookupEnv("NODE_DISABLE_COMPILE_CACHE"); !off {
+		opts = append(opts, js.WithCompileCache(cacheDir))
+	}
+	switch tier {
+	case "bytecode":
+		opts = append(opts, js.WithInterpreterOnly())
+	case "aot", "native":
+	case "jit":
+		opts = append(opts, js.WithJIT())
+	default:
+		fmt.Fprintf(os.Stderr, "warp: -node runs on -tier aot, jit or bytecode, not %q\n", tier)
+		return exitUsage
+	}
+	if perfMap {
+		opts = append(opts, js.WithPerfMap())
+	}
+	if tier2 != "" {
+		opts = append(opts, js.WithTier2(tier2))
+	}
+	if shapes {
+		opts = append(opts, js.WithShapes())
+	}
+	if jitStats {
+		opts = append(opts, js.WithHandoffCensus())
+	}
+	code, err := runNode(args[0], args[1:], memMiB, opts)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "warp:", err)
+	}
+	return code
+}
+
+// readSource resolves the three input forms to (source, display name). The display name is what a
+// parse error is reported against, so it is the real path when there is one.
+func readSource(evalSrc string, args []string) (string, string, error) {
+	if evalSrc != "" {
+		if len(args) > 0 {
+			return "", "", errors.New("-e takes the source as its value; do not also pass a file")
+		}
+		return evalSrc, "<eval>", nil
+	}
+	if len(args) == 0 {
+		flag.Usage()
+		return "", "", errors.New("no input")
+	}
+	if args[0] == "-" {
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return "", "", fmt.Errorf("reading stdin: %w", err)
+		}
+		return string(b), "<stdin>", nil
+	}
+	b, err := os.ReadFile(args[0])
+	if err != nil {
+		return "", "", err
+	}
+	abs, aerr := filepath.Abs(args[0])
+	if aerr != nil {
+		abs = args[0]
+	}
+	return string(b), abs, nil
+}
+
+// run compiles and executes one unit, returning the process exit status. It is split out from main so
+// every failure path returns rather than calling os.Exit, which would skip the deferred arena release.
+func run(src, name string, asModule, doPrint bool, memMiB int, opts []jsruntime.Option) (int, error) {
+	prog, perr := parser.Parse(name, src)
+	if asModule {
+		prog, perr = parser.ParseModule(name, src)
+	}
+	if perr != nil {
+		return exitUsage, perr
+	}
+	art, cerr := compiler.Compile(prog)
+	if asModule {
+		art, cerr = compiler.CompileModule(prog)
+	}
+	if cerr != nil {
+		return exitUsage, cerr
+	}
+	return runArtifact(art, doPrint, memMiB, opts)
+}
+
+// runArtifact executes a compiled JavaScript artifact.
+func runArtifact(art *bytecode.Artifact, doPrint bool, memMiB int, opts []jsruntime.Option) (int, error) {
+	// The command line is the embedder that lets a program reach the system.
+	v := jsruntime.New(mem.New(memMiB<<20, 1<<17), append([]jsruntime.Option{jsruntime.WithHost(hostos.Real())}, opts...)...)
+	defer func() { printCensus(v.HandoffCensus()) }()
+	if err := v.LoadProgram(art); err != nil {
+		return exitUsage, err
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		return exitUsage, err
+	}
+
+	res, rerr := v.Run()
+	if rerr != nil {
+		var te *jsruntime.ThrownError
+		if errors.As(rerr, &te) {
+			fmt.Fprintln(os.Stderr, "Uncaught "+describe(v, te.Value))
+			return exitThrew, nil
+		}
+		return exitUsage, rerr // an ENGINE failure (OOM, unsupported), not a JS throw
+	}
+	if doPrint {
+		fmt.Println(v.ToString(res))
+	}
+	return 0, nil
+}
+
+// printCensus prints a handoff census (-jitstats) on stderr, the commonest first; nothing for none.
+func printCensus(census map[string]int) {
+	if census == nil {
+		return
+	}
+	keys := slices.Collect(maps.Keys(census))
+	slices.SortFunc(keys, func(a, b string) int { return cmp.Or(census[b]-census[a], strings.Compare(a, b)) })
+	total := 0
+	for _, k := range keys {
+		total += census[k]
+	}
+	fmt.Fprintf(os.Stderr, "warp: %d handoffs\n", total)
+	for _, k := range keys {
+		fmt.Fprintf(os.Stderr, "%12d  %s\n", census[k], k)
+	}
+}
+
+// describe renders a thrown value the way a host would report it: "Name: message" for an Error, and
+// the plain stringification for a thrown non-error (JS permits `throw 1`).
+func describe(v *jsruntime.VM, val value.Value) string {
+	name, nerr := v.GetProperty(val, "name")
+	msg, merr := v.GetProperty(val, "message")
+	if nerr != nil || merr != nil || !name.IsString() {
+		return v.ToString(val)
+	}
+	n, m := v.ToString(name), v.ToString(msg)
+	if m == "" {
+		return n
+	}
+	return n + ": " + m
+}

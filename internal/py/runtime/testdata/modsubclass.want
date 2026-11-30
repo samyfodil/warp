@@ -1,0 +1,17 @@
+536
+M True mymod doc 1 class attr prop of mymod method on mymod missing nothere
+True ['x']
+True
+<lazy> Lazy
+module
+TypeError __class__ assignment only supported for mutable types or ModuleType subclasses
+pep562 anything
+m n p m ('m',) ImportError('m')
+None 
+None ('a', 'b')
+True
+'foo' is an invalid keyword argument for ImportError()
+y z
+changed
+nosuchmod_zz None No module named 'nosuchmod_zz'
+colorsys cannot import name 'nosuchname_zz' from 'colorsys'

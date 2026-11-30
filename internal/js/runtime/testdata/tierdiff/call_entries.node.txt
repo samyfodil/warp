@@ -1,0 +1,8 @@
+arity u,u,u 1,u,u 1,2,u 1,2,3 1,2,3
+zero none none
+wide 1,16,u,u,u 32
+this global undef object object
+closures 42200
+temps 136240
+recurse end
+generic 3 4

@@ -1,0 +1,180 @@
+package js
+
+import (
+	"errors"
+	"testing"
+	"time"
+)
+
+// pollDeadline is the WithTimeout each case runs under. A Go-side builtin that never reads the
+// interrupt word runs to the end and returns success, or stops long after the deadline.
+const pollDeadline = 20 * time.Millisecond
+
+// pollSlack is how far past pollDeadline a case may stop. A builtin reads the word every few thousand
+// steps, so a stop takes a few milliseconds; the slack is wide because a loaded machine starves the
+// timer goroutine.
+func pollSlack() time.Duration {
+	if raceBuild {
+		return time.Second
+	}
+	return 250 * time.Millisecond
+}
+
+// pollCase calls fn on an argument too large to finish within pollDeadline on the machines the suite
+// runs on (a faster one skips the case: a call that returns before the deadline says nothing about
+// polling). small is an argument that warms fn up (a native Runtime lowers a hot function) and big the
+// expression for the one that does not. Every case of a tier runs on one Runtime: each defines its own f
+// and drops its big input afterwards, so the arena holds one case's input at a time.
+type pollCase struct{ name, fn, small, big string }
+
+var pollCases = []pollCase{
+	// String.prototype.replace, replaceAll, split and normalize.
+	{"replace regexp global", `function f(s) { return s.replace(/a/g, "cc") }`, `"aaa"`, `"a".repeat(1 << 23)`},
+	{"replace regexp global function", `function f(s) { return s.replace(/a/g, function (m) { return "cc" }) }`, `"aaa"`, `"a".repeat(1 << 21)`},
+	{"replace regexp subclass", `var R = class extends RegExp {}
+function f(s) { return s.replace(new R("a", "g"), "cc") }`, `"aaa"`, `"a".repeat(1 << 18)`},
+	{"match regexp global", `function f(s) { return s.match(/a/g) }`, `"aaa"`, `"a".repeat(1 << 21)`},
+	{"split regexp", `function f(s) { return s.split(/,/) }`, `"a,b"`, `",".repeat(1 << 21)`},
+	{"split regexp non-ASCII", `function f(s) { return s.split(/,/) }`, `"a,b"`, `"\u00e9,".repeat(1 << 20)`},
+	{"split regexp subclass", `var R = class extends RegExp {}
+function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
+	{"replaceAll string", `function f(s) { return s.replaceAll("a", "cc") }`, `"aaa"`, `"a".repeat(1 << 23)`},
+	{"replaceAll template", `function f(s) { return s.replaceAll("a", "$&$&") }`, `"aaa"`, `"a".repeat(1 << 21)`},
+	{"replaceAll empty search", `function f(s) { return s.replaceAll("", "-") }`, `"aaa"`, `"a".repeat(1 << 24)`},
+	{"split string", `function f(s) { return s.split("a") }`, `"aaa"`, `"a".repeat(1 << 19)`},
+	{"split empty separator", `function f(s) { return s.split("") }`, `"aaa"`, `"a".repeat(1 << 20)`},
+	{"normalize NFD", `function f(s) { return s.normalize("NFD") }`, `"\u00e9"`, `"\u00e9".repeat(1 << 22)`},
+	{"normalize NFC one segment", `function f(s) { return s.normalize("NFC") }`, `"\u00e9"`, `"a" + "\u0301\u0323".repeat(1 << 18)`},
+
+	// TypedArray.
+	{"Float64Array sort", `function f(t) { return t.sort() }`, `new Float64Array(3)`, `new Float64Array(2e7)`},
+	{"Float64Array toSorted", `function f(t) { return t.toSorted() }`, `new Float64Array(3)`, `new Float64Array(2e7)`},
+	{"Uint8Array fill", `function f(t) { return t.fill(1) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 25)`},
+	{"Uint8Array set", `function f(p) { return p[0].set(p[1]) }`, `[new Uint8Array(3), new Uint8Array(3)]`,
+		`[new Uint8Array(1 << 26), new Uint8Array(1 << 26)]`},
+	{"Uint8Array set overlapping", `function f(t) { return t.set(t.subarray(1)) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 22)`},
+	{"Uint8Array set array", `function f(p) { return p[0].set(p[1]) }`, `[new Uint8Array(3), [1, 2, 3]]`,
+		`[new Uint8Array(1 << 21), new Array(1 << 21).fill(1)]`},
+	{"Uint8Array slice", `function f(t) { return t.slice() }`, `new Uint8Array(3)`, `new Uint8Array(1 << 24)`},
+	{"Uint8Array reverse", `function f(t) { return t.reverse() }`, `new Uint8Array(3)`, `new Uint8Array(1 << 24)`},
+	{"Uint8Array toReversed", `function f(t) { return t.toReversed() }`, `new Uint8Array(3)`, `new Uint8Array(1 << 24)`},
+	{"Uint8Array map builtin callback", `function f(t) { return t.map(Math.abs) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 22)`},
+	{"Uint8Array filter builtin callback", `function f(t) { return t.filter(Boolean) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 22)`},
+	{"Uint16Array from Uint8Array", `function f(t) { return new Uint16Array(t) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 23)`},
+	{"Float64Array from Array", `function f(a) { return new Float64Array(a) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
+
+	// URI and Annex B escapes, well-formedness, lastIndexOf.
+	{"encodeURIComponent", `function f(s) { return encodeURIComponent(s) }`, `"a b"`, `"ab c".repeat(1 << 23)`},
+	{"decodeURIComponent", `function f(s) { return decodeURIComponent(s) }`, `"%41"`, `"%41".repeat(1 << 23)`},
+	{"escape", `function f(s) { return escape(s) }`, `"a b"`, `"ab c".repeat(1 << 23)`},
+	{"unescape", `function f(s) { return unescape(s) }`, `"%41"`, `"%41".repeat(1 << 23)`},
+	{"lastIndexOf", `function f(s) { return s.lastIndexOf("zzz") }`, `"ab"`, `"abcdefgh".repeat(1 << 23)`},
+	{"indexOf long needle wide", `function f(s) { return s.indexOf("a".repeat(1 << 17) + "b") }`, `"\u00e9a"`, `"\u00e9" + "a".repeat(1 << 19)`},
+	{"lastIndexOf long needle", `function f(s) { return s.lastIndexOf("a".repeat(1 << 17) + "b") }`, `"ab"`, `"a".repeat(1 << 19)`},
+
+	// String padding: the argument is the length asked for. The ASCII paths copy at memmove speed and
+	// finish inside the deadline at any size a Runtime holds, so only the unit path is timed here.
+	{"padEnd non-ASCII filler", `function f(n) { return "x".padEnd(n, "\u00e9") }`, `3`, `1 << 25`},
+
+	// Array and collections.
+	{"Array unshift", `function f(a) { return a.unshift(0) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
+	{"Array toSpliced", `function f(a) { return a.toSpliced(0, 1) }`, `[1, 2, 3]`, `new Array(1 << 19).fill(1)`},
+	{"Array literal spread", `function f(a) { return [...a] }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
+	{"Object.entries", `function f(o) { return Object.entries(o) }`, `({a: 1, b: 2})`,
+		`(function () { var o = {}; for (var i = 0; i < 3e5; i++) o["k" + i] = i; return o })()`},
+	{"Object.assign", `function f(o) { return Object.assign({}, o) }`, `({a: 1, b: 2})`,
+		`(function () { var o = {}; for (var i = 0; i < 3e5; i++) o["k" + i] = i; return o })()`},
+	{"Object.keys", `function f(a) { return Object.keys(a) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Object.groupBy builtin callback", `function f(a) { return Object.groupBy(a, Math.abs) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
+	{"iterator reduce builtin callback", `function f(a) { return a.values().reduce(Math.max) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
+	{"iterator drop", `function f(a) { return a.values().drop(1e9).next() }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
+	{"string spread", `function f(s) { return [...s] }`, `"\u00e9"`, `"\u00e9".repeat(1 << 19)`},
+	{"Set union", `function f(s) { return s.union(s) }`, `new Set([1, 2, 3])`,
+		`(function () { var s = new Set(); for (var i = 0; i < 8e5; i++) s.add(i); return s })()`},
+	{"Set isSubsetOf", `function f(s) { return s.isSubsetOf(s) }`, `new Set([1, 2, 3])`,
+		`(function () { var s = new Set(); for (var i = 0; i < 8e5; i++) s.add(i); return s })()`},
+	{"Set forEach builtin callback", `function f(s) { return s.forEach(Math.abs) }`, `new Set([1, 2, 3])`,
+		`(function () { var s = new Set(); for (var i = 0; i < 2e6; i++) s.add(i); return s })()`},
+	{"Set from Float64Array", `function f(t) { return new Set(t) }`, `new Float64Array(3)`,
+		`(function () { var t = new Float64Array(4e6); for (var i = 0; i < t.length; i++) t[i] = i; return t })()`},
+}
+
+var pollTiers = []struct {
+	name string
+	opts []Option
+}{{"bytecode", []Option{WithInterpreterOnly()}}, {"native", nil}}
+
+// pollAttempts is how many times a case calls its function on the same Runtime. A stop reads the
+// interrupt word within a few milliseconds, so the best attempt shows how long the builtin takes to
+// notice it; a timer goroutine starved on a loaded machine can add hundreds of milliseconds to one.
+const pollAttempts = 3
+
+var (
+	errReturned = errors.New("the call returned instead of failing")
+	errTooFast  = errors.New("the call returned inside the deadline")
+)
+
+// runPollCase returns the overshoot of each attempt, and the last attempt's error when it was not
+// ErrTimeout. A call that returns past the deadline is tried again: the timer goroutine of a loaded
+// machine can fire after the call ended. One that never polls returns every time.
+func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, err error) {
+	t.Helper()
+	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nbig = " + tc.big
+	if _, err := r.RunString(setup); err != nil {
+		t.Fatal(err)
+	}
+	defer r.RunString("big = undefined")
+	for range pollAttempts {
+		r.SetTimeout(pollDeadline)
+		t0 := time.Now()
+		_, err = r.RunString(`f(big)`)
+		elapsed := time.Since(t0)
+		over := elapsed - pollDeadline
+		r.SetTimeout(0)
+		overs = append(overs, over)
+		if err == nil {
+			if elapsed < pollDeadline {
+				return overs, errTooFast
+			}
+			err = errReturned
+			continue
+		}
+		if !errors.Is(err, ErrTimeout) {
+			return overs, err
+		}
+		err = nil
+		if over <= pollSlack() {
+			break
+		}
+	}
+	if v, verr := r.RunString(`[1, 2, 3].map(x => x * 2).join("-")`); verr != nil || v.String() != "2-4-6" {
+		t.Fatalf("Runtime unusable afterwards: %v, %v", v, verr)
+	}
+	return overs, err
+}
+
+// Each builtin stops at the deadline with ErrTimeout on both tiers instead of running on and
+// returning success.
+func TestBuiltinsPollTheDeadline(t *testing.T) {
+	for _, tier := range pollTiers {
+		r := newRT(t, append([]Option{WithMemoryLimit(1 << 30)}, tier.opts...)...)
+		if _, err := r.RunString("var big"); err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range pollCases {
+			t.Run(tc.name+"/"+tier.name, func(t *testing.T) {
+				overs, err := runPollCase(t, r, tc)
+				t.Logf("overshoot %v", overs)
+				if errors.Is(err, errTooFast) {
+					t.Skipf("finished in under %v: the input is too small for this machine to reach the deadline", pollDeadline)
+				}
+				if err != nil {
+					t.Fatalf("err = %v, want ErrTimeout", err)
+				}
+				if last := overs[len(overs)-1]; last > pollSlack() {
+					t.Errorf("stopped %v past the %v deadline in each of %d attempts, want under %v", overs, pollDeadline, pollAttempts, pollSlack())
+				}
+			})
+		}
+	}
+}

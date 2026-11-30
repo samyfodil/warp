@@ -1,0 +1,29 @@
+warm 32712 5
+cmp 0 64,64,64,64,64,64,64,64,64,64,64,64,64,64 neither notlt 0 f true 0
+cmp 1 64,58,58,67,76,67,76,67,67,90,64,64,74,67 ge notlt 1 f true 0
+cmp 2 64,58,58,67,76,67,76,67,67,90,64,64,74,67 ge notlt 1 f true 0
+cmp 3 64,76,76,58,76,67,76,76,90,76,64,64,76,90 ge notlt 0 t false 1
+cmp 4 64,67,67,67,58,67,76,67,67,67,64,64,67,67 lt lt 1 t false 0
+cmp 5 64,76,76,76,76,58,76,76,76,76,64,64,76,76 ge notlt 0 t false 3
+cmp 6 64,67,67,67,67,67,58,67,67,67,64,64,67,67 lt lt 1 t false 0
+cmp 7 64,76,76,67,76,67,76,58,67,76,64,64,76,67 ge notlt 0 t false 1
+cmp 8 64,76,76,90,76,67,76,76,58,76,67,64,76,90 ge notlt 0 t false 1
+cmp 9 64,90,90,67,76,67,76,67,67,58,67,64,74,67 ge notlt 1 f true 0
+cmp 10 64,64,64,64,64,64,64,64,76,76,58,64,64,64 neither notlt 0 t false 0
+cmp 11 64,64,64,64,64,64,64,64,64,64,64,48,80,64 neither notlt 0 f true 0
+cmp 12 64,74,74,67,76,67,76,67,67,74,64,80,58,67 ge notlt 1 f true 0
+cmp 13 64,76,76,90,76,67,76,76,90,76,64,64,76,58 ge notlt 0 t false 1
+negz true true true true true true
+1/x -Infinity -Infinity -Infinity Infinity -Infinity -Infinity -Infinity -Infinity
+abs Infinity 2147483648 NaN
+str 0 0 0 0 [0,null] 0.0 0
+index 10 10 undefined 10 20 undefined undefined undefined
+keys zero negzero nan zero
+map z z n n 2 true
+set 2 true true
+includes true -1 true 0 -1
+switch zero zero other szero other
+minmax -Infinity,Infinity
+nanacc 10 NaN
+toInt 0 0 true 0 -2147483648 2147483647 12 7
+isnan true true false false true

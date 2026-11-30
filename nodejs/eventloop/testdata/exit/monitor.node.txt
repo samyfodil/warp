@@ -1,0 +1,2 @@
+monitor mon uncaughtException
+exit 1 1

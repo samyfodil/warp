@@ -1,0 +1,446 @@
+package process
+
+import (
+	"path"
+	"strings"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/nodeutil"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+// warnings is node's lib/internal/process/warning.js over process: emitWarning builds the warning and
+// emits 'warning' on process from a tick, and onWarning, the default 'warning' listener, prints
+// "(node:<pid>) [code] Name: message" through console.error.
+type warnings struct {
+	r          *js.Runtime
+	process    js.Value
+	helperSeen bool
+	disabled   map[string]bool
+}
+
+func (w *warnings) prop(name string) (js.Value, error) { return w.process.Get(name) }
+
+func (w *warnings) truthy(name string) (bool, error) {
+	v, err := w.prop(name)
+	return v.ToBoolean(), err
+}
+
+func (w *warnings) nextTick(fn js.Value, args ...js.Value) error {
+	tick, err := w.prop("nextTick")
+	if err != nil {
+		return err
+	}
+	_, err = w.r.Call(tick, w.process, append([]js.Value{fn}, args...)...)
+	return err
+}
+
+// emitWarning is process.emitWarning(warning[, type[, code]][, ctor]) and
+// process.emitWarning(warning[, options]).
+func (w *warnings) emitWarning(call js.FunctionCall) (js.Value, error) {
+	r := w.r
+	warning, typ, code, ctor := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+	noDeprecation, err := w.truthy("noDeprecation")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if noDeprecation && typ.IsString() && typ.String() == "DeprecationWarning" {
+		return js.Value{}, nil
+	}
+	var detail js.Value
+	if typ.IsObject() && !typ.IsFunction() && !typ.IsArray() {
+		opts := typ
+		if ctor, err = opts.Get("ctor"); err != nil {
+			return js.Value{}, err
+		}
+		if code, err = opts.Get("code"); err != nil {
+			return js.Value{}, err
+		}
+		d, err := opts.Get("detail")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if d.IsString() {
+			detail = d
+		}
+		if typ, err = opts.Get("type"); err != nil {
+			return js.Value{}, err
+		}
+		if !typ.ToBoolean() {
+			if typ, err = r.ToValue("Warning"); err != nil {
+				return js.Value{}, err
+			}
+		}
+	} else if typ.IsFunction() {
+		ctor, code = typ, js.Value{}
+		if typ, err = r.ToValue("Warning"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if !typ.IsUndefined() {
+		if err := errors.ValidateString(r, typ, "type"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if code.IsFunction() {
+		ctor, code = code, js.Value{}
+	} else if !code.IsUndefined() {
+		if err := errors.ValidateString(r, code, "code"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if warning.IsString() {
+		if warning, err = w.createWarningObject(warning, typ, code, ctor, detail); err != nil {
+			return js.Value{}, err
+		}
+	} else if ok, err := w.isError(warning); err != nil {
+		return js.Value{}, err
+	} else if !ok {
+		return js.Value{}, errors.ArgType(r, "warning", []string{"Error", "string"}, warning)
+	}
+	name, err := warning.Get("name")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if name.IsString() && name.String() == "DeprecationWarning" {
+		if noDeprecation, err = w.truthy("noDeprecation"); err != nil || noDeprecation {
+			return js.Value{}, err
+		}
+		throwDeprecation, err := w.truthy("throwDeprecation")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if throwDeprecation {
+			// Delay throwing the error to guarantee that all former warnings were properly logged.
+			thrower, err := r.NewFunction("", func(js.FunctionCall) (js.Value, error) { return js.Value{}, r.Throw(warning) })
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, w.nextTick(thrower)
+		}
+	}
+	emit, err := r.NewFunction("doEmitWarning", func(call js.FunctionCall) (js.Value, error) {
+		emit, err := w.prop("emit")
+		if err != nil {
+			return js.Value{}, err
+		}
+		event, err := r.ToValue("warning")
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.Call(emit, w.process, event, call.Argument(0))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	return js.Value{}, w.nextTick(emit, warning)
+}
+
+func (w *warnings) isError(v js.Value) (bool, error) {
+	ctor, err := nodeutil.Error(w.r)
+	if err != nil {
+		return false, err
+	}
+	return w.r.InstanceOf(v, ctor)
+}
+
+// createWarningObject is a new Error(warning) whose stack starts at ctor (process.emitWarning when
+// none), built without frames as node builds it.
+func (w *warnings) createWarningObject(warning, typ, code, ctor, detail js.Value) (js.Value, error) {
+	r := w.r
+	errCtor, err := nodeutil.Error(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	writable, err := w.stackTraceLimitWritable(errCtor)
+	if err != nil {
+		return js.Value{}, err
+	}
+	var limit js.Value
+	if writable {
+		if limit, err = errCtor.Get("stackTraceLimit"); err != nil {
+			return js.Value{}, err
+		}
+		if err := errCtor.Set("stackTraceLimit", 0); err != nil {
+			return js.Value{}, err
+		}
+	}
+	e, err := r.New(errCtor, warning)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if writable {
+		if err := errCtor.Set("stackTraceLimit", limit); err != nil {
+			return js.Value{}, err
+		}
+	}
+	name := "Warning"
+	if typ.ToBoolean() {
+		if name, err = typ.ToString(); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := e.Set("name", name); err != nil {
+		return js.Value{}, err
+	}
+	if !code.IsUndefined() {
+		if err := e.Set("code", code); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if !detail.IsUndefined() {
+		if err := e.Set("detail", detail); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if !ctor.ToBoolean() {
+		if ctor, err = w.prop("emitWarning"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	capture, err := errCtor.Get("captureStackTrace")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := r.Call(capture, errCtor, e, ctor); err != nil {
+		return js.Value{}, err
+	}
+	return e, nil
+}
+
+// stackTraceLimitWritable is lib/internal/errors.js's isErrorStackTraceLimitWritable.
+func (w *warnings) stackTraceLimitWritable(errCtor js.Value) (bool, error) {
+	object, err := w.r.Get("Object")
+	if err != nil {
+		return false, err
+	}
+	gopd, err := object.Get("getOwnPropertyDescriptor")
+	if err != nil {
+		return false, err
+	}
+	key, err := w.r.ToValue("stackTraceLimit")
+	if err != nil {
+		return false, err
+	}
+	desc, err := w.r.Call(gopd, object, errCtor, key)
+	if err != nil {
+		return false, err
+	}
+	if desc.IsUndefined() {
+		isExtensible, err := object.Get("isExtensible")
+		if err != nil {
+			return false, err
+		}
+		ext, err := w.r.Call(isExtensible, object, errCtor)
+		return ext.ToBoolean(), err
+	}
+	if ok, err := desc.Has("writable"); err != nil || ok {
+		if err != nil {
+			return false, err
+		}
+		v, err := desc.Get("writable")
+		return v.ToBoolean(), err
+	}
+	set, err := desc.Get("set")
+	return !set.IsUndefined(), err
+}
+
+// onWarning is the default 'warning' listener.
+func (w *warnings) onWarning(call js.FunctionCall) (js.Value, error) {
+	r := w.r
+	warning := call.Argument(0)
+	if w.disabled == nil {
+		w.disabled = map[string]bool{}
+		if list, ok := builtin.OptionValue("--disable-warning").([]any); ok {
+			for _, x := range list {
+				if s, ok := x.(string); ok {
+					w.disabled[s] = true
+				}
+			}
+		}
+	}
+	field := func(name string) (js.Value, error) {
+		if warning.IsNullish() {
+			return js.Value{}, nil
+		}
+		return goGet(r, warning, name)
+	}
+	code, err := field("code")
+	if err != nil {
+		return js.Value{}, err
+	}
+	name, err := field("name")
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, v := range []js.Value{code, name} {
+		if v.ToBoolean() {
+			s, err := v.ToString()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if w.disabled[s] {
+				return js.Value{}, nil
+			}
+		}
+	}
+	if ok, err := w.isError(warning); err != nil || !ok {
+		return js.Value{}, err
+	}
+	isDeprecation := name.IsString() && name.String() == "DeprecationWarning"
+	if isDeprecation {
+		if no, err := w.truthy("noDeprecation"); err != nil || no {
+			return js.Value{}, err
+		}
+	}
+	trace, err := w.truthy("traceProcessWarnings")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !trace && isDeprecation {
+		if trace, err = w.truthy("traceDeprecation"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	release, err := w.prop("release")
+	if err != nil {
+		return js.Value{}, err
+	}
+	releaseName, err := goGet(r, release, "name")
+	if err != nil {
+		return js.Value{}, err
+	}
+	pid, err := w.prop("pid")
+	if err != nil {
+		return js.Value{}, err
+	}
+	var msg strings.Builder
+	for _, v := range []js.Value{releaseName, pid} {
+		if _, err := v.ToString(); err != nil {
+			return js.Value{}, err
+		}
+	}
+	msg.WriteString("(" + releaseName.String() + ":" + pid.String() + ") ")
+	if code.ToBoolean() {
+		s, err := code.ToString()
+		if err != nil {
+			return js.Value{}, err
+		}
+		msg.WriteString("[" + s + "] ")
+	}
+	stack, err := warning.Get("stack")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if trace && stack.ToBoolean() {
+		s, err := stack.ToString()
+		if err != nil {
+			return js.Value{}, err
+		}
+		msg.WriteString(s)
+	} else {
+		s, err := w.warningString(warning)
+		if err != nil {
+			return js.Value{}, err
+		}
+		msg.WriteString(s)
+	}
+	detail, err := warning.Get("detail")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if detail.IsString() {
+		msg.WriteString("\n" + detail.String())
+	}
+	if !trace && !w.helperSeen {
+		flag := "--trace-warnings"
+		if isDeprecation {
+			flag = "--trace-deprecation"
+		}
+		argv0 := "node"
+		if a, err := w.prop("argv0"); err != nil {
+			return js.Value{}, err
+		} else if a.ToBoolean() {
+			if argv0, err = a.ToString(); err != nil {
+				return js.Value{}, err
+			}
+		}
+		argv0 = strings.TrimSuffix(path.Base(argv0), ".exe")
+		msg.WriteString("\n(Use `" + argv0 + " " + flag + " ...` to show where the warning was created)")
+		w.helperSeen = true
+	}
+	return js.Value{}, w.writeOut(msg.String())
+}
+
+// warningString is `${warning.toString()}`, or Error.prototype.toString for a warning without one.
+func (w *warnings) warningString(warning js.Value) (string, error) {
+	toString, err := warning.Get("toString")
+	if err != nil {
+		return "", err
+	}
+	if !toString.IsFunction() {
+		if toString, err = nodeutil.ErrorPrototypeToString(w.r); err != nil {
+			return "", err
+		}
+	}
+	s, err := w.r.Call(toString, warning)
+	if err != nil {
+		return "", err
+	}
+	return s.ToString()
+}
+
+// writeOut is console.error(message), the global console's.
+func (w *warnings) writeOut(message string) error {
+	console, err := require.Require(w.r, "console")
+	if err != nil {
+		return err
+	}
+	logError, err := console.Get("error")
+	if err != nil {
+		return err
+	}
+	m, err := w.r.ToValue(message)
+	if err != nil {
+		return err
+	}
+	_, err = w.r.Call(logError, console, m)
+	return err
+}
+
+// goGet is v[name] for any value, a primitive's through its wrapper's prototype.
+func goGet(r *js.Runtime, v js.Value, name string) (js.Value, error) {
+	key, err := r.ToValue(name)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return v.GetKey(key)
+}
+
+// install adds onWarning as process's 'warning' listener, as node's pre-execution does unless
+// --no-warnings or NODE_NO_WARNINGS=1.
+func (w *warnings) install(env hostos.Env) error {
+	if b, ok := builtin.OptionValue("--warnings").(bool); ok && !b {
+		return nil
+	}
+	if v, set := envValue(env, "NODE_NO_WARNINGS"); set && v == "1" {
+		return nil
+	}
+	onWarning, err := w.r.NewMethod("onWarning", 1, w.onWarning)
+	if err != nil {
+		return err
+	}
+	on, err := w.process.Get("on")
+	if err != nil {
+		return err
+	}
+	event, err := w.r.ToValue("warning")
+	if err != nil {
+		return err
+	}
+	_, err = w.r.Call(on, w.process, event, onWarning)
+	return err
+}

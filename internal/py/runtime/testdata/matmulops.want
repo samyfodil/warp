@@ -1,0 +1,10 @@
+345
+M(12) M(1006) M(15)
+M(12) M(3) False
+M(1) True
+M(0.5) True
+unsupported operand type(s) for @: 'int' and 'int'
+unsupported operand type(s) for @: 'list' and 'list'
+unsupported operand type(s) for @=: 'int' and 'int'
+M(12) M(2) M(4) 3.5
+0.5

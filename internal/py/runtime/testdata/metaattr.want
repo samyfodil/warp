@@ -1,0 +1,10 @@
+meta prop C 2 meta ro
+set desc get own n
+meta prop C set desc get own n
+meta prop C set desc get own n
+meta prop C set desc get own n
+set desc get
+1
+AttributeError property 'ro' of 'Meta' object has no setter
+meta ro False
+set desc get own d

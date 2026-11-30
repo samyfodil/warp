@@ -1,0 +1,13 @@
+int ['__divmod__', '__lshift__', '__neg__']
+float ['__divmod__', '__neg__']
+complex ['__neg__']
+str ['__len__']
+bytes ['__len__']
+list ['__len__']
+tuple ['__len__']
+dict ['__len__']
+set ['__len__']
+bool ['__divmod__', '__lshift__', '__neg__']
+NoneType []
+method-wrapper True
+method-wrapper

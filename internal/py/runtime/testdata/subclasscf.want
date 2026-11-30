@@ -1,0 +1,15 @@
+(3+4j) (3+4j) 3.0 4.0 5.0 C complex (4+4j) (-3-4j) (3+4j) 5.0 False True True
+(1+2j) 0j True (3-4j) complex (3+4j) complex
+[1, 2, 3] 1 F frozenset [1, 2, 3, 9] True 3 True True True
+frozenset frozenset F({1}) F()
+(2+2j) C2
+[1, 2, 3] F2
+F [1, 2, 3] F C (3+4j)
+1 2
+1 {'x': 1}
+S({1}) S() S({2})
+F({1, 2}) F()
+complex ['__dict__', '__weakref__']
+frozenset ['__dict__']
+C
+45

@@ -1,0 +1,9 @@
+set True True
+True
+ValueError negative CPU number
+TypeError expected an iterator of ints, but iterator yielded <class 'str'>
+OverflowError CPU number too large
+OSError [Errno 22] Invalid argument
+ProcessLookupError [Errno 3] No such process
+TypeError 'int' object is not iterable
+45

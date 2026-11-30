@@ -1,0 +1,31 @@
+328350
+Point(3, 4) 25 Point(4, 6) True True False 4
+[Point(0, 1), Point(1, 2), Point(3, 4)] Point(1, 2) Point(3, 4) False True
+Point True True True Point
+25 5
+9 3 [Point(3, 4), Point(1, 2)]
+small rex says woof! sit Animal rex True True False
+['Puppy', 'Dog', 'Animal', 'object'] woof ...
+DBCA ['D', 'B', 'C', 'A', 'object']
+False 0
+3 10 3 True False [10, 2, 3] [20, 4, 6] True
+truthy stack
+[4, 3, 2, 1] 55 [3, 2, 1]
+tick 2
+tick 1
+$12 $6 $6 $3 $-3 $6
+True True four
+$3
+unsupported operand type(s) for +: 'Money' and 'str'
+MyError code 42 42 ('code 42',) MyError('code 42') True True
+Plain('p', 1) ('p', 1)
+21 [0, 3, 6]
+True False True 2 True
+unhashable type: 'Unhashable'
+class body runs yes 2
+yes 2
+6
+bad init: TypeError
+NoEq() takes no arguments
+'Point' object has no attribute 'missing'
+object True

@@ -1,0 +1,3 @@
+2470
+{'value': 'int', 'next': 'Node | None', 'children': 'list[Node]', 'weights': 'dict[str, tuple[int, ...]]', 'fn': 'Callable[[int, str], bool]', 'nested': "Optional['Node']", 'lit': "Literal[1, -2, 'a']", 'expr': 'a.b.c[d:e]'}
+{'v': 'Undefined', 'w': '1 + 2 * 3'} 3

@@ -1,0 +1,18 @@
+RecursionError
+150 True ok
+400 True ok
+1000 True ok
+100
+mutual recursion error
+50
+finally ran True
+call rec
+getattr rec
+True
+again 0
+again 1
+again 2
+30
+bottom
+limit 300 exceeded
+bottom

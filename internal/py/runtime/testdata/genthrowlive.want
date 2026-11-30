@@ -1,0 +1,6 @@
+delegate 1
+exit ValueError
+done ('after', 0)
+sub 2
+raised
+45

@@ -1,0 +1,5 @@
+hello import (esm) hello require (cjs) UTIL 3
+main.js a,b
+da9e96b401da78ec09432e2d2d39be78699f51677092ee3e8c8b1ce3f8f103e1 36 4
+undefined undefined undefined undefined
+after a timer

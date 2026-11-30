@@ -1,0 +1,41 @@
+method_descriptor wrapper_descriptor method-wrapper
+classmethod_descriptor builtin_function_or_method builtin_function_or_method
+<method 'join' of 'str' objects> <slot wrapper '__init__' of 'object' objects> <slot wrapper '__add__' of 'int' objects> <method 'fromkeys' of 'dict' objects>
+<attribute '__name__' of 'type' objects> <member '__globals__' of 'function' objects>
+str.join <class 'str'> ($self, iterable, /) join
+3 NotImplemented 3.5 NotImplemented
+object.__new__ <class 'object'> 1 x
+<class 'dict'> {'a': None, 'b': None} {97: 98}
+D {'x': 0, 'y': 0}
+<class 'float'> <class 'float'> 1
+F 2.0
+a-b True
+True
+descriptor 'join' for 'str' objects doesn't apply to a 'int' object
+descriptor 'join' for 'str' objects doesn't apply to a 'int' object
+['__new__', '__repr__', '__hash__', '__getattribute__', '__lt__', '__le__', '__eq__', '__ne__'] True True
+int([x]) -> integer False
+['__class__', '__delattr__', '__dir__', '__doc__', '__eq__', '__format__']
+0 <class 'function'>
+1 1
+(([1, 2, 3],), 1) 2
+[1, 2, 3] (([],),)
+((range(3, 12, 3),), None) 3
+(('héllo',), 2) 3
+(([1, 2, 3],), 1) 2
+[(1, 'a'), (2, 'b')]
+zip() argument 2 is longer than argument 1
+[]
+['B', 'C'] True
+3 True
+type types
+__newobj__ (3,) 2 10
+b'Ab' b'Ab Cd' True
+b'a   b' [b'1\n', b'2\r\n', b'3'] b'-005' b'b'
+1-2 (<class 'slice'>, (1, 2, None)) (<class 'range'>, (0, 3, 1))
+NotImplemented Ellipsis set
+(<class 'ValueError'>, (1, 2), {'x': 3})
+meta new Base []
+meta new K ['flag']
+Meta
+45

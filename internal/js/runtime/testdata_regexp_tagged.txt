@@ -1,0 +1,1135 @@
+0,0 21:smith_42@example.com|smith_42|example:ddd
+0,1 0:a@b.com|a|b:ddd
+0,2 null
+0,3 null
+0,4 null
+0,5 null
+0,6 null
+0,7 null
+0,8 null
+0,9 null
+0,10 null
+0,11 null
+0,12 null
+0,13 null
+0,14 null
+0,15 null
+0,16 null
+0,17 null
+0,18 null
+0,19 null
+0,20 null
+1,0 21:smith_42@example.com|smith_42|example:ddd
+1,1 0:a@b.com|a|b:ddd;8:x@y.com|x|y:ddd;16:zz@q.com|zz|q:ddd
+1,2 
+1,3 
+1,4 
+1,5 
+1,6 
+1,7 
+1,8 
+1,9 
+1,10 
+1,11 
+1,12 
+1,13 
+1,14 
+1,15 
+1,16 
+1,17 
+1,18 
+1,19 
+1,20 
+2,0 
+2,1 0:a@b.com|a|b:ddd
+2,2 
+2,3 
+2,4 
+2,5 
+2,6 
+2,7 
+2,8 
+2,9 
+2,10 
+2,11 
+2,12 
+2,13 
+2,14 
+2,15 
+2,16 
+2,17 
+2,18 
+2,19 
+2,20 
+3,0 null
+3,1 null
+3,2 0:abcd|a|bcd|:dddd
+3,3 null
+3,4 null
+3,5 null
+3,6 null
+3,7 null
+3,8 0:abc|ab|c|:dddd
+3,9 null
+3,10 null
+3,11 0:abc|ab|c|:dddd
+3,12 null
+3,13 null
+3,14 null
+3,15 null
+3,16 null
+3,17 null
+3,18 null
+3,19 null
+3,20 null
+4,0 3:a|a|:ddu;32:a|a|:ddu;53:a|a|:ddu
+4,1 0:a|a|:ddu
+4,2 0:abc|ab|c:ddd
+4,3 0:ab|ab|:ddu
+4,4 0:ab|ab|:ddu;2:ab|ab|:ddu
+4,5 1:ab|ab|:ddu
+4,6 0:a|a|:ddu;1:a|a|:ddu;2:a|a|:ddu
+4,7 0:a|a|:ddu;1:ab|ab|:ddu
+4,8 0:abc|ab|c:ddd
+4,9 
+4,10 
+4,11 0:abc|ab|c:ddd;4:ab|ab|:ddu;8:a|a|:ddu
+4,12 
+4,13 
+4,14 
+4,15 
+4,16 0:a|a|:ddu;4:a|a|:ddu
+4,17 
+4,18 
+4,19 1:a|a|:ddu
+4,20 0:a|a|:ddu;1:ab|ab|:ddu
+5,0 3:a|a:dd
+5,1 0:a|a:dd
+5,2 0:ab|:du
+5,3 0:ab|:du
+5,4 0:abab|:du
+5,5 0:bab|:du
+5,6 0:aaa|a:dd
+5,7 0:aab|:du
+5,8 0:ab|:du
+5,9 null
+5,10 null
+5,11 0:ab|:du
+5,12 null
+5,13 null
+5,14 null
+5,15 null
+5,16 0:a|a:dd
+5,17 null
+5,18 null
+5,19 1:a|a:dd
+5,20 0:aab|:du
+6,0 3:a|a|:ddu;32:a|a|:ddu;42:b||b:dud;53:a|a|:ddu
+6,1 0:a|a|:ddu;2:b||b:dud
+6,2 0:ab||b:dud
+6,3 0:ab||b:dud
+6,4 0:abab||b:dud
+6,5 0:bab||b:dud
+6,6 0:aaa|a|:ddu
+6,7 0:aab||b:dud
+6,8 0:ab||b:dud;3:b||b:dud
+6,9 
+6,10 
+6,11 0:ab||b:dud;4:ab||b:dud;7:ba|a|:ddu
+6,12 
+6,13 
+6,14 
+6,15 
+6,16 0:a|a|:ddu;4:a|a|:ddu
+6,17 
+6,18 
+6,19 1:a|a|:ddu;8:b||b:dud
+6,20 0:aab||b:dud
+7,0 3:a|a|a:ddd
+7,1 0:a|a|a:ddd
+7,2 0:ab|b|:ddu
+7,3 0:ab|b|:ddu
+7,4 0:abab|b|:ddu
+7,5 0:bab|b|:ddu
+7,6 0:aaa|a|a:ddd
+7,7 0:aab|b|:ddu
+7,8 0:ab|b|:ddu
+7,9 null
+7,10 null
+7,11 0:ab|b|:ddu
+7,12 null
+7,13 null
+7,14 null
+7,15 null
+7,16 0:a|a|a:ddd
+7,17 null
+7,18 null
+7,19 1:a|a|a:ddd
+7,20 0:aab|b|:ddu
+8,0 3:a|a:dd;32:a|a:dd;42:b|:du;53:a|a:dd
+8,1 0:a|a:dd;2:b|:du
+8,2 0:a|a:dd;1:b|:du
+8,3 0:a|a:dd;1:b|:du
+8,4 0:a|a:dd;1:b|:du;2:a|a:dd;3:b|:du
+8,5 0:b|:du;1:a|a:dd;2:b|:du
+8,6 0:a|a:dd;1:a|a:dd;2:a|a:dd
+8,7 0:a|a:dd;1:a|a:dd;2:b|:du
+8,8 0:a|a:dd;1:b|:du;3:b|:du
+8,9 
+8,10 
+8,11 0:a|a:dd;1:b|:du;4:a|a:dd;5:b|:du;7:b|:du;8:a|a:dd
+8,12 
+8,13 
+8,14 
+8,15 
+8,16 0:a|a:dd;4:a|a:dd
+8,17 
+8,18 
+8,19 1:a|a:dd;8:b|:du
+8,20 0:a|a:dd;1:a|a:dd;2:b|:du
+9,0 
+9,1 
+9,2 0:abcd||c:dud
+9,3 
+9,4 
+9,5 
+9,6 
+9,7 
+9,8 0:abcbcd||c:dud
+9,9 
+9,10 
+9,11 
+9,12 
+9,13 
+9,14 
+9,15 
+9,16 
+9,17 
+9,18 
+9,19 
+9,20 
+10,0 3:a|a|a||:ddduu;32:a|a|a||:ddduu;38:c|c|||c:dduud;42:b|b||b|:ddudu;53:a|a|a||:ddduu
+10,1 0:a|a|a||:ddduu;2:b|b||b|:ddudu;4:c|c|||c:dduud;12:c|c|||c:dduud;21:c|c|||c:dduud
+10,2 0:abc|c|||c:dduud
+10,3 0:ab|b||b|:ddudu
+10,4 0:abab|b||b|:ddudu
+10,5 0:bab|b||b|:ddudu
+10,6 0:aaa|a|a||:ddduu
+10,7 0:aab|b||b|:ddudu
+10,8 0:abcbc|c|||c:dduud
+10,9 
+10,10 
+10,11 0:abc|c|||c:dduud;4:ab|b||b|:ddudu;7:ba|a|a||:ddduu
+10,12 
+10,13 
+10,14 
+10,15 
+10,16 0:a|a|a||:ddduu;2:c|c|||c:dduud;4:a|a|a||:ddduu;6:c|c|||c:dduud
+10,17 
+10,18 
+10,19 0:ca|a|a||:ddduu;8:b|b||b|:ddudu
+10,20 0:aab|b||b|:ddudu
+11,0 3:a|a|:ddd
+11,1 0:a|a|:ddd
+11,2 0:a|a|:ddd
+11,3 0:a|a|:ddd
+11,4 0:a|a|:ddd
+11,5 1:a|a|:ddd
+11,6 0:aaa|aaa|:ddd
+11,7 0:aa|aa|:ddd
+11,8 0:a|a|:ddd
+11,9 null
+11,10 null
+11,11 0:a|a|:ddd
+11,12 null
+11,13 null
+11,14 null
+11,15 null
+11,16 0:a|a|:ddd
+11,17 null
+11,18 null
+11,19 1:a|a|:ddd
+11,20 0:aa|aa|:ddd
+12,0 3:a|a|:ddd
+12,1 0:a|a|:ddd
+12,2 0:a|a|:ddd
+12,3 0:a|a|:ddd
+12,4 0:a|a|:ddd
+12,5 1:a|a|:ddd
+12,6 0:aaa|a|aa:ddd
+12,7 0:aa|a|a:ddd
+12,8 0:a|a|:ddd
+12,9 null
+12,10 null
+12,11 0:a|a|:ddd
+12,12 null
+12,13 null
+12,14 null
+12,15 null
+12,16 0:a|a|:ddd
+12,17 null
+12,18 null
+12,19 1:a|a|:ddd
+12,20 0:aa|a|a:ddd
+13,0 3:a||a:ddd;32:a||a:ddd;53:a||a:ddd
+13,1 0:a||a:ddd
+13,2 0:a||a:ddd
+13,3 0:a||a:ddd
+13,4 0:a||a:ddd;2:a||a:ddd
+13,5 1:a||a:ddd
+13,6 0:aaa||aaa:ddd
+13,7 0:aa||aa:ddd
+13,8 0:a||a:ddd
+13,9 
+13,10 
+13,11 0:a||a:ddd;4:a||a:ddd;8:a||a:ddd
+13,12 
+13,13 
+13,14 
+13,15 
+13,16 0:a||a:ddd;4:a||a:ddd
+13,17 
+13,18 
+13,19 1:a||a:ddd
+13,20 0:aa||aa:ddd
+14,0 42:b||:ddu
+14,1 2:b||:ddu
+14,2 0:ab|a|:ddu
+14,3 0:ab|a|:ddu
+14,4 0:ab|a|:ddu;2:ab|a|:ddu
+14,5 0:b||:ddu;1:ab|a|:ddu
+14,6 
+14,7 1:ab|a|:ddu
+14,8 0:ab|a|:ddu;3:b||:ddu
+14,9 
+14,10 
+14,11 0:ab|a|:ddu;4:ab|a|:ddu;7:b||:ddu
+14,12 
+14,13 
+14,14 
+14,15 
+14,16 
+14,17 
+14,18 
+14,19 8:b||:ddu
+14,20 1:ab|a|:ddu
+15,0 54:y|:du
+15,1 10:y|:du
+15,2 
+15,3 
+15,4 
+15,5 
+15,6 
+15,7 
+15,8 
+15,9 0:xy|x:dd;2:xy|x:dd;4:xy|x:dd
+15,10 1:xy|x:dd
+15,11 
+15,12 
+15,13 
+15,14 
+15,15 
+15,16 
+15,17 
+15,18 
+15,19 
+15,20 
+16,0 54:y|:du
+16,1 10:y|:du
+16,2 
+16,3 
+16,4 
+16,5 
+16,6 
+16,7 
+16,8 
+16,9 0:xy|x:dd;2:xy|x:dd;4:xy|x:dd
+16,10 1:xy|x:dd
+16,11 
+16,12 
+16,13 
+16,14 
+16,15 
+16,16 
+16,17 
+16,18 
+16,19 
+16,20 
+17,0 
+17,1 
+17,2 
+17,3 
+17,4 
+17,5 
+17,6 0:aa|a:dd
+17,7 0:aa|a:dd
+17,8 
+17,9 
+17,10 
+17,11 
+17,12 
+17,13 
+17,14 
+17,15 
+17,16 
+17,17 
+17,18 
+17,19 
+17,20 0:aa|a:dd
+18,0 3:a|a:dd;32:a|a:dd;53:a|a:dd
+18,1 0:a|a:dd
+18,2 0:a|a:dd
+18,3 0:a|a:dd
+18,4 0:a|a:dd;2:a|a:dd
+18,5 1:a|a:dd
+18,6 0:a|a:dd;1:a|a:dd;2:a|a:dd
+18,7 0:a|a:dd;1:a|a:dd
+18,8 0:a|a:dd
+18,9 
+18,10 
+18,11 0:a|a:dd;4:a|a:dd;8:a|a:dd
+18,12 
+18,13 
+18,14 
+18,15 
+18,16 0:a|a:dd;4:a|a:dd
+18,17 
+18,18 
+18,19 1:a|a:dd
+18,20 0:a|a:dd;1:a|a:dd
+19,0 
+19,1 
+19,2 0:ab|b|:ddu
+19,3 0:ab|b|:ddu
+19,4 0:aba|a|a:ddd
+19,5 0:bab|b|:ddu
+19,6 0:aaa|a|a:ddd
+19,7 0:aab|b|:ddu
+19,8 0:ab|b|:ddu
+19,9 
+19,10 
+19,11 0:ab|b|:ddu;4:ab|b|:ddu;7:ba|a|a:ddd
+19,12 
+19,13 
+19,14 
+19,15 
+19,16 
+19,17 
+19,18 
+19,19 
+19,20 0:aab|b|:ddu
+20,0 
+20,1 
+20,2 0:abc|:du
+20,3 
+20,4 
+20,5 
+20,6 
+20,7 
+20,8 0:abc|:du
+20,9 
+20,10 
+20,11 0:abc|:du
+20,12 
+20,13 
+20,14 
+20,15 
+20,16 
+20,17 
+20,18 
+20,19 
+20,20 
+21,0 0:p|p:dd;7:w|w:dd;13:t|t:dd;16:j|j:dd;21:s|s:dd;30:e|e:dd;38:c|c:dd;42:b|b:dd;49:f|f:dd
+21,1 0:a|a:dd;2:b|b:dd;4:c|c:dd;8:x|x:dd;10:y|y:dd;12:c|c:dd;16:z|z:dd;19:q|q:dd;21:c|c:dd
+21,2 0:a|a:dd
+21,3 0:a|a:dd
+21,4 0:a|a:dd
+21,5 0:b|b:dd
+21,6 0:a|a:dd
+21,7 0:a|a:dd
+21,8 0:a|a:dd
+21,9 0:x|x:dd
+21,10 0:x|x:dd
+21,11 0:a|a:dd;4:a|a:dd;7:b|b:dd
+21,12 
+21,13 0:k|k:dd;2:s|s:dd;4:K|K:dd;6:S|S:dd
+21,14 1:k|k:dd;4:t|t:dd
+21,15 2:x|x:dd;4:x|x:dd
+21,16 0:a|a:dd;2:c|c:dd;4:a|a:dd;6:c|c:dd
+21,17 2:x|x:dd
+21,18 0:5|5:dd;3:1|1:dd;8:1|1:dd;10:2|2:dd
+21,19 0:c|c:dd;4:d|d:dd;8:b|b:dd;13:f|f:dd
+21,20 0:a|a:dd
+22,0 
+22,1 0:a|a|:ddu
+22,2 0:a|a|:ddu
+22,3 0:a|a|:ddu;1:b||b:dud
+22,4 0:a|a|:ddu;3:b||b:dud
+22,5 2:b||b:dud
+22,6 0:a|a|:ddu
+22,7 0:a|a|:ddu;2:b||b:dud
+22,8 0:a|a|:ddu
+22,9 
+22,10 
+22,11 0:a|a|:ddu;5:b||b:dud
+22,12 
+22,13 
+22,14 
+22,15 
+22,16 0:a|a|:ddu
+22,17 
+22,18 
+22,19 
+22,20 0:a|a|:ddu
+23,0 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd;8:|:dd;9:|:dd;10:|:dd;11:|:dd;12:|:dd;13:|:dd;14:|:dd;15:|:dd;16:|:dd;17:|:dd;18:|:dd;19:|:dd;20:|:dd;21:|:dd;22:|:dd;23:|:dd;24:|:dd;25:|:dd;26:|:dd;27:|:dd;28:|:dd;29:|:dd;30:|:dd;31:|:dd;32:|:dd;33:|:dd;34:|:dd;35:|:dd;36:|:dd;37:|:dd;38:|:dd;39:|:dd
+23,1 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd;8:|:dd;9:|:dd;10:|:dd;11:|:dd;12:|:dd;13:|:dd;14:|:dd;15:|:dd;16:|:dd;17:|:dd;18:|:dd;19:|:dd;20:|:dd;21:|:dd;22:|:dd;23:|:dd;24:|:dd
+23,2 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd
+23,3 0:|:dd;1:|:dd;2:|:dd
+23,4 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd
+23,5 0:|:dd;1:|:dd;2:|:dd;3:|:dd
+23,6 0:|:dd;1:|:dd;2:|:dd;3:|:dd
+23,7 0:|:dd;1:|:dd;2:|:dd;3:|:dd
+23,8 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd
+23,9 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd
+23,10 0:|:dd;1:|:dd;2:|:dd;3:|:dd
+23,11 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd;8:|:dd;9:|:dd
+23,12 0:|:dd
+23,13 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd
+23,14 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd
+23,15 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd
+23,16 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd
+23,17 0:|:dd;1:|:dd;2:|:dd;3:|:dd
+23,18 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd;8:|:dd;9:|:dd;10:|:dd;11:|:dd
+23,19 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd;6:|:dd;7:|:dd;8:|:dd;9:|:dd;10:|:dd;11:|:dd;12:|:dd;13:|:dd;14:|:dd;15:|:dd;16:|:dd
+23,20 0:|:dd;1:|:dd;2:|:dd;3:|:dd;4:|:dd;5:|:dd
+24,0 3:a|a|:ddd;32:a|a|:ddd;53:a|a|:ddd
+24,1 0:a|a|:ddd
+24,2 0:a|a|:ddd
+24,3 0:a|a|:ddd
+24,4 0:a|a|:ddd;2:a|a|:ddd
+24,5 1:a|a|:ddd
+24,6 0:a|a|:ddd;1:a|a|:ddd;2:a|a|:ddd
+24,7 0:a|a|:ddd;1:a|a|:ddd
+24,8 0:a|a|:ddd
+24,9 
+24,10 
+24,11 0:a|a|:ddd;4:a|a|:ddd;8:a|a|:ddd
+24,12 
+24,13 
+24,14 
+24,15 
+24,16 0:a|a|:ddd;4:a|a|:ddd
+24,17 
+24,18 
+24,19 1:a|a|:ddd
+24,20 0:a|a|:ddd;1:a|a|:ddd
+25,0 3:a|a|:ddd;32:a|a|:ddd;53:a|a|:ddd
+25,1 0:a|a|:ddd
+25,2 0:a|a|:ddd
+25,3 0:a|a|:ddd
+25,4 0:a|a|:ddd;2:a|a|:ddd
+25,5 1:a|a|:ddd
+25,6 0:aaa|a|:ddd
+25,7 0:aa|a|:ddd
+25,8 0:a|a|:ddd
+25,9 
+25,10 
+25,11 0:a|a|:ddd;4:a|a|:ddd;8:a|a|:ddd
+25,12 
+25,13 
+25,14 
+25,15 
+25,16 0:a|a|:ddd;4:a|a|:ddd
+25,17 
+25,18 
+25,19 1:a|a|:ddd
+25,20 0:aa|a|:ddd
+26,0 42:b||:dud
+26,1 2:b||:dud
+26,2 0:ab|a|:ddu
+26,3 0:ab|a|:ddu
+26,4 0:ab|a|:ddu;2:ab|a|:ddu
+26,5 0:b||:dud;1:ab|a|:ddu
+26,6 
+26,7 1:ab|a|:ddu
+26,8 0:ab|a|:ddu;3:b||:dud
+26,9 
+26,10 
+26,11 0:ab|a|:ddu;4:ab|a|:ddu;7:b||:dud
+26,12 
+26,13 
+26,14 
+26,15 
+26,16 
+26,17 
+26,18 
+26,19 8:b||:dud
+26,20 1:ab|a|:ddu
+27,0 
+27,1 
+27,2 0:ab|a:dd
+27,3 0:ab|a:dd
+27,4 0:ab|a:dd;2:ab|a:dd
+27,5 0:bab|ba:dd
+27,6 
+27,7 0:aab|aa:dd
+27,8 0:ab|a:dd
+27,9 
+27,10 
+27,11 0:ab|a:dd;4:ab|a:dd
+27,12 
+27,13 
+27,14 
+27,15 
+27,16 
+27,17 
+27,18 
+27,19 
+27,20 0:aab|aa:dd
+28,0 0:ple|p|l|e:dddd;3:ase|a|s|e:dddd;6: wr| |w|r:dddd;9:ite|i|t|e:dddd;12: to| |t|o:dddd;15: jo| |j|o:dddd;18:hn.|h|n|.:dddd;21:smi|s|m|i:dddd;24:th_|t|h|_:dddd;27:42@|4|2|@:dddd;30:exa|e|x|a:dddd;33:mpl|m|p|l:dddd;36:e.c|e|.|c:dddd;39:om |o|m| :dddd;42:bef|b|e|f:dddd;45:ore|o|r|e:dddd;48: fr| |f|r:dddd;51:ida|i|d|a:dddd;54:y|y||:dduu
+28,1 0:a@b|a|@|b:dddd;3:.co|.|c|o:dddd;6:m x|m| |x:dddd;9:@y.|@|y|.:dddd;12:com|c|o|m:dddd;15: zz| |z|z:dddd;18:@q.|@|q|.:dddd;21:com|c|o|m:dddd
+28,2 0:abc|a|b|c:dddd;3:d|d||:dduu
+28,3 0:ab|a|b|:dddu
+28,4 0:aba|a|b|a:dddd;3:b|b||:dduu
+28,5 0:bab|b|a|b:dddd
+28,6 0:aaa|a|a|a:dddd
+28,7 0:aab|a|a|b:dddd
+28,8 0:abc|a|b|c:dddd;3:bcd|b|c|d:dddd
+28,9 0:xyx|x|y|x:dddd;3:yxy|y|x|y:dddd;6:z|z||:dduu
+28,10 0:xxy|x|x|y:dddd
+28,11 0:abc|a|b|c:dddd;3: ab| |a|b:dddd;7:ba|b|a|:dddu
+28,12 
+28,13 0:k s|k| |s:dddd;3: K | |K| :dddd;6:S|S||:dduu
+28,14 0:\u212ak |\u212a|k| :dddd;3:\u017ft|\u017f|t|:dddu
+28,15 0:\ud83d\ude00x|\ud83d|\ude00|x:dddd;3:\ud83dx|\ud83d|x|:dddu
+28,16 0:a|a||:dduu;2:c a|c| |a:dddd;6:c|c||:dduu
+28,17 0:\u00e9\u00c9x|\u00e9|\u00c9|x:dddd
+28,18 0:55-|5|5|-:dddd;3:123|1|2|3:dddd;6:4 1|4| |1:dddd;9:-2|-|2|:dddu
+28,19 0:cat|c|a|t:dddd;3: do| |d|o:dddd;6:g|g||:dduu;8:bir|b|i|r:dddd;11:d f|d| |f:dddd;14:ox|o|x|:dddu
+28,20 0:aab|a|a|b:dddd;3:xx|x|x|:dddu
+29,0 
+29,1 16:z|:du;17:z|:du
+29,2 
+29,3 
+29,4 
+29,5 
+29,6 
+29,7 
+29,8 
+29,9 0:xyxyxyz|x:dd
+29,10 
+29,11 
+29,12 
+29,13 
+29,14 
+29,15 
+29,16 
+29,17 
+29,18 
+29,19 
+29,20 
+30,0 31:x|:du
+30,1 8:x|:du
+30,2 
+30,3 
+30,4 
+30,5 
+30,6 
+30,7 
+30,8 
+30,9 0:xyxyxy|y:dd
+30,10 0:xxy|y:dd
+30,11 
+30,12 
+30,13 
+30,14 
+30,15 2:x|:du;4:x|:du
+30,16 
+30,17 2:x|:du
+30,18 
+30,19 15:x|:du
+30,20 3:xx|:du
+31,0 
+31,1 
+31,2 0:abc|abc|bc|c:dddd
+31,3 
+31,4 
+31,5 
+31,6 
+31,7 
+31,8 0:abc|abc|bc|c:dddd
+31,9 
+31,10 
+31,11 0:abc|abc|bc|c:dddd
+31,12 
+31,13 
+31,14 
+31,15 
+31,16 
+31,17 
+31,18 
+31,19 
+31,20 
+32,0 
+32,1 
+32,2 
+32,3 
+32,4 
+32,5 
+32,6 
+32,7 
+32,8 
+32,9 
+32,10 
+32,11 
+32,12 
+32,13 
+32,14 
+32,15 
+32,16 
+32,17 
+32,18 0:55-1234|55|1234:ddd;8:1-2|1|2:ddd
+32,19 
+32,20 
+33,0 null
+33,1 null
+33,2 null
+33,3 null
+33,4 null
+33,5 null
+33,6 null
+33,7 null
+33,8 null
+33,9 null
+33,10 null
+33,11 0:abc ab|abc|ab:ddd
+33,12 null
+33,13 null
+33,14 null
+33,15 null
+33,16 2:c a|c|a:ddd
+33,17 null
+33,18 null
+33,19 0:cat dog|cat|dog:ddd
+33,20 null
+34,0 0:please write|please|write:ddd
+34,1 
+34,2 
+34,3 
+34,4 
+34,5 
+34,6 
+34,7 
+34,8 
+34,9 
+34,10 
+34,11 0:abc ab|abc|ab:ddd
+34,12 
+34,13 0:k s|k|s:ddd
+34,14 
+34,15 
+34,16 0:a\u000ac|a|c:ddd
+34,17 
+34,18 
+34,19 0:cat dog|cat|dog:ddd
+34,20 
+35,0 
+35,1 
+35,2 
+35,3 
+35,4 
+35,5 
+35,6 
+35,7 
+35,8 
+35,9 
+35,10 
+35,11 
+35,12 
+35,13 
+35,14 
+35,15 
+35,16 
+35,17 
+35,18 
+35,19 
+35,20 
+36,0 null
+36,1 null
+36,2 null
+36,3 null
+36,4 null
+36,5 null
+36,6 null
+36,7 null
+36,8 null
+36,9 null
+36,10 null
+36,11 null
+36,12 null
+36,13 0:k|k:dd
+36,14 0:\u212a|\u212a:dd
+36,15 null
+36,16 null
+36,17 null
+36,18 null
+36,19 null
+36,20 null
+37,0 
+37,1 
+37,2 
+37,3 
+37,4 
+37,5 
+37,6 
+37,7 
+37,8 
+37,9 
+37,10 
+37,11 
+37,12 
+37,13 
+37,14 3:\u017ft|\u017f|t:ddd
+37,15 
+37,16 
+37,17 
+37,18 
+37,19 
+37,20 
+38,0 30:ex|e|x:ddd
+38,1 7: x| |x:ddd
+38,2 
+38,3 
+38,4 
+38,5 
+38,6 
+38,7 
+38,8 
+38,9 1:yx|y|x:ddd;3:yx|y|x:ddd
+38,10 0:xx|x|x:ddd
+38,11 
+38,12 
+38,13 
+38,14 
+38,15 0:\ud83d\ude00x|\ud83d\ude00|x:ddd;3:\ud83dx|\ud83d|x:ddd
+38,16 
+38,17 1:\u00c9x|\u00c9|x:ddd
+38,18 
+38,19 14:ox|o|x:ddd
+38,20 2:bx|b|x:ddd
+39,0 30:ex|e|x:ddd
+39,1 7: x| |x:ddd
+39,2 
+39,3 
+39,4 
+39,5 
+39,6 
+39,7 
+39,8 
+39,9 1:yx|y|x:ddd;3:yx|y|x:ddd
+39,10 0:xx|x|x:ddd
+39,11 
+39,12 
+39,13 
+39,14 
+39,15 1:\ude00x|\ude00|x:ddd;3:\ud83dx|\ud83d|x:ddd
+39,16 
+39,17 1:\u00c9x|\u00c9|x:ddd
+39,18 
+39,19 14:ox|o|x:ddd
+39,20 2:bx|b|x:ddd
+40,0 
+40,1 
+40,2 
+40,3 
+40,4 
+40,5 
+40,6 
+40,7 
+40,8 
+40,9 
+40,10 
+40,11 
+40,12 
+40,13 
+40,14 
+40,15 0:\ud83d\ude00|\ud83d|\ude00:ddd;3:\ud83dx|\ud83d|x:ddd
+40,16 
+40,17 
+40,18 
+40,19 
+40,20 
+41,0 6: w| |w:ddd;12: t| |t:ddd;15: j| |j:ddd;20:.s|.|s:ddd;29:@e|@|e:ddd;37:.c|.|c:ddd;41: b| |b:ddd;48: f| |f:ddd
+41,1 1:@b|@|b:ddd;3:.c|.|c:ddd;7: x| |x:ddd;9:@y|@|y:ddd;11:.c|.|c:ddd;15: z| |z:ddd;18:@q|@|q:ddd;20:.c|.|c:ddd
+41,2 
+41,3 
+41,4 
+41,5 
+41,6 
+41,7 
+41,8 
+41,9 
+41,10 
+41,11 3: a| |a:ddd;6:\u000ab|\u000a|b:ddd
+41,12 
+41,13 1: s| |s:ddd;3: K| |K:ddd;5: S| |S:ddd
+41,14 0:\u212ak|\u212a|k:ddd;3:\u017ft|\u017f|t:ddd
+41,15 1:\ude00x|\ude00|x:ddd;3:\ud83dx|\ud83d|x:ddd
+41,16 1:\u000ac|\u000a|c:ddd;3: a| |a:ddd;5:\u2028c|\u2028|c:ddd
+41,17 1:\u00c9x|\u00c9|x:ddd
+41,18 2:-1|-|1:ddd;7: 1| |1:ddd;9:-2|-|2:ddd
+41,19 3: d| |d:ddd;7:\u000ab|\u000a|b:ddd;12: f| |f:ddd
+41,20 
+42,0 1:l|l:dd;2:e|e:dd;3:a|a:dd;4:s|s:dd;5:e|e:dd;8:r|r:dd;9:i|i:dd;10:t|t:dd;11:e|e:dd;14:o|o:dd;17:o|o:dd;18:h|h:dd;19:n|n:dd;22:m|m:dd;23:i|i:dd;24:t|t:dd;25:h|h:dd;26:_|_:dd;27:4|4:dd;28:2|2:dd;31:x|x:dd;32:a|a:dd;33:m|m:dd;34:p|p:dd;35:l|l:dd;36:e|e:dd;39:o|o:dd;40:m|m:dd;43:e|e:dd;44:f|f:dd;45:o|o:dd;46:r|r:dd;47:e|e:dd;50:r|r:dd;51:i|i:dd;52:d|d:dd;53:a|a:dd;54:y|y:dd
+42,1 5:o|o:dd;6:m|m:dd;13:o|o:dd;14:m|m:dd;17:z|z:dd;22:o|o:dd;23:m|m:dd
+42,2 1:b|b:dd;2:c|c:dd;3:d|d:dd
+42,3 1:b|b:dd
+42,4 1:b|b:dd;2:a|a:dd;3:b|b:dd
+42,5 1:a|a:dd;2:b|b:dd
+42,6 1:a|a:dd;2:a|a:dd
+42,7 1:a|a:dd;2:b|b:dd
+42,8 1:b|b:dd;2:c|c:dd;3:b|b:dd;4:c|c:dd;5:d|d:dd
+42,9 1:y|y:dd;2:x|x:dd;3:y|y:dd;4:x|x:dd;5:y|y:dd;6:z|z:dd
+42,10 1:x|x:dd;2:y|y:dd
+42,11 1:b|b:dd;2:c|c:dd;5:b|b:dd;8:a|a:dd
+42,12 
+42,13 
+42,14 0:\u212a|\u212a:dd;3:\u017f|\u017f:dd
+42,15 0:\ud83d|\ud83d:dd;1:\ude00|\ude00:dd
+42,16 
+42,17 0:\u00e9|\u00e9:dd;1:\u00c9|\u00c9:dd
+42,18 1:5|5:dd;4:2|2:dd;5:3|3:dd;6:4|4:dd
+42,19 1:a|a:dd;2:t|t:dd;5:o|o:dd;6:g|g:dd;9:i|i:dd;10:r|r:dd;11:d|d:dd;14:o|o:dd;15:x|x:dd
+42,20 1:a|a:dd;2:b|b:dd;3:x|x:dd;4:x|x:dd
+43,0 
+43,1 
+43,2 0:abc|abc:dd
+43,3 
+43,4 
+43,5 
+43,6 
+43,7 
+43,8 0:abc|abc:dd
+43,9 
+43,10 
+43,11 0:abc|abc:dd
+43,12 
+43,13 
+43,14 
+43,15 
+43,16 0:a\u000ac|a\u000ac:dd;4:a\u2028c|a\u2028c:dd
+43,17 
+43,18 
+43,19 
+43,20 
+44,0 
+44,1 
+44,2 0:abc|abc:dd
+44,3 
+44,4 
+44,5 
+44,6 
+44,7 
+44,8 0:abc|abc:dd
+44,9 
+44,10 
+44,11 0:abc|abc:dd
+44,12 
+44,13 
+44,14 
+44,15 
+44,16 
+44,17 
+44,18 
+44,19 
+44,20 
+45,0 
+45,1 
+45,2 
+45,3 
+45,4 
+45,5 
+45,6 
+45,7 
+45,8 
+45,9 
+45,10 
+45,11 
+45,12 
+45,13 
+45,14 
+45,15 
+45,16 
+45,17 0:\u00e9\u00c9x|\u00e9\u00c9|x:ddd
+45,18 
+45,19 
+45,20 
+46,0 
+46,1 
+46,2 
+46,3 
+46,4 
+46,5 
+46,6 0:aa|a:dd
+46,7 0:aa|a:dd
+46,8 
+46,9 
+46,10 
+46,11 
+46,12 
+46,13 
+46,14 
+46,15 
+46,16 
+46,17 
+46,18 
+46,19 
+46,20 0:aa|a:dd
+47,0 
+47,1 16:zz|z|:ddu
+47,2 
+47,3 
+47,4 
+47,5 
+47,6 0:aa|a|:ddu
+47,7 0:aa|a|:ddu
+47,8 
+47,9 
+47,10 0:xx|x|:ddu
+47,11 
+47,12 
+47,13 
+47,14 
+47,15 
+47,16 
+47,17 
+47,18 0:55|5|:ddu
+47,19 
+47,20 0:aa|a|:ddu;3:xx|x|:ddu
+48,0 3:a|a|:ddu;32:a|a|:ddu;53:a|a|:ddu
+48,1 0:a|a|:ddu
+48,2 0:ab|a|b:ddd
+48,3 0:ab|a|b:ddd
+48,4 0:ab|a|b:ddd;2:ab|a|b:ddd
+48,5 1:ab|a|b:ddd
+48,6 0:a|a|:ddu;1:a|a|:ddu;2:a|a|:ddu
+48,7 0:a|a|:ddu;1:ab|a|b:ddd
+48,8 0:ab|a|b:ddd
+48,9 
+48,10 
+48,11 0:ab|a|b:ddd;4:ab|a|b:ddd;8:a|a|:ddu
+48,12 
+48,13 
+48,14 
+48,15 
+48,16 0:a|a|:ddu;4:a|a|:ddu
+48,17 
+48,18 
+48,19 1:a|a|:ddu
+48,20 0:a|a|:ddu;1:ab|a|b:ddd
+49,0 
+49,1 
+49,2 1:b|a|b:ddd
+49,3 1:b|a|b:ddd
+49,4 1:b|a|b:ddd;3:b|a|b:ddd
+49,5 2:b|a|b:ddd
+49,6 
+49,7 2:b|a|b:ddd
+49,8 1:b|a|b:ddd
+49,9 
+49,10 
+49,11 1:b|a|b:ddd;5:b|a|b:ddd
+49,12 
+49,13 
+49,14 
+49,15 
+49,16 
+49,17 
+49,18 
+49,19 
+49,20 2:b|a|b:ddd
+50,0 42:b|:du
+50,1 2:b|:du
+50,2 0:ab|a:dd
+50,3 0:ab|a:dd
+50,4 0:ab|a:dd;2:ab|a:dd
+50,5 0:b|:du;1:ab|a:dd
+50,6 
+50,7 0:aab|aa:dd
+50,8 0:ab|a:dd;3:b|:du
+50,9 
+50,10 
+50,11 0:ab|a:dd;4:ab|a:dd;7:b|:du
+50,12 
+50,13 
+50,14 
+50,15 
+50,16 
+50,17 
+50,18 
+50,19 8:b|:du
+50,20 0:aab|aa:dd
+51,0 42:b|:dd
+51,1 2:b|:dd
+51,2 0:ab|a:dd
+51,3 0:ab|a:dd
+51,4 0:ab|a:dd;2:ab|a:dd
+51,5 0:b|:dd;1:ab|a:dd
+51,6 
+51,7 0:aab|a:dd
+51,8 0:ab|a:dd;3:b|:dd
+51,9 
+51,10 
+51,11 0:ab|a:dd;4:ab|a:dd;7:b|:dd
+51,12 
+51,13 
+51,14 
+51,15 
+51,16 
+51,17 
+51,18 
+51,19 8:b|:dd
+51,20 0:aab|a:dd
+52,0 42:b|b:dd
+52,1 2:b|b:dd
+52,2 0:ab|b:dd
+52,3 0:ab|b:dd
+52,4 0:ab|b:dd;2:ab|b:dd
+52,5 0:b|b:dd;1:ab|b:dd
+52,6 
+52,7 0:aab|b:dd
+52,8 0:ab|b:dd;3:b|b:dd
+52,9 
+52,10 
+52,11 0:ab|b:dd;4:ab|b:dd;7:b|b:dd
+52,12 
+52,13 
+52,14 
+52,15 
+52,16 
+52,17 
+52,18 
+52,19 8:b|b:dd
+52,20 0:aab|b:dd
+53,0 3:a|a|:ddu;32:a|a|:ddu;53:a|a|:ddu
+53,1 0:a|a|:ddu
+53,2 0:ab|a|b:ddd
+53,3 0:ab|a|b:ddd
+53,4 0:ab|a|b:ddd;2:ab|a|b:ddd
+53,5 1:ab|a|b:ddd
+53,6 0:a|a|:ddu;1:a|a|:ddu;2:a|a|:ddu
+53,7 0:a|a|:ddu;1:ab|a|b:ddd
+53,8 0:ab|a|b:ddd
+53,9 
+53,10 
+53,11 0:ab|a|b:ddd;4:ab|a|b:ddd;8:a|a|:ddu
+53,12 
+53,13 
+53,14 
+53,15 
+53,16 0:a|a|:ddu;4:a|a|:ddu
+53,17 
+53,18 
+53,19 1:a|a|:ddu
+53,20 0:a|a|:ddu;1:ab|a|b:ddd
+21:smith_42@example.com|smith_42|example:ddd/3:a|a:dd/null 0:a@b.com|a|b:ddd/0:a|a:dd/0:a|a|:ddd null/0:ab|:du/0:a|a|:ddd null/0:ab|:du/0:a|a|:ddd null/0:abab|:du/0:a|a|:ddd null/0:bab|:du/null null/0:aaa|a:dd/0:aaa|a|aa:ddd null/0:aab|:du/0:aa|a|a:ddd null/0:ab|:du/0:a|a|:ddd null/null/null null/null/null null/0:ab|:du/0:a|a|:ddd null/null/null null/null/null null/null/null null/null/null null/0:a|a:dd/0:a|a|:ddd null/null/null null/null/null null/1:a|a:dd/null null/0:aab|:du/0:aa|a|a:ddd

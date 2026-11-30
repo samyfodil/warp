@@ -1,0 +1,120 @@
+package tier2
+
+import (
+	"math"
+
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// KindSet is the set of value kinds a site's operand held, as the baseline tier records it.
+type KindSet uint8
+
+const (
+	SeenInt32   KindSet = 1 << iota // a Number holding an int32 (not -0)
+	SeenDouble                      // any other Number
+	SeenString                      // a string
+	SeenBool                        // a boolean
+	SeenNullish                     // undefined or null
+	SeenObject                      // an object or a function
+	SeenOther                       // anything else (symbol, bigint, the internal kinds)
+)
+
+// Int32Only reports whether every operand seen was an int32.
+func (k KindSet) Int32Only() bool { return k == SeenInt32 }
+
+// NumberOnly reports whether every operand seen was a Number.
+func (k KindSet) NumberOnly() bool { return k != 0 && k&^(SeenInt32|SeenDouble) == 0 }
+
+// KindOf is the KindSet bit of v.
+func KindOf(v value.Value) KindSet {
+	switch v.Kind {
+	case value.KindNumber:
+		f := math.Float64frombits(v.Payload)
+		if i := int32(f); float64(i) == f && (i != 0 || !math.Signbit(f)) {
+			return SeenInt32
+		}
+		return SeenDouble
+	case value.KindSmi:
+		return SeenInt32
+	case value.KindString:
+		return SeenString
+	case value.KindBool:
+		return SeenBool
+	case value.KindUndefined, value.KindNull:
+		return SeenNullish
+	case value.KindObject, value.KindFunction:
+		return SeenObject
+	}
+	return SeenOther
+}
+
+// Feedback is what the baseline tier observed at a function's sites, by instruction index.
+type Feedback interface {
+	// Operands is the kinds instruction ip of fn's register operands held: B and C for a binary
+	// op, a compare or a fused compare-and-jump, B for a unary op (and A's for an increment). Zero
+	// means the site never ran. A site whose int32 arithmetic overflowed (its int32 op deopted)
+	// should report SeenDouble, or its rebuild deopts again.
+	Operands(fn *Fn, ip int) (b, c KindSet)
+	// Callee is the one JS function (by its code: any closure of it) call instruction ip of fn
+	// called, when it called only one.
+	Callee(fn *Fn, ip int) (callee *Fn, ok bool)
+}
+
+// PropFeedback is Feedback that also has what property reads found: a Feedback the builder reads
+// it from when it is one.
+type PropFeedback interface {
+	// Prop is the direct entries plain receivers of property read ip of fn held its name at, the
+	// last one own and the one before own2 (-1 for none). ok is false when the site has no such
+	// feedback: it never read a plain receiver's own property.
+	Prop(fn *Fn, ip int) (own, own2 int, ok bool)
+}
+
+// SiteFeedback is Feedback from per-site records, as a backend gathers them from the runtime's
+// snapshot: operand kinds and single callees by function and instruction. A callee is named by
+// its flat function id and resolved in the artifact of the function that calls it.
+type SiteFeedback struct {
+	ops     map[siteKey][2]KindSet
+	callees map[siteKey]*Fn
+	props   map[siteKey][2]int
+}
+
+// NewSiteFeedback is an empty SiteFeedback.
+func NewSiteFeedback() *SiteFeedback {
+	return &SiteFeedback{ops: map[siteKey][2]KindSet{}, callees: map[siteKey]*Fn{}, props: map[siteKey][2]int{}}
+}
+
+// SetProp records the direct entries property read ip of fn found its name at (PropFeedback.Prop).
+func (s *SiteFeedback) SetProp(fn *Fn, ip int, own, own2 int) {
+	s.props[siteKey{fn.Proto, ip}] = [2]int{own, own2}
+}
+
+func (s *SiteFeedback) Prop(fn *Fn, ip int) (int, int, bool) {
+	p, ok := s.props[siteKey{fn.Proto, ip}]
+	return p[0], p[1], ok
+}
+
+// SetOperands records instruction ip of fn's operand kinds.
+func (s *SiteFeedback) SetOperands(fn *Fn, ip int, b, c KindSet) {
+	s.ops[siteKey{fn.Proto, ip}] = [2]KindSet{b, c}
+}
+
+// SetCallee records that call instruction ip of fn called only the JS function with flat id
+// callee. fnBase is the flat id of fn's module's function 0 (Tier2Request.Self - Fi); a callee of
+// another module is not recorded.
+func (s *SiteFeedback) SetCallee(fn *Fn, ip int, fnBase, callee uint32) {
+	idx := int(callee) - int(fnBase)
+	if idx < 0 || idx >= len(fn.Art.Funcs) {
+		return
+	}
+	s.callees[siteKey{fn.Proto, ip}] = &Fn{Art: fn.Art, Idx: idx, Ref: callee, Proto: &fn.Art.Funcs[idx]}
+}
+
+func (s *SiteFeedback) Operands(fn *Fn, ip int) (KindSet, KindSet) {
+	k := s.ops[siteKey{fn.Proto, ip}]
+	return k[0], k[1]
+}
+
+func (s *SiteFeedback) Callee(fn *Fn, ip int) (*Fn, bool) {
+	c, ok := s.callees[siteKey{fn.Proto, ip}]
+	return c, ok
+}

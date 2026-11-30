@@ -1,0 +1,28 @@
+dict 0 TypeError dict.__getitem__() takes exactly one argument (0 given)
+dict 2 TypeError dict.__getitem__() takes exactly one argument (2 given)
+D 0 TypeError dict.__getitem__() takes exactly one argument (0 given)
+D 2 TypeError dict.__getitem__() takes exactly one argument (2 given)
+OrderedDict 0 TypeError dict.__getitem__() takes exactly one argument (0 given)
+OrderedDict 2 TypeError dict.__getitem__() takes exactly one argument (2 given)
+list 0 TypeError list.__getitem__() takes exactly one argument (0 given)
+list 2 TypeError list.__getitem__() takes exactly one argument (2 given)
+L 0 TypeError list.__getitem__() takes exactly one argument (0 given)
+L 2 TypeError list.__getitem__() takes exactly one argument (2 given)
+tuple 0 TypeError expected 1 argument, got 0
+tuple 2 TypeError expected 1 argument, got 2
+T 0 TypeError expected 1 argument, got 0
+T 2 TypeError expected 1 argument, got 2
+str 0 TypeError expected 1 argument, got 0
+str 2 TypeError expected 1 argument, got 2
+S 0 TypeError expected 1 argument, got 0
+S 2 TypeError expected 1 argument, got 2
+B 0 TypeError expected 1 argument, got 0
+B 2 TypeError expected 1 argument, got 2
+BA 0 TypeError expected 1 argument, got 0
+BA 2 TypeError expected 1 argument, got 2
+__delattr__ TypeError expected 1 argument, got 0
+__getattribute__ TypeError expected 1 argument, got 0
+__setattr__ TypeError  expected 2 arguments, got 1
+__getattribute__ TypeError expected 1 argument, got 2
+1 1
+45

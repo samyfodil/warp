@@ -1,0 +1,6 @@
+['enter 1', 'enter 2', ('body', 1, 2), 'exit 2', 'exit 1', 'enter 3', 'enter 4', 'exit 4', 'exit 3', 'enter 5', 5, 'exit 5', 'enter 6', 6, 'exit 6', 'enter 9', 9, 'exit 9', 'enter 10', 'enter 11', 'exit 11', 'exit 10', 'tuple-cm']
+ok with (): pass
+ok with (a, b) as c: pass
+ok with (a as b, c as d) : pass
+ok with (a,) as b: pass
+45

@@ -1,0 +1,1180 @@
+package crypto
+
+import (
+	"encoding/hex"
+	stderrors "errors"
+	"io"
+	"math"
+	"regexp"
+	"strings"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+)
+
+// The crypto API: node's lib/crypto.js and lib/internal/crypto/*.js (hash, random, pbkdf2, scrypt,
+// hkdf, cipher, keys, keygen, sig), argument validation, defaults and errors, over the binding's
+// operations (module.go), each one cryptographic operation.
+
+type api struct {
+	r   *js.Runtime
+	b   *binding
+	fns map[string]js.Func
+
+	bufferCtor                       js.Value
+	kHandle, kState, kFinalized      js.Value
+	kKeyType                         js.Value
+	hash, hmac, cipheriv, decipheriv js.Value
+	sign, verify                     js.Value
+	keyObject, secretKey             js.Value
+	publicKey, privateKey            js.Value
+	asymmetricKey, domException      js.Value
+	webcrypto                        js.Value
+
+	randomCache       []byte
+	randomCacheOffset int
+	asyncFilling      bool
+	pendingInts       []pendingInt
+	uuidData          []byte
+	uuidBatch         int
+}
+
+type pendingInt struct {
+	min, max float64
+	callback js.Value
+}
+
+func (a *api) val(x any) js.Value {
+	v, err := a.r.ToValue(x)
+	if err != nil {
+		return js.Value{}
+	}
+	return v
+}
+
+func (a *api) null() js.Value { return a.val(nil) }
+
+// call is binding function name on args.
+func (a *api) call(name string, args ...js.Value) (js.Value, error) {
+	for i, v := range args {
+		if v.IsFunction() {
+			args[i] = v.Keep() // a callback the binding calls later
+		}
+	}
+	return a.fns[name](js.FunctionCall{Arguments: args})
+}
+
+func callFn(fn js.Value, this js.Value, args ...js.Value) error {
+	_, err := fn.Call(this, args...)
+	return err
+}
+
+func (a *api) global(name string) (js.Value, error) {
+	g, err := a.r.GlobalObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return g.Get(name)
+}
+
+// coded throws node's error ctor with code and message.
+func (a *api) coded(ctor, code, msg string) error { return errors.Coded(a.r, ctor, code, msg) }
+
+func (a *api) plainError(msg string) error {
+	e, err := a.r.NewError("Error", msg)
+	return errors.Throw(e, err)
+}
+
+func (a *api) invalidDigest(d js.Value, prefix string) error {
+	return a.coded("TypeError", "ERR_CRYPTO_INVALID_DIGEST", "Invalid "+prefix+"digest: "+d.String())
+}
+
+func (a *api) invalidState(op string) error {
+	msg := "Invalid state"
+	if op != "" {
+		msg = "Invalid state for operation " + op
+	}
+	return a.coded("Error", "ERR_CRYPTO_INVALID_STATE", msg)
+}
+
+func (a *api) unsupported(what string) error {
+	return a.coded("Error", "ERR_CRYPTO_UNSUPPORTED_OPERATION", "Unsupported crypto operation: "+what)
+}
+
+func (a *api) invalidKeyObjectType(t js.Value, want string) error {
+	return a.coded("TypeError", "ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE", "Invalid key object type "+t.String()+", expected "+want+".")
+}
+
+func (a *api) incompatibleKeyOptions(x, y string) error {
+	return a.coded("Error", "ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS", "The selected key encoding "+x+" "+y+".")
+}
+
+func (a *api) scryptParams(why string) error {
+	msg := "Invalid scrypt params"
+	if why != "" {
+		msg += ": " + why
+	}
+	return a.coded("RangeError", "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", msg)
+}
+
+const scryptMemoryLimit = "error:030000AC:digital envelope routines::memory limit exceeded"
+
+var opensslMessage = regexp.MustCompile(`^error:[0-9A-F]+:([^:]*)::(.*)$`)
+
+var libraryCodes = map[string]string{
+	"digital envelope routines": "EVP_", "rsa routines": "RSA_", "asn1 encoding routines": "ASN1_",
+	"elliptic curve routines": "EC_", "PEM routines": "PEM_",
+}
+
+// opensslError is an OpenSSL error ("error:1C800064:Provider routines::bad decrypt") as node makes
+// one: the library and the reason, and ERR_OSSL_<LIBRARY>_<REASON> as its code.
+func (a *api) opensslError(message string) (js.Value, error) {
+	e, err := a.r.NewError("Error", message)
+	if err != nil {
+		return js.Value{}, err
+	}
+	m := opensslMessage.FindStringSubmatch(message)
+	if m == nil {
+		return e, nil
+	}
+	library, reason := m[1], m[2]
+	if (library == "DECODER routines" || library == "Provider routines") && reason != "invalid digest" {
+		stack, err := a.r.NewArray(a.val(message))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := e.Set("opensslErrorStack", stack); err != nil {
+			return js.Value{}, err
+		}
+	}
+	code := "ERR_OSSL_" + libraryCodes[library] + strings.ReplaceAll(strings.ToUpper(reason), " ", "_")
+	for _, kv := range [][2]string{{"library", library}, {"reason", reason}, {"code", code}} {
+		if err := e.Set(kv[0], kv[1]); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return e, nil
+}
+
+func (a *api) throwOpenSSL(message string) error {
+	e, err := a.opensslError(message)
+	return errors.Throw(e, err)
+}
+
+// ── shared helpers (lib/internal/crypto/util.js, validators) ────────────────────────────────────
+
+func (a *api) isAnyArrayBuffer(v js.Value) (bool, error) {
+	if !v.IsObject() || v.IsArrayBufferView() {
+		return false, nil
+	}
+	for _, name := range []string{"ArrayBuffer", "SharedArrayBuffer"} {
+		ctor, err := a.global(name)
+		if err != nil {
+			return false, err
+		}
+		if !ctor.IsFunction() {
+			continue
+		}
+		if ok, err := a.r.InstanceOf(v, ctor); err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
+}
+
+func (a *api) validateEncoding(data, encoding js.Value) error {
+	if encoding.IsUndefined() {
+		return nil
+	}
+	s, err := encoding.ToString()
+	if err != nil {
+		return err
+	}
+	if strings.ToLower(s) == "hex" {
+		n, err := data.Length()
+		if err != nil {
+			return err
+		}
+		if n%2 != 0 {
+			return errors.ArgValue(a.r, "encoding", encoding, "is invalid for data of length "+a.val(n).String())
+		}
+	}
+	return nil
+}
+
+// bufferFrom is Buffer.from(args...).
+func (a *api) bufferFrom(args ...js.Value) (js.Value, error) {
+	from, err := a.bufferCtor.Get("from")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return from.Call(a.bufferCtor, args...)
+}
+
+func (a *api) toBuf(v, encoding js.Value) (js.Value, error) {
+	if !v.IsString() {
+		return v, nil
+	}
+	if encoding.IsString() && encoding.String() == "buffer" {
+		encoding = a.val("utf8")
+	}
+	return a.bufferFrom(v, encoding)
+}
+
+var bufferSourceTypes = []string{"string", "ArrayBuffer", "Buffer", "TypedArray", "DataView"}
+
+func (a *api) arrayBufferOrView(buf js.Value, name string, encoding js.Value) (js.Value, error) {
+	if ok, err := a.isAnyArrayBuffer(buf); err != nil || ok {
+		return buf, err
+	}
+	if buf.IsString() {
+		return a.toBuf(buf, encoding)
+	}
+	if !buf.IsArrayBufferView() {
+		return js.Value{}, errors.ArgType(a.r, name, bufferSourceTypes, buf)
+	}
+	return buf, nil
+}
+
+func (a *api) stringOption(options js.Value, key string) (js.Value, error) {
+	if !options.ToBoolean() {
+		return js.Value{}, nil
+	}
+	v, err := options.Get(key)
+	if err != nil || v.IsNullish() {
+		return v, err
+	}
+	return v, errors.ValidateString(a.r, v, "options."+key)
+}
+
+func (a *api) validateOneOf(v js.Value, name string, oneOf ...js.Value) error {
+	for _, o := range oneOf {
+		if v.StrictEquals(o) || (v.IsUndefined() && o.IsUndefined()) {
+			return nil
+		}
+	}
+	parts := make([]string, len(oneOf))
+	for i, o := range oneOf {
+		if o.IsString() {
+			parts[i] = "'" + o.String() + "'"
+		} else {
+			parts[i] = o.String()
+		}
+	}
+	return errors.ArgValue(a.r, name, v, "must be one of: "+strings.Join(parts, ", "))
+}
+
+func (a *api) isEncoding(enc js.Value) (bool, error) {
+	f, err := a.bufferCtor.Get("isEncoding")
+	if err != nil {
+		return false, err
+	}
+	v, err := f.Call(a.bufferCtor, enc)
+	return v.ToBoolean(), err
+}
+
+// toStringIn is buf.toString(encoding).
+func (a *api) toStringIn(buf, encoding js.Value) (js.Value, error) {
+	f, err := buf.Get("toString")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return f.Call(buf, encoding)
+}
+
+// encode is a digest's or a cipher's output in outputEncoding: a string for an encoding Buffer
+// knows, the Buffer itself otherwise (node's C++ falls back to BUFFER).
+func (a *api) encode(buf, outputEncoding js.Value) (js.Value, error) {
+	if !outputEncoding.ToBoolean() || (outputEncoding.IsString() && outputEncoding.String() == "buffer") {
+		return buf, nil
+	}
+	ok, err := a.isEncoding(outputEncoding)
+	if err != nil || !ok {
+		return buf, err
+	}
+	return a.toStringIn(buf, outputEncoding)
+}
+
+// templateString is `${v}`.
+func (a *api) templateString(v js.Value) (js.Value, error) {
+	if !v.ToBoolean() {
+		return v, nil
+	}
+	s, err := v.ToString()
+	return a.val(s), err
+}
+
+// ── classes ─────────────────────────────────────────────────────────────────────────────────────
+
+// fnClass is a function-style constructor (node's Hash, Hmac, Cipheriv... are plain functions):
+// called without new it constructs, as `if (!new.target) return new C(...)` does.
+func (a *api) fnClass(name string, length int, init func(this js.Value, args []js.Value) error) (js.Value, js.Value, error) {
+	var ctor js.Value
+	c, err := a.r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
+		if call.NewTarget.IsUndefined() {
+			return a.r.New(ctor, call.Arguments...)
+		}
+		return js.Value{}, init(call.This, call.Arguments)
+	})
+	if err != nil {
+		return js.Value{}, js.Value{}, err
+	}
+	ctor = c.Keep()
+	if err := ctor.DefineDataProperty("length", a.val(length), false, false, true); err != nil {
+		return js.Value{}, js.Value{}, err
+	}
+	proto, err := ctor.Get("prototype")
+	return ctor, proto, err
+}
+
+// method defines a writable, enumerable method, as an assignment to a prototype does.
+func (a *api) method(proto js.Value, name string, length int, fn js.Func) error {
+	f, err := a.r.NewScopedMethod(name, length, fn)
+	if err != nil {
+		return err
+	}
+	return proto.Set(name, f)
+}
+
+func arg(args []js.Value, i int) js.Value {
+	if i < len(args) {
+		return args[i]
+	}
+	return js.Value{}
+}
+
+// state is this[kState], the { [kFinalized] } record of a Hash or an Hmac.
+func (a *api) finalized(this js.Value) (bool, js.Value, error) {
+	st, err := this.GetKey(a.kState)
+	if err != nil {
+		return false, js.Value{}, err
+	}
+	if !st.IsObject() {
+		return false, js.Value{}, a.r.ThrowTypeError("Cannot read properties of undefined (reading 'Symbol(kFinalized)')")
+	}
+	f, err := st.GetKey(a.kFinalized)
+	return f.ToBoolean(), st, err
+}
+
+func (a *api) newState() (js.Value, error) {
+	st, err := a.r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return st, st.SetKey(a.kFinalized, a.val(false))
+}
+
+// ── Hash, Hmac, hash() (lib/internal/crypto/hash.js) ────────────────────────────────────────────
+
+func (a *api) hashState(this js.Value) (*hashState, error) {
+	h, err := this.GetKey(a.kHandle)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := a.r.HostData(h)
+	s, ok2 := d.(*hashState)
+	if !ok || !ok2 {
+		return nil, a.r.ThrowTypeError("Invalid handle")
+	}
+	return s, nil
+}
+
+func (a *api) initHash(this js.Value, args []js.Value) error {
+	algorithm, options := arg(args, 0), arg(args, 1)
+	isCopy := false
+	var copyOf js.Value
+	if algorithm.IsObject() {
+		h, err := algorithm.GetKey(a.kHandle)
+		if err != nil {
+			return err
+		}
+		isCopy, copyOf = !h.IsUndefined(), h
+	}
+	if !isCopy {
+		if err := errors.ValidateString(a.r, algorithm, "algorithm"); err != nil {
+			return err
+		}
+	}
+	xofLen := js.Value{}
+	if options.IsObject() {
+		var err error
+		if xofLen, err = options.Get("outputLength"); err != nil {
+			return err
+		}
+	}
+	if !xofLen.IsUndefined() {
+		if err := errors.ValidateUint32(a.r, xofLen, "options.outputLength", false); err != nil {
+			return err
+		}
+	}
+	var handle js.Value
+	var err error
+	if isCopy {
+		handle, err = a.call("hashCopy", copyOf, xofLen)
+	} else {
+		handle, err = a.call("hashNew", algorithm, xofLen)
+		if err == nil && handle.IsUndefined() {
+			return a.plainError("Digest method not supported")
+		}
+		if err == nil && handle.IsBool() {
+			return a.throwOpenSSL("error:030000B2:digital envelope routines::not XOF or invalid length")
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if err := this.SetKey(a.kHandle, handle); err != nil {
+		return err
+	}
+	st, err := a.newState()
+	if err != nil {
+		return err
+	}
+	return this.SetKey(a.kState, st)
+}
+
+func (a *api) hashCopy(c js.FunctionCall) (js.Value, error) {
+	fin, _, err := a.finalized(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if fin {
+		return js.Value{}, a.coded("Error", "ERR_CRYPTO_HASH_FINALIZED", "Digest already called")
+	}
+	h, err := c.This.GetKey(a.kHandle)
+	if err != nil {
+		return js.Value{}, err
+	}
+	src, err := a.r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := src.SetKey(a.kHandle, h); err != nil {
+		return js.Value{}, err
+	}
+	return a.r.New(a.hash, src, c.Argument(0))
+}
+
+func (a *api) hashUpdate(c js.FunctionCall) (js.Value, error) {
+	fin, _, err := a.finalized(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if fin {
+		return js.Value{}, a.coded("Error", "ERR_CRYPTO_HASH_FINALIZED", "Digest already called")
+	}
+	data, encoding := c.Argument(0), c.Argument(1)
+	if data.IsString() {
+		if err := a.validateEncoding(data, encoding); err != nil {
+			return js.Value{}, err
+		}
+	} else if !data.IsArrayBufferView() {
+		return js.Value{}, errors.ArgType(a.r, "data", []string{"string", "Buffer", "TypedArray", "DataView"}, data)
+	}
+	s, err := a.hashState(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if data.IsString() && (encoding.IsUndefined() || isUTF8Name(encoding)) {
+		s.write([]byte(data.String()))
+		return c.This, nil
+	}
+	buf, err := a.toBuf(data, encoding)
+	if err != nil {
+		return js.Value{}, err
+	}
+	p, err := a.b.bytesOf(buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	s.write(p)
+	return c.This, nil
+}
+
+func isUTF8Name(enc js.Value) bool {
+	if !enc.IsString() {
+		return false
+	}
+	switch enc.String() {
+	case "utf8", "utf-8", "UTF8", "UTF-8", "buffer":
+		return true
+	}
+	return false
+}
+
+// digestOut is the digest in outputEncoding: hex and base64 straight from Go, else by encode.
+func (a *api) digestOut(sum []byte, outputEncoding js.Value) (js.Value, error) {
+	if outputEncoding.IsString() && outputEncoding.String() == "hex" {
+		return a.val(hex.EncodeToString(sum)), nil
+	}
+	buf, err := a.b.buf(sum)
+	if err != nil {
+		return js.Value{}, err
+	}
+	enc, err := a.templateString(outputEncoding)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.encode(buf, enc)
+}
+
+func (a *api) hashDigest(c js.FunctionCall) (js.Value, error) {
+	fin, st, err := a.finalized(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if fin {
+		return js.Value{}, a.coded("Error", "ERR_CRYPTO_HASH_FINALIZED", "Digest already called")
+	}
+	s, err := a.hashState(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	sum := s.sum()
+	if err := st.SetKey(a.kFinalized, a.val(true)); err != nil {
+		return js.Value{}, err
+	}
+	return a.digestOut(sum, c.Argument(0))
+}
+
+func (a *api) initHmac(this js.Value, args []js.Value) error {
+	hmacName, key, options := arg(args, 0), arg(args, 1), arg(args, 2)
+	if err := errors.ValidateString(a.r, hmacName, "hmac"); err != nil {
+		return err
+	}
+	encoding, err := a.stringOption(options, "encoding")
+	if err != nil {
+		return err
+	}
+	if key, err = a.prepareSecretKey(key, encoding, false); err != nil {
+		return err
+	}
+	kb, err := a.keyBytes(key)
+	if err != nil {
+		return err
+	}
+	handle, err := a.call("hmacNew", hmacName, kb)
+	if err != nil {
+		return err
+	}
+	if handle.IsUndefined() {
+		return a.invalidDigest(hmacName, "")
+	}
+	if handle.IsBool() {
+		return a.plainError("error:00000000:lib(0)::reason(0)")
+	}
+	if err := this.SetKey(a.kHandle, handle); err != nil {
+		return err
+	}
+	st, err := a.newState()
+	if err != nil {
+		return err
+	}
+	return this.SetKey(a.kState, st)
+}
+
+func (a *api) hmacDigest(c js.FunctionCall) (js.Value, error) {
+	out := c.Argument(0)
+	fin, st, err := a.finalized(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if fin {
+		buf, err := a.b.buf(nil)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if out.ToBoolean() && !(out.IsString() && out.String() == "buffer") {
+			return a.toStringIn(buf, out)
+		}
+		return buf, nil
+	}
+	s, err := a.hashState(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	sum := s.sum()
+	if err := st.SetKey(a.kFinalized, a.val(true)); err != nil {
+		return js.Value{}, err
+	}
+	return a.digestOut(sum, out)
+}
+
+func (a *api) hashOneShot(c js.FunctionCall) (js.Value, error) {
+	algorithm, input, out := c.Argument(0), c.Argument(1), c.Argument(2)
+	if out.IsUndefined() {
+		out = a.val("hex")
+	}
+	if err := errors.ValidateString(a.r, algorithm, "algorithm"); err != nil {
+		return js.Value{}, err
+	}
+	if !input.IsString() && !input.IsArrayBufferView() {
+		return js.Value{}, errors.ArgType(a.r, "input", []string{"Buffer", "TypedArray", "DataView", "string"}, input)
+	}
+	if !(out.IsString() && out.String() == "hex") {
+		if err := errors.ValidateString(a.r, out, "outputEncoding"); err != nil {
+			return js.Value{}, err
+		}
+		ok, err := a.isEncoding(out)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !ok && strings.ToLower(out.String()) != "buffer" {
+			return js.Value{}, errors.ArgValue(a.r, "outputEncoding", out, "is invalid")
+		}
+	}
+	d := lookupDigest(algorithm.String())
+	if d == nil {
+		return js.Value{}, a.plainError("Digest method not supported")
+	}
+	s := newHashState(d, -1)
+	if input.IsString() {
+		s.write([]byte(input.String()))
+	} else {
+		p, err := a.b.bytesOf(input)
+		if err != nil {
+			return js.Value{}, err
+		}
+		s.write(p)
+	}
+	sum := s.sum()
+	if strings.ToLower(out.String()) == "buffer" {
+		return a.b.buf(sum)
+	}
+	return a.digestOut(sum, out)
+}
+
+// ── random (lib/internal/crypto/random.js) ──────────────────────────────────────────────────────
+
+const kMaxPossibleLength = 1<<31 - 1
+
+func (a *api) assertOffset(offset js.Value, elementSize, length float64) (int, error) {
+	if err := errors.ValidateNumber(a.r, offset, "offset", nil, nil); err != nil {
+		return 0, err
+	}
+	f, _ := offset.ToNumber()
+	f *= elementSize
+	maxLength := math.Min(length, kMaxPossibleLength)
+	if math.IsNaN(f) || f > maxLength || f < 0 {
+		return 0, errors.OutOfRange(a.r, "offset", ">= 0 && <= "+a.val(maxLength).String(), a.val(f), false)
+	}
+	return int(uint32(f)), nil
+}
+
+func (a *api) assertSize(size js.Value, elementSize, offset, length float64) (int, error) {
+	if err := errors.ValidateNumber(a.r, size, "size", nil, nil); err != nil {
+		return 0, err
+	}
+	f, _ := size.ToNumber()
+	f *= elementSize
+	if math.IsNaN(f) || f > kMaxPossibleLength || f < 0 {
+		return 0, errors.OutOfRange(a.r, "size", ">= 0 && <= "+a.val(kMaxPossibleLength).String(), a.val(f), false)
+	}
+	if f+offset > length {
+		return 0, errors.OutOfRange(a.r, "size + offset", "<= "+a.val(length).String(), a.val(f+offset), false)
+	}
+	return int(uint32(f)), nil
+}
+
+func (a *api) numberProp(v js.Value, name string) (float64, error) {
+	p, err := v.Get(name)
+	if err != nil {
+		return 0, err
+	}
+	if p.IsUndefined() {
+		return math.NaN(), nil
+	}
+	return p.ToNumber()
+}
+
+// byteView is buf's bytes as a Uint8Array over the same memory (the binding fills that).
+func (a *api) byteView(buf js.Value) (js.Value, error) {
+	u8, err := a.global("Uint8Array")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if ok, err := a.isAnyArrayBuffer(buf); err != nil {
+		return js.Value{}, err
+	} else if ok {
+		return a.r.New(u8, buf)
+	}
+	ab, err := buf.Get("buffer")
+	if err != nil {
+		return js.Value{}, err
+	}
+	off, err := buf.Get("byteOffset")
+	if err != nil {
+		return js.Value{}, err
+	}
+	n, err := buf.Get("byteLength")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return a.r.New(u8, ab, off, n)
+}
+
+func (a *api) isBufferSource(buf js.Value) (bool, error) {
+	if buf.IsArrayBufferView() {
+		return true, nil
+	}
+	return a.isAnyArrayBuffer(buf)
+}
+
+func (a *api) elementSize(buf js.Value) (float64, error) {
+	e, err := buf.Get("BYTES_PER_ELEMENT")
+	if err != nil || !e.ToBoolean() {
+		return 1, err
+	}
+	return e.ToNumber()
+}
+
+// fill fills n bytes of buf at off from the host's entropy.
+func (a *api) fill(buf js.Value, off, n int) error {
+	view, err := a.byteView(buf)
+	if err != nil {
+		return err
+	}
+	_, err = a.call("randomFill", view, a.val(off), a.val(n))
+	return err
+}
+
+func (a *api) randomFillSync(c js.FunctionCall) (js.Value, error) {
+	buf := c.Argument(0)
+	if ok, err := a.isBufferSource(buf); err != nil {
+		return js.Value{}, err
+	} else if !ok {
+		return js.Value{}, errors.ArgType(a.r, "buf", []string{"ArrayBuffer", "ArrayBufferView"}, buf)
+	}
+	es, err := a.elementSize(buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	bl, err := a.numberProp(buf, "byteLength")
+	if err != nil {
+		return js.Value{}, err
+	}
+	offset := c.Argument(1)
+	if offset.IsUndefined() {
+		offset = a.val(0)
+	}
+	off, err := a.assertOffset(offset, es, bl)
+	if err != nil {
+		return js.Value{}, err
+	}
+	var n int
+	if size := c.Argument(2); size.IsUndefined() {
+		n = int(bl) - off
+	} else if n, err = a.assertSize(size, es, float64(off), bl); err != nil {
+		return js.Value{}, err
+	}
+	if n == 0 {
+		return buf, nil
+	}
+	return buf, a.fill(buf, off, n)
+}
+
+func (a *api) randomFill(c js.FunctionCall) (js.Value, error) {
+	buf, offset, size, cb := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3)
+	if ok, err := a.isBufferSource(buf); err != nil {
+		return js.Value{}, err
+	} else if !ok {
+		return js.Value{}, errors.ArgType(a.r, "buf", []string{"ArrayBuffer", "ArrayBufferView"}, buf)
+	}
+	es, err := a.elementSize(buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	switch {
+	case offset.IsFunction():
+		cb, offset = offset, a.val(0)
+		if size, err = buf.Get("length"); err != nil {
+			return js.Value{}, err
+		}
+	case size.IsFunction():
+		cb = size
+		l, err := a.numberProp(buf, "length")
+		if err != nil {
+			return js.Value{}, err
+		}
+		o, err := offset.ToNumber()
+		if err != nil {
+			return js.Value{}, err
+		}
+		size = a.val(l - o)
+	default:
+		if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	bl, err := a.numberProp(buf, "byteLength")
+	if err != nil {
+		return js.Value{}, err
+	}
+	off, err := a.assertOffset(offset, es, bl)
+	if err != nil {
+		return js.Value{}, err
+	}
+	var n int
+	if size.IsUndefined() {
+		n = int(bl) - off
+	} else if n, err = a.assertSize(size, es, float64(off), bl); err != nil {
+		return js.Value{}, err
+	}
+	if n == 0 {
+		return js.Value{}, callFn(cb, js.Value{}, a.null(), buf)
+	}
+	if err := a.fill(buf, off, n); err != nil {
+		return js.Value{}, err
+	}
+	cb, buf = cb.Keep(), buf.Keep()
+	return js.Value{}, a.later(func() error { return callFn(cb, js.Value{}, a.null(), buf) })
+}
+
+// later runs fn after the current operation: off the loop's async queue as the binding's callbacks
+// run, or as a job with no loop.
+func (a *api) later(fn func() error) error {
+	if loop := eventloop.Get(a.r); loop != nil {
+		loop.RunAsyncErr(func() {}, func(*js.Runtime) error { return fn() })
+		return nil
+	}
+	job, err := a.r.NewFunction("", func(js.FunctionCall) (js.Value, error) { return js.Value{}, fn() })
+	if err != nil {
+		return err
+	}
+	return a.r.QueueJob(job)
+}
+
+func (a *api) randomBytes(c js.FunctionCall) (js.Value, error) {
+	n, err := a.assertSize(c.Argument(0), 1, 0, math.Inf(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	cb := c.Argument(1)
+	if !cb.IsUndefined() {
+		if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	p := make([]byte, n)
+	if _, err := io.ReadFull(a.b.rnd, p); err != nil {
+		return js.Value{}, err
+	}
+	buf, err := buffer.WrapBytes(a.r, p)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if cb.IsUndefined() {
+		return buf, nil
+	}
+	cb, buf = cb.Keep(), buf.Keep()
+	return js.Value{}, a.later(func() error { return callFn(cb, js.Value{}, a.null(), buf) })
+}
+
+const randMax = 0xFFFF_FFFF_FFFF
+
+func (a *api) randomInt(c js.FunctionCall) (js.Value, error) {
+	min, max, cb := c.Argument(0), c.Argument(1), c.Argument(2)
+	minNotSpecified := max.IsUndefined() || max.IsFunction()
+	if minNotSpecified {
+		cb, max, min = max, min, a.val(0)
+	}
+	isSync := cb.IsUndefined()
+	if !isSync {
+		if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	safe := func(v js.Value) (float64, bool) {
+		if !v.IsNumber() {
+			return 0, false
+		}
+		f, _ := v.ToNumber()
+		return f, f == math.Trunc(f) && math.Abs(f) <= 1<<53-1
+	}
+	lo, ok := safe(min)
+	if !ok {
+		return js.Value{}, errors.ArgType(a.r, "min", []string{"a safe integer"}, min)
+	}
+	hi, ok := safe(max)
+	if !ok {
+		return js.Value{}, errors.ArgType(a.r, "max", []string{"a safe integer"}, max)
+	}
+	if hi <= lo {
+		return js.Value{}, errors.OutOfRange(a.r, "max", `greater than the value of "min" (`+min.String()+`)`, max, false)
+	}
+	rng := hi - lo
+	if !(rng <= randMax) {
+		name := "max"
+		if !minNotSpecified {
+			name = "max - min"
+		}
+		return js.Value{}, errors.OutOfRange(a.r, name, "<= "+a.val(float64(randMax)).String(), a.val(rng), false)
+	}
+	return a.randomIntFrom(lo, hi, cb, isSync)
+}
+
+func (a *api) randomIntFrom(lo, hi float64, cb js.Value, isSync bool) (js.Value, error) {
+	rng := uint64(hi - lo)
+	randLimit := randMax - (randMax % rng)
+	if a.randomCache == nil {
+		a.randomCache = make([]byte, 6*1024)
+		a.randomCacheOffset = len(a.randomCache)
+	}
+	for isSync || a.randomCacheOffset < len(a.randomCache) {
+		if a.randomCacheOffset == len(a.randomCache) {
+			if _, err := io.ReadFull(a.b.rnd, a.randomCache); err != nil {
+				return js.Value{}, err
+			}
+			a.randomCacheOffset = 0
+		}
+		var x uint64
+		for _, b := range a.randomCache[a.randomCacheOffset : a.randomCacheOffset+6] {
+			x = x<<8 | uint64(b)
+		}
+		a.randomCacheOffset += 6
+		if x < randLimit {
+			n := a.val(float64(x%rng) + lo)
+			if isSync {
+				return n, nil
+			}
+			return js.Value{}, a.nextTick(cb, js.Value{}, n)
+		}
+	}
+	a.pendingInts = append(a.pendingInts, pendingInt{lo, hi, cb.Keep()})
+	return js.Value{}, a.asyncRefillRandomIntCache()
+}
+
+func (a *api) asyncRefillRandomIntCache() error {
+	if a.asyncFilling {
+		return nil
+	}
+	a.asyncFilling = true
+	_, ferr := io.ReadFull(a.b.rnd, a.randomCache)
+	return a.later(func() error {
+		a.asyncFilling = false
+		tasks := a.pendingInts
+		a.pendingInts = nil
+		var errorReceiver *pendingInt
+		if ferr != nil && len(tasks) > 0 {
+			errorReceiver, tasks = &tasks[0], tasks[1:]
+		}
+		if ferr == nil {
+			a.randomCacheOffset = 0
+		}
+		for _, t := range tasks {
+			if _, err := a.randomIntFrom(t.min, t.max, t.callback, false); err != nil {
+				return err
+			}
+		}
+		if errorReceiver != nil {
+			e, err := a.r.NewGoError(ferr)
+			if err != nil {
+				return err
+			}
+			return callFn(errorReceiver.callback, js.Value{}, e)
+		}
+		return nil
+	})
+}
+
+// nextTick is process.nextTick(fn, ...args).
+func (a *api) nextTick(fn js.Value, args ...js.Value) error {
+	process, err := a.global("process")
+	if err != nil {
+		return err
+	}
+	if process.IsObject() {
+		nt, err := process.Get("nextTick")
+		if err != nil {
+			return err
+		}
+		if nt.IsFunction() {
+			return callFn(nt, process, append([]js.Value{fn}, args...)...)
+		}
+	}
+	return a.later(func() error { return callFn(fn, js.Value{}, args...) })
+}
+
+func serializeUUID(p []byte) string {
+	var b [36]byte
+	q := [16]byte(p[:16])
+	q[6] = q[6]&0x0f | 0x40
+	q[8] = q[8]&0x3f | 0x80
+	hex.Encode(b[0:8], q[0:4])
+	b[8] = '-'
+	hex.Encode(b[9:13], q[4:6])
+	b[13] = '-'
+	hex.Encode(b[14:18], q[6:8])
+	b[18] = '-'
+	hex.Encode(b[19:23], q[8:10])
+	b[23] = '-'
+	hex.Encode(b[24:], q[10:16])
+	return string(b[:])
+}
+
+const kBatchSize = 128
+
+func (a *api) randomUUID(c js.FunctionCall) (js.Value, error) {
+	options := c.Argument(0)
+	if !options.IsUndefined() {
+		if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
+			return js.Value{}, err
+		}
+	}
+	disable := a.val(false)
+	if options.ToBoolean() {
+		v, err := options.Get("disableEntropyCache")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !v.IsUndefined() {
+			disable = v
+		}
+	}
+	if !disable.IsBool() {
+		return js.Value{}, errors.ArgType(a.r, "options.disableEntropyCache", []string{"boolean"}, disable)
+	}
+	if disable.ToBoolean() {
+		var p [16]byte
+		if _, err := io.ReadFull(a.b.rnd, p[:]); err != nil {
+			return js.Value{}, err
+		}
+		return a.val(serializeUUID(p[:])), nil
+	}
+	if a.uuidData == nil {
+		a.uuidData = make([]byte, 16*kBatchSize)
+	}
+	if a.uuidBatch == 0 {
+		if _, err := io.ReadFull(a.b.rnd, a.uuidData); err != nil {
+			return js.Value{}, err
+		}
+	}
+	a.uuidBatch = (a.uuidBatch + 1) % kBatchSize
+	return a.val(serializeUUID(a.uuidData[a.uuidBatch*16:])), nil
+}
+
+// installDOMException is the Web Crypto API's errors' class: Error's subclass with a name.
+func (a *api) installDOMException() error {
+	errCtor, err := a.global("Error")
+	if err != nil {
+		return err
+	}
+	errCtor = errCtor.Keep()
+	ctor, err := a.r.NewScopedConstructor("DOMException", func(c js.FunctionCall) (js.Value, error) {
+		if c.NewTarget.IsUndefined() {
+			return js.Value{}, a.r.ThrowTypeError("Class constructor DOMException cannot be invoked without 'new'")
+		}
+		msg, name := c.Argument(0), c.Argument(1)
+		if msg.IsUndefined() {
+			msg = a.val("")
+		}
+		if name.IsUndefined() {
+			name = a.val("Error")
+		}
+		e, err := a.r.Construct(errCtor, c.NewTarget, msg)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return e, e.DefineDataProperty("name", name, true, false, true)
+	})
+	if err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	errProto, err := errCtor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	if err := proto.SetPrototype(errProto); err != nil {
+		return err
+	}
+	if err := ctor.SetPrototype(errCtor); err != nil {
+		return err
+	}
+	a.domException = ctor.Keep()
+	return nil
+}
+
+func (a *api) domError(msg, name string) error {
+	e, err := a.r.New(a.domException, a.val(msg), a.val(name))
+	return errors.Throw(e, err)
+}
+
+func (a *api) getRandomValues(c js.FunctionCall) (js.Value, error) {
+	data := c.Argument(0)
+	ok := false
+	if data.IsArrayBufferView() {
+		tag, err := a.typedArrayTag(data)
+		if err != nil {
+			return js.Value{}, err
+		}
+		ok = tag != "" && tag != "Float32Array" && tag != "Float64Array" && tag != "Float16Array"
+	}
+	if !ok {
+		return js.Value{}, a.domError("The data argument must be an integer-type TypedArray", "TypeMismatchError")
+	}
+	bl, err := a.numberProp(data, "byteLength")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if bl > 65536 {
+		return js.Value{}, a.domError("The requested length exceeds 65,536 bytes", "QuotaExceededError")
+	}
+	return a.randomFillSync(js.FunctionCall{Arguments: []js.Value{data, a.val(0)}})
+}
+
+// typedArrayTag is %TypedArray%.prototype[@@toStringTag] of v: its kind, "" for a DataView.
+func (a *api) typedArrayTag(v js.Value) (string, error) {
+	u8, err := a.global("Uint8Array")
+	if err != nil {
+		return "", err
+	}
+	u8proto, err := u8.Get("prototype")
+	if err != nil {
+		return "", err
+	}
+	taProto, err := u8proto.Prototype()
+	if err != nil {
+		return "", err
+	}
+	tag, err := a.r.Symbol("toStringTag")
+	if err != nil {
+		return "", err
+	}
+	get, err := a.ownGetter(taProto, tag)
+	if err != nil {
+		return "", err
+	}
+	t, err := get.Call(v)
+	if err != nil || t.IsUndefined() {
+		return "", err
+	}
+	return t.String(), nil
+}
+
+// ownGetter is Object.getOwnPropertyDescriptor(o, key).get.
+func (a *api) ownGetter(o, key js.Value) (js.Value, error) {
+	obj, err := a.global("Object")
+	if err != nil {
+		return js.Value{}, err
+	}
+	gopd, err := obj.Get("getOwnPropertyDescriptor")
+	if err != nil {
+		return js.Value{}, err
+	}
+	desc, err := gopd.Call(obj, o, key)
+	if err != nil || !desc.IsObject() {
+		return js.Value{}, err
+	}
+	return desc.Get("get")
+}
+
+func isException(err error) (*js.Exception, bool) {
+	var ex *js.Exception
+	return ex, stderrors.As(err, &ex)
+}

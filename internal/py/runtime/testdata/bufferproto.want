@@ -1,0 +1,76 @@
+0 B 4 (2,) (4,) False True [1, 2]
+4 i 4 (2,) (4,) False True [1, 2]
+284 i 4 (2,) (4,) False True [1, 2]
+1 B 4 (2,) (4,) False True [1, 2]
+24 B 4 (2,) (4,) False True [1, 2]
+bytes 0 B 1 (2,) (1,) True True [97, 98]
+bytes 1 BufferError Object is not writable.
+bytes 4 B 1 (2,) (1,) True True [97, 98]
+bytes 8 B 1 (2,) (1,) True True [97, 98]
+bytes 24 B 1 (2,) (1,) True True [97, 98]
+bytes 56 B 1 (2,) (1,) True True [97, 98]
+bytes 88 B 1 (2,) (1,) True True [97, 98]
+bytes 152 B 1 (2,) (1,) True True [97, 98]
+bytes 284 B 1 (2,) (1,) True True [97, 98]
+bytearray 0 B 1 (2,) (1,) False True [97, 98]
+bytearray 1 B 1 (2,) (1,) False True [97, 98]
+bytearray 4 B 1 (2,) (1,) False True [97, 98]
+bytearray 8 B 1 (2,) (1,) False True [97, 98]
+bytearray 24 B 1 (2,) (1,) False True [97, 98]
+bytearray 56 B 1 (2,) (1,) False True [97, 98]
+bytearray 88 B 1 (2,) (1,) False True [97, 98]
+bytearray 152 B 1 (2,) (1,) False True [97, 98]
+bytearray 284 B 1 (2,) (1,) False True [97, 98]
+memoryview 0 B 1 (2,) (1,) True True [97, 98]
+memoryview 1 BufferError memoryview: underlying buffer is not writable
+memoryview 4 BufferError memoryview: cannot cast to unsigned bytes if the format flag is present
+memoryview 8 B 1 (2,) (1,) True True [97, 98]
+memoryview 24 B 1 (2,) (1,) True True [97, 98]
+memoryview 56 B 1 (2,) (1,) True True [97, 98]
+memoryview 88 B 1 (2,) (1,) True True [97, 98]
+memoryview 152 B 1 (2,) (1,) True True [97, 98]
+memoryview 284 B 1 (2,) (1,) True True [97, 98]
+memoryview 0 B 1 (4,) (1,) True True [97, 98, 99, 100]
+memoryview 1 BufferError memoryview: underlying buffer is not writable
+memoryview 4 BufferError memoryview: cannot cast to unsigned bytes if the format flag is present
+memoryview 8 B 1 (2, 2) (2, 1) True True [[97, 98], [99, 100]]
+memoryview 24 B 1 (2, 2) (2, 1) True True [[97, 98], [99, 100]]
+memoryview 56 B 1 (2, 2) (2, 1) True True [[97, 98], [99, 100]]
+memoryview 88 BufferError memoryview: underlying buffer is not Fortran contiguous
+memoryview 152 B 1 (2, 2) (2, 1) True True [[97, 98], [99, 100]]
+memoryview 284 B 1 (2, 2) (2, 1) True True [[97, 98], [99, 100]]
+memoryview 0 BufferError memoryview: underlying buffer is not C-contiguous
+memoryview 1 BufferError memoryview: underlying buffer is not writable
+memoryview 4 BufferError memoryview: underlying buffer is not C-contiguous
+memoryview 8 BufferError memoryview: underlying buffer is not C-contiguous
+memoryview 24 B 1 (2,) (2,) True True [97, 99]
+memoryview 56 BufferError memoryview: underlying buffer is not C-contiguous
+memoryview 88 BufferError memoryview: underlying buffer is not Fortran contiguous
+memoryview 152 BufferError memoryview: underlying buffer is not contiguous
+memoryview 284 B 1 (2,) (2,) True True [97, 99]
+memoryview 0 B 2 (2,) (2,) False True [1, 2]
+memoryview 1 B 2 (2,) (2,) False True [1, 2]
+memoryview 4 BufferError memoryview: cannot cast to unsigned bytes if the format flag is present
+memoryview 8 B 2 (2,) (2,) False True [1, 2]
+memoryview 24 B 2 (2,) (2,) False True [1, 2]
+memoryview 56 B 2 (2,) (2,) False True [1, 2]
+memoryview 88 B 2 (2,) (2,) False True [1, 2]
+memoryview 152 B 2 (2,) (2,) False True [1, 2]
+memoryview 284 h 2 (2,) (2,) False True [1, 2]
+BufferError memoryview has 1 exported buffer
+True
+ok
+ok2
+BufferError memoryview has 1 exported buffer
+None True
+TypeError ' expected 1 argument, got 2'
+TypeError ' expected 1 argument, got 0'
+TypeError ' expected 1 argument, got 2'
+TypeError "'str' object cannot be interpreted as an integer"
+OverflowError "cannot fit 'int' into an index-sized integer"
+OverflowError 'buffer flags too large'
+ValueError "memoryview's buffer is not this object"
+memoryview
+BufferError Existing exports of data: object cannot be re-sized
+bytearray(b'xy\x01')
+45 45

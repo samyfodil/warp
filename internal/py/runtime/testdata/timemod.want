@@ -1,0 +1,46 @@
+['_STRUCT_TM_ITEMS', 'altzone', 'asctime', 'clock_getres', 'clock_gettime', 'clock_gettime_ns', 'clock_settime', 'clock_settime_ns', 'ctime', 'daylight', 'get_clock_info', 'gmtime', 'localtime', 'mktime', 'monotonic', 'monotonic_ns', 'perf_counter', 'perf_counter_ns', 'process_time', 'process_time_ns', 'sleep', 'strftime', 'strptime', 'struct_time', 'thread_time', 'thread_time_ns', 'time', 'time_ns', 'timezone', 'tzname', 'tzset']
+'EST+05EDT,M3.2.0,M11.1.0' 18000 14400 1 ('EST', 'EDT') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=17, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) EST -18000 1700000000.0 Tue Nov 14 17:13:20 2023 EST -0500 1
+'UTC' 0 0 0 ('UTC', 'UTC') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=22, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) UTC 0 1700000000.0 Tue Nov 14 22:13:20 2023 UTC +0000 0
+'America/Chicago' 21600 18000 1 ('CST', 'CDT') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=16, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) CST -21600 1700000000.0 Tue Nov 14 16:13:20 2023 CST -0600 1
+'AEST-10AEDT,M10.1.0,M4.1.0/3' -36000 -39600 1 ('AEST', 'AEDT') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=15, tm_hour=9, tm_min=13, tm_sec=20, tm_wday=2, tm_yday=319, tm_isdst=1) AEDT 39600 1700000000.0 Wed Nov 15 09:13:20 2023 AEDT +1100 0
+'garbage' 0 0 0 ('garbage', 'garbage') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=22, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) garbage 0 1700000000.0 Tue Nov 14 22:13:20 2023 garbage +0000 0
+'' 0 0 0 ('Universal', 'Universal') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=22, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) Universal 0 1700000000.0 Tue Nov 14 22:13:20 2023 Universal +0000 0
+'<+0330>-3:30' -12600 -12600 0 ('+0330', '+0330') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=15, tm_hour=1, tm_min=43, tm_sec=20, tm_wday=2, tm_yday=319, tm_isdst=0) +0330 12600 1700000000.0 Wed Nov 15 01:43:20 2023 +0330 +0330 0
+'Asia/Kolkata' -19800 -19800 0 ('IST', 'IST') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=15, tm_hour=3, tm_min=43, tm_sec=20, tm_wday=2, tm_yday=319, tm_isdst=0) IST 19800 1700000000.0 Wed Nov 15 03:43:20 2023 IST +0530 0
+':Europe/Paris' -3600 -7200 1 ('CET', 'CEST') time.struct_time(tm_year=2023, tm_mon=11, tm_mday=14, tm_hour=23, tm_min=13, tm_sec=20, tm_wday=1, tm_yday=318, tm_isdst=0) CET 3600 1700000000.0 Tue Nov 14 23:13:20 2023 CET +0100 1
+'EDT|+0000|1688227200' 'EST|+0000' '|'
+999|9|999|99|999-01-01|01/01/99 -5|-5-01-01
+1688230800.0 1688227200.0 1688227200.0 1672588800.0 1710241880.0
+Sun Jan  1 00:00:00 2023 Wed Dec 31 19:00:00 1969 Sun Sep  9 01:46:40 2001
+ValueError month out of range
+ValueError day of month out of range
+ValueError hour out of range
+ValueError minute out of range
+ValueError seconds out of range
+ValueError day of week out of range
+ValueError day of year out of range
+TypeError mktime(): illegal time tuple argument
+TypeError Tuple or struct_time argument required
+TypeError 'float' object cannot be interpreted as an integer
+TypeError Tuple or struct_time argument required
+OverflowError signed integer is greater than maximum
+       Fri|       Fri|0000000003|    2|FEBRUARY|EST|am|23|034|34|%E|%O|%Q|%|
+|	|am| 4| 4| 3|5|5|05|05|05|2023|23|Feb|04:05:06 AM|04:05|04:05:06|02/03/23|04:05:06|02/03/23|04|AM|%
+Fri 001 00 00 53 2020 5 5 / Sat 002 00 00 53 2020 6 6 / Sun 003 01 00 53 2020 7 0 / Mon 004 01 01 01 2021 1 1 / Tue 005 01 01 01 2021 2 2 / Wed 006 01 01 01 2021 3 3 / Thu 007 01 01 01 2021 4 4 / Fri 008 01 01 01 2021 5 5 / Sat 009 01 01 01 2021 6 6 / Sun 010 02 01 01 2021 7 0 / Mon 011 02 02 02 2021 1 1 / Tue 012 02 02 02 2021 2 2 / Wed 013 02 02 02 2021 3 3 / Thu 014 02 02 02 2021 4 4 / 
+time.struct_time(tm_year=1970, tm_mon=1, tm_mday=1, tm_hour=0, tm_min=0, tm_sec=0, tm_wday=3, tm_yday=1, tm_isdst=0) GMT (1967, 1, 1, 6, 0, 0) 1 58
+time.struct_time(tm_year=1, tm_mon=2, tm_mday=3, tm_hour=4, tm_min=5, tm_sec=6, tm_wday=7, tm_yday=8, tm_isdst=9) None 5 11 9 0
+time.struct_time() takes an at least 9-sequence (2-sequence given)
+(2023, 11, 14, 22, 13, 20, 1, 318) struct_time
+time False True 1e-09
+monotonic True False 1e-09
+perf_counter True False 1e-09
+process_time True False 1e-09
+thread_time True False 1e-09
+True True True True True
+True 1e-09
+PermissionError 1
+ValueError sleep length must be non-negative
+ValueError Invalid value NaN (not a number)
+TypeError 'str' object cannot be interpreted as an integer
+unknown clock
+45

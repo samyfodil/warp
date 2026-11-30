@@ -1,0 +1,20 @@
+1260
+42 rtmod_a rtmod_a.py
+pkg rtpkg.helper rtpkg.helper ['rtpkg']
+rtpkg.helper rtpkg.sub
+1 _NamespacePath <module 'nspkg' (namespace)
+rtmod_a SourceFileLoader True
+True
+True
+SyntaxError badmod.py 1
+ValueError init failed False
+No module named 'no_such_mod_xyz' no_such_mod_xyz
+cannot import name 'nothing_here' from 'rtpkg' rtpkg
+ImportError attempted relative import with no known parent package None
+importlib.machinery
+find_spec
+attempted relative import beyond top-level package
+a
+b
+rtimport.py None SourceFileLoader None None
+['__name__', '__doc__', '__package__', '__loader__', '__spec__', '__annotations__', '__builtins__', '__file__', '__cached__']

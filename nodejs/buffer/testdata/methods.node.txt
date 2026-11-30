@@ -1,0 +1,36 @@
+<3:636465> <3:666768> <0:> <2:6263> <3:616263> <6:626364656667> <8:6162636465666768>
+<8:6142636465666768> true true
+6 <6:614263646566> 3 <6:614266676866> 1 0 RangeError ERR_OUT_OF_RANGE The value of "targetStart" is out of range. It must be >= 0. Received -1 RangeError ERR_OUT_OF_RANGE The value of "sourceStart" is out of range. It must be >= 0 && <= 8. Received -1 RangeError ERR_OUT_OF_RANGE The value of "sourceStart" is out of range. It must be >= 0 && <= 8. Received 9 0 TypeError ERR_INVALID_ARG_TYPE The "target" argument must be an instance of Buffer or Uint8Array. Received type string ('x') 2 2
+-1 -1 -1 RangeError ERR_OUT_OF_RANGE The value of "targetEnd" is out of range. It must be >= 0 && <= 1. Received 2 RangeError ERR_OUT_OF_RANGE The value of "targetStart" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 TypeError ERR_INVALID_ARG_TYPE The "target" argument must be an instance of Buffer or Uint8Array. Received type string ('a') -1 RangeError ERR_OUT_OF_RANGE The value of "sourceEnd" is out of range. It must be >= 0 && <= 8. Received 9
+true true false TypeError ERR_INVALID_ARG_TYPE The "otherBuffer" argument must be an instance of Buffer or Uint8Array. Received type string ('abc')
+<8:6162616261626162> <8:6162414161626162> <8:6178797a78797a78> <8:6162616261626162> <8:6162616261627171> <8:0101010101010101> <8:ffffffffffffffff> <8:0101010101010101> <8:0101010101010101> <8:0000000000000000> TypeError ERR_INVALID_ARG_VALUE The argument 'value' is invalid. Received 'zz' RangeError ERR_OUT_OF_RANGE The value of "offset" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 RangeError ERR_OUT_OF_RANGE The value of "end" is out of range. It must be >= 0 && <= 8. Received 9 TypeError ERR_UNKNOWN_ENCODING Unknown encoding: nope <8:0000000000000000> <8:0000000000000000> <8:0000000000000000>
+2 5 17 8 10 10 0 19 TypeError ERR_UNKNOWN_ENCODING Unknown encoding: 5 2 2 2 -1 TypeError ERR_INVALID_ARG_TYPE The "value" argument must be one of type number or string or an instance of Buffer or Uint8Array. Received an instance of Object TypeError ERR_UNKNOWN_ENCODING Unknown encoding: nope
+17 5 5 -1 19 3 17 17 -1 17
+true false true 1
+<8:0201040306050807> <8:0403020108070605> <8:0807060504030201> RangeError ERR_INVALID_BUFFER_SIZE Buffer size must be a multiple of 16-bits RangeError ERR_INVALID_BUFFER_SIZE Buffer size must be a multiple of 32-bits RangeError ERR_INVALID_BUFFER_SIZE Buffer size must be a multiple of 64-bits
+{"type":"Buffer","data":[97,66,99,100,101,102,103,104]} {"type":"Buffer","data":[]} {"type":"Buffer","data":[104,105]} true
+<Buffer 68 65 6c 6c 6f> <Buffer 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ... 10 more bytes> <Buffer > <Buffer 61, x: 1> <Buffer 61 62>
+length,name,prototype,poolSize,from,copyBytesFrom,of,alloc,allocUnsafe,allocUnsafeSlow,isBuffer,compare,isEncoding,concat,byteLength | constructor,readBigUInt64LE,readBigUInt64BE,readBigUint64LE,readBigUint64BE,readBigInt64LE,readBigInt64BE,writeBigUInt64LE,writeBigUInt64BE,writeBigUint64LE,writeBigUint64BE,writeBigInt64LE,writeBigInt64BE,readUIntLE,readUInt32LE,readUInt16LE,readUInt8,readUIntBE,readUInt32BE,readUInt16BE,readUintLE,readUint32LE,readUint16LE,readUint8,readUintBE,readUint32BE,readUint16BE,readIntLE,readInt32LE,readInt16LE,readInt8,readIntBE,readInt32BE,readInt16BE,writeUIntLE,writeUInt32LE,writeUInt16LE,writeUInt8,writeUIntBE,writeUInt32BE,writeUInt16BE,writeUintLE,writeUint32LE,writeUint16LE,writeUint8,writeUintBE,writeUint32BE,writeUint16BE,writeIntLE,writeInt32LE,writeInt16LE,writeInt8,writeIntBE,writeInt32BE,writeInt16BE,readFloatLE,readFloatBE,readDoubleLE,readDoubleBE,writeFloatLE,writeFloatBE,writeDoubleLE,writeDoubleBE,asciiSlice,base64Slice,base64urlSlice,latin1Slice,hexSlice,ucs2Slice,utf8Slice,asciiWrite,base64Write,base64urlWrite,latin1Write,hexWrite,ucs2Write,utf8Write,parent,offset,copy,toString,equals,inspect,compare,indexOf,lastIndexOf,includes,fill,write,toJSON,subarray,slice,swap16,swap32,swap64,toLocaleString
+Symbol(nodejs.util.inspect.custom) undefined undefined
+true 0
+from from 3
+alloc alloc 3
+concat concat 2
+isBuffer isBuffer 1
+byteLength byteLength 2
+compare compare 2
+copyBytesFrom copyBytesFrom 3
+of of 0
+toString toString 3
+write write 4
+slice slice 2
+copy copy 4
+fill fill 4
+indexOf indexOf 3
+equals equals 1
+compare compare 5
+toJSON toJSON 0
+readUInt8 readUInt8 0
+writeUInt8 writeUInt8 1
+readIntLE readIntLE 2
+swap16 swap16 0

@@ -1,0 +1,72 @@
+accumulate type itertools accumulate True
+batched type itertools batched True
+chain type itertools chain True
+combinations type itertools combinations True
+combinations_with_replacement type itertools combinations_with_replacement True
+compress type itertools compress True
+count type itertools count True
+cycle type itertools cycle True
+dropwhile type itertools dropwhile True
+filterfalse type itertools filterfalse True
+groupby type itertools groupby True
+islice type itertools islice True
+pairwise type itertools pairwise True
+permutations type itertools permutations True
+product type itertools product True
+repeat type itertools repeat True
+starmap type itertools starmap True
+takewhile type itertools takewhile True
+zip_longest type itertools zip_longest True
+['_grouper', '_tee', '_tee_dataobject', 'accumulate', 'batched', 'chain', 'combinations', 'combinations_with_replacement', 'compress', 'count', 'cycle', 'dropwhile', 'filterfalse', 'groupby', 'islice', 'pairwise', 'permutations', 'product', 'repeat', 'starmap', 'takewhile', 'tee', 'zip_longest'] builtin_function_or_method
+[1, 3, 6] [1, 2, 6] [10, 11, 13] [5] TypeError: accumulate() missing required argument 'iterable' (pos 1) [1]
+[('a', 'b', 'c'), ('d', 'e', 'f'), ('g',)] ValueError: n must be at least one TypeError: batched() missing required argument 'n' (pos 2) TypeError: 'str' object cannot be interpreted as an integer []
+['a', 'b', 1] ['a', 'b', 'c'] [] TypeError: 'int' object is not iterable
+[('a', 'b'), ('a', 'c'), ('a', 'd'), ('b', 'c'), ('b', 'd'), ('c', 'd')] [()] [] ValueError: r must be non-negative TypeError: combinations() missing required argument 'r' (pos 2) [('a',), ('b',)]
+[('a', 'a'), ('a', 'b'), ('b', 'b')] ValueError: r must be non-negative
+['a', 'c', 'e'] TypeError: compress() missing required argument 'selectors' (pos 2) ['a', 'b']
+0 1 count(2) count(5) count(1.5, 0.5) count(1, 2) count(3, -1) count(1180591620717411303424)
+[1, 3, 5] count(7, 2) TypeError: a number is required TypeError: a number is required count(0, 1.0)
+[1.0, 1.1, 1.2000000000000002, 1.3000000000000003] count(1.4000000000000004, 0.1)
+['a', 'b', 'a', 'b', 'a'] [] TypeError: cycle expected 1 argument, got 0
+[3, 1] [1, 2]
+[0, ''] [0, 2, 4]
+[('a', ['a', 'a']), ('b', ['b', 'b', 'b']), ('c', ['c'])] [(0, [1]), (1, [2, 3]), (2, [4])]
+a [] b ['b'] _grouper
+['a', 'b'] ['b', 'c', 'd'] ['a', 'c', 'e'] ['a', 'b', 'c'] ValueError: Stop argument for islice() must be None or an integer: 0 <= x <= sys.maxsize. ValueError: Step for islice() must be a positive integer or None. ValueError: Stop argument for islice() must be None or an integer: 0 <= x <= sys.maxsize. TypeError: islice expected at least 2 arguments, got 1 TypeError: islice expected at most 4 arguments, got 5 ['b', 'c']
+[('a', 'b'), ('b', 'c'), ('c', 'd')] [] TypeError: pairwise expected 1 argument, got 0
+[('a', 'b'), ('a', 'c'), ('b', 'a'), ('b', 'c'), ('c', 'a'), ('c', 'b')] 24 [] ValueError: r must be non-negative TypeError: Expected int as r [('a', 'b'), ('b', 'a')]
+[('a', 1), ('a', 2), ('b', 1), ('b', 2)] [('a', 'a'), ('a', 'b'), ('b', 'a'), ('b', 'b')] [()] [()] ValueError: repeat argument cannot be negative TypeError: 'rep' is an invalid keyword argument for product()
+[1, 1, 1] repeat('a') repeat('a', 2) repeat('a', 0) [] TypeError: repeat() missing required argument 'object' (pos 1) 3 TypeError: len() of unsized object repeat(1, 2)
+[8, 9] [('a', 1), ('b', None)] [('a', 'b'), ('-', 'c')] [] TypeError: zip_longest() got an unexpected keyword argument
+1 [1, 2, 3] [2, 3] _tee 3 () ValueError: n must be >= 0
+x ['x', 'y', 'z'] ['y', 'z'] True
+['a', 'b'] Cn(3) e True chain
+[1, 3, 5, 7] True repeat(None, 0)
+TypeError: 'itertools.chain' object is not subscriptable TypeError: object of type 'itertools.count' has no len() [1, 2]
+Ch ['a', 'b'] from_iterable
+repeat(1, 1) 1 (3,) (9223372036854775808, 1)
+TypeError: type 'itertools._grouper' is not an acceptable base type TypeError: type 'itertools._tee' is not an acceptable base type TypeError: _grouper expected 2 arguments, got 0 [1]
+count [3, 4, 5, 6, 7, 8] [3, 4, 5, 6, 7, 8]
+count [4, 7, 10, 13, 16, 19] [4, 7, 10, 13, 16, 19]
+cycle ['b', 'a', 'b', 'a', 'b', 'a'] ['b', 'a', 'b', 'a', 'b', 'a']
+repeat [1] [1]
+chain ['b', 'c'] ['b', 'c']
+islice ['c'] ['c']
+accumulate [3] [3]
+product [('b', 'c')] [('b', 'c')]
+combinations [('a', 'c'), ('b', 'c')] [('a', 'c'), ('b', 'c')]
+permutations [('a', 'c'), ('b', 'a'), ('b', 'c'), ('c', 'a'), ('c', 'b')] [('a', 'c'), ('b', 'a'), ('b', 'c'), ('c', 'a'), ('c', 'b')]
+combinations_with_replacement [('a', 'b'), ('b', 'b')] [('a', 'b'), ('b', 'b')]
+compress ['b'] ['b']
+dropwhile [] []
+takewhile [] []
+filterfalse [] []
+starmap [] []
+zip_longest [(None, 'c')] [(None, 'c')]
+groupby [('b', ['b'])] [('b', ['b'])]
+_tee ['b', 'c'] ['b', 'c']
+True {'Pickle, copy, and deepcopy support will be removed from itertools in Python 3.14.'} {'DeprecationWarning'}
+True TypeError: cannot pickle 'batched' object TypeError: cannot pickle 'pairwise' object
+itertools builtins zlib itertools True
+Copyable Copyable 1 101
+45

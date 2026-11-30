@@ -1,0 +1,21 @@
+0 b'hi there\n' b''
+b'out\nerr\n'
+3
+CalledProcessError: Command '['false']' returned non-zero exit status 1.
+FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/prog'
+FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/dir'
+b'hello cat\n' None 0 True
+bar
+
+True
+TimeoutExpired: Command '['sleep', '5']' time
+-15
+3 (2, '')
+True
+True ([], [], [])
+[(3, 1)] FileNotFoundError: [Errno 2] No such file or directory KeyError: 99
+True
+True BrokenPipeError: [Errno 32] Broken pipe
+(b'', b'') 0
+3 True 1 ValueError: process stopped by delivery of signal 0
+45

@@ -1,0 +1,15 @@
+kqueue False True TypeError: kqueue() takes no positional arguments TypeError: kqueue() takes no keyword arguments TypeError: type 'select.kqueue' is not an acceptable base type
+True -1 1 0 0 0 True True
+[] []
+1 True -1 3 kevent
+[]
+1 True -2 12345 True
+ValueError: Length of eventlist must be 0 or positive, got -1 TypeError: changelist must be an iterable of select.kevent objects TypeError: timeout argument must be a number or None, got str ValueError: timeout must be positive or None TypeError: changelist is not iterable
+True True True TypeError: unhashable type: 'select.kevent' False 18446744073709551615 -1
+TypeError: kevent() missing required argument 'ident' (pos 1) OverflowError: signed short integer is greater than maximum TypeError: 'x' is an invalid keyword argument for kevent() OverflowError: can't convert negative value to size_t TypeError: argument must be an int, or have a fileno() method. TypeError: kevent() argument 6 must be int, not str
+0 -5 TypeError: can't delete numeric/char attribute
+0 1
+True ValueError: I/O operation on closed kqueue object ValueError: I/O operation on closed kqueue object
+KqueueSelector
+[(True, 'd', 1)]
+45

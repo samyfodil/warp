@@ -1,0 +1,94 @@
+group 1
+  inside
+  multiline
+  collapsed
+    in collapsed
+outside
+default: 1
+default: 2
+x: 1
+1: 1
+default: 1
+{ a: [Object] }
+{
+  plain: 1,
+  [Symbol(nodejs.util.inspect.custom)]: [Function: [nodejs.util.inspect.custom]]
+}
+dirxml 1
+┌─────────┬─────┬─────┬──────────────────────────────┐
+│ (index) │ a   │ b   │ c                            │
+├─────────┼─────┼─────┼──────────────────────────────┤
+│ 0       │ 1   │ 'y' │                              │
+│ 1       │ 'z' │     │ [ 1, 2, 3, ... 1 more item ] │
+└─────────┴─────┴─────┴──────────────────────────────┘
+┌─────────┬───┐
+│ (index) │ 0 │
+├─────────┼───┤
+│ 0       │ 1 │
+│ 1       │ 3 │
+└─────────┴───┘
+┌─────────┬──────┬────────┐
+│ (index) │ x    │ Values │
+├─────────┼──────┼────────┤
+│ r1      │      │ 1      │
+│ r2      │ true │        │
+└─────────┴──────┴────────┘
+┌───────────────────┬──────────┬──────────┐
+│ (iteration index) │ Key      │ Values   │
+├───────────────────┼──────────┼──────────┤
+│ 0                 │ 'k'      │ { v: 1 } │
+│ 1                 │ { o: 1 } │ 2        │
+└───────────────────┴──────────┴──────────┘
+┌───────────────────┬────────┐
+│ (iteration index) │ Values │
+├───────────────────┼────────┤
+│ 0                 │ 's'    │
+│ 1                 │ 2      │
+└───────────────────┴────────┘
+┌───────────────────┬─────┬────────┐
+│ (iteration index) │ Key │ Values │
+├───────────────────┼─────┼────────┤
+│ 0                 │ 1   │ 2      │
+└───────────────────┴─────┴────────┘
+┌───────────────────┬────────┐
+│ (iteration index) │ Values │
+├───────────────────┼────────┤
+│ 0                 │ 1      │
+└───────────────────┴────────┘
+not tabular
+┌─────────┐
+│ (index) │
+├─────────┤
+└─────────┘
+ERR_INVALID_ARG_TYPE The "properties" argument must be an instance of Array. Received type string ('bad')
+o:to stdout
+|e:to stderr
+|o:g
+|o:    indented
+|o:fake: 1:02:N.N (h:mm:ss.mmm) extra 1
+|o:min: 1:N.N (m:ss.mmm)
+|o:sec: N.Ns
+|o:ms: N.Nms
+|e:Trace: traced 5
+    at methods.js:68:3
+
+true true false 19 log 2
+x:no new
+ true
+"i:{\n  a: [Object]\n} [\n  'long string one',\n  'long string two'\n]\n"
+TypeError ERR_CONSOLE_WRITABLE_STREAM Console expects a writable stream instance for stdout
+TypeError ERR_CONSOLE_WRITABLE_STREAM Console expects a writable stream instance for stdout
+TypeError ERR_CONSOLE_WRITABLE_STREAM Console expects a writable stream instance for stderr
+TypeError ERR_INVALID_ARG_VALUE The argument 'colorMode' must be one of: 'auto', true, false. Received 'yes'
+RangeError ERR_OUT_OF_RANGE The value of "groupIndentation" is out of range. It must be an integer. Received 1.5
+RangeError ERR_OUT_OF_RANGE The value of "groupIndentation" is out of range. It must be >= 0 && <= 1000. Received 2000
+TypeError ERR_INVALID_ARG_TYPE The "groupIndentation" argument must be of type number. Received type string ('2')
+TypeError ERR_INVALID_ARG_TYPE The "options.inspectOptions" property must be of type object. Received null
+TypeError ERR_INCOMPATIBLE_OPTION_PAIR Option "options.inspectOptions.color" cannot be used in combination with option "colorMode"
+ignoreErrors false: write failed
+lax survived
+published 1
+seen 2
+function 22 ran
+true [object console] [object Object]
+function24

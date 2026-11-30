@@ -1,0 +1,9 @@
+A.f A.x S.g S True True True True
+True
+A.f True T
+None A.f S
+AttributeError 'S' object has no attribute 'missing'
+B2 True B2 B2
+None None
+['__dict__', '__weakref__']
+45

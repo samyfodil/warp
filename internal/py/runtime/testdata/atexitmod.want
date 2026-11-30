@@ -1,0 +1,12 @@
+['_clear', '_ncallbacks', '_run_exitfuncs', 'register', 'unregister'] allow programmer to define multiple exit functions to be executed
+2
+2
+unreg eq
+register() takes at least 1 argument (0 given)
+the first argument must be callable
+True
+45
+last-registered runs first
+f (9,) {}
+E called
+a-b

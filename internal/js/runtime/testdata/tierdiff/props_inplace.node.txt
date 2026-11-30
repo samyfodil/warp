@@ -1,0 +1,10 @@
+inplace 2999,2999,TypeError,set7,acc,acc,8,9,,10,yx,10,TypeError
+grow after 109 110
+dict dict 24
+proto pm,,pm2,pget,pget,pget,other
+lengths 3 2 4 2 5 4 own inh
+names F  Kls bound F max 5
+protos object undefined object undefined undefined object
+global undefined undefined 3
+proxy trap:x trap:x 1
+arguments 100/7/7

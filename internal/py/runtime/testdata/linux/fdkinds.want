@@ -1,0 +1,38 @@
+False True
+None
+None
+7
+None
+18446744073709551614
+OverflowError int too big to convert
+ValueError value must be positive
+TypeError an integer is required
+TypeError an integer is required
+False
+BlockingIOError [Errno 11] Resource temporarily unavailable
+True
+[1, 1, 1]
+8
+1
+ValueError value must be positive
+OverflowError Python int too large for C unsigned int
+TypeError an integer is required
+TypeError an integer is required
+OSError [Errno 22] Invalid argument
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor
+True
+False
+b'hello'
+True
+ValueError embedded null byte
+TypeError expected str, bytes or os.PathLike object, not int
+OSError [Errno 22] Invalid argument
+True
+False
+OSError [Errno 22] Invalid argument
+OSError [Errno 22] Invalid argument
+OverflowError signed integer is greater than maximum
+TypeError 'str' object cannot be interpreted as an integer
+True
+45

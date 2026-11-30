@@ -1,0 +1,183 @@
+package net
+
+import (
+	"io/fs"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/streambase"
+)
+
+// internalBinding('pipe_wrap'): PipeWrap (src/pipe_wrap.cc) over libuv's uv_pipe_t, on a
+// Unix-domain stream socket of the host's (or a descriptor it opens): bind to a path, listen and
+// accept, connect, and the stream itself, as conn.go does for TCP.
+
+// PipeWrap::SocketType and uv_poll's readable / writable bits.
+const (
+	pipeSocket = 0
+	pipeServer = 1
+	pipeIPC    = 2
+	uvReadable = 1
+	uvWritable = 2
+)
+
+func pipeBinding(r *js.Runtime) (js.Value, error) {
+	host := r.Host()
+	if host.Net == nil {
+		return js.Value{}, nerrors.Throw(r.NewError("Error", "the host has no network"))
+	}
+	o, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	streamProto, err := streambase.StreamPrototype(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	asyncProto, err := streambase.AsyncWrapPrototype(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ctor, err := r.NewConstructor("Pipe", func(call js.FunctionCall) (js.Value, error) {
+		typ, err := call.Argument(0).ToInteger()
+		if err != nil {
+			return js.Value{}, err
+		}
+		provider := "PIPEWRAP"
+		if typ == pipeServer {
+			provider = "PIPESERVERWRAP"
+		}
+		if err := setDefaults(call.This); err != nil {
+			return js.Value{}, err
+		}
+		st, err := streambase.New(r, call.This, eventloop.Provider(provider))
+		if err != nil {
+			return js.Value{}, err
+		}
+		t := &conn{Stream: st, net: host.Net, kind: kindPipe}
+		st.Ext = t
+		st.Hooks = streambase.Hooks{
+			WantRead:  func() bool { return t.listening },
+			Readable:  t.accept,
+			WantWrite: func() bool { return t.connecting != nil },
+			Writable:  t.finishConnect,
+			// uv__pipe_close: the path the pipe bound goes with it.
+			Closed: func() {
+				if t.pipeName != "" && t.pipeName[0] != 0 {
+					host.FS.Remove(t.pipeName) // libuv ignores the unlink's result too
+				}
+			},
+		}
+		return js.Value{}, nil
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := proto.SetPrototype(streamProto); err != nil {
+		return js.Value{}, err
+	}
+	method := func(f func(t *conn, call js.FunctionCall) (js.Value, error)) js.Func {
+		return func(call js.FunctionCall) (js.Value, error) {
+			t, err := connOf(r, call.This)
+			if err != nil {
+				return r.ToValue(streambase.UVErr("EBADF"))
+			}
+			return f(t, call)
+		}
+	}
+	fns := map[string]js.Func{
+		"open": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			fd, err := call.Argument(0).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := setNonblock(r, int(fd)); err != nil {
+				return r.ToValue(streambase.UVCode(err))
+			}
+			t.Open(int(fd))
+			return r.ToValue(0)
+		}),
+		"bind": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			name := call.Argument(0).String()
+			if err := t.socket(afUnix); err != nil {
+				return r.ToValue(streambase.UVCode(err))
+			}
+			if err := t.net.Bind(t.Fd(), &hostos.SockaddrUnix{Name: name}); err != nil {
+				return r.ToValue(streambase.UVCode(err))
+			}
+			t.pipeName = name
+			return r.ToValue(0)
+		}),
+		"listen": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			return t.listen(r, call)
+		}),
+		"connect": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			return t.dial(r, call.Argument(0), afUnix, &hostos.SockaddrUnix{Name: call.Argument(1).String()}, "PIPECONNECTWRAP")
+		}),
+		// fchmod is uv_pipe_chmod: the bound path made readable and/or writable by everyone.
+		"fchmod": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
+			mode, err := call.Argument(0).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if t.pipeName == "" || mode&^(uvReadable|uvWritable) != 0 || mode == 0 {
+				return r.ToValue(streambase.UVErr("EINVAL"))
+			}
+			fi, err := host.FS.Stat(t.pipeName)
+			if err != nil {
+				return r.ToValue(streambase.UVCode(err))
+			}
+			perm := fi.Mode().Perm()
+			if mode&uvReadable != 0 {
+				perm |= 0o444
+			}
+			if mode&uvWritable != 0 {
+				perm |= 0o222
+			}
+			return r.ToValue(errCode(host.FS.Chmod(t.pipeName, fi.Mode()&^fs.ModePerm|perm)))
+		}),
+	}
+	for name, f := range fns {
+		if err := goutil.SetFunc(r, proto, name, f); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := o.Set("Pipe", ctor); err != nil {
+		return js.Value{}, err
+	}
+	r.SetData(ctorKey{kindPipe}, ctor)
+	connectCtor, err := r.NewConstructor("PipeConnectWrap", func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
+	if err != nil {
+		return js.Value{}, err
+	}
+	cp, err := connectCtor.Get("prototype")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := cp.SetPrototype(asyncProto); err != nil {
+		return js.Value{}, err
+	}
+	if err := o.Set("PipeConnectWrap", connectCtor); err != nil {
+		return js.Value{}, err
+	}
+	consts, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, c := range []struct {
+		k string
+		v int
+	}{{"SOCKET", pipeSocket}, {"SERVER", pipeServer}, {"IPC", pipeIPC}, {"UV_READABLE", uvReadable}, {"UV_WRITABLE", uvWritable}} {
+		if err := consts.Set(c.k, c.v); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, o.Set("constants", consts)
+}

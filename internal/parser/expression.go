@@ -1,0 +1,1223 @@
+package parser
+
+import (
+	"strings"
+
+	"github.com/samyfodil/warp/internal/ast"
+	"github.com/samyfodil/warp/internal/parser/file"
+	"github.com/samyfodil/warp/internal/parser/token"
+	"github.com/samyfodil/warp/internal/parser/unistring"
+)
+
+// parseIdentifierName consumes the current identifier-shaped token and returns its text and start
+// position, for plain NAME uses (labels, function/class names, `new.target`).
+func (self *_parser) parseIdentifierName() (string, file.Idx) {
+	name := self.parsedLiteral.String()
+	idx := self.idx
+	self.next()
+	return name, idx
+}
+
+func (self *_parser) parsePrimaryExpression() ast.Expr {
+	literal, parsedLiteral := self.literal, self.parsedLiteral
+	idx := self.idx
+	switch self.token {
+	case token.IDENTIFIER:
+		self.next()
+		return &ast.Ident{Name: parsedLiteral.String()}
+	case token.NULL:
+		self.next()
+		return &ast.NullLit{}
+	case token.BOOLEAN:
+		self.next()
+		value := false
+		switch parsedLiteral {
+		case "true":
+			value = true
+		case "false":
+			value = false
+		default:
+			self.error(idx, "Illegal boolean literal")
+		}
+		return &ast.BoolLit{Value: value}
+	case token.STRING:
+		self.next()
+		return &ast.StringLit{Value: toUTF16(parsedLiteral), Raw: rawStringBody(literal)}
+	case token.NUMBER:
+		self.next()
+		v, err := parseNumberLiteral(literal)
+		if err != nil {
+			self.error(idx, err.Error())
+			v = numLit{kind: numInt, i: 0}
+		}
+		switch v.kind {
+		case numInt:
+			return &ast.NumberLit{Value: float64(v.i), LegacyOctal: isLegacyOctalLiteral(literal)}
+		case numFloat:
+			return &ast.NumberLit{Value: v.f, LegacyOctal: isLegacyOctalLiteral(literal)}
+		case numBig:
+			return &ast.BigIntLit{Value: v.big.String()}
+		default:
+			return &ast.NumberLit{}
+		}
+	case token.SLASH, token.QUOTIENT_ASSIGN:
+		return self.parseRegExpLiteral()
+	case token.LEFT_BRACE:
+		return self.parseObjectLiteral()
+	case token.LEFT_BRACKET:
+		return self.parseArrayLiteral()
+	case token.LEFT_PARENTHESIS:
+		return self.parseParenthesisedExpression()
+	case token.BACKTICK:
+		return self.parseTemplateLiteral()
+	case token.THIS:
+		self.next()
+		return &ast.ThisExpr{}
+	case token.SUPER:
+		return self.parseSuperProperty()
+	case token.IMPORT:
+		return self.parseImportExpression()
+	case token.ASYNC:
+		if f := self.parseMaybeAsyncFunction(false); f != nil {
+			return f.(ast.Expr)
+		}
+	case token.FUNCTION:
+		return self.parseFunction(false, false, idx).(ast.Expr)
+	case token.CLASS:
+		return self.parseClass(false, nil).(ast.Expr)
+	case token.AT:
+		decorators := self.parseDecoratorList()
+		return self.parseClass(false, decorators).(ast.Expr)
+	}
+
+	if self.isBindingId(self.token) {
+		self.next()
+		return &ast.Ident{Name: parsedLiteral.String()}
+	}
+
+	self.errorUnexpectedToken(self.token)
+	self.nextStatement()
+	return &ast.InvalidExpr{}
+}
+
+// parseSuperProperty parses `super.x`, `super[e]` and `super(...)`.
+func (self *_parser) parseSuperProperty() ast.Expr {
+	idx := self.idx
+	self.next()
+	switch self.token {
+	case token.PERIOD:
+		self.next()
+		if !token.IsId(self.token) {
+			self.expect(token.IDENTIFIER)
+			self.nextStatement()
+			return &ast.InvalidExpr{}
+		}
+		name, _ := self.parseIdentifierName()
+		return &ast.SuperMemberExpr{Key: name}
+	case token.LEFT_BRACKET:
+		self.next()
+		ke := self.parseExpression()
+		self.expect(token.RIGHT_BRACKET)
+		return &ast.SuperMemberExpr{KeyExpr: ke, Computed: true}
+	case token.LEFT_PARENTHESIS:
+		args := self.parseArgumentList()
+		return &ast.SuperCallExpr{Args: args, Pos: ast.Pos(idx)}
+	default:
+		self.error(idx, "'super' keyword unexpected here")
+		self.nextStatement()
+		return &ast.InvalidExpr{}
+	}
+}
+
+// parseParenthesisedExpression parses `( Expression )`. One element drops the parens; several build a
+// SeqExpr, which parseAssignmentExpression reparses as parameters if `=>` follows.
+func (self *_parser) parseParenthesisedExpression() ast.Expr {
+	opening := self.idx
+	self.expect(token.LEFT_PARENTHESIS)
+	var list []ast.Expr
+	if self.token != token.RIGHT_PARENTHESIS {
+		for {
+			if self.token == token.ELLIPSIS {
+				self.errorUnexpectedToken(token.ELLIPSIS)
+				self.next()
+				self.parseAssignmentExpression()
+				list = append(list, &ast.InvalidExpr{})
+			} else {
+				list = append(list, self.parseAssignmentExpression())
+			}
+			if self.token != token.COMMA {
+				break
+			}
+			self.next()
+			if self.token == token.RIGHT_PARENTHESIS {
+				self.errorUnexpectedToken(token.RIGHT_PARENTHESIS)
+				break
+			}
+		}
+	}
+	self.expect(token.RIGHT_PARENTHESIS)
+	if len(list) == 1 && len(self.errors) == 0 {
+		return list[0]
+	}
+	if len(list) == 0 {
+		self.errorUnexpectedToken(token.RIGHT_PARENTHESIS)
+		_ = opening
+		return &ast.InvalidExpr{}
+	}
+	return &ast.SeqExpr{Exprs: list}
+}
+
+func (self *_parser) parseRegExpLiteral() ast.Expr {
+	offset := self.chrOffset - 1 // opening slash already scanned
+	if self.token == token.QUOTIENT_ASSIGN {
+		offset--
+	}
+	idx := self.idxOf(offset)
+	pattern, _, err := self.scanString(offset, false)
+	if err == "" {
+		pattern = pattern[1 : len(pattern)-1]
+	}
+	flags := ""
+	if !isLineTerminator(self.chr) && !isLineWhiteSpace(self.chr) {
+		self.next()
+		if self.token == token.IDENTIFIER {
+			flags = self.literal
+			self.next()
+		}
+	} else {
+		self.next()
+	}
+	if verr := validateRegExp(pattern, flags); verr != nil {
+		self.error(idx, "%s", verr.Error())
+	}
+	return &ast.RegExpLit{Pattern: pattern, Flags: flags}
+}
+
+func (self *_parser) awaitIsIdentifier() bool {
+	return !self.scope.allowAwait && !self.isModule
+}
+
+func (self *_parser) isBindingId(tok token.Token) bool {
+	if tok == token.IDENTIFIER {
+		return true
+	}
+	if tok == token.AWAIT {
+		return self.awaitIsIdentifier()
+	}
+	if tok == token.YIELD {
+		return !self.scope.allowYield
+	}
+	return token.IsUnreservedWord(tok)
+}
+
+func (self *_parser) tokenToBindingId() {
+	if self.isBindingId(self.token) {
+		self.token = token.IDENTIFIER
+	}
+}
+
+// parseCallExpression parses the Arguments of a call on left. The call's position is the one a stack
+// frame suspended in it reports and the one a TypeError about the callee names: as V8 has it, the
+// token before the `(` when that is an identifier (`a.b.c()` → `c`, `f()` → `f`), else the `(` itself
+// (`o['f']()`, `f()()`, `(0, f)()`).
+func (self *_parser) parseCallExpression(left ast.Expr, optional bool) ast.Expr {
+	pos := ast.Pos(self.idx)
+	if callableToken(self.prevToken) {
+		pos = ast.Pos(self.prevIdx)
+	}
+	args := self.parseArgumentList()
+	return &ast.CallExpr{Callee: left, Args: args, Optional: optional, Pos: pos}
+}
+
+// callableToken is V8's Token::IsCallable: an identifier, or a word that can be one.
+func callableToken(tkn token.Token) bool {
+	return tkn == token.IDENTIFIER || tkn == token.OF || tkn == token.SUPER || token.IsUnreservedWord(tkn)
+}
+
+func (self *_parser) parseDotMember(left ast.Expr, optional bool) ast.Expr {
+	self.next() // consume `.` or `?.`
+	if self.token == token.PRIVATE_IDENTIFIER {
+		name := strings.TrimPrefix(self.parsedLiteral.String(), "#")
+		self.next()
+		return &ast.PrivateMemberExpr{Obj: left, Name: name, Optional: optional}
+	}
+	if !token.IsId(self.token) {
+		self.expect(token.IDENTIFIER)
+		self.nextStatement()
+		return &ast.InvalidExpr{}
+	}
+	keyIdx := self.idx
+	name, _ := self.parseIdentifierName()
+	return &ast.MemberExpr{Obj: left, Key: name, Optional: optional, Pos: ast.Pos(keyIdx)}
+}
+
+func (self *_parser) parseBracketMember(left ast.Expr, optional bool) ast.Expr {
+	bracketIdx := self.expect(token.LEFT_BRACKET)
+	member := self.parseExpression()
+	self.expect(token.RIGHT_BRACKET)
+	return &ast.MemberExpr{Obj: left, KeyExpr: member, Computed: true, Optional: optional, Pos: ast.Pos(bracketIdx)}
+}
+
+// importMetaFollows reports whether the IMPORT token at the cursor begins `import.meta`.
+func (self *_parser) importMetaFollows() bool {
+	st := self.mark(nil)
+	defer self.restore(st)
+	self.next()
+	if self.token != token.PERIOD {
+		return false
+	}
+	self.next()
+	return self.literal == "meta"
+}
+
+func (self *_parser) parseNewExpression() ast.Expr {
+	idx := self.expect(token.NEW)
+	if self.token == token.PERIOD {
+		self.next()
+		if self.literal == "target" {
+			self.next()
+			return &ast.NewTargetExpr{}
+		}
+		self.errorUnexpectedToken(token.IDENTIFIER)
+	}
+	if self.token == token.IMPORT && !self.importMetaFollows() {
+		self.error(self.idx, "Cannot use new with import()")
+		self.nextStatement()
+		return &ast.InvalidExpr{}
+	}
+	callee := self.parseLeftHandSideExpression()
+	if _, bad := callee.(*ast.InvalidExpr); bad {
+		return callee
+	}
+	var args []ast.Expr
+	if self.token == token.LEFT_PARENTHESIS {
+		args = self.parseArgumentList()
+	}
+	return &ast.NewExpr{Callee: callee, Args: args, Pos: ast.Pos(idx)}
+}
+
+// parseLeftHandSideExpression parses a MemberExpression (member access + tagged templates, no
+// call). Used for `new`'s callee, where a bare `(` starts the NewExpression's own arguments.
+func (self *_parser) parseLeftHandSideExpression() ast.Expr {
+	var left ast.Expr
+	if self.token == token.NEW {
+		left = self.parseNewExpression()
+	} else {
+		left = self.parsePrimaryExpression()
+	}
+	for {
+		switch self.token {
+		case token.PERIOD:
+			left = self.parseDotMember(left, false)
+		case token.LEFT_BRACKET:
+			left = self.parseBracketMember(left, false)
+		case token.BACKTICK:
+			left = self.parseTaggedTemplateLiteral(left)
+		default:
+			return left
+		}
+	}
+}
+
+// parseLeftHandSideExpressionAllowCall parses a full LeftHandSideExpression: member access, calls,
+// and optional chains.
+func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
+	allowIn := self.scope.allowIn
+	self.scope.allowIn = true
+	defer func() { self.scope.allowIn = allowIn }()
+
+	var left ast.Expr
+	if self.token == token.NEW {
+		left = self.parseNewExpression()
+	} else {
+		left = self.parsePrimaryExpression()
+	}
+
+	optionalChain := false
+	for {
+		switch self.token {
+		case token.PERIOD:
+			left = self.parseDotMember(left, false)
+		case token.LEFT_BRACKET:
+			left = self.parseBracketMember(left, false)
+		case token.LEFT_PARENTHESIS:
+			left = self.parseCallExpression(left, false)
+		case token.BACKTICK:
+			if optionalChain {
+				self.error(self.idx, "Invalid template literal on optional chain")
+				self.nextStatement()
+				return &ast.InvalidExpr{}
+			}
+			left = self.parseTaggedTemplateLiteral(left)
+		case token.QUESTION_DOT:
+			optionalChain = true
+			switch self.peek() {
+			case token.LEFT_BRACKET:
+				self.next()
+				left = self.parseBracketMember(left, true)
+			case token.LEFT_PARENTHESIS:
+				self.next()
+				left = self.parseCallExpression(left, true)
+			case token.BACKTICK:
+				self.error(self.idx, "Invalid template literal on optional chain")
+				self.next()
+				self.nextStatement()
+				return &ast.InvalidExpr{}
+			default:
+				left = self.parseDotMember(left, true)
+			}
+		default:
+			if optionalChain {
+				return &ast.OptChainExpr{Expr: left}
+			}
+			return left
+		}
+	}
+}
+
+func (self *_parser) parseArgumentList() []ast.Expr {
+	self.expect(token.LEFT_PARENTHESIS)
+	var args []ast.Expr
+	for self.token != token.RIGHT_PARENTHESIS && self.token != token.EOF {
+		if self.token == token.ELLIPSIS {
+			self.next()
+			start := self.idx
+			x := self.parseAssignmentExpression()
+			args = append(args, &ast.SpreadExpr{X: x, Pos: self.v8Pos(x, start)})
+		} else {
+			args = append(args, self.parseAssignmentExpression())
+		}
+		if self.token != token.COMMA {
+			break
+		}
+		self.next()
+	}
+	self.expect(token.RIGHT_PARENTHESIS)
+	return args
+}
+
+// validUpdateTarget reports whether operand is a legal ++/-- target, reporting the standard error
+// otherwise. Legal shapes: a plain identifier, a member expression, a private-member expression, or
+// a super-member expression.
+func (self *_parser) validUpdateTarget(idx file.Idx, operand ast.Expr) bool {
+	switch t := operand.(type) {
+	case *ast.Ident, *ast.MemberExpr, *ast.PrivateMemberExpr, *ast.SuperMemberExpr:
+		return true
+	case *ast.CallExpr:
+		return !t.Optional
+	}
+	self.error(idx, "Invalid left-hand side in assignment")
+	self.nextStatement()
+	return false
+}
+
+// updateExprFor's default is unreachable: validUpdateTarget already rejected other shapes; it exists
+// because the operand is an interface the compiler cannot check for exhaustiveness.
+func updateExprFor(op string, prefix bool, operand ast.Expr) ast.Expr {
+	switch t := operand.(type) {
+	case *ast.CallExpr:
+		if prefix {
+			return callTarget(t, "Invalid left-hand side expression in prefix operation", nil)
+		}
+		return callTarget(t, "Invalid left-hand side expression in postfix operation", nil)
+	case *ast.Ident:
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, Name: t.Name}
+	case *ast.MemberExpr:
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, Target: t}
+	case *ast.PrivateMemberExpr:
+		return &ast.UpdateExpr{Op: op, Prefix: prefix, PrivTarget: t}
+	case *ast.SuperMemberExpr:
+		return &ast.SuperMemberUpdate{Key: t.Key, KeyExpr: t.KeyExpr, Computed: t.Computed, Op: op, Prefix: prefix}
+	}
+	return &ast.InvalidExpr{}
+}
+
+func (self *_parser) parseUpdateExpression() ast.Expr {
+	switch self.token {
+	case token.INCREMENT, token.DECREMENT:
+		tkn := self.token
+		idx := self.idx
+		self.next()
+		operand := self.parseUnaryExpression()
+		if !self.validUpdateTarget(idx, operand) {
+			return &ast.InvalidExpr{}
+		}
+		return updateExprFor(tkn.String(), true, operand)
+	default:
+		operand := self.parseLeftHandSideExpressionAllowCall()
+		if self.token == token.INCREMENT || self.token == token.DECREMENT {
+			if self.implicitSemicolon {
+				return operand
+			}
+			tkn := self.token
+			idx := self.idx
+			self.next()
+			if !self.validUpdateTarget(idx, operand) {
+				return &ast.InvalidExpr{}
+			}
+			return updateExprFor(tkn.String(), false, operand)
+		}
+		return operand
+	}
+}
+
+func (self *_parser) parseUnaryExpression() ast.Expr {
+	switch self.token {
+	case token.PLUS, token.MINUS, token.NOT, token.BITWISE_NOT:
+		fallthrough
+	case token.DELETE, token.VOID, token.TYPEOF:
+		tkn := self.token
+		self.next()
+		operand := self.parseUnaryExpression()
+		if tkn == token.DELETE {
+			if pm, isPriv := operand.(*ast.PrivateMemberExpr); isPriv {
+				self.error(self.idx, "Delete of a private member is not allowed")
+				_ = pm
+				return &ast.InvalidExpr{}
+			}
+		}
+		return &ast.UnaryExpr{Op: tkn.String(), X: operand}
+	case token.AWAIT:
+		if self.scope.allowAwait {
+			idx := self.idx
+			self.next()
+			if !self.scope.inAsync {
+				self.errorUnexpectedToken(token.AWAIT)
+				return &ast.InvalidExpr{}
+			}
+			if self.scope.inFuncParams {
+				self.error(idx, "Illegal await-expression in formal parameters of async function")
+			}
+			operand := self.parseUnaryExpression()
+			return &ast.AwaitExpr{Arg: operand}
+		}
+	}
+	return self.parseUpdateExpression()
+}
+
+func (self *_parser) parseExponentiationExpression() ast.Expr {
+	parenthesis := self.token == token.LEFT_PARENTHESIS
+	left := self.parseUnaryExpression()
+
+	if self.token == token.EXPONENT {
+		if !parenthesis {
+			if u, ok := left.(*ast.UnaryExpr); ok && u.Op != "++" && u.Op != "--" {
+				self.error(self.idx, "Unary operator used immediately before exponentiation expression. Parenthesis must be used to disambiguate operator precedence")
+			}
+		}
+		for {
+			self.next()
+			right := self.parseExponentiationExpression()
+			left = &ast.BinaryExpr{Op: token.EXPONENT.String(), Left: left, Right: right}
+			if self.token != token.EXPONENT {
+				break
+			}
+		}
+	}
+	return left
+}
+
+// shiftAdditiveMultPrec is the precedence table (higher binds tighter) for the multiplicative, additive
+// and shift levels. ok is false for any other token, which ends climbBinary.
+func shiftAdditiveMultPrec(tok token.Token) (prec int, ok bool) {
+	switch tok {
+	case token.SHIFT_LEFT, token.SHIFT_RIGHT, token.UNSIGNED_SHIFT_RIGHT:
+		return 1, true
+	case token.PLUS, token.MINUS:
+		return 2, true
+	case token.MULTIPLY, token.SLASH, token.REMAINDER:
+		return 3, true
+	}
+	return 0, false
+}
+
+// climbBinary is precedence climbing: minPrec is the lowest precedence folded in; the right operand is
+// parsed with prec+1, which makes `a - b - c` group as `(a - b) - c`.
+func (self *_parser) climbBinary(left ast.Expr, minPrec int) ast.Expr {
+	for {
+		prec, ok := shiftAdditiveMultPrec(self.token)
+		if !ok || prec < minPrec {
+			return left
+		}
+		tkn := self.token
+		self.next()
+		right := self.climbBinary(self.parseExponentiationExpression(), prec+1)
+		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+	}
+}
+
+// parseShiftExpression parses the shift/additive/multiplicative cluster via climbBinary.
+func (self *_parser) parseShiftExpression() ast.Expr {
+	return self.climbBinary(self.parseExponentiationExpression(), 0)
+}
+
+func (self *_parser) parseRelationalExpression() ast.Expr {
+	allowIn := self.scope.allowIn
+
+	var left ast.Expr
+	if allowIn && self.token == token.PRIVATE_IDENTIFIER {
+		name := strings.TrimPrefix(self.parsedLiteral.String(), "#")
+		privIdx := self.idx
+		self.next()
+		if self.token != token.IN {
+			self.error(privIdx, "Unexpected private name")
+			self.nextStatement()
+			return &ast.InvalidExpr{}
+		}
+		self.next()
+		self.scope.allowIn = true
+		right := self.parseShiftExpression()
+		self.scope.allowIn = allowIn
+		// `#x in o` is a RelationalExpression and may be the left operand of a further relational operator
+		// (`#x in o in {false:1}`).
+		left = &ast.PrivateInExpr{Name: name, Obj: right}
+	} else {
+		left = self.parseShiftExpression()
+	}
+
+	self.scope.allowIn = true
+	defer func() { self.scope.allowIn = allowIn }()
+
+	for {
+		switch self.token {
+		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
+			tkn := self.token
+			self.next()
+			right := self.parseShiftExpression()
+			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+		case token.INSTANCEOF:
+			tkn := self.token
+			self.next()
+			right := self.parseShiftExpression()
+			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+		case token.IN:
+			if !allowIn {
+				return left
+			}
+			tkn := self.token
+			self.next()
+			right := self.parseShiftExpression()
+			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+		default:
+			return left
+		}
+	}
+}
+
+// equalityBitwisePrec is shiftAdditiveMultPrec's counterpart for equality and the bitwise AND/XOR/OR levels.
+func equalityBitwisePrec(tok token.Token) (prec int, ok bool) {
+	switch tok {
+	case token.OR:
+		return 1, true
+	case token.EXCLUSIVE_OR:
+		return 2, true
+	case token.AND:
+		return 3, true
+	case token.EQUAL, token.NOT_EQUAL, token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
+		return 4, true
+	}
+	return 0, false
+}
+
+// climbEqualityBitwise is climbBinary's counterpart for the equality/bitwise cluster — see its doc
+// comment for how precedence climbing works.
+func (self *_parser) climbEqualityBitwise(left ast.Expr, minPrec int) ast.Expr {
+	for {
+		prec, ok := equalityBitwisePrec(self.token)
+		if !ok || prec < minPrec {
+			return left
+		}
+		tkn := self.token
+		self.next()
+		right := self.climbEqualityBitwise(self.parseRelationalExpression(), prec+1)
+		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+	}
+}
+
+// parseBitwiseOrExpression parses the equality/bitwise cluster via climbEqualityBitwise.
+func (self *_parser) parseBitwiseOrExpression() ast.Expr {
+	return self.climbEqualityBitwise(self.parseRelationalExpression(), 0)
+}
+
+func (self *_parser) parseLogicalAndExpression() ast.Expr {
+	left := self.parseBitwiseOrExpression()
+	for self.token == token.LOGICAL_AND {
+		self.next()
+		right := self.parseBitwiseOrExpression()
+		left = &ast.BinaryExpr{Op: token.LOGICAL_AND.String(), Left: left, Right: right}
+	}
+	return left
+}
+
+func isLogicalAndExpr(e ast.Expr) bool {
+	b, ok := e.(*ast.BinaryExpr)
+	return ok && b.Op == token.LOGICAL_AND.String()
+}
+
+func (self *_parser) parseLogicalOrExpression() ast.Expr {
+	var idx file.Idx
+	parenthesis := self.token == token.LEFT_PARENTHESIS
+	left := self.parseLogicalAndExpression()
+
+	if self.token == token.LOGICAL_OR || !parenthesis && isLogicalAndExpr(left) {
+		for {
+			switch self.token {
+			case token.LOGICAL_OR:
+				self.next()
+				right := self.parseLogicalAndExpression()
+				left = &ast.BinaryExpr{Op: token.LOGICAL_OR.String(), Left: left, Right: right}
+			case token.COALESCE:
+				idx = self.idx
+				goto mixed
+			default:
+				return left
+			}
+		}
+	} else {
+		for {
+			switch self.token {
+			case token.COALESCE:
+				idx = self.idx
+				self.next()
+				parenthesis := self.token == token.LEFT_PARENTHESIS
+				right := self.parseLogicalAndExpression()
+				if !parenthesis && isLogicalAndExpr(right) {
+					goto mixed
+				}
+				left = &ast.BinaryExpr{Op: token.COALESCE.String(), Left: left, Right: right}
+			case token.LOGICAL_OR:
+				idx = self.idx
+				goto mixed
+			default:
+				return left
+			}
+		}
+	}
+
+mixed:
+	self.error(idx, "Logical expressions and coalesce expressions cannot be mixed. Wrap either by parentheses")
+	return left
+}
+
+func (self *_parser) parseConditionalExpression() ast.Expr {
+	left := self.parseLogicalOrExpression()
+	if self.token == token.QUESTION_MARK {
+		self.next()
+		allowIn := self.scope.allowIn
+		self.scope.allowIn = true
+		consequent := self.parseAssignmentExpression()
+		self.scope.allowIn = allowIn
+		self.expect(token.COLON)
+		alternate := self.parseAssignmentExpression()
+		return &ast.CondExpr{Cond: left, Then: consequent, Else: alternate}
+	}
+	return left
+}
+
+func (self *_parser) parseArrowFunction(start file.Idx, async bool, params []ast.Param, restName string) ast.Expr {
+	self.expect(token.ARROW)
+	body, end := self.parseArrowFunctionBody(async)
+	return &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, Body: body, IsAsync: async, Source: self.slice(start, end)}
+}
+
+func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast.Expr {
+	if async != self.scope.allowAwait {
+		self.scope.allowAwait = async
+		defer func() { self.scope.allowAwait = !async }()
+	}
+	self.tokenToBindingId()
+	if self.token != token.IDENTIFIER {
+		self.errorUnexpectedToken(self.token)
+		self.next()
+		return &ast.InvalidExpr{}
+	}
+	name := self.parsedLiteral.String()
+	self.next()
+	return self.parseArrowFunction(start, async, []ast.Param{{Name: name}}, "")
+}
+
+// parseAssignmentExpression parses an AssignmentExpression. Ambiguous `(...)`, `[...]` and `{...}` are
+// parsed as expressions first, then restore()d and reparsed as parameters or a pattern when `=>` or `=`
+// follows; restore() also drops tentative errors (see pattern.go).
+func (self *_parser) parseAssignmentExpression() ast.Expr {
+	start := self.idx
+	parenthesis := false
+	async := false
+	var state parserState
+	self.mark(&state) // always mark: an array/object literal target may need restore()+reparse below
+	switch self.token {
+	case token.LEFT_PARENTHESIS:
+		parenthesis = true
+	case token.ASYNC:
+		tok := self.peek()
+		if self.isBindingId(tok) {
+			self.next()
+			return self.parseSingleArgArrowFunction(start, true)
+		} else if tok == token.LEFT_PARENTHESIS {
+			async = true
+		}
+	case token.YIELD:
+		if self.scope.allowYield {
+			return self.parseYieldExpression()
+		}
+		self.tokenToBindingId()
+	default:
+		self.tokenToBindingId()
+	}
+
+	left := self.parseConditionalExpression()
+
+	var operator token.Token
+	switch self.token {
+	case token.ASSIGN:
+		operator = self.token
+	case token.ADD_ASSIGN:
+		operator = token.PLUS
+	case token.SUBTRACT_ASSIGN:
+		operator = token.MINUS
+	case token.MULTIPLY_ASSIGN:
+		operator = token.MULTIPLY
+	case token.EXPONENT_ASSIGN:
+		operator = token.EXPONENT
+	case token.QUOTIENT_ASSIGN:
+		operator = token.SLASH
+	case token.REMAINDER_ASSIGN:
+		operator = token.REMAINDER
+	case token.AND_ASSIGN:
+		operator = token.AND
+	case token.OR_ASSIGN:
+		operator = token.OR
+	case token.EXCLUSIVE_OR_ASSIGN:
+		operator = token.EXCLUSIVE_OR
+	case token.SHIFT_LEFT_ASSIGN:
+		operator = token.SHIFT_LEFT
+	case token.SHIFT_RIGHT_ASSIGN:
+		operator = token.SHIFT_RIGHT
+	case token.UNSIGNED_SHIFT_RIGHT_ASSIGN:
+		operator = token.UNSIGNED_SHIFT_RIGHT
+	case token.LOGICAL_AND_ASSIGN:
+		operator = token.LOGICAL_AND
+	case token.LOGICAL_OR_ASSIGN:
+		operator = token.LOGICAL_OR
+	case token.COALESCE_ASSIGN:
+		operator = token.COALESCE
+	case token.ARROW:
+		var params []ast.Param
+		var restName string
+		ok := false
+		if id, isID := left.(*ast.Ident); isID {
+			params, ok = []ast.Param{{Name: id.Name}}, true
+		} else if parenthesis {
+			self.restore(&state)
+			params, restName = self.parseFunctionParameterList()
+			ok = true
+		} else if async {
+			if _, isCall := left.(*ast.CallExpr); isCall {
+				if !self.scope.allowAwait {
+					self.scope.allowAwait = true
+					defer func() { self.scope.allowAwait = false }()
+				}
+				self.restore(&state)
+				self.next() // skip "async"
+				params, restName = self.parseFunctionParameterList()
+				ok = true
+			}
+		}
+		if !ok {
+			self.error(self.idx, "Malformed arrow function parameter list")
+			return &ast.InvalidExpr{}
+		}
+		return self.parseArrowFunction(start, async, params, restName)
+	}
+
+	if operator != 0 {
+		idx := self.idx
+		self.next()
+
+		if operator == token.ASSIGN {
+			switch l := left.(type) {
+			case *ast.Ident:
+				return &ast.AssignExpr{Name: l.Name, Value: self.parseAssignmentExpression(), LHSParen: parenthesis}
+			case *ast.MemberExpr:
+				val := self.parseAssignmentExpression()
+				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
+			case *ast.SuperMemberExpr:
+				val := self.parseAssignmentExpression()
+				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
+			case *ast.PrivateMemberExpr:
+				val := self.parseAssignmentExpression()
+				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val}
+			case *ast.CallExpr:
+				if !l.Optional {
+					return callTarget(l, errAssignTarget, self.parseAssignmentExpression())
+				}
+			case *ast.ArrayLit, *ast.ObjectLit:
+				if !parenthesis {
+					self.restore(&state)
+					target := self.parsePattern(assignmentPattern)
+					eq := self.expect(token.ASSIGN)
+					arraySite(target, eq)
+					val := self.parseAssignmentExpression()
+					return &ast.DestructureAssign{Target: target, Value: val, Pos: ast.Pos(eq)}
+				}
+			}
+			self.error(idx, "Invalid left-hand side in assignment")
+			self.nextStatement()
+			return &ast.InvalidExpr{}
+		}
+
+		// Compound / logical assignment.
+		op := operator.String()
+		logical := operator == token.LOGICAL_AND || operator == token.LOGICAL_OR || operator == token.COALESCE
+		rhs := self.parseAssignmentExpression()
+		switch l := left.(type) {
+		case *ast.Ident:
+			if logical {
+				return &ast.BinaryExpr{Op: op, Left: &ast.Ident{Name: l.Name},
+					Right: &ast.AssignExpr{Name: l.Name, Value: rhs, LHSParen: parenthesis}}
+			}
+			read := &ast.Ident{Name: l.Name}
+			return &ast.AssignExpr{Name: l.Name, CompoundRead: read, Value: &ast.BinaryExpr{Op: op, Left: read, Right: rhs}}
+		case *ast.MemberExpr:
+			return &ast.CompoundMemberAssign{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs}
+		case *ast.SuperMemberExpr:
+			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs}
+		case *ast.PrivateMemberExpr:
+			return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Op: op, Logical: logical, Value: rhs}
+		case *ast.CallExpr:
+			if !l.Optional && !logical {
+				return callTarget(l, errAssignTarget, rhs)
+			}
+		}
+		self.error(idx, "Invalid left-hand side in assignment")
+		self.nextStatement()
+		return &ast.InvalidExpr{}
+	}
+
+	return left
+}
+
+func (self *_parser) parseYieldExpression() ast.Expr {
+	idx := self.expect(token.YIELD)
+	if self.scope.inFuncParams {
+		self.error(idx, "Yield expression not allowed in formal parameter")
+	}
+	y := &ast.YieldExpr{Pos: ast.Pos(idx)}
+	if !self.implicitSemicolon && self.token == token.MULTIPLY {
+		y.Delegate = true
+		self.next()
+	}
+	if !self.implicitSemicolon && self.token != token.SEMICOLON && self.token != token.RIGHT_BRACE && self.token != token.EOF {
+		state := self.mark(nil)
+		arg := self.parseAssignmentExpression()
+		if _, bad := arg.(*ast.InvalidExpr); bad {
+			self.restore(state)
+		} else {
+			y.Arg = arg
+		}
+	}
+	return y
+}
+
+func (self *_parser) parseExpression() ast.Expr {
+	left := self.parseAssignmentExpression()
+	if self.token != token.COMMA {
+		return left
+	}
+	exprs := []ast.Expr{left}
+	for self.token == token.COMMA {
+		self.next()
+		exprs = append(exprs, self.parseAssignmentExpression())
+	}
+	return &ast.SeqExpr{Exprs: exprs}
+}
+
+// objKey is one PropertyName — an object-literal property, class element, or object-pattern
+// property key. Shared by all three via parseObjectPropertyKey/staticPatternKey.
+type objKey struct {
+	tkn               token.Token // ILLEGAL when computed
+	literal           string
+	parsedLiteral     unistring.String
+	key               string
+	keyExpr           ast.Expr
+	computed          bool
+	private           bool
+	legacyOctal       bool
+	legacyOctalEscape bool
+	ok                bool
+}
+
+func (self *_parser) parseObjectPropertyKey() objKey {
+	if self.token == token.LEFT_BRACKET {
+		self.next()
+		e := self.parseAssignmentExpression()
+		self.expect(token.RIGHT_BRACKET)
+		return objKey{tkn: token.ILLEGAL, keyExpr: e, computed: true, ok: true}
+	}
+	tkn, literal, parsedLiteral := self.token, self.literal, self.parsedLiteral
+	self.next()
+	if tkn == token.PRIVATE_IDENTIFIER {
+		return objKey{tkn: tkn, key: strings.TrimPrefix(parsedLiteral.String(), "#"), private: true, ok: true}
+	}
+	key, legacyOctal, legacyOctalEscape, ok := staticPatternKey(tkn, literal, parsedLiteral)
+	if !ok {
+		self.errorUnexpectedToken(tkn)
+	}
+	return objKey{tkn: tkn, literal: literal, parsedLiteral: parsedLiteral, key: key, legacyOctal: legacyOctal, legacyOctalEscape: legacyOctalEscape, ok: ok}
+}
+
+func keyedProperty(k objKey, kind string, value ast.Expr) ast.Property {
+	if k.computed {
+		return ast.Property{KeyExpr: k.keyExpr, Computed: true, Value: value, Kind: kind}
+	}
+	return ast.Property{Key: k.key, Value: value, Kind: kind,
+		KeyLegacyOctal: k.legacyOctal, KeyLegacyOctalEscape: k.legacyOctalEscape}
+}
+
+// parseObjectProperty parses one object-literal entry. ok is false for a malformed key that has
+// already been reported (nothing to append).
+func (self *_parser) parseObjectProperty() (ast.Property, bool) {
+	if self.token == token.ELLIPSIS {
+		self.next()
+		return ast.Property{Spread: true, Value: self.parseAssignmentExpression()}, true
+	}
+	keyStart := self.idx
+	generator := false
+	if self.token == token.MULTIPLY {
+		generator = true
+		self.next()
+	}
+	k := self.parseObjectPropertyKey()
+	if !k.computed && !k.ok {
+		return ast.Property{}, false
+	}
+	if k.private {
+		// PropertyDefinition/MethodDefinition in OBJECT LITERAL position has no PrivateIdentifier
+		// production at all — only a ClassElementName does. parseObjectPropertyKey is shared with
+		// class-member parsing (see its doc comment), so the token itself scans fine; reject it
+		// here instead, whichever shape follows (plain method, shorthand, or get/set/async).
+		self.error(keyStart, "Unexpected private name")
+	}
+	{
+		if generator {
+			fl := self.parseMethodDefinition(keyStart, "", true, false)
+			fl.IsMethod = true
+			return keyedProperty(k, "", fl), true
+		}
+		switch {
+		case self.token == token.LEFT_PARENTHESIS:
+			fl := self.parseMethodDefinition(keyStart, "", false, false)
+			fl.IsMethod = true
+			return keyedProperty(k, "", fl), true
+		case self.token == token.COMMA || self.token == token.RIGHT_BRACE || self.token == token.ASSIGN:
+			if self.isBindingId(k.tkn) {
+				name := k.parsedLiteral.String()
+				var val ast.Expr = &ast.Ident{Name: name}
+				if self.token == token.ASSIGN {
+					// CoverInitializedName: a SyntaxError as a plain value, valid only when this whole
+					// literal is reinterpreted as an assignment pattern (parseAssignmentExpression's
+					// restore()+reparse). Report tentatively — restore() erases it if reinterpreted.
+					self.error(self.idx, "Invalid shorthand property initializer")
+					self.next()
+					val = &ast.AssignExpr{Name: name, Value: self.parseAssignmentExpression()}
+				}
+				return ast.Property{Key: name, Value: val}, true
+			}
+			self.errorUnexpectedToken(self.token)
+		case (k.literal == "get" || k.literal == "set" || k.tkn == token.ASYNC) && self.token != token.COLON:
+			var async, gen bool
+			var kind string
+			if k.tkn == token.ASYNC {
+				async = true
+				if self.token == token.MULTIPLY {
+					gen = true
+					self.next()
+				}
+			} else if k.literal == "get" {
+				kind = "get"
+			} else {
+				kind = "set"
+			}
+			k2 := self.parseObjectPropertyKey()
+			if !k2.computed && !k2.ok {
+				return ast.Property{}, false
+			}
+			if k2.private {
+				self.error(keyStart, "Unexpected private name")
+			}
+			fl := self.parseMethodDefinition(keyStart, kind, gen, async)
+			fl.IsMethod = true
+			return keyedProperty(k2, kind, fl), true
+		}
+	}
+	self.expect(token.COLON)
+	v := self.parseAssignmentExpression()
+	p := keyedProperty(k, "", v)
+	// Only the colon form sets [[Prototype]]; a method named __proto__ is an own property.
+	p.ProtoSetter = !k.computed && k.key == "__proto__"
+	return p, true
+}
+
+// parseMethodDefinition parses a method/accessor/generator/async body: `(params) { ... }`.
+func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, generator, async bool) *ast.FuncLit {
+	idx1 := self.idx
+	if generator != self.scope.allowYield {
+		self.scope.allowYield = generator
+		defer func() { self.scope.allowYield = !generator }()
+	}
+	if async != self.scope.allowAwait {
+		self.scope.allowAwait = async
+		defer func() { self.scope.allowAwait = !async }()
+	}
+	params, restName := self.parseFunctionParameterList()
+	switch kind {
+	case "get":
+		if len(params) > 0 || restName != "" {
+			self.error(idx1, "Getter must not have any formal parameters.")
+		}
+	case "set":
+		if len(params) != 1 || restName != "" {
+			self.error(idx1, "Setter must have exactly one formal parameter.")
+		}
+	}
+	body, end := self.parseFunctionBody(async, async, generator)
+	return &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end)}
+}
+
+func (self *_parser) parseObjectLiteral() ast.Expr {
+	self.expect(token.LEFT_BRACE)
+	var props []ast.Property
+	proto := false
+	for self.token != token.RIGHT_BRACE && self.token != token.EOF {
+		start := self.idx
+		p, ok := self.parseObjectProperty()
+		if ok {
+			if p.ProtoSetter {
+				if proto {
+					// An early error for a value, not for a literal reinterpreted as an assignment
+					// pattern: tentative, like CoverInitializedName.
+					self.error(start, "Duplicate __proto__ fields are not allowed in object literals")
+				}
+				proto = true
+			}
+			props = append(props, p)
+		}
+		if self.token != token.RIGHT_BRACE {
+			self.expect(token.COMMA)
+		} else {
+			break
+		}
+	}
+	self.expect(token.RIGHT_BRACE)
+	return &ast.ObjectLit{Props: props}
+}
+
+func (self *_parser) parseArrayLiteral() ast.Expr {
+	self.expect(token.LEFT_BRACKET)
+	var elems []ast.Expr
+	for self.token != token.RIGHT_BRACKET && self.token != token.EOF {
+		if self.token == token.COMMA {
+			self.next()
+			elems = append(elems, nil)
+			continue
+		}
+		if self.token == token.ELLIPSIS {
+			self.next()
+			start := self.idx
+			x := self.parseAssignmentExpression()
+			elems = append(elems, &ast.SpreadExpr{X: x, Pos: self.v8Pos(x, start)})
+		} else {
+			elems = append(elems, self.parseAssignmentExpression())
+		}
+		if self.token != token.RIGHT_BRACKET {
+			self.expect(token.COMMA)
+		}
+	}
+	self.expect(token.RIGHT_BRACKET)
+	return &ast.ArrayLit{Elems: elems}
+}
+
+// templatePart is one cooked/raw segment of a template literal.
+type templatePart struct {
+	literal string
+	parsed  unistring.String
+	valid   bool
+}
+
+// parseTemplateLiteral parses “ `...${expr}...` “ and desugars it immediately into string
+// concatenation (an untagged template). A tagged template is parsed by parseTaggedTemplateLiteral,
+// which shares the scanning loop via parseTemplateLiteralParts instead of calling this.
+func (self *_parser) parseTemplateLiteral() ast.Expr {
+	parts, subs := self.parseTemplateLiteralParts(false)
+	return desugarTemplate(parts, subs)
+}
+
+// parseTemplateLiteralParts scans a template literal's segments and substitutions, shared by the
+// untagged desugaring path (parseTemplateLiteral) and the tagged-template path
+// (parseTaggedTemplateLiteral). tagged suppresses the immediate error report for an invalid cooked
+// escape (a bad escape in a TAGGED template is not a SyntaxError — the cooked value is simply
+// undefined for that segment — matching the old parser's tagged/untagged split).
+func (self *_parser) parseTemplateLiteralParts(tagged bool) ([]templatePart, []ast.Expr) {
+	var parts []templatePart
+	var subs []ast.Expr
+	for {
+		literal, parsed, finished, parseErr, err := self.parseTemplateCharacters()
+		if err != "" {
+			self.error(self.offset, "%s", err)
+		}
+		parts = append(parts, templatePart{literal: literal, parsed: parsed, valid: parseErr == ""})
+		if !tagged && parseErr != "" {
+			self.error(self.offset, "%s", parseErr)
+		}
+		self.next()
+		if finished {
+			break
+		}
+		subs = append(subs, self.parseExpression())
+		if self.token != token.RIGHT_BRACE {
+			self.errorUnexpectedToken(self.token)
+		}
+	}
+	return parts, subs
+}
+
+func (self *_parser) parseTaggedTemplateLiteral(tag ast.Expr) ast.Expr {
+	tickIdx := self.idx
+	parts, subs := self.parseTemplateLiteralParts(true)
+	cooked := make([][]uint16, len(parts))
+	rawSeg := make([][]uint16, len(parts))
+	cookedValid := make([]bool, len(parts))
+	for i, p := range parts {
+		cooked[i] = toUTF16(p.parsed)
+		rawSeg[i] = toUTF16Str(p.literal)
+		cookedValid[i] = p.valid
+	}
+	return &ast.TaggedTemplateExpr{Tag: tag, Cooked: cooked, Raw: rawSeg, CookedValid: cookedValid, Exprs: subs, Pos: ast.Pos(tickIdx)}
+}
+
+// desugarTemplate lowers an untagged template into string concatenation: "a" + x + "b".
+func desugarTemplate(parts []templatePart, subs []ast.Expr) ast.Expr {
+	var result ast.Expr = &ast.StringLit{Value: toUTF16(parts[0].parsed)}
+	for i, e := range subs {
+		result = &ast.BinaryExpr{Op: "+", Left: result, Right: &ast.UnaryExpr{Op: ast.TemplateToStringOp, X: e}}
+		result = &ast.BinaryExpr{Op: "+", Left: result, Right: &ast.StringLit{Value: toUTF16(parts[i+1].parsed)}}
+	}
+	if len(subs) == 0 {
+		return result
+	}
+	return &ast.UnaryExpr{Op: ast.TemplateConcatOp, X: result}
+}
+
+// errAssignTarget is V8's ReferenceError for an assignment to a call.
+const errAssignTarget = "Invalid left-hand side in assignment"
+
+// callTarget is a call written as a target (Annex B, as V8 runs it): the call runs, then the
+// ReferenceError msg is thrown, before an assignment's value would be. The value stays in the tree,
+// never run, so its early errors are still reported.
+func callTarget(call *ast.CallExpr, msg string, value ast.Expr) ast.Expr {
+	call.TargetError = msg
+	if value == nil {
+		return call
+	}
+	return &ast.SeqExpr{Exprs: []ast.Expr{call, value}}
+}

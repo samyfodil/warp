@@ -1,0 +1,209 @@
+package runtime
+
+import "github.com/samyfodil/warp/internal/parser"
+
+// Feature is a language feature a VM can be made without, as V8 leaves one out behind its flag: a
+// host that must behave as an engine of an older version (node, on its V8) turns off what that
+// version did not ship.
+type Feature uint64
+
+// The features WithoutFeatures can leave out, each named for its V8 flag.
+const (
+	// FeatureTemporal (--harmony-temporal): Temporal and Date.prototype.toTemporalInstant.
+	FeatureTemporal Feature = 1 << iota
+	// FeatureShadowRealm (--harmony-shadow-realm): ShadowRealm.
+	FeatureShadowRealm
+	// FeatureExplicitResourceManagement (--js-explicit-resource-management): using and await using,
+	// DisposableStack, AsyncDisposableStack, SuppressedError, %IteratorPrototype%[@@dispose] and
+	// %AsyncIteratorPrototype%[@@asyncDispose].
+	FeatureExplicitResourceManagement
+	// FeatureFloat16Array (--js-float16array): Float16Array, Math.f16round, DataView getFloat16 and
+	// setFloat16.
+	FeatureFloat16Array
+	// FeatureErrorIsError (--js-error-iserror): Error.isError.
+	FeatureErrorIsError
+	// FeatureAtomicsPause (--js-atomics-pause): Atomics.pause.
+	FeatureAtomicsPause
+	// FeatureIteratorSequencing (--js-iterator-sequencing): Iterator.concat.
+	FeatureIteratorSequencing
+	// FeatureJointIteration: Iterator.zip and Iterator.zipKeyed.
+	FeatureJointIteration
+	// FeatureMathSumPrecise (--js-sum-precise): Math.sumPrecise.
+	FeatureMathSumPrecise
+	// FeaturePromiseAllKeyed: Promise.allKeyed and Promise.allSettledKeyed.
+	FeaturePromiseAllKeyed
+	// FeatureRegExpEscape (--js-regexp-escape): RegExp.escape.
+	FeatureRegExpEscape
+	// FeatureUint8ArrayBase64 (--js-base-64): Uint8Array.fromBase64 and fromHex, and its prototype's
+	// toBase64, toHex, setFromBase64 and setFromHex.
+	FeatureUint8ArrayBase64
+	// FeatureImmutableArrayBuffer (--js-immutable-arraybuffer): ArrayBuffer.prototype's
+	// transferToImmutable, sliceToImmutable and immutable.
+	FeatureImmutableArrayBuffer
+	// FeatureUpsert (--js-upsert): Map and WeakMap getOrInsert and getOrInsertComputed.
+	FeatureUpsert
+	// FeatureIntlLocaleInfoFunctions (--harmony-intl-locale-info-func): Intl.Locale.prototype's
+	// getCalendars, getCollations, getHourCycles, getNumberingSystems, getTextInfo, getTimeZones and
+	// getWeekInfo. Without it the locale info is the getters calendars, collations, ... V8 shipped
+	// before them.
+	FeatureIntlLocaleInfoFunctions
+	// FeatureIntlLocaleVariants: Intl.Locale.prototype.variants.
+	FeatureIntlLocaleVariants
+	// FeatureErrorStackAccessor (the error-stack-accessor proposal): stack is an accessor on
+	// Error.prototype. Without it every error gets V8's own unnamed stack accessor, its first property,
+	// the one Error.captureStackTrace installs.
+	FeatureErrorStackAccessor
+)
+
+// WithoutFeatures makes a VM without the features f names: their builtins are not there and their
+// syntax is a syntax error.
+func WithoutFeatures(f Feature) Option { return func(vm *VM) { vm.disabled |= f } }
+
+// featureOn reports whether the VM has f.
+func (vm *VM) featureOn(f Feature) bool { return vm.disabled&f == 0 }
+
+// featureProp is a builtin property a feature brings: key on the object path names, from the
+// realm's global ("Math", "Date.prototype"), or one of the intrinsics no global reaches
+// ("%AsyncIteratorPrototype%"). A key "@@name" is the well-known symbol Symbol.name.
+type featureProp struct {
+	path, key string
+}
+
+var featureProps = map[Feature][]featureProp{
+	FeatureTemporal:    {{"", "Temporal"}, {"Date.prototype", "toTemporalInstant"}},
+	FeatureShadowRealm: {{"", "ShadowRealm"}},
+	FeatureExplicitResourceManagement: {{"", "DisposableStack"}, {"", "AsyncDisposableStack"}, {"", "SuppressedError"},
+		{"Iterator.prototype", "@@dispose"}, {"%AsyncIteratorPrototype%", "@@asyncDispose"}},
+	FeatureFloat16Array: {{"", "Float16Array"}, {"Math", "f16round"}, {"DataView.prototype", "getFloat16"},
+		{"DataView.prototype", "setFloat16"}},
+	FeatureErrorIsError:       {{"Error", "isError"}},
+	FeatureAtomicsPause:       {{"Atomics", "pause"}},
+	FeatureIteratorSequencing: {{"Iterator", "concat"}},
+	FeatureJointIteration:     {{"Iterator", "zip"}, {"Iterator", "zipKeyed"}},
+	FeatureMathSumPrecise:     {{"Math", "sumPrecise"}},
+	FeaturePromiseAllKeyed:    {{"Promise", "allKeyed"}, {"Promise", "allSettledKeyed"}},
+	FeatureRegExpEscape:       {{"RegExp", "escape"}},
+	FeatureUint8ArrayBase64: {{"Uint8Array", "fromBase64"}, {"Uint8Array", "fromHex"}, {"Uint8Array.prototype", "toBase64"},
+		{"Uint8Array.prototype", "toHex"}, {"Uint8Array.prototype", "setFromBase64"}, {"Uint8Array.prototype", "setFromHex"}},
+	FeatureImmutableArrayBuffer: {{"ArrayBuffer.prototype", "transferToImmutable"}, {"ArrayBuffer.prototype", "sliceToImmutable"},
+		{"ArrayBuffer.prototype", "immutable"}},
+	FeatureUpsert: {{"Map.prototype", "getOrInsert"}, {"Map.prototype", "getOrInsertComputed"},
+		{"WeakMap.prototype", "getOrInsert"}, {"WeakMap.prototype", "getOrInsertComputed"}},
+	FeatureIntlLocaleVariants: {{"Intl.Locale.prototype", "variants"}},
+	FeatureErrorStackAccessor: {{"Error.prototype", "stack"}},
+}
+
+// removeDisabledFeatures deletes, from the realm installBuiltins is building, the properties of the
+// features the VM was made without. It runs once every builtin exists and before the intrinsic
+// captures and protectors are armed, and so before any script can see them: a feature off is as if it
+// had never been installed.
+func (vm *VM) removeDisabledFeatures() error {
+	if vm.disabled == 0 {
+		return nil
+	}
+	for f, props := range featureProps {
+		if vm.featureOn(f) {
+			continue
+		}
+		for _, p := range props {
+			obj, ok := vm.featureObject(p.path)
+			if !ok {
+				continue
+			}
+			keyRef, err := vm.featureKey(p.key)
+			if err != nil {
+				return err
+			}
+			vm.deleteProp(obj, keyRef)
+		}
+	}
+	if !vm.featureOn(FeatureIntlLocaleInfoFunctions) {
+		return vm.localeInfoGetters()
+	}
+	return nil
+}
+
+// featureRemoved reports whether removeDisabledFeatures deleted the property key of the object at path.
+func (vm *VM) featureRemoved(path, key string) bool {
+	for f, props := range featureProps {
+		if vm.featureOn(f) {
+			continue
+		}
+		for _, p := range props {
+			if p.path == path && p.key == key {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// featureObject resolves a featureProp path in the current realm.
+func (vm *VM) featureObject(path string) (uint32, bool) {
+	switch path {
+	case "":
+		return vm.globalObj, vm.globalObj != 0
+	case "%AsyncIteratorPrototype%":
+		return vm.asyncIteratorProto, vm.asyncIteratorProto != 0
+	}
+	obj := vm.globalObj
+	for start := 0; start <= len(path); {
+		end := start
+		for end < len(path) && path[end] != '.' {
+			end++
+		}
+		v, ok := vm.ownDataValue(obj, path[start:end])
+		if !ok || !v.IsObjectLike() {
+			return 0, false
+		}
+		obj = v.Ref()
+		start = end + 1
+	}
+	return obj, true
+}
+
+func (vm *VM) featureKey(key string) (uint32, error) {
+	if len(key) > 2 && key[:2] == "@@" {
+		sym, err := vm.wellKnownSymbol(key[2:])
+		if err != nil {
+			return 0, err
+		}
+		return sym.Ref(), nil
+	}
+	return vm.internPropKey(key)
+}
+
+// localeInfoGetters puts V8's getters in the place of the locale info functions: calendars, ... each
+// returning what its getX function does.
+func (vm *VM) localeInfoGetters() error {
+	proto, ok := vm.featureObject("Intl.Locale.prototype")
+	if !ok {
+		return nil
+	}
+	for _, g := range []struct {
+		name string
+		fn   HostFunc
+	}{{"calendars", hostLocaleGetCalendars}, {"collations", hostLocaleGetCollations}, {"hourCycles", hostLocaleGetHourCycles},
+		{"numberingSystems", hostLocaleGetNumberingSystems}, {"textInfo", hostLocaleGetTextInfo},
+		{"timeZones", hostLocaleGetTimeZones}, {"weekInfo", hostLocaleGetWeekInfo}} {
+		method := "get" + string(g.name[0]-'a'+'A') + g.name[1:]
+		keyRef, err := vm.internPropKey(method)
+		if err != nil {
+			return err
+		}
+		vm.deleteProp(proto, keyRef)
+		if err := vm.installGetter(proto, g.name, g.fn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ParseOptions are the parser options the VM's features call for: a parse of its code accepts the
+// syntax it has and no other.
+func (vm *VM) ParseOptions() []parser.Option {
+	if vm.featureOn(FeatureExplicitResourceManagement) {
+		return nil
+	}
+	return []parser.Option{parser.WithoutUsing()}
+}

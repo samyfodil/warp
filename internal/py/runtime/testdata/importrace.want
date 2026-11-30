@@ -1,0 +1,8 @@
+import partial modules seen: 0
+import_module partial modules seen: 0
+mixed partial modules seen: 0
+bodies run more than once: []
+finders serialized: True True False
+re-entrant: True
+RuntimeError not holding the import lock
+thread started by the body waited: True

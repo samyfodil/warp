@@ -1,0 +1,8 @@
+536
+end of program
+del a None
+del b a
+del c c
+resurrect 0
+del in-list-2 None
+del in-list-1 None

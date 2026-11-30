@@ -1,0 +1,6 @@
+2485
+sub pkgdemo.sub pkgdemo
+pkg init pkgdemo pkgdemo [True]
+1 2 2 30 3 3 2 True
+pkgdemo True pkgdemo.inner
+['pkgdemo', 'pkgdemo.deep', 'pkgdemo.inner', 'pkgdemo.sub']

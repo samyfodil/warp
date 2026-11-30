@@ -1,0 +1,113 @@
+name: Release
+
+# A tag v* builds warp for every JIT target, runs each binary on its own OS and arch, and drafts
+# a GitHub release with the archives and their checksums; publishing the draft is done by hand.
+# Pull requests run the same build and run, without the release. warp is pure Go
+# (CGO_ENABLED=0), so one Linux runner cross-compiles every archive.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GO_VERSION: "1.27.x"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: build ${{ matrix.goos }}-${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goos: [linux, darwin, windows]
+        goarch: [amd64, arm64]
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+      - name: build
+        run: |
+          set -euo pipefail
+          version=${GITHUB_SHA::12}
+          [ "$GITHUB_REF_TYPE" = tag ] && version=$GITHUB_REF_NAME
+          ext=""; [ "$GOOS" = windows ] && ext=.exe
+          name="warp-${version}-${GOOS}-${GOARCH}"
+          out="$PWD/dist/$name"
+          mkdir -p "$out"
+          (cd cmd/warp && go build -trimpath -ldflags="-s -w" -o "$out/warp$ext" .)
+          cp LICENSE COPYRIGHT THIRD_PARTY.md README.md "$out/"
+          cd dist
+          if [ "$GOOS" = windows ]; then zip -qr "$name.zip" "$name"; else tar czf "$name.tar.gz" "$name"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warp-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  run:
+    name: run ${{ matrix.goos }}-${{ matrix.goarch }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,    goos: linux,   goarch: amd64 }
+          - { os: ubuntu-24.04-arm, goos: linux,   goarch: arm64 }
+          - { os: macos-15-intel,   goos: darwin,  goarch: amd64 }
+          - { os: macos-15,         goos: darwin,  goarch: arm64 }
+          - { os: windows-latest,   goos: windows, goarch: amd64 }
+          - { os: windows-11-arm,   goos: windows, goarch: arm64 }
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: warp-${{ matrix.goos }}-${{ matrix.goarch }}
+      - name: JavaScript and Python from the archive
+        run: |
+          set -euo pipefail
+          a=$(ls warp-*)
+          case $a in *.zip) unzip -q "$a" ;; *) tar xzf "$a" ;; esac
+          w=$(ls -d warp-*/)warp
+          [ "${{ matrix.goos }}" = windows ] && w=$w.exe
+          js=$("$w" -e '[1, 2, 3].map(x => x * 2).join(",")' | tr -d '\r')
+          py=$("$w" py -c 'import json; print(json.dumps({"total": sum(range(10))}))' | tr -d '\r')
+          echo "js: $js"; echo "py: $py"
+          [ "$js" = "2,4,6" ] && [ "$py" = '{"total": 45}' ]
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: warp-*
+          merge-multiple: true
+      - name: checksums
+        run: cd dist && sha256sum * > SHA256SUMS
+      - name: draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" --generate-notes

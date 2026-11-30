@@ -1,0 +1,103 @@
+42 isExternal,isDate,isArgumentsObject,isBigIntObject,isBooleanObject,isNumberObject,isStringObject,isSymbolObject,isNativeError,isRegExp,isAsyncFunction,isGeneratorFunction,isGeneratorObject,isPromise,isMap,isSet,isMapIterator,isSetIterator,isWeakMap,isWeakSet,isArrayBuffer,isDataView,isSharedArrayBuffer,isProxy,isModuleNamespaceObject,isAnyArrayBuffer,isBoxedPrimitive,isArrayBufferView,isTypedArray,isUint8Array,isUint8ClampedArray,isUint16Array,isUint32Array,isInt8Array,isInt16Array,isInt32Array,isFloat32Array,isFloat64Array,isBigInt64Array,isBigUint64Array,isKeyObject,isCryptoKey
+isExternal function isExternal 0
+isDate function isDate 0
+isArgumentsObject function isArgumentsObject 0
+isBigIntObject function isBigIntObject 0
+isBooleanObject function isBooleanObject 0
+isNumberObject function isNumberObject 0
+isStringObject function isStringObject 0
+isSymbolObject function isSymbolObject 0
+isNativeError function isNativeError 0
+isRegExp function isRegExp 0
+isAsyncFunction function isAsyncFunction 0
+isGeneratorFunction function isGeneratorFunction 0
+isGeneratorObject function isGeneratorObject 0
+isPromise function isPromise 0
+isMap function isMap 0
+isSet function isSet 0
+isMapIterator function isMapIterator 0
+isSetIterator function isSetIterator 0
+isWeakMap function isWeakMap 0
+isWeakSet function isWeakSet 0
+isArrayBuffer function isArrayBuffer 0
+isDataView function isDataView 0
+isSharedArrayBuffer function isSharedArrayBuffer 0
+isProxy function isProxy 0
+isModuleNamespaceObject function isModuleNamespaceObject 0
+isAnyArrayBuffer function isAnyArrayBuffer 0
+isBoxedPrimitive function isBoxedPrimitive 0
+isArrayBufferView function isView 1
+isTypedArray function isTypedArray 1
+isUint8Array function isUint8Array 1
+isUint8ClampedArray function isUint8ClampedArray 1
+isUint16Array function isUint16Array 1
+isUint32Array function isUint32Array 1
+isInt8Array function isInt8Array 1
+isInt16Array function isInt16Array 1
+isInt32Array function isInt32Array 1
+isFloat32Array function isFloat32Array 1
+isFloat64Array function isFloat64Array 1
+isBigInt64Array function isBigInt64Array 1
+isBigUint64Array function isBigUint64Array 1
+isKeyObject function value 1
+isCryptoKey function value 1
+true
+date isDate
+dateProto -
+fakeDate -
+regexp isRegExp
+regexpProto -
+map isMap
+subMap isMap
+mapProto -
+set isSet
+weakMap isWeakMap
+weakSet isWeakSet
+arrayBuffer isArrayBuffer,isAnyArrayBuffer
+sab isSharedArrayBuffer,isAnyArrayBuffer
+dataView isDataView,isArrayBufferView
+u8 isArrayBufferView,isTypedArray,isUint8Array
+promise isPromise
+thenable -
+proxy isProxy
+proxyFn isProxy
+proxyMap isProxy
+mapIter isMapIterator
+setIter isSetIterator
+arrayIter -
+args isArgumentsObject
+error isNativeError
+typeError isNativeError
+subErr isNativeError
+errLike -
+domException -
+genObj isGeneratorObject
+agenObj isGeneratorObject
+gen isGeneratorFunction
+af isAsyncFunction
+agen isAsyncFunction,isGeneratorFunction
+arrow -
+bound -
+plainFn -
+classFn -
+numObj isNumberObject,isBoxedPrimitive
+strObj isStringObject,isBoxedPrimitive
+boolObj isBooleanObject,isBoxedPrimitive
+symObj isSymbolObject,isBoxedPrimitive
+bigObj isBigIntObject,isBoxedPrimitive
+num -
+str -
+bool -
+sym -
+big -
+undef -
+nul -
+obj -
+arr -
+otherDate isDate
+otherMap isMap
+otherErr isNativeError
+otherRe isRegExp
+otherAb isArrayBuffer,isAnyArrayBuffer
+otherGen isGeneratorFunction
+otherPromise isPromise

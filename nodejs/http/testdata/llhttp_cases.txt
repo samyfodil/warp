@@ -1,0 +1,60 @@
+1	0	GET /a?b=1 HTTP/1.1\r\nHost: x\r\nX-A:  v \r\n\r\n	=>	begin|url /a?b=1|field Host|value x|field X-A|value v |headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	PO	ST /p HT	TP/1.0\r\nContent-Len	gth: 5\r\n\r\nhel	lo	=>	begin|url /p|field Content-Len|field gth|value 5|headers 1.0 method=3 status=0 upgrade=0 keepalive=false|body hel|body lo|complete|
+1	0	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2;ext=1\r\nde\r\n0\r\nTrailer: t\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|chunk 3|body abc|chunk done|chunk 2|body de|chunk done|chunk 0|field Trailer|value t|chunk done|complete|
+2	0	HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi	=>	begin|status OK|field Content-Length|value 2|headers 1.1 method=0 status=200 upgrade=0 keepalive=true|body hi|complete|
+2	0	HTTP/1.1 200 OK\r\n\r\nall of it	=>	begin|status OK|headers 1.1 method=0 status=200 upgrade=0 keepalive=false|body all of it|complete|
+1	0	GET /ws HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\nrest	=>	begin|url /ws|field Connection|value Upgrade|field Upgrade|value websocket|headers 1.1 method=1 status=0 upgrade=1 keepalive=true|complete|error HPE_PAUSED_UPGRADE "Pause on CONNECT/Upgrade" at 61
+1	0	CONNECT host:443 HTTP/1.1\r\n\r\n	=>	begin|url host:443|headers 1.1 method=5 status=0 upgrade=1 keepalive=true|complete|error HPE_PAUSED_UPGRADE "Pause on CONNECT/Upgrade" at 29
+1	0	GOT / HTTP/1.1\r\n\r\n	=>	begin|error HPE_INVALID_METHOD "Invalid method encountered" at 1
+1	0	GET / HTTP/1.1\r\nHost : x\r\n\r\n	=>	begin|url /|error HPE_INVALID_HEADER_TOKEN "Invalid header token" at 20
+1	0	POST / HTTP/1.1\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n	=>	begin|url /|field Content-Length|value 1|field Transfer-Encoding|error HPE_INVALID_TRANSFER_ENCODING "Transfer-Encoding can't be present with Content-Length" at 54
+1	0	GET / HTTP/1.1\nHost: x\n\n	=>	begin|url /|error HPE_INVALID_VERSION "Expected CRLF after version" at 15
+1	256	GET / HTTP/1.1\nHost: x\n\n	=>	begin|url /|error HPE_STRICT "Expected CRLF after version" at 15
+1	0	GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n	=>	begin|url /|field Connection|value keep-alive|headers 1.0 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	GET /1 HTTP/1.1\r\n\r\nGET /2 HTTP/1.1\r\n\r\n	=>	begin|url /1|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|begin|url /2|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	POST / HTTP/1.1\r\nContent-Length: 10\r\n\r\nabc	=>	begin|url /|field Content-Length|value 10|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|body abc|finish HPE_INVALID_EOF_STATE|
+1	0	GET / HTTP/2.0\r\n\r\n	=>	begin|url /|headers 2.0 method=1 status=0 upgrade=0 keepalive=false|complete|
+1	16	GET / HTTP/2.0\r\n\r\n	=>	begin|url /|headers 2.0 method=1 status=0 upgrade=0 keepalive=false|complete|
+1	0	GET / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n	=>	begin|url /|field Content-Length|value 1|field Content-Length|error HPE_UNEXPECTED_CONTENT_LENGTH "Duplicate Content-Length" at 51
+1	0	GET / HTTP/1.1\r\nContent-Length: abc\r\n\r\n	=>	begin|url /|field Content-Length|value |error HPE_INVALID_CONTENT_LENGTH "Invalid character in Content-Length" at 32
+1	0	GET / HTTP/1.1\r\nX: a\r\n b\r\n\r\n	=>	begin|url /|field X|value a|error HPE_INVALID_HEADER_TOKEN "Unexpected whitespace after header value" at 22
+1	1	GET / HTTP/1.1\r\nX: a\r\n b\r\n\r\n	=>	begin|url /|field X|value a|value  b|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	GET / HTTP/1.1\r\nX: \x01\r\n\r\n	=>	begin|url /|field X|value |error HPE_INVALID_HEADER_TOKEN "Invalid header value char" at 19
+1	0	GET /\x7f HTTP/1.1\r\n\r\n	=>	begin|error HPE_INVALID_URL "Invalid char in url path" at 5
+1	0	GET http://user@host:80/p?q#f HTTP/1.1\r\n\r\n	=>	begin|url http://user@host:80/p?q#f|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	OPTIONS * HTTP/1.1\r\n\r\n	=>	begin|url *|headers 1.1 method=6 status=0 upgrade=0 keepalive=true|complete|
+1	0	M-SEARCH * HTTP/1.1\r\n\r\n	=>	begin|url *|headers 1.1 method=24 status=0 upgrade=0 keepalive=true|complete|
+1	0	DESCRIBE / HTTP/1.1\r\n\r\n	=>	begin|url /|error HPE_INVALID_CONSTANT "Invalid method for HTTP/x.x request" at 16
+1	0	PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n	=>	begin|url *|error HPE_PAUSED_H2_UPGRADE "Pause on PRI/Upgrade" at 24
+1	0	POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value gzip|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|error HPE_INVALID_TRANSFER_ENCODING "Request has invalid `Transfer-Encoding`" at 44
+1	8	POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\nabc	=>	begin|url /|field Transfer-Encoding|value gzip|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|body abc|complete|
+2	0	HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\nabc	=>	begin|status OK|field Transfer-Encoding|value gzip|headers 1.1 method=0 status=200 upgrade=0 keepalive=false|body abc|complete|
+2	0	HTTP/1.1 204 No Content\r\nContent-Length: 5\r\n\r\n	=>	begin|status No Content|field Content-Length|value 5|headers 1.1 method=0 status=204 upgrade=0 keepalive=true|complete|
+2	0	HTTP/1.1 304 Not Modified\r\n\r\n	=>	begin|status Not Modified|headers 1.1 method=0 status=304 upgrade=0 keepalive=true|complete|
+2	0	HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n	=>	begin|status Continue|headers 1.1 method=0 status=100 upgrade=0 keepalive=true|complete|begin|status OK|field Content-Length|value 0|headers 1.1 method=0 status=200 upgrade=0 keepalive=true|complete|
+2	0	HTTP/1.1 101 Switching Protocols\r\nUpgrade: ws\r\nConnection: upgrade\r\n\r\nxx	=>	begin|status Switching Protocols|field Upgrade|value ws|field Connection|value upgrade|headers 1.1 method=0 status=101 upgrade=1 keepalive=true|complete|error HPE_PAUSED_UPGRADE "Pause on CONNECT/Upgrade" at 70
+2	0	HTTP/1.0 200 OK\r\nConnection: close\r\n\r\nbye	=>	begin|status OK|field Connection|value close|headers 1.0 method=0 status=200 upgrade=0 keepalive=false|body bye|complete|
+2	0	HTTP/1.1 99 X\r\n\r\n	=>	begin|error HPE_INVALID_STATUS "Invalid status code" at 11
+2	0	HTTP/1.1 2000 X\r\n\r\n	=>	begin|error HPE_INVALID_STATUS "Invalid response status" at 12
+2	0	HTTP/1.1 200\r\n\r\n	=>	begin|headers 1.1 method=0 status=200 upgrade=0 keepalive=false|complete|
+1	0	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nz\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|error HPE_INVALID_CHUNK_SIZE "Invalid character in chunk size" at 47
+1	0	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabcde0\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|chunk 5|body abcde|error HPE_STRICT "Expected LF after chunk data" at 55
+1	128	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabcde0\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|chunk 5|body abcde|chunk done|chunk 0|chunk done|complete|
+1	0	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\nabcde\r\n0\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|error HPE_INVALID_CHUNK_SIZE "Invalid character in chunk size" at 49
+1	512	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\nabcde\r\n0\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|chunk 5|body abcde|chunk done|chunk 0|chunk done|complete|
+1	0	POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n1;a="b\\"c"\r\nx\r\n0\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|headers 1.1 method=3 status=0 upgrade=0 keepalive=true|error HPE_STRICT "Invalid character in chunk extensions quote value" at 56
+1	0	GET / HTTP/1.1\r\nConnection: close\r\n\r\nGET / HTTP/1.1\r\n\r\n	=>	begin|url /|field Connection|value close|headers 1.1 method=1 status=0 upgrade=0 keepalive=false|complete|error HPE_CLOSED_CONNECTION "Data after `Connection: close`" at 38
+1	32	GET / HTTP/1.1\r\nConnection: close\r\n\r\nGET / HTTP/1.1\r\n\r\n	=>	begin|url /|field Connection|value close|headers 1.1 method=1 status=0 upgrade=0 keepalive=false|complete|
+1	0	GET / HTTP/1.1\r\nConnection: keep-alive, Upgrade\r\nUpgrade: h2c\r\n\r\n	=>	begin|url /|field Connection|value keep-alive, Upgrade|field Upgrade|value h2c|headers 1.1 method=1 status=0 upgrade=1 keepalive=true|complete|error HPE_PAUSED_UPGRADE "Pause on CONNECT/Upgrade" at 65
+1	0	HEAD / HTTP/1.1\r\n\r\n	=>	begin|url /|headers 1.1 method=2 status=0 upgrade=0 keepalive=true|complete|
+1	0	GET  / HTTP/1.1\r\n\r\n	=>	begin|url /|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	GET / HTTP/1.1 \r\n\r\n	=>	begin|url /|error HPE_INVALID_VERSION "Expected CRLF after version" at 14
+1	0	\r\n\r\nGET / HTTP/1.1\r\n\r\n	=>	begin|url /|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	GET / HTTP/1.1\r\n:x\r\n\r\n	=>	begin|url /|error HPE_INVALID_HEADER_TOKEN "Invalid header token" at 16
+1	0	GET / HTTP/1.1\r\nX-\xc3\xa9: 1\r\n\r\n	=>	begin|url /|error HPE_INVALID_HEADER_TOKEN "Invalid header token" at 18
+1	0	GET / HTTP/1.1\r\nX: \xc3\xa9\r\n\r\n	=>	begin|url /|field X|value é|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	GET / HTTP/1.1\r\nContent-Length: 18446744073709551616\r\n\r\n	=>	begin|url /|field Content-Length|value 18446744073709551616|error HPE_INVALID_CONTENT_LENGTH "Content-Length overflow" at 52
+1	0	GET / HTTP/1.1\r\nTransfer-Encoding: chunked, gzip\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value chunked|error HPE_INVALID_TRANSFER_ENCODING "Invalid `Transfer-Encoding` header value" at 43
+1	0	GET / HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n	=>	begin|url /|field Transfer-Encoding|value gzip, chunked|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|chunk 0|chunk done|complete|
+1	0	GET / HTTP/1.1\r\nProxy-Connection: keep-alive\r\n\r\n	=>	begin|url /|field Proxy-Connection|value keep-alive|headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|
+1	0	G	E	T	 	/	 	H	T	T	P	/	1	.	1	\r	\n	\r	\n	=>	begin|url /|url |headers 1.1 method=1 status=0 upgrade=0 keepalive=true|complete|

@@ -1,0 +1,114 @@
+//go:build amd64
+
+package baseline
+
+import (
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/codegen/amd64"
+	"github.com/samyfodil/warp/internal/jitcore"
+)
+
+// The backend's templates, exits and baseline pieces.
+type (
+	baselineCheck    = amd64.BaselineCheck
+	template         = amd64.Template
+	templateEdgeKind = amd64.TemplateEdgeKind
+	birth            = amd64.Birth
+	templateBuf      = amd64.TemplateBuf
+	kernelRef        = amd64.KernelRef
+	site             = amd64.Site
+	loopLoad         = amd64.LoopLoad
+	constOperand     = amd64.Const
+)
+
+// HotSite is what a tier-2 relink knows of an instruction's site, and HotCallee a call's callee.
+type (
+	HotSite   = amd64.HotSite
+	HotCallee = amd64.HotCallee
+)
+
+const (
+	yieldExitFlag = amd64.YieldExitFlag
+	edgeToNext    = amd64.EdgeToNext
+	edgeToTarget  = amd64.EdgeToTarget
+	edgeToReturn  = amd64.EdgeToReturn
+)
+
+func baselineEntry() baselineCheck    { return amd64.BaselineEntry() }
+func baselineBackEdge() baselineCheck { return amd64.BaselineBackEdge() }
+
+func baselineEntryCounting(constDisp, counterDisp, weight uint32) baselineCheck {
+	return amd64.BaselineEntryCounting(constDisp, counterDisp, weight)
+}
+
+func baselineBackEdgeCounting(constDisp, counterDisp uint32) baselineCheck {
+	return amd64.BaselineBackEdgeCounting(constDisp, counterDisp)
+}
+
+func emitTemplate(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) (template, bool) {
+	return amd64.EmitTemplate(op, a, b, c, d, numRegs, u)
+}
+
+func handoffTemplate() template { return amd64.HandoffTemplate() }
+func emitLoopTest(loads []loopLoad, op bytecode.Op, b, c, numRegs uint16) (template, bool) {
+	return amd64.EmitLoopTest(loads, op, b, c, numRegs)
+}
+
+func emitSwitch(disc, temp uint16, values []int16) (template, bool) {
+	return amd64.EmitSwitch(disc, temp, values)
+}
+
+func emitBirth(a uint16, b birth, u jitcore.Unit) (template, bool) { return amd64.EmitBirth(a, b, u) }
+
+func emitConcat(dst, base uint16, segs []uint16) (template, bool) {
+	return amd64.EmitConcat(dst, base, segs)
+}
+
+func baselineStubs(metaBase uint16) ([]byte, int, int) { return amd64.BaselineStubs(metaBase) }
+
+// patchWord sets the 32-bit field at code[at:] to x.
+func patchWord(code []byte, at int, x uint64) { amd64.PatchImm32(code, at, uint32(x)) }
+
+// patchHandoff sets the exit code of the handoff at code[at:] to HandoffExit(pc, next), a call's
+// with HandoffCallFlag.
+func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bool) {
+	x := amd64.HandoffExit(pc, next)
+	if call {
+		x |= amd64.HandoffCallFlag
+	}
+	if owed {
+		x |= amd64.HandoffOwedFlag
+	}
+	if ret {
+		x |= amd64.HandoffReturnFlag
+	}
+	amd64.PatchImm64(code, at, x)
+}
+
+// patchIntr points the rel32 at code[at:] to code[target:].
+func patchIntr(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }
+
+// patchEdge points the rel32 at code[at:] to code[target:].
+func patchEdge(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }
+
+// patchEntryJump overwrites the first five bytes of code with a JMP rel32 to code[target:].
+func patchEntryJump(code []byte, target int) {
+	code[0] = 0xE9
+	amd64.PatchRel32(code, 1, target)
+}
+
+// patchSkip overwrites the five bytes at code[at:] with a JMP to code[target:].
+func patchSkip(code []byte, at, target int) {
+	code[at] = 0xE9
+	amd64.PatchRel32(code, at+1, target)
+}
+
+// The operands an instruction reads from the forward registers.
+const (
+	fwdA = amd64.FwdA
+	fwdB = amd64.FwdB
+	fwdC = amd64.FwdC
+)
+
+func forwardIn(op bytecode.Op) uint8     { return amd64.ForwardIn(op) }
+func forwardBoolIn(op bytecode.Op) uint8 { return amd64.ForwardBoolIn(op) }

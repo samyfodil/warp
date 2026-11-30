@@ -1,0 +1,29 @@
+242
+([0, 10, 20, 'last'], ['tick', 'tick', 'tick'])
+async_generator True True True
+async_generator_asend async_generator_athrow async_generator_athrow True
+0
+1
+2
+echo finally ['a', 'b']
+closed stops
+1
+caught KeyError('x')
+3
+propagated v
+async generator ignored GeneratorExit
+async generator raised StopAsyncIteration
+(([0, 10, 20, 'last'], [0, 10], {'0': 0, 'last': 'last'}, [None, None], [0, 0, 'last', 'last'], [0, 20], [None, None], 'async_generator'), ['tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick', 'tick'])
+0
+last
+dflt
+anext exhausted
+'int' object is not an async iterator
+'int' object is not an async iterable
+cannot reuse already awaited __anext__()/asend()
+anext(): asynchronous generator is already running
+asyncgen_hooks(firstiter=None, finalizer=None)
+True
+0
+[('first', 'async_generator'), ('final', 'async_generator')]
+callable firstiter expected, got int

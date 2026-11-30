@@ -1,0 +1,23 @@
+mono 232020
+swap 2 5 12 9 16
+notcallable TypeError
+notcallable2 TypeError
+classcall TypeError
+redef 4499500
+caught bad 1777 -1577976
+loopCheck 1340771
+escaped 2500 f2500 2501
+finRet {"finally":1000,"catch":1000,"try":1000}
+finBreak 107
+stack deep < lvl3 < lvl2 < lvl1
+kinds TypeError,TypeError,ReferenceError,number:3,string:str,undef,RangeError,TypeError,TypeError,TypeError
+fib 6765
+depth 1000
+overflow RangeError
+afterOverflow 17500
+args 27312000 0 undefined undefined 1 3 1
+spread 102000 NaN 4
+this object,number,true,object,undefined,object
+ctor {"other":true} no new 5
+subclass 1002 true true 2
+classes 9006000

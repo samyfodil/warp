@@ -1,0 +1,14 @@
+fresh 1542000
+needdrain true 1590000
+duplex false true false false 0
+duplex half false 0
+duplex destroyed true false true 3000
+duplex revived false 0
+stateless false
+fat 6000
+fat ended 12000
+fat destroyed 15000
+ending false true 1548000
+finished false true 1572000
+rended 2055000
+destroyed true true false 3015000

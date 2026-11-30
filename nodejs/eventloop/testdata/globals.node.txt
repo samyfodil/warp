@@ -1,0 +1,22 @@
+Buffer get=get set=set false true
+process get=get set=set false true
+crypto get=get crypto set=undefined true true
+queueMicrotask data w=true function queueMicrotask true true
+global data w=true object undefined true true
+globalThis data w=true object undefined false true
+setTimeout data w=true function setTimeout true true
+clearTimeout data w=true function clearTimeout true true
+setInterval data w=true function setInterval true true
+clearInterval data w=true function clearInterval true true
+setImmediate data w=true function setImmediate true true
+clearImmediate data w=true function clearImmediate true true
+structuredClone data w=true function structuredClone true true
+fetch data w=true function fetch true true
+console data w=true object undefined false true
+URL data w=true function URL false true
+URLSearchParams data w=true function URLSearchParams false true
+WebAssembly data w=true object undefined false true
+performance get=get performance set=set performance true true
+navigator get=get navigator set=undefined true true
+number number get set 1 undefined
+object

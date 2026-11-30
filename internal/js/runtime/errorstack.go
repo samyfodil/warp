@@ -1,0 +1,816 @@
+package runtime
+
+import (
+	shared "github.com/samyfodil/warp/internal/vm"
+	"math"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// Error stack traces (V8's `err.stack`).
+//
+// An Error records its stack when it is created, as V8 does: markErrorData, the one place every
+// Error-family instance gets its [[ErrorData]] slot, walks the live JS stack and stores the rendered
+// frames ("\n    at f (file:line:col)" per frame) as that slot's value. `get Error.prototype.stack`
+// prefixes the error's own "Name: message" when it is read, so a name assigned after construction
+// (`class E extends Error { constructor(m){ super(m); this.name = "E" } }`) shows, as in V8.
+//
+// Nothing here runs unless an Error is constructed. The walk reads state the tiers already keep:
+//
+//   - a frame's CALL RECORD (the slot at NumRegs) links it to its caller and says where the caller
+//     resumes: a bytecode return pc (callerCallIP), or a native resume offset
+//     (CompiledFn.CallSourcePCByResume). Bytecode and native records differ only in that decoding.
+//   - a NATIVE segment parked at an exit to Go has an entry in the parked-exit registry
+//     (exit_stack.go) naming its frame, function and the exit's
+//     bytecode SourcePC. Every native→Go transition goes through an exit, so every suspended native
+//     segment, and the one running the constructor, is found there. The emulator's entries are the
+//     same, one frame each.
+//   - a BYTECODE segment (one vm.dispatch invocation) keeps its running frame in vm.activeFrame, and
+//     when it calls out to Go it publishes which instruction is making the call (pubCall →
+//     callIPFrame/callIP). A dispatch entered from Go records what was active when it started
+//     (stackSeg), because the interrupted loop's frame and pc are Go locals no walk can reach.
+//
+// Registry entries and stack segments interleave: a seg records the registry depth at its entry, so
+// an exit at or above it happened inside that dispatch (a native callee of it) and is newer.
+//
+// The top bytecode frame of an error the engine raises itself (a TypeError from a property read) is
+// captured before that instruction is known — the op did not call out, so nothing published it. The
+// capture leaves the position open (stackFix), and dispatch's catch, which does know the throwing
+// instruction, fills it in (applyStackFix).
+
+// stackSeg is what a dispatch entered from Go interrupted: the active bytecode frame and function,
+// the call it was making (ipFrame == frame, else unknown), and the parked-exit registry depth.
+type stackSeg struct {
+	frame     mem.Ref
+	fn        uint32
+	ipFrame   mem.Ref
+	ip        int32
+	exitTop   uint32
+	dispFrame mem.Ref
+	dispPC    int
+}
+
+// traceFrame is one reported frame: a flat function id and the bytecode instruction the frame is at
+// (-1 when unknown).
+type traceFrame struct {
+	fn uint32
+	ip int32
+}
+
+// stackFix is a capture whose top frame's instruction was not known: obj is the error, frame the
+// bytecode frame it was captured in, frames what to re-render once dispatch's catch supplies the ip.
+type stackFix struct {
+	obj    uint32
+	frame  mem.Ref
+	frames []traceFrame
+}
+
+// InternalScriptName is the script name a host gives code that must not appear in stack traces (an
+// embedding's own JS helpers): its frames are skipped, as V8 skips its builtins' frames.
+const InternalScriptName = "<warp internal>"
+
+// stackWalkMax bounds one walk: a corrupt link must end a trace, never loop it.
+const stackWalkMax = 1 << 16
+
+// pendingHost is the stack segment and deopt frame of a host call from native code (stepHostCall)
+// not pushed yet: a builtin that captures no stack, runs no code and unwinds no lowered frame never
+// needs them, and most builtins do none of that. Whatever reads or pushes either stack pushes them
+// first (flushHost), so it sees what an eager push would have left.
+type pendingHost struct {
+	seg   stackSeg
+	deopt deoptFrame
+	set   bool
+}
+
+// flushHost pushes the pending host call's segment and deopt frame.
+func (vm *VM) flushHost() {
+	if !vm.pendHost.set {
+		return
+	}
+	vm.pendHost.set = false
+	vm.stackSegs = append(vm.stackSegs, vm.pendHost.seg)
+	vm.deoptFrames = append(vm.deoptFrames, vm.pendHost.deopt)
+}
+
+func (vm *VM) pushStackSeg(frame mem.Ref, fn uint32) {
+	vm.flushHost()
+	vm.stackSegs = append(vm.stackSegs, stackSeg{frame: frame, fn: fn, ipFrame: vm.callIPFrame, ip: vm.callIP, exitTop: vm.exitDepth(),
+		dispFrame: vm.dispFrame, dispPC: vm.dispPC})
+	vm.callIPFrame, vm.dispFrame = 0, 0
+}
+
+// popStackSegTo drops the segments from n up and restores the fields segment n saved, also when a
+// panic skipped the pops of segments pushed above it.
+func (vm *VM) popStackSegTo(n int) {
+	vm.pendHost.set = false
+	s := vm.stackSegs[n]
+	vm.stackSegs = vm.stackSegs[:n]
+	vm.callIPFrame, vm.callIP, vm.dispFrame, vm.dispPC = s.ipFrame, s.ip, s.dispFrame, s.dispPC
+}
+
+func (vm *VM) popStackSeg() {
+	vm.pendHost.set = false
+	if n := len(vm.stackSegs); n > 0 {
+		s := vm.stackSegs[n-1]
+		vm.stackSegs = vm.stackSegs[:n-1]
+		vm.callIPFrame, vm.callIP, vm.dispFrame, vm.dispPC = s.ipFrame, s.ip, s.dispFrame, s.dispPC
+	}
+}
+
+// frameIP is the instruction bytecode frame (of flat function fn) stands at, from the call it published or
+// the instruction its dispatch is stepping; -1 when neither names it.
+func (vm *VM) frameIP(frame mem.Ref, fn uint32, ipFrame mem.Ref, ip int32, dispFrame mem.Ref, dispPC int) int32 {
+	switch frame {
+	case 0:
+		return -1
+	case ipFrame:
+		return ip
+	case dispFrame:
+		if dispPC >= 0 {
+			return int32((dispPC-int(vm.protoRef(fn).Entry))/bytecode.InstrSize - 1)
+		}
+	}
+	return -1
+}
+
+// pubCall publishes that bytecode frame is calling out to Go from the instruction just before pc (the
+// dispatch loop has already advanced past it). The caller clears callIPFrame when the call returns.
+func (vm *VM) pubCall(frame mem.Ref, pc, entry int) {
+	vm.callIPFrame, vm.callIP = frame, int32((pc-entry)/bytecode.InstrSize-1)
+}
+
+// exitDepth is the parked-exit registry's current top (0 when it does not exist yet).
+func (vm *VM) exitDepth() uint32 {
+	if vm.nat.ExitStack == 0 {
+		return 0
+	}
+	return vm.readU32(vm.nat.ExitStack, shared.ExitTopOff)
+}
+
+// parkedExit is one registry entry, decoded.
+type parkedExit struct {
+	off   uint32
+	frame uint32
+	fn    uint32
+	pc    int32
+}
+
+// parkedExits decodes the registry, oldest first; nil when it is absent or poisoned (a trace then
+// simply lacks the native segments).
+func (vm *VM) parkedExits() []parkedExit {
+	es := vm.nat.ExitStack
+	if es == 0 {
+		return nil
+	}
+	top := vm.readU32(es, shared.ExitTopOff)
+	if top == shared.PoisonTop {
+		return nil
+	}
+	var out []parkedExit
+	for off := uint32(shared.ExitHdrSize); off < top; {
+		w0 := vm.mem.ReadU64(mem.Ref(es), int(off))
+		w1 := vm.mem.ReadU64(mem.Ref(es), int(off)+8)
+		w2 := vm.mem.ReadU64(mem.Ref(es), int(off)+16)
+		out = append(out, parkedExit{off: off, frame: uint32(w0), fn: uint32(w0 >> 32), pc: int32(uint32(w2)) - 1})
+		off += uint32(shared.ExitEntrySize + 16*int(w1>>32))
+	}
+	return out
+}
+
+// inStack reports whether frame is a mem-stack frame (not a generator's heap frame).
+func (vm *VM) inStack(frame mem.Ref) bool {
+	sp := uintptr(vm.mem.ReadUint64(mem.HdrStackSP))
+	return uintptr(frame) < sp && uintptr(frame) >= sp-vm.mem.StackUsed()
+}
+
+// walkStack reports the live JS frames, innermost first, to emit until it returns false. The
+// returned frame is the bytecode frame the innermost frame was taken from when its instruction was
+// unknown (0 otherwise) — the stackFix candidate.
+func (vm *VM) walkStack(emit func(traceFrame) bool) (openTop mem.Ref) {
+	vm.flushHost()
+	seen := map[mem.Ref]bool{}
+	first := true
+	chain := func(frame mem.Ref, fn uint32, ip int32, native bool) bool {
+		for n := 0; n < stackWalkMax; n++ {
+			if int(fn) >= len(vm.fnMid) || seen[frame] {
+				return true
+			}
+			seen[frame] = true
+			first = false
+			if !emit(traceFrame{fn: fn, ip: ip}) {
+				return false
+			}
+			if !vm.inStack(frame) {
+				return true // a heap frame (generator / async body) is only ever entered from Go
+			}
+			if native {
+				nf := vm.nativeFn(int(fn))
+				if nf == nil {
+					return true
+				}
+				caller, cfn, off, _ := vm.readNativeCallRecord(frame, nf.NumRegs)
+				if _, osr := vm.osrRecord(frame); !osr || uint32(cfn) != shared.SentinelFunc {
+					if caller == 0 || uint32(cfn) == shared.SentinelFunc || caller >= frame {
+						return true // the segment's Go-entered root
+					}
+					ip = int32(vm.nativePCAt(cfn, off))
+					frame, fn = caller, uint32(cfn)
+					continue
+				}
+			}
+			caller, retFunc, retPC, _ := vm.bytecodeCallRecord(frame, fn)
+			if caller == 0 || retPC == 0 || retFunc == shared.SentinelFunc || caller >= frame || int(retFunc) >= len(vm.fnMid) {
+				return true // a Go-entered root: bindArgsAndDispatch writes retPC 0
+			}
+			ip = int32(vm.callerCallIP(retFunc, retPC))
+			frame, fn = caller, retFunc
+			_, native = vm.deoptSlots(frame)
+		}
+		return true
+	}
+
+	exits := vm.parkedExits()
+	segs := vm.stackSegs
+	k, e := len(segs)-1, len(exits)-1
+	cur, curFn := vm.activeFrame, vm.activeFunc
+	curIP := vm.frameIP(cur, curFn, vm.callIPFrame, vm.callIP, vm.dispFrame, vm.dispPC)
+	hostLevel := -1
+	for {
+		var segTop uint32
+		if k >= 0 {
+			segTop = segs[k].exitTop
+		}
+		if hostLevel != k+1 {
+			hostLevel = k + 1
+			for i := len(vm.hostFrames) - 1; i >= 0; i-- {
+				if h := vm.hostFrames[i]; h.level == hostLevel {
+					first = false
+					if !emit(traceFrame{fn: h.fn, ip: -1}) {
+						return openTop
+					}
+				}
+			}
+		}
+		if e >= 0 && exits[e].off >= segTop {
+			x := exits[e]
+			e--
+			if !chain(mem.Ref(x.frame), x.fn, x.pc, true) {
+				return openTop
+			}
+			continue
+		}
+		if k < 0 {
+			return openTop
+		}
+		if cur != 0 {
+			if first && curIP < 0 {
+				openTop = cur
+			}
+			_, native := vm.deoptSlots(cur)
+			if !chain(cur, curFn, curIP, native) {
+				return openTop
+			}
+		}
+		s := segs[k]
+		k--
+		cur, curFn = s.frame, s.fn
+		curIP = vm.frameIP(s.frame, s.fn, s.ipFrame, s.ip, s.dispFrame, s.dispPC)
+	}
+}
+
+// stackTraceLimit reads the running realm's Error.stackTraceLimit as V8 does: a Number, floored and
+// clamped at 0 (so Infinity keeps every frame); anything else means "capture nothing" (ok false).
+// It reads the own data property only, never running a getter from inside an Error's construction.
+func (vm *VM) stackTraceLimit() (limit int, ok bool) {
+	proto := vm.errProtos["Error"]
+	if proto == 0 {
+		return 0, false
+	}
+	ctor, found := vm.ownDataValue(proto, "constructor")
+	if !found || !ctor.IsObjectLike() {
+		return 0, false
+	}
+	v, found := vm.ownDataValue(ctor.Ref(), "stackTraceLimit")
+	if v.IsSmi() {
+		v = v.SmiToNumber()
+	}
+	if !found || !v.IsNumber() {
+		return 0, false
+	}
+	f := v.Number()
+	switch {
+	case math.IsNaN(f) || f <= 0:
+		return 0, true
+	case f >= stackWalkMax:
+		return stackWalkMax, true
+	}
+	return int(f), true
+}
+
+// ownDataValue is objRef's own DATA property name, without running anything.
+func (vm *VM) ownDataValue(objRef uint32, name string) (value.Value, bool) {
+	k, err := vm.internPropKey(name)
+	if err != nil {
+		return value.Undefined, false
+	}
+	cell, off, flags, found := vm.ownEntry(objRef, k)
+	if !found || flags&value.PropAccessor != 0 {
+		return value.Undefined, false
+	}
+	return vm.entryValue(cell, off), true
+}
+
+// captureTrace collects up to limit reportable frames. With skipTo != 0 (captureStackTrace's
+// constructorOpt, a flat function id) every frame up to and including the innermost activation of
+// that function is dropped first — all of them when it is not on the stack, as in V8.
+//
+// openTop is walkStack's open top frame, and only when that frame is frames[0].
+func (vm *VM) captureTrace(limit int, skipTo uint32, hasSkip bool) (frames []traceFrame, openTop mem.Ref) {
+	skipping := hasSkip
+	walked, topKept := 0, false
+	openTop = vm.walkStack(func(f traceFrame) bool {
+		walked++
+		if skipping {
+			if f.fn == skipTo {
+				skipping = false
+			}
+			return true
+		}
+		if f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+			return true
+		}
+		if len(frames) >= limit {
+			return false
+		}
+		topKept = topKept || walked == 1
+		frames = append(frames, f)
+		return true
+	})
+	if skipping {
+		frames = nil
+	}
+	if !topKept {
+		openTop = 0
+	}
+	return frames, openTop
+}
+
+// frameVisible hides the frames of a host's internal helper scripts (InternalScriptName).
+func (vm *VM) frameVisible(fn uint32) bool {
+	return vm.modules[vm.fnRefMid(fn)].art.SourceName != InternalScriptName
+}
+
+// StackFrame is one frame of a stack trace: its function's name ("" for top-level and anonymous
+// code), the script it is in as a trace names it, and the 1-based line and column (0 when unknown).
+type StackFrame struct {
+	FunctionName string
+	ScriptName   string
+	Line, Column int
+}
+
+// frameInfo is what a trace shows of frame f.
+func (vm *VM) frameInfo(f traceFrame) StackFrame {
+	m, idx := vm.frameProto(f)
+	art := m.art
+	proto := &art.Funcs[idx]
+	name := proto.Name
+	if m.evalSite != "" { // V8 names every frame of eval-made code (eval, new Function) "eval"
+		name = "eval"
+	} else if idx == 0 { // a unit's <main>: top-level code
+		name = ""
+		if art.SourceName == "<eval>" {
+			name = "eval"
+		}
+	} else if proto.IsClassCtor && name != "" {
+		name = "new " + name // a class constructor only ever runs constructed
+	}
+	sf := StackFrame{FunctionName: name, ScriptName: scriptDisplayName(m.resourceName())}
+	if f.ip >= 0 && art.Source != "" {
+		if pos, ok := proto.PosAt(int(f.ip)); ok {
+			sf.Line, sf.Column = m.lineCol(int(pos) - 1)
+		}
+	}
+	return sf
+}
+
+// renderFrames formats frames the way V8 does: "\n    at name (file:line:col)", or
+// "\n    at file:line:col" for top-level and anonymous code.
+func (vm *VM) renderFrames(frames []traceFrame) string {
+	var b strings.Builder
+	for _, f := range frames {
+		b.WriteString("\n    at ")
+		b.WriteString(vm.renderFrame(f))
+	}
+	return b.String()
+}
+
+// renderFrame is one frame of a stack: "name (file:line:col)", or "file:line:col" for top-level and
+// anonymous code; an eval's origin leads its location.
+func (vm *VM) renderFrame(f traceFrame) string {
+	sf := vm.frameInfo(f)
+	loc := vm.frameLocation(f, sf)
+	if sf.FunctionName == "" {
+		return loc
+	}
+	return sf.FunctionName + " (" + loc + ")"
+}
+
+// CurrentStack is the current call stack, innermost first, at most limit frames of it (V8's
+// StackTrace::CurrentStackTrace).
+func (vm *VM) CurrentStack(limit int) []StackFrame {
+	frames, _ := vm.captureTrace(limit, 0, false)
+	out := make([]StackFrame, len(frames))
+	for i, f := range frames {
+		out[i] = vm.frameInfo(f)
+	}
+	return out
+}
+
+// scriptDisplayName is how a frame names the script it is in. The engine's own anonymous units
+// (eval code, new Function, ShadowRealm evaluate, an unnamed Script) show as V8's "<anonymous>".
+// resourceName is the name m's frames report.
+func (m *module) resourceName() string {
+	if m.resource != "" {
+		return m.resource
+	}
+	return m.art.SourceName
+}
+
+func scriptDisplayName(name string) string {
+	switch name {
+	case "", "<eval>", "<Function>", "<ShadowRealm>":
+		return "<anonymous>"
+	}
+	return name
+}
+
+// lineCol maps a byte offset in the module's source to a 1-based line and a 1-based column counted
+// in UTF-16 code units, as V8 reports them, placed by the unit's ScriptOrigin offsets. The line table
+// and the UTF-16 marks are built on first use.
+func (m *module) lineCol(off int) (line, col int) {
+	src := m.art.Source
+	if off < 0 || off > len(src) {
+		return 0, 0
+	}
+	if m.lineStarts == nil {
+		m.buildPositions(src)
+	}
+	l := sort.Search(len(m.lineStarts), func(i int) bool { return m.lineStarts[i] > off }) - 1
+	col = m.u16Offset(src, off) - m.u16Offset(src, m.lineStarts[l]) + 1
+	if l == 0 {
+		col += m.columnOffset
+	}
+	return l + 1 + m.lineOffset, col
+}
+
+// u16MarkStride is the bytes between UTF-16 marks: the most a column lookup decodes.
+const u16MarkStride = 1024
+
+type u16Mark struct{ pos, u16 int }
+
+// buildPositions scans src once for its line starts and, unless it is all ASCII, its UTF-16 marks.
+func (m *module) buildPositions(src string) {
+	starts := []int{0}
+	ascii := true
+	for i := 0; i < len(src); i++ {
+		switch c := src[i]; c {
+		case '\n':
+			starts = append(starts, i+1)
+		case '\r':
+			if i+1 < len(src) && src[i+1] == '\n' {
+				i++
+			}
+			starts = append(starts, i+1)
+		default:
+			if c >= 0x80 {
+				ascii = false
+				if c == 0xE2 && i+2 < len(src) && src[i+1] == 0x80 && (src[i+2] == 0xA8 || src[i+2] == 0xA9) {
+					i += 2 // U+2028 / U+2029 are line terminators too
+					starts = append(starts, i+1)
+				}
+			}
+		}
+	}
+	m.lineStarts = starts
+	if ascii {
+		return
+	}
+	marks := []u16Mark{{0, 0}}
+	u16, next := 0, u16MarkStride
+	for i := 0; i < len(src); {
+		if i >= next {
+			marks = append(marks, u16Mark{i, u16})
+			next = i + u16MarkStride
+		}
+		r, n := utf8.DecodeRuneInString(src[i:])
+		i += n
+		u16++
+		if r >= 0x10000 {
+			u16++
+		}
+	}
+	m.u16Marks = marks
+}
+
+// u16Offset is the UTF-16 offset of byte offset off in src.
+func (m *module) u16Offset(src string, off int) int {
+	if m.u16Marks == nil {
+		return off
+	}
+	k := sort.Search(len(m.u16Marks), func(i int) bool { return m.u16Marks[i].pos > off }) - 1
+	u16 := m.u16Marks[k].u16
+	for s := src[m.u16Marks[k].pos:off]; s != ""; {
+		if s[0] < utf8.RuneSelf {
+			s = s[1:]
+			u16++
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(s)
+		s = s[n:]
+		u16++
+		if r >= 0x10000 {
+			u16++
+		}
+	}
+	return u16
+}
+
+// errorStackData is the [[ErrorData]] value for a new error: the trace of the stack it is made on
+// (callsite.go), or True when Error.stackTraceLimit says to capture none.
+func (vm *VM) errorStackData(obj uint32) (value.Value, error) {
+	// A newer capture supersedes a pending fix: the older error is not the one about to be thrown, and
+	// once collected its ref may be this error's.
+	vm.stackFix = stackFix{}
+	limit, ok := vm.stackTraceLimit()
+	if !ok {
+		return value.True, nil
+	}
+	frames, openTop := vm.captureTrace(limit, 0, false)
+	trace, err := vm.newTrace(frames)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if openTop != 0 && len(frames) > 0 {
+		vm.stackFix = stackFix{obj: obj, frame: openTop, frames: frames}
+	}
+	return trace, nil
+}
+
+// applyStackFix gives the error of an open capture (errorStackData) its top frame's instruction, once
+// dispatch's catch knows which instruction threw it. Anything else thrown just drops the pending fix.
+func (vm *VM) applyStackFix(thrown value.Value, frame mem.Ref, ip int) {
+	fix := vm.stackFix
+	vm.stackFix = stackFix{}
+	if !thrown.IsObjectLike() || thrown.Ref() != fix.obj || frame != fix.frame {
+		return
+	}
+	_, box, ok := vm.privateSlot(fix.obj, errorDataKey)
+	if !ok {
+		return
+	}
+	fix.frames[0].ip = int32(ip)
+	if trace, err := vm.newTrace(fix.frames); err == nil {
+		vm.writeBox(box, trace)
+	}
+}
+
+// errorStackOf is `get Error.prototype.stack` for an object with [[ErrorData]]: undefined when it
+// captured no frames, else its stack (callsite.go).
+func (vm *VM) errorStackOf(this value.Value, data value.Value) (value.Value, error) {
+	if !data.IsObjectLike() {
+		return value.Undefined, nil // captured with a non-Number Error.stackTraceLimit: V8 has no stack
+	}
+	return vm.errorStack(this, data, errorStackKey)
+}
+
+// captureTraceFor is Error.captureStackTrace's trace: the frames below constructorOpt, none when
+// Error.stackTraceLimit is not a Number.
+func (vm *VM) captureTraceFor(ctorOpt value.Value) (value.Value, error) {
+	limit, ok := vm.stackTraceLimit()
+	if !ok {
+		return vm.newTrace(nil)
+	}
+	var skip uint32
+	hasSkip := false
+	if ctorOpt.IsFunction() {
+		if cell := vm.objInternal(ctorOpt.Ref()); cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell &&
+			vm.readU32(cell, value.FuncKindOff) == value.FuncKindJS {
+			skip, hasSkip = vm.readU32(cell, value.FuncTargetOff), true
+		} else {
+			hasSkip = true // a host function never has a frame: everything is skipped
+			skip = math.MaxUint32
+		}
+	}
+	frames, _ := vm.captureTrace(limit, skip, hasSkip)
+	return vm.newTrace(frames)
+}
+
+// NoSideEffectsToString is V8's Object::NoSideEffectsToString: a string for v that runs no JS. A
+// primitive is its ToString (a Symbol its descriptive string); a proxy stands for its target; a
+// function is its source text, or V8's native rendering; an error, or an object whose toString is
+// Error.prototype.toString, is "Name: message" from data properties; an object whose toString is
+// Object.prototype.toString is "#<Ctor>" by its constructor's name; anything else is
+// "[object Tag]", by its data @@toStringTag or its builtin tag.
+func (vm *VM) NoSideEffectsToString(v value.Value) string {
+	if !v.IsObjectLike() {
+		return vm.toString(v)
+	}
+	ref := v.Ref()
+	for depth := 0; depth < 64; depth++ {
+		cell := vm.objInternal(ref)
+		if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagProxy {
+			break
+		}
+		ref = vm.readU32(cell, value.ProxyTargetOff)
+	}
+	if s, ok := vm.functionText(ref); ok {
+		return s
+	}
+	dataString := func(name string) (string, bool) {
+		if x, ok := vm.dataProperty(ref, name); ok && x.IsString() {
+			return vm.strContentBE(x.Ref()), true
+		}
+		return "", false
+	}
+	toString, _ := vm.dataProperty(ref, "toString")
+	if vm.hasErrorData(ref) || vm.isRecordedHost(toString, vm.errToStringHosts) {
+		name, ok := dataString("name")
+		if !ok {
+			name = "Error"
+		}
+		msg, _ := dataString("message")
+		switch {
+		case msg == "":
+			return name
+		case name == "":
+			return msg
+		}
+		return name + ": " + msg
+	}
+	if vm.isRecordedHost(toString, vm.objToStringHosts) {
+		if c, ok := vm.dataProperty(ref, "constructor"); ok && c.IsFunction() {
+			if s := vm.functionName(c.Ref()); s != "" {
+				return "#<" + s + ">"
+			}
+		}
+	}
+	tag := vm.builtinTag(ref)
+	if vm.symToStringTag != 0 {
+		for r, depth := ref, 0; r != 0 && depth < 64; depth++ {
+			if cell, off, flags, found := vm.ownEntry(r, vm.symToStringTag); found {
+				if t := vm.entryValue(cell, off); flags&value.PropAccessor == 0 && t.IsString() {
+					tag = vm.strContentBE(t.Ref())
+				}
+				break
+			}
+			r = vm.readU32(r, value.ObjProtoOff)
+		}
+	}
+	return "[object " + tag + "]"
+}
+
+// dataProperty is V8's JSReceiver::GetDataProperty: the value of the data property name found on
+// ref's prototype chain, without running a getter (an accessor, or a proxy on the way, finds none).
+func (vm *VM) dataProperty(ref uint32, name string) (value.Value, bool) {
+	k, err := vm.internPropKey(name)
+	if err != nil {
+		return value.Undefined, false
+	}
+	for depth := 0; ref != 0 && depth < 64; depth++ {
+		if cell := vm.objInternal(ref); cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagProxy {
+			return value.Undefined, false
+		}
+		if cell, off, flags, found := vm.ownEntry(ref, k); found {
+			if flags&value.PropAccessor != 0 {
+				return value.Undefined, false
+			}
+			return vm.entryValue(cell, off), true
+		}
+		ref = vm.readU32(ref, value.ObjProtoOff)
+	}
+	return value.Undefined, false
+}
+
+// functionText is V8's Function::ToString of a function ref, ok false when ref is no function: a
+// JS function's source text; a bound function's, or a builtin's, native rendering.
+func (vm *VM) functionText(ref uint32) (string, bool) {
+	cell := vm.objInternal(ref)
+	if cell == 0 {
+		return "", false
+	}
+	switch vm.mem.Cell(mem.Ref(cell)).Tag {
+	case value.TagBound:
+		return "function () { [native code] }", true
+	case value.TagFuncCell:
+		if vm.readU32(cell, value.FuncKindOff) == value.FuncKindJS {
+			if fp := vm.protoRef(vm.readU32(cell, value.FuncTargetOff)); fp.SourceText != "" {
+				return fp.SourceText, true
+			}
+		}
+		return "function " + vm.functionName(ref) + "() { [native code] }", true
+	}
+	return "", false
+}
+
+// functionName is the name a function was made with (V8's SharedFunctionInfo name): a JS function's
+// declared or inferred name, a builtin's own data "name".
+func (vm *VM) functionName(ref uint32) string {
+	cell := vm.objInternal(ref)
+	if cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell && vm.readU32(cell, value.FuncKindOff) == value.FuncKindJS {
+		return vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Name
+	}
+	if n, ok := vm.ownDataValue(ref, "name"); ok && n.IsString() {
+		return vm.strContentBE(n.Ref())
+	}
+	return ""
+}
+
+// builtinTag is V8's JSReceiver::class_name of an object, read without running JS: the tag
+// NoSideEffectsToString falls back to when no data @@toStringTag names one.
+func (vm *VM) builtinTag(ref uint32) string {
+	if isArr, _ := vm.isArray(value.NewObject(ref)); isArr {
+		return "Array"
+	}
+	switch {
+	case vm.isArgumentsObject(ref):
+		return "Arguments"
+	case vm.hasErrorData(ref):
+		return "Error"
+	case vm.isDateObject(ref):
+		return "Date"
+	}
+	if _, ok := vm.regExpInternal(value.NewObject(ref)); ok {
+		return "RegExp"
+	}
+	if prim, ok := vm.boxedPrimitive(ref); ok {
+		switch {
+		case prim.IsBool():
+			return "Boolean"
+		case prim.IsNumber():
+			return "Number"
+		case prim.IsString():
+			return "String"
+		case prim.IsBigInt():
+			return "BigInt"
+		case prim.IsSymbol():
+			return "Symbol"
+		}
+	}
+	if cell := vm.objInternal(ref); cell != 0 {
+		switch vm.mem.Cell(mem.Ref(cell)).Tag {
+		case value.TagTypedArray:
+			return taCodecs[vm.readU32(cell, value.TAKindOff)].name
+		case value.TagArrayBuffer:
+			if vm.readU32(cell, value.ABFlagsOff)&value.ABShared != 0 {
+				return "SharedArrayBuffer"
+			}
+			return "ArrayBuffer"
+		case value.TagMapTable:
+			return "Map"
+		case value.TagSetTable:
+			return "Set"
+		case value.TagWeakMapTable:
+			return "WeakMap"
+		case value.TagWeakSetTable:
+			return "WeakSet"
+		case value.TagGenerator:
+			return "Generator"
+		}
+	}
+	return "Object"
+}
+
+// recordHost appends the host-table id of the function at obj[name] to ids.
+func (vm *VM) recordHost(obj uint32, name string, ids *[]uint32) error {
+	fn, err := vm.getMember(obj, name)
+	if err != nil {
+		return err
+	}
+	id := vm.readU32(vm.objInternal(fn.Ref()), value.FuncTargetOff)
+	vm.keepHostID(id)
+	*ids = append(*ids, id)
+	return nil
+}
+
+// isRecordedHost reports whether fn is the host function of one of ids.
+func (vm *VM) isRecordedHost(fn value.Value, ids []uint32) bool {
+	if !fn.IsFunction() {
+		return false
+	}
+	cell := vm.objInternal(fn.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
+		return false
+	}
+	id := vm.readU32(cell, value.FuncTargetOff)
+	for _, h := range ids {
+		if h == id {
+			return true
+		}
+	}
+	return false
+}

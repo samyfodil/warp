@@ -1,0 +1,22 @@
+3679
+[['name', 'age', 'note'], ['Ann', '30', 'likes "tea", cake'], ['Bob', '25', 'multi\nline'], ['', '', '']]
+'a,"b,c","d""e","f\ng",,,1.5,3\r\n1,2\r\nx\r\n'
+'"s",1,2.0,True\n' [['s', 1.0, 2.0]]
+[{'a': '1', 'b': '2'}, {'a': '3', 'b': '4'}] ['a', 'b']
+'x,y\r\n1,q\r\n'
+[['a', 'b|c', 'd']] pipes ,
+[['a', 'b']] [['a', 'b;c']]
+; True
+Error unexpected end of data
+1 ,
+<class 'dict_keys'> dict_keys(['a', 'b']) <class 'dict_items'> dict_values([1, 2])
+dict_keys(['a', 'b', 'c']) 3 True True ['a'] ['b', 'c'] {('a', 1)} ['c', 'b', 'a']
+{'a': 1, 'b': 2, 'c': 3} True
+True True True
+pt:6:10 3 99 pt! Point(30) make.<locals>.Point Point
+outer outer outer.<locals>.A.B
+2
+<class '__main__.f.<locals>.X'> <class '__main__.f.<locals>.X.Y'> f.<locals>.X X False f.<locals>.X.Y
+<class '__main__.M.N'> M.N.g <__main__.M.N object
+<class '__main__.Q'> M
+<class '__main__.Outer.T'> T

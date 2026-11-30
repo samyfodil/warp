@@ -1,0 +1,16 @@
+0o640
+True 0o600
+True
+FileNotFoundError [Errno 2] No such file or directory: 'D/nope'
+TypeError chown() missing required argument 'gid' (pos 3)
+TypeError uid should be integer, not str
+OverflowError gid is less than minimum
+ValueError chown: cannot use fd and follow_symlinks together
+OSError [Errno 9] Bad file descriptor: 9999
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor
+FileExistsError [Errno 17] File exists
+OverflowError can't convert negative int to unsigned
+TypeError lchown() missing required argument 'path' (pos 1)
+FileExistsError [Errno 17] File exists
+45

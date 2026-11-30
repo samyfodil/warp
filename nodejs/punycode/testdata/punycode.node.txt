@@ -1,0 +1,84 @@
+version,ucs2,decode,encode,toASCII,toUnicode 2.1.0 decode,encode
+decode decode 1 true length,name,prototype
+encode encode 1 true length,name,prototype
+toASCII toASCII 1 true length,name,prototype
+toUnicode toUnicode 1 true length,name,prototype
+ucs2.decode ucs2decode 1 true length,name,prototype
+ucs2.encode ucs2encode 1 false length,name
+encode "ليهمابتكلموشعربي؟" "egbpdaj6bu4bxfgehfvwxn" "ليهمابتكلموشعربي؟" [1604,1610,1607,1605,1575,1576,1578,1603,1604,1605,1608,1588,1593,1585,1576,1610,1567]
+encode "他们为什么不说中文" "ihqwcrb4cv8a8dqg056pqjye" "他们为什么不说中文" [20182,20204,20026,20160,20040,19981,35828,20013,25991]
+encode "Pročprostěnemluvíčesky" "Proprostnemluvesky-uyb24dma41a" "Pročprostěnemluvíčesky" [80,114,111,269,112,114,111,115,116,283,110,101,109,108,117,118,237,269,101,115,107,121]
+encode "bücher" "bcher-kva" "bücher" [98,252,99,104,101,114]
+encode "ü" "tda" "ü" [252]
+encode "😀" "e28h" "😀" [128512]
+encode "abc" "abc-" "abc" [97,98,99]
+encode "" "" "" []
+encode "a-b-c" "a-b-c-" "a-b-c" [97,45,98,45,99]
+encode "é-x" "-x-9ia" "é-x" [233,45,120]
+encode "-" "--" "-" [45]
+encode "\ud800" "ib9b" "\ud800" [55296]
+encode "mañana" "maana-pta" "mañana" [109,97,241,97,110,97]
+encode "MAÑANA" "MAANA-7na" "MAÑANA" [77,65,209,65,78,65]
+encode "あいう" "l8jeg" "あいう" [12354,12356,12358]
+decode "abc-" "abc"
+decode "bcher-kva" "bücher"
+decode "ihqwcrb4cv8a8dqg056pqjye" "他们为什么不说中文"
+decode "9" RangeError Invalid input
+decode "a-9" RangeError Invalid input
+decode "é" RangeError Invalid input
+decode "zzzzzzzzzzzzz" "衞鳥箥糪縖"
+decode "99999999" RangeError Overflow: input needs wider integers to process
+decode "aa-ü" RangeError Invalid input
+decode "ü-" RangeError Illegal input >= 0x80 (not a basic code point)
+decode "-a" RangeError Invalid input
+domain "mañana.com" "xn--maana-pta.com" "mañana.com"
+domain "xn--maana-pta.com" "xn--maana-pta.com" "mañana.com"
+domain "bücher.de" "xn--bcher-kva.de" "bücher.de"
+domain "user@bücher.de" "user@xn--bcher-kva.de" "user@bücher.de"
+domain "a@b@ü.de" "a@b" "a@b"
+domain "ü。ö．ä｡c" "xn--tda.xn--nda.xn--4ca.c" "ü.ö.ä.c"
+domain "☃-⌘.com" "xn----dqo34k.com" "☃-⌘.com"
+domain "xn--n3h.com" "xn--n3h.com" "☃.com"
+domain "XN--MAANA-PTA.COM" "XN--MAANA-PTA.COM" "XN--MAANA-PTA.COM"
+domain "xn--zz.xn--9.com" "xn--zz.xn--9.com" "Invalid input"
+domain "" "" ""
+domain "." "." "."
+domain "a..b" "a..b" "a..b"
+last label wins Overflow: input needs wider integers to process
+"a😀\ud800" [128512,55296,120]
+RangeError Invalid code point 1114112
+toASCII null TypeError Cannot read properties of null (reading 'split')
+toASCII undefined TypeError Cannot read properties of undefined (reading 'split')
+toASCII 5 TypeError domain.split is not a function
+toASCII ["a"] TypeError domain.split is not a function
+toASCII [] TypeError domain.split is not a function
+toASCII "mañana" "xn--maana-pta"
+toASCII {"length":0} TypeError domain.split is not a function
+toUnicode null TypeError Cannot read properties of null (reading 'split')
+toUnicode undefined TypeError Cannot read properties of undefined (reading 'split')
+toUnicode 5 TypeError domain.split is not a function
+toUnicode ["a"] TypeError domain.split is not a function
+toUnicode [] TypeError domain.split is not a function
+toUnicode "mañana" "mañana"
+toUnicode {"length":0} TypeError domain.split is not a function
+encode null TypeError Cannot read properties of null (reading 'length')
+encode undefined TypeError Cannot read properties of undefined (reading 'length')
+encode 5 ""
+encode ["a"] TypeError string.charCodeAt is not a function
+encode [] ""
+encode "mañana" "maana-pta"
+encode {"length":0} ""
+decode null TypeError Cannot read properties of null (reading 'length')
+decode undefined TypeError Cannot read properties of undefined (reading 'length')
+decode 5 TypeError input.lastIndexOf is not a function
+decode ["a"] TypeError input.charCodeAt is not a function
+decode [] ""
+decode "mañana" RangeError Invalid input
+decode {"length":0} TypeError input.lastIndexOf is not a function
+ucs2.decode null TypeError Cannot read properties of null (reading 'length')
+ucs2.decode undefined TypeError Cannot read properties of undefined (reading 'length')
+ucs2.decode 5 []
+ucs2.decode ["a"] TypeError string.charCodeAt is not a function
+ucs2.decode [] []
+ucs2.decode "mañana" [109,97,241,97,110,97]
+ucs2.decode {"length":0} []

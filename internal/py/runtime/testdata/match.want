@@ -1,0 +1,41 @@
+780
+0 -> bit
+1 -> bit
+True -> bit
+None -> none
+-3 -> neg -3
+7 -> number
+2.5 -> number
+'go' -> cmd go
+'stop' -> cmd stop
+'hey' -> str hey
+[] -> empty
+[9] -> one 9
+(1, 2) -> pair 1 2
+[1, 2, 3, 4] -> head 1 rest [2, 3, 4]
+range(0, 3) -> head 0 rest [1, 2]
+{'op': '+', 'args': [1, 2]} -> call +(1, 2)
+{'name': 'x', 'b': 2, 'a': 1} -> named x [('a', 1), ('b', 2)]
+{'k': 1} -> dict
+{1, 2} -> other
+origin
+origin3
+on y at 4
+on x at 3
+high 9
+at 1,2
+at 5,6
+not a point
+(1, 4) (5, 5) None None
+('a', [1, 2]) no ('c', 4) no
+red green minus odd unknown
+bound 5
+mid [2]
+rest {}
+TypeError NoArgs() accepts 0 positional sub-patterns (1 given)
+TypeError called match pattern must be a class
+TypeError Point() accepts 2 positional sub-patterns (3 given)
+TypeError int() accepts 1 positional sub-pattern (2 given)
+missing attr fails the match
+sub list 1 2
+guard ok

@@ -1,0 +1,28 @@
+536
+posix / a/b
+True 2 ENOENT
+True True
+6
+6 True 0o644 stat_result 10
+['f.txt']
+f.txt True False True <DirEntry 'f.txt'>
+FNF 2 /nonexistent/x [Errno 2] No such file or directory: '/nonexistent/x'
+FEE 17 True File exists
+f.txt True
+['g.txt', 'l']
+b'hello\n'
+1 1 True
+True True
+False
+[]
+x/y ('a/b', '.txt') True
+True True 4
+EBADF True
+True True
+b'a\xff' True
+No such file or directory True False
+True 10 3
+b'' False
+True False
+b'piped' b''
+['warp.test']

@@ -1,0 +1,6 @@
+caught A uncaughtException
+B
+tick A
+tick B
+C
+timeout

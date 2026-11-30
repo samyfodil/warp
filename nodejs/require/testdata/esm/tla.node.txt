@@ -1,0 +1,12 @@
+static dep start | dep after timer | dep end | sibling true
+start
+microtask
+tick
+immediate
+timeout 0
+after tla-pkg tla-value
+after sleep
+rejected tla rejected
+again tla rejected
+shared true tla-value
+end

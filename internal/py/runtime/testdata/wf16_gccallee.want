@@ -1,0 +1,12 @@
+0
+['a', 'after call', 'b']
+['inner collected', 'returned from inner', 'local']
+['ret', 'dropped']
+(True, True)
+True [9]
+3 ['t0', 't1', 't2']
+['collected with tb', 'in-frame', 'end']
+1
+['alive', 'closed', 'deleted']
+9000
+['mid', 'gen-local', 'end']

@@ -1,0 +1,77 @@
+10 A.m 1 1
+2 2
+new m
+prop x
+10
+inst m
+new m
+25
+AttributeError 'B' object has no attribute 'x'
+5
+ga v
+5
+missing w
+1
+getattr p
+getattr p
+getattr p getattr p
+1 42 S sm 43 S
+AttributeError 'S' object has no attribute 'c'
+pb set 101
+100
+82
+T 3
+7
+desc set 7
+desc get
+desc get
+40
+4100
+4101
+G1 q1
+G2 q1
+q2
+q3
+H.attr meta prop H
+H.attr2
+H.attr2
+H.attr3
+H2 own H.attr3
+3
+shadow len
+3
+builtins len
+3
+3
+NameError name 'abs' is not defined
+2.0
+4
+40
+NameError name 'counter' is not defined
+3
+7
+105
+7
+1 7
+5 5
+6 6 K
+[]
+1
+2
+mod getattr val
+3
+property val
+3
+fresh
+2 3.141592653589793
+2340
+1775
+('own', 'prop M0', 'm M0') ('own', 'prop M29', 'm M29') 30
+('own', 'new prop', 'm M0') ('own', 'new prop', 'own m') ('own', 'new prop', 'instance m') ('ga v', 'new prop', 'm M5') ('class v prop', 'new prop', 'm M6')
+AttributeError 'M7' object has no attribute 'v'
+True
+True
+W dies
+True
+W dies
+done

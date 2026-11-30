@@ -1,0 +1,22 @@
+package buffer_test
+
+import (
+	"testing"
+
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+)
+
+// The Buffer API against node's lib/buffer.js: making buffers.
+func TestCreateAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/create.js", nil) }
+
+// Encodings: toString, write, byteLength and the hidden slice/write methods.
+func TestEncodeAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/encode.js", nil) }
+
+// The prototype methods and the shape of Buffer and its prototype.
+func TestMethodsAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/methods.js", nil) }
+
+// Numeric reads and writes.
+func TestReadWriteAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/readwrite.js", nil) }
+
+// The module's exports.
+func TestModuleAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/module.js", nil) }

@@ -1,0 +1,99 @@
+unescapeBuffer,unescape,escape,stringify,encode,parse,decode true true
+unescapeBuffer unescapeBuffer 2 true length,name,prototype
+unescape qsUnescape 2 true length,name,prototype
+escape qsEscape 1 true length,name,prototype
+stringify stringify 4 true length,name,prototype
+encode stringify 4 true length,name,prototype
+parse parse 4 true length,name,prototype
+decode parse 4 true length,name,prototype
+parse "" {} null
+parse "a" {"a":""} null
+parse "a=" {"a":""} null
+parse "=a" {"":"a"} null
+parse "a=b" {"a":"b"} null
+parse "a=b&c=d" {"a":"b","c":"d"} null
+parse "a=1&a=2&a=3" {"a":["1","2","3"]} null
+parse "&&a=b&&" {"a":"b"} null
+parse "a=b=c" {"a":"b=c"} null
+parse "a%20b=c%20d" {"a b":"c d"} null
+parse "a+b=c+d" {"a b":"c d"} null
+parse "a%2Bb=%26" {"a+b":"&"} null
+parse "%E2%82%AC=%F0%9F%98%80" {"€":"😀"} null
+parse "bad=%E2%82" {"bad":"�"} null
+parse "bad=%zz" {"bad":"%zz"} null
+parse "x=%" {"x":"%"} null
+parse "x=%4" {"x":"%4"} null
+parse "x=%41" {"x":"A"} null
+parse "__proto__=1" {"__proto__":"1"} null
+parse "constructor=2&hasOwnProperty=3" {"constructor":"2","hasOwnProperty":"3"} null
+parse "a[]=1&a[]=2" {"a[]":["1","2"]} null
+parse "a=b;c=d" {"a":"b;c=d"} null
+parse "é=ü" {"é":"ü"} null
+parse "%=%" {"%":"%"} null
+parse "a=%2" {"a":"%2"} null
+parse "?a=b" {"?a":"b"} null
+parse "a&b&c" {"a":"","b":"","c":""} null
+parse "a=1&&b=2" {"a":"1","b":"2"} null
+parse "a==b" {"a":"=b"} null
+parse "+" {" ":""} null
+parse "%2" {"%2":""} null
+parse "a=%c3%a9" {"a":"é"} null
+parse sep ["a:b;c:d",";",":"] {"a":"b","c":"d"}
+parse sep ["a=>b<>c=>d","<>","=>"] {"a":"b","c":"d"}
+parse sep ["a=b&c=d","",""] {"a":"b","c":"d"}
+parse sep ["a1b2c","2","1"] {"a":"b","c":""}
+parse sep ["a==b&&c==d","&&","=="] {"a":"b","c":"d"}
+parse sep ["a=b&c","&","null"] {"a":"b","c":""}
+maxKeys undefined {"a":"1","b":"2","c":"3","d":"4"}
+maxKeys 0 {"a":"1","b":"2","c":"3","d":"4"}
+maxKeys 1 {"a":"1"}
+maxKeys 2 {"a":"1","b":"2"}
+maxKeys -1 {"a":"1","b":"2","c":"3","d":"4"}
+maxKeys 2.5 {"a":"1","b":"2","c":"3","d":"4"}
+maxKeys 1 {"a":"1","b":"2","c":"3","d":"4"}
+maxKeys NaN {"a":"1","b":"2","c":"3","d":"4"}
+custom decode {"<a>":"<%41>","<b>":"<c%20d>"}
+throwing decode {"a":"A","b":"%zz"}
+stringify "k=a"
+stringify "k=1"
+stringify "k=1e%2B21"
+stringify "k=0"
+stringify "k="
+stringify "k="
+stringify "k=true"
+stringify "k=10"
+stringify "k="
+stringify "k="
+stringify "k="
+stringify "k=1&k=2"
+stringify "k="
+stringify "k="
+a=1&a=x%20y&a=&c=%C3%A9%E2%82%AC%F0%9F%98%80&k%20ey=!'()*-._~ a:1;b:2 b=1
+ "" 0=1&1=2 a=1
+custom encode [a]=[x y]&[b]=[1]&[b]=[2]
+escape "abc" abc
+escape "a b" a%20b
+escape "é" %C3%A9
+escape "😀" %F0%9F%98%80
+escape "!'()*-._~" !'()*-._~
+escape "a&b=c" a%26b%3Dc
+escape 10 10
+escape {} %5Bobject%20Object%5D
+escape null null
+escape [1,2] 1%2C2
+escape true true
+escape lone URIError ERR_INVALID_URI URI malformed
+escape symbol Cannot convert a Symbol value to a string
+unescape "a%20b" "a b" "a b" [97,32,98]
+unescape "a+b" "a+b" "a+b" [97,32,98]
+unescape "%E2%82%AC" "€" "€" [226,130,172]
+unescape "%E2%82" "�" "�" [226,130]
+unescape "%zz" "%zz" "%zz" [37,122,122]
+unescape "%" "%" "%" [37]
+unescape "abc%4" "abc%4" "abc%4" [97,98,99,37,52]
+unescape "%%41" "%A" "%A" [37,65]
+unescapeBuffer Buffer 3 [233,172]
+ERR_INVALID_ARG_TYPE The "size" argument must be of type number. Received undefined
+replaced escape {a}={b}&{n}={5}
+replaced unescape {"A":"B%20C","D":"E"}
+replaced unescapeBuffer replaced

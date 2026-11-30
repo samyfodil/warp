@@ -1,0 +1,744 @@
+package stream
+
+import (
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
+)
+
+// Slots of a Readable.prototype.pipe call's state array, shared by its listeners.
+const (
+	rpSrc = iota
+	rpDest
+	rpOnunpipe
+	rpOnend
+	rpUnpipe
+	rpOndata
+	rpOnerror
+	rpOnclose
+	rpOnfinish
+	rpOndrain
+	rpCleanedUp
+	rpSlots
+)
+
+// Slots of a Readable.prototype.wrap call's state array.
+const (
+	wThis = iota
+	wStream
+	wPaused
+	wSlots
+)
+
+func (m *readableMod) pipeTemplates() error {
+	r := m.r
+	for _, x := range []struct {
+		slot int
+		name string
+		fn   func(c js.FunctionCall, state, src, dest js.Value) error
+	}{
+		{rpOnunpipe, "onunpipe", func(c js.FunctionCall, state, src, _ js.Value) error {
+			info := c.Argument(1)
+			if !c.Argument(0).StrictEquals(src) || !info.ToBoolean() {
+				return nil
+			}
+			hasUnpiped, err := info.Get("hasUnpiped")
+			if err != nil || !hasUnpiped.IsBool() || hasUnpiped.ToBoolean() {
+				return err
+			}
+			if err := info.Set("hasUnpiped", r.Bool(true)); err != nil {
+				return err
+			}
+			return m.pipeCleanup(state, src)
+		}},
+		{rpOnend, "onend", func(_ js.FunctionCall, _, _, dest js.Value) error {
+			_, err := m.invoke(dest, "end")
+			return err
+		}},
+		{rpUnpipe, "unpipe", func(_ js.FunctionCall, _, src, dest js.Value) error {
+			_, err := m.invoke(src, "unpipe", dest)
+			return err
+		}},
+		{rpOndata, "ondata", func(c js.FunctionCall, state, src, dest js.Value) error {
+			ret, err := m.invoke(dest, "write", c.Argument(0))
+			if err != nil || !ret.IsBool() || ret.ToBoolean() {
+				return err
+			}
+			return m.pipePause(state, src, dest)
+		}},
+		{rpOnerror, "onerror", func(c js.FunctionCall, state, src, dest js.Value) error {
+			er := c.Argument(0)
+			if _, err := m.invoke(src, "unpipe", dest); err != nil {
+				return err
+			}
+			if _, err := m.invoke(dest, "removeListener", m.str("error"), at0(state, rpOnerror)); err != nil {
+				return err
+			}
+			n, err := m.invoke(dest, "listenerCount", m.str("error"))
+			if err != nil {
+				return err
+			}
+			if f, _ := n.ToNumber(); f != 0 {
+				return nil
+			}
+			s, err := dest.Get("_writableState")
+			if err != nil {
+				return err
+			}
+			if !s.ToBoolean() {
+				if s, err = dest.Get("_readableState"); err != nil {
+					return err
+				}
+			}
+			if s.ToBoolean() {
+				emitted, err := s.Get("errorEmitted")
+				if err != nil {
+					return err
+				}
+				if !emitted.ToBoolean() {
+					return m.d.errorOrDestroy(dest, er, false)
+				}
+			}
+			return m.emit(dest, "error", er)
+		}},
+		{rpOnclose, "onclose", func(_ js.FunctionCall, state, src, dest js.Value) error {
+			if _, err := m.invoke(dest, "removeListener", m.str("finish"), at0(state, rpOnfinish)); err != nil {
+				return err
+			}
+			_, err := m.invoke(src, "unpipe", dest)
+			return err
+		}},
+		{rpOnfinish, "onfinish", func(_ js.FunctionCall, state, src, dest js.Value) error {
+			if _, err := m.invoke(dest, "removeListener", m.str("close"), at0(state, rpOnclose)); err != nil {
+				return err
+			}
+			_, err := m.invoke(src, "unpipe", dest)
+			return err
+		}},
+	} {
+		fn := x.fn
+		t, err := r.NewFunctionTemplate(x.name, 0, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, fn(c, c.Data, at0(c.Data, rpSrc), at0(c.Data, rpDest))
+		})
+		if err != nil {
+			return err
+		}
+		m.pipeT[x.slot] = t
+	}
+	var err error
+	m.pipeDrain, err = r.NewFunctionTemplate("pipeOnDrainFunctionResult", 0, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, m.pipeOnDrain(at0(c.Data, 0), at0(c.Data, 1))
+	})
+	return err
+}
+
+// at0 is state[i], undefined when it cannot be read.
+func at0(state js.Value, i int) js.Value {
+	x, _ := at(state, i)
+	return x
+}
+
+func (m *readableMod) pipeCleanup(state, src js.Value) error {
+	dest := at0(state, rpDest)
+	ondrain := at0(state, rpOndrain)
+	for _, l := range []struct {
+		on    js.Value
+		event string
+		slot  int
+	}{
+		{dest, "close", rpOnclose}, {dest, "finish", rpOnfinish}, {dest, "drain", rpOndrain},
+		{dest, "error", rpOnerror}, {dest, "unpipe", rpOnunpipe}, {src, "end", rpOnend},
+		{src, "end", rpUnpipe}, {src, "data", rpOndata},
+	} {
+		if l.slot == rpOndrain && !ondrain.ToBoolean() {
+			continue
+		}
+		if _, err := m.invoke(l.on, "removeListener", m.str(l.event), at0(state, l.slot)); err != nil {
+			return err
+		}
+	}
+	if err := state.SetIndex(rpCleanedUp, m.r.Bool(true)); err != nil {
+		return err
+	}
+	if !ondrain.ToBoolean() {
+		return nil
+	}
+	v, err := m.state(src)
+	if err != nil {
+		return err
+	}
+	if !m.awaitDrain(v).ToBoolean() {
+		return nil
+	}
+	ws, err := dest.Get("_writableState")
+	if err != nil {
+		return err
+	}
+	if ws.ToBoolean() {
+		need, err := ws.Get("needDrain")
+		if err != nil || !need.ToBoolean() {
+			return err
+		}
+	}
+	_, err = ondrain.Call(js.Value{})
+	return err
+}
+
+func (m *readableMod) awaitDrain(v rs) js.Value {
+	if !m.own(v.s) {
+		x, _ := v.s.Get("awaitDrainWriters")
+		return x
+	}
+	return v.field(rfAwaitDrain)
+}
+
+func (m *readableMod) pipePause(state, src, dest js.Value) error {
+	v, err := m.state(src)
+	if err != nil {
+		return err
+	}
+	if !at0(state, rpCleanedUp).ToBoolean() {
+		pipes := v.field(rfPipes)
+		n, err := pipes.Length()
+		if err != nil {
+			return err
+		}
+		switch {
+		case n == 1 && at0(pipes, 0).StrictEquals(dest):
+			if err := v.setField(rfAwaitDrain, dest); err != nil {
+				return err
+			}
+			v.off(rMultiAwaitDrain)
+		case n > 1:
+			has, err := m.invoke(pipes, "includes", dest)
+			if err != nil {
+				return err
+			}
+			if has.ToBoolean() {
+				if _, err := m.invoke(v.field(rfAwaitDrain), "add", dest); err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := m.invoke(src, "pause"); err != nil {
+			return err
+		}
+	}
+	if at0(state, rpOndrain).ToBoolean() {
+		return nil
+	}
+	data, err := m.r.NewArray(src, dest)
+	if err != nil {
+		return err
+	}
+	ondrain, err := m.pipeDrain.New(data)
+	if err != nil {
+		return err
+	}
+	if err := state.SetIndex(rpOndrain, ondrain); err != nil {
+		return err
+	}
+	_, err = m.invoke(dest, "on", m.str("drain"), ondrain)
+	return err
+}
+
+func (m *readableMod) pipeOnDrain(src, dest js.Value) error {
+	v, err := m.state(src)
+	if err != nil {
+		return err
+	}
+	aw := v.field(rfAwaitDrain)
+	if aw.StrictEquals(dest) {
+		if err := v.setField(rfAwaitDrain, m.u.null()); err != nil {
+			return err
+		}
+		aw = m.u.null()
+	} else if v.has(rMultiAwaitDrain) {
+		if _, err := m.invoke(aw, "delete", dest); err != nil {
+			return err
+		}
+	}
+	empty := !aw.ToBoolean()
+	if !empty {
+		size, err := aw.Get("size")
+		if err != nil {
+			return err
+		}
+		f, _ := size.ToNumber()
+		empty = size.IsNumber() && f == 0
+	}
+	if empty && v.has(rDataListening) {
+		_, err := m.invoke(src, "resume")
+		return err
+	}
+	return nil
+}
+
+func (m *readableMod) pipe(c js.FunctionCall) (js.Value, error) {
+	r := m.r
+	src, dest, pipeOpts := c.This, c.Argument(0), c.Argument(1)
+	v, err := m.state(src)
+	if err != nil {
+		return js.Value{}, err
+	}
+	pipes := v.field(rfPipes)
+	n, err := pipes.Length()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if n == 1 && !v.has(rMultiAwaitDrain) {
+		v.on(rMultiAwaitDrain)
+		var init []js.Value
+		if aw := v.field(rfAwaitDrain); aw.ToBoolean() {
+			arr, err := r.NewArray(aw)
+			if err != nil {
+				return js.Value{}, err
+			}
+			init = append(init, arr)
+		}
+		set, err := r.New(m.set, init...)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := v.setField(rfAwaitDrain, set); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if err := pipes.Push(dest); err != nil {
+		return js.Value{}, err
+	}
+	doEnd := true
+	if pipeOpts.ToBoolean() {
+		end, err := pipeOpts.Get("end")
+		if err != nil {
+			return js.Value{}, err
+		}
+		doEnd = !(end.IsBool() && !end.ToBoolean())
+	}
+	if doEnd {
+		process, err := goutil.Global(r, "process")
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, name := range []string{"stdout", "stderr"} {
+			s, err := process.Get(name)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if dest.StrictEquals(s) {
+				doEnd = false
+			}
+		}
+	}
+	state, err := r.NewArray(make([]js.Value, rpSlots)...)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := state.SetIndex(rpSrc, src); err != nil {
+		return js.Value{}, err
+	}
+	if err := state.SetIndex(rpDest, dest); err != nil {
+		return js.Value{}, err
+	}
+	for slot, t := range m.pipeT {
+		if t == nil {
+			continue
+		}
+		fn, err := t.New(state)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := state.SetIndex(int64(slot), fn); err != nil {
+			return js.Value{}, err
+		}
+	}
+	endFn := at0(state, rpUnpipe)
+	if doEnd {
+		endFn = at0(state, rpOnend)
+	}
+	if v.has(rEndEmitted) {
+		err = m.nextTick(endFn)
+	} else {
+		_, err = m.invoke(src, "once", m.str("end"), endFn)
+	}
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := m.invoke(dest, "on", m.str("unpipe"), at0(state, rpOnunpipe)); err != nil {
+		return js.Value{}, err
+	}
+	if _, err := m.invoke(src, "on", m.str("data"), at0(state, rpOndata)); err != nil {
+		return js.Value{}, err
+	}
+	if _, err := m.prependListener.Call(js.Value{}, dest, m.str("error"), at0(state, rpOnerror)); err != nil {
+		return js.Value{}, err
+	}
+	if _, err := m.invoke(dest, "once", m.str("close"), at0(state, rpOnclose)); err != nil {
+		return js.Value{}, err
+	}
+	if _, err := m.invoke(dest, "once", m.str("finish"), at0(state, rpOnfinish)); err != nil {
+		return js.Value{}, err
+	}
+	if err := m.emit(dest, "pipe", src); err != nil {
+		return js.Value{}, err
+	}
+	need, err := dest.Get("writableNeedDrain")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if need.IsBool() && need.ToBoolean() {
+		err = m.pipePause(state, src, dest)
+	} else if !v.has(rFlowing) {
+		_, err = m.invoke(src, "resume")
+	}
+	return dest, err
+}
+
+func (m *readableMod) unpipe(c js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, dest := c.This, c.Argument(0)
+	v, err := m.state(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	info, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := info.Set("hasUnpiped", r.Bool(false)); err != nil {
+		return js.Value{}, err
+	}
+	pipes := v.field(rfPipes)
+	n, err := pipes.Length()
+	if err != nil || n == 0 {
+		return this, err
+	}
+	if !dest.ToBoolean() {
+		empty, err := r.NewArray()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := v.setField(rfPipes, empty); err != nil {
+			return js.Value{}, err
+		}
+		if _, err := m.invoke(this, "pause"); err != nil {
+			return js.Value{}, err
+		}
+		for i := int64(0); i < n; i++ {
+			info, err := r.NewObject()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := info.Set("hasUnpiped", r.Bool(false)); err != nil {
+				return js.Value{}, err
+			}
+			if err := m.emit(at0(pipes, int(i)), "unpipe", this, info); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return this, nil
+	}
+	index := int64(-1)
+	for i := int64(0); i < n; i++ {
+		if at0(pipes, int(i)).StrictEquals(dest) {
+			index = i
+			break
+		}
+	}
+	if index == -1 {
+		return this, nil
+	}
+	if _, err := m.invoke(pipes, "splice", m.num(float64(index)), m.num(1)); err != nil {
+		return js.Value{}, err
+	}
+	if n == 1 {
+		if _, err := m.invoke(this, "pause"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return this, m.emit(dest, "unpipe", this, info)
+}
+
+func isEvent(ev js.Value, name string) bool { return ev.IsString() && ev.String() == name }
+
+func (m *readableMod) on(c js.FunctionCall) (js.Value, error) {
+	this, ev := c.This, c.Argument(0)
+	res, err := m.eeOnFn.call(m.eeOn, this, ev, c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	v, err := m.state(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	switch {
+	case isEvent(ev, "data"):
+		v.on(rDataListening)
+		n, err := m.invoke(this, "listenerCount", m.str("readable"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if f, _ := n.ToNumber(); f > 0 {
+			v.on(rReadableListening)
+		}
+		if v.mask(rHasFlowing|rFlowing) != rHasFlowing {
+			if _, err := m.invoke(this, "resume"); err != nil {
+				return js.Value{}, err
+			}
+		}
+	case isEvent(ev, "readable"):
+		if !v.has(rEndEmitted | rReadableListening) {
+			v.setBits(v.bits()&^(rFlowing|rEmittedReadable) | rReadableListening | rNeedReadable | rHasFlowing)
+			if v.length() != 0 {
+				err = m.emitReadable(this)
+			} else if !v.has(rReading) {
+				err = m.nextTick(m.nReadingNT, this)
+			}
+			if err != nil {
+				return js.Value{}, err
+			}
+		}
+	}
+	return res, nil
+}
+
+func (m *readableMod) removeListener(c js.FunctionCall) (js.Value, error) {
+	this, ev := c.This, c.Argument(0)
+	v, err := m.state(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	res, err := m.eeRemoveFn.call(m.eeRemoveListener, this, ev, c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	switch {
+	case isEvent(ev, "readable"):
+		err = m.nextTick(m.updateListeningNT, this)
+	case isEvent(ev, "data"):
+		n, err := m.invoke(this, "listenerCount", m.str("data"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if f, _ := n.ToNumber(); f == 0 {
+			v.off(rDataListening)
+		}
+	}
+	return res, err
+}
+
+func (m *readableMod) removeAllListeners(c js.FunctionCall) (js.Value, error) {
+	res, err := m.eeRemoveAllFn.call(m.eeRemoveAll, c.This, c.Arguments...)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if ev := c.Argument(0); ev.IsUndefined() || isEvent(ev, "readable") {
+		err = m.nextTick(m.updateListeningNT, c.This)
+	}
+	return res, err
+}
+
+func (m *readableMod) updateReadableListening(self js.Value) error {
+	v, err := m.state(self)
+	if err != nil {
+		return err
+	}
+	n, err := m.invoke(self, "listenerCount", m.str("readable"))
+	if err != nil {
+		return err
+	}
+	if f, _ := n.ToNumber(); f > 0 {
+		v.on(rReadableListening)
+	} else {
+		v.off(rReadableListening)
+	}
+	switch {
+	case v.mask(rHasPaused|rPaused|rResumeScheduled) == rHasPaused|rResumeScheduled:
+		v.on(rHasFlowing | rFlowing)
+	case v.has(rDataListening):
+		_, err = m.invoke(self, "resume")
+	case !v.has(rReadableListening):
+		v.off(rHasFlowing | rFlowing)
+	}
+	return err
+}
+
+func (m *readableMod) resume(c js.FunctionCall) (js.Value, error) {
+	this := c.This
+	v, err := m.state(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !v.has(rFlowing) {
+		b := v.bits() | rHasFlowing
+		if b&rReadableListening == 0 {
+			b |= rFlowing
+		} else {
+			b &^= rFlowing
+		}
+		v.setBits(b)
+		if !v.has(rResumeScheduled) {
+			v.on(rResumeScheduled)
+			if err := m.nextTick(m.resumeNT, this, v.s); err != nil {
+				return js.Value{}, err
+			}
+		}
+	}
+	v.setBits(v.bits()&^rPaused | rHasPaused)
+	return this, nil
+}
+
+// resumeNow is node's resume_.
+func (m *readableMod) resumeNow(stream js.Value, v rs) error {
+	if !v.has(rReading) {
+		if _, err := m.readFn.invoke(stream, m.num(0)); err != nil {
+			return err
+		}
+	}
+	v.off(rResumeScheduled)
+	if err := m.emit(stream, "resume"); err != nil {
+		return err
+	}
+	if err := m.flow(stream); err != nil {
+		return err
+	}
+	if v.mask(rFlowing|rReading) == rFlowing {
+		_, err := m.readFn.invoke(stream, m.num(0))
+		return err
+	}
+	return nil
+}
+
+func (m *readableMod) pause(c js.FunctionCall) (js.Value, error) {
+	this := c.This
+	v, err := m.state(this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if v.mask(rHasFlowing|rFlowing) != rHasFlowing {
+		v.setBits(v.bits()&^rFlowing | rHasFlowing)
+		if err := m.emit(this, "pause"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	v.on(rHasPaused | rPaused)
+	return this, nil
+}
+
+func (m *readableMod) wrapTemplates() error {
+	r := m.r
+	for _, x := range []struct {
+		event string
+		fn    func(c js.FunctionCall, data, this, stream js.Value) error
+	}{
+		{"data", func(c js.FunctionCall, data, this, stream js.Value) error {
+			ok, err := m.pushFn.invoke(this, c.Argument(0))
+			if err != nil || ok.ToBoolean() {
+				return err
+			}
+			pause, err := stream.Get("pause")
+			if err != nil || !pause.ToBoolean() {
+				return err
+			}
+			if err := data.SetIndex(wPaused, r.Bool(true)); err != nil {
+				return err
+			}
+			_, err = m.invoke(stream, "pause")
+			return err
+		}},
+		{"end", func(_ js.FunctionCall, _, this, _ js.Value) error {
+			_, err := m.pushFn.invoke(this, m.u.null())
+			return err
+		}},
+		{"error", func(c js.FunctionCall, _, this, _ js.Value) error {
+			return m.d.errorOrDestroy(this, c.Argument(0), false)
+		}},
+		{"close", func(_ js.FunctionCall, _, this, _ js.Value) error {
+			_, err := m.invoke(this, "destroy")
+			return err
+		}},
+		{"destroy", func(_ js.FunctionCall, _, this, _ js.Value) error {
+			_, err := m.invoke(this, "destroy")
+			return err
+		}},
+		{"_read", func(_ js.FunctionCall, data, _, stream js.Value) error {
+			if !at0(data, wPaused).ToBoolean() {
+				return nil
+			}
+			resume, err := stream.Get("resume")
+			if err != nil || !resume.ToBoolean() {
+				return err
+			}
+			if err := data.SetIndex(wPaused, r.Bool(false)); err != nil {
+				return err
+			}
+			_, err = m.invoke(stream, "resume")
+			return err
+		}},
+	} {
+		fn := x.fn
+		t, err := r.NewFunctionTemplate("", 1, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, fn(c, c.Data, at0(c.Data, wThis), at0(c.Data, wStream))
+		})
+		if err != nil {
+			return err
+		}
+		m.wrapT = append(m.wrapT, wrapListener{x.event, t})
+	}
+	return nil
+}
+
+type wrapListener struct {
+	event string
+	t     *js.FunctionTemplate
+}
+
+func (m *readableMod) wrap(c js.FunctionCall) (js.Value, error) {
+	r := m.r
+	this, stream := c.This, c.Argument(0)
+	data, err := r.NewArray(this, stream, r.Bool(false))
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, l := range m.wrapT {
+		fn, err := l.t.New(data)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if l.event == "_read" {
+			err = this.Set("_read", fn)
+		} else {
+			_, err = m.invoke(stream, "on", m.str(l.event), fn)
+		}
+		if err != nil {
+			return js.Value{}, err
+		}
+	}
+	keys, err := stream.Keys()
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, k := range keys[min(1, len(keys)):] {
+		own, err := this.Get(k)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !own.IsUndefined() {
+			continue
+		}
+		f, err := stream.Get(k)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !f.IsFunction() {
+			continue
+		}
+		bound, err := m.invoke(f, "bind", stream)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := this.Set(k, bound); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return this, nil
+}

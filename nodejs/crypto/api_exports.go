@@ -1,0 +1,273 @@
+package crypto
+
+import (
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+const defaultCipherList = "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES256-GCM-SHA384:DHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-SHA256:DHE-RSA-AES128-SHA256:ECDHE-RSA-AES256-SHA384:DHE-RSA-AES256-SHA384:ECDHE-RSA-AES256-SHA256:DHE-RSA-AES256-SHA256:HIGH:!aNULL:!eNULL:!EXPORT:!DES:!RC4:!MD5:!PSK:!SRP:!CAMELLIA"
+
+func (a *api) constants() (js.Value, error) {
+	return a.options(
+		"RSA_PKCS1_PADDING", 1, "RSA_NO_PADDING", 3, "RSA_PKCS1_OAEP_PADDING", 4, "RSA_X931_PADDING", 5,
+		"RSA_PKCS1_PSS_PADDING", 6, "RSA_PSS_SALTLEN_DIGEST", -1, "RSA_PSS_SALTLEN_MAX_SIGN", -2,
+		"RSA_PSS_SALTLEN_AUTO", -2, "POINT_CONVERSION_COMPRESSED", 2, "POINT_CONVERSION_UNCOMPRESSED", 4,
+		"POINT_CONVERSION_HYBRID", 6, "defaultCoreCipherList", defaultCipherList,
+		"defaultCipherList", defaultCipherList)
+}
+
+type export struct {
+	name   string
+	length int
+	fn     js.Func
+}
+
+// newInstance is a createX(...) factory: new ctor(...args).
+func (a *api) newInstance(ctor *js.Value) js.Func {
+	return func(c js.FunctionCall) (js.Value, error) { return a.r.New(*ctor, c.Arguments...) }
+}
+
+func (a *api) installClasses() error {
+	var proto js.Value
+	var err error
+	if a.hash, proto, err = a.fnClass("Hash", 2, a.initHash); err != nil {
+		return err
+	}
+	update, err := a.r.NewScopedMethod("update", 2, a.hashUpdate)
+	if err != nil {
+		return err
+	}
+	if err := a.method(proto, "copy", 1, a.hashCopy); err != nil {
+		return err
+	}
+	if err := proto.Set("update", update); err != nil {
+		return err
+	}
+	if err := a.method(proto, "digest", 1, a.hashDigest); err != nil {
+		return err
+	}
+	if a.hmac, proto, err = a.fnClass("Hmac", 3, a.initHmac); err != nil {
+		return err
+	}
+	if err := proto.Set("update", update); err != nil {
+		return err
+	}
+	if err := a.method(proto, "digest", 1, a.hmacDigest); err != nil {
+		return err
+	}
+
+	var cproto, dproto js.Value
+	if a.cipheriv, cproto, err = a.fnClass("Cipheriv", 4, a.initCipher(false)); err != nil {
+		return err
+	}
+	if a.decipheriv, dproto, err = a.fnClass("Decipheriv", 4, a.initCipher(true)); err != nil {
+		return err
+	}
+	for _, m := range []struct {
+		name   string
+		length int
+		fn     js.Func
+	}{{"update", 3, a.cipherUpdate}, {"final", 1, a.cipherFinal}, {"setAutoPadding", 1, a.setAutoPadding}, {"setAAD", 2, a.setAAD}} {
+		f, err := a.r.NewScopedMethod(m.name, m.length, m.fn)
+		if err != nil {
+			return err
+		}
+		for _, p := range []js.Value{cproto, dproto} {
+			if err := p.Set(m.name, f); err != nil {
+				return err
+			}
+		}
+	}
+	if err := a.method(cproto, "getAuthTag", 0, a.getAuthTag); err != nil {
+		return err
+	}
+	if err := a.method(dproto, "setAuthTag", 2, a.setAuthTag); err != nil {
+		return err
+	}
+
+	if a.sign, proto, err = a.fnClass("Sign", 2, a.initSign); err != nil {
+		return err
+	}
+	signUpdate, err := a.r.NewScopedMethod("update", 2, a.signUpdate)
+	if err != nil {
+		return err
+	}
+	if err := proto.Set("update", signUpdate); err != nil {
+		return err
+	}
+	if err := a.method(proto, "sign", 2, a.signSign); err != nil {
+		return err
+	}
+	if a.verify, proto, err = a.fnClass("Verify", 2, a.initSign); err != nil {
+		return err
+	}
+	if err := proto.Set("update", signUpdate); err != nil {
+		return err
+	}
+	return a.method(proto, "verify", 3, a.verifyVerify)
+}
+
+func (a *api) exportList() []export {
+	return []export{
+		{"createCipheriv", 4, a.newInstance(&a.cipheriv)},
+		{"createDecipheriv", 4, a.newInstance(&a.decipheriv)},
+		{"createHash", 2, a.newInstance(&a.hash)},
+		{"createHmac", 3, a.newInstance(&a.hmac)},
+		{"createPrivateKey", 1, a.createPrivateKey},
+		{"createPublicKey", 1, a.createPublicKey},
+		{"createSecretKey", 2, a.createSecretKey},
+		{"createSign", 2, a.newInstance(&a.sign)},
+		{"createVerify", 2, a.newInstance(&a.verify)},
+		{"getCiphers", 0, a.getCiphers},
+		{"getCipherInfo", 2, a.getCipherInfo},
+		{"getCurves", 0, a.getCurves},
+		{"getHashes", 0, a.getHashes},
+		{"hkdf", 6, a.hkdf},
+		{"hkdfSync", 5, a.hkdfSync},
+		{"pbkdf2", 6, a.pbkdf2},
+		{"pbkdf2Sync", 5, a.pbkdf2Sync},
+		{"generateKeyPair", 3, a.generateKeyPair},
+		{"generateKeyPairSync", 2, a.generateKeyPairSync},
+		{"generateKey", 3, a.generateKey},
+		{"generateKeySync", 2, a.generateKeySync},
+		{"privateDecrypt", 2, a.privateDecrypt},
+		{"privateEncrypt", 2, a.rsaFunction("privateEncrypt", rsaPKCS1Padding, true)},
+		{"publicDecrypt", 2, a.rsaFunction("publicDecrypt", rsaPKCS1Padding, false)},
+		{"publicEncrypt", 2, a.rsaFunction("publicEncrypt", rsaPKCS1OAEP, false)},
+		{"randomBytes", 2, a.randomBytes},
+		{"randomFill", 4, a.randomFill},
+		{"randomFillSync", 1, a.randomFillSync},
+		{"randomInt", 3, a.randomInt},
+		{"randomUUID", 1, a.randomUUID},
+		{"scrypt", 4, a.scrypt},
+		{"scryptSync", 3, a.scryptSync},
+		{"sign", 4, a.signOneShot},
+		{"timingSafeEqual", 2, a.timingSafeEqual},
+		{"getFips", 0, func(js.FunctionCall) (js.Value, error) { return a.val(0), nil }},
+		{"verify", 5, a.verifyOneShot},
+		{"hash", 2, a.hashOneShot},
+	}
+}
+
+func (a *api) lazyWebCrypto() (js.Value, error) {
+	if !a.webcrypto.IsObject() {
+		w, err := a.call("webcrypto")
+		if err != nil {
+			return js.Value{}, err
+		}
+		a.webcrypto = w.Keep()
+	}
+	return a.webcrypto.Get("crypto")
+}
+
+// build installs the crypto exports on exports.
+func (a *api) build(exports js.Value) error {
+	r := a.r
+	buf, err := require.Require(r, "buffer")
+	if err != nil {
+		return err
+	}
+	if a.bufferCtor, err = buf.Get("Buffer"); err != nil {
+		return err
+	}
+	a.bufferCtor = a.bufferCtor.Keep()
+	for _, p := range []struct {
+		dst  *js.Value
+		name string
+	}{{&a.kState, "kState"}, {&a.kFinalized, "kFinalized"}, {&a.kKeyType, "kKeyType"}} {
+		s, err := r.NewSymbol(p.name)
+		if err != nil {
+			return err
+		}
+		*p.dst = s.Keep()
+	}
+	if err := a.installDOMException(); err != nil {
+		return err
+	}
+	if err := a.installClasses(); err != nil {
+		return err
+	}
+	if err := a.installKeyObjects(); err != nil {
+		return err
+	}
+	for _, e := range a.exportList() {
+		f, err := r.NewScopedMethod(e.name, e.length, e.fn)
+		if err != nil {
+			return err
+		}
+		if err := exports.Set(e.name, f); err != nil {
+			return err
+		}
+	}
+	for _, kv := range []struct {
+		name string
+		v    js.Value
+	}{{"Cipheriv", a.cipheriv}, {"Decipheriv", a.decipheriv}, {"Hash", a.hash}, {"Hmac", a.hmac},
+		{"KeyObject", a.keyObject}, {"Sign", a.sign}, {"Verify", a.verify}} {
+		if err := exports.Set(kv.name, kv.v); err != nil {
+			return err
+		}
+	}
+	consts, err := a.constants()
+	if err != nil {
+		return err
+	}
+	if err := exports.Set("constants", consts); err != nil {
+		return err
+	}
+	webcrypto, err := r.NewScopedMethod("get", 0, func(js.FunctionCall) (js.Value, error) { return a.lazyWebCrypto() })
+	if err != nil {
+		return err
+	}
+	subtle, err := r.NewScopedMethod("get", 0, func(js.FunctionCall) (js.Value, error) {
+		c, err := a.lazyWebCrypto()
+		if err != nil {
+			return js.Value{}, err
+		}
+		return c.Get("subtle")
+	})
+	if err != nil {
+		return err
+	}
+	getRandomValues, err := r.NewScopedMethod("getRandomValues", 1, func(c js.FunctionCall) (js.Value, error) {
+		w, err := a.lazyWebCrypto()
+		if err != nil {
+			return js.Value{}, err
+		}
+		f, err := w.Get("getRandomValues")
+		if err != nil {
+			return js.Value{}, err
+		}
+		return f.Call(w, c.Argument(0))
+	})
+	if err != nil {
+		return err
+	}
+	getGRV, err := r.NewScopedMethod("get", 0, func(js.FunctionCall) (js.Value, error) { return getRandomValues, nil })
+	if err != nil {
+		return err
+	}
+	getRandomValues = getRandomValues.Keep()
+	for _, acc := range []struct {
+		name string
+		get  js.Value
+	}{{"webcrypto", webcrypto}, {"subtle", subtle}, {"getRandomValues", getGRV}} {
+		if err := exports.DefineAccessorProperty(acc.name, acc.get, js.Value{}, true, false); err != nil {
+			return err
+		}
+	}
+	isKeyObject, err := r.NewScopedMethod("isKeyObject", 1, func(c js.FunctionCall) (js.Value, error) {
+		ok, err := a.isKeyObject(c.Argument(0))
+		return a.val(ok), err
+	})
+	if err != nil {
+		return err
+	}
+	ko, err := a.options("KeyObject", a.keyObject, "SecretKeyObject", a.secretKey, "PublicKeyObject", a.publicKey,
+		"PrivateKeyObject", a.privateKey, "isKeyObject", isKeyObject, "kKeyObject", a.kHandle)
+	if err != nil {
+		return err
+	}
+	a.b.keyObjects = ko.Keep()
+	return nil
+}

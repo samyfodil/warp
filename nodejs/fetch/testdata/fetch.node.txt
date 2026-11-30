@@ -1,0 +1,16 @@
+200 OK true true application/json yes basic false
+{"method":"GET","url":"/echo?x=1","body":"","headers":{"accept":"*/*","accept-language":"*","sec-fetch-mode":"cors","user-agent":"node","accept-encoding":"gzip, deflate"}}
+{"method":"POST","url":"/post","body":"{\"a\":1}","headers":{"content-type":"application/json","x-test":"t","accept":"*/*","accept-language":"*","sec-fetch-mode":"cors","user-agent":"node","accept-encoding":"gzip, deflate","content-length":"7"}}
+200 true true /echo
+302 /echo false
+TypeError fetch failed unexpected redirect
+gzip compressed hello
+["a=1","b=2"] a=1, b=2
+part1+part2
+aborted AbortError This operation was aborted
+TypeError fetch failed bad port
+TypeError fetch failed ECONNREFUSED connect true true 127.0.0.1 true
+{"x-mixed-case":"1","content-type":"text/plain;charset=UTF-8","accept":"*/*","accept-language":"*","sec-fetch-mode":"cors","user-agent":"node","accept-encoding":"gzip, deflate","content-length":"1"}
+s1s2
+{"method":"PUT","url":"/req","body":"rb","headers":{"content-type":"text/plain;charset=UTF-8","accept":"*/*","accept-language":"*","sec-fetch-mode":"cors","user-agent":"node","accept-encoding":"gzip, deflate","content-length":"2"}}
+true true

@@ -1,0 +1,23 @@
+outside undefined
+bind {"id":3} snapshot {"id":4} resource {"id":5}
+resource bind {"id":5}
+enterWith {"id":7}
+enterWith then {"id":7}
+disabled undefined
+run after disable {"id":8}
+sync {"id":1}
+await {"id":1}
+await timeout {"id":1}
+then {"id":1}
+microtask {"id":1}
+tick {"id":1}
+tick args xy {"id":1}
+immediate {"id":1}
+timeout {"id":1}
+interval {"id":1}
+both o {"id":2}
+exit undefined
+after exit {"id":1}
+inner immediate {"id":2}
+done {"id":1}
+number number

@@ -1,0 +1,15 @@
+189225
+dict True 1 True False dflt __main__ Doc.
+5
+10 10 True 10 False
+7 7 3 3
+NameError: name 'made' is not defined
+KeyError: 'missing'
+['cube_sum', 'counter', 'g'] ['counter', 'cube_sum', 'g']
+[('a', 1), ('args', (9,)), ('b', 3), ('c', 4), ('inner', 1), ('kw', {'x': 1})]
+(1, ['x', 'y'], True, ['d', 'x', 'y'])
+True True
+['cls_attr', 'inst', 'm'] ['cls_attr', 'm'] True
+['append', 'clear', 'copy', 'count', 'extend', 'index', 'insert', 'pop', 'remove', 'reverse', 'sort'] True True
+True True True
+['alpha', 'zeta'] True

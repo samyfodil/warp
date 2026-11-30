@@ -1,0 +1,95 @@
+list(1,2) -> TypeError list expected at most 1 argument, got 2
+tuple(1,2) -> TypeError tuple expected at most 1 argument, got 2
+set(1,2) -> TypeError set expected at most 1 argument, got 2
+frozenset(1,2) -> TypeError frozenset expected at most 1 argument, got 2
+dict(1,2) -> TypeError dict expected at most 1 argument, got 2
+bytearray(1,2,3,4) -> TypeError bytearray() takes at most 3 arguments (4 given)
+str(1,2,3,4) -> TypeError str() takes at most 3 arguments (4 given)
+bytes(1,2,3,4) -> TypeError bytes() takes at most 3 arguments (4 given)
+int(1,2,3) -> TypeError int() takes at most 2 arguments (3 given)
+float(1,2) -> TypeError float expected at most 1 argument, got 2
+complex(1,2,3) -> TypeError complex() takes at most 2 arguments (3 given)
+bool(1,2) -> TypeError bool expected at most 1 argument, got 2
+range() -> TypeError range expected at least 1 argument, got 0
+range(1,2,3,4) -> TypeError range expected at most 3 arguments, got 4
+slice() -> TypeError slice expected at least 1 argument, got 0
+slice(1,2,3,4) -> TypeError slice expected at most 3 arguments, got 4
+memoryview() -> TypeError memoryview() missing required argument 'object' (pos 1)
+object(1) -> TypeError object() takes no arguments
+type(1,2) -> TypeError type() takes 1 or 3 arguments
+enumerate() -> TypeError enumerate() missing required argument 'iterable'
+reversed() -> TypeError reversed expected 1 argument, got 0
+reversed(1,2) -> TypeError reversed expected 1 argument, got 2
+filter(1) -> TypeError filter expected 2 arguments, got 1
+map(1) -> TypeError map() must have at least two arguments.
+super(1,2,3) -> TypeError super() expected at most 2 arguments, got 3
+property(1,2,3,4,5) -> TypeError property() takes at most 4 arguments (5 given)
+staticmethod() -> TypeError staticmethod expected 1 argument, got 0
+classmethod() -> TypeError classmethod expected 1 argument, got 0
+iter() -> TypeError iter expected at least 1 argument, got 0
+iter(1,2,3) -> TypeError iter expected at most 2 arguments, got 3
+next() -> TypeError next expected at least 1 argument, got 0
+len() -> TypeError len() takes exactly one argument (0 given)
+len(1,2) -> TypeError len() takes exactly one argument (2 given)
+abs() -> TypeError abs() takes exactly one argument (0 given)
+divmod(1) -> TypeError divmod expected 2 arguments, got 1
+pow(1) -> TypeError pow() missing required argument 'exp' (pos 2)
+round() -> TypeError round() missing required argument 'number' (pos 1)
+sorted() -> TypeError sorted expected 1 argument, got 0
+min() -> TypeError min expected at least 1 argument, got 0
+max() -> TypeError max expected at least 1 argument, got 0
+sum() -> TypeError sum() takes at least 1 positional argument (0 given)
+any() -> TypeError any() takes exactly one argument (0 given)
+all() -> TypeError all() takes exactly one argument (0 given)
+hash() -> TypeError hash() takes exactly one argument (0 given)
+id() -> TypeError id() takes exactly one argument (0 given)
+repr() -> TypeError repr() takes exactly one argument (0 given)
+ascii() -> TypeError ascii() takes exactly one argument (0 given)
+chr() -> TypeError chr() takes exactly one argument (0 given)
+ord() -> TypeError ord() takes exactly one argument (0 given)
+bin() -> TypeError bin() takes exactly one argument (0 given)
+oct() -> TypeError oct() takes exactly one argument (0 given)
+hex() -> TypeError hex() takes exactly one argument (0 given)
+callable() -> TypeError callable() takes exactly one argument (0 given)
+format() -> TypeError format expected at least 1 argument, got 0
+getattr(1) -> TypeError getattr expected at least 2 arguments, got 1
+setattr(1,2) -> TypeError setattr expected 3 arguments, got 2
+delattr(1) -> TypeError delattr expected 2 arguments, got 1
+hasattr(1) -> TypeError hasattr expected 2 arguments, got 1
+isinstance(1) -> TypeError isinstance expected 2 arguments, got 1
+issubclass(1) -> TypeError issubclass expected 2 arguments, got 1
+vars(1,2) -> TypeError vars expected at most 1 argument, got 2
+dir(1,2) -> TypeError dir expected at most 1 argument, got 2
+globals(1) -> TypeError globals() takes no arguments (1 given)
+locals(1) -> TypeError locals() takes no arguments (1 given)
+compile() -> TypeError compile() missing required argument 'source' (pos 1)
+exec() -> TypeError exec() takes at least 1 positional argument (0 given)
+eval() -> TypeError eval expected at least 1 argument, got 0
+open() -> TypeError open() missing required argument 'file' (pos 1)
+input(1,2) -> TypeError input expected at most 1 argument, got 2
+breakpoint ok
+enumerate(1,2,3) -> TypeError enumerate() takes at most 2 arguments (3 given)
+enumerate(iterable=[1], start=2, x=1) -> TypeError enumerate() missing required argument 'iterable'
+enumerate(start=2) -> TypeError 'start' is an invalid keyword argument for enumerate()
+enumerate([1], iterable=[2]) -> TypeError 'iterable' is an invalid keyword argument for enumerate()
+list(enumerate(iterable=[5], start=3)) -> [(3, 5)]
+list(enumerate(start=3, iterable=[5])) -> [(3, 5)]
+list(enumerate([5], start=3)) -> [(3, 5)]
+enumerate(start=3, x=[5]) -> TypeError 'x' is an invalid keyword argument for enumerate()
+enumerate(x=[5]) -> TypeError 'x' is an invalid keyword argument for enumerate()
+super() -> RuntimeError super(): no arguments
+super(x=1) -> TypeError super() takes no keyword arguments
+super(int, 1, 2) -> TypeError super() expected at most 2 arguments, got 3
+dict(a=1) -> {'a': 1}
+dict({1: 2}, a=1) -> {1: 2, 'a': 1}
+dict([], [], a=1) -> TypeError dict expected at most 1 argument, got 2
+sorted([3, 1, 2], key=lambda x: -x, reverse=True) -> [1, 2, 3]
+sorted([1], foo=1) -> TypeError 'foo' is an invalid keyword argument for sort()
+list(x=1) -> TypeError list() takes no keyword arguments
+set(x=1) -> TypeError set() takes no keyword arguments
+range(1, x=1) -> TypeError range() takes no keyword arguments
+float(x=1) -> TypeError float() takes no keyword arguments
+len(x=1) -> TypeError len() takes no keyword arguments
+abs(x=1) -> TypeError abs() takes no keyword arguments
+RuntimeError super(): no arguments
+45

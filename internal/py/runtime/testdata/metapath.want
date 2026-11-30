@@ -1,0 +1,7 @@
+536
+made virt made virt.sub Finder []
+made json
+2 True
+made fakemod ['/nowhere.fake']
+No module named 'os.path.nope'; 'os.path' is not a package
+No module named 'nosuchmod_xyz' nosuchmod_xyz

@@ -1,0 +1,33 @@
+mono 12000
+poly 3 3 5 3 3
+megamorphic 38000
+deleted undefined NaN y
+readded 10 12 y,x
+reorder 12 y,x
+inherited proto
+shadowed own
+unshadowed proto
+protochanged proto2
+swapped other proto
+null proto undefined
+chain mid
+chain2 far
+objectproto object proto far
+objectproto gone undefined
+accessor getter 5
+readonly 3 3
+frozen 2999
+strict frozen TypeError
+sealed 4 true
+nonext undefined y
+dict big 151
+dict2 again
+order 0,1,2,x 1
+classes 1 3 4 1 1
+classmix 9000
+fieldshadow 1 1
+paths 27000000
+after 7201800
+inheritedReadonly 1 0
+setterInChain 2999 _viaSetter
+nullproto 2999

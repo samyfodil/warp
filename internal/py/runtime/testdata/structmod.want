@@ -1,0 +1,15 @@
+812
+b'\x00\x01\x00\x00\x00\x02' (-1,) 20 24 4 4
+b'\x01\x00\x07zab\x00' (1.5,) b'<\x00' (1.0,) b'\xff{'
+(513,) [(1,), (2,)] (1, 2) b'\xff\xff\xff\xff\xff\xff\xff\xff' 4
+b'\x04hell' (b'abc',) b'\x9a\x99\x99\x99\x99\x99\xb9?' (18446744073709551615,) b'\xff\xff\xff\xfe' b'\x01\x00\x00\x00'
+b'\x01\x00\x02\x00\x03\x00\x00\x00' (97, 98, 99) b'a\x00bc' (True,) b'\xc3\xf5H@'
+struct.error: 'B' format requires 0 <= number <= 255
+struct.error: 'h' format requires -32768 <= number <= 32767
+struct.error: 'q' format requires -9223372036854775808 <= number <= 9223372036854775807
+struct.error: required argument is not an integer
+struct.error: unpack requires a buffer of 4 bytes
+struct.error: pack expected 2 items for packing (got 1)
+struct.error: bad char in struct format
+struct.error: char format requires a bytes object of length 1
+bytearray(b'\x00\x00\x01\x00\x02\x00\x00\x00') True

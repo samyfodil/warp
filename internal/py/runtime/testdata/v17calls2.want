@@ -1,0 +1,37 @@
+True True False False
+True True
+False
+False
+[False, True, False, True, True, True, True, True, True]
+True False True True True
+TypeError issubclass() arg 1 must be a class
+TypeError issubclass() arg 2 must be a class, a tuple of classes, or a union
+True
+TypeError issubclass() arg 2 must be a class, a tuple of classes, or a union
+['int', 'str', 'NoneType', 'list', 'M', 'WithM', 'type', 'function']
+True True True
+['1', '1.5', 'None', 'True', 'S1 str', 'S2 repr', "[1, 'a']", '(1,)', '{1: 2}', 'mystr str', 'plain', '1000000000000000000000000000000']
+TypeError __str__ returned non-string (type int)
+str str b'x' x
+S1 patched
+<__m
+[3, 2, 1] ['c', 'b', 'a'] ['r', 'e', 'v'] [20, 10, 0] [2, 1, 0] [2, 1]
+TypeError 'int' object is not reversible
+TypeError 'object' object is not reversible
+TypeError 'set' object is not reversible
+bANANa -b-a-n-a-n-a- bbbbbb LS replace
+àbc ǆ i̇ LS lower STRASSE ʼN Ǆ ABC
+AttributeError 'int' object has no attribute 'replace'
+TypeError replace() argument 1 must be str, not int
+TypeError replace() argument 2 must be str, not int
+TypeError replace() argument 1 must be str, not bytes
+aXYcaXYc aXYcabc ß SS True
+1 two None dflt GD.get [1, 'two'] ['GD.values']
+TypeError unhashable type: 'list'
+TypeError unhashable type: 'dict'
+TypeError get expected at least 1 argument, got 0
+1 7 7
+AttributeError 'Plain' object has no attribute 'zz'
+AttributeError 'GA' object has no attribute 'zz'
+TypeError attribute name must be string, not 'int'
+3 S

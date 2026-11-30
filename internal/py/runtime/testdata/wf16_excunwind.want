@@ -1,0 +1,21 @@
+caught at 0: deep
+caught at 1: deep|
+caught at 2: deep||
+caught at 3: deep|||
+E2 boom [0, 1, 2, 3, 4]
+swallowed 3
+E1 ('deep',)
+[('<module>', 72), ('l1', 0), ('l2', 0), ('l3', 0), ('raiser', 3), ('raiser', 3), ('raiser', 2)]
+[('catcher_returns', 2), ('l1', 0), ('l2', 0), ('l3', 0), ('raiser', 3), ('raiser', 2)]
+[('<module>', 90), ('arg_raises', 5), ('bad', 1)]
+[0, -1, 2, -3, 4, -5]
+outer ['inner']
+E1
+(None, None, None)
+[('drive', 2), ('gen_raise', 2), ('raiser', 3), ('raiser', 3), ('raiser', 3), ('raiser', 2)]
+after [('exit', 'E1')]
+(1,) None True
+[('<module>', 160), ('deep_chain', 4), ('deep_chain', 4), ('deep_chain', 6)]
+('deep',) ('deep',)
+7
+None

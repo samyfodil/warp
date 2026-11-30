@@ -1,0 +1,24 @@
+7 True bytes int
+True
+0 1 0 0
+True True
+(24, 80)
+(40, 132)
+True True
+error (25, 'Inappropriate ioctl for device')
+error (22, 'Invalid argument')
+TypeError tcsetattr, arg 3: must be 7 element list
+TypeError tcsetattr: attributes[6] must be NCCS element list
+TypeError tcsetattr: elements of attributes must be characters or integers
+TypeError tcsetwinsize, arg 2: must be a two-item sequence
+OverflowError winsize value(s) out of range.
+ValueError file descriptor cannot be a negative integer (-1)
+TypeError argument must be an int, or have a fileno() method.
+TypeError termios.tcgetattr() takes exactly one argument (0 given)
+TypeError tcsetattr expected 3 arguments, got 1
+error (22, 'Invalid argument')
+True termios
+False False True True
+OSError 25
+b'hi\n'
+45

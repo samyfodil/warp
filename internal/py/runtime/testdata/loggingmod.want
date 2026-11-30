@@ -1,0 +1,18 @@
+3134
+DEBUG:app:debug 1
+INFO:app:info
+WARNING:app:warn x
+ERROR:app.sub:err from app.sub
+INFO:app:in work
+[INFO] work 26 loggingmod in work
+WARNING 40 False 10
+INFO|hello w hello w INFO-hello w
+INFO:app:adapted
+WARNING:filtered:keep this
+[0, 1, 4, 9] MainThread 1 False
+reentrant ok
+False False
+True True False
+5
+a-n-   7-v-3
+[('a', 'b', '>3', 'r'), ('c{', None, None, None), ('d}', None, None, None)] 12 x   |

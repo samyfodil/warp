@@ -1,0 +1,93 @@
+package mem
+
+import (
+	"sync/atomic"
+)
+
+// Room readies a memory's inline allocators, which only bump, for need bytes more (docs/80): what an
+// allocation of them in Go readies Go's allocator for. The births log moves into the births list, a
+// paced ceiling below them is lifted (the collection it stands for is asked for, AttnGC, as a Go
+// allocation past the trigger asks for it), and a buffer that cannot hold them gives way to a free
+// block that can or to the tail, grown. While allocation is black the allocators allocate until
+// CloseRoom, which marks what they made. A memory with cell prefixes but no births log has no inline
+// allocation.
+func (m *Memory) Room(need uintptr) error {
+	if m.prefix != 0 && !m.birthLog {
+		return ErrNoInlineAlloc
+	}
+	m.syncFree()
+	m.flushBirthLog()
+	need = align8(need)
+	if need > 1<<32-8 {
+		m.reserveOpen = true
+		return ErrOutOfMemory
+	}
+	next := m.heapNext()
+	if m.liveHeap()+need >= m.gcNextAt && atomic.LoadUint32(&m.attnReq)&AttnGC == 0 {
+		m.SetAttention(AttnGC)
+	}
+	if next+need > m.bufferEnd() {
+		if sz, ref, ok := m.takeLABBlock(uint32(need)); ok {
+			m.installLAB(ref, sz)
+		} else {
+			if m.labEnd != 0 {
+				if m.top+need > m.limit() {
+					m.reserveOpen = true
+					return ErrOutOfMemory
+				}
+				m.retireLAB()
+			}
+			next = m.heapNext()
+			if next+need > m.limit() {
+				m.reserveOpen = true
+				return ErrOutOfMemory
+			}
+			if next+need > uintptr(len(m.mem)) {
+				m.grow(next + need)
+			}
+		}
+	}
+	if m.allocBlack {
+		// The cells the allocators make are marked by a walk of the bytes they bump, so they take
+		// none off the free lists, whose heads Go keeps until CloseRoom.
+		m.roomBlack = true
+		m.roomStart = m.heapNext()
+		if m.freeArena != 0 {
+			for g := range m.roomHeads {
+				h := m.freeArena + 4*uintptr(g)
+				m.roomHeads[g] = *m.u32At(h)
+				*m.u32At(h) = 0
+			}
+		}
+		*m.hdrU64(HdrPrefixLimit) = uint64(min(m.bufferEnd(), 1<<32-8))
+		return nil
+	}
+	m.setHeapLimit(m.bufferEnd())
+	return nil
+}
+
+// CloseRoom ends what Room opened while allocation was black, after one run of the code it opened
+// it for: the cells the inline allocators bumped since are marked, the free lists come back behind
+// what that code freed onto them, and the allocators stop again.
+func (m *Memory) CloseRoom() {
+	if !m.roomBlack {
+		return
+	}
+	m.roomBlack = false
+	for off := m.roomStart; off < m.heapNext(); {
+		ref := off + m.prefix
+		m.Mark(Ref(ref))
+		off = ref + uintptr(m.cellAt(ref).Size)
+	}
+	if m.freeArena != 0 {
+		for g, saved := range m.roomHeads {
+			link := m.freeArena + 4*uintptr(g)
+			for *m.u32At(link) != 0 {
+				link = uintptr(*m.u32At(link)) + FreeLinkOff
+			}
+			*m.u32At(link) = saved
+		}
+	}
+	m.flushBirthLog()
+	m.setHeapLimit(m.bufferEnd())
+}

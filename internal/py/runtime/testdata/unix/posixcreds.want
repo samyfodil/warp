@@ -1,0 +1,11 @@
+True 3
+PermissionError [Errno 1] Operation not permitted
+PermissionError [Errno 1] Operation not permitted
+TypeError uid should be integer, not str
+TypeError setgroups argument must be a sequence
+TypeError groups must be integers
+TypeError groups must be integers
+ValueError too many groups
+OSError [Errno 22] Invalid argument
+OverflowError uid is less than minimum
+45

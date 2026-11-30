@@ -1,0 +1,11 @@
+430842
+ann 30 ann True lazy on class
+computing
+hello ann
+hello ann
+TypeError: age must be int
+None False False
+ann
+42 42
+AttributeError: __set__
+15 [1, 2, 3]

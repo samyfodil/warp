@@ -1,0 +1,17 @@
+root 0 root 7 struct_passwd pwd True
+True True
+True True
+0 list True struct_group True
+True
+KeyError "getpwnam(): name not found: 'nosuchuser_x'"
+KeyError 'getpwuid(): uid not found: 4000000'
+KeyError 'getpwuid(): uid not found'
+KeyError 'getpwuid(): uid not found'
+TypeError uid should be integer, not str
+TypeError getpwnam() argument must be str, not bytes
+ValueError embedded null byte
+KeyError 'getgrgid(): gid not found: 4000000'
+OverflowError gid is greater than maximum
+KeyError "getgrnam(): name not found: 'nosuchgroup_y'"
+TypeError gid should be integer, not float
+45

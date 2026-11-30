@@ -1,0 +1,42 @@
+constants 170 9 Infinity
+deflate level -1 5c312c4a4d303cfe 109
+deflate level 0 8c3944c6ebb21f0e 9021
+deflate level 1 6e21bab79d34d29e 142
+deflate level 2 b3c27ac68b8a4e4c 142
+deflate level 3 b3c27ac68b8a4e4c 142
+deflate level 4 a3d11f6b91eb098a 109
+deflate level 5 a3d11f6b91eb098a 109
+deflate level 6 5c312c4a4d303cfe 109
+deflate level 7 8bb1c3124ff6a214 109
+deflate level 8 8bb1c3124ff6a214 109
+deflate level 9 8bb1c3124ff6a214 109
+strategy 1 5c312c4a4d303cfe
+strategy 2 109547decd7efbc2
+strategy 3 109547decd7efbc2
+strategy 4 1c6ef572fd4a38aa
+window 9 1 8bec2112d597b75d
+window 12 5 8bec2112d597b75d
+window 15 9 8bec2112d597b75d
+gzip 121 1f8b0800000000000013 4ff666ac551ba0e6
+gunzip true true true
+unzip true true
+members one two
+trailing zeros z
+dictionary 8f5952798e6cf12b true
+missing dictionary Z_NEED_DICT 2 Missing dictionary
+bad dictionary Z_NEED_DICT 2 Bad dictionary
+corrupt Z_DATA_ERROR -3 invalid block type
+truncated Z_BUF_ERROR -5 unexpected end of file
+bad header Z_DATA_ERROR -3 incorrect header check
+raw window no error
+crc32 907060870 907060870 222957957
+info ["buffer","engine"]
+flush 789c4a4c4a06000000ffff
+chunks true
+gzip callback null true
+inflate callback null true
+callback error Z_DATA_ERROR -3 incorrect header check
+params cb undefined
+stream params b471f6da397315eb 9007
+gunzip stream true
+brotli api function

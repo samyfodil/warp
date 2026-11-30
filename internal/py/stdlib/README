@@ -1,0 +1,2 @@
+CPython 3.12.3's standard library (Lib/), unchanged, under the PSF License (LICENSE).
+The _sysconfigdata_*.py files are warp's own, written as CPython's build writes them.

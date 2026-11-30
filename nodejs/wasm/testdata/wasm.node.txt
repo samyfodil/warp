@@ -1,0 +1,63 @@
+validate true false [object WebAssembly] [object WebAssembly]
+validate bad arg threw TypeError WebAssembly.validate(): Argument 0 must be a buffer source
+module [object WebAssembly.Module] [{"name":"add","kind":"function"},{"name":"mul64","kind":"function"},{"name":"divs","kind":"function"},{"name":"callTwice","kind":"function"},{"name":"f32id","kind":"function"},{"name":"nop","kind":"function"},{"name":"load","kind":"function"},{"name":"grow","kind":"function"},{"name":"mem","kind":"memory"},{"name":"g","kind":"global"},{"name":"tbl","kind":"table"},{"name":"mix","kind":"function"},{"name":"addAgain","kind":"function"}] [{"module":"env","name":"twice","kind":"function"},{"module":"env","name":"gimp","kind":"global"},{"module":"js","name":"mix","kind":"function"}]
+custom [ '9.8.7', '6' ] 0
+module bytes threw CompileError WebAssembly.Module(): expected magic word 00 61 73 6d, found 00 01 02 03 @+0
+module header 0 threw CompileError WebAssembly.Module(): BufferSource argument is empty
+module header 2 threw CompileError WebAssembly.Module(): expected 4 bytes, fell off end @+0
+module header 4 threw CompileError WebAssembly.Module(): expected 4 bytes, fell off end @+4
+module header 8 threw CompileError WebAssembly.Module(): expected version 01 00 00 00, found 02 00 00 00 @+4
+module no new threw TypeError WebAssembly.Module(): WebAssembly.Module must be invoked with 'new'
+module arg threw TypeError WebAssembly.Module(): Argument 0 must be a buffer source
+instance no imports threw TypeError WebAssembly.Instance(): Imports argument must be present and must be an object
+instance ns threw TypeError WebAssembly.Instance(): Import #0 "env": module is not an object or function
+instance not callable threw LinkError WebAssembly.Instance(): Import #0 "env" "twice": function import requires a callable
+instance i64 global threw LinkError WebAssembly.Instance(): Import #1 "env" "gimp": global import must be a number, valid Wasm reference, or WebAssembly.Global object
+exports add,mul64,divs,callTwice,f32id,nop,load,grow,mem,g,tbl,mix,addAgain true null true 2 2 2 object [object WebAssembly.Memory] [object WebAssembly.Global] [object WebAssembly.Table]
+calls 5 -2147483647 8 0 -12n 0n 11 1.100000023841858 undefined 3.5 5,number,bigint,2
+i64 from number threw TypeError Cannot convert 1 to a BigInt
+trap div threw RuntimeError divide by zero
+trap overflow threw RuntimeError divide result unrepresentable
+trap oob threw RuntimeError memory access out of bounds
+js throw through wasm threw RangeError from js
+memory 65536 true 1,2,3,4 67305985 false
+shared bytes 42
+grow from js 1 0 true 131072 false
+grow from wasm 2 0 true 196608
+grow past max threw RangeError WebAssembly.Memory.grow(): Maximum memory size exceeded
+transfer threw TypeError ArrayBuffer is not detachable and could not be cloned.
+global 7 7
+global set 9
+new global 5n [object WebAssembly.Global]
+-1n
+f32 global 1.100000023841858
+immutable set threw TypeError set WebAssembly.Global.value: Can't set the value of an immutable global.
+bad type threw TypeError WebAssembly.Global(): Descriptor property 'value' must be a WebAssembly type
+externref global {"k":1}
+str
+immutable externref {"frozen":true}
+table 2 true true 9
+table grow 2 4 true true
+table set null null
+table set non-wasm threw TypeError WebAssembly.Table.set(): Argument 1 is invalid for table: function-typed object must be null (if nullable) or a Wasm function object
+table get oob threw RangeError WebAssembly.Table.get(): invalid index 100 into funcref table of size 4
+externref table init 2 [object WebAssembly.Table]
+{"a":1} 2 undefined
+table bad element threw TypeError WebAssembly.Table(): Descriptor property 'element' must be a WebAssembly reference type
+imports 123456 29 9 true
+reexport in table true
+memory import not memory threw LinkError WebAssembly.Instance(): Import #0 "m" "memory": memory import must be a WebAssembly.Memory object
+global import mismatch threw LinkError WebAssembly.Instance(): Import #2 "m" "g": imported global does not match the expected type
+memory descriptor threw TypeError WebAssembly.Memory(): Property 'initial' is required
+memory bounds threw RangeError WebAssembly.Memory(): Property 'maximum': value 2 is below the lower bound 3
+start start ran
+compile true
+instantiate bytes module,instance 2
+instantiate module true
+compile bad threw CompileError WebAssembly.compile(): expected magic word 00 61 73 6d, found 01 02 03 04 @+0
+compile arg threw TypeError WebAssembly.compile(): Argument 0 must be a buffer source
+instantiate link threw TypeError WebAssembly.instantiate(): Import #0 "env": module is not an object or function
+errors true LinkError RuntimeError: r true true
+compileStreaming non-response threw TypeError The "source" argument must be an instance of Response or an Promise resolving to Response. Received an instance of Object
+compileStreaming mime threw TypeError WebAssembly response has unsupported MIME type 'null'
+compileStreaming true

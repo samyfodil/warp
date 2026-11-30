@@ -1,0 +1,20 @@
+None
+None
+None
+None
+OSError [Errno 22] Invalid argument
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor
+None
+OverflowError Python int too large to convert to C long
+None
+os.lockf (1, 0)
+os.lockf (3, 0)
+os.lockf (2, 10)
+os.lockf (0, 0)
+os.lockf (99, 0)
+os.lockf (1, 0)
+os.lockf (1, 0)
+os.lockf (1, -5)
+os.lockf (0, 0)
+45

@@ -1,0 +1,83 @@
+//go:build amd64 || arm64
+
+package runtime
+
+import (
+	"testing"
+
+	"github.com/samyfodil/warp/internal/hot"
+	"github.com/samyfodil/warp/internal/tier2"
+)
+
+// Property reads whose recorded feedback saw plain receivers with the name at a direct entry are
+// field loads on tier-2 code (docs/74 §4): the value kept in a register for the truth test, the
+// compare and the next read of it. Every guard of theirs that fails deopts into the read's baseline
+// code: another layout, a deleted or added property, an accessor, a prototype's property, a frozen or
+// non-plain receiver, a primitive. Each case runs on the bytecode tier and on tier-2 code built from
+// recorded feedback, with and without a collection at every allocation, and the field loads must
+// have been emitted.
+//
+// Ablate: have hot.LoadField read the entry after the one it checks, or a vector operand's payload
+// load (HotAsm.load, Vec) read its kind; the sums differ.
+func TestHotTierFieldLoads(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"chain", `(function(){ function f(o, n){ let t = 0; for (let i = 0; i < n; i++) { if (o.on) t += o.v; if (o.next && o.next.v > 1) t += o.next.v; } return t; } const o = { on: true, v: 2, next: { v: 3 } }; return [f(o, 200), f({ on: 0, v: 9, next: null }, 50), f(o, 10)]; })()`},
+		{"twoLayouts", `(function(){ function g(o){ return o.x * 2 + (o.y ? 1 : 0); } let t = 0; const a = { x: 1, y: true }, b = { y: false, x: 3 }; for (let i = 0; i < 400; i++) t += g(i % 2 ? a : b); return t; })()`},
+		{"megamorphic", `(function(){ function g(o){ return o.k; } const os = [{ k: 1 }, { a: 0, k: 2 }, { a: 0, b: 0, k: 3 }, { a: 0, b: 0, c: 0, k: 4 }, { a: 0, b: 0, c: 0, d: 0, k: 5 }]; let t = 0; for (let i = 0; i < 1000; i++) t += g(os[i % (i < 600 ? 1 : 5)]); return t; })()`},
+		{"deleteMidLoop", `(function(){ function f(o, n){ let t = 0; for (let i = 0; i < n; i++) { t += o.v || 100; if (i === 150) delete o.v; } return t; } return f({ v: 1, w: 2 }, 300); })()`},
+		{"addBefore", `(function(){ function f(o){ return o.v; } const os = []; for (let i = 0; i < 300; i++) os.push({ v: i }); let t = 0; for (let i = 0; i < 300; i++) { const o = os[i]; if (i > 200) { delete o.v; o.w = 1; o.v = -i; } t += f(o); } return t; })()`},
+		{"accessor", `(function(){ let calls = 0; function f(o){ return o.v; } const o = { v: 1 }; let t = 0; for (let i = 0; i < 300; i++) { if (i === 200) Object.defineProperty(o, "v", { get(){ calls++; return 1000; } }); t += f(o); } return [t, calls]; })()`},
+		{"protoChange", `(function(){ function f(o){ return o.p; } const o = { p: 1 }; let t = 0; for (let i = 0; i < 300; i++) { if (i === 200) { delete o.p; Object.setPrototypeOf(o, { p: 7 }); } t += f(o); } return t; })()`},
+		{"frozenAndWritable", `(function(){ function f(o){ return o.v; } const a = { v: 1 }; let t = 0; for (let i = 0; i < 300; i++) { if (i === 100) Object.freeze(a); if (i === 200) a.zz = 1; t += f(a); } return t; })()`},
+		{"nonPlain", `(function(){ function f(o){ return o.length; } let t = 0; for (let i = 0; i < 300; i++) t += f(i < 200 ? { length: 1 } : i < 250 ? [1, 2, 3] : "abcd"); return t; })()`},
+		{"primitives", `(function(){ function f(o){ return o.v; } let t = ""; for (let i = 0; i < 300; i++) { const r = f(i < 250 ? { v: 1 } : i < 270 ? 5 : i < 290 ? "s" : true); t = r === undefined ? t + "u" : t; } let e = "none"; try { f(null); } catch (x) { e = x.constructor.name; } return [t.length, e]; })()`},
+		{"truthyKinds", `(function(){ function f(o){ let c = 0; if (o.v) c++; if (!o.v) c += 10; return c; } const vs = [true, false, 0, -0, NaN, 1.5, "", "s", null, undefined, {}, Symbol(), 0n, 1n]; let t = 0; for (let i = 0; i < 400; i++) t += f({ v: vs[i % (i < 300 ? 3 : vs.length)] }); return t; })()`},
+		{"compareKeep", `(function(){ function f(o, n){ let c = 0; for (let i = 0; i < n; i++) { if (o.a === 1) c += o.b; if (o.a !== o.b) c++; } return c; } const o = { a: 1, b: 2 }; let r = f(o, 200); o.a = "1"; r += f(o, 50); return r; })()`},
+		{"thisRead", `(function(){ class P { constructor(x){ this.x = x; this.y = x + 1; } sum(n){ let t = 0; for (let i = 0; i < n; i++) t += this.x * this.y; return t; } } const ps = [new P(1), new P(2)]; let t = 0; for (let i = 0; i < 100; i++) t += ps[i & 1].sum(3); return t; })()`},
+		{"storeBetween", `(function(){ function f(o, n){ let t = 0; for (let i = 0; i < n; i++) { t += o.v; o.v = i; t += o.v; } return t; } return f({ v: 5 }, 300); })()`},
+		{"bigObject", `(function(){ function f(o){ return o.p9 + o.p0; } const o = {}; for (let i = 0; i < 12; i++) o["p" + i] = i; let t = 0; for (let i = 0; i < 300; i++) t += f(o); return t; })()`},
+	}
+	before := hot.FieldLoadsForTest()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+				if gc, _ := runHotRecorded(t, tc.src, true, 0, at[0], at[1]); gc != want {
+					t.Fatalf("tier 2 (recording from %d to %d) gcstress = %q, bytecode = %q", at[0], at[1], gc, want)
+				}
+			}
+		})
+	}
+	if n := hot.FieldLoadsForTest() - before; n < uint64(len(cases)) {
+		t.Fatalf("%d field loads emitted over %d programs", n, len(cases))
+	}
+}
+
+// A truth test of a boxed int32 or float64 tests the number in its register (zero, -0 and NaN are
+// false), and a dead-zone check reads a binding from its slot: both take tier-2 code where it was
+// declined before.
+//
+// Ablate: have hot.TruthyNum test the float64 for zero alone (no NaN); the sums differ.
+func TestHotTierTruthyNumbersDeadZone(t *testing.T) {
+	cases := []string{
+		`(function(){ function f(n){ let c = 0; for (let i = 0; i < n; i++) { if (i & 3) c++; if (i % 5) c += 10; if (-(i & 1)) c += 100; } return c; } return f(200); })()`,
+		`(function(){ function f(a){ let c = 0; for (let i = 0; i < a.length; i++) { const x = a[i] * 0.5; if (x) c++; if (!x) c += 10; if (x - x) c += 1000; } return c; } return f([0, 1, -0, 2.5, NaN, -3, 0.25, Infinity]); })()`,
+		`(function(){ function f(n){ let s = 0; for (let i = 0; i < n; i++) { let k = i * 2; const g = () => k + 1; s += g(); } return s; } return f(100); })()`,
+		`(function(){ function f(){ let r = []; for (let i = 0; i < 3; i++) { try { r.push(early()); } catch (e) { r.push(e.constructor.name); } } let late = 7; function early(){ return late; } r.push(early()); return r.join(); } return f(); })()`,
+	}
+	for _, src := range cases {
+		want, _ := runStringTiers(t, src)
+		for _, kinds := range []tier2.KindSet{tier2.SeenInt32, tier2.SeenInt32 | tier2.SeenDouble} {
+			if got, n := runHot(t, src, false, kinds); got != want || n == 0 {
+				t.Fatalf("%s: tier 2 (speculating %b) = %q (%d functions), bytecode = %q", src, kinds, got, n, want)
+			}
+		}
+		if got, st := runHotRecorded(t, src, true, 0, 2, 40); got != want {
+			t.Fatalf("%s: tier 2 (recorded, gcstress) = %q, bytecode = %q (%+v)", src, got, want, st)
+		}
+	}
+}

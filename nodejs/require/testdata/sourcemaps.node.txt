@@ -1,0 +1,3 @@
+false ["at f (a.js:2:9)","at g (a.js:4:40)"]
+true ["at f (b.js:2:9)","at g (orig.ts:13:5)"] ["at f (a.js:2:9)","at g (a.js:4:40)"]
+false ["at f (b.js:2:9)","at g (b.js:4:40)"]

@@ -1,0 +1,18 @@
+840
+[True, True, False, True, False, True, True, True, True, False, True, True, True, True, False, True, True, True, False, True, False, True, True, True, True, True, True, True, True, True]
+True 7
+450 0
+[2, 2, 2, 2, 2] [True, True, True]
+del 0
+del 0
+del 1
+del 2
+3
+object of type 'int' has no len()
+isinstance() arg 2 must be a type, a tuple of types, or a union
+3 True
+[True, False, True, True, False, True, True, False, True, True, True, True, True, True]
+[True, True, True, False, True, False]
+[True, True, False, True, True, False, False, True, True, True, False, True]
+issubclass() arg 1 must be a class
+issubclass() arg 2 must be a class, a tuple of classes, or a union

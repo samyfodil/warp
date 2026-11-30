@@ -1,0 +1,17 @@
+cjs-lib keys a,b-dash,c,d,default,e,fromFunction,fromInner,module.exports,neverSet
+cjs-lib values true true 1 3 4 5 2 undefined 5 true false
+namespace [object Module] null false
+cjs-obj after,default,module.exports,more,quoted,renamed,x,y
+cjs-reexp default,implA,implB,module.exports 2
+cjs-esmodule __esModule,default,depA,depB,module.exports true A true
+cjs-ts __esModule,default,module.exports,tsA,tsB,tsLocal b
+legacy default,extra,module.exports function
+cjs requires dual cjs:dual-cjs
+dynamic same true
+shared true
+counter 0 1
+createRequire cjs true true
+isBuiltin true true false true
+require.resolve $DIR/node_modules/dual/cjs/index.cjs fs node:fs $DIR/lib/cjsfile.js $DIR/lib/internal/a.js
+require.resolve missing MODULE_NOT_FOUND
+createRequire relative ERR_INVALID_ARG_VALUE The argument 'filename' must be a file URL object, file URL string, or absolute path string. Received 'relative/path'

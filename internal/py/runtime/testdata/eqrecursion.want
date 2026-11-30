@@ -1,0 +1,15 @@
+list RecursionError maximum recursion depth exceeded in comparison
+list True False
+dict RecursionError maximum recursion depth exceeded in comparison
+dict True False
+tuple RecursionError maximum recursion depth exceeded in comparison
+tuple True False
+slice RecursionError maximum recursion depth exceeded in comparison
+slice True False
+list True False
+tuple True False
+dict True False
+slice True False
+RecursionError maximum recursion depth exceeded
+True
+45

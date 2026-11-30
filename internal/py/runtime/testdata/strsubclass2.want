@@ -1,0 +1,44 @@
+0 [['a', 'b']]
+1 2
+2 [['x', 'y']]
+3 {'k': 1}
+4 '<module>'
+5 'T'
+6 namespace(a=1)
+7 'r!'
+8 's!'
+9 'f!'
+10 'init'
+11 1
+12 {'a': 1}
+13 '"q"'
+14 [97, 98]
+15 '2d711642'
+16 '372cc981'
+17 b'A'
+18 b'hi'
+19 b'\x00\x01'
+20 2.0
+21 'IEEE, little-endian'
+22 '1970'
+23 True
+24 'é'
+25 [('a', 'b', '', None), ('c', None, None, None)]
+26 'v'
+27 '/tmp'
+28 'S'
+29 True
+30 TypeError can't intern S
+31 'SimpleNamespace'
+32 'A'
+33 ('x',)
+34 'bad'
+35 '1'
+36 ['', '']
+37 ('x', <E.A: 'a'>, 'y')
+38 True
+39 'a-b'
+40 'x'
+41 'x'
+42 '<lambda>'
+45

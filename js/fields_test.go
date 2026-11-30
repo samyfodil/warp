@@ -1,0 +1,240 @@
+package js
+
+import "testing"
+
+// Fields reads and writes what GetInternalField and SetInternalField do, found once.
+func TestFieldsHandle(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	o := must(t)(r.NewObject())
+	if o.Fields().Len() != 0 || must(t)(r.ToValue(1)).Fields().Len() != 0 {
+		t.Fatal("fields on an object with none")
+	}
+	if err := o.SetInternalFieldCount(3); err != nil {
+		t.Fatal(err)
+	}
+	f := o.Fields()
+	if f.Len() != 3 || !f.Get(1).IsUndefined() || !f.Get(3).IsUndefined() {
+		t.Fatalf("fresh fields: %d %v %v", f.Len(), f.Get(1), f.Get(3))
+	}
+	f.SetNumber(0, 7)
+	f.SetNumber(3, 1)
+	if n, ok := o.GetInternalFieldNumber(0); !ok || n != 7 {
+		t.Fatalf("SetNumber reads back through GetInternalFieldNumber as %v, %v", n, ok)
+	}
+	if err := f.Set(1, must(t)(r.ToValue("s"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Set(3, must(t)(r.ToValue("s"))); err == nil {
+		t.Fatal("Set past the last field succeeded")
+	}
+	if v := must(t)(o.GetInternalField(1)); v.String() != "s" {
+		t.Fatalf("field 1 = %v", v)
+	}
+	if err := o.SetInternalFieldNumber(2, 2.5); err != nil {
+		t.Fatal(err)
+	}
+	if n, ok := f.Number(2); !ok || n != 2.5 {
+		t.Fatalf("Number(2) = %v, %v", n, ok)
+	}
+	if _, ok := f.Number(1); ok {
+		t.Fatal("a string field reads as a number")
+	}
+	// A field holding an object keeps it through a collection.
+	if err := f.Set(1, must(t)(r.RunString(`({ kept: "yes" })`))); err != nil {
+		t.Fatal(err)
+	}
+	collected := 0
+	r.OnGC(func(start bool) {
+		if !start {
+			collected++
+		}
+	})
+	if _, err := r.RunString(`for (let i = 0; i < 400000; i++) [i, { i }]`); err != nil {
+		t.Fatal(err)
+	}
+	if collected == 0 {
+		t.Fatal("no collection ran")
+	}
+	if v := must(t)(o.Fields().Get(1).Get("kept")); v.String() != "yes" {
+		t.Fatalf("an object in a field after a collection: %v", v)
+	}
+}
+
+// GetProp reads what Get reads: own and inherited data, getters with their receiver, proxies, and the
+// names arrays and typed arrays answer themselves.
+func TestGetProp(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	v := must(t)(r.RunString(`({
+		o: Object.assign(Object.create({ inherited: 1, get g() { return this.own + 1; } }), { own: 41 }),
+		p: new Proxy({}, { get: (t, k, recv) => "trap " + String(k) }),
+		a: Object.assign([1, 2, 3], { own: "a" }),
+		u8: new Uint8Array(4),
+	})`))
+	get := func(o Value, name string) Value {
+		k, err := r.PropKey(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, err := o.GetProp(k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := must(t)(o.Get(name))
+		if !x.StrictEquals(want) && !(x.IsNumber() && want.IsNumber() && x.String() == want.String()) {
+			t.Fatalf("GetProp %q = %v, Get = %v", name, x, want)
+		}
+		return x
+	}
+	o := must(t)(v.Get("o"))
+	if get(o, "own").String() != "41" || get(o, "inherited").String() != "1" || get(o, "g").String() != "42" {
+		t.Fatal("plain object reads")
+	}
+	if !get(o, "missing").IsUndefined() {
+		t.Fatal("a missing property")
+	}
+	if get(must(t)(v.Get("p")), "x").String() != "trap x" {
+		t.Fatal("proxy trap")
+	}
+	a := must(t)(v.Get("a"))
+	if get(a, "length").String() != "3" || get(a, "1").String() != "2" || get(a, "own").String() != "a" {
+		t.Fatal("array reads")
+	}
+	u8 := must(t)(v.Get("u8"))
+	if get(u8, "length").String() != "4" || get(u8, "2").String() != "0" || !get(u8, "-0").IsUndefined() {
+		t.Fatal("typed array reads")
+	}
+	if !get(must(t)(r.ToValue(nil)), "x").IsUndefined() || get(must(t)(r.ToValue("abc")), "length").String() != "3" {
+		t.Fatal("primitive reads")
+	}
+	k, err := r.PropKey("g")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`for (let i = 0; i < 400000; i++) ({ g: i, ["k" + (i % 1000)]: i })`); err != nil {
+		t.Fatal(err)
+	}
+	if x := must(t)(o.GetProp(k)); x.String() != "42" || k.Name() != "g" {
+		t.Fatalf("a PropKey after a collection reads %v", x)
+	}
+}
+
+// A PropKey's cache of where it found the name never answers for another object, a deleted or
+// redefined property, a frozen one or a setter; SetProp is a strict-mode write.
+func TestPropKeyCache(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	k, err := r.PropKey("x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := must(t)(r.RunString(`({
+		a: { x: 1, y: 2 },
+		b: { y: 3, x: 4 },
+		c: { y: 5 },
+		frozen: Object.freeze({ x: 6 }),
+		setter: { log: [], set x(v) { this.log.push(v); }, get x() { return "getter"; } },
+		inherited: Object.create({ x: 7 }),
+	})`))
+	obj := func(name string) Value { return must(t)(v.Get(name)) }
+	read := func(o Value) string { return must(t)(o.GetProp(k)).String() }
+	a, b, c := obj("a"), obj("b"), obj("c")
+	for range 3 {
+		if read(a) != "1" || read(b) != "4" || read(a) != "1" || read(c) != "undefined" {
+			t.Fatal("reads across layouts")
+		}
+	}
+	if err := a.SetProp(k, must(t)(r.ToValue(10))); err != nil || read(a) != "10" || read(b) != "4" {
+		t.Fatalf("SetProp own: %v %s %s", err, read(a), read(b))
+	}
+	if err := c.SetProp(k, must(t)(r.ToValue(11))); err != nil || read(c) != "11" || must(t)(c.Get("x")).String() != "11" {
+		t.Fatal("SetProp adds a property")
+	}
+	if _, err := r.RunString(`0`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("v", v); err != nil {
+		t.Fatal(err)
+	}
+	read(b)
+	if _, err := r.RunString(`delete v.b.x; v.b.z = 1; v.b.x = 12;`); err != nil {
+		t.Fatal(err)
+	}
+	if read(b) != "12" {
+		t.Fatalf("after delete and re-add: %s", read(b))
+	}
+	if _, err := r.RunString(`Object.defineProperty(v.b, "x", { get() { return "redefined"; } })`); err != nil {
+		t.Fatal(err)
+	}
+	if read(b) != "redefined" {
+		t.Fatalf("after redefinition as an accessor: %s", read(b))
+	}
+	frozen := obj("frozen")
+	if read(frozen) != "6" {
+		t.Fatal("frozen read")
+	}
+	if err := frozen.SetProp(k, must(t)(r.ToValue(13))); err == nil || read(frozen) != "6" {
+		t.Fatalf("a strict write to a frozen property: %v %s", err, read(frozen))
+	}
+	setter := obj("setter")
+	if err := setter.SetProp(k, must(t)(r.ToValue(14))); err != nil || read(setter) != "getter" {
+		t.Fatal("setter")
+	}
+	if got := must(t)(r.RunString(`v.setter.log.join()`)).String(); got != "14" {
+		t.Fatalf("setter log %q", got)
+	}
+	inh := obj("inherited")
+	if read(inh) != "7" {
+		t.Fatal("inherited read")
+	}
+	if err := inh.SetProp(k, must(t)(r.ToValue(15))); err != nil || read(inh) != "15" {
+		t.Fatal("a write shadowing an inherited property")
+	}
+	if got := must(t)(r.RunString(`Object.getPrototypeOf(v.inherited).x`)).String(); got != "7" {
+		t.Fatalf("the prototype's x became %s", got)
+	}
+}
+
+// GetIndex reads what GetKey reads; Length and a Push of several values are the array methods'.
+func TestGetIndexPushMany(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	v := must(t)(r.RunString(`({
+		dense: [1, "two", { three: 3 }],
+		holey: [1, , 3],
+		inherited: (() => { const a = [0, , 2]; Object.setPrototypeOf(a, Object.assign(Object.create(Array.prototype), { 1: "proto" })); return a; })(),
+		getter: Object.defineProperty([0, 1], 1, { get() { return "got"; } }),
+		obj: { 0: "zero", length: 1 },
+		str: "abc",
+	})`))
+	for _, name := range []string{"dense", "holey", "inherited", "getter", "obj", "str"} {
+		o := must(t)(v.Get(name))
+		for i := int64(-1); i < 4; i++ {
+			got := must(t)(o.GetIndex(i))
+			want := must(t)(o.GetKey(r.Number(float64(i))))
+			if got.String() != want.String() || got.TypeOf() != want.TypeOf() {
+				t.Fatalf("%s[%d] = %v, GetKey %v", name, i, got, want)
+			}
+		}
+	}
+	if x := must(t)(must(t)(r.ToValue(nil)).GetIndex(0)); !x.IsUndefined() {
+		t.Fatal("null[0]")
+	}
+	a := must(t)(r.NewArray())
+	if err := a.Push(r.Number(1), must(t)(r.ToValue("b")), r.Number(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Push(); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := a.Length(); err != nil || n != 3 || must(t)(a.GetIndex(1)).String() != "b" {
+		t.Fatalf("push of three: %d %v", n, err)
+	}
+	if n, err := must(t)(v.Get("obj")).Length(); err != nil || n != 1 {
+		t.Fatalf("an array-like's length: %d %v", n, err)
+	}
+	frozen := must(t)(r.RunString(`Object.freeze([1])`))
+	if err := frozen.Push(r.Number(2), r.Number(3)); err == nil {
+		t.Fatal("a push onto a frozen array succeeded")
+	}
+	if n, _ := frozen.Length(); n != 1 {
+		t.Fatalf("the frozen array grew to %d", n)
+	}
+}

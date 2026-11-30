@@ -1,0 +1,1261 @@
+// Package eventloop runs a warp Runtime on Node.js's event loop: setTimeout, setInterval,
+// setImmediate, queueMicrotask, process.nextTick's queue, and the I/O callbacks of the core modules
+// (RunAsync). The API follows goja_nodejs/eventloop's; the semantics are Node's own.
+//
+// One turn of the loop is libuv's uv_run: the timers phase (node's own lib/internal/timers.js runs
+// every expired timer when the loop's one timer handle fires, as src/timers.cc has it), the poll phase
+// (the completed I/O requests and the RunOnLoop jobs, waiting for one when nothing else is due), and
+// the check phase (the immediates queued before it began). After every callback comes the checkpoint
+// Node runs when a callback scope closes (processTicksAndRejections in lib/internal/process/
+// task_queues.js): the nextTick queue until it is empty, then every promise job, then the promise
+// rejections to report, again and again until all three are empty. The end of the script Run runs
+// is a checkpoint too.
+//
+// An exception no JS code catches, thrown by any callback, tick, queueMicrotask callback or
+// 'unhandledRejection' listener, is Node's uncaught exception: process emits 'uncaughtException'
+// (err, origin), and with no listener the loop prints the error to its stderr the way node does and
+// stops, Run returning an *ExitError. A promise rejected with no handler by the end of a checkpoint
+// is Node's default --unhandled-rejections=throw: 'unhandledRejection', and without a listener, an
+// uncaught exception. process.exit() and process.exitCode end the loop the same way.
+package eventloop
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
+	"github.com/samyfodil/warp/nodejs/require"
+)
+
+// NodeVersion is the node release whose behavior this package matches, and what the report of a
+// fatal exception names (node ends it with "Node.js <version>").
+const NodeVersion = "v23.11.1"
+
+// StackBytes is the call-stack budget of the loop's Runtime unless WithEngineOptions sets one
+// (js.WithStackLimit). Node's lib nests deeply (a pipe's write runs through a dozen stream and event
+// functions per stage) and V8 gives it about 1 MB; warp's default is 1/2048 of the arena (128 KiB),
+// and a native-tier frame is several times its bytecode one.
+const StackBytes = 8 << 20
+
+// ExitError is what Run returns when the process ended the loop before it ran out of work:
+// process.exit() (Err nil), or an uncaught exception or unhandled rejection nothing handled (Err is
+// the *js.Exception; the loop has already printed it to its stderr). Code is the exit code node
+// would have exited with.
+type ExitError struct {
+	Code int
+	Err  error
+}
+
+func (e *ExitError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("exit code %d: %v", e.Code, e.Err)
+	}
+	return fmt.Sprintf("exit code %d", e.Code)
+}
+
+// rendered is ex as text made now: an exit error is read after the loop, maybe after Close.
+func (loop *EventLoop) rendered(ex *js.Exception) error { return errors.New(ex.Error()) }
+
+// ExitError deliberately has no Unwrap: it travels through the engine as an uncatchable fault, and
+// the engine would turn an *js.Exception found in its chain back into a JS throw.
+
+// ── timers ───────────────────────────────────────────────────────────────────────────────────────
+
+// ── the loop ─────────────────────────────────────────────────────────────────────────────────────
+
+type EventLoop struct {
+	vm *js.Runtime
+	// frame is the async context frame currentFrame kept last, which the handles and requests made
+	// in the same context share instead of a pin each.
+	frame js.Value
+
+	// Node's timers are lib/internal/timers.js; the loop is their C++ side (src/timers.cc and
+	// Environment's timer handle, immediate check and idle handles).
+	timers           js.Value // the timers module
+	processTimers    js.Value // setupTimers' callbacks
+	processImmediate js.Value
+	immediateInfo    js.Value // Uint32Array: kCount, kRefCount, kHasOutstanding
+	timeoutInfo      js.Value // Int32Array: the refed timers
+	timerActive      bool     // the timer handle is started
+	timerRefed       bool     // uv_ref'd: it keeps the loop alive
+	timerExpiry      float64  // loop time it fires at
+	immediateIdle    bool     // toggleImmediateRef: refed immediates keep the loop from blocking or ending
+	nativeImmediates []func() error
+	io               *poller        // the descriptors IOWatchers wait on (io.go)
+	closing          []func() error // close callbacks, run in the closing phase (uv__run_closing_handles)
+	async            *asyncHooks    // Environment::AsyncHooks, made with internalBinding('async_wrap')
+	mainResource     js.Value       // the resource of the main script's callback scope
+
+	// performance: the milestones (ns on the hrtime clock, -1 unset) and the arrays node's lib
+	// reads them through; the loop metrics libuv keeps (uv_metrics_idle_time, uv_metrics_info).
+	marks          [numMilestones]float64
+	milestones     js.Value
+	observerCounts js.Value
+	idleNs         int64
+	loopCount      int64
+	events         int64
+	eventsWaiting  int64
+
+	pendingAsync int // RunAsync requests in flight
+	handleRefs   int // referenced Handles
+
+	// The poll phase's queue: RunOnLoop jobs and completed requests, in arrival order. Other
+	// goroutines append to it and wake the loop.
+	pendingLock sync.Mutex
+	pending     []pollJob
+	terminated  bool
+	wakeupChan  chan struct{}
+	sleeping    atomic.Pointer[poller] // the queue the loop waits in, which wakeup must wake
+
+	base time.Time
+	now  float64 // uv_now: the loop time in ms since base, updated once per phase that needs it
+
+	stopLock   sync.Mutex
+	stopCond   *sync.Cond
+	running    bool
+	canRun     int32
+	background int
+
+	process            js.Value // the process object (AttachProcess)
+	rejections         rejections
+	handleWraps        []*resource
+	reqWraps           []*resource
+	signals            [maxSignal + 1][]*signalWrap // the started Signal handles, by signal
+	signalCount        [maxSignal + 1]atomic.Int32  // how many, read off the loop (HasSignalHandler)
+	captureFn          js.Value                     // process.setUncaughtExceptionCaptureCallback's
+	hasRejectionToWarn bool
+	// The nextTick queue (a js callback queue) and process.nextTick, whose native builtin queues on
+	// it while the process is not exiting.
+	ticks, nextTick js.Value
+	// queueMicrotask, whose native builtin queues a callable job (installQueueMicrotask).
+	queueMicrotask js.Value
+	errorToString  js.Value // %Error.prototype.toString%, for the fatal report
+
+	// process.exitCode, process._exiting, and why the loop must stop now.
+	exitCode    int
+	hasExitCode bool
+	exiting     bool
+	fatal       error
+
+	stdout, stderr io.Writer
+	enableConsole  bool
+	registry       *require.Registry
+	req            *require.RequireModule
+	engineOpts     []js.Option
+}
+
+type pollJob struct {
+	fn      func() error
+	w       *IOWatcher // instead of fn: a ready descriptor's callback, with its revents
+	revents int16
+	async   bool // a RunAsync completion: pendingAsync counts it, and a throw from it skips the checkpoint
+	io      bool // a Handle's callback: it runs in a poll phase, which a loop that is not alive never reaches
+	clear   bool // a ClearTimeout or ClearInterval from Go: it still runs when Stop ends the loop first
+}
+
+func (j *pollJob) run() error {
+	if j.w == nil {
+		return j.fn()
+	}
+	if !j.w.active() {
+		return nil
+	}
+	return j.w.cb(j.revents)
+}
+
+// NewEventLoop creates a loop over a new Runtime. It returns the error that kept the Runtime or the
+// globals the loop installs from being made (an arena that cannot hold the builtins, say).
+func NewEventLoop(opts ...Option) (*EventLoop, error) {
+	loop := &EventLoop{
+		wakeupChan:    make(chan struct{}, 1),
+		enableConsole: true,
+		base:          time.Now(),
+		stdout:        os.Stdout,
+		stderr:        os.Stderr,
+	}
+	loop.stopCond = sync.NewCond(&loop.stopLock)
+	for i := range loop.marks {
+		loop.marks[i] = -1
+	}
+	loop.marks[milestoneTimeOriginTimestamp] = float64(nodehost.StartTime().UnixMicro())
+	loop.marks[milestoneTimeOrigin] = 0
+	loop.marks[milestoneNodeStart] = float64(nodehost.Hrtime())
+
+	for _, opt := range opts {
+		opt(loop)
+	}
+	// The loop runs the promise job queue itself, at its checkpoints (js.WithManualJobs).
+	// node's call-stack budget (see StackBytes) first, so that an embedder's own WithStackLimit wins.
+	engineOpts := append([]js.Option{js.WithStackLimit(StackBytes)}, loop.engineOpts...)
+	loop.marks[milestoneV8Start] = float64(nodehost.Hrtime())
+	vm, err := js.New(append(engineOpts, js.WithManualJobs())...)
+	if err != nil {
+		return nil, err
+	}
+	loop.vm = vm
+	loop.marks[milestoneEnvironment] = float64(nodehost.Hrtime())
+	if err := loop.setup(); err != nil {
+		vm.Close()
+		return nil, err
+	}
+	return loop, nil
+}
+
+func (loop *EventLoop) setup() error {
+	vm := loop.vm
+	var err error
+	vm.SetData(loopKey{}, loop)
+	vm.TrackPromiseRejections()
+	if loop.registry == nil {
+		loop.registry = new(require.Registry)
+	}
+	if loop.req, err = loop.registry.Enable(vm); err != nil {
+		return err
+	}
+	if loop.enableConsole {
+		vm.SetConsoleDelegate(shellConsole{loop})
+	}
+	if err := loop.installTaskQueue(); err != nil {
+		return err
+	}
+	if err := loop.installAsyncHooks(); err != nil {
+		return err
+	}
+	if err := loop.installTimers(); err != nil {
+		return err
+	}
+	loop.mark(milestoneBootstrapComplete) // the bootstrap is done; user code runs next
+	return loop.drainStartup()
+}
+
+// drainStartup runs the promise jobs the setup above queued, so they cannot land in the
+// embedder's first checkpoint.
+func (loop *EventLoop) drainStartup() error {
+	return loop.vm.RunJobs()
+}
+
+type Option func(*EventLoop)
+
+type loopKey struct{}
+
+// Get returns the EventLoop running r, or nil when r was not created by NewEventLoop. A core
+// module whose callbacks run on the loop (fs, process) finds it here.
+func Get(r *js.Runtime) *EventLoop {
+	loop, _ := r.Data(loopKey{}).(*EventLoop)
+	return loop
+}
+
+// EnableConsole controls whether the console V8 gives every context prints, as d8's does (on by
+// default): node's console, which nodejs/node installs, replaces it either way.
+func EnableConsole(enableConsole bool) Option {
+	return func(loop *EventLoop) {
+		loop.enableConsole = enableConsole
+	}
+}
+
+func WithRegistry(registry *require.Registry) Option {
+	return func(loop *EventLoop) {
+		loop.registry = registry
+	}
+}
+
+// WithEngineOptions passes options to js.New for the loop's Runtime (memory, tier).
+func WithEngineOptions(opts ...js.Option) Option {
+	return func(loop *EventLoop) {
+		loop.engineOpts = append(loop.engineOpts, opts...)
+	}
+}
+
+// WithStderr sets where the loop, and the process module on it, write what node writes to its
+// stderr: the report of a fatal exception, and warnings. The default is os.Stderr.
+func WithStderr(w io.Writer) Option {
+	return func(loop *EventLoop) { loop.stderr = w }
+}
+
+// WithStdout sets where the process module on the loop writes fd 1 (process.stdout, and so
+// console.log). The default is os.Stdout.
+func WithStdout(w io.Writer) Option {
+	return func(loop *EventLoop) { loop.stdout = w }
+}
+
+// Stdout is the writer WithStdout set.
+func (loop *EventLoop) Stdout() io.Writer { return loop.stdout }
+
+// Stderr is the writer WithStderr set.
+func (loop *EventLoop) Stderr() io.Writer { return loop.stderr }
+
+// ExitCode is the exit code node would exit with now: process.exitCode, or what process.exit() or a
+// fatal exception set (1 for the latter unless an 'exit' listener changed process.exitCode), 0 when
+// nothing did.
+func (loop *EventLoop) ExitCode() int {
+	var ee *ExitError
+	if errors.As(loop.fatal, &ee) {
+		return ee.Code
+	}
+	if loop.hasExitCode {
+		return loop.exitCode
+	}
+	return 0
+}
+
+// ── callbacks and their async context ────────────────────────────────────────────────────────────
+
+// callback wraps a JS callback with its this and arguments, to run in the async context frame
+// current now, as node's Timeout and Immediate capture it.
+func (loop *EventLoop) callback(fn, this js.Value, args []js.Value) (func() error, error) {
+	frame, err := loop.vm.ContinuationData()
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		return loop.inFrame(frame, func() error {
+			_, err := fn.Call(this, args...)
+			return err
+		})
+	}, nil
+}
+
+// inFrame runs fn with frame as the current async context frame (node's
+// AsyncContextFrame.exchange around a callback), and restores the frame current before.
+func (loop *EventLoop) inFrame(frame js.Value, fn func() error) error {
+	prior, err := loop.vm.ContinuationData()
+	if err != nil {
+		return err
+	}
+	loop.vm.SetContinuationData(frame)
+	err = fn()
+	loop.vm.SetContinuationData(prior)
+	return err
+}
+
+// currentFrame is the async context frame current now, for a handle or request made now (kept, as
+// they hold it past the host call that made them; the handles of one context share one pin); a fault
+// reading it leaves undefined and surfaces at the loop's next call into the Runtime.
+func (loop *EventLoop) currentFrame() js.Value {
+	f, err := loop.vm.ContinuationData()
+	switch {
+	case err != nil:
+		return js.Value{}
+	case !f.IsObject():
+		return f.Keep()
+	case !f.SameAs(loop.frame):
+		loop.frame = f.Keep()
+	}
+	return loop.frame
+}
+
+// QueueMicrotask is the loop's queueMicrotask, whatever the program did to the global: V8's
+// EnqueueMicrotask as node's bindings use it, whose callback's exception is an uncaught exception.
+func (loop *EventLoop) QueueMicrotask() (js.Value, error) { return loop.queueMicrotask, nil }
+
+// ── the Go API ───────────────────────────────────────────────────────────────────────────────────
+
+// RunAsync runs work on the thread pool (QueueWork) and then done on the loop, the way libuv's
+// thread pool runs Node's fs requests: done is a poll-phase callback, followed by a checkpoint.
+// work must not touch the Runtime or any Value; done gets the Runtime. The pending request keeps the loop alive,
+// as a pending timer does: Run does not return before done has run. RunAsync must be called on the
+// loop (from JS, or from a function the loop runs). If the loop is terminated first, done is
+// dropped, but work still runs to completion.
+func (loop *EventLoop) RunAsync(work func(), done func(*js.Runtime)) {
+	loop.RunAsyncErr(work, func(r *js.Runtime) error { done(r); return nil })
+}
+
+// RunAsyncErr is RunAsync with a done that returns the error its JS callback threw, which the loop
+// treats as Node treats an exception thrown by an I/O callback.
+func (loop *EventLoop) RunAsyncErr(work func(), done func(*js.Runtime) error) {
+	loop.pendingAsync++
+	frame := loop.currentFrame()
+	pool.submit(func() {
+		work()
+		loop.pendingLock.Lock()
+		loop.pending = append(loop.pending, pollJob{fn: func() error {
+			return loop.inFrame(frame, func() error { return done(loop.vm) })
+		}, async: true})
+		loop.pendingLock.Unlock()
+		loop.wakeup()
+	})
+}
+
+// A Handle is a long-lived source of work for the loop, as a libuv handle is node's (a pipe being
+// read, a child process being waited on): while it is referenced it keeps the loop alive, as a
+// refed timer does, and other goroutines deliver its callbacks with Post. A new Handle is
+// referenced. Ref, Unref and Close must be called on the loop; Post may be called from anywhere.
+type Handle struct {
+	loop   *EventLoop
+	frame  js.Value // the async context frame its callbacks run in: the one current when it was made
+	refed  bool
+	closed bool
+}
+
+// NewHandle returns a referenced Handle. It must be called on the loop.
+func (loop *EventLoop) NewHandle() *Handle {
+	h := &Handle{loop: loop, frame: loop.currentFrame()}
+	h.Ref()
+	return h
+}
+
+// Ref makes the handle keep the loop alive (uv_ref). A closed handle stays unreferenced.
+func (h *Handle) Ref() {
+	if !h.refed && !h.closed {
+		h.refed = true
+		h.loop.handleRefs++
+	}
+}
+
+// Unref lets the loop end while the handle is open (uv_unref).
+func (h *Handle) Unref() {
+	if h.refed {
+		h.refed = false
+		h.loop.handleRefs--
+	}
+}
+
+// HasRef reports whether the handle keeps the loop alive (uv_has_ref).
+func (h *Handle) HasRef() bool { return h.refed }
+
+// Close unreferences the handle for good; a Post after it still runs.
+func (h *Handle) Close() {
+	h.Unref()
+	h.closed = true
+}
+
+// Post runs fn on the loop as a poll-phase callback, followed by a checkpoint; an error it returns
+// (what its JS threw) is an uncaught exception, as an I/O callback's is. It reports false when the
+// loop is terminated, and fn is then dropped.
+func (h *Handle) Post(fn func(*js.Runtime) error) bool {
+	loop := h.loop
+	loop.pendingLock.Lock()
+	if loop.terminated {
+		loop.pendingLock.Unlock()
+		return false
+	}
+	loop.pending = append(loop.pending, pollJob{fn: func() error {
+		return loop.inFrame(h.frame, func() error { return fn(loop.vm) })
+	}, io: true})
+	loop.pendingLock.Unlock()
+	loop.wakeup()
+	return true
+}
+
+// ErrAlreadyStarted is what Run, Start and StartInForeground return for a loop that is running.
+var ErrAlreadyStarted = errors.New("Loop is already started")
+
+func (loop *EventLoop) setRunning() error {
+	loop.stopLock.Lock()
+	defer loop.stopLock.Unlock()
+	if loop.running {
+		return ErrAlreadyStarted
+	}
+	loop.running = true
+	atomic.StoreInt32(&loop.canRun, 1)
+	loop.fatal = nil
+	loop.pendingLock.Lock()
+	loop.terminated = false
+	loop.pendingLock.Unlock()
+	return nil
+}
+
+// Run calls fn, runs the checkpoint that follows a script (the nextTick queue and the promise jobs
+// it queued), and then runs the loop until it has nothing left to do, as node runs a program. When
+// the process module is loaded it then emits 'beforeExit' (running the loop again for whatever its
+// listeners schedule) and 'exit', as node does. It returns nil when the loop ran out of work (the
+// exit code is ExitCode()), an *ExitError when process.exit() or a fatal exception stopped it, and
+// an engine fault that stopped it as it is.
+//
+// fn should hand an exception its script throws to HandleError, which is what node does with one
+// thrown by the main module. The instance of js.Runtime that is passed to fn and any Values
+// derived from it must not be used outside fn.
+// Do NOT use this function while the loop is already running. Use RunOnLoop() instead.
+// If the loop is already started it returns ErrAlreadyStarted.
+func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
+	if err := loop.setRunning(); err != nil {
+		return err
+	}
+	loop.updateTime()
+	// node's StartExecution: the main script runs in a callback scope with async id 1.
+	if err := loop.pushAsyncContext(1, 0, loop.mainResource); err != nil {
+		loop.HandleError(err)
+	} else {
+		fn(loop.vm)
+		if _, err := loop.popAsyncContext(1); err != nil {
+			loop.HandleError(err)
+		}
+	}
+	if !loop.stopping() {
+		loop.afterCallback(loop.checkpoint(), false)
+	}
+	loop.run(false)
+	loop.spinExit()
+	loop.setStopped()
+	return loop.fatal
+}
+
+// RunMain runs file (an absolute path) as node's main entry point, from Run's function, as node
+// does: process.argv[1] becomes file, and node's internal/main/run_main_module.js runs it through
+// node's own loaders (CommonJS, or an ES module: .mjs, .js under "type": "module", or ES module
+// syntax). For an ES module, an evaluation that throws (or rejects, after top-level await) is an
+// uncaught exception, and an evaluation still waiting on top-level await when the loop runs out
+// of work ends the process with node's exit code 13 and its warning.
+func (loop *EventLoop) RunMain(file string) {
+	if err := loop.runMain(file); err != nil {
+		loop.HandleError(err)
+	}
+}
+
+func (loop *EventLoop) runMain(file string) error {
+	vm := loop.vm
+	proc, err := vm.Get("process")
+	if err != nil {
+		return err
+	}
+	if proc.IsObject() {
+		argv, err := proc.Get("argv")
+		if err != nil {
+			return err
+		}
+		if err := argv.Set("1", file); err != nil {
+			return err
+		}
+	}
+	return builtin.RunMainModule(vm)
+}
+
+// unsettledMain is node's CheckUnsettledTopLevelAwait: at exit, a main ES module whose evaluation
+// (globalThis[entry_point_promise_private_symbol], which run_main sets) is still pending sets exit
+// code 13 (unless one is set) and warns.
+func (loop *EventLoop) unsettledMain() {
+	sym, err := builtin.PrivateSymbol(loop.vm, "entry_point_promise_private_symbol")
+	if err != nil {
+		return
+	}
+	g, err := loop.vm.GlobalObject()
+	if err != nil {
+		return
+	}
+	p, err := g.GetKey(sym)
+	if err != nil || !p.IsObject() {
+		return
+	}
+	if st, _, ok, err := loop.vm.PromiseState(p); err != nil || !ok || st != js.PromisePending {
+		return
+	}
+	if !loop.hasExitCode {
+		loop.exitCode, loop.hasExitCode = 13, true
+	}
+	io.WriteString(loop.stderr, "Warning: Detected unsettled top-level await\n")
+}
+
+// HandleError hands the loop an error from JS that nothing caught, as node handles an exception
+// the main module throws: an *js.Exception is an uncaught exception ('uncaughtException', or
+// the fatal report), and any other error stops the loop with that error. Call it on the loop.
+func (loop *EventLoop) HandleError(err error) {
+	loop.afterCallback(err, false)
+}
+
+// Start the event loop in the background. The loop continues to run until Stop() is called.
+// If the loop is already started it returns ErrAlreadyStarted.
+func (loop *EventLoop) Start() error {
+	if err := loop.setRunning(); err != nil {
+		return err
+	}
+	go func() {
+		loop.run(true)
+		loop.runPendingClears()
+		loop.setStopped()
+	}()
+	return nil
+}
+
+// StartInForeground starts the event loop in the current goroutine. The loop continues to run until Stop() is called.
+// If the loop is already started it returns ErrAlreadyStarted.
+// Use this instead of Start if you want to recover from panics that may occur while calling native Go functions from
+// within setInterval and setTimeout callbacks.
+func (loop *EventLoop) StartInForeground() error {
+	if err := loop.setRunning(); err != nil {
+		return err
+	}
+	loop.run(true)
+	loop.runPendingClears()
+	loop.setStopped()
+	return nil
+}
+
+// Stop stops a loop started with Start; no jobs run after it returns, and Start or Run can resume
+// it. It does not cancel active timeouts (see Terminate). It must not run concurrently with
+// Start, Run, Stop or Terminate, nor be called from the loop (it is synchronous): use StopNoWait.
+// It returns the number of jobs remaining; on a non-running loop it has no effect.
+func (loop *EventLoop) Stop() int {
+	loop.stopLock.Lock()
+	for loop.running {
+		atomic.StoreInt32(&loop.canRun, 0)
+		loop.wakeup()
+		loop.stopCond.Wait()
+	}
+	loop.stopLock.Unlock()
+	return loop.refs()
+}
+
+// StopNoWait tells the loop to stop and returns immediately. Can be used inside the loop. Calling it on a
+// non-running loop has no effect.
+func (loop *EventLoop) StopNoWait() {
+	loop.stopLock.Lock()
+	if loop.running {
+		atomic.StoreInt32(&loop.canRun, 0)
+		loop.wakeup()
+	}
+	loop.stopLock.Unlock()
+}
+
+// Terminate stops the loop and clears all timers and intervals; afterwards RunOnLoop, SetTimeout
+// and SetInterval fail, until Start or Run restarts it. It must not run concurrently with Stop*,
+// Start or Run.
+func (loop *EventLoop) Terminate() {
+	loop.Stop()
+
+	loop.pendingLock.Lock()
+	loop.terminated = true
+	loop.pendingLock.Unlock()
+
+	// Run the jobs already submitted (a SetTimeout's insert, so it is cleared below), and drop the
+	// completions of requests, waiting for the ones in flight.
+	for {
+		for _, j := range loop.takePending() {
+			if j.async {
+				loop.pendingAsync--
+			} else {
+				j.run()
+			}
+		}
+		if loop.pendingAsync == 0 {
+			break
+		}
+		<-loop.wakeupChan
+	}
+	if err := loop.clearTimers(); err != nil {
+		loop.HandleError(err)
+	}
+	loop.timerActive, loop.immediateIdle, loop.nativeImmediates = false, false, nil
+	loop.closeIO()
+}
+
+// RunOnLoop runs fn on the loop as soon as possible, in call order. The Runtime passed to fn and
+// Values derived from it must not be used outside fn. Safe to call inside or outside the loop.
+// It reports false if the loop is terminated.
+func (loop *EventLoop) RunOnLoop(fn func(*js.Runtime)) bool {
+	return loop.addAuxJob(func() { fn(loop.vm) })
+}
+
+func (loop *EventLoop) addAuxJob(fn func()) bool { return loop.addJob(fn, false) }
+
+func (loop *EventLoop) addJob(fn func(), clear bool) bool {
+	loop.pendingLock.Lock()
+	if loop.terminated {
+		loop.pendingLock.Unlock()
+		return false
+	}
+	loop.pending = append(loop.pending, pollJob{fn: func() error { fn(); return nil }, clear: clear})
+	loop.pendingLock.Unlock()
+	loop.wakeup()
+	return true
+}
+
+// runPendingClears runs the clears submitted before Stop ended the loop, so a timer cleared before
+// Stop holds no reference after it; every other job waits for the next run.
+func (loop *EventLoop) runPendingClears() {
+	if loop.fatal != nil {
+		return
+	}
+	var keep []pollJob
+	for _, j := range loop.takePending() {
+		if j.clear {
+			loop.afterCallback(j.run(), false)
+		} else {
+			keep = append(keep, j)
+		}
+	}
+	loop.pendingLock.Lock()
+	loop.pending = append(keep, loop.pending...)
+	loop.pendingLock.Unlock()
+}
+
+func (loop *EventLoop) takePending() []pollJob {
+	loop.pendingLock.Lock()
+	jobs := loop.pending
+	loop.pending = nil
+	loop.pendingLock.Unlock()
+	return jobs
+}
+
+func (loop *EventLoop) wakeup() {
+	select {
+	case loop.wakeupChan <- struct{}{}:
+	default:
+	}
+	if loop.sleeping.Load() != nil {
+		if p := loop.sleeping.Swap(nil); p != nil {
+			p.wake()
+		}
+	}
+}
+
+func (loop *EventLoop) setStopped() {
+	loop.stopLock.Lock()
+	loop.running = false
+	loop.stopLock.Unlock()
+	loop.stopCond.Broadcast()
+}
+
+// refs is what keeps the loop alive: refed timers and immediates, requests in flight.
+func (loop *EventLoop) refs() int {
+	n := loop.pendingAsync + loop.handleRefs + len(loop.closing)
+	if loop.timerActive && loop.timerRefed {
+		n++
+	}
+	if loop.immediateIdle {
+		n++
+	}
+	return n
+}
+
+func (loop *EventLoop) alive() bool { return loop.refs()+loop.background > 0 }
+
+// stopping reports that the loop must not run another callback: Stop, or a fatal error.
+func (loop *EventLoop) stopping() bool {
+	return loop.fatal != nil || atomic.LoadInt32(&loop.canRun) == 0
+}
+
+// updateTime sets the loop time to the whole milliseconds since base, and returns the exact time
+// since base it read.
+func (loop *EventLoop) updateTime() time.Duration {
+	since := time.Since(loop.base)
+	loop.now = float64(since.Milliseconds())
+	return since
+}
+
+// run is uv_run(UV_RUN_DEFAULT): timers, then (poll, check, timers) while the loop is alive.
+func (loop *EventLoop) run(inBackground bool) {
+	if inBackground {
+		loop.background++
+		defer func() { loop.background-- }()
+	}
+	if loop.marks[milestoneLoopStart] < 0 {
+		loop.mark(milestoneLoopStart)
+	}
+	loop.updateTime()
+	loop.runPending(true) // the jobs submitted while the loop was stopped (a Go SetTimeout's insert)
+	if loop.stopping() {
+		return
+	}
+	loop.updateTime()
+	loop.runTimers()
+	for loop.alive() && !loop.stopping() {
+		loop.loopCount++
+		loop.poll()
+		if loop.stopping() {
+			return
+		}
+		loop.runCheck()
+		if loop.stopping() {
+			return
+		}
+		loop.runClosing()
+		if loop.stopping() {
+			return
+		}
+		loop.updateTime()
+		loop.runTimers()
+	}
+}
+
+// Closing runs fn in the closing phase of this loop iteration, after the check phase, as libuv
+// runs a closed handle's callback; until then it keeps the loop alive. It must be called on the
+// loop.
+func (loop *EventLoop) Closing(fn func() error) {
+	loop.closing = append(loop.closing, fn)
+}
+
+// runClosing is uv__run_closing_handles: the close callbacks queued so far, each a callback scope
+// of its own.
+func (loop *EventLoop) runClosing() {
+	cbs := loop.closing
+	loop.closing = nil
+	for k, fn := range cbs {
+		if loop.stopping() {
+			loop.closing = append(cbs[k:], loop.closing...)
+			return
+		}
+		loop.afterCallback(fn(), true)
+	}
+}
+
+// spinExit is the end of node's SpinEventLoop: 'beforeExit' while its listeners schedule more
+// work, then 'exit'. Only with the process module loaded; with process.exit() or a fatal exception
+// the 'exit' event has already been emitted.
+func (loop *EventLoop) spinExit() {
+	if loop.stopping() {
+		return
+	}
+	if !loop.process.IsObject() {
+		return
+	}
+	for {
+		if loop.Exiting() {
+			break
+		}
+		loop.afterCallback(loop.emitBeforeExit(), true)
+		if loop.stopping() || !loop.alive() {
+			break
+		}
+		loop.run(false)
+		if loop.stopping() {
+			return
+		}
+	}
+	if loop.stopping() {
+		return
+	}
+	loop.mark(milestoneLoopExit)
+	loop.unsettledMain()
+	loop.afterCallback(loop.emitExit(), true)
+}
+
+// poll is the poll phase: wait for work when nothing else is due, then run what arrived.
+func (loop *EventLoop) poll() {
+	loop.pendingLock.Lock()
+	loop.eventsWaiting = int64(len(loop.pending))
+	loop.pendingLock.Unlock()
+	timeout, block := loop.pollTimeout()
+	if p := loop.io; p != nil && p.q != nil {
+		if !block {
+			timeout = 0
+		}
+		loop.pollQueue(p, timeout)
+	} else if block {
+		idle := time.Now()
+		if timeout < 0 {
+			<-loop.wakeupChan
+		} else if timeout > 0 {
+			t := time.NewTimer(timeout)
+			select {
+			case <-loop.wakeupChan:
+			case <-t.C:
+			}
+			t.Stop()
+		}
+		loop.idleNs += int64(time.Since(idle))
+	}
+	loop.updateTime() // uv__io_poll updates the loop time once the wait returns
+	loop.events += int64(loop.runPending(false))
+}
+
+// pollTimeout is uv__backend_timeout: no wait when an immediate is due or the loop is stopping,
+// until the next timer's expiry when there is one, else until something arrives (negative).
+func (loop *EventLoop) pollTimeout() (time.Duration, bool) {
+	if loop.stopping() || loop.immediateIdle || len(loop.closing) > 0 || !loop.alive() {
+		return 0, false
+	}
+	if !loop.timerActive {
+		return -1, true
+	}
+	since := loop.updateTime()
+	ms := loop.timerExpiry - loop.now
+	if ms <= 0 {
+		return 0, false
+	}
+	// uv_now is whole milliseconds; waiting to the next one boundary past the expiry is what
+	// libuv's timer does. The fraction past uv_now comes from the same clock reading: a second
+	// reading, taken after the goroutine was descheduled, can make the wait negative: poll then
+	// waits forever.
+	elapsed := since - time.Duration(loop.now)*time.Millisecond
+	return time.Duration(ms)*time.Millisecond - elapsed, true
+}
+
+// runPending runs the poll queue's jobs, each followed by a checkpoint, and returns how many ran.
+// Stop does not hold them back (a ClearTimeout submitted before it still clears), a fatal error does.
+//
+// At the start of a run (startup) a Handle's callbacks stay queued for the poll phase: libuv
+// delivers I/O only there, so an unreferenced handle's completion does not run when nothing else
+// keeps the loop alive.
+func (loop *EventLoop) runPending(startup bool) int {
+	jobs := loop.takePending()
+	if startup {
+		var io, rest []pollJob
+		for _, j := range jobs {
+			if j.io {
+				io = append(io, j)
+			} else {
+				rest = append(rest, j)
+			}
+		}
+		if len(io) > 0 {
+			loop.pendingLock.Lock()
+			loop.pending = append(io, loop.pending...)
+			loop.pendingLock.Unlock()
+		}
+		jobs = rest
+	}
+	for k, j := range jobs {
+		if loop.fatal != nil {
+			// What is left runs next time the loop runs (the requests' completions are dropped).
+			var keep []pollJob
+			for _, r := range jobs[k:] {
+				if r.async {
+					loop.pendingAsync--
+				} else {
+					keep = append(keep, r)
+				}
+			}
+			loop.pendingLock.Lock()
+			loop.pending = append(keep, loop.pending...)
+			loop.pendingLock.Unlock()
+			return k
+		}
+		if j.async {
+			loop.pendingAsync--
+		}
+		loop.afterCallback(j.run(), true)
+	}
+	return len(jobs)
+}
+
+// afterCallback finishes a callback the way node's InternalCallbackScope does: an exception it
+// threw is an uncaught exception, and otherwise the checkpoint runs. withCheckpoint false is for a
+// caller that runs its own checkpoint (Run's script end, which the checkpoint itself is).
+func (loop *EventLoop) afterCallback(err error, withCheckpoint bool) {
+	for {
+		if err != nil {
+			loop.uncaught(err)
+			return // a failed scope runs no checkpoint; the next callback's will
+		}
+		if !withCheckpoint || loop.stopping() {
+			return
+		}
+		err, withCheckpoint = loop.checkpoint(), false
+	}
+}
+
+// ── the task queues ──────────────────────────────────────────────────────────────────────────────
+
+func (loop *EventLoop) installTaskQueue() error {
+	vm := loop.vm
+	if err := loop.installNextTick(); err != nil {
+		return err
+	}
+	if err := loop.installQueueMicrotask(); err != nil {
+		return err
+	}
+	g, err := vm.GlobalObject()
+	if err != nil {
+		return err
+	}
+	errCtor, err := g.Get("Error")
+	if err != nil {
+		return err
+	}
+	errProto, err := errCtor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	toString, err := errProto.Get("toString")
+	if err != nil {
+		return err
+	}
+	loop.errorToString = toString.Keep()
+	return g.DefineDataProperty("queueMicrotask", loop.queueMicrotask, true, true, true)
+}
+
+// AttachProcess makes process (the process module's object) the loop's: the loop emits its
+// 'uncaughtException', 'unhandledRejection', 'beforeExit' and 'exit' events and calls its
+// _fatalException. The process module calls it, and puts the loop's members on process (process.go).
+func (loop *EventLoop) AttachProcess(process js.Value) error {
+	loop.process = process
+	return nil
+}
+
+// runMicrotasks is V8's microtask checkpoint, then the delivery of the promise rejections it saw.
+func (loop *EventLoop) runMicrotasks() error {
+	if err := loop.vm.PerformMicrotaskCheckpoint(); err != nil {
+		return err
+	}
+	// A promise hook's exception is an uncaught exception, as V8's message listener reports it.
+	for _, err := range loop.vm.PromiseHookErrors() {
+		var ex *js.Exception
+		if !errors.As(err, &ex) {
+			return err
+		}
+		if err := loop.TriggerUncaughtException(ex.Value(), false); err != nil {
+			return err
+		}
+	}
+	return loop.deliverRejections()
+}
+
+// deliverRejections hands the VM's HostPromiseRejectionTracker reports to promiseRejected, in
+// order. It only records them (reporting happens in
+// processPromiseRejections, at the end of a checkpoint), so hearing them here rather than as they
+// happen changes nothing.
+func (loop *EventLoop) deliverRejections() error {
+	return loop.vm.HandleScope(func() error {
+		rejections, err := loop.vm.PromiseRejections()
+		if err != nil {
+			return err
+		}
+		for _, rej := range rejections {
+			if err := loop.promiseRejected(rej.Promise, rej.Reason, rej.Handled); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// checkpoint is what node runs when a callback scope closes (InternalCallbackScope::Close, and
+// runNextTicks between two timers or immediates): the microtasks when no tick is queued, and then,
+// when there are ticks or rejections to report, processTicksAndRejections.
+func (loop *EventLoop) checkpoint() error {
+	if err := loop.deliverRejections(); err != nil {
+		return err
+	}
+	if !loop.vm.CallbacksQueued(loop.ticks) && !loop.hasRejectionToWarn {
+		if err := loop.runMicrotasks(); err != nil {
+			return err
+		}
+	}
+	if !loop.vm.CallbacksQueued(loop.ticks) && !loop.hasRejectionToWarn {
+		return nil
+	}
+	for {
+		if err := loop.vm.RunCallbacks(loop.ticks); err != nil {
+			return err
+		}
+		if err := loop.runMicrotasks(); err != nil {
+			return err
+		}
+		if loop.vm.CallbacksQueued(loop.ticks) {
+			continue
+		}
+		var more bool
+		err := loop.vm.InFrame("processTicksAndRejections", "node:internal/process/task_queues", func() (err error) {
+			more, err = loop.processPromiseRejections()
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if !more {
+			break
+		}
+	}
+	loop.hasRejectionToWarn = false
+	return nil
+}
+
+// ── uncaught exceptions ──────────────────────────────────────────────────────────────────────────
+
+// uncaught handles an error a callback returned: an exception nothing caught goes to node's
+// uncaught-exception handling; an exit (process.exit, a fatal exception reported deeper down) or
+// an engine fault stops the loop.
+func (loop *EventLoop) uncaught(err error) {
+	var ex *js.Exception
+	var ee *ExitError
+	switch {
+	case errors.As(err, &ee):
+		loop.fatal = ee
+	case errors.As(err, &ex):
+		loop.triggerUncaught(ex.Value(), false)
+	default:
+		loop.fatal = err
+	}
+}
+
+// triggerUncaught is node's TriggerUncaughtException: process._fatalException (taskqueue.js's
+// fatalException) emits 'uncaughtException'; when nothing handled it, the error is reported and
+// the loop stops with process.exitCode (1 unless an 'exit' listener changed it). It reports
+// whether the exception was handled.
+func init() {
+	builtin.TriggerUncaught = func(r *js.Runtime, err js.Value, fromPromise bool) error {
+		if loop := Get(r); loop != nil {
+			return loop.TriggerUncaughtException(err, fromPromise)
+		}
+		return r.Throw(err)
+	}
+}
+
+// TriggerUncaughtException is node's triggerUncaughtException(err, fromPromise): nil when an
+// 'uncaughtException' listener handled err; otherwise the process is over, and the returned error
+// unwinds every JS frame.
+func (loop *EventLoop) TriggerUncaughtException(errVal js.Value, fromPromise bool) error {
+	if loop.triggerUncaught(errVal, fromPromise) {
+		return nil
+	}
+	return &js.EngineError{Err: loop.fatal}
+}
+
+// Abort ends the process as node's C++ does on a fatal internal error: msg on stderr, then exit
+// with code. The returned error unwinds every JS frame.
+func (loop *EventLoop) Abort(code int, msg string) error {
+	fmt.Fprintln(loop.stderr, msg)
+	loop.fatal = &ExitError{Code: code}
+	return &js.EngineError{Err: loop.fatal}
+}
+
+func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
+	handled, err := loop.fatalException(errVal, fromPromise)
+	if err != nil {
+		var ee *ExitError
+		var ex *js.Exception
+		switch {
+		case errors.As(err, &ee): // process.exit() in a listener
+			loop.fatal = ee
+		case errors.As(err, &ex): // the handler threw: kExceptionInFatalExceptionHandler
+			loop.report(ex.Value())
+			loop.fatal = &ExitError{Code: 7, Err: loop.rendered(ex)}
+		default:
+			loop.fatal = err
+		}
+		return false
+	}
+	if handled.ToBoolean() {
+		return true
+	}
+	loop.report(errVal)
+	code := 1
+	if loop.hasExitCode {
+		code = loop.exitCode
+	}
+	loop.fatal = &ExitError{Code: code, Err: loop.rendered(loop.vm.Throw(errVal))}
+	return false
+}
+
+// fatalException calls process._fatalException(err, fromPromise), which code may replace; without a
+// function there, the error is reported and the process ends with code 6, as node's
+// TriggerUncaughtException ends it (kInvalidFatalExceptionMonkeyPatching).
+func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool) (js.Value, error) {
+	if !loop.process.IsObject() {
+		return loop.vm.ToValue(false)
+	}
+	fn, err := loop.process.Get("_fatalException")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !fn.IsFunction() {
+		loop.report(errVal)
+		return js.Value{}, &ExitError{Code: 6, Err: loop.vm.Throw(errVal)}
+	}
+	promised, err := loop.vm.ToValue(fromPromise)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return loop.vm.Call(fn, loop.process, errVal, promised)
+}
+
+// report writes node's report of a fatal exception to stderr (ReportFatalException): the source
+// line the error points at with a caret under its column, when the error has a frame in a file
+// that can be read, then the error as util.inspect shows it (a primitive as itself, with node's
+// --trace-uncaught hint), then the node version.
+func (loop *EventLoop) report(errVal js.Value) {
+	var b strings.Builder
+	text := loop.formatFatal(errVal)
+	if errVal.IsObject() {
+		if frames, ok := loop.vm.ErrorFrames(errVal); ok {
+			b.WriteString(sourceContext(frames, loop.readSource))
+		}
+		b.WriteString(text)
+		b.WriteString("\n")
+	} else {
+		b.WriteString(text)
+		b.WriteString("\n(Use `node --trace-uncaught ...` to show where the exception was thrown)\n")
+	}
+	b.WriteString("\nNode.js " + NodeVersion + "\n")
+	io.WriteString(loop.stderr, b.String())
+}
+
+// readSource reads a frame's file on the runtime's host (docs/57).
+func (loop *EventLoop) readSource(path string) ([]byte, error) {
+	st := nodehost.Of(loop.vm)
+	p, err := st.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	f, err := st.Host.FS.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
+// sourceContext is node's GetErrorSource for the first frame of frames ("\n    at f (file:1:2)"):
+// "file:line\n<the line>\n<caret under the column>\n\n", or "" when read cannot read the file.
+func sourceContext(frames string, read func(string) ([]byte, error)) string {
+	line := strings.TrimPrefix(frames, "\n")
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "at "))
+	if strings.HasSuffix(line, ")") {
+		if i := strings.LastIndex(line, " ("); i >= 0 {
+			line = line[i+2 : len(line)-1]
+		}
+	}
+	var file string
+	var ln, col int
+	// file:line:col, where the file may itself contain colons (a Windows drive).
+	j := strings.LastIndexByte(line, ':')
+	if j < 0 {
+		return ""
+	}
+	k := strings.LastIndexByte(line[:j], ':')
+	if k < 0 {
+		return ""
+	}
+	if _, err := fmt.Sscanf(line[k+1:j]+" "+line[j+1:], "%d %d", &ln, &col); err != nil || ln < 1 || col < 1 {
+		return ""
+	}
+	file = line[:k]
+	path := file
+	if strings.HasPrefix(file, "file://") { // an ES module's frame names its URL, as the header does
+		u, err := url.Parse(file)
+		if err != nil {
+			return ""
+		}
+		path = u.Path
+	}
+	src, err := read(path)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(string(src), "\n")
+	if ln > len(lines) {
+		return ""
+	}
+	text := strings.TrimSuffix(lines[ln-1], "\r")
+	// The caret goes under the column, counted in UTF-16 units; tabs stay tabs so it lines up.
+	var pad strings.Builder
+	n := 0
+	for _, r := range text {
+		if n >= col-1 {
+			break
+		}
+		if r == '\t' {
+			pad.WriteByte('\t')
+		} else {
+			pad.WriteByte(' ')
+		}
+		if r > 0xffff {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return fmt.Sprintf("%s:%d\n%s\n%s^\n\n", file, ln, text, pad.String())
+}

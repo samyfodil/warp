@@ -1,0 +1,37 @@
+streams true true true 3 true
+echo "hello world\n" spawn exit:0:null close:0:null number true 0 null false echo ["echo","hello","world"]
+tr "FIRST SECOND\n" "err\n" 3
+big 46890 2000 0
+kill returns true
+killed null SIGTERM true SIGTERM null
+SIGUSR1 "got USR1\n" 7 null
+bad signal ERR_UNKNOWN_SIGNAL Unknown signal: SIGNOPE
+SIGKILL SIGKILL
+enoent ENOENT true spawn definitely-not-a-command-warp definitely-not-a-command-warp ["x"] spawn definitely-not-a-command-warp ENOENT
+enoent close -2 undefined
+cwd env "/\nfrom env\n"
+bad cwd ENOENT spawn sh
+ignored stdout null null
+stderr only "to-stderr\n" 0
+inherit streams null null null
+inherit close 0
+exec null "out\n" "err\n"
+exec fail 4 false null exit 4 Command failed: exit 4
+exec buffer true 616263
+maxBuffer ERR_CHILD_PROCESS_STDIO_MAXBUFFER stdout maxBuffer length exceeded 100
+timeout true SIGTERM null true
+execFile null "a b c\n"
+execFile enoent ENOENT spawn definitely-not-a-command-warp
+promisified exec "promised\n" ""
+promisified reject 2 "partial\n"
+abort error AbortError ABORT_ERR
+abort close null SIGTERM
+spawn throws ERR_INVALID_ARG_TYPE TypeError
+spawn throws ERR_INVALID_ARG_TYPE TypeError
+spawn throws ERR_INVALID_ARG_TYPE TypeError
+spawn throws ERR_INVALID_ARG_VALUE TypeError
+spawn throws ERR_INVALID_ARG_TYPE TypeError
+ref/unref exit 0
+exports ChildProcess,_forkChild,exec,execFile,execFileSync,execSync,fork,spawn,spawnSync
+instance true true function function function false
+all done

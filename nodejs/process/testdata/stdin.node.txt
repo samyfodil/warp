@@ -1,0 +1,4 @@
+stdin true 0 undefined null true false true
+stdin end
+lines 4 ["first line","second line","ünïcödé €","last line without a newline"]
+ended true

@@ -1,0 +1,56 @@
+18280
+woken with 1
+woken with 2
+(30, [('sleep', 0), ('sleep', 1)])
+coroutine coroutine
+returned 6
+RuntimeError: cannot reuse already awaited coroutine
+woken with 1
+woken with 2
+woken with 3
+ticker done 6
+woken with 4
+tick 1
+woken with 5
+woken with 6
+tick 3
+woken with 7
+enter a
+woken with 8
+enter b
+woken with 9
+inside A B
+exit b None None
+exit a None None
+enter c
+woken with 10
+exit c ValueError boom
+enter d
+woken with 11
+exit d KeyError 'k'
+propagated KeyError('k')
+enter loop0
+woken with 12
+exit loop0 None None
+enter loop1
+woken with 13
+exit loop1 None None
+comprehension [0, 2, 4, 6]
+woken with 14
+(6, [('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0), ('sleep', 0)])
+woken with 1
+('caught deep', [('sleep', 0)])
+('sleep', 0)
+thrown out: injected
+closed
+TypeError: object int can't be used in 'await' expression
+TypeError: 'async for' requires an object with __aiter__ method, got int
+TypeError: 'int' object does not support the asynchronous context manager protocol
+x step 0
+y step 0
+x step 1
+X finished with xx
+y step 1
+y step 2
+Y finished with yyy
+('sleep', 0)

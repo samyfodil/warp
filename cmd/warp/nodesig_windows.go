@@ -1,0 +1,34 @@
+package main
+
+import (
+	"os"
+	"os/signal"
+
+	"github.com/samyfodil/warp/nodejs/eventloop"
+)
+
+// forwardNodeSignals hands Ctrl+C to the program as SIGINT when it listens for it; otherwise it
+// ends the process.
+func forwardNodeSignals(loop *eventloop.EventLoop) func() {
+	ch := make(chan os.Signal, 4)
+	signal.Notify(ch, os.Interrupt)
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-ch:
+				if loop.HasSignalHandler(2) {
+					loop.Signal(2)
+					continue
+				}
+				dieBySignal(2)
+			case <-done:
+				return
+			}
+		}
+	}()
+	return func() {
+		signal.Stop(ch)
+		close(done)
+	}
+}

@@ -1,0 +1,5 @@
+address is path true
+connected
+got echo:ping
+closed, exists false
+after close ENOENT connect

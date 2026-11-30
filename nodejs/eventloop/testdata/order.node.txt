@@ -1,0 +1,62 @@
+main: sync end
+main: tick 1
+main: tick 2 x y
+main: tick from tick
+main: promise 1
+main: microtask 1
+main: promise 2
+main: microtask 2
+main: promise from tick
+main: microtask from tick
+main: promise from promise
+main: tick from promise
+main: tick from microtask
+--- timers
+timer 1
+tick after timer 1
+promise after timer 1
+timer 2
+promise after timer 2
+tick from that promise
+timer 3
+--- io
+stat callback
+io: tick
+io: promise
+io: immediate
+io: timeout
+--- immediates
+immediate a
+tick after a
+promise after a
+immediate b arg
+immediate c (queued by a)
+--- timeout schedules both
+inner immediate
+inner timeout
+--- deep ticks
+ticks done 5
+promise before ticks
+chain 1
+chain 2
+chain 3
+--- expiry
+tick in chain
+delay 1
+delay 1, second
+delay 1.5
+delay 2
+delay 3
+set during the phase
+--- interval
+interval tag 1 true
+tick after interval 1
+interval tag 2 true
+tick after interval 2
+interval tag 3 true
+tick after interval 3
+--- await io
+stat done
+tick before resume
+resumed true
+--- end

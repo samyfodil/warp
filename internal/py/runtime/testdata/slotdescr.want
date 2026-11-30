@@ -1,0 +1,18 @@
+514
+{'b': 2} <member 'a' of 'A' objects> member_descriptor a <class '__main__.A'>
+AttributeError("'A' object has no attribute 'a'")
+AttributeError('a')
+5 True
+1 9 {'q': 9}
+<member 'a' of 'A' objects>
+descriptor 'a' for 'A' objects doesn't apply to a 'int' object
+3
+True False
+3
+'x' in __slots__ conflicts with class variable
+1 ['__module__', '__slots__', 's']
+1
+(1, 2, 3, {}, ['_K__loc', '_K__p', 'inner', 'kw', 'self']) ['_K__cv', '_K__f', '_K__os', 'kwcall', 'm'] {'__q': 5} __f K.__f
+{'_A____z': 1}
+x=5
+self.__h=4

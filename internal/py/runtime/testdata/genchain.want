@@ -1,0 +1,18 @@
+send chain [0, 1, 2, 3] [5, 4]
+list [0, 1, 2]
+stack start
+stack [('outer', 42, ['depth']), ('outer', 44, ['depth']), ('outer', 44, ['depth']), ('outer', 44, ['depth']), ('<module>', 47, [])]
+stack ['look', 'outer', 'outer', 'outer', 'outer']
+stack 1
+running ready
+running (True, True, 1, 'wrap')
+running generator already executing
+running (None, None)
+suspended False None
+raised KeyError('deep') ['<module>', 'chain', 'chain', 'chain', 'chain', 'boom']
+catch [1, 'caught', 'after']
+throw 1 recovered ['guard got x']
+close ['guard got x', 'guard finally', 'relay finally 0', 'relay finally 1', 'relay finally 2']
+finish [0, 1, 0, ('top got', ([1, 2], [3]))]
+recursion True maximum recursion depth exceeded
+warn [(1, True)]

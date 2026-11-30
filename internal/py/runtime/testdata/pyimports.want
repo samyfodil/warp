@@ -1,0 +1,16 @@
+360
+other loading
+helper loading, __name__ = helper
+1 6 6 True helper Helper module.
+hi you from helper (other sees helper.VALUE=42) 48
+7 ['Greeter', 'VALUE', '_private', 'bump', 'counter', 'other', 'uses_global']
+1 False False
+open a
+inside A
+close a
+suppressed
+open b
+close b
+propagated boom
+5
+suppress

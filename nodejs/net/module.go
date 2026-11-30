@@ -1,0 +1,32 @@
+// Package net is Node.js's "net", "dgram", "dns", "dns/promises" and "cluster" core modules: TCP
+// servers and sockets, UDP sockets, name lookup and resolution, and the cluster primary. They are
+// node v23.11.1's own lib/net.js, lib/dgram.js, lib/dns.js, lib/dns/promises.js, lib/cluster.js
+// and the internals they use (lib/), run by the builtin loader, over bindings written here in Go
+// on the host's sockets and resolver: tcp_wrap (tcp.go) and udp_wrap (udp.go) on the handles of
+// nodejs/internal/streambase, and cares_wrap (cares.go: getaddrinfo and getnameinfo; resolver.go:
+// ChannelWrap, a DNS client over the host's sockets).
+package net
+
+import (
+	"embed"
+
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	_ "github.com/samyfodil/warp/nodejs/internal/streambase" // stream_wrap
+	_ "github.com/samyfodil/warp/nodejs/stream"
+)
+
+//go:embed lib
+var lib embed.FS
+
+func init() {
+	builtin.RegisterFS(lib, "lib")
+	builtin.CoreModule("net", "net")
+	builtin.CoreModule("dns", "dns")
+	builtin.CoreModule("dns/promises", "dns/promises")
+	builtin.RegisterBinding("tcp_wrap", tcpBinding)
+	builtin.RegisterBinding("cares_wrap", caresBinding)
+	builtin.RegisterBinding("udp_wrap", udpBinding)
+	builtin.RegisterBinding("pipe_wrap", pipeBinding)
+	builtin.CoreModule("dgram", "dgram")
+	builtin.CoreModule("cluster", "cluster")
+}

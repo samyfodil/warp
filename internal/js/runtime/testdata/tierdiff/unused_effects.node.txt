@@ -1,0 +1,9 @@
+plus TypeError TypeError TypeError
+add TypeError TypeError TypeError
+sub TypeError TypeError TypeError TypeError RangeError
+bits TypeError TypeError TypeError TypeError TypeError
+cmp TypeError TypeError RangeError EvalError
+calls none vvvvvvvsvv
+this ReferenceError
+tdz ReferenceError ReferenceError
+loop none vvvvvv TypeError

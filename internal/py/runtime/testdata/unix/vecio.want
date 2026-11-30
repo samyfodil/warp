@@ -1,0 +1,47 @@
+8
+8
+bytearray(b'abc') b'dfg\x01' array('h', [0, 0])
+8
+[bytearray(b'0123'), bytearray(b'4567')]
+2
+0
+BufferError Object is not writable.
+BufferError memoryview: underlying buffer is not writable
+TypeError readv() arg 2 must be a sequence
+TypeError readv() arg 2 must be a sequence
+TypeError a bytes-like object is required, not 'int'
+TypeError a bytes-like object is required, not 'int'
+TypeError writev() arg 2 must be a sequence
+TypeError writev() arg 2 must be a sequence
+BufferError memoryview: underlying buffer is not C-contiguous
+BufferError memoryview: underlying buffer is not C-contiguous
+OSError [Errno 9] Bad file descriptor
+OSError [Errno 9] Bad file descriptor
+TypeError readv() arg 2 must be a sequence
+TypeError readv expected 2 arguments, got 3
+TypeError posix.readv() takes no keyword arguments
+TypeError writev expected 2 arguments, got 1
+TypeError 'str' object cannot be interpreted as an integer
+BufferError Existing exports of data: object cannot be re-sized
+4
+b's0s1'
+KeyError 0
+4
+4
+bytearray(b'wxyz!')
+11
+13
+12
+[bytearray(b'\x00he'), bytearray(b'llo world\x00')]
+0
+0
+1
+b'Z\x00hello world'
+TypeError preadv expected at least 3 arguments, got 2
+TypeError posix.preadv() takes no keyword arguments
+OverflowError Python int too large to convert to C long
+TypeError 'str' object cannot be interpreted as an integer
+TypeError preadv2() arg 2 must be a sequence
+TypeError pwritev() arg 2 must be a sequence
+OSError [Errno 29] Illegal seek
+45

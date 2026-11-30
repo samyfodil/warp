@@ -1,0 +1,17 @@
+536
+Existing exports of data: object cannot be re-sized
+bytearray(b'abcdef\x01')
+98 b'bc' B 1 6 True 1 (6,) (1,) 6 [97, 98] 616263646566 True True b'abcdef'
+[1, 2] H 2 4 (2,)
+bytearray(b'\x07\x00\x02\x00')
+b'ace' [102, 101, 100]
+cannot modify read-only memory
+(2, 3) [[97, 98, 99], [100, 101, 102]] 102
+120
+operation forbidden on released memoryview object
+memoryview: a bytes-like object is required, not 'str'
+memoryview True [97, 98] b'ab' bytearray(b'ab')
+113
+bytearray(b'q\x02')
+bytearray(b'aXYd') [97, 88, 89, 100]
+True b'a-b'

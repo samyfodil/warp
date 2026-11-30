@@ -1,0 +1,67 @@
+2043
+Traceback (most recent call last):
+  File "tbmod.py", line 30, in <module>
+    outer()
+  File "tbmod.py", line 26, in outer
+    middle(3)
+  File "tbmod.py", line 22, in middle
+    inner(x)
+  File "tbmod.py", line 18, in inner
+    raise ValueError(f'bad {x}')
+ValueError: bad 3
+Traceback (most recent call last):
+  File "tbmod.py", line 30, in <module>
+    outer()
+  File "tbmod.py", line 26, in outer
+    middle(3)
+  File "tbmod.py", line 22, in middle
+    inner(x)
+  File "tbmod.py", line 18, in inner
+    raise ValueError(f'bad {x}')
+ValueError: bad 3
+[('<module>', 30, 'outer()'), ('outer', 26, 'middle(3)'), ('middle', 22, 'inner(x)'), ('inner', 18, "raise ValueError(f'bad {x}')")]
+['ValueError: bad 3\n'] [30, 26, 22, 18]
+True True
+True True
+Traceback (most recent call last):
+  File "tbmod.py", line 42, in <module>
+    raise KeyError('missing')
+KeyError: 'missing'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "tbmod.py", line 44, in <module>
+    raise RuntimeError('during')
+RuntimeError: during
+Traceback (most recent call last):
+  File "tbmod.py", line 50, in <module>
+    int('x')
+ValueError: invalid literal for int() with base 10: 'x'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "tbmod.py", line 52, in <module>
+    raise TypeError('converted') from exc
+TypeError: converted
+Traceback (most recent call last):
+  File "tbmod.py", line 52, in <module>
+    raise TypeError('converted') from exc
+TypeError: converted
+Traceback (most recent call last):
+  File "tbmod.py", line 58, in <module>
+    raise KeyError('quiet') from None
+KeyError: 'quiet'
+13
+ValueError: with note
+a note
+with note ValueError ['ValueError: with note\n', 'a note\n']
+['MyError: custom\n']
+IndexError('i') True
+(None, None, None) (None, None)
+    raise ValueError(f'bad {x}')
+True [106]
+True None
+<module> 125 stack = traceback.extract_stack()
+['  File "f.py", line 3, in fn\n    x = 1\n'] ['  File "g.py", line 1, in h\n']

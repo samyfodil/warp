@@ -1,0 +1,5 @@
+[135, 165, 0, 360, 0]
+[70, 25.0, 3541774862152233910272, 6, -6917529027641081856]
+[16.0, 0.0, 13.333333333333334]
+[(True, False, -1), (False, True, 0), (False, True, 0), (False, False, 1), (True, False, -9223372036854775807)]
+TypeError '<' not supported between instances of 'int' and 'str'

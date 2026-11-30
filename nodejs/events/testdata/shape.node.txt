@@ -1,0 +1,107 @@
+addAbortListener,once,on,getEventListeners,getMaxListeners,EventEmitter,usingDomains,captureRejectionSymbol,captureRejections,EventEmitterAsyncResource,errorMonitor,defaultMaxListeners,setMaxListeners,init,listenerCount
+length,name,prototype,addAbortListener,once,on,getEventListeners,getMaxListeners,EventEmitter,usingDomains,captureRejectionSymbol,captureRejections,EventEmitterAsyncResource,errorMonitor,defaultMaxListeners,kMaxEventTargetListeners,kMaxEventTargetListenersWarned,setMaxListeners,init,listenerCount
+  length number,undefined,undefined,false,false,true
+  name string,undefined,undefined,false,false,true
+  prototype object,undefined,undefined,true,false,false
+  addAbortListener function,undefined,undefined,true,true,true
+  once function,undefined,undefined,true,true,true
+  on function,undefined,undefined,true,true,true
+  getEventListeners function,undefined,undefined,true,true,true
+  getMaxListeners function,undefined,undefined,true,true,true
+  EventEmitter function,undefined,undefined,true,true,true
+  usingDomains boolean,undefined,undefined,true,true,true
+  captureRejectionSymbol symbol,undefined,undefined,true,true,true
+  captureRejections undefined,function,function,,true,false
+  EventEmitterAsyncResource undefined,function,undefined,,true,true
+  errorMonitor symbol,undefined,undefined,true,true,true
+  defaultMaxListeners undefined,function,function,,true,false
+  kMaxEventTargetListeners symbol,undefined,undefined,false,false,false
+  kMaxEventTargetListenersWarned symbol,undefined,undefined,false,false,false
+  setMaxListeners function,undefined,undefined,true,true,true
+  init function,undefined,undefined,true,true,true
+  listenerCount function,undefined,undefined,true,true,true
+constructor,_events,_eventsCount,_maxListeners,setMaxListeners,getMaxListeners,emit,addListener,on,prependListener,once,prependOnceListener,removeListener,off,removeAllListeners,listeners,rawListeners,listenerCount,eventNames,Symbol(kCapture)
+  constructor function,undefined,undefined,true,false,true EventEmitter,1,true
+  _events undefined,undefined,undefined,true,true,true undefined
+  _eventsCount number,undefined,undefined,true,true,true 0
+  _maxListeners undefined,undefined,undefined,true,true,true undefined
+  setMaxListeners function,undefined,undefined,true,true,true setMaxListeners,1,true
+  getMaxListeners function,undefined,undefined,true,true,true getMaxListeners,0,true
+  emit function,undefined,undefined,true,true,true emit,1,true
+  addListener function,undefined,undefined,true,true,true addListener,2,true
+  on function,undefined,undefined,true,true,true addListener,2,true
+  prependListener function,undefined,undefined,true,true,true prependListener,2,true
+  once function,undefined,undefined,true,true,true once,2,true
+  prependOnceListener function,undefined,undefined,true,true,true prependOnceListener,2,true
+  removeListener function,undefined,undefined,true,true,true removeListener,2,true
+  off function,undefined,undefined,true,true,true removeListener,2,true
+  removeAllListeners function,undefined,undefined,true,true,true removeAllListeners,1,true
+  listeners function,undefined,undefined,true,true,true listeners,1,true
+  rawListeners function,undefined,undefined,true,true,true rawListeners,1,true
+  listenerCount function,undefined,undefined,true,true,true listenerCount,2,true
+  eventNames function,undefined,undefined,true,true,true eventNames,0,true
+  Symbol(kCapture) boolean,undefined,undefined,true,false,false false
+EE "EventEmitter" 1 true 20 [object Function]
+once "once" 2 false 2 [object AsyncFunction]
+on "on" 2 true 3 [object Function]
+getEventListeners "getEventListeners" 2 true 3 [object Function]
+getMaxListeners "getMaxListeners" 1 true 3 [object Function]
+setMaxListeners "" 0 true 3 [object Function]
+init "" 1 true 3 [object Function]
+listenerCount "" 2 true 3 [object Function]
+addAbortListener "addAbortListener" 2 true 3 [object Function]
+true true true symbol
+_events,_eventsCount,_maxListeners,Symbol(shapeMode),Symbol(kCapture) {"_events":{},"_eventsCount":0} null
+bound onceWrapper 0 true false true 1 1 x
+true Symbol(shapeMode),Symbol(kCapture) true
+old style emitted
+bare error: bare
+ERR_UNHANDLED_ERROR Unhandled error. ('not an error') not an error
+ERR_UNHANDLED_ERROR Unhandled error. (undefined)
+ERR_UNHANDLED_ERROR Unhandled error. ({ custom: 1 })
+true Symbol(kEnhanceStackBeforeInspector)
+getEventListeners ET 1 true 10
+ET max 5
+ERR_INVALID_ARG_TYPE The "emitter" argument must be an instance of EventEmitter or EventTarget. Received an ins
+ERR_INVALID_ARG_TYPE The "emitter" argument must be an instance of EventEmitter or EventTarget. Received type n
+undefined Cannot read properties of null (reading 'listeners')
+ERR_INVALID_ARG_TYPE The "emitter" argument must be an instance of EventEmitter or EventTarget. Received an ins
+ERR_INVALID_ARG_TYPE The "emitter" argument must be an instance of EventEmitter or EventTarget. Received undefi
+ERR_INVALID_ARG_TYPE The "eventTargets" argument must be an instance of EventEmitter or EventTarget. Received a
+ERR_OUT_OF_RANGE The value of "defaultMaxListeners" is out of range. It must be >= 0. Received -1
+ERR_INVALID_ARG_TYPE The "defaultMaxListeners" argument must be of type number. Received type string ('x')
+ERR_OUT_OF_RANGE The value of "defaultMaxListeners" is out of range. It must be >= 0. Received NaN
+10
+ERR_INVALID_ARG_TYPE The "EventEmitter.captureRejections" property must be of type boolean. Received type string ('yes')
+warning: MaxListenersExceededWarning true z 2 Possible EventEmitter memory leak detected
+captured rejection: async fail
+kRejection r2 ev2 1,2
+once abort AbortError ABORT_ERR why
+once preaborted AbortError pre
+ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5)
+once on ET ping
+wm 0 1 2 false size,low,high,isPaused function
+paused
+wm after 3 3 true
+got 1
+got 2
+resumed
+got 3
+done iterating 0 0 0
+next,return,throw next 0 return 1 true
+ERR_INVALID_ARG_TYPE The "EventEmitter.AsyncIterator" property must be an instance of Error. Received type string ('nope')
+{"done":true} {"done":true}
+ERR_OUT_OF_RANGE The value of "options.highWaterMark" is out of range. It must be >= 1 && <= 9007199254740991. Received 0
+ERR_OUT_OF_RANGE The value of "options.lowWaterMark" is out of range. It must be an integer. Received 1.5
+ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+on abort AbortError
+true number number true EventEmitterReferencingAsyncResource true
+ear emit 7 true
+TypeError Class constructor EventEmitterAsyncResource cannot be invoked without 'new'
+ERR_INVALID_ARG_TYPE The "options.name" property must be of type string. Received undefined
+undefined undefined
+EventEmitterAsyncResource 0 constructor,emit,emitDestroy,asyncId,triggerAsyncId,asyncResource object,undefined,undefined,false,false,false
+null function [Symbol.dispose]
+fired after dispose 0
+ERR_INVALID_ARG_TYPE The "signal" argument must be an instance of AbortSignal. Received undefined
+aborted listener ran

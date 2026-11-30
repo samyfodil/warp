@@ -1,0 +1,42 @@
+base A.m,A.g,A.m,A.g,A.m,A.g,D.m>A.m,D.g>A.g
+replaced A.m2,A.m2,A.m2,D.m>A.m2
+inserted A.m2,B.m,B.m,D.m>B.m
+deleted A.m2,A.m2,A.m2,D.m>A.m2
+accessor A.m as getter,A.m as getter,A.m as getter,D.m>A.m as getter
+constant A.g,A.g,C.g const,D.g>C.g const
+own A.m as getter,A.m as getter,A.m as getter,D.m>A.m as getter A.g,A.g,A.g,D.g>A.g
+owndel A.m as getter,A.m as getter,A.m as getter,D.m>A.m as getter
+spliced A.m as getter,A.m as getter,spliced m,D.m>spliced m A.g,A.g,spliced g,D.g>spliced g
+restored A.m as getter,A.m as getter,A.m as getter,D.m>A.m as getter A.g,A.g,A.g,D.g>A.g
+shadow link
+gone undefined
+back back
+other other holder
+rechain other chain
+proxychain proxied true proxied true 2
+typedproto 7 2
+stringproto 3 1 2 5 2
+argsproto 3 1
+objproto on Object.prototype on Object.prototype on Object.prototype undefined on Object.prototype on Object.prototype
+objproto getter object object object object object
+objproto gone undefined undefined
+arrayproto 3 5
+arrayproto2 replaced last
+arrayproto3 TypeError
+patched push 2 3
+own push 0
+restored push 1
+stringproto HEY! OBJ!
+string gone TypeError
+levels 2
+levels2 3
+levels3 1
+levels4 1 replaced prototype object
+levels5 replaced prototype object
+in true,false,true false,false,false false,false,false
+hasInstance true,false,false
+super hi derived! base derived base recv
+super2 patched derived!
+super3 new base!
+static S tag S S tag T true
+static2 undefined

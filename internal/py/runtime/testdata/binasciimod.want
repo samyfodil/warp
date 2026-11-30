@@ -1,0 +1,50 @@
+['Error', 'Incomplete', 'a2b_base64', 'a2b_hex', 'a2b_qp', 'a2b_uu', 'b2a_base64', 'b2a_hex', 'b2a_qp', 'b2a_uu', 'crc32', 'crc_hqx', 'hexlify', 'unhexlify'] (<class 'binascii.Error'>, <class 'ValueError'>, <class 'Exception'>, <class 'BaseException'>, <class 'object'>) binascii
+b' \n' True b'`\n'
+b'!80  \n' True b'!80``\n'
+b'"86( \n' True b'"86(`\n'
+b'#86)C\n' True b'#86)C\n'
+b'M  $" P0%!@<("0H+# T.#Q 1$A,4%187&!D:&QP=\'A\\@(2(C)"4F)R@I*BLL\n' True b'M``$"`P0%!@<("0H+#`T.#Q`1$A,4%187&!D:&QP=\'A\\@(2(C)"4F)R@I*BLL\n'
+b'*                \n' True b'*````````````````\n'
+b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00' b'' Error: Illegal char Error: Trailing garbage Error: At most 45 bytes at once
+ValueError: string argument should contain only ASCII characters TypeError: argument should be bytes, buffer or ASCII string, not 'int' TypeError: a bytes-like object is required, not 'str' TypeError: b2a_uu() takes exactly 1 positional argument (2 given)
+b'\n' True b''
+b'YQ==\n' True b'Q=='
+b'YWI=\n' True b'WI='
+b'YWJj\n' True b'WJj'
+b'YWJjZA==\n' True b'A=='
+b'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKiss' True b'g=='
+b'YWJj' b'abc' b'abc'
+b'YW Jj\n' b'abc' Error: Only base64 data is allowed
+b'YWI=' b'ab' b'ab'
+b'YWI==' b'ab' Error: Excess data after padding
+b'YWI=junk' b'ab' Error: Excess data after padding
+b'YW=I' Error: Incorrect padding Error: Discontinuous padding not allowed
+b'Y' Error: Invalid base64-encoded string: number of data characters (1) cannot be 1 more than a multiple of 4 Error: Invalid base64-encoded string: number of data characters (1) cannot be 1 more than a multiple of 4
+b'YWJjZA' Error: Incorrect padding Error: Incorrect padding
+b'=YWJj' b'abc' Error: Leading padding not allowed
+b'YWJj====' b'abc' b'abc'
+b'a!b@c#d' b'i\xb7\x1d' Error: Only base64 data is allowed
+b'YQ==YQ==' b'a' Error: Excess data after padding
+b'YWJ' Error: Incorrect padding Error: Incorrect padding
+YWJj b'abc' b'abc'
+TypeError: a2b_base64() takes exactly 1 positional argument (2 given) TypeError: b2a_base64() takes exactly 1 positional argument (2 given) ValueError: string argument should contain only ASCII characters
+12739 18778 4464 TypeError: crc_hqx expected 2 arguments, got 1 40311
+907060870 222957957 2884412113 TypeError: binascii.crc32() takes no keyword arguments
+b'01abff' b'61:62:63:64:65:66' b'6162-6364-6566' b'6162 6364 65' b'00\xe901\xe902\xe903\xe904' b'6162' ValueError: sep must be length 1. TypeError: object of type 'int' has no len() TypeError: sep must be str or bytes. ValueError: sep must be ASCII. TypeError: object of type 'NoneType' has no len() b'10'
+01abff 61:62:63:64:65:66 6162-6364-6566 61 62 63 61.62.63 ValueError: sep must be ASCII. ValueError: sep must be ASCII. TypeError: object of type 'NoneType' has no len() TypeError: 'str' object cannot be interpreted as an integer OverflowError: Python int too large to convert to C int TypeError: 'nope' is an invalid keyword argument for hex()
+b'\x01\xab\xff' b'\n\x0b' Error: Odd-length string Error: Non-hexadecimal digit found ValueError: string argument should contain only ASCII characters
+b'hello' True b'hello' b'hello' b'hello'
+b'a=3Db' True b'a=3Db' b'a=3Db' b'a=3Db'
+b'tab\tend=09' True b'tab=09end=09' b'tab\tend=09' b'tab\tend=09'
+b'trailing space=20' True b'trailing=20space=20' b'trailing space=20' b'trailing_space=20'
+b'line1\nline2=20\nline3' True b'line1\nline2=20\nline3' b'line1=0Aline2 =0Aline3' b'line1\nline2_\nline3'
+b'crlf\r\nline=20\r\n' True b'crlf\r\nline=20\r\n' b'crlf=0D=0Aline =0D=0A' b'crlf\r\nline_\r\n'
+b'=00=80=FF' True b'=00=80=FF' b'=00=80=FF' b'=00=80=FF'
+b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=\nxxxxxxxxxxxxx' True b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+b'under_score and space' True b'under_score=20and=20space' b'under_score and space' b'under=5Fscore_and_space'
+b'=2E\n' True b'=2E\n' b'=2E=0A' b'=2E\n'
+b'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=\n=3Db' True b'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' b'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' b'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+b'=00=01=02=03=04=05=06=07=08=09\n=0B=0C\r=0E=0F=10=11=12=13=14=15=16=17=18=19=1A=1B=1C=1D=1E=' False b'=00=01=02=03=04=05=06=07=08=09\n=0B=0C\r=0' b'=00=01=02=03=04=05=06=07=08\t=0A=0B=0C=0D' b'=00=01=02=03=04=05=06=07=08=09\n=0B=0C\r=0'
+b'a=bcd=e=zz=4' b'a b' b'JJ' TypeError: a2b_qp() takes at most 2 arguments (3 given)
+b'=00=01=02=03=04=05=06=07=08=09\n=0B=0C\r=0E=0F=10=11=12=13=14=15=16=17=18=19=1A=1B=1C=1D=1E=1F !"#$%&\'()*+,-=\n./0123456789:;<=3D>?@ABCDEFGHIJKLMNO' b'caf\xc3\xa9' b'AAECAwQFBgcICQoLDA0ODxAREhM=' b'Xk~0{Zv' b'NBSWY3DP'
+45

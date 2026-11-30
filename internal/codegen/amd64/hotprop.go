@@ -1,0 +1,160 @@
+//go:build amd64
+
+package amd64
+
+import (
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// propHidden is the entry flags of a property a field load does not read: an accessor, a private
+// name, a deleted entry.
+const propHidden = value.PropAccessor | value.PropPrivate | value.PropDeleted
+
+// CheckPlain is general register g = the ref of the plain object (an object cell with no internal
+// cell) window slot r holds, and the branch sites taken when it holds anything else.
+func (h *HotAsm) CheckPlain(g int, r uint16) []int {
+	h.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
+	h.a.u32(slot(r))
+	h.a.emit(0x48, 0x83, 0xF8, value.KindObject) // cmp rax, KindObject
+	kind := h.a.jLongCond(0x85)
+	h.LoadBool(g, r) // the payload, the ref
+	return []int{kind, h.plain(g)}
+}
+
+// CheckPlainVec is CheckPlain of the tagged value XMM x holds.
+func (h *HotAsm) CheckPlainVec(g, x int) []int {
+	h.vecKind(x)
+	h.a.emit(0x48, 0x83, 0xF8, value.KindObject) // cmp rax, KindObject
+	kind := h.a.jLongCond(0x85)
+	h.vecPayload(HotScratch, x)
+	h.a.emit(0x66, 0x4C|byte(g>>3), 0x0F, 0x7E, 0xF0|byte(g&7)) // movq g, xmm14
+	return []int{kind, h.plain(g)}
+}
+
+// plain is the branch site taken when the object whose ref general register g holds has an internal
+// cell. It leaves the ref in RAX.
+func (h *HotAsm) plain(g int) int {
+	h.MoveI(0, g)
+	h.a.emit(0x83, 0xBC, 0x06) // cmp dword [rsi+rax+internal], 0
+	h.a.u32(uint32(mem.CellHeaderSize) + value.ObjInternalOff)
+	h.a.emit(0)
+	return h.a.jLongCond(0x85)
+}
+
+// StoreObjRef stores general register g, a plain object's ref, into window slot r as the object.
+func (h *HotAsm) StoreObjRef(r uint16, g int) {
+	h.a.emit(0x48, 0xC7, 0x87) // mov qword [rdi+kind], KindObject
+	h.a.u32(slot(r))
+	h.a.u32(value.KindObject)
+	h.rex(true, g, 0)
+	h.a.emit(0x89, 0x87|byte(g&7)<<3) // mov [rdi+payload], g64
+	h.a.u32(slot(r) + payloadOff)
+}
+
+// LoadField is XMM x = the own data property of the plain object whose ref general register g holds,
+// its name constant key, at direct entry own, else at own2 (-1: none); and the branch sites taken when
+// neither holds the name as a data property in place: past the cell, another name, an accessor, a
+// private name or a deleted entry, a shared slot or a hole.
+func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
+	h.MoveI(0, g)
+	var done, miss []int
+	for _, idx := range []int{own, own2} {
+		if idx < 0 {
+			continue
+		}
+		for _, s := range miss {
+			h.Patch(s, h.Len())
+		}
+		e := uint32(hotEntries + idx*value.PropEntrySize)
+		h.a.emit(0x81, 0xBC, 0x06) // cmp dword [rsi+rax+size], end of the entry
+		h.a.u32(4)
+		h.a.u32(e + value.PropEntrySize)
+		miss = []int{h.a.jLongCond(0x82)} // jb
+		h.a.emit(0x8B, 0x8C, 0x06)        // mov ecx, [rsi+rax+name]
+		h.a.u32(e + value.PropNameOff)
+		h.a.emit(0x3B, 0x8A) // cmp ecx, [rdx+key's payload]
+		h.a.u32(slot(key) + payloadOff)
+		miss = append(miss, h.a.jLongCond(0x85))
+		h.a.emit(0xF7, 0x84, 0x06) // test dword [rsi+rax+flags], propHidden
+		h.a.u32(e + value.PropFlagsOff)
+		h.a.u32(propHidden)
+		miss = append(miss, h.a.jLongCond(0x85))
+		h.a.emit(0x48, 0x8B, 0x8C, 0x06) // mov rcx, [rsi+rax+value's kind]
+		h.a.u32(e + value.PropValueOff)
+		for _, k := range []byte{value.KindBox, value.KindMissing} {
+			h.a.emit(0x48, 0x83, 0xF9, k) // cmp rcx, k
+			miss = append(miss, h.a.jLongCond(0x84))
+		}
+		h.a.emit(0xF3)
+		if x >= 8 {
+			h.a.emit(0x44)
+		}
+		h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, 0x06) // movdqu x, [rsi+rax+value]
+		h.a.u32(e + value.PropValueOff)
+		done = append(done, h.Jump())
+	}
+	for _, s := range done {
+		h.Patch(s, h.Len())
+	}
+	return miss
+}
+
+// TruthyVec is Truthy of the tagged value XMM x holds.
+func (h *HotAsm) TruthyVec(g, x int) int {
+	h.vecKind(x)
+	is := func(kind byte) int {
+		h.a.emit(0x48, 0x83, 0xF8, kind) // cmp rax, kind
+		return h.a.jLongCond(0x84)       // je
+	}
+	boolean := is(value.KindBool)
+	no := []int{is(value.KindUndefined), is(value.KindNull)}
+	yes := []int{is(value.KindObject), is(value.KindFunction), is(value.KindSymbol)}
+	str := is(value.KindString)
+	h.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
+	fail := h.a.jLongCond(0x85)
+	h.vecPayload(HotScratch, x)
+	h.sse(0, 0x57, hotScratch2, hotScratch2)                  // xorps
+	h.sse(0x66, 0x2E, HotScratch, hotScratch2)                // ucomisd: ±0 and NaN are false
+	no = append(no, h.a.jLongCond(0x8A), h.a.jLongCond(0x84)) // jp, je
+	yes = append(yes, h.Jump())
+	h.Patch(str, h.Len())
+	h.vecPayload(HotScratch, x)
+	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xF0) // movq rax, xmm14
+	h.a.emit(0x8B, 0x84, 0x06)             // mov eax, [rsi+rax+body]: the string's length
+	h.a.u32(uint32(mem.CellHeaderSize))
+	h.a.emit(0x85, 0xC0) // test eax, eax
+	no = append(no, h.a.jLongCond(0x84))
+	yes = append(yes, h.Jump())
+	h.Patch(boolean, h.Len())
+	h.vecPayload(HotScratch, x)
+	h.a.emit(0x66, 0x4C|byte(g>>3), 0x0F, 0x7E, 0xF0|byte(g&7)) // movq g, xmm14
+	done := []int{h.Jump()}
+	for _, s := range yes {
+		h.Patch(s, h.Len())
+	}
+	h.ConstI(g, 1)
+	done = append(done, h.Jump())
+	for _, s := range no {
+		h.Patch(s, h.Len())
+	}
+	h.ConstI(g, 0)
+	for _, s := range done {
+		h.Patch(s, h.Len())
+	}
+	return fail
+}
+
+// TruthyNum is general register g = ToBoolean of the int32 in general register x, or of the float64
+// in XMM register x (fp): not zero, and not NaN.
+func (h *HotAsm) TruthyNum(g, x int, fp bool) {
+	if fp {
+		h.sse(0, 0x57, hotScratch2, hotScratch2) // xorps
+		h.sse(0x66, 0x2E, x, hotScratch2)        // ucomisd: ±0 and NaN set ZF
+	} else {
+		h.alu(0x85, x, x) // test x, x
+	}
+	h.a.emit(0x0F, 0x95, 0xC0) // setne al
+	h.a.emit(0x0F, 0xB6, 0xC0) // movzx eax, al
+	h.MoveI(g, 0)
+}

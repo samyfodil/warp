@@ -1,0 +1,15 @@
+[1, 'len', 1, 'len', 1, 'len', 10, 'len', 10, 'len', 10, 'shadow', 10, 'shadow', 10, 'len', 10, 'len']
+NameError name 'H' is not defined
+[0, 1, 2, 'swapped', 'swapped']
+[1, 'm', 1, 'm', 2, 'm', 2, 'own', 2, 'm', 2, 'new class m', 'AttributeError', 3, 'new class m']
+35
+[4, 4, 4] 2
+[('made', 0), ('del', 0), ('after', 0), ('made', 1), ('del', 1), ('after', 1), ('made', 2), ('del', 2), ('after', 2)]
+[False, 4611686018427387902, False, 4611686018427387903, True, 4611686018427387904, True, 4611686018427387905, -4611686018427387906, 't', 'f', 't', 'f', 't', 'f', 't', True, False]
+[10, 30, 1, 'IndexError', ('KeyError', ('zz',)), 20, 20, 1, 'IndexError', ('KeyError', ('zz',)), 30, 10, 1, 'IndexError', ('KeyError', ('zz',))]
+(6, True)
+780
+['fn', 'ty', 'fn', 'ty', 'fn', 'ty', 'fn', 'ty', 'fn', 'fn', 'ty', 'ty', 'fn', 'fn', 'fn', 'fn']
+[0, 1, 2, ('setter', 3), 'prop', ('setter', 4), 'prop', ('setattr', 'x'), ('setattr', 'y'), 5, ('setattr', 'x'), ('setattr', 'y'), 6, 7, 8]
+[('stored', 0), ('del', 0), ('stored', 1), ('del', 1), ('stored', 2), ('del', 2), ('stored', 3), ('del', 3), ('stored', 4), ('del', 4), ('stored', 5), ('del', 5), ('stored', 6), ('del', 6), ('stored', 7), ('del', 7), ('stored', 8), ('del', 8)]
+4

@@ -1,0 +1,19 @@
+[-1, 2, -5, 3]
+7
+[['bbb', 'a'], ['', ''], ['cc'], ['dd\n', '']]
+ValueError key failed at 2 boom
+4 5
+ValueError key failed at 2 boom
+4 5
+ValueError key failed at 2 boom
+4 5
+TypeError 'nope' is an invalid keyword argument for max()
+TypeError 'bogus' is an invalid keyword argument for sort()
+TypeError 'spam' is an invalid keyword argument for print()
+TypeError 'bad' is an invalid keyword argument for int()
+KeyError 'a'
+5 ['c', 'b', 'a']
+[3, 3, 2, 2]
+z-none|z-q|1
+1200
+[(1, 17285), (2, 9265), (3, 15033), (4, 15170)]

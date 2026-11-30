@@ -1,0 +1,12 @@
+['RLIM_INFINITY', 'RUSAGE_CHILDREN', 'RUSAGE_SELF', 'error', 'getpagesize', 'getrlimit', 'getrusage', 'setrlimit', 'struct_rusage']
+struct_rusage 16 True True 16 16
+ValueError: invalid who parameter ValueError: invalid resource specified ValueError: invalid resource specified TypeError: 'str' object cannot be interpreted as an integer
+True True
+ValueError: expected a tuple of 2 integers TypeError: 'int' object is not iterable ValueError: current limit exceeds maximum limit OverflowError: Python int too large to convert to C long
+True True 0 -1 0 1
+prlimit True
+True 0 struct_rusage
+(0, 0) TypeError: wait4() missing required argument 'options' (pos 2) TypeError: waitpid() takes exactly 2 arguments (1 given) TypeError: posix.wait() takes no arguments (1 given)
+True
+ChildProcessError: [Errno 10] No child processes
+45

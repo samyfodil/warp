@@ -1,0 +1,19 @@
+B
+TypeError B() takes no arguments
+5
+B
+7
+TypeError __init__() should return None, not 'int'
+by new 2
+False
+42
+del B
+no del
+TypeError Can't instantiate abstract class B without an implementation for abstract method 'f'
+B
+M
+meta call
+M
+meta2 call
+(1, 2, 3) (1, 2, 9) (4, 5, 3)
+TypeError K.__init__() missing 1 required positional argument: 'a'

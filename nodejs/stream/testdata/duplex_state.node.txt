@@ -1,0 +1,38 @@
+chain true true 1 1 1
+copied true true true true true null true
+own write,cork,uncork,setDefaultEncoding,_write,_writev,end,destroy
+desc writable function function false false true
+desc writableLength function undefined false false true
+desc destroyed function function false false false
+desc writableNeedDrain function undefined false false true
+defaults true true true false 65536 65536 close,error,prefinish,finish,drain,data,end,readable
+options true false true false 5 16
+readable false false true false true true
+writable false false true true false true true
+write to unwritable ERR_STREAM_WRITE_AFTER_END
+one side false
+both true true
+cleared false false
+bare false
+bare set false
+half open end finish true
+construct construct w:x read data:r
+sync false true
+writes false false false
+lengths 2 6 t:aa
+symbols Symbol(shapeMode),Symbol(kCapture),Symbol(kCallback)
+transformed aa,bb,cc t:aa t:bb t:cc
+flush ABCD!
+flush error flush failed
+transform error nope true
+user final d:x final d:tail flush
+no _transform ERR_METHOD_NOT_IMPLEMENTED
+hwm 0 0
+hwm2 0 7
+bad hwm ERR_INVALID_ARG_VALUE
+passthrough true true true true function true
+passed a,b,c
+finish
+objects {"a":1} [2] 3
+subclass HEY true true
+all done

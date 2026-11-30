@@ -1,0 +1,9 @@
+[]
+[]
+NotADirectoryError 20 pipe
+NotADirectoryError 20 pipe
+[('.', ['sub'], ['pipe']), ('sub', [], [])]
+[('.', ['sub'], ['pipe']), ('sub', [], [])]
+NotADirectoryError 20
+NotADirectoryError 20
+45

@@ -1,0 +1,7 @@
+ERR_INVALID_ARG_TYPE The "code" argument must be of type number. Received type string ('abc')
+ERR_OUT_OF_RANGE The value of "code" is out of range. It must be an integer. Received 1.5
+ERR_INVALID_ARG_TYPE The "code" argument must be of type number. Received type boolean (true)
+ERR_OUT_OF_RANGE The value of "code" is out of range. It must be >= -9007199254740991 && <= 9007199254740991. Received 9_007_199_254_740_992
+ERR_INVALID_ARG_TYPE The "code" argument must be of type number. Received type string ('')
+undefined
+undefined false

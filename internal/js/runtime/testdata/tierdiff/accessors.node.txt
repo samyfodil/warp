@@ -1,0 +1,16 @@
+own 8997000 3000 5998
+inherited 13504500
+toData 5 8 5 k,w
+grow 124750 502
+bomb boom 1499
+bombsum 4500000 1
+flip 1,1,got,3
+protoSetter 3000 0
+class 9297000 S S
+brand TypeError
+arrGetter 24000
+holeProto fromproto undefined fromproto
+holeProto2 undefined
+primGetter 8997000
+strGetter stringa
+proxy trapped 2 trapped

@@ -1,0 +1,14 @@
+324
+<C.R: 1> C.R C.R C.G [<C.R: 1>, <C.G: 2>] 2 True EnumType <enum 'C'> C.R R 1
+{'R': <C.R: 1>, 'G': <C.G: 2>, 'A': <C.R: 1>} R=1 C.R True True True True True
+ValueError: 5 is not a valid C
+TypeError: <enum 'D'> cannot extend <enum 'C'>
+ValueError: duplicate values found in <enum 'U'>: B -> A
+AttributeError: cannot reassign member 'R'
+<N.ONE: 1> 1 2 2 2 2 True [<N.ONE: 1>, <N.TWO: 2>] True
+<S.X: 'x'> x WHY why True
+<P.R|W: 6> P.R|W True <P: 0> [<P.R: 4>, <P.X: 1>] <P.W|X: 3> False
+3 3 1
+[1, 2, 3] Color.BLUE RED
+[<Animal.ANT: 1>, <Animal.BEE: 2>, <Animal.CAT: 3>] 2
+green

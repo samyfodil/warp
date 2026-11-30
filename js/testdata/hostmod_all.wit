@@ -1,0 +1,53 @@
+package acme:all@1.0.0;
+
+interface types {
+  record point { x-coord: s32, y-coord: s32 }
+  record person { full-name: string, age: u8, tags: list<string> }
+  variant shape { circle(f64), rect(point), empty, not-found }
+  enum color { red, light-green, blue }
+  flags perms { read, write, exec-all }
+  resource blob {
+    constructor(data: list<u8>);
+    size: func() -> u32;
+    append: func(more: list<u8>);
+    merge: static func(a: borrow<blob>, b: own<blob>) -> blob;
+  }
+
+  echo-bool: func(v: bool) -> bool;
+  echo-s8: func(v: s8) -> s8;
+  echo-u8: func(v: u8) -> u8;
+  echo-s16: func(v: s16) -> s16;
+  echo-u16: func(v: u16) -> u16;
+  echo-s32: func(v: s32) -> s32;
+  echo-u32: func(v: u32) -> u32;
+  echo-s64: func(v: s64) -> s64;
+  echo-u64: func(v: u64) -> u64;
+  echo-f32: func(v: f32) -> f32;
+  echo-f64: func(v: f64) -> f64;
+  echo-char: func(v: char) -> char;
+  echo-string: func(v: string) -> string;
+  echo-point: func(v: point) -> point;
+  echo-person: func(v: person) -> person;
+  echo-shape: func(v: shape) -> shape;
+  echo-color: func(v: color) -> color;
+  echo-perms: func(v: perms) -> perms;
+  echo-opt: func(v: option<u32>) -> option<u32>;
+  echo-opt-opt: func(v: option<option<string>>) -> option<option<string>>;
+  echo-bytes: func(v: list<u8>) -> list<u8>;
+  echo-u32s: func(v: list<u32>) -> list<u32>;
+  echo-strings: func(v: list<string>) -> list<string>;
+  echo-points: func(v: list<point>) -> list<point>;
+  echo-tuple: func(v: tuple<u8, string, f64>) -> tuple<u8, string, f64>;
+  echo-res: func(v: result<u32, string>) -> result<u32, string>;
+  echo-opt-res: func(v: option<result<_, string>>) -> option<result<_, string>>;
+  divide: func(a: u32, b: u32) -> result<u32, string>;
+  check: func(ok: bool) -> result;
+  check-err: func(ok: bool) -> result<_, color>;
+  check-ok: func(ok: bool) -> result<string>;
+  fail: func() -> u32;
+  blob-size: func(b: borrow<blob>) -> u32;
+  consume: func(b: blob) -> u32;
+  latest: func() -> blob;
+  echo-map: func(v: map<string, u32>) -> map<string, u32>;
+}
+

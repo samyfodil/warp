@@ -1,0 +1,23 @@
+unread 200
+outer read_tb 57
+inner boom 7 None
+locals [('a', 3), ('b', 4), ('c', 7)]
+back True
+late inner locals [('a', 10), ('b', 20), ('c', 30)]
+late lineno 71 7
+deep [('two_deep', 89), ('boom2', 12), ('boom', 7)]
+stored (0,) 0 17
+stored (1,) 2 17
+stored (2,) 4 17
+stored (3,) 6 17
+[('fmt', 119, 'Ctx()["q"]'), ('__getitem__', 23, 'raise KeyError(k)')]
+[('fmt', 123, 'Ctx().w'), ('__getattr__', 27, 'raise AttributeError(name)')]
+['AttributeError: w\n']
+w Ctx
+exc_info KeyError (2,) 2
+gen [('use_gen', 151), ('gen_callee', 146)]
+reraise [('reraise_chain', 168), ('boom', 7)]
+ctx ((4,), ['context_chain', 'boom'])
+rec [('catch_rec', None), ('recursive', 1), ('recursive', 0)]
+during [('a', 1), ('b', 2), ('c', 3)]
+after [('a', 1), ('b', 2), ('c', 3)]

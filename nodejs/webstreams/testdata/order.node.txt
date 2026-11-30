@@ -1,0 +1,135 @@
+readThenEnqueue:
+  pull
+  pull
+  enqueued a
+  read1 ok {"value":"a","done":false}
+  read2 ok {"value":"b","done":false}
+  read3 ok {"done":true}
+  closed ok 
+  read4 ok {"done":true}
+enqueueThenRead:
+  pull 1
+  pull 2
+  read0 ok {"value":1,"done":false}
+  read1 ok {"value":2,"done":false}
+  read2 ok {"value":3,"done":false}
+  read3 ok {"value":4,"done":false}
+  pull 2
+  read4 ok {"value":5,"done":false}
+  pull 2
+  closed ok 
+  read5 ok {"done":true}
+  read6 ok {"done":true}
+asyncPull:
+  pull 0
+  read0 ok {"value":0,"done":false}
+  pull 1
+  read1 ok {"value":1,"done":false}
+  pull 2
+  read2 ok {"value":2,"done":false}
+  pull 3
+  read3 ok {"value":3,"done":false}
+  read4 ok {"done":true}
+errorAndCancel:
+  cancel2 why
+  read1 err boom
+  read2 err boom
+  closed err boom
+  read3 ok {"done":true}
+  cancel ok 
+writeQueue:
+  start
+  desired 2
+  write a
+  desired -1
+  write slow
+  ready1 ok 
+  ready2 ok 
+  w1 ok 
+  write c
+  w2 ok 
+  close
+  w3 ok 
+  close ok 
+  closed ok 
+closeEnds:
+  sink close
+  sink close ends
+  close ok 
+  closed ok 
+  closed again
+  sink2 close
+  close2 ok 
+  sink3 close
+  ready3 err late
+  close3 ok 
+  closed3 ok 
+pipeBackpressure:
+  pull 0
+  write c0
+  pull 1
+  write c1
+  pull 2
+  write c2
+  pull 3
+  write c3
+  pull 4
+  write c4
+  pull 5
+  sink close
+  pipe ok 
+pipeError:
+  write a
+  errored
+  abort bad
+  pipe err bad
+transform:
+  ts start
+  transform a
+  r0 ok {"value":"a!","done":false}
+  transform b
+  w1 ok 
+  r1 ok {"value":"b!","done":false}
+  r2 ok {"value":"b2","done":false}
+  flush
+  w2 ok 
+  r3 ok {"value":"end","done":false}
+  r4 ok {"done":true}
+  r5 ok {"done":true}
+  close ok 
+transformBackpressure:
+  ready0 ok 
+  ready1 ok 
+  transform 1
+  r0 ok {"value":1,"done":false}
+  transform 2
+  w1 ok 
+  r1 ok {"value":2,"done":false}
+  flush
+  w2 ok 
+  r2 ok {"done":true}
+  close ok 
+pipeThroughChain:
+  pull 0
+  pull 1
+  r0 ok {"value":"x012","done":false}
+  pull 2
+  r1 ok {"value":"x112","done":false}
+  pull 3
+  r2 ok {"value":"x212","done":false}
+  r3 ok {"done":true}
+  r4 ok {"done":true}
+identityTransform:
+  ready ok 
+  r1 ok {"value":"a","done":false}
+  w1 ok 
+  r2 ok {"value":"b","done":false}
+  w2 ok 
+  r3 ok {"done":true}
+  close ok 
+readerLoop:
+  got false 0
+  got false 1
+  got false 2
+  got false 3
+  got true 

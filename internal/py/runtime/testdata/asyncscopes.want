@@ -1,0 +1,56 @@
+'await x' SyntaxError 'await' outside function 1
+'class C:\n    await x\n' SyntaxError 'await' outside function 2
+'def f():\n    await x\n' SyntaxError 'await' outside async function 2
+'def f():\n    lambda: await x\n' SyntaxError 'await' outside async function 2
+'async def f():\n    lambda: await x\n' SyntaxError 'await' outside async function 2
+'def f():\n    return (await x for x in y)\n' ok
+'def f():\n    return (x async for x in y)\n' ok
+'def f():\n    return [await x for x in y]\n' SyntaxError asynchronous comprehension outside of an asynchronous function 2
+'def f():\n    return {await x for x in y}\n' SyntaxError asynchronous comprehension outside of an asynchronous function 2
+'def f():\n    return {k: await v for k, v in y}\n' SyntaxError asynchronous comprehension outside of an asynchronous function 2
+'def f():\n    return [x async for x in y]\n' SyntaxError asynchronous comprehension outside of an asynchronous function 2
+'def f():\n    return [(await x for x in y) for z in w]\n' ok
+'def f():\n    return [[await x for x in y] for z in w]\n' SyntaxError asynchronous comprehension outside of an asynchronous function 2
+'def f():\n    return ([await x for x in y] for z in w)\n' ok
+'def f():\n    return [x for x in await y]\n' SyntaxError 'await' outside async function 2
+'def f():\n    return (x for x in await y)\n' SyntaxError 'await' outside async function 2
+'def f():\n    return (x for x in y if await z)\n' ok
+'async def f():\n    return [await x for x in y]\n' ok
+'async def f():\n    return [x async for x in y]\n' ok
+'def f():\n    async for x in y: pass\n' SyntaxError 'async for' outside async function 2
+'def f():\n    async with y: pass\n' SyntaxError 'async with' outside async function 2
+'async with y: pass\n' SyntaxError 'async with' outside async function 1
+'[await x for x in y]\n' SyntaxError asynchronous comprehension outside of an asynchronous function 1
+'(await x for x in y)\n' ok
+'def f():\n    def g():\n        return (await x for x in y)\n' ok
+'def f():\n    yield (await x for x in y)\n' ok
+'async def f():\n    return (x for x in await y)\n' ok
+'def f():\n    [(yield) for x in y]' SyntaxError 'yield' inside list comprehension 2
+'def f():\n    {(yield) for x in y}' SyntaxError 'yield' inside set comprehension 2
+'def f():\n    {x: (yield) for x in y}' SyntaxError 'yield' inside dict comprehension 2
+'def f():\n    ((yield) for x in y)' SyntaxError 'yield' inside generator expression 2
+'def f():\n    [(yield from z) for x in y]' SyntaxError 'yield' inside list comprehension 2
+'def f():\n    [x for x in (yield)]' ok
+'import os\ndef f():\n    from os import *' SyntaxError import * only allowed at module level 3
+'nonlocal x' SyntaxError nonlocal declaration not allowed at module level 1
+'def f():\n    nonlocal x' SyntaxError no binding for nonlocal 'x' found 2
+'def f(a, a): pass' SyntaxError duplicate argument 'a' in function definition 1
+'return' SyntaxError 'return' outside function 1
+'break' SyntaxError 'break' outside loop 1
+'continue' SyntaxError 'continue' not properly in loop 1
+'async def f():\n    yield from x' SyntaxError 'yield from' inside async function 2
+'class C:\n    yield' SyntaxError 'yield' outside function 2
+'yield' SyntaxError 'yield' outside function 1
+'while 1:\n    def f():\n        break' SyntaxError 'break' outside loop 3
+'async def foo():\n    await abc\n    yield\n    return 123\n' SyntaxError 'return' with value in async generator 4
+'async def foo():\n    if 0:\n        yield\n    return 12\n' SyntaxError 'return' with value in async generator 4
+'async def foo():\n    yield\n    return\n' ok
+'def foo():\n    yield\n    return 1\n' ok
+([2, 4, 6, 8], [0, 1, 2])
+athrow [('DeprecationWarning', 'the (type, exc, tb) signature of athrow() is deprecated, use the single-arg signature instead.')]
+athrow1 []
+throw [('DeprecationWarning', 'the (type, exc, tb) signature of throw() is deprecated, use the single-arg signature instead.')]
+throw1 []
+coro [('DeprecationWarning', 'the (type, exc, tb) signature of throw() is deprecated, use the single-arg signature instead.')]
+asend [('DeprecationWarning', 'the (type, exc, tb) signature of throw() is deprecated, use the single-arg signature instead.')]
+45

@@ -1,0 +1,5 @@
+{
+  "name": "nodeesm",
+  "type": "module",
+  "imports": { "#util": "./lib/util.cjs" }
+}

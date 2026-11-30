@@ -1,0 +1,1243 @@
+// Package mem implements the flat memory substrate for a single VM instance.
+//
+// One []byte backing holds two non-overlapping regions:
+//
+//	[0, nullZone)              reserved  — offset 0 is the null Ref; never allocated
+//	[nullZone, heapBase)       STACK     — LIFO call frames and register windows; no GC
+//	[heapBase, frontier)       HEAP      — bump buffer + best-fit free-list; non-moving mark-sweep
+//	[frontier, cap)            unused
+//
+// Allocation strategy:
+//   - Alloc bumps the ALLOCATION BUFFER [HdrHeapNext, HdrHeapLimit), which the lowered tiers'
+//     inline allocators bump too. The buffer is either the tail [frontier, len(mem)) or a free
+//     block of at least labMin bytes taken off the free-list (an interior buffer).
+//   - When the buffer cannot fit a request, Alloc refills it from such a block; failing that it
+//     reuses a free cell (exact size, else best-fit and split); failing that it bumps the frontier.
+//     Every block it takes is the smallest that fits (best fit), the buffer's included.
+//   - Sweep coalesces consecutive free/dead cells into a single larger block, rebuilds
+//     the free-list from scratch, shrinks the frontier when the trailing region is all free,
+//     and makes the smallest reclaimed block of at least labMin bytes the buffer.
+//
+// Together these two ensure the backing does not grow unboundedly: memory freed by the
+// collector is coalesced and reused for future allocations of any size.
+//
+// The package is deliberately JS-agnostic: Tag is an opaque caller-defined byte; the GC mark and the pin
+// live in side bitmaps (markBits, pinBits). All JS semantics live above.
+package mem
+
+import (
+	"fmt"
+	"math/bits"
+	"sync/atomic"
+	"unsafe"
+)
+
+// Ref is a 32-bit offset into the Memory backing. 0 is the null Ref.
+type Ref = uint32
+
+// CellHeader is the 8-byte prefix of every heap cell.
+//
+//	Tag     — caller-defined type byte; TagFree (0) means the cell is on the free-list
+//	GCFlags — FlagRemembered (bit 2); the mark and pin bits are in side bitmaps, not here
+//	Aux     — 16 caller-defined bits in the alignment padding (zero extra memory)
+//	Size    — total cell size including this header; keeps the heap walkable by size
+type CellHeader struct {
+	Tag     uint8
+	GCFlags uint8
+	// 16 free bits in alignment padding (Size is 4-byte aligned), zero extra memory. Caller-defined
+	// per-cell scratch: the layer above owns the meaning (e.g. the string layer's lazy tri-state
+	// ASCII flag, value.StrAscii*, or the elements-format code, value.ElemFmt*). alloc ALWAYS zeroes
+	// this at every birth site (via a single-store header write), so a free-list-reused cell never
+	// inherits a previous occupant's Aux bits.
+	//
+	// Aux shares the 32-bit word at cell offset 0 with Tag and GCFlags, which is what lets a consumer
+	// validate a cell's TAG and its caller-defined state in ONE load and ONE compare. A caller doing
+	// that must mask GCFlags (byte 1) out: those bits MUTATE at runtime and cannot take part in an
+	// equality test. Aux itself never mutates behind the caller's back.
+	Aux  uint16
+	Size uint32
+}
+
+// TagFree marks a cell as recycled. Cells with Tag == TagFree are on the free-list
+// and their body bytes may be stale. Alloc zeroes the body before handing a cell back.
+const TagFree = uint8(0)
+
+// TagPrefix is the low byte of a cell's prefix word (SetCellPrefix): a walk reaching a block reads
+// it where a free block has its header, and so tells a prefixed cell from a free block.
+const TagPrefix = uint8(0xFF)
+
+// CellPrefixSize is the bytes SetCellPrefix puts in front of each cell.
+const CellPrefixSize = 8
+
+// GC flag bits stored in CellHeader.GCFlags. The mark and the pin live in the side bitmaps markBits
+// and pinBits (see Mark, Pin), so a sweep finds every live cell from the bitmaps alone; FlagPinned
+// repeats the pin for inline code, which reads no bitmap.
+const (
+	FlagPinned     uint8 = 1 << 1 // the cell is pinned (Pin); inline code frees no such cell
+	FlagRemembered uint8 = 1 << 2 // tenured cell already in the remembered set (Barrier dedup); see Tenure
+)
+
+const (
+	cellHeaderSize = 8                 // == unsafe.Sizeof(CellHeader{})
+	smallGranules  = 512               // free-list size classes 1..512 granules (8..4096 B) are direct-indexed; larger use freeLarge
+	largeClasses   = 20 * 8            // freeLarge's classes: eight per power of two from 4 KB to 4 GB (largeClass)
+	nullZone       = HdrStrCursor + 24 // reserved at the start: null Ref = 0, then the machine-visible header (see header.go)
+	pageSize       = 64 << 10          // initial backing and grow granularity: 64 KiB
+)
+
+// largeBlock is one free block in the >4 KB tail (freeLarge), whose classes are stacks: append to push,
+// swap-remove to take.
+type largeBlock struct {
+	size uint32
+	ref  Ref
+}
+
+// largeClass is the freeLarge class of a block of sz > 4 KB bytes: its power of two, then which eighth
+// of it. Every block of a class is smaller than every block of the next, so a best fit is the smallest
+// fitting block of the first class that has one. A Next.js server's heap keeps thousands of 4 to 64 KB
+// free blocks, which one flat slice made every allocation-buffer refill scan.
+func largeClass(sz uint32) int {
+	p := bits.Len32(sz) - 1
+	return (p-12)<<3 | int(sz>>(p-3))&7
+}
+
+// Memory is the single flat backing for one VM. Not safe for concurrent use.
+type Memory struct {
+	// intrReq and intrPtr implement RequestInterrupt: the request flag, and the HdrInterrupt word of the
+	// current backing (republished by grow when the backing moves).
+	// Plain fields under sync/atomic's functions, not atomic types: the sweep oracle copies a Memory.
+	intrReq uint32
+	intrPtr unsafe.Pointer // *uint32
+	// attnReq holds the attention bits (attention.go); its header word is HdrAttention, intrPtr+4 in the
+	// same backing.
+	attnReq uint32
+	// birthMark is the births length at which AttnYoung is raised; negative: never.
+	birthMark int
+	// sweepGen counts Sweep cycles. A layer above that caches a raw cell ref (e.g. the VM's
+	// append-tail memo) tags it with the generation and treats a mismatch as stale — a swept
+	// heap may have freed or reused the cell, so refs must not be trusted across a Sweep.
+	sweepGen uint64
+
+	mem []byte  // current backing; len(mem) grows on demand up to cap
+	cap uintptr // hard ceiling: len(mem) never exceeds cap
+
+	// oomReserve is the bytes under cap no allocation takes while the reserve is closed: the first
+	// allocation that fails opens it, so the run unwinding from ErrOutOfMemory and the embedder's next
+	// call still find room at the frontier. A live set that fills the arena otherwise leaves its free
+	// memory in small blocks, which refuse even a small program's cells. A sweep that leaves the
+	// frontier below it closes it again (closeReserve). 0 for an arena too small to spare it.
+	oomReserve  uintptr
+	reserveOpen bool
+
+	// HEAP region [heapBase, heapNext) — bump + size-classed free-list. The bump pointer itself
+	// is NOT a field: it lives in the backing at HdrHeapNext (see header.go) so lowered code can
+	// bump-allocate cells without exiting to Go; read/write it via heapNext()/setHeapNext().
+	heapBase uintptr
+	// heapNextAtSweep snapshots the bump pointer at the end of each Sweep: lowered-tier inline
+	// bumps don't tick allocsSinceSweep, so AllocsSinceSweep also reports the pointer having moved.
+	heapNextAtSweep uintptr
+	// The ALLOCATION BUFFER (LAB): the bump region [HdrHeapNext, HdrHeapLimit) that Go's alloc and the
+	// lowered tiers' inline bumps share. Two states:
+	//   - TAIL (labEnd == 0): the buffer is [heapNext, len(mem)) and heapNext IS the heap frontier.
+	//   - INTERIOR (labEnd != 0): the buffer is a free block taken off the free-list, [heapNext,
+	//     labEnd), somewhere below the frontier `top`. Its unallocated bytes are not a cell yet, so
+	//     every heap walk (Sweep, Walk, Tenure) first retires it (retireLAB), which writes the
+	//     remainder back as one TagFree cell.
+	// Without the interior state the inline bump allocators stop hitting after the first collection
+	// that leaves a live cell near the frontier: every freed byte is on the free-list, which only Go
+	// can reach, so every inline allocation misses into its service and splits a free block there.
+	labEnd uintptr
+	top    uintptr // the heap frontier while the LAB is interior (else heapNext() is)
+	// Free-list, size-classed by 8-byte granule. Cell sizes are align8'd, so a size maps to a granule
+	// count (size>>3). Sizes up to smallGranules granules (4 KB) are direct-indexed in `free` (no hash on
+	// the hot Alloc path); the larger tail lives in `freeLarge`. Each bucket is a LIFO stack of
+	// recycled Refs. Sweep resets the small buckets with [:0] (retaining capacity), so steady state does
+	// no per-cycle bucket re-allocation.
+	free       [][]Ref                          // free[size>>3] for size>>3 in [1, smallGranules]; free[0] unused
+	freeBits   [smallGranules/64 + 1]uint64     // bit g set ⇒ free[g] may be non-empty (bestFit skips empty classes in O(1))
+	freeLarge  [largeClasses][]largeBlock       // free blocks > smallGranules*8 (e.g. coalesced runs) by largeClass
+	largeBits  [(largeClasses + 63) / 64]uint64 // bit c set ⇒ freeLarge[c] is non-empty
+	freeBytes  uintptr                          // sum of all sizes on the free-list (for Used())
+	freedSince uintptr                          // bytes Free returned since the last BeginCollection (the heap controller's)
+
+	// STACK region [stackBase=nullZone, stackBase+stackMax) — LIFO, no GC. The stack
+	// pointer itself is NOT a field: it lives in the backing at HdrStackSP (see header.go)
+	// so generated native code can push/pop frames without exiting to Go. SwitchStack can make a
+	// heap cell the active region instead; arenaSP then holds the arena region's stack pointer.
+	stackBase uintptr
+	stackMax  uintptr
+	arenaSP   uintptr
+
+	gcHiWater uintptr // precomputed heap-used watermark (cap - cap/4) that triggers a collect; see HeapPressure
+	gcNextAt  uintptr // the ACTUAL trigger level: gcHiWater, raised by Sweep to buy headroom (see Sweep's pacing note)
+	// The heap controller's measurements (heapcontrol.go): when the collection under way began, when
+	// the last one ended and what it left live, and the collector's and the mutator's speeds.
+	gcBegan, gcEnded  int64
+	gcLiveLast        uintptr
+	gcSpeed, mutSpeed speedRing
+	gcStress          bool
+	sweepPoison       bool    // test knob: a sweep fills what it frees with a pattern (SetSweepPoison)
+	markHi            uintptr // the frontier when the current Sweep began: the bound of the marks it clears
+	noShrink          bool    // Sweep must not reclaim the bump region (a parked lowered activation owns cells above it)    // test knob: when set, HeapPressure always reports true (collect at every safe point)
+	allocsSinceSweep  uint64  // heap cells allocated since the last Sweep; 0 ⇒ a collect has nothing new to trace
+	allocBlack        bool    // every cell born is marked (SetAllocBlack)
+	birthLog          bool    // the inline allocators log their births at HdrBirthLog (SetBirthLog)
+	freeArena         uintptr // the arena offset of the free lists' heads (FreeArenaMin), 0 = none
+	birthTag          [256]bool
+	births            []Ref // the cells of a tracked tag born since ResetBirths (SetBirthTags)
+
+	// roomBlack is a Room opened while allocation is black (CloseRoom): the inline allocators bump
+	// from roomStart, the free lists' heads kept in roomHeads.
+	roomBlack bool
+	roomStart uintptr
+	roomHeads [FreeArenaMax - FreeArenaMin + 1]uint32
+
+	// TENURED prefix [heapBase, tenureBase): cells sealed as immortal by Tenure — never swept (Sweep's
+	// walk starts at tenureBase) and never traced (the runtime's marker skips them; see IsTenured).
+	// tenureBase == heapBase until Tenure runs. remembered holds every tenured cell mutated since
+	// (recorded by Barrier, deduped via FlagRemembered): the runtime re-traces exactly those each
+	// mark, so a young cell stored into a tenured one stays reachable.
+	tenureBase uintptr
+	remembered []Ref
+
+	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
+	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).
+	prefix uintptr
+
+	// markBits is the GC mark bitmap: one bit per 8-byte heap granule from heapBase, sized to cover the
+	// current backing. The collector marks off-cell (a bit set here, no write to the cell header), so
+	// marking doesn't dirty object cache lines, and a cycle's marks clear with one memset (end of Sweep)
+	// instead of a write to every survivor's header.
+	markBits []uint64
+	// pinBits is markBits' twin for pins (see Pin): one bit per granule, set at a pinned cell's start and
+	// cleared by Unpin or Free. Sweep ORs it into the live set. Unlike markBits it persists across sweeps.
+	pinBits []uint64
+	// markSum and pinSum summarize the two bitmaps one bit per WORD: bit w set ⇒ markBits[w] (pinBits[w])
+	// may be non-zero. Sweep's scan and the end-of-cycle reset skip every word whose summary bit is
+	// clear. markSum is reset with the marks; pinSum only ever gains bits.
+	markSum, pinSum []uint64
+
+	// reserve is the full-cap address-space reservation `mem` is a prefix of (nil where the platform
+	// could not make one — then mem is an ordinary Go slice and grow copies). See reserve().
+	reserve []byte
+}
+
+// markWords is the number of uint64 words the bitmap needs to cover heap granules in [heapBase, backingLen).
+func (m *Memory) markWords(backingLen uintptr) int {
+	if backingLen <= m.heapBase {
+		return 0
+	}
+	granules := (backingLen - m.heapBase + 7) / 8
+	return int((granules + 63) / 64)
+}
+
+// markBit returns the bitmap word index and bit mask for the heap cell at off (off >= heapBase).
+func (m *Memory) markBit(off uintptr) (word int, mask uint64) {
+	g := (off - m.heapBase) >> 3
+	return int(g >> 6), 1 << (g & 63)
+}
+
+// CheckSizes reports why New would refuse capBytes and maxStack, or nil.
+func CheckSizes(capBytes, maxStack int) error {
+	switch {
+	case capBytes <= 0:
+		return fmt.Errorf("memory cap %d must be positive", capBytes)
+	case maxStack < 0:
+		return fmt.Errorf("stack size %d must be non-negative", maxStack)
+	case uintptr(nullZone)+uintptr(maxStack) > uintptr(capBytes):
+		return fmt.Errorf("a %d-byte memory cap cannot hold a %d-byte stack", capBytes, maxStack)
+	}
+	return nil
+}
+
+// New creates a Memory with the given hard cap and stack sub-limit.
+// The backing starts at one page (or enough to cover the full stack region) and grows
+// lazily up to capBytes.
+//
+// Panics on sizes CheckSizes refuses; a caller taking sizes from outside checks first.
+func New(capBytes, maxStack int) *Memory {
+	if err := CheckSizes(capBytes, maxStack); err != nil {
+		panic("mem.New: " + err.Error())
+	}
+
+	heapBase := uintptr(nullZone) + uintptr(maxStack)
+
+	// Initial backing must cover the entire stack region plus at least one heap page.
+	initial := min(heapBase+uintptr(pageSize), uintptr(capBytes))
+
+	// The backing is a prefix of a full-cap reservation when the platform can make one, so grow()
+	// is a reslice of memory that never moves. See reserve().
+	res := reserve(uintptr(capBytes))
+	var backing []byte
+	if res != nil {
+		backing = res[:initial:initial]
+	} else {
+		backing = make([]byte, initial)
+	}
+
+	m := &Memory{
+		mem:             backing,
+		reserve:         res,
+		cap:             uintptr(capBytes),
+		heapBase:        heapBase,
+		heapNextAtSweep: heapBase,
+		free:            make([][]Ref, smallGranules+1),
+		gcHiWater:       uintptr(capBytes) - uintptr(capBytes)/4,
+		birthMark:       -1,
+		gcNextAt:        min(uintptr(capBytes)-uintptr(capBytes)/4, youngBudget),
+		stackBase:       uintptr(nullZone),
+		stackMax:        uintptr(maxStack),
+		tenureBase:      heapBase, // nothing tenured until Tenure seals the prefix
+	}
+	if r := min(oomReserveMax, uintptr(capBytes)/32) &^ 7; initial+r <= uintptr(capBytes) {
+		m.oomReserve = r
+	}
+	m.markBits = make([]uint64, m.markWords(initial))
+	m.pinBits = make([]uint64, len(m.markBits))
+	m.markSum = make([]uint64, (len(m.markBits)+63)>>6)
+	m.pinSum = make([]uint64, len(m.markSum))
+	m.setSP(m.stackBase)
+	*m.hdrU64(HdrStackLimit) = uint64(stackLimit(m.stackBase, m.stackMax))
+	m.setHeapNext(heapBase)
+	m.publishLimit(initial)
+	releaseWith(m, res)
+	m.publishInterruptWord()
+	return m
+}
+
+// Alloc allocates a heap cell with the given tag and bodyBytes of body.
+//
+// It first searches the free-list for the smallest available block >= requested size
+// (best-fit). If a fitting block is found and large enough to split, the remainder is
+// returned to the free-list. Only when no free block fits does Alloc bump heapNext.
+//
+// Returns ErrOutOfMemory if the hard cap would be exceeded; Memory is unchanged on
+// error. The body of every returned cell is zeroed.
+//
+// Raw Go pointers or slices into the backing (from Cell, Body, Bytes, Window) are
+// invalidated by an Alloc that triggers a grow. Ref values are always stable.
+func (m *Memory) Alloc(tag uint8, bodyBytes uint32) (Ref, error) {
+	return m.alloc(tag, bodyBytes, true)
+}
+
+// AllocStorage is Alloc of a cell that is no object of its own but storage a cell owns (a list's
+// items): Births does not list it, whatever its tag.
+func (m *Memory) AllocStorage(tag uint8, bodyBytes uint32) (Ref, error) {
+	ref, err := m.alloc(tag, bodyBytes, true)
+	if n := len(m.births); err == nil && n > 0 && m.births[n-1] == ref {
+		m.births = m.births[:n-1]
+	}
+	return ref, err
+}
+
+// AllocRaw is Alloc WITHOUT the body zeroing — for a caller that immediately overwrites every byte
+// it will ever read (string/byte content it is about to memcopy into). The body holds stale heap
+// data until written: the cell's tag must be one the collector treats as ref-free (it never traces
+// the body), and no reader may rely on zeroed spare. Everything else — freelist reuse, splitting,
+// bump growth, OOM behavior — is identical to Alloc.
+func (m *Memory) AllocRaw(tag uint8, bodyBytes uint32) (Ref, error) {
+	return m.alloc(tag, bodyBytes, false)
+}
+
+// AllocCells allocates len(totals) cells as ONE block, adjacent and in order: cell k has tag tags[k]
+// and occupies totals[k] bytes, header included (CellTotal of its body), starting at the returned ref
+// plus totals[0]+...+totals[k-1]. A builtin that births several cells at once (a match result: the
+// array object, its elements and its substrings) then pays the allocator's path once instead of once
+// per cell. Bodies are NOT zeroed (AllocRaw's contract): the caller writes every byte a reader or the
+// collector will read before the next allocation. From then on each cell is an ordinary cell -- marked,
+// swept, freed and reused on its own -- exactly as if it had been allocated alone: the collector walks
+// cells by their headers and never sees the block. Returns ErrOutOfMemory with Memory unchanged. In a
+// memory with a cell prefix each cell has its own, so cell k starts CellPrefix() further per cell.
+func (m *Memory) AllocCells(tags []uint8, totals []uint32) (Ref, error) {
+	var sum uintptr
+	for _, t := range totals {
+		if t < cellHeaderSize || t%8 != 0 {
+			panic("mem.AllocCells: a cell total must be a multiple of 8 holding its header")
+		}
+		sum += uintptr(t)
+	}
+	sum += m.prefix * uintptr(len(totals)-1) // the first cell's prefix is alloc's
+	if len(totals) == 0 || len(tags) != len(totals) || sum > 1<<31 {
+		panic("mem.AllocCells: bad cell list")
+	}
+	ref, err := m.alloc(tags[0], uint32(sum)-cellHeaderSize, false)
+	if err != nil {
+		return 0, err
+	}
+	// alloc hands back exactly sum bytes: every path rounds to 8, and a free block's remainder below a
+	// header (the only one it absorbs) is a multiple of 8 below 8, i.e. none.
+	off := uintptr(ref)
+	for k, t := range totals {
+		if k > 0 && m.prefix != 0 {
+			*m.hdrU64(off - m.prefix) = uint64(TagPrefix)
+		}
+		*m.cellAt(off) = CellHeader{Tag: tags[k], Size: t} // one header store; GCFlags and Aux zero
+		if k > 0 && m.allocBlack {
+			m.Mark(Ref(off))
+		}
+		if k > 0 && m.birthTag[tags[k]] {
+			m.births = append(m.births, Ref(off))
+			if len(m.births) == m.birthMark {
+				m.SetAttention(AttnYoung)
+			}
+		}
+		off += uintptr(t) + m.prefix
+	}
+	m.allocsSinceSweep += uint64(len(totals) - 1)
+	return ref, nil
+}
+
+// CellTotal is the bytes a cell with bodyBytes of body occupies (header included, rounded to 8): what
+// Alloc takes for it, and what AllocCells wants per cell.
+func CellTotal(bodyBytes uint32) uint32 {
+	return uint32(align8(uintptr(cellHeaderSize) + uintptr(bodyBytes)))
+}
+
+func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
+	m.syncFree()
+	total := align8(uintptr(cellHeaderSize)+uintptr(bodyBytes)) + m.prefix
+	m.allocsSinceSweep++ // counted even on the OOM path below — harmless (it only un-skips a collect)
+
+	// A paced inline ceiling this allocation does not fit under, with the trigger already reached,
+	// means the collection the inline allocators' miss was meant to cause has not run (deferred under an
+	// unmapped lowered activation, or inside a host call). Lift the pacing so it does not turn every
+	// later inline allocation into an exit; the collection, when it runs, paces the buffer again. Below
+	// the trigger the ceiling stays: the miss lands up to one cell short of it, and lifting there let a
+	// native loop run to the buffer's end with no collection due at the service's exit.
+	if lim := m.inlineLimit(); lim < m.heapNext()+total && lim < m.bufferEnd() && m.HeapPressure() {
+		m.setHeapLimit(m.bufferEnd())
+	}
+	// With cell prefixes a cell of exactly this size, the one Free gave back last, comes first, before
+	// the allocation buffer: it is warm in the cache. The inline allocators take the same order.
+	tot32 := uint32(total)
+	if m.prefix != 0 {
+		if ref, ok := m.freePopExact(tot32); ok {
+			m.freeBytes -= uintptr(tot32)
+			return m.birth(uintptr(ref), tag, tot32, zero), nil
+		}
+	}
+	// An interior allocation buffer bumps first: it is freed memory, and the inline allocators share it.
+	if m.labEnd != 0 {
+		if next := m.heapNext(); next+total <= m.labEnd {
+			m.setHeapNext(next + total)
+			return m.birth(next, tag, uint32(total), zero), nil
+		}
+	}
+	if m.freeBytes == 0 {
+		return m.bumpTail(tag, total, zero)
+	}
+	// The buffer is exhausted (or is the tail): refill it from a free block of at least labMin bytes
+	// BEFORE reusing a single cell, so the inline allocators, which only bump, hit again. A heap
+	// fragmented into small free cells still reuses them one by one below.
+	if sz, ref, ok := m.takeLABBlock(tot32); ok {
+		m.installLAB(ref, sz)
+		next := m.heapNext()
+		m.setHeapNext(next + total)
+		return m.birth(next, tag, uint32(total), zero), nil
+	}
+
+	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
+	if ref, ok := m.freePopExact(tot32); ok {
+		m.freeBytes -= uintptr(tot32)
+		return m.birth(uintptr(ref), tag, tot32, zero), nil
+	}
+
+	// Best-fit (small classes) / first-fit (large tail): take a free block >= total and split it.
+	if bestSz, ref, ok := m.bestFitTake(uint32(total)); ok {
+		m.freeBytes -= uintptr(bestSz)
+
+		allocSz := uint32(total)
+		remSz := bestSz - allocSz
+		if remSz >= cellHeaderSize {
+			// Split: return the remainder to the free-list.
+			remRef := Ref(uintptr(ref) + total)
+			remH := m.cellAt(uintptr(remRef))
+			*remH = CellHeader{Tag: TagFree, Size: remSz} // one header store; GCFlags/Aux zeroed
+			m.freePush(remSz, remRef)
+			m.freeBytes += uintptr(remSz)
+		} else {
+			// Remainder too small to split; absorb into this cell.
+			allocSz = bestSz
+		}
+
+		return m.birth(uintptr(ref), tag, allocSz, zero), nil
+	}
+
+	// No fitting free block: bump the frontier.
+	return m.bumpTail(tag, total, zero)
+}
+
+// bumpTail allocates at the heap frontier, growing the backing when it must. An interior allocation
+// buffer is retired first, so the tail becomes the buffer again and heapNext is the frontier.
+func (m *Memory) bumpTail(tag uint8, total uintptr, zero bool) (Ref, error) {
+	if m.labEnd != 0 {
+		if m.top+total > m.limit() {
+			m.reserveOpen = true
+			return 0, ErrOutOfMemory // checked before retiring: Memory is unchanged on error but the reserve
+		}
+		m.retireLAB()
+	}
+	next := m.heapNext()
+	if next+total > m.limit() {
+		m.reserveOpen = true
+		return 0, ErrOutOfMemory
+	}
+	if next+total > uintptr(len(m.mem)) {
+		m.grow(next + total)
+	}
+	m.setHeapNext(next + total)
+	return m.birth(next, tag, uint32(total), zero), nil
+}
+
+// birth writes a fresh cell into the total bytes at off: the prefix word when the memory has one, then
+// the header — tag, size, GCFlags and Aux zero: exactly what the inline allocators' one header-word
+// store writes — and zeroes its body when asked. The bytes may be stale (a bump region Sweep shrank
+// back over, or a free block), so the zeroing is load-bearing.
+func (m *Memory) birth(off uintptr, tag uint8, total uint32, zero bool) Ref {
+	if m.prefix != 0 {
+		*m.hdrU64(off) = uint64(TagPrefix)
+		off += m.prefix
+		total -= uint32(m.prefix)
+	}
+	*m.cellAt(off) = CellHeader{Tag: tag, Size: total} // one header store; zeroes GCFlags AND Aux (stale-reuse safe)
+	if zero {
+		clear(m.mem[int(off)+cellHeaderSize : int(off)+int(total)])
+	}
+	if m.allocBlack {
+		m.Mark(Ref(off))
+	}
+	if m.birthTag[tag] {
+		m.flushBirthLog()
+		m.births = append(m.births, Ref(off))
+		if len(m.births) == m.birthMark {
+			m.SetAttention(AttnYoung)
+		}
+	}
+	if m.prefix != 0 && atomic.LoadUint32(&m.attnReq)&AttnGC == 0 && m.liveHeap() >= m.gcNextAt {
+		m.SetAttention(AttnGC)
+	}
+	return Ref(off)
+}
+
+// labMin is the smallest free block worth making the allocation buffer. Each refill costs the inline
+// allocators one service exit, so a block must hold many small cells to pay for it; smaller free
+// cells are still reused, one allocation at a time, by alloc's exact-fit and best-fit paths.
+const labMin = 1024
+
+// labRefill gates making a free block the allocation buffer (alloc's refill and Sweep's install).
+// Off, the buffer is only ever the tail.
+var labRefill = true
+
+// SetLABRefillForTest is the ablation knob for interior allocation buffers.
+func SetLABRefillForTest(v bool) (restore func()) {
+	old := labRefill
+	labRefill = v
+	return func() { labRefill = old }
+}
+
+// takeLABBlock removes the smallest free block of at least max(total, labMin) bytes from the free-list
+// for the allocation buffer (best fit, as every block alloc takes). The small cells the buffer serves
+// then use up the small blocks first and leave the large ones to the cells that need them. Taking the
+// first block that fit chopped the large blocks into small cells within each collection cycle, so the
+// cells bigger than what was left went to the frontier and the frontier crept: ~2 MB per 1,000
+// requests in a Next.js server whose live set was flat at 35 MB, with 40 MB free in thousands of
+// blocks of 4 to 64 KB.
+func (m *Memory) takeLABBlock(total uint32) (size uint32, ref Ref, ok bool) {
+	if !labRefill {
+		return 0, 0, false
+	}
+	return m.bestFitTake(max(total, labMin))
+}
+
+// installLAB makes the free block [ref, ref+size), already off the free-list, the allocation buffer:
+// the old interior buffer's remainder goes back on the free-list, or — from the tail state — the
+// frontier is remembered in top.
+func (m *Memory) installLAB(ref Ref, size uint32) {
+	if m.labEnd != 0 {
+		m.sealLAB()
+	} else {
+		m.top = m.heapNext()
+	}
+	m.freeBytes -= uintptr(size)
+	m.labEnd = uintptr(ref) + uintptr(size)
+	m.setHeapNext(uintptr(ref))
+	m.publishLimit(m.labEnd)
+}
+
+// sealLAB writes an interior buffer's unallocated remainder [heapNext, labEnd) as one TagFree cell on
+// the free-list, so the heap is walkable again.
+func (m *Memory) sealLAB() {
+	next := m.heapNext()
+	if rem := m.labEnd - next; rem > 0 {
+		*m.cellAt(next) = CellHeader{Tag: TagFree, Size: uint32(rem)}
+		m.freePush(uint32(rem), Ref(next))
+		m.freeBytes += rem
+	}
+}
+
+// retireLAB returns an interior allocation buffer to the free-list and makes the tail the buffer
+// again (heapNext = the frontier, HdrHeapLimit = len(mem)). Every heap walk calls it first. A no-op
+// in the tail state.
+func (m *Memory) retireLAB() {
+	if m.labEnd == 0 {
+		return
+	}
+	m.sealLAB()
+	m.setHeapNext(m.top)
+	m.labEnd, m.top = 0, 0
+	m.publishLimit(uintptr(len(m.mem)))
+}
+
+// frontier is the end of the walkable heap: top while the buffer is interior, heapNext otherwise.
+func (m *Memory) frontier() uintptr {
+	if m.labEnd != 0 {
+		return m.top
+	}
+	return m.heapNext()
+}
+
+// room is what a cell bigger than the small classes can still be allocated from: the large free
+// blocks, the allocation buffer's remainder and the frontier's distance to the cap.
+func (m *Memory) room() uintptr {
+	r := m.limit() - min(m.frontier(), m.limit())
+	if m.labEnd != 0 {
+		r += m.labEnd - m.heapNext()
+	}
+	for _, lst := range m.freeLarge {
+		for _, b := range lst {
+			r += uintptr(b.size)
+		}
+	}
+	return r
+}
+
+// liveHeap is the heap bytes neither on the free-list nor in the allocation buffer's unallocated part.
+func (m *Memory) liveHeap() uintptr {
+	m.syncFree()
+	if m.labEnd != 0 {
+		return m.top - m.heapBase - m.freeBytes - (m.labEnd - m.heapNext())
+	}
+	return m.heapNext() - m.heapBase - m.freeBytes
+}
+
+// bestFitTake finds a free block >= minSize, REMOVES it from the free-list, and returns its size and
+// Ref (ok=false if none fits). Find-and-remove is one step so the caller can't take a different block
+// than it inspected. Small classes are best-fit (the smallest fitting size class, via the freeBits
+// bitset — O(words), so an empty/sparse free-list is cheap, critical on the cold-bump path); the >4 KB
+// tail is best-fit over a flat slice, so its larger blocks stay whole for larger cells.
+func (m *Memory) bestFitTake(minSize uint32) (size uint32, ref Ref, ok bool) {
+	for g0 := int(minSize >> 3); g0 <= smallGranules; {
+		w := g0 >> 6
+		word := m.freeBits[w] &^ (uint64(1)<<(uint(g0)&63) - 1) // mask off classes below g0 in this word
+		if word == 0 {
+			g0 = (w + 1) << 6 // no candidate in this word; jump to the next
+			continue
+		}
+		g := w<<6 + bits.TrailingZeros64(word)
+		if g > smallGranules {
+			break
+		}
+		if ref, ok := m.popSmall(g); ok {
+			return uint32(g) << 3, ref, true
+		}
+		m.freeBits[w] &^= uint64(1) << (uint(g) & 63) // stale bit (bucket drained): clear and keep scanning
+		g0 = g + 1
+	}
+	c0 := 0
+	if minSize > smallGranules<<3 {
+		c0 = largeClass(minSize)
+	}
+	for c0 < largeClasses {
+		w := c0 >> 6
+		word := m.largeBits[w] &^ (uint64(1)<<(uint(c0)&63) - 1)
+		if word == 0 {
+			c0 = (w + 1) << 6
+			continue
+		}
+		c := w<<6 + bits.TrailingZeros64(word)
+		best := -1
+		for i, b := range m.freeLarge[c] { // only minSize's own class can hold blocks too small
+			if b.size >= minSize && (best < 0 || b.size < m.freeLarge[c][best].size) {
+				best = i
+			}
+		}
+		if best >= 0 {
+			blk := m.takeLarge(c, best)
+			return blk.size, blk.ref, true
+		}
+		c0 = c + 1
+	}
+	return 0, 0, false
+}
+
+// takeLarge removes block i of freeLarge class c.
+func (m *Memory) takeLarge(c, i int) largeBlock {
+	lst := m.freeLarge[c]
+	blk, last := lst[i], len(lst)-1
+	lst[i] = lst[last]
+	m.freeLarge[c] = lst[:last]
+	if last == 0 {
+		m.largeBits[c>>6] &^= uint64(1) << (uint(c) & 63)
+	}
+	return blk
+}
+
+// freePush returns a free cell of size sz (8-aligned) to its size-class bucket.
+func (m *Memory) freePush(sz uint32, ref Ref) {
+	if g := sz >> 3; g <= smallGranules {
+		if h := m.arenaHead(int(g)); h != 0 {
+			*m.u32At(uintptr(ref) + FreeLinkOff) = *m.u32At(h)
+			*m.u32At(h) = uint32(ref)
+		} else {
+			m.free[g] = append(m.free[g], ref)
+		}
+		m.freeBits[g>>6] |= uint64(1) << (uint(g) & 63)
+	} else {
+		c := largeClass(sz)
+		m.freeLarge[c] = append(m.freeLarge[c], largeBlock{sz, ref})
+		m.largeBits[c>>6] |= uint64(1) << (uint(c) & 63)
+	}
+}
+
+// freePopExact pops a recycled cell of exactly sz bytes, or (0, false) if none. Small sizes are an
+// array index; a large one scans its class.
+func (m *Memory) freePopExact(sz uint32) (Ref, bool) {
+	if g := sz >> 3; g <= smallGranules {
+		return m.popSmall(int(g))
+	}
+	c := largeClass(sz)
+	for i, b := range m.freeLarge[c] {
+		if b.size == sz {
+			return m.takeLarge(c, i).ref, true
+		}
+	}
+	return 0, false
+}
+
+// popSmall pops a block of small class g (granules), or (0, false) if none.
+func (m *Memory) popSmall(g int) (Ref, bool) {
+	if h := m.arenaHead(g); h != 0 {
+		ref := *m.u32At(h)
+		if ref == 0 {
+			return 0, false
+		}
+		*m.u32At(h) = *m.u32At(uintptr(ref) + FreeLinkOff)
+		return Ref(ref), true
+	}
+	lst := m.free[g]
+	if n := len(lst); n > 0 {
+		m.free[g] = lst[:n-1]
+		return lst[n-1], true
+	}
+	return 0, false
+}
+
+// arenaHead is the arena offset of class g's free list's head when the arena keeps that list, else 0.
+func (m *Memory) arenaHead(g int) uintptr {
+	if m.freeArena == 0 || g < FreeArenaMin || g > FreeArenaMax {
+		return 0
+	}
+	return m.freeArena + 4*uintptr(g-FreeArenaMin)
+}
+
+// u32At is the u32 at arena offset off.
+func (m *Memory) u32At(off uintptr) *uint32 { return (*uint32)(unsafe.Pointer(&m.mem[off])) }
+
+// syncFree brings freeBytes up to the arena's free lists: the bytes inline code put on them, which
+// count as Free's do, and those the inline allocators took off them.
+func (m *Memory) syncFree() {
+	if m.freeArena == 0 {
+		return
+	}
+	if p := m.birthLogWord(BirthLogFreePushed); *p != 0 {
+		m.freeBytes += uintptr(*p)
+		m.freedSince += uintptr(*p)
+		*p = 0
+		for w := 0; w < freeDirtyBytes; w += 8 {
+			d := m.birthLogWord(BirthLogFreeDirty + uintptr(w))
+			if *d == 0 {
+				continue
+			}
+			for g := w; g < w+8; g++ {
+				if *d>>(8*(g-w))&0xff != 0 && *m.u32At(m.arenaHead(g)) != 0 {
+					m.freeBits[g>>6] |= uint64(1) << (uint(g) & 63)
+				}
+			}
+			*d = 0
+		}
+	}
+	if p := m.birthLogWord(BirthLogFreePopped); *p != 0 {
+		m.freeBytes -= uintptr(*p)
+		*p = 0
+	}
+}
+
+// birthLogWord is the u64 at offset off of the births log's body.
+func (m *Memory) birthLogWord(off uintptr) *uint64 {
+	return (*uint64)(unsafe.Pointer(&m.mem[m.freeArena-BirthLogFreeHeads+off]))
+}
+
+// SetInlineFree lets inline code free cells, or stops it: while on, it may free a young cell (one
+// at or past the tenure base) whose block is of an arena free list's class and that is not pinned,
+// as Free does, putting it on that list. Without a births log it does nothing.
+func (m *Memory) SetInlineFree(on bool) {
+	if m.freeArena == 0 {
+		return
+	}
+	floor := ^uint64(0)
+	if on {
+		floor = uint64(m.tenureBase)
+	}
+	*m.birthLogWord(BirthLogFreeFloor) = floor
+}
+
+// TakeInlineFreed is the cells inline code freed since the last call.
+func (m *Memory) TakeInlineFreed() int {
+	if m.freeArena == 0 {
+		return 0
+	}
+	p := m.birthLogWord(BirthLogFreed)
+	n := int(*p)
+	*p = 0
+	return n
+}
+
+// clearArenaFree empties the arena's free lists, the free-list being reset.
+func (m *Memory) clearArenaFree() {
+	if m.freeArena == 0 {
+		return
+	}
+	m.syncFree()
+	clear(m.mem[m.freeArena : m.freeArena+4*(FreeArenaMax-FreeArenaMin+1)])
+}
+
+// Free returns the cell at ref to the size-classed free-list. A subsequent Alloc of
+// the same total size may reuse it (body zeroed on reuse). A pin on it is dropped: a pin bit may only
+// ever mark a live cell's start, since Sweep reads a header there.
+func (m *Memory) Free(ref Ref) {
+	if c := m.StrCursor(); uint32(c[0]) == uint32(ref) {
+		*c = [3]uint64{}
+	}
+	h := m.cellAt(uintptr(ref))
+	sz := h.Size
+	h.Tag = TagFree
+	h.GCFlags = 0
+	m.Unpin(ref)
+	if m.prefix != 0 {
+		// The free block starts at the prefix; the cell's own header keeps TagFree for a stale mark.
+		ref -= Ref(m.prefix)
+		sz += uint32(m.prefix)
+		*m.cellAt(uintptr(ref)) = CellHeader{Tag: TagFree, Size: sz}
+	}
+	m.freePush(sz, ref)
+	m.freeBytes += uintptr(sz)
+	m.freedSince += uintptr(sz)
+	if atomic.LoadUint32(&m.attnReq)&AttnGC != 0 {
+		m.syncGCAttention() // freeing can take the heap back under its trigger
+	}
+}
+
+// Cell returns a pointer to the CellHeader of the cell at ref.
+// The pointer is only valid until the next Alloc that triggers a backing grow.
+func (m *Memory) Cell(ref Ref) *CellHeader { return m.cellAt(uintptr(ref)) }
+
+// Body returns the body bytes (after the header) of the cell at ref.
+// The slice is only valid until the next Alloc that triggers a backing grow.
+func (m *Memory) Body(ref Ref) []byte {
+	h := m.cellAt(uintptr(ref))
+	start := int(ref) + cellHeaderSize
+	end := int(ref) + int(h.Size)
+	return m.mem[start:end]
+}
+
+// Walk visits every heap cell in bump order, including TagFree holes.
+// visit returns false to stop early.
+//
+// Alloc must not be called during a Walk (a grow would invalidate cell pointers).
+// Free may be called during a Walk; it does not change cell Size or walk order.
+func (m *Memory) Walk(visit func(ref Ref, h *CellHeader) bool) {
+	m.retireLAB() // an interior buffer's unallocated bytes are not a cell until sealed
+	for off := m.heapBase; off < m.heapNext(); {
+		ref, h, next := m.blockAt(off)
+		if !visit(ref, h) {
+			return
+		}
+		off = next
+	}
+}
+
+// CountPrefixed walks the heap as Walk does, without a call per cell: it counts each cell whose prefix
+// word w has no bit of none and is at least least or has a bit of some, and of those it appends each
+// unmarked one to pinned when it is pinned and to u otherwise. The cells must have a prefix word
+// (SetCellPrefix).
+func (m *Memory) CountPrefixed(none, some, least uint64, u, pinned []Ref) ([]Ref, []Ref, int) {
+	m.retireLAB()
+	total := 0
+	for off, end := m.heapBase, m.heapNext(); off < end; {
+		ref, h, next := m.blockAt(off)
+		off = next
+		if h.Tag == TagFree {
+			continue
+		}
+		if w := *m.CellPrefixWord(ref); w&none != 0 || w < least && w&some == 0 {
+			continue
+		}
+		total++
+		if !m.IsMarked(ref) {
+			if m.IsPinned(ref) {
+				pinned = append(pinned, ref)
+			} else {
+				u = append(u, ref)
+			}
+		}
+	}
+	return u, pinned, total
+}
+
+// blockAt reads the block at heap offset off: the cell's ref and header (a free block's own), and
+// the offset of the next block.
+func (m *Memory) blockAt(off uintptr) (Ref, *CellHeader, uintptr) {
+	h := m.cellAt(off)
+	if m.prefix != 0 && h.Tag == TagPrefix {
+		off += m.prefix
+		h = m.cellAt(off)
+	}
+	return Ref(off), h, off + uintptr(h.Size)
+}
+
+// SetCellPrefix gives every cell allocated from now on a word in front of its header, at ref -
+// CellPrefixSize: its low byte is TagPrefix, the rest is the owner's (CellPrefixWord). It must run
+// before the first allocation. The inline allocators get no room: they write no prefix, so every
+// inline bump misses into Alloc.
+func (m *Memory) SetCellPrefix() {
+	if m.heapNext() != m.heapBase {
+		panic("mem: SetCellPrefix after the first allocation")
+	}
+	m.prefix = CellPrefixSize
+	m.setHeapLimit(0)
+}
+
+// CellPrefix is the bytes in front of each cell: 0, or CellPrefixSize after SetCellPrefix.
+func (m *Memory) CellPrefix() uintptr { return m.prefix }
+
+// CellPrefixWord is the prefix word of the cell at ref, in a memory with SetCellPrefix. The pointer is
+// only valid until the next Alloc that triggers a backing grow.
+func (m *Memory) CellPrefixWord(ref Ref) *uint64 { return m.hdrU64(uintptr(ref) - m.prefix) }
+
+// Used returns live heap bytes (bumped minus freed) plus current stack bytes.
+func (m *Memory) Used() uintptr {
+	sp := m.sp()
+	if m.stackBase != nullZone {
+		sp = m.arenaSP // the active stack is a heap cell, counted as heap
+	}
+	return m.liveHeap() + (sp - nullZone)
+}
+
+// HeapSize is the extent of the heap region (up to its frontier) plus the stack: what the arena has
+// laid out, live or free, V8's total heap size.
+func (m *Memory) HeapSize() uintptr {
+	sp := m.sp()
+	if m.stackBase != nullZone {
+		sp = m.arenaSP
+	}
+	return m.frontier() - m.heapBase + (sp - nullZone)
+}
+
+// Space is one region of the arena, as V8 reports a heap space: what it has laid out, what of that
+// is live, and what it can still take.
+type Space struct {
+	Name                  string
+	Size, Used, Available uintptr
+}
+
+// Spaces are the arena's regions: the sealed immortal prefix Tenure made, the collected heap above
+// it, and the stack.
+func (m *Memory) Spaces() []Space {
+	var tenured uintptr // all of it in use: the free bytes Tenure sealed in are never handed out again
+	if m.Tenured() {
+		tenured = m.tenureBase - m.heapBase
+	}
+	heapSize := m.frontier() - m.heapBase - tenured
+	heapUsed := m.liveHeap() - tenured
+	sp := m.sp()
+	if m.stackBase != nullZone {
+		sp = m.arenaSP
+	}
+	stack := sp - nullZone
+	return []Space{
+		{Name: "tenured_space", Size: tenured, Used: tenured},
+		{Name: "heap_space", Size: heapSize, Used: heapUsed, Available: heapSize - heapUsed},
+		{Name: "stack_space", Size: stack, Used: stack, Available: m.stackMax - (m.sp() - m.stackBase)},
+	}
+}
+
+// Cap returns the hard memory cap in bytes.
+func (m *Memory) Cap() uintptr { return m.cap }
+
+// HeapPressure reports whether the runtime should collect garbage at its next safe point: usage has
+// reached 3/4 of the cap (or stress mode forces it). The VM polls this between bytecode instructions —
+// collection must not run mid-instruction, where a freshly-allocated cell may live only in a Go local.
+// It is checked at every op, so it is one heap-used compare against a precomputed watermark.
+func (m *Memory) HeapPressure() bool {
+	return m.gcStress || m.liveHeap() >= m.gcNextAt
+}
+
+// SetGCStress makes HeapPressure always report true, so the VM collects at every safe point. A test-only
+// knob for shaking out missed GC roots (an over-eager sweep of a still-live cell surfaces immediately).
+func (m *Memory) SetGCStress(on bool) {
+	m.gcStress = on
+	m.syncGCAttention()
+}
+
+// SetSweepPoison makes every sweep fill the memory it frees with a pattern, so a reference the
+// marking missed reads garbage rather than the dead cell's old contents (a test knob).
+func (m *Memory) SetSweepPoison(on bool) { m.sweepPoison = on }
+
+// SetNoShrink suppresses Sweep's reclaim-the-bump-region step for one collection.
+//
+// The lowered tiers' INLINE bump allocator is bump-ONLY: it reads HdrHeapNext/HdrHeapLimit, checks
+// the fit and stores, and it caches nothing across an exit EXCEPT the bump region itself. A lowered
+// activation parked at a service exit therefore still owns cells above the current heapNext, and
+// moving heapNext DOWN hands that memory to the next inline bump — the parked activation's cell is
+// then written twice. (This is the assumption stated at internal/compile/lower_object.go's inline
+// path: "GC cannot run under a lowered activation ... never cached across an exit". Collecting at a
+// lowered exit is exactly what makes the bump region the exception.)
+//
+// Nothing leaks: a free run that abuts heapNext simply becomes a free-list block instead, which is
+// already what a non-abutting run does. The cost is that the inline path (which never probes the
+// free list) cannot reuse that space until a later sweep coalesces it — bounded one-cycle waste.
+func (m *Memory) SetNoShrink(on bool) { m.noShrink = on }
+
+// AllocsSinceSweep returns the number of heap-cell allocations since the last Sweep. Zero means the
+// heap graph gained no cells: a mark-sweep now would trace the same live set the last one did, so a
+// pressure-free collect may skip entirely (dropped refs are reclaimed on the next post-alloc cycle).
+// Lowered-tier inline bump allocations don't tick the Go counter — a moved bump pointer betrays
+// them, so they can't make a collect wrongly skip.
+func (m *Memory) AllocsSinceSweep() uint64 {
+	if n := m.allocsSinceSweep; n != 0 {
+		return n
+	}
+	if m.heapNext() != m.heapNextAtSweep {
+		return 1
+	}
+	return 0
+}
+
+// Tenure seals the current heap prefix [heapBase, heapNext) as immortal: those cells are never
+// swept (Sweep walks from tenureBase) and never traced (the runtime's marker skips tenured refs),
+// so a collect's cost is proportional to post-tenure data, not the sealed set. The caller must
+// (a) be at a GC safe point and have JUST collected, so the prefix is exactly the live set plus
+// coalesced free blocks, and (b) route every subsequent ref store into a tenured cell through
+// Barrier. The free list is dropped: free space below the boundary is one-time waste (install-era
+// fragmentation), never reallocated — which is what makes "ref < tenureBase" equivalent to
+// "allocated before Tenure" forever. Tenure may run at most once — a second call would seal
+// arbitrary user data mid-run, and the lowered tiers' inline ref stores into young cells are
+// barrier-exempt precisely because everything allocated after the one Tenure stays young — so a
+// re-tenure PANICS rather than silently invalidating that invariant.
+func (m *Memory) Tenure() {
+	if m.Tenured() {
+		panic("mem: Tenure called twice — re-tenuring would seal live user data and break the young-target barrier exemption")
+	}
+	m.retireLAB() // the sealed prefix ends at the frontier, and no buffer may straddle it
+	for g := range m.free {
+		m.free[g] = m.free[g][:0]
+	}
+	m.clearArenaFree()
+	clear(m.freeBits[:])
+	m.resetLarge()
+	m.freeBytes = 0
+	m.tenureBase = m.heapNext()
+	m.remembered = m.remembered[:0]
+	m.syncGCAttention() // the free-list's bytes became live
+}
+
+// Tenured reports whether Tenure has run.
+func (m *Memory) Tenured() bool { return m.tenureBase > m.heapBase }
+
+// TenureBase is the end of the sealed prefix: every ref at or above it is young (the heap base until
+// Tenure runs, when nothing is sealed).
+func (m *Memory) TenureBase() Ref { return Ref(m.tenureBase) }
+
+// IsTenured reports whether ref lies in the sealed immortal prefix (always false before Tenure).
+// The null ref (0) reports true, which every caller treats as "nothing to do" — the same answer.
+func (m *Memory) IsTenured(ref Ref) bool { return uintptr(ref) < m.tenureBase }
+
+// Barrier is the tenured-write barrier: call it with the CELL ref about to receive (or that just
+// received) a possibly-ref-bearing store. A young target returns in two instructions; a tenured
+// target enters the remembered set once (FlagRemembered dedups), making it a permanent extra trace
+// root. Callers only pass heap cell refs — never stack/frame offsets, which would false-positive.
+func (m *Memory) Barrier(ref Ref) {
+	if uintptr(ref) < m.tenureBase {
+		m.barrierSlow(ref)
+	}
+}
+
+func (m *Memory) barrierSlow(ref Ref) {
+	h := m.cellAt(uintptr(ref))
+	if h.GCFlags&FlagRemembered == 0 {
+		h.GCFlags |= FlagRemembered
+		m.remembered = append(m.remembered, ref)
+	}
+}
+
+// Remembered returns the tenured cells mutated since Tenure — the marker's extra trace roots.
+func (m *Memory) Remembered() []Ref { return m.remembered }
+
+// oomReserveMax bounds the OOM reserve (oomReserve), which is otherwise a 32nd of the cap.
+const oomReserveMax = 64 << 10
+
+// limit is how far the heap may extend: cap, less the OOM reserve while it is closed.
+func (m *Memory) limit() uintptr {
+	if m.reserveOpen {
+		return m.cap
+	}
+	return m.cap - m.oomReserve
+}
+
+// closeReserve closes an open OOM reserve when the frontier lies below it, giving back the backing past
+// it so the inline allocators, which bump to len(mem), cannot reach it either. Sweep calls it; not under
+// noShrink, when a parked lowered activation may own cells above the frontier.
+func (m *Memory) closeReserve() {
+	if !m.reserveOpen || m.labEnd != 0 || m.noShrink {
+		return
+	}
+	lim := m.cap - m.oomReserve
+	if m.heapNext() > lim {
+		return
+	}
+	m.reserveOpen = false
+	if uintptr(len(m.mem)) > lim {
+		m.mem = m.mem[:lim:lim]
+	}
+}
+
+// grow reallocates the backing so len(mem) >= need, doubling from the current size
+// (pageSize granular) and clamping to the limit. The caller must have verified need <= limit.
+func (m *Memory) grow(need uintptr) {
+	n := uintptr(len(m.mem))
+	for n < need {
+		n *= 2
+	}
+	if lim := m.limit(); n > lim {
+		n = lim
+	}
+	if m.reserve != nil {
+		m.mem = m.reserve[:n:n] // same memory, so no copy and no relocation
+	} else {
+		nm := make([]byte, n)
+		copy(nm, m.mem)
+		m.mem = nm
+		m.publishInterruptWord()
+	}
+	// The header words moved with the copy; only the limit changes value on a grow — and only while
+	// the tail is the allocation buffer (an interior buffer's limit is its block's end).
+	if m.labEnd == 0 {
+		m.publishLimit(n)
+	}
+	if w := m.markWords(n); w > len(m.markBits) { // extend the mark and pin bitmaps to cover the larger backing
+		nb := make([]uint64, w)
+		copy(nb, m.markBits)
+		m.markBits = nb
+		np := make([]uint64, w)
+		copy(np, m.pinBits)
+		m.pinBits = np
+		m.markSum = append(m.markSum, make([]uint64, (w+63)>>6-len(m.markSum))...)
+		m.pinSum = append(m.pinSum, make([]uint64, (w+63)>>6-len(m.pinSum))...)
+	}
+}
+
+func (m *Memory) cellAt(off uintptr) *CellHeader {
+	return (*CellHeader)(unsafe.Pointer(&m.mem[off]))
+}
+
+func align8(n uintptr) uintptr { return (n + 7) &^ 7 }
+
+// Compile-time layout check: CellHeader must be exactly cellHeaderSize bytes.
+// A negative array size (from a mismatch) causes a compile error.
+var (
+	_ [cellHeaderSize - unsafe.Sizeof(CellHeader{})]struct{}
+	_ [unsafe.Sizeof(CellHeader{}) - cellHeaderSize]struct{}
+)
+
+// SweepGen returns the number of Sweep cycles run — a validity token for cached cell refs.
+func (m *Memory) SweepGen() uint64 { return m.sweepGen }
+
+// RequestInterrupt sets the HdrInterrupt word, which generated code and the VM poll (docs/08). Safe
+// from any goroutine: the request is recorded before the word is written, and a grow that moves the
+// backing republishes the word's address before re-reading the request, so a racing write to the
+// old backing is never the only record of it.
+func (m *Memory) RequestInterrupt() {
+	atomic.StoreUint32(&m.intrReq, 1)
+	w := atomic.LoadPointer(&m.intrPtr)
+	atomic.StoreUint32((*uint32)(w), 1)
+	preemptRunner(w)
+}
+
+// preemptValue is what RequestInterrupt stores through HdrGPreempt (SetPreemptValue).
+var preemptValue uintptr
+
+// SetPreemptValue names the value that asks the goroutine running native code to stop: RequestInterrupt
+// stores it into the word HdrGPreempt points at, which native back edges test (docs/55). The backend
+// sets it once, at init.
+func SetPreemptValue(v uintptr) { atomic.StoreUintptr(&preemptValue, v) }
+
+// preemptRunner stores preemptValue into the word the header at intr's backing names. The store comes
+// after the interrupt word's, so a native entry that misses the interrupt word starts before this
+// store and sees it at its next back edge; Go code that runs in between and resets the word goes
+// back through a native entry, which checks the interrupt word first.
+func preemptRunner(intr unsafe.Pointer) {
+	v := atomic.LoadUintptr(&preemptValue)
+	if g := atomic.LoadPointer((*unsafe.Pointer)(unsafe.Add(intr, HdrGPreempt-HdrInterrupt))); g != nil && v != 0 {
+		atomic.StoreUintptr((*uintptr)(g), v)
+	}
+}
+
+// PreemptRunner asks the goroutine that last entered native code over this memory to take a yield
+// exit at its next back edge, without an interrupt: its owner then decides why (a thread switch,
+// docs/56 §7.46). Safe from any goroutine.
+func (m *Memory) PreemptRunner() { preemptRunner(atomic.LoadPointer(&m.intrPtr)) }
+
+// ForgetRunner clears the goroutine RunAt recorded, before that goroutine ends.
+func (m *Memory) ForgetRunner() {
+	atomic.StorePointer((*unsafe.Pointer)(unsafe.Add(atomic.LoadPointer(&m.intrPtr), HdrGPreempt-HdrInterrupt)), nil)
+}
+
+// ClearInterrupt withdraws a request (the owner, between runs).
+func (m *Memory) ClearInterrupt() {
+	atomic.StoreUint32(&m.intrReq, 0)
+	atomic.StoreUint32((*uint32)(atomic.LoadPointer(&m.intrPtr)), 0)
+}
+
+// InterruptRequested reports whether RequestInterrupt has been called since the last ClearInterrupt.
+func (m *Memory) InterruptRequested() bool { return atomic.LoadUint32(&m.intrReq) != 0 }
+
+// InterruptFlag is the request flag itself, for a Go loop that polls it with atomic.LoadUint32.
+func (m *Memory) InterruptFlag() *uint32 { return &m.intrReq }
+
+// SetJITReady raises AttnJITReady. Safe from any goroutine, with RequestInterrupt's protocol:
+// the flag is recorded first, and a grow republishes the word from it.
+func (m *Memory) SetJITReady() {
+	m.SetAttention(AttnJITReady)
+}
+
+// ClearJITReady withdraws AttnJITReady (the owner, before it drains what was published).
+func (m *Memory) ClearJITReady() {
+	m.ClearAttention(AttnJITReady)
+}
+
+// JITReady reports whether SetJITReady has been called since the last ClearJITReady.
+func (m *Memory) JITReady() bool { return m.AttentionRequested(AttnJITReady) }
+
+// publishInterruptWord points intrPtr at the current backing's HdrInterrupt word and carries a
+// pending request onto it. The owner only (New, grow).
+func (m *Memory) publishInterruptWord() {
+	w := unsafe.Pointer(&m.mem[HdrInterrupt])
+	atomic.StorePointer(&m.intrPtr, w)
+	if atomic.LoadUint32(&m.intrReq) != 0 {
+		atomic.StoreUint32((*uint32)(w), 1)
+		preemptRunner(w)
+	}
+	if r := atomic.LoadUint32(&m.attnReq); r != 0 {
+		atomic.OrUint32(attnWord(w), r)
+	}
+}

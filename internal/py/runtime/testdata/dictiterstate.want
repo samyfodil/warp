@@ -1,0 +1,11 @@
+iterpop ([1, 2, 3, 4], [1, 2])
+iterpop2 [2, 5]
+delins [3, 4, 5]
+delreinsert [2, 3, 1]
+popins [2, 3]
+changed RuntimeError dictionary changed size during iteration
+keyschanged [3, 9]
+rev [7, 3, 2, 1]
+revmut [1]
+resize_under RuntimeError dictionary changed size during iteration
+popitem_holes ((3, 3), [0, 1, 2, 'a'])

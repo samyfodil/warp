@@ -1,0 +1,12 @@
+package tls_test
+
+import (
+	"testing"
+
+	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+	_ "github.com/samyfodil/warp/nodejs/node"
+)
+
+// tls and https over loopback: a CA-signed server, trusted and untrusted clients, the peer
+// certificate, cipher, protocol and ALPN, a hostname mismatch, a self-signed server, and https.get.
+func TestTLS(t *testing.T) { nodetest.Check(t, "testdata/tls.js", nil) }

@@ -1,0 +1,31 @@
+Temporal undefined
+toTemporalInstant undefined
+ShadowRealm undefined
+DisposableStack undefined
+AsyncDisposableStack undefined
+SuppressedError undefined
+iteratorDispose undefined
+Float16Array undefined
+f16round undefined
+getFloat16 undefined
+isError undefined
+pause undefined
+concat undefined
+zip undefined
+sumPrecise undefined
+allKeyed undefined
+escape undefined
+fromBase64 undefined
+toHex undefined
+transferToImmutable undefined
+getOrInsert undefined
+getCalendars undefined
+variants false
+disposeSymbol symbol
+asyncDisposeSymbol symbol
+get calendars false true ["gregory"] ["h12"]
+SyntaxError
+SyntaxError
+SyntaxError
+undefinedundefinedundefined
+3

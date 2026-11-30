@@ -1,0 +1,16 @@
+['in take', 'a1', 'b1', 'after take']
+['holding', 'k', 'dropped']
+['ret0', 'n0', 'ret1', 'n1', 'ret2', 'n2', 'ret3', 'n3']
+['handler', 'exc-local', 'after handler']
+['saved', 'exc-local', 'deleted']
+[('star', 2, 1), 's2', 's1', 's3', 'done']
+[]
+['unpacked', 't1', 'del a', 't2']
+1
+0
+0
+0
+0
+0
+[1, 'cleared']
+0

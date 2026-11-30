@@ -1,0 +1,9 @@
+Buffer,SlowBuffer,transcode,isUtf8,isAscii,kMaxLength,kStringMaxLength,btoa,atob,constants,INSPECT_MAX_BYTES,Blob,resolveObjectURL,File
+9007199254740991 536870888 {"MAX_LENGTH":9007199254740991,"MAX_STRING_LENGTH":536870888} true function function function function
+50 "<Buffer 61 62 63 ... 3 more bytes>" RangeError ERR_OUT_OF_RANGE The value of "INSPECT_MAX_BYTES" is out of range. It must be >= 0. Received -1 TypeError ERR_INVALID_ARG_TYPE The "INSPECT_MAX_BYTES" argument must be of type number. Received type string ('x') 50
+"hello" "hello" "hello" InvalidCharacterError 5 The string to be decoded is not correctly encoded. InvalidCharacterError 5 Invalid character InvalidCharacterError 5 Invalid character TypeError ERR_MISSING_ARGS The "input" argument must be specified InvalidCharacterError 5 The string to be decoded is not correctly encoded. "ée" "×"
+"aGVsbG8=" "/w==" InvalidCharacterError 5 Invalid character TypeError ERR_MISSING_ARGS The "input" argument must be specified "bnVsbA==" "MTIz"
+true false true TypeError ERR_INVALID_ARG_TYPE The "input" argument must be an instance of ArrayBuffer, Buffer, or TypedArray. Received type string ('x') true false false
+<5:68e96c6c6f> <4:6800e900> <3:68c3a9> <1:3f> Error U_ILLEGAL_ARGUMENT_ERROR Unable to transcode Buffer [U_ILLEGAL_ARGUMENT_ERROR] TypeError ERR_INVALID_ARG_TYPE The "source" argument must be an instance of Buffer or Uint8Array. Received type string ('a')
+<3:000000> <2:0000> RangeError ERR_OUT_OF_RANGE The value of "size" is out of range. It must be >= 0 && <= 9007199254740991. Received -1
+[object Uint8Array] true false

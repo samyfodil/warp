@@ -1,0 +1,13 @@
+process is emitter true function function
+process warning listeners 1
+added 12, sync
+warning MaxListenersExceededWarning Possible EventEmitter memory leak detected. 11 leak listeners added to [EventEmitter]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit leak 11 true
+warning MaxListenersExceededWarning Possible EventEmitter memory leak detected. 2 x listeners added to [Sub]. MaxListeners is 1. Use emitter.setMaxListeners() to increase limit x 2 true
+warning CustomWarning custom message undefined undefined false
+warning Warning plain undefined undefined false
+once args [1,2] 0 0
+once rejected failed 0 0
+once error event as event
+on iterator a,b,c 0 0
+once bad options ERR_INVALID_ARG_TYPE
+done

@@ -1,0 +1,51 @@
+[] True True
+[1, 2, 3, 4, 5] 62 False 34 64 65
+['Hangup', 'Interrupt', 'Quit', 'Killed', 'User defined signal 1', 'Alarm clock', 'Terminated', 'Child exited', 'Real-time signal 0', 'Real-time signal 16', 'Real-time signal 30']
+ValueError: signal number out of range
+<built-in function default_int_handler> 1 1 0 0
+OSError: [Errno 22] Invalid argument
+ValueError: signal number out of range
+ValueError: signal number out of range
+TypeError: signal handler must be signal.SIG_IGN, signal.SIG_DFL, or a callable object
+<Handlers.SIG_DFL: 0>
+usr1 SIGUSR1 frame <module>
+after
+'<lambda>'
+'<lambda>'
+None
+OSError: [Errno 22] Invalid argument
+0
+(0.0, 0.0)
+(0.0, 0.0)
+itimer_error: [Errno 22] Invalid argument
+[]
+[]
+['SIGUSR2']
+'SIGUSR2'
+[]
+['SIGUSR2']
+OSError: [Errno 22] Invalid argument
+None
+-1
+KeyboardInterrupt: 
+<enum 'Signals'> <enum 'Handlers'> <enum 'Sigmasks'> 2 <Signals.SIGINT: 2> <Handlers.SIG_DFL: 0> SIGTERM
+<class 'signal.struct_siginfo'> (<class 'signal.itimer_error'>, <class 'OSError'>, <class 'Exception'>, <class 'BaseException'>, <class 'object'>)
+alarm!
+slept
+(0.0, 0.0) 0.1
+ZeroDivisionError: division by zero
+signal only works in main thread of the main interpreter
+None
+None
+<class 'signal.struct_siginfo'> True 0 0 True True 0
+0
+5
+<built-in function default_int_handler>
+1
+None
+ign ok
+KI caught ()
+os.kill self ['SIGUSR1']
+busy loop interrupted True
+sleep resumed after handler True True
+45

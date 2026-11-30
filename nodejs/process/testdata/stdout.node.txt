@@ -1,0 +1,15 @@
+stdout true 1 pipe true undefined true
+stderr true 2 pipe
+same object true
+plain
+buffer
+hex
+returns true 0 65536
+with cb
+after write with cb
+invalid chunk ERR_INVALID_ARG_TYPE
+corked 1 corked 2
+write cb null
+piped into stdout
+unpiped, stdout writable true
+pipeline too

@@ -1,0 +1,22 @@
+2450
+12.566371 661.462947 -3 3 -3 7
+4.0 1.0 1.0 3.0 3.0 10.0 True
+0.0 1.0 0.7853981634 5.0 180.0 True
+6 5 12 2432902008176640000 120 20 10000000000
+1.0 1.0 24 True -3.0 1.0
+(0.5, 4) 8.0 (0.75, 3.0) True True True True
+1024.0 5.0 0.0 24.0 1.0 0
+9223372036854775807 (3, 12) little 1 1000
+written
+to stdout
+module math <module 'math' (built-in)>
+main guard
+ValueError math domain error
+ValueError math domain error
+ValueError factorial() not defined for negative values
+OverflowError math range error
+ModuleNotFoundError: No module named 'nonexistent' True
+ImportError: cannot import name 'nothing' from 'math' (unknown location)
+module 'math' has no attribute 'nothing'
+9
+120 1.0

@@ -1,0 +1,42 @@
+AbortController data w=true function e=false c=true
+AbortSignal data w=true function e=false c=true
+EventTarget data w=true function e=false c=true
+Event data w=true function e=false c=true
+CustomEvent data w=true function e=false c=true
+DOMException data w=true function e=false c=true
+TextEncoder data w=true function e=false c=true
+TextDecoder data w=true function e=false c=true
+TextEncoderStream data w=true function e=false c=true
+TextDecoderStream data w=true function e=false c=true
+TransformStream data w=true function e=false c=true
+WritableStream data w=true function e=false c=true
+ReadableStream data w=true function e=false c=true
+ByteLengthQueuingStrategy data w=true function e=false c=true
+CountQueuingStrategy data w=true function e=false c=true
+structuredClone data w=true function e=true c=true
+atob data w=true function e=true c=true
+btoa data w=true function e=true c=true
+BroadcastChannel data w=true function e=false c=true
+MessageChannel data w=true function e=false c=true
+MessagePort data w=true function e=false c=true
+Blob data w=true function e=false c=true
+File data w=true function e=false c=true
+Performance data w=true function e=false c=true
+PerformanceObserver data w=true function e=false c=true
+FormData data w=true function e=false c=true
+Headers data w=true function e=false c=true
+Request data w=true function e=false c=true
+Response data w=true function e=false c=true
+MessageEvent data w=true function e=false c=true
+Crypto data w=true function e=false c=true
+CryptoKey data w=true function e=false c=true
+SubtleCrypto data w=true function e=false c=true
+Navigator data w=true function e=false c=true
+performance accessor get=function set=function e=true c=true
+navigator accessor get=function set=undefined e=true c=true
+true undefined
+1 data w=true number e=false c=true
+2 true function
+performance get performance 0 set performance 1 true length,name,prototype true
+navigator get navigator 0 undefined undefined true length,name,prototype true
+4 number

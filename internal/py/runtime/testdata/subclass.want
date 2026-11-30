@@ -1,0 +1,13 @@
+2470
+[1, 2, 3] 4 4 4 [1, 2, 3] True True Stack True 1 [2, 3]
+[1, 2, 3, 9] [1, 2, 3] [3, 2, 1] True False 6
+1 zzzz 1 False {'a': 1} True
+5 5 ['key'] {'key': 5}
+{'a': 1, 'b': 2} x [('a', 1), ('b', 2)] 1 2
+Point(3, 4) 3 4 2 True True True 1
+bob BOB! 3 bobx True 1 True   bob bob 'bob'
+6 10 $5 True 5 True 005 $5
+[1, 2] 2 True True True
+42 [1, 2]
+MyErr 'k'
+True

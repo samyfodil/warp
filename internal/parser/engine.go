@@ -1,0 +1,149 @@
+// This file holds the parser's core: the _parser struct and low-level navigation helpers
+// (slice/next/semicolon/position/expect). See parser.go for this package's own doc comment and its
+// entry points (Parse/ParseEval/ParseModule).
+package parser
+
+import (
+	"github.com/samyfodil/warp/internal/parser/file"
+	"github.com/samyfodil/warp/internal/parser/token"
+	"github.com/samyfodil/warp/internal/parser/unistring"
+)
+
+// A Mode value is a set of flags (or 0). They control optional parser functionality.
+type Mode uint
+
+const (
+	Module Mode = 1 << iota // Parse as an ES module (allow import/export; top-level await)
+)
+
+type _parser struct {
+	noUsing    bool // WithoutUsing: `using` and `await using` declare nothing
+	scannedAny bool // a token was taken: past the start of the input, where --> may open a comment
+	// lineBreakSeen is set while a scan has crossed a line terminator before its token, where -->
+	// opens a comment.
+	lineBreakSeen bool
+	str           string
+	length        int
+	base          int
+
+	chr       rune // The current character
+	chrOffset int  // The offset of current character
+	offset    int  // The offset after current character (may be greater than 1)
+
+	idx           file.Idx    // The index of token
+	token         token.Token // The token
+	literal       string      // The literal of the token, if any
+	parsedLiteral unistring.String
+
+	// prevEnd is the end of the token just consumed, before any trailing whitespace or comments
+	// (self.idx already points past them). Needed where a construct's source text must end at its
+	// last token (Function.prototype.toString on a concise-body arrow).
+	prevEnd file.Idx
+	// prevToken and prevIdx are the token just consumed and where it began.
+	prevToken token.Token
+	prevIdx   file.Idx
+
+	scope             *_scope
+	freeScopes        *_scope // pool of closed scopes available for openScope to reuse; see scope.go
+	insertSemicolon   bool    // If we see a newline, then insert an implicit semicolon
+	implicitSemicolon bool    // An implicit semicolon exists
+
+	errors ErrorList
+
+	recover struct {
+		// Scratch when trying to seek to the next statement, etc.
+		idx   file.Idx
+		count int
+	}
+
+	mode     Mode
+	isModule bool // parsing an ES module: import/export allowed, top-level await, implicit strict
+	topLevel bool // the next statement is at the module top level (where import/export are legal)
+	// inCaseClause marks that the next statement is parsed directly in a switch CaseClause's statement
+	// list (not within a nested Block) — where a `using`/`await using` declaration is an early Syntax
+	// Error (a CaseClause is not one of the allowed using containers). Cleared on entering a Block.
+	inCaseClause bool
+
+	// sawSuper/sawPrivate are set when scan() produces a token.SUPER / token.PRIVATE_IDENTIFIER;
+	// checkSuperContext/checkPrivateNames have work only if the source contains one.
+	sawSuper   bool
+	sawPrivate bool
+
+	file *file.File
+}
+
+func _newParser(filename, src string, base int) *_parser {
+	return &_parser{
+		chr:    ' ', // This is set so we can start scanning by skipping whitespace
+		str:    src,
+		length: len(src),
+		base:   base,
+		file:   file.NewFile(filename, src, base),
+	}
+}
+
+func newParser(filename, src string) *_parser {
+	return _newParser(filename, src, 1)
+}
+
+func (self *_parser) slice(idx0, idx1 file.Idx) string {
+	from := int(idx0) - self.base
+	to := int(idx1) - self.base
+	if from >= 0 && to <= len(self.str) {
+		return self.str[from:to]
+	}
+
+	return ""
+}
+
+func (self *_parser) next() {
+	// chrOffset is the first character past the outgoing token: its end, before scan() skips trivia.
+	self.prevEnd = self.idxOf(self.chrOffset)
+	self.prevToken, self.prevIdx = self.token, self.idx
+	self.token, self.literal, self.parsedLiteral, self.idx = self.scan()
+	self.scannedAny = true
+}
+
+func (self *_parser) optionalSemicolon() {
+	if self.token == token.SEMICOLON {
+		self.next()
+		return
+	}
+
+	if self.implicitSemicolon {
+		self.implicitSemicolon = false
+		return
+	}
+
+	if self.token != token.EOF && self.token != token.RIGHT_BRACE {
+		self.expect(token.SEMICOLON)
+	}
+}
+
+func (self *_parser) semicolon() {
+	if self.token != token.RIGHT_PARENTHESIS && self.token != token.RIGHT_BRACE {
+		if self.implicitSemicolon {
+			self.implicitSemicolon = false
+			return
+		}
+
+		self.expect(token.SEMICOLON)
+	}
+}
+
+func (self *_parser) idxOf(offset int) file.Idx {
+	return file.Idx(self.base + offset)
+}
+
+func (self *_parser) expect(value token.Token) file.Idx {
+	idx := self.idx
+	if self.token != value {
+		self.errorUnexpectedToken(self.token)
+	}
+	self.next()
+	return idx
+}
+
+func (self *_parser) position(idx file.Idx) file.Position {
+	return self.file.Position(int(idx) - self.base)
+}

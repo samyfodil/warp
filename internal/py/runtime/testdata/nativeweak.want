@@ -1,0 +1,20 @@
+deque yes True
+deque_iter cannot create weak reference to 'collections._deque_iterator' object
+defaultdict cannot create weak reference to 'collections.defaultdict' object
+array yes True
+arrayiter cannot create weak reference to 'array.arrayiterator' object
+tee yes True
+count cannot create weak reference to 'itertools.count' object
+S True
+T True
+1 1 2
+None
+None
+True True True True True True True
+iterator [0, 1] iterator (((),),) 0 []
+[]
+(1,) 1
+reversed [1, 0] reversed (((),),) 0 []
+[]
+(0,) 1
+45 45
