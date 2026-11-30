@@ -225,29 +225,43 @@ func (vm *VM) BufferBytes(v value.Value) (b []byte, ok bool) {
 	if !v.IsObjectLike() {
 		return nil, false
 	}
-	if ab := vm.arrayBufferParts(v.Ref()); ab != 0 {
-		if vm.readU32(ab, value.ABFlagsOff)&value.ABDetached != 0 {
+	cell := vm.objInternal(v.Ref())
+	if cell == 0 {
+		return nil, false
+	}
+	switch vm.mem.Cell(mem.Ref(cell)).Tag {
+	case value.TagTypedArray:
+		ab, detached := vm.taBufferCell(cell)
+		if detached {
 			return nil, false
 		}
-		return vm.abData(ab)[:vm.abByteLen(ab)], true
-	}
-	if dv := vm.dataViewParts(v.Ref()); dv != 0 {
-		n, oob := vm.dvByteLength(dv)
+		off, bufLen := vm.readU32(cell, value.TAOffsetOff), vm.abByteLen(ab)
+		width := taCodecs[vm.readU32(cell, value.TAKindOff)].width
+		var n uint32
+		if vm.readU32(cell, value.TAFlagsOff)&value.TALengthTracking != 0 {
+			if off > bufLen {
+				return nil, false
+			}
+			n = (bufLen - off) / width * width
+		} else if n = vm.readU32(cell, value.TALengthOff) * width; off+n > bufLen {
+			return nil, false
+		}
+		return vm.abData(ab)[off : off+n], true
+	case value.TagArrayBuffer:
+		if vm.readU32(cell, value.ABFlagsOff)&value.ABDetached != 0 {
+			return nil, false
+		}
+		return vm.abData(cell)[:vm.abByteLen(cell)], true
+	case value.TagDataView:
+		n, oob := vm.dvByteLength(cell)
 		if oob {
 			return nil, false
 		}
-		ab, _ := vm.dvBufferCell(dv)
-		off := vm.readU32(dv, value.DVOffsetOff)
+		ab, _ := vm.dvBufferCell(cell)
+		off := vm.readU32(cell, value.DVOffsetOff)
 		return vm.abData(ab)[off : off+n], true
 	}
-	ta := vm.typedArrayParts(v.Ref())
-	if ta == 0 || vm.taOutOfBounds(ta) {
-		return nil, false
-	}
-	ab := vm.objInternal(vm.readU32(ta, value.TABufferOff))
-	off := int(vm.readU32(ta, value.TAOffsetOff))
-	n := int(vm.taLength(ta)) * int(taCodecs[vm.readU32(ta, value.TAKindOff)].width)
-	return vm.abData(ab)[off : off+n], true
+	return nil, false
 }
 
 // ErrorStackFrames returns the frames an Error recorded when it was created, rendered as its
