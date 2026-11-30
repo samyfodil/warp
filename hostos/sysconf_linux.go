@@ -1,7 +1,9 @@
 package hostos
 
 import (
+	"math"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -29,6 +31,8 @@ const (
 	scNprocOnln      = 84
 	scPhysPages      = 85
 	scAvphysPages    = 86
+	scCharMax        = 102
+	scCharMin        = 103
 	scLevel1Icache   = 185
 	scLevel4Linesize = 199
 	scMinsigstksz    = 249
@@ -238,6 +242,16 @@ func (realProc) Sysconf(name int) (int64, error) {
 			return sysinfoPages(uint64(si.Totalram), si.Unit), nil
 		}
 		return sysinfoPages(uint64(si.Freeram), si.Unit), nil
+	case scCharMax:
+		if charSigned {
+			return math.MaxInt8, nil
+		}
+		return math.MaxUint8, nil
+	case scCharMin:
+		if charSigned {
+			return math.MinInt8, nil
+		}
+		return 0, nil
 	case scMinsigstksz:
 		return minSigStackSize(), nil
 	case scSigstksz:
@@ -248,6 +262,11 @@ func (realProc) Sysconf(name int) (int64, error) {
 	}
 	return -1, syscall.EINVAL
 }
+
+// charSigned is whether the C ABI's plain char is signed, as on x86, LoongArch and MIPS; ARM, POWER,
+// RISC-V and s390x make it unsigned.
+const charSigned = runtime.GOARCH == "amd64" || runtime.GOARCH == "386" || runtime.GOARCH == "loong64" ||
+	runtime.GOARCH == "mips" || runtime.GOARCH == "mipsle" || runtime.GOARCH == "mips64" || runtime.GOARCH == "mips64le"
 
 // The confstr names computed here.
 const (

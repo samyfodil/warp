@@ -22,9 +22,10 @@ import (
 	"strconv"
 )
 
-// computed are the sysconf names glibc answers at run time (sysconf_linux.go), not from the table.
+// computed are the sysconf names glibc answers at run time (sysconf_linux.go), not from the table,
+// and _SC_CHAR_MAX and _SC_CHAR_MIN (102, 103), which depend on the architecture's char.
 var computed = map[int]bool{0: true, 1: true, 2: true, 3: true, 4: true, 30: true, 34: true, 75: true, 83: true, 84: true,
-	85: true, 86: true, 185: true, 186: true, 187: true, 188: true, 189: true, 190: true, 191: true, 192: true, 193: true,
+	85: true, 86: true, 102: true, 103: true, 185: true, 186: true, 187: true, 188: true, 189: true, 190: true, 191: true, 192: true, 193: true,
 	194: true, 195: true, 196: true, 197: true, 198: true, 199: true, 249: true, 250: true}
 
 func main() {
