@@ -386,32 +386,17 @@ type VM struct {
 	symSearch         uint32
 	symSplit          uint32
 
-	// Legacy Function.prototype.caller support. activeFrame/activeFunc track the currently-executing
-	// bytecode frame and its packed (module,index) function ref, updated at each frame transition and
-	// saved/restored across a nested dispatch. A non-strict function's .caller getter walks the frame's
-	// call record.
-	activeFrame mem.Ref
-	activeFunc  uint32
-	// activeLowered is loweredDepth when the dispatch owning activeFrame began: a native activation is the
-	// innermost one only while loweredDepth exceeds it (activeChainHead). A bytecode callee of a native
-	// caller runs in a dispatch nested inside the native driver, where HdrCurrent still names the caller.
-	activeLowered int
+	// callCtx holds the running activation and the host call state a host call saves and puts back.
+	callCtx
 	// Stack-trace bookkeeping (errorstack.go), read only when an Error is constructed. stackSegs is one
-	// entry per vm.dispatch on the Go stack. callIPFrame/callIP publish the instruction the running
-	// bytecode frame is calling out to Go from, cleared when the call returns. dispFrame/dispPC are the
-	// innermost dispatch's frame and the pc just past the instruction it is stepping (-1 before the
-	// first). emuFunc names the function the emulator is running. stackFix is a capture whose top
-	// instruction dispatch's catch must fill in.
+	// entry per vm.dispatch on the Go stack; callCtx has the rest. emuFunc names the function the
+	// emulator is running. stackFix is a capture whose top instruction dispatch's catch must fill in.
 	stackSegs []stackSeg
 	// hostFrames are the pushed host frames, oldest first (PushHostFrame); hostFrameMods the unit
 	// each stands for, hostFrameIdx their index by script and name.
 	hostFrames    []hostFrame
 	hostFrameMods []*module
 	hostFrameIdx  map[string]uint32
-	callIPFrame   mem.Ref
-	callIP        int32
-	dispFrame     mem.Ref
-	dispPC        int
 	emuFunc       uint32
 	stackFix      stackFix
 	// The interned keys of the realm's legacyCallerAcc / legacyArgumentsAcc, the two shared pinned accessor
@@ -490,16 +475,6 @@ type VM struct {
 	resultKeys    [value.ResultLayouts][value.ResultMaxKeys]uint32
 	tailKeyCaller uint32 // lazy-func-tail gate
 	tailKeyArgs   uint32
-
-	// hostNewTarget carries the active [[Construct]] newTarget into a host constructor invocation: construct()
-	// sets it just before vm.Call(ctor,...) and clears it after, so a host ctor reading it at entry knows
-	// it was called with `new`. Needed by non-global host ctors (Temporal.*), whose plain-call `this` is
-	// the namespace object. Capture it at entry only.
-	hostNewTarget value.Value
-
-	// hostCell is the function cell of the host builtin the host-call sites invoke last: a builtin
-	// whose state lives in its own cell (NewSlotAccessor's) reads it at entry.
-	hostCell uint32
 
 	// pendingNewTarget is the newTarget construct() staged for the NEXT host invocation. Single-use: the
 	// host-call sites move it into hostNewTarget for exactly the callee they invoke and leave it
@@ -621,16 +596,10 @@ type VM struct {
 	reInitCache map[reInitKey]reInitEntry
 	reLitCache  map[[2]uint32]reLitEntry // regexp literals by their pinned const refs (newRegExpConst)
 
-	// hostCallDepth > 0 means a host (Go) builtin is on the stack. GC is suppressed there: a host function
-	// may hold a freshly allocated cell in a Go local, which is not a markable root.
-	hostCallDepth int
-	// hostLifted is how many of those builtins lifted that hold for the call into JS they are making,
+	// hostLifted is how many of the host builtins on the stack (hostCallDepth) lifted its GC hold for the
+	// call into JS they are making,
 	// holding nothing unrooted (forwardCall, LeaveHostCall): a collection may run when every one has.
 	hostLifted int
-	// hostFrameMark is mem.StackUsed() as of the innermost host (Go builtin) activation: the watermark
-	// enterHostActivation uses to tell a pure-Go hop, charged to the call stack, from a lap that already
-	// pushed a JS frame. Only read while hostCallDepth > 0.
-	hostFrameMark uintptr
 	// buildingOverflowErr guards throwStackOverflow against re-entering itself: constructing the RangeError
 	// runs a [[Set]], and a user setter on the prototype chain would push a frame into the full stack.
 	buildingOverflowErr bool
@@ -705,6 +674,42 @@ type VM struct {
 	privateSyms                []value.Value
 	privateSymRefs             map[uint32]bool
 	privateSymLo, privateSymHi uint32
+}
+
+// callCtx is the VM state a host call saves on entry and puts back as a whole when it returns.
+type callCtx struct {
+	// Legacy Function.prototype.caller support. activeFrame/activeFunc track the currently-executing
+	// bytecode frame and its packed (module,index) function ref, updated at each frame transition and
+	// saved/restored across a nested dispatch. A non-strict function's .caller getter walks the frame's
+	// call record.
+	activeFrame mem.Ref
+	activeFunc  uint32
+	// callIPFrame/callIP publish the instruction the running bytecode frame is calling out to Go from,
+	// cleared when the call returns (stack traces, errorstack.go). dispFrame/dispPC are the innermost
+	// dispatch's frame and the pc just past the instruction it is stepping (-1 before the first).
+	callIPFrame mem.Ref
+	callIP      int32
+	dispFrame   mem.Ref
+	// hostCell is the function cell of the host builtin the host-call sites invoke last: a builtin
+	// whose state lives in its own cell (NewSlotAccessor's) reads it at entry.
+	hostCell uint32
+	dispPC   int
+	// activeLowered is loweredDepth when the dispatch owning activeFrame began: a native activation is the
+	// innermost one only while loweredDepth exceeds it (activeChainHead). A bytecode callee of a native
+	// caller runs in a dispatch nested inside the native driver, where HdrCurrent still names the caller.
+	activeLowered int
+	// hostCallDepth > 0 means a host (Go) builtin is on the stack. GC is suppressed there: a host function
+	// may hold a freshly allocated cell in a Go local, which is not a markable root.
+	hostCallDepth int
+	// hostFrameMark is mem.StackUsed() as of the innermost host (Go builtin) activation: the watermark
+	// enterHostActivation uses to tell a pure-Go hop, charged to the call stack, from a lap that already
+	// pushed a JS frame. Only read while hostCallDepth > 0.
+	hostFrameMark uintptr
+	// hostNewTarget carries the active [[Construct]] newTarget into a host constructor invocation: construct()
+	// sets it just before vm.Call(ctor,...) and clears it after, so a host ctor reading it at entry knows
+	// it was called with `new`. Needed by non-global host ctors (Temporal.*), whose plain-call `this` is
+	// the namespace object. Capture it at entry only.
+	hostNewTarget value.Value
 }
 
 // SetHostRoot keeps v alive in the embedder's root slot i until ClearHostRoot(i).

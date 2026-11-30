@@ -746,6 +746,13 @@ func decodeAs[T any](r *Runtime, raw value.Value, path string) (T, error) {
 		*p = int(f)
 		return out, nil
 	}
+	return decodeReflected[T](r, raw, path)
+}
+
+// decodeReflected is decodeAs through T's cached plan, apart so that decodeAs's own result does not
+// escape for the types it converts without one.
+func decodeReflected[T any](r *Runtime, raw value.Value, path string) (T, error) {
+	var out T
 	err := decoderOf(reflect.TypeFor[T]())(r, raw, reflect.ValueOf(&out).Elem(), path)
 	return out, err
 }

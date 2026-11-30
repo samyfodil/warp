@@ -744,11 +744,15 @@ func (m *Memory) arenaHead(g int) uintptr {
 func (m *Memory) u32At(off uintptr) *uint32 { return (*uint32)(unsafe.Pointer(&m.mem[off])) }
 
 // syncFree brings freeBytes up to the arena's free lists: the bytes inline code put on them, which
-// count as Free's do, and those the inline allocators took off them.
+// count as Free's do, and those the inline allocators took off them. Without a births log there are
+// none, and the check inlines.
 func (m *Memory) syncFree() {
-	if m.freeArena == 0 {
-		return
+	if m.freeArena != 0 {
+		m.syncFreeLog()
 	}
+}
+
+func (m *Memory) syncFreeLog() {
 	if p := m.birthLogWord(BirthLogFreePushed); *p != 0 {
 		m.freeBytes += uintptr(*p)
 		m.freedSince += uintptr(*p)

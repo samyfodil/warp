@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"slices"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/load"
@@ -123,50 +124,6 @@ func (vm *VM) driveNativeSegment(termFrame, frame mem.Ref, funcIdx int, hbase ui
 // segment catches resumes there (loweredLocalCatch); any other unwinds out.
 func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint32, off int, pending bool, code uint64) (value.Value, error) {
 	fn := vm.nat.Fns[funcIdx]
-	// deliverReturn routes a completed activation's value: out of termFrame to Go, or to its native
-	// caller, whose resume reads the out slot.
-	deliverReturn := func(retFrame mem.Ref, retFnIdx int, ret value.Value) bool {
-		if retFrame == termFrame {
-			return true
-		}
-		callerFrame, callerFunc, callerOff, _ := vm.readNativeCallRecord(retFrame, vm.nat.Fns[retFnIdx].NumRegs)
-		vm.mem.PopFrame(retFrame)
-		frame, funcIdx, off = callerFrame, callerFunc, callerOff
-		fn = vm.nat.Fns[funcIdx]
-		vm.adoptFnRealm(funcIdx)
-		vm.mem.WriteSlot(vm.mem.OutSlot(0), ret.Pair())
-		return false
-	}
-	// recoverThrow is the driver-local catch: a throw whose innermost handler belongs to a frame of this
-	// segment resumes that frame's code at the handler; any other propagates out.
-	recoverThrow := func(e error, pc int) error {
-		for {
-			cf, cfi, landing, caught, rerr := vm.executorCatch(e, termFrame, frame, funcIdx, hbase, pc)
-			if !caught {
-				break
-			}
-			frame, funcIdx = cf, cfi
-			fn = vm.nat.Fns[funcIdx]
-			vm.adoptFnRealm(funcIdx)
-			if rerr == nil {
-				off = landing
-				return nil
-			}
-			e, pc = rerr, vm.nativePCAt(cfi, landing)
-		}
-		rf, rfi, resume, handled, herr := vm.loweredLocalCatch(e, termFrame, frame, funcIdx, hbase, pc,
-			func(f mem.Ref, fi int) (mem.Ref, int, int) {
-				caller, callerFn, callerOff, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fi].NumRegs)
-				return caller, callerFn, callerOff
-			})
-		if !handled {
-			return herr
-		}
-		frame, funcIdx, off = rf, rfi, resume
-		fn = vm.nat.Fns[funcIdx]
-		vm.adoptFnRealm(funcIdx)
-		return nil
-	}
 	// The goroutine cannot change while this driver runs: it is recorded once for every entry below.
 	load.NoteGoroutine(vm.mem.Bytes())
 	for {
@@ -183,7 +140,7 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			}
 			vm.mem.WriteUint64(mem.HdrCurrent, uint64(uint32(frame))|uint64(uint32(funcIdx))<<32)
 			vm.useFnModule(funcIdx)
-			code = load.RunAtNoted(fn.Code, off, vm.mem.WindowSlots(frame, int(fn.Code.FrameSlots())), vm.mem.Bytes(), int(vm.constBodyRef()))
+			code = vm.enterNativeCode(fn, frame, off)
 			if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
 				vm.adoptKernelRealm()
 			}
@@ -230,9 +187,11 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 		case code == 0:
 			// A return: its value is in the window's slot 0 (the return stub's contract).
 			ret := value.FromPair(vm.mem.ReadSlot(frame + regBase))
-			if deliverReturn(frame, funcIdx, ret) {
+			if frame == termFrame {
 				return ret, nil
 			}
+			frame, funcIdx, off = vm.nativeReturn(frame, funcIdx, ret)
+			fn = vm.nat.Fns[funcIdx]
 		default:
 			// A handoff: the bytecode tier steps the instruction its code names in the frame.
 			pc := load.HandoffPC(code)
@@ -240,35 +199,49 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				vm.countHandoff(frame, funcIdx, pc)
 			}
 			saved := vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
-			// The step allocates, as the bytecode tier does: collect first. Not at an async call's
-			// handoff (acct): the frames its body's exit left above the call's charge frame are no
-			// parked exit's until the driver takes that exit, where it collects.
-			acct := vm.takeAsyncCall()
-			if acct == 0 {
-				vm.collectAtExit()
-			}
 			var next uint32
 			var v value.Value
 			var err error
-			if acct != 0 {
-				next, err = vm.asyncCallOp(frame, funcIdx, pc, acct)
-			} else if vm.mem.ReadUint8(mem.HdrHostCall) != 0 && vm.hostCallMark(code) {
-				next, err = vm.hostCallOp(frame, funcIdx, pc)
+			if mark := vm.mem.ReadUint8(mem.HdrHostCall); mark == 0 || mark == mem.HostCallAsync {
+				// The step allocates, as the bytecode tier does: collect first. Not at an async call's
+				// handoff (acct): the frames its body's exit left above the call's charge frame are no
+				// parked exit's until the driver takes that exit, where it collects.
+				if acct := vm.takeAsyncCall(); acct != 0 {
+					next, err = vm.asyncCallOp(frame, funcIdx, pc, acct)
+				} else {
+					vm.collectAtExit()
+					next, v, err = vm.baselineOp(frame, funcIdx, pc)
+				}
 			} else {
-				next, v, err = vm.baselineOp(frame, funcIdx, pc)
+				vm.collectAtExit()
+				if vm.hostCallMark(code) {
+					// A host function the call kernel did not finish: the common return goes straight back
+					// to the code past the call.
+					if err = vm.hostCallOp(frame, funcIdx, pc); err == nil && (vm.suspendKind == suspendNone || frame != termFrame) {
+						vm.nat.PopExit(saved)
+						off = load.HandoffNext(code)
+						continue
+					}
+				} else {
+					next, v, err = vm.baselineOp(frame, funcIdx, pc)
+				}
 			}
 			switch {
 			case err != nil:
-				herr := recoverThrow(err, int(pc))
+				f, fi, o, herr := vm.nativeCatch(err, termFrame, frame, funcIdx, hbase, int(pc))
 				vm.nat.PopExit(saved)
 				if herr != nil {
 					return value.Undefined, herr
 				}
+				frame, funcIdx, off = f, fi, o
+				fn = vm.nat.Fns[funcIdx]
 			case next == stepReturned:
 				vm.nat.PopExit(saved)
-				if deliverReturn(frame, funcIdx, v) {
+				if frame == termFrame {
 					return v, nil
 				}
+				frame, funcIdx, off = vm.nativeReturn(frame, funcIdx, v)
+				fn = vm.nat.Fns[funcIdx]
 			case vm.suspendKind != suspendNone && frame == termFrame:
 				// The step parked the generator or async function running this heap frame (docs/68).
 				vm.nat.PopExit(saved)
@@ -282,6 +255,52 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			}
 		}
 	}
+}
+
+// enterNativeCode runs fn's code in frame from code offset off, with the running module's constant
+// pool, and returns the exit code it stops with.
+func (vm *VM) enterNativeCode(fn *shared.Fn, frame mem.Ref, off int) uint64 {
+	arena := vm.mem.Bytes()
+	return load.Enter(fn.Code, off, (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)])), &arena[0],
+		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])))
+}
+
+// nativeReturn hands a completed activation's value to its native caller, whose resume reads the out
+// slot, and returns the caller's frame, function and resume offset.
+func (vm *VM) nativeReturn(retFrame mem.Ref, retFnIdx int, ret value.Value) (mem.Ref, int, int) {
+	callerFrame, callerFunc, callerOff, _ := vm.readNativeCallRecord(retFrame, vm.nat.Fns[retFnIdx].NumRegs)
+	vm.mem.PopFrame(retFrame)
+	vm.adoptFnRealm(callerFunc)
+	vm.mem.WriteSlot(vm.mem.OutSlot(0), ret.Pair())
+	return callerFrame, callerFunc, callerOff
+}
+
+// nativeCatch is the driver-local catch of a throw at instruction pc of frame: a handler of a frame of
+// the segment ending at termFrame resumes that frame's code (the frame, function and offset it
+// returns); any other throw propagates out (the error).
+func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase uint32, pc int) (mem.Ref, int, int, error) {
+	for {
+		cf, cfi, landing, caught, rerr := vm.executorCatch(e, termFrame, frame, funcIdx, hbase, pc)
+		if !caught {
+			break
+		}
+		frame, funcIdx = cf, cfi
+		vm.adoptFnRealm(funcIdx)
+		if rerr == nil {
+			return frame, funcIdx, landing, nil
+		}
+		e, pc = rerr, vm.nativePCAt(cfi, landing)
+	}
+	rf, rfi, resume, handled, herr := vm.loweredLocalCatch(e, termFrame, frame, funcIdx, hbase, pc,
+		func(f mem.Ref, fi int) (mem.Ref, int, int) {
+			caller, callerFn, callerOff, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fi].NumRegs)
+			return caller, callerFn, callerOff
+		})
+	if !handled {
+		return frame, funcIdx, 0, herr
+	}
+	vm.adoptFnRealm(rfi)
+	return rf, rfi, resume, nil
 }
 
 // hostCallMark clears the call kernel's host-call mark (mem.HdrHostCall), which a handoff of any
