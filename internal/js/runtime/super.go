@@ -223,7 +223,11 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 		}
 		saved := vm.pendingNewTarget
 		vm.pendingNewTarget = newTarget // the host-call site hands this to ctor, and to nothing else
+		// Only this frame holds the instance: an embedder's constructor that calls into JS lets a
+		// collection run, which must find it rooted.
+		locals := vm.PushHostLocal(thisObj)
 		res, err := vm.Call(ctor, thisObj, args)
+		vm.TruncateHostLocals(locals)
 		vm.pendingNewTarget = saved
 		if err != nil {
 			return value.Undefined, err

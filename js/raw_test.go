@@ -1,6 +1,9 @@
 package js
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 // A raw host function reads its arguments where the engine holds them: the count, an argument
 // passed back unchanged, undefined past the ones passed, a value kept past the call (made a Value)
@@ -67,6 +70,45 @@ func TestRawFunction(t *testing.T) {
 		const ctx = { c: 1 }; setc(ctx); out.push(getc() === ctx);
 		out.join("|")`)).String()
 	if want := "3|true|true|true|0|1|true|raw no|true|1|0|true"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// A raw constructor's instance lives while its body runs: the construct that made it holds it only
+// in Go, so a collection the body lets run (a call into JS that churns) must find it rooted.
+func TestRawConstructorThisSurvivesCollection(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	gcs := 0
+	r.OnGC(func(start bool) {
+		if start {
+			gcs++
+		}
+	})
+	tag, err := r.PropKey("tag")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctor := must(t)(r.NewRawConstructor("C", func(c RawCall) (Raw, error) {
+		before := gcs
+		if _, err := c.Call(c.Arg(0), Raw{}); err != nil {
+			return Raw{}, err
+		}
+		if gcs == before {
+			return Raw{}, errors.New("no collection ran")
+		}
+		made, err := c.String("made")
+		if err != nil {
+			return Raw{}, err
+		}
+		return Raw{}, c.Set(c.This(), tag, made)
+	}))
+	if err := r.Set("C", ctor); err != nil {
+		t.Fatal(err)
+	}
+	got := must(t)(r.RunString(localChurn + `const out = [];
+		for (let i = 0; i < 3; i++) { const o = new C(churn); out.push(o instanceof C, Object.keys(o).join(), o.tag) }
+		out.join("|")`)).String()
+	if want := "true|tag|made|true|tag|made|true|tag|made"; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
