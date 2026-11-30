@@ -42,3 +42,21 @@ TextDecoderStream {
 }
 constructor,decode,encoding,fatal,ignoreBOM constructor,encode,encodeInto,encoding
 true true
+ERR_INVALID_THIS Value of "this" must be of type TextDecoder
+"h"
+ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5)
+"h"
+ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+"h"
+"h"
+"h"
+"h"
+"h"
+"h"
+""
+""
+stream read
+ERR_INVALID_ARG_TYPE
+""
+"" "h"
+3

@@ -26,4 +26,17 @@ const dout = []; for await (const c of ds.readable) dout.push(c); log(JSON.strin
 log(ts); log(new TextDecoderStream('utf-16le', { fatal: true }));
 log(Object.getOwnPropertyNames(TextDecoder.prototype).sort().join(), Object.getOwnPropertyNames(TextEncoder.prototype).sort().join());
 const { TextDecoder: UD, TextEncoder: UE } = require('util'); log(UD === TextDecoder, UE === TextEncoder);
+try { TextDecoder.prototype.decode.call({}, new Uint8Array(1)); } catch (e) { log(e.code, e.message); }
+for (const opts of [5, 'x', null, function () {}, { stream: 0 }]) {
+  try { log(JSON.stringify(new TextDecoder().decode(new Uint8Array([104]), opts))); } catch (e) { log(e.code, e.message); }
+  try { log(JSON.stringify(new TextDecoder('utf-16le').decode(new Uint8Array([104, 0]), opts))); } catch (e) { log(e.code, e.message); }
+}
+for (const label of ['utf-8', 'utf-16le']) {
+  const ab = new ArrayBuffer(4); new Uint8Array(ab).set([104, 0, 105, 0]);
+  try { log(JSON.stringify(new TextDecoder(label).decode(new Uint8Array(ab), { get stream() { ab.transfer(); return false; } }))); } catch (e) { log(e.code, e.message); }
+}
+try { new TextDecoder().decode('str', { get stream() { log('stream read'); return false; } }); } catch (e) { log(e.code); }
+try { log(JSON.stringify(new TextDecoder('windows-1252').decode(new Uint8Array([0x80]), 5))); } catch (e) { log(e.code); }
+{ const d = new TextDecoder('utf-16le'); log(JSON.stringify(d.decode(new Uint8Array([104]), null)), JSON.stringify(d.decode(new Uint8Array([0])))); }
+{ let n = 0; const d = new TextDecoder(); const o = { get stream() { n++; return true; } }; d.decode(new Uint8Array([104]), o); d.decode(new Uint8Array([105]), o); log(n); }
 })();

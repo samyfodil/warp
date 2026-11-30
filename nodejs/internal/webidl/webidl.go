@@ -200,6 +200,19 @@ func (c *Class) defineOp(o js.Value, name string, length int, fn js.Func) error 
 	return o.DefineDataProperty(name, f, true, true, true)
 }
 
+// RawMethod is Method for a raw host function, which reads its receiver and arguments where the
+// engine holds them (js.RawFunc).
+func (c *Class) RawMethod(name string, length int, fn js.RawFunc) error {
+	f, err := c.r.NewRawFunction(name, fn)
+	if err != nil {
+		return err
+	}
+	if err := setLength(c.r, f, length); err != nil {
+		return err
+	}
+	return c.Proto.DefineDataProperty(name, f, true, true, true)
+}
+
 func (c *Class) defineAttr(o js.Value, name string, get, set js.Func) error {
 	g, err := c.function("get "+name, get)
 	if err != nil {
@@ -228,6 +241,13 @@ func setLength(r *js.Runtime, f js.Value, n int) error {
 // Data returns the Go data of type T that v carries, if it does.
 func Data[T any](r *js.Runtime, v js.Value) (T, bool) {
 	d, _ := r.HostData(v)
+	t, ok := d.(T)
+	return t, ok
+}
+
+// RawData is Data for a raw call's value.
+func RawData[T any](c js.RawCall, x js.Raw) (T, bool) {
+	d, _ := c.HostData(x)
 	t, ok := d.(T)
 	return t, ok
 }
@@ -598,31 +618,29 @@ func DefineInspect(r *js.Runtime, proto js.Value, style InspectStyle, fields fun
 }
 
 // BufferSourceBytes is the bytes a BufferSource names (an ArrayBuffer, a SharedArrayBuffer, a typed
-// array or a DataView), aliasing its store; ok is false for anything else.
+// array or a DataView), aliasing its store: none for a detached buffer or a view past its buffer's
+// end, as node reads them. ok is false for anything else.
 func BufferSourceBytes(r *js.Runtime, v js.Value) ([]byte, bool) {
-	if !v.IsObject() {
-		return nil, false
-	}
 	if b, ok := r.Bytes(v); ok {
 		return b, true
 	}
-	if r.InternalClass(v) != "DataView" {
+	if v.IsArrayBufferView() || r.InternalClass(v) == "ArrayBuffer" {
+		return []byte{}, true
+	}
+	return nil, false
+}
+
+// RawBufferSourceBytes is BufferSourceBytes for a raw call's value.
+func RawBufferSourceBytes(c js.RawCall, x js.Raw) ([]byte, bool) {
+	if b, ok := c.Bytes(x); ok {
+		return b, true
+	}
+	if !x.IsObject() {
 		return nil, false
 	}
-	buf, err := v.Get("buffer")
+	v, err := c.Value(x)
 	if err != nil {
 		return nil, false
 	}
-	off, err1 := v.Get("byteOffset")
-	n, err2 := v.Get("byteLength")
-	if err1 != nil || err2 != nil {
-		return nil, false
-	}
-	whole, ok := r.Bytes(buf)
-	o, _ := off.ToInteger()
-	l, _ := n.ToInteger()
-	if !ok || o < 0 || o+l > int64(len(whole)) {
-		return nil, false
-	}
-	return whole[o : o+l], true
+	return BufferSourceBytes(c.Runtime(), v)
 }

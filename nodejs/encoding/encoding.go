@@ -104,20 +104,62 @@ func (s *state) newDecoder(label, opts js.Value) (*decoder, error) {
 // decode decodes bytes, stream telling whether more follow. Like node, a windows-1252 decoder not in
 // a stream takes each byte for the code point of the same number (node's latin1 fast path).
 func (s *state) decode(d *decoder, b []byte, stream bool) (js.Value, error) {
+	str, err := s.decodeString(d, b, stream)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.r.ToValue(str)
+}
+
+// decodeStream reads decode's options as node does. A UTF-8 or windows-1252 decoder never streamed
+// is on its fast path: it reads options?.stream and checks nothing else. Off it, options must be an
+// object or null, null meaning a call that does not flush, and options.stream is read (again, by a
+// decoder whose stream option just took it off its fast path).
+func decodeStream(call js.RawCall, d *decoder, opts js.Raw, key js.PropKey) (bool, error) {
+	if !d.streamed && (d.name == "utf-8" || d.name == "windows-1252") {
+		if opts.IsNullish() {
+			return false, nil
+		}
+		v, err := call.Get(opts, key)
+		if err != nil || !call.ToBoolean(v) {
+			return false, err
+		}
+		d.streamed = true
+	}
+	switch {
+	case opts.IsUndefined():
+		return false, nil
+	case opts.IsNullish():
+		return true, nil
+	case !opts.IsObject():
+		v, err := call.Value(opts)
+		if err != nil {
+			return false, err
+		}
+		return false, webidl.InvalidArgType(call.Runtime(), "options", "of type object", v)
+	}
+	v, err := call.Get(opts, key)
+	if err != nil {
+		return false, err
+	}
+	return call.ToBoolean(v), nil
+}
+
+func (s *state) decodeString(d *decoder, b []byte, stream bool) (string, error) {
 	d.streamed = d.streamed || stream
 	if d.name == "windows-1252" && !d.streamed {
 		rs := make([]rune, len(b))
 		for i, c := range b {
 			rs[i] = rune(c)
 		}
-		return s.r.ToValue(string(rs))
+		return string(rs), nil
 	}
 	str, ok := d.dec.Decode(b, !stream)
 	if !ok {
 		d.dec = textcodec.NewDecoder(d.name, d.fatal, d.ignoreBOM)
-		return js.Value{}, webidl.Coded(s.r, "TypeError", "ERR_ENCODING_INVALID_ENCODED_DATA", "The encoded data was not valid for encoding %s", d.name)
+		return "", webidl.Coded(s.r, "TypeError", "ERR_ENCODING_INVALID_ENCODED_DATA", "The encoded data was not valid for encoding %s", d.name)
 	}
-	return s.r.ToValue(str)
+	return str, nil
 }
 
 func (s *state) init() error {
@@ -300,32 +342,32 @@ func (s *state) defineDecoder() error {
 	}, nil); err != nil {
 		return err
 	}
-	if err := c.Method("decode", 0, func(call js.FunctionCall) (js.Value, error) {
-		d, err := this(call)
+	streamKey, err := r.PropKey("stream")
+	if err != nil {
+		return err
+	}
+	if err := c.RawMethod("decode", 0, func(call js.RawCall) (js.Raw, error) {
+		d, ok := webidl.RawData[*decoder](call, call.This())
+		if !ok {
+			return js.Raw{}, webidl.Coded(r, "TypeError", "ERR_INVALID_THIS", "Value of \"this\" must be of type TextDecoder")
+		}
+		stream, err := decodeStream(call, d, call.Arg(1), streamKey)
 		if err != nil {
-			return js.Value{}, err
+			return js.Raw{}, err
 		}
 		var b []byte
-		if in := call.Argument(0); !in.IsUndefined() {
-			bytes, ok := webidl.BufferSourceBytes(r, in)
+		if in := call.Arg(0); !in.IsUndefined() {
+			bytes, ok := webidl.RawBufferSourceBytes(call, in)
 			if !ok {
-				return js.Value{}, webidl.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"list\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.")
+				return js.Raw{}, webidl.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"list\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.")
 			}
 			b = bytes
 		}
-		opts := call.Argument(1)
-		if !webidl.IsDictionary(opts) && !opts.IsFunction() {
-			return js.Value{}, webidl.InvalidArgType(r, "options", "of type object", opts)
+		str, err := s.decodeString(d, b, stream)
+		if err != nil {
+			return js.Raw{}, err
 		}
-		stream := false
-		if !opts.IsNullish() {
-			v, err := opts.Get("stream")
-			if err != nil {
-				return js.Value{}, err
-			}
-			stream = v.ToBoolean()
-		}
-		return s.decode(d, b, stream)
+		return call.String(str)
 	}); err != nil {
 		return err
 	}
