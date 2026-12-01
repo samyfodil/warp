@@ -81,10 +81,10 @@ type gil struct {
 	drop     atomic.Bool
 	interval atomic.Int64 // microseconds, as CPython keeps it
 	// owner is the goroutine holding it (load.Goroutine), 0 while none does, with gilIdle set while
-	// the holder is outside the runtime, its facade call over (idleGIL): any goroutine takes the GIL
-	// from it as from no holder, and the holder takes it back with one CAS (resumeGIL). One word, so
+	// the holder is outside the runtime, its facade call over (Leave): any goroutine takes the GIL
+	// from it as from no holder, and the holder takes it back with one CAS (Enter). One word, so
 	// that no goroutine sees itself the holder while another takes the GIL from it. waiting counts the
-	// goroutines in takeGIL's wait, each counted before it looks at owner, as idleGIL sets gilIdle
+	// goroutines in takeGIL's wait, each counted before it looks at owner, as Leave sets gilIdle
 	// before it looks at waiting: one of the two sees the other.
 	owner   atomic.Uintptr
 	waiting atomic.Int32
@@ -114,7 +114,7 @@ func (r *Runtime) setDrop(on bool) {
 	}
 }
 
-// takeIdle takes the GIL from an idle holder (idleGIL) for the running goroutine, false when the
+// takeIdle takes the GIL from an idle holder (Leave) for the running goroutine, false when the
 // holder is not idle.
 func (g *gil) takeIdle() bool {
 	o := g.owner.Load()
@@ -154,18 +154,8 @@ func (r *Runtime) HeldBy(me uintptr) bool { return r.gil.owner.Load() == me }
 // Goroutine names the running goroutine while it lives.
 func Goroutine() uintptr { return load.Goroutine() }
 
-// idleGIL is releaseGIL at the end of a facade call: the GIL stays the goroutine's, idle, for its
-// next call to take back at once (resumeGIL); with a goroutine waiting for it, it is released.
-func (r *Runtime) idleGIL() {
-	if r.cpuClock {
-		r.cur.cpu += time.Since(r.cur.since)
-	}
-	g := &r.gil
-	idle := g.owner.Load() | gilIdle
-	g.owner.Store(idle)
-	if g.waiting.Load() == 0 {
-		return
-	}
+// handIdle gives the GIL Leave left idle to the goroutines waiting for it, unless one took it.
+func (g *gil) handIdle(idle uintptr) {
 	g.mu.Lock()
 	if g.owner.CompareAndSwap(idle, 0) {
 		g.held = false
@@ -174,23 +164,17 @@ func (r *Runtime) idleGIL() {
 	g.mu.Unlock()
 }
 
-// resumeGIL takes back the GIL idleGIL left the running goroutine, false when another goroutine took
-// it since.
-func (r *Runtime) resumeGIL(me uintptr) bool {
-	if !r.gil.owner.CompareAndSwap(me|gilIdle, me) {
-		return false
-	}
-	if r.cpuClock {
-		r.cur.since = time.Now()
-	}
-	return true
-}
+// clockOut adds the running thread's time since clockIn to its CPU time.
+func (r *Runtime) clockOut() { r.cur.cpu += time.Since(r.cur.since) }
+
+// clockIn starts the running thread's CPU clock.
+func (r *Runtime) clockIn() { r.cur.since = time.Now() }
 
 // releaseGIL lets another thread run; the caller's state stays in the runtime until another thread
 // takes the GIL, which saves it in the caller's pyThread.
 func (r *Runtime) releaseGIL() uint64 {
 	if r.cpuClock {
-		r.cur.cpu += time.Since(r.cur.since)
+		r.clockOut()
 	}
 	g := &r.gil
 	g.mu.Lock()

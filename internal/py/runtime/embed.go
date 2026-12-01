@@ -147,23 +147,37 @@ func (r *Runtime) StartEmbedded() error {
 // reported, the threads joined, the atexit handlers and finalizers run.
 func (r *Runtime) Close(err error) error { return r.finish(err) }
 
-// Enter starts a facade call of goroutine me (Goroutine): the GIL taken as the main thread. It
-// returns the mark Leave gives back.
+// Enter starts a facade call of goroutine me (Goroutine): the GIL taken back with one CAS when the
+// goroutine's last call left it idle (Leave) and no goroutine took it since, or else taken as the
+// main thread. It returns the mark Leave gives back.
 func (r *Runtime) Enter(me uintptr) (int, error) {
-	if !r.resumeGIL(me) {
+	if !r.gil.owner.CompareAndSwap(me|gilIdle, me) {
 		if err := r.takeGIL(r.mainThread); err != nil {
 			return 0, err
 		}
+	} else if r.cpuClock {
+		r.clockIn()
 	}
 	return len(r.roots), nil
 }
 
 // Leave ends a facade call: the values it held for itself let go, an interrupt it did not see
-// withdrawn, the GIL left idle for the goroutine (idleGIL).
+// withdrawn, and the GIL, as releaseGIL lets it go, left the goroutine's but idle, for its next call
+// to take back at once (Enter); with a goroutine waiting for it, it is released.
 func (r *Runtime) Leave(mark int) {
-	r.dropRoots(mark)
+	if len(r.roots) != mark {
+		r.dropRoots(mark)
+	}
 	r.m.ClearInterrupt()
-	r.idleGIL()
+	if r.cpuClock {
+		r.clockOut()
+	}
+	g := &r.gil
+	idle := g.owner.Load() | gilIdle
+	g.owner.Store(idle)
+	if g.waiting.Load() != 0 {
+		g.handIdle(idle)
+	}
 }
 
 // Pin keeps v alive while the embedding holds it, returning the slot Unpin frees.
