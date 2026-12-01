@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -616,6 +617,9 @@ func (r *Runtime) handoffWhy(frame mem.Ref, fi, pc int, op bytecode.Op, depth ui
 	if depth != 0 {
 		why = " nested"
 	}
+	if r.roomHandoff() {
+		why += " room"
+	}
 	x := r.execOf(r.unitOf(fi), fi)
 	regs := x.deaths[pc]
 	if op == bytecode.OpReturn {
@@ -631,6 +635,20 @@ func (r *Runtime) handoffWhy(frame mem.Ref, fi, pc int, op bytecode.Op, depth ui
 		}
 	}
 	return why
+}
+
+// roomHandoff reports whether the handoff being noted is a kernel's request for room (OutRoom) with
+// the allocation buffer still too full for it: the pacing exit that lets Go collect, one per
+// collection, which lands on whichever allocation finds the buffer full, the largest most often. The
+// request is taken off the header, so a later handoff does not read it again.
+func (r *Runtime) roomHandoff() bool {
+	w := r.m.ReadUint64(mem.HdrCoreOut)
+	if coreout.Out(uint32(w)) != coreout.OutRoom {
+		return false
+	}
+	r.m.WriteUint64(mem.HdrCoreOut, 0)
+	lim := r.m.ReadUint64(mem.HdrPrefixLimit)
+	return lim == 0 || r.m.ReadUint64(mem.HdrHeapNext)+r.m.ReadUint64(mem.HdrCoreArgs) > lim
 }
 
 func (r *Runtime) noteHandoff(key string) {

@@ -33,6 +33,18 @@ func runKernelProgram(t *testing.T, src string, native bool) (string, map[string
 	return out.String(), hits, r.Stats
 }
 
+// storeHandoffs is the attribute stores handed off, less the room requests among them: the pacing
+// exit, one per collection, which the largest inline allocation (an extension cell) takes most often.
+func storeHandoffs(st Stats) int {
+	n := 0
+	for key, c := range st.OpHandoffs {
+		if strings.Contains(key, "set store") && !strings.Contains(key, " room") {
+			n += c
+		}
+	}
+	return n
+}
+
 func handoffsOf(st Stats, ops ...string) int {
 	n := 0
 	for key, c := range st.OpHandoffs {
@@ -341,7 +353,7 @@ def walk(n):
 print(walk(1000))
 `
 	_, _, st := sameAsInterpreter(t, src)
-	if left := handoffsOf(st, "set store"); left > n/30 {
+	if left := storeHandoffs(st); left > n/30 {
 		t.Fatalf("%d attribute store handoffs for %d instances: %v", left, n, st.OpHandoffs)
 	}
 }
@@ -373,7 +385,7 @@ def walk(n):
 print(walk(2000))
 `
 	_, _, st := sameAsInterpreter(t, src)
-	if left := handoffsOf(st, "set store"); left > n/30 {
+	if left := storeHandoffs(st); left > n/30 {
 		t.Fatalf("%d attribute store handoffs for %d instances: %v", left, n, st.OpHandoffs)
 	}
 }
