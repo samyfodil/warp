@@ -19,13 +19,10 @@ func Float(f float64) Value { return Value{model.KFloat, math.Float64bits(f)} }
 
 // Immediate reports whether v is all in its two words, None, a bool, a small int or a float: no
 // object of the arena that a root must keep.
-func Immediate(v Value) bool {
-	switch v[0] {
-	case model.KNone, model.KBool, model.KInt, model.KFloat:
-		return true
-	}
-	return false
-}
+func Immediate(v Value) bool { return v[0] < 64 && immediateKinds>>v[0]&1 != 0 }
+
+const immediateKinds = 1<<model.KNone | 1<<model.KBool | 1<<model.KInt | 1<<model.KFloat
+
 func Bool(b bool) Value {
 	if b {
 		return Value{model.KBool, 1}
