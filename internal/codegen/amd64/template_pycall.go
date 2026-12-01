@@ -710,13 +710,41 @@ const (
 const PyGoEntryMax = 6
 
 // PyGoEntry is Go's way into a Python function's code, with n positional arguments: the window in
-// RDI is a frame Go pushed, which HdrCurrent names, holding the function in slot 1 and the arguments,
-// each one reference, from slot 2. A call template's way in (pyEnter) pushes the callee's frame, the
-// arguments moved into it, and enters it; its return comes back here and the code exits
-// PyGoEntryDone. A check the way in makes that fails exits PyGoEntryDeclined.
+// RDI is the stack's top past its frame header, where Go wrote the function in slot 1 and the
+// arguments from slot 2. The code pushes the frame as mem.PushFrameNoZero does, names it Go's in
+// HdrCurrent, empties slot 0 and counts each argument one reference more, a dead one (which only
+// Go's incRef revives) declining first. A call template's way in (pyEnter) then pushes the callee's
+// frame, the arguments moved into it, and enters it; its return comes back here and the code exits
+// PyGoEntryDone. A check that fails exits PyGoEntryDeclined, with the frame pushed when HdrStackSP
+// is past it.
 func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 	t := b.reset()
 	var slow []int
+	for i := range n {
+		t.pyLoadReg(pcRAX, slot(2+i))
+		t.pyLoadReg(pcR8, slot(2+i)+payloadOff)
+		t.pyIncRefCheck(pcRAX, pcR8, pcR11, &slow)
+	}
+	t.a.emit(0x49, 0x89, 0xFB)                      // mov r11, rdi
+	t.a.emit(0x49, 0x29, 0xF3)                      // sub r11, rsi
+	t.a.emit(0x49, 0x83, 0xEB, mem.FrameHeaderSize) // sub r11, 8: the frame
+	t.a.emit(0x44, 0x89, 0x5F, 0xF8)                // mov [rdi-8], r11d: prevSP
+	t.a.emit(0xC7, 0x47, 0xFC)                      // mov dword [rdi-4], 2+n: numSlots
+	t.a.u32(uint32(2 + n))
+	t.a.emit(0x4D, 0x8D, 0xA3) // lea r12, [r11+the frame's size]
+	t.a.u32(mem.FrameHeaderSize + uint32(2+n)*slotSize)
+	t.pcMem(true, []byte{0x89}, pcR12, pcRSI, mem.HdrStackSP)
+	t.a.emit(0x49, 0xBC) // mov r12, Go's caller sentinel
+	t.a.u64(0xFFFFFFFF << 32)
+	t.a.emit(0x4D, 0x09, 0xDC) // or r12, r11
+	t.pcMem(true, []byte{0x89}, pcR12, pcRSI, mem.HdrCurrent)
+	t.a.emit(0x0F, 0x57, 0xC0)       // xorps xmm0, xmm0
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x07) // movdqu [rdi], xmm0
+	for i := range n {
+		t.pyLoadReg(pcRAX, slot(2+i))
+		t.pyLoadReg(pcR8, slot(2+i)+payloadOff)
+		t.pyIncRefLive(pcRAX, pcR8, pcR11)
+	}
 	t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(1)+payloadOff) // mov r10d, the function object
 	cont := t.pyEnter(false, false, 0, 1, n, 0, false, &slow)
 	if len(t.t.Exits) != 0 {

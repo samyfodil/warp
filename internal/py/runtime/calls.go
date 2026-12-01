@@ -493,49 +493,67 @@ func goEntryCode() (*load.CompiledFn, []int) {
 // the caller: no function's.
 const goCaller = 0xFFFFFFFF
 
-// callIn is callNative made by machine code (load.NewPyGoEntry). Go pushes a frame holding fn and the
-// arguments, and the code pushes the callee's frame as a call template does, so the callee's return
-// lets go of its registers and pops it. Go keeps no record of the callee's frame unless the code exits
-// inside it or a frame it pushed: the callee then becomes the activation Go entered, one frame less
-// deep, and goes on as invoke's does. ok is false, with nothing done, when the code declines the call.
+// callIn is callNative made by machine code (load.NewPyGoEntry): pos written past the stack's top
+// (entryWindow) and the call made there (callEntered). ok is false, with nothing done, when the code
+// declines the call.
 func (r *Runtime) callIn(fn Value, pos []Value) (Value, bool, error) {
-	n := len(pos)
+	p := r.entryArgs(fn, len(pos))
+	if p == nil {
+		return Value{}, false, nil
+	}
+	for i, a := range pos {
+		*(*Value)(unsafe.Add(p, i*mem.SlotSize)) = a
+	}
+	return r.callEntered(fn, len(pos))
+}
+
+// entryArgs is where the n positional arguments of a call of fn from Go into machine code
+// (callEntered) go: slot 2 of the frame the call pushes at the stack's top, fn written in its slot 1,
+// for the caller to write them before anything else runs in the runtime; nil when no such call can
+// be made now.
+func (r *Runtime) entryArgs(fn Value, n int) unsafe.Pointer {
 	if n >= len(r.goOffs) || r.tracers != 0 || len(r.zero) != 0 || r.zeroKept != 0 || r.zeroDue ||
 		r.m.Attention() != 0 && (r.m.InterruptRequested() || r.switchOrGCDue()) {
-		return Value{}, false, nil
-	}
-	stage, err := r.m.PushFrameNoZero(uint32(2 + n))
-	if err != nil {
-		return Value{}, false, nil
+		return nil
 	}
 	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
-	w := unsafe.Add(base, uintptr(stage)+mem.FrameHeaderSize)
-	*(*Value)(w) = Value{}
-	*(*Value)(unsafe.Add(w, mem.SlotSize)) = fn
-	for i, a := range pos {
-		*(*Value)(unsafe.Add(w, (2+i)*mem.SlotSize)) = a
-		if mayCount(a[0]) {
-			r.incRef(a)
-		}
+	sp := uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))
+	if sp+mem.FrameHeaderSize+uintptr(2+n)*mem.SlotSize > uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackLimit))) {
+		return nil
 	}
-	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = uint64(uint32(stage)) | goCaller<<32
+	w := unsafe.Add(base, sp+mem.FrameHeaderSize)
+	*(*Value)(unsafe.Add(w, mem.SlotSize)) = fn
+	return unsafe.Add(w, 2*mem.SlotSize)
+}
+
+// callEntered calls fn with the n arguments entryArgs' slots hold, in its code. The code pushes
+// the window as a frame of Go's, the arguments counted, and pushes the callee's frame as a call
+// template does, so the callee's return lets go of its registers and pops it. Go keeps no record of
+// the callee's frame unless the code exits inside it or a frame it pushed: the callee then becomes
+// the activation Go entered, one frame less deep, and goes on as invoke's does. ok is false, with
+// nothing done, when the code declines the call.
+func (r *Runtime) callEntered(fn Value, n int) (Value, bool, error) {
+	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
+	stage := uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))
+	w := unsafe.Add(base, stage+mem.FrameHeaderSize)
 	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = uint64(max(r.recursionLimit()-len(r.frames), 0)) << 32
 	r.Stats.Entries++
 	r.m.SetInlineFree(r.inlineDeaths())
 	exit := load.EnterHooked(r.goCode, r.goOffs[n], (*uint64)(w), (*byte)(base), (*uint64)(base), &r.hook)
 	r.gcs.died += r.m.TakeInlineFreed()
 	if exit != load.PyGoEntryDone {
-		return r.callInExit(fn, stage, n, exit)
+		return r.callInExit(fn, mem.Ref(stage), n, exit)
 	}
-	// The callee's result, one reference, in the out slot past stage, as a frame Go pops leaves the
-	// value its return read.
+	// The callee's result, one reference, in the out slot past the frame, as a frame Go pops leaves
+	// the value its return read. The arena may have moved.
 	r.Stats.Returned++
 	r.Stats.GoEntered++
-	v := *(*Value)(unsafe.Add(w, (2+n)*mem.SlotSize+mem.FrameHeaderSize))
+	base = unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = uint64(stage)
+	v := *(*Value)(unsafe.Add(base, stage+2*mem.FrameHeaderSize+uintptr(2+n)*mem.SlotSize))
 	if mayCount(v[0]) {
 		r.decRef(v)
 	}
-	r.m.PopFrame(stage)
 	return v, true, nil
 }
 
@@ -543,8 +561,11 @@ func (r *Runtime) callIn(fn Value, pos []Value) (Value, bool, error) {
 // Go ran while the code did, as a host call at a depth above Go's activation exits.
 func (r *Runtime) callInExit(fn Value, stage mem.Ref, n int, exit uint64) (Value, bool, error) {
 	if exit == load.PyGoEntryDeclined || uint32(r.m.ReadUint64(mem.HdrPyDepth)) == 0 {
-		// Declined, or an interrupt the trampoline saw before the code ran: the arguments are still
-		// in stage.
+		// Declined, or an interrupt the trampoline saw before the code ran: the arguments are in
+		// stage, counted, once the code pushed it.
+		if mem.Ref(r.m.ReadUint64(mem.HdrStackSP)) == stage {
+			return Value{}, false, nil
+		}
 		for _, a := range r.regs(stage, 2+n)[2:] {
 			if mayCount(a[0]) {
 				r.decRef(a)

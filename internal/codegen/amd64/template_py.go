@@ -1042,6 +1042,20 @@ func (t *tmpl) pyIncRef(k, p, w byte, slow *[]int) {
 	t.patchAll(none)
 }
 
+// pyIncRefLive counts one more reference to the value of kind register k and payload register p, a
+// live one: a mortal object's count goes up. It uses w.
+func (t *tmpl) pyIncRefLive(k, p, w byte) {
+	var none []int
+	t.pyCounted(k, p, &none)
+	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
+	t.pyRegImm(8, w, pyRCImmortal)
+	immortal := t.a.jLongCond(0x85)
+	t.pyRegImm(0, w, pyRCOne)
+	t.pyMem(0x89, w, p, -mem.CellPrefixSize)
+	t.a.patchRel32At(immortal, t.a.label())
+	t.patchAll(none)
+}
+
 // pyDecRefCheck joins slow unless one reference fewer to the value of kind register k and payload
 // register p leaves a counted object alive (decRef queues it in the zero table at zero): an uncounted
 // value, an immortal object, or one counted more than the references the instruction lets go of, this

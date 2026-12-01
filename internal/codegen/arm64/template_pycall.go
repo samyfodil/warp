@@ -223,13 +223,37 @@ const (
 const PyGoEntryMax = 6
 
 // PyGoEntry is Go's way into a Python function's code, with n positional arguments: the window in
-// X0 is a frame Go pushed, which HdrCurrent names, holding the function in slot 1 and the arguments,
-// each one reference, from slot 2. A call template's way in (pyCallWith) pushes the callee's frame,
-// the arguments moved into it, and enters it; its return comes back here and the code exits
-// PyGoEntryDone. A check the way in makes that fails exits PyGoEntryDeclined.
+// X0 is the stack's top past its frame header, where Go wrote the function in slot 1 and the
+// arguments from slot 2. The code pushes the frame as mem.PushFrameNoZero does, names it Go's in
+// HdrCurrent, empties slot 0 and counts each argument one reference more, a dead one (which only
+// Go's incRef revives) declining first. A call template's way in (pyCallWith) then pushes the
+// callee's frame, the arguments moved into it, and enters it; its return comes back here and the
+// code exits PyGoEntryDone. A check that fails exits PyGoEntryDeclined, with the frame pushed when
+// HdrStackSP is past it.
 func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 	t := b.reset()
 	var x pyCallExits
+	for i := range n {
+		t.ldrAbs(9, regWindow, t.slot(2+i))
+		t.ldrAbs(11, regWindow, t.slot(2+i)+payloadOff)
+		t.pyIncRefCheck(9, 11, &x.slow)
+	}
+	t.a.emit32(0xCB000000 | regArena<<16 | regWindow<<5 | 17)                            // sub x17, x0, x1
+	t.a.emit32(0xD1000000 | mem.FrameHeaderSize<<10 | 17<<5 | 17)                        // sub x17, x17, #8: the frame
+	t.a.emit32(0xB8000000 | 0x1F8<<12 | regWindow<<5 | 17)                               // stur w17, [x0, #-8]: prevSP
+	t.a.movz(16, 2+n, 0)                                                                 // movz w16, #2+n
+	t.a.emit32(0xB8000000 | 0x1FC<<12 | regWindow<<5 | 16)                               // stur w16, [x0, #-4]: numSlots
+	t.a.emit32(0x91000000 | (mem.FrameHeaderSize+uint32(2+n)*slotSize)<<10 | 17<<5 | 16) // add x16, x17, #the frame's size
+	t.a.strX(16, regArena, mem.HdrStackSP)
+	t.a.movImm64(16, 0xFFFFFFFF<<32)             // Go's caller sentinel
+	t.a.emit32(0xAA000000 | 17<<16 | 16<<5 | 16) // orr x16, x16, x17
+	t.a.strX(16, regArena, mem.HdrCurrent)
+	t.a.emit32(0xA9000000 | 31<<10 | regWindow<<5 | 31) // stp xzr, xzr, [x0]
+	for i := range n {
+		t.ldrAbs(9, regWindow, t.slot(2+i))
+		t.ldrAbs(11, regWindow, t.slot(2+i)+payloadOff)
+		t.pyIncRefLive(9, 11)
+	}
 	t.pyCallWith(0, 1, 2, n, 0, 1, &x, false)
 	if len(t.t.Exits) != 0 {
 		panic("arm64: a Go entry's way in exits")
