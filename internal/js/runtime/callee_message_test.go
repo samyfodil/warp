@@ -88,3 +88,21 @@ func TestCalleeMessage(t *testing.T) {
 		}
 	}
 }
+
+// A site that throws again names its callee as it did the first time, from the text found then.
+func TestCalleeMessageRepeated(t *testing.T) {
+	src := `var r = [];
+function f(o) { try { o.g() } catch (e) { r.push(e.message) } try { new o.C() } catch (e) { r.push(e.message) } }
+for (var i = 0; i < 50; i++) f(i % 2 ? {} : { g: 1, C: 'x' });
+r.slice(0, 4).join('|') + ' ' + r.every((m, i) => m === r[i % 2])`
+	want := "o.g is not a function|o.C is not a constructor|o.g is not a function|o.C is not a constructor true"
+	for _, tr := range stackTiers {
+		got, vm := runStackProg(t, src, tr.opts...)
+		if got != want {
+			t.Errorf("[%s]: got %q, want %q", tr.name, got, want)
+		}
+		if len(vm.callees) != 2 {
+			t.Errorf("[%s]: %d call sites kept, want 2", tr.name, len(vm.callees))
+		}
+	}
+}
