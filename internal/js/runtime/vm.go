@@ -819,6 +819,9 @@ func (vm *VM) Interrupt() { vm.mem.RequestInterrupt() }
 // ClearInterrupt withdraws an Interrupt (or an expired deadline's request). The owner goroutine.
 func (vm *VM) ClearInterrupt() { vm.mem.ClearInterrupt() }
 
+// InterruptPending reports whether ClearInterrupt has a request to clear.
+func (vm *VM) InterruptPending() bool { return vm.mem.InterruptPending() }
+
 // interruptErr is the error an observed interrupt request aborts with: the deadline's, once its timer
 // fired or its time has passed.
 func (vm *VM) interruptErr() error {

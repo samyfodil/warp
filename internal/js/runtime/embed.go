@@ -18,7 +18,7 @@ import (
 // Run and module evaluation drain on their own. A returned error is an engine fault; a JS throw
 // inside a reaction rejects that reaction's promise, as it does everywhere else.
 func (vm *VM) RunJobs() error {
-	if len(vm.keptObjects) == 0 && !vm.JobsPending() {
+	if vm.Idle() {
 		return nil
 	}
 	_, err := vm.drainAfterMain(value.Undefined, nil)
@@ -52,6 +52,11 @@ func (vm *VM) RunNestedJobs() error {
 		return nil
 	}
 	return vm.RunJobs()
+}
+
+// Idle reports whether RunJobs has nothing to do: no job pending and no object kept for the job's end.
+func (vm *VM) Idle() bool {
+	return len(vm.keptObjects) == 0 && vm.mem.ReadUint32(mem.HdrJobHead) == 0 && len(vm.asyncWaits) == 0 && !vm.finRegPending
 }
 
 // JobsPending reports whether RunJobs has anything to do: a queued job, an outstanding
