@@ -27,7 +27,7 @@ func TestPyBytecodeGolden(t *testing.T) {
 	var paths []string
 	err := filepath.WalkDir("../stdlib", func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".py") {
-			paths = append(paths, path)
+			paths = append(paths, filepath.ToSlash(path))
 		}
 		return err
 	})
