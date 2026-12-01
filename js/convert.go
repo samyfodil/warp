@@ -859,15 +859,26 @@ func (r *Runtime) typed(body func() (value.Value, error)) (res value.Value, err 
 	r.vm.HoldCollection()
 	frames := len(r.bodies)
 	r.bodies = append(r.bodies, goCode)
+	// A body that does not return, panicking, has the deferred call end it and recover.
+	ended := false
 	defer func() {
-		r.bodies = r.bodies[:frames]
-		r.vm.ReleaseCollection()
-		r.depth--
-		if p := recover(); p != nil {
-			res, err = value.Undefined, r.fromPanic(p)
+		if !ended {
+			r.endTyped(frames)
+			if p := recover(); p != nil {
+				res, err = value.Undefined, r.fromPanic(p)
+			}
 		}
 	}()
-	return body()
+	res, err = body()
+	ended = true
+	r.endTyped(frames)
+	return res, err
+}
+
+func (r *Runtime) endTyped(frames int) {
+	r.bodies = r.bodies[:frames]
+	r.vm.ReleaseCollection()
+	r.depth--
 }
 
 func (r *Runtime) result(err error, out value.Value) (value.Value, error) {

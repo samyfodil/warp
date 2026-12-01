@@ -10,6 +10,13 @@ func xcallRun(b *testing.B, r *Runtime) {
 		b.Fatal(err)
 	}
 	n := must(b)(r.ToValue(1000))
+	v, err := r.Call(fn, Value{}, n)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if s, err := v.ToNumber(); err != nil || s != 499500 {
+		b.Fatalf("sum %v %v", s, err)
+	}
 	b.ReportAllocs()
 	for b.Loop() {
 		if _, err := r.Call(fn, Value{}, n); err != nil {

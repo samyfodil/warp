@@ -65,7 +65,7 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 
 	// URI and Annex B escapes, well-formedness, lastIndexOf.
 	{"encodeURIComponent", `function f(s) { return encodeURIComponent(s) }`, `"a b"`, `"ab c".repeat(1 << 23)`},
-	{"decodeURIComponent", `function f(s) { return decodeURIComponent(s) }`, `"%41"`, `"%41".repeat(1 << 23)`},
+	{"decodeURIComponent", `function f(s) { return decodeURIComponent(s) }`, `"%41"`, `"%41".repeat(1 << 24)`},
 	{"escape", `function f(s) { return escape(s) }`, `"a b"`, `"ab c".repeat(1 << 23)`},
 	{"unescape", `function f(s) { return unescape(s) }`, `"%41"`, `"%41".repeat(1 << 23)`},
 	{"lastIndexOf", `function f(s) { return s.lastIndexOf("zzz") }`, `"ab"`, `"abcdefgh".repeat(1 << 23)`},
