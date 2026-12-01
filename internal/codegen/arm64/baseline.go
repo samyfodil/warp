@@ -241,8 +241,8 @@ func runAt(c *CompiledFn, off int, window, arena []byte, constsOff int, note boo
 	}
 	// Every check reads the arena header's interrupt word, so code run without an arena gets a zeroed
 	// header to read instead of address 0.
-	if len(arena) < mem.HdrGPreempt+8 {
-		arena = make([]byte, mem.HdrGPreempt+8)
+	if len(arena) < mem.HeaderSize {
+		arena = make([]byte, mem.HeaderSize)
 	}
 	arenaPtr := &arena[0]
 	// Record the goroutine for mem.RequestInterrupt before callNative reads the interrupt word: the

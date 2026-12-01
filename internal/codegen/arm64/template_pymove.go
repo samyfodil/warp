@@ -48,8 +48,7 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	// An old value this write would leave at zero goes to Go, which lets go of it and then of the
 	// deaths, as the interpreter's slot write and loop do.
 	var last pySlow
-	t.pyAlive(9, 11, 2, &last)
-	t.pyDecRef(9, 11)
+	t.pyAliveDecRef(9, 11, 2, &last)
 	if moved {
 		t.pyDecRef(13, 15)
 	}
@@ -91,15 +90,14 @@ func (t *tmpl) pyClear(a uint16) bool {
 	t.strX(31, t.slot(a))
 	t.strX(31, t.slot(a)+payloadOff)
 	var last pySlow
-	t.pyAlive(9, 11, 2, &last)
-	t.pyDecRef(9, 11)
+	t.pyAliveDecRef(9, 11, 2, &last)
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyLand(&last)
 	t.pyOwedOld()
 	t.pyDropOwed(nil)
 	t.owed()
-	if len(s.conds)+len(s.cbs) != 0 {
+	if !s.empty() {
 		t.pyHandoff(&s)
 	}
 	return true

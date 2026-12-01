@@ -40,5 +40,8 @@ func runTemplate(t *testing.T, op bytecode.Op, a, b, c uint16, deaths []uint16, 
 		t.Fatal(err)
 	}
 	defer fn.Free()
+	if arena == nil {
+		arena = pyHeader()
+	}
 	return arm64.RunAt(fn, 0, window, arena, -1)
 }

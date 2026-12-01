@@ -29,6 +29,16 @@ func newOpsRuntime(t *testing.T) *Runtime {
 	return r
 }
 
+// pyHeader is an arena's header alone, its kind table (mem.HdrPyCounted) filled as the runtime
+// fills it, for a template run without an arena.
+func pyHeader() []byte {
+	h := make([]byte, mem.HeaderSize)
+	for k := range mem.PyCountedBytes {
+		h[mem.HdrPyCounted+k] = model.KindBits(uint64(k))
+	}
+	return h
+}
+
 // opValues is the operands the template tests try: small ints at the edges of the fast paths, floats
 // with their signed zeros, infinities and NaN, and kinds the templates hand off.
 func opValues(t *testing.T, r *Runtime) []Value {

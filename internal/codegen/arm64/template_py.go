@@ -158,15 +158,15 @@ func pyOwes(op bytecode.Op) bool {
 	return true
 }
 
-// pySlow is the branches of a Python template to its handoff: B.conds, and CBZs or CBNZs.
-type pySlow struct{ conds, cbs []int }
+// pySlow is the branches of a Python template to its handoff: B.conds, CBZs or CBNZs, and TBZs or
+// TBNZs.
+type pySlow struct{ conds, cbs, tbs []int }
+
+func (s *pySlow) empty() bool { return len(s.conds)+len(s.cbs)+len(s.tbs) == 0 }
 
 // pyHandoff points the slow branches here and hands the instruction off.
 func (t *tmpl) pyHandoff(s *pySlow) {
-	t.patchAll(s.conds)
-	for _, at := range s.cbs {
-		t.a.patchCbz(at, len(t.a.buf))
-	}
+	t.pyLand(s)
 	t.handoff()
 }
 
@@ -232,6 +232,22 @@ func (t *tmpl) pyAlive(k, p byte, n int, s *pySlow) {
 	t.pyLand(&none)
 }
 
+// pyAliveDecRef is pyAlive and then pyDecRef of the value in one test of its kind: one reference
+// fewer, unless the object is counted fewer than n times, which joins slow with nothing changed. It
+// uses X10 and X12.
+func (t *tmpl) pyAliveDecRef(k, p byte, n int, s *pySlow) {
+	var none pySlow
+	t.pyCounted(k, p, &none)
+	t.pyCountWord(p)
+	t.a.emit32(0xF278019F) // tst x12, #pyRCImmortal
+	none.conds = append(none.conds, t.a.bCond(condNE))
+	t.a.emit32(0xF140001F | uint32(n)*pyRCOne>>12<<10 | 12<<5) // cmp x12, #n*pyRCOne
+	s.conds = append(s.conds, t.a.bCond(condLO))
+	t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
+	t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
+	t.pyLand(&none)
+}
+
 // pyAliveAmong is pyAlive for a value that is let go of along with the values of slots others: n is
 // one more than the releases of its object, its own and those of the others that hold it (payload
 // compares), so it stays alive through all of them. It uses X13 and X14 too.
@@ -261,15 +277,12 @@ func (t *tmpl) pyAliveAmong(k, p byte, others []uint16, s *pySlow) {
 // pyUncounted joins slow unless the kind in X10 is one of model.UncountedKinds; it uses X12.
 func (t *tmpl) pyUncounted(s *pySlow) { t.pyUncountedReg(10, 12, s) }
 
-// pyUncountedReg joins slow unless the kind in register r is one of model.UncountedKinds; it uses
-// register tmp.
+// pyUncountedReg joins slow unless the kind in register r is one of model.UncountedKinds (the kind
+// table's model.KindUncounted); it uses register tmp.
 func (t *tmpl) pyUncountedReg(r, tmp byte, s *pySlow) {
-	t.a.cmpXImm(r, 63)
-	s.conds = append(s.conds, t.a.bCond(condHI))
-	t.a.movImm64(tmp, model.UncountedKinds)
-	t.a.emit32(0x9AC02400 | uint32(r)<<16 | uint32(tmp)<<5 | uint32(tmp)) // lsr tmp, tmp, r
-	t.a.emit32(0xF240001F | uint32(tmp)<<5)                               // tst tmp, #1
-	s.conds = append(s.conds, t.a.bCond(condEQ))
+	t.pyKindBits(r, tmp)
+	s.tbs = append(s.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | 1<<19 | uint32(tmp)) // tbz tmp, #1 (KindUncounted)
 }
 
 // pyRelease lets go of the deaths as the interpreter's loop does: each slot unbound, a counted death's
@@ -299,7 +312,7 @@ func (t *tmpl) pyRelease() {
 
 // pyOwed places the owed exit the branches of s take out of line, past a B the code before it takes.
 func (t *tmpl) pyOwed(s *pySlow) {
-	if len(s.conds)+len(s.cbs) == 0 {
+	if s.empty() {
 		return
 	}
 	done := t.a.bUncond()
@@ -325,8 +338,7 @@ func (t *tmpl) pyDeathsOneByOne() {
 			t.ldrAbs(7, regWindow, t.slot(r))
 			t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
 			var last pySlow
-			t.pyAlive(7, 8, 2, &last)
-			t.pyDecRef(7, 8)
+			t.pyAliveDecRef(7, 8, 2, &last)
 			released := t.a.bUncond()
 			t.pyLand(&last)
 			var hit []int
@@ -962,30 +974,26 @@ func (t *tmpl) pyLand(s *pySlow) {
 	for _, at := range s.cbs {
 		t.a.patchCbz(at, len(t.a.buf))
 	}
+	for _, at := range s.tbs {
+		t.a.patchTbz(at, len(t.a.buf))
+	}
 }
 
-// pyCounted falls through when the value of kind X k and payload X p holds a counted reference
-// (model.CountedLow, model.CountedHigh, a payload other than 0), and leaves the branches taken
-// otherwise in none; it uses X10 and X12.
+// pyCounted falls through when the value of kind X k and payload X p holds a counted reference (a
+// kind the kind table, mem.HdrPyCounted, marks model.KindCounted and a payload other than 0), and
+// leaves the branches taken otherwise in none; it uses X10.
 func (t *tmpl) pyCounted(k, p byte, none *pySlow) {
+	t.pyKindBits(k, 10)
+	none.tbs = append(none.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | 10) // tbz w10, #0 (KindCounted)
 	none.cbs = append(none.cbs, len(t.a.buf))
 	t.a.emit32(0xB4000000 | uint32(p)) // cbz p
-	t.a.cmpXImm(k, 63)
-	high := t.a.bCond(condHI)
-	t.a.movImm64(10, model.CountedLow)
-	t.a.emit32(0x9AC02400 | uint32(k)<<16 | 10<<5 | 10) // lsr x10, x10, k
-	t.a.emit32(0xF240015F)                              // tst x10, #1
-	none.conds = append(none.conds, t.a.bCond(condEQ))
-	counted := t.a.bUncond()
-	t.a.patchBCond(high, len(t.a.buf))
-	t.a.emit32(0xD1000000 | 0x80<<10 | uint32(k)<<5 | 10) // sub x10, k, #0x80
-	t.a.cmpXImm(10, 63)
-	none.conds = append(none.conds, t.a.bCond(condHI))
-	t.a.movImm64(12, model.CountedHigh)
-	t.a.emit32(0x9AC02400 | 10<<16 | 12<<5 | 12) // lsr x12, x12, x10
-	t.a.emit32(0xF240019F)                       // tst x12, #1
-	none.conds = append(none.conds, t.a.bCond(condEQ))
-	t.a.patchBUncond(counted, len(t.a.buf))
+}
+
+// pyKindBits loads kind X k's byte of the kind table (mem.HdrPyCounted) into W dst.
+func (t *tmpl) pyKindBits(k, dst byte) {
+	t.a.emit32(0x8B000000 | uint32(k)<<16 | regArena<<5 | uint32(dst))           // add dst, x1, k
+	t.a.emit32(0x39400000 | mem.HdrPyCounted<<10 | uint32(dst)<<5 | uint32(dst)) // ldrb dst, [dst, #table]
 }
 
 // pyCountWord loads the prefix word of the cell X p names into X12, its arena offset into X10.

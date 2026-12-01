@@ -845,7 +845,7 @@ type tmpl struct {
 	// pyHeld is the registers a call lets go of whose objects something else keeps (a keyword call's
 	// names, which the constants hold): one count fewer each, with no check (pyCallDone).
 	pyHeld []uint16
-	// pyRest is the deaths past a cleared slot's (pyClear).
+	// pyRest is the deaths a template still unbinds itself (pyClear, pyCallDeaths).
 	pyRest []uint16
 }
 

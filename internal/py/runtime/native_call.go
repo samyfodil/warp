@@ -48,10 +48,11 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	}
 	e := t.Tab + mem.CellHeaderSize + mem.Ref(fi)*mem.FnTabEntrySize
 	regs := uint32(f.NumRegs) * mem.SlotSize
-	r.m.WriteUint64(e+mem.FnTabAddrOff, n.code.EntryAddr()+uint64(n.offs[0]))
+	r.m.WriteUint64(e+mem.FnTabAddrOff, n.code.EntryAddr()+uint64(n.callEntry))
 	r.m.WriteUint64(e+mem.FnTabFrameOff, uint64(mem.FrameHeaderSize+regs+mem.PyRecSlots*mem.SlotSize)|uint64(regs)<<32)
 	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(f.NumParams)|uint64(flags)<<32)
 	r.m.WriteUint64(e+mem.FnTabConstsOff, uint64(u.consts+mem.CellHeaderSize)|uint64(n.env)<<32)
+	r.m.WriteUint32(e+mem.PyTabSlotsOff, uint32(f.NumRegs)+mem.PyRecSlots)
 	r.linkDefaults(fi, e)
 }
 

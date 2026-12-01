@@ -32,6 +32,9 @@ type Linked struct {
 	RetStub, IntrStub int32
 	// CallEntry is the offset of the function's call entry (codegen's CallEntry), 0 if it has none.
 	CallEntry int32
+	// PyEntry is a Python function's call templates' entry (codegen's PyCallEntry), before its
+	// first instruction.
+	PyEntry int32
 	// CallResumes is, in a link that counts (SetCounting), each call and construct instruction's
 	// resume, where its callee returns to: the offset a frame materialized as its callee has in its
 	// call record (docs/74 §2.4).
@@ -262,6 +265,14 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		entry, back = baselineEntryCounting(constDisp, counterDisp, callWeight(n)), baselineBackEdgeCounting(constDisp, counterDisp)
 	}
 	k.check(l, entry)
+	if py {
+		closure := -1
+		if fi < len(art.PyFuncs) && art.PyFuncs[fi].Frees != 0 {
+			closure = int(art.PyFuncs[fi].ClosureReg)
+		}
+		l.PyEntry = int32(len(l.Code))
+		l.Code = append(l.Code, k.tb.PyCallEntry(fn.NumParams, fn.NumRegs, closure)...)
+	}
 	k.at = instrAt{art: art, fn: &art.Funcs[fi], fi: fi, self: self, body: body, covered: covered, unit: unitOf(art)}
 	// Results are forwarded in registers (forwarded), but not in a tier-2 relink or a recording body;
 	// fwd is what the instruction before left of its result, register fwdReg, there. A tier-2 body

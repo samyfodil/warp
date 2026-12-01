@@ -201,7 +201,7 @@ func (t *tmpl) pyBuiltinTail(a, b, c uint16) {
 			t.ldrAbs(7, regWindow, t.slot(r))
 			t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
 		}
-		t.pyIncRefLive(7, 8, false)
+		t.pyIncRefLive(7, 8)
 	}
 	t.handoff()
 }

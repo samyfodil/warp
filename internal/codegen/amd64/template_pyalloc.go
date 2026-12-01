@@ -165,8 +165,7 @@ func (t *tmpl) pyWriteOver(a uint16) {
 	t.pyStoreReg(12, slot(a))
 	t.pyStoreReg(10, slot(a)+payloadOff)
 	var last []int
-	t.pyAlive(11, 8, 0, 1, 9, 2, &last)
-	t.pyDecRef(11, 8, 0, 1, 9)
+	t.pyAliveDecRef(11, 8, 9, 2, &last)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -209,7 +208,7 @@ func (t *tmpl) pyBuildTuple(a, b, c uint16) bool {
 	for i := range c {
 		t.pyLoadReg(12, slot(b+i))
 		t.pyLoadReg(13, slot(b+i)+payloadOff)
-		t.pyIncRefCheck(12, 13, 0, 1, 9, &slow)
+		t.pyIncRefCheck(12, 13, 9, &slow)
 	}
 	t.pyElemsCheck(int(c), &slow)
 	t.pyElemsBirth(int(c))
@@ -220,7 +219,7 @@ func (t *tmpl) pyBuildTuple(a, b, c uint16) bool {
 			t.storeImm(slot(b+i), 0)
 			t.storeImm(slot(b+i)+payloadOff, 0)
 		} else {
-			t.pyIncRef(12, 13, 0, 1, 9, &slow)
+			t.pyIncRef(12, 13, 9, &slow)
 		}
 		t.pyMem(0x89, 12, 10, int8(pyElemKind+int(i)*mem.SlotSize))
 		t.pyMem(0x89, 13, 10, int8(pyElemKind+int(i)*mem.SlotSize+payloadOff))
@@ -253,7 +252,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 	for i := range c {
 		t.pyLoadReg(12, slot(b+i))
 		t.pyLoadReg(13, slot(b+i)+payloadOff)
-		t.pyIncRefCheck(12, 13, 0, 1, 9, &slow)
+		t.pyIncRefCheck(12, 13, 9, &slow)
 	}
 	t.pyAllocCells([]uint32{pyListObjTotal, pyElemsTotal(capacity)}, []byte{10, 11}, &slow)
 	t.a.emit(0x49, 0xB9) // mov r9, the object's prefix word
@@ -294,7 +293,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 			t.storeImm(slot(b+i), 0)
 			t.storeImm(slot(b+i)+payloadOff, 0)
 		} else {
-			t.pyIncRef(12, 13, 0, 1, 9, &slow)
+			t.pyIncRef(12, 13, 9, &slow)
 		}
 		t.pyMem(0x89, 12, 11, int8(pyElemKind+int(i)*mem.SlotSize))
 		t.pyMem(0x89, 13, 11, int8(pyElemKind+int(i)*mem.SlotSize+payloadOff))
@@ -357,12 +356,12 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	} else {
 		t.a.emit(0x49, 0x89, 0xC4) // mov r12, rax
 		t.a.emit(0x4D, 0x89, 0xC5) // mov r13, r8
-		t.pyIncRefCheck(12, 13, 0, 1, 9, &slow)
+		t.pyIncRefCheck(12, 13, 9, &slow)
 		if moved(b) {
 			t.storeImm(slot(b), 0)
 			t.storeImm(slot(b)+payloadOff, 0)
 		} else {
-			t.pyIncRef(12, 13, 0, 1, 9, &slow)
+			t.pyIncRef(12, 13, 9, &slow)
 		}
 		t.a.emit(0x4D, 0x89, 0xEA) // mov r10, r13
 		t.pyLoadReg(11, slot(a))
@@ -374,7 +373,7 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	t.a.patchRel32At(seq3, t.a.label())
 	t.a.emit(0x49, 0x89, 0xC4) // mov r12, rax
 	t.a.emit(0x4D, 0x89, 0xC5) // mov r13, r8
-	t.pyIncRefCheck(12, 13, 0, 1, 9, &slow)
+	t.pyIncRefCheck(12, 13, 9, &slow)
 	t.pyElemsCheck(3, &slow)
 	t.pyElemsBirth(3)
 	t.pyLoadReg(12, slot(b))
@@ -383,7 +382,7 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 		t.storeImm(slot(b), 0)
 		t.storeImm(slot(b)+payloadOff, 0)
 	} else {
-		t.pyIncRef(12, 13, 0, 1, 9, &slow)
+		t.pyIncRef(12, 13, 9, &slow)
 	}
 	t.pyElemStoreImm(0, model.KInt, uint64(model.RecIter))
 	t.pyMem(0x89, 12, 10, int8(pyElemKind+mem.SlotSize))

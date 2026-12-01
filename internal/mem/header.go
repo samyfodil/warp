@@ -234,6 +234,13 @@ const (
 	// last read there, then the u32 count of its units, 0 until counted. Sweep and Free clear it, as
 	// they may give the cell to another string.
 	HdrStrCursor = HdrKernelScratch + 8*KernelScratchWords
+
+	// HdrPyCounted is a byte per kind below 256, which a Python runtime fills with its kinds' bits
+	// (model.KindBits), so machine code tests a kind with one load.
+	HdrPyCounted   = HdrStrCursor + 24
+	PyCountedBytes = 256
+	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
+	HeaderSize = HdrPyCounted + PyCountedBytes
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64
@@ -367,6 +374,10 @@ const (
 	PyTabDefaultsOff  = 40
 	PyTabDefaultsNOff = 44
 )
+
+// PyTabSlotsOff is a Python entry's u32 frame slot count, its registers and call record, as
+// PushFrameNoZero writes it in the frame's header.
+const PyTabSlotsOff = 48
 
 // A Python call record is the two slots after the callee's registers (at FnTabMetaOff in its window),
 // written by the call template: the caller's HdrCurrent word, the address the return jumps to, the

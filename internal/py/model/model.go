@@ -148,6 +148,33 @@ const (
 		1<<(KAGenAwait-0x80) | 1<<(KMemView-0x80)
 )
 
+// KindCounted and KindUncounted are the bits of a kind's byte in the arena's kind table
+// (mem.HdrPyCounted): KindCounted for a kind of CountedLow or CountedHigh, KindUncounted for one of
+// UncountedKinds.
+const (
+	KindCounted   = 1
+	KindUncounted = 2
+)
+
+// KindBits is kind k's byte in the arena's kind table.
+func KindBits(k uint64) byte {
+	var b byte
+	switch {
+	case k < 64:
+		if CountedLow>>k&1 != 0 {
+			b |= KindCounted
+		}
+		if UncountedKinds>>k&1 != 0 {
+			b |= KindUncounted
+		}
+	case k >= 0x80 && k < 0xC0:
+		if CountedHigh>>(k-0x80)&1 != 0 {
+			b |= KindCounted
+		}
+	}
+	return b
+}
+
 // FloatRepr is Python's repr of a float: the shortest digits that round-trip, in exponent form outside
 // [1e-4, 1e16) with at least two exponent digits.
 func FloatRepr(f float64) string {

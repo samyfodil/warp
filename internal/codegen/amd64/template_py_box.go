@@ -75,14 +75,13 @@ func (t *tmpl) pySetBox(a, b uint16) {
 	t.a.emit(0x41, 0x89, 0xC2) // mov r10d, eax
 	t.pyLoadReg(12, slot(b))
 	t.pyLoadReg(13, slot(b)+payloadOff)
-	t.pyIncRef(12, 13, 0, 1, 11, &slow)
+	t.pyIncRef(12, 13, 11, &slow)
 	t.pyArenaMem(true, []byte{0x8B}, pcRBX, pcRSI, pcR10, mem.CellHeaderSize)
 	t.pyArenaMem(true, []byte{0x8B}, pcR8, pcRSI, pcR10, mem.CellHeaderSize+payloadOff)
 	t.pyArenaMem(true, []byte{0x89}, pcR12, pcRSI, pcR10, mem.CellHeaderSize)
 	t.pyArenaMem(true, []byte{0x89}, pcR13, pcRSI, pcR10, mem.CellHeaderSize+payloadOff)
 	var last []int
-	t.pyAlive(3, 8, 0, 1, 11, 2, &last)
-	t.pyDecRef(3, 8, 0, 1, 11)
+	t.pyAliveDecRef(3, 8, 11, 2, &last)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)

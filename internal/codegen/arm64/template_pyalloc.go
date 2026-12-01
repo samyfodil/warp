@@ -156,8 +156,7 @@ func (t *tmpl) pyWriteOver(a uint16) {
 	t.strX(14, t.slot(a))
 	t.strX(13, t.slot(a)+payloadOff)
 	var last pySlow
-	t.pyAlive(9, 11, 2, &last)
-	t.pyDecRef(9, 11)
+	t.pyAliveDecRef(9, 11, 2, &last)
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyLand(&last)

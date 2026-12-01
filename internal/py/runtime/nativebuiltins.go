@@ -158,9 +158,13 @@ func (r *Runtime) publishContext() {
 
 // initBuiltinKernels publishes the builtin kernel table (mem.HdrPyBuiltinKernels), an entry per
 // builtin id and then one per builtin type id, the builtins' count in the word before the entries,
-// and the kernels' entry table (mem.HdrJitCore) the call templates jump through.
+// the kernels' entry table (mem.HdrJitCore) the call templates jump through and the kind table
+// (mem.HdrPyCounted).
 func (r *Runtime) initBuiltinKernels() error {
 	r.m.WriteUint64(mem.HdrJitCore, jitcore.Table())
+	for k := range mem.PyCountedBytes {
+		r.m.WriteUint8(mem.HdrPyCounted+mem.Ref(k), model.KindBits(uint64(k)))
+	}
 	n := uint32(len(builtins) + len(types))
 	cell, err := r.m.Alloc(value.TagNativeFnTable, kernelTableHead+n*mem.PyBKEntrySize)
 	if err != nil {

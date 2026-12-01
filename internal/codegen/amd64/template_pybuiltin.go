@@ -144,7 +144,7 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, slow *[]int) int {
 	t.pyArenaMem(true, []byte{0x8B}, pcR13, pcRSI, pcRCX, mem.FrameHeaderSize+payloadOff)
 	t.a.emit(0x49, 0x83, 0xFC, byte(value.KindMissing)) // cmp r12, KindMissing
 	*slow = append(*slow, t.a.jLongCond(0x84))
-	t.pyIncRef(pcR12, pcR13, pcRAX, pcRCX, pcR11, slow)
+	t.pyIncRef(pcR12, pcR13, pcR11, slow)
 	t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrStackSP)
 	t.pyArenaMem(true, []byte{0x8B}, pcR9, pcRSI, pcRCX, mem.FrameHeaderSize+16) // mov r9, the entry
 	t.pyArenaMem(false, []byte{0x83}, 0, pcRSI, pcR9, mem.PyBKHitsOff)           // add dword [entry hits], 1
@@ -177,7 +177,7 @@ func (t *tmpl) pyBuiltinTail(a, b, c uint16) {
 	for i, r := range lets {
 		var none []int
 		t.pyLoadLet(r)
-		t.pyCounted(pcR12, pcR13, pcRAX, pcRCX, &none)
+		t.pyCounted(pcR12, pcR13, &none)
 		t.pyMem(0x8B, pcR11, pcR13, -mem.CellPrefixSize)
 		t.pyRegImm(8, pcR11, pyRCImmortal)
 		none = append(none, t.a.jLongCond(0x85))
@@ -208,7 +208,7 @@ func (t *tmpl) pyBuiltinTail(a, b, c uint16) {
 		}
 		var none []int
 		t.pyLoadLet(lets[i-1])
-		t.pyCounted(pcR12, pcR13, pcRAX, pcRCX, &none)
+		t.pyCounted(pcR12, pcR13, &none)
 		t.pyMem(0x8B, pcR11, pcR13, -mem.CellPrefixSize)
 		t.pyRegImm(8, pcR11, pyRCImmortal)
 		none = append(none, t.a.jLongCond(0x85))

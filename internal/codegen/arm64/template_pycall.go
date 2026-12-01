@@ -206,6 +206,88 @@ func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) 
 	t.pyCallReturned(a, b, c, nlocals, true)
 }
 
+// pyEntryUnroll is the most registers a Python function's call entry unbinds in straight code.
+const pyEntryUnroll = 32
+
+// PyCallEntry is a Python function's call entry (mem.FnTabAddrOff), placed before its first
+// instruction: a call template enters it with the callee's window in X0 holding the parameters (the
+// arguments and linked defaults) and the closure's register (closure, -1 for none). It unbinds the
+// registers from params to numRegs but the closure's, as a pushed frame's are, and falls into the
+// first instruction. It uses X9 to X13.
+func (b *TemplateBuf) PyCallEntry(params, numRegs uint16, closure int) []byte {
+	t := b.reset()
+	if params >= numRegs {
+		return t.a.buf
+	}
+	t.a.movImm64(9, uint64(params)*16)
+	t.a.addX(9, regWindow, 9)
+	if numRegs-params <= pyEntryUnroll {
+		for r := params; r < numRegs; r++ {
+			if int(r) == closure {
+				t.a.emit32(0x91000000 | 16<<10 | 9<<5 | 9) // add x9, x9, #16
+			} else {
+				t.a.emit32(0xA8800000 | 2<<15 | 31<<10 | 9<<5 | 31) // stp xzr, xzr, [x9], #16
+			}
+		}
+		return t.a.buf
+	}
+	kept := closure >= int(params) && closure < int(numRegs)
+	if kept {
+		t.a.movImm64(11, uint64(closure)*16)
+		t.a.addX(11, regWindow, 11)
+		t.a.emit32(0xA9400000 | 13<<10 | 11<<5 | 12) // ldp x12, x13, [x11]
+	}
+	t.a.movImm64(10, uint64(numRegs)*16)
+	t.a.addX(10, regWindow, 10)
+	zero := len(t.a.buf)
+	t.a.emit32(0xA8800000 | 2<<15 | 31<<10 | 9<<5 | 31) // stp xzr, xzr, [x9], #16
+	t.a.emit32(0xEB00001F | 10<<16 | 9<<5)              // cmp x9, x10
+	t.a.patchBCond(t.a.bCond(condLO), zero)
+	if kept {
+		t.a.emit32(0xA9000000 | 13<<10 | 11<<5 | 12) // stp x12, x13, [x11]
+	}
+	return t.a.buf
+}
+
+// pyReturnUnroll is the most registers a return lets go of in straight code.
+const pyReturnUnroll = 16
+
+// pyReleaseSlot counts the value in register r one reference fewer, unless it is the last, whose
+// B.LO it returns with the value's kind in X9 and payload in X11. It uses X10 and X12.
+func (t *tmpl) pyReleaseSlot(r uint16) int {
+	var skip pySlow
+	t.a.emit32(0xA9400000 | t.slot(r)/8<<15 | 11<<10 | regWindow<<5 | 9) // ldp x9, x11, [x0, #the register]
+	t.pyKindBits(9, 10)
+	skip.tbs = append(skip.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | 10) // tbz w10, #0 (KindCounted)
+	skip.cbs = append(skip.cbs, len(t.a.buf))
+	t.a.emit32(0xB4000000 | 11) // cbz x11
+	t.pyCountWord(11)
+	skip.tbs = append(skip.tbs, len(t.a.buf))
+	t.a.emit32(0x37000000 | 8<<19 | 12)                        // tbnz w12, #8 (pyRCImmortal)
+	t.a.emit32(0xF140001F | uint32(2*pyRCOne)>>12<<10 | 12<<5) // cmp x12, #2*pyRCOne
+	last := t.a.bCond(condLO)
+	t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
+	t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
+	t.pyLand(&skip)
+	return last
+}
+
+// pyCallDeaths leaves in t.deaths, until the func it returns puts them back, the deaths a call's
+// continuation still unbinds: slots b to b+c are empty by then, the callee unbound and the arguments
+// moved into its frame (or let go of by the host call), but for a, which the result was moved into.
+func (t *tmpl) pyCallDeaths(a, b, c uint16) func() {
+	deaths := t.deaths
+	t.pyRest = t.pyRest[:0]
+	for _, r := range deaths {
+		if r < b || r > b+c || r == a {
+			t.pyRest = append(t.pyRest, r)
+		}
+	}
+	t.deaths = t.pyRest
+	return func() { t.deaths = deaths }
+}
+
 // pyKwGuard checks, for a keyword call whose positionals start ver slots past the callee, that the
 // callee's code (X3) is the cache entry's at pySite, its kind PyICCallKw and its version ver.
 func (t *tmpl) pyKwGuard(ver uint32, s *pySlow) {
@@ -301,9 +383,8 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0x35000000 | 16) // cbnz w16
 	t.a.patchTbz(dicts, len(t.a.buf))
 	// The depth the recursion limit allows, the stack's room for the frame.
-	t.ldrAbs(16, regArena, mem.HdrPyDepth)
-	t.a.emit32(0xD340FC00 | 32<<16 | 16<<5 | 17) // lsr x17, x16, #32
-	t.a.emit32(0x6B00001F | 17<<16 | 16<<5)      // cmp w16, w17
+	t.a.emit32(0x29400000 | mem.HdrPyDepth/4<<15 | 17<<10 | regArena<<5 | 16) // ldp w16, w17, [x1, #depth]: the depth, its limit
+	t.a.emit32(0x6B00001F | 17<<16 | 16<<5)                                   // cmp w16, w17
 	s.conds = append(s.conds, t.a.bCond(condHS))
 	t.ldrAbs(6, regArena, mem.HdrStackSP)
 	t.ldrWAt(7, 4, mem.FnTabFrameOff)
@@ -352,10 +433,8 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	// The frame, as mem.PushFrameNoZero writes it: its previous stack pointer and its slot count.
 	t.strAt(7, regArena, mem.HdrStackSP)
 	t.a.addX(8, regArena, 6)
-	t.ldrWAt(16, 4, mem.FnTabFrameOff)
-	t.a.emit32(0x51000000 | mem.FrameHeaderSize<<10 | 16<<5 | 16) // sub w16, w16, #frameHeaderSize
-	t.a.emit32(0x53047C00 | 16<<5 | 16)                           // lsr w16, w16, #4
-	t.a.emit32(0xAA000000 | 16<<16 | 32<<10 | 6<<5 | 16)          // orr x16, x6, x16, lsl #32
+	t.ldrWAt(16, 4, mem.PyTabSlotsOff)
+	t.a.emit32(0xAA000000 | 16<<16 | 32<<10 | 6<<5 | 16) // orr x16, x6, x16, lsl #32
 	t.strAt(16, 8, 0)
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | 8<<5 | 8) // add x8, x8, #frameHeaderSize
 	// The arguments' references move, after self, the instance slot b keeps too.
@@ -377,7 +456,7 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 				t.a.movImm64(9, value.KindString)
 				t.a.movImm64(11, uint64(t.pySpecialName))
 			}
-			t.pyIncRefLive(9, 11, false)
+			t.pyIncRefLive(9, 11)
 			t.a.emit32(0xA9000000 | 11<<10 | i<<16 | 8<<5 | 9) // stp x9, x11, [x8, 16i]
 			continue
 		}
@@ -387,15 +466,12 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.strX(31, from)
 		t.strX(31, from+payloadOff)
 	}
-	// The callee's other registers unbound, up to its record.
-	t.ldrWAt(10, 4, mem.FnTabMetaOff)
-	t.a.addX(10, 8, 10)
-	t.a.movImm64(9, uint64(moved)*16)
-	t.a.addX(9, 8, 9)
 	// The parameters past the arguments: the last of the linked defaults, immortal or uncounted.
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
 	t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
 	nofill := t.a.bCond(condEQ)
+	t.a.movImm64(9, uint64(moved)*16)
+	t.a.addX(9, 8, 9)
 	t.ldrWAt(14, 4, mem.PyTabDefaultsNOff)
 	t.a.emit32(0x4B000000 | 16<<16 | 14<<5 | 14) // sub w14, w14, w16: the first to copy
 	t.ldrWAt(12, 4, mem.PyTabDefaultsOff)
@@ -407,12 +483,7 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0x71000400 | 16<<5 | 16) // subs w16, w16, #1
 	t.a.patchBCond(t.a.bCond(condNE), fill)
 	t.a.patchBCond(nofill, len(t.a.buf))
-	loop := len(t.a.buf)
-	t.a.emit32(0xEB00001F | 10<<16 | 9<<5) // cmp x9, x10
-	zeroed := t.a.bCond(condHS)
-	t.a.emit32(0xA8800000 | 2<<15 | 31<<10 | 9<<5 | 31) // stp xzr, xzr, [x9], #16
-	t.a.patchBUncond(t.a.bUncond(), loop)
-	t.a.patchBCond(zeroed, len(t.a.buf))
+	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's register: the running function, counted once more; a special method's is its
 	// class's plan's.
 	if !ctor {
@@ -428,7 +499,7 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 			t.ldrAbs(11, regWindow, sb+payloadOff)
 		}
 		t.a.emit32(0xA9000000 | 11<<10 | 17<<5 | 9) // stp x9, x11, [x17]
-		t.pyIncRefLive(9, 11, false)
+		t.pyIncRefLive(9, 11)
 		t.a.patchCbz(noClosure, len(t.a.buf))
 	}
 	// The record: the caller's HdrCurrent, the continuation, the call's pc and the caller's pool.
@@ -493,7 +564,8 @@ func (t *tmpl) pyCallReturned(a, b, c, nlocals uint16, withB bool) {
 		}
 	}
 	aDies := slices.Contains(t.deaths, a)
-	// Each value let go of stays alive through the releases of its object, whichever slots hold it.
+	// The other deaths are let go of after the callee and slot a's old value, so they are checked
+	// first, through those releases too.
 	var rel []uint16
 	if withB {
 		rel = append(rel, b)
@@ -526,27 +598,26 @@ func (t *tmpl) pyCallReturned(a, b, c, nlocals uint16, withB bool) {
 		}
 		t.pyLoose = append(t.pyLoose, a)
 	}
+	// The callee and slot a's old value are each counted one fewer as they are checked to stay
+	// alive; slot a's failing gives the callee its reference back before it joins s.
+	var undo pySlow
 	if withB {
 		t.ldrAbs(9, regWindow, sb)
 		t.ldrAbs(11, regWindow, sb+payloadOff)
-		t.pyAliveAmong(9, 11, others(0), &s)
+		t.pyAliveDecRef(9, 11, 2, &s)
 	}
 	if a < nlocals {
 		t.ldrAbs(9, regWindow, sa)
 		t.ldrAbs(11, regWindow, sa+payloadOff)
-		t.pyAliveAmong(9, 11, others(len(rel)-len(t.pyLoose)-1), &s)
+		if withB {
+			t.pyAliveDecRef(9, 11, 2, &undo)
+		} else {
+			t.pyAliveDecRef(9, 11, 2, &s)
+		}
 	}
 	if withB {
-		t.ldrAbs(9, regWindow, sb)
-		t.ldrAbs(11, regWindow, sb+payloadOff)
-		t.pyDecRef(9, 11)
 		t.strX(31, sb)
 		t.strX(31, sb+payloadOff)
-	}
-	if a < nlocals {
-		t.ldrAbs(9, regWindow, sa)
-		t.ldrAbs(11, regWindow, sa+payloadOff)
-		t.pyDecRef(9, 11)
 	}
 	for _, r := range t.pyHeld {
 		t.ldrAbs(9, regWindow, t.slot(r))
@@ -559,22 +630,24 @@ func (t *tmpl) pyCallReturned(a, b, c, nlocals uint16, withB bool) {
 	t.a.addX(9, regArena, 9)
 	t.a.emit32(0x3CC00000 | uint32(mem.FrameHeaderSize)<<12 | 9<<5) // ldur q0, [x9, frameHeaderSize]
 	t.a.emit32(0x3D800000 | sa/16<<10 | regWindow<<5)               // str q0, [x0, a]
+	defer t.pyCallDeaths(a, b, c)()
 	t.pyRelease()
 	t.edge(EdgeToNext)
+	if !undo.empty() {
+		t.pyLand(&undo)
+		t.ldrAbs(9, regWindow, sb)
+		t.ldrAbs(11, regWindow, sb+payloadOff)
+		t.pyIncRefLive(9, 11) // the callee is alive: slot b still holds it
+	}
 	t.pyLand(&s)
 	t.handoff()
 }
 
 // pyIncRefLive counts one more reference to the value of kind X k and payload X p, a live one: a
-// mortal object's count goes up. With masks, the counted kinds' masks are in X13 and X14
-// (pyCountedIn). It uses X10 and X12.
-func (t *tmpl) pyIncRefLive(k, p byte, masks bool) {
+// mortal object's count goes up. It uses X10 and X12.
+func (t *tmpl) pyIncRefLive(k, p byte) {
 	var none pySlow
-	if masks {
-		t.pyCountedIn(k, p, 13, 14, &none)
-	} else {
-		t.pyCounted(k, p, &none)
-	}
+	t.pyCounted(k, p, &none)
 	t.pyCountWord(p)
 	immortal := len(t.a.buf)
 	t.a.emit32(0x37000000 | 8<<19 | 12)                   // tbnz w12, #8 (pyRCImmortal)
@@ -584,27 +657,6 @@ func (t *tmpl) pyIncRefLive(k, p byte, masks bool) {
 	t.pyLand(&none)
 }
 
-// pyCountedIn is pyCounted with the counted kinds' masks in X low (model.CountedLow) and X high
-// (model.CountedHigh). It uses X10 and X12.
-func (t *tmpl) pyCountedIn(k, p, low, high byte, none *pySlow) {
-	none.cbs = append(none.cbs, len(t.a.buf))
-	t.a.emit32(0xB4000000 | uint32(p)) // cbz p
-	t.a.cmpXImm(k, 63)
-	hi := t.a.bCond(condHI)
-	t.a.emit32(0x9AC02400 | uint32(k)<<16 | uint32(low)<<5 | 10) // lsr x10, low, k
-	t.a.emit32(0xF240015F)                                       // tst x10, #1
-	none.conds = append(none.conds, t.a.bCond(condEQ))
-	counted := t.a.bUncond()
-	t.a.patchBCond(hi, len(t.a.buf))
-	t.a.emit32(0xD1000000 | 0x80<<10 | uint32(k)<<5 | 10) // sub x10, k, #0x80
-	t.a.cmpXImm(10, 63)
-	none.conds = append(none.conds, t.a.bCond(condHI))
-	t.a.emit32(0x9AC02400 | 10<<16 | uint32(high)<<5 | 12) // lsr x12, high, x10
-	t.a.emit32(0xF240019F)                                 // tst x12, #1
-	none.conds = append(none.conds, t.a.bCond(condEQ))
-	t.a.patchBUncond(counted, len(t.a.buf))
-}
-
 // pyReturn is PyReturnTemplate's code. With no frame the call template pushed (HdrPyDepth 0) the
 // return exits to Go (returned). Otherwise each register but a is counted one reference fewer, a count that would
 // reach zero undoing those already let go of and handing off; slot a's reference moves to slot 0, the
@@ -612,7 +664,7 @@ func (t *tmpl) pyCountedIn(k, p, low, high byte, none *pySlow) {
 // the window and the constant pool from the call record and jumps to the caller's continuation.
 //
 // Registers: X3 the register being let go of, X4 the registers' end, X5 slot a, X6 where a release
-// stopped, X13 and X14 the counted kinds' masks.
+// stopped.
 func (t *tmpl) pyReturn(a, numRegs uint16) {
 	var s pySlow
 	t.ldrWAt(9, regArena, mem.HdrPyDepth)
@@ -624,11 +676,33 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.addX(4, regWindow, 4)
 		t.a.movImm64(5, uint64(a)*16)
 		t.a.addX(5, regWindow, 5)
-		t.a.movImm64(13, model.CountedLow)
-		t.a.movImm64(14, model.CountedHigh)
 	}
-	bounds()
-	t.a.emit32(0xAA0003E3) // mov x3, x0
+	// Up to pyReturnUnroll registers are let go of in straight code, each last reference with X3 at
+	// its register; the loop goes on past one that died in the kernel.
+	fast, unrolled := -1, numRegs <= pyReturnUnroll
+	var stubs []int
+	if unrolled {
+		type stub struct {
+			at int
+			r  uint16
+		}
+		var lasts []stub
+		for r := range numRegs {
+			if r != a {
+				lasts = append(lasts, stub{t.pyReleaseSlot(r), r})
+			}
+		}
+		fast = t.a.bUncond()
+		for _, l := range lasts {
+			t.a.patchBCond(l.at, len(t.a.buf))
+			bounds()
+			t.a.emit32(0x91000000 | t.slot(l.r)<<10 | regWindow<<5 | 3) // add x3, x0, #the register
+			stubs = append(stubs, t.a.bUncond())
+		}
+	} else {
+		bounds()
+		t.a.emit32(0xAA0003E3) // mov x3, x0
+	}
 	loop := len(t.a.buf)
 	t.a.emit32(0xEB00001F | 4<<16 | 3<<5) // cmp x3, x4
 	released := t.a.bCond(condHS)
@@ -636,7 +710,7 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
 	next.conds = append(next.conds, t.a.bCond(condEQ))
 	t.a.emit32(0xA9400000 | 11<<10 | 3<<5 | 9) // ldp x9, x11, [x3]
-	t.pyCountedIn(9, 11, 13, 14, &next)
+	t.pyCounted(9, 11, &next)
 	t.pyCountWord(11)
 	immortal := len(t.a.buf)
 	t.a.emit32(0x37000000 | 8<<19 | 12)                        // tbnz w12, #8 (pyRCImmortal)
@@ -653,6 +727,9 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	// The last reference of kind X9, payload X11, in the register at X3: a tuple, a list, a dict, an
 	// iterator or a view dies in the kernel.
 	t.a.patchBCond(last, len(t.a.buf))
+	for _, at := range stubs {
+		t.a.patchBUncond(at, len(t.a.buf))
+	}
 	var clear pySlow
 	var drops []int
 	for _, kind := range pyDropKinds {
@@ -707,23 +784,33 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.a.patchBUncond(t.a.bUncond(), cloop)
 
 	t.a.patchBCond(released, len(t.a.buf))
+	if unrolled {
+		t.a.patchBUncond(fast, len(t.a.buf))
+	}
 	if a != 0 {
-		t.a.emit32(0x3DC00000 | t.slot(a)/16<<10 | regWindow<<5) // ldr q0, [x0, a]
-		t.a.emit32(0x3D800000 | regWindow<<5)                    // str q0, [x0]
+		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
+		t.ldrAbs(9, regWindow, t.slot(a))
+		t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
+		t.a.emit32(0xA9000000 | 11<<10 | regWindow<<5 | 9) // stp x9, x11, [x0]: the out slot
 	}
 	// Pop: the stack pointer back to the frame; HdrCurrent, the depth, the window and the constant
-	// pool the caller's.
+	// pool the caller's, from the call record past the registers: X4 when they were let go of in a
+	// loop, which the unrolled releases do not set.
+	rec, recOff := byte(4), uint32(0)
+	if unrolled {
+		rec, recOff = regWindow, meta
+	}
 	t.a.emit32(0xCB000000 | regArena<<16 | regWindow<<5 | 9)    // sub x9, x0, x1
 	t.a.emit32(0xD1000000 | mem.FrameHeaderSize<<10 | 9<<5 | 9) // sub x9, x9, #frameHeaderSize
 	t.strAt(9, regArena, mem.HdrStackSP)
-	t.ldrAbs(11, 4, mem.PyRecCallerOff)
+	t.ldrAbs(11, rec, recOff+mem.PyRecCallerOff)
 	t.strAt(11, regArena, mem.HdrCurrent)
 	t.ldrWAt(9, regArena, mem.HdrPyDepth)
 	t.a.emit32(0x51000400 | 9<<5 | 9) // sub w9, w9, #1
 	t.strWAt(9, regArena, mem.HdrPyDepth)
-	t.ldrWAt(regConsts, 4, mem.PyRecConstsOff)
+	t.ldrWAt(regConsts, rec, recOff+mem.PyRecConstsOff)
 	t.a.addX(regConsts, regArena, regConsts)
-	t.ldrAbs(9, 4, mem.PyRecResumeOff)
+	t.ldrAbs(9, rec, recOff+mem.PyRecResumeOff)
 	t.a.emit32(0x2A0003E0 | 11<<16 | 11)                            // mov w11, w11: the caller's frame
 	t.a.addX(regWindow, regArena, 11)                               // add x0, x1, x11
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | regWindow<<5) // add x0, x0, #frameHeaderSize

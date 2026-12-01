@@ -181,7 +181,7 @@ func (t *tmpl) pyDeathsCheck(slow *[]int, tested ...uint16) {
 	for _, r := range t.pyLoose {
 		t.pyLoadReg(12, slot(r))
 		t.pyLoadReg(13, slot(r)+payloadOff)
-		t.pyAlive(12, 13, 0, 1, 11, 1+len(t.pyLoose), slow)
+		t.pyAlive(12, 13, 11, 1+len(t.pyLoose), slow)
 	}
 }
 
@@ -204,29 +204,21 @@ func (t *tmpl) pyDeathsCheckKept(slow *[]int, kept uint16) {
 	for _, r := range t.pyCheck {
 		t.pyLoadReg(12, slot(r))
 		t.pyLoadReg(13, slot(r)+payloadOff)
-		t.pyAlive(12, 13, 0, 1, 11, n, slow)
+		t.pyAlive(12, 13, 11, n, slow)
 	}
 }
 
-// pyUncounted joins slow unless the kind in RAX is one of model.UncountedKinds; it uses RCX.
+// pyUncounted joins slow unless the kind in RAX is one of model.UncountedKinds.
 func (t *tmpl) pyUncounted(slow *[]int) {
-	t.pyCmpImm(0, 63)
-	*slow = append(*slow, t.a.jLongCond(0x87)) // ja
-	t.a.emit(0x48, 0xB9)                       // mov rcx, the uncounted kinds
-	t.a.u64(model.UncountedKinds)
-	t.a.emit(0x48, 0x0F, 0xA3, 0xC1) // bt rcx, rax
-	*slow = append(*slow, t.a.jLongCond(0x83))
+	t.pyUncountedReg(pcRAX, slow)
 }
 
-// pyUncountedReg joins slow unless the kind in register r, below R8, is one of model.UncountedKinds;
-// it uses R11.
+// pyUncountedReg joins slow unless the kind in register r is one of model.UncountedKinds (the kind
+// table's model.KindUncounted).
 func (t *tmpl) pyUncountedReg(r byte, slow *[]int) {
-	t.pyCmpImm(r, 63)
-	*slow = append(*slow, t.a.jLongCond(0x87)) // ja
-	t.a.emit(0x49, 0xBB)                       // mov r11, the uncounted kinds
-	t.a.u64(model.UncountedKinds)
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC3|r<<3) // bt r11, r
-	*slow = append(*slow, t.a.jLongCond(0x83))
+	t.pyArenaMem(false, []byte{0xF6}, 0, pcRSI, r, mem.HdrPyCounted) // test byte [rsi+r+table], KindUncounted
+	t.a.emit(model.KindUncounted)
+	*slow = append(*slow, t.a.jLongCond(0x84))
 }
 
 // pyRelease lets go of the deaths as the interpreter's loop does: each slot unbound, a counted death's
@@ -242,7 +234,7 @@ func (t *tmpl) pyRelease() {
 		for _, r := range t.pyCheck {
 			t.pyLoadReg(12, slot(r))
 			t.pyLoadReg(13, slot(r)+payloadOff)
-			t.pyAlive(12, 13, 0, 1, 11, t.pyN, &owed)
+			t.pyAlive(12, 13, 11, t.pyN, &owed)
 		}
 	}
 	if len(t.pyLoose) == 0 {
@@ -256,7 +248,7 @@ func (t *tmpl) pyRelease() {
 			if slices.Contains(t.pyLoose, r) {
 				t.pyLoadReg(12, slot(r))
 				t.pyLoadReg(13, slot(r)+payloadOff)
-				t.pyDecRef(12, 13, 0, 1, 11)
+				t.pyDecRef(12, 13, 11)
 			}
 			t.storeImm(slot(r), 0)
 			t.storeImm(slot(r)+payloadOff, 0)
@@ -295,8 +287,7 @@ func (t *tmpl) pyDeathsOneByOne() {
 			t.pyLoadReg(3, slot(r))
 			t.pyLoadReg(8, slot(r)+payloadOff)
 			var last []int
-			t.pyAlive(3, 8, 0, 1, 11, 2, &last)
-			t.pyDecRef(3, 8, 0, 1, 11)
+			t.pyAliveDecRef(3, 8, 11, 2, &last)
 			released := t.pyJmp()
 			t.patchAll(last)
 			t.a.emit(0x48, 0x89, 0xD8) // mov rax, rbx
@@ -938,7 +929,7 @@ func (t *tmpl) pyJumpIf(when bool, b uint16) {
 	if dies {
 		t.pyLoadReg(12, slot(b))
 		t.pyLoadReg(13, slot(b)+payloadOff)
-		t.pyDecRefCheck(12, 13, 0, 1, 11, &slow)
+		t.pyDecRefCheck(12, 13, 11, &slow)
 	}
 	intLike, falsy := t.pyTruth(b, &slow, dies)
 	truthy, untruthy := EdgeToNext, EdgeToTarget
@@ -949,7 +940,7 @@ func (t *tmpl) pyJumpIf(when bool, b uint16) {
 		if dies {
 			t.pyLoadReg(12, slot(b))
 			t.pyLoadReg(13, slot(b)+payloadOff)
-			t.pyDecRef(12, 13, 0, 1, 11)
+			t.pyDecRef(12, 13, 11)
 		}
 		t.pyRelease()
 	}
@@ -1022,39 +1013,22 @@ func (t *tmpl) pyRegImm(ext, r byte, imm uint32) {
 }
 
 // pyCounted falls through when the value of kind register k and payload register p holds a counted
-// reference (model.CountedLow, model.CountedHigh, a payload other than 0), and leaves the jumps taken
-// otherwise in none; it uses registers tmp and mask.
-func (t *tmpl) pyCounted(k, p, tmp, mask byte, none *[]int) {
+// reference (a kind the kind table, mem.HdrPyCounted, marks model.KindCounted and a payload other
+// than 0), and leaves the jumps taken otherwise in none.
+func (t *tmpl) pyCounted(k, p byte, none *[]int) {
+	t.pyArenaMem(false, []byte{0xF6}, 0, pcRSI, k, mem.HdrPyCounted) // test byte [rsi+k+table], KindCounted
+	t.a.emit(model.KindCounted)
+	*none = append(*none, t.a.jLongCond(0x84))
 	t.a.emit(0x48|p>>3<<2|p>>3, 0x85, 0xC0|p&7<<3|p&7) // test p, p
 	*none = append(*none, t.a.jLongCond(0x84))
-	t.a.emit(0x48|k>>3, 0x83, 0xF8|k&7, 63) // cmp k, 63
-	high := t.a.jLongCond(0x87)
-	t.a.emit(0x48|mask>>3, 0xB8|mask&7) // mov mask, the low counted kinds
-	t.a.u64(model.CountedLow)
-	t.a.emit(0x48|k>>3<<2|mask>>3, 0x0F, 0xA3, 0xC0|k&7<<3|mask&7) // bt mask, k
-	*none = append(*none, t.a.jLongCond(0x83))
-	counted := t.pyJmp()
-	t.a.patchRel32At(high, t.a.label())
-	t.a.emit(0x48|tmp>>3<<2|k>>3, 0x8D, 0x40|tmp&7<<3|k&7) // lea tmp, [k-0x80]
-	if k&7 == 4 {
-		t.a.emit(0x24)
-	}
-	t.a.emit(0x80)
-	t.a.emit(0x48|tmp>>3, 0x83, 0xF8|tmp&7, 63) // cmp tmp, 63
-	*none = append(*none, t.a.jLongCond(0x87))
-	t.a.emit(0x48|mask>>3, 0xB8|mask&7) // mov mask, the high counted kinds
-	t.a.u64(model.CountedHigh)
-	t.a.emit(0x48|tmp>>3<<2|mask>>3, 0x0F, 0xA3, 0xC0|tmp&7<<3|mask&7) // bt mask, tmp
-	*none = append(*none, t.a.jLongCond(0x83))
-	t.a.patchRel32At(counted, t.a.label())
 }
 
 // pyIncRef counts one more reference to the value of kind register k and payload register p, as
 // incRef does: a mortal live object's count goes up, an immortal one's stays; a dead one, which incRef
-// revives, joins slow. It uses tmp, mask and w.
-func (t *tmpl) pyIncRef(k, p, tmp, mask, w byte, slow *[]int) {
+// revives, joins slow. It uses w.
+func (t *tmpl) pyIncRef(k, p, w byte, slow *[]int) {
 	var none []int
-	t.pyCounted(k, p, tmp, mask, &none)
+	t.pyCounted(k, p, &none)
 	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
 	t.pyRegImm(8, w, pyRCImmortal|pyRCDead)
 	special := t.a.jLongCond(0x85)
@@ -1071,22 +1045,22 @@ func (t *tmpl) pyIncRef(k, p, tmp, mask, w byte, slow *[]int) {
 // pyDecRefCheck joins slow unless one reference fewer to the value of kind register k and payload
 // register p leaves a counted object alive (decRef queues it in the zero table at zero): an uncounted
 // value, an immortal object, or one counted more than the references the instruction lets go of, this
-// one and the counted deaths'. It uses tmp, mask and w.
+// one and the counted deaths'. It uses w.
 //
 // A template that owes checks its deaths after this reference goes, so only this one counts.
-func (t *tmpl) pyDecRefCheck(k, p, tmp, mask, w byte, slow *[]int) {
+func (t *tmpl) pyDecRefCheck(k, p, w byte, slow *[]int) {
 	if t.owe {
-		t.pyAlive(k, p, tmp, mask, w, 2, slow)
+		t.pyAlive(k, p, w, 2, slow)
 		return
 	}
-	t.pyAlive(k, p, tmp, mask, w, 2+len(t.pyLoose), slow)
+	t.pyAlive(k, p, w, 2+len(t.pyLoose), slow)
 }
 
 // pyAlive joins slow unless the value of kind register k and payload register p is uncounted, an
-// immortal object or one counted at least n times. It uses tmp, mask and w.
-func (t *tmpl) pyAlive(k, p, tmp, mask, w byte, n int, slow *[]int) {
+// immortal object or one counted at least n times. It uses w.
+func (t *tmpl) pyAlive(k, p, w byte, n int, slow *[]int) {
 	var none []int
-	t.pyCounted(k, p, tmp, mask, &none)
+	t.pyCounted(k, p, &none)
 	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
 	t.pyRegImm(8, w, pyRCImmortal)
 	none = append(none, t.a.jLongCond(0x85))
@@ -1095,16 +1069,32 @@ func (t *tmpl) pyAlive(k, p, tmp, mask, w byte, n int, slow *[]int) {
 	t.patchAll(none)
 }
 
+// pyAliveDecRef is pyAlive and then pyDecRef of the value in one test of its kind: one reference
+// fewer, unless the object is counted fewer than n times, which joins slow with nothing changed. It
+// uses w.
+func (t *tmpl) pyAliveDecRef(k, p, w byte, n int, slow *[]int) {
+	var none []int
+	t.pyCounted(k, p, &none)
+	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
+	t.pyRegImm(8, w, pyRCImmortal)
+	none = append(none, t.a.jLongCond(0x85))
+	t.pyRegImm(7, w, uint32(n)*pyRCOne)
+	*slow = append(*slow, t.a.jLongCond(0x82)) // jb
+	t.pyRegImm(5, w, pyRCOne)
+	t.pyMem(0x89, w, p, -mem.CellPrefixSize)
+	t.patchAll(none)
+}
+
 // pyAliveAmong is pyAlive for a value that is let go of along with the values of slots others: n is
 // one more than the releases of its object, its own and those of the others that hold it (payload
 // compares), so it stays alive through all of them. It uses R10 too.
-func (t *tmpl) pyAliveAmong(k, p, tmp, mask, w byte, others []uint16, slow *[]int) {
+func (t *tmpl) pyAliveAmong(k, p, w byte, others []uint16, slow *[]int) {
 	if len(others) == 0 {
-		t.pyAlive(k, p, tmp, mask, w, 2, slow)
+		t.pyAlive(k, p, w, 2, slow)
 		return
 	}
 	var none []int
-	t.pyCounted(k, p, tmp, mask, &none)
+	t.pyCounted(k, p, &none)
 	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
 	t.pyRegImm(8, w, pyRCImmortal)
 	none = append(none, t.a.jLongCond(0x85))
@@ -1125,7 +1115,7 @@ func (t *tmpl) pyAliveAmong(k, p, tmp, mask, w byte, others []uint16, slow *[]in
 // RAX, RCX and R11.
 func (t *tmpl) pyOldCheck(slow *[]int) {
 	if len(t.pyLoose) == 0 || t.owe {
-		t.pyDecRefCheck(3, 8, 0, 1, 11, slow)
+		t.pyDecRefCheck(3, 8, 11, slow)
 		return
 	}
 	t.a.emit(0x48, 0x89, 0xD8) // mov rax, rbx
@@ -1133,10 +1123,10 @@ func (t *tmpl) pyOldCheck(slow *[]int) {
 }
 
 // pyDecRef counts one reference fewer to the value of kind register k and payload register p, which
-// pyDecRefCheck found leaves it alive. It uses tmp, mask and w.
-func (t *tmpl) pyDecRef(k, p, tmp, mask, w byte) {
+// pyDecRefCheck found leaves it alive. It uses w.
+func (t *tmpl) pyDecRef(k, p, w byte) {
 	var none []int
-	t.pyCounted(k, p, tmp, mask, &none)
+	t.pyCounted(k, p, &none)
 	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
 	t.pyRegImm(8, w, pyRCImmortal)
 	none = append(none, t.a.jLongCond(0x85))
@@ -1275,7 +1265,7 @@ func (t *tmpl) pySpecialCall(off uint32, slow *[]int, obj uint16, args ...uint16
 	for _, s := range args {
 		t.pyLoadReg(pcR12, slot(s))
 		t.pyLoadReg(pcR13, slot(s)+payloadOff)
-		t.pyIncRefCheck(pcR12, pcR13, pcR11, pcRBX, pcRCX, slow)
+		t.pyIncRefCheck(pcR12, pcR13, pcRCX, slow)
 	}
 	t.pySpecial = append(append(t.pySpecial[:0], obj), args...)
 	n := len(t.pySpecial)
@@ -1514,14 +1504,14 @@ func (t *tmpl) pyWriteCountedNext(a uint16, slow *[]int) {
 	if !t.owe {
 		t.pyOldCheck(slow)
 	}
-	t.pyIncRef(12, 13, 0, 1, 11, slow)
+	t.pyIncRef(12, 13, 11, slow)
 	t.pyStoreReg(12, slot(a))
 	t.pyStoreReg(13, slot(a)+payloadOff)
 	var last []int
 	if t.owe {
-		t.pyAlive(3, 8, 0, 1, 11, 2, &last)
+		t.pyAlive(3, 8, 11, 2, &last)
 	}
-	t.pyDecRef(3, 8, 0, 1, 11)
+	t.pyDecRef(3, 8, 11)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1581,11 +1571,11 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	t.pyMem(0x8B, 8, 10, pyElemKind+payloadOff)
 	t.pyLoadReg(12, slot(c))
 	t.pyLoadReg(13, slot(c)+payloadOff)
-	t.pyDecRefCheck(11, 8, 0, 1, 9, &slow)
-	t.pyIncRef(12, 13, 0, 1, 9, &slow)
+	t.pyDecRefCheck(11, 8, 9, &slow)
+	t.pyIncRef(12, 13, 9, &slow)
 	t.pyMem(0x89, 12, 10, pyElemKind)
 	t.pyMem(0x89, 13, 10, pyElemKind+payloadOff)
-	t.pyDecRef(11, 8, 0, 1, 9)
+	t.pyDecRef(11, 8, 9)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1746,11 +1736,11 @@ func (t *tmpl) pyForIter(b, c uint16) {
 	t.pyLoadReg(3, slot(c))
 	t.pyLoadReg(8, slot(c)+payloadOff)
 	t.pyOldCheck(&slow)
-	t.pyIncRef(12, 13, 0, 1, 11, &slow)
+	t.pyIncRef(12, 13, 11, &slow)
 	t.pyMem(0x89, 9, 10, pyIterPos)
 	t.pyStoreReg(12, slot(c))
 	t.pyStoreReg(13, slot(c)+payloadOff)
-	t.pyDecRef(3, 8, 0, 1, 11)
+	t.pyDecRef(3, 8, 11)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1960,7 +1950,7 @@ func (t *tmpl) pyListAppend(a, b uint16) {
 	t.pyUncounted(&slow) // the hole there
 	t.pyLoadReg(12, slot(b))
 	t.pyLoadReg(13, slot(b)+payloadOff)
-	t.pyIncRef(12, 13, 0, 1, 8, &slow)
+	t.pyIncRef(12, 13, 8, &slow)
 	t.pyMem(0x89, 12, 9, pyElemKind)
 	t.pyMem(0x89, 13, 9, pyElemKind+payloadOff)
 	t.a.emit(0x49, 0xFF, 0xC3)                                               // inc r11
@@ -1975,11 +1965,10 @@ func (t *tmpl) pyListAppend(a, b uint16) {
 }
 
 // pyIncRefCheck joins slow when one more reference to the value of kind register k and payload
-// register p would revive a dead object (incRef), the only count change Go makes. It uses tmp, mask
-// and w.
-func (t *tmpl) pyIncRefCheck(k, p, tmp, mask, w byte, slow *[]int) {
+// register p would revive a dead object (incRef), the only count change Go makes. It uses w.
+func (t *tmpl) pyIncRefCheck(k, p, w byte, slow *[]int) {
 	var none []int
-	t.pyCounted(k, p, tmp, mask, &none)
+	t.pyCounted(k, p, &none)
 	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
 	t.a.emit(0x48|w>>3, 0x81, 0xE0|w&7) // and w, pyRCImmortal|pyRCDead
 	t.a.u32(pyRCImmortal | pyRCDead)
@@ -2025,12 +2014,12 @@ func (t *tmpl) pyUnpack(a, b, c uint16) {
 	for i := range int(c) {
 		t.pyMem(0x8B, 12, 11, int8(pyElemKind+i*mem.SlotSize))
 		t.pyMem(0x8B, 13, 11, int8(pyElemKind+i*mem.SlotSize+payloadOff))
-		t.pyIncRefCheck(12, 13, 0, 1, 9, &slow)
+		t.pyIncRefCheck(12, 13, 9, &slow)
 	}
 	for i := range c {
 		t.pyMem(0x8B, 12, 11, int8(pyElemKind+int(i)*mem.SlotSize))
 		t.pyMem(0x8B, 13, 11, int8(pyElemKind+int(i)*mem.SlotSize+payloadOff))
-		t.pyIncRef(12, 13, 0, 1, 9, &slow)
+		t.pyIncRef(12, 13, 9, &slow)
 		t.pyStoreReg(12, slot(a+i))
 		t.pyStoreReg(13, slot(a+i)+payloadOff)
 	}

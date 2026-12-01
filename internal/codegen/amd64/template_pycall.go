@@ -121,7 +121,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		// The interpreter unbinds a temporary destination before the call.
 		t.pyLoadReg(pcRAX, slot(a))
 		t.pyLoadReg(pcR8, slot(a)+payloadOff)
-		t.pyAlive(pcRAX, pcR8, pcRCX, pcR9, pcR11, 2, &slow)
+		t.pyAlive(pcRAX, pcR8, pcR11, 2, &slow)
 	}
 	t.a.emit(0x48, 0x81, 0xBF) // cmp qword [rdi+b kind], KindFunction
 	t.a.u32(slot(b))
@@ -210,7 +210,7 @@ func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) 
 	if temp {
 		t.pyLoadReg(pcRAX, slot(a))
 		t.pyLoadReg(pcR8, slot(a)+payloadOff)
-		t.pyAlive(pcRAX, pcR8, pcRCX, pcR9, pcR11, 2, &slow)
+		t.pyAlive(pcRAX, pcR8, pcR11, 2, &slow)
 	}
 	t.a.emit(0x48, 0x81, 0xBF) // cmp qword [rdi+b kind], KindFunction
 	t.a.u32(slot(b))
@@ -318,10 +318,8 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0)
 	*slow = append(*slow, t.a.jLongCond(0x85))
 	t.a.patchRel32At(nodict, t.a.label())
-	t.pcMem(true, []byte{0x8B}, pcR11, pcRSI, mem.HdrPyDepth) // mov r11, the depth and its limit
-	t.a.emit(0x4D, 0x89, 0xDD)                                // mov r13, r11
-	t.a.emit(0x49, 0xC1, 0xED, 32)                            // shr r13, 32
-	t.a.emit(0x45, 0x39, 0xEB)                                // cmp r11d, r13d
+	t.pcMem(false, []byte{0x8B}, pcR11, pcRSI, mem.HdrPyDepth)   // mov r11d, the depth
+	t.pcMem(false, []byte{0x3B}, pcR11, pcRSI, mem.HdrPyDepth+4) // cmp r11d, its limit
 	*slow = append(*slow, t.a.jLongCond(0x83))
 	t.pcMem(true, []byte{0x8B}, pcR12, pcRSI, mem.HdrStackSP)                // mov r12, sp: the callee's frame
 	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.FnTabFrameOff) // mov r13d, its size
@@ -335,9 +333,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	// No way back from here: the frame, as mem.PushFrameNoZero writes it.
 	t.pcMem(true, []byte{0x89}, pcR13, pcRSI, mem.HdrStackSP)                  // mov [sp], r13
 	t.pyArenaMem(false, []byte{0x89}, pcR12, pcRSI, pcR12, 0)                  // mov [frame], r12d: prevSP
-	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.FnTabMetaOff)    // mov r13d, the record's displacement
-	t.a.emit(0x41, 0xC1, 0xED, 4)                                              // shr r13d, 4
-	t.a.emit(0x41, 0x83, 0xC5, mem.PyRecSlots)                                 // add r13d, the record's slots
+	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.PyTabSlotsOff)   // mov r13d, the frame's slots
 	t.pyArenaMem(false, []byte{0x89}, pcR13, pcRSI, pcR12, 4)                  // mov [frame+4], r13d: numSlots
 	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.FnTabMetaOff)    // mov r13d, the record's displacement
 	t.pyArenaMem(true, []byte{0x8D}, pcR13, pcR12, pcR13, mem.FrameHeaderSize) // lea r13, [r12+r13+8]: the record
@@ -373,7 +369,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	if temp {
 		t.pyLoadReg(pcRAX, slot(a))
 		t.pyLoadReg(pcR10, slot(a)+payloadOff)
-		t.pyDecRef(pcRAX, pcR10, pcR11, pcR13, pcR8)
+		t.pyDecRef(pcRAX, pcR10, pcR8)
 		t.storeImm(slot(a), 0)
 		t.storeImm(slot(a)+payloadOff, 0)
 	}
@@ -402,7 +398,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 		for i, s := range t.pySpecial {
 			t.pyLoadReg(pcRAX, slot(s))
 			t.pyLoadReg(pcR8, slot(s)+payloadOff)
-			t.pyIncRef(pcRAX, pcR8, pcR10, pcR11, pcR13, &never)
+			t.pyIncRef(pcRAX, pcR8, pcR13, &never)
 			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+argument]
 			t.a.u32(slot(s))
 			t.a.emit(0xF3)
@@ -415,7 +411,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 			t.a.u32(uint32(value.KindString))
 			t.a.emit(0x41, 0xB8) // mov r8d, the key
 			t.a.u32(t.pySpecialName)
-			t.pyIncRef(pcRAX, pcR8, pcR10, pcR11, pcR13, &never)
+			t.pyIncRef(pcRAX, pcR8, pcR13, &never)
 			t.pyArenaMem(true, []byte{0x89}, pcRAX, pcRSI, pcR12, mem.FrameHeaderSize+slot(n))           // mov [callee slot n], rax
 			t.pyArenaMem(true, []byte{0x89}, pcR8, pcRSI, pcR12, mem.FrameHeaderSize+slot(n)+payloadOff) // mov [callee slot n+8], r8
 			n++
@@ -458,19 +454,7 @@ func (t *tmpl) pyEnter(method, ctor bool, a, b, c uint16, pc uint32, temp bool, 
 	t.a.emit(0x83, 0xE8, 16)                                    // sub eax, 16
 	t.a.emit(0x75, byte(int8(fill-(t.a.label()+2))))            // jnz fill
 	t.a.patchRel32At(nofill, t.a.label())
-	// The callee's other registers unbound.
-	t.pyArenaMem(true, []byte{0x8D}, pcR11, pcR12, pcR11, mem.FrameHeaderSize) // lea r11, [r12+r11+8]
-	t.pyArenaMem(false, []byte{0x8B}, pcR13, pcRSI, pcR9, mem.FnTabMetaOff)
-	t.pyArenaMem(true, []byte{0x8D}, pcR13, pcR12, pcR13, mem.FrameHeaderSize) // lea r13, [r12+r13+8]
-	zero := t.a.label()
-	t.a.emit(0x4D, 0x39, 0xEB) // cmp r11, r13
-	t.a.emit(0x73, 0)          // jae past
-	past := t.a.label()
-	t.a.emit(0xF3)
-	t.pyArenaMem(false, []byte{0x0F, 0x7F}, 1, pcRSI, pcR11, 0) // movdqu [rsi+r11], xmm1
-	t.a.emit(0x49, 0x83, 0xC3, 16)                              // add r11, 16
-	t.a.emit(0xEB, byte(int8(zero-(t.a.label()+2))))            // jmp zero
-	t.a.buf[past-1] = byte(t.a.label() - past)
+	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's running function: its upvalues (a class's __init__ has none).
 	t.a.emit(0x89, 0xD8)     // mov eax, ebx
 	t.a.emit(0xC1, 0xE8, 16) // shr eax, 16
@@ -539,31 +523,6 @@ func (t *tmpl) pyNewInstance(b uint16, slow *[]int) {
 	t.a.emit(0x4D, 0x01, 0xE5) // add r13, r12
 }
 
-// pyCountedIn is pyCounted with the counted kinds' masks in registers low (model.CountedLow) and high
-// (model.CountedHigh).
-func (t *tmpl) pyCountedIn(k, p, tmp, low, high byte, none *[]int) {
-	t.a.emit(0x48|p>>3<<2|p>>3, 0x85, 0xC0|p&7<<3|p&7) // test p, p
-	*none = append(*none, t.a.jLongCond(0x84))
-	t.a.emit(0x48|k>>3, 0x83, 0xF8|k&7, 63) // cmp k, 63
-	t.a.emit(0x77, 0)                       // ja the high kinds
-	hi := t.a.label()
-	t.a.emit(0x48|k>>3<<2|low>>3, 0x0F, 0xA3, 0xC0|k&7<<3|low&7) // bt low, k
-	*none = append(*none, t.a.jLongCond(0x83))
-	t.a.emit(0xEB, 0) // jmp counted
-	counted := t.a.label()
-	t.a.buf[hi-1] = byte(t.a.label() - hi)
-	t.a.emit(0x48|tmp>>3<<2|k>>3, 0x8D, 0x40|tmp&7<<3|k&7) // lea tmp, [k-0x80]
-	if k&7 == 4 {
-		t.a.emit(0x24)
-	}
-	t.a.emit(0x80)
-	t.a.emit(0x48|tmp>>3, 0x83, 0xF8|tmp&7, 63) // cmp tmp, 63
-	*none = append(*none, t.a.jLongCond(0x87))
-	t.a.emit(0x48|tmp>>3<<2|high>>3, 0x0F, 0xA3, 0xC0|tmp&7<<3|high&7) // bt high, tmp
-	*none = append(*none, t.a.jLongCond(0x83))
-	t.a.buf[counted-1] = byte(t.a.label() - counted)
-}
-
 // pyReturn is PyReturnTemplate's code. In a frame Go entered (HdrPyDepth 0) it exits to Go
 // (returned); in any other, every register but a is let go of in order, as CPython clears a frame's
 // locals. A tuple's, list's, dict's, iterator's or view's last reference lets it die in the jitcore
@@ -586,7 +545,7 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 			skip = append(skip, t.a.jLongCond(0x84))
 			t.pyArenaMem(true, []byte{0x8B}, pcRAX, pcRDI, idx, 0)
 			t.pyArenaMem(true, []byte{0x8B}, pcR8, pcRDI, idx, payloadOff)
-			t.pyCountedIn(pcRAX, pcR8, pcR9, pcRBX, pcR13, &skip)
+			t.pyCounted(pcRAX, pcR8, &skip)
 			t.pyArenaMem(true, []byte{0x8B}, pcR11, pcRSI, pcR8, pcPrefixDisp)
 			t.pyRegImm(8, pcR11, pyRCImmortal)
 			skip = append(skip, t.a.jLongCond(0x85))
@@ -597,16 +556,37 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 			t.patchAll(skip)
 			return last
 		}
-		masks := func() {
-			t.a.emit(0x48, 0xBB) // mov rbx, the low counted kinds
-			t.a.u64(model.CountedLow)
-			t.a.emit(0x49, 0xBD) // mov r13, the high counted kinds
-			t.a.u64(model.CountedHigh)
+		// Up to pyReturnUnroll registers are let go of in straight code, each last reference with
+		// RCX at its register; the loop goes on past one that died in the kernel.
+		var unrolled []int
+		if numRegs <= pyReturnUnroll {
+			type stub struct {
+				at int
+				r  uint16
+			}
+			var stubs []stub
+			for r := range numRegs {
+				if r != a {
+					stubs = append(stubs, stub{t.pyReleaseSlot(r), r})
+				}
+			}
+			unrolled = append(unrolled, t.pyJmp())
+			for _, s := range stubs {
+				t.a.patchRel32At(s.at, t.a.label())
+				t.a.emit(0xB9) // mov ecx, the register's place
+				t.a.u32(slot(s.r))
+				unrolled = append(unrolled, t.pyJmp())
+			}
 		}
-		masks()
-		t.a.emit(0x31, 0xC9) // xor ecx, ecx
+		if numRegs > pyReturnUnroll {
+			t.a.emit(0x31, 0xC9) // xor ecx, ecx
+		}
 		loop := t.a.label()
 		last := release(pcRCX)
+		if numRegs <= pyReturnUnroll {
+			last = append(last, unrolled[1:]...)
+			unrolled = unrolled[:1]
+		}
 		next := t.a.label()
 		t.a.emit(0x83, 0xC1, 16) // add ecx, 16
 		t.a.emit(0x81, 0xF9)     // cmp ecx, the registers' bytes
@@ -653,7 +633,6 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.emit(0x0F, 0x1F, 0x44, 0x00, 0x00, 0x90) // six bytes of no-op
 		t.a.patchRel32At(died, t.a.label())
 		t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrScratch2)
-		masks()
 		t.a.patchRel32At(t.pyJmp(), next)
 		t.a.patchRel32At(left, t.a.label())
 		t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrScratch2)
@@ -676,11 +655,14 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.emit(0xE9)                 // jmp cloop
 		t.a.u32(uint32(int32(cloop - (t.a.label() + 4))))
 		t.a.patchRel32At(over, t.a.label())
+		t.patchAll(unrolled)
 	}
 	if a != 0 {
-		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+a]
-		t.a.u32(slot(a))
-		t.a.emit(0xF3, 0x0F, 0x7F, 0x07) // movdqu [rdi], xmm0: the out slot
+		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
+		t.pyLoadReg(pcRAX, slot(a))
+		t.pyLoadReg(pcR8, slot(a)+payloadOff)
+		t.pyStoreReg(pcRAX, 0) // the out slot
+		t.pyStoreReg(pcR8, payloadOff)
 	}
 	rec := slot(numRegs)
 	t.a.emit(0x49, 0x89, 0xFB)                                // mov r11, rdi
@@ -705,6 +687,80 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.returned()
 }
 
+// pyEntryUnroll is the most registers a Python function's call entry unbinds in straight code.
+const pyEntryUnroll = 32
+
+// PyCallEntry is a Python function's call entry (mem.FnTabAddrOff), placed before its first
+// instruction: a call template enters it with the callee's window in RDI holding the parameters (the
+// arguments and linked defaults) and the closure's register (closure, -1 for none). It unbinds the
+// registers from params to numRegs but the closure's, as a pushed frame's are, and falls into the
+// first instruction. It uses RAX, RCX, XMM0 and XMM1.
+func (b *TemplateBuf) PyCallEntry(params, numRegs uint16, closure int) []byte {
+	t := b.reset()
+	if params >= numRegs {
+		return t.a.buf
+	}
+	t.a.emit(0x0F, 0x57, 0xC0) // xorps xmm0, xmm0
+	if numRegs-params <= pyEntryUnroll {
+		for r := params; r < numRegs; r++ {
+			if int(r) != closure {
+				t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+r], xmm0
+				t.a.u32(slot(r))
+			}
+		}
+		return t.a.buf
+	}
+	kept := closure >= int(params) && closure < int(numRegs)
+	if kept {
+		t.a.emit(0xF3, 0x0F, 0x6F, 0x8F) // movdqu xmm1, [rdi+closure]
+		t.a.u32(slot(uint16(closure)))
+	}
+	t.a.emit(0x48, 0x8D, 0x87) // lea rax, [rdi+params]
+	t.a.u32(slot(params))
+	t.a.emit(0x48, 0x8D, 0x8F) // lea rcx, [rdi+numRegs]
+	t.a.u32(slot(numRegs))
+	zero := t.a.label()
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x00)                 // movdqu [rax], xmm0
+	t.a.emit(0x48, 0x83, 0xC0, 16)                   // add rax, 16
+	t.a.emit(0x48, 0x39, 0xC8)                       // cmp rax, rcx
+	t.a.emit(0x72, byte(int8(zero-(t.a.label()+2)))) // jb zero
+	if kept {
+		t.a.emit(0xF3, 0x0F, 0x7F, 0x8F) // movdqu [rdi+closure], xmm1
+		t.a.u32(slot(uint16(closure)))
+	}
+	return t.a.buf
+}
+
+// pyReturnUnroll is the most registers a return lets go of in straight code.
+const pyReturnUnroll = 16
+
+// pyReleaseSlot counts the value in register r one reference fewer, unless it is the last, whose jump
+// it returns with the value's kind in RAX and payload in R8. It uses R11.
+func (t *tmpl) pyReleaseSlot(r uint16) int {
+	var skip []int
+	t.pyLoadReg(pcRAX, slot(r))
+	t.pyArenaMem(false, []byte{0xF6}, 0, pcRSI, pcRAX, mem.HdrPyCounted) // test byte [rsi+rax+table], KindCounted
+	t.a.emit(model.KindCounted)
+	t.a.emit(0x74, 0) // jz past
+	skip = append(skip, t.a.label())
+	t.pyLoadReg(pcR8, slot(r)+payloadOff)
+	t.a.emit(0x4D, 0x85, 0xC0) // test r8, r8
+	t.a.emit(0x74, 0)          // jz past
+	skip = append(skip, t.a.label())
+	t.pyArenaMem(true, []byte{0x8B}, pcR11, pcRSI, pcR8, pcPrefixDisp)
+	t.pyRegImm(8, pcR11, pyRCImmortal)
+	t.a.emit(0x75, 0) // jnz past
+	skip = append(skip, t.a.label())
+	t.pyRegImm(7, pcR11, 2*pyRCOne)
+	last := t.a.jLongCond(0x82) // jb: the last reference
+	t.pyRegImm(5, pcR11, pyRCOne)
+	t.pyArenaMem(true, []byte{0x89}, pcR11, pcRSI, pcR8, pcPrefixDisp)
+	for _, at := range skip {
+		t.a.buf[at-1] = byte(t.a.label() - at)
+	}
+	return last
+}
+
 // pyCallDone finishes a call whose callee's result, one reference, is in the out slot: the callee in
 // slot b let go of (withB; a construct's slot b is already empty), the result moved into slot a,
 // whose old value is let go of, and the call's deaths, each release checked to leave its object
@@ -718,7 +774,6 @@ func (t *tmpl) pyCallDone(a, b, c uint16, temp, withB bool) {
 	}
 	aDies := slices.Contains(t.deaths, a)
 	var done []int
-	// Each value let go of stays alive through the releases of its object, whichever slots hold it.
 	var rel []uint16
 	if withB {
 		rel = append(rel, b)
@@ -727,17 +782,19 @@ func (t *tmpl) pyCallDone(a, b, c uint16, temp, withB bool) {
 		rel = append(rel, a)
 	}
 	rel = append(rel, t.pyLoose...)
-	for i, r := range rel {
-		t.pyLoadReg(pcRAX, slot(r))
-		t.pyLoadReg(pcR8, slot(r)+payloadOff)
+	// The other deaths are let go of after the callee and slot a's old value, so they are checked
+	// first, through those releases too.
+	for i := len(rel) - len(t.pyLoose); i < len(rel); i++ {
+		t.pyLoadReg(pcRAX, slot(rel[i]))
+		t.pyLoadReg(pcR8, slot(rel[i])+payloadOff)
 		others := append(append([]uint16(nil), rel[:i]...), rel[i+1:]...)
-		t.pyAliveAmong(pcRAX, pcR8, pcRCX, pcR9, pcR11, others, &done)
+		t.pyAliveAmong(pcRAX, pcR8, pcR11, others, &done)
 	}
 	if aDies {
 		t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrStackSP)
 		t.pyArenaMem(true, []byte{0x8B}, pcRAX, pcRSI, pcRCX, mem.FrameHeaderSize)
 		t.pyArenaMem(true, []byte{0x8B}, pcR8, pcRSI, pcRCX, mem.FrameHeaderSize+payloadOff)
-		t.pyAlive(pcRAX, pcR8, pcRCX, pcR9, pcR11, 2, &done)
+		t.pyAlive(pcRAX, pcR8, pcR11, 2, &done)
 		// A counted result that is a register's object too would need the count of both.
 		near := t.pyLoose
 		if withB {
@@ -749,29 +806,62 @@ func (t *tmpl) pyCallDone(a, b, c uint16, temp, withB bool) {
 		}
 		t.pyLoose = append(t.pyLoose, a)
 	}
+	// The callee and slot a's old value are each counted one fewer as they are checked to stay
+	// alive; slot a's failing gives the callee its reference back before it joins done.
+	var undo []int
 	if withB {
 		t.pyLoadReg(pcRAX, slot(b))
 		t.pyLoadReg(pcR8, slot(b)+payloadOff)
-		t.pyDecRef(pcRAX, pcR8, pcRCX, pcR9, pcR11)
-		t.storeImm(slot(b), 0)
-		t.storeImm(slot(b)+payloadOff, 0)
+		t.pyAliveDecRef(pcRAX, pcR8, pcR11, 2, &done)
 	}
 	if !temp {
 		t.pyLoadReg(pcRAX, slot(a))
 		t.pyLoadReg(pcR8, slot(a)+payloadOff)
-		t.pyDecRef(pcRAX, pcR8, pcRCX, pcR9, pcR11)
+		if withB {
+			t.pyAliveDecRef(pcRAX, pcR8, pcR11, 2, &undo)
+		} else {
+			t.pyAliveDecRef(pcRAX, pcR8, pcR11, 2, &done)
+		}
+	}
+	if withB {
+		t.storeImm(slot(b), 0)
+		t.storeImm(slot(b)+payloadOff, 0)
 	}
 	for _, r := range t.pyHeld {
 		t.pyLoadReg(pcRAX, slot(r))
 		t.pyLoadReg(pcR8, slot(r)+payloadOff)
-		t.pyDecRef(pcRAX, pcR8, pcRCX, pcR9, pcR11)
+		t.pyDecRef(pcRAX, pcR8, pcR11)
 		t.storeImm(slot(r), 0)
 		t.storeImm(slot(r)+payloadOff, 0)
 	}
 	t.outSlotTo(a)
+	defer t.pyCallDeaths(a, b, c)()
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
+	if len(undo) != 0 {
+		t.patchAll(undo)
+		t.pyLoadReg(pcRAX, slot(b))
+		t.pyLoadReg(pcR8, slot(b)+payloadOff)
+		var never []int // the callee is alive: slot b still holds it
+		t.pyIncRef(pcRAX, pcR8, pcR11, &never)
+		t.patchAll(never)
+	}
 	t.patchAll(done)
 	t.handoff()
+}
+
+// pyCallDeaths leaves in t.deaths, until the func it returns puts them back, the deaths a call's
+// continuation still unbinds: slots b to b+c are empty by then, the callee unbound and the arguments
+// moved into its frame (or let go of by the host call), but for a, which the result was moved into.
+func (t *tmpl) pyCallDeaths(a, b, c uint16) func() {
+	deaths := t.deaths
+	t.pyRest = t.pyRest[:0]
+	for _, r := range deaths {
+		if r < b || r > b+c || r == a {
+			t.pyRest = append(t.pyRest, r)
+		}
+	}
+	t.deaths = t.pyRest
+	return func() { t.deaths = deaths }
 }

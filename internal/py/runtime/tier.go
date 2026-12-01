@@ -52,6 +52,9 @@ type nativeFn struct {
 	// entry is set when the code of the first instruction is a template's: the function keeps its
 	// code for call templates (publishNative) when no island is worth entering from the interpreter.
 	entry bool
+	// callEntry is the offset of the call templates' entry (mem.FnTabAddrOff), which unbinds the
+	// registers past the parameters and falls into the first instruction.
+	callEntry int32
 	// g and b are the globals and builtins dicts its global loads were linked for; 0 for none linked.
 	// env is the frames' globals it was linked for: g, or 0 for code compiled at run time in __main__,
 	// whose loads read the dict of the names the program never names (globalsExtra).

@@ -35,16 +35,15 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	}
 	t.pyLoadReg(11, slot(a))
 	t.pyLoadReg(8, slot(a)+payloadOff)
-	t.pyIncRef(12, 13, 0, 1, 9, &slow)
+	t.pyIncRef(12, 13, 9, &slow)
 	t.pyStoreReg(12, slot(a))
 	t.pyStoreReg(13, slot(a)+payloadOff)
 	// An old value this write would leave at zero goes to Go, which lets go of it and then of the
 	// deaths, as the interpreter's slot write and loop do.
 	var last []int
-	t.pyAlive(11, 8, 0, 1, 9, 2, &last)
-	t.pyDecRef(11, 8, 0, 1, 9)
+	t.pyAliveDecRef(11, 8, 9, 2, &last)
 	if moved {
-		t.pyDecRef(12, 13, 0, 1, 9)
+		t.pyDecRef(12, 13, 9)
 	}
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
@@ -58,7 +57,7 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 		then = func() {
 			t.pyLoadReg(12, slot(b))
 			t.pyLoadReg(13, slot(b)+payloadOff)
-			t.pyDecRef(12, 13, 0, 1, 9)
+			t.pyDecRef(12, 13, 9)
 		}
 	}
 	t.pyDropOwed(then)
@@ -88,8 +87,7 @@ func (t *tmpl) pyClear(a uint16) bool {
 	t.storeImm(slot(a), 0)
 	t.storeImm(slot(a)+payloadOff, 0)
 	var last []int
-	t.pyAlive(11, 8, 0, 1, 9, 2, &last)
-	t.pyDecRef(11, 8, 0, 1, 9)
+	t.pyAliveDecRef(11, 8, 9, 2, &last)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -167,11 +165,11 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	}
 	t.pyLoadReg(pcR11, slot(x))
 	t.pyLoadReg(pcR8, slot(x)+payloadOff)
-	t.pyDecRefCheck(pcR11, pcR8, pcRAX, pcRCX, pcR9, &slow)
-	t.pyIncRef(pcR12, pcR13, pcRAX, pcRCX, pcR9, &slow)
+	t.pyDecRefCheck(pcR11, pcR8, pcR9, &slow)
+	t.pyIncRef(pcR12, pcR13, pcR9, &slow)
 	t.pyStoreReg(pcR12, slot(x))
 	t.pyStoreReg(pcR13, slot(x)+payloadOff)
-	t.pyDecRef(pcR11, pcR8, pcRAX, pcRCX, pcR9)
+	t.pyDecRef(pcR11, pcR8, pcR9)
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)

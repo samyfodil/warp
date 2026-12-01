@@ -11,12 +11,13 @@ import (
 )
 
 // PyCode is a Python function's baseline code (docs/75): its machine code, each instruction's offset
-// in it and the code's end, and whether each instruction has a template of its own rather than a
-// handoff.
+// in it and the code's end, whether each instruction has a template of its own rather than a
+// handoff, and the offset of the call templates' entry (Linked.PyEntry).
 type PyCode struct {
 	Code    *load.CompiledFn
 	Offsets []int32
 	Native  []bool
+	Entry   int32
 }
 
 // pyLink is what a LangPy link (LinkPy) knows besides the artifact: the temporaries the interpreter
@@ -71,7 +72,7 @@ func (k *Linker) LinkPy(art *bytecode.Artifact, fi int, deaths [][]uint16, sites
 	if err != nil {
 		return nil, err
 	}
-	return &PyCode{Code: code, Offsets: l.Offsets, Native: k.py.native}, nil
+	return &PyCode{Code: code, Offsets: l.Offsets, Native: k.py.native, Entry: l.PyEntry}, nil
 }
 
 // pyTemplate puts in k.t the template of instruction pc (op, a, b, c) of the Python function k.at

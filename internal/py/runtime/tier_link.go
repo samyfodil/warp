@@ -26,5 +26,9 @@ func (l *nativeLinker) link(art *bytecode.Artifact, fi int, deaths [][]uint16, s
 		return nil, err
 	}
 	f := &art.Funcs[fi]
-	return newNativeFn(c.Code, c.Offsets, c.Native, bytecode.Words(art.Code[f.Entry:f.Entry+f.Length])), nil
+	n := newNativeFn(c.Code, c.Offsets, c.Native, bytecode.Words(art.Code[f.Entry:f.Entry+f.Length]))
+	if n != nil {
+		n.callEntry = c.Entry
+	}
+	return n, nil
 }

@@ -88,8 +88,7 @@ func (t *tmpl) pySetBox(a, b uint16) {
 	t.a.strX(13, 16, mem.CellHeaderSize)
 	t.a.strX(15, 16, mem.CellHeaderSize+payloadOff)
 	var last pySlow
-	t.pyAlive(7, 8, 2, &last)
-	t.pyDecRef(7, 8)
+	t.pyAliveDecRef(7, 8, 2, &last)
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyLand(&last)

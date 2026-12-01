@@ -78,11 +78,11 @@ const (
 )
 
 const (
-	cellHeaderSize = 8                 // == unsafe.Sizeof(CellHeader{})
-	smallGranules  = 512               // free-list size classes 1..512 granules (8..4096 B) are direct-indexed; larger use freeLarge
-	largeClasses   = 20 * 8            // freeLarge's classes: eight per power of two from 4 KB to 4 GB (largeClass)
-	nullZone       = HdrStrCursor + 24 // reserved at the start: null Ref = 0, then the machine-visible header (see header.go)
-	pageSize       = 64 << 10          // initial backing and grow granularity: 64 KiB
+	cellHeaderSize = 8          // == unsafe.Sizeof(CellHeader{})
+	smallGranules  = 512        // free-list size classes 1..512 granules (8..4096 B) are direct-indexed; larger use freeLarge
+	largeClasses   = 20 * 8     // freeLarge's classes: eight per power of two from 4 KB to 4 GB (largeClass)
+	nullZone       = HeaderSize // reserved at the start: null Ref = 0, then the machine-visible header (see header.go)
+	pageSize       = 64 << 10   // initial backing and grow granularity: 64 KiB
 )
 
 // largeBlock is one free block in the >4 KB tail (freeLarge), whose classes are stacks: append to push,

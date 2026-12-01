@@ -410,16 +410,16 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 		t.pyLoadReg(pyaRAX, slot(a+1))
 		t.pyUncounted(&slow)
 	}
-	t.pyIncRefCheck(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR11, &slow)
+	t.pyIncRefCheck(pyaR12, pyaR13, pyaR11, &slow)
 	if self {
-		t.pyIncRefCheck(pyaR9, pyaR8, pyaRAX, pyaRCX, pyaR11, &slow)
+		t.pyIncRefCheck(pyaR9, pyaR8, pyaR11, &slow)
 	}
 	// Every check before the first write.
-	t.pyIncRef(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR11, &slow)
+	t.pyIncRef(pyaR12, pyaR13, pyaR11, &slow)
 	t.pyStoreReg(pyaR12, slot(a))
 	t.pyStoreReg(pyaR13, slot(a)+payloadOff)
 	if self {
-		t.pyIncRef(pyaR9, pyaR8, pyaRAX, pyaRCX, pyaR11, &slow)
+		t.pyIncRef(pyaR9, pyaR8, pyaR11, &slow)
 		t.pyStoreReg(pyaR9, slot(a+1))
 		t.pyStoreReg(pyaR8, slot(a+1)+payloadOff)
 	} else {
@@ -433,12 +433,12 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 		t.a.patchRel32At(unbound, t.a.label())
 		t.pyLoadReg(pyaRAX, slot(a))
 		t.pyUncounted(&slow)
-		t.pyIncRefCheck(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR11, &slow)
-		t.pyDecRefCheck(pyaR9, pyaR8, pyaRAX, pyaRCX, pyaR11, &slow)
-		t.pyIncRef(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR11, &slow)
+		t.pyIncRefCheck(pyaR12, pyaR13, pyaR11, &slow)
+		t.pyDecRefCheck(pyaR9, pyaR8, pyaR11, &slow)
+		t.pyIncRef(pyaR12, pyaR13, pyaR11, &slow)
 		t.pyStoreReg(pyaR12, slot(a))
 		t.pyStoreReg(pyaR13, slot(a)+payloadOff)
-		t.pyDecRef(pyaR9, pyaR8, pyaRAX, pyaRCX, pyaR11)
+		t.pyDecRef(pyaR9, pyaR8, pyaR11)
 		t.a.emit(0x31, 0xC0) // xor eax, eax
 		t.pyStoreReg(pyaRAX, slot(a+1))
 		t.pyStoreReg(pyaRAX, slot(a+1)+payloadOff)
@@ -488,13 +488,13 @@ func (t *tmpl) pySuperMethod(a, b uint16, site uint32) {
 	t.pyUncounted(&slow)
 	t.pyLoadReg(pyaRAX, slot(a+1))
 	t.pyUncounted(&slow)
-	t.pyIncRefCheck(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR11, &slow)
-	t.pyIncRefCheck(pyaR9, pyaR8, pyaRAX, pyaRCX, pyaR11, &slow)
+	t.pyIncRefCheck(pyaR12, pyaR13, pyaR11, &slow)
+	t.pyIncRefCheck(pyaR9, pyaR8, pyaR11, &slow)
 	// Every check before the first write.
-	t.pyIncRef(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR11, &slow)
+	t.pyIncRef(pyaR12, pyaR13, pyaR11, &slow)
 	t.pyStoreReg(pyaR12, slot(a))
 	t.pyStoreReg(pyaR13, slot(a)+payloadOff)
-	t.pyIncRef(pyaR9, pyaR8, pyaRAX, pyaRCX, pyaR11, &slow)
+	t.pyIncRef(pyaR9, pyaR8, pyaR11, &slow)
 	t.pyStoreReg(pyaR9, slot(a+1))
 	t.pyStoreReg(pyaR8, slot(a+1)+payloadOff)
 	t.pyRelease()
@@ -675,11 +675,11 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.pyMem(0x8B, pyaR8, pyaR10, payloadOff)
 	t.pyLoadReg(pyaR12, slot(c))
 	t.pyLoadReg(pyaR13, slot(c)+payloadOff)
-	t.pyDecRefCheck(pyaR11, pyaR8, pyaRAX, pyaRCX, pyaR9, &slow)
-	t.pyIncRef(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR9, &slow)
+	t.pyDecRefCheck(pyaR11, pyaR8, pyaR9, &slow)
+	t.pyIncRef(pyaR12, pyaR13, pyaR9, &slow)
 	t.pyMem(0x89, pyaR12, pyaR10, 0)
 	t.pyMem(0x89, pyaR13, pyaR10, payloadOff)
-	t.pyDecRef(pyaR11, pyaR8, pyaRAX, pyaRCX, pyaR9)
+	t.pyDecRef(pyaR11, pyaR8, pyaR9)
 	stored := []int{t.pyJmp()}
 	t.a.patchRel32At(appended, t.a.label())
 	t.pyShapeGuard(value.PyICPrevOff, &slow)
@@ -731,7 +731,7 @@ func (t *tmpl) pyAppendEntry(a, c uint16, slow, ext *[]int) {
 	t.pyLoadReg(pyaR13, slot(c)+payloadOff)
 	t.pyRegImm(7, pyaR12, uint32(value.KindBox))
 	*slow = append(*slow, t.a.jLongCond(0x84))
-	t.pyIncRef(pyaR12, pyaR13, pyaRAX, pyaRCX, pyaR9, slow)
+	t.pyIncRef(pyaR12, pyaR13, pyaR9, slow)
 	// Every check before the first write: pyEntryValue's hold now.
 	t.pyEntryValue(slow)
 	name, flags := value.PropNameOff-value.PropValueOff, value.PropFlagsOff-value.PropValueOff
