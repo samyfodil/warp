@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"reflect"
 	"slices"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/py/model"
 	pyrt "github.com/samyfodil/warp/internal/py/runtime"
@@ -188,14 +189,21 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 		return Value{}, err
 	}
 	defer rt.leave(outer)
-	var buf [6]pyrt.Value
-	if st, ok := rt.own(args, &buf); ok {
-		out, err := rt.r.CallArgs(v.v, st)
+	if p := rt.r.EntryArgs(v.v, len(args)); p != nil && rt.put(p, args) {
+		out, ok, err := rt.r.CallEntry(v.v, len(args))
+		if !ok {
+			out, err = rt.r.CallDeclined(v.v, len(args))
+		}
 		if err != nil {
 			return Value{}, rt.convertErr(err)
 		}
 		return rt.wrap(out), nil
 	}
+	return rt.callValues(v.v, args)
+}
+
+// callValues is CallValues in the interpreter's way, each argument of another runtime converted.
+func (rt *Runtime) callValues(fn pyrt.Value, args []Value) (Value, error) {
 	st := rt.r.CallStage(len(args))
 	staged := st != nil
 	if !staged {
@@ -217,10 +225,11 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 		st[i] = pa
 	}
 	var out pyrt.Value
+	var err error
 	if staged {
-		out, err = rt.r.CallStaged(v.v, len(args))
+		out, err = rt.r.CallStaged(fn, len(args))
 	} else {
-		out, err = rt.r.Call(v.v, st, nil, nil)
+		out, err = rt.r.Call(fn, st, nil, nil)
 	}
 	if err != nil {
 		return Value{}, rt.convertErr(err)
@@ -228,19 +237,15 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 	return rt.wrap(out), nil
 }
 
-// own is the Python values of args in buf, when there is room and all of them are rt's.
-func (rt *Runtime) own(args []Value, buf *[6]pyrt.Value) ([]pyrt.Value, bool) {
-	if len(args) > len(buf) {
-		return nil, false
-	}
-	st := buf[:len(args)]
-	for i := range st {
+// put writes the Python values of args from p on, when all of them are rt's.
+func (rt *Runtime) put(p *pyrt.Value, args []Value) bool {
+	for i := range args {
 		if args[i].rt != rt {
-			return nil, false
+			return false
 		}
-		st[i] = args[i].v
+		*(*pyrt.Value)(unsafe.Add(unsafe.Pointer(p), uintptr(i)*unsafe.Sizeof(*p))) = args[i].v
 	}
-	return st, true
+	return true
 }
 
 // CallMethod is v.name(*args).

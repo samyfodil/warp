@@ -200,9 +200,13 @@ func (rt *Runtime) enter() (outer bool, err error) {
 
 func (rt *Runtime) leave(outer bool) {
 	if outer {
-		rt.r.Leave(rt.mark)
-		rt.mu.Unlock()
+		rt.leaveOuter()
 	}
+}
+
+func (rt *Runtime) leaveOuter() {
+	rt.r.Leave(rt.mark)
+	rt.mu.Unlock()
 }
 
 // ErrClosed is what a call on a closed runtime returns.
@@ -458,11 +462,11 @@ func (rt *Runtime) convertErr(err error) error {
 }
 
 // wrap holds v for Go: pinned until Go drops the Value, unless it is all in its two words.
-func (rt *Runtime) wrap(v pyrt.Value) (w Value) {
-	if w = (Value{rt: rt, v: v}); !pyrt.Immediate(v) {
-		w = rt.wrapPinned(v)
+func (rt *Runtime) wrap(v pyrt.Value) Value {
+	if pyrt.Immediate(v) {
+		return Value{rt: rt, v: v}
 	}
-	return
+	return rt.wrapPinned(v)
 }
 
 // wrapPinned is wrap of a value that is not immediate: it holds v's object until the Value is
@@ -491,9 +495,12 @@ func (rt *Runtime) release(slot int) {
 
 // sweep unpins the values Go dropped; it runs on entry, with the GIL held.
 func (rt *Runtime) sweep() {
-	if !rt.anyDead.Load() {
-		return
+	if rt.anyDead.Load() {
+		rt.sweepDead()
 	}
+}
+
+func (rt *Runtime) sweepDead() {
 	rt.deadMu.Lock()
 	dead := rt.dead
 	rt.dead = nil

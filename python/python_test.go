@@ -699,7 +699,9 @@ DONE = True
 }
 
 // TestCallValuesHot calls Python functions from Go often enough for their machine code, which the
-// calls enter: results, an exception raised every few calls, one caught inside, and recursion.
+// calls enter: results, an exception raised every few calls, one caught inside, and recursion; and
+// calls the code declines (a function of any number of arguments, a wrong count), which Python
+// makes.
 func TestCallValuesHot(t *testing.T) {
 	rt, out := newRT(t)
 	if err := rt.Exec("cv", `
@@ -722,6 +724,9 @@ def fib(n):
 
 def fresh(i):
     return [i] * 3
+
+def star(*a):
+    return len(a)
 `); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -732,7 +737,7 @@ def fresh(i):
 		}
 		return v
 	}
-	add, picky, careful, fib, fresh := get("add"), get("picky"), get("careful"), get("fib"), get("fresh")
+	add, picky, careful, fib, fresh, star := get("add"), get("picky"), get("careful"), get("fib"), get("fresh"), get("star")
 	s, _ := rt.ToValue("ab")
 	for i := range 1000 {
 		x, _ := rt.ToValue(i)
@@ -762,6 +767,12 @@ def fresh(i):
 			t.Fatal(err)
 		} else if n, err := v.Len(); err != nil || n != 3 {
 			t.Fatalf("fresh(%d) has %d items %v", i, n, err)
+		}
+		if v, err := star.CallValues(x, s, x); err != nil || v.String() != "3" {
+			t.Fatalf("star(%d, 'ab', %d) = %v %v", i, i, v, err)
+		}
+		if v, err := add.CallValues(x); !errors.As(err, &e) || e.Type != "TypeError" {
+			t.Fatalf("add(%d) = %v %v, want TypeError", i, v, err)
 		}
 	}
 	n, _ := rt.ToValue(15)
