@@ -155,7 +155,8 @@ func (r *Runtime) typeNewLayout(cls Value, bs []Value, ns mem.Ref) error {
 	return nil
 }
 
-// bestBase is best_base: the base whose solid base the others' solid bases are bases of.
+// bestBase is best_base: the base whose solid base the others' solid bases are bases of; object for
+// none.
 func (r *Runtime) bestBase(bs []Value) (Value, error) {
 	var base, winner Value
 	for _, b := range bs {
@@ -169,6 +170,10 @@ func (r *Runtime) bestBase(bs []Value) (Value, error) {
 		default:
 			return Value{}, raise("TypeError", "multiple bases have instance lay-out conflict")
 		}
+	}
+	if base[0] == 0 {
+		// A class's bases leave out object, which is then its best base, as type_new's (object,).
+		return typeValue(tyObject), nil
 	}
 	return base, nil
 }
