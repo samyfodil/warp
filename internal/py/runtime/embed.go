@@ -147,9 +147,10 @@ func (r *Runtime) StartEmbedded() error {
 // reported, the threads joined, the atexit handlers and finalizers run.
 func (r *Runtime) Close(err error) error { return r.finish(err) }
 
-// Enter starts a facade call: the GIL taken as the main thread. It returns the mark Leave gives back.
-func (r *Runtime) Enter() (int, error) {
-	if !r.resumeGIL() {
+// Enter starts a facade call of goroutine me (Goroutine): the GIL taken as the main thread. It
+// returns the mark Leave gives back.
+func (r *Runtime) Enter(me uintptr) (int, error) {
+	if !r.resumeGIL(me) {
 		if err := r.takeGIL(r.mainThread); err != nil {
 			return 0, err
 		}

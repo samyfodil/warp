@@ -146,7 +146,13 @@ func (r *Runtime) initThreads() {
 
 // HoldsGIL reports whether the running goroutine holds the GIL: a call into the runtime from it is
 // a Go function the program called calling back.
-func (r *Runtime) HoldsGIL() bool { return r.gil.owner.Load() == load.Goroutine() }
+func (r *Runtime) HoldsGIL() bool { return r.HeldBy(load.Goroutine()) }
+
+// HeldBy reports whether goroutine me (Goroutine) holds the GIL.
+func (r *Runtime) HeldBy(me uintptr) bool { return r.gil.owner.Load() == me }
+
+// Goroutine names the running goroutine while it lives.
+func Goroutine() uintptr { return load.Goroutine() }
 
 // idleGIL is releaseGIL at the end of a facade call: the GIL stays the goroutine's, idle, for its
 // next call to take back at once (resumeGIL); with a goroutine waiting for it, it is released.
@@ -155,7 +161,7 @@ func (r *Runtime) idleGIL() {
 		r.cur.cpu += time.Since(r.cur.since)
 	}
 	g := &r.gil
-	idle := load.Goroutine() | gilIdle
+	idle := g.owner.Load() | gilIdle
 	g.owner.Store(idle)
 	if g.waiting.Load() == 0 {
 		return
@@ -170,8 +176,7 @@ func (r *Runtime) idleGIL() {
 
 // resumeGIL takes back the GIL idleGIL left the running goroutine, false when another goroutine took
 // it since.
-func (r *Runtime) resumeGIL() bool {
-	me := load.Goroutine()
+func (r *Runtime) resumeGIL(me uintptr) bool {
 	if !r.gil.owner.CompareAndSwap(me|gilIdle, me) {
 		return false
 	}

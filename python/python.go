@@ -179,7 +179,8 @@ func New(opts ...Option) (*Runtime, error) {
 // takes the GIL as the main thread, waiting for the call running to end, and releases the values Go
 // dropped. outer is which, for leave.
 func (rt *Runtime) enter() (outer bool, err error) {
-	if rt.r.HoldsGIL() {
+	me := pyrt.Goroutine()
+	if rt.r.HeldBy(me) {
 		return false, nil
 	}
 	rt.mu.Lock()
@@ -187,7 +188,7 @@ func (rt *Runtime) enter() (outer bool, err error) {
 		rt.mu.Unlock()
 		return false, ErrClosed
 	}
-	mark, err := rt.r.Enter()
+	mark, err := rt.r.Enter(me)
 	if err != nil {
 		rt.mu.Unlock()
 		return false, rt.convertErr(err)
