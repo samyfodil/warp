@@ -22,6 +22,7 @@ import (
 	"io"
 	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/samyfodil/warp/hostmod"
 	"github.com/samyfodil/warp/hostos"
@@ -106,6 +107,9 @@ type Runtime struct {
 	units  *unitcache.Dir // WithCompileCache's store, flushed by Close
 	deadMu sync.Mutex
 	dead   []int
+	// anyDead is set while dead holds a slot, for sweep to look without the lock.
+	anyDead atomic.Bool
+	args    []Value // the arguments of the Go functions' calls, a stack
 }
 
 // New makes a runtime and runs CPython's start-up: the import system, the codecs, the standard
@@ -443,27 +447,41 @@ func (rt *Runtime) convertErr(err error) error {
 	return e
 }
 
-// wrap holds v for Go: pinned until Go drops the Value.
+// wrap holds v for Go: pinned until Go drops the Value, unless it is all in its two words.
 func (rt *Runtime) wrap(v pyrt.Value) Value {
+	if pyrt.Immediate(v) {
+		return Value{rt: rt, v: v}
+	}
 	slot := rt.r.Pin(v)
 	p := &pin{slot: slot}
 	runtime.AddCleanup(p, rt.release, slot)
 	return Value{rt: rt, v: v, p: p}
 }
 
-type pin struct{ slot int }
+// pin is a Value's hold on its object, let go by its cleanup. The pointer keeps it out of the
+// allocator's batches of tiny pointer-free objects: a batch's cleanups wait on all of its objects,
+// so a pin batched with one that stays reachable would keep its object forever.
+type pin struct {
+	slot int
+	_    *byte
+}
 
 func (rt *Runtime) release(slot int) {
 	rt.deadMu.Lock()
 	rt.dead = append(rt.dead, slot)
+	rt.anyDead.Store(true)
 	rt.deadMu.Unlock()
 }
 
 // sweep unpins the values Go dropped; it runs on entry, with the GIL held.
 func (rt *Runtime) sweep() {
+	if !rt.anyDead.Load() {
+		return
+	}
 	rt.deadMu.Lock()
 	dead := rt.dead
 	rt.dead = nil
+	rt.anyDead.Store(false)
 	rt.deadMu.Unlock()
 	for _, slot := range dead {
 		rt.r.Unpin(slot)

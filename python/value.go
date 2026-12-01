@@ -6,7 +6,9 @@ import (
 	"math"
 	"math/big"
 	"reflect"
+	"slices"
 
+	"github.com/samyfodil/warp/internal/py/model"
 	pyrt "github.com/samyfodil/warp/internal/py/runtime"
 )
 
@@ -20,7 +22,9 @@ type Value struct {
 
 // Func is a Go function given to the program: called with its positional arguments and keywords,
 // it returns its result (the zero Value is None). An *Exception it returns raises that exception;
-// any other error raises RuntimeError with the error's text.
+// any other error raises RuntimeError with the error's text. The args slice is the call's own until
+// the function returns, when the next call reuses it: a Func that keeps the arguments copies the
+// slice (its Values stay valid).
 type Func func(args []Value, kwargs map[string]Value) (Value, error)
 
 func (v Value) raw() pyrt.Value {
@@ -120,26 +124,92 @@ func (v Value) Call(args ...any) (Value, error) { return v.CallKw(args, nil) }
 
 // CallKw is v(*args, **kwargs).
 func (v Value) CallKw(args []any, kwargs map[string]any) (Value, error) {
-	return v.call(func(r *pyrt.Runtime) (pyrt.Value, error) {
-		pos := make([]pyrt.Value, len(args))
-		for i, a := range args {
-			pa, err := v.rt.toPy(a)
-			if err != nil {
-				return pyrt.Value{}, err
+	rt := v.rt
+	if rt == nil {
+		return Value{}, errors.New("python: None has no runtime")
+	}
+	if err := rt.enter(); err != nil {
+		return Value{}, err
+	}
+	defer rt.leave()
+	if len(kwargs) == 0 {
+		if st := rt.r.CallStage(len(args)); st != nil {
+			for i, a := range args {
+				pa, err := rt.toPy(a)
+				if err != nil {
+					rt.r.DropStage(len(args))
+					return Value{}, rt.convertErr(err)
+				}
+				st[i] = pa
 			}
-			pos[i] = pa
-		}
-		var kwn []string
-		var kwv []pyrt.Value
-		for k, a := range kwargs {
-			pa, err := v.rt.toPy(a)
+			out, err := rt.r.CallStaged(v.v, len(args))
 			if err != nil {
-				return pyrt.Value{}, err
+				return Value{}, rt.convertErr(err)
 			}
-			kwn, kwv = append(kwn, k), append(kwv, pa)
+			return rt.wrap(out), nil
 		}
-		return r.Call(v.v, pos, kwn, kwv)
-	})
+	}
+	pos := make([]pyrt.Value, 0, len(args))
+	for _, a := range args {
+		pa, err := rt.toPy(a)
+		if err != nil {
+			return Value{}, rt.convertErr(err)
+		}
+		pos = append(pos, pa)
+	}
+	var kwn []string
+	var kwv []pyrt.Value
+	for k, a := range kwargs {
+		pa, err := rt.toPy(a)
+		if err != nil {
+			return Value{}, rt.convertErr(err)
+		}
+		kwn, kwv = append(kwn, k), append(kwv, pa)
+	}
+	out, err := rt.r.Call(v.v, pos, kwn, kwv)
+	if err != nil {
+		return Value{}, rt.convertErr(err)
+	}
+	return rt.wrap(out), nil
+}
+
+// CallValues is v(*args) with arguments that are Values already: Call without converting each,
+// and without the allocation of the any that holds one.
+func (v Value) CallValues(args ...Value) (Value, error) {
+	rt := v.rt
+	if rt == nil {
+		return Value{}, errors.New("python: None has no runtime")
+	}
+	if err := rt.enter(); err != nil {
+		return Value{}, err
+	}
+	defer rt.leave()
+	st := rt.r.CallStage(len(args))
+	staged := st != nil
+	if !staged {
+		st = make([]pyrt.Value, len(args))
+	}
+	for i, a := range args {
+		pa, err := rt.valueOf(a)
+		if err != nil {
+			if staged {
+				rt.r.DropStage(len(args))
+			}
+			return Value{}, err
+		}
+		st[i] = pa
+	}
+	var out pyrt.Value
+	var err error
+	if staged {
+		out, err = rt.r.CallStaged(v.v, len(args))
+	} else {
+		out, err = rt.r.Call(v.v, st, nil, nil)
+	}
+	if err != nil {
+		return Value{}, rt.convertErr(err)
+	}
+	return rt.wrap(out), nil
 }
 
 // CallMethod is v.name(*args).
@@ -179,6 +249,10 @@ func (v Value) Len() (int, error) {
 
 // Bool is bool(v).
 func (v Value) Bool() (bool, error) {
+	switch v.v[0] {
+	case model.KNone, model.KBool, model.KInt:
+		return v.v[1] != 0, nil
+	}
 	var b bool
 	err := v.do(func(r *pyrt.Runtime) (err error) {
 		b, err = r.Truth(v.raw())
@@ -217,6 +291,9 @@ func (v Value) IsNone() bool { return v.rt == nil || v.v == pyrt.None }
 
 // Int64 is an int's value, an error for another type or one that does not fit.
 func (v Value) Int64() (int64, error) {
+	if k := v.v[0]; v.rt != nil && (k == model.KInt || k == model.KBool) {
+		return int64(v.v[1]), nil
+	}
 	b, err := v.BigInt()
 	if err != nil {
 		return 0, err
@@ -247,6 +324,12 @@ func (v Value) BigInt() (*big.Int, error) {
 func (v Value) Float64() (float64, error) {
 	if v.rt == nil {
 		return 0, errors.New("python: None is not a float")
+	}
+	switch v.v[0] {
+	case model.KFloat:
+		return math.Float64frombits(v.v[1]), nil
+	case model.KInt, model.KBool:
+		return float64(int64(v.v[1])), nil
 	}
 	var out float64
 	err := v.do(func(r *pyrt.Runtime) error {
@@ -366,6 +449,9 @@ func (rt *Runtime) export(v pyrt.Value, depth int) (any, error) {
 // []byte (bytes), a slice or array (a list), a map (a dict), a Value, and a Func (a builtin
 // function).
 func (rt *Runtime) ToValue(x any) (Value, error) {
+	if v, ok := immediate(x); ok {
+		return Value{rt: rt, v: v}, nil
+	}
 	if err := rt.enter(); err != nil {
 		return Value{}, err
 	}
@@ -377,50 +463,72 @@ func (rt *Runtime) ToValue(x any) (Value, error) {
 	return rt.wrap(v), nil
 }
 
-func (rt *Runtime) toPy(x any) (pyrt.Value, error) {
-	r := rt.r
+// immediate is x as a value all in its two words (pyrt.Immediate): None, a bool, a small int or a
+// float; false for any other x.
+func immediate(x any) (pyrt.Value, bool) {
+	small := func(n int64) (pyrt.Value, bool) { return pyrt.Int(n), model.IsSmall(n) }
 	switch x := x.(type) {
 	case nil:
-		return pyrt.None, nil
-	case Value:
-		if x.rt == nil {
-			return pyrt.None, nil
-		}
-		if x.rt != rt {
-			return pyrt.Value{}, errors.New("python: a Value of another runtime")
-		}
-		return x.v, nil
+		return pyrt.None, true
 	case bool:
-		return pyrt.Bool(x), nil
+		return pyrt.Bool(x), true
 	case int:
-		return pyrt.Int(int64(x)), nil
+		return small(int64(x))
 	case int8:
-		return pyrt.Int(int64(x)), nil
+		return pyrt.Int(int64(x)), true
 	case int16:
-		return pyrt.Int(int64(x)), nil
+		return pyrt.Int(int64(x)), true
 	case int32:
-		return pyrt.Int(int64(x)), nil
+		return pyrt.Int(int64(x)), true
 	case int64:
-		return pyrt.Int(x), nil
+		return small(x)
 	case uint8:
-		return pyrt.Int(int64(x)), nil
+		return pyrt.Int(int64(x)), true
 	case uint16:
-		return pyrt.Int(int64(x)), nil
+		return pyrt.Int(int64(x)), true
 	case uint32:
-		return pyrt.Int(int64(x)), nil
+		return pyrt.Int(int64(x)), true
+	case uint:
+		return small(int64(min(uint64(x), math.MaxInt64)))
+	case uint64:
+		return small(int64(min(x, math.MaxInt64)))
+	case float32:
+		return pyrt.Float(float64(x)), true
+	case float64:
+		return pyrt.Float(x), true
+	}
+	return pyrt.Value{}, false
+}
+
+// valueOf is v for the program: None for the zero Value.
+func (rt *Runtime) valueOf(v Value) (pyrt.Value, error) {
+	if v.rt == nil {
+		return pyrt.None, nil
+	}
+	if v.rt != rt {
+		return pyrt.Value{}, errors.New("python: a Value of another runtime")
+	}
+	return v.v, nil
+}
+
+func (rt *Runtime) toPy(x any) (pyrt.Value, error) {
+	if v, ok := immediate(x); ok {
+		return v, nil
+	}
+	r := rt.r
+	switch x := x.(type) {
+	case Value:
+		return rt.valueOf(x)
+	case int:
+		return r.NewInt(int64(x))
+	case int64:
+		return r.NewInt(x)
 	case uint:
 		return rt.toPy(uint64(x))
 	case uint64:
-		if x <= math.MaxInt64 {
-			return pyrt.Int(int64(x)), nil
-		}
 		return r.NewBigInt(new(big.Int).SetUint64(x))
 	case *big.Int:
 		return r.NewBigInt(x)
-	case float32:
-		return pyrt.Float(float64(x)), nil
-	case float64:
-		return pyrt.Float(x), nil
 	case string:
 		return r.NewStr(x)
 	case []byte:
@@ -472,11 +580,12 @@ func (rt *Runtime) newFunc(name string, mod pyrt.Value, fn Func) (pyrt.Value, er
 		name = "<go function>"
 	}
 	return rt.r.NewHostFunc(name, mod, func(args []pyrt.Value, kwn []string, kwv []pyrt.Value) (pyrt.Value, error) {
-		rt.depth++
-		defer func() { rt.depth-- }()
-		in := make([]Value, len(args))
+		base, n := len(rt.args), len(args)
+		rt.args = slices.Grow(rt.args, n)[:base+n]
+		in, pinned := rt.args[base:base+n:base+n], false
 		for i, a := range args {
 			in[i] = rt.wrap(a)
+			pinned = pinned || in[i].p != nil
 		}
 		var kw map[string]Value
 		if len(kwn) > 0 {
@@ -485,11 +594,17 @@ func (rt *Runtime) newFunc(name string, mod pyrt.Value, fn Func) (pyrt.Value, er
 				kw[k] = rt.wrap(kwv[i])
 			}
 		}
+		rt.depth++
 		out, err := fn(in, kw)
+		rt.depth--
+		if pinned {
+			clear(rt.args[base:])
+		}
+		rt.args = rt.args[:base]
 		if err != nil {
 			return pyrt.Value{}, rt.raise(err)
 		}
-		return rt.toPy(out)
+		return rt.valueOf(out)
 	})
 }
 

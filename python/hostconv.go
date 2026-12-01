@@ -592,9 +592,6 @@ func (c *conv) primToPy(x hostmod.Value, prim string) (pyrt.Value, error) {
 		if b == nil || b.Cmp(rg[0]) < 0 || b.Cmp(rg[1]) > 0 {
 			break
 		}
-		if b.IsInt64() {
-			return pyrt.Int(b.Int64()), nil
-		}
 		return r.NewBigInt(b)
 	}
 	return pyrt.Value{}, shapef("%#v is not a %s", x, prim)
