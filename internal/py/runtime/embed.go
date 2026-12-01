@@ -290,6 +290,12 @@ func (r *Runtime) CallArgs(callee Value, args []Value) (Value, error) {
 			return v, err
 		}
 	}
+	return r.callArgs(callee, args)
+}
+
+// callArgs is CallArgs in the interpreter's way: args copied onto the running thread's argument
+// stack.
+func (r *Runtime) callArgs(callee Value, args []Value) (Value, error) {
 	t := r.cur
 	if t == nil {
 		return r.call(callee, slices.Clone(args))
@@ -299,6 +305,31 @@ func (r *Runtime) CallArgs(callee Value, args []Value) (Value, error) {
 	v, err := r.call(callee, t.args[base:len(t.args):len(t.args)])
 	t.args = t.args[:base]
 	return v, err
+}
+
+// EntryArgs is the place of the n positional arguments of a call of callee from Go into its machine
+// code (CallEntry): n slots past the stack's top, nil when callee is not a function or the call
+// cannot be made now. The caller writes values it holds there and calls CallEntry before anything
+// else runs in the runtime, or leaves them.
+func (r *Runtime) EntryArgs(callee Value, n int) *Value {
+	if callee[0] != value.KindFunction {
+		return nil
+	}
+	return (*Value)(r.entryArgs(callee, n))
+}
+
+// CallEntry calls callee with the n arguments written where EntryArgs said, in its machine code. ok
+// is false, with nothing done and the arguments where they were, when the code declines the call:
+// CallDeclined makes it.
+func (r *Runtime) CallEntry(callee Value, n int) (v Value, ok bool, err error) {
+	return r.callEntered(callee, n)
+}
+
+// CallDeclined is the call CallEntry declined.
+func (r *Runtime) CallDeclined(callee Value, n int) (Value, error) {
+	sp := uintptr(r.m.ReadUint64(mem.HdrStackSP))
+	args := unsafe.Slice((*Value)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())), sp+mem.FrameHeaderSize+2*mem.SlotSize)), n)
+	return r.callArgs(callee, args)
 }
 
 // DropStage takes the n values CallStage staged last off the stack, uncalled.
