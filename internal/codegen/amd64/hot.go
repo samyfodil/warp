@@ -181,12 +181,23 @@ func (h *HotAsm) Copy(to, from uint16) {
 	h.a.u32(slot(to) + payloadOff)
 }
 
-// Entry is the body's entry check, and its branch site to the interrupt stub.
+// Entry is the body's entry check, and its branch site to the interrupt stub: when Go asks the
+// goroutine to stop (g.stackguard0 is stackPreempt, through R14), an interrupt takes the site and
+// anything else yields, exit 0, which resumes the baseline code past its own entry check (the
+// baseline entry check's yield is its code's first).
 func (h *HotAsm) Entry() int {
+	h.a.emit(0x49, 0x81, 0x7E, gStackguard0) // cmp qword [r14+disp8], imm32
+	h.a.u32(1<<32 + stackPreempt)
+	running := h.a.jLongCond(0x85)
 	h.a.emit(0x83, 0xBE) // cmp dword [rsi+HdrInterrupt], 0
 	h.a.u32(uint32(mem.HdrInterrupt))
 	h.a.emit(0x00)
-	return h.a.jLongCond(0x85)
+	at := h.a.jLongCond(0x85)
+	h.a.emit(0xB8) // mov eax, YieldExitFlag|0
+	h.a.u32(YieldExitFlag)
+	h.a.emit(0xC3) // ret
+	h.a.patchRel32At(running, len(h.a.buf))
+	return at
 }
 
 // BackEdge is a loop's check ahead of its back edge: a branch site, to a deopt, taken when

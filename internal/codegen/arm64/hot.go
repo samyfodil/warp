@@ -124,11 +124,21 @@ func (h *HotAsm) Copy(to, from uint16) {
 	h.a.emit32(0x3D800000 | hotSlot(to)/16<<10 | uint32(regWindow)<<5 | 31)   // str q31, [x0, to]
 }
 
-// Entry is the body's entry check, and its branch site to the interrupt stub.
+// Entry is the body's entry check, and its branch site to the interrupt stub: when Go asks the
+// goroutine to stop (g.stackguard0 is stackPreempt, through X28), an interrupt takes the site and
+// anything else yields, exit 0, which resumes the baseline code past its own entry check (the
+// baseline entry check's yield is its code's first).
 func (h *HotAsm) Entry() int {
+	h.a.ldrX(9, 28, gStackguard0)
+	h.a.emit32(0x91000000 | -stackPreempt<<10 | 9<<5 | 9) // add x9, x9, #-stackPreempt
+	running := len(h.a.buf)
+	h.a.emit32(0xB5000000 | 9) // cbnz x9, past the check
 	h.a.ldrW(9, regArena, mem.HdrInterrupt)
 	at := len(h.a.buf)
 	h.a.emit32(0x35000000 | 9) // cbnz w9
+	h.a.movImm64Full(0, YieldExitFlag)
+	h.a.ret()
+	binary.LittleEndian.PutUint32(h.a.buf[running:], 0xB5000000|uint32((len(h.a.buf)-running)/4)<<5|9)
 	return at
 }
 

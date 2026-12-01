@@ -3,6 +3,7 @@ package js
 import (
 	"context"
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -243,6 +244,33 @@ func TestTimeoutStopsLooplessRecursion(t *testing.T) {
 			_, err := r.RunString(`function g(n){ if (n <= 0) return 1; return g(n-1) + g(n-1); }
 var k = 0; while (k < 2000) { g(3); k = k + 1; }
 g(60)`)
+			return err
+		})
+		if !errors.Is(err, ErrTimeout) {
+			t.Fatalf("%s: err = %v, want ErrTimeout", name, err)
+		}
+	}
+}
+
+// A stop of the world that starts while a loopless recursion runs waits for the recursion to give Go
+// the goroutine, and the deadline's timer with it: the function-entry poll gives it when Go asks.
+// Without, the whole process hangs, within's own timer included.
+func TestTimeoutStopsLooplessRecursionUnderStop(t *testing.T) {
+	for name, r := range limitRuntimes(t, WithTimeout(500*time.Millisecond)) {
+		started := make(chan struct{})
+		if err := r.Set("started", func() { close(started) }); err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			<-started
+			time.Sleep(20 * time.Millisecond)
+			var ms runtime.MemStats
+			runtime.ReadMemStats(&ms) // stops the world inside g(60)
+		}()
+		err := within(t, 10*time.Second, func() error {
+			_, err := r.RunString(`function g(n){ if (n <= 0) return 1; return g(n-1) + g(n-1); }
+var k = 0; while (k < 2000) { g(3); k = k + 1; }
+started(); g(60)`)
 			return err
 		})
 		if !errors.Is(err, ErrTimeout) {

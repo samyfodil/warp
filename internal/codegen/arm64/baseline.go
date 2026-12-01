@@ -278,17 +278,10 @@ type BaselineCheck struct {
 	Intr, Yield, Count int
 }
 
-// BaselineEntry is a baseline function's entry check: an interrupt exits to the interrupt stub.
-func BaselineEntry() BaselineCheck {
-	var a asm
-	var c BaselineCheck
-	a.ldrW(7, regArena, mem.HdrInterrupt)
-	c.Intr = len(a.buf)
-	a.emit32(0x35000000 | 7) // cbnz w7, the interrupt stub
-	c.Yield = -1
-	c.Code = a.buf
-	return c
-}
+// BaselineEntry is a baseline function's entry check, a back edge's (BaselineBackEdge): a recursion
+// with no loop runs through it, so it has to give Go the goroutine when Go asks for it, or a stop of
+// the world waits on the recursion, and with it the deadline that would interrupt it.
+func BaselineEntry() BaselineCheck { return BaselineBackEdge() }
 
 // BaselineBackEdge is a baseline loop's check, ahead of a back edge: when Go asks the goroutine to
 // stop (g.stackguard0 is stackPreempt, through X28), an interrupt exits to the interrupt stub and
@@ -316,26 +309,18 @@ func BaselineBackEdge() BaselineCheck {
 // constant-pool slot at byte constDisp. The count going below zero yields, the driver's cue to tick
 // the function.
 func BaselineEntryCounting(constDisp, counterDisp, weight uint32) BaselineCheck {
-	var a asm
-	var c BaselineCheck
-	a.ldrW(7, regArena, mem.HdrInterrupt)
-	c.Intr = len(a.buf)
-	a.emit32(0x35000000 | 7) // cbnz w7, the interrupt stub
-	c.Count = len(a.buf)
-	a.countDown(constDisp, counterDisp, weight)
-	past := a.bCond(condPL)
-	c.Yield = len(a.buf)
-	a.movImm64Full(0, YieldExitFlag)
-	a.ret()
-	a.patchBCond(past, len(a.buf))
-	c.Code = a.buf
-	return c
+	return counting(constDisp, counterDisp, weight)
 }
 
 // BaselineBackEdgeCounting is BaselineBackEdge that also counts the iteration on the function's
 // hotness counter (BaselineEntryCounting): Go's stop request and the count going below zero both
 // yield, past an interrupt.
 func BaselineBackEdgeCounting(constDisp, counterDisp uint32) BaselineCheck {
+	return counting(constDisp, counterDisp, 1)
+}
+
+// counting is the counting checks' code, weight down.
+func counting(constDisp, counterDisp, weight uint32) BaselineCheck {
 	var a asm
 	var c BaselineCheck
 	a.ldrX(7, 28, gStackguard0)

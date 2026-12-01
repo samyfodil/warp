@@ -249,18 +249,10 @@ type BaselineCheck struct {
 	Intr, Yield, Count int
 }
 
-// BaselineEntry is a baseline function's entry check: an interrupt exits to the interrupt stub.
-func BaselineEntry() BaselineCheck {
-	var a asm
-	var c BaselineCheck
-	a.emit(0x83, 0xBE) // cmp dword [rsi+HdrInterrupt], 0
-	a.u32(uint32(mem.HdrInterrupt))
-	a.emit(0x00)
-	c.Intr = a.jLongCond(0x85) // jne the interrupt stub
-	c.Yield = -1
-	c.Code = a.buf
-	return c
-}
+// BaselineEntry is a baseline function's entry check, a back edge's (BaselineBackEdge): a recursion
+// with no loop runs through it, so it has to give Go the goroutine when Go asks for it, or a stop of
+// the world waits on the recursion, and with it the deadline that would interrupt it.
+func BaselineEntry() BaselineCheck { return BaselineBackEdge() }
 
 // BaselineBackEdge is a baseline loop's check, ahead of a back edge: when Go asks the goroutine to
 // stop (g.stackguard0 is stackPreempt, through R14), an interrupt exits to the interrupt stub and
@@ -289,35 +281,25 @@ func BaselineBackEdge() BaselineCheck {
 // constant-pool slot at byte constDisp. The count going below zero yields, the driver's cue to tick
 // the function.
 func BaselineEntryCounting(constDisp, counterDisp, weight uint32) BaselineCheck {
-	var a asm
-	var c BaselineCheck
-	a.emit(0x83, 0xBE) // cmp dword [rsi+HdrInterrupt], 0
-	a.u32(uint32(mem.HdrInterrupt))
-	a.emit(0x00)
-	c.Intr = a.jLongCond(0x85) // jne the interrupt stub
-	c.Count = len(a.buf)
-	a.countDown(constDisp, counterDisp, weight)
-	past := a.jLongCond(0x89) // jns past the yield
-	a.emit(0xB8)              // mov eax, YieldExitFlag|k
-	c.Yield = len(a.buf)
-	a.u32(YieldExitFlag)
-	a.emit(0xC3) // ret
-	a.patchRel32At(past, len(a.buf))
-	c.Code = a.buf
-	return c
+	return counting(constDisp, counterDisp, weight)
 }
 
 // BaselineBackEdgeCounting is BaselineBackEdge that also counts the iteration on the function's
 // hotness counter (BaselineEntryCounting): Go's stop request and the count going below zero both
 // yield, past an interrupt.
 func BaselineBackEdgeCounting(constDisp, counterDisp uint32) BaselineCheck {
+	return counting(constDisp, counterDisp, 1)
+}
+
+// counting is the counting checks' code, weight down.
+func counting(constDisp, counterDisp, weight uint32) BaselineCheck {
 	var a asm
 	var c BaselineCheck
 	a.emit(0x49, 0x81, 0x7E, gStackguard0) // cmp qword [r14+disp8], imm32
 	a.u32(1<<32 + stackPreempt)            // sign-extended to 64 bits
 	stop := a.jLongCond(0x84)              // je .slow
 	c.Count = len(a.buf)
-	a.countDown(constDisp, counterDisp, 1)
+	a.countDown(constDisp, counterDisp, weight)
 	past := a.jLongCond(0x89) // jns past the check
 	a.patchRel32At(stop, len(a.buf))
 	a.emit(0x83, 0xBE) // .slow: cmp dword [rsi+HdrInterrupt], 0
