@@ -415,6 +415,10 @@ func PatchRel32(code []byte, at, target int) {
 	binary.LittleEndian.PutUint32(code[at:], uint32(int32(target-(at+4))))
 }
 
+// PatchSite writes off, a call's resume offset in the function's code, into the record word1 the
+// call's template loads at code[at:] (EdgeSite).
+func PatchSite(code []byte, at int, off uint32) { binary.LittleEndian.PutUint32(code[at:], off) }
+
 // PatchImm32 sets the 32-bit field at code[at:] to x.
 func PatchImm32(code []byte, at int, x uint32) { binary.LittleEndian.PutUint32(code[at:], x) }
 

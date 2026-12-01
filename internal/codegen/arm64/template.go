@@ -50,6 +50,10 @@ const (
 	EdgeToNext   TemplateEdgeKind = iota // the next instruction
 	EdgeToTarget                         // the instruction's branch target
 	EdgeToReturn                         // the function's return stub
+	// EdgeSite is not a B but a call's record word1 into X14 (jitcore.HandCall's): its movz and
+	// first movk take the offset in the function's code of the call's resume (Template.Resume),
+	// which the linker writes (PatchSite).
+	EdgeSite
 )
 
 // EmitTemplate is op's template for operands a, b and c in a function of numRegs registers of unit
@@ -1397,6 +1401,10 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst, which it leaves in the forward registers.
 func (t *tmpl) callFn(dst, base, argc uint16) {
+	t.t.Edges = append(t.t.Edges, TemplateEdge{Off: len(t.a.buf), Kind: EdgeSite})
+	t.a.movz(14, 0, 0)
+	t.a.movk(14, 0, 1)
+	t.a.movk(14, dst, 2)
 	ok := t.enter(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
 	t.t.Resume = ok // the B the callee's return stub comes back to
 	t.handoff()

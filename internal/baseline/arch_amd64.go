@@ -32,6 +32,7 @@ const (
 	edgeToNext    = amd64.EdgeToNext
 	edgeToTarget  = amd64.EdgeToTarget
 	edgeToReturn  = amd64.EdgeToReturn
+	edgeSite      = amd64.EdgeSite
 )
 
 func baselineEntry() baselineCheck    { return amd64.BaselineEntry() }
@@ -87,6 +88,9 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 
 // patchIntr points the rel32 at code[at:] to code[target:].
 func patchIntr(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }
+
+// patchSite writes off, a call's resume offset, into the record word1 its template loads at code[at:].
+func patchSite(code []byte, at int, off uint32) { amd64.PatchSite(code, at, off) }
 
 // patchEdge points the rel32 at code[at:] to code[target:].
 func patchEdge(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }

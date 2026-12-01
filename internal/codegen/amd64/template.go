@@ -46,6 +46,10 @@ const (
 	EdgeToNext   TemplateEdgeKind = iota // the next instruction
 	EdgeToTarget                         // the instruction's branch target
 	EdgeToReturn                         // the function's return stub
+	// EdgeSite is not a rel32 but the low word of a call's record word1 (jitcore.HandCall's R10):
+	// the offset in the function's code of the call's resume (Template.Resume), which the linker
+	// writes.
+	EdgeSite
 )
 
 // EmitTemplate is op's template for operands a, b and c in a function of numRegs registers of unit
@@ -1326,6 +1330,9 @@ func (t *tmpl) storeKind(s uint32, kind uint32) { t.storeImm(s, kind) }
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst.
 func (t *tmpl) callFn(dst, base, argc uint16) {
+	t.a.emit(0x49, 0xBA) // mov r10, the callee's record word1: the resume's offset in the code, and dst
+	t.edge(EdgeSite)
+	t.a.u32(uint32(dst))
 	t.call(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
 	// The callee's return comes back here.
 	t.outSlotTo(dst)

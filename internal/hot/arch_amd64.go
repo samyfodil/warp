@@ -20,6 +20,7 @@ const (
 	edgeToNext   = amd64.EdgeToNext
 	edgeToTarget = amd64.EdgeToTarget
 	edgeToReturn = amd64.EdgeToReturn
+	edgeSite     = amd64.EdgeSite
 
 	hotAdd = amd64.HotAdd
 	hotSub = amd64.HotSub

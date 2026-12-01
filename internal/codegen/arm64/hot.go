@@ -160,6 +160,10 @@ func (h *HotAsm) Patch(at, target int) bool {
 	return true
 }
 
+// PatchSite writes off, the code offset of a call template's resume, into its record word1 at body
+// offset at (EdgeSite).
+func (h *HotAsm) PatchSite(at int, off uint32) { PatchSite(h.a.buf, at, off) }
+
 // PatchTemplateEdge points a template's edge, a B, at body offset at to target.
 func (h *HotAsm) PatchTemplateEdge(at, target int) bool { return h.Patch(at, target) }
 

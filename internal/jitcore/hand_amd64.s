@@ -1966,11 +1966,13 @@ handoff:
 // (codegen's emitCallStub), from the caller's window: a JavaScript function with code in the native
 // function table, direct-callable and of the running realm, gets a frame pushed past the top one, its
 // parameters, undefined for the missing ones, a zeroed window past them, its call record (the caller
-// and the site's resume, R11, with dst a), this (a sloppy callee's undefined or null this the global
-// object) and the function, and is entered at its code with HdrCurrent, the window and the constant
-// pool its own. Its return stub comes back to R11 with the result in the out slot. A sloppy callee
-// with a primitive this, a stack that cannot take the frame, and every other callee hand off.
+// and the site's resume, R11, with dst a: R10, the record's word1), this (a sloppy callee's undefined
+// or null this the global object) and the function, and is entered at its code with HdrCurrent, the
+// window and the constant pool its own. Its return stub comes back to R11 with the result in the out
+// slot. A sloppy callee with a primitive this, a stack that cannot take the frame, and every other
+// callee hand off.
 TEXT ·handCall(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ R10, const_hkScratch3(SI)
 	MOVQ CX, R8
 	SHRQ $16, R8
 	ANDQ $0xFFFF, R8
@@ -1999,17 +2001,6 @@ fnid:
 	MOVBLZX const_hkFnTabFlags+1(R9), AX
 	CMPB AL, const_hkRealm(SI)
 	JNE  xrealm
-	// The callee's record word1: the site's offset in the caller's code, and dst.
-	MOVL const_hkCurrent+4(SI), R10
-	SHLQ $const_hkFnTabShift, R10
-	ADDL const_hkFnTab(SI), R10
-	MOVQ R11, AX
-	SUBQ (SI)(R10*1), AX
-	MOVQ CX, R10
-	ANDQ $0xFFFF, R10
-	SHLQ $32, R10
-	ORQ  R10, AX
-	MOVQ AX, const_hkScratch3(SI)
 this:
 	TESTL $const_hkFnStrict, const_hkFnTabFlags(R9)
 	JNE  thisraw
@@ -2481,15 +2472,7 @@ xrealm:
 	SHLQ $const_hkRealmTabShift, R10
 	ADDQ R10, R12
 	REALMSWAP(R12, R13, R10)
-	MOVL const_hkCurrent+4(SI), R10
-	SHLQ $const_hkFnTabShift, R10
-	ADDL const_hkFnTab(SI), R10
-	MOVQ R11, R12
-	SUBQ (SI)(R10*1), R12
-	MOVQ CX, R10
-	ANDQ $0xFFFF, R10
-	SHLQ $32, R10
-	ORQ  R10, R12
+	MOVQ const_hkScratch3(SI), R12
 	MOVBLZX const_hkRealm(SI), R10
 	SHLQ $48, R10
 	ORQ  R10, R12
@@ -9523,6 +9506,16 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	MOVL CX, CX
 	BTSQ $62, CX
+	// handCall's R10, the callee's record word1: the resume's offset in the caller's code, and dst.
+	MOVL const_hkCurrent+4(SI), R10
+	SHLQ $const_hkFnTabShift, R10
+	ADDL const_hkFnTab(SI), R10
+	MOVQ R11, AX
+	SUBQ (SI)(R10*1), AX
+	MOVQ CX, R10
+	ANDQ $0xFFFF, R10
+	SHLQ $32, R10
+	ORQ  AX, R10
 	JMP  ·handCall(SB)
 builtin:
 	CMPQ (DI)(R8*1), $const_hkKindObject

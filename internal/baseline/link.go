@@ -351,6 +351,10 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			k.handoffs = append(k.handoffs, h)
 		}
 		for _, e := range t.Edges {
+			if e.Kind == edgeSite {
+				patchSite(l.Code, base+e.Off, uint32(base+t.Resume))
+				continue
+			}
 			f := fix{at: int32(base + e.Off), kind: e.Kind, pc: int32(pc)}
 			if rotated >= 0 && e.Kind == edgeToTarget {
 				f.kind, f.pc = edgeToNext, int32(rotated) // the loop's body, past its test

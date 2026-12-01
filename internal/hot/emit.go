@@ -1922,6 +1922,8 @@ func (e *emitter) generic(b *tier2.Block, v *tier2.Value, next *tier2.Block) {
 			jumped = append(jumped, at+ed.Off)
 		case edgeToReturn:
 			e.h.PatchTemplateEdge(at+ed.Off, e.retStub-e.base)
+		case edgeSite:
+			e.h.PatchSite(at+ed.Off, uint32(e.base+at+t.Resume))
 		}
 	}
 	if v.Op == tier2.OpGenericTest {

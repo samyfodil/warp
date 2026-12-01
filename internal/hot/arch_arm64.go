@@ -20,6 +20,7 @@ const (
 	edgeToNext   = arm64.EdgeToNext
 	edgeToTarget = arm64.EdgeToTarget
 	edgeToReturn = arm64.EdgeToReturn
+	edgeSite     = arm64.EdgeSite
 
 	hotAdd = arm64.HotAdd
 	hotSub = arm64.HotSub

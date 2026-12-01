@@ -1919,7 +1919,7 @@ handoff:
 // (codegen's emitCallStub), from the caller's window: a JavaScript function with code in the native
 // function table, direct-callable and of the running realm, gets a frame pushed past the top one, its
 // parameters, undefined for the missing ones, a zeroed window past them, its call record (the caller
-// and the site's resume, R17, with dst a), this (a sloppy callee's undefined or null this the global
+// and the site's resume, R17, with dst a: R14, the record's word1), this (a sloppy callee's undefined or null this the global
 // object) and the function, and is entered at its code with HdrCurrent, the window and the constant
 // pool its own. Its return stub comes back to R17 with the result in the out slot. A sloppy callee
 // with a primitive this, a stack that cannot take the frame, and every other callee hand off.
@@ -1955,15 +1955,6 @@ fnid:
 	MOVBU const_hkRealm(R1), R11
 	CMP  R11, R7
 	BNE  xrealm
-	// The callee's record word1: the site's offset in the caller's code, and dst.
-	MOVWU const_hkCurrent+4(R1), R11
-	MOVWU const_hkFnTab(R1), R7
-	ADD  R1, R7, R7
-	ADD  R11<<const_hkFnTabShift, R7, R7
-	MOVD (R7), R7
-	SUB  R7, R17, R14
-	AND  $0xFFFF, R9, R7
-	ORR  R7<<32, R14, R14
 this:
 	TBNZ $0, R10, thisraw
 	MOVD (R3), R7
@@ -2400,14 +2391,6 @@ xrealm:
 	ADD  R11<<const_hkRealmTabShift, R12, R12
 	REALMSWAP(R12, R13)
 	MOVB R7, const_hkRealm(R1)
-	MOVWU const_hkCurrent+4(R1), R11
-	MOVWU const_hkFnTab(R1), R7
-	ADD  R1, R7, R7
-	ADD  R11<<const_hkFnTabShift, R7, R7
-	MOVD (R7), R7
-	SUB  R7, R17, R14
-	AND  $0xFFFF, R9, R7
-	ORR  R7<<32, R14, R14
 	ORR  R15<<48, R14, R14
 	ORR  $(1<<63), R14, R14
 	B    this
@@ -9485,6 +9468,15 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD $0xFFFFFFFF, R6
 	AND  R6, R9, R9
 	ORR  $(1<<62), R9, R9
+	// handCall's R14, the callee's record word1: the resume's offset in the caller's code, and dst.
+	MOVWU const_hkCurrent+4(R1), R11
+	MOVWU const_hkFnTab(R1), R7
+	ADD  R1, R7, R7
+	ADD  R11<<const_hkFnTabShift, R7, R7
+	MOVD (R7), R7
+	SUB  R7, R17, R14
+	AND  $0xFFFF, R9, R7
+	ORR  R7<<32, R14, R14
 	B    ·handCall(SB)
 builtin:
 	MOVD (R11), R4

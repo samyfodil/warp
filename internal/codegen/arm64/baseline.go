@@ -487,6 +487,15 @@ func (a *asm) movImm64(xd byte, imm uint64) {
 }
 
 // movImm64Full loads imm into xd with the four-word chain PatchChain rewrites.
+// PatchSite writes off, a call's resume offset in the function's code, into the movz and movk of the
+// record word1 the call's template loads at code[at:] (EdgeSite).
+func PatchSite(code []byte, at int, off uint32) {
+	for i, h := range [2]uint32{off & 0xFFFF, off >> 16} {
+		w := binary.LittleEndian.Uint32(code[at+4*i:])
+		binary.LittleEndian.PutUint32(code[at+4*i:], w&^(0xFFFF<<5)|h<<5)
+	}
+}
+
 func (a *asm) movImm64Full(xd byte, imm uint64) {
 	a.movz(xd, uint16(imm), 0)
 	for hw := byte(1); hw < 4; hw++ {

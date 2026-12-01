@@ -34,6 +34,7 @@ const (
 	edgeToNext    = arm64.EdgeToNext
 	edgeToTarget  = arm64.EdgeToTarget
 	edgeToReturn  = arm64.EdgeToReturn
+	edgeSite      = arm64.EdgeSite
 )
 
 func baselineEntry() baselineCheck    { return arm64.BaselineEntry() }
@@ -89,6 +90,9 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 
 // patchIntr points the CBNZ at code[at:] to code[target:].
 func patchIntr(code []byte, at, target int) { arm64.PatchCbnz(code, at, target) }
+
+// patchSite writes off, a call's resume offset, into the record word1 its template loads at code[at:].
+func patchSite(code []byte, at int, off uint32) { arm64.PatchSite(code, at, off) }
 
 // patchEdge points the B at code[at:] to code[target:].
 func patchEdge(code []byte, at, target int) {
