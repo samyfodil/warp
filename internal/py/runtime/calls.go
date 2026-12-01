@@ -460,7 +460,7 @@ func (r *Runtime) callNative(fn Value, pos []Value) (Value, bool, error) {
 	}
 	clear(regs[len(pos):])
 	v, err := r.runEntered(n, u, fi, frame)
-	r.popFrame(frame)
+	r.popFrameRegs(frame, c.slots)
 	return v, true, err
 }
 

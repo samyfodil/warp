@@ -508,17 +508,13 @@ func (r *Runtime) setCellRef(cell mem.Ref, off int, ref uint32) {
 // A frame record holds its globals, builtins, frame object, locals mapping and f_locals snapshot:
 // counted references, let go with the record.
 func (r *Runtime) holdRecord(f *activeFrame) {
-	r.incRef(globalsValue(f.globals))
-	if f.builtins != 0 {
-		r.incRef(Value{model.KDict, uint64(f.builtins)})
-	}
+	r.holdDict(f.globals)
+	r.holdDict(f.builtins)
 }
 
 func (r *Runtime) releaseRecord(f *activeFrame) {
-	r.decRef(globalsValue(f.globals))
-	if f.builtins != 0 {
-		r.decRef(Value{model.KDict, uint64(f.builtins)})
-	}
+	r.releaseDict(f.globals)
+	r.releaseDict(f.builtins)
 	if f.fobj[0] != 0 {
 		r.decRef(f.fobj)
 	}
@@ -528,6 +524,32 @@ func (r *Runtime) releaseRecord(f *activeFrame) {
 	if f.flocals != 0 {
 		r.decRef(Value{model.KDict, uint64(f.flocals)})
 	}
+}
+
+// holdDict counts one more reference to dict d, none for 0 (the program's globals, the builtins
+// module's dict): incRef of a mortal live dict inline.
+func (r *Runtime) holdDict(d mem.Ref) {
+	if d == 0 {
+		return
+	}
+	if w := r.m.CellPrefixWord(d); *w&(rcImmortal|rcDead) == 0 {
+		*w += rcOne
+		return
+	}
+	r.incRef(Value{model.KDict, uint64(d)})
+}
+
+// releaseDict lets go of a reference to dict d that holdDict counted: decRef of one that stays alive
+// inline.
+func (r *Runtime) releaseDict(d mem.Ref) {
+	if d == 0 {
+		return
+	}
+	if w := r.m.CellPrefixWord(d); *w&rcImmortal == 0 && *w >= 2*rcOne {
+		*w -= rcOne
+		return
+	}
+	r.decRef(Value{model.KDict, uint64(d)})
 }
 
 // setRecordValue stores v in a frame record's field at p, counted.

@@ -290,23 +290,41 @@ func (r *Runtime) inlineDeaths() bool {
 // interpreter's back edge does. The caller enters the code only with no collection due (gcDue), which nothing in it
 // changes: its back edges are the interpreter's safe points without one.
 func (r *Runtime) runNative(n *nativeFn, u *codeUnit, frame mem.Ref, pc int) (int, nativeExit, error) {
+	load.NoteGoroutine(r.m.Bytes())
+	return r.runNativeFrom(n, u, frame, pc, 0)
+}
+
+// enterNative enters n's code, the code of u's function fi, at offset off in frame, the activation, and
+// returns its exit: enterNative is runNative's entry, the goroutine already recorded (NoteGoroutine).
+func (r *Runtime) enterNative(n *nativeFn, u *codeUnit, fi int, frame mem.Ref, off int, depth uint32) uint64 {
+	arena := r.m.Bytes()
+	base := unsafe.Pointer(unsafe.SliceData(arena))
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = uint64(uint32(frame)) | uint64(uint32(fi))<<32
+	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = uint64(depth) | uint64(r.nativeDepthLimit())<<32
+	r.Stats.Entries++
+	r.m.SetInlineFree(r.inlineDeaths())
+	code := load.EnterHooked(n.code, off, (*uint64)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)), (*byte)(base),
+		(*uint64)(unsafe.Add(base, uintptr(u.consts)+mem.CellHeaderSize)), &r.hook)
+	r.gcs.died += r.m.TakeInlineFreed()
+	return code
+}
+
+// runNativeFrom is runNative whose first entry, when first is not 0, already exited with first, and
+// whose goroutine is recorded: the entries below record it again only after Go ran code that may have
+// switched threads (the owed exit's deaths).
+func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int, first uint64) (int, nativeExit, error) {
 	r.Stats.NativeRuns++
 	root := len(r.frames) - 1
 	rootMark, pendMark := len(r.roots), len(r.pend)
 	cur, fi, depth := frame, r.frames[root].fi, uint32(0)
 	off := int(n.offs[pc])
-	// The goroutine is recorded once for the entries below, and again after Go ran code that may
-	// have switched threads (the owed exit's deaths).
-	load.NoteGoroutine(r.m.Bytes())
 	for {
-		r.m.WriteUint64(mem.HdrCurrent, uint64(uint32(cur))|uint64(uint32(fi))<<32)
-		r.m.WriteUint64(mem.HdrPyDepth, uint64(depth)|uint64(r.nativeDepthLimit())<<32)
-		arena := r.m.Bytes()
-		r.Stats.Entries++
-		r.m.SetInlineFree(r.inlineDeaths())
-		code := load.EnterHooked(n.code, off, (*uint64)(unsafe.Pointer(&r.m.Window(cur)[0])), &arena[0],
-			(*uint64)(unsafe.Pointer(&arena[int(u.consts)+mem.CellHeaderSize])), &r.hook)
-		r.gcs.died += r.m.TakeInlineFreed()
+		code := first
+		if first != 0 {
+			first = 0
+		} else {
+			code = r.enterNative(n, u, fi, cur, off, depth)
+		}
 		if r.hostDone {
 			// HostExit made the call of the activation's instruction the exit names: its result is
 			// one reference in the out slot, as at a CALL-DONE, or it raised hostErr.

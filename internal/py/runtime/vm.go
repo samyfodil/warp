@@ -1148,6 +1148,11 @@ func (r *Runtime) pushFrameNoZero(fi int, g, b mem.Ref, slots int) (mem.Ref, err
 }
 
 func (r *Runtime) popFrame(frame mem.Ref) {
+	r.popFrameRegs(frame, r.frameRegs(&r.frames[len(r.frames)-1]))
+}
+
+// popFrameRegs is popFrame of a frame of n registers.
+func (r *Runtime) popFrameRegs(frame mem.Ref, n int) {
 	if top := len(r.frames) - 1; r.frames[top].lazyTB != 0 {
 		r.forceLazyAt(top)
 		if r.frames[top].fobj[0] != 0 {
@@ -1155,7 +1160,7 @@ func (r *Runtime) popFrame(frame mem.Ref) {
 		}
 	}
 	f := &r.frames[len(r.frames)-1]
-	for _, v := range r.regs(frame, r.frameRegs(f)) {
+	for _, v := range r.regs(frame, n) {
 		if mayCount(v[0]) {
 			r.decRef(v)
 		}
@@ -1600,7 +1605,18 @@ func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 func (r *Runtime) runEntered(n *nativeFn, u *codeUnit, fi int, frame mem.Ref) (Value, error) {
 	top := len(r.frames) - 1
 	roots, pend := len(r.roots), len(r.pend)
-	h, exit, err := r.runNative(n, u, frame, 0)
+	load.NoteGoroutine(r.m.Bytes())
+	code := r.enterNative(n, u, fi, frame, int(n.offs[0]), 0)
+	// A return at once, the frame's own (only the activation exits so), with nothing left to see to.
+	if load.IsReturnHandoff(code) && !r.hostDone && len(r.roots) == roots && len(r.pend) == pend && len(r.zero) == 0 &&
+		!r.zeroDue && r.zeroKept == 0 && r.tracers == 0 {
+		r.Stats.NativeRuns++
+		r.Stats.Returned++
+		h := int(load.HandoffPC(code))
+		r.frames[top].pc = h
+		return r.get(frame, int(uint16(r.execOf(u, fi).words[h]>>16))), nil
+	}
+	h, exit, err := r.runNativeFrom(n, u, frame, 0, code)
 	if err == nil && exit == nativeReturned && len(r.roots) == roots && len(r.pend) == pend && len(r.zero) == 0 &&
 		!r.zeroDue && r.zeroKept == 0 && r.tracers == 0 {
 		r.frames[top].pc = h
