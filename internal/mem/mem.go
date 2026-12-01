@@ -1216,9 +1216,14 @@ func (m *Memory) ForgetRunner() {
 // ClearInterrupt withdraws a request (the owner, between runs). A word already clear is not
 // stored: an atomic store is a full barrier, and between runs there is almost never a request.
 func (m *Memory) ClearInterrupt() {
-	if atomic.LoadUint32(&m.intrReq) != 0 || atomic.LoadUint32((*uint32)(atomic.LoadPointer(&m.intrPtr))) != 0 {
+	if m.InterruptPending() {
 		m.clearInterrupt()
 	}
+}
+
+// InterruptPending reports whether a request, or the word code polls, is set for ClearInterrupt to clear.
+func (m *Memory) InterruptPending() bool {
+	return atomic.LoadUint32(&m.intrReq) != 0 || atomic.LoadUint32((*uint32)(atomic.LoadPointer(&m.intrPtr))) != 0
 }
 
 func (m *Memory) clearInterrupt() {
