@@ -486,16 +486,21 @@ func (r *Runtime) wrap(v value.Value) (Value, error) {
 	if !needsPin(v) {
 		return Value{r: r, v: v}, nil
 	}
+	return r.wrapHeap(v), nil
+}
+
+// wrapHeap is wrap of a value that references the heap.
+func (r *Runtime) wrapHeap(v value.Value) Value {
 	if n := len(r.bodies); n > 0 {
 		switch r.bodies[n-1] {
 		case scopedBody, handleScope:
-			return r.local(v), nil
+			return r.local(v)
 		case lentBody:
 			r.vm.PushHostLocal(v)
-			return Value{r: r, v: v, p: lentRec}, nil
+			return Value{r: r, v: v, p: lentRec}
 		}
 	}
-	return r.pinned(v), nil
+	return r.pinned(v)
 }
 
 // local makes v, which references the heap, a local of the innermost scoped host call.
@@ -1063,14 +1068,23 @@ func (r *Runtime) enter() {
 		// One outermost run's pins share batches; the next run starts its own, so a batch outlives
 		// the run that filled it by at most the time to the next.
 		r.cur, r.curRec = nil, nil
-		if r.sweepDue() {
-			r.sweepPins()
-		}
-		if r.timeout > 0 || r.ctx != nil || !r.awaitDL.IsZero() {
-			r.armLimits()
+		if r.sweepDue() || r.limited() {
+			r.enterSlow()
 		}
 	}
 }
+
+func (r *Runtime) enterSlow() {
+	if r.sweepDue() {
+		r.sweepPins()
+	}
+	if r.limited() {
+		r.armLimits()
+	}
+}
+
+// limited reports whether an outermost call is bounded (armLimits).
+func (r *Runtime) limited() bool { return r.timeout > 0 || r.ctx != nil || !r.awaitDL.IsZero() }
 
 // sweepDue reports whether sweepPins may have anything to do: a Go cycle ran since the last sweep, or
 // the first is still to come, or a dropped global waits for its slot's release.
@@ -1128,6 +1142,14 @@ func (r *Runtime) disarmArmed() {
 }
 
 func (r *Runtime) leave(err error) error {
+	if err == nil && r.depth == 0 && r.faultErr == nil && r.ctx == nil && r.stopCtx == nil && r.deadline.IsZero() &&
+		(r.manualJobs || r.vm.Idle()) && !r.vm.InterruptPending() {
+		return nil
+	}
+	return r.leaveSlow(err)
+}
+
+func (r *Runtime) leaveSlow(err error) error {
 	if r.faultErr != nil {
 		if r.depth == 0 {
 			r.disarmLimits()
@@ -1193,21 +1215,25 @@ func (r *Runtime) armFault() bool {
 
 // endFault is armFault's deferred half: it turns a fault panic into ErrFault and restores the
 // goroutine's setting.
-func (r *Runtime) endFault(armed bool, err *error) {
-	if p := recover(); p != nil {
-		if armed {
-			r.faultOn = false
-			debug.SetPanicOnFault(r.faultPrev)
-		}
-		if !isFault(p) {
-			panic(p)
-		}
-		*err = r.fault(p)
-		if r.depth == 0 {
-			r.disarmLimits()
-		}
+func (r *Runtime) endFault(armed bool, err *error) { r.faultEnd(armed, recover(), err) }
+
+// faultEnd is endFault with p, what recover returned.
+func (r *Runtime) faultEnd(armed bool, p any, err *error) {
+	r.disarmFault(armed)
+	if p == nil {
 		return
 	}
+	if !isFault(p) {
+		panic(p)
+	}
+	*err = r.fault(p)
+	if r.depth == 0 {
+		r.disarmLimits()
+	}
+}
+
+// disarmFault restores the goroutine's panic-on-fault setting armFault changed.
+func (r *Runtime) disarmFault(armed bool) {
 	if armed {
 		r.faultOn = false
 		debug.SetPanicOnFault(r.faultPrev)
@@ -1502,6 +1528,65 @@ func (r *Runtime) PromiseRejections() ([]PromiseRejection, error) {
 
 // Call calls fn with the given this and arguments.
 func (r *Runtime) Call(fn, this Value, args ...Value) (Value, error) {
+	if this.r == nil && r.plainOuter() && fn.r == r && (fn.p == nil || fn.p.local <= 0) && fn.v.IsFunction() {
+		if st := r.vm.CallStage(len(args)); st != nil && r.stage(st, args) {
+			return r.callTop(fn.v, len(args))
+		}
+	}
+	return r.callAny(fn, this, args)
+}
+
+// plainOuter reports whether a call now is an outermost one around which enter and leave have nothing
+// to arm, sweep or drain but what callTop looks at.
+func (r *Runtime) plainOuter() bool {
+	return r.depth == 0 && !r.faultOn && r.faultErr == nil && !r.limited() && !r.sweepDue()
+}
+
+// stage writes args into st, false when one is not a value of r that raw reads as it is.
+func (r *Runtime) stage(st []value.Value, args []Value) bool {
+	st = st[:len(args)]
+	for i := range args {
+		a := &args[i]
+		if a.r != r || a.p != nil && a.p.local > 0 {
+			return false
+		}
+		st[i] = a.v
+	}
+	return true
+}
+
+// callTop is callOuter of fn, with this undefined and the n arguments staged, for a call plainOuter
+// takes.
+func (r *Runtime) callTop(fn value.Value, n int) (_ Value, err error) {
+	r.faultOn, r.faultPrev = true, debug.SetPanicOnFault(true)
+	done := false
+	defer func() {
+		if !done {
+			r.faultEnd(true, recover(), &err)
+		}
+	}()
+	r.cur, r.curRec = nil, nil
+	lifted := r.enterJS()
+	var res value.Value
+	res, err = r.vm.CallStaged(fn, value.Undefined, n)
+	r.leaveJS(lifted)
+	var out Value
+	if err == nil {
+		out, err = r.wrap(res)
+	}
+	if err != nil || r.faultErr != nil || !r.manualJobs && !r.vm.Idle() || r.vm.InterruptPending() {
+		err = r.leaveSlow(err)
+	}
+	done = true
+	r.disarmFault(true)
+	if err != nil {
+		return Value{}, err
+	}
+	return out, nil
+}
+
+// callAny is Call of any call.
+func (r *Runtime) callAny(fn, this Value, args []Value) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
@@ -1537,6 +1622,9 @@ func (r *Runtime) Call(fn, this Value, args ...Value) (Value, error) {
 		}
 		st[i] = a.v
 	}
+	if r.depth == 0 || !r.faultOn {
+		return r.callOuter(f, t, nil, len(args))
+	}
 	return r.call(f, t, nil, len(args))
 }
 
@@ -1567,7 +1655,12 @@ func (r *Runtime) call(fn, this value.Value, args []value.Value, n int) (Value, 
 // callOuter is call bracketed as a call from Go into JS (enter, leave) and armed against faults in
 // native code (armFault).
 func (r *Runtime) callOuter(fn, this value.Value, args []value.Value, n int) (_ Value, err error) {
-	defer r.endFault(r.armFault(), &err)
+	armed, done := r.armFault(), false
+	defer func() {
+		if !done {
+			r.faultEnd(armed, recover(), &err)
+		}
+	}()
 	r.enter()
 	lifted := r.enterJS()
 	var res value.Value
@@ -1581,7 +1674,10 @@ func (r *Runtime) callOuter(fn, this value.Value, args []value.Value, n int) (_ 
 	if err == nil {
 		out, err = r.wrap(res)
 	}
-	if err = r.leave(err); err != nil {
+	err = r.leave(err)
+	done = true
+	r.disarmFault(armed)
+	if err != nil {
 		return Value{}, err
 	}
 	return out, nil
