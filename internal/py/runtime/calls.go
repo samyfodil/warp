@@ -540,7 +540,6 @@ func (r *Runtime) callEntered(fn Value, n int) (Value, bool, error) {
 	r.Stats.Entries++
 	r.m.SetInlineFree(r.inlineDeaths())
 	exit := load.EnterHooked(r.goCode, r.goOffs[n], (*uint64)(w), (*byte)(base), (*uint64)(base), &r.hook)
-	r.gcs.died += r.m.TakeInlineFreed()
 	if exit != load.PyGoEntryDone {
 		return r.callInExit(fn, mem.Ref(stage), n, exit)
 	}

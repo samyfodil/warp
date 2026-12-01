@@ -307,10 +307,8 @@ func (r *Runtime) enterNative(n *nativeFn, u *codeUnit, fi int, frame mem.Ref, o
 	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = uint64(depth) | uint64(r.nativeDepthLimit())<<32
 	r.Stats.Entries++
 	r.m.SetInlineFree(r.inlineDeaths())
-	code := load.EnterHooked(n.code, off, (*uint64)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)), (*byte)(base),
+	return load.EnterHooked(n.code, off, (*uint64)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)), (*byte)(base),
 		(*uint64)(unsafe.Add(base, uintptr(u.consts)+mem.CellHeaderSize)), &r.hook)
-	r.gcs.died += r.m.TakeInlineFreed()
-	return code
 }
 
 // runNativeFrom is runNative whose first entry, when first is not 0, already exited with first.

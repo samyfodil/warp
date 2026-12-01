@@ -51,7 +51,15 @@ func (r *Runtime) armYoung() {
 		r.m.SetBirthMark(-1)
 		return
 	}
-	r.m.SetBirthMark(r.gcs.threshold[0] + r.gcs.died + 1)
+	r.m.SetBirthMark(r.gcs.threshold[0] + r.youngDied() + 1)
+}
+
+// youngDied is how many of generation 0's objects died by count: those Go let go of and the cells
+// inline code freed since Go last took them (mem.TakeInlineFreed), taken here and nowhere else but
+// where generation 0 starts over.
+func (r *Runtime) youngDied() int {
+	r.gcs.died += r.m.TakeInlineFreed()
+	return r.gcs.died
 }
 
 func (r *Runtime) youngDue() bool {
@@ -60,7 +68,7 @@ func (r *Runtime) youngDue() bool {
 
 // youngCount is generation 0's count as CPython keeps it: objects made since its last collection
 // less objects that died since, so a program whose objects die by count collects nothing.
-func (r *Runtime) youngCount() int { return max(len(r.m.Births())-r.gcs.died, 0) }
+func (r *Runtime) youngCount() int { return max(len(r.m.Births())-r.youngDied(), 0) }
 
 // autoGC is a collection a safe point found due. The heap's pressure is a full collection (which,
 // with gc disabled, frees only what died by count); otherwise the oldest generation over its
@@ -124,6 +132,7 @@ func (r *Runtime) collectYoung(gen int) {
 		}
 	}
 	r.m.ResetBirths()
+	r.m.TakeInlineFreed()
 	r.gcs.died = 0
 	r.armYoung()
 	if gen == 0 {
@@ -156,7 +165,7 @@ func (r *Runtime) compactBirths() {
 	for _, c := range kept {
 		*r.m.CellPrefixWord(c) &^= rcInSet
 	}
-	r.gcs.died = max(r.gcs.died-(len(bs)-len(kept)), 0)
+	r.gcs.died = max(r.youngDied()-(len(bs)-len(kept)), 0)
 	r.m.KeepBirths(len(kept))
 	r.armYoung()
 	r.gcs.birthsCap = max(2*len(kept), minBirthsCap)
@@ -202,6 +211,7 @@ func (r *Runtime) listed(gen int) (out []mem.Ref, n int) {
 // and the lists, which may name freed cells, start over.
 func (r *Runtime) sweptGenerations() {
 	r.m.ResetBirths()
+	r.m.TakeInlineFreed()
 	r.gcs.died = 0
 	r.armYoung()
 	r.gcs.gen1 = nil
