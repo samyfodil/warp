@@ -233,6 +233,80 @@ func TestThreadsRunBetweenCalls(t *testing.T) {
 	}
 }
 
+// TestCallsFromGoroutines: calls from several goroutines take turns, each waiting for the one
+// running, while a Go function the program calls, from a call or from one of its threads, calls
+// back into the runtime as part of it.
+func TestCallsFromGoroutines(t *testing.T) {
+	rt, _ := newRT(t)
+	back, err := rt.NewFunc("back", func(args []Value, _ map[string]Value) (Value, error) {
+		k, err := args[0].Int64()
+		if err != nil {
+			return Value{}, err
+		}
+		scale, err := rt.Get("scale")
+		if err != nil {
+			return Value{}, err
+		}
+		s, err := scale.Int64()
+		if err != nil {
+			return Value{}, err
+		}
+		return rt.ToValue(k * s)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Set("back", back); err != nil {
+		t.Fatal(err)
+	}
+	src := `import threading
+scale = 3
+done = False
+def f(n):
+    s = []
+    for i in range(n):
+        s.append(back(i))
+    return sum(s)
+def spin():
+    while not done:
+        back(1)
+th = threading.Thread(target=spin)
+th.start()
+`
+	if err := rt.Exec("conc", src); err != nil {
+		t.Fatal(err)
+	}
+	f, err := rt.Get("f")
+	if err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 4)
+	for range 4 {
+		go func() {
+			for range 100 {
+				v, err := f.Call(50)
+				if err != nil {
+					errs <- err
+					return
+				}
+				if n, err := v.Int64(); err != nil || n != 3*1225 {
+					errs <- fmt.Errorf("f(50) = %v, %v; want %d", v, err, 3*1225)
+					return
+				}
+			}
+			errs <- nil
+		}()
+	}
+	for range 4 {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	if err := rt.Exec("conc", "done = True\nth.join()"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInterrupt(t *testing.T) {
 	rt, _ := newRT(t)
 	go func() {

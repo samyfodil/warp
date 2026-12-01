@@ -101,7 +101,6 @@ func WithModule(name string, init func(*Module) error) Option {
 type Runtime struct {
 	mu     sync.Mutex
 	r      *pyrt.Runtime
-	depth  int
 	mark   int
 	closed bool
 	units  *unitcache.Dir // WithCompileCache's store, flushed by Close
@@ -176,28 +175,31 @@ func New(opts ...Option) (*Runtime, error) {
 }
 
 // enter starts a call: the GIL taken (once per nesting), the values Go dropped released.
-func (rt *Runtime) enter() error {
-	if rt.depth == 0 {
-		rt.mu.Lock()
-		if rt.closed {
-			rt.mu.Unlock()
-			return ErrClosed
-		}
-		mark, err := rt.r.Enter()
-		if err != nil {
-			rt.mu.Unlock()
-			return rt.convertErr(err)
-		}
-		rt.mark = mark
-		rt.sweep()
+// enter starts a call into the runtime. A call from the goroutine holding the GIL, a Go function
+// the program called calling back, goes on as part of the call running; any other locks the runtime
+// and takes the GIL as the main thread, waiting for the call running to end. outer is which, for
+// leave.
+func (rt *Runtime) enter() (outer bool, err error) {
+	if rt.r.HoldsGIL() {
+		return false, nil
 	}
-	rt.depth++
-	return nil
+	rt.mu.Lock()
+	if rt.closed {
+		rt.mu.Unlock()
+		return false, ErrClosed
+	}
+	mark, err := rt.r.Enter()
+	if err != nil {
+		rt.mu.Unlock()
+		return false, rt.convertErr(err)
+	}
+	rt.mark = mark
+	rt.sweep()
+	return true, nil
 }
 
-func (rt *Runtime) leave() {
-	rt.depth--
-	if rt.depth == 0 {
+func (rt *Runtime) leave(outer bool) {
+	if outer {
 		rt.r.Leave(rt.mark)
 		rt.mu.Unlock()
 	}
@@ -212,36 +214,39 @@ var ErrInterrupted = pyrt.ErrInterrupted
 // Close runs CPython's shutdown (threading's _shutdown, the atexit handlers, the finalizers) and
 // ends the runtime. It returns an *Exit when the shutdown raised SystemExit.
 func (rt *Runtime) Close() error {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		if errors.Is(err, ErrClosed) {
 			return nil
 		}
 		return err
 	}
-	err := rt.r.Close(nil)
+	err = rt.r.Close(nil)
 	rt.closed = true
 	if rt.units != nil {
 		rt.units.Flush()
 	}
-	rt.leave()
+	rt.leave(outer)
 	return rt.convertErr(err)
 }
 
 // Exec runs src, statements, in __main__; name is its file name in tracebacks.
 func (rt *Runtime) Exec(name, src string) error {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	return rt.convertErr(rt.r.Exec(name, src))
 }
 
 // Eval is the value of the expression src, evaluated in __main__.
 func (rt *Runtime) Eval(src string) (Value, error) {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	v, err := rt.r.Eval("<eval>", src)
 	if err != nil {
 		return Value{}, rt.convertErr(err)
@@ -251,10 +256,11 @@ func (rt *Runtime) Eval(src string) (Value, error) {
 
 // RunFile runs the file at path (read through the host) in __main__, as `python path` does.
 func (rt *Runtime) RunFile(path string) error {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	return rt.convertErr(rt.runFile(path))
 }
 
@@ -324,10 +330,11 @@ func (rt *Runtime) runFile(path string) error {
 
 // RunModule runs module name as __main__, as `python -m name` does.
 func (rt *Runtime) RunModule(name string) error {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	r := rt.r
 	runpy, err := r.Import("runpy")
 	if err != nil {
@@ -347,10 +354,11 @@ func (rt *Runtime) RunModule(name string) error {
 
 // Import imports module name, as importlib.import_module does.
 func (rt *Runtime) Import(name string) (Value, error) {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	m, err := rt.r.Import(name)
 	if err != nil {
 		return Value{}, rt.convertErr(err)
@@ -360,10 +368,11 @@ func (rt *Runtime) Import(name string) (Value, error) {
 
 // Get is the global name of __main__.
 func (rt *Runtime) Get(name string) (Value, error) {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	main, err := rt.r.Main()
 	if err != nil {
 		return Value{}, rt.convertErr(err)
@@ -377,10 +386,11 @@ func (rt *Runtime) Get(name string) (Value, error) {
 
 // Set binds the global name of __main__ to v, converted as ToValue does.
 func (rt *Runtime) Set(name string, v any) error {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	pv, err := rt.toPy(v)
 	if err != nil {
 		return err

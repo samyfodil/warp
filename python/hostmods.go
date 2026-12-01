@@ -360,9 +360,7 @@ func (hw *hostWorld) invoke(fn *hostFunc, items []pyrt.Value) (hostmod.Value, er
 			return nil, err
 		}
 	}
-	hw.rt.depth++
 	out, err := fn.f.Impl(context.Background(), args)
-	hw.rt.depth--
 	if err != nil {
 		return nil, hw.trap(err)
 	}
@@ -446,9 +444,7 @@ func (hw *hostWorld) release(args []pyrt.Value, kwn []string, kwv []pyrt.Value) 
 	if !ok || hr.res == nil || hr.res.Drop == nil {
 		return pyrt.None, nil
 	}
-	hw.rt.depth++
 	err := hr.res.Drop(context.Background(), uint32(rep))
-	hw.rt.depth--
 	if err != nil {
 		return pyrt.Value{}, hw.trap(err)
 	}

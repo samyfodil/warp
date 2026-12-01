@@ -39,10 +39,11 @@ func (v Value) call(f func(r *pyrt.Runtime) (pyrt.Value, error)) (Value, error) 
 	if v.rt == nil {
 		return Value{}, errors.New("python: None has no runtime")
 	}
-	if err := v.rt.enter(); err != nil {
+	outer, err := v.rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer v.rt.leave()
+	defer v.rt.leave(outer)
 	out, err := f(v.rt.r)
 	if err != nil {
 		return Value{}, v.rt.convertErr(err)
@@ -54,10 +55,11 @@ func (v Value) do(f func(r *pyrt.Runtime) error) error {
 	if v.rt == nil {
 		return errors.New("python: None has no runtime")
 	}
-	if err := v.rt.enter(); err != nil {
+	outer, err := v.rt.enter()
+	if err != nil {
 		return err
 	}
-	defer v.rt.leave()
+	defer v.rt.leave(outer)
 	return v.rt.convertErr(f(v.rt.r))
 }
 
@@ -128,10 +130,11 @@ func (v Value) CallKw(args []any, kwargs map[string]any) (Value, error) {
 	if rt == nil {
 		return Value{}, errors.New("python: None has no runtime")
 	}
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	if len(kwargs) == 0 {
 		if st := rt.r.CallStage(len(args)); st != nil {
 			for i, a := range args {
@@ -180,10 +183,11 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 	if rt == nil {
 		return Value{}, errors.New("python: None has no runtime")
 	}
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	st := rt.r.CallStage(len(args))
 	staged := st != nil
 	if !staged {
@@ -200,7 +204,6 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 		st[i] = pa
 	}
 	var out pyrt.Value
-	var err error
 	if staged {
 		out, err = rt.r.CallStaged(v.v, len(args))
 	} else {
@@ -452,10 +455,11 @@ func (rt *Runtime) ToValue(x any) (Value, error) {
 	if v, ok := immediate(x); ok {
 		return Value{rt: rt, v: v}, nil
 	}
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	v, err := rt.toPy(x)
 	if err != nil {
 		return Value{}, err
@@ -594,9 +598,7 @@ func (rt *Runtime) newFunc(name string, mod pyrt.Value, fn Func) (pyrt.Value, er
 				kw[k] = rt.wrap(kwv[i])
 			}
 		}
-		rt.depth++
 		out, err := fn(in, kw)
-		rt.depth--
 		if pinned {
 			clear(rt.args[base:])
 		}
@@ -619,10 +621,11 @@ func (rt *Runtime) raise(err error) error {
 
 // NewFunc makes fn a builtin function called name.
 func (rt *Runtime) NewFunc(name string, fn Func) (Value, error) {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return Value{}, err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	f, err := rt.newFunc(name, pyrt.None, fn)
 	if err != nil {
 		return Value{}, rt.convertErr(err)

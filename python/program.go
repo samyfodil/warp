@@ -33,10 +33,11 @@ func Compile(name, src string) (*Program, error) {
 
 // RunProgram runs p in __main__, as Exec runs source, without compiling it again.
 func (rt *Runtime) RunProgram(p *Program) error {
-	if err := rt.enter(); err != nil {
+	outer, err := rt.enter()
+	if err != nil {
 		return err
 	}
-	defer rt.leave()
+	defer rt.leave(outer)
 	return rt.convertErr(rt.r.ExecCompiled(p.art))
 }
 
