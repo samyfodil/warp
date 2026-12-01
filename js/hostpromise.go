@@ -55,9 +55,9 @@ func (r *Runtime) settle(p, v Value, reject bool) error {
 		return err
 	}
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	ok, err := r.vm.SettlePromise(pv, x, reject)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	p.keepAlive()
 	v.keepAlive()
 	if err = r.leave(err); err != nil {
@@ -89,9 +89,9 @@ func (r *Runtime) PromiseThen(p, onFulfilled, onRejected Value) (Value, error) {
 		return Value{}, err
 	}
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	res, err := r.vm.PromiseThen(pv, f, rj)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	p.keepAlive()
 	onFulfilled.keepAlive()
 	onRejected.keepAlive()
@@ -132,9 +132,9 @@ func (r *Runtime) React(p, onFulfilled, onRejected Value, args ...Value) error {
 	defer r.popRaw(top)
 	r.maybeCollect()
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	ok, err := r.vm.PromiseReact(pv, f, rj, s)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	p.keepAlive()
 	onFulfilled.keepAlive()
 	onRejected.keepAlive()
@@ -173,9 +173,9 @@ func (r *Runtime) ThenBound(p, onFulfilled, onRejected Value, args ...Value) (Va
 	defer r.popRaw(top)
 	r.maybeCollect()
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	d, ok, err := r.vm.PromiseThenBound(pv, f, rj, s)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	p.keepAlive()
 	onFulfilled.keepAlive()
 	onRejected.keepAlive()

@@ -2296,11 +2296,16 @@ func (vm *VM) callInFn(fn value.Value) (uint32, *shared.Fn) {
 	if !fn.IsFunction() || !vm.useNative || FuncEntryHook != nil || vm.realmsByGlobal != nil {
 		return 0, nil
 	}
-	cell := vm.objInternal(uint32(fn.Payload))
-	if vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
-		return 0, nil
+	target := vm.readU32(uint32(fn.Payload), value.ObjFlagsOff) >> value.ObjFuncIDShift
+	if target != 0 {
+		target-- // a JavaScript function's own flags name it (value.ObjFuncIDShift)
+	} else {
+		cell := vm.objInternal(uint32(fn.Payload))
+		if vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
+			return 0, nil
+		}
+		target = vm.readU32(cell, value.FuncTargetOff)
 	}
-	target := vm.readU32(cell, value.FuncTargetOff)
 	if nf := vm.nativeFn(int(target)); nf != nil && nf.Plain && nf.Code.HasCallEntry() {
 		return target, nf
 	}

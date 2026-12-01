@@ -178,9 +178,9 @@ func (m *Module) Evaluate() (_ Value, err error) {
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	res, err := r.vm.EvaluateModuleRecord(m.mid)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	var out Value
 	if err == nil {
 		out, err = r.wrap(res)

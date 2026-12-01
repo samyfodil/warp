@@ -122,10 +122,10 @@ func (r *Runtime) RunScriptInContext(global Value, name, src string, hostDefined
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	r.scripts = append(r.scripts, name)
 	res, ok, err := r.vm.EvalInRealmHostDefined(g.Ref(), name, src, hd)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	global.keepAlive()
 	hostDefined.keepAlive()
 	r.scripts = r.scripts[:len(r.scripts)-1]
@@ -438,10 +438,10 @@ func (r *Runtime) compileIn(global Value, origin ScriptOrigin, what string, run 
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	r.scripts = append(r.scripts, origin.Name)
 	res, ok, err := run(g, o)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	global.keepAlive()
 	origin.HostDefined.keepAlive()
 	r.scripts = r.scripts[:len(r.scripts)-1]

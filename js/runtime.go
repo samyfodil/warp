@@ -479,14 +479,17 @@ func (v Value) keepAlive() { runtime.KeepAlive(v.p) }
 // wrap turns a raw engine value into a Value, rooting it when it references the heap: in a scoped
 // host function's body it becomes one of the call's locals, elsewhere it is pinned, one of the VM's
 // host roots until Go drops the Value.
-func (r *Runtime) wrap(v value.Value) (Value, error) {
+func (r *Runtime) wrap(v value.Value) (Value, error) { return r.value(v), nil }
+
+// value is wrap of v, which cannot fail.
+func (r *Runtime) value(v value.Value) Value {
 	if v.IsSmi() {
 		v = v.SmiToNumber()
 	}
 	if !needsPin(v) {
-		return Value{r: r, v: v}, nil
+		return Value{r: r, v: v}
 	}
-	return r.wrapHeap(v), nil
+	return r.wrapHeap(v)
 }
 
 // wrapHeap is wrap of a value that references the heap.
@@ -1332,10 +1335,10 @@ func (r *Runtime) RunScript(name, src string) (_ Value, err error) {
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	r.scripts = append(r.scripts, name)
 	res, err := r.vm.EvalScriptNamed(name, src)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	r.scripts = r.scripts[:len(r.scripts)-1]
 	var out Value
 	if err == nil {
@@ -1359,10 +1362,10 @@ func (r *Runtime) RunScriptWith(name, src string, hostDefined Value) (_ Value, e
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	r.scripts = append(r.scripts, name)
 	res, err := r.vm.EvalScriptHostDefined(name, src, hd)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	hostDefined.keepAlive()
 	r.scripts = r.scripts[:len(r.scripts)-1]
 	var out Value
@@ -1448,9 +1451,9 @@ func (r *Runtime) PerformMicrotaskCheckpoint() error {
 	if r.faultErr != nil {
 		return r.faultErr
 	}
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	err := r.vm.RunNestedJobs()
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	return r.convertErr(err)
 }
 
@@ -1460,22 +1463,38 @@ func (r *Runtime) PerformMicrotaskCheckpoint() error {
 // locals, so the JS it calls collects as JS called from JS does. Other Go keeps the hold: a typed host function,
 // whose arguments are raw, and Go the VM calls mid-instruction (a hook, from inside a call's JS).
 // A builtin further up the stack keeps its own.
-func (r *Runtime) enterJS() bool {
-	b, ok := r.innerBody()
-	lifted := ok && b != goCode
-	r.bodies = append(r.bodies, goCode)
-	if lifted {
-		r.vm.LeaveHostCall()
+// With no body at all there is nothing to push: every reader of the bodies takes an empty stack as
+// it takes goCode.
+func (r *Runtime) enterJS() jsEntry {
+	if len(r.bodies) == 0 {
+		return 0
 	}
-	return lifted
+	b, ok := r.innerBody()
+	r.bodies = append(r.bodies, goCode)
+	if ok && b != goCode {
+		r.vm.LeaveHostCall()
+		return jsPushed | jsLifted
+	}
+	return jsPushed
 }
 
-func (r *Runtime) leaveJS(lifted bool) {
-	if lifted {
+func (r *Runtime) leaveJS(e jsEntry) {
+	if e&jsLifted != 0 {
 		r.vm.ReenterHostCall()
 	}
-	r.bodies = r.bodies[:len(r.bodies)-1]
+	if e&jsPushed != 0 {
+		r.bodies = r.bodies[:len(r.bodies)-1]
+	}
 }
+
+// A jsEntry is what enterJS did, for leaveJS to undo: pushed goCode, and lifted a host function's
+// hold on collection.
+type jsEntry uint8
+
+const (
+	jsPushed jsEntry = 1 << iota
+	jsLifted
+)
 
 func (r *Runtime) drainJobs() (err error) {
 	defer r.endFault(r.armFault(), &err)
@@ -1566,13 +1585,13 @@ func (r *Runtime) callTop(fn value.Value, n int) (_ Value, err error) {
 		}
 	}()
 	r.cur, r.curRec = nil, nil
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	var res value.Value
 	res, err = r.vm.CallStaged(fn, value.Undefined, n)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	var out Value
 	if err == nil {
-		out, err = r.wrap(res)
+		out = r.value(res)
 	}
 	if err != nil || r.faultErr != nil || !r.manualJobs && !r.vm.Idle() || r.vm.InterruptPending() {
 		err = r.leaveSlow(err)
@@ -1634,7 +1653,7 @@ func (r *Runtime) call(fn, this value.Value, args []value.Value, n int) (Value, 
 	if r.depth == 0 || !r.faultOn {
 		return r.callOuter(fn, this, args, n)
 	}
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	var res value.Value
 	var err error
 	if n >= 0 {
@@ -1642,7 +1661,7 @@ func (r *Runtime) call(fn, this value.Value, args []value.Value, n int) (Value, 
 	} else {
 		res, err = r.vm.Call(fn, this, args)
 	}
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
@@ -1662,14 +1681,14 @@ func (r *Runtime) callOuter(fn, this value.Value, args []value.Value, n int) (_ 
 		}
 	}()
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	var res value.Value
 	if n >= 0 {
 		res, err = r.vm.CallStaged(fn, this, n)
 	} else {
 		res, err = r.vm.Call(fn, this, args)
 	}
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	var out Value
 	if err == nil {
 		out, err = r.wrap(res)
@@ -1690,9 +1709,9 @@ func (r *Runtime) op(f func() (value.Value, error)) (_ Value, err error) {
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	res, err := f()
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	var out Value
 	if err == nil {
 		out, err = r.wrap(res)

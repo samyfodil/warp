@@ -100,10 +100,10 @@ func (r *Runtime) RunProgramFrom(p *Program, origin ScriptOrigin) (_ Value, err 
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	r.scripts = append(r.scripts, origin.Name)
 	res, err := r.vm.RunArtifactFrom(p.art, p, o)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	origin.HostDefined.keepAlive()
 	r.scripts = r.scripts[:len(r.scripts)-1]
 	var out Value

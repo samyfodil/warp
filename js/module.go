@@ -325,9 +325,9 @@ func (r *Runtime) ImportModule(referrer, specifier string, attrs map[string]stri
 	}
 	defer r.endFault(r.armFault(), &err)
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	p, err := r.vm.ImportModule(referrer, specifier, attrs)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	var out Value
 	if err == nil {
 		out, err = r.wrap(p)
@@ -388,9 +388,9 @@ func (r *Runtime) EvaluateModule(referrer, specifier string, attrs map[string]st
 		}
 	}
 	r.enter()
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	res, err := r.vm.EvaluateModule(referrer, specifier, attrs)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	if err == nil {
 		ns, err = r.wrap(res)
 	}

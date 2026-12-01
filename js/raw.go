@@ -310,7 +310,7 @@ func (c RawCall) Call(fn, this Raw, args ...Raw) (Raw, error) {
 	if !f.IsFunction() {
 		return Raw{}, r.ThrowTypeError("%s is not a function", r.vm.ToString(f))
 	}
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	var res value.Value
 	var err error
 	if st := r.vm.CallStage(len(args)); st != nil {
@@ -323,7 +323,7 @@ func (c RawCall) Call(fn, this Raw, args ...Raw) (Raw, error) {
 		res, err = r.vm.Call(f, this.val(), a)
 		r.popRaw(top)
 	}
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	if err != nil {
 		return Raw{}, r.convertErr(err)
 	}
@@ -337,9 +337,9 @@ func (c RawCall) Construct(ctor, newTarget Raw, args ...Raw) (Raw, error) {
 		nt = f
 	}
 	a, top := c.rawArgs(args)
-	lifted := r.enterJS()
+	entry := r.enterJS()
 	res, err := r.vm.Construct(f, a, nt)
-	r.leaveJS(lifted)
+	r.leaveJS(entry)
 	r.popRaw(top)
 	if err != nil {
 		return Raw{}, r.convertErr(err)
