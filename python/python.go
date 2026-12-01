@@ -174,11 +174,10 @@ func New(opts ...Option) (*Runtime, error) {
 	return rt, nil
 }
 
-// enter starts a call: the GIL taken (once per nesting), the values Go dropped released.
 // enter starts a call into the runtime. A call from the goroutine holding the GIL, a Go function
-// the program called calling back, goes on as part of the call running; any other locks the runtime
-// and takes the GIL as the main thread, waiting for the call running to end. outer is which, for
-// leave.
+// the program called calling back, goes on as part of the call running; any other locks the runtime,
+// takes the GIL as the main thread, waiting for the call running to end, and releases the values Go
+// dropped. outer is which, for leave.
 func (rt *Runtime) enter() (outer bool, err error) {
 	if rt.r.HoldsGIL() {
 		return false, nil
@@ -458,10 +457,16 @@ func (rt *Runtime) convertErr(err error) error {
 }
 
 // wrap holds v for Go: pinned until Go drops the Value, unless it is all in its two words.
-func (rt *Runtime) wrap(v pyrt.Value) Value {
-	if pyrt.Immediate(v) {
-		return Value{rt: rt, v: v}
+func (rt *Runtime) wrap(v pyrt.Value) (w Value) {
+	if w = (Value{rt: rt, v: v}); !pyrt.Immediate(v) {
+		w = rt.wrapPinned(v)
 	}
+	return
+}
+
+// wrapPinned is wrap of a value that is not immediate: it holds v's object until the Value is
+// dropped.
+func (rt *Runtime) wrapPinned(v pyrt.Value) Value {
 	slot := rt.r.Pin(v)
 	p := &pin{slot: slot}
 	runtime.AddCleanup(p, rt.release, slot)

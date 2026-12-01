@@ -193,8 +193,13 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 	if !staged {
 		st = make([]pyrt.Value, len(args))
 	}
-	for i, a := range args {
-		pa, err := rt.valueOf(a)
+	for i := range args {
+		a := &args[i]
+		if a.rt == rt {
+			st[i] = a.v
+			continue
+		}
+		pa, err := rt.valueOf(*a)
 		if err != nil {
 			if staged {
 				rt.r.DropStage(len(args))
@@ -293,8 +298,16 @@ func (v Value) Type() (Value, error) {
 func (v Value) IsNone() bool { return v.rt == nil || v.v == pyrt.None }
 
 // Int64 is an int's value, an error for another type or one that does not fit.
-func (v Value) Int64() (int64, error) {
-	if k := v.v[0]; v.rt != nil && (k == model.KInt || k == model.KBool) {
+func (v Value) Int64() (n int64, err error) {
+	if n = int64(v.v[1]); v.v[0] != model.KInt {
+		n, err = v.bigInt64()
+	}
+	return
+}
+
+// bigInt64 is Int64 of a value that is not a small int.
+func (v Value) bigInt64() (int64, error) {
+	if v.v[0] == model.KBool {
 		return int64(v.v[1]), nil
 	}
 	b, err := v.BigInt()
@@ -452,6 +465,40 @@ func (rt *Runtime) export(v pyrt.Value, depth int) (any, error) {
 // []byte (bytes), a slice or array (a list), a map (a dict), a Value, and a Func (a builtin
 // function).
 func (rt *Runtime) ToValue(x any) (Value, error) {
+	switch x := x.(type) {
+	case int64:
+		if model.IsSmall(x) {
+			return Value{rt: rt, v: pyrt.Int(x)}, nil
+		}
+	case int:
+		if model.IsSmall(int64(x)) {
+			return Value{rt: rt, v: pyrt.Int(int64(x))}, nil
+		}
+	case float64:
+		return Value{rt: rt, v: pyrt.Float(x)}, nil
+	}
+	return rt.toValue(x)
+}
+
+// Int is n as a Python int, as ToValue converts it without boxing n in an interface (which, for an
+// n past 255, Go allocates).
+func (rt *Runtime) Int(n int64) (v Value, err error) {
+	if v = (Value{rt: rt, v: pyrt.Int(n)}); !model.IsSmall(n) {
+		v, err = rt.bigInt(n)
+	}
+	return
+}
+
+// bigInt is Int of an n past the small ints. Not inlined, Int is.
+//
+//go:noinline
+func (rt *Runtime) bigInt(n int64) (Value, error) { return rt.toValue(n) }
+
+// Float is f as a Python float.
+func (rt *Runtime) Float(f float64) Value { return Value{rt: rt, v: pyrt.Float(f)} }
+
+// toValue is ToValue past the conversions it makes inline.
+func (rt *Runtime) toValue(x any) (Value, error) {
 	if v, ok := immediate(x); ok {
 		return Value{rt: rt, v: v}, nil
 	}
@@ -585,11 +632,17 @@ func (rt *Runtime) newFunc(name string, mod pyrt.Value, fn Func) (pyrt.Value, er
 	}
 	return rt.r.NewHostFunc(name, mod, func(args []pyrt.Value, kwn []string, kwv []pyrt.Value) (pyrt.Value, error) {
 		base, n := len(rt.args), len(args)
-		rt.args = slices.Grow(rt.args, n)[:base+n]
+		if cap(rt.args)-base < n {
+			rt.args = slices.Grow(rt.args, n)
+		}
+		rt.args = rt.args[:base+n]
 		in, pinned := rt.args[base:base+n:base+n], false
 		for i, a := range args {
-			in[i] = rt.wrap(a)
-			pinned = pinned || in[i].p != nil
+			if pyrt.Immediate(a) {
+				in[i] = Value{rt: rt, v: a}
+				continue
+			}
+			in[i], pinned = rt.wrapPinned(a), true
 		}
 		var kw map[string]Value
 		if len(kwn) > 0 {

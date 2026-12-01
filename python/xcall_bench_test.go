@@ -73,6 +73,29 @@ func BenchmarkXPyToGo(b *testing.B) {
 	xpyRun(b, rt, xpyLoop)
 }
 
+// BenchmarkXPyToGoInt is BenchmarkXPyToGo with the result made by Int, which boxes nothing.
+func BenchmarkXPyToGoInt(b *testing.B) {
+	rt := xpyRT(b)
+	f, err := rt.NewFunc("add", func(args []Value, kw map[string]Value) (Value, error) {
+		x, err := args[0].Int64()
+		if err != nil {
+			return Value{}, err
+		}
+		y, err := args[1].Int64()
+		if err != nil {
+			return Value{}, err
+		}
+		return rt.Int(x + y)
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := rt.Set("add", f); err != nil {
+		b.Fatal(err)
+	}
+	xpyRun(b, rt, xpyLoop)
+}
+
 func BenchmarkXGoToPy(b *testing.B) {
 	rt := xpyRT(b)
 	if err := rt.Exec("xadd", "def add(a, b):\n    return a + b\n"); err != nil {
