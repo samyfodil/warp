@@ -14,18 +14,20 @@ import (
 // flushed only after a read cycle: the last flight goes out after the loop has seen the handshake
 // done (unhold), so a client that rejects the peer there never finishes the handshake.
 type memConn struct {
-	mu      sync.Mutex
-	cond    *sync.Cond
-	in      []byte
-	eof     bool
-	closed  bool
-	holding bool
-	held    []byte
-	out     func([]byte)
+	mu          sync.Mutex
+	cond        *sync.Cond
+	in          []byte
+	eof         bool
+	closed      bool
+	holding     bool
+	held        []byte
+	out         func([]byte)
+	handshaking bool // the session's handshake has not returned
+	idle        bool // the session waits in Read (with nothing to read unless fed since)
 }
 
 func newMemConn(out func([]byte)) *memConn {
-	c := &memConn{out: out, holding: true}
+	c := &memConn{out: out, holding: true, handshaking: true}
 	c.cond = sync.NewCond(&c.mu)
 	return c
 }
@@ -56,12 +58,22 @@ func (c *memConn) feed(p []byte) {
 	c.cond.Broadcast()
 }
 
-// feedEOF is the end of the stream underneath.
-func (c *memConn) feedEOF() {
+// feedEOF is the end of the stream underneath. It reports whether it ends a handshake that waits
+// for bytes with none left to read: one that fails there, with nothing more to say than the end.
+func (c *memConn) feedEOF() bool {
 	c.mu.Lock()
 	c.eof = true
+	ends := c.handshaking && c.idle && len(c.in) == 0
 	c.mu.Unlock()
 	c.cond.Broadcast()
+	return ends
+}
+
+// handshook marks the session's handshake returned.
+func (c *memConn) handshook() {
+	c.mu.Lock()
+	c.handshaking = false
+	c.mu.Unlock()
 }
 
 func (c *memConn) Read(p []byte) (int, error) {
@@ -71,7 +83,9 @@ func (c *memConn) Read(p []byte) (int, error) {
 		c.flushLocked()
 	}
 	for len(c.in) == 0 && !c.eof && !c.closed {
+		c.idle = true
 		c.cond.Wait()
+		c.idle = false
 	}
 	if c.closed {
 		return 0, net.ErrClosed

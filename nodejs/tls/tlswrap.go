@@ -494,6 +494,7 @@ func (w *tlsWrap) ocspResponseSet() bool {
 // run is the session's goroutine: the handshake, then the cleartext it reads, each posted.
 func (w *tlsWrap) run(conn *tls.Conn) {
 	err := conn.Handshake()
+	w.mc.handshook()
 	if err != nil {
 		w.post(func() error {
 			w.release()
@@ -664,7 +665,11 @@ func (w *tlsWrap) underRead(nread int, data []byte) error {
 		return nil
 	}
 	if nread == streambase.UVErr("EOF") {
-		w.mc.feedEOF()
+		if w.mc.feedEOF() {
+			// The handshake fails on this end, as OpenSSL reports it in node's read callback: before
+			// anything the loop runs next. The session's own report of it finds the end reported.
+			return w.handshakeFailed(io.EOF)
+		}
 		return nil
 	}
 	return w.gotEnd(nread)
