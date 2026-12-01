@@ -25,17 +25,17 @@ func callNative(code *byte, regwin *uint64, membase *byte, consts *uint64) uint6
 // getg returns the running goroutine's runtime.g.
 func getg() unsafe.Pointer
 
-// HostHook is the Go call callNativeHooked's code makes where it exits for a host call (a
-// HandoffCallFlag exit with mem.HdrHostCall 1), in place of returning the exit: Handler runs with Code the
-// exit code, and sets Resume, and the window, arena and constant pool, for the code to continue at, or
-// leaves Resume nil to have the exit returned.
+// HostHook is the Go call callNativeHooked's code makes where it exits for a host call (an exit with
+// mem.HdrHostCall 1), in place of returning the exit: Handler runs with Code the exit code, and sets
+// Back, with Resume the code's address to continue at and Arena, Window and Consts what it runs with,
+// for the code to continue past the call, or leaves Back 0 to have the exit returned. Nested entries
+// share h: Handler reads Code before it calls into the runtime and sets the rest after.
 type HostHook struct {
-	Handler HostHandler
-	Code    uint64
-	Resume  *byte
-	Win     *uint64
-	Arena   *byte
-	Consts  *uint64
+	Handler               HostHandler
+	Code                  uint64
+	Back                  uint64
+	Resume                uint64
+	Arena, Window, Consts *byte
 	// What callIn enters a call entry with: the callee's frame, the arena offset of the call's operand
 	// region (the function at 16, the arguments from 32), the argument count, the callee's flat id and
 	// this.

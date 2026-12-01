@@ -4,6 +4,14 @@
 #include "funcdata.h"
 #include "go_asm.h"
 
+// HOSTBACK is where code continues past a host call Go stepped (HostHook.Back): RSI the arena, RDI
+// the window, RDX the constant pool and RAX the code at the resume point, as h (RCX) holds them.
+#define HOSTBACK \
+	MOVQ HostHook_Arena(CX), SI; \
+	MOVQ HostHook_Window(CX), DI; \
+	MOVQ HostHook_Consts(CX), DX; \
+	MOVQ HostHook_Resume(CX), AX
+
 // func callNative(code *byte, regwin *uint64, membase *byte, consts *uint64) uint64
 //
 // Args (stack/ABI0): code at FP+0, regwin at FP+8, membase at FP+16, consts at
@@ -61,9 +69,9 @@ TEXT ·getg(SB), NOSPLIT, $0-8
 
 // func callNativeHooked(code *byte, regwin *uint64, membase *byte, consts *uint64, h *HostHook) uint64
 //
-// callNative, and at an exit with HandoffCallFlag and the host call mark set, a call of h's Fn
-// (runHostHook), the mark cleared, instead of a return: a Resume it sets is entered as the code was, with its window,
-// arena and constant pool, the interrupt word checked again; none returns the exit. 16(SP) keeps the
+// callNative, and at an exit with the host call mark set, a call of h's Handler
+// (runHostHook), the mark cleared, instead of a return: with Back set the code continues past the call
+// (HOSTBACK), the interrupt word checked again; without, the exit is returned. 16(SP) keeps the
 // exit across the call, which a nested entry's exits overwrite h's Code with.
 TEXT ·callNativeHooked(SB), $24-48
 	NO_LOCAL_POINTERS
@@ -77,9 +85,6 @@ enter:
 	CMPL const_hdrInterrupt(SI), $0
 	JNE hintr
 	CALL AX
-	MOVQ $const_HandoffCallFlag, CX
-	TESTQ CX, AX
-	JEQ hdone
 	MOVQ membase+16(FP), SI
 	CMPB const_hdrHostCall(SI), $1
 	JNE hdone
@@ -90,15 +95,10 @@ enter:
 	MOVQ CX, 0(SP)
 	CALL ·runHostHook(SB)
 	MOVQ h+32(FP), CX
-	MOVQ HostHook_Resume(CX), AX
-	TESTQ AX, AX
+	CMPQ HostHook_Back(CX), $0
 	JEQ hback
-	MOVQ HostHook_Win(CX), DI
-	MOVQ HostHook_Arena(CX), SI
-	MOVQ HostHook_Consts(CX), DX
-	MOVQ DI, regwin+8(FP)
+	HOSTBACK
 	MOVQ SI, membase+16(FP)
-	MOVQ DX, consts+24(FP)
 	JMP enter
 hback:
 	MOVQ 16(SP), AX
@@ -148,9 +148,6 @@ inoted:
 	MOVOU HostHook_InThis(BX), X2
 	CALL R12
 echeck:
-	MOVQ $const_HandoffCallFlag, CX
-	TESTQ CX, AX
-	JEQ edone
 	MOVQ membase+0(FP), SI
 	CMPB const_hdrHostCall(SI), $1
 	JNE edone
@@ -161,12 +158,9 @@ echeck:
 	MOVQ CX, 0(SP)
 	CALL ·runHostHook(SB)
 	MOVQ h+8(FP), CX
-	MOVQ HostHook_Resume(CX), AX
-	TESTQ AX, AX
+	CMPQ HostHook_Back(CX), $0
 	JEQ eback
-	MOVQ HostHook_Win(CX), DI
-	MOVQ HostHook_Arena(CX), SI
-	MOVQ HostHook_Consts(CX), DX
+	HOSTBACK
 	MOVQ SI, membase+0(FP)
 	MOVQ (TLS), R14
 	CMPL const_hdrInterrupt(SI), $0

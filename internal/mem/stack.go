@@ -86,6 +86,9 @@ func (m *Memory) Window(frameRef Ref) []byte {
 // StackUsed returns the number of stack bytes currently occupied.
 func (m *Memory) StackUsed() uintptr { return m.sp() - m.stackBase }
 
+// StackBase is the stack's base, the stack pointer of an empty stack (StackUsed's origin).
+func (m *Memory) StackBase() uintptr { return m.stackBase }
+
 // IsTopFrame reports whether frameRef is the topmost live frame — the stack pointer sits exactly
 // past its window, so nothing was pushed above it.
 func (m *Memory) IsTopFrame(frameRef Ref) bool {

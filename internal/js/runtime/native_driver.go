@@ -303,9 +303,118 @@ type hostOut struct {
 }
 
 // HostExit is the driver's step of a host call (the handoff branch of driveNativeExits) where the code
-// makes it, in the trampoline (load.HostHook), which cleared the mark: a call that returns resumes the
-// code past it, as the driver's next entry would; any other outcome goes to the driver (vm.run.out).
+// makes it, in the trampoline (load.HostHook), which cleared the mark: a call that returns has the
+// trampoline resume the code past it in the frame HdrCurrent names again, as the driver's next entry
+// would; any other outcome goes to the driver (vm.run.out).
+//
+// It is hostCall and callHost in one for the call of the running realm and module whose step needs
+// nothing else (no census, no collection due, no bookkeeping pending); any other takes hostExit.
 func (vm *VM) HostExit(h *load.HostHook) {
+	m := vm.mem
+	// The header and the running frame's registers are in the arena by construction: read in place,
+	// from its base before the call and again after (a call may move it).
+	base := unsafe.Pointer(unsafe.SliceData(m.Bytes()))
+	cur := *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
+	frame, funcIdx := mem.Ref(uint32(cur)), int(uint32(cur>>32))
+	cell, ops := *(*uint32)(unsafe.Add(base, mem.HdrScratch0)), *(*uint64)(unsafe.Add(base, mem.HdrScratch1))
+	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
+	mid := vm.curMid
+	if *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.census != nil || vm.pendHost.set || ZZBaselineStepHook != nil ||
+		int(vm.fnRefMid(uint32(funcIdx))) != mid || hostIdx >= uint32(len(vm.hostFuncs)) || vm.hostFuncs[hostIdx] == nil ||
+		vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
+		vm.hostCallDepth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
+		vm.hostExit(h)
+		return
+	}
+	vm.drvCur = cur
+	code := h.Code
+	pc := load.HandoffPC(code)
+	a, b, c := uintptr(uint16(ops)), uintptr(uint16(ops>>16)), uint16(ops>>32)
+	sp := *(*uint64)(unsafe.Add(base, mem.HdrStackSP))
+	realmMark, hostCell, saves := len(vm.realmSaves), vm.hostCell, len(vm.hostSaves)
+	p := &vm.pendHost
+	p.set, p.parked, p.frame, p.idx, p.ip = true, false, frame, funcIdx, pc
+	vm.dropIdxMemo()
+	// enterHostActivation's charge, made only for a host activation right above another.
+	ha := hostActivation{mark: vm.hostFrameMark}
+	var err error
+	if used := uintptr(sp) - m.StackBase(); vm.hostCallDepth == 0 || used > ha.mark {
+		vm.hostFrameMark = used
+	} else {
+		ha, err = vm.chargeHostActivation(ha)
+	}
+	if err == nil {
+		depth := vm.hostCallDepth
+		vm.hostCallDepth = depth + 1
+		savedNT := vm.takeNewTarget()
+		vm.hostCell = cell
+		win := unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)
+		var args []value.Value
+		if c != 0 {
+			args = unsafe.Slice((*value.Value)(unsafe.Add(win, (b+2)*mem.SlotSize)), c)
+		}
+		var res value.Value
+		res, err = vm.hostFuncs[hostIdx](vm, *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
+		vm.hostNewTarget = savedNT
+		vm.hostCallDepth = depth
+		vm.leaveHostActivation(ha)
+		if err == nil {
+			base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
+			*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+a*mem.SlotSize)) = res
+		}
+	}
+	p.set = false
+	if len(vm.hostSaves) > saves {
+		vm.endHost(saves)
+	}
+	vm.hostCell = hostCell
+	vm.realmSaveRelease(realmMark)
+	m.WriteUint64(mem.HdrStackSP, sp)
+	if err != nil || vm.suspendKind != suspendNone && mem.Ref(uint32(cur)) == vm.run.term {
+		vm.hostOut(h, mem.Ref(uint32(cur)), int(uint32(cur>>32)), pc, err)
+		return
+	}
+	m.WriteUint64(mem.HdrCurrent, cur)
+	if vm.curMid != mid {
+		vm.useModule(mid)
+	}
+	vm.hostBack(h, cur, code)
+}
+
+// hostBack has the trampoline resume the code past a host call as the return stub resumes a caller:
+// in the frame and function cur names, at the resume offset exit code names in the function's code,
+// with its window and constant pool.
+func (vm *VM) hostBack(h *load.HostHook, cur, code uint64) {
+	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	e := unsafe.Add(base, uintptr(*(*uint32)(unsafe.Add(base, mem.HdrFnTable)))+uintptr(uint32(cur>>32))<<mem.FnTabEntryShift)
+	h.Resume = *(*uint64)(unsafe.Add(e, mem.FnTabAddrOff)) + uint64(uint32(code))
+	h.Consts = (*byte)(unsafe.Add(base, *(*uint32)(unsafe.Add(e, mem.FnTabConstsOff))))
+	h.Window = (*byte)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize))
+	h.Arena, h.Back = (*byte)(base), 1
+}
+
+// pressureAt is HeapPressure for HostExit, which remembers the heap cursor of a check that found none:
+// until machine code or Go bumps the cursor again, only a reuse of freed memory, which does not grow
+// the heap, can raise its use.
+func (vm *VM) pressureAt(base unsafe.Pointer) bool {
+	if vm.mem.HeapPressure() {
+		return true
+	}
+	vm.pressureSeen = *(*uint64)(unsafe.Add(base, mem.HdrHeapNext))
+	return false
+}
+
+// hostOut leaves a host call's outcome that does not resume the code (a throw or a park) to the
+// driver.
+func (vm *VM) hostOut(h *load.HostHook, frame mem.Ref, funcIdx int, pc uint32, err error) {
+	saved := vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
+	vm.run.out = hostOut{set: true, frame: frame, funcIdx: funcIdx, pc: pc, saved: saved, err: err}
+	// A host call that ran JS left the Back of the last host call it resumed past.
+	h.Back = 0
+}
+
+// hostExit is HostExit's step of any host call.
+func (vm *VM) hostExit(h *load.HostHook) {
 	if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
 		vm.adoptKernelRealm()
 	}
@@ -325,24 +434,14 @@ func (vm *VM) HostExit(h *load.HostHook) {
 	}
 	err := vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
 	if err != nil || (vm.suspendKind != suspendNone && frame == vm.run.term) {
-		saved := vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
-		vm.run.out = hostOut{set: true, frame: frame, funcIdx: funcIdx, pc: pc, saved: saved, err: err}
-		// A host call that ran JS left the Resume of the last host call it resumed past.
-		h.Resume = nil
+		vm.hostOut(h, frame, funcIdx, pc, err)
 		return
 	}
 	vm.mem.WriteUint64(mem.HdrCurrent, cur)
-	if mid != vm.curMid {
-		vm.useModule(mid)
-	}
-	arena := vm.mem.Bytes()
-	h.Resume = vm.nat.Fns[funcIdx].Code.At(load.HandoffNext(code))
-	h.Win = (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)]))
-	h.Arena = &arena[0]
-	h.Consts = (*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()]))
-	if drvMid != mid {
+	if vm.curMid != drvMid {
 		vm.useModule(drvMid)
 	}
+	vm.hostBack(h, cur, code)
 }
 
 // nativeReturn hands a completed activation's value to its native caller, whose resume reads the out
@@ -406,7 +505,7 @@ func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, 
 	saves := len(vm.hostSaves)
 	p := &vm.pendHost
 	p.set, p.parked, p.frame, p.idx, p.ip = true, parked, frame, funcIdx, pc
-	err := vm.callHost(frame, a, b, c, cell, vm.getReg(frame, b+1))
+	err := vm.callHost(frame, a, b, c, cell)
 	p.set = false
 	if len(vm.hostSaves) > saves {
 		vm.endHost(saves)

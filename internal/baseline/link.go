@@ -334,6 +334,9 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			if reload > 0 {
 				h.NextOff = int32(base + reload) // the reload of a forwarded result
 			}
+			if slices.Contains(t.HostCalls, x) {
+				h.NextOff = int32(base + t.Resume)
+			}
 			k.handoffs = append(k.handoffs, h)
 		}
 		for _, e := range t.Edges {

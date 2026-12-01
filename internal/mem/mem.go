@@ -614,6 +614,11 @@ func (m *Memory) room() uintptr {
 // liveHeap is the heap bytes neither on the free-list nor in the allocation buffer's unallocated part.
 func (m *Memory) liveHeap() uintptr {
 	m.syncFree()
+	return m.heldHeap()
+}
+
+// heldHeap is liveHeap without the frees machine code logged since the last sync, which only lower it.
+func (m *Memory) heldHeap() uintptr {
 	if m.labEnd != 0 {
 		return m.top - m.heapBase - m.freeBytes - (m.labEnd - m.heapNext())
 	}
@@ -983,8 +988,10 @@ func (m *Memory) Cap() uintptr { return m.cap }
 // collection must not run mid-instruction, where a freshly-allocated cell may live only in a Go local.
 // It is checked at every op, so it is one heap-used compare against a precomputed watermark.
 func (m *Memory) HeapPressure() bool {
-	return m.gcStress || m.liveHeap() >= m.gcNextAt
+	return m.gcStress || m.heldHeap() >= m.gcNextAt && m.livePressure()
 }
+
+func (m *Memory) livePressure() bool { return m.liveHeap() >= m.gcNextAt }
 
 // SetGCStress makes HeapPressure always report true, so the VM collects at every safe point. A test-only
 // knob for shaking out missed GC roots (an over-eager sweep of a still-live cell surfaces immediately).

@@ -176,7 +176,7 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 	case bytecode.OpCall:
 		fnVal := vm.getReg(frame, b+1)
 		if kind, cell := vm.directCallee(fnVal); kind == calleeHost {
-			return vm.callHost(frame, a, b, c, cell, fnVal)
+			return vm.callHost(frame, a, b, c, cell)
 		}
 		return vm.callSuspendable(frame, a, b, c, fnVal)
 	case bytecode.OpConstruct:

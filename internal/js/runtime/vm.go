@@ -631,6 +631,9 @@ type VM struct {
 	idxMemoProto uint32
 	idxMemoVal   bool
 	idxMemoOK    bool
+	// pressureSeen is the heap cursor (mem.HdrHeapNext) of HostExit's last check for heap pressure
+	// that found none (pressureAt).
+	pressureSeen uint64
 
 	// deadline is a cooperative bound (zero: none), on the monotonic clock as the embedder's context's,
 	// checked at the dispatch safe point, sampled every few thousand ops via deadlineTick. Set via
@@ -1973,6 +1976,9 @@ func (vm *VM) fillProtoIC(ref uint32, disp int, p, idx uint32) {
 // toNumber applies JS ToNumber: a boxed primitive is first unwrapped (ToPrimitive), a heap string's
 // bytes are read via mem, and every primitive defers to value.ToNumber.
 func (vm *VM) toNumber(v value.Value) float64 {
+	if v.Kind == value.KindNumber {
+		return math.Float64frombits(v.Payload)
+	}
 	v = vm.toPrimitive(v)
 	if v.IsString() {
 		return value.ParseNumber(vm.strContentBE(v.Ref()))
@@ -3049,7 +3055,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				vm.setReg(frame, a, res)
 			} else if vm.readU32(cell, value.FuncKindOff) == value.FuncKindHost {
 				vm.pubCall(frame, pc, entry)
-				err := vm.callHost(frame, a, b, c, cell, fnVal)
+				err := vm.callHost(frame, a, b, c, cell)
 				vm.callIPFrame = 0
 				if err != nil {
 					if catch(err) {

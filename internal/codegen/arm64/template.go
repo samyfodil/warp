@@ -25,6 +25,9 @@ type Template struct {
 	Owed []int
 	// Returns is the exits of Exits that return from a frame Go entered (HandoffReturnFlag).
 	Returns []int
+	// HostCalls is the exits of Exits that are a host function's call (mem.HdrHostCall), whose exit
+	// code names the call's continuation (Resume) for the trampoline's hook to go on at.
+	HostCalls []int
 	// Resume is where a call's or a construct's callee returns to, its call record's offset (0: no
 	// call).
 	Resume int
@@ -1761,7 +1764,8 @@ type TemplateBuf struct{ t tmpl }
 
 func (b *TemplateBuf) reset() *tmpl {
 	b.t.a.buf = b.t.a.buf[:0]
-	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0]}
+	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0],
+		HostCalls: b.t.t.HostCalls[:0]}
 	b.t.owe = false
 	b.t.pySite = 0
 	b.t.pyCalls, b.t.pySpecialName, b.t.pyName = false, 0, 0

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	shared "github.com/samyfodil/warp/internal/vm"
 	"maps"
+	"math"
 	"reflect"
 	"slices"
 	"unsafe"
@@ -34,7 +35,7 @@ func (vm *VM) HostNewTarget() value.Value { return vm.hostNewTarget }
 // restore, which is what keeps a constructor's own view intact across its nested calls.
 func (vm *VM) takeNewTarget() value.Value {
 	saved := vm.hostNewTarget
-	vm.hostNewTarget, vm.pendingNewTarget = vm.pendingNewTarget, value.Undefined
+	vm.hostNewTarget, vm.pendingNewTarget = vm.pendingNewTarget, value.Value{Kind: value.KindUndefined}
 	return saved
 }
 
@@ -1659,22 +1660,24 @@ func PlainPropKey(name string) bool {
 
 // ToNumber, ToBoolean, and ToString expose JS coercion to host builtins (Number/Boolean/String/
 // isNaN and the like).
-func (vm *VM) ToNumber(v value.Value) float64 { return vm.toNumber(v) }
-func (vm *VM) ToBoolean(v value.Value) bool   { return vm.toBoolean(v) }
-func (vm *VM) ToString(v value.Value) string  { return vm.toString(v) }
+func (vm *VM) ToNumber(v value.Value) float64 {
+	if v.Kind == value.KindNumber {
+		return math.Float64frombits(v.Payload)
+	}
+	return vm.toNumber(v)
+}
+func (vm *VM) ToBoolean(v value.Value) bool  { return vm.toBoolean(v) }
+func (vm *VM) ToString(v value.Value) string { return vm.toString(v) }
 
-// callHost invokes the host (Go) builtin at hostIdx with `this` = R[base] and the argc
-// arguments in R[base+2 .. base+1+argc], writing the result to R[dst]. A *ThrownError it
-// returns unwinds like any JS throw; any other error is an engine fault. The OpCall dispatch
-// in Run resolves host-vs-JS from the function cell and calls this for the host case (the JS
-// case is handled inline there, since it drives the call stack). fn is the callee's own function
-// value, needed (only in the rare cross-realm case) to run it under its own [[Realm]] — see
-// calleeRealmSwitch; the caller already had it in hand to classify the callee, so this costs
-// nothing extra to plumb through.
+// callHost invokes the host (Go) builtin of function cell `cell`, the callee R[base+1], with `this` =
+// R[base] and the argc arguments in R[base+2 .. base+1+argc], writing the result to R[dst]. A
+// *ThrownError it returns unwinds like any JS throw; any other error is an engine fault. The OpCall
+// dispatch in Run resolves host-vs-JS from the function cell and calls this for the host case (the JS
+// case is handled inline there, since it drives the call stack).
 //
-// cell is fn's function cell, read once here: it names the builtin and, against the running realm,
-// whether the call needs the switch at all.
-func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32, fn value.Value) error {
+// cell names the builtin and, against the running realm, whether the call needs to run under the
+// callee's own [[Realm]] (calleeRealmSwitch, the rare case that reads the callee).
+func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error {
 	hostIdx := vm.readU32(cell, value.FuncTargetOff)
 	if hostIdx >= uint32(len(vm.hostFuncs)) || vm.hostFuncs[hostIdx] == nil {
 		return fmt.Errorf("%w: host function id %d out of range", ErrUnknownOpcode, hostIdx)
@@ -1696,7 +1699,7 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32, fn va
 	var savedRealm *realmFields
 	var swapped bool
 	if vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) {
-		savedRealm, swapped = vm.calleeRealmSwitch(fn)
+		savedRealm, swapped = vm.calleeRealmSwitch(vm.getReg(frame, base+1))
 	}
 	savedNT := vm.takeNewTarget()
 	// The arguments are the caller's operand region itself (regWindow), which the caller's frame
@@ -1786,12 +1789,12 @@ type hostActivation struct {
 // its first host call would set the mark to 0, so a join cycle underneath it would compare EQUAL to
 // 0 and be charged nothing at all.
 func (vm *VM) enterHostActivation() (hostActivation, error) {
-	ha := hostActivation{mark: vm.hostFrameMark}
-	if used := vm.mem.StackUsed(); vm.hostCallDepth == 0 || used > vm.hostFrameMark {
+	mark := vm.hostFrameMark
+	if used := vm.mem.StackUsed(); vm.hostCallDepth == 0 || used > mark {
 		vm.hostFrameMark = used // reached from JS, or a JS frame is paying for this lap
-		return ha, nil
+		return hostActivation{mark: mark}, nil
 	}
-	return vm.chargeHostActivation(ha)
+	return vm.chargeHostActivation(hostActivation{mark: mark})
 }
 
 // chargeHostActivation is enterHostActivation's pure-Go hop, which pushes a frame.
