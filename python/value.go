@@ -188,6 +188,14 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 		return Value{}, err
 	}
 	defer rt.leave(outer)
+	var buf [6]pyrt.Value
+	if st, ok := rt.own(args, &buf); ok {
+		out, err := rt.r.CallArgs(v.v, st)
+		if err != nil {
+			return Value{}, rt.convertErr(err)
+		}
+		return rt.wrap(out), nil
+	}
 	st := rt.r.CallStage(len(args))
 	staged := st != nil
 	if !staged {
@@ -218,6 +226,21 @@ func (v Value) CallValues(args ...Value) (Value, error) {
 		return Value{}, rt.convertErr(err)
 	}
 	return rt.wrap(out), nil
+}
+
+// own is the Python values of args in buf, when there is room and all of them are rt's.
+func (rt *Runtime) own(args []Value, buf *[6]pyrt.Value) ([]pyrt.Value, bool) {
+	if len(args) > len(buf) {
+		return nil, false
+	}
+	st := buf[:len(args)]
+	for i := range st {
+		if args[i].rt != rt {
+			return nil, false
+		}
+		st[i] = args[i].v
+	}
+	return st, true
 }
 
 // CallMethod is v.name(*args).
