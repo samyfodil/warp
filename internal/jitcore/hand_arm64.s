@@ -14572,6 +14572,10 @@ answered:
 	ADD  $const_hkGetterLanding, R17, R17
 	JMP  (R17)
 
+// handSiteMiss: hand_amd64.s's, the miss path's address in R17.
+TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
+	JMP  (R17)
+
 // handTextEnd marks where the kernels' code ends (TextRange).
 TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 	RET
@@ -14584,7 +14588,3 @@ TEXT ·textRange(SB), NOSPLIT, $0-16
 	SUB  R3, R4, R4
 	MOVD R4, n+8(FP)
 	RET
-
-// handSiteMiss: hand_amd64.s's, the miss path's address in R17.
-TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
-	JMP  (R17)
