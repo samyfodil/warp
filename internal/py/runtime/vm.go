@@ -503,6 +503,10 @@ type Runtime struct {
 	hook     load.HostHook
 	hostDone bool
 	hostErr  error
+	// goCode is the code callIn enters (goEntryCode), its way of n arguments at goOffs[n]: none
+	// without the native tier or under GC stress.
+	goCode *load.CompiledFn
+	goOffs []int
 	// defaultCells holds the pinned cell of each published function's positional defaults
 	// (linkDefaults); ownDefaults marks the functions an object of which has held defaults of its own.
 	defaultCells map[int]mem.Ref
@@ -562,6 +566,8 @@ type Stats struct {
 	Entries, QuickStepped, Dispatched, DispatchedNative int
 	// Returned counts the returns of activations Go entered that their machine code left to Go.
 	Returned int
+	// GoEntered counts Go's calls of functions whose code ran from the Go entry's (callIn).
+	GoEntered int
 	// HandlerSyncs counts the exits from code with try blocks after which exec took the handler stack
 	// from the code's map, the exit's stack not the entry's.
 	HandlerSyncs int
@@ -622,6 +628,9 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	r := &Runtime{m: mem.New(opts.MemCap, opts.MaxStack), art: art, opts: opts, modules: map[string]Value{},
 		csvFieldLimit: 128 * 1024, sigWake: make(chan struct{}, 1), attrEpoch: 1, dictEpoch: 1}
 	r.hook.Handler = r
+	if !opts.NoNative && !opts.GCStress {
+		r.goCode, r.goOffs = goEntryCode()
+	}
 	r.m.SetCellPrefix()            // the reference count's word (docs/65)
 	r.m.SetGCStress(opts.GCStress) // the back edges' attention word carries the stress option
 	r.gcs.threshold = [3]int{700, 10, 10}
@@ -1603,9 +1612,14 @@ func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 // runEntered runs function fi's activation in frame, the top one, in its baseline code n from its
 // entry, and on where the code hands it back (invoke).
 func (r *Runtime) runEntered(n *nativeFn, u *codeUnit, fi int, frame mem.Ref) (Value, error) {
-	top := len(r.frames) - 1
 	roots, pend := len(r.roots), len(r.pend)
-	code := r.enterNative(n, u, fi, frame, int(n.offs[0]), 0)
+	return r.runEnteredFrom(n, u, fi, frame, r.enterNative(n, u, fi, frame, int(n.offs[0]), 0), roots, pend)
+}
+
+// runEnteredFrom is runEntered whose code exited with code, the held values and the pending releases
+// roots and pend long when it was entered.
+func (r *Runtime) runEnteredFrom(n *nativeFn, u *codeUnit, fi int, frame mem.Ref, code uint64, roots, pend int) (Value, error) {
+	top := len(r.frames) - 1
 	// A return at once, the frame's own (only the activation exits so), with nothing left to see to.
 	if load.IsReturnHandoff(code) && !r.hostDone && len(r.roots) == roots && len(r.pend) == pend && len(r.zero) == 0 &&
 		!r.zeroDue && r.zeroKept == 0 && r.tracers == 0 {

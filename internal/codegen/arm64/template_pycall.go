@@ -206,6 +206,57 @@ func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) 
 	t.pyCallReturned(a, b, c, nlocals, true)
 }
 
+// PyGoEntryDone and PyGoEntryDeclined are the exits of a Go entry's code (PyGoEntry): the callee
+// returned, its result one reference in the out slot; the call declined, nothing changed.
+const (
+	PyGoEntryDone     = 0x40000000
+	PyGoEntryDeclined = 0x40000001
+)
+
+// PyGoEntryMax is the most positional arguments a Go entry passes.
+const PyGoEntryMax = 6
+
+// PyGoEntry is Go's way into a Python function's code, with n positional arguments: the window in
+// X0 is a frame Go pushed, which HdrCurrent names, holding the function in slot 1 and the arguments,
+// each one reference, from slot 2. A call template's way in (pyCallWith) pushes the callee's frame,
+// the arguments moved into it, and enters it; its return comes back here and the code exits
+// PyGoEntryDone. A check the way in makes that fails exits PyGoEntryDeclined.
+func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
+	t := b.reset()
+	var x pyCallExits
+	t.pyCallWith(0, 1, 2, n, 0, 1, &x, false)
+	if len(t.t.Exits) != 0 {
+		panic("arm64: a Go entry's way in exits")
+	}
+	for _, at := range x.tbs {
+		t.a.patchTbz(at, len(t.a.buf))
+	}
+	t.pyLand(&x.slow)
+	t.a.movImm64(0, PyGoEntryDeclined)
+	t.a.emit32(0xD65F03C0) // ret
+	for _, at := range x.continueAt {
+		to := len(t.a.buf) - at
+		w := binary.LittleEndian.Uint32(t.a.buf[at:])
+		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+	}
+	t.a.movImm64(0, PyGoEntryDone)
+	t.a.emit32(0xD65F03C0) // ret
+	return t.a.buf
+}
+
+// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n].
+func NewPyGoEntry() (c *CompiledFn, offs []int, err error) {
+	var b TemplateBuf
+	var code []byte
+	offs = make([]int, PyGoEntryMax+1)
+	for n := range offs {
+		offs[n] = len(code)
+		code = append(code, b.PyGoEntry(uint16(n))...)
+	}
+	c, err = NewBaselineFn(code, nil, nil, 0, 0)
+	return c, offs, err
+}
+
 // pyEntryUnroll is the most registers a Python function's call entry unbinds in straight code.
 const pyEntryUnroll = 32
 

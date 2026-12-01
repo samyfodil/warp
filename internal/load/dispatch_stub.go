@@ -71,6 +71,15 @@ func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 {
 	panic("load: CallIn on a host with no baseline backend")
 }
 
+// PyGoEntryDone and PyGoEntryDeclined are never an exit on this host.
+const (
+	PyGoEntryDone     = 0x40000000
+	PyGoEntryDeclined = 0x40000001
+)
+
+// NewPyGoEntry is no code on this host: nil.
+func NewPyGoEntry() (*CompiledFn, []int, error) { return nil, nil, nil }
+
 // Goroutine names the running goroutine while it lives: its id, read off the head of its stack
 // trace, as this host has no backend to read its g.
 func Goroutine() uintptr {

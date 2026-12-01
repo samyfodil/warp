@@ -282,6 +282,24 @@ func (r *Runtime) CallStaged(callee Value, n int) (Value, error) {
 	return v, err
 }
 
+// CallArgs calls callee with the positional arguments args, which it reads and does not keep.
+func (r *Runtime) CallArgs(callee Value, args []Value) (Value, error) {
+	if callee[0] == value.KindFunction {
+		if v, ok, err := r.callIn(callee, args); ok {
+			return v, err
+		}
+	}
+	t := r.cur
+	if t == nil {
+		return r.call(callee, slices.Clone(args))
+	}
+	base := len(t.args)
+	t.args = append(t.args, args...)
+	v, err := r.call(callee, t.args[base:len(t.args):len(t.args)])
+	t.args = t.args[:base]
+	return v, err
+}
+
 // DropStage takes the n values CallStage staged last off the stack, uncalled.
 func (r *Runtime) DropStage(n int) { r.cur.args = r.cur.args[:len(r.cur.args)-n] }
 

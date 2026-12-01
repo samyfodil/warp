@@ -783,7 +783,7 @@ func (m *Memory) syncFreeLog() {
 
 // birthLogWord is the u64 at offset off of the births log's body.
 func (m *Memory) birthLogWord(off uintptr) *uint64 {
-	return (*uint64)(unsafe.Pointer(&m.mem[m.freeArena-BirthLogFreeHeads+off]))
+	return (*uint64)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(m.mem)), m.freeArena-BirthLogFreeHeads+off))
 }
 
 // SetInlineFree lets inline code free cells, or stops it: while on, it may free a young cell (one

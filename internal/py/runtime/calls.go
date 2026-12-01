@@ -3,8 +3,11 @@ package runtime
 import (
 	"strconv"
 	"strings"
+	"sync"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -384,6 +387,9 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 // callFunc calls a Python function, binding by copying when the call fits its parameters exactly.
 func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
 	if len(kwn) == 0 {
+		if v, ok, err := r.callIn(fn, pos); ok {
+			return v, err
+		}
 		if v, ok, err := r.callNative(fn, pos); ok {
 			return v, err
 		}
@@ -461,6 +467,120 @@ func (r *Runtime) callNative(fn Value, pos []Value) (Value, bool, error) {
 	clear(regs[len(pos):])
 	v, err := r.runEntered(n, u, fi, frame)
 	r.popFrameRegs(frame, c.slots)
+	return v, true, err
+}
+
+// goEntry is the code Go enters to call a Python function in machine code (load.NewPyGoEntry), made
+// once for the process: none on a host with no baseline backend (callIn's runtimes have an empty
+// goOffs).
+var goEntry struct {
+	once sync.Once
+	code *load.CompiledFn
+	offs []int
+}
+
+// goEntryCode is goEntry's code and the offsets of its ways, one per argument count.
+func goEntryCode() (*load.CompiledFn, []int) {
+	goEntry.once.Do(func() {
+		if c, offs, err := load.NewPyGoEntry(); err == nil {
+			goEntry.code, goEntry.offs = c, offs
+		}
+	})
+	return goEntry.code, goEntry.offs
+}
+
+// goCaller is HdrCurrent's function index while Go's call of a function in machine code (callIn) is
+// the caller: no function's.
+const goCaller = 0xFFFFFFFF
+
+// callIn is callNative made by machine code (load.NewPyGoEntry). Go pushes a frame holding fn and the
+// arguments, and the code pushes the callee's frame as a call template does, so the callee's return
+// lets go of its registers and pops it. Go keeps no record of the callee's frame unless the code exits
+// inside it or a frame it pushed: the callee then becomes the activation Go entered, one frame less
+// deep, and goes on as invoke's does. ok is false, with nothing done, when the code declines the call.
+func (r *Runtime) callIn(fn Value, pos []Value) (Value, bool, error) {
+	n := len(pos)
+	if n >= len(r.goOffs) || r.tracers != 0 || len(r.zero) != 0 || r.zeroKept != 0 || r.zeroDue ||
+		r.m.Attention() != 0 && (r.m.InterruptRequested() || r.switchOrGCDue()) {
+		return Value{}, false, nil
+	}
+	stage, err := r.m.PushFrameNoZero(uint32(2 + n))
+	if err != nil {
+		return Value{}, false, nil
+	}
+	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
+	w := unsafe.Add(base, uintptr(stage)+mem.FrameHeaderSize)
+	*(*Value)(w) = Value{}
+	*(*Value)(unsafe.Add(w, mem.SlotSize)) = fn
+	for i, a := range pos {
+		*(*Value)(unsafe.Add(w, (2+i)*mem.SlotSize)) = a
+		if mayCount(a[0]) {
+			r.incRef(a)
+		}
+	}
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = uint64(uint32(stage)) | goCaller<<32
+	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = uint64(max(r.recursionLimit()-len(r.frames), 0)) << 32
+	r.Stats.Entries++
+	r.m.SetInlineFree(r.inlineDeaths())
+	exit := load.EnterHooked(r.goCode, r.goOffs[n], (*uint64)(w), (*byte)(base), (*uint64)(base), &r.hook)
+	r.gcs.died += r.m.TakeInlineFreed()
+	if exit != load.PyGoEntryDone {
+		return r.callInExit(fn, stage, n, exit)
+	}
+	// The callee's result, one reference, in the out slot past stage, as a frame Go pops leaves the
+	// value its return read.
+	r.Stats.Returned++
+	r.Stats.GoEntered++
+	v := *(*Value)(unsafe.Add(w, (2+n)*mem.SlotSize+mem.FrameHeaderSize))
+	if mayCount(v[0]) {
+		r.decRef(v)
+	}
+	r.m.PopFrame(stage)
+	return v, true, nil
+}
+
+// callInExit is callIn's way on from an exit of its code other than the callee's return. Nothing in
+// Go ran while the code did, as a host call at a depth above Go's activation exits.
+func (r *Runtime) callInExit(fn Value, stage mem.Ref, n int, exit uint64) (Value, bool, error) {
+	if exit == load.PyGoEntryDeclined || uint32(r.m.ReadUint64(mem.HdrPyDepth)) == 0 {
+		// Declined, or an interrupt the trampoline saw before the code ran: the arguments are still
+		// in stage.
+		for _, a := range r.regs(stage, 2+n)[2:] {
+			if mayCount(a[0]) {
+				r.decRef(a)
+			}
+		}
+		r.m.PopFrame(stage)
+		return Value{}, false, nil
+	}
+	r.Stats.GoEntered++
+	// The callee is the frame whose call record names stage.
+	w := r.m.ReadUint64(mem.HdrCurrent)
+	frame, ffi := mem.Ref(uint32(w)), int(w>>32)
+	for {
+		c := r.m.ReadUint64(r.recordAt(frame, ffi) + mem.PyRecCallerOff)
+		if mem.Ref(uint32(c)) == stage {
+			break
+		}
+		frame, ffi = mem.Ref(uint32(c)), int(c>>32)
+	}
+	r.m.WriteUint64(mem.HdrPyDepth, r.m.ReadUint64(mem.HdrPyDepth)-1)
+	cell := r.funcCell(fn)
+	fi := int(r.heap.ReadU32(cell, value.FuncTargetOff))
+	u := r.unitOf(fi)
+	k := fi - u.base
+	g, b := mem.Ref(r.heap.ReadU32(cell, value.FuncEnvOff)), mem.Ref(r.heap.ReadU32(cell, value.FuncBuiltinsOff))
+	top := len(r.frames)
+	if top == cap(r.frames) {
+		r.frames = append(r.frames, activeFrame{})
+	}
+	r.frames = r.frames[:top+1]
+	f := &r.frames[top]
+	*f = activeFrame{frame: frame, fi: fi, globals: g, builtins: b}
+	r.holdRecord(f)
+	v, err := r.runEnteredFrom(u.nats[k], u, fi, frame, exit, len(r.roots), len(r.pend))
+	r.popFrameRegs(frame, u.calls[k].slots)
+	r.m.PopFrame(stage)
 	return v, true, err
 }
 

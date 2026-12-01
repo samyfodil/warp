@@ -48,6 +48,17 @@ func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *ui
 // operand region staged); h runs at the code's host call exits.
 func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 { return arm64.CallIn(c, membase, h) }
 
+// PyGoEntryDone and PyGoEntryDeclined are the exits of the code Go enters to call a Python function
+// (NewPyGoEntry).
+const (
+	PyGoEntryDone     = arm64.PyGoEntryDone
+	PyGoEntryDeclined = arm64.PyGoEntryDeclined
+)
+
+// NewPyGoEntry is the code Go enters to call a Python function in machine code, the way of n
+// positional arguments at offs[n].
+func NewPyGoEntry() (*CompiledFn, []int, error) { return arm64.NewPyGoEntry() }
+
 // Goroutine names the running goroutine while it lives.
 func Goroutine() uintptr { return arm64.Goroutine() }
 
