@@ -23,6 +23,7 @@ func (c *CompiledFn) Free()                 {}
 func (c *CompiledFn) MappedBytes() int      { return 0 }
 func (c *CompiledFn) EntryAddr() uint64     { return 0 }
 func (c *CompiledFn) CallEntryAddr() uint64 { return 0 }
+func (c *CompiledFn) SiteEntryAddr() uint64 { return 0 }
 func (c *CompiledFn) HasCallEntry() bool    { return false }
 func (c *CompiledFn) FrameSlots() uint32    { return 0 }
 func (c *CompiledFn) YieldResume(int) int   { return 0 }

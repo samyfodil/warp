@@ -315,9 +315,12 @@ const (
 	// continuation adopts and the GC then walks uniformly (vm.deoptFrame).
 	FnTabZeroOff = 28
 	// u64: the absolute address of the function's call entry (codegen's CallEntry), which the call
-	// kernel enters with the frame pushed instead of writing the frame itself; 0 = none. Bytes 40-63
-	// are spare.
+	// kernel enters with the frame pushed instead of writing the frame itself; 0 = none.
 	FnTabCallOff = 32
+	// u64: the absolute address of the function's site entry (codegen's SiteEntry), which a call site
+	// whose cache names the function enters with no frame pushed; jitcore's HandSiteMiss, back to the
+	// site's miss path, for a function without one or not to be entered so. Bytes 48-63 are spare.
+	FnTabSiteOff = 40
 )
 
 // Native function table flag bits (FnTabFlagsOff).

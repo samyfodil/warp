@@ -93,6 +93,7 @@ type CompiledFn struct {
 	frameSlots uint32
 	yields     []int
 	callEntry  int // CallEntry's offset in the code, 0 if none
+	siteEntry  int // SiteEntry's offset in the code, 0 if none
 }
 
 // A KernelRef is the rel32 at At of linked code, a jmp to hand kernel K.
@@ -144,6 +145,17 @@ func (c *CompiledFn) CallEntryAddr() uint64 {
 		return 0
 	}
 	return c.EntryAddr() + uint64(c.callEntry)
+}
+
+// SetSiteEntry records the offset of the code's site entry (SiteEntry), 0 for none.
+func (c *CompiledFn) SetSiteEntry(off int) { c.siteEntry = off }
+
+// SiteEntryAddr is the absolute address of the code's site entry (SiteEntry), 0 if it has none.
+func (c *CompiledFn) SiteEntryAddr() uint64 {
+	if c.siteEntry == 0 || c.entry == nil {
+		return 0
+	}
+	return c.EntryAddr() + uint64(c.siteEntry)
 }
 
 // MappedBytes is the size of the mapped code; 0 after Free.
@@ -444,6 +456,84 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 	}
 	a := &b.reset().a
 	meta := uint32(numRegs) * slotSize
+	a.frame(params, numRegs, frameSlots, true)
+	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch3]: the record's word1
+	a.u32(mem.HdrScratch3)
+	a.emit(0x4D, 0x89, 0x9A) // mov [r10+meta+8], r11
+	a.u32(meta + 8)
+	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch0]
+	a.u32(mem.HdrScratch0)
+	a.emit(0x49, 0xC1, 0xE3, 0x20) // shl r11, 32
+	a.enter(at)
+	return a.buf
+}
+
+// SiteEntry is a JavaScript function's site entry, placed at offset at of its code: what a call site
+// whose cache names the function (TemplateBuf.SetCallSite) jumps to, given at least params
+// arguments, with R8 the call's this slot in the caller's window, R9 the function's table entry, R10
+// the record's word1 and R11 the site's miss path. It binds this as the call kernel does (a strict
+// function's as it is, a sloppy one's undefined or null the global object, an object or a function as
+// it is), pushes the frame of frameSlots, writes it as CallEntry does with no argument missing, and
+// enters the code at its start, HdrCurrent naming flat function id. A sloppy this of another kind and
+// a stack that cannot take the frame go to the miss path with nothing changed. nil: more parameters
+// than the entry copies.
+func (b *TemplateBuf) SiteEntry(at int, params, numRegs uint16, frameSlots, id uint32, strict bool) []byte {
+	if params > 29 {
+		return nil
+	}
+	a := &b.reset().a
+	meta := uint32(numRegs) * slotSize
+	var other, glob int
+	if strict {
+		a.emit(0x42, 0x0F, 0x10, 0x14, 0x07) // movups xmm2, [rdi+r8]: this as it is
+	} else {
+		a.emit(0x4A, 0x83, 0x3C, 0x07, value.KindUndefined) // cmp qword [rdi+r8], KindUndefined
+		other = a.jLongCond(0x85)
+		glob = a.label()
+		a.emit(0xB8) // mov eax, KindObject
+		a.u32(value.KindObject)
+		a.emit(0x66, 0x48, 0x0F, 0x6E, 0xD0)               // movq xmm2, rax
+		a.emit(0x0F, 0x16, 0x56, mem.HdrGlobalThisPayload) // movhps xmm2, [rsi+HdrGlobalThisPayload]
+	}
+	bound := a.label()
+	a.emit(0x48, 0x8B, 0x46, mem.HdrStackSP) // mov rax, [rsi+HdrStackSP]: the frame
+	a.emit(0x48, 0x8D, 0x88)                 // lea rcx, [rax+the frame's bytes]
+	a.u32(mem.FrameHeaderSize + frameSlots*slotSize)
+	a.emit(0x48, 0x3B, 0x4E, mem.HdrStackLimit) // cmp rcx, [rsi+HdrStackLimit]
+	bail := []int{a.jLongCond(0x87)}
+	a.emit(0x48, 0x89, 0x4E, mem.HdrStackSP) // mov [rsi+HdrStackSP], rcx
+	a.emit(0x4C, 0x89, 0x94, sibRAX)         // mov [rsi+rax+the record's word1], r10
+	a.u32(mem.FrameHeaderSize + meta + 8)
+	a.frame(params, numRegs, frameSlots, false)
+	a.emit(0x49, 0xBB) // mov r11, the id<<32
+	a.u64(uint64(id) << 32)
+	a.enter(at)
+	if !strict {
+		a.patchRel32At(other, a.label())
+		a.emit(0x4A, 0x8B, 0x04, 0x07)           // mov rax, [rdi+r8]: this's kind
+		a.emit(0x48, 0x83, 0xF8, value.KindNull) // cmp rax, KindNull
+		a.emit(0x0F, 0x84)                       // je the global object
+		a.u32(uint32(int32(glob - (a.label() + 4))))
+		a.emit(0x48, 0x83, 0xE8, value.KindObject)                    // sub rax, KindObject
+		a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject) // cmp rax: an object or a function, adjacent kinds
+		bail = append(bail, a.jLongCond(0x87))
+		a.emit(0x42, 0x0F, 0x10, 0x14, 0x07) // movups xmm2, [rdi+r8]
+		a.emit(0xE9)                         // jmp bound
+		a.u32(uint32(int32(bound - (a.label() + 4))))
+	}
+	for _, at := range bail {
+		a.patchRel32At(at, a.label())
+	}
+	a.emit(0x41, 0xFF, 0xE3) // jmp r11: the miss path
+	return a.buf
+}
+
+// frame writes a call entry's frame at RAX, R10 then its window: the header and the parameters from
+// the call's arguments past this slot R8 of window RDI (with argc, undefined past RCX's argument
+// count), zero in the other registers and any metadata slot past the record, this and the function,
+// the record's word0 (the caller's HdrCurrent), this (X2) and the function.
+func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
+	meta := uint32(numRegs) * slotSize
 	a.emit(0x89, 0x04, sibRAX)       // mov [rsi+rax], eax: the header's previous top
 	a.emit(0xC7, 0x44, sibRAX, 0x04) // mov dword [rsi+rax+4], the frame's slots
 	a.u32(frameSlots)
@@ -454,7 +544,7 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 		a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+parameter i], xmm0
 		a.u32(16 * i)
 	}
-	if params > 0 {
+	if argc && params > 0 {
 		// Every parameter was copied, those past the arguments from the new frame's own slots, which
 		// the stack check covers: undefined for them.
 		a.emit(0x48, 0xC1, 0xE9, 0x20)       // shr rcx, 32
@@ -499,23 +589,19 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 			a.u32(16 * s)
 		}
 	}
-	// The record (the caller's HdrCurrent, word1), this and the function.
-	a.emit(0x4C, 0x8B, 0x5E, mem.HdrCurrent) // mov r11, [rsi+HdrCurrent]
+	a.emit(0x4C, 0x8B, 0x5E, mem.HdrCurrent) // mov r11, [rsi+HdrCurrent]: the record's word0
 	a.emit(0x4D, 0x89, 0x9A)                 // mov [r10+meta], r11
 	a.u32(meta)
-	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch3]
-	a.u32(mem.HdrScratch3)
-	a.emit(0x4D, 0x89, 0x9A) // mov [r10+meta+8], r11
-	a.u32(meta + 8)
-	a.emit(0x41, 0x0F, 0x11, 0x92) // movups [r10+meta+16], xmm2
+	a.emit(0x41, 0x0F, 0x11, 0x92) // movups [r10+meta+16], xmm2: this
 	a.u32(meta + 16)
 	a.emit(0x42, 0x0F, 0x10, 0x44, 0x07, 0x10) // movups xmm0, [rdi+r8+16]: the function
 	a.emit(0x41, 0x0F, 0x11, 0x82)             // movups [r10+meta+32], xmm0
 	a.u32(meta + 32)
-	// Enter: HdrCurrent the frame and the id, the window and the constant pool the callee's.
-	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch0]
-	a.u32(mem.HdrScratch0)
-	a.emit(0x49, 0xC1, 0xE3, 0x20)               // shl r11, 32
+}
+
+// enter enters a call entry's callee, R11 its flat id<<32: HdrCurrent its frame and id, the window
+// and the constant pool its own, at its code's start, at bytes before.
+func (a *asm) enter(at int) {
 	a.emit(0x49, 0x09, 0xC3)                     // or r11, rax
 	a.emit(0x4C, 0x89, 0x5E, mem.HdrCurrent)     // mov [rsi+HdrCurrent], r11
 	a.emit(0x4C, 0x89, 0xD7)                     // mov rdi, r10
@@ -523,5 +609,4 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 	a.emit(0x48, 0x01, 0xF2)                     // add rdx, rsi
 	a.emit(0xE9)                                 // jmp the code's start
 	a.u32(uint32(int32(-(at + len(a.buf) + 4))))
-	return a.buf
 }

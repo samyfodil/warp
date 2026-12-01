@@ -70,6 +70,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	base := req.Base
 	c.k.SetIndirect(req.Indirect)
 	c.k.SetSites(req.Sites)
+	c.k.SetCallSites(req.CallSites)
 	c.k.SetShapes(req.Shapes)
 	c.k.ResetKernels()
 	c.h.Reset()

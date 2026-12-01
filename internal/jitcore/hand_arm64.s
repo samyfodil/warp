@@ -289,6 +289,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1104(R3)
 	MOVD $·handPyStrUpper(SB), R4
 	MOVD R4, 1112(R3)
+	MOVD $·handSiteMiss(SB), R4
+	MOVD R4, 1120(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -1922,7 +1924,9 @@ handoff:
 // and the site's resume, R17, with dst a: R14, the record's word1), this (a sloppy callee's undefined or null this the global
 // object) and the function, and is entered at its code with HdrCurrent, the window and the constant
 // pool its own. Its return stub comes back to R17 with the result in the out slot. A sloppy callee
-// with a primitive this, a stack that cannot take the frame, and every other callee hand off.
+// with a primitive this, a stack that cannot take the frame, and every other callee hand off. R15 is
+// the arena offset of the call site's cache of its callee (0: none), which a direct callee of the
+// running realm fills.
 TEXT ·handCall(SB), NOSPLIT|NOFRAME, $0-0
 	LSR  $16, R9, R3
 	AND  $0xFFFF, R3, R3
@@ -1955,6 +1959,7 @@ fnid:
 	MOVBU const_hkRealm(R1), R11
 	CMP  R11, R7
 	BNE  xrealm
+	CBNZ R15, learn
 this:
 	TBNZ $0, R10, thisraw
 	MOVD (R3), R7
@@ -2155,6 +2160,20 @@ enter:
 	JMP  (R9)
 nodirect:
 	B    ·handAsyncCall(SB)
+learn:
+	// hand_amd64.s's, R15 the cache.
+	MOVD $·handSiteMiss(SB), R7
+	MOVD const_hkFnTabSite(R6), R11
+	CMP  R7, R11
+	BEQ  this
+	LSR  $32, R9, R7
+	AND  $0xFFFF, R7, R7
+	MOVWU const_hkFnTabParams(R6), R11
+	CMP  R11, R7
+	BLO  this
+	ADDW $1, R5, R7
+	MOVW R7, (R1)(R15)
+	B    this
 fcell:
 	MOVWU const_hkObjInt(R4), R4
 	ADD  R4, R1, R4
@@ -9477,6 +9496,7 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	SUB  R7, R17, R14
 	AND  $0xFFFF, R9, R7
 	ORR  R7<<32, R14, R14
+	MOVD ZR, R15
 	B    ·handCall(SB)
 builtin:
 	MOVD (R11), R4
@@ -14565,3 +14585,6 @@ TEXT ·textRange(SB), NOSPLIT, $0-16
 	MOVD R4, n+8(FP)
 	RET
 
+// handSiteMiss: hand_amd64.s's, the miss path's address in R17.
+TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
+	JMP  (R17)

@@ -1206,6 +1206,9 @@ type tmpl struct {
 	// ic is the base of the next property template's own inline cache entry (TemplateBuf.SetIC), 0
 	// for its name's in the per-name cell.
 	ic uint32
+	// callSite is the arena offset of the next call template's cache of its callee
+	// (TemplateBuf.SetCallSite), 0 for none.
+	callSite uint32
 	// fin is the operands the template reads from XMM0, or from EAX with fbool, a Boolean's payload
 	// (ForwardTemplate).
 	fin   uint8
@@ -1333,6 +1336,40 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 	t.a.emit(0x49, 0xBA) // mov r10, the callee's record word1: the resume's offset in the code, and dst
 	t.edge(EdgeSite)
 	t.a.u32(uint32(dst))
+	if t.callSite == 0 {
+		t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d: no cache
+		t.call(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
+		t.outSlotTo(dst)
+		return
+	}
+	// A callee the cache names, a JavaScript function whose object's flags carry its flat id, is
+	// entered at its site entry (codegen's SiteEntry) with R8 the this slot, R9 its table entry and R11
+	// the miss path, which the call kernel takes with R12 the cache.
+	fn := slot(base + 1)
+	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+fn], KindFunction
+	t.a.u32(fn)
+	t.a.emit(value.KindFunction)
+	miss := []int{t.a.jLongCond(0x85)}
+	t.a.emit(0x8B, 0x87) // mov eax, [rdi+fn+8]: its ref
+	t.a.u32(fn + 8)
+	t.a.emit(0x8B, 0x44, 0x06, mem.CellHeaderSize+value.ObjFlagsOff) // mov eax, [rsi+rax+flags]
+	t.a.emit(0xC1, 0xE8, value.ObjFuncIDShift)                       // shr eax, the id's shift: the id plus one
+	t.a.emit(0xB9)                                                   // mov ecx, the cache
+	t.a.u32(t.callSite)
+	t.a.emit(0x3B, 0x04, 0x0E) // cmp eax, [rsi+rcx]
+	miss = append(miss, t.a.jLongCond(0x85))
+	t.a.emit(0xC1, 0xE0, mem.FnTabEntryShift)                        // shl eax, FnTabEntryShift
+	t.a.emit(0x03, 0x46, mem.HdrFnTable)                             // add eax, [rsi+HdrFnTable]
+	t.a.emit(0x4C, 0x8D, 0x4C, 0x06, byte(0x100-mem.FnTabEntrySize)) // lea r9, [rsi+rax-FnTabEntrySize]
+	t.a.emit(0x41, 0xB8)                                             // mov r8d, the this slot
+	t.a.u32(slot(base))
+	t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+miss]
+	miss = append(miss, t.a.label())
+	t.a.u32(0)
+	t.a.emit(0x41, 0xFF, 0x61, mem.FnTabSiteOff) // jmp [r9+FnTabSiteOff]
+	t.patchAll(miss)
+	t.a.emit(0x41, 0xBC) // mov r12d, the cache
+	t.a.u32(t.callSite)
 	t.call(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
 	// The callee's return comes back here.
 	t.outSlotTo(dst)
@@ -1742,6 +1779,11 @@ func (b *TemplateBuf) SetShapes(on bool) { b.t.shapes = on }
 // SetIC gives b's property templates (GETPROP, SETPROP) the inline cache entry whose base is entry, its
 // fields past a cell header from there; 0, the default, is the name's entry in the per-name cell.
 func (b *TemplateBuf) SetIC(entry uint32) { b.t.ic = entry }
+
+// SetCallSite gives b's next CALL template the cache of its callee at arena offset site, a u32 that
+// holds the flat id plus one of the JavaScript function it last entered directly (the call kernel's
+// R12), all ones for none; 0, the default, is no cache.
+func (b *TemplateBuf) SetCallSite(site uint32) { b.t.callSite = site }
 
 // KernelsAt records the kernel jumps of b's next templates at code offset base of the function being
 // linked, and returns how many it holds.

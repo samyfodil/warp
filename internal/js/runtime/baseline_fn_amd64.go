@@ -10,7 +10,11 @@ import (
 
 // newBaselineFn makes linked baseline code executable, its kernel jumps set where it is placed.
 func newBaselineFn(l *baseline.Linked, kernels []amd64.KernelRef) (*load.CompiledFn, error) {
-	return amd64.NewBaselineFn(l.Code, kernels, l.Yields, l.FrameSlots, int(l.CallEntry))
+	c, err := amd64.NewBaselineFn(l.Code, kernels, l.Yields, l.FrameSlots, int(l.CallEntry))
+	if err == nil {
+		c.SetSiteEntry(int(l.SiteEntry))
+	}
+	return c, err
 }
 
 // placedFar reports whether newBaselineFn's err is code placed past its kernel jumps' reach.

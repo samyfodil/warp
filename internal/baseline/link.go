@@ -32,6 +32,8 @@ type Linked struct {
 	RetStub, IntrStub int32
 	// CallEntry is the offset of the function's call entry (codegen's CallEntry), 0 if it has none.
 	CallEntry int32
+	// SiteEntry is the offset of the function's site entry (codegen's SiteEntry), 0 if it has none.
+	SiteEntry int32
 	// PyEntry is a Python function's call templates' entry (codegen's PyCallEntry), before its
 	// first instruction.
 	PyEntry int32
@@ -104,6 +106,8 @@ type Linker struct {
 	recording uint32
 	// sites is the function's property-site table (SetSites), 0 for none.
 	sites uint32
+	// callSites is the function's call-site table (SetCallSites), 0 for none.
+	callSites uint32
 	// at is the function being linked, which instrTemplate reads, and t its template.
 	at instrAt
 	t  template
@@ -135,6 +139,8 @@ type instrAt struct {
 	sites int
 	// propN is how many property sites (PropSites) the instructions before propPC hold (propSite).
 	propPC, propN int
+	// callN is how many call sites (CallSites) the instructions before callPC hold (callSite).
+	callPC, callN int
 }
 
 // SetIndirect has k's code enter kernels through the kernel table, for code its placement cannot
@@ -160,6 +166,23 @@ func (k *Linker) SetShapes(on bool) { k.tb.SetShapes(on) }
 // table+j*value.ICEntrySize, its fields past a cell header from there. With none, a site uses its
 // name's entry in the unit's per-name cell (NameICConst). A recording site uses its feedback cell's.
 func (k *Linker) SetSites(table uint32) { k.sites = table }
+
+// SetCallSites gives the call sites of the functions k links next their own caches of their callee
+// (codegen's SetCallSite), from table, 0 for none: the j-th CALL (CallSites) has the u32 at table+4*j,
+// all ones until it learns a callee.
+func (k *Linker) SetCallSites(table uint32) { k.callSites = table }
+
+// CallSites is how many call sites, CALL instructions, function code body has: the entries of its
+// call-site table (SetCallSites).
+func CallSites(body []byte) int {
+	n := 0
+	for at := 0; at+bytecode.InstrSize <= len(body); at += bytecode.InstrSize {
+		if op, _, _, _ := bytecode.DecodeAt(body, at); op == bytecode.OpCall {
+			n++
+		}
+	}
+	return n
+}
 
 // PropSites is how many property sites, GETPROP and SETPROP instructions, function code body has: the
 // entries of its site table (SetSites).
@@ -191,6 +214,21 @@ func (k *Linker) propSite(pc int) uint32 {
 		}
 	}
 	return uint32(at.propN)
+}
+
+// callSite is the ordinal of call site pc of the function k.at names (CallSites' order), counted on
+// from the last one asked for.
+func (k *Linker) callSite(pc int) uint32 {
+	at := &k.at
+	if pc < at.callPC {
+		at.callPC, at.callN = 0, 0
+	}
+	for ; at.callPC < pc; at.callPC++ {
+		if op, _, _, _ := bytecode.DecodeAt(at.body, at.callPC*bytecode.InstrSize); op == bytecode.OpCall {
+			at.callN++
+		}
+	}
+	return uint32(at.callN)
 }
 
 // Indirect reports whether k's code enters kernels through the kernel table (SetIndirect).
@@ -388,6 +426,11 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		if entry := k.tb.CallEntry(at, fn.NumParams, fn.NumRegs, uint32(fn.NumRegs)+uint32(reserve)); entry != nil {
 			l.CallEntry = int32(at)
 			l.Code = append(l.Code, entry...)
+			at = len(l.Code)
+			if entry := k.tb.SiteEntry(at, fn.NumParams, fn.NumRegs, uint32(fn.NumRegs)+uint32(reserve), uint32(self), fn.Strict); entry != nil {
+				l.SiteEntry = int32(at)
+				l.Code = append(l.Code, entry...)
+			}
 		}
 	}
 	k.code = l.Code
@@ -435,6 +478,9 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 	}
 	if k.sites != 0 && isPropSite(op) {
 		k.tb.SetIC(k.sites + k.propSite(pc)*value.ICEntrySize)
+	}
+	if k.callSites != 0 && op == bytecode.OpCall {
+		k.tb.SetCallSite(k.callSites + 4*k.callSite(pc))
 	}
 	t := &k.t
 	ok := false
@@ -513,6 +559,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 		}
 	}
 	k.tb.SetIC(0)
+	k.tb.SetCallSite(0)
 	return ok
 }
 

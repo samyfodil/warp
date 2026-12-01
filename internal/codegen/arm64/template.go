@@ -806,6 +806,8 @@ type tmpl struct {
 	// ic is the base of the next property template's own inline cache entry (TemplateBuf.SetIC), 0
 	// for its name's in the per-name cell.
 	ic uint32
+	// callSite is the arena offset of the next call template's cache of its callee (SetCallSite).
+	callSite uint32
 	// shapes is whether the property templates probe the inline cache's shape ways (TemplateBuf.SetShapes).
 	shapes bool
 	// fin is the operands the template reads from the forward registers, and fbool whether the one
@@ -1405,6 +1407,11 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 	t.a.movz(14, 0, 0)
 	t.a.movk(14, 0, 1)
 	t.a.movk(14, dst, 2)
+	t.a.movz(15, uint16(t.callSite), 0) // x15: the cache (0: none)
+	if t.callSite != 0 {
+		t.a.movk(15, uint16(t.callSite>>16), 1)
+		t.siteJump(base)
+	}
 	ok := t.enter(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
 	t.t.Resume = ok // the B the callee's return stub comes back to
 	t.handoff()
@@ -1421,6 +1428,41 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 	t.ldpFwd(9, mem.FrameHeaderSize)
 	t.stpFwd(t.slot(dst))
 	t.fwdOut = true
+}
+
+// siteJump enters a callee the call's cache (X15) names, a JavaScript function whose object's flags
+// carry its flat id, at its site entry (codegen's SiteEntry), with X3 the this slot, X6 its table
+// entry and X17 what follows, the miss path the call kernel takes.
+func (t *tmpl) siteJump(base uint16) {
+	fn := t.slot(base + 1)
+	t.ldrAbs(7, regWindow, fn)
+	t.a.cmpXImm(7, value.KindFunction)
+	miss := []int{t.a.bCond(condNE)}
+	t.ldrAbs(4, regWindow, fn+8)
+	t.a.emit32(0x8B204000 | 4<<16 | regArena<<5 | 4)                      // add x4, x1, w4, uxtw: its object
+	t.a.ldrW(5, 4, mem.CellHeaderSize+value.ObjFlagsOff)                  // ldr w5, [x4, flags]
+	t.a.emit32(0x53000000 | value.ObjFuncIDShift<<16 | 31<<10 | 5<<5 | 5) // lsr w5, w5, the id's shift: the id plus one
+	t.a.ldrRegW(7, regArena, 15)
+	t.a.emit32(0x6B00001F | 7<<16 | 5<<5) // cmp w5, w7
+	miss = append(miss, t.a.bCond(condNE))
+	t.a.ldrW(6, regArena, mem.HdrFnTable)
+	t.a.addX(6, regArena, 6)
+	t.a.emit32(0x8B000000 | 5<<16 | mem.FnTabEntryShift<<10 | 6<<5 | 6) // add x6, x6, x5, lsl #FnTabEntryShift
+	t.a.emit32(0xD1000000 | mem.FnTabEntrySize<<10 | 6<<5 | 6)          // sub x6, x6, #FnTabEntrySize: its entry
+	if s := t.slot(base); s < 1<<12 {
+		t.a.emit32(0x91000000 | s<<10 | regWindow<<5 | 3) // add x3, x0, the this slot
+	} else {
+		t.a.movImm64(3, uint64(s))
+		t.a.addX(3, regWindow, 3)
+	}
+	adr := len(t.a.buf)
+	t.a.emit32(0x10000000 | 17) // adr x17, the miss path
+	t.a.ldrX(16, 6, mem.FnTabSiteOff)
+	t.a.emit32(0xD61F0000 | 16<<5) // br x16
+	for _, at := range miss {
+		t.a.patchBCond(at, len(t.a.buf))
+	}
+	t.a.patchAdr(adr, len(t.a.buf))
 }
 
 // outSlotTo copies the out slot (mem.OutSlot(0)), where a call's result comes back, to slot dst.
@@ -1791,6 +1833,9 @@ func (b *TemplateBuf) SetIndirect(on bool) { b.t.indirect = on }
 // SetIC gives b's property templates (GETPROP, SETPROP) the inline cache entry whose base is entry, its
 // fields past a cell header from there; 0, the default, is the name's entry in the per-name cell.
 func (b *TemplateBuf) SetIC(entry uint32) { b.t.ic = entry }
+
+// SetCallSite gives b's next CALL template the cache of its callee at arena offset site (amd64's).
+func (b *TemplateBuf) SetCallSite(site uint32) { b.t.callSite = site }
 
 // SetShapes has b's property templates read and write a shaped receiver's entry through the shape
 // ways of their inline cache entry, ahead of the rest (on), or not at all (off, the default).

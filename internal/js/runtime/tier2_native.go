@@ -241,7 +241,8 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		}
 		return
 	}
-	j := &tier2Job{idx: idx, base: f, req: baseline.Tier2Request{Art: m.art, Fi: fi, Self: idx, Indirect: vm.base.linker.Indirect(), Sites: f.Sites, Shapes: vm.shapes}}
+	j := &tier2Job{idx: idx, base: f, req: baseline.Tier2Request{Art: m.art, Fi: fi, Self: idx, Indirect: vm.base.linker.Indirect(), Sites: f.Sites,
+		CallSites: f.CallSites, Shapes: vm.shapes}}
 	if record {
 		cell, err := vm.tier2FeedbackCell(proto, m.art)
 		if err != nil || cell == 0 {
@@ -382,6 +383,7 @@ func (j *tier2Job) run(c baseline.Tier2Compiler) {
 		var k baseline.Linker
 		k.SetIndirect(j.req.Indirect)
 		k.SetSites(j.req.Sites)
+		k.SetCallSites(j.req.CallSites)
 		k.SetShapes(j.req.Shapes)
 		k.SetCounting(true)
 		l, err := k.Link(j.req.Art, j.req.Fi, j.req.Self)

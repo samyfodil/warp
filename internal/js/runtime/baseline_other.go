@@ -21,6 +21,10 @@ func (vm *VM) baselineLink(int) *shared.Fn { return nil }
 
 func (vm *VM) siteTables(*bytecode.Artifact) ([]uint32, error) { return nil, nil }
 
+func (vm *VM) callSiteTables(*bytecode.Artifact) ([]uint32, error) { return nil, nil }
+
+func siteMiss() uint64 { return 0 }
+
 func (vm *VM) baselineOwns(int) bool { return false }
 
 func (vm *VM) baselineFn(int) bool { return false }

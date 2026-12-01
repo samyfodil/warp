@@ -958,6 +958,7 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	// when made and runs with it restored. Node's AsyncContextFrame is it.
 	vm.SetContinuationData(value.Undefined)
 	vm.nat.M = m
+	vm.nat.SiteMiss = siteMiss()
 	vm.heap.Mem = m
 	vm.heap.ChainLinkAppended = vm.chainLinkAppended
 	vm.tracer.H, vm.tracer.Hook = &vm.heap, vm.traceHook

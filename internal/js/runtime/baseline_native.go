@@ -5,6 +5,7 @@ package runtime
 import (
 	"github.com/samyfodil/warp/internal/baseline"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 	shared "github.com/samyfodil/warp/internal/vm"
@@ -59,6 +60,44 @@ func (vm *VM) siteTables(art *bytecode.Artifact) ([]uint32, error) {
 	}
 	return tables, nil
 }
+
+// callSiteTables makes the call-site tables of art's functions (baseline.Linker.SetCallSites), each
+// CALL's cache of its callee, all ones until it learns one, in one pinned, untraced cell the unit's
+// functions share: per function the offset of its first cache, 0 for one with no CALL. Nil for a VM
+// whose functions never run baseline code.
+func (vm *VM) callSiteTables(art *bytecode.Artifact) ([]uint32, error) {
+	if !baselineOn || !vm.useNative {
+		return nil, nil
+	}
+	tables := make([]uint32, len(art.Funcs)) // each function's count of sites, then its table
+	n := uint32(0)
+	for i := range art.Funcs {
+		fn := &art.Funcs[i]
+		tables[i] = uint32(baseline.CallSites(art.Code[fn.Entry : fn.Entry+fn.Length]))
+		n += tables[i]
+	}
+	if n == 0 {
+		return nil, nil
+	}
+	cell, err := vm.mem.Alloc(value.TagInlineCache, 4*n)
+	if err != nil {
+		return nil, err
+	}
+	vm.mem.Pin(cell)
+	at := uint32(cell) + mem.CellHeaderSize
+	for i := range n {
+		vm.mem.WriteUint32(mem.Ref(at+4*i), 0xFFFFFFFF)
+	}
+	for i, c := range tables {
+		if c != 0 {
+			tables[i], at = at, at+4*c
+		}
+	}
+	return tables, nil
+}
+
+// siteMiss is the site entry of a function whose own is not entered (jitcore.HandSiteMiss).
+func siteMiss() uint64 { return uint64(jitcore.Addr(jitcore.HandSiteMiss)) }
 
 // baselineOwns reports whether flat function idx runs baseline code, when the tier is on: a
 // JavaScript function but an env-mode one (direct eval, with), which gets its activation environment
@@ -138,6 +177,11 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 		sites = m.sites[idx-int(m.fnBase)]
 	}
 	b.linker.SetSites(sites)
+	var calls uint32
+	if m.callSites != nil {
+		calls = m.callSites[idx-int(m.fnBase)]
+	}
+	b.linker.SetCallSites(calls)
 	l, err := b.linker.Link(m.art, idx-int(m.fnBase), idx)
 	if err != nil {
 		b.refused[idx] = true
@@ -158,7 +202,7 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 	}
 	p := &m.art.Funcs[idx-int(m.fnBase)]
 	f := &shared.Fn{Code: cf, NumRegs: l.NumRegs, Metas: uint16(l.FrameSlots) - l.NumRegs,
-		NeedsNewTarget: l.NeedsNewTarget, Offsets: l.Offsets, Slots: frameSlots(p), Sites: sites,
+		NeedsNewTarget: l.NeedsNewTarget, Offsets: l.Offsets, Slots: frameSlots(p), Sites: sites, CallSites: calls,
 		Plain:  !p.IsClassCtor && !p.IsGenerator && !p.IsAsync && !p.UsesArguments && !p.HasRest,
 		Strict: p.Strict, Params: p.NumParams}
 	vm.nat.Install(idx, f)

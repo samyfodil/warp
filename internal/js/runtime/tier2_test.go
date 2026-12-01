@@ -412,6 +412,8 @@ func TestTier2CallResumes(t *testing.T) {
 	var k baseline.Linker
 	k.SetCounting(true)
 	k.SetIndirect(v.base.linker.Indirect())
+	k.SetSites(v.nat.Fns[fi].Sites)
+	k.SetCallSites(v.nat.Fns[fi].CallSites)
 	l, err := k.Link(art, fi, fi)
 	if err != nil {
 		t.Fatal(err)

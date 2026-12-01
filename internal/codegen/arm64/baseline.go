@@ -115,6 +115,7 @@ type CompiledFn struct {
 	frameSlots uint32
 	yields     []int
 	callEntry  int // CallEntry's offset in the code, 0 if none
+	siteEntry  int // SiteEntry's offset in the code, 0 if none
 }
 
 // A KernelRef is the B at At of linked code, to hand kernel K.
@@ -174,6 +175,17 @@ func (c *CompiledFn) CallEntryAddr() uint64 {
 		return 0
 	}
 	return c.EntryAddr() + uint64(c.callEntry)
+}
+
+// SetSiteEntry records the offset of the code's site entry (SiteEntry), 0 for none.
+func (c *CompiledFn) SetSiteEntry(off int) { c.siteEntry = off }
+
+// SiteEntryAddr is the absolute address of the code's site entry (SiteEntry), 0 if it has none.
+func (c *CompiledFn) SiteEntryAddr() uint64 {
+	if c.siteEntry == 0 || c.entry == nil {
+		return 0
+	}
+	return c.EntryAddr() + uint64(c.siteEntry)
 }
 
 // MappedBytes is the size of the mapped code; 0 after Free.
@@ -328,7 +340,7 @@ func counting(constDisp, counterDisp, weight uint32) BaselineCheck {
 	stop := len(a.buf)
 	a.emit32(0xB4000000 | 7) // cbz x7, .slow
 	c.Count = len(a.buf)
-	a.countDown(constDisp, counterDisp, 1)
+	a.countDown(constDisp, counterDisp, weight)
 	past := a.bCond(condPL)
 	a.patchCbz(stop, len(a.buf))
 	a.ldrW(7, regArena, mem.HdrInterrupt) // .slow
@@ -501,6 +513,13 @@ func (a *asm) patchBUncond(at, target int) {
 	binary.LittleEndian.PutUint32(a.buf[at:], 0x14000000|uint32((target-at)/4)&0x3FFFFFF)
 }
 
+// patchAdr points the ADR at at, forward, to target.
+func (a *asm) patchAdr(at, target int) {
+	off := uint32(target - at)
+	w := binary.LittleEndian.Uint32(a.buf[at:])
+	binary.LittleEndian.PutUint32(a.buf[at:], w|(off&3)<<29|(off>>2&0x7FFFF)<<5)
+}
+
 // bCond emits a B.cond to be patched (patchBCond) and returns its offset.
 func (a *asm) bCond(cond byte) int {
 	at := len(a.buf)
@@ -569,6 +588,68 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 		return nil
 	}
 	a := &b.reset().a
+	a.frame(params, numRegs, frameSlots, true)
+	a.enter(at)
+	return a.buf
+}
+
+// SiteEntry is a JavaScript function's site entry, placed at offset at of its code: what a call site
+// whose cache names the function (TemplateBuf.SetCallSite) jumps to, given at least params
+// arguments, with X3 the call's this slot, X6 the function's table entry, X14 the record's word1 and
+// X17 the site's miss path. It binds this as the call kernel does (a strict function's as it is, a
+// sloppy one's undefined or null the global object, an object or a function as it is), pushes the
+// frame of frameSlots, writes it as CallEntry does with no argument missing, and enters the code at
+// its start, HdrCurrent naming flat function id. A sloppy this of another kind and a stack that
+// cannot take the frame go to the miss path with nothing changed. nil: as CallEntry.
+func (b *TemplateBuf) SiteEntry(at int, params, numRegs uint16, frameSlots, id uint32, strict bool) []byte {
+	if params > 29 || numRegs > 255 {
+		return nil
+	}
+	a := &b.reset().a
+	var other, glob int
+	if strict {
+		a.emit32(0xA9400000 | 13<<10 | 3<<5 | 12) // ldp x12, x13, [x3]: this as it is
+	} else {
+		a.ldrX(12, 3, 0)
+		a.cmpXImm(12, value.KindUndefined)
+		other = a.bCond(condNE)
+		glob = len(a.buf)
+		a.movz(12, value.KindObject, 0)
+		a.ldrX(13, regArena, mem.HdrGlobalThisPayload) // the global object
+	}
+	bound := len(a.buf)
+	a.ldrX(8, regArena, mem.HdrStackSP) // the frame
+	a.movImm64(7, uint64(mem.FrameHeaderSize+frameSlots*slotSize))
+	a.addX(7, 8, 7)
+	a.ldrX(11, regArena, mem.HdrStackLimit)
+	a.emit32(0xEB00001F | 11<<16 | 7<<5) // cmp x7, x11
+	bail := []int{a.bCond(condHI)}
+	a.strX(7, regArena, mem.HdrStackSP)
+	a.frame(params, numRegs, frameSlots, false)
+	a.movImm64(5, uint64(id))
+	a.enter(at)
+	if !strict {
+		a.patchBCond(other, len(a.buf))
+		a.cmpXImm(12, value.KindNull)
+		a.emit32(0x54000000 | uint32((glob-len(a.buf))/4)&0x7FFFF<<5 | uint32(condEQ)) // b.eq the global object
+		a.emit32(0xD1000000 | value.KindObject<<10 | 12<<5 | 7)                        // sub x7, x12, #KindObject
+		a.cmpXImm(7, value.KindFunction-value.KindObject)                              // an object or a function, adjacent kinds
+		bail = append(bail, a.bCond(condHI))
+		a.emit32(0xA9400000 | 13<<10 | 3<<5 | 12)                     // ldp x12, x13, [x3]
+		a.emit32(0x14000000 | uint32((bound-len(a.buf))/4)&0x3FFFFFF) // b bound
+	}
+	for _, at := range bail {
+		a.patchBCond(at, len(a.buf))
+	}
+	a.emit32(0xD61F0000 | 17<<5) // br x17: the miss path
+	return a.buf
+}
+
+// frame writes a call entry's frame at X8 of the arena, X11 then its window: the header and the
+// parameters from the call's arguments past this slot X3 (with argc, undefined past X9's argument
+// count), zero in the other registers and any metadata slot past the record, this and the function,
+// the record (the caller's HdrCurrent, X14), this (X12 and X13) and the function.
+func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 	ldp := func(t, t2, n byte, off uint32) {
 		a.emit32(0xA9400000 | off/8<<15 | uint32(t2)<<10 | uint32(n)<<5 | uint32(t))
 	}
@@ -584,7 +665,7 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 		ldp(7, 10, 3, 32+16*i) // ldp x7, x10, [x3, argument i]: x9, the operands, stays
 		stp(7, 10, 11, 16*i)   // stp x7, x10, [x11, parameter i]
 	}
-	if params > 0 {
+	if argc && params > 0 {
 		// Every parameter was copied, those past the arguments from the new frame's own slots, which
 		// the stack check covers: undefined for them.
 		a.emit32(0xD340FC00 | 32<<16 | 9<<5 | 15)         // lsr x15, x9, #32
@@ -622,12 +703,15 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 	for s := uint32(3); s < frameSlots-uint32(numRegs); s++ {
 		stp(31, 31, 10, 16*s) // stp xzr, xzr, [x10, slot]
 	}
-	// Enter: HdrCurrent the frame and the id, the window and the constant pool the callee's.
+}
+
+// enter enters a call entry's callee, X5 its flat id: HdrCurrent its frame and id, the window and the
+// constant pool its own, at its code's start, at bytes before.
+func (a *asm) enter(at int) {
 	a.emit32(0xAA000000 | 5<<16 | 32<<10 | 8<<5 | 9) // orr x9, x8, x5, lsl #32
 	a.strX(9, regArena, mem.HdrCurrent)
 	a.emit32(0xAA0003E0 | 11<<16 | regWindow) // mov x0, x11
 	a.ldrW(regConsts, 6, mem.FnTabConstsOff)
 	a.emit32(0x8B000000 | regArena<<16 | regConsts<<5 | regConsts) // add x2, x2, x1
 	a.emit32(0x14000000 | uint32(-(at+len(a.buf))/4)&0x3FFFFFF)    // b the code's start
-	return a.buf
 }

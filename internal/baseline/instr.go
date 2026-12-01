@@ -12,11 +12,12 @@ import "github.com/samyfodil/warp/internal/bytecode"
 func (k *Linker) InstrTemplate(art *bytecode.Artifact, fi, self, pc, at int, covered []bool) (template, bool) {
 	fn := &art.Funcs[fi]
 	body := art.Code[fn.Entry : fn.Entry+fn.Length]
-	propPC, propN := 0, 0
+	propPC, propN, callPC, callN := 0, 0, 0, 0
 	if k.at.fn == fn {
-		propPC, propN = k.at.propPC, k.at.propN
+		propPC, propN, callPC, callN = k.at.propPC, k.at.propN, k.at.callPC, k.at.callN
 	}
-	k.at = instrAt{art: art, fn: fn, fi: fi, self: self, body: body, covered: covered, unit: unitOf(art), propPC: propPC, propN: propN}
+	k.at = instrAt{art: art, fn: fn, fi: fi, self: self, body: body, covered: covered, unit: unitOf(art), propPC: propPC, propN: propN,
+		callPC: callPC, callN: callN}
 	mark := k.tb.KernelsAt(at)
 	op, a, b, c := bytecode.DecodeAt(body, pc*bytecode.InstrSize)
 	k.fin, k.fbool, k.ftail = 0, false, false

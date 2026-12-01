@@ -288,6 +288,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1104(DI)
 	LEAQ ·handPyStrUpper(SB), AX
 	MOVQ AX, 1112(DI)
+	LEAQ ·handSiteMiss(SB), AX
+	MOVQ AX, 1120(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -1970,7 +1972,8 @@ handoff:
 // or null this the global object) and the function, and is entered at its code with HdrCurrent, the
 // window and the constant pool its own. Its return stub comes back to R11 with the result in the out
 // slot. A sloppy callee with a primitive this, a stack that cannot take the frame, and every other
-// callee hand off.
+// callee hand off. R12 is the arena offset of the call site's cache of its callee (0: none), which a
+// direct callee of the running realm fills.
 TEXT ·handCall(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ R10, const_hkScratch3(SI)
 	MOVQ CX, R8
@@ -2001,6 +2004,8 @@ fnid:
 	MOVBLZX const_hkFnTabFlags+1(R9), AX
 	CMPB AL, const_hkRealm(SI)
 	JNE  xrealm
+	TESTQ R12, R12
+	JNE  learn
 this:
 	TESTL $const_hkFnStrict, const_hkFnTabFlags(R9)
 	JNE  thisraw
@@ -2228,6 +2233,21 @@ enter:
 	JMP  (R9)
 nodirect:
 	JMP  ·handAsyncCall(SB)
+learn:
+	// A call site's cache (R12, its arena offset) learns a callee of the running realm with a site
+	// entry (codegen's SiteEntry), given as many arguments as it has parameters.
+	LEAQ ·handSiteMiss(SB), AX
+	CMPQ AX, const_hkFnTabSite(R9)
+	JEQ  this
+	MOVQ CX, AX
+	SHRQ $32, AX
+	ANDL $0xFFFF, AX
+	CMPL AX, const_hkFnTabParams(R9)
+	JCS  this
+	MOVQ const_hkScratch0(SI), AX
+	INCL AX
+	MOVL AX, (SI)(R12*1)
+	JMP  this
 fcell:
 	MOVL const_hkObjInt(SI)(AX*1), AX
 	CMPB (SI)(AX*1), $const_hkTagFuncCell
@@ -9516,6 +9536,7 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	ANDQ $0xFFFF, R10
 	SHLQ $32, R10
 	ORQ  AX, R10
+	XORL R12, R12
 	JMP  ·handCall(SB)
 builtin:
 	CMPQ (DI)(R8*1), $const_hkKindObject
@@ -14503,4 +14524,9 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 	HANDOFF
 	MOVQ const_hkScratch2(SI), R11
 	ADDQ $const_hkGetterLanding, R11
+	JMP  R11
+
+// handSiteMiss: the call-site entry (mem.FnTabSiteOff) of a function with none of its own, back to
+// the call site's miss path, whose address its jump left in R11.
+TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
 	JMP  R11

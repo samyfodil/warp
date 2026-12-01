@@ -20,6 +20,10 @@ type Native struct {
 
 	// ExitStack is the parked-exit registry cell (exitstack.go), 0 until first used.
 	ExitStack uint32
+
+	// SiteMiss is the address of the site entry an entry has when its function's own is not to be
+	// entered (mem.FnTabSiteOff).
+	SiteMiss uint64
 }
 
 // An Fn is a function's baseline code and frame: a window of NumRegs slots, then Metas metadata
@@ -39,6 +43,9 @@ type Fn struct {
 	// Sites is the function's property-site table, its sites' own inline cache entries
 	// (baseline.Linker.SetSites), 0 for none.
 	Sites uint32
+	// CallSites is the function's call-site table, its calls' caches of their callee
+	// (baseline.Linker.SetCallSites), 0 for none.
+	CallSites uint32
 	// Plain marks a function a call from Go may enter straight into its code: no class constructor,
 	// generator, async body, arguments object or rest parameter. Strict and Params are what that entry
 	// binds this and the arguments by.
@@ -178,7 +185,16 @@ func (n *Native) Fill(idx int, te TabEntry) {
 	}
 	m.WriteUint64(e+mem.FnTabConstsOff, uint64(te.Consts)+uint64(mem.CellHeaderSize)|uint64(zero)<<32)
 	m.WriteUint64(e+mem.FnTabCallOff, f.Code.CallEntryAddr())
+	site := f.Code.SiteEntryAddr()
+	if site == 0 || te.Flags&siteless != 0 {
+		site = n.SiteMiss
+	}
+	m.WriteUint64(e+mem.FnTabSiteOff, site)
 }
+
+// siteless are the flags of a function whose site entry is not entered: one the call kernel does not
+// enter directly, or whose frame it writes more of than the parameters.
+const siteless = mem.FnTabFlagNoDirect | mem.FnTabFlagPy | mem.FnTabFlagArgc | mem.FnTabFlagRest | mem.FnTabFlagAsync
 
 // Unfill clears function idx's table entry: nothing calls it in machine code.
 func (n *Native) Unfill(idx int) {
@@ -189,6 +205,7 @@ func (n *Native) Unfill(idx int) {
 	for off := mem.Ref(0); off < mem.FnTabEntrySize; off += 8 {
 		n.M.WriteUint64(e+off, 0)
 	}
+	n.M.WriteUint64(e+mem.FnTabSiteOff, n.SiteMiss)
 }
 
 // StopDirect makes function idx's calls take the bytecode tier's call path (FnTabFlagNoDirect).
@@ -200,6 +217,7 @@ func (n *Native) StopDirect(idx int) {
 	w := n.M.ReadUint64(e + mem.FnTabParamsOff)
 	w &^= uint64(mem.FnTabFlagAsync|mem.FnTabFlagAsyncTry) << 32
 	n.M.WriteUint64(e+mem.FnTabParamsOff, w|uint64(mem.FnTabFlagNoDirect)<<32)
+	n.M.WriteUint64(e+mem.FnTabSiteOff, n.SiteMiss)
 }
 
 // StopAllDirect is StopDirect of every function.

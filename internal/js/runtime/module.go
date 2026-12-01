@@ -61,6 +61,9 @@ type module struct {
 	// entries, which its baseline code reads in place of the per-name cell's. Nil when none runs baseline
 	// code.
 	sites []uint32
+	// callSites is, per function, its call-site table (VM.callSiteTables): its CALL sites' caches of
+	// their callee. Nil when none runs baseline code.
+	callSites []uint32
 	// gcacheRef is this module's free-global box cache (TagGlobalCache, published at
 	// GlobalCacheConst): liveGen + one {boxRef, genSeen} entry per name-const. Probed by lowered
 	// free-global reads/writes, recached by SvcResolveGlobal (vm.maybeCacheGlobal), invalidated by
@@ -469,7 +472,11 @@ func (vm *VM) buildModule(art *bytecode.Artifact, scopeObj uint32, deletable boo
 	if err != nil {
 		return nil, err
 	}
-	return &module{art: art, constsRef: constsRef, numConsts: numConsts, icRef: uint32(icCell), gcacheRef: gcacheRef, scopeObj: scopeObj, deletable: deletable, envShapes: shapes, sites: sites}, nil
+	callSites, err := vm.callSiteTables(art)
+	if err != nil {
+		return nil, err
+	}
+	return &module{art: art, constsRef: constsRef, numConsts: numConsts, icRef: uint32(icCell), gcacheRef: gcacheRef, scopeObj: scopeObj, deletable: deletable, envShapes: shapes, sites: sites, callSites: callSites}, nil
 }
 
 // resolveEnvShapes interns each EnvShape's compile-time name indices (into art.Strings) to canonical

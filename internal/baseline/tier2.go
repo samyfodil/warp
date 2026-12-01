@@ -37,6 +37,8 @@ type Tier2Request struct {
 	Indirect bool
 	// Sites is the function's property-site table (Linker.SetSites), which its code addresses.
 	Sites uint32
+	// CallSites is the function's call-site table (Linker.SetCallSites), which its code addresses.
+	CallSites uint32
 	// Feedback is what the function's sites recorded while it was warm; nil when nothing was.
 	Feedback *Feedback
 }
@@ -234,6 +236,7 @@ func (k *Linker) LinkBody(req *Tier2Request) (*Tier2Code, error) {
 	}
 	k.SetIndirect(req.Indirect)
 	k.SetSites(req.Sites)
+	k.SetCallSites(req.CallSites)
 	k.SetShapes(req.Shapes)
 	l, err := k.link(req.Art, req.Fi, req.Self, req.Base, true)
 	if err != nil {
@@ -251,6 +254,7 @@ func (k *Linker) LinkRecordingBody(req *Tier2Request, cell uint32) (*Tier2Code, 
 	}
 	k.SetIndirect(req.Indirect)
 	k.SetSites(req.Sites)
+	k.SetCallSites(req.CallSites)
 	k.SetShapes(req.Shapes)
 	k.SetCounting(true)
 	k.SetRecording(cell)

@@ -396,6 +396,9 @@ const (
 	// itself when no letter changes, else a new str made inline as Python's allocator makes one.
 	HandPyStrLower
 	HandPyStrUpper
+	// HandSiteMiss is the call-site entry (mem.FnTabSiteOff) of a function with none of its own: back
+	// to the call site's miss path, whose address the site's jump leaves in the return register.
+	HandSiteMiss
 	NumHand
 )
 
@@ -657,6 +660,7 @@ const (
 	hkFnTabFrame      = mem.FnTabFrameOff
 	hkFnTabMeta       = mem.FnTabMetaOff
 	hkFnTabParams     = mem.FnTabParamsOff
+	hkFnTabSite       = mem.FnTabSiteOff
 	hkFnTabFlags      = mem.FnTabFlagsOff
 	hkFnTabConsts     = mem.FnTabConstsOff
 	hkFnTabZero       = mem.FnTabZeroOff
