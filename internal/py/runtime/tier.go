@@ -44,6 +44,7 @@ func SetNoShapesForTest(off bool) (restore func()) {
 // handoff's next.
 type nativeFn struct {
 	code  *load.CompiledFn
+	addr  uint64 // code.EntryAddr()
 	offs  []int32
 	start []bool
 	// native marks the instructions with a template (the others' code is their handoff alone);
@@ -228,7 +229,7 @@ func SetMinIslandForTest(n int) (restore func()) {
 // at an instruction that starts an island worth it: minIsland templates with code run in a row, an
 // unconditional jump's target counted after it, or a loop's back edge among them.
 func newNativeFn(code *load.CompiledFn, offs []int32, native []bool, words []uint64) *nativeFn {
-	n := &nativeFn{hmap: bytecode.HandlerStacks(words), code: code, offs: offs, start: make([]bool, len(native)), native: native, quick: make([]bool, len(native))}
+	n := &nativeFn{hmap: bytecode.HandlerStacks(words), code: code, addr: code.EntryAddr(), offs: offs, start: make([]bool, len(native)), native: native, quick: make([]bool, len(native))}
 	for pc := range native {
 		switch bytecode.WordOp(words[pc]) {
 		case bytecode.OpPyCall, bytecode.OpPyGetItem, bytecode.OpPySetItem, bytecode.OpPyContains, bytecode.OpPyIs:
@@ -293,12 +294,12 @@ func (r *Runtime) inlineDeaths() bool {
 // interpreter's back edge does. The caller enters the code only with no collection due (gcDue), which nothing in it
 // changes: its back edges are the interpreter's safe points without one.
 func (r *Runtime) runNative(n *nativeFn, u *codeUnit, frame mem.Ref, pc int) (int, nativeExit, error) {
-	load.NoteGoroutine(r.m.Bytes())
 	return r.runNativeFrom(n, u, frame, pc, 0)
 }
 
 // enterNative enters n's code, the code of u's function fi, at offset off in frame, the activation, and
-// returns its exit: enterNative is runNative's entry, the goroutine already recorded (NoteGoroutine).
+// returns its exit: enterNative is runNative's entry, which notes the running goroutine (the
+// trampoline's NoteGoroutine).
 func (r *Runtime) enterNative(n *nativeFn, u *codeUnit, fi int, frame mem.Ref, off int, depth uint32) uint64 {
 	arena := r.m.Bytes()
 	base := unsafe.Pointer(unsafe.SliceData(arena))
@@ -312,9 +313,7 @@ func (r *Runtime) enterNative(n *nativeFn, u *codeUnit, fi int, frame mem.Ref, o
 	return code
 }
 
-// runNativeFrom is runNative whose first entry, when first is not 0, already exited with first, and
-// whose goroutine is recorded: the entries below record it again only after Go ran code that may have
-// switched threads (the owed exit's deaths).
+// runNativeFrom is runNative whose first entry, when first is not 0, already exited with first.
 func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int, first uint64) (int, nativeExit, error) {
 	r.Stats.NativeRuns++
 	root := len(r.frames) - 1
@@ -425,7 +424,6 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 				r.zeroDue || r.tracers != 0 || r.gil.drop.Load() || r.gcDue() {
 				return next, nativeNext, nil
 			}
-			load.NoteGoroutine(r.m.Bytes())
 			off = load.HandoffNext(code)
 			if next != h+1 {
 				off = int(n.offs[next])
@@ -492,7 +490,7 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	base := unsafe.Pointer(unsafe.SliceData(m.Bytes()))
 	cur, dw := *(*uint64)(unsafe.Add(base, mem.HdrCurrent)), *(*uint64)(unsafe.Add(base, mem.HdrPyDepth))
 	ops := *(*uint64)(unsafe.Add(base, mem.HdrScratch0))
-	if uint32(dw) != 0 || r.tracers != 0 || r.gil.drop.Load() || m.InterruptRequested() || r.gcDue() {
+	if uint32(dw) != 0 || r.tracers != 0 || m.Attention() != 0 && (m.InterruptRequested() || r.switchOrGCDue()) {
 		return
 	}
 	b, c := uintptr(uint16(ops)), int(uint16(ops>>16))
@@ -523,7 +521,7 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	if len(r.roots) != roots {
 		r.dropRoots(roots)
 	}
-	if err != nil || len(r.pend) != pend || len(r.zero) > r.zeroKept || r.zeroDue || r.gil.drop.Load() || r.gcDue() {
+	if err != nil || len(r.pend) != pend || len(r.zero) > r.zeroKept || r.zeroDue || m.Attention()>>32 != 0 && r.switchOrGCDue() {
 		r.hostDone, r.hostErr = true, err
 		return
 	}
@@ -531,8 +529,7 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	u := r.unitOf(fi)
 	arena := m.Bytes()
 	m.SetInlineFree(r.inlineDeaths())
-	load.NoteGoroutine(arena)
-	h.Resume = u.nats[fi-u.base].code.EntryAddr() + uint64(uint32(code))
+	h.Resume = u.nats[fi-u.base].addr + uint64(uint32(code))
 	base = unsafe.Pointer(unsafe.SliceData(arena))
 	h.Arena = (*byte)(base)
 	h.Window = (*byte)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize))
@@ -573,6 +570,10 @@ func (r *Runtime) payOwed(x *fnExec, frame mem.Ref, h int) {
 	}
 	r.releaseDeaths(x, frame, h)
 }
+
+// switchOrGCDue is whether a thread or a signal asks for the GIL or a collection is due, which the
+// attention word's bits (mem.AttnSwitch, AttnGC, AttnYoung) say first.
+func (r *Runtime) switchOrGCDue() bool { return r.gil.drop.Load() || r.gcDue() }
 
 // leaveChain is runChain for runNative: root's exec continues after its call, not stepping it.
 func (r *Runtime) leaveChain(root, pc int, pending error) (int, nativeExit, error) {

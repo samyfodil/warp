@@ -149,18 +149,20 @@ func (r *Runtime) Close(err error) error { return r.finish(err) }
 
 // Enter starts a facade call: the GIL taken as the main thread. It returns the mark Leave gives back.
 func (r *Runtime) Enter() (int, error) {
-	if err := r.takeGIL(r.mainThread); err != nil {
-		return 0, err
+	if !r.resumeGIL() {
+		if err := r.takeGIL(r.mainThread); err != nil {
+			return 0, err
+		}
 	}
 	return len(r.roots), nil
 }
 
 // Leave ends a facade call: the values it held for itself let go, an interrupt it did not see
-// withdrawn, the GIL released.
+// withdrawn, the GIL left idle for the goroutine (idleGIL).
 func (r *Runtime) Leave(mark int) {
 	r.dropRoots(mark)
 	r.m.ClearInterrupt()
-	r.releaseGIL()
+	r.idleGIL()
 }
 
 // Pin keeps v alive while the embedding holds it, returning the slot Unpin frees.

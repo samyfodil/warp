@@ -79,9 +79,20 @@ type gil struct {
 	taken    uint64
 	changed  chan struct{}
 	drop     atomic.Bool
-	interval atomic.Int64   // microseconds, as CPython keeps it
-	owner    atomic.Uintptr // the goroutine holding it (load.Goroutine), 0 while none does
+	interval atomic.Int64 // microseconds, as CPython keeps it
+	// owner is the goroutine holding it (load.Goroutine), 0 while none does, with gilIdle set while
+	// the holder is outside the runtime, its facade call over (idleGIL): any goroutine takes the GIL
+	// from it as from no holder, and the holder takes it back with one CAS (resumeGIL). One word, so
+	// that no goroutine sees itself the holder while another takes the GIL from it. waiting counts the
+	// goroutines in takeGIL's wait, each counted before it looks at owner, as idleGIL sets gilIdle
+	// before it looks at waiting: one of the two sees the other.
+	owner   atomic.Uintptr
+	waiting atomic.Int32
 }
+
+// gilIdle is owner's mark of an idle holder, its top bit, which no load.Goroutine has: a user-space
+// g pointer, or a goroutine id where there is no backend.
+const gilIdle = ^(^uintptr(0) >> 1)
 
 const defaultSwitchInterval = 5000 // microseconds
 
@@ -101,6 +112,13 @@ func (r *Runtime) setDrop(on bool) {
 	if r.gil.drop.Load() {
 		r.m.SetAttention(mem.AttnSwitch)
 	}
+}
+
+// takeIdle takes the GIL from an idle holder (idleGIL) for the running goroutine, false when the
+// holder is not idle.
+func (g *gil) takeIdle() bool {
+	o := g.owner.Load()
+	return o&gilIdle != 0 && g.owner.CompareAndSwap(o, load.Goroutine())
 }
 
 func (g *gil) broadcast() {
@@ -129,6 +147,39 @@ func (r *Runtime) initThreads() {
 // HoldsGIL reports whether the running goroutine holds the GIL: a call into the runtime from it is
 // a Go function the program called calling back.
 func (r *Runtime) HoldsGIL() bool { return r.gil.owner.Load() == load.Goroutine() }
+
+// idleGIL is releaseGIL at the end of a facade call: the GIL stays the goroutine's, idle, for its
+// next call to take back at once (resumeGIL); with a goroutine waiting for it, it is released.
+func (r *Runtime) idleGIL() {
+	if r.cpuClock {
+		r.cur.cpu += time.Since(r.cur.since)
+	}
+	g := &r.gil
+	idle := load.Goroutine() | gilIdle
+	g.owner.Store(idle)
+	if g.waiting.Load() == 0 {
+		return
+	}
+	g.mu.Lock()
+	if g.owner.CompareAndSwap(idle, 0) {
+		g.held = false
+		g.broadcast()
+	}
+	g.mu.Unlock()
+}
+
+// resumeGIL takes back the GIL idleGIL left the running goroutine, false when another goroutine took
+// it since.
+func (r *Runtime) resumeGIL() bool {
+	me := load.Goroutine()
+	if !r.gil.owner.CompareAndSwap(me|gilIdle, me) {
+		return false
+	}
+	if r.cpuClock {
+		r.cur.since = time.Now()
+	}
+	return true
+}
 
 // releaseGIL lets another thread run; the caller's state stays in the runtime until another thread
 // takes the GIL, which saves it in the caller's pyThread.
@@ -164,7 +215,11 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 	g := &r.gil
 	var timer *time.Timer
 	g.mu.Lock()
-	for g.held {
+	waiting := g.held
+	if waiting {
+		g.waiting.Add(1)
+	}
+	for g.held && !g.takeIdle() {
 		ch, n := g.changed, g.taken
 		g.waiters++
 		g.listen++
@@ -189,6 +244,9 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 		g.mu.Lock()
 		g.waiters--
 		g.listen--
+	}
+	if waiting {
+		g.waiting.Add(-1)
 	}
 	g.held = true
 	g.owner.Store(load.Goroutine())

@@ -71,7 +71,9 @@ TEXT ·getg(SB), NOSPLIT, $0-8
 //
 // callNative, and at an exit with the host call mark set, a call of h's Handler
 // (runHostHook), the mark cleared, instead of a return: with Back set the code continues past the call
-// (HOSTBACK), the interrupt word checked again; without, the exit is returned. 16(SP) keeps the
+// (HOSTBACK), the interrupt word checked again; without, the exit is returned. Each entry notes the
+// running goroutine for RequestInterrupt (NoteGoroutine), a resume too: a host call that let go of
+// the GIL may have run another goroutine's code. 16(SP) keeps the
 // exit across the call, which a nested entry's exits overwrite h's Code with.
 TEXT ·callNativeHooked(SB), $24-48
 	NO_LOCAL_POINTERS
@@ -82,6 +84,11 @@ TEXT ·callNativeHooked(SB), $24-48
 	MOVQ consts+24(FP), DX
 enter:
 	MOVQ (TLS), R14
+	LEAQ const_gStackguard0(R14), R10
+	CMPQ R10, const_hdrGPreempt(SI)
+	JEQ noted
+	XCHGQ R10, const_hdrGPreempt(SI)
+noted:
 	CMPL const_hdrInterrupt(SI), $0
 	JNE hintr
 	CALL AX
@@ -117,7 +124,7 @@ hintr:
 // frame, RCX the operands (the argument count), RDI+R8 the operand region, R9 the callee's table
 // entry, X2 this; the record's word1 (0) and the flat id in HdrScratch3 and HdrScratch0, and
 // HdrCurrent the Go caller's sentinel. The running goroutine is noted for RequestInterrupt
-// (NoteGoroutine). Its exits are callNativeHooked's.
+// (NoteGoroutine), at the entry and at each resume. Its exits are callNativeHooked's.
 TEXT ·callIn(SB), $24-24
 	NO_LOCAL_POINTERS
 	MOVQ BX, 8(SP)
@@ -163,6 +170,11 @@ echeck:
 	HOSTBACK
 	MOVQ SI, membase+0(FP)
 	MOVQ (TLS), R14
+	LEAQ const_gStackguard0(R14), R10
+	CMPQ R10, const_hdrGPreempt(SI)
+	JEQ enoted
+	XCHGQ R10, const_hdrGPreempt(SI)
+enoted:
 	CMPL const_hdrInterrupt(SI), $0
 	JNE eintr
 	CALL AX

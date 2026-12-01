@@ -435,8 +435,8 @@ func (r *Runtime) callNative(fn Value, pos []Value) (Value, bool, error) {
 	}
 	if n == nil || !n.entry || !c.direct || !c.simple || c.params != len(pos) || g == 0 && u.base != 0 && ng == 0 ||
 		n.g != 0 && (n.g != ng || n.b != nb || n.env != g) || n.prog && ng != 0 ||
-		r.tracers != 0 || r.m.InterruptRequested() || r.gil.drop.Load() || len(r.zero) > r.zeroKept || r.zeroDue ||
-		r.zeroKept != 0 || r.gcDue() || len(r.frames) >= r.recursionLimit() {
+		r.tracers != 0 || r.m.Attention() != 0 && (r.m.InterruptRequested() || r.switchOrGCDue()) ||
+		len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || len(r.frames) >= r.recursionLimit() {
 		return Value{}, false, nil
 	}
 	frame, err := r.m.PushFrameNoZero(uint32(c.slots))

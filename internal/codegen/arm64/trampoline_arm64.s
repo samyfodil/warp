@@ -66,7 +66,9 @@ TEXT ·getg(SB), NOSPLIT, $0-8
 //
 // callNative, and at an exit with the host call mark set, a call of h's Handler
 // (runHostHook), the mark cleared, instead of a return: with Back set the code continues past the call
-// (HOSTBACK), the interrupt word checked again; without, the exit is returned. 16(RSP) keeps the
+// (HOSTBACK), the interrupt word checked again; without, the exit is returned. Each entry notes the
+// running goroutine for RequestInterrupt (NoteGoroutine), a resume too: a host call that let go of
+// the GIL may have run another goroutine's code. 16(RSP) keeps the
 // exit across the call, which a nested entry's exits overwrite h's Code with.
 TEXT ·callNativeHooked(SB), $16-48
 	NO_LOCAL_POINTERS
@@ -75,6 +77,13 @@ TEXT ·callNativeHooked(SB), $16-48
 	MOVD membase+16(FP), R1
 	MOVD consts+24(FP), R2
 enter:
+	ADD $const_gStackguard0, g, R10
+	MOVD const_hdrGPreempt(R1), R11
+	CMP R10, R11
+	BEQ noted
+	ADD $const_hdrGPreempt, R1, R11
+	STLR R10, (R11)
+noted:
 	MOVWU const_hdrInterrupt(R1), R10
 	CBNZ R10, hintr
 	CALL (R9)
@@ -109,8 +118,8 @@ hintr:
 // The call entry's registers (TemplateBuf.CallEntry) for a Go caller, from h's In fields: X8 the
 // frame, X9 the operands (the argument count), X3 the operand region, X6 the callee's table entry,
 // X12/X13 this, X14 the record's word1 (0), X5 the flat id, and HdrCurrent the Go caller's
-// sentinel. The running goroutine is noted for RequestInterrupt (NoteGoroutine). Its exits are
-// callNativeHooked's.
+// sentinel. The running goroutine is noted for RequestInterrupt (NoteGoroutine), at the entry and at
+// each resume. Its exits are callNativeHooked's.
 TEXT ·callIn(SB), $16-24
 	NO_LOCAL_POINTERS
 	MOVD membase+0(FP), R1
@@ -155,6 +164,13 @@ echeck:
 	CBZ R9, eback
 	HOSTBACK
 	MOVD R1, membase+0(FP)
+	ADD $const_gStackguard0, g, R10
+	MOVD const_hdrGPreempt(R1), R11
+	CMP R10, R11
+	BEQ enoted
+	ADD $const_hdrGPreempt, R1, R11
+	STLR R10, (R11)
+enoted:
 	MOVWU const_hdrInterrupt(R1), R10
 	CBNZ R10, eintr
 	CALL (R9)

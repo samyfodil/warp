@@ -1605,7 +1605,6 @@ func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 func (r *Runtime) runEntered(n *nativeFn, u *codeUnit, fi int, frame mem.Ref) (Value, error) {
 	top := len(r.frames) - 1
 	roots, pend := len(r.roots), len(r.pend)
-	load.NoteGoroutine(r.m.Bytes())
 	code := r.enterNative(n, u, fi, frame, int(n.offs[0]), 0)
 	// A return at once, the frame's own (only the activation exits so), with nothing left to see to.
 	if load.IsReturnHandoff(code) && !r.hostDone && len(r.roots) == roots && len(r.pend) == pend && len(r.zero) == 0 &&
