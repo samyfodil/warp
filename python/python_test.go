@@ -524,7 +524,8 @@ func TestBoundMethodsFromGo(t *testing.T) {
 
 // TestHostCallsInHotLoops calls Go functions from loops hot enough for machine code, which makes
 // their calls and goes on past them without the interpreter where it can: errors caught in the
-// loop, counted arguments and results, Go functions calling back into Python and collecting, and
+// loop, counted arguments and results, Go functions calling back into Python (which calls Go in
+// turn) and collecting, and
 // threads calling while the GIL switches between them. The arguments and results the Go functions
 // held die once Go lets go of them: no reference is left over.
 func TestHostCallsInHotLoops(t *testing.T) {
@@ -635,6 +636,17 @@ def back(n):
         s += hcall(sq, i)
     assert s == sum(i * i for i in range(n)), s
 
+def viahost(x):
+    return hsum(x, 1)
+
+def nested(n):
+    for i in range(5000):
+        viahost(i)
+    s = 0
+    for i in range(n):
+        s += hcall(viahost, i)
+    return s
+
 def collect(n):
     kept = []
     for i in range(n):
@@ -659,9 +671,10 @@ def threads(n):
     sys.setswitchinterval(0.005)
     assert out == [n * (n - 1) // 2] * 4, out
 
-for f in (errors, counted, deaths, back, collect, threads):
+for f in (errors, counted, deaths, back, nested, collect, threads):
     f(700)
     f(700)
+assert nested(700) == sum(i + 1 for i in range(700))
 DONE = True
 `
 	if err := rt.Exec("hot", src); err != nil {
