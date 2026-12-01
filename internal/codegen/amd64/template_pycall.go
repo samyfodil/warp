@@ -152,10 +152,12 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.patchRel32At(notCls, t.a.label())
 		t.a.patchRel32At(noInit, t.a.label())
 	}
+	hostCont := -1
 	if !method {
-		// A host function's call exits with the host call mark and the callee's slot and argument
-		// count in HdrScratch0, for the trampoline's hook (load.HostHook) to make it, the arguments
-		// let go of and the result in the out slot, and go on at the continuation.
+		// A host function's call exits with the host call mark, the callee's slot and argument
+		// count in HdrScratch0, and the continuation's address and the constant pool's offset in
+		// HdrScratch1 and HdrScratch2, for the trampoline's hook (load.HostHook) to make it, the
+		// arguments let go of and the result in the out slot, and go on at the continuation.
 		t.a.emit(0x48, 0x81, 0xBF) // cmp qword [rdi+b kind], KMeth
 		t.a.u32(slot(b))
 		t.a.u32(uint32(model.KMeth))
@@ -164,6 +166,13 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.u32(uint32(b) | uint32(c)<<16)
 		t.pcMem(false, []byte{0xC6}, 0, pcRSI, mem.HdrHostCall) // mov byte [rsi+HdrHostCall], 1
 		t.a.emit(1)
+		t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+continuation]
+		hostCont = t.a.label()
+		t.a.u32(0)
+		t.pcMem(true, []byte{0x89}, pcR11, pcRSI, mem.HdrScratch1)
+		t.a.emit(0x49, 0x89, 0xD3) // mov r11, rdx
+		t.a.emit(0x49, 0x29, 0xF3) // sub r11, rsi: the constant pool's offset
+		t.pcMem(true, []byte{0x89}, pcR11, pcRSI, mem.HdrScratch2)
 		t.handoff()
 		t.t.HostCalls = append(t.t.HostCalls, t.t.Exits[len(t.t.Exits)-1])
 		t.a.patchRel32At(notMeth, t.a.label())
@@ -175,6 +184,9 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	// The continuation: the callee's result, one reference, is in the out slot.
 	t.t.Resume = t.a.label()
 	t.a.patchRel32At(cont, t.t.Resume)
+	if hostCont >= 0 {
+		t.a.patchRel32At(hostCont, t.t.Resume)
+	}
 	t.pyCallDone(a, b, c, temp, true)
 
 	t.a.patchRel32At(builtin, t.a.label())

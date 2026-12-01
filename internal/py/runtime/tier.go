@@ -490,6 +490,7 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	base := unsafe.Pointer(unsafe.SliceData(m.Bytes()))
 	cur, dw := *(*uint64)(unsafe.Add(base, mem.HdrCurrent)), *(*uint64)(unsafe.Add(base, mem.HdrPyDepth))
 	ops := *(*uint64)(unsafe.Add(base, mem.HdrScratch0))
+	resume, consts := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), *(*uint64)(unsafe.Add(base, mem.HdrScratch2))
 	if uint32(dw) != 0 || r.tracers != 0 || m.Attention() != 0 && (m.InterruptRequested() || r.switchOrGCDue()) {
 		return
 	}
@@ -525,15 +526,11 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 		r.hostDone, r.hostErr = true, err
 		return
 	}
-	fi := int(cur >> 32)
-	u := r.unitOf(fi)
-	arena := m.Bytes()
 	m.SetInlineFree(r.inlineDeaths())
-	h.Resume = u.nats[fi-u.base].addr + uint64(uint32(code))
-	base = unsafe.Pointer(unsafe.SliceData(arena))
+	h.Resume = resume
 	h.Arena = (*byte)(base)
 	h.Window = (*byte)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize))
-	h.Consts = (*byte)(unsafe.Add(base, uintptr(u.consts)+mem.CellHeaderSize))
+	h.Consts = (*byte)(unsafe.Add(base, uintptr(consts)))
 	h.Back = 1
 }
 

@@ -107,8 +107,9 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	fn, builtin, typed := t.pyBuiltinCall(method, b, c, &x.slow)
 	t.a.patchBCond(fn, len(t.a.buf))
 	if !method {
-		// A host function's call (x9 the callee's kind) exits with the host call mark and the
-		// callee's slot and argument count in HdrScratch0, for the trampoline's hook
+		// A host function's call (x9 the callee's kind) exits with the host call mark, the
+		// callee's slot and argument count in HdrScratch0, and the continuation's address and the
+		// constant pool's offset in HdrScratch1 and HdrScratch2, for the trampoline's hook
 		// (load.HostHook) to make it, the arguments let go of and the result in the out slot, and
 		// go on at the continuation.
 		t.a.cmpXImm(9, uint32(model.KMeth))
@@ -117,6 +118,11 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
 		t.a.movz(17, 1, 0)
 		t.a.emit32(0x39000000 | uint32(mem.HdrHostCall)<<10 | regArena<<5 | 17) // strb w17, [x1, HdrHostCall]
+		x.continueAt = append(x.continueAt, len(t.a.buf))
+		t.a.emit32(0x10000000 | 17)                                               // adr x17, the continuation
+		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch1)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch1]
+		t.a.emit32(0xCB000000 | regArena<<16 | regConsts<<5 | 17)                 // sub x17, x2, x1: the constant pool's offset
+		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch2)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch2]
 		t.handoff()
 		t.t.HostCalls = append(t.t.HostCalls, t.t.Exits[len(t.t.Exits)-1])
 		t.a.patchBCond(notMeth, len(t.a.buf))
