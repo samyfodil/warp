@@ -48,6 +48,9 @@ func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *ui
 // operand region staged); h runs at the code's host call exits.
 func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 { return amd64.CallIn(c, membase, h) }
 
+// Goroutine names the running goroutine while it lives.
+func Goroutine() uintptr { return amd64.Goroutine() }
+
 // NoteGoroutine records the running goroutine for mem.RequestInterrupt, as RunAt does: for code
 // entered other than through RunAt (jitcore.DrainJobs).
 func NoteGoroutine(arena []byte) { amd64.NoteGoroutine(arena) }

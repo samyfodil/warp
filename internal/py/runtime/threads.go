@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -78,7 +79,8 @@ type gil struct {
 	taken    uint64
 	changed  chan struct{}
 	drop     atomic.Bool
-	interval atomic.Int64 // microseconds, as CPython keeps it
+	interval atomic.Int64   // microseconds, as CPython keeps it
+	owner    atomic.Uintptr // the goroutine holding it (load.Goroutine), 0 while none does
 }
 
 const defaultSwitchInterval = 5000 // microseconds
@@ -116,12 +118,17 @@ func (r *Runtime) initThreads() {
 	r.threads = map[int64]*pyThread{1: main}
 	r.nextIdent = 2
 	r.gil.held = true
+	r.gil.owner.Store(load.Goroutine())
 	r.gil.changed = make(chan struct{})
 	r.gil.interval.Store(defaultSwitchInterval)
 	r.finalize = make(chan struct{})
 	r.exited = make(chan struct{}, 1)
 	r.parked = map[mem.Ref][]chan struct{}{}
 }
+
+// HoldsGIL reports whether the running goroutine holds the GIL: a call into the runtime from it is
+// a Go function the program called calling back.
+func (r *Runtime) HoldsGIL() bool { return r.gil.owner.Load() == load.Goroutine() }
 
 // releaseGIL lets another thread run; the caller's state stays in the runtime until another thread
 // takes the GIL, which saves it in the caller's pyThread.
@@ -132,6 +139,7 @@ func (r *Runtime) releaseGIL() uint64 {
 	g := &r.gil
 	g.mu.Lock()
 	g.held = false
+	g.owner.Store(0)
 	n := g.taken
 	g.broadcast()
 	g.mu.Unlock()
@@ -183,6 +191,7 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 		g.listen--
 	}
 	g.held = true
+	g.owner.Store(load.Goroutine())
 	g.taken++
 	// A signal still waiting for the main thread keeps the next safe point looking, one posted
 	// while the request was withdrawn too. With neither a request nor its bit up, nothing changes.

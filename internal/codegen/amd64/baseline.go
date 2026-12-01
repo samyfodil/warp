@@ -227,6 +227,9 @@ func runAt(c *CompiledFn, off int, window, arena []byte, constsOff int, note boo
 	return bits
 }
 
+// Goroutine is the running goroutine's g, which names it while it lives.
+func Goroutine() uintptr { return uintptr(getg()) }
+
 // NoteGoroutine records the running goroutine in arena's header for mem.RequestInterrupt, as every
 // entry into code does first.
 func NoteGoroutine(arena []byte) {

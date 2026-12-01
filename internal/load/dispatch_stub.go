@@ -2,7 +2,10 @@
 
 package load
 
-import "errors"
+import (
+	"errors"
+	"runtime"
+)
 
 // CompiledFn is a baseline function's machine code: none on this host.
 type CompiledFn struct{}
@@ -66,6 +69,21 @@ func EnterHooked(c *CompiledFn, off int, window *uint64, arena *byte, consts *ui
 // CallIn is never reached on this host either.
 func CallIn(c *CompiledFn, membase *byte, h *HostHook) uint64 {
 	panic("load: CallIn on a host with no baseline backend")
+}
+
+// Goroutine names the running goroutine while it lives: its id, read off the head of its stack
+// trace, as this host has no backend to read its g.
+func Goroutine() uintptr {
+	var buf [32]byte
+	n := runtime.Stack(buf[:], false)
+	var id uintptr
+	for _, c := range buf[len("goroutine "):n] {
+		if c < '0' || c > '9' {
+			break
+		}
+		id = id*10 + uintptr(c-'0')
+	}
+	return id
 }
 
 func NoteGoroutine(arena []byte)       {}
