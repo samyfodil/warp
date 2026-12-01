@@ -19,18 +19,23 @@ var youngTags = []uint8{value.TagObject, value.TagElements, value.TagValueBox, v
 // whether or not it is (gc.get_objects); every sweep empties the list, so it stays bounded by what
 // the heap holds between sweeps.
 //
-// The memory's attention word answers it with one load: AttnGC is the heap's pressure, AttnYoung
-// says generation 0 reached its birth mark (armYoung). A raised young bit may be early, as deaths
-// by count move the threshold, so it is checked and re-armed before it counts.
+// The memory's attention word answers it with one load: AttnGC is the heap's pressure, always up
+// with the stress option (mem.HeapPressure), AttnYoung says generation 0 reached its birth mark
+// (armYoung). A raised young bit may be early, as deaths by count move the threshold, so it is
+// checked and re-armed before it counts.
 func (r *Runtime) gcDue() bool {
+	if uint32(r.m.Attention()>>32)&(mem.AttnGC|mem.AttnYoung) == 0 {
+		return false
+	}
+	return r.gcRaised()
+}
+
+// gcRaised is gcDue once a bit of the attention word is up.
+func (r *Runtime) gcRaised() bool {
 	if r.opts.GCStress {
 		return true
 	}
-	w := uint32(r.m.Attention() >> 32)
-	if w&(mem.AttnGC|mem.AttnYoung) == 0 {
-		return false
-	}
-	if w&mem.AttnGC != 0 || r.youngDue() {
+	if uint32(r.m.Attention()>>32)&mem.AttnGC != 0 || r.youngDue() {
 		return true
 	}
 	r.armYoung()

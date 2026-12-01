@@ -286,7 +286,11 @@ func frameSetLineno(r *Runtime, args []Value) (Value, error) {
 		_, _, b, _ := bytecode.DecodeAt(code, h*bytecode.InstrSize)
 		hs = append(hs, handler{bytecode.TargetAt(code, h*bytecode.InstrSize) / bytecode.InstrSize, b})
 	}
-	af.jumping, af.jumpPC, af.jumpHS = true, best, hs
+	af.jumping, af.jumpPC = true, best
+	if r.jumpHS == nil {
+		r.jumpHS = map[int][]handler{}
+	}
+	r.jumpHS[i] = hs
 	r.setTbAttr(frame, "f_lineno", Int(int64(line)))
 	return None, nil
 }
@@ -296,8 +300,8 @@ func frameSetLineno(r *Runtime, args []Value) (Value, error) {
 func (r *Runtime) jumped(i int, hs *[]handler) int {
 	af := &r.frames[i]
 	af.jumping = false
-	*hs = af.jumpHS
-	af.jumpHS = nil
+	*hs = r.jumpHS[i]
+	delete(r.jumpHS, i)
 	pc := af.jumpPC
 	af.pc, af.lastPC, af.runPC, af.lastLine = pc, pc, pc, r.lineAt(af.fi, pc)
 	return pc

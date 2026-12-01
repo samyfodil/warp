@@ -519,8 +519,12 @@ func (r *Runtime) releaseRecord(f *activeFrame) {
 	if f.builtins != 0 {
 		r.decRef(Value{model.KDict, uint64(f.builtins)})
 	}
-	r.decRef(f.fobj)
-	r.decRef(f.locals)
+	if f.fobj[0] != 0 {
+		r.decRef(f.fobj)
+	}
+	if f.locals[0] != 0 {
+		r.decRef(f.locals)
+	}
 	if f.flocals != 0 {
 		r.decRef(Value{model.KDict, uint64(f.flocals)})
 	}

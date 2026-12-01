@@ -383,13 +383,23 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 
 // callFunc calls a Python function, binding by copying when the call fits its parameters exactly.
 func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
+	if len(kwn) == 0 {
+		if v, ok, err := r.callNative(fn, pos); ok {
+			return v, err
+		}
+	}
 	fi, frame, err := r.pushFuncFrame(fn)
 	if err != nil {
 		return Value{}, err
 	}
 	if len(kwn) == 0 && r.simple(fi, len(pos)) {
+		// The registers are unbound: each takes its argument and a reference to it.
+		regs := r.regs(frame, len(pos))
 		for i, a := range pos {
-			r.set(frame, i, a)
+			regs[i] = a
+			if mayCount(a[0]) {
+				r.incRef(a)
+			}
 		}
 	} else if err := r.bindArgs(fn, fi, frame, pos, kwn, kwv); err != nil {
 		r.popFrame(frame)
@@ -398,6 +408,60 @@ func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Va
 	v, err := r.runBound(fn, fi, frame)
 	r.popFrame(frame)
 	return v, err
+}
+
+// callNative is callFunc of fn with positional arguments that bind by copying, when its function runs
+// in baseline code from its entry (invoke) and nothing is due that the interpreter's prologue or a
+// call point services: callFunc, runBound and invoke in one, each lookup made once. ok is false,
+// with nothing done, for any other call.
+func (r *Runtime) callNative(fn Value, pos []Value) (Value, bool, error) {
+	cell := r.funcCell(fn)
+	fi := int(r.heap.ReadU32(cell, value.FuncTargetOff))
+	u := r.unitOf(fi)
+	k := fi - u.base
+	if k >= len(u.calls) || u.natDone == nil || !u.natDone[k] {
+		return Value{}, false, nil
+	}
+	c, n := &u.calls[k], u.nats[k]
+	g, b := mem.Ref(r.heap.ReadU32(cell, value.FuncEnvOff)), mem.Ref(r.heap.ReadU32(cell, value.FuncBuiltinsOff))
+	// nativeIn's choice for a frame with no locals mapping, but for one whose globals extras
+	// (globalsExtra) are still to make.
+	nb, ng := b, g
+	if nb == 0 {
+		nb = r.builtinsDict
+	}
+	if g == 0 && u.base != 0 {
+		ng = r.extraGlobals
+	}
+	if n == nil || !n.entry || !c.direct || !c.simple || c.params != len(pos) || g == 0 && u.base != 0 && ng == 0 ||
+		n.g != 0 && (n.g != ng || n.b != nb || n.env != g) || n.prog && ng != 0 ||
+		r.tracers != 0 || r.m.InterruptRequested() || r.gil.drop.Load() || len(r.zero) > r.zeroKept || r.zeroDue ||
+		r.zeroKept != 0 || r.gcDue() || len(r.frames) >= r.recursionLimit() {
+		return Value{}, false, nil
+	}
+	frame, err := r.m.PushFrameNoZero(uint32(c.slots))
+	if err != nil {
+		return Value{}, false, nil
+	}
+	top := len(r.frames)
+	if top == cap(r.frames) {
+		r.frames = append(r.frames, activeFrame{})
+	}
+	r.frames = r.frames[:top+1]
+	f := &r.frames[top]
+	*f = activeFrame{frame: frame, fi: fi, globals: g, builtins: b}
+	r.holdRecord(f)
+	regs := r.regs(frame, c.slots)
+	for i, a := range pos {
+		regs[i] = a
+		if mayCount(a[0]) {
+			r.incRef(a)
+		}
+	}
+	clear(regs[len(pos):])
+	v, err := r.runEntered(n, u, fi, frame)
+	r.popFrame(frame)
+	return v, true, err
 }
 
 // pushFuncFrame pushes the frame of a call of fn, a Python function, with its globals and builtins.

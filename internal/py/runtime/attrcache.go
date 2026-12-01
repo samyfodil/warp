@@ -1006,15 +1006,17 @@ func (r *Runtime) globalCached(s *icSites, e int, u *codeUnit, g mem.Ref, name i
 	return v, err
 }
 
-// globalFast is globalCached's hit of name, entry e of s, in globals g of unit u (the program's own,
-// a slot table, for 0) or the builtins, reading the cache entry and the table straight from the
-// arena: the hit is a handful of loads. builtins is the running frame's.
+// globalFast is globalCached's hit of name, entry e of s, in globals g of unit u (for 0 the program's
+// own, a slot table, or for code compiled at run time the dict of the names the program never names)
+// or the builtins, reading the cache entry and the table straight from the arena: the hit is a
+// handful of loads. builtins is the running frame's.
 func (r *Runtime) globalFast(s *icSites, e int, u *codeUnit, g, builtins mem.Ref, name int) (Value, bool) {
 	if g == 0 {
 		if u.base != 0 {
-			return Value{}, false
-		}
-		if v := r.globalAt(name); v[0] != model.KUnbound {
+			if g = r.extraGlobals; g == 0 {
+				return Value{}, false
+			}
+		} else if v := r.globalAt(name); v[0] != model.KUnbound {
 			return v, true
 		}
 	}
@@ -1208,6 +1210,11 @@ func (r *Runtime) methodFast(s *icSites, e int, obj Value) (Value, Value, bool) 
 }
 
 func (r *Runtime) globalHit(s *icSites, e int, u *codeUnit, g mem.Ref, name int) (Value, bool) {
+	if g == 0 && u.base != 0 {
+		if g = r.extraGlobals; g == 0 {
+			return Value{}, false
+		}
+	}
 	switch r.icWord(s, e, value.PyICKindOff) & value.PyICKindMask {
 	case value.PyICGlobal:
 		if g == 0 || uint32(g) != r.icWord(s, e, value.PyICOwnerOff) || r.heap.ObjInternal(uint32(g)) != r.icWord(s, e, value.PyICAuxOff) {
@@ -1219,7 +1226,7 @@ func (r *Runtime) globalHit(s *icSites, e int, u *codeUnit, g mem.Ref, name int)
 			break
 		}
 		if g == 0 {
-			if u.base != 0 || r.globalAt(name)[0] != model.KUnbound {
+			if r.globalAt(name)[0] != model.KUnbound {
 				break
 			}
 		} else if r.icWord(s, e, value.PyICVersionOff) != r.dictEpoch || r.heap.ReadU32(uint32(g), value.ObjFlagsOff)&value.ObjAppendProto == 0 {
@@ -1263,12 +1270,26 @@ func (r *Runtime) setGlobalIn(s *icSites, e int, g mem.Ref, name string, v Value
 }
 
 // fillGlobal records in entry e where global Strings[name] was found: the globals dict's entry, or
-// the builtins' entry for a name the globals (a dict, or the program's slot table) lack.
+// the builtins' entry for a name the globals (a dict, or the program's slot table) lack. Code compiled
+// at run time in __main__ caches only the names the program's own code never names, whose globals
+// are a dict (globalsExtra).
 func (r *Runtime) fillGlobal(s *icSites, e int, u *codeUnit, g mem.Ref, name int) {
-	if g == 0 && (u.base != 0 || r.globalAt(name)[0] != model.KUnbound) {
-		return
-	}
 	str := u.art.Strings[name]
+	if g == 0 {
+		if u.base == 0 {
+			if r.globalAt(name)[0] != model.KUnbound {
+				return
+			}
+		} else if _, ok := r.nameIndex(str); ok {
+			return
+		} else {
+			x, err := r.globalsExtra()
+			if err != nil {
+				return
+			}
+			g = x
+		}
+	}
 	if !cacheableName(str) {
 		return
 	}

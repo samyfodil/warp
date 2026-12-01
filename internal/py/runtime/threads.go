@@ -67,13 +67,14 @@ type pyThread struct {
 	yielding       bool
 }
 
-// gil is the global interpreter lock. changed is closed and replaced at each take and release;
-// drop asks the holder to let a waiter run at its next safe point, and native code is asked through
+// gil is the global interpreter lock. changed is closed and replaced at each take and release that
+// a goroutine waits on (listen counts them); drop asks the holder to let a waiter run at its next safe point, and native code is asked through
 // its loop poll (PreemptRunner), whose stop is SvcPySwitch.
 type gil struct {
 	mu       sync.Mutex
 	held     bool
 	waiters  int
+	listen   int
 	taken    uint64
 	changed  chan struct{}
 	drop     atomic.Bool
@@ -101,13 +102,15 @@ func (r *Runtime) setDrop(on bool) {
 }
 
 func (g *gil) broadcast() {
-	close(g.changed)
-	g.changed = make(chan struct{})
+	if g.listen > 0 {
+		close(g.changed)
+		g.changed = make(chan struct{})
+	}
 }
 
 func (r *Runtime) initThreads() {
-	main := &pyThread{ident: 1, since: time.Now()}
-	r.cur = main
+	main := &pyThread{ident: 1}
+	r.cur, r.mainThread = main, main
 	r.publishIdent()
 	r.publishContext()
 	r.threads = map[int64]*pyThread{1: main}
@@ -120,11 +123,12 @@ func (r *Runtime) initThreads() {
 	r.parked = map[mem.Ref][]chan struct{}{}
 }
 
-// releaseGIL lets another thread run; the caller's state stays where takeGIL finds it.
+// releaseGIL lets another thread run; the caller's state stays in the runtime until another thread
+// takes the GIL, which saves it in the caller's pyThread.
 func (r *Runtime) releaseGIL() uint64 {
-	r.cur.frames, r.cur.roots = r.frames, r.roots
-	r.cur.pend, r.cur.pendVals = r.pend, r.pendVals
-	r.cur.cpu += time.Since(r.cur.since)
+	if r.cpuClock {
+		r.cur.cpu += time.Since(r.cur.since)
+	}
 	g := &r.gil
 	g.mu.Lock()
 	g.held = false
@@ -155,6 +159,7 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 	for g.held {
 		ch, n := g.changed, g.taken
 		g.waiters++
+		g.listen++
 		g.mu.Unlock()
 		d := time.Duration(max(1, g.interval.Load())) * time.Microsecond
 		if timer == nil {
@@ -175,18 +180,23 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 		}
 		g.mu.Lock()
 		g.waiters--
+		g.listen--
 	}
 	g.held = true
 	g.taken++
 	// A signal still waiting for the main thread keeps the next safe point looking, one posted
-	// while the request was withdrawn too.
-	r.setDrop(r.sigTripped.Load())
-	if r.sigTripped.Load() {
-		r.setDrop(true)
+	// while the request was withdrawn too. With neither a request nor its bit up, nothing changes.
+	if sig := r.sigTripped.Load(); sig || r.gil.drop.Load() || uint32(r.m.Attention()>>32)&mem.AttnSwitch != 0 {
+		r.setDrop(sig)
+		if r.sigTripped.Load() {
+			r.setDrop(true)
+		}
 	}
 	g.broadcast()
 	g.mu.Unlock()
 	if r.cur != t {
+		r.cur.frames, r.cur.roots = r.frames, r.roots
+		r.cur.pend, r.cur.pendVals = r.pend, r.pendVals
 		r.cur.stack = r.m.SwitchStack(t.stack)
 		r.frames, r.roots = t.frames, t.roots
 		r.pend, r.pendVals = t.pend, t.pendVals
@@ -194,7 +204,9 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 		r.publishIdent()
 		r.publishContext()
 	}
-	t.since = time.Now()
+	if r.cpuClock {
+		t.since = time.Now()
+	}
 	if r.finalizing && t.ident != 1 {
 		return errThreadExit
 	}
@@ -218,9 +230,11 @@ func (r *Runtime) switchPoint() error {
 	g.mu.Lock()
 	for g.taken == n && g.waiters > 0 {
 		ch := g.changed
+		g.listen++
 		g.mu.Unlock()
 		<-ch
 		g.mu.Lock()
+		g.listen--
 	}
 	g.mu.Unlock()
 	return r.takeGIL(t)

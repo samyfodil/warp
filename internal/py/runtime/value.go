@@ -13,8 +13,19 @@ import (
 // Value is one window slot: {kind, payload}, the same two words every tier reads.
 type Value = [2]uint64
 
+// Int is the int v, which must be small (model.IsSmall); Runtime.NewInt takes any int64.
 func Int(v int64) Value     { return Value{model.KInt, uint64(v)} }
 func Float(f float64) Value { return Value{model.KFloat, math.Float64bits(f)} }
+
+// Immediate reports whether v is all in its two words, None, a bool, a small int or a float: no
+// object of the arena that a root must keep.
+func Immediate(v Value) bool {
+	switch v[0] {
+	case model.KNone, model.KBool, model.KInt, model.KFloat:
+		return true
+	}
+	return false
+}
 func Bool(b bool) Value {
 	if b {
 		return Value{model.KBool, 1}

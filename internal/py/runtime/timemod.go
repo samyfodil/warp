@@ -516,8 +516,12 @@ func (r *Runtime) strftimeIn(format string, b tm, z zoneInfo, size int) (string,
 	return out.String(), true
 }
 
-// threadTime is how long thread t has held the GIL.
+// threadTime is how long thread t has held the GIL since the first read of a thread's time.
 func (r *Runtime) threadTime(t *pyThread) time.Duration {
+	if !r.cpuClock {
+		r.cpuClock = true
+		r.cur.since = time.Now()
+	}
 	d := t.cpu
 	if t == r.cur {
 		d += time.Since(t.since)

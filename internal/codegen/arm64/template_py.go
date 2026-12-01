@@ -232,6 +232,32 @@ func (t *tmpl) pyAlive(k, p byte, n int, s *pySlow) {
 	t.pyLand(&none)
 }
 
+// pyAliveAmong is pyAlive for a value that is let go of along with the values of slots others: n is
+// one more than the releases of its object, its own and those of the others that hold it (payload
+// compares), so it stays alive through all of them. It uses X13 and X14 too.
+func (t *tmpl) pyAliveAmong(k, p byte, others []uint16, s *pySlow) {
+	if len(others) == 0 {
+		t.pyAlive(k, p, 2, s)
+		return
+	}
+	var none pySlow
+	t.pyCounted(k, p, &none)
+	t.pyCountWord(p)
+	t.a.emit32(0xF278019F) // tst x12, #pyRCImmortal
+	none.conds = append(none.conds, t.a.bCond(condNE))
+	t.a.movImm64(13, 2*pyRCOne)
+	for _, r := range others {
+		t.ldrAbs(14, regWindow, t.slot(r)+payloadOff)
+		t.a.emit32(0xEB00001F | 14<<16 | uint32(p)<<5) // cmp p, x14
+		ne := t.a.bCond(condNE)
+		t.a.emit32(0x91400000 | pyRCOne>>12<<10 | 13<<5 | 13) // add x13, x13, #pyRCOne
+		t.a.patchBCond(ne, len(t.a.buf))
+	}
+	t.a.emit32(0xEB0D019F) // cmp x12, x13
+	s.conds = append(s.conds, t.a.bCond(condLO))
+	t.pyLand(&none)
+}
+
 // pyUncounted joins slow unless the kind in X10 is one of model.UncountedKinds; it uses X12.
 func (t *tmpl) pyUncounted(s *pySlow) { t.pyUncountedReg(10, 12, s) }
 

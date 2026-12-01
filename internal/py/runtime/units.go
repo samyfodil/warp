@@ -400,6 +400,9 @@ func (r *Runtime) liveUnits() map[*codeUnit]bool {
 		note(f.fi)
 	}
 	for _, t := range r.threads {
+		if t == r.cur {
+			continue
+		}
 		for _, f := range t.frames {
 			note(f.fi)
 		}

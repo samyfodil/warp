@@ -3,7 +3,9 @@ package runtime
 import (
 	"math"
 	"math/big"
+	"slices"
 	"strings"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
@@ -16,7 +18,9 @@ import (
 // the values the call held for itself and releases the GIL, so the program's threads run between
 // calls. Values the facade keeps are pinned.
 
-// HostFunc is a Go function given to the program: the positional arguments and the keywords.
+// HostFunc is a Go function given to the program: the positional arguments and the keywords. The
+// slices may be the caller's registers: they are read before the function calls back into the
+// runtime, which can move them, and never written.
 type HostFunc func(args []Value, kwn []string, kwv []Value) (Value, error)
 
 type hostFunc struct {
@@ -31,22 +35,32 @@ var hostCallID int
 func init() {
 	hostCallID = len(builtins)
 	builtins = append(builtins, builtin{name: "hostcall", fn: func(r *Runtime, args []Value) (Value, error) {
-		return r.callHostFunc(args, nil, nil)
+		if len(args) == 0 {
+			return Value{}, raise("TypeError", "hostcall: no host function")
+		}
+		return r.callHostFunc(args[0], args[1:], nil, nil)
 	}, kw: func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
-		return r.callHostFunc(args, kwn, kwv)
+		if len(args) == 0 {
+			return Value{}, raise("TypeError", "hostcall: no host function")
+		}
+		return r.callHostFunc(args[0], args[1:], kwn, kwv)
 	}})
 }
 
-func (r *Runtime) callHostFunc(args []Value, kwn []string, kwv []Value) (Value, error) {
-	if len(args) == 0 || args[0][0] != model.KTuple {
+// hostCallee is what a host function is a bound method of.
+func hostCallee() Value { return Value{model.KBuiltin, uint64(hostCallID)} }
+
+// callHostFunc calls the host function whose bound tuple is self.
+func (r *Runtime) callHostFunc(self Value, args []Value, kwn []string, kwv []Value) (Value, error) {
+	if self[0] != model.KTuple {
 		return Value{}, raise("TypeError", "hostcall: no host function")
 	}
-	h, ok := r.hostFuncs[int(r.tupleAt(mem.Ref(args[0][1]), 0)[1])]
-	if !ok {
+	slot := int(r.tupleAt(mem.Ref(self[1]), 0)[1])
+	if slot >= len(r.hostFuncs) || r.hostFuncs[slot].fn == nil {
 		return Value{}, raise("SystemError", "hostcall: the host function is gone")
 	}
 	mark := len(r.roots)
-	v, err := h.fn(args[1:], kwn, kwv)
+	v, err := r.hostFuncs[slot].fn(args, kwn, kwv)
 	r.dropRoots(mark)
 	if err != nil {
 		return Value{}, err
@@ -54,12 +68,29 @@ func (r *Runtime) callHostFunc(args []Value, kwn []string, kwv []Value) (Value, 
 	return r.held(v), nil
 }
 
+// hostFn is the Go function of host function callee, a bound method of the hostcall builtin, read in
+// place from the arena at base; nil for any other callee.
+func (r *Runtime) hostFn(base unsafe.Pointer, callee Value) HostFunc {
+	if callee[0] != model.KMeth {
+		return nil
+	}
+	rec := unsafe.Add(base, uintptr(uint32(callee[1]))+mem.CellHeaderSize+value.ElemSlotsOff)
+	self := *(*Value)(unsafe.Add(rec, 2*mem.SlotSize))
+	if *(*Value)(unsafe.Add(rec, mem.SlotSize)) != hostCallee() || self[0] != model.KTuple {
+		return nil
+	}
+	if slot := *(*uint64)(unsafe.Add(base, uintptr(uint32(self[1]))+mem.CellHeaderSize+value.ElemSlotsOff+8)); slot < uint64(len(r.hostFuncs)) {
+		return r.hostFuncs[slot].fn
+	}
+	return nil
+}
+
 // hostFuncOf is the bound host function m is, ok false for any other value.
 func (r *Runtime) hostFuncOf(m Value) (name, module Value, ok bool) {
 	if m[0] != model.KMeth {
 		return Value{}, Value{}, false
 	}
-	if f := r.methFunc(m); f != (Value{model.KBuiltin, uint64(hostCallID)}) {
+	if r.methFunc(m) != hostCallee() {
 		return Value{}, Value{}, false
 	}
 	self := mem.Ref(r.methSelf(m)[1])
@@ -69,8 +100,9 @@ func (r *Runtime) hostFuncOf(m Value) (name, module Value, ok bool) {
 // hostFuncPass runs before the sweep: a host function the program no longer reaches is forgotten.
 func (r *Runtime) hostFuncPass() {
 	for slot, h := range r.hostFuncs {
-		if ref := mem.Ref(h.self[1]); !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
-			delete(r.hostFuncs, slot)
+		if ref := mem.Ref(h.self[1]); h.fn != nil && !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
+			r.hostFuncs[slot] = hostFunc{}
+			r.hostFuncFree = append(r.hostFuncFree, slot)
 		}
 	}
 }
@@ -81,17 +113,20 @@ func (r *Runtime) NewHostFunc(name string, module Value, fn HostFunc) (Value, er
 	if err != nil {
 		return Value{}, err
 	}
-	r.hostFuncNext++
-	slot := r.hostFuncNext
+	slot := len(r.hostFuncs)
+	if k := len(r.hostFuncFree); k > 0 {
+		slot = r.hostFuncFree[k-1]
+		r.hostFuncFree = r.hostFuncFree[:k-1]
+	} else {
+		r.hostFuncs = append(r.hostFuncs, hostFunc{})
+	}
 	self, err := r.newTuple([]Value{rawInt(int64(slot)), n, module})
 	if err != nil {
+		r.hostFuncFree = append(r.hostFuncFree, slot)
 		return Value{}, err
 	}
-	if r.hostFuncs == nil {
-		r.hostFuncs = map[int]hostFunc{}
-	}
 	r.hostFuncs[slot] = hostFunc{fn: fn, self: self}
-	return r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(hostCallID)}, self)
+	return r.newMethod(model.KMeth, hostCallee(), self)
 }
 
 // StartEmbedded starts a runtime made for an embedding: CPython's start-up, then the program, an
@@ -114,7 +149,7 @@ func (r *Runtime) Close(err error) error { return r.finish(err) }
 
 // Enter starts a facade call: the GIL taken as the main thread. It returns the mark Leave gives back.
 func (r *Runtime) Enter() (int, error) {
-	if err := r.takeGIL(r.threads[1]); err != nil {
+	if err := r.takeGIL(r.mainThread); err != nil {
 		return 0, err
 	}
 	return len(r.roots), nil
@@ -224,6 +259,30 @@ func (r *Runtime) Call(callee Value, args []Value, kwn []string, kwv []Value) (V
 	return r.callKw(callee, args, kwn, kwv)
 }
 
+// CallStage is a window of n values on the running thread's argument stack, for the caller to fill
+// with the arguments of the call CallStaged makes next (or DropStage gives up); nil when no thread runs.
+func (r *Runtime) CallStage(n int) []Value {
+	t := r.cur
+	if t == nil {
+		return nil
+	}
+	base := len(t.args)
+	t.args = slices.Grow(t.args, n)[:base+n]
+	return t.args[base : base+n : base+n]
+}
+
+// CallStaged calls callee with the n values CallStage staged last, taking them off the stack.
+func (r *Runtime) CallStaged(callee Value, n int) (Value, error) {
+	t := r.cur
+	base := len(t.args) - n
+	v, err := r.call(callee, t.args[base:len(t.args):len(t.args)])
+	t.args = t.args[:base]
+	return v, err
+}
+
+// DropStage takes the n values CallStage staged last off the stack, uncalled.
+func (r *Runtime) DropStage(n int) { r.cur.args = r.cur.args[:len(r.cur.args)-n] }
+
 // Repr is repr(v).
 func (r *Runtime) Repr(v Value) (string, error) {
 	var sb strings.Builder
@@ -235,9 +294,17 @@ func (r *Runtime) Repr(v Value) (string, error) {
 
 // Constructors.
 
-func (r *Runtime) NewStr(s string) (Value, error)            { return r.newStr(s) }
-func (r *Runtime) NewBytes(b []byte) (Value, error)          { return r.newBytes(string(b)) }
-func (r *Runtime) NewBigInt(b *big.Int) (Value, error)       { return r.newBig(b) }
+func (r *Runtime) NewStr(s string) (Value, error)      { return r.newStr(s) }
+func (r *Runtime) NewBytes(b []byte) (Value, error)    { return r.newBytes(string(b)) }
+func (r *Runtime) NewBigInt(b *big.Int) (Value, error) { return r.newBig(b) }
+
+// NewInt is the int x: small, or else an int object of the arena.
+func (r *Runtime) NewInt(x int64) (Value, error) {
+	if model.IsSmall(x) {
+		return Int(x), nil
+	}
+	return r.newBig(big.NewInt(x))
+}
 func (r *Runtime) NewList(vs []Value) (Value, error)         { return r.newList(vs) }
 func (r *Runtime) NewTuple(vs []Value) (Value, error)        { return r.newTuple(vs) }
 func (r *Runtime) NewDict() (Value, error)                   { return r.newDict() }

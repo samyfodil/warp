@@ -53,7 +53,9 @@ type nativeFn struct {
 	// code for call templates (publishNative) when no island is worth entering from the interpreter.
 	entry bool
 	// g and b are the globals and builtins dicts its global loads were linked for; 0 for none linked.
-	g, b mem.Ref
+	// env is the frames' globals it was linked for: g, or 0 for code compiled at run time in __main__,
+	// whose loads read the dict of the names the program never names (globalsExtra).
+	g, b, env mem.Ref
 	// prog is set when its global loads read the program's globals (Runtime.globals): code of the
 	// program's unit linked from a frame with no globals dict.
 	prog bool
@@ -91,8 +93,14 @@ func (r *Runtime) nativeIn(u *codeUnit, fi int, deaths [][]uint16, g, b mem.Ref,
 	if named {
 		g = 0
 	}
-	n := r.nativeOf(u, fi, deaths, g, b)
-	if n != nil && (n.g != 0 && (n.g != g || n.b != b) || n.prog && (g != 0 || named)) {
+	env := g
+	if g == 0 && u.base != 0 && !named {
+		if x, err := r.globalsExtra(); err == nil {
+			g = x
+		}
+	}
+	n := r.nativeOf(u, fi, deaths, env, g, b)
+	if n != nil && (n.g != 0 && (n.g != g || n.b != b || n.env != env) || n.prog && (g != 0 || named)) {
 		return nil
 	}
 	return n
@@ -101,8 +109,8 @@ func (r *Runtime) nativeIn(u *codeUnit, fi int, deaths [][]uint16, g, b mem.Ref,
 // nativeOf is function fi's baseline code, counting a run or a loop back edge of it: linked once
 // those reach nativeThreshold, nil before, when the runtime runs none (Options.NoNative), the function
 // has no temporaries' deaths to keep (deaths) or no instruction to enter its code at. Its global loads
-// read globals g and builtins b, none when either is 0.
-func (r *Runtime) nativeOf(u *codeUnit, fi int, deaths [][]uint16, g, b mem.Ref) *nativeFn {
+// read globals g and builtins b, none when either is 0, for frames whose globals are env.
+func (r *Runtime) nativeOf(u *codeUnit, fi int, deaths [][]uint16, env, g, b mem.Ref) *nativeFn {
 	if r.opts.NoNative || deaths == nil {
 		return nil
 	}
@@ -136,6 +144,9 @@ func (r *Runtime) nativeOf(u *codeUnit, fi int, deaths [][]uint16, g, b mem.Ref)
 			}
 			if n != nil {
 				n.g, n.b, n.prog = mem.Ref(glob.dict), mem.Ref(glob.builtins), glob.program != 0
+				if n.g != 0 {
+					n.env = env
+				}
 				u.nats[k] = n
 				r.Stats.Linked++
 				r.publishNative(u, fi, n)
@@ -293,9 +304,26 @@ func (r *Runtime) runNative(n *nativeFn, u *codeUnit, frame mem.Ref, pc int) (in
 		arena := r.m.Bytes()
 		r.Stats.Entries++
 		r.m.SetInlineFree(r.inlineDeaths())
-		code := load.Enter(n.code, off, (*uint64)(unsafe.Pointer(&r.m.Window(cur)[0])), &arena[0],
-			(*uint64)(unsafe.Pointer(&arena[int(u.consts)+mem.CellHeaderSize])))
+		code := load.EnterHooked(n.code, off, (*uint64)(unsafe.Pointer(&r.m.Window(cur)[0])), &arena[0],
+			(*uint64)(unsafe.Pointer(&arena[int(u.consts)+mem.CellHeaderSize])), &r.hook)
 		r.gcs.died += r.m.TakeInlineFreed()
+		if r.hostDone {
+			// HostExit made the call of the activation's instruction the exit names: its result is
+			// one reference in the out slot, as at a CALL-DONE, or it raised hostErr.
+			r.hostDone = false
+			at := int(load.HandoffPC(code))
+			err := r.hostErr
+			if err == nil {
+				r.Stats.CallsDone++
+				err = r.finishCall(r.frames[root].frame, r.frames[root].fi, at, r.m.ReadSlot(r.m.OutSlot(0)), true)
+			}
+			if err != nil {
+				r.hostErr = nil
+				r.frames[root].pc = at
+				return 0, nativeNext, err
+			}
+			return at + 1, nativeNext, nil
+		}
 		if w := r.m.ReadUint64(mem.HdrCurrent); mem.Ref(uint32(w)) != cur || int(w>>32) != fi {
 			cur, fi = mem.Ref(uint32(w)), int(w>>32)
 			u = r.unitOf(fi)
@@ -426,6 +454,69 @@ func (r *Runtime) runNative(n *nativeFn, u *codeUnit, frame mem.Ref, pc int) (in
 			return r.leaveChain(root, h, nil)
 		}
 	}
+}
+
+// HostExit is the trampoline's step of a host function's call the code exits for at the activation
+// (load.HostHook), the callee's slot and argument count in HdrScratch0, when nothing is due that the
+// interpreter's step sees to first (a tracer, a thread or signal asking for the GIL, an interrupt, a
+// collection): the call, its arguments let go of and its result, one reference, in the out slot, as a
+// call template's callee leaves them, and the code going on at the call's continuation, which the exit
+// code names. A call the code cannot go on past leaves runNative its CALL-DONE (hostDone); a call it
+// does not make, the exit.
+func (r *Runtime) HostExit(h *load.HostHook) {
+	h.Back = 0
+	code, m := h.Code, r.m
+	// The header and the frame's registers are read in place, from the arena's base before the call
+	// and again after (a call may move it).
+	base := unsafe.Pointer(unsafe.SliceData(m.Bytes()))
+	cur, dw := *(*uint64)(unsafe.Add(base, mem.HdrCurrent)), *(*uint64)(unsafe.Add(base, mem.HdrPyDepth))
+	ops := *(*uint64)(unsafe.Add(base, mem.HdrScratch0))
+	if uint32(dw) != 0 || r.tracers != 0 || r.gil.drop.Load() || m.InterruptRequested() || r.gcDue() {
+		return
+	}
+	b, c := uintptr(uint16(ops)), int(uint16(ops>>16))
+	at := uintptr(uint32(cur)) + mem.FrameHeaderSize + b*mem.SlotSize
+	fn := r.hostFn(base, *(*Value)(unsafe.Add(base, at)))
+	if fn == nil {
+		return
+	}
+	roots, pend := len(r.roots), len(r.pend)
+	r.frames[len(r.frames)-1].pc = int(load.HandoffPC(code))
+	v, err := fn(unsafe.Slice((*Value)(unsafe.Add(base, at+mem.SlotSize)), c), nil, nil)
+	base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
+	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = dw
+	if err == nil {
+		if mayCount(v[0]) {
+			r.incRef(v)
+		}
+		*(*Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = v
+		args := unsafe.Slice((*Value)(unsafe.Add(base, at+mem.SlotSize)), c)
+		for i, old := range args {
+			args[i] = Value{}
+			if mayCount(old[0]) {
+				r.decRef(old)
+			}
+		}
+	}
+	if len(r.roots) != roots {
+		r.dropRoots(roots)
+	}
+	if err != nil || len(r.pend) != pend || len(r.zero) > r.zeroKept || r.zeroDue || r.gil.drop.Load() || r.gcDue() {
+		r.hostDone, r.hostErr = true, err
+		return
+	}
+	fi := int(cur >> 32)
+	u := r.unitOf(fi)
+	arena := m.Bytes()
+	m.SetInlineFree(r.inlineDeaths())
+	load.NoteGoroutine(arena)
+	h.Resume = u.nats[fi-u.base].code.EntryAddr() + uint64(uint32(code))
+	base = unsafe.Pointer(unsafe.SliceData(arena))
+	h.Arena = (*byte)(base)
+	h.Window = (*byte)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize))
+	h.Consts = (*byte)(unsafe.Add(base, uintptr(u.consts)+mem.CellHeaderSize))
+	h.Back = 1
 }
 
 // noteOwed counts an owed exit at instruction h of frame by its op, the kind of the old value its

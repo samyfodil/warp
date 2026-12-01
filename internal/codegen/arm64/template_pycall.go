@@ -107,6 +107,19 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	fn, builtin, typed := t.pyBuiltinCall(method, b, c, &x.slow)
 	t.a.patchBCond(fn, len(t.a.buf))
 	if !method {
+		// A host function's call (x9 the callee's kind) exits with the host call mark and the
+		// callee's slot and argument count in HdrScratch0, for the trampoline's hook
+		// (load.HostHook) to make it, the arguments let go of and the result in the out slot, and
+		// go on at the continuation.
+		t.a.cmpXImm(9, uint32(model.KMeth))
+		notMeth := t.a.bCond(condNE)
+		t.a.movImm64(17, uint64(b)|uint64(c)<<16)
+		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
+		t.a.movz(17, 1, 0)
+		t.a.emit32(0x39000000 | uint32(mem.HdrHostCall)<<10 | regArena<<5 | 17) // strb w17, [x1, HdrHostCall]
+		t.handoff()
+		t.t.HostCalls = append(t.t.HostCalls, t.t.Exits[len(t.t.Exits)-1])
+		t.a.patchBCond(notMeth, len(t.a.buf))
 		// A class with a construct plan (mem.PyCtor*) for its version tag: its __init__ called on an
 		// instance made from the plan, the instance in slot b in the class's place; a plan with no
 		// __init__ takes object's kernel entry.
@@ -480,17 +493,20 @@ func (t *tmpl) pyCallReturned(a, b, c, nlocals uint16, withB bool) {
 		}
 	}
 	aDies := slices.Contains(t.deaths, a)
-	drops := len(t.pyLoose)
+	// Each value let go of stays alive through the releases of its object, whichever slots hold it.
+	var rel []uint16
 	if withB {
-		drops++
+		rel = append(rel, b)
 	}
 	if a < nlocals {
-		drops++
+		rel = append(rel, a)
 	}
-	for _, r := range t.pyLoose {
+	rel = append(rel, t.pyLoose...)
+	others := func(i int) []uint16 { return append(append([]uint16(nil), rel[:i]...), rel[i+1:]...) }
+	for i, r := range rel[len(rel)-len(t.pyLoose):] {
 		t.ldrAbs(7, regWindow, t.slot(r))
 		t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
-		t.pyAlive(7, 8, 1+drops, &s)
+		t.pyAliveAmong(7, 8, others(len(rel)-len(t.pyLoose)+i), &s)
 	}
 	if aDies {
 		t.ldrAbs(9, regArena, mem.HdrStackSP)
@@ -513,12 +529,12 @@ func (t *tmpl) pyCallReturned(a, b, c, nlocals uint16, withB bool) {
 	if withB {
 		t.ldrAbs(9, regWindow, sb)
 		t.ldrAbs(11, regWindow, sb+payloadOff)
-		t.pyAlive(9, 11, 1+drops, &s)
+		t.pyAliveAmong(9, 11, others(0), &s)
 	}
 	if a < nlocals {
 		t.ldrAbs(9, regWindow, sa)
 		t.ldrAbs(11, regWindow, sa+payloadOff)
-		t.pyAlive(9, 11, 1+drops, &s)
+		t.pyAliveAmong(9, 11, others(len(rel)-len(t.pyLoose)-1), &s)
 	}
 	if withB {
 		t.ldrAbs(9, regWindow, sb)

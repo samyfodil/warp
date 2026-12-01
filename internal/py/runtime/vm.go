@@ -22,6 +22,7 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/heap"
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/unitcache"
@@ -368,7 +369,15 @@ type Runtime struct {
 	// other thread ends.
 	gil        gil
 	cur        *pyThread
+	mainThread *pyThread
 	threads    map[int64]*pyThread
+	// jumpHS are the handler stacks of the activations a trace function jumped (activeFrame.jumping),
+	// by stack entry.
+	jumpHS map[int][]handler
+	// cpuClock is set once a thread's CPU time was read (threadTime): only from then on does a take
+	// of the GIL note when (pyThread.since), and its release add what the holder ran (cpu), as
+	// thread_time's reference point is undefined.
+	cpuClock   bool
 	nextIdent  int64
 	stackSize  int
 	parked     map[mem.Ref][]chan struct{}
@@ -444,11 +453,11 @@ type Runtime struct {
 	// hostClasses are the native classes made on first use (posix's, SimpleNamespace), by name.
 	hostClasses map[string]Value
 	// pins are the values an embedding holds (embed.go), pinFree their free slots; hostFuncs the Go
-	// functions it gave the program, by the slot their bound tuple holds.
+	// functions it gave the program, by the slot their bound tuple holds, hostFuncFree their free slots.
 	pins         []Value
 	pinFree      []int
-	hostFuncs    map[int]hostFunc
-	hostFuncNext int
+	hostFuncs    []hostFunc
+	hostFuncFree []int
 	// xmlParsers are the Go side of pyexpat's parsers, by the id their records hold
 	// (pyexpatmod.go); xmlParserID numbers them.
 	xmlParsers  map[int]*xmlParser
@@ -489,6 +498,11 @@ type Runtime struct {
 	linker   nativeLinker
 	ptab     shared.Native
 	natChain []natFrame
+	// hook is the host call hook of runNative's entries (HostExit). hostDone is set when HostExit made
+	// a call the code cannot go on past, hostErr what it raised.
+	hook     load.HostHook
+	hostDone bool
+	hostErr  error
 	// defaultCells holds the pinned cell of each published function's positional defaults
 	// (linkDefaults); ownDefaults marks the functions an object of which has held defaults of its own.
 	defaultCells map[int]mem.Ref
@@ -516,8 +530,9 @@ type activeFrame struct {
 	// fobj is the frame object, made at its first use and kept for the activation's life; while
 	// tracing, traceEntered marks the activation's "call" event done, lastPC is the instruction it
 	// ran last, lastLine the last line it ran and runPC where its run of that line began
-	// (tracing.go). jumping asks it to continue at jumpPC with handlers jumpHS, which a trace
-	// function set f_lineno for (jump.go).
+	// (tracing.go). jumping asks it to continue at jumpPC with the handlers Runtime.jumpHS keeps for
+	// it, which a trace function set f_lineno for (jump.go). The record holds no Go pointer, so that
+	// a push writes it with plain stores.
 	fobj         Value
 	traceEntered bool
 	lastPC       int
@@ -525,7 +540,6 @@ type activeFrame struct {
 	runPC        int
 	jumping      bool
 	jumpPC       int
-	jumpHS       []handler
 	// lazyTB counts the lazy tracebacks (lazytb.go) waiting on this activation.
 	lazyTB int
 }
@@ -607,6 +621,7 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	opts.NoShapes = opts.NoShapes || noShapesTier
 	r := &Runtime{m: mem.New(opts.MemCap, opts.MaxStack), art: art, opts: opts, modules: map[string]Value{},
 		csvFieldLimit: 128 * 1024, sigWake: make(chan struct{}, 1), attrEpoch: 1, dictEpoch: 1}
+	r.hook.Handler = r
 	r.m.SetCellPrefix()            // the reference count's word (docs/65)
 	r.m.SetGCStress(opts.GCStress) // the back edges' attention word carries the stress option
 	r.gcs.threshold = [3]int{700, 10, 10}
@@ -1063,7 +1078,19 @@ func (r *Runtime) callObject(callee Value, args []Value) (Value, error) {
 	case model.KAlias:
 		return r.aliasCall(callee, args, nil, nil)
 	case model.KMeth:
-		return r.call(r.methFunc(callee), append([]Value{r.methSelf(callee)}, args...))
+		f, self := r.methFunc(callee), r.methSelf(callee)
+		if f == hostCallee() {
+			return r.callHostFunc(self, args, nil, nil)
+		}
+		t := r.cur
+		if t == nil {
+			return r.call(f, append([]Value{self}, args...))
+		}
+		base := len(t.args)
+		t.args = append(append(t.args, self), args...)
+		v, err := r.call(f, t.args[base:len(t.args):len(t.args)])
+		t.args = t.args[:base]
+		return v, err
 	case model.KPartial, model.KCached, model.KCmpKey, model.KGetter:
 		return r.callCallable(callee, args, nil, nil)
 	case model.KWeakRef:
@@ -1551,9 +1578,54 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 	}
 }
 
-// invoke runs a call whose arguments are already in frame.
+// invoke runs a call whose arguments are already in frame. A function whose baseline code begins
+// with a template's runs from it, as the code's own call templates enter it, however small its
+// islands; the interpreter goes on where the code hands the activation back, as exec does after it.
 func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
-	return r.run(fi, frame, 0)
+	u := r.unitOf(fi)
+	k := fi - u.base
+	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() {
+		return r.run(fi, frame, 0)
+	}
+	f := &r.frames[len(r.frames)-1]
+	n := r.nativeIn(u, fi, r.execOf(u, fi).deaths, f.globals, f.builtins, f.locals[0] != 0)
+	if n == nil || !n.entry {
+		return r.run(fi, frame, 0)
+	}
+	return r.runEntered(n, u, fi, frame)
+}
+
+// runEntered runs function fi's activation in frame, the top one, in its baseline code n from its
+// entry, and on where the code hands it back (invoke).
+func (r *Runtime) runEntered(n *nativeFn, u *codeUnit, fi int, frame mem.Ref) (Value, error) {
+	top := len(r.frames) - 1
+	roots, pend := len(r.roots), len(r.pend)
+	h, exit, err := r.runNative(n, u, frame, 0)
+	if err == nil && exit == nativeReturned && len(r.roots) == roots && len(r.pend) == pend && len(r.zero) == 0 &&
+		!r.zeroDue && r.zeroKept == 0 && r.tracers == 0 {
+		r.frames[top].pc = h
+		return r.get(frame, int(uint16(r.execOf(u, fi).words[h]>>16))), nil
+	}
+	// exec's own steps after the code: the handler stack where it stopped, and, unless it raised,
+	// the prologue's release of what the code's exit left held.
+	at := h
+	if err != nil {
+		at = r.frames[top].pc
+	} else {
+		if len(r.roots) != roots {
+			r.dropRoots(roots)
+		}
+		if len(r.pend) != pend {
+			r.dropPending(pend)
+		}
+	}
+	hs := r.takeHandlers()
+	if n.hmap != nil {
+		hs = n.handlersAt(hs, at)
+	}
+	v, err := r.resumeMarked(fi, frame, at, &hs, err, roots)
+	r.putHandlers(hs)
+	return v, err
 }
 
 // A handler is an installed except or finally block: where to continue and the register that
@@ -1605,13 +1677,21 @@ func (r *Runtime) runFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pe
 
 // resumeFrom is runFrom for an activation already entered: no call event, while tracing.
 func (r *Runtime) resumeFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pending error) (Value, error) {
+	return r.resumeMarked(fi, frame, pc, handlers, pending, len(r.roots))
+}
+
+// resumeMarked is resumeFrom whose first instruction's roots begin at base: what a handler that
+// catches pending lets go of, when code that raised it ran first (invoke).
+func (r *Runtime) resumeMarked(fi int, frame mem.Ref, pc int, handlers *[]handler, pending error, base int) (Value, error) {
 	hs := *handlers
 	top := len(r.frames) - 1
-	for {
+	for first := true; ; first = false {
 		var v Value
 		err := pending
 		pending = nil
-		base := len(r.roots)
+		if !first {
+			base = len(r.roots)
+		}
 		if err == nil {
 			v, err = r.exec(fi, frame, pc, &hs)
 		} else {

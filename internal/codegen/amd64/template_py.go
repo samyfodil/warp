@@ -1095,6 +1095,31 @@ func (t *tmpl) pyAlive(k, p, tmp, mask, w byte, n int, slow *[]int) {
 	t.patchAll(none)
 }
 
+// pyAliveAmong is pyAlive for a value that is let go of along with the values of slots others: n is
+// one more than the releases of its object, its own and those of the others that hold it (payload
+// compares), so it stays alive through all of them. It uses R10 too.
+func (t *tmpl) pyAliveAmong(k, p, tmp, mask, w byte, others []uint16, slow *[]int) {
+	if len(others) == 0 {
+		t.pyAlive(k, p, tmp, mask, w, 2, slow)
+		return
+	}
+	var none []int
+	t.pyCounted(k, p, tmp, mask, &none)
+	t.pyMem(0x8B, w, p, -mem.CellPrefixSize)
+	t.pyRegImm(8, w, pyRCImmortal)
+	none = append(none, t.a.jLongCond(0x85))
+	t.a.emit(0x41, 0xBA) // mov r10d, 2*pyRCOne
+	t.a.u32(2 * pyRCOne)
+	for _, r := range others {
+		t.pcMem(true, []byte{0x3B}, p, pcRDI, slot(r)+payloadOff) // cmp p, the slot's payload
+		t.a.emit(0x75, 7)                                         // jne past the add
+		t.pyRegImm(0, 10, pyRCOne)                                // add r10, pyRCOne
+	}
+	t.a.emit(0x4C|w>>3, 0x39, 0xD0|w&7) // cmp w, r10
+	*slow = append(*slow, t.a.jLongCond(0x82))
+	t.patchAll(none)
+}
+
 // pyOldCheck joins slow unless the slot write over the old value of kind RBX and payload R8 leaves it
 // alive (pyDecRefCheck); with counted deaths it must be uncounted, so the deaths' checks hold. It uses
 // RAX, RCX and R11.

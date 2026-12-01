@@ -35,7 +35,7 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	if !r.callOf(fi).simple || pf.Generator || pf.Coroutine {
 		flags |= mem.FnTabFlagNoDirect
 	}
-	// Code linked for the program's globals is entered for a function with no globals dict (0).
+	// Code linked for __main__'s globals is entered for a function with no globals dict (env 0).
 	if n.g != 0 || n.prog {
 		flags |= mem.FnTabFlagPyDicts
 	}
@@ -50,7 +50,7 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	r.m.WriteUint64(e+mem.FnTabAddrOff, n.code.EntryAddr()+uint64(n.offs[0]))
 	r.m.WriteUint64(e+mem.FnTabFrameOff, uint64(mem.FrameHeaderSize+regs+mem.PyRecSlots*mem.SlotSize)|uint64(regs)<<32)
 	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(f.NumParams)|uint64(flags)<<32)
-	r.m.WriteUint64(e+mem.FnTabConstsOff, uint64(u.consts+mem.CellHeaderSize)|uint64(n.g)<<32)
+	r.m.WriteUint64(e+mem.FnTabConstsOff, uint64(u.consts+mem.CellHeaderSize)|uint64(n.env)<<32)
 	r.linkDefaults(fi, e)
 }
 

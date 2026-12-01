@@ -152,6 +152,22 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.a.patchRel32At(notCls, t.a.label())
 		t.a.patchRel32At(noInit, t.a.label())
 	}
+	if !method {
+		// A host function's call exits with the host call mark and the callee's slot and argument
+		// count in HdrScratch0, for the trampoline's hook (load.HostHook) to make it, the arguments
+		// let go of and the result in the out slot, and go on at the continuation.
+		t.a.emit(0x48, 0x81, 0xBF) // cmp qword [rdi+b kind], KMeth
+		t.a.u32(slot(b))
+		t.a.u32(uint32(model.KMeth))
+		notMeth := t.a.jLongCond(0x85)
+		t.pcMem(true, []byte{0xC7}, 0, pcRSI, mem.HdrScratch0) // mov qword [rsi+HdrScratch0], b|c<<16
+		t.a.u32(uint32(b) | uint32(c)<<16)
+		t.pcMem(false, []byte{0xC6}, 0, pcRSI, mem.HdrHostCall) // mov byte [rsi+HdrHostCall], 1
+		t.a.emit(1)
+		t.handoff()
+		t.t.HostCalls = append(t.t.HostCalls, t.t.Exits[len(t.t.Exits)-1])
+		t.a.patchRel32At(notMeth, t.a.label())
+	}
 	builtin := t.pyBuiltinCall(method, b, c, &slow)
 	t.patchAll(slow)
 	t.handoff()
@@ -701,28 +717,21 @@ func (t *tmpl) pyCallDone(a, b, c uint16, temp, withB bool) {
 		}
 	}
 	aDies := slices.Contains(t.deaths, a)
-	lets := len(t.pyLoose)
-	if withB {
-		lets++
-	}
-	if !temp {
-		lets++
-	}
 	var done []int
+	// Each value let go of stays alive through the releases of its object, whichever slots hold it.
+	var rel []uint16
 	if withB {
-		t.pyLoadReg(pcRAX, slot(b))
-		t.pyLoadReg(pcR8, slot(b)+payloadOff)
-		t.pyAlive(pcRAX, pcR8, pcRCX, pcR9, pcR11, 1+lets, &done)
+		rel = append(rel, b)
 	}
 	if !temp {
-		t.pyLoadReg(pcRAX, slot(a))
-		t.pyLoadReg(pcR8, slot(a)+payloadOff)
-		t.pyAlive(pcRAX, pcR8, pcRCX, pcR9, pcR11, 1+lets, &done)
+		rel = append(rel, a)
 	}
-	for _, r := range t.pyLoose {
+	rel = append(rel, t.pyLoose...)
+	for i, r := range rel {
 		t.pyLoadReg(pcRAX, slot(r))
 		t.pyLoadReg(pcR8, slot(r)+payloadOff)
-		t.pyAlive(pcRAX, pcR8, pcRCX, pcR9, pcR11, 1+lets, &done)
+		others := append(append([]uint16(nil), rel[:i]...), rel[i+1:]...)
+		t.pyAliveAmong(pcRAX, pcR8, pcRCX, pcR9, pcR11, others, &done)
 	}
 	if aDies {
 		t.pcMem(true, []byte{0x8B}, pcRCX, pcRSI, mem.HdrStackSP)
