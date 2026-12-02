@@ -7,12 +7,12 @@ import (
 )
 
 // A GoCallee makes the calls handGoCall makes in place: a host function's call from machine code,
-// its operands where the call's exit leaves them (mem.HdrScratch0 on), at the exit's handoff
+// its operands where the call's exit leaves them (mem.HdrScratch0 on), code the exit's code
 // (HandoffCode). GoCall reports the arena's base after the call and whether the code goes on past
 // it, the result in the out slot; where it does not, the code takes the exit, with the host call mark
 // (mem.HdrHostCall).
 type GoCallee interface {
-	GoCall(base, at unsafe.Pointer) (unsafe.Pointer, bool)
+	GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool)
 }
 
 // A GoCalleeHolder is what the arena header names (mem.HdrGoCallee): its maker keeps it, which the
@@ -26,7 +26,7 @@ func SetGoCallee(base unsafe.Pointer, h *GoCalleeHolder) {
 	*(*uintptr)(unsafe.Add(base, mem.HdrGoCall)) = goCallKernel()
 }
 
-// goCall is handGoCall's call into Go, with the arena's base and the call's handoff.
+// goCall is handGoCall's call into Go, with the arena's base and the call's handoff at at.
 func goCall(base, at unsafe.Pointer) (unsafe.Pointer, bool) {
-	return (*(**GoCalleeHolder)(unsafe.Add(base, mem.HdrGoCallee))).C.GoCall(base, at)
+	return (*(**GoCalleeHolder)(unsafe.Add(base, mem.HdrGoCallee))).C.GoCall(base, HandoffCode(at))
 }

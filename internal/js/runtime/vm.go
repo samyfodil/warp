@@ -340,7 +340,7 @@ type VM struct {
 	goCallee   jitcore.GoCalleeHolder
 	goCallLeft uint8
 
-	// fast is the fast variant's call in flight (fastCall), for the machine-code entry that catches a
+	// fast is the fast variant's call in flight (GoCall), for the machine-code entry that catches a
 	// panic out of it (enterCaught), the innermost lowered one when fastCatchAt is loweredDepth+1, and
 	// fastOuter the calls in flight under the entries above (fastNest). fastArm is, per function, whether
 	// its entries from Go catch; fastEntryFn the function+1 of the innermost entry from Go that does

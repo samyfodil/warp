@@ -8,7 +8,6 @@ import (
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/heap"
-	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
@@ -489,7 +488,7 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	}
 	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
 	resume, consts := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), *(*uint64)(unsafe.Add(base, mem.HdrScratch2))
-	base, ok := r.callHost(base, h.Code)
+	base, ok := r.GoCall(base, h.Code)
 	if !ok {
 		return
 	}
@@ -500,20 +499,15 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	h.Back = 1
 }
 
-// GoCall is HostExit's call made in place by the code (jitcore's handGoCall), at the exit whose
-// handoff is at at: where the code cannot go on past it, the exit's hook finds it made (hostDone) or
-// makes it.
-func (r *Runtime) GoCall(base, at unsafe.Pointer) (unsafe.Pointer, bool) {
-	return r.callHost(base, jitcore.HandoffCode(at))
-}
-
-// callHost makes the call of a host function the exit with code at the activation names, the
-// arena at base, and reports the arena's base after it and whether the code goes on past it: the
-// call made, its arguments let go of and its result, one reference, in the out slot, and nothing due
-// that runNative sees to. It makes no call where the interpreter's step must see to something first
-// (a tracer, a thread or signal asking for the GIL, an interrupt, a collection); one the code cannot
-// go on past leaves runNative its CALL-DONE (hostDone).
-func (r *Runtime) callHost(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
+// GoCall is jitcore.GoCallee's and HostExit's: the call of a host function the exit with code at the
+// activation names, made in place by the code (jitcore's handGoCall) or at the exit, the arena at
+// base. It reports the arena's base after it and whether the code goes on past it: the call made, its
+// arguments let go of and its result, one reference, in the out slot, and nothing due that runNative
+// sees to.
+// It makes no call where the interpreter's step must see to something first (a tracer, a thread or
+// signal asking for the GIL, an interrupt, a collection); one the code cannot go on past leaves
+// runNative its CALL-DONE (hostDone), which the exit's hook finds made.
+func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 	m := r.m
 	// The header and the frame's registers are read in place, from the arena's base before the call
 	// and again after (a call may move it).

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -85,6 +86,7 @@ const stackWalkMax = 1 << 16
 // and sees what an eager call would have left.
 type pendingHost struct {
 	set, parked bool // parked: the driver made the handoff's exit
+	fast        bool // a fast variant's call (GoCall), whose activation and code are vm.fast's
 	frame       mem.Ref
 	idx         int
 	ip          uint32
@@ -113,18 +115,25 @@ func (vm *VM) flushHost() {
 func (vm *VM) makeHost() {
 	p := &vm.pendHost
 	p.set = false
+	frame, idx, ip, parked := p.frame, p.idx, p.ip, p.parked
+	if p.fast {
+		// The call's return ends what this makes (fastRestore).
+		l := &vm.fast
+		frame, idx, ip, parked = mem.Ref(uint32(l.cur)), int(uint32(l.cur>>32)), load.HandoffPC(l.code), false
+		l.flushed, l.saves = true, len(vm.hostSaves)
+	}
 	s := hostSave{activeFrame: vm.activeFrame, callIPFrame: vm.callIPFrame, dispFrame: vm.dispFrame, activeFunc: vm.activeFunc,
 		callIP: vm.callIP, activeLowered: vm.activeLowered, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames)}
-	if !p.parked {
-		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(p.frame), p.idx, int32(p.ip)), true
+	if !parked {
+		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(frame), idx, int32(ip)), true
 	}
 	vm.stackSegs = append(vm.stackSegs, stackSeg{frame: s.activeFrame, fn: s.activeFunc, ipFrame: s.callIPFrame, ip: s.callIP,
 		exitTop: vm.exitDepth(), dispFrame: s.dispFrame, dispPC: s.dispPC})
-	vm.deoptFrames = append(vm.deoptFrames, deoptFrame{frame: p.frame, slots: vm.nat.Fns[p.idx].Slots})
+	vm.deoptFrames = append(vm.deoptFrames, deoptFrame{frame: frame, slots: vm.nat.Fns[idx].Slots})
 	vm.hostSaves = append(vm.hostSaves, s)
 	vm.dispFrame = 0
-	vm.activeFrame, vm.activeFunc, vm.activeLowered = p.frame, uint32(p.idx), vm.loweredDepth
-	vm.callIPFrame, vm.callIP = p.frame, int32(p.ip)
+	vm.activeFrame, vm.activeFunc, vm.activeLowered = frame, uint32(idx), vm.loweredDepth
+	vm.callIPFrame, vm.callIP = frame, int32(ip)
 }
 
 // endHost ends the host calls flushed past n saves (flushHost): their bookkeeping goes, and what
