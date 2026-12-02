@@ -325,8 +325,10 @@ type VM struct {
 	// says, per entry, which shared builtin it is, for the calls that answer without running it.
 	// hostOwner is, per entry, the function cell that carries its id, 0 for an entry kept for good;
 	// the collector frees the entries whose cells it swept (reclaimHostFuncs) into hostFree, and
-	// hostYoung lists the entries it still has to check.
+	// hostYoung lists the entries it still has to check. hostFast is, per entry, its fast variant
+	// (DefineFastHostFunc), nil for most.
 	hostFuncs  []HostFunc
+	hostFast   []FastHostFunc
 	hostTraits []uint8
 	hostOwner  []uint32
 	hostFree   []uint32

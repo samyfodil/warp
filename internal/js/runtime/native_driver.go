@@ -318,6 +318,14 @@ func (vm *VM) HostExit(h *load.HostHook) {
 	frame, funcIdx := mem.Ref(uint32(cur)), int(uint32(cur>>32))
 	cell, ops := *(*uint32)(unsafe.Add(base, mem.HdrScratch0)), *(*uint64)(unsafe.Add(base, mem.HdrScratch1))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
+	if hostIdx < uint32(len(vm.hostFast)) {
+		if f := vm.hostFast[hostIdx]; f != nil {
+			if vm.fastHostExit(h, f, base) {
+				return
+			}
+			base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
+		}
+	}
 	mid := vm.curMid
 	if *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.census != nil || vm.pendHost.set || ZZBaselineStepHook != nil ||
 		vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined ||
@@ -379,6 +387,63 @@ func (vm *VM) HostExit(h *load.HostHook) {
 		vm.useModule(mid)
 	}
 	vm.hostBack(h, cur, code)
+}
+
+// fastHostExit makes the host call HostExit stepped by f, the callee's fast variant, and reports
+// whether it did: it did not where f declined or a state HostExit takes the slow way for holds. f runs
+// with the pending host call recorded and collection held, which is all a call back into the VM from
+// it needs; one that made the call's bookkeeping (makeHost) has it undone as HostExit does.
+func (vm *VM) fastHostExit(h *load.HostHook, f FastHostFunc, base unsafe.Pointer) bool {
+	if *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set || vm.census != nil || ZZBaselineStepHook != nil ||
+		vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined {
+		return false
+	}
+	cur, ops := *(*uint64)(unsafe.Add(base, mem.HdrCurrent)), *(*uint64)(unsafe.Add(base, mem.HdrScratch1))
+	frame := mem.Ref(uint32(cur))
+	b := uintptr(uint16(ops >> 16))
+	win := unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)
+	var args []value.Value
+	if n := uint16(ops >> 32); n != 0 {
+		args = unsafe.Slice((*value.Value)(unsafe.Add(win, (b+2)*mem.SlotSize)), n)
+	}
+	p := &vm.pendHost
+	p.set, p.parked, p.frame, p.idx, p.ip = true, false, frame, int(uint32(cur>>32)), load.HandoffPC(h.Code)
+	saves, realmMark, mid := len(vm.hostSaves), len(vm.realmSaves), vm.curMid
+	sp := *(*uint64)(unsafe.Add(base, mem.HdrStackSP))
+	vm.drvCur = cur
+	vm.hostCallDepth++
+	res, ok := f(*(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
+	vm.hostCallDepth--
+	p.set = false
+	made := len(vm.hostSaves) != saves
+	if made {
+		vm.endHost(saves)
+		vm.realmSaveRelease(realmMark)
+		*(*uint64)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes())), mem.HdrStackSP)) = sp
+	}
+	if !ok {
+		if made {
+			*(*uint64)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes())), mem.HdrCurrent)) = cur
+			if vm.curMid != mid {
+				vm.useModule(mid)
+			}
+		}
+		return false
+	}
+	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	*(*value.Value)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize+uintptr(uint16(ops))*mem.SlotSize)) = res
+	if made {
+		if vm.suspendKind != suspendNone && frame == vm.run.term {
+			vm.hostOut(h, frame, int(uint32(cur>>32)), load.HandoffPC(h.Code), nil)
+			return true
+		}
+		*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
+		if vm.curMid != mid {
+			vm.useModule(mid)
+		}
+	}
+	vm.hostBack(h, cur, h.Code)
+	return true
 }
 
 // hostBack has the trampoline resume the code past a host call as the return stub resumes a caller:

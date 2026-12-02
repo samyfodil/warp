@@ -22,6 +22,7 @@ var realmSharedVMFields = map[string]string{
 	"hostFuncs":        "the host-function table: every realm's builtins append their entries to it",
 	"hostTraits":       "hostFuncs' per-entry traits, appended with it",
 	"hostOwner":        "hostFuncs' per-entry function cells, appended with it",
+	"hostFast":         "hostFuncs' per-entry fast variants, appended with it",
 	"hostYoung":        "the hostFuncs entries the collector checks, appended with it",
 	"hostFree":         "the hostFuncs entries the collector freed, reused by every realm's builtins",
 	"promiseWatches":   "every realm's promise protector: CreateRealm's installPromise appends its own",
