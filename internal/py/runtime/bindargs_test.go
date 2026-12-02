@@ -62,7 +62,9 @@ g() takes from 2 to 3 positional arguments but 4 were given
 
 // TestKwOnlyDefaultsLinear: filling a call's keyword-only defaults costs time linear in their number,
 // whether they are the code's constants or the function's own __kwdefaults__. A call of a function
-// with twenty times the defaults costs well under twenty times twenty.
+// with twenty times the defaults costs well under twenty times twenty. Each measurement runs for
+// at least 50ms: with no host, perf_counter is the engine's monotonic clock, which on Windows moves
+// only at the clock interrupt.
 func TestKwOnlyDefaultsLinear(t *testing.T) {
 	const src = `
 import time
@@ -73,19 +75,23 @@ def make(n, const):
     exec(f"def f(*, {names}):\n    return k0", ns)
     return ns["f"]
 
-def cost(n, const, reps):
+def run(f, reps):
+    t = time.perf_counter()
+    for _ in range(reps):
+        f()
+    return time.perf_counter() - t
+
+def cost(n, const):
     f = make(n, const)
-    best = None
-    for _ in range(7):
-        t = time.perf_counter()
-        for _ in range(reps):
-            f()
-        t = time.perf_counter() - t
-        best = t if best is None or t < best else best
+    reps = 1
+    while (best := run(f, reps)) < 0.05:
+        reps *= 2
+    for _ in range(4):
+        best = min(best, run(f, reps))
     return best / reps
 
 for const in (True, False):
-    ratio = cost(2000, const, 20) / cost(100, const, 400)
+    ratio = cost(2000, const) / cost(100, const)
     print(const, ratio < 80 or ratio)
 `
 	const want = "True True\nFalse True\n"

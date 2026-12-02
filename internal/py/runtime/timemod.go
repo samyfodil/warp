@@ -671,9 +671,26 @@ func init() {
 			return r.nanosValue(d)
 		})
 	}
-	clock("time", func(r *Runtime) (time.Duration, error) { return time.Duration(time.Now().UnixNano()), nil })
-	clock("monotonic", func(r *Runtime) (time.Duration, error) { return monotonicNow(), nil })
-	clock("perf_counter", func(r *Runtime) (time.Duration, error) { return monotonicNow(), nil })
+	clock("time", func(r *Runtime) (time.Duration, error) {
+		if c, ok := hostCap[hostos.WinClocks](r); ok {
+			return time.Duration(c.SystemTime()), nil
+		}
+		return time.Duration(time.Now().UnixNano()), nil
+	})
+	clock("monotonic", func(r *Runtime) (time.Duration, error) {
+		if c, ok := hostCap[hostos.WinClocks](r); ok {
+			return time.Duration(c.TickCount()) * time.Millisecond, nil
+		}
+		return monotonicNow(), nil
+	})
+	clock("perf_counter", func(r *Runtime) (time.Duration, error) {
+		if c, ok := hostCap[hostos.WinClocks](r); ok {
+			ticks, perSecond := c.PerformanceCounter()
+			// _PyTime_MulDiv: ticks * 1e9 / perSecond without overflowing.
+			return time.Duration(ticks/perSecond*int64(time.Second) + ticks%perSecond*int64(time.Second)/perSecond), nil
+		}
+		return monotonicNow(), nil
+	})
 	clock("process_time", func(r *Runtime) (time.Duration, error) { return r.processCPUTime(false) })
 	clock("thread_time", func(r *Runtime) (time.Duration, error) { return r.threadTime(r.cur), nil })
 
@@ -865,14 +882,46 @@ func init() {
 			return Value{}, raise("TypeError", "get_clock_info() argument 1 must be str, not %s", r.typeName(args[0]))
 		}
 		var impl string
-		mono, adjustable := true, false
+		mono, adjustable, res := true, false, 1e-9
+		wc, win := hostCap[hostos.WinClocks](r)
+		// A Windows host's clocks are CPython's there (Python/pytime.c): the time and the tick count
+		// change at each clock interrupt, GetProcessTimes counts 100-nanosecond units.
+		increment := func() error {
+			inc, err := wc.ClockIncrement()
+			if err != nil {
+				return r.osErr(err)
+			}
+			res = float64(inc) * 1e-7
+			return nil
+		}
 		switch clock {
 		case "time":
 			impl, mono, adjustable = "time.Now()", false, true
-		case "monotonic", "perf_counter":
+			if win {
+				impl = "GetSystemTimeAsFileTime()"
+				if err := increment(); err != nil {
+					return Value{}, err
+				}
+			}
+		case "monotonic":
 			impl = "time.Since()"
+			if win {
+				impl = "GetTickCount64()"
+				if err := increment(); err != nil {
+					return Value{}, err
+				}
+			}
+		case "perf_counter":
+			impl = "time.Since()"
+			if win {
+				_, perSecond := wc.PerformanceCounter()
+				impl, res = "QueryPerformanceCounter()", 1/float64(perSecond)
+			}
 		case "process_time":
 			impl = r.clocks().processCPUName
+			if win {
+				res = 1e-7
+			}
 		case "thread_time":
 			impl = "GIL hold time"
 		default:
@@ -884,7 +933,7 @@ func init() {
 		}
 		r.hold(iv)
 		return r.newNamespace(moduleConst{"implementation", iv}, moduleConst{"monotonic", Bool(mono)},
-			moduleConst{"adjustable", Bool(adjustable)}, moduleConst{"resolution", Float(1e-9)})
+			moduleConst{"adjustable", Bool(adjustable)}, moduleConst{"resolution", Float(res)})
 	})
 	{
 		clockID := func(r *Runtime, v Value) (int64, error) {
