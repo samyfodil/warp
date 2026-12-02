@@ -66,6 +66,20 @@ func (vm *VM) drainUnwatched() bool {
 	return !vm.promiseHooksOn && len(vm.asyncWaits) == 0 && FuncEntryHook == nil
 }
 
+// drainJobs is jitcore.DrainJobs, an entry that catches no panic out of a fast variant's call its
+// code makes (enterCaught): each call catches its own.
+func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
+	at, entryFn := vm.fastCatchAt, vm.fastEntryFn
+	vm.fastCatchAt, vm.fastEntryFn = 0, 0
+	nested := vm.fastNest()
+	r := jitcore.DrainJobs(arena, st)
+	if nested {
+		vm.fastUnnest()
+	}
+	vm.fastCatchAt, vm.fastEntryFn = at, entryFn
+	return r
+}
+
 // drainNative runs the job queue in machine code until it is empty, which it reports, or until the
 // job at its head is one machine code does not run. A job machine code hands back part-done is
 // finished here, as runReaction would finish it.
@@ -85,7 +99,7 @@ func (vm *VM) drainNative() (bool, error) {
 		if !vm.iterReturnDefined {
 			st.Rejects = 1
 		}
-		r := jitcore.DrainJobs(arena, &st)
+		r := vm.drainJobs(arena, &st)
 		switch r >> 32 {
 		case jitcore.DrainEmpty:
 			return true, nil
@@ -241,7 +255,7 @@ func (vm *VM) startAsyncNative(genCell, promCell uint32) (bool, error) {
 	st := jitcore.DrainState{Start: uint64(react)}
 	arena := vm.mem.Bytes()
 	load.NoteGoroutine(arena)
-	switch r := jitcore.DrainJobs(arena, &st); r >> 32 {
+	switch r := vm.drainJobs(arena, &st); r >> 32 {
 	case jitcore.DrainEmpty:
 		return true, nil
 	case jitcore.DrainSkipped:

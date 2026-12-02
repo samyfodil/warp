@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"fmt"
 	"runtime"
 	"strings"
 	"testing"
@@ -218,5 +219,157 @@ func TestFastHostCallMovesStackAndArena(t *testing.T) {
 			}
 			t.Errorf("the host call past the arena's move came through %s, want callIn's host hook", via)
 		}
+	}
+}
+
+// onGoStack reports whether a function named name is on the goroutine's stack.
+func onGoStack(name string) bool {
+	pcs := make([]uintptr, 128)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs)])
+	for {
+		f, more := frames.Next()
+		if strings.HasSuffix(f.Function, "."+name) {
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
+}
+
+// A panic out of a fast variant, past a call it made back into the VM that made fast calls of its
+// own, is caught at the native entry the call was made under: the call throws what SetFastPanic makes
+// of the panic, a handler of the caller catches it, and the host call bookkeeping the call back made
+// (makeHost) is undone, as the variant's return would have undone it. Under an entry that catches none
+// (a job drain's, or one from Go whose callee was not seen to make such calls) the call catches its own
+// and its exit throws it: the same throw, and a reaction rejects with it.
+func TestFastHostCallPanic(t *testing.T) {
+	src := `function inner() { let s = 0; for (let i = 0; i < 50; i++) s = add(s, 1); return s }
+function run() {
+	const before = probe();
+	let caught = "";
+	for (let i = 0; i < 3; i++) { try { add(-1, inner) } catch (e) { caught += e } }
+	return [before === probe(), caught, add(2, 3)].join("|")
+}
+var drained = "";
+function viaJobs() {
+	let p = Promise.resolve(0);
+	for (let i = 0; i < 3; i++) p = p.then(() => add(-1, inner)).catch(e => { drained += e });
+	return p
+}`
+	var got [2]string
+	for i, native := range []bool{false, true} {
+		v := New(mem.New(1<<24, 1<<18), boolOpt(native)...)
+		if err := v.LoadProgram(compileProgram(t, src)); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.InstallBuiltins(); err != nil {
+			t.Fatal(err)
+		}
+		var panics, underDrain, ownCatch, entryCatch int
+		v.SetFastPanic(func(p any) error {
+			panics++
+			s, err := v.AllocString(p.(string))
+			if err != nil {
+				return err
+			}
+			return &ThrownError{Value: s}
+		})
+		callBack := func(args []value.Value) (value.Value, error) {
+			n, err := v.Call(args[1], value.Undefined, nil)
+			if err != nil {
+				return value.Value{}, err
+			}
+			return n, nil
+		}
+		add, err := v.DefineFastHostFunc(func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+			if args[0].Number() != -1 {
+				return value.Number(args[0].Number() + args[1].Number()), nil
+			}
+			n, err := callBack(args)
+			if err != nil {
+				return value.Value{}, err
+			}
+			s, err := vm.AllocString("no " + vm.ToString(n))
+			if err != nil {
+				return value.Value{}, err
+			}
+			return value.Value{}, &ThrownError{Value: s}
+		}, func(_ value.Value, args []value.Value) (value.Value, bool) {
+			if args[0].Number() != -1 {
+				return value.Number(args[0].Number() + args[1].Number()), true
+			}
+			switch {
+			case onGoStack("DrainJobs"):
+				underDrain++
+			case onGoStack("fastGuarded"):
+				ownCatch++
+			case onGoStack("callIn") && onGoStack("enterCaught") && !onGoStack("driveNativeExits"):
+				entryCatch++
+			}
+			n, err := callBack(args)
+			if err != nil {
+				t.Error(err)
+				return value.Value{}, false
+			}
+			panic("no " + v.ToString(n))
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		probe, err := v.DefineHostFunc(func(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+			return vm.AllocString(fmt.Sprint(len(vm.hostSaves), len(vm.stackSegs), len(vm.deoptFrames), vm.exitDepth(), vm.hostCallDepth))
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, f := range map[string]value.Value{"add": add, "probe": probe} {
+			if err := v.DefineGlobal(name, f); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := v.Run(); err != nil {
+			t.Fatal(err)
+		}
+		run, err := v.getMember(v.GlobalThis().Ref(), "run")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// An entry from Go catches none until its calls arm the function's later ones; each gives the same.
+		var res value.Value
+		for k := range 3 {
+			r, err := v.Call(value.Value(run), value.Undefined, nil)
+			if err != nil {
+				t.Fatalf("native %v: %v", native, err)
+			}
+			if k > 0 && v.ToString(r) != v.ToString(res) {
+				t.Errorf("native %v: entry %d gave %s, the first %s", native, k, v.ToString(r), v.ToString(res))
+			}
+			res = r
+		}
+		if target, nf := v.callInFn(value.Value(run)); native && (nf == nil || int(target) >= len(v.fastArm) || !v.fastArm[target]) {
+			t.Errorf("run's entries from Go not armed")
+		}
+		viaJobs, err := v.getMember(v.GlobalThis().Ref(), "viaJobs")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := v.Call(value.Value(viaJobs), value.Undefined, nil); err != nil {
+			t.Fatalf("native %v: %v", native, err)
+		}
+		if err := v.RunJobs(); err != nil {
+			t.Fatalf("native %v: %v", native, err)
+		}
+		drained, err := v.getMember(v.GlobalThis().Ref(), "drained")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[i] = v.ToString(res) + "|" + v.ToString(value.Value(drained))
+		if native && (panics != 12 || underDrain == 0 || ownCatch == 0 || entryCatch == 0) {
+			t.Errorf("%d panics thrown: %d under a job drain, %d each call's own catch, %d an entry's from Go", panics, underDrain, ownCatch, entryCatch)
+		}
+	}
+	if want := "true|no 50no 50no 50|5|no 50no 50no 50"; got[0] != want || got[1] != want {
+		t.Errorf("bytecode tier: %s\nmachine code: %s\nwant %s", got[0], got[1], want)
 	}
 }

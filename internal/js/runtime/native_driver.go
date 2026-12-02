@@ -227,7 +227,11 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				// the code past the call. The step makes the handoff's exit only if the call needs it; the
 				// catch below always does.
 				vm.mem.WriteUint8(mem.HdrHostCall, 0)
-				if left := vm.goCallLeft; left != goCallMade {
+				if p := vm.fastLeft; p != nil {
+					// The fast variant declined the call panicking (fastGuarded): the call throws.
+					vm.fastLeft = nil
+					err = vm.fastPanic(p)
+				} else if left := vm.goCallLeft; left != goCallMade {
 					err = vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
 				}
 				vm.goCallLeft = goCallNone
@@ -286,8 +290,8 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 // pool, and returns the exit code it stops with; HostExit steps its host calls where it makes them.
 func (vm *VM) enterNativeCode(fn *shared.Fn, frame mem.Ref, off int) uint64 {
 	arena := vm.mem.Bytes()
-	return load.EnterHooked(fn.Code, off, (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)])), &arena[0],
-		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])), &vm.hook)
+	return vm.enterHookedCaught(fn.Code, off, (*uint64)(unsafe.Pointer(&arena[frame+mem.Ref(mem.FrameHeaderSize)])), &arena[0],
+		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])))
 }
 
 // nativeRun is a native driver's state for HostExit: the frame it runs to, and the host call HostExit
@@ -418,31 +422,34 @@ func (vm *VM) fastCall(f FastHostFunc, base unsafe.Pointer, cur, ops, code uint6
 	}
 	p := &vm.pendHost
 	p.set, p.parked, p.frame, p.idx, p.ip = true, false, frame, int(uint32(cur>>32)), load.HandoffPC(code)
-	saves, realmMark, mid := len(vm.hostSaves), len(vm.realmSaves), vm.curMid
-	sp := *(*uint64)(unsafe.Add(base, mem.HdrStackSP))
+	// Under an entry that catches a panic out of the call (fastCatchAt), the call's record is the
+	// entry's to read; under any other, the call catches its own (fastGuarded).
+	l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
+	l.live, l.cur, l.code, l.sp, l.depth = true, cur, code, *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
+	l.saves, l.realmMark, l.mid = len(vm.hostSaves), len(vm.realmSaves), vm.curMid
 	vm.drvCur = cur
 	vm.hostCallDepth++
-	res, ok := f(*(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
+	var res value.Value
+	var ok bool
+	if this := *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)); armed || vm.fastPanic == nil {
+		res, ok = f(this, args)
+	} else {
+		res, ok = vm.fastGuarded(f, this, args)
+	}
 	vm.hostCallDepth--
-	p.set = false
-	if len(vm.hostSaves) == saves {
+	p.set, l.live = false, false
+	if len(vm.hostSaves) == l.saves {
 		if !ok {
 			return value.Value{}, fastDeclined
 		}
 		return res, fastAnswered
 	}
-	vm.endHost(saves)
-	vm.realmSaveRelease(realmMark)
-	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
-	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = sp
-	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
-	if vm.curMid != mid {
-		vm.useModule(mid)
-	}
+	vm.fastRestore(l)
 	if !ok {
 		return value.Value{}, fastDeclined
 	}
 	if vm.suspendKind != suspendNone && frame == vm.run.term {
+		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 		*(*value.Value)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize+uintptr(uint16(ops))*mem.SlotSize)) = res
 		return value.Value{}, fastExitOwed
 	}
@@ -457,7 +464,7 @@ func (vm *VM) fastHostExit(h *load.HostHook, f FastHostFunc, base unsafe.Pointer
 	if left := vm.goCallLeft; left != goCallNone {
 		vm.goCallLeft = goCallNone
 		if left == goCallDeclined {
-			return false
+			return vm.fastLeftOut(h, frame, funcIdx)
 		}
 		vm.hostOut(h, frame, funcIdx, load.HandoffPC(h.Code), nil)
 		return true
@@ -472,7 +479,147 @@ func (vm *VM) fastHostExit(h *load.HostHook, f FastHostFunc, base unsafe.Pointer
 		vm.hostOut(h, frame, funcIdx, load.HandoffPC(h.Code), nil)
 		return true
 	}
+	return vm.fastLeftOut(h, frame, funcIdx)
+}
+
+// fastLeftOut has a declined call whose fast variant panicked (fastLeft) throw, and reports whether
+// it did; any other declined call is the function's HostFunc's to make.
+func (vm *VM) fastLeftOut(h *load.HostHook, frame mem.Ref, funcIdx int) bool {
+	p := vm.fastLeft
+	if p == nil {
+		return false
+	}
+	vm.fastLeft = nil
+	vm.hostOut(h, frame, funcIdx, load.HandoffPC(h.Code), vm.fastPanic(p))
+	return true
+}
+
+// fastLive is a fast variant's call in flight (fastCall) and what its return restores, for the
+// machine-code entry a panic out of the variant unwinds to (enterCaught).
+type fastLive struct {
+	live             bool
+	depth            int
+	cur, code, sp    uint64
+	saves, realmMark int
+	mid              int
+}
+
+// fastRestore undoes what a fast variant's call back into the VM left (fastCall's record l): its
+// host call bookkeeping, the stack top, the running activation and its module.
+func (vm *VM) fastRestore(l *fastLive) {
+	if len(vm.hostSaves) > l.saves {
+		vm.endHost(l.saves)
+	}
+	vm.realmSaveRelease(l.realmMark)
+	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = l.sp
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = l.cur
+	if vm.curMid != l.mid {
+		vm.useModule(l.mid)
+	}
+}
+
+// enterCaught runs enter, a machine-code entry at the innermost lowered depth, catching a panic out
+// of a fast variant's call the code makes (fastLive): the call is left made, throwing what
+// SetFastPanic makes of the panic, as fastCall's return would have left it, and the code is the
+// call's exit's. The record of a call in flight above it (a call the variant made back into the VM
+// entered this one) is kept while this entry's code makes calls of its own.
+//
+// An entry catches where that is cheaper than each call catching its own (fastGuarded): an entry after
+// an exit (the driver's) always, a call's entry from Go (callIn, enterNative) once its callee was seen
+// to make such calls (fastArm), and a job drain's never, its state where a panic unwinds not the
+// driver's to resume. The entry that catches is the innermost lowered one (fastCatchAt).
+func (vm *VM) enterCaught(enter func() uint64) (code uint64) {
+	at := vm.fastCatchAt
+	vm.fastCatchAt = vm.loweredDepth + 1
+	nested := vm.fastNest()
+	defer func() {
+		if vm.fast.live && vm.fastPanic != nil {
+			if p := recover(); p != nil {
+				code = vm.fastPanicked(p)
+			}
+		}
+		if nested {
+			vm.fastUnnest()
+		}
+		vm.fastCatchAt = at
+	}()
+	return enter()
+}
+
+// fastNest keeps the record of a fast variant's call in flight above a machine-code entry (a call the
+// variant made back into the VM entered it), which the calls its code makes replace, and reports
+// whether there was one; fastUnnest takes it back at the entry's end.
+func (vm *VM) fastNest() bool {
+	if !vm.fast.live {
+		return false
+	}
+	vm.fastOuter = append(vm.fastOuter, vm.fast)
+	vm.fast.live = false
+	return true
+}
+
+func (vm *VM) fastUnnest() {
+	n := len(vm.fastOuter) - 1
+	vm.fast, vm.fastOuter = vm.fastOuter[n], vm.fastOuter[:n]
+}
+
+// enterHookedCaught is load.EnterHooked with the VM's hook, made by enterCaught.
+func (vm *VM) enterHookedCaught(cf *load.CompiledFn, off int, w *uint64, arena *byte, consts *uint64) uint64 {
+	return vm.enterCaught(func() uint64 { return load.EnterHooked(cf, off, w, arena, consts, &vm.hook) })
+}
+
+// callInCaught is load.CallIn with the VM's hook, made by enterCaught.
+func (vm *VM) callInCaught(cf *load.CompiledFn, arena *byte) uint64 {
+	return vm.enterCaught(func() uint64 { return load.CallIn(cf, arena, &vm.hook) })
+}
+
+// fastArmed reports whether target's entries from Go catch (enterCaught), and else names target as the
+// entry fastGuarded arms.
+func (vm *VM) fastArmed(target uint32) bool {
+	if int(target) < len(vm.fastArm) && vm.fastArm[target] {
+		return true
+	}
+	vm.fastEntryFn = target + 1
 	return false
+}
+
+// armFast has the entries from Go of the function a call catching its own panic (fastGuarded) was
+// made under catch from now on (fastArmed).
+func (vm *VM) armFast() {
+	t := int(vm.fastEntryFn) - 1
+	if t < 0 {
+		return
+	}
+	if t >= len(vm.fastArm) {
+		vm.fastArm = append(vm.fastArm, make([]bool, t+1-len(vm.fastArm))...)
+	}
+	vm.fastArm[t] = true
+}
+
+// fastGuarded is f's call under an entry that catches no panic out of it: a panic declines the call,
+// left for its exit to throw (fastLeft).
+func (vm *VM) fastGuarded(f FastHostFunc, this value.Value, args []value.Value) (res value.Value, ok bool) {
+	vm.armFast()
+	defer func() {
+		if p := recover(); p != nil {
+			vm.fastLeft, res, ok = p, value.Value{}, false
+		}
+	}()
+	return f(this, args)
+}
+
+// fastPanicked is enterCaught's catch of p: the fast variant's call is left made, throwing.
+func (vm *VM) fastPanicked(p any) uint64 {
+	l := &vm.fast
+	l.live = false
+	vm.hostCallDepth = l.depth
+	vm.pendHost.set = false
+	vm.fastRestore(l)
+	vm.mem.WriteUint8(mem.HdrHostCall, 0)
+	vm.goCallLeft = goCallNone
+	vm.hostOut(&vm.hook, mem.Ref(uint32(l.cur)), int(uint32(l.cur>>32)), load.HandoffPC(l.code), vm.fastPanic(p))
+	return l.code
 }
 
 // What a call jitcore's handGoCall made in place leaves its exit (goCallLeft), for a function with a

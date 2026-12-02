@@ -65,8 +65,14 @@ type HostFunc func(vm *VM, this value.Value, args []value.Value) (value.Value, e
 // call's bookkeeping, as V8's fast API calls (v8::CFunction) call a C function: it reads its
 // arguments and answers, and makes no throw. ok false has the call made by the function's HostFunc
 // instead, as if the fast variant had not run. It needs nothing of the VM; a call back into the VM it
-// makes all the same (through a captured handle) is made as from any host function.
+// makes all the same (through a captured handle) is made as from any host function. A panic out of it
+// has the call throw what SetFastPanic makes of it: caught where machine code was entered, not at each
+// call, where that entry catches (VM.enterCaught).
 type FastHostFunc func(this value.Value, args []value.Value) (res value.Value, ok bool)
+
+// SetFastPanic has a panic out of a fast variant (FastHostFunc) throw f(p) from its call. Without it,
+// the panic unwinds on.
+func (vm *VM) SetFastPanic(f func(p any) error) { vm.fastPanic = f }
 
 // DefineHostFunc registers fn in the host-function table and returns a callable value: a
 // (callable) object whose internal cell is tagged host with the table index as its target. The
@@ -2253,8 +2259,18 @@ func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byt
 	vm.loweredDepth++
 	savedDrv, savedTerm := vm.drvCur, vm.run.term
 	vm.run.term = f
-	code := load.EnterHooked(cf, 0, (*uint64)(unsafe.Pointer(&w[0])), &arena[0],
-		(*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])), &vm.hook)
+	entryFn := vm.fastEntryFn
+	var code uint64
+	if win, consts := (*uint64)(unsafe.Pointer(&w[0])), (*uint64)(unsafe.Pointer(&arena[vm.constBodyRef()])); vm.fastArmed(target) {
+		code = vm.enterHookedCaught(cf, 0, win, &arena[0], consts)
+	} else {
+		nested := vm.fastNest()
+		code = load.EnterHooked(cf, 0, win, &arena[0], consts, &vm.hook)
+		if nested {
+			vm.fastUnnest()
+		}
+	}
+	vm.fastEntryFn = entryFn
 	var out hostOut
 	if vm.run.out.set {
 		out, vm.run.out = vm.run.out, hostOut{}
@@ -2376,7 +2392,18 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 	vm.run.term = mem.Ref(f)
 	h := &vm.hook
 	h.InFrame, h.InOps, h.InArgc, h.InID, h.InThis = f, ops, uint64(n), uint64(target), [2]uint64{this.Kind, this.Payload}
-	code := load.CallIn(nf.Code, (*byte)(base), h)
+	entryFn := vm.fastEntryFn
+	var code uint64
+	if vm.fastArmed(target) {
+		code = vm.callInCaught(nf.Code, (*byte)(base))
+	} else {
+		nested := vm.fastNest()
+		code = load.CallIn(nf.Code, (*byte)(base), h)
+		if nested {
+			vm.fastUnnest()
+		}
+	}
+	vm.fastEntryFn = entryFn
 	vm.loweredDepth--
 	vm.drvCur, vm.run.term = savedDrv, savedTerm
 	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
