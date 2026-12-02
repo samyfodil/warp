@@ -16,7 +16,7 @@ def main():
     print("posix" in sys.builtin_module_names, errno.ENOENT, errno.errorcode[2])
     d = os.getcwd()
     print(os.path.isabs(d), os.path.realpath(".") == d)
-    base = os.path.join(os.environ.get("TMPDIR", "/tmp"), "warp_os_%d" % os.getpid())
+    base = os.path.join(os.environ.get("TMPDIR", os.environ.get("TEMP", "/tmp")), "warp_os_%d" % os.getpid())
     if os.path.exists(base):
         for n in os.listdir(base):
             os.unlink(os.path.join(base, n))
@@ -64,7 +64,12 @@ def main():
         print("EBADF", e.errno == errno.EBADF)
 
     print(os.path.realpath(".") == d, os.path.abspath("x") == os.path.join(d, "x"))
-    print(os.fsencode("a\udcff"), os.fsdecode(b"a\xff") == "a\udcff")
+    # The file system's error handler: surrogateescape over bytes names, surrogatepass over Windows'
+    # UTF-16 ones, where a byte that is not UTF-8 names nothing.
+    try:
+        print(os.fsencode("a\udcff"), os.fsdecode(b"a\xff") == "a\udcff")
+    except UnicodeDecodeError as e:
+        print(sys.getfilesystemencodeerrors(), os.fsencode("a\udcff"), e.reason)
     print(os.strerror(errno.ENOENT), os.access(d, os.R_OK), os.access("/nonexistent", os.F_OK))
     print(isinstance(os.stat_result, type), os.stat_result.n_sequence_fields, os.stat_result.n_unnamed_fields)
     fd = os.open(os.devnull, os.O_RDONLY)

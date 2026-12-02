@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/samyfodil/warp/hostos"
@@ -40,7 +39,7 @@ print(f(o, 10), g["h"](o), g["h"](o))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MemCap: 64 << 20, Out: &out, Host: hostos.Real()})
 	if err != nil {
 		t.Fatal(err)

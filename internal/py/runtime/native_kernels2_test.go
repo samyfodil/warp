@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -18,7 +17,7 @@ func runKernelProgram(t *testing.T, src string, native bool) (string, map[string
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, NativeEager: native, NoNative: !native, CallStats: true})
 	if err != nil {
 		t.Fatal(err)

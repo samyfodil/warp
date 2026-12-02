@@ -52,7 +52,7 @@ def mk():
 
 
 c2 = mk()
-print([(f.rsplit("/", 1)[-1], l, n) for f, l, n in c2.cr_origin])
+print([(f.replace("\\", "/").rsplit("/", 1)[-1], l, n) for f, l, n in c2.cr_origin])
 c2.close()
 sys.set_coroutine_origin_tracking_depth(0)
 c3 = co()

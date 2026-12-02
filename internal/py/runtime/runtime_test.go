@@ -43,7 +43,10 @@ var modes = []mode{
 // files). The accelerators are on except in the pure mode; a program whose output differs with them (a few
 // messages, docs/56 §7.62) has name.accel.want, a standard CPython's, and name.want, CPython's with
 // the accelerators blocked.
-// testdata/unix holds the programs for Linux and macOS, testdata/<GOOS> those for one system.
+// testdata/unix holds the programs for Linux and macOS, testdata/<GOOS> those for one system. On Windows
+// a program runs in UTF-8 mode, as its wants were recorded, and its output is compared with Windows'
+// CPython's: name.windows.want (name.windows.accel.want) where that differs from the others, with
+// Windows' line ends.
 //
 // The legs run in parallel (programLegs), each in a process of its own (programChild): no program sees
 // another's working directory, signal handlers, descriptor numbers or child processes (resourcemod.py
@@ -69,13 +72,13 @@ func TestPrograms(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		pureWant, err := os.ReadFile(strings.TrimSuffix(file, ".py") + ".want")
+		pureWant, err := programWant(file, ".windows.want", ".want")
 		if err != nil {
 			t.Fatal(err)
 		}
-		accelWant, err := os.ReadFile(strings.TrimSuffix(file, ".py") + ".accel.want")
+		accelWant, err := programWant(file, ".windows.accel.want", ".accel.want", ".windows.want", ".want")
 		if err != nil {
-			accelWant = pureWant
+			t.Fatal(err)
 		}
 		for _, m := range modes {
 			want := accelWant
@@ -119,6 +122,9 @@ func TestPrograms(t *testing.T) {
 				}
 				var out bytes.Buffer
 				opts := Options{Out: &out, GCStress: m.gcStress, NoAccelerators: m.pure, Host: hostos.Real()}
+				if goruntime.GOOS == "windows" {
+					opts.Config.Flags.UTF8Mode = 1
+				}
 				// gcstress collects at every call and back edge, so it runs as python -S: the program's
 				// roots are what it tests, and the other modes import site.
 				if m.gcStress {
@@ -140,6 +146,28 @@ func TestPrograms(t *testing.T) {
 			})
 		}
 	}
+}
+
+// programWant is the first of a program's want files with the given suffixes that this system has: the
+// .windows ones only on Windows, where the output has Windows' line ends.
+func programWant(file string, suffixes ...string) ([]byte, error) {
+	base := strings.TrimSuffix(file, ".py")
+	var err error
+	for _, s := range suffixes {
+		windows := strings.HasPrefix(s, ".windows.")
+		if windows && goruntime.GOOS != "windows" {
+			continue
+		}
+		var b []byte
+		if b, err = os.ReadFile(base + s); err != nil {
+			continue
+		}
+		if goruntime.GOOS == "windows" {
+			b = bytes.ReplaceAll(b, []byte("\n"), []byte("\r\n"))
+		}
+		return b, nil
+	}
+	return nil, err
 }
 
 // programLegs runs TestPrograms' legs in child processes, as many at once as GOMAXPROCS: the gcstress
@@ -548,7 +576,7 @@ func TestCollects(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MemCap: 4 << 20, Out: &out, Host: hostos.Real(), GCStress: m.gcStress})
 		if err != nil {
 			t.Fatal(err)

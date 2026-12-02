@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	"strings"
 	"testing"
@@ -30,7 +29,7 @@ func TestDictKeysNative(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var out bytes.Buffer
+			var out progOut
 			r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native})
 			if err != nil {
 				t.Fatal(err)

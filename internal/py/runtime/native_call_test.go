@@ -3,7 +3,6 @@
 package runtime
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -248,7 +247,7 @@ print(run(150, 200000))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, NativeEager: true})
 	if err != nil {
 		t.Fatal(err)

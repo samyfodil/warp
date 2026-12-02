@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"errors"
 	goruntime "runtime"
 	"testing"
@@ -19,7 +18,7 @@ func runThreaded(t *testing.T, src string, opts Options, limit time.Duration) (s
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	opts.Out = &out
 	r, err := New(art, opts)
 	if err != nil {

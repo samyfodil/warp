@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	goruntime "runtime"
 	"strings"
 	"testing"
@@ -122,7 +121,7 @@ for i in range(3):
 			if err != nil {
 				t.Fatal(err)
 			}
-			var out bytes.Buffer
+			var out progOut
 			r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 			if err != nil {
 				t.Fatal(err)
@@ -223,7 +222,7 @@ print(eprobe(1))
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native})
 		if err != nil {
 			t.Fatal(err)
@@ -329,7 +328,7 @@ print(run(objs, fns, 3), ga(items[3], "label"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			var out bytes.Buffer
+			var out progOut
 			r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 			if err != nil {
 				t.Fatal(err)
@@ -435,7 +434,7 @@ print(run(items, s, 3), s.DEBUG)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 		if err != nil {
 			t.Fatal(err)
@@ -491,7 +490,7 @@ print(sum(probe(o, late) for _ in range(100)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, NativeEager: true, CallStats: true})
 	if err != nil {
 		t.Fatal(err)
@@ -596,7 +595,7 @@ print(hot(3), other.LANGUAGE_CODE, sorted(other.__dict__))
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 		if err != nil {
 			t.Fatal(err)
@@ -756,7 +755,7 @@ print(run(3))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, NativeEager: true, CallStats: true})
 	if err != nil {
 		t.Fatal(err)

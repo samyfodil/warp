@@ -10,7 +10,7 @@ def mix(n):
 
 
 print(mix(90))
-d = os.path.join(os.environ.get("TMPDIR", "/tmp"), "warp_files_%d" % os.getpid())
+d = os.path.join(os.environ.get("TMPDIR", os.environ.get("TEMP", "/tmp")), "warp_files_%d" % os.getpid())
 os.mkdir(d)
 p = os.path.join(d, "a.txt")
 with open(p, "w") as f:
@@ -54,8 +54,9 @@ except ValueError as e:
     print("ValueError")
 try:
     open(d)
-except IsADirectoryError as e:
-    print("IsADirectoryError", e.errno)
+except OSError as e:
+    # EISDIR on POSIX; Windows' C runtime refuses to open a directory with EACCES.
+    print(type(e).__name__, e.errno)
 with open(p + "2", "x", encoding="utf-16") as f:
     pass
 with open(p, "w", encoding="utf-16") as f:
@@ -90,7 +91,9 @@ class Upper(io.RawIOBase):
 
 
 print(io.BufferedReader(Upper(b"shout")).read())
-w = open(p, "w")
+# A file left open at exit, buffered data and all; the null device, which a Windows program can
+# leave open while the directory is removed.
+w = open(os.devnull, "w")
 w.write("unclosed")
 for n in os.listdir(d):
     os.unlink(os.path.join(d, n))

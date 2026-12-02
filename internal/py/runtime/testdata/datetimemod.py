@@ -59,7 +59,12 @@ g = time.gmtime(1700000000)
 print(g, g.tm_year, g.tm_yday, g.tm_zone, g.tm_gmtoff, tuple(g))
 print(time.strftime('%Y-%m-%d %H:%M:%S %a %A %b %B %j %U %W %w %u %V %G %y %e %C %D %F %T %R %I %p %%', g))
 print(time.asctime(g), time.strftime('%c|%x|%X', g), time.struct_time((2020, 1, 2, 3, 4, 5, 3, 2, 0)))
-print(time.strptime('2023-11-14 22:13:20', '%Y-%m-%d %H:%M:%S')[:8], time.gmtime(0)[:6], time.gmtime(-86400)[:3])
+try:
+    before = time.gmtime(-86400)[:3]
+except OSError as e:
+    # Windows' C runtime has no time before the epoch.
+    before = (type(e).__name__, e.errno)
+print(time.strptime('2023-11-14 22:13:20', '%Y-%m-%d %H:%M:%S')[:8], time.gmtime(0)[:6], before)
 print(type(time.time()), time.time_ns() > 0, time.monotonic() <= time.monotonic(), time.localtime().tm_year > 2000, abs(time.mktime(time.localtime(1e9)) - 1e9) < 1)
 try:
     time.strftime('%Y', (2020, 13, 1, 0, 0, 0, 0, 1, 0))

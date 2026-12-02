@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -103,7 +102,7 @@ func TestNativeMatchesInterpreter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real(), NoNative: !native})
 		if err != nil {
 			t.Fatal(err)
@@ -161,7 +160,7 @@ print(seen)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real()})
 	if err != nil {
 		t.Fatal(err)

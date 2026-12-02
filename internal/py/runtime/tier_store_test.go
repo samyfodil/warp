@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/samyfodil/warp/hostos"
@@ -110,7 +109,7 @@ func TestStoreTempDeaths(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real()})
 		if err != nil {
 			t.Fatal(err)

@@ -22,7 +22,7 @@ AttributeError readonly attribute
 None None None {}
 g Q.g {} <function Q.g
 70 30 g True
-g() requires a code object with 0 free vars, not 1
+g() requires a code object with 0 free vars,
 1 kk True
 True True
 fgmod  math True

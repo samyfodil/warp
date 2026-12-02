@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	goruntime "runtime"
 	"testing"
 
@@ -50,7 +49,7 @@ print(len(acc), acc[0] is acc, sys.getrefcount(acc) > 100)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 		if err != nil {
 			t.Fatal(err)

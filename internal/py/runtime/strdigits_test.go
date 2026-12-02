@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,7 +28,7 @@ for name, f in [("str", lambda: str(huge)), ("int", lambda: int(text)), ("int_ba
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, Host: hostos.Real()})
 	if err != nil {
 		t.Fatal(err)

@@ -7,7 +7,13 @@ P(sorted(k for k in dir(pyexpat) if not k.startswith('__')))
 P(pyexpat.__doc__, errors.__doc__, model.__doc__, errors.__name__, model.__name__)
 P(sorted(errors.codes.items())[:5], len(errors.codes), errors.messages[1], errors.XML_ERROR_SYNTAX)
 P([k for k in vars(errors)][:8], [k for k in vars(model)])
-P(pyexpat.ErrorString(1), pyexpat.ErrorString(0), pyexpat.ErrorString(999), pyexpat.ErrorString(2**32+3))
+def error_string(code):
+    try:
+        return pyexpat.ErrorString(code)
+    except OverflowError:
+        # ErrorString takes a C long, which is 32 bits on Windows.
+        return 'OverflowError'
+P(pyexpat.ErrorString(1), pyexpat.ErrorString(0), pyexpat.ErrorString(999), error_string(2**32+3))
 P(pyexpat.XMLParserType, pyexpat.XMLParserType.__doc__, pyexpat.ExpatError, pyexpat.ExpatError.__module__, pyexpat.error is pyexpat.ExpatError)
 P(repr(pyexpat.expat_CAPI).split(' at ')[0])
 P(sorted(vars(pyexpat.XMLParserType)))
@@ -169,7 +175,7 @@ p.StartElementHandler = boom; p.CharacterDataHandler = print
 try: p.Parse(b"<a>x</a>", True)
 except ZeroDivisionError as e:
     import traceback
-    P([(f.name, f.lineno, f.filename.split("/")[-1]) for f in traceback.extract_tb(e.__traceback__)])
+    P([(f.name, f.lineno, f.filename.replace("\\", "/").split("/")[-1]) for f in traceback.extract_tb(e.__traceback__)])
 P(p.StartElementHandler, p.CharacterDataHandler, p.ErrorCode)
 try: p.Parse(b"<b/>", True)
 except Exception as e: P(type(e).__name__, e)

@@ -26,7 +26,7 @@ tests = [
  lambda: unicodedata.normalize(S("NFC"), S("é")),
  lambda: list(string.Formatter().parse(S("a{b}c"))),
  lambda: contextvars.ContextVar(S("v")).name,
- lambda: os.fspath(S("/tmp")), lambda: type(os.fspath(S("/tmp"))).__name__, lambda: os.path.exists(S("/tmp")),
+ lambda: os.fspath(S("/tmp")), lambda: type(os.fspath(S("/tmp"))).__name__, lambda: os.path.exists(S(".")),
  lambda: sys.intern(S("x")), lambda: getattr(types, S("SimpleNamespace")).__name__,
  lambda: operator.methodcaller(S("upper"))("a"),
  lambda: type("Q", (), {"__slots__": (S("x"),)})().__class__.__slots__,

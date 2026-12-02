@@ -67,13 +67,18 @@ print(list(enumerate(d.items())), list(enumerate(L("ab"), 5)))
 	if !strings.Contains(want, "RuntimeError dictionary changed size during iteration") {
 		t.Fatalf("the interpreter's output changed: %s", want)
 	}
-	left := 0
-	for key, c := range st.OpHandoffs {
-		if strings.Contains(key, "FORITER") {
-			left += c
+	forIters := func(st Stats) int {
+		k := 0
+		for key, c := range st.OpHandoffs {
+			if strings.Contains(key, "FORITER") {
+				k += c
+			}
 		}
+		return k
 	}
-	if left > n/100 {
+	// The start's imports iterate too, on Windows over map (importlib's _path_join).
+	_, start := runNativeTier(t, "import itertools\n", true)
+	if left := forIters(st) - forIters(start); left > n/100 {
 		t.Fatalf("%d FORITER handoffs for %d rounds of 9 loops: %v", left, n, st.OpHandoffs)
 	}
 }

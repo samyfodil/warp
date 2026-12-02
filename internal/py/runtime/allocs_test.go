@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/samyfodil/warp/hostos"
@@ -109,7 +108,7 @@ func allocsRuntime(t *testing.T) *Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MemCap: 64 << 20, Out: &out, Host: hostos.Real(), NoNative: true})
 	if err != nil {
 		t.Fatal(err)

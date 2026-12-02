@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -22,7 +21,7 @@ func runMarkProgram(t *testing.T, name, src string, gcStress bool, set func(*Run
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	opts := Options{Out: &out, GCStress: gcStress, Host: hostos.Real()}
 	if gcStress {
 		opts.Config.Flags.NoSite = 1

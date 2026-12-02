@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	"strings"
 	"testing"
@@ -61,7 +60,7 @@ if hasattr(select, "poll"):
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	host := &hostos.Host{FS: bareFS{hostos.Real().FS}, Env: hostos.Real().Env, Proc: bareProc{}}
 	r, err := New(art, Options{Out: &out, Host: host})
 	if err != nil {
@@ -104,7 +103,7 @@ print("environ", len(os.environ), "pid", os.getpid(), "uid", os.getuid(), "uname
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	// site needs a working directory (venv's abspath of an empty sys.executable): python -S.
 	opts := Options{Out: &out}
 	opts.Config.Flags.NoSite = 1

@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -105,7 +104,7 @@ func runNativeTier(t *testing.T, src string, native bool) (string, Stats) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real(), NoNative: !native, CallStats: true})
 	if err != nil {
 		t.Fatal(err)

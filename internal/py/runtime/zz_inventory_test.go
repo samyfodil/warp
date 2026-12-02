@@ -46,7 +46,7 @@ func TestZZInventory(t *testing.T) {
 		if covered[id] != "" {
 			cov = "K"
 		}
-		name := functionStr(uint64(id))
+		name := new(Runtime).functionStr(uint64(id))
 		if c := clsOf[id]; c != "" && cls == "" {
 			name = c + "." + builtins[id].name
 		}

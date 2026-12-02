@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -141,7 +140,7 @@ func TestNativeAttrTemplates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real(), NoNative: !native, NoShapes: !shapes})
 		if err != nil {
 			t.Fatal(err)
@@ -240,7 +239,7 @@ print(get(p, 3))
 			if err != nil {
 				t.Fatal(err)
 			}
-			var out bytes.Buffer
+			var out progOut
 			r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real(), NoShapes: !shapes})
 			if err != nil {
 				t.Fatal(err)
@@ -291,7 +290,7 @@ print(run(m, 3), sys.getrefcount(m) - before)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real()})
 		if err != nil {
 			t.Fatal(err)
@@ -344,7 +343,7 @@ print(sys.getrefcount(v) - before - len(objs), objs[-1].b is v, list(vars(objs[-
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real()})
 		if err != nil {
 			t.Fatal(err)
@@ -433,7 +432,7 @@ print(D.n)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, CallStats: true, Host: hostos.Real()})
 		if err != nil {
 			t.Fatal(err)
@@ -480,7 +479,7 @@ print(scan(re.compile("a"), ["a", "b"] * 500))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real(), CallStats: true})
 	if err != nil {
 		t.Fatal(err)
@@ -522,7 +521,7 @@ print(read([V(1), V(2)], 500))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Host: hostos.Real(), CallStats: true})
 	if err != nil {
 		t.Fatal(err)

@@ -37,7 +37,11 @@ print(d)
 x = []
 for _ in range(3000):
     x = [x]
-print(len(repr(x)))
+try:
+    print(len(repr(x)))
+except RecursionError:
+    # CPython 3.12's C recursion limit is 3000 on Windows, 10000 elsewhere.
+    print("RecursionError")
 
 
 def triangle(n):

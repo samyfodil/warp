@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	goruntime "runtime"
 	"strings"
@@ -24,7 +23,7 @@ func TestNativeBuiltinKernels(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 		if err != nil {
 			t.Fatal(err)
@@ -108,7 +107,7 @@ print([sys.getrefcount(x) - b for x, b in zip(xs, before)])
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native})
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,28 @@
+536
+nt \ a\b
+False 2 ENOENT
+True True
+6
+7 True 0o666 stat_result 10
+['f.txt']
+f.txt True False True <DirEntry 'f.txt'>
+FNF 2 /nonexistent/x [WinError 3] The system cannot find the path specified: '/nonexistent/x'
+FEE 17 True Cannot create a file when that file already exists
+f.txt True
+['g.txt', 'l']
+b'hello\n'
+1 1 True
+True True
+False
+[]
+x\y ('a/b', '.txt') True
+True True 4
+EBADF True
+True True
+surrogatepass b'a\xed\xb3\xbf' invalid start byte
+No such file or directory True False
+True 10 3
+b'' True
+True False
+b'piped' b''
+['warp.test']

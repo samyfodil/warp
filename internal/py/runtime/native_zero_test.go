@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -15,7 +14,7 @@ func runZeroProgram(t *testing.T, src string) (string, Stats) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, CallStats: true, Host: hostos.Real()})
 	if err != nil {
 		t.Fatal(err)

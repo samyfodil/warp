@@ -94,7 +94,8 @@ def outer():
 try:
     fd.__code__ = outer().__code__
 except ValueError as e:
-    print(e)
+    # The count after "not" CPython formats from an int with %zd, which is garbage on Windows.
+    print(str(e).rpartition(" not ")[0])
 inn = outer()
 k = types.FunctionType(inn.__code__, {}, 'kk', None, inn.__closure__)
 print(k(), k.__name__, outer().__code__ is outer().__code__)

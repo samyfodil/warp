@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"fmt"
 	"math/bits"
 	"math/rand"
@@ -199,7 +198,7 @@ func dictModelRuntime(t *testing.T) *Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{MemCap: 1 << 30, Out: &out, NoNative: true})
 	if err != nil {
 		t.Fatal(err)

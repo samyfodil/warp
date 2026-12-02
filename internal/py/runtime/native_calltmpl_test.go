@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"fmt"
 	"testing"
 
@@ -16,7 +15,7 @@ func runNativeSrc(t *testing.T, src string, native bool) (string, int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, NoNative: !native})
 	if err != nil {
 		t.Fatal(err)

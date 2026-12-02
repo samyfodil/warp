@@ -20,7 +20,10 @@ func TestSigTimerLateGoroutine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	alrm := uint64(1) << uint(sigNum("SIGALRM")-1)
+	if r.sigNum("SIGALRM") == 0 {
+		t.Skipf("%s has no SIGALRM and no interval timers", r.platform())
+	}
+	alrm := uint64(1) << uint(r.sigNum("SIGALRM")-1)
 	late := func() {
 		r.sigPending.And(^alrm)
 		r.sigs().timers[0] = &sigTimer{stop: make(chan struct{}), deadline: time.Now().Add(-time.Millisecond)}

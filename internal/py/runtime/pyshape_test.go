@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/samyfodil/warp/hostos"
@@ -27,7 +26,7 @@ func TestPyShapes(t *testing.T) {
 	defer SetNoNativeForTest(false)()
 	for _, mode := range []struct{ on, native bool }{{false, false}, {true, false}, {true, true}} {
 		on := mode.on
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MemCap: 64 << 20, Out: &out, Host: hostos.Real(), NoShapes: !on, NoNative: !mode.native})
 		if err != nil {
 			t.Fatal(err)

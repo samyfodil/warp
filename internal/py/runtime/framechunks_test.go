@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	"testing"
 
@@ -30,7 +29,7 @@ func TestFrameChunks(t *testing.T) {
 		if native {
 			defer SetNativeThresholdForTest(0)()
 		}
-		var out bytes.Buffer
+		var out progOut
 		opts.Out, opts.Host, opts.NoNative = &out, hostos.Real(), !native
 		if opts.GCStress {
 			opts.Config.Flags.NoSite = 1

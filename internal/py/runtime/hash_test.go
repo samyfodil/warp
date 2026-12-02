@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"testing"
 	"unsafe"
 
@@ -25,7 +24,7 @@ func TestStrHashMatchesCPython(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{MaxStack: 1 << 20, Out: &out, Config: Config{HashSeed: &seed}, Host: hostos.Real()})
 		if err != nil {
 			t.Fatal(err)

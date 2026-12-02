@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -20,7 +19,7 @@ func TestXMLParsersFreed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, Host: hostos.Real()})
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +49,7 @@ func TestXMLParserMemoryCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
+	var out progOut
 	r, err := New(art, Options{Out: &out, Host: hostos.Real(), MemCap: 16 << 20})
 	if err != nil {
 		t.Fatal(err)

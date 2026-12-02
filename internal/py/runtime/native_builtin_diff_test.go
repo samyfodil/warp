@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	goruntime "runtime"
 	"testing"
@@ -23,7 +22,7 @@ func TestNativeBuiltinDifferential(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out bytes.Buffer
+		var out progOut
 		r, err := New(art, Options{Out: &out, NoNative: !native, NativeEager: native, CallStats: true})
 		if err != nil {
 			t.Fatal(err)
