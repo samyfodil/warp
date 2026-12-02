@@ -154,27 +154,32 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	}
 	hostCont := -1
 	if !method {
-		// A host function's call exits with the host call mark, the callee's slot and argument
-		// count in HdrScratch0, and the continuation's address and the constant pool's offset in
-		// HdrScratch1 and HdrScratch2, for the trampoline's hook (load.HostHook) to make it, the
-		// arguments let go of and the result in the out slot, and go on at the continuation.
+		// A host function's call is made in place, R11 the jump to the continuation, past the
+		// call's handoff (jitcore's handGoCall, through mem.HdrGoCall), with the callee's slot and
+		// argument count in HdrScratch0. Where it is not, the call exits there with the host call
+		// mark, and the jump's address and the constant pool's offset in HdrScratch1 and HdrScratch2
+		// are for the trampoline's hook (load.HostHook) to make it, the arguments let go of and the
+		// result in the out slot, and go on at the continuation.
 		t.a.emit(0x48, 0x81, 0xBF) // cmp qword [rdi+b kind], KMeth
 		t.a.u32(slot(b))
 		t.a.u32(uint32(model.KMeth))
 		notMeth := t.a.jLongCond(0x85)
 		t.pcMem(true, []byte{0xC7}, 0, pcRSI, mem.HdrScratch0) // mov qword [rsi+HdrScratch0], b|c<<16
 		t.a.u32(uint32(b) | uint32(c)<<16)
-		t.pcMem(false, []byte{0xC6}, 0, pcRSI, mem.HdrHostCall) // mov byte [rsi+HdrHostCall], 1
-		t.a.emit(1)
-		t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+continuation]
-		hostCont = t.a.label()
-		t.a.u32(0)
-		t.pcMem(true, []byte{0x89}, pcR11, pcRSI, mem.HdrScratch1)
 		t.a.emit(0x49, 0x89, 0xD3) // mov r11, rdx
 		t.a.emit(0x49, 0x29, 0xF3) // sub r11, rsi: the constant pool's offset
 		t.pcMem(true, []byte{0x89}, pcR11, pcRSI, mem.HdrScratch2)
+		t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+the jump to the continuation]
+		lea := t.a.label()
+		t.a.u32(0)
+		t.pcMem(true, []byte{0x89}, pcR11, pcRSI, mem.HdrScratch1)
+		t.pcMem(false, []byte{0xFF}, 4, pcRSI, mem.HdrGoCall) // jmp qword [rsi+HdrGoCall]
 		t.handoff()
 		t.t.HostCalls = append(t.t.HostCalls, t.t.Exits[len(t.t.Exits)-1])
+		t.a.patchRel32At(lea, t.a.label())
+		t.a.emit(0xE9) // jmp rel32: the continuation
+		hostCont = t.a.label()
+		t.a.u32(0)
 		t.a.patchRel32At(notMeth, t.a.label())
 	}
 	builtin := t.pyBuiltinCall(method, b, c, &slow)

@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"slices"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
@@ -158,10 +159,12 @@ func (r *Runtime) publishContext() {
 
 // initBuiltinKernels publishes the builtin kernel table (mem.HdrPyBuiltinKernels), an entry per
 // builtin id and then one per builtin type id, the builtins' count in the word before the entries,
-// the kernels' entry table (mem.HdrJitCore) the call templates jump through and the kind table
-// (mem.HdrPyCounted).
+// the kernels' entry table (mem.HdrJitCore) the call templates jump through, the kind table
+// (mem.HdrPyCounted) and the runtime as the host calls' callee (GoCall).
 func (r *Runtime) initBuiltinKernels() error {
 	r.m.WriteUint64(mem.HdrJitCore, jitcore.Table())
+	r.goCallee.C = r
+	jitcore.SetGoCallee(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())), &r.goCallee)
 	for k := range mem.PyCountedBytes {
 		r.m.WriteUint8(mem.HdrPyCounted+mem.Ref(k), model.KindBits(uint64(k)))
 	}

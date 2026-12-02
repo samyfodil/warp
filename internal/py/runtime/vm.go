@@ -22,6 +22,7 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/heap"
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
@@ -519,11 +520,13 @@ type Runtime struct {
 	linker   nativeLinker
 	ptab     shared.Native
 	natChain []natFrame
-	// hook is the host call hook of runNative's entries (HostExit). hostDone is set when HostExit made
-	// a call the code cannot go on past, hostErr what it raised.
+	// hook is the host call hook of runNative's entries (HostExit). hostDone is set when HostExit or
+	// GoCall made a call the code cannot go on past, hostErr what it raised. goCallee names the
+	// runtime in its arena's header, for the host calls machine code makes in place (GoCall).
 	hook     load.HostHook
 	hostDone bool
 	hostErr  error
+	goCallee jitcore.GoCalleeHolder
 	// goCode is the code callIn enters (goEntryCode), its way of n arguments at goOffs[n]: none
 	// without the native tier or under GC stress.
 	goCode *load.CompiledFn

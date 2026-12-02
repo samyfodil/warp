@@ -90,7 +90,9 @@ type pyCallExits struct {
 	slow       pySlow
 	tbs        []int
 	continueAt []int
-	ctorAt     []int
+	// hostB is the B to the continuation a host function's call made in place goes on at.
+	hostB  []int
+	ctorAt []int
 	// noInit is a construct's CBZ of a plan with no __init__.
 	noInit int
 }
@@ -107,22 +109,25 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	fn, builtin, typed := t.pyBuiltinCall(method, b, c, &x.slow)
 	t.a.patchBCond(fn, len(t.a.buf))
 	if !method {
-		// A host function's call (x9 the callee's kind) exits with the host call mark, the
-		// callee's slot and argument count in HdrScratch0, and the continuation's address and the
-		// constant pool's offset in HdrScratch1 and HdrScratch2, for the trampoline's hook
-		// (load.HostHook) to make it, the arguments let go of and the result in the out slot, and
-		// go on at the continuation.
+		// A host function's call (x9 the callee's kind) is made in place, X17 the B to the
+		// continuation, the call's handoff past it (jitcore's handGoCall, through mem.HdrGoCall),
+		// with the callee's slot and argument count in HdrScratch0. Where it is not, the call exits
+		// there with the host call mark, and the B's address and the constant pool's offset in
+		// HdrScratch1 and HdrScratch2 are for the trampoline's hook (load.HostHook) to make it, the
+		// arguments let go of and the result in the out slot, and go on at the continuation.
 		t.a.cmpXImm(9, uint32(model.KMeth))
 		notMeth := t.a.bCond(condNE)
 		t.a.movImm64(17, uint64(b)|uint64(c)<<16)
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
-		t.a.movz(17, 1, 0)
-		t.a.emit32(0x39000000 | uint32(mem.HdrHostCall)<<10 | regArena<<5 | 17) // strb w17, [x1, HdrHostCall]
-		x.continueAt = append(x.continueAt, len(t.a.buf))
-		t.a.emit32(0x10000000 | 17)                                               // adr x17, the continuation
-		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch1)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch1]
 		t.a.emit32(0xCB000000 | regArena<<16 | regConsts<<5 | 17)                 // sub x17, x2, x1: the constant pool's offset
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch2)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch2]
+		adr := len(t.a.buf)
+		t.a.emit32(0x10000000 | 17)                                               // adr x17, the B to the continuation
+		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch1)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch1]
+		t.ldrAbs(16, regArena, mem.HdrGoCall)
+		t.a.emit32(0xD61F0000 | 16<<5) // br x16
+		t.a.patchAdr(adr, len(t.a.buf))
+		x.hostB = append(x.hostB, t.a.bUncond())
 		t.handoff()
 		t.t.HostCalls = append(t.t.HostCalls, t.t.Exits[len(t.t.Exits)-1])
 		t.a.patchBCond(notMeth, len(t.a.buf))
@@ -191,6 +196,9 @@ func (t *tmpl) pyCallResume(x *pyCallExits) {
 		to := t.t.Resume - at
 		w := binary.LittleEndian.Uint32(t.a.buf[at:])
 		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+	}
+	for _, at := range x.hostB {
+		t.a.patchBUncond(at, t.t.Resume)
 	}
 }
 

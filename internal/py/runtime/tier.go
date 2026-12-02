@@ -8,6 +8,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/heap"
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
@@ -482,21 +483,50 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 // does not make, the exit.
 func (r *Runtime) HostExit(h *load.HostHook) {
 	h.Back = 0
-	code, m := h.Code, r.m
+	if r.hostDone {
+		// GoCall made the call in place.
+		return
+	}
+	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
+	resume, consts := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), *(*uint64)(unsafe.Add(base, mem.HdrScratch2))
+	base, ok := r.callHost(base, h.Code)
+	if !ok {
+		return
+	}
+	h.Resume = resume
+	h.Arena = uintptr(base)
+	h.Window = uintptr(base) + uintptr(uint32(*(*uint64)(unsafe.Add(base, mem.HdrCurrent)))) + mem.FrameHeaderSize
+	h.Consts = uintptr(base) + uintptr(consts)
+	h.Back = 1
+}
+
+// GoCall is HostExit's call made in place by the code (jitcore's handGoCall), at the exit whose
+// handoff is at at: where the code cannot go on past it, the exit's hook finds it made (hostDone) or
+// makes it.
+func (r *Runtime) GoCall(base, at unsafe.Pointer) (unsafe.Pointer, bool) {
+	return r.callHost(base, jitcore.HandoffCode(at))
+}
+
+// callHost makes the call of a host function the exit with code at the activation names, the
+// arena at base, and reports the arena's base after it and whether the code goes on past it: the
+// call made, its arguments let go of and its result, one reference, in the out slot, and nothing due
+// that runNative sees to. It makes no call where the interpreter's step must see to something first
+// (a tracer, a thread or signal asking for the GIL, an interrupt, a collection); one the code cannot
+// go on past leaves runNative its CALL-DONE (hostDone).
+func (r *Runtime) callHost(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
+	m := r.m
 	// The header and the frame's registers are read in place, from the arena's base before the call
 	// and again after (a call may move it).
-	base := unsafe.Pointer(unsafe.SliceData(m.Bytes()))
 	cur, dw := *(*uint64)(unsafe.Add(base, mem.HdrCurrent)), *(*uint64)(unsafe.Add(base, mem.HdrPyDepth))
 	ops := *(*uint64)(unsafe.Add(base, mem.HdrScratch0))
-	resume, consts := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), *(*uint64)(unsafe.Add(base, mem.HdrScratch2))
 	if uint32(dw) != 0 || r.tracers != 0 || m.Attention() != 0 && (m.InterruptRequested() || r.switchOrGCDue()) {
-		return
+		return base, false
 	}
 	b, c := uintptr(uint16(ops)), int(uint16(ops>>16))
 	at := uintptr(uint32(cur)) + mem.FrameHeaderSize + b*mem.SlotSize
 	fn := r.hostFn(base, *(*Value)(unsafe.Add(base, at)))
 	if fn == nil {
-		return
+		return base, false
 	}
 	roots, pend := len(r.roots), len(r.pend)
 	r.frames[len(r.frames)-1].pc = int(load.HandoffPC(code))
@@ -522,14 +552,10 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	}
 	if err != nil || len(r.pend) != pend || len(r.zero) > r.zeroKept || r.zeroDue || m.Attention()>>32 != 0 && r.switchOrGCDue() {
 		r.hostDone, r.hostErr = true, err
-		return
+		return base, false
 	}
 	m.SetInlineFree(r.inlineDeaths())
-	h.Resume = resume
-	h.Arena = uintptr(base)
-	h.Window = uintptr(base) + uintptr(uint32(cur)) + mem.FrameHeaderSize
-	h.Consts = uintptr(base) + uintptr(consts)
-	h.Back = 1
+	return base, true
 }
 
 // noteOwed counts an owed exit at instruction h of frame by its op, the kind of the old value its

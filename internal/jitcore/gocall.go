@@ -6,11 +6,11 @@ import (
 	"github.com/samyfodil/warp/internal/mem"
 )
 
-// A GoCallee makes the calls handGoCall makes in place: a call from machine code of a host function
-// with a Go fast variant (value.FuncFlagGoFast), its function cell and operands where a host call's
-// exit leaves them (mem.HdrScratch0 and HdrScratch1), at the exit's handoff (HandoffCode). GoCall
-// reports the arena's base after the call and whether the variant answered; the call is the exit's
-// to make where it did not.
+// A GoCallee makes the calls handGoCall makes in place: a host function's call from machine code,
+// its operands where the call's exit leaves them (mem.HdrScratch0 on), at the exit's handoff
+// (HandoffCode). GoCall reports the arena's base after the call and whether the code goes on past
+// it, the result in the out slot; where it does not, the code takes the exit, with the host call mark
+// (mem.HdrHostCall).
 type GoCallee interface {
 	GoCall(base, at unsafe.Pointer) (unsafe.Pointer, bool)
 }
