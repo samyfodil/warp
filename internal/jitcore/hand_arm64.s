@@ -1,4 +1,5 @@
 #include "textflag.h"
+#include "funcdata.h"
 #include "go_asm.h"
 
 // The hand-written kernels (hand.go). Entered by a template's BR with R0 the window, R1 the arena,
@@ -2431,17 +2432,22 @@ host:
 	// driver calls, told the function cell and the operands (mem.HdrHostCall).
 	CMP  $const_hkFuncKindHost, R7
 	BNE  handoff
-	MOVWU const_hkFuncFlags(R4), R7
-	LSR  $const_hkNativeShift, R7, R7
+	MOVWU const_hkFuncFlags(R4), R16
+	LSR  $const_hkNativeShift, R16, R7
 	CBZ  R7, hostexit
 	SUB  $1, R7, R7
 	MOVD const_hkJitCore(R1), R16
 	MOVD (R16)(R7<<3), R16
 	JMP  (R16)
 hostexit:
+	// R16: the function's flags.
 	SUB  R1, R4, R7
 	MOVD R7, const_hkScratch0(R1)
 	MOVD R9, const_hkScratch1(R1)
+	TBZ  $const_hkFuncGoFastBit, R16, hostmark
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
+hostmark:
 	MOVD $1, R7
 	MOVB R7, const_hkHostCall(R1)
 handoff:
@@ -14578,6 +14584,53 @@ TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
 
 // handTextEnd marks where the kernels' code ends (TextRange).
 TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
+	RET
+
+// handGoCall makes in place the call of a host function with a Go fast variant
+// (value.FuncFlagGoFast), entered from handCall, through HdrGoCall, with the function cell and the
+// operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). It lies past the
+// kernels' code (Text), which may run from a copy, so it runs from Go's own and its call into Go is
+// one Go's unwinder walks. goCall makes it, told the arena and the
+// exit's handoff: past an answer the code goes on at R17, the window and the constant pool moved
+// with the arena; past a decline it makes the exit. Its frame keeps R30, the return into the
+// trampoline that entered the code, where a Go function keeps its own, so Go's unwinder walks from
+// goCall through this frame to the trampoline's; the assembler tracks the frame's size only through
+// an ADD or SUB of RSP. Its top word, 72(RSP), is left as it is: the trampoline's prologue saved the
+// frame pointer there (R29 names it). The template code keeps no value in a register across the call.
+TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
+	NO_LOCAL_POINTERS
+	SUB  $80, RSP
+	MOVD R30, (RSP)
+	MOVD R1, 8(RSP)
+	ADD  $4, R17, R3
+	MOVD R3, 16(RSP)
+	MOVD R0, 40(RSP)
+	MOVD R1, 48(RSP)
+	MOVD R2, 56(RSP)
+	MOVD R17, 64(RSP)
+	CALL ·goCall(SB)
+	MOVD 24(RSP), R1
+	MOVBU 32(RSP), R3
+	MOVD 48(RSP), R4
+	MOVD 40(RSP), R0
+	MOVD 56(RSP), R2
+	MOVD 64(RSP), R17
+	MOVD (RSP), R30
+	ADD  $80, RSP
+	SUB  R4, R1, R4
+	ADD  R4, R0, R0
+	ADD  R4, R2, R2
+	CBZ  R3, declined
+	JMP  (R17)
+declined:
+	MOVD $1, R7
+	MOVB R7, const_hkHostCall(R1)
+	HANDOFF
+
+// goCallKernel is handGoCall's address (HdrGoCall).
+TEXT ·goCallKernel(SB), NOSPLIT, $0-8
+	MOVD $·handGoCall(SB), R0
+	MOVD R0, ret+0(FP)
 	RET
 
 // textRange is the kernels' code (Text): handEntries' address and the bytes to handTextEnd.

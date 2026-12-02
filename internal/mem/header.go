@@ -239,8 +239,14 @@ const (
 	// (model.KindBits), so machine code tests a kind with one load.
 	HdrPyCounted   = HdrStrCursor + 24
 	PyCountedBytes = 256
+	// HdrGoCallee is the address of the runtime's jitcore.GoCallee holder, which jitcore's handGoCall
+	// calls host functions' fast variants through, written by the runtime when it makes the arena.
+	HdrGoCallee = HdrPyCounted + PyCountedBytes
+	// HdrGoCall is handGoCall's address, which arm64's handCall jumps to from wherever its code runs:
+	// a copy of the kernels' code (execmem.Carry) reaches nothing past itself by a relative branch.
+	HdrGoCall = HdrGoCallee + 8
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrPyCounted + PyCountedBytes
+	HeaderSize = HdrGoCall + 8
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64

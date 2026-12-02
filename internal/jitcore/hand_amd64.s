@@ -1,4 +1,5 @@
 #include "textflag.h"
+#include "funcdata.h"
 #include "go_asm.h"
 
 // The hand-written kernels (hand.go). Entered by a template's jump with DI the window, SI the arena,
@@ -2533,8 +2534,51 @@ host:
 hostexit:
 	MOVQ AX, const_hkScratch0(SI)
 	MOVQ CX, const_hkScratch1(SI)
+	TESTL $const_hkFuncGoFast, const_hkFuncFlags(SI)(AX*1)
+	JEQ  hostmark
+	JMP  ·handGoCall(SB)
+hostmark:
 	MOVB $1, const_hkHostCall(SI)
 handoff:
+	HANDOFF
+
+// handGoCall makes in place the call of a host function with a Go fast variant
+// (value.FuncFlagGoFast), entered from handCall with the function cell and the operands where a host
+// call's exit leaves them (HdrScratch0 and HdrScratch1). goCall makes it, told the arena and the
+// exit's handoff: past an answer the code goes on at R11, the window and the constant pool moved
+// with the arena; past a decline it makes the exit. The word above the pushes is the return into the
+// trampoline that entered the code, so Go's unwinder walks from goCall through this frame to the
+// trampoline's.
+TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
+	NO_LOCAL_POINTERS
+	PUSHQ R11
+	PUSHQ DX
+	PUSHQ DI
+	PUSHQ SI
+	PUSHQ $0
+	PUSHQ $0
+	MOVQ R11, AX
+	SUBQ $const_hkHandoffLen, AX
+	PUSHQ AX
+	PUSHQ SI
+	CALL ·goCall(SB)
+	POPQ AX
+	POPQ AX
+	POPQ SI
+	POPQ AX
+	POPQ R12
+	POPQ DI
+	POPQ DX
+	POPQ R11
+	MOVQ SI, R13
+	SUBQ R12, R13
+	ADDQ R13, DI
+	ADDQ R13, DX
+	TESTB AL, AL
+	JEQ  declined
+	JMP  R11
+declined:
+	MOVB $1, const_hkHostCall(SI)
 	HANDOFF
 
 // handDefineProp: R[a].name = R[c] as CreateDataProperty, name const b, for a plain, extensible
@@ -14530,3 +14574,9 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 // the call site's miss path, whose address its jump left in R11.
 TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
 	JMP  R11
+
+// goCallKernel is handGoCall's address (HdrGoCall).
+TEXT ·goCallKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handGoCall(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET

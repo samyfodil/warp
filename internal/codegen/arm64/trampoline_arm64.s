@@ -69,7 +69,9 @@ TEXT ·getg(SB), NOSPLIT, $0-8
 // (HOSTBACK), the interrupt word checked again; without, the exit is returned. Each entry notes the
 // running goroutine for RequestInterrupt (NoteGoroutine), a resume too: a host call that let go of
 // the GIL may have run another goroutine's code. 16(RSP) keeps the
-// exit across the call, which a nested entry's exits overwrite h's Code with.
+// exit across the call, which a nested entry's exits overwrite h's Code with. The code exits with
+// the arena's base in R1, where it moved if a call the code made in place (jitcore's handGoCall)
+// grew it.
 TEXT ·callNativeHooked(SB), $16-48
 	NO_LOCAL_POINTERS
 	MOVD code+0(FP), R9
@@ -87,7 +89,7 @@ noted:
 	MOVWU const_hdrInterrupt(R1), R10
 	CBNZ R10, hintr
 	CALL (R9)
-	MOVD membase+16(FP), R1
+	MOVD R1, membase+16(FP)
 	MOVBU const_hdrHostCall(R1), R10
 	CMP $1, R10
 	BNE hdone
@@ -149,7 +151,7 @@ inoted:
 	MOVD ZR, R14
 	CALL (R19)
 echeck:
-	MOVD membase+0(FP), R1
+	MOVD R1, membase+0(FP)
 	MOVBU const_hdrHostCall(R1), R10
 	CMP $1, R10
 	BNE edone

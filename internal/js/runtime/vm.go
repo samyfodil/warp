@@ -17,6 +17,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/arenastr"
@@ -333,6 +334,11 @@ type VM struct {
 	hostOwner  []uint32
 	hostFree   []uint32
 	hostYoung  []uint32
+
+	// goCallee names the VM in its arena's header, for the host calls machine code makes in place
+	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit.
+	goCallee   jitcore.GoCalleeHolder
+	goCallLeft uint8
 
 	// try/catch handler stack: the records live in a pinned TagHandlers mem cell and the control words
 	// (depth, capacity, cell ref) in the mem header (HdrHandlerSP / HdrHandlerStack) so a lowered push/pop
@@ -966,6 +972,8 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	vm.tracer.H, vm.tracer.Hook = &vm.heap, vm.traceHook
 	vm.hook.Handler = vm
 	m.WriteUint64(mem.HdrJitCore, jitcore.Table())
+	vm.goCallee.C = vm
+	jitcore.SetGoCallee(unsafe.Pointer(unsafe.SliceData(m.Bytes())), &vm.goCallee)
 	for _, opt := range opts {
 		opt(vm)
 	}

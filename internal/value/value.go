@@ -1655,6 +1655,12 @@ const (
 	FuncFlagSelfThis       uint32 = 2 // bit 1: this host ctor creates its own `this` (OrdinaryCreateFromConstructor
 	// after argument validation) — construct() must NOT pre-create it, so a throwing newTarget.prototype
 	// getter runs only at the ctor's spec-correct step (DataView/Promise: after the offset / executor check).
+
+	// FuncFlagGoFast (bit FuncFlagGoFastBit) marks a host function with a Go fast variant
+	// (DefineFastHostFunc), which the call kernel calls in place, as V8's fast API calls call a C
+	// function (jitcore's handGoCall).
+	FuncFlagGoFastBit        = 9
+	FuncFlagGoFast    uint32 = 1 << FuncFlagGoFastBit
 )
 
 // ── bound-function heap layout ─────────────────────────────────────────────────────

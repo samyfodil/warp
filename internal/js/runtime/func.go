@@ -94,6 +94,9 @@ func (vm *VM) defineHost(fn HostFunc, fast FastHostFunc) (value.Value, error) {
 		return f, err
 	}
 	cell := vm.objInternal(f.Ref())
+	if fast != nil {
+		vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagGoFast)
+	}
 	vm.hostOwner[id] = cell
 	vm.hostYoung = append(vm.hostYoung, id)
 	return f, nil

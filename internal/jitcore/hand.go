@@ -893,6 +893,10 @@ const (
 	hkPropValue     = value.PropValueOff
 	hkFuncFlags     = mem.CellHeaderSize + value.FuncFlagsOff
 	hkNativeShift   = value.FuncFlagNativeShift
+	hkFuncGoFast    = value.FuncFlagGoFast
+	hkFuncGoFastBit = value.FuncFlagGoFastBit
+	hkGoCallee      = mem.HdrGoCallee
+	hkGoCall        = mem.HdrGoCall
 	hkCtorCapShift  = value.FuncFlagCtorCapShift
 	hkNoAppendBit   = 4
 	hkTAKeys        = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer

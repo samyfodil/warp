@@ -84,6 +84,8 @@ func handConcatTemplate()
 func handTASet()
 func handEncodeInto()
 func handValidateFunction()
+func handGoCall()
+func goCallKernel() uintptr
 func handIterNext()
 func handEncode()
 func handU8New()
