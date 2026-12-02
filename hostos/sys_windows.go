@@ -27,7 +27,7 @@ func access(name string, mode uint32) error {
 
 func getwd() (string, error) { return os.Getwd() }
 
-func umask(mask int) int { return 0 }
+func umask(mask int) int { return crtUmask(mask) }
 
 func terminal(fd uintptr) (bool, int, int) { return false, 0, 0 }
 

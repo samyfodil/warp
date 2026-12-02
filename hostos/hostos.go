@@ -7,9 +7,11 @@ package hostos
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"runtime"
 	"syscall"
 	"time"
 )
@@ -168,6 +170,13 @@ type Process interface {
 	Umask(mask int) int
 	// Uname is uname(2): system name, node name, release, version and machine.
 	Uname() [5]string
+}
+
+// Platformer is a host that names the system its programs see, as Go's GOOS spells it ("linux",
+// "darwin", "windows"): the conventions a runtime presents over it (Python's sys.platform and its
+// os module, path syntax, the constants). A host without it presents the system warp runs on.
+type Platformer interface {
+	Platform() string
 }
 
 // Killer is a host that lets a program signal other processes (os.kill); without it that fails with
@@ -394,6 +403,101 @@ type Pty interface {
 	Ttyname(fd int) (string, error)
 }
 
+// Registry is a host with a Windows registry: Advapi32's Reg* functions, which a Windows host's
+// programs reach through winreg. A key is the system's handle (an HKEY), the predefined keys'
+// values among them; a nil name is the NULL the function is given. Errors are the system's codes
+// (WinError), and errors.ErrUnsupported for a function the system lacks.
+type Registry interface {
+	RegOpenKeyEx(key uintptr, sub *string, options, access uint32) (uintptr, error)
+	RegCreateKey(key uintptr, sub *string) (uintptr, error)
+	RegCreateKeyEx(key uintptr, sub *string, reserved, options, access uint32) (uintptr, error)
+	RegCloseKey(key uintptr) error
+	RegDeleteKey(key uintptr, sub string) error
+	RegDeleteKeyEx(key uintptr, sub string, access, reserved uint32) error
+	RegDeleteValue(key uintptr, name *string) error
+	// RegQueryValueEx is the value's type and data, read into a buffer as large as they need.
+	RegQueryValueEx(key uintptr, name *string) (typ uint32, data []byte, err error)
+	RegSetValueEx(key uintptr, name *string, typ uint32, data []byte) error
+	RegEnumKeyEx(key uintptr, index uint32) (string, error)
+	// RegEnumValue is the index'th value's name, type and data, the buffers sized by
+	// RegQueryInfoKey's maxima.
+	RegEnumValue(key uintptr, index uint32) (name string, typ uint32, data []byte, err error)
+	RegQueryInfoKey(key uintptr) (RegKeyInfo, error)
+	RegFlushKey(key uintptr) error
+	RegConnectRegistry(machine *string, key uintptr) (uintptr, error)
+	RegLoadKey(key uintptr, sub, file string) error
+	RegSaveKey(key uintptr, file string) error
+	RegDisableReflectionKey(key uintptr) error
+	RegEnableReflectionKey(key uintptr) error
+	RegQueryReflectionKey(key uintptr) (bool, error)
+}
+
+// RegKeyInfo is what RegQueryInfoKey says of a key: its subkeys and values, and when it was last
+// written, a FILETIME.
+type RegKeyInfo struct {
+	SubKeys, Values uint32
+	LastWrite       int64
+}
+
+// SystemMessages is a host that words the Windows system's error codes as FormatMessage does,
+// in the user's language, for the WinError a program sees.
+type SystemMessages interface {
+	SystemMessage(code uint32) (string, bool)
+}
+
+// WindowsSystem is a Windows host's account of the system and of the program's own module.
+type WindowsSystem interface {
+	WindowsVersion() (WindowsVersion, error)
+	// ModuleHandle is the handle of the module the program runs in, the one that implements it.
+	ModuleHandle() uintptr
+}
+
+// TimeZoneInfo is a Windows host's time zone settings (GetTimeZoneInformation), from which a
+// program's C runtime takes its local time where TZ does not set it.
+type TimeZoneInfo interface {
+	TimeZoneInformation() (TimeZoneInformation, error)
+}
+
+// TimeZoneInformation is Windows' TIME_ZONE_INFORMATION. The biases are minutes west of UTC,
+// StandardBias and DaylightBias added to Bias in their seasons. A date with Month 0 is none; with
+// Year 0 it is the Day'th DayOfWeek (Sunday 0) of Month, Day 5 the last, else Day of Month.
+type TimeZoneInformation struct {
+	Bias, StandardBias, DaylightBias int32
+	StandardName, DaylightName       string
+	StandardDate, DaylightDate       SystemTime
+}
+
+// SystemTime is Windows' SYSTEMTIME.
+type SystemTime struct {
+	Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds uint16
+}
+
+// WindowsVersion is the version Windows gives of itself (OSVERSIONINFOEXW), and the one of its
+// kernel32.dll, which compatibility modes do not change.
+type WindowsVersion struct {
+	Major, Minor, Build, Platform                 uint32
+	ServicePack                                   string
+	ServicePackMajor, ServicePackMinor, SuiteMask uint16
+	ProductType                                   uint8
+	// PlatformVersion is kernel32.dll's product version: major, minor, build; the version above
+	// where the file's cannot be read.
+	PlatformVersion [3]uint32
+}
+
+// WinError is the Windows system error code err carries, false for an error that carries none.
+func WinError(err error) (uint32, bool) {
+	var we WindowsError
+	if errors.As(err, &we) {
+		return uint32(we), true
+	}
+	return winError(err)
+}
+
+// WindowsError is a Windows system error code as an error, which WinError reads on any system.
+type WindowsError uint32
+
+func (e WindowsError) Error() string { return fmt.Sprintf("Windows error %d", uint32(e)) }
+
 // ProxyConfig is a host that reports the system's proxy settings (macOS's SystemConfiguration, which
 // urllib reads through _scproxy); a program on a host without it has no _scproxy module.
 // SystemProxies gives nil when the system has no settings.
@@ -425,12 +529,26 @@ type Fder interface {
 	Fd() uintptr
 }
 
+// HandleStater is a host that makes the stat of an open file from its handle (an Fder's Fd) its own
+// way, rather than as its files' Stat does.
+type HandleStater interface {
+	StatHandle(h uintptr) (fs.FileInfo, error)
+}
+
 // Host is the host a program sees. Net nil gives the program no sockets.
 type Host struct {
 	FS   Fs
 	Env  Env
 	Proc Process
 	Net  Net
+}
+
+// Platform is the system h's programs see (Platformer).
+func (h *Host) Platform() string {
+	if p, ok := h.Proc.(Platformer); ok {
+		return p.Platform()
+	}
+	return runtime.GOOS
 }
 
 // Real is the host itself.
@@ -465,11 +583,18 @@ type StatSys struct {
 	Atime, Ctime, Birthtime         time.Time
 	HasBirthtime                    bool
 	Flags, Gen                      uint32 // BSD file flags and generation number, where the host has them
+	// InoHigh is the high 64 bits of a 128-bit file id (Windows'); FileAttributes and ReparseTag
+	// are Windows' file attributes and reparse tag.
+	InoHigh                    uint64
+	FileAttributes, ReparseTag uint32
 }
 
-// SysOf reads the host's stat out of a FileInfo the real file system made; for any other it fills
-// the times from ModTime.
+// SysOf reads the host's stat out of a FileInfo: one whose Sys is a StatSys, or one the real file
+// system made; for any other it fills the times from ModTime.
 func SysOf(fi fs.FileInfo) StatSys {
+	if s, ok := fi.Sys().(StatSys); ok {
+		return s
+	}
 	s, ok := sysOf(fi)
 	if !ok {
 		s = StatSys{Nlink: 1, Atime: fi.ModTime(), Ctime: fi.ModTime()}
@@ -496,8 +621,8 @@ func (realFs) OpenFile(name string, flag int, perm fs.FileMode) (File, error) {
 func (realFs) Mkdir(name string, perm fs.FileMode) error { return os.Mkdir(name, perm) }
 func (realFs) Remove(name string) error                  { return os.Remove(name) }
 func (realFs) Rename(oldname, newname string) error      { return os.Rename(oldname, newname) }
-func (realFs) Stat(name string) (fs.FileInfo, error)     { return os.Stat(name) }
-func (realFs) Lstat(name string) (fs.FileInfo, error)    { return os.Lstat(name) }
+func (realFs) Stat(name string) (fs.FileInfo, error)     { return stat(name) }
+func (realFs) Lstat(name string) (fs.FileInfo, error)    { return lstat(name) }
 func (realFs) Chmod(name string, mode fs.FileMode) error { return os.Chmod(name, mode) }
 func (realFs) Chtimes(name string, atime, mtime time.Time) error {
 	return os.Chtimes(name, atime, mtime)

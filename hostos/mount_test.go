@@ -96,3 +96,16 @@ func TestMountReadsByPosition(t *testing.T) {
 		t.Errorf("a directory's positioned read: %v, want EISDIR", err)
 	}
 }
+
+// TestMountAtFSFollowsBase: the mount is an AtFS only over one, so that a caller refuses the
+// *at() calls' flags where the host has no such calls.
+func TestMountAtFSFollowsBase(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "m")
+	if _, ok := Mount(plainFs{Real().FS}, dir, fstest.MapFS{}).(AtFS); ok {
+		t.Error("a mount over a file system without AtFS is one")
+	}
+	_, baseAt := Real().FS.(AtFS)
+	if _, ok := Mount(Real().FS, dir, fstest.MapFS{}).(AtFS); ok != baseAt {
+		t.Errorf("a mount over the real host is an AtFS: %v; the host is: %v", ok, baseAt)
+	}
+}

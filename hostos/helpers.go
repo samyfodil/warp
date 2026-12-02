@@ -5,7 +5,6 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 )
@@ -35,7 +34,7 @@ func (h *Host) LookupEnv(key string) (string, bool) {
 // TempDir is os.TempDir over h's environment: $TMPDIR, else /tmp; on Windows GetTempPath's order,
 // TMP, TEMP, USERPROFILE, then the Windows directory.
 func (h *Host) TempDir() string {
-	if runtime.GOOS != "windows" {
+	if h.Platform() != "windows" {
 		if d := h.Getenv("TMPDIR"); d != "" {
 			return d
 		}

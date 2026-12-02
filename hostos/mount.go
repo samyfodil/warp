@@ -22,9 +22,20 @@ import (
 //
 // The optional interfaces pass a path outside the mount to base. Where base lacks one, the mount
 // does what a caller does without it: Lstat and Statx stat, Unlink and Rmdir remove, Access checks
-// the mode bits, Truncate truncates an open file; the rest fail with ENOSYS.
+// the mode bits, Truncate truncates an open file; the rest fail with ENOSYS. The mount is an AtFS
+// only where base is, since a caller without one refuses the flags it alone has.
 func Mount(base Fs, dir string, fsys fs.FS) Fs {
-	return &mountFS{base: base, dir: filepath.Clean(dir), fsys: fsys}
+	m := &mountFS{base: base, dir: filepath.Clean(dir), fsys: fsys}
+	if a, ok := base.(AtFS); ok {
+		return &mountAtFS{m, a}
+	}
+	return m
+}
+
+// mountAtFS is a mount over an AtFS.
+type mountAtFS struct {
+	*mountFS
+	at AtFS
 }
 
 type mountFS struct {
@@ -97,6 +108,23 @@ func (m *mountFS) OpenFile(name string, flag int, perm fs.FileMode) (File, error
 		return nil, &fs.PathError{Op: "open", Path: name, Err: syscall.ENOENT}
 	}
 	return &mountFile{m: m, name: name, rel: r, f: f}, nil
+}
+
+// OpenCRT opens a file of the mount for reading only, as OpenFile; a host file as the host's C
+// runtime does.
+func (m *mountFS) OpenCRT(name string, oflag, pmode int) (File, error) {
+	if _, in := m.rel(name); !in {
+		f, err := OpenCRT(m.base, name, oflag, pmode)
+		return f, m.hostErr(name, err)
+	}
+	flag, ok := crtGoFlags(oflag)
+	if !ok {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: WindowsError(87)}
+	}
+	if oflag&CRTTemporary != 0 {
+		return nil, roErr("open", name)
+	}
+	return m.OpenFile(name, flag, 0)
 }
 
 func (m *mountFS) stat(name, r string) (fs.FileInfo, error) {
@@ -315,44 +343,32 @@ func (m *mountFS) Access(name string, mode uint32) error {
 	return nil
 }
 
-func (m *mountFS) AccessAt(name string, mode uint32, effective, follow bool) error {
+func (m *mountAtFS) AccessAt(name string, mode uint32, effective, follow bool) error {
 	if r, ok := m.rel(name); ok {
 		return m.accessIn(name, r, mode)
 	}
-	if a, ok := m.base.(AtFS); ok {
-		return m.hostErr(name, a.AccessAt(name, mode, effective, follow))
-	}
-	return noSys("faccessat", name)
+	return m.hostErr(name, m.at.AccessAt(name, mode, effective, follow))
 }
 
-func (m *mountFS) ChmodAt(name string, mode uint32, follow bool) error {
+func (m *mountAtFS) ChmodAt(name string, mode uint32, follow bool) error {
 	if err := m.readOnly("fchmodat", name); err != nil {
 		return err
 	}
-	if a, ok := m.base.(AtFS); ok {
-		return a.ChmodAt(name, mode, follow)
-	}
-	return noSys("fchmodat", name)
+	return m.at.ChmodAt(name, mode, follow)
 }
 
-func (m *mountFS) LinkAt(oldname, newname string, follow bool) error {
+func (m *mountAtFS) LinkAt(oldname, newname string, follow bool) error {
 	if err := m.readOnly("linkat", oldname, newname); err != nil {
 		return err
 	}
-	if a, ok := m.base.(AtFS); ok {
-		return a.LinkAt(oldname, newname, follow)
-	}
-	return noSys("linkat", newname)
+	return m.at.LinkAt(oldname, newname, follow)
 }
 
-func (m *mountFS) UtimesAt(name string, times *[2]Timespec, follow bool) error {
+func (m *mountAtFS) UtimesAt(name string, times *[2]Timespec, follow bool) error {
 	if err := m.readOnly("utimensat", name); err != nil {
 		return err
 	}
-	if a, ok := m.base.(AtFS); ok {
-		return a.UtimesAt(name, times, follow)
-	}
-	return noSys("utimensat", name)
+	return m.at.UtimesAt(name, times, follow)
 }
 
 func (m *mountFS) Chflags(name string, flags uint32, follow bool) error {
