@@ -110,7 +110,7 @@ ExpatError cannot change setting once parsing has begun: line 1, column 3 26
 0 1
 True
 False
-[('<module>', 169, 'pyexpatmod.py'), ('StartElement', 423, 'pyexpat.c'), ('boom', 167, 'pyexpatmod.py')]
+[('<module>', 175, 'pyexpatmod.py'), ('StartElement', 423, 'pyexpat.c'), ('boom', 173, 'pyexpatmod.py')]
 None None 35
 ExpatError parsing finished: line 1, column 3
 ['x']
