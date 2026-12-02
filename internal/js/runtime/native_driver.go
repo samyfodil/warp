@@ -388,9 +388,9 @@ func (vm *VM) hostBack(h *load.HostHook, cur, code uint64) {
 	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 	e := unsafe.Add(base, uintptr(*(*uint32)(unsafe.Add(base, mem.HdrFnTable)))+uintptr(uint32(cur>>32))<<mem.FnTabEntryShift)
 	h.Resume = *(*uint64)(unsafe.Add(e, mem.FnTabAddrOff)) + uint64(uint32(code))
-	h.Consts = (*byte)(unsafe.Add(base, *(*uint32)(unsafe.Add(e, mem.FnTabConstsOff))))
-	h.Window = (*byte)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize))
-	h.Arena, h.Back = (*byte)(base), 1
+	h.Consts = uintptr(base) + uintptr(*(*uint32)(unsafe.Add(e, mem.FnTabConstsOff)))
+	h.Window = uintptr(base) + uintptr(uint32(cur)) + mem.FrameHeaderSize
+	h.Arena, h.Back = uintptr(base), 1
 }
 
 // pressureAt is HeapPressure for HostExit, which remembers the heap cursor of a check that found none:

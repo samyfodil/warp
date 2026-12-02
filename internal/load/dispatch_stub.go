@@ -47,11 +47,12 @@ func Enter(c *CompiledFn, off int, window *uint64, arena *byte, consts *uint64) 
 
 // HostHook is the backends' host call hook, which no code on this host makes.
 type HostHook struct {
-	Handler               HostHandler
-	Code                  uint64
-	Back                  uint64
-	Resume                uint64
-	Arena, Window, Consts *byte
+	Handler HostHandler
+	Code    uint64
+	Back    uint64
+	Resume  uint64
+	// Arena, Window and Consts are arena addresses, which the Go collector does not trace.
+	Arena, Window, Consts uintptr
 	// What callIn enters a call entry with: the callee's frame, the arena offset of the call's operand
 	// region (the function at 16, the arguments from 32), the argument count, the callee's flat id and
 	// this.

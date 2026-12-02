@@ -526,9 +526,9 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	}
 	m.SetInlineFree(r.inlineDeaths())
 	h.Resume = resume
-	h.Arena = (*byte)(base)
-	h.Window = (*byte)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize))
-	h.Consts = (*byte)(unsafe.Add(base, uintptr(consts)))
+	h.Arena = uintptr(base)
+	h.Window = uintptr(base) + uintptr(uint32(cur)) + mem.FrameHeaderSize
+	h.Consts = uintptr(base) + uintptr(consts)
 	h.Back = 1
 }
 

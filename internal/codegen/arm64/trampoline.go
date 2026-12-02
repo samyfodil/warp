@@ -31,11 +31,12 @@ func getg() unsafe.Pointer
 // for the code to continue past the call, or leaves Back 0 to have the exit returned. Nested entries
 // share h: Handler reads Code before it calls into the runtime and sets the rest after.
 type HostHook struct {
-	Handler               HostHandler
-	Code                  uint64
-	Back                  uint64
-	Resume                uint64
-	Arena, Window, Consts *byte
+	Handler HostHandler
+	Code    uint64
+	Back    uint64
+	Resume  uint64
+	// Arena, Window and Consts are arena addresses, which the Go collector does not trace.
+	Arena, Window, Consts uintptr
 	// What callIn enters a call entry with: the callee's frame, the arena offset of the call's operand
 	// region (the function at 16, the arguments from 32), the argument count, the callee's flat id and
 	// this.
