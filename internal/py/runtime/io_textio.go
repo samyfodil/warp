@@ -714,9 +714,13 @@ func (r *Runtime) textConfigure(self Value, st mem.Ref, encoding, errs, newline 
 	r.ioSetInt(st, txUniversal, b2i(newline[0] == model.KNone || nl == ""))
 	r.ioSetInt(st, txTranslate, b2i(newline[0] == model.KNone))
 	r.ioSetInt(st, txWriteTranslate, b2i(!(newline[0] == value.KindString && nl == "")))
+	// Without a newline, writes end lines with the platform's separator (the C type's writenl).
 	writeNL := nl
 	if writeNL == "" {
 		writeNL = "\n"
+		if r.platform() == "windows" {
+			writeNL = "\r\n"
+		}
 	}
 	wnl, err := r.newStr(writeNL)
 	if err != nil {
@@ -1420,7 +1424,7 @@ func init() {
 		if err != nil {
 			return err
 		}
-		n, err := r.intArgOf(v, "_CHUNK_SIZE")
+		n, err := r.numberAsSsize(v, "ValueError")
 		if err != nil {
 			return err
 		}

@@ -18,7 +18,11 @@ func (r *Runtime) chflags(p *pathT, fv Value, follow bool) error {
 		return raise("TypeError", "%s() argument 'flags' must be int, not %s", p.fn, r.typeName(fv))
 	}
 	flags := new(big.Int).And(r.bigOf(iv), new(big.Int).SetUint64(math.MaxUint64)).Uint64()
-	if err := r.audit("os.chflags", []Value{p.obj, r.uintValue(flags)}); err != nil {
+	fl, err := r.newUint64(flags)
+	if err != nil {
+		return err
+	}
+	if err := r.audit("os.chflags", []Value{p.obj, fl}); err != nil {
 		return err
 	}
 	host, err := r.at(p, defaultDirFd)

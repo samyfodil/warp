@@ -113,7 +113,7 @@ func (r *Runtime) gethostCommon(name string, addrs []hostos.Sockaddr) (Value, er
 
 // asSocketT is PyLong_AsSocket_t: a descriptor number as a C long.
 func (r *Runtime) asSocketT(v Value) (int, error) {
-	n, err := r.asLong(v)
+	n, err := r.clinicLong(v)
 	if err != nil {
 		return 0, err
 	}

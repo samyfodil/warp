@@ -123,7 +123,7 @@ func init() {
 		if err := fdFollowInvalid("chown", p.fd, follow); err != nil {
 			return Value{}, err
 		}
-		if err := r.audit("os.chown", []Value{p.obj, r.uintValue(uint64(uint32(uid))), r.uintValue(uint64(uint32(gid))), auditDirFd(dirFd)}); err != nil {
+		if err := r.audit("os.chown", []Value{p.obj, Int(int64(uint32(uid))), Int(int64(uint32(gid))), auditDirFd(dirFd)}); err != nil {
 			return Value{}, err
 		}
 		if p.fd != -1 {
@@ -162,7 +162,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.audit("os.chown", []Value{pv, r.uintValue(uint64(uint32(uid))), r.uintValue(uint64(uint32(gid))), Int(-1)}); err != nil {
+		if err := r.audit("os.chown", []Value{pv, Int(int64(uint32(uid))), Int(int64(uint32(gid))), Int(-1)}); err != nil {
 			return Value{}, err
 		}
 		c, ok := r.chowner()
@@ -187,7 +187,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.audit("os.chown", []Value{Int(int64(fd)), r.uintValue(uint64(uint32(uid))), r.uintValue(uint64(uint32(gid))), Int(-1)}); err != nil {
+		if err := r.audit("os.chown", []Value{Int(int64(fd)), Int(int64(uint32(uid))), Int(int64(uint32(gid))), Int(-1)}); err != nil {
 			return Value{}, err
 		}
 		return None, r.fdChown(Int(int64(fd)), uid, gid, false)

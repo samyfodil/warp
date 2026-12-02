@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"fmt"
-	"runtime"
 	"sort"
 	"syscall"
 	"time"
@@ -40,57 +39,60 @@ type sigState struct {
 	sigint   [65]bool // siginterrupt's flags
 }
 
-// The signal numbers this host uses: glibc's on Linux, macOS's on darwin, the CRT's on Windows.
-var sigNums = func() map[string]int {
-	switch runtime.GOOS {
-	case "darwin":
-		return map[string]int{"SIGHUP": 1, "SIGINT": 2, "SIGQUIT": 3, "SIGILL": 4, "SIGTRAP": 5, "SIGABRT": 6, "SIGIOT": 6,
-			"SIGEMT": 7, "SIGFPE": 8, "SIGKILL": 9, "SIGBUS": 10, "SIGSEGV": 11, "SIGSYS": 12, "SIGPIPE": 13, "SIGALRM": 14,
-			"SIGTERM": 15, "SIGURG": 16, "SIGSTOP": 17, "SIGTSTP": 18, "SIGCONT": 19, "SIGCHLD": 20, "SIGTTIN": 21,
-			"SIGTTOU": 22, "SIGIO": 23, "SIGXCPU": 24, "SIGXFSZ": 25, "SIGVTALRM": 26, "SIGPROF": 27, "SIGWINCH": 28,
-			"SIGINFO": 29, "SIGUSR1": 30, "SIGUSR2": 31}
-	case "windows":
-		return map[string]int{"SIGINT": 2, "SIGILL": 4, "SIGFPE": 8, "SIGSEGV": 11, "SIGTERM": 15, "SIGBREAK": 21, "SIGABRT": 22}
-	}
-	return map[string]int{"SIGHUP": 1, "SIGINT": 2, "SIGQUIT": 3, "SIGILL": 4, "SIGTRAP": 5, "SIGABRT": 6, "SIGIOT": 6,
+// platformSigNums are each platform's signal numbers: glibc's on Linux, macOS's, the CRT's on
+// Windows.
+var platformSigNums = map[string]map[string]int{
+	"linux": {"SIGHUP": 1, "SIGINT": 2, "SIGQUIT": 3, "SIGILL": 4, "SIGTRAP": 5, "SIGABRT": 6, "SIGIOT": 6,
 		"SIGBUS": 7, "SIGFPE": 8, "SIGKILL": 9, "SIGUSR1": 10, "SIGSEGV": 11, "SIGUSR2": 12, "SIGPIPE": 13, "SIGALRM": 14,
 		"SIGTERM": 15, "SIGSTKFLT": 16, "SIGCHLD": 17, "SIGCLD": 17, "SIGCONT": 18, "SIGSTOP": 19, "SIGTSTP": 20,
 		"SIGTTIN": 21, "SIGTTOU": 22, "SIGURG": 23, "SIGXCPU": 24, "SIGXFSZ": 25, "SIGVTALRM": 26, "SIGPROF": 27,
-		"SIGWINCH": 28, "SIGIO": 29, "SIGPOLL": 29, "SIGPWR": 30, "SIGSYS": 31, "SIGRTMIN": 34, "SIGRTMAX": 64}
-}()
-
-func sigNum(name string) int { return sigNums[name] }
-
-// nsig is NSIG: one past the largest signal number.
-var nsig = map[string]int{"darwin": 32, "windows": 23}[runtime.GOOS]
-
-func init() {
-	if nsig == 0 {
-		nsig = 65
-	}
+		"SIGWINCH": 28, "SIGIO": 29, "SIGPOLL": 29, "SIGPWR": 30, "SIGSYS": 31, "SIGRTMIN": 34, "SIGRTMAX": 64},
+	"darwin": {"SIGHUP": 1, "SIGINT": 2, "SIGQUIT": 3, "SIGILL": 4, "SIGTRAP": 5, "SIGABRT": 6, "SIGIOT": 6,
+		"SIGEMT": 7, "SIGFPE": 8, "SIGKILL": 9, "SIGBUS": 10, "SIGSEGV": 11, "SIGSYS": 12, "SIGPIPE": 13, "SIGALRM": 14,
+		"SIGTERM": 15, "SIGURG": 16, "SIGSTOP": 17, "SIGTSTP": 18, "SIGCONT": 19, "SIGCHLD": 20, "SIGTTIN": 21,
+		"SIGTTOU": 22, "SIGIO": 23, "SIGXCPU": 24, "SIGXFSZ": 25, "SIGVTALRM": 26, "SIGPROF": 27, "SIGWINCH": 28,
+		"SIGINFO": 29, "SIGUSR1": 30, "SIGUSR2": 31},
+	"windows": {"SIGINT": 2, "SIGILL": 4, "SIGFPE": 8, "SIGSEGV": 11, "SIGTERM": 15, "SIGBREAK": 21, "SIGABRT": 22},
 }
 
-// validSignal is a signal number the host has: Linux reserves 32 and 33 for its threads library.
-func validSignal(s int) bool {
-	switch runtime.GOOS {
+// sigNums are the platform's signal numbers by name.
+func (r *Runtime) sigNums() map[string]int { return platformSigNums[r.platform()] }
+
+func (r *Runtime) sigNum(name string) int { return r.sigNums()[name] }
+
+// nsig is NSIG: one past the largest signal number.
+func (r *Runtime) nsig() int {
+	switch r.platform() {
+	case "darwin":
+		return 32
+	case "windows":
+		return 23
+	}
+	return 65
+}
+
+// validSignal is a signal number the platform has: Linux reserves 32 and 33 for its threads
+// library.
+func (r *Runtime) validSignal(s int) bool {
+	switch r.platform() {
 	case "linux":
 		return s >= 1 && s < 65 && s != 32 && s != 33
 	case "windows":
-		for _, n := range sigNums {
+		for _, n := range r.sigNums() {
 			if n == s {
 				return true
 			}
 		}
 		return false
 	}
-	return s >= 1 && s < nsig
+	return s >= 1 && s < r.nsig()
 }
 
 // sigDefaultIgnored are the signals whose default action is to do nothing; the stop signals are
 // here too, as a runtime cannot stop. Every other default action ends the run.
-func sigDefaultIgnored(s int) bool {
+func (r *Runtime) sigDefaultIgnored(s int) bool {
 	for _, n := range []string{"SIGCHLD", "SIGCONT", "SIGURG", "SIGWINCH", "SIGSTOP", "SIGTSTP", "SIGTTIN", "SIGTTOU", "SIGINFO"} {
-		if v, ok := sigNums[n]; ok && v == s {
+		if v, ok := r.sigNums()[n]; ok && v == s {
 			return true
 		}
 	}
@@ -113,11 +115,11 @@ func (r *Runtime) sigs() *sigState {
 			r.sig.handlers[i] = Int(0)
 		}
 		// CPython's start-up: SIGINT raises KeyboardInterrupt, SIGPIPE and SIGXFSZ are ignored.
-		r.sig.handlers[sigNum("SIGINT")] = Value{model.KBuiltin, uint64(defaultIntHandler)}
-		if p := sigNum("SIGPIPE"); p != 0 {
+		r.sig.handlers[r.sigNum("SIGINT")] = Value{model.KBuiltin, uint64(defaultIntHandler)}
+		if p := r.sigNum("SIGPIPE"); p != 0 {
 			r.sig.handlers[p] = Int(1)
 		}
-		if x := sigNum("SIGXFSZ"); x != 0 {
+		if x := r.sigNum("SIGXFSZ"); x != 0 {
 			r.sig.handlers[x] = Int(1)
 		}
 		r.sigFatalUpdate()
@@ -132,7 +134,7 @@ func (r *Runtime) sigFatalUpdate() {
 	r.sigMu.Unlock()
 	var m uint64
 	for s := 1; s < 65; s++ {
-		if bit := uint64(1) << uint(s-1); r.sig.handlers[s] == Int(0) && validSignal(s) && !sigDefaultIgnored(s) && blocked&bit == 0 {
+		if bit := uint64(1) << uint(s-1); r.sig.handlers[s] == Int(0) && r.validSignal(s) && !r.sigDefaultIgnored(s) && blocked&bit == 0 {
 			m |= bit
 		}
 	}
@@ -234,7 +236,7 @@ func (r *Runtime) sigDispatch() error {
 		switch {
 		case h == Int(1):
 		case h == Int(0):
-			if !sigDefaultIgnored(s) {
+			if !r.sigDefaultIgnored(s) {
 				return &SignalExit{s}
 			}
 		default:
@@ -270,7 +272,7 @@ func (r *Runtime) sigArg(v Value) (int, error) {
 		return 0, err
 	}
 	n := r.intOf(iv)
-	if !n.IsInt64() || n.Int64() < 1 || n.Int64() >= int64(nsig) {
+	if !n.IsInt64() || n.Int64() < 1 || n.Int64() >= int64(r.nsig()) {
 		return 0, raise("ValueError", "signal number out of range")
 	}
 	return int(n.Int64()), nil
@@ -468,7 +470,7 @@ func (r *Runtime) fireTimer(st *sigState, which int, t *sigTimer) bool {
 		}
 	}
 	r.sigMu.Unlock()
-	r.Signal(sigNum(itimerSignals[which]))
+	r.Signal(r.sigNum(itimerSignals[which]))
 	return done
 }
 
@@ -517,7 +519,7 @@ func init() {
 		if !isDflIgn(h) && !r.isCallable(h) {
 			return Value{}, raise("TypeError", "signal handler must be signal.SIG_IGN, signal.SIG_DFL, or a callable object")
 		}
-		if s == sigNum("SIGKILL") || s == sigNum("SIGSTOP") || !validSignal(s) {
+		if s == r.sigNum("SIGKILL") || s == r.sigNum("SIGSTOP") || !r.validSignal(s) {
 			return Value{}, r.osErr(syscall.EINVAL)
 		}
 		if isDflIgn(h) {
@@ -550,7 +552,7 @@ func init() {
 			return Value{}, err
 		}
 		n := r.intOf(iv)
-		if !n.IsInt64() || n.Int64() < 0 || n.Int64() >= 65 || n.Int64() != 0 && !validSignal(int(n.Int64())) {
+		if !n.IsInt64() || n.Int64() < 0 || n.Int64() >= 65 || n.Int64() != 0 && !r.validSignal(int(n.Int64())) {
 			return Value{}, r.osErr(syscall.EINVAL)
 		}
 		if n.Int64() == 0 {
@@ -568,14 +570,14 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if name, ok := glibcSigNames[s]; ok && runtime.GOOS == "linux" {
+		if name, ok := glibcSigNames[s]; ok && r.platform() == "linux" {
 			return r.newStr(name)
 		}
-		if runtime.GOOS == "linux" && s >= 34 {
+		if r.platform() == "linux" && s >= 34 {
 			return r.newStr(fmt.Sprintf("Real-time signal %d", s-34))
 		}
-		if runtime.GOOS != "linux" {
-			for name, n := range sigNums {
+		if r.platform() != "linux" {
+			for name, n := range r.sigNums() {
 				if n == s {
 					return r.newStr(name[3:])
 				}
@@ -589,7 +591,7 @@ func init() {
 		}
 		var m uint64
 		for s := 1; s < 65; s++ {
-			if validSignal(s) {
+			if r.validSignal(s) {
 				m |= 1 << uint(s-1)
 			}
 		}
@@ -617,7 +619,12 @@ func init() {
 		st.wakeup = fd
 		return Int(int64(old)), nil
 	})
-	if runtime.GOOS != "windows" {
+	for _, name := range []string{"siginterrupt", "alarm", "setitimer", "getitimer", "pause", "pthread_sigmask", "sigpending",
+		"sigwait", "sigwaitinfo", "sigtimedwait", "pthread_kill"} {
+		onlyOn("_signal", name, "linux", "darwin")
+	}
+	onlyOn("_signal", "pidfd_send_signal", "linux")
+	{
 		modFn("_signal", "siginterrupt", func(r *Runtime, args []Value) (Value, error) {
 			if err := arity("siginterrupt", args, 2, 2); err != nil {
 				return Value{}, err
@@ -630,7 +637,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if !validSignal(s) {
+			if !r.validSignal(s) {
 				return Value{}, r.osErr(syscall.EINVAL)
 			}
 			r.sigs().sigint[s] = flag
@@ -745,7 +752,7 @@ func init() {
 				return Value{}, r.osErr(syscall.EINVAL)
 			}
 			// SIGKILL and SIGSTOP cannot be blocked.
-			st.blocked &^= 1<<uint(sigNum("SIGKILL")-1) | 1<<uint(sigNum("SIGSTOP")-1)
+			st.blocked &^= 1<<uint(r.sigNum("SIGKILL")-1) | 1<<uint(r.sigNum("SIGSTOP")-1)
 			r.sigMu.Unlock()
 			r.sigFatalUpdate()
 			r.sigAttention()
@@ -813,29 +820,28 @@ func init() {
 			if err := arity("pthread_kill", args, 2, 2); err != nil {
 				return Value{}, err
 			}
-			id, err := r.intArgOf(args[0], "pthread_kill")
+			id, err := r.ulongMaskArg(args[0], "pthread_kill", 1)
 			if err != nil {
 				return Value{}, err
 			}
-			iv, err := r.toIndex(args[1])
+			s, err := r.clinicInt(args[1])
 			if err != nil {
 				return Value{}, err
 			}
-			s := int(r.intOf(iv).Int64())
-			if _, ok := r.threads[id]; !ok {
+			if _, ok := r.threads[int64(id)]; !ok {
 				return Value{}, r.osErr(syscall.ESRCH)
 			}
 			if s == 0 {
 				return None, nil
 			}
-			if !validSignal(s) {
+			if !r.validSignal(s) {
 				return Value{}, r.osErr(syscall.EINVAL)
 			}
 			r.sigs()
 			r.Signal(s)
 			return None, r.sigDispatch()
 		})
-		if runtime.GOOS == "linux" {
+		{
 			modFn("_signal", "pidfd_send_signal", func(r *Runtime, args []Value) (Value, error) {
 				if err := arity("pidfd_send_signal", args, 2, 4); err != nil {
 					return Value{}, err
@@ -860,16 +866,16 @@ func init() {
 		}
 		r.forever(ie)
 		r.hostClasses["_signal.ItimerError"] = ie
-		consts := []moduleConst{{"SIG_DFL", Int(0)}, {"SIG_IGN", Int(1)}, {"NSIG", Int(int64(nsig))}}
-		names := make([]string, 0, len(sigNums))
-		for n := range sigNums {
+		consts := []moduleConst{{"SIG_DFL", Int(0)}, {"SIG_IGN", Int(1)}, {"NSIG", Int(int64(r.nsig()))}}
+		names := make([]string, 0, len(r.sigNums()))
+		for n := range r.sigNums() {
 			names = append(names, n)
 		}
 		sort.Strings(names)
 		for _, n := range names {
-			consts = append(consts, moduleConst{n, Int(int64(sigNums[n]))})
+			consts = append(consts, moduleConst{n, Int(int64(r.sigNum(n)))})
 		}
-		if runtime.GOOS == "windows" {
+		if r.platform() == "windows" {
 			return append(consts, moduleConst{"CTRL_C_EVENT", Int(0)}, moduleConst{"CTRL_BREAK_EVENT", Int(1)}), nil
 		}
 		st, err := r.structSeqType("signal", "struct_siginfo", []string{"si_signo", "si_code", "si_errno", "si_pid", "si_uid", "si_status", "si_band"})
@@ -886,17 +892,16 @@ func init() {
 		if err := arity("kill", args, 2, 2); err != nil {
 			return Value{}, err
 		}
-		pid, err := r.intArgOf(args[0], "kill")
+		pid, err := r.parseInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
-		iv, err := r.toIndex(args[1])
+		s, err := r.clinicSsize(args[1])
 		if err != nil {
 			return Value{}, err
 		}
-		s := int(r.intOf(iv).Int64())
-		if pid == int64(r.hostOS().Proc.Getpid()) {
-			if s < 0 || s >= 65 || s != 0 && !validSignal(s) {
+		if pid == r.hostOS().Proc.Getpid() {
+			if s < 0 || s >= 65 || s != 0 && !r.validSignal(s) {
 				return Value{}, r.osErr(syscall.EINVAL)
 			}
 			if s == 0 {

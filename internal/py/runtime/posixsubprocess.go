@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	goruntime "runtime"
 	"strings"
 	"syscall"
 
@@ -26,9 +25,7 @@ const failedSpawnBase = 1 << 30
 const failedSpawnStatus = 255 << 8
 
 func init() {
-	if goruntime.GOOS == "windows" {
-		return
-	}
+	spec("_posixsubprocess").present = func(r *Runtime) bool { return r.platform() != "windows" }
 	modFn("_posixsubprocess", "fork_exec", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) != 23 {
 			return Value{}, checkPositional("fork_exec", len(args), 23, 23)

@@ -908,9 +908,9 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			order := int64(0)
+			order := 0
 			if len(args) > 2 {
-				if order, err = r.intArgOf(args[2], base+"_encode"); err != nil {
+				if order, err = r.clinicInt(args[2]); err != nil {
 					return Value{}, err
 				}
 			}
@@ -959,9 +959,9 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			order := int64(0)
+			order := 0
 			if len(args) > 2 {
-				if order, err = r.intArgOf(args[2], base+"_ex_decode"); err != nil {
+				if order, err = r.clinicInt(args[2]); err != nil {
 					return Value{}, err
 				}
 			}

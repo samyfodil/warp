@@ -285,7 +285,7 @@ func init() {
 				}
 				return r.newBytes(string(buf))
 			}
-			arg, err := r.asLong(args[2])
+			arg, err := r.clinicLong(args[2])
 			if err == nil && (arg > 1<<31-1 || arg < -1<<31) {
 				err = raise("OverflowError", "signed integer is greater than maximum")
 				if arg < 0 {
@@ -363,12 +363,12 @@ func init() {
 			return Value{}, raise("ValueError", "unrecognized lockf argument")
 		}
 		if len(args) > 3 {
-			if lk.Start, err = r.asLong(args[3]); err != nil {
+			if lk.Start, err = r.clinicLong(args[3]); err != nil {
 				return Value{}, err
 			}
 		}
 		if len(args) > 2 {
-			if lk.Len, err = r.asLong(args[2]); err != nil {
+			if lk.Len, err = r.clinicLong(args[2]); err != nil {
 				return Value{}, err
 			}
 		}

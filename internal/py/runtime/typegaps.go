@@ -475,7 +475,7 @@ func typeGapMethods() {
 		if err := arity("_from_flags", args, 3, 3); err != nil {
 			return Value{}, err
 		}
-		flags, err := r.intArgOf(args[2], "_from_flags")
+		flags, err := r.clinicInt(args[2])
 		if err != nil {
 			return Value{}, err
 		}

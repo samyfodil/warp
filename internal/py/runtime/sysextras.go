@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"math/big"
-	goruntime "runtime"
 	"strings"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -21,8 +20,8 @@ const defaultRecursionLimit = 1000
 
 // cRecursionLimit is CPython 3.12's C_RECURSION_LIMIT for a release build: 3000 on Windows, 10000
 // elsewhere.
-func cRecursionLimit() int {
-	if goruntime.GOOS == "windows" {
+func (r *Runtime) cRecursionLimit() int {
+	if r.platform() == "windows" {
 		return 3000
 	}
 	return 10000
@@ -31,7 +30,7 @@ func cRecursionLimit() int {
 // enterC is _Py_EnterRecursiveCall(where): one level more of a recursion CPython counts against the
 // C recursion limit, refused past it; leaveC undoes it.
 func (r *Runtime) enterC(where string) error {
-	if r.cur.cDepth >= cRecursionLimit() {
+	if r.cur.cDepth >= r.cRecursionLimit() {
 		return raise("RecursionError", "maximum recursion depth exceeded%s", where)
 	}
 	r.cur.cDepth++
@@ -260,7 +259,7 @@ func init() {
 		if v[0] == model.KUnbound {
 			return Value{}, raise("TypeError", "set_coroutine_origin_tracking_depth() missing required argument 'depth' (pos 1)")
 		}
-		n, err := r.intArgOf(v, "set_coroutine_origin_tracking_depth")
+		n, err := r.clinicInt(v)
 		if err != nil {
 			return Value{}, err
 		}
@@ -271,14 +270,14 @@ func init() {
 		return None, nil
 	})
 	modKw("sys", "_getframemodulename", []string{"depth"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
-		depth := int64(0)
+		depth := 0
 		if v := kwOr(kw, args, 0, "depth", Value{}); v[0] != model.KUnbound {
 			var err error
-			if depth, err = r.intArgOf(v, "_getframemodulename"); err != nil {
+			if depth, err = r.clinicInt(v); err != nil {
 				return Value{}, err
 			}
 		}
-		i := len(r.frames) - 1 - int(depth)
+		i := len(r.frames) - 1 - depth
 		if depth < 0 || i < 0 {
 			return None, nil
 		}
@@ -347,7 +346,7 @@ func init() {
 		if err := arity("setdlopenflags", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		n, err := r.intArgOf(args[0], "setdlopenflags")
+		n, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
@@ -413,9 +412,9 @@ func (r *Runtime) breakpointHook(args []Value, kw map[string]Value) (Value, erro
 	return r.callKw(target, args, kwn, kwv)
 }
 
-// unraisableArgs is the sys.UnraisableHookArgs struct sequence for an error nothing can catch.
+// unraisableArgs is the UnraisableHookArgs struct sequence for an error nothing can catch.
 func (r *Runtime) unraisableArgs(obj Value, err error, msg string) (Value, error) {
-	cls, cerr := r.structSeqType("sys", "UnraisableHookArgs", []string{"exc_type", "exc_value", "exc_traceback", "err_msg", "object"})
+	cls, cerr := r.structSeqType("builtins", "UnraisableHookArgs", []string{"exc_type", "exc_value", "exc_traceback", "err_msg", "object"})
 	if cerr != nil {
 		return Value{}, cerr
 	}

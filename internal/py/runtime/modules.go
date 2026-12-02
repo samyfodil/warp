@@ -5,10 +5,12 @@ import (
 	"math/big"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
@@ -31,6 +33,45 @@ type moduleSpec struct {
 	// embedded, for a module an embedding gives this run (Options.Modules), fills the module once it
 	// exists.
 	embedded func(mod Value) error
+	// on, for a function only some platforms have, says whether the run's has it.
+	on map[string]func(r *Runtime) bool
+}
+
+// onlyOn makes function mod.name one the given platforms have only.
+func onlyOn(mod, name string, platforms ...string) {
+	sp := spec(mod)
+	if sp.on == nil {
+		sp.on = map[string]func(r *Runtime) bool{}
+	}
+	sp.on[name] = func(r *Runtime) bool { return slices.Contains(platforms, r.platform()) }
+}
+
+// notOn makes Go module mod's function name one the given platforms' CPython lacks.
+func notOn(mod, name string, platforms ...string) {
+	sp := spec(mod)
+	if sp.on == nil {
+		sp.on = map[string]func(r *Runtime) bool{}
+	}
+	sp.on[name] = func(r *Runtime) bool { return !slices.Contains(platforms, r.platform()) }
+}
+
+// hasFunc reports whether this run's module sp has its function name: nt has posixmodule.c's
+// Windows set.
+func (r *Runtime) hasFunc(sp *moduleSpec, name string) bool {
+	if sp == moduleSpecs["posix"] && r.platform() == "windows" {
+		return ntFuncs[name]
+	}
+	on, ok := sp.on[name]
+	return !ok || on(r)
+}
+
+// publishedName is the name the run's platform gives Go module mod: CPython's posixmodule.c is nt
+// on Windows.
+func (r *Runtime) publishedName(mod string) string {
+	if mod == "posix" && r.platform() == "windows" {
+		return "nt"
+	}
+	return mod
 }
 
 // goModule is the Go module that name names, absent when it is an accelerator the run has not
@@ -39,7 +80,14 @@ func (r *Runtime) goModule(name string) (*moduleSpec, bool) {
 	if init, ok := r.opts.Modules[name]; ok {
 		return &moduleSpec{embedded: init}, true
 	}
-	sp, ok := moduleSpecs[name]
+	key := name
+	switch {
+	case name == "nt" && r.platform() == "windows":
+		key = "posix"
+	case name == "nt", name == "posix" && r.platform() == "windows":
+		return nil, false
+	}
+	sp, ok := moduleSpecs[key]
 	if !ok || sp.accelerator && r.opts.NoAccelerators || sp.present != nil && !sp.present(r) {
 		return nil, false
 	}
@@ -75,14 +123,14 @@ var (
 
 // functionStr is _PyObject_FunctionStr for builtin id, as call errors name it: Type.name for a
 // builtin type's method, module.name for a function of a module other than builtins, else its name.
-func functionStr(id uint64) string {
+func (r *Runtime) functionStr(id uint64) string {
 	if d := descOf(id); d.entry != nil {
 		return types[d.objclass].name + "." + d.entry.name
 	}
 	if cls := nativeMethodClass(id); cls != "" {
 		return cls + "." + builtins[id].name
 	}
-	if mod := builtinModule(id); mod != "" && mod != "builtins" {
+	if mod := r.builtinModuleName(id); mod != "" && mod != "builtins" {
 		return mod + "." + builtins[id].name
 	}
 	return builtins[id].name
@@ -132,6 +180,9 @@ func builtinModule(id uint64) string {
 	return ""
 }
 
+// builtinModuleName is builtinModule(id) as this run publishes the module.
+func (r *Runtime) builtinModuleName(id uint64) string { return r.publishedName(builtinModule(id)) }
+
 // modFn registers a module function: a builtin no global name reaches.
 func modFn(mod, name string, fn func(r *Runtime, args []Value) (Value, error)) int {
 	id := len(builtins)
@@ -153,7 +204,7 @@ func modKw(mod, name string, names []string, impl kwImpl) int {
 	sig, checked := cpythonSigs[mod+"."+name]
 	builtins[id].kw = func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		if checked {
-			if _, err := sig.check(mod, name, args, kwn, kwv); err != nil {
+			if _, err := sig.check(r.publishedName(mod), name, args, kwn, kwv); err != nil {
 				return Value{}, err
 			}
 		}
@@ -264,12 +315,15 @@ func (r *Runtime) importModuleOnce(name string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	for _, c := range []moduleConst{{"__name__", n}, {"__doc__", None}, {"__package__", p}} {
+	for _, c := range []moduleConst{{"__name__", n}, {"__doc__", None}, {"__package__", p}, {"__loader__", None}, {"__spec__", None}} {
 		if err := r.dictSetStr(dict, c.name, c.v); err != nil {
 			return Value{}, err
 		}
 	}
 	for _, f := range sp.funcs {
+		if !r.hasFunc(sp, f.name) {
+			continue
+		}
 		if err := r.dictSetStr(dict, f.name, Value{model.KBuiltin, uint64(f.id)}); err != nil {
 			return Value{}, err
 		}
@@ -644,9 +698,9 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		strs := map[string]string{"version": "3.12.3 (warp) [" + goruntime.Version() + "]", "byteorder": "little", "platform": map[string]string{"windows": "win32"}[goruntime.GOOS]}
+		strs := map[string]string{"version": "3.12.3 (warp) [" + goruntime.Version() + "]", "byteorder": "little", "platform": map[string]string{"windows": "win32"}[r.platform()]}
 		if strs["platform"] == "" {
-			strs["platform"] = goruntime.GOOS
+			strs["platform"] = r.platform()
 		}
 		out := []moduleConst{{"maxsize", maxsize}}
 		for _, k := range []string{"version", "byteorder", "platform"} {
@@ -695,6 +749,7 @@ func init() {
 		}
 		var builtin []string
 		for n := range moduleSpecs {
+			n = r.publishedName(n)
 			if _, ok := r.goModule(n); ok && !strings.Contains(n, ".") && n != "builtins" {
 				builtin = append(builtin, n)
 			}
@@ -857,8 +912,8 @@ func init() {
 }
 
 // multiarch is sys.implementation._multiarch, CPython's PLATFORM_TRIPLET: "" where it has none.
-func multiarch() string {
-	switch goruntime.GOOS + "/" + goruntime.GOARCH {
+func (r *Runtime) multiarch() string {
+	switch r.platform() + "/" + goruntime.GOARCH {
 	case "linux/amd64":
 		return "x86_64-linux-gnu"
 	case "linux/arm64":
@@ -886,9 +941,22 @@ func (r *Runtime) sysExtras(vi Value) ([]moduleConst, error) {
 		"executable": cfg.Executable, "_base_executable": cfg.Executable, "prefix": r.prefix(),
 		"exec_prefix": r.prefix(), "base_prefix": r.prefix(), "base_exec_prefix": r.prefix(), "platlibdir": "lib",
 		"abiflags": "", "pycache_prefix": cfg.PycachePrefix}
-	if goruntime.GOOS == "darwin" {
+	switch r.platform() {
+	case "darwin":
 		// CPython has it on Apple platforms only: the framework name, empty for a build that is not one.
 		strs["_framework"] = ""
+	case "windows":
+		// PC/pyconfig.h's: the DLL's version, the build tree's root from PCbuild, and the directory of
+		// the extension modules. Windows' CPython has no ABI flags.
+		strs["winver"], strs["_vpath"], strs["platlibdir"] = "3.12", `..\..`, "DLLs"
+		delete(strs, "abiflags")
+		if ws, ok := hostCap[hostos.WindowsSystem](r); ok {
+			h, err := r.newUint64(uint64(ws.ModuleHandle()))
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, moduleConst{"dllhandle", r.held(h)})
+		}
 	}
 	for k, v := range strs {
 		sv, err := r.newStr(v)
@@ -956,20 +1024,27 @@ func (r *Runtime) sysExtras(vi Value) ([]moduleConst, error) {
 		return nil, err
 	}
 	r.hold(stdlibNames)
-	// warp's threads are goroutines on the host's threads, locked with Go's mutex and condition.
+	// warp's threads are goroutines on the host's threads, locked with Go's mutex and condition;
+	// Windows' CPython names its threads nt and says nothing of its locks.
 	tit, err := r.structSeqType("sys", "thread_info", []string{"name", "lock", "version"})
 	if err != nil {
 		return nil, err
 	}
-	tname, err := r.newStr("pthread")
+	tname, tlock := "pthread", "mutex+cond"
+	if r.platform() == "windows" {
+		tname, tlock = "nt", ""
+	}
+	tnameV, err := r.newStr(tname)
 	if err != nil {
 		return nil, err
 	}
-	tlock, err := r.newStr("mutex+cond")
-	if err != nil {
-		return nil, err
+	tlockV := None
+	if tlock != "" {
+		if tlockV, err = r.newStr(tlock); err != nil {
+			return nil, err
+		}
 	}
-	ti, err := r.newStructSeq(tit, []Value{tname, tlock, None})
+	ti, err := r.newStructSeq(tit, []Value{tnameV, tlockV, None})
 	if err != nil {
 		return nil, err
 	}
@@ -1023,7 +1098,7 @@ func (r *Runtime) sysExtras(vi Value) ([]moduleConst, error) {
 		return nil, err
 	}
 	implAttrs := []moduleConst{{"name", name}, {"version", vi}, {"hexversion", Int(0x030c03f0)}, {"cache_tag", tag}}
-	if ma := multiarch(); ma != "" {
+	if ma := r.multiarch(); ma != "" {
 		// The platform triplet CPython's build records, which names the _sysconfigdata module.
 		mv, err := r.newStr(ma)
 		if err != nil {
@@ -1089,10 +1164,11 @@ func (r *Runtime) namespaceObject(class string, attrs ...moduleConst) (Value, er
 }
 
 func init() {
-	for name, v := range map[string]string{"getdefaultencoding": "utf-8", "getfilesystemencoding": "utf-8", "getfilesystemencodeerrors": "surrogateescape"} {
+	for name, v := range map[string]string{"getdefaultencoding": "utf-8", "getfilesystemencoding": "utf-8"} {
 		v := v
 		modFn("sys", name, func(r *Runtime, args []Value) (Value, error) { return r.newStr(v) })
 	}
+	modFn("sys", "getfilesystemencodeerrors", func(r *Runtime, args []Value) (Value, error) { return r.newStr(r.fsErrors()) })
 	modFn("sys", "intern", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("intern", args, 1, 1); err != nil {
 			return Value{}, err

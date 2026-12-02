@@ -478,7 +478,7 @@ func sendmsgAfalgDef(cls string) {
 			if err := mustInt(a[1], "op"); err != nil {
 				return Value{}, err
 			}
-			if n, err := r.asLong(a[1]); err == nil && n <= math.MaxInt32 && n >= 0 {
+			if n, err := r.clinicLong(a[1]); err == nil && n <= math.MaxInt32 && n >= 0 {
 				op = int(n)
 			}
 		}
@@ -510,7 +510,7 @@ func sendmsgAfalgDef(cls string) {
 			return Value{}, raise("TypeError", "Invalid or missing argument 'op'")
 		}
 		if a[3][0] != 0 {
-			n, err := r.asLong(a[3])
+			n, err := r.clinicLong(a[3])
 			if err == nil && (n > math.MaxInt32 || n < math.MinInt32) {
 				err = raise("OverflowError", "Python int too large to convert to C int")
 			}

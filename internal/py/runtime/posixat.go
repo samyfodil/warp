@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"os"
-	goruntime "runtime"
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
@@ -94,10 +93,17 @@ func init() {
 			return Value{}, err
 		}
 		host, err := r.at(p, dirFd)
-		var f hostos.File
-		if err == nil {
-			f, err = r.hostOS().FS.OpenFile(host, flags, goMode(uint32(mode)))
+		if err != nil {
+			return Value{}, r.osErr(err, p.obj)
 		}
+		if r.platform() == "windows" {
+			d, err := r.crtOpen(host, flags|hostos.CRTNoinherit, mode)
+			if err != nil {
+				return Value{}, r.osErrno(err, p.obj)
+			}
+			return Int(int64(r.newFD(d))), nil
+		}
+		f, err := r.hostOS().FS.OpenFile(host, flags, goMode(uint32(mode)))
 		if err != nil {
 			return Value{}, r.osErr(err, p.obj)
 		}
@@ -110,7 +116,7 @@ func init() {
 		if err := r.pathArgs(args, kw, p); err != nil {
 			return Value{}, err
 		}
-		n, err := r.asLong(kwOr(kw, args, 1, "length", Value{}))
+		n, err := r.clinicOffT(kwOr(kw, args, 1, "length", Value{}))
 		if err != nil {
 			return Value{}, err
 		}
@@ -149,7 +155,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		n, err := r.asLong(args[1])
+		n, err := r.clinicOffT(args[1])
 		if err != nil {
 			return Value{}, err
 		}
@@ -385,13 +391,20 @@ func (r *Runtime) ftruncateFd(fd int, n int64) error {
 	return syscall.EINVAL
 }
 
-// removeAt is unlinkat(2): rmdir's AT_REMOVEDIR form when dir, which refuses anything but a
-// directory, and unlink's otherwise, which refuses a directory as the system does (EISDIR on
-// Linux, EPERM on macOS).
+// removeAt is unlinkat(2): rmdir's AT_REMOVEDIR form when dir, unlink's otherwise. They are the
+// host's own calls (hostos.Unlinker); a host without them has Remove, after the refusals the
+// system makes: rmdir refuses anything but a directory, unlink a directory (EISDIR on Linux, EPERM
+// on macOS).
 func (r *Runtime) removeAt(p *pathT, dirFd int, dir bool) error {
 	host, err := r.at(p, dirFd)
 	if err != nil {
 		return err
+	}
+	if u, ok := r.hostOS().FS.(hostos.Unlinker); ok {
+		if dir {
+			return u.Rmdir(host)
+		}
+		return u.Unlink(host)
 	}
 	fi, err := r.statPath(host, false)
 	if err != nil {
@@ -401,7 +414,7 @@ func (r *Runtime) removeAt(p *pathT, dirFd int, dir bool) error {
 	case dir && !fi.IsDir():
 		return syscall.ENOTDIR
 	case !dir && fi.IsDir():
-		if goruntime.GOOS == "darwin" {
+		if r.platform() == "darwin" {
 			return syscall.EPERM
 		}
 		return syscall.EISDIR

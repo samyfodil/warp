@@ -286,6 +286,8 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 			r.genDied(Value{k, uint64(c)})
 		case k == model.KExc:
 			r.excDied(c)
+		case k == model.KObj:
+			r.hostHeldDied(c)
 		}
 	}
 	for _, c := range g {

@@ -3,7 +3,6 @@ package runtime
 import (
 	"errors"
 	"io"
-	"os"
 	"strings"
 	"syscall"
 
@@ -76,8 +75,7 @@ func (r *Runtime) fdReadN(d *pyFD, n int) ([]byte, error) {
 		return nil, raise("MemoryError", "")
 	}
 	buf := make([]byte, n)
-	src := r.fdReader(d)
-	k, err := r.fdIO(d, false, func(int) (int, error) { return src.Read(buf) })
+	k, err := r.fdRead(d, r.fdReader(d), buf)
 	if err != nil && err != io.EOF {
 		return nil, err
 	}
@@ -86,7 +84,7 @@ func (r *Runtime) fdReadN(d *pyFD, n int) ([]byte, error) {
 
 // fdWrite writes data to d, as one write(2); syscall.EAGAIN itself when d is non-blocking and full.
 func (r *Runtime) fdWrite(d *pyFD, data []byte) (int, error) {
-	return r.writeAll(d, data, r.fdWriter(d).Write)
+	return r.fdWriteWith(d, data, r.fdWriter(d).Write)
 }
 
 // writeAll is write(2) of data to d: on a blocking descriptor the chunks fdIO cuts it into until all
@@ -161,7 +159,7 @@ func (r *Runtime) fioReadAll(d *pyFD) ([]byte, error) {
 	chunk := ioDefaultBufferSize
 	if d.f != nil {
 		if fi, err := d.f.Stat(); err == nil && fi.Mode().IsRegular() {
-			if pos, err := d.f.Seek(0, io.SeekCurrent); err == nil && fi.Size() > pos {
+			if pos, err := r.fdSeek(d, 0, io.SeekCurrent); err == nil && fi.Size() > pos {
 				chunk = int(fi.Size()-pos) + 1
 			}
 		}
@@ -257,15 +255,15 @@ func init() {
 				switch c {
 				case 'x':
 					created, writable = true, true
-					flags |= os.O_EXCL | os.O_CREATE
+					flags |= r.oflag("O_EXCL") | r.oflag("O_CREAT")
 				case 'r':
 					readable = true
 				case 'w':
 					writable = true
-					flags |= os.O_CREATE | os.O_TRUNC
+					flags |= r.oflag("O_CREAT") | r.oflag("O_TRUNC")
 				case 'a':
 					writable, appending = true, true
-					flags |= os.O_APPEND | os.O_CREATE
+					flags |= r.oflag("O_APPEND") | r.oflag("O_CREAT")
 				}
 			case 'b':
 			case '+':
@@ -282,13 +280,18 @@ func init() {
 		}
 		switch {
 		case readable && writable:
-			flags |= os.O_RDWR
+			flags |= r.oflag("O_RDWR")
 		case readable:
-			flags |= os.O_RDONLY
+			flags |= r.oflag("O_RDONLY")
 		default:
-			flags |= os.O_WRONLY
+			flags |= r.oflag("O_WRONLY")
 		}
-		flags |= syscall.O_CLOEXEC
+		windows := r.platform() == "windows"
+		if windows {
+			flags |= r.oflag("O_BINARY") | r.oflag("O_NOINHERIT")
+		} else {
+			flags |= r.oflag("O_CLOEXEC")
+		}
 		ms, err := r.newStr(mode)
 		if err != nil {
 			return Value{}, err
@@ -324,12 +327,21 @@ func init() {
 				if err != nil {
 					return Value{}, err
 				}
-				f, err := r.hostOS().FS.OpenFile(r.resolve(p), flags&^syscall.O_CLOEXEC, 0o666)
-				if err != nil {
-					return Value{}, r.osErr(err, file)
+				if windows {
+					d, err := r.crtOpen(r.resolve(p), flags, 0o666)
+					if err != nil {
+						return Value{}, r.osErrno(err, file)
+					}
+					fd = r.newFD(d)
+				} else {
+					f, err := r.hostOS().FS.OpenFile(r.resolve(p), flags&^r.oflag("O_CLOEXEC"), 0o666)
+					if err != nil {
+						return Value{}, r.osErr(err, file)
+					}
+					one := 1
+					fd = r.newFD(&pyFD{f: f, std: -1, refs: &one})
 				}
-				one := 1
-				fd, fdIsOwn = r.newFD(&pyFD{f: f, std: -1, refs: &one}), true
+				fdIsOwn = true
 			}
 			name = file
 		}
@@ -363,6 +375,10 @@ func init() {
 				}
 			}
 		}
+		// Windows: _setmode(fd, O_BINARY), so the C runtime translates no newlines.
+		if windows {
+			d.crtMode = 0
+		}
 		if name[0] == 0 {
 			name = file
 		}
@@ -370,7 +386,7 @@ func init() {
 			return fail(err)
 		}
 		if appending && d.f != nil {
-			if _, err := d.f.Seek(0, io.SeekEnd); err != nil && !errors.Is(err, syscall.ESPIPE) {
+			if _, err := r.fdSeek(d, 0, io.SeekEnd); err != nil && !errors.Is(err, syscall.ESPIPE) {
 				return fail(r.osErr(err))
 			}
 		}
@@ -515,7 +531,7 @@ func init() {
 		if d.f == nil {
 			return Value{}, r.osErr(syscall.ESPIPE)
 		}
-		n, err := d.f.Seek(int64(pos), whence)
+		n, err := r.fdSeek(d, int64(pos), whence)
 		if err != nil {
 			return Value{}, r.osErr(err)
 		}
@@ -533,7 +549,7 @@ func init() {
 		if d.f == nil {
 			return Value{}, r.osErr(syscall.ESPIPE)
 		}
-		n, err := d.f.Seek(0, io.SeekCurrent)
+		n, err := r.fdSeek(d, 0, io.SeekCurrent)
 		if err != nil {
 			return Value{}, r.osErr(err)
 		}
@@ -788,4 +804,12 @@ func (r *Runtime) resourceWarning(source Value) {
 // warnSource is PyErr_WarnExplicitObject's source form: warnings.warn(msg, category, 1, source).
 func (r *Runtime) warnSource(category, msg string, source Value) error {
 	return r.warnGo(category, msg, source)
+}
+
+// oflag is the platform's open flag of the name (os.O_*), 0 where it has none.
+func (r *Runtime) oflag(name string) int {
+	if r.platform() == "windows" {
+		return int(ntConsts[name])
+	}
+	return int(posixConsts[name])
 }

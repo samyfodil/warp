@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"math"
 	"math/big"
-	goruntime "runtime"
 	"strings"
 	"unicode"
 	"unicode/utf16"
@@ -69,18 +68,22 @@ const (
 	mfUTF32BE
 )
 
-// cLongSize is the host C ABI's sizeof(long): 4 on Windows (LLP64), 8 on the LP64 hosts.
-var cLongSize = func() int {
-	if goruntime.GOOS == "windows" {
-		return 4
-	}
-	return 8
-}()
+// arrayDescrs are array's typecodes on the LP64 platforms, with a 4-byte wchar_t; arrayDescrsLLP64
+// on Windows, with a 4-byte long and a 2-byte wchar_t.
+var arrayDescrs, arrayDescrsLLP64 = makeArrayDescrs(8, 4), makeArrayDescrs(4, 2)
 
-var arrayDescrs = func() []arrayDescr {
-	long, wchar, umf, ufmt := cLongSize, 4, mfUTF32LE, "w"
-	if goruntime.GOOS == "windows" {
-		wchar, umf, ufmt = 2, mfUTF16LE, "u"
+// arrayDescrList is the typecodes of this run's platform.
+func (r *Runtime) arrayDescrList() []arrayDescr {
+	if r.cLongSize() == 4 {
+		return arrayDescrsLLP64
+	}
+	return arrayDescrs
+}
+
+func makeArrayDescrs(long, wchar int) []arrayDescr {
+	umf, ufmt := mfUTF32LE, "w"
+	if wchar == 2 {
+		umf, ufmt = mfUTF16LE, "u"
 	}
 	intMF := func(size int, signed bool) int {
 		m := map[int]int{1: mfUint8, 2: mfUint16LE, 4: mfUint32LE, 8: mfUint64LE}[size]
@@ -99,12 +102,13 @@ var arrayDescrs = func() []arrayDescr {
 		{'q', 8, akInt, "q", intMF(8, true)}, {'Q', 8, akUint, "Q", intMF(8, false)}, {'f', 4, akFloat, "f", mfFloatLE},
 		{'d', 8, akFloat, "d", mfDoubleLE},
 	}
-}()
+}
 
-func arrayDescrOf(code byte) *arrayDescr {
-	for i := range arrayDescrs {
-		if arrayDescrs[i].code == code {
-			return &arrayDescrs[i]
+func (r *Runtime) arrayDescrOf(code byte) *arrayDescr {
+	ds := r.arrayDescrList()
+	for i := range ds {
+		if ds[i].code == code {
+			return &ds[i]
 		}
 	}
 	return nil
@@ -125,7 +129,7 @@ func mformatSize(m int) int {
 
 func (r *Runtime) arraySelf(v Value, method string) (mem.Ref, *arrayDescr, error) {
 	if st, k, ok := r.ioKind(v); ok && k == ioArray {
-		return st, arrayDescrOf(byte(r.ioInt(st, arTypecode))), nil
+		return st, r.arrayDescrOf(byte(r.ioInt(st, arTypecode))), nil
 	}
 	return 0, nil, raise("TypeError", "descriptor '%s' for 'array.array' objects doesn't apply to a '%s' object", method, r.typeName(v))
 }
@@ -281,8 +285,9 @@ func (r *Runtime) arrayItem(d *arrayDescr, v Value) ([]byte, error) {
 		}
 		return nil
 	}
+	// asLong is PyLong_AsLong, into the platform's C long.
 	asLong := func() (int64, error) {
-		if !n.IsInt64() || d.size == 4 && d.code == 'l' && (n.Int64() > math.MaxInt32 || n.Int64() < math.MinInt32) {
+		if !n.IsInt64() || r.cLongSize() == 4 && (n.Int64() > math.MaxInt32 || n.Int64() < math.MinInt32) {
 			return 0, raise("OverflowError", "Python int too large to convert to C long")
 		}
 		return n.Int64(), nil
@@ -333,7 +338,7 @@ func (r *Runtime) arrayItem(d *arrayDescr, v Value) ([]byte, error) {
 			return nil, raise("OverflowError", "can't convert negative value to unsigned int")
 		}
 		limit := uint64(math.MaxUint64)
-		if goruntime.GOOS == "windows" {
+		if r.cLongSize() == 4 {
 			limit = math.MaxUint32
 		}
 		if !n.IsUint64() || n.Uint64() > limit {
@@ -545,7 +550,7 @@ func init() {
 		code := runes(r.m.ReadString(mem.Ref(tc[1])))[0]
 		var d *arrayDescr
 		if code < 128 {
-			d = arrayDescrOf(byte(code))
+			d = r.arrayDescrOf(byte(code))
 		}
 		if d == nil {
 			return Value{}, raise("ValueError", "bad typecode (must be b, B, u, h, H, i, I, l, L, q, Q, f or d)")
@@ -1279,7 +1284,7 @@ func init() {
 		code := runes(r.m.ReadString(mem.Ref(tc[1])))[0]
 		var d *arrayDescr
 		if code < 128 {
-			d = arrayDescrOf(byte(code))
+			d = r.arrayDescrOf(byte(code))
 		}
 		if d == nil {
 			return Value{}, raise("ValueError", "second argument must be a valid type code")
@@ -1333,8 +1338,9 @@ func init() {
 		default:
 			signed := mf == mfInt8 || mf >= mfInt16LE && mf <= mfInt16BE || mf == mfInt32LE || mf == mfInt32BE || mf == mfInt64LE || mf == mfInt64BE
 			be := mf > mfInt8 && (mf-mfUint16LE)%2 == 1
-			for i := range arrayDescrs {
-				ad := &arrayDescrs[i]
+			ds := r.arrayDescrList()
+			for i := range ds {
+				ad := &ds[i]
 				if (ad.kind == akInt || ad.kind == akUint) && ad.size == size && (ad.kind == akInt) == signed {
 					d = ad
 				}

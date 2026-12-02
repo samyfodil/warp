@@ -59,6 +59,8 @@ const (
 	ioXMLParser   // pyexpat's xmlparser (pyexpatmod.go)
 	ioJSONScanner // _json's Scanner and Encoder (jsonmod.go)
 	ioJSONEncoder
+	ioHKEY          // winreg's PyHKEY (winregmod.go)
+	ioWinOverlapped // _winapi's Overlapped (winapimod.go)
 )
 
 const pkIOState = "\x00PyIOState"

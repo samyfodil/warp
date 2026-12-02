@@ -100,7 +100,8 @@ func (r *Runtime) synStr(e Value) (string, bool) {
 	file := ""
 	if fs[1][0] == value.KindString {
 		file = r.m.ReadString(mem.Ref(fs[1][1]))
-		file = file[strings.LastIndexByte(file, '/')+1:]
+		// my_basename: past the last SEP only.
+		file = file[strings.LastIndexByte(file, r.sep())+1:]
 	}
 	line, haveLine := "", fs[2][0] == model.KInt
 	if haveLine {

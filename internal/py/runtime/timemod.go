@@ -3,7 +3,6 @@ package runtime
 import (
 	"math"
 	"math/big"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -127,20 +126,19 @@ func (r *Runtime) tmArg(v Value, fn string) (tm, error) {
 	return b, nil
 }
 
-// cIntArg is PyArg_Parse's "i": an int that fits a C int.
+// cIntArg is PyArg_Parse's "i": a C long that fits a C int.
 func (r *Runtime) cIntArg(v Value) (int, error) {
-	iv, err := r.toIndex(v)
+	n, err := r.clinicLong(v)
 	if err != nil {
 		return 0, err
 	}
-	n := r.bigOf(iv)
-	if !n.IsInt64() || n.Int64() > math.MaxInt32 {
+	if n > math.MaxInt32 {
 		return 0, raise("OverflowError", "signed integer is greater than maximum")
 	}
-	if n.Int64() < math.MinInt32 {
+	if n < math.MinInt32 {
 		return 0, raise("OverflowError", "signed integer is less than minimum")
 	}
-	return int(n.Int64()), nil
+	return int(n), nil
 }
 
 // checkTm is checktm over gettmarg's conversion: zero month, day and day of the year mean the
@@ -178,6 +176,63 @@ func checkTm(b *tm) error {
 		return raise("ValueError", "day of year out of range")
 	}
 	return nil
+}
+
+// localTm is the local time at t: on Windows the C runtime's, which refuses a time before the
+// epoch or past its range with EINVAL.
+func (r *Runtime) localTm(t time.Time) (tm, error) {
+	if r.platform() != "windows" {
+		return tmOf(t.In(r.zone())), nil
+	}
+	b, ok := r.ucrt().localtime(t.Unix())
+	if !ok {
+		return tm{}, r.einval()
+	}
+	return r.ucrtStructTm(b, t.Unix(), true), nil
+}
+
+// einval is the OSError a C library call that sets errno to EINVAL raises.
+func (r *Runtime) einval() error {
+	no, _ := r.errnoValue("EINVAL")
+	return r.errnoErr(no)
+}
+
+// ucrtTimeStrftime is time_strftime's Windows half over a checked tm: %y before 1900 refused as
+// its own check finds one (a % then y, or %#y), then the C runtime's strftime, which refuses a
+// format it does not know.
+func (r *Runtime) ucrtTimeStrftime(format string, b tm) (Value, error) {
+	if b.year < 1900 {
+		for i := strings.IndexByte(format, '%'); i >= 0; {
+			if i+1 < len(format) && format[i+1] == '#' {
+				i++
+			}
+			if i+1 >= len(format) {
+				break
+			}
+			if format[i+1] == 'y' {
+				return Value{}, raise("ValueError", "format %%y requires year >= 1900 on Windows")
+			}
+			next := strings.IndexByte(format[i+2:], '%')
+			if next < 0 {
+				break
+			}
+			i += 2 + next
+		}
+	}
+	s, ok := ucrtStrftime(format, b, r.ucrt())
+	if !ok {
+		return Value{}, raise("ValueError", "Invalid format string")
+	}
+	// The buffer grows from 1024 bytes by doubling until the result fits or it is 256 times the
+	// format's length, when an empty result is taken.
+	size := 1024
+	for size < 256*len(format) {
+		size += size
+	}
+	if len(s) >= size {
+		s = ""
+	}
+	return r.newStr(s)
 }
 
 // mktime is C's mktime in the program's zone: out-of-range fields normalize, and a known isdst
@@ -234,6 +289,12 @@ func (r *Runtime) zone() *time.Location {
 // zoneConsts are the module's timezone, altzone, daylight and tzname, which tzset rewrites.
 func (r *Runtime) zoneConsts() ([]moduleConst, error) {
 	z := r.tzInfo()
+	if r.platform() == "windows" {
+		// init_timezone's Windows names are the system's, whatever TZ says; altzone is an hour
+		// east of standard time.
+		u := r.ucrt()
+		z = zoneInfo{timezone: int(u.timezone), altzone: int(int32(u.timezone - 3600)), daylight: boolInt(u.daylight), names: u.system}
+	}
 	n0, err := r.newStr(z.names[0])
 	if err != nil {
 		return nil, err
@@ -561,16 +622,17 @@ func (r *Runtime) processCPUTime(user bool) (time.Duration, error) {
 
 // clockNow reads clock id as clock_gettime does: EINVAL for a clock there is none of.
 func (r *Runtime) clockNow(id int64) (time.Duration, error) {
+	c := r.clocks()
 	switch {
-	case id == clockRealtime:
+	case id == c.realtime:
 		return time.Duration(time.Now().UnixNano()), nil
-	case id == clockMonotonic:
+	case id == c.monotonic:
 		return monotonicNow(), nil
-	case id == clockProcessCPU:
+	case id == c.processCPU:
 		return r.processCPUTime(false)
-	case id == clockThreadCPU:
+	case id == c.threadCPU:
 		return r.threadTime(r.cur), nil
-	case runtime.GOOS == "linux" && id < 0 && id&7 == 6:
+	case r.platform() == "linux" && id < 0 && id&7 == 6:
 		if t, ok := r.threads[int64(^(id >> 3))]; ok {
 			return r.threadTime(t), nil
 		}
@@ -651,6 +713,13 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
+		if r.platform() == "windows" {
+			b, ok := ucrtGmtime(t.Unix())
+			if !ok {
+				return Value{}, r.einval()
+			}
+			return r.structTime(r.ucrtStructTm(b, t.Unix(), false))
+		}
 		b := tmOf(t.UTC())
 		// glibc's gmtime names the zone GMT.
 		b.zone = "GMT"
@@ -664,7 +733,11 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.structTime(tmOf(t.In(r.zone())))
+		b, err := r.localTm(t)
+		if err != nil {
+			return Value{}, err
+		}
+		return r.structTime(b)
 	})
 	modFn("time", "mktime", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("mktime", args, 1, 1); err != nil {
@@ -674,12 +747,19 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
+		if r.platform() == "windows" {
+			t, ok := r.ucrt().mktime(b.year, b.mon, b.mday, b.hour, b.min, b.sec, b.isdst)
+			if !ok {
+				return Value{}, raise("OverflowError", "mktime argument out of range")
+			}
+			return Float(float64(t)), nil
+		}
 		return Float(float64(r.mktime(b).Unix())), nil
 	})
 	// localTm is the optional time tuple of asctime and strftime: now when absent.
 	localTm := func(r *Runtime, args []Value, fn string) (tm, error) {
 		if len(args) == 0 {
-			return tmOf(time.Now().In(r.zone())), nil
+			return r.localTm(time.Now())
 		}
 		return r.tmArg(args[0], fn)
 	}
@@ -704,7 +784,10 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		b := tmOf(t.In(r.zone()))
+		b, err := r.localTm(t)
+		if err != nil {
+			return Value{}, err
+		}
 		b.wday = (b.wday + 1) % 7
 		return r.newStr(asctime(b))
 	})
@@ -722,8 +805,15 @@ func init() {
 		if err := checkTm(&b); err != nil {
 			return Value{}, err
 		}
+		windows := r.platform() == "windows"
+		if windows && (b.year < 1 || b.year > 9999) {
+			return Value{}, raise("ValueError", "strftime() requires year in [1; 9999]")
+		}
 		b.isdst = max(-1, min(1, b.isdst))
 		format, _ := r.strValue(args[0])
+		if windows {
+			return r.ucrtTimeStrftime(format, b)
+		}
 		// time_strftime grows its buffer from 1024 by doubling until the result fits or the buffer
 		// is 256 times the format's length, then takes an empty result.
 		size := 1024
@@ -744,6 +834,7 @@ func init() {
 		}
 		return r.call(fn, args)
 	})
+	notOn("time", "tzset", "windows")
 	modFn("time", "tzset", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("tzset", args, 0, 0); err != nil {
 			return Value{}, err
@@ -780,7 +871,7 @@ func init() {
 		case "monotonic", "perf_counter":
 			impl = "time.Since()"
 		case "process_time":
-			impl = processCPUClockName
+			impl = r.clocks().processCPUName
 		case "thread_time":
 			impl = "GIL hold time"
 		default:
@@ -794,7 +885,7 @@ func init() {
 		return r.newNamespace(moduleConst{"implementation", iv}, moduleConst{"monotonic", Bool(mono)},
 			moduleConst{"adjustable", Bool(adjustable)}, moduleConst{"resolution", Float(1e-9)})
 	})
-	if len(clockIDs) > 0 {
+	{
 		clockID := func(r *Runtime, v Value) (int64, error) {
 			id, err := r.clinicInt(v)
 			return int64(id), err
@@ -850,20 +941,24 @@ func init() {
 			return Float(1e-9), nil
 		})
 	}
-	if runtime.GOOS == "linux" {
+	for _, name := range []string{"clock_gettime", "clock_gettime_ns", "clock_settime", "clock_settime_ns", "clock_getres"} {
+		onlyOn("time", name, "linux", "darwin")
+	}
+	onlyOn("time", "pthread_getcpuclockid", "linux")
+	{
 		modFn("time", "pthread_getcpuclockid", func(r *Runtime, args []Value) (Value, error) {
 			if err := arity("pthread_getcpuclockid", args, 1, 1); err != nil {
 				return Value{}, err
 			}
-			id, err := r.intArgOf(args[0], "pthread_getcpuclockid")
+			id, err := r.ulongMaskArg(args[0], "pthread_getcpuclockid", 1)
 			if err != nil {
 				return Value{}, err
 			}
-			if _, ok := r.threads[id]; !ok {
+			if _, ok := r.threads[int64(id)]; !ok {
 				return Value{}, r.osErr(syscall.ESRCH)
 			}
 			// Linux's per-thread CPU clock encoding, which clock_gettime reads back.
-			return Int(^id<<3 | 6), nil
+			return Int(int64(^id<<3 | 6)), nil
 		})
 	}
 	spec("time").consts = func(r *Runtime) ([]moduleConst, error) {
@@ -876,7 +971,7 @@ func init() {
 			return nil, err
 		}
 		consts = append(consts, moduleConst{"struct_time", st}, moduleConst{"_STRUCT_TM_ITEMS", Int(11)})
-		for _, c := range clockIDs {
+		for _, c := range r.clocks().ids {
 			consts = append(consts, moduleConst{c.name, Int(c.id)})
 		}
 		return consts, nil

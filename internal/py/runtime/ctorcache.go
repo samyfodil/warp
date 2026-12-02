@@ -25,6 +25,8 @@ type ctorInfo struct {
 	// the class's own, no builtin base value, not abstract, makeable); objectInit: the class keeps
 	// object's __init__; hasDel: it has a __del__.
 	plain, objectInit, hasDel bool
+	// noNew: the class cannot be made (noNew).
+	noNew bool
 	// getattribute is the class's __getattribute__, customGA whether it is not object's.
 	getattribute Value
 	customGA     bool
@@ -66,18 +68,13 @@ func (r *Runtime) ctorOf(cls Value) (*ctorInfo, bool) {
 	}
 	base := r.clsBase(ref)
 	newFn, _ := r.lookup(cls, "__new__")
-	noNew := false
-	if len(r.noNewClasses) > 0 && r.isTypeMethod(newFn, tyObject, "__new__") {
-		for _, c := range r.linearization(cls) {
-			noNew = noNew || r.noNewClasses[c]
-		}
-	}
+	ci.noNew = r.noNew(cls)
 	ci.init, _ = r.lookup(cls, "__init__")
 	userNew := true
 	for _, t := range []int{tyObject, tyTuple, tyStr, tyInt, tyFloat, tyComplex, tyFrozenset, tyEnumerate, tyZip, tyMap, tyFilter, tyReversed} {
 		userNew = userNew && !r.isTypeMethod(newFn, t, "__new__")
 	}
-	ci.plain = !userNew && !noNew && !isExcType(base) && base != tyModule && !valueBases[base] && r.abstractCheck(cls) == nil
+	ci.plain = !userNew && !ci.noNew && !isExcType(base) && base != tyModule && !valueBases[base] && r.abstractCheck(cls) == nil
 	ci.objectInit = r.isTypeMethod(ci.init, tyObject, "__init__")
 	_, ci.hasDel = r.lookup(cls, "__del__")
 	ga, ok := r.lookup(cls, "__getattribute__")

@@ -1,11 +1,11 @@
 package runtime
 
 import (
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -22,17 +22,15 @@ import (
 var localeCats = []string{"LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES",
 	"LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION"}
 
-// localeCatIDs are the category constants: the host's values (macOS and Windows number them
-// differently from glibc), LC_ALL included.
-var localeCatIDs = func() map[string]int {
-	switch runtime.GOOS {
-	case "darwin":
-		return map[string]int{"LC_ALL": 0, "LC_COLLATE": 1, "LC_CTYPE": 2, "LC_MONETARY": 3, "LC_NUMERIC": 4, "LC_TIME": 5, "LC_MESSAGES": 6}
-	case "windows":
-		return map[string]int{"LC_ALL": 0, "LC_COLLATE": 1, "LC_CTYPE": 2, "LC_MONETARY": 3, "LC_NUMERIC": 4, "LC_TIME": 5}
-	}
-	return map[string]int{"LC_CTYPE": 0, "LC_NUMERIC": 1, "LC_TIME": 2, "LC_COLLATE": 3, "LC_MONETARY": 4, "LC_MESSAGES": 5, "LC_ALL": 6}
-}()
+// platformLocaleCats are each platform's category constants, LC_ALL included: macOS and Windows
+// number them differently from glibc.
+var platformLocaleCats = map[string]map[string]int{
+	"linux":   {"LC_CTYPE": 0, "LC_NUMERIC": 1, "LC_TIME": 2, "LC_COLLATE": 3, "LC_MONETARY": 4, "LC_MESSAGES": 5, "LC_ALL": 6},
+	"darwin":  {"LC_ALL": 0, "LC_COLLATE": 1, "LC_CTYPE": 2, "LC_MONETARY": 3, "LC_NUMERIC": 4, "LC_TIME": 5, "LC_MESSAGES": 6},
+	"windows": {"LC_ALL": 0, "LC_COLLATE": 1, "LC_CTYPE": 2, "LC_MONETARY": 3, "LC_NUMERIC": 4, "LC_TIME": 5},
+}
+
+func (r *Runtime) localeCatIDs() map[string]int { return platformLocaleCats[r.platform()] }
 
 // localeName is a locale name the host has, as glibc reports it once set: POSIX is C.
 func localeName(n string) (string, bool) {
@@ -117,8 +115,8 @@ func (r *Runtime) localeQuery(cat int) string {
 
 // localeCat is the index in localeCats of a category constant, -1 for LC_ALL; false for no
 // category.
-func localeCat(id int64) (int, bool) {
-	for name, v := range localeCatIDs {
+func (r *Runtime) localeCat(id int64) (int, bool) {
+	for name, v := range r.localeCatIDs() {
 		if int64(v) == id {
 			if name == "LC_ALL" {
 				return -1, true
@@ -181,7 +179,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		cat, ok := localeCat(int64(c))
+		cat, ok := r.localeCat(int64(c))
 		query := len(args) == 1 || args[1][0] == model.KNone
 		if !ok {
 			if query {
@@ -372,6 +370,46 @@ func init() {
 	msgFn("gettext", 1)
 	msgFn("dgettext", 2)
 	msgFn("dcgettext", 3)
+	for _, n := range []string{"nl_langinfo", "gettext", "dgettext", "dcgettext", "textdomain", "bindtextdomain", "bind_textdomain_codeset"} {
+		notOn("_locale", n, "windows")
+	}
+	onlyOn("_locale", "_getdefaultlocale", "windows")
+	// _getdefaultlocale is the user's default locale as its ISO 639 language and ISO 3166 country
+	// ("en_US"), else its language identifier ("0x0409"), else None, with the ANSI code page.
+	modFn("_locale", "_getdefaultlocale", func(r *Runtime, args []Value) (Value, error) {
+		if len(args) != 0 {
+			return Value{}, raise("TypeError", "_locale._getdefaultlocale() takes no arguments (%d given)", len(args))
+		}
+		const isoLanguage, isoCountry, defaultLanguage = 0x59, 0x5a, 0x9
+		cps, err := winCap[hostos.CodePages](r)
+		if err != nil {
+			return Value{}, err
+		}
+		enc, err := r.newStr("cp" + strconv.FormatUint(uint64(cps.ACP()), 10))
+		if err != nil {
+			return Value{}, err
+		}
+		loc := None
+		if li, ok := hostCap[hostos.WinLocales](r); ok {
+			name := ""
+			if lang, err := li.UserLocaleInfo(isoLanguage); err == nil {
+				if country, err := li.UserLocaleInfo(isoCountry); err == nil {
+					name = lang + "_" + country
+				}
+			}
+			if name == "" {
+				if id, err := li.UserLocaleInfo(defaultLanguage); err == nil {
+					name = "0x" + id
+				}
+			}
+			if name != "" {
+				if loc, err = r.newStr(name); err != nil {
+					return Value{}, err
+				}
+			}
+		}
+		return r.newTuple([]Value{r.held(loc), r.held(enc)})
+	})
 	modFn("_locale", "textdomain", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("textdomain", args, 1, 1); err != nil {
 			return Value{}, err
@@ -422,10 +460,10 @@ func init() {
 		r.forever(errCls)
 		r.hostClasses["_locale.Error"] = errCls
 		consts := []moduleConst{{"Error", errCls}, {"CHAR_MAX", Int(127)}}
-		for name, v := range localeCatIDs {
+		for name, v := range r.localeCatIDs() {
 			consts = append(consts, moduleConst{name, Int(int64(v))})
 		}
-		if runtime.GOOS != "windows" {
+		if r.platform() != "windows" {
 			for name, v := range langinfoNames {
 				consts = append(consts, moduleConst{name, Int(v)})
 			}

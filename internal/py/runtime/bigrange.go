@@ -103,20 +103,45 @@ func (r *Runtime) rangeBig(v Value) (start, step, n *big.Int) {
 	return start, step, n
 }
 
-// cLongRange reports a range whose fields and length all fit a C long: one CPython iterates as a
-// range_iterator.
-func (r *Runtime) cLongRange(v Value) bool {
-	if !r.isBigRange(v) {
-		return true
+// rangeIterFast reports whether CPython iterates range v, reversed when rev, with a range_iterator
+// rather than a longrange_iterator: range_iter's and range_reverse's checks, against the C long
+// of this run's platform.
+func (r *Runtime) rangeIterFast(v Value, rev bool) bool {
+	lo, hi := int64(math.MinInt64), int64(math.MaxInt64)
+	if r.cLongSize() == 4 {
+		lo, hi = math.MinInt32, math.MaxInt32
 	}
 	ref := mem.Ref(v[1])
-	_, _, n := r.rangeBig(v)
-	for _, b := range []*big.Int{r.bigOf(r.field(ref, 0)), r.bigOf(r.field(ref, 1)), r.bigOf(r.field(ref, 2)), n} {
-		if !b.IsInt64() {
+	var f [3]int64
+	for i := range f {
+		b := r.bigOf(r.field(ref, i))
+		if !b.IsInt64() || b.Int64() < lo || b.Int64() > hi {
+			return false
+		}
+		f[i] = b.Int64()
+	}
+	start, stop, step := f[0], f[1], f[2]
+	if rev {
+		if step == lo {
+			return false
+		}
+		// start - step must not overflow.
+		if step > 0 && uint64(start)-uint64(lo) < uint64(step) || step < 0 && uint64(hi)-uint64(start) < uint64(-step) {
 			return false
 		}
 	}
-	return true
+	var n uint64
+	switch {
+	case step > 0 && start < stop:
+		n = 1 + (uint64(stop)-1-uint64(start))/uint64(step)
+	case step < 0 && start > stop:
+		n = 1 + (uint64(start)-1-uint64(stop))/(0-uint64(step))
+	}
+	if n > uint64(hi) {
+		return false
+	}
+	// Forward, start + n*step must not overflow.
+	return rev || n == 0 || step > 0 && stop <= hi-(step-1) || step < 0 && stop >= lo+(-1-step)
 }
 
 // bigRangeLen is len() of a big range: an OverflowError past sys.maxsize.

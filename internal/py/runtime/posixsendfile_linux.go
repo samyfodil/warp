@@ -29,7 +29,7 @@ func init() {
 		}
 		var off *int64
 		if a[2][0] != model.KNone {
-			o, err := r.asLong(a[2])
+			o, err := r.clinicLong(a[2])
 			if err != nil {
 				return Value{}, err
 			}

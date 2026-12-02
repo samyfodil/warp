@@ -825,11 +825,11 @@ func init() {
 			if v[0] != model.KInt && v[0] != value.KindBigInt {
 				return Value{}, raise("TypeError", "limit must be an integer")
 			}
-			n := r.bigOf(v)
-			if !n.IsInt64() {
+			n, ok := r.cLong(r.bigOf(v))
+			if !ok {
 				return Value{}, raise("OverflowError", "Python int too large to convert to C long")
 			}
-			r.csvFieldLimit = n.Int64()
+			r.csvFieldLimit = n
 		}
 		return Int(old), nil
 	})

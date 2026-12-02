@@ -780,8 +780,12 @@ func threadModule() {
 		}
 		r.forever(local)
 		r.hostClasses["_thread._local"] = local
+		hookArgs, err := r.exceptHookArgsType()
+		if err != nil {
+			return nil, err
+		}
 		return []moduleConst{{"LockType", lock}, {"RLock", typeValue(tyRLock)}, {"_local", local},
-			{"TIMEOUT_MAX", Float(timeoutMax)}, {"error", typeValue(typeIDs["RuntimeError"])}}, nil
+			{"TIMEOUT_MAX", Float(timeoutMax)}, {"error", typeValue(typeIDs["RuntimeError"])}, {"_ExceptHookArgs", hookArgs}}, nil
 	}
 	start := func(r *Runtime, args []Value) (Value, error) {
 		if len(args) < 2 || len(args) > 3 {
@@ -826,7 +830,7 @@ func threadModule() {
 		if len(args) > 1 {
 			return Value{}, raise("TypeError", "signum() takes at most 1 argument (%d given)", len(args))
 		}
-		s := sigNum("SIGINT")
+		s := r.sigNum("SIGINT")
 		if len(args) == 1 {
 			n, err := r.parseInt(args[0])
 			if err != nil {
@@ -834,7 +838,7 @@ func threadModule() {
 			}
 			s = n
 		}
-		if s < 1 || s >= nsig {
+		if s < 1 || s >= r.nsig() {
 			return Value{}, raise("ValueError", "signal number out of range")
 		}
 		st := r.sigs()

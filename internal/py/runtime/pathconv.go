@@ -3,6 +3,7 @@ package runtime
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
@@ -65,12 +66,20 @@ func (r *Runtime) convertPath(p *pathT, v Value) error {
 		if b, err = r.fsEncode(r.m.ReadString(mem.Ref(u[1]))); err != nil {
 			return err
 		}
-		// PyUnicode_FSConverter's own check, before path_converter's.
-		if strings.IndexByte(b, 0) >= 0 {
+		// PyUnicode_FSConverter's own check, before path_converter's; Windows makes a wide string
+		// instead, which path_converter checks.
+		if strings.IndexByte(b, 0) >= 0 && r.platform() != "windows" {
 			return raise("ValueError", "embedded null byte")
 		}
 	case isBytes:
 		b, p.bytes = r.bytesOf(u), true
+		// Windows decodes the bytes to its wide string (PyUnicode_DecodeFSDefaultAndSize), after
+		// path_converter's check for a NUL.
+		if r.platform() == "windows" && !utf8.ValidString(b) && strings.IndexByte(b, 0) < 0 {
+			if _, _, err := r.decodeStr(utf8Decoder, b, "surrogatepass", true); err != nil {
+				return r.uniErr(err)
+			}
+		}
 	default:
 		fd, err := r.fdConverter(v)
 		p.fd = fd

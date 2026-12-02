@@ -12,7 +12,16 @@ import (
 // fields are read-only member descriptors over its items (a member whose index is -1-i reads item i
 // of the tuple the instance carries), with CPython's constructor and repr. A sequence field may be
 // unnamed (stat_result's integer times); fields past the sequence (stat_result's float times) are
-// named only, kept in the instance's slot storage. A runtime makes each type once.
+// named only, kept in the instance's slot storage. A runtime makes each type once, with CPython's
+// docs (structseq_data.go); none can be subclassed.
+
+// structSeqInfo is what CPython says of a struct sequence type: its __doc__, its fields', and
+// whether it has no tp_new.
+type structSeqInfo struct {
+	doc           string
+	hasDoc, noNew bool
+	fields        map[string]string
+}
 
 var structSeqNew, structSeqRepr int
 
@@ -136,6 +145,9 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 		if err != nil {
 			return Value{}, err
 		}
+		if err := r.structSeqFieldDoc(key, f, m); err != nil {
+			return Value{}, err
+		}
 		if err := r.dictSetStr(d, f, m); err != nil {
 			return Value{}, err
 		}
@@ -147,6 +159,9 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 		}
 		m, err := r.newDesc(descMember, fv, cls, rawInt(int64(j)))
 		if err != nil {
+			return Value{}, err
+		}
+		if err := r.structSeqFieldDoc(key, f, m); err != nil {
 			return Value{}, err
 		}
 		if err := r.dictSetStr(d, f, m); err != nil {
@@ -181,7 +196,51 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 			return Value{}, err
 		}
 	}
+	info := cpythonStructSeqs[key]
+	if info.hasDoc {
+		doc, err := r.newStr(info.doc)
+		if err != nil {
+			return Value{}, err
+		}
+		if err := r.dictSetStr(d, "__doc__", doc); err != nil {
+			return Value{}, err
+		}
+	}
+	if info.noNew {
+		if err := r.structSeqNoNew(cls); err != nil {
+			return Value{}, err
+		}
+	}
+	r.markFinal(cls, r.tpName(cls))
 	return cls, nil
+}
+
+// structSeqFieldDoc gives member m, field f of struct sequence type key, the doc CPython gives it.
+func (r *Runtime) structSeqFieldDoc(key, f string, m Value) error {
+	doc, ok := cpythonStructSeqs[key].fields[f]
+	if !ok {
+		return nil
+	}
+	dv, err := r.newStr(doc)
+	if err != nil {
+		return err
+	}
+	r.setField(mem.Ref(m[1]), descDocF, dv)
+	return nil
+}
+
+// structSeqNoNew makes struct sequence type cls one without a tp_new: no __new__ of its own, and
+// calling it raises "cannot create".
+func (r *Runtime) structSeqNoNew(cls Value) error {
+	k, err := r.newStr("__new__")
+	if err != nil {
+		return err
+	}
+	if _, err := r.dictDelete(r.clsDict(mem.Ref(cls[1])), k); err != nil {
+		return err
+	}
+	r.markNoNew(cls)
+	return nil
 }
 
 // newStructSeq is an instance of struct sequence type cls holding items: its sequence, then its

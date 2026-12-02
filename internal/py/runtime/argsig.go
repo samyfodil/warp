@@ -133,7 +133,7 @@ func (s *argSig) checkAs(owner, name string, args []Value, kwn []string, kwv []V
 // keywords.
 func (s *argSig) positional(mod, name string, fn func(r *Runtime, args []Value) (Value, error)) func(r *Runtime, args []Value) (Value, error) {
 	return func(r *Runtime, args []Value) (Value, error) {
-		if _, err := s.check(mod, name, args, nil, nil); err != nil {
+		if _, err := s.check(r.publishedName(mod), name, args, nil, nil); err != nil {
 			return Value{}, err
 		}
 		return fn(r, args)
@@ -144,7 +144,7 @@ func (s *argSig) positional(mod, name string, fn func(r *Runtime, args []Value) 
 // one given.
 func (s *argSig) byKeyword(mod, name string, fn func(r *Runtime, args []Value) (Value, error)) func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 	return func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
-		out, err := s.check(mod, name, args, kwn, kwv)
+		out, err := s.check(r.publishedName(mod), name, args, kwn, kwv)
 		if err != nil {
 			return Value{}, err
 		}

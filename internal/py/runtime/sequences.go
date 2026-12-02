@@ -631,6 +631,9 @@ func (r *Runtime) iterName(ref mem.Ref) string {
 		case model.KList:
 			return "list_reverseiterator"
 		case model.KRange:
+			if !r.rangeIterFast(seq, true) {
+				return "longrange_iterator"
+			}
 			return "range_iterator"
 		case model.KDict:
 			return "dict_reversekeyiterator"
@@ -655,7 +658,7 @@ func (r *Runtime) iterName(ref mem.Ref) string {
 	case model.KByteArray:
 		return "bytearray_iterator"
 	case model.KRange:
-		if !r.cLongRange(seq) {
+		if !r.rangeIterFast(seq, false) {
 			return "longrange_iterator"
 		}
 	case model.KMemView:

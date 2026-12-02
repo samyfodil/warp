@@ -76,7 +76,7 @@ func init() {
 		if err := r.eventfdIO(kwOr(kw, args, 0, "fd", Value{}), false, buf[:]); err != nil {
 			return Value{}, err
 		}
-		return r.uintValue(binary.NativeEndian.Uint64(buf[:])), nil
+		return r.newUint64(binary.NativeEndian.Uint64(buf[:]))
 	})
 	posixKw("eventfd_write", []string{"fd", "value"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		fdv := kwOr(kw, args, 0, "fd", Value{})

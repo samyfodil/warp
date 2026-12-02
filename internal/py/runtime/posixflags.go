@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"math"
-	goruntime "runtime"
 	"syscall"
 	"time"
 
@@ -241,7 +240,7 @@ func init() {
 		if err != nil {
 			// posix_error: the time stamps could be the problem as much as the file. Windows
 			// names the file it could not open.
-			if goruntime.GOOS == "windows" {
+			if r.platform() == "windows" {
 				return Value{}, r.osErr(err, p.obj)
 			}
 			return Value{}, r.osErr(err)

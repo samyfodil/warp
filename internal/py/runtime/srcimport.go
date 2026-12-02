@@ -5,7 +5,6 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -668,7 +667,7 @@ func (r *Runtime) defaultPath() []string {
 		out = append(out, r.resolve(p))
 	}
 	lib := filepath.Dir(r.stdlibDir())
-	if goruntime.GOOS == "windows" {
+	if r.platform() == "windows" {
 		return append(out, filepath.Join(r.prefix(), "python312.zip"), filepath.Join(r.prefix(), "DLLs"), r.stdlibDir(), r.prefix())
 	}
 	return append(out, filepath.Join(lib, "python312.zip"), r.stdlibDir(), filepath.Join(r.stdlibDir(), "lib-dynload"))

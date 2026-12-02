@@ -255,6 +255,7 @@ func (r *Runtime) deaths() {
 			if b := r.instBase(c); b[0] == model.KWeakRef && r.weakOwner(b) == v {
 				r.weakOwnerDied(b)
 			}
+			r.hostHeldDied(c)
 		}
 		if r.releaseVisit == nil {
 			r.releaseVisit = func(v value.Value) { r.releaseChild(r.dying, v.Pair()) }

@@ -17,7 +17,11 @@ func (r *Runtime) statvfsValue(st hostos.FSStat) (Value, error) {
 	}
 	items := make([]Value, 11)
 	for i, n := range []uint64{st.Bsize, st.Frsize, st.Blocks, st.Bfree, st.Bavail, st.Files, st.Ffree, st.Favail, st.Flag, st.Namemax, st.Fsid} {
-		items[i] = r.uintValue(n)
+		v, err := r.newUint64(n)
+		if err != nil {
+			return Value{}, err
+		}
+		items[i] = v
 	}
 	r.hold(items...)
 	return r.newStructSeq(t, items)

@@ -111,9 +111,26 @@ func (r *Runtime) clinicLong(v Value) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	n := r.bigOf(iv)
-	if !n.IsInt64() || cLongSize == 4 && (n.Int64() > math.MaxInt32 || n.Int64() < math.MinInt32) {
+	n, ok := r.cLong(r.bigOf(iv))
+	if !ok {
 		return 0, raise("OverflowError", "Python int too large to convert to C long")
+	}
+	return n, nil
+}
+
+// clinicOffT is _Py_off_t_converter: PyLong_AsLongLong where Py_off_t is a long long (Windows'
+// HAVE_LARGEFILE_SUPPORT), PyLong_AsLong where it is a long.
+func (r *Runtime) clinicOffT(v Value) (int64, error) {
+	if r.cLongSize() == 8 {
+		return r.clinicLong(v)
+	}
+	iv, err := r.toIndex(v)
+	if err != nil {
+		return 0, err
+	}
+	n := r.bigOf(iv)
+	if !n.IsInt64() {
+		return 0, raise("OverflowError", "int too big to convert")
 	}
 	return n.Int64(), nil
 }
@@ -129,6 +146,62 @@ func (r *Runtime) clinicSsize(v Value) (int, error) {
 		return 0, raise("OverflowError", "Python int too large to convert to C ssize_t")
 	}
 	return int(n.Int64()), nil
+}
+
+// clinicULong is _PyLong_UnsignedLong_Converter: an int, not negative, that fits a C unsigned long.
+func (r *Runtime) clinicULong(v Value) (uint64, error) {
+	if u := r.unwrap(v); isIntLike(u) && r.bigOf(u).Sign() < 0 {
+		return 0, raise("ValueError", "value must be positive")
+	}
+	return r.asULong(v)
+}
+
+// asULong is PyLong_AsUnsignedLong: an int that fits the platform's C unsigned long.
+func (r *Runtime) asULong(v Value) (uint64, error) {
+	u := r.unwrap(v)
+	if !isIntLike(u) {
+		return 0, raise("TypeError", "an integer is required")
+	}
+	n := r.bigOf(u)
+	if n.Sign() < 0 {
+		return 0, raise("OverflowError", "can't convert negative value to unsigned int")
+	}
+	limit := uint64(math.MaxUint64)
+	if r.cLongSize() == 4 {
+		limit = math.MaxUint32
+	}
+	if !n.IsUint64() || n.Uint64() > limit {
+		return 0, raise("OverflowError", "Python int too large to convert to C unsigned long")
+	}
+	return n.Uint64(), nil
+}
+
+// numberAsSsize is PyNumber_AsSsize_t(v, exc): an index; one no Py_ssize_t holds raises exc, or
+// clamps to the nearest Py_ssize_t when exc is "".
+func (r *Runtime) numberAsSsize(v Value, exc string) (int, error) {
+	iv, err := r.toIndex(v)
+	if err != nil {
+		return 0, err
+	}
+	n := r.bigOf(iv)
+	switch {
+	case n.IsInt64():
+		return int(n.Int64()), nil
+	case exc != "":
+		return 0, raise(exc, "cannot fit '%s' into an index-sized integer", r.typeName(v))
+	case n.Sign() < 0:
+		return math.MinInt, nil
+	}
+	return math.MaxInt, nil
+}
+
+// ulongMaskArg is an unsigned long bit field (getargs' "k", clinic's unsigned_long(bitwise=True)):
+// an int, not any index, as PyLong_AsUnsignedLongMask takes it.
+func (r *Runtime) ulongMaskArg(v Value, fn string, pos int) (uint64, error) {
+	if !isIntLike(r.unwrap(v)) {
+		return 0, raise("TypeError", "%s() argument %d must be int, not %s", fn, pos, r.argTypeName(v))
+	}
+	return r.longMask(v)
 }
 
 // clinicUintMask is "unsigned_int(bitwise=True)", PyLong_AsUnsignedLongMask truncated to 32 bits.
@@ -187,7 +260,7 @@ func (r *Runtime) clinicUnsigned(v Value, bits int) (uint64, error) {
 
 // parseInt is PyArg_Parse's "i", which pid_t parses with: an index that fits a C int.
 func (r *Runtime) parseInt(v Value) (int, error) {
-	n, err := r.asLong(v)
+	n, err := r.clinicLong(v)
 	if err != nil {
 		if r.errIs(err, "OverflowError") {
 			if iv, ierr := r.toIndex(v); ierr == nil && r.bigOf(iv).Sign() < 0 {

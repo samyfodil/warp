@@ -143,6 +143,27 @@ func (r *Runtime) markNoNew(cls Value) {
 	r.forgetCtors()
 }
 
+// noNew reports whether class cls cannot be made: the first class of its MRO that defines __new__
+// or is one without a tp_new decides, and a builtin type has a tp_new.
+func (r *Runtime) noNew(cls Value) bool {
+	if len(r.noNewClasses) == 0 {
+		return false
+	}
+	var buf [8]Value
+	for _, c := range r.linearizationBuf(buf[:], cls) {
+		if c[0] != model.KClass {
+			return false
+		}
+		if _, ok := r.dictGetStr(r.clsDict(mem.Ref(c[1])), "__new__"); ok {
+			return false
+		}
+		if r.noNewClasses[c] {
+			return true
+		}
+	}
+	return false
+}
+
 // nullableSetters are the setters of T_OBJECT members (and of getsets that take a deletion): del
 // passes them the zero Value, C's NULL.
 var nullableSetters = map[int]bool{}

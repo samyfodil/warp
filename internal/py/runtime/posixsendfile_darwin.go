@@ -26,11 +26,11 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		offset, err := r.asLong(a[2])
+		offset, err := r.clinicLong(a[2])
 		if err != nil {
 			return Value{}, err
 		}
-		sbytes, err := r.asLong(a[3])
+		sbytes, err := r.clinicLong(a[3])
 		if err != nil {
 			return Value{}, err
 		}

@@ -91,19 +91,15 @@ func (r *Runtime) isTypeMethod(v Value, typ int, name string) bool {
 // construct runs a class call: __new__ (a user's, or the builtin default for the class's base),
 // then __init__ when __new__ gave an instance of the class.
 func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv []Value) (Value, error) {
-	if ci, ok := r.ctorOf(cls); ok && ci.plain {
+	ci, ok := r.ctorOf(cls)
+	if ok && ci.plain {
 		return r.constructPlain(cls, ci, args, kwn, kwv)
 	}
 	base := r.clsBase(mem.Ref(cls[1]))
 	name := r.clsName(mem.Ref(cls[1]))
 	newFn, _ := r.lookup(cls, "__new__")
-	// A native class without a tp_new, and its subclasses that define no __new__, cannot be made.
-	if len(r.noNewClasses) > 0 && r.isTypeMethod(newFn, tyObject, "__new__") {
-		for _, c := range r.linearization(cls) {
-			if r.noNewClasses[c] {
-				return Value{}, raise("TypeError", "cannot create '%s' instances", r.tpName(cls))
-			}
-		}
+	if ok && ci.noNew || !ok && r.noNew(cls) {
+		return Value{}, raise("TypeError", "cannot create '%s' instances", r.tpName(cls))
 	}
 	init, _ := r.lookup(cls, "__init__")
 	userNew := true

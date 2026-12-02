@@ -236,6 +236,8 @@ type Runtime struct {
 	atexit []*atexitCB
 	// tz is the program's local zone (timemod.go), read from its TZ at first use and by tzset.
 	tz *time.Location
+	// ucrtTZ is the C runtime's zone on a Windows host, set once as _tzset sets it.
+	ucrtTZ *ucrtZone
 	// csvDialects is _csv's dialect registry, csvFieldLimit its field size limit (csvmod.go).
 	csvDialects   Value
 	csvFieldLimit int64
@@ -431,9 +433,11 @@ type Runtime struct {
 	abcData         Value
 	// cwd is the program's working directory, read from the host at first use; fds its descriptors,
 	// every one below fdLow in use.
-	cwd   string
-	fds   map[int]*pyFD
-	fdLow int
+	cwd string
+	// driveDirs is each drive's working directory on Windows, where the program changed to one.
+	driveDirs map[string]string
+	fds       map[int]*pyFD
+	fdLow     int
 	// strTexts are the code points of the last long non-ASCII strings strTextOf decoded, each kept
 	// with its string (collect marks both).
 	strTexts [4]strText
@@ -444,6 +448,8 @@ type Runtime struct {
 	strTextNext int
 	// host is the host with the standard library mounted (hostOS).
 	host *hostos.Host
+	// plat is the host's platform (platform), once asked.
+	plat string
 	// lineIndex is each source's line starts (lineStarts), by its text.
 	lineIndex map[*byte][]int
 	// failedSpawns are the pids fork_exec gave children whose exec failed (posixsubprocess.go);
@@ -462,6 +468,14 @@ type Runtime struct {
 	// (pyexpatmod.go); xmlParserID numbers them.
 	xmlParsers  map[int]*xmlParser
 	xmlParserID int
+	// hostHeld are the objects that hold a host resource (a winreg PyHKEY's handle, a _winapi
+	// Overlapped's operation), each with what lets it go when the object dies (hostheld.go).
+	hostHeld map[mem.Ref]hostResource
+	// winLastError is the system error code the last _winapi call set, its GetLastError.
+	winLastError uint32
+	// crtLastErrno is the errno the program's C runtime calls last set on Windows: a failure that
+	// sets none reports it, as CPython reads errno.
+	crtLastErrno int64
 	// newOwners maps a native class's __new__ to the class, its __self__.
 	newOwners map[uint64]Value
 	// sockTimeout is _socket's default timeout in nanoseconds, when sockTimeoutSet.
@@ -761,18 +775,14 @@ func (r *Runtime) Interact() error {
 func (r *Runtime) startUp() error {
 	r.mainFile() // fixed before the program can change directory
 	if err := r.bootstrapImport(); err != nil {
-		return err
+		return r.fatalStartUp("_PyImport_InitCore: failed to initialize importlib", err)
 	}
 	// The codec registry, then the standard streams, as init_interp_main does.
 	if _, err := r.importModule("encodings"); err != nil {
-		return err
+		return r.fatalStartUp("init_fs_encoding: failed to get the Python codec of the filesystem encoding", err)
 	}
 	if err := r.initStdio(); err != nil {
-		// CPython's "init_sys_streams: can't initialize sys standard streams" goes to the C stderr.
-		if r.opts.Err != nil {
-			fmt.Fprint(r.opts.Err, "Fatal Python error: init_sys_streams: can't initialize sys standard streams\n"+r.FormatException(err))
-		}
-		return err
+		return r.fatalStartUp("init_sys_streams: can't initialize sys standard streams", err)
 	}
 	if r.opts.Config.Flags.NoSite == 0 {
 		if _, err := r.importModule("site"); err != nil {
@@ -800,6 +810,15 @@ func (r *Runtime) startUp() error {
 		}
 	}
 	return nil
+}
+
+// fatalStartUp reports a start-up step that failed as Py_ExitStatusException does, on the C
+// stderr: the step and its error, then the exception.
+func (r *Runtime) fatalStartUp(msg string, err error) error {
+	if r.opts.Err != nil {
+		fmt.Fprint(r.opts.Err, "Fatal Python error: "+msg+"\n"+r.FormatException(err))
+	}
+	return err
 }
 
 // finish ends a run as CPython's Py_RunMain does: the uncaught exception reported, the non-daemon
@@ -1417,6 +1436,7 @@ func (r *Runtime) collect(cycles bool) {
 	due := len(r.agDue) + len(r.delDue)
 	r.finalizePass()
 	r.xmlParserPass()
+	r.hostHeldPass()
 	r.hostFuncPass()
 	if unitPass {
 		if ran {

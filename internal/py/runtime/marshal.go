@@ -669,10 +669,10 @@ func (r *Runtime) stubSource(key unitcache.Key, file, pkg string, fi int) (Value
 
 func init() {
 	dumps := func(r *Runtime, v Value, version Value) (string, error) {
-		ver := int64(marshalVersion)
+		ver := marshalVersion
 		if version[0] != 0 {
 			var err error
-			if ver, err = r.intArgOf(version, "dumps"); err != nil {
+			if ver, err = r.clinicInt(version); err != nil {
 				return "", err
 			}
 		}

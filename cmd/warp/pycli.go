@@ -394,7 +394,12 @@ func pyMain(progName string, origArgv, args []string) int {
 		exe = ""
 	}
 	o.cfg.Executable = exe
-	if exe != "" {
+	switch {
+	case exe == "":
+	case pyPlatform() == "win32":
+		// CPython's Windows layout: the executable sits in the prefix.
+		o.cfg.Prefix = filepath.Dir(exe)
+	default:
 		o.cfg.Prefix = filepath.Dir(filepath.Dir(exe))
 	}
 	o.cfg.OrigArgv = origArgv

@@ -56,7 +56,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		n, err := r.asLong(args[2])
+		n, err := r.clinicLong(args[2])
 		if err != nil {
 			return Value{}, err
 		}

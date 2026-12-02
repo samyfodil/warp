@@ -802,7 +802,12 @@ func init() {
 		} {
 			out = append(out, moduleConst{c.name, Int(int64(c.v))})
 		}
-		for _, c := range [][2]string{{"ZLIB_VERSION", "1.3"}, {"ZLIB_RUNTIME_VERSION", "1.3"}, {"__version__", "1.0"}} {
+		// CPython 3.12.3's Windows build bundles zlib 1.3.1, which makes 1.3's streams.
+		zv := "1.3"
+		if r.platform() == "windows" {
+			zv = "1.3.1"
+		}
+		for _, c := range [][2]string{{"ZLIB_VERSION", zv}, {"ZLIB_RUNTIME_VERSION", zv}, {"__version__", "1.0"}} {
 			v, err := r.newStr(c[1])
 			if err != nil {
 				return nil, err

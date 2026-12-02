@@ -449,9 +449,14 @@ func (r *Runtime) makeStdio(fd int, name string) (Value, error) {
 		tty, _, _ = r.terminal(d)
 	}
 	lineBuffering := buffered && (tty || fd == 2)
+	// config_get_stdio_errors: surrogateescape in UTF-8 mode, and always on Windows; stderr's is
+	// backslashreplace.
 	errs := "strict"
-	if fd == 2 {
+	switch {
+	case fd == 2:
 		errs = "backslashreplace"
+	case r.opts.Config.Flags.UTF8Mode != 0 || r.platform() == "windows":
+		errs = "surrogateescape"
 	}
 	enc, err := r.newStr("utf-8")
 	if err != nil {
@@ -461,9 +466,12 @@ func (r *Runtime) makeStdio(fd int, name string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	nl, err := r.newStr("\n")
-	if err != nil {
-		return Value{}, err
+	// create_stdio: on Windows the streams translate newlines (universal newlines in, \r\n out).
+	nl := None
+	if r.platform() != "windows" {
+		if nl, err = r.newStr("\n"); err != nil {
+			return Value{}, err
+		}
 	}
 	tw, err := r.ioClass("TextIOWrapper")
 	if err != nil {

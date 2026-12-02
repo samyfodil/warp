@@ -216,7 +216,7 @@ func (r *Runtime) vecOp(fn string, fdv, buffers Value, write, wait bool, check f
 
 // vecAt is the offset and flags of preadv and pwritev, from positions 2 and 3.
 func (r *Runtime) vecAt(args []Value) (int64, int, error) {
-	off, err := r.asLong(args[2])
+	off, err := r.clinicLong(args[2])
 	if err != nil {
 		return 0, 0, err
 	}

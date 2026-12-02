@@ -15,7 +15,7 @@ func init() {
 		if err := arity("__reduce_ex__", args, 2, 2); err != nil {
 			return Value{}, err
 		}
-		proto, err := r.intArgOf(args[1], "__reduce_ex__")
+		proto, err := r.clinicInt(args[1])
 		if err != nil {
 			return Value{}, err
 		}
@@ -31,7 +31,7 @@ func init() {
 			}
 			return r.call(m, nil)
 		}
-		return r.commonReduce(self, proto)
+		return r.commonReduce(self, int64(proto))
 	})
 	defType(tyObject, "__reduce__", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("__reduce__", args, 1, 1); err != nil {

@@ -132,14 +132,14 @@ func init() {
 		if err := arity("__reduce_ex__", args, 1, 2); err != nil {
 			return Value{}, err
 		}
-		proto := int64(0)
+		proto := 0
 		if len(args) == 2 {
 			var err error
-			if proto, err = r.intArgOf(args[1], "__reduce_ex__"); err != nil {
+			if proto, err = r.clinicInt(args[1]); err != nil {
 				return Value{}, err
 			}
 		}
-		return baReduce(r, args[0], proto)
+		return baReduce(r, args[0], int64(proto))
 	})
 }
 

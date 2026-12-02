@@ -27,7 +27,7 @@ func (r *Runtime) optOffset(v Value) (*int64, error) {
 	if v[0] == 0 || v[0] == model.KNone {
 		return nil, nil
 	}
-	n, err := r.asLong(v)
+	n, err := r.clinicLong(v)
 	return &n, err
 }
 
@@ -37,11 +37,11 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		off, err := r.asLong(args[1])
+		off, err := r.clinicLong(args[1])
 		if err != nil {
 			return Value{}, err
 		}
-		n, err := r.asLong(args[2])
+		n, err := r.clinicLong(args[2])
 		if err != nil {
 			return Value{}, err
 		}
@@ -62,11 +62,11 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		off, err := r.asLong(args[1])
+		off, err := r.clinicLong(args[1])
 		if err != nil {
 			return Value{}, err
 		}
-		n, err := r.asLong(args[2])
+		n, err := r.clinicLong(args[2])
 		if err != nil {
 			return Value{}, err
 		}

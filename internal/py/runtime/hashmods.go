@@ -774,7 +774,7 @@ func init() {
 			}
 			p.fanout, p.depth = int(fanout), int(depth)
 			if v, ok := kw["leaf_size"]; ok {
-				n, err := r.blake2Unsigned(v)
+				n, err := r.clinicULong(v)
 				if err != nil {
 					return Value{}, err
 				}
@@ -784,7 +784,7 @@ func init() {
 				p.leafSize = uint32(n)
 			}
 			if v, ok := kw["node_offset"]; ok {
-				n, err := r.blake2Unsigned(v)
+				n, err := r.clinicUnsigned(v, 64)
 				if err != nil {
 					return Value{}, err
 				}
@@ -1025,11 +1025,11 @@ func init() {
 			if err != nil {
 				return 0, err
 			}
-			n := r.intOf(iv)
-			if !n.IsInt64() {
+			n, ok := r.cLong(r.intOf(iv))
+			if !ok {
 				return 0, raise("OverflowError", "Python int too large to convert to C long")
 			}
-			return n.Int64(), nil
+			return n, nil
 		}
 		n, err := num("n", 0)
 		if err != nil {
@@ -1238,20 +1238,4 @@ func init() {
 			moduleConst{"BLAKE2S_SALT_SIZE", Int(8)}, moduleConst{"BLAKE2S_PERSON_SIZE", Int(8)},
 			moduleConst{"BLAKE2S_MAX_KEY_SIZE", Int(32)}, moduleConst{"BLAKE2S_MAX_DIGEST_SIZE", Int(32)}), nil
 	}
-}
-
-// blake2Unsigned is an unsigned argument of _blake2's: a negative one is a ValueError.
-func (r *Runtime) blake2Unsigned(v Value) (uint64, error) {
-	iv, err := r.toIndex(v)
-	if err != nil {
-		return 0, err
-	}
-	n := r.intOf(iv)
-	if n.Sign() < 0 {
-		return 0, raise("ValueError", "value must be positive")
-	}
-	if !n.IsUint64() {
-		return 0, raise("OverflowError", "int too big to convert")
-	}
-	return n.Uint64(), nil
 }

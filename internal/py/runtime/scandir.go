@@ -20,7 +20,7 @@ func (r *Runtime) posixClass(name string) (Value, error) {
 	if c, ok := r.hostClasses[name]; ok {
 		return c, nil
 	}
-	c, err := r.goClass("posix", name, typeValue(tyObject), hostMembers[name])
+	c, err := r.goClass(r.publishedName("posix"), name, typeValue(tyObject), hostMembers[name])
 	if err != nil {
 		return Value{}, err
 	}
@@ -60,7 +60,11 @@ func (r *Runtime) scandirIter(prefix string, asBytes bool, ents []hostos.Dirent,
 			return Value{}, err
 		}
 		r.hold(path)
-		t, err := r.newTuple([]Value{name, path, Int(int64(e.Type)), r.uintValue(e.Ino), Int(int64(dirFd))})
+		ino, err := r.newUint64(e.Ino)
+		if err != nil {
+			return Value{}, err
+		}
+		t, err := r.newTuple([]Value{name, path, Int(int64(e.Type)), ino, Int(int64(dirFd))})
 		if err != nil {
 			return Value{}, err
 		}
@@ -107,7 +111,7 @@ func (r *Runtime) entryStat(self Value, follow bool) (Value, error) {
 	if err != nil {
 		return Value{}, r.osErr(err, pv)
 	}
-	st, err := r.statResult(fi)
+	st, err := r.statResult(fi, false)
 	if err != nil {
 		return Value{}, err
 	}

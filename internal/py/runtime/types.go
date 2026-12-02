@@ -1376,7 +1376,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 			case "__qualname__":
 				return r.newStr(r.className(fns[1]) + "." + r.memberName(obj))
 			case "__doc__":
-				return None, nil
+				return r.field(mem.Ref(obj[1]), descDocF), nil
 			}
 			break
 		}
@@ -1437,7 +1437,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 		case "__name__", "__qualname__":
 			return r.newStr(builtins[obj[1]].name)
 		case "__module__":
-			mod := builtinModule(obj[1])
+			mod := r.builtinModuleName(obj[1])
 			if mod == "" {
 				if builtins[obj[1]].owner != 0 {
 					return None, nil
@@ -1452,7 +1452,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 				return c, nil
 			}
 			if builtins[obj[1]].owner == 0 {
-				mod := builtinModule(obj[1])
+				mod := r.builtinModuleName(obj[1])
 				if mod == "" {
 					mod = "builtins"
 				}

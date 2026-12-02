@@ -321,7 +321,7 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 		pos = r.valueSelf(callee[1], pos)
 		b := builtins[callee[1]]
 		if b.kw == nil {
-			return Value{}, raise("TypeError", "%s() takes no keyword arguments", functionStr(callee[1]))
+			return Value{}, raise("TypeError", "%s() takes no keyword arguments", r.functionStr(callee[1]))
 		}
 		mark := len(r.roots)
 		defer func() { r.dropRoots(mark) }()

@@ -623,7 +623,7 @@ func (r *Runtime) boundBuiltinAttr(m, f Value, name string) (Value, bool, error)
 			v, err := r.newStr(builtins[f[1]].name)
 			return v, true, err
 		case "__module__":
-			if mod := builtinModule(f[1]); mod != "" {
+			if mod := r.builtinModuleName(f[1]); mod != "" {
 				v, err := r.newStr(mod)
 				return v, true, err
 			}

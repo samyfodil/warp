@@ -273,15 +273,15 @@ func init() {
 	impFn("_override_frozen_modules_for_tests", 1, 1, func(r *Runtime, args []Value) (Value, error) { return None, nil })
 	impFn("_override_multi_interp_extensions_check", 1, 1, func(r *Runtime, args []Value) (Value, error) {
 		old := r.multiInterpCheck
-		n, err := r.intArgOf(args[0], "_override_multi_interp_extensions_check")
+		n, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
-		r.multiInterpCheck = n
+		r.multiInterpCheck = int64(n)
 		return Int(old), nil
 	})
 	modKw("_imp", "source_hash", []string{"key", "source"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
-		key, err := r.intArgOf(kwOr(kw, args, 0, "key", Value{}), "source_hash")
+		key, err := r.clinicLong(kwOr(kw, args, 0, "key", Value{}))
 		if err != nil {
 			return Value{}, err
 		}

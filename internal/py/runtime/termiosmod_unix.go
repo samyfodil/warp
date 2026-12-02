@@ -29,12 +29,12 @@ type termiosAttr struct {
 }
 
 func (r *Runtime) termiosErr(err error) error {
-	no := hostos.Errno(err)
-	msg, merr := r.newStr(strerror(no))
+	no := r.guestErrno(err)
+	msg, merr := r.newStr(r.strerror(no))
 	if merr != nil {
 		return merr
 	}
-	exc, xerr := r.call(r.hostClasses["termios.error"], []Value{Int(int64(no)), msg})
+	exc, xerr := r.call(r.hostClasses["termios.error"], []Value{Int(no), msg})
 	if xerr != nil {
 		return xerr
 	}

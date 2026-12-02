@@ -11,11 +11,20 @@ import (
 )
 
 // parseTuple is PyArg_ParseTuple (Python/getargs.c) over a tuple's items, for the codes the
-// runtime's callers use: b h i n into *int; B H I k K into *uint64; s and y* into *string; S, U and
-// O into *Value; O& takes a func(Value) error that converts and stores; et takes the encoding, then a
-// *string. "|" starts the optional ones,
-// which leave their destination as it was; the format ends in ":fname" or ";message".
+// runtime's callers use: b h i n into *int; B H I k K into *uint64; p into *bool; s and y* into
+// *string; S, U and O into *Value; O& takes a func(Value) error that converts and stores; et takes
+// the encoding, then a *string. "|" starts the optional ones, which leave their destination as it
+// was; the format ends in ":fname" or ";message".
 func (r *Runtime) parseTuple(items []Value, format string, dst ...any) error {
+	return r.parseItems(items, format, false, dst...)
+}
+
+// parseArg is PyArg_Parse of one object, whose errors name the argument without its number.
+func (r *Runtime) parseArg(v Value, format string, dst ...any) error {
+	return r.parseItems([]Value{v}, format, true, dst...)
+}
+
+func (r *Runtime) parseItems(items []Value, format string, single bool, dst ...any) error {
 	var fname, message string
 	if i := strings.IndexAny(format, ":;"); i >= 0 {
 		if format[i] == ':' {
@@ -87,6 +96,9 @@ func (r *Runtime) parseTuple(items []Value, format string, dst ...any) error {
 			if fname != "" {
 				prefix = fname + "() "
 			}
+			if single {
+				return raise("TypeError", "%sargument %s", prefix, msg)
+			}
 			return raise("TypeError", "%sargument %d %s", prefix, arg, msg)
 		}
 	}
@@ -109,7 +121,7 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 	}
 	switch c {
 	case 'b', 'h', 'i':
-		n, err := r.asLong(v)
+		n, err := r.clinicLong(v)
 		if err != nil {
 			return "", err
 		}
@@ -135,15 +147,21 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 		if err != nil {
 			return "", err
 		}
-		switch c {
-		case 'B':
+		switch {
+		case c == 'B':
 			n &= math.MaxUint8
-		case 'H':
+		case c == 'H':
 			n &= math.MaxUint16
-		case 'I':
+		case c == 'I', c == 'k' && r.cLongSize() == 4:
 			n &= math.MaxUint32
 		}
 		*dst.(*uint64) = n
+	case 'p':
+		b, err := r.truth(v)
+		if err != nil {
+			return "", err
+		}
+		*dst.(*bool) = b
 	case 's':
 		if u[0] != value.KindString {
 			return mustBe("str"), nil
@@ -160,8 +178,9 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 		if !strings.HasPrefix(rest, "*") {
 			return "", raise("SystemError", "parseTuple: unsupported format y%s", rest)
 		}
+		// getbuffer's failure is PyObject_GetBuffer's TypeError, which converterr leaves as it is.
 		if u[0] == value.KindString || !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
-			return mustBe("bytes-like object"), nil
+			return "", raise("TypeError", "a bytes-like object is required, not '%s'", r.typeName(v))
 		}
 		b, err := r.ioBuffer(v, "")
 		if err != nil {
@@ -193,19 +212,6 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 		return "", raise("SystemError", "parseTuple: unsupported format %c", c)
 	}
 	return "", nil
-}
-
-// asLong is PyLong_AsLong: an index as a C long.
-func (r *Runtime) asLong(v Value) (int64, error) {
-	iv, err := r.toIndex(v)
-	if err != nil {
-		return 0, err
-	}
-	n := r.bigOf(iv)
-	if !n.IsInt64() {
-		return 0, raise("OverflowError", "Python int too large to convert to C long")
-	}
-	return n.Int64(), nil
 }
 
 // convertEncoded is the "et" converter: bytes and bytearray as they are, a str encoded with enc.

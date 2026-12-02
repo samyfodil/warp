@@ -1,7 +1,8 @@
 package runtime
 
 import (
-	"syscall"
+	"fmt"
+	"strings"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/mem"
@@ -16,59 +17,86 @@ import (
 
 const pkOSError = "\x00PyOSError"
 
-// osFields are what the private entry's tuple holds, in order.
-var osFields = []string{"errno", "strerror", "filename", "filename2", "characters_written"}
+// osFields are what the private entry's tuple holds, in order; winerror is a Windows platform's.
+var osFields = []string{"errno", "strerror", "filename", "filename2", "characters_written", "winerror"}
 
-// errnoClass is the OSError subclass each errno names.
-var errnoClass = map[syscall.Errno]string{
-	syscall.EAGAIN: "BlockingIOError", syscall.EALREADY: "BlockingIOError",
-	syscall.EINPROGRESS: "BlockingIOError", syscall.ECHILD: "ChildProcessError", syscall.EPIPE: "BrokenPipeError",
-	syscall.ESHUTDOWN: "BrokenPipeError", syscall.ECONNABORTED: "ConnectionAbortedError",
-	syscall.ECONNREFUSED: "ConnectionRefusedError", syscall.ECONNRESET: "ConnectionResetError",
-	syscall.EEXIST: "FileExistsError", syscall.ENOENT: "FileNotFoundError", syscall.EISDIR: "IsADirectoryError",
-	syscall.ENOTDIR: "NotADirectoryError", syscall.EINTR: "InterruptedError", syscall.EACCES: "PermissionError",
-	syscall.EPERM: "PermissionError", syscall.ESRCH: "ProcessLookupError", syscall.ETIMEDOUT: "TimeoutError",
-}
+const osWinerror = 5
 
 func isOSErrorType(id int) bool { return excFamilyOf(id)&famOS != 0 }
 
 // osErrorClass is the class OSError(args) makes: the subclass its errno names, when it is OSError.
-// The errno is any int (PyLong_Check), its subclasses' and bool included.
+// The errno is any int (PyLong_Check), its subclasses' and bool included; on Windows, a winerror
+// argument's errno.
 func (r *Runtime) osErrorClass(id int, args []Value) int {
-	if id != typeIDs["OSError"] || len(args) < 2 {
+	if id != typeIDs["OSError"] || len(args) < 2 || len(args) > 5 {
 		return id
 	}
 	e := r.unwrap(args[0])
+	if no, ok, err := r.winerrorArg(args); ok && err == nil {
+		e = Int(no)
+	}
 	if e[0] != model.KInt && e[0] != model.KBool {
 		return id
 	}
-	if name, ok := errnoClass[syscall.Errno(int64(e[1]))]; ok {
+	if name, ok := r.errnos().class[int64(e[1])]; ok {
 		return typeIDs[name]
 	}
 	return id
 }
 
-// osInit sets an OSError's fields from its arguments.
+// winerrorArg is the errno a Windows platform's OSError takes from an int winerror argument
+// (oserror_parse_args), false where there is none; a winerror no C long holds is an OverflowError.
+func (r *Runtime) winerrorArg(args []Value) (int64, bool, error) {
+	if len(args) < 4 || r.platform() != "windows" {
+		return 0, false, nil
+	}
+	w := r.unwrap(args[3])
+	if w[0] != model.KInt && w[0] != model.KBool {
+		return 0, false, nil
+	}
+	n, err := r.clinicLong(w)
+	if err != nil {
+		return 0, true, err
+	}
+	return winerrorToErrno(n), true, nil
+}
+
+// osInit sets an OSError's fields from its arguments (oserror_parse_args, oserror_init): the args
+// keep only errno and strerror when a file name is given, and on Windows an int winerror
+// replaces the errno with its own.
 func (r *Runtime) osInit(e Value, id int, args []Value) error {
-	fields := []Value{None, None, None, None, {}}
+	fields := []Value{None, None, None, None, {}, {}}
 	if n := len(args); n >= 2 && n <= 5 {
 		fields[0], fields[1] = args[0], args[1]
-		if n >= 3 {
-			if id == typeIDs["BlockingIOError"] && n == 3 && isIntLike(args[2]) {
-				fields[4] = args[2]
-			} else {
-				fields[2] = args[2]
-			}
-		}
-		if n == 5 {
-			fields[3] = args[4]
-		}
-		if n >= 3 && fields[4][0] == 0 {
-			t, err := r.newTuple(args[:2])
+		if n >= 4 && r.platform() == "windows" {
+			fields[osWinerror] = args[3]
+			no, ok, err := r.winerrorArg(args)
 			if err != nil {
 				return err
 			}
-			r.setExcField(mem.Ref(e[1]), excArgsF, t)
+			if ok {
+				fields[0] = Int(no)
+				t, err := r.newTuple(append([]Value{fields[0]}, args[1:]...))
+				if err != nil {
+					return err
+				}
+				r.setExcField(mem.Ref(e[1]), excArgsF, t)
+			}
+		}
+		if n >= 3 && args[2][0] != model.KNone {
+			if id == typeIDs["BlockingIOError"] && isIntLike(args[2]) {
+				fields[4] = args[2]
+			} else {
+				fields[2] = args[2]
+				if n == 5 && args[4][0] != model.KNone {
+					fields[3] = args[4]
+				}
+				t, err := r.newTuple([]Value{fields[0], args[1]})
+				if err != nil {
+					return err
+				}
+				r.setExcField(mem.Ref(e[1]), excArgsF, t)
+			}
 		}
 	}
 	return r.setOSFields(e, fields)
@@ -104,14 +132,23 @@ func (r *Runtime) osFieldsOf(e Value) []Value {
 	return nil
 }
 
+// osField is the index of an OSError field name, -1 for a name that is none on this platform.
+func (r *Runtime) osField(name string) int {
+	i := indexOf(osFields, name)
+	if i == osWinerror && r.platform() != "windows" {
+		return -1
+	}
+	return i
+}
+
 // osAttr reads one of an OSError's fields.
 func (r *Runtime) osAttr(e Value, name string) (Value, bool, error) {
-	i := indexOf(osFields, name)
+	i := r.osField(name)
 	if i < 0 || !isOSErrorType(r.excType(mem.Ref(e[1]))) {
 		return Value{}, false, nil
 	}
 	v := None
-	if fs := r.osFieldsOf(e); fs != nil {
+	if fs := r.osFieldsOf(e); fs != nil && i < len(fs) {
 		v = fs[i]
 	}
 	if value.FromPair(v).IsMissing() {
@@ -125,13 +162,13 @@ func (r *Runtime) osAttr(e Value, name string) (Value, bool, error) {
 
 // setOSAttr writes one of an OSError's fields.
 func (r *Runtime) setOSAttr(e Value, name string, v Value) (bool, error) {
-	i := indexOf(osFields, name)
+	i := r.osField(name)
 	if i < 0 || !isOSErrorType(r.excType(mem.Ref(e[1]))) {
 		return false, nil
 	}
 	fs := r.osFieldsOf(e)
 	if fs == nil {
-		fs = []Value{None, None, None, None, {}}
+		fs = []Value{None, None, None, None, {}, {}}
 	}
 	if name == "characters_written" {
 		// PyNumber_AsSsize_t(v, ValueError), kept as the int.
@@ -162,6 +199,20 @@ func (r *Runtime) osStr(e Value) (string, bool) {
 		}
 		return s
 	}
+	given := func(v Value) bool { return v[0] != model.KNone && !value.FromPair(v).IsMissing() }
+	if len(fs) > osWinerror && r.platform() == "windows" && !value.FromPair(fs[osWinerror]).IsMissing() {
+		// winerror has the priority over errno.
+		switch w := fs[osWinerror]; {
+		case given(filename):
+			s := "[WinError " + str(w) + "] " + str(strerror) + ": " + r.repr(filename)
+			if given(filename2) {
+				s += " -> " + r.repr(filename2)
+			}
+			return s, true
+		case strerror[0] != 0 && !value.FromPair(strerror).IsMissing():
+			return "[WinError " + str(w) + "] " + str(strerror), true
+		}
+	}
 	switch {
 	case filename[0] != model.KNone && !value.FromPair(filename).IsMissing():
 		s := "[Errno " + str(errno) + "] " + str(strerror) + ": " + r.repr(filename)
@@ -176,20 +227,88 @@ func (r *Runtime) osStr(e Value) (string, bool) {
 }
 
 // osErr is the Python exception a host error raises: the OSError subclass its errno names, with
-// the file names the operation was given.
+// the file names the operation was given. On Windows a system error code raises as
+// PyErr_SetFromWindowsErr does, with its winerror.
 func (r *Runtime) osErr(err error, names ...Value) error {
-	no := hostos.Errno(err)
-	msg, merr := r.newStr(strerror(no))
+	if code, ok := hostos.WinError(err); ok && r.platform() == "windows" {
+		return r.winErr(code, names...)
+	}
+	return r.errnoErr(r.guestErrno(err), names...)
+}
+
+// osErrno is the exception a C runtime call's failure raises (PyErr_SetFromErrno): on Windows, the
+// errno the C runtime makes of a system error code (_dosmaperr), without the code.
+func (r *Runtime) osErrno(err error, names ...Value) error {
+	return r.errnoErr(r.guestErrno(err), names...)
+}
+
+// guestErrno is the platform's errno for a host error: the number its name has on the platform, the
+// C runtime's for a Windows system code, the host's own where the platform has no such name.
+func (r *Runtime) guestErrno(err error) int64 {
+	if code, ok := hostos.WinError(err); ok {
+		no := winerrorToErrno(int64(int32(code)))
+		if r.platform() == "windows" {
+			return no
+		}
+		for _, e := range errnoTables["windows"].names {
+			if e.no == no {
+				if v, ok := r.errnoValue(e.name); ok {
+					return v
+				}
+			}
+		}
+		return no
+	}
+	if no, ok := r.errnoValue(hostos.ErrnoName(err)); ok {
+		return no
+	}
+	return int64(hostos.Errno(err))
+}
+
+// errnoErr raises OSError(errno, strerror(errno)[, filename[, None, filename2]]).
+func (r *Runtime) errnoErr(no int64, names ...Value) error {
+	r.crtLastErrno = no
+	msg, merr := r.newStr(r.strerror(no))
 	if merr != nil {
 		return merr
 	}
-	args := []Value{Int(int64(no)), msg}
+	args := []Value{Int(no), msg}
 	switch len(names) {
 	case 1:
 		args = append(args, names[0])
 	case 2:
 		args = append(args, names[0], None, names[1])
 	}
+	return r.raiseOSError(args)
+}
+
+// winErr raises OSError(0, message, filename, code, filename2), PyErr_SetFromWindowsErr's: the
+// system's message for the code without its trailing blanks and dots, "Windows Error 0x..." where
+// it has none. The code is a C int, as the winerror attribute shows it.
+func (r *Runtime) winErr(code uint32, names ...Value) error {
+	text := ""
+	if sm, ok := hostCap[hostos.SystemMessages](r); ok {
+		text, _ = sm.SystemMessage(code)
+	}
+	text = strings.TrimRightFunc(text, func(c rune) bool { return c <= ' ' || c == '.' })
+	if text == "" {
+		text = fmt.Sprintf("Windows Error 0x%x", code)
+	}
+	msg, err := r.newStr(text)
+	if err != nil {
+		return err
+	}
+	args := []Value{Int(0), msg, None, Int(int64(int32(code))), None}
+	switch len(names) {
+	case 1:
+		args[2] = names[0]
+	case 2:
+		args[2], args[4] = names[0], names[1]
+	}
+	return r.raiseOSError(args)
+}
+
+func (r *Runtime) raiseOSError(args []Value) error {
 	id := r.osErrorClass(typeIDs["OSError"], args)
 	e, xerr := r.newExc(id, args)
 	if xerr != nil {

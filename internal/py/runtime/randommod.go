@@ -133,7 +133,7 @@ func init() {
 	add("getstate", 0, 0, func(r *Runtime, g *mt19937, args []Value) (Value, error) {
 		items := make([]Value, mtSlots)
 		for i := range items {
-			items[i] = r.uintValue(uint64(g.at(i)))
+			items[i] = Int(int64(g.at(i)))
 		}
 		r.hold(items...)
 		return r.newTuple(items)
@@ -158,7 +158,7 @@ func init() {
 			switch {
 			case n.Sign() < 0:
 				return Value{}, raise("OverflowError", "can't convert negative value to unsigned int")
-			case n.BitLen() > 8*cLongSize:
+			case n.BitLen() > 8*r.cLongSize():
 				return Value{}, raise("OverflowError", "Python int too large to convert to C unsigned long")
 			}
 			words[i] = uint32(n.Uint64())

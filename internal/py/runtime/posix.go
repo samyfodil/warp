@@ -7,7 +7,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -35,6 +35,13 @@ type pyFD struct {
 	nonblock *bool
 	// waits is whether a read or write can block (fdIO): 0 not known yet, 1 no, 2 yes.
 	waits int8
+	// The C runtime's state of a Windows descriptor (crtfd.go): its translation mode (0 for
+	// binary, else _O_TEXT, _O_WTEXT, _O_U16TEXT or _O_U8TEXT), _O_APPEND, a text-mode Ctrl+Z
+	// read (FEOFLAG), and a pipe's looked-ahead byte plus one (0 for none).
+	crtMode   int
+	crtAppend bool
+	crtEOF    bool
+	crtLook   int
 }
 
 func (d *pyFD) blocking() bool { return !*d.nonblock }
@@ -95,6 +102,19 @@ func hostCap[C any](r *Runtime) (C, bool) {
 	return c, ok
 }
 
+// platform is the system the host presents to the program (hostos.Platformer): what sys.platform,
+// the os module, its constants and the path syntax follow.
+func (r *Runtime) platform() string {
+	if r.plat == "" {
+		h := r.opts.Host
+		if h == nil {
+			h = hostos.None()
+		}
+		r.plat = h.Platform()
+	}
+	return r.plat
+}
+
 // hostOS is the host the program reaches, with the standard library mounted at sys._stdlib_dir:
 // files the program reads whatever the host grants (docs/56 §7.94).
 func (r *Runtime) hostOS() *hostos.Host {
@@ -115,7 +135,7 @@ func (r *Runtime) prefix() string {
 	switch {
 	case r.opts.Config.Prefix != "":
 		return r.opts.Config.Prefix
-	case goruntime.GOOS == "windows":
+	case r.platform() == "windows":
 		return `C:\Python312`
 	}
 	return "/usr/local"
@@ -130,7 +150,7 @@ func (r *Runtime) inStdlib(file string) bool {
 // stdlibDir is sys._stdlib_dir, where the standard library is: <prefix>/lib/python3.12, or
 // <prefix>\Lib on Windows.
 func (r *Runtime) stdlibDir() string {
-	if goruntime.GOOS == "windows" {
+	if r.platform() == "windows" {
 		return filepath.Join(r.prefix(), "Lib")
 	}
 	return filepath.Join(r.prefix(), "lib", "python3.12")
@@ -149,35 +169,104 @@ func (r *Runtime) cwdPath() (string, error) {
 	return r.cwd, nil
 }
 
-// resolve is p against the program's working directory; without one the host resolves it.
+// resolve is p against the program's working directory; without one the host resolves it. On
+// Windows it is the full path name the system opens for p.
 func (r *Runtime) resolve(p string) string {
-	if p == "" || filepath.IsAbs(p) {
+	windows := r.platform() == "windows"
+	if p == "" || !windows && p[0] == '/' {
 		return p
 	}
 	wd, err := r.cwdPath()
 	if err != nil {
 		return p
 	}
-	return wd + string(filepath.Separator) + p
+	if !windows {
+		return wd + "/" + p
+	}
+	exists := func(s string) bool {
+		_, err := r.hostOS().FS.Stat(s)
+		return err == nil
+	}
+	if full, err := hostos.OpenPathName(p, wd, r.driveDir, exists); err == nil {
+		return full
+	}
+	return p
+}
+
+// driveDir is the working directory of drive d ("C:") that a path relative to it is on: the one
+// the program last changed to there, else the host environment's =C: variable, where Windows
+// keeps each drive's.
+func (r *Runtime) driveDir(d string) string {
+	if dir, ok := r.driveDirs[d]; ok {
+		return dir
+	}
+	for _, kv := range r.hostOS().Env.Environ() {
+		if name, dir, ok := strings.Cut(kv[min(len(kv), 1):], "="); ok && kv[0] == '=' && hostos.Drive(name) == d && len(name) == len(d) {
+			return dir
+		}
+	}
+	return ""
+}
+
+// winChdir is win32_wchdir: the working directory becomes the path's full path name, less a
+// trailing backslash but for a root's, and its drive's working directory with it.
+func (r *Runtime) winChdir(p *pathT) error {
+	wd, err := r.cwdPath()
+	if err != nil {
+		return r.osErr(err, p.obj)
+	}
+	target, err := hostos.FullPathName(p.narrow, wd, r.driveDir)
+	if err != nil {
+		return r.osErr(err, p.obj)
+	}
+	if n, ok := hostos.SkipRoot(target); strings.HasSuffix(target, `\`) && (!ok || n < len(target)) {
+		target = target[:len(target)-1]
+	}
+	fi, err := r.hostOS().FS.Stat(target)
+	if err != nil {
+		return r.osErr(err, p.obj)
+	}
+	if !fi.IsDir() {
+		return r.osErr(hostos.WindowsError(winErrDirectory), p.obj)
+	}
+	r.cwd = target
+	if d := hostos.Drive(target); d != "" {
+		if r.driveDirs == nil {
+			r.driveDirs = map[string]string{}
+		}
+		r.driveDirs[d] = target
+	}
+	return nil
+}
+
+// fsErrors is the file system encoding's error handler (config_init_fs_encoding): surrogatepass on
+// Windows, whose names are UTF-16 with any lone surrogate; surrogateescape elsewhere, whose names
+// are bytes.
+func (r *Runtime) fsErrors() string {
+	if r.platform() == "windows" {
+		return "surrogatepass"
+	}
+	return "surrogateescape"
 }
 
 // fsEncode is a str path's bytes, as os.fsencode makes them: a surrogate surrogateescape made
-// stands for its byte.
+// stands for its byte; on Windows a lone surrogate is written as UTF-8 writes any code point.
 func (r *Runtime) fsEncode(s string) (string, error) {
 	if plainUTF8(s) {
 		return s, nil
 	}
-	out, err := r.encodeStr(utf8Encoder, s, "surrogateescape")
+	out, err := r.encodeStr(utf8Encoder, s, r.fsErrors())
 	return out, r.uniErr(err)
 }
 
-// fsDecode is a path's bytes as a str, as os.fsdecode makes it: a byte that is not UTF-8 becomes
-// the surrogate U+DC80 plus it, which never fails.
+// fsDecode is a host name's bytes as a str, as os.fsdecode makes it: a byte that is not UTF-8
+// becomes the surrogate U+DC80 plus it; a Windows host's names are UTF-8 but for lone
+// surrogates, which surrogatepass reads.
 func (r *Runtime) fsDecode(s string) string {
 	if utf8.ValidString(s) {
 		return s
 	}
-	out, _, _ := r.decodeStr(utf8Decoder, s, "surrogateescape", true)
+	out, _, _ := r.decodeStr(utf8Decoder, s, r.fsErrors(), true)
 	return out
 }
 
@@ -262,24 +351,18 @@ func (r *Runtime) stdStream(n int) any {
 	return r.opts.Err
 }
 
-// strerror is the C library's message for an errno: Go's, capitalized as glibc's are.
-func strerror(no syscall.Errno) string {
-	s := no.Error()
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}
-
 // stat_result's fields: the sequence (three unnamed integer times), then the named-only ones.
 var statSeq = []string{"st_mode", "st_ino", "st_dev", "st_nlink", "st_uid", "st_gid", "st_size", "", "", ""}
 
-func statExtra() []string {
-	ex := []string{"st_atime", "st_mtime", "st_ctime", "st_atime_ns", "st_mtime_ns", "st_ctime_ns", "st_blksize", "st_blocks", "st_rdev"}
-	if goruntime.GOOS == "darwin" {
-		ex = append(ex, "st_flags", "st_gen", "st_birthtime")
+func (r *Runtime) statExtra() []string {
+	ex := []string{"st_atime", "st_mtime", "st_ctime", "st_atime_ns", "st_mtime_ns", "st_ctime_ns"}
+	switch r.platform() {
+	case "windows":
+		return append(ex, "st_birthtime", "st_birthtime_ns", "st_file_attributes", "st_reparse_tag")
+	case "darwin":
+		return append(ex, "st_blksize", "st_blocks", "st_rdev", "st_flags", "st_gen", "st_birthtime")
 	}
-	return ex
+	return append(ex, "st_blksize", "st_blocks", "st_rdev")
 }
 
 // modeOf is a FileInfo's st_mode: the host's when it says, else made from Go's mode.
@@ -302,6 +385,8 @@ func modeOf(fi fs.FileInfo, sys hostos.StatSys) uint32 {
 		mode |= syscall.S_IFCHR
 	case m&fs.ModeDevice != 0:
 		mode |= syscall.S_IFBLK
+	case m&fs.ModeIrregular != 0:
+		// A file of no type the host knows.
 	default:
 		mode |= syscall.S_IFREG
 	}
@@ -317,52 +402,90 @@ func modeOf(fi fs.FileInfo, sys hostos.StatSys) uint32 {
 	return mode
 }
 
-func (r *Runtime) statResult(fi fs.FileInfo) (Value, error) {
-	t, err := r.structSeqTypeEx("os", "stat_result", statSeq, statExtra())
+// statResult is the stat_result of fi, the stat of a descriptor where fromFd.
+func (r *Runtime) statResult(fi fs.FileInfo, fromFd bool) (Value, error) {
+	t, err := r.structSeqTypeEx("os", "stat_result", statSeq, r.statExtra())
 	if err != nil {
 		return Value{}, err
 	}
 	sys := hostos.SysOf(fi)
-	mtime := fi.ModTime()
-	ns := func(t time.Time) (Value, error) {
-		if t.IsZero() {
-			return Int(0), nil
-		}
-		return r.newBigInt64(t.UnixNano())
+	mtime, ctime := fi.ModTime(), sys.Ctime
+	if r.platform() == "windows" && !fromFd {
+		// CPython 3.12 deprecates st_ctime on Windows and gives a path's the creation time.
+		ctime = sys.Birthtime
 	}
-	sec := func(t time.Time) float64 {
-		if t.IsZero() {
-			return 0
-		}
-		return float64(t.UnixNano()) / 1e9
+	ino, err := r.newUint64(sys.Ino)
+	if err != nil {
+		return Value{}, err
 	}
-	items := []Value{Int(int64(modeOf(fi, sys))), r.uintValue(sys.Ino), r.uintValue(sys.Dev), Int(int64(sys.Nlink)),
-		Int(int64(sys.Uid)), Int(int64(sys.Gid)), Int(fi.Size()), Int(sys.Atime.Unix()), Int(mtime.Unix()), Int(sys.Ctime.Unix()),
-		Float(sec(sys.Atime)), Float(sec(mtime)), Float(sec(sys.Ctime))}
-	for _, tm := range []time.Time{sys.Atime, mtime, sys.Ctime} {
-		v, err := ns(tm)
+	if sys.InoHigh != 0 {
+		b := new(big.Int).Lsh(new(big.Int).SetUint64(sys.InoHigh), 64)
+		if ino, err = r.newBig(b.Or(b, new(big.Int).SetUint64(sys.Ino))); err != nil {
+			return Value{}, err
+		}
+	}
+	r.hold(ino)
+	dev, err := r.newUint64(sys.Dev)
+	if err != nil {
+		return Value{}, err
+	}
+	r.hold(dev)
+	items := []Value{Int(int64(modeOf(fi, sys))), ino, dev, Int(int64(sys.Nlink)),
+		Int(int64(sys.Uid)), Int(int64(sys.Gid)), Int(fi.Size()), Int(statSec(sys.Atime)), Int(statSec(mtime)), Int(statSec(ctime)),
+		Float(statFloat(sys.Atime)), Float(statFloat(mtime)), Float(statFloat(ctime))}
+	for _, tm := range []time.Time{sys.Atime, mtime, ctime} {
+		v, err := r.statNs(tm)
 		if err != nil {
 			return Value{}, err
 		}
 		items = append(items, v)
 	}
-	items = append(items, Int(sys.Blksize), Int(sys.Blocks), r.uintValue(sys.Rdev))
-	if goruntime.GOOS == "darwin" {
-		items = append(items, Int(int64(sys.Flags)), Int(int64(sys.Gen)), Float(sec(sys.Birthtime)))
+	switch r.platform() {
+	case "windows":
+		bns, err := r.statNs(sys.Birthtime)
+		if err != nil {
+			return Value{}, err
+		}
+		items = append(items, Float(statFloat(sys.Birthtime)), bns, Int(int64(sys.FileAttributes)), Int(int64(sys.ReparseTag)))
+	case "darwin":
+		rdev, err := r.newUint64(sys.Rdev)
+		if err != nil {
+			return Value{}, err
+		}
+		items = append(items, Int(sys.Blksize), Int(sys.Blocks), rdev, Int(int64(sys.Flags)), Int(int64(sys.Gen)), Float(statFloat(sys.Birthtime)))
+	default:
+		rdev, err := r.newUint64(sys.Rdev)
+		if err != nil {
+			return Value{}, err
+		}
+		items = append(items, Int(sys.Blksize), Int(sys.Blocks), rdev)
 	}
 	r.hold(items...)
 	return r.newStructSeq(t, items)
 }
 
-func (r *Runtime) uintValue(u uint64) Value {
-	if u <= math.MaxInt64 && model.IsSmall(int64(u)) {
-		return Int(int64(u))
+// statSec, statFloat and statNs are a stat time as posixmodule.c's fill_time gives it: seconds,
+// sec + nsec*1e-9, and sec*10**9 + nsec. A time the host does not give is 0.
+func statSec(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
 	}
-	v, err := r.newBig(new(big.Int).SetUint64(u))
-	if err != nil {
-		return Int(0)
+	return t.Unix()
+}
+
+func statFloat(t time.Time) float64 {
+	if t.IsZero() {
+		return 0
 	}
-	return v
+	return float64(t.Unix()) + float64(t.Nanosecond())*1e-9
+}
+
+func (r *Runtime) statNs(t time.Time) (Value, error) {
+	if t.IsZero() {
+		return Int(0), nil
+	}
+	ns := new(big.Int).Mul(big.NewInt(t.Unix()), big.NewInt(1e9))
+	return r.newBig(ns.Add(ns, big.NewInt(int64(t.Nanosecond()))))
 }
 
 // newUint64 is an int for u: small when it fits, else big.
@@ -395,12 +518,25 @@ func (r *Runtime) statPath(p string, follow bool) (fs.FileInfo, error) {
 func (r *Runtime) fdStat(fd int) (fs.FileInfo, error) {
 	d, ok := r.fdTable()[fd]
 	if !ok {
+		if r.platform() == "windows" {
+			// _Py_fstat_noraise: a descriptor without a handle is ERROR_INVALID_HANDLE.
+			return nil, hostos.WindowsError(6)
+		}
 		return nil, syscall.EBADF
+	}
+	var f any = d.f
+	if d.f == nil {
+		f = r.stdStream(d.std)
+	}
+	if hs, ok := hostCap[hostos.HandleStater](r); ok {
+		if h, ok := f.(hostos.Fder); ok {
+			return hs.StatHandle(h.Fd())
+		}
 	}
 	if d.f != nil {
 		return d.f.Stat()
 	}
-	if f, ok := r.stdStream(d.std).(*os.File); ok {
+	if f, ok := f.(*os.File); ok {
 		return f.Stat()
 	}
 	return streamInfo{}, nil
@@ -414,26 +550,6 @@ func kwOr(kw map[string]Value, args []Value, i int, name string, dflt Value) Val
 		return v
 	}
 	return dflt
-}
-
-func (r *Runtime) intArgOf(v Value, fn string) (int64, error) {
-	if !isIntLike(v) {
-		if _, err := r.getAttr(r.classOf(v), "__index__"); err != nil {
-			if b, ok := r.baseOf(v); !ok || !isIntLike(b) {
-				return 0, raise("TypeError", "%s(): an integer is required (got type %s)", fn, r.typeName(v))
-			}
-		}
-		i, err := r.indexValue(v)
-		if err != nil {
-			return 0, err
-		}
-		v = i
-	}
-	b := r.bigOf(v)
-	if !b.IsInt64() {
-		return 0, raise("OverflowError", "Python int too large to convert to C int")
-	}
-	return b.Int64(), nil
 }
 
 // posixKw registers a posix function taking keywords.
@@ -499,7 +615,7 @@ func posixModule() {
 			if err != nil {
 				return Value{}, r.osErr(err, p.obj)
 			}
-			return r.statResult(fi)
+			return r.statResult(fi, p.fd != -1)
 		})
 	}
 	posixFn("fstat", 1, 1, func(r *Runtime, args []Value) (Value, error) {
@@ -511,7 +627,7 @@ func posixModule() {
 		if err != nil {
 			return Value{}, r.osErr(err)
 		}
-		return r.statResult(fi)
+		return r.statResult(fi, true)
 	})
 	posixFn("getcwd", 0, 0, func(r *Runtime, args []Value) (Value, error) {
 		wd, err := r.cwdPath()
@@ -538,6 +654,9 @@ func posixModule() {
 		if p.fd != -1 {
 			return None, r.fdChdir(p.fd, p.obj)
 		}
+		if r.platform() == "windows" {
+			return None, r.winChdir(p)
+		}
 		target, err := r.physical(r.resolve(p.narrow))
 		if err != nil {
 			return Value{}, r.osErr(err, p.obj)
@@ -553,7 +672,7 @@ func posixModule() {
 		return None, nil
 	})
 	posixFn("umask", 1, 1, func(r *Runtime, args []Value) (Value, error) {
-		m, err := r.intArgOf(args[0], "umask")
+		m, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
@@ -572,7 +691,7 @@ func posixModule() {
 		return None, nil
 	})
 	posixFn("close", 1, 1, func(r *Runtime, args []Value) (Value, error) {
-		n, err := r.intArgOf(args[0], "close")
+		n, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
@@ -582,16 +701,16 @@ func posixModule() {
 		return None, nil
 	})
 	posixFn("closerange", 2, 2, func(r *Runtime, args []Value) (Value, error) {
-		lo, err := r.intArgOf(args[0], "closerange")
+		lo, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
-		hi, err := r.intArgOf(args[1], "closerange")
+		hi, err := r.clinicInt(args[1])
 		if err != nil {
 			return Value{}, err
 		}
 		for n := range r.fdTable() {
-			if int64(n) >= lo && int64(n) < hi {
+			if n >= lo && n < hi {
 				r.closeFD(n)
 			}
 		}
@@ -602,14 +721,14 @@ func posixModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		n, err := r.intArgOf(args[1], "read")
+		n, err := r.clinicSsize(args[1])
 		if err != nil {
 			return Value{}, err
 		}
 		if n < 0 {
 			return Value{}, raise("ValueError", "negative count")
 		}
-		if n > int64(r.opts.MemCap) {
+		if int64(n) > int64(r.opts.MemCap) {
 			return Value{}, raise("MemoryError", "")
 		}
 		var src io.Reader = d.f
@@ -621,7 +740,7 @@ func posixModule() {
 			src = s
 		}
 		buf := make([]byte, n)
-		k, err := r.fdIO(d, false, func(int) (int, error) { return src.Read(buf) })
+		k, err := r.fdRead(d, src, buf)
 		if err == syscall.EAGAIN {
 			return Value{}, r.osErr(err)
 		}
@@ -647,7 +766,7 @@ func posixModule() {
 			}
 			dst = w
 		}
-		k, err := r.writeAll(d, []byte(data), dst.Write)
+		k, err := r.fdWriteWith(d, []byte(data), dst.Write)
 		if err == syscall.EAGAIN {
 			return Value{}, r.osErr(err)
 		}
@@ -661,18 +780,18 @@ func posixModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		pos, err := r.intArgOf(args[1], "lseek")
+		pos, err := r.clinicOffT(args[1])
 		if err != nil {
 			return Value{}, err
 		}
-		how, err := r.intArgOf(args[2], "lseek")
+		how, err := r.clinicInt(args[2])
 		if err != nil {
 			return Value{}, err
 		}
 		if d.f == nil {
 			return Value{}, r.osErr(syscall.ESPIPE)
 		}
-		n, err := d.f.Seek(pos, int(how))
+		n, err := r.fdSeek(d, pos, int(how))
 		if err != nil {
 			return Value{}, r.osErr(err)
 		}
@@ -683,11 +802,11 @@ func posixModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		n, err := r.intArgOf(args[1], "pread")
+		n, err := r.clinicSsize(args[1])
 		if err != nil {
 			return Value{}, err
 		}
-		off, err := r.intArgOf(args[2], "pread")
+		off, err := r.clinicOffT(args[2])
 		if err != nil {
 			return Value{}, err
 		}
@@ -710,7 +829,7 @@ func posixModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		off, err := r.intArgOf(args[2], "pwrite")
+		off, err := r.clinicOffT(args[2])
 		if err != nil {
 			return Value{}, err
 		}
@@ -731,13 +850,34 @@ func posixModule() {
 		tty, _, _ := r.terminal(d)
 		return Bool(tty), nil
 	})
+	// device_encoding is _Py_device_encoding: a terminal's encoding; on Windows the console's code
+	// page for the standard descriptors, None for others and without a console.
 	posixFn("device_encoding", 1, 1, func(r *Runtime, args []Value) (Value, error) {
-		if d, _, err := r.fdOf(args[0]); err == nil {
-			if tty, _, _ := r.terminal(d); tty {
-				return r.newStr("utf-8")
-			}
+		d, fd, err := r.fdOf(args[0])
+		if err != nil {
+			return None, nil
 		}
-		return None, nil
+		if tty, _, _ := r.terminal(d); !tty {
+			return None, nil
+		}
+		if r.platform() != "windows" {
+			return r.newStr("utf-8")
+		}
+		cps, ok := hostCap[hostos.CodePages](r)
+		if !ok {
+			return None, nil
+		}
+		var cp uint32
+		switch fd {
+		case 0:
+			cp = cps.ConsoleCP()
+		case 1, 2:
+			cp = cps.ConsoleOutputCP()
+		}
+		if cp == 0 {
+			return None, nil
+		}
+		return r.newStr("cp" + strconv.FormatUint(uint64(cp), 10))
 	})
 	posixFn("get_terminal_size", 0, 1, func(r *Runtime, args []Value) (Value, error) {
 		fdv := Int(1)
@@ -775,7 +915,7 @@ func posixModule() {
 		}
 		*d.refs++
 		c := *d
-		c.inheritable = false
+		c.inheritable, c.crtLook = false, 0
 		return Int(int64(r.newFD(&c))), nil
 	})
 	posixKw("dup2", []string{"fd", "fd2", "inheritable"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
@@ -783,7 +923,7 @@ func posixModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		n2, err := r.intArgOf(kwOr(kw, args, 1, "fd2", Value{}), "dup2")
+		n2, err := r.clinicInt(kwOr(kw, args, 1, "fd2", Value{}))
 		if err != nil {
 			return Value{}, err
 		}
@@ -799,9 +939,9 @@ func posixModule() {
 		}
 		*d.refs++
 		c := *d
-		c.inheritable = inh
-		r.fdTable()[int(n2)] = &c
-		return Int(n2), nil
+		c.inheritable, c.crtLook = inh, 0
+		r.fdTable()[n2] = &c
+		return Int(int64(n2)), nil
 	})
 	for _, name := range []string{"get_inheritable", "get_blocking"} {
 		posixFn(name, 1, 1, func(r *Runtime, args []Value) (Value, error) {
@@ -890,16 +1030,21 @@ func posixModule() {
 		r.hold(items...)
 		return r.newStructSeq(t, items)
 	})
-	posixFn("cpu_count", 0, 0, func(r *Runtime, args []Value) (Value, error) { return r.cpuCount() })
+	posixFn("cpu_count", 0, 0, func(r *Runtime, args []Value) (Value, error) {
+		if r.platform() == "windows" {
+			return r.ntCPUCount()
+		}
+		return r.cpuCount()
+	})
 	posixFn("urandom", 1, 1, func(r *Runtime, args []Value) (Value, error) {
-		n, err := r.intArgOf(args[0], "urandom")
+		n, err := r.clinicSsize(args[0])
 		if err != nil {
 			return Value{}, err
 		}
 		if n < 0 {
 			return Value{}, raise("ValueError", "negative argument not allowed")
 		}
-		if n > int64(r.opts.MemCap) {
+		if int64(n) > int64(r.opts.MemCap) {
 			return Value{}, raise("MemoryError", "")
 		}
 		e, ok := r.hostOS().Proc.(hostos.Entropy)
@@ -913,11 +1058,11 @@ func posixModule() {
 		return r.newBytes(string(b))
 	})
 	posixFn("strerror", 1, 1, func(r *Runtime, args []Value) (Value, error) {
-		n, err := r.intArgOf(args[0], "strerror")
+		n, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
-		return r.newStr(strerror(syscall.Errno(n)))
+		return r.newStr(r.strerror(int64(n)))
 	})
 	posixFn("fspath", 1, 1, func(r *Runtime, args []Value) (Value, error) {
 		v := args[0]
@@ -938,7 +1083,7 @@ func posixModule() {
 		return p, nil
 	})
 	posixFn("_exit", 1, 1, func(r *Runtime, args []Value) (Value, error) {
-		n, err := r.intArgOf(args[0], "_exit")
+		n, err := r.clinicInt(args[0])
 		if err != nil {
 			return Value{}, err
 		}
@@ -955,11 +1100,16 @@ func posixModule() {
 			if !ok || k == "" {
 				continue
 			}
-			kb, err := r.newBytes(k)
+			// nt's environ is str's (the wide environment), posix's bytes'.
+			newKV := r.newBytes
+			if r.platform() == "windows" {
+				newKV = r.newStr
+			}
+			kb, err := newKV(k)
 			if err != nil {
 				return nil, err
 			}
-			vb, err := r.newBytes(v)
+			vb, err := newKV(v)
 			if err != nil {
 				return nil, err
 			}
@@ -980,19 +1130,25 @@ func posixModule() {
 			return nil, err
 		}
 		out = append(out, moduleConst{"environ", env}, moduleConst{"_have_functions", have})
-		for k, v := range posixConsts {
+		consts := posixConsts
+		if r.platform() == "windows" {
+			consts = ntConsts
+		}
+		for k, v := range consts {
 			out = append(out, moduleConst{k, Int(v)})
 		}
-		names, err := r.posixNamesConsts()
-		if err != nil {
-			return nil, err
+		if r.platform() != "windows" {
+			names, err := r.posixNamesConsts()
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, names...)
 		}
-		out = append(out, names...)
 		for _, name := range []string{"stat_result", "terminal_size", "statvfs_result", "uname_result", "times_result"} {
 			var t Value
 			switch name {
 			case "stat_result":
-				t, err = r.structSeqTypeEx("os", "stat_result", statSeq, statExtra())
+				t, err = r.structSeqTypeEx("os", "stat_result", statSeq, r.statExtra())
 			case "terminal_size":
 				t, err = r.structSeqType("os", "terminal_size", []string{"columns", "lines"})
 			case "statvfs_result":
@@ -1021,11 +1177,11 @@ func (r *Runtime) statvfsResult() (Value, error) {
 }
 
 func (r *Runtime) timesResult() (Value, error) {
-	return r.structSeqType("posix", "times_result", []string{"user", "system", "children_user", "children_system", "elapsed"})
+	return r.structSeqType(r.publishedName("posix"), "times_result", []string{"user", "system", "children_user", "children_system", "elapsed"})
 }
 
 func (r *Runtime) unameResult() (Value, error) {
-	return r.structSeqType("posix", "uname_result", []string{"sysname", "nodename", "release", "version", "machine"})
+	return r.structSeqType(r.publishedName("posix"), "uname_result", []string{"sysname", "nodename", "release", "version", "machine"})
 }
 
 // physical is the absolute path p with every symbolic link in it resolved through the host's file
@@ -1097,12 +1253,18 @@ func (r *Runtime) readDir(p string) ([]hostos.Dirent, error) {
 	return hostos.ReadDirents(f)
 }
 
-// terminal is isatty and the window size of a descriptor.
+// terminal is isatty and the window size of a descriptor. Windows' C runtime answers isatty for
+// any character device (_isatty), the NUL device among them.
 func (r *Runtime) terminal(d *pyFD) (bool, int, int) {
-	if d.f != nil {
-		return hostos.Terminal(d.f)
+	var f any = d.f
+	if d.f == nil {
+		f = r.stdStream(d.std)
 	}
-	return hostos.Terminal(r.stdStream(d.std))
+	tty, w, h := hostos.Terminal(f)
+	if r.platform() == "windows" {
+		tty = r.crtIsDevice(d)
+	}
+	return tty, w, h
 }
 
 // streamInfo is the FileInfo of a program stream that is not a host file: a character device.
@@ -1125,3 +1287,33 @@ func moduleFn(mod, name string) int {
 }
 
 func init() { posixModule() }
+
+// cLongSize is sizeof(long) in the C ABI of this run's platform: 4 on Windows (LLP64), 8 on the
+// LP64 systems.
+func (r *Runtime) cLongSize() int {
+	if r.platform() == "windows" {
+		return 4
+	}
+	return 8
+}
+
+// sep is SEP, this run's platform's path separator: a backslash on Windows.
+func (r *Runtime) sep() byte {
+	if r.platform() == "windows" {
+		return '\\'
+	}
+	return '/'
+}
+
+// cLong is n as this platform's C long, false where it does not fit one.
+func (r *Runtime) cLong(n *big.Int) (int64, bool) {
+	if !n.IsInt64() {
+		return 0, false
+	}
+	x := n.Int64()
+	return x, r.fitsCLong(x)
+}
+
+func (r *Runtime) fitsCLong(x int64) bool {
+	return r.cLongSize() == 8 || x >= math.MinInt32 && x <= math.MaxInt32
+}

@@ -431,8 +431,8 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 			if !finished {
 				if ip, okp := r.longOf(p); okp {
 					if iq, okq := r.longOf(q); okq {
-						if prod, over := mulOverflow(ip, iq); !over {
-							if sum, over := addOverflow(intTotal, prod); !over {
+						if prod, over := mulOverflow(ip, iq); !over && r.fitsCLong(prod) {
+							if sum, over := addOverflow(intTotal, prod); !over && r.fitsCLong(sum) {
 								intTotal, intUsed = sum, true
 								continue
 							}
@@ -488,11 +488,9 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 func (r *Runtime) longOf(v Value) (int64, bool) {
 	switch v[0] {
 	case model.KInt:
-		return int64(v[1]), true
+		return int64(v[1]), r.fitsCLong(int64(v[1]))
 	case value.KindBigInt:
-		if n := r.bigOf(v); n.IsInt64() {
-			return n.Int64(), true
-		}
+		return r.cLong(r.bigOf(v))
 	}
 	return 0, false
 }
