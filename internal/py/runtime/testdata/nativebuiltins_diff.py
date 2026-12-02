@@ -957,7 +957,9 @@ def run_mathint():
         out.append((call(lambda: math.prod([2, 3], 2)), call(lambda: math.prod([2.5], 2, 3)), call(lambda: math.prod()), math.prod([2, 3], start=2), math.prod((2, 2.5), start=-1)))
         out.append((math.dist((0.0, 0.0), (2.0**1022, 1.0)).hex(), math.dist((0.0, 1.0), (2.0**1023 * 1.5, 3.0**600)).hex(), math.dist([2.0**1022, 0.5], [-2.0**1022, 0.0]).hex()))
         out.append((math.sumprod([1.0, 1e16, -1e16], [1.0, 1.0, 1.0]), math.sumprod((0.1, 1e300, -1e300), (3, 1.0, 1.0)), math.sumprod([1, 2.5, 1e16, -1e16], [3, 1.0, 1.0, 1.0])))
-        out.append((math.sumprod([True, 0.5, 1e16, -1e16], [1, 1.0, 1.0, 1.0]), math.sumprod([2**62, 1.0, 1e100, -1e100], [1, 1.0, 1.0, 1.0]), math.sumprod([2**62, 2**62, 1.0, 1e100, -1e100], [1, -1, 1.0, 1.0, 1.0])))
+        # sumprod's exact integer lane takes ints that fit a C long: 2**30 does everywhere, 2**70 nowhere
+        # (2**62 would only where a long is 64 bits, not on Windows).
+        out.append((math.sumprod([True, 0.5, 1e16, -1e16], [1, 1.0, 1.0, 1.0]), math.sumprod([2**30, 1.0, 1e100, -1e100], [1, 1.0, 1.0, 1.0]), math.sumprod([2**30, 2**30, 1.0, 1e100, -1e100], [1, -1, 1.0, 1.0, 1.0]), math.sumprod([2**70, 1.0, 1e100, -1e100], [1, 1.0, 1.0, 1.0])))
     return out
 
 
