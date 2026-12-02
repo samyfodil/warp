@@ -11,23 +11,9 @@ import (
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
-	"github.com/samyfodil/warp/internal/py/compiler"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
 )
-
-// newOpsRuntime is a runtime to step ops on.
-func newOpsRuntime(t *testing.T) *Runtime {
-	art, err := compiler.Compile("pass\n", "ops.py")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, err := New(art, Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
-}
 
 // pyHeader is an arena's header alone, its kind table (mem.HdrPyCounted) filled as the runtime
 // fills it, for a template run without an arena.
