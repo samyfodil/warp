@@ -76,8 +76,8 @@ func TestRawFunction(t *testing.T) {
 
 // A fast function's variant answers the calls machine code makes, and its RawFunc the calls the
 // variant declines and every call the bytecode tier makes: a call to construct, a panic in the
-// variant, which throws, and a call back into the Runtime from it, which is made, a collection
-// churning in it.
+// variant, which throws, a call back into the Runtime from it, which is made, a collection churning
+// in it, and a panic past such a call that made fast calls of its own.
 func TestFastFunction(t *testing.T) {
 	for _, interp := range []bool{false, true} {
 		var opts []Option
@@ -89,7 +89,7 @@ func TestFastFunction(t *testing.T) {
 			t.Fatal(err)
 		}
 		var fast, slow int
-		var churn Value
+		var churn, nested Value
 		add := must(t)(r.NewFastFunction("add", func(c FastCall) (Raw, bool) {
 			x, okx := c.Arg(0).Number()
 			y, oky := c.Arg(1).Number()
@@ -107,6 +107,13 @@ func TestFastFunction(t *testing.T) {
 					return Raw{}, false
 				}
 				return n.Raw(), true
+			case -3:
+				n, err := r.Call(nested, Value{})
+				if err != nil {
+					t.Error(err)
+					return Raw{}, false
+				}
+				panic(r.ThrowTypeError("fast no %s", n.String()))
 			}
 			return NumberRaw(x + y), true
 		}, func(c RawCall) (Raw, error) {
@@ -122,25 +129,29 @@ func TestFastFunction(t *testing.T) {
 			t.Fatal(err)
 		}
 		churn = must(t)(r.RunString(`(function () { let a = []; for (let i = 0; i < 20000; i++) a.push({ i, s: "x" + i }); return a.length })`))
+		nested = must(t)(r.RunString(`(function () { let s = 0; for (let i = 0; i < 50; i++) s = add(s, 1); return s })`))
 		got := must(t)(r.RunString(`function sum() { let s = 0; for (let i = 0; i < 100; i++) s = add(s, i); return s }
 			function more() {
 				const out = [sum(), add("1", 2), add(1, 2, 3)];
 				try { add(-1, 0) } catch (e) { out.push(e instanceof TypeError, e.message) }
 				out.push(typeof new add(1, 2), add(-2, 0));
+				const depth = () => new Error().stack.split("\n").length, d = depth();
+				try { add(-3, 0) } catch (e) { out.push(e instanceof TypeError, e.message) }
+				out.push(depth() === d, sum());
 				return out.join("|")
 			}
 			more()`)).String()
-		want := "4950|3|3|true|fast no|object|20000"
+		want := "4950|3|3|true|fast no|object|20000|true|fast no 50|true|4950"
 		if interp {
-			want = "4950|3|3|object|-2"
+			want = "4950|3|3|object|-2|true|4950"
 		}
 		if got != want {
 			t.Errorf("interp %v: got  %s\nwant %s", interp, got, want)
 		}
-		if interp && fast != 0 || !interp && fast != 102 {
+		if interp && fast != 0 || !interp && fast != 253 {
 			t.Errorf("interp %v: %d calls the fast variant answered", interp, fast)
 		}
-		if wantSlow := map[bool]int{false: 3, true: 105}[interp]; slow != wantSlow {
+		if wantSlow := map[bool]int{false: 3, true: 206}[interp]; slow != wantSlow {
 			t.Errorf("interp %v: %d calls the RawFunc made, want %d", interp, slow, wantSlow)
 		}
 		r.Close()

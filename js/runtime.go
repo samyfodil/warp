@@ -330,6 +330,7 @@ func New(opts ...Option) (*Runtime, error) {
 		r.ctxFired.Add(1)
 	}
 	v.SetGCPrologue(r.releasePins)
+	v.SetFastPanic(r.fastPanicked)
 	// The registry that drops an object's Go data once the object is collected (SetHostData).
 	release, err := v.DefineHostFunc(func(_ *jsruntime.VM, _ value.Value, args []value.Value) (value.Value, error) {
 		if len(args) > 0 && args[0].IsNumber() {

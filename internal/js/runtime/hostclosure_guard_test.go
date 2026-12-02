@@ -120,9 +120,6 @@ var hostClosureCaptures = map[string]string{
 	"js/runtime.go:localHostFunc:kind":                   "the body kind, scoped or lent (Go)",
 	"js/raw.go:rawHostFunc:r":                            "the *Runtime (Go)",
 	"js/raw.go:rawHostFunc:fn":                           "the embedder's RawFunc: js.Values it captures hold pins, which root them",
-	"js/raw.go:NewFastFunction:r":                        "the *Runtime (Go)",
-	"js/raw.go:NewFastFunction:slowHost":                 "the RawFunc's host function (rawHostFunc), whose own captures this test checks",
-	"js/raw.go:NewFastFunction:p":                        "the panic the fast variant declined with, a Go value the embedder's fast variant raised",
 }
 
 // scalarCaptureTypes are the declared types a capture can have without being a cell ref.

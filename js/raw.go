@@ -445,37 +445,26 @@ func (c FastCall) This() Raw { return Raw{v: c.this, ok: true} }
 // NewFastFunction is NewRawFunction for a function with a fast variant: machine code calls fast,
 // and slow where fast declines; every other caller calls slow.
 func (r *Runtime) NewFastFunction(name string, fast FastFunc, slow RawFunc) (Value, error) {
-	p := new(fastPanic)
-	slowHost := r.rawHostFunc(slow)
-	return r.newFastHostFunction(name, func(vm *jsruntime.VM, this value.Value, args []value.Value) (value.Value, error) {
-		if x := p.v; x != nil {
-			p.v = nil
-			return value.Undefined, r.fromPanic(x)
-		}
-		return slowHost(vm, this, args)
-	}, r.fastHostFunc(p, fast))
+	return r.newFastHostFunction(name, r.rawHostFunc(slow), r.fastHostFunc(fast))
 }
 
-// fastPanic is a panic a fast variant declined with, for the call its RawFunc then makes to throw.
-type fastPanic struct{ v any }
-
 // fastHostFunc is the runtime's fast variant for fast. It counts in the call depth as a host call
-// does, for a call back into the Runtime fast makes through one it captured.
-func (r *Runtime) fastHostFunc(p *fastPanic, fast FastFunc) jsruntime.FastHostFunc {
-	return func(this value.Value, args []value.Value) (res value.Value, ok bool) {
+// does, for a call back into the Runtime fast makes through one it captured. A panic out of fast the
+// VM catches, and throws what fastPanicked makes of it (jsruntime.VM.SetFastPanic).
+func (r *Runtime) fastHostFunc(fast FastFunc) jsruntime.FastHostFunc {
+	return func(this value.Value, args []value.Value) (value.Value, bool) {
 		r.depth++
-		ended := false
-		defer func() {
-			if !ended {
-				p.v, ok = recover(), false
-				r.depth--
-			}
-		}()
 		out, ok := fast(FastCall{this: this, args: args})
-		ended = true
 		r.depth--
 		return out.val(), ok
 	}
+}
+
+// fastPanicked is the throw of a panic out of a fast variant (fastHostFunc), which left the call depth
+// it counted in.
+func (r *Runtime) fastPanicked(p any) error {
+	r.depth--
+	return r.fromPanic(p)
 }
 
 // endRawBody lets go of what a raw host function's body lent: the host locals past locals and the
