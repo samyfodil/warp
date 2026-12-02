@@ -952,7 +952,7 @@ func WithCannotBlock() Option {
 
 // New constructs a VM over the given Memory substrate, applying any options.
 func New(m *mem.Memory, opts ...Option) *VM {
-	vm := &VM{mem: m, shapes: enableShapes}
+	vm := &VM{mem: m, shapes: enableShapes, hostNewTarget: value.Undefined, pendingNewTarget: value.Undefined}
 	// The embedder's continuation-preserved data (V8's ContinuationPreservedEmbedderData) lives in the
 	// arena header (mem.HdrContinuation), where the native builtins read it: each reaction captures it
 	// when made and runs with it restored. Node's AsyncContextFrame is it.

@@ -320,6 +320,7 @@ func (vm *VM) HostExit(h *load.HostHook) {
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
 	mid := vm.curMid
 	if *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.census != nil || vm.pendHost.set || ZZBaselineStepHook != nil ||
+		vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined ||
 		int(vm.fnRefMid(uint32(funcIdx))) != mid || hostIdx >= uint32(len(vm.hostFuncs)) || vm.hostFuncs[hostIdx] == nil ||
 		vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
 		vm.hostCallDepth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
@@ -346,7 +347,6 @@ func (vm *VM) HostExit(h *load.HostHook) {
 	if err == nil {
 		depth := vm.hostCallDepth
 		vm.hostCallDepth = depth + 1
-		savedNT := vm.takeNewTarget()
 		vm.hostCell = cell
 		win := unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)
 		var args []value.Value
@@ -355,7 +355,6 @@ func (vm *VM) HostExit(h *load.HostHook) {
 		}
 		var res value.Value
 		res, err = vm.hostFuncs[hostIdx](vm, *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
-		vm.hostNewTarget = savedNT
 		vm.hostCallDepth = depth
 		vm.leaveHostActivation(ha)
 		if err == nil {
@@ -369,12 +368,13 @@ func (vm *VM) HostExit(h *load.HostHook) {
 	}
 	vm.hostCell = hostCell
 	vm.realmSaveRelease(realmMark)
-	m.WriteUint64(mem.HdrStackSP, sp)
+	base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = sp
 	if err != nil || vm.suspendKind != suspendNone && mem.Ref(uint32(cur)) == vm.run.term {
 		vm.hostOut(h, mem.Ref(uint32(cur)), int(uint32(cur>>32)), pc, err)
 		return
 	}
-	m.WriteUint64(mem.HdrCurrent, cur)
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
 	if vm.curMid != mid {
 		vm.useModule(mid)
 	}
