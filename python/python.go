@@ -395,7 +395,7 @@ func (rt *Runtime) Set(name string, v any) error {
 		return err
 	}
 	defer rt.leave(outer)
-	pv, err := rt.toPyKeep(v)
+	pv, err := rt.toPy(v)
 	if err != nil {
 		return err
 	}

@@ -154,6 +154,9 @@ func TestModules(t *testing.T) {
 		if err := m.Set("VERSION", "1.2"); err != nil {
 			return err
 		}
+		if err := m.Set("f", Func(func([]Value, map[string]Value) (Value, error) { return Value{}, nil })); !errors.Is(err, errGoFunc) {
+			return fmt.Errorf("Set of a Func = %v, want errGoFunc", err)
+		}
 		return m.Func("greet", func(args []Value, _ map[string]Value) (Value, error) {
 			s, err := args[0].Str()
 			if err != nil {
@@ -786,9 +789,9 @@ def star(*a):
 }
 
 // TestCallAnyConverts passes Go data to Python, which shows what each became: plain data, Values
-// within slices, arrays and maps, named types; a Go function, which NewFunc, ToValue and Set keep
-// and an argument may not be; a map key Go cannot look up; and Values and ints passed with no
-// allocation, the anys that hold them left on the caller's stack.
+// within slices, arrays and maps, named types; a Go function, which only NewFunc converts; a map
+// key Go cannot look up; and Values and ints passed, set and converted with no allocation, the
+// anys that hold them left on the caller's stack.
 func TestCallAnyConverts(t *testing.T) {
 	rt, out := newRT(t)
 	if err := rt.Exec("ca", "def show(*a, **k):\n    return repr(a) + repr(sorted(k.items()))\n\ndef add(a, b):\n    return a + b\n"); err != nil {
@@ -824,17 +827,55 @@ func TestCallAnyConverts(t *testing.T) {
 		t.Errorf("show(1, b=['v'], a=2) = %v %v", v, err)
 	}
 	f := Func(func([]Value, map[string]Value) (Value, error) { return rt.ToValue(1) })
+	ns, err := rt.Eval("type('NS', (), {})()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := rt.Eval("{}")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, a := range []any{f, func(args []Value, kwargs map[string]Value) (Value, error) { return Value{}, nil }, []any{f}, map[string]Func{"f": f}} {
 		if v, err := show.CallAny(a); !errors.Is(err, errGoFunc) {
 			t.Errorf("show(%T) = %v %v, want errGoFunc", a, v, err)
 		}
+		if v, err := rt.ToValue(a); !errors.Is(err, errGoFunc) {
+			t.Errorf("ToValue(%T) = %v %v, want errGoFunc", a, v, err)
+		}
+		if err := rt.Set("g", a); !errors.Is(err, errGoFunc) {
+			t.Errorf("Set(g, %T) = %v, want errGoFunc", a, err)
+		}
+		if err := ns.SetAttr("g", a); !errors.Is(err, errGoFunc) {
+			t.Errorf("SetAttr(g, %T) = %v, want errGoFunc", a, err)
+		}
+		if err := d.SetItem("g", a); !errors.Is(err, errGoFunc) {
+			t.Errorf("SetItem(g, %T) = %v, want errGoFunc", a, err)
+		}
 	}
-	fv, err := rt.ToValue(f)
+	fv, err := rt.NewFunc("f", f)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v, err := show.CallAny(fv); err != nil || !strings.Contains(v.String(), "built-in function") {
-		t.Errorf("show(ToValue(f)) = %v %v", v, err)
+		t.Errorf("show(NewFunc(f)) = %v %v", v, err)
+	}
+	k := 1000
+	if n := testing.AllocsPerRun(100, func() {
+		k++
+		if v, err := rt.ToValue(k); err != nil || v.v != pyrt.Int(int64(k)) {
+			t.Fatalf("ToValue(%d) = %v %v", k, v, err)
+		}
+		if err := rt.Set("g", k); err != nil {
+			t.Fatal(err)
+		}
+		if err := ns.SetAttr("g", k); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.SetItem("g", k); err != nil {
+			t.Fatal(err)
+		}
+	}); n != 0 {
+		t.Errorf("ToValue, Set, SetAttr and SetItem of an int past 255 allocate %v times", n)
 	}
 	if v, err := show.CallAny(map[float64]int{math.NaN(): 1}); err == nil || !strings.Contains(err.Error(), "NaN") {
 		t.Errorf("show({NaN: 1}) = %v %v, want an error", v, err)

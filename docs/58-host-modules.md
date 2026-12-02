@@ -124,12 +124,12 @@ fixes the contract before code; nothing here changes the arena or a frame shape.
      protocol (`GetAttr`/`SetAttr`, `GetItem`/`SetItem`, `Call` with keywords, `Iterate`, `Len`,
      `Str`, `Repr`, `Type`) and conversions out (`Int64`, `BigInt`, `Float64`, `String`, `Bytes`,
      `Bool`, `IsNone`, `Export` for plain data). `ToValue` takes Go data in: nil, bool, integers,
-     `*big.Int`, floats, string, `[]byte` (bytes), slices (lists), maps (dicts), `Value`, and a
-     `python.Func` (`func(args []Value, kwargs map[string]Value) (Value, error)`), which becomes a
-     builtin function; a Go error it returns is raised as the exception an `*Exception` names, or
-     as RuntimeError. `Call` takes `Value`s; `CallAny` and `CallKw` convert Go data as `ToValue`
-     does, but for a Go function, which only `ToValue`, `NewFunc` and `Set` keep. Nothing keeps
-     their arguments, so Go leaves the `any` that holds one on the caller's stack.
+     `*big.Int`, floats, string, `[]byte` (bytes), slices (lists), maps (dicts) and `Value`.
+     `NewFunc` makes a `python.Func` (`func(args []Value, kwargs map[string]Value) (Value,
+     error)`) a builtin function; a Go error it returns is raised as the exception an
+     `*Exception` names, or as RuntimeError. `Call` takes `Value`s; `CallAny` and `CallKw` convert
+     Go data as `ToValue` does, and so do `Set`, `SetAttr` and `SetItem`. None of them keeps what
+     it converts, so Go leaves the `any` that holds it on the caller's stack.
    - Go modules. `WithModule(name, init)` adds a built-in module whose namespace `init` fills
      (`Set`, `Func`), found by the import system like any built-in module, per runtime.
    - Host modules. `WithHostModules(reg)` makes each provided interface of a `hostmod.Registry`

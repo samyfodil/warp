@@ -72,7 +72,7 @@ func (v Value) GetAttr(name string) (Value, error) {
 // SetAttr is setattr(v, name, x), x converted as ToValue does.
 func (v Value) SetAttr(name string, x any) error {
 	return v.do(func(r *pyrt.Runtime) error {
-		px, err := v.rt.toPyKeep(x)
+		px, err := v.rt.toPy(x)
 		if err != nil {
 			return err
 		}
@@ -103,7 +103,7 @@ func (v Value) SetItem(key, x any) error {
 		if err != nil {
 			return err
 		}
-		px, err := v.rt.toPyKeep(x)
+		px, err := v.rt.toPy(x)
 		if err != nil {
 			return err
 		}
@@ -520,8 +520,8 @@ func (rt *Runtime) export(v pyrt.Value, depth int) (any, error) {
 }
 
 // ToValue converts Go data for the program: nil (None), bool, integers, *big.Int, floats, string,
-// []byte (bytes), a slice or array (a list), a map (a dict), a Value, and a Func (a builtin
-// function), which a slice or map holds only as a Value.
+// []byte (bytes), a slice or array (a list), a map (a dict) and a Value. A Go function is NewFunc's.
+// Nothing keeps x, so Go need not allocate the any that holds it.
 func (rt *Runtime) ToValue(x any) (Value, error) {
 	switch x := x.(type) {
 	case int64:
@@ -565,7 +565,7 @@ func (rt *Runtime) toValue(x any) (Value, error) {
 		return Value{}, err
 	}
 	defer rt.leave(outer)
-	v, err := rt.toPyKeep(x)
+	v, err := rt.toPy(x)
 	if err != nil {
 		return Value{}, err
 	}
@@ -621,21 +621,10 @@ func (rt *Runtime) valueOf(v Value) (pyrt.Value, error) {
 }
 
 // errGoFunc is toPy's error for a Go function.
-var errGoFunc = errors.New("python: a Go function is converted by NewFunc, ToValue or Set, not here")
-
-// toPyKeep is toPy that makes a Go function x a builtin function, which keeps it.
-func (rt *Runtime) toPyKeep(x any) (pyrt.Value, error) {
-	switch f := x.(type) {
-	case Func:
-		return rt.newFunc("", pyrt.None, f)
-	case func(args []Value, kwargs map[string]Value) (Value, error):
-		return rt.newFunc("", pyrt.None, f)
-	}
-	return rt.toPy(x)
-}
+var errGoFunc = errors.New("python: a Go function is converted by NewFunc, not here")
 
 // toPy is x for the program, its data copied. A Go function, which a builtin function would keep,
-// is toPyKeep's: nothing keeps x, so the any that holds it need not be on the heap.
+// is an error: nothing keeps x, so the any that holds it need not be on the heap.
 func (rt *Runtime) toPy(x any) (pyrt.Value, error) {
 	if v, ok := immediate(x); ok {
 		return v, nil
@@ -817,7 +806,7 @@ type Module struct {
 
 // Set binds name in the module to x, converted as ToValue does.
 func (m *Module) Set(name string, x any) error {
-	v, err := m.rt.toPyKeep(x)
+	v, err := m.rt.toPy(x)
 	if err != nil {
 		return err
 	}
