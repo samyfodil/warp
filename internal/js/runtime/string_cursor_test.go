@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/mem"
 )
 
@@ -48,11 +49,11 @@ func TestStringCursorLoopIsLinear(t *testing.T) {
 				if err := v.InstallBuiltins(); err != nil {
 					t.Fatal(err)
 				}
-				start := time.Now()
+				start := hostos.Monotonic()
 				if _, err := v.Run(); err != nil {
 					t.Fatal(err)
 				}
-				best = min(best, time.Since(start))
+				best = min(best, time.Duration(hostos.Monotonic()-start))
 			}
 			return best
 		}
