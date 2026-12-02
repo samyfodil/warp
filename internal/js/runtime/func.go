@@ -2257,7 +2257,7 @@ func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byt
 	}
 	// No host call is out at an entry: HostExit leaves one only for the driver it returns to.
 	vm.loweredDepth++
-	savedDrv, savedTerm := vm.drvCur, vm.run.term
+	savedTerm := vm.run.term
 	vm.run.term = f
 	entryFn := vm.fastEntryFn
 	var code uint64
@@ -2276,7 +2276,7 @@ func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byt
 		out, vm.run.out = vm.run.out, hostOut{}
 	}
 	vm.loweredDepth--
-	vm.drvCur, vm.run.term = savedDrv, savedTerm
+	vm.run.term = savedTerm
 	if vm.mem.ReadUint8(mem.HdrRealmID) != vm.realmID {
 		vm.adoptKernelRealm()
 	}
@@ -2388,7 +2388,7 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 		vm.useModule(mid)
 	}
 	vm.loweredDepth++
-	savedDrv, savedTerm := vm.drvCur, vm.run.term
+	savedTerm := vm.run.term
 	vm.run.term = mem.Ref(f)
 	h := &vm.hook
 	h.InFrame, h.InOps, h.InArgc, h.InID, h.InThis = f, ops, uint64(n), uint64(target), [2]uint64{this.Kind, this.Payload}
@@ -2405,7 +2405,7 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 	}
 	vm.fastEntryFn = entryFn
 	vm.loweredDepth--
-	vm.drvCur, vm.run.term = savedDrv, savedTerm
+	vm.run.term = savedTerm
 	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 	if vm.run.out.set || code != 0 || *(*uint64)(unsafe.Add(base, mem.HdrCurrent)) != f|uint64(target)<<32 ||
 		*(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID {

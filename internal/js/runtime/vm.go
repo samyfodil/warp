@@ -636,9 +636,6 @@ type VM struct {
 	// in lowered registers across a bytecode callee's safe point would be swept and reused. The precise
 	// successor is per-exit-site ref maps (see exitStackRef).
 	loweredDepth int
-	// drvCur is {frame, flat id} of the native activation whose exit the innermost native driver is
-	// servicing (nativeActivationOf), 0 outside a driver.
-	drvCur uint64
 	// hook is the host call exit the native code makes into Go (HostExit); run is the innermost native
 	// driver's state it reads and leaves for the driver.
 	hook load.HostHook

@@ -110,11 +110,11 @@ func (vm *VM) driveNativeResume(termFrame mem.Ref, funcIdx int, hbase uint32, co
 func (vm *VM) driveNativeSegment(termFrame, frame mem.Ref, funcIdx int, hbase uint32, off int, pending bool, code uint64, out hostOut) (value.Value, error) {
 	vm.flushHost()
 	vm.loweredDepth++ // native frames on the stack, which the collector walks through the exit stack
-	savedMid, savedDrv, savedRun := vm.curMid, vm.drvCur, vm.run
+	savedMid, savedRun := vm.curMid, vm.run
 	vm.run = nativeRun{term: termFrame, out: out}
 	defer func() {
 		vm.loweredDepth--
-		vm.drvCur, vm.run = savedDrv, savedRun
+		vm.run = savedRun
 		if vm.curMid != savedMid {
 			vm.useModule(savedMid)
 		}
@@ -172,7 +172,6 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			fn = vm.nat.Fns[funcIdx]
 			vm.useFnModule(funcIdx)
 		}
-		vm.drvCur = uint64(uint32(frame)) | uint64(uint32(funcIdx))<<32
 		switch {
 		case load.IsYieldExit(code):
 			// A loop's back edge saw Go ask this goroutine to stop (docs/55): give Go its safe point.
@@ -341,7 +340,6 @@ func (vm *VM) HostExit(h *load.HostHook) {
 		vm.hostExit(h)
 		return
 	}
-	vm.drvCur = cur
 	code := h.Code
 	pc := load.HandoffPC(code)
 	a, b, c := uintptr(uint16(ops)), uintptr(uint16(ops>>16)), uint16(ops>>32)
@@ -427,7 +425,6 @@ func (vm *VM) fastCall(f FastHostFunc, base unsafe.Pointer, cur, ops, code uint6
 	l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
 	l.live, l.cur, l.code, l.sp, l.depth = true, cur, code, *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
 	l.saves, l.realmMark, l.mid = len(vm.hostSaves), len(vm.realmSaves), vm.curMid
-	vm.drvCur = cur
 	vm.hostCallDepth++
 	var res value.Value
 	var ok bool
@@ -701,7 +698,6 @@ func (vm *VM) hostExit(h *load.HostHook) {
 	if mid != drvMid {
 		vm.useModule(mid)
 	}
-	vm.drvCur = cur
 	code := h.Code
 	pc := load.HandoffPC(code)
 	if vm.census != nil {
