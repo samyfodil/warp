@@ -268,6 +268,10 @@ func New(capBytes, maxStack int) *Memory {
 	// The backing is a prefix of a full-cap reservation when the platform can make one, so grow()
 	// is a reslice of memory that never moves. See reserve().
 	res := reserve(uintptr(capBytes))
+	if res != nil && !commit(res, initial) {
+		unreserve(res)
+		res = nil
+	}
 	var backing []byte
 	if res != nil {
 		backing = res[:initial:initial]
@@ -482,8 +486,9 @@ func (m *Memory) bumpTail(tag uint8, total uintptr, zero bool) (Ref, error) {
 		m.reserveOpen = true
 		return 0, ErrOutOfMemory
 	}
-	if next+total > uintptr(len(m.mem)) {
-		m.grow(next + total)
+	if next+total > uintptr(len(m.mem)) && !m.grow(next+total) {
+		m.reserveOpen = true
+		return 0, ErrOutOfMemory
 	}
 	m.setHeapNext(next + total)
 	return m.birth(next, tag, uint32(total), zero), nil
@@ -1123,8 +1128,9 @@ func (m *Memory) closeReserve() {
 }
 
 // grow reallocates the backing so len(mem) >= need, doubling from the current size
-// (pageSize granular) and clamping to the limit. The caller must have verified need <= limit.
-func (m *Memory) grow(need uintptr) {
+// (pageSize granular) and clamping to the limit. The caller must have verified need <= limit. False
+// where the system has no memory to commit even need bytes of the reservation.
+func (m *Memory) grow(need uintptr) bool {
 	n := uintptr(len(m.mem))
 	for n < need {
 		n *= 2
@@ -1133,6 +1139,11 @@ func (m *Memory) grow(need uintptr) {
 		n = lim
 	}
 	if m.reserve != nil {
+		if !commit(m.reserve, n) {
+			if n = min((need+pageSize-1)&^(pageSize-1), m.limit()); !commit(m.reserve, n) {
+				return false
+			}
+		}
 		m.mem = m.reserve[:n:n] // same memory, so no copy and no relocation
 	} else {
 		nm := make([]byte, n)
@@ -1155,6 +1166,7 @@ func (m *Memory) grow(need uintptr) {
 		m.markSum = append(m.markSum, make([]uint64, (w+63)>>6-len(m.markSum))...)
 		m.pinSum = append(m.pinSum, make([]uint64, (w+63)>>6-len(m.pinSum))...)
 	}
+	return true
 }
 
 func (m *Memory) cellAt(off uintptr) *CellHeader {

@@ -42,8 +42,9 @@ func (m *Memory) Room(need uintptr) error {
 				m.reserveOpen = true
 				return ErrOutOfMemory
 			}
-			if next+need > uintptr(len(m.mem)) {
-				m.grow(next + need)
+			if next+need > uintptr(len(m.mem)) && !m.grow(next+need) {
+				m.reserveOpen = true
+				return ErrOutOfMemory
 			}
 		}
 	}

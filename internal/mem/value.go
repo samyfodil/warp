@@ -226,6 +226,21 @@ func (m *Memory) ViewString(ref Ref) string {
 	return unsafe.String(&body[stringHeaderSize], n)
 }
 
+// StringBytes is the live content of the string cell at ref, aliasing the heap as ViewString does.
+func (m *Memory) StringBytes(ref Ref) []byte {
+	if ref == 0 {
+		return nil
+	}
+	body := m.Body(ref)
+	n := binary.LittleEndian.Uint32(body[0:4])
+	return body[stringHeaderSize : stringHeaderSize+n : stringHeaderSize+n]
+}
+
+// Fixed reports whether the backing never moves: the arena grows inside one reservation, so the
+// memory a cell holds keeps its address while the cell lives, and the system may read or write it
+// while an operation the program started runs.
+func (m *Memory) Fixed() bool { return m.reserve != nil }
+
 // Bytes returns the current backing slice. Callers can address any location as
 // base[ref+fieldOffset] for zero-copy reads and writes.
 //

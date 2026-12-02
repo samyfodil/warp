@@ -1,0 +1,45 @@
+//go:build windows
+
+package mem
+
+import (
+	"runtime"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+// reserve reserves capBytes of address space up front (VirtualAlloc MEM_RESERVE), as reserve_unix.go
+// maps it, so the arena grows in a region that never moves and the cap bounds the process. Windows
+// gives a reserved page no memory until it is committed, so the arena commits its backing as it
+// grows (commit), which is what the cap charges.
+func reserve(capBytes uintptr) []byte {
+	if capBytes == 0 {
+		return nil
+	}
+	p, err := windows.VirtualAlloc(0, capBytes, windows.MEM_RESERVE, windows.PAGE_READWRITE)
+	if err != nil {
+		return nil
+	}
+	return unsafe.Slice(*(**byte)(unsafe.Pointer(&p)), capBytes)
+}
+
+// commit commits the first n bytes of reservation r, false where the system has no memory to commit.
+func commit(r []byte, n uintptr) bool {
+	_, err := windows.VirtualAlloc(uintptr(unsafe.Pointer(unsafe.SliceData(r))), n, windows.MEM_COMMIT, windows.PAGE_READWRITE)
+	return err == nil
+}
+
+// unreserve gives reservation r back.
+func unreserve(r []byte) {
+	windows.VirtualFree(uintptr(unsafe.Pointer(unsafe.SliceData(r))), 0, windows.MEM_RELEASE)
+}
+
+// releaseWith arranges for r to be given back once m is unreachable. The reservation is invisible to
+// the Go collector, so nothing else would ever return it.
+func releaseWith(m *Memory, r []byte) {
+	if r == nil {
+		return
+	}
+	runtime.AddCleanup(m, unreserve, r)
+}

@@ -26,11 +26,17 @@ func reserve(capBytes uintptr) []byte {
 	return b
 }
 
+// commit makes the first n bytes of reservation r usable: the system gives a mapped page memory when
+// it is first written, so there is nothing to do.
+func commit([]byte, uintptr) bool { return true }
+
+func unreserve(r []byte) { syscall.Munmap(r) }
+
 // releaseWith arranges for r to be unmapped once m is unreachable. The reservation is invisible to
 // the Go collector, so nothing else would ever return it.
 func releaseWith(m *Memory, r []byte) {
 	if r == nil {
 		return
 	}
-	runtime.AddCleanup(m, func(b []byte) { syscall.Munmap(b) }, r)
+	runtime.AddCleanup(m, unreserve, r)
 }
