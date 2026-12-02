@@ -115,8 +115,10 @@ var (
 )
 
 // runPollCase returns the overshoot of each attempt, and the last attempt's error when it was not
-// ErrTimeout. A call that returns past the deadline is tried again: the timer goroutine of a loaded
-// machine can fire after the call ended. One that never polls returns every time.
+// ErrTimeout. A call that returns past the deadline is tried again, with the deadline at half the time
+// it took: the timer goroutine of a loaded machine can fire after the call ended, and a builtin makes
+// its result (the string, the array) after its last poll, so a deadline that falls in that tail says
+// nothing. One that never polls returns every time.
 func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, err error) {
 	t.Helper()
 	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nbig = " + tc.big
@@ -124,19 +126,21 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 		t.Fatal(err)
 	}
 	defer r.RunString("big = undefined")
-	for range pollAttempts {
-		r.SetTimeout(pollDeadline)
+	deadline := pollDeadline
+	for i := range pollAttempts {
+		r.SetTimeout(deadline)
 		t0 := time.Now()
 		_, err = r.RunString(`f(big)`)
 		elapsed := time.Since(t0)
-		over := elapsed - pollDeadline
+		over := elapsed - deadline
 		r.SetTimeout(0)
 		overs = append(overs, over)
 		if err == nil {
-			if elapsed < pollDeadline {
+			if i == 0 && elapsed < deadline {
 				return overs, errTooFast
 			}
 			err = errReturned
+			deadline = elapsed / 2
 			continue
 		}
 		if !errors.Is(err, ErrTimeout) {
@@ -172,7 +176,7 @@ func TestBuiltinsPollTheDeadline(t *testing.T) {
 					t.Fatalf("err = %v, want ErrTimeout", err)
 				}
 				if last := overs[len(overs)-1]; last > pollSlack() {
-					t.Errorf("stopped %v past the %v deadline in each of %d attempts, want under %v", overs, pollDeadline, pollAttempts, pollSlack())
+					t.Errorf("stopped %v past each attempt's deadline (%v at first) in each of %d attempts, want under %v", overs, pollDeadline, pollAttempts, pollSlack())
 				}
 			})
 		}
