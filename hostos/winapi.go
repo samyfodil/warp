@@ -92,6 +92,68 @@ type Overlapped interface {
 	Close() error
 }
 
+// WinIOCP is a Windows host's I/O completion ports, its events and waits, and the overlapped
+// operations _overlapped starts on handles and sockets. An OVERLAPPED is the host's, at an address
+// that does not change while it lives: the address a port gives back, with the operation's bytes and
+// key, when the operation ends. A port's packets carry an OVERLAPPED's address as the system does,
+// an integer the program may give itself.
+type WinIOCP interface {
+	// LoadExtensions loads the Winsock extension calls (AcceptEx, ConnectEx, DisconnectEx,
+	// TransmitFile) through a socket's SIO_GET_EXTENSION_FUNCTION_POINTER, as _overlapped does when
+	// it is imported.
+	LoadExtensions() error
+	CreateIoCompletionPort(h, port, key uintptr, concurrency uint32) (uintptr, error)
+	// GetQueuedCompletionStatus is the next packet of port, waiting up to ms: the address of its
+	// OVERLAPPED (0 where the call gave none, WAIT_TIMEOUT's or a failure's), its bytes and key, and
+	// the call's error, which for a packet is its operation's.
+	GetQueuedCompletionStatus(port uintptr, ms uint32) (address uintptr, n uint32, key uintptr, err error)
+	PostQueuedCompletionStatus(port uintptr, n uint32, key, address uintptr) error
+	// RegisterWaitWithQueue posts address to port once object is signalled or ms passes (bytes 1
+	// for the timeout, else 0), from a wait thread of the system's (RegisterWaitForSingleObject).
+	RegisterWaitWithQueue(object, port, address uintptr, ms uint32) (uintptr, error)
+	UnregisterWait(h uintptr) error
+	UnregisterWaitEx(h, event uintptr) error
+	CreateEvent(manual, initial bool, name *string) (uintptr, error)
+	SetEvent(h uintptr) error
+	ResetEvent(h uintptr) error
+	// NewIOOverlapped is a zeroed OVERLAPPED whose event is ev, 0 for none.
+	NewIOOverlapped(ev uintptr) IOOverlapped
+}
+
+// IOOverlapped is an OVERLAPPED of the host's and the one operation started with it. A start's
+// error is the call's: nil, ERROR_IO_PENDING for an operation under way, or why it did not start. A
+// read reads into p and a write writes from p, which is the operation's until it ends: memory that
+// neither moves nor goes while the operation runs.
+type IOOverlapped interface {
+	Address() uintptr
+	Event() uintptr
+	ReadFile(h uintptr, p []byte) error
+	WSARecv(h uintptr, p []byte, flags uint32) error
+	WSARecvFrom(h uintptr, p []byte, flags uint32) error
+	WriteFile(h uintptr, p []byte) error
+	WSASend(h uintptr, p []byte, flags uint32) error
+	WSASendTo(h uintptr, p []byte, flags uint32, to Sockaddr) error
+	AcceptEx(listen, accept uintptr) error
+	ConnectEx(h uintptr, to Sockaddr) error
+	DisconnectEx(h uintptr, flags uint32) error
+	TransmitFile(sock, file uintptr, offset, offsetHigh, count, perSend, flags uint32) error
+	ConnectNamedPipe(h uintptr) error
+	// Result is GetOverlappedResult: the bytes the operation moved and its error.
+	Result(wait bool) (uint32, error)
+	// Completed is HasOverlappedIoCompleted: the OVERLAPPED's status is not STATUS_PENDING.
+	Completed() bool
+	// MarkCompleted sets the status to success and sets the event, for an operation whose start
+	// ended it.
+	MarkCompleted()
+	Cancel() error
+	// From is the address WSARecvFrom's datagram came from.
+	From() Sockaddr
+	// Close is the end of the OVERLAPPED's owner: an operation started and still running is
+	// cancelled and waited for, and the event closed. Its error is the wait's, other than a
+	// cancelled or finished operation's.
+	Close(started bool) error
+}
+
 // WinFileMapping is a Windows host's file mappings: shared memory a program names, and views of it
 // in the host's address space.
 type WinFileMapping interface {
@@ -129,6 +191,36 @@ type CodePages interface {
 // WinLocales is a Windows host's locale information: GetLocaleInfoW of the user's default locale.
 type WinLocales interface {
 	UserLocaleInfo(lctype uint32) (string, error)
+}
+
+// WinSockets is a Windows host's socket calls beyond Net's, which its Net implements: closesocket,
+// recv (which fails differently from recvfrom on a socket not connected), a socket made
+// non-blocking (one Net did not make), a socket's description for process pid
+// (WSADuplicateSocketW's WSAPROTOCOL_INFOW, ShareInfoSize bytes, the family, type and protocol of
+// which ShareInfoKind reads) and the socket made from one, WSAIoctl with no output buffer (the count
+// of bytes it returned), the address a numeric host string of a family names (WSAStringToAddressW),
+// and the hostent lookups (gethostbyname, gethostbyaddr), whose error is WSAGetLastError's code.
+type WinSockets interface {
+	CloseSocket(h int) error
+	Recv(h int, p []byte, flags int) (int, error)
+	SetSocketNonblocking(h int) error
+	ShareSocket(h int, pid uint32) ([]byte, error)
+	SocketFromShare(info []byte) (int, error)
+	ShareInfoSize() int
+	ShareInfoKind(info []byte) (family, typ, proto int)
+	SocketIoctl(h int, code uint32, in []byte) (uint32, error)
+	StringToAddress(s string, family int) (Sockaddr, error)
+	GetHostByName(name string) (Hostent, error)
+	GetHostByAddr(addr []byte, family int) (Hostent, error)
+}
+
+// Hostent is a struct hostent: the official name, the aliases, and the addresses, each of the
+// entry's family.
+type Hostent struct {
+	Name    string
+	Aliases []string
+	Family  int
+	Addrs   [][]byte
 }
 
 // WinStrings is a Windows host's string calls.

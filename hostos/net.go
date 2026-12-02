@@ -1,6 +1,10 @@
 package hostos
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"syscall"
+)
 
 // Net is a host that lets a program use sockets and resolve names (Python's _socket); without it
 // those fail with ENOSYS. A socket is a host descriptor, non-blocking and closed on exec, that
@@ -97,3 +101,15 @@ type GaiError struct {
 }
 
 func (e *GaiError) Error() string { return fmt.Sprintf("[Errno %d] %s", e.Code, e.Msg) }
+
+// WouldBlock is whether err is a non-blocking socket's refusal to wait: EAGAIN or EWOULDBLOCK, a
+// Windows host's WSAEWOULDBLOCK.
+func WouldBlock(err error) bool {
+	if code, ok := WinError(err); ok {
+		return code == wsaEWouldBlock
+	}
+	return errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK)
+}
+
+// wsaEWouldBlock is WSAEWOULDBLOCK.
+const wsaEWouldBlock = 10035

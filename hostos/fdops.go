@@ -29,6 +29,16 @@ type PollFd struct {
 	Events, Revents int16
 }
 
+// The events of a PollFd, with the values Linux and macOS give poll(2)'s.
+const (
+	PollIn   = 0x1
+	PollPri  = 0x2
+	PollOut  = 0x4
+	PollErr  = 0x8
+	PollHup  = 0x10
+	PollNval = 0x20
+)
+
 // Poller is a host that waits for its descriptors to be ready (poll(2)): select, poll and the waits
 // of blocking I/O. Timeout is in milliseconds, -1 for none.
 type Poller interface {
