@@ -255,9 +255,17 @@ func CheckSizes(capBytes, maxStack int) error {
 // lazily up to capBytes.
 //
 // Panics on sizes CheckSizes refuses; a caller taking sizes from outside checks first.
-func New(capBytes, maxStack int) *Memory {
+func New(capBytes, maxStack int) *Memory { return newMemory("mem.New", capBytes, maxStack, true) }
+
+// NewUnreserved is New with no address-space reservation, as on a system that cannot make one
+// (reserve_other.go): the backing grows by make+copy, so a grow moves the arena.
+func NewUnreserved(capBytes, maxStack int) *Memory {
+	return newMemory("mem.NewUnreserved", capBytes, maxStack, false)
+}
+
+func newMemory(name string, capBytes, maxStack int, reserved bool) *Memory {
 	if err := CheckSizes(capBytes, maxStack); err != nil {
-		panic("mem.New: " + err.Error())
+		panic(name + ": " + err.Error())
 	}
 
 	heapBase := uintptr(nullZone) + uintptr(maxStack)
@@ -267,7 +275,10 @@ func New(capBytes, maxStack int) *Memory {
 
 	// The backing is a prefix of a full-cap reservation when the platform can make one, so grow()
 	// is a reslice of memory that never moves. See reserve().
-	res := reserve(uintptr(capBytes))
+	var res []byte
+	if reserved {
+		res = reserve(uintptr(capBytes))
+	}
 	if res != nil && !commit(res, initial) {
 		unreserve(res)
 		res = nil
