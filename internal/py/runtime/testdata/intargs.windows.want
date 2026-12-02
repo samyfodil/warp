@@ -146,7 +146,7 @@
 145 ERR OverflowError Python int too large to convert to C ssize_t
 146 (8,)
 147 ERR ValueError memoryview.cast(): product(shape) > SSIZE_MAX
-148 '+0000'
+148 5
 149 2
 150 True
 151 'ff'

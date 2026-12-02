@@ -62,7 +62,9 @@ tests += [
     lambda: codecs.charmap_decode(b"a", "strict", Bad()), lambda: codecs.charmap_encode("a", "strict", Bad()),
     lambda: memoryview(bytearray(8)).cast("B", [2 ** 70]), lambda: memoryview(bytearray(8)).cast("B", [I(8)]).shape,
     lambda: memoryview(bytearray(8)).cast("B", [2 ** 40, 2 ** 40]),
-    lambda: time.strftime("%z", time.struct_time((2020, 1, 1, 0, 0, 0, 0, 1, 0, "UTC", 2 ** 70))),
+    # Windows' C runtime formats %z as the machine's own offset whatever tm_gmtoff holds: its length is the
+    # same everywhere.
+    lambda: len(time.strftime("%z", time.struct_time((2020, 1, 1, 0, 0, 0, 0, 1, 0, "UTC", 2 ** 70)))),
     lambda: UnicodeDecodeError("utf-8", b"ab", x, x, "r").start, lambda: compile("1", "s", "eval", 0, False, x) is not None, lambda: "%x" % I(255),
 ]
 for k, t in enumerate(tests):
