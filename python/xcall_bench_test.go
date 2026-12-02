@@ -152,3 +152,26 @@ func BenchmarkXGoToPyValues(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkXPyToGoRaw is BenchmarkXPyToGoInt with add a RawFunc.
+func BenchmarkXPyToGoRaw(b *testing.B) {
+	rt := xpyRT(b)
+	f, err := rt.NewRawFunc("add", func(c RawCall) (Raw, error) {
+		x, err := c.Int64(c.Arg(0))
+		if err != nil {
+			return Raw{}, err
+		}
+		y, err := c.Int64(c.Arg(1))
+		if err != nil {
+			return Raw{}, err
+		}
+		return c.Int(x + y)
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := rt.Set("add", f); err != nil {
+		b.Fatal(err)
+	}
+	xpyRun(b, rt, xpyLoop)
+}
