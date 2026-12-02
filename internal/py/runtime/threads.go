@@ -22,6 +22,7 @@ type pyThread struct {
 	ident  int64
 	frames []activeFrame
 	roots  []Value
+	cells  []uint32
 	// args holds the arguments of the calls call runs on the thread, innermost last: a callee's
 	// arguments live only for its call.
 	args []Value
@@ -251,10 +252,10 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 	g.broadcast()
 	g.mu.Unlock()
 	if r.cur != t {
-		r.cur.frames, r.cur.roots = r.frames, r.roots
+		r.cur.frames, r.cur.roots, r.cur.cells = r.frames, r.roots, r.cells
 		r.cur.pend, r.cur.pendVals = r.pend, r.pendVals
 		r.cur.stack = r.m.SwitchStack(t.stack)
-		r.frames, r.roots = t.frames, t.roots
+		r.frames, r.roots, r.cells = t.frames, t.roots, t.cells
 		r.pend, r.pendVals = t.pend, t.pendVals
 		r.cur = t
 		r.publishIdent()
@@ -411,7 +412,7 @@ func (r *Runtime) threadMain(t *pyThread) {
 	delete(r.threads, t.ident)
 	r.dropRoots(0)
 	r.dropPending(0)
-	r.frames, r.roots = nil, nil
+	r.frames, r.roots, r.cells = nil, nil, nil
 	r.pend, r.pendVals = nil, nil
 	r.m.ForgetRunner()
 	r.releaseGIL()

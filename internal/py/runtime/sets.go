@@ -99,7 +99,7 @@ func (r *Runtime) setLookup(ref mem.Ref, key Value, h uint64) (uint64, bool, err
 				if k == key {
 					return j, true, nil
 				}
-				eq, err := r.equal(k, key)
+				eq, err := r.equalKeeping(uint32(table), k, key)
 				if err != nil {
 					return 0, false, err
 				}

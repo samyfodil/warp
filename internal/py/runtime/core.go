@@ -110,7 +110,10 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			r.decRef(answer)
 			r.decRef(first)
 			answer, first = Value{}, Value{}
+			n := len(r.cells)
+			r.keepStorage(args)
 			v, err := r.coreCall(coreout.Call(w>>32), x, y, region, words[1], args, &run)
+			r.cells = r.cells[:n]
 			r.decRef(y)
 			if err != nil {
 				r.decRef(x)
@@ -120,6 +123,21 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			state, aux, answer, first = words[0], words[1], v, x
 		default:
 			return Value{}, raise("SystemError", "%s declined a call it has no other path for", jitcore.GenBuiltins[k-jitcore.NumHand].Name)
+		}
+	}
+}
+
+// keepStorage keeps the storage cells of the containers among a kernel's operands while its callback
+// runs (cells): the run after compares the ref of the table it read with the container's, which an
+// __eq__ that replaced the table must change, and a collection meanwhile could give the new table the
+// freed old one's ref.
+func (r *Runtime) keepStorage(args []Value) {
+	for _, a := range args {
+		switch a[0] {
+		case model.KDict, model.KSet, model.KFrozenSet, model.KList, model.KObj:
+			if c := r.heap.ObjInternal(uint32(a[1])); c != 0 {
+				r.cells = append(r.cells, c)
+			}
 		}
 	}
 }

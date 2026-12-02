@@ -168,6 +168,10 @@ type Runtime struct {
 	// roots holds values Go code keeps across a call back into Python (hold); each instruction and
 	// each builtin call truncates it to where it started.
 	roots []Value
+	// cells are cells Go reads again after a call back into Python (keepCell), which no collection
+	// frees meanwhile: a lookup that tells a table the call replaced by its ref must not find the new
+	// one where the old one was. Per thread, as roots.
+	cells []uint32
 	// pend is what the frames errors unwound held when they were popped (keepUnwound), pendVals the
 	// values, counted; pendNext the last snapshot id given. Per thread, as roots.
 	pend     []pendLocals
@@ -1336,6 +1340,9 @@ func (r *Runtime) collect(cycles bool) {
 		for _, v := range r.roots {
 			mark(v)
 		}
+		for _, c := range r.cells {
+			r.m.Mark(mem.Ref(c))
+		}
 		for _, v := range r.pendVals {
 			mark(v)
 		}
@@ -1374,6 +1381,9 @@ func (r *Runtime) collect(cycles bool) {
 			if t != r.cur {
 				for _, v := range t.roots {
 					mark(v)
+				}
+				for _, c := range t.cells {
+					r.m.Mark(mem.Ref(c))
 				}
 				for _, v := range t.pendVals {
 					mark(v)

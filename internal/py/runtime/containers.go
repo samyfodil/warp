@@ -351,7 +351,7 @@ restart:
 				continue
 			}
 		}
-		eq, err := r.equal(k.Pair(), key)
+		eq, err := r.equalKeeping(g.Ref, k.Pair(), key)
 		if err != nil {
 			return 0, err
 		}
@@ -363,6 +363,17 @@ restart:
 		}
 	}
 	return -1, nil
+}
+
+// equalKeeping is equal of a key stored in cell c and key, c kept for the comparison (cells): a
+// collection while its __eq__ runs must not free c and give the table that replaces it its ref,
+// which would hide the replacement from the lookup that compares refs after.
+func (r *Runtime) equalKeeping(c uint32, a, b Value) (bool, error) {
+	n := len(r.cells)
+	r.cells = append(r.cells, c)
+	eq, err := r.equal(a, b)
+	r.cells = r.cells[:n]
+	return eq, err
 }
 
 // entryFind finds key among an object's entries, -1 when absent. A str is found by its interned
@@ -391,7 +402,7 @@ restart:
 		if k[0] == 0 || r.recHash(st, i) != h {
 			continue
 		}
-		eq, err := r.equal(k, key)
+		eq, err := r.equalKeeping(uint32(st), k, key)
 		if err != nil {
 			return 0, err
 		}
