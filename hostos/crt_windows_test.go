@@ -28,6 +28,7 @@ func TestRealWindowsCapabilities(t *testing.T) {
 		"WinCRT":          is[WinCRT](h.Proc),
 		"WinErrorMode":    is[WinErrorMode](h.Proc),
 		"WinFileLocks":    is[WinFileLocks](h.Proc),
+		"WinClocks":       is[WinClocks](h.Proc),
 		"CRTOpener":       is[CRTOpener](h.FS),
 	} {
 		if !ok {

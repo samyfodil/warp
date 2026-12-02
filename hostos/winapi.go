@@ -264,3 +264,15 @@ type WinFileLocks interface {
 	LockFile(h uintptr, off uint64, n uint32) error
 	UnlockFile(h uintptr, off uint64, n uint32) error
 }
+
+// WinClocks is a Windows host's clocks as CPython's time module reads them there: the performance
+// counter (QueryPerformanceCounter, at QueryPerformanceFrequency's ticks a second), the
+// milliseconds since boot (GetTickCount64), the time as nanoseconds since the Unix epoch
+// (GetSystemTimeAsFileTime), and the period of the clock interrupt in 100-nanosecond units
+// (GetSystemTimeAdjustment's time increment), the resolution of the last two.
+type WinClocks interface {
+	PerformanceCounter() (ticks, perSecond int64)
+	TickCount() uint64
+	SystemTime() int64
+	ClockIncrement() (uint32, error)
+}
