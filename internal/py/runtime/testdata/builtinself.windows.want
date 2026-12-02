@@ -1,0 +1,17 @@
+builtin_function_or_method <module 'nt' (built-in)>
+builtin_function_or_method <module 'builtins' (built-in)>
+builtin_function_or_method []
+builtin_function_or_method <class 'object'>
+builtin_function_or_method <class 'array.array'>
+builtin_function_or_method <class 'collections.deque'>
+builtin_function_or_method <class 'int'>
+builtin_function_or_method <class 'dict'>
+builtin_function_or_method None
+builtin_function_or_method a
+builtin_function_or_method 1
+builtin_function_or_method <module 'math' (built-in)>
+cannot set 'foo' attribute of immutable type 'array.array'
+cannot set 'append' attribute of immutable type 'array.array'
+cannot set 'foo' attribute of immutable type 'collections.deque'
+cannot set 'append' attribute of immutable type 'collections.deque'
+45

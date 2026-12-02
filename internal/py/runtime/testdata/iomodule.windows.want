@@ -1,0 +1,29 @@
+<_io.TextIOWrapper name='<stdout>' mode='w' encoding='utf-8'> <_io.TextIOWrapper name='<stdin>' mode='r' encoding='utf-8'> backslashreplace False
+b'abc\n' b'def' b'abc\ndef' 7 10 1 b'abc\ndef\x00\x00\x00x'
+BufferError Existing exports of data: object cannot be re-sized
+'x\ny' '\r\n' 3
+['a\r\n', 'b\r', 'c\n', '']
+w utf-8 wb wb False
+True
+'héllo\n' 8 'world\n'
+'wor'
+15
+b'h\xc3\xa9' b'll' 3 b'll' b'o\r\n' [b'world\r\n']
+b'H\xc3\xa9llo\r\nworld\r\n'
+['Héllo', 'world', 'more']
+'captured-1\n'
+True True 8192
+FileNotFoundError 2
+string argument expected, got 'int'
+must have exactly one of create/read/write/append mode
+b'hihih'
+b'\xff\xfeh\x00\xe9\x00'
+'a' '\nb' 
+
+ab
+ 3 cd
+ ['é\n']
+'y\nz' True 'y'
+True utf-8 ascii
+b'pk' ps
+45

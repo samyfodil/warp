@@ -1,0 +1,123 @@
+_hashlib ['HASH', 'HASHXOF', 'HMAC', 'UnsupportedDigestmodError', '_constructors', 'compare_digest', 'get_fips_mode', 'hmac_digest', 'hmac_new', 'new', 'openssl_md5', 'openssl_md_meth_names', 'openssl_sha1', 'openssl_sha224', 'openssl_sha256', 'openssl_sha384', 'openssl_sha3_224', 'openssl_sha3_256', 'openssl_sha3_384', 'openssl_sha3_512', 'openssl_sha512', 'openssl_shake_128', 'openssl_shake_256', 'pbkdf2_hmac', 'scrypt']
+_md5 ['MD5Type', 'md5']
+_sha1 ['SHA1Type', 'sha1']
+_sha2 ['SHA224Type', 'SHA256Type', 'SHA384Type', 'SHA512Type', 'sha224', 'sha256', 'sha384', 'sha512']
+_sha3 ['implementation', 'sha3_224', 'sha3_256', 'sha3_384', 'sha3_512', 'shake_128', 'shake_256']
+_blake2 ['BLAKE2B_MAX_DIGEST_SIZE', 'BLAKE2B_MAX_KEY_SIZE', 'BLAKE2B_PERSON_SIZE', 'BLAKE2B_SALT_SIZE', 'BLAKE2S_MAX_DIGEST_SIZE', 'BLAKE2S_MAX_KEY_SIZE', 'BLAKE2S_PERSON_SIZE', 'BLAKE2S_SALT_SIZE', 'blake2b', 'blake2s']
+['blake2b', 'blake2s', 'md5', 'md5-sha1', 'ripemd160', 'sha1', 'sha224', 'sha256', 'sha384', 'sha3_224', 'sha3_256', 'sha3_384', 'sha3_512', 'sha512', 'sha512_224', 'sha512_256', 'shake_128', 'shake_256', 'sm3'] ['blake2b', 'blake2s', 'md5', 'sha1', 'sha224', 'sha256', 'sha384', 'sha3_224', 'sha3_256', 'sha3_384', 'sha3_512', 'sha512', 'shake_128', 'shake_256']
+<sha256 _hashlib.HASH object @ <class '_hashlib.HASH'> sha256 32 64 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+<class '_hashlib.HASH'> <class '_hashlib.HASH'> <class '_hashlib.HASHXOF'> <class '_blake2.blake2b'> <class '_hashlib.HASH'> <class '_blake2.blake2b'>
+<_md5.md5 object at  <class '_md5.md5'> <class '_sha2.SHA256Type'> <class '_sha3.sha3_256'> <class '_sha3.shake_128'>
+(<class '_hashlib.HASHXOF'>, <class '_hashlib.HASH'>, <class 'object'>) HACL
+blake2b dde410524e3569b303e494aa82a3afb3e426f9df24c1398e9ff87aafbc2f5b7b3c1a4c9400409de3b45d37a00e5eae2a93cc9c4a108b00f05217d41a424d2b8a 81e659403d5b 64 128 blake2b
+blake2s 267e4443fc1a38879feb1090af1e788956dfd93204cddcba818d6e32ee57f335 4468a2b53292 32 64 blake2s
+md5 e80b5017098950fc58aad83c8c14978e 7ac66c0f148d 16 64 md5
+md5-sha1 e80b5017098950fc58aad83c8c14978e1f8ac10f23c5b5bc1167bda84b833e5c057a77d2 7ac66c0f148d 36 64 md5-sha1
+ripemd160 0ec97ff209a8c019df8f4027d7aea8f9c45ac0cf 874f9960c5d2 20 64 ripemd160
+sha1 1f8ac10f23c5b5bc1167bda84b833e5c057a77d2 2fb5e13419fc 20 64 sha1
+sha224 7043631cb415556a275a4ebecb802c74ee9f6153908e1792a90b6a98 d1884e711701 28 64 sha224
+sha256 bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721 7d1a54127b22 32 64 sha256
+sha384 c6a4c65b227e7387b9c3e839d44869c4cfca3ef583dea64117859b808c1e3d8ae689e1e314eeef52a6ffe22681aa11f5 9f11fc131123 48 128 sha384
+sha3_224 ceb3f4cd85af081120bf69ecf76bf61232bd5d810866f0eca3c8907d 8a00ff4ec6b9 28 144 sha3_224
+sha3_256 59890c1d183aa279505750422e6384ccb1499c793872d6f31bb3bcaa4bc9f5a5 7d55114476df 32 136 sha3_256
+sha3_384 d77460b0ce6109168480e279a81af32facb689ab96e22623f0122ff3a10ead263db6607f83876a843d3264dc2a863805 49fbbd02884a 48 104 sha3_384
+sha3_512 01309a45c57cd7faef9ee6bb95fed29e5e2e0312af12a95fffeee340e5e5948b4652d26ae4b75976a53cc1612141af6e24df36517a61f46a1a05f59cf667046a 9c93345c31ec 64 72 sha3_512
+sha512 e32ef19623e8ed9d267f657a81944b3d07adbb768518068e88435745564e8d4150a0a703be2a7d88b61e3d390c2bb97e2d4c311fdc69d6b1267f05f59aa920e7 d716a4188569 64 128 sha512
+sha512_224 236c829cfea4fd6d4de61ad15fcf34dca62342adaf9f2001c16f29b8 4767af672b3e 28 128 sha512_224
+sha512_256 e4fdcb11d1ac14e698743acd8805174cea5ddc0d312e3e47f6372032571bad84 a8117f680bdc 32 128 sha512_256
+shake_128 5881092dd818bf5cf8a3ddb793fbcba74097d5c5 5881092dd8
+shake_256 483366601360a8771c6863080cc4114d8db44530 4833666013
+sm3 5d60e23c9fe29b5e62517e144ad67541c6eb132c8926637b6393fe8d9b62b3bf 08b7ee8f741b 32 64 sm3
+md5 30a83621ce5422fb md5 md5
+sha1 94218caae9904e93 sha1 sha1
+sha224 3ef8bae4a84311d7 sha224 SHA224Type
+sha256 aa20c23e32018340 sha256 SHA256Type
+sha384 34c6d696dcbb86ee sha384 SHA384Type
+sha512 ef978e23dc520404 sha512 SHA512Type
+sha3_224 448 1152 b'\x06' 144 28 24b0b3c3606faf5b
+sha3_256 512 1088 b'\x06' 136 32 0ca8f56ad263a6bf
+sha3_384 768 832 b'\x06' 104 48 0c83700a97a5a619
+sha3_512 1024 576 b'\x06' 72 64 5c0d7df2001145b4
+shake_128 256 1344 b'\x1f' 168 0 1269defc521eabc8
+shake_256 512 1088 b'\x1f' 136 0 de49b99a624c34d8
+TypeError: Strings must be encoded before hashing
+ValueError: unsupported hash type nope
+'2d711642'
+TypeError: digest() missing required argument 'length' (pos 1)
+'e472c5e3'
+'0a38253555ce37f5c72a6b703f996814'
+'6a7be24f5b46c5c3769d73a6689b3ad79f9f245a1cdb20e41ee9d5a31bea14445f54a362850dd4dc7d6a22b714d3d05635425c3f127951dfb8f1d9bf88f14353'
+'722af53bdb88259252012bd7764a5775'
+'fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b3731622eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640'
+'8142decdda2c15fce12a90935313f85d'
+'72f2a9fe2384579980b3daeb92c51c070fdc27dcd23648a1d7ec25b65ef0d7dc'
+'d6a69459fe93fc6b9537ed4336e5099e0dcca3e97290a412500ed7a0daffb03d80cf3650a20e0591f748e10c3c534945ee83d5f2c9722f1a68d98b8c01af23fd'
+'1386f56101e1bd51fbb186be268c5958bf19226cbef75c755e9717d41325e9d9'
+'2e'
+{'digest_size': 0} ValueError: digest_size must be between 1 and 64 bytes
+{'salt': b'xxxxxxxxxxxxxxxxx'} ValueError: maximum salt length is 16 bytes
+{'person': b'xxxxxxxxxxxxxxxxx'} ValueError: maximum person length is 16 bytes
+{'fanout': 256} ValueError: fanout must be between 0 and 255
+{'fanout': -1} ValueError: fanout must be between 0 and 255
+{'depth': 0} ValueError: depth must be between 1 and 255
+{'leaf_size': 4294967296} OverflowError: Python int too large to convert to C unsigned long
+{'leaf_size': -1} ValueError: value must be positive
+{'node_offset': 18446744073709551616} OverflowError: int too big to convert
+{'node_depth': 256} ValueError: node_depth must be between 0 and 255
+{'inner_size': 65} ValueError: inner_size must be between 0 and is 64
+{'key': b'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk'} ValueError: maximum key length is 64 bytes
+{'digest_size': 1.5} TypeError: 'float' object cannot be interpreted as an integer
+OverflowError: node_offset is too large
+ValueError: inner_size must be between 0 and is 32
+TypeError: 'data' is an invalid keyword argument for md5()
+TypeError: 'data' is an invalid keyword argument for sha3_224()
+TypeError: object supporting the buffer API required
+'b60090e3052297aeb5a080889ce2fc4bca957e756faeb4df7d31800ca1e771ec'
+'ed7e724d3a91554aaa2043041d9c5305'
+TypeError: Missing required argument 'digestmod'.
+True
+TypeError: a bytes-like object is required, not 'str'
+'hmac-sha1'
+'a41e46de1079a2cbab7f7e5b3791b11d612b29d44f00bf37a7bc229c7bb67cfd'
+'cfb0a92a74f0b600'
+'ba7816bf'
+0cc175b9 187ef443
+'md5'
+TypeError: cannot create '_hashlib.HASH' instances
+TypeError: Strings must be encoded before hashing
+'ba7816bf'
+'ba7816bf'
+'sha256'
+'sha256'
+'blake2b'
+'d41d8cd9'
+UnsupportedDigestmodError: [digital envelope routines] unsupported
+TypeError: name must be a string
+{'n': 16, 'r': 1, 'p': 1} TypeError: salt is required
+{'salt': b's', 'n': 15, 'r': 1, 'p': 1} ValueError: n must be a power of 2.
+{'salt': b's', 'n': 16, 'r': 0, 'p': 1} ValueError: Invalid parameter combination for n, r, p, maxmem.
+{'salt': b's', 'n': 1048576, 'r': 8, 'p': 1} ValueError: [digital envelope routines] memory limit exceeded
+{'salt': b's', 'n': 16, 'r': 1, 'p': 1, 'dklen': 0} ValueError: dklen must be greater than 0 and smaller than 2147483647
+{'salt': b's', 'n': 16, 'r': 1, 'p': 1, 'maxmem': -1} ValueError: maxmem must be positive and smaller than 2147483647
+ValueError: iteration value must be greater than 0.
+ValueError: key length must be greater than 0.
+UnsupportedDigestmodError: [digital envelope routines] unsupported
+TypeError: a bytes-like object is required, not 'str'
+UnsupportedDigestmodError: [digital envelope routines] unsupported
+TypeError: Missing required parameter 'digestmod'.
+'hmac-sha256'
+'1b92d4a2'
+ValueError: no reason supplied
+'cd32bedd'
+TypeError: comparing strings with non-ASCII characters is not supported
+TypeError: unsupported operand types(s) or combination of types: 'int' and 'int'
+True
+<class '_hashlib.HASH'> subclassable
+type '_md5.md5' is not an acceptable base type
+type '_sha3.sha3_256' is not an acceptable base type
+type '_blake2.blake2b' is not an acceptable base type
+16 32 8
+ripemd160 9c1185a5c5e9fc54612808977ee8f548b2258d31 aa69deee9a8922e92f8105e007f76110f381e9cf 332c478ecdc03e9f
+sm3 1ab21d8355cfa17f8e61194831e81a8f22bec8c728fefb747ed035eb5082aa2b f4bedca973227d45c5b822551d2e762d4cfb0e9af70b241452545727b5fb046f 13b5c8e876d9e40f
+048cf6cf918060ec
+45

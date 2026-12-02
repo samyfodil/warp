@@ -1,0 +1,12 @@
+536
+encodings.utf_8 encodings.latin_1
+['BuiltinImporter', 'FrozenImporter', 'PathFinder']
+math built-in BuiltinImporter None
+colorsys True
+True
+MNFE import of blocked_zz halted; None in sys.modules blocked_zz
+MNFE No module named 'does_not_exist_zz' does_not_exist_zz
+TypeError the 'package' argument is required to perform a relative import for '.x'
+a.b ['.py', '.pyw']
+True namespace(a=1, b='x') True
+namespace(x=1, self=namespace(...))

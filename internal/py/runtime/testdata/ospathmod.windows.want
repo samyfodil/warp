@@ -1,0 +1,24 @@
+330
+\ ; False nt . dflt True
+a\b\c /abs\y a/b ('/usr/lib', 'x.so') ('', 'file') ('/', '')
+('a/b.tar', '.gz') ('.bashrc', '') ('noext', '')  /a/b
+\a\c\d ..\..\y . True False
+..\b\c /usr/l p ('', '/a')
+abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 !"#$%&'()*+,-./:;<=>?@[\]^_`{|}~ ' \t\n\r\x0b\x0c' 100
+Hello Wide World A-B-C
+1 and 2! $5 a 1 $z $
+['a', 'b'] True False
+KeyError 'z'
+ValueError Invalid placeholder in string: line 1, col 4
+ValueError Invalid placeholder in string: line 2, col 4
+['The quick brown fox jumps over', 'the lazy dog. A well-known', 'sentence, often used as a', 'test-case for wrapping.']
+> The quick brown fox
+  jumps over the lazy
+  dog. A well-known
+  sentence, often used as
+  a test-case for
+  wrapping.
+The quick brown fox jumps over the [...] | short
+'a\n  b\nc\n' 'x\n\ny' '\ta\n  b'
+'> a\n> b\n\n> c' 'a\n+ b'
+['supercalif', 'ragilistic', 'expialidoc', 'ious word'] ['aa bb']

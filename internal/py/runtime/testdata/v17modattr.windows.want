@@ -1,0 +1,28 @@
+2 a\b {"k": 1}
+patched floor
+2
+AttributeError module 'math' has no attribute 'floor'
+-3
+a|b
+a/b
+f1 2
+f2 2
+AttributeError module 'm17' has no attribute 'f'
+f3 3
+f4 4
+module getattr f
+set again 6
+module getattr f
+AttributeError module 'm17' has no attribute 'f'
+property f 9
+plain f 9
+plain f 1
+True fresh 1
+1
+2
+3
+NameError name 'val' is not defined
+Mapping
+True
+3
+3.14159

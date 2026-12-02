@@ -1,0 +1,41 @@
+840
+dict ['__builtins__', 'x']
+2 6 4
+1 True 3
+NameError name 'y' is not defined
+True False
+TypeError k() missing 1 required positional argument: 'q'
+f.py <module> 3
+compile() arg 1 must be a string, bytes or AST object
+5
+6
+7
+7
+SyntaxError name.py 1 '1\n'
+SyntaxError name.py 1 'x =\n'
+SyntaxError name.py 1 '1 +'
+source code string cannot contain null bytes
+TypeError locals must be a mapping or None, not int
+ValueError compile() mode must be 'exec', 'eval' or 'single'
+TypeError list indices must be integers or slices, not str
+TypeError 'tuple' object does not support item assignment
+TypeError 'str' object does not support item assignment
+TypeError locals must be a mapping or None, not int
+set x 1
+<built-in function len>
+TypeError eval() arg 1 must be a string, bytes or code object
+TypeError globals must be a real dict; try eval(expr, {}, mapping)
+TypeError globals must be a real dict; try eval(expr, {}, mapping)
+20 3 3
+99
+é 1
+49 mod None False m2
+[0, 1, 4, 9]
+caught boom
+4.0
+None
+m (f.py, line 3) m f.py 3 2 'abc\n' 3 4
+m (line 5) only m (/a/b/c.py)
+m (f.py, line 9)
+41
+41

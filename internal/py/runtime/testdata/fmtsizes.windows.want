@@ -1,0 +1,68 @@
+format(1.5, '.99999999999f') -> ValueError precision too big
+format(1.5, '.2147483648g') -> ValueError precision too big
+format('ab', '.99999999999') -> 'ab'
+format('x', '99999999999') -> MemoryError 
+format(1j, '99999999999') -> MemoryError 
+format(1j, '1'*30) -> ValueError Too many decimal digits in format string
+format(1j, '.2147483648') -> ValueError precision too big
+format(10**30, '99999999999') -> MemoryError 
+format(1.5, '99999999999') -> MemoryError 
+format(10, '9223372036854775808') -> ValueError Too many decimal digits in format string
+format(10, '.99999999999') -> ValueError Precision not allowed in integer format specifier
+format(0, '1'*10000 + 'd') -> ValueError Too many decimal digits in format string
+format(0, '.' + '1'*10000 + 'd') -> ValueError Too many decimal digits in format string
+'%99999999999999999999d' % 1 -> ValueError width too big
+'%9999999999999d' % 1 -> MemoryError 
+'%.99999999999999999999f' % 1.0 -> ValueError precision too big
+'%.2147483648f' % 1.0 -> ValueError precision too big
+'%.2147483645d' % 1 -> OverflowError precision too large
+'%*d' % (10**13, 1) -> MemoryError 
+'%*d' % (10**20, 1) -> OverflowError Python int too large to convert to C ssize_t
+'%.*f' % (10**11, 1.0) -> OverflowError Python int too large to convert to C int
+'%*d' % (True, 1) -> '1'
+'%*d' % (2.0, 1) -> TypeError * wants int
+'%.*d' % (-5, 1) -> '1'
+'%*d' % (-3, 1) -> '1  '
+'%*d' % (-1, 1) -> '1'
+'%99999999999999s' % 'x' -> MemoryError 
+'{:99999999999999}'.format('x') -> MemoryError 
+'{0:{1}}'.format('x', 10**14) -> MemoryError 
+b'%99999999999999d' % 1 -> MemoryError 
+b'%9999999999999999999999d' % 1 -> ValueError width too big
+b'%.9999999999999999999999d' % 1 -> ValueError prec too big
+b'%*d' % (10**14, 1) -> MemoryError 
+b'%.2147483645d' % 1 -> OverflowError precision too large
+b'%.2147483648f' % 1.0 -> ValueError prec too big
+b'a\tb'.expandtabs(10**11) -> OverflowError Python int too large to convert to C int
+b'a\tb'.expandtabs('x') -> TypeError 'str' object cannot be interpreted as an integer
+b'x'.ljust(10**14) -> MemoryError 
+time.strftime('%99999999999Y', time.gmtime(0)) -> ValueError Invalid format string
+time.strftime('%99999999999999999999Y', time.gmtime(0)) -> ValueError Invalid format string
+len(time.strftime('%2000Y', time.gmtime(0))) -> ValueError Invalid format string
+time.strftime('%3000Y', time.gmtime(0)) -> ValueError Invalid format string
+len(time.strftime('%1000Y%1000Y', time.gmtime(0))) -> ValueError Invalid format string
+format(1, '010,d') -> '00,000,001'
+format(1, '05,d') -> '0,001'
+format(-1, '09_x') -> '-000_0001'
+format(1.5, '012,.2f') -> '0,000,001.50'
+format(1234.5, '015,.3f') -> '000,001,234.500'
+'%.5d' % -42 -> '-00042'
+b'%#.6x' % 255 -> b'0x0000ff'
+.1100f 1102 8b83a44803cdb191 1.5000000000000000000000000000
+.1101f 1103 a7ea4448e7da8c7c 1.5000000000000000000000000000
+.1100f 1102 efbe9d8d9be26a02 0.0000000000000000000000000000
+.1200f 1202 58b9315b2c36fe42 0.0000000000000000000000000000
+.1200e 1207 e2ecfff89fbf250b 4.9406564584124654417656879286
+.1200e 1206 90846cc1906f80ca 3.3333333333333331482961625624
+#.1200g 1202 2c8fac35b1ee7721 0.3333333333333333148296162562
+.1200g 56 70a8ad7ca8c8c00c 0.3333333333333333148296162562
+.1200g 301 74096336c2d4171d 100000000000000005250476025520
+.1200f 1502 40bac05569f858da 100000000000000005250476025520
+.1200% 1204 110f483aea576265 10.000000000000000000000000000
+#.1200g 1201 ec7d799a8220852a 0.0000000000000000000000000000
+.1074e 1081 61b2ee634adef5df 4.9406564584124654417656879286
+.1080f 1082 3821889c832f7a99 0.0000000000000000000000000000
+491eb18d567c7d32
+c63a58a32d701c95
+c63a58a32d701c95
+45
