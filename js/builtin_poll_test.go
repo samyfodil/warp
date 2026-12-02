@@ -118,7 +118,9 @@ var (
 // ErrTimeout. A call that returns past the deadline is tried again, with the deadline at half the time
 // it took: the timer goroutine of a loaded machine can fire after the call ended, and a builtin makes
 // its result (the string, the array) after its last poll, so a deadline that falls in that tail says
-// nothing. One that never polls returns every time.
+// nothing. One that never polls returns every time. A call that returns inside its deadline, at any
+// attempt, is too short on this machine for a stop to show (the first attempt can be slow, its input's
+// memory not yet touched): errTooFast.
 func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, err error) {
 	t.Helper()
 	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nbig = " + tc.big
@@ -127,7 +129,7 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 	}
 	defer r.RunString("big = undefined")
 	deadline := pollDeadline
-	for i := range pollAttempts {
+	for range pollAttempts {
 		r.SetTimeout(deadline)
 		t0 := time.Now()
 		_, err = r.RunString(`f(big)`)
@@ -136,7 +138,7 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 		r.SetTimeout(0)
 		overs = append(overs, over)
 		if err == nil {
-			if i == 0 && elapsed < deadline {
+			if elapsed < deadline {
 				return overs, errTooFast
 			}
 			err = errReturned
@@ -170,7 +172,7 @@ func TestBuiltinsPollTheDeadline(t *testing.T) {
 				overs, err := runPollCase(t, r, tc)
 				t.Logf("overshoot %v", overs)
 				if errors.Is(err, errTooFast) {
-					t.Skipf("finished in under %v: the input is too small for this machine to reach the deadline", pollDeadline)
+					t.Skipf("an attempt finished inside its deadline: the input is too small for this machine to reach it")
 				}
 				if err != nil {
 					t.Fatalf("err = %v, want ErrTimeout", err)
