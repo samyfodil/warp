@@ -209,7 +209,7 @@ func (p *programLegs) start() {
 		for range goruntime.GOMAXPROCS(0) {
 			go func() {
 				for l := range next {
-					log, err := runProgramChild(l.base, l.mode.name)
+					log, err := runProgramChild(l.base, l.mode)
 					l.done <- legResult{log, err}
 				}
 			}()
@@ -223,25 +223,33 @@ const programChild = "WARP_PY_PROGRAM_CHILD"
 
 // legTimeout bounds one leg's child process. A leg stuck past it ends with its own goroutine dump,
 // which the parent reports; the parent's timeout would instead name the legs still waiting their turn.
-// The slowest leg, nativebuiltins_diff.py's gcstress on a loaded 4-core box, takes over 20 minutes.
-const legTimeout = 45 * time.Minute
+// gcStressLegTimeout is a gcstress leg's: it collects the whole heap at every call and back edge, and
+// v17dicts.py's took 46 minutes alone on a 4-core amd64 box and ran past 45 on CI's linux/arm64 and
+// macOS runners.
+const (
+	legTimeout         = 45 * time.Minute
+	gcStressLegTimeout = 120 * time.Minute
+)
 
-// runProgramChild runs leg mode of program base in a child process of this test binary. It returns
+// runProgramChild runs program base's leg in mode m in a child process of this test binary. It returns
 // the leg's stats line and the child's CPU time.
-func runProgramChild(base, mode string) ([]string, error) {
+func runProgramChild(base string, m mode) ([]string, error) {
 	timeout := legTimeout
+	if m.gcStress {
+		timeout = gcStressLegTimeout
+	}
 	if f := flag.Lookup("test.timeout"); f != nil {
 		if d, err := time.ParseDuration(f.Value.String()); err == nil && d > 0 && d < timeout {
 			timeout = d
 		}
 	}
-	args := []string{"-test.run=^TestPrograms$/^" + regexp.QuoteMeta(base) + "$/^" + mode + "$", "-test.v",
+	args := []string{"-test.run=^TestPrograms$/^" + regexp.QuoteMeta(base) + "$/^" + m.name + "$", "-test.v",
 		"-test.timeout=" + timeout.String()}
 	cmd := exec.Command(os.Args[0], args...)
 	cmd.Env = append(os.Environ(), programChild+"="+strconv.Itoa(os.Getpid()))
 	start := time.Now()
 	out, err := cmd.CombinedOutput()
-	if err == nil && !bytes.Contains(out, []byte("--- PASS: TestPrograms/"+base+"/"+mode+" ")) {
+	if err == nil && !bytes.Contains(out, []byte("--- PASS: TestPrograms/"+base+"/"+m.name+" ")) {
 		err = errors.New("the leg did not run")
 	}
 	if err != nil {
