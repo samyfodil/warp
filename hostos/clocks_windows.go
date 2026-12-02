@@ -41,3 +41,12 @@ func (realProc) ClockIncrement() (uint32, error) {
 	}
 	return increment, nil
 }
+
+// Monotonic is the process's monotonic clock in nanoseconds from an arbitrary start, for the
+// engine's own measurements, which no host answers for. It reads the performance counter: Go's
+// monotonic clock on Windows moves in steps of up to milliseconds, which a short collection can fall
+// between.
+func Monotonic() int64 {
+	t, f := realProc{}.PerformanceCounter()
+	return t/f*1e9 + t%f*1e9/f
+}

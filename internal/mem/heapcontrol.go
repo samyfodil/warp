@@ -1,6 +1,6 @@
 package mem
 
-import "time"
+import "github.com/samyfodil/warp/hostos"
 
 // The heap controller sets how far the heap grows past what a collection left live before the next
 // one starts, as V8's MemoryController does (src/heap/heap-controller.cc). With R the collector's
@@ -47,10 +47,8 @@ func (r *speedRing) speed() float64 {
 	return b / ns
 }
 
-var gcClockStart = time.Now()
-
-// gcClock is a monotonic nanosecond clock.
-func gcClock() int64 { return int64(time.Since(gcClockStart)) }
+// gcClock is a monotonic nanosecond clock fine enough to time a collection.
+func gcClock() int64 { return hostos.Monotonic() }
 
 // growingFactorForTest, when nonzero, replaces the controller's factor.
 var growingFactorForTest float64
