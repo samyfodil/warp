@@ -2,35 +2,7 @@
 
 package runtime
 
-import (
-	"testing"
-
-	"github.com/samyfodil/warp/internal/mem"
-	"github.com/samyfodil/warp/internal/value"
-)
-
-// runToOut runs program src, drains its jobs, and renders globalThis.out.
-func runToOut(t *testing.T, src string, native bool) string {
-	t.Helper()
-	v := New(mem.New(1<<24, 1<<18), boolOpt(native)...)
-	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
-		t.Fatal(err)
-	}
-	if err := v.InstallBuiltins(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := v.Run(); err != nil {
-		return "THROW: " + err.Error()
-	}
-	if err := v.RunJobs(); err != nil {
-		return "JOBS: " + err.Error()
-	}
-	out, err := v.getMember(v.GlobalThis().Ref(), "out")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return v.ToString(value.Value(out))
-}
+import "testing"
 
 // TestSuspendableSteps: machine code's calls of generators, async functions and async generators, and
 // their yields and awaits, which the bytecode tier steps without a dispatch, give what the bytecode

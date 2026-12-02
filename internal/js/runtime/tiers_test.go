@@ -18,6 +18,29 @@ func boolOpt(native bool) []Option {
 	return nil
 }
 
+// runToOut runs program src, drains its jobs, and renders globalThis.out.
+func runToOut(t *testing.T, src string, native bool) string {
+	t.Helper()
+	v := New(mem.New(1<<24, 1<<18), boolOpt(native)...)
+	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Run(); err != nil {
+		return "THROW: " + err.Error()
+	}
+	if err := v.RunJobs(); err != nil {
+		return "JOBS: " + err.Error()
+	}
+	out, err := v.getMember(v.GlobalThis().Ref(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v.ToString(value.Value(out))
+}
+
 // testTierOpts returns the vm tier options ZZ_TIER selects, as the corpus runner's tierOpts does:
 // unset is the bytecode VM, `native` baseline code, `jit` baseline code where hot. evalStr honors it,
 // so a table can be run on each tier and the outputs diffed.
