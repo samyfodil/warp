@@ -66,6 +66,25 @@ func BenchmarkXJSToGoRaw(b *testing.B) {
 	xcallRun(b, r)
 }
 
+func BenchmarkXJSToGoFast(b *testing.B) {
+	r, _ := New()
+	defer r.Close()
+	f, err := r.NewFastFunction("add", func(c FastCall) (Raw, bool) {
+		x, okx := c.Arg(0).Number()
+		y, oky := c.Arg(1).Number()
+		return NumberRaw(x + y), okx && oky
+	}, func(c RawCall) (Raw, error) {
+		x, _ := c.Arg(0).Number()
+		y, _ := c.Arg(1).Number()
+		return NumberRaw(x + y), nil
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	r.Set("add", f)
+	xcallRun(b, r)
+}
+
 func BenchmarkXJSToGoTyped(b *testing.B) {
 	r, _ := New()
 	defer r.Close()

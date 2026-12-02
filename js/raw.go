@@ -415,6 +415,69 @@ func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 	}
 }
 
+// FastFunc is a host function's fast variant, as V8's fast API calls (v8::CFunction) have one:
+// machine code calls it without most of a host call's bookkeeping. It reads its call's receiver and
+// arguments and answers (x, true), or declines with false, which has the call made by the function's
+// RawFunc instead, as if fast had not run. It is given no Runtime: it neither throws nor calls into
+// JS. A panic in it is thrown as one in the RawFunc would be.
+type FastFunc func(c FastCall) (Raw, bool)
+
+// FastCall is a FastFunc's call: its receiver and arguments, lent as a RawCall's are.
+type FastCall struct {
+	this value.Value
+	args []value.Value
+}
+
+// Len is the number of arguments passed.
+func (c FastCall) Len() int { return len(c.args) }
+
+// Arg is argument i, undefined past the ones passed.
+func (c FastCall) Arg(i int) Raw {
+	if i < 0 || i >= len(c.args) {
+		return Raw{}
+	}
+	return Raw{v: c.args[i], ok: true}
+}
+
+// This is the call's receiver.
+func (c FastCall) This() Raw { return Raw{v: c.this, ok: true} }
+
+// NewFastFunction is NewRawFunction for a function with a fast variant: machine code calls fast,
+// and slow where fast declines; every other caller calls slow.
+func (r *Runtime) NewFastFunction(name string, fast FastFunc, slow RawFunc) (Value, error) {
+	p := new(fastPanic)
+	slowHost := r.rawHostFunc(slow)
+	return r.newFastHostFunction(name, func(vm *jsruntime.VM, this value.Value, args []value.Value) (value.Value, error) {
+		if x := p.v; x != nil {
+			p.v = nil
+			return value.Undefined, r.fromPanic(x)
+		}
+		return slowHost(vm, this, args)
+	}, r.fastHostFunc(p, fast))
+}
+
+// fastPanic is a panic a fast variant declined with, for the call its RawFunc then makes to throw.
+type fastPanic struct{ v any }
+
+// fastHostFunc is the runtime's fast variant for fast. It counts in the call depth as a host call
+// does, for a call back into the Runtime fast makes through one it captured.
+func (r *Runtime) fastHostFunc(p *fastPanic, fast FastFunc) jsruntime.FastHostFunc {
+	return func(this value.Value, args []value.Value) (res value.Value, ok bool) {
+		r.depth++
+		ended := false
+		defer func() {
+			if !ended {
+				p.v, ok = recover(), false
+				r.depth--
+			}
+		}()
+		out, ok := fast(FastCall{this: this, args: args})
+		ended = true
+		r.depth--
+		return out.val(), ok
+	}
+}
+
 // endRawBody lets go of what a raw host function's body lent: the host locals past locals and the
 // bodies past frames.
 func (r *Runtime) endRawBody(frames, locals int) {

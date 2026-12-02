@@ -1956,12 +1956,17 @@ func (r *Runtime) NewScopedFunction(name string, fn Func) (Value, error) {
 
 // newHostFunction makes a function named name for a host function in the VM's form.
 func (r *Runtime) newHostFunction(name string, h jsruntime.HostFunc) (Value, error) {
+	return r.newFastHostFunction(name, h, nil)
+}
+
+// newFastHostFunction is newHostFunction for a function with a fast variant (nil for none).
+func (r *Runtime) newFastHostFunction(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
 	}
 	return r.alloc(func() (Value, error) {
 		mark := r.vm.HostFuncCount()
-		v, err := r.wrapErr(r.newNamedHost(name, h))
+		v, err := r.wrapErr(r.newNamedFastHost(name, h, fast))
 		if err != nil {
 			r.vm.TruncateHostFuncs(mark)
 		}
@@ -2022,8 +2027,13 @@ func (r *Runtime) asMethod(f Value, length int) (Value, error) {
 // newNamedHost registers h and gives it length 0 and name, both own as on every V8 function (an
 // empty name included); on failure the registration is rolled back.
 func (r *Runtime) newNamedHost(name string, h jsruntime.HostFunc) (value.Value, error) {
+	return r.newNamedFastHost(name, h, nil)
+}
+
+// newNamedFastHost is newNamedHost for a function with a fast variant (nil for none).
+func (r *Runtime) newNamedFastHost(name string, h jsruntime.HostFunc, fast jsruntime.FastHostFunc) (value.Value, error) {
 	mark := r.vm.HostFuncCount()
-	f, err := r.vm.DefineHostFunc(h)
+	f, err := r.vm.DefineFastHostFunc(h, fast)
 	if err == nil {
 		err = r.nameFunction(f, name)
 	}

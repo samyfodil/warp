@@ -74,6 +74,79 @@ func TestRawFunction(t *testing.T) {
 	}
 }
 
+// A fast function's variant answers the calls machine code makes, and its RawFunc the calls the
+// variant declines and every call the bytecode tier makes: a call to construct, a panic in the
+// variant, which throws, and a call back into the Runtime from it, which is made, a collection
+// churning in it.
+func TestFastFunction(t *testing.T) {
+	for _, interp := range []bool{false, true} {
+		var opts []Option
+		if interp {
+			opts = append(opts, WithInterpreterOnly())
+		}
+		r, err := New(opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fast, slow int
+		var churn Value
+		add := must(t)(r.NewFastFunction("add", func(c FastCall) (Raw, bool) {
+			x, okx := c.Arg(0).Number()
+			y, oky := c.Arg(1).Number()
+			if !okx || !oky || c.Len() != 2 {
+				return Raw{}, false
+			}
+			fast++
+			switch x {
+			case -1:
+				panic(r.ThrowTypeError("fast no"))
+			case -2:
+				n, err := r.Call(churn, Value{})
+				if err != nil {
+					t.Error(err)
+					return Raw{}, false
+				}
+				return n.Raw(), true
+			}
+			return NumberRaw(x + y), true
+		}, func(c RawCall) (Raw, error) {
+			slow++
+			x, err := c.ToNumber(c.Arg(0))
+			if err != nil {
+				return Raw{}, err
+			}
+			y, err := c.ToNumber(c.Arg(1))
+			return NumberRaw(x + y), err
+		}))
+		if err := r.Set("add", add); err != nil {
+			t.Fatal(err)
+		}
+		churn = must(t)(r.RunString(`(function () { let a = []; for (let i = 0; i < 20000; i++) a.push({ i, s: "x" + i }); return a.length })`))
+		got := must(t)(r.RunString(`function sum() { let s = 0; for (let i = 0; i < 100; i++) s = add(s, i); return s }
+			function more() {
+				const out = [sum(), add("1", 2), add(1, 2, 3)];
+				try { add(-1, 0) } catch (e) { out.push(e instanceof TypeError, e.message) }
+				out.push(typeof new add(1, 2), add(-2, 0));
+				return out.join("|")
+			}
+			more()`)).String()
+		want := "4950|3|3|true|fast no|object|20000"
+		if interp {
+			want = "4950|3|3|object|-2"
+		}
+		if got != want {
+			t.Errorf("interp %v: got  %s\nwant %s", interp, got, want)
+		}
+		if interp && fast != 0 || !interp && fast != 102 {
+			t.Errorf("interp %v: %d calls the fast variant answered", interp, fast)
+		}
+		if wantSlow := map[bool]int{false: 3, true: 105}[interp]; slow != wantSlow {
+			t.Errorf("interp %v: %d calls the RawFunc made, want %d", interp, slow, wantSlow)
+		}
+		r.Close()
+	}
+}
+
 // A raw constructor's instance lives while its body runs: the construct that made it holds it only
 // in Go, so a collection the body lets run (a call into JS that churns) must find it rooted.
 func TestRawConstructorThisSurvivesCollection(t *testing.T) {
