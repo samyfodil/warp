@@ -151,6 +151,7 @@ type kindUse struct {
 type kindInstr struct {
 	op      Op
 	a, b, c uint16
+	fn      int // the function an op names
 }
 
 const numRegKinds = len(kindNames)
@@ -187,9 +188,9 @@ func (ks *kindScratch) start(n, nregs int) {
 }
 
 // note records instruction i for the dataflow: the facts it needs, and where a block starts after it.
-func (ks *kindScratch) note(art *Artifact, s *opSpec, i int, op Op, a, b, c uint16, target int) {
+func (ks *kindScratch) note(art *Artifact, s *opSpec, i int, op Op, f [3]int, target int) {
 	if u := kindUses[op]; u.kind != kindAny {
-		ks.need(int([3]uint16{a, b, c}[u.field]), u.kind)
+		ks.need(f[u.field], u.kind)
 	}
 	switch {
 	case s.kinds[fieldA] == OperandTarget:
@@ -202,8 +203,8 @@ func (ks *kindScratch) note(art *Artifact, s *opSpec, i int, op Op, a, b, c uint
 		ks.leader[i+1] = true
 	case op == OpMov:
 		ks.moves = true
-	case op == OpPyMakeFunc || op == OpMakeClosure && c == 0:
-		for _, uv := range art.Funcs[b].Upvalues {
+	case op == OpPyMakeFunc || op == OpMakeClosure && f[fieldC] == 0:
+		for _, uv := range art.Funcs[f[fieldB]].Upvalues {
 			if uv.FromParentLocal && (op == OpPyMakeFunc || !uv.ByValue) {
 				ks.need(int(uv.Index), kindBox)
 			}
@@ -213,7 +214,11 @@ func (ks *kindScratch) note(art *Artifact, s *opSpec, i int, op Op, a, b, c uint
 
 func (ks *kindScratch) at(code []byte, entry, i int) kindInstr {
 	op, a, b, c := DecodeAt(code, entry+i*InstrSize)
-	return kindInstr{op, a, b, c}
+	fn := int(b)
+	if op.WideFunc() {
+		fn = FuncAt(code, entry+i*InstrSize)
+	}
+	return kindInstr{op, a, b, c, fn}
 }
 
 func (ks *kindScratch) need(r int, k regKind) {
@@ -386,7 +391,7 @@ func (v *verifier) kindFlow() error {
 			if u := kindUses[ins.op]; u.kind != kindAny {
 				addUse(i, b, int([3]uint16{ins.a, ins.b, ins.c}[u.field]), u.kind, gen, kl)
 			} else if ins.op == OpPyMakeFunc || ins.op == OpMakeClosure && ins.c == 0 {
-				for _, uv := range art.Funcs[ins.b].Upvalues {
+				for _, uv := range art.Funcs[ins.fn].Upvalues {
 					if uv.FromParentLocal && (ins.op == OpPyMakeFunc || !uv.ByValue) {
 						addUse(i, b, int(uv.Index), kindBox, gen, kl)
 					}

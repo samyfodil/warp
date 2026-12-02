@@ -99,9 +99,9 @@ func (vm *VM) baselineOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value
 		v, err = vm.dispatchLoweredContinuation(frame, uint32(hFunc), npc)
 		return stepReturned, v, err
 	case bytecode.OpMakeFunc:
-		v, err = vm.newFunction(value.FuncKindJS, vm.fnRef(vm.curMid, uint32(b)))
+		v, err = vm.newFunction(value.FuncKindJS, vm.fnRef(vm.curMid, uint32(bytecode.FuncAt(vm.art.Code, int(fn.Entry)+int(ip)*bytecode.InstrSize))))
 	case bytecode.OpMakeClosure:
-		v, err = vm.makeClosure(vm.fnRef(vm.curMid, uint32(b)), frame, fn, c)
+		v, err = vm.makeClosure(vm.fnRef(vm.curMid, uint32(bytecode.FuncAt(vm.art.Code, int(fn.Entry)+int(ip)*bytecode.InstrSize))), frame, fn, c)
 	case bytecode.OpConcatTemplate:
 		v, err = vm.concatTemplate(frame, b, c)
 	case bytecode.OpGetGlobal, bytecode.OpGetGlobalLex:

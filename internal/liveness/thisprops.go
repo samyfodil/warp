@@ -46,7 +46,7 @@ func ThisProps(art *bytecode.Artifact, fi int) int {
 			write(a)
 		case op == bytecode.OpReturn:
 		default:
-			if !fnInstrEffects(art, fn, op, a, b, c, read, write) {
+			if !fnInstrEffects(art, fn, pc/bytecode.InstrSize, op, a, b, c, read, write) {
 				return 0
 			}
 		}

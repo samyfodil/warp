@@ -34,6 +34,7 @@ func Fingerprint(generation uint64) uint64 {
 	w.str("encoding")
 	w.c("InstrSize", InstrSize)
 	w.c("MaxTarget", MaxTarget)
+	w.c("MaxFunc", MaxFunc)
 	w.c("MaxArrayReserve", MaxArrayReserve)
 	w.c("UnassignedOp", uint64(UnassignedOp))
 	w.c("ArgUnmapped", uint64(ArgUnmapped))

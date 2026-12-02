@@ -46,7 +46,7 @@ func TestLivenessReadsCoverOperandTable(t *testing.T) {
 								ok = false
 							}
 						}()
-						return liveness.Effects(art, &art.Funcs[0], op, uint16(a), uint16(b), uint16(c), func(r uint16) { got[r] = true }, func(uint16) {})
+						return liveness.Effects(art, &art.Funcs[0], 0, op, uint16(a), uint16(b), uint16(c), func(r uint16) { got[r] = true }, func(uint16) {})
 					}()
 					if !modeled {
 						continue

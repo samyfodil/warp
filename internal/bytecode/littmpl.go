@@ -103,17 +103,17 @@ func litImageLen(k, cap int) int {
 // litRangeOp admits an instruction into a template range: an op whose register operands are fully
 // known here and none of which is the literal's register r, or a method's [[HomeObject]] store into
 // r. Anything else ends the range: the list is a whitelist, so an op it does not know can only make
-// a range shorter (nothing in the range may observe r).
-func litRangeOp(art *Artifact, op Op, a, b, c, r uint16) bool {
+// a range shorter (nothing in the range may observe r). fn is the function an OpMakeClosure names.
+func litRangeOp(art *Artifact, op Op, a, b, c, r uint16, fn int) bool {
 	switch op {
 	case OpLoadConst, OpLoadUndef, OpLoadSmallInt, OpLoadHole, OpMakeFunc, OpNewObject, OpLoadThis,
 		OpGetGlobal, OpGetUpval, OpNewArrayRes:
 		return a != r // writes A; B/C are constants, indices or counts
 	case OpMakeClosure:
-		if a == r || int(b) >= len(art.Funcs) {
+		if a == r || fn >= len(art.Funcs) {
 			return false
 		}
-		for _, u := range art.Funcs[b].Upvalues {
+		for _, u := range art.Funcs[fn].Upvalues {
 			if u.FromParentLocal && u.Index == r {
 				return false // it reads the parent's R[Index]
 			}
@@ -185,7 +185,7 @@ func LitTemplatePlans(art *Artifact, fi int) []LitPlan {
 		for ; q < len(body) && len(p.Keys) < LitTemplateMaxKeys && !targets[q]; q += InstrSize {
 			qop, qa, qb, qc := DecodeAt(body, q)
 			if qop != OpDefineProp || qa != r {
-				if !litRangeOp(art, qop, qa, qb, qc, r) {
+				if !litRangeOp(art, qop, qa, qb, qc, r, FuncAt(body, q)) {
 					break
 				}
 				continue

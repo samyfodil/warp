@@ -99,7 +99,7 @@ type inlineSource struct {
 }
 
 // recordInlineSource is called at the end of compileFunc for FuncProto idx.
-func (c *compiler) recordInlineSource(idx uint16, fc *funcCompiler, params []ast.Param, rest string, body []ast.Stmt, selfName string) {
+func (c *compiler) recordInlineSource(idx int, fc *funcCompiler, params []ast.Param, rest string, body []ast.Stmt, selfName string) {
 	src := &inlineSource{fn: &ast.FuncLit{Params: params, Rest: rest, Body: body, Name: selfName, IsArrow: fc.isArrow}}
 	if p := fc.parent; p != nil {
 		for _, u := range fc.upvals {
@@ -114,14 +114,14 @@ func (c *compiler) recordInlineSource(idx uint16, fc *funcCompiler, params []ast
 		}
 	}
 	if c.inlineSrcs == nil {
-		c.inlineSrcs = map[uint16]*inlineSource{}
+		c.inlineSrcs = map[int]*inlineSource{}
 	}
 	c.inlineSrcs[idx] = src
 }
 
 // noteGlobalFunc records a script-level function declaration (a global binding); a second one of the
 // same name leaves no bet.
-func (c *compiler) noteGlobalFunc(name string, idx uint16) {
+func (c *compiler) noteGlobalFunc(name string, idx int) {
 	if c.globalFuncs == nil {
 		c.globalFuncs = map[string]int32{}
 	}
@@ -150,9 +150,9 @@ func (fc *funcCompiler) notePropFunc(key string, v ast.Expr) {
 }
 
 // notePropProto records FuncProto idx as a bet for method calls named key.
-func (c *compiler) notePropProto(key string, idx uint16) {
+func (c *compiler) notePropProto(key string, idx int) {
 	if c.propFuncs == nil {
-		c.propFuncs = map[string][]uint16{}
+		c.propFuncs = map[string][]int{}
 	}
 	l := c.propFuncs[key]
 	for _, x := range l {
@@ -199,7 +199,7 @@ func (fc *funcCompiler) inlinePlanFor(n *ast.CallExpr) *inlinePlan {
 		fc.inlinedInstrs >= inlineMaxFuncInstrs || !fc.inLoop() {
 		return nil
 	}
-	var bets []uint16
+	var bets []int
 	var member *ast.MemberExpr
 	switch cal := n.Callee.(type) {
 	case *ast.Ident:
@@ -238,12 +238,12 @@ func (fc *funcCompiler) inlinePlanFor(n *ast.CallExpr) *inlinePlan {
 // identBets names the FuncProto a call of the identifier name is expected to reach: through the
 // binding's own function (closureBet, or what an inlined body's binding was bound with), or a
 // script-level function declaration for a global.
-func (fc *funcCompiler) identBets(name string) []uint16 {
-	one := func(b int32) []uint16 {
+func (fc *funcCompiler) identBets(name string) []int {
+	one := func(b int32) []int {
 		if b < 0 {
 			return nil
 		}
-		return []uint16{uint16(b)}
+		return []int{int(b)}
 	}
 	for f := fc; f != nil; f = f.parent {
 		if len(f.withScopes) > 0 || f.envRole != bytecode.EnvNone {
@@ -254,7 +254,7 @@ func (fc *funcCompiler) identBets(name string) []uint16 {
 				return one(b)
 			}
 			if _, idx, ok := f.closureBet(name); ok {
-				return []uint16{idx}
+				return []int{idx}
 			}
 			return nil
 		}
@@ -266,10 +266,10 @@ func (fc *funcCompiler) identBets(name string) []uint16 {
 }
 
 // inlineCandidate decides whether FuncProto idx can be inlined here, and how.
-func (fc *funcCompiler) inlineCandidate(idx uint16, isMember bool) (inlineCand, bool) {
+func (fc *funcCompiler) inlineCandidate(idx int, isMember bool) (inlineCand, bool) {
 	c := fc.c
 	src, info := c.inlineSrcs[idx], c.closureInfos[idx]
-	if src == nil || info == nil || !info.plain || info.badUp || int(idx) >= len(c.funcs) {
+	if src == nil || info == nil || !info.plain || info.badUp || idx >= len(c.funcs) || idx > maxOperand { // OpFuncIs names it by an operand
 		return inlineCand{}, false
 	}
 	fe := &c.funcs[idx]
@@ -365,7 +365,7 @@ func (fc *funcCompiler) inlineCandidate(idx uint16, isMember bool) (inlineCand, 
 			return inlineCand{}, false
 		}
 	}
-	return inlineCand{si: &spliceInfo{fn: fl, params: params}, idx: idx, ups: ups, bets: bets, objThis: objThis, instrs: instrs, lex: lex}, true
+	return inlineCand{si: &spliceInfo{fn: fl, params: params}, idx: uint16(idx), ups: ups, bets: bets, objThis: objThis, instrs: instrs, lex: lex}, true
 }
 
 // inlineVarDeclOK admits a declaration in an inlined body: a `var` as the splices take it, or a
@@ -672,7 +672,7 @@ func (fc *funcCompiler) compileInlinedCall(n *ast.CallExpr, p *inlinePlan) uint1
 		res := fc.pushTemp()
 		fc.e.Emit(bytecode.OpLoadUndef, res, 0, 0)
 		thisReg := base
-		fc.inlineStack = append(fc.inlineStack, cd.idx)
+		fc.inlineStack = append(fc.inlineStack, int(cd.idx))
 		fc.inlinedInstrs += cd.instrs
 		fc.closureSpliceDepth++ // the closure splice's bets scan THIS function's body, not the callee's
 		fc.spliceBodyOpts(cd.si, res, base+2, bound, extras, &spliceOpts{thisReg: &thisReg, bets: cd.bets, lex: cd.lex})

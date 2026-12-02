@@ -455,11 +455,10 @@ func (v *verifier) operand(k Operand, x int, s *opSpec) error {
 // instr checks one instruction. Its common case is the table's: each operand below its kind's
 // bound and each register span one register in the frame; anything else, and any failure, is
 // instrFull's, which says what is wrong.
-func (v *verifier) instr(s *opSpec, op Op, pc int, a16, b16, c16 uint16) error {
-	f := [3]int{int(a16), int(b16), int(c16)}
+func (v *verifier) instr(s *opSpec, op Op, pc int, f [3]int) error {
 	if !s.single || v.fixed >= 0 || f[0] >= v.lim[s.kinds[0]] || f[1] >= v.lim[s.kinds[1]] || f[2] >= v.lim[s.kinds[2]] ||
 		s.target && TargetAt(v.art.Code, pc) >= int(v.fn.Length) || s.row >= 0 && f[s.row] >= s.rows {
-		return v.instrFull(s, op, pc, a16, b16, c16)
+		return v.instrFull(s, op, pc, f)
 	}
 	for i := range f {
 		if s.names&(1<<i) == 0 {
@@ -468,25 +467,24 @@ func (v *verifier) instr(s *opSpec, op Op, pc int, a16, b16, c16 uint16) error {
 		k := f[i]
 		if v.art.Lang == LangPy {
 			if k >= len(v.art.Strings) {
-				return v.instrFull(s, op, pc, a16, b16, c16)
+				return v.instrFull(s, op, pc, f)
 			}
 		} else if k >= len(v.art.Constants) || v.art.Constants[k].Kind != value.KindStringConst {
-			return v.instrFull(s, op, pc, a16, b16, c16)
+			return v.instrFull(s, op, pc, f)
 		}
 	}
 	n := int(v.fn.NumRegs)
 	for _, sp := range s.regs {
 		if f[sp.field]+sp.off >= n {
-			return v.instrFull(s, op, pc, a16, b16, c16)
+			return v.instrFull(s, op, pc, f)
 		}
 	}
 	return v.special(op, f[0], f[1], f[2])
 }
 
 // instrFull is instr's check of every operand, which names the first that fails.
-func (v *verifier) instrFull(s *opSpec, op Op, pc int, a16, b16, c16 uint16) error {
+func (v *verifier) instrFull(s *opSpec, op Op, pc int, f [3]int) error {
 	code := v.art.Code
-	f := [3]int{int(a16), int(b16), int(c16)}
 	for i, k := range s.kinds {
 		if k == OperandTarget {
 			t := TargetAt(code, pc)
@@ -724,7 +722,11 @@ func (v *verifier) verifyFunc() error {
 		if unemitted[op] {
 			return fmt.Errorf("%v at %d: no compiler emits it", op, (pc-int(fn.Entry))/InstrSize)
 		}
-		if err := v.instr(s, op, pc, a, b, c); err != nil {
+		f := [3]int{int(a), int(b), int(c)}
+		if op.WideFunc() {
+			f[fieldB] = FuncAt(art.Code, pc)
+		}
+		if err := v.instr(s, op, pc, f); err != nil {
 			return fmt.Errorf("%v at %d: %w", op, (pc-int(fn.Entry))/InstrSize, err)
 		}
 		if kindNote[art.Lang][op] {
@@ -732,7 +734,7 @@ func (v *verifier) verifyFunc() error {
 			if s.kinds[fieldA] == OperandTarget {
 				target = TargetAt(art.Code, pc)
 			}
-			v.kinds.note(art, s, (pc-int(fn.Entry))/InstrSize, op, a, b, c, target)
+			v.kinds.note(art, s, (pc-int(fn.Entry))/InstrSize, op, f, target)
 		}
 		last = op
 	}

@@ -1865,6 +1865,33 @@ func encodeTarget(w []byte, target int) {
 	w[2], w[3] = byte(target), byte(target>>8)
 }
 
+// MaxFunc is the largest function index an instruction can name. A function index is the other
+// operand that outgrew its 16-bit slot: operand B holds its low 16 bits and, as a branch target's
+// do, its high 6 bits sit above the opcode, which no op that names a function has a target for.
+const MaxFunc = 1<<22 - 1
+
+// WideFunc reports whether op names a function by a wide index (FuncAt): OpMakeFunc and
+// OpMakeClosure. Python's OpPyMakeFunc names it by operand B alone.
+func (op Op) WideFunc() bool { return op == OpMakeFunc || op == OpMakeClosure }
+
+// FuncAt reassembles the function index the instruction at byte offset pc names. Call it only on an
+// op that WideFunc reports.
+func FuncAt(code []byte, pc int) int {
+	w := code[pc : pc+InstrSize]
+	return int(w[4]) | int(w[5])<<8 | int(w[1]>>2)<<16
+}
+
+// EmitFunc appends an op that WideFunc reports, naming function fn, and returns its index, like Emit.
+func (e *Emitter) EmitFunc(op Op, a uint16, fn int, c uint16) int {
+	if fn < 0 || fn > MaxFunc {
+		panic(fmt.Sprintf("bytecode: function index %d out of range", fn))
+	}
+	idx := e.Emit(op, a, uint16(fn), c)
+	w := e.code[idx*InstrSize:]
+	w[1] = w[1]&(OpMask>>8) | byte(fn>>16)<<2
+	return idx
+}
+
 // FusedRelOp maps a fused compare-and-branch opcode to the plain relational op whose comparison it
 // performs (OpJumpIfNotLt -> OpLt, ...) — the VM's slow path and the lowerer's visa mapping key on
 // the plain op.
@@ -2717,7 +2744,11 @@ func Disassemble(a *Artifact) string {
 		for pc := 0; pc < len(body); pc += InstrSize {
 			op, opa, opb, opc := DecodeAt(body, pc)
 			tgt := TargetAt(body, pc) / InstrSize // an instruction index, so a target reads as a line number
-			fmt.Fprintf(&b, "  %04d  %-11s %s%s\n", pc/InstrSize, op, operands(op, opa, opb, opc, tgt), a.nameComment(op, opa, opb, opc))
+			ob := int(opb)
+			if op.WideFunc() {
+				ob = FuncAt(body, pc)
+			}
+			fmt.Fprintf(&b, "  %04d  %-11s %s%s\n", pc/InstrSize, op, operands(op, opa, ob, opc, tgt), a.nameComment(op, opa, opb, opc))
 		}
 	}
 	return b.String()
@@ -2770,8 +2801,9 @@ func (a *Artifact) constStringComment(idx uint16) string {
 
 // operands formats an instruction's operands per its opcode form. tgt is the reassembled branch
 // target as an instruction index, a separate parameter because a target no longer fits operand A;
-// it is meaningful only for the jump/handler forms.
-func operands(op Op, a, b, c uint16, tgt int) string {
+// it is meaningful only for the jump/handler forms. b is the function index (FuncAt) for an op that
+// WideFunc reports.
+func operands(op Op, a uint16, b int, c uint16, tgt int) string {
 	form := formNone
 	if info, ok := ops[op]; ok {
 		form = info.form

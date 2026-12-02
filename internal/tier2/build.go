@@ -656,12 +656,12 @@ func (fr *frame) generic(ip int, op bytecode.Op, a, b, c uint16) {
 	g := fr.val(OpGeneric, RepNone, ip)
 	g.Aux = int64(ip)
 	g.State = fr.state(ip)
-	fr.afterSafePoint(op, a, b, c)
+	fr.afterSafePoint(ip, op, a, b, c)
 }
 
 // afterSafePoint updates the defs of the registers instruction (op, a, b, c) wrote: read back from
 // their slots, all of them for an op whose writes the effects model does not list exactly.
-func (fr *frame) afterSafePoint(op bytecode.Op, a, b, c uint16) {
+func (fr *frame) afterSafePoint(ip int, op bytecode.Op, a, b, c uint16) {
 	fr.stIP = -1
 	if !exactWrites(op) {
 		d := fr.cur.bst().defs
@@ -670,7 +670,7 @@ func (fr *frame) afterSafePoint(op bytecode.Op, a, b, c uint16) {
 		}
 		return
 	}
-	liveness.Effects(fr.fn.Art, fr.fn.Proto, op, a, b, c, func(uint16) {}, func(r uint16) {
+	liveness.Effects(fr.fn.Art, fr.fn.Proto, ip, op, a, b, c, func(uint16) {}, func(r uint16) {
 		if int(r) < fr.nregs {
 			fr.write(r, frameRes)
 		}
@@ -936,7 +936,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		if op.HasTarget() {
 			return true, "a branch the builder does not model"
 		}
-		if !liveness.Effects(fr.fn.Art, fr.fn.Proto, op, a, b, c, func(uint16) {}, func(uint16) {}) {
+		if !liveness.Effects(fr.fn.Art, fr.fn.Proto, ip, op, a, b, c, func(uint16) {}, func(uint16) {}) {
 			return true, fmt.Sprintf("%s has no register model", op)
 		}
 		fr.generic(ip, op, a, b, c)

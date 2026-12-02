@@ -60,7 +60,7 @@ type closureInfo struct {
 }
 
 // recordClosureInfo is called at the end of compileFunc for FuncProto idx.
-func (c *compiler) recordClosureInfo(idx uint16, fc *funcCompiler) {
+func (c *compiler) recordClosureInfo(idx int, fc *funcCompiler) {
 	info := &closureInfo{upIndex: make(map[string]uint16, len(fc.upvals)), plain: true, strict: fc.strict}
 	for i, u := range fc.upvals {
 		info.upIndex[u.name] = uint16(i)
@@ -78,7 +78,7 @@ func (c *compiler) recordClosureInfo(idx uint16, fc *funcCompiler) {
 		}
 	}
 	if c.closureInfos == nil {
-		c.closureInfos = map[uint16]*closureInfo{}
+		c.closureInfos = map[int]*closureInfo{}
 	}
 	c.closureInfos[idx] = info
 }
@@ -117,7 +117,7 @@ func (fc *funcCompiler) closureSpliceable(name string) *closurePlan {
 		return nil
 	}
 	fl, idx, ok := fc.closureBet(name)
-	if !ok {
+	if !ok || idx > maxOperand { // OpFuncIs names the FuncProto by an operand
 		return nil
 	}
 	info := fc.c.closureInfos[idx]
@@ -185,13 +185,13 @@ func (fc *funcCompiler) closureSpliceable(name string) *closurePlan {
 			return nil // L resolved it as a global; here it would hit a local
 		}
 	}
-	return &closurePlan{si: &spliceInfo{fn: fl, params: params}, idx: idx, ups: ups}
+	return &closurePlan{si: &spliceInfo{fn: fl, params: params}, idx: uint16(idx), ups: ups}
 }
 
 // closureBet guesses the function the local `name` holds at a call: a function declared at this
 // function's top level under that name, else the first `name = <e>` / `var name = <e>` in this
 // function's own code whose e is a function literal or a call of a declared function that returns one.
-func (fc *funcCompiler) closureBet(name string) (*ast.FuncLit, uint16, bool) {
+func (fc *funcCompiler) closureBet(name string) (*ast.FuncLit, int, bool) {
 	if d := fc.declFuncs[name]; d != nil {
 		if slot, ok := fc.locals[name]; ok && slot == d.slot {
 			// IsGenerator / IsAsync carried so spliceableFuncLit refuses them: a yield-less generator's
