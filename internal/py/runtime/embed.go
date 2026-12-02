@@ -4,7 +4,6 @@ import (
 	"math"
 	"math/big"
 	"slices"
-	"strings"
 	"unsafe"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -350,13 +349,7 @@ func (r *Runtime) CallDeclined(callee Value, n int) (Value, error) {
 func (r *Runtime) DropStage(n int) { r.cur.args = r.cur.args[:len(r.cur.args)-n] }
 
 // Repr is repr(v).
-func (r *Runtime) Repr(v Value) (string, error) {
-	var sb strings.Builder
-	if err := r.writeRepr(&sb, v, nil); err != nil {
-		return "", err
-	}
-	return sb.String(), nil
-}
+func (r *Runtime) Repr(v Value) (string, error) { return r.toRepr(v) }
 
 // Constructors.
 
