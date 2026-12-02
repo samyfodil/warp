@@ -67,7 +67,7 @@ func (r *Runtime) frozenCode(f frozenMod) (int, error) {
 	if !f.pkg {
 		pkg, _, _ = cutLast(f.file)
 	}
-	u, err := r.compileModule(f.src, "<frozen "+f.file+">", pkg)
+	u, err := r.compileModule(f.src, f.src, "<frozen "+f.file+">", pkg)
 	if err != nil {
 		return 0, err
 	}
@@ -103,19 +103,19 @@ func (r *Runtime) importSource(name string) (Value, bool, error) {
 			base = last
 		}
 		if st, err := r.hostOS().FS.Stat(r.resolve(base)); err == nil && st.IsDir() {
-			if src, ok, err := r.readSource(filepath.Join(base, "__init__.py")); err != nil {
+			if src, raw, ok, err := r.readSource(filepath.Join(base, "__init__.py")); err != nil {
 				return Value{}, true, err
 			} else if ok {
-				m, err := r.runSourceModule(name, src, filepath.Join(base, "__init__.py"), true, []string{base})
+				m, err := r.runSourceModule(name, src, raw, filepath.Join(base, "__init__.py"), true, []string{base})
 				return m, true, err
 			}
 			namespace = append(namespace, base)
 			continue
 		}
-		if src, ok, err := r.readSource(base + ".py"); err != nil {
+		if src, raw, ok, err := r.readSource(base + ".py"); err != nil {
 			return Value{}, true, err
 		} else if ok {
-			m, err := r.runSourceModule(name, src, base+".py", false, nil)
+			m, err := r.runSourceModule(name, src, raw, base+".py", false, nil)
 			return m, true, err
 		}
 	}
@@ -220,7 +220,7 @@ func (r *Runtime) loadSourceSpec(name string, spec Value) (Value, bool, error) {
 			}
 		}
 	}
-	src, ok, err := r.readSource(file)
+	src, raw, ok, err := r.readSource(file)
 	if err != nil || !ok {
 		return Value{}, ok, err
 	}
@@ -229,7 +229,7 @@ func (r *Runtime) loadSourceSpec(name string, spec Value) (Value, bool, error) {
 	}
 	r.recount(r.foundSpecs[name], spec)
 	r.foundSpecs[name] = spec
-	m, err := r.runSourceModule(name, src, file, pkg, path)
+	m, err := r.runSourceModule(name, src, raw, file, pkg, path)
 	r.disown(r.foundSpecs[name])
 	delete(r.foundSpecs, name)
 	return m, true, err
@@ -272,26 +272,27 @@ func (r *Runtime) searchPath(name string) ([]string, error) {
 	return dirs, nil
 }
 
-// readSource reads a source file, decoded as compile() decodes bytes; ok is false when there is none.
-func (r *Runtime) readSource(path string) (string, bool, error) {
+// readSource reads a source file: its text, decoded as compile() decodes bytes, and its bytes; ok is
+// false when there is none.
+func (r *Runtime) readSource(path string) (text, raw string, ok bool, err error) {
 	f, err := r.hostOS().FS.Open(r.resolve(path))
 	if err != nil {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err != nil || st.Mode()&fs.ModeType != 0 {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	b, err := io.ReadAll(f)
 	if err != nil {
-		return "", false, r.osErr(err)
+		return "", "", false, r.osErr(err)
 	}
 	v, err := r.newBytes(string(b))
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	s, err := r.sourceText(v, "compile", path)
-	return s, true, err
+	return s, string(b), true, err
 }
 
 // runFrozenSource imports a frozen module from embedded stdlib source.
@@ -304,12 +305,12 @@ func (r *Runtime) runFrozenSource(name string, f frozenMod) (Value, error) {
 }
 
 // runSourceModule compiles a module's source file and runs it as module name.
-func (r *Runtime) runSourceModule(name, src, file string, pkg bool, path []string) (Value, error) {
+func (r *Runtime) runSourceModule(name, src, raw, file string, pkg bool, path []string) (Value, error) {
 	pkgName := name
 	if !pkg {
 		pkgName, _, _ = cutLast(name)
 	}
-	u, err := r.compileModule(src, file, pkgName)
+	u, err := r.compileModule(src, raw, file, pkgName)
 	if err != nil {
 		return Value{}, err
 	}

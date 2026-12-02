@@ -419,8 +419,9 @@ func (r *Runtime) unraisableArgs(obj Value, err error, msg string) (Value, error
 		return Value{}, cerr
 	}
 	excType, excValue, tb := None, None, None
-	if pe, ok := err.(*PyError); ok && len(pe.TB) == 0 && pe.Exc[0] == 0 && len(r.frames) > 0 {
-		// _PyErr_WriteUnraisableMsg: an exception raised with no frame takes the running one's.
+	if pe, ok := err.(*PyError); ok && len(pe.TB) == 0 && len(r.frames) > 0 &&
+		(pe.Exc[0] == 0 || pe.Exc[0] == model.KExc && r.excField(mem.Ref(pe.Exc[1]), excTracebackF)[0] == model.KNone) {
+		// _PyErr_WriteUnraisableMsg: an exception without a traceback takes the running frame's.
 		f := r.frames[len(r.frames)-1]
 		r.traceHere(err, f.fi, f.pc)
 	}
@@ -454,6 +455,8 @@ func (r *Runtime) defaultUnraisable(arg Value) error {
 		sb.WriteString(r.m.ReadString(mem.Ref(msg[1])))
 		if obj[0] != model.KNone {
 			sb.WriteString(": ")
+		} else {
+			sb.WriteString(":")
 		}
 	case obj[0] != model.KNone:
 		sb.WriteString("Exception ignored in: ")

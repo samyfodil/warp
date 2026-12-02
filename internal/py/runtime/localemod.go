@@ -381,11 +381,7 @@ func init() {
 			return Value{}, raise("TypeError", "_locale._getdefaultlocale() takes no arguments (%d given)", len(args))
 		}
 		const isoLanguage, isoCountry, defaultLanguage = 0x59, 0x5a, 0x9
-		cps, err := winCap[hostos.CodePages](r)
-		if err != nil {
-			return Value{}, err
-		}
-		enc, err := r.newStr("cp" + strconv.FormatUint(uint64(cps.ACP()), 10))
+		enc, err := r.newStr("cp" + strconv.FormatUint(uint64(r.codePages().ACP()), 10))
 		if err != nil {
 			return Value{}, err
 		}

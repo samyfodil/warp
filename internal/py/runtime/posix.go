@@ -323,6 +323,7 @@ func (r *Runtime) newFD(d *pyFD) int {
 	}
 	t[n] = d
 	r.fdLow = n + 1
+	r.sigWakeFollow(n)
 	return n
 }
 
@@ -333,6 +334,7 @@ func (r *Runtime) closeFD(n int) error {
 	}
 	delete(r.fds, n)
 	r.fdLow = min(r.fdLow, n)
+	r.sigWakeFollow(n)
 	*d.refs--
 	if *d.refs > 0 || d.f == nil {
 		return nil
@@ -863,16 +865,12 @@ func posixModule() {
 		if r.platform() != "windows" {
 			return r.newStr("utf-8")
 		}
-		cps, ok := hostCap[hostos.CodePages](r)
-		if !ok {
-			return None, nil
-		}
 		var cp uint32
 		switch fd {
 		case 0:
-			cp = cps.ConsoleCP()
+			cp = r.codePages().ConsoleCP()
 		case 1, 2:
-			cp = cps.ConsoleOutputCP()
+			cp = r.codePages().ConsoleOutputCP()
 		}
 		if cp == 0 {
 			return None, nil
@@ -941,6 +939,7 @@ func posixModule() {
 		c := *d
 		c.inheritable, c.crtLook = inh, 0
 		r.fdTable()[n2] = &c
+		r.sigWakeFollow(int(n2))
 		return Int(int64(n2)), nil
 	})
 	for _, name := range []string{"get_inheritable", "get_blocking"} {

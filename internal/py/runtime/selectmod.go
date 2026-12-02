@@ -1,20 +1,21 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package runtime
 
 import (
 	"math"
+	"syscall"
 	"time"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
-	"golang.org/x/sys/unix"
 )
 
 // select is Modules/selectmodule.c at v3.12.3 (docs/56 §7.84): select() and poll objects over poll(2)
-// on the host descriptors behind the program's. The host call runs with the GIL released, in slices
-// short enough that the program's signal handlers and an interrupt are seen between them (PEP 475).
+// on the host descriptors behind the program's; on Windows select() alone, of sockets (the host's
+// handles), over Winsock's select. The host call runs with the GIL released, in slices short enough
+// that the program's signal handlers and an interrupt are seen between them (PEP 475).
 
 // The fields of a poll object's record.
 const (
@@ -33,6 +34,7 @@ func init() {
 		}
 		return r.selectSelect(args[0], args[1], args[2], timeout)
 	})
+	notOn("select", "poll", "windows")
 	modFn("select", "poll", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) != 0 {
 			return Value{}, raise("TypeError", "select.poll() takes no arguments (%d given)", len(args))
@@ -70,7 +72,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		mask := unix.POLLIN | unix.POLLPRI | unix.POLLOUT
+		mask := hostos.PollIn | hostos.PollPri | hostos.PollOut
 		if len(args) == 3 {
 			if mask, err = r.unsignedShort(args[2]); err != nil {
 				return Value{}, err
@@ -97,7 +99,7 @@ func init() {
 		d := mem.Ref(r.ioField(st, plDict)[1])
 		if _, ok, err := r.dictGet(d, Int(int64(fd))); err != nil || !ok {
 			if err == nil {
-				err = r.osErr(unix.ENOENT)
+				err = r.osErr(syscall.ENOENT)
 			}
 			return Value{}, err
 		}
@@ -328,7 +330,8 @@ func (r *Runtime) hostFdOf(fd int) (int, bool) {
 }
 
 // hostPoll is poll(2) of program descriptors: a descriptor with no host file comes back POLLNVAL,
-// as a closed one does. ms < 0 waits without end; deadline bounds the retries.
+// as a closed one does. On Windows the descriptors are the host's sockets. ms < 0 waits without end;
+// deadline bounds the retries.
 func (r *Runtime) hostPoll(fds []int, events []int16, ms int, deadline time.Time) ([]int16, error) {
 	poller, err := r.poller()
 	if err != nil {
@@ -338,9 +341,12 @@ func (r *Runtime) hostPoll(fds []int, events []int16, ms int, deadline time.Time
 	pfds := make([]hostos.PollFd, 0, len(fds))
 	idx := make([]int, 0, len(fds))
 	for i, fd := range fds {
-		h, ok := r.hostFdOf(fd)
+		h, ok := fd, true
+		if !r.handleSockets() {
+			h, ok = r.hostFdOf(fd)
+		}
 		if !ok {
-			revents[i] = unix.POLLNVAL
+			revents[i] = hostos.PollNval
 			continue
 		}
 		pfds = append(pfds, hostos.PollFd{Fd: h, Events: events[i]})
@@ -374,7 +380,7 @@ func (r *Runtime) hostWaitSliced(ms int, deadline time.Time, wait func(ms int) (
 		if terr := r.takeGIL(t); terr != nil {
 			return 0, terr
 		}
-		if err != nil && err != unix.EINTR {
+		if err != nil && err != syscall.EINTR {
 			return 0, r.osErr(err)
 		}
 		if n > 0 || err == nil && w == ms {
@@ -398,7 +404,7 @@ func (r *Runtime) hostWaitSliced(ms int, deadline time.Time, wait func(ms int) (
 
 // selectSelect is select_select_impl, over hostPoll: readable is POLLIN, POLLHUP or POLLERR,
 // writable POLLOUT, POLLERR or the system's selectWritableHup, exceptional POLLPRI, as the kernel
-// maps select onto poll.
+// maps select onto poll. Windows' select takes up to FD_SETSIZE (512) sockets a set, of any number.
 func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 	ms := -1
 	var deadline time.Time
@@ -438,7 +444,11 @@ func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 			if err != nil {
 				return Value{}, err
 			}
-			if fd >= 1024 {
+			if r.handleSockets() {
+				if len(fds[k]) >= 512 {
+					return Value{}, raise("ValueError", "too many file descriptors in select()")
+				}
+			} else if fd >= 1024 {
 				return Value{}, raise("ValueError", "filedescriptor out of range in select()")
 			}
 			objs[k] = append(objs[k], o)
@@ -448,7 +458,7 @@ func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 	}
 	masks := map[int]int16{}
 	var order []int
-	for k, mask := range [3]int16{unix.POLLIN, unix.POLLOUT, unix.POLLPRI} {
+	for k, mask := range [3]int16{hostos.PollIn, hostos.PollOut, hostos.PollPri} {
 		for _, fd := range fds[k] {
 			if _, ok := masks[fd]; !ok {
 				order = append(order, fd)
@@ -466,13 +476,13 @@ func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 	}
 	got := map[int]int16{}
 	for i, fd := range order {
-		if revents[i]&unix.POLLNVAL != 0 {
-			return Value{}, r.osErr(unix.EBADF)
+		if revents[i]&hostos.PollNval != 0 {
+			return Value{}, r.osErr(syscall.EBADF)
 		}
 		got[fd] = revents[i]
 	}
 	var res [3]Value
-	for k, want := range [3]int16{unix.POLLIN | unix.POLLHUP | unix.POLLERR, unix.POLLOUT | unix.POLLERR | selectWritableHup, unix.POLLPRI} {
+	for k, want := range [3]int16{hostos.PollIn | hostos.PollHup | hostos.PollErr, hostos.PollOut | hostos.PollErr | selectWritableHup, hostos.PollPri} {
 		var ready []Value
 		for i, fd := range fds[k] {
 			if got[fd]&want != 0 {

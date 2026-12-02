@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package runtime
 
@@ -13,7 +13,6 @@ import (
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
-	"golang.org/x/sys/unix"
 )
 
 // _socket's module functions, exceptions and constants (socketmodule.c).
@@ -46,7 +45,7 @@ func (r *Runtime) newSocketObject(fd, family, typ, proto int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	s, err := r.ioNew(cls, ioSocket, rawInt(int64(fd)), rawInt(int64(family)), rawInt(int64(typ&^(sockNonblock|sockCloexec))),
+	s, err := r.ioNew(cls, ioSocket, rawInt(int64(fd)), rawInt(int64(family)), rawInt(int64(typ&^r.sockTypeFlags())),
 		rawInt(int64(proto)), rawInt(-1))
 	if err != nil {
 		return Value{}, err
@@ -56,14 +55,19 @@ func (r *Runtime) newSocketObject(fd, family, typ, proto int) (Value, error) {
 	return s, r.initSockTimeout(st, typ)
 }
 
-// herror raises socket.herror for an h_errno.
+// herror raises socket.herror for an h_errno: hstrerror's text, and socketmodule.c's own where the
+// system has none (Windows, whose h_errno is WSAGetLastError's code).
 func (r *Runtime) herror(code int) error {
 	cls, err := r.socketClass("herror")
 	if err != nil {
 		return err
 	}
-	msg, err := r.newStr(map[int]string{1: "Unknown host", 2: "Host name lookup failure", 3: "Unknown server error",
-		4: "No address associated with name"}[code])
+	text := "host not found"
+	if r.platform() != "windows" {
+		text = map[int]string{1: "Unknown host", 2: "Host name lookup failure", 3: "Unknown server error",
+			4: "No address associated with name"}[code]
+	}
+	msg, err := r.newStr(text)
 	if err != nil {
 		return err
 	}
@@ -76,13 +80,22 @@ func (r *Runtime) herror(code int) error {
 }
 
 // gethostCommon is gethost_common: (name, aliases, addresses).
-func (r *Runtime) gethostCommon(name string, addrs []hostos.Sockaddr) (Value, error) {
+func (r *Runtime) gethostCommon(name string, aliasNames []string, addrs []hostos.Sockaddr) (Value, error) {
 	n, err := r.newStr(name)
 	if err != nil {
 		return Value{}, err
 	}
 	r.hold(n)
-	aliases, err := r.newList(nil)
+	var avals []Value
+	for _, a := range aliasNames {
+		s, err := r.newStr(a)
+		if err != nil {
+			return Value{}, err
+		}
+		r.hold(s)
+		avals = append(avals, s)
+	}
+	aliases, err := r.newList(avals)
 	if err != nil {
 		return Value{}, err
 	}
@@ -111,11 +124,14 @@ func (r *Runtime) gethostCommon(name string, addrs []hostos.Sockaddr) (Value, er
 	return r.newTuple([]Value{n, aliases, l})
 }
 
-// asSocketT is PyLong_AsSocket_t: a descriptor number as a C long.
+// asSocketT is PyLong_AsSocket_t: a descriptor number as a C long, a SOCKET on Windows.
 func (r *Runtime) asSocketT(v Value) (int, error) {
 	n, err := r.clinicLong(v)
 	if err != nil {
 		return 0, err
+	}
+	if r.handleSockets() {
+		return int(n), nil
 	}
 	if n < math.MinInt32 || n > math.MaxInt32 {
 		return -1, nil
@@ -125,6 +141,48 @@ func (r *Runtime) asSocketT(v Value) (int, error) {
 
 // cmsgLimit is SOCKLEN_T_LIMIT.
 const cmsgLimit = math.MaxInt32
+
+// winHostent is gethostbyname_ex's and gethostbyaddr's lookup on Windows, where socketmodule.c makes
+// it with the hostent calls: herror with WSAGetLastError's code when it fails, the entry otherwise,
+// which must be of family af.
+func (r *Runtime) winHostent(af int, lookup func(ws hostos.WinSockets) (hostos.Hostent, error)) (Value, error) {
+	ws, err := r.winSockets()
+	if err != nil {
+		return Value{}, err
+	}
+	t := r.cur
+	r.releaseGIL()
+	he, herr := lookup(ws)
+	if err := r.takeGIL(t); err != nil {
+		return Value{}, err
+	}
+	if herr != nil {
+		code, ok := hostos.WinError(herr)
+		if !ok {
+			return Value{}, r.osErr(herr)
+		}
+		return Value{}, r.herror(int(int32(code)))
+	}
+	if he.Family != af {
+		return Value{}, r.osErr(syscall.EAFNOSUPPORT)
+	}
+	var addrs []hostos.Sockaddr
+	for _, a := range he.Addrs {
+		switch {
+		case af == r.sockConst("AF_INET") && len(a) == 4:
+			s := &hostos.SockaddrInet4{}
+			copy(s.Addr[:], a)
+			addrs = append(addrs, s)
+		case af == r.sockConst("AF_INET6") && len(a) == 16:
+			s := &hostos.SockaddrInet6{}
+			copy(s.Addr[:], a)
+			addrs = append(addrs, s)
+		default:
+			return Value{}, raise("OSError", "unsupported address family")
+		}
+	}
+	return r.gethostCommon(he.Name, he.Aliases, addrs)
+}
 
 func init() {
 	sfn := func(name string, fn func(r *Runtime, args []Value) (Value, error)) { modFn("_socket", name, fn) }
@@ -194,12 +252,15 @@ func init() {
 			if err := r.audit("socket.gethostbyname", []Value{at}); err != nil {
 				return Value{}, err
 			}
-			sa, err := r.setipaddr(name, unix.AF_INET)
+			sa, err := r.setipaddr(name, r.sockConst("AF_INET"))
 			if err != nil {
 				return Value{}, err
 			}
 			if !ex {
 				return r.newStr(inetNtop(sa.(*hostos.SockaddrInet4).Addr[:]))
+			}
+			if r.handleSockets() {
+				return r.winHostent(r.sockConst("AF_INET"), func(ws hostos.WinSockets) (hostos.Hostent, error) { return ws.GetHostByName(name) })
 			}
 			n, err := r.netHost()
 			if err != nil {
@@ -207,7 +268,7 @@ func init() {
 			}
 			t := r.cur
 			r.releaseGIL()
-			res, gerr := n.GetAddrInfo(&name, nil, hostos.AddrInfo{Family: unix.AF_INET, Socktype: unix.SOCK_STREAM, Flags: int(socketConsts["AI_CANONNAME"])})
+			res, gerr := n.GetAddrInfo(&name, nil, hostos.AddrInfo{Family: r.sockConst("AF_INET"), Socktype: r.sockConst("SOCK_STREAM"), Flags: r.sockConst("AI_CANONNAME")})
 			if err := r.takeGIL(t); err != nil {
 				return Value{}, err
 			}
@@ -218,7 +279,7 @@ func init() {
 			for _, ai := range res {
 				addrs = append(addrs, ai.Addr)
 			}
-			return r.gethostCommon(res[0].Canonname, addrs)
+			return r.gethostCommon(res[0].Canonname, nil, addrs)
 		})
 	}
 	hostByName("gethostbyname", false)
@@ -236,9 +297,22 @@ func init() {
 		if err := r.audit("socket.gethostbyaddr", []Value{at}); err != nil {
 			return Value{}, err
 		}
-		sa, err := r.setipaddr(ip, unix.AF_UNSPEC)
+		sa, err := r.setipaddr(ip, r.sockConst("AF_UNSPEC"))
 		if err != nil {
 			return Value{}, err
+		}
+		if r.handleSockets() {
+			var a []byte
+			switch x := sa.(type) {
+			case *hostos.SockaddrInet4:
+				a = x.Addr[:]
+			case *hostos.SockaddrInet6:
+				a = x.Addr[:]
+			default:
+				return Value{}, raise("OSError", "unsupported address family")
+			}
+			af := r.sockaddrFamily(sa)
+			return r.winHostent(af, func(ws hostos.WinSockets) (hostos.Hostent, error) { return ws.GetHostByAddr(a, af) })
 		}
 		n, err := r.netHost()
 		if err != nil {
@@ -246,14 +320,14 @@ func init() {
 		}
 		t := r.cur
 		r.releaseGIL()
-		host, _, gerr := n.GetNameInfo(sa, int(socketConsts["NI_NAMEREQD"]))
+		host, _, gerr := n.GetNameInfo(sa, r.sockConst("NI_NAMEREQD"))
 		if err := r.takeGIL(t); err != nil {
 			return Value{}, err
 		}
 		if gerr != nil {
 			return Value{}, r.herror(1)
 		}
-		return r.gethostCommon(host, []hostos.Sockaddr{sa})
+		return r.gethostCommon(host, nil, []hostos.Sockaddr{sa})
 	})
 	gaiParser := &clinicParser{"getaddrinfo", 0, []string{"host", "port", "family", "type", "proto", "flags"}}
 	gai := func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -261,7 +335,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		vals := [4]int{unix.AF_UNSPEC, 0, 0, 0}
+		vals := [4]int{r.sockConst("AF_UNSPEC"), 0, 0, 0}
 		for i := range vals {
 			if a[2+i][0] != 0 {
 				if err := r.parseTuple(a[2+i:3+i], "i:getaddrinfo", &vals[i]); err != nil {
@@ -304,7 +378,7 @@ func init() {
 		default:
 			return Value{}, raise("OSError", "Int or String expected")
 		}
-		if gaiNumericServZero && vals[3]&int(socketConsts["AI_NUMERICSERV"]) != 0 && (pptr == nil || *pptr == "0") {
+		if gaiNumericServZero && vals[3]&r.sockConst("AI_NUMERICSERV") != 0 && (pptr == nil || *pptr == "0") {
 			zz := "00"
 			pptr = &zz
 		}
@@ -381,7 +455,7 @@ func init() {
 		ps := strconv.Itoa(port)
 		t := r.cur
 		r.releaseGIL()
-		res, gerr := n.GetAddrInfo(&host, &ps, hostos.AddrInfo{Socktype: unix.SOCK_DGRAM, Flags: int(socketConsts["AI_NUMERICHOST"])})
+		res, gerr := n.GetAddrInfo(&host, &ps, hostos.AddrInfo{Socktype: r.sockConst("SOCK_DGRAM"), Flags: r.sockConst("AI_NUMERICHOST")})
 		if err := r.takeGIL(t); err != nil {
 			return Value{}, err
 		}
@@ -488,7 +562,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.closeFD(fd); err != nil && hostos.Errno(err) != syscall.ECONNRESET {
+		if err := r.closeSocket(fd); err != nil && !r.connReset(err) {
 			return Value{}, r.osErr(err)
 		}
 		return None, nil
@@ -498,12 +572,28 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
+		if r.handleSockets() {
+			// WSADuplicateSocketW for this process, and the socket made from what it gives.
+			ws, err := r.winSockets()
+			if err != nil {
+				return Value{}, err
+			}
+			info, err := ws.ShareSocket(fd, uint32(r.hostOS().Proc.Getpid()))
+			if err != nil {
+				return Value{}, r.osErr(err)
+			}
+			nh, err := ws.SocketFromShare(info)
+			if err != nil {
+				return Value{}, r.osErr(err)
+			}
+			return Int(int64(nh)), nil
+		}
 		d, ok := r.fdTable()[fd]
 		h, hok := r.hostFdOf(fd)
 		if !ok || !hok {
 			return Value{}, r.osErr(syscall.EBADF)
 		}
-		nh, err := r.hostFcntl(h, unix.F_DUPFD_CLOEXEC, 0)
+		nh, err := r.hostDupCloexec(h)
 		if err != nil {
 			return Value{}, r.osErr(err)
 		}
@@ -511,7 +601,7 @@ func init() {
 		return Int(int64(r.newFD(&pyFD{f: r.newRawFile(nh), std: -1, refs: &one, nonblock: d.nonblock}))), nil
 	})
 	sfn("socketpair", func(r *Runtime, args []Value) (Value, error) {
-		family, typ, proto := unix.AF_UNIX, unix.SOCK_STREAM, 0
+		family, typ, proto := r.sockConst("AF_UNIX"), r.sockConst("SOCK_STREAM"), 0
 		if err := r.parseTuple(args, "|iii:socketpair", &family, &typ, &proto); err != nil {
 			return Value{}, err
 		}
@@ -519,17 +609,17 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		fds, err := n.Socketpair(family, typ&^(sockNonblock|sockCloexec), proto)
+		fds, err := n.Socketpair(family, typ&^r.sockTypeFlags(), proto)
 		if err != nil {
 			return Value{}, r.osErr(err)
 		}
-		blocking := typ&sockNonblock == 0
-		s0, err := r.newSocketObject(r.newRawFD(fds[0], blocking), family, typ, proto)
+		blocking := typ&r.sockConst("SOCK_NONBLOCK") == 0
+		s0, err := r.newSocketObject(r.adoptSocket(fds[0], blocking), family, typ, proto)
 		if err != nil {
 			return Value{}, err
 		}
 		r.hold(s0)
-		s1, err := r.newSocketObject(r.newRawFD(fds[1], blocking), family, typ, proto)
+		s1, err := r.newSocketObject(r.adoptSocket(fds[1], blocking), family, typ, proto)
 		if err != nil {
 			return Value{}, err
 		}
@@ -600,15 +690,19 @@ func init() {
 			return Value{}, err
 		}
 		switch af {
-		case unix.AF_INET:
+		case r.sockConst("AF_INET"):
 			if a, ok := inetPton4(s); ok {
 				return r.newBytes(string(a[:]))
 			}
-		case unix.AF_INET6:
+		case r.sockConst("AF_INET6"):
 			if a, ok := inetPton6(s); ok {
 				return r.newBytes(string(a[:]))
 			}
 		default:
+			if r.handleSockets() {
+				// Windows' inet_pton sets WSAGetLastError's code, not the errno socketmodule.c reads.
+				return Value{}, r.errnoErr(0)
+			}
 			return Value{}, r.osErr(syscall.EAFNOSUPPORT)
 		}
 		return Value{}, raise("OSError", "illegal IP address string passed to inet_pton")
@@ -620,11 +714,11 @@ func init() {
 			return Value{}, err
 		}
 		switch af {
-		case unix.AF_INET:
+		case r.sockConst("AF_INET"):
 			if len(b) != 4 {
 				return Value{}, raise("ValueError", "invalid length of packed IP address string")
 			}
-		case unix.AF_INET6:
+		case r.sockConst("AF_INET6"):
 			if len(b) != 16 {
 				return Value{}, raise("ValueError", "invalid length of packed IP address string")
 			}
@@ -723,6 +817,10 @@ func init() {
 				return r.newStr(r.fsDecode(f.Name))
 			}
 		}
+		if r.handleSockets() {
+			// Windows' if_indextoname sets no errno.
+			return Value{}, r.errnoErr(0)
+		}
 		return Value{}, r.osErr(syscall.ENXIO)
 	})
 	for _, c := range []struct {
@@ -736,14 +834,14 @@ func init() {
 			}
 			res, ok := 0, n >= 0
 			if c.space {
-				ok = ok && n <= cmsgLimit-unix.CmsgSpace(1)
+				ok = ok && n <= cmsgLimit-r.cmsgSpace(1)
 				if ok {
-					res = unix.CmsgSpace(n)
+					res = r.cmsgSpace(n)
 				}
 			} else {
-				ok = ok && n <= cmsgLimit-unix.CmsgLen(0)
+				ok = ok && n <= cmsgLimit-r.cmsgLen(0)
 				if ok {
-					res = unix.CmsgLen(n)
+					res = r.cmsgLen(n)
 				}
 			}
 			if !ok || res > cmsgLimit || res < n {
@@ -752,12 +850,17 @@ func init() {
 			return Int(int64(res)), nil
 		})
 	}
+	// Windows' socketmodule.c has neither socketpair (socket.py's own is used there), sethostname nor
+	// the CMSG_ macros.
+	for _, name := range []string{"socketpair", "sethostname", "CMSG_LEN", "CMSG_SPACE"} {
+		notOn("_socket", name, "windows")
+	}
 	spec("_socket").consts = func(r *Runtime) ([]moduleConst, error) {
 		if r.hostClasses == nil {
 			r.hostClasses = map[string]Value{}
 		}
 		cls := "_socket.socket"
-		sock, err := r.goClass("_socket", "socket", typeValue(tyObject), ioMembers[cls])
+		sock, err := r.goClass("_socket", "socket", typeValue(tyObject), r.socketMembers(ioMembers[cls]))
 		if err != nil {
 			return nil, err
 		}
@@ -790,7 +893,7 @@ func init() {
 			r.hostClasses["_socket."+name] = c
 			out = append(out, moduleConst{name, c})
 		}
-		for k, v := range socketConsts {
+		for k, v := range socketConstTables[r.platform()] {
 			out = append(out, moduleConst{k, Int(v)})
 		}
 		for k, v := range socketStrConsts {

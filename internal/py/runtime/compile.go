@@ -39,18 +39,20 @@ func (r *Runtime) compileSourceOpt(src, file string, mode compiler.Mode, pkg str
 
 // compileSourceWith is compileSourceOpt parsing with opts.
 func (r *Runtime) compileSourceWith(src, file string, mode compiler.Mode, pkg string, optimize int, opts parser.Options) (*codeUnit, error) {
-	return r.compileUnit(src, file, mode, pkg, optimize, opts, false)
+	return r.compileUnit(src, "", file, mode, pkg, optimize, opts, false)
 }
 
 // compileModule is compileSource for an imported module: its code is cached, as CPython caches it
-// in a .pyc, and read back while the source is as it was.
-func (r *Runtime) compileModule(src, file, pkg string) (*codeUnit, error) {
+// in a .pyc, and read back while the source is as it was. raw is the file's bytes, which a
+// hash-based .pyc holds the hash of.
+func (r *Runtime) compileModule(src, raw, file, pkg string) (*codeUnit, error) {
 	optimize := r.opts.Config.Flags.Optimize
-	return r.compileUnit(src, file, compiler.ModeExec, pkg, optimize, r.parseOptions(file), true)
+	return r.compileUnit(src, raw, file, compiler.ModeExec, pkg, optimize, r.parseOptions(file), true)
 }
 
-// compileUnit is compileSourceWith, reading and writing the module cache when cache is set.
-func (r *Runtime) compileUnit(src, file string, mode compiler.Mode, pkg string, optimize int, opts parser.Options, cache bool) (*codeUnit, error) {
+// compileUnit is compileSourceWith, reading and writing the module cache when cache is set; raw is
+// then the source file's bytes.
+func (r *Runtime) compileUnit(src, raw, file string, mode compiler.Mode, pkg string, optimize int, opts parser.Options, cache bool) (*codeUnit, error) {
 	k := unitKey{src, file, mode, pkg, optimize, opts.MaxStrDigits, opts.TypeComments}
 	if u, ok := r.unitCache[k]; ok {
 		// Its code may be dead already, kept only until the next collection, and the caller may run
@@ -91,7 +93,7 @@ func (r *Runtime) compileUnit(src, file string, mode compiler.Mode, pkg string, 
 		var stubKey unitcache.Key
 		stubbed := false
 		if cache && art == nil {
-			if site = r.pycSiteFor(file, src); site != nil {
+			if site = r.pycSiteFor(file, raw); site != nil {
 				var err error
 				if art, stubKey, stubbed, err = r.readPyc(site, file, pkg); err != nil {
 					return nil, err

@@ -69,7 +69,7 @@ check('math.dist((0.0, 0.0), (2.0**1022, 1.0))', 2.0**1022); check('math.dist([2
 check('math.dist((3.0, 0.0), (0.0, 4.0))', 5.0); check('math.dist((2.0**1020 * 3, 0.0), (0.0, 2.0**1020 * 4))', 2.0**1020 * 5)
 `, "sumprod": `
 check('math.sumprod([1.0, 1e16, -1e16], [1.0, 1.0, 1.0])', 1.0); check('math.sumprod([1, 2.5, 1e16, -1e16], [3, 1.0, 1.0, 1.0])', 5.5)
-check('math.sumprod([True, 0.5, 1e16, -1e16], [1, 1.0, 1.0, 1.0])', 2.0); check('math.sumprod([2**62, 1.0, 1e100, -1e100], [1, 1.0, 1.0, 1.0])', 2.0**62)
+check('math.sumprod([True, 0.5, 1e16, -1e16], [1, 1.0, 1.0, 1.0])', 2.0); check('math.sumprod([2**62, 1.0, 1e100, -1e100], [1, 1.0, 1.0, 1.0])', 2.0**62 if __import__('struct').calcsize('l') == 8 else 0.0)
 check('math.sumprod([True, True, 1.0, 1e100, -1e100], [True, 1, 1.0, 1.0, 1.0])', 0.0); check('math.sumprod([2, 3], [4, 5])', 23)
 check('math.sumprod([2**62, -2**62], [1, 1])', 0); check('math.sumprod([], [])', 0)
 fails('math.sumprod([1], [1, 2])', ValueError, 'Inputs are not the same length')

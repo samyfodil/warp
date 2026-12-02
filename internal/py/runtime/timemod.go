@@ -92,7 +92,8 @@ func (r *Runtime) timestampArg(args []Value) (time.Time, error) {
 	return time.Unix(int64(f), 0), nil
 }
 
-// tmArg is gettmarg: a struct_time or a tuple of nine integers, the struct_time's zone fields too.
+// tmArg is gettmarg: a struct_time or a tuple of nine integers, the struct_time's zone fields too
+// where the platform's struct tm has them (Windows' has neither tm_zone nor tm_gmtoff).
 func (r *Runtime) tmArg(v Value, fn string) (tm, error) {
 	tup := r.unwrap(v)
 	if tup[0] != model.KTuple {
@@ -111,7 +112,7 @@ func (r *Runtime) tmArg(v Value, fn string) (tm, error) {
 		f[i] = n
 	}
 	b := tm{year: f[0], mon: f[1], mday: f[2], hour: f[3], min: f[4], sec: f[5], wday: f[6], yday: f[7], isdst: f[8]}
-	if st, err := r.structTimeType(); err == nil && r.classOf(v) == st {
+	if st, err := r.structTimeType(); err == nil && r.classOf(v) == st && r.platform() != "windows" {
 		if z, err := r.getAttr(v, "tm_zone"); err == nil && z[0] == value.KindString {
 			b.zone, b.hasZone = r.m.ReadString(mem.Ref(z[1])), true
 		}

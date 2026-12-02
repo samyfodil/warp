@@ -265,10 +265,15 @@ func (r *Runtime) guestErrno(err error) int64 {
 	return int64(hostos.Errno(err))
 }
 
-// errnoErr raises OSError(errno, strerror(errno)[, filename[, None, filename2]]).
+// errnoErr raises OSError(errno, strerror(errno)[, filename[, None, filename2]]): "Error" for errno
+// 0, as PyErr_SetFromErrno gives where errno was never set.
 func (r *Runtime) errnoErr(no int64, names ...Value) error {
 	r.crtLastErrno = no
-	msg, merr := r.newStr(r.strerror(no))
+	text := "Error"
+	if no != 0 {
+		text = r.strerror(no)
+	}
+	msg, merr := r.newStr(text)
 	if merr != nil {
 		return merr
 	}
@@ -286,6 +291,12 @@ func (r *Runtime) errnoErr(no int64, names ...Value) error {
 // system's message for the code without its trailing blanks and dots, "Windows Error 0x..." where
 // it has none. The code is a C int, as the winerror attribute shows it.
 func (r *Runtime) winErr(code uint32, names ...Value) error {
+	return r.winErrAs(typeIDs["OSError"], code, names...)
+}
+
+// winErrAs is winErr raising class id (PyErr_SetExcFromWindowsErr): an OSError's subclass as the
+// code's errno names it, another class as it is.
+func (r *Runtime) winErrAs(id int, code uint32, names ...Value) error {
 	text := ""
 	if sm, ok := hostCap[hostos.SystemMessages](r); ok {
 		text, _ = sm.SystemMessage(code)
@@ -305,7 +316,11 @@ func (r *Runtime) winErr(code uint32, names ...Value) error {
 	case 2:
 		args[2], args[4] = names[0], names[1]
 	}
-	return r.raiseOSError(args)
+	e, xerr := r.newExc(r.osErrorClass(id, args), args)
+	if xerr != nil {
+		return xerr
+	}
+	return r.excError(e)
 }
 
 func (r *Runtime) raiseOSError(args []Value) error {

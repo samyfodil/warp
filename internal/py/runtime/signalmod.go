@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"io"
 	"sort"
 	"syscall"
 	"time"
@@ -37,6 +38,21 @@ type sigState struct {
 	wakeup   int       // set_wakeup_fd's descriptor, -1 for none
 	timers   [3]*sigTimer
 	sigint   [65]bool // siginterrupt's flags
+	// A trip writes the signal's number to the wakeup descriptor (trip_signal) from whatever goroutine
+	// trips it: with the host's send where wakeSend (a socket on Windows), else to what the
+	// descriptor is now (wakeW, nil once it is closed); wakeWarn reports a full buffer too, and
+	// wakeFails hold the failures until the main thread reports them. sigMu guards them.
+	wakeSend  bool
+	wakeWarn  bool
+	wakeNet   hostos.Net
+	wakeW     io.Writer
+	wakeFails []wakeFail
+}
+
+// wakeFail is a trip's failed write to the wakeup descriptor; send where it was a socket's send.
+type wakeFail struct {
+	err  error
+	send bool
 }
 
 // platformSigNums are each platform's signal numbers: glibc's on Linux, macOS's, the CRT's on
@@ -110,35 +126,45 @@ var glibcSigNames = map[int]string{1: "Hangup", 2: "Interrupt", 3: "Quit", 4: "I
 
 func (r *Runtime) sigs() *sigState {
 	if r.sig == nil {
-		r.sig = &sigState{wakeup: -1}
-		for i := range r.sig.handlers {
-			r.sig.handlers[i] = Int(0)
+		st := &sigState{wakeup: -1}
+		for i := range st.handlers {
+			st.handlers[i] = Int(0)
 		}
 		// CPython's start-up: SIGINT raises KeyboardInterrupt, SIGPIPE and SIGXFSZ are ignored.
-		r.sig.handlers[r.sigNum("SIGINT")] = Value{model.KBuiltin, uint64(defaultIntHandler)}
+		st.handlers[r.sigNum("SIGINT")] = Value{model.KBuiltin, uint64(defaultIntHandler)}
 		if p := r.sigNum("SIGPIPE"); p != 0 {
-			r.sig.handlers[p] = Int(1)
+			st.handlers[p] = Int(1)
 		}
 		if x := r.sigNum("SIGXFSZ"); x != 0 {
-			r.sig.handlers[x] = Int(1)
+			st.handlers[x] = Int(1)
 		}
+		r.sigMu.Lock()
+		r.sig = st
+		r.sigMu.Unlock()
 		r.sigFatalUpdate()
 	}
 	return r.sig
 }
 
-// sigFatalUpdate recomputes sigFatal after a handler or the mask changed.
+// sigFatalUpdate recomputes sigFatal and sigCaught after a handler or the mask changed.
 func (r *Runtime) sigFatalUpdate() {
 	r.sigMu.Lock()
 	blocked := r.sig.blocked
 	r.sigMu.Unlock()
-	var m uint64
+	var fatal, caught uint64
 	for s := 1; s < 65; s++ {
-		if bit := uint64(1) << uint(s-1); r.sig.handlers[s] == Int(0) && r.validSignal(s) && !r.sigDefaultIgnored(s) && blocked&bit == 0 {
-			m |= bit
+		bit := uint64(1) << uint(s-1)
+		switch h := r.sig.handlers[s]; {
+		case h == Int(0):
+			if r.validSignal(s) && !r.sigDefaultIgnored(s) && blocked&bit == 0 {
+				fatal |= bit
+			}
+		case h != Int(1):
+			caught |= bit
 		}
 	}
-	r.sigFatal.Store(m)
+	r.sigFatal.Store(fatal)
+	r.sigCaught.Store(caught)
 }
 
 // SignalFatal reports, from any goroutine, whether signal sig's arrival ends the process at once:
@@ -155,14 +181,81 @@ func (r *Runtime) Signal(sig int) {
 	if sig <= 0 || sig >= 65 {
 		return
 	}
-	r.sigPending.Or(1 << uint(sig-1))
+	bit := uint64(1) << uint(sig-1)
+	r.sigPending.Or(bit)
 	r.sigMu.Lock()
 	if r.sigArrive != nil {
 		close(r.sigArrive)
 		r.sigArrive = nil
 	}
+	if r.sig != nil && r.sig.blocked&bit == 0 {
+		r.sigWakeWrite(sig)
+	}
 	r.sigMu.Unlock()
 	r.sigAttention()
+}
+
+// sigWakeWrite writes signal sig's number to the wakeup descriptor where its handler is the program's,
+// as trip_signal does when the system delivers it; a failure, or a full buffer where the program
+// asked to hear of one, waits for the main thread to report it. sigMu is held.
+func (r *Runtime) sigWakeWrite(sig int) {
+	st := r.sig
+	if st == nil || st.wakeup == -1 || r.sigCaught.Load()&(1<<uint(sig-1)) == 0 {
+		return
+	}
+	b := []byte{byte(sig)}
+	var err error
+	switch {
+	case st.wakeSend:
+		_, err = st.wakeNet.Sendto(st.wakeup, b, 0, nil)
+	case st.wakeW == nil:
+		err = syscall.EBADF
+	default:
+		_, err = st.wakeW.Write(b)
+	}
+	if err != nil && (st.wakeWarn || !hostos.WouldBlock(err)) {
+		st.wakeFails = append(st.wakeFails, wakeFail{err, st.wakeSend})
+	}
+}
+
+// sigWakeFailed reports whether trips' failed writes wait to be reported.
+func (r *Runtime) sigWakeFailed() bool {
+	r.sigMu.Lock()
+	defer r.sigMu.Unlock()
+	return r.sig != nil && len(r.sig.wakeFails) > 0
+}
+
+// sigWakeReport reports the trips' failed writes, as the pending calls report_wakeup_write_error
+// and report_wakeup_send_error do: through sys.unraisablehook, the exception in hand kept.
+func (r *Runtime) sigWakeReport() {
+	r.sigMu.Lock()
+	fails := r.sig.wakeFails
+	r.sig.wakeFails = nil
+	r.sigMu.Unlock()
+	for _, f := range fails {
+		if f.send {
+			code, _ := hostos.WinError(f.err)
+			r.unraisableMsg(None, r.winErr(code), "Exception ignored when trying to send to the signal wakeup fd")
+			continue
+		}
+		r.unraisableMsg(None, r.osErr(f.err), "Exception ignored when trying to write to the signal wakeup fd")
+	}
+}
+
+// sigWakeFollow points the trips' write at what descriptor n is now, where n is the wakeup
+// descriptor: CPython writes to the number, whatever it names at the time.
+func (r *Runtime) sigWakeFollow(n int) {
+	st := r.sig
+	if st == nil || st.wakeup != n || st.wakeSend {
+		return
+	}
+	var w io.Writer
+	if d, ok := r.fds[n]; ok {
+		w = r.fdWriter(d)
+	}
+	r.sigMu.Lock()
+	st.wakeW = w
+	r.sigMu.Unlock()
 }
 
 // sigArrival is closed when the next signal becomes pending, blocked or not: what sigwait waits on,
@@ -179,6 +272,9 @@ func (r *Runtime) sigArrival() <-chan struct{} {
 // interruptMain trips signal sig as PyErr_SetInterruptEx does, without a system signal: the mask
 // does not hold it, sigpending and sigwait do not see it, and a blocked call is not interrupted.
 func (r *Runtime) interruptMain(sig int) {
+	r.sigMu.Lock()
+	r.sigWakeWrite(sig)
+	r.sigMu.Unlock()
 	r.sigInterrupt.Or(1 << uint(sig-1))
 	r.sigTripped.Store(true)
 	r.setDrop(true)
@@ -227,11 +323,6 @@ func (r *Runtime) sigDispatch() error {
 		if posted {
 			r.sigPending.And(^bit)
 		}
-		if st.wakeup >= 0 {
-			if d, ok := r.fds[st.wakeup]; ok {
-				r.fdWriter(d).Write([]byte{byte(s)})
-			}
-		}
 		h := st.handlers[s]
 		switch {
 		case h == Int(1):
@@ -250,17 +341,26 @@ func (r *Runtime) sigDispatch() error {
 				frame = f
 			}
 			r.hold(frame)
+			// A failed wakeup write is reported at the call's safe point, before the handler runs, as
+			// CPython's pending call runs at the handler's first instruction.
+			if r.sigWakeFailed() {
+				r.sigTripped.Store(true)
+				r.setDrop(true)
+			}
 			if _, err := r.call(h, []Value{Int(int64(s)), frame}); err != nil {
 				// The rest wait for the next safe point, as in CPython. The handler's own safe points
 				// may have withdrawn the drop request the next one needs; a false stored here would
 				// also overwrite a signal posted meanwhile.
-				if r.sigPending.Load()&^blocked != 0 || r.sigInterrupt.Load() != 0 {
+				if r.sigPending.Load()&^blocked != 0 || r.sigInterrupt.Load() != 0 || r.sigWakeFailed() {
 					r.sigTripped.Store(true)
 					r.setDrop(true)
 				}
 				return err
 			}
 		}
+	}
+	if r.sigWakeFailed() {
+		r.sigWakeReport()
 	}
 	return nil
 }
@@ -597,28 +697,12 @@ func init() {
 		}
 		return r.sigSet(m)
 	})
-	modFn("_signal", "set_wakeup_fd", func(r *Runtime, args []Value) (Value, error) {
-		if err := arity("set_wakeup_fd", args, 1, 1); err != nil {
-			return Value{}, err
-		}
-		if err := r.sigMainOnly("set_wakeup_fd"); err != nil {
-			return Value{}, err
-		}
-		iv, err := r.toIndex(args[0])
-		if err != nil {
-			return Value{}, err
-		}
-		fd := int(r.intOf(iv).Int64())
-		if fd != -1 {
-			if _, ok := r.fds[fd]; !ok {
-				return Value{}, raise("ValueError", "the fd %d must be in non-blocking mode", fd)
-			}
-		}
-		st := r.sigs()
-		old := st.wakeup
-		st.wakeup = fd
-		return Int(int64(old)), nil
+	wakeupID := modFn("_signal", "set_wakeup_fd", func(r *Runtime, args []Value) (Value, error) {
+		return r.setWakeupFD(args, nil, nil)
 	})
+	builtins[wakeupID].kw = func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
+		return r.setWakeupFD(args, kwn, kwv)
+	}
 	for _, name := range []string{"siginterrupt", "alarm", "setitimer", "getitimer", "pause", "pthread_sigmask", "sigpending",
 		"sigwait", "sigwaitinfo", "sigtimedwait", "pthread_kill"} {
 		onlyOn("_signal", name, "linux", "darwin")
@@ -753,6 +837,11 @@ func init() {
 			}
 			// SIGKILL and SIGSTOP cannot be blocked.
 			st.blocked &^= 1<<uint(r.sigNum("SIGKILL")-1) | 1<<uint(r.sigNum("SIGSTOP")-1)
+			for s := 1; s < 65; s++ {
+				if bit := uint64(1) << uint(s-1); old&^st.blocked&r.sigPending.Load()&bit != 0 {
+					r.sigWakeWrite(s)
+				}
+			}
 			r.sigMu.Unlock()
 			r.sigFatalUpdate()
 			r.sigAttention()
@@ -930,4 +1019,103 @@ func init() {
 		}
 		return Value{}, &SignalExit{int(syscall.SIGABRT)}
 	})
+}
+
+// setWakeupFD is signal.set_wakeup_fd(fd, *, warn_on_full_buffer=True) (signal_set_wakeup_fd): on
+// Windows a socket, which a trip sends to, or a descriptor; elsewhere a descriptor in non-blocking
+// mode.
+func (r *Runtime) setWakeupFD(args []Value, kwn []string, kwv []Value) (Value, error) {
+	switch n := len(args); {
+	case n+len(kwn) > 2:
+		kw := ""
+		if n == 0 {
+			kw = "keyword "
+		}
+		return Value{}, raise("TypeError", "set_wakeup_fd() takes at most 2 %sarguments (%d given)", kw, n+len(kwn))
+	case n > 1:
+		return Value{}, raise("TypeError", "set_wakeup_fd() takes at most 1 positional argument (%d given)", n)
+	case n < 1:
+		return Value{}, raise("TypeError", "set_wakeup_fd() takes exactly 1 positional argument (%d given)", n)
+	}
+	windows := r.platform() == "windows"
+	fd := 0
+	if !windows {
+		if err := r.parseArg(args[0], "i", &fd); err != nil {
+			return Value{}, err
+		}
+	}
+	warn := true
+	for i, k := range kwn {
+		if k != "warn_on_full_buffer" {
+			return Value{}, raise("TypeError", "'%s' is an invalid keyword argument for set_wakeup_fd()", k)
+		}
+		t, err := r.truth(kwv[i])
+		if err != nil {
+			return Value{}, err
+		}
+		warn = t
+	}
+	sock := false
+	if windows {
+		iv, err := r.toIndex(args[0])
+		if err != nil {
+			return Value{}, err
+		}
+		n := r.intOf(iv)
+		if !n.IsInt64() {
+			return Value{}, raise("OverflowError", "int too big to convert")
+		}
+		sockfd := n.Int64()
+		if err := r.sigMainOnly("set_wakeup_fd"); err != nil {
+			return Value{}, err
+		}
+		if sockfd != -1 {
+			if _, err := r.importModule("_socket"); err != nil {
+				return Value{}, err
+			}
+			net, err := r.netHost()
+			if err != nil {
+				return Value{}, err
+			}
+			const solSocket, soError = 0xffff, 0x1007
+			if _, err := net.Getsockopt(int(sockfd), solSocket, soError, 4); err != nil {
+				if code := winCode(err); code != wsaENotSock {
+					return Value{}, r.winErr(code)
+				}
+				if int64(int32(sockfd)) != sockfd {
+					return Value{}, raise("ValueError", "invalid fd")
+				}
+				if _, ok := r.fdTable()[int(sockfd)]; !ok {
+					return Value{}, r.winErr(winErrInvalidHandle)
+				}
+			} else {
+				sock = true
+			}
+		}
+		fd = int(int32(sockfd))
+	} else {
+		if err := r.sigMainOnly("set_wakeup_fd"); err != nil {
+			return Value{}, err
+		}
+		if fd != -1 {
+			d, ok := r.fdTable()[fd]
+			if !ok {
+				return Value{}, r.osErr(syscall.EBADF)
+			}
+			if d.blocking() {
+				return Value{}, raise("ValueError", "the fd %d must be in non-blocking mode", fd)
+			}
+		}
+	}
+	st := r.sigs()
+	var net hostos.Net
+	if sock {
+		net, _ = r.netHost()
+	}
+	r.sigMu.Lock()
+	old := st.wakeup
+	st.wakeup, st.wakeWarn, st.wakeSend, st.wakeNet, st.wakeW = fd, warn, sock, net, nil
+	r.sigMu.Unlock()
+	r.sigWakeFollow(fd)
+	return Int(int64(old)), nil
 }

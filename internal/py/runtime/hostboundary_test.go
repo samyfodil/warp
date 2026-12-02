@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"os"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -25,6 +26,13 @@ func (bareProc) Getwd() (string, error)    { return os.TempDir(), nil }
 func (bareProc) Hostname() (string, error) { return "bare", nil }
 func (bareProc) Umask(int) int             { return 0o22 }
 func (bareProc) Uname() [5]string          { return [5]string{"Bare", "bare", "1", "1", "none"} }
+
+// bareWinProc is bareProc with the host's string calls, which a Windows program needs to start:
+// site.py's ntpath.normcase is LCMapStringEx.
+type bareWinProc struct {
+	bareProc
+	hostos.WinStrings
+}
 
 // TestHostBoundary runs every operation that once reached the system around the host (docs/57)
 // under a host that grants none of them: each must fail with ENOSYS, as a system without the call.
@@ -62,12 +70,15 @@ if hasattr(select, "poll"):
 	}
 	var out progOut
 	host := &hostos.Host{FS: bareFS{hostos.Real().FS}, Env: hostos.Real().Env, Proc: bareProc{}}
+	if ws, ok := hostos.Real().Proc.(hostos.WinStrings); ok {
+		host.Proc = bareWinProc{bareProc{}, ws}
+	}
 	r, err := New(art, Options{Out: &out, Host: host})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Run(); err != nil {
-		t.Fatalf("run: %v\n%s", err, out.String())
+		t.Fatalf("run: %s\n%s", r.FormatException(err), out.String())
 	}
 	got := strings.Split(strings.TrimSpace(out.String()), "\n")
 	seen := map[string]bool{}
@@ -97,7 +108,9 @@ t("open", lambda: open("/etc/hostname"))
 t("listdir", lambda: os.listdir("/"))
 t("getcwd", os.getcwd)
 t("putenv", lambda: os.putenv("A", "1"))
-print("environ", len(os.environ), "pid", os.getpid(), "uid", os.getuid(), "uname", tuple(os.uname()))
+print("environ", len(os.environ), "pid", os.getpid())
+if hasattr(os, "getuid"):
+    print("uid", os.getuid(), "uname", tuple(os.uname()))
 `
 	art, err := compiler.CompileWith(src, "nohost.py", testLoader)
 	if err != nil {
@@ -118,8 +131,12 @@ print("environ", len(os.environ), "pid", os.getpid(), "uid", os.getuid(), "uname
 listdir ENOSYS
 getcwd ENOSYS
 putenv ENOSYS
-environ 0 pid -1 uid -1 uname ('', '', '', '', '')
+environ 0 pid -1
 `
+	// nt has neither getuid nor uname.
+	if goruntime.GOOS != "windows" {
+		want += "uid -1 uname ('', '', '', '', '')\n"
+	}
 	if out.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
 	}

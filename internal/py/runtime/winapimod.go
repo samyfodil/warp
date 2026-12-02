@@ -36,6 +36,7 @@ const (
 	winErrSuccess          = 0
 	winErrFileMissing      = 2
 	winErrDirectory        = 267
+	winErrInvalidHandle    = 6
 	winWaitFailed          = 0xFFFFFFFF
 	winInvalidHandle       = ^uint64(0)
 	winLCMapUppercase      = 0x200
@@ -67,6 +68,23 @@ func winCap[C any](r *Runtime) (C, error) {
 	}
 	return c, nil
 }
+
+// codePages is the host's code pages; a host that does not give them has Windows' UTF-8 code page
+// (65001) as its ANSI and OEM ones, and no console. A Windows program always has an ANSI code page:
+// encodings asks for it whenever a codec lookup fails.
+func (r *Runtime) codePages() hostos.CodePages {
+	if cps, ok := hostCap[hostos.CodePages](r); ok {
+		return cps
+	}
+	return utf8CodePages{}
+}
+
+type utf8CodePages struct{}
+
+func (utf8CodePages) ACP() uint32             { return 65001 }
+func (utf8CodePages) OEMCP() uint32           { return 65001 }
+func (utf8CodePages) ConsoleCP() uint32       { return 0 }
+func (utf8CodePages) ConsoleOutputCP() uint32 { return 0 }
 
 // winFail is the OSError of a failed call, whose code GetLastError then gives.
 func (r *Runtime) winFail(err error, names ...Value) error {
@@ -836,11 +854,7 @@ func init() {
 		return r.newTuple([]Value{Int(int64(n)), Int(0)})
 	})
 	modFn("_winapi", "GetACP", func(r *Runtime, args []Value) (Value, error) {
-		cp, err := winCap[hostos.CodePages](r)
-		if err != nil {
-			return Value{}, err
-		}
-		return Int(int64(cp.ACP())), nil
+		return Int(int64(r.codePages().ACP())), nil
 	})
 	modFn("_winapi", "GetFileType", func(r *Runtime, args []Value) (Value, error) {
 		var h uint64

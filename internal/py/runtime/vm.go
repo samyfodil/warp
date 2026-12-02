@@ -257,6 +257,9 @@ type Runtime struct {
 	// sigFatal are the signals whose arrival ends the process at once, as the system's default
 	// action would: SIG_DFL with a terminating default, not blocked (SignalFatal).
 	sigFatal atomic.Uint64
+	// sigCaught are the signals whose handler is the program's, which a trip writes to the wakeup
+	// descriptor for.
+	sigCaught atomic.Uint64
 	// locales are _locale's categories, textDomain gettext's (localemod.go).
 	locales    []string
 	textDomain string

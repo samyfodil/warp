@@ -82,14 +82,32 @@ func (r *Runtime) pycPath(file string) (path string, ok bool) {
 	name += ".pyc"
 	if v, ok := r.sysAttr("pycache_prefix"); ok && v[0] != model.KNone {
 		if prefix, ok := r.strValue(v); ok && prefix != "" {
-			return filepath.Join(prefix, strings.TrimLeft(filepath.VolumeName(head), `:\/`), strings.TrimPrefix(head, filepath.VolumeName(head)), name), true
+			// The source's directory made absolute, without a drive (X:) or its leading separators.
+			seps := "/"
+			if r.platform() == "windows" {
+				seps = `\/`
+			}
+			isSep := func(i int) bool { return i < len(head) && strings.IndexByte(seps, head[i]) >= 0 }
+			abs := isSep(0)
+			if seps != "/" {
+				abs = isSep(0) && isSep(1) || len(head) > 2 && head[1] == ':' && isSep(2)
+			}
+			if !abs {
+				if wd, err := r.cwdPath(); err == nil {
+					head = filepath.Join(wd, head)
+				}
+			}
+			if len(head) > 1 && head[1] == ':' && !isSep(0) {
+				head = head[2:]
+			}
+			return filepath.Join(prefix, strings.TrimLeft(head, seps), name), true
 		}
 	}
 	return filepath.Join(head, "__pycache__", name), true
 }
 
-// pycSiteFor is where the code of the module file (a frozen module's <frozen name>) with source
-// src is cached; nil when it is not.
+// pycSiteFor is where the code of the module file (a frozen module's <frozen name>) whose bytes
+// are src is cached; nil when it is not.
 func (r *Runtime) pycSiteFor(file, src string) *pycSite {
 	if strings.HasPrefix(file, "<frozen ") {
 		return nil

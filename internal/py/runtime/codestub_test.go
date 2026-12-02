@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"testing"
 	"time"
 
@@ -242,7 +243,7 @@ for payload in [b'', b'\x00', marshal.dumps(5), b'\xe3\x05']:
         import modq
         res.append('ok %%d' %% modq.X)
     except Exception as e:
-        res.append('%%s: %%s name=%%s path=%%s' %% (type(e).__name__, str(e).replace(pyc, 'PYC'), getattr(e, 'name', None), getattr(e, 'path', None) == pyc))
+        res.append('%%s: %%s name=%%s path=%%s' %% (type(e).__name__, str(e).replace(repr(pyc), repr('PYC')), getattr(e, 'name', None), getattr(e, 'path', None) == pyc))
 open(%q, 'w').write('|'.join(res))
 `, dir, res), nil)
 	want := "EOFError: EOF read where object expected name=None path=False|" +
@@ -332,29 +333,42 @@ func TestDanglingStubImportlib(t *testing.T) {
 	}
 }
 
-// TestUnwritableUnitStore: when the unit store cannot be written, the module's .pyc is the full unit.
+// TestUnwritableUnitStore: when the unit store cannot be written (a file in its directory's place;
+// a read-only directory, where the system refuses to create files in one), the module's .pyc is the
+// full unit.
 func TestUnwritableUnitStore(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root writes a read-only directory")
-	}
-	dir := t.TempDir()
-	root := t.TempDir()
-	st := unitcache.Open(hostos.Real(), root)
-	if err := os.Chmod(root, 0o555); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(root, 0o755)
-	if err := os.WriteFile(filepath.Join(dir, "modz.py"), []byte("Z = 1\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runWithStore(t, fmt.Sprintf("import sys\nsys.path.insert(0, %q)\nimport modz\n", dir), st)
-	m, err := filepath.Glob(filepath.Join(dir, "__pycache__", "modz.*.pyc"))
-	if err != nil || len(m) != 1 {
-		t.Fatalf("cached files %v, %v", m, err)
-	}
-	b, err := os.ReadFile(m[0])
-	if err != nil || len(b) <= pycHeader || b[pycHeader]&^0x80 != 'c' {
-		t.Fatalf("the .pyc is not a full unit: %d bytes, %v", len(b), err)
+	for _, how := range []string{"file", "read-only"} {
+		t.Run(how, func(t *testing.T) {
+			dir := t.TempDir()
+			root := filepath.Join(t.TempDir(), "store")
+			switch how {
+			case "file":
+				if err := os.WriteFile(root, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			case "read-only":
+				if goruntime.GOOS == "windows" || os.Getuid() == 0 {
+					t.Skip("the system lets this process create files in a read-only directory")
+				}
+				if err := os.Mkdir(root, 0o555); err != nil {
+					t.Fatal(err)
+				}
+				defer os.Chmod(root, 0o755)
+			}
+			st := unitcache.Open(hostos.Real(), root)
+			if err := os.WriteFile(filepath.Join(dir, "modz.py"), []byte("Z = 1\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			runWithStore(t, fmt.Sprintf("import sys\nsys.path.insert(0, %q)\nimport modz\n", dir), st)
+			m, err := filepath.Glob(filepath.Join(dir, "__pycache__", "modz.*.pyc"))
+			if err != nil || len(m) != 1 {
+				t.Fatalf("cached files %v, %v", m, err)
+			}
+			b, err := os.ReadFile(m[0])
+			if err != nil || len(b) <= pycHeader || b[pycHeader]&^0x80 != 'c' {
+				t.Fatalf("the .pyc is not a full unit: %d bytes, %v", len(b), err)
+			}
+		})
 	}
 }
 
@@ -453,7 +467,7 @@ for how in ("stmt", "importlib"):
         else:
             importlib.import_module(name)
         data = open(importlib.util.cache_from_source(src), "rb").read()
-        res.append((sys.modules[name].X, int.from_bytes(data[4:8], "little"), data[8:16] == _imp.source_hash(_RAW_MAGIC_NUMBER, b"X = 2\n"), chr(data[16] & 0x7f)))
+        res.append((sys.modules[name].X, int.from_bytes(data[4:8], "little"), data[8:16] == _imp.source_hash(_RAW_MAGIC_NUMBER, open(src, "rb").read()), chr(data[16] & 0x7f)))
         _imp.check_hash_based_pycs = "default"
 open(%q, "w").write(repr(res))
 `, dir, out)

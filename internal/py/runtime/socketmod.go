@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package runtime
 
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/netip"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -16,12 +17,12 @@ import (
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
-	"golang.org/x/sys/unix"
 )
 
 // _socket is Modules/socketmodule.c at v3.12.3 over hostos.Net (docs/56 §7.85). A socket is one of
-// the program's descriptors over a non-blocking host socket; blocking and timed operations wait
-// for readiness with poll(2) with the GIL released, as sock_call_ex does for a socket with a
+// the program's descriptors over a non-blocking host socket; on Windows it is the host's SOCKET
+// handle itself, which a program sees as its fileno there. Blocking and timed operations wait for
+// readiness with the host's poll with the GIL released, as sock_call_ex does for a socket with a
 // timeout, and a blocking socket waits without a deadline.
 
 // The fields of a socket's record.
@@ -47,9 +48,31 @@ func (r *Runtime) netHost() (hostos.Net, error) {
 	return nil, r.osErr(syscall.ENOSYS)
 }
 
-// sockHost is the host socket behind a socket, EBADF once it is closed.
+// sockConst is the platform's _socket constant name, 0 where it has none.
+func (r *Runtime) sockConst(name string) int { return int(socketConstTables[r.platform()][name]) }
+
+// sockTypeFlags are the SOCK_* flags a socket's type may carry (SOCK_NONBLOCK, SOCK_CLOEXEC: Linux
+// has them).
+func (r *Runtime) sockTypeFlags() int {
+	return r.sockConst("SOCK_NONBLOCK") | r.sockConst("SOCK_CLOEXEC")
+}
+
+// handleSockets is whether the platform's sockets are the host's handles rather than the program's
+// descriptors: on Windows a socket's fileno is its SOCKET.
+func (r *Runtime) handleSockets() bool { return r.platform() == "windows" }
+
+// wsaENotSock is WSAENOTSOCK, what a call on Windows' closed socket (INVALID_SOCKET) fails with.
+const wsaENotSock = 10038
+
+// sockHost is the host socket behind a socket: EBADF once it is closed, WSAENOTSOCK on Windows.
 func (r *Runtime) sockHost(st mem.Ref) (int, error) {
 	fd := r.ioInt(st, skFd)
+	if r.handleSockets() {
+		if fd == -1 {
+			return -1, r.osErr(hostos.WindowsError(wsaENotSock))
+		}
+		return fd, nil
+	}
 	if fd < 0 {
 		return -1, r.osErr(syscall.EBADF)
 	}
@@ -67,9 +90,73 @@ func (r *Runtime) newRawFD(h int, blocking bool) int {
 	return r.newFD(&pyFD{f: r.newRawFile(h), std: -1, refs: &one, nonblock: &nonblock})
 }
 
+// adoptSocket is host socket h as a socket's fileno: a new program descriptor, or on Windows the
+// handle.
+func (r *Runtime) adoptSocket(h int, blocking bool) int {
+	if r.handleSockets() {
+		return h
+	}
+	return r.newRawFD(h, blocking)
+}
+
+// closeSocket closes fileno fd: the program's descriptor, or on Windows the handle (closesocket).
+func (r *Runtime) closeSocket(fd int) error {
+	if !r.handleSockets() {
+		return r.closeFD(fd)
+	}
+	ws, ok := r.hostOS().Net.(hostos.WinSockets)
+	if !ok {
+		return syscall.ENOSYS
+	}
+	return ws.CloseSocket(fd)
+}
+
+// hostSocketNonblocking makes host socket h non-blocking, as warp keeps every host socket.
+func (r *Runtime) hostSocketNonblocking(h int) error {
+	if !r.handleSockets() {
+		return r.hostSetNonblock(h)
+	}
+	ws, ok := r.hostOS().Net.(hostos.WinSockets)
+	if !ok {
+		return syscall.ENOSYS
+	}
+	return ws.SetSocketNonblocking(h)
+}
+
+// socketMethodsOn are the socket methods only some platforms' CPython has.
+var socketMethodsOn = map[string][]string{
+	"recvmsg": {"linux", "darwin"}, "recvmsg_into": {"linux", "darwin"}, "sendmsg": {"linux", "darwin"},
+	"sendmsg_afalg": {"linux"}, "ioctl": {"windows"}, "share": {"windows"},
+}
+
+// socketMembers are the socket class's methods on the platform.
+func (r *Runtime) socketMembers(ms []member) []member {
+	out := make([]member, 0, len(ms))
+	for _, m := range ms {
+		if on, ok := socketMethodsOn[m.name]; ok && !slices.Contains(on, r.platform()) {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+// winSockets is the host's Windows socket calls, the OSError for ENOSYS where it has none.
+func (r *Runtime) winSockets() (hostos.WinSockets, error) {
+	if ws, ok := r.hostOS().Net.(hostos.WinSockets); ok {
+		return ws, nil
+	}
+	return nil, r.osErr(syscall.ENOSYS)
+}
+
 // sockSetBlocking is internal_setblocking: the descriptor's flag, as os.get_blocking reports it.
-// The host socket itself stays non-blocking.
+// The host socket itself stays non-blocking; on Windows the timeout is the socket's only blocking
+// state, and a closed socket fails as ioctlsocket would.
 func (r *Runtime) sockSetBlocking(st mem.Ref, block bool) error {
+	if r.handleSockets() {
+		_, err := r.sockHost(st)
+		return err
+	}
 	d, ok := r.fdTable()[r.ioInt(st, skFd)]
 	if !ok {
 		return r.osErr(syscall.EBADF)
@@ -81,7 +168,7 @@ func (r *Runtime) sockSetBlocking(st mem.Ref, block bool) error {
 // initSockTimeout is init_sockobject's timeout: 0 for SOCK_NONBLOCK, else the default, which when
 // set makes the descriptor non-blocking.
 func (r *Runtime) initSockTimeout(st mem.Ref, typ int) error {
-	if typ&sockNonblock != 0 {
+	if typ&r.sockConst("SOCK_NONBLOCK") != 0 {
 		r.ioSetInt(st, skTimeout, 0)
 		return nil
 	}
@@ -97,7 +184,7 @@ func (r *Runtime) initSockTimeout(st mem.Ref, typ int) error {
 // non-blocking behind its back (os.set_blocking), as the system call would then fail at once.
 func (r *Runtime) sockTimeoutNow(st mem.Ref) int64 {
 	t := int64(r.ioInt(st, skTimeout))
-	if t < 0 {
+	if t < 0 && !r.handleSockets() {
 		if d, ok := r.fdTable()[r.ioInt(st, skFd)]; ok && !d.blocking() {
 			return 0
 		}
@@ -107,22 +194,22 @@ func (r *Runtime) sockTimeoutNow(st mem.Ref) int64 {
 
 // dontWait is the timeout of an operation given flags: MSG_DONTWAIT makes a blocking socket's call
 // fail at once, as the system call on a blocking descriptor would, and leaves a timeout as it is.
-func dontWait(timeout int64, flags int) int64 {
-	if timeout < 0 && flags&unix.MSG_DONTWAIT != 0 {
+func (r *Runtime) dontWait(timeout int64, flags int) int64 {
+	if timeout < 0 && flags&r.sockConst("MSG_DONTWAIT") != 0 {
 		return 0
 	}
 	return timeout
 }
 
-// sockPoll waits for the host socket to be readable or writable (and, for a connect, failed);
-// false when ms ran out first.
+// sockPoll waits for the host socket to be readable or writable (and, for a connect, failed: on
+// Windows a failed connect shows only as an exceptional condition); false when ms ran out first.
 func (r *Runtime) sockPoll(h int, writing, connect bool, ms int, deadline time.Time) (bool, error) {
-	ev := int16(unix.POLLIN)
+	ev := int16(hostos.PollIn)
 	if writing {
-		ev = unix.POLLOUT
+		ev = hostos.PollOut
 	}
 	if connect {
-		ev |= unix.POLLERR
+		ev |= hostos.PollErr
 	}
 	poller, err := r.poller()
 	if err != nil {
@@ -184,7 +271,7 @@ func (r *Runtime) sockCallRaw(st mem.Ref, writing, connect bool, timeout int64, 
 		if err == nil {
 			return nil
 		}
-		if (err == syscall.EAGAIN || err == syscall.EWOULDBLOCK) && timeout != 0 {
+		if hostos.WouldBlock(err) && timeout != 0 {
 			wait = true
 			continue
 		}
@@ -283,6 +370,25 @@ func (r *Runtime) makeSockaddr(sa hostos.Sockaddr, proto int) (Value, error) {
 	return None, nil
 }
 
+// setbdaddr is setbdaddr: "XX:XX:XX:XX:XX:XX" into bdaddr_t, which holds it backwards (Windows'
+// 64-bit one too, little-endian).
+func setbdaddr(s string, b []byte) error {
+	var o [6]uint
+	var tail byte
+	n, _ := fmt.Sscanf(s, "%X:%X:%X:%X:%X:%X%c", &o[5], &o[4], &o[3], &o[2], &o[1], &o[0], &tail)
+	if n != 6 || (o[0]|o[1]|o[2]|o[3]|o[4]|o[5]) >= 256 {
+		return raise("OSError", "bad bluetooth address")
+	}
+	for i := range o {
+		b[i] = byte(o[i])
+	}
+	return nil
+}
+
+func makebdaddr(b []byte) string {
+	return fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", b[5], b[4], b[3], b[2], b[1], b[0])
+}
+
 // idnaHost is idna_converter: a host name as bytes, a non-ASCII str through the idna codec.
 func (r *Runtime) idnaHost(v Value) (string, error) {
 	u := r.unwrap(v)
@@ -339,9 +445,10 @@ func (r *Runtime) setipaddr(name string, af int) (hostos.Sockaddr, error) {
 	if err != nil {
 		return nil, err
 	}
+	afUnspec, afInet, afInet6 := r.sockConst("AF_UNSPEC"), r.sockConst("AF_INET"), r.sockConst("AF_INET6")
 	if name == "" {
 		zero := "0"
-		res, err := n.GetAddrInfo(nil, &zero, hostos.AddrInfo{Family: af, Socktype: unix.SOCK_DGRAM, Flags: int(socketConsts["AI_PASSIVE"])})
+		res, err := n.GetAddrInfo(nil, &zero, hostos.AddrInfo{Family: af, Socktype: r.sockConst("SOCK_DGRAM"), Flags: r.sockConst("AI_PASSIVE")})
 		if err != nil {
 			return nil, r.gaiErr(err)
 		}
@@ -351,29 +458,29 @@ func (r *Runtime) setipaddr(name string, af int) (hostos.Sockaddr, error) {
 		return res[0].Addr, nil
 	}
 	if name == "255.255.255.255" || name == "<broadcast>" {
-		if af != unix.AF_INET && af != unix.AF_UNSPEC {
+		if af != afInet && af != afUnspec {
 			return nil, raise("OSError", "address family mismatched")
 		}
 		return &hostos.SockaddrInet4{Addr: [4]byte{255, 255, 255, 255}}, nil
 	}
-	if af == unix.AF_UNSPEC || af == unix.AF_INET {
+	if af == afUnspec || af == afInet {
 		if ip, err := netip.ParseAddr(name); err == nil && ip.Is4() {
 			return &hostos.SockaddrInet4{Addr: ip.As4()}, nil
 		}
 	}
-	if (af == unix.AF_UNSPEC || af == unix.AF_INET6) && !strings.Contains(name, "%") {
+	if (af == afUnspec || af == afInet6) && !strings.Contains(name, "%") {
 		if ip, err := netip.ParseAddr(name); err == nil && ip.Is6() {
 			return &hostos.SockaddrInet6{Addr: ip.As16()}, nil
 		}
 	}
-	if af == unix.AF_INET || af == unix.AF_UNSPEC {
+	if af == afInet || af == afUnspec {
 		if a, ok := inetAton(name); ok {
 			return &hostos.SockaddrInet4{Addr: a}, nil
 		}
 	}
 	res, err := n.GetAddrInfo(&name, nil, hostos.AddrInfo{Family: af})
-	if ge, ok := err.(*hostos.GaiError); ok && int64(ge.Code) == socketConsts["EAI_NONAME"] && af == unix.AF_UNSPEC {
-		res, err = n.GetAddrInfo(&name, nil, hostos.AddrInfo{Family: unix.AF_INET})
+	if ge, ok := err.(*hostos.GaiError); ok && ge.Code == r.sockConst("EAI_NONAME") && af == afUnspec {
+		res, err = n.GetAddrInfo(&name, nil, hostos.AddrInfo{Family: afInet})
 	}
 	if err != nil {
 		return nil, r.gaiErr(err)
@@ -447,8 +554,9 @@ func inetAton(s string) ([4]byte, bool) {
 // getsockaddrarg is getsockaddrarg: an address argument of the socket's family.
 func (r *Runtime) getsockaddrarg(st mem.Ref, v Value, caller string) (hostos.Sockaddr, error) {
 	family := r.ioInt(st, skFamily)
-	switch family {
-	case unix.AF_UNIX:
+	afUnix, hasUnix := socketConstTables[r.platform()]["AF_UNIX"]
+	switch {
+	case hasUnix && family == int(afUnix):
 		var path string
 		u := r.unwrap(v)
 		if u[0] == value.KindString {
@@ -472,7 +580,7 @@ func (r *Runtime) getsockaddrarg(st mem.Ref, v Value, caller string) (hostos.Soc
 			return nil, raise("OSError", "AF_UNIX path too long")
 		}
 		return &hostos.SockaddrUnix{Name: path}, nil
-	case unix.AF_INET, unix.AF_INET6:
+	case family == r.sockConst("AF_INET") || family == r.sockConst("AF_INET6"):
 		return r.inetSockaddrArg(v, family, caller)
 	}
 	return r.familySockaddrArg(st, family, v, caller)
@@ -480,15 +588,19 @@ func (r *Runtime) getsockaddrarg(st mem.Ref, v Value, caller string) (hostos.Soc
 
 // inetSockaddrArg is getsockaddrarg for AF_INET and AF_INET6.
 func (r *Runtime) inetSockaddrArg(v Value, family int, caller string) (hostos.Sockaddr, error) {
-	name := map[int]string{unix.AF_INET: "AF_INET", unix.AF_INET6: "AF_INET6"}[family]
+	inet4 := family == r.sockConst("AF_INET")
+	name := "AF_INET6"
+	if inet4 {
+		name = "AF_INET"
+	}
 	if r.unwrap(v)[0] != model.KTuple {
 		return nil, raise("TypeError", "%s(): %s address must be tuple, not %s", caller, name, r.typeName(v))
 	}
 	items := r.tupleItems(r.unwrap(v))
-	if family == unix.AF_INET && len(items) != 2 {
+	if inet4 && len(items) != 2 {
 		return nil, raise("TypeError", "AF_INET address must be a pair (host, port)")
 	}
-	if family == unix.AF_INET6 && (len(items) < 2 || len(items) > 4) {
+	if !inet4 && (len(items) < 2 || len(items) > 4) {
 		return nil, raise("TypeError", "AF_INET6 address must be a tuple (host, port[, flowinfo[, scopeid]])")
 	}
 	host, err := r.idnaHost(items[0])
@@ -522,7 +634,7 @@ func (r *Runtime) inetSockaddrArg(v Value, family int, caller string) (hostos.So
 	if port < 0 || port > 0xffff {
 		return nil, raise("OverflowError", "%s(): port must be 0-65535.", caller)
 	}
-	if family == unix.AF_INET {
+	if inet4 {
 		a := *sa.(*hostos.SockaddrInet4)
 		a.Port = port
 		return &a, nil
@@ -538,7 +650,7 @@ func (r *Runtime) inetSockaddrArg(v Value, family int, caller string) (hostos.So
 func init() {
 	cls := "_socket.socket"
 	ioNewDef(cls, func(r *Runtime, args []Value) (Value, error) {
-		return r.ioNew(args[0], ioSocket, rawInt(-1), rawInt(unix.AF_INET), rawInt(unix.SOCK_STREAM), rawInt(0), rawInt(-1))
+		return r.ioNew(args[0], ioSocket, rawInt(-1), rawInt(int64(r.sockConst("AF_INET"))), rawInt(int64(r.sockConst("SOCK_STREAM"))), rawInt(0), rawInt(-1))
 	})
 	initParser := &clinicParser{"socket", 0, []string{"family", "type", "proto", "fileno"}}
 	ioKw(cls, "__init__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -564,25 +676,43 @@ func init() {
 		}
 		fileno := a[3]
 		fd := -1
-		if fileno[0] == 0 || fileno[0] == model.KNone {
+		switch {
+		case fileno[0] == 0 || fileno[0] == model.KNone:
 			if err := r.audit("socket.__new__", []Value{args[0], Int(int64(family)), Int(int64(typ)), Int(int64(proto))}); err != nil {
 				return Value{}, err
 			}
 			if family == -1 {
-				family = unix.AF_INET
+				family = r.sockConst("AF_INET")
 			}
 			if typ == -1 {
-				typ = unix.SOCK_STREAM
+				typ = r.sockConst("SOCK_STREAM")
 			}
 			if proto == -1 {
 				proto = 0
 			}
-			h, err := n.Socket(family, typ&^(sockNonblock|sockCloexec), proto)
+			h, err := n.Socket(family, typ&^r.sockTypeFlags(), proto)
 			if err != nil {
 				return Value{}, r.osErr(err)
 			}
-			fd = r.newRawFD(h, typ&sockNonblock == 0)
-		} else {
+			fd = r.adoptSocket(h, typ&r.sockConst("SOCK_NONBLOCK") == 0)
+		case r.handleSockets() && fileno[0] == model.KBytes:
+			// A socket another process shared (socket.share): its WSAPROTOCOL_INFOW.
+			ws, err := r.winSockets()
+			if err != nil {
+				return Value{}, err
+			}
+			info := r.bytesOf(fileno)
+			if len(info) != ws.ShareInfoSize() {
+				return Value{}, raise("ValueError", "socket descriptor string has wrong size, should be %d bytes.", ws.ShareInfoSize())
+			}
+			family, typ, proto = ws.ShareInfoKind([]byte(info))
+			if err := r.audit("socket.__new__", []Value{args[0], Int(int64(family)), Int(int64(typ)), Int(int64(proto))}); err != nil {
+				return Value{}, err
+			}
+			if fd, err = ws.SocketFromShare([]byte(info)); err != nil {
+				return Value{}, r.osErr(err)
+			}
+		default:
 			// PyLong_AsSocket_t: PyLong_AsLong, __index__ taken.
 			iv, err := r.toIndex(fileno)
 			if err != nil {
@@ -592,23 +722,26 @@ func init() {
 			if !ok {
 				return Value{}, raise("OverflowError", "Python int too large to convert to C long")
 			}
-			if n64 < 0 {
+			// Windows' SOCKET is unsigned: only INVALID_SOCKET (-1) is refused here.
+			if n64 < 0 && (!r.handleSockets() || n64 == -1) {
 				return Value{}, raise("ValueError", "negative file descriptor")
 			}
 			fd = int(n64)
-			h, ok := r.hostFdOf(fd)
-			if !ok {
-				return Value{}, r.osErr(syscall.EBADF)
+			h := fd
+			if !r.handleSockets() {
+				if h, ok = r.hostFdOf(fd); !ok {
+					return Value{}, r.osErr(syscall.EBADF)
+				}
 			}
 			if sa, err := n.Getsockname(h); err == nil {
 				if family == -1 {
-					family = sockaddrFamily(sa)
+					family = r.sockaddrFamily(sa)
 				}
-			} else if family == -1 || hostos.Errno(err) == syscall.EBADF || hostos.Errno(err) == syscall.ENOTSOCK {
+			} else if family == -1 || r.notSocket(err) {
 				return Value{}, r.osErr(err)
 			}
 			if typ == -1 {
-				b, err := n.Getsockopt(h, unix.SOL_SOCKET, unix.SO_TYPE, 4)
+				b, err := n.Getsockopt(h, r.sockConst("SOL_SOCKET"), r.sockConst("SO_TYPE"), 4)
 				if err != nil {
 					return Value{}, r.osErr(err)
 				}
@@ -616,29 +749,23 @@ func init() {
 			}
 			if proto == -1 {
 				proto = 0
-				if so, ok := socketConsts["SO_PROTOCOL"]; ok {
-					b, err := n.Getsockopt(h, unix.SOL_SOCKET, int(so), 4)
+				if so, ok := socketConstTables[r.platform()]["SO_PROTOCOL"]; ok {
+					b, err := n.Getsockopt(h, r.sockConst("SOL_SOCKET"), int(so), 4)
 					if err != nil {
 						return Value{}, r.osErr(err)
 					}
 					proto = int(int32(binary.NativeEndian.Uint32(pad4(b))))
 				}
 			}
-		}
-		if h, ok := r.hostFdOf(fd); ok {
-			// A descriptor that came from elsewhere (received, inherited) is made non-blocking on the
-			// host like the sockets made here; its program-visible flag stays as it was.
-			fl, err := r.hostFcntl(h, unix.F_GETFL, 0)
-			if err == nil {
-				_, err = r.hostFcntl(h, unix.F_SETFL, fl|unix.O_NONBLOCK)
-			}
-			if err != nil {
+			// A socket that came from elsewhere (received, inherited) is made non-blocking on the host
+			// like the sockets made here; its program-visible flag stays as it was.
+			if err := r.hostSocketNonblocking(h); err != nil {
 				return Value{}, r.osErr(err)
 			}
 		}
 		r.ioSetInt(st, skFd, fd)
 		r.ioSetInt(st, skFamily, family)
-		r.ioSetInt(st, skType, typ&^(sockNonblock|sockCloexec))
+		r.ioSetInt(st, skType, typ&^r.sockTypeFlags())
 		r.ioSetInt(st, skProto, proto)
 		return None, r.initSockTimeout(st, typ)
 	})
@@ -684,7 +811,7 @@ func init() {
 		}); err != nil {
 			return Value{}, err
 		}
-		fd := r.newRawFD(nfd, true)
+		fd := r.adoptSocket(nfd, true)
 		addr, err := r.makeSockaddr(sa, r.ioInt(st, skProto))
 		if err != nil {
 			return Value{}, err
@@ -716,7 +843,7 @@ func init() {
 	noArgs("close", func(r *Runtime, self Value, st mem.Ref) (Value, error) {
 		if fd := r.ioInt(st, skFd); fd >= 0 {
 			r.ioSetInt(st, skFd, -1)
-			if err := r.closeFD(fd); err != nil && err != syscall.ECONNRESET {
+			if err := r.closeSocket(fd); err != nil && !r.connReset(err) {
 				return Value{}, r.osErr(err)
 			}
 		}
@@ -754,14 +881,14 @@ func init() {
 		switch {
 		case cerr == nil:
 			return Int(0), nil
-		case cerr == syscall.EINPROGRESS && timeout != 0:
+		case connectPending(cerr) && timeout != 0:
 		case raiseErr:
 			return Value{}, r.osErr(cerr)
 		default:
-			return Int(int64(hostos.Errno(cerr))), nil
+			return Int(r.sockErrno(cerr)), nil
 		}
 		werr := r.sockCallRaw(st, true, true, timeout, func(h int) error {
-			b, err := n.Getsockopt(h, unix.SOL_SOCKET, unix.SO_ERROR, 4)
+			b, err := n.Getsockopt(h, r.sockConst("SOL_SOCKET"), r.sockConst("SO_ERROR"), 4)
 			if err != nil {
 				return err
 			}
@@ -777,8 +904,11 @@ func init() {
 		case isErrno && raiseErr:
 			return Value{}, r.osErr(no)
 		case isErrno:
-			return Int(int64(hostos.Errno(no))), nil
+			return Int(r.sockErrno(no)), nil
 		case !raiseErr && r.errIs(werr, "TimeoutError"):
+			if r.handleSockets() {
+				return Int(wsaEWouldBlock), nil
+			}
 			return Int(int64(syscall.EWOULDBLOCK)), nil
 		}
 		return Value{}, werr
@@ -861,6 +991,69 @@ func init() {
 		}
 		return r.newBytes(string(b))
 	})
+	// ioctl is sock_ioctl: Windows' WSAIoctl of the commands socketmodule.c knows, with no output
+	// buffer; the count of bytes it returned.
+	meth("ioctl", func(r *Runtime, self Value, st mem.Ref, args []Value) (Value, error) {
+		var cmd uint64
+		var argO Value
+		if err := r.parseTuple(args, "kO:ioctl", &cmd, &argO); err != nil {
+			return Value{}, err
+		}
+		var in []byte
+		switch int(cmd) {
+		case r.sockConst("SIO_RCVALL"), r.sockConst("SIO_LOOPBACK_FAST_PATH"):
+			option := uint64(1) // RCVALL_ON
+			if err := r.parseTuple(args, "kI:ioctl", &cmd, &option); err != nil {
+				return Value{}, err
+			}
+			in = binary.LittleEndian.AppendUint32(nil, uint32(option))
+		case r.sockConst("SIO_KEEPALIVE_VALS"):
+			// struct tcp_keepalive: onoff, keepalivetime, keepaliveinterval.
+			var ka [3]uint64
+			if err := r.parseTuple(args, "k(kkk):ioctl", &cmd, &ka[0], &ka[1], &ka[2]); err != nil {
+				return Value{}, err
+			}
+			for _, x := range ka {
+				in = binary.LittleEndian.AppendUint32(in, uint32(x))
+			}
+		default:
+			return Value{}, raise("ValueError", "invalid ioctl command %d", cmd)
+		}
+		h, err := r.sockHost(st)
+		if err != nil {
+			return Value{}, err
+		}
+		ws, err := r.winSockets()
+		if err != nil {
+			return Value{}, err
+		}
+		got, err := ws.SocketIoctl(h, uint32(cmd), in)
+		if err != nil {
+			return Value{}, r.osErr(err)
+		}
+		return Int(int64(got)), nil
+	})
+	// share is sock_share: the socket's WSAPROTOCOL_INFOW for process pid, which socket(fileno=)
+	// there makes a socket from.
+	meth("share", func(r *Runtime, self Value, st mem.Ref, args []Value) (Value, error) {
+		var pid uint64
+		if err := r.parseTuple(args, "I", &pid); err != nil {
+			return Value{}, err
+		}
+		h, err := r.sockHost(st)
+		if err != nil {
+			return Value{}, err
+		}
+		ws, err := r.winSockets()
+		if err != nil {
+			return Value{}, err
+		}
+		info, err := ws.ShareSocket(h, uint32(pid))
+		if err != nil {
+			return Value{}, r.osErr(err)
+		}
+		return r.newBytes(string(info))
+	})
 	meth("setsockopt", func(r *Runtime, self Value, st mem.Ref, args []Value) (Value, error) {
 		if len(args) < 3 || len(args) > 4 {
 			return Value{}, raise("TypeError", "setsockopt expected %s %d argument%s, got %d",
@@ -920,7 +1113,7 @@ func init() {
 		if len(args) > 1 {
 			return Value{}, raise("TypeError", "listen expected at most 1 argument, got %d", len(args))
 		}
-		backlog := min(int(socketConsts["SOMAXCONN"]), 128)
+		backlog := min(r.sockConst("SOMAXCONN"), 128)
 		if len(args) == 1 {
 			var err error
 			if backlog, err = r.clinicInt(args[0]); err != nil {
@@ -963,15 +1156,22 @@ func init() {
 		}
 		return size, flags, nil
 	}
-	recvfrom := func(r *Runtime, st mem.Ref, p []byte, flags int) (int, hostos.Sockaddr, error) {
+	// recvfrom receives into p, with the sender's address where addr is set: recv(2) without one on
+	// Windows, where recvfrom fails differently on a socket not connected.
+	recvfrom := func(r *Runtime, st mem.Ref, p []byte, flags int, addr bool) (int, hostos.Sockaddr, error) {
 		n, err := r.netHost()
 		if err != nil {
 			return 0, nil, err
 		}
+		ws, _ := n.(hostos.WinSockets)
 		var got int
 		var from hostos.Sockaddr
-		err = r.sockCall(st, false, false, dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
+		err = r.sockCall(st, false, false, r.dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
 			var err error
+			if !addr && r.handleSockets() && ws != nil {
+				got, err = ws.Recv(h, p, flags)
+				return err
+			}
 			got, from, err = n.Recvfrom(h, p, flags)
 			return err
 		})
@@ -983,7 +1183,7 @@ func init() {
 			return Value{}, err
 		}
 		buf := make([]byte, size)
-		got, _, err := recvfrom(r, st, buf, flags)
+		got, _, err := recvfrom(r, st, buf, flags, false)
 		if err != nil {
 			return Value{}, err
 		}
@@ -995,7 +1195,7 @@ func init() {
 			return Value{}, err
 		}
 		buf := make([]byte, size)
-		got, from, err := recvfrom(r, st, buf, flags)
+		got, from, err := recvfrom(r, st, buf, flags, true)
 		if err != nil {
 			return Value{}, err
 		}
@@ -1055,7 +1255,7 @@ func init() {
 				return Value{}, raise("ValueError", "nbytes is greater than the length of the buffer")
 			}
 			buf := make([]byte, nbytes)
-			got, from, err := recvfrom(r, st, buf, flags)
+			got, from, err := recvfrom(r, st, buf, flags, nm == "recvfrom_into")
 			if err != nil {
 				return Value{}, err
 			}
@@ -1081,7 +1281,7 @@ func init() {
 			return 0, err
 		}
 		var sent int
-		err = r.sockCall(st, true, false, dontWait(timeout, flags), func(h int) error {
+		err = r.sockCall(st, true, false, r.dontWait(timeout, flags), func(h int) error {
 			var err error
 			sent, err = n.Sendto(h, p, flags, to)
 			return err
@@ -1326,7 +1526,7 @@ func init() {
 			r.unraisable(self, err)
 		}
 		r.ioSetInt(st, skFd, -1)
-		r.closeFD(fd)
+		r.closeSocket(fd)
 		return None, nil
 	})
 	for i, f := range []string{"family", "type", "proto"} {
@@ -1347,9 +1547,6 @@ func init() {
 	})
 }
 
-// sockNonblock and sockCloexec are the SOCK_* flags type may carry (Linux; none on macOS).
-var sockNonblock, sockCloexec = int(socketConsts["SOCK_NONBLOCK"]), int(socketConsts["SOCK_CLOEXEC"])
-
 func pad4(b []byte) []byte {
 	if len(b) >= 4 {
 		return b
@@ -1359,18 +1556,62 @@ func pad4(b []byte) []byte {
 	return out
 }
 
-func sockaddrFamily(sa hostos.Sockaddr) int {
+func (r *Runtime) sockaddrFamily(sa hostos.Sockaddr) int {
 	switch a := sa.(type) {
 	case *hostos.SockaddrInet4:
-		return unix.AF_INET
+		return r.sockConst("AF_INET")
 	case *hostos.SockaddrInet6:
-		return unix.AF_INET6
+		return r.sockConst("AF_INET6")
 	case *hostos.SockaddrUnix:
-		return unix.AF_UNIX
+		return r.sockConst("AF_UNIX")
 	case *hostos.SockaddrRaw:
 		return a.Family
 	}
-	return unix.AF_UNSPEC
+	return r.sockConst("AF_UNSPEC")
+}
+
+// connectPending is whether a non-blocking connect is under way: EINPROGRESS, or on Windows
+// WSAEWOULDBLOCK (socketmodule.c's SOCK_INPROGRESS_ERR there).
+func connectPending(err error) bool {
+	if code, ok := hostos.WinError(err); ok {
+		return code == wsaEWouldBlock
+	}
+	return err == syscall.EINPROGRESS
+}
+
+// wsaEWouldBlock is WSAEWOULDBLOCK, Windows' SOCK_TIMEOUT_ERR.
+const wsaEWouldBlock = 10035
+
+// sockErrno is the number connect_ex gives for a failure: the errno, or on Windows the system's
+// code (WSAGetLastError).
+func (r *Runtime) sockErrno(err error) int64 {
+	if code, ok := hostos.WinError(err); ok && r.platform() == "windows" {
+		return int64(int32(code))
+	}
+	return int64(hostos.Errno(err))
+}
+
+// connReset is whether a close failed with ECONNRESET (WSAECONNRESET on Windows), which socket.close
+// ignores.
+func (r *Runtime) connReset(err error) bool {
+	if code, ok := hostos.WinError(err); ok {
+		return code == wsaEConnReset
+	}
+	return hostos.Errno(err) == syscall.ECONNRESET
+}
+
+// wsaEConnReset is WSAECONNRESET.
+const wsaEConnReset = 10054
+
+// notSocket is whether a host error says a descriptor is no socket: EBADF or ENOTSOCK, or on
+// Windows WSAENOTSOCK, which is both there.
+func (r *Runtime) notSocket(err error) bool {
+	if r.handleSockets() {
+		code, ok := hostos.WinError(err)
+		return ok && code == wsaENotSock
+	}
+	no := hostos.Errno(err)
+	return no == syscall.EBADF || no == syscall.ENOTSOCK
 }
 
 // socketParseTimeout is socket_parse_timeout: nanoseconds, -1 for None.
@@ -1412,8 +1653,53 @@ func (r *Runtime) sendmsgIovec(v Value) ([]byte, error) {
 	return data, nil
 }
 
-// cmsgDataOff is CMSG_DATA's offset in a control message.
-var cmsgDataOff = unix.CmsgLen(0)
+// cmsgLayout is the platform's struct cmsghdr: the size of its cmsg_len (size_t on Linux, socklen_t
+// on macOS), which cmsg_level and cmsg_type (ints) follow, and the alignment CMSG_ALIGN rounds to.
+func (r *Runtime) cmsgLayout() (lenSize, align int) {
+	if r.platform() == "darwin" {
+		return 4, 4
+	}
+	return int(unsafe.Sizeof(uintptr(0))), int(unsafe.Sizeof(uintptr(0)))
+}
+
+func (r *Runtime) cmsgAlign(n int) int {
+	_, a := r.cmsgLayout()
+	return (n + a - 1) &^ (a - 1)
+}
+
+// cmsgLen is CMSG_LEN(n): the header, aligned, and n bytes of data; CMSG_DATA's offset is cmsgLen(0).
+func (r *Runtime) cmsgLen(n int) int {
+	l, _ := r.cmsgLayout()
+	return r.cmsgAlign(l+8) + n
+}
+
+// cmsgSpace is CMSG_SPACE(n): cmsgLen(n) padded to the alignment.
+func (r *Runtime) cmsgSpace(n int) int {
+	l, _ := r.cmsgLayout()
+	return r.cmsgAlign(l+8) + r.cmsgAlign(n)
+}
+
+// cmsgHeader is the control message header at the start of b: cmsg_len, cmsg_level, cmsg_type.
+func (r *Runtime) cmsgHeader(b []byte) (clen, level, typ int) {
+	l, _ := r.cmsgLayout()
+	if l == 8 {
+		clen = int(binary.NativeEndian.Uint64(b))
+	} else {
+		clen = int(binary.NativeEndian.Uint32(b))
+	}
+	return clen, int(int32(binary.NativeEndian.Uint32(b[l:]))), int(int32(binary.NativeEndian.Uint32(b[l+4:])))
+}
+
+func (r *Runtime) putCmsgHeader(b []byte, clen, level, typ int) {
+	l, _ := r.cmsgLayout()
+	if l == 8 {
+		binary.NativeEndian.PutUint64(b, uint64(clen))
+	} else {
+		binary.NativeEndian.PutUint32(b, uint32(clen))
+	}
+	binary.NativeEndian.PutUint32(b[l:], uint32(int32(level)))
+	binary.NativeEndian.PutUint32(b[l+4:], uint32(int32(typ)))
+}
 
 // recvmsg is sock_recvmsg_guts: the data into buf, then the ancillary data, the flags and the
 // address. Descriptors received with SCM_RIGHTS become the program's.
@@ -1428,7 +1714,7 @@ func (r *Runtime) recvmsg(st mem.Ref, buf []byte, anc, flags int) (int, []Value,
 	oob := make([]byte, anc)
 	var got, oobn, rflags int
 	var from hostos.Sockaddr
-	if err := r.sockCall(st, false, false, dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
+	if err := r.sockCall(st, false, false, r.dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
 		var err error
 		got, oobn, rflags, from, err = n.Recvmsg(h, buf, oob, flags)
 		return err
@@ -1436,24 +1722,23 @@ func (r *Runtime) recvmsg(st mem.Ref, buf []byte, anc, flags int) (int, []Value,
 		return 0, nil, err
 	}
 	var anclist []Value
-	for off := 0; off+cmsgDataOff <= oobn; {
-		h := (*unix.Cmsghdr)(unsafe.Pointer(&oob[off]))
-		clen := int(h.Len)
-		if clen < cmsgDataOff || off+clen > oobn {
+	dataOff := r.cmsgLen(0)
+	for off := 0; off+dataOff <= oobn; {
+		clen, level, typ := r.cmsgHeader(oob[off:])
+		if clen < dataOff || off+clen > oobn {
 			if err := r.warn("RuntimeWarning", "received malformed or improperly-truncated ancillary data"); err != nil {
 				return 0, nil, err
 			}
-			if clen < cmsgDataOff {
+			if clen < dataOff {
 				break
 			}
 			clen = oobn - off
 		}
-		data := append([]byte(nil), oob[off+cmsgDataOff:off+clen]...)
-		if h.Level == unix.SOL_SOCKET && h.Type == unix.SCM_RIGHTS {
+		data := append([]byte(nil), oob[off+dataOff:off+clen]...)
+		if level == r.sockConst("SOL_SOCKET") && typ == r.sockConst("SCM_RIGHTS") {
 			for i := 0; i+4 <= len(data); i += 4 {
 				hfd := int(int32(binary.NativeEndian.Uint32(data[i:])))
-				fl, err := r.hostFcntl(hfd, unix.F_GETFL, 0)
-				binary.NativeEndian.PutUint32(data[i:], uint32(r.newRawFD(hfd, err != nil || fl&unix.O_NONBLOCK == 0)))
+				binary.NativeEndian.PutUint32(data[i:], uint32(r.newRawFD(hfd, r.hostBlocking(hfd))))
 			}
 		}
 		b, err := r.newBytes(string(data))
@@ -1461,13 +1746,13 @@ func (r *Runtime) recvmsg(st mem.Ref, buf []byte, anc, flags int) (int, []Value,
 			return 0, nil, err
 		}
 		r.hold(b)
-		t, err := r.newTuple([]Value{Int(int64(h.Level)), Int(int64(h.Type)), b})
+		t, err := r.newTuple([]Value{Int(int64(level)), Int(int64(typ)), b})
 		if err != nil {
 			return 0, nil, err
 		}
 		r.hold(t)
 		anclist = append(anclist, t)
-		off += unix.CmsgSpace(clen - cmsgDataOff)
+		off += r.cmsgSpace(clen - dataOff)
 	}
 	l, err := r.newList(anclist)
 	if err != nil {
@@ -1526,7 +1811,7 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 				return Value{}, err
 			}
 			payload := append([]byte(nil), b...)
-			if level == unix.SOL_SOCKET && typ == unix.SCM_RIGHTS {
+			if level == r.sockConst("SOL_SOCKET") && typ == r.sockConst("SCM_RIGHTS") {
 				for i := 0; i+4 <= len(payload); i += 4 {
 					fd := int(int32(binary.NativeEndian.Uint32(payload[i:])))
 					h, ok := r.hostFdOf(fd)
@@ -1537,11 +1822,9 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 				}
 			}
 			off := len(oob)
-			oob = append(oob, make([]byte, unix.CmsgSpace(len(payload)))...)
-			h := (*unix.Cmsghdr)(unsafe.Pointer(&oob[off]))
-			h.Level, h.Type = int32(level), int32(typ)
-			h.SetLen(unix.CmsgLen(len(payload)))
-			copy(oob[off+cmsgDataOff:], payload)
+			oob = append(oob, make([]byte, r.cmsgSpace(len(payload)))...)
+			r.putCmsgHeader(oob[off:], r.cmsgLen(len(payload)), level, typ)
+			copy(oob[off+r.cmsgLen(0):], payload)
 		}
 	}
 	flags := 0
@@ -1569,7 +1852,7 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	var sent int
-	if err := r.sockCall(st, true, false, dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
+	if err := r.sockCall(st, true, false, r.dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
 		var err error
 		sent, err = n.Sendmsg(h, data, oob, to, flags)
 		return err

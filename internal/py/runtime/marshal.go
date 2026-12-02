@@ -645,7 +645,7 @@ func (m *marshalR) stub() (Value, error) {
 // to the unit stored under key. The unit goes back into the store; the .pyc is left as it is.
 func (r *Runtime) stubSource(key unitcache.Key, file, pkg string, fi int) (Value, error) {
 	missing := raise("ValueError", "bad marshal data (code unit not in the compile cache)")
-	src, ok, err := r.readSource(file)
+	src, _, ok, err := r.readSource(file)
 	if err != nil || !ok {
 		return Value{}, missing
 	}
@@ -654,7 +654,7 @@ func (r *Runtime) stubSource(key unitcache.Key, file, pkg string, fi int) (Value
 	if spec.Key() != key {
 		return Value{}, missing
 	}
-	u, err := r.compileUnit(src, file, compiler.ModeExec, pkg, optimize, opts, false)
+	u, err := r.compileUnit(src, "", file, compiler.ModeExec, pkg, optimize, opts, false)
 	if err != nil {
 		return Value{}, err
 	}

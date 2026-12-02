@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"encoding/binary"
-	"fmt"
 	"math"
 	"strings"
 	"syscall"
@@ -67,24 +66,6 @@ func (r *Runtime) ifName(index int) string {
 		}
 	}
 	return ""
-}
-
-// setbdaddr is setbdaddr: "XX:XX:XX:XX:XX:XX" into bdaddr_t, which holds it backwards.
-func setbdaddr(s string, b []byte) error {
-	var o [6]uint
-	var tail byte
-	n, _ := fmt.Sscanf(s, "%X:%X:%X:%X:%X:%X%c", &o[5], &o[4], &o[3], &o[2], &o[1], &o[0], &tail)
-	if n != 6 || (o[0]|o[1]|o[2]|o[3]|o[4]|o[5]) >= 256 {
-		return raise("OSError", "bad bluetooth address")
-	}
-	for i := range o {
-		b[i] = byte(o[i])
-	}
-	return nil
-}
-
-func makebdaddr(b []byte) string {
-	return fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", b[5], b[4], b[3], b[2], b[1], b[0])
 }
 
 // canIfIndex resolves an AF_CAN interface name, "" meaning any.
@@ -547,7 +528,7 @@ func sendmsgAfalgDef(cls string) {
 			return Value{}, err
 		}
 		var sent int
-		if err := r.sockCall(st, true, false, dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
+		if err := r.sockCall(st, true, false, r.dontWait(r.sockTimeoutNow(st), flags), func(h int) error {
 			var err error
 			sent, err = n.Sendmsg(h, data, oob, nil, flags)
 			return err
@@ -557,6 +538,9 @@ func sendmsgAfalgDef(cls string) {
 		return Int(int64(sent)), nil
 	})
 }
+
+// cmsgDataOff is CMSG_DATA's offset in a control message.
+var cmsgDataOff = unix.CmsgLen(0)
 
 // cmsg appends a control message of the given cmsg_len, padded to CMSG_SPACE.
 func cmsg(oob []byte, level, typ int, data []byte, clen int) []byte {

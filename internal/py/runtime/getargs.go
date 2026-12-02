@@ -37,6 +37,9 @@ func (r *Runtime) parseItems(items []Value, format string, single bool, dst ...a
 	minArgs, maxArgs := -1, 0
 	for i := 0; i < len(format); i++ {
 		switch c := format[i]; {
+		case c == '(':
+			i = groupEnd(format, i)
+			maxArgs++
 		case c == '|':
 			minArgs = maxArgs
 		case c == '*' || c == '&' || c == 't' && i > 0 && format[i-1] == 'e':
@@ -75,10 +78,16 @@ func (r *Runtime) parseItems(items []Value, format string, single bool, dst ...a
 		arg++
 		var msg string
 		var err error
-		if c == 'e' {
+		switch {
+		case c == '(':
+			end := groupEnd(format, i)
+			var used int
+			msg, used, err = r.convertTuple(v, format[i+1:end], dst[d:])
+			i, d = end, d+used-1
+		case c == 'e':
 			msg, err = r.convertEncoded(v, dst[d].(string), dst[d+1].(*string))
 			d++
-		} else {
+		default:
 			msg, err = r.convertSimple(c, format[i+1:], v, dst[d])
 		}
 		if c == 'e' || c == 'y' || c == 'O' && strings.HasPrefix(format[i+1:], "&") {
@@ -96,13 +105,80 @@ func (r *Runtime) parseItems(items []Value, format string, single bool, dst ...a
 			if fname != "" {
 				prefix = fname + "() "
 			}
-			if single {
-				return raise("TypeError", "%sargument %s", prefix, msg)
+			sep := " "
+			if strings.HasPrefix(msg, ",") {
+				sep = ""
 			}
-			return raise("TypeError", "%sargument %d %s", prefix, arg, msg)
+			if single {
+				return raise("TypeError", "%sargument%s%s", prefix, sep, msg)
+			}
+			return raise("TypeError", "%sargument %d%s%s", prefix, arg, sep, msg)
 		}
 	}
 	return nil
+}
+
+// groupEnd is the index of the ')' closing the group format[open] begins.
+func groupEnd(format string, open int) int {
+	depth := 0
+	for i := open; i < len(format); i++ {
+		switch format[i] {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth == 0 {
+				return i
+			}
+		}
+	}
+	return len(format) - 1
+}
+
+// convertTuple is converttuple: v a sequence (not bytes) of one item for each unit of format sub
+// (single-letter codes and groups), converted into dst in turn. A failed item's message is prefixed
+// ", item N", as seterror names it; used is how many of dst it filled.
+func (r *Runtime) convertTuple(v Value, sub string, dst []any) (msg string, used int, err error) {
+	var units []string
+	for i := 0; i < len(sub); i++ {
+		end := i
+		if sub[i] == '(' {
+			end = groupEnd(sub, i)
+		}
+		units = append(units, sub[i:end+1])
+		i = end
+	}
+	if !r.sequenceCheck(v) || r.unwrap(v)[0] == model.KBytes {
+		return fmt.Sprintf("must be %d-item sequence, not %s", len(units), r.argTypeName(v)), 0, nil
+	}
+	items, err := r.items(v)
+	if err != nil {
+		return "", 0, err
+	}
+	r.hold(items...)
+	if len(items) != len(units) {
+		return fmt.Sprintf("must be sequence of length %d, not %d", len(units), len(items)), 0, nil
+	}
+	for i, unit := range units {
+		if unit[0] == '(' {
+			var n int
+			msg, n, err = r.convertTuple(items[i], unit[1:len(unit)-1], dst[used:])
+			used += n
+		} else {
+			msg, err = r.convertSimple(unit[0], "", items[i], dst[used])
+			used++
+		}
+		if err != nil {
+			return "", used, err
+		}
+		if msg != "" {
+			sep := " "
+			if strings.HasPrefix(msg, ",") {
+				sep = ""
+			}
+			return fmt.Sprintf(", item %d%s%s", i, sep, msg), used, nil
+		}
+	}
+	return "", used, nil
 }
 
 // argTypeName is how CPython's argument errors name v's type (_PyArg_BadArgument): None by itself.
