@@ -16,6 +16,7 @@ import (
 // address and size those of the installed code, its line that of its first instruction, writes its op
 // mix to /tmp/perf-PID.ops and its instructions' code offsets to /tmp/perf-PID.pcs.
 func TestPerfMap(t *testing.T) {
+	skipWithoutTmp(t)
 	src := "function hotPerfMapFn(n) {\n  return n + 1;\n}\nasync function hotPerfMapAsync() { return 1 }\nhotPerfMapAsync(); hotPerfMapFn(41)"
 	if got := evalStrTier(t, src, WithNative(), WithPerfMap(hostos.Real())); got != "42" {
 		t.Fatalf("got %s", got)
@@ -56,6 +57,15 @@ func TestPerfMap(t *testing.T) {
 		}
 	}
 	t.Fatalf("no line for hotPerfMapAsync in the map:\n%s", m)
+}
+
+// skipWithoutTmp skips what reads the perf map's files on a host with no /tmp, where perf reads them
+// from: the map is off there (perfMapNote).
+func skipWithoutTmp(t *testing.T) {
+	t.Helper()
+	if _, err := hostos.Real().FS.Stat("/tmp"); err != nil {
+		t.Skipf("the perf map is off on a host with no /tmp: %v", err)
+	}
 }
 
 // checkPerfMapPCs checks /tmp/perf-PID.pcs has the line of the code at addr of size bytes, function

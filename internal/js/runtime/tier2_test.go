@@ -161,6 +161,7 @@ func TestTier2CompilePanic(t *testing.T) {
 		t.Fatalf("%+v: want panics declined, nothing installed", s)
 	}
 	// The perf map's side file says why.
+	skipWithoutTmp(t)
 	log, err := os.ReadFile(fmt.Sprintf("/tmp/perf-%d.tier2", os.Getpid()))
 	if err != nil {
 		t.Fatal(err)
