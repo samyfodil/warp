@@ -136,11 +136,11 @@ func (fc *funcCompiler) emitUsingScope(resources []usingResource, bodyFn func())
 	pushFin := fc.e.Emit(bytecode.OpPushHandler, 0, kindReg, 1) // finally handler; A patched to Ldispose
 	fc.handlerStack = append(fc.handlerStack, handlerEntry{dispose: true, resources: resources, kindReg: kindReg, envDepth: fc.envBlockDepth})
 	bodyFn()
-	fc.popTryHandler()                                                            // the disposal is not under itself
-	fc.e.Emit(bytecode.OpPopHandler, 0, 0, 0)                                     // normal completion: pop the finally handler
-	fc.e.Emit(bytecode.OpLoadConst, kindReg, fc.c.constIndex(value.Number(0)), 0) // completion kind = normal
-	fc.e.PatchTarget(pushFin, fc.here())                                          // Ldispose — a throw/return unwind lands here
-	fc.restoreLexEnv(envReg)                                                      // …from an unknown depth inside the body
+	fc.popTryHandler()                        // the disposal is not under itself
+	fc.e.Emit(bytecode.OpPopHandler, 0, 0, 0) // normal completion: pop the finally handler
+	fc.loadConst(kindReg, value.Number(0))    // completion kind = normal
+	fc.e.PatchTarget(pushFin, fc.here())      // Ldispose — a throw/return unwind lands here
+	fc.restoreLexEnv(envReg)                  // …from an unknown depth inside the body
 	fc.emitDisposeSeq(resources, kindReg)
 	fc.emitReraise(kindReg)
 	fc.popTo(base)

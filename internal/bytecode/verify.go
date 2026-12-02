@@ -195,7 +195,7 @@ var opOperands = []struct {
 	{"rA rB iC", []Op{OpPyRaise}},
 	{"nA rB iC", []Op{OpPySetGlobal}},
 	{"nA", []Op{OpPyDelGlobal, OpPySetupAnnotations}},
-	{"wA iB iC", []Op{OpPyClassNS, OpPyLoadConstW}},
+	{"wA iB iC", []Op{OpPyClassNS, OpPyLoadConstW, OpLoadWideConst}},
 	{"wA uB nC", []Op{OpPyClassDeref}},
 	{"wA..C rB", []Op{OpPyUnpack}},
 	{"rA wA..B+C+1", []Op{OpPyUnpackEx}},
@@ -591,6 +591,10 @@ func (v *verifier) special(op Op, a, b, c int) error {
 		if k := b | c<<16; k >= len(v.art.Constants) {
 			return fmt.Errorf("constant %d outside the pool of %d", k, len(v.art.Constants))
 		}
+	case OpLoadWideConst:
+		if k := b | c<<16; k >= len(v.art.WideConstants) {
+			return fmt.Errorf("wide constant %d outside the %d", k, len(v.art.WideConstants))
+		}
 	case OpEnvPublish:
 		if int(v.fn.EnvShapeIdx) >= len(v.art.EnvShapes) {
 			return fmt.Errorf("env shape %d outside the %d shapes", v.fn.EnvShapeIdx, len(v.art.EnvShapes))
@@ -853,6 +857,11 @@ func verifyPools(art *Artifact) error {
 	}
 	for i, k := range art.Constants {
 		if err := constKind(art, i, k); err != nil {
+			return err
+		}
+	}
+	for i, k := range art.WideConstants {
+		if err := constKind(art, art.WideConstBase()+i, k); err != nil {
 			return err
 		}
 	}

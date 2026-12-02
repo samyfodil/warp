@@ -48,6 +48,9 @@ const (
 	OpLoadConst Op = 1 // A=dst B=const  R[A] = Constants[B]
 	OpLoadUndef Op = 2 // A=dst          R[A] = undefined
 	OpMov       Op = 3 // A=dst B=src    R[A] = R[B]   (register copy: var read/write)
+	// OpLoadWideConst loads a constant of a program too large for its constants to fit an operand,
+	// one no other instruction names (Artifact.WideConstants).
+	OpLoadWideConst Op = 6 // A=dst B=low C=high  R[A] = WideConstants[B | C<<16]
 	// Global environment. The name is a Strings-pool index (not a constant): GETGLOBAL
 	// reads a binding (throwing a ReferenceError when unbound), SETGLOBAL writes one
 	// (creating it when absent — sloppy-mode global assignment).
@@ -1385,6 +1388,7 @@ type opInfo struct {
 var ops = map[Op]opInfo{
 	OpNop:                 {"NOP", formNone},
 	OpLoadConst:           {"LOADCONST", formLoadConst},
+	OpLoadWideConst:       {"LOADWIDECONST", formABC},
 	OpLoadUndef:           {"LOADUNDEF", formA},
 	OpLoadHole:            {"LOADHOLE", formA},
 	OpMov:                 {"MOV", formAB},
@@ -2366,8 +2370,11 @@ type Artifact struct {
 	Lang      Lang
 	Code      []byte
 	Constants []value.Value
-	Funcs     []FuncProto
-	Strings   []string
+	// WideConstants are the constants past those an operand reaches, of a program with that many,
+	// which only OpLoadWideConst loads. The runtime holds them past the runtime cells (WideConstBase).
+	WideConstants []value.Value
+	Funcs         []FuncProto
+	Strings       []string
 	// SourceName and Source are the name the program was parsed under and its text, for stack traces
 	// (FuncProto.Positions are offsets into Source) and the functions' [[SourceText]].
 	SourceName string
@@ -2696,6 +2703,9 @@ func (a *Artifact) NameICConst() int { return a.LitTemplateConst() + 1 }
 // baseline code linked to count (baseline.Linker.SetCounting) counts down at its entry and back
 // edges. Undefined while the VM runs no second tier.
 func (a *Artifact) TierCountersConst() int { return a.NameICConst() + 1 }
+
+// WideConstBase is the constant-pool index of WideConstants[0], just past TierCountersConst.
+func (a *Artifact) WideConstBase() int { return a.TierCountersConst() + 1 }
 
 // Disassemble renders an artifact as human-readable text, one block per function. It is the
 // reference rendering the compiler tests assert against.

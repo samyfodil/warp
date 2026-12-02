@@ -632,7 +632,7 @@ func unitOf(art *bytecode.Artifact) jitcore.Unit {
 	return jitcore.Unit{NameIC: uint32(art.NameICConst()), GlobalCache: uint32(art.GlobalCacheConst()),
 		FnMeta: uint32(art.FnMetaConst()), ForOfTable: uint32(art.IntrinsicForOfTableConst()),
 		TypeofTable: uint32(art.TypeofTableConst()), IterScratch: uint32(art.IterScratchMirrorConst()),
-		FoldTable: uint32(art.IntrinsicFoldTableConst())}
+		FoldTable: uint32(art.IntrinsicFoldTableConst()), WideConsts: uint32(art.WideConstBase())}
 }
 
 // callWeight is what a call of a function of n instructions counts on its hotness counter: one, and

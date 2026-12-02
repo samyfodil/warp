@@ -41,11 +41,29 @@ const maxOperand = 0xFFFF
 // Compile compiles a whole program into one Artifact with a single "<main>" function whose
 // return value is the program's last expression (or undefined for an empty program).
 func Compile(p *ast.Program) (*bytecode.Artifact, error) {
-	c := &compiler{art: &bytecode.Artifact{}, consts: map[value.Value]uint16{}, strs: map[string]uint16{}}
-	if err := c.run(p); err != nil {
+	c, err := compileWith(p, func() *compiler { return newCompiler() })
+	if err != nil {
 		return nil, err
 	}
 	return c.art, nil
+}
+
+func newCompiler() *compiler {
+	return &compiler{art: &bytecode.Artifact{}, consts: map[value.Value]uint16{}, strs: map[string]uint32{}}
+}
+
+// compileWith runs the compiler mk makes over p, and if p has more constants than an operand
+// reaches, a fresh one that loads into registers through WideConstants every constant no other
+// instruction names.
+func compileWith(p *ast.Program, mk func() *compiler) (*compiler, error) {
+	c := mk()
+	err := c.run(p)
+	if errors.Is(err, errNarrowFull) {
+		c = mk()
+		c.wide = true
+		err = c.run(p)
+	}
+	return c, err
 }
 
 // CompileEvalCode compiles INDIRECT (global) eval code: like Compile, but its top-level let/const/class
@@ -54,8 +72,12 @@ func Compile(p *ast.Program) (*bytecode.Artifact, error) {
 // var environment (EvalDeclarationInstantiation). Used for `eval(...)`; a Script ($262.evalScript) uses
 // Compile (its lexicals are global).
 func CompileEvalCode(p *ast.Program) (*bytecode.Artifact, error) {
-	c := &compiler{art: &bytecode.Artifact{}, consts: map[value.Value]uint16{}, strs: map[string]uint16{}, evalCode: true}
-	if err := c.run(p); err != nil {
+	c, err := compileWith(p, func() *compiler {
+		c := newCompiler()
+		c.evalCode = true
+		return c
+	})
+	if err != nil {
 		return nil, err
 	}
 	return c.art, nil
@@ -76,9 +98,21 @@ func CompileEvalCode(p *ast.Program) (*bytecode.Artifact, error) {
 // privateNames is the enclosing class private environment (from the caller's FuncProto): a synthetic
 // private scope is pushed so the eval resolves `this.#x` to the same unforgeable mangled key.
 func CompileEvalEnv(p *ast.Program, strict, superPropOK, superCallOK, newTargetOK, argsForbidden bool, privateNames []bytecode.PrivateName) (*bytecode.Artifact, error) {
-	c := &compiler{art: &bytecode.Artifact{}, consts: map[value.Value]uint16{}, strs: map[string]uint16{},
-		evalEnv: true, evalStrict: strict, evalSuperPropOK: superPropOK, evalSuperCallOK: superCallOK, evalNewTargetOK: newTargetOK,
-		evalArgsForbidden: argsForbidden}
+	c, err := compileWith(p, func() *compiler {
+		c := newCompiler()
+		c.evalEnv, c.evalStrict, c.evalSuperPropOK, c.evalSuperCallOK, c.evalNewTargetOK = true, strict, superPropOK, superCallOK, newTargetOK
+		c.evalArgsForbidden = argsForbidden
+		c.privateBase(privateNames)
+		return c
+	})
+	if err != nil {
+		return nil, err
+	}
+	return c.art, nil
+}
+
+// privateBase gives c the private names of the class enclosing a direct eval.
+func (c *compiler) privateBase(privateNames []bytecode.PrivateName) {
 	if len(privateNames) > 0 {
 		// The eval inherits the enclosing class's private names as a base scope (an eval-defined class
 		// pushes its own scope above it). The mangled key interns into the eval's own const pool but
@@ -89,10 +123,6 @@ func CompileEvalEnv(p *ast.Program, strict, superPropOK, superCallOK, newTargetO
 		}
 		c.privScopes = append(c.privScopes, scope)
 	}
-	if err := c.run(p); err != nil {
-		return nil, err
-	}
-	return c.art, nil
 }
 
 // CompileModule compiles an ES module: like Compile, but `import`/`export` declarations are
@@ -102,8 +132,12 @@ func CompileEvalEnv(p *ast.Program, strict, superPropOK, superCallOK, newTargetO
 // `import`/re-export resolves its source via OpRequireModule); `import.meta` and full live-binding /
 // circular-namespace semantics are deferred (imports read the source's namespace snapshot).
 func CompileModule(p *ast.Program) (*bytecode.Artifact, error) {
-	c := &compiler{art: &bytecode.Artifact{}, consts: map[value.Value]uint16{}, strs: map[string]uint16{}, module: true}
-	if err := c.run(p); err != nil {
+	c, err := compileWith(p, func() *compiler {
+		c := newCompiler()
+		c.module = true
+		return c
+	})
+	if err != nil {
 		return nil, err
 	}
 	c.art.ModuleRecord = c.buildModuleRecord(p)
@@ -312,8 +346,12 @@ type compiler struct {
 
 	art    *bytecode.Artifact
 	consts map[value.Value]uint16
-	strs   map[string]uint16
-	funcs  []funcEntry
+	strs   map[string]uint32
+	// wide is set for a program with more constants than an operand reaches: every constant only
+	// loaded into a register goes to the artifact's WideConstants, those of wideConsts.
+	wide       bool
+	wideConsts map[value.Value]uint32
+	funcs      []funcEntry
 	// classCounter assigns each class declaration a unique id, used to mangle its private names so
 	// two classes' `#x` never collide. privScopes is the stack of enclosing classes' private scopes
 	// (each maps a private name to its mangled name-constant index); a `#x` reference resolves
@@ -465,6 +503,9 @@ type funcEntry struct {
 // the deep emission code can refuse a node without threading an error return everywhere.
 type bailout struct{ err error }
 
+// errNarrowFull is the bailout of a program with more constants than an operand reaches.
+var errNarrowFull = fmt.Errorf("%w: too many constants", ErrUnsupported)
+
 // bail aborts compilation with an ErrUnsupported error describing the unhandled construct.
 func (c *compiler) bail(format string, args ...any) {
 	panic(bailout{err: fmt.Errorf("%w: %s", ErrUnsupported, fmt.Sprintf(format, args...))})
@@ -493,6 +534,9 @@ func (c *compiler) run(p *ast.Program) (err error) {
 	if p.Source != nil {
 		c.art.SourceName, c.art.Source = p.Source.Name, p.Source.Text // what FuncProto.Positions index
 	}
+	if c.wide {
+		c.internTypeNames()
+	}
 	c.compileProgram(p)
 	return nil
 }
@@ -503,7 +547,7 @@ func (c *compiler) constIndex(v value.Value) uint16 {
 		return i
 	}
 	if len(c.art.Constants) >= maxOperand {
-		c.bail("too many constants")
+		panic(bailout{err: errNarrowFull})
 	}
 	i := uint16(len(c.art.Constants))
 	c.art.Constants = append(c.art.Constants, v)
@@ -683,6 +727,38 @@ func (fc *funcCompiler) loadCaptured(dst uint16, name string) {
 	}
 }
 
+// wideFrom is how many constants a program has before those only loaded into a register go to
+// WideConstants, leaving the rest of the pool to those operands name.
+const wideFrom = 0x8000
+
+// loadConst loads constant v into register dst.
+func (fc *funcCompiler) loadConst(dst uint16, v value.Value) {
+	c := fc.c
+	i, ok := c.consts[v]
+	if !ok && !c.wide && len(c.art.Constants) < wideFrom {
+		i, ok = c.constIndex(v), true
+	}
+	if ok {
+		fc.e.Emit(bytecode.OpLoadConst, dst, i, 0)
+		return
+	}
+	k, ok := c.wideConsts[v]
+	if !ok {
+		if c.wideConsts == nil {
+			c.wideConsts = map[value.Value]uint32{}
+		}
+		k = uint32(len(c.art.WideConstants))
+		c.art.WideConstants = append(c.art.WideConstants, v)
+		c.wideConsts[v] = k
+	}
+	fc.e.Emit(bytecode.OpLoadWideConst, dst, uint16(k), uint16(k>>16))
+}
+
+// loadName loads property name name into register dst, as a string.
+func (fc *funcCompiler) loadName(dst uint16, name string) {
+	fc.loadConst(dst, value.StringConst(fc.c.stringIndex(name)))
+}
+
 // propNameConst interns a property name as a string constant (a StringConst in the
 // constant pool, exactly like a string literal) and returns its constant-pool index. A
 // property name rides the constant pool — not just the raw string pool — so the runtime
@@ -696,20 +772,30 @@ func (c *compiler) propNameConst(name string) uint16 {
 // stringIndex interns s into the shared string pool and returns its index, deduplicating.
 // String literals can't be heap refs at compile time, so the bytes live in the pool and a
 // value.StringConst placeholder (interned into Constants) carries this index until load.
-func (c *compiler) stringIndex(s string) uint16 {
+func (c *compiler) stringIndex(s string) uint32 {
 	if i, ok := c.strs[s]; ok {
 		return i
 	}
-	if len(c.art.Strings) >= maxOperand {
+	if len(c.art.Strings) >= math.MaxUint32 {
 		c.bail("too many strings")
 	}
-	i := uint16(len(c.art.Strings))
+	i := uint32(len(c.art.Strings))
 	c.art.Strings = append(c.art.Strings, s)
 	c.strs[s] = i
 	if typedArrayCtorNames[s] {
 		c.art.MentionsTypedArrays = true
 	}
 	return i
+}
+
+// typeName is the Strings-pool index of type name s for an operand. A program whose type names
+// came past the strings an operand reaches compiles again wide, with them first.
+func (c *compiler) typeName(s string) uint16 {
+	i := c.stringIndex(s)
+	if i > maxOperand {
+		panic(bailout{err: errNarrowFull})
+	}
+	return uint16(i)
 }
 
 // typedArrayCtorNames are the names whose mention sets Artifact.MentionsTypedArrays.
@@ -1136,7 +1222,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 func (fc *funcCompiler) emitRequireModuleDiscard(source string) {
 	mark := fc.top
 	r := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadConst, r, fc.c.propNameConst(source), 0)
+	fc.loadName(r, source)
 	fc.e.Emit(bytecode.OpRequireModule, r, r, bytecode.PhaseEvaluationTrigger)
 	fc.popTo(mark)
 }
@@ -1165,7 +1251,7 @@ func (fc *funcCompiler) emitNamespaceReturn() {
 			continue
 		}
 		r := fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, r, fc.c.propNameConst(ex.source), 0) // the specifier as a string value
+		fc.loadName(r, ex.source) // the specifier as a string value
 		fc.e.Emit(bytecode.OpRequireModule, r, r, 0)
 		srcReg[ex.source] = r
 	}
@@ -2246,8 +2332,8 @@ func (fc *funcCompiler) compileTypeofIs(operand ast.Expr, lit *ast.StringLit, ne
 		r = fc.compileExpr(operand)
 		x = r
 	}
-	si := fc.c.stringIndex(wtf8.Encode(lit.Value)) // the target type-name literal, as a Strings-pool index
-	fc.e.Emit(bytecode.OpTypeofIs, r, x, si)       // reads x before writing r — dst==x is safe
+	si := fc.c.typeName(wtf8.Encode(lit.Value)) // the target type-name literal, as a Strings-pool index
+	fc.e.Emit(bytecode.OpTypeofIs, r, x, si)    // reads x before writing r — dst==x is safe
 	if negate {
 		fc.e.Emit(bytecode.OpNot, r, r, 0) // !== / != : both operands are strings, so loose ≡ strict
 	}
@@ -2574,7 +2660,6 @@ func (fc *funcCompiler) compileYieldStar(n *ast.YieldExpr) uint16 {
 	if fc.asyncGen {
 		getC = 1 // async delegation: get the async iterator (Symbol.asyncIterator, else sync-wrapped)
 	}
-	num := func(x float64) uint16 { return fc.c.constIndex(value.Number(x)) }
 
 	rsrc := fc.compileExpr(n.Arg) // base — also the yield* expression's result register
 	iter := fc.pushTemp()
@@ -2590,7 +2675,7 @@ func (fc *funcCompiler) compileYieldStar(n *ast.YieldExpr) uint16 {
 	res := fc.pushTemp()    // the inner result (a promise in an async generator)
 	status := fc.pushTemp() // OpYieldStarResume status; MUST be res+1
 	fc.e.Emit(bytecode.OpLoadUndef, sent, 0, 0)
-	fc.e.Emit(bytecode.OpLoadConst, mode, num(0), 0) // resumeNext
+	fc.loadConst(mode, value.Number(0)) // resumeNext
 	loopBase := fc.top
 
 	var jExit int // forward jump to the done/break path; patched at end
@@ -2625,7 +2710,7 @@ func (fc *funcCompiler) compileYieldStar(n *ast.YieldExpr) uint16 {
 	// yield* expression evaluates to value.
 	two := fc.pushTemp()
 	isRet := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadConst, two, num(2), 0)
+	fc.loadConst(two, value.Number(2))
 	fc.e.Emit(bytecode.OpStrictEq, isRet, mode, two)
 	jNotRet := fc.e.Emit(bytecode.OpJumpIfFalse, 0, isRet, 0)
 	fc.e.Emit(bytecode.OpReturn, dval, 0, 0)
@@ -2763,10 +2848,10 @@ func (fc *funcCompiler) compileTryFinally(n *ast.TryStmt) {
 	} else {
 		fc.compileBlock(n.Body)
 	}
-	fc.popTryHandler()                                                            // the finally is not under itself
-	fc.e.Emit(bytecode.OpPopHandler, 0, 0, 0)                                     // normal completion: pop the finally handler
-	fc.e.Emit(bytecode.OpLoadConst, kindReg, fc.c.constIndex(value.Number(0)), 0) // completion kind = normal
-	fc.e.PatchTarget(pushFin, fc.here())                                          // Lfin — a throw/return unwind lands here, completion already set
+	fc.popTryHandler()                        // the finally is not under itself
+	fc.e.Emit(bytecode.OpPopHandler, 0, 0, 0) // normal completion: pop the finally handler
+	fc.loadConst(kindReg, value.Number(0))    // completion kind = normal
+	fc.e.PatchTarget(pushFin, fc.here())      // Lfin — a throw/return unwind lands here, completion already set
 	for _, j := range region.entries {
 		fc.e.PatchTarget(j, fc.here()) // …and so does a break/continue that crossed this finally
 	}
@@ -2776,12 +2861,12 @@ func (fc *funcCompiler) compileTryFinally(n *ast.TryStmt) {
 	tailTop := fc.top
 	one := fc.pushTemp()
 	t := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(1)), 0)
+	fc.loadConst(one, value.Number(1))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
 	jNotThrow := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
 	fc.e.Emit(bytecode.OpThrow, valReg, 0, 0)
 	fc.e.PatchTarget(jNotThrow, fc.here())
-	fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(2)), 0)
+	fc.loadConst(one, value.Number(2))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
 	jNotReturn := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
 	fc.e.Emit(bytecode.OpReturn, valReg, 0, 0)
@@ -3725,7 +3810,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		rlen := fc.pushTemp()
 		fc.e.Emit(bytecode.OpGetProp, rlen, rkeys, fc.c.propNameConst("length"))
 		ri := fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, ri, fc.c.constIndex(value.Number(0)), 0)
+		fc.loadConst(ri, value.Number(0))
 		loopBase := fc.top
 
 		header := fc.here()
@@ -3773,7 +3858,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		// per dead key.
 		fc.e.PatchTarget(jDead, incr)
 		one := fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(1)), 0)
+		fc.loadConst(one, value.Number(1))
 		fc.e.Emit(bytecode.OpAdd, ri, ri, one) // i++
 		fc.popTo(loopBase)
 		fc.e.EmitJump(bytecode.OpJump, header, 0, 0) // back-edge to the condition
@@ -4079,7 +4164,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 				// register" (nested for-of never reaches native). This pre-push false is redundant at
 				// runtime (the header store overwrites before any read); it exists only to make the
 				// push-time type a spillable rtBoolean. One store, not a merge/regalloc change.
-				fc.e.Emit(bytecode.OpLoadConst, prologReg, fc.c.constIndex(value.False), 0)
+				fc.loadConst(prologReg, value.False)
 			}
 			closeEnvReg = fc.saveLexEnv()                            // Lclose runs at the loop's depth, not the body's
 			pushH = fc.e.Emit(bytecode.OpPushHandler, 0, kindReg, 1) // A patched to Lclose below
@@ -4093,7 +4178,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 
 		header := fc.here()
 		if prologReg != 0xFFFF {
-			fc.e.Emit(bytecode.OpLoadConst, prologReg, fc.c.constIndex(value.False), 0) // re-enter the prologue each step
+			fc.loadConst(prologReg, value.False) // re-enter the prologue each step
 		}
 		result := fc.pushTemp()
 		fc.e.Emit(bytecode.OpIterNext, result, iter, nextReg) // call the cached next() (no argument)
@@ -4137,7 +4222,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 			fc.e.PatchTarget(jBody, fc.here())
 		}
 		if prologReg != 0xFFFF {
-			fc.e.Emit(bytecode.OpLoadConst, prologReg, fc.c.constIndex(value.True), 0) // entering binding+body: a throw now closes
+			fc.loadConst(prologReg, value.True) // entering binding+body: a throw now closes
 		}
 		fc.emitFreshIterationBoxes(perIter) // fresh let/const binding per iteration
 		if n.Pat != nil {
@@ -4501,7 +4586,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		// existing namespace-snapshot limitation (shared with dynamic import and `export … from`).
 		mark := fc.top
 		ns := fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, ns, fc.c.propNameConst(n.Source), 0) // the specifier as a string value
+		fc.loadName(ns, n.Source) // the specifier as a string value
 		switch n.Phase {
 		case ast.PhaseSource:
 			// `import source x from "mod"`: LOAD the module (never link, never evaluate) and bind x to its
@@ -5464,7 +5549,7 @@ func (fc *funcCompiler) envLeafRef(name string) (uint16, bool) {
 // register plus one flag register per consulted with-scope) stays live until withLeafStore consumes it.
 func (fc *funcCompiler) withLeafRef(name string) *withCapturedRef {
 	r := &withCapturedRef{nameReg: fc.pushTemp(), flags: make([]uint16, len(fc.withScopes)), floor: fc.withFloor(name)}
-	fc.e.Emit(bytecode.OpLoadConst, r.nameReg, fc.c.propNameConst(name), 0)
+	fc.loadName(r.nameReg, name)
 	for i := len(fc.withScopes) - 1; i >= r.floor; i-- {
 		r.flags[i] = fc.pushTemp()
 		fc.e.Emit(bytecode.OpWithHas, r.flags[i], r.nameReg, fc.withScopes[i].obj)
@@ -5673,7 +5758,7 @@ func (fc *funcCompiler) emitCrossing(lc *loopCtx, isContinue bool, from int) {
 			r := h.fin
 			kind := r.nextKind
 			r.nextKind++
-			fc.e.Emit(bytecode.OpLoadConst, r.kindReg, fc.c.constIndex(value.Number(float64(kind))), 0)
+			fc.loadConst(r.kindReg, value.Number(float64(kind)))
 			r.entries = append(r.entries, fc.e.Emit(bytecode.OpJump, 0, 0, 0))
 			next := i - 1
 			r.arms = append(r.arms, finArm{kind: kind, rest: func() { fc.emitCrossing(lc, isContinue, next) }})
@@ -5706,7 +5791,7 @@ func (fc *funcCompiler) emitCrossing(lc *loopCtx, isContinue bool, from int) {
 			mark := fc.top
 			k := fc.pushTemp()
 			fc.pushTemp() // the completion value (k+1)
-			fc.e.Emit(bytecode.OpLoadConst, k, fc.c.constIndex(value.Number(0)), 0)
+			fc.loadConst(k, value.Number(0))
 			fc.emitDisposeSeq(h.resources, k)
 			fc.emitReraise(k)
 			fc.popTo(mark)
@@ -5741,7 +5826,7 @@ func (fc *funcCompiler) emitReturnCrossing(rv uint16, from int) {
 			}
 			kind := r.nextKind
 			r.nextKind++
-			fc.e.Emit(bytecode.OpLoadConst, r.kindReg, fc.c.constIndex(value.Number(float64(kind))), 0)
+			fc.loadConst(r.kindReg, value.Number(float64(kind)))
 			r.entries = append(r.entries, fc.e.Emit(bytecode.OpJump, 0, 0, 0))
 			ret, next := r.retReg, i-1
 			r.arms = append(r.arms, finArm{kind: kind, rest: func() { fc.emitReturnCrossing(ret, next) }})
@@ -5761,7 +5846,7 @@ func (fc *funcCompiler) emitReturnCrossing(rv uint16, from int) {
 			mark := fc.top
 			k := fc.pushTemp()
 			fc.pushTemp() // the completion value (k+1)
-			fc.e.Emit(bytecode.OpLoadConst, k, fc.c.constIndex(value.Number(0)), 0)
+			fc.loadConst(k, value.Number(0))
 			fc.emitDisposeSeq(h.resources, k)
 			fc.emitReraise(k)
 			fc.popTo(mark)
@@ -5780,7 +5865,7 @@ func (fc *funcCompiler) emitFinArms(r *finRegion) {
 		mark := fc.top
 		k := fc.pushTemp()
 		t := fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, k, fc.c.constIndex(value.Number(float64(arm.kind))), 0)
+		fc.loadConst(k, value.Number(float64(arm.kind)))
 		fc.e.Emit(bytecode.OpStrictEq, t, r.kindReg, k)
 		jSkip := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
 		fc.popTo(mark) // the arm's own code starts from a clean top; the test is done with
@@ -5796,12 +5881,12 @@ func (fc *funcCompiler) emitReraise(kindReg uint16) {
 	mark := fc.top
 	one := fc.pushTemp()
 	t := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(1)), 0)
+	fc.loadConst(one, value.Number(1))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
 	jNotThrow := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
 	fc.e.Emit(bytecode.OpThrow, kindReg+1, 0, 0)
 	fc.e.PatchTarget(jNotThrow, fc.here())
-	fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(2)), 0)
+	fc.loadConst(one, value.Number(2))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
 	jNotReturn := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
 	fc.e.Emit(bytecode.OpReturn, kindReg+1, 0, 0)
@@ -5827,7 +5912,7 @@ func (fc *funcCompiler) emitCloseAndReraise(iter, done, kindReg uint16, force bo
 	mark := fc.top
 	one := fc.pushTemp()
 	isThrow := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(1)), 0)
+	fc.loadConst(one, value.Number(1))
 	fc.e.Emit(bytecode.OpStrictEq, isThrow, kindReg, one)
 	jProp := fc.e.Emit(bytecode.OpJumpIfFalse, 0, isThrow, 0)
 	fc.e.Emit(bytecode.OpIterClose, iter, done, cThrow) // throw completion: swallow
@@ -5884,7 +5969,7 @@ func (fc *funcCompiler) emitAsyncCloseLclose(iter, kindReg, prologReg uint16) {
 	}
 	one := fc.pushTemp()
 	isThrow := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadConst, one, fc.c.constIndex(value.Number(1)), 0)
+	fc.loadConst(one, value.Number(1))
 	fc.e.Emit(bytecode.OpStrictEq, isThrow, kindReg, one)
 	jThrow := fc.e.Emit(bytecode.OpJumpIfTrue, 0, isThrow, 0)
 	fc.popTo(mark)
@@ -6243,7 +6328,7 @@ func (fc *funcCompiler) retargetLast(dst, src uint16) bool {
 func resultOnlyOp(op bytecode.Op) bool {
 	switch op {
 	case bytecode.OpCall,
-		bytecode.OpLoadConst, bytecode.OpLoadUndef, bytecode.OpLoadSmallInt, bytecode.OpMov,
+		bytecode.OpLoadConst, bytecode.OpLoadWideConst, bytecode.OpLoadUndef, bytecode.OpLoadSmallInt, bytecode.OpMov,
 		bytecode.OpGetProp, bytecode.OpGetIndex, bytecode.OpGetUpval, bytecode.OpGetBox,
 		bytecode.OpGetGlobal, bytecode.OpGetGlobalLex,
 		bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod, bytecode.OpPow,
@@ -6710,7 +6795,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 			fc.e.Emit(bytecode.OpSetBox, fieldInitSlot, rfi, 0)
 		} else {
 			kr := fc.pushTemp()
-			fc.e.Emit(bytecode.OpLoadConst, kr, fc.c.propNameConst(bytecode.PrivateFieldInitKey), 0)
+			fc.loadName(kr, bytecode.PrivateFieldInitKey)
 			fc.e.Emit(bytecode.OpAddPrivate, rCtor, kr, rfi)
 		}
 		fc.popTo(mark)
@@ -7130,7 +7215,7 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 				if computedKey {
 					fc.e.Emit(bytecode.OpMov, exclBase+uint16(propIdx), srcKeyReg, 0)
 				} else {
-					fc.e.Emit(bytecode.OpLoadConst, exclBase+uint16(propIdx), fc.c.propNameConst(prop.Key), 0)
+					fc.loadName(exclBase+uint16(propIdx), prop.Key)
 				}
 			}
 			isMember := isMemberTargetPat(prop.Value)
@@ -7727,7 +7812,7 @@ func (fc *funcCompiler) compileSuperRef(computed bool, key string, keyExpr ast.E
 	if !computed {
 		// A static name is already a property key, so there is no coercion to order against.
 		rkey = fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, rkey, fc.c.propNameConst(key), 0)
+		fc.loadName(rkey, key)
 		rbase = fc.pushTemp()
 		fc.e.Emit(bytecode.OpSuperBase, rbase, 0, 0)
 		return rkey, rbase
@@ -7968,7 +8053,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// semantics layer on later.
 		r := fc.pushTemp()
 		si := fc.c.stringIndex(wtf8.Encode(n.Value))
-		fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.StringConst(uint32(si))), 0)
+		fc.loadConst(r, value.StringConst(uint32(si)))
 		return r
 
 	case *ast.BigIntLit:
@@ -7976,7 +8061,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// placeholder in Constants carries the index until the loader materializes a TagBigInt cell.
 		r := fc.pushTemp()
 		idx := fc.c.bigIntIndex(n.Value)
-		fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.BigIntConst(idx)), 0)
+		fc.loadConst(r, value.BigIntConst(idx))
 		return r
 
 	case *ast.RegExpLit:
@@ -8025,12 +8110,12 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if n.Value {
 			k = value.True
 		}
-		fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(k), 0)
+		fc.loadConst(r, k)
 		return r
 
 	case *ast.NullLit:
 		r := fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.Null), 0)
+		fc.loadConst(r, value.Null)
 		return r
 
 	case *ast.Ident:
@@ -8161,7 +8246,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				// A `{__proto__}` shorthand (the colon form is ProtoSetter): an ORDINARY own data property
 				// via CreateDataProperty, so it does not set the prototype.
 				rkey := fc.pushTemp()
-				fc.e.Emit(bytecode.OpLoadConst, rkey, fc.c.propNameConst(p.Key), 0)
+				fc.loadName(rkey, p.Key)
 				rv := fc.compileNamedExpr(p.Value, p.Key)
 				fc.e.Emit(bytecode.OpDefineIndex, r, rkey, rv)
 			default:
@@ -9428,7 +9513,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				// `delete <non-reference>` (e.g. `delete f()`, `delete (a, b)`): evaluate for its
 				// side effects, then yield true.
 				r := fc.compileExpr(n.X)
-				fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.True), 0)
+				fc.loadConst(r, value.True)
 				return r
 			}
 		}
@@ -9450,7 +9535,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if t, ok := literalTruthiness(n); ok && n.Op == "!" {
 			// `!0` and `!1`, a minifier's false and true, are constants, not negations at run time.
 			r := fc.pushTemp()
-			fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.Bool(t)), 0)
+			fc.loadConst(r, value.Bool(t))
 			return r
 		}
 		if op, ok := unaryOp(n.Op); ok && op != bytecode.OpTypeof {
@@ -9514,13 +9599,13 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		}
 		if t, ok := foldCompare(n, fc.constIdent); ok {
 			r := fc.pushTemp()
-			fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.Bool(t)), 0)
+			fc.loadConst(r, value.Bool(t))
 			return r
 		}
 		if s, ok := foldStringConcat(n); ok { // constant-fold string-literal `+` chains ("a"+"b" → "ab")
 			r := fc.pushTemp()
 			si := fc.c.stringIndex(wtf8.Encode(s))
-			fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.StringConst(uint32(si))), 0)
+			fc.loadConst(r, value.StringConst(uint32(si)))
 			return r
 		}
 		op, ok := binOp(n.Op)
@@ -9699,7 +9784,7 @@ func (fc *funcCompiler) compileMemberAssign(n *ast.MemberAssignExpr, discard boo
 		}
 	case n.Define: // public class field with a static name: CreateDataPropertyOrThrow via a register key
 		op, rkey = bytecode.OpDefineIndex, fc.pushTemp()
-		fc.e.Emit(bytecode.OpLoadConst, rkey, fc.c.propNameConst(n.Key), 0)
+		fc.loadName(rkey, n.Key)
 	}
 	rv, ok := fc.forwardableSlot(n.Value)
 	if !ok {
@@ -9923,7 +10008,7 @@ func (fc *funcCompiler) emitLoadNumber(r uint16, v float64) {
 		fc.e.Emit(bytecode.OpLoadSmallInt, r, uint16(i), 0)
 		return
 	}
-	fc.e.Emit(bytecode.OpLoadConst, r, fc.c.constIndex(value.Number(v)), 0)
+	fc.loadConst(r, value.Number(v))
 }
 
 // foldNumber evaluates a numeric constant expression at compile time: number literals combined by

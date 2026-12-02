@@ -691,8 +691,12 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		fr.write(a, fr.constTagged(value.Undefined, ip))
 	case bytecode.OpLoadSmallInt:
 		fr.write(a, fr.constI32(int32(int16(b)), ip))
-	case bytecode.OpLoadConst:
-		k := fr.fn.Art.Constants[b]
+	case bytecode.OpLoadConst, bytecode.OpLoadWideConst:
+		k, at := fr.fn.Art.Constants[b], int64(b)
+		if op == bytecode.OpLoadWideConst {
+			w := int(b) | int(c)<<16
+			k, at = fr.fn.Art.WideConstants[w], int64(fr.fn.Art.WideConstBase()+w)
+		}
 		switch k.Kind {
 		case value.KindNumber:
 			x := math.Float64frombits(k.Payload)
@@ -708,7 +712,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 				panic(abortInline{"a constant of another module"})
 			}
 			v := fr.val(OpLoadConst, RepTagged, ip)
-			v.Aux = int64(b)
+			v.Aux = at
 			fr.write(a, v)
 		}
 	case bytecode.OpLoadTDZ:
@@ -1038,7 +1042,7 @@ var incOps = [2][2]Op{{OpAddI32, OpAddF64}, {OpSubI32, OpSubF64}}
 // one destination register, or none.
 func exactWrites(op bytecode.Op) bool {
 	switch op {
-	case bytecode.OpLoadConst, bytecode.OpGetGlobal, bytecode.OpSetGlobal, bytecode.OpGetGlobalLex,
+	case bytecode.OpLoadConst, bytecode.OpLoadWideConst, bytecode.OpGetGlobal, bytecode.OpSetGlobal, bytecode.OpGetGlobalLex,
 		bytecode.OpSetGlobalLex, bytecode.OpToString, bytecode.OpToNumeric, bytecode.OpInc, bytecode.OpToPropertyKey,
 		bytecode.OpNeg, bytecode.OpNot, bytecode.OpBitNot, bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul,
 		bytecode.OpDiv, bytecode.OpMod, bytecode.OpPow, bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor,

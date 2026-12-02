@@ -437,7 +437,7 @@ func (fc *funcCompiler) emitArrayReduceSpliced(g uint16, hasInit bool, si *splic
 func (fc *funcCompiler) emitCallableCheck(cb uint16, method string) {
 	ok := fc.pushTemp()
 	fc.c.internTypeNames() // parity with compileTypeofIs
-	fc.e.Emit(bytecode.OpTypeofIs, ok, cb, fc.c.stringIndex("function"))
+	fc.e.Emit(bytecode.OpTypeofIs, ok, cb, fc.c.typeName("function"))
 	jCallable := fc.e.Emit(bytecode.OpJumpIfTrue, 0, ok, 0)
 	fc.e.Emit(bytecode.OpThrowTypeError, fc.c.propNameConst("Array.prototype."+method+": callback is not a function"), 0, 0)
 	fc.e.PatchTarget(jCallable, fc.here())

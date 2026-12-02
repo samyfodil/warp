@@ -280,7 +280,7 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 		// No native register effects: the catch/finally bind registers (B / B+1) are written by
 		// the RUNTIME at delivery. Not modeling that write only over-approximates liveness above
 		// the push, never under.
-	case bytecode.OpLoadConst, bytecode.OpLoadUndef, bytecode.OpLoadHole, bytecode.OpLoadSmallInt,
+	case bytecode.OpLoadConst, bytecode.OpLoadWideConst, bytecode.OpLoadUndef, bytecode.OpLoadHole, bytecode.OpLoadSmallInt,
 		bytecode.OpLoadTDZ, bytecode.OpMakeFunc, bytecode.OpNewObject, bytecode.OpLoadThis,
 		bytecode.OpLoadFuncObj, bytecode.OpGetGlobal, bytecode.OpGetGlobalLex,
 		bytecode.OpGetUpval, bytecode.OpLoadUpvalBox, // B is an upvalue index, not a register

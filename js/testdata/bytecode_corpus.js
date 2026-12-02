@@ -1,7 +1,8 @@
 // The corpus of TestBytecodeGolden (engine/bytecode_golden_test.go): programs compiled and marshaled
 // to pin what the compiler emits. A line starting with "//// " begins a snippet and names it; the text
 // above the first one is ignored. A name starting "module: " compiles as a module, "eval: " as a
-// direct-eval unit, and anything else as a script. Snippets are compiled, never run.
+// direct-eval unit, and anything else as a script. A name starting "repeat N: " stands for its text N
+// times over, $i in each the repetition's index. Snippets are compiled, never run.
 //
 // Every opcode the compiler can emit, and every optimization switch in internal/compiler, must show
 // up here (TestBytecodeCorpusCoversEveryEmittedOp, TestBytecodeCorpusSeesEveryKnob). The hash covers
@@ -633,3 +634,5 @@ function f(a = 1, b = () => a) { var a; { let c = a; } return b(); }
 class A { #p = 1; static #s = 2; m() { return this.#p + A.#s; } }
 var o = {f() { return eval("1"); }};
 function g() { return class { #q = 1; m() { return eval("this.#q"); } }; }
+//// repeat 33000: constants past those an operand reaches
+a.push("s$i");

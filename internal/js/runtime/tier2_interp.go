@@ -272,7 +272,9 @@ func (h *tier2Host) Poll() error {
 	return nil
 }
 
-func (h *tier2Host) Const(i int) value.Value { return h.vm.readConst(uint16(i)) }
+func (h *tier2Host) Const(i int) value.Value {
+	return value.FromPair(h.vm.mem.ReadSlot(h.vm.constSlot(uint32(i))))
+}
 
 func (h *tier2Host) FuncObj() value.Value { return h.vm.readFuncObj(h.frame, h.proto.NumRegs) }
 
