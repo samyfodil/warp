@@ -83,6 +83,15 @@ func Carrying() bool {
 	return len(arena.carry.text) > 0
 }
 
+// carryEnd is where the carried code ends in a chunk it is copied into (0: none is carried).
+func carryEnd() int {
+	t := arena.carry.text
+	if len(t) == 0 {
+		return 0
+	}
+	return roundUp(int(arena.carry.at%4096)+len(t), align)
+}
+
 // carryIn copies the carried code into the start of new chunk c, its first hole.
 func (c *chunk) carryIn() {
 	t := arena.carry.text
@@ -90,7 +99,7 @@ func (c *chunk) carryIn() {
 		return
 	}
 	off := int(arena.carry.at % 4096)
-	end := roundUp(off+len(t), align)
+	end := carryEnd()
 	if len(c.holes) != 1 || c.holes[0] != (span{0, len(c.rx)}) || end > len(c.rx) {
 		return
 	}
@@ -174,17 +183,22 @@ func take(n int) (*chunk, int, bool) {
 	if arena.full {
 		return nil, 0, false
 	}
-	c, err := newChunk(max(chunkSize, roundUp(n, pageSize)))
+	// A chunk for code larger than chunkSize holds the carried code ahead of it too.
+	c, err := newChunk(max(chunkSize, roundUp(carryEnd()+n, pageSize)))
 	if err != nil {
 		arena.full = true
 		return nil, 0, false
 	}
 	c.carryIn()
+	off, ok := c.take(n)
+	if !ok {
+		c.release()
+		return nil, 0, false
+	}
 	i, _ := slices.BinarySearchFunc(arena.chunks, base(c.rx), func(c *chunk, p uintptr) int {
 		return cmp.Compare(base(c.rx), p)
 	})
 	arena.chunks = slices.Insert(arena.chunks, i, c)
-	off, _ := c.take(n)
 	return c, off, true
 }
 
