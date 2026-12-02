@@ -24,7 +24,7 @@ func xpyRun(b *testing.B, rt *Runtime, src string) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	v, err := loop.Call(1000)
+	v, err := loop.CallAny(1000)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func xpyRun(b *testing.B, rt *Runtime, src string) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := loop.Call(1000); err != nil {
+		if _, err := loop.CallAny(1000); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -123,7 +123,8 @@ func BenchmarkXGoToPy(b *testing.B) {
 	}
 }
 
-func BenchmarkXGoToPyValues(b *testing.B) {
+// BenchmarkXGoToPyAny is BenchmarkXGoToPy through CallAny, which boxes each Value in an any.
+func BenchmarkXGoToPyAny(b *testing.B) {
 	rt := xpyRT(b)
 	if err := rt.Exec("xadd", "def add(a, b):\n    return a + b\n"); err != nil {
 		b.Fatal(err)
@@ -140,13 +141,13 @@ func BenchmarkXGoToPyValues(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	if v, err := add.CallValues(x, y); err != nil || v.String() != "13" {
+	if v, err := add.CallAny(x, y); err != nil || v.String() != "13" {
 		b.Fatalf("add %v %v", v, err)
 	}
 	b.ReportAllocs()
 	for b.Loop() {
 		for range 1000 {
-			if _, err := add.CallValues(x, y); err != nil {
+			if _, err := add.CallAny(x, y); err != nil {
 				b.Fatal(err)
 			}
 		}

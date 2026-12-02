@@ -62,7 +62,7 @@ func TestRawFunctions(t *testing.T) {
 			return Raw{}, fmt.Errorf("bad %d", n)
 		},
 		"rcall": func(c RawCall) (Raw, error) {
-			v, err := c.Lend(c.Arg(0)).CallValues(c.Lend(c.Arg(1)))
+			v, err := c.Lend(c.Arg(0)).Call(c.Lend(c.Arg(1)))
 			if err != nil {
 				return Raw{}, err
 			}

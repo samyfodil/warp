@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	pyrt "github.com/samyfodil/warp/internal/py/runtime"
 )
 
 func newRT(t *testing.T, opts ...Option) (*Runtime, *bytes.Buffer) {
@@ -284,7 +286,7 @@ th.start()
 	for range 4 {
 		go func() {
 			for range 100 {
-				v, err := f.Call(50)
+				v, err := f.CallAny(50)
 				if err != nil {
 					errs <- err
 					return
@@ -502,7 +504,7 @@ func TestBoundMethodsFromGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 3 {
-		if _, err := app.Call(i); err != nil {
+		if _, err := app.CallAny(i); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -513,7 +515,7 @@ func TestBoundMethodsFromGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := m.Call(4, 2)
+	v, err := m.CallAny(4, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -572,7 +574,7 @@ func TestHostCallsInHotLoops(t *testing.T) {
 		return rt.ToValue([]int{n, n})
 	})
 	mk("hcall", func(args []Value, _ map[string]Value) (Value, error) {
-		return args[0].CallValues(args[1:]...)
+		return args[0].Call(args[1:]...)
 	})
 	mk("hgc", func(args []Value, _ map[string]Value) (Value, error) {
 		if n, _ := args[1].Int64(); n%50 == 0 {
@@ -698,11 +700,11 @@ DONE = True
 	t.Fatalf("(refcount, base, deaths) = %v, want the base and %d deaths", v, 2*2*700)
 }
 
-// TestCallValuesHot calls Python functions from Go often enough for their machine code, which the
+// TestCallHot calls Python functions from Go often enough for their machine code, which the
 // calls enter: results, an exception raised every few calls, one caught inside, and recursion; and
 // calls the code declines (a function of any number of arguments, a wrong count), which Python
 // makes.
-func TestCallValuesHot(t *testing.T) {
+func TestCallHot(t *testing.T) {
 	rt, out := newRT(t)
 	if err := rt.Exec("cv", `
 def add(a, b):
@@ -741,13 +743,13 @@ def star(*a):
 	s, _ := rt.ToValue("ab")
 	for i := range 1000 {
 		x, _ := rt.ToValue(i)
-		if v, err := add.CallValues(x, x); err != nil || v.String() != strconv.Itoa(2*i) {
+		if v, err := add.Call(x, x); err != nil || v.String() != strconv.Itoa(2*i) {
 			t.Fatalf("add(%d, %d) = %v %v", i, i, v, err)
 		}
-		if v, err := add.CallValues(s, s); err != nil || v.String() != "abab" {
+		if v, err := add.Call(s, s); err != nil || v.String() != "abab" {
 			t.Fatalf("add('ab', 'ab') = %v %v", v, err)
 		}
-		v, err := picky.CallValues(x)
+		v, err := picky.Call(x)
 		var e *Exception
 		if i%5 == 0 {
 			if !errors.As(err, &e) || e.Type != "ValueError" || e.Message != strconv.Itoa(i) {
@@ -760,25 +762,92 @@ def star(*a):
 		if i%3 != 0 {
 			want = strconv.Itoa(10 / (i % 3))
 		}
-		if v, err := careful.CallValues(x); err != nil || v.String() != want {
+		if v, err := careful.Call(x); err != nil || v.String() != want {
 			t.Fatalf("careful(%d) = %v %v, want %s", i, v, err, want)
 		}
-		if v, err := fresh.CallValues(x); err != nil {
+		if v, err := fresh.Call(x); err != nil {
 			t.Fatal(err)
 		} else if n, err := v.Len(); err != nil || n != 3 {
 			t.Fatalf("fresh(%d) has %d items %v", i, n, err)
 		}
-		if v, err := star.CallValues(x, s, x); err != nil || v.String() != "3" {
+		if v, err := star.Call(x, s, x); err != nil || v.String() != "3" {
 			t.Fatalf("star(%d, 'ab', %d) = %v %v", i, i, v, err)
 		}
-		if v, err := add.CallValues(x); !errors.As(err, &e) || e.Type != "TypeError" {
+		if v, err := add.Call(x); !errors.As(err, &e) || e.Type != "TypeError" {
 			t.Fatalf("add(%d) = %v %v, want TypeError", i, v, err)
 		}
 	}
 	n, _ := rt.ToValue(15)
 	for range 100 {
-		if v, err := fib.CallValues(n); err != nil || v.String() != "610" {
+		if v, err := fib.Call(n); err != nil || v.String() != "610" {
 			t.Fatalf("fib(15) = %v %v", v, err)
 		}
+	}
+}
+
+// TestCallAnyConverts passes Go data to Python, which shows what each became: plain data, Values
+// within slices, arrays and maps, named types; a Go function, which NewFunc, ToValue and Set keep
+// and an argument may not be; a map key Go cannot look up; and Values and ints passed with no
+// allocation, the anys that hold them left on the caller's stack.
+func TestCallAnyConverts(t *testing.T) {
+	rt, out := newRT(t)
+	if err := rt.Exec("ca", "def show(*a, **k):\n    return repr(a) + repr(sorted(k.items()))\n\ndef add(a, b):\n    return a + b\n"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	show, err := rt.Get("show")
+	if err != nil {
+		t.Fatal(err)
+	}
+	add, err := rt.Get("add")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type myInt int
+	type myStr string
+	x, _ := rt.ToValue("v")
+	for _, c := range []struct {
+		args []any
+		want string
+	}{
+		{[]any{nil, true, 7, int64(1) << 62, uint64(math.MaxUint64), uint(300), 2.5, float32(0.5), "s", []byte("b"), big.NewInt(-3)},
+			"(None, True, 7, 4611686018427387904, 18446744073709551615, 300, 2.5, 0.5, 's', b'b', -3)[]"},
+		{[]any{x, []any{x, 1, nil, []int{1, 2}}, [2]string{"p", "q"}, [1]any{x}, myInt(4), myStr("m"), []myInt{5}},
+			"('v', ['v', 1, None, [1, 2]], ['p', 'q'], ['v'], 4, 'm', [5])[]"},
+		{[]any{map[string]any{"k": x}, map[float64][]Value{1.5: {x, x}}, map[string]map[string]int{"o": {"i": 1}}, [1]map[string]int{{"a": 1}}},
+			"({'k': 'v'}, {1.5: ['v', 'v']}, {'o': {'i': 1}}, [{'a': 1}])[]"},
+	} {
+		if v, err := show.CallAny(c.args...); err != nil || v.String() != c.want {
+			t.Errorf("show%v = %v %v, want %s", c.args, v, err, c.want)
+		}
+	}
+	if v, err := show.CallKw([]any{1}, map[string]any{"b": []any{x}, "a": 2}); err != nil || v.String() != "(1,)[('a', 2), ('b', ['v'])]" {
+		t.Errorf("show(1, b=['v'], a=2) = %v %v", v, err)
+	}
+	f := Func(func([]Value, map[string]Value) (Value, error) { return rt.ToValue(1) })
+	for _, a := range []any{f, func(args []Value, kwargs map[string]Value) (Value, error) { return Value{}, nil }, []any{f}, map[string]Func{"f": f}} {
+		if v, err := show.CallAny(a); !errors.Is(err, errGoFunc) {
+			t.Errorf("show(%T) = %v %v, want errGoFunc", a, v, err)
+		}
+	}
+	fv, err := rt.ToValue(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := show.CallAny(fv); err != nil || !strings.Contains(v.String(), "built-in function") {
+		t.Errorf("show(ToValue(f)) = %v %v", v, err)
+	}
+	if v, err := show.CallAny(map[float64]int{math.NaN(): 1}); err == nil || !strings.Contains(err.Error(), "NaN") {
+		t.Errorf("show({NaN: 1}) = %v %v, want an error", v, err)
+	}
+	six, _ := rt.ToValue(6)
+	if n := testing.AllocsPerRun(100, func() {
+		if v, err := add.CallAny(six, six); err != nil || v.v != pyrt.Int(12) {
+			t.Fatalf("add(6, 6) = %v %v", v, err)
+		}
+		if v, err := add.CallAny(1000, 2000); err != nil || v.v != pyrt.Int(3000) {
+			t.Fatalf("add(1000, 2000) = %v %v", v, err)
+		}
+	}); n != 0 {
+		t.Errorf("CallAny allocates %v times", n)
 	}
 }
