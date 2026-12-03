@@ -627,11 +627,11 @@ func (fc *funcCompiler) enterParamEnv(paramNames []string) {
 // function is env-mode / a top-level-eval <main>, so even a no-upvalue function literal captures the
 // defining LexEnv (FuncEnvOff) for a direct eval / a with body's name resolution to resolve through.
 // Otherwise a plain OpMakeFunc.
-func (fc *funcCompiler) emitMakeFunc(dst, idx uint16) {
+func (fc *funcCompiler) emitMakeFunc(dst uint16, idx int) {
 	if len(fc.c.funcs[idx].upvals) > 0 || fc.envMode() || fc.topLevelEval {
-		fc.e.Emit(bytecode.OpMakeClosure, dst, idx, 0)
+		fc.e.EmitFunc(bytecode.OpMakeClosure, dst, idx, 0)
 	} else {
-		fc.e.Emit(bytecode.OpMakeFunc, dst, idx, 0)
+		fc.e.EmitFunc(bytecode.OpMakeFunc, dst, idx, 0)
 	}
 }
 

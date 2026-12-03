@@ -51,7 +51,7 @@ func staticKinds(fn *Fn, leader, reach []bool) [][2]KindSet {
 			if op == bytecode.OpInc {
 				out[ip][0] |= get(b)
 			}
-			transfer(fn, op, a, b, c, get, set, nr)
+			transfer(fn, ip, op, a, b, c, get, set, nr)
 			ip++
 			if ip >= n || leader[ip] || op.EndsBlock() || op.HasTarget() {
 				break
@@ -83,7 +83,7 @@ func staticKinds(fn *Fn, leader, reach []bool) [][2]KindSet {
 }
 
 // transfer applies instruction (op, a, b, c) to the register kinds.
-func transfer(fn *Fn, op bytecode.Op, a, b, c uint16, get func(uint16) KindSet, set func(uint16, KindSet), nr int) {
+func transfer(fn *Fn, ip int, op bytecode.Op, a, b, c uint16, get func(uint16) KindSet, set func(uint16, KindSet), nr int) {
 	num := func(k KindSet) bool { return k&^numKinds == 0 && k != 0 }
 	arith := func(x, y KindSet) KindSet {
 		switch {
@@ -98,9 +98,11 @@ func transfer(fn *Fn, op bytecode.Op, a, b, c uint16, get func(uint16) KindSet, 
 	case bytecode.OpLoadSmallInt:
 		set(a, SeenInt32)
 	case bytecode.OpLoadConst, bytecode.OpLoadWideConst:
-		k := fn.Art.Constants[b]
+		var k value.Value
 		if op == bytecode.OpLoadWideConst {
 			k = fn.Art.WideConstants[int(b)|int(c)<<16]
+		} else {
+			k = fn.Art.Constants[b]
 		}
 		if k.Kind == value.KindNumber {
 			set(a, KindOf(k))
@@ -160,7 +162,7 @@ func transfer(fn *Fn, op bytecode.Op, a, b, c uint16, get func(uint16) KindSet, 
 		if isJump(op) {
 			return
 		}
-		if !liveness.Effects(fn.Art, fn.Proto, op, a, b, c, func(uint16) {}, func(r uint16) { set(r, anyKind) }) || !exactWrites(op) {
+		if !liveness.Effects(fn.Art, fn.Proto, ip, op, a, b, c, func(uint16) {}, func(r uint16) { set(r, anyKind) }) || !exactWrites(op) {
 			for r := range nr {
 				set(uint16(r), anyKind)
 			}

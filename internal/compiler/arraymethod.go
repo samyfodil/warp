@@ -447,13 +447,13 @@ func (fc *funcCompiler) emitCallableCheck(cb uint16, method string) {
 // declFunc is a function declared at a function's top level: see funcCompiler.declFuncs.
 type declFunc struct {
 	decl *ast.FuncDecl
-	idx  uint16 // its FuncProto index
+	idx  int    // its FuncProto index
 	slot uint16 // its hoisted local slot
 }
 
 // noteDeclFunc records a top-level function declaration for namedSpliceable; a second declaration of
 // the same name makes the name ambiguous (the last one wins at run time), so it records nothing usable.
-func (fc *funcCompiler) noteDeclFunc(n *ast.FuncDecl, idx uint16) {
+func (fc *funcCompiler) noteDeclFunc(n *ast.FuncDecl, idx int) {
 	if fc.declFuncs == nil {
 		fc.declFuncs = map[string]*declFunc{}
 	}
@@ -494,7 +494,7 @@ func (fc *funcCompiler) namedSpliceable(arg ast.Expr) (*spliceInfo, uint16) {
 		return nil, 0
 	}
 	d := fc.declFuncs[id.Name]
-	if d == nil {
+	if d == nil || d.idx > maxOperand { // OpFuncIs names the FuncProto by an operand
 		return nil, 0
 	}
 	if slot, ok := fc.locals[id.Name]; !ok || slot != d.slot {
@@ -519,7 +519,7 @@ func (fc *funcCompiler) namedSpliceable(arg ast.Expr) (*spliceInfo, uint16) {
 			return nil, 0 // the body reads a local of some activation: only that activation's closure matches it
 		}
 	}
-	return &spliceInfo{fn: fl, params: params, nested: nested, iifes: iifes}, d.idx
+	return &spliceInfo{fn: fl, params: params, nested: nested, iifes: iifes}, uint16(d.idx)
 }
 
 // compileArrayMethodNamedSplice finishes compileArrayMethodCall for a declared-function callback. On the

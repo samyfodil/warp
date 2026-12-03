@@ -25,7 +25,7 @@ func computeLiveness(fn *Fn, leader, reach []bool, inner []int32) []liveSet {
 			continue
 		}
 		op, a, b, c := fn.Instr(ip)
-		ok := liveness.Effects(fn.Art, fn.Proto, op, a, b, c, func(r uint16) {
+		ok := liveness.Effects(fn.Art, fn.Proto, ip, op, a, b, c, func(r uint16) {
 			if int(r) < nr {
 				reads[ip] = append(reads[ip], r)
 			}

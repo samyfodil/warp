@@ -332,13 +332,13 @@ type exportEntry struct {
 type compiler struct {
 	// litProto maps a compiled function literal to its FuncProto index, and closureInfos a FuncProto to
 	// what the closure splice needs to know about it (closuresplice.go).
-	litProto     map[*ast.FuncLit]uint16
-	closureInfos map[uint16]*closureInfo
+	litProto     map[*ast.FuncLit]int
+	closureInfos map[int]*closureInfo
 	// inlineSrcs, propFuncs and globalFuncs are the general inliner's tables (inline.go): every compiled
 	// FuncProto's source, the FuncProtos stored under each static property name, and the script-level
 	// function declarations by name.
-	inlineSrcs  map[uint16]*inlineSource
-	propFuncs   map[string][]uint16
+	inlineSrcs  map[int]*inlineSource
+	propFuncs   map[string][]int
 	globalFuncs map[string]int32
 
 	// captureIdx numbers the program's nested functions for the capture pre-pass (capture.go).
@@ -1399,9 +1399,9 @@ func (c *compiler) layout() {
 // undefined when control falls off the end (the trailing OpReturn). Nested functions append
 // further entries. Only plain (non-destructured, non-default, non-rest) parameters and ordinary
 // (non-generator, non-async) functions are compiled here.
-func (c *compiler) compileFunc(name string, params []ast.Param, rest string, body []ast.Stmt) uint16 {
+func (c *compiler) compileFunc(name string, params []ast.Param, rest string, body []ast.Stmt) int {
 	idx := len(c.funcs)
-	if idx >= maxOperand {
+	if idx > bytecode.MaxFunc {
 		c.bail("too many functions")
 	}
 	c.funcs = append(c.funcs, funcEntry{}) // reserve this index before compiling nested funcs
@@ -2154,9 +2154,9 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		source:       source,
 		positions:    fc.positions,
 	}
-	c.recordClosureInfo(uint16(idx), fc)
-	c.recordInlineSource(uint16(idx), fc, srcParams, srcRest, body, selfName)
-	return uint16(idx)
+	c.recordClosureInfo(idx, fc)
+	c.recordInlineSource(idx, fc, srcParams, srcRest, body, selfName)
+	return idx
 }
 
 // upvalSources converts the compiler's upvalue entries to the FuncProto's capture descriptors.
@@ -2175,7 +2175,7 @@ func upvalSources(es []upvalEntry) []bytecode.UpvalSource {
 // builds a generator object rather than running). `yield` compiles to OpYield. A `yield`/`await`
 // parked inside a try keeps its handlers via the frame's own handler stack (stepFrame swaps it in),
 // so try/catch is fine; try/finally still bails at the TryStmt (a separate, function-agnostic gap).
-func (c *compiler) compileGenerator(name string, params []ast.Param, rest string, body []ast.Stmt) uint16 {
+func (c *compiler) compileGenerator(name string, params []ast.Param, rest string, body []ast.Stmt) int {
 	c.nextSuspendable = true
 	c.nextGenerator = true
 	idx := c.compileFunc(name, params, rest, body)
@@ -2187,7 +2187,7 @@ func (c *compiler) compileGenerator(name string, params []ast.Param, rest string
 // to OpYield (the same park/resume as a generator's `yield`); calling the function returns a Promise
 // the VM drives (see vm/promise.go). A try/catch around an await works — the rejection is injected at
 // the await point (advanceAsync resume-with-throw) — so the catch runs.
-func (c *compiler) compileAsync(name string, params []ast.Param, rest string, body []ast.Stmt) uint16 {
+func (c *compiler) compileAsync(name string, params []ast.Param, rest string, body []ast.Stmt) int {
 	c.nextSuspendable = true
 	idx := c.compileFunc(name, params, rest, body)
 	c.funcs[idx].isAsync = true
@@ -2198,7 +2198,7 @@ func (c *compiler) compileAsync(name string, params []ast.Param, rest string, bo
 // Its body has both `yield` (OpYield C=0) and `await` (OpYield C=1) on one parked frame; the VM's
 // async-generator driver (vm/asyncgen.go) serves a queue of pending requests. The funcCompiler.asyncGen
 // flag set here routes `yield*` through the async delegation lowering.
-func (c *compiler) compileAsyncGen(name string, params []ast.Param, rest string, body []ast.Stmt) uint16 {
+func (c *compiler) compileAsyncGen(name string, params []ast.Param, rest string, body []ast.Stmt) int {
 	c.nextAsyncGen = true    // the next compileFunc's funcCompiler is this async generator's body
 	c.nextSuspendable = true // ... and it can yield/await in a finally
 	c.nextGenerator = true
@@ -2890,7 +2890,7 @@ func (fc *funcCompiler) compileTryFinally(n *ast.TryStmt) {
 // ran too (true) or is still owed by hoistFuncDecls's ordinary post-import pass (false — the declaration
 // closes over one of this module's own imports, so its OpMakeFunc must wait for OpAliasImport).
 type hoistedFunc struct {
-	idx     uint16
+	idx     int
 	emitted bool
 }
 
@@ -2945,7 +2945,7 @@ func funcCapturesAny(upvals []bytecode.UpvalSource, regs map[uint16]bool) bool {
 // variant — and returns its bytecode.Artifact function index. Shared by hoistFuncDecls and
 // hoistModuleFuncsEarly so a module's early (pre-import) and late (post-import) hoisting passes run the
 // exact same compilation exactly once per declaration.
-func (c *compiler) compileHoistedFuncBody(n *ast.FuncDecl) uint16 {
+func (c *compiler) compileHoistedFuncBody(n *ast.FuncDecl) int {
 	c.nextEnvRole = c.envRoles[n] // direct-eval Environment Record role (EnvNone if absent)
 	c.nextSource = n.Source       // [[SourceText]] for Function.prototype.toString
 	// An anonymous `export default function(){}` binds the synthetic local "*default*" but its .name
@@ -2968,7 +2968,7 @@ func (c *compiler) compileHoistedFuncBody(n *ast.FuncDecl) uint16 {
 
 // emitHoistedFuncStore emits the OpMakeFunc + store for an already-compiled hoisted function declaration
 // (compileHoistedFuncBody's idx) — the runtime half hoistFuncDecls and hoistModuleFuncsEarly share.
-func (c *compiler) emitHoistedFuncStore(n *ast.FuncDecl, idx uint16, fc *funcCompiler, funcsGlobal bool) {
+func (c *compiler) emitHoistedFuncStore(n *ast.FuncDecl, idx int, fc *funcCompiler, funcsGlobal bool) {
 	mark := fc.top
 	r := fc.pushTemp()
 	fc.emitMakeFunc(r, idx)
@@ -4731,7 +4731,7 @@ type funcCompiler struct {
 	// this function has taken in so far, spliceThis the register a spliced body's `this` reads (nil
 	// outside one), and inlineBound the names a spliced body binds, each with the FuncProto it is
 	// known to hold (-1 for none).
-	inlineStack   []uint16
+	inlineStack   []int
 	inlinedInstrs int
 	spliceThis    *uint16
 	inlineBound   map[string]int32
@@ -6789,7 +6789,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	if fieldInitIdx := fc.c.funcs[cidx].fieldInit; fieldInitIdx != 0 {
 		mark := fc.top
 		rfi := fc.pushTemp()
-		fc.emitMakeFunc(rfi, uint16(fieldInitIdx-1))
+		fc.emitMakeFunc(rfi, int(fieldInitIdx-1))
 		fc.e.Emit(bytecode.OpSetHome, rfi, rProto, 0) // field-init [[HomeObject]] = the prototype
 		if fieldInitsInBody {
 			fc.e.Emit(bytecode.OpSetBox, fieldInitSlot, rfi, 0)
@@ -6822,7 +6822,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		fc.c.nextSuperPropOK = true                                            // a method/accessor allows super.x (it has a [[HomeObject]]); super() is not a method context
 		fc.c.nextEnvRole = fc.c.envRoles[classMemberKey{ce, memberMethod, mi}] // direct-eval role (EnvNone if absent)
 		fc.c.nextSource = m.Source                                             // [[SourceText]] for Function.prototype.toString
-		var midx uint16
+		var midx int
 		switch {
 		case m.IsAsync && m.IsGenerator:
 			midx = fc.c.compileAsyncGen(mName, m.Params, m.Rest, m.Body)
@@ -7773,7 +7773,7 @@ func (fc *funcCompiler) compileFuncLit(n *ast.FuncLit, name string) uint16 {
 	if n.Name != "" && !n.IsArrow {
 		fc.c.nextSelfName = n.Name // a named function expression binds its own name inside its body
 	}
-	var idx uint16
+	var idx int
 	switch {
 	case n.IsAsync && n.IsGenerator:
 		idx = fc.c.compileAsyncGen(name, n.Params, n.Rest, n.Body)
@@ -7784,7 +7784,7 @@ func (fc *funcCompiler) compileFuncLit(n *ast.FuncLit, name string) uint16 {
 	default:
 		idx = fc.c.compileFunc(name, n.Params, n.Rest, n.Body)
 		if fc.c.litProto == nil {
-			fc.c.litProto = map[*ast.FuncLit]uint16{}
+			fc.c.litProto = map[*ast.FuncLit]int{}
 		}
 		fc.c.litProto[n] = idx
 	}

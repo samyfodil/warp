@@ -54,7 +54,7 @@ func TempDeaths(art *bytecode.Artifact, fi int, temp func(uint16) bool, reads []
 			}
 		}
 		op, a, b, c := bytecode.DecodeAt(body, i*bytecode.InstrSize)
-		if !fnInstrEffects(art, fn, op, a, b, c, read, write) {
+		if !fnInstrEffects(art, fn, i, op, a, b, c, read, write) {
 			return nil, false
 		}
 		fallKill[i] = newRegSet(n)

@@ -3281,13 +3281,13 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				}
 			}
 		case bytecode.OpMakeFunc:
-			fnv, err := vm.newFunction(value.FuncKindJS, vm.fnRef(vm.curMid, uint32(b)))
+			fnv, err := vm.newFunction(value.FuncKindJS, vm.fnRef(vm.curMid, uint32(bytecode.FuncAt(code, pc-bytecode.InstrSize))))
 			if err != nil {
 				return value.Undefined, err
 			}
 			vm.setReg(frame, a, fnv)
 		case bytecode.OpMakeClosure:
-			fnv, err := vm.makeClosure(vm.fnRef(vm.curMid, uint32(b)), frame, &vm.art.Funcs[curFunc], c)
+			fnv, err := vm.makeClosure(vm.fnRef(vm.curMid, uint32(bytecode.FuncAt(code, pc-bytecode.InstrSize))), frame, &vm.art.Funcs[curFunc], c)
 			if err != nil {
 				return value.Undefined, err
 			}

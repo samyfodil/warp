@@ -669,7 +669,7 @@ func (e *emitter) memEffect(m []*tier2.Value, v *tier2.Value) {
 		}
 		fn := e.art.Funcs[e.fi]
 		op, a, b, c := bytecode.DecodeAt(e.art.Code, int(fn.Entry)+int(v.Aux)*bytecode.InstrSize)
-		if !liveness.Effects(e.art, &fn, op, a, b, c, func(uint16) {}, func(r uint16) {
+		if !liveness.Effects(e.art, &fn, int(v.Aux), op, a, b, c, func(uint16) {}, func(r uint16) {
 			if int(r) < len(m) {
 				m[r] = nil
 			}

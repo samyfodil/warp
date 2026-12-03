@@ -142,8 +142,9 @@ func TestInstrFastMatchesFull(t *testing.T) {
 					for _, b := range vals {
 						for _, c := range vals {
 							EncodeInto(art.Code, Op(op), a, b, c)
-							fast := v.instr(s, Op(op), 0, a, b, c) == nil
-							if full := v.instrFull(s, Op(op), 0, a, b, c) == nil; fast != full {
+							f := [3]int{int(a), int(b), int(c)}
+							fast := v.instr(s, Op(op), 0, f) == nil
+							if full := v.instrFull(s, Op(op), 0, f) == nil; fast != full {
 								t.Fatalf("%v %v(%d, %d, %d) fixed %d: fast path %v, full check %v", lang, Op(op), a, b, c, fixed, fast, full)
 							}
 							checked++

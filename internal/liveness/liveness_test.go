@@ -13,6 +13,7 @@ import (
 // writes only the registers it writes on every non-throwing completion.
 func TestInstrEffectsCoversEveryOpcode(t *testing.T) {
 	art := &bytecode.Artifact{
+		Code:      make([]byte, bytecode.InstrSize),
 		Funcs:     []bytecode.FuncProto{{NumRegs: 8}},
 		Concats:   []bytecode.ConcatSite{{SegConsts: []uint16{0, 1}}},
 		EnvShapes: []bytecode.EnvShape{{}},
@@ -25,7 +26,7 @@ func TestInstrEffectsCoversEveryOpcode(t *testing.T) {
 			continue
 		}
 		defined++
-		if !fnInstrEffects(art, art.Funcs[0], op, 0, 0, 0, none, none) {
+		if !fnInstrEffects(art, art.Funcs[0], 0, op, 0, 0, 0, none, none) {
 			t.Errorf("op %s (%d) has no register-effects model: add it to instrEffects", op, i)
 		}
 	}

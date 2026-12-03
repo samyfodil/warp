@@ -594,7 +594,7 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 // A derived constructor that exposes `this` to arrows keeps `this` canonical in a box, register
 // DerivedThisBoxReg-1, which super() writes through (super.go superCall) and [[Construct]] reads
 // after the body returns (super.go, the finalThis read): OpSuperCall(Spread) and OpReturn read it.
-func fnInstrEffects(art *bytecode.Artifact, fn bytecode.FuncProto, op bytecode.Op, a, b, c uint16,
+func fnInstrEffects(art *bytecode.Artifact, fn bytecode.FuncProto, ip int, op bytecode.Op, a, b, c uint16,
 	read func(uint16), write func(uint16)) bool {
 	readAll := func() {
 		for r := uint16(0); r < fn.NumRegs; r++ {
@@ -625,7 +625,7 @@ func fnInstrEffects(art *bytecode.Artifact, fn bytecode.FuncProto, op bytecode.O
 		}
 		return instrEffects(art, op, a, b, c, read, write)
 	case bytecode.OpMakeClosure:
-		for _, uv := range art.Funcs[b].Upvalues {
+		for _, uv := range art.Funcs[bytecode.FuncAt(art.Code, int(fn.Entry)+ip*bytecode.InstrSize)].Upvalues {
 			if uv.FromParentLocal {
 				read(uv.Index)
 			}
@@ -660,11 +660,11 @@ func fnInstrEffects(art *bytecode.Artifact, fn bytecode.FuncProto, op bytecode.O
 	return instrEffects(art, op, a, b, c, read, write)
 }
 
-// Effects reports the registers instruction (op, a, b, c) of function fn may read and the registers it
-// writes on every non-throwing completion, via the two callbacks, as the analysis models them. false
-// means the op is not modeled.
-func Effects(art *bytecode.Artifact, fn *bytecode.FuncProto, op bytecode.Op, a, b, c uint16, read, write func(uint16)) bool {
-	return fnInstrEffects(art, *fn, op, a, b, c, read, write)
+// Effects reports the registers instruction ip (op, a, b, c) of function fn may read and the registers
+// it writes on every non-throwing completion, via the two callbacks, as the analysis models them.
+// false means the op is not modeled.
+func Effects(art *bytecode.Artifact, fn *bytecode.FuncProto, ip int, op bytecode.Op, a, b, c uint16, read, write func(uint16)) bool {
+	return fnInstrEffects(art, *fn, ip, op, a, b, c, read, write)
 }
 
 // blockSuccs is block k's successor blocks in the CFG (nb blocks; end is k's end offset): a

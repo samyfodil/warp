@@ -486,7 +486,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 	ok := false
 	switch {
 	case op == bytecode.OpMakeFunc || op == bytecode.OpMakeClosure:
-		if br, can := birthOf(art, fi, self, op, b); can {
+		if br, can := birthOf(art, fi, self, op, bytecode.FuncAt(body, pc*bytecode.InstrSize)); can {
 			if op == bytecode.OpMakeClosure {
 				br.Context = c // a closure that keeps a context (docs/72)
 			}
@@ -942,13 +942,17 @@ func typeofKinds(name string) uint16 {
 // birthOf is the birth MAKEFUNC or MAKECLOSURE in function fi of art, function self of the VM's
 // table, makes of function local; false for one the birth kernel does not make: a generator's (its
 // eager .prototype), a class constructor's (its eager .prototype), and a closure an environment-mode
-// function builds (it captures the environment). An async function's has no .prototype.
-func birthOf(art *bytecode.Artifact, fi, self int, op bytecode.Op, local uint16) (birth, bool) {
+// function builds (it captures the environment). An async function's has no .prototype. Nor does it
+// make one whose local index is past the 16 bits the kernel takes it in.
+func birthOf(art *bytecode.Artifact, fi, self int, op bytecode.Op, local int) (birth, bool) {
+	if local > 0xFFFF {
+		return birth{}, false
+	}
 	fn, child := art.Funcs[fi], art.Funcs[local]
 	if child.IsGenerator || !child.NoPrototype && child.IsClassCtor {
 		return birth{}, false
 	}
-	b := birth{Flat: uint32(self - fi + int(local)), Local: local, ArgCount: child.ArgCount,
+	b := birth{Flat: uint32(self - fi + local), Local: uint16(local), ArgCount: child.ArgCount,
 		Lazy: !child.NoPrototype && !child.IsAsync, Async: child.IsAsync, FnObj: fn.NumRegs + 2}
 	if op == bytecode.OpMakeClosure {
 		if fn.EnvRole != bytecode.EnvNone || fn.TopLevelEval {
