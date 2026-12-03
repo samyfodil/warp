@@ -2,6 +2,7 @@ package hostos
 
 import (
 	"io"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -25,7 +26,14 @@ const (
 	pipeEOFTimeout = 50 * time.Millisecond
 
 	filePipeLocalInformation = 24
+	fileAccessInformation    = 8
+	fileModeInformation      = 16
+
+	fileSynchronousIOAlert    = 0x10
+	fileSynchronousIONonalert = 0x20
 )
+
+var procCancelSynchronousIo = kernel32.NewProc("CancelSynchronousIo")
 
 // filePipeLocalInfo is FILE_PIPE_LOCAL_INFORMATION.
 type filePipeLocalInfo struct {
@@ -49,6 +57,7 @@ type pipeOp struct {
 	p    *pipeStream
 	inst *pipeInstance
 	zero [1]byte
+	done chan struct{} // a write a blocking pipe waits for
 }
 
 type pipeInstance struct {
@@ -80,11 +89,16 @@ type pipeStream struct {
 	ended       bool
 	closed      bool
 
-	canRead  bool   // the end was opened to read
-	shut     bool   // shut down (uv_shutdown)
-	gone     bool   // its handle closed by the shutdown, the descriptor still open
-	activity uint64 // reads that took data, which an EOF timer waits for to stop
-	eofTimer *time.Timer
+	canRead  bool // the end was opened to read
+	sync     bool // opened without FILE_FLAG_OVERLAPPED: calls block, and run on goroutines
+	blocking bool // uv_stream_set_blocking: a write completes before the call returns
+
+	peekThread windows.Handle // the thread a sync pipe's blocking read is on
+	peekDone   chan struct{}
+	shut       bool   // shut down (uv_shutdown)
+	gone       bool   // its handle closed by the shutdown, the descriptor still open
+	activity   uint64 // reads that took data, which an EOF timer waits for to stop
+	eofTimer   *time.Timer
 
 	set     *afdSet // where it is armed
 	events  int16
@@ -146,9 +160,11 @@ func opErr(o *windows.Overlapped) error {
 	return nil
 }
 
-func (op *pipeOp) ended() {
+func (op *pipeOp) ended() { op.finish(opErr(&op.o)) }
+
+// finish is the end of op with err, with pipes held.
+func (op *pipeOp) finish(err error) {
 	p := op.p
-	err := opErr(&op.o)
 	aborted := err == windows.ERROR_OPERATION_ABORTED
 	switch op.kind {
 	case pipePeek:
@@ -166,6 +182,9 @@ func (op *pipeOp) ended() {
 		p.write, p.wbuf = nil, nil
 		if err != nil && !aborted {
 			p.werr = writeErr(err)
+		}
+		if op.done != nil {
+			close(op.done)
 		}
 		if p.shut {
 			p.finishShutdown()
@@ -396,6 +415,73 @@ func (winNet) PipeConnect(name string) (int, error) {
 	return newPipe(&pipeStream{fd: int(h), h: h, canRead: canRead}), nil
 }
 
+// PipeOpen is uv_pipe_open: a pipe over a duplicate of the handle h (a standard stream's, so that
+// closing the pipe never closes the stream's own). What the end allows, read and write, is the
+// handle's access; a handle made without FILE_FLAG_OVERLAPPED is served by threads, as libuv does.
+// ENOTSOCK when h is no pipe.
+func (winNet) PipeOpen(h uintptr) (int, error) {
+	if _, err := pipePort(); err != nil {
+		return 0, err
+	}
+	cur := windows.CurrentProcess()
+	var dup windows.Handle
+	if err := windows.DuplicateHandle(cur, windows.Handle(h), cur, &dup, 0, false, windows.DUPLICATE_SAME_ACCESS); err != nil {
+		return 0, err
+	}
+	fail := func(err error) (int, error) {
+		windows.CloseHandle(dup)
+		return 0, err
+	}
+	var iosb windows.IO_STATUS_BLOCK
+	var access uint32
+	if windows.NtQueryInformationFile(dup, &iosb, (*byte)(unsafe.Pointer(&access)), 4, fileAccessInformation) != nil {
+		return fail(syscall.EINVAL)
+	}
+	mode := uint32(windows.PIPE_READMODE_BYTE | windows.PIPE_WAIT)
+	if err := windows.SetNamedPipeHandleState(dup, &mode, nil, nil); err != nil {
+		switch err {
+		case windows.ERROR_ACCESS_DENIED:
+			// A handle without write access cannot be set; it is fine when it waits already.
+			var state uint32
+			if err := windows.GetNamedPipeHandleState(dup, &state, nil, nil, nil, nil, 0); err != nil {
+				return fail(err)
+			}
+			if state&windows.PIPE_NOWAIT != 0 {
+				return fail(syscall.EACCES)
+			}
+		case windows.ERROR_INVALID_PARAMETER:
+			return fail(syscall.ENOTSOCK)
+		default:
+			return fail(err)
+		}
+	}
+	var fmode uint32
+	if windows.NtQueryInformationFile(dup, &iosb, (*byte)(unsafe.Pointer(&fmode)), 4, fileModeInformation) != nil {
+		return fail(syscall.EINVAL)
+	}
+	p := &pipeStream{fd: int(dup), h: dup, canRead: access&windows.FILE_READ_DATA != 0}
+	if fmode&(fileSynchronousIOAlert|fileSynchronousIONonalert) != 0 {
+		p.sync = true
+	} else if err := pipeAssociate(dup); err != nil {
+		return fail(err)
+	}
+	pipes.Lock()
+	defer pipes.Unlock()
+	return newPipe(p), nil
+}
+
+// PipeSetBlocking is uv_stream_set_blocking: a write on the pipe completes before the call returns.
+func (winNet) PipeSetBlocking(fd int, blocking bool) error {
+	pipes.Lock()
+	defer pipes.Unlock()
+	p := pipes.byFd[fd]
+	if p == nil || p.server != nil || p.closed {
+		return syscall.EINVAL
+	}
+	p.blocking = blocking
+	return nil
+}
+
 // ready is what p is ready for now, with pipes held.
 func (p *pipeStream) ready() int16 {
 	if p.server != nil {
@@ -429,6 +515,12 @@ func (p *pipeStream) ensure() {
 		return
 	}
 	op := &pipeOp{kind: pipePeek, p: p}
+	if p.sync {
+		p.peek = op
+		p.peekDone = make(chan struct{})
+		go p.syncPeek(op, p.peekDone)
+		return
+	}
 	var n uint32
 	switch err := fileCall(procReadFile, uintptr(p.h), op.zero[:0], &n, &op.o); err {
 	case nil:
@@ -441,6 +533,47 @@ func (p *pipeStream) ensure() {
 	default:
 		p.rerr = err
 	}
+}
+
+// syncPeek is libuv's uv_pipe_zero_readfile_thread_proc: a zero-byte ReadFile that blocks its
+// thread until the pipe has data or its end, for a pipe whose calls cannot be overlapped.
+// CancelSynchronousIo interrupts it (closePipe).
+func (p *pipeStream) syncPeek(op *pipeOp, done chan struct{}) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var th windows.Handle
+	cur := windows.CurrentProcess()
+	err := windows.DuplicateHandle(cur, windows.CurrentThread(), cur, &th, 0, false, windows.DUPLICATE_SAME_ACCESS)
+	pipes.Lock()
+	switch {
+	case err != nil:
+	case p.closed:
+		err = windows.ERROR_OPERATION_ABORTED
+	default:
+		p.peekThread = th
+	}
+	pipes.Unlock()
+	if err == nil {
+		var n uint32
+		err = windows.ReadFile(p.h, nil, &n, nil)
+	}
+	pipes.Lock()
+	p.peekThread = 0
+	if th != 0 {
+		windows.CloseHandle(th)
+	}
+	close(done)
+	op.finish(err)
+	pipes.Unlock()
+}
+
+// syncWrite is libuv's uv_pipe_writefile_thread_proc: the write of a pipe whose calls block.
+func (p *pipeStream) syncWrite(op *pipeOp, buf []byte) {
+	var n uint32
+	err := windows.WriteFile(p.h, buf, &n, nil)
+	pipes.Lock()
+	op.finish(err)
+	pipes.Unlock()
 }
 
 // notify posts p's note to the set it is armed in when it is ready for what it waits on, with pipes
@@ -527,6 +660,10 @@ func (p *pipeStream) read(b []byte) (int, error) {
 	if p.gone {
 		return 0, io.EOF
 	}
+	if p.sync && p.peek != nil {
+		// The thread waiting for data holds the handle: a peek would wait for it too.
+		return 0, syscall.Errno(wsaEWouldBlock)
+	}
 	var avail uint32
 	if r, _, err := procPeekNamedPipe.Call(uintptr(p.h), 0, 0, 0, uintptr(unsafe.Pointer(&avail)), 0); r == 0 {
 		if err == windows.ERROR_BROKEN_PIPE || err == windows.ERROR_PIPE_NOT_CONNECTED {
@@ -595,13 +732,28 @@ func (p *pipeStream) writeTo(b []byte) (int, error) {
 	}
 	op := &pipeOp{kind: pipeWrite, p: p}
 	buf := append([]byte(nil), b...)
-	switch err := windows.WriteFile(p.h, buf, nil, &op.o); err {
-	case nil:
-	case windows.ERROR_IO_PENDING:
+	if p.sync {
 		p.write, p.wbuf = op, buf
-		pipes.ops[uintptr(unsafe.Pointer(&op.o))] = op
-	default:
-		return 0, writeErr(err)
+		go p.syncWrite(op, buf)
+	} else {
+		switch err := windows.WriteFile(p.h, buf, nil, &op.o); err {
+		case nil:
+		case windows.ERROR_IO_PENDING:
+			p.write, p.wbuf = op, buf
+			pipes.ops[uintptr(unsafe.Pointer(&op.o))] = op
+		default:
+			return 0, writeErr(err)
+		}
+	}
+	if p.blocking && p.write == op {
+		op.done = make(chan struct{})
+		pipes.Unlock()
+		<-op.done
+		pipes.Lock()
+		if err := p.werr; err != nil {
+			p.werr = nil
+			return 0, err
+		}
 	}
 	return len(b), nil
 }
@@ -634,7 +786,38 @@ func (p *pipeStream) close() error {
 	if p.gone {
 		return nil
 	}
+	if p.sync && (p.peek != nil || p.write != nil) {
+		var done chan struct{}
+		if p.peek != nil {
+			done = p.peekDone
+		}
+		go p.closeSync(done)
+		return nil
+	}
 	return windows.CloseHandle(p.h)
+}
+
+// closeSync closes the handle of a pipe whose calls block once its blocking read is interrupted, as
+// libuv's uv__pipe_interrupt_read does; the thread may not have reached the read yet, so the
+// cancellation is repeated.
+func (p *pipeStream) closeSync(done chan struct{}) {
+	if done != nil {
+		tick := time.NewTicker(time.Millisecond)
+		defer tick.Stop()
+		for waiting := true; waiting; {
+			select {
+			case <-done:
+				waiting = false
+			case <-tick.C:
+				pipes.Lock()
+				if p.peekThread != 0 {
+					procCancelSynchronousIo.Call(uintptr(p.peekThread))
+				}
+				pipes.Unlock()
+			}
+		}
+	}
+	windows.CloseHandle(p.h)
 }
 
 // shutdown is uv_shutdown on a pipe. Once the writes it took are written and read, an end that

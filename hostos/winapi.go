@@ -228,6 +228,11 @@ type PipeStreams interface {
 	PipeAccept(fd int) (int, error)
 	// PipeConnect connects to the server of the pipe named name.
 	PipeConnect(name string) (int, error)
+	// PipeOpen is a pipe over a duplicate of the pipe handle h, a standard stream's: ENOTSOCK when h
+	// is no pipe.
+	PipeOpen(h uintptr) (int, error)
+	// PipeSetBlocking makes a write on the pipe complete before the call returns.
+	PipeSetBlocking(fd int, blocking bool) error
 }
 
 // SocketPoller is a Windows host's readiness of its sockets, waited on all at once as Linux's epoll
