@@ -7,7 +7,9 @@
 // any line that differs from node's. Where node prints what the OS decides (errno numbers, os.type,
 // a directory's size), <case>.node.<GOOS>.txt and .err, recorded by the same gen.js on that OS,
 // stand in for the linux recording; where it differs by architecture too (the open flags),
-// <case>.node.<GOOS>_<GOARCH>.txt stands in for both.
+// <case>.node.<GOOS>_<GOARCH>.txt stands in for both. The windows recordings are made from a
+// directory on drive D:, where GitHub's Windows runners check the repository out: path.win32
+// resolves a path on a drive against the working directory only when that is the drive it is on.
 //
 // A case that ends the process (an uncaught exception, process.exit, an exit code) is recorded by
 // `gen.js --process`, which also writes <case>.node.err: node's exit code and stderr. CheckProcess
@@ -16,6 +18,7 @@ package nodetest
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -213,12 +216,11 @@ func CheckProcess(t *testing.T, file string, exactHeader bool) {
 			if res.Code != wantCode {
 				t.Errorf("exit code %d, node's %d", res.Code, wantCode)
 			}
-			gotErr := strings.ReplaceAll(res.Stderr, abs, "$DIR")
+			gotErr := strings.ReplaceAll(res.Stderr, fileURL(abs), "file://$DIR")
+			gotErr = strings.ReplaceAll(gotErr, abs, "$DIR")
 			gotErr = pidRe.ReplaceAllLiteralString(gotErr, "(node:$PID)")
 			if exactHeader {
-				gh, _, _ := strings.Cut(gotErr, "\n\n")
-				wh, _, _ := strings.Cut(wantErr, "\n\n")
-				if gh != wh {
+				if gh, wh := header(gotErr), header(wantErr); gh != wh {
 					t.Errorf("header:\n got: %q\nwant: %q", gh, wh)
 				}
 			}
@@ -226,6 +228,30 @@ func CheckProcess(t *testing.T, file string, exactHeader bool) {
 				t.Errorf("stderr:\n--- got\n%s--- want\n%s", g, w)
 			}
 		})
+	}
+}
+
+// fileURL is the file: URL of abs, an absolute path, as node's url.pathToFileURL writes it.
+func fileURL(abs string) string {
+	p := filepath.ToSlash(abs)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p // a Windows drive
+	}
+	return "file://" + (&url.URL{Path: p}).EscapedPath()
+}
+
+// header is what precedes s's first blank line, the source-line header of a fatal report, with its
+// line ends ("\r\n" where node writes the report on Windows) as they are.
+func header(s string) string {
+	for i := 0; ; {
+		j := strings.IndexByte(s[i:], '\n')
+		if j < 0 {
+			return s
+		}
+		if next := s[i+j+1:]; strings.HasPrefix(next, "\n") || strings.HasPrefix(next, "\r\n") {
+			return s[:i+j]
+		}
+		i += j + 1
 	}
 }
 
@@ -241,17 +267,19 @@ var (
 // NormalizeStderr drops from a fatal report what depends on the engine rather than on the Node
 // layer: the stack frames ("    at ..." lines, which name V8's frames and node's internal ones),
 // and the source-line header above the error (node puts its caret on the throw statement, which
-// warp does not record; it shows where the error was created), with the blank line around it.
+// warp does not record; it shows where the error was created), with the blank line around it. A
+// line keeps its "\r" (node's report on Windows ends its lines with "\r\n").
 func NormalizeStderr(s string) string {
 	lines := strings.Split(s, "\n")
+	blank := func(l string) bool { return l == "" || l == "\r" }
 	var out []string
 	for i := 0; i < len(lines); i++ {
-		if headerRe.MatchString(lines[i]) && i+2 < len(lines) && caretRe.MatchString(lines[i+2]) {
+		if headerRe.MatchString(strings.TrimSuffix(lines[i], "\r")) && i+2 < len(lines) && caretRe.MatchString(strings.TrimSuffix(lines[i+2], "\r")) {
 			i += 2
-			if i+1 < len(lines) && lines[i+1] == "" {
+			if i+1 < len(lines) && blank(lines[i+1]) {
 				i++
 			}
-			if n := len(out); n > 0 && out[n-1] == "" {
+			if n := len(out); n > 0 && blank(out[n-1]) {
 				out = out[:n-1]
 			}
 			continue

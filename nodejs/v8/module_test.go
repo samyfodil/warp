@@ -2,7 +2,6 @@ package v8_test
 
 import (
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/samyfodil/warp/js"
@@ -13,9 +12,6 @@ import (
 // The serializer's bytes, errors and round trips; the heap statistics' shapes; a heap snapshot to
 // a file and through a stream; queryObjects; the GC profiler; setFlagsFromString.
 func TestV8(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the recording is node's output on linux (file modes, errnos)")
-	}
 	nodetest.Check(t, "testdata/v8.js", func(vm *js.Runtime) error {
 		dir, err := filepath.EvalSymlinks(t.TempDir())
 		if err != nil {

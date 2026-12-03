@@ -1,0 +1,74 @@
+scheduled 71
+after run(0)
+writeFile (1) null
+readFile buffer (2) null <Buffer 68656c6c6f>
+readFile utf8 (2) null "hello"
+readFile options (2) null "aGVsbG8="
+appendFile (1) null
+readFile appended (2) null "hello world"
+readFile missing (1) [Error ENOENT -4058 open <tmp>\nope | ENOENT: no such file or directory, open '<tmp>\nope']
+readFile dir (1) [Error EISDIR -4068 read undefined | EISDIR: illegal operation on a directory, read]
+writeFile binary (1) null
+readFile binary (2) null true
+stat (2) null Stats(file=true dir=false size=11)
+stat bigint (3) null "bigint" 11
+stat missing (1) [Error ENOENT -4058 stat <tmp>\nope | ENOENT: no such file or directory, stat '<tmp>\nope']
+lstat (2) null Stats(file=false dir=true size=(fs-dependent))
+exists (1) true
+exists missing (1) false
+access (1) null
+access missing (1) [Error ENOENT -4058 access <tmp>\nope | ENOENT: no such file or directory, access '<tmp>\nope']
+mkdir (1) null
+mkdir existing (1) [Error EEXIST -4075 mkdir <tmp>\d | EEXIST: file already exists, mkdir '<tmp>\d']
+mkdir recursive (2) null "\\\\?\\<tmp>\\d\\e"
+mkdir recursive existing (1) null
+writeFile deep (1) null
+readdir (2) null ["a.txt","bin","d"]
+readdir types (2) null [Dirent(e dir)]
+readdir recursive (2) null ["e","e\\f","e\\f\\x.txt"]
+readdir file (1) [Error ENOTDIR -4052 scandir <tmp>\a.txt | ENOTDIR: not a directory, scandir '<tmp>\a.txt']
+rm dir no recursive (1) [SystemError ERR_FS_EISDIR 21 rm <tmp>\d | Path is a directory: rm returned EISDIR (is a directory) <tmp>\d]
+rm missing (1) [Error ENOENT -4058 lstat <tmp>\nope | ENOENT: no such file or directory, lstat '<tmp>\nope']
+rm missing force (1) null
+rm recursive (1) null
+exists after rm (1) false
+mkdir for rmdir (1) null
+rmdir (1) null
+rmdir missing (1) [Error ENOENT -4058 rmdir <tmp>\r | ENOENT: no such file or directory, rmdir '<tmp>\r']
+copyFile (1) null
+copyFile excl (1) [Error EEXIST -4075 copyfile <tmp>\a.txt | EEXIST: file already exists, copyfile '<tmp>\a.txt' -> '<tmp>\b.txt']
+rename (1) null
+rename missing (1) [Error ENOENT -4058 rename <tmp>\b.txt | ENOENT: no such file or directory, rename '<tmp>\b.txt' -> '<tmp>\c.txt']
+unlink (1) null
+unlink missing (1) [Error ENOENT -4058 unlink <tmp>\c.txt | ENOENT: no such file or directory, unlink '<tmp>\c.txt']
+symlink (1) null
+readlink (2) null "<tmp>\\a.txt"
+realpath (2) null "<tmp>\\a.txt"
+realpath native (2) null "<tmp>\\a.txt"
+realpath missing (1) [Error ENOENT -4058 lstat <tmp>\nope | ENOENT: no such file or directory, lstat '<tmp>\nope']
+chmod (1) null
+stat mode (2) null "666"
+truncate (1) null
+readFile truncated (2) null "hell"
+utimes (1) null
+stat times (4) null 5000 6000 "1970-01-01T00:00:06.000Z"
+mkdtemp (2) null false
+open (2) null "number"
+write buffer (3) null 6 <Buffer 616263646566>
+write string (3) null 2 "XY"
+write string enc (3) null 2 "5a5a"
+write buffer offset (3) null 2 <Buffer 30313233343536373839>
+read (4) null 10 true "aXYdefZZ89"
+read options (3) null 3 <Buffer 596465>
+read eof (3) null 0 <Buffer 00000000>
+fstat (2) null Stats(file=true dir=false size=10)
+ftruncate (1) null
+fsync (1) null
+close (1) null
+close again (1) [Error EBADF -4083 close undefined | EBADF: bad file descriptor, close]
+read closed (3) [Error EBADF -4083 read undefined | EBADF: bad file descriptor, read] 0 <Buffer 00>
+open missing (1) [Error ENOENT -4058 open <tmp>\nope\x | ENOENT: no such file or directory, open '<tmp>\nope\x']
+sync throws (5) "ERR_INVALID_ARG_TYPE: The \"cb\" argument must be of type function. Received undefined" "ERR_INVALID_ARG_TYPE: The \"path\" argument must be of type string or an instance of Buffer or URL. Received type number (42)" "ERR_INVALID_ARG_TYPE: The \"options.recursive\" property must be of type boolean. Received type number (1)" "ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'nope'" "ERR_INVALID_ARG_TYPE: The \"buffer\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (42)"
+async order (1) "sync,callback"
+concurrent (1) "0,1,4,9,16,25,36,49,64,81,100,121,144,169,196,225,256,289,324,361"
+done

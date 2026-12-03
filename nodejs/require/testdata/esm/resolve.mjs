@@ -1,8 +1,10 @@
 // ES module resolution: relative and file: URL specifiers, packages through "exports" (conditions,
 // nested conditions, subpath patterns, null targets), "imports", self-reference, "main", scoped
 // packages, JSON with import attributes, core modules, import.meta, and node's resolution errors.
+import { pathToFileURL } from 'node:url';
 const dir = process.cwd();
-const clean = (s) => String(s).split(dir).join('$DIR');
+const dirURL = pathToFileURL(dir).href;
+const clean = (s) => String(s).split(dirURL).join('file://$DIR').split(dir).join('$DIR');
 const show = (label, e) => print(label + ':', e.code, e.constructor.name, clean(e.message));
 
 import { flavor } from 'dual';

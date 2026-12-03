@@ -1,7 +1,6 @@
 package process_test
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
@@ -9,9 +8,6 @@ import (
 )
 
 func checkChild(t *testing.T, file string) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the recordings are node's run on linux, with pipes for stdio")
-	}
 	nodetest.CheckChild(t, file, "TestChild")
 }
 

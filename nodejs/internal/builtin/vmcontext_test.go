@@ -15,5 +15,7 @@ func TestVMContext(t *testing.T) { nodetest.Check(t, "testdata/vmcontext.js", ni
 // the sandbox's own properties and the context's builtins, against every change that alters what a
 // name reads (writes, getters, deletes, shadowing on the sandbox or its prototype chain, prototype
 // changes, a script-level let, the context's own global), across Script.runInContext and
-// compileFunction with a parsing context.
+// compileFunction with a parsing context. The case has no Windows recording: node 23.11.1's Windows
+// build lets a strict store to the read-only global succeed after 14 TypeErrors (and keeps it after
+// the delete), where its Linux and macOS builds throw every time.
 func TestVMGlobals(t *testing.T) { nodetest.Check(t, "testdata/vmglobals.js", nil) }

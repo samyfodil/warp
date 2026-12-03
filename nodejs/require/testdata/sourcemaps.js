@@ -10,7 +10,7 @@ fs.writeFileSync(path.join(TMP, 'a.js'), src);
 fs.writeFileSync(path.join(TMP, 'b.js'), src);
 const frames = (fn) => {
   try { fn(); } catch (e) {
-    return e.stack.split('\n').slice(1, 3).map((l) => l.replace(/\(?\/[^:]*\//, '(').trim());
+    return e.stack.split('\n').slice(1, 3).map((l) => l.replace(/\(?(\/|[A-Za-z]:\\)[^:]*[/\\]/, '(').trim());
   }
 };
 const a = require(path.join(TMP, 'a.js'));

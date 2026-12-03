@@ -1,0 +1,37 @@
+exports EOL:string arch:function availableParallelism:function constants:object cpus:function devNull:string endianness:function freemem:function getPriority:function homedir:function hostname:function loadavg:function machine:function networkInterfaces:function platform:function release:function setPriority:function tmpdir:function totalmem:function type:function uptime:function userInfo:function version:function
+EOL "\r\n" devNull \\.\nul endianness LE
+platform true arch true
+type Windows_NT release string true version string machine string true
+hostname string true
+homedir string true
+tmpdir string true true
+tmpdir from TMPDIR /some/where/
+memory number number true true true true
+uptime number true
+loadavg array 3 true
+availableParallelism number true
+cpus array true
+cpu keys model,speed,times user,nice,sys,idle,irq string number true true
+networkInterfaces object true
+loopback v4 true address,netmask,family,mac,internal,cidr 127.0.0.1 255.0.0.0 127.0.0.1/8 00:00:00:00:00:00
+v6 entry address,netmask,family,mac,internal,cidr,scopeid
+entry types true
+userInfo uid,gid,username,homedir,shell number number string string null
+userInfo buffer true true true
+userInfo hex true
+userInfo bad encoding falls back true
+getPriority number true true
+setPriority same true
+setPriority [0,20] ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be >= -20 && <= 19. Received 20
+setPriority [0,-21] ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be >= -20 && <= 19. Received -21
+setPriority ["x",0] ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type string ('x')
+setPriority [0,1.5] ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be an integer. Received 1.5
+getPriority bad ERR_INVALID_ARG_TYPE
+getPriority no such pid SystemError ERR_SYSTEM_ERROR ESRCH uv_os_getpriority
+toPrimitive true true true true LE true
+constants keys UV_UDP_REUSEADDR,dlopen,errno,signals,priority
+signals {"SIGHUP":1,"SIGINT":2,"SIGQUIT":3,"SIGILL":4,"SIGABRT":22,"SIGFPE":8,"SIGKILL":9,"SIGSEGV":11,"SIGTERM":15,"SIGBREAK":21,"SIGWINCH":28}
+errno {"E2BIG":7,"EACCES":13,"EADDRINUSE":100,"EADDRNOTAVAIL":101,"EAFNOSUPPORT":102,"EAGAIN":11,"EALREADY":103,"EBADF":9,"EBADMSG":104,"EBUSY":16,"ECANCELED":105,"ECHILD":10,"ECONNABORTED":106,"ECONNREFUSED":107,"ECONNRESET":108,"EDEADLK":36,"EDESTADDRREQ":109,"EDOM":33,"EEXIST":17,"EFAULT":14,"EFBIG":27,"EHOSTUNREACH":110,"EIDRM":111,"EILSEQ":42,"EINPROGRESS":112,"EINTR":4,"EINVAL":22,"EIO":5,"EISCONN":113,"EISDIR":21,"ELOOP":114,"EMFILE":24,"EMLINK":31,"EMSGSIZE":115,"ENAMETOOLONG":38,"ENETDOWN":116,"ENETRESET":117,"ENETUNREACH":118,"ENFILE":23,"ENOBUFS":119,"ENODATA":120,"ENODEV":19,"ENOENT":2,"ENOEXEC":8,"ENOLCK":39,"ENOLINK":121,"ENOMEM":12,"ENOMSG":122,"ENOPROTOOPT":123,"ENOSPC":28,"ENOSR":124,"ENOSTR":125,"ENOSYS":40,"ENOTCONN":126,"ENOTDIR":20,"ENOTEMPTY":41,"ENOTSOCK":128,"ENOTSUP":129,"ENOTTY":25,"ENXIO":6,"EOPNOTSUPP":130,"EOVERFLOW":132,"EPERM":1,"EPIPE":32,"EPROTO":134,"EPROTONOSUPPORT":135,"EPROTOTYPE":136,"ERANGE":34,"EROFS":30,"ESPIPE":29,"ESRCH":3,"ETIME":137,"ETIMEDOUT":138,"ETXTBSY":139,"EWOULDBLOCK":140,"EXDEV":18,"WSAEINTR":10004,"WSAEBADF":10009,"WSAEACCES":10013,"WSAEFAULT":10014,"WSAEINVAL":10022,"WSAEMFILE":10024,"WSAEWOULDBLOCK":10035,"WSAEINPROGRESS":10036,"WSAEALREADY":10037,"WSAENOTSOCK":10038,"WSAEDESTADDRREQ":10039,"WSAEMSGSIZE":10040,"WSAEPROTOTYPE":10041,"WSAENOPROTOOPT":10042,"WSAEPROTONOSUPPORT":10043,"WSAESOCKTNOSUPPORT":10044,"WSAEOPNOTSUPP":10045,"WSAEPFNOSUPPORT":10046,"WSAEAFNOSUPPORT":10047,"WSAEADDRINUSE":10048,"WSAEADDRNOTAVAIL":10049,"WSAENETDOWN":10050,"WSAENETUNREACH":10051,"WSAENETRESET":10052,"WSAECONNABORTED":10053,"WSAECONNRESET":10054,"WSAENOBUFS":10055,"WSAEISCONN":10056,"WSAENOTCONN":10057,"WSAESHUTDOWN":10058,"WSAETOOMANYREFS":10059,"WSAETIMEDOUT":10060,"WSAECONNREFUSED":10061,"WSAELOOP":10062,"WSAENAMETOOLONG":10063,"WSAEHOSTDOWN":10064,"WSAEHOSTUNREACH":10065,"WSAENOTEMPTY":10066,"WSAEPROCLIM":10067,"WSAEUSERS":10068,"WSAEDQUOT":10069,"WSAESTALE":10070,"WSAEREMOTE":10071,"WSASYSNOTREADY":10091,"WSAVERNOTSUPPORTED":10092,"WSANOTINITIALISED":10093,"WSAEDISCON":10101,"WSAENOMORE":10102,"WSAECANCELLED":10103,"WSAEINVALIDPROCTABLE":10104,"WSAEINVALIDPROVIDER":10105,"WSAEPROVIDERFAILEDINIT":10106,"WSASYSCALLFAILURE":10107,"WSASERVICE_NOT_FOUND":10108,"WSATYPE_NOT_FOUND":10109,"WSA_E_NO_MORE":10110,"WSA_E_CANCELLED":10111,"WSAEREFUSED":10112}
+priority {"PRIORITY_LOW":19,"PRIORITY_BELOW_NORMAL":10,"PRIORITY_NORMAL":0,"PRIORITY_ABOVE_NORMAL":-7,"PRIORITY_HIGH":-14,"PRIORITY_HIGHEST":-20}
+dlopen {} 4
+constants frozen? false false

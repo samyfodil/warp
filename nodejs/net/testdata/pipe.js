@@ -1,9 +1,10 @@
-// net over a Unix-domain socket: a server on a path, a client, echo, the path as address().
+// net over a Unix-domain socket (on Windows, a named pipe): a server on a path, a client, echo, the
+// path as address().
 const net = require('net');
 const path = require('path');
 const fs = require('fs');
 fs.mkdirSync(TMP, { recursive: true });
-const sock = path.join(TMP, 's.sock');
+const sock = process.platform === 'win32' ? path.join('\\\\?\\pipe', TMP, 's') : path.join(TMP, 's.sock');
 const log = [];
 const srv = net.createServer((s) => {
   s.on('data', (d) => s.end('echo:' + d));

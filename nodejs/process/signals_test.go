@@ -1,6 +1,7 @@
 package process_test
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/samyfodil/warp/hostos"
@@ -18,7 +19,14 @@ func TestSignalListeners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	usr2, _ := builtin.SignalNumber("SIGUSR2")
+	name := "SIGUSR2"
+	if runtime.GOOS == "windows" {
+		name = "SIGBREAK" // node defines no SIGUSR2 there
+	}
+	usr2, ok := builtin.SignalNumber(name)
+	if !ok {
+		t.Fatalf("no %s", name)
+	}
 	var got []string
 	var before, between bool
 	err = loop.Run(func(vm *js.Runtime) {
@@ -36,7 +44,7 @@ func TestSignalListeners(t *testing.T) {
 		if err := vm.Set("record", record); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := vm.RunString(`process.on('SIGUSR2', (s) => { record(s); process.removeAllListeners('SIGUSR2'); });`); err != nil {
+		if _, err := vm.RunString(`process.on('` + name + `', (s) => { record(s); process.removeAllListeners('` + name + `'); });`); err != nil {
 			t.Fatal(err)
 		}
 		before = loop.HasSignalHandler(usr2)
@@ -45,7 +53,7 @@ func TestSignalListeners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !before || len(got) != 1 || got[0] != "SIGUSR2" || !between || loop.HasSignalHandler(usr2) {
+	if !before || len(got) != 1 || got[0] != name || !between || loop.HasSignalHandler(usr2) {
 		t.Errorf("watching before %v, emitted %v, watching in the listener %v, after %v", before, got, between, loop.HasSignalHandler(usr2))
 	}
 }

@@ -26,15 +26,15 @@ const childEnv = "NODETEST_CHILD"
 // <case>.stdin (empty when there is none), as gen.js --process ran it under node. There print
 // writes to the real stdout, as console.log does in node, so the prints and the stream writes
 // interleave as they did in node's run. It compares stdout, the exit code and stderr (as
-// NormalizeStderr leaves it) with <case>.node.txt and <case>.node.err.
+// NormalizeStderr leaves it) with the case's Recording of each.
 func CheckChild(t *testing.T, file, child string) {
 	t.Helper()
 	base := strings.TrimSuffix(file, ".js")
-	want, err := os.ReadFile(base + ".node.txt")
+	want, err := os.ReadFile(Recording(base, ".txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := os.ReadFile(base + ".node.err")
+	rec, err := os.ReadFile(Recording(base, ".err"))
 	if err != nil {
 		t.Fatal(err)
 	}

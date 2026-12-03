@@ -1,0 +1,4 @@
+cjs cycle under import b sees c saw b-early b-early
+require(esm) in a cycle a1 got ERR_REQUIRE_CYCLE_MODULE
+require(esm) of a module importing its requirer ERR_REQUIRE_CYCLE_MODULE Cannot import Module ./r.cjs in a cycle. (from $DIR\cycle\m.mjs)
+esm cycle x xy ReferenceError

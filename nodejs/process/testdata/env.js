@@ -26,7 +26,7 @@ log(Reflect.preventExtensions(e), Object.isFrozen(e), Object.isSealed(e));
 log(Object.keys(e).filter((k) => k.startsWith('ZZ')));
 e[5] = 'five';
 log(e[5], Object.keys(e)[0], Object.getOwnPropertyDescriptor(e, '5'));
-const out = require('child_process').execSync('env').toString();
+const out = require('child_process').execSync(process.platform === 'win32' ? 'set' : 'env').toString();
 log('child sees index key:', /^5=/m.test(out), 'child sees ZZD:', /^ZZD=3$/m.test(out));
 const o = Object.create(e);
 log(o.ZZD, 'ZZD' in o);

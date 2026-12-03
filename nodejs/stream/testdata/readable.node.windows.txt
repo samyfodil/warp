@@ -1,0 +1,42 @@
+sync flowing true 0
+flowing true:a true:bc true false
+close after end true
+readableLength 11
+read(3) hel
+read() lo world
+read() again null
+paused end
+utf8 chunks "€","u","r","o"," ","✓"
+base64 YWJj|ZGU= base64
+objects {"a":1} 42 s [1,2] true 16
+hwm 4
+push 1 true 2
+push 2 false 4
+push 3 false 6
+reads before consume 0
+reads after consume 1
+pulled 1,2,3,4,5
+isPaused true
+flowing after on(data) while paused false
+unshifted x>yz
+from array x,y,z
+from generator 1,2,3
+from async generator p,q
+from string ["whole string"] true
+from buffer ["buf"]
+from number ERR_INVALID_ARG_TYPE The "iterable" argument must be an instance of Iterable. Received type number (42)
+iter 1
+iter 2
+after break destroyed true
+iter error boom
+destroyed sync true
+destroy events error:bad close true bad
+push after eof ERR_STREAM_PUSH_AFTER_EOF stream.push() after EOF
+invalid chunk ERR_INVALID_ARG_TYPE TypeError
+construct
+read after construct
+constructed end
+order resume,data,end,close
+defaults true 16384 false null 0 null false false false
+didRead false
+all done

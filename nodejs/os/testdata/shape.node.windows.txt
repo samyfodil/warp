@@ -1,0 +1,54 @@
+arch,availableParallelism,cpus,endianness,freemem,getPriority,homedir,hostname,loadavg,networkInterfaces,platform,release,setPriority,tmpdir,totalmem,type,userInfo,uptime,version,machine,constants,EOL,devNull
+arch "arch" 0 true length,name,prototype,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+availableParallelism "getAvailableParallelism" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+cpus "cpus" 0 true length,name,prototype
+endianness "endianness" 0 true length,name,prototype,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+freemem "getFreeMem" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+getPriority "getPriority" 1 true length,name,prototype
+homedir "wrappedFn" 0 true length,name,prototype,withoutStackTrace,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+hostname "wrappedFn" 0 true length,name,prototype,withoutStackTrace,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+loadavg "loadavg" 0 true length,name,prototype
+networkInterfaces "networkInterfaces" 0 true length,name,prototype
+platform "platform" 0 true length,name,prototype,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+release "getOSRelease" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+setPriority "setPriority" 2 true length,name,prototype
+tmpdir "tmpdir" 0 true length,name,prototype,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+totalmem "getTotalMem" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+type "getOSType" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+userInfo "userInfo" 1 true length,name,prototype
+uptime "wrappedFn" 0 true length,name,prototype,withoutStackTrace,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+version "getOSVersion" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+machine "getMachine" 0 false length,name,Symbol(Symbol.toPrimitive)
+  toPrimitive "" 0 false string true
+checkError 0 string
+constants {"value":"[object]","writable":false,"enumerable":true,"configurable":false}
+EOL {"value":"\r\n","writable":false,"enumerable":true,"configurable":true}
+devNull {"value":"\\\\.\\nul","writable":false,"enumerable":true,"configurable":true}
+LE LE \\.\nul "\r\n" 3 true
+uid,gid,username,homedir,shell object true
+SystemError ERR_SYSTEM_ERROR A system error occurred: uv_os_setpriority returned ESRCH (no such process)
+code,name,message,info,errno,syscall,Symbol(kIsNodeError) {"errno":-4040,"code":"ESRCH","message":"no such process","syscall":"uv_os_setpriority"} -4040 uv_os_setpriority SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_setpriority returned ESRCH (no such process) NodeError true
+RangeError ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be >= -20 && <= 19. Received 20
+RangeError ERR_OUT_OF_RANGE The value of "priority" is out of range. It must be >= -20 && <= 19. Received -21
+TypeError ERR_INVALID_ARG_TYPE The "priority" argument must be of type number. Received type string ('1')
+RangeError ERR_OUT_OF_RANGE The value of "pid" is out of range. It must be an integer. Received 1.5
+RangeError ERR_OUT_OF_RANGE The value of "pid" is out of range. It must be >= -2147483648 && <= 2147483647. Received 2147483648
+TypeError ERR_INVALID_ARG_TYPE The "priority" argument must be of type number. Received type string ('x')
+SystemError ERR_SYSTEM_ERROR A system error occurred: uv_os_getpriority returned ESRCH (no such process)
+TypeError ERR_INVALID_ARG_TYPE The "pid" argument must be of type number. Received type string ('x')
+RangeError ERR_OUT_OF_RANGE The value of "pid" is out of range. It must be an integer. Received 1.5
+number number
+loopback address,netmask,family,mac,internal,cidr 127.0.0.1/8

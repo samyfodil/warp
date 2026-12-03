@@ -1,0 +1,9 @@
+exit 1
+
+$DIR\throw_string.js:1
+setTimeout(() => { throw 'a string'; });
+                   ^
+a string
+(Use `node --trace-uncaught ...` to show where the exception was thrown)
+
+Node.js v23.11.1

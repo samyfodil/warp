@@ -85,7 +85,9 @@ func TestProcessEnvValuesBrackets(t *testing.T) {
 	enable(t, vm)
 
 	for _, e := range os.Environ() {
-		envKeyValue := strings.SplitN(e, "=", 2)
+		// A Windows variable may begin with "=" (the working directory of each drive, "=C:").
+		i := strings.Index(e[1:], "=") + 1
+		envKeyValue := []string{e[:i], e[i+1:]}
 		jsExpr := fmt.Sprintf("process.env['%s']", envKeyValue[0])
 
 		jsRes, err := vm.RunString(jsExpr)

@@ -124,7 +124,7 @@ func TestModuleFramesWithoutSourceMap(t *testing.T) {
 		"throw new Error(\"x\")\n//# sourceMappingURL=missing.js.map",
 	} {
 		stack, _ := requireStack(t, map[string]string{"dir/m.js": src}, false, true)
-		if want := "Error: x\n    at dir/m.js:1:7"; !strings.HasPrefix(stack, want) {
+		if want := "Error: x\n    at " + filepath.FromSlash("dir/m.js") + ":1:7"; !strings.HasPrefix(stack, want) {
 			t.Errorf("%q: got %q, want prefix %q", src, stack, want)
 		}
 	}
@@ -150,7 +150,7 @@ func TestSourceMapsOffByDefault(t *testing.T) {
 		"dir/m.js":     smModule + "//# sourceMappingURL=m.js.map",
 		"dir/m.js.map": smJSON(),
 	}, false, false)
-	if want := "Error: boom\n    at f (dir/m.js:"; !strings.HasPrefix(stack, want) {
+	if want := "Error: boom\n    at f (" + filepath.FromSlash("dir/m.js") + ":"; !strings.HasPrefix(stack, want) {
 		t.Errorf("got %q, want prefix %q", stack, want)
 	}
 	if strings.Contains(strings.Join(asked, ","), "dir/m.js.map") {

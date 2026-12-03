@@ -1,6 +1,10 @@
 'use strict';
 const util = require('util');
 const url = require('url');
+// cwdless hides the working directory in a file URL, and the drive a path without one resolves
+// against on Windows.
+const cwdURL = url.pathToFileURL(process.cwd()).href;
+const cwdless = (href) => href.replace(cwdURL, 'file://<cwd>').replace(/^file:\/\/\/[A-Za-z]:/, 'file:///<drive>:');
 const { Blob, resolveObjectURL } = require('buffer');
 
 function show(label, f) {
@@ -242,7 +246,7 @@ show('fileURLToPath unc', () => url.fileURLToPath('file://srv/share/x', { window
 show('fileURLToPath xn', () => url.fileURLToPath('file://xn--nxasmq6b/x', { windows: true }));
 show('fileURLToPath rel win', () => url.fileURLToPath('file:///x', { windows: true }));
 for (const p of ['/a/b', '/a/b/', 'rel/x', '/a b#c?d%e\n\t\r\\', '/\u00e9', '/a/../b', '']) {
-  show(`pathToFileURL ${JSON.stringify(p)}`, () => url.pathToFileURL(p).href.replace(process.cwd(), '<cwd>'));
+  show(`pathToFileURL ${JSON.stringify(p)}`, () => cwdless(url.pathToFileURL(p).href));
 }
 for (const p of ['C:\\a\\b', 'C:\\a\\b\\', 'C:/a/b', '\\\\srv\\share\\x', '\\\\?\\UNC\\srv\\share\\x', '\\\\srv', '\\\\\\x', 'c:\\a b%#']) {
   show(`pathToFileURL win ${JSON.stringify(p)}`, () => url.pathToFileURL(p, { windows: true }).href);

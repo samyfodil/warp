@@ -1,0 +1,1032 @@
+0 new ["*","*","*","*","*","/foo/bar","*","*"] false
+0 test true
+0 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+1 new ["*","*","*","*","*","/foo/bar","*","*"] false
+1 test false
+1 exec null
+2 new ["*","*","*","*","*","/foo/bar","*","*"] false
+2 test false
+2 exec null
+3 new ["*","*","*","*","*","/foo/bar","*","*"] false
+3 test false
+3 exec null
+4 new ["*","*","*","*","*","/foo/bar","*","*"] false
+4 test true
+4 exec {"inputs":["https://example.com/foo/bar"],"protocol":{"input":"https","groups":{"0":"https"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+5 new ["*","*","*","*","*","/foo/bar","*","*"] false
+5 test false
+5 exec null
+6 new ["*","*","*","*","*","/foo/bar","*","*"] false
+6 test true
+6 exec {"inputs":[{"hostname":"example.com","pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+7 new ["*","*","*","*","*","/foo/bar","*","*"] false
+7 test false
+7 exec null
+8 new ["*","*","*","*","*","/foo/bar","*","*"] false
+8 test true
+8 exec {"inputs":[{"pathname":"/foo/bar","baseURL":"https://example.com"}],"protocol":{"input":"https","groups":{"0":"https"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+9 new ["*","*","*","*","*","/foo/bar","*","*"] false
+9 test false
+9 exec null
+10 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+10 test false
+10 exec null
+11 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+11 test false
+11 exec null
+12 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+12 test true
+12 exec {"inputs":[{"protocol":"https","hostname":"example.com","pathname":"/foo/bar"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+13 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+13 test true
+13 exec {"inputs":[{"protocol":"https","hostname":"example.com","pathname":"/foo/bar"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+14 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+14 test false
+14 exec null
+15 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+15 test true
+15 exec {"inputs":[{"protocol":"https","hostname":"example.com","pathname":"/foo/bar","search":"otherquery","hash":"otherhash"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"otherquery","groups":{"0":"otherquery"}},"hash":{"input":"otherhash","groups":{"0":"otherhash"}}}
+16 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+16 test true
+16 exec {"inputs":[{"protocol":"https","hostname":"example.com","pathname":"/foo/bar","search":"otherquery","hash":"otherhash"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"otherquery","groups":{"0":"otherquery"}},"hash":{"input":"otherhash","groups":{"0":"otherhash"}}}
+17 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+17 test true
+17 exec {"inputs":[{"protocol":"https","hostname":"example.com","pathname":"/foo/bar","search":"otherquery","hash":"otherhash"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"otherquery","groups":{"0":"otherquery"}},"hash":{"input":"otherhash","groups":{"0":"otherhash"}}}
+18 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+18 test true
+18 exec {"inputs":["https://example.com/foo/bar"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+19 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+19 test true
+19 exec {"inputs":["https://example.com/foo/bar?otherquery#otherhash"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"otherquery","groups":{"0":"otherquery"}},"hash":{"input":"otherhash","groups":{"0":"otherhash"}}}
+20 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+20 test true
+20 exec {"inputs":["https://example.com/foo/bar?query#hash"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"query","groups":{"0":"query"}},"hash":{"input":"hash","groups":{"0":"hash"}}}
+21 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+21 test false
+21 exec null
+22 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+22 test false
+22 exec null
+23 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+23 test false
+23 exec null
+24 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+24 test true
+24 exec {"inputs":[{"pathname":"/foo/bar","baseURL":"https://example.com"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+25 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+25 test true
+25 exec {"inputs":[{"pathname":"/foo/bar","baseURL":"https://example.com?query#hash"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+26 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+26 test false
+26 exec null
+27 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+27 test false
+27 exec null
+28 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+28 test false
+28 exec null
+29 new ["*","*","*","*","*","/foo/:bar","*","*"] false
+29 test true
+29 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"bar":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+30 new ["*","*","*","*","*","/foo/([^\\/]+?)","*","*"] false
+30 test true
+30 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+31 new ["*","*","*","*","*","/foo/:bar","*","*"] false
+31 test true
+31 exec {"inputs":[{"pathname":"/foo/index.html"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/index.html","groups":{"bar":"index.html"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+32 new ["*","*","*","*","*","/foo/:bar","*","*"] false
+32 test false
+32 exec null
+33 new ["*","*","*","*","*","/foo/:bar","*","*"] false
+33 test false
+33 exec null
+34 new ["*","*","*","*","*","/foo/*","*","*"] false
+34 test true
+34 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+35 new ["*","*","*","*","*","/foo/*","*","*"] false
+35 test true
+35 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+36 new ["*","*","*","*","*","/foo/*","*","*"] false
+36 test true
+36 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+37 new ["*","*","*","*","*","/foo/*","*","*"] false
+37 test true
+37 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+38 new ["*","*","*","*","*","/foo/*","*","*"] false
+38 test true
+38 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+39 new ["*","*","*","*","*","/foo/*","*","*"] false
+39 test true
+39 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+40 new ["*","*","*","*","*","/foo/*","*","*"] false
+40 test false
+40 exec null
+41 new ["*","*","*","*","*","/foo/*","*","*"] false
+41 test false
+41 exec null
+42 new ["*","*","*","*","*","/foo/:bar(.*)","*","*"] false
+42 test true
+42 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"bar":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+43 new ["*","*","*","*","*","/foo/:bar(.*)","*","*"] false
+43 test true
+43 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"bar":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+44 new ["*","*","*","*","*","/foo/:bar(.*)","*","*"] false
+44 test true
+44 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"bar":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+45 new ["*","*","*","*","*","/foo/:bar(.*)","*","*"] false
+45 test false
+45 exec null
+46 new ["*","*","*","*","*","/foo/:bar?","*","*"] false
+46 test true
+46 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"bar":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+47 new ["*","*","*","*","*","/foo/:bar?","*","*"] false
+47 test true
+47 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"bar":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+48 new ["*","*","*","*","*","/foo/:bar?","*","*"] false
+48 test false
+48 exec null
+49 new ["*","*","*","*","*","/foo/:bar?","*","*"] false
+49 test false
+49 exec null
+50 new ["*","*","*","*","*","/foo/:bar?","*","*"] false
+50 test false
+50 exec null
+51 new ["*","*","*","*","*","/foo/:bar+","*","*"] false
+51 test true
+51 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"bar":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+52 new ["*","*","*","*","*","/foo/:bar+","*","*"] false
+52 test true
+52 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"bar":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+53 new ["*","*","*","*","*","/foo/:bar+","*","*"] false
+53 test false
+53 exec null
+54 new ["*","*","*","*","*","/foo/:bar+","*","*"] false
+54 test false
+54 exec null
+55 new ["*","*","*","*","*","/foo/:bar+","*","*"] false
+55 test false
+55 exec null
+56 new ["*","*","*","*","*","/foo/:bar*","*","*"] false
+56 test true
+56 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"bar":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+57 new ["*","*","*","*","*","/foo/:bar*","*","*"] false
+57 test true
+57 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"bar":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+58 new ["*","*","*","*","*","/foo/:bar*","*","*"] false
+58 test true
+58 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"bar":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+59 new ["*","*","*","*","*","/foo/:bar*","*","*"] false
+59 test false
+59 exec null
+60 new ["*","*","*","*","*","/foo/:bar*","*","*"] false
+60 test false
+60 exec null
+61 new ["*","*","*","*","*","/foo/*?","*","*"] false
+61 test true
+61 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+62 new ["*","*","*","*","*","/foo/*?","*","*"] false
+62 test true
+62 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+63 new ["*","*","*","*","*","/foo/*?","*","*"] false
+63 test true
+63 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+64 new ["*","*","*","*","*","/foo/*?","*","*"] false
+64 test true
+64 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+65 new ["*","*","*","*","*","/foo/*?","*","*"] false
+65 test true
+65 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"0":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+66 new ["*","*","*","*","*","/foo/*?","*","*"] false
+66 test true
+66 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"0":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+67 new ["*","*","*","*","*","/foo/*?","*","*"] false
+67 test true
+67 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+68 new ["*","*","*","*","*","/foo/*?","*","*"] false
+68 test true
+68 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+69 new ["*","*","*","*","*","/foo/*?","*","*"] false
+69 test false
+69 exec null
+70 new ["*","*","*","*","*","/foo/*?","*","*"] false
+70 test false
+70 exec null
+71 new ["*","*","*","*","*","/foo/*?","*","*"] false
+71 test false
+71 exec null
+72 new ["*","*","*","*","*","/foo/*?","*","*"] false
+72 test false
+72 exec null
+73 new ["*","*","*","*","*","/foo/*+","*","*"] false
+73 test true
+73 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+74 new ["*","*","*","*","*","/foo/*+","*","*"] false
+74 test true
+74 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+75 new ["*","*","*","*","*","/foo/*+","*","*"] false
+75 test true
+75 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+76 new ["*","*","*","*","*","/foo/*+","*","*"] false
+76 test true
+76 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+77 new ["*","*","*","*","*","/foo/*+","*","*"] false
+77 test false
+77 exec null
+78 new ["*","*","*","*","*","/foo/*+","*","*"] false
+78 test false
+78 exec null
+79 new ["*","*","*","*","*","/foo/*+","*","*"] false
+79 test true
+79 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+80 new ["*","*","*","*","*","/foo/*+","*","*"] false
+80 test true
+80 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+81 new ["*","*","*","*","*","/foo/*+","*","*"] false
+81 test false
+81 exec null
+82 new ["*","*","*","*","*","/foo/*+","*","*"] false
+82 test false
+82 exec null
+83 new ["*","*","*","*","*","/foo/*+","*","*"] false
+83 test false
+83 exec null
+84 new ["*","*","*","*","*","/foo/*+","*","*"] false
+84 test false
+84 exec null
+85 new ["*","*","*","*","*","/foo/**","*","*"] false
+85 test true
+85 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+86 new ["*","*","*","*","*","/foo/**","*","*"] false
+86 test true
+86 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{"0":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+87 new ["*","*","*","*","*","/foo/**","*","*"] false
+87 test true
+87 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+88 new ["*","*","*","*","*","/foo/**","*","*"] false
+88 test true
+88 exec {"inputs":[{"pathname":"/foo/bar/baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/baz","groups":{"0":"bar/baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+89 new ["*","*","*","*","*","/foo/**","*","*"] false
+89 test true
+89 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"0":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+90 new ["*","*","*","*","*","/foo/**","*","*"] false
+90 test true
+90 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"0":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+91 new ["*","*","*","*","*","/foo/**","*","*"] false
+91 test true
+91 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+92 new ["*","*","*","*","*","/foo/**","*","*"] false
+92 test true
+92 exec {"inputs":[{"pathname":"/foo/"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+93 new ["*","*","*","*","*","/foo/**","*","*"] false
+93 test false
+93 exec null
+94 new ["*","*","*","*","*","/foo/**","*","*"] false
+94 test false
+94 exec null
+95 new ["*","*","*","*","*","/foo/**","*","*"] false
+95 test false
+95 exec null
+96 new ["*","*","*","*","*","/foo/**","*","*"] false
+96 test false
+96 exec null
+97 new ["*","*","*","*","*","/foo/bar","*","*"] false
+97 test true
+97 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+98 new ["*","*","*","*","*","/foo/bar","*","*"] false
+98 test false
+98 exec null
+99 new ["*","*","*","*","*","/foo/bar","*","*"] false
+99 test false
+99 exec null
+100 new ["*","*","*","*","*","/foo/bar","*","*"] false
+100 test false
+100 exec null
+101 new ["*","*","*","*","*","/foo{/bar}?","*","*"] false
+101 test true
+101 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+102 new ["*","*","*","*","*","/foo{/bar}?","*","*"] false
+102 test false
+102 exec null
+103 new ["*","*","*","*","*","/foo{/bar}?","*","*"] false
+103 test true
+103 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+104 new ["*","*","*","*","*","/foo{/bar}?","*","*"] false
+104 test false
+104 exec null
+105 new ["*","*","*","*","*","/foo{/bar}+","*","*"] false
+105 test true
+105 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+106 new ["*","*","*","*","*","/foo{/bar}+","*","*"] false
+106 test true
+106 exec {"inputs":[{"pathname":"/foo/bar/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+107 new ["*","*","*","*","*","/foo{/bar}+","*","*"] false
+107 test false
+107 exec null
+108 new ["*","*","*","*","*","/foo{/bar}+","*","*"] false
+108 test false
+108 exec null
+109 new ["*","*","*","*","*","/foo{/bar}+","*","*"] false
+109 test false
+109 exec null
+110 new ["*","*","*","*","*","/foo{/bar}*","*","*"] false
+110 test true
+110 exec {"inputs":[{"pathname":"/foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+111 new ["*","*","*","*","*","/foo{/bar}*","*","*"] false
+111 test true
+111 exec {"inputs":[{"pathname":"/foo/bar/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+112 new ["*","*","*","*","*","/foo{/bar}*","*","*"] false
+112 test false
+112 exec null
+113 new ["*","*","*","*","*","/foo{/bar}*","*","*"] false
+113 test true
+113 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+114 new ["*","*","*","*","*","/foo{/bar}*","*","*"] false
+114 test false
+114 exec null
+115 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+116 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+117 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+118 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+119 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+120 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+121 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+122 new [":café","*","*","*","*","*","*","*"] false
+122 test true
+122 exec {"inputs":[{"protocol":"foo"}],"protocol":{"input":"foo","groups":{"café":"foo"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+123 new ["*",":café","*","*","*","*","*","*"] false
+123 test true
+123 exec {"inputs":[{"username":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"foo","groups":{"café":"foo"}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+124 new ["*","*",":café","*","*","*","*","*"] false
+124 test true
+124 exec {"inputs":[{"password":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"foo","groups":{"café":"foo"}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+125 new ["*","*","*",":café","*","*","*","*"] false
+125 test true
+125 exec {"inputs":[{"hostname":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"foo","groups":{"café":"foo"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+126 new ["*","*","*","*","*","/:café","*","*"] false
+126 test true
+126 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"café":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+127 new ["*","*","*","*","*","*",":café","*"] false
+127 test true
+127 exec {"inputs":[{"search":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"foo","groups":{"café":"foo"}},"hash":{"input":"","groups":{"0":""}}}
+128 new ["*","*","*","*","*","*","*",":café"] false
+128 test true
+128 exec {"inputs":[{"hash":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"foo","groups":{"café":"foo"}}}
+129 new [":℘","*","*","*","*","*","*","*"] false
+129 test true
+129 exec {"inputs":[{"protocol":"foo"}],"protocol":{"input":"foo","groups":{"℘":"foo"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+130 new ["*",":℘","*","*","*","*","*","*"] false
+130 test true
+130 exec {"inputs":[{"username":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"foo","groups":{"℘":"foo"}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+131 new ["*","*",":℘","*","*","*","*","*"] false
+131 test true
+131 exec {"inputs":[{"password":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"foo","groups":{"℘":"foo"}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+132 new ["*","*","*",":℘","*","*","*","*"] false
+132 test true
+132 exec {"inputs":[{"hostname":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"foo","groups":{"℘":"foo"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+133 new ["*","*","*","*","*","/:℘","*","*"] false
+133 test true
+133 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"℘":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+134 new ["*","*","*","*","*","*",":℘","*"] false
+134 test true
+134 exec {"inputs":[{"search":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"foo","groups":{"℘":"foo"}},"hash":{"input":"","groups":{"0":""}}}
+135 new ["*","*","*","*","*","*","*",":℘"] false
+135 test true
+135 exec {"inputs":[{"hash":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"foo","groups":{"℘":"foo"}}}
+136 new [":㐀","*","*","*","*","*","*","*"] false
+136 test true
+136 exec {"inputs":[{"protocol":"foo"}],"protocol":{"input":"foo","groups":{"㐀":"foo"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+137 new ["*",":㐀","*","*","*","*","*","*"] false
+137 test true
+137 exec {"inputs":[{"username":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"foo","groups":{"㐀":"foo"}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+138 new ["*","*",":㐀","*","*","*","*","*"] false
+138 test true
+138 exec {"inputs":[{"password":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"foo","groups":{"㐀":"foo"}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+139 new ["*","*","*",":㐀","*","*","*","*"] false
+139 test true
+139 exec {"inputs":[{"hostname":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"foo","groups":{"㐀":"foo"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+140 new ["*","*","*","*","*","/:㐀","*","*"] false
+140 test true
+140 exec {"inputs":[{"pathname":"/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"㐀":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+141 new ["*","*","*","*","*","*",":㐀","*"] false
+141 test true
+141 exec {"inputs":[{"search":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"foo","groups":{"㐀":"foo"}},"hash":{"input":"","groups":{"0":""}}}
+142 new ["*","*","*","*","*","*","*",":㐀"] false
+142 test true
+142 exec {"inputs":[{"hash":"foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"foo","groups":{"㐀":"foo"}}}
+143 new ["*","*","*","*","*","*","*","*"] false
+143 test false
+143 exec null
+144 new ["*","*","*","*","*","*","*","*"] false
+144 test true
+144 exec {"inputs":[{"protocol":"cafe"}],"protocol":{"input":"cafe","groups":{"0":"cafe"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+145 new ["foo-bar","*","*","*","*","*","*","*"] false
+145 test true
+145 exec {"inputs":[{"protocol":"foo-bar"}],"protocol":{"input":"foo-bar","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+146 new ["*","caf%C3%A9","*","*","*","*","*","*"] false
+146 test true
+146 exec {"inputs":[{"username":"café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"caf%C3%A9","groups":{}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+147 new ["*","caf%C3%A9","*","*","*","*","*","*"] false
+147 test true
+147 exec {"inputs":[{"username":"café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"caf%C3%A9","groups":{}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+148 new ["*","caf%c3%a9","*","*","*","*","*","*"] false
+148 test false
+148 exec null
+149 new ["*","*","caf%C3%A9","*","*","*","*","*"] false
+149 test true
+149 exec {"inputs":[{"password":"café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"caf%C3%A9","groups":{}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+150 new ["*","*","caf%C3%A9","*","*","*","*","*"] false
+150 test true
+150 exec {"inputs":[{"password":"café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"caf%C3%A9","groups":{}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+151 new ["*","*","caf%c3%a9","*","*","*","*","*"] false
+151 test false
+151 exec null
+152 new ["*","*","*","xn--caf-dma.com","*","*","*","*"] false
+152 test true
+152 exec {"inputs":[{"hostname":"café.com"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"xn--caf-dma.com","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+153 new ["*","*","*","xn--caf-dma.com","*","*","*","*"] false
+153 test true
+153 exec {"inputs":[{"hostname":"café.com"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"xn--caf-dma.com","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+154 new ["http","*","*","xn--h78h.com","","/","*","*"] false
+154 test true
+154 exec {"inputs":["http://🚲.com/"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"xn--h78h.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+155 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+156 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+157 new ["*","*","*","*","*","%EF%BF%BD%20%EF%BF%BD","*","*"] false
+157 test false
+157 exec null
+158 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+159 new ["*","*","*","*","*",":a󠄀b","*","*"] false
+159 test false
+159 exec null
+160 new ["*","*","*","*","*","test/:a𐑐b","*","*"] false
+160 test true
+160 exec {"inputs":[{"pathname":"test/foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"test/foo","groups":{"a𐑐b":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+161 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+162 new ["*","*","*","*","","*","*","*"] false
+162 test true
+162 exec {"inputs":[{"protocol":"http","port":"80"}],"protocol":{"input":"http","groups":{"0":"http"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+163 new ["http","*","*","*","","*","*","*"] false
+163 test true
+163 exec {"inputs":[{"protocol":"http","port":"80"}],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+164 new ["http","*","*","*","80{20}?","*","*","*"] false
+164 test false
+164 exec null
+165 new ["http","*","*","*","","*","*","*"] false
+165 test true
+165 exec {"inputs":[{"protocol":"http","port":"80"}],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+166 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+167 new ["*","*","*","*","80","*","*","*"] false
+167 test false
+167 exec null
+168 new ["http{s}?","*","*","*","80","*","*","*"] false
+168 test false
+168 exec null
+169 new ["*","*","*","*","80","*","*","*"] false
+169 test true
+169 exec {"inputs":[{"port":"80"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"80","groups":{}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+170 new ["*","*","*","*","*","*","*","*"] false
+170 test false
+170 exec null
+171 new ["*","*","*","*","*","/foo/bar","*","*"] false
+171 test true
+171 exec {"inputs":[{"pathname":"/foo/./bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+172 new ["*","*","*","*","*","/foo/baz","*","*"] false
+172 test true
+172 exec {"inputs":[{"pathname":"/foo/bar/../baz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/baz","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+173 new ["*","*","*","*","*","/caf%C3%A9","*","*"] false
+173 test true
+173 exec {"inputs":[{"pathname":"/café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/caf%C3%A9","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+174 new ["*","*","*","*","*","/caf%C3%A9","*","*"] false
+174 test true
+174 exec {"inputs":[{"pathname":"/café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/caf%C3%A9","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+175 new ["*","*","*","*","*","/caf%c3%a9","*","*"] false
+175 test false
+175 exec null
+176 new ["*","*","*","*","*","/foo/bar","*","*"] false
+176 test false
+176 exec null
+177 new ["*","*","*","*","*","/foo/bar","*","*"] false
+177 test true
+177 exec {"inputs":[{"pathname":"foo/bar","baseURL":"https://example.com"}],"protocol":{"input":"https","groups":{"0":"https"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+178 new ["*","*","*","*","*","/bar","*","*"] false
+178 test true
+178 exec {"inputs":[{"pathname":"/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+179 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+179 test true
+179 exec {"inputs":[{"pathname":"foo/bar","baseURL":"https://example.com"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+180 new ["https","*","*","example.com","","/","*","*"] false
+180 test true
+180 exec {"inputs":[{"pathname":"/","baseURL":"https://example.com"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+181 new ["https","*","*","example.com","","/bar","*","*"] false
+181 test false
+181 exec null
+182 new ["https","*","*","example.com","","/bar","*","*"] false
+182 test false
+182 exec null
+183 new ["https","*","*","example.com","","/foo/b","*","*"] false
+183 test true
+183 exec {"inputs":[{"pathname":"./b","baseURL":"https://example.com/foo/"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/b","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+184 new ["*","*","*","*","*","foo/bar","*","*"] false
+184 test false
+184 exec null
+185 new ["https","*","*","example.com","","/foo/bar","*","*"] false
+185 test true
+185 exec {"inputs":["https://example.com/foo/bar"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+186 new ["https","*","*","example.com","","/:name.html","*","*"] false
+186 test true
+186 exec {"inputs":["https://example.com/foo.html"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo.html","groups":{"name":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+187 new ["*","*","*","*","*","*","q=caf%C3%A9","*"] false
+187 test true
+187 exec {"inputs":[{"search":"q=café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"q=caf%C3%A9","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+188 new ["*","*","*","*","*","*","q=caf%C3%A9","*"] false
+188 test true
+188 exec {"inputs":[{"search":"q=café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"q=caf%C3%A9","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+189 new ["*","*","*","*","*","*","q=caf%c3%a9","*"] false
+189 test false
+189 exec null
+190 new ["*","*","*","*","*","*","*","caf%C3%A9"] false
+190 test true
+190 exec {"inputs":[{"hash":"café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"caf%C3%A9","groups":{}}}
+191 new ["*","*","*","*","*","*","*","caf%C3%A9"] false
+191 test true
+191 exec {"inputs":[{"hash":"café"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"caf%C3%A9","groups":{}}}
+192 new ["*","*","*","*","*","*","*","caf%c3%a9"] false
+192 test false
+192 exec null
+193 new ["about","*","*","*","*","(blank|sourcedoc)","*","*"] true
+193 test true
+193 exec {"inputs":["about:blank"],"protocol":{"input":"about","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"blank","groups":{"0":"blank"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+194 new ["data","*","*","*","*",":number([0-9]+)","*","*"] true
+194 test true
+194 exec {"inputs":["data:8675309"],"protocol":{"input":"data","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"8675309","groups":{"number":"8675309"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+195 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+196 new ["*","*","*","*","*","/foo!","*","*"] false
+196 test true
+196 exec {"inputs":[{"pathname":"/foo!"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo!","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+197 new ["*","*","*","*","*","/foo\\:","*","*"] false
+197 test true
+197 exec {"inputs":[{"pathname":"/foo:"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo:","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+198 new ["*","*","*","*","*","/foo%7B","*","*"] false
+198 test true
+198 exec {"inputs":[{"pathname":"/foo{"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo%7B","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+199 new ["*","*","*","*","*","/foo\\(","*","*"] false
+199 test true
+199 exec {"inputs":[{"pathname":"/foo("}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo(","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+200 new ["javascript","*","*","*","*","var x = 1;","*","*"] false
+200 test true
+200 exec {"inputs":[{"protocol":"javascript","pathname":"var x = 1;"}],"protocol":{"input":"javascript","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"var x = 1;","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+201 new ["*","*","*","*","*","var%20x%20=%201;","*","*"] false
+201 test false
+201 exec null
+202 new ["javascript","*","*","*","*","var x = 1;","*","*"] false
+202 test true
+202 exec {"inputs":[{"baseURL":"javascript:var x = 1;"}],"protocol":{"input":"javascript","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"var x = 1;","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+203 new ["(data|javascript)","*","*","*","*","var x = 1;","*","*"] true
+203 test true
+203 exec {"inputs":[{"protocol":"javascript","pathname":"var x = 1;"}],"protocol":{"input":"javascript","groups":{"0":"javascript"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"var x = 1;","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+204 new ["(https|javascript)","*","*","*","*","var%20x%20=%201;","*","*"] true
+204 test false
+204 exec null
+205 new ["*","*","*","*","*","var%20x%20=%201;","*","*"] false
+205 test true
+205 exec {"inputs":[{"pathname":"var x = 1;"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"var%20x%20=%201;","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+206 new ["*","*","*","*","*","/foo/bar","*","*"] false
+206 test true
+206 exec {"inputs":["./foo/bar","https://example.com"],"protocol":{"input":"https","groups":{"0":"https"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+207 new ["*","*","*","*","*","/foo/bar","*","*"] false
+207 test TypeError ERR_OPERATION_FAILED Failed to test URLPattern
+207 exec TypeError ERR_OPERATION_FAILED Failed to exec URLPattern
+208 new ["https","*","*","example.com","8080","/foo","bar","baz"] false
+208 test true
+208 exec {"inputs":[{"pathname":"/foo","search":"bar","hash":"baz","baseURL":"https://example.com:8080"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"bar","groups":{}},"hash":{"input":"baz","groups":{}}}
+209 new ["https","*","*","example.com","8080","/foo","bar","baz"] false
+209 test true
+209 exec {"inputs":[{"pathname":"/foo","search":"bar","hash":"baz","baseURL":"https://example.com:8080"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"bar","groups":{}},"hash":{"input":"baz","groups":{}}}
+210 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+211 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+212 new ["http{s}?","*","*","{*.}?example.com","","/:product/:endpoint","*","*"] false
+212 test true
+212 exec {"inputs":["https://sub.example.com/foo/bar"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"sub.example.com","groups":{"0":"sub"}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{"endpoint":"bar","product":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+213 new ["https","*","*","example.com","","/","foo","*"] false
+213 test true
+213 exec {"inputs":["https://example.com/?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+214 new ["https","*","*","example.com","","/","","foo"] false
+214 test true
+214 exec {"inputs":["https://example.com/#foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{}},"hash":{"input":"foo","groups":{}}}
+215 new ["https","*","*","example.com","8080","/","foo","*"] false
+215 test true
+215 exec {"inputs":["https://example.com:8080/?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+216 new ["https","*","*","example.com","8080","/","","foo"] false
+216 test true
+216 exec {"inputs":["https://example.com:8080/#foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{}},"hash":{"input":"foo","groups":{}}}
+217 new ["https","*","*","example.com","","/","foo","*"] false
+217 test true
+217 exec {"inputs":["https://example.com/?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+218 new ["https","*","*","example.com","","/","","foo"] false
+218 test true
+218 exec {"inputs":["https://example.com/#foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{}},"hash":{"input":"foo","groups":{}}}
+219 new ["https","*","*","example.com","","/*?foo","*","*"] false
+219 test false
+219 exec null
+220 new ["https","*","*","example.com","","/*","foo","*"] false
+220 test true
+220 exec {"inputs":["https://example.com/?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{"0":""}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+221 new ["https","*","*","example.com","","/:name?foo","*","*"] false
+221 test false
+221 exec null
+222 new ["https","*","*","example.com","","/:name","foo","*"] false
+222 test true
+222 exec {"inputs":["https://example.com/bar?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/bar","groups":{"name":"bar"}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+223 new ["https","*","*","example.com","","/(bar)?foo","*","*"] true
+223 test false
+223 exec null
+224 new ["https","*","*","example.com","","/(bar)","foo","*"] true
+224 test true
+224 exec {"inputs":["https://example.com/bar?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/bar","groups":{"0":"bar"}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+225 new ["https","*","*","example.com","","/{bar}?foo","*","*"] false
+225 test false
+225 exec null
+226 new ["https","*","*","example.com","","/bar","foo","*"] false
+226 test true
+226 exec {"inputs":["https://example.com/bar?foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/bar","groups":{}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+227 new ["https","*","*","example.com","","/","*","*"] false
+227 test false
+227 exec null
+228 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+229 new ["data","*","*","","","foobar","*","*"] false
+229 test true
+229 exec {"inputs":["data:foobar"],"protocol":{"input":"data","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"foobar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+230 new ["https","*","*","{sub.}?example.com","","/foo","*","*"] false
+230 test true
+230 exec {"inputs":["https://example.com/foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+231 new ["https","*","*","{sub.}?example.com","","*","*","*"] false
+231 test true
+231 exec {"inputs":["https://example.com/foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{"0":"/foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+232 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+233 new ["https","*","*","(sub.)?example.com","","/foo","*","*"] true
+233 test true
+233 exec {"inputs":["https://example.com/foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"<undefined>"}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+234 new ["https","*","*","(sub.)?example(.com/)foo","","*","*","*"] true
+234 test false
+234 exec null
+235 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+236 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+237 new ["https","*","*","(sub(?:.))?example.com","","/foo","*","*"] true
+237 test true
+237 exec {"inputs":["https://example.com/foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"<undefined>"}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+238 new ["file","*","*","","","/foo/bar","*","*"] false
+238 test true
+238 exec {"inputs":["file:///foo/bar"],"protocol":{"input":"file","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo/bar","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+239 new ["data","*","*","","","","*","*"] false
+239 test true
+239 exec {"inputs":["data:"],"protocol":{"input":"data","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+240 new ["foo","*","*","bar","","*","*","*"] false
+240 test false
+240 exec null
+241 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+242 new ["https","*","*","example.com","","/foo","bar","baz"] false
+242 test false
+242 exec null
+243 new ["http{s}?","*","*","*","*","*","bar","baz"] false
+243 test true
+243 exec {"inputs":["http://example.com/foo?bar#baz"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/foo","groups":{"0":"/foo"}},"search":{"input":"bar","groups":{}},"hash":{"input":"baz","groups":{}}}
+244 new ["https","*","*","example.com","","/foo","bar","baz"] false
+244 test true
+244 exec {"inputs":["?bar#baz","https://example.com/foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"bar","groups":{}},"hash":{"input":"baz","groups":{}}}
+245 new ["https","*","*","example.com","","/foo","bar","*"] false
+245 test true
+245 exec {"inputs":["?bar","https://example.com/foo#snafu"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"bar","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+246 new ["https","*","*","example.com","","/foo","bar","baz"] false
+246 test true
+246 exec {"inputs":["#baz","https://example.com/foo?bar"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"bar","groups":{}},"hash":{"input":"baz","groups":{}}}
+247 new ["https","*","*","example.com","","/foo","","baz"] false
+247 test true
+247 exec {"inputs":["#baz","https://example.com/foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/foo","groups":{}},"search":{"input":"","groups":{}},"hash":{"input":"baz","groups":{}}}
+248 new ["*","*","*","*","*","*","*","*"] false
+248 test false
+248 exec null
+249 new ["*","*","*","*","*","*","*","*"] false
+249 test false
+249 exec null
+250 new ["https","foo","bar","example.com","","*","*","*"] false
+250 test true
+250 exec {"inputs":["https://foo:bar@example.com"],"protocol":{"input":"https","groups":{}},"username":{"input":"foo","groups":{}},"password":{"input":"bar","groups":{}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+251 new ["https","foo","*","example.com","","*","*","*"] false
+251 test true
+251 exec {"inputs":["https://foo@example.com"],"protocol":{"input":"https","groups":{}},"username":{"input":"foo","groups":{}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+252 new ["https","","bar","example.com","","*","*","*"] false
+252 test true
+252 exec {"inputs":["https://:bar@example.com"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{}},"password":{"input":"bar","groups":{}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+253 new ["https",":user",":pass","example.com","","*","*","*"] false
+253 test true
+253 exec {"inputs":["https://foo:bar@example.com"],"protocol":{"input":"https","groups":{}},"username":{"input":"foo","groups":{"user":"foo"}},"password":{"input":"bar","groups":{"pass":"bar"}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+254 new ["https","foo","bar","example.com","","*","*","*"] false
+254 test true
+254 exec {"inputs":["https:foo:bar@example.com"],"protocol":{"input":"https","groups":{}},"username":{"input":"foo","groups":{}},"password":{"input":"bar","groups":{}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+255 new ["data","*","*","","","foo\\:bar@example.com","*","*"] false
+255 test true
+255 exec {"inputs":["data:foo:bar@example.com"],"protocol":{"input":"data","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"foo:bar@example.com","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+256 new ["https","foo%3Abar","*","example.com","","*","*","*"] false
+256 test false
+256 exec null
+257 new ["https","*","*","example.com","","/data\\:channel.html","*","*"] false
+257 test true
+257 exec {"inputs":["https://example.com/data:channel.html"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/data:channel.html","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+258 new ["http","*","*","[\\:\\:1]","","/","*","*"] false
+258 test true
+258 exec {"inputs":["http://[::1]/"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::1]","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+259 new ["http","*","*","[\\:\\:1]","8080","/","*","*"] false
+259 test true
+259 exec {"inputs":["http://[::1]:8080/"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::1]","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+260 new ["http","*","*","[\\:\\:a]","","/","*","*"] false
+260 test true
+260 exec {"inputs":["http://[::a]/"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::a]","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+261 new ["http","*","*","[:address]","","/","*","*"] false
+261 test true
+261 exec {"inputs":["http://[::1]/"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::1]","groups":{"address":"::1"}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+262 new ["http","*","*","[\\:\\:ab\\::num]","","/","*","*"] false
+262 test true
+262 exec {"inputs":["http://[::ab:1]/"],"protocol":{"input":"http","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::ab:1]","groups":{"num":"1"}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+263 new ["*","*","*","[\\:\\:ab\\::num]","*","*","*","*"] false
+263 test true
+263 exec {"inputs":[{"hostname":"[::ab:1]"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::ab:1]","groups":{"num":"1"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+264 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+265 new ["*","*","*","{[\\:\\:ab\\::num]}","*","*","*","*"] false
+265 test true
+265 exec {"inputs":[{"hostname":"[::ab:1]"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::ab:1]","groups":{"num":"1"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+266 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+267 new ["*","*","*","{[\\:\\::num\\:1]}","*","*","*","*"] false
+267 test true
+267 exec {"inputs":[{"hostname":"[::ab:1]"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::ab:1]","groups":{"num":"ab"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+268 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+269 new ["*","*","*","[*\\:1]","*","*","*","*"] false
+269 test true
+269 exec {"inputs":[{"hostname":"[::ab:1]"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"[::ab:1]","groups":{"0":"::ab"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+270 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+271 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+272 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+273 new ["data","*","*","","","text/javascript,let x = 100/:tens?5;","*","*"] false
+273 test true
+273 exec {"inputs":["data:text/javascript,let x = 100/5;"],"protocol":{"input":"data","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"text/javascript,let x = 100/5;","groups":{"tens":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+274 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+275 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+276 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+277 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+278 new ["*","*","*","*","*",":name*","*","*"] false
+278 test true
+278 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"name":"foobar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+279 new ["*","*","*","*","*",":name+","*","*"] false
+279 test true
+279 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"name":"foobar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+280 new ["*","*","*","*","*",":name","*","*"] false
+280 test true
+280 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"name":"foobar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+281 new [":name*","*","*","*","*","*","*","*"] false
+281 test true
+281 exec {"inputs":[{"protocol":"foobar"}],"protocol":{"input":"foobar","groups":{"name":"foobar"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+282 new [":name+","*","*","*","*","*","*","*"] false
+282 test true
+282 exec {"inputs":[{"protocol":"foobar"}],"protocol":{"input":"foobar","groups":{"name":"foobar"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+283 new [":name","*","*","*","*","*","*","*"] false
+283 test true
+283 exec {"inputs":[{"protocol":"foobar"}],"protocol":{"input":"foobar","groups":{"name":"foobar"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+284 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+285 new ["*","*","*","bad","*","*","*","*"] false
+285 test true
+285 exec {"inputs":[{"hostname":"bad"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"bad","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+286 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+287 new ["*","*","*","bad","*","*","*","*"] false
+287 test true
+287 exec {"inputs":[{"hostname":"bad"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"bad","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+288 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+289 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+290 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+291 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+292 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+293 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+294 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+295 new ["*","*","*","bad","*","*","*","*"] false
+295 test false
+295 exec null
+296 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+297 new TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+298 new ["*","*","*","badhostname","*","*","*","*"] false
+298 test true
+298 exec {"inputs":[{"hostname":"badhostname"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"badhostname","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+299 new ["*","*","*","badhostname","*","*","*","*"] false
+299 test true
+299 exec {"inputs":[{"hostname":"badhostname"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"badhostname","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+300 new ["*","*","*","badhostname","*","*","*","*"] false
+300 test true
+300 exec {"inputs":[{"hostname":"badhostname"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"badhostname","groups":{}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+301 new ["*","*","*","*","*","*","*","*"] false
+301 test true
+301 exec {"inputs":["https://example.com/"],"protocol":{"input":"https","groups":{"0":"https"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+302 new ["*","*","*","*","*","*","*","*"] false
+302 test true
+302 exec {"inputs":["https://example.com/"],"protocol":{"input":"https","groups":{"0":"https"}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{"0":"example.com"}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/","groups":{"0":"/"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+303 new ["*","*","*","*","*","*","*","*"] false
+303 test true
+303 exec {"inputs":[{}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+304 new ["*","*","*","*","*","*","*","*"] false
+304 test true
+304 exec {"inputs":[{}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"","groups":{"0":""}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+305 new ["*","*","*","*","*","(foo)(.*)","*","*"] true
+305 test true
+305 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"foo","1":"barbaz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+306 new ["*","*","*","*","*","{(foo)bar}(.*)","*","*"] true
+306 test true
+306 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"foo","1":"baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+307 new ["*","*","*","*","*","(foo)?*","*","*"] true
+307 test true
+307 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"foo","1":"barbaz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+308 new ["*","*","*","*","*","{:foo}(.*)","*","*"] false
+308 test true
+308 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"oobarbaz","foo":"f"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+309 new ["*","*","*","*","*","{:foo}(barbaz)","*","*"] true
+309 test true
+309 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"barbaz","foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+310 new ["*","*","*","*","*","{:foo}(.*)","*","*"] false
+310 test true
+310 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"oobarbaz","foo":"f"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+311 new ["*","*","*","*","*",":foo{*bar}","*","*"] false
+311 test false
+311 exec null
+312 new ["*","*","*","*","*",":foo{bar*}","*","*"] false
+312 test true
+312 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"baz","foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+313 new ["*","*","*","*","*",":foo:bar(.*)","*","*"] false
+313 test true
+313 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"foo":"f","bar":"oobarbaz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+314 new ["*","*","*","*","*",":foo?*","*","*"] false
+314 test true
+314 exec {"inputs":[{"pathname":"foobarbaz"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobarbaz","groups":{"0":"oobarbaz","foo":"f"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+315 new ["*","*","*","*","*","{:foo\\bar}","*","*"] false
+315 test true
+315 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+316 new ["*","*","*","*","*","{:foo.bar}","*","*"] false
+316 test true
+316 exec {"inputs":[{"pathname":"foo.bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foo.bar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+317 new ["*","*","*","*","*","{:foo(foo)bar}","*","*"] true
+317 test true
+317 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+318 new ["*","*","*","*","*","{:foo}bar","*","*"] false
+318 test true
+318 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+319 new ["*","*","*","*","*","{:foo}bar","*","*"] false
+319 test true
+319 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+320 new ["*","*","*","*","*","{:foo}(.*)","*","*"] false
+320 test true
+320 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"0":"oobar","foo":"f"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+321 new ["*","*","*","*","*","{:foo}bar","*","*"] false
+321 test true
+321 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+322 new ["*","*","*","*","*","{:foo}bar","*","*"] false
+322 test true
+322 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"foo":"foo"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+323 new ["*","*","*","*","*","*(.*)?","*","*"] false
+323 test true
+323 exec {"inputs":[{"pathname":"foobar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foobar","groups":{"0":"foobar","1":"<undefined>"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+324 new ["*","*","*","*","*",":foo(baz)(.*)","*","*"] true
+324 test true
+324 exec {"inputs":[{"pathname":"bazbar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"bazbar","groups":{"0":"bar","foo":"baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+325 new ["*","*","*","*","*",":foo(baz)bar","*","*"] true
+325 test true
+325 exec {"inputs":[{"pathname":"bazbar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"bazbar","groups":{"foo":"baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+326 new ["*","*","*","*","*","*/*","*","*"] false
+326 test true
+326 exec {"inputs":[{"pathname":"foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foo/bar","groups":{"0":"foo","1":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+327 new ["*","*","*","*","*","*/{*}","*","*"] false
+327 test true
+327 exec {"inputs":[{"pathname":"foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foo/bar","groups":{"0":"foo","1":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+328 new ["*","*","*","*","*","*/{*}","*","*"] false
+328 test true
+328 exec {"inputs":[{"pathname":"foo/bar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"foo/bar","groups":{"0":"foo","1":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+329 new ["*","*","*","*","*","*//*","*","*"] false
+329 test false
+329 exec null
+330 new ["*","*","*","*","*","/:foo.","*","*"] false
+330 test true
+330 exec {"inputs":[{"pathname":"/bar."}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/bar.","groups":{"foo":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+331 new ["*","*","*","*","*","/:foo..","*","*"] false
+331 test true
+331 exec {"inputs":[{"pathname":"/bar.."}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/bar..","groups":{"foo":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+332 new ["*","*","*","*","*","./foo","*","*"] false
+332 test true
+332 exec {"inputs":[{"pathname":"./foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"./foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+333 new ["*","*","*","*","*","../foo","*","*"] false
+333 test true
+333 exec {"inputs":[{"pathname":"../foo"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"../foo","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+334 new ["*","*","*","*","*",":foo./","*","*"] false
+334 test true
+334 exec {"inputs":[{"pathname":"bar./"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"bar./","groups":{"foo":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+335 new ["*","*","*","*","*",":foo../","*","*"] false
+335 test true
+335 exec {"inputs":[{"pathname":"bar../"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"bar../","groups":{"foo":"bar"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+336 new ["*","*","*","*","*","{/:foo}bar","*","*"] false
+336 test true
+336 exec {"inputs":[{"pathname":"/bazbar"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/bazbar","groups":{"foo":"baz"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+337 new ["*","*","*","*","*","/foo/bar","*","*"] false
+337 test true
+337 exec {"inputs":[{"pathname":"/FOO/BAR"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/FOO/BAR","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+338 new ["*","*","*","*","*","*","*","*"] false
+338 test true
+338 exec {"inputs":[{"pathname":"/FOO/BAR"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/FOO/BAR","groups":{"0":"/FOO/BAR"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+339 new ["https","*","*","example.com","8080","/foo","bar","baz"] false
+339 test true
+339 exec {"inputs":[{"pathname":"/FOO","search":"BAR","hash":"BAZ","baseURL":"https://example.com:8080"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/FOO","groups":{}},"search":{"input":"BAR","groups":{}},"hash":{"input":"BAZ","groups":{}}}
+340 new ["https","*","*","example.com","8080","/foo","bar","baz"] false
+340 test true
+340 exec {"inputs":[{"pathname":"/FOO","search":"BAR","hash":"BAZ","baseURL":"https://example.com:8080"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"8080","groups":{}},"pathname":{"input":"/FOO","groups":{}},"search":{"input":"BAR","groups":{}},"hash":{"input":"BAZ","groups":{}}}
+341 new TypeError ERR_INVALID_ARG_TYPE options must be an object
+342 new ["https","*","*","example.com","","/a/\\+/b","foo","*"] false
+342 test true
+342 exec {"inputs":[{"search":"foo","baseURL":"https://example.com/a/+/b"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/a/+/b","groups":{}},"search":{"input":"foo","groups":{}},"hash":{"input":"","groups":{"0":""}}}
+343 new ["https","*","*","example.com","","/","q=\\*&v=\\?&hmm=\\{\\}&umm=\\(\\)","foo"] false
+343 test true
+343 exec {"inputs":[{"hash":"foo","baseURL":"https://example.com/?q=*&v=?&hmm={}&umm=()"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"q=*&v=?&hmm={}&umm=()","groups":{}},"hash":{"input":"foo","groups":{}}}
+344 new ["https","*","*","example.com","","/","q=\\*&v=\\?&hmm=\\{\\}&umm=\\(\\)","foo"] false
+344 test true
+344 exec {"inputs":["https://example.com/?q=*&v=?&hmm={}&umm=()#foo"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/","groups":{}},"search":{"input":"q=*&v=?&hmm={}&umm=()","groups":{}},"hash":{"input":"foo","groups":{}}}
+345 new ["*","*","*","*","*","/([[a-z]--a])","*","*"] true
+345 test false
+345 exec null
+346 new ["*","*","*","*","*","/([[a-z]--a])","*","*"] true
+346 test true
+346 exec {"inputs":[{"pathname":"/z"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/z","groups":{"0":"z"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+347 new ["*","*","*","*","*","/([\\d&&[0-1]])","*","*"] true
+347 test true
+347 exec {"inputs":[{"pathname":"/0"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/0","groups":{"0":"0"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+348 new ["*","*","*","*","*","/([\\d&&[0-1]])","*","*"] true
+348 test false
+348 exec null
+== shape
+URLPattern 0 function function URLPattern() { [native code] }
+protocol,username,password,hostname,port,pathname,search,hash,hasRegExpGroups,exec,test,constructor
+protocol undefined function undefined true false undefined "" 0
+username undefined function undefined true false undefined "" 0
+password undefined function undefined true false undefined "" 0
+hostname undefined function undefined true false undefined "" 0
+port undefined function undefined true false undefined "" 0
+pathname undefined function undefined true false undefined "" 0
+search undefined function undefined true false undefined "" 0
+hash undefined function undefined true false undefined "" 0
+hasRegExpGroups undefined function undefined true false undefined "" 0
+exec function undefined undefined true true true "exec" 0
+test function undefined undefined true true true "test" 0
+constructor function undefined undefined false true true "URLPattern" 0
+true false false
+URLPattern {} [object Object] 0 true
+/:x true Sub {} true
+== errors
+call throws TypeError ERR_CONSTRUCT_CALL_REQUIRED Cannot call constructor without `new`
+undefined throws TypeError ERR_INVALID_ARG_TYPE Input must be an object or a string
+null throws TypeError ERR_INVALID_ARG_TYPE Input must be an object or a string
+number throws TypeError ERR_INVALID_ARG_TYPE Input must be an object or a string
+function "*"
+array "*"
+no args "*"
+string base undefined throws TypeError ERR_INVALID_ARG_TYPE second argument must be a string or object
+obj base string throws TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+string no protocol throws TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+string base "/books/:id"
+options not object throws TypeError ERR_INVALID_ARG_TYPE options must be an object
+options {} throws TypeError ERR_INVALID_ARG_TYPE options.ignoreCase must be a boolean
+ignoreCase string throws TypeError ERR_INVALID_ARG_TYPE options.ignoreCase must be a boolean
+ignoreCase true
+bad regexp throws TypeError ERR_INVALID_URL_PATTERN Failed to construct URLPattern
+getter receiver throws TypeError undefined Illegal invocation
+exec receiver throws TypeError undefined Illegal invocation
+test receiver throws TypeError undefined Illegal invocation
+exec number throws TypeError ERR_INVALID_ARG_TYPE URLPattern input needs to be a string or an object
+exec base number throws TypeError ERR_INVALID_ARG_TYPE baseURL must be a string
+exec init base throws TypeError ERR_OPERATION_FAILED Failed to exec URLPattern
+test init base throws TypeError ERR_OPERATION_FAILED Failed to test URLPattern
+exec no args null
+exec undefined throws TypeError ERR_INVALID_ARG_TYPE URLPattern input needs to be a string or an object
+getter throws throws Error undefined boom
+exec getter throws throws Error undefined boom2
+non-string members "*"
+== results
+{"inputs":[{"pathname":"/x/y"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/x/y","groups":{"b":"<undefined>","a":"y"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}} false true false true b,a true
+1 g0
+2 g0 g1
+3 g0 g1 g2
+6 g0 g1 g2 g3 g4 g5
+13 g0 g12 g1 g11 g2 g10 g3 g4 g5 g6 g7 g8 g9
+14 g13 g0 g12 g1 g11 g2 g10 g3 g4 g5 g6 g7 g8 g9
+15 g13 g0 g12 g1 g11 g2 g10 g3 g4 g5 g6 g14 g7 g8 g9
+20 g0 g1 g2 g3 g4 g5 g6 g7 g8 g9 g10 g11 g12 g13 g14 g15 g16 g17 g18 g19
+30 g0 g1 g2 g3 g4 g5 g6 g7 g8 g9 g29 g10 g28 g11 g12 g13 g14 g15 g16 g17 g21 g18 g20 g19 g22 g23 g24 g25 g26 g27
+60 g39 g0 g38 g1 g2 g3 g4 g5 g6 g7 g31 g8 g30 g9 g43 g10 g42 g11 g41 g12 g40 g13 g47 g14 g46 g15 g45 g16 g44 g17 g18 g19 g20 g21 g22 g23 g24 g25 g26 g27 g28 g29 g32 g33 g34 g35 g36 g37 g48 g49 g50 g51 g52 g53 g54 g55 g56 g57 g58 g59
+{"inputs":["https://w.example.com/12/q/r/s/x#f"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"w.example.com","groups":{"sub":"w"}},"port":{"input":"","groups":{}},"pathname":{"input":"/12/q/r/s/x","groups":{"0":"q/r/s","1":"<undefined>","a":"12","long_name_here":"x"}},"search":{"input":"","groups":{}},"hash":{"input":"f","groups":{"frag":"f"}}} true
+{"inputs":[{"pathname":"/𐀀�"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/%F0%90%80%80%EF%BF%BD","groups":{"0":"%F0%90%80%80%EF%BF%BD"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+"/%EF%BF%BD"
+{"inputs":[{"pathname":"/x"}],"protocol":{"input":"","groups":{"0":""}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"","groups":{"0":""}},"port":{"input":"","groups":{"0":""}},"pathname":{"input":"/x","groups":{"a󰀀b":"x"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+"/:a%F0%AF%BF%BF"
+"a\\?" "a"
+{}
+["http","example.com","80","/Foo%20Bar/%41"]
+{"inputs":["/books/7","https://example.com"],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/books/7","groups":{"id":"7"}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}
+{"inputs":[{"pathname":"a","baseURL":"https://example.com/"}],"protocol":{"input":"https","groups":{}},"username":{"input":"","groups":{"0":""}},"password":{"input":"","groups":{"0":""}},"hostname":{"input":"example.com","groups":{}},"port":{"input":"","groups":{}},"pathname":{"input":"/a","groups":{}},"search":{"input":"","groups":{"0":""}},"hash":{"input":"","groups":{"0":""}}}

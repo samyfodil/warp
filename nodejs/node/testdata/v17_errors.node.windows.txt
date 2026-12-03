@@ -1,0 +1,26 @@
+Error;Error;ENOENT: no such file or directory, open 'D:\nonexistent\dir\file3';ENOENT;-4058;open;string;true;code|errno|path|syscall
+Error;Error;EISDIR: illegal operation on a directory, read;EISDIR;-4068;read;string;true;code|errno|syscall
+Error;Error;ENOENT: no such file or directory, stat 'D:\nonexistent';ENOENT;-4058;stat;string;true;code|errno|path|syscall
+Error;Error;ENOENT: no such file or directory, scandir 'D:\nonexistent';ENOENT;-4058;scandir;string;true;code|errno|path|syscall
+Error;Error;E: no such file or directory, mkdir 'D:\proc\x\y';E;-4058;mkdir;string;true;code|errno|path|syscall
+SyntaxError | {"a":1} | SyntaxError | SyntaxError | SyntaxError | SyntaxError | SyntaxError | SyntaxError | SyntaxError | SyntaxError
+TypeError:ERR_INVALID_URL:TypeError | TypeError:ERR_INVALID_URL:TypeError | http://x/ok?q=1#f | TypeError:ERR_INVALID_URL:TypeError
+RangeError:ERR_OUT_OF_RANGE:The value of "size" is out of range. It must be >= | TypeError:ERR_INVALID_ARG_TYPE:The first argument must be of type string or an in | TypeError:ERR_UNKNOWN_ENCODING:Unknown encoding: nope | RangeError:ERR_BUFFER_OUT_OF_BOUNDS:Attempt to access memory outside buffer bounds | RangeError:ERR_OUT_OF_RANGE:The value of "value" is out of range. It must be > | TypeError:ERR_INVALID_ARG_TYPE:The "list[0]" argument must be an instance of Buff
+{"code":"E_BASE"}
+{"extra":[1,{"x":2}]}
+true
+cause,message,stack
+TypeError: typed
+[object Error]
+caught 6
+MyErr;MyErr;mine;;;;string;true;c|name
+MyErr: mine
+true
+{"name":"MyErr","c":7}
+name,MyErr,c,7
+async late
+tick
+ee unhandled ee
+ee2 ERR_UNHANDLED_ERROR Unhandled error. ('str')
+cb Error;Error;ENOENT: no such file or directory, open 'D:\nonexistent\async';ENOENT;-4058;open;string;true;code|errno|path|syscall
+promise Error;Error;ENOENT: no such file or directory, open 'D:\nonexistent\p';ENOENT;-4058;open;string;true;code|errno|path|syscall

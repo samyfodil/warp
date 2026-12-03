@@ -1,7 +1,6 @@
 package fs_test
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
@@ -12,9 +11,6 @@ import (
 // three a pipe, print writing to the real stdout as console.log does in node, so the fd writes and
 // the prints interleave on it as they did in node's run (recorded by gen.js --process).
 func TestStdio(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the recording is node's output on linux")
-	}
 	nodetest.CheckChild(t, "testdata/stdio.js", "TestStdioChild")
 }
 

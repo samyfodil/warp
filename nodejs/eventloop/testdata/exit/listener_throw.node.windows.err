@@ -1,0 +1,9 @@
+exit 1
+$DIR\listener_throw.js:4
+em.on('x', () => { const e = new Error('listener'); e.stack = 'Error: listener\n    at x (x.js:1:1)'; throw e; });
+                                                                                                      ^
+
+Error: listener
+    at x (x.js:1:1)
+
+Node.js v23.11.1

@@ -5,7 +5,7 @@
 // node gen.js --process <case.js>...: records cases that end the process (an uncaught exception,
 // process.exit, an exit code). Each runs as its own node process, with the same print and TMP; what
 // it printed goes to <case>.node.txt, and <case>.node.err gets "exit <code>" and then its stderr,
-// with the case's directory written as $DIR and node's pid as $PID. Its stdin is a pipe carrying
+// with the case's directory written as $DIR (and its file URL as file://$DIR) and node's pid as $PID. Its stdin is a pipe carrying
 // <case>.stdin when that file exists, and empty otherwise.
 const path = require('path');
 const fs = require('fs');
@@ -26,7 +26,8 @@ if (process.argv[2] === '--process') {
     const r = cp.spawnSync(process.execPath, ['-r', prelude, file], { cwd: path.dirname(file), encoding: 'utf8', input });
     fs.rmSync(tmp, { recursive: true, force: true });
     const dir = path.dirname(file);
-    const stderr = r.stderr.split(dir).join('$DIR').replace(/\(node:\d+\)/g, '(node:$PID)');
+    const stderr = r.stderr.split(require('url').pathToFileURL(dir).href).join('file://$DIR').split(dir).join('$DIR')
+      .replace(/\(node:\d+\)/g, '(node:$PID)');
     fs.writeFileSync(file.replace(/\.m?js$/, '.node.txt'), r.stdout);
     fs.writeFileSync(file.replace(/\.m?js$/, '.node.err'), `exit ${r.status}\n${stderr}`);
   }

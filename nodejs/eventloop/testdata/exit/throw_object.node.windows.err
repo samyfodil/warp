@@ -1,0 +1,8 @@
+exit 1
+
+$DIR\throw_object.js:1
+setTimeout(() => { throw { name: 'Custom', message: 'obj msg', n: [1, 2] }; });
+                   ^
+{ name: 'Custom', message: 'obj msg', n: [ 1, 2 ] }
+
+Node.js v23.11.1

@@ -87,13 +87,17 @@ print('utf8', show(v8.deserialize(Buffer.from('ff0f5308c3a9e282ac41ff42', 'hex')
 const hs = v8.getHeapStatistics();
 print('heap statistics', Object.keys(hs).join(), Object.values(hs).every((n) => typeof n === 'number'),
   hs.used_heap_size > 0, hs.total_heap_size >= hs.used_heap_size, hs.heap_size_limit > hs.used_heap_size,
-  hs.number_of_native_contexts, hs.does_zap_garbage);
+  hs.number_of_native_contexts >= 1, hs.does_zap_garbage);
 const spaces = v8.getHeapSpaceStatistics();
 print('heap spaces', spaces.length > 0, Object.keys(spaces[0]).join(),
   spaces.every((s) => typeof s.space_name === 'string' && s.space_used_size <= s.space_size));
 print('code statistics', Object.keys(v8.getHeapCodeStatistics()).join(),
   Object.values(v8.getHeapCodeStatistics()).every((n) => typeof n === 'number'));
-print('cpp heap', JSON.stringify(v8.getCppHeapStatistics('brief')));
+// The C++ heap's sizes are the build's: none on Linux, some on Windows.
+const cpp = v8.getCppHeapStatistics('brief');
+print('cpp heap', Object.keys(cpp).join(),
+  ['committed_size_bytes', 'resident_size_bytes', 'used_size_bytes'].every((k) => Number.isInteger(cpp[k]) && cpp[k] >= 0),
+  cpp.used_size_bytes <= cpp.committed_size_bytes, JSON.stringify(cpp.space_statistics), JSON.stringify(cpp.type_names), cpp.detail_level);
 print('cached data tag', typeof v8.cachedDataVersionTag(), v8.cachedDataVersionTag() === v8.cachedDataVersionTag());
 v8.setFlagsFromString('--expose_gc --no-lazy --max-old-space-size=100 --stack-size 900');
 print('flags', typeof globalThis.gc);

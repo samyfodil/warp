@@ -1,0 +1,71 @@
+posix resolve,normalize,isAbsolute,join,relative,toNamespacedPath,dirname,basename,extname,format,parse,matchesGlob,sep,delimiter,win32,posix,_makeLong
+  resolve resolve 0 false true true true length,name
+  normalize normalize 1 false true true true length,name
+  isAbsolute isAbsolute 1 false true true true length,name
+  join join 0 false true true true length,name
+  relative relative 2 false true true true length,name
+  toNamespacedPath toNamespacedPath 1 false true true true length,name
+  dirname dirname 1 false true true true length,name
+  basename basename 2 false true true true length,name
+  extname extname 1 false true true true length,name
+  format bound _format 1 false true true true length,name
+  parse parse 1 false true true true length,name
+  matchesGlob matchesGlob 2 false true true true length,name
+  _makeLong toNamespacedPath 1 false true true true length,name
+ _makeLong is toNamespacedPath true
+ new join: TypeError
+win32 resolve,normalize,isAbsolute,join,relative,toNamespacedPath,dirname,basename,extname,format,parse,matchesGlob,sep,delimiter,win32,posix,_makeLong
+  resolve resolve 0 false true true true length,name
+  normalize normalize 1 false true true true length,name
+  isAbsolute isAbsolute 1 false true true true length,name
+  join join 0 false true true true length,name
+  relative relative 2 false true true true length,name
+  toNamespacedPath toNamespacedPath 1 false true true true length,name
+  dirname dirname 1 false true true true length,name
+  basename basename 2 false true true true length,name
+  extname extname 1 false true true true length,name
+  format bound _format 1 false true true true length,name
+  parse parse 1 false true true true length,name
+  matchesGlob matchesGlob 2 false true true true length,name
+  _makeLong toNamespacedPath 1 false true true true length,name
+ _makeLong is toNamespacedPath true
+ new join: TypeError
+["a\udc00b.😀",".😀","\ud800",{"root":"","dir":"\ud800","base":"a\udc00b.😀","ext":".😀","name":"a\udc00b"},"x\ud83d","x\ud83d"]
+"İ/\ud800" "İ"
+win32.relative ["C:\\İ","C:\\i̇"] ""
+win32.relative ["C:\\İ\\x","c:\\i̇\\y"] "..\\y"
+win32.relative ["C:\\ß","C:\\SS"] "..\\SS"
+win32.relative ["C:\\K","C:\\k"] ""
+win32.relative ["C:\\ΣΣ","C:\\σς"] ""
+win32.relative ["\\\\İ\\s\\a","\\\\i̇\\s\\b"] "..\\b"
+patched cwd /patched/dir/x ../.. true
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (1)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (-0)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (0)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (NaN)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (Infinity)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (-Infinity)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (1.5e+300)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type bigint (12345678901234567890n)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type boolean (true)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type boolean (false)
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type symbol (Symbol(s))
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type symbol (Symbol())
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received function named
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received function 
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received function K
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of Object
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of Array
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received [Object: null prototype] {}
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of 
+undefined Cannot use 'in' operator to search for 'name' in 5
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of 7
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of Map
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of RegExp
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received an instance of Date
+ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received null
+getter: getter
+The "pathObject" argument must be of type object. Received null
+The "pathObject" argument must be of type object. Received an instance of Array
+The "pathObject" argument must be of type object. Received function 
+d\.5 n.x C:\f

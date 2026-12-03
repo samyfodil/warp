@@ -1,0 +1,65 @@
+exports cachedDataVersionTag,getHeapSnapshot,getHeapStatistics,getHeapSpaceStatistics,getHeapCodeStatistics,getCppHeapStatistics,setFlagsFromString,Serializer,Deserializer,DefaultSerializer,DefaultDeserializer,deserialize,serialize,writeHeapSnapshot,promiseHooks,queryObjects,startupSnapshot,setHeapSnapshotNearHeapLimit,GCProfiler,isStringOneByteRepresentation
+value undefined ff0f5f
+value object ff0f30
+value boolean ff0f54
+value boolean ff0f46
+value number ff0f4900
+value number ff0f4902
+value number ff0f4901
+value number ff0f4e000000000000e041
+value number ff0f49ffffffff0f
+value number ff0f4e000000000000f83f
+value number ff0f4e0000000000000080
+value number ff0f4e000000000000f87f
+value number ff0f4e000000000000f07f
+value string ff0f2200
+value string ff0f220161
+value string ff0f2201e9
+value string ff0f6302ac20
+value string ff0f0063920378007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800780078007800ac20
+value bigint ff0f5a100a00000000000000
+value bigint ff0f5a2100000000000000000100000000000000
+value bigint ff0f5a00
+arrays ff0f410249024904240002 ff0f41024e000000000000f83f4e0000000000000040240002 ff0f41024902220161240002 ff0f61034900490249044906400203 ff0f6102400002 ff0f410149022201784902240101
+objects ff0f6f490422016222016149027b02 ff0f6f7b00 ff0f6f22017149047b01
+builtins ff0f440000000000000000 ff0f5222016111 ff0f3b490249043a02 ff0f2749022c01
+wrappers ff0f6e000000000000f03f ff0f73220173 ff0f79 ff0f78 ff0f7a100100000000000000
+errors ff0f72526d22016d732201536349022e ff0f726d2205706c61696e732201542e
+buffers ff0f5c01020102 ff0f5c0a026162 ff0f42020000 ff0f5c0808000000000000e03f ff0f5c09020000
+references ff0f6f22046e616d65220163220473656c665e007b02 ff0f41026f22046e616d65220163220473656c665e017b025e01240002
+uncloneable Error: () => 1 could not be cloned.
+uncloneable Error: function foo(a) { return a; } could not be cloned.
+uncloneable Error: Symbol(x) could not be cloned.
+uncloneable Error: #<WeakMap> could not be cloned.
+uncloneable Error: #<Promise> could not be cloned.
+uncloneable Error: #<Object> could not be cloned.
+uncloneable Error: [object Generator] could not be cloned.
+uncloneable Error: [object Array Iterator] could not be cloned.
+uncloneable Error: #<Object> could not be cloned.
+uncloneable Error: #<WeakRef> could not be cloned.
+uncloneable Error: [object Symbol] could not be cloned.
+round trip [1,{"b":[[1,[2,"x",1.5,"-3n"]]]}] 5 /x/y TypeError t c string Uint8Array 3,4 Buffer hi 1.25 é€é€é€ [[],{},null,null,true]
+round trip references true true
+serializer ff0f6f22017849027b01ac028280808010000000000000e03f0908 true
+deserializer 0 true 15 {"x":1} 300 1,2 0.5 9,8
+no new TypeError ERR_CONSTRUCT_CALL_REQUIRED Class constructor Serializer cannot be invoked without 'new'
+bad buffer TypeError ERR_INVALID_ARG_TYPE buffer must be a TypedArray or a DataView
+short read Error undefined ReadUint32() failed
+bad version Error undefined Unable to deserialize cloned data due to invalid or unsupported version.
+truncated Error undefined Unable to deserialize cloned data.
+bad raw source TypeError ERR_INVALID_ARG_TYPE source must be a TypedArray or a DataView
+utf8 "é€A�B"
+heap statistics total_heap_size,total_heap_size_executable,total_physical_size,total_available_size,used_heap_size,heap_size_limit,malloced_memory,peak_malloced_memory,does_zap_garbage,number_of_native_contexts,number_of_detached_contexts,total_global_handles_size,used_global_handles_size,external_memory true true true true true 0
+heap spaces true space_name,space_size,space_used_size,space_available_size,physical_space_size true
+code statistics code_and_metadata_size,bytecode_and_metadata_size,external_script_source_size,cpu_profiler_metadata_size true
+cpp heap committed_size_bytes,resident_size_bytes,used_size_bytes,space_statistics,type_names,detail_level true true [] [] brief
+cached data tag number true
+flags undefined
+one byte true true false
+queryObjects 3 ["Tracked { n: 1, tag: 'tracked-1' }","Tracked { n: 2, tag: 'tracked-2' }","Tracked { n: 3, tag: 'tracked-3' }"]
+writeHeapSnapshot true type,name,id,self_size,edge_count,trace_node_id,detachedness type,name_or_index,to_node true true true <dummy> 3 true true true 666
+default name true true
+write error ENOENT open ENOENT: no such file or directory, open '<tmp>\missing\x.heapsnapshot'
+getHeapSnapshot type,name,id,self_size,edge_count,trace_node_id,detachedness type,name_or_index,to_node true true true <dummy> 3 true true true
+GCProfiler version,startTime,statistics,endTime 1 true true true undefined
+GCProfiler entry gcType,beforeGC,cost,afterGC string number heapStatistics,heapSpaceStatistics totalHeapSize,totalHeapSizeExecutable,totalPhysicalSize,totalAvailableSize,totalGlobalHandlesSize,usedGlobalHandlesSize,usedHeapSize,heapSizeLimit,mallocedMemory,externalMemory,peakMallocedMemory spaceName,spaceSize,spaceUsedSize,spaceAvailableSize,physicalSpaceSize

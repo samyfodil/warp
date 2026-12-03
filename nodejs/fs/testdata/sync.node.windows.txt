@@ -1,0 +1,97 @@
+read buffer true 5
+read utf8 hello hello
+read hex 68656c6c6f aGVsbG8=
+appended hello world!
+latin1 bytes 4 café
+typed array write ABCD
+wx on existing Error EEXIST -4075 open <tmp>\x.txt undefined | EEXIST: file already exists, open '<tmp>\x.txt'
+exists true false false false true
+binary round trip true true
+stat file true true false false 12 100000 number true true true 1 true true number
+stat keys dev,mode,nlink,uid,gid,rdev,blksize,ino,size,blocks,atimeMs,mtimeMs,ctimeMs,birthtimeMs
+stat dir false true 40000
+bigint stat bigint 12 bigint true
+throwIfNoEntry undefined undefined
+lstat link true false 12 <tmp>\a.txt
+realpath <tmp>\a.txt <tmp>\a.txt <tmp>\a.txt
+mkdir existing Error EEXIST -4075 mkdir <tmp>\d undefined | EEXIST: file already exists, mkdir '<tmp>\d'
+mkdir recursive \\?\<tmp>\d\e
+mkdir recursive existing undefined
+mkdir recursive over file Error EEXIST -4075 mkdir <tmp>\a.txt undefined | EEXIST: file already exists, mkdir '<tmp>\a.txt'
+mkdir recursive under file Error ENOTDIR -4052 mkdir <tmp>\a.txt\sub undefined | ENOTDIR: not a directory, mkdir '<tmp>\a.txt\sub'
+mkdir missing parent Error ENOENT -4058 mkdir <tmp>\nope\x undefined | ENOENT: no such file or directory, mkdir '<tmp>\nope\x'
+readdir a.txt,b.txt,bin,c.txt,d,link,x.txt
+readdir d e,top.txt
+readdir recursive e,top.txt,e\f,e\f\deep.txt
+readdir types a.txt:f:<tmp>,b.txt:f:<tmp>,bin:f:<tmp>,c.txt:f:<tmp>,d:d:<tmp>,link:l:<tmp>,x.txt:f:<tmp>
+readdir types recursive e@<tmp>\d,top.txt@<tmp>\d,f@<tmp>\d\e,deep.txt@<tmp>\d\e\f
+dirent true
+readdir buffer true
+readdir file Error ENOTDIR -4052 scandir <tmp>\a.txt undefined | ENOTDIR: not a directory, scandir '<tmp>\a.txt'
+readdir missing Error ENOENT -4058 scandir <tmp>\nope undefined | ENOENT: no such file or directory, scandir '<tmp>\nope'
+rmdir non-empty Error ENOTEMPTY -4051 rmdir <tmp>\d undefined | ENOTEMPTY: directory not empty, rmdir '<tmp>\d'
+rmdir file Error ENOENT -4058 rmdir <tmp>\a.txt undefined | ENOENT: no such file or directory, rmdir '<tmp>\a.txt'
+rm dir without recursive SystemError ERR_FS_EISDIR 21 rm <tmp>\d undefined | Path is a directory: rm returned EISDIR (is a directory) <tmp>\d
+rm missing Error ENOENT -4058 lstat <tmp>\nope undefined | ENOENT: no such file or directory, lstat '<tmp>\nope'
+rm missing force ok undefined
+rm recursive false
+rmdir false
+rm bad option TypeError ERR_INVALID_ARG_TYPE undefined undefined undefined undefined | The "options.force" property must be of type boolean. Received type string ('yes')
+unlink false
+unlink missing Error ENOENT -4058 unlink <tmp>\u.txt undefined | ENOENT: no such file or directory, unlink '<tmp>\u.txt'
+unlink dir Error EPERM -4048 unlink <tmp>\dir2 undefined | EPERM: operation not permitted, unlink '<tmp>\dir2'
+rename false first
+rename missing Error ENOENT -4058 rename <tmp>\x.txt <tmp>\z.txt | ENOENT: no such file or directory, rename '<tmp>\x.txt' -> '<tmp>\z.txt'
+copyFile hello world!
+copyFile excl Error EEXIST -4075 copyfile <tmp>\a.txt <tmp>\copy.txt | EEXIST: file already exists, copyfile '<tmp>\a.txt' -> '<tmp>\copy.txt'
+copyFile missing Error ENOENT -4058 copyfile <tmp>\nope <tmp>\copy2.txt | ENOENT: no such file or directory, copyfile '<tmp>\nope' -> '<tmp>\copy2.txt'
+copyFile dir Error EPERM -4048 copyfile <tmp>\dir2 <tmp>\copy3.txt | EPERM: operation not permitted, copyfile '<tmp>\dir2' -> '<tmp>\copy3.txt'
+copyFile bad mode RangeError ERR_OUT_OF_RANGE undefined undefined undefined undefined | mode is out of range: >= 0 && <= 7
+access ok ok undefined
+access missing Error ENOENT -4058 access <tmp>\nope undefined | ENOENT: no such file or directory, access '<tmp>\nope'
+chmod 444
+chmod string 666
+truncate hel
+utimes 2000000 1000000
+link 2 hel
+mkdtemp false true
+read missing Error ENOENT -4058 open <tmp>\nope undefined | ENOENT: no such file or directory, open '<tmp>\nope'
+read dir Error EISDIR -4068 read undefined undefined | EISDIR: illegal operation on a directory, read
+write into dir Error EISDIR -4068 open <tmp> undefined | EISDIR: illegal operation on a directory, open '<tmp>'
+write missing dir Error ENOENT -4058 open <tmp>\nope\f undefined | ENOENT: no such file or directory, open '<tmp>\nope\f'
+stat missing Error ENOENT -4058 stat <tmp>\nope undefined | ENOENT: no such file or directory, stat '<tmp>\nope'
+stat under file Error ENOENT -4058 stat <tmp>\a.txt\x undefined | ENOENT: no such file or directory, stat '<tmp>\a.txt\x'
+lstat missing Error ENOENT -4058 lstat <tmp>\nope undefined | ENOENT: no such file or directory, lstat '<tmp>\nope'
+realpath missing Error ENOENT -4058 lstat <tmp>\nope undefined | ENOENT: no such file or directory, lstat '<tmp>\nope'
+realpath native missing Error ENOENT -4058 realpath <tmp>\nope undefined | ENOENT: no such file or directory, realpath '<tmp>\nope'
+readlink not a link Error EINVAL -4071 readlink <tmp>\a.txt undefined | EINVAL: invalid argument, readlink '<tmp>\a.txt'
+open wx existing Error EEXIST -4075 open <tmp>\a.txt undefined | EEXIST: file already exists, open '<tmp>\a.txt'
+open dir for write Error EISDIR -4068 open <tmp> undefined | EISDIR: illegal operation on a directory, open '<tmp>'
+bad path type TypeError ERR_INVALID_ARG_TYPE undefined undefined undefined undefined | The "path" argument must be of type string or an instance of Buffer or URL. Received type number (42.5)
+bad path null TypeError ERR_INVALID_ARG_TYPE undefined undefined undefined undefined | The "path" argument must be of type string or an instance of Buffer or URL. Received null
+null byte TypeError ERR_INVALID_ARG_VALUE undefined undefined undefined undefined | The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'a\x00b'
+bad flag TypeError ERR_INVALID_ARG_VALUE undefined undefined undefined undefined | The argument 'flags' is invalid. Received 'bogus'
+bad encoding TypeError ERR_INVALID_ARG_VALUE undefined undefined undefined undefined | The argument 'encoding' is invalid encoding. Received 'bogus'
+bad mode TypeError ERR_INVALID_ARG_VALUE undefined undefined undefined undefined | The property 'options.mode' must be a 32-bit unsigned integer or an octal string. Received 'rwx'
+bad data TypeError ERR_INVALID_ARG_TYPE undefined undefined undefined undefined | The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (42)
+bad fd RangeError ERR_OUT_OF_RANGE undefined undefined undefined undefined | The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+bad options TypeError ERR_INVALID_ARG_TYPE undefined undefined undefined undefined | The "options" argument must be one of type string or object. Received type number (42)
+fd number true
+writeSync buffer 6
+writeSync string 3
+writeSync string enc 2
+readSync at 0 8 aXYZefAB
+readSync options 3 YZe
+readSync eof 0
+fstat 8 true
+ftruncate 2
+read closed Error EBADF -4083 read undefined undefined | EBADF: bad file descriptor, read
+close closed Error EBADF -4083 close undefined undefined | EBADF: bad file descriptor, close
+readSync out of range RangeError ERR_OUT_OF_RANGE undefined undefined undefined undefined | The value of "length" is out of range. It must be <= 2. Received 5
+append fd ignores position aXZ
+readFileSync fd hello world!
+writeFileSync fd via fd+more
+url path hello world!
+buffer path hello world!
+constants 0 4 2 1 1 true number
+stubs function function

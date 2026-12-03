@@ -15,9 +15,6 @@ import (
 
 // check runs a case against node's recording, with TMP a fresh t.TempDir() per tier.
 func check(t *testing.T, file string) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the recordings are node's output on linux (errnos, separators, modes)")
-	}
 	nodetest.Check(t, file, func(vm *js.Runtime) error {
 		dir, err := filepath.EvalSymlinks(t.TempDir())
 		if err != nil {

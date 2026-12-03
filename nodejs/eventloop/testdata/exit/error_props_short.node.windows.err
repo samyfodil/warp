@@ -1,0 +1,8 @@
+exit 1
+$DIR\error_props_short.js:6
+  throw e;
+  ^
+
+[my stack text] { code: 'E1' }
+
+Node.js v23.11.1

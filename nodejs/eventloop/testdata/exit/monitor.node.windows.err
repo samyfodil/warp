@@ -1,0 +1,9 @@
+exit 1
+$DIR\monitor.js:7
+  throw e;
+  ^
+
+Error: mon
+    at somewhere (file.js:1:1)
+
+Node.js v23.11.1

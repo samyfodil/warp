@@ -35,6 +35,7 @@ func TestDescriptorsAreTheProgramsOwn(t *testing.T) {
 		var closed; try { fs.readSync(fd, Buffer.alloc(1)); closed = "read"; } catch (e) { closed = e.code; }
 		var fd3 = fs.openSync(path, "r");
 		var stray; try { fs.readSync(inherited, Buffer.alloc(1)); stray = "read"; } catch (e) { stray = e.code; }
+		fs.closeSync(fd2); fs.closeSync(fd3); // Windows removes no file that is open
 		[fd, fd2, b.toString(), fd3, inherited > fd2 ? stray : "EBADF", closed].join(" ")`)
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,9 @@
+exit 1
+
+$DIR\throw_null.js:1
+setTimeout(() => { throw null; });
+                   ^
+null
+(Use `node --trace-uncaught ...` to show where the exception was thrown)
+
+Node.js v23.11.1

@@ -1,0 +1,8 @@
+exit 9
+$DIR\exit_code_after_fatal.js:3
+setTimeout(() => { const e = new Error('x'); e.stack = 'Error: x'; throw e; });
+                                                                   ^
+
+[Error: x]
+
+Node.js v23.11.1

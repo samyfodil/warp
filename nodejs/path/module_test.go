@@ -1,7 +1,6 @@
 package path_test
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
@@ -11,11 +10,8 @@ import (
 // normalize, isAbsolute, dirname, basename (with suffixes), extname, parse, format and
 // toNamespacedPath over ~80 edge-case strings; join, resolve and relative over Node's own test
 // tables; format(parse(p)) round trips; the argument errors. Each for posix and win32.
-// path.node.txt is node's output on linux, where the default export is posix.
+// path.node.txt is node's output on linux, where the default export is posix; on Windows it is win32.
 func TestPathAgainstNode(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("path.node.txt was recorded where the default export is path.posix")
-	}
 	nodetest.Check(t, "testdata/path.js", nil)
 }
 

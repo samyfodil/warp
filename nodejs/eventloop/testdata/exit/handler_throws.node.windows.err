@@ -1,0 +1,9 @@
+exit 7
+$DIR\handler_throws.js:6
+  throw again;
+  ^
+
+Error: again
+    at handler (h.js:1:1)
+
+Node.js v23.11.1

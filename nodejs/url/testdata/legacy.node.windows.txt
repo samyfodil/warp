@@ -1,0 +1,7684 @@
+parse "//some_path" Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '//some_path',
+  path: '//some_path',
+  href: '//some_path'
+}
+spaced true
+format(table) "//some_path"
+parse "http:\\\\evil-phisher\\foo.html#h\\a\\s\\h" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'evil-phisher',
+  port: null,
+  hostname: 'evil-phisher',
+  hash: '#h%5Ca%5Cs%5Ch',
+  search: null,
+  query: null,
+  pathname: '/foo.html',
+  path: '/foo.html',
+  href: 'http://evil-phisher/foo.html#h%5Ca%5Cs%5Ch'
+}
+spaced true
+format(table) "http://evil-phisher/foo.html#h%5Ca%5Cs%5Ch"
+parse "http:\\\\evil-phisher\\foo.html?json=\"\\\"foo\\\"\"#h\\a\\s\\h" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'evil-phisher',
+  port: null,
+  hostname: 'evil-phisher',
+  hash: '#h%5Ca%5Cs%5Ch',
+  search: '?json=%22%5C%22foo%5C%22%22',
+  query: 'json=%22%5C%22foo%5C%22%22',
+  pathname: '/foo.html',
+  path: '/foo.html?json=%22%5C%22foo%5C%22%22',
+  href: 'http://evil-phisher/foo.html?json=%22%5C%22foo%5C%22%22#h%5Ca%5Cs%5Ch'
+}
+spaced true
+format(table) "http://evil-phisher/foo.html?json=%22%5C%22foo%5C%22%22#h%5Ca%5Cs%5Ch"
+parse "http:\\\\evil-phisher\\foo.html#h\\a\\s\\h?blarg" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'evil-phisher',
+  port: null,
+  hostname: 'evil-phisher',
+  hash: '#h%5Ca%5Cs%5Ch?blarg',
+  search: null,
+  query: null,
+  pathname: '/foo.html',
+  path: '/foo.html',
+  href: 'http://evil-phisher/foo.html#h%5Ca%5Cs%5Ch?blarg'
+}
+spaced true
+format(table) "http://evil-phisher/foo.html#h%5Ca%5Cs%5Ch?blarg"
+parse "http:\\\\evil-phisher\\foo.html" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'evil-phisher',
+  port: null,
+  hostname: 'evil-phisher',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo.html',
+  path: '/foo.html',
+  href: 'http://evil-phisher/foo.html'
+}
+spaced true
+format(table) "http://evil-phisher/foo.html"
+parse "HTTP://www.example.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://www.example.com/'
+}
+spaced true
+format(table) "http://www.example.com/"
+parse "HTTP://www.example.com" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://www.example.com/'
+}
+spaced true
+format(table) "http://www.example.com/"
+parse "http://www.ExAmPlE.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://www.example.com/'
+}
+spaced true
+format(table) "http://www.example.com/"
+parse "http://user:pw@www.ExAmPlE.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pw',
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://user:pw@www.example.com/'
+}
+spaced true
+format(table) "http://user:pw@www.example.com/"
+parse "http://USER:PW@www.ExAmPlE.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'USER:PW',
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://USER:PW@www.example.com/'
+}
+spaced true
+format(table) "http://USER:PW@www.example.com/"
+parse "http://user@www.example.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user',
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://user@www.example.com/'
+}
+spaced true
+format(table) "http://user@www.example.com/"
+parse "http://user%3Apw@www.example.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pw',
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://user:pw@www.example.com/'
+}
+spaced true
+format(table) "http://user:pw@www.example.com/"
+parse "http://x.com/path?that's#all, folks" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#all,%20folks',
+  search: '?that%27s',
+  query: 'that%27s',
+  pathname: '/path',
+  path: '/path?that%27s',
+  href: 'http://x.com/path?that%27s#all,%20folks'
+}
+spaced true
+format(table) "http://x.com/path?that%27s#all,%20folks"
+parse "HTTP://X.COM/Y" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/Y',
+  path: '/Y',
+  href: 'http://x.com/Y'
+}
+spaced true
+format(table) "http://x.com/Y"
+parse " http://www.example.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://www.example.com/'
+}
+spaced true
+format(table) "http://www.example.com/"
+parse "http://x.y.com+a/b/c" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.y.com+a',
+  port: null,
+  hostname: 'x.y.com+a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c',
+  path: '/b/c',
+  href: 'http://x.y.com+a/b/c'
+}
+spaced true
+format(table) "http://x.y.com+a/b/c"
+parse "HtTp://x.y.cOm;a/b/c?d=e#f g<h>i" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.y.com',
+  port: null,
+  hostname: 'x.y.com',
+  hash: '#f%20g%3Ch%3Ei',
+  search: '?d=e',
+  query: 'd=e',
+  pathname: ';a/b/c',
+  path: ';a/b/c?d=e',
+  href: 'http://x.y.com/;a/b/c?d=e#f%20g%3Ch%3Ei'
+}
+spaced true
+format(table) "http://x.y.com/;a/b/c?d=e#f%20g%3Ch%3Ei"
+parse "HtTp://x.y.cOm;A/b/c?d=e#f g<h>i" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.y.com',
+  port: null,
+  hostname: 'x.y.com',
+  hash: '#f%20g%3Ch%3Ei',
+  search: '?d=e',
+  query: 'd=e',
+  pathname: ';A/b/c',
+  path: ';A/b/c?d=e',
+  href: 'http://x.y.com/;A/b/c?d=e#f%20g%3Ch%3Ei'
+}
+spaced true
+format(table) "http://x.y.com/;A/b/c?d=e#f%20g%3Ch%3Ei"
+parse "http://x...y...#p" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x...y...',
+  port: null,
+  hostname: 'x...y...',
+  hash: '#p',
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://x...y.../#p'
+}
+spaced true
+format(table) "http://x...y.../#p"
+parse "http://x/p/\"quoted\"" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x',
+  port: null,
+  hostname: 'x',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/p/%22quoted%22',
+  path: '/p/%22quoted%22',
+  href: 'http://x/p/%22quoted%22'
+}
+spaced true
+format(table) "http://x/p/%22quoted%22"
+parse "<http://goo.corn/bread> Is a URL!" Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '%3Chttp://goo.corn/bread%3E%20Is%20a%20URL!',
+  path: '%3Chttp://goo.corn/bread%3E%20Is%20a%20URL!',
+  href: '%3Chttp://goo.corn/bread%3E%20Is%20a%20URL!'
+}
+spaced true
+format(table) "%3Chttp://goo.corn/bread%3E%20Is%20a%20URL!"
+parse "http://www.narwhaljs.org/blog/categories?id=news" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.narwhaljs.org',
+  port: null,
+  hostname: 'www.narwhaljs.org',
+  hash: null,
+  search: '?id=news',
+  query: 'id=news',
+  pathname: '/blog/categories',
+  path: '/blog/categories?id=news',
+  href: 'http://www.narwhaljs.org/blog/categories?id=news'
+}
+spaced true
+format(table) "http://www.narwhaljs.org/blog/categories?id=news"
+parse "http://mt0.google.com/vt/lyrs=m@114&hl=en&src=api&x=2&y=2&z=3&s=" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'mt0.google.com',
+  port: null,
+  hostname: 'mt0.google.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/vt/lyrs=m@114&hl=en&src=api&x=2&y=2&z=3&s=',
+  path: '/vt/lyrs=m@114&hl=en&src=api&x=2&y=2&z=3&s=',
+  href: 'http://mt0.google.com/vt/lyrs=m@114&hl=en&src=api&x=2&y=2&z=3&s='
+}
+spaced true
+format(table) "http://mt0.google.com/vt/lyrs=m@114&hl=en&src=api&x=2&y=2&z=3&s="
+parse "http://mt0.google.com/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s=" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'mt0.google.com',
+  port: null,
+  hostname: 'mt0.google.com',
+  hash: null,
+  search: '???&hl=en&src=api&x=2&y=2&z=3&s=',
+  query: '??&hl=en&src=api&x=2&y=2&z=3&s=',
+  pathname: '/vt/lyrs=m@114',
+  path: '/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s=',
+  href: 'http://mt0.google.com/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s='
+}
+spaced true
+format(table) "http://mt0.google.com/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s="
+parse "http://user:pass@mt0.google.com/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s=" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pass',
+  host: 'mt0.google.com',
+  port: null,
+  hostname: 'mt0.google.com',
+  hash: null,
+  search: '???&hl=en&src=api&x=2&y=2&z=3&s=',
+  query: '??&hl=en&src=api&x=2&y=2&z=3&s=',
+  pathname: '/vt/lyrs=m@114',
+  path: '/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s=',
+  href: 'http://user:pass@mt0.google.com/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s='
+}
+spaced true
+format(table) "http://user:pass@mt0.google.com/vt/lyrs=m@114???&hl=en&src=api&x=2&y=2&z=3&s="
+parse "file:///etc/passwd" Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file:///etc/passwd'
+}
+spaced true
+format(table) "file:///etc/passwd"
+parse "file://localhost/etc/passwd" Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'localhost',
+  port: null,
+  hostname: 'localhost',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file://localhost/etc/passwd'
+}
+spaced true
+format(table) "file://localhost/etc/passwd"
+parse "file://foo/etc/passwd" Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file://foo/etc/passwd'
+}
+spaced true
+format(table) "file://foo/etc/passwd"
+parse "file:///etc/node/" Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/node/',
+  path: '/etc/node/',
+  href: 'file:///etc/node/'
+}
+spaced true
+format(table) "file:///etc/node/"
+parse "file://localhost/etc/node/" Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'localhost',
+  port: null,
+  hostname: 'localhost',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/node/',
+  path: '/etc/node/',
+  href: 'file://localhost/etc/node/'
+}
+spaced true
+format(table) "file://localhost/etc/node/"
+parse "file://foo/etc/node/" Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/node/',
+  path: '/etc/node/',
+  href: 'file://foo/etc/node/'
+}
+spaced true
+format(table) "file://foo/etc/node/"
+parse "http:/baz/../foo/bar" Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/baz/../foo/bar',
+  path: '/baz/../foo/bar',
+  href: 'http:/baz/../foo/bar'
+}
+spaced true
+format(table) "http:/baz/../foo/bar"
+parse "http://user:pass@example.com:8000/foo/bar?baz=quux#frag" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pass',
+  host: 'example.com:8000',
+  port: '8000',
+  hostname: 'example.com',
+  hash: '#frag',
+  search: '?baz=quux',
+  query: 'baz=quux',
+  pathname: '/foo/bar',
+  path: '/foo/bar?baz=quux',
+  href: 'http://user:pass@example.com:8000/foo/bar?baz=quux#frag'
+}
+spaced true
+format(table) "http://user:pass@example.com:8000/foo/bar?baz=quux#frag"
+parse "//user:pass@example.com:8000/foo/bar?baz=quux#frag" Url {
+  protocol: null,
+  slashes: true,
+  auth: 'user:pass',
+  host: 'example.com:8000',
+  port: '8000',
+  hostname: 'example.com',
+  hash: '#frag',
+  search: '?baz=quux',
+  query: 'baz=quux',
+  pathname: '/foo/bar',
+  path: '/foo/bar?baz=quux',
+  href: '//user:pass@example.com:8000/foo/bar?baz=quux#frag'
+}
+spaced true
+format(table) "//user:pass@example.com:8000/foo/bar?baz=quux#frag"
+parse "/foo/bar?baz=quux#frag" Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: '?baz=quux',
+  query: 'baz=quux',
+  pathname: '/foo/bar',
+  path: '/foo/bar?baz=quux',
+  href: '/foo/bar?baz=quux#frag'
+}
+spaced true
+format(table) "/foo/bar?baz=quux#frag"
+parse "http:/foo/bar?baz=quux#frag" Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: '?baz=quux',
+  query: 'baz=quux',
+  pathname: '/foo/bar',
+  path: '/foo/bar?baz=quux',
+  href: 'http:/foo/bar?baz=quux#frag'
+}
+spaced true
+format(table) "http:/foo/bar?baz=quux#frag"
+parse "mailto:foo@bar.com?subject=hello" Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'foo',
+  host: 'bar.com',
+  port: null,
+  hostname: 'bar.com',
+  hash: null,
+  search: '?subject=hello',
+  query: 'subject=hello',
+  pathname: null,
+  path: '?subject=hello',
+  href: 'mailto:foo@bar.com?subject=hello'
+}
+spaced true
+format(table) "mailto:foo@bar.com?subject=hello"
+parse "javascript:alert('hello');" Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: "alert('hello');",
+  path: "alert('hello');",
+  href: "javascript:alert('hello');"
+}
+spaced true
+format(table) "javascript:alert('hello');"
+parse "xmpp:isaacschlueter@jabber.org" Url {
+  protocol: 'xmpp:',
+  slashes: null,
+  auth: 'isaacschlueter',
+  host: 'jabber.org',
+  port: null,
+  hostname: 'jabber.org',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'xmpp:isaacschlueter@jabber.org'
+}
+spaced true
+format(table) "xmpp:isaacschlueter@jabber.org"
+parse "http://atpass:foo%40bar@127.0.0.1:8080/path?search=foo#bar" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'atpass:foo@bar',
+  host: '127.0.0.1:8080',
+  port: '8080',
+  hostname: '127.0.0.1',
+  hash: '#bar',
+  search: '?search=foo',
+  query: 'search=foo',
+  pathname: '/path',
+  path: '/path?search=foo',
+  href: 'http://atpass:foo%40bar@127.0.0.1:8080/path?search=foo#bar'
+}
+spaced true
+format(table) "http://atpass:foo%40bar@127.0.0.1:8080/path?search=foo#bar"
+parse "svn+ssh://foo/bar" Url {
+  protocol: 'svn+ssh:',
+  slashes: true,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'svn+ssh://foo/bar'
+}
+spaced true
+format(table) "svn+ssh://foo/bar"
+parse "dash-test://foo/bar" Url {
+  protocol: 'dash-test:',
+  slashes: true,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'dash-test://foo/bar'
+}
+spaced true
+format(table) "dash-test://foo/bar"
+parse "dash-test:foo/bar" Url {
+  protocol: 'dash-test:',
+  slashes: null,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'dash-test:foo/bar'
+}
+spaced true
+format(table) "dash-test:foo/bar"
+parse "dot.test://foo/bar" Url {
+  protocol: 'dot.test:',
+  slashes: true,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'dot.test://foo/bar'
+}
+spaced true
+format(table) "dot.test://foo/bar"
+parse "dot.test:foo/bar" Url {
+  protocol: 'dot.test:',
+  slashes: null,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'dot.test:foo/bar'
+}
+spaced true
+format(table) "dot.test:foo/bar"
+parse "http://www.日本語.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.xn--wgv71a119e.com',
+  port: null,
+  hostname: 'www.xn--wgv71a119e.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://www.xn--wgv71a119e.com/'
+}
+spaced true
+format(table) "http://www.xn--wgv71a119e.com/"
+parse "http://example.Bücher.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.xn--bcher-kva.com',
+  port: null,
+  hostname: 'example.xn--bcher-kva.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://example.xn--bcher-kva.com/'
+}
+spaced true
+format(table) "http://example.xn--bcher-kva.com/"
+parse "http://www.Äffchen.com/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.xn--ffchen-9ta.com',
+  port: null,
+  hostname: 'www.xn--ffchen-9ta.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://www.xn--ffchen-9ta.com/'
+}
+spaced true
+format(table) "http://www.xn--ffchen-9ta.com/"
+parse "http://www.Äffchen.cOm;A/b/c?d=e#f g<h>i" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'www.xn--ffchen-9ta.com',
+  port: null,
+  hostname: 'www.xn--ffchen-9ta.com',
+  hash: '#f%20g%3Ch%3Ei',
+  search: '?d=e',
+  query: 'd=e',
+  pathname: ';A/b/c',
+  path: ';A/b/c?d=e',
+  href: 'http://www.xn--ffchen-9ta.com/;A/b/c?d=e#f%20g%3Ch%3Ei'
+}
+spaced true
+format(table) "http://www.xn--ffchen-9ta.com/;A/b/c?d=e#f%20g%3Ch%3Ei"
+parse "http://SÉLIER.COM/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--slier-bsa.com',
+  port: null,
+  hostname: 'xn--slier-bsa.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--slier-bsa.com/'
+}
+spaced true
+format(table) "http://xn--slier-bsa.com/"
+parse "http://ليهمابتكلموشعربي؟.ي؟/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--egbpdaj6bu4bxfgehfvwxn.xn--egb9f',
+  port: null,
+  hostname: 'xn--egbpdaj6bu4bxfgehfvwxn.xn--egb9f',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--egbpdaj6bu4bxfgehfvwxn.xn--egb9f/'
+}
+spaced true
+format(table) "http://xn--egbpdaj6bu4bxfgehfvwxn.xn--egb9f/"
+parse "http://➡.ws/➡" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--hgi.ws',
+  port: null,
+  hostname: 'xn--hgi.ws',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/➡',
+  path: '/➡',
+  href: 'http://xn--hgi.ws/➡'
+}
+spaced true
+format(table) "http://xn--hgi.ws/➡"
+parse "http://bucket_name.s3.amazonaws.com/image.jpg" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'bucket_name.s3.amazonaws.com',
+  port: null,
+  hostname: 'bucket_name.s3.amazonaws.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/image.jpg',
+  path: '/image.jpg',
+  href: 'http://bucket_name.s3.amazonaws.com/image.jpg'
+}
+spaced true
+format(table) "http://bucket_name.s3.amazonaws.com/image.jpg"
+parse "git+http://github.com/joyent/node.git" Url {
+  protocol: 'git+http:',
+  slashes: true,
+  auth: null,
+  host: 'github.com',
+  port: null,
+  hostname: 'github.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/joyent/node.git',
+  path: '/joyent/node.git',
+  href: 'git+http://github.com/joyent/node.git'
+}
+spaced true
+format(table) "git+http://github.com/joyent/node.git"
+parse "local1@domain1" Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'local1@domain1',
+  path: 'local1@domain1',
+  href: 'local1@domain1'
+}
+spaced true
+format(table) "local1@domain1"
+parse "www.example.com" Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'www.example.com',
+  path: 'www.example.com',
+  href: 'www.example.com'
+}
+spaced true
+format(table) "www.example.com"
+parse "[fe80::1]" Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '[fe80::1]',
+  path: '[fe80::1]',
+  href: '[fe80::1]'
+}
+spaced true
+format(table) "[fe80::1]"
+parse "coap://[FEDC:BA98:7654:3210:FEDC:BA98:7654:3210]" Url {
+  protocol: 'coap:',
+  slashes: true,
+  auth: null,
+  host: '[fedc:ba98:7654:3210:fedc:ba98:7654:3210]',
+  port: null,
+  hostname: 'fedc:ba98:7654:3210:fedc:ba98:7654:3210',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'coap://[fedc:ba98:7654:3210:fedc:ba98:7654:3210]/'
+}
+spaced true
+format(table) "coap://[fedc:ba98:7654:3210:fedc:ba98:7654:3210]/"
+parse "coap://[1080:0:0:0:8:800:200C:417A]:61616/" Url {
+  protocol: 'coap:',
+  slashes: true,
+  auth: null,
+  host: '[1080:0:0:0:8:800:200c:417a]:61616',
+  port: '61616',
+  hostname: '1080:0:0:0:8:800:200c:417a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'coap://[1080:0:0:0:8:800:200c:417a]:61616/'
+}
+spaced true
+format(table) "coap://[1080:0:0:0:8:800:200c:417a]:61616/"
+parse "http://user:password@[3ffe:2a00:100:7031::1]:8080" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:password',
+  host: '[3ffe:2a00:100:7031::1]:8080',
+  port: '8080',
+  hostname: '3ffe:2a00:100:7031::1',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://user:password@[3ffe:2a00:100:7031::1]:8080/'
+}
+spaced true
+format(table) "http://user:password@[3ffe:2a00:100:7031::1]:8080/"
+parse "coap://u:p@[::192.9.5.5]:61616/.well-known/r?n=Temperature" Url {
+  protocol: 'coap:',
+  slashes: true,
+  auth: 'u:p',
+  host: '[::192.9.5.5]:61616',
+  port: '61616',
+  hostname: '::192.9.5.5',
+  hash: null,
+  search: '?n=Temperature',
+  query: 'n=Temperature',
+  pathname: '/.well-known/r',
+  path: '/.well-known/r?n=Temperature',
+  href: 'coap://u:p@[::192.9.5.5]:61616/.well-known/r?n=Temperature'
+}
+spaced true
+format(table) "coap://u:p@[::192.9.5.5]:61616/.well-known/r?n=Temperature"
+parse "http://example.com:" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://example.com/'
+}
+spaced true
+format(table) "http://example.com/"
+parse "http://example.com:/a/b.html" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/b.html',
+  path: '/a/b.html',
+  href: 'http://example.com/a/b.html'
+}
+spaced true
+format(table) "http://example.com/a/b.html"
+parse "http://example.com:?a=b" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: '?a=b',
+  query: 'a=b',
+  pathname: '/',
+  path: '/?a=b',
+  href: 'http://example.com/?a=b'
+}
+spaced true
+format(table) "http://example.com/?a=b"
+parse "http://example.com:#abc" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: '#abc',
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://example.com/#abc'
+}
+spaced true
+format(table) "http://example.com/#abc"
+parse "http://[fe80::1]:/a/b?a=b#abc" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[fe80::1]',
+  port: null,
+  hostname: 'fe80::1',
+  hash: '#abc',
+  search: '?a=b',
+  query: 'a=b',
+  pathname: '/a/b',
+  path: '/a/b?a=b',
+  href: 'http://[fe80::1]/a/b?a=b#abc'
+}
+spaced true
+format(table) "http://[fe80::1]/a/b?a=b#abc"
+parse "http://-lovemonsterz.tumblr.com/rss" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '-lovemonsterz.tumblr.com',
+  port: null,
+  hostname: '-lovemonsterz.tumblr.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/rss',
+  path: '/rss',
+  href: 'http://-lovemonsterz.tumblr.com/rss'
+}
+spaced true
+format(table) "http://-lovemonsterz.tumblr.com/rss"
+parse "http://-lovemonsterz.tumblr.com:80/rss" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '-lovemonsterz.tumblr.com:80',
+  port: '80',
+  hostname: '-lovemonsterz.tumblr.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/rss',
+  path: '/rss',
+  href: 'http://-lovemonsterz.tumblr.com:80/rss'
+}
+spaced true
+format(table) "http://-lovemonsterz.tumblr.com:80/rss"
+parse "http://user:pass@-lovemonsterz.tumblr.com/rss" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pass',
+  host: '-lovemonsterz.tumblr.com',
+  port: null,
+  hostname: '-lovemonsterz.tumblr.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/rss',
+  path: '/rss',
+  href: 'http://user:pass@-lovemonsterz.tumblr.com/rss'
+}
+spaced true
+format(table) "http://user:pass@-lovemonsterz.tumblr.com/rss"
+parse "http://user:pass@-lovemonsterz.tumblr.com:80/rss" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pass',
+  host: '-lovemonsterz.tumblr.com:80',
+  port: '80',
+  hostname: '-lovemonsterz.tumblr.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/rss',
+  path: '/rss',
+  href: 'http://user:pass@-lovemonsterz.tumblr.com:80/rss'
+}
+spaced true
+format(table) "http://user:pass@-lovemonsterz.tumblr.com:80/rss"
+parse "http://_jabber._tcp.google.com/test" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '_jabber._tcp.google.com',
+  port: null,
+  hostname: '_jabber._tcp.google.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/test',
+  path: '/test',
+  href: 'http://_jabber._tcp.google.com/test'
+}
+spaced true
+format(table) "http://_jabber._tcp.google.com/test"
+parse "http://user:pass@_jabber._tcp.google.com/test" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pass',
+  host: '_jabber._tcp.google.com',
+  port: null,
+  hostname: '_jabber._tcp.google.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/test',
+  path: '/test',
+  href: 'http://user:pass@_jabber._tcp.google.com/test'
+}
+spaced true
+format(table) "http://user:pass@_jabber._tcp.google.com/test"
+parse "http://_jabber._tcp.google.com:80/test" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '_jabber._tcp.google.com:80',
+  port: '80',
+  hostname: '_jabber._tcp.google.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/test',
+  path: '/test',
+  href: 'http://_jabber._tcp.google.com:80/test'
+}
+spaced true
+format(table) "http://_jabber._tcp.google.com:80/test"
+parse "http://user:pass@_jabber._tcp.google.com:80/test" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pass',
+  host: '_jabber._tcp.google.com:80',
+  port: '80',
+  hostname: '_jabber._tcp.google.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/test',
+  path: '/test',
+  href: 'http://user:pass@_jabber._tcp.google.com:80/test'
+}
+spaced true
+format(table) "http://user:pass@_jabber._tcp.google.com:80/test"
+parse "http://x:1/' <>\"`/{}|\\^~`/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x:1',
+  port: '1',
+  hostname: 'x',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/%27%20%3C%3E%22%60/%7B%7D%7C/%5E~%60/',
+  path: '/%27%20%3C%3E%22%60/%7B%7D%7C/%5E~%60/',
+  href: 'http://x:1/%27%20%3C%3E%22%60/%7B%7D%7C/%5E~%60/'
+}
+spaced true
+format(table) "http://x:1/%27%20%3C%3E%22%60/%7B%7D%7C/%5E~%60/"
+parse "http://a@b@c/" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a@b',
+  host: 'c',
+  port: null,
+  hostname: 'c',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a%40b@c/'
+}
+spaced true
+format(table) "http://a%40b@c/"
+parse "http://a@b?@c" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a',
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: '?@c',
+  query: '@c',
+  pathname: '/',
+  path: '/?@c',
+  href: 'http://a@b/?@c'
+}
+spaced true
+format(table) "http://a@b/?@c"
+parse "http://a.b/\tbc\ndr\ref g\"hq'j<kl>?mn\\op^q=r`99{st|uv}wz" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a.b',
+  port: null,
+  hostname: 'a.b',
+  hash: null,
+  search: '?mn%5Cop%5Eq=r%6099%7Bst%7Cuv%7Dwz',
+  query: 'mn%5Cop%5Eq=r%6099%7Bst%7Cuv%7Dwz',
+  pathname: '/%09bc%0Adr%0Def%20g%22hq%27j%3Ckl%3E',
+  path: '/%09bc%0Adr%0Def%20g%22hq%27j%3Ckl%3E?mn%5Cop%5Eq=r%6099%7Bst%7Cuv%7Dwz',
+  href: 'http://a.b/%09bc%0Adr%0Def%20g%22hq%27j%3Ckl%3E?mn%5Cop%5Eq=r%6099%7Bst%7Cuv%7Dwz'
+}
+spaced true
+format(table) "http://a.b/%09bc%0Adr%0Def%20g%22hq%27j%3Ckl%3E?mn%5Cop%5Eq=r%6099%7Bst%7Cuv%7Dwz"
+parse "http://a\r\" \t\n<'b:b@c\r\nd/e?f" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: `a" <'b:b`,
+  host: 'cd',
+  port: null,
+  hostname: 'cd',
+  hash: null,
+  search: '?f',
+  query: 'f',
+  pathname: '/e',
+  path: '/e?f',
+  href: "http://a%22%20%3C'b:b@cd/e?f"
+}
+spaced true
+format(table) "http://a%22%20%3C'b:b@cd/e?f"
+parse "git+ssh://git@github.com:npm/npm" Url {
+  protocol: 'git+ssh:',
+  slashes: true,
+  auth: 'git',
+  host: 'github.com',
+  port: null,
+  hostname: 'github.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/:npm/npm',
+  path: '/:npm/npm',
+  href: 'git+ssh://git@github.com/:npm/npm'
+}
+spaced true
+format(table) "git+ssh://git@github.com/:npm/npm"
+parse "https://*" Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: '*',
+  port: null,
+  hostname: '*',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'https://*/'
+}
+spaced true
+format(table) "https://*/"
+parse "javascript:alert(1);a='@white-listed.com'" Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: "alert(1);a='@white-listed.com'",
+  path: "alert(1);a='@white-listed.com'",
+  href: "javascript:alert(1);a='@white-listed.com'"
+}
+spaced true
+format(table) "javascript:alert(1);a='@white-listed.com'"
+parse "javAscript:alert(1);a='@white-listed.com'" Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: "alert(1);a='@white-listed.com'",
+  path: "alert(1);a='@white-listed.com'",
+  href: "javascript:alert(1);a='@white-listed.com'"
+}
+spaced true
+format(table) "javascript:alert(1);a='@white-listed.com'"
+parse "ws://www.example.com" Url {
+  protocol: 'ws:',
+  slashes: true,
+  auth: null,
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'ws://www.example.com/'
+}
+spaced true
+format(table) "ws://www.example.com/"
+parse "wss://www.example.com" Url {
+  protocol: 'wss:',
+  slashes: true,
+  auth: null,
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'wss://www.example.com/'
+}
+spaced true
+format(table) "wss://www.example.com/"
+parse "//fhqwhgads@example.com/everybody-to-the-limit" Url {
+  protocol: null,
+  slashes: true,
+  auth: 'fhqwhgads',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/everybody-to-the-limit',
+  path: '/everybody-to-the-limit',
+  href: '//fhqwhgads@example.com/everybody-to-the-limit'
+}
+spaced true
+format(table) "//fhqwhgads@example.com/everybody-to-the-limit"
+parse "//fhqwhgads@example.com/everybody#to-the-limit" Url {
+  protocol: null,
+  slashes: true,
+  auth: 'fhqwhgads',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: '#to-the-limit',
+  search: null,
+  query: null,
+  pathname: '/everybody',
+  path: '/everybody',
+  href: '//fhqwhgads@example.com/everybody#to-the-limit'
+}
+spaced true
+format(table) "//fhqwhgads@example.com/everybody#to-the-limit"
+parse "\bhttp://example.com/\b" Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://example.com/'
+}
+spaced true
+format(table) "http://example.com/"
+parse "https://evil.com$.example.com" Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'evil.com$.example.com',
+  port: null,
+  hostname: 'evil.com$.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'https://evil.com$.example.com/'
+}
+spaced true
+format(table) "https://evil.com$.example.com/"
+parse "x://0.0,1.1/" Url {
+  protocol: 'x:',
+  slashes: true,
+  auth: null,
+  host: '0.0,1.1',
+  port: null,
+  hostname: '0.0,1.1',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'x://0.0,1.1/'
+}
+spaced true
+format(table) "x://0.0,1.1/"
+format "http://example.com?" "http://example.com/?"
+format obj "http://example.com/?"
+format "http://example.com?foo=bar#frag" "http://example.com/?foo=bar#frag"
+format obj "http://example.com/?foo=bar#frag"
+format "http://example.com?foo=@bar#frag" "http://example.com/?foo=@bar#frag"
+format obj "http://example.com/?foo=@bar#frag"
+format "http://example.com?foo=/bar/#frag" "http://example.com/?foo=/bar/#frag"
+format obj "http://example.com/?foo=/bar/#frag"
+format "http://example.com?foo=?bar/#frag" "http://example.com/?foo=?bar/#frag"
+format obj "http://example.com/?foo=?bar/#frag"
+format "http://example.com#frag=?bar/#frag" "http://example.com/#frag=?bar/#frag"
+format obj "http://example.com/#frag=?bar/#frag"
+format "http://google.com\" onload=\"alert(42)/" "http://google.com/%22%20onload=%22alert(42)/"
+format obj "http://google.com/%22%20onload=%22alert(42)/"
+format "http://a.com/a/b/c?s#h" "http://a.com/a/b/c?s#h"
+format obj "http://a.com/a/b/c?s#h"
+format "xmpp:isaacschlueter@jabber.org" "xmpp:isaacschlueter@jabber.org"
+format obj "xmpp:isaacschlueter@jabber.org"
+format "http://atpass:foo%40bar@127.0.0.1/" "http://atpass:foo%40bar@127.0.0.1/"
+format obj "http://atpass:foo%40bar@127.0.0.1/"
+format "http://atslash%2F%40:%2F%40@foo/" "http://atslash%2F%40:%2F%40@foo/"
+format obj "http://atslash%2F%40:%2F%40@foo/"
+format "svn+ssh://foo/bar" "svn+ssh://foo/bar"
+format obj "svn+ssh://foo/bar"
+format "dash-test://foo/bar" "dash-test://foo/bar"
+format obj "dash-test://foo/bar"
+format "dash-test:foo/bar" "dash-test:foo/bar"
+format obj "dash-test:foo/bar"
+format "dot.test://foo/bar" "dot.test://foo/bar"
+format obj "dot.test://foo/bar"
+format "dot.test:foo/bar" "dot.test:foo/bar"
+format obj "dot.test:foo/bar"
+format "coap:u:p@[::1]:61616/.well-known/r?n=Temperature" "coap:u:p@[::1]:61616/.well-known/r?n=Temperature"
+format obj "coap:u:p@[::1]:61616/.well-known/r?n=Temperature"
+format "coap:[fedc:ba98:7654:3210:fedc:ba98:7654:3210]:61616/s/stopButton" "coap:[fedc:ba98:7654:3210:fedc:ba98:7654:3210]:61616/s/stopButton"
+format obj "coap:[fedc:ba98:7654:3210:fedc:ba98:7654:3210]:61616/s/stopButton"
+format "http://[::]/" "http://[::]/"
+format obj "http://[::]/"
+format "/path/to/%%23%3F+=&.txt?foo=theA1#bar" "/path/to/%%23%3F+=&.txt?foo=theA1#bar"
+format obj "/path/to/%%23%3F+=&.txt?foo=theA1#bar"
+format "/path/to/%%23%3F+=&.txt?foo=the%231#bar" "/path/to/%%23%3F+=&.txt?foo=the%231#bar"
+format obj "/path/to/%%23%3F+=&.txt?foo=the%231#bar"
+format "/path/to/%%23?foo=the%231#bar" "/path/to/%%23?foo=the%231#bar"
+format obj "/path/to/%%23?foo=the%231#bar"
+format "http://ex.com/foo%3F100%m%23r?abc=the%231?&foo=bar#frag" "http://ex.com/foo%3F100%m%23r?abc=the%231?&foo=bar#frag"
+format obj "http://ex.com/foo%3F100%m%23r?abc=the%231?&foo=bar#frag"
+format "http://ex.com/fooA100%mBr?abc=the%231?&foo=bar#frag" "http://ex.com/fooA100%mBr?abc=the%231?&foo=bar#frag"
+format obj "http://ex.com/fooA100%mBr?abc=the%231?&foo=bar#frag"
+format "http://example.com/?foo=bar%231%232%233&abc=%234%23%235#frag" "http://example.com/?foo=bar%231%232%233&abc=%234%23%235#frag"
+format obj "http://example.com/?foo=bar%231%232%233&abc=%234%23%235#frag"
+format "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/node" "http:///node"
+format obj "http:///node"
+format "http://www.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzexample.com/node" "http://www.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzexample.com/node"
+format obj "http://www.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzexample.com/node"
+format "file:///home/user" "file:///home/user"
+format obj "file:///home/user"
+format "http://%F0%9F%98%80@www.example.com/" "http://%F0%9F%98%80@www.example.com/"
+format obj "http://%F0%9F%98%80@www.example.com/"
+resolve /foo/bar/baz quux "/foo/bar/quux"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/bar/quux',
+  path: '/foo/bar/quux',
+  href: '/foo/bar/quux'
+}
+resolve /foo/bar/baz quux/asdf "/foo/bar/quux/asdf"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/bar/quux/asdf',
+  path: '/foo/bar/quux/asdf',
+  href: '/foo/bar/quux/asdf'
+}
+resolve /foo/bar/baz quux/baz "/foo/bar/quux/baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/bar/quux/baz',
+  path: '/foo/bar/quux/baz',
+  href: '/foo/bar/quux/baz'
+}
+resolve /foo/bar/baz ../quux/baz "/foo/quux/baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/quux/baz',
+  path: '/foo/quux/baz',
+  href: '/foo/quux/baz'
+}
+resolve /foo/bar/baz /bar "/bar"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: '/bar'
+}
+resolve /foo/bar/baz/ quux "/foo/bar/baz/quux"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/bar/baz/quux',
+  path: '/foo/bar/baz/quux',
+  href: '/foo/bar/baz/quux'
+}
+resolve /foo/bar/baz/ quux/baz "/foo/bar/baz/quux/baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/bar/baz/quux/baz',
+  path: '/foo/bar/baz/quux/baz',
+  href: '/foo/bar/baz/quux/baz'
+}
+resolve /foo/bar/baz ../../../../../../../../quux/baz "/quux/baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/quux/baz',
+  path: '/quux/baz',
+  href: '/quux/baz'
+}
+resolve /foo/bar/baz ../../../../../../../quux/baz "/quux/baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/quux/baz',
+  path: '/quux/baz',
+  href: '/quux/baz'
+}
+resolve /foo . "/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: '/'
+}
+resolve /foo .. "/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: '/'
+}
+resolve /foo/ . "/foo/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/',
+  path: '/foo/',
+  href: '/foo/'
+}
+resolve /foo/ .. "/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: '/'
+}
+resolve /foo/bar . "/foo/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/',
+  path: '/foo/',
+  href: '/foo/'
+}
+resolve /foo/bar .. "/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: '/'
+}
+resolve /foo/bar/ . "/foo/bar/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/bar/',
+  path: '/foo/bar/',
+  href: '/foo/bar/'
+}
+resolve /foo/bar/ .. "/foo/"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo/',
+  path: '/foo/',
+  href: '/foo/'
+}
+resolve foo/bar ../../../baz "../../baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '../../baz',
+  path: '../../baz',
+  href: '../../baz'
+}
+resolve foo/bar/ ../../../baz "../baz"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '../baz',
+  path: '../baz',
+  href: '../baz'
+}
+resolve http://example.com/b//c//d;p?q#blarg https:#hash2 "https:///#hash2"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: '#hash2',
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'https:///#hash2'
+}
+resolve http://example.com/b//c//d;p?q#blarg https:/p/a/t/h?s#hash2 "https://p/a/t/h?s#hash2"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'p',
+  port: null,
+  hostname: 'p',
+  hash: '#hash2',
+  search: '?s',
+  query: 's',
+  pathname: '/a/t/h',
+  path: '/a/t/h?s',
+  href: 'https://p/a/t/h?s#hash2'
+}
+resolve http://example.com/b//c//d;p?q#blarg https://u:p@h.com/p/a/t/h?s#hash2 "https://u:p@h.com/p/a/t/h?s#hash2"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: 'u:p',
+  host: 'h.com',
+  port: null,
+  hostname: 'h.com',
+  hash: '#hash2',
+  search: '?s',
+  query: 's',
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?s',
+  href: 'https://u:p@h.com/p/a/t/h?s#hash2'
+}
+resolve http://example.com/b//c//d;p?q#blarg https:/a/b/c/d "https://a/b/c/d"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d',
+  path: '/b/c/d',
+  href: 'https://a/b/c/d'
+}
+resolve http://example.com/b//c//d;p?q#blarg http:#hash2 "http://example.com/b//c//d;p?q#hash2"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: '#hash2',
+  search: '?q',
+  query: 'q',
+  pathname: '/b//c//d;p',
+  path: '/b//c//d;p?q',
+  href: 'http://example.com/b//c//d;p?q#hash2'
+}
+resolve http://example.com/b//c//d;p?q#blarg http:/p/a/t/h?s#hash2 "http://example.com/p/a/t/h?s#hash2"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: '#hash2',
+  search: '?s',
+  query: 's',
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?s',
+  href: 'http://example.com/p/a/t/h?s#hash2'
+}
+resolve http://example.com/b//c//d;p?q#blarg http://u:p@h.com/p/a/t/h?s#hash2 "http://u:p@h.com/p/a/t/h?s#hash2"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'u:p',
+  host: 'h.com',
+  port: null,
+  hostname: 'h.com',
+  hash: '#hash2',
+  search: '?s',
+  query: 's',
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?s',
+  href: 'http://u:p@h.com/p/a/t/h?s#hash2'
+}
+resolve http://example.com/b//c//d;p?q#blarg http:/a/b/c/d "http://example.com/a/b/c/d"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/b/c/d',
+  path: '/a/b/c/d',
+  href: 'http://example.com/a/b/c/d'
+}
+resolve /foo/bar/baz /../etc/passwd "/etc/passwd"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: '/etc/passwd'
+}
+resolve http://localhost file:///Users/foo "file:///Users/foo"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/Users/foo',
+  path: '/Users/foo',
+  href: 'file:///Users/foo'
+}
+resolve http://localhost file://foo/Users "file://foo/Users"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'foo',
+  port: null,
+  hostname: 'foo',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/Users',
+  path: '/Users',
+  href: 'file://foo/Users'
+}
+resolve https://registry.npmjs.org @foo/bar "https://registry.npmjs.org/@foo/bar"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'registry.npmjs.org',
+  port: null,
+  hostname: 'registry.npmjs.org',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/@foo/bar',
+  path: '/@foo/bar',
+  href: 'https://registry.npmjs.org/@foo/bar'
+}
+resolve foo:a/b ../c "foo:c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'c',
+  port: null,
+  hostname: 'c',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'foo:c'
+}
+format result "foo:c"
+resolve foo:a foo:. "foo:"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'foo:'
+}
+format result "foo:"
+resolve zz:abc /foo/../../../bar "zz:/bar"
+resolveObject Url {
+  protocol: 'zz:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'zz:/bar'
+}
+format result "zz:/bar"
+resolve zz:abc /foo/../bar "zz:/bar"
+resolveObject Url {
+  protocol: 'zz:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/bar',
+  path: '/bar',
+  href: 'zz:/bar'
+}
+format result "zz:/bar"
+resolve zz:abc foo/../../../bar "zz:bar"
+resolveObject Url {
+  protocol: 'zz:',
+  slashes: null,
+  auth: null,
+  host: 'bar',
+  port: null,
+  hostname: 'bar',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'zz:bar'
+}
+format result "zz:bar"
+resolve zz:abc foo/../bar "zz:bar"
+resolveObject Url {
+  protocol: 'zz:',
+  slashes: null,
+  auth: null,
+  host: 'bar',
+  port: null,
+  hostname: 'bar',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'zz:bar'
+}
+format result "zz:bar"
+resolve zz:abc zz:. "zz:"
+resolveObject Url {
+  protocol: 'zz:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'zz:'
+}
+format result "zz:"
+resolve http://a/b/c/d;p?q /. "http://a/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a/'
+}
+format result "http://a/"
+resolve http://a/b/c/d;p?q /.foo "http://a/.foo"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/.foo',
+  path: '/.foo',
+  href: 'http://a/.foo'
+}
+format result "http://a/.foo"
+resolve http://a/b/c/d;p?q .foo "http://a/b/c/.foo"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/.foo',
+  path: '/b/c/.foo',
+  href: 'http://a/b/c/.foo'
+}
+format result "http://a/b/c/.foo"
+resolve http://a/b/c/d;p?q g:h "g:h"
+resolveObject Url {
+  protocol: 'g:',
+  slashes: null,
+  auth: null,
+  host: 'h',
+  port: null,
+  hostname: 'h',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'g:h'
+}
+format result "g:h"
+resolve http://a/b/c/d;p?q g "http://a/b/c/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g'
+}
+format result "http://a/b/c/g"
+resolve http://a/b/c/d;p?q ./g "http://a/b/c/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g'
+}
+format result "http://a/b/c/g"
+resolve http://a/b/c/d;p?q g/ "http://a/b/c/g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g/',
+  path: '/b/c/g/',
+  href: 'http://a/b/c/g/'
+}
+format result "http://a/b/c/g/"
+resolve http://a/b/c/d;p?q /g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q //g "http://g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://g/'
+}
+format result "http://g/"
+resolve http://a/b/c/d;p?q ?y "http://a/b/c/d;p?y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/d;p',
+  path: '/b/c/d;p?y',
+  href: 'http://a/b/c/d;p?y'
+}
+format result "http://a/b/c/d;p?y"
+resolve http://a/b/c/d;p?q g?y "http://a/b/c/g?y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y',
+  href: 'http://a/b/c/g?y'
+}
+format result "http://a/b/c/g?y"
+resolve http://a/b/c/d;p?q #s "http://a/b/c/d;p?q#s"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s',
+  search: '?q',
+  query: 'q',
+  pathname: '/b/c/d;p',
+  path: '/b/c/d;p?q',
+  href: 'http://a/b/c/d;p?q#s'
+}
+format result "http://a/b/c/d;p?q#s"
+resolve http://a/b/c/d;p?q g#s "http://a/b/c/g#s"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s',
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g#s'
+}
+format result "http://a/b/c/g#s"
+resolve http://a/b/c/d;p?q g?y#s "http://a/b/c/g?y#s"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s',
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y',
+  href: 'http://a/b/c/g?y#s'
+}
+format result "http://a/b/c/g?y#s"
+resolve http://a/b/c/d;p?q ;x "http://a/b/c/;x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/;x',
+  path: '/b/c/;x',
+  href: 'http://a/b/c/;x'
+}
+format result "http://a/b/c/;x"
+resolve http://a/b/c/d;p?q g;x "http://a/b/c/g;x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g;x',
+  path: '/b/c/g;x',
+  href: 'http://a/b/c/g;x'
+}
+format result "http://a/b/c/g;x"
+resolve http://a/b/c/d;p?q g;x?y#s "http://a/b/c/g;x?y#s"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s',
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/g;x',
+  path: '/b/c/g;x?y',
+  href: 'http://a/b/c/g;x?y#s'
+}
+format result "http://a/b/c/g;x?y#s"
+resolve http://a/b/c/d;p?q  "http://a/b/c/d;p?q"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?q',
+  query: 'q',
+  pathname: '/b/c/d;p',
+  path: '/b/c/d;p?q',
+  href: 'http://a/b/c/d;p?q'
+}
+format result "http://a/b/c/d;p?q"
+resolve http://a/b/c/d;p?q . "http://a/b/c/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/',
+  path: '/b/c/',
+  href: 'http://a/b/c/'
+}
+format result "http://a/b/c/"
+resolve http://a/b/c/d;p?q ./ "http://a/b/c/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/',
+  path: '/b/c/',
+  href: 'http://a/b/c/'
+}
+format result "http://a/b/c/"
+resolve http://a/b/c/d;p?q .. "http://a/b/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/',
+  path: '/b/',
+  href: 'http://a/b/'
+}
+format result "http://a/b/"
+resolve http://a/b/c/d;p?q ../ "http://a/b/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/',
+  path: '/b/',
+  href: 'http://a/b/'
+}
+format result "http://a/b/"
+resolve http://a/b/c/d;p?q ../g "http://a/b/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/g',
+  path: '/b/g',
+  href: 'http://a/b/g'
+}
+format result "http://a/b/g"
+resolve http://a/b/c/d;p?q ../.. "http://a/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a/'
+}
+format result "http://a/"
+resolve http://a/b/c/d;p?q ../../ "http://a/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a/'
+}
+format result "http://a/"
+resolve http://a/b/c/d;p?q ../../g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q ../../../g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q ../../../../g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q /./g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q /../g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q g. "http://a/b/c/g."
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g.',
+  path: '/b/c/g.',
+  href: 'http://a/b/c/g.'
+}
+format result "http://a/b/c/g."
+resolve http://a/b/c/d;p?q .g "http://a/b/c/.g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/.g',
+  path: '/b/c/.g',
+  href: 'http://a/b/c/.g'
+}
+format result "http://a/b/c/.g"
+resolve http://a/b/c/d;p?q g.. "http://a/b/c/g.."
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g..',
+  path: '/b/c/g..',
+  href: 'http://a/b/c/g..'
+}
+format result "http://a/b/c/g.."
+resolve http://a/b/c/d;p?q ..g "http://a/b/c/..g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/..g',
+  path: '/b/c/..g',
+  href: 'http://a/b/c/..g'
+}
+format result "http://a/b/c/..g"
+resolve http://a/b/c/d;p?q ./../g "http://a/b/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/g',
+  path: '/b/g',
+  href: 'http://a/b/g'
+}
+format result "http://a/b/g"
+resolve http://a/b/c/d;p?q ./g/. "http://a/b/c/g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g/',
+  path: '/b/c/g/',
+  href: 'http://a/b/c/g/'
+}
+format result "http://a/b/c/g/"
+resolve http://a/b/c/d;p?q g/./h "http://a/b/c/g/h"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g/h',
+  path: '/b/c/g/h',
+  href: 'http://a/b/c/g/h'
+}
+format result "http://a/b/c/g/h"
+resolve http://a/b/c/d;p?q g/../h "http://a/b/c/h"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/h',
+  path: '/b/c/h',
+  href: 'http://a/b/c/h'
+}
+format result "http://a/b/c/h"
+resolve http://a/b/c/d;p?q g;x=1/./y "http://a/b/c/g;x=1/y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g;x=1/y',
+  path: '/b/c/g;x=1/y',
+  href: 'http://a/b/c/g;x=1/y'
+}
+format result "http://a/b/c/g;x=1/y"
+resolve http://a/b/c/d;p?q g;x=1/../y "http://a/b/c/y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/y',
+  path: '/b/c/y',
+  href: 'http://a/b/c/y'
+}
+format result "http://a/b/c/y"
+resolve http://a/b/c/d;p?q g?y/./x "http://a/b/c/g?y/./x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y/./x',
+  query: 'y/./x',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y/./x',
+  href: 'http://a/b/c/g?y/./x'
+}
+format result "http://a/b/c/g?y/./x"
+resolve http://a/b/c/d;p?q g?y/../x "http://a/b/c/g?y/../x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y/../x',
+  query: 'y/../x',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y/../x',
+  href: 'http://a/b/c/g?y/../x'
+}
+format result "http://a/b/c/g?y/../x"
+resolve http://a/b/c/d;p?q g#s/./x "http://a/b/c/g#s/./x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s/./x',
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g#s/./x'
+}
+format result "http://a/b/c/g#s/./x"
+resolve http://a/b/c/d;p?q g#s/../x "http://a/b/c/g#s/../x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s/../x',
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g#s/../x'
+}
+format result "http://a/b/c/g#s/../x"
+resolve http://a/b/c/d;p?q http:g "http://a/b/c/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g'
+}
+format result "http://a/b/c/g"
+resolve http://a/b/c/d;p?q http: "http://a/b/c/d;p?q"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?q',
+  query: 'q',
+  pathname: '/b/c/d;p',
+  path: '/b/c/d;p?q',
+  href: 'http://a/b/c/d;p?q'
+}
+format result "http://a/b/c/d;p?q"
+resolve http://a/b/c/d;p?q /a/b/c/./../../g "http://a/a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/g',
+  path: '/a/g',
+  href: 'http://a/a/g'
+}
+format result "http://a/a/g"
+resolve http://a/b/c/d;p?q=1/2 g "http://a/b/c/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g'
+}
+format result "http://a/b/c/g"
+resolve http://a/b/c/d;p?q=1/2 ./g "http://a/b/c/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g'
+}
+format result "http://a/b/c/g"
+resolve http://a/b/c/d;p?q=1/2 g/ "http://a/b/c/g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g/',
+  path: '/b/c/g/',
+  href: 'http://a/b/c/g/'
+}
+format result "http://a/b/c/g/"
+resolve http://a/b/c/d;p?q=1/2 /g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p?q=1/2 //g "http://g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://g/'
+}
+format result "http://g/"
+resolve http://a/b/c/d;p?q=1/2 ?y "http://a/b/c/d;p?y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/d;p',
+  path: '/b/c/d;p?y',
+  href: 'http://a/b/c/d;p?y'
+}
+format result "http://a/b/c/d;p?y"
+resolve http://a/b/c/d;p?q=1/2 g?y "http://a/b/c/g?y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y',
+  href: 'http://a/b/c/g?y'
+}
+format result "http://a/b/c/g?y"
+resolve http://a/b/c/d;p?q=1/2 g?y/./x "http://a/b/c/g?y/./x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y/./x',
+  query: 'y/./x',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y/./x',
+  href: 'http://a/b/c/g?y/./x'
+}
+format result "http://a/b/c/g?y/./x"
+resolve http://a/b/c/d;p?q=1/2 g?y/../x "http://a/b/c/g?y/../x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y/../x',
+  query: 'y/../x',
+  pathname: '/b/c/g',
+  path: '/b/c/g?y/../x',
+  href: 'http://a/b/c/g?y/../x'
+}
+format result "http://a/b/c/g?y/../x"
+resolve http://a/b/c/d;p?q=1/2 g#s "http://a/b/c/g#s"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s',
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g#s'
+}
+format result "http://a/b/c/g#s"
+resolve http://a/b/c/d;p?q=1/2 g#s/./x "http://a/b/c/g#s/./x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s/./x',
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g#s/./x'
+}
+format result "http://a/b/c/g#s/./x"
+resolve http://a/b/c/d;p?q=1/2 g#s/../x "http://a/b/c/g#s/../x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: '#s/../x',
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g#s/../x'
+}
+format result "http://a/b/c/g#s/../x"
+resolve http://a/b/c/d;p?q=1/2 ./ "http://a/b/c/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/',
+  path: '/b/c/',
+  href: 'http://a/b/c/'
+}
+format result "http://a/b/c/"
+resolve http://a/b/c/d;p?q=1/2 ../ "http://a/b/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/',
+  path: '/b/',
+  href: 'http://a/b/'
+}
+format result "http://a/b/"
+resolve http://a/b/c/d;p?q=1/2 ../g "http://a/b/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/g',
+  path: '/b/g',
+  href: 'http://a/b/g'
+}
+format result "http://a/b/g"
+resolve http://a/b/c/d;p?q=1/2 ../../ "http://a/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a/'
+}
+format result "http://a/"
+resolve http://a/b/c/d;p?q=1/2 ../../g "http://a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+format result "http://a/g"
+resolve http://a/b/c/d;p=1/2?q g "http://a/b/c/d;p=1/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/g',
+  path: '/b/c/d;p=1/g',
+  href: 'http://a/b/c/d;p=1/g'
+}
+format result "http://a/b/c/d;p=1/g"
+resolve http://a/b/c/d;p=1/2?q ./g "http://a/b/c/d;p=1/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/g',
+  path: '/b/c/d;p=1/g',
+  href: 'http://a/b/c/d;p=1/g'
+}
+format result "http://a/b/c/d;p=1/g"
+resolve http://a/b/c/d;p=1/2?q g/ "http://a/b/c/d;p=1/g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/g/',
+  path: '/b/c/d;p=1/g/',
+  href: 'http://a/b/c/d;p=1/g/'
+}
+format result "http://a/b/c/d;p=1/g/"
+resolve http://a/b/c/d;p=1/2?q g?y "http://a/b/c/d;p=1/g?y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?y',
+  query: 'y',
+  pathname: '/b/c/d;p=1/g',
+  path: '/b/c/d;p=1/g?y',
+  href: 'http://a/b/c/d;p=1/g?y'
+}
+format result "http://a/b/c/d;p=1/g?y"
+resolve http://a/b/c/d;p=1/2?q ;x "http://a/b/c/d;p=1/;x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/;x',
+  path: '/b/c/d;p=1/;x',
+  href: 'http://a/b/c/d;p=1/;x'
+}
+format result "http://a/b/c/d;p=1/;x"
+resolve http://a/b/c/d;p=1/2?q g;x "http://a/b/c/d;p=1/g;x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/g;x',
+  path: '/b/c/d;p=1/g;x',
+  href: 'http://a/b/c/d;p=1/g;x'
+}
+format result "http://a/b/c/d;p=1/g;x"
+resolve http://a/b/c/d;p=1/2?q g;x=1/./y "http://a/b/c/d;p=1/g;x=1/y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/g;x=1/y',
+  path: '/b/c/d;p=1/g;x=1/y',
+  href: 'http://a/b/c/d;p=1/g;x=1/y'
+}
+format result "http://a/b/c/d;p=1/g;x=1/y"
+resolve http://a/b/c/d;p=1/2?q g;x=1/../y "http://a/b/c/d;p=1/y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/y',
+  path: '/b/c/d;p=1/y',
+  href: 'http://a/b/c/d;p=1/y'
+}
+format result "http://a/b/c/d;p=1/y"
+resolve http://a/b/c/d;p=1/2?q ./ "http://a/b/c/d;p=1/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/d;p=1/',
+  path: '/b/c/d;p=1/',
+  href: 'http://a/b/c/d;p=1/'
+}
+format result "http://a/b/c/d;p=1/"
+resolve http://a/b/c/d;p=1/2?q ../ "http://a/b/c/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/',
+  path: '/b/c/',
+  href: 'http://a/b/c/'
+}
+format result "http://a/b/c/"
+resolve http://a/b/c/d;p=1/2?q ../g "http://a/b/c/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c/g',
+  path: '/b/c/g',
+  href: 'http://a/b/c/g'
+}
+format result "http://a/b/c/g"
+resolve http://a/b/c/d;p=1/2?q ../../ "http://a/b/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/',
+  path: '/b/',
+  href: 'http://a/b/'
+}
+format result "http://a/b/"
+resolve http://a/b/c/d;p=1/2?q ../../g "http://a/b/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/g',
+  path: '/b/g',
+  href: 'http://a/b/g'
+}
+format result "http://a/b/g"
+resolve fred:///s//a/b/c g:h "g:h"
+resolveObject Url {
+  protocol: 'g:',
+  slashes: null,
+  auth: null,
+  host: 'h',
+  port: null,
+  hostname: 'h',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'g:h'
+}
+format result "g:h"
+resolve fred:///s//a/b/c g "fred:///s//a/b/g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/g',
+  path: '/s//a/b/g',
+  href: 'fred:///s//a/b/g'
+}
+format result "fred:///s//a/b/g"
+resolve fred:///s//a/b/c ./g "fred:///s//a/b/g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/g',
+  path: '/s//a/b/g',
+  href: 'fred:///s//a/b/g'
+}
+format result "fred:///s//a/b/g"
+resolve fred:///s//a/b/c g/ "fred:///s//a/b/g/"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/g/',
+  path: '/s//a/b/g/',
+  href: 'fred:///s//a/b/g/'
+}
+format result "fred:///s//a/b/g/"
+resolve fred:///s//a/b/c /g "fred:///g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'fred:///g'
+}
+format result "fred:///g"
+resolve fred:///s//a/b/c //g "fred://g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'fred://g'
+}
+format result "fred://g"
+resolve fred:///s//a/b/c //g/x "fred://g/x"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x',
+  path: '/x',
+  href: 'fred://g/x'
+}
+format result "fred://g/x"
+resolve fred:///s//a/b/c ///g "fred:///g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'fred:///g'
+}
+format result "fred:///g"
+resolve fred:///s//a/b/c ./ "fred:///s//a/b/"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/',
+  path: '/s//a/b/',
+  href: 'fred:///s//a/b/'
+}
+format result "fred:///s//a/b/"
+resolve fred:///s//a/b/c ../ "fred:///s//a/"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/',
+  path: '/s//a/',
+  href: 'fred:///s//a/'
+}
+format result "fred:///s//a/"
+resolve fred:///s//a/b/c ../g "fred:///s//a/g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/g',
+  path: '/s//a/g',
+  href: 'fred:///s//a/g'
+}
+format result "fred:///s//a/g"
+resolve fred:///s//a/b/c ../../ "fred:///s//"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//',
+  path: '/s//',
+  href: 'fred:///s//'
+}
+format result "fred:///s//"
+resolve fred:///s//a/b/c ../../g "fred:///s//g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//g',
+  path: '/s//g',
+  href: 'fred:///s//g'
+}
+format result "fred:///s//g"
+resolve fred:///s//a/b/c ../../../g "fred:///s/g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s/g',
+  path: '/s/g',
+  href: 'fred:///s/g'
+}
+format result "fred:///s/g"
+resolve fred:///s//a/b/c ../../../../g "fred:///g"
+resolveObject Url {
+  protocol: 'fred:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'fred:///g'
+}
+format result "fred:///g"
+resolve http:///s//a/b/c g:h "g:h"
+resolveObject Url {
+  protocol: 'g:',
+  slashes: null,
+  auth: null,
+  host: 'h',
+  port: null,
+  hostname: 'h',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'g:h'
+}
+format result "g:h"
+resolve http:///s//a/b/c g "http:///s//a/b/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/g',
+  path: '/s//a/b/g',
+  href: 'http:///s//a/b/g'
+}
+format result "http:///s//a/b/g"
+resolve http:///s//a/b/c ./g "http:///s//a/b/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/g',
+  path: '/s//a/b/g',
+  href: 'http:///s//a/b/g'
+}
+format result "http:///s//a/b/g"
+resolve http:///s//a/b/c g/ "http:///s//a/b/g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/g/',
+  path: '/s//a/b/g/',
+  href: 'http:///s//a/b/g/'
+}
+format result "http:///s//a/b/g/"
+resolve http:///s//a/b/c /g "http:///g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http:///g'
+}
+format result "http:///g"
+resolve http:///s//a/b/c //g "http://g/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://g/'
+}
+format result "http://g/"
+resolve http:///s//a/b/c //g/x "http://g/x"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x',
+  path: '/x',
+  href: 'http://g/x'
+}
+format result "http://g/x"
+resolve http:///s//a/b/c ///g "http:///g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http:///g'
+}
+format result "http:///g"
+resolve http:///s//a/b/c ./ "http:///s//a/b/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/b/',
+  path: '/s//a/b/',
+  href: 'http:///s//a/b/'
+}
+format result "http:///s//a/b/"
+resolve http:///s//a/b/c ../ "http:///s//a/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/',
+  path: '/s//a/',
+  href: 'http:///s//a/'
+}
+format result "http:///s//a/"
+resolve http:///s//a/b/c ../g "http:///s//a/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//a/g',
+  path: '/s//a/g',
+  href: 'http:///s//a/g'
+}
+format result "http:///s//a/g"
+resolve http:///s//a/b/c ../../ "http:///s//"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//',
+  path: '/s//',
+  href: 'http:///s//'
+}
+format result "http:///s//"
+resolve http:///s//a/b/c ../../g "http:///s//g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s//g',
+  path: '/s//g',
+  href: 'http:///s//g'
+}
+format result "http:///s//g"
+resolve http:///s//a/b/c ../../../g "http:///s/g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/s/g',
+  path: '/s/g',
+  href: 'http:///s/g'
+}
+format result "http:///s/g"
+resolve http:///s//a/b/c ../../../../g "http:///g"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http:///g'
+}
+format result "http:///g"
+resolve foo:xyz bar:abc "bar:abc"
+resolveObject Url {
+  protocol: 'bar:',
+  slashes: null,
+  auth: null,
+  host: 'abc',
+  port: null,
+  hostname: 'abc',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'bar:abc'
+}
+format result "bar:abc"
+resolve http://example/x/y/z ../abc "http://example/x/abc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/abc',
+  path: '/x/abc',
+  href: 'http://example/x/abc'
+}
+format result "http://example/x/abc"
+resolve http://example2/x/y/z http://example/x/abc "http://example/x/abc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/abc',
+  path: '/x/abc',
+  href: 'http://example/x/abc'
+}
+format result "http://example/x/abc"
+resolve http://ex/x/y/z ../r "http://ex/x/r"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/r',
+  path: '/x/r',
+  href: 'http://ex/x/r'
+}
+format result "http://ex/x/r"
+resolve http://ex/x/y q/r "http://ex/x/q/r"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/q/r',
+  path: '/x/q/r',
+  href: 'http://ex/x/q/r'
+}
+format result "http://ex/x/q/r"
+resolve http://ex/x/y q/r#s "http://ex/x/q/r#s"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: '#s',
+  search: null,
+  query: null,
+  pathname: '/x/q/r',
+  path: '/x/q/r',
+  href: 'http://ex/x/q/r#s'
+}
+format result "http://ex/x/q/r#s"
+resolve http://ex/x/y q/r#s/t "http://ex/x/q/r#s/t"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: '#s/t',
+  search: null,
+  query: null,
+  pathname: '/x/q/r',
+  path: '/x/q/r',
+  href: 'http://ex/x/q/r#s/t'
+}
+format result "http://ex/x/q/r#s/t"
+resolve http://ex/x/y ftp://ex/x/q/r "ftp://ex/x/q/r"
+resolveObject Url {
+  protocol: 'ftp:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/q/r',
+  path: '/x/q/r',
+  href: 'ftp://ex/x/q/r'
+}
+format result "ftp://ex/x/q/r"
+resolve http://ex/x/y  "http://ex/x/y"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/y',
+  path: '/x/y',
+  href: 'http://ex/x/y'
+}
+format result "http://ex/x/y"
+resolve http://ex/x/y/  "http://ex/x/y/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/y/',
+  path: '/x/y/',
+  href: 'http://ex/x/y/'
+}
+format result "http://ex/x/y/"
+resolve http://ex/x/y/pdq  "http://ex/x/y/pdq"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/y/pdq',
+  path: '/x/y/pdq',
+  href: 'http://ex/x/y/pdq'
+}
+format result "http://ex/x/y/pdq"
+resolve http://ex/x/y/ z/ "http://ex/x/y/z/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/y/z/',
+  path: '/x/y/z/',
+  href: 'http://ex/x/y/z/'
+}
+format result "http://ex/x/y/z/"
+resolve file:/swap/test/animal.rdf #Animal "file:///swap/test/animal.rdf#Animal"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#Animal',
+  search: null,
+  query: null,
+  pathname: '/swap/test/animal.rdf',
+  path: '/swap/test/animal.rdf',
+  href: 'file:///swap/test/animal.rdf#Animal'
+}
+format result "file:///swap/test/animal.rdf#Animal"
+resolve file:/e/x/y/z ../abc "file:///e/x/abc"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/e/x/abc',
+  path: '/e/x/abc',
+  href: 'file:///e/x/abc'
+}
+format result "file:///e/x/abc"
+resolve file:/example2/x/y/z /example/x/abc "file:///example/x/abc"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/example/x/abc',
+  path: '/example/x/abc',
+  href: 'file:///example/x/abc'
+}
+format result "file:///example/x/abc"
+resolve file:/ex/x/y/z ../r "file:///ex/x/r"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/ex/x/r',
+  path: '/ex/x/r',
+  href: 'file:///ex/x/r'
+}
+format result "file:///ex/x/r"
+resolve file:/ex/x/y/z /r "file:///r"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/r',
+  path: '/r',
+  href: 'file:///r'
+}
+format result "file:///r"
+resolve file:/ex/x/y q/r "file:///ex/x/q/r"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/ex/x/q/r',
+  path: '/ex/x/q/r',
+  href: 'file:///ex/x/q/r'
+}
+format result "file:///ex/x/q/r"
+resolve file:/ex/x/y q/r#s "file:///ex/x/q/r#s"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#s',
+  search: null,
+  query: null,
+  pathname: '/ex/x/q/r',
+  path: '/ex/x/q/r',
+  href: 'file:///ex/x/q/r#s'
+}
+format result "file:///ex/x/q/r#s"
+resolve file:/ex/x/y q/r# "file:///ex/x/q/r#"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#',
+  search: null,
+  query: null,
+  pathname: '/ex/x/q/r',
+  path: '/ex/x/q/r',
+  href: 'file:///ex/x/q/r#'
+}
+format result "file:///ex/x/q/r#"
+resolve file:/ex/x/y q/r#s/t "file:///ex/x/q/r#s/t"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#s/t',
+  search: null,
+  query: null,
+  pathname: '/ex/x/q/r',
+  path: '/ex/x/q/r',
+  href: 'file:///ex/x/q/r#s/t'
+}
+format result "file:///ex/x/q/r#s/t"
+resolve file:/ex/x/y ftp://ex/x/q/r "ftp://ex/x/q/r"
+resolveObject Url {
+  protocol: 'ftp:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/q/r',
+  path: '/x/q/r',
+  href: 'ftp://ex/x/q/r'
+}
+format result "ftp://ex/x/q/r"
+resolve file:/ex/x/y  "file:///ex/x/y"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/ex/x/y',
+  path: '/ex/x/y',
+  href: 'file:///ex/x/y'
+}
+format result "file:///ex/x/y"
+resolve file:/ex/x/y/  "file:///ex/x/y/"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/ex/x/y/',
+  path: '/ex/x/y/',
+  href: 'file:///ex/x/y/'
+}
+format result "file:///ex/x/y/"
+resolve file:/ex/x/y/pdq  "file:///ex/x/y/pdq"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/ex/x/y/pdq',
+  path: '/ex/x/y/pdq',
+  href: 'file:///ex/x/y/pdq'
+}
+format result "file:///ex/x/y/pdq"
+resolve file:/ex/x/y/ z/ "file:///ex/x/y/z/"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/ex/x/y/z/',
+  path: '/ex/x/y/z/',
+  href: 'file:///ex/x/y/z/'
+}
+format result "file:///ex/x/y/z/"
+resolve file:/devel/WWW/2000/10/swap/test/reluri-1.n3 file://meetings.example.com/cal#m1 "file://meetings.example.com/cal#m1"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'meetings.example.com',
+  port: null,
+  hostname: 'meetings.example.com',
+  hash: '#m1',
+  search: null,
+  query: null,
+  pathname: '/cal',
+  path: '/cal',
+  href: 'file://meetings.example.com/cal#m1'
+}
+format result "file://meetings.example.com/cal#m1"
+resolve file:/home/connolly/w3ccvs/WWW/2000/10/swap/test/reluri-1.n3 file://meetings.example.com/cal#m1 "file://meetings.example.com/cal#m1"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: 'meetings.example.com',
+  port: null,
+  hostname: 'meetings.example.com',
+  hash: '#m1',
+  search: null,
+  query: null,
+  pathname: '/cal',
+  path: '/cal',
+  href: 'file://meetings.example.com/cal#m1'
+}
+format result "file://meetings.example.com/cal#m1"
+resolve file:/some/dir/foo ./#blort "file:///some/dir/#blort"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#blort',
+  search: null,
+  query: null,
+  pathname: '/some/dir/',
+  path: '/some/dir/',
+  href: 'file:///some/dir/#blort'
+}
+format result "file:///some/dir/#blort"
+resolve file:/some/dir/foo ./# "file:///some/dir/#"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#',
+  search: null,
+  query: null,
+  pathname: '/some/dir/',
+  path: '/some/dir/',
+  href: 'file:///some/dir/#'
+}
+format result "file:///some/dir/#"
+resolve http://example/x/abc.efg ./ "http://example/x/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/',
+  path: '/x/',
+  href: 'http://example/x/'
+}
+format result "http://example/x/"
+resolve http://ex/x/y ./q:r "http://ex/x/q:r"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/q:r',
+  path: '/x/q:r',
+  href: 'http://ex/x/q:r'
+}
+format result "http://ex/x/q:r"
+resolve http://ex/x/y ./p=q:r "http://ex/x/p=q:r"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/p=q:r',
+  path: '/x/p=q:r',
+  href: 'http://ex/x/p=q:r'
+}
+format result "http://ex/x/p=q:r"
+resolve http://ex/x/y?pp/qq ?pp/rr "http://ex/x/y?pp/rr"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: '?pp/rr',
+  query: 'pp/rr',
+  pathname: '/x/y',
+  path: '/x/y?pp/rr',
+  href: 'http://ex/x/y?pp/rr'
+}
+format result "http://ex/x/y?pp/rr"
+resolve http://ex/x/y?pp/qq y/z "http://ex/x/y/z"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/y/z',
+  path: '/x/y/z',
+  href: 'http://ex/x/y/z'
+}
+format result "http://ex/x/y/z"
+resolve mailto:local local/qual@domain.org#frag "mailto:local/qual@domain.org#frag"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: null,
+  host: 'local',
+  port: null,
+  hostname: 'local',
+  hash: '#frag',
+  search: null,
+  query: null,
+  pathname: '/qual@domain.org',
+  path: '/qual@domain.org',
+  href: 'mailto:local/qual@domain.org#frag'
+}
+format result "mailto:local/qual@domain.org#frag"
+resolve mailto:local/qual1@domain1.org more/qual2@domain2.org#frag "mailto:local/more/qual2@domain2.org#frag"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: null,
+  host: 'local',
+  port: null,
+  hostname: 'local',
+  hash: '#frag',
+  search: null,
+  query: null,
+  pathname: '/more/qual2@domain2.org',
+  path: '/more/qual2@domain2.org',
+  href: 'mailto:local/more/qual2@domain2.org#frag'
+}
+format result "mailto:local/more/qual2@domain2.org#frag"
+resolve http://ex/x/y?q y?q "http://ex/x/y?q"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: '?q',
+  query: 'q',
+  pathname: '/x/y',
+  path: '/x/y?q',
+  href: 'http://ex/x/y?q'
+}
+format result "http://ex/x/y?q"
+resolve http://ex?p /x/y?q "http://ex/x/y?q"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: '?q',
+  query: 'q',
+  pathname: '/x/y',
+  path: '/x/y?q',
+  href: 'http://ex/x/y?q'
+}
+format result "http://ex/x/y?q"
+resolve foo:a/b c/d "foo:a/c/d"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/c/d',
+  path: '/c/d',
+  href: 'foo:a/c/d'
+}
+format result "foo:a/c/d"
+resolve foo:a/b /c/d "foo:/c/d"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/c/d',
+  path: '/c/d',
+  href: 'foo:/c/d'
+}
+format result "foo:/c/d"
+resolve foo:a/b?c#d  "foo:a/b?c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: '?c',
+  query: 'c',
+  pathname: '/b',
+  path: '/b?c',
+  href: 'foo:a/b?c'
+}
+format result "foo:a/b?c"
+resolve foo:a b/c "foo:b/c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/c',
+  path: '/c',
+  href: 'foo:b/c'
+}
+format result "foo:b/c"
+resolve foo:/a/y/z ../b/c "foo:/a/b/c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/b/c',
+  path: '/a/b/c',
+  href: 'foo:/a/b/c'
+}
+format result "foo:/a/b/c"
+resolve foo:a ./b/c "foo:b/c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/c',
+  path: '/c',
+  href: 'foo:b/c'
+}
+format result "foo:b/c"
+resolve foo:a /./b/c "foo:/b/c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c',
+  path: '/b/c',
+  href: 'foo:/b/c'
+}
+format result "foo:/b/c"
+resolve foo://a//b/c ../../d "foo://a/d"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/d',
+  path: '/d',
+  href: 'foo://a/d'
+}
+format result "foo://a/d"
+resolve foo:a . "foo:"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'foo:'
+}
+format result "foo:"
+resolve foo:a .. "foo:"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'foo:'
+}
+format result "foo:"
+resolve http://example/x/y%2Fz abc "http://example/x/abc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/abc',
+  path: '/x/abc',
+  href: 'http://example/x/abc'
+}
+format result "http://example/x/abc"
+resolve http://example/a/x/y/z ../../x%2Fabc "http://example/a/x%2Fabc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/x%2Fabc',
+  path: '/a/x%2Fabc',
+  href: 'http://example/a/x%2Fabc'
+}
+format result "http://example/a/x%2Fabc"
+resolve http://example/a/x/y%2Fz ../x%2Fabc "http://example/a/x%2Fabc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/x%2Fabc',
+  path: '/a/x%2Fabc',
+  href: 'http://example/a/x%2Fabc'
+}
+format result "http://example/a/x%2Fabc"
+resolve http://example/x%2Fy/z abc "http://example/x%2Fy/abc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x%2Fy/abc',
+  path: '/x%2Fy/abc',
+  href: 'http://example/x%2Fy/abc'
+}
+format result "http://example/x%2Fy/abc"
+resolve http://ex/x/y q%3Ar "http://ex/x/q%3Ar"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x/q%3Ar',
+  path: '/x/q%3Ar',
+  href: 'http://ex/x/q%3Ar'
+}
+format result "http://ex/x/q%3Ar"
+resolve http://example/x/y%2Fz /x%2Fabc "http://example/x%2Fabc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x%2Fabc',
+  path: '/x%2Fabc',
+  href: 'http://example/x%2Fabc'
+}
+format result "http://example/x%2Fabc"
+resolve http://example/x/y/z /x%2Fabc "http://example/x%2Fabc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x%2Fabc',
+  path: '/x%2Fabc',
+  href: 'http://example/x%2Fabc'
+}
+format result "http://example/x%2Fabc"
+resolve http://example/x/y%2Fz /x%2Fabc "http://example/x%2Fabc"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x%2Fabc',
+  path: '/x%2Fabc',
+  href: 'http://example/x%2Fabc'
+}
+format result "http://example/x%2Fabc"
+resolve mailto:local1@domain1?query1 local2@domain2 "mailto:local2@domain2"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local2',
+  host: 'domain2',
+  port: null,
+  hostname: 'domain2',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'mailto:local2@domain2'
+}
+format result "mailto:local2@domain2"
+resolve mailto:local1@domain1 local2@domain2?query2 "mailto:local2@domain2?query2"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local2',
+  host: 'domain2',
+  port: null,
+  hostname: 'domain2',
+  hash: null,
+  search: '?query2',
+  query: 'query2',
+  pathname: null,
+  path: '?query2',
+  href: 'mailto:local2@domain2?query2'
+}
+format result "mailto:local2@domain2?query2"
+resolve mailto:local1@domain1?query1 local2@domain2?query2 "mailto:local2@domain2?query2"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local2',
+  host: 'domain2',
+  port: null,
+  hostname: 'domain2',
+  hash: null,
+  search: '?query2',
+  query: 'query2',
+  pathname: null,
+  path: '?query2',
+  href: 'mailto:local2@domain2?query2'
+}
+format result "mailto:local2@domain2?query2"
+resolve mailto:local@domain?query1 ?query2 "mailto:local@domain?query2"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local',
+  host: 'domain',
+  port: null,
+  hostname: 'domain',
+  hash: null,
+  search: '?query2',
+  query: 'query2',
+  pathname: null,
+  path: '?query2',
+  href: 'mailto:local@domain?query2'
+}
+format result "mailto:local@domain?query2"
+resolve mailto:?query1 local@domain?query2 "mailto:local@domain?query2"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local',
+  host: 'domain',
+  port: null,
+  hostname: 'domain',
+  hash: null,
+  search: '?query2',
+  query: 'query2',
+  pathname: null,
+  path: '?query2',
+  href: 'mailto:local@domain?query2'
+}
+format result "mailto:local@domain?query2"
+resolve mailto:local@domain?query1 ?query2 "mailto:local@domain?query2"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local',
+  host: 'domain',
+  port: null,
+  hostname: 'domain',
+  hash: null,
+  search: '?query2',
+  query: 'query2',
+  pathname: null,
+  path: '?query2',
+  href: 'mailto:local@domain?query2'
+}
+format result "mailto:local@domain?query2"
+resolve foo:bar http://example/a/b?c/../d "http://example/a/b?c/../d"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: null,
+  search: '?c/../d',
+  query: 'c/../d',
+  pathname: '/a/b',
+  path: '/a/b?c/../d',
+  href: 'http://example/a/b?c/../d'
+}
+format result "http://example/a/b?c/../d"
+resolve foo:bar http://example/a/b#c/../d "http://example/a/b#c/../d"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example',
+  port: null,
+  hostname: 'example',
+  hash: '#c/../d',
+  search: null,
+  query: null,
+  pathname: '/a/b',
+  path: '/a/b',
+  href: 'http://example/a/b#c/../d'
+}
+format result "http://example/a/b#c/../d"
+resolve http://example.org/base/uri http:this "http://example.org/base/this"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.org',
+  port: null,
+  hostname: 'example.org',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/base/this',
+  path: '/base/this',
+  href: 'http://example.org/base/this'
+}
+format result "http://example.org/base/this"
+resolve http:base http:this "http:this"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'this',
+  path: 'this',
+  href: 'http:this'
+}
+format result "http:this"
+resolve f:/a .//g "f://g"
+resolveObject Url {
+  protocol: 'f:',
+  slashes: null,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '//g',
+  path: '//g',
+  href: 'f://g'
+}
+format result "f://g"
+resolve f://example.org/base/a b/c//d/e "f://example.org/base/b/c//d/e"
+resolveObject Url {
+  protocol: 'f:',
+  slashes: true,
+  auth: null,
+  host: 'example.org',
+  port: null,
+  hostname: 'example.org',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/base/b/c//d/e',
+  path: '/base/b/c//d/e',
+  href: 'f://example.org/base/b/c//d/e'
+}
+format result "f://example.org/base/b/c//d/e"
+resolve mid:m@example.ord/c@example.org m2@example.ord/c2@example.org "mid:m@example.ord/m2@example.ord/c2@example.org"
+resolveObject Url {
+  protocol: 'mid:',
+  slashes: null,
+  auth: 'm',
+  host: 'example.ord',
+  port: null,
+  hostname: 'example.ord',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/m2@example.ord/c2@example.org',
+  path: '/m2@example.ord/c2@example.org',
+  href: 'mid:m@example.ord/m2@example.ord/c2@example.org'
+}
+format result "mid:m@example.ord/m2@example.ord/c2@example.org"
+resolve file:///C:/DEV/Haskell/lib/HXmlToolbox-3.01/examples/ mini1.xml "file:///C:/DEV/Haskell/lib/HXmlToolbox-3.01/examples/mini1.xml"
+resolveObject Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/C:/DEV/Haskell/lib/HXmlToolbox-3.01/examples/mini1.xml',
+  path: '/C:/DEV/Haskell/lib/HXmlToolbox-3.01/examples/mini1.xml',
+  href: 'file:///C:/DEV/Haskell/lib/HXmlToolbox-3.01/examples/mini1.xml'
+}
+format result "file:///C:/DEV/Haskell/lib/HXmlToolbox-3.01/examples/mini1.xml"
+resolve foo:a/y/z ../b/c "foo:a/b/c"
+resolveObject Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/b/c',
+  path: '/b/c',
+  href: 'foo:a/b/c'
+}
+format result "foo:a/b/c"
+resolve http://asdf:qwer@www.example.com http://diff:auth@www.example.com "http://diff:auth@www.example.com/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'diff:auth',
+  host: 'www.example.com',
+  port: null,
+  hostname: 'www.example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://diff:auth@www.example.com/'
+}
+format result "http://diff:auth@www.example.com/"
+resolve https://example.com:82/ https://example.com:81/ "https://example.com:81/"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'example.com:81',
+  port: '81',
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'https://example.com:81/'
+}
+format result "https://example.com:81/"
+resolve https://user:password@example.org/ https://another.host.com/ "https://another.host.com/"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'another.host.com',
+  port: null,
+  hostname: 'another.host.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'https://another.host.com/'
+}
+format result "https://another.host.com/"
+resolve https://user:password@example.org/ //another.host.com/ "https://another.host.com/"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'another.host.com',
+  port: null,
+  hostname: 'another.host.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'https://another.host.com/'
+}
+format result "https://another.host.com/"
+resolve https://user:password@example.org/ http://another.host.com/ "http://another.host.com/"
+resolveObject Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'another.host.com',
+  port: null,
+  hostname: 'another.host.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://another.host.com/'
+}
+format result "http://another.host.com/"
+resolve mailto:user@example.org mailto:another.host.com "mailto:another.host.com"
+resolveObject Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: null,
+  host: 'another.host.com',
+  port: null,
+  hostname: 'another.host.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'mailto:another.host.com'
+}
+format result "mailto:another.host.com"
+resolve https://user:password@example.com https://example.com/foo "https://user:password@example.com/foo"
+resolveObject Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: 'user:password',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/foo',
+  path: '/foo',
+  href: 'https://user:password@example.com/foo'
+}
+format result "https://user:password@example.com/foo"
+resolve #hash2 #hash1 "#hash1"
+resolveObject Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#hash1',
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: '#hash1'
+}
+format result "#hash1"
+parse query /foo/bar?baz=quux#frag Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: '?baz=quux',
+  query: [Object: null prototype] { baz: 'quux' },
+  pathname: '/foo/bar',
+  path: '/foo/bar?baz=quux',
+  href: '/foo/bar?baz=quux#frag'
+}
+parse query http://example.com Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://example.com/'
+}
+parse query /example Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/example',
+  path: '/example',
+  href: '/example'
+}
+parse query /example?query=value Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?query=value',
+  query: [Object: null prototype] { query: 'value' },
+  pathname: '/example',
+  path: '/example?query=value',
+  href: '/example?query=value'
+}
+parse query http://x/?a=1&a=2&b&=c&d=&__proto__=x Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x',
+  port: null,
+  hostname: 'x',
+  hash: null,
+  search: '?a=1&a=2&b&=c&d=&__proto__=x',
+  query: [Object: null prototype] {
+    a: [ '1', '2' ],
+    b: '',
+    '': 'c',
+    d: '',
+    ['__proto__']: 'x'
+  },
+  pathname: '/',
+  path: '/?a=1&a=2&b&=c&d=&__proto__=x',
+  href: 'http://x/?a=1&a=2&b&=c&d=&__proto__=x'
+}
+Url,parse,resolve,resolveObject,format,URL,URLPattern,URLSearchParams,domainToASCII,domainToUnicode,pathToFileURL,fileURLToPath,urlToHttpOptions
+Url Url 0
+parse urlParse 3
+resolve urlResolve 2
+resolveObject urlResolveObject 2
+format urlFormat 2
+pathToFileURL pathToFileURL 2
+constructor,parse,format,resolve,resolveObject,parseHost
+constructor function Url 0 true false true
+parse function parse 3 true true true
+format function format 0 true true true
+resolve function resolve 1 true true true
+resolveObject function resolveObject 1 true true true
+parseHost function parseHost 0 true true true
+Url() undefined
+new Url Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: null
+}
+keys "protocol,slashes,auth,host,port,hostname,hash,search,query,pathname,path,href"
+parse undefined throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received undefined
+format undefined throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received undefined
+parse object throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received null
+format object throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received null
+parse number throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received type number (1)
+format number throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received type number (1)
+parse number throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received type number (0)
+format number throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received type number (0)
+parse object throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received an instance of Object
+format object ""
+parse object throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received an instance of Array
+format object ""
+parse boolean throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received type boolean (true)
+format boolean throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received type boolean (true)
+parse boolean throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received type boolean (false)
+format boolean throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received type boolean (false)
+parse symbol throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received type symbol (Symbol(s))
+format symbol throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received type symbol (Symbol(s))
+parse function throws TypeError ERR_INVALID_ARG_TYPE The "url" argument must be of type string. Received function 
+format function throws TypeError ERR_INVALID_ARG_TYPE The "urlObject" argument must be one of type object or string. Received function 
+format empty ""
+format {} ""
+URIError throws URIError undefined URI malformed
+null char throws TypeError ERR_INVALID_URL Invalid URL input="http://[127.0.0.1\u0000c8763]:8000/"
+soft hyphen throws TypeError ERR_INVALID_URL Invalid URL input="http://­/bad.com/"
+badIDNA 29 29
+invalid port https://evil.com:.example.com Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'evil.com',
+  port: null,
+  hostname: 'evil.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/:.example.com',
+  path: '/:.example.com',
+  href: 'https://evil.com/:.example.com'
+}
+invalid port git+ssh://git@github.com:npm/npm Url {
+  protocol: 'git+ssh:',
+  slashes: true,
+  auth: 'git',
+  host: 'github.com',
+  port: null,
+  hostname: 'github.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/:npm/npm',
+  path: '/:npm/npm',
+  href: 'git+ssh://git@github.com/:npm/npm'
+}
+parse "http://user:pw@Host.COM:8080/p/a/t/h?query=string#hash" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pw',
+  host: 'host.com:8080',
+  port: '8080',
+  hostname: 'host.com',
+  hash: '#hash',
+  search: '?query=string',
+  query: 'query=string',
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?query=string',
+  href: 'http://user:pw@host.com:8080/p/a/t/h?query=string#hash'
+}
+parse "http://user:pw@Host.COM:8080/p/a/t/h?query=string#hash" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pw',
+  host: 'host.com:8080',
+  port: '8080',
+  hostname: 'host.com',
+  hash: '#hash',
+  search: '?query=string',
+  query: [Object: null prototype] { query: 'string' },
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?query=string',
+  href: 'http://user:pw@host.com:8080/p/a/t/h?query=string#hash'
+}
+parse "http://user:pw@Host.COM:8080/p/a/t/h?query=string#hash" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pw',
+  host: 'host.com:8080',
+  port: '8080',
+  hostname: 'host.com',
+  hash: '#hash',
+  search: '?query=string',
+  query: 'query=string',
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?query=string',
+  href: 'http://user:pw@host.com:8080/p/a/t/h?query=string#hash'
+}
+parse "http://user:pw@Host.COM:8080/p/a/t/h?query=string#hash" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'user:pw',
+  host: 'host.com:8080',
+  port: '8080',
+  hostname: 'host.com',
+  hash: '#hash',
+  search: '?query=string',
+  query: [Object: null prototype] { query: 'string' },
+  pathname: '/p/a/t/h',
+  path: '/p/a/t/h?query=string',
+  href: 'http://user:pw@host.com:8080/p/a/t/h?query=string#hash'
+}
+format(parse) "http://user:pw@host.com:8080/p/a/t/h?query=string#hash"
+parse "   ﻿http://x.com/a b  " false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a%20b',
+  path: '/a%20b',
+  href: 'http://x.com/a%20b'
+}
+parse "   ﻿http://x.com/a b  " true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/a%20b',
+  path: '/a%20b',
+  href: 'http://x.com/a%20b'
+}
+parse "   ﻿http://x.com/a b  " false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a%20b',
+  path: '/a%20b',
+  href: 'http://x.com/a%20b'
+}
+parse "   ﻿http://x.com/a b  " true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/a%20b',
+  path: '/a%20b',
+  href: 'http://x.com/a%20b'
+}
+format(parse) "http://x.com/a%20b"
+parse "HTTP://ÉXAMPLE.com/ü?é#ö" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--xample-9ua.com',
+  port: null,
+  hostname: 'xn--xample-9ua.com',
+  hash: '#ö',
+  search: '?é',
+  query: 'é',
+  pathname: '/ü',
+  path: '/ü?é',
+  href: 'http://xn--xample-9ua.com/ü?é#ö'
+}
+parse "HTTP://ÉXAMPLE.com/ü?é#ö" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--xample-9ua.com',
+  port: null,
+  hostname: 'xn--xample-9ua.com',
+  hash: '#ö',
+  search: '?é',
+  query: [Object: null prototype] { 'é': '' },
+  pathname: '/ü',
+  path: '/ü?é',
+  href: 'http://xn--xample-9ua.com/ü?é#ö'
+}
+parse "HTTP://ÉXAMPLE.com/ü?é#ö" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--xample-9ua.com',
+  port: null,
+  hostname: 'xn--xample-9ua.com',
+  hash: '#ö',
+  search: '?é',
+  query: 'é',
+  pathname: '/ü',
+  path: '/ü?é',
+  href: 'http://xn--xample-9ua.com/ü?é#ö'
+}
+parse "HTTP://ÉXAMPLE.com/ü?é#ö" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--xample-9ua.com',
+  port: null,
+  hostname: 'xn--xample-9ua.com',
+  hash: '#ö',
+  search: '?é',
+  query: [Object: null prototype] { 'é': '' },
+  pathname: '/ü',
+  path: '/ü?é',
+  href: 'http://xn--xample-9ua.com/ü?é#ö'
+}
+format(parse) "http://xn--xample-9ua.com/ü?é#ö"
+parse "http://[::1]:3000/x" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::1]:3000',
+  port: '3000',
+  hostname: '::1',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x',
+  path: '/x',
+  href: 'http://[::1]:3000/x'
+}
+parse "http://[::1]:3000/x" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::1]:3000',
+  port: '3000',
+  hostname: '::1',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/x',
+  path: '/x',
+  href: 'http://[::1]:3000/x'
+}
+parse "http://[::1]:3000/x" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::1]:3000',
+  port: '3000',
+  hostname: '::1',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x',
+  path: '/x',
+  href: 'http://[::1]:3000/x'
+}
+parse "http://[::1]:3000/x" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::1]:3000',
+  port: '3000',
+  hostname: '::1',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/x',
+  path: '/x',
+  href: 'http://[::1]:3000/x'
+}
+format(parse) "http://[::1]:3000/x"
+parse "http://[fe80::1%25en0]/" false false throws TypeError ERR_INVALID_URL Invalid URL input="http://[fe80::1%25en0]/"
+parse "http://[fe80::1%25en0]/" true false throws TypeError ERR_INVALID_URL Invalid URL input="http://[fe80::1%25en0]/"
+parse "http://[fe80::1%25en0]/" false true throws TypeError ERR_INVALID_URL Invalid URL input="http://[fe80::1%25en0]/"
+parse "http://[fe80::1%25en0]/" true true throws TypeError ERR_INVALID_URL Invalid URL input="http://[fe80::1%25en0]/"
+format(parse) throws TypeError ERR_INVALID_URL Invalid URL input="http://[fe80::1%25en0]/"
+parse "http://a@b@c/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a@b',
+  host: 'c',
+  port: null,
+  hostname: 'c',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a%40b@c/'
+}
+parse "http://a@b@c/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a@b',
+  host: 'c',
+  port: null,
+  hostname: 'c',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://a%40b@c/'
+}
+parse "http://a@b@c/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a@b',
+  host: 'c',
+  port: null,
+  hostname: 'c',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://a%40b@c/'
+}
+parse "http://a@b@c/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a@b',
+  host: 'c',
+  port: null,
+  hostname: 'c',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://a%40b@c/'
+}
+format(parse) "http://a%40b@c/"
+parse "http://a@b?@c" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a',
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: '?@c',
+  query: '@c',
+  pathname: '/',
+  path: '/?@c',
+  href: 'http://a@b/?@c'
+}
+parse "http://a@b?@c" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a',
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: '?@c',
+  query: [Object: null prototype] { '@c': '' },
+  pathname: '/',
+  path: '/?@c',
+  href: 'http://a@b/?@c'
+}
+parse "http://a@b?@c" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a',
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: '?@c',
+  query: '@c',
+  pathname: '/',
+  path: '/?@c',
+  href: 'http://a@b/?@c'
+}
+parse "http://a@b?@c" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: 'a',
+  host: 'b',
+  port: null,
+  hostname: 'b',
+  hash: null,
+  search: '?@c',
+  query: [Object: null prototype] { '@c': '' },
+  pathname: '/',
+  path: '/?@c',
+  href: 'http://a@b/?@c'
+}
+format(parse) "http://a@b/?@c"
+parse "mailto:someone@example.com" false false Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'someone',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'mailto:someone@example.com'
+}
+parse "mailto:someone@example.com" true false Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'someone',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: 'mailto:someone@example.com'
+}
+parse "mailto:someone@example.com" false true Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'someone',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'mailto:someone@example.com'
+}
+parse "mailto:someone@example.com" true true Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'someone',
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: 'mailto:someone@example.com'
+}
+format(parse) "mailto:someone@example.com"
+parse "javascript:alert(1)" false false Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'alert(1)',
+  path: 'alert(1)',
+  href: 'javascript:alert(1)'
+}
+parse "javascript:alert(1)" true false Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'alert(1)',
+  path: 'alert(1)',
+  href: 'javascript:alert(1)'
+}
+parse "javascript:alert(1)" false true Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'alert(1)',
+  path: 'alert(1)',
+  href: 'javascript:alert(1)'
+}
+parse "javascript:alert(1)" true true Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'alert(1)',
+  path: 'alert(1)',
+  href: 'javascript:alert(1)'
+}
+format(parse) "javascript:alert(1)"
+parse "file:///etc/passwd" false false Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file:///etc/passwd'
+}
+parse "file:///etc/passwd" true false Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file:///etc/passwd'
+}
+parse "file:///etc/passwd" false true Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file:///etc/passwd'
+}
+parse "file:///etc/passwd" true true Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/etc/passwd',
+  path: '/etc/passwd',
+  href: 'file:///etc/passwd'
+}
+format(parse) "file:///etc/passwd"
+parse "file:/etc/x" false false Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/x',
+  path: '/etc/x',
+  href: 'file:///etc/x'
+}
+parse "file:/etc/x" true false Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/etc/x',
+  path: '/etc/x',
+  href: 'file:///etc/x'
+}
+parse "file:/etc/x" false true Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/etc/x',
+  path: '/etc/x',
+  href: 'file:///etc/x'
+}
+parse "file:/etc/x" true true Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/etc/x',
+  path: '/etc/x',
+  href: 'file:///etc/x'
+}
+format(parse) "file:///etc/x"
+parse "file:c:/x" false false Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'c:/x',
+  path: 'c:/x',
+  href: 'file://c:/x'
+}
+parse "file:c:/x" true false Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'c:/x',
+  path: 'c:/x',
+  href: 'file://c:/x'
+}
+parse "file:c:/x" false true Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'c:/x',
+  path: 'c:/x',
+  href: 'file://c:/x'
+}
+parse "file:c:/x" true true Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'c:/x',
+  path: 'c:/x',
+  href: 'file://c:/x'
+}
+format(parse) "file://c:/x"
+parse "//host/path?x=1" false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=1',
+  query: 'x=1',
+  pathname: '//host/path',
+  path: '//host/path?x=1',
+  href: '//host/path?x=1'
+}
+parse "//host/path?x=1" true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=1',
+  query: [Object: null prototype] { x: '1' },
+  pathname: '//host/path',
+  path: '//host/path?x=1',
+  href: '//host/path?x=1'
+}
+parse "//host/path?x=1" false true Url {
+  protocol: null,
+  slashes: true,
+  auth: null,
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: '?x=1',
+  query: 'x=1',
+  pathname: '/path',
+  path: '/path?x=1',
+  href: '//host/path?x=1'
+}
+parse "//host/path?x=1" true true Url {
+  protocol: null,
+  slashes: true,
+  auth: null,
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: '?x=1',
+  query: [Object: null prototype] { x: '1' },
+  pathname: '/path',
+  path: '/path?x=1',
+  href: '//host/path?x=1'
+}
+format(parse) "//host/path?x=1"
+parse "/p?x=1&x=2&y" false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=1&x=2&y',
+  query: 'x=1&x=2&y',
+  pathname: '/p',
+  path: '/p?x=1&x=2&y',
+  href: '/p?x=1&x=2&y'
+}
+parse "/p?x=1&x=2&y" true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=1&x=2&y',
+  query: [Object: null prototype] { x: [ '1', '2' ], y: '' },
+  pathname: '/p',
+  path: '/p?x=1&x=2&y',
+  href: '/p?x=1&x=2&y'
+}
+parse "/p?x=1&x=2&y" false true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=1&x=2&y',
+  query: 'x=1&x=2&y',
+  pathname: '/p',
+  path: '/p?x=1&x=2&y',
+  href: '/p?x=1&x=2&y'
+}
+parse "/p?x=1&x=2&y" true true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=1&x=2&y',
+  query: [Object: null prototype] { x: [ '1', '2' ], y: '' },
+  pathname: '/p',
+  path: '/p?x=1&x=2&y',
+  href: '/p?x=1&x=2&y'
+}
+format(parse) "/p?x=1&x=2&y"
+parse "?x=y" false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=y',
+  query: 'x=y',
+  pathname: null,
+  path: '?x=y',
+  href: '?x=y'
+}
+parse "?x=y" true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=y',
+  query: [Object: null prototype] { x: 'y' },
+  pathname: null,
+  path: '?x=y',
+  href: '?x=y'
+}
+parse "?x=y" false true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=y',
+  query: 'x=y',
+  pathname: null,
+  path: '?x=y',
+  href: '?x=y'
+}
+parse "?x=y" true true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: '?x=y',
+  query: [Object: null prototype] { x: 'y' },
+  pathname: null,
+  path: '?x=y',
+  href: '?x=y'
+}
+format(parse) "?x=y"
+parse "#frag" false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: '#frag'
+}
+parse "#frag" true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: '#frag'
+}
+parse "#frag" false true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: '#frag'
+}
+parse "#frag" true true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: '#frag',
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: '#frag'
+}
+format(parse) "#frag"
+parse "x" false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'x',
+  path: 'x',
+  href: 'x'
+}
+parse "x" true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'x',
+  path: 'x',
+  href: 'x'
+}
+parse "x" false true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'x',
+  path: 'x',
+  href: 'x'
+}
+parse "x" true true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'x',
+  path: 'x',
+  href: 'x'
+}
+format(parse) "x"
+parse "" false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: ''
+}
+parse "" true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: ''
+}
+parse "" false true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: ''
+}
+parse "" true true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: ''
+}
+format(parse) ""
+parse "   " false false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: ''
+}
+parse "   " true false Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: ''
+}
+parse "   " false true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: ''
+}
+parse "   " true true Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: ''
+}
+format(parse) ""
+parse "http://x.com\\a\\b?c\\d#e\\f" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#e%5Cf',
+  search: '?c%5Cd',
+  query: 'c%5Cd',
+  pathname: '/a/b',
+  path: '/a/b?c%5Cd',
+  href: 'http://x.com/a/b?c%5Cd#e%5Cf'
+}
+parse "http://x.com\\a\\b?c\\d#e\\f" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#e%5Cf',
+  search: '?c%5Cd',
+  query: [Object: null prototype] { 'c\\d': '' },
+  pathname: '/a/b',
+  path: '/a/b?c%5Cd',
+  href: 'http://x.com/a/b?c%5Cd#e%5Cf'
+}
+parse "http://x.com\\a\\b?c\\d#e\\f" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#e%5Cf',
+  search: '?c%5Cd',
+  query: 'c%5Cd',
+  pathname: '/a/b',
+  path: '/a/b?c%5Cd',
+  href: 'http://x.com/a/b?c%5Cd#e%5Cf'
+}
+parse "http://x.com\\a\\b?c\\d#e\\f" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#e%5Cf',
+  search: '?c%5Cd',
+  query: [Object: null prototype] { 'c\\d': '' },
+  pathname: '/a/b',
+  path: '/a/b?c%5Cd',
+  href: 'http://x.com/a/b?c%5Cd#e%5Cf'
+}
+format(parse) "http://x.com/a/b?c%5Cd#e%5Cf"
+parse "http://x.com:/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://x.com/'
+}
+parse "http://x.com:/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://x.com/'
+}
+parse "http://x.com:/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://x.com/'
+}
+parse "http://x.com:/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://x.com/'
+}
+format(parse) "http://x.com/"
+parse "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http:///'
+}
+parse "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http:///'
+}
+parse "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http:///'
+}
+parse "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http:///'
+}
+format(parse) "http:///"
+parse "http://\ud800.com/" false false throws TypeError ERR_INVALID_URL Invalid URL input="http://\ud800.com/"
+parse "http://\ud800.com/" true false throws TypeError ERR_INVALID_URL Invalid URL input="http://\ud800.com/"
+parse "http://\ud800.com/" false true throws TypeError ERR_INVALID_URL Invalid URL input="http://\ud800.com/"
+parse "http://\ud800.com/" true true throws TypeError ERR_INVALID_URL Invalid URL input="http://\ud800.com/"
+format(parse) throws TypeError ERR_INVALID_URL Invalid URL input="http://\ud800.com/"
+parse "http://x.com/\ud800?\udc00#\ud83d" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#\ud83d',
+  search: '?\udc00',
+  query: '\udc00',
+  pathname: '/\ud800',
+  path: '/\ud800?\udc00',
+  href: 'http://x.com/\ud800?\udc00#\ud83d'
+}
+parse "http://x.com/\ud800?\udc00#\ud83d" true false throws URIError ERR_INVALID_URI URI malformed
+parse "http://x.com/\ud800?\udc00#\ud83d" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#\ud83d',
+  search: '?\udc00',
+  query: '\udc00',
+  pathname: '/\ud800',
+  path: '/\ud800?\udc00',
+  href: 'http://x.com/\ud800?\udc00#\ud83d'
+}
+parse "http://x.com/\ud800?\udc00#\ud83d" true true throws URIError ERR_INVALID_URI URI malformed
+format(parse) "http://x.com/\ud800?\udc00#\ud83d"
+parse "http://xn--nxasmq6b.com/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--nxasmq6b.com',
+  port: null,
+  hostname: 'xn--nxasmq6b.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--nxasmq6b.com/'
+}
+parse "http://xn--nxasmq6b.com/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--nxasmq6b.com',
+  port: null,
+  hostname: 'xn--nxasmq6b.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--nxasmq6b.com/'
+}
+parse "http://xn--nxasmq6b.com/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--nxasmq6b.com',
+  port: null,
+  hostname: 'xn--nxasmq6b.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--nxasmq6b.com/'
+}
+parse "http://xn--nxasmq6b.com/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--nxasmq6b.com',
+  port: null,
+  hostname: 'xn--nxasmq6b.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--nxasmq6b.com/'
+}
+format(parse) "http://xn--nxasmq6b.com/"
+parse "http://ex%41mple.com/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '%41mple.com/',
+  path: '%41mple.com/',
+  href: 'http://ex/%41mple.com/'
+}
+parse "http://ex%41mple.com/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '%41mple.com/',
+  path: '%41mple.com/',
+  href: 'http://ex/%41mple.com/'
+}
+parse "http://ex%41mple.com/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '%41mple.com/',
+  path: '%41mple.com/',
+  href: 'http://ex/%41mple.com/'
+}
+parse "http://ex%41mple.com/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'ex',
+  port: null,
+  hostname: 'ex',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '%41mple.com/',
+  path: '%41mple.com/',
+  href: 'http://ex/%41mple.com/'
+}
+format(parse) "http://ex/%41mple.com/"
+parse "https://exa\tm\nple.com/p\ta\rth" false false Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/p%09a%0Dth',
+  path: '/p%09a%0Dth',
+  href: 'https://example.com/p%09a%0Dth'
+}
+parse "https://exa\tm\nple.com/p\ta\rth" true false Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/p%09a%0Dth',
+  path: '/p%09a%0Dth',
+  href: 'https://example.com/p%09a%0Dth'
+}
+parse "https://exa\tm\nple.com/p\ta\rth" false true Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/p%09a%0Dth',
+  path: '/p%09a%0Dth',
+  href: 'https://example.com/p%09a%0Dth'
+}
+parse "https://exa\tm\nple.com/p\ta\rth" true true Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'example.com',
+  port: null,
+  hostname: 'example.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/p%09a%0Dth',
+  path: '/p%09a%0Dth',
+  href: 'https://example.com/p%09a%0Dth'
+}
+format(parse) "https://example.com/p%09a%0Dth"
+parse "ws://x.com" false false Url {
+  protocol: 'ws:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'ws://x.com/'
+}
+parse "ws://x.com" true false Url {
+  protocol: 'ws:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'ws://x.com/'
+}
+parse "ws://x.com" false true Url {
+  protocol: 'ws:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'ws://x.com/'
+}
+parse "ws://x.com" true true Url {
+  protocol: 'ws:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'ws://x.com/'
+}
+format(parse) "ws://x.com/"
+parse "gopher://x/y" false false Url {
+  protocol: 'gopher:',
+  slashes: true,
+  auth: null,
+  host: 'x',
+  port: null,
+  hostname: 'x',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/y',
+  path: '/y',
+  href: 'gopher://x/y'
+}
+parse "gopher://x/y" true false Url {
+  protocol: 'gopher:',
+  slashes: true,
+  auth: null,
+  host: 'x',
+  port: null,
+  hostname: 'x',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/y',
+  path: '/y',
+  href: 'gopher://x/y'
+}
+parse "gopher://x/y" false true Url {
+  protocol: 'gopher:',
+  slashes: true,
+  auth: null,
+  host: 'x',
+  port: null,
+  hostname: 'x',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/y',
+  path: '/y',
+  href: 'gopher://x/y'
+}
+parse "gopher://x/y" true true Url {
+  protocol: 'gopher:',
+  slashes: true,
+  auth: null,
+  host: 'x',
+  port: null,
+  hostname: 'x',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/y',
+  path: '/y',
+  href: 'gopher://x/y'
+}
+format(parse) "gopher://x/y"
+parse "xmpp:user@host" false false Url {
+  protocol: 'xmpp:',
+  slashes: null,
+  auth: 'user',
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'xmpp:user@host'
+}
+parse "xmpp:user@host" true false Url {
+  protocol: 'xmpp:',
+  slashes: null,
+  auth: 'user',
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: 'xmpp:user@host'
+}
+parse "xmpp:user@host" false true Url {
+  protocol: 'xmpp:',
+  slashes: null,
+  auth: 'user',
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'xmpp:user@host'
+}
+parse "xmpp:user@host" true true Url {
+  protocol: 'xmpp:',
+  slashes: null,
+  auth: 'user',
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: null,
+  path: null,
+  href: 'xmpp:user@host'
+}
+format(parse) "xmpp:user@host"
+parse "HTTP:\\\\Host\\p" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/p',
+  path: '/p',
+  href: 'http://host/p'
+}
+parse "HTTP:\\\\Host\\p" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/p',
+  path: '/p',
+  href: 'http://host/p'
+}
+parse "HTTP:\\\\Host\\p" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/p',
+  path: '/p',
+  href: 'http://host/p'
+}
+parse "HTTP:\\\\Host\\p" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'host',
+  port: null,
+  hostname: 'host',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/p',
+  path: '/p',
+  href: 'http://host/p'
+}
+format(parse) "http://host/p"
+parse "http:x.com" false false Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'x.com',
+  path: 'x.com',
+  href: 'http:x.com'
+}
+parse "http:x.com" true false Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'x.com',
+  path: 'x.com',
+  href: 'http:x.com'
+}
+parse "http:x.com" false true Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'x.com',
+  path: 'x.com',
+  href: 'http:x.com'
+}
+parse "http:x.com" true true Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: 'x.com',
+  path: 'x.com',
+  href: 'http:x.com'
+}
+format(parse) "http:x.com"
+parse "http:/x.com" false false Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:/x.com'
+}
+parse "http:/x.com" true false Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:/x.com'
+}
+parse "http:/x.com" false true Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:/x.com'
+}
+parse "http:/x.com" true true Url {
+  protocol: 'http:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:/x.com'
+}
+format(parse) "http:/x.com"
+parse "http:///x.com" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:///x.com'
+}
+parse "http:///x.com" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:///x.com'
+}
+parse "http:///x.com" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:///x.com'
+}
+parse "http:///x.com" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/x.com',
+  path: '/x.com',
+  href: 'http:///x.com'
+}
+format(parse) "http:///x.com"
+parse "http://x.com/%zz" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/%zz',
+  path: '/%zz',
+  href: 'http://x.com/%zz'
+}
+parse "http://x.com/%zz" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/%zz',
+  path: '/%zz',
+  href: 'http://x.com/%zz'
+}
+parse "http://x.com/%zz" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/%zz',
+  path: '/%zz',
+  href: 'http://x.com/%zz'
+}
+parse "http://x.com/%zz" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/%zz',
+  path: '/%zz',
+  href: 'http://x.com/%zz'
+}
+format(parse) "http://x.com/%zz"
+parse "http://x.com/'\"<>`{|}^" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  path: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  href: 'http://x.com/%27%22%3C%3E%60%7B%7C%7D%5E'
+}
+parse "http://x.com/'\"<>`{|}^" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  path: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  href: 'http://x.com/%27%22%3C%3E%60%7B%7C%7D%5E'
+}
+parse "http://x.com/'\"<>`{|}^" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  path: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  href: 'http://x.com/%27%22%3C%3E%60%7B%7C%7D%5E'
+}
+parse "http://x.com/'\"<>`{|}^" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  path: '/%27%22%3C%3E%60%7B%7C%7D%5E',
+  href: 'http://x.com/%27%22%3C%3E%60%7B%7C%7D%5E'
+}
+format(parse) "http://x.com/%27%22%3C%3E%60%7B%7C%7D%5E"
+parse "http://ÿ.com/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--wda.com',
+  port: null,
+  hostname: 'xn--wda.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--wda.com/'
+}
+parse "http://ÿ.com/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--wda.com',
+  port: null,
+  hostname: 'xn--wda.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--wda.com/'
+}
+parse "http://ÿ.com/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--wda.com',
+  port: null,
+  hostname: 'xn--wda.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--wda.com/'
+}
+parse "http://ÿ.com/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--wda.com',
+  port: null,
+  hostname: 'xn--wda.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--wda.com/'
+}
+format(parse) "http://xn--wda.com/"
+parse "http://İ.com/" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--i-9bb.com',
+  port: null,
+  hostname: 'xn--i-9bb.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--i-9bb.com/'
+}
+parse "http://İ.com/" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--i-9bb.com',
+  port: null,
+  hostname: 'xn--i-9bb.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--i-9bb.com/'
+}
+parse "http://İ.com/" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--i-9bb.com',
+  port: null,
+  hostname: 'xn--i-9bb.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--i-9bb.com/'
+}
+parse "http://İ.com/" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'xn--i-9bb.com',
+  port: null,
+  hostname: 'xn--i-9bb.com',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://xn--i-9bb.com/'
+}
+format(parse) "http://xn--i-9bb.com/"
+parse "HTTP://[::FFFF:1.2.3.4]:80" false false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::ffff:1.2.3.4]:80',
+  port: '80',
+  hostname: '::ffff:1.2.3.4',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://[::ffff:1.2.3.4]:80/'
+}
+parse "HTTP://[::FFFF:1.2.3.4]:80" true false Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::ffff:1.2.3.4]:80',
+  port: '80',
+  hostname: '::ffff:1.2.3.4',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://[::ffff:1.2.3.4]:80/'
+}
+parse "HTTP://[::FFFF:1.2.3.4]:80" false true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::ffff:1.2.3.4]:80',
+  port: '80',
+  hostname: '::ffff:1.2.3.4',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://[::ffff:1.2.3.4]:80/'
+}
+parse "HTTP://[::FFFF:1.2.3.4]:80" true true Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: '[::ffff:1.2.3.4]:80',
+  port: '80',
+  hostname: '::ffff:1.2.3.4',
+  hash: null,
+  search: null,
+  query: [Object: null prototype] {},
+  pathname: '/',
+  path: '/',
+  href: 'http://[::ffff:1.2.3.4]:80/'
+}
+format(parse) "http://[::ffff:1.2.3.4]:80/"
+format {
+  protocol: 'http',
+  host: 'x.com',
+  pathname: '/a',
+  query: { b: [ 1, 2 ], c: 'd e' }
+} "http://x.com/a?b=1&b=2&c=d%20e"
+format {
+  protocol: 'http:',
+  hostname: 'x.com',
+  port: 8080,
+  pathname: 'a#b?c',
+  search: 'q=1#2',
+  hash: 'h'
+} "http://x.com:8080/a%23b%3Fc?q=1%232#h"
+format { protocol: 'https', hostname: '::1', port: '443' } "https://[::1]:443"
+format { protocol: 'file', pathname: '/x' } "file:///x"
+format { protocol: 'file' } "file://"
+format { protocol: 'mailto', pathname: 'a@b.c' } "mailto:a@b.c"
+format { protocol: 'xmpp', slashes: true, host: 'h', pathname: 'p' } "xmpp://h/p"
+format { auth: 'us er:p@ssé', host: 'h', protocol: 'ftp' } "ftp://us%20er:p%40ss%C3%A9@h"
+format { query: 'string-query' } ""
+format { search: '', query: { a: 1 } } "?a=1"
+format { query: null, search: null } ""
+format { protocol: 5 } throws TypeError undefined protocol.charCodeAt is not a function
+format { protocol: 'http', hostname: 5 } throws TypeError undefined this.hostname.includes is not a function
+format { protocol: 'http', host: 7 } "http://7"
+format { pathname: 7, search: 8, hash: 9, protocol: 'http', host: 'x' } throws TypeError undefined pathname.charCodeAt is not a function
+format { auth: 5, host: 'h' } "5@h"
+format {
+  protocol: {
+    toString: [Function: toString],
+    valueOf: [Function: valueOf],
+    charCodeAt: [Function: charCodeAt]
+  },
+  host: 'h'
+} "vo:h"
+format { hash: '#already', search: '?already', pathname: '/', host: 'h' } "h/?already#already"
+format { pathname: '/own' } "inherited/own"
+format [String: 'http://x.com/str'] throws TypeError undefined search.replaceAll is not a function
+format URL undefined "http://user:pw@xn--1ca.com:81/p?q=1#h"
+format URL {} "http://user:pw@xn--1ca.com:81/p?q=1#h"
+format URL { fragment: false } "http://user:pw@xn--1ca.com:81/p?q=1"
+format URL { unicode: true } "http://user:pw@á.com:81/p?q=1#h"
+format URL { search: false } "http://user:pw@xn--1ca.com:81/p#h"
+format URL { auth: false } "http://xn--1ca.com:81/p?q=1#h"
+format URL 1 throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1)
+format URL null "http://user:pw@xn--1ca.com:81/p?q=1#h"
+format URL 'x' throws TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+resolve http://a/b/c/d;p?q ../../../g "http://a/g"
+resolveObject http://a/b/c/d;p?q ../../../g Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'a',
+  port: null,
+  hostname: 'a',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/g',
+  path: '/g',
+  href: 'http://a/g'
+}
+resolve http://a/b/c/d;p?q //g/h "http://g/h"
+resolveObject http://a/b/c/d;p?q //g/h Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'g',
+  port: null,
+  hostname: 'g',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/h',
+  path: '/h',
+  href: 'http://g/h'
+}
+resolve mailto:local1@domain1 local2@domain2 "mailto:local2@domain2"
+resolveObject mailto:local1@domain1 local2@domain2 Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local2',
+  host: 'domain2',
+  port: null,
+  hostname: 'domain2',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'mailto:local2@domain2'
+}
+resolve mailto:local1@domain1 ?x "mailto:local1@domain1?x"
+resolveObject mailto:local1@domain1 ?x Url {
+  protocol: 'mailto:',
+  slashes: null,
+  auth: 'local1',
+  host: 'domain1',
+  port: null,
+  hostname: 'domain1',
+  hash: null,
+  search: '?x',
+  query: 'x',
+  pathname: null,
+  path: '?x',
+  href: 'mailto:local1@domain1?x'
+}
+resolve http://x.com/a/b  "http://x.com/a/b"
+resolveObject http://x.com/a/b  Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/b',
+  path: '/a/b',
+  href: 'http://x.com/a/b'
+}
+resolve http://x.com/a/b #h "http://x.com/a/b#h"
+resolveObject http://x.com/a/b #h Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: '#h',
+  search: null,
+  query: null,
+  pathname: '/a/b',
+  path: '/a/b',
+  href: 'http://x.com/a/b#h'
+}
+resolve http://x.com https:y.com/z "https://y.com/z"
+resolveObject http://x.com https:y.com/z Url {
+  protocol: 'https:',
+  slashes: true,
+  auth: null,
+  host: 'y.com',
+  port: null,
+  hostname: 'y.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/z',
+  path: '/z',
+  href: 'https://y.com/z'
+}
+resolve http://x.com foo:bar "foo:bar"
+resolveObject http://x.com foo:bar Url {
+  protocol: 'foo:',
+  slashes: null,
+  auth: null,
+  host: 'bar',
+  port: null,
+  hostname: 'bar',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: null,
+  path: null,
+  href: 'foo:bar'
+}
+resolve http://u@x.com/a //y.com "http://y.com/"
+resolveObject http://u@x.com/a //y.com Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'y.com',
+  port: null,
+  hostname: 'y.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://y.com/'
+}
+resolve /a/b/c ../../../../x "/x"
+resolveObject /a/b/c ../../../../x Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/x',
+  path: '/x',
+  href: '/x'
+}
+resolve a/b/c ../../../../x "../../x"
+resolveObject a/b/c ../../../../x Url {
+  protocol: null,
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '../../x',
+  path: '../../x',
+  href: '../../x'
+}
+resolve  x "x"
+resolveObject  x "x"
+resolve http://x.com/a/ . "http://x.com/a/"
+resolveObject http://x.com/a/ . Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/',
+  path: '/a/',
+  href: 'http://x.com/a/'
+}
+resolve http://x.com/a/ .. "http://x.com/"
+resolveObject http://x.com/a/ .. Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'http://x.com/'
+}
+resolve file:///a/b c "file:///a/c"
+resolveObject file:///a/b c Url {
+  protocol: 'file:',
+  slashes: true,
+  auth: null,
+  host: '',
+  port: null,
+  hostname: '',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/a/c',
+  path: '/a/c',
+  href: 'file:///a/c'
+}
+resolve file: x/y "file://x/y"
+resolveObject file: x/y Url {
+  protocol: 'file:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: 'x/y',
+  path: 'x/y',
+  href: 'file://x/y'
+}
+resolve http://nodejs.org/ jAvascript:alert(1);a='@white-listed.com' "javascript:alert(1);a='@white-listed.com'"
+resolveObject http://nodejs.org/ jAvascript:alert(1);a='@white-listed.com' Url {
+  protocol: 'javascript:',
+  slashes: null,
+  auth: null,
+  host: null,
+  port: null,
+  hostname: null,
+  hash: null,
+  search: null,
+  query: null,
+  pathname: "alert(1);a='@white-listed.com'",
+  path: "alert(1);a='@white-listed.com'",
+  href: "javascript:alert(1);a='@white-listed.com'"
+}
+resolveObject falsy source "x"
+resolveObject obj Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: undefined,
+  search: '?s',
+  query: undefined,
+  pathname: '/c',
+  path: '/c?s',
+  href: 'http://x.com/c?s'
+}
+resolveObject obj2 Url {
+  protocol: 'mailto:',
+  slashes: undefined,
+  auth: 'h',
+  host: 'i',
+  port: null,
+  hostname: 'i',
+  hash: undefined,
+  search: '?q',
+  query: undefined,
+  pathname: null,
+  path: '?q',
+  href: 'mailto:h@i?q'
+}
+parse Url true
+own parseHost y.com:9
+reparse Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'patched',
+  port: null,
+  hostname: 'patched',
+  hash: '#c',
+  search: '?b',
+  query: 'b',
+  pathname: '/z',
+  path: '/z?b',
+  href: 'http://patched/z?b#c',
+  parseHost: [Function (anonymous)]
+}
+patched format Url {
+  protocol: 'http:',
+  slashes: true,
+  auth: null,
+  host: 'x.com',
+  port: null,
+  hostname: 'x.com',
+  hash: null,
+  search: null,
+  query: null,
+  pathname: '/',
+  path: '/',
+  href: 'patched format'
+}
+patched resolve "patched format"
+frozen this throws TypeError undefined Cannot assign to read only property 'protocol' of object '#<Url>'
+plain this throws TypeError undefined this.parseHost is not a function
+plain parseHost { host: 'a.b:12', port: '12', hostname: 'a.b' }
+pathToFileURL throws TypeError ERR_INVALID_ARG_TYPE The "path" argument must be of type string. Received type number (5)
+pathToFileURL ok "file:///<drive>:/a%20b%23%3F"
+inspect "Url {\n  protocol: 'http:',\n  slashes: true,\n  auth: null,\n  host: 'x.com',\n  port: null,\n  hostname: 'x.com',\n  hash: null,\n  search: '?a=1',\n  query: [Object: null prototype] { a: '1' },\n  pathname: '/',\n  path: '/?a=1',\n  href: 'http://x.com/?a=1'\n}"
+TypeError: Invalid URL | ERR_INVALID_URL code,input TypeError: Invalid URL
+TypeError: Invalid URL | ERR_INVALID_URL code,input,base TypeError: Invalid URL
+TypeError [ERR_INVALID_URL]: Invalid URL | ERR_INVALID_URL code,input TypeError [ERR_INVALID_URL]: Invalid URL
+TypeError [ERR_INVALID_URL]: Invalid URL | ERR_INVALID_URL code,input TypeError [ERR_INVALID_URL]: Invalid URL
+TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (5) | ERR_INVALID_ARG_TYPE code TypeError [ERR_INVALID_ARG_TYPE]: The "options" argument must be of type object. Received type number (5)
+[object URL] [object Object]
+warning DeprecationWarning DEP0170 The URL git+ssh://git@github.com:npm/npm is invalid. Future versions of Node.js will throw an error.

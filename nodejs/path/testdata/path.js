@@ -2,15 +2,23 @@
 // Results that depend on the working directory print it as <cwd>, and its parent and grandparent
 // (which '..' reaches) as <cwd-1> and <cwd-2>.
 const path = require('path');
+// On Windows a result shows them as the native path (a drive, backslashes) or as posix's (no drive,
+// slashes), which path.posix resolves against.
 const cwd = process.cwd();
-const dirs = [cwd, path.posix.dirname(cwd), path.posix.dirname(path.posix.dirname(cwd))].filter((d) => d.length > 1);
+// path.win32 resolves a path relative to a drive against the directory the environment remembers
+// for it (=C: and the like, which a shell sets) when there is one; the case leaves none.
+for (const d of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') delete process.env[`=${d}:`];
+const native = process.platform === 'win32' ? path.win32 : path.posix;
+const dirs = [cwd, native.dirname(cwd), native.dirname(native.dirname(cwd))].filter((d) => d !== native.parse(d).root);
+const posixOf = (d) => process.platform === 'win32' ? d.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '') : d;
+const quoted = (d) => JSON.stringify(d).slice(1, -1);
 function show(v) {
   let s = JSON.stringify(v);
   if (typeof s === 'string') {
     dirs.forEach((d, i) => {
       const token = i === 0 ? '<cwd>' : `<cwd-${i}>`;
-      const win = JSON.stringify(d.replace(/\//g, '\\')).slice(1, -1);
-      s = s.split(win).join(token).split(d).join(token);
+      const p = posixOf(d);
+      s = s.split(quoted(d)).join(token).split(quoted(p.replace(/\//g, '\\'))).join(token).split(p).join(token);
     });
   }
   return s;

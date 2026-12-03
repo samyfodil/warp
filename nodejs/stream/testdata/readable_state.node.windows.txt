@@ -1,0 +1,107 @@
+ctor ReadableState true function
+objectMode false
+ended false
+flowing null
+paused false
+highWaterMark 5
+length 0
+pipesCount 0
+encoding "hex"
+defaultEncoding "utf8"
+errored null
+awaitDrainWriters null
+sync true
+constructed true
+emitClose true
+decoder hex
+flowing=false false false true
+flowing=null null false
+paused true true
+ended true
+defaultEncoding latin1
+errored null
+desc ended function function false false
+desc flowing function function false false
+desc pipesCount function undefined false false
+desc paused function function false false
+rdesc readable function function false false
+rdesc readableLength function undefined false false
+rdesc destroyed function function false false
+rdesc closed function undefined false false
+methods true,true,true,true
+aliases true true
+direct state true 16 0
+duplex state true 3
+bad hwm ERR_INVALID_ARG_VALUE
+bad enc ERR_UNKNOWN_ENCODING
+no state false null null false false false false undefined
+length throws true
+set ignored false
+tag [object AsyncGenerator] true true
+two [{"value":1,"done":false},{"value":2,"done":false}]
+return {"value":"x","done":true} true
+after {"done":true}
+first {"value":"a","done":false}
+thrown boom true
+after {"done":true}
+return at start {"value":7,"done":true} false 0
+throw at start early
+chunk a
+kept false 0 b
+bad options ERR_INVALID_ARG_TYPE
+iter error kaput late
+ended x true
+proxy function true
+old paused
+old paused
+wrap end abc,d
+wrap opts true 1
+wrapped data {"a":1}
+wrapped close
+pipes 1 1 true
+finish aaa,bbb,ccc null
+multi true false
+after one 1 true
+after all 0 true a unpipe true {"hasUnpiped":false} | b unpipe true
+unshift "> hello world"
+unshift after end ERR_STREAM_UNSHIFT_AFTER_END_EVENT
+decoded "€A" utf8 0
+hex 0102
+read 3.7 abc read "2" de
+big read null 128
+rest fgh
+too big ERR_OUT_OF_RANGE
+fromList null
+push error ERR_INVALID_ARG_TYPE
+dispose true true
+resolved
+dispose ended null
+fresh true false false 16384 0 false null null false false false
+readable=false false false
+destroyed false true e true
+closed true
+order r:a d:b resume pause false false
+ReadableState {
+  highWaterMark: 16384,
+  buffer: [],
+  bufferIndex: 0,
+  length: 0,
+  pipes: [],
+  awaitDrainWriters: null,
+  [Symbol(kState)]: 1052940
+}
+ReadableState {
+  highWaterMark: 16384,
+  buffer: [Array],
+  bufferIndex: 0,
+  length: 5,
+  pipes: [],
+  awaitDrainWriters: null,
+  readable: false,
+  [Symbol(kState)]: 7606540,
+  [Symbol(kDecoderValue)]: [StringDecoder],
+  [Symbol(kEncodingValue)]: 'utf8'
+}
+{ s: [ReadableState] }
+true
+all done

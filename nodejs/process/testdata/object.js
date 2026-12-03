@@ -47,4 +47,7 @@ process.loadEnvFile(`${TMP}/.env`);
 log(JSON.stringify([process.env.A, process.env.B, process.env.C]), process.env.PATH !== 'nope', tryit(() => process.loadEnvFile(`${TMP}/none.env`)).replace(TMP, '$TMP'));
 log(tryit(() => process.dlopen({}, 'x')).split(':')[0], tryit(() => process.dlopen({ exports: {} })), typeof process.constrainedMemory(), typeof process.availableMemory());
 log(Object.keys(process.finalization), process.getActiveResourcesInfo(), process._getActiveHandles().length, process._getActiveRequests().length);
-log(tryit(() => process.setuid({})), tryit(() => process.setgroups('x')), typeof process.getgid(), Array.isArray(process.getgroups()));
+// Windows has no user or group ids.
+log(...(process.platform === 'win32'
+  ? [typeof process.setuid, typeof process.setgroups, typeof process.getgid, typeof process.getgroups]
+  : [tryit(() => process.setuid({})), tryit(() => process.setgroups('x')), typeof process.getgid(), Array.isArray(process.getgroups())]));

@@ -1,0 +1,9 @@
+exit 1
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+Error: fatal rej
+    at main (main.js:1:1)
+
+Node.js v23.11.1

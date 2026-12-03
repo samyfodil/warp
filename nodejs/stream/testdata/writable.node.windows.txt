@@ -1,0 +1,23 @@
+write returns true true
+ended sync true false
+basic buffer:a buffer:b buffer:c buffer:d cb c,end cb,finish,close true true
+decodeStrings false string/latin1 string/hex object/buffer
+backpressure true false 4 true
+drain 0 false
+corked 1 3
+batches 1+2+3 | single:4
+objects {"k":1}/undefined 7/undefined [1]/null true 16
+lifecycle construct,write x,final,finish
+write cb ERR_STREAM_WRITE_AFTER_END
+error event ERR_STREAM_WRITE_AFTER_END write after end
+second end cb null
+write error cb write failed,error write failed,close true undefined
+closed true true
+invalid chunk ERR_INVALID_ARG_TYPE The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (42)
+null chunk ERR_STREAM_NULL_VALUES May not write null values to stream
+no _write ERR_METHOD_NOT_IMPLEMENTED The _write() method is not implemented
+enc ucs2
+bad encoding ERR_UNKNOWN_ENCODING Unknown encoding: nope
+props true 16384 0 false 0 false false false false false undefined
+all done
+pending write cb null

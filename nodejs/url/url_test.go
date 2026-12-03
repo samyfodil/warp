@@ -3,6 +3,7 @@ package url_test
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	_ "github.com/samyfodil/warp/nodejs/process"
 	"github.com/samyfodil/warp/nodejs/url"
 	"runtime"
@@ -179,35 +180,39 @@ func TestURLStateSurvivesCollection(t *testing.T) {
 	}
 }
 
-// fileURLToPath / pathToFileURL (absent from goja_nodejs), and href after a searchParams edit.
+// fileURLToPath / pathToFileURL (absent from goja_nodejs), and href after a searchParams edit. The
+// paths are absolute ones where the test runs: on Windows, a drive's.
 func TestURLExtras(t *testing.T) {
 	vm := newVM(t)
 	enableURL(t, vm)
-	v, err := vm.RunString(`
+	p := struct{ fileURL, dirURL, file, dir, root, want string }{"file:///tmp/a%20b/c.txt", "file:///x/y", "/tmp/a b#c", "/tmp/dir/", "/tmp",
+		"/tmp/a b/c.txt | /x/y | file:///tmp/a%20b%23c | file:///tmp/dir/"}
+	if runtime.GOOS == "windows" {
+		p = struct{ fileURL, dirURL, file, dir, root, want string }{"file:///C:/tmp/a%20b/c.txt", "file:///C:/x/y", `C:\tmp\a b#c`, `C:\tmp\dir\`, `C:\tmp`,
+			`C:\tmp\a b\c.txt | C:\x\y | file:///C:/tmp/a%20b%23c | file:///C:/tmp/dir/`}
+	}
+	v, err := vm.RunString(fmt.Sprintf(`
 	const url = require("node:url");
 	function codeOf(f) { try { f(); return "none"; } catch (e) { return e.code; } }
 	const k = new URL("https://example.com/a?x=1");
 	k.searchParams.append("y", "2");
 	[
 		k.href,
-		url.fileURLToPath("file:///tmp/a%20b/c.txt"),
-		url.fileURLToPath(new URL("file:///x/y")),
-		url.pathToFileURL("/tmp/a b#c").href,
-		url.pathToFileURL("/tmp/dir/").href,
-		url.pathToFileURL("/tmp") instanceof URL,
+		url.fileURLToPath(%q),
+		url.fileURLToPath(new URL(%q)),
+		url.pathToFileURL(%q).href,
+		url.pathToFileURL(%q).href,
+		url.pathToFileURL(%q) instanceof URL,
 		codeOf(() => url.fileURLToPath("https://example.com/x")),
-		codeOf(() => url.fileURLToPath("file:///a%2Fb")),
+		codeOf(() => url.fileURLToPath("file:///a%%2Fb")),
 		codeOf(() => url.fileURLToPath(42)),
 		URL.canParse("https://a/b"), URL.canParse("nope"), URL.parse("/c", "https://a/b").href, URL.parse("nope"),
-	].join(" | ")`)
+	].join(" | ")`, p.fileURL, p.dirURL, p.file, p.dir, p.root))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "https://example.com/a?x=1&y=2 | /tmp/a b/c.txt | /x/y | file:///tmp/a%20b%23c | file:///tmp/dir/ | true | " +
+	want := "https://example.com/a?x=1&y=2 | " + p.want + " | true | " +
 		"ERR_INVALID_URL_SCHEME | ERR_INVALID_FILE_URL_PATH | ERR_INVALID_ARG_TYPE | true | false | https://a/c | "
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX paths")
-	}
 	if v.String() != want {
 		t.Fatalf("got  %q\nwant %q", v.String(), want)
 	}

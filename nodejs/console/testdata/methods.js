@@ -66,7 +66,7 @@ c.timeEnd('sec');
 c.time('ms');
 c.timeEnd('ms');
 c.trace('traced %d', 5);
-console.log(out.map((s) => s.replace(/\d+\.\d+/g, 'N.N').replace(/:\d\d\./g, ':SS.').replace(/\n {4}at ([^\n]*)((\n {4}at [^\n]*)*)/, (m, first) => '\n    at ' + /([^/(\s]+:\d+:\d+)\)?$/.exec(first)[1])).join('|'));
+console.log(out.map((s) => s.replace(/\d+\.\d+/g, 'N.N').replace(/:\d\d\./g, ':SS.').replace(/\n {4}at ([^\n]*)((\n {4}at [^\n]*)*)/, (m, first) => '\n    at ' + /([^/\\(\s]+:\d+:\d+)\)?$/.exec(first)[1])).join('|'));
 console.log(c instanceof Console, console instanceof Console, {} instanceof Console, Object.keys(c).length, c.log.name, c.dir.length);
 const c2 = Console(sink('x'));
 c2.log('no new');

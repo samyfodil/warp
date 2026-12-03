@@ -188,7 +188,7 @@ tryit('frozen this', () => url.Url.prototype.parse.call(Object.freeze(new url.Ur
 tryit('plain this', () => url.Url.prototype.parse.call({}, 'http://x.com:1/a?b#c'));
 tryit('plain parseHost', () => { const o = { host: 'a.b:12' }; url.Url.prototype.parseHost.call(o); return o; });
 tryit('pathToFileURL', () => url.pathToFileURL(5));
-tryit('pathToFileURL ok', () => url.pathToFileURL('/a b#?').href);
+tryit('pathToFileURL ok', () => url.pathToFileURL('/a b#?').href.replace(/^file:\/\/\/[A-Za-z]:/, 'file:///<drive>:'));
 tryit('inspect', () => util.inspect(url.parse('http://x.com/?a=1', true)));
 // What node's C++ throws (new URL, the file-URL helpers) is a plain TypeError with a code; what its
 // JS throws (url.parse) names the code in its stack and toString.

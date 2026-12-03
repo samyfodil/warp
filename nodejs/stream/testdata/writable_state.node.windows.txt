@@ -1,0 +1,118 @@
+ctor WritableState true function
+objectMode false
+highWaterMark 7
+length 0
+corked 0
+writing false
+sync true
+ending false
+ended false
+finished false
+destroyed false
+decodeStrings true
+defaultEncoding "latin1"
+writelen 0
+bufferedIndex 0
+pendingcb 0
+prefinished false
+errorEmitted false
+emitClose true
+autoDestroy true
+errored null
+closed false
+allBuffers true
+allNoop true
+writable undefined
+afterWriteTickInfo null
+bufferedRequestCount 0
+needDrain false
+constructed true
+onwrite function bound onwrite 1 nop
+buffer [] []
+defaultEncoding utf8
+writable=false false false
+writable=null undefined true
+needDrain true true
+desc ended function function false false
+desc errored function function false false
+desc buffered function function false false
+desc bufferedRequestCount function undefined false false
+wdesc writable function function false false
+wdesc writableLength function undefined false false
+wdesc destroyed function function false false
+wdesc errored function undefined false false
+wdesc writableAborted function undefined false false
+methods true,true,true,true null setDefaultEncoding
+direct state true 16 0
+duplex state true 3
+bad hwm ERR_INVALID_ARG_VALUE
+bad enc ERR_UNKNOWN_ENCODING
+instanceof true true false true false
+sub true false [object Object] function
+no state false false false false false undefined false false undefined 0 undefined null
+aborted throws true
+set ignored false false
+corked 1 3 3 ["utf8","buffer","latin1"] false false
+still corked 1
+uncorked 0 0 writev 3 false utf8:a,buffer:b,latin1:c
+after tick writev 3 false utf8:a,buffer:b,latin1:c | cb c 0
+first true 2 true
+second false true 1
+after first cb w:ab w:cd 2
+drained w:ab w:cd drain cb2 0 false
+info 3
+coalesced cb cb cb other 0
+nop writes cb cb cb other 0
+ending true false true true
+closed w:x final late ERR_STREAM_WRITE_AFTER_END end cb end cb2 error ERR_STREAM_WRITE_AFTER_END true true
+end again ERR_STREAM_ALREADY_FINISHED
+errored now bad write false true
+error order cb bad write | error bad write true
+null ERR_STREAM_NULL_VALUES
+number ERR_INVALID_ARG_TYPE
+encoding ERR_UNKNOWN_ENCODING
+setDefaultEncoding ERR_UNKNOWN_ENCODING
+setDefaultEncoding ok true hex
+object chunk {"a":1} undefined
+u8 chunk true buffer 3
+string chunk string utf8
+multiple ERR_MULTIPLE_CALLBACK
+destroyed true false true
+order a null | b ERR_STREAM_DESTROYED | end ERR_STREAM_DESTROYED
+pipe ERR_STREAM_CANNOT_PIPE
+no _write ERR_METHOD_NOT_IMPLEMENTED
+writev only 1 buffer
+writev cb
+constructed false 5
+construct order construct w:early
+dispose true true
+resolved null
+dispose finished null
+duplex not destroyed false
+duplex closed true
+WritableState {
+  highWaterMark: 16384,
+  length: 0,
+  corked: 0,
+  onwrite: [Function: bound onwrite],
+  writelen: 0,
+  bufferedIndex: 0,
+  pendingcb: 0,
+  [Symbol(kState)]: 17580812,
+  [Symbol(kBufferedValue)]: null
+}
+WritableState {
+  highWaterMark: 16384,
+  length: 0,
+  corked: 0,
+  onwrite: [Function: bound onwrite],
+  writelen: 0,
+  bufferedIndex: 0,
+  pendingcb: 1,
+  [Symbol(kState)]: 420233484,
+  [Symbol(kBufferedValue)]: null,
+  [Symbol(kWriteCbValue)]: null,
+  [Symbol(kAfterWriteTickInfoValue)]: [Object]
+}
+{ s: [WritableState] }
+all done

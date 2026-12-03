@@ -14,10 +14,11 @@ print('type', os.type(), 'release', t(os.release()), /^\d+\.\d+/.test(os.release
 print('hostname', t(os.hostname()), os.hostname().length > 0);
 print('homedir', t(os.homedir()), require('path').isAbsolute(os.homedir()));
 print('tmpdir', t(os.tmpdir()), require('path').isAbsolute(os.tmpdir()), !os.tmpdir().endsWith('/') || os.tmpdir() === '/');
-const saved = process.env.TMPDIR;
-process.env.TMPDIR = '/some/where/';
+const tmpVars = ['TMPDIR', 'TEMP', 'TMP'];
+const saved = tmpVars.map((k) => process.env[k]);
+for (const k of tmpVars) process.env[k] = '/some/where/';
 print('tmpdir from TMPDIR', os.tmpdir());
-if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+tmpVars.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
 
 const total = os.totalmem(), free = os.freemem();
 print('memory', t(total), t(free), Number.isInteger(total), total > 0, free > 0, free <= total);
