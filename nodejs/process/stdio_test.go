@@ -26,3 +26,7 @@ func TestStdinData(t *testing.T) { checkChild(t, "testdata/stdin_data.js") }
 
 // A read-then-paused stdin lets the process exit.
 func TestStdinUnread(t *testing.T) { checkChild(t, "testdata/stdin_unread.js") }
+
+// stdin, stdout and stderr on pipes are net.Socket streams over Pipe handles: the handles, the
+// active resources they show, and ending stdout.
+func TestStdioHandles(t *testing.T) { checkChild(t, "testdata/stdio_handles.js") }

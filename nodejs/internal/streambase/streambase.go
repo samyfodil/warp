@@ -108,14 +108,15 @@ type Stream struct {
 	fdio    hostos.StreamIO
 	watcher *eventloop.IOWatcher
 
-	reading   bool
-	eof       bool
-	active    bool // libuv's active handle: it has had something to do
-	refWanted bool // not unref'd by JS
-	writes    []*write
-	shutdown  *request
-	closing   bool
-	untrack   func() // out of the loop's handle wraps
+	reading    bool
+	eof        bool
+	active     bool // libuv's active handle: it has had something to do
+	refWanted  bool // not unref'd by JS
+	writes     []*write
+	shutdown   *request
+	unwritable bool // uv_shutdown cleared the handle's writable flag: later writes are UV_EPIPE
+	closing    bool
+	untrack    func() // out of the loop's handle wraps
 }
 
 // request is a write or shutdown: a JS request object (its oncomplete), or Go's done.
@@ -444,6 +445,9 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 	if st.fd < 0 {
 		return uvErr("EBADF"), nil
 	}
+	if st.unwritable {
+		return uvErr("EPIPE"), nil
+	}
 	n := 0
 	if len(st.writes) == 0 {
 		var werr error
@@ -469,8 +473,11 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 // WriteGo writes data for Go (a stream layered on this one): done gets the status once the
 // descriptor took it all, later, from the loop.
 func (st *Stream) WriteGo(data []byte, done func(status int) error) error {
-	if st.fd < 0 || st.closing {
+	if st.fd < 0 || st.closing || st.unwritable {
 		code := uvErr("EBADF")
+		if st.unwritable && st.fd >= 0 && !st.closing {
+			code = uvErr("EPIPE")
+		}
 		st.Handle.Post(func(*js.Runtime) error { return done(code) })
 		return nil
 	}
@@ -606,9 +613,10 @@ func (st *Stream) updateWriteQueueSize() error {
 // Shutdown is uv_shutdown: once the queued writes are done, the write side shuts, and
 // req.oncomplete(status) runs.
 func (st *Stream) Shutdown(req js.Value) (int, error) {
-	if st.fd < 0 {
+	if st.fd < 0 || st.unwritable {
 		return uvErr("ENOTCONN"), nil
 	}
+	st.unwritable = true
 	w, err := st.Loop.NewAsyncWrap(req, eventloop.Provider("SHUTDOWNWRAP"))
 	if err != nil {
 		return 0, err
@@ -630,11 +638,12 @@ func (st *Stream) Shutdown(req js.Value) (int, error) {
 
 // ShutdownGo is Shutdown for Go (a stream layered on this one): done gets the status.
 func (st *Stream) ShutdownGo(done func(status int) error) {
-	if st.fd < 0 {
+	if st.fd < 0 || st.unwritable {
 		code := uvErr("ENOTCONN")
 		st.Handle.Post(func(*js.Runtime) error { return done(code) })
 		return
 	}
+	st.unwritable = true
 	st.shutdown = &request{done: done}
 	st.Activate()
 	if len(st.writes) == 0 {

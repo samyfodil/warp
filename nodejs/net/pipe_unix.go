@@ -2,7 +2,10 @@
 
 package net
 
-import "github.com/samyfodil/warp/hostos"
+import (
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+)
 
 // On Unix a pipe is a Unix-domain stream socket, bound to a path that closing it removes.
 
@@ -29,3 +32,12 @@ func (t *conn) acceptFd() (int, error) {
 
 // connectPipe connects at once only on Windows.
 func (t *conn) connectPipe(string) (bool, error) { return false, nil }
+
+// openFd is uv_pipe_open: the descriptor, made non-blocking, is the pipe's own (not a duplicate).
+func (t *conn) openFd(r *js.Runtime, fd int) error {
+	if err := setNonblock(r, fd); err != nil {
+		return err
+	}
+	t.Open(fd)
+	return nil
+}

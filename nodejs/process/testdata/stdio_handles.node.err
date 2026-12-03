@@ -1,0 +1,5 @@
+exit 0
+ended true
+finish true false
+write after end false
+error ERR_STREAM_WRITE_AFTER_END 

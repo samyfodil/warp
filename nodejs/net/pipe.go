@@ -99,10 +99,9 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if err := setNonblock(r, int(fd)); err != nil {
+			if err := t.openFd(r, int(fd)); err != nil {
 				return r.ToValue(streambase.UVCode(err))
 			}
-			t.Open(int(fd))
 			return r.ToValue(0)
 		}),
 		"bind": method(func(t *conn, call js.FunctionCall) (js.Value, error) {

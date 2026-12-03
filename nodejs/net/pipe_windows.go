@@ -4,6 +4,8 @@ import (
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 // On Windows a pipe is a named pipe of the host's (hostos.PipeStreams), as libuv's uv_pipe_t is:
@@ -72,4 +74,30 @@ func (t *conn) connectPipe(name string) (bool, error) {
 	}
 	t.Open(fd)
 	return true, nil
+}
+
+// openFd is uv_pipe_open: the pipe is a duplicate of the OS handle under program descriptor fd, so
+// that closing it never closes a standard stream.
+func (t *conn) openFd(r *js.Runtime, fd int) error {
+	ps, err := t.pipeStreams()
+	if err != nil {
+		return err
+	}
+	d, err := nodehost.Of(r).Get(fd)
+	if err != nil {
+		return syscall.EBADF
+	}
+	h, ok := d.HostFd()
+	if !ok {
+		return syscall.EBADF
+	}
+	if t.Fd() >= 0 {
+		return syscall.EBUSY
+	}
+	pfd, err := ps.PipeOpen(uintptr(h))
+	if err != nil {
+		return err
+	}
+	t.Open(pfd)
+	return nil
 }

@@ -1,7 +1,7 @@
 'use strict';
 
 // warp: PipeStream is the stream node builds as a net.Socket over a pipe's stream_wrap handle
-// (process.stdin on a pipe or a terminal, a child process's stdio): a Duplex whose reads and writes
+// (process.stdin on a terminal, a child process's stdio): a Duplex whose reads and writes
 // go to a Go handle (nodejs/internal/streamwrap). A read side reads while the stream wants data
 // and stops when push() says the buffer is full; a write side writes each chunk in order, and its
 // end closes the pipe. node's net.Socket is not ported; this is the part of it pipes use (reading,
@@ -126,9 +126,9 @@ ObjectDefineProperty(PipeStream.prototype, 'pending', {
 });
 
 // FdWriteStream writes each chunk to the fd synchronously, before its callback, as node's stdio
-// streams do on files, pipes and terminals (SyncWriteStream, and net.Socket / tty.WriteStream on a
-// blocking handle). The writes go through the process's stdio binding, so an embedder's
-// redirection of stderr (eventloop.WithStderr) applies.
+// streams do on files and terminals (SyncWriteStream, and tty.WriteStream on a blocking handle).
+// The writes go through the process's stdio binding, so an embedder's redirection of stderr
+// (eventloop.WithStderr) applies.
 let writeFd;
 class FdWriteStream extends Writable {
   constructor(fd, options) {

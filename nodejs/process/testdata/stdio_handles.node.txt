@@ -1,0 +1,6 @@
+sockets true true true
+names Pipe Pipe
+types pipe pipe true
+directions true false false true
+stdin paused false null
+active ["PipeWrap","PipeWrap","PipeWrap"] ["Socket","Socket","Socket"]

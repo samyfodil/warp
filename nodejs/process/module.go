@@ -104,8 +104,8 @@ func fdFile(r *js.Runtime, fd int) (hostos.File, error) {
 }
 
 // stdioBinding is internalBinding('stdio'), what lib/internal/process/stdio.js and tty.js need:
-// writeFd(fd, chunk) writes a Buffer or string synchronously, as node's stdio writes are on files,
-// pipes and terminals (fd 1 the loop's stdout, fd 2 its stderr); openReader(fd) is a read handle
+// writeFd(fd, chunk) writes a Buffer or string synchronously, as node's stdio writes are on files
+// and terminals (fd 1 the loop's stdout, fd 2 its stderr); openReader(fd) is a read handle
 // over the fd, read by Go through the event loop (streamwrap.NewReadHandle).
 func stdioBinding(r *js.Runtime) (js.Value, error) {
 	o, err := r.NewObject()
@@ -117,6 +117,25 @@ func stdioBinding(r *js.Runtime) (js.Value, error) {
 		name string
 		f    js.Func
 	}{
+		// redirected(fd) is whether the embedder took fd 1 or 2 (eventloop.WithStdout, WithStderr):
+		// what a stream there writes to is no descriptor of the process's.
+		{"redirected", func(call js.FunctionCall) (js.Value, error) {
+			fd, err := call.Argument(0).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
+			var w io.Writer
+			switch fd {
+			case 1:
+				w = stdoutOf(r)
+			case 2:
+				w = stderrOf(r)
+			default:
+				return r.ToValue(false)
+			}
+			f, ok := w.(*os.File)
+			return r.ToValue(!ok || f != os.Stdout && f != os.Stderr)
+		}},
 		{"writeFd", func(call js.FunctionCall) (js.Value, error) {
 			fdn, err := call.Argument(0).ToInteger()
 			if err != nil {
@@ -145,8 +164,8 @@ func stdioBinding(r *js.Runtime) (js.Value, error) {
 			_, err = w.Write(data)
 			return js.Value{}, err
 		}},
-		// shutdown(fd, cb) completes a stdio stream's end() as libuv's shutdown request does on node's
-		// stdio handles: cb runs in the poll phase of a later turn of the loop. On Unix the handle
+		// shutdown(fd, cb) completes a terminal stdio stream's end() as libuv's shutdown request does
+		// on node's TTY handles: cb runs in the poll phase of a later turn of the loop. On Unix the handle
 		// does not keep the process alive, so cb does not run at all if nothing else keeps the loop
 		// running. On Windows the request keeps the loop alive, and a stream shut down already
 		// finishes at once (UV_ENOTCONN).
