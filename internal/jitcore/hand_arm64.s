@@ -3949,15 +3949,16 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD (R10), R13
 	MOVWU 8(R10), R3
 	ADD  R3, R1, R4
-	MOVWU const_hkObjFlags(R4), R6
-	MOVD $const_hkSetFlags, R14
-	TST  R14, R6
-	BNE  handoff
 	MOVD ZR, R16
 	MOVD R3, R7
+	// Only an object or a function is a cell: a primitive's payload is no ref to read its flags at.
 	CMP  $const_hkKindObject, R13
 	BEQ  object
 	CMP  $const_hkKindFunction, R13
+	BNE  handoff
+	MOVWU const_hkObjFlags(R4), R6
+	MOVD $const_hkSetFlags, R14
+	TST  R14, R6
 	BNE  handoff
 	MOVWU const_hkObjInt(R4), R13
 	CBZ  R13, handoff
@@ -3973,6 +3974,10 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  handoff
 	B    own
 object:
+	MOVWU const_hkObjFlags(R4), R6
+	MOVD $const_hkSetFlags, R14
+	TST  R14, R6
+	BNE  handoff
 	// A promise's named properties are an ordinary object's: its own entries, with no cached index.
 	MOVWU const_hkObjInt(R4), R13
 	CBZ  R13, ordinary

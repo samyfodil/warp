@@ -4030,13 +4030,14 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 	SHLQ $4, R9
 	MOVL 8(DI)(R9*1), R12
 	MOVQ R12, X2
-	TESTL $const_hkSetFlags, const_hkObjFlags(SI)(R12*1)
-	JNE  handoff
 	XORL R13, R13
 	MOVQ R13, X0
+	// Only an object or a function is a cell: a primitive's payload is no ref to read its flags at.
 	CMPQ (DI)(R9*1), $const_hkKindObject
 	JEQ  object
 	CMPQ (DI)(R9*1), $const_hkKindFunction
+	JNE  handoff
+	TESTL $const_hkSetFlags, const_hkObjFlags(SI)(R12*1)
 	JNE  handoff
 	MOVL const_hkObjInt(SI)(R12*1), AX
 	TESTL AX, AX
@@ -4050,6 +4051,8 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	JMP  own
 object:
+	TESTL $const_hkSetFlags, const_hkObjFlags(SI)(R12*1)
+	JNE  handoff
 	// A promise's named properties are an ordinary object's: its own entries, with no cached index.
 	MOVL const_hkObjInt(SI)(R12*1), AX
 	TESTL AX, AX
