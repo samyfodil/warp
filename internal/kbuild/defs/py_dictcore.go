@@ -10,8 +10,8 @@ import (
 
 func init() {
 	kbuild.Register(kbuild.Def{Name: "PyDictGet", Core: true, Py: []kbuild.Binding{{Holder: "dict", Name: "get"}}, Build: pyDictGetCore})
-	kbuild.Register(kbuild.Def{Name: "PyDictPop", Core: true, Py: []kbuild.Binding{{Holder: "dict", Name: "pop"}}, Build: pyDictPopCore})
-	kbuild.Register(kbuild.Def{Name: "PyDictSetdefault", Core: true, Py: []kbuild.Binding{{Holder: "dict", Name: "setdefault"}}, Build: pyDictSetdefaultCore})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDictPop", Core: true, Py: []kbuild.Binding{{Holder: "dict", Name: "pop"}}, Build: pyDictPopCore}, 0, model.KDict))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDictSetdefault", Core: true, Py: []kbuild.Binding{{Holder: "dict", Name: "setdefault"}}, Build: pyDictSetdefaultCore}, 0, model.KDict))
 }
 
 // The phases a dict builtin resumes in, the low two bits of its state.

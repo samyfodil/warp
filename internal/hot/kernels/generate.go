@@ -113,6 +113,9 @@ func Generate(defs []kbuild.Def) (map[string][]byte, error) {
 		if d.Core {
 			g.WriteString(", Core: true")
 		}
+		if d.Mutates {
+			g.WriteString(", Mutates: true")
+		}
 		if d.Window > 0 {
 			fmt.Fprintf(&g, ", Window: %d", d.Window)
 		}

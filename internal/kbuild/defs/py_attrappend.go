@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	kbuild.Register(kbuild.Def{Name: "PyAttrAppend", Build: pyAttrAppend})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyAttrAppend", Build: pyAttrAppend}, 1, model.KObj))
 }
 
 // pyExtTotal is a property extension cell's block, its prefix included.

@@ -23,7 +23,7 @@ func init() {
 		kbuild.Register(kbuild.Def{Name: name + "Count", Core: true, Py: []kbuild.Binding{{Holder: s.holder, Name: "count"}},
 			Build: func(b *kbuild.B) { pySeqCount(b, s.tuple) }})
 	}
-	kbuild.Register(kbuild.Def{Name: "PyListRemove", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "remove"}}, Build: pyListRemove})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListRemove", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "remove"}}, Build: pyListRemove}, 0, model.KList))
 }
 
 // pySeqItems is the elements cell of list or tuple x (an exact one: any other declines).

@@ -15,6 +15,8 @@ type GenBuiltin struct {
 	Raises []coreout.Raise
 	// Core is a builtin whose kernel is its implementation (docs/80): it declines to Go for no call.
 	Core bool
+	// Mutates is kbuild.Def.Mutates.
+	Mutates bool
 	// Window is kbuild.Def.Window.
 	Window int
 }
