@@ -214,9 +214,13 @@ func (w *tlsWrap) Shutdown(req js.Value) (int, error) {
 	conn := w.conn
 	w.jobs <- func() {
 		conn.CloseWrite()
-		w.post(func() error {
-			w.release()
-			return finish()
+		// close_notify goes out before the stream underneath shuts, as TLSWrap's EncOut runs before its
+		// DoShutdown: a shutdown asked for while the handshake's last flight is held waits for it.
+		w.mc.afterFlush(func() {
+			w.post(func() error {
+				w.release()
+				return finish()
+			})
 		})
 	}
 	return 0, nil

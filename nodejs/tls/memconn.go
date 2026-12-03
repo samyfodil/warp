@@ -21,6 +21,7 @@ type memConn struct {
 	closed      bool
 	holding     bool
 	held        []byte
+	afterHeld   []func() // run once what is held has gone to out (afterFlush)
 	out         func([]byte)
 	handshaking bool // the session's handshake has not returned
 	idle        bool // the session waits in Read (with nothing to read unless fed since)
@@ -41,12 +42,34 @@ func (c *memConn) unhold(drop bool) {
 		c.flushLocked()
 	}
 	c.held = nil
+	c.runAfterHeldLocked()
 }
 
 func (c *memConn) flushLocked() {
 	if len(c.held) > 0 {
 		c.out(c.held)
 		c.held = nil
+	}
+	c.runAfterHeldLocked()
+}
+
+// afterFlush runs fn once the writes held now have gone to out, at once when none are, so that what
+// fn hands the loop comes after them.
+func (c *memConn) afterFlush(fn func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.held) == 0 {
+		fn()
+		return
+	}
+	c.afterHeld = append(c.afterHeld, fn)
+}
+
+func (c *memConn) runAfterHeldLocked() {
+	fns := c.afterHeld
+	c.afterHeld = nil
+	for _, fn := range fns {
+		fn()
 	}
 }
 
