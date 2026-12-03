@@ -98,9 +98,11 @@ func transfer(fn *Fn, ip int, op bytecode.Op, a, b, c uint16, get func(uint16) K
 	case bytecode.OpLoadSmallInt:
 		set(a, SeenInt32)
 	case bytecode.OpLoadConst, bytecode.OpLoadWideConst:
-		k := fn.Art.Constants[b]
+		var k value.Value
 		if op == bytecode.OpLoadWideConst {
 			k = fn.Art.WideConstants[int(b)|int(c)<<16]
+		} else {
+			k = fn.Art.Constants[b]
 		}
 		if k.Kind == value.KindNumber {
 			set(a, KindOf(k))

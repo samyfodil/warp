@@ -692,10 +692,13 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 	case bytecode.OpLoadSmallInt:
 		fr.write(a, fr.constI32(int32(int16(b)), ip))
 	case bytecode.OpLoadConst, bytecode.OpLoadWideConst:
-		k, at := fr.fn.Art.Constants[b], int64(b)
+		var k value.Value
+		var at int64
 		if op == bytecode.OpLoadWideConst {
 			w := int(b) | int(c)<<16
 			k, at = fr.fn.Art.WideConstants[w], int64(fr.fn.Art.WideConstBase()+w)
+		} else {
+			k, at = fr.fn.Art.Constants[b], int64(b)
 		}
 		switch k.Kind {
 		case value.KindNumber:
