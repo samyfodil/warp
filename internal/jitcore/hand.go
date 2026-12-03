@@ -560,10 +560,14 @@ const (
 	hkKindNull     = value.KindNull
 	hkKindObject   = value.KindObject
 	hkKindFunction = value.KindFunction
-	hkKindMissing  = value.KindMissing
-	hkKindSymbol   = value.KindSymbol
-	hkKindBox      = value.KindBox
-	hkKindContext  = value.KindContext
+
+	// An undetectable object's mark (docs/81): ToBoolean is false.
+	hkUndetectableAux     = value.ObjUndetectableAux
+	hkUndetectableByteOff = value.ObjUndetectableByteOff
+	hkKindMissing         = value.KindMissing
+	hkKindSymbol          = value.KindSymbol
+	hkKindBox             = value.KindBox
+	hkKindContext         = value.KindContext
 
 	// A context's parent, slot count and first slot, from the cell, and its header's tag.
 	hkCtxParent = mem.CellHeaderSize + value.CtxParentOff

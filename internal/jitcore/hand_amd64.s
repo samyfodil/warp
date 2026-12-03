@@ -619,9 +619,9 @@ TEXT ·handTruthy(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ AX, $const_hkKindNull
 	JEQ  falsy
 	CMPQ AX, $const_hkKindObject
-	JEQ  truthy
+	JEQ  object
 	CMPQ AX, $const_hkKindFunction
-	JEQ  truthy
+	JEQ  object
 	CMPQ AX, $const_hkKindSymbol
 	JEQ  truthy
 	CMPQ AX, $const_hkKindString
@@ -639,6 +639,11 @@ truthy:
 boolean:
 	MOVQ 8(DI)(R8*1), AX
 	JMP  answer
+object:
+	MOVL 8(DI)(R8*1), AX
+	TESTB $const_hkUndetectableAux, const_hkUndetectableByteOff(SI)(AX*1)
+	JEQ  truthy
+	JMP  falsy
 str:
 	// A string's length, flat or a concatenation, is the u32 at its body's start.
 	MOVQ 8(DI)(R8*1), AX
@@ -7963,9 +7968,9 @@ TEXT ·handBoolean(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ R9, $const_hkKindNull
 	JEQ  answer
 	CMPQ R9, $const_hkKindObject
-	JEQ  truthy
+	JEQ  object
 	CMPQ R9, $const_hkKindFunction
-	JEQ  truthy
+	JEQ  object
 	CMPQ R9, $const_hkKindSymbol
 	JEQ  truthy
 	CMPQ R9, $const_hkKindString
@@ -7982,6 +7987,11 @@ truthy:
 	JMP  answer
 boolean:
 	MOVQ 40(DI)(R8*1), BX
+	JMP  answer
+object:
+	MOVL 40(DI)(R8*1), R9
+	TESTB $const_hkUndetectableAux, const_hkUndetectableByteOff(SI)(R9*1)
+	JEQ  truthy
 	JMP  answer
 str:
 	// A string's length, flat or a concatenation, is the u32 at its body's start.

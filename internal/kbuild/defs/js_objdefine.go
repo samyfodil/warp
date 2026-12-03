@@ -55,10 +55,11 @@ func descFields(b *kbuild.B, desc kbuild.V, other func()) (has func(int) kbuild.
 	return has, val
 }
 
-// truthy is ToBoolean of v, a value read from the heap (so no value.KindSmi), when v is no string or
-// BigInt, which end the path at other.
+// truthy is ToBoolean of v, a value read from the heap (so no value.KindSmi), when v is no string,
+// BigInt or undetectable object, which end the path at other.
 func truthy(b *kbuild.B, v kbuild.Pair, other func()) kbuild.C {
 	b.If(b.Or2(b.Eq(v.Kind, b.Const(value.KindString)), b.Eq(v.Kind, b.Const(value.KindBigInt))), other)
+	ifUndetectable(b, v, other)
 	t := b.Var(b.Const(1))
 	b.If(b.Or2(b.Eq(v.Kind, b.Const(value.KindUndefined)), b.Eq(v.Kind, b.Const(value.KindNull))), func() { t.Set(b.Const(0)) })
 	b.If(b.And2(b.Eq(v.Kind, b.Const(value.KindBool)), b.Zero(v.Payload)), func() { t.Set(b.Const(0)) })

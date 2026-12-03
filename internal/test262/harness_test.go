@@ -127,6 +127,13 @@ func installDollar262(v *jsruntime.VM) error {
 	if err := v.SetProperty(d262, "createRealm", cr); err != nil {
 		return err
 	}
+	dda, err := newIsHTMLDDA(v)
+	if err != nil {
+		return err
+	}
+	if err := v.SetProperty(d262, "IsHTMLDDA", dda); err != nil {
+		return err
+	}
 	if err := installAgent(v, d262); err != nil {
 		return err
 	}
@@ -198,6 +205,29 @@ func hostEvalScript(v *jsruntime.VM, _ value.Value, args []value.Value) (value.V
 // hostDetachArrayBuffer is $262.detachArrayBuffer(buf): detaches the ArrayBuffer (returns null).
 func hostDetachArrayBuffer(v *jsruntime.VM, _ value.Value, args []value.Value) (value.Value, error) {
 	return v.DetachArrayBuffer(argAt(args, 0))
+}
+
+// newIsHTMLDDA makes $262.IsHTMLDDA: an object with the [[IsHTMLDDA]] slot that, called with no
+// argument or "", returns null (INTERPRETING.md).
+func newIsHTMLDDA(v *jsruntime.VM) (value.Value, error) {
+	call, err := v.DefineHostFunc(func(v *jsruntime.VM, _ value.Value, args []value.Value) (value.Value, error) {
+		if a := argAt(args, 0); a == value.Undefined || a.IsString() && v.ToString(a) == "" {
+			return value.Null, nil
+		}
+		return value.Undefined, nil
+	})
+	if err != nil {
+		return value.Undefined, err
+	}
+	object, err := v.GetProperty(v.GlobalThis(), "Object")
+	if err != nil {
+		return value.Undefined, err
+	}
+	proto, err := v.GetProperty(object, "prototype")
+	if err != nil {
+		return value.Undefined, err
+	}
+	return v.NewTemplateInstance(nil, nil, call, true, proto)
 }
 
 func argAt(args []value.Value, i int) value.Value {

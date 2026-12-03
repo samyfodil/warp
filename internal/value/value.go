@@ -229,11 +229,23 @@ const CharTableSlots = 128
 // against the object on every use. The cell is untraced; vm.markRoots marks each held array.
 const EnumCacheSlots = 64
 
+// KindBitUndetectable is the bit an undetectable object (ObjUndetectableAux) tests as in a kind-set mask
+// (OpNullishTest, OpTypeofIs): KindElemDesc's, a kind no tested value has, whose typeof name is
+// "undefined" (docs/81).
+const KindBitUndetectable = KindElemDesc
+
+// UndetectableMatters reports whether kind-set mask answers an undetectable object otherwise than an
+// object or a function, so that a test of it reads the mark.
+func UndetectableMatters(mask uint64) bool {
+	u := mask >> KindBitUndetectable & 1
+	return mask>>KindObject&1 != u || mask>>KindFunction&1 != u
+}
+
 // TypeofNameForKind maps a value kind (word[0]) to its JS typeof result — the single source of
 // truth behind the lowered tiers' TagTypeofTable and, transitively, vm.typeOf (both intern the
-// same names, so results are ref-identical across tiers). typeof is a TOTAL function of the kind:
-// null is "object", and a callable Proxy is already KindFunction at creation (proxy.go), so no
-// runtime re-classification exists anywhere. INTERNAL kinds (Missing/Box/ElemDesc/Env and the
+// same names, so results are ref-identical across tiers). typeof is a function of the kind but for an
+// undetectable object (ObjUndetectableAux), whose typeof is "undefined": null is "object", and a
+// callable Proxy is already KindFunction at creation (proxy.go). INTERNAL kinds (Missing/Box/ElemDesc/Env and the
 // load-time Const placeholders) never flow into a typeof operand; they map to "undefined"
 // defensively so a masked table index still reads a sane entry.
 func TypeofNameForKind(kind uint64) string {
@@ -1422,6 +1434,12 @@ const (
 	// byte load. vm.directCap derives the same number from the header Size.
 	ObjCapExtraByteOff  = 3
 	ObjCapExtraAuxShift = 8 // the byte's position within the u16 Aux
+
+	// ObjUndetectableAux, in an object cell's Aux (its low byte, cell offset ObjUndetectableByteOff),
+	// marks an object with ECMAScript's [[IsHTMLDDA]] slot (docs/81): ToBoolean false, typeof
+	// "undefined", == to null and undefined. Set once, by an embedder's object template.
+	ObjUndetectableAux     = 1
+	ObjUndetectableByteOff = 2
 
 	// Object-level flags (the u32 at ObjFlagsOff). Stored with INVERTED polarity vs the per-property
 	// PropFlags below: a freshly Alloc-zeroed object body reads as extensible, so default-zero is the

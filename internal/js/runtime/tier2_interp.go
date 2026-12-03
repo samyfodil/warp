@@ -251,6 +251,7 @@ func (h *tier2Host) Reg(r uint16) value.Value           { return h.vm.getReg(h.f
 func (h *tier2Host) SetReg(r uint16, v value.Value)     { h.vm.setReg(h.frame, r, v) }
 func (h *tier2Host) This() value.Value                  { return h.vm.readThis(h.frame, h.proto.NumRegs) }
 func (h *tier2Host) Truthy(v value.Value) bool          { return h.vm.toBoolean(v) }
+func (h *tier2Host) KindBit(v value.Value) uint         { return h.vm.kindBit(v) }
 func (h *tier2Host) StrictEquals(v, w value.Value) bool { return h.vm.strictEquals(v, w) }
 
 // Poll is the bytecode tier's check between instructions (dispatchLoop's), at a back edge.

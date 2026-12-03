@@ -699,7 +699,8 @@ const (
 	// `R[B] == undefined` (and their negations) to a single KIND test: the value's kind word is looked
 	// up in the immediate kind-bitmask in C — bit k set ⟺ value KIND k satisfies the comparison. `=== null`
 	// → mask {KindNull}; `=== undefined` → mask {KindUndefined}; loose `== null`/`== undefined` → mask
-	// {KindNull, KindUndefined} (null == undefined, and both are == only to each other/themselves). No
+	// {KindNull, KindUndefined, value.KindBitUndetectable} (null == undefined, and both are == only to
+	// each other and an undetectable object, which tests as that bit: docs/81). No
 	// null/undefined operand is materialized and no equality service runs. Cannot throw (a kind read is
 	// pure/total). The compiler emits the negation via OpNot for `!==` / `!=`.
 	OpNullishTest Op = 166 // A=dst B=x C=kindMask   R[A] = Bool((1<<kind(R[B])) & C != 0)

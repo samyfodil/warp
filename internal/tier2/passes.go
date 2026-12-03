@@ -606,7 +606,7 @@ func foldValue(f *Func, v *Value) {
 			kind = value.KindNumber
 		case a.Op == OpBoxBool:
 			kind = value.KindBool
-		case a.Op == OpConst:
+		case a.Op == OpConst && (!a.AuxV.IsObjectLike() || v.Op == OpIsNullish || !value.UndetectableMatters(uint64(v.Aux))):
 			kind = a.AuxV.Kind
 		default:
 			return

@@ -112,7 +112,8 @@ func (h *HotAsm) TruthyVec(g, x int) int {
 	}
 	boolean := is(value.KindBool)
 	no := []int{is(value.KindUndefined), is(value.KindNull)}
-	yes := []int{is(value.KindObject), is(value.KindFunction), is(value.KindSymbol)}
+	object := []int{is(value.KindObject), is(value.KindFunction)}
+	yes := []int{is(value.KindSymbol)}
 	str := is(value.KindString)
 	fail := len(h.a.buf)
 	h.a.emit32(0xB5000000 | 9)                         // cbnz x9: not a Number
@@ -120,6 +121,11 @@ func (h *HotAsm) TruthyVec(g, x int) int {
 	h.a.emit32(0x1E602008 | HotScratch<<5)             // fcmp d30, #0.0: ±0 and NaN are false
 	no = append(no, h.bcond(0), h.bcond(6))            // b.eq, b.vs
 	yes = append(yes, h.Jump())
+	for _, s := range object {
+		h.Patch(s, h.Len())
+	}
+	h.a.emit32(0x4E183C00 | uint32(x)<<5 | 16) // umov x16, vx.d[1]
+	yes, no = h.markTruthy(yes, no)
 	h.Patch(str, h.Len())
 	h.a.emit32(0x4E183C00 | uint32(x)<<5 | 16) // umov x16, vx.d[1]
 	h.arenaAddr(16)

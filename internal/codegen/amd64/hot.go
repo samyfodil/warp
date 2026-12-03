@@ -486,6 +486,12 @@ func (h *HotAsm) SetBool(d int, fails []int) {
 func (h *HotAsm) KindIn(g int, r uint16, mask uint64) {
 	h.a.emit(0x48, 0x8B, 0x8F) // mov rcx, [rdi+kind]
 	h.a.u32(slot(r))
+	if value.UndetectableMatters(mask) {
+		at := h.objectKind()
+		h.a.emit(0x8B, 0x87) // mov eax, [rdi+payload]
+		h.a.u32(slot(r) + payloadOff)
+		h.markedKind(at)
+	}
 	h.a.emit(0x48, 0xB8) // mov rax, mask
 	h.a.u64(mask)
 	h.a.emit(0x48, 0x0F, 0xA3, 0xC8) // bt rax, rcx
@@ -600,12 +606,37 @@ func (h *HotAsm) CheckBoolVec(g, x int) int {
 // KindInVec is general register g = whether XMM x's kind is in mask.
 func (h *HotAsm) KindInVec(g, x int, mask uint64) {
 	h.a.emit(0x66, 0x48|byte(x>>3)<<2, 0x0F, 0x7E, 0xC1|byte(x&7)<<3) // movq rcx, x
-	h.a.emit(0x48, 0xB8)                                              // mov rax, mask
+	if value.UndetectableMatters(mask) {
+		at := h.objectKind()
+		h.vecPayload(HotScratch, x)
+		h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xF0) // movq rax, xmm14
+		h.markedKind(at)
+	}
+	h.a.emit(0x48, 0xB8) // mov rax, mask
 	h.a.u64(mask)
 	h.a.emit(0x48, 0x0F, 0xA3, 0xC8) // bt rax, rcx
 	h.a.emit(0x0F, 0x92, 0xC0)       // setc al
 	h.a.emit(0x0F, 0xB6, 0xC0)       // movzx eax, al
 	h.MoveI(g, 0)
+}
+
+// objectKind begins a test of the kind in RCX for an object or a function, returning the site of
+// its branch past.
+func (h *HotAsm) objectKind() int {
+	h.a.emit(0x48, 0x8D, 0x41, byte(0x100-value.KindObject))        // lea rax, [rcx-KindObject]
+	h.a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject) // cmp rax, function less object
+	h.a.emit(0x77, 0)                                               // ja past
+	return len(h.a.buf)
+}
+
+// markedKind ends objectKind's test: the object whose ref EAX holds puts value.KindBitUndetectable
+// in RCX when it is undetectable (docs/81).
+func (h *HotAsm) markedKind(at int) {
+	h.a.emit(0xF6, 0x44, 0x06, value.ObjUndetectableByteOff, value.ObjUndetectableAux) // test byte [rsi+rax+mark], mark
+	h.a.emit(0x74, 5)                                                                  // jz past
+	h.a.emit(0xB9)                                                                     // mov ecx, KindBitUndetectable
+	h.a.u32(value.KindBitUndetectable)
+	h.a.buf[at-1] = byte(len(h.a.buf) - at)
 }
 
 // StoreBoxNum stores a value that holds no ref (no barrier) into the box whose ref general register
@@ -640,7 +671,8 @@ func (h *HotAsm) Truthy(g int, r uint16) int {
 	}
 	boolean := is(value.KindBool)
 	no := []int{is(value.KindUndefined), is(value.KindNull)}
-	yes := []int{is(value.KindObject), is(value.KindFunction), is(value.KindSymbol)}
+	object := []int{is(value.KindObject), is(value.KindFunction)}
+	yes := []int{is(value.KindSymbol)}
 	str := is(value.KindString)
 	h.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 	fail := h.a.jLongCond(0x85)
@@ -649,6 +681,12 @@ func (h *HotAsm) Truthy(g int, r uint16) int {
 	h.sse(0x66, 0x2E, HotScratch, hotScratch2)                // ucomisd: ±0 and NaN are false
 	no = append(no, h.a.jLongCond(0x8A), h.a.jLongCond(0x84)) // jp, je
 	yes = append(yes, h.Jump())
+	for _, s := range object {
+		h.Patch(s, h.Len())
+	}
+	h.a.emit(0x8B, 0x87) // mov eax, [rdi+payload]
+	h.a.u32(slot(r) + payloadOff)
+	yes, no = h.markTruthy(yes, no)
 	h.Patch(str, h.Len())
 	h.a.emit(0x8B, 0x87) // mov eax, [rdi+payload]
 	h.a.u32(slot(r) + payloadOff)
@@ -673,6 +711,13 @@ func (h *HotAsm) Truthy(g int, r uint16) int {
 		h.Patch(s, h.Len())
 	}
 	return fail
+}
+
+// markTruthy adds to yes and no the branches for the object or function whose ref EAX holds: no
+// when it is undetectable (docs/81).
+func (h *HotAsm) markTruthy(yes, no []int) ([]int, []int) {
+	h.a.emit(0xF6, 0x44, 0x06, value.ObjUndetectableByteOff, value.ObjUndetectableAux) // test byte [rsi+rax+mark], mark
+	return append(yes, h.a.jLongCond(0x84)), append(no, h.Jump())
 }
 
 // SlotIs is the branch sites taken when window slot r does not hold exactly kind and payload.

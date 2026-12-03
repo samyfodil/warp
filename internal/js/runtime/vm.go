@@ -2043,7 +2043,24 @@ func (vm *VM) toBoolean(v value.Value) bool {
 	if v.IsBigInt() {
 		return vm.readU32(v.Ref(), value.BigSignOff) != value.BigZero // 0n is false
 	}
+	if v.IsObjectLike() {
+		return !vm.undetectable(v)
+	}
 	return value.ToBoolean(v)
+}
+
+// undetectable reports whether v is an object with the [[IsHTMLDDA]] slot (docs/81).
+func (vm *VM) undetectable(v value.Value) bool {
+	return v.IsObjectLike() && vm.mem.Cell(mem.Ref(v.Ref())).Aux&value.ObjUndetectableAux != 0
+}
+
+// kindBit is the bit v tests as in a kind-set mask (OpNullishTest): its kind's, or
+// value.KindBitUndetectable for an undetectable object.
+func (vm *VM) kindBit(v value.Value) uint {
+	if vm.undetectable(v) {
+		return value.KindBitUndetectable
+	}
+	return uint(v.Kind)
 }
 
 // toInt32 / toUint32 apply JS ToInt32 / ToUint32: ToNumber the value, then reduce to 32 bits.
@@ -2085,7 +2102,7 @@ func (vm *VM) abstractEquals(a, b value.Value) (bool, error) {
 	aNullish := a == value.Null || a == value.Undefined
 	bNullish := b == value.Null || b == value.Undefined
 	if aNullish || bNullish {
-		return aNullish && bNullish, nil
+		return aNullish && bNullish || aNullish && vm.undetectable(b) || bNullish && vm.undetectable(a), nil
 	}
 	// BigInt == Number/String/Boolean compares by mathematical value. A BigInt vs an OBJECT operand must
 	// not take this path: spec Abstract Equality ToPrimitive's the object (steps 9-10) before the
@@ -2198,7 +2215,7 @@ func (vm *VM) typeOf(v value.Value) (value.Value, error) {
 		idx, name = 1, value.TypeNameString
 	case v.IsBool():
 		idx, name = 2, value.TypeNameBoolean
-	case v == value.Undefined:
+	case v == value.Undefined || vm.undetectable(v):
 		idx, name = 3, value.TypeNameUndefined
 	case v.IsSymbol():
 		idx, name = 4, value.TypeNameSymbol
@@ -4801,14 +4818,14 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// typeof R[b] === Strings[c] as an integer KIND test: no type-name string is built and no string
 			// compare runs. TypeofNameForKind is the single source of truth behind vm.typeOf, so it equals the
 			// target literal iff typeof matches (a non-typeof-name literal never does). Pure/total, cannot throw.
-			got := value.TypeofNameForKind(vm.getReg(frame, b).Kind)
+			got := value.TypeofNameForKind(uint64(vm.kindBit(vm.getReg(frame, b))))
 			vm.setReg(frame, a, value.Bool(got == vm.art.Strings[c]))
 		case bytecode.OpNullishTest:
 			// R[b] === null / === undefined / == null / == undefined as a KIND test: no null/undefined operand is
 			// materialized and no equality service runs. C is an immediate kind-bitmask (bit k set iff kind k
 			// satisfies the comparison): `=== null` is {KindNull}, `=== undefined` {KindUndefined}, loose
 			// `== null`/`== undefined` {KindNull, KindUndefined}. Cannot throw.
-			vm.setReg(frame, a, value.Bool((uint(1)<<vm.getReg(frame, b).Kind)&uint(c) != 0))
+			vm.setReg(frame, a, value.Bool((uint(1)<<vm.kindBit(vm.getReg(frame, b)))&uint(c) != 0))
 		case bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr:
 			bv, cv := vm.getReg(frame, b), vm.getReg(frame, c)
 			if bv.IsNumber() && cv.IsNumber() { // inline the number fast path: skip bitBinop's ToPrimitive/BigInt dispatch

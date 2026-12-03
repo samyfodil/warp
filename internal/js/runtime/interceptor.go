@@ -130,6 +130,55 @@ func (vm *VM) NewInterceptedObject(named, indexed Interceptor, proto value.Value
 		p = proto.Ref()
 	}
 	vm.writeU32(target.Ref(), value.ObjProtoOff, p)
+	return vm.intercept(target, named, indexed)
+}
+
+// NewTemplateInstance makes an instance of a V8 object template (docs/81): callable through call, a
+// host function's template (NewHostInstance), when call is one, else an ordinary object; intercepted
+// by named and indexed when either is set (NewInterceptedObject); with the [[IsHTMLDDA]] slot when
+// undetectable. Its prototype is proto, an object or null. A callable instance has no own length or
+// name, and call's Go function gets it as its HostData.
+func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, undetectable bool, proto value.Value) (value.Value, error) {
+	var obj value.Value
+	var err error
+	if call.IsFunction() {
+		// Its data is the instance, written once that is made.
+		if obj, err = vm.NewHostInstance(call, call); err != nil {
+			return value.Undefined, err
+		}
+		vm.markNonConstructor(obj)
+		for _, name := range []string{"length", "name"} {
+			key, err := vm.internPropKey(name)
+			if err != nil {
+				return value.Undefined, err
+			}
+			vm.deleteProp(obj.Ref(), key)
+		}
+	} else if obj, err = vm.newObject(); err != nil {
+		return value.Undefined, err
+	}
+	if _, err := vm.ordinarySetProto(obj.Ref(), proto); err != nil {
+		return value.Undefined, err
+	}
+	target := obj
+	if named != nil || indexed != nil {
+		if obj, err = vm.intercept(target, named, indexed); err != nil {
+			return value.Undefined, err
+		}
+	}
+	if call.IsFunction() {
+		cell := mem.Ref(vm.objInternal(target.Ref()))
+		vm.mem.Barrier(cell)
+		vm.mem.WriteU32(cell, value.FuncFastDataOff, obj.Ref())
+	}
+	if undetectable {
+		vm.mem.Cell(mem.Ref(obj.Ref())).Aux |= value.ObjUndetectableAux
+	}
+	return obj, nil
+}
+
+// intercept makes the intercepted object over target, an ordinary object or function.
+func (vm *VM) intercept(target value.Value, named, indexed Interceptor) (value.Value, error) {
 	handler, err := vm.newObject()
 	if err != nil {
 		return value.Undefined, err
@@ -451,6 +500,17 @@ func (vm *VM) icSet(e *interceptorEntry, targetRef, keyRef uint32, v, receiver v
 	}
 	if hit {
 		return true, nil
+	}
+	if e.object {
+		// OrdinarySet over the own property the query reports: a read-only one refuses, which a strict
+		// store throws for.
+		flags, hit, err := ic.Query(holder, key)
+		if err != nil {
+			return false, err
+		}
+		if hit && flags&value.PropWritable == 0 {
+			return false, nil
+		}
 	}
 	return vm.setWithReceiver(vm.refValue(targetRef), keyRef, v, receiver)
 }
