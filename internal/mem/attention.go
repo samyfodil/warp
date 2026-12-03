@@ -29,15 +29,25 @@ func (m *Memory) Attention() uint64 {
 // SetAttention raises bits. Safe from any goroutine, with RequestInterrupt's protocol: the request is
 // recorded first, and a grow republishes the word from it.
 func (m *Memory) SetAttention(bits uint32) {
+	atomic.AddInt32(&m.requesting, 1)
 	atomic.OrUint32(&m.attnReq, bits)
+	if requestMidway != nil {
+		requestMidway()
+	}
 	atomic.OrUint32(attnWord(atomic.LoadPointer(&m.intrPtr)), bits)
+	atomic.AddInt32(&m.requesting, -1)
 }
 
 // ClearAttention withdraws bits (the owner, before it services what they ask for, so a request that
 // arrives meanwhile sets them again).
 func (m *Memory) ClearAttention(bits uint32) {
 	atomic.AndUint32(&m.attnReq, ^bits)
-	atomic.AndUint32(attnWord(atomic.LoadPointer(&m.intrPtr)), ^bits)
+	m.settle()
+	w := attnWord(atomic.LoadPointer(&m.intrPtr))
+	atomic.AndUint32(w, ^bits)
+	if r := atomic.LoadUint32(&m.attnReq) & bits; r != 0 {
+		atomic.OrUint32(w, r)
+	}
 }
 
 // AttentionRequested reports whether any of bits is raised.

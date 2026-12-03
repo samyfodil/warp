@@ -28,6 +28,7 @@ package mem
 import (
 	"fmt"
 	"math/bits"
+	"runtime"
 	"sync/atomic"
 	"unsafe"
 )
@@ -111,6 +112,9 @@ type Memory struct {
 	// attnReq holds the attention bits (attention.go); its header word is HdrAttention, intrPtr+4 in the
 	// same backing.
 	attnReq uint32
+	// requesting counts the RequestInterrupt and SetAttention calls between their two stores, which a
+	// withdrawal waits out (settle).
+	requesting int32
 	// birthMark is the births length at which AttnYoung is raised; negative: never.
 	birthMark int
 	// sweepGen counts Sweep cycles. A layer above that caches a raw cell ref (e.g. the VM's
@@ -1201,10 +1205,27 @@ func (m *Memory) SweepGen() uint64 { return m.sweepGen }
 // backing republishes the word's address before re-reading the request, so a racing write to the
 // old backing is never the only record of it.
 func (m *Memory) RequestInterrupt() {
+	atomic.AddInt32(&m.requesting, 1)
 	atomic.StoreUint32(&m.intrReq, 1)
+	if requestMidway != nil {
+		requestMidway()
+	}
 	w := atomic.LoadPointer(&m.intrPtr)
 	atomic.StoreUint32((*uint32)(w), 1)
 	preemptRunner(w)
+	atomic.AddInt32(&m.requesting, -1)
+}
+
+// requestMidway, when set, runs between a request's two stores.
+var requestMidway func()
+
+// settle waits for the requests between their two stores. A withdrawal that has cleared a request's
+// flag settles before it clears the word, so the request's late store to the word cannot leave it set
+// with no request behind it: code that polls the word would stop for nothing, forever.
+func (m *Memory) settle() {
+	for atomic.LoadInt32(&m.requesting) != 0 {
+		runtime.Gosched()
+	}
 }
 
 // preemptValue is what RequestInterrupt stores through HdrGPreempt (SetPreemptValue).
@@ -1251,7 +1272,12 @@ func (m *Memory) InterruptPending() bool {
 
 func (m *Memory) clearInterrupt() {
 	atomic.StoreUint32(&m.intrReq, 0)
-	atomic.StoreUint32((*uint32)(atomic.LoadPointer(&m.intrPtr)), 0)
+	m.settle()
+	w := (*uint32)(atomic.LoadPointer(&m.intrPtr))
+	atomic.StoreUint32(w, 0)
+	if atomic.LoadUint32(&m.intrReq) != 0 {
+		atomic.StoreUint32(w, 1)
+	}
 }
 
 // InterruptRequested reports whether RequestInterrupt has been called since the last ClearInterrupt.
