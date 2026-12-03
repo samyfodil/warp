@@ -5,6 +5,7 @@ package execmem
 import (
 	"encoding/binary"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"unsafe"
@@ -197,4 +198,54 @@ func BenchmarkMap(b *testing.B) {
 			unmapOwn(m)
 		}
 	})
+}
+
+// TestMapCarriesPastChunkSize: code larger than a chunk gets a chunk of its own that still holds the
+// carried code, intact, ahead of it.
+func TestMapCarriesPastChunkSize(t *testing.T) {
+	needChunks(t)
+	carried := ret(7, 64<<10)
+	arena.Lock()
+	saved := arena.carry
+	arena.carry.text, arena.carry.at = carried, 0x10040
+	arena.Unlock()
+	defer func() {
+		arena.Lock()
+		arena.carry = saved
+		arena.Unlock()
+	}()
+	b, err := Map(ret(1, chunkSize+pageSize))
+	if err != nil {
+		t.Fatal(err)
+	}
+	arena.Lock()
+	i, ok := find(addr(b))
+	if !ok {
+		arena.Unlock()
+		t.Fatal("the code is in no chunk")
+	}
+	c := arena.chunks[i]
+	arena.Unlock()
+	defer func() {
+		Unmap(b)
+		// Unmap keeps a last chunk; this one is too large to keep for the tests after.
+		arena.Lock()
+		if i, ok := find(addr(b)); ok && arena.chunks[i] == c {
+			arena.chunks = slices.Delete(arena.chunks, i, i+1)
+			c.release()
+		}
+		arena.Unlock()
+	}()
+	if c.carried == 0 {
+		t.Fatal("the code's chunk carries nothing")
+	}
+	if addr(b) < c.carried+uintptr(len(carried)) {
+		t.Fatalf("code at %#x overlaps the carried code at %#x", addr(b), c.carried)
+	}
+	if v := call(&b[0]); v != 1 {
+		t.Fatalf("the code returned %d, want 1", v)
+	}
+	if v := call(&c.rx[c.carried-base(c.rx)]); v != 7 {
+		t.Fatalf("the carried code returned %d, want 7", v)
+	}
 }
