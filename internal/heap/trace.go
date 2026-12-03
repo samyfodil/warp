@@ -64,9 +64,6 @@ func (t *Tracer) Children(v value.Value, visit func(value.Value)) {
 // accessor's getter and setter), its internal cell's, and its prototype, in Children's order.
 func (t *Tracer) ObjectChildren(ref uint32, visit func(value.Value)) {
 	h := t.H
-	if h.Mem.IsTenured(mem.Ref(ref)) {
-		return
-	}
 	// The buffer is this walk's alone while visit runs: a walk inside a visit makes its own.
 	buf := t.objBuf[:0]
 	t.objBuf = nil
