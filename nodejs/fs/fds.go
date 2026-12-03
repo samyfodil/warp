@@ -19,7 +19,13 @@ func (b *binding) openFD(path string, flags int, mode int64) (int, error) {
 	return b.st.Open(path, flags, fileMode(mode))
 }
 
-func (b *binding) closeFD(fd int) error { return b.st.Close(fd) }
+// closeFD is uv_fs_close, which on Windows leaves descriptors 0 to 2 open and succeeds.
+func (b *binding) closeFD(fd int) error {
+	if isWindows && fd >= 0 && fd <= 2 {
+		return nil
+	}
+	return b.st.Close(fd)
+}
 
 // readFD reads at pos, or at the descriptor's position for pos < 0; end of file is 0 bytes.
 func (b *binding) readFD(fd int, p []byte, pos int64) (int, error) {

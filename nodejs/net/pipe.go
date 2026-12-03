@@ -12,8 +12,9 @@ import (
 )
 
 // internalBinding('pipe_wrap'): PipeWrap (src/pipe_wrap.cc) over libuv's uv_pipe_t, on a
-// Unix-domain stream socket of the host's (or a descriptor it opens): bind to a path, listen and
-// accept, connect, and the stream itself, as conn.go does for TCP.
+// Unix-domain stream socket of the host's, a Windows host's named pipe, or a descriptor it opens:
+// bind to a name, listen and accept, connect, and the stream itself, as conn.go does for TCP
+// (pipe_unix.go, pipe_windows.go).
 
 // PipeWrap::SocketType and uv_poll's readable / writable bits.
 const (
@@ -64,9 +65,9 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 			Readable:  t.accept,
 			WantWrite: func() bool { return t.connecting != nil },
 			Writable:  t.finishConnect,
-			// uv__pipe_close: the path the pipe bound goes with it.
+			// uv__pipe_close: on Unix the path the pipe bound goes with it.
 			Closed: func() {
-				if t.pipeName != "" && t.pipeName[0] != 0 {
+				if pipeUnlinks && t.pipeName != "" && t.pipeName[0] != 0 {
 					host.FS.Remove(t.pipeName) // libuv ignores the unlink's result too
 				}
 			},
@@ -106,10 +107,7 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 		}),
 		"bind": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			name := call.Argument(0).String()
-			if err := t.socket(afUnix); err != nil {
-				return r.ToValue(streambase.UVCode(err))
-			}
-			if err := t.net.Bind(t.Fd(), &hostos.SockaddrUnix{Name: name}); err != nil {
+			if err := t.bindPipe(name); err != nil {
 				return r.ToValue(streambase.UVCode(err))
 			}
 			t.pipeName = name

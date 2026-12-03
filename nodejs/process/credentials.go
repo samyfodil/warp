@@ -58,7 +58,11 @@ func (p *proc) credentials(b *builder) {
 func (p *proc) ownProcessState(b *builder) {
 	r := p.r
 	b.method("abort", "abort", 0, func(js.FunctionCall) (js.Value, error) {
-		// node aborts: SIGABRT, which ends the process, from the process itself.
+		// node aborts: SIGABRT, which ends the process, from the process itself; on Windows
+		// _exit(134), ExitCode::kAbort.
+		if isWindows {
+			return js.Value{}, p.reallyExit(134)
+		}
 		if err := p.kill(p.h.Proc.Getpid(), int(syscall.SIGABRT)); err != nil {
 			return js.Value{}, p.cErrnoException(err, "abort")
 		}

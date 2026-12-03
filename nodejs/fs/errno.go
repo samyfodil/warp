@@ -8,6 +8,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	nodeerrors "github.com/samyfodil/warp/nodejs/errors"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 // uvMessages are libuv's uv_strerror texts, which Node puts in an fs error's message
@@ -126,9 +127,9 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 			path = pe.Path
 		}
 	}
-	dest := errorPath(r, fe.dest)
+	dest := nodehost.Of(r).ErrorPath(fe.dest)
 	if fe.syscall != "symlink" { // node namespaces a link's path, not its target
-		path = errorPath(r, path)
+		path = nodehost.Of(r).ErrorPath(path)
 	}
 	msg := code + ": " + uvMessages[code]
 	if code == "UNKNOWN" {

@@ -1,8 +1,0 @@
-birthtime kept true true
-ctime moved false
-birthtime is not ctime true
-birthtime before mtime true true
-fstat true
-lstat true
-bigint true true
-callback null true

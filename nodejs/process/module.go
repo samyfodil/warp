@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"io"
 	"os"
+	"runtime"
 	"strconv"
 	"syscall"
 
@@ -26,14 +27,26 @@ import (
 
 const ModuleName = "process"
 
-// newRelease is process.release: node's release name and its source and headers tarballs, read-only.
+var isWindows = runtime.GOOS == "windows"
+
+// newRelease is process.release: node's release name and its source and headers tarballs, and on
+// Windows its import library (node_metadata.cc), read-only.
 func newRelease(r *js.Runtime) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {
 		return js.Value{}, err
 	}
-	base := "https://nodejs.org/download/release/" + eventloop.NodeVersion + "/node-" + eventloop.NodeVersion
-	for _, kv := range [][2]string{{"name", "node"}, {"sourceUrl", base + ".tar.gz"}, {"headersUrl", base + "-headers.tar.gz"}} {
+	dir := "https://nodejs.org/download/release/" + eventloop.NodeVersion + "/"
+	base := dir + "node-" + eventloop.NodeVersion
+	props := [][2]string{{"name", "node"}, {"sourceUrl", base + ".tar.gz"}, {"headersUrl", base + "-headers.tar.gz"}}
+	if isWindows {
+		a := arch()
+		if a == "ia32" {
+			a = "x86"
+		}
+		props = append(props, [2]string{"libUrl", dir + "win-" + a + "/node.lib"})
+	}
+	for _, kv := range props {
 		v, err := r.ToValue(kv[1])
 		if err != nil {
 			return js.Value{}, err
@@ -99,6 +112,7 @@ func stdioBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	shut := map[int]bool{}
 	for _, e := range []struct {
 		name string
 		f    js.Func
@@ -131,18 +145,29 @@ func stdioBinding(r *js.Runtime) (js.Value, error) {
 			_, err = w.Write(data)
 			return js.Value{}, err
 		}},
-		// shutdown(cb) completes a stdio pipe's end() as libuv's shutdown request does on node's stdio
-		// handles, which do not keep the process alive: cb runs in the poll phase of a later turn of
-		// the loop, and not at all if nothing else keeps the loop running.
+		// shutdown(fd, cb) completes a stdio stream's end() as libuv's shutdown request does on node's
+		// stdio handles: cb runs in the poll phase of a later turn of the loop. On Unix the handle
+		// does not keep the process alive, so cb does not run at all if nothing else keeps the loop
+		// running. On Windows the request keeps the loop alive, and a stream shut down already
+		// finishes at once (UV_ENOTCONN).
 		{"shutdown", func(call js.FunctionCall) (js.Value, error) {
+			fd, err := call.Argument(0).ToInteger()
+			if err != nil {
+				return js.Value{}, err
+			}
 			loop := eventloop.Get(r)
-			cb := call.Argument(0)
-			if loop == nil {
+			cb := call.Argument(1)
+			if loop == nil || isWindows && shut[int(fd)] {
 				return r.Call(cb, js.Value{})
 			}
 			h := loop.NewHandle()
-			h.Close()
+			if isWindows {
+				shut[int(fd)] = true
+			} else {
+				h.Close()
+			}
 			h.Post(func(r *js.Runtime) error {
+				h.Close()
 				_, err := r.Call(cb, js.Value{})
 				return err
 			})

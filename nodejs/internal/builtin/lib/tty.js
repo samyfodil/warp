@@ -100,7 +100,8 @@ function WriteStream(fd) {
   if (fd >> 0 !== fd || fd < 0)
     throw new ERR_INVALID_FD(fd);
 
-  const self = ReflectConstruct(FdWriteStream, [fd], new.target);
+  // net.Socket's options: a destroyed socket emits no 'close' of its own.
+  const self = ReflectConstruct(FdWriteStream, [fd, { emitClose: false }], new.target);
 
   const winSize = [0, 0];
   const err = getWindowSize(fd, winSize);

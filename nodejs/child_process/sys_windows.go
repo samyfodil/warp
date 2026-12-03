@@ -1,7 +1,6 @@
 package child_process
 
 import (
-	"errors"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -10,9 +9,6 @@ import (
 )
 
 const isWindows = true
-
-// errProcessDone is a kill of a child that already ended.
-var errProcessDone = errors.New("process already finished")
 
 // lookPath is os/exec's LookPath over the host's file system and the child's PATH: a name with a
 // separator or a drive is used as given, anything else is searched for along PATH, each with the
@@ -61,25 +57,4 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 		}
 	}
 	return "", syscall.ENOENT
-}
-
-// killProcess is uv_process_kill on Windows, through the host (hostos.Terminator): SIGTERM, SIGKILL,
-// SIGINT and SIGQUIT end the process (exit code 1), 0 checks that it is running, anything else is
-// ERROR_NOT_SUPPORTED.
-func killProcess(c *child, sig int) error {
-	t, ok := c.h.Proc.(hostos.Terminator)
-	if !ok {
-		return syscall.EPERM
-	}
-	switch sig {
-	case 0:
-		running, err := t.ProcessRunning(c.pid)
-		if err != nil || !running {
-			return errProcessDone
-		}
-		return nil
-	case 15, 9, 2, 3:
-		return t.TerminateProcess(c.pid, 1)
-	}
-	return syscall.Errno(50) // ERROR_NOT_SUPPORTED
 }

@@ -32,7 +32,7 @@ function dummyDestroy(err, cb) {
 // of the loop, and only if something else keeps the loop running. This _final completes the same
 // way (the stdio binding's shutdown).
 function socketFinal(cb) {
-  internalBinding('stdio').shutdown(() => cb());
+  internalBinding('stdio').shutdown(this.fd, () => cb());
 }
 
 function createWritableStdioStream(fd) {
@@ -55,7 +55,8 @@ function createWritableStdioStream(fd) {
 
     case 'PIPE':
     case 'TCP': {
-      stream = new FdWriteStream(fd);
+      // net.Socket's options: a destroyed socket emits no 'close' of its own.
+      stream = new FdWriteStream(fd, { emitClose: false });
       stream._type = 'pipe';
       stream._final = socketFinal;
       break;

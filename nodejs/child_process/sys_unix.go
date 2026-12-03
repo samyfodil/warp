@@ -12,9 +12,6 @@ import (
 
 const isWindows = false
 
-// errProcessDone is a kill of a child that already ended.
-var errProcessDone = syscall.ESRCH
-
 // lookPath is execvp's search, which libuv's child runs with the child's environment, over the
 // host's file system: a file with a slash is used as it is (relative to cwd), anything else is
 // looked up in the child's PATH.
@@ -49,14 +46,4 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 		return "", denied
 	}
 	return "", syscall.ENOENT
-}
-
-// killProcess is uv_process_kill: kill(2) through the host (hostos.Killer), 0 checking that the
-// process exists.
-func killProcess(c *child, sig int) error {
-	k, ok := c.h.Proc.(hostos.Killer)
-	if !ok {
-		return syscall.EPERM
-	}
-	return k.Kill(c.pid, sig)
 }

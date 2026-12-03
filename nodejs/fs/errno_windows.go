@@ -1,13 +1,10 @@
 package fs
 
 import (
-	"strings"
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
-	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
-	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 // On Windows libuv translates the Win32 error (uv_translate_sys_error, src/win/error.c) to its own
@@ -92,32 +89,4 @@ func rmdirErr(err error) error {
 		return syscall.ENOENT
 	}
 	return err
-}
-
-// namespacedPath is ToNamespacedPath (src/path.cc), which node gives the binding's paths on
-// Windows: a drive's resolved path with \\?\ before it, a share's with \\?\UNC\, any other
-// path as it is.
-func namespacedPath(st *nodehost.State, p string) string {
-	abs, err := st.Abs(p)
-	switch {
-	case err != nil || len(abs) <= 2:
-	case abs[0] == '\\' && abs[1] == '\\' && abs[2] != '?' && abs[2] != '.':
-		return `\\?\UNC\` + abs[2:]
-	case ('A' <= abs[0] && abs[0] <= 'Z' || 'a' <= abs[0] && abs[0] <= 'z') && abs[1] == ':' && abs[2] == '\\':
-		return `\\?\` + abs
-	}
-	return p
-}
-
-// errorPath is a path as node's UVException shows it on Windows: StringFromPath of the namespaced
-// path, which takes the \\?\ off again.
-func errorPath(r *js.Runtime, p string) string {
-	if p == "" {
-		return p
-	}
-	n := namespacedPath(nodehost.Of(r), p)
-	if rest, ok := strings.CutPrefix(n, `\\?\UNC\`); ok {
-		return `\\` + rest
-	}
-	return strings.TrimPrefix(n, `\\?\`)
 }

@@ -63,11 +63,7 @@ func (p *proc) methods(b *builder) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if p.loop != nil {
-			return js.Value{}, p.loop.ReallyExit(int(int32(code)))
-		}
-		// Without a loop, it ends the script Run is running, uncatchably, as node ends.
-		return js.Value{}, &js.EngineError{Err: &eventloop.ExitError{Code: int(int32(code))}}
+		return js.Value{}, p.reallyExit(int(int32(code)))
 	})
 	b.method("_kill", "_kill", 0, p.rawKill)
 	b.jsMethod("loadEnvFile", "loadEnvFile", 0, p.loadEnvFile)
@@ -193,12 +189,15 @@ func (p *proc) rawKill(call js.FunctionCall) (js.Value, error) {
 	return r.ToValue(0)
 }
 
-func (p *proc) kill(pid, sig int) error {
-	k, ok := p.h.Proc.(hostos.Killer)
-	if !ok {
-		return syscall.EPERM
+func (p *proc) kill(pid, sig int) error { return builtin.Kill(p.h.Proc, pid, sig) }
+
+// reallyExit ends the process with code. Without a loop it ends the script Run is running,
+// uncatchably, as node ends.
+func (p *proc) reallyExit(code int) error {
+	if p.loop != nil {
+		return p.loop.ReallyExit(code)
 	}
-	return k.Kill(pid, sig)
+	return &js.EngineError{Err: &eventloop.ExitError{Code: code}}
 }
 
 // killMethod is process.kill(pid[, signal]): signal (SIGTERM when falsy) by number or name.
@@ -626,15 +625,13 @@ func (p *proc) loadEnvFile(call js.FunctionCall) (js.Value, error) {
 			path = vp.String()
 		}
 	}
-	full := path
-	if !strings.HasPrefix(path, "/") && runtime.GOOS != "windows" {
-		if wd, err := p.st.Cwd(); err == nil {
-			full = wd + "/" + path
-		}
+	full, err := p.st.Abs(path)
+	if err != nil {
+		full = path
 	}
 	f, err := p.h.FS.Open(full)
 	if err != nil {
-		return js.Value{}, builtin.UVException(r, syscall.ENOENT, "open", path, "")
+		return js.Value{}, builtin.UVException(r, syscall.ENOENT, "open", p.st.ErrorPath(path), "")
 	}
 	data, err := io.ReadAll(f)
 	f.Close()

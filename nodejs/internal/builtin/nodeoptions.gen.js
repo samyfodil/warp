@@ -4,7 +4,8 @@
 //
 //	node --expose-internals nodeoptions.gen.js > nodeoptions.json
 //
-// and on darwin, whose build iterates the table in another order, into nodeoptions_darwin.json.
+// and on darwin and Windows, whose builds iterate the table in other orders, into
+// nodeoptions_darwin.json and nodeoptions_windows.json.
 'use strict';
 const { internalBinding } = require('internal/test/binding');
 const o = internalBinding('options');

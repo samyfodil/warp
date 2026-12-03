@@ -39,10 +39,11 @@ type conn struct {
 }
 
 type connectReq struct {
-	obj     js.Value
-	wrap    *eventloop.AsyncWrap
-	err     int    // a connect error to deliver from the poll phase (ECONNREFUSED)
-	untrack func() // out of the loop's pending requests
+	obj       js.Value
+	wrap      *eventloop.AsyncWrap
+	err       int    // a connect error to deliver from the poll phase (ECONNREFUSED)
+	connected bool   // connected when made (a Windows pipe), delivered from the poll phase too
+	untrack   func() // out of the loop's pending requests
 }
 
 func connOf(r *js.Runtime, v js.Value) (*conn, error) {
@@ -311,11 +312,17 @@ func (t *conn) listen(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 	if t.delayedErr != 0 {
 		return r.ToValue(t.delayedErr)
 	}
-	if err := t.socket(defaultFamily); err != nil {
-		return r.ToValue(streambase.UVCode(err))
-	}
-	if err := t.net.Listen(t.Fd(), int(backlog)); err != nil {
-		return r.ToValue(streambase.UVCode(err))
+	if t.kind == kindPipe {
+		if err := t.listenPipe(int(backlog)); err != nil {
+			return r.ToValue(streambase.UVCode(err))
+		}
+	} else {
+		if err := t.socket(defaultFamily); err != nil {
+			return r.ToValue(streambase.UVCode(err))
+		}
+		if err := t.net.Listen(t.Fd(), int(backlog)); err != nil {
+			return r.ToValue(streambase.UVCode(err))
+		}
 	}
 	t.listening = true
 	t.Activate()
@@ -330,7 +337,7 @@ func (t *conn) listen(r *js.Runtime, call js.FunctionCall) (js.Value, error) {
 func (t *conn) accept() error {
 	r := t.R
 	for t.listening && !t.Closing() {
-		fd, _, err := t.net.Accept(t.Fd(), false)
+		fd, err := t.acceptFd()
 		if err != nil {
 			if hostos.WouldBlock(err) || errors.Is(err, syscall.EINTR) ||
 				streambase.UVCode(err) == streambase.UVErr("ECONNABORTED") {
@@ -400,8 +407,15 @@ func (t *conn) dial(r *js.Runtime, req js.Value, family int, sa hostos.Sockaddr,
 	if t.connecting != nil {
 		return r.ToValue(streambase.UVErr("EALREADY"))
 	}
-	if err := t.socket(family); err != nil {
-		return r.ToValue(streambase.UVCode(err))
+	var opened bool
+	var openErr error
+	if ua, ok := sa.(*hostos.SockaddrUnix); ok && t.kind == kindPipe {
+		opened, openErr = t.connectPipe(ua.Name)
+	}
+	if !opened {
+		if err := t.socket(family); err != nil {
+			return r.ToValue(streambase.UVCode(err))
+		}
 	}
 	var cr *connectReq
 	if err := t.Loop.WithDefaultTrigger(t.Wrap.ID, func() error {
@@ -414,6 +428,16 @@ func (t *conn) dial(r *js.Runtime, req js.Value, family int, sa hostos.Sockaddr,
 		return js.Value{}, err
 	}
 	t.connecting = cr
+	if opened {
+		if openErr != nil {
+			cr.err = streambase.UVCode(openErr)
+		} else {
+			cr.connected = true
+		}
+		t.Activate()
+		t.Handle.Post(func(*js.Runtime) error { return t.finishConnect() })
+		return r.ToValue(0)
+	}
 	if armBeforeConnect {
 		if err := t.Arm(); err != nil {
 			t.connecting = nil
@@ -459,7 +483,7 @@ func (t *conn) finishConnect() error {
 	}
 	t.connecting = nil
 	status := cr.err
-	if status == 0 {
+	if status == 0 && !cr.connected {
 		if err := socketError(t.net, t.Fd()); err != nil {
 			if errors.Is(err, syscall.EINPROGRESS) {
 				t.connecting = cr

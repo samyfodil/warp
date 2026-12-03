@@ -273,7 +273,7 @@ func (b *binding) mkdirp(path string, mode os.FileMode) (string, error) {
 		}
 		first, perr := b.mkdirp(parent, mode)
 		if errors.Is(perr, iofs.ErrExist) {
-			perr = syscall.ENOTDIR // MKDirpSync's: a parent that is no directory
+			perr = hostos.ErrNotDir // MKDirpSync's: a parent that is no directory
 		}
 		if perr != nil {
 			return "", perr
@@ -421,7 +421,7 @@ func (b *binding) readDir(path string) ([]os.DirEntry, error) {
 	if err != nil {
 		// uv_fs_scandir of a file is ENOTDIR, which Windows' own error does not say.
 		if fi, serr := d.Stat(); serr == nil && !fi.IsDir() {
-			return nil, syscall.ENOTDIR
+			return nil, hostos.ErrNotDir
 		}
 	}
 	slices.SortFunc(ents, func(x, y os.DirEntry) int { return strings.Compare(x.Name(), y.Name()) })
@@ -626,7 +626,7 @@ var ops = map[string]op{
 			if first == "" {
 				return nil, nil
 			}
-			return namespacedPath(b.st, first), nil
+			return b.st.NamespacedPath(first), nil
 		}
 	}},
 	// rm(path, recursive, force) is Node's rmSync: a missing path is an lstat ENOENT (ignored with

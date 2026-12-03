@@ -8,4 +8,4 @@ listening ["GetAddrInfoReqWrap","TCPServerWrap"] ["Server"] ["GetAddrInfoReqWrap
 connecting ["GetAddrInfoReqWrap","TCPServerWrap","TCPSocketWrap"] ["Server","Socket"] ["GetAddrInfoReqWrap"]
 connected ["ConnectWrap","TCPServerWrap","TCPSocketWrap","TCPSocketWrap"] ["Server","Socket","Socket"] ["TCPConnectWrap"]
 writing ["ConnectWrap","TCPServerWrap","TCPSocketWrap","TCPSocketWrap"] ["Server","Socket","Socket"] ["TCPConnectWrap"]
-closing ["ConnectWrap","TCPServerWrap","TCPSocketWrap","TCPSocketWrap","PipeWrap"] ["Server","Socket","Socket","Socket"] ["TCPConnectWrap"]
+closing ["ConnectWrap","TCPServerWrap","TCPSocketWrap","TCPSocketWrap"] ["Server","Socket","Socket"] ["TCPConnectWrap"]

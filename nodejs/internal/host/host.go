@@ -90,7 +90,7 @@ func (s *State) Chdir(dir string) error {
 		return err
 	}
 	if !fi.IsDir() {
-		return syscall.ENOTDIR
+		return hostos.ErrNotDir
 	}
 	s.mu.Lock()
 	s.cwd = p
@@ -113,7 +113,7 @@ func (s *State) Abs(path string) (string, error) {
 		// environment remembers for it ("=C:"), else its root.
 		vol := filepath.VolumeName(path)
 		switch {
-		case vol == "" && path != "" && os.IsPathSeparator(path[0]):
+		case vol == "" && path != "" && (path[0] == '\\' || path[0] == '/'):
 			return filepath.Clean(filepath.VolumeName(wd) + path), nil
 		case vol != "" && !strings.EqualFold(vol, filepath.VolumeName(wd)):
 			dir, ok := s.Host.LookupEnv("=" + strings.ToUpper(vol))
@@ -126,6 +126,36 @@ func (s *State) Abs(path string) (string, error) {
 		}
 	}
 	return filepath.Join(wd, path), nil
+}
+
+// NamespacedPath is node's ToNamespacedPath: on Windows an absolute path, or a UNC one, in its long
+// form (\\?\); on Unix the path as it is.
+func (s *State) NamespacedPath(p string) string {
+	if runtime.GOOS != "windows" {
+		return p
+	}
+	abs, err := s.Abs(p)
+	switch {
+	case err != nil || len(abs) <= 2:
+	case abs[0] == '\\' && abs[1] == '\\' && abs[2] != '?' && abs[2] != '.':
+		return `\\?\UNC\` + abs[2:]
+	case ('A' <= abs[0] && abs[0] <= 'Z' || 'a' <= abs[0] && abs[0] <= 'z') && abs[1] == ':' && abs[2] == '\\':
+		return `\\?\` + abs
+	}
+	return p
+}
+
+// ErrorPath is a path as node's UVException shows it: on Windows StringFromPath of the namespaced
+// path, which takes the \\?\ off again; on Unix the path as it was given.
+func (s *State) ErrorPath(p string) string {
+	if runtime.GOOS != "windows" || p == "" {
+		return p
+	}
+	n := s.NamespacedPath(p)
+	if rest, ok := strings.CutPrefix(n, `\\?\UNC\`); ok {
+		return `\\` + rest
+	}
+	return strings.TrimPrefix(n, `\\?\`)
 }
 
 // Open opens path on the host and gives it the lowest free descriptor.

@@ -394,7 +394,7 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				if err != nil {
 					return js.Value{}, err
 				}
-				if err := killProcess(cmd, int(sig)); err != nil {
+				if err := builtin.Kill(cmd.h.Proc, cmd.pid, int(sig)); err != nil {
 					return r.ToValue(killErrno(err))
 				}
 				return r.ToValue(0)
@@ -439,10 +439,6 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 }
 
 func killErrno(err error) int {
-	if errors.Is(err, errProcessDone) {
-		n, _ := builtin.UVErrno("ESRCH")
-		return n
-	}
 	var errno syscall.Errno
 	if errors.As(err, &errno) {
 		_, n, _ := builtin.UVError(errno)
@@ -520,7 +516,7 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 				failure = why
 			}
 			mu.Unlock()
-			killProcess(cmd, killSignal)
+			builtin.Kill(cmd.h.Proc, cmd.pid, killSignal)
 		}
 		for _, p := range pipes {
 			p := p
