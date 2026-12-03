@@ -91,3 +91,6 @@ func setNonblock(r *js.Runtime, fd int) error {
 	_, err = p.Fcntl(fd, unix.F_SETFL, fl|unix.O_NONBLOCK)
 	return err
 }
+
+// unspecAddr is the address uv__udp_disconnect connects to: AF_UNSPEC.
+func unspecAddr() hostos.Sockaddr { return &hostos.SockaddrRaw{Family: afUnspec} }

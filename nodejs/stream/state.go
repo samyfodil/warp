@@ -2,6 +2,7 @@ package stream
 
 import (
 	"math"
+	"runtime"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
@@ -89,12 +90,20 @@ func (h *highWaterMarks) compute(objectMode func() (bool, error), options, duple
 
 type hwmKey struct{}
 
+// defaultBytesHWM is lib/internal/streams/state.js's default: 16KiB on Windows, 64KiB elsewhere.
+func defaultBytesHWM() float64 {
+	if runtime.GOOS == "windows" {
+		return 16 * 1024
+	}
+	return 64 * 1024
+}
+
 // hwmOf is r's default high water marks.
 func hwmOf(r *js.Runtime) *highWaterMarks {
 	if h, ok := r.Data(hwmKey{}).(*highWaterMarks); ok {
 		return h
 	}
-	h := &highWaterMarks{r: r, bytes: 64 * 1024, object: 16}
+	h := &highWaterMarks{r: r, bytes: defaultBytesHWM(), object: 16}
 	r.SetData(hwmKey{}, h)
 	return h
 }

@@ -42,16 +42,25 @@ type readyQueue interface {
 	arm(fd int, events int16) error
 	disarm(fd int)
 	// wait blocks for up to timeout (negative: until descriptors are ready) and appends the ready
-	// ones, with poll(2)'s revents, to ready.
-	wait(ready []hostos.PollFd, timeout time.Duration) ([]hostos.PollFd, error)
+	// ones, with poll(2)'s revents, to ready; woken says the poller was woken.
+	wait(ready []hostos.PollFd, timeout time.Duration) (_ []hostos.PollFd, woken bool, err error)
 	close()
 }
 
+// A wakingQueue is a readiness queue that another goroutine wakes without the wake pipe: a Windows
+// host's socket poll, whose completion port takes a packet the program posts.
+type wakingQueue interface {
+	readyQueue
+	wake()
+}
+
 // poller is what the loop's descriptors wait in: the readiness queue the poll phase waits on, or
-// the poller goroutine of a host without one. Other goroutines wake a wait through the wake pipe.
+// the poller goroutine of a host without one. Other goroutines wake a wait through the wake pipe,
+// or through the queue itself where it wakes without one.
 type poller struct {
 	mu       sync.Mutex
-	q        readyQueue // nil: the poller goroutine's poll(2) over interest
+	q        readyQueue  // nil: the poller goroutine's poll(2) over interest
+	waking   wakingQueue // q, where it wakes without the wake pipe
 	interest map[int]int16
 	watchers map[int]*IOWatcher
 	wakeR    hostos.File
@@ -121,6 +130,10 @@ func (loop *EventLoop) ioPoller() (*poller, error) {
 	p := &poller{interest: map[int]int16{}, watchers: map[int]*IOWatcher{}, drain: make([]byte, 64)}
 	loop.io = p
 	host := loop.vm.Host()
+	if q := newWakingQueue(host.Proc); q != nil {
+		p.q, p.waking = q, q
+		return p, nil
+	}
 	pl, ok := host.Proc.(hostos.Poller)
 	piper, ok2 := host.Proc.(hostos.Piper)
 	if !ok || !ok2 {
@@ -158,14 +171,17 @@ func (loop *EventLoop) ioPoller() (*poller, error) {
 
 var wakeByte = []byte{1}
 
-// wake ends the poller's wait. The lock keeps the write off a pipe closeIO closed.
+// wake ends the poller's wait. The lock keeps the wake off a pipe or queue closeIO closed.
 func (p *poller) wake() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.closed || p.wakeW == nil {
-		return
+	switch {
+	case p.closed:
+	case p.waking != nil:
+		p.waking.wake()
+	case p.wakeW != nil:
+		p.wakeW.Write(wakeByte) // a full pipe already wakes the poller
 	}
-	p.wakeW.Write(wakeByte) // a full pipe already wakes the poller
 }
 
 // pollLoop is the poller goroutine of a host without a readiness queue: poll(2) over the armed
@@ -207,7 +223,7 @@ func (loop *EventLoop) pollLoop(p *poller, pl hostos.Poller) {
 // pollQueue is uv__io_poll over the readiness queue: the loop waits in it for up to timeout
 // (negative: until something is ready), and the ready descriptors' callbacks join the poll queue in
 // the order the queue gives them. The loop waits on no goroutine: one that posts a job while it
-// waits writes the wake pipe (wakeup), and none writes it while the loop runs.
+// waits wakes the poller (wakeup), and none wakes it while the loop runs.
 func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 	var idle time.Time
 	if timeout != 0 {
@@ -219,7 +235,7 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 		loop.pendingLock.Unlock()
 		idle = time.Now()
 	}
-	ready, err := p.q.wait(p.ready[:0], timeout)
+	ready, woken, err := p.q.wait(p.ready[:0], timeout)
 	if timeout != 0 {
 		loop.sleeping.Store(nil)
 		loop.idleNs += int64(time.Since(idle))
@@ -229,13 +245,8 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 		loop.pollFailed(err)
 		return
 	}
-	woken := false
 	loop.pendingLock.Lock()
 	for _, f := range ready {
-		if f.Fd == p.wakeRfd {
-			woken = true
-			continue
-		}
 		w := p.watchers[f.Fd]
 		if w == nil || loop.terminated {
 			continue
@@ -244,7 +255,7 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 		loop.pending = append(loop.pending, pollJob{w: w, revents: f.Revents, io: true})
 	}
 	loop.pendingLock.Unlock()
-	if woken {
+	if woken && p.wakeR != nil {
 		p.drainWake()
 	}
 }
@@ -295,8 +306,10 @@ func (loop *EventLoop) closeIO() {
 	p.closed = true
 	if p.q != nil {
 		p.q.close()
-		p.wakeR.Close()
-		p.wakeW.Close()
+		if p.wakeR != nil {
+			p.wakeR.Close()
+			p.wakeW.Close()
+		}
 	} else {
 		p.wakeW.Write(wakeByte)
 	}

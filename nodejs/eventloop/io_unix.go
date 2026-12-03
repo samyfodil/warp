@@ -11,6 +11,9 @@ import (
 
 const cloexec = unix.O_CLOEXEC
 
+// A Unix host's readiness queue is woken through the wake pipe.
+func newWakingQueue(hostos.Process) wakingQueue { return nil }
+
 func setNonblock(proc hostos.Process, fd int) error {
 	p, ok := proc.(hostos.FileControl)
 	if !ok {

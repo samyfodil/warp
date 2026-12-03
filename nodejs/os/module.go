@@ -9,6 +9,7 @@ import (
 	"errors"
 	"runtime"
 	"strings"
+	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
@@ -278,7 +279,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			p, err := s.ProcessPriority(int(pid))
 			if err != nil {
-				return fail(lastArg(call), err, "uv_os_getpriority")
+				return fail(lastArg(call), priorityErr(err), "uv_os_getpriority")
 			}
 			return r.ToValue(p)
 		}},
@@ -293,7 +294,7 @@ func binding(r *js.Runtime) (js.Value, error) {
 			}
 			s, err := sys(h)
 			if err == nil {
-				err = s.SetProcessPriority(int(pid), int(prio))
+				err = priorityErr(s.SetProcessPriority(int(pid), int(prio)))
 			}
 			if err != nil {
 				if _, ferr := fail(lastArg(call), err, "uv_os_setpriority"); ferr != nil {
@@ -351,3 +352,14 @@ func credentials(r *js.Runtime) (js.Value, error) {
 	})
 	return o, err
 }
+
+// priorityErr is uv__get_handle's translation: Windows' OpenProcess refuses a pid no process has
+// with ERROR_INVALID_PARAMETER, which libuv reports as ESRCH.
+func priorityErr(err error) error {
+	if code, ok := hostos.WinError(err); ok && code == errorInvalidParameter {
+		return syscall.ESRCH
+	}
+	return err
+}
+
+const errorInvalidParameter = 87

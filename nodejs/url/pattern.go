@@ -2,6 +2,8 @@ package url
 
 import (
 	"errors"
+	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1463,10 +1465,14 @@ func (u *urlPattern) match(rp regexProvider, input patternInput, baseURL *string
 	return result, nil
 }
 
-// groupOrder lays a component's groups out in the order libstdc++'s unordered_map iterates them
-// after ada reserves room for all and inserts them in order: a key whose bucket is empty goes to
-// the front of the whole list, any other to the front of its bucket's run.
+// groupOrder lays a component's groups out in the order node's unordered_map iterates them after
+// ada reserves room for all and inserts them in order. That is libstdc++'s map, except on Windows:
+// a key whose bucket is empty goes to the front of the whole list, any other to the front of its
+// bucket's run.
 func groupOrder(input string, names []string, values []*string) componentResult {
+	if runtime.GOOS == "windows" {
+		return msvcGroupOrder(input, names, values)
+	}
 	n := len(values)
 	buckets := bucketCount(n)
 	type node struct {
@@ -1502,6 +1508,50 @@ func groupOrder(input string, names []string, values []*string) componentResult 
 		r.values = append(r.values, nd.value)
 	}
 	return r
+}
+
+// msvcGroupOrder is groupOrder for node's Windows build, whose unordered_map is MSVC's: one list of
+// the keys, each bucket a run of it, the buckets a power of two, at least 8 and at least the reserved
+// count. A key whose bucket is empty goes to the end of the list, any other before the first of its
+// bucket's run.
+func msvcGroupOrder(input string, names []string, values []*string) componentResult {
+	buckets := uint64(8)
+	for buckets < uint64(len(values)) {
+		buckets <<= 1
+	}
+	var order []int
+	first := map[uint64]int{}
+	seen := map[string]bool{}
+	for i := range values {
+		name := names[i]
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		b := msvcHash(name) & (buckets - 1)
+		at := len(order)
+		if f, ok := first[b]; ok {
+			at = slices.Index(order, f)
+		}
+		order = slices.Insert(order, at, i)
+		first[b] = i
+	}
+	r := componentResult{input: input}
+	for _, i := range order {
+		r.names = append(r.names, names[i])
+		r.values = append(r.values, values[i])
+	}
+	return r
+}
+
+// msvcHash is MSVC's std::hash<std::string> on a 64-bit target: FNV-1a.
+func msvcHash(s string) uint64 {
+	h := uint64(14695981039346656037)
+	for i := 0; i < len(s); i++ {
+		h ^= uint64(s[i])
+		h *= 1099511628211
+	}
+	return h
 }
 
 // bucketCount is the bucket count of a libstdc++ unordered_map reserved for n elements.

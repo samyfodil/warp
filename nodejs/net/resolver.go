@@ -225,7 +225,7 @@ func fqdn(name string) string {
 // exchange sends one query to s and waits for its answer, over the host's sockets.
 func (c *channel) exchange(s dnsServer, pkt []byte, local netip.Addr, tcp bool) ([]byte, int) {
 	n := c.host.Net
-	fdio, ok := c.host.Proc.(hostos.FdIO)
+	fdio, ok := c.host.Proc.(hostos.StreamIO)
 	poller, ok2 := c.host.Proc.(hostos.Poller)
 	if n == nil || !ok || !ok2 {
 		return nil, aresECONNREFUSED
@@ -276,11 +276,11 @@ func (c *channel) exchange(s dnsServer, pkt []byte, local netip.Addr, tcp bool) 
 			}
 		}
 	}
-	if err := n.Connect(fd, sa); err != nil && !errors.Is(err, syscall.EINPROGRESS) {
+	if err := n.Connect(fd, sa); err != nil && !hostos.InProgress(err) {
 		return nil, aresECONNREFUSED
 	}
 	if tcp {
-		if st := wait(eventloop.PollOut); st != aresSuccess {
+		if st := wait(eventloop.PollOut | eventloop.PollErr); st != aresSuccess {
 			return nil, st
 		}
 		if err := socketError(n, fd); err != nil {
@@ -291,7 +291,7 @@ func (c *channel) exchange(s dnsServer, pkt []byte, local netip.Addr, tcp bool) 
 		for len(framed) > 0 {
 			k, err := fdio.Write(fd, framed)
 			if err != nil {
-				if errors.Is(err, syscall.EAGAIN) {
+				if hostos.WouldBlock(err) {
 					if st := wait(eventloop.PollOut); st != aresSuccess {
 						return nil, st
 					}
@@ -311,11 +311,11 @@ func (c *channel) exchange(s dnsServer, pkt []byte, local netip.Addr, tcp bool) 
 				return nil, st
 			}
 			k, err := fdio.Read(fd, chunk)
-			if err != nil && !errors.Is(err, syscall.EAGAIN) {
-				return nil, aresECONNREFUSED
-			}
-			if k == 0 && err == nil {
+			if errors.Is(err, io.EOF) {
 				return nil, aresEBADRESP
+			}
+			if err != nil && !hostos.WouldBlock(err) {
+				return nil, aresECONNREFUSED
 			}
 			buf = append(buf, chunk[:k]...)
 		}
@@ -330,7 +330,7 @@ func (c *channel) exchange(s dnsServer, pkt []byte, local netip.Addr, tcp bool) 
 		}
 		k, _, err := n.Recvfrom(fd, buf, 0)
 		if err != nil {
-			if errors.Is(err, syscall.EAGAIN) {
+			if hostos.WouldBlock(err) {
 				continue
 			}
 			return nil, aresECONNREFUSED

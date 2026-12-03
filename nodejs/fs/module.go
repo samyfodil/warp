@@ -194,7 +194,7 @@ func fsBinding(r *js.Runtime) (js.Value, error) {
 			fd = int(n)
 		} else {
 			path := a.String()
-			if fd, err = b.openFD(path, int(flags), 0o666); err != nil {
+			if fd, err = b.openFD(path, hostFlags(int(flags)), 0o666); err != nil {
 				return js.Value{}, errors.Throw(jsError(r, wrap(err, "open", path)))
 			}
 			defer b.closeFD(fd)

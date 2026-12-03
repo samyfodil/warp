@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
@@ -471,13 +472,18 @@ const (
 )
 
 func (p *proc) getrusage(syscallName string, who int) (hostos.Rusage, error) {
-	l, ok := p.h.Proc.(hostos.Limiter)
+	l, ok := p.h.Proc.(hostos.ResourceUser)
 	if !ok || who == rusageThread && runtime.GOOS != "linux" {
 		return hostos.Rusage{}, builtin.UVException(p.r, syscall.ENOSYS, syscallName, "", "")
 	}
 	ru, err := l.Getrusage(who)
 	if err != nil {
 		return hostos.Rusage{}, builtin.UVException(p.r, err, syscallName, "", "")
+	}
+	if runtime.GOOS == "windows" {
+		// libuv reads each time through FileTimeToSystemTime: whole milliseconds, within a day.
+		ru.Utime = (ru.Utime % (24 * time.Hour)).Truncate(time.Millisecond)
+		ru.Stime = (ru.Stime % (24 * time.Hour)).Truncate(time.Millisecond)
 	}
 	return ru, nil
 }

@@ -4,7 +4,7 @@
 // data, into onread through the shared streamBaseState; a write is tried at once and what the
 // descriptor does not take is queued and finished when the poller says it is writable; shutdown
 // waits for the queue; close runs its callback in the loop's closing phase. The descriptor is
-// non-blocking and every operation on it goes through the host (hostos.FdIO).
+// non-blocking and every operation on it goes through the host (hostos.StreamIO).
 //
 // A handle's class (TCP, Pipe) builds on Stream: it supplies the descriptor and the events beyond
 // reading and writing (accepting, connecting) through Hooks.
@@ -105,7 +105,7 @@ type Stream struct {
 	Ext    any // the handle class's own state
 
 	fd      int
-	fdio    hostos.FdIO
+	fdio    hostos.StreamIO
 	watcher *eventloop.IOWatcher
 
 	reading   bool
@@ -206,7 +206,7 @@ func New(r *js.Runtime, obj js.Value, provider int) (*Stream, error) {
 	if loop == nil {
 		return nil, nerrors.Throw(r.NewError("Error", "a stream handle needs an event loop"))
 	}
-	fdio, ok := r.Host().Proc.(hostos.FdIO)
+	fdio, ok := r.Host().Proc.(hostos.StreamIO)
 	if !ok {
 		return nil, nerrors.Throw(r.NewError("Error", "the host has no descriptor I/O"))
 	}
@@ -363,7 +363,7 @@ func (st *Stream) read() error {
 			if n < len(buf) {
 				return nil
 			}
-		case errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EINTR):
+		case hostos.WouldBlock(err) || errors.Is(err, syscall.EINTR):
 			return nil
 		case err == nil || errors.Is(err, io.EOF):
 			st.eof = true
@@ -515,7 +515,7 @@ func (st *Stream) tryWrite(data []byte) (int, error) {
 			total += n
 		}
 		if err != nil {
-			if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) {
+			if hostos.WouldBlock(err) {
 				return total, nil
 			}
 			if errors.Is(err, syscall.EINTR) {

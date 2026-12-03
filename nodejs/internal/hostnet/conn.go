@@ -22,6 +22,7 @@ import (
 const (
 	pollIn  = 0x1
 	pollOut = 0x4
+	pollErr = 0x8 // a failed connect: a Windows host's poll reports it only when asked
 	// pollSlice bounds one wait, so a Close or a deadline set during it is seen.
 	pollSlice = 50 * time.Millisecond
 )
@@ -29,7 +30,7 @@ const (
 // Conn is a connected stream socket of the host's.
 type Conn struct {
 	h             *hostos.Host
-	fdio          hostos.FdIO
+	fdio          hostos.StreamIO
 	poll          hostos.Poller
 	fd            int
 	local, remote net.Addr
@@ -45,7 +46,7 @@ func Dial(ctx context.Context, h *hostos.Host, network, address string) (net.Con
 	if h == nil || h.Net == nil {
 		return nil, opErr("dial", network, address, syscall.ENOSYS)
 	}
-	fdio, ok1 := h.Proc.(hostos.FdIO)
+	fdio, ok1 := h.Proc.(hostos.StreamIO)
 	poll, ok2 := h.Proc.(hostos.Poller)
 	if !ok1 || !ok2 {
 		return nil, opErr("dial", network, address, syscall.ENOSYS)
@@ -121,7 +122,7 @@ func resolve(n hostos.Net, network, host string) ([]netip.Addr, error) {
 	return out, nil
 }
 
-func dialOne(ctx context.Context, h *hostos.Host, fdio hostos.FdIO, poll hostos.Poller, a netip.Addr, port int) (*Conn, error) {
+func dialOne(ctx context.Context, h *hostos.Host, fdio hostos.StreamIO, poll hostos.Poller, a netip.Addr, port int) (*Conn, error) {
 	n := h.Net
 	family := afInet
 	var sa hostos.Sockaddr = &hostos.SockaddrInet4{Port: port, Addr: a.As4()}
@@ -136,7 +137,7 @@ func dialOne(ctx context.Context, h *hostos.Host, fdio hostos.FdIO, poll hostos.
 		return nil, err
 	}
 	c := &Conn{h: h, fdio: fdio, poll: poll, fd: fd}
-	if err := n.Connect(fd, sa); err != nil && !errors.Is(err, syscall.EINPROGRESS) {
+	if err := n.Connect(fd, sa); err != nil && !hostos.InProgress(err) {
 		c.Close()
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func dialOne(ctx context.Context, h *hostos.Host, fdio hostos.FdIO, poll hostos.
 		c.writeDL.Store(dl.UnixNano())
 	}
 	for {
-		ready, err := c.wait(ctx, pollOut, &c.writeDL)
+		ready, err := c.wait(ctx, pollOut|pollErr, &c.writeDL)
 		if err != nil {
 			c.Close()
 			return nil, err
@@ -238,7 +239,7 @@ func (c *Conn) Read(p []byte) (int, error) {
 			return n, nil
 		case errors.Is(err, io.EOF):
 			return n, io.EOF
-		case !errors.Is(err, syscall.EAGAIN) && !errors.Is(err, syscall.EINTR):
+		case !hostos.WouldBlock(err) && !errors.Is(err, syscall.EINTR):
 			return n, &net.OpError{Op: "read", Net: "tcp", Source: c.local, Addr: c.remote, Err: err}
 		}
 		if _, err := c.wait(nil, pollIn, &c.readDL); err != nil {
@@ -260,7 +261,7 @@ func (c *Conn) Write(p []byte) (int, error) {
 		if err == nil {
 			continue
 		}
-		if !errors.Is(err, syscall.EAGAIN) && !errors.Is(err, syscall.EINTR) {
+		if !hostos.WouldBlock(err) && !errors.Is(err, syscall.EINTR) {
 			return done, &net.OpError{Op: "write", Net: "tcp", Source: c.local, Addr: c.remote, Err: err}
 		}
 		if _, err := c.wait(nil, pollOut, &c.writeDL); err != nil {
@@ -275,9 +276,7 @@ func (c *Conn) Close() error {
 	var err error
 	c.closeOnce.Do(func() {
 		c.closed.Store(true)
-		if cl, ok := c.h.Proc.(interface{ Close(int) error }); ok {
-			err = cl.Close(c.fd)
-		}
+		err = c.fdio.Close(c.fd)
 	})
 	return err
 }

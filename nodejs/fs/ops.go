@@ -50,9 +50,8 @@ type fsConstant struct {
 	value int
 }
 
-// constants is fs.constants, in src/node_constants.cc's order. The open flags are the Go runtime's
-// own values, which are what this package's open passes to the OS (Node's are the C library's; on
-// Linux and macOS the two agree).
+// constants is fs.constants, in src/node_constants.cc's order. The open flags are the C library's,
+// which hostFlags turns into the os package's for the host's OpenFile.
 func constants() []fsConstant {
 	c := []fsConstant{{"UV_FS_SYMLINK_DIR", 1}, {"UV_FS_SYMLINK_JUNCTION", 2},
 		{"O_RDONLY", os.O_RDONLY}, {"O_WRONLY", os.O_WRONLY}, {"O_RDWR", os.O_RDWR},
@@ -62,13 +61,13 @@ func constants() []fsConstant {
 		{"EXTENSIONLESS_FORMAT_JAVASCRIPT", 0}, {"EXTENSIONLESS_FORMAT_WASM", 1},
 		{"S_IFMT", sIFMT}, {"S_IFREG", sIFREG}, {"S_IFDIR", sIFDIR}, {"S_IFCHR", sIFCHR}}
 	if !isWindows {
-		c = append(c, fsConstant{"S_IFBLK", sIFBLK}, fsConstant{"S_IFIFO", sIFIFO})
+		c = append(c, fsConstant{"S_IFBLK", sIFBLK})
 	}
-	c = append(c, fsConstant{"S_IFLNK", sIFLNK})
+	c = append(c, fsConstant{"S_IFIFO", sIFIFO}, fsConstant{"S_IFLNK", sIFLNK})
 	if !isWindows {
 		c = append(c, fsConstant{"S_IFSOCK", sIFSOCK})
 	}
-	c = append(c, fsConstant{"O_CREAT", os.O_CREATE}, fsConstant{"O_EXCL", os.O_EXCL}, fsConstant{"UV_FS_O_FILEMAP", uvFSOFilemap})
+	c = append(c, fsConstant{"O_CREAT", oCreat}, fsConstant{"O_EXCL", oExcl}, fsConstant{"UV_FS_O_FILEMAP", uvFSOFilemap})
 	c = append(c, openFlags...)
 	if isWindows {
 		c = append(c, fsConstant{"S_IRUSR", 0o400}, fsConstant{"S_IWUSR", 0o200})
@@ -273,6 +272,9 @@ func (b *binding) mkdirp(path string, mode os.FileMode) (string, error) {
 			return "", err
 		}
 		first, perr := b.mkdirp(parent, mode)
+		if errors.Is(perr, iofs.ErrExist) {
+			perr = syscall.ENOTDIR // MKDirpSync's: a parent that is no directory
+		}
 		if perr != nil {
 			return "", perr
 		}
@@ -371,8 +373,12 @@ func (b *binding) copyFile(src, dest string, mode int64) error {
 	if fi.IsDir() {
 		// libuv on macOS copies with copyfile(3), which refuses a directory without
 		// COPYFILE_RECURSIVE; elsewhere the copy fails on reading it.
-		if runtime.GOOS == "darwin" {
+		// On Windows it copies with CopyFileW, which refuses one with ERROR_ACCESS_DENIED.
+		switch runtime.GOOS {
+		case "darwin":
 			return syscall.ENOTSUP
+		case "windows":
+			return syscall.EPERM
 		}
 		return syscall.EISDIR
 	}
@@ -412,6 +418,12 @@ func (b *binding) readDir(path string) ([]os.DirEntry, error) {
 	}
 	defer d.Close()
 	ents, err := d.ReadDir(-1)
+	if err != nil {
+		// uv_fs_scandir of a file is ENOTDIR, which Windows' own error does not say.
+		if fi, serr := d.Stat(); serr == nil && !fi.IsDir() {
+			return nil, syscall.ENOTDIR
+		}
+	}
 	slices.SortFunc(ents, func(x, y os.DirEntry) int { return strings.Compare(x.Name(), y.Name()) })
 	return ents, err
 }
@@ -480,7 +492,7 @@ func seconds(f float64) time.Time {
 
 var ops = map[string]op{
 	"open": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
-		path, flags, mode := call.str(0), int(call.num(1)), call.num(2)
+		path, flags, mode := call.str(0), hostFlags(int(call.num(1))), call.num(2)
 		return func() (any, error) {
 			fd, err := b.openFD(path, flags, mode)
 			if err != nil {
@@ -533,7 +545,7 @@ var ops = map[string]op{
 		}
 	}},
 	"readFile": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
-		target, flags := call.pathOrFd(0), int(call.num(1))
+		target, flags := call.pathOrFd(0), hostFlags(int(call.num(1)))
 		return func() (any, error) {
 			if target.isFd {
 				data, err := b.readAllFD(target.fd)
@@ -560,7 +572,7 @@ var ops = map[string]op{
 	}},
 	"writeFile": {4, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		target, content := call.pathOrFd(0), call.data(b, 1, async)
-		flags, mode := int(call.num(2)), fileMode(call.num(3))
+		flags, mode := hostFlags(int(call.num(2))), fileMode(call.num(3))
 		return func() (any, error) {
 			if target.isFd {
 				return nil, wrap(b.writeAllFD(target.fd, content), "write", "")
@@ -614,7 +626,7 @@ var ops = map[string]op{
 			if first == "" {
 				return nil, nil
 			}
-			return first, nil
+			return namespacedPath(b.st, first), nil
 		}
 	}},
 	// rm(path, recursive, force) is Node's rmSync: a missing path is an lstat ENOENT (ignored with
@@ -653,7 +665,7 @@ var ops = map[string]op{
 				}
 				return nil, wrap(b.st.Host.RemoveAll(p), "rmdir", path)
 			}
-			return nil, wrap(b.rmdir(path), "rmdir", path)
+			return nil, wrap(rmdirErr(b.rmdir(path)), "rmdir", path)
 		}
 	}},
 	"unlink": {1, func(b *binding, call *callArgs, _ bool) func() (any, error) {

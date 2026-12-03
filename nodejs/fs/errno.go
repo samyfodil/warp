@@ -126,6 +126,10 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 			path = pe.Path
 		}
 	}
+	dest := errorPath(r, fe.dest)
+	if fe.syscall != "symlink" { // node namespaces a link's path, not its target
+		path = errorPath(r, path)
+	}
 	msg := code + ": " + uvMessages[code]
 	if code == "UNKNOWN" {
 		msg = code + ": " + fe.err.Error()
@@ -136,8 +140,8 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 	if path != "" {
 		msg += " '" + path + "'"
 	}
-	if fe.dest != "" {
-		msg += " -> '" + fe.dest + "'"
+	if dest != "" {
+		msg += " -> '" + dest + "'"
 	}
 	e, err := r.NewError("Error", msg)
 	if err != nil {
@@ -147,7 +151,7 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 		key string
 		v   any
 	}{{"errno", errno}, {"code", code}}
-	for _, p := range []struct{ key, v string }{{"syscall", fe.syscall}, {"path", path}, {"dest", fe.dest}} {
+	for _, p := range []struct{ key, v string }{{"syscall", fe.syscall}, {"path", path}, {"dest", dest}} {
 		if p.v != "" {
 			props = append(props, struct {
 				key string

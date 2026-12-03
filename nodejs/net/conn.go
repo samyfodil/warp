@@ -294,7 +294,7 @@ func (t *conn) bind(r *js.Runtime, call js.FunctionCall, family int) (js.Value, 
 		}
 	}
 	if err := t.net.Bind(t.Fd(), sa); err != nil {
-		if errors.Is(err, syscall.EADDRINUSE) {
+		if streambase.UVCode(err) == streambase.UVErr("EADDRINUSE") {
 			t.delayedErr = streambase.UVErr("EADDRINUSE")
 			return r.ToValue(0)
 		}
@@ -332,8 +332,8 @@ func (t *conn) accept() error {
 	for t.listening && !t.Closing() {
 		fd, _, err := t.net.Accept(t.Fd(), false)
 		if err != nil {
-			if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EINTR) ||
-				errors.Is(err, syscall.ECONNABORTED) {
+			if hostos.WouldBlock(err) || errors.Is(err, syscall.EINTR) ||
+				streambase.UVCode(err) == streambase.UVErr("ECONNABORTED") {
 				return nil
 			}
 			return t.onConnection(streambase.UVCode(err), js.Value{})
@@ -362,7 +362,7 @@ func (t *conn) accept() error {
 }
 
 func (t *conn) fdClose(fd int) {
-	if fdio, ok := t.R.Host().Proc.(hostos.FdIO); ok {
+	if fdio, ok := t.R.Host().Proc.(hostos.StreamIO); ok {
 		fdio.Close(fd) // the handle that would have owned it failed to be made; nothing to report it to
 	}
 }
@@ -421,14 +421,14 @@ func (t *conn) dial(r *js.Runtime, req js.Value, family int, sa hostos.Sockaddr,
 			return r.ToValue(streambase.UVCode(err))
 		}
 	}
-	if err := t.net.Connect(t.Fd(), sa); err != nil && !errors.Is(err, syscall.EINPROGRESS) {
+	if err := t.net.Connect(t.Fd(), sa); err != nil && !hostos.InProgress(err) {
 		t.connecting = nil
 		if armBeforeConnect {
 			// Drops the connect watch armed above; the connect error is what the caller gets.
 			t.Arm()
 		}
 		// libuv delivers a refused TCP connect, and every pipe connect error, from the poll phase.
-		if t.kind == kindTCP && !errors.Is(err, syscall.ECONNREFUSED) {
+		if t.kind == kindTCP && streambase.UVCode(err) != streambase.UVErr("ECONNREFUSED") {
 			cr.untrack()
 			return r.ToValue(streambase.UVCode(err))
 		}

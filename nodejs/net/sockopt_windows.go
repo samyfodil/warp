@@ -1,53 +1,186 @@
 package net
 
 import (
+	"encoding/binary"
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
+	"golang.org/x/sys/windows"
 )
 
-// The host has no network on Windows yet (hostos.Real's Net is nil there), so tcp_wrap refuses to
-// load before any of these runs; they refuse as the host does.
+// The socket options as libuv's Windows tcp.c and udp.c set them.
 const (
-	afInet     = syscall.AF_INET
-	afInet6    = syscall.AF_INET6
-	afUnspec   = syscall.AF_UNSPEC
-	afUnix     = syscall.AF_UNIX
-	sockStream = syscall.SOCK_STREAM
-	sockDgram  = syscall.SOCK_DGRAM
+	afInet     = windows.AF_INET
+	afInet6    = windows.AF_INET6
+	afUnspec   = windows.AF_UNSPEC
+	afUnix     = windows.AF_UNIX
+	sockStream = windows.SOCK_STREAM
+	sockDgram  = windows.SOCK_DGRAM
+
+	soError = 0x1007
 )
 
-func setReuseAddr(hostos.Net, int) error            { return syscall.ENOSYS }
-func setReusePort(hostos.Net, int) error            { return syscall.ENOSYS }
-func setV6Only(hostos.Net, int, bool) error         { return syscall.ENOSYS }
-func setNoDelay(hostos.Net, int, bool) error        { return syscall.ENOSYS }
-func setKeepAlive(hostos.Net, int, bool, int) error { return syscall.ENOSYS }
-func setLingerZero(hostos.Net, int) error           { return syscall.ENOSYS }
-func socketError(hostos.Net, int) error             { return syscall.ENOSYS }
-func setNonblock(*js.Runtime, int) error            { return syscall.ENOSYS }
+// setReuseAddr: libuv's Windows bind sets no SO_REUSEADDR, which there lets another socket take a
+// port in use.
+func setReuseAddr(hostos.Net, int) error { return nil }
 
-const (
-	ipprotoIP         = 0
-	ipprotoIPv6       = 41
-	ipTTL             = 4
-	ipMulticastTTL    = 10
-	ipMulticastLoop   = 11
-	ipMulticastIf     = 9
-	ipv6UnicastHops   = 4
-	ipv6MulticastHops = 10
-	ipv6MulticastLoop = 11
-	ipv6MulticastIf   = 9
-)
+// setReusePort: Windows has no SO_REUSEPORT, and libuv refuses UV_TCP_REUSEPORT and
+// UV_UDP_REUSEPORT.
+func setReusePort(hostos.Net, int) error { return syscall.ENOTSUP }
 
-func setBroadcast(hostos.Net, int, bool) error                     { return syscall.ENOSYS }
-func bufferSize(hostos.Net, int, bool, int) (int, error)           { return 0, syscall.ENOSYS }
-func setUDPReuseAddr(hostos.Net, int) error                        { return syscall.ENOSYS }
-func setMembership4(hostos.Net, int, [4]byte, [4]byte, bool) error { return syscall.ENOSYS }
-func setMembership6(hostos.Net, int, [16]byte, int, bool) error    { return syscall.ENOSYS }
-func setSourceMembership4(hostos.Net, int, [4]byte, [4]byte, [4]byte, bool) error {
-	return syscall.ENOSYS
+func setV6Only(n hostos.Net, fd int, on bool) error {
+	return n.Setsockopt(fd, windows.IPPROTO_IPV6, windows.IPV6_V6ONLY, boolOpt(on), 0)
 }
-func setSourceMembership6(hostos.Net, int, [16]byte, [16]byte, int, bool) error {
-	return syscall.ENOSYS
+
+func setNoDelay(n hostos.Net, fd int, on bool) error {
+	return n.Setsockopt(fd, windows.IPPROTO_TCP, windows.TCP_NODELAY, boolOpt(on), 0)
+}
+
+// setKeepAlive is uv__tcp_keepalive: SO_KEEPALIVE, and when on, the idle time before the first
+// probe (delay seconds).
+func setKeepAlive(n hostos.Net, fd int, on bool, delay int) error {
+	if err := n.Setsockopt(fd, windows.SOL_SOCKET, windows.SO_KEEPALIVE, boolOpt(on), 0); err != nil {
+		return err
+	}
+	if !on {
+		return nil
+	}
+	if delay < 1 {
+		return syscall.EINVAL
+	}
+	return n.Setsockopt(fd, windows.IPPROTO_TCP, windows.TCP_KEEPALIVE, intOpt(delay), 0)
+}
+
+// setLingerZero makes close reset the connection (uv_tcp_close_reset): struct linger {u_short
+// l_onoff; u_short l_linger;}.
+func setLingerZero(n hostos.Net, fd int) error {
+	b := make([]byte, 4)
+	binary.NativeEndian.PutUint16(b, 1)
+	return n.Setsockopt(fd, windows.SOL_SOCKET, windows.SO_LINGER, b, 0)
+}
+
+// socketError is SO_ERROR: nil for a connect that succeeded.
+func socketError(n hostos.Net, fd int) error {
+	b, err := n.Getsockopt(fd, windows.SOL_SOCKET, soError, 4)
+	if err != nil {
+		return err
+	}
+	if len(b) < 4 {
+		return syscall.EINVAL
+	}
+	if e := syscall.Errno(binary.NativeEndian.Uint32(b)); e != 0 {
+		return e
+	}
+	return nil
+}
+
+// unspecAddr is the address uv__udp_disconnect connects to on Windows: a zeroed sockaddr_storage,
+// which Winsock takes as AF_UNSPEC (a shorter address fails WSAEFAULT).
+func unspecAddr() hostos.Sockaddr {
+	return &hostos.SockaddrRaw{Family: afUnspec, Data: make([]byte, 126)}
+}
+
+func setNonblock(r *js.Runtime, fd int) error {
+	ws, ok := r.Host().Net.(hostos.WinSockets)
+	if !ok {
+		return syscall.ENOSYS
+	}
+	return ws.SetSocketNonblocking(fd)
+}
+
+const (
+	ipprotoIP         = windows.IPPROTO_IP
+	ipprotoIPv6       = windows.IPPROTO_IPV6
+	ipTTL             = windows.IP_TTL
+	ipMulticastTTL    = windows.IP_MULTICAST_TTL
+	ipMulticastLoop   = windows.IP_MULTICAST_LOOP
+	ipMulticastIf     = windows.IP_MULTICAST_IF
+	ipv6UnicastHops   = windows.IPV6_UNICAST_HOPS
+	ipv6MulticastHops = windows.IPV6_MULTICAST_HOPS
+	ipv6MulticastLoop = windows.IPV6_MULTICAST_LOOP
+	ipv6MulticastIf   = windows.IPV6_MULTICAST_IF
+
+	ipAddSourceMembership  = 15
+	ipDropSourceMembership = 16
+	mcastJoinSourceGroup   = 45
+	mcastLeaveSourceGroup  = 46
+)
+
+func setBroadcast(n hostos.Net, fd int, on bool) error {
+	return n.Setsockopt(fd, windows.SOL_SOCKET, windows.SO_BROADCAST, boolOpt(on), 0)
+}
+
+// bufferSize is uv_recv_buffer_size / uv_send_buffer_size: the size when size is 0, else set.
+func bufferSize(n hostos.Net, fd int, recv bool, size int) (int, error) {
+	opt := windows.SO_SNDBUF
+	if recv {
+		opt = windows.SO_RCVBUF
+	}
+	if size != 0 {
+		return 0, n.Setsockopt(fd, windows.SOL_SOCKET, opt, intOpt(size), 0)
+	}
+	b, err := n.Getsockopt(fd, windows.SOL_SOCKET, opt, 4)
+	if err != nil {
+		return 0, err
+	}
+	if len(b) < 4 {
+		return 0, syscall.EINVAL
+	}
+	return int(int32(binary.NativeEndian.Uint32(b))), nil
+}
+
+// setUDPReuseAddr is UV_UDP_REUSEADDR, which on Windows is SO_REUSEADDR.
+func setUDPReuseAddr(n hostos.Net, fd int) error {
+	return n.Setsockopt(fd, windows.SOL_SOCKET, windows.SO_REUSEADDR, intOpt(1), 0)
+}
+
+// setMembership4 joins or leaves an IPv4 group: struct ip_mreq {group; interface}.
+func setMembership4(n hostos.Net, fd int, group, iface [4]byte, join bool) error {
+	b := append(group[:], iface[:]...)
+	opt := windows.IP_DROP_MEMBERSHIP
+	if join {
+		opt = windows.IP_ADD_MEMBERSHIP
+	}
+	return n.Setsockopt(fd, windows.IPPROTO_IP, opt, b, 0)
+}
+
+// setMembership6 joins or leaves an IPv6 group: struct ipv6_mreq {group; interface index}.
+func setMembership6(n hostos.Net, fd int, group [16]byte, index int, join bool) error {
+	b := make([]byte, 20)
+	copy(b, group[:])
+	binary.NativeEndian.PutUint32(b[16:], uint32(index))
+	opt := windows.IPV6_LEAVE_GROUP
+	if join {
+		opt = windows.IPV6_JOIN_GROUP
+	}
+	return n.Setsockopt(fd, windows.IPPROTO_IPV6, opt, b, 0)
+}
+
+// setSourceMembership4: struct ip_mreq_source {group; source; interface} on Windows.
+func setSourceMembership4(n hostos.Net, fd int, group, iface, source [4]byte, join bool) error {
+	b := append(append(group[:], source[:]...), iface[:]...)
+	opt := ipDropSourceMembership
+	if join {
+		opt = ipAddSourceMembership
+	}
+	return n.Setsockopt(fd, windows.IPPROTO_IP, opt, b, 0)
+}
+
+// setSourceMembership6: struct group_source_req {ULONG interface; (pad); SOCKADDR_STORAGE group;
+// SOCKADDR_STORAGE source}, the storage 8-byte aligned.
+func setSourceMembership6(n hostos.Net, fd int, group, source [16]byte, index int, join bool) error {
+	b := make([]byte, 8+128+128)
+	binary.NativeEndian.PutUint32(b, uint32(index))
+	put := func(off int, addr [16]byte) {
+		binary.NativeEndian.PutUint16(b[off:], windows.AF_INET6)
+		copy(b[off+8:], addr[:])
+	}
+	put(8, group)
+	put(8+128, source)
+	opt := mcastLeaveSourceGroup
+	if join {
+		opt = mcastJoinSourceGroup
+	}
+	return n.Setsockopt(fd, windows.IPPROTO_IPV6, opt, b, 0)
 }

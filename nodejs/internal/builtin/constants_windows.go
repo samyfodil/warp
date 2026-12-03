@@ -2,17 +2,98 @@ package builtin
 
 import "syscall"
 
-// winUVCodes is libuv's translation of the Win32 errors a process, pipe or system query returns
-// (uv_translate_sys_error, src/win/error.c).
+// winUVCodes is libuv's translation of Win32 and Winsock errors (uv_translate_sys_error, libuv
+// 1.50's src/win/error.c).
 var winUVCodes = map[syscall.Errno]string{
-	2: "ENOENT", 3: "ENOENT", 5: "EPERM", 6: "EBADF", 8: "ENOMEM", 14: "ENOMEM", 15: "ENOENT",
-	87: "EINVAL", 109: "EOF", 111: "ENAMETOOLONG", 112: "ENOSPC", 123: "ENOENT", 126: "ENOENT",
-	193: "ENOEXEC", 206: "ENAMETOOLONG", 232: "EPIPE", 233: "EPIPE", 995: "ECANCELED",
-	1392: "EIO", 10013: "EACCES", 10054: "ECONNRESET",
+	1: "EISDIR", 2: "ENOENT", 3: "ENOENT", 4: "EMFILE", 5: "EPERM", 6: "EBADF", 8: "ENOMEM",
+	13: "EINVAL", 14: "ENOMEM", 15: "ENOENT", 17: "EXDEV", 19: "EROFS", 23: "EIO", 31: "EIO",
+	32: "EBUSY", 33: "EBUSY", 39: "ENOSPC", 50: "ENOTSUP", 64: "ECONNRESET", 80: "EEXIST",
+	82: "ENOSPC", 87: "EINVAL", 109: "EOF", 110: "EIO", 111: "ENAMETOOLONG", 112: "ENOSPC",
+	121: "ETIMEDOUT", 122: "EINVAL", 123: "ENOENT", 126: "ENOENT", 145: "ENOTEMPTY", 156: "EIO",
+	161: "ENOENT", 183: "EEXIST", 193: "EFTYPE", 203: "ENOENT", 205: "EIO", 206: "ENAMETOOLONG",
+	208: "E2BIG", 230: "EPIPE", 231: "EBUSY", 232: "EAGAIN", 233: "EPIPE", 267: "ENOENT",
+	277: "ENOSPC", 740: "EACCES", 995: "ECANCELED", 998: "EFAULT", 1004: "EBADF", 1100: "ENOSPC",
+	1101: "EIO", 1102: "EIO", 1103: "EIO", 1104: "EIO", 1106: "EIO", 1111: "EIO", 1113: "ECHARSET",
+	1117: "EIO", 1129: "EIO", 1165: "EIO", 1166: "EIO", 1225: "ECONNREFUSED", 1227: "EADDRINUSE",
+	1231: "ENETUNREACH", 1232: "EHOSTUNREACH", 1236: "ECONNABORTED", 1314: "EPERM", 1393: "EIO",
+	1464: "EINVAL", 1920: "EACCES", 1921: "ELOOP", 2250: "ENOTCONN", 4392: "ENOENT",
+	10004: "ECANCELED", 10013: "EACCES", 10014: "EFAULT", 10022: "EINVAL", 10024: "EMFILE",
+	10035: "EAGAIN", 10037: "EALREADY", 10038: "ENOTSOCK", 10040: "EMSGSIZE",
+	10043: "EPROTONOSUPPORT", 10044: "ESOCKTNOSUPPORT", 10046: "EINVAL", 10047: "EAFNOSUPPORT",
+	10048: "EADDRINUSE", 10049: "EADDRNOTAVAIL", 10051: "ENETUNREACH", 10053: "ECONNABORTED",
+	10054: "ECONNRESET", 10055: "ENOBUFS", 10056: "EISCONN", 10057: "ENOTCONN", 10058: "EPIPE",
+	10060: "ETIMEDOUT", 10061: "ECONNREFUSED", 10065: "EHOSTUNREACH", 11001: "ENOENT",
+	11004: "ENOENT",
+}
+
+// goErrnos are the errnos Go's syscall package invents on Windows (APPLICATION_ERROR + n), which
+// Go code returns where the system gave no error of its own.
+var goErrnos = map[syscall.Errno]string{
+	syscall.E2BIG:           "E2BIG",
+	syscall.EACCES:          "EACCES",
+	syscall.EADDRINUSE:      "EADDRINUSE",
+	syscall.EADDRNOTAVAIL:   "EADDRNOTAVAIL",
+	syscall.EAFNOSUPPORT:    "EAFNOSUPPORT",
+	syscall.EAGAIN:          "EAGAIN",
+	syscall.EALREADY:        "EALREADY",
+	syscall.EBADF:           "EBADF",
+	syscall.EBUSY:           "EBUSY",
+	syscall.ECANCELED:       "ECANCELED",
+	syscall.ECONNABORTED:    "ECONNABORTED",
+	syscall.ECONNREFUSED:    "ECONNREFUSED",
+	syscall.ECONNRESET:      "ECONNRESET",
+	syscall.EEXIST:          "EEXIST",
+	syscall.EFAULT:          "EFAULT",
+	syscall.EFBIG:           "EFBIG",
+	syscall.EHOSTUNREACH:    "EHOSTUNREACH",
+	syscall.EINTR:           "EINTR",
+	syscall.EINVAL:          "EINVAL",
+	syscall.EIO:             "EIO",
+	syscall.EISCONN:         "EISCONN",
+	syscall.EISDIR:          "EISDIR",
+	syscall.ELOOP:           "ELOOP",
+	syscall.EMFILE:          "EMFILE",
+	syscall.EMLINK:          "EMLINK",
+	syscall.EMSGSIZE:        "EMSGSIZE",
+	syscall.ENAMETOOLONG:    "ENAMETOOLONG",
+	syscall.ENETUNREACH:     "ENETUNREACH",
+	syscall.ENFILE:          "ENFILE",
+	syscall.ENOBUFS:         "ENOBUFS",
+	syscall.ENODEV:          "ENODEV",
+	syscall.ENOENT:          "ENOENT",
+	syscall.ENOMEM:          "ENOMEM",
+	syscall.ENOSPC:          "ENOSPC",
+	syscall.ENOSYS:          "ENOSYS",
+	syscall.ENOTCONN:        "ENOTCONN",
+	syscall.ENOTDIR:         "ENOTDIR",
+	syscall.ENOTEMPTY:       "ENOTEMPTY",
+	syscall.ENOTSOCK:        "ENOTSOCK",
+	syscall.ENOTSUP:         "ENOTSUP",
+	syscall.ENOTTY:          "ENOTTY",
+	syscall.ENXIO:           "ENXIO",
+	syscall.EOVERFLOW:       "EOVERFLOW",
+	syscall.EPERM:           "EPERM",
+	syscall.EPIPE:           "EPIPE",
+	syscall.EPROTONOSUPPORT: "EPROTONOSUPPORT",
+	syscall.ERANGE:          "ERANGE",
+	syscall.EROFS:           "EROFS",
+	syscall.ESPIPE:          "ESPIPE",
+	syscall.ESRCH:           "ESRCH",
+	syscall.ETIMEDOUT:       "ETIMEDOUT",
+	syscall.ETXTBSY:         "ETXTBSY",
+	syscall.EXDEV:           "EXDEV",
 }
 
 func errnoUVCode(e syscall.Errno) (string, bool) {
-	c, ok := winUVCodes[e]
+	if c, ok := winUVCodes[e]; ok {
+		return c, true
+	}
+	return GoErrnoCode(e)
+}
+
+// GoErrnoCode is libuv's code for an errno Go's syscall package invents on Windows.
+func GoErrnoCode(e syscall.Errno) (string, bool) {
+	c, ok := goErrnos[e]
 	return c, ok
 }
 
@@ -64,10 +145,10 @@ var extraErrnos = []namedInt{
 	{"WSA_E_CANCELLED", 10111}, {"WSAEREFUSED", 10112},
 }
 
-// windowsSignals are the signals node defines on Windows: the CRT's, and libuv's SIGHUP, SIGKILL
-// and SIGWINCH.
+// windowsSignals are the signals node defines on Windows: the CRT's, and libuv's SIGHUP, SIGQUIT,
+// SIGKILL and SIGWINCH.
 var windowsSignals = map[string]int{
-	"SIGHUP": 1, "SIGINT": 2, "SIGILL": 4, "SIGABRT": 22, "SIGFPE": 8, "SIGKILL": 9, "SIGSEGV": 11,
+	"SIGHUP": 1, "SIGINT": 2, "SIGQUIT": 3, "SIGILL": 4, "SIGABRT": 22, "SIGFPE": 8, "SIGKILL": 9, "SIGSEGV": 11,
 	"SIGTERM": 15, "SIGBREAK": 21, "SIGWINCH": 28,
 }
 

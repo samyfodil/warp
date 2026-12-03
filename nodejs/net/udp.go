@@ -136,7 +136,7 @@ func udpBinding(r *js.Runtime) (js.Value, error) {
 			if u.Fd() < 0 {
 				return r.ToValue(streambase.UVErr("ENOTCONN"))
 			}
-			err := u.net.Connect(u.Fd(), &hostos.SockaddrRaw{Family: afUnspec})
+			err := u.net.Connect(u.Fd(), unspecAddr())
 			if err != nil && !errors.Is(err, syscall.EAFNOSUPPORT) {
 				return code(err)
 			}
@@ -434,7 +434,7 @@ func (u *udp) send(r *js.Runtime, call js.FunctionCall, family int) (js.Value, e
 		switch {
 		case err == nil:
 			return r.ToValue(len(data) + 1)
-		case !errors.Is(err, syscall.EAGAIN) && !errors.Is(err, syscall.EWOULDBLOCK):
+		case !hostos.WouldBlock(err):
 			return r.ToValue(streambase.UVCode(err))
 		}
 	}
@@ -455,7 +455,7 @@ func (u *udp) flush() error {
 	for len(u.sends) > 0 && !u.Closing() {
 		s := u.sends[0]
 		_, err := u.net.Sendto(u.Fd(), s.data, 0, s.to)
-		if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) {
+		if hostos.WouldBlock(err) {
 			return nil
 		}
 		u.sends = u.sends[1:]
@@ -493,7 +493,7 @@ func (u *udp) recv() error {
 	for count := 0; count < 32 && u.receiving && !u.Closing(); count++ {
 		n, from, err := u.net.Recvfrom(u.Fd(), buf, 0)
 		if err != nil {
-			if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EINTR) {
+			if hostos.WouldBlock(err) || errors.Is(err, syscall.EINTR) {
 				return nil
 			}
 			return u.onMessage(streambase.UVCode(err), js.Value{}, js.Value{})

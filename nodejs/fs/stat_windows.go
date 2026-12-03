@@ -1,45 +1,71 @@
 package fs
 
 import (
-	"os"
-	"syscall"
+	iofs "io/fs"
+
+	"github.com/samyfodil/warp/hostos"
 )
 
-// statFields: see stat_linux.go for the layout. Windows has no mode bits; libuv synthesizes them
-// from the attributes (fs__stat_handle): the file type, and rw for everyone unless the file is
-// read-only. uid, gid, dev and ino are 0 here (libuv reads the volume serial and file index, which
-// the standard library's attribute data does not carry). birthtime is CreationTime, as libuv's
-// fs__stat_handle reports it; libuv's ctime is FILE_BASIC_INFORMATION's ChangeTime, which the
-// attribute data lacks too, so ctime is the last write time here.
-func statFields(fi os.FileInfo) []float64 {
-	d, ok := fi.Sys().(*syscall.Win32FileAttributeData)
+const (
+	fileAttributeReadonly     = 0x1
+	fileAttributeDirectory    = 0x10
+	fileAttributeReparsePoint = 0x400
+
+	fileDeviceNamedPipe = 0x11
+	fileDeviceNull      = 0x15
+	fileDeviceConsole   = 0x50
+)
+
+// statFields: see stat_notwindows.go for the layout, as libuv's fs__stat_assign_statbuf fills it
+// from what the host's stat carries: the type from the attributes (a reparse point only lstat
+// reports is a link), rw for everyone unless the file is read-only, ctime the change time and
+// birthtime the creation time. The host's stat has no allocation size: blocks count the size.
+func statFields(fi iofs.FileInfo) []float64 {
+	s, ok := hostos.StatOf(fi)
 	if !ok {
 		return genericStat(fi)
 	}
 	var mode uint32
+	size := fi.Size()
 	switch {
-	case fi.Mode()&os.ModeSymlink != 0:
+	case s.FileAttributes&fileAttributeReparsePoint != 0:
 		mode = sIFLNK
-	case d.FileAttributes&syscall.FILE_ATTRIBUTE_DIRECTORY != 0:
-		mode = sIFDIR
+	case s.FileAttributes&fileAttributeDirectory != 0:
+		mode, size = sIFDIR, 0
 	default:
 		mode = sIFREG
 	}
-	if d.FileAttributes&syscall.FILE_ATTRIBUTE_READONLY != 0 {
+	if s.FileAttributes&fileAttributeReadonly != 0 {
 		mode |= 0o444
 	} else {
 		mode |= 0o666
 	}
-	ts := func(ft syscall.Filetime) (float64, float64) {
-		ns := ft.Nanoseconds()
-		return float64(ns / 1e9), float64(ns % 1e9)
-	}
-	as, an := ts(d.LastAccessTime)
-	ms, mn := ts(d.LastWriteTime)
-	bs, bn := ts(d.CreationTime)
-	size := float64(fi.Size())
+	mt := fi.ModTime()
 	return []float64{
-		0, float64(mode), 1, 0, 0, 0, 4096, 0, size, float64((fi.Size() + 511) / 512),
-		as, an, ms, mn, ms, mn, bs, bn,
+		float64(s.Dev), float64(mode), float64(s.Nlink), 0, 0, 0, 4096, float64(s.Ino), float64(size),
+		float64((size + 511) / 512),
+		float64(s.Atime.Unix()), float64(s.Atime.Nanosecond()), float64(mt.Unix()), float64(mt.Nanosecond()),
+		float64(s.Ctime.Unix()), float64(s.Ctime.Nanosecond()), float64(s.Birthtime.Unix()), float64(s.Birthtime.Nanosecond()),
 	}
+}
+
+// handleStatFields is fs__fstat_handle's: a console or a pipe has its type, one link, its device
+// type as rdev and its handle as ino; the NUL device is fs__stat_assign_statbuf_null's; a disk
+// file is statFields'.
+func handleStatFields(proc hostos.Process, fi iofs.FileInfo, h int) []float64 {
+	s, _ := hostos.StatOf(fi)
+	f := make([]float64, 18)
+	switch s.Mode & sIFMT {
+	case sIFIFO:
+		f[1], f[2], f[5], f[7] = sIFIFO, 1, fileDeviceNamedPipe<<16, float64(h)
+	case sIFCHR:
+		if t, ok := proc.(hostos.TTY); ok && t.IsTerminal(h) {
+			f[1], f[2], f[5], f[7] = sIFCHR, 1, fileDeviceConsole<<16, float64(h)
+		} else {
+			f[1], f[2], f[5], f[6] = sIFCHR|0o666, 1, fileDeviceNull<<16, 4096
+		}
+	default:
+		return statFields(fi)
+	}
+	return f
 }

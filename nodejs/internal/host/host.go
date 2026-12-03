@@ -7,6 +7,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -17,10 +19,15 @@ import (
 
 // start is the process's reference time: the high-resolution clock (process.hrtime,
 // performance.now) counts from it, as node's counts from an arbitrary point in the past.
-var start = time.Now()
+var (
+	start     = time.Now()
+	startMono = hostos.Monotonic()
+)
 
-// Hrtime is the high-resolution monotonic clock in nanoseconds (uv_hrtime).
-func Hrtime() int64 { return int64(time.Since(start)) }
+// Hrtime is the high-resolution monotonic clock in nanoseconds (uv_hrtime): the engine's own,
+// which on Windows is the performance counter libuv reads, where Go's moves in steps of up to
+// milliseconds.
+func Hrtime() int64 { return hostos.Monotonic() - startMono }
 
 // StartTime is the wall-clock time the clock starts from (performance.timeOrigin).
 func StartTime() time.Time { return start }
@@ -99,6 +106,24 @@ func (s *State) Abs(path string) (string, error) {
 	wd, err := s.Cwd()
 	if err != nil {
 		return "", err
+	}
+	if runtime.GOOS == "windows" {
+		// A rooted path is on the working directory's drive; a drive-relative one ("C:a") is
+		// against that drive's working directory: the working directory's own, else the one the
+		// environment remembers for it ("=C:"), else its root.
+		vol := filepath.VolumeName(path)
+		switch {
+		case vol == "" && path != "" && os.IsPathSeparator(path[0]):
+			return filepath.Clean(filepath.VolumeName(wd) + path), nil
+		case vol != "" && !strings.EqualFold(vol, filepath.VolumeName(wd)):
+			dir, ok := s.Host.LookupEnv("=" + strings.ToUpper(vol))
+			if !ok || !strings.EqualFold(filepath.VolumeName(dir), vol) {
+				dir = vol + `\`
+			}
+			return filepath.Join(dir, path[len(vol):]), nil
+		case vol != "":
+			path = path[len(vol):]
+		}
 	}
 	return filepath.Join(wd, path), nil
 }

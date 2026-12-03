@@ -271,7 +271,8 @@ func start(st *nodehost.State, so spawnOptions) (*child, []childPipe, error) {
 		}
 	}
 	pid, err := sp.Spawn(path, argv, so.env, &hostos.SpawnAttr{Dir: dir, Files: files, Setsid: so.detached && !isWindows,
-		Detached: so.detached && isWindows, HideWindow: so.windowsHide, Uid: so.uid, Gid: so.gid, Umask: -1})
+		Detached: so.detached && isWindows, HideWindow: so.windowsHide, Verbatim: so.verbatim && isWindows,
+		Uid: so.uid, Gid: so.gid, Umask: -1})
 	if err != nil {
 		closeAll()
 		return nil, nil, err

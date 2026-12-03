@@ -11,10 +11,11 @@ import (
 // kqueueQueue is a BSD host's kqueue(2) as the loop's readiness queue: a read and a write filter per
 // descriptor, as libuv keeps them.
 type kqueueQueue struct {
-	kq  hostos.Kqueuer
-	kqf hostos.File
-	fd  int
-	evs []hostos.Kevent
+	kq     hostos.Kqueuer
+	kqf    hostos.File
+	fd     int
+	wakeFd int
+	evs    []hostos.Kevent
 }
 
 // newReadyQueue makes the loop's kqueue, with the wake pipe's read end in it; nil when the host has
@@ -33,7 +34,7 @@ func newReadyQueue(proc hostos.Process, wakeFd int) readyQueue {
 		f.Close()
 		return nil
 	}
-	q := &kqueueQueue{kq: kq, kqf: f, fd: int(fder.Fd()), evs: make([]hostos.Kevent, 128)}
+	q := &kqueueQueue{kq: kq, kqf: f, fd: int(fder.Fd()), wakeFd: wakeFd, evs: make([]hostos.Kevent, 128)}
 	wake := []hostos.Kevent{{Ident: uint64(wakeFd), Filter: unix.EVFILT_READ, Flags: unix.EV_ADD}}
 	if _, err := kq.Kevent(q.fd, wake, nil, nil); err != nil {
 		f.Close()
@@ -79,16 +80,21 @@ func (q *kqueueQueue) disarm(fd int) {
 
 // wait gives each ready descriptor once, at the place of its first event: libuv's poll bits for a
 // filter that fired, and an error for an end of file that carries one.
-func (q *kqueueQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]hostos.PollFd, error) {
+func (q *kqueueQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]hostos.PollFd, bool, error) {
 	var ts *hostos.Timespec
 	if timeout >= 0 {
 		ts = &hostos.Timespec{Sec: int64(timeout / time.Second), Nsec: int64(timeout % time.Second)}
 	}
 	n, err := q.kq.Kevent(q.fd, nil, q.evs, ts)
 	if err != nil {
-		return ready, err
+		return ready, false, err
 	}
+	woken := false
 	for _, e := range q.evs[:n] {
+		if int(e.Ident) == q.wakeFd {
+			woken = true
+			continue
+		}
 		var rev int16
 		switch e.Filter {
 		case unix.EVFILT_READ:
@@ -101,7 +107,7 @@ func (q *kqueueQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]host
 		}
 		ready = mergeReady(ready, int(e.Ident), rev)
 	}
-	return ready, nil
+	return ready, woken, nil
 }
 
 func mergeReady(ready []hostos.PollFd, fd int, rev int16) []hostos.PollFd {

@@ -126,6 +126,13 @@ func (b *binding) fstatFD(fd int) ([]float64, error) {
 			}
 			return statFields(fi), nil
 		}
+		if hs, ok := b.st.Host.Proc.(hostos.HandleStater); ok {
+			fi, err := hs.StatHandle(uintptr(hfd))
+			if err != nil {
+				return nil, err
+			}
+			return handleStatFields(b.st.Host.Proc, fi, hfd), nil
+		}
 	}
 	fi, err := d.File.Stat()
 	if err != nil {

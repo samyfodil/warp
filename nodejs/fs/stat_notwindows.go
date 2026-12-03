@@ -30,3 +30,6 @@ func statFields(fi iofs.FileInfo) []float64 {
 		float64(s.Ctime.Unix()), float64(s.Ctime.Nanosecond()), float64(bt.Unix()), float64(bt.Nanosecond()),
 	}
 }
+
+// handleStatFields is statFields: only a Windows host makes a handle's stat its own way.
+func handleStatFields(_ hostos.Process, fi iofs.FileInfo, _ int) []float64 { return statFields(fi) }

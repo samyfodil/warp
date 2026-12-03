@@ -11,10 +11,11 @@ import (
 
 // epollQueue is a Linux host's epoll(7) as the loop's readiness queue.
 type epollQueue struct {
-	ep  hostos.Epoller
-	epf hostos.File
-	fd  int
-	evs []hostos.EpollEvent
+	ep     hostos.Epoller
+	epf    hostos.File
+	fd     int
+	wakeFd int
+	evs    []hostos.EpollEvent
 }
 
 // newReadyQueue makes the loop's epoll instance, with the wake pipe's read end in it; nil when the
@@ -33,7 +34,7 @@ func newReadyQueue(proc hostos.Process, wakeFd int) readyQueue {
 		f.Close()
 		return nil
 	}
-	q := &epollQueue{ep: ep, epf: f, fd: int(fder.Fd()), evs: make([]hostos.EpollEvent, 128)}
+	q := &epollQueue{ep: ep, epf: f, fd: int(fder.Fd()), wakeFd: wakeFd, evs: make([]hostos.EpollEvent, 128)}
 	if err := ep.EpollCtl(q.fd, unix.EPOLL_CTL_ADD, wakeFd, &hostos.EpollEvent{Events: unix.EPOLLIN, Fd: int32(wakeFd)}); err != nil {
 		f.Close()
 		return nil
@@ -61,16 +62,21 @@ func (q *epollQueue) disarm(fd int) {
 	q.ep.EpollCtl(q.fd, unix.EPOLL_CTL_DEL, fd, &hostos.EpollEvent{})
 }
 
-func (q *epollQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]hostos.PollFd, error) {
+func (q *epollQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]hostos.PollFd, bool, error) {
 	ms := -1
 	if timeout >= 0 {
 		ms = int((timeout + time.Millisecond - 1) / time.Millisecond) // epoll waits whole milliseconds, as libuv's timeout is
 	}
 	n, err := q.ep.EpollWait(q.fd, q.evs, ms)
 	if err != nil {
-		return ready, err
+		return ready, false, err
 	}
+	woken := false
 	for _, e := range q.evs[:n] {
+		if int(e.Fd) == q.wakeFd {
+			woken = true
+			continue
+		}
 		var rev int16
 		if e.Events&unix.EPOLLIN != 0 {
 			rev |= PollIn
@@ -86,7 +92,7 @@ func (q *epollQueue) wait(ready []hostos.PollFd, timeout time.Duration) ([]hosto
 		}
 		ready = append(ready, hostos.PollFd{Fd: int(e.Fd), Revents: rev})
 	}
-	return ready, nil
+	return ready, woken, nil
 }
 
 func (q *epollQueue) close() { q.epf.Close() }

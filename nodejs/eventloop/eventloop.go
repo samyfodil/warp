@@ -23,8 +23,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,6 +33,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
+	"github.com/samyfodil/warp/nodejs/internal/whatwgurl"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -1103,7 +1104,7 @@ func (loop *EventLoop) TriggerUncaughtException(errVal js.Value, fromPromise boo
 // Abort ends the process as node's C++ does on a fatal internal error: msg on stderr, then exit
 // with code. The returned error unwinds every JS frame.
 func (loop *EventLoop) Abort(code int, msg string) error {
-	fmt.Fprintln(loop.stderr, msg)
+	io.WriteString(loop.stderr, textMode(msg+"\n"))
 	loop.fatal = &ExitError{Code: code}
 	return &js.EngineError{Err: loop.fatal}
 }
@@ -1176,7 +1177,16 @@ func (loop *EventLoop) report(errVal js.Value) {
 		b.WriteString("\n(Use `node --trace-uncaught ...` to show where the exception was thrown)\n")
 	}
 	b.WriteString("\nNode.js " + NodeVersion + "\n")
-	io.WriteString(loop.stderr, b.String())
+	io.WriteString(loop.stderr, textMode(b.String()))
+}
+
+// textMode is s as node's C++ writes it to stderr, through the C runtime, whose stderr on Windows is
+// in text mode: each "\n" goes out as "\r\n".
+func textMode(s string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ReplaceAll(s, "\n", "\r\n")
+	}
+	return s
 }
 
 // readSource reads a frame's file on the runtime's host (docs/57).
@@ -1224,11 +1234,13 @@ func sourceContext(frames string, read func(string) ([]byte, error)) string {
 	file = line[:k]
 	path := file
 	if strings.HasPrefix(file, "file://") { // an ES module's frame names its URL, as the header does
-		u, err := url.Parse(file)
-		if err != nil {
+		u, ok := whatwgurl.Parse(file, nil)
+		if !ok {
 			return ""
 		}
-		path = u.Path
+		if path, _, ok = whatwgurl.FileURLToPath(u, runtime.GOOS == "windows"); !ok {
+			return ""
+		}
 	}
 	src, err := read(path)
 	if err != nil {

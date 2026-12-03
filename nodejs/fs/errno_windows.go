@@ -1,11 +1,19 @@
 package fs
 
-import "syscall"
+import (
+	"strings"
+	"syscall"
+
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
+)
 
 // On Windows libuv translates the Win32 error (uv_translate_sys_error, src/win/error.c) to its own
 // fixed error numbers (UV_ENOENT is -4058, not -2). winErrors is that translation for the errors
-// file operations return; goErrnos covers the errnos Go's syscall package invents on Windows
-// (syscall.ENOENT and friends, APPLICATION_ERROR + n), which some os functions return.
+// file operations return; builtin.GoErrnoCode covers the errnos Go's syscall package invents on
+// Windows (syscall.ENOENT and friends, APPLICATION_ERROR + n), which some os functions return.
 var winErrors = map[syscall.Errno]string{
 	1:    "EISDIR",       // ERROR_INVALID_FUNCTION
 	2:    "ENOENT",       // ERROR_FILE_NOT_FOUND
@@ -50,46 +58,6 @@ var winErrors = map[syscall.Errno]string{
 	4392: "ENOENT",       // ERROR_INVALID_REPARSE_DATA
 }
 
-var goErrnos = map[syscall.Errno]string{
-	syscall.E2BIG:        "E2BIG",
-	syscall.EACCES:       "EACCES",
-	syscall.EAGAIN:       "EAGAIN",
-	syscall.EBADF:        "EBADF",
-	syscall.EBUSY:        "EBUSY",
-	syscall.ECANCELED:    "ECANCELED",
-	syscall.EEXIST:       "EEXIST",
-	syscall.EFAULT:       "EFAULT",
-	syscall.EFBIG:        "EFBIG",
-	syscall.EINTR:        "EINTR",
-	syscall.EINVAL:       "EINVAL",
-	syscall.EIO:          "EIO",
-	syscall.EISDIR:       "EISDIR",
-	syscall.ELOOP:        "ELOOP",
-	syscall.EMFILE:       "EMFILE",
-	syscall.EMLINK:       "EMLINK",
-	syscall.ENAMETOOLONG: "ENAMETOOLONG",
-	syscall.ENFILE:       "ENFILE",
-	syscall.ENODEV:       "ENODEV",
-	syscall.ENOENT:       "ENOENT",
-	syscall.ENOMEM:       "ENOMEM",
-	syscall.ENOSPC:       "ENOSPC",
-	syscall.ENOSYS:       "ENOSYS",
-	syscall.ENOTDIR:      "ENOTDIR",
-	syscall.ENOTEMPTY:    "ENOTEMPTY",
-	syscall.ENOTSUP:      "ENOTSUP",
-	syscall.ENOTTY:       "ENOTTY",
-	syscall.ENXIO:        "ENXIO",
-	syscall.EPERM:        "EPERM",
-	syscall.EPIPE:        "EPIPE",
-	syscall.ERANGE:       "ERANGE",
-	syscall.EROFS:        "EROFS",
-	syscall.ESPIPE:       "ESPIPE",
-	syscall.ESRCH:        "ESRCH",
-	syscall.ETIMEDOUT:    "ETIMEDOUT",
-	syscall.ETXTBSY:      "ETXTBSY",
-	syscall.EXDEV:        "EXDEV",
-}
-
 // uvErrnos are libuv's Windows error numbers (include/uv/errno.h, the UV__E* values used where the
 // platform has no errno of its own).
 var uvErrnos = map[string]int{
@@ -108,11 +76,48 @@ func errnoCode(e syscall.Errno) (string, bool) {
 	if code, ok := winErrors[e]; ok {
 		return code, true
 	}
-	code, ok := goErrnos[e]
-	return code, ok
+	return builtin.GoErrnoCode(e)
 }
 
 func uvErrno(code string) int { return uvErrnos[code] }
 
 // eisdir is the EISDIR Node's ERR_FS_EISDIR SystemError carries (the C runtime's, 21).
 const eisdir = 21
+
+const errorDirectory = 267 // ERROR_DIRECTORY
+
+// rmdirErr is fs__unlink_rmdir's: rmdir of a file that is no directory fails ENOENT on Windows.
+func rmdirErr(err error) error {
+	if code, ok := hostos.WinError(err); ok && code == errorDirectory {
+		return syscall.ENOENT
+	}
+	return err
+}
+
+// namespacedPath is ToNamespacedPath (src/path.cc), which node gives the binding's paths on
+// Windows: a drive's resolved path with \\?\ before it, a share's with \\?\UNC\, any other
+// path as it is.
+func namespacedPath(st *nodehost.State, p string) string {
+	abs, err := st.Abs(p)
+	switch {
+	case err != nil || len(abs) <= 2:
+	case abs[0] == '\\' && abs[1] == '\\' && abs[2] != '?' && abs[2] != '.':
+		return `\\?\UNC\` + abs[2:]
+	case ('A' <= abs[0] && abs[0] <= 'Z' || 'a' <= abs[0] && abs[0] <= 'z') && abs[1] == ':' && abs[2] == '\\':
+		return `\\?\` + abs
+	}
+	return p
+}
+
+// errorPath is a path as node's UVException shows it on Windows: StringFromPath of the namespaced
+// path, which takes the \\?\ off again.
+func errorPath(r *js.Runtime, p string) string {
+	if p == "" {
+		return p
+	}
+	n := namespacedPath(nodehost.Of(r), p)
+	if rest, ok := strings.CutPrefix(n, `\\?\UNC\`); ok {
+		return `\\` + rest
+	}
+	return strings.TrimPrefix(n, `\\?\`)
+}
