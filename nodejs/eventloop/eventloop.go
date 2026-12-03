@@ -117,7 +117,7 @@ type EventLoop struct {
 	wakeupChan  chan struct{}
 	sleeping    atomic.Pointer[poller] // the queue the loop waits in, which wakeup must wake
 
-	base time.Time
+	base int64   // the Hrtime the loop was made at (Environment's timer_base)
 	now  float64 // uv_now: the loop time in ms since base, updated once per phase that needs it
 
 	stopLock   sync.Mutex
@@ -179,7 +179,7 @@ func NewEventLoop(opts ...Option) (*EventLoop, error) {
 	loop := &EventLoop{
 		wakeupChan:    make(chan struct{}, 1),
 		enableConsole: true,
-		base:          time.Now(),
+		base:          nodehost.Hrtime(),
 		stdout:        os.Stdout,
 		stderr:        os.Stderr,
 	}
@@ -735,9 +735,10 @@ func (loop *EventLoop) stopping() bool {
 }
 
 // updateTime sets the loop time to the whole milliseconds since base, and returns the exact time
-// since base it read.
+// since base it read. It reads Hrtime, as libuv reads uv_hrtime: Go's own monotonic clock moves in
+// steps of up to 15.6ms on Windows, which make a short timer due before an immediate queued with it.
 func (loop *EventLoop) updateTime() time.Duration {
-	since := time.Since(loop.base)
+	since := time.Duration(nodehost.Hrtime() - loop.base)
 	loop.now = float64(since.Milliseconds())
 	return since
 }
@@ -841,7 +842,7 @@ func (loop *EventLoop) poll() {
 		}
 		loop.pollQueue(p, timeout)
 	} else if block {
-		idle := time.Now()
+		idle := nodehost.Hrtime()
 		if timeout < 0 {
 			<-loop.wakeupChan
 		} else if timeout > 0 {
@@ -852,7 +853,7 @@ func (loop *EventLoop) poll() {
 			}
 			t.Stop()
 		}
-		loop.idleNs += int64(time.Since(idle))
+		loop.idleNs += nodehost.Hrtime() - idle
 	}
 	loop.updateTime() // uv__io_poll updates the loop time once the wait returns
 	loop.events += int64(loop.runPending(false))

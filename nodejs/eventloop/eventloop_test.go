@@ -12,6 +12,7 @@ import (
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 
 	"go.uber.org/goleak"
 )
@@ -843,7 +844,7 @@ const loopClockGrain = time.Millisecond
 // A timer due in 1ms waits at most 1ms and never a negative time, which poll takes as forever:
 // the busy goroutines get the test's goroutine preempted at arbitrary points of pollTimeout.
 func TestPollTimeoutNotPastTheExpiry(t *testing.T) {
-	loop := &EventLoop{base: time.Now(), canRun: 1, timerActive: true, timerRefed: true}
+	loop := &EventLoop{base: nodehost.Hrtime(), canRun: 1, timerActive: true, timerRefed: true}
 	stop := make(chan struct{})
 	defer close(stop)
 	for range runtime.GOMAXPROCS(0) {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/samyfodil/warp/hostos"
+	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
 // poll(2)'s event bits, the same on every system the host's Poll serves.
@@ -225,7 +226,7 @@ func (loop *EventLoop) pollLoop(p *poller, pl hostos.Poller) {
 // the order the queue gives them. The loop waits on no goroutine: one that posts a job while it
 // waits wakes the poller (wakeup), and none wakes it while the loop runs.
 func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
-	var idle time.Time
+	var idle int64
 	if timeout != 0 {
 		loop.sleeping.Store(p)
 		loop.pendingLock.Lock()
@@ -233,12 +234,12 @@ func (loop *EventLoop) pollQueue(p *poller, timeout time.Duration) {
 			timeout = 0
 		}
 		loop.pendingLock.Unlock()
-		idle = time.Now()
+		idle = nodehost.Hrtime()
 	}
 	ready, woken, err := p.q.wait(p.ready[:0], timeout)
 	if timeout != 0 {
 		loop.sleeping.Store(nil)
-		loop.idleNs += int64(time.Since(idle))
+		loop.idleNs += nodehost.Hrtime() - idle
 	}
 	p.ready = ready
 	if err != nil && !errors.Is(err, syscall.EINTR) {
