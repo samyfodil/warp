@@ -42,3 +42,7 @@ func TestDuplexPair(t *testing.T) { nodetest.Check(t, "testdata/duplexpair.js", 
 // Readable.from: strings, buffers, sync and async iterables, promises among values, null chunks,
 // the iterator's throw and return on destroy, and the order of its ticks.
 func TestFrom(t *testing.T) { nodetest.Check(t, "testdata/from.js", nil) }
+
+// The module's own surface: key order, operator methods, promises and promisify.custom getters,
+// legacy helpers, and stream/promises.
+func TestModule(t *testing.T) { nodetest.Check(t, "testdata/module.js", nil) }
