@@ -90,6 +90,8 @@ package compiler
 // read is neither.
 
 import (
+	"slices"
+
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
 )
@@ -167,6 +169,7 @@ func (fc *funcCompiler) markSpliceLocals(body []ast.Stmt, paramNames []string, c
 	}
 
 	var marked map[*ast.FuncLit]bool
+	sites := newSpliceSites(body)
 	// The write-only locals of this body (spliceSinkSet), computed the first time a candidate has an
 	// occurrence the counting invariant cannot place: a statement `sink = c;` stores c into a local nothing
 	// ever reads, so it neither reads c as a value nor lets it escape — a DEAD use (the store is dropped,
@@ -234,13 +237,13 @@ func (fc *funcCompiler) markSpliceLocals(body []ast.Stmt, paramNames []string, c
 		}
 		// The declaration must dominate every call (no call observes the pre-init TDZ / hoisted undefined):
 		// all calls are strictly-later siblings of the declaration within its own statement list.
-		if !spliceDeclDominatesCalls(body, name, sc.callCount[name]) {
+		if !spliceDeclDominatesCalls(sites, name, sc.callCount[name]) {
 			continue
 		}
-		if dead > 0 && !spliceDeclDominatesDeadUses(body, name, sinks, dead) {
+		if dead > 0 && !spliceDeclDominatesDeadUses(sites, name, sinks, dead) {
 			continue
 		}
-		if !spliceCallsSeeSameBindings(body, name, fn, params) {
+		if !spliceCallsSeeSameBindings(sites, name, fn, params) {
 			continue
 		}
 		if fc.spliceLocals == nil {
@@ -879,7 +882,7 @@ func (fc *funcCompiler) spliceNestedClosures(fn *ast.FuncLit, depth int) (map[st
 		}
 	}
 	// The declaration must dominate every call, exactly as at the top level.
-	if !spliceDeclDominatesCalls(fn.Body, name, sc.callCount[name]) {
+	if !spliceDeclDominatesCalls(newSpliceSites(fn.Body), name, sc.callCount[name]) {
 		return nil, false
 	}
 	return map[string]*spliceInfo{name: {fn: cFn, params: cParams, nested: cNested, iifes: cIIFEs}}, true
@@ -1163,20 +1166,16 @@ func (sc *spliceScanner) VisitString(s string) {
 // declaration's own []Stmt slice (JS enters every statement list only at index 0, so reaching a later
 // sibling implies the declaration already ran). Returns false if the declaration is not a direct element
 // of any statement slice — a conservative rejection. Reuses lenlocal's collectStmtSlices.
-func spliceDeclDominatesCalls(body []ast.Stmt, name string, totalCalls int) bool {
-	for _, L := range collectStmtSlices(body) {
-		for k := range L {
-			if !isSpliceDeclStmt(L[k], name) {
-				continue
-			}
-			later := 0
-			for j := k + 1; j < len(L); j++ {
-				later += countSpliceCalls(L[j], name)
-			}
-			return later == totalCalls
-		}
+func spliceDeclDominatesCalls(sites *spliceSites, name string, totalCalls int) bool {
+	L, later, ok := sites.laterCallers(name)
+	if !ok {
+		return false
 	}
-	return false
+	n := 0
+	for _, j := range later {
+		n += countSpliceCalls(L[j], name)
+	}
+	return n == totalCalls
 }
 
 // spliceCallsSeeSameBindings reports whether every call to splice-local `name` sees the callee's free
@@ -1185,37 +1184,34 @@ func spliceDeclDominatesCalls(body []ast.Stmt, name string, totalCalls int) bool
 // body the INNER binding -- `var t = 'o'; var f = function(){ return t }; { let t = 'i'; f() }` read 'i'.
 // Only a later sibling that is not itself a declaration can open such a scope: one that is declares into
 // the declaration's own scope, which both sites see.
-func spliceCallsSeeSameBindings(body []ast.Stmt, name string, fn *ast.FuncLit, params []string) bool {
+func spliceCallsSeeSameBindings(sites *spliceSites, name string, fn *ast.FuncLit, params []string) bool {
+	L, later, ok := sites.laterCallers(name)
+	if !ok {
+		return false
+	}
 	free := map[string]bool{}
 	collectSpliceBodyNames(fn.Body, free) // over-approximate: every string in the body
 	for _, p := range params {
 		delete(free, p) // bound fresh at every call
 	}
-	for _, L := range collectStmtSlices(body) {
-		for k := range L {
-			if !isSpliceDeclStmt(L[k], name) {
-				continue
+	for _, j := range later {
+		s := L[j]
+		switch s.(type) {
+		case *ast.VarDecl, *ast.UsingDecl, *ast.ClassDecl, *ast.FuncDecl:
+			continue
+		}
+		if countSpliceCalls(s, name) == 0 {
+			continue
+		}
+		inner := innerLexNames{names: map[string]bool{}}
+		inner.node(s)
+		for n := range inner.names {
+			if free[n] {
+				return false
 			}
-			for _, s := range L[k+1:] {
-				switch s.(type) {
-				case *ast.VarDecl, *ast.UsingDecl, *ast.ClassDecl, *ast.FuncDecl:
-					continue
-				}
-				if countSpliceCalls(s, name) == 0 {
-					continue
-				}
-				inner := innerLexNames{names: map[string]bool{}}
-				inner.node(s)
-				for n := range inner.names {
-					if free[n] {
-						return false
-					}
-				}
-			}
-			return true
 		}
 	}
-	return false
+	return true
 }
 
 // innerLexNames collects every name a subtree binds in a scope of its own -- let/const/using/class and
@@ -1269,42 +1265,116 @@ func (c *innerLexNames) node(n any) {
 	}
 }
 
-// isSpliceDeclStmt reports whether s is a `var/let/const name = <FuncLit>` declaration. declCnt==1
-// (checked by the caller) guarantees there is exactly one such statement in the body.
-func isSpliceDeclStmt(s ast.Stmt, name string) bool {
-	vd, ok := s.(*ast.VarDecl)
-	if !ok {
-		return false
-	}
-	for i := range vd.Bindings {
-		b := &vd.Bindings[i]
-		if ip, isIdent := b.Target.(*ast.IdentPat); isIdent && ip.Name == name {
-			if _, isFn := b.Init.(*ast.FuncLit); isFn {
-				return true
+// spliceSites indexes a body for the splice-local checks, once for all its candidates: the statement
+// lists collectStmtSlices finds, the `var/let/const name = <FuncLit>` declaration of each name in them
+// (the first, in that order; declCnt==1, checked by the caller, makes it the only one), and, per list,
+// the statements whose own code calls each name. A candidate's check then visits only the statements
+// that may call it, not the whole body.
+type spliceSites struct {
+	body    []ast.Stmt
+	slices  [][]ast.Stmt
+	decl    map[string]spliceDeclPos
+	callers map[int]map[string][]int
+}
+
+type spliceDeclPos struct{ slice, idx int }
+
+func newSpliceSites(body []ast.Stmt) *spliceSites { return &spliceSites{body: body} }
+
+// declOf returns the statement list holding name's declaration and the declaration's index in it.
+func (s *spliceSites) declOf(name string) ([]ast.Stmt, int, bool) {
+	if s.decl == nil {
+		s.slices = collectStmtSlices(s.body)
+		s.decl = map[string]spliceDeclPos{}
+		for i, L := range s.slices {
+			for k, st := range L {
+				vd, ok := st.(*ast.VarDecl)
+				if !ok {
+					continue
+				}
+				for _, b := range vd.Bindings {
+					ip, isIdent := b.Target.(*ast.IdentPat)
+					if _, isFn := b.Init.(*ast.FuncLit); !isIdent || !isFn {
+						continue
+					}
+					if _, seen := s.decl[ip.Name]; !seen {
+						s.decl[ip.Name] = spliceDeclPos{i, k}
+					}
+				}
 			}
 		}
 	}
-	return false
+	at, ok := s.decl[name]
+	if !ok {
+		return nil, 0, false
+	}
+	return s.slices[at.slice], at.idx, true
 }
+
+// laterCallers returns the statement list holding name's declaration and the indices, ascending, of
+// the statements after the declaration whose own code holds a call of name: every statement for which
+// countSpliceCalls can be other than zero.
+func (s *spliceSites) laterCallers(name string) ([]ast.Stmt, []int, bool) {
+	L, k, ok := s.declOf(name)
+	if !ok {
+		return nil, nil, false
+	}
+	at := s.decl[name].slice
+	idx, ok := s.callers[at]
+	if !ok {
+		idx = map[string][]int{}
+		for j, st := range L {
+			c := calleeNames{names: map[string]bool{}}
+			c.node(st)
+			for n := range c.names {
+				idx[n] = append(idx[n], j)
+			}
+		}
+		if s.callers == nil {
+			s.callers = map[int]map[string][]int{}
+		}
+		s.callers[at] = idx
+	}
+	js := idx[name]
+	first, _ := slices.BinarySearch(js, k+1)
+	return L, js[first:], true
+}
+
+// calleeNames collects the names called by a plain identifier in one function's own code (never inside
+// a nested function or class).
+type calleeNames struct{ names map[string]bool }
+
+func (c *calleeNames) node(n any) {
+	switch t := n.(type) {
+	case nil, *ast.FuncDecl, *ast.FuncLit, *ast.ClassDecl, *ast.ClassExpr:
+		return
+	case *ast.CallExpr:
+		if id, ok := t.Callee.(*ast.Ident); ok {
+			c.names[id.Name] = true
+		}
+	}
+	if w, ok := n.(walkable); ok {
+		w.WalkChildren(c)
+	}
+}
+
+func (c *calleeNames) VisitNode(n any)    { c.node(n) }
+func (c *calleeNames) VisitString(string) {}
 
 // spliceDeclDominatesDeadUses is spliceDeclDominatesCalls for the dead uses `sink = name;` (sink in
 // sinks): all total of them must lie under strictly-later siblings of the declaration. compileSinkAssign
 // emits no read for them, which is only right once the declaration has run — before it, a let/const
 // read throws (TDZ) and a var read is the hoisted undefined, neither of which the spliced name has.
-func spliceDeclDominatesDeadUses(body []ast.Stmt, name string, sinks map[string]bool, total int) bool {
-	for _, L := range collectStmtSlices(body) {
-		for k := range L {
-			if !isSpliceDeclStmt(L[k], name) {
-				continue
-			}
-			c := &spliceDeadUseCounter{name: name, sinks: sinks}
-			for j := k + 1; j < len(L); j++ {
-				c.node(L[j])
-			}
-			return c.total == total
-		}
+func spliceDeclDominatesDeadUses(sites *spliceSites, name string, sinks map[string]bool, total int) bool {
+	L, k, ok := sites.declOf(name)
+	if !ok {
+		return false
 	}
-	return false
+	c := &spliceDeadUseCounter{name: name, sinks: sinks}
+	for j := k + 1; j < len(L); j++ {
+		c.node(L[j])
+	}
+	return c.total == total
 }
 
 // spliceDeadUseCounter counts the statements `sink = name;` in one function's own code (never inside a
