@@ -195,3 +195,29 @@ func TestStoredCodeNamesFrames(t *testing.T) {
 		}
 	}
 }
+
+// TestLoadProgramVerifiesOperands: a Program whose container is intact but whose bytecode names a
+// constant outside its pool is refused as corrupt, not run: LoadProgram is the route of a guest's
+// cachedData.
+func TestLoadProgramVerifiesOperands(t *testing.T) {
+	p, err := Compile("m.js", "var a = 1; a + 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob, err := p.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadProgram(blob); err != nil {
+		t.Fatalf("the program as compiled: %v", err)
+	}
+	entry := int(p.art.Funcs[0].Entry)
+	bytecode.EncodeInto(p.art.Code[entry:], bytecode.OpLoadConst, 0, 60000, 0)
+	blob, err = p.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadProgram(blob); !errors.Is(err, ErrBytecodeCorrupt) {
+		t.Fatalf("LoadProgram of a constant outside the pool: err = %v, want ErrBytecodeCorrupt", err)
+	}
+}
