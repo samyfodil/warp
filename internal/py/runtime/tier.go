@@ -516,7 +516,7 @@ func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 	if uint32(dw) != 0 || r.tracers != 0 || m.Attention() != 0 && (m.InterruptRequested() || r.switchOrGCDue()) {
 		return base, false
 	}
-	b, c := uintptr(uint16(ops)), int(uint16(ops>>16))
+	b, c := uintptr(uint16(ops)), uint16(ops>>16)
 	at := uintptr(uint32(cur)) + mem.FrameHeaderSize + b*mem.SlotSize
 	fn := r.hostFn(base, *(*Value)(unsafe.Add(base, at)))
 	if fn == nil {
@@ -524,7 +524,7 @@ func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 	}
 	roots, pend := len(r.roots), len(r.pend)
 	r.frames[len(r.frames)-1].pc = int(load.HandoffPC(code))
-	v, err := fn(unsafe.Slice((*Value)(unsafe.Add(base, at+mem.SlotSize)), c), nil, nil)
+	v, err := fn((*[1 << 16]Value)(unsafe.Add(base, at+mem.SlotSize))[:c:c], nil, nil)
 	base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
 	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
 	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = dw
@@ -533,7 +533,7 @@ func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 			r.incRef(v)
 		}
 		*(*Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = v
-		args := unsafe.Slice((*Value)(unsafe.Add(base, at+mem.SlotSize)), c)
+		args := (*[1 << 16]Value)(unsafe.Add(base, at+mem.SlotSize))[:c:c]
 		for i, old := range args {
 			args[i] = Value{}
 			if mayCount(old[0]) {
