@@ -32,6 +32,7 @@ type readableMod struct {
 	iterResumeFn, iterYieldOK, iterRejected               js.Value
 	iterReturnOK, iterReturnRejected, iterProto           js.Value
 	valueSyms                                             [4]js.Value
+	f                                                     *fromMod
 
 	// readFn, pushFn: Readable.prototype.read and push; underRead: a _read with a Go body (Transform's);
 	// eeOnFn..eeRemoveAllFn: EventEmitter.prototype's on, removeListener, removeAllListeners.

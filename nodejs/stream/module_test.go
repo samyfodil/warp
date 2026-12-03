@@ -38,3 +38,7 @@ func TestStateGetters(t *testing.T) { nodetest.Check(t, "testdata/state_getters.
 
 // duplexPair: data, end, zero-length writes, object mode and backpressure between the two sides.
 func TestDuplexPair(t *testing.T) { nodetest.Check(t, "testdata/duplexpair.js", nil) }
+
+// Readable.from: strings, buffers, sync and async iterables, promises among values, null chunks,
+// the iterator's throw and return on destroy, and the order of its ticks.
+func TestFrom(t *testing.T) { nodetest.Check(t, "testdata/from.js", nil) }
