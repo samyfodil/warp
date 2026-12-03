@@ -73,6 +73,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpNop: // no code: the next instruction's follows
 	case bytecode.OpLoadConst:
 		t.copyFwd(0x82, slot(b), slot(a), false)
+	case bytecode.OpLoadWideConst:
+		t.copyFwd(0x82, (u.WideConsts+(uint32(b)|uint32(c)<<16))*slotSize, slot(a), false)
 	case bytecode.OpLoadUndef:
 		t.storeKind(slot(a), value.KindUndefined)
 		t.storeImm(slot(a)+payloadOff, 0)

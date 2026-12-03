@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -33,6 +34,18 @@ func corpusEntries(t testing.TB) []corpusEntry {
 	var out []corpusEntry
 	for _, part := range strings.Split("\n"+text, "\n//// ")[1:] {
 		name, src, _ := strings.Cut(part, "\n")
+		if rest, ok := strings.CutPrefix(name, "repeat "); ok {
+			count, _, _ := strings.Cut(rest, ":")
+			n, err := strconv.Atoi(count)
+			if err != nil {
+				t.Fatalf("snippet %q: %v", name, err)
+			}
+			var b strings.Builder
+			for i := range n {
+				b.WriteString(strings.ReplaceAll(src, "$i", strconv.Itoa(i)))
+			}
+			src = b.String()
+		}
 		out = append(out, corpusEntry{name, src})
 	}
 	if len(out) == 0 {

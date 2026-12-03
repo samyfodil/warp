@@ -433,6 +433,7 @@ type Unit struct {
 	IterScratch uint32 // the scratch iterator result's mirror (bytecode.Artifact.IterScratchMirrorConst)
 	TypeofTable uint32 // the kind→typeof-name table (bytecode.Artifact.TypeofTableConst)
 	FoldTable   uint32 // the builtin fold table (bytecode.Artifact.IntrinsicFoldTableConst)
+	WideConsts  uint32 // the first wide constant (bytecode.Artifact.WideConstBase)
 }
 
 // The array slice fold's recorded refs (bytecode.FoldArraySlice), from its row's first slot of the

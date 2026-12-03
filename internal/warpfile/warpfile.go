@@ -101,6 +101,7 @@ const (
 	// secFingerprint is a u64: bytecode.BuildFingerprint of the build that wrote the file. Mandatory since
 	// Version 4, and checked before any other section is decoded.
 	secFingerprint uint16 = 9
+	secWideConsts  uint16 = 10 // the constants past an operand's reach (WideConstants); optional
 )
 
 // EncodeCode serializes art into a .warp blob. It is a pure function of art and
@@ -131,6 +132,10 @@ func EncodeCode(art *bytecode.Artifact) ([]byte, error) {
 	if len(art.BigInts) > 0 {
 		payloads = append(payloads, encodeStringSection(art.BigInts))
 		ids = append(ids, secBigInts)
+	}
+	if len(art.WideConstants) > 0 {
+		payloads = append(payloads, encodeConstSection(art.WideConstants))
+		ids = append(ids, secWideConsts)
 	}
 
 	dirSize := len(payloads) * dirEntrySize
@@ -295,7 +300,7 @@ func encodeFuncSection(funcs []bytecode.FuncProto, source string) []byte {
 // encodeMetaSection encodes art without the fields that have a section of their own.
 func encodeMetaSection(art *bytecode.Artifact) []byte {
 	m := *art
-	m.Code, m.Constants, m.Funcs, m.Strings, m.BigInts = nil, nil, nil, nil, nil
+	m.Code, m.Constants, m.WideConstants, m.Funcs, m.Strings, m.BigInts = nil, nil, nil, nil, nil, nil
 	return encodeValue(nil, reflect.ValueOf(&m).Elem())
 }
 
@@ -340,7 +345,7 @@ func decodeCode(data []byte, verify bool) (*bytecode.Artifact, error) {
 	var (
 		art                                              bytecode.Artifact
 		haveFingerprint, haveCode, haveConsts, haveFuncs bool
-		haveStrings, haveBigInts                         bool
+		haveStrings, haveBigInts, haveWide               bool
 		meta                                             []byte
 		sourceRefs                                       []sourceRef
 	)
@@ -396,6 +401,14 @@ func decodeCode(data []byte, verify bool) (*bytecode.Artifact, error) {
 				return nil, err
 			}
 			haveBigInts = true
+		case secWideConsts:
+			if haveWide {
+				return nil, ErrMalformed
+			}
+			if art.WideConstants, err = decodeConstSection(payload); err != nil {
+				return nil, err
+			}
+			haveWide = true
 		case secMeta:
 			if meta != nil {
 				return nil, ErrMalformed
@@ -680,7 +693,7 @@ func decodeMetaSection(payload []byte, art *bytecode.Artifact) error {
 	if len(r.b) != 0 {
 		return ErrMalformed
 	}
-	m.Code, m.Constants, m.Funcs, m.Strings, m.BigInts = art.Code, art.Constants, art.Funcs, art.Strings, art.BigInts
+	m.Code, m.Constants, m.WideConstants, m.Funcs, m.Strings, m.BigInts = art.Code, art.Constants, art.WideConstants, art.Funcs, art.Strings, art.BigInts
 	*art = m
 	return nil
 }

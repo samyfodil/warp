@@ -100,7 +100,7 @@ func (fc *funcCompiler) emitDeleteIdent(dst uint16, name string) {
 	case fc.envRole == bytecode.EnvResolved:
 		fc.e.Emit(bytecode.OpDeleteName, dst, fc.c.propNameConst(name), 0)
 	case fc.declaresBinding(name):
-		fc.e.Emit(bytecode.OpLoadConst, dst, fc.c.constIndex(value.False), 0)
+		fc.loadConst(dst, value.False)
 	default:
 		fc.e.Emit(bytecode.OpDeleteGlobal, dst, fc.c.propNameConst(name), 0)
 	}

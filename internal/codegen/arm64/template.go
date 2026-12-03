@@ -81,6 +81,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.loadConst(uint32(b)*16, t.slot(a))
+	case bytecode.OpLoadWideConst:
+		t.loadConst((u.WideConsts+(uint32(b)|uint32(c)<<16))*16, t.slot(a))
 	case bytecode.OpLoadUndef:
 		t.storeKind(t.slot(a), value.KindUndefined)
 		t.strX(31, t.slot(a)+payloadOff)

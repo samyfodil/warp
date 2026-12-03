@@ -1389,7 +1389,8 @@ func (vm *VM) load(art *bytecode.Artifact) error {
 // this unit.
 func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, numConsts, gcacheRef, nameIC uint32, err error) {
 	n := len(art.Constants) + 1 + 20 // +20 trailing runtime-cell slots (ICCacheConst .. TierCountersConst)
-	cell, err := vm.mem.Alloc(value.TagConsts, uint32(n)*uint32(mem.SlotSize))
+	// The wide constants follow them (WideConstBase): no name is one, so the per-name tables stop at n.
+	cell, err := vm.mem.Alloc(value.TagConsts, uint32(n+len(art.WideConstants))*uint32(mem.SlotSize))
 	if err != nil {
 		return 0, 0, 0, 0, err
 	}
@@ -1397,39 +1398,51 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 	put := func(idx int, v value.Value) {
 		vm.mem.WriteSlot(cell+mem.Ref(mem.CellHeaderSize)+mem.Ref(idx)*mem.SlotSize, v.Pair())
 	}
-	for i, k := range art.Constants {
+	resolve := func(k value.Value) (value.Value, error) {
 		if k.IsBigIntConst() {
 			bi := k.BigIntConstIndex()
 			if int(bi) >= len(art.BigInts) {
-				return 0, 0, 0, 0, fmt.Errorf("vm: bigint const #%d out of range (have %d bigints)", bi, len(art.BigInts))
+				return value.Value{}, fmt.Errorf("vm: bigint const #%d out of range (have %d bigints)", bi, len(art.BigInts))
 			}
 			z, ok := parseBigIntString(art.BigInts[bi])
 			if !ok {
-				return 0, 0, 0, 0, fmt.Errorf("vm: malformed bigint literal %q", art.BigInts[bi])
+				return value.Value{}, fmt.Errorf("vm: malformed bigint literal %q", art.BigInts[bi])
 			}
 			bv, berr := vm.newBigInt(z)
 			if berr != nil {
-				return 0, 0, 0, 0, berr
+				return value.Value{}, berr
 			}
 			vm.mem.Pin(mem.Ref(bv.Ref())) // a const survives GC, like const strings
-			put(i, bv)
-			continue
+			return bv, nil
 		}
 		if !k.IsStringConst() {
-			put(i, k)
-			continue
+			return k, nil
 		}
 		si := k.StringConstIndex()
 		if int(si) >= len(art.Strings) {
-			return 0, 0, 0, 0, fmt.Errorf("vm: string const #%d out of range (have %d strings)", si, len(art.Strings))
+			return value.Value{}, fmt.Errorf("vm: string const #%d out of range (have %d strings)", si, len(art.Strings))
 		}
 		// Intern through the table (not a bare AllocString): a const's ref is its canonical interned ref, so a
 		// lowered object's const-ref entry names and a VM-tier read agree and identical literals dedup.
 		ref, serr := vm.internPropKey(art.Strings[si])
 		if serr != nil {
-			return 0, 0, 0, 0, serr
+			return value.Value{}, serr
 		}
-		put(i, value.NewString(ref))
+		return value.NewString(ref), nil
+	}
+	for i, k := range art.Constants {
+		v, err := resolve(k)
+		if err != nil {
+			return 0, 0, 0, 0, err
+		}
+		put(i, v)
+	}
+	for i, k := range art.WideConstants {
+		v, err := resolve(k)
+		if err != nil {
+			return 0, 0, 0, 0, err
+		}
+		put(art.WideConstBase()+i, v)
 	}
 	put(len(art.Constants), value.NewObject(scopeObj)) // GlobalObjConst
 	put(art.ICCacheConst(), value.Undefined)           // no per-site cache: the per-name one is at NameICConst
@@ -2505,6 +2518,11 @@ func (vm *VM) readConst(idx uint16) value.Value {
 	return value.FromPair(vm.mem.ReadSlot(vm.constSlot(uint32(idx))))
 }
 
+// readWideConst is the running module's WideConstants[low | high<<16].
+func (vm *VM) readWideConst(low, high uint16) value.Value {
+	return value.FromPair(vm.mem.ReadSlot(vm.constSlot(uint32(vm.art.WideConstBase()) + (uint32(low) | uint32(high)<<16))))
+}
+
 // concatTemplate builds an untagged template literal (OpConcatTemplate): the N+1 constant string
 // segments of Concats[siteIdx] interleaved with the N already-ToString'd substitution strings in
 // R[base..base+N), as a strictly left-leaning concatStrRefs chain.
@@ -2820,6 +2838,8 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// no operation
 		case bytecode.OpLoadConst:
 			vm.setReg(frame, a, vm.readConst(b))
+		case bytecode.OpLoadWideConst:
+			vm.setReg(frame, a, vm.readWideConst(b, c))
 		case bytecode.OpLoadUndef:
 			vm.setReg(frame, a, value.Undefined)
 		case bytecode.OpLoadSmallInt:

@@ -392,6 +392,8 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 		vm.setReg(frame, a, value.Bool(has))
 	case bytecode.OpLoadConst:
 		vm.setReg(frame, a, vm.readConst(b))
+	case bytecode.OpLoadWideConst:
+		vm.setReg(frame, a, vm.readWideConst(b, c))
 	case bytecode.OpAdd:
 		bv, cv := vm.getReg(frame, b), vm.getReg(frame, c)
 		if bv.IsNumber() && cv.IsNumber() {

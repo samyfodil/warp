@@ -652,7 +652,7 @@ func (fc *funcCompiler) compileInlinedCall(n *ast.CallExpr, p *inlinePlan) uint1
 		fc.e.Emit(bytecode.OpFuncIs, t, base+1, cd.idx)
 		miss := []int{fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)}
 		if cd.objThis {
-			fc.e.Emit(bytecode.OpTypeofIs, t, base, fc.c.stringIndex("object"))
+			fc.e.Emit(bytecode.OpTypeofIs, t, base, fc.c.typeName("object"))
 			miss = append(miss, fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0))
 		}
 		fc.popTo(argEnd)
