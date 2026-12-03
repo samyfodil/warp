@@ -214,6 +214,27 @@ type WinSockets interface {
 	GetHostByAddr(addr []byte, family int) (Hostent, error)
 }
 
+// SocketPoller is a Windows host's readiness of its sockets, waited on all at once as Linux's epoll
+// waits (Poller's select takes the whole set each call).
+type SocketPoller interface {
+	NewSocketPoll() (SocketPoll, error)
+}
+
+// SocketPoll is a set of sockets armed one-shot: once Wait has reported one ready, it waits again
+// only when armed again. Arm, Disarm, Wait and Close are one goroutine's; Wake is any goroutine's.
+type SocketPoll interface {
+	// Arm waits for sock to be ready for events (PollIn, PollPri, PollOut), and for an error or a
+	// hangup, which Wait reports as PollErr and PollHup whatever was asked. Arming an armed socket
+	// replaces what it waits for.
+	Arm(sock int, events int16) error
+	Disarm(sock int)
+	// Wait appends the sockets that became ready, with poll(2)'s revents, waiting up to ms (-1: until
+	// one is). A Wake ends it, or the next one, with woken true.
+	Wait(ready []PollFd, ms int) (_ []PollFd, woken bool, err error)
+	Wake() error
+	Close() error
+}
+
 // Hostent is a struct hostent: the official name, the aliases, and the addresses, each of the
 // entry's family.
 type Hostent struct {

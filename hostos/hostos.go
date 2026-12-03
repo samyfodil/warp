@@ -194,11 +194,17 @@ type Spawner interface {
 	Wait4(pid, options int) (wpid, status int, rusage Rusage, err error)
 }
 
+// ResourceUser is a host that reports the process's resource use: getrusage(2), or on Windows
+// what the system counts of it.
+type ResourceUser interface {
+	Getrusage(who int) (Rusage, error)
+}
+
 // Limiter is a host that reports the process's resource use and reports and sets its limits (the
 // resource module); without it those fail with ENOSYS. The limits are the process's: setting one
 // limits the embedding process too.
 type Limiter interface {
-	Getrusage(who int) (Rusage, error)
+	ResourceUser
 	Getrlimit(resource int) (cur, max uint64, err error)
 	Setrlimit(resource int, cur, max uint64) error
 	// Prlimit is prlimit(2) (Linux): another process's limit, set too when set.
@@ -227,6 +233,8 @@ type SpawnAttr struct {
 	// (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP); HideWindow gives a console child no window.
 	// A Unix child detaches with Setsid.
 	Detached, HideWindow bool
+	// Verbatim makes a Windows child's command line its arguments joined by spaces, none quoted.
+	Verbatim bool
 }
 
 // Rusage is struct rusage.

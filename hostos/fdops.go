@@ -74,13 +74,20 @@ type Kqueuer interface {
 	Kevent(kq int, changes, events []Kevent, timeout *Timespec) (int, error)
 }
 
-// FdIO is a host's I/O on descriptors it gave out as numbers (a socket, one received over a
-// socket), and the positional and vectored calls a File lacks. Read gives io.EOF at the end.
-// Preadv and Pwritev take preadv2's flags where the system has them, and offset -1 for the
-// descriptor's position there.
-type FdIO interface {
+// StreamIO is a host's reads and writes of a descriptor it gave out as a number (a socket, one
+// received over a socket), and its close. Read gives io.EOF at the end. A Windows host's sockets
+// have these, though it has no FdIO.
+type StreamIO interface {
 	Read(fd int, p []byte) (int, error)
 	Write(fd int, p []byte) (int, error)
+	Close(fd int) error
+}
+
+// FdIO is a host's I/O on descriptors it gave out as numbers, and the positional and vectored calls
+// a File lacks. Preadv and Pwritev take preadv2's flags where the system has them, and offset -1
+// for the descriptor's position there.
+type FdIO interface {
+	StreamIO
 	Readv(fd int, bufs [][]byte) (int, error)
 	Writev(fd int, bufs [][]byte) (int, error)
 	Pread(fd int, p []byte, off int64) (int, error)
@@ -92,7 +99,6 @@ type FdIO interface {
 	Ftruncate(fd int, size int64) error
 	// Fstat is fstat(2); the FileInfo's Sys is the system's stat structure.
 	Fstat(fd int) (fs.FileInfo, error)
-	Close(fd int) error
 }
 
 // FdTransfer is a host that moves data between descriptors in the kernel and manages a file's

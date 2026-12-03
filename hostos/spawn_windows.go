@@ -1,6 +1,7 @@
 package hostos
 
 import (
+	"strings"
 	"sync"
 	"syscall"
 
@@ -16,6 +17,9 @@ var children = struct {
 
 func (realProc) Spawn(path string, argv, env []string, attr *SpawnAttr) (int, error) {
 	sys := &syscall.SysProcAttr{HideWindow: attr.HideWindow}
+	if attr.Verbatim {
+		sys.CmdLine = strings.Join(argv, " ")
+	}
 	if attr.Detached {
 		sys.CreationFlags |= windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP
 	}

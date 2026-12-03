@@ -50,8 +50,11 @@ func (h *Host) TempDir() string {
 
 // StatOf is the system's stat inside a FileInfo h's file system made, false for one it emulates.
 func StatOf(fi fs.FileInfo) (StatSys, bool) {
-	if s, ok := fi.Sys().(*StatSys); ok {
+	switch s := fi.Sys().(type) {
+	case *StatSys:
 		return *s, true
+	case StatSys:
+		return s, true
 	}
 	return sysOf(fi)
 }

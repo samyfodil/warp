@@ -111,5 +111,14 @@ func WouldBlock(err error) bool {
 	return errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK)
 }
 
+// InProgress is whether err is a non-blocking connect's that goes on: EINPROGRESS, a Windows
+// host's WSAEWOULDBLOCK.
+func InProgress(err error) bool {
+	if code, ok := WinError(err); ok {
+		return code == wsaEWouldBlock
+	}
+	return errors.Is(err, syscall.EINPROGRESS)
+}
+
 // wsaEWouldBlock is WSAEWOULDBLOCK.
 const wsaEWouldBlock = 10035
