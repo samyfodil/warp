@@ -2364,8 +2364,9 @@ func (fc *funcCompiler) nullishOperand(e ast.Expr) (isNull, isUndef bool) {
 // literal (the `null` keyword or a free-global `undefined`) and the other is a general expression, and
 // returns that general operand plus the kind-bitmask to test (bit k ⟺ kind k satisfies the comparison).
 // For a STRICT ===/!==: `null` → {KindNull}, `undefined` → {KindUndefined} (strict distinguishes them).
-// For a LOOSE ==/!=: either literal → {KindNull, KindUndefined} (null == undefined, and each is == only
-// to null/undefined — never to 0, "", false, or an object). If BOTH sides are nullish (e.g.
+// For a LOOSE ==/!=: either literal → {KindNull, KindUndefined, KindBitUndetectable} (null == undefined,
+// and each is == only to null/undefined and an undetectable object — never to 0, "", false, or another
+// object). If BOTH sides are nullish (e.g.
 // `null == undefined`), it does not match — that rare case falls through to normal compile.
 func (fc *funcCompiler) nullishTestPair(n *ast.BinaryExpr, strict bool) (operand ast.Expr, mask uint16, ok bool) {
 	ln, lu := fc.nullishOperand(n.Left)
@@ -2382,7 +2383,7 @@ func (fc *funcCompiler) nullishTestPair(n *ast.BinaryExpr, strict bool) (operand
 	}
 	switch {
 	case !strict:
-		mask = (uint16(1) << value.KindUndefined) | (uint16(1) << value.KindNull)
+		mask = (uint16(1) << value.KindUndefined) | (uint16(1) << value.KindNull) | (uint16(1) << value.KindBitUndetectable)
 	case operandIsNull:
 		mask = uint16(1) << value.KindNull
 	default:

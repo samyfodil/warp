@@ -1,5 +1,10 @@
 package js
 
+import (
+	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
+	"github.com/samyfodil/warp/internal/value"
+)
+
 // A FunctionTemplate makes functions that share one Go function and each carry their own data, as
 // V8's Function::New(context, callback, data) makes them: every call gets its function's data as
 // FunctionCall.Data. A function costs an object, not a host-table entry or a Go closure, and its
@@ -36,4 +41,64 @@ func (t *FunctionTemplate) New(data Value) (Value, error) {
 		return Value{}, err
 	}
 	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewHostInstance(p, d)) })
+}
+
+// An ObjectTemplate makes objects with the hooks of V8's ObjectTemplate (docs/81): named and indexed
+// interceptors (SetHandler), a call handler (SetCallAsFunctionHandler) and the [[IsHTMLDDA]] slot
+// (MarkAsUndetectable), the hooks a browser builds document.all from.
+type ObjectTemplate struct {
+	r              *Runtime
+	named, indexed Interceptor
+	call           *FunctionTemplate
+	undetectable   bool
+}
+
+// NewObjectTemplate makes a template for ordinary objects.
+func (r *Runtime) NewObjectTemplate() *ObjectTemplate { return &ObjectTemplate{r: r} }
+
+// SetHandler makes instances intercept their string and symbol keys through named and their
+// array-index keys through indexed, either nil to intercept none, as NewInterceptedObject does.
+func (t *ObjectTemplate) SetHandler(named, indexed Interceptor) { t.named, t.indexed = named, indexed }
+
+// SetCallAsFunctionHandler makes instances callable: a call runs fn, its FunctionCall.Data the object
+// called (V8's Holder). An instance is no function: it has no own length or name, and `new` throws.
+func (t *ObjectTemplate) SetCallAsFunctionHandler(fn Func) error {
+	ft, err := t.r.NewFunctionTemplate("", 0, fn)
+	if err != nil {
+		return err
+	}
+	t.call = ft
+	return nil
+}
+
+// MarkAsUndetectable gives instances ECMAScript's [[IsHTMLDDA]] slot (Annex B.3.6): typeof is
+// "undefined", ToBoolean false, and == equal to null and undefined.
+func (t *ObjectTemplate) MarkAsUndetectable() { t.undetectable = true }
+
+// NewInstance makes an object of t whose prototype is proto, an object or null.
+func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) {
+	r := t.r
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	p, err := r.raw(proto)
+	if err != nil {
+		return Value{}, err
+	}
+	var call value.Value
+	if t.call != nil {
+		if call, err = r.raw(t.call.proto); err != nil {
+			return Value{}, err
+		}
+	}
+	var n, i jsruntime.Interceptor
+	if t.named != nil {
+		n = &interceptorAdapter{r: r, ic: t.named}
+	}
+	if t.indexed != nil {
+		i = &interceptorAdapter{r: r, ic: t.indexed}
+	}
+	return r.alloc(func() (Value, error) {
+		return r.wrapErr(r.vm.NewTemplateInstance(n, i, call, t.undetectable, p))
+	})
 }

@@ -109,7 +109,8 @@ func (h *HotAsm) TruthyVec(g, x int) int {
 	}
 	boolean := is(value.KindBool)
 	no := []int{is(value.KindUndefined), is(value.KindNull)}
-	yes := []int{is(value.KindObject), is(value.KindFunction), is(value.KindSymbol)}
+	object := []int{is(value.KindObject), is(value.KindFunction)}
+	yes := []int{is(value.KindSymbol)}
 	str := is(value.KindString)
 	h.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 	fail := h.a.jLongCond(0x85)
@@ -118,6 +119,12 @@ func (h *HotAsm) TruthyVec(g, x int) int {
 	h.sse(0x66, 0x2E, HotScratch, hotScratch2)                // ucomisd: ±0 and NaN are false
 	no = append(no, h.a.jLongCond(0x8A), h.a.jLongCond(0x84)) // jp, je
 	yes = append(yes, h.Jump())
+	for _, s := range object {
+		h.Patch(s, h.Len())
+	}
+	h.vecPayload(HotScratch, x)
+	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xF0) // movq rax, xmm14
+	yes, no = h.markTruthy(yes, no)
 	h.Patch(str, h.Len())
 	h.vecPayload(HotScratch, x)
 	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xF0) // movq rax, xmm14

@@ -375,6 +375,11 @@ func (h *HotAsm) SetBool(d int, fails []int) {
 // KindIn is general register g = whether window slot r's kind is in mask (bit k for kind k).
 func (h *HotAsm) KindIn(g int, r uint16, mask uint64) {
 	h.a.ldrX(9, regWindow, hotSlot(r))
+	if value.UndetectableMatters(mask) {
+		past := h.objectKind()
+		h.a.ldrX(16, regWindow, hotSlot(r)+payloadOff)
+		h.markedKind(past)
+	}
 	h.a.movImm64(16, mask)
 	h.a.emit32(0x9AC02400 | 9<<16 | 16<<5 | 16) // lsrv x16, x16, x9
 	h.a.emit32(0x12000000 | 16<<5 | uint32(g))  // and wg, w16, #1
@@ -472,9 +477,46 @@ func (h *HotAsm) CheckBoolVec(g, x int) int {
 // KindInVec is general register g = whether Q x's kind is in mask.
 func (h *HotAsm) KindInVec(g, x int, mask uint64) {
 	h.vecKind(x)
+	if value.UndetectableMatters(mask) {
+		past := h.objectKind()
+		h.a.emit32(0x4E183C00 | uint32(x)<<5 | 16) // umov x16, vx.d[1]
+		h.markedKind(past)
+	}
 	h.a.movImm64(16, mask)
 	h.a.emit32(0x9AC02400 | 9<<16 | 16<<5 | 16) // lsrv x16, x16, x9
 	h.a.emit32(0x12000000 | 16<<5 | uint32(g))  // and wg, w16, #1
+}
+
+// objectKind begins a test of the kind in X9 for an object or a function, returning the site of its
+// branch past.
+func (h *HotAsm) objectKind() int {
+	h.a.emit32(0xD1000000 | value.KindObject<<10 | 9<<5 | 16) // sub x16, x9, #KindObject
+	h.a.cmpXImm(16, value.KindFunction-value.KindObject)
+	return h.bcond(8) // b.hi
+}
+
+// markTest sets Z clear when the object or function whose ref X16 holds is undetectable (docs/81).
+func (h *HotAsm) markTest() {
+	h.a.emit32(0x8B204000 | 16<<16 | uint32(regArena)<<5 | 16)             // add x16, x1, w16, uxtw
+	h.a.emit32(0x39400000 | value.ObjUndetectableByteOff<<10 | 16<<5 | 16) // ldrb w16, [x16, #mark byte]
+	h.a.emit32(0x7200001F | 16<<5)                                         // tst w16, #ObjUndetectableAux
+}
+
+// markedKind ends objectKind's test: the object whose ref X16 holds puts value.KindBitUndetectable
+// in X9 when it is undetectable.
+func (h *HotAsm) markedKind(past int) {
+	h.markTest()
+	unmarked := h.bcond(0) // b.eq
+	h.a.movz(9, value.KindBitUndetectable, 0)
+	h.Patch(past, h.Len())
+	h.Patch(unmarked, h.Len())
+}
+
+// markTruthy adds to yes and no the branches for the object or function whose ref X16 holds: no
+// when it is undetectable.
+func (h *HotAsm) markTruthy(yes, no []int) ([]int, []int) {
+	h.markTest()
+	return append(yes, h.bcond(0)), append(no, h.Jump())
 }
 
 // StoreBoxNum stores a value that holds no ref (no barrier) into the box whose ref general register
@@ -501,7 +543,8 @@ func (h *HotAsm) Truthy(g int, r uint16) int {
 	}
 	boolean := is(value.KindBool)
 	no := []int{is(value.KindUndefined), is(value.KindNull)}
-	yes := []int{is(value.KindObject), is(value.KindFunction), is(value.KindSymbol)}
+	object := []int{is(value.KindObject), is(value.KindFunction)}
+	yes := []int{is(value.KindSymbol)}
 	str := is(value.KindString)
 	fail := len(h.a.buf)
 	h.a.emit32(0xB5000000 | 9) // cbnz x9: not a Number
@@ -509,6 +552,11 @@ func (h *HotAsm) Truthy(g int, r uint16) int {
 	h.a.emit32(0x1E602008 | HotScratch<<5)  // fcmp d30, #0.0: ±0 and NaN are false
 	no = append(no, h.bcond(0), h.bcond(6)) // b.eq, b.vs
 	yes = append(yes, h.Jump())
+	for _, s := range object {
+		h.Patch(s, h.Len())
+	}
+	h.a.ldrX(16, regWindow, hotSlot(r)+payloadOff)
+	yes, no = h.markTruthy(yes, no)
 	h.Patch(str, h.Len())
 	h.a.ldrX(16, regWindow, hotSlot(r)+payloadOff)
 	h.arenaAddr(16)

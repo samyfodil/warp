@@ -78,6 +78,7 @@ func jsTruthy(b *kbuild.B, i int) kbuild.V {
 		t.Set(b.Const(1))
 		b.If(b.Or2(b.Eq(k, b.Const(value.KindUndefined)), b.Eq(k, b.Const(value.KindNull))), func() { t.Set(b.Const(0)) })
 		b.If(b.Eq(k, b.Const(value.KindBool)), func() { t.Set(p) })
+		ifUndetectable(b, a, func() { t.Set(b.Const(0)) })
 		b.If(b.Eq(k, b.Const(value.KindNumber)), func() {
 			b.If(b.Or2(b.Zero(b.Shl(p, 1)), jsIsNaN(b, p)), func() { t.Set(b.Const(0)) })
 		})

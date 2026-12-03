@@ -46,3 +46,11 @@ func flatString(b *kbuild.B, s kbuild.V) kbuild.V {
 	})
 	return v.Get()
 }
+
+// ifUndetectable runs then when v is an undetectable object (value.ObjUndetectableAux, docs/81).
+func ifUndetectable(b *kbuild.B, v kbuild.Pair, then func()) {
+	b.If(b.Or2(b.Eq(v.Kind, b.Const(value.KindObject)), b.Eq(v.Kind, b.Const(value.KindFunction))), func() {
+		mark := b.Load8(b.And(v.Payload, b.Const(0xffffffff)), value.ObjUndetectableByteOff)
+		b.If(b.NonZero(b.And(mark, b.Const(value.ObjUndetectableAux))), then)
+	})
+}

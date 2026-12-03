@@ -590,9 +590,9 @@ TEXT ·handTruthy(SB), NOSPLIT|NOFRAME, $0-0
 	CMP  $const_hkKindNull, R13
 	BEQ  falsy
 	CMP  $const_hkKindObject, R13
-	BEQ  truthy
+	BEQ  object
 	CMP  $const_hkKindFunction, R13
-	BEQ  truthy
+	BEQ  object
 	CMP  $const_hkKindSymbol, R13
 	BEQ  truthy
 	CMP  $const_hkKindString, R13
@@ -608,6 +608,12 @@ truthy:
 boolean:
 	MOVD 8(R11), R13
 	B    answer
+object:
+	MOVWU 8(R11), R14
+	ADD  R14, R1, R14
+	MOVBU const_hkUndetectableByteOff(R14), R14
+	TBZ  $0, R14, truthy
+	B    falsy
 str:
 	// A string's length, flat or a concatenation, is the u32 at its body's start.
 	MOVD 8(R11), R14
@@ -7802,9 +7808,9 @@ TEXT ·handBoolean(SB), NOSPLIT|NOFRAME, $0-0
 	CMP  $const_hkKindNull, R5
 	BEQ  answer
 	CMP  $const_hkKindObject, R5
-	BEQ  truthy
+	BEQ  object
 	CMP  $const_hkKindFunction, R5
-	BEQ  truthy
+	BEQ  object
 	CMP  $const_hkKindSymbol, R5
 	BEQ  truthy
 	CMP  $const_hkKindString, R5
@@ -7819,6 +7825,12 @@ truthy:
 	B    answer
 boolean:
 	MOVD 40(R3), R13
+	B    answer
+object:
+	MOVWU 40(R3), R14
+	ADD  R14, R1, R14
+	MOVBU const_hkUndetectableByteOff(R14), R14
+	TBZ  $0, R14, truthy
 	B    answer
 str:
 	// A string's length, flat or a concatenation, is the u32 at its body's start.

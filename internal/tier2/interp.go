@@ -20,8 +20,10 @@ type Host interface {
 	// Step runs instruction ip of the function on its frame as the baseline tier does and returns
 	// the instruction that runs next. An error is a throw from instruction ip.
 	Step(ip int) (next int, err error)
-	// Truthy is ToBoolean(v); StrictEquals is v === w.
+	// Truthy is ToBoolean(v); StrictEquals is v === w; KindBit is the bit v tests as in a kind-set
+	// mask (its kind's, or value.KindBitUndetectable for an undetectable object).
 	Truthy(v value.Value) bool
+	KindBit(v value.Value) uint
 	StrictEquals(v, w value.Value) bool
 	// Resume runs a materialized frame of fn (an inlined callee that deopted) from instruction pc
 	// with registers regs, this and function object fnObj, to its return.
@@ -246,7 +248,7 @@ func (in *Interp) eval(f *Func, v *Value, vals []value.Value, h Host, writeBack 
 		k := tag(0).Kind
 		return boolv(k == value.KindUndefined || k == value.KindNull), true, nil
 	case OpKindIs:
-		return boolv(v.Aux&(1<<tag(0).Kind) != 0), true, nil
+		return boolv(v.Aux&(1<<h.KindBit(tag(0))) != 0), true, nil
 	case OpPoll:
 		writeBack(v.State)
 		return value.Value{}, true, h.Poll()

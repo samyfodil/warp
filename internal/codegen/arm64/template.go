@@ -104,6 +104,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// typeof is a function of the kind alone (value.TypeofNameForKind): R[a] is the interned name
 		// at R[b]'s kind in the typeof table (TagTypeofTable), whose TypeofSlots cover every kind.
 		t.ldrAbs(9, regWindow, t.slot(b))
+		t.markedKind(b, value.KindUndefined)
 		t.a.emit32(0x92400C00 | 9<<5 | 9) // and x9, x9, #(TypeofSlots-1)
 		t.ldrConstRef(10, u.TypeofTable)
 		t.a.addX(10, 10, regArena)
@@ -117,6 +118,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		if t.fin&FwdB == 0 {
 			t.ldrAbs(9, regWindow, t.slot(b))
 			kind = 9
+		}
+		if value.UndetectableMatters(uint64(c)) {
+			if kind != 9 {
+				t.a.emit32(0xAA0003E0 | kind<<16 | 9) // mov x9, kind
+				kind = 9
+			}
+			t.markedKind(b, value.KindBitUndetectable)
 		}
 		t.a.movz(regFwdPayload, c, 0)
 		t.a.emit32(0x9AC02400 | kind<<16 | regFwdPayload<<5 | regFwdPayload) // lsr x6, x6, kind
@@ -924,7 +932,11 @@ func (t *tmpl) truthKinds(b uint16, kind byte) (truthy, falsy []int, slow int) {
 	falsy = append(falsy, t.a.bCond(condLS))
 	t.a.emit32(0xD1000000 | value.KindObject<<10 | uint32(kind)<<5 | 10) // sub x10, kind, #KindObject
 	t.a.cmpXImm(10, value.KindFunction-value.KindObject)
-	truthy = append(truthy, t.a.bCond(condLS))
+	notObject := t.a.bCond(condHI)
+	t.markTest(b)
+	truthy = append(truthy, t.a.bCond(condEQ))
+	falsy = append(falsy, t.a.bCond(condAL)) // an undetectable object
+	t.a.patchBCond(notObject, len(t.a.buf))
 	t.a.cmpXImm(kind, value.KindNumber)
 	slow = t.a.bCond(condNE)
 	t.numberTo(0, b)
@@ -932,6 +944,27 @@ func (t *tmpl) truthKinds(b uint16, kind byte) (truthy, falsy []int, slow int) {
 	falsy = append(falsy, t.a.bCond(condEQ), t.a.bCond(condVS))
 	truthy = append(truthy, t.a.bCond(condAL))
 	return truthy, falsy, slow
+}
+
+// markTest sets Z clear when slot b's object or function is undetectable (docs/81). It uses X10.
+func (t *tmpl) markTest(b uint16) {
+	t.ldrWAt(10, regWindow, t.slot(b)+payloadOff)
+	t.a.addX(10, 10, regArena)
+	t.a.emit32(0x39400000 | value.ObjUndetectableByteOff<<10 | 10<<5 | 10) // ldrb w10, [x10, #mark byte]
+	t.a.emit32(0x7200001F | 10<<5)                                         // tst w10, #ObjUndetectableAux
+}
+
+// markedKind leaves k in X9 in place of slot b's kind, which X9 holds, when slot b holds an
+// undetectable object (docs/81). It uses X10.
+func (t *tmpl) markedKind(b uint16, k uint16) {
+	t.a.emit32(0xD1000000 | value.KindObject<<10 | 9<<5 | 10) // sub x10, x9, #KindObject
+	t.a.cmpXImm(10, value.KindFunction-value.KindObject)
+	notObject := t.a.bCond(condHI)
+	t.markTest(b)
+	unmarked := t.a.bCond(condEQ)
+	t.a.movz(9, k, 0)
+	t.a.patchBCond(notObject, len(t.a.buf))
+	t.a.patchBCond(unmarked, len(t.a.buf))
 }
 
 // boxValue copies the value of the box whose ref is in W9 to slot a, through the forward registers

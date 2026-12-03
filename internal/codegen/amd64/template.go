@@ -99,6 +99,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// at R[b]'s kind in the typeof table (TagTypeofTable), whose TypeofSlots cover every kind.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
 		t.a.u32(slot(b))
+		t.markedKind(b, value.KindUndefined)
 		t.a.emit(0x83, 0xE0, value.TypeofSlots-1) // and eax, TypeofSlots-1
 		t.a.emit(0x8B, 0x8A)                      // mov ecx, [rdx+d]: the typeof table's ref
 		t.a.u32(u.TypeofTable*slotSize + payloadOff)
@@ -112,6 +113,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// R[a] = whether R[b]'s kind is one of mask c's.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
 		t.a.u32(slot(b))
+		if value.UndetectableMatters(uint64(c)) {
+			t.markedKind(b, value.KindBitUndetectable)
+		}
 		t.a.emit(0xB9) // mov ecx, mask
 		t.a.u32(uint32(c))
 		t.a.emit(0x0F, 0xA3, 0xC1) // bt ecx, eax
@@ -921,8 +925,11 @@ func (t *tmpl) truthKinds(b uint16) (truthy, falsy []int, slow int) {
 	falsy = append(falsy, t.a.jLongCond(0x86))                      // jbe
 	t.a.emit(0x48, 0x8D, 0x48, byte(0x100-value.KindObject))        // lea rcx, [rax-KindObject]
 	t.a.emit(0x48, 0x83, 0xF9, value.KindFunction-value.KindObject) // cmp rcx, function less object
-	truthy = append(truthy, t.a.jLongCond(0x86))                    // jbe
-	t.a.emit(0x48, 0x85, 0xC0)                                      // test rax, rax: a Number
+	t.a.emit(0x77, 23)                                              // ja past the object's test
+	t.markTest(b)
+	truthy = append(truthy, t.a.jLongCond(0x84)) // jz
+	falsy = append(falsy, t.a.jLongCond(0x85))   // jnz: an undetectable object
+	t.a.emit(0x48, 0x85, 0xC0)                   // test rax, rax: a Number
 	slow = t.a.jLongCond(0x85)
 	t.a.emit(0xF2, 0x0F, 0x10, 0x87) // movsd xmm0, [rdi+b payload]
 	t.a.u32(slot(b) + payloadOff)
@@ -930,6 +937,25 @@ func (t *tmpl) truthKinds(b uint16) (truthy, falsy []int, slow int) {
 	t.a.emit(0x66, 0x0F, 0x2E, 0xC1)           // ucomisd xmm0, xmm1
 	falsy = append(falsy, t.a.jLongCond(0x84)) // je: ±0, and NaN, whose unordered result sets ZF too
 	return truthy, falsy, slow
+}
+
+// markTest sets ZF clear when slot b's object or function is undetectable (docs/81). It uses ECX.
+func (t *tmpl) markTest(b uint16) {
+	t.a.emit(0x8B, 0x8F) // mov ecx, [rdi+b payload]
+	t.a.u32(slot(b) + payloadOff)
+	t.a.emit(0xF6, 0x44, 0x0E, value.ObjUndetectableByteOff, value.ObjUndetectableAux) // test byte [rsi+rcx+mark], mark
+}
+
+// markedKind leaves k in EAX in place of slot b's kind, which RAX holds, when slot b holds an
+// undetectable object (docs/81). It uses RCX.
+func (t *tmpl) markedKind(b uint16, k byte) {
+	t.a.emit(0x48, 0x8D, 0x48, byte(0x100-value.KindObject))        // lea rcx, [rax-KindObject]
+	t.a.emit(0x48, 0x83, 0xF9, value.KindFunction-value.KindObject) // cmp rcx, function less object
+	t.a.emit(0x77, 18)                                              // ja past
+	t.markTest(b)
+	t.a.emit(0x74, 5) // jz past
+	t.a.emit(0xB8)    // mov eax, k
+	t.a.u32(uint32(k))
 }
 
 // boxValue copies the value of the box whose ref is in EAX to slot a and goes on to the next
