@@ -20,6 +20,10 @@ func winError(err error) (uint32, bool) {
 
 const applicationError = 1 << 29
 
+// ErrNotDir is the error of a call that needs a directory and was given a file: ERROR_DIRECTORY,
+// as Windows' own calls fail. Go's syscall.ENOTDIR there is ERROR_PATH_NOT_FOUND.
+const ErrNotDir = syscall.Errno(windows.ERROR_DIRECTORY)
+
 // SystemMessage is FormatMessageW's text for code in the user's default language, as CPython asks
 // for it (FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, LANG_NEUTRAL/SUBLANG_DEFAULT).
 func (realProc) SystemMessage(code uint32) (string, bool) {

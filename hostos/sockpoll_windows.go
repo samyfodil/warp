@@ -12,7 +12,8 @@ import (
 // A Windows host's SocketPoll is the AFD driver's poll, as wepoll and libuv's uv_poll wait: each
 // armed socket has one IOCTL_AFD_POLL under way on a handle of \Device\Afd, and the poll's end
 // reaches the set's completion port with the poll's IO_STATUS_BLOCK as its OVERLAPPED. A handle
-// serves up to afdGroupSize polls: cancelling one looks through all of its handle's.
+// serves up to afdGroupSize polls: cancelling one looks through all of its handle's. A pipe of the
+// host's (PipeStreams) posts a note to the port instead (pipestream_windows.go).
 
 var (
 	procNtDeviceIoControlFile       = ntdll.NewProc("NtDeviceIoControlFile")
@@ -228,6 +229,9 @@ func (s *afdSet) Arm(sock int, events int16) error {
 	if s.closed {
 		return syscall.Errno(windows.ERROR_INVALID_HANDLE)
 	}
+	if p := lookupPipe(sock); p != nil {
+		return p.arm(s, events)
+	}
 	if op := s.armed[sock]; op != nil {
 		if op.events == events {
 			return nil
@@ -249,6 +253,10 @@ func (s *afdSet) Arm(sock int, events int16) error {
 func (s *afdSet) Disarm(sock int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if p := lookupPipe(sock); p != nil {
+		p.disarm(s)
+		return
+	}
 	if op := s.armed[sock]; op != nil {
 		s.cancel(op)
 	}
@@ -277,6 +285,9 @@ func (s *afdSet) Wait(ready []PollFd, ms int) ([]PollFd, bool, error) {
 		}
 		op := s.ops[e.overlapped]
 		if op == nil {
+			if fd, rev, ok := takePipeNote(s, e.overlapped); ok && rev != 0 {
+				ready = append(ready, PollFd{Fd: fd, Revents: rev})
+			}
 			continue
 		}
 		delete(s.ops, e.overlapped)
@@ -329,6 +340,7 @@ func (s *afdSet) Close() error {
 		return nil
 	}
 	s.closed = true
+	forgetSet(s)
 	for _, g := range s.groups {
 		procCancelIoEx.Call(uintptr(g.h), 0)
 	}

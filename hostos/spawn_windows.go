@@ -65,7 +65,8 @@ func (realProc) Wait4(pid, options int) (int, int, Rusage, error) {
 }
 
 // Terminator is a Windows host's control of other processes, which has no signals: end one with an
-// exit code, and tell whether one is still running.
+// exit code, and tell whether one is still running. Both fail as OpenProcess does for a process
+// they cannot open.
 type Terminator interface {
 	TerminateProcess(pid, code int) error
 	ProcessRunning(pid int) (bool, error)
@@ -83,7 +84,7 @@ func (realProc) TerminateProcess(pid, code int) error {
 func (realProc) ProcessRunning(pid int) (bool, error) {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
-		return false, nil
+		return false, err
 	}
 	defer windows.CloseHandle(h)
 	var code uint32

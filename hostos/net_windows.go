@@ -182,6 +182,9 @@ func (winNet) Listen(fd, backlog int) error {
 	return sockFail(procListen.Call(uintptr(fd), uintptr(int32(backlog))))
 }
 func (winNet) Shutdown(fd, how int) error {
+	if p := lookupPipe(fd); p != nil {
+		return p.shutdown()
+	}
 	return sockFail(procShutdown.Call(uintptr(fd), uintptr(how)))
 }
 

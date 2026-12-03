@@ -214,6 +214,22 @@ type WinSockets interface {
 	GetHostByAddr(addr []byte, family int) (Hostent, error)
 }
 
+// PipeStreams is a Windows host's named pipes as libuv's uv_pipe_t serves them: a server bound to a
+// name accepts connections, and a client connects to one. The descriptors it gives out are streams
+// (StreamIO), which a SocketPoll waits on as it does sockets; PollIn on a server is a connection to
+// accept.
+type PipeStreams interface {
+	// PipeBind makes the first instance of the pipe named name: EADDRINUSE when another server has
+	// the name, EACCES when it cannot be a pipe's.
+	PipeBind(name string) (int, error)
+	// PipeListen starts a bound server accepting connections.
+	PipeListen(fd int) error
+	// PipeAccept is a connection made to server fd, WSAEWOULDBLOCK while there is none.
+	PipeAccept(fd int) (int, error)
+	// PipeConnect connects to the server of the pipe named name.
+	PipeConnect(name string) (int, error)
+}
+
 // SocketPoller is a Windows host's readiness of its sockets, waited on all at once as Linux's epoll
 // waits (Poller's select takes the whole set each call).
 type SocketPoller interface {

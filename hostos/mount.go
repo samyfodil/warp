@@ -524,7 +524,7 @@ func (f *mountFile) ReadDir(n int) ([]fs.DirEntry, error) {
 		f.listed = true
 		es, err := fs.ReadDir(f.m.fsys, f.rel)
 		if err != nil {
-			return nil, &fs.PathError{Op: "readdirent", Path: f.name, Err: syscall.ENOTDIR}
+			return nil, &fs.PathError{Op: "readdirent", Path: f.name, Err: ErrNotDir}
 		}
 		seen := map[string]bool{}
 		for _, e := range es {
