@@ -373,7 +373,7 @@ func (r *Runtime) funcClear(fn Value) {
 // or a finalizer, with what it reaches; with frozenOnly, the objects gc.freeze() keeps.
 func (r *Runtime) markCounted(frozenOnly bool) {
 	mark := func() {
-		r.m.Walk(func(ref mem.Ref, h *mem.CellHeader) bool {
+		r.m.WalkYoung(func(ref mem.Ref, h *mem.CellHeader) bool {
 			if h.Tag == mem.TagFree || r.m.IsMarked(ref) {
 				return true
 			}

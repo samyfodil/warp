@@ -819,6 +819,7 @@ func (r *Runtime) startUp() error {
 			return err
 		}
 	}
+	r.tenureStartup()
 	return nil
 }
 
@@ -1355,6 +1356,7 @@ func (r *Runtime) collect(cycles bool) {
 			}
 		}
 		r.goRoots(mark, unitPass)
+		r.markRemembered()
 		if pe := r.runErr; pe != nil {
 			pe.eachValue(mark)
 		}
@@ -1483,7 +1485,7 @@ func (r *Runtime) collect(cycles bool) {
 	// collection (a group it killed while deaths ran around it) leaves.
 	kept := r.zero[:0]
 	for _, v := range r.zero {
-		if c, _ := counted(v); r.m.IsMarked(c) || r.m.IsPinned(c) {
+		if c, _ := counted(v); r.marked(c) {
 			kept = append(kept, v)
 		}
 	}
@@ -1496,6 +1498,9 @@ func (r *Runtime) collect(cycles bool) {
 	}
 	if zzFreeQuarantine {
 		r.zzCheckFreed()
+	}
+	if r.opts.GCStress && r.m.Tenured() && r.Stats.Collections%stressFullEvery == 0 {
+		r.verifyBarriers()
 	}
 	r.m.Sweep()
 	r.sweptGenerations()
@@ -3037,6 +3042,7 @@ func (r *Runtime) setGlobalAt(name int, v Value) {
 	if v[0] == model.KUnbound {
 		v = value.Hole.Pair()
 	}
+	r.m.Barrier(r.globals)
 	at := heap.ElemAddr(uint32(r.globals), uint32(name))
 	r.recount(r.m.ReadSlot(at), v)
 	r.m.WriteSlot(at, v)

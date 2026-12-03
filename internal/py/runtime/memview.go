@@ -367,7 +367,7 @@ func (r *Runtime) viewPass() {
 	r.m.Mark(r.viewList)
 	for i := range r.tupleLen(r.viewList) {
 		v := r.elemAt(r.viewList, i)
-		if value.FromPair(v).IsMissing() || r.m.IsMarked(mem.Ref(v[1])) {
+		if value.FromPair(v).IsMissing() || r.marked(mem.Ref(v[1])) {
 			continue
 		}
 		r.setElemWeak(r.viewList, i, value.Hole.Pair())

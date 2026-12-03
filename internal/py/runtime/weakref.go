@@ -278,7 +278,7 @@ func (r *Runtime) weakRefsTo(obj Value) []Value {
 
 // weakPass is the collection's weak step: references whose referent went unmarked are cleared.
 func (r *Runtime) weakPass() {
-	live := func(ref uint32) bool { return r.m.IsMarked(mem.Ref(ref)) || r.m.IsPinned(mem.Ref(ref)) }
+	live := func(ref uint32) bool { return r.marked(mem.Ref(ref)) }
 	if r.heap.FinRegWeakPass(&r.weakHead, live, weakRefOf) {
 		r.weakDue = true
 	}

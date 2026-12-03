@@ -23,6 +23,7 @@ func (r *Runtime) slot(ref mem.Ref, off int) Value {
 }
 
 func (r *Runtime) setSlot(ref mem.Ref, off int, v Value) {
+	r.m.Barrier(ref)
 	r.recount(r.slot(ref, off), v)
 	r.m.WriteU64(ref, off, v[0])
 	r.m.WriteU64(ref, off+8, v[1])
@@ -30,6 +31,7 @@ func (r *Runtime) setSlot(ref mem.Ref, off int, v Value) {
 
 // setSlotWeak is setSlot for a slot that holds its value weakly: not counted.
 func (r *Runtime) setSlotWeak(ref mem.Ref, off int, v Value) {
+	r.m.Barrier(ref)
 	r.m.WriteU64(ref, off, v[0])
 	r.m.WriteU64(ref, off+8, v[1])
 }
