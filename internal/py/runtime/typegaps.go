@@ -48,8 +48,8 @@ func typeGapMethods() {
 
 	// int
 	asInt := func(r *Runtime, self Value) (Value, error) {
-		if self[0] == model.KBool {
-			return Int(int64(self[1])), nil
+		if self.Kind == model.KBool {
+			return Int(int64(self.Payload)), nil
 		}
 		return self, nil
 	}
@@ -90,13 +90,13 @@ func typeGapMethods() {
 			return Value{}, err
 		}
 		nd := None
-		if len(args) == 2 && args[1][0] != model.KNone {
+		if len(args) == 2 && args[1].Kind != model.KNone {
 			var err error
 			if nd, err = r.indexValue(args[1]); err != nil {
 				return Value{}, err
 			}
 		}
-		return r.roundFloat(math.Float64frombits(r.unwrap(args[0])[1]), nd)
+		return r.roundFloat(math.Float64frombits(r.unwrap(args[0]).Payload), nd)
 	})
 
 	// complex
@@ -123,7 +123,7 @@ func typeGapMethods() {
 	// str, tuple
 	// A copy, as _PyUnicode_Copy makes.
 	one(tyStr, "__getnewargs__", func(r *Runtime, self Value) (Value, error) {
-		c, err := r.newStr(r.m.ReadString(mem.Ref(self[1])))
+		c, err := r.newStr(r.m.ReadString(mem.Ref(self.Payload)))
 		return tuple1(r, c, err)
 	})
 	one(tyTuple, "__getnewargs__", func(r *Runtime, self Value) (Value, error) { return tuple1(r, self, nil) })
@@ -131,7 +131,7 @@ func typeGapMethods() {
 		if err := arity("format_map", args, 2, 2); err != nil {
 			return Value{}, err
 		}
-		return r.strFormat(r.m.ReadString(mem.Ref(r.unwrap(args[0])[1])), nil, nil, args[1])
+		return r.strFormat(r.m.ReadString(mem.Ref(r.unwrap(args[0]).Payload)), nil, nil, args[1])
 	})
 
 	// __sizeof__
@@ -139,8 +139,8 @@ func typeGapMethods() {
 		one(t, "__sizeof__", func(r *Runtime, self Value) (Value, error) { return Int(int64(r.sizeOf(self))), nil })
 	}
 	one(tyDict, "__sizeof__", func(r *Runtime, self Value) (Value, error) {
-		if self[0] == model.KDict {
-			if n, ok := r.dictSizeof(mem.Ref(self[1])); ok {
+		if self.Kind == model.KDict {
+			if n, ok := r.dictSizeof(mem.Ref(self.Payload)); ok {
 				return Int(int64(n)), nil
 			}
 		}
@@ -160,7 +160,7 @@ func typeGapMethods() {
 	reduceStr(tyEllipsis, "Ellipsis")
 	// range_reduce is METH_VARARGS and ignores its arguments.
 	defType(tyRange, "__reduce__", func(r *Runtime, args []Value) (Value, error) {
-		ref := mem.Ref(r.unwrap(args[0])[1])
+		ref := mem.Ref(r.unwrap(args[0]).Payload)
 		return r.reduceTuple(typeValue(tyRange), []Value{r.field(ref, 0), r.field(ref, 1), r.field(ref, 2)})
 	})
 	one(tySlice, "__reduce__", func(r *Runtime, self Value) (Value, error) {
@@ -207,7 +207,7 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		if state[0] == model.KNone {
+		if state.Kind == model.KNone {
 			return r.newTuple([]Value{r.classOf(e), ea})
 		}
 		return r.newTuple([]Value{r.classOf(e), ea, state})
@@ -217,13 +217,13 @@ func typeGapMethods() {
 			return Value{}, err
 		}
 		state := args[1]
-		if state[0] == model.KNone {
+		if state.Kind == model.KNone {
 			return None, nil
 		}
-		if r.unwrap(state)[0] != model.KDict {
+		if r.unwrap(state).Kind != model.KDict {
 			return Value{}, raise("TypeError", "state is not a dictionary")
 		}
-		keys, vals := r.dictRecords(mem.Ref(r.unwrap(state)[1]))
+		keys, vals := r.dictRecords(mem.Ref(r.unwrap(state).Payload))
 		for i, k := range keys {
 			name, err := r.attrName(k, "__setstate__")
 			if err != nil {
@@ -248,7 +248,7 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		if state[0] == model.KNone {
+		if state.Kind == model.KNone {
 			if state, err = r.newDict(); err != nil {
 				return Value{}, err
 			}
@@ -256,12 +256,12 @@ func typeGapMethods() {
 			return Value{}, err
 		}
 		r.hold(state)
-		if name[0] != model.KNone {
-			if err := r.dictSetStr(mem.Ref(state[1]), "name", name); err != nil {
+		if name.Kind != model.KNone {
+			if err := r.dictSetStr(mem.Ref(state.Payload), "name", name); err != nil {
 				return Value{}, err
 			}
 		}
-		return state, r.dictSetStr(mem.Ref(state[1]), "args", ea)
+		return state, r.dictSetStr(mem.Ref(state.Payload), "args", ea)
 	}
 	attrErr := typeIDs["AttributeError"]
 	defType(attrErr, "__getstate__", func(r *Runtime, args []Value) (Value, error) {
@@ -293,7 +293,7 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		if state[0] != model.KNone {
+		if state.Kind != model.KNone {
 			if state, err = r.callMethod(state, "copy"); err != nil {
 				return Value{}, err
 			}
@@ -304,16 +304,16 @@ func typeGapMethods() {
 			if err != nil {
 				return Value{}, err
 			}
-			if v[0] == model.KNone {
+			if v.Kind == model.KNone {
 				continue
 			}
-			if state[0] == model.KNone {
+			if state.Kind == model.KNone {
 				if state, err = r.newDict(); err != nil {
 					return Value{}, err
 				}
 				r.hold(state)
 			}
-			if err := r.dictSetStr(mem.Ref(state[1]), n, v); err != nil {
+			if err := r.dictSetStr(mem.Ref(state.Payload), n, v); err != nil {
 				return Value{}, err
 			}
 		}
@@ -321,7 +321,7 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		if state[0] == model.KNone {
+		if state.Kind == model.KNone {
 			return r.newTuple([]Value{r.classOf(e), ea})
 		}
 		return r.newTuple([]Value{r.classOf(e), ea, state})
@@ -335,18 +335,18 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		if r.tupleLen(mem.Ref(ea[1])) == 2 {
+		if r.tupleLen(mem.Ref(ea.Payload)) == 2 {
 			f1, err := r.getAttrPlain(e, "filename")
 			if err != nil {
 				return Value{}, err
 			}
-			if f1[0] != model.KNone {
+			if f1.Kind != model.KNone {
 				f2, err := r.getAttrPlain(e, "filename2")
 				if err != nil {
 					return Value{}, err
 				}
-				parts := []Value{r.tupleAt(mem.Ref(ea[1]), 0), r.tupleAt(mem.Ref(ea[1]), 1), f1}
-				if f2[0] != model.KNone {
+				parts := []Value{r.tupleAt(mem.Ref(ea.Payload), 0), r.tupleAt(mem.Ref(ea.Payload), 1), f1}
+				if f2.Kind != model.KNone {
 					parts = append(parts, None, f2)
 				}
 				if ea, err = r.newTuple(parts); err != nil {
@@ -358,7 +358,7 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		if state[0] == model.KNone {
+		if state.Kind == model.KNone {
 			return r.newTuple([]Value{r.classOf(e), ea})
 		}
 		return r.newTuple([]Value{r.classOf(e), ea, state})
@@ -369,7 +369,7 @@ func typeGapMethods() {
 		if err := arity("__get__", args, 2, 3); err != nil {
 			return Value{}, err
 		}
-		if args[1][0] == model.KNone {
+		if args[1].Kind == model.KNone {
 			return args[0], nil
 		}
 		return r.newMethod(model.KMeth, args[0], args[1])
@@ -379,11 +379,11 @@ func typeGapMethods() {
 			return Value{}, err
 		}
 		cls := r.classOf(args[1])
-		if len(args) == 3 && args[2][0] != model.KNone {
+		if len(args) == 3 && args[2].Kind != model.KNone {
 			cls = args[2]
 		}
 		f := r.descFn(r.unwrap(args[0]), 0)
-		if f[0] != model.KBuiltin && f[0] != model.KFunc {
+		if f.Kind != model.KBuiltin && f.Kind != model.KFunc {
 			if get, err := r.getAttr(r.classOf(f), "__get__"); err == nil {
 				return r.call(get, []Value{f, cls, cls})
 			}
@@ -401,7 +401,7 @@ func typeGapMethods() {
 			if err := arity(types[t].name, args[1:], 1, 1); err != nil {
 				return Value{}, err
 			}
-			r.setField(mem.Ref(r.unwrap(args[0])[1]), 1, args[1])
+			r.setField(mem.Ref(r.unwrap(args[0]).Payload), 1, args[1])
 			return None, nil
 		})
 	}
@@ -418,9 +418,9 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		self := mem.Ref(r.unwrap(args[0])[1])
+		self := mem.Ref(r.unwrap(args[0]).Payload)
 		for i := 1; i <= descDocF+1; i++ {
-			r.setField(self, i, r.field(mem.Ref(p[1]), i))
+			r.setField(self, i, r.field(mem.Ref(p.Payload), i))
 		}
 		return None, nil
 	}
@@ -430,7 +430,7 @@ func typeGapMethods() {
 		if len(args) != 3 {
 			return Value{}, raise("TypeError", "__set_name__() takes 2 positional arguments but %d were given", len(args)-1)
 		}
-		r.setField(mem.Ref(r.unwrap(args[0])[1]), descNameF, args[2])
+		r.setField(mem.Ref(r.unwrap(args[0]).Payload), descNameF, args[2])
 		return None, nil
 	})
 	defType(tySuper, "__get__", func(r *Runtime, args []Value) (Value, error) {
@@ -438,7 +438,7 @@ func typeGapMethods() {
 			return Value{}, err
 		}
 		s, obj := r.unwrap(args[0]), args[1]
-		if obj[0] == model.KNone || r.methSelf(s)[0] != model.KUnbound {
+		if obj.Kind == model.KNone || r.methSelf(s).Kind != model.KUnbound {
 			return args[0], nil
 		}
 		if args[0] != s {
@@ -455,7 +455,7 @@ func typeGapMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		ref, f := mem.Ref(r.unwrap(args[0])[1]), mem.Ref(fresh[1])
+		ref, f := mem.Ref(r.unwrap(args[0]).Payload), mem.Ref(fresh.Payload)
 		r.setField(ref, 0, r.field(f, 0))
 		r.setField(ref, 1, r.field(f, 1))
 		return None, nil
@@ -540,11 +540,11 @@ func (r *Runtime) indexValue(v Value) (Value, error) {
 
 // cellCompare is cell_richcompare: the contents compared, an empty cell ordered before a full one.
 func (r *Runtime) cellCompare(op bytecode.Op, a, b Value) (bool, error) {
-	x, y := r.boxGet(uint32(a[1])), r.boxGet(uint32(b[1]))
-	if x[0] != model.KUnbound && y[0] != model.KUnbound {
+	x, y := r.boxGet(uint32(a.Payload)), r.boxGet(uint32(b.Payload))
+	if x.Kind != model.KUnbound && y.Kind != model.KUnbound {
 		return r.compare(op, x, y)
 	}
-	l, rr := b2i(y[0] == model.KUnbound), b2i(x[0] == model.KUnbound)
+	l, rr := b2i(y.Kind == model.KUnbound), b2i(x.Kind == model.KUnbound)
 	switch op {
 	case bytecode.OpPyEq:
 		return l == rr, nil

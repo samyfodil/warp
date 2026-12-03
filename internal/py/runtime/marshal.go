@@ -45,7 +45,7 @@ func (w *marshalW) countShared(v Value, seen map[Value]int, depth int) error {
 	if depth > 2000 {
 		return raise("ValueError", "object too deeply nested to marshal")
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KList, model.KDict, model.KSet, model.KByteArray:
 		if seen[v]++; seen[v] > 1 {
 			w.shared[v] = true
@@ -56,9 +56,9 @@ func (w *marshalW) countShared(v Value, seen map[Value]int, depth int) error {
 		return nil
 	}
 	var items []Value
-	switch v[0] {
+	switch v.Kind {
 	case model.KDict:
-		keys, vals := w.r.dictRecords(mem.Ref(v[1]))
+		keys, vals := w.r.dictRecords(mem.Ref(v.Payload))
 		items = append(keys, vals...)
 	case model.KTuple:
 		items = w.r.tupleItems(v)
@@ -83,7 +83,7 @@ func (w *marshalW) flagged(v Value, code byte) (byte, bool) {
 	if w.version < 3 {
 		return code, false
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KList, model.KDict, model.KSet, model.KByteArray:
 		if !w.shared[v] {
 			return code, false
@@ -114,12 +114,12 @@ func (w *marshalW) value(v Value) error {
 		return raise("ValueError", "object too deeply nested to marshal")
 	}
 	defer func() { w.depth-- }()
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone:
 		w.byte('N')
 		return nil
 	case model.KBool:
-		if v[1] != 0 {
+		if v.Payload != 0 {
 			w.byte('T')
 		} else {
 			w.byte('F')
@@ -129,19 +129,19 @@ func (w *marshalW) value(v Value) error {
 		w.byte('.')
 		return nil
 	case model.KType:
-		if int(v[1]) == typeIDs["StopIteration"] {
+		if int(v.Payload) == typeIDs["StopIteration"] {
 			w.byte('S')
 			return nil
 		}
 	case model.KInt:
-		if n := int64(v[1]); n >= math.MinInt32 && n <= math.MaxInt32 {
+		if n := int64(v.Payload); n >= math.MinInt32 && n <= math.MaxInt32 {
 			if c, done := w.flagged(v, 'i'); !done {
 				w.byte(c)
 				w.int32(int32(n))
 			}
 			return nil
 		}
-		w.long(v, big.NewInt(int64(v[1])))
+		w.long(v, big.NewInt(int64(v.Payload)))
 		return nil
 	case value.KindBigInt:
 		w.long(v, w.r.bigOf(v))
@@ -149,7 +149,7 @@ func (w *marshalW) value(v Value) error {
 	case model.KFloat:
 		if c, done := w.flagged(v, 'g'); !done {
 			w.byte(c)
-			w.float(math.Float64frombits(v[1]))
+			w.float(math.Float64frombits(v.Payload))
 		}
 		return nil
 	case model.KComplex:
@@ -166,9 +166,9 @@ func (w *marshalW) value(v Value) error {
 		return nil
 	}
 	flag := c & 0x80
-	switch v[0] {
+	switch v.Kind {
 	case value.KindString:
-		s := w.r.m.ReadString(mem.Ref(v[1]))
+		s := w.r.m.ReadString(mem.Ref(v.Payload))
 		ascii := true
 		for i := 0; i < len(s); i++ {
 			if s[i] >= 0x80 {
@@ -237,7 +237,7 @@ func (w *marshalW) value(v Value) error {
 		if err != nil {
 			return err
 		}
-		w.byte(map[uint64]byte{model.KList: '[', model.KSet: '<', model.KFrozenSet: '>'}[v[0]] | flag)
+		w.byte(map[uint64]byte{model.KList: '[', model.KSet: '<', model.KFrozenSet: '>'}[v.Kind] | flag)
 		w.int32(int32(len(items)))
 		for _, x := range items {
 			if err := w.value(x); err != nil {
@@ -246,7 +246,7 @@ func (w *marshalW) value(v Value) error {
 		}
 	case model.KDict:
 		w.byte('{' | flag)
-		keys, vals := w.r.dictRecords(mem.Ref(v[1]))
+		keys, vals := w.r.dictRecords(mem.Ref(v.Payload))
 		for i := range keys {
 			if err := w.value(keys[i]); err != nil {
 				return err
@@ -490,12 +490,12 @@ func (m *marshalR) decode(code byte) (Value, error) {
 			return Value{}, err
 		}
 		for _, x := range items {
-			if err := r.setAdd(mem.Ref(s[1]), x); err != nil {
+			if err := r.setAdd(mem.Ref(s.Payload), x); err != nil {
 				return Value{}, err
 			}
 		}
 		if code == '>' {
-			s[0] = model.KFrozenSet
+			s.Kind = model.KFrozenSet
 		}
 		return s, nil
 	case '{':
@@ -516,7 +516,7 @@ func (m *marshalR) decode(code byte) (Value, error) {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSet(mem.Ref(d[1]), k, v); err != nil {
+			if err := r.dictSet(mem.Ref(d.Payload), k, v); err != nil {
 				return Value{}, err
 			}
 		}
@@ -670,7 +670,7 @@ func (r *Runtime) stubSource(key unitcache.Key, file, pkg string, fi int) (Value
 func init() {
 	dumps := func(r *Runtime, v Value, version Value) (string, error) {
 		ver := marshalVersion
-		if version[0] != 0 {
+		if version.Kind != 0 {
 			var err error
 			if ver, err = r.clinicInt(version); err != nil {
 				return "", err
@@ -722,7 +722,7 @@ func init() {
 			return Value{}, err
 		}
 		call := []Value{b}
-		if self[0] != 0 {
+		if self.Kind != 0 {
 			call = []Value{self, b}
 		}
 		return r.call(fn, call)
@@ -736,7 +736,7 @@ func init() {
 			return Value{}, err
 		}
 		call := []Value{}
-		if self[0] != 0 {
+		if self.Kind != 0 {
 			call = []Value{self}
 		}
 		data, err := r.call(fn, call)
@@ -760,7 +760,7 @@ func init() {
 		if extra := len(s) - mr.pos; extra > 0 {
 			if seek, sself, err := r.loadMethod(args[0], "seek"); err == nil {
 				call := []Value{Int(int64(-extra)), Int(1)}
-				if sself[0] != 0 {
+				if sself.Kind != 0 {
 					call = append([]Value{sself}, call...)
 				}
 				if _, err := r.call(seek, call); err != nil {

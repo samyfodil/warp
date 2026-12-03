@@ -80,7 +80,7 @@ func (r *Runtime) pycPath(file string) (path string, ok bool) {
 		name += fmt.Sprintf(".opt-%d", o)
 	}
 	name += ".pyc"
-	if v, ok := r.sysAttr("pycache_prefix"); ok && v[0] != model.KNone {
+	if v, ok := r.sysAttr("pycache_prefix"); ok && v.Kind != model.KNone {
 		if prefix, ok := r.strValue(v); ok && prefix != "" {
 			// The source's directory made absolute, without a drive (X:) or its leading separators.
 			seps := "/"
@@ -114,7 +114,7 @@ func (r *Runtime) pycSiteFor(file, src string) *pycSite {
 	}
 	stdlib := r.inStdlib(file)
 	if stdlib {
-		if v, ok := r.sysAttr("pycache_prefix"); !ok || v[0] == model.KNone {
+		if v, ok := r.sysAttr("pycache_prefix"); !ok || v.Kind == model.KNone {
 			return nil
 		}
 	}
@@ -355,7 +355,7 @@ type execUnit struct {
 func (r *Runtime) stubPyc(file string, data Value) (Value, error) {
 	st := r.opts.UnitStore
 	eu, ok := r.lastExec[file]
-	if st == nil || !ok || data[0] != model.KBytes && data[0] != model.KByteArray {
+	if st == nil || !ok || data.Kind != model.KBytes && data.Kind != model.KByteArray {
 		return data, nil
 	}
 	b := r.bytesOf(data)
@@ -376,7 +376,7 @@ func (r *Runtime) stubPyc(file string, data Value) (Value, error) {
 		return data, nil
 	}
 	out := appendStub([]byte(b[:pycHeader]), key, file, "")
-	return r.newBytesKind(data[0], string(out))
+	return r.newBytesKind(data.Kind, string(out))
 }
 
 // dontWriteBytecode is sys.dont_write_bytecode (-B before sys is up): compiled code is not

@@ -16,44 +16,44 @@ const pkModClass = "\x00PyModClass"
 
 // moduleClass is a module's class when it is a subclass, else the zero Value.
 func (r *Runtime) moduleClass(m Value) Value {
-	if m[0] != model.KModule {
+	if m.Kind != model.KModule {
 		return Value{}
 	}
-	if cell, off, ok := r.privateEntry(mem.Ref(m[1]), pkModClass); ok {
-		return r.heap.EntryRaw(cell, off).Pair()
+	if cell, off, ok := r.privateEntry(mem.Ref(m.Payload), pkModClass); ok {
+		return r.heap.EntryRaw(cell, off)
 	}
 	return Value{}
 }
 
 func (r *Runtime) setModuleClass(m, cls Value) error {
-	if cell, off, ok := r.privateEntry(mem.Ref(m[1]), pkModClass); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(cls))
+	if cell, off, ok := r.privateEntry(mem.Ref(m.Payload), pkModClass); ok {
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, cls)
 		return nil
 	}
 	k, err := r.internKey(pkModClass)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(m[1]), k, value.FromPair(cls), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(m.Payload), k, cls, value.PropPrivate|value.PropWritable)
 }
 
 // isModuleClass reports a class whose instances are modules.
 func (r *Runtime) isModuleClass(c Value) bool {
-	return c[0] == model.KClass && r.clsBase(mem.Ref(c[1])) == tyModule
+	return c.Kind == model.KClass && r.clsBase(mem.Ref(c.Payload)) == tyModule
 }
 
 // moduleSpecial is a special method a module's subclass defines itself (or inherits from a class),
 // never one of ModuleType's or object's.
 func (r *Runtime) moduleSpecial(m Value, name string) (Value, bool) {
 	c := r.moduleClass(m)
-	if c[0] != model.KClass {
+	if c.Kind != model.KClass {
 		return Value{}, false
 	}
 	for _, x := range r.linearization(c) {
-		if x[0] != model.KClass {
+		if x.Kind != model.KClass {
 			continue
 		}
-		if v, ok := r.dictGetStr(r.clsDict(mem.Ref(x[1])), name); ok {
+		if v, ok := r.dictGetStr(r.clsDict(mem.Ref(x.Payload)), name); ok {
 			return v, true
 		}
 	}
@@ -66,7 +66,7 @@ func (r *Runtime) moduleGetAttr(obj Value, name string, quiet bool) (Value, erro
 	var cv Value
 	inClass, desc, data := false, false, false
 	var get Value
-	if c[0] == model.KClass {
+	if c.Kind == model.KClass {
 		cv, inClass = r.lookup(c, name)
 		if inClass && r.isDataDesc(cv) {
 			return r.dataDescGet(cv, obj, name)
@@ -77,7 +77,7 @@ func (r *Runtime) moduleGetAttr(obj Value, name string, quiet bool) (Value, erro
 		}
 	}
 	if isMainModule(r, obj) {
-		if v, err := r.globalGet(name); err != nil || v[0] != 0 {
+		if v, err := r.globalGet(name); err != nil || v.Kind != 0 {
 			return v, err
 		}
 	} else if v, ok := r.dictGetStr(r.moduleDict(obj), name); ok {
@@ -86,10 +86,10 @@ func (r *Runtime) moduleGetAttr(obj Value, name string, quiet bool) (Value, erro
 	if desc {
 		return r.call(get, []Value{cv, obj, c})
 	}
-	if inClass && cv[0] == model.KBuiltin && builtins[cv[1]].owner == 0 {
+	if inClass && cv.Kind == model.KBuiltin && builtins[cv.Payload].owner == 0 {
 		inClass = false
 	}
-	if inClass && !(cv[0] == model.KBuiltin && (r.isTypeMethod(cv, tyObject, name) || r.isTypeMethod(cv, tyModule, name))) {
+	if inClass && !(cv.Kind == model.KBuiltin && (r.isTypeMethod(cv, tyObject, name) || r.isTypeMethod(cv, tyModule, name))) {
 		return r.bindAttr(cv, obj, c)
 	}
 	// PEP 562: a module's own __getattr__.
@@ -130,7 +130,7 @@ func (r *Runtime) moduleGetAttr(obj Value, name string, quiet bool) (Value, erro
 // uninitializedSubmodule is _PyModuleSpec_IsUninitializedSubmodule: name is in the spec's
 // _uninitialized_submodules, an error counting as false.
 func (r *Runtime) uninitializedSubmodule(spec Value, name string) bool {
-	if spec[0] == 0 || spec[0] == model.KNone {
+	if spec.Kind == 0 || spec.Kind == model.KNone {
 		return false
 	}
 	subs, err := r.getAttr(spec, "_uninitialized_submodules")
@@ -151,8 +151,8 @@ func (r *Runtime) moduleSetAttr(obj Value, name string, v Value) (bool, error) {
 	if name == "__class__" {
 		switch {
 		case v == typeValue(tyModule):
-			if r.moduleClass(obj)[0] != 0 {
-				return true, r.setModuleClass(obj, value.Hole.Pair())
+			if r.moduleClass(obj).Kind != 0 {
+				return true, r.setModuleClass(obj, value.Hole)
 			}
 			return true, nil
 		case r.isModuleClass(v):
@@ -161,7 +161,7 @@ func (r *Runtime) moduleSetAttr(obj Value, name string, v Value) (bool, error) {
 		return true, raise("TypeError", "__class__ assignment only supported for mutable types or ModuleType subclasses")
 	}
 	c := r.moduleClass(obj)
-	if c[0] != model.KClass {
+	if c.Kind != model.KClass {
 		return false, nil
 	}
 	p, ok := r.lookup(c, name)
@@ -169,7 +169,7 @@ func (r *Runtime) moduleSetAttr(obj Value, name string, v Value) (bool, error) {
 	case !ok:
 	case r.isProperty(p):
 		fset := r.descFn(p, 1)
-		if fset[0] == model.KNone {
+		if fset.Kind == model.KNone {
 			return true, r.propMissing(p, obj, "setter")
 		}
 		_, err := r.call(fset, []Value{obj, v})
@@ -189,17 +189,17 @@ func init() {
 			return Value{}, err
 		}
 		m := args[0]
-		if m[0] != model.KModule {
+		if m.Kind != model.KModule {
 			return Value{}, raise("TypeError", "descriptor '__init__' requires a 'module' object but received a '%s'", r.typeName(m))
 		}
-		if r.unwrap(args[1])[0] != value.KindString {
+		if r.unwrap(args[1]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "module.__init__() argument 'name' must be str, not %s", r.typeName(args[1]))
 		}
 		doc := None
 		if len(args) > 2 {
 			doc = args[2]
 		}
-		r.heap.WriteCellValue(uint32(m[1]), leadOff(0), value.FromPair(r.unwrap(args[1])))
+		r.heap.WriteCellValue(uint32(m.Payload), leadOff(0), r.unwrap(args[1]))
 		for _, kv := range []moduleConst{{"__name__", args[1]}, {"__doc__", doc}, {"__package__", None}, {"__loader__", None}, {"__spec__", None}} {
 			if err := r.dictSetStr(r.moduleDict(m), kv.name, kv.v); err != nil {
 				return Value{}, err
@@ -221,22 +221,22 @@ func (r *Runtime) moduleRepr(m Value) (string, error) {
 		return v
 	}
 	quote := func(v Value) (string, error) { return r.toRepr(v) }
-	if spec := attr(m, "__spec__"); spec[0] != model.KNone {
+	if spec := attr(m, "__spec__"); spec.Kind != model.KNone {
 		name := attr(spec, "name")
 		ns := "'?'"
-		if name[0] != model.KNone {
+		if name.Kind != model.KNone {
 			var err error
 			if ns, err = quote(name); err != nil {
 				return "", err
 			}
 		}
 		origin := attr(spec, "origin")
-		if origin[0] == model.KNone {
+		if origin.Kind == model.KNone {
 			loader := attr(spec, "loader")
-			if loader[0] == model.KNone {
+			if loader.Kind == model.KNone {
 				return "<module " + ns + ">", nil
 			}
-			if p := attr(loader, "_path"); p[0] != model.KNone && r.className(r.classOf(loader)) == "NamespaceLoader" {
+			if p := attr(loader, "_path"); p.Kind != model.KNone && r.className(r.classOf(loader)) == "NamespaceLoader" {
 				l, err := r.call(typeValue(tyList), []Value{p})
 				if err != nil {
 					return "", err
@@ -264,7 +264,7 @@ func (r *Runtime) moduleRepr(m Value) (string, error) {
 	}
 	nameV := attr(m, "__name__")
 	ns := "'?'"
-	if nameV[0] != model.KNone {
+	if nameV.Kind != model.KNone {
 		var err error
 		if ns, err = quote(nameV); err != nil {
 			return "", err
@@ -277,7 +277,7 @@ func (r *Runtime) moduleRepr(m Value) (string, error) {
 		}
 		return "<module " + ns + " from " + fs + ">", nil
 	}
-	if loader := attr(m, "__loader__"); loader[0] != model.KNone {
+	if loader := attr(m, "__loader__"); loader.Kind != model.KNone {
 		ls, err := quote(loader)
 		if err != nil {
 			return "", err

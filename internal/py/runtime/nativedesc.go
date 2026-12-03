@@ -48,9 +48,9 @@ func (r *Runtime) addNativeAttrs(cls Value, attrs []nativeAttr) error {
 			return err
 		}
 		if a.set >= 0 {
-			r.setField(mem.Ref(d[1]), descSetF, Value{model.KBuiltin, uint64(a.set)})
+			r.setField(mem.Ref(d.Payload), descSetF, Value{model.KBuiltin, uint64(a.set)})
 		}
-		if err := r.dictSetStr(r.clsDict(mem.Ref(cls[1])), a.name, d); err != nil {
+		if err := r.dictSetStr(r.clsDict(mem.Ref(cls.Payload)), a.name, d); err != nil {
 			return err
 		}
 	}
@@ -58,14 +58,16 @@ func (r *Runtime) addNativeAttrs(cls Value, attrs []nativeAttr) error {
 }
 
 func (r *Runtime) isNativeAttr(v Value) bool {
-	if v[0] != model.KDesc {
+	if v.Kind != model.KDesc {
 		return false
 	}
 	k := r.descKind(v)
 	return k == descNativeGetSet || k == descNativeMember
 }
 
-func (r *Runtime) nativeAttrName(d Value) string { return r.m.ReadString(mem.Ref(r.descFn(d, 0)[1])) }
+func (r *Runtime) nativeAttrName(d Value) string {
+	return r.m.ReadString(mem.Ref(r.descFn(d, 0).Payload))
+}
 
 // nativeAttrCheck is the descriptor's check that obj is an instance of its class.
 func (r *Runtime) nativeAttrCheck(d, obj Value) error {
@@ -88,18 +90,18 @@ func (r *Runtime) nativeAttrSet(d, obj, v Value, del bool) error {
 	if err := r.nativeAttrCheck(d, obj); err != nil {
 		return err
 	}
-	set := r.field(mem.Ref(d[1]), descSetF)
-	if set[0] == model.KNone {
+	set := r.field(mem.Ref(d.Payload), descSetF)
+	if set.Kind == model.KNone {
 		if r.descKind(d) == descNativeMember {
 			return raise("AttributeError", "readonly attribute")
 		}
 		return raise("AttributeError", "attribute '%s' of '%s' objects is not writable", r.nativeAttrName(d), r.tpName(r.descFn(d, 1)))
 	}
 	if del {
-		if r.descKind(d) == descNativeMember && !nullableSetters[int(set[1])] {
+		if r.descKind(d) == descNativeMember && !nullableSetters[int(set.Payload)] {
 			return raise("TypeError", "can't delete numeric/char attribute")
 		}
-		if !nullableSetters[int(set[1])] {
+		if !nullableSetters[int(set.Payload)] {
 			return raise("AttributeError", "cannot delete attribute")
 		}
 		_, err := r.call(set, []Value{obj, {}})
@@ -120,7 +122,7 @@ func (r *Runtime) nativeAttrAttr(d Value, name string) (Value, bool, error) {
 	case "__objclass__":
 		return r.descFn(d, 1), true, nil
 	case "__doc__":
-		return r.field(mem.Ref(d[1]), descDocF), true, nil
+		return r.field(mem.Ref(d.Payload), descDocF), true, nil
 	}
 	return Value{}, false, nil
 }
@@ -151,10 +153,10 @@ func (r *Runtime) noNew(cls Value) bool {
 	}
 	var buf [8]Value
 	for _, c := range r.linearizationBuf(buf[:], cls) {
-		if c[0] != model.KClass {
+		if c.Kind != model.KClass {
 			return false
 		}
-		if _, ok := r.dictGetStr(r.clsDict(mem.Ref(c[1])), "__new__"); ok {
+		if _, ok := r.dictGetStr(r.clsDict(mem.Ref(c.Payload)), "__new__"); ok {
 			return false
 		}
 		if r.noNewClasses[c] {

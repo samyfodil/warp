@@ -6,25 +6,24 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
-	"github.com/samyfodil/warp/internal/value"
 )
 
 // mappingproxy (docs/56 §7.44 step 6b): a read-only live view of a mapping, a class's __dict__ among
 // them. Its cell is a value box holding the mapping.
 
 func (r *Runtime) newProxy(m Value) (Value, error) {
-	ref, err := r.heap.AllocBox(value.FromPair(m))
+	ref, err := r.heap.AllocBox(m)
 	if err != nil {
 		return Value{}, err
 	}
 	return r.held(Value{model.KProxy, uint64(ref)}), nil
 }
 
-func (r *Runtime) proxyTarget(v Value) Value { return r.boxGet(uint32(v[1])) }
+func (r *Runtime) proxyTarget(v Value) Value { return r.boxGet(uint32(v.Payload)) }
 
 // unproxy is v's mapping when v is a mappingproxy, else v.
 func (r *Runtime) unproxy(v Value) Value {
-	if v[0] == model.KProxy {
+	if v.Kind == model.KProxy {
 		return r.proxyTarget(v)
 	}
 	return v
@@ -36,7 +35,7 @@ func (r *Runtime) constructProxy(args []Value) (Value, error) {
 		return Value{}, err
 	}
 	m := args[0]
-	switch r.unwrap(m)[0] {
+	switch r.unwrap(m).Kind {
 	case model.KDict, model.KProxy, model.KGlobals:
 	default:
 		c := r.classOf(m)
@@ -60,7 +59,7 @@ func (r *Runtime) writeProxyRepr(sb *strings.Builder, v Value, open map[mem.Ref]
 
 // proxyBinary is | with a mappingproxy operand: the operation on the mappings themselves.
 func (r *Runtime) proxyBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
-	if op != bytecode.OpPyOr || a[0] != model.KProxy && b[0] != model.KProxy {
+	if op != bytecode.OpPyOr || a.Kind != model.KProxy && b.Kind != model.KProxy {
 		return Value{}, false, nil
 	}
 	v, err := r.binary(op, r.unproxy(a), r.unproxy(b))

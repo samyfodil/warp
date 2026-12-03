@@ -39,7 +39,7 @@ func (r *Runtime) sortBegin(run *coreRun, x Value, sorted bool) (Value, error) {
 	}
 	vals := make([]Value, sortCtrl+4*s.n)
 	for i := range vals {
-		vals[i] = value.Hole.Pair()
+		vals[i] = value.Hole
 	}
 	for i := range sortCtrl {
 		vals[i] = Int(0)
@@ -51,7 +51,7 @@ func (r *Runtime) sortBegin(run *coreRun, x Value, sorted bool) (Value, error) {
 		r.sortAbort(s, nil, err)
 		return Value{}, err
 	}
-	run.sort, run.scratch = s, mem.Ref(l[1])
+	run.sort, run.scratch = s, mem.Ref(l.Payload)
 	return l, nil
 }
 
@@ -61,7 +61,7 @@ func (r *Runtime) sortEnd(run *coreRun, reverse bool) (Value, error) {
 	run.sort = nil
 	e := r.listItems(run.scratch)
 	base := sortCtrl
-	if r.elemAt(e, sortPar)[1] != 0 {
+	if r.elemAt(e, sortPar).Payload != 0 {
 		base += 2 * s.n
 	}
 	items := make([]Value, s.n)
@@ -81,7 +81,7 @@ func (r *Runtime) sortEnd(run *coreRun, reverse bool) (Value, error) {
 func (r *Runtime) sortFreeKeys(e mem.Ref, n int) {
 	for _, base := range []int{sortCtrl + n, sortCtrl + 3*n} {
 		for i := range n {
-			r.setElem(e, base+i, value.Hole.Pair())
+			r.setElem(e, base+i, value.Hole)
 		}
 	}
 }
@@ -94,7 +94,7 @@ func (r *Runtime) sortAbort(s *sortRun, scratch *mem.Ref, err error) {
 		e := r.listItems(*scratch)
 		for _, base := range []int{sortCtrl, sortCtrl + 2*s.n} {
 			for i := range s.n {
-				if v := r.elemAt(e, base+i); v[0] != value.KindMissing {
+				if v := r.elemAt(e, base+i); v.Kind != value.KindMissing {
 					items = append(items, v)
 				}
 			}

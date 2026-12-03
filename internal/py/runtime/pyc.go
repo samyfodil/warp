@@ -106,7 +106,7 @@ func (r *Runtime) installCacheBytecode(ext Value) error {
 	if _, err := r.runCode(u.base, g, globalsValue(g), ns, Value{}); err != nil {
 		return err
 	}
-	mk, ok := r.dictGetStr(mem.Ref(ns[1]), "_make")
+	mk, ok := r.dictGetStr(mem.Ref(ns.Payload), "_make")
 	if !ok {
 		return raise("SystemError", "_cache_bytecode not made")
 	}

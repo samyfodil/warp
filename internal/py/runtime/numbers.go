@@ -80,8 +80,8 @@ func (r *Runtime) bigBits(op bytecode.Op, x, y *big.Int) (Value, error) {
 // pow is a ** b on numbers: an int for a non-negative int exponent, else a float.
 func (r *Runtime) pow(a, b Value) (Value, error) {
 	if isIntLike(a) && isIntLike(b) {
-		if a[0] != value.KindBigInt && b[0] != value.KindBigInt {
-			x, y := int64(a[1]), int64(b[1])
+		if a.Kind != value.KindBigInt && b.Kind != value.KindBigInt {
+			x, y := int64(a.Payload), int64(b.Payload)
 			if y >= 0 {
 				if p, ok := smallPow(x, y); ok {
 					return Int(p), nil
@@ -160,9 +160,9 @@ func floatPow(x, y float64) (Value, error) {
 // first, then int's when all three are ints (their subclasses' values included), float's refusal or
 // complex's wherever one is, else no operand takes it.
 func (r *Runtime) pow3(a, b, m Value) (Value, error) {
-	if fn, ok := r.special(a, "__pow__"); ok && fn[0] != model.KBuiltin {
+	if fn, ok := r.special(a, "__pow__"); ok && fn.Kind != model.KBuiltin {
 		res, err := r.callSpecial(fn, a, b, m)
-		if err != nil || res[0] != model.KNotImplemented {
+		if err != nil || res.Kind != model.KNotImplemented {
 			return res, err
 		}
 	}
@@ -171,7 +171,7 @@ func (r *Runtime) pow3(a, b, m Value) (Value, error) {
 		return r.modPow(x, y, z)
 	}
 	for _, v := range []Value{x, y, z} {
-		switch v[0] {
+		switch v.Kind {
 		case model.KFloat:
 			return Value{}, raise("TypeError", "pow() 3rd argument not allowed unless all arguments are integers")
 		case model.KComplex:
@@ -207,9 +207,9 @@ func (r *Runtime) modPow(a, b, m Value) (Value, error) {
 }
 
 func (r *Runtime) invert(v Value) (Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, model.KBool:
-		return Int(^int64(v[1])), nil
+		return Int(^int64(v.Payload)), nil
 	case value.KindBigInt:
 		return r.newBig(new(big.Int).Not(r.bigOf(v)))
 	}

@@ -24,14 +24,14 @@ func (r *Runtime) slot(ref mem.Ref, off int) Value {
 
 func (r *Runtime) setSlot(ref mem.Ref, off int, v Value) {
 	r.recount(r.slot(ref, off), v)
-	r.m.WriteU64(ref, off, v[0])
-	r.m.WriteU64(ref, off+8, v[1])
+	r.m.WriteU64(ref, off, v.Kind)
+	r.m.WriteU64(ref, off+8, v.Payload)
 }
 
 // setSlotWeak is setSlot for a slot that holds its value weakly: not counted.
 func (r *Runtime) setSlotWeak(ref mem.Ref, off int, v Value) {
-	r.m.WriteU64(ref, off, v[0])
-	r.m.WriteU64(ref, off+8, v[1])
+	r.m.WriteU64(ref, off, v.Kind)
+	r.m.WriteU64(ref, off+8, v.Payload)
 }
 
 // A tuple is an elements cell; a list an object cell (no direct properties) whose internal cell is
@@ -51,7 +51,7 @@ func (r *Runtime) elemSlots(e mem.Ref) []byte { return r.m.Body(e)[value.ElemSlo
 
 // emptyTuple is the one tuple of no items, immortal and pinned as CPython's is.
 func (r *Runtime) emptyTuple() (Value, error) {
-	if r.emptyTup[1] == 0 {
+	if r.emptyTup.Payload == 0 {
 		e, err := r.heap.NewElements(0, 0, value.ElemFmtHoley)
 		if err != nil {
 			return Value{}, err
@@ -123,7 +123,7 @@ func (r *Runtime) setListLen(ref mem.Ref, n int) {
 	// CPython lets go of the items from the last (_list_clear, list_ass_slice), and finalizers see
 	// that order.
 	for i := r.listLen(ref) - 1; i >= n; i-- {
-		r.setElem(e, i, value.Hole.Pair())
+		r.setElem(e, i, value.Hole)
 	}
 	r.m.WriteU32(e, value.ElemLengthOff, uint32(n))
 }
@@ -172,9 +172,9 @@ func (r *Runtime) listAppend(ref mem.Ref, v Value) error {
 
 // items returns a sequence's elements: a tuple's or list's slots, or what iterating it yields.
 func (r *Runtime) items(v Value) ([]Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KTuple:
-		ref := mem.Ref(v[1])
+		ref := mem.Ref(v.Payload)
 		out := make([]Value, r.tupleLen(ref))
 		for i := range out {
 			out[i] = r.tupleAt(ref, i)
@@ -182,7 +182,7 @@ func (r *Runtime) items(v Value) ([]Value, error) {
 		r.hold(out...)
 		return out, nil
 	case model.KList:
-		ref := mem.Ref(v[1])
+		ref := mem.Ref(v.Payload)
 		out := make([]Value, r.listLen(ref))
 		for i := range out {
 			out[i] = r.listAt(ref, i)
@@ -300,20 +300,20 @@ func (r *Runtime) recKey(st mem.Ref, i int) Value {
 	if k.IsMissing() {
 		return Value{}
 	}
-	return k.Pair()
+	return k
 }
 
 func (r *Runtime) recVal(st mem.Ref, i int) Value {
 	if !r.isTable(st) {
 		cell, off := r.heap.EntryAt(uint32(st), uint32(i))
-		return r.heap.EntryRaw(cell, off).Pair()
+		return r.heap.EntryRaw(cell, off)
 	}
-	return r.heap.HtValue(uint32(st), r.tableData(st), value.HTHashedMapStride, uint32(i)).Pair()
+	return r.heap.HtValue(uint32(st), r.tableData(st), value.HTHashedMapStride, uint32(i))
 }
 
 func (r *Runtime) recHash(st mem.Ref, i int) uint64 {
 	if !r.isTable(st) {
-		return r.strCellHash(mem.Ref(r.recKey(st, i)[1]))
+		return r.strCellHash(mem.Ref(r.recKey(st, i).Payload))
 	}
 	return r.heap.HtHash(r.heap.HtGeometry(uint32(st)), uint32(i))
 }
@@ -337,21 +337,21 @@ restart:
 		if k.IsMissing() {
 			continue
 		}
-		if kp := k.Pair(); kp[0] == key[0] {
-			switch kp[0] {
+		if kp := k; kp.Kind == key.Kind {
+			switch kp.Kind {
 			case value.KindString:
-				if kp[1] == key[1] || r.m.ViewString(mem.Ref(kp[1])) == r.m.ViewString(mem.Ref(key[1])) {
+				if kp.Payload == key.Payload || r.m.ViewString(mem.Ref(kp.Payload)) == r.m.ViewString(mem.Ref(key.Payload)) {
 					return int(i), nil
 				}
 				continue
 			case model.KInt, model.KNone:
-				if kp[1] == key[1] {
+				if kp.Payload == key.Payload {
 					return int(i), nil
 				}
 				continue
 			}
 		}
-		eq, err := r.equalKeeping(g.Ref, k.Pair(), key)
+		eq, err := r.equalKeeping(g.Ref, k, key)
 		if err != nil {
 			return 0, err
 		}
@@ -381,8 +381,8 @@ func (r *Runtime) equalKeeping(c uint32, a, b Value) (bool, error) {
 func (r *Runtime) entryFind(ref mem.Ref, key Value, h uint64) (int, error) {
 restart:
 	st := r.dictEntries(ref)
-	if key[0] == value.KindString {
-		k := uint32(key[1])
+	if key.Kind == value.KindString {
+		k := uint32(key.Payload)
 		if k == 0 || r.m.Cell(mem.Ref(k)).Aux&value.StrInterned == 0 {
 			var ok bool
 			var err error
@@ -399,7 +399,7 @@ restart:
 	}
 	for i := range int(r.m.ReadU32(st, value.ObjCountOff)) {
 		k := r.recKey(st, i)
-		if k[0] == 0 || r.recHash(st, i) != h {
+		if k.Kind == 0 || r.recHash(st, i) != h {
 			continue
 		}
 		eq, err := r.equalKeeping(uint32(st), k, key)
@@ -428,15 +428,15 @@ func (r *Runtime) dictLookup(ref mem.Ref, key Value) (mem.Ref, int, uint64, erro
 
 // dictHash is key's hash as a dict stores it.
 func (r *Runtime) dictHash(key Value) (uint64, error) {
-	switch key[0] {
+	switch key.Kind {
 	case value.KindString:
-		h := r.strCellHash(mem.Ref(key[1]))
+		h := r.strCellHash(mem.Ref(key.Payload))
 		if h == ^uint64(0) {
 			h--
 		}
 		return h, nil
 	case model.KInt:
-		return intHash(int64(key[1])), nil
+		return intHash(int64(key.Payload)), nil
 	}
 	return r.hash(key)
 }
@@ -481,15 +481,15 @@ func (r *Runtime) dictStore(ref mem.Ref, key, val Value, st mem.Ref, e int, h ui
 	if !r.isTable(st) {
 		if e >= 0 {
 			cell, off := r.heap.EntryAt(uint32(st), uint32(e))
-			r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(val))
+			r.heap.WriteCellValue(cell, off+value.PropValueOff, val)
 			return nil
 		}
-		if key[0] == value.KindString {
-			k, err := r.heap.InternPropKeyRef(uint32(key[1]))
+		if key.Kind == value.KindString {
+			k, err := r.heap.InternPropKeyRef(uint32(key.Payload))
 			if err != nil {
 				return err
 			}
-			return r.heap.AppendProp(uint32(st), k, value.FromPair(val), dictEntryFlags)
+			return r.heap.AppendProp(uint32(st), k, val, dictEntryFlags)
 		}
 		if err := r.entriesToTable(ref); err != nil {
 			return err
@@ -523,8 +523,8 @@ func (r *Runtime) dictStore(ref mem.Ref, key, val Value, st mem.Ref, e int, h ui
 // tableStore puts v into the slot at off of hash table t, counting it as heap.WriteCellValue does.
 func (r *Runtime) tableStore(t uint32, off int, v Value) {
 	r.m.Barrier(mem.Ref(t))
-	p := r.m.SlotPtr(mem.Ref(t) + mem.CellHeaderSize + mem.Ref(off))
-	if old := *p; old != v && (mayCount(old[0]) || mayCount(v[0])) {
+	p := r.slotPtr(mem.Ref(t) + mem.CellHeaderSize + mem.Ref(off))
+	if old := *p; old != v && (mayCount(old.Kind) || mayCount(v.Kind)) {
 		r.recount(old, v)
 	}
 	*p = v
@@ -587,7 +587,7 @@ func (r *Runtime) dictRemove(st mem.Ref, e int) {
 func (r *Runtime) dictRecords(ref mem.Ref) (keys, vals []Value) {
 	entries := r.dictEntries(ref)
 	for e := 0; e < r.dictUsed(ref); e++ {
-		if k := r.recKey(entries, e); k[0] != 0 {
+		if k := r.recKey(entries, e); k.Kind != 0 {
 			keys = append(keys, k)
 			vals = append(vals, r.recVal(entries, e))
 		}
@@ -636,7 +636,7 @@ func (r *Runtime) hash(v Value) (uint64, error) {
 }
 
 func (r *Runtime) hashOf(v Value) (uint64, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KProxy:
 		return r.hashOf(r.proxyTarget(v))
 	case model.KWeakRef:
@@ -648,13 +648,13 @@ func (r *Runtime) hashOf(v Value) (uint64, error) {
 	case model.KNone:
 		return hashNone, nil
 	case model.KInt, model.KBool:
-		return intHash(int64(v[1])), nil
+		return intHash(int64(v.Payload)), nil
 	case value.KindBigInt:
 		return bigHash(r.bigOf(v)), nil
 	case model.KFloat:
-		return floatHash(math.Float64frombits(v[1])), nil
+		return floatHash(math.Float64frombits(v.Payload)), nil
 	case value.KindString:
-		return r.strCellHash(mem.Ref(v[1])), nil
+		return r.strCellHash(mem.Ref(v.Payload)), nil
 	case model.KSlice:
 		// slice_hash: tuplehash's rounds over start, stop and step, without the length.
 		lo, hi, st := r.sliceParts(v)
@@ -667,7 +667,7 @@ func (r *Runtime) hashOf(v Value) (uint64, error) {
 		}
 		return acc, nil
 	case model.KFrozenSet:
-		return r.frozensetHash(mem.Ref(v[1])), nil
+		return r.frozensetHash(mem.Ref(v.Payload)), nil
 	case model.KBytes:
 		return r.bytesHash(r.bytesOf(v)), nil
 	case model.KComplex:
@@ -689,7 +689,7 @@ func (r *Runtime) hashOf(v Value) (uint64, error) {
 	case model.KObj, model.KExc:
 		if b, ok := r.baseOf(v); ok {
 			// The builtin's own hash, unless the class defines one; a mutable builtin has none.
-			if fn, ok := r.special(v, "__hash__"); !ok || fn[0] == model.KBuiltin {
+			if fn, ok := r.special(v, "__hash__"); !ok || fn.Kind == model.KBuiltin {
 				if mutableBase(r.typeOf(b)) {
 					break
 				}
@@ -697,7 +697,7 @@ func (r *Runtime) hashOf(v Value) (uint64, error) {
 			}
 		}
 		if fn, ok := r.special(v, "__hash__"); ok {
-			if fn[0] == model.KNone {
+			if fn.Kind == model.KNone {
 				break
 			}
 			h, err := r.callSpecial(fn, v)
@@ -708,8 +708,8 @@ func (r *Runtime) hashOf(v Value) (uint64, error) {
 				return 0, raise("TypeError", "__hash__ method should return an integer")
 			}
 			// As CPython's: a result that fits a hash is the hash; only a larger one is hashed again.
-			if h[0] != value.KindBigInt {
-				return uint64(int64(h[1])), nil
+			if h.Kind != value.KindBigInt {
+				return uint64(int64(h.Payload)), nil
 			}
 			if b := r.bigOf(h); b.IsInt64() {
 				return uint64(b.Int64()), nil
@@ -726,10 +726,10 @@ func (r *Runtime) hashOf(v Value) (uint64, error) {
 		return identityHash(r.methSelf(v)) ^ fh, nil
 	case value.KindFunction, model.KBuiltin, model.KType, model.KClass, model.KNotImplemented, model.KEllipsis, model.KLock, model.KRLock, model.KAsyncGen, model.KAGenAwait, model.KGen, model.KCoro,
 		model.KModule, model.KDesc, model.KPartial, model.KCached, model.KCmpKey, model.KGetter, model.KIter, model.KSuper:
-		return v[0]<<32 ^ v[1], nil
+		return v.Kind<<32 ^ v.Payload, nil
 	case model.KDictView:
 		if r.viewMode(v) == viewValues {
-			return v[0]<<32 ^ v[1], nil
+			return v.Kind<<32 ^ v.Payload, nil
 		}
 	}
 	return 0, raise("TypeError", "unhashable type: '%s'", r.typeName(v))
@@ -929,19 +929,19 @@ func bigHash(b *big.Int) uint64 {
 
 // equal is Python's ==.
 func (r *Runtime) equal(a, b Value) (bool, error) {
-	if a == b && a[0] != model.KFloat {
+	if a == b && a.Kind != model.KFloat {
 		return true, nil
 	}
-	if a[0] == value.KindString && b[0] == value.KindString {
-		return r.m.ViewString(mem.Ref(a[1])) == r.m.ViewString(mem.Ref(b[1])), nil
+	if a.Kind == value.KindString && b.Kind == value.KindString {
+		return r.m.ViewString(mem.Ref(a.Payload)) == r.m.ViewString(mem.Ref(b.Payload)), nil
 	}
-	if a[0] == model.KProxy || b[0] == model.KProxy {
+	if a.Kind == model.KProxy || b.Kind == model.KProxy {
 		return r.equal(r.unproxy(a), r.unproxy(b))
 	}
-	if a[0] == model.KGlobals || b[0] == model.KGlobals {
+	if a.Kind == model.KGlobals || b.Kind == model.KGlobals {
 		// The globals view compares as the dict it shows.
 		for _, v := range []*Value{&a, &b} {
-			if (*v)[0] == model.KGlobals {
+			if (*v).Kind == model.KGlobals {
 				d, err := r.globalsDict()
 				if err != nil {
 					return false, err
@@ -957,12 +957,12 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 		return false, err
 	}
 	defer r.leaveC()
-	if a[0] == value.KindBox && b[0] == value.KindBox {
+	if a.Kind == value.KindBox && b.Kind == value.KindBox {
 		return r.cellCompare(bytecode.OpPyEq, a, b)
 	}
-	if a[0] == model.KWeakRef && b[0] == model.KWeakRef {
+	if a.Kind == model.KWeakRef && b.Kind == model.KWeakRef {
 		v, err := r.weakCompare(a, b, true)
-		return v[1] != 0, err
+		return v.Payload != 0, err
 	}
 	if isInstance(a) || isInstance(b) {
 		v, ok, err := r.objCompare(bytecode.OpPyEq, a, b)
@@ -974,21 +974,21 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 	if eq, ok, err := r.viewCompare(bytecode.OpPyEq, a, b); ok {
 		return eq, err
 	}
-	if a[0] == model.KRange && b[0] == model.KRange {
+	if a.Kind == model.KRange && b.Kind == model.KRange {
 		return r.rangeEqual(a, b), nil
 	}
-	if a[0] == model.KMemView || b[0] == model.KMemView {
+	if a.Kind == model.KMemView || b.Kind == model.KMemView {
 		return r.mvEqual(a, b)
 	}
-	num := func(v Value) bool { return v[0] == model.KFloat || isIntLike(v) }
+	num := func(v Value) bool { return v.Kind == model.KFloat || isIntLike(v) }
 	switch {
 	case num(a) && num(b):
 		return r.compare(bytecode.OpPyEq, a, b)
 	case isBytesLike(a) && isBytesLike(b):
 		return r.bytesOf(a) == r.bytesOf(b), nil
-	case (a[0] == model.KAlias || a[0] == model.KUnion) && a[0] == b[0]:
+	case (a.Kind == model.KAlias || a.Kind == model.KUnion) && a.Kind == b.Kind:
 		return r.aliasEqual(a, b)
-	case a[0] == model.KComplex || b[0] == model.KComplex:
+	case a.Kind == model.KComplex || b.Kind == model.KComplex:
 		x, okA, err := r.asCplx(a)
 		if err != nil || !okA {
 			return false, nil
@@ -996,19 +996,19 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 		y, okB, err := r.asCplx(b)
 		return okB && err == nil && x == y, nil
 	case isAnySet(a) && isAnySet(b):
-		if r.setUsed(mem.Ref(a[1])) != r.setUsed(mem.Ref(b[1])) {
+		if r.setUsed(mem.Ref(a.Payload)) != r.setUsed(mem.Ref(b.Payload)) {
 			return false, nil
 		}
 		return r.setIsSubset(a, b)
-	case a[0] != b[0]:
+	case a.Kind != b.Kind:
 		return false, nil
-	case a[0] == model.KList:
-		if r.listLen(mem.Ref(a[1])) != r.listLen(mem.Ref(b[1])) {
+	case a.Kind == model.KList:
+		if r.listLen(mem.Ref(a.Payload)) != r.listLen(mem.Ref(b.Payload)) {
 			return false, nil
 		}
 		i, la, lb, err := r.listMismatch(a, b)
 		return err == nil && (i >= la || i >= lb) && la == lb, err
-	case a[0] == model.KTuple:
+	case a.Kind == model.KTuple:
 		x, _ := r.items(a)
 		y, _ := r.items(b)
 		if len(x) != len(y) {
@@ -1020,7 +1020,7 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 			}
 		}
 		return true, nil
-	case a[0] == model.KSlice:
+	case a.Kind == model.KSlice:
 		x1, x2, x3 := r.sliceParts(a)
 		y1, y2, y3 := r.sliceParts(b)
 		for _, p := range [][2]Value{{x1, y1}, {x2, y2}, {x3, y3}} {
@@ -1029,13 +1029,13 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 			}
 		}
 		return true, nil
-	case a[0] == model.KDict:
-		ka, va := r.dictRecords(mem.Ref(a[1]))
-		if len(ka) != r.dictLen(mem.Ref(b[1])) {
+	case a.Kind == model.KDict:
+		ka, va := r.dictRecords(mem.Ref(a.Payload))
+		if len(ka) != r.dictLen(mem.Ref(b.Payload)) {
 			return false, nil
 		}
 		for i, k := range ka {
-			w, ok, err := r.dictGet(mem.Ref(b[1]), k)
+			w, ok, err := r.dictGet(mem.Ref(b.Payload), k)
 			if err != nil || !ok {
 				return false, err
 			}
@@ -1044,13 +1044,13 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 			}
 		}
 		return true, nil
-	case a[0] == model.KMeth:
+	case a.Kind == model.KMeth:
 		// method_richcompare and meth_richcompare: the same function bound to the same object.
 		if r.methSelf(a) != r.methSelf(b) {
 			return false, nil
 		}
 		fa, fb := r.methFunc(a), r.methFunc(b)
-		if fa[0] == model.KBuiltin || fb[0] == model.KBuiltin {
+		if fa.Kind == model.KBuiltin || fb.Kind == model.KBuiltin {
 			return fa == fb, nil
 		}
 		return r.equal(fa, fb)
@@ -1062,7 +1062,7 @@ func (r *Runtime) equal(a, b Value) (bool, error) {
 // items read as it goes since a comparison may change either list; it gives that index and the
 // lengths after the search.
 func (r *Runtime) listMismatch(a, b Value) (int, int, int, error) {
-	ra, rb := mem.Ref(a[1]), mem.Ref(b[1])
+	ra, rb := mem.Ref(a.Payload), mem.Ref(b.Payload)
 	i := 0
 	for ; i < r.listLen(ra) && i < r.listLen(rb); i++ {
 		x, y := r.listAt(ra, i), r.listAt(rb, i)
@@ -1082,13 +1082,13 @@ func (r *Runtime) listMismatch(a, b Value) (int, int, int, error) {
 
 // index normalizes a sequence index: a negative one counts from the end.
 func index(k Value, n int, what string) (int, error) {
-	if k[0] != model.KInt && k[0] != model.KBool {
-		if k[0] == value.KindBigInt {
+	if k.Kind != model.KInt && k.Kind != model.KBool {
+		if k.Kind == value.KindBigInt {
 			return 0, raise("IndexError", "cannot fit 'int' into an index-sized integer")
 		}
 		return 0, badIndex(what, kindName(k))
 	}
-	i := int64(k[1])
+	i := int64(k.Payload)
 	if i < 0 {
 		i += int64(n)
 	}
@@ -1148,13 +1148,13 @@ func (r *Runtime) seqIndex(k Value, n int, what string) (int, error) {
 }
 
 func (r *Runtime) getItem(obj, key Value) (Value, error) {
-	if key[0] == model.KInt && (obj[0] == model.KList || obj[0] == model.KTuple) {
+	if key.Kind == model.KInt && (obj.Kind == model.KList || obj.Kind == model.KTuple) {
 		if v, ok := r.quickItem(obj, key); ok {
 			return v, nil
 		}
 	}
-	if obj[0] == model.KDict {
-		v, ok, err := r.dictGet(mem.Ref(obj[1]), key)
+	if obj.Kind == model.KDict {
+		v, ok, err := r.dictGet(mem.Ref(obj.Payload), key)
 		if err != nil {
 			return Value{}, err
 		}
@@ -1163,31 +1163,31 @@ func (r *Runtime) getItem(obj, key Value) (Value, error) {
 		}
 		return v, nil
 	}
-	if obj[0] == model.KProxy {
+	if obj.Kind == model.KProxy {
 		return r.getItem(r.proxyTarget(obj), key)
 	}
-	if obj[0] == model.KMemView {
+	if obj.Kind == model.KMemView {
 		return r.mvGetItem(obj, key)
 	}
-	if obj[0] == model.KAlias || obj[0] == model.KUnion {
+	if obj.Kind == model.KAlias || obj.Kind == model.KUnion {
 		return r.aliasGetItem(obj, key)
 	}
-	if key[0] == model.KSlice && obj[0] != model.KObj && obj[0] != model.KDict {
+	if key.Kind == model.KSlice && obj.Kind != model.KObj && obj.Kind != model.KDict {
 		lo, hi, st := r.sliceParts(key)
 		return r.getSlice(obj, lo, hi, st)
 	}
 	if isBytesLike(obj) {
 		return r.bytesGetItem(obj, key)
 	}
-	if obj[0] == model.KGlobals {
+	if obj.Kind == model.KGlobals {
 		return r.globalsGetItem(key)
 	}
-	if obj[0] == model.KType && aliasable[int(obj[1])] {
+	if obj.Kind == model.KType && aliasable[int(obj.Payload)] {
 		return r.subscriptAlias(obj, key)
 	}
-	if obj[0] == model.KClass || obj[0] == model.KType {
+	if obj.Kind == model.KClass || obj.Kind == model.KType {
 		if fn, ok := r.lookup(obj, "__class_getitem__"); ok {
-			if fn[0] == model.KDesc && r.descKind(fn) == descClass {
+			if fn.Kind == model.KDesc && r.descKind(fn) == descClass {
 				fn = r.descFn(fn, 0)
 			}
 			return r.call(fn, []Value{obj, key})
@@ -1196,37 +1196,37 @@ func (r *Runtime) getItem(obj, key Value) (Value, error) {
 	if fn, ok := r.metaSpecial(obj, "__getitem__"); ok {
 		return r.callSpecial(fn, obj, key)
 	}
-	switch obj[0] {
+	switch obj.Kind {
 	case model.KObj, model.KExc:
 		if fn, ok := r.special(obj, "__getitem__"); ok {
-			if fn[0] == value.KindFunction {
+			if fn.Kind == value.KindFunction {
 				r.noteSpecialPlan(r.classOf(obj))
 			}
 			return r.callSpecial(fn, obj, key)
 		}
 	case model.KList:
-		ref := mem.Ref(obj[1])
+		ref := mem.Ref(obj.Payload)
 		i, err := r.seqIndex(key, r.listLen(ref), "list")
 		if err != nil {
 			return Value{}, err
 		}
 		return r.listAt(ref, i), nil
 	case model.KTuple:
-		ref := mem.Ref(obj[1])
+		ref := mem.Ref(obj.Payload)
 		i, err := r.seqIndex(key, r.tupleLen(ref), "tuple")
 		if err != nil {
 			return Value{}, err
 		}
 		return r.tupleAt(ref, i), nil
 	case value.KindString:
-		t := r.strTextOf(mem.Ref(obj[1]))
+		t := r.strTextOf(mem.Ref(obj.Payload))
 		i, err := r.seqIndex(key, t.len(), "string")
 		if err != nil {
 			return Value{}, err
 		}
 		return r.newStr(runeString(t.at(r, i)))
 	case model.KDict:
-		v, ok, err := r.dictGet(mem.Ref(obj[1]), key)
+		v, ok, err := r.dictGet(mem.Ref(obj.Payload), key)
 		if err != nil {
 			return Value{}, err
 		}
@@ -1239,7 +1239,7 @@ func (r *Runtime) getItem(obj, key Value) (Value, error) {
 	case model.KMemView:
 		return r.mvGetItem(obj, key)
 	case model.KRange:
-		if r.isBigRange(obj) || key[0] != model.KInt && key[0] != model.KBool {
+		if r.isBigRange(obj) || key.Kind != model.KInt && key.Kind != model.KBool {
 			return r.rangeItem(obj, key)
 		}
 		start, _, step, n := r.rangeOf(obj)
@@ -1253,36 +1253,36 @@ func (r *Runtime) getItem(obj, key Value) (Value, error) {
 }
 
 func (r *Runtime) setItem(obj, key, val Value) error {
-	if obj[0] == model.KDict {
-		return r.dictSet(mem.Ref(obj[1]), key, val)
+	if obj.Kind == model.KDict {
+		return r.dictSet(mem.Ref(obj.Payload), key, val)
 	}
-	if obj[0] == model.KProxy {
+	if obj.Kind == model.KProxy {
 		return raise("TypeError", "'mappingproxy' object does not support item assignment")
 	}
-	if obj[0] == model.KMemView {
+	if obj.Kind == model.KMemView {
 		return r.mvSetItem(obj, key, val)
 	}
-	if key[0] == model.KSlice && obj[0] != model.KObj && obj[0] != model.KDict {
+	if key.Kind == model.KSlice && obj.Kind != model.KObj && obj.Kind != model.KDict {
 		lo, hi, st := r.sliceParts(key)
 		return r.setSlice(obj, lo, hi, st, val)
 	}
-	if obj[0] == model.KByteArray {
+	if obj.Kind == model.KByteArray {
 		return r.baSetItem(obj, key, val)
 	}
-	if obj[0] == model.KGlobals {
+	if obj.Kind == model.KGlobals {
 		return r.globalsSetItem(key, val)
 	}
-	switch obj[0] {
+	switch obj.Kind {
 	case model.KObj, model.KExc:
 		if fn, ok := r.special(obj, "__setitem__"); ok {
-			if fn[0] == value.KindFunction {
+			if fn.Kind == value.KindFunction {
 				r.noteSpecialPlan(r.classOf(obj))
 			}
 			_, err := r.callSpecial(fn, obj, key, val)
 			return err
 		}
 	case model.KList:
-		ref := mem.Ref(obj[1])
+		ref := mem.Ref(obj.Payload)
 		i, err := r.seqIndex(key, r.listLen(ref), "list")
 		if err != nil {
 			if pe, ok := err.(*PyError); ok && pe.Type == "IndexError" {
@@ -1293,7 +1293,7 @@ func (r *Runtime) setItem(obj, key, val Value) error {
 		r.listSet(ref, i, val)
 		return nil
 	case model.KDict:
-		return r.dictSet(mem.Ref(obj[1]), key, val)
+		return r.dictSet(mem.Ref(obj.Payload), key, val)
 	}
 	return raise("TypeError", "'%s' object does not support item assignment", r.typeName(obj))
 }
@@ -1312,7 +1312,7 @@ func (r *Runtime) newRange(start, stop, step int64) (Value, error) {
 }
 
 func (r *Runtime) rangeOf(v Value) (start, stop, step int64, n int) {
-	ref := mem.Ref(v[1])
+	ref := mem.Ref(v.Payload)
 	start, stop, step = r.intField(ref, 0), r.intField(ref, 1), r.intField(ref, 2)
 	// Small ints are 63-bit, so stop-start fits an int64 and the rounding up an uint64.
 	switch {
@@ -1331,15 +1331,15 @@ func (r *Runtime) getIter(v Value) (Value, error) {
 	// What a __iter__ returns is held: a returned value is rooted by no frame, and the caller's
 	// iteration can collect (a native iterator's loop point).
 	if fn, ok := r.metaSpecial(v, "__iter__"); ok {
-		if fn[0] == model.KNone {
+		if fn.Kind == model.KNone {
 			return Value{}, raise("TypeError", "'%s' object is not iterable", r.typeName(v))
 		}
 		it, err := r.callSpecial(fn, v)
 		return r.held(it), err
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KIter, model.KGen:
-		if v[0] == model.KIter && r.variant(mem.Ref(v[1])) == model.RecTool && r.toolKind(mem.Ref(v[1])) == toolTeeData {
+		if v.Kind == model.KIter && r.variant(mem.Ref(v.Payload)) == model.RecTool && r.toolKind(mem.Ref(v.Payload)) == toolTeeData {
 			return Value{}, raise("TypeError", "'itertools._tee_dataobject' object is not iterable")
 		}
 		return v, nil
@@ -1365,7 +1365,7 @@ func (r *Runtime) getIter(v Value) (Value, error) {
 			}
 			return Value{}, raise("TypeError", "'%s' object is not iterable", r.typeName(v))
 		}
-		if fn[0] == model.KNone {
+		if fn.Kind == model.KNone {
 			// slot_tp_iter: __iter__ = None blocks iteration.
 			return Value{}, raise("TypeError", "'%s' object is not iterable", r.typeName(v))
 		}
@@ -1374,10 +1374,10 @@ func (r *Runtime) getIter(v Value) (Value, error) {
 			return Value{}, err
 		}
 		r.hold(it)
-		if fn[0] == model.KBuiltin && r.ownsBaseIter(it, v) {
+		if fn.Kind == model.KBuiltin && r.ownsBaseIter(it, v) {
 			r.noteIterPlan(v)
 		}
-		if _, ok := r.special(it, "__next__"); !ok && it[0] != model.KIter && it[0] != model.KGen {
+		if _, ok := r.special(it, "__next__"); !ok && it.Kind != model.KIter && it.Kind != model.KGen {
 			return Value{}, raise("TypeError", "iter() returned non-iterator of type '%s'", r.typeName(it))
 		}
 		return it, nil
@@ -1405,7 +1405,7 @@ func (r *Runtime) getIter(v Value) (Value, error) {
 		return r.getIter(l)
 	case model.KSet, model.KFrozenSet:
 		// pos carries the set's size in its high half: a set that changes size mid-iteration raises.
-		return r.newIter(model.RecIter, v, uint64(r.setUsed(mem.Ref(v[1])))<<32)
+		return r.newIter(model.RecIter, v, uint64(r.setUsed(mem.Ref(v.Payload)))<<32)
 	default:
 		return Value{}, raise("TypeError", "'%s' object is not iterable", r.typeName(v))
 	}
@@ -1415,10 +1415,10 @@ func (r *Runtime) getIter(v Value) (Value, error) {
 // ownedIter is iterator it over the base of v, an instance of a builtin's subclass, made to hold v as
 // well, as the builtin's tp_iter or __reversed__ given v holds it until the iteration ends (iterOwner).
 func (r *Runtime) ownedIter(it, v Value) (Value, error) {
-	if it[0] != model.KIter {
+	if it.Kind != model.KIter {
 		return it, nil
 	}
-	ref := mem.Ref(it[1])
+	ref := mem.Ref(it.Payload)
 	if k := r.variant(ref); k != model.RecIter && k != model.RecRevIter {
 		return it, nil
 	}
@@ -1432,14 +1432,14 @@ func (r *Runtime) ownedIter(it, v Value) (Value, error) {
 // ownsBaseIter reports whether it is a forward iterator at its start over instance v's list, tuple or
 // str base, owned by v (ownedIter's): what jitcore's PyIter makes of v under an iter plan.
 func (r *Runtime) ownsBaseIter(it, v Value) bool {
-	if it[0] != model.KIter || v[0] != model.KObj {
+	if it.Kind != model.KIter || v.Kind != model.KObj {
 		return false
 	}
 	b, ok := r.baseOf(v)
-	if !ok || b[0] != model.KList && b[0] != model.KTuple && b[0] != value.KindString {
+	if !ok || b.Kind != model.KList && b.Kind != model.KTuple && b.Kind != value.KindString {
 		return false
 	}
-	ref := mem.Ref(it[1])
+	ref := mem.Ref(it.Payload)
 	return r.variant(ref) == model.RecIter && r.nfields(ref) == 3 && r.field(ref, 0) == b && r.field(ref, 1) == rawInt(0) && r.field(ref, 2) == v
 }
 
@@ -1447,7 +1447,7 @@ func (r *Runtime) ownsBaseIter(it, v Value) bool {
 // when there is none.
 func (r *Runtime) iterOwner(ref mem.Ref) int {
 	n := 2
-	if k := r.field(ref, 0)[0]; k == model.KDict || k == model.KDictView {
+	if k := r.field(ref, 0).Kind; k == model.KDict || k == model.KDictView {
 		n = 4
 	}
 	if r.nfields(ref) > n {
@@ -1465,17 +1465,17 @@ const (
 )
 
 func (r *Runtime) iterDict(seq Value) mem.Ref {
-	if seq[0] == model.KDictView {
+	if seq.Kind == model.KDictView {
 		return r.viewDict(seq)
 	}
-	return mem.Ref(seq[1])
+	return mem.Ref(seq.Payload)
 }
 
 // dictIter is variant's iterator over seq, a dict or a view, from pos. A view of a dict subclass's
 // instance is iterated as a view of the instance's dict, the iterator owning the instance
 // (ownedIter): the iteration's end lets go of it, as dictiterobject drops di_dict.
 func (r *Runtime) dictIter(variant uint8, seq Value, pos int) (Value, error) {
-	if seq[0] == model.KDictView && r.nfields(mem.Ref(seq[1])) > 2 {
+	if seq.Kind == model.KDictView && r.nfields(mem.Ref(seq.Payload)) > 2 {
 		plain, err := r.newDictView(r.viewDictValue(seq), r.viewMode(seq))
 		if err != nil {
 			return Value{}, err
@@ -1516,7 +1516,7 @@ func (r *Runtime) dictIterTook(ref mem.Ref, reversed bool) error {
 
 // next advances an iterator: the next item, or false when it is exhausted.
 func (r *Runtime) next(it Value) (Value, bool, error) {
-	if it[0] == model.KGen {
+	if it.Kind == model.KGen {
 		v, done, err := r.resume(it, None, nil)
 		return v, err == nil && !done, err
 	}
@@ -1527,10 +1527,10 @@ func (r *Runtime) next(it Value) (Value, bool, error) {
 		}
 		return v, err == nil, err
 	}
-	if it[0] != model.KIter {
+	if it.Kind != model.KIter {
 		return Value{}, false, raise("TypeError", "'%s' object is not an iterator", r.typeName(it))
 	}
-	ref := mem.Ref(it[1])
+	ref := mem.Ref(it.Payload)
 	switch r.variant(ref) {
 	case model.RecRevIter:
 		return r.nextReversed(ref)
@@ -1558,22 +1558,22 @@ func (r *Runtime) next(it Value) (Value, bool, error) {
 		}
 		return Value{}, false, err
 	}
-	switch seq[0] {
+	switch seq.Kind {
 	case model.KList:
-		if pos >= r.listLen(mem.Ref(seq[1])) {
+		if pos >= r.listLen(mem.Ref(seq.Payload)) {
 			return done(nil)
 		}
 		advance(pos + 1)
-		return r.listAt(mem.Ref(seq[1]), pos), true, nil
+		return r.listAt(mem.Ref(seq.Payload), pos), true, nil
 	case model.KTuple:
-		if pos >= r.tupleLen(mem.Ref(seq[1])) {
+		if pos >= r.tupleLen(mem.Ref(seq.Payload)) {
 			return done(nil)
 		}
 		advance(pos + 1)
-		return r.tupleAt(mem.Ref(seq[1]), pos), true, nil
+		return r.tupleAt(mem.Ref(seq.Payload), pos), true, nil
 	case value.KindString:
 		// The view is read before newStr allocates: the character is copied out first.
-		s := r.m.ViewString(mem.Ref(seq[1]))
+		s := r.m.ViewString(mem.Ref(seq.Payload))
 		if pos >= len(s) {
 			return done(nil)
 		}
@@ -1585,10 +1585,10 @@ func (r *Runtime) next(it Value) (Value, bool, error) {
 		if err := r.dictIterSized(ref, seq); err != nil {
 			return Value{}, false, err
 		}
-		d := mem.Ref(seq[1])
+		d := mem.Ref(seq.Payload)
 		entries := r.dictEntries(d)
 		for ; pos < r.dictUsed(d); pos++ {
-			if k := r.recKey(entries, pos); k[0] != 0 {
+			if k := r.recKey(entries, pos); k.Kind != 0 {
 				if err := r.dictIterTook(ref, false); err != nil {
 					return done(err)
 				}
@@ -1640,7 +1640,7 @@ func (r *Runtime) next(it Value) (Value, bool, error) {
 		}
 		return v, ok, err
 	case model.KSet, model.KFrozenSet:
-		s, size := mem.Ref(seq[1]), pos>>32
+		s, size := mem.Ref(seq.Payload), pos>>32
 		if size != r.setUsed(s) {
 			// Sticky, as si_used = -1 makes it: no set size is all ones.
 			advance(-1<<32 | pos&0xFFFFFFFF)
@@ -1674,8 +1674,8 @@ func (r *Runtime) next(it Value) (Value, bool, error) {
 }
 
 func (r *Runtime) contains(item, coll Value) (bool, error) {
-	if coll[0] == model.KDict {
-		_, ok, err := r.dictGet(mem.Ref(coll[1]), item)
+	if coll.Kind == model.KDict {
+		_, ok, err := r.dictGet(mem.Ref(coll.Payload), item)
 		return ok, err
 	}
 	if fn, ok := r.metaSpecial(coll, "__contains__"); ok {
@@ -1685,7 +1685,7 @@ func (r *Runtime) contains(item, coll Value) (bool, error) {
 		}
 		return r.truth(v)
 	}
-	switch coll[0] {
+	switch coll.Kind {
 	case model.KProxy:
 		return r.contains(item, r.proxyTarget(coll))
 	case model.KObj, model.KExc:
@@ -1697,7 +1697,7 @@ func (r *Runtime) contains(item, coll Value) (bool, error) {
 			return r.truth(v)
 		}
 	case model.KSet, model.KFrozenSet:
-		return r.setContains(mem.Ref(coll[1]), item)
+		return r.setContains(mem.Ref(coll.Payload), item)
 	case model.KDictView:
 		return r.viewContains(coll, item)
 	case model.KBytes, model.KByteArray:
@@ -1708,25 +1708,25 @@ func (r *Runtime) contains(item, coll Value) (bool, error) {
 			return false, nil
 		}
 		v, err := r.globalGet(name)
-		return v[0] != 0, err
+		return v.Kind != 0, err
 	case model.KDict:
-		_, ok, err := r.dictGet(mem.Ref(coll[1]), item)
+		_, ok, err := r.dictGet(mem.Ref(coll.Payload), item)
 		return ok, err
 	case value.KindString:
 		sub, ok := r.strValue(item)
 		if !ok {
 			return false, raise("TypeError", "'in <string>' requires string as left operand, not %s", r.typeName(item))
 		}
-		return strings.Contains(r.m.ReadString(mem.Ref(coll[1])), sub), nil
+		return strings.Contains(r.m.ReadString(mem.Ref(coll.Payload)), sub), nil
 	case model.KRange:
 		if !isIntLike(item) {
 			break
 		}
-		if r.isBigRange(coll) || item[0] == value.KindBigInt {
+		if r.isBigRange(coll) || item.Kind == value.KindBigInt {
 			return r.rangeContains(coll, item), nil
 		}
 		start, stop, step, n := r.rangeOf(coll)
-		x := int64(item[1])
+		x := int64(item.Payload)
 		if n == 0 || (step > 0 && (x < start || x >= stop)) || (step < 0 && (x > start || x <= stop)) {
 			return false, nil
 		}
@@ -1759,7 +1759,7 @@ func (r *Runtime) lenResult(n Value) (int, error) {
 
 // keepsStrLen reports whether instance v carries a str and its class's __len__ is str's.
 func (r *Runtime) keepsStrLen(v Value) bool {
-	if b, ok := r.baseOf(v); !ok || b[0] != value.KindString {
+	if b, ok := r.baseOf(v); !ok || b.Kind != value.KindString {
 		return false
 	}
 	fn, ok := r.special(v, "__len__")
@@ -1778,7 +1778,7 @@ func (r *Runtime) length(v Value) (int, error) {
 		}
 		return r.lenResult(n)
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KProxy:
 		return r.length(r.proxyTarget(v))
 	case model.KObj, model.KExc:
@@ -1790,22 +1790,22 @@ func (r *Runtime) length(v Value) (int, error) {
 			return r.lenResult(n)
 		}
 	case model.KList:
-		return r.listLen(mem.Ref(v[1])), nil
+		return r.listLen(mem.Ref(v.Payload)), nil
 	case model.KTuple:
-		return r.tupleLen(mem.Ref(v[1])), nil
+		return r.tupleLen(mem.Ref(v.Payload)), nil
 	case model.KDict:
-		return r.dictLen(mem.Ref(v[1])), nil
+		return r.dictLen(mem.Ref(v.Payload)), nil
 	case model.KDictView:
 		return r.dictLen(r.viewDict(v)), nil
 	case model.KSet, model.KFrozenSet:
-		return r.setUsed(mem.Ref(v[1])), nil
+		return r.setUsed(mem.Ref(v.Payload)), nil
 	case model.KBytes, model.KByteArray:
 		return len(r.bytesOf(v)), nil
 	case model.KGlobals:
 		keys, _, err := r.globalItems()
 		return len(keys), err
 	case value.KindString:
-		return r.strTextOf(mem.Ref(v[1])).len(), nil
+		return r.strTextOf(mem.Ref(v.Payload)).len(), nil
 	case model.KMemView:
 		if err := r.mvCheck(v); err != nil {
 			return 0, err

@@ -15,7 +15,7 @@ import (
 
 // powValue is pow(a, b[, m]); a modulus of None is no modulus.
 func (r *Runtime) powValue(a, b, m Value) (Value, error) {
-	if m[0] != model.KNone && m[0] != model.KUnbound {
+	if m.Kind != model.KNone && m.Kind != model.KUnbound {
 		return r.pow3(a, b, m)
 	}
 	return r.binary(bytecode.OpPyPow, a, b)
@@ -31,11 +31,11 @@ func (r *Runtime) divmod(a, b Value) (Value, error) {
 			return v, err
 		}
 	}
-	number := func(v Value) bool { v = r.unwrap(v); return isIntLike(v) || v[0] == model.KFloat }
+	number := func(v Value) bool { v = r.unwrap(v); return isIntLike(v) || v.Kind == model.KFloat }
 	if !number(a) || !number(b) {
 		return Value{}, raise("TypeError", "unsupported operand type(s) for divmod(): '%s' and '%s'", r.typeName(a), r.typeName(b))
 	}
-	if ua, ub := r.unwrap(a), r.unwrap(b); ua[0] == model.KFloat || ub[0] == model.KFloat {
+	if ua, ub := r.unwrap(a), r.unwrap(b); ua.Kind == model.KFloat || ub.Kind == model.KFloat {
 		if z, err := r.truth(ub); err == nil && !z {
 			return Value{}, raise("ZeroDivisionError", "float divmod()")
 		}
@@ -54,20 +54,20 @@ func (r *Runtime) divmod(a, b Value) (Value, error) {
 // round is round(v[, nd]); nd is None when absent.
 func (r *Runtime) round(v, nd Value) (Value, error) {
 	if fn, ok := r.special(v, "__round__"); ok {
-		if nd[0] == model.KNone {
+		if nd.Kind == model.KNone {
 			return r.callSpecial(fn, v)
 		}
 		return r.callSpecial(fn, v, nd)
 	}
-	if nd[0] != model.KNone {
+	if nd.Kind != model.KNone {
 		var err error
 		if nd, err = r.toIndex(nd); err != nil {
 			return Value{}, err
 		}
 	}
 	switch {
-	case v[0] == model.KFloat:
-		return r.roundFloat(math.Float64frombits(v[1]), nd)
+	case v.Kind == model.KFloat:
+		return r.roundFloat(math.Float64frombits(v.Payload), nd)
 	case isIntLike(v):
 		return r.roundInt(v, nd)
 	}
@@ -83,7 +83,7 @@ func (r *Runtime) round(v, nd Value) (Value, error) {
 // compensation so far. Each partial sum is garbage once the next exists: only the latest stays
 // rooted.
 func (r *Runtime) sumFrom(acc Value, xs []Value, from int, comp float64) (Value, error) {
-	switch u := r.unwrap(acc); u[0] {
+	switch u := r.unwrap(acc); u.Kind {
 	case value.KindString:
 		return Value{}, raise("TypeError", "sum() can't sum strings [use ''.join(seq) instead]")
 	case model.KBytes:
@@ -103,7 +103,7 @@ func (r *Runtime) sumFrom(acc Value, xs []Value, from int, comp float64) (Value,
 		r.hold(acc)
 		return nil
 	}
-	if acc[0] == model.KInt || acc[0] == value.KindBigInt {
+	if acc.Kind == model.KInt || acc.Kind == value.KindBigInt {
 		if n, ok := r.int64Of(acc); ok {
 			for ; i < len(xs); i++ {
 				x := xs[i]
@@ -127,12 +127,12 @@ func (r *Runtime) sumFrom(acc Value, xs []Value, from int, comp float64) (Value,
 			}
 		}
 	}
-	if acc[0] == model.KFloat {
-		f, c := math.Float64frombits(acc[1]), comp
+	if acc.Kind == model.KFloat {
+		f, c := math.Float64frombits(acc.Payload), comp
 		for ; i < len(xs); i++ {
 			x := xs[i]
-			if x[0] == model.KFloat {
-				v := math.Float64frombits(x[1])
+			if x.Kind == model.KFloat {
+				v := math.Float64frombits(x.Payload)
 				t := f + v
 				if math.Abs(f) >= math.Abs(v) {
 					c += (f - t) + v

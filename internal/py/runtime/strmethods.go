@@ -37,7 +37,7 @@ func (r *Runtime) strArgAt(v Value, method string, pos int) (string, error) {
 func (r *Runtime) window(args []Value, n int) (int, int, error) {
 	start, end := 0, n
 	conv := func(v Value, dst *int) error {
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			return nil
 		}
 		if !r.indexable(v) {
@@ -102,7 +102,7 @@ func runeIndex(rs []rune, sub string, from, to int, last bool) int {
 }
 
 func strMethods() {
-	self := func(r *Runtime, args []Value) string { return r.m.ReadString(mem.Ref(args[0][1])) }
+	self := func(r *Runtime, args []Value) string { return r.m.ReadString(mem.Ref(args[0].Payload)) }
 	def("find", value.KindString, strFindFn)
 	def("rfind", value.KindString, strRfindFn)
 	def("index", value.KindString, strIndexFn)

@@ -23,7 +23,7 @@ func init() {
 		if len(args) == 0 || !isClass(args[0]) {
 			return Value{}, raise("TypeError", "ReferenceType.__new__(X): X is not a type object")
 		}
-		if args[0][0] == model.KType {
+		if args[0].Kind == model.KType {
 			return r.newBasicRef(args[1:])
 		}
 		v, err := r.newWeakRef(args[1:])
@@ -92,15 +92,15 @@ func init() {
 			return Value{}, err
 		}
 		d := r.unwrap(args[0])
-		if d[0] != model.KDict {
+		if d.Kind != model.KDict {
 			return Value{}, raise("TypeError", "_remove_dead_weakref() argument 1 must be dict, not %s", r.typeName(args[0]))
 		}
-		v, ok, err := r.dictGet(mem.Ref(d[1]), args[1])
+		v, ok, err := r.dictGet(mem.Ref(d.Payload), args[1])
 		if err != nil || !ok {
 			return None, err
 		}
-		if w := r.unwrap(v); w[0] == model.KWeakRef && r.weakTarget(w) == None {
-			_, err = r.dictDelete(mem.Ref(d[1]), args[1])
+		if w := r.unwrap(v); w.Kind == model.KWeakRef && r.weakTarget(w) == None {
+			_, err = r.dictDelete(mem.Ref(d.Payload), args[1])
 		}
 		return None, err
 	})
@@ -108,7 +108,7 @@ func init() {
 
 // weakable reports whether CPython lets v be weakly referenced.
 func (r *Runtime) weakable(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KObj, model.KExc:
 		return r.layoutOf(r.classOf(v)).weak
 	case model.KClass, model.KType, value.KindFunction, model.KBuiltin, model.KMeth, model.KSet, model.KFrozenSet,
@@ -116,7 +116,7 @@ func (r *Runtime) weakable(v Value) bool {
 		return true
 	case model.KIter:
 		// Of the native iterators only itertools' tee objects keep a weak-reference list.
-		return r.variant(mem.Ref(v[1])) == model.RecTool && r.toolKind(mem.Ref(v[1])) == toolTee
+		return r.variant(mem.Ref(v.Payload)) == model.RecTool && r.toolKind(mem.Ref(v.Payload)) == toolTee
 	}
 	return false
 }
@@ -150,10 +150,10 @@ func (r *Runtime) newWeakRef(args []Value) (Value, error) {
 		return Value{}, err
 	}
 	c := uint32(cell)
-	r.heap.WriteCellValue(c, value.FRCallbackOff, value.FromPair(cb))
+	r.heap.WriteCellValue(c, value.FRCallbackOff, cb)
 	r.m.WriteU32(cell, value.FRCountOff, 1)
 	r.m.WriteU32(cell, value.FRCapOff, 1)
-	r.heap.WriteWeakValue(c, heap.FinRegRec(0)+value.FRTargetOff, value.FromPair(obj))
+	r.heap.WriteWeakValue(c, heap.FinRegRec(0)+value.FRTargetOff, obj)
 	r.setRCFlag(obj, rcWeak)
 	r.heap.WriteCellValue(c, heap.FinRegRec(0)+value.FRTokenOff, value.Undefined)
 	r.m.WriteU32(cell, value.FRNextOff, r.weakHead)
@@ -169,35 +169,35 @@ func (r *Runtime) newWeakRef(args []Value) (Value, error) {
 
 // weakTarget is a reference's referent, None once it is collected.
 func (r *Runtime) weakTarget(w Value) Value {
-	v := r.heap.ReadCellValue(uint32(w[1]), heap.FinRegRec(0)+value.FRTargetOff).Pair()
-	if value.FromPair(v) == value.Undefined {
+	v := r.heap.ReadCellValue(uint32(w.Payload), heap.FinRegRec(0)+value.FRTargetOff)
+	if v == value.Undefined {
 		return None
 	}
 	return v
 }
 
 func (r *Runtime) weakCallback(w Value) Value {
-	return r.heap.ReadCellValue(uint32(w[1]), value.FRCallbackOff).Pair()
+	return r.heap.ReadCellValue(uint32(w.Payload), value.FRCallbackOff)
 }
 
 // weakOwner is what a reference is to its program: the subclass instance carrying it, or itself.
 func (r *Runtime) weakOwner(w Value) Value {
-	if o := r.heap.ReadCellValue(uint32(w[1]), heap.FinRegRec(0)+value.FRTokenOff).Pair(); value.FromPair(o) != value.Undefined {
+	if o := r.heap.ReadCellValue(uint32(w.Payload), heap.FinRegRec(0)+value.FRTokenOff); o != value.Undefined {
 		return o
 	}
 	return w
 }
 
 func (r *Runtime) setWeakOwner(w, inst Value) {
-	r.heap.WriteWeakValue(uint32(w[1]), heap.FinRegRec(0)+value.FRTokenOff, value.FromPair(inst))
+	r.heap.WriteWeakValue(uint32(w.Payload), heap.FinRegRec(0)+value.FRTokenOff, inst)
 }
 
 // weakHash is hash(ref): the referent's, computed once and kept, so a reference hashed while its
 // referent lived keeps its hash.
 func (r *Runtime) weakHash(w Value) (uint64, error) {
 	at := heap.FinRegRec(0) + value.FRHeldOff
-	if h := r.heap.ReadCellValue(uint32(w[1]), at).Pair(); h[0] == model.KInt {
-		return h[1], nil
+	if h := r.heap.ReadCellValue(uint32(w.Payload), at); h.Kind == model.KInt {
+		return h.Payload, nil
 	}
 	t := r.weakTarget(w)
 	if t == None {
@@ -207,7 +207,7 @@ func (r *Runtime) weakHash(w Value) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	r.heap.WriteCellValue(uint32(w[1]), at, value.FromPair(rawInt(int64(h))))
+	r.heap.WriteCellValue(uint32(w.Payload), at, rawInt(int64(h)))
 	return h, nil
 }
 
@@ -215,7 +215,7 @@ func (r *Runtime) weakHash(w Value) (uint64, error) {
 // identity.
 func (r *Runtime) weakCompare(a, b Value, eq bool) (Value, error) {
 	wa, wb := r.unwrap(a), r.unwrap(b)
-	if wa[0] != model.KWeakRef || wb[0] != model.KWeakRef {
+	if wa.Kind != model.KWeakRef || wb.Kind != model.KWeakRef {
 		return Value{model.KNotImplemented, 0}, nil
 	}
 	ta, tb := r.weakTarget(wa), r.weakTarget(wb)
@@ -247,7 +247,7 @@ func (r *Runtime) weakRepr(w Value) string {
 // first, as each is put right after those two.
 func (r *Runtime) weakRefsTo(obj Value) []Value {
 	var basic, proxy uint32
-	if ref, ok := weakRefOf(value.FromPair(obj)); ok {
+	if ref, ok := weakRefOf(obj); ok {
 		basic, proxy = r.weakBasic[weakKey{ref, false}], r.weakBasic[weakKey{ref, true}]
 	}
 	var first, second Value
@@ -268,7 +268,7 @@ func (r *Runtime) weakRefsTo(obj Value) []Value {
 		}
 	}
 	for _, v := range []Value{second, first} {
-		if v[0] != 0 {
+		if v.Kind != 0 {
 			out = append([]Value{v}, out...)
 		}
 	}
@@ -285,7 +285,7 @@ func (r *Runtime) weakPass() {
 	// The references the collection kept, by referent: dead cells are gone from the list now.
 	clear(r.weakOf)
 	for c := r.weakHead; c != 0; c = r.m.ReadU32(mem.Ref(c), value.FRNextOff) {
-		if t, ok := counted(r.heap.ReadCellValue(c, heap.FinRegRec(0)+value.FRTargetOff).Pair()); ok {
+		if t, ok := counted(r.heap.ReadCellValue(c, heap.FinRegRec(0)+value.FRTargetOff)); ok {
 			r.weakOf[t] = append(r.weakOf[t], c)
 		}
 	}
@@ -326,8 +326,8 @@ func (r *Runtime) weakCallbacks() {
 		}
 		r.m.WriteU32(mem.Ref(c), value.FRPendingOff, 0)
 		w := Value{model.KWeakRef, uint64(c)}
-		if cb := r.weakCallback(w); cb[0] != model.KNone {
-			r.heap.WriteCellValue(c, value.FRCallbackOff, value.FromPair(None))
+		if cb := r.weakCallback(w); cb.Kind != model.KNone {
+			r.heap.WriteCellValue(c, value.FRCallbackOff, None)
 			due = append(due, cb, r.weakOwner(w))
 		}
 	}
@@ -363,7 +363,7 @@ func (r *Runtime) unraisableMsg(obj Value, err error, msg string) {
 	}
 	r.hold(args)
 	hook, herr := r.sysStream("unraisablehook")
-	if herr == nil && hook[0] != model.KNone && hook != (Value{model.KBuiltin, uint64(sysHookIDs["__unraisablehook__"])}) {
+	if herr == nil && hook.Kind != model.KNone && hook != (Value{model.KBuiltin, uint64(sysHookIDs["__unraisablehook__"])}) {
 		if _, cerr := r.call(hook, []Value{args}); cerr == nil {
 			return
 		} else if hargs, aerr := r.unraisableArgs(hook, cerr, "Exception ignored in sys.unraisablehook"); aerr == nil {

@@ -227,7 +227,7 @@ func (r *Runtime) importModule(name string) (Value, error) {
 		return m, r.ensureInitialized(name, m)
 	}
 	if r.sysModules != 0 {
-		if m, ok := r.dictGetStr(r.sysModules, name); ok && m[0] == model.KNone {
+		if m, ok := r.dictGetStr(r.sysModules, name); ok && m.Kind == model.KNone {
 			return Value{}, r.importErr("ModuleNotFoundError", "import of "+name+" halted; None in sys.modules", name)
 		}
 	}
@@ -286,7 +286,7 @@ func (r *Runtime) importModuleOnce(name string) (Value, error) {
 	if idx, ok := r.pyModules[name]; ok {
 		return r.runPyModule(name, idx)
 	}
-	if name == "builtins" && r.builtinsMod[0] != 0 {
+	if name == "builtins" && r.builtinsMod.Kind != 0 {
 		return r.builtinsMod, r.recordModule(name, r.builtinsMod)
 	}
 	if r.importlibReady {
@@ -305,7 +305,7 @@ func (r *Runtime) importModuleOnce(name string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	dict := mem.Ref(d[1])
+	dict := mem.Ref(d.Payload)
 	n, err := r.newStr(name)
 	if err != nil {
 		return Value{}, err
@@ -373,7 +373,7 @@ func (r *Runtime) loaded(name string) (Value, bool) {
 		return m, ok
 	}
 	m, ok := r.dictGetStr(r.sysModules, name)
-	if ok && m[0] == model.KNone {
+	if ok && m.Kind == model.KNone {
 		return Value{}, false
 	}
 	return m, ok
@@ -403,7 +403,7 @@ func (r *Runtime) seedModuleDict(d mem.Ref, name Value) error {
 // loader_state holds the name: only a module importlib's _setup fixes up keeps it, until it pops
 // it (FrozenImporter._fix_up_module).
 func (r *Runtime) dropOrigname(d mem.Ref) error {
-	if spec, ok := r.dictGetStr(d, "__spec__"); !ok || spec[0] == model.KNone {
+	if spec, ok := r.dictGetStr(d, "__spec__"); !ok || spec.Kind == model.KNone {
 		return nil
 	}
 	k, err := r.newStr("__origname__")
@@ -434,7 +434,7 @@ func (r *Runtime) runPyModule(name string, idx int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if err := r.seedModuleDict(mem.Ref(d[1]), n); err != nil {
+	if err := r.seedModuleDict(mem.Ref(d.Payload), n); err != nil {
 		return Value{}, err
 	}
 	// A stdlib module compiled in is what CPython calls frozen, which carries the name it was
@@ -444,11 +444,11 @@ func (r *Runtime) runPyModule(name string, idx int) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.dictSetStr(mem.Ref(d[1]), "__origname__", o); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), "__origname__", o); err != nil {
 			return Value{}, err
 		}
 	}
-	if err := r.packageAttrs(mem.Ref(d[1]), name, r.pyFunc(r.pyModuleFunc[idx])); err != nil {
+	if err := r.packageAttrs(mem.Ref(d.Payload), name, r.pyFunc(r.pyModuleFunc[idx])); err != nil {
 		return Value{}, err
 	}
 	m, err := r.newModuleObj(n, d)
@@ -460,13 +460,13 @@ func (r *Runtime) runPyModule(name string, idx int) (Value, error) {
 		return Value{}, err
 	}
 	defer end()
-	if err := r.dropOrigname(mem.Ref(d[1])); err != nil {
+	if err := r.dropOrigname(mem.Ref(d.Payload)); err != nil {
 		return Value{}, err
 	}
-	if err := r.moduleBuiltins(mem.Ref(d[1])); err != nil {
+	if err := r.moduleBuiltins(mem.Ref(d.Payload)); err != nil {
 		return Value{}, err
 	}
-	body, err := r.newFunctionIn(r.pyModuleFunc[idx], 0, mem.Ref(d[1]))
+	body, err := r.newFunctionIn(r.pyModuleFunc[idx], 0, mem.Ref(d.Payload))
 	if err != nil {
 		return Value{}, err
 	}
@@ -496,7 +496,7 @@ func (r *Runtime) newModule(name, doc Value) (Value, error) {
 		k string
 		v Value
 	}{{"__name__", name}, {"__doc__", doc}, {"__package__", None}, {"__loader__", None}, {"__spec__", None}} {
-		if err := r.dictSetStr(mem.Ref(d[1]), kv.k, kv.v); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), kv.k, kv.v); err != nil {
 			return Value{}, err
 		}
 	}
@@ -522,7 +522,7 @@ func (r *Runtime) newModuleObj(name, dict Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.heap.AppendProp(obj, k, value.FromPair(v), value.PropPrivate|value.PropWritable); err != nil {
+		if err := r.heap.AppendProp(obj, k, v, value.PropPrivate|value.PropWritable); err != nil {
 			return Value{}, err
 		}
 	}
@@ -530,13 +530,15 @@ func (r *Runtime) newModuleObj(name, dict Value) (Value, error) {
 }
 
 func (r *Runtime) moduleNameValue(m Value) Value {
-	return r.heap.ReadCellValue(uint32(m[1]), leadOff(0)).Pair()
+	return r.heap.ReadCellValue(uint32(m.Payload), leadOff(0))
 }
 func (r *Runtime) moduleDictValue(m Value) Value {
-	return r.heap.ReadCellValue(uint32(m[1]), leadOff(1)).Pair()
+	return r.heap.ReadCellValue(uint32(m.Payload), leadOff(1))
 }
-func (r *Runtime) moduleName(m Value) string  { return r.m.ReadString(mem.Ref(r.moduleNameValue(m)[1])) }
-func (r *Runtime) moduleDict(m Value) mem.Ref { return mem.Ref(r.moduleDictValue(m)[1]) }
+func (r *Runtime) moduleName(m Value) string {
+	return r.m.ReadString(mem.Ref(r.moduleNameValue(m).Payload))
+}
+func (r *Runtime) moduleDict(m Value) mem.Ref { return mem.Ref(r.moduleDictValue(m).Payload) }
 
 // importStar binds each public name of m that the module code names as a global (a name the code
 // never mentions has no global slot and no reader).
@@ -550,18 +552,18 @@ func (r *Runtime) importStar(m Value, g mem.Ref, loc Value) error {
 		}
 		listed := map[string]bool{}
 		for _, n := range names {
-			if n[0] == value.KindString {
-				listed[r.m.ReadString(mem.Ref(n[1]))] = true
+			if n.Kind == value.KindString {
+				listed[r.m.ReadString(mem.Ref(n.Payload))] = true
 			}
 		}
 		public = func(name string) bool { return listed[name] }
 	}
 	for i, k := range keys {
-		name := r.m.ReadString(mem.Ref(k[1]))
+		name := r.m.ReadString(mem.Ref(k.Payload))
 		if !public(name) {
 			continue
 		}
-		if loc[0] != 0 {
+		if loc.Kind != 0 {
 			if err := r.setItem(loc, k, vals[i]); err != nil {
 				return err
 			}
@@ -585,18 +587,18 @@ func (r *Runtime) importStar(m Value, g mem.Ref, loc Value) error {
 func (r *Runtime) floatArg(v Value) (float64, error) {
 	if isInstance(v) {
 		if fn, ok := r.special(v, "__float__"); ok {
-			if b, based := r.baseOf(v); !based || b[0] != model.KFloat || fn[0] != model.KBuiltin {
+			if b, based := r.baseOf(v); !based || b.Kind != model.KFloat || fn.Kind != model.KBuiltin {
 				f, err := r.callSpecial(fn, v)
 				if err != nil {
 					return 0, err
 				}
-				if fb := r.unwrap(f); fb[0] == model.KFloat {
-					return math.Float64frombits(fb[1]), nil
+				if fb := r.unwrap(f); fb.Kind == model.KFloat {
+					return math.Float64frombits(fb.Payload), nil
 				}
 				return 0, raise("TypeError", "%s.__float__ returned non-float (type %s)", r.typeName(v), r.typeName(f))
 			}
 		}
-		if b, based := r.baseOf(v); !based || !isIntLike(b) && b[0] != model.KFloat {
+		if b, based := r.baseOf(v); !based || !isIntLike(b) && b.Kind != model.KFloat {
 			if _, ok := r.special(v, "__index__"); ok {
 				iv, err := r.toIndex(v)
 				if err != nil {
@@ -608,11 +610,11 @@ func (r *Runtime) floatArg(v Value) (float64, error) {
 	}
 	v = r.unwrap(v)
 	switch {
-	case v[0] == model.KFloat:
-		return math.Float64frombits(v[1]), nil
-	case v[0] == model.KInt || v[0] == model.KBool:
-		return float64(int64(v[1])), nil
-	case v[0] == value.KindBigInt:
+	case v.Kind == model.KFloat:
+		return math.Float64frombits(v.Payload), nil
+	case v.Kind == model.KInt || v.Kind == model.KBool:
+		return float64(int64(v.Payload)), nil
+	case v.Kind == value.KindBigInt:
 		f, acc := new(big.Float).SetInt(r.bigOf(v)).Float64()
 		if math.IsInf(f, 0) && acc != big.Exact {
 			return 0, raise("OverflowError", "int too large to convert to float")
@@ -736,12 +738,12 @@ func init() {
 			return nil, err
 		}
 		for n, m := range r.modules {
-			if err := r.dictSetStr(mem.Ref(mods[1]), n, m); err != nil {
+			if err := r.dictSetStr(mem.Ref(mods.Payload), n, m); err != nil {
 				return nil, err
 			}
 		}
 		r.forever(mods)
-		r.sysModules = mem.Ref(mods[1])
+		r.sysModules = mem.Ref(mods.Payload)
 		if _, ok := r.modules["__main__"]; !ok {
 			if _, err := r.mainModule(); err != nil {
 				return nil, err
@@ -793,18 +795,18 @@ func (r *Runtime) ExitCode(err error) (code int, message string, ok bool) {
 	if !isPy {
 		return 0, "", false
 	}
-	if pe.Type != "SystemExit" || pe.Exc[0] != model.KExc {
+	if pe.Type != "SystemExit" || pe.Exc.Kind != model.KExc {
 		return 1, "", true
 	}
-	args := mem.Ref(r.excArgs(mem.Ref(pe.Exc[1]))[1])
+	args := mem.Ref(r.excArgs(mem.Ref(pe.Exc.Payload)).Payload)
 	if r.tupleLen(args) == 0 {
 		return 0, "", true
 	}
 	switch a := r.tupleAt(args, 0); {
-	case a[0] == model.KNone:
+	case a.Kind == model.KNone:
 		return 0, "", true
-	case a[0] == model.KInt || a[0] == model.KBool:
-		return int(int64(a[1])), "", true
+	case a.Kind == model.KInt || a.Kind == model.KBool:
+		return int(int64(a.Payload)), "", true
 	default:
 		s, _ := r.toStr(a)
 		return 1, s, true
@@ -868,7 +870,7 @@ func (r *Runtime) mainModule() (Value, error) {
 	return m, r.recordModule("__main__", m)
 }
 
-func isMainModule(r *Runtime, m Value) bool { return r.moduleDictValue(m)[0] == model.KGlobals }
+func isMainModule(r *Runtime, m Value) bool { return r.moduleDictValue(m).Kind == model.KGlobals }
 
 func init() {
 	// __import__(name, globals=None, locals=None, fromlist=(), level=0) imports a compiled-in
@@ -890,14 +892,14 @@ func init() {
 			}
 			return None
 		}
-		if level := get(4, "level"); isIntLike(level) && int64(level[1]) > 0 {
+		if level := get(4, "level"); isIntLike(level) && int64(level.Payload) > 0 {
 			return Value{}, raise("ImportError", "__import__ of a relative name is not supported")
 		}
 		m, err := r.importModule(name)
 		if err != nil {
 			return Value{}, err
 		}
-		if fl := get(3, "fromlist"); fl[0] != model.KNone {
+		if fl := get(3, "fromlist"); fl.Kind != model.KNone {
 			if xs, err := r.items(fl); err == nil && len(xs) > 0 {
 				return m, nil
 			}
@@ -991,7 +993,7 @@ func (r *Runtime) sysExtras(vi Value) ([]moduleConst, error) {
 				return nil, err
 			}
 		}
-		if err := r.dictSetStr(mem.Ref(xo[1]), k, val); err != nil {
+		if err := r.dictSetStr(mem.Ref(xo.Payload), k, val); err != nil {
 			return nil, err
 		}
 	}
@@ -1174,9 +1176,9 @@ func init() {
 			return Value{}, err
 		}
 		switch {
-		case r.unwrap(args[0])[0] != value.KindString:
+		case r.unwrap(args[0]).Kind != value.KindString:
 			return Value{}, raise("TypeError", "intern() argument must be str, not %s", r.typeName(args[0]))
-		case args[0][0] != value.KindString:
+		case args[0].Kind != value.KindString:
 			return Value{}, raise("TypeError", "can't intern %s", r.typeName(args[0]))
 		}
 		return args[0], nil
@@ -1212,15 +1214,15 @@ func (r *Runtime) audit(event string, args []Value) error {
 // frozenFileAttrs gives a frozen module what FrozenImporter.create_module and _init_module_attrs do:
 // __file__ from the spec's filename under sys._stdlib_dir, and a package's __path__.
 func (r *Runtime) frozenFileAttrs(m, spec Value) error {
-	if st, err := r.getAttr(spec, "loader_state"); err == nil && st[0] != model.KNone {
-		if fn, err := r.getAttr(st, "filename"); err == nil && fn[0] != model.KNone {
+	if st, err := r.getAttr(spec, "loader_state"); err == nil && st.Kind != model.KNone {
+		if fn, err := r.getAttr(st, "filename"); err == nil && fn.Kind != model.KNone {
 			if err := r.setAttr(m, "__file__", fn); err != nil {
 				return err
 			}
 		}
 	}
 	locs, err := r.getAttr(spec, "submodule_search_locations")
-	if err != nil || locs[0] == model.KNone {
+	if err != nil || locs.Kind == model.KNone {
 		return nil
 	}
 	return r.setAttr(m, "__path__", locs)
@@ -1281,7 +1283,7 @@ func (r *Runtime) specModule(m Value, name string) error {
 		if err != nil {
 			return err
 		}
-		if spec, err = r.call(find, append([]Value{n}, findArgs...)); err != nil || spec[0] == model.KNone {
+		if spec, err = r.call(find, append([]Value{n}, findArgs...)); err != nil || spec.Kind == model.KNone {
 			return err
 		}
 	}

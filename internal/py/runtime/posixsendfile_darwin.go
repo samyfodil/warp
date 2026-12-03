@@ -35,7 +35,7 @@ func init() {
 			return Value{}, err
 		}
 		iovs := func(v Value, what string) ([][]byte, error) {
-			if v[0] == 0 {
+			if v.Kind == 0 {
 				return nil, nil
 			}
 			if !r.sequenceCheck(v) {
@@ -51,7 +51,7 @@ func init() {
 			bufs := make([][]byte, len(items))
 			for i, it := range items {
 				u := r.unwrap(it)
-				if u[0] == value.KindString || !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
+				if u.Kind == value.KindString || !isBytesLike(u) && u.Kind != model.KMemView && !r.isBuffer(u) {
 					return nil, raise("TypeError", "a bytes-like object is required, not '%s'", r.typeName(it))
 				}
 				b, err := r.ioBuffer(it, "")
@@ -77,7 +77,7 @@ func init() {
 			return Value{}, err
 		}
 		flags := 0
-		if a[6][0] != 0 {
+		if a[6].Kind != 0 {
 			if flags, err = r.clinicInt(a[6]); err != nil {
 				return Value{}, err
 			}

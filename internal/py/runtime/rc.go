@@ -37,12 +37,12 @@ var zzRCUnder func(*Runtime, Value)
 // lists, with a payload other than 0. Strings, bytes and big ints are not counted: they hold no weak
 // references and run no finalizer, so their death cannot be observed; they are reclaimed by the sweep.
 func counted(v Value) (mem.Ref, bool) {
-	k := v[0]
+	k := v.Kind
 	if k < 64 {
-		return mem.Ref(v[1]), uint64(model.CountedLow)>>k&1 != 0 && v[1] != 0
+		return mem.Ref(v.Payload), uint64(model.CountedLow)>>k&1 != 0 && v.Payload != 0
 	}
 	k -= 0x80
-	return mem.Ref(v[1]), k < 64 && uint64(model.CountedHigh)>>k&1 != 0 && v[1] != 0
+	return mem.Ref(v.Payload), k < 64 && uint64(model.CountedHigh)>>k&1 != 0 && v.Payload != 0
 }
 
 // mayCount is false for a kind no value of which holds a counted reference (counted, without its
@@ -122,7 +122,7 @@ func (r *Runtime) decRefLast(v Value, w *uint64) {
 	*w -= rcOne
 	if *w&rcZero == 0 {
 		*w |= rcZero
-		r.zero = append(r.zero, Value{v[0], v[1]})
+		r.zero = append(r.zero, Value{v.Kind, v.Payload})
 	} else {
 		r.zeroDue = true // a kept entry's count went up and back to zero
 	}
@@ -240,7 +240,7 @@ func (r *Runtime) deaths() {
 		}
 		*w = *w&^rcZero | rcDead
 		r.gcs.died++
-		switch v[0] {
+		switch v.Kind {
 		case model.KClass:
 			r.dropSubclasses(v)
 		case model.KMemView:
@@ -248,26 +248,26 @@ func (r *Runtime) deaths() {
 		case model.KGen, model.KCoro, model.KAsyncGen:
 			r.genDied(v)
 		case model.KExc:
-			r.excDied(mem.Ref(v[1]))
+			r.excDied(mem.Ref(v.Payload))
 		case model.KWeakRef:
 			r.weakDied(v)
 		case model.KObj:
-			if b := r.instBase(c); b[0] == model.KWeakRef && r.weakOwner(b) == v {
+			if b := r.instBase(c); b.Kind == model.KWeakRef && r.weakOwner(b) == v {
 				r.weakOwnerDied(b)
 			}
 			r.hostHeldDied(c)
 		}
 		if r.releaseVisit == nil {
-			r.releaseVisit = func(v value.Value) { r.releaseChild(r.dying, v.Pair()) }
+			r.releaseVisit = func(v value.Value) { r.releaseChild(r.dying, v) }
 		}
 		r.dying = c
 		r.forChildrenV(c, r.releaseVisit)
-		if freedAtZero(v[0]) && !r.collecting {
+		if freedAtZero(v.Kind) && !r.collecting {
 			r.freeDead(v)
 		}
 		// A list or a tuple lets go of its items last first (list_dealloc, tupledealloc); the
 		// walk visits them first first.
-		if v[0] != model.KList && v[0] != model.KTuple {
+		if v.Kind != model.KList && v.Kind != model.KTuple {
 			slices.Reverse(r.zero[n0:])
 		}
 	}
@@ -322,7 +322,7 @@ func (r *Runtime) uncountedChild(c, k mem.Ref, v Value) {
 		itag = r.m.Cell(mem.Ref(internal)).Tag
 	}
 	panic(fmt.Sprintf("py: a dying object (cell %d tag %d, internal tag %d) holds a reference nothing counted: kind %#x cell %d tag %d",
-		c, r.m.Cell(c).Tag, itag, v[0], k, r.m.Cell(k).Tag))
+		c, r.m.Cell(c).Tag, itag, v.Kind, k, r.m.Cell(k).Tag))
 }
 
 // clearWeak clears the weak references to the object at c, which is dying: each reads None from now
@@ -343,7 +343,7 @@ func (r *Runtime) clearWeakFrom(c mem.Ref, garbage map[mem.Ref]bool) {
 			continue // a reference that died first calls nothing
 		}
 		at := heap.FinRegRec(0) + value.FRTargetOff
-		if t, ok := counted(r.heap.ReadCellValue(w, at).Pair()); !ok || t != c {
+		if t, ok := counted(r.heap.ReadCellValue(w, at)); !ok || t != c {
 			continue
 		}
 		r.heap.WriteWeakValue(w, at, value.Undefined)
@@ -461,7 +461,7 @@ func (pe *PyError) eachValue(f func(Value)) {
 // forChildren calls fn with each value the object at c references: its slots, its internal storage's,
 // its prototype.
 func (r *Runtime) forChildren(c mem.Ref, fn func(Value)) {
-	r.forChildrenV(c, func(v value.Value) { fn(v.Pair()) })
+	r.forChildrenV(c, func(v value.Value) { fn(v) })
 }
 
 // forChildrenV is forChildren with the values as the arena holds them, for a visitor made once.
@@ -516,10 +516,10 @@ func (r *Runtime) holdRecord(f *activeFrame) {
 func (r *Runtime) releaseRecord(f *activeFrame) {
 	r.releaseDict(f.globals)
 	r.releaseDict(f.builtins)
-	if f.fobj[0] != 0 {
+	if f.fobj.Kind != 0 {
 		r.decRef(f.fobj)
 	}
-	if f.locals[0] != 0 {
+	if f.locals.Kind != 0 {
 		r.decRef(f.locals)
 	}
 	if f.flocals != 0 {
@@ -594,7 +594,7 @@ func (r *Runtime) dropRoots(n int) {
 // releaseCell lets go of what the cell at c, storage its owner dropped, held.
 func (r *Runtime) releaseCell(c mem.Ref) {
 	if r.decRefVisit == nil {
-		r.decRefVisit = func(v value.Value) { r.decRef(v.Pair()) }
+		r.decRefVisit = func(v value.Value) { r.decRef(v) }
 	}
 	r.tracer.CellChildren(uint32(c), r.decRefVisit)
 }

@@ -11,7 +11,7 @@ import (
 // ending in CPython 3.12's _PyExc_PrepReraiseStar.
 
 func (r *Runtime) isGroup(v Value) bool {
-	return v[0] == model.KExc && isSubtype(r.excType(mem.Ref(v[1])), typeIDs["BaseExceptionGroup"])
+	return v.Kind == model.KExc && isSubtype(r.excType(mem.Ref(v.Payload)), typeIDs["BaseExceptionGroup"])
 }
 
 // pkGroup holds a group's message and its exceptions as a tuple (BaseExceptionGroup's msg and
@@ -19,15 +19,15 @@ func (r *Runtime) isGroup(v Value) bool {
 const pkGroup = "\x00PyGroup"
 
 func (r *Runtime) groupField(v Value, i int) Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(v[1]), pkGroup); ok {
-		return r.tupleItems(r.heap.EntryRaw(cell, off).Pair())[i]
+	if cell, off, ok := r.privateEntry(mem.Ref(v.Payload), pkGroup); ok {
+		return r.tupleItems(r.heap.EntryRaw(cell, off))[i]
 	}
 	return None
 }
 
 // groupExcs is a group's exceptions, as a tuple's items.
 func (r *Runtime) groupExcs(v Value) []Value {
-	if t := r.groupField(v, 1); t[0] == model.KTuple {
+	if t := r.groupField(v, 1); t.Kind == model.KTuple {
 		return r.tupleItems(t)
 	}
 	return nil
@@ -37,7 +37,7 @@ func (r *Runtime) groupMessage(v Value) Value { return r.groupField(v, 0) }
 
 // sequenceCheck is PySequence_Check: a type with an item slot, which no dict has.
 func (r *Runtime) sequenceCheck(v Value) bool {
-	switch r.unwrap(v)[0] {
+	switch r.unwrap(v).Kind {
 	case model.KDict:
 		return false
 	case model.KList, model.KTuple, value.KindString, model.KBytes, model.KByteArray, model.KRange, model.KMemView:
@@ -61,7 +61,7 @@ func (r *Runtime) groupFields(args []Value) (Value, Value, bool, error) {
 		return Value{}, Value{}, false, raise("TypeError", "second argument (exceptions) must be a sequence")
 	}
 	t := excs
-	if excs[0] != model.KTuple {
+	if excs.Kind != model.KTuple {
 		xs, err := r.items(excs)
 		if err != nil {
 			return Value{}, Value{}, false, err
@@ -77,7 +77,7 @@ func (r *Runtime) groupFields(args []Value) (Value, Value, bool, error) {
 	}
 	nested := false
 	for i, x := range xs {
-		if x[0] != model.KExc && !(x[0] == model.KObj && r.isExcClass(r.classOf(x))) {
+		if x.Kind != model.KExc && !(x.Kind == model.KObj && r.isExcClass(r.classOf(x))) {
 			return Value{}, Value{}, false, raise("ValueError", "Item %d of second argument (exceptions) is not an exception", i)
 		}
 		ok, err := r.isinstance(x, typeValue(typeIDs["Exception"]))
@@ -98,8 +98,8 @@ func (r *Runtime) newGroupExc(cls Value, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	var id int
-	if cls[0] == model.KType {
-		id = int(cls[1])
+	if cls.Kind == model.KType {
+		id = int(cls.Payload)
 		switch {
 		case id == typeIDs["ExceptionGroup"] && nested:
 			return Value{}, raise("TypeError", "Cannot nest BaseExceptions in an ExceptionGroup")
@@ -107,7 +107,7 @@ func (r *Runtime) newGroupExc(cls Value, args []Value) (Value, error) {
 			id = typeIDs["ExceptionGroup"]
 		}
 	} else {
-		id = r.clsBase(mem.Ref(cls[1]))
+		id = r.clsBase(mem.Ref(cls.Payload))
 		if nested && r.isSubclass(cls, typeValue(typeIDs["Exception"])) {
 			return Value{}, raise("TypeError", "Cannot nest BaseExceptions in '%s'", r.className(cls))
 		}
@@ -116,8 +116,8 @@ func (r *Runtime) newGroupExc(cls Value, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if cls[0] == model.KClass {
-		r.setObjClass(mem.Ref(e[1]), cls)
+	if cls.Kind == model.KClass {
+		r.setObjClass(mem.Ref(e.Payload), cls)
 	}
 	f, err := r.newTuple([]Value{msg, excs})
 	if err != nil {
@@ -127,7 +127,7 @@ func (r *Runtime) newGroupExc(cls Value, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return e, r.heap.AppendProp(uint32(e[1]), k, value.FromPair(f), value.PropPrivate|value.PropWritable)
+	return e, r.heap.AppendProp(uint32(e.Payload), k, f, value.PropPrivate|value.PropWritable)
 }
 
 // newGroup makes a group of the given exceptions under message, as CPython's default derive does.
@@ -157,8 +157,8 @@ func (r *Runtime) subset(g Value, xs []Value) (Value, error) {
 	if !r.isGroup(d) {
 		return Value{}, raise("TypeError", "derive must return an instance of BaseExceptionGroup")
 	}
-	src, dst := mem.Ref(g[1]), mem.Ref(d[1])
-	if tb := r.excField(src, excTracebackF); tb[0] != model.KNone {
+	src, dst := mem.Ref(g.Payload), mem.Ref(d.Payload)
+	if tb := r.excField(src, excTracebackF); tb.Kind != model.KNone {
 		r.setExcField(dst, excTracebackF, tb)
 	}
 	r.setExcField(dst, excContextF, r.excField(src, excContextF))
@@ -206,7 +206,7 @@ func (r *Runtime) matcher(cond Value) (func(Value) (bool, error), error) {
 	if r.isExcClassValue(cond) {
 		return func(e Value) (bool, error) { return r.excMatch(e, cond) }, nil
 	}
-	if cond[0] == model.KTuple {
+	if cond.Kind == model.KTuple {
 		items, _ := r.items(cond)
 		for _, c := range items {
 			if !r.isExcClassValue(c) {
@@ -247,10 +247,10 @@ func (r *Runtime) split(e Value, match func(Value) (bool, error), rest bool) (Va
 		if err != nil {
 			return Value{}, Value{}, err
 		}
-		if m[0] != model.KNone {
+		if m.Kind != model.KNone {
 			yes = append(yes, m)
 		}
-		if rem[0] != model.KNone {
+		if rem.Kind != model.KNone {
 			no = append(no, rem)
 		}
 	}
@@ -292,7 +292,7 @@ func (r *Runtime) leaves(e Value, out map[Value]bool) error {
 // egMatch is _PyEval_ExceptionGroupMatch: the part of exc an except* clause of type cond takes (a
 // naked exception wrapped in a group) and the rest, through exc's own split().
 func (r *Runtime) egMatch(exc, cond Value) (Value, Value, error) {
-	if exc[0] == model.KNone {
+	if exc.Kind == model.KNone {
 		return None, None, nil
 	}
 	ok, err := r.excMatch(exc, cond)
@@ -321,7 +321,7 @@ func (r *Runtime) egMatch(exc, cond Value) (Value, Value, error) {
 	if err != nil {
 		return Value{}, Value{}, err
 	}
-	if pair[0] != model.KTuple {
+	if pair.Kind != model.KTuple {
 		return Value{}, Value{}, raise("TypeError", "%s.split must return a tuple, not %s", r.typeName(exc), r.typeName(pair))
 	}
 	items, _ := r.items(pair)
@@ -334,7 +334,7 @@ func (r *Runtime) egMatch(exc, cond Value) (Value, Value, error) {
 // checkExceptStarType is check_except_star_type_valid.
 func (r *Runtime) checkExceptStarType(cond Value) error {
 	cs := []Value{cond}
-	if cond[0] == model.KTuple {
+	if cond.Kind == model.KTuple {
 		cs, _ = r.items(cond)
 	}
 	for _, c := range cs {
@@ -353,7 +353,7 @@ func (r *Runtime) checkExceptStarType(cond Value) error {
 // sameMetadata is is_same_exception_metadata: the same traceback, cause and context objects (the
 // notes field it also compares is never set).
 func (r *Runtime) sameMetadata(a, b Value) bool {
-	ra, rb := mem.Ref(a[1]), mem.Ref(b[1])
+	ra, rb := mem.Ref(a.Payload), mem.Ref(b.Payload)
 	for _, f := range []int{excTracebackF, excCauseF, excContextF} {
 		if r.excField(ra, f) != r.excField(rb, f) {
 			return false
@@ -377,7 +377,7 @@ func (r *Runtime) prepReraiseStar(orig Value, excs []Value) (Value, error) {
 	var raised, reraised []Value
 	for _, e := range excs {
 		switch {
-		case e[0] == model.KNone:
+		case e.Kind == model.KNone:
 		case r.sameMetadata(e, orig):
 			reraised = append(reraised, e)
 		default:
@@ -397,7 +397,7 @@ func (r *Runtime) prepReraiseStar(orig Value, excs []Value) (Value, error) {
 	if len(raised) == 0 {
 		return proj, nil
 	}
-	if proj[0] != model.KNone {
+	if proj.Kind != model.KNone {
 		raised = append(raised, proj)
 	}
 	if len(raised) == 1 {
@@ -448,7 +448,7 @@ func excGroupMethods() {
 		if err := arity("add_note", args[1:], 1, 1); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[1])[0] != value.KindString {
+		if r.unwrap(args[1]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "note must be a str, not '%s'", r.typeName(args[1]))
 		}
 		notes, ok := r.excAttr(args[0], "__notes__")
@@ -462,15 +462,15 @@ func excGroupMethods() {
 			}
 			notes = l
 		}
-		if notes[0] != model.KList {
+		if notes.Kind != model.KList {
 			return Value{}, raise("TypeError", "Cannot add note: __notes__ is not a list")
 		}
-		return None, r.listAppend(mem.Ref(notes[1]), args[1])
+		return None, r.listAppend(mem.Ref(notes.Payload), args[1])
 	})
 
 	// The except* protocol (CPython's CHECK_EG_MATCH and PREP_RERAISE_STAR). state is [rest,
 	// raised, orig, match], a list.
-	state := func(v Value) mem.Ref { return mem.Ref(v[1]) }
+	state := func(v Value) mem.Ref { return mem.Ref(v.Payload) }
 	def("__exceptstar_begin", 0, func(r *Runtime, args []Value) (Value, error) {
 		raised, err := r.newList(nil)
 		if err != nil {
@@ -489,20 +489,20 @@ func excGroupMethods() {
 		}
 		r.listSet(st, 0, rest)
 		r.listSet(st, 3, m)
-		return Bool(m[0] != model.KNone), nil
+		return Bool(m.Kind != model.KNone), nil
 	})
 	def("__exceptstar_matched", 0, func(r *Runtime, args []Value) (Value, error) {
 		return r.listAt(state(args[0]), 3), nil
 	})
 	def("__exceptstar_raised", 0, func(r *Runtime, args []Value) (Value, error) {
-		return None, r.listAppend(mem.Ref(r.listAt(state(args[0]), 1)[1]), args[1])
+		return None, r.listAppend(mem.Ref(r.listAt(state(args[0]), 1).Payload), args[1])
 	})
 	def("__exceptstar_end", 0, func(r *Runtime, args []Value) (Value, error) {
 		st := state(args[0])
 		excs, _ := r.items(r.listAt(st, 1))
 		excs = append(excs, r.listAt(st, 0))
 		res, err := r.prepReraiseStar(r.listAt(st, 2), excs)
-		if err != nil || res[0] == model.KNone {
+		if err != nil || res.Kind == model.KNone {
 			return None, err
 		}
 		// RERAISE: the frame doing it is not recorded and the context stays.

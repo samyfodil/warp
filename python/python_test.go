@@ -406,7 +406,7 @@ func TestImmediateAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantF := math.Float64frombits(f.v[1])
+		wantF := math.Float64frombits(f.v.Payload)
 		if got, err := v.Float64(); err != nil || math.Float64bits(got) != math.Float64bits(wantF) {
 			t.Errorf("Float64(%s) = %v %v, want %v", src, got, err, wantF)
 		}
@@ -475,7 +475,7 @@ func TestHostFuncSlotsReused(t *testing.T) {
 		if err := rt.Set("cur", f); err != nil {
 			t.Fatal(err)
 		}
-		if v, err := rt.Eval("cur()"); err != nil || v.v[1] != uint64(i) {
+		if v, err := rt.Eval("cur()"); err != nil || v.v.Payload != uint64(i) {
 			t.Fatalf("f%d: %v %v", i, v, err)
 		}
 		if i%10 == 0 {
@@ -489,7 +489,7 @@ func TestHostFuncSlotsReused(t *testing.T) {
 		}
 	}
 	for k, f := range kept {
-		if v, err := f.Call(); err != nil || v.v[1] != uint64(k*10) {
+		if v, err := f.Call(); err != nil || v.v.Payload != uint64(k*10) {
 			t.Errorf("kept f%d: %v %v", k*10, v, err)
 		}
 	}
@@ -522,7 +522,7 @@ func TestBoundMethodsFromGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := l.Len(); n != 3 || v.v[1] != 42 {
+	if n, _ := l.Len(); n != 3 || v.v.Payload != 42 {
 		t.Errorf("len %d, m(4, 2) = %v", n, v)
 	}
 }

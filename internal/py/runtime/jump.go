@@ -170,8 +170,8 @@ func jumpRefusal(to []jumpItem) string {
 // frameSetLineno is the f_lineno setter.
 func frameSetLineno(r *Runtime, args []Value) (Value, error) {
 	frame, v := args[0], args[1]
-	if v[0] != model.KInt {
-		if v[0] == model.KBool || r.classOf(v) != typeValue(typeIDs["int"]) {
+	if v.Kind != model.KInt {
+		if v.Kind == model.KBool || r.classOf(v) != typeValue(typeIDs["int"]) {
 			return Value{}, raise("ValueError", "lineno must be an integer")
 		}
 		return Value{}, raise("ValueError", "lineno out of range")
@@ -192,7 +192,7 @@ func frameSetLineno(r *Runtime, args []Value) (Value, error) {
 		}
 		return Value{}, raise("ValueError", "f_lineno can only be set in a trace function")
 	}
-	want := int64(v[1])
+	want := int64(v.Payload)
 	if want > 1<<31-1 || want < -1<<31 {
 		return Value{}, raise("ValueError", "lineno out of range")
 	}
@@ -248,7 +248,7 @@ func frameSetLineno(r *Runtime, args []Value) (Value, error) {
 			continue
 		}
 		named[name] = true
-		if r.get(af.frame, reg)[0] == 0 {
+		if r.get(af.frame, reg).Kind == 0 {
 			unbound = append(unbound, reg)
 		}
 	}

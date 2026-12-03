@@ -123,13 +123,13 @@ func (o *obj2ast) read(typ string, obj Value) (any, error) {
 		if obj == None {
 			return nil, nil
 		}
-		if obj[0] != value.KindString {
+		if obj.Kind != value.KindString {
 			return nil, raise("TypeError", "AST identifier must be of type str")
 		}
 		s, _ := r.strValue(obj)
 		return s, nil
 	case "string":
-		if obj[0] != value.KindString && obj[0] != model.KBytes {
+		if obj.Kind != value.KindString && obj.Kind != model.KBytes {
 			return nil, raise("TypeError", "AST string must be of type str")
 		}
 		if obj == None {
@@ -256,11 +256,11 @@ func (o *obj2ast) fields(cls string, obj Value) (*anode, error) {
 				n.f[i] = []any{}
 				continue
 			}
-			if v[0] != model.KList && !r.isListInstance(v) {
+			if v.Kind != model.KList && !r.isListInstance(v) {
 				return nil, raise("TypeError", "%s field \"%s\" must be a list, not a %s", cls, f.name, r.className(r.classOf(v)))
 			}
 			list := r.unwrap(v)
-			ref := mem.Ref(list[1])
+			ref := mem.Ref(list.Payload)
 			size := r.listLen(ref)
 			out := make([]any, size)
 			for k := 0; k < size; k++ {
@@ -321,7 +321,7 @@ func (o *obj2ast) fields(cls string, obj Value) (*anode, error) {
 // isListInstance reports an instance of a list subclass.
 func (r *Runtime) isListInstance(v Value) bool {
 	b, ok := r.baseOf(v)
-	return ok && b[0] == model.KList
+	return ok && b.Kind == model.KList
 }
 
 // astValidator is Python/ast.c's validator, its checks and errors in its order.
@@ -496,12 +496,12 @@ func (v *astValidator) comprehension(gens []any) error {
 func (v *astValidator) constant(c Value) error {
 	r := v.r
 	switch {
-	case c == None || c[0] == model.KEllipsis:
+	case c == None || c.Kind == model.KEllipsis:
 		return nil
-	case c[0] == model.KInt || c[0] == value.KindBigInt || c[0] == model.KFloat || c[0] == model.KComplex ||
-		c[0] == model.KBool || c[0] == value.KindString || c[0] == model.KBytes:
+	case c.Kind == model.KInt || c.Kind == value.KindBigInt || c.Kind == model.KFloat || c.Kind == model.KComplex ||
+		c.Kind == model.KBool || c.Kind == value.KindString || c.Kind == model.KBytes:
 		return nil
-	case c[0] == model.KTuple || c[0] == model.KFrozenSet:
+	case c.Kind == model.KTuple || c.Kind == model.KFrozenSet:
 		if err := v.enter(); err != nil {
 			return raise("RecursionError", "maximum recursion depth exceeded during compilation")
 		}
@@ -659,7 +659,7 @@ func (v *astValidator) expr(e *anode, ctx string) error {
 func constIs(e *anode, kinds ...uint64) bool {
 	c, _ := e.field("value").(Value)
 	for _, k := range kinds {
-		if c[0] == k {
+		if c.Kind == k {
 			return true
 		}
 	}
@@ -754,7 +754,7 @@ func (v *astValidator) pattern(p *anode, starOK bool) error {
 		return v.matchValue(p.node("value"))
 	case "MatchSingleton":
 		c, _ := p.field("value").(Value)
-		if c != None && c[0] != model.KBool {
+		if c != None && c.Kind != model.KBool {
 			return raise("ValueError", "MatchSingleton can only contain True, False and None")
 		}
 		return nil
@@ -773,7 +773,7 @@ func (v *astValidator) pattern(p *anode, starOK bool) error {
 		for _, k := range keys {
 			key := k.(*anode)
 			if key.cls == "Constant" {
-				if c, _ := key.field("value").(Value); c == None || c[0] == model.KBool {
+				if c, _ := key.field("value").(Value); c == None || c.Kind == model.KBool {
 					continue
 				}
 			}
@@ -1082,11 +1082,11 @@ func (b *astBuilder) stmt(s *anode) parser.Stmt {
 // constKeepsIdentity reports whether merge_consts_recursive keeps constant c as it is: a tuple
 // remakes itself when an item does, and a non-empty frozenset always does.
 func (r *Runtime) constKeepsIdentity(c Value) bool {
-	if c[0] != model.KTuple && c[0] != model.KFrozenSet {
+	if c.Kind != model.KTuple && c.Kind != model.KFrozenSet {
 		return true
 	}
 	items, _ := r.items(c)
-	if c[0] == model.KFrozenSet {
+	if c.Kind == model.KFrozenSet {
 		return len(items) == 0
 	}
 	for _, it := range items {
@@ -1296,13 +1296,13 @@ func (b *astBuilder) stmtNode(s *anode) parser.Stmt {
 // complex constant, or a frozenset built from its items.
 func (b *astBuilder) constant(c Value, kind any, at parser.Pos) parser.Expr {
 	r := b.r
-	switch c[0] {
+	switch c.Kind {
 	case model.KNone:
 		return &parser.Const{At: at, V: "None"}
 	case model.KEllipsis:
 		return &parser.Const{At: at, V: "Ellipsis"}
 	case model.KBool:
-		if c[1] != 0 {
+		if c.Payload != 0 {
 			return &parser.Const{At: at, V: "True"}
 		}
 		return &parser.Const{At: at, V: "False"}
@@ -1312,12 +1312,12 @@ func (b *astBuilder) constant(c Value, kind any, at parser.Pos) parser.Expr {
 		if n.IsInt64() {
 			lit = &parser.Int{At: at, V: n.Int64()}
 		}
-		if c[0] == value.KindBigInt {
+		if c.Kind == value.KindBigInt {
 			lit.Live = b.keep(c)
 		}
 		return lit
 	case model.KFloat:
-		return &parser.Float{At: at, V: math.Float64frombits(c[1])}
+		return &parser.Float{At: at, V: math.Float64frombits(c.Payload)}
 	case model.KComplex:
 		z := r.cplxOf(c)
 		if z.re == 0 && !math.Signbit(z.re) {
@@ -1340,7 +1340,7 @@ func (b *astBuilder) constant(c Value, kind any, at parser.Pos) parser.Expr {
 		for i, it := range items {
 			elts[i] = b.constant(it, nil, at)
 		}
-		if c[0] == model.KTuple {
+		if c.Kind == model.KTuple {
 			tu := &parser.Tuple{At: at, Elts: elts}
 			if r.constKeepsIdentity(c) {
 				tu.Live = b.keep(c)
@@ -1463,8 +1463,8 @@ func (b *astBuilder) pattern(p *anode) parser.Pattern {
 	case "MatchSingleton":
 		c, _ := p.field("value").(Value)
 		v := "None"
-		if c[0] == model.KBool {
-			v = map[bool]string{true: "True", false: "False"}[c[1] != 0]
+		if c.Kind == model.KBool {
+			v = map[bool]string{true: "True", false: "False"}[c.Payload != 0]
 		}
 		return &parser.MatchSingleton{At: at, Value: v}
 	case "MatchSequence":

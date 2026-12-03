@@ -10,10 +10,10 @@ import (
 // setBases is type_set_bases: cls.__bases__ = v. The class and every class below it get the MRO their
 // bases now give, all or none; the class leaves its old bases' subclass lists for the new ones.
 func (r *Runtime) setBases(cls, v Value) error {
-	ref := mem.Ref(cls[1])
+	ref := mem.Ref(cls.Payload)
 	name := r.clsName(ref)
 	v = r.unwrap(v)
-	if v[0] != model.KTuple {
+	if v.Kind != model.KTuple {
 		return raise("TypeError", "can only assign tuple to %s.__bases__, not %s", name, r.typeName(v))
 	}
 	bs := r.tupleItems(v)
@@ -26,7 +26,7 @@ func (r *Runtime) setBases(cls, v Value) error {
 				return raise("TypeError", "duplicate base class %s", r.className(b))
 			}
 		}
-		if b[0] != model.KClass && b[0] != model.KType {
+		if b.Kind != model.KClass && b.Kind != model.KType {
 			return raise("TypeError", "%s.__bases__ must be tuple of classes, not '%s'", name, r.typeName(b))
 		}
 		if r.isSubclass(b, cls) {
@@ -52,11 +52,11 @@ func (r *Runtime) setBases(cls, v Value) error {
 	collect = func(c Value) {
 		for _, w := range r.subclasses[c] {
 			sub := r.weakTarget(w)
-			if sub[0] != model.KClass {
+			if sub.Kind != model.KClass {
 				continue
 			}
 			if _, seen := affected[sub]; !seen {
-				affected[sub] = r.tupleItems(r.clsField(mem.Ref(sub[1]), clsBases))
+				affected[sub] = r.tupleItems(r.clsField(mem.Ref(sub.Payload), clsBases))
 				order = append(order, sub)
 				collect(sub)
 			}
@@ -118,7 +118,7 @@ func (r *Runtime) setBases(cls, v Value) error {
 	}
 	r.setClsField(ref, clsBases, v)
 	for i, c := range order {
-		r.setClsField(mem.Ref(c[1]), clsMROF, tuples[i])
+		r.setClsField(mem.Ref(c.Payload), clsMROF, tuples[i])
 	}
 	return nil
 }
@@ -144,7 +144,7 @@ func (r *Runtime) assignableBases(newBest, oldBest Value) error {
 	if newBest == oldBest {
 		return nil
 	}
-	if (newBest[0] == model.KClass) != (oldBest[0] == model.KClass) || newBest[0] == model.KType && oldBest[0] == model.KType {
+	if (newBest.Kind == model.KClass) != (oldBest.Kind == model.KClass) || newBest.Kind == model.KType && oldBest.Kind == model.KType {
 		return raise("TypeError", "__bases__ assignment: '%s' deallocator differs from '%s'", r.className(newBest), r.className(oldBest))
 	}
 	nl, ol := r.layoutOf(newBest), r.layoutOf(oldBest)
@@ -156,8 +156,8 @@ func (r *Runtime) assignableBases(newBest, oldBest Value) error {
 
 // layoutBase is the class a layout comes from: c, or the best base below it when c adds nothing to it.
 func (r *Runtime) layoutBase(c Value) Value {
-	for c[0] == model.KClass {
-		base, err := r.bestBase(r.tupleItems(r.clsField(mem.Ref(c[1]), clsBases)))
+	for c.Kind == model.KClass {
+		base, err := r.bestBase(r.tupleItems(r.clsField(mem.Ref(c.Payload), clsBases)))
 		if err != nil {
 			return c
 		}

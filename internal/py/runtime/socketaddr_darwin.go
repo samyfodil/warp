@@ -34,7 +34,7 @@ func (r *Runtime) familySockaddrArg(st mem.Ref, family int, v Value, caller stri
 		return nil, raise("OSError", "%s(): unsupported PF_SYSTEM protocol", caller)
 	}
 	var id, unit uint64
-	if u := r.unwrap(v); u[0] == value.KindString {
+	if u := r.unwrap(v); u.Kind == value.KindString {
 		name, err := r.fsConverter(v)
 		if err != nil {
 			return nil, err
@@ -57,7 +57,7 @@ func (r *Runtime) familySockaddrArg(st mem.Ref, family int, v Value, caller stri
 			return nil, raise("OSError", "cannot find kernel control with provided name")
 		}
 		id = uint64(binary.NativeEndian.Uint32(info[:4]))
-	} else if u[0] != model.KTuple || r.parseTuple(r.tupleItems(u), "II", &id, &unit) != nil {
+	} else if u.Kind != model.KTuple || r.parseTuple(r.tupleItems(u), "II", &id, &unit) != nil {
 		return nil, raise("TypeError", "%s(): PF_SYSTEM address must be a str or a pair (id, unit)", caller)
 	}
 	sa := &hostos.SockaddrRaw{Family: unix.AF_SYSTEM, Data: make([]byte, unix.SizeofSockaddrCtl-2)}

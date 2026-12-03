@@ -131,7 +131,7 @@ func (r *Runtime) planKey(obj Value, name string, found, generic bool) (key uint
 	if found {
 		result = planPresent
 	}
-	switch obj[0] {
+	switch obj.Kind {
 	case model.KObj:
 		if !found {
 			return
@@ -140,12 +140,12 @@ func (r *Runtime) planKey(obj Value, name string, found, generic bool) (key uint
 			return
 		}
 		cls := r.classOf(obj)
-		if cls[0] != model.KClass {
+		if cls.Kind != model.KClass {
 			return
 		}
 		cv, inClass := r.lookup(cls, name)
 		k, named := r.nameKey(name)
-		plain := named && r.m.ReadUint32(mem.Ref(obj[1])+mem.CellHeaderSize+value.ObjInternalOff) == 0
+		plain := named && r.m.ReadUint32(mem.Ref(obj.Payload)+mem.CellHeaderSize+value.ObjInternalOff) == 0
 		switch {
 		case (!inClass || plainClassValue(cv)) && !plain && r.readsThroughDict(obj, name):
 			result = planDictOwn
@@ -153,19 +153,19 @@ func (r *Runtime) planKey(obj Value, name string, found, generic bool) (key uint
 			if !plain {
 				return 0, 0, 0, 0, false
 			}
-			if _, _, _, own := r.heap.OwnEntry(uint32(obj[1]), k, value.PropPrivate); !own {
+			if _, _, _, own := r.heap.OwnEntry(uint32(obj.Payload), k, value.PropPrivate); !own {
 				return 0, 0, 0, 0, false
 			}
 			result, prop = planOwn, k
-		case cv[0] == value.KindFunction && plain:
-			result, prop = planMethod|cv[1]<<32, k
-		case cv[0] != value.KindFunction && cv[0] != model.KBuiltin:
+		case cv.Kind == value.KindFunction && plain:
+			result, prop = planMethod|cv.Payload<<32, k
+		case cv.Kind != value.KindFunction && cv.Kind != model.KBuiltin:
 			return
 		}
 		if version = r.assignVersion(cls); version == 0 {
 			return
 		}
-		key = model.KObj<<32 | cls[1]
+		key = model.KObj<<32 | cls.Payload
 		if generic {
 			key |= planGeneric
 		}
@@ -174,13 +174,13 @@ func (r *Runtime) planKey(obj Value, name string, found, generic bool) (key uint
 	if generic {
 		return
 	}
-	switch obj[0] {
+	switch obj.Kind {
 	case value.KindFunction, model.KMeth:
 		fn := obj
-		if obj[0] == model.KMeth {
+		if obj.Kind == model.KMeth {
 			fn = r.methFunc(obj)
 		}
-		if found || fn[0] != value.KindFunction {
+		if found || fn.Kind != value.KindFunction {
 			return
 		}
 		if _, dict := r.fnProp(fn, pkDict); dict {
@@ -190,9 +190,9 @@ func (r *Runtime) planKey(obj Value, name string, found, generic bool) (key uint
 		if err != nil {
 			return
 		}
-		return obj[0] << 32, 0, planFuncAbsent, k, true
+		return obj.Kind << 32, 0, planFuncAbsent, k, true
 	case model.KClass:
-		if r.metaOf(obj)[0] == model.KClass {
+		if r.metaOf(obj).Kind == model.KClass {
 			return
 		}
 		cv, inClass := r.lookup(obj, name)
@@ -202,25 +202,25 @@ func (r *Runtime) planKey(obj Value, name string, found, generic bool) (key uint
 		if version = r.assignVersion(obj); version == 0 {
 			return
 		}
-		return model.KClass<<32 | obj[1], version, result, 0, true
+		return model.KClass<<32 | obj.Payload, version, result, 0, true
 	case model.KType:
 		if found {
 			if _, inClass := r.lookup(obj, name); !inClass {
 				return
 			}
 		}
-		return model.KType<<32 | obj[1], 0, result, 0, true
+		return model.KType<<32 | obj.Payload, 0, result, 0, true
 	}
-	if !planKinds[obj[0]] {
+	if !planKinds[obj.Kind] {
 		return
 	}
-	return obj[0] << 32, 0, result, 0, true
+	return obj.Kind << 32, 0, result, 0, true
 }
 
 // readsThroughDict reports whether instance obj reads its attributes through a dict (an object cell
 // over a hash table, setInstDict's) that holds name as a str key.
 func (r *Runtime) readsThroughDict(obj Value, name string) bool {
-	d := mem.Ref(r.heap.ObjInternal(uint32(obj[1])))
+	d := mem.Ref(r.heap.ObjInternal(uint32(obj.Payload)))
 	if d == 0 || r.m.Cell(d).Tag != value.TagObject {
 		return false
 	}
@@ -234,7 +234,7 @@ func (r *Runtime) readsThroughDict(obj Value, name string) bool {
 // plainClassValue reports whether a class attribute is a value of a kind no descriptor is of, which an
 // instance's own entry of its name outranks.
 func plainClassValue(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone, model.KBool, model.KInt, model.KFloat, value.KindString, model.KBytes, model.KTuple:
 		return true
 	}
@@ -244,7 +244,7 @@ func plainClassValue(v Value) bool {
 // notePlan records what hasattr or getattr (object.__getattribute__ when generic) found of name, the
 // str nameV, in obj, for the kernels.
 func (r *Runtime) notePlan(obj, nameV Value, name string, found, generic bool) {
-	if nameV[0] != value.KindString || r.m.ReadUint64(mem.HdrPyBuiltinKernels) == 0 {
+	if nameV.Kind != value.KindString || r.m.ReadUint64(mem.HdrPyBuiltinKernels) == 0 {
 		return
 	}
 	key, version, result, prop, ok := r.planKey(obj, name, found, generic)
@@ -255,7 +255,7 @@ func (r *Runtime) notePlan(obj, nameV Value, name string, found, generic bool) {
 	if err != nil {
 		return
 	}
-	ref := mem.Ref(nameV[1])
+	ref := mem.Ref(nameV.Payload)
 	e, fresh, evicted := r.planEntry(base, key, uint32(ref))
 	if fresh {
 		if r.planNames == nil {
@@ -308,7 +308,7 @@ func (r *Runtime) noteFlagPlan(obj Value, mark, result uint64) {
 	}
 	cls := r.classOf(obj)
 	var version uint32
-	switch cls[0] {
+	switch cls.Kind {
 	case model.KClass:
 		if version = r.assignVersion(cls); version == 0 {
 			return
@@ -321,7 +321,7 @@ func (r *Runtime) noteFlagPlan(obj Value, mark, result uint64) {
 	if err != nil {
 		return
 	}
-	key := mark | obj[0]<<40 | cls[0]<<32 | cls[1]
+	key := mark | obj.Kind<<40 | cls.Kind<<32 | cls.Payload
 	e, fresh, evicted := r.planEntry(base, key, planFlagName)
 	if fresh {
 		r.planUnpin(evicted)
@@ -365,22 +365,22 @@ func (r *Runtime) methodPlanBase() (mem.Ref, error) {
 // noteMethodPlan records that the shaped instance obj, of a megamorphic site's class cls, found
 // the class function fn for the name with property key name.
 func (r *Runtime) noteMethodPlan(obj, cls Value, name uint32, fn Value) {
-	ref := uint32(obj[1])
+	ref := uint32(obj.Payload)
 	shape := r.heap.Shape(ref)
-	version := r.typeVersion(mem.Ref(cls[1]))
-	if shape == 0 || version == 0 || obj[0] != model.KObj || fn[0] != value.KindFunction || r.m.ReadUint64(mem.HdrPyBuiltinKernels) == 0 {
+	version := r.typeVersion(mem.Ref(cls.Payload))
+	if shape == 0 || version == 0 || obj.Kind != model.KObj || fn.Kind != value.KindFunction || r.m.ReadUint64(mem.HdrPyBuiltinKernels) == 0 {
 		return
 	}
 	base, err := r.methodPlanBase()
 	if err != nil {
 		return
 	}
-	key := uint64(shape)<<32 | cls[1]
+	key := uint64(shape)<<32 | cls.Payload
 	h := (key + uint64(name)) * jitcore.PyPlanHash
 	e := base + mem.Ref(h>>(64-jitcore.PyPlanBits))*methodPlanEntrySize
 	r.m.WriteUint64(e+methodPlanKeyOff, key)
 	r.m.WriteUint32(e+methodPlanNameOff, name)
 	r.m.WriteUint32(e+methodPlanVerOff, version)
-	r.m.WriteUint64(e+methodPlanValueOff, fn[0])
-	r.m.WriteUint64(e+methodPlanValueOff+8, fn[1])
+	r.m.WriteUint64(e+methodPlanValueOff, fn.Kind)
+	r.m.WriteUint64(e+methodPlanValueOff+8, fn.Payload)
 }

@@ -32,7 +32,7 @@ var zzFreeQuarantine bool
 // not know keeps its cells for the sweep, as does a death while a collection runs: the collector's
 // lists and marks name the cells that die then.
 func (r *Runtime) freeDead(v Value) {
-	c := mem.Ref(v[1])
+	c := mem.Ref(v.Payload)
 	if r.m.IsTenured(c) || r.m.IsPinned(c) {
 		return
 	}
@@ -124,7 +124,7 @@ func (r *Runtime) zzHolders(c mem.Ref) string {
 		}
 		r.forChildren(ref, func(v Value) {
 			if k, ok := counted(v); ok && k == c {
-				out += fmt.Sprintf(" held as kind %#x by cell %d tag %d prefix %#x", v[0], ref, h.Tag, *r.m.CellPrefixWord(ref))
+				out += fmt.Sprintf(" held as kind %#x by cell %d tag %d prefix %#x", v.Kind, ref, h.Tag, *r.m.CellPrefixWord(ref))
 			}
 		})
 		return true

@@ -25,7 +25,7 @@ func (r *Runtime) bytesIOState(self Value, method string) (mem.Ref, mem.Ref, err
 	if r.ioInt(st, bioClosed) != 0 {
 		return 0, 0, raise("ValueError", "I/O operation on closed file.")
 	}
-	return st, mem.Ref(r.ioField(st, bioBuf)[1]), nil
+	return st, mem.Ref(r.ioField(st, bioBuf).Payload), nil
 }
 
 func init() {
@@ -62,15 +62,15 @@ func init() {
 			return Value{}, err
 		}
 		var data []byte
-		if init[0] != model.KNone {
+		if init.Kind != model.KNone {
 			if data, err = r.ioBuffer(init, ""); err != nil {
 				return Value{}, err
 			}
 		}
-		if err := r.baTruncate(mem.Ref(buf[1]), 0); err != nil {
+		if err := r.baTruncate(mem.Ref(buf.Payload), 0); err != nil {
 			return Value{}, err
 		}
-		if err := r.baWriteAt(mem.Ref(buf[1]), 0, data); err != nil {
+		if err := r.baWriteAt(mem.Ref(buf.Payload), 0, data); err != nil {
 			return Value{}, err
 		}
 		r.ioSetInt(st, bioPos, 0)
@@ -247,7 +247,7 @@ func init() {
 			return Value{}, err
 		}
 		size := r.ioInt(st, bioPos)
-		if len(args) == 2 && args[1][0] != model.KNone {
+		if len(args) == 2 && args[1].Kind != model.KNone {
 			if size, err = r.sizeArg(args, 1); err != nil {
 				return Value{}, err
 			}
@@ -313,7 +313,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if d[0] != model.KNone {
+		if d.Kind != model.KNone {
 			if d, err = r.callMethod(d, "copy"); err != nil {
 				return Value{}, err
 			}
@@ -329,21 +329,21 @@ func init() {
 			return Value{}, err
 		}
 		state := args[1]
-		if state[0] != model.KTuple || r.tupleLen(mem.Ref(state[1])) < 3 {
+		if state.Kind != model.KTuple || r.tupleLen(mem.Ref(state.Payload)) < 3 {
 			return Value{}, raise("TypeError", "%s.__setstate__ argument should be 3-tuple, got %s", r.typeName(args[0]), r.typeName(state))
 		}
-		data, err := r.ioBuffer(r.tupleAt(mem.Ref(state[1]), 0), "")
+		data, err := r.ioBuffer(r.tupleAt(mem.Ref(state.Payload), 0), "")
 		if err != nil {
 			return Value{}, err
 		}
-		buf := mem.Ref(r.ioField(st, bioBuf)[1])
+		buf := mem.Ref(r.ioField(st, bioBuf).Payload)
 		if err := r.baTruncate(buf, 0); err != nil {
 			return Value{}, err
 		}
 		if err := r.baWriteAt(buf, 0, data); err != nil {
 			return Value{}, err
 		}
-		pv := r.tupleAt(mem.Ref(state[1]), 1)
+		pv := r.tupleAt(mem.Ref(state.Payload), 1)
 		if !isIntLike(pv) {
 			return Value{}, raise("TypeError", "second item of state must be an integer, not %s", r.typeName(pv))
 		}
@@ -352,8 +352,8 @@ func init() {
 			return Value{}, raise("ValueError", "position value cannot be negative")
 		}
 		r.ioSetInt(st, bioPos, int(pos))
-		if d := r.tupleAt(mem.Ref(state[1]), 2); d[0] != model.KNone {
-			if r.unwrap(d)[0] != model.KDict {
+		if d := r.tupleAt(mem.Ref(state.Payload), 2); d.Kind != model.KNone {
+			if r.unwrap(d).Kind != model.KDict {
 				return Value{}, raise("TypeError", "third item of state should be a dict, got a %s", r.typeName(d))
 			}
 			own, err := r.instDictValue(args[0])
@@ -371,7 +371,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		return Int(int64(r.sizeOf(args[0]) + r.baAlloc(mem.Ref(r.ioField(st, bioBuf)[1])))), nil
+		return Int(int64(r.sizeOf(args[0]) + r.baAlloc(mem.Ref(r.ioField(st, bioBuf).Payload)))), nil
 	})
 }
 

@@ -45,16 +45,16 @@ func (r *Runtime) goClassBases(module, name string, bases Value, members []membe
 	if err != nil {
 		return Value{}, err
 	}
-	if err := r.dictSetStr(mem.Ref(ns[1]), "__module__", mod); err != nil {
+	if err := r.dictSetStr(mem.Ref(ns.Payload), "__module__", mod); err != nil {
 		return Value{}, err
 	}
 	for _, m := range members {
-		if err := r.dictSetStr(mem.Ref(ns[1]), m.name, Value{model.KBuiltin, uint64(m.id)}); err != nil {
+		if err := r.dictSetStr(mem.Ref(ns.Payload), m.name, Value{model.KBuiltin, uint64(m.id)}); err != nil {
 			return Value{}, err
 		}
 	}
 	for _, c := range extra {
-		if err := r.dictSetStr(mem.Ref(ns[1]), c.name, c.v); err != nil {
+		if err := r.dictSetStr(mem.Ref(ns.Payload), c.name, c.v); err != nil {
 			return Value{}, err
 		}
 	}
@@ -108,12 +108,12 @@ func (r *Runtime) markImmutable(cls Value) error {
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(cls[1]), k, value.FromPair(Bool(true)), value.PropPrivate)
+	return r.heap.AppendProp(uint32(cls.Payload), k, Bool(true), value.PropPrivate)
 }
 
 // immutableClass is the error setting or deleting an attribute of an immutable native class gives.
 func (r *Runtime) immutableClass(cls Value, name string) error {
-	if _, _, ok := r.privateEntry(mem.Ref(cls[1]), pkImmutable); !ok {
+	if _, _, ok := r.privateEntry(mem.Ref(cls.Payload), pkImmutable); !ok {
 		return nil
 	}
 	return raise("TypeError", "cannot set '%s' attribute of immutable type '%s'", name, r.tpName(cls))
@@ -128,21 +128,21 @@ func (r *Runtime) markNative(cls Value) error {
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(cls[1]), k, value.FromPair(Bool(true)), value.PropPrivate)
+	return r.heap.AppendProp(uint32(cls.Payload), k, Bool(true), value.PropPrivate)
 }
 
 // tpName is the name CPython's messages give an instance's type: module.name for a native class
 // outside builtins, else the class's name.
 func (r *Runtime) tpName(c Value) string {
 	name := r.className(c)
-	if c[0] != model.KClass {
+	if c.Kind != model.KClass {
 		return name
 	}
-	if _, _, ok := r.privateEntry(mem.Ref(c[1]), pkNative); !ok {
+	if _, _, ok := r.privateEntry(mem.Ref(c.Payload), pkNative); !ok {
 		return name
 	}
-	if m, ok := r.dictGetStr(r.clsDict(mem.Ref(c[1])), "__module__"); ok && m[0] == value.KindString {
-		if mod := r.m.ReadString(mem.Ref(m[1])); mod != "builtins" {
+	if m, ok := r.dictGetStr(r.clsDict(mem.Ref(c.Payload)), "__module__"); ok && m.Kind == value.KindString {
+		if mod := r.m.ReadString(mem.Ref(m.Payload)); mod != "builtins" {
 			return mod + "." + name
 		}
 	}
@@ -152,16 +152,16 @@ func (r *Runtime) tpName(c Value) string {
 // adopt makes the container dst hold what src of the same kind holds, taking src's storage, which
 // src, a temporary, gives up; what dst held is let go.
 func (r *Runtime) adopt(dst, src Value) {
-	switch dst[0] {
+	switch dst.Kind {
 	case model.KList, model.KDict, model.KSet, model.KFrozenSet:
-		old := r.heap.ObjInternal(uint32(dst[1]))
-		r.heap.SetInternal(uint32(dst[1]), r.heap.ObjInternal(uint32(src[1])))
-		r.heap.SetInternal(uint32(src[1]), 0)
+		old := r.heap.ObjInternal(uint32(dst.Payload))
+		r.heap.SetInternal(uint32(dst.Payload), r.heap.ObjInternal(uint32(src.Payload)))
+		r.heap.SetInternal(uint32(src.Payload), 0)
 		if old != 0 {
 			r.releaseCell(mem.Ref(old))
 		}
 	default:
-		copy(r.m.Body(mem.Ref(dst[1]))[:16], r.m.Body(mem.Ref(src[1]))[:16])
+		copy(r.m.Body(mem.Ref(dst.Payload))[:16], r.m.Body(mem.Ref(src.Payload))[:16])
 	}
 }
 

@@ -44,17 +44,17 @@ func (r *Runtime) uniInit(e Value, id int, args []Value) error {
 	at := 0
 	fields[0] = None
 	if kind != "translate" {
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return raise("TypeError", "argument 1 must be str, not %s", r.typeName(args[0]))
 		}
 		fields[0], at = r.unwrap(args[0]), 1
 	}
 	obj := args[at]
 	if kind == "decode" {
-		if !isBytesLike(obj) && obj[0] != model.KMemView && !r.isBuffer(obj) {
+		if !isBytesLike(obj) && obj.Kind != model.KMemView && !r.isBuffer(obj) {
 			return raise("TypeError", "a bytes-like object is required, not '%s'", r.typeName(obj))
 		}
-		if obj[0] != model.KBytes {
+		if obj.Kind != model.KBytes {
 			s, err := r.bytesArg(obj)
 			if err != nil {
 				return err
@@ -65,7 +65,7 @@ func (r *Runtime) uniInit(e Value, id int, args []Value) error {
 			}
 			obj = b
 		}
-	} else if obj = r.unwrap(obj); obj[0] != value.KindString {
+	} else if obj = r.unwrap(obj); obj.Kind != value.KindString {
 		return raise("TypeError", "argument %d must be str, not %s", at+1, r.typeName(args[at]))
 	}
 	fields[1] = obj
@@ -78,7 +78,7 @@ func (r *Runtime) uniInit(e Value, id int, args []Value) error {
 			return err
 		}
 	}
-	if reason := args[at+3]; r.unwrap(reason)[0] != value.KindString {
+	if reason := args[at+3]; r.unwrap(reason).Kind != value.KindString {
 		return raise("TypeError", "argument %d must be str, not %s", at+4, r.typeName(reason))
 	}
 	fields[4] = r.unwrap(args[at+3])
@@ -90,21 +90,21 @@ func (r *Runtime) setUniFields(e Value, fields []Value) error {
 	if err != nil {
 		return err
 	}
-	ref := mem.Ref(e[1])
+	ref := mem.Ref(e.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkUnicodeError); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(t))
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, t)
 		return nil
 	}
 	k, err := r.internKey(pkUnicodeError)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(ref), k, value.FromPair(t), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(ref), k, t, value.PropPrivate|value.PropWritable)
 }
 
 func (r *Runtime) uniFieldsOf(e Value) []Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(e[1]), pkUnicodeError); ok {
-		return r.tupleItems(r.heap.EntryRaw(cell, off).Pair())
+	if cell, off, ok := r.privateEntry(mem.Ref(e.Payload), pkUnicodeError); ok {
+		return r.tupleItems(r.heap.EntryRaw(cell, off))
 	}
 	return nil
 }
@@ -112,7 +112,7 @@ func (r *Runtime) uniFieldsOf(e Value) []Value {
 // uniAttr reads one of a Unicode error's fields.
 func (r *Runtime) uniAttr(e Value, name string) (Value, bool, error) {
 	i := indexOf(uniFields, name)
-	if i < 0 || uniKind(r.excType(mem.Ref(e[1]))) == "" {
+	if i < 0 || uniKind(r.excType(mem.Ref(e.Payload))) == "" {
 		return Value{}, false, nil
 	}
 	fs := r.uniFieldsOf(e)
@@ -125,7 +125,7 @@ func (r *Runtime) uniAttr(e Value, name string) (Value, bool, error) {
 // setUniAttr writes one of a Unicode error's fields.
 func (r *Runtime) setUniAttr(e Value, name string, v Value) (bool, error) {
 	i := indexOf(uniFields, name)
-	if i < 0 || uniKind(r.excType(mem.Ref(e[1]))) == "" {
+	if i < 0 || uniKind(r.excType(mem.Ref(e.Payload))) == "" {
 		return false, nil
 	}
 	if (name == "start" || name == "end") && !isIntLike(v) {
@@ -141,7 +141,7 @@ func (r *Runtime) setUniAttr(e Value, name string, v Value) (bool, error) {
 
 // uniStr is str() of a Unicode error with its fields set, ok false for one without.
 func (r *Runtime) uniStr(e Value) (string, bool) {
-	kind := uniKind(r.excType(mem.Ref(e[1])))
+	kind := uniKind(r.excType(mem.Ref(e.Payload)))
 	fs := r.uniFieldsOf(e)
 	if kind == "" {
 		return "", false
@@ -157,16 +157,16 @@ func (r *Runtime) uniStr(e Value) (string, bool) {
 		return s
 	}
 	obj, reason := fs[1], str(fs[4])
-	start, end := int64(fs[2][1]), int64(fs[3][1])
+	start, end := int64(fs[2].Payload), int64(fs[3].Payload)
 	prefix := "'" + str(fs[0]) + "' codec can't " + kind
 	if kind == "translate" {
 		prefix = "can't translate"
 	}
 	switch {
-	case kind == "decode" && obj[0] == model.KBytes && end == start+1 && start >= 0 && start < int64(len(r.bytesOf(obj))):
+	case kind == "decode" && obj.Kind == model.KBytes && end == start+1 && start >= 0 && start < int64(len(r.bytesOf(obj))):
 		return fmt.Sprintf("%s byte 0x%02x in position %d: %s", prefix, r.bytesOf(obj)[start], start, reason), true
-	case kind != "decode" && obj[0] == value.KindString && end == start+1 && start >= 0:
-		if rs := runes(r.m.ReadString(mem.Ref(obj[1]))); start < int64(len(rs)) {
+	case kind != "decode" && obj.Kind == value.KindString && end == start+1 && start >= 0:
+		if rs := runes(r.m.ReadString(mem.Ref(obj.Payload))); start < int64(len(rs)) {
 			return fmt.Sprintf("%s character %s in position %d: %s", prefix, charRepr(rs[start]), start, reason), true
 		}
 	}

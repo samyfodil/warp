@@ -72,7 +72,7 @@ func init() {
 		}
 		var out []Value
 		for _, w := range r.subclasses[args[0]] {
-			if c := r.weakTarget(w); c[0] != model.KNone {
+			if c := r.weakTarget(w); c.Kind != model.KNone {
 				out = append(out, c)
 			}
 		}
@@ -115,7 +115,7 @@ func (r *Runtime) addSubclass(base, cls Value) error {
 	old := r.subclasses[base]
 	ws := old[:0]
 	for _, x := range old {
-		if r.weakTarget(x)[0] != model.KNone {
+		if r.weakTarget(x).Kind != model.KNone {
 			ws = append(ws, x)
 		} else {
 			r.disown(x)
@@ -128,8 +128,8 @@ func (r *Runtime) addSubclass(base, cls Value) error {
 
 // dropSubclasses lets go of the subclass entry of base, which is dying.
 func (r *Runtime) dropSubclasses(base Value) {
-	r.dropPlans(mem.Ref(base[1]))
-	delete(r.ctors, mem.Ref(base[1]))
+	r.dropPlans(mem.Ref(base.Payload))
+	delete(r.ctors, mem.Ref(base.Payload))
 	ws, ok := r.subclasses[base]
 	if !ok {
 		return
@@ -167,10 +167,10 @@ func (r *Runtime) reduceNewobj(copyreg, obj Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	hasArgs := args[0] != model.KUnbound
+	hasArgs := args.Kind != model.KUnbound
 	var newobj, newargs Value
 	kwEmpty := true
-	if kwargs[0] == model.KDict {
+	if kwargs.Kind == model.KDict {
 		n, err := r.length(kwargs)
 		if err != nil {
 			return Value{}, err
@@ -243,17 +243,17 @@ func (r *Runtime) newArgs(obj Value) (Value, Value, error) {
 		if err != nil {
 			return Value{}, Value{}, err
 		}
-		if res[0] != model.KTuple {
+		if res.Kind != model.KTuple {
 			return Value{}, Value{}, raise("TypeError", "__getnewargs_ex__ should return a tuple, not '%s'", r.typeName(res))
 		}
-		if r.tupleLen(mem.Ref(res[1])) != 2 {
-			return Value{}, Value{}, raise("ValueError", "__getnewargs_ex__ should return a tuple of length 2, not %d", r.tupleLen(mem.Ref(res[1])))
+		if r.tupleLen(mem.Ref(res.Payload)) != 2 {
+			return Value{}, Value{}, raise("ValueError", "__getnewargs_ex__ should return a tuple of length 2, not %d", r.tupleLen(mem.Ref(res.Payload)))
 		}
-		a, k := r.tupleAt(mem.Ref(res[1]), 0), r.tupleAt(mem.Ref(res[1]), 1)
-		if a[0] != model.KTuple {
+		a, k := r.tupleAt(mem.Ref(res.Payload), 0), r.tupleAt(mem.Ref(res.Payload), 1)
+		if a.Kind != model.KTuple {
 			return Value{}, Value{}, raise("TypeError", "first item of the tuple returned by __getnewargs_ex__ must be a tuple, not '%s'", r.typeName(a))
 		}
-		if r.unwrap(k)[0] != model.KDict {
+		if r.unwrap(k).Kind != model.KDict {
 			return Value{}, Value{}, raise("TypeError", "second item of the tuple returned by __getnewargs_ex__ must be a dict, not '%s'", r.typeName(k))
 		}
 		return a, k, nil
@@ -265,7 +265,7 @@ func (r *Runtime) newArgs(obj Value) (Value, Value, error) {
 		if err != nil {
 			return Value{}, Value{}, err
 		}
-		if res[0] != model.KTuple {
+		if res.Kind != model.KTuple {
 			return Value{}, Value{}, raise("TypeError", "__getnewargs__ should return a tuple, not '%s'", r.typeName(res))
 		}
 		return res, None, nil
@@ -282,7 +282,7 @@ func (r *Runtime) objectState(obj Value, required bool) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if gs[0] == model.KMeth && r.isTypeMethod(r.methFunc(gs), tyObject, "__getstate__") {
+	if gs.Kind == model.KMeth && r.isTypeMethod(r.methFunc(gs), tyObject, "__getstate__") {
 		return r.defaultState(obj, required)
 	}
 	return r.call(gs, nil)
@@ -364,8 +364,8 @@ func (r *Runtime) defaultState(obj Value, required bool) (Value, error) {
 // its MRO other than object, else object.
 func (r *Runtime) builtinBase(cls Value) int {
 	for _, c := range r.linearization(cls) {
-		if c[0] == model.KType && c[1] != tyObject {
-			return int(c[1])
+		if c.Kind == model.KType && c.Payload != tyObject {
+			return int(c.Payload)
 		}
 	}
 	return tyObject
@@ -373,27 +373,27 @@ func (r *Runtime) builtinBase(cls Value) int {
 
 // sizeOf is the bytes a value takes in the arena: its cells, not what they reach.
 func (r *Runtime) sizeOf(v Value) int {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone, model.KBool, model.KInt, model.KFloat, model.KType, model.KBuiltin, model.KNotImplemented,
 		model.KEllipsis, model.KUnbound:
 		return 16
 	}
-	return 16 + int(r.m.Cell(mem.Ref(v[1])).Size)
+	return 16 + int(r.m.Cell(mem.Ref(v.Payload)).Size)
 }
 
 // classNames adds the names a class's dict and its bases' dicts hold, as merge_class_dict does.
 func (r *Runtime) classNames(cls Value, add func(string)) {
 	for _, m := range r.linearization(cls) {
-		if m[0] == model.KClass {
-			keys, _ := r.dictRecords(r.clsDict(mem.Ref(m[1])))
+		if m.Kind == model.KClass {
+			keys, _ := r.dictRecords(r.clsDict(mem.Ref(m.Payload)))
 			for _, k := range keys {
-				if k[0] == value.KindString {
-					add(r.m.ReadString(mem.Ref(k[1])))
+				if k.Kind == value.KindString {
+					add(r.m.ReadString(mem.Ref(k.Payload)))
 				}
 			}
 			continue
 		}
-		t := int(m[1])
+		t := int(m.Payload)
 		if es, ok := typeEntries[t]; ok {
 			for i := range es {
 				if _, ok, _ := r.typeEntryRaw(t, &es[i]); ok {
@@ -449,11 +449,11 @@ func (s *nameSet) add(n string) {
 func (r *Runtime) objectDir(v Value) (Value, error) {
 	var ns nameSet
 	if d, err := r.getAttrPlain(v, "__dict__"); err == nil {
-		if d = r.unwrap(d); d[0] == model.KDict {
-			keys, _ := r.dictRecords(mem.Ref(d[1]))
+		if d = r.unwrap(d); d.Kind == model.KDict {
+			keys, _ := r.dictRecords(mem.Ref(d.Payload))
 			for _, k := range keys {
-				if k[0] == value.KindString {
-					ns.add(r.m.ReadString(mem.Ref(k[1])))
+				if k.Kind == value.KindString {
+					ns.add(r.m.ReadString(mem.Ref(k.Payload)))
 				}
 			}
 		}

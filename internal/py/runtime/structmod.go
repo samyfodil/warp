@@ -177,8 +177,8 @@ func (r *Runtime) structFormatOf(v Value) (*structFormat, string, error) {
 	}
 	var f string
 	switch u := r.unwrap(v); {
-	case u[0] == value.KindString:
-		f = r.m.ReadString(mem.Ref(u[1]))
+	case u.Kind == value.KindString:
+		f = r.m.ReadString(mem.Ref(u.Payload))
 		// The format is encoded as ASCII, as cache_struct_converter's PyUnicode_AsASCIIString does.
 		rs := []rune(f)
 		for i, c := range rs {
@@ -190,7 +190,7 @@ func (r *Runtime) structFormatOf(v Value) (*structFormat, string, error) {
 				return nil, "", r.uniErr(&codecError{kind: "encode", encoding: "ascii", object: f, start: i, end: end, reason: "ordinal not in range(128)"})
 			}
 		}
-	case u[0] == model.KBytes:
+	case u.Kind == model.KBytes:
 		f = r.bytesOf(u)
 	default:
 		return nil, "", raise("TypeError", "Struct() argument 1 must be a str or bytes object, not %s", r.typeName(v))
@@ -253,7 +253,7 @@ func (r *Runtime) packOne(c structCode, buf []byte, v Value) error {
 	order := c.order()
 	switch {
 	case c.code == 'c':
-		if v[0] != model.KBytes || len(r.bytesOf(v)) != 1 {
+		if v.Kind != model.KBytes || len(r.bytesOf(v)) != 1 {
 			return r.structError("char format requires a bytes object of length 1")
 		}
 		buf[0] = r.bytesOf(v)[0]
@@ -336,7 +336,7 @@ func (r *Runtime) structPack(sf *structFormat, vals []Value) ([]byte, error) {
 		if c.code == 's' || c.code == 'p' {
 			v := vals[vi]
 			vi++
-			if v[0] != model.KBytes && v[0] != model.KByteArray {
+			if v.Kind != model.KBytes && v.Kind != model.KByteArray {
 				return nil, r.structError("argument for '%c' must be a bytes object", c.code)
 			}
 			b := r.bytesOf(v)
@@ -440,9 +440,9 @@ func (r *Runtime) structWritable(v Value) (int, error) {
 		return 0, err
 	}
 	u = r.unwrap(u)
-	switch u[0] {
+	switch u.Kind {
 	case model.KByteArray:
-		return r.baLen(mem.Ref(u[1])), nil
+		return r.baLen(mem.Ref(u.Payload)), nil
 	case model.KMemView:
 		ro, err := r.getAttr(u, "readonly")
 		if err != nil {
@@ -462,8 +462,8 @@ func (r *Runtime) structWriteAt(v Value, off int, data []byte) error {
 		return err
 	}
 	u = r.unwrap(u)
-	if u[0] == model.KByteArray {
-		return r.baWriteAt(mem.Ref(u[1]), off, data)
+	if u.Kind == model.KByteArray {
+		return r.baWriteAt(mem.Ref(u.Payload), off, data)
 	}
 	src, err := r.newBytes(string(data))
 	if err != nil {
@@ -534,7 +534,7 @@ func (r *Runtime) structUnpackFrom(sf *structFormat, buffer, offset Value) (Valu
 		return Value{}, err
 	}
 	off := 0
-	if offset[0] != 0 {
+	if offset.Kind != 0 {
 		if off, err = r.structOffset(offset); err != nil {
 			return Value{}, err
 		}
@@ -597,7 +597,7 @@ func (r *Runtime) structSelf(self Value, method string) (*structFormat, Value, e
 		return nil, Value{}, err
 	}
 	fv := r.ioField(st, stFormat)
-	if fv[0] == model.KNone {
+	if fv.Kind == model.KNone {
 		return &structFormat{nvals: -1, size: -1}, fv, nil
 	}
 	sf, _, err := r.structFormatOf(fv)
@@ -715,12 +715,12 @@ func init() {
 				f = args[1]
 			}
 			for i, k := range kwn {
-				if k != "format" || f[0] != 0 {
+				if k != "format" || f.Kind != 0 {
 					return Value{}, raise("TypeError", "Struct() got an unexpected keyword argument '%s'", k)
 				}
 				f = kwv[i]
 			}
-			if f[0] == 0 {
+			if f.Kind == 0 {
 				return Value{}, raise("TypeError", "Struct() missing required argument 'format' (pos 1)")
 			}
 			if len(args) > 2 {
@@ -805,7 +805,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if fv := r.ioField(st, stFormat); fv[0] != model.KNone {
+			if fv := r.ioField(st, stFormat); fv.Kind != model.KNone {
 				return fv, nil
 			}
 			return r.newStr("")
@@ -903,15 +903,15 @@ func unpackFromArgs(args []Value, kwn []string, kwv []Value) (Value, Value, erro
 	}
 	for i, k := range kwn {
 		switch {
-		case k == "buffer" && buffer[0] == 0:
+		case k == "buffer" && buffer.Kind == 0:
 			buffer = kwv[i]
-		case k == "offset" && offset[0] == 0:
+		case k == "offset" && offset.Kind == 0:
 			offset = kwv[i]
 		default:
 			return Value{}, Value{}, raise("TypeError", "unpack_from() got an unexpected keyword argument '%s'", k)
 		}
 	}
-	if buffer[0] == 0 {
+	if buffer.Kind == 0 {
 		return Value{}, Value{}, raise("TypeError", "unpack_from() missing required argument 'buffer' (pos 2)")
 	}
 	return buffer, offset, nil

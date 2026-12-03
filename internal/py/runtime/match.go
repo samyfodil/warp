@@ -80,7 +80,7 @@ func (r *Runtime) matchSeq(subj Value, before, after, mode int) (Value, error) {
 // anything else iterated no further than one item past n.
 func (r *Runtime) unpackExact(src Value, n int) ([]Value, error) {
 	var xs []Value
-	if src[0] == model.KList || src[0] == model.KTuple {
+	if src.Kind == model.KList || src.Kind == model.KTuple {
 		var err error
 		if xs, err = r.items(src); err != nil {
 			return nil, err
@@ -164,7 +164,7 @@ func (r *Runtime) matchMap(subj, keys Value, rest bool) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	exact := subj[0] == model.KDict
+	exact := subj.Kind == model.KDict
 	var get, dummy Value
 	if !exact && len(ks) > 0 {
 		if get, err = r.getAttr(subj, "get"); err != nil {
@@ -188,7 +188,7 @@ func (r *Runtime) matchMap(subj, keys Value, rest bool) (Value, error) {
 		var v Value
 		if exact {
 			var ok bool
-			if v, ok, err = r.dictGet(mem.Ref(subj[1]), k); err != nil || !ok {
+			if v, ok, err = r.dictGet(mem.Ref(subj.Payload), k); err != nil || !ok {
 				return None, err
 			}
 		} else {
@@ -209,11 +209,11 @@ func (r *Runtime) matchMap(subj, keys Value, rest bool) (Value, error) {
 			return Value{}, err
 		}
 		r.hold(rd)
-		if err := r.update(mem.Ref(rd[1]), subj); err != nil {
+		if err := r.update(mem.Ref(rd.Payload), subj); err != nil {
 			return Value{}, err
 		}
 		for _, k := range ks {
-			if ok, err := r.dictDelete(mem.Ref(rd[1]), k); err != nil {
+			if ok, err := r.dictDelete(mem.Ref(rd.Payload), k); err != nil {
 				return Value{}, err
 			} else if !ok {
 				return Value{}, r.keyError(k)
@@ -232,7 +232,7 @@ var selfMatching = map[int]bool{tyBool: true, tyBytearray: true, tyBytes: true, 
 // matchesSelf reports whether cls has _Py_TPFLAGS_MATCH_SELF.
 func (r *Runtime) matchesSelf(cls Value) bool {
 	for _, c := range r.linearization(cls) {
-		if c[0] == model.KType && selfMatching[int(c[1])] {
+		if c.Kind == model.KType && selfMatching[int(c.Payload)] {
 			return true
 		}
 	}
@@ -270,7 +270,7 @@ func (r *Runtime) matchClass(subj, cls Value, npos int, names Value) (Value, err
 		ma, err := r.getAttr(cls, "__match_args__")
 		switch {
 		case err == nil:
-			if ma[0] != model.KTuple {
+			if ma.Kind != model.KTuple {
 				return Value{}, raise("TypeError", "%s.__match_args__ must be a tuple (got %s)", r.className(cls), r.typeName(ma))
 			}
 			if args, err = r.items(ma); err != nil {
@@ -292,10 +292,10 @@ func (r *Runtime) matchClass(subj, cls Value, npos int, names Value) (Value, err
 			vals = append(vals, subj)
 		} else {
 			for _, a := range args[:npos] {
-				if a[0] != value.KindString {
+				if a.Kind != value.KindString {
 					return Value{}, raise("TypeError", "__match_args__ elements must be strings (got %s)", r.typeName(a))
 				}
-				v, ok, err := attr(r.m.ReadString(mem.Ref(a[1])))
+				v, ok, err := attr(r.m.ReadString(mem.Ref(a.Payload)))
 				if err != nil || !ok {
 					return None, err
 				}
@@ -308,7 +308,7 @@ func (r *Runtime) matchClass(subj, cls Value, npos int, names Value) (Value, err
 		return Value{}, err
 	}
 	for _, n := range ns {
-		v, ok, err := attr(r.m.ReadString(mem.Ref(n[1])))
+		v, ok, err := attr(r.m.ReadString(mem.Ref(n.Payload)))
 		if err != nil || !ok {
 			return None, err
 		}

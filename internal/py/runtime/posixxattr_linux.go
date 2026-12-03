@@ -122,7 +122,7 @@ func init() {
 			return Value{}, err
 		}
 		flags := 0
-		if fv := kwOr(kw, args, 3, "flags", Value{}); fv[0] != 0 {
+		if fv := kwOr(kw, args, 3, "flags", Value{}); fv.Kind != 0 {
 			if flags, err = r.clinicInt(fv); err != nil {
 				return Value{}, err
 			}
@@ -164,7 +164,7 @@ func init() {
 	})
 	posixKw("listxattr", []string{"path", "follow_symlinks"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		pv := kwOr(kw, args, 0, "path", None)
-		if pv[0] == model.KNone {
+		if pv.Kind == model.KNone {
 			// The working directory, which a missing path means.
 			dot, err := r.newStr(".")
 			if err != nil {

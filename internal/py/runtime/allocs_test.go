@@ -211,7 +211,7 @@ func TestNameStringOfEqualTextAllocatesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref := mem.Ref(s[1])
+	ref := mem.Ref(s.Payload)
 	if got := r.nameString(ref); got != name {
 		t.Fatalf("nameString = %q", got)
 	}
@@ -263,7 +263,7 @@ func TestGarbageOfAllocatesPerCollectionNotPerCell(t *testing.T) {
 	cells := func(n int) []mem.Ref {
 		set := make([]mem.Ref, n)
 		for i := range set {
-			set[i] = mem.Ref(objs[i][1])
+			set[i] = mem.Ref(objs[i].Payload)
 		}
 		return set
 	}

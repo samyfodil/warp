@@ -100,40 +100,40 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if kinds[k].Kind == model.KFunc {
 				return at, -1
 			}
-			if p, v := reg(a), *(*Value)(unsafe.Add(consts, uintptr(k)<<4)); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), *(*Value)(unsafe.Add(consts, uintptr(k)<<4)); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
 			}
 		case bytecode.OpMov:
-			if p, v := reg(a), *reg(b); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), *reg(b); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
 			}
 		case bytecode.OpPyAdd, bytecode.OpPySub:
 			x, y := reg(b), reg(c)
-			if x[0] != model.KInt || y[0] != model.KInt {
+			if x.Kind != model.KInt || y.Kind != model.KInt {
 				return at, -1
 			}
-			s := int64(x[1]) + int64(y[1])
+			s := int64(x.Payload) + int64(y.Payload)
 			if op == bytecode.OpPySub {
-				s = int64(x[1]) - int64(y[1])
+				s = int64(x.Payload) - int64(y.Payload)
 			}
 			if !model.IsSmall(s) {
 				return at, -1
 			}
-			if p, v := reg(a), Int(s); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), Int(s); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
 			}
 		case bytecode.OpPyLt, bytecode.OpPyLe, bytecode.OpPyGt, bytecode.OpPyGe, bytecode.OpPyEq, bytecode.OpPyNe:
 			x, y := reg(b), reg(c)
-			if x[0] != model.KInt || y[0] != model.KInt {
+			if x.Kind != model.KInt || y.Kind != model.KInt {
 				return at, -1
 			}
-			i, j := int64(x[1]), int64(y[1])
+			i, j := int64(x.Payload), int64(y.Payload)
 			var res bool
 			switch op {
 			case bytecode.OpPyLt:
@@ -149,7 +149,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			default:
 				res = i != j
 			}
-			if p, v := reg(a), Bool(res); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), Bool(res); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
@@ -167,7 +167,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if !ok {
 				return at, -1
 			}
-			if p, v := reg(a), Bool(!t); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), Bool(!t); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
@@ -182,7 +182,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 				return at, -1
 			}
 			r.m.Barrier(mem.Ref(cell))
-			if p, v := r.m.SlotPtr(slot), *reg(c); uncounted2(v[0], p[0]) {
+			if p, v := r.slotPtr(slot), *reg(c); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
@@ -192,21 +192,21 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if !ok {
 				return at, -1
 			}
-			if p := reg(a); uncounted2(v[0], p[0]) {
+			if p := reg(a); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
 			}
 		case bytecode.OpPyContains:
 			coll, item := *reg(c), *reg(b)
-			if coll[0] != model.KDict || item[0] != value.KindString && item[0] != model.KInt {
+			if coll.Kind != model.KDict || item.Kind != value.KindString && item.Kind != model.KInt {
 				return at, -1
 			}
-			_, i, _, settled := r.dictProbe(mem.Ref(coll[1]), item)
+			_, i, _, settled := r.dictProbe(mem.Ref(coll.Payload), item)
 			if !settled {
 				return at, -1
 			}
-			if p, v := reg(a), Bool(i >= 0); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), Bool(i >= 0); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
@@ -218,13 +218,13 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			}
 			pc = t
 		case bytecode.OpPyIs:
-			if p, v := reg(a), Bool(*reg(b) == *reg(c)); uncounted2(v[0], p[0]) {
+			if p, v := reg(a), Bool(*reg(b) == *reg(c)); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
 			}
 		case bytecode.OpPyCheckBound:
-			if reg(a)[0] == model.KUnbound {
+			if reg(a).Kind == model.KUnbound {
 				return at, -1
 			}
 		case bytecode.OpPyGetGlobal:
@@ -238,7 +238,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if !ok {
 				return at, -1
 			}
-			if p := reg(a); uncounted2(v[0], p[0]) {
+			if p := reg(a); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
@@ -253,14 +253,14 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 				return at, -1
 			}
 			r.m.Barrier(mem.Ref(cell))
-			if p, v := r.m.SlotPtr(slot), *reg(b); uncounted2(v[0], p[0]) {
+			if p, v := r.slotPtr(slot), *reg(b); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
 			}
 		case bytecode.OpPySetItem:
 			o := *reg(a)
-			if o[0] != model.KDict || !r.quickDictSet(mem.Ref(o[1]), *reg(b), *reg(c)) {
+			if o.Kind != model.KDict || !r.quickDictSet(mem.Ref(o.Payload), *reg(b), *reg(c)) {
 				return at, -1
 			}
 		case bytecode.OpPyGetAttr:
@@ -272,7 +272,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if !ok {
 				return at, -1
 			}
-			if p := reg(a); uncounted2(v[0], p[0]) {
+			if p := reg(a); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
 				return at, -1
@@ -289,7 +289,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			fn, self, ok := r.methodFast(ic, e, *reg(b))
 			// The receiver's register is usually A+1 itself.
 			p, q := reg(a), reg(a+1)
-			if !ok || mayCount(p[0]) || *q != self && mayCount(q[0]) {
+			if !ok || mayCount(p.Kind) || *q != self && mayCount(q.Kind) {
 				return at, -1
 			}
 			old := *p
@@ -309,7 +309,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 				return pc, at
 			}
 			p := reg(uint16(d) - 1)
-			if !mayCount(p[0]) {
+			if !mayCount(p.Kind) {
 				*p = Value{}
 				continue
 			}
@@ -324,19 +324,19 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 // quickTruth is truth for a value whose truth no code decides: an exact builtin's, by its kind and
 // length.
 func (r *Runtime) quickTruth(v Value) (t, ok bool) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone, model.KUnbound:
 		return false, true
 	case model.KBool, model.KInt:
-		return v[1] != 0, true
+		return v.Payload != 0, true
 	case value.KindString:
-		return r.m.ViewString(mem.Ref(v[1])) != "", true
+		return r.m.ViewString(mem.Ref(v.Payload)) != "", true
 	case model.KList:
-		return r.listLen(mem.Ref(v[1])) != 0, true
+		return r.listLen(mem.Ref(v.Payload)) != 0, true
 	case model.KTuple:
-		return r.tupleLen(mem.Ref(v[1])) != 0, true
+		return r.tupleLen(mem.Ref(v.Payload)) != 0, true
 	case model.KDict:
-		return r.dictLen(mem.Ref(v[1])) != 0, true
+		return r.dictLen(mem.Ref(v.Payload)) != 0, true
 	}
 	return false, false
 }
@@ -346,9 +346,9 @@ func (r *Runtime) quickTruth(v Value) (t, ok bool) {
 // of range included, which the interpreter raises.
 func (r *Runtime) quickItem(obj, key Value) (Value, bool) {
 	switch {
-	case obj[0] == model.KList && key[0] == model.KInt:
-		ref := mem.Ref(obj[1])
-		n, i := int64(r.listLen(ref)), int64(key[1])
+	case obj.Kind == model.KList && key.Kind == model.KInt:
+		ref := mem.Ref(obj.Payload)
+		n, i := int64(r.listLen(ref)), int64(key.Payload)
 		if i < 0 {
 			i += n
 		}
@@ -356,9 +356,9 @@ func (r *Runtime) quickItem(obj, key Value) (Value, bool) {
 			return Value{}, false
 		}
 		return r.listAt(ref, int(i)), true
-	case obj[0] == model.KTuple && key[0] == model.KInt:
-		ref := mem.Ref(obj[1])
-		n, i := int64(r.tupleLen(ref)), int64(key[1])
+	case obj.Kind == model.KTuple && key.Kind == model.KInt:
+		ref := mem.Ref(obj.Payload)
+		n, i := int64(r.tupleLen(ref)), int64(key.Payload)
 		if i < 0 {
 			i += n
 		}
@@ -366,10 +366,10 @@ func (r *Runtime) quickItem(obj, key Value) (Value, bool) {
 			return Value{}, false
 		}
 		return r.tupleAt(ref, int(i)), true
-	case obj[0] == model.KDict && key[0] == value.KindString:
-		return r.dictStrGet(mem.Ref(obj[1]), key)
-	case obj[0] == model.KDict && key[0] == model.KInt:
-		st, i, _, _ := r.dictProbe(mem.Ref(obj[1]), key)
+	case obj.Kind == model.KDict && key.Kind == value.KindString:
+		return r.dictStrGet(mem.Ref(obj.Payload), key)
+	case obj.Kind == model.KDict && key.Kind == model.KInt:
+		st, i, _, _ := r.dictProbe(mem.Ref(obj.Payload), key)
 		if i < 0 {
 			return Value{}, false
 		}
@@ -389,11 +389,11 @@ func (r *Runtime) dictStrGet(ref mem.Ref, key Value) (Value, bool) {
 		}
 		return r.recVal(st, i), true
 	}
-	h := r.strCellHash(mem.Ref(key[1]))
+	h := r.strCellHash(mem.Ref(key.Payload))
 	if h == ^uint64(0) {
 		h--
 	}
-	s := r.m.ViewString(mem.Ref(key[1]))
+	s := r.m.ViewString(mem.Ref(key.Payload))
 	g := r.heap.HtGeometry(uint32(st))
 	for i := r.heap.HtBucket(g.Ref, uint32(h)&(g.BucketCount-1)); i != value.HTEmpty; i = r.heap.HtChain(g.Ref, g.ChainsBase, i) {
 		if r.heap.HtHash(g, i) != h {
@@ -403,11 +403,11 @@ func (r *Runtime) dictStrGet(ref mem.Ref, key Value) (Value, bool) {
 		if k.IsMissing() {
 			continue
 		}
-		kp := k.Pair()
-		if kp[0] != value.KindString {
+		kp := k
+		if kp.Kind != value.KindString {
 			return Value{}, false
 		}
-		if kp == key || r.m.ViewString(mem.Ref(kp[1])) == s {
+		if kp == key || r.m.ViewString(mem.Ref(kp.Payload)) == s {
 			return r.recVal(st, int(i)), true
 		}
 	}
@@ -420,19 +420,19 @@ func (r *Runtime) dictProbe(ref mem.Ref, key Value) (st mem.Ref, at int, h uint6
 	st = r.dictEntries(ref)
 	var s string
 	switch {
-	case key[0] == model.KInt:
+	case key.Kind == model.KInt:
 		if !r.isTable(st) {
 			return st, -1, h, true
 		}
-		h = intHash(int64(key[1]))
+		h = intHash(int64(key.Payload))
 	case !r.isTable(st):
 		i, err := r.entryFind(ref, key, 0)
 		return st, i, h, err == nil
 	default:
-		if h = r.strCellHash(mem.Ref(key[1])); h == ^uint64(0) {
+		if h = r.strCellHash(mem.Ref(key.Payload)); h == ^uint64(0) {
 			h--
 		}
-		s = r.m.ViewString(mem.Ref(key[1]))
+		s = r.m.ViewString(mem.Ref(key.Payload))
 	}
 	g := r.heap.HtGeometry(uint32(st))
 	for i := r.heap.HtBucket(g.Ref, uint32(h)&(g.BucketCount-1)); i != value.HTEmpty; i = r.heap.HtChain(g.Ref, g.ChainsBase, i) {
@@ -443,11 +443,11 @@ func (r *Runtime) dictProbe(ref mem.Ref, key Value) (st mem.Ref, at int, h uint6
 		if k.IsMissing() {
 			continue
 		}
-		kp := k.Pair()
-		if kp[0] != key[0] {
+		kp := k
+		if kp.Kind != key.Kind {
 			return st, -1, h, false
 		}
-		if kp == key || key[0] == value.KindString && r.m.ViewString(mem.Ref(kp[1])) == s {
+		if kp == key || key.Kind == value.KindString && r.m.ViewString(mem.Ref(kp.Payload)) == s {
 			return st, int(i), h, true
 		}
 	}
@@ -458,7 +458,7 @@ func (r *Runtime) dictProbe(ref mem.Ref, key Value) (st mem.Ref, at int, h uint6
 // does, when that changes no count to or from zero and needs no resize; false, having changed
 // nothing, when it cannot.
 func (r *Runtime) quickDictSet(ref mem.Ref, key, val Value) bool {
-	if key[0] != value.KindString && key[0] != model.KInt || r.isClassCell(ref) {
+	if key.Kind != value.KindString && key.Kind != model.KInt || r.isClassCell(ref) {
 		return false
 	}
 	st, i, h, settled := r.dictProbe(ref, key)
@@ -467,13 +467,13 @@ func (r *Runtime) quickDictSet(ref mem.Ref, key, val Value) bool {
 	}
 	m := r.keysMeta(st)
 	empty := m&value.PyKeysEmpty != 0
-	if !empty && m&value.PyKeysGeneral == 0 && key[0] != value.KindString {
+	if !empty && m&value.PyKeysGeneral == 0 && key.Kind != value.KindString {
 		return false
 	}
 	g := r.heap.HtGeometry(uint32(st))
 	if i >= 0 {
 		r.m.Barrier(st)
-		return r.quickStore(r.m.SlotPtr(st+mem.CellHeaderSize+mem.Ref(g.DataBase+uint32(i)*g.Stride+16)), val)
+		return r.quickStore(r.slotPtr(st+mem.CellHeaderSize+mem.Ref(g.DataBase+uint32(i)*g.Stride+16)), val)
 	}
 	used := r.m.ReadU32(st, value.HTUsedOff)
 	if !empty && r.keysUsable(st) <= 0 {
@@ -481,7 +481,7 @@ func (r *Runtime) quickDictSet(ref mem.Ref, key, val Value) bool {
 	}
 	r.m.Barrier(st)
 	at := st + mem.CellHeaderSize + mem.Ref(g.DataBase+used*g.Stride)
-	kp, vp := r.m.SlotPtr(at), r.m.SlotPtr(at+16)
+	kp, vp := r.slotPtr(at), r.slotPtr(at+16)
 	if _, ok := counted(*kp); ok {
 		return false
 	}
@@ -498,7 +498,7 @@ func (r *Runtime) quickDictSet(ref mem.Ref, key, val Value) bool {
 		}
 	}
 	if empty {
-		r.setKeysMeta(st, generalBit(key[0] != value.KindString))
+		r.setKeysMeta(st, generalBit(key.Kind != value.KindString))
 	}
 	*kp, *vp = key, val
 	r.heap.HtSetHash(g, used, h)
@@ -522,14 +522,14 @@ func (r *Runtime) quickStore(p *Value, v Value) bool {
 	if old == v {
 		return true
 	}
-	if mayCount(old[0]) {
+	if mayCount(old.Kind) {
 		if c, ok := counted(old); ok {
 			if w := r.m.CellPrefixWord(c); *w&rcImmortal == 0 && *w < 2*rcOne {
 				return false
 			}
 		}
 	}
-	if mayCount(v[0]) {
+	if mayCount(v.Kind) {
 		if c, ok := counted(v); ok {
 			w := r.m.CellPrefixWord(c)
 			switch {
@@ -542,7 +542,7 @@ func (r *Runtime) quickStore(p *Value, v Value) bool {
 		}
 	}
 	*p = v
-	if mayCount(old[0]) {
+	if mayCount(old.Kind) {
 		if c, ok := counted(old); ok {
 			if w := r.m.CellPrefixWord(c); *w&rcImmortal == 0 {
 				*w -= rcOne
@@ -595,50 +595,50 @@ var quickBuiltinIDs = sync.OnceValue(func() [4]uint64 {
 // against a class of type's own; callable; type of anything; str of a str. It reports false for any
 // other call.
 func (r *Runtime) quickCall(callee, x, y Value, n int) (Value, bool) {
-	if callee[0] == model.KType {
+	if callee.Kind == model.KType {
 		switch {
 		case n != 1:
-		case callee[1] == tyType:
+		case callee.Payload == tyType:
 			return r.classOf(x), true
-		case callee[1] == tyStr && x[0] == value.KindString:
+		case callee.Payload == tyStr && x.Kind == value.KindString:
 			return x, true
 		}
 		return Value{}, false
 	}
-	if callee[0] != model.KBuiltin {
+	if callee.Kind != model.KBuiltin {
 		return Value{}, false
 	}
 	ids := quickBuiltinIDs()
 	switch {
-	case callee[1] == ids[3] && n == 1:
+	case callee.Payload == ids[3] && n == 1:
 		return Bool(r.isCallable(x)), true
-	case callee[1] == ids[2] && n == 2:
+	case callee.Payload == ids[2] && n == 2:
 		if isClass(x) && r.plainTypeClass(y) {
 			return Bool(x == y || r.isSubclass(x, y)), true
 		}
-	case callee[1] == ids[0] && n == 1:
-		switch x[0] {
+	case callee.Payload == ids[0] && n == 1:
+		switch x.Kind {
 		case model.KList:
-			return Int(int64(r.listLen(mem.Ref(x[1])))), true
+			return Int(int64(r.listLen(mem.Ref(x.Payload)))), true
 		case model.KTuple:
-			return Int(int64(r.tupleLen(mem.Ref(x[1])))), true
+			return Int(int64(r.tupleLen(mem.Ref(x.Payload)))), true
 		case model.KDict:
-			return Int(int64(r.dictLen(mem.Ref(x[1])))), true
+			return Int(int64(r.dictLen(mem.Ref(x.Payload)))), true
 		case model.KSet, model.KFrozenSet:
-			return Int(int64(r.setUsed(mem.Ref(x[1])))), true
+			return Int(int64(r.setUsed(mem.Ref(x.Payload)))), true
 		case value.KindString:
-			if x[1] == 0 || r.heap.StrASCIIState(uint32(x[1])) == value.StrAsciiYes {
-				return Int(int64(len(r.m.ViewString(mem.Ref(x[1]))))), true
+			if x.Payload == 0 || r.heap.StrASCIIState(uint32(x.Payload)) == value.StrAsciiYes {
+				return Int(int64(len(r.m.ViewString(mem.Ref(x.Payload))))), true
 			}
 		}
-	case callee[1] == ids[1] && n == 2:
-		if y[0] != model.KTuple {
+	case callee.Payload == ids[1] && n == 2:
+		if y.Kind != model.KTuple {
 			if is, ok := r.quickInstance(x, y); ok {
 				return Bool(is), true
 			}
 			break
 		}
-		t := mem.Ref(y[1])
+		t := mem.Ref(y.Payload)
 		for i := range r.tupleLen(t) {
 			is, ok := r.quickInstance(x, r.tupleAt(t, i))
 			if !ok {
@@ -664,8 +664,8 @@ func (r *Runtime) quickInstance(x, c Value) (is, ok bool) {
 	if k == c {
 		return true, true
 	}
-	if k[0] == model.KType && c[0] == model.KType && plainBuiltinKind(x[0]) {
-		return isSubtype(int(k[1]), int(c[1])), true
+	if k.Kind == model.KType && c.Kind == model.KType && plainBuiltinKind(x.Kind) {
+		return isSubtype(int(k.Payload), int(c.Payload)), true
 	}
 	if !isClass(k) || !r.plainTypeClass(c) {
 		return false, false
@@ -673,7 +673,7 @@ func (r *Runtime) quickInstance(x, c Value) (is, ok bool) {
 	if r.isSubclass(k, c) {
 		return true, true
 	}
-	if x[0] != model.KObj {
+	if x.Kind != model.KObj {
 		return false, true
 	}
 	if _, custom := r.userGetattribute(x); custom || r.classOverrides(k, "__class__") {
@@ -721,7 +721,7 @@ func (r *Runtime) quickCallAt(win unsafe.Pointer, a, b, c uint16) bool {
 	}
 	reg := func(i uint16) *Value { return (*Value)(unsafe.Add(win, uintptr(i)<<4)) }
 	callee := *reg(b)
-	if callee[0] != model.KBuiltin && callee[0] != model.KType || r.gil.drop.Load() || r.m.InterruptRequested() {
+	if callee.Kind != model.KBuiltin && callee.Kind != model.KType || r.gil.drop.Load() || r.m.InterruptRequested() {
 		return false
 	}
 	var y Value
@@ -741,7 +741,7 @@ func (r *Runtime) quickCallDone(win unsafe.Pointer, a, b, c uint16, v Value) boo
 	undo := func(n int) {
 		for i := range n {
 			*reg(b + uint16(i)) = held[i]
-			if mayCount(held[i][0]) {
+			if mayCount(held[i].Kind) {
 				quickInc(r.m, held[i])
 			}
 		}
@@ -749,13 +749,13 @@ func (r *Runtime) quickCallDone(win unsafe.Pointer, a, b, c uint16, v Value) boo
 	for i := range int(c) + 1 {
 		p := reg(b + uint16(i))
 		held[i] = *p
-		if mayCount(p[0]) && !quickDec(r.m, *p) {
+		if mayCount(p.Kind) && !quickDec(r.m, *p) {
 			undo(i)
 			return false
 		}
 		*p = Value{}
 	}
-	if p := reg(a); uncounted2(v[0], p[0]) {
+	if p := reg(a); uncounted2(v.Kind, p.Kind) {
 		*p = v
 	} else if !r.quickStore(p, v) {
 		undo(int(c) + 1)

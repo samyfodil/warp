@@ -19,8 +19,8 @@ func init() {
 			return Value{}, raise("TypeError", "descriptor '__repr__' requires a 'PyCapsule' object but received a '%s'", r.typeName(args[0]))
 		}
 		name := "NULL"
-		if n := r.ioField(st, 0); n[0] != model.KNone {
-			name = `"` + r.m.ReadString(mem.Ref(n[1])) + `"`
+		if n := r.ioField(st, 0); n.Kind != model.KNone {
+			name = `"` + r.m.ReadString(mem.Ref(n.Payload)) + `"`
 		}
 		return r.newStr("<capsule object " + name + " at " + idHex(args[0]) + ">")
 	})

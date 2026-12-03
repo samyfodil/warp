@@ -32,9 +32,9 @@ func (r *Runtime) globalsExtra() (mem.Ref, error) {
 		if err != nil {
 			return 0, err
 		}
-		r.m.Pin(mem.Ref(d[1]))
+		r.m.Pin(mem.Ref(d.Payload))
 		r.forever(d)
-		r.extraGlobals = mem.Ref(d[1])
+		r.extraGlobals = mem.Ref(d.Payload)
 	}
 	return r.extraGlobals, nil
 }
@@ -57,7 +57,7 @@ func (r *Runtime) globalItems() ([]Value, []Value, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if v[0] == 0 {
+		if v.Kind == 0 {
 			continue
 		}
 		if err := add(name, v); err != nil {
@@ -69,7 +69,7 @@ func (r *Runtime) globalItems() ([]Value, []Value, error) {
 		if seen[name] {
 			continue
 		}
-		if v := r.globalAt(i); v[0] != model.KUnbound {
+		if v := r.globalAt(i); v.Kind != model.KUnbound {
 			seen[name] = true
 			if err := add(name, v); err != nil {
 				return nil, nil, err
@@ -79,7 +79,7 @@ func (r *Runtime) globalItems() ([]Value, []Value, error) {
 	if r.extraGlobals != 0 {
 		ek, ev := r.dictRecords(r.extraGlobals)
 		for i, k := range ek {
-			if k[0] == value.KindString && seen[r.m.ReadString(mem.Ref(k[1]))] {
+			if k.Kind == value.KindString && seen[r.m.ReadString(mem.Ref(k.Payload))] {
 				continue
 			}
 			keys, vals = append(keys, k), append(vals, ev[i])
@@ -91,7 +91,7 @@ func (r *Runtime) globalItems() ([]Value, []Value, error) {
 // globalGet reads a global by name for the view: KeyError semantics are the caller's.
 func (r *Runtime) globalGet(name string) (Value, error) {
 	if i, ok := r.nameIndex(name); ok {
-		if v := r.globalAt(i); v[0] != model.KUnbound {
+		if v := r.globalAt(i); v.Kind != model.KUnbound {
 			return v, nil
 		}
 	}
@@ -181,7 +181,7 @@ func (r *Runtime) globalsGetItem(k Value) (Value, error) {
 		return Value{}, err
 	}
 	v, err := r.globalGet(name)
-	if err == nil && v[0] == 0 {
+	if err == nil && v.Kind == 0 {
 		return Value{}, r.keyError(k)
 	}
 	return v, err
@@ -216,7 +216,7 @@ func (r *Runtime) globalsDelItem(k Value) error {
 		r.mainGone[name] = true
 	}
 	if i, ok := r.nameIndex(name); ok {
-		if r.globalAt(i)[0] != model.KUnbound {
+		if r.globalAt(i).Kind != model.KUnbound {
 			r.setGlobalAt(i, Value{})
 			gone()
 			return nil
@@ -228,7 +228,7 @@ func (r *Runtime) globalsDelItem(k Value) error {
 			return err
 		}
 	}
-	if v, ok, err := r.mainDefault(name); err != nil || ok && v[0] != 0 {
+	if v, ok, err := r.mainDefault(name); err != nil || ok && v.Kind != 0 {
 		if err != nil {
 			return err
 		}
@@ -249,7 +249,7 @@ func (r *Runtime) globalsDict() (Value, error) {
 		return Value{}, err
 	}
 	for i, k := range keys {
-		if err := r.dictSet(mem.Ref(d[1]), k, vals[i]); err != nil {
+		if err := r.dictSet(mem.Ref(d.Payload), k, vals[i]); err != nil {
 			return Value{}, err
 		}
 	}
@@ -269,7 +269,7 @@ func (r *Runtime) locals() (Value, error) {
 func (r *Runtime) localsOf(i int) (Value, error) {
 	top := r.frames[i]
 	pf := r.pyFunc(top.fi)
-	if top.locals[0] != 0 {
+	if top.locals.Kind != 0 {
 		return r.withCompLocals(top.locals, top.fi, top.frame, top.pc)
 	}
 	if top.fi == 0 || pf.Module != "" || r.isUnitBody(top.fi) {
@@ -284,7 +284,7 @@ func (r *Runtime) localsOf(i int) (Value, error) {
 			return Value{}, err
 		}
 		r.incRef(d)
-		r.frames[i].flocals = mem.Ref(d[1])
+		r.frames[i].flocals = mem.Ref(d.Payload)
 	}
 	if err := r.localsInto(d, top.fi, top.frame, top.pc); err != nil {
 		return Value{}, err
@@ -324,7 +324,7 @@ func (r *Runtime) withCompLocals(ns Value, fi int, frame mem.Ref, pc int) (Value
 	var names []string
 	vals := r.compLocals(fi, frame, pc)
 	for n, v := range vals {
-		if v[0] != model.KUnbound {
+		if v.Kind != model.KUnbound {
 			names = append(names, n)
 		}
 	}
@@ -341,7 +341,7 @@ func (r *Runtime) withCompLocals(ns Value, fi int, frame mem.Ref, pc int) (Value
 		return Value{}, err
 	}
 	for _, n := range names {
-		if err := r.dictSetStr(mem.Ref(d[1]), n, vals[n]); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), n, vals[n]); err != nil {
 			return Value{}, err
 		}
 	}
@@ -356,7 +356,7 @@ var objectDunders = []string{"__class__", "__delattr__", "__dir__", "__doc__", "
 
 // dirOf is dir(v): type(v).__dir__(v), sorted.
 func (r *Runtime) dirOf(v Value) (Value, error) {
-	if v[0] == model.KGlobals {
+	if v.Kind == model.KGlobals {
 		keys, _, err := r.globalItems()
 		if err != nil {
 			return Value{}, err
@@ -402,7 +402,7 @@ func introspectBuiltins() {
 		if err != nil {
 			return Value{}, err
 		}
-		if l[0] == model.KGlobals {
+		if l.Kind == model.KGlobals {
 			return r.dirOf(l)
 		}
 		return r.callKw(Value{model.KBuiltin, uint64(globalBuiltins["sorted"])}, []Value{l}, nil, nil)
@@ -435,7 +435,7 @@ func introspectBuiltins() {
 			return Value{}, err
 		}
 		v, err := r.globalGet(name)
-		if err == nil && v[0] == 0 {
+		if err == nil && v.Kind == 0 {
 			v = None
 			if len(args) == 2 {
 				v = args[1]
@@ -449,7 +449,7 @@ func introspectBuiltins() {
 			return Value{}, err
 		}
 		v, err := r.globalGet(name)
-		if err != nil || v[0] != 0 {
+		if err != nil || v.Kind != 0 {
 			return v, err
 		}
 		v = None
@@ -463,7 +463,7 @@ func introspectBuiltins() {
 		if err != nil {
 			return Value{}, err
 		}
-		keys, _ := r.dictRecords(mem.Ref(d[1]))
+		keys, _ := r.dictRecords(mem.Ref(d.Payload))
 		for _, k := range keys {
 			if err := r.globalsDelItem(k); err != nil {
 				return Value{}, err
@@ -476,7 +476,7 @@ func introspectBuiltins() {
 		if err != nil {
 			return Value{}, err
 		}
-		keys, vals := r.dictRecords(mem.Ref(d[1]))
+		keys, vals := r.dictRecords(mem.Ref(d.Payload))
 		if len(keys) == 0 {
 			return Value{}, raise("KeyError", "popitem(): dictionary is empty")
 		}
@@ -509,16 +509,16 @@ func introspectBuiltins() {
 		}
 		r.hold(d)
 		if len(args) == 2 {
-			if err := r.update(mem.Ref(d[1]), args[1]); err != nil {
+			if err := r.update(mem.Ref(d.Payload), args[1]); err != nil {
 				return Value{}, err
 			}
 		}
 		for i, k := range kwn {
-			if err := r.dictSetStr(mem.Ref(d[1]), k, kwv[i]); err != nil {
+			if err := r.dictSetStr(mem.Ref(d.Payload), k, kwv[i]); err != nil {
 				return Value{}, err
 			}
 		}
-		keys, vals := r.dictRecords(mem.Ref(d[1]))
+		keys, vals := r.dictRecords(mem.Ref(d.Payload))
 		for i, k := range keys {
 			if err := r.globalsSetItem(k, vals[i]); err != nil {
 				return Value{}, err
@@ -544,23 +544,23 @@ func (r *Runtime) localsFrom(d Value, fi int, get func(int) Value, pc int) error
 		if strings.HasPrefix(name, ".") {
 			return nil
 		}
-		if v[0] == model.KUnbound {
+		if v.Kind == model.KUnbound {
 			k, err := r.newStr(name)
 			if err != nil {
 				return err
 			}
-			_, err = r.dictDelete(mem.Ref(d[1]), k)
+			_, err = r.dictDelete(mem.Ref(d.Payload), k)
 			return err
 		}
-		return r.dictSetStr(mem.Ref(d[1]), name, v)
+		return r.dictSetStr(mem.Ref(d.Payload), name, v)
 	}
 	for reg, name := range pf.Locals {
 		if name == "" {
 			continue
 		}
 		v := get(reg)
-		if v[0] == value.KindBox {
-			v = r.boxGet(uint32(v[1]))
+		if v.Kind == value.KindBox {
+			v = r.boxGet(uint32(v.Payload))
 		}
 		if err := set(name, v); err != nil {
 			return err

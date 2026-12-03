@@ -19,15 +19,15 @@ func TestCoreCallFromGo(t *testing.T) {
 	callee := Value{model.KBuiltin, uint64(methods[methodKey{value.KindString, "lower"}])}
 	answered := 0
 	for _, s := range list("strs") {
-		if s[0] != value.KindString {
+		if s.Kind != value.KindString {
 			continue
 		}
-		region := []value.Value{{}, value.FromPair(callee), value.FromPair(s)}
+		region := []value.Value{{}, callee, s}
 		if jitcore.Call(jitcore.GenPyStrLower, r.m.Bytes(), region, 1) {
 			continue
 		}
 		sp := mem.Ref(r.m.ReadUint64(mem.HdrStackSP))
-		got := Value(r.m.ReadSlot(sp + mem.FrameHeaderSize))
+		got := value.FromPair(r.m.ReadSlot(sp + mem.FrameHeaderSize))
 		in, _ := r.strValue(s)
 		if g, ok := r.strValue(got); !ok || g != strings.ToLower(in) {
 			t.Errorf("lower(%q) = %q (%v)", in, g, got)

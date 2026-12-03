@@ -158,11 +158,11 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "first argument must be a string, not %s", r.typeName(args[0]))
 		}
 		strict := true
-		if v := kwOr(kw, args, 2, "strict", Value{}); v[0] != model.KUnbound {
+		if v := kwOr(kw, args, 2, "strict", Value{}); v.Kind != model.KUnbound {
 			if strict, err = r.truth(v); err != nil {
 				return Value{}, err
 			}
@@ -304,11 +304,11 @@ func jsonScannerInit() {
 			return Value{}, err
 		}
 		u := r.unwrap(a[0])
-		if u[0] != value.KindString {
+		if u.Kind != value.KindString {
 			return Value{}, raise("TypeError", "first argument must be a string, not %.80s", r.typeName(a[0]))
 		}
 		s := &jsonScan{r: r, st: st, doc: a[0], memo: map[string]Value{}}
-		s.d = jsonDec{s: runes(r.m.ReadString(mem.Ref(u[1]))), strict: r.ioInt(st, jsStrict) != 0}
+		s.d = jsonDec{s: runes(r.m.ReadString(mem.Ref(u.Payload))), strict: r.ioInt(st, jsStrict) != 0}
 		v, next, err := s.once(idx)
 		if err != nil {
 			return Value{}, err
@@ -438,7 +438,7 @@ func (s *jsonScan) once(idx int) (Value, int, error) {
 func (s *jsonScan) object(idx int) (Value, int, error) {
 	r, str := s.r, s.d.s
 	pairsHook := r.ioField(s.st, jsPairsHook)
-	pairs := pairsHook[0] != model.KNone
+	pairs := pairsHook.Kind != model.KNone
 	var rval Value
 	var err error
 	if pairs {
@@ -479,10 +479,10 @@ func (s *jsonScan) object(idx int) (Value, int, error) {
 				if err != nil {
 					return Value{}, 0, err
 				}
-				if err := r.listAppend(mem.Ref(rval[1]), item); err != nil {
+				if err := r.listAppend(mem.Ref(rval.Payload), item); err != nil {
 					return Value{}, 0, err
 				}
-			} else if err := r.dictSet(mem.Ref(rval[1]), key, val); err != nil {
+			} else if err := r.dictSet(mem.Ref(rval.Payload), key, val); err != nil {
 				return Value{}, 0, err
 			}
 			idx = s.skipSpace(next)
@@ -499,7 +499,7 @@ func (s *jsonScan) object(idx int) (Value, int, error) {
 		v, err := r.call(pairsHook, []Value{rval})
 		return v, idx + 1, err
 	}
-	if hook := r.ioField(s.st, jsObjectHook); hook[0] != model.KNone {
+	if hook := r.ioField(s.st, jsObjectHook); hook.Kind != model.KNone {
 		v, err := r.call(hook, []Value{rval})
 		return v, idx + 1, err
 	}
@@ -520,7 +520,7 @@ func (s *jsonScan) array(idx int) (Value, int, error) {
 			if err != nil {
 				return Value{}, 0, err
 			}
-			if err := r.listAppend(mem.Ref(rval[1]), val); err != nil {
+			if err := r.listAppend(mem.Ref(rval.Payload), val); err != nil {
 				return Value{}, 0, err
 			}
 			idx = s.skipSpace(next)
@@ -674,7 +674,7 @@ func jsonEncoderInit() {
 				f[i] = rawInt(1)
 			}
 		}
-		if m := a[jeMarkers]; m[0] != model.KNone && r.unwrap(m)[0] != model.KDict {
+		if m := a[jeMarkers]; m.Kind != model.KNone && r.unwrap(m).Kind != model.KDict {
 			return Value{}, raise("TypeError", "make_encoder() argument 1 must be dict or None, not %.200s", r.typeName(m))
 		}
 		return r.ioNew(args[0], ioJSONEncoder, f...)
@@ -730,15 +730,15 @@ type jsonEnc struct {
 
 func (r *Runtime) jsonEncoder(st mem.Ref) *jsonEnc {
 	e := &jsonEnc{r: r, deflt: r.ioField(st, jeDefault), encoder: r.ioField(st, jeEncoder)}
-	if m := r.ioField(st, jeMarkers); m[0] != model.KNone {
-		e.markers = mem.Ref(r.unwrap(m)[1])
+	if m := r.ioField(st, jeMarkers); m.Kind != model.KNone {
+		e.markers = mem.Ref(r.unwrap(m).Payload)
 	}
 	e.keySep, _ = r.strValue(r.ioField(st, jeKeySep))
 	e.itemSep, _ = r.strValue(r.ioField(st, jeItemSep))
 	e.sortKeys, e.skipKeys, e.allowNaN = r.ioInt(st, jeSortKeys) != 0, r.ioInt(st, jeSkipKeys) != 0, r.ioInt(st, jeAllowNaN) != 0
-	if e.encoder[0] == model.KBuiltin {
-		e.ascii = int(e.encoder[1]) == jsonFastEncoders["encode_basestring_ascii"]
-		e.fast = e.ascii || int(e.encoder[1]) == jsonFastEncoders["encode_basestring"]
+	if e.encoder.Kind == model.KBuiltin {
+		e.ascii = int(e.encoder.Payload) == jsonFastEncoders["encode_basestring_ascii"]
+		e.fast = e.ascii || int(e.encoder.Payload) == jsonFastEncoders["encode_basestring"]
 	}
 	return e
 }
@@ -762,7 +762,7 @@ func (e *jsonEnc) mark(o Value) (Value, error) {
 }
 
 func (e *jsonEnc) unmark(ident Value) error {
-	if ident[0] == 0 {
+	if ident.Kind == 0 {
 		return nil
 	}
 	found, err := e.r.dictDelete(e.markers, ident)
@@ -793,8 +793,8 @@ func (e *jsonEnc) str(o Value) error {
 
 // int is int.__repr__ of an int's value u.
 func (e *jsonEnc) int(u Value) (string, error) {
-	if u[0] == model.KInt {
-		return strconv.FormatInt(int64(u[1]), 10), nil
+	if u.Kind == model.KInt {
+		return strconv.FormatInt(int64(u.Payload), 10), nil
 	}
 	return e.r.bigDecimal(e.r.bigOf(u))
 }
@@ -821,7 +821,7 @@ func (e *jsonEnc) float(o Value, f float64) (string, error) {
 }
 
 func jsonBool(b Value) string {
-	if b[1] != 0 {
+	if b.Payload != 0 {
 		return "true"
 	}
 	return "false"
@@ -830,7 +830,7 @@ func jsonBool(b Value) string {
 // obj is encoder_listencode_obj.
 func (e *jsonEnc) obj(o Value) error {
 	r := e.r
-	switch o[0] {
+	switch o.Kind {
 	case model.KNone:
 		e.sb.WriteString("null")
 		return nil
@@ -838,7 +838,7 @@ func (e *jsonEnc) obj(o Value) error {
 		e.sb.WriteString(jsonBool(o))
 		return nil
 	}
-	switch u := r.unwrap(o); u[0] {
+	switch u := r.unwrap(o); u.Kind {
 	case value.KindString:
 		return e.str(o)
 	case model.KInt, value.KindBigInt:
@@ -846,7 +846,7 @@ func (e *jsonEnc) obj(o Value) error {
 		e.sb.WriteString(t)
 		return err
 	case model.KFloat:
-		t, err := e.float(o, math.Float64frombits(u[1]))
+		t, err := e.float(o, math.Float64frombits(u.Payload))
 		e.sb.WriteString(t)
 		return err
 	case model.KList, model.KTuple:
@@ -860,7 +860,7 @@ func (e *jsonEnc) obj(o Value) error {
 			return err
 		}
 		defer r.leaveC()
-		return e.dict(o, mem.Ref(u[1]))
+		return e.dict(o, mem.Ref(u.Payload))
 	}
 	ident, err := e.mark(o)
 	if err != nil {
@@ -889,8 +889,8 @@ func (e *jsonEnc) list(o Value) error {
 	var items []Value
 	n := func() int { return len(items) }
 	at := func(i int) Value { return items[i] }
-	if o[0] == model.KList {
-		ref := mem.Ref(o[1])
+	if o.Kind == model.KList {
+		ref := mem.Ref(o.Payload)
 		n = func() int { return r.listLen(ref) }
 		at = func(i int) Value { return r.listAt(ref, i) }
 	} else {
@@ -939,7 +939,7 @@ func (e *jsonEnc) dict(o Value, ref mem.Ref) error {
 	}
 	e.sb.WriteByte('{')
 	first := true
-	if e.sortKeys || o[0] != model.KDict {
+	if e.sortKeys || o.Kind != model.KDict {
 		items, err := e.mappingItems(o, ref)
 		if err != nil {
 			return err
@@ -951,10 +951,10 @@ func (e *jsonEnc) dict(o Value, ref mem.Ref) error {
 		}
 		for _, it := range items {
 			tu := r.unwrap(it)
-			if tu[0] != model.KTuple || r.tupleLen(mem.Ref(tu[1])) != 2 {
+			if tu.Kind != model.KTuple || r.tupleLen(mem.Ref(tu.Payload)) != 2 {
 				return raise("ValueError", "items must return 2-tuples")
 			}
-			if err := e.keyValue(&first, r.tupleAt(mem.Ref(tu[1]), 0), r.tupleAt(mem.Ref(tu[1]), 1)); err != nil {
+			if err := e.keyValue(&first, r.tupleAt(mem.Ref(tu.Payload), 0), r.tupleAt(mem.Ref(tu.Payload), 1)); err != nil {
 				return err
 			}
 		}
@@ -976,7 +976,7 @@ func (e *jsonEnc) dict(o Value, ref mem.Ref) error {
 // mappingItems is PyMapping_Items: a dict's (key, value) tuples, else list(o.items()).
 func (e *jsonEnc) mappingItems(o Value, ref mem.Ref) ([]Value, error) {
 	r := e.r
-	if o[0] == model.KDict {
+	if o.Kind == model.KDict {
 		keys, vals := r.dictPairs(ref)
 		out := make([]Value, len(keys))
 		for i := range keys {
@@ -993,7 +993,7 @@ func (e *jsonEnc) mappingItems(o Value, ref mem.Ref) ([]Value, error) {
 		return nil, err
 	}
 	r.hold(res)
-	if res[0] == model.KList {
+	if res.Kind == model.KList {
 		return r.items(res)
 	}
 	it, err := r.getIter(res)
@@ -1026,14 +1026,14 @@ func (e *jsonEnc) keyValue(first *bool, k, v Value) error {
 	var text string
 	var err error
 	switch {
-	case ku[0] == value.KindString:
-	case ku[0] == model.KFloat:
-		text, err = e.float(k, math.Float64frombits(ku[1]))
-	case k[0] == model.KBool:
+	case ku.Kind == value.KindString:
+	case ku.Kind == model.KFloat:
+		text, err = e.float(k, math.Float64frombits(ku.Payload))
+	case k.Kind == model.KBool:
 		text = jsonBool(k)
-	case k[0] == model.KNone:
+	case k.Kind == model.KNone:
 		text = "null"
-	case ku[0] == model.KInt || ku[0] == value.KindBigInt:
+	case ku.Kind == model.KInt || ku.Kind == value.KindBigInt:
 		text, err = e.int(ku)
 	case e.skipKeys:
 		return nil
@@ -1043,7 +1043,7 @@ func (e *jsonEnc) keyValue(first *bool, k, v Value) error {
 	if err != nil {
 		return err
 	}
-	if ku[0] != value.KindString {
+	if ku.Kind != value.KindString {
 		if key, err = r.newStr(text); err != nil {
 			return err
 		}
@@ -1066,7 +1066,7 @@ func (r *Runtime) dictPairs(ref mem.Ref) ([]Value, []Value) {
 	var keys, vals []Value
 	for i, n := 0, r.dictUsed(ref); i < n; i++ {
 		k := r.recKey(st, i)
-		if k[0] == 0 {
+		if k.Kind == 0 {
 			continue
 		}
 		keys = append(keys, k)

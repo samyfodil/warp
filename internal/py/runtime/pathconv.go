@@ -32,13 +32,13 @@ func newPathT(fn, arg string, nullable, allowFd bool) *pathT {
 // convert is path_converter.
 func (r *Runtime) convertPath(p *pathT, v Value) error {
 	p.obj, p.fd = v, -1
-	if v[0] == model.KNone && p.nullable {
+	if v.Kind == model.KNone && p.nullable {
 		return nil
 	}
 	u := r.unwrap(v)
 	isIndex := p.allowFd && r.indexable(v)
-	isBytes := u[0] == model.KBytes
-	isStr := u[0] == value.KindString
+	isBytes := u.Kind == model.KBytes
+	isStr := u.Kind == value.KindString
 	if !isIndex && !isBytes && !isStr {
 		f, ok := r.specialAny(v, "__fspath__")
 		if !ok {
@@ -49,7 +49,7 @@ func (r *Runtime) convertPath(p *pathT, v Value) error {
 			return err
 		}
 		u = r.unwrap(res)
-		switch u[0] {
+		switch u.Kind {
 		case value.KindString:
 			isStr = true
 		case model.KBytes:
@@ -63,7 +63,7 @@ func (r *Runtime) convertPath(p *pathT, v Value) error {
 	switch {
 	case isStr:
 		var err error
-		if b, err = r.fsEncode(r.m.ReadString(mem.Ref(u[1]))); err != nil {
+		if b, err = r.fsEncode(r.m.ReadString(mem.Ref(u.Payload))); err != nil {
 			return err
 		}
 		// PyUnicode_FSConverter's own check, before path_converter's; Windows makes a wide string
@@ -138,7 +138,7 @@ func (r *Runtime) fdConverter(v Value) (int, error) {
 // dirFd is dir_fd_converter, or dir_fd_unavailable where the function has no *at() form: None
 // (or a dir_fd not given) is defaultDirFd.
 func (r *Runtime) dirFd(v Value, available bool) (int, error) {
-	if v[0] == 0 || v[0] == model.KNone {
+	if v.Kind == 0 || v.Kind == model.KNone {
 		return defaultDirFd, nil
 	}
 	if !r.indexable(v) {
@@ -156,7 +156,7 @@ func (r *Runtime) dirFd(v Value, available bool) (int, error) {
 
 // followSymlinks is a follow_symlinks argument, true when not given.
 func (r *Runtime) followSymlinks(v Value) (bool, error) {
-	if v[0] == 0 {
+	if v.Kind == 0 {
 		return true, nil
 	}
 	return r.truth(v)

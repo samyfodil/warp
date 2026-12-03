@@ -26,7 +26,7 @@ func (r *Runtime) confName(v Value, table map[string]int64) (int, error) {
 	if isIntLike(u) {
 		return r.clinicInt(v)
 	}
-	if u[0] != value.KindString {
+	if u.Kind != value.KindString {
 		return 0, raise("TypeError", "configuration names must be strings or integers")
 	}
 	s, err := r.utf8Arg(u)
@@ -47,7 +47,7 @@ func (r *Runtime) namesDict(table map[string]int64) (Value, error) {
 	}
 	r.hold(d)
 	for k, n := range table {
-		if err := r.dictSetStr(mem.Ref(d[1]), k, Int(n)); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), k, Int(n)); err != nil {
 			return Value{}, err
 		}
 	}

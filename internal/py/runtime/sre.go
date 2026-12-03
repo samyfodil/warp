@@ -111,9 +111,9 @@ var classGetitemAlias, srePatternHash int
 
 // sreState reads an object's private state tuple, checking its class.
 func (r *Runtime) sreState(v Value, key, what string) ([]Value, error) {
-	if v[0] == model.KObj {
-		if cell, off, ok := r.privateEntry(mem.Ref(v[1]), key); ok {
-			return r.tupleItems(r.heap.EntryRaw(cell, off).Pair()), nil
+	if v.Kind == model.KObj {
+		if cell, off, ok := r.privateEntry(mem.Ref(v.Payload), key); ok {
+			return r.tupleItems(r.heap.EntryRaw(cell, off)), nil
 		}
 	}
 	return nil, raise("TypeError", "descriptor requires a '%s' object but received '%s'", what, r.typeName(v))
@@ -124,15 +124,15 @@ func (r *Runtime) sreSetState(obj Value, key string, items []Value) error {
 	if err != nil {
 		return err
 	}
-	if cell, off, ok := r.privateEntry(mem.Ref(obj[1]), key); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(t))
+	if cell, off, ok := r.privateEntry(mem.Ref(obj.Payload), key); ok {
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, t)
 		return nil
 	}
 	k, err := r.internKey(key)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(obj[1]), k, value.FromPair(t), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(obj.Payload), k, t, value.PropPrivate|value.PropWritable)
 }
 
 // sreText is a string argument's characters: bytes (a bytes-like object, or a str all ASCII) or
@@ -147,10 +147,10 @@ type sreText struct {
 func (r *Runtime) sreGetText(v Value) (sreText, error) {
 	u := r.unwrap(v)
 	switch {
-	case u[0] == value.KindString:
+	case u.Kind == value.KindString:
 		// The views stay good through the match, a sub's callbacks included: the string is the
 		// caller's, and its kept code points are held for the call.
-		t := r.strTextOf(mem.Ref(u[1]))
+		t := r.strTextOf(mem.Ref(u.Payload))
 		if t.ascii {
 			return sreText{b: t.bytes(r), n: t.n}, nil
 		}
@@ -167,7 +167,7 @@ func (r *Runtime) sreGetText(v Value) (sreText, error) {
 			return sreText{}, err
 		}
 		return sreText{b: []byte(s), isBytes: true, n: len(s)}, nil
-	case v[0] == model.KMemView:
+	case v.Kind == model.KMemView:
 		bs, err := r.callMethod(v, "tobytes")
 		if err != nil {
 			return sreText{}, err
@@ -181,7 +181,7 @@ func (r *Runtime) sreGetText(v Value) (sreText, error) {
 // sreSlice is string[i:j] of the type the string's text is: str for a str, bytes otherwise.
 func (r *Runtime) sreSlice(str Value, t sreText, i, j int) (Value, error) {
 	if t.isBytes {
-		if str[0] == model.KBytes && i == 0 && j == t.n {
+		if str.Kind == model.KBytes && i == 0 && j == t.n {
 			return str, nil
 		}
 		return r.newBytes(string(t.b[i:j]))
@@ -214,8 +214,8 @@ func (r *Runtime) srePattern(v Value) (*srePat, error) {
 	for i := range code {
 		code[i] = binary.LittleEndian.Uint32([]byte(cb[4*i : 4*i+4]))
 	}
-	return &srePat{obj: v, st: st, code: code, groups: int(int64(st[spGroups][1])), isBytes: int(int64(st[spIsbytes][1])),
-		flags: int64(st[spFlags][1]), groupindex: st[spGroupindex], indexgroup: st[spIndexgroup]}, nil
+	return &srePat{obj: v, st: st, code: code, groups: int(int64(st[spGroups].Payload)), isBytes: int(int64(st[spIsbytes].Payload)),
+		flags: int64(st[spFlags].Payload), groupindex: st[spGroupindex], indexgroup: st[spIndexgroup]}, nil
 }
 
 // sreRun is one engine run over text, of the byte or the code point width.
@@ -368,7 +368,7 @@ func (r *Runtime) sreArgs(fn string, args []Value, kwn []string, kwv []Value, na
 		if j < 0 {
 			return nil, raise("TypeError", "%s() got an unexpected keyword argument '%s'", fn, k)
 		}
-		if out[j][0] != 0 {
+		if out[j].Kind != 0 {
 			return nil, raise("TypeError", "argument for %s() given by name ('%s') and position (%d)", fn, k, j+1)
 		}
 		out[j] = kwv[i]
@@ -377,7 +377,7 @@ func (r *Runtime) sreArgs(fn string, args []Value, kwn []string, kwv []Value, na
 }
 
 func (r *Runtime) sreSsize(v Value, dflt int) (int, error) {
-	if v[0] == 0 {
+	if v.Kind == 0 {
 		return dflt, nil
 	}
 	i, err := r.clinicSsize(v)
@@ -396,7 +396,7 @@ func (r *Runtime) sreStringArgs(fn string, args []Value, kwn []string, kwv []Val
 	if err != nil {
 		return Value{}, 0, 0, err
 	}
-	if a[0][0] == 0 {
+	if a[0].Kind == 0 {
 		return Value{}, 0, 0, raise("TypeError", "%s() missing required argument 'string' (pos 1)", fn)
 	}
 	pos, err := r.sreSsize(a[1], 0)
@@ -414,9 +414,9 @@ func (r *Runtime) indexOf(v Value) (int64, error) {
 	if b, ok := r.baseOf(v); ok && isIntLike(b) {
 		v = b
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, model.KBool:
-		return int64(v[1]), nil
+		return int64(v.Payload), nil
 	case value.KindBigInt:
 		if b := r.bigOf(v); b.IsInt64() {
 			return b.Int64(), nil
@@ -568,7 +568,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if a[0][0] == 0 {
+		if a[0].Kind == 0 {
 			return Value{}, raise("TypeError", "split() missing required argument 'string' (pos 1)")
 		}
 		maxsplit, err := r.sreSsize(a[1], 0)
@@ -625,7 +625,7 @@ func init() {
 				return Value{}, err
 			}
 			for i, n := range []string{"repl", "string"} {
-				if a[i][0] == 0 {
+				if a[i].Kind == 0 {
 					return Value{}, raise("TypeError", "%s() missing required argument '%s' (pos %d)", name, n, i+1)
 				}
 			}
@@ -704,7 +704,7 @@ func init() {
 	pp("flags", func(r *Runtime, p *srePat) (Value, error) { return Int(p.flags), nil })
 	pp("groups", func(r *Runtime, p *srePat) (Value, error) { return Int(int64(p.groups)), nil })
 	pp("groupindex", func(r *Runtime, p *srePat) (Value, error) {
-		if p.groupindex[0] != model.KDict {
+		if p.groupindex.Kind != model.KDict {
 			return r.newDict()
 		}
 		return r.newProxy(p.groupindex)
@@ -719,7 +719,7 @@ func init() {
 			a[indexOf(names, k)] = v
 		}
 		for i, v := range a {
-			if v[0] == 0 {
+			if v.Kind == 0 {
 				return Value{}, raise("TypeError", "compile() missing required argument '%s' (pos %d)", names[i], i+1)
 			}
 		}
@@ -782,7 +782,7 @@ func clampEnd(i, n int) int {
 // sreCompile is _sre.compile.
 func (r *Runtime) sreCompile(a []Value) (Value, error) {
 	pattern, flags, codeList, groups, groupindex, indexgroup := a[0], a[1], a[2], a[3], a[4], a[5]
-	if codeList[0] != model.KList {
+	if codeList.Kind != model.KList {
 		return Value{}, raise("TypeError", "compile() argument 'code' must be list, not %s", r.typeName(codeList))
 	}
 	items, err := r.items(codeList)
@@ -806,7 +806,7 @@ func (r *Runtime) sreCompile(a []Value) (Value, error) {
 		binary.LittleEndian.PutUint32(code[4*i:], uint32(v))
 	}
 	isBytes := -1
-	if pattern[0] != model.KNone {
+	if pattern.Kind != model.KNone {
 		t, err := r.sreGetText(pattern)
 		if err != nil {
 			return Value{}, err
@@ -821,9 +821,9 @@ func (r *Runtime) sreCompile(a []Value) (Value, error) {
 		return Value{}, err
 	}
 	gi, ig := None, None
-	if groupindex[0] == model.KDict && r.dictLen(mem.Ref(groupindex[1])) > 0 {
+	if groupindex.Kind == model.KDict && r.dictLen(mem.Ref(groupindex.Payload)) > 0 {
 		gi = groupindex
-		if indexgroup[0] == model.KTuple && r.tupleLen(mem.Ref(indexgroup[1])) > 0 {
+		if indexgroup.Kind == model.KTuple && r.tupleLen(mem.Ref(indexgroup.Payload)) > 0 {
 			ig = indexgroup
 		}
 	}

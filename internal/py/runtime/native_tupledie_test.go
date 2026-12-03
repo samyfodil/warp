@@ -52,7 +52,7 @@ func TestTupleDropKernel(t *testing.T) {
 	}
 	run := func(tup Value) bool {
 		r.m.Births()
-		_, declined, err := kbuild.Run("PyDrop", r.m.Bytes(), []value.Value{{}, {}, value.FromPair(tup)}, 1)
+		_, declined, err := kbuild.Run("PyDrop", r.m.Bytes(), []value.Value{{}, {}, tup}, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,26 +64,26 @@ func TestTupleDropKernel(t *testing.T) {
 		t.Fatal("a tuple died while inline frees are off")
 	}
 	r.m.SetInlineFree(true)
-	before := counts()
+	before := value.FromPair(counts())
 	r.decRef(twins[0])
 	r.deathPoint()
-	byGo := counts()
+	byGo := value.FromPair(counts())
 	if byGo == before {
 		t.Fatalf("Go's death left the items' counts at %v", before)
 	}
-	r.m.Pin(mem.Ref(twins[1][1]))
+	r.m.Pin(mem.Ref(twins[1].Payload))
 	if run(twins[1]) {
 		t.Fatal("a pinned tuple died")
 	}
-	r.m.Unpin(mem.Ref(twins[1][1]))
+	r.m.Unpin(mem.Ref(twins[1].Payload))
 	r.m.TakeInlineFreed()
 	if !run(twins[1]) {
 		t.Fatal("PyDrop declined a tuple Go let die")
 	}
-	if got := counts(); got != [2]uint64{byGo[0] - (before[0] - byGo[0]), byGo[1] - (before[1] - byGo[1])} {
+	if got := value.FromPair(counts()); got != (value.Value{byGo.Kind - (before.Kind - byGo.Kind), byGo.Payload - (before.Payload - byGo.Payload)}) {
 		t.Fatalf("items' counts %v after the kernel, %v before it and %v after Go's", got, byGo, before)
 	}
-	c := mem.Ref(twins[1][1])
+	c := mem.Ref(twins[1].Payload)
 	if r.m.Cell(c).Tag != mem.TagFree {
 		t.Fatalf("the tuple's cell has tag %d", r.m.Cell(c).Tag)
 	}
@@ -105,14 +105,14 @@ func TestTupleDropKernel(t *testing.T) {
 	if !run(shared) {
 		t.Fatal("PyDrop declined a shared tuple")
 	}
-	if got, _ := r.refCount(shared); got != n-1 || r.m.Cell(mem.Ref(shared[1])).Tag == mem.TagFree {
-		t.Fatalf("a shared tuple of %d references is at %d after the kernel, its cell tag %d", n, got, r.m.Cell(mem.Ref(shared[1])).Tag)
+	if got, _ := r.refCount(shared); got != n-1 || r.m.Cell(mem.Ref(shared.Payload)).Tag == mem.TagFree {
+		t.Fatalf("a shared tuple of %d references is at %d after the kernel, its cell tag %d", n, got, r.m.Cell(mem.Ref(shared.Payload)).Tag)
 	}
 
 	for i, tup := range held("declines") {
-		cells := []mem.Ref{mem.Ref(tup[1])}
-		r.tracer.EachElement(uint32(tup[1]), func(v value.Value) {
-			if k, ok := counted(v.Pair()); ok {
+		cells := []mem.Ref{mem.Ref(tup.Payload)}
+		r.tracer.EachElement(uint32(tup.Payload), func(v value.Value) {
+			if k, ok := counted(v); ok {
 				cells = append(cells, k)
 			}
 		})

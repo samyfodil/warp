@@ -70,7 +70,7 @@ func (p *clinicParser) unpackKw(args []Value, kwn []string, kwv []Value, minpos,
 			break
 		}
 		out[i] = cur
-		if cur[0] != 0 {
+		if cur.Kind != 0 {
 			left--
 		} else if i < minpos || maxpos <= i && i < reqlimit {
 			return nil, raise("TypeError", "%s() missing required argument '%s' (pos %d)", p.fname, p.keywords[i-p.posonly], i+1)

@@ -78,7 +78,7 @@ func (r *Runtime) linkDefaults(fi int, e mem.Ref) {
 	}
 	r.m.Pin(cell)
 	for i, c := range pf.Defaults {
-		r.m.WriteSlot(cell+mem.CellHeaderSize+mem.Ref(i)*mem.SlotSize, u.constAt(r, int(c)))
+		r.m.WriteSlot(cell+mem.CellHeaderSize+mem.Ref(i)*mem.SlotSize, u.constAt(r, int(c)).Pair())
 	}
 	if r.defaultCells == nil {
 		r.defaultCells = map[int]mem.Ref{}
@@ -154,7 +154,7 @@ func (r *Runtime) materializeFrames(root, top mem.Ref, fi int) {
 		pc := int(r.m.ReadUint32(r.recordAt(c.frame, c.fi) + mem.PyRecPCOff))
 		caller.pc = pc
 		fn := Value{value.KindFunction, uint64(r.m.ReadUint32(r.recordAt(c.frame, c.fi) + mem.PyRecFuncOff))}
-		if fn[1] == 0 {
+		if fn.Payload == 0 {
 			w := r.execOf(r.unitOf(caller.fi), caller.fi).words[pc]
 			fn = r.get(caller.frame, int(uint16(w>>32)))
 		}
@@ -199,15 +199,15 @@ func (r *Runtime) finishCall(frame mem.Ref, fi, pc int, v Value, counted bool) e
 	case bytecode.OpPyGetItem, bytecode.OpPySetItem, bytecode.OpPyGetAttr:
 		if op != bytecode.OpPySetItem {
 			r.setResult(frame, a, v, counted)
-		} else if counted && mayCount(v[0]) {
+		} else if counted && mayCount(v.Kind) {
 			r.decRef(v)
 		}
 		return r.callFinished(x, frame, pc)
 	default:
 		return fmt.Errorf("py: a call returned to %v", op)
 	}
-	if p := r.m.SlotPtr(slotOff(frame, b)); p[0] == model.KObj {
-		if v[0] != model.KNone {
+	if p := r.slotPtr(slotOff(frame, b)); p.Kind == model.KObj {
+		if v.Kind != model.KNone {
 			err := raise("TypeError", "__init__() should return None, not '%s'", r.typeName(v))
 			if counted {
 				r.decRef(v)
@@ -248,10 +248,10 @@ func (r *Runtime) setResult(frame mem.Ref, a int, v Value, counted bool) {
 		r.set(frame, a, v)
 		return
 	}
-	p := r.m.SlotPtr(slotOff(frame, a))
+	p := r.slotPtr(slotOff(frame, a))
 	old := *p
 	*p = v
-	if mayCount(old[0]) {
+	if mayCount(old.Kind) {
 		r.decRef(old)
 	}
 }
@@ -336,7 +336,7 @@ func (r *Runtime) noteCallHandoff(frame mem.Ref, fi, pc int, depth uint32) {
 		return
 	case bytecode.OpPyCall:
 	case bytecode.OpPyCallMethod:
-		if r.get(frame, b+1)[0] == model.KUnbound {
+		if r.get(frame, b+1).Kind == model.KUnbound {
 			n--
 		}
 	default:
@@ -350,11 +350,11 @@ func (r *Runtime) noteCallHandoff(frame mem.Ref, fi, pc int, depth uint32) {
 	callee := r.get(frame, b)
 	why := r.callReason(callee, r.get(frame, b+c-n+1), y, n)
 	r.Stats.CallHandoffs[why]++
-	if (why == CallBuiltin || why == CallKernel) && callee[0] == model.KBuiltin && int(callee[1]) < len(builtins) {
+	if (why == CallBuiltin || why == CallKernel) && callee.Kind == model.KBuiltin && int(callee.Payload) < len(builtins) {
 		if r.Stats.BuiltinHandoffs == nil {
 			r.Stats.BuiltinHandoffs = map[string]int{}
 		}
-		name := builtins[callee[1]].name
+		name := builtins[callee.Payload].name
 		if why == CallKernel {
 			name += " (declined)"
 		}
@@ -407,7 +407,7 @@ func (r *Runtime) noteCallHandoff(frame mem.Ref, fi, pc int, depth uint32) {
 }
 
 func (r *Runtime) callReason(callee, x, y Value, n int) int {
-	switch callee[0] {
+	switch callee.Kind {
 	case value.KindFunction:
 	case model.KBuiltin:
 		if _, ok := r.quickCall(callee, x, y, n); ok {
@@ -421,7 +421,7 @@ func (r *Runtime) callReason(callee, x, y Value, n int) int {
 		if _, ok := r.quickCall(callee, x, y, n); ok {
 			return CallQuick
 		}
-		if callee[0] == model.KType && r.hasBuiltinKernel(callee) {
+		if callee.Kind == model.KType && r.hasBuiltinKernel(callee) {
 			return CallKernel
 		}
 		return CallClass
@@ -491,9 +491,9 @@ func (r *Runtime) noteAttrHandoff(frame mem.Ref, fi, pc int, op bytecode.Op, b, 
 			if r.icWord(x.ic, e, value.PyICAuxOff) != 0 {
 				key += " aux"
 			}
-			key += fmt.Sprintf(" v%d", r.icValue(x.ic, e)[0])
+			key += fmt.Sprintf(" v%d", r.icValue(x.ic, e).Kind)
 		}
-		if (k == value.PyICInstStore || k == value.PyICInstValue) && w&value.PyICShaped != 0 && recv[0] == model.KObj {
+		if (k == value.PyICInstStore || k == value.PyICInstValue) && w&value.PyICShaped != 0 && recv.Kind == model.KObj {
 			switch {
 			case r.icShaped(x.ic, e, recv, r.icWord(x.ic, e, value.PyICAuxOff)):
 				key += " fits"
@@ -508,13 +508,13 @@ func (r *Runtime) noteAttrHandoff(frame mem.Ref, fi, pc int, op bytecode.Op, b, 
 		}
 		if k == value.PyICEmpty || k == value.PyICMega || k == value.PyICDataDesc || k == value.PyICClassValue {
 			key += " ." + u.art.Strings[c]
-			if (k == value.PyICEmpty || k == value.PyICMega) && recv[0] == model.KObj {
+			if (k == value.PyICEmpty || k == value.PyICMega) && recv.Kind == model.KObj {
 				key += " " + r.typeName(recv)
 			}
 		}
 	}
-	if recv[0] != model.KObj {
-		key += fmt.Sprintf(" recv%d", recv[0])
+	if recv.Kind != model.KObj {
+		key += fmt.Sprintf(" recv%d", recv.Kind)
 	}
 	r.noteHandoff(key + why)
 }
@@ -542,32 +542,32 @@ func (r *Runtime) operandWhy(frame mem.Ref, fi, pc int, op bytecode.Op, a, b, c 
 			cont, idx = r.get(frame, a), r.get(frame, b)
 		}
 		s := " " + r.typeName(cont) + "[" + kindName(idx) + "]"
-		if idx[0] == model.KInt {
-			switch cont[0] {
+		if idx.Kind == model.KInt {
+			switch cont.Kind {
 			case model.KList, model.KTuple:
-				n := r.listLen(mem.Ref(cont[1]))
-				if cont[0] == model.KTuple {
-					n = r.tupleLen(mem.Ref(cont[1]))
+				n := r.listLen(mem.Ref(cont.Payload))
+				if cont.Kind == model.KTuple {
+					n = r.tupleLen(mem.Ref(cont.Payload))
 				}
-				if i := int(idx[1]); i >= n || i < -n {
+				if i := int(idx.Payload); i >= n || i < -n {
 					s += " range"
 				}
 			}
 		}
-		if cont[0] == model.KDict && idx[0] == value.KindString {
-			s += r.strKeyWhy(mem.Ref(cont[1]), idx)
+		if cont.Kind == model.KDict && idx.Kind == value.KindString {
+			s += r.strKeyWhy(mem.Ref(cont.Payload), idx)
 		}
 		return s + dies
 	case bytecode.OpPyContains:
 		s := " " + kindName(r.get(frame, b)) + " in " + r.typeName(r.get(frame, c))
-		if d, k := r.get(frame, c), r.get(frame, b); d[0] == model.KDict && k[0] == value.KindString {
-			s += r.strKeyWhy(mem.Ref(d[1]), k)
+		if d, k := r.get(frame, c), r.get(frame, b); d.Kind == model.KDict && k.Kind == value.KindString {
+			s += r.strKeyWhy(mem.Ref(d.Payload), k)
 		}
 		return s + dies
 	case bytecode.OpPyGetSlice:
 		// The sliced value's type, a step not None or 1, and a str past ASCII.
 		s := " " + r.typeName(r.get(frame, b))
-		if st := r.get(frame, c+2); st[0] != model.KNone && st != Int(1) {
+		if st := r.get(frame, c+2); st.Kind != model.KNone && st != Int(1) {
 			s += " step"
 		}
 		if v, ok := r.strValue(r.get(frame, b)); ok && !isASCII(v) {
@@ -585,9 +585,9 @@ func (r *Runtime) operandWhy(frame mem.Ref, fi, pc int, op bytecode.Op, a, b, c 
 		s := " " + r.typeName(r.get(frame, b))
 		if e := x.ic.entry(pc); e >= 0 && r.icWord(x.ic, e, value.PyICKindOff)&value.PyICKindMask == value.PyICCallKw {
 			s += " inorder"
-		} else if callee := r.get(frame, b); callee[0] == value.KindFunction {
+		} else if callee := r.get(frame, b); callee.Kind == value.KindFunction {
 			s += r.callKwWhy(r.funcIndex(callee))
-		} else if callee[0] == model.KClass {
+		} else if callee.Kind == model.KClass {
 			s += " " + r.className(callee)
 		}
 		return s + dies
@@ -598,7 +598,7 @@ func (r *Runtime) operandWhy(frame mem.Ref, fi, pc int, op bytecode.Op, a, b, c 
 // strKeyWhy says what of str key k a dict's templates miss: no slot for a kept hash, a hash not yet
 // kept, or the key absent from dict d.
 func (r *Runtime) strKeyWhy(d mem.Ref, k Value) string {
-	ref := mem.Ref(k[1])
+	ref := mem.Ref(k.Payload)
 	switch {
 	case ref == 0 || r.m.Cell(ref).Aux&value.StrSlot == 0:
 		return " noslot"

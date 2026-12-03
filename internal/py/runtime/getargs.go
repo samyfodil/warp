@@ -147,7 +147,7 @@ func (r *Runtime) convertTuple(v Value, sub string, dst []any) (msg string, used
 		units = append(units, sub[i:end+1])
 		i = end
 	}
-	if !r.sequenceCheck(v) || r.unwrap(v)[0] == model.KBytes {
+	if !r.sequenceCheck(v) || r.unwrap(v).Kind == model.KBytes {
 		return fmt.Sprintf("must be %d-item sequence, not %s", len(units), r.argTypeName(v)), 0, nil
 	}
 	items, err := r.items(v)
@@ -183,7 +183,7 @@ func (r *Runtime) convertTuple(v Value, sub string, dst []any) (msg string, used
 
 // argTypeName is how CPython's argument errors name v's type (_PyArg_BadArgument): None by itself.
 func (r *Runtime) argTypeName(v Value) string {
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		return "None"
 	}
 	return r.typeName(v)
@@ -239,7 +239,7 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 		}
 		*dst.(*bool) = b
 	case 's':
-		if u[0] != value.KindString {
+		if u.Kind != value.KindString {
 			return mustBe("str"), nil
 		}
 		s, err := r.utf8Arg(u)
@@ -255,7 +255,7 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 			return "", raise("SystemError", "parseTuple: unsupported format y%s", rest)
 		}
 		// getbuffer's failure is PyObject_GetBuffer's TypeError, which converterr leaves as it is.
-		if u[0] == value.KindString || !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
+		if u.Kind == value.KindString || !isBytesLike(u) && u.Kind != model.KMemView && !r.isBuffer(u) {
 			return "", raise("TypeError", "a bytes-like object is required, not '%s'", r.typeName(v))
 		}
 		b, err := r.ioBuffer(v, "")
@@ -270,12 +270,12 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 		}
 		*dst.(*int) = n
 	case 'U':
-		if u[0] != value.KindString {
+		if u.Kind != value.KindString {
 			return mustBe("str"), nil
 		}
 		*dst.(*Value) = v
 	case 'S':
-		if u[0] != model.KBytes {
+		if u.Kind != model.KBytes {
 			return mustBe("bytes"), nil
 		}
 		*dst.(*Value) = v
@@ -294,11 +294,11 @@ func (r *Runtime) convertSimple(c byte, rest string, v Value, dst any) (string, 
 func (r *Runtime) convertEncoded(v Value, enc string, dst *string) (string, error) {
 	u := r.unwrap(v)
 	var b string
-	switch u[0] {
+	switch u.Kind {
 	case model.KBytes, model.KByteArray:
 		b = r.bytesOf(u)
 	case value.KindString:
-		e, err := r.encodeTo(r.m.ReadString(mem.Ref(u[1])), enc, "strict")
+		e, err := r.encodeTo(r.m.ReadString(mem.Ref(u.Payload)), enc, "strict")
 		if err != nil {
 			return "", err
 		}

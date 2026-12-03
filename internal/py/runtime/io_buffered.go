@@ -48,7 +48,7 @@ func (r *Runtime) bufRaw(st mem.Ref) Value { return r.ioField(st, bfRaw) }
 // bufReadAvail is the read buffer's unread bytes.
 func (r *Runtime) bufReadAvail(st mem.Ref) []byte {
 	buf := r.ioField(st, bfRead)
-	if buf[0] != model.KBytes {
+	if buf.Kind != model.KBytes {
 		return nil
 	}
 	s := r.bytesOf(buf)
@@ -98,10 +98,10 @@ func (r *Runtime) rawRead(st mem.Ref, n int) ([]byte, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		return nil, false, nil
 	}
-	if v[0] != model.KBytes {
+	if v.Kind != model.KBytes {
 		return nil, false, raise("TypeError", "read() should return bytes")
 	}
 	s := r.bytesOf(v)
@@ -125,7 +125,7 @@ func (r *Runtime) bufRawWrite(st mem.Ref, b []byte) (int, bool, error) {
 		}
 		return 0, false, err
 	}
-	if res[0] == model.KNone {
+	if res.Kind == model.KNone {
 		return 0, true, nil
 	}
 	k, err := r.indexValue(res)
@@ -143,10 +143,10 @@ func (r *Runtime) bufRawWrite(st mem.Ref, b []byte) (int, bool, error) {
 // buffer.
 func (r *Runtime) bufFlush(st mem.Ref) error {
 	wb := r.ioField(st, bfWrite)
-	if wb[0] != model.KByteArray {
+	if wb.Kind != model.KByteArray {
 		return nil
 	}
-	ref := mem.Ref(wb[1])
+	ref := mem.Ref(wb.Payload)
 	for r.baLen(ref) > 0 {
 		n := r.baLen(ref)
 		w, blocked, err := r.bufRawWrite(st, r.baSlice(ref, 0, n))
@@ -172,7 +172,7 @@ func (r *Runtime) bufFlush(st mem.Ref) error {
 // remains (a failure loses it), then the rest is buffered. A non-blocking raw stream that would
 // block raises BlockingIOError with what was taken.
 func (r *Runtime) bufWrite(st mem.Ref, data []byte) (Value, error) {
-	wb := mem.Ref(r.ioField(st, bfWrite)[1])
+	wb := mem.Ref(r.ioField(st, bfWrite).Payload)
 	size := r.ioInt(st, bfSize)
 	if len(data) <= size-r.baLen(wb) {
 		return Int(int64(len(data))), r.baWriteAt(wb, r.baLen(wb), data)
@@ -256,13 +256,13 @@ func (r *Runtime) bufReadN(st mem.Ref, n int) (Value, error) {
 			if err != nil {
 				return Value{}, err
 			}
-			if chunk[0] == model.KNone {
+			if chunk.Kind == model.KNone {
 				if len(avail) == 0 {
 					return None, nil
 				}
 				return r.newBytes(string(avail))
 			}
-			if chunk[0] != model.KBytes {
+			if chunk.Kind != model.KBytes {
 				return Value{}, raise("TypeError", "readall() should return bytes")
 			}
 			return r.newBytes(string(avail) + r.bytesOf(chunk))
@@ -405,7 +405,7 @@ func init() {
 				}
 				vals[j] = kwv[i]
 			}
-			if vals[0][0] == model.KUnbound {
+			if vals[0].Kind == model.KUnbound {
 				return Value{}, raise("TypeError", "%s() missing required argument 'raw' (pos 1)", cls)
 			}
 			self, raw := args[0], vals[0]
@@ -547,7 +547,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if args[1][0] == model.KFloat {
+			if args[1].Kind == model.KFloat {
 				return Value{}, raise("TypeError", "an integer is required")
 			}
 			pos, err := r.sizeArg(args, 1)
@@ -603,8 +603,8 @@ func init() {
 				return Value{}, err
 			}
 			pos -= int64(len(r.bufReadAvail(st)))
-			if wb := r.ioField(st, bfWrite); wb[0] == model.KByteArray {
-				pos += int64(r.baLen(mem.Ref(wb[1])))
+			if wb := r.ioField(st, bfWrite); wb.Kind == model.KByteArray {
+				pos += int64(r.baLen(mem.Ref(wb.Payload)))
 			}
 			return Int(max(pos, 0)), nil
 		})
@@ -626,7 +626,7 @@ func init() {
 			if len(args) == 2 {
 				pos = args[1]
 			}
-			if pos[0] == model.KNone {
+			if pos.Kind == model.KNone {
 				if pos, err = r.callMethod(args[0], "tell"); err != nil {
 					return Value{}, err
 				}
@@ -884,7 +884,7 @@ func init() {
 				if err != nil {
 					return Value{}, err
 				}
-				if args[1][0] == value.KindString {
+				if args[1].Kind == value.KindString {
 					return Value{}, raise("TypeError", "a bytes-like object is required, not 'str'")
 				}
 				data, err := r.ioBuffer(args[1], "")
@@ -977,7 +977,7 @@ func init() {
 			if m.writer {
 				target = r.ioField(st, bfWriter)
 			}
-			if m.name == "read" && len(args) == 2 && args[1][0] == model.KNone {
+			if m.name == "read" && len(args) == 2 && args[1].Kind == model.KNone {
 				args = []Value{args[0], Int(-1)}
 			}
 			return r.callMethod(target, m.name, args[1:]...)
@@ -1030,6 +1030,6 @@ func (r *Runtime) chainContext(err, cause error) {
 		return
 	}
 	if prev, ok := r.caught(cause.(*PyError)); ok {
-		r.setExcField(mem.Ref(exc[1]), excContextF, prev)
+		r.setExcField(mem.Ref(exc.Payload), excContextF, prev)
 	}
 }

@@ -33,7 +33,7 @@ func (r *Runtime) sortOpen(x Value, sorted bool) (*sortRun, error) {
 	if sorted {
 		return run, nil
 	}
-	run.ref = mem.Ref(x[1])
+	run.ref = mem.Ref(x.Payload)
 	empty, err := r.heap.NewStorage(0, 0, value.ElemFmtHoley)
 	if err != nil {
 		r.dropRoots(run.mark - len(run.xs))
@@ -41,7 +41,7 @@ func (r *Runtime) sortOpen(x Value, sorted bool) (*sortRun, error) {
 	}
 	run.orig, run.empty = r.listItems(run.ref), empty
 	for i := range run.xs {
-		r.setElem(run.orig, i, value.Hole.Pair())
+		r.setElem(run.orig, i, value.Hole)
 	}
 	r.m.Pin(run.orig)
 	r.heap.SetInternal(uint32(run.ref), empty)
@@ -155,12 +155,12 @@ func (s *sortArrays) result() []Value {
 func (s *sortArrays) left() []Value {
 	var out []Value
 	for _, v := range s.va {
-		if v[0] != value.KindMissing {
+		if v.Kind != value.KindMissing {
 			out = append(out, v)
 		}
 	}
 	for _, v := range s.vb {
-		if v[0] != value.KindMissing {
+		if v.Kind != value.KindMissing {
 			out = append(out, v)
 		}
 	}
@@ -174,7 +174,7 @@ func (r *Runtime) sortGo(x, key Value, reverse, sorted bool) (Value, error) {
 		return Value{}, err
 	}
 	s := newSortArrays(slices.Clone(run.xs), nil)
-	if key[0] != model.KNone && key[0] != model.KUnbound {
+	if key.Kind != model.KNone && key.Kind != model.KUnbound {
 		s.ka = make([]Value, run.n)
 		s.kb = slices.Repeat([]Value{sortHole}, run.n)
 		for i, v := range s.va {

@@ -25,11 +25,11 @@ func (r *Runtime) localInitIsObject(cls Value) bool {
 }
 
 func (r *Runtime) localPrivate(self Value, name string) (Value, bool) {
-	cell, off, ok := r.privateEntry(mem.Ref(self[1]), name)
+	cell, off, ok := r.privateEntry(mem.Ref(self.Payload), name)
 	if !ok {
 		return Value{}, false
 	}
-	return r.heap.EntryRaw(cell, off).Pair(), true
+	return r.heap.EntryRaw(cell, off), true
 }
 
 func (r *Runtime) setLocalPrivate(self Value, name string, v Value) error {
@@ -37,7 +37,7 @@ func (r *Runtime) setLocalPrivate(self Value, name string, v Value) error {
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(self[1]), k, value.FromPair(v), value.PropPrivate)
+	return r.heap.AppendProp(uint32(self.Payload), k, v, value.PropPrivate)
 }
 
 // localNew is local_new: the instance, its arguments kept for the __init__ each new thread runs,
@@ -63,7 +63,7 @@ func (r *Runtime) localNew(args []Value, kwn []string, kwv []Value) (Value, erro
 		return Value{}, err
 	}
 	for i, n := range kwn {
-		if err := r.dictSetStr(mem.Ref(kw[1]), n, kwv[i]); err != nil {
+		if err := r.dictSetStr(mem.Ref(kw.Payload), n, kwv[i]); err != nil {
 			return Value{}, err
 		}
 	}
@@ -99,10 +99,10 @@ func (r *Runtime) localNewDict(self, dicts Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if err := r.dictSet(mem.Ref(dicts[1]), Int(r.cur.ident), d); err != nil {
+	if err := r.dictSet(mem.Ref(dicts.Payload), Int(r.cur.ident), d); err != nil {
 		return Value{}, err
 	}
-	r.heap.SetInternal(uint32(self[1]), uint32(d[1]))
+	r.heap.SetInternal(uint32(self.Payload), uint32(d.Payload))
 	return d, nil
 }
 
@@ -110,19 +110,19 @@ func (r *Runtime) localNewDict(self, dicts Value) (Value, error) {
 // first access makes it and runs the class's __init__ with the arguments the instance was made with;
 // should that fail, the dict is dropped, so the next access makes it again.
 func (r *Runtime) localDict(self Value) (Value, error) {
-	if self[0] != model.KObj {
+	if self.Kind != model.KObj {
 		return Value{}, raise("TypeError", "descriptor requires a '_thread._local' object but received '%s'", r.typeName(self))
 	}
 	dicts, ok := r.localPrivate(self, pkLocalDicts)
 	if !ok {
 		return Value{}, raise("SystemError", "Couldn't get thread-state dictionary")
 	}
-	d, ok, err := r.dictGet(mem.Ref(dicts[1]), Int(r.cur.ident))
+	d, ok, err := r.dictGet(mem.Ref(dicts.Payload), Int(r.cur.ident))
 	if err != nil {
 		return Value{}, err
 	}
 	if ok {
-		r.heap.SetInternal(uint32(self[1]), uint32(d[1]))
+		r.heap.SetInternal(uint32(self.Payload), uint32(d.Payload))
 		return d, nil
 	}
 	if d, err = r.localNewDict(self, dicts); err != nil {
@@ -140,13 +140,13 @@ func (r *Runtime) localDict(self Value) (Value, error) {
 		return Value{}, err
 	}
 	if _, err := r.callEx(fn, pos, parts[1]); err != nil {
-		if _, derr := r.dictDelete(mem.Ref(dicts[1]), Int(r.cur.ident)); derr != nil {
+		if _, derr := r.dictDelete(mem.Ref(dicts.Payload), Int(r.cur.ident)); derr != nil {
 			return Value{}, derr
 		}
 		return Value{}, err
 	}
 	// __init__ may have let another thread run, which pointed self at its own dict.
-	r.heap.SetInternal(uint32(self[1]), uint32(d[1]))
+	r.heap.SetInternal(uint32(self.Payload), uint32(d.Payload))
 	return d, nil
 }
 
@@ -155,7 +155,7 @@ func (r *Runtime) dropLocals(ident int64) {
 	kept := r.threadLocals[:0]
 	for _, w := range r.threadLocals {
 		self := r.weakTarget(w)
-		if self[0] == model.KNone {
+		if self.Kind == model.KNone {
 			r.disown(w)
 			continue
 		}
@@ -165,10 +165,10 @@ func (r *Runtime) dropLocals(ident int64) {
 			continue
 		}
 		// The storage the thread pointed self at last must not keep its dict alive.
-		if d, ok, _ := r.dictGet(mem.Ref(dicts[1]), Int(ident)); ok && r.heap.ObjInternal(uint32(self[1])) == uint32(d[1]) {
-			r.heap.SetInternal(uint32(self[1]), 0)
+		if d, ok, _ := r.dictGet(mem.Ref(dicts.Payload), Int(ident)); ok && r.heap.ObjInternal(uint32(self.Payload)) == uint32(d.Payload) {
+			r.heap.SetInternal(uint32(self.Payload), 0)
 		}
-		r.dictDelete(mem.Ref(dicts[1]), Int(ident))
+		r.dictDelete(mem.Ref(dicts.Payload), Int(ident))
 	}
 	clear(r.threadLocals[len(kept):])
 	r.threadLocals = kept
@@ -179,8 +179,8 @@ func init() {
 		return raise("AttributeError", "'%s' object attribute '%s' is read-only", r.tpName(r.classOf(self)), name)
 	}
 	nameArg := func(r *Runtime, v Value) (string, error) {
-		if s := r.unwrap(v); s[0] == value.KindString {
-			return r.m.ReadString(mem.Ref(s[1])), nil
+		if s := r.unwrap(v); s.Kind == value.KindString {
+			return r.m.ReadString(mem.Ref(s.Payload)), nil
 		}
 		return "", raise("TypeError", "attribute name must be string, not '%s'", r.typeName(v))
 	}
@@ -202,7 +202,7 @@ func init() {
 			}
 			// The type itself looks in the dict first; a subclass's data descriptors come first.
 			if r.classOf(args[0]) == r.hostClasses["_thread._local"] {
-				if v, ok := r.dictGetStr(mem.Ref(d[1]), name); ok {
+				if v, ok := r.dictGetStr(mem.Ref(d.Payload), name); ok {
 					return v, nil
 				}
 			}

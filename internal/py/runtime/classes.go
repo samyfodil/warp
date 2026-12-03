@@ -36,22 +36,22 @@ var clsFieldNames = [clsFields]string{"\x00PyMeta", "\x00PyLayout", "\x00PyName"
 func leadOff(f int) int { return value.ObjEntriesOff + f*value.PropEntrySize + value.PropValueOff }
 
 func (r *Runtime) clsField(ref mem.Ref, f int) Value {
-	return r.heap.ReadCellValue(uint32(ref), leadOff(f)).Pair()
+	return r.heap.ReadCellValue(uint32(ref), leadOff(f))
 }
 func (r *Runtime) setClsField(ref mem.Ref, f int, v Value) {
 	r.classChanged(ref)
-	r.heap.WriteCellValue(uint32(ref), leadOff(f), value.FromPair(v))
+	r.heap.WriteCellValue(uint32(ref), leadOff(f), v)
 }
 
 func (r *Runtime) clsName(ref mem.Ref) string {
-	return r.nameString(mem.Ref(r.clsField(ref, clsNameF)[1]))
+	return r.nameString(mem.Ref(r.clsField(ref, clsNameF).Payload))
 }
-func (r *Runtime) clsMRO(ref mem.Ref) mem.Ref { return mem.Ref(r.clsField(ref, clsMROF)[1]) }
+func (r *Runtime) clsMRO(ref mem.Ref) mem.Ref { return mem.Ref(r.clsField(ref, clsMROF).Payload) }
 
 // clsDict is a class's namespace as a mapping: the class cell itself, whose storage dictEntries
 // resolves.
 func (r *Runtime) clsDict(ref mem.Ref) mem.Ref { return ref }
-func (r *Runtime) clsBase(ref mem.Ref) int     { return int(r.clsField(ref, clsLayout)[1]) }
+func (r *Runtime) clsBase(ref mem.Ref) int     { return int(r.clsField(ref, clsLayout).Payload) }
 
 // linearization is a class's MRO: a builtin type's chain of bases, or a class's stored tuple.
 func (r *Runtime) linearization(c Value) []Value { return r.linearizationBuf(nil, c) }
@@ -59,9 +59,9 @@ func (r *Runtime) linearization(c Value) []Value { return r.linearizationBuf(nil
 // linearizationBuf is linearization written into buf's storage, which a caller that does not keep the
 // result gives a stack array: a lookup walks an MRO without a slice made for it.
 func (r *Runtime) linearizationBuf(buf []Value, c Value) []Value {
-	if c[0] == model.KType {
+	if c.Kind == model.KType {
 		out := buf[:0]
-		for id := int(c[1]); id >= 0; id = types[id].base {
+		for id := int(c.Payload); id >= 0; id = types[id].base {
 			out = append(out, typeValue(id))
 			if types[id].name == "ExceptionGroup" {
 				// Its second base, before Exception, as CPython's MRO has it.
@@ -70,7 +70,7 @@ func (r *Runtime) linearizationBuf(buf []Value, c Value) []Value {
 		}
 		return out
 	}
-	mro := r.clsMRO(mem.Ref(c[1]))
+	mro := r.clsMRO(mem.Ref(c.Payload))
 	out := buf[:0]
 	for i, n := 0, r.tupleLen(mro); i < n; i++ {
 		out = append(out, r.tupleAt(mro, i))
@@ -123,23 +123,23 @@ func c3(seqs [][]Value) ([]Value, bool) {
 // makeClass is the class statement's last step: the class from its name, bases and namespace.
 func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 	bs := []Value{typeValue(tyObject)}
-	if n := r.tupleLen(mem.Ref(bases[1])); n > 0 {
+	if n := r.tupleLen(mem.Ref(bases.Payload)); n > 0 {
 		bs = make([]Value, n)
 		for i := range bs {
-			bs[i] = r.tupleAt(mem.Ref(bases[1]), i)
+			bs[i] = r.tupleAt(mem.Ref(bases.Payload), i)
 		}
 	}
 	var seqs [][]Value
 	for _, b := range bs {
 		switch {
-		case b[0] == model.KClass && r.finalClasses[b] != "":
+		case b.Kind == model.KClass && r.finalClasses[b] != "":
 			return Value{}, raise("TypeError", "type '%s' is not an acceptable base type", r.finalClasses[b])
-		case b[0] == model.KClass:
-		case b[0] == model.KType && (b[1] == tyObject || b[1] == tyType || b[1] == tyModule || isExcType(int(b[1])) || valueBases[int(b[1])]):
-		case b[0] == model.KType && cpythonTypeDicts[types[b[1]].name] != nil && !cpythonBaseTypes[types[b[1]].name]:
-			return Value{}, raise("TypeError", "type '%s' is not an acceptable base type", typeTpName(int(b[1])))
-		case b[0] == model.KType:
-			return Value{}, raise("TypeError", "subclassing '%s' is not supported", types[b[1]].name)
+		case b.Kind == model.KClass:
+		case b.Kind == model.KType && (b.Payload == tyObject || b.Payload == tyType || b.Payload == tyModule || isExcType(int(b.Payload)) || valueBases[int(b.Payload)]):
+		case b.Kind == model.KType && cpythonTypeDicts[types[b.Payload].name] != nil && !cpythonBaseTypes[types[b.Payload].name]:
+			return Value{}, raise("TypeError", "type '%s' is not an acceptable base type", typeTpName(int(b.Payload)))
+		case b.Kind == model.KType:
+			return Value{}, raise("TypeError", "subclassing '%s' is not supported", types[b.Payload].name)
 		default:
 			return Value{}, raise("TypeError", "bases must be types")
 		}
@@ -158,10 +158,10 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 	// cannot share an instance.
 	base := tyObject
 	for _, m := range merged {
-		if m[0] != model.KType || m[1] == tyObject {
+		if m.Kind != model.KType || m.Payload == tyObject {
 			continue
 		}
-		id := int(m[1])
+		id := int(m.Payload)
 		layout := id
 		if isExcType(id) {
 			layout = tyBaseException
@@ -196,7 +196,7 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.heap.AppendProp(obj, k, value.FromPair(v), value.PropPrivate|value.PropWritable); err != nil {
+		if err := r.heap.AppendProp(obj, k, v, value.PropPrivate|value.PropWritable); err != nil {
 			return Value{}, err
 		}
 	}
@@ -206,7 +206,7 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 	nsRef := ref
 	// __new__ is a staticmethod, and __init_subclass__ and __class_getitem__ classmethods, without
 	// saying so, as type.__new__ makes them.
-	if fn, ok := r.dictGetStr(nsRef, "__new__"); ok && fn[0] == value.KindFunction {
+	if fn, ok := r.dictGetStr(nsRef, "__new__"); ok && fn.Kind == value.KindFunction {
 		sm, err := r.newDesc(descStatic, fn, None, None)
 		if err != nil {
 			return Value{}, err
@@ -216,7 +216,7 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 		}
 	}
 	for _, name := range []string{"__init_subclass__", "__class_getitem__"} {
-		if fn, ok := r.dictGetStr(nsRef, name); ok && fn[0] == value.KindFunction {
+		if fn, ok := r.dictGetStr(nsRef, name); ok && fn.Kind == value.KindFunction {
 			cm, err := r.newDesc(descClass, fn, None, None)
 			if err != nil {
 				return Value{}, err
@@ -241,7 +241,7 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 	}
 	// __qualname__ leaves the namespace for its own slot, as type.__new__ takes it.
 	if q, ok := r.dictGetStr(nsRef, "__qualname__"); ok {
-		if r.unwrap(q)[0] != value.KindString {
+		if r.unwrap(q).Kind != value.KindString {
 			return Value{}, raise("TypeError", "type __qualname__ must be a str, not %s", r.typeName(q))
 		}
 		k, err := r.newStr("__qualname__")
@@ -254,8 +254,8 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 		r.setClsField(ref, clsQual, r.unwrap(q))
 	}
 	// The class body's implicit __class__ cell, which its methods' super() reads, now holds the class.
-	if cell, ok := r.dictGetStr(nsRef, "__classcell__"); ok && cell[0] == value.KindBox {
-		r.boxSet(uint32(cell[1]), cls)
+	if cell, ok := r.dictGetStr(nsRef, "__classcell__"); ok && cell.Kind == value.KindBox {
+		r.boxSet(uint32(cell.Payload), cls)
 		k, err := r.newStr("__classcell__")
 		if err != nil {
 			return Value{}, err
@@ -273,20 +273,20 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 }
 
 func (r *Runtime) className(c Value) string {
-	if c[0] == model.KClass {
-		return r.clsName(mem.Ref(c[1]))
+	if c.Kind == model.KClass {
+		return r.clsName(mem.Ref(c.Payload))
 	}
-	return types[c[1]].name
+	return types[c.Payload].name
 }
 
 // lookup finds name along a class's MRO, builtin types' methods included. A class's answer is kept in
 // the method cache under its version tag (typeVersion), which no class of the MRO changing keeps.
 func (r *Runtime) lookup(cls Value, name string) (Value, bool) {
-	if cls[0] == model.KType {
-		return r.lookupFrom(r.builtinMRO(int(cls[1])), name)
+	if cls.Kind == model.KType {
+		return r.lookupFrom(r.builtinMRO(int(cls.Payload)), name)
 	}
 	var buf [8]Value
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return r.lookupFrom(r.linearizationBuf(buf[:], cls), name)
 	}
 	version := r.assignVersion(cls)
@@ -332,8 +332,8 @@ func (r *Runtime) lookupFrom(mro []Value, name string) (Value, bool) {
 	var key uint32
 	keyed, interned := false, false
 	for _, c := range mro {
-		if c[0] == model.KClass {
-			d := r.clsDict(mem.Ref(c[1]))
+		if c.Kind == model.KClass {
+			d := r.clsDict(mem.Ref(c.Payload))
 			if st := r.dictEntries(d); !r.isTable(st) {
 				if !keyed {
 					key, interned = r.nameKey(name)
@@ -343,14 +343,14 @@ func (r *Runtime) lookupFrom(mro []Value, name string) (Value, bool) {
 					continue
 				}
 				if cell, off, _, found := r.heap.OwnEntry(uint32(st), key, value.PropPrivate); found {
-					return r.heap.EntryRaw(cell, off).Pair(), true
+					return r.heap.EntryRaw(cell, off), true
 				}
 				continue
 			}
 			if v, ok := r.dictGetStr(d, name); ok {
 				return v, true
 			}
-		} else if id, ok := typeMethods[typeKey{int(c[1]), name}]; ok {
+		} else if id, ok := typeMethods[typeKey{int(c.Payload), name}]; ok {
 			return Value{model.KBuiltin, uint64(id)}, true
 		}
 	}
@@ -360,26 +360,26 @@ func (r *Runtime) lookupFrom(mro []Value, name string) (Value, bool) {
 // isMethod reports whether a class attribute binds to the instance it is read through: a function,
 // or a builtin type's method (a method descriptor), not a builtin function.
 func isMethod(v Value) bool {
-	if v[0] == model.KBuiltin {
-		if k, ok := builtinEntryKind(v[1]); ok {
+	if v.Kind == model.KBuiltin {
+		if k, ok := builtinEntryKind(v.Payload); ok {
 			return k == teMethod || k == teWrapper
 		}
-		return builtins[v[1]].owner != 0
+		return builtins[v.Payload].owner != 0
 	}
-	return v[0] == value.KindFunction
+	return v.Kind == value.KindFunction
 }
 
 // classOf is type(v): a builtin type or a class.
 func (r *Runtime) classOf(v Value) Value {
-	switch v[0] {
+	switch v.Kind {
 	case model.KObj, model.KExc:
-		return r.instClass(mem.Ref(v[1]))
+		return r.instClass(mem.Ref(v.Payload))
 	case model.KClass:
-		if m := r.metaOf(v); m[0] == model.KClass {
+		if m := r.metaOf(v); m.Kind == model.KClass {
 			return m
 		}
 	case model.KModule:
-		if c := r.moduleClass(v); c[0] == model.KClass {
+		if c := r.moduleClass(v); c.Kind == model.KClass {
 			return c
 		}
 	}
@@ -387,12 +387,12 @@ func (r *Runtime) classOf(v Value) Value {
 }
 
 func (r *Runtime) isSubclass(c, target Value) bool {
-	if c[0] == model.KType {
+	if c.Kind == model.KType {
 		// A builtin type's MRO is builtin types.
-		return target[0] == model.KType && isSubtype(int(c[1]), int(target[1]))
+		return target.Kind == model.KType && isSubtype(int(c.Payload), int(target.Payload))
 	}
-	if c[0] == model.KClass {
-		mro := r.clsMRO(mem.Ref(c[1]))
+	if c.Kind == model.KClass {
+		mro := r.clsMRO(mem.Ref(c.Payload))
 		for i := range r.tupleLen(mro) {
 			if r.tupleAt(mro, i) == target {
 				return true
@@ -408,12 +408,12 @@ func (r *Runtime) isSubclass(c, target Value) bool {
 	return false
 }
 
-func isClass(v Value) bool { return v[0] == model.KType || v[0] == model.KClass }
+func isClass(v Value) bool { return v.Kind == model.KType || v.Kind == model.KClass }
 
 // instDict is the attribute mapping of an instance or exception: the object itself, whose storage
 // dictEntries resolves.
 func (r *Runtime) instDict(v Value, create bool) (mem.Ref, bool, error) {
-	return mem.Ref(v[1]), true, nil
+	return mem.Ref(v.Payload), true, nil
 }
 
 func (r *Runtime) newObject(cls Value) (Value, error) { return r.newInstance(cls, None) }
@@ -437,8 +437,8 @@ func (r *Runtime) callClassKw(cls Value, args []Value, kwn []string, kwv []Value
 }
 
 // A bound method (or a super object) is a record of its function (class) and self.
-func (r *Runtime) methFunc(v Value) Value { return r.field(mem.Ref(v[1]), 0) }
-func (r *Runtime) methSelf(v Value) Value { return r.field(mem.Ref(v[1]), 1) }
+func (r *Runtime) methFunc(v Value) Value { return r.field(mem.Ref(v.Payload), 0) }
+func (r *Runtime) methSelf(v Value) Value { return r.field(mem.Ref(v.Payload), 1) }
 
 func (r *Runtime) newMethod(kind uint64, a, b Value) (Value, error) {
 	ref, err := r.newRecord(model.RecMethod, a, b)
@@ -477,7 +477,7 @@ func (r *Runtime) isNew(name string) bool { return name == "__new__" }
 // __new__ or a classmethod), that class is the type and nothing is the object, as super_getattro
 // passes NULL: a function comes back unbound and a classmethod binds the class itself.
 func (r *Runtime) superLookup(sup Value, name string) (Value, Value, Value, bool) {
-	ref := mem.Ref(sup[1])
+	ref := mem.Ref(sup.Payload)
 	after, self := r.field(ref, 0), r.field(ref, 1)
 	// In a metaclass's method self is a class whose metaclass's MRO holds after.
 	owner, obj := r.classOf(self), self
@@ -491,20 +491,20 @@ func (r *Runtime) superLookup(sup Value, name string) (Value, Value, Value, bool
 			continue
 		}
 		for _, m := range mro[i+1:] {
-			if m[0] == model.KClass {
-				if v, ok := r.dictGetStr(r.clsDict(mem.Ref(m[1])), name); ok {
+			if m.Kind == model.KClass {
+				if v, ok := r.dictGetStr(r.clsDict(mem.Ref(m.Payload)), name); ok {
 					return v, obj, owner, true
 				}
 				continue
 			}
 			// A builtin type's dict entry; a value kind's method binds the instance and runs on the
 			// value it carries (valueSelf).
-			if at, ok := typeResolved[typeKey{int(m[1]), name}]; ok && at.owner == int(m[1]) {
+			if at, ok := typeResolved[typeKey{int(m.Payload), name}]; ok && at.owner == int(m.Payload) {
 				if v, ok, err := r.typeEntryRaw(at.owner, at.entry); ok && err == nil {
 					return v, obj, owner, true
 				}
 			}
-			if id, ok := typeMethods[typeKey{int(m[1]), name}]; ok {
+			if id, ok := typeMethods[typeKey{int(m.Payload), name}]; ok {
 				return Value{model.KBuiltin, uint64(id)}, obj, owner, true
 			}
 		}
@@ -514,18 +514,18 @@ func (r *Runtime) superLookup(sup Value, name string) (Value, Value, Value, bool
 }
 
 // isInstance reports whether v is an instance of a user class (an object or an exception subclass).
-func isInstance(v Value) bool { return v[0] == model.KObj || v[0] == model.KExc }
+func isInstance(v Value) bool { return v.Kind == model.KObj || v.Kind == model.KExc }
 
 // special finds a special method on an instance's class, as CPython looks dunders up on the type.
 func (r *Runtime) special(v Value, name string) (Value, bool) {
-	if v[0] == model.KModule {
+	if v.Kind == model.KModule {
 		return r.moduleSpecial(v, name)
 	}
 	if !isInstance(v) {
 		return Value{}, false
 	}
 	c := r.classOf(v)
-	if c[0] != model.KClass {
+	if c.Kind != model.KClass {
 		return Value{}, false
 	}
 	return r.lookup(c, name)
@@ -537,7 +537,7 @@ func (r *Runtime) builtinSpecial(v Value, name string) (Value, bool) {
 	if b, ok := r.baseOf(v); ok {
 		v = b
 	}
-	id, ok := methods[methodKey{v[0], name}]
+	id, ok := methods[methodKey{v.Kind, name}]
 	return Value{model.KBuiltin, uint64(id)}, ok
 }
 
@@ -558,9 +558,9 @@ func (r *Runtime) callSpecialKw(fn, self Value, args []Value, kwn []string, kwv 
 			return r.call(fn, append(append(buf[:0], self), args...))
 		}
 		return r.callKw(fn, append([]Value{self}, args...), kwn, kwv)
-	case fn[0] == model.KDesc && r.descKind(fn) == descStatic:
+	case fn.Kind == model.KDesc && r.descKind(fn) == descStatic:
 		return r.callKw(r.descFn(fn, 0), args, kwn, kwv)
-	case fn[0] == model.KDesc && r.descKind(fn) == descClass:
+	case fn.Kind == model.KDesc && r.descKind(fn) == descClass:
 		return r.callKw(r.descFn(fn, 0), append([]Value{r.classOf(self)}, args...), kwn, kwv)
 	}
 	if r.isDataDesc(fn) {
@@ -613,7 +613,7 @@ func markSeqSlots(cls string, names ...string) {
 	}
 }
 
-func isSeqSlot(fn Value) bool { return fn[0] == model.KBuiltin && seqSlots[fn[1]] }
+func isSeqSlot(fn Value) bool { return fn.Kind == model.KBuiltin && seqSlots[fn.Payload] }
 
 // objBinary is a binary operator where an operand is an instance: a.__op__(b), then b.__rop__(a),
 // the reflected one first when b's class is a proper subclass of a's that defines it. A sequence
@@ -671,18 +671,18 @@ func (r *Runtime) objNumeric(a, b, fwd Value, hasFwd bool, rev Value, hasRev boo
 	// The right operand's reflected method goes first when its class derives from the left's and,
 	// both being classes of Python methods, overrides it (method_is_overloaded).
 	if hasRev && r.classOf(a) != r.classOf(b) && r.isSubclass(r.classOf(b), r.classOf(a)) && (!isInstance(a) || r.overloaded(r.classOf(a), r.classOf(b), revName)) {
-		if v, err := r.callSpecial(rev, b, a); err != nil || v[0] != model.KNotImplemented {
+		if v, err := r.callSpecial(rev, b, a); err != nil || v.Kind != model.KNotImplemented {
 			return v, true, err
 		}
 		hasRev = false
 	}
 	if hasFwd {
-		if v, err := r.callSpecial(fwd, a, b); err != nil || v[0] != model.KNotImplemented {
+		if v, err := r.callSpecial(fwd, a, b); err != nil || v.Kind != model.KNotImplemented {
 			return v, true, err
 		}
 	}
 	if hasRev && r.classOf(a) != r.classOf(b) {
-		if v, err := r.callSpecial(rev, b, a); err != nil || v[0] != model.KNotImplemented {
+		if v, err := r.callSpecial(rev, b, a); err != nil || v.Kind != model.KNotImplemented {
 			return v, true, err
 		}
 	}
@@ -712,20 +712,20 @@ func (r *Runtime) objCompare(op bytecode.Op, a, b Value) (Value, bool, error) {
 	fwd, hasFwd := r.special(a, names[0])
 	rev, hasRev := r.special(b, names[1])
 	if hasRev && r.classOf(a) != r.classOf(b) && r.isSubclass(r.classOf(b), r.classOf(a)) {
-		if v, err := r.callSpecial(rev, b, a); err != nil || v[0] != model.KNotImplemented {
+		if v, err := r.callSpecial(rev, b, a); err != nil || v.Kind != model.KNotImplemented {
 			return v, true, err
 		}
 		hasRev = false
 	}
 	if hasFwd {
-		if v, err := r.callSpecial(fwd, a, b); err != nil || v[0] != model.KNotImplemented {
+		if v, err := r.callSpecial(fwd, a, b); err != nil || v.Kind != model.KNotImplemented {
 			return v, true, err
 		}
 	} else if v, ok, err := r.builtinCompare(op, a, b); ok {
 		return v, true, err
 	}
 	if hasRev {
-		if v, err := r.callSpecial(rev, b, a); err != nil || v[0] != model.KNotImplemented {
+		if v, err := r.callSpecial(rev, b, a); err != nil || v.Kind != model.KNotImplemented {
 			return v, true, err
 		}
 	} else if v, ok, err := r.builtinCompare(reflectedCmp[op], b, a); ok {
@@ -750,9 +750,9 @@ func (r *Runtime) builtinCompare(op bytecode.Op, a, b Value) (Value, bool, error
 	if u == b {
 		return Value{}, false, nil
 	}
-	num := func(v Value) bool { return v[0] == model.KFloat || isIntLike(v) }
+	num := func(v Value) bool { return v.Kind == model.KFloat || isIntLike(v) }
 	switch {
-	case a[0] == u[0], num(a) && num(u), isAnySet(a) && isAnySet(u), isBytesLike(a) && isBytesLike(u):
+	case a.Kind == u.Kind, num(a) && num(u), isAnySet(a) && isAnySet(u), isBytesLike(a) && isBytesLike(u):
 	default:
 		return Value{}, false, nil
 	}
@@ -775,7 +775,7 @@ func (r *Runtime) cmpValue(op bytecode.Op, a, b Value) (Value, error) {
 func (r *Runtime) richCompare(op bytecode.Op, a, b Value) (Value, error) {
 	// A memoryview compares with any buffer: first as the left operand, reflected as the right.
 	viewEq := func(view, other Value) bool {
-		return (op == bytecode.OpPyEq || op == bytecode.OpPyNe) && view[0] == model.KMemView && r.isBuffer(other)
+		return (op == bytecode.OpPyEq || op == bytecode.OpPyNe) && view.Kind == model.KMemView && r.isBuffer(other)
 	}
 	if viewEq(a, b) {
 		eq, err := r.mvEqual(a, b)
@@ -834,7 +834,7 @@ func (r *Runtime) objTextValue(v Value, name string) (Value, bool, error) {
 // textOf is str(v), repr(v) or ascii(v) (name __str__ or __repr__) as a value: what an object's own
 // method returned when it returned a str subclass's instance.
 func (r *Runtime) textOf(v Value, name string, ascii bool) (Value, error) {
-	if v[0] == model.KObj || v[0] == model.KExc {
+	if v.Kind == model.KObj || v.Kind == model.KExc {
 		what := " while getting the str of an object"
 		if name == "__repr__" {
 			what = " while getting the repr of an object"
@@ -843,7 +843,7 @@ func (r *Runtime) textOf(v Value, name string, ascii bool) (Value, error) {
 			return Value{}, err
 		}
 		res, ok, err := r.objTextValue(v, name)
-		if !ok && name == "__str__" && v[0] == model.KObj {
+		if !ok && name == "__str__" && v.Kind == model.KObj {
 			// object.__str__ is the repr.
 			res, ok, err = r.objTextValue(v, "__repr__")
 		}
@@ -886,12 +886,12 @@ func (r *Runtime) dictGetStr(ref mem.Ref, s string) (Value, bool) {
 		if !found {
 			return Value{}, false
 		}
-		return r.heap.EntryRaw(cell, off).Pair(), true
+		return r.heap.EntryRaw(cell, off), true
 	}
 	t := r.dictEntries(ref)
 	if i, _, ok := r.dictStrIndex(t, s); ok {
 		g := r.heap.HtGeometry(uint32(t))
-		return r.heap.HtValue(g.Ref, g.DataBase, g.Stride, i).Pair(), true
+		return r.heap.HtValue(g.Ref, g.DataBase, g.Stride, i), true
 	}
 	return Value{}, false
 }
@@ -923,10 +923,10 @@ func (r *Runtime) dictSetStr(ref mem.Ref, s string, v Value) error {
 			r.classChanged(ref)
 		}
 		if cell, off, _, found := r.heap.OwnEntry(uint32(st), name, value.PropPrivate); found {
-			r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(v))
+			r.heap.WriteCellValue(cell, off+value.PropValueOff, v)
 			return nil
 		}
-		return r.heap.AppendProp(uint32(st), name, value.FromPair(v), dictEntryFlags)
+		return r.heap.AppendProp(uint32(st), name, v, dictEntryFlags)
 	}
 	k, err := r.newStr(s)
 	if err != nil {
@@ -985,7 +985,7 @@ func (r *Runtime) newProperty(fget, fset, fdel, doc Value) (Value, error) {
 		return Value{}, err
 	}
 	getterDoc := 0
-	if doc[0] == model.KNone && fget[0] != model.KNone {
+	if doc.Kind == model.KNone && fget.Kind != model.KNone {
 		d, err := r.getAttr(fget, "__doc__")
 		switch {
 		case err == nil:
@@ -994,8 +994,8 @@ func (r *Runtime) newProperty(fget, fset, fdel, doc Value) (Value, error) {
 			return Value{}, err
 		}
 	}
-	r.setField(mem.Ref(p[1]), descDocF, doc)
-	r.setField(mem.Ref(p[1]), descDocF+1, rawInt(int64(getterDoc)))
+	r.setField(mem.Ref(p.Payload), descDocF, doc)
+	r.setField(mem.Ref(p.Payload), descDocF+1, rawInt(int64(getterDoc)))
 	return p, nil
 }
 
@@ -1006,19 +1006,19 @@ const descDocF = 4
 // descNameF holds the name a property was assigned to (__set_name__).
 const descNameF = 6
 
-func (r *Runtime) descKind(v Value) int { return int(r.intField(mem.Ref(v[1]), 0)) }
+func (r *Runtime) descKind(v Value) int { return int(r.intField(mem.Ref(v.Payload), 0)) }
 
 // descFn is a descriptor's function i: a staticmethod's or classmethod's function, a property's
 // fget, fset or fdel.
-func (r *Runtime) descFn(v Value, i int) Value { return r.field(mem.Ref(v[1]), 1+i) }
+func (r *Runtime) descFn(v Value, i int) Value { return r.field(mem.Ref(v.Payload), 1+i) }
 
 func (r *Runtime) isProperty(v Value) bool {
-	return v[0] == model.KDesc && r.descKind(v) == descProperty
+	return v.Kind == model.KDesc && r.descKind(v) == descProperty
 }
 
 func (r *Runtime) propertyGet(p, obj Value, name string) (Value, error) {
 	fget := r.descFn(p, 0)
-	if fget[0] == model.KNone {
+	if fget.Kind == model.KNone {
 		return Value{}, raise("AttributeError", "property '%s' of '%s' object has no getter", name, r.typeName(obj))
 	}
 	return r.call(fget, []Value{obj})
@@ -1027,11 +1027,11 @@ func (r *Runtime) propertyGet(p, obj Value, name string) (Value, error) {
 // bindAttr is a class attribute read through an instance (obj) or the class itself (obj unbound):
 // a function binds obj, a staticmethod gives its function, a classmethod binds the class.
 func (r *Runtime) bindAttr(v, obj, cls Value) (Value, error) {
-	if v[0] == model.KBuiltin {
-		if k, ok := builtinEntryKind(v[1]); ok {
+	if v.Kind == model.KBuiltin {
+		if k, ok := builtinEntryKind(v.Payload); ok {
 			switch k {
 			case teClassMethod:
-				if obj[0] != model.KUnbound && !isClass(cls) {
+				if obj.Kind != model.KUnbound && !isClass(cls) {
 					cls = r.classOf(obj)
 				}
 				return r.newMethod(model.KMeth, v, cls)
@@ -1040,7 +1040,7 @@ func (r *Runtime) bindAttr(v, obj, cls Value) (Value, error) {
 			}
 		}
 	}
-	if v[0] == model.KDesc {
+	if v.Kind == model.KDesc {
 		f := r.descFn(v, 0)
 		switch r.descKind(v) {
 		case descStatic:
@@ -1050,7 +1050,7 @@ func (r *Runtime) bindAttr(v, obj, cls Value) (Value, error) {
 		}
 		return v, nil
 	}
-	if obj[0] == model.KUnbound {
+	if obj.Kind == model.KUnbound {
 		return v, nil
 	}
 	return r.bind(v, obj)
@@ -1058,8 +1058,8 @@ func (r *Runtime) bindAttr(v, obj, cls Value) (Value, error) {
 
 // methodOf is loadMethod's form of bindAttr: the callable and the self to pass, unbound for none.
 func (r *Runtime) methodOf(v, obj, cls Value) (Value, Value, error) {
-	if v[0] == model.KBuiltin {
-		if k, ok := builtinEntryKind(v[1]); ok {
+	if v.Kind == model.KBuiltin {
+		if k, ok := builtinEntryKind(v.Payload); ok {
 			switch k {
 			case teClassMethod:
 				return v, cls, nil
@@ -1068,7 +1068,7 @@ func (r *Runtime) methodOf(v, obj, cls Value) (Value, Value, error) {
 			}
 		}
 	}
-	if v[0] == model.KDesc {
+	if v.Kind == model.KDesc {
 		f := r.descFn(v, 0)
 		switch r.descKind(v) {
 		case descStatic:
@@ -1078,7 +1078,7 @@ func (r *Runtime) methodOf(v, obj, cls Value) (Value, Value, error) {
 		}
 		return v, Value{}, nil
 	}
-	if obj[0] != model.KUnbound && isMethod(v) {
+	if obj.Kind != model.KUnbound && isMethod(v) {
 		return v, obj, nil
 	}
 	return v, Value{}, nil
@@ -1087,21 +1087,21 @@ func (r *Runtime) methodOf(v, obj, cls Value) (Value, Value, error) {
 // slotNames is the attribute names an instance of cls may hold when every class in its MRO declares
 // __slots__ (slotted false otherwise: its instances have a __dict__).
 func (r *Runtime) slotNames(cls Value) (allowed map[string]bool, slotted bool) {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return nil, false
 	}
-	if _, ok := r.dictGetStr(r.clsDict(mem.Ref(cls[1])), "__slots__"); !ok && !r.noInstanceDict(cls) {
+	if _, ok := r.dictGetStr(r.clsDict(mem.Ref(cls.Payload)), "__slots__"); !ok && !r.noInstanceDict(cls) {
 		return nil, false
 	}
 	allowed = map[string]bool{}
 	for _, c := range r.linearization(cls) {
-		if c[0] != model.KClass {
+		if c.Kind != model.KClass {
 			continue
 		}
-		slots, ok := r.dictGetStr(r.clsDict(mem.Ref(c[1])), "__slots__")
+		slots, ok := r.dictGetStr(r.clsDict(mem.Ref(c.Payload)), "__slots__")
 		if !ok {
 			if r.noInstanceDict(c) {
-				if _, _, ok := r.privateEntry(mem.Ref(c[1]), pkWeakList); ok {
+				if _, _, ok := r.privateEntry(mem.Ref(c.Payload), pkWeakList); ok {
 					allowed["__weakref__"] = true
 				}
 				continue
@@ -1109,7 +1109,7 @@ func (r *Runtime) slotNames(cls Value) (allowed map[string]bool, slotted bool) {
 			return nil, false
 		}
 		names := []Value{slots}
-		if r.unwrap(slots)[0] != value.KindString {
+		if r.unwrap(slots).Kind != value.KindString {
 			names, _ = r.items(slots)
 		}
 		for _, n := range names {
@@ -1130,7 +1130,7 @@ func (r *Runtime) markNoDict(cls Value) error {
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(cls[1]), k, value.FromPair(Bool(true)), value.PropPrivate)
+	return r.heap.AppendProp(uint32(cls.Payload), k, Bool(true), value.PropPrivate)
 }
 
 // pkWeakList marks a native class without a __dict__ whose instances still take weak references
@@ -1142,14 +1142,14 @@ func (r *Runtime) markWeakList(cls Value) error {
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(cls[1]), k, value.FromPair(Bool(true)), value.PropPrivate)
+	return r.heap.AppendProp(uint32(cls.Payload), k, Bool(true), value.PropPrivate)
 }
 
 func (r *Runtime) noInstanceDict(cls Value) bool {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return false
 	}
-	_, _, ok := r.privateEntry(mem.Ref(cls[1]), pkNoDict)
+	_, _, ok := r.privateEntry(mem.Ref(cls.Payload), pkNoDict)
 	return ok
 }
 

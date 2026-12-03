@@ -369,7 +369,7 @@ func (r *Runtime) typeEntryGet(at teAt, obj, cls Value) (Value, bool, error) {
 	}
 	switch at.entry.kind {
 	case teMethod, teWrapper:
-		if obj[0] == model.KUnbound {
+		if obj.Kind == model.KUnbound {
 			return v, true, nil
 		}
 		// The method binds the instance; a value kind's runs on the builtin value a subclass's
@@ -382,7 +382,7 @@ func (r *Runtime) typeEntryGet(at teAt, obj, cls Value) (Value, bool, error) {
 	case teStatic:
 		return r.descFn(v, 0), true, nil
 	case teGetSet, teMember:
-		if obj[0] != model.KUnbound {
+		if obj.Kind != model.KUnbound {
 			return Value{}, false, nil
 		}
 	}
@@ -433,7 +433,7 @@ func (r *Runtime) classBuiltinAttr(cls Value, name string) (Value, bool, error) 
 // builtinMROEntry is the entry of name that the first builtin type of cls's MRO defining it holds,
 // skipping object when skipObject. It reads a class's MRO tuple in place.
 func (r *Runtime) builtinMROEntry(cls Value, name string, skipObject bool) (teAt, bool) {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		for _, c := range r.linearization(cls) {
 			if at, ok := resolvedAt(c, name, skipObject); ok {
 				return at, true
@@ -441,7 +441,7 @@ func (r *Runtime) builtinMROEntry(cls Value, name string, skipObject bool) (teAt
 		}
 		return teAt{}, false
 	}
-	mro := r.clsMRO(mem.Ref(cls[1]))
+	mro := r.clsMRO(mem.Ref(cls.Payload))
 	for i, n := 0, r.tupleLen(mro); i < n; i++ {
 		if at, ok := resolvedAt(r.tupleAt(mro, i), name, skipObject); ok {
 			return at, true
@@ -451,11 +451,11 @@ func (r *Runtime) builtinMROEntry(cls Value, name string, skipObject bool) (teAt
 }
 
 func resolvedAt(c Value, name string, skipObject bool) (teAt, bool) {
-	if c[0] != model.KType || skipObject && c[1] == tyObject {
+	if c.Kind != model.KType || skipObject && c.Payload == tyObject {
 		return teAt{}, false
 	}
-	at, ok := typeResolved[typeKey{int(c[1]), name}]
-	return at, ok && at.owner == int(c[1])
+	at, ok := typeResolved[typeKey{int(c.Payload), name}]
+	return at, ok && at.owner == int(c.Payload)
 }
 
 // instanceBuiltinAttr is name read from an instance through the builtin types in its class's MRO.
@@ -500,7 +500,7 @@ func (r *Runtime) typeDictOf(id int) (Value, bool, error) {
 		if !ok {
 			continue
 		}
-		if err := r.dictSetStr(mem.Ref(d[1]), es[i].name, v); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), es[i].name, v); err != nil {
 			return Value{}, true, err
 		}
 	}
@@ -530,8 +530,8 @@ func missingTypeEntries() map[string][]string {
 
 // builtinRepr is a builtin's repr: a module's function, or the descriptor a type's dict holds.
 func builtinRepr(v Value) string {
-	name := builtins[v[1]].name
-	d := descOf(v[1])
+	name := builtins[v.Payload].name
+	d := descOf(v.Payload)
 	if d.entry == nil {
 		return "<built-in function " + name + ">"
 	}
@@ -603,7 +603,7 @@ func (r *Runtime) boundBuiltinAttr(m, f Value, name string) (Value, bool, error)
 		case "__name__", "__qualname__":
 			return fname, true, nil
 		case "__module__":
-			if mod[0] == model.KNone {
+			if mod.Kind == model.KNone {
 				return None, true, nil
 			}
 			v, err := r.getAttr(mod, "__name__")
@@ -616,20 +616,20 @@ func (r *Runtime) boundBuiltinAttr(m, f Value, name string) (Value, bool, error)
 	if name == "__self__" {
 		return r.methSelf(m), true, nil
 	}
-	d := descOf(f[1])
+	d := descOf(f.Payload)
 	if d.entry == nil {
 		switch name {
 		case "__name__", "__qualname__":
-			v, err := r.newStr(builtins[f[1]].name)
+			v, err := r.newStr(builtins[f.Payload].name)
 			return v, true, err
 		case "__module__":
-			if mod := r.builtinModuleName(f[1]); mod != "" {
+			if mod := r.builtinModuleName(f.Payload); mod != "" {
 				v, err := r.newStr(mod)
 				return v, true, err
 			}
 			return None, true, nil
 		case "__doc__", "__text_signature__":
-			v, err := r.builtinDoc(f[1], name)
+			v, err := r.builtinDoc(f.Payload, name)
 			return v, true, err
 		}
 		return Value{}, false, nil
@@ -678,8 +678,8 @@ func (r *Runtime) builtinNew(t int, args []Value, kwn []string, kwv []Value) (Va
 	if fillingInit[t] {
 		rest, kwn, kwv = nil, nil, nil
 	}
-	if cls[0] == model.KType {
-		if int(cls[1]) != t {
+	if cls.Kind == model.KType {
+		if int(cls.Payload) != t {
 			return Value{}, raise("TypeError", "%s.__new__(%s) is not safe, use %s.__new__()", tn, r.className(cls), r.className(cls))
 		}
 		if isExcType(t) {
@@ -693,7 +693,7 @@ func (r *Runtime) builtinNew(t int, args []Value, kwn []string, kwv []Value) (Va
 	if isExcType(t) {
 		e, err := r.newExc(t, rest)
 		if err == nil {
-			r.setObjClass(mem.Ref(e[1]), cls)
+			r.setObjClass(mem.Ref(e.Payload), cls)
 		}
 		return e, err
 	}
@@ -706,7 +706,7 @@ func (r *Runtime) builtinNew(t int, args []Value, kwn []string, kwv []Value) (Va
 
 // attrDescEntry is the table entry a builtin getset or member descriptor stands for.
 func (r *Runtime) attrDescEntry(d Value) (string, int, *typeEntry) {
-	name, t := r.m.ReadString(mem.Ref(r.descFn(d, 0)[1])), int(r.descFn(d, 1)[1])
+	name, t := r.m.ReadString(mem.Ref(r.descFn(d, 0).Payload)), int(r.descFn(d, 1).Payload)
 	es := typeEntries[t]
 	for i := range es {
 		if es[i].name == name {
@@ -740,7 +740,7 @@ func (r *Runtime) builtinAttrDescAttr(d Value, name string) (Value, bool, error)
 // read as the type's own code answers it (on the builtin value a subclass instance carries).
 func (r *Runtime) attrDescGet(d, obj Value) (Value, error) {
 	n, t, _ := r.attrDescEntry(d)
-	if obj[0] == model.KNone {
+	if obj.Kind == model.KNone {
 		return d, nil
 	}
 	if !r.instanceOfType(obj, t) {
@@ -783,15 +783,15 @@ func descriptorTypeMethods() {
 				return Value{}, err
 			}
 			self, obj := args[0], args[1]
-			d := descOf(self[1])
-			if self[0] != model.KBuiltin || d.entry == nil {
+			d := descOf(self.Payload)
+			if self.Kind != model.KBuiltin || d.entry == nil {
 				return Value{}, raise("TypeError", "descriptor '__get__' requires a '%s' object but received a '%s'", types[t].name, r.typeName(self))
 			}
 			if d.entry.kind == teClassMethod {
 				cls := Value{}
-				if len(args) == 3 && args[2][0] != model.KNone {
+				if len(args) == 3 && args[2].Kind != model.KNone {
 					cls = args[2]
-				} else if obj[0] != model.KNone {
+				} else if obj.Kind != model.KNone {
 					cls = r.classOf(obj)
 				} else {
 					return Value{}, raise("TypeError", "descriptor '%s' for type '%s' needs either an object or a type", d.entry.name, types[d.objclass].name)
@@ -804,7 +804,7 @@ func descriptorTypeMethods() {
 				}
 				return r.newMethod(model.KMeth, self, cls)
 			}
-			if obj[0] == model.KNone {
+			if obj.Kind == model.KNone {
 				return self, nil
 			}
 			if !r.instanceOfType(obj, d.objclass) {
@@ -813,7 +813,7 @@ func descriptorTypeMethods() {
 			return r.newMethod(model.KMeth, self, obj)
 		})
 		defType(t, "__reduce__", func(r *Runtime, args []Value) (Value, error) {
-			d := descOf(args[0][1])
+			d := descOf(args[0].Payload)
 			return getattrReduce(r, typeValue(d.objclass), d.entry.name)
 		})
 	}
@@ -823,7 +823,7 @@ func descriptorTypeMethods() {
 			if err := arity("__get__", args, 2, 3); err != nil {
 				return Value{}, err
 			}
-			if args[1][0] == model.KNone {
+			if args[1].Kind == model.KNone {
 				return args[0], nil
 			}
 			if r.isMember(args[0]) {
@@ -871,23 +871,23 @@ func descriptorTypeMethods() {
 	}
 	defType(tyBuiltin, "__reduce__", func(r *Runtime, args []Value) (Value, error) {
 		f := args[0]
-		if f[0] == model.KMeth {
-			return getattrReduce(r, r.methSelf(f), builtins[r.methFunc(f)[1]].name)
+		if f.Kind == model.KMeth {
+			return getattrReduce(r, r.methSelf(f), builtins[r.methFunc(f).Payload].name)
 		}
-		if d := descOf(f[1]); d.entry != nil && d.entry.kind == teNew {
+		if d := descOf(f.Payload); d.entry != nil && d.entry.kind == teNew {
 			return getattrReduce(r, typeValue(d.objclass), "__new__")
 		}
-		return r.newStr(builtins[f[1]].name)
+		return r.newStr(builtins[f.Payload].name)
 	})
 	defType(tyMethodWrapperID(), "__reduce__", func(r *Runtime, args []Value) (Value, error) {
-		return getattrReduce(r, r.methSelf(args[0]), builtins[r.methFunc(args[0])[1]].name)
+		return getattrReduce(r, r.methSelf(args[0]), builtins[r.methFunc(args[0]).Payload].name)
 	})
 	defType(tyMethod, "__reduce__", func(r *Runtime, args []Value) (Value, error) {
 		n, err := r.getAttr(r.methFunc(args[0]), "__name__")
 		if err != nil {
 			return Value{}, err
 		}
-		return getattrReduce(r, r.methSelf(args[0]), r.m.ReadString(mem.Ref(n[1])))
+		return getattrReduce(r, r.methSelf(args[0]), r.m.ReadString(mem.Ref(n.Payload)))
 	})
 }
 
@@ -926,7 +926,7 @@ func (r *Runtime) selfCheck(id uint64, args []Value) error {
 		if len(args) == 0 {
 			return raise("TypeError", "unbound method %s() needs an argument", builtins[id].name)
 		}
-		if !slices.Contains(ks, args[0][0]) && !slices.Contains(ks, r.unwrap(args[0])[0]) {
+		if !slices.Contains(ks, args[0].Kind) && !slices.Contains(ks, r.unwrap(args[0]).Kind) {
 			return raise("TypeError", "descriptor '%s' doesn't apply to a '%s' object", builtins[id].name, r.typeName(args[0]))
 		}
 	}

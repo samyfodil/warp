@@ -87,15 +87,15 @@ func keywordBuiltins() {
 		}
 		obj := kwOr(kw, args, 0, "object", Value{})
 		encv, errv := kwOr(kw, args, 1, "encoding", Value{}), kwOr(kw, args, 2, "errors", Value{})
-		if encv[0] == 0 && errv[0] == 0 {
-			if obj[0] == 0 {
+		if encv.Kind == 0 && errv.Kind == 0 {
+			if obj.Kind == 0 {
 				return str(r, nil)
 			}
 			return str(r, []Value{obj})
 		}
 		enc, errs := "utf-8", "strict"
 		for i, v := range []Value{encv, errv} {
-			if v[0] == 0 {
+			if v.Kind == 0 {
 				continue
 			}
 			s, ok := r.strValue(v)
@@ -104,10 +104,10 @@ func keywordBuiltins() {
 			}
 			*[]*string{&enc, &errs}[i] = s
 		}
-		if obj[0] == 0 {
+		if obj.Kind == 0 {
 			return r.newStr("")
 		}
-		if obj[0] == value.KindString {
+		if obj.Kind == value.KindString {
 			return Value{}, raise("TypeError", "decoding str is not supported")
 		}
 		data, err := r.bytesArg(obj)
@@ -127,7 +127,7 @@ func keywordBuiltins() {
 		return splitlines(r, args)
 	})
 	defKw(value.KindString, "format", nil, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
-		return r.strFormat(r.m.ReadString(mem.Ref(args[0][1])), args[1:], kw, Value{})
+		return r.strFormat(r.m.ReadString(mem.Ref(args[0].Payload)), args[1:], kw, Value{})
 	})
 	defKw(0, "property", []string{"fget", "fset", "fdel", "doc"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		if err := arity("property", args, 0, 4); err != nil {
@@ -151,7 +151,7 @@ func keywordBuiltins() {
 			for i, k := range kwn {
 				switch k {
 				case "key":
-					if kwv[i][0] != model.KUnbound {
+					if kwv[i].Kind != model.KUnbound {
 						key = kwv[i]
 					}
 				case "reverse":
@@ -220,12 +220,12 @@ func keywordBuiltins() {
 			return Value{}, err
 		}
 		if len(args) == 1 {
-			if err := r.update(mem.Ref(d[1]), args[0]); err != nil {
+			if err := r.update(mem.Ref(d.Payload), args[0]); err != nil {
 				return Value{}, err
 			}
 		}
 		for i, k := range kwn {
-			if err := r.dictSetStr(mem.Ref(d[1]), k, kwv[i]); err != nil {
+			if err := r.dictSetStr(mem.Ref(d.Payload), k, kwv[i]); err != nil {
 				return Value{}, err
 			}
 		}
@@ -302,7 +302,7 @@ func splitWhitespace(s string, max int, space func(rune) bool) []string {
 
 // sortKeys is each item's key: key(item), or the item itself when key is absent or None.
 func (r *Runtime) sortKeys(xs []Value, key Value) ([]Value, error) {
-	if key[0] == model.KUnbound || key[0] == model.KNone {
+	if key.Kind == model.KUnbound || key.Kind == model.KNone {
 		return xs, nil
 	}
 	keys := make([]Value, len(xs))
@@ -329,9 +329,9 @@ func (r *Runtime) intBase(v, base Value) (Value, error) {
 	}
 	b := int(b64)
 	var s string
-	switch u := r.unwrap(v); u[0] {
+	switch u := r.unwrap(v); u.Kind {
 	case value.KindString:
-		s = strings.TrimSpace(numericText(r.m.ReadString(mem.Ref(u[1]))))
+		s = strings.TrimSpace(numericText(r.m.ReadString(mem.Ref(u.Payload))))
 	case model.KBytes, model.KByteArray:
 		s = strings.Trim(r.bytesOf(u), " \t\n\r\v\f")
 	default:

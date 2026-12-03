@@ -62,7 +62,7 @@ func init() {
 		if err := arity("__bytes__", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		if args[0][0] == model.KBytes {
+		if args[0].Kind == model.KBytes {
 			return args[0], nil
 		}
 		return r.newBytes(r.bytesOf(r.unwrap(args[0])))
@@ -79,7 +79,7 @@ func init() {
 		if err := arity("__alloc__", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		return Int(int64(r.baAlloc(mem.Ref(r.unwrap(args[0])[1])))), nil
+		return Int(int64(r.baAlloc(mem.Ref(r.unwrap(args[0]).Payload)))), nil
 	})
 	baInit := func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		self := r.unwrap(args[0])
@@ -87,7 +87,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		return None, r.baStore(mem.Ref(self[1]), r.bytesOf(fresh))
+		return None, r.baStore(mem.Ref(self.Payload), r.bytesOf(fresh))
 	}
 	defType(tyBytearray, "__init__", func(r *Runtime, args []Value) (Value, error) { return baInit(r, args, nil, nil) })
 	builtins[typeMethods[typeKey{tyBytearray, "__init__"}]].kw = baInit

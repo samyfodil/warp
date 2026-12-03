@@ -27,17 +27,17 @@ func (r *Runtime) newComplex(c cplx) (Value, error) {
 }
 
 func (r *Runtime) cplxOf(v Value) cplx {
-	ref := mem.Ref(v[1])
-	return cplx{math.Float64frombits(r.field(ref, 0)[1]), math.Float64frombits(r.field(ref, 1)[1])}
+	ref := mem.Ref(v.Payload)
+	return cplx{math.Float64frombits(r.field(ref, 0).Payload), math.Float64frombits(r.field(ref, 1).Payload)}
 }
 
 // asCplx is a complex operand: a complex, or an int or float as complex(x, 0).
 func (r *Runtime) asCplx(v Value) (cplx, bool, error) {
 	switch {
-	case v[0] == model.KComplex:
+	case v.Kind == model.KComplex:
 		return r.cplxOf(v), true, nil
-	case v[0] == model.KFloat:
-		return cplx{math.Float64frombits(v[1]), 0}, true, nil
+	case v.Kind == model.KFloat:
+		return cplx{math.Float64frombits(v.Payload), 0}, true, nil
 	case isIntLike(v):
 		f, err := r.toFloatChecked(v)
 		return cplx{f, 0}, true, err
@@ -47,11 +47,11 @@ func (r *Runtime) asCplx(v Value) (cplx, bool, error) {
 
 // toFloatChecked is an int or float as a float, OverflowError past the float range.
 func (r *Runtime) toFloatChecked(v Value) (float64, error) {
-	if v[0] == model.KFloat {
-		return math.Float64frombits(v[1]), nil
+	if v.Kind == model.KFloat {
+		return math.Float64frombits(v.Payload), nil
 	}
-	if v[0] != value.KindBigInt {
-		return float64(int64(v[1])), nil
+	if v.Kind != value.KindBigInt {
+		return float64(int64(v.Payload)), nil
 	}
 	f, _ := new(big.Float).SetInt(r.bigOf(v)).Float64()
 	if math.IsInf(f, 0) {
@@ -260,11 +260,11 @@ func (r *Runtime) complexNew(args []Value, kw map[string]Value) (Value, error) {
 	if len(args) > 1 {
 		im, okIm = args[1], true
 	}
-	if okRe && re[0] == value.KindString {
+	if okRe && re.Kind == value.KindString {
 		if okIm {
 			return Value{}, raise("TypeError", "complex() can't take second arg if first is a string")
 		}
-		c, ok := parseComplex(r.m.ReadString(mem.Ref(re[1])))
+		c, ok := parseComplex(r.m.ReadString(mem.Ref(re.Payload)))
 		if !ok {
 			return Value{}, raise("ValueError", "complex() arg is a malformed string")
 		}
@@ -306,17 +306,17 @@ func (r *Runtime) complexNew(args []Value, kw map[string]Value) (Value, error) {
 		}
 	}
 	if okIm {
-		if im[0] == value.KindString {
+		if im.Kind == value.KindString {
 			return Value{}, raise("TypeError", "complex() second arg can't be a string")
 		}
 		if b, err = part(im, "second argument"); err != nil {
 			return Value{}, err
 		}
 		res := cplx{a.re, b.re}
-		if im[0] == model.KComplex {
+		if im.Kind == model.KComplex {
 			res.re -= b.im
 		}
-		if re[0] == model.KComplex {
+		if re.Kind == model.KComplex {
 			res.im += a.im
 		}
 		return r.newComplex(res)

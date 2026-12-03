@@ -18,7 +18,7 @@ func TestCoreListAppend(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.hold(l)
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	const n = 200_000
 	for i := range n {
 		if v, err := listAppendFn(r, []Value{l, Int(int64(i))}); err != nil || v != None {
@@ -54,7 +54,7 @@ func TestCoreRoomBlack(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.hold(l)
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	r.m.SetAllocBlack(true)
 	before := r.listItems(ref)
 	for i := range 40 {
@@ -102,7 +102,7 @@ ys.clear()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := listClearFn(r, []Value{l}); err != nil || v != None || r.listLen(mem.Ref(l[1])) != 0 {
+	if v, err := listClearFn(r, []Value{l}); err != nil || v != None || r.listLen(mem.Ref(l.Payload)) != 0 {
 		t.Fatalf("clear: %v, %v", v, err)
 	}
 }

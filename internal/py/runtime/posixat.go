@@ -79,7 +79,7 @@ func init() {
 			return Value{}, err
 		}
 		mode := 0o777
-		if mv := kwOr(kw, args, 2, "mode", Value{}); mv[0] != 0 {
+		if mv := kwOr(kw, args, 2, "mode", Value{}); mv.Kind != 0 {
 			if mode, err = r.clinicInt(mv); err != nil {
 				return Value{}, err
 			}
@@ -173,7 +173,7 @@ func init() {
 			return Value{}, err
 		}
 		mode := 0o777
-		if mv := kwOr(kw, args, 1, "mode", Value{}); mv[0] != 0 {
+		if mv := kwOr(kw, args, 1, "mode", Value{}); mv.Kind != 0 {
 			var err error
 			if mode, err = r.clinicInt(mv); err != nil {
 				return Value{}, err
@@ -292,7 +292,7 @@ func init() {
 		if err := r.pathArgs(args, kw, src, dst); err != nil {
 			return Value{}, err
 		}
-		if tv := kwOr(kw, args, 2, "target_is_directory", Value{}); tv[0] != 0 {
+		if tv := kwOr(kw, args, 2, "target_is_directory", Value{}); tv.Kind != 0 {
 			if _, err := r.truth(tv); err != nil {
 				return Value{}, err
 			}
@@ -325,7 +325,7 @@ func init() {
 func (r *Runtime) dirArg(fn string, args []Value, kw map[string]Value) (*pathT, error) {
 	p := newPathT(fn, "path", true, have("HAVE_FDOPENDIR"))
 	p.obj = None
-	if v := kwOr(kw, args, 0, "path", Value{}); v[0] != 0 {
+	if v := kwOr(kw, args, 0, "path", Value{}); v.Kind != 0 {
 		if err := r.convertPath(p, v); err != nil {
 			return nil, err
 		}
@@ -370,7 +370,7 @@ func (r *Runtime) listedDir(p *pathT) (string, error) {
 
 // dirErr is the OSError of listing p, naming it when it was given.
 func (r *Runtime) dirErr(p *pathT, err error) error {
-	if p.obj[0] == model.KNone {
+	if p.obj.Kind == model.KNone {
 		return r.osErr(err)
 	}
 	return r.osErr(err, p.obj)

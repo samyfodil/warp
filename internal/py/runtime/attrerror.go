@@ -44,28 +44,28 @@ func (r *Runtime) setNameFields(e Value, vals []Value) error {
 	if err != nil {
 		return err
 	}
-	ref := mem.Ref(e[1])
+	ref := mem.Ref(e.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkNameError); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(t))
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, t)
 		return nil
 	}
 	k, err := r.internKey(pkNameError)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(ref), k, value.FromPair(t), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(ref), k, t, value.PropPrivate|value.PropWritable)
 }
 
 func (r *Runtime) nameFieldsOf(e Value) []Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(e[1]), pkNameError); ok {
-		return r.tupleItems(r.heap.EntryRaw(cell, off).Pair())
+	if cell, off, ok := r.privateEntry(mem.Ref(e.Payload), pkNameError); ok {
+		return r.tupleItems(r.heap.EntryRaw(cell, off))
 	}
 	return []Value{None, None}
 }
 
 // nameAttr is an AttributeError's name or obj, a NameError's name; ok false for another attribute.
 func (r *Runtime) nameAttr(e Value, name string) (Value, bool) {
-	fields, _ := nameFields(r.excType(mem.Ref(e[1])))
+	fields, _ := nameFields(r.excType(mem.Ref(e.Payload)))
 	i := indexOf(fields, name)
 	if i < 0 {
 		return Value{}, false
@@ -75,7 +75,7 @@ func (r *Runtime) nameAttr(e Value, name string) (Value, bool) {
 
 // setNameAttr assigns (or, with v None, deletes) one of nameAttr's fields.
 func (r *Runtime) setNameAttr(e Value, name string, v Value) (bool, error) {
-	fields, _ := nameFields(r.excType(mem.Ref(e[1])))
+	fields, _ := nameFields(r.excType(mem.Ref(e.Payload)))
 	i := indexOf(fields, name)
 	if i < 0 {
 		return false, nil
@@ -97,17 +97,17 @@ func (r *Runtime) attrErrorContext(err error, obj Value, name string) {
 	if !ok {
 		return
 	}
-	if pe.Exc[0] != model.KExc {
+	if pe.Exc.Kind != model.KExc {
 		if id, ok := typeIDs[pe.Type]; ok && isSubtype(id, typeIDs["AttributeError"]) && pe.attrName == "" {
 			pe.attrName, pe.attrObj = name, obj
 		}
 		return
 	}
-	id := r.excType(mem.Ref(pe.Exc[1]))
+	id := r.excType(mem.Ref(pe.Exc.Payload))
 	if !isSubtype(id, typeIDs["AttributeError"]) {
 		return
 	}
-	if fs := r.nameFieldsOf(pe.Exc); fs[0][0] != model.KNone || fs[1][0] != model.KNone {
+	if fs := r.nameFieldsOf(pe.Exc); fs[0].Kind != model.KNone || fs[1].Kind != model.KNone {
 		return
 	}
 	s, err := r.attrNameStr(name)

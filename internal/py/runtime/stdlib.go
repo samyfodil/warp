@@ -16,7 +16,7 @@ func init() {
 		if err := arity("translate", args[1:], 1, 1); err != nil {
 			return Value{}, err
 		}
-		return r.strTranslate(r.m.ReadString(mem.Ref(args[0][1])), args[1])
+		return r.strTranslate(r.m.ReadString(mem.Ref(args[0].Payload)), args[1])
 	})
 }
 
@@ -29,16 +29,16 @@ func (r *Runtime) strMaketrans(args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	ref := mem.Ref(d[1])
+	ref := mem.Ref(d.Payload)
 	if len(args) == 1 {
-		if args[0][0] != model.KDict {
+		if args[0].Kind != model.KDict {
 			return Value{}, raise("TypeError", "if you give only one argument to maketrans it must be a dict")
 		}
-		keys, vals := r.dictRecords(mem.Ref(args[0][1]))
+		keys, vals := r.dictRecords(mem.Ref(args[0].Payload))
 		for i, k := range keys {
 			switch {
-			case k[0] == value.KindString:
-				rs := runes(r.m.ReadString(mem.Ref(k[1])))
+			case k.Kind == value.KindString:
+				rs := runes(r.m.ReadString(mem.Ref(k.Payload)))
 				if len(rs) != 1 {
 					return Value{}, raise("ValueError", "string keys in translate table must be of length 1")
 				}
@@ -96,12 +96,12 @@ func (r *Runtime) strTranslate(s string, table Value) (Value, error) {
 			return Value{}, err
 		}
 		switch {
-		case v[0] == model.KNone:
-		case r.unwrap(v)[0] == value.KindString:
+		case v.Kind == model.KNone:
+		case r.unwrap(v).Kind == value.KindString:
 			s, _ := r.strValue(v)
 			sb.WriteString(s)
-		case isIntLike(v) && v[0] != value.KindBigInt && int64(v[1]) >= 0 && int64(v[1]) <= 0x10FFFF:
-			writeRune(&sb, rune(v[1]))
+		case isIntLike(v) && v.Kind != value.KindBigInt && int64(v.Payload) >= 0 && int64(v.Payload) <= 0x10FFFF:
+			writeRune(&sb, rune(v.Payload))
 		case isIntLike(v):
 			return Value{}, raise("ValueError", "character mapping must be in range(0x110000)")
 		default:

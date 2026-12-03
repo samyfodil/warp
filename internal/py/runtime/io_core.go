@@ -97,12 +97,12 @@ func ioPropSet(cls, name string, get func(r *Runtime, self Value) (Value, error)
 // of the C object), kept in a private entry of the instance.
 func finalizingMember(cls string) {
 	ioMemberSet(cls, "_finalizing", func(r *Runtime, self Value) (Value, error) {
-		if cell, off, ok := r.privateEntry(mem.Ref(self[1]), pkFinalizing); ok {
-			return r.heap.EntryRaw(cell, off).Pair(), nil
+		if cell, off, ok := r.privateEntry(mem.Ref(self.Payload), pkFinalizing); ok {
+			return r.heap.EntryRaw(cell, off), nil
 		}
 		return Bool(false), nil
 	}, func(r *Runtime, self, v Value) error {
-		if v[0] != model.KBool {
+		if v.Kind != model.KBool {
 			return raise("TypeError", "attribute value type must be bool")
 		}
 		return r.setFnProp(self, pkFinalizing, v)
@@ -228,14 +228,14 @@ func (r *Runtime) ioNew(cls Value, kind int, fields ...Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return inst, r.heap.AppendProp(uint32(inst[1]), k, value.FromPair(Value{model.KTuple, uint64(st)}), value.PropPrivate|value.PropWritable)
+	return inst, r.heap.AppendProp(uint32(inst.Payload), k, Value{model.KTuple, uint64(st)}, value.PropPrivate|value.PropWritable)
 }
 
 // ioState is self's state record when it is of kind, else the TypeError a C method raises for a
 // self of another type.
 func (r *Runtime) ioState(self Value, kind int, method string) (mem.Ref, error) {
-	if self[0] == model.KObj {
-		if cell, off, ok := r.privateEntry(mem.Ref(self[1]), pkIOState); ok {
+	if self.Kind == model.KObj {
+		if cell, off, ok := r.privateEntry(mem.Ref(self.Payload), pkIOState); ok {
 			st := mem.Ref(r.heap.EntryRaw(cell, off).Pair()[1])
 			if k := int(r.intField(st, 0)); k == kind || kind == ioBufRandom && (k == ioBufReader || k == ioBufWriter) {
 				return st, nil
@@ -248,10 +248,10 @@ func (r *Runtime) ioState(self Value, kind int, method string) (mem.Ref, error) 
 // ioKind is self's state record and kind, false for an object with none (a Python subclass of
 // _IOBase).
 func (r *Runtime) ioKind(self Value) (mem.Ref, int, bool) {
-	if self[0] != model.KObj {
+	if self.Kind != model.KObj {
 		return 0, 0, false
 	}
-	cell, off, ok := r.privateEntry(mem.Ref(self[1]), pkIOState)
+	cell, off, ok := r.privateEntry(mem.Ref(self.Payload), pkIOState)
 	if !ok {
 		return 0, 0, false
 	}
@@ -318,7 +318,7 @@ func (r *Runtime) checkBool(self Value, name, msg string) error {
 
 // sizeArg reads read()'s size: None or an index, -1 meaning all.
 func (r *Runtime) sizeArg(args []Value, i int) (int, error) {
-	if len(args) <= i || args[i][0] == model.KNone {
+	if len(args) <= i || args[i].Kind == model.KNone {
 		return -1, nil
 	}
 	v, err := r.indexValue(args[i])
@@ -338,7 +338,7 @@ func (r *Runtime) ioBuffer(v Value, fn string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch u = r.unwrap(u); u[0] {
+	switch u = r.unwrap(u); u.Kind {
 	case model.KBytes, model.KByteArray:
 		return []byte(r.bytesOf(u)), nil
 	case model.KMemView:
@@ -357,10 +357,10 @@ func (r *Runtime) writeInto(b Value, data []byte) (int, error) {
 		return 0, err
 	}
 	u = r.unwrap(u)
-	switch u[0] {
+	switch u.Kind {
 	case model.KByteArray:
-		n := min(len(data), r.baLen(mem.Ref(u[1])))
-		return n, r.baWriteAt(mem.Ref(u[1]), 0, data[:n])
+		n := min(len(data), r.baLen(mem.Ref(u.Payload)))
+		return n, r.baWriteAt(mem.Ref(u.Payload), 0, data[:n])
 	case model.KMemView:
 		n, err := r.length(u)
 		if err != nil {
@@ -535,7 +535,7 @@ func init() {
 		}
 		r.hold(b)
 		got, err := r.callMethod(args[0], "readinto", b)
-		if err != nil || got[0] == model.KNone {
+		if err != nil || got.Kind == model.KNone {
 			return got, err
 		}
 		k, err := r.indexValue(got)
@@ -546,7 +546,7 @@ func init() {
 		if m < 0 || int(m) > n {
 			return Value{}, raise("ValueError", "readinto returned %d outside buffer size %d", m, n)
 		}
-		return r.newBytes(string(r.baSlice(mem.Ref(b[1]), 0, int(m))))
+		return r.newBytes(string(r.baSlice(mem.Ref(b.Payload), 0, int(m))))
 	})
 	ioDef("_RawIOBase", "readall", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("readall", args, 1, 1); err != nil {
@@ -558,13 +558,13 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if chunk[0] == model.KNone {
+			if chunk.Kind == model.KNone {
 				if out == nil {
 					return None, nil
 				}
 				break
 			}
-			if chunk[0] != model.KBytes {
+			if chunk.Kind != model.KBytes {
 				return Value{}, raise("TypeError", "read() should return bytes")
 			}
 			s := r.bytesOf(chunk)
@@ -602,7 +602,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if data[0] != model.KBytes {
+			if data.Kind != model.KBytes {
 				return Value{}, raise("TypeError", "%s() should return bytes", method)
 			}
 			k, err := r.writeInto(args[1], []byte(r.bytesOf(data)))
@@ -663,7 +663,7 @@ func (r *Runtime) iobaseReadline(self Value, limit int) (Value, error) {
 			if err != nil {
 				return Value{}, err
 			}
-			if ahead[0] != model.KBytes {
+			if ahead.Kind != model.KBytes {
 				return Value{}, raise("OSError", "peek() should have returned a bytes object, not '%s'", r.typeName(ahead))
 			}
 			s := r.bytesOf(ahead)
@@ -684,7 +684,7 @@ func (r *Runtime) iobaseReadline(self Value, limit int) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if b[0] != model.KBytes {
+		if b.Kind != model.KBytes {
 			return Value{}, raise("OSError", "read() should have returned a bytes object, not '%s'", r.typeName(b))
 		}
 		s := r.bytesOf(b)

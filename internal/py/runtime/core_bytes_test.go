@@ -108,7 +108,7 @@ func TestCoreByteArrayResize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := r.baLen(mem.Ref(ba[1])); n != 5000 {
+	if n := r.baLen(mem.Ref(ba.Payload)); n != 5000 {
 		t.Fatalf("len %d after 5000 appends", n)
 	}
 	if got := coreCall(t, r, bytearrayAppendFn, "ba, 1"); got != "BufferError: Existing exports of data: object cannot be re-sized" {
@@ -126,7 +126,7 @@ func TestCoreByteArrayResize(t *testing.T) {
 	if got := coreCall(t, r, bytearrayAppendFn, "ba, 1"); got != "None" {
 		t.Fatalf("append after release: %s", got)
 	}
-	if n := r.baLen(mem.Ref(ba[1])); n != 5001 {
+	if n := r.baLen(mem.Ref(ba.Payload)); n != 5001 {
 		t.Fatalf("len %d", n)
 	}
 }

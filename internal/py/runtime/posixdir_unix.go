@@ -16,7 +16,7 @@ const chdirTakesFd = true
 // posix_error does not.
 func (r *Runtime) fdChdir(fd int, named Value) error {
 	fail := func(err error) error {
-		if named[0] != 0 {
+		if named.Kind != 0 {
 			return r.osErr(err, named)
 		}
 		return r.osErr(err)

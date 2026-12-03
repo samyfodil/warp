@@ -81,11 +81,11 @@ var csvDialectKeys = []string{"dialect", "delimiter", "doublequote", "escapechar
 // csvSetChar is _set_char and _set_char_or_none.
 func (r *Runtime) csvSetChar(name string, src Value, dflt rune, orNone bool) (rune, error) {
 	switch {
-	case src[0] == 0:
+	case src.Kind == 0:
 		return dflt, nil
-	case orNone && src[0] == model.KNone:
+	case orNone && src.Kind == model.KNone:
 		return csvNotSet, nil
-	case r.unwrap(src)[0] != value.KindString:
+	case r.unwrap(src).Kind != value.KindString:
 		if orNone {
 			return 0, raise("TypeError", "\"%s\" must be string or None, not %s", name, r.typeName(src))
 		}
@@ -112,14 +112,14 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 		if j < 0 {
 			return Value{}, raise("TypeError", "'%s' is an invalid keyword argument for this function", k)
 		}
-		if src[j][0] != 0 {
+		if src[j].Kind != 0 {
 			return Value{}, raise("TypeError", "argument for function given by name ('%s') and position (%d)", k, j+1)
 		}
 		src[j] = kwv[i]
 	}
 	dialect := src[0]
-	if dialect[0] != 0 {
-		if dialect[0] == value.KindString {
+	if dialect.Kind != 0 {
+		if dialect.Kind == value.KindString {
 			d, err := r.csvGetDialect(dialect)
 			if err != nil {
 				return Value{}, err
@@ -128,7 +128,7 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 		}
 		reuse := true
 		for _, v := range src[1:] {
-			reuse = reuse && v[0] == 0
+			reuse = reuse && v.Kind == 0
 		}
 		if reuse {
 			if ok, err := r.isinstance(dialect, r.csvClass("Dialect")); err != nil || ok {
@@ -137,7 +137,7 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 		}
 		r.hold(dialect)
 		for i, k := range csvDialectKeys[1:] {
-			if src[i+1][0] == 0 {
+			if src[i+1].Kind == 0 {
 				if v, err := r.getAttr(dialect, k); err == nil {
 					src[i+1] = v
 					r.hold(v)
@@ -153,7 +153,7 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 		return Value{}, err
 	}
 	setBool := func(v Value, dflt bool) (bool, error) {
-		if v[0] == 0 {
+		if v.Kind == 0 {
 			return dflt, nil
 		}
 		return r.truth(v)
@@ -166,21 +166,21 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 	}
 	lt := src[4]
 	switch {
-	case lt[0] == 0:
+	case lt.Kind == 0:
 		if lt, err = r.newStr("\r\n"); err != nil {
 			return Value{}, err
 		}
 		r.hold(lt)
-	case lt[0] == model.KNone:
-	case r.unwrap(lt)[0] != value.KindString:
+	case lt.Kind == model.KNone:
+	case r.unwrap(lt).Kind != value.KindString:
 		return Value{}, raise("TypeError", "\"lineterminator\" must be a string")
 	}
 	if d.quotechar, err = r.csvSetChar("quotechar", src[5], '"', true); err != nil {
 		return Value{}, err
 	}
 	d.quoting = quoteMinimal
-	if q := src[6]; q[0] != 0 {
-		if q[0] != model.KInt && q[0] != value.KindBigInt {
+	if q := src[6]; q.Kind != 0 {
+		if q.Kind != model.KInt && q.Kind != value.KindBigInt {
 			return Value{}, raise("TypeError", "\"quoting\" must be an integer")
 		}
 		n := r.bigOf(q)
@@ -198,13 +198,13 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 	if d.quoting < quoteMinimal || d.quoting > quoteNotnull {
 		return Value{}, raise("TypeError", "bad \"quoting\" value")
 	}
-	if src[5][0] == model.KNone && src[6][0] == 0 {
+	if src[5].Kind == model.KNone && src[6].Kind == 0 {
 		d.quoting = quoteNone
 	}
 	if d.quoting != quoteNone && d.quotechar == csvNotSet {
 		return Value{}, raise("TypeError", "quotechar must be set if quoting enabled")
 	}
-	if lt[0] == model.KNone {
+	if lt.Kind == model.KNone {
 		return Value{}, raise("TypeError", "lineterminator must be set")
 	}
 	return r.ioNew(cls, ioCSVDialect, rawInt(int64(d.delimiter)), rawInt(int64(b2i(d.doublequote))),
@@ -215,14 +215,14 @@ func (r *Runtime) newDialect(cls Value, args []Value, kwn []string, kwv []Value)
 // csvCallDialect is _call_dialect: Dialect(dialect, **kwargs), Dialect(**kwargs) without one.
 func (r *Runtime) csvCallDialect(dialect Value, kwn []string, kwv []Value) (Value, error) {
 	var args []Value
-	if dialect[0] != 0 {
+	if dialect.Kind != 0 {
 		args = []Value{dialect}
 	}
 	return r.callKw(r.csvClass("Dialect"), args, kwn, kwv)
 }
 
 func (r *Runtime) csvGetDialect(name Value) (Value, error) {
-	v, ok, err := r.dictGet(mem.Ref(r.csvDialects[1]), name)
+	v, ok, err := r.dictGet(mem.Ref(r.csvDialects.Payload), name)
 	if err != nil {
 		return Value{}, err
 	}
@@ -481,7 +481,7 @@ func (r *Runtime) csvReaderNext(self Value) (Value, error) {
 
 // csvIsNumber is PyNumber_Check.
 func (r *Runtime) csvIsNumber(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, model.KBool, value.KindBigInt, model.KFloat, model.KComplex:
 		return true
 	}
@@ -572,16 +572,16 @@ func (r *Runtime) csvWriteRow(self, row Value) (Value, error) {
 		case quoteAll:
 			quoted = true
 		case quoteStrings:
-			quoted = field[0] == value.KindString
+			quoted = field.Kind == value.KindString
 		case quoteNotnull:
-			quoted = field[0] != model.KNone
+			quoted = field.Kind != model.KNone
 		}
-		nullField = field[0] == model.KNone
+		nullField = field.Kind == model.KNone
 		var text []rune
 		switch {
 		case nullField:
-		case field[0] == value.KindString:
-			text = []rune(r.m.ReadString(mem.Ref(field[1])))
+		case field.Kind == value.KindString:
+			text = []rune(r.m.ReadString(mem.Ref(field.Payload)))
 		default:
 			s, err := r.toStr(field)
 			if err != nil {
@@ -768,7 +768,7 @@ func init() {
 		if err := unpackTuple("", args, 1, 2); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "dialect name must be a string")
 		}
 		dialect := Value{}
@@ -779,7 +779,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		return None, r.dictSet(mem.Ref(r.csvDialects[1]), args[0], d)
+		return None, r.dictSet(mem.Ref(r.csvDialects.Payload), args[0], d)
 	}
 	builtins[regID].fn = func(r *Runtime, args []Value) (Value, error) { return regKw(r, args, nil, nil) }
 	builtins[regID].kw = regKw
@@ -787,7 +787,7 @@ func init() {
 		if err := arity("unregister_dialect", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		ok, err := r.dictDelete(mem.Ref(r.csvDialects[1]), args[0])
+		ok, err := r.dictDelete(mem.Ref(r.csvDialects.Payload), args[0])
 		if err != nil {
 			return Value{}, err
 		}
@@ -806,7 +806,7 @@ func init() {
 		if err := arity("list_dialects", args, 0, 0); err != nil {
 			return Value{}, err
 		}
-		keys, _ := r.dictRecords(mem.Ref(r.csvDialects[1]))
+		keys, _ := r.dictRecords(mem.Ref(r.csvDialects.Payload))
 		return r.newList(keys)
 	})
 	modKw("_csv", "field_size_limit", []string{"new_limit"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
@@ -822,7 +822,7 @@ func init() {
 			v, ok = args[0], true
 		}
 		if ok {
-			if v[0] != model.KInt && v[0] != value.KindBigInt {
+			if v.Kind != model.KInt && v.Kind != value.KindBigInt {
 				return Value{}, raise("TypeError", "limit must be an integer")
 			}
 			n, ok := r.cLong(r.bigOf(v))

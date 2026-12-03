@@ -75,7 +75,7 @@ func (r *Runtime) registry() (hostos.Registry, error) {
 // hkeyOf is PyHKEY_AsHKEY: the handle of a PyHKEY, of an int (PyLong_AsVoidPtr), or none (0) for
 // None where noneOK.
 func (r *Runtime) hkeyOf(v Value, noneOK bool) (uintptr, error) {
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		if !noneOK {
 			return 0, raise("TypeError", "None is not a valid HKEY in this context")
 		}
@@ -105,7 +105,7 @@ func (r *Runtime) newHKEY(h uintptr) (Value, error) {
 		return Value{}, err
 	}
 	if h != 0 {
-		r.holdHost(mem.Ref(obj[1]), hkeyHeld{})
+		r.holdHost(mem.Ref(obj.Payload), hkeyHeld{})
 	}
 	return obj, nil
 }
@@ -142,7 +142,7 @@ func (r *Runtime) hkeyClose(v Value) error {
 		return err
 	}
 	if _, k, ok := r.ioKind(v); ok && k == ioHKEY {
-		r.hkeyDetach(mem.Ref(v[1]))
+		r.hkeyDetach(mem.Ref(v.Payload))
 	}
 	if h == 0 {
 		return nil
@@ -160,7 +160,7 @@ func (r *Runtime) hkeyClose(v Value) error {
 // regStr is a Py_UNICODE argument: a str without NUL (PyUnicode_AsWideCharString), or nil for None
 // where noneOK; arg names it in the TypeError ("argument 2", "argument 'sub_key'", "argument").
 func (r *Runtime) regStr(fname, arg string, v Value, noneOK bool) (*string, error) {
-	if v[0] == model.KNone && noneOK {
+	if v.Kind == model.KNone && noneOK {
 		return nil, nil
 	}
 	s, ok := r.strValue(v)
@@ -231,11 +231,11 @@ func (r *Runtime) regData(v Value, typ uint32) ([]byte, bool, error) {
 	u := r.unwrap(v)
 	switch typ {
 	case regDWORD, regQWORD:
-		if v[0] != model.KNone && !isIntLike(u) {
+		if v.Kind != model.KNone && !isIntLike(u) {
 			return nil, false, nil
 		}
 		var n uint64
-		if v[0] != model.KNone {
+		if v.Kind != model.KNone {
 			b := r.bigOf(u)
 			switch {
 			case typ == regDWORD:
@@ -256,7 +256,7 @@ func (r *Runtime) regData(v Value, typ uint32) ([]byte, bool, error) {
 		}
 		return binary.LittleEndian.AppendUint64(nil, n), true, nil
 	case regSZ, regExpandSZ:
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			return []byte{0, 0}, true, nil
 		}
 		s, ok := r.strValue(v)
@@ -266,11 +266,11 @@ func (r *Runtime) regData(v Value, typ uint32) ([]byte, bool, error) {
 		return append(appendUnits(nil, s), 0, 0), true, nil
 	case regMultiSZ:
 		var b []byte
-		if v[0] != model.KNone {
-			if u[0] != model.KList {
+		if v.Kind != model.KNone {
+			if u.Kind != model.KList {
 				return nil, false, nil
 			}
-			for _, it := range r.listItemsCopy(mem.Ref(u[1])) {
+			for _, it := range r.listItemsCopy(mem.Ref(u.Payload)) {
 				s, ok := r.strValue(it)
 				if !ok {
 					return nil, false, nil
@@ -280,10 +280,10 @@ func (r *Runtime) regData(v Value, typ uint32) ([]byte, bool, error) {
 		}
 		return append(b, 0, 0), true, nil
 	}
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		return nil, true, nil
 	}
-	if !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
+	if !isBytesLike(u) && u.Kind != model.KMemView && !r.isBuffer(u) {
 		return nil, false, raise("TypeError", "Objects of type '%s' can not be used as binary registry values", r.typeName(v))
 	}
 	b, err := r.ioBuffer(v, "")
@@ -350,7 +350,7 @@ func (r *Runtime) regNone(err error) (Value, error) {
 
 // optInt is an int converter's argument, def when not given.
 func (r *Runtime) optInt(args []Value, i int, def int) (int, error) {
-	if i >= len(args) || args[i][0] == 0 {
+	if i >= len(args) || args[i].Kind == 0 {
 		return def, nil
 	}
 	return r.clinicInt(args[i])
@@ -413,7 +413,7 @@ func init() {
 				return Value{}, err
 			}
 		}
-		return r.newBig(new(big.Int).SetUint64(uint64(r.hkeyDetach(mem.Ref(args[0][1])))))
+		return r.newBig(new(big.Int).SetUint64(uint64(r.hkeyDetach(mem.Ref(args[0].Payload)))))
 	})
 	ioDef(hkeyCls, "__enter__", func(r *Runtime, args []Value) (Value, error) {
 		if _, err := hkeySelf(r, args, "__enter__", 0); err != nil {

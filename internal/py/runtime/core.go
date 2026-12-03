@@ -29,7 +29,7 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 	}
 	region = append(region, value.Value{}, value.Value{})
 	for _, a := range args {
-		region = append(region, value.FromPair(a))
+		region = append(region, a)
 	}
 	var state, aux uint64
 	// A callback's answer and first operand, counted while the run after it may read them.
@@ -43,8 +43,8 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 	for {
 		r.m.WriteUint64(mem.HdrCoreResume, state)
 		r.m.WriteUint64(mem.HdrCoreResumeAux, aux)
-		r.m.WriteSlot(mem.HdrCoreCallX, answer)
-		r.m.WriteSlot(mem.HdrCoreCallY, first)
+		r.m.WriteSlot(mem.HdrCoreCallX, answer.Pair())
+		r.m.WriteSlot(mem.HdrCoreCallY, first.Pair())
 		r.m.WriteUint64(mem.HdrCoreOut, uint64(coreout.InGo))
 		argc := len(args)
 		if argc >= coreout.ArgcSaturated {
@@ -63,12 +63,12 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 				words[i] = r.m.ReadUint64(mem.HdrCoreArgs + mem.Ref(8*i))
 			}
 			if coreout.Out(uint32(w)) == coreout.OutCall {
-				x, y = Value(r.m.ReadSlot(mem.HdrCoreCallX)), Value(r.m.ReadSlot(mem.HdrCoreCallY))
+				x, y = value.FromPair(r.m.ReadSlot(mem.HdrCoreCallX)), value.FromPair(r.m.ReadSlot(mem.HdrCoreCallY))
 				r.incRef(x)
 				r.incRef(y)
 			}
 		} else {
-			ans = r.held(Value(r.m.ReadSlot(r.m.OutSlot(0))))
+			ans = r.held(value.FromPair(r.m.ReadSlot(r.m.OutSlot(0))))
 		}
 		r.coreOwed()
 		if !declined {
@@ -83,11 +83,11 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			}
 		case coreout.OutCoerce:
 			i := 2 + int(w>>32)
-			v, err := r.coerce(coreout.Coerce(words[0]), Value(region[i].Pair()))
+			v, err := r.coerce(coreout.Coerce(words[0]), value.FromPair(region[i].Pair()))
 			if err != nil {
 				return Value{}, err
 			}
-			region[i] = value.FromPair(r.held(v))
+			region[i] = r.held(v)
 		case coreout.OutTable:
 			if err := r.coreTable(coreout.Table(w >> 32)); err != nil {
 				return Value{}, err
@@ -133,9 +133,9 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 // freed old one's ref.
 func (r *Runtime) keepStorage(args []Value) {
 	for _, a := range args {
-		switch a[0] {
+		switch a.Kind {
 		case model.KDict, model.KSet, model.KFrozenSet, model.KList, model.KObj:
-			if c := r.heap.ObjInternal(uint32(a[1])); c != 0 {
+			if c := r.heap.ObjInternal(uint32(a.Payload)); c != 0 {
 				r.cells = append(r.cells, c)
 			}
 		}
@@ -146,7 +146,7 @@ func (r *Runtime) keepStorage(args []Value) {
 func (r *Runtime) coreRaise(k jitcore.HandKernel, id int, args [coreout.MaxRaiseArgs]uint64, region []value.Value) error {
 	rs := jitcore.GenBuiltins[k-jitcore.NumHand].Raises[id]
 	return &PyError{Type: rs.Exc, Msg: rs.Format(args, func(verb byte, arg int) string {
-		v := Value(region[2+arg].Pair())
+		v := value.FromPair(region[2+arg].Pair())
 		if verb == 'r' {
 			return r.repr(v)
 		}
@@ -179,11 +179,11 @@ func (r *Runtime) coreCall(c coreout.Call, x, y Value, region []value.Value, aux
 	case coreout.CallPow:
 		return r.powValue(x, y, None)
 	case coreout.CallPow3:
-		return r.powValue(x, y, Value(region[4].Pair()))
+		return r.powValue(x, y, value.FromPair(region[4].Pair()))
 	case coreout.CallDecode:
 		args := make([]Value, len(region)-2)
 		for i := range args {
-			args[i] = Value(region[2+i].Pair())
+			args[i] = value.FromPair(region[2+i].Pair())
 		}
 		return r.decodeBytes(args)
 	case coreout.CallPartition:
@@ -193,11 +193,11 @@ func (r *Runtime) coreCall(c coreout.Call, x, y Value, region []value.Value, aux
 	case coreout.CallArrays:
 		return x, r.arrayPieces(x)
 	case coreout.CallSumRest:
-		xs, err := r.items(Value(region[2].Pair()))
+		xs, err := r.items(value.FromPair(region[2].Pair()))
 		if err != nil {
 			return Value{}, err
 		}
-		return r.sumFrom(x, xs, int(y[1]), math.Float64frombits(aux))
+		return r.sumFrom(x, xs, int(y.Payload), math.Float64frombits(aux))
 	case coreout.CallCall:
 		return r.call(x, []Value{y})
 	case coreout.CallIter:
@@ -205,40 +205,40 @@ func (r *Runtime) coreCall(c coreout.Call, x, y Value, region []value.Value, aux
 	case coreout.CallNext:
 		v, ok, err := r.next(x)
 		if err != nil || !ok {
-			return value.Hole.Pair(), err
+			return value.Hole, err
 		}
 		return v, nil
 	case coreout.CallDictGet:
-		v, ok, err := r.dictGet(mem.Ref(x[1]), y)
+		v, ok, err := r.dictGet(mem.Ref(x.Payload), y)
 		if err != nil || !ok {
-			return value.Hole.Pair(), err
+			return value.Hole, err
 		}
 		return v, nil
 	case coreout.CallDictPop:
-		v, ok, err := r.dictTake(mem.Ref(x[1]), y)
+		v, ok, err := r.dictTake(mem.Ref(x.Payload), y)
 		if err != nil || !ok {
-			return value.Hole.Pair(), err
+			return value.Hole, err
 		}
 		return v, nil
 	case coreout.CallDictSetdefault:
-		return r.dictSetdefault(mem.Ref(x[1]), y, args[2:])
+		return r.dictSetdefault(mem.Ref(x.Payload), y, args[2:])
 	case coreout.CallDictInsert, coreout.CallDictInsertLooked:
 		v := None
 		if len(args) == 3 {
 			v = args[2]
 		}
 		if c == coreout.CallDictInsert {
-			return v, r.dictInsertMissed(mem.Ref(x[1]), y, v, aux)
+			return v, r.dictInsertMissed(mem.Ref(x.Payload), y, v, aux)
 		}
-		return v, r.dictStore(mem.Ref(x[1]), y, v, r.dictEntries(mem.Ref(x[1])), -1, aux)
+		return v, r.dictStore(mem.Ref(x.Payload), y, v, r.dictEntries(mem.Ref(x.Payload)), -1, aux)
 	case coreout.CallKeyError:
 		return Value{}, r.keyError(x)
 	case coreout.CallSortBegin:
-		return r.sortBegin(run, x, y[1] == 1)
+		return r.sortBegin(run, x, y.Payload == 1)
 	case coreout.CallSortEnd:
-		return r.sortEnd(run, len(args) == 3 && args[2][1] != 0)
+		return r.sortEnd(run, len(args) == 3 && args[2].Payload != 0)
 	case coreout.CallSetResize:
-		return None, r.setGrow(mem.Ref(x[1]), int(y[1]))
+		return None, r.setGrow(mem.Ref(x.Payload), int(y.Payload))
 	case coreout.CallMath:
 		r.Stats.MathWhole[aux]++
 		return mathBodies[coreout.MathFn(aux)](r, args)
@@ -256,7 +256,7 @@ func (r *Runtime) coreOwed() {
 	r.m.WriteUint64(mem.HdrCoreOwed, uint64(uint32(w)))
 	body := mem.Ref(uint32(w))
 	for i := range n {
-		r.decRef(Value(r.m.ReadSlot(body + mem.Ref(16*i))))
+		r.decRef(value.FromPair(r.m.ReadSlot(body + mem.Ref(16*i))))
 	}
 }
 
@@ -341,9 +341,9 @@ func (r *Runtime) coerce(c coreout.Coerce, v Value) (Value, error) {
 
 // arrayPieces makes each bytes of list or tuple c a bytearray of the same bytes, in place.
 func (r *Runtime) arrayPieces(c Value) error {
-	e := mem.Ref(c[1])
+	e := mem.Ref(c.Payload)
 	var n int
-	if c[0] == model.KTuple {
+	if c.Kind == model.KTuple {
 		n = r.tupleLen(e)
 	} else {
 		n = r.listLen(e)

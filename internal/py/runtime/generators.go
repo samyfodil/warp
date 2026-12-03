@@ -44,7 +44,7 @@ func (r *Runtime) yielded(y yieldSignal) *yieldSignal {
 }
 
 // genCell is a generator's TagGenerator cell.
-func (r *Runtime) genCell(g Value) mem.Ref { return mem.Ref(r.heap.ObjInternal(uint32(g[1]))) }
+func (r *Runtime) genCell(g Value) mem.Ref { return mem.Ref(r.heap.ObjInternal(uint32(g.Payload))) }
 
 func (r *Runtime) genState(ref mem.Ref) uint32 { return r.m.ReadU32(ref, value.GenStateOff) }
 func (r *Runtime) setGenState(ref mem.Ref, s uint32) {
@@ -59,7 +59,7 @@ func (r *Runtime) markGen(ref uint32) {
 	frame := mem.Ref(r.m.ReadU32(cell, value.GenFrameOff))
 	r.tracer.Mark(frame)
 	for i, n := 0, int(r.fn(r.genFunc(cell)).NumRegs); i <= n+1; i++ {
-		r.tracer.MarkPush(value.FromPair(r.get(frame, i)))
+		r.tracer.MarkPush(r.get(frame, i))
 	}
 	if hands := mem.Ref(r.m.ReadU32(cell, value.GenHandlersOff)); hands != 0 {
 		r.tracer.Mark(hands)
@@ -148,7 +148,7 @@ func (r *Runtime) suspend(g Value, ref mem.Ref, frame mem.Ref, y *yieldSignal, h
 	if top := len(r.frames) - 1; r.frames[top].lazyTB != 0 {
 		r.forceLazyAt(top)
 	}
-	if fo := r.frames[len(r.frames)-1].fobj; fo[0] != 0 {
+	if fo := r.frames[len(r.frames)-1].fobj; fo.Kind != 0 {
 		at := y.pc
 		if !y.from && !y.jumped {
 			at--
@@ -207,7 +207,7 @@ func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep) (V
 		if thrown != nil {
 			return Value{}, false, false, thrown
 		}
-		if g[0] == model.KCoro {
+		if g.Kind == model.KCoro {
 			return Value{}, false, false, raise("RuntimeError", "cannot reuse already awaited coroutine")
 		}
 		return None, true, false, nil
@@ -225,7 +225,7 @@ func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep) (V
 			r.popFrame(frame)
 			return Value{}, false, false, thrown
 		}
-		if sent[0] != model.KNone {
+		if sent.Kind != model.KNone {
 			return Value{}, false, false, raise("TypeError", "can't send non-None value to a just-started %s", genKindName(g))
 		}
 	}
@@ -256,7 +256,7 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, ref 
 	// registers, and its traceback line, at the suspension point.
 	r.frames[len(r.frames)-1].pc = pc
 	r.genLive = append(r.genLive, genLive{ref, frame})
-	if fo := r.get(regs, n+1); fo[0] != 0 {
+	if fo := r.get(regs, n+1); fo.Kind != 0 {
 		// The generator's frame object is this activation's.
 		r.setRecordValue(&r.frames[len(r.frames)-1].fobj, fo)
 		if err := r.markExecuting(fo, fi, frame); err != nil {
@@ -310,7 +310,7 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, ref 
 	}
 	if pe, ok := thrown.(*PyError); ok {
 		// gen_send_ex2's _PyErr_ChainStackItem: the exception the generator was handling.
-		if h := r.frameHandled(len(r.frames) - 1); h[0] == model.KExc && h != pe.Exc {
+		if h := r.frameHandled(len(r.frames) - 1); h.Kind == model.KExc && h != pe.Exc {
 			pe.Context = h
 		}
 	}
@@ -319,7 +319,7 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, ref 
 		if err := r.suspend(g, ref, frame, y, hs); err != nil {
 			return Value{}, false, false, err
 		}
-		if state == genCreated && g[0] == model.KGen {
+		if state == genCreated && g.Kind == model.KGen {
 			// Suspended, a generator the collector frees is closed first (_PyGen_Finalize).
 			if err := r.weakListAdd(&r.delFinList, g); err != nil {
 				return Value{}, false, false, err
@@ -328,7 +328,7 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, ref 
 		return y.v, false, y.wrapped, nil
 	}
 	r.setGenState(ref, genDone)
-	if pe, ok := err.(*PyError); ok && (pe.Type == "StopIteration" || g[0] == model.KAsyncGen && pe.Type == "StopAsyncIteration") {
+	if pe, ok := err.(*PyError); ok && (pe.Type == "StopIteration" || g.Kind == model.KAsyncGen && pe.Type == "StopAsyncIteration") {
 		return Value{}, false, false, r.fromCause(raise("RuntimeError", "%s raised %s", genKindName(g), pe.Type), pe)
 	}
 	return v, err == nil, false, err
@@ -389,7 +389,7 @@ func (r *Runtime) runParked(g, sent Value) (Value, bool, bool, error) {
 // parkable is generator v's level, its register count and the register of its delegate, when it is
 // suspended in yield from another generator and nothing traces: what runParked can leave parked.
 func (r *Runtime) parkable(v Value) (parkedLevel, int, int, bool) {
-	if v[0] != model.KGen || r.tracers != 0 {
+	if v.Kind != model.KGen || r.tracers != 0 {
 		return parkedLevel{}, 0, 0, false
 	}
 	ref := r.genCell(v)
@@ -401,7 +401,7 @@ func (r *Runtime) parkable(v Value) (parkedLevel, int, int, bool) {
 	pc := int(r.m.ReadU32(ref, value.GenPcOff))
 	regs := mem.Ref(r.m.ReadU32(ref, value.GenFrameOff))
 	_, _, b, _ := bytecode.DecodeAt(r.unitOf(fi).art.Code[f.Entry:], pc*bytecode.InstrSize)
-	if r.get(regs, int(b))[0] != model.KGen {
+	if r.get(regs, int(b)).Kind != model.KGen {
 		return parkedLevel{}, 0, 0, false
 	}
 	return parkedLevel{v, ref, fi, pc, regs}, int(f.NumRegs), int(b), true
@@ -417,7 +417,7 @@ func (r *Runtime) parkLevel(t *pyThread, l parkedLevel, n int) error {
 	r.holdRecord(&r.frames[len(r.frames)-1])
 	r.genLive = append(r.genLive, genLive{l.ref, l.regs})
 	t.parked = append(t.parked, l)
-	if fo := r.get(l.regs, n+1); fo[0] != 0 {
+	if fo := r.get(l.regs, n+1); fo.Kind != 0 {
 		r.setRecordValue(&r.frames[len(r.frames)-1].fobj, fo)
 		err := r.markExecuting(fo, l.fi, l.regs)
 		if err == nil {
@@ -443,7 +443,7 @@ func (r *Runtime) unparkLevel(t *pyThread, l parkedLevel) error {
 	fo := r.frames[len(r.frames)-1].fobj
 	r.releaseRecord(&r.frames[len(r.frames)-1])
 	r.frames = r.frames[:len(r.frames)-1]
-	if fo[0] != 0 {
+	if fo.Kind != 0 {
 		return r.parkFrameObject(l.g, l.fi, l.regs, fo, l.pc)
 	}
 	return nil
@@ -451,7 +451,7 @@ func (r *Runtime) unparkLevel(t *pyThread, l parkedLevel) error {
 
 // genKindName is how messages name g's kind.
 func genKindName(g Value) string {
-	switch g[0] {
+	switch g.Kind {
 	case model.KCoro:
 		return "coroutine"
 	case model.KAsyncGen:
@@ -465,10 +465,10 @@ func (r *Runtime) delegate(sub, sent Value) (Value, bool, error) {
 	if isGenLike(sub) {
 		return r.resume(sub, sent, nil)
 	}
-	if sub[0] == model.KAGenAwait {
+	if sub.Kind == model.KAGenAwait {
 		return r.agAwaitStep(sub, sent, nil)
 	}
-	if sent[0] != model.KNone {
+	if sent.Kind != model.KNone {
 		fn, ok := r.special(sub, "send")
 		if !ok {
 			return Value{}, false, raise("AttributeError", "'%s' object has no attribute 'send'", r.typeName(sub))
@@ -518,7 +518,7 @@ func (r *Runtime) genFinish(v Value, done bool, err error) (Value, error) {
 		return Value{}, err
 	}
 	if done {
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			return Value{}, raise("StopIteration", "")
 		}
 		return Value{}, &PyError{Type: "StopIteration", Args: []Value{v}}

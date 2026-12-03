@@ -66,7 +66,7 @@ func (r *Runtime) collectCycles() bool {
 func (r *Runtime) collectGarbage(g []mem.Ref) {
 	r.weakCallbacks()
 	for _, v := range r.unreachableFinalizers(g) {
-		w := r.m.CellPrefixWord(mem.Ref(v[1]))
+		w := r.m.CellPrefixWord(mem.Ref(v.Payload))
 		if *w&(rcFinalizer|rcFinalized|rcDead) != rcFinalizer {
 			continue // an earlier finalizer let go of it, and it was finalized as it died
 		}
@@ -84,10 +84,10 @@ func (r *Runtime) collectGarbage(g []mem.Ref) {
 	if zzCycleTrace != nil {
 		zzCycleTrace(r, "garbage after finalizers", g)
 	}
-	if r.gcs.debug&gcDebugSaveAll != 0 && r.gcs.garbage[0] != 0 {
+	if r.gcs.debug&gcDebugSaveAll != 0 && r.gcs.garbage.Kind != 0 {
 		kinds := r.kindsWithin(all)
 		for _, c := range g {
-			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage[1]), Value{k, uint64(c)}) != nil {
+			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage.Payload), Value{k, uint64(c)}) != nil {
 				break
 			}
 		}
@@ -168,8 +168,8 @@ func (r *Runtime) unreachableFinalizers(u []mem.Ref) []Value {
 			continue
 		}
 		for i := range l.n {
-			if o := r.elemAt(l.cell, i); !value.FromPair(o).IsMissing() {
-				due[mem.Ref(o[1])] = o
+			if o := r.elemAt(l.cell, i); !o.IsMissing() {
+				due[mem.Ref(o.Payload)] = o
 			}
 		}
 	}
@@ -216,7 +216,7 @@ func (r *Runtime) garbageOf(set []mem.Ref, pending bool) []mem.Ref {
 		return 0, false
 	}
 	external := func(v value.Value) {
-		if j, in := member(v.Pair()); in {
+		if j, in := member(v); in {
 			b.ext[j]--
 		}
 	}
@@ -240,7 +240,7 @@ func (r *Runtime) garbageOf(set []mem.Ref, pending bool) []mem.Ref {
 		}
 	}
 	reachChild := func(v value.Value) {
-		if j, in := member(v.Pair()); in {
+		if j, in := member(v); in {
 			reach(j)
 		}
 	}
@@ -303,7 +303,7 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 	}
 	var owner mem.Ref
 	release := func(x value.Value) {
-		v := x.Pair()
+		v := x
 		if k, ok := counted(v); ok && !in[k] {
 			r.releaseChild(owner, v)
 		}
@@ -317,7 +317,7 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 func (r *Runtime) kindsWithin(set []mem.Ref) map[mem.Ref]uint64 {
 	kinds := map[mem.Ref]uint64{}
 	note := func(x value.Value) {
-		if k, ok := counted(x.Pair()); ok {
+		if k, ok := counted(x); ok {
 			kinds[k] = x.Kind
 		}
 	}

@@ -476,15 +476,15 @@ func (r *Runtime) newLock(variant uint8) (Value, error) {
 	return r.held(Value{kind, uint64(ref)}), nil
 }
 
-func isLock(v Value) bool { return v[0] == model.KLock || v[0] == model.KRLock }
+func isLock(v Value) bool { return v.Kind == model.KLock || v.Kind == model.KRLock }
 
-func (r *Runtime) isRLock(l Value) bool { return l[0] == model.KRLock }
+func (r *Runtime) isRLock(l Value) bool { return l.Kind == model.KRLock }
 
-func (r *Runtime) lockHeld(l Value) bool { return r.intField(mem.Ref(l[1]), 0) != 0 }
+func (r *Runtime) lockHeld(l Value) bool { return r.intField(mem.Ref(l.Payload), 0) != 0 }
 
 // lockRelease frees l and wakes its first waiter.
 func (r *Runtime) lockRelease(l Value) {
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	r.setIntField(ref, 0, 0)
 	if r.isRLock(l) {
 		r.setIntField(ref, 1, 0)
@@ -502,7 +502,7 @@ func (r *Runtime) lockRelease(l Value) {
 // lockAcquire takes l for the current thread, waiting up to timeout seconds (forever when
 // negative, not at all when blocking is false).
 func (r *Runtime) lockAcquire(l Value, blocking bool, timeout float64) (bool, error) {
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	rlock := r.isRLock(l)
 	if rlock && r.intField(ref, 0) == r.cur.ident {
 		n := r.intField(ref, 1)
@@ -609,7 +609,7 @@ func (r *Runtime) acquireArgs(args []Value, kw map[string]Value) (bool, float64,
 const timeoutMax = 9223372036.0
 
 func (r *Runtime) lockRepr(l Value) string {
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	state := "unlocked"
 	if r.lockHeld(l) {
 		state = "locked"
@@ -629,7 +629,7 @@ func threadModule() {
 	typeKinds[tyLock], typeKinds[tyRLock] = model.KLock, model.KRLock
 	lockSelf := func(r *Runtime, args []Value, name string, t int) (Value, error) {
 		if len(args) > 0 {
-			if l := r.unwrap(args[0]); l[0] == typeKinds[t] {
+			if l := r.unwrap(args[0]); l.Kind == typeKinds[t] {
 				return l, nil
 			}
 		}
@@ -662,7 +662,7 @@ func threadModule() {
 			if err != nil {
 				return Value{}, err
 			}
-			ref := mem.Ref(l[1])
+			ref := mem.Ref(l.Payload)
 			if t == tyRLock {
 				if r.intField(ref, 0) != r.cur.ident {
 					return Value{}, raise("RuntimeError", "cannot release un-acquired lock")
@@ -682,9 +682,9 @@ func threadModule() {
 		def("_at_fork_reinit", kind, func(r *Runtime, args []Value) (Value, error) {
 			l, err := lockSelf(r, args, "_at_fork_reinit", t)
 			if err == nil {
-				r.setIntField(mem.Ref(l[1]), 0, 0)
+				r.setIntField(mem.Ref(l.Payload), 0, 0)
 				if t == tyRLock {
-					r.setIntField(mem.Ref(l[1]), 1, 0)
+					r.setIntField(mem.Ref(l.Payload), 1, 0)
 				}
 			}
 			return None, err
@@ -712,7 +712,7 @@ func threadModule() {
 	})
 	defType(tyRLock, "__new__", func(r *Runtime, args []Value) (Value, error) {
 		v, err := r.newLock(model.RecRLock)
-		if err != nil || len(args) == 0 || args[0][0] == model.KType {
+		if err != nil || len(args) == 0 || args[0].Kind == model.KType {
 			return v, err
 		}
 		return r.newInstance(args[0], v)
@@ -722,24 +722,24 @@ func threadModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		return Bool(r.intField(mem.Ref(l[1]), 0) == r.cur.ident), nil
+		return Bool(r.intField(mem.Ref(l.Payload), 0) == r.cur.ident), nil
 	})
 	def("_recursion_count", model.KRLock, func(r *Runtime, args []Value) (Value, error) {
 		l, err := lockSelf(r, args, "_recursion_count", tyRLock)
 		if err != nil {
 			return Value{}, err
 		}
-		if r.intField(mem.Ref(l[1]), 0) != r.cur.ident {
+		if r.intField(mem.Ref(l.Payload), 0) != r.cur.ident {
 			return Int(0), nil
 		}
-		return Int(r.intField(mem.Ref(l[1]), 1)), nil
+		return Int(r.intField(mem.Ref(l.Payload), 1)), nil
 	})
 	def("_release_save", model.KRLock, func(r *Runtime, args []Value) (Value, error) {
 		l, err := lockSelf(r, args, "_release_save", tyRLock)
 		if err != nil {
 			return Value{}, err
 		}
-		ref := mem.Ref(l[1])
+		ref := mem.Ref(l.Payload)
 		if r.intField(ref, 1) == 0 {
 			return Value{}, raise("RuntimeError", "cannot release un-acquired lock")
 		}
@@ -754,15 +754,15 @@ func threadModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		if len(args) != 2 || args[1][0] != model.KTuple || r.tupleLen(mem.Ref(args[1][1])) != 2 {
+		if len(args) != 2 || args[1].Kind != model.KTuple || r.tupleLen(mem.Ref(args[1].Payload)) != 2 {
 			return Value{}, raise("TypeError", "_acquire_restore() argument must be a (count, owner) tuple")
 		}
-		count, owner := r.tupleAt(mem.Ref(args[1][1]), 0), r.tupleAt(mem.Ref(args[1][1]), 1)
+		count, owner := r.tupleAt(mem.Ref(args[1].Payload), 0), r.tupleAt(mem.Ref(args[1].Payload), 1)
 		if _, err := r.lockAcquire(l, true, -1); err != nil {
 			return Value{}, err
 		}
-		r.setIntField(mem.Ref(l[1]), 0, int64(owner[1]))
-		r.setIntField(mem.Ref(l[1]), 1, int64(count[1]))
+		r.setIntField(mem.Ref(l.Payload), 0, int64(owner.Payload))
+		r.setIntField(mem.Ref(l.Payload), 1, int64(count.Payload))
 		return None, nil
 	})
 
@@ -795,12 +795,12 @@ func threadModule() {
 		if !r.isCallable(args[0]) {
 			return Value{}, raise("TypeError", "first arg must be callable")
 		}
-		if r.unwrap(args[1])[0] != model.KTuple {
+		if r.unwrap(args[1]).Kind != model.KTuple {
 			return Value{}, raise("TypeError", "2nd arg must be a tuple")
 		}
 		kwargs := None
 		if len(args) == 3 {
-			if r.unwrap(args[2])[0] != model.KDict {
+			if r.unwrap(args[2]).Kind != model.KDict {
 				return Value{}, raise("TypeError", "optional 3rd arg must be a dictionary")
 			}
 			kwargs = args[2]

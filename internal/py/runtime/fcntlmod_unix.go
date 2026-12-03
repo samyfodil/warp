@@ -447,7 +447,7 @@ func (r *Runtime) ioctlBuf(fd int, code uint, buf []byte) (int, error) {
 // object (a buffer that must be released, as a bytearray's, is not read-only).
 func (r *Runtime) readonlyStr(v Value) (string, bool, error) {
 	u := r.unwrap(v)
-	switch u[0] {
+	switch u.Kind {
 	case value.KindString:
 		s, err := r.utf8Arg(u)
 		return s, err == nil, err
@@ -460,11 +460,11 @@ func (r *Runtime) readonlyStr(v Value) (string, bool, error) {
 // strOrBuffer is the "s*" converter: a str's UTF-8 or any bytes-like object's contents.
 func (r *Runtime) strOrBuffer(v Value) (string, bool, error) {
 	u := r.unwrap(v)
-	if u[0] == value.KindString {
+	if u.Kind == value.KindString {
 		s, err := r.utf8Arg(u)
 		return s, err == nil, err
 	}
-	if !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
+	if !isBytesLike(u) && u.Kind != model.KMemView && !r.isBuffer(u) {
 		return "", false, nil
 	}
 	b, err := r.ioBuffer(v, "")

@@ -91,7 +91,7 @@ func (r *Runtime) checkTextClosed(st mem.Ref) error {
 
 // textFlushPending passes the pending bytes to the buffer.
 func (r *Runtime) textFlushPending(st mem.Ref) error {
-	pb := mem.Ref(r.ioField(st, txPending)[1])
+	pb := mem.Ref(r.ioField(st, txPending).Payload)
 	n := r.baLen(pb)
 	if n == 0 {
 		return nil
@@ -121,7 +121,7 @@ func (r *Runtime) textEncode(st mem.Ref, s string) ([]byte, error) {
 		return []byte(b), nil
 	}
 	enc := r.ioField(st, txEncoder)
-	if enc[0] == model.KNone {
+	if enc.Kind == model.KNone {
 		var err error
 		if enc, err = r.textMakeEncoder(st); err != nil {
 			return nil, err
@@ -135,7 +135,7 @@ func (r *Runtime) textEncode(st mem.Ref, s string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b[0] != model.KBytes {
+	if b.Kind != model.KBytes {
 		return nil, raise("TypeError", "encoder should return a bytes object, not '%s'", r.typeName(b))
 	}
 	r.ioSetInt(st, txEncoderStarted, 1)
@@ -246,15 +246,15 @@ func (r *Runtime) textDecGetState(st mem.Ref) ([]byte, int64, error) {
 		if err != nil {
 			return nil, 0, err
 		}
-		if state[0] != model.KTuple || r.tupleLen(mem.Ref(state[1])) != 2 {
+		if state.Kind != model.KTuple || r.tupleLen(mem.Ref(state.Payload)) != 2 {
 			return nil, 0, raise("TypeError", "illegal decoder state")
 		}
-		bv := r.tupleAt(mem.Ref(state[1]), 0)
-		if bv[0] != model.KBytes {
+		bv := r.tupleAt(mem.Ref(state.Payload), 0)
+		if bv.Kind != model.KBytes {
 			return nil, 0, raise("TypeError", "illegal decoder state: the first item must be a bytes object, not '%s'", r.typeName(bv))
 		}
 		buf = []byte(r.bytesOf(bv))
-		f, err := r.indexValue(r.tupleAt(mem.Ref(state[1]), 1))
+		f, err := r.indexValue(r.tupleAt(mem.Ref(state.Payload), 1))
 		if err != nil {
 			return nil, 0, err
 		}
@@ -360,7 +360,7 @@ func (r *Runtime) textReadChunk(st mem.Ref) (bool, error) {
 	if chunk, err = r.bufferOf(chunk); err != nil {
 		return false, err
 	}
-	switch chunk[0] {
+	switch chunk.Kind {
 	case model.KNone:
 	case model.KBytes, model.KByteArray:
 		input = []byte(r.bytesOf(chunk))
@@ -451,12 +451,12 @@ func (r *Runtime) textTell(self Value, st mem.Ref) (Value, error) {
 	}
 	position, _ := r.int64Of(pv)
 	snap := r.ioField(st, txSnapshot)
-	if r.ioInt(st, txHasDecoder) == 0 || snap[0] == model.KNone {
+	if r.ioInt(st, txHasDecoder) == 0 || snap.Kind == model.KNone {
 		return pv, nil
 	}
-	f, _ := r.int64Of(r.tupleAt(mem.Ref(snap[1]), 0))
+	f, _ := r.int64Of(r.tupleAt(mem.Ref(snap.Payload), 0))
 	decFlags := f
-	nextInput := []byte(r.bytesOf(r.tupleAt(mem.Ref(snap[1]), 1)))
+	nextInput := []byte(r.bytesOf(r.tupleAt(mem.Ref(snap.Payload), 1)))
 	position -= int64(len(nextInput))
 	charsToSkip := int64(r.ioInt(st, txDecodedUsed))
 	if charsToSkip == 0 {
@@ -478,7 +478,7 @@ func (r *Runtime) textTell(self Value, st mem.Ref) (Value, error) {
 		return nil
 	}
 	cookie, err := func() (Value, error) {
-		b2c := math.Float64frombits(r.ioField(st, txB2C)[1])
+		b2c := math.Float64frombits(r.ioField(st, txB2C).Payload)
 		skipBytes := int64(b2c * float64(charsToSkip))
 		skipBack := int64(1)
 		for skipBytes > 0 {
@@ -566,7 +566,7 @@ func (r *Runtime) textResetEncoder(st mem.Ref, position Value) error {
 		return nil
 	}
 	enc := r.ioField(st, txEncoder)
-	if enc[0] == model.KNone {
+	if enc.Kind == model.KNone {
 		var err error
 		if enc, err = r.textMakeEncoder(st); err != nil {
 			if r.errIs(err, "LookupError") {
@@ -699,7 +699,7 @@ func (r *Runtime) textConfigure(self Value, st mem.Ref, encoding, errs, newline 
 	if err != nil {
 		return err
 	}
-	native := name[0] == value.KindString && r.m.ReadString(mem.Ref(name[1])) == "utf-8"
+	native := name.Kind == value.KindString && r.m.ReadString(mem.Ref(name.Payload)) == "utf-8"
 	r.ioSetField(st, txEncoding, encoding)
 	r.ioSetField(st, txErrors, errs)
 	r.ioSetField(st, txEncoder, None)
@@ -707,13 +707,13 @@ func (r *Runtime) textConfigure(self Value, st mem.Ref, encoding, errs, newline 
 	r.ioSetInt(st, txHasDecoder, 0)
 	r.ioSetInt(st, txNativeUTF8, b2i(native))
 	nl := ""
-	if newline[0] == value.KindString {
-		nl = r.m.ReadString(mem.Ref(newline[1]))
+	if newline.Kind == value.KindString {
+		nl = r.m.ReadString(mem.Ref(newline.Payload))
 	}
 	r.ioSetField(st, txReadNL, newline)
-	r.ioSetInt(st, txUniversal, b2i(newline[0] == model.KNone || nl == ""))
-	r.ioSetInt(st, txTranslate, b2i(newline[0] == model.KNone))
-	r.ioSetInt(st, txWriteTranslate, b2i(!(newline[0] == value.KindString && nl == "")))
+	r.ioSetInt(st, txUniversal, b2i(newline.Kind == model.KNone || nl == ""))
+	r.ioSetInt(st, txTranslate, b2i(newline.Kind == model.KNone))
+	r.ioSetInt(st, txWriteTranslate, b2i(!(newline.Kind == value.KindString && nl == "")))
 	// Without a newline, writes end lines with the platform's separator (the C type's writenl).
 	writeNL := nl
 	if writeNL == "" {
@@ -751,11 +751,11 @@ func (r *Runtime) textConfigure(self Value, st mem.Ref, encoding, errs, newline 
 
 // checkNewline is _check_newline.
 func (r *Runtime) checkNewline(newline Value) error {
-	switch newline[0] {
+	switch newline.Kind {
 	case model.KNone:
 		return nil
 	case value.KindString:
-		switch r.m.ReadString(mem.Ref(newline[1])) {
+		switch r.m.ReadString(mem.Ref(newline.Payload)) {
 		case "", "\n", "\r", "\r\n":
 			return nil
 		}
@@ -798,7 +798,7 @@ func init() {
 			}
 			vals[j] = kwv[i]
 		}
-		if vals[0][0] == model.KUnbound {
+		if vals[0].Kind == model.KUnbound {
 			return Value{}, raise("TypeError", "TextIOWrapper() missing required argument 'buffer' (pos 1)")
 		}
 		self := args[0]
@@ -812,20 +812,20 @@ func init() {
 		if err := r.checkNewline(newline); err != nil {
 			return Value{}, err
 		}
-		if encoding[0] == model.KNone || encoding[0] == value.KindString && r.m.ReadString(mem.Ref(encoding[1])) == "locale" {
+		if encoding.Kind == model.KNone || encoding.Kind == value.KindString && r.m.ReadString(mem.Ref(encoding.Payload)) == "locale" {
 			if encoding, err = r.localeEncoding(); err != nil {
 				return Value{}, err
 			}
-		} else if r.unwrap(encoding)[0] != value.KindString {
+		} else if r.unwrap(encoding).Kind != value.KindString {
 			return Value{}, raise("TypeError", "TextIOWrapper() argument 'encoding' must be str or None, not %s", r.typeName(encoding))
 		} else {
 			encoding = r.unwrap(encoding)
 		}
-		if errs[0] == model.KNone {
+		if errs.Kind == model.KNone {
 			if errs, err = r.newStr("strict"); err != nil {
 				return Value{}, err
 			}
-		} else if r.unwrap(errs)[0] != value.KindString {
+		} else if r.unwrap(errs).Kind != value.KindString {
 			return Value{}, raise("TypeError", "TextIOWrapper() argument 'errors' must be str or None, not %s", r.typeName(errs))
 		} else {
 			errs = r.unwrap(errs)
@@ -893,7 +893,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		pb := mem.Ref(r.ioField(st, txPending)[1])
+		pb := mem.Ref(r.ioField(st, txPending).Payload)
 		if err := r.baWriteAt(pb, r.baLen(pb), b); err != nil {
 			return Value{}, err
 		}
@@ -907,7 +907,7 @@ func init() {
 				return Value{}, err
 			}
 		}
-		if r.ioField(st, txSnapshot)[0] != model.KNone {
+		if r.ioField(st, txSnapshot).Kind != model.KNone {
 			if err := r.textSetDecoded(st, ""); err != nil {
 				return Value{}, err
 			}
@@ -929,7 +929,7 @@ func init() {
 			return Value{}, err
 		}
 		size := -1
-		if len(args) == 2 && args[1][0] != model.KNone {
+		if len(args) == 2 && args[1].Kind != model.KNone {
 			v, err := r.indexValue(args[1])
 			if err != nil {
 				return Value{}, raise("TypeError", "argument should be integer or None, not '%s'", r.typeName(args[1]))
@@ -952,7 +952,7 @@ func init() {
 				return Value{}, err
 			}
 			var input []byte
-			if all[0] != model.KNone {
+			if all.Kind != model.KNone {
 				if input, err = r.ioBuffer(all, ""); err != nil {
 					return Value{}, err
 				}
@@ -962,7 +962,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if r.ioField(st, txSnapshot)[0] != model.KNone {
+			if r.ioField(st, txSnapshot).Kind != model.KNone {
 				if err := r.textSetDecoded(st, ""); err != nil {
 					return Value{}, err
 				}
@@ -1242,7 +1242,7 @@ func init() {
 		if len(args) == 2 {
 			pos = args[1]
 		}
-		if pos[0] == model.KNone {
+		if pos.Kind == model.KNone {
 			if pos, err = r.callMethod(args[0], "tell"); err != nil {
 				return Value{}, err
 			}
@@ -1268,43 +1268,43 @@ func init() {
 			vals[j] = kwv[i]
 		}
 		encoding, errs, newline := vals[0], vals[1], vals[2]
-		if r.ioInt(st, txHasDecoder) != 0 && (encoding[0] != model.KNone || errs[0] != model.KNone || newline[0] != model.KEllipsis) {
+		if r.ioInt(st, txHasDecoder) != 0 && (encoding.Kind != model.KNone || errs.Kind != model.KNone || newline.Kind != model.KEllipsis) {
 			return Value{}, r.unsupported("It is not possible to set the encoding or newline of stream after the first read")
 		}
-		if errs[0] == model.KNone {
-			if encoding[0] == model.KNone {
+		if errs.Kind == model.KNone {
+			if encoding.Kind == model.KNone {
 				errs = r.ioField(st, txErrors)
 			} else if errs, err = r.newStr("strict"); err != nil {
 				return Value{}, err
 			}
-		} else if r.unwrap(errs)[0] != value.KindString {
+		} else if r.unwrap(errs).Kind != value.KindString {
 			return Value{}, raise("TypeError", "reconfigure() argument 'errors' must be str or None, not %s", r.typeName(errs))
 		} else {
 			errs = r.unwrap(errs)
 		}
-		if encoding[0] == model.KNone {
+		if encoding.Kind == model.KNone {
 			encoding = r.ioField(st, txEncoding)
-		} else if r.unwrap(encoding)[0] != value.KindString {
+		} else if r.unwrap(encoding).Kind != value.KindString {
 			return Value{}, raise("TypeError", "reconfigure() argument 'encoding' must be str or None, not %s", r.typeName(encoding))
-		} else if encoding = r.unwrap(encoding); r.m.ReadString(mem.Ref(encoding[1])) == "locale" {
+		} else if encoding = r.unwrap(encoding); r.m.ReadString(mem.Ref(encoding.Payload)) == "locale" {
 			if encoding, err = r.localeEncoding(); err != nil {
 				return Value{}, err
 			}
 		}
-		if newline[0] == model.KEllipsis {
+		if newline.Kind == model.KEllipsis {
 			newline = r.ioField(st, txReadNL)
 		}
 		if err := r.checkNewline(newline); err != nil {
 			return Value{}, err
 		}
 		lb := r.ioInt(st, txLineBuffering) != 0
-		if vals[3][0] != model.KNone {
+		if vals[3].Kind != model.KNone {
 			if lb, err = r.truth(vals[3]); err != nil {
 				return Value{}, err
 			}
 		}
 		wt := r.ioInt(st, txWriteThrough) != 0
-		if vals[4][0] != model.KNone {
+		if vals[4].Kind != model.KNone {
 			if wt, err = r.truth(vals[4]); err != nil {
 				return Value{}, err
 			}

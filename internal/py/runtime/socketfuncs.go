@@ -337,7 +337,7 @@ func init() {
 		}
 		vals := [4]int{r.sockConst("AF_UNSPEC"), 0, 0, 0}
 		for i := range vals {
-			if a[2+i][0] != 0 {
+			if a[2+i].Kind != 0 {
 				if err := r.parseTuple(a[2+i:3+i], "i:getaddrinfo", &vals[i]); err != nil {
 					return Value{}, err
 				}
@@ -350,31 +350,31 @@ func init() {
 			return &s
 		}
 		switch u := r.unwrap(hobj); {
-		case hobj[0] == model.KNone:
-		case u[0] == value.KindString:
-			enc, err := r.encodeTo(r.m.ReadString(mem.Ref(u[1])), "idna", "strict")
+		case hobj.Kind == model.KNone:
+		case u.Kind == value.KindString:
+			enc, err := r.encodeTo(r.m.ReadString(mem.Ref(u.Payload)), "idna", "strict")
 			if err != nil {
 				return Value{}, err
 			}
 			hptr = cstr(r.bytesOf(enc))
-		case u[0] == model.KBytes:
+		case u.Kind == model.KBytes:
 			hptr = cstr(r.bytesOf(u))
 		default:
 			return Value{}, raise("TypeError", "getaddrinfo() argument 1 must be string or None")
 		}
 		switch u := r.unwrap(pobj); {
-		case pobj[0] == model.KInt || pobj[0] == value.KindBigInt:
+		case pobj.Kind == model.KInt || pobj.Kind == value.KindBigInt:
 			s := r.bigOf(pobj).String()
 			pptr = &s
-		case u[0] == value.KindString:
+		case u.Kind == value.KindString:
 			s, err := r.utf8Arg(u)
 			if err != nil {
 				return Value{}, err
 			}
 			pptr = cstr(s)
-		case u[0] == model.KBytes:
+		case u.Kind == model.KBytes:
 			pptr = cstr(r.bytesOf(u))
-		case pobj[0] == model.KNone:
+		case pobj.Kind == model.KNone:
 		default:
 			return Value{}, raise("OSError", "Int or String expected")
 		}
@@ -427,7 +427,7 @@ func init() {
 		if err := r.parseTuple(args, "Oi:getnameinfo", &sa, &flags); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(sa)[0] != model.KTuple {
+		if r.unwrap(sa).Kind != model.KTuple {
 			return Value{}, raise("TypeError", "getnameinfo() argument 1 must be a tuple")
 		}
 		items := r.tupleItems(r.unwrap(sa))

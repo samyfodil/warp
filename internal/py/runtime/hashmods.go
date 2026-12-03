@@ -157,7 +157,7 @@ func (r *Runtime) hashData(v Value) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch u = r.unwrap(u); u[0] {
+	switch u = r.unwrap(u); u.Kind {
 	case value.KindString:
 		return nil, raise("TypeError", "Strings must be encoded before hashing")
 	case model.KBytes, model.KByteArray, model.KMemView:
@@ -209,7 +209,7 @@ func (r *Runtime) hashSelf(v Value, method string) (mem.Ref, *hashAlgo, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	return st, hashAlgos[r.m.ReadString(mem.Ref(r.ioField(st, hsName)[1]))], nil
+	return st, hashAlgos[r.m.ReadString(mem.Ref(r.ioField(st, hsName).Payload))], nil
 }
 
 // hashSum is the digest of the object's state, length bytes for an XOF.
@@ -285,7 +285,7 @@ func (r *Runtime) hashKw(fn, dataName string, args []Value, kwn []string, kwv []
 	for i, k := range kwn {
 		switch {
 		case k == dataName && dataName != "":
-			if data[0] != 0 {
+			if data.Kind != 0 {
 				return Value{}, nil, raise("TypeError", "argument for %s() given by name ('%s') and position (1)", fn, k)
 			}
 			data = kwv[i]
@@ -301,7 +301,7 @@ func (r *Runtime) hashKw(fn, dataName string, args []Value, kwn []string, kwv []
 // hashNew makes an object of cls for a with data hashed.
 func (r *Runtime) hashNew(cls Value, a *hashAlgo, flavor int, data Value) (Value, error) {
 	h := a.mk()
-	if data[0] != 0 && data[0] != model.KNone {
+	if data.Kind != 0 && data.Kind != model.KNone {
 		b, err := r.hashData(data)
 		if err != nil {
 			return Value{}, err
@@ -325,15 +325,17 @@ func (r *Runtime) compareDigest(a, b Value) (Value, error) {
 	ua, ub = r.unwrap(ua), r.unwrap(ub)
 	var x, y []byte
 	switch {
-	case ua[0] == value.KindString && ub[0] == value.KindString:
-		sx, sy := r.m.ReadString(mem.Ref(ua[1])), r.m.ReadString(mem.Ref(ub[1]))
+	case ua.Kind == value.KindString && ub.Kind == value.KindString:
+		sx, sy := r.m.ReadString(mem.Ref(ua.Payload)), r.m.ReadString(mem.Ref(ub.Payload))
 		if !isASCII(sx) || !isASCII(sy) {
 			return Value{}, raise("TypeError", "comparing strings with non-ASCII characters is not supported")
 		}
 		x, y = []byte(sx), []byte(sy)
 	default:
 		// Neither a buffer: the combination is refused; else each must give one.
-		isBuf := func(u Value) bool { return u[0] == model.KBytes || u[0] == model.KByteArray || u[0] == model.KMemView }
+		isBuf := func(u Value) bool {
+			return u.Kind == model.KBytes || u.Kind == model.KByteArray || u.Kind == model.KMemView
+		}
 		if !isBuf(ua) && !isBuf(ub) {
 			return Value{}, raise("TypeError", "unsupported operand types(s) or combination of types: '%s' and '%s'", r.typeName(a), r.typeName(b))
 		}
@@ -350,15 +352,15 @@ func (r *Runtime) compareDigest(a, b Value) (Value, error) {
 
 // hashDigestMod is hmac's digestmod: a name, or an openssl_* constructor (_constructors).
 func (r *Runtime) hashDigestMod(v Value) (*hashAlgo, error) {
-	if v[0] == model.KNone || v[0] == 0 {
+	if v.Kind == model.KNone || v.Kind == 0 {
 		return nil, raise("TypeError", "Missing required parameter 'digestmod'.")
 	}
 	name := ""
-	if v[0] == value.KindString {
-		name = r.m.ReadString(mem.Ref(v[1]))
-	} else if v[0] == model.KBuiltin {
+	if v.Kind == value.KindString {
+		name = r.m.ReadString(mem.Ref(v.Payload))
+	} else if v.Kind == model.KBuiltin {
 		for n, id := range opensslCtorIDs {
-			if uint64(id) == v[1] {
+			if uint64(id) == v.Payload {
 				name = n
 			}
 		}
@@ -626,16 +628,16 @@ func init() {
 		var rkwn []string
 		var rkwv []Value
 		for i, k := range kwn {
-			if k == "name" && name[0] == 0 {
+			if k == "name" && name.Kind == 0 {
 				name = kwv[i]
 				continue
 			}
 			rkwn, rkwv = append(rkwn, k), append(rkwv, kwv[i])
 		}
-		if name[0] == 0 {
+		if name.Kind == 0 {
 			return Value{}, raise("TypeError", "new() missing required argument 'name' (pos 1)")
 		}
-		if name = r.unwrap(name); name[0] != value.KindString {
+		if name = r.unwrap(name); name.Kind != value.KindString {
 			return Value{}, raise("TypeError", "name must be a string")
 		}
 		data, _, err := r.hashKw("new", "string", args, rkwn, rkwv, nil)
@@ -645,7 +647,7 @@ func init() {
 		if err := r.hashClasses(); err != nil {
 			return Value{}, err
 		}
-		a, ok := opensslAlgo(r.m.ReadString(mem.Ref(name[1])))
+		a, ok := opensslAlgo(r.m.ReadString(mem.Ref(name.Payload)))
 		if !ok {
 			return Value{}, r.unsupportedDigest()
 		}
@@ -821,7 +823,7 @@ func init() {
 				return Value{}, raise("ValueError", "maximum key length is %d bytes", keySize)
 			}
 			h := newBlake2(s, p, key)
-			if data[0] != 0 {
+			if data.Kind != 0 {
 				b, err := r.hashData(data)
 				if err != nil {
 					return Value{}, err
@@ -936,12 +938,12 @@ func init() {
 		}
 		names := []string{"hash_name", "password", "salt", "iterations"}
 		for i, k := range names {
-			if v := get(i, k); v[0] == 0 {
+			if v := get(i, k); v.Kind == 0 {
 				return Value{}, raise("TypeError", "pbkdf2_hmac() missing required argument '%s' (pos %d)", k, i+1)
 			}
 		}
 		hn := get(0, "hash_name")
-		if r.unwrap(hn)[0] != value.KindString {
+		if r.unwrap(hn).Kind != value.KindString {
 			return Value{}, raise("TypeError", "pbkdf2_hmac() argument 'hash_name' must be str, not %s", r.typeName(hn))
 		}
 		hn = r.unwrap(hn)
@@ -967,12 +969,12 @@ func init() {
 		if err := r.hashClasses(); err != nil {
 			return Value{}, err
 		}
-		a, ok := opensslAlgo(r.m.ReadString(mem.Ref(hn[1])))
+		a, ok := opensslAlgo(r.m.ReadString(mem.Ref(hn.Payload)))
 		if !ok || a.xof {
 			return Value{}, r.unsupportedDigest()
 		}
 		dklen := int64(a.digest)
-		if v := get(4, "dklen"); v[0] != 0 && v[0] != model.KNone {
+		if v := get(4, "dklen"); v.Kind != 0 && v.Kind != model.KNone {
 			dv, err := r.toIndex(v)
 			if err != nil {
 				return Value{}, err
@@ -1000,7 +1002,7 @@ func init() {
 		if len(args) == 1 {
 			pw = args[0]
 		}
-		if pw[0] == 0 {
+		if pw.Kind == 0 {
 			return Value{}, raise("TypeError", "scrypt() missing required argument 'password' (pos 1)")
 		}
 		password, err := r.ioBuffer(pw, "")
@@ -1008,7 +1010,7 @@ func init() {
 			return Value{}, err
 		}
 		for _, k := range []string{"salt", "n", "r", "p"} {
-			if v, ok := kw[k]; !ok || v[0] == model.KNone {
+			if v, ok := kw[k]; !ok || v.Kind == model.KNone {
 				return Value{}, raise("TypeError", "%s is required", k)
 			}
 		}
@@ -1094,7 +1096,7 @@ func init() {
 			return Value{}, raise("ValueError", "no reason supplied")
 		}
 		in, out := hmacStates(a, k)
-		if msg[0] != 0 && msg[0] != model.KNone {
+		if msg.Kind != 0 && msg.Kind != model.KNone {
 			b, err := r.hashData(msg)
 			if err != nil {
 				return Value{}, err
@@ -1114,7 +1116,7 @@ func init() {
 			return kw[k]
 		}
 		key := pick(0, "key")
-		if key[0] == 0 {
+		if key.Kind == 0 {
 			return Value{}, raise("TypeError", "hmac_new() missing required argument 'key' (pos 1)")
 		}
 		return hmacArgs(r, key, pick(1, "msg"), pick(2, "digestmod"))
@@ -1130,7 +1132,7 @@ func init() {
 			return kw[k]
 		}
 		for i, k := range []string{"key", "msg", "digest"} {
-			if pick(i, k)[0] == 0 {
+			if pick(i, k).Kind == 0 {
 				return Value{}, raise("TypeError", "hmac_digest() missing required argument '%s' (pos %d)", k, i+1)
 			}
 		}
@@ -1191,7 +1193,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if err := r.dictSet(mem.Ref(ctors[1]), Value{model.KBuiltin, uint64(opensslCtorIDs[n])}, nv); err != nil {
+			if err := r.dictSet(mem.Ref(ctors.Payload), Value{model.KBuiltin, uint64(opensslCtorIDs[n])}, nv); err != nil {
 				return nil, err
 			}
 		}

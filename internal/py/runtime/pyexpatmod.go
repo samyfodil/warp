@@ -130,7 +130,7 @@ type xmlParser struct {
 // (xmlparse_dealloc).
 func (r *Runtime) xmlParserPass() {
 	for id, x := range r.xmlParsers {
-		if ref := mem.Ref(x.self[1]); !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
+		if ref := mem.Ref(x.self.Payload); !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
 			x.p.Free()
 			delete(r.xmlParsers, id)
 		}
@@ -195,7 +195,7 @@ func (x *xmlParser) charge(n int) bool {
 	if err != nil {
 		return false
 	}
-	if err := x.r.listAppend(mem.Ref(b.list[1]), Value{model.KBytes, uint64(ref)}); err != nil {
+	if err := x.r.listAppend(mem.Ref(b.list.Payload), Value{model.KBytes, uint64(ref)}); err != nil {
 		return false
 	}
 	b.reserved += size
@@ -215,7 +215,7 @@ func (r *Runtime) xmlParserOf(self Value, method string) (*xmlParser, error) {
 
 func (x *xmlParser) handler(i int) Value { return x.r.ioField(x.st, xpfHandler0+i) }
 
-func (x *xmlParser) have(i int) bool { return x.handler(i)[0] != model.KNone }
+func (x *xmlParser) have(i int) bool { return x.handler(i).Kind != model.KNone }
 
 // takeErr is the exception a handler left, which the Python call running now raises.
 func (x *xmlParser) takeErr() error {
@@ -414,10 +414,10 @@ func (x *xmlParser) intern(s *string) (Value, error) {
 		return Value{}, err
 	}
 	d := x.r.ioField(x.st, xpfIntern)
-	if d[0] == model.KNone {
+	if d.Kind == model.KNone {
 		return v, nil
 	}
-	ref := mem.Ref(x.r.unwrap(d)[1])
+	ref := mem.Ref(x.r.unwrap(d).Payload)
 	if old, ok, err := x.r.dictGet(ref, v); err != nil || ok {
 		return old, err
 	}
@@ -513,7 +513,7 @@ func (x *xmlParser) startElement(name string, atts []string) {
 			}
 			if x.ordered {
 				vals = append(vals, k, v)
-			} else if err := r.dictSet(mem.Ref(d[1]), k, v); err != nil {
+			} else if err := r.dictSet(mem.Ref(d.Payload), k, v); err != nil {
 				return nil, err
 			}
 		}
@@ -755,7 +755,7 @@ func (x *xmlParser) unknownEncoding(name string, info *expat.EncodingInfo) bool 
 		x.err = err
 		return false
 	}
-	cs := runes(r.m.ReadString(mem.Ref(u[1])))
+	cs := runes(r.m.ReadString(mem.Ref(u.Payload)))
 	if len(cs) != 256 {
 		x.err = raise("ValueError", "multi-byte encodings are not supported")
 		return false
@@ -811,17 +811,17 @@ func (x *xmlParser) result(rv expat.Status) (Value, error) {
 // is not resized meanwhile; the func given back releases it.
 func (r *Runtime) bufferExport(v Value) func() {
 	u := r.mvStore(v)
-	if u[0] == model.KByteArray {
+	if u.Kind == model.KByteArray {
 		r.addExports(u, 1)
 	}
-	if v[0] == model.KMemView {
+	if v.Kind == model.KMemView {
 		r.mvAddExports(v, 1)
 	}
 	return func() {
-		if u[0] == model.KByteArray {
+		if u.Kind == model.KByteArray {
 			r.addExports(u, -1)
 		}
-		if v[0] == model.KMemView {
+		if v.Kind == model.KMemView {
 			r.mvAddExports(v, -1)
 		}
 	}
@@ -829,17 +829,17 @@ func (r *Runtime) bufferExport(v Value) func() {
 
 // xpCStr is the "str" converter, optionally accepting None (nil): its UTF-8, without NUL.
 func (r *Runtime) xpCStr(fname, arg string, v Value, orNone bool) (*string, error) {
-	if orNone && v[0] == model.KNone {
+	if orNone && v.Kind == model.KNone {
 		return nil, nil
 	}
 	u := r.unwrap(v)
-	if u[0] != value.KindString {
+	if u.Kind != value.KindString {
 		want := "str"
 		if orNone {
 			want = "str or None"
 		}
 		got := r.typeName(v)
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			got = "None"
 		}
 		return nil, raise("TypeError", "%s() %s must be %s, not %s", fname, arg, want, got)
@@ -932,7 +932,7 @@ func xpAttr(name string, get func(x *xmlParser) (Value, error), set func(x *xmlP
 		if err != nil {
 			return err
 		}
-		if v[0] == 0 {
+		if v.Kind == 0 {
 			return raise("RuntimeError", "Cannot delete attribute")
 		}
 		return set(x, v)
@@ -959,14 +959,14 @@ func xpFlag(name string, field func(x *xmlParser) *bool, after func(x *xmlParser
 func init() {
 	xpMethod("Parse", 2, 1, 2, func(r *Runtime, x *xmlParser, a []Value) (Value, error) {
 		isFinal := false
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			var err error
 			if isFinal, err = r.truth(a[1]); err != nil {
 				return Value{}, err
 			}
 		}
 		var s []byte
-		if u := r.unwrap(a[0]); u[0] == value.KindString {
+		if u := r.unwrap(a[0]); u.Kind == value.KindString {
 			t, err := r.utf8Arg(u)
 			if err != nil {
 				return Value{}, err
@@ -1046,7 +1046,7 @@ func init() {
 			return Value{}, err
 		}
 		var encoding *string
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if encoding, err = r.xpCStr("ExternalEntityParserCreate", "argument 2", a[1], false); err != nil {
 				return Value{}, err
 			}
@@ -1064,7 +1064,7 @@ func init() {
 			n.buf = make([]byte, 0, n.bufSize)
 		}
 		for i := range xpHandlers {
-			if h := x.handler(i); h[0] != model.KNone {
+			if h := x.handler(i); h.Kind != model.KNone {
 				r.ioSetField(n.st, xpfHandler0+i, h)
 				n.install(i, true)
 			}
@@ -1080,7 +1080,7 @@ func init() {
 	})
 	xpMethod("UseForeignDTD", 1, 0, 1, func(r *Runtime, x *xmlParser, a []Value) (Value, error) {
 		flag := true
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			var err error
 			if flag, err = r.truth(a[0]); err != nil {
 				return Value{}, err
@@ -1174,7 +1174,7 @@ func init() {
 			if i == xpCharacterData && x.flush() < 0 {
 				return x.takeErr()
 			}
-			if v[0] == model.KNone {
+			if v.Kind == model.KNone {
 				x.r.ioSetField(x.st, xpfHandler0+i, None)
 				// A character data handler running now is replaced by one that calls nothing.
 				if i == xpCharacterData && x.inCallback {
@@ -1200,12 +1200,12 @@ func init() {
 		}
 		var encoding, sep *string
 		var err error
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			if encoding, err = r.xpCStr("ParserCreate", "argument 'encoding'", a[0], true); err != nil {
 				return Value{}, err
 			}
 		}
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if sep, err = r.xpCStr("ParserCreate", "argument 'namespace_separator'", a[1], true); err != nil {
 				return Value{}, err
 			}
@@ -1215,12 +1215,12 @@ func init() {
 		}
 		intern := a[2]
 		switch {
-		case intern[0] == model.KNone:
-		case intern[0] == 0:
+		case intern.Kind == model.KNone:
+		case intern.Kind == 0:
 			if intern, err = r.newDict(); err != nil {
 				return Value{}, err
 			}
-		case r.unwrap(intern)[0] != model.KDict:
+		case r.unwrap(intern).Kind != model.KDict:
 			return Value{}, raise("TypeError", "intern must be a dictionary")
 		}
 		var p *expat.Parser
@@ -1356,7 +1356,7 @@ func (r *Runtime) xpReadInto(buf []byte, read Value) (int, error) {
 		return 0, err
 	}
 	u := r.unwrap(v)
-	if u[0] != model.KBytes && u[0] != model.KByteArray {
+	if u.Kind != model.KBytes && u.Kind != model.KByteArray {
 		return 0, raise("TypeError", "read() did not return a bytes object (type=%s)", r.typeName(v))
 	}
 	b := r.bytesOf(u)
@@ -1409,10 +1409,10 @@ func (r *Runtime) xpErrorsModule() (Value, error) {
 			return Value{}, err
 		}
 		consts = append(consts, moduleConst{name, s})
-		if err := r.dictSet(mem.Ref(codes[1]), s, Int(int64(code))); err != nil {
+		if err := r.dictSet(mem.Ref(codes.Payload), s, Int(int64(code))); err != nil {
 			return Value{}, err
 		}
-		if err := r.dictSet(mem.Ref(messages[1]), Int(int64(code)), s); err != nil {
+		if err := r.dictSet(mem.Ref(messages.Payload), Int(int64(code)), s); err != nil {
 			return Value{}, err
 		}
 	}

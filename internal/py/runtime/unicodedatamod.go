@@ -14,8 +14,8 @@ import (
 
 // ucdChar is a one-character str argument.
 func (r *Runtime) ucdChar(fn string, v Value) (rune, error) {
-	if v[0] == value.KindString {
-		if rs := runes(r.m.ReadString(mem.Ref(v[1]))); len(rs) == 1 {
+	if v.Kind == value.KindString {
+		if rs := runes(r.m.ReadString(mem.Ref(v.Payload))); len(rs) == 1 {
 			return rs[0], nil
 		}
 	}
@@ -127,8 +127,8 @@ func init() {
 		{"lookup", 1, 1, func(r *Runtime, old bool, args []Value) (Value, error) {
 			var name string
 			switch {
-			case args[0][0] == value.KindString:
-				name = r.m.ReadString(mem.Ref(args[0][1]))
+			case args[0].Kind == value.KindString:
+				name = r.m.ReadString(mem.Ref(args[0].Payload))
 			case isBytesLike(args[0]):
 				name = r.bytesOf(args[0])
 			default:
@@ -163,7 +163,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if string(out) == r.m.ReadString(mem.Ref(args[1][1])) {
+			if string(out) == r.m.ReadString(mem.Ref(args[1].Payload)) {
 				return args[1], nil
 			}
 			return r.newStr(runesString(out))
@@ -173,7 +173,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			return Bool(runesString(out) == r.m.ReadString(mem.Ref(args[1][1]))), nil
+			return Bool(runesString(out) == r.m.ReadString(mem.Ref(args[1].Payload))), nil
 		}},
 	}
 	for _, f := range fns {

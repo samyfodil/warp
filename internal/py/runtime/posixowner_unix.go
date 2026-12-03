@@ -14,7 +14,7 @@ import (
 // required is a clinic argument that must be given: positional i, or keyword name.
 func required(fn string, kw map[string]Value, args []Value, i int, name string) (Value, error) {
 	v := kwOr(kw, args, i, name, Value{})
-	if v[0] == 0 {
+	if v.Kind == 0 {
 		return Value{}, raise("TypeError", "%s() missing required argument '%s' (pos %d)", fn, name, i+1)
 	}
 	return v, nil
@@ -226,13 +226,13 @@ func init() {
 			}
 			mode := dflt
 			var err error
-			if mv := kwOr(kw, args, 1, "mode", Value{}); mv[0] != 0 {
+			if mv := kwOr(kw, args, 1, "mode", Value{}); mv.Kind != 0 {
 				if mode, err = r.clinicInt(mv); err != nil {
 					return Value{}, err
 				}
 			}
 			var device uint64
-			if dv := kwOr(kw, args, 2, "device", Value{}); dev && dv[0] != 0 {
+			if dv := kwOr(kw, args, 2, "device", Value{}); dev && dv.Kind != 0 {
 				if device, err = r.devConverter(dv); err != nil {
 					return Value{}, err
 				}

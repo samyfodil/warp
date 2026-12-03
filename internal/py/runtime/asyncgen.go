@@ -50,7 +50,7 @@ func (r *Runtime) newAsyncGen(fn Value, fi int, frame mem.Ref) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	g[0] = model.KAsyncGen
+	g.Kind = model.KAsyncGen
 	r.held(g)
 	st, err := r.newRecord(model.RecAGen, rawInt(0), rawInt(0), rawInt(0), None)
 	if err != nil {
@@ -60,11 +60,11 @@ func (r *Runtime) newAsyncGen(fn Value, fi int, frame mem.Ref) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return g, r.heap.AppendProp(uint32(g[1]), k, value.FromPair(Value{model.KTuple, uint64(st)}), value.PropPrivate|value.PropWritable)
+	return g, r.heap.AppendProp(uint32(g.Payload), k, Value{model.KTuple, uint64(st)}, value.PropPrivate|value.PropWritable)
 }
 
 func (r *Runtime) agState(g Value) mem.Ref {
-	cell, off, _ := r.privateEntry(mem.Ref(g[1]), pkAGen)
+	cell, off, _ := r.privateEntry(mem.Ref(g.Payload), pkAGen)
 	return mem.Ref(r.heap.EntryRaw(cell, off).Payload)
 }
 
@@ -80,13 +80,13 @@ func (r *Runtime) agInitHooks(g Value) error {
 		return nil
 	}
 	r.setAgFlag(g, agHooked, true)
-	if fin := r.cur.agHooks[1]; fin[0] != model.KNone && fin[0] != 0 {
+	if fin := r.cur.agHooks[1]; fin.Kind != model.KNone && fin.Kind != 0 {
 		r.setField(r.agState(g), agFinalizer, fin)
 		if err := r.registerAgFinalizer(g); err != nil {
 			return err
 		}
 	}
-	if first := r.cur.agHooks[0]; first[0] != model.KNone && first[0] != 0 {
+	if first := r.cur.agHooks[0]; first.Kind != model.KNone && first.Kind != 0 {
 		if _, err := r.call(first, []Value{g}); err != nil {
 			return err
 		}
@@ -126,7 +126,7 @@ func (r *Runtime) agUnwrap(g Value, v Value, done, wrapped bool, err error) (Val
 // aSend is one send() into an async_generator_asend: (value, finished, error), finished meaning
 // the step completed with v (StopIteration(v) to a caller of send).
 func (r *Runtime) aSend(aw, sent Value) (Value, bool, error) {
-	ref := mem.Ref(aw[1])
+	ref := mem.Ref(aw.Payload)
 	g := r.field(ref, awGen)
 	switch r.intField(ref, awState) {
 	case awClosed:
@@ -136,7 +136,7 @@ func (r *Runtime) aSend(aw, sent Value) (Value, bool, error) {
 			r.setIntField(ref, awState, awClosed)
 			return Value{}, false, raise("RuntimeError", "anext(): asynchronous generator is already running")
 		}
-		if sent[0] == model.KNone {
+		if sent.Kind == model.KNone {
 			sent = r.field(ref, awArg)
 		}
 		r.setIntField(ref, awState, awIter)
@@ -151,7 +151,7 @@ func (r *Runtime) aSend(aw, sent Value) (Value, bool, error) {
 }
 
 func (r *Runtime) aSendThrow(aw Value, thrown error) (Value, bool, error) {
-	ref := mem.Ref(aw[1])
+	ref := mem.Ref(aw.Payload)
 	if r.intField(ref, awState) == awClosed {
 		return Value{}, false, raise("RuntimeError", "cannot reuse already awaited __anext__()/asend()")
 	}
@@ -167,10 +167,10 @@ func (r *Runtime) aSendThrow(aw Value, thrown error) (Value, bool, error) {
 // aThrow is one send() into an async_generator_athrow (async_gen_athrow_send); arg None means
 // aclose().
 func (r *Runtime) aThrow(aw, sent Value) (Value, bool, error) {
-	ref := mem.Ref(aw[1])
+	ref := mem.Ref(aw.Payload)
 	g := r.field(ref, awGen)
 	args := r.field(ref, awArg)
-	closing := args[0] == model.KNone
+	closing := args.Kind == model.KNone
 	what := "athrow"
 	if closing {
 		what = "aclose"
@@ -194,7 +194,7 @@ func (r *Runtime) aThrow(aw, sent Value) (Value, bool, error) {
 			r.setIntField(ref, awState, awClosed)
 			return Value{}, false, raise("StopAsyncIteration", "")
 		}
-		if sent[0] != model.KNone {
+		if sent.Kind != model.KNone {
 			return Value{}, false, raise("RuntimeError", "can't send non-None value to a just-started coroutine")
 		}
 		r.setIntField(ref, awState, awIter)
@@ -220,13 +220,13 @@ func (r *Runtime) aThrow(aw, sent Value) (Value, bool, error) {
 }
 
 func (r *Runtime) aThrowThrow(aw Value, thrown error) (Value, bool, error) {
-	ref := mem.Ref(aw[1])
+	ref := mem.Ref(aw.Payload)
 	if r.intField(ref, awState) == awClosed {
 		return Value{}, false, raise("RuntimeError", "cannot reuse already awaited aclose()/athrow()")
 	}
 	g := r.field(ref, awGen)
 	v, done, wrapped, err := r.resumeW(g, None, thrown)
-	return r.aThrowResult(ref, g, r.field(ref, awArg)[0] == model.KNone, v, done, wrapped, err)
+	return r.aThrowResult(ref, g, r.field(ref, awArg).Kind == model.KNone, v, done, wrapped, err)
 }
 
 func (r *Runtime) aThrowResult(ref mem.Ref, g Value, closing bool, v Value, done, wrapped bool, err error) (Value, bool, error) {
@@ -263,7 +263,7 @@ func (r *Runtime) throwArgs(args []Value) (error, error) {
 		tb = args[2]
 	}
 	// _gen_throw: the traceback first, then the type with its value normalized, or an instance.
-	if tb[0] != model.KNone {
+	if tb.Kind != model.KNone {
 		if c, err := r.tbClass(tbTraceback); err != nil || r.classOf(tb) != c {
 			if err != nil {
 				return nil, err
@@ -274,7 +274,7 @@ func (r *Runtime) throwArgs(args []Value) (error, error) {
 	var exc Value
 	switch {
 	case r.isExcClassValue(typ):
-		if val[0] == model.KExc {
+		if val.Kind == model.KExc {
 			ok, err := r.isinstance(val, typ)
 			if err != nil {
 				return nil, err
@@ -283,11 +283,11 @@ func (r *Runtime) throwArgs(args []Value) (error, error) {
 				exc = val
 			}
 		}
-		if exc[0] == 0 {
+		if exc.Kind == 0 {
 			var cargs []Value
 			switch {
-			case val[0] == model.KNone:
-			case val[0] == model.KTuple:
+			case val.Kind == model.KNone:
+			case val.Kind == model.KTuple:
 				cargs = r.tupleItems(val)
 			default:
 				cargs = []Value{val}
@@ -300,20 +300,20 @@ func (r *Runtime) throwArgs(args []Value) (error, error) {
 				}
 				return nil, err
 			}
-			if exc[0] != model.KExc {
+			if exc.Kind != model.KExc {
 				return raise("TypeError", "calling %s should have returned an instance of BaseException, not %s", r.repr(typ), r.typeName(exc)), nil
 			}
 		}
-	case typ[0] == model.KExc:
-		if val[0] != model.KNone {
+	case typ.Kind == model.KExc:
+		if val.Kind != model.KNone {
 			return nil, raise("TypeError", "instance exception may not have a separate value")
 		}
 		exc = typ
 	default:
 		return nil, raise("TypeError", "exceptions must be classes or instances deriving from BaseException, not %s", r.typeName(typ))
 	}
-	if tb[0] != model.KNone {
-		r.setExcField(mem.Ref(exc[1]), excTracebackF, tb)
+	if tb.Kind != model.KNone {
+		r.setExcField(mem.Ref(exc.Payload), excTracebackF, tb)
 	}
 	err := r.raiseValue(exc, None, false)
 	if pe, ok := err.(*PyError); ok {
@@ -325,17 +325,17 @@ func (r *Runtime) throwArgs(args []Value) (error, error) {
 }
 
 func (r *Runtime) tupleItems(t Value) []Value {
-	xs := make([]Value, r.tupleLen(mem.Ref(t[1])))
+	xs := make([]Value, r.tupleLen(mem.Ref(t.Payload)))
 	for i := range xs {
-		xs[i] = r.tupleAt(mem.Ref(t[1]), i)
+		xs[i] = r.tupleAt(mem.Ref(t.Payload), i)
 	}
 	return xs
 }
 
 // anextIter is an anext_awaitable's inner iterator: its awaitable's, taken at the first step.
 func (r *Runtime) anextIter(aw Value) (Value, error) {
-	ref := mem.Ref(aw[1])
-	if it := r.field(ref, anIter); it[0] != model.KNone {
+	ref := mem.Ref(aw.Payload)
+	if it := r.field(ref, anIter); it.Kind != model.KNone {
 		return it, nil
 	}
 	it, err := r.awaitable(r.field(ref, anAw))
@@ -361,14 +361,14 @@ func (r *Runtime) anextStep(aw Value, sent Value, thrown error) (Value, bool, er
 		v, fin, err = r.delegate(it, sent)
 	}
 	if pe, ok := err.(*PyError); ok && pe.Type == "StopAsyncIteration" {
-		return r.field(mem.Ref(aw[1]), anDef), true, nil
+		return r.field(mem.Ref(aw.Payload), anDef), true, nil
 	}
 	return v, fin, err
 }
 
 // agAwaitStep is one step of an async generator awaitable: (value, finished, error).
 func (r *Runtime) agAwaitStep(aw, sent Value, thrown error) (Value, bool, error) {
-	switch r.variant(mem.Ref(aw[1])) {
+	switch r.variant(mem.Ref(aw.Payload)) {
 	case model.RecASend:
 		if thrown != nil {
 			return r.aSendThrow(aw, thrown)
@@ -389,7 +389,7 @@ func (r *Runtime) awaitThrow(it Value, thrown error) (Value, bool, error) {
 	switch {
 	case isGenLike(it):
 		return r.resume(it, None, thrown)
-	case it[0] == model.KAGenAwait:
+	case it.Kind == model.KAGenAwait:
 		return r.agAwaitStep(it, None, thrown)
 	}
 	if fn, ok := r.special(it, "throw"); ok {
@@ -412,9 +412,9 @@ func (r *Runtime) stopValue(pe *PyError) Value {
 	if len(pe.Args) > 0 {
 		return pe.Args[0]
 	}
-	if pe.Exc[0] == model.KExc {
-		if args := r.excArgs(mem.Ref(pe.Exc[1])); r.tupleLen(mem.Ref(args[1])) > 0 {
-			return r.tupleAt(mem.Ref(args[1]), 0)
+	if pe.Exc.Kind == model.KExc {
+		if args := r.excArgs(mem.Ref(pe.Exc.Payload)); r.tupleLen(mem.Ref(args.Payload)) > 0 {
+			return r.tupleAt(mem.Ref(args.Payload), 0)
 		}
 	}
 	return None
@@ -501,9 +501,9 @@ func asyncGenMethods() {
 		return r.awaitFinish(r.agAwaitStep(args[0], None, thrown))
 	})
 	def("close", model.KAGenAwait, func(r *Runtime, args []Value) (Value, error) {
-		ref := mem.Ref(args[0][1])
+		ref := mem.Ref(args[0].Payload)
 		if r.variant(ref) == model.RecANext {
-			if it := r.field(ref, anIter); it[0] != model.KNone {
+			if it := r.field(ref, anIter); it.Kind != model.KNone {
 				if fn, ok := r.specialAny(it, "close"); ok {
 					_, err := r.callSpecial(fn, it)
 					return None, err
@@ -566,7 +566,7 @@ func asyncGenMethods() {
 			if !ok {
 				continue
 			}
-			if v[0] != model.KNone && !r.isCallable(v) {
+			if v.Kind != model.KNone && !r.isCallable(v) {
 				return Value{}, raise("TypeError", "callable %s expected, got %s", names[i], r.typeName(v))
 			}
 			hooks[i] = v
@@ -583,7 +583,7 @@ func asyncGenMethods() {
 		}
 		h := r.cur.agHooks
 		for i := range h {
-			if h[i][0] == 0 {
+			if h[i].Kind == 0 {
 				h[i] = None
 			}
 		}
@@ -624,14 +624,14 @@ func (r *Runtime) weakListAdd(l *weakList, v Value) error {
 	if l.cell != 0 && l.n == r.tupleLen(l.cell) {
 		k := 0
 		for i := range l.n {
-			if x := r.elemAt(l.cell, i); !value.FromPair(x).IsMissing() {
+			if x := r.elemAt(l.cell, i); !x.IsMissing() {
 				r.setElemWeak(l.cell, k, x)
-				l.at[mem.Ref(x[1])] = k
+				l.at[mem.Ref(x.Payload)] = k
 				k++
 			}
 		}
 		for i := k; i < l.n; i++ {
-			r.setElemWeak(l.cell, i, value.Hole.Pair())
+			r.setElemWeak(l.cell, i, value.Hole)
 		}
 		l.n = k
 	}
@@ -642,7 +642,7 @@ func (r *Runtime) weakListAdd(l *weakList, v Value) error {
 			return err
 		}
 		for i := range int(size) {
-			x := value.Hole.Pair()
+			x := value.Hole
 			if i < l.n {
 				x = r.elemAt(l.cell, i)
 			}
@@ -653,7 +653,7 @@ func (r *Runtime) weakListAdd(l *weakList, v Value) error {
 	if l.at == nil {
 		l.at = map[mem.Ref]int{}
 	}
-	l.at[mem.Ref(v[1])] = l.n
+	l.at[mem.Ref(v.Payload)] = l.n
 	r.setElemWeak(l.cell, l.n, v)
 	l.n++
 	r.setRCFlag(v, rcFinalizer)
@@ -662,12 +662,12 @@ func (r *Runtime) weakListAdd(l *weakList, v Value) error {
 
 // weakListRemove takes v off l, reporting whether it was listed.
 func (r *Runtime) weakListRemove(l *weakList, v Value) bool {
-	i, ok := l.at[mem.Ref(v[1])]
+	i, ok := l.at[mem.Ref(v.Payload)]
 	if !ok {
 		return false
 	}
-	delete(l.at, mem.Ref(v[1]))
-	r.setElemWeak(l.cell, i, value.Hole.Pair())
+	delete(l.at, mem.Ref(v.Payload))
+	r.setElemWeak(l.cell, i, value.Hole)
 	return true
 }
 
@@ -680,11 +680,11 @@ func (r *Runtime) finalizePass() {
 		r.m.Mark(l.cell)
 		for i := range l.n {
 			g := r.elemAt(l.cell, i)
-			if value.FromPair(g).IsMissing() || r.m.IsMarked(mem.Ref(g[1])) {
+			if g.IsMissing() || r.m.IsMarked(mem.Ref(g.Payload)) {
 				continue
 			}
-			r.setElemWeak(l.cell, i, value.Hole.Pair())
-			delete(l.at, mem.Ref(g[1]))
+			r.setElemWeak(l.cell, i, value.Hole)
+			delete(l.at, mem.Ref(g.Payload))
 			r.clearRCFlag(g, rcFinalizer)
 			if r.genState(r.genCell(g)) == genDone {
 				continue
@@ -696,11 +696,11 @@ func (r *Runtime) finalizePass() {
 		r.m.Mark(l.cell)
 		for i := range l.n {
 			o := r.elemAt(l.cell, i)
-			if value.FromPair(o).IsMissing() || r.m.IsMarked(mem.Ref(o[1])) {
+			if o.IsMissing() || r.m.IsMarked(mem.Ref(o.Payload)) {
 				continue
 			}
-			r.setElemWeak(l.cell, i, value.Hole.Pair())
-			delete(l.at, mem.Ref(o[1]))
+			r.setElemWeak(l.cell, i, value.Hole)
+			delete(l.at, mem.Ref(o.Payload))
 			r.clearRCFlag(o, rcFinalizer)
 			r.setRCFlag(o, rcFinalized)
 			r.delDue = append(r.delDue, o)
@@ -708,10 +708,10 @@ func (r *Runtime) finalizePass() {
 	}
 	push := func() {
 		for _, v := range r.agDue[ag:] {
-			r.tracer.MarkPush(value.NewObject(uint32(v[1])))
+			r.tracer.MarkPush(value.NewObject(uint32(v.Payload)))
 		}
 		for _, v := range r.delDue[del:] {
-			r.tracer.MarkPush(value.NewObject(uint32(v[1])))
+			r.tracer.MarkPush(value.NewObject(uint32(v.Payload)))
 		}
 	}
 	pre, preWeak := r.zzMarks()
@@ -750,12 +750,12 @@ func (r *Runtime) genFinalize(g Value) {
 	case genDone:
 		return
 	case genCreated:
-		if g[0] == model.KCoro {
+		if g.Kind == model.KCoro {
 			r.warnUnawaited(g)
 		}
 	}
-	if g[0] == model.KAsyncGen {
-		if fin := r.field(r.agState(g), agFinalizer); fin[0] != model.KNone && fin[0] != model.KUnbound {
+	if g.Kind == model.KAsyncGen {
+		if fin := r.field(r.agState(g), agFinalizer); fin.Kind != model.KNone && fin.Kind != model.KUnbound {
 			if _, err := r.call(fin, []Value{g}); err != nil {
 				r.unraisable(fin, err)
 			}
@@ -770,7 +770,7 @@ func (r *Runtime) genFinalize(g Value) {
 // callDel runs an instance's __del__, reporting what it raises as unraisable, as CPython does; a
 // generator's finalizer.
 func (r *Runtime) callDel(o Value) {
-	if isGenLike(o) || o[0] == model.KAsyncGen {
+	if isGenLike(o) || o.Kind == model.KAsyncGen {
 		r.genFinalize(o)
 		return
 	}
@@ -795,7 +795,7 @@ func (r *Runtime) finalizeAll() {
 		pending := map[Value]bool{}
 		var all []Value
 		for i := range l.n {
-			if o := r.elemAt(l.cell, i); !value.FromPair(o).IsMissing() {
+			if o := r.elemAt(l.cell, i); !o.IsMissing() {
 				pending[o] = true
 				all = append(all, o)
 			}
@@ -813,11 +813,11 @@ func (r *Runtime) finalizeAll() {
 				visit(v)
 			}
 			for _, v := range vals {
-				switch v[0] {
+				switch v.Kind {
 				case model.KList:
 					// A list or tuple lets its items go last first.
-					for i := r.listLen(mem.Ref(v[1])) - 1; i >= 0; i-- {
-						visit(r.listAt(mem.Ref(v[1]), i))
+					for i := r.listLen(mem.Ref(v.Payload)) - 1; i >= 0; i-- {
+						visit(r.listAt(mem.Ref(v.Payload), i))
 					}
 				case model.KTuple:
 					xs := r.tupleItems(v)
@@ -825,7 +825,7 @@ func (r *Runtime) finalizeAll() {
 						visit(xs[i])
 					}
 				case model.KDict:
-					_, xs := r.dictRecords(mem.Ref(v[1]))
+					_, xs := r.dictRecords(mem.Ref(v.Payload))
 					for _, x := range xs {
 						visit(x)
 					}

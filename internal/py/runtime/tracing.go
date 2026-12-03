@@ -13,11 +13,11 @@ import (
 // do not trace themselves, and a frame keeps one frame object for its life, which carries f_trace.
 
 // hooked reports whether thread t has a trace or a profile function.
-func (t *pyThread) hooked() bool { return t.trace[0] != 0 || t.profile[0] != 0 }
+func (t *pyThread) hooked() bool { return t.trace.Kind != 0 || t.profile.Kind != 0 }
 
 // setHook makes fn (None for none) thread t's trace function, or its profile function.
 func (r *Runtime) setHook(t *pyThread, trace bool, fn Value) {
-	if fn[0] == model.KNone {
+	if fn.Kind == model.KNone {
 		fn = Value{}
 	}
 	before := t.hooked()
@@ -38,7 +38,7 @@ func (r *Runtime) setHook(t *pyThread, trace bool, fn Value) {
 
 // hookValue is a hook as sys.gettrace returns it: None when unset.
 func hookValue(v Value) Value {
-	if v[0] == 0 {
+	if v.Kind == 0 {
 		return None
 	}
 	return v
@@ -156,10 +156,10 @@ func (r *Runtime) jumpRule(i, event int) string {
 // frameTrace is stack entry i's local trace function, zero when it has none.
 func (r *Runtime) frameTrace(i int) Value {
 	f := r.frames[i].fobj
-	if f[0] == 0 {
+	if f.Kind == 0 {
 		return Value{}
 	}
-	if v, ok := r.tbAttr(f, "f_trace"); ok && v[0] != model.KNone {
+	if v, ok := r.tbAttr(f, "f_trace"); ok && v.Kind != model.KNone {
 		return v
 	}
 	return Value{}
@@ -167,7 +167,7 @@ func (r *Runtime) frameTrace(i int) Value {
 
 // frameFlag is a frame's f_trace_lines or f_trace_opcodes.
 func (r *Runtime) frameFlag(i int, name string) bool {
-	if f := r.frames[i].fobj; f[0] != 0 {
+	if f := r.frames[i].fobj; f.Kind != 0 {
 		if v, ok := r.tbAttr(f, name); ok {
 			t, err := r.truth(v)
 			return err == nil && t
@@ -190,7 +190,7 @@ func (r *Runtime) setFrameTrace(i int, fn Value) error {
 // and err raised where the frame runs.
 func (r *Runtime) traceFail(i int, err error) error {
 	r.setHook(r.cur, true, None)
-	if r.frames[i].fobj[0] != 0 {
+	if r.frames[i].fobj.Kind != 0 {
 		r.setFrameTrace(i, None)
 	}
 	return err
@@ -200,14 +200,14 @@ func (r *Runtime) traceFail(i int, err error) error {
 // next one.
 func (r *Runtime) localTrace(i, event int, arg Value) error {
 	fn := r.frameTrace(i)
-	if fn[0] == 0 {
+	if fn.Kind == 0 {
 		return nil
 	}
 	res, err := r.callHook(fn, i, event, arg)
 	if err != nil {
 		return r.traceFail(i, err)
 	}
-	if res[0] != model.KNone {
+	if res.Kind != model.KNone {
 		return r.setFrameTrace(i, res)
 	}
 	return nil
@@ -216,7 +216,7 @@ func (r *Runtime) localTrace(i, event int, arg Value) error {
 // profile sends event to the thread's profile function, which, failing, is turned off.
 func (r *Runtime) profile(i, event int, arg Value) error {
 	fn := r.cur.profile
-	if fn[0] == 0 {
+	if fn.Kind == 0 {
 		return nil
 	}
 	if _, err := r.callHook(fn, i, event, arg); err != nil {
@@ -243,14 +243,14 @@ func (r *Runtime) traceEnter(i int) error {
 	if err := r.profile(i, evCall, None); err != nil {
 		return err
 	}
-	if t.trace[0] == 0 {
+	if t.trace.Kind == 0 {
 		return nil
 	}
 	res, err := r.callHook(t.trace, i, evCall, None)
 	if err != nil {
 		return r.traceFail(i, err)
 	}
-	if res[0] != model.KNone {
+	if res.Kind != model.KNone {
 		return r.setFrameTrace(i, res)
 	}
 	return nil
@@ -296,7 +296,7 @@ func (r *Runtime) traceStep(fi, i, pc, prior int) error {
 	if pass {
 		r.frames[i].runPC = pc
 	}
-	if r.frameTrace(i)[0] == 0 {
+	if r.frameTrace(i).Kind == 0 {
 		return nil
 	}
 	if pass && r.frameFlag(i, "f_trace_lines") {
@@ -304,7 +304,7 @@ func (r *Runtime) traceStep(fi, i, pc, prior int) error {
 			return err
 		}
 	}
-	if r.opcodeArmed && r.frameTrace(i)[0] != 0 && r.frameFlag(i, "f_trace_opcodes") {
+	if r.opcodeArmed && r.frameTrace(i).Kind != 0 && r.frameFlag(i, "f_trace_opcodes") {
 		return r.localTrace(i, evOpcode, None)
 	}
 	return nil
@@ -314,7 +314,7 @@ func (r *Runtime) traceStep(fi, i, pc, prior int) error {
 // propagating into it (a bare re-raise has none): arg is (type, exception, traceback).
 func (r *Runtime) traceException(i int, err error) error {
 	pe, ok := err.(*PyError)
-	if !ok || r.cur.tracing > 0 || r.frameTrace(i)[0] == 0 {
+	if !ok || r.cur.tracing > 0 || r.frameTrace(i).Kind == 0 {
 		return err
 	}
 	// A frame a debugger gave f_trace and that raises before its next line still gets its "return".
@@ -324,7 +324,7 @@ func (r *Runtime) traceException(i int, err error) error {
 		return err
 	}
 	r.hold(exc)
-	arg, terr := r.newTuple([]Value{r.classOf(exc), exc, r.excField(mem.Ref(exc[1]), excTracebackF)})
+	arg, terr := r.newTuple([]Value{r.classOf(exc), exc, r.excField(mem.Ref(exc.Payload), excTracebackF)})
 	if terr != nil {
 		return terr
 	}
@@ -342,9 +342,9 @@ func (r *Runtime) traceStopIteration(i int, v Value) error {
 	// PyErr_SetObject: None makes the exception with no arguments, a tuple with its items.
 	args := []Value{v}
 	switch {
-	case v[0] == model.KNone:
+	case v.Kind == model.KNone:
 		args = nil
-	case v[0] == model.KTuple:
+	case v.Kind == model.KTuple:
 		args, _ = r.items(v)
 	}
 	return r.traceStop(i, args)
@@ -354,9 +354,9 @@ func (r *Runtime) traceStopIteration(i int, v Value) error {
 // stops by raising StopIteration, a generator returning a value or a __next__ raising it, gives the
 // frame an "exception" event (FOR_ITER's monitor_raise).
 func (r *Runtime) nextTraced(i int, it Value) (Value, bool, error) {
-	if it[0] == model.KGen {
+	if it.Kind == model.KGen {
 		v, done, err := r.resume(it, None, nil)
-		if err == nil && done && v[0] != model.KNone && v[0] != 0 {
+		if err == nil && done && v.Kind != model.KNone && v.Kind != 0 {
 			// _PyGen_SetStopIterationValue: the value is the one argument.
 			return Value{}, false, r.traceStop(i, []Value{v})
 		}
@@ -378,7 +378,7 @@ func (r *Runtime) nextTraced(i int, it Value) (Value, bool, error) {
 // traceStop is the "exception" event, in the frame at stack entry i, of a StopIteration of args that
 // is not raised.
 func (r *Runtime) traceStop(i int, args []Value) error {
-	if r.cur.tracing > 0 || r.frameTrace(i)[0] == 0 {
+	if r.cur.tracing > 0 || r.frameTrace(i).Kind == 0 {
 		return nil
 	}
 	exc, err := r.newExc(typeIDs["StopIteration"], args)
@@ -403,7 +403,7 @@ func (r *Runtime) traceReturn(i int, v Value, err error) error {
 	y, yielding := err.(*yieldSignal)
 	if yielding {
 		arg = y.v
-	} else if err != nil || arg[0] == 0 {
+	} else if err != nil || arg.Kind == 0 {
 		arg = None
 	}
 	r.hold(arg)
@@ -431,7 +431,7 @@ func (r *Runtime) leaveTraced(i int, v Value, err error, hs *[]handler) error {
 // profileC runs call, a call of builtin fn from the frame at stack entry i, between the profile
 // function's "c_call" and its "c_return" or "c_exception".
 func (r *Runtime) profileC(i int, fn Value, call func() (Value, error)) (Value, error) {
-	if r.cur.tracing > 0 || r.cur.profile[0] == 0 {
+	if r.cur.tracing > 0 || r.cur.profile.Kind == 0 {
 		return call()
 	}
 	if err := r.profile(i, evCCall, fn); err != nil {
@@ -464,9 +464,9 @@ func (r *Runtime) localsToFast(i int) {
 			continue
 		}
 		v, ok := r.dictGetStr(d, name)
-		if cur := r.get(af.frame, reg); cur[0] == value.KindBox {
+		if cur := r.get(af.frame, reg); cur.Kind == value.KindBox {
 			if ok {
-				r.boxSet(uint32(cur[1]), v)
+				r.boxSet(uint32(cur.Payload), v)
 			}
 			continue
 		}

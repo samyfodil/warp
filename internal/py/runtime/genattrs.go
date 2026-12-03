@@ -39,7 +39,7 @@ func genPrefix(kind uint64) string {
 // genQualname is the generator's __qualname__.
 func (r *Runtime) genQualname(g Value) string {
 	if v, ok := r.fnProp(g, pkGenQualname); ok {
-		return r.m.ReadString(mem.Ref(v[1]))
+		return r.m.ReadString(mem.Ref(v.Payload))
 	}
 	return strings.TrimPrefix(r.fn(r.genFunc(r.genCell(g))).Name, "<module ")
 }
@@ -68,7 +68,7 @@ func (r *Runtime) genAttr(g Value, name string) (Value, bool, error) {
 		v, err := r.newStr(r.genQualname(g))
 		return v, true, err
 	}
-	p := genPrefix(g[0])
+	p := genPrefix(g.Kind)
 	if !strings.HasPrefix(name, p) {
 		return Value{}, false, nil
 	}
@@ -81,7 +81,7 @@ func (r *Runtime) genAttr(g Value, name string) (Value, bool, error) {
 	case "suspended":
 		return Bool(state == genSuspended || state == genSuspendedFrom || state == genSuspendedJump), true, nil
 	case "yieldfrom", "await":
-		if (name[len(p):] == "yieldfrom") != (g[0] == model.KGen) {
+		if (name[len(p):] == "yieldfrom") != (g.Kind == model.KGen) {
 			return Value{}, false, nil
 		}
 		if state != genSuspendedFrom {
@@ -94,7 +94,7 @@ func (r *Runtime) genAttr(g Value, name string) (Value, bool, error) {
 		v, err := r.genFrame(g, cell, fi, state)
 		return v, true, err
 	case "origin":
-		if g[0] == model.KCoro {
+		if g.Kind == model.KCoro {
 			v, ok := r.fnProp(g, pkCoroOrigin)
 			if !ok {
 				v = None
@@ -139,7 +139,7 @@ func (r *Runtime) genFrame(g Value, cell mem.Ref, fi int, state uint32) (Value, 
 		return Value{}, err
 	}
 	// The generator keeps one frame object, brought up to date here.
-	if f := r.get(regs, genFrameSlot(r, fi)); f[0] != 0 {
+	if f := r.get(regs, genFrameSlot(r, fi)); f.Kind != 0 {
 		r.setTbAttr(f, "f_lineno", Int(int64(line)))
 		r.setTbAttr(f, "f_lasti", lasti(at))
 		r.setTbAttr(f, "f_locals", locals)
@@ -163,7 +163,7 @@ func (r *Runtime) setGenAttr(g Value, name string, v Value) (bool, error) {
 		}
 		return false, nil
 	}
-	if r.unwrap(v)[0] != value.KindString {
+	if r.unwrap(v).Kind != value.KindString {
 		return true, raise("TypeError", "%s must be set to a string object", name)
 	}
 	return true, r.setFnProp(g, key, r.unwrap(v))

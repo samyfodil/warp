@@ -96,7 +96,7 @@ func (r *Runtime) timestampArg(args []Value) (time.Time, error) {
 // where the platform's struct tm has them (Windows' has neither tm_zone nor tm_gmtoff).
 func (r *Runtime) tmArg(v Value, fn string) (tm, error) {
 	tup := r.unwrap(v)
-	if tup[0] != model.KTuple {
+	if tup.Kind != model.KTuple {
 		return tm{}, raise("TypeError", "Tuple or struct_time argument required")
 	}
 	items := r.tupleItems(tup)
@@ -113,8 +113,8 @@ func (r *Runtime) tmArg(v Value, fn string) (tm, error) {
 	}
 	b := tm{year: f[0], mon: f[1], mday: f[2], hour: f[3], min: f[4], sec: f[5], wday: f[6], yday: f[7], isdst: f[8]}
 	if st, err := r.structTimeType(); err == nil && r.classOf(v) == st && r.platform() != "windows" {
-		if z, err := r.getAttr(v, "tm_zone"); err == nil && z[0] == value.KindString {
-			b.zone, b.hasZone = r.m.ReadString(mem.Ref(z[1])), true
+		if z, err := r.getAttr(v, "tm_zone"); err == nil && z.Kind == value.KindString {
+			b.zone, b.hasZone = r.m.ReadString(mem.Ref(z.Payload)), true
 		}
 		if o, err := r.getAttr(v, "tm_gmtoff"); err == nil && isIntLike(r.unwrap(o)) {
 			n, ok := r.int64Of(r.unwrap(o))
@@ -699,7 +699,7 @@ func init() {
 			return Value{}, err
 		}
 		v := r.unwrap(args[0])
-		if !isIntLike(v) && v[0] != model.KFloat {
+		if !isIntLike(v) && v.Kind != model.KFloat {
 			if _, ok := r.special(args[0], "__float__"); !ok {
 				if _, ok := r.special(args[0], "__index__"); !ok {
 					return Value{}, raise("TypeError", "'%s' object cannot be interpreted as an integer", r.typeName(args[0]))
@@ -813,7 +813,7 @@ func init() {
 		if err := arity("strftime", args, 1, 2); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "strftime() argument 1 must be str, not %s", r.typeName(args[0]))
 		}
 		b, err := localTm(r, args[1:], "strftime")

@@ -64,7 +64,7 @@ func (r *Runtime) builtinRef(name string) Value {
 
 // iterReduce is an iterator's __reduce__.
 func (r *Runtime) iterReduce(it Value) (Value, error) {
-	ref := mem.Ref(it[1])
+	ref := mem.Ref(it.Payload)
 	iter := r.builtinRef("iter")
 	switch r.variant(ref) {
 	case model.RecEnumerate:
@@ -85,7 +85,7 @@ func (r *Runtime) iterReduce(it Value) (Value, error) {
 		}
 		return r.newTuple(args)
 	case model.RecTool:
-		if fn := r.ts(ref, 0); fn[0] != model.KNone {
+		if fn := r.ts(ref, 0); fn.Kind != model.KNone {
 			return r.reduceTuple(iter, []Value{fn, r.ts(ref, 1)})
 		}
 		return r.reduceEmpty(iter, typeValue(tyTuple))
@@ -125,8 +125,8 @@ func (r *Runtime) iterReduce(it Value) (Value, error) {
 	switch {
 	case reversed:
 		index = pos - 1
-	case seq[0] == value.KindString:
-		index = runeCount(r.m.ReadString(mem.Ref(seq[1]))[:pos])
+	case seq.Kind == value.KindString:
+		index = runeCount(r.m.ReadString(mem.Ref(seq.Payload))[:pos])
 	}
 	if o := r.iterOwner(ref); !reversed && o >= 0 {
 		seq = r.field(ref, o) // the instance itself, as CPython's iterator holds it
@@ -171,7 +171,7 @@ func (r *Runtime) fields(ref mem.Ref) []Value {
 // remainingRange is a range iterator's items yet to come, as a range.
 func (r *Runtime) remainingRange(ref mem.Ref) (Value, error) {
 	seq, pos := r.field(ref, 0), int64(r.intField(ref, 1))
-	sref := mem.Ref(seq[1])
+	sref := mem.Ref(seq.Payload)
 	start, stop, step := r.field(sref, 0), r.field(sref, 1), r.field(sref, 2)
 	if r.variant(ref) == model.RecRevIter {
 		// pos items remain: start+(pos-1)*step down to start.
@@ -279,7 +279,7 @@ func (r *Runtime) remainingItems(ref mem.Ref) (Value, error) {
 // iterSetState is __setstate__(index): the position, clamped to the sequence as CPython clamps it;
 // zip's is its strict flag.
 func (r *Runtime) iterSetState(it, state Value) error {
-	ref := mem.Ref(it[1])
+	ref := mem.Ref(it.Payload)
 	if r.variant(ref) == model.RecZip {
 		t, err := r.truth(state)
 		if err != nil {
@@ -323,8 +323,8 @@ func (r *Runtime) iterSetState(it, state Value) error {
 	case r.variant(ref) == model.RecRevIter:
 		idx = min(max(idx, -1), n-1)
 		r.setIntField(ref, 1, int64(idx+1))
-	case seq[0] == value.KindString:
-		s := r.m.ReadString(mem.Ref(seq[1]))
+	case seq.Kind == value.KindString:
+		s := r.m.ReadString(mem.Ref(seq.Payload))
 		idx = min(max(idx, 0), runeCount(s))
 		r.setIntField(ref, 1, int64(runeOffset(s, idx)))
 	case name == "iterator":
@@ -337,7 +337,7 @@ func (r *Runtime) iterSetState(it, state Value) error {
 
 // iterLengthHint is __length_hint__: the items left.
 func (r *Runtime) iterLengthHint(it Value) (Value, error) {
-	ref := mem.Ref(it[1])
+	ref := mem.Ref(it.Payload)
 	pos := int(r.intField(ref, 1))
 	if pos == iterDone {
 		return Int(0), nil
@@ -353,7 +353,7 @@ func (r *Runtime) iterLengthHint(it Value) (Value, error) {
 		}
 		return Int(r.intField(ref, dictIterLeft)), nil
 	case "set_iterator":
-		if pos>>32 != r.setUsed(mem.Ref(seq[1])) {
+		if pos>>32 != r.setUsed(mem.Ref(seq.Payload)) {
 			return Int(0), nil
 		}
 		rest, err := r.remainingItems(ref)
@@ -383,8 +383,8 @@ func (r *Runtime) iterLengthHint(it Value) (Value, error) {
 		}
 		return Int(int64(pos)), nil
 	}
-	if seq[0] == value.KindString {
-		pos = runeCount(r.m.ReadString(mem.Ref(seq[1]))[:pos])
+	if seq.Kind == value.KindString {
+		pos = runeCount(r.m.ReadString(mem.Ref(seq.Payload))[:pos])
 	}
 	return Int(int64(max(n-pos, 0))), nil
 }
@@ -401,8 +401,8 @@ func runeOffset(s string, i int) int {
 
 // int64Of is an int's value when it fits 64 bits.
 func (r *Runtime) int64Of(v Value) (int64, bool) {
-	if v[0] == model.KInt || v[0] == model.KBool {
-		return int64(v[1]), true
+	if v.Kind == model.KInt || v.Kind == model.KBool {
+		return int64(v.Payload), true
 	}
 	b := r.bigOf(v)
 	return b.Int64(), b.IsInt64()

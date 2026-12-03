@@ -140,7 +140,7 @@ func (r *Runtime) winHandleOf(v Value) (uintptr, error) {
 // winWide is a Py_UNICODE argument (_PyUnicode_WideCharString_Converter): a str without NUL, or
 // nil for None where noneOK.
 func (r *Runtime) winWide(v Value, noneOK bool) (*string, error) {
-	if v[0] == model.KNone && noneOK {
+	if v.Kind == model.KNone && noneOK {
 		return nil, nil
 	}
 	s, ok := r.strValue(v)
@@ -706,7 +706,7 @@ func init() {
 		var vals [3]uint32
 		var ptrs [3]*uint32
 		for i, v := range settings {
-			if v[0] == model.KNone {
+			if v.Kind == model.KNone {
 				continue
 			}
 			if !isIntLike(r.unwrap(v)) {
@@ -949,7 +949,7 @@ func init() {
 			o.pending = false
 			return Value{}, r.winFail(herr)
 		}
-		if o.completed && o.read && r.ioField(st, 0)[0] == model.KNone {
+		if o.completed && o.read && r.ioField(st, 0).Kind == model.KNone {
 			b, err := r.newBytes(string(o.op.Buffer(n)))
 			if err != nil {
 				return Value{}, err
@@ -1054,7 +1054,7 @@ func (r *Runtime) newWinOverlapped(o *winOverlapped) (Value, error) {
 		o.op.Close()
 		return Value{}, err
 	}
-	r.holdHost(mem.Ref(obj[1]), o)
+	r.holdHost(mem.Ref(obj.Payload), o)
 	return obj, nil
 }
 
@@ -1063,7 +1063,7 @@ func (r *Runtime) winOverlappedOf(self Value) (*winOverlapped, bool) {
 	if _, k, ok := r.ioKind(self); !ok || k != ioWinOverlapped {
 		return nil, false
 	}
-	o, ok := r.hostHeld[mem.Ref(self[1])].(*winOverlapped)
+	o, ok := r.hostHeld[mem.Ref(self.Payload)].(*winOverlapped)
 	return o, ok
 }
 
@@ -1071,7 +1071,7 @@ func (r *Runtime) winOverlappedOf(self Value) (*winOverlapped, bool) {
 // arguments.
 func (r *Runtime) winOverlappedSelf(args []Value, method string, n int) (*winOverlapped, mem.Ref, error) {
 	st, k, ok := r.ioKind(args[0])
-	o, held := r.hostHeld[mem.Ref(args[0][1])].(*winOverlapped)
+	o, held := r.hostHeld[mem.Ref(args[0].Payload)].(*winOverlapped)
 	if !ok || k != ioWinOverlapped || !held {
 		return nil, 0, raise("TypeError", "descriptor '%s' for '_winapi.Overlapped' objects doesn't apply to a '%s' object", method, r.typeName(args[0]))
 	}
@@ -1238,7 +1238,7 @@ func (r *Runtime) winCreateProcess(args []Value) (Value, error) {
 		dst  *uintptr
 	}{{"hStdInput", &info.StdInput}, {"hStdOutput", &info.StdOutput}, {"hStdError", &info.StdError}} {
 		if v, ok := attr(h.name); ok {
-			if v[0] != model.KNone {
+			if v.Kind != model.KNone {
 				hv, err := r.winHandleOf(v)
 				keep(err)
 				*h.dst = hv
@@ -1249,7 +1249,7 @@ func (r *Runtime) winCreateProcess(args []Value) (Value, error) {
 		return Value{}, first
 	}
 	var env []string
-	if envMap[0] != model.KNone {
+	if envMap.Kind != model.KNone {
 		var err error
 		if env, err = r.winEnvironment(envMap); err != nil {
 			return Value{}, err
@@ -1266,7 +1266,7 @@ func (r *Runtime) winCreateProcess(args []Value) (Value, error) {
 			return Value{}, raise("ValueError", "embedded null character")
 		}
 		cmd = &s
-	} else if cmdline[0] != model.KNone {
+	} else if cmdline.Kind != model.KNone {
 		return Value{}, raise("TypeError", "CreateProcess() argument 2 must be str or None, not %s", r.typeName(cmdline))
 	}
 	if app != nil {
@@ -1306,7 +1306,7 @@ func (r *Runtime) winAttributeList(si Value, info *hostos.StartupInfo) error {
 	if err != nil {
 		return nil
 	}
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		return nil
 	}
 	if !r.isMappingValue(v) {
@@ -1321,11 +1321,11 @@ func (r *Runtime) winAttributeList(si Value, info *hostos.StartupInfo) error {
 	if err != nil {
 		return nil
 	}
-	if list[0] == model.KNone {
+	if list.Kind == model.KNone {
 		return nil
 	}
 	u := r.unwrap(list)
-	if u[0] != model.KList && u[0] != model.KTuple {
+	if u.Kind != model.KList && u.Kind != model.KTuple {
 		if _, err := r.getIter(list); err != nil {
 			if r.errIs(err, "TypeError") {
 				return raise("TypeError", "handle_list must be a sequence or None")
@@ -1371,7 +1371,7 @@ func (r *Runtime) winEnvironment(m Value) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		upper[i] = r.m.ReadString(mem.Ref(u[1]))
+		upper[i] = r.m.ReadString(mem.Ref(u.Payload))
 	}
 	order := make([]int, len(keys))
 	for i := range order {

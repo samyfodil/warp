@@ -255,7 +255,7 @@ func TestZZRCProgram(t *testing.T) {
 	}
 	zzRCUnder = func(r *Runtime, v Value) {
 		c, _ := counted(v)
-		fmt.Printf("UNDERFLOW after check %d: kind %#x cell %d word %#x type %s\n%s\n", n, v[0], c, *r.m.CellPrefixWord(c), r.typeName(v), pyStack(r))
+		fmt.Printf("UNDERFLOW after check %d: kind %#x cell %d word %#x type %s\n%s\n", n, v.Kind, c, *r.m.CellPrefixWord(c), r.typeName(v), pyStack(r))
 	}
 	if os.Getenv("ZZ_RCNOCHECK") != "" {
 		zzRCCheck = func(*Runtime) { n++ }

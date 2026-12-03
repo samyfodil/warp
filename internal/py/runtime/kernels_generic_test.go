@@ -168,7 +168,7 @@ func TestGenericKernels(t *testing.T) {
 		return r.typeName(v) + " " + genericAddr.ReplaceAllString(s, "")
 	}
 	items := func(v Value) []Value {
-		if v[0] != model.KList && v[0] != model.KTuple {
+		if v.Kind != model.KList && v.Kind != model.KTuple {
 			return nil
 		}
 		xs, err := r.Items(v)
@@ -317,9 +317,9 @@ func TestGenericKernels(t *testing.T) {
 				r.deathPoint()
 				bDelta := delta(bBefore, counts(b, shared))
 				aBefore := counts(a, shared)
-				region := []value.Value{{}, value.FromPair(callee)}
+				region := []value.Value{{}, callee}
 				for _, x := range a {
-					region = append(region, value.FromPair(x))
+					region = append(region, x)
 				}
 				// Each run has an allocation buffer readied, as an exit to Go readies one, and a core
 				// kernel that asks for more room runs again once it has it, as the runner runs it.
@@ -352,7 +352,7 @@ func TestGenericKernels(t *testing.T) {
 					return
 				}
 				answered++
-				r.hold(ans.Pair())
+				r.hold(ans)
 				r.deathPoint()
 				aDelta := delta(aBefore, counts(a, shared))
 				shown := make([]string, len(in))
@@ -361,10 +361,10 @@ func TestGenericKernels(t *testing.T) {
 				}
 				call := fmt.Sprintf("%s.%s(%s)", bind.Holder, bind.Name, strings.Join(shown, ", "))
 				if raised != nil {
-					t.Errorf("%s: %s answered %s, the builtin raised %v", d.Name, call, repr(ans.Pair()), raised)
+					t.Errorf("%s: %s answered %s, the builtin raised %v", d.Name, call, repr(ans), raised)
 					return
 				}
-				got := ans.Pair()
+				got := ans
 				if bind.Holder == "builtins" && bind.Name == "id" {
 					// An object's id is its identity: the builtin's on the kernel's own arguments.
 					if want, raised = r.Call(callee, a, nil, nil); raised != nil {

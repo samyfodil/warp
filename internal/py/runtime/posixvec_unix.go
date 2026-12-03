@@ -27,7 +27,7 @@ func (r *Runtime) contiguousView(v Value, writable bool) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	switch r.unwrap(u)[0] {
+	switch r.unwrap(u).Kind {
 	case model.KBytes, model.KByteArray, model.KMemView:
 	default:
 		return Value{}, raise("TypeError", "a bytes-like object is required, not '%s'", r.typeName(v))

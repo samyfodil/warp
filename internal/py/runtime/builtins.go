@@ -116,7 +116,7 @@ func init() {
 			return Value{}, err
 		}
 		n, err := r.length(args[0])
-		if err == nil && args[0][0] == model.KObj && r.keepsStrLen(args[0]) {
+		if err == nil && args[0].Kind == model.KObj && r.keepsStrLen(args[0]) {
 			r.noteLenPlan(args[0])
 		}
 		return Int(int64(n)), err
@@ -147,7 +147,7 @@ func init() {
 		if len(args) == 0 {
 			return r.newTuple(nil)
 		}
-		if args[0][0] == model.KTuple {
+		if args[0].Kind == model.KTuple {
 			return args[0], nil
 		}
 		xs, err := r.items(args[0])
@@ -164,7 +164,7 @@ func init() {
 		if err != nil || len(args) == 0 {
 			return d, err
 		}
-		return d, r.update(mem.Ref(d[1]), args[0])
+		return d, r.update(mem.Ref(d.Payload), args[0])
 	})
 	def("hash", 0, func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("hash", args, 1, 1); err != nil {
@@ -200,7 +200,7 @@ func init() {
 		if err := arity("frozenset", args, 0, 1); err != nil {
 			return Value{}, err
 		}
-		if len(args) == 1 && args[0][0] == model.KFrozenSet {
+		if len(args) == 1 && args[0].Kind == model.KFrozenSet {
 			return args[0], nil
 		}
 		var s Value
@@ -210,7 +210,7 @@ func init() {
 		} else {
 			s, err = r.makeSet(args[0])
 		}
-		s[0] = model.KFrozenSet
+		s.Kind = model.KFrozenSet
 		return s, err
 	})
 	def("set", 0, func(r *Runtime, args []Value) (Value, error) {
@@ -257,7 +257,7 @@ func init() {
 		if err := arity("next", args, 1, 2); err != nil {
 			return Value{}, err
 		}
-		if args[0][0] == model.KGen {
+		if args[0].Kind == model.KGen {
 			v, done, err := r.resume(args[0], None, nil)
 			if done && err == nil && len(args) == 2 {
 				return args[1], nil
@@ -310,7 +310,7 @@ func init() {
 		if len(args) == 0 {
 			return r.newStr("")
 		}
-		if args[0][0] == value.KindString {
+		if args[0].Kind == value.KindString {
 			return args[0], nil
 		}
 		return r.textOf(args[0], "__str__", false)
@@ -369,7 +369,7 @@ func init() {
 		if len(args) == 1 {
 			return None, nil
 		}
-		return None, r.update(mem.Ref(args[0][1]), args[1])
+		return None, r.update(mem.Ref(args[0].Payload), args[1])
 	})
 	// update(other, **kw) adds the keywords after other, in the order given.
 	updateID := methods[methodKey{model.KDict, "update"}]
@@ -378,7 +378,7 @@ func init() {
 			return Value{}, err
 		}
 		for i, k := range kwn {
-			if err := r.dictSetStr(mem.Ref(args[0][1]), k, kwv[i]); err != nil {
+			if err := r.dictSetStr(mem.Ref(args[0].Payload), k, kwv[i]); err != nil {
 				return Value{}, err
 			}
 		}
@@ -389,11 +389,11 @@ func init() {
 		if err := arity("popitem", args[1:], 0, 0); err != nil {
 			return Value{}, err
 		}
-		d := mem.Ref(args[0][1])
+		d := mem.Ref(args[0].Payload)
 		st := r.dictEntries(d)
 		for e := r.dictUsed(d) - 1; e >= 0; e-- {
 			k := r.recKey(st, e)
-			if k[0] == 0 {
+			if k.Kind == 0 {
 				continue
 			}
 			t, err := r.newTuple([]Value{k, r.recVal(st, e)})
@@ -452,11 +452,11 @@ func init() {
 			p := r.unwrap(args[0])
 			fs := [3]Value{r.descFn(p, 0), r.descFn(p, 1), r.descFn(p, 2)}
 			fs[i] = args[1]
-			doc := r.field(mem.Ref(p[1]), descDocF)
-			if int64(r.field(mem.Ref(p[1]), descDocF+1)[1]) != 0 && fs[0][0] != model.KNone {
+			doc := r.field(mem.Ref(p.Payload), descDocF)
+			if int64(r.field(mem.Ref(p.Payload), descDocF+1).Payload) != 0 && fs[0].Kind != model.KNone {
 				doc = None
 			}
-			if args[0][0] == model.KDesc {
+			if args[0].Kind == model.KDesc {
 				return r.newProperty(fs[0], fs[1], fs[2], doc)
 			}
 			// property_copy: a subclass's copy is type(self)(fget, fset, fdel, doc).
@@ -488,7 +488,7 @@ func init() {
 				return Value{}, err
 			}
 			for _, k := range keys {
-				if err := r.dictSet(mem.Ref(d[1]), k, v); err != nil {
+				if err := r.dictSet(mem.Ref(d.Payload), k, v); err != nil {
 					return Value{}, err
 				}
 			}
@@ -530,7 +530,7 @@ func init() {
 		return None, nil
 	})
 	defType(tyObject, "__repr__", func(r *Runtime, args []Value) (Value, error) {
-		if isInstance(args[0]) && args[0][0] == model.KExc {
+		if isInstance(args[0]) && args[0].Kind == model.KExc {
 			return r.newStr(r.excRepr(args[0]))
 		}
 		return r.newStr("<" + r.qualName(r.classOf(args[0])) + " object at " + idHex(args[0]) + ">")
@@ -544,8 +544,8 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		r.setExcField(mem.Ref(args[0][1]), excArgsF, t)
-		id := r.excType(mem.Ref(args[0][1]))
+		r.setExcField(mem.Ref(args[0].Payload), excArgsF, t)
+		id := r.excType(mem.Ref(args[0].Payload))
 		if uniKind(id) != "" {
 			return None, r.uniInit(args[0], id, args[1:])
 		}
@@ -563,8 +563,8 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		r.setExcField(mem.Ref(args[0][1]), excArgsF, t)
-		id := r.excType(mem.Ref(args[0][1]))
+		r.setExcField(mem.Ref(args[0].Payload), excArgsF, t)
+		id := r.excType(mem.Ref(args[0].Payload))
 		switch {
 		case isImportErrorType(id):
 			return None, r.impInit(args[0], id, args[1:], kwn, kwv)
@@ -641,7 +641,7 @@ func (r *Runtime) sliceLongIndices(lo, hi, st, length Value) (Value, error) {
 		return new(big.Int).Set(r.bigOf(iv)), nil
 	}
 	step := big.NewInt(1)
-	if st[0] != model.KNone {
+	if st.Kind != model.KNone {
 		if step, err = bound(st); err != nil {
 			return Value{}, err
 		}
@@ -655,7 +655,7 @@ func (r *Runtime) sliceLongIndices(lo, hi, st, length Value) (Value, error) {
 		upper.Add(n, lower)
 	}
 	clamp := func(v Value, dflt *big.Int) (*big.Int, error) {
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			return dflt, nil
 		}
 		x, err := bound(v)
@@ -694,12 +694,12 @@ func (r *Runtime) sliceLongIndices(lo, hi, st, length Value) (Value, error) {
 // absOf is abs(v): a number's magnitude, a class's __abs__, or the magnitude of the number a numeric
 // subclass's instance carries.
 func (r *Runtime) absOf(v Value) (Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KComplex:
 		c := r.cplxOf(v)
 		return Float(math.Hypot(c.re, c.im)), nil
 	case model.KFloat:
-		return Float(math.Abs(math.Float64frombits(v[1]))), nil
+		return Float(math.Abs(math.Float64frombits(v.Payload))), nil
 	case model.KInt, model.KBool, value.KindBigInt:
 		if lt, err := r.compare(bytecode.OpPyLt, v, Int(0)); err != nil || !lt {
 			return r.toInt(v)
@@ -709,7 +709,7 @@ func (r *Runtime) absOf(v Value) (Value, error) {
 	if fn, ok := r.special(v, "__abs__"); ok {
 		return r.callSpecial(fn, v)
 	}
-	if b, ok := r.baseOf(v); ok && (isIntLike(b) || b[0] == model.KFloat || b[0] == model.KComplex) {
+	if b, ok := r.baseOf(v); ok && (isIntLike(b) || b.Kind == model.KFloat || b.Kind == model.KComplex) {
 		return r.absOf(b)
 	}
 	return Value{}, raise("TypeError", "bad operand type for abs(): '%s'", r.typeName(v))
@@ -717,8 +717,8 @@ func (r *Runtime) absOf(v Value) (Value, error) {
 
 // update adds a dict's records, or an iterable of key-value pairs, to d.
 func (r *Runtime) update(d mem.Ref, src Value) error {
-	if u := r.unwrap(src); u[0] == model.KDict && r.dictIterPlain(src) {
-		return r.dictUpdate(d, mem.Ref(u[1]))
+	if u := r.unwrap(src); u.Kind == model.KDict && r.dictIterPlain(src) {
+		return r.dictUpdate(d, mem.Ref(u.Payload))
 	}
 	// A mapping goes through its keys(), as dict.update takes anything that has one.
 	if _, err := r.getAttr(src, "keys"); err == nil {
@@ -776,7 +776,7 @@ func (r *Runtime) dictUpdate(d, o mem.Ref) error {
 			st = r.dictEntries(o)
 		}
 		k := r.recKey(st, e)
-		if k[0] == 0 {
+		if k.Kind == 0 {
 			continue
 		}
 		v := r.recVal(st, e)
@@ -798,16 +798,16 @@ func (r *Runtime) dictUpdate(d, o mem.Ref) error {
 // dictIterPlain is dict_merge's test that a dict iterates as a dict: an instance of a dict subclass
 // with an __iter__ of its own is merged through its keys() instead.
 func (r *Runtime) dictIterPlain(v Value) bool {
-	if v[0] != model.KObj {
+	if v.Kind != model.KObj {
 		return true
 	}
 	fn, ok := r.special(v, "__iter__")
-	return !ok || fn[0] == model.KBuiltin
+	return !ok || fn.Kind == model.KBuiltin
 }
 
 // mappingUpdate is a display's **src: a dict's items, or a mapping's through its keys().
 func (r *Runtime) mappingUpdate(d mem.Ref, src Value) error {
-	if r.unwrap(src)[0] == model.KDict && r.dictIterPlain(src) {
+	if r.unwrap(src).Kind == model.KDict && r.dictIterPlain(src) {
 		return r.update(d, src)
 	}
 	keysFn, err := r.getAttr(src, "keys")
@@ -861,13 +861,13 @@ func (r *Runtime) toInt(v Value) (Value, error) {
 			}
 		}
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, value.KindBigInt:
 		return v, nil
 	case model.KBool:
-		return Int(int64(v[1])), nil
+		return Int(int64(v.Payload)), nil
 	case model.KFloat:
-		f := math.Float64frombits(v[1])
+		f := math.Float64frombits(v.Payload)
 		if math.IsNaN(f) {
 			return Value{}, raise("ValueError", "cannot convert float NaN to integer")
 		}
@@ -877,7 +877,7 @@ func (r *Runtime) toInt(v Value) (Value, error) {
 		b, _ := new(big.Float).SetFloat64(math.Trunc(f)).Int(nil)
 		return r.newBig(b)
 	case value.KindString:
-		s := strings.TrimSpace(numericText(r.m.ReadString(mem.Ref(v[1]))))
+		s := strings.TrimSpace(numericText(r.m.ReadString(mem.Ref(v.Payload))))
 		body := s
 		if strings.HasPrefix(body, "-") || strings.HasPrefix(body, "+") {
 			body = body[1:]
@@ -922,7 +922,7 @@ func (r *Runtime) toFloatValue(v Value) (Value, error) {
 	} else if fn, ok := r.special(v, "__float__"); ok {
 		return r.callSpecial(fn, v)
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KFloat:
 		return v, nil
 	case model.KInt, model.KBool, value.KindBigInt:
@@ -932,7 +932,7 @@ func (r *Runtime) toFloatValue(v Value) (Value, error) {
 		}
 		return Float(f), nil
 	case value.KindString:
-		return r.floatFromText(strings.TrimSpace(numericText(r.m.ReadString(mem.Ref(v[1])))), v)
+		return r.floatFromText(strings.TrimSpace(numericText(r.m.ReadString(mem.Ref(v.Payload)))), v)
 	case model.KBytes, model.KByteArray, model.KMemView:
 		s, err := r.bytesArg(v)
 		if err != nil {
@@ -1003,7 +1003,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		return err
 	}
 	defer r.leaveC()
-	ref := mem.Ref(v[1])
+	ref := mem.Ref(v.Payload)
 	seq := func(lb, rb string, xs []Value, oneTuple bool) error {
 		if open[ref] {
 			sb.WriteString(lb + "..." + rb)
@@ -1027,7 +1027,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		sb.WriteString(rb)
 		return nil
 	}
-	switch v[0] {
+	switch v.Kind {
 	case value.KindString:
 		sb.WriteString(strRepr(r.m.ReadString(ref)))
 	case model.KList:
@@ -1087,7 +1087,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		for _, e := range r.setEntries(ref) {
 			xs = append(xs, e.key)
 		}
-		if v[0] == model.KSet {
+		if v.Kind == model.KSet {
 			return seq("{", "}", xs, false)
 		}
 		return seq(name+"({", "})", xs, false)
@@ -1097,14 +1097,14 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		case ok:
 			sb.WriteString(s)
 			return err
-		case v[0] == model.KExc:
+		case v.Kind == model.KExc:
 			sb.WriteString(r.excRepr(v))
 		default:
 			sb.WriteString("<" + r.qualName(r.classOf(v)) + " object at " + idHex(v) + ">")
 		}
 	case model.KRange:
 		if r.isBigRange(v) {
-			ref := mem.Ref(v[1])
+			ref := mem.Ref(v.Payload)
 			sb.WriteString("range(" + r.repr(r.field(ref, 0)) + ", " + r.repr(r.field(ref, 1)))
 			if st := r.field(ref, 2); st != Int(1) {
 				sb.WriteString(", " + r.repr(st))
@@ -1121,13 +1121,13 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 	case value.KindFunction:
 		q := r.fn(r.funcIndex(v)).Name
 		if qv, ok := r.fnProp(v, fnAttrProps["__qualname__"]); ok {
-			q = r.m.ReadString(mem.Ref(qv[1]))
+			q = r.m.ReadString(mem.Ref(qv.Payload))
 		}
 		sb.WriteString("<function " + q + " at " + idHex(v) + ">")
 	case model.KBuiltin:
 		sb.WriteString(builtinRepr(v))
 	case value.KindBox:
-		if c := r.boxGet(uint32(v[1])); c[0] == model.KUnbound {
+		if c := r.boxGet(uint32(v.Payload)); c.Kind == model.KUnbound {
 			sb.WriteString("<cell at " + idHex(v) + ": empty>")
 		} else {
 			sb.WriteString("<cell at " + idHex(v) + ": " + r.typeName(c) + " object at " + idHex(c) + ">")
@@ -1138,7 +1138,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 			if err != nil {
 				return err
 			}
-			sb.WriteString(r.m.ReadString(mem.Ref(s[1])))
+			sb.WriteString(r.m.ReadString(mem.Ref(s.Payload)))
 			return nil
 		}
 		sb.WriteString("<" + r.typeName(v) + " object at " + idHex(v) + ">")
@@ -1157,7 +1157,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		}
 		sb.WriteString(s)
 	case model.KType, model.KClass:
-		if fn, ok := r.metaSpecial(v, "__repr__"); ok && fn[0] != model.KBuiltin {
+		if fn, ok := r.metaSpecial(v, "__repr__"); ok && fn.Kind != model.KBuiltin {
 			res, err := r.callSpecial(fn, v)
 			if err != nil {
 				return err
@@ -1173,15 +1173,15 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 	case model.KMeth:
 		f := r.methFunc(v)
 		if name, _, ok := r.hostFuncOf(v); ok {
-			sb.WriteString("<built-in function " + r.m.ReadString(mem.Ref(name[1])) + ">")
+			sb.WriteString("<built-in function " + r.m.ReadString(mem.Ref(name.Payload)) + ">")
 			break
 		}
-		if f[0] == model.KBuiltin {
+		if f.Kind == model.KBuiltin {
 			self := r.methSelf(v)
-			if k, ok := builtinEntryKind(f[1]); ok && k == teWrapper {
-				sb.WriteString("<method-wrapper '" + builtins[f[1]].name + "' of " + r.typeName(self) + " object at " + idHex(self) + ">")
+			if k, ok := builtinEntryKind(f.Payload); ok && k == teWrapper {
+				sb.WriteString("<method-wrapper '" + builtins[f.Payload].name + "' of " + r.typeName(self) + " object at " + idHex(self) + ">")
 			} else {
-				sb.WriteString("<built-in method " + builtins[f[1]].name + " of " + r.typeName(self) + " object at " + idHex(self) + ">")
+				sb.WriteString("<built-in method " + builtins[f.Payload].name + " of " + r.typeName(self) + " object at " + idHex(self) + ">")
 			}
 			break
 		}
@@ -1191,8 +1191,8 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		for _, a := range []string{"__qualname__", "__name__"} {
 			q, err := r.getAttr(f, a)
 			if err == nil {
-				if q[0] == value.KindString {
-					name = r.m.ReadString(mem.Ref(q[1]))
+				if q.Kind == value.KindString {
+					name = r.m.ReadString(mem.Ref(q.Payload))
 				}
 				break
 			}
@@ -1206,7 +1206,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		}
 		sb.WriteString(">")
 	case model.KSuper:
-		if self := r.methSelf(v); self[0] == model.KUnbound {
+		if self := r.methSelf(v); self.Kind == model.KUnbound {
 			sb.WriteString("<super: <class '" + r.className(r.methFunc(v)) + "'>, NULL>")
 		} else {
 			sb.WriteString("<super: <class '" + r.className(r.methFunc(v)) + "'>, <" + r.typeName(self) + " object>>")
@@ -1269,7 +1269,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 			if k == descBuiltinMember || k == descNativeMember {
 				what = "member"
 			}
-			sb.WriteString("<" + what + " '" + r.m.ReadString(mem.Ref(r.descFn(v, 0)[1])) + "' of '" + r.tpName(r.descFn(v, 1)) + "' objects>")
+			sb.WriteString("<" + what + " '" + r.m.ReadString(mem.Ref(r.descFn(v, 0).Payload)) + "' of '" + r.tpName(r.descFn(v, 1)) + "' objects>")
 			break
 		}
 		sb.WriteString("<" + r.typeName(v) + "(")
@@ -1280,11 +1280,11 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 	default:
 		// The kinds whose repr is their str; any other reaching here is a corrupt value, which str()
 		// would send back here forever.
-		switch v[0] {
+		switch v.Kind {
 		case model.KNone, model.KBool, model.KInt, value.KindBigInt, model.KFloat, value.KindString, model.KBytes,
 			model.KByteArray, model.KComplex, model.KAlias, model.KUnion, model.KProxy, model.KObj, model.KExc:
 		default:
-			sb.WriteString("<invalid value of kind " + itoa(int(v[0])) + ">")
+			sb.WriteString("<invalid value of kind " + itoa(int(v.Kind)) + ">")
 			return nil
 		}
 		s, err := r.toStr(v)
@@ -1296,23 +1296,23 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 
 // qualName is a class's name as repr shows it: user classes live in __main__.
 func (r *Runtime) qualName(c Value) string {
-	if c[0] == model.KClass {
+	if c.Kind == model.KClass {
 		mod := "__main__"
-		if m, ok := r.dictGetStr(r.clsDict(mem.Ref(c[1])), "__module__"); ok && m[0] == value.KindString {
-			mod = r.m.ReadString(mem.Ref(m[1]))
+		if m, ok := r.dictGetStr(r.clsDict(mem.Ref(c.Payload)), "__module__"); ok && m.Kind == value.KindString {
+			mod = r.m.ReadString(mem.Ref(m.Payload))
 		} else if nm, ok := r.nativeModules[c]; ok {
 			mod = nm
 		}
-		qual := r.m.ReadString(mem.Ref(r.clsField(mem.Ref(c[1]), clsQual)[1]))
+		qual := r.m.ReadString(mem.Ref(r.clsField(mem.Ref(c.Payload), clsQual).Payload))
 		if mod == "builtins" {
 			return qual
 		}
 		return mod + "." + qual
 	}
-	if mod := typeModules[types[c[1]].name]; mod != "" {
-		return mod + "." + types[c[1]].name
+	if mod := typeModules[types[c.Payload].name]; mod != "" {
+		return mod + "." + types[c.Payload].name
 	}
-	return types[c[1]].name
+	return types[c.Payload].name
 }
 
 // typeModules names the module of the builtin types CPython defines outside builtins.
@@ -1358,13 +1358,13 @@ func strRepr(s string) string {
 // setMethods defines the set methods; each multi-argument one applies CPython's algorithm per
 // argument, as set_update, set_union and their kin do.
 func setMethods() {
-	self := func(args []Value) mem.Ref { return mem.Ref(args[0][1]) }
+	self := func(args []Value) mem.Ref { return mem.Ref(args[0].Payload) }
 	// both registers a method a frozenset has too; a set it returns takes the receiver's kind.
 	both := func(name string, fn func(r *Runtime, args []Value) (Value, error)) {
 		def(name, model.KSet, fn)
 		def(name, model.KFrozenSet, func(r *Runtime, args []Value) (Value, error) {
 			res, err := fn(r, args)
-			if err != nil || res[0] != model.KSet {
+			if err != nil || res.Kind != model.KSet {
 				return res, err
 			}
 			return like(args[0], res), nil
@@ -1397,8 +1397,8 @@ func setMethods() {
 	def("add", model.KSet, setAddFn)
 	def("discard", model.KSet, setDiscardFn)
 	def("remove", model.KSet, setRemoveFn)
-	none("pop", func(r *Runtime, s Value) (Value, error) { return r.setPop(mem.Ref(s[1])) })
-	none("clear", func(r *Runtime, s Value) (Value, error) { return None, r.setClear(mem.Ref(s[1])) })
+	none("pop", func(r *Runtime, s Value) (Value, error) { return r.setPop(mem.Ref(s.Payload)) })
+	none("clear", func(r *Runtime, s Value) (Value, error) { return None, r.setClear(mem.Ref(s.Payload)) })
 	none("copy", func(r *Runtime, s Value) (Value, error) { return r.makeSet(s) })
 	def("copy", model.KFrozenSet, func(r *Runtime, args []Value) (Value, error) {
 		return args[0], arity("copy", args[1:], 0, 0)
@@ -1434,7 +1434,7 @@ func setMethods() {
 				break
 			}
 			if x != args[0] {
-				err = r.setUpdate(mem.Ref(res[1]), x)
+				err = r.setUpdate(mem.Ref(res.Payload), x)
 			}
 		}
 		return res, err
@@ -1458,7 +1458,7 @@ func setMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		r.setSwap(self(args), mem.Ref(res[1]))
+		r.setSwap(self(args), mem.Ref(res.Payload))
 		return None, nil
 	})
 	both("difference", func(r *Runtime, args []Value) (Value, error) {
@@ -1486,8 +1486,8 @@ func setMethods() {
 
 // seqAccess is a list's or tuple's length and element reader.
 func (r *Runtime) seqAccess(v Value) (int, func(int) Value) {
-	ref := mem.Ref(v[1])
-	if v[0] == model.KTuple {
+	ref := mem.Ref(v.Payload)
+	if v.Kind == model.KTuple {
 		return r.tupleLen(ref), func(i int) Value { return r.tupleAt(ref, i) }
 	}
 	return r.listLen(ref), func(i int) Value { return r.listAt(ref, i) }

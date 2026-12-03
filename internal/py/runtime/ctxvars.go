@@ -45,7 +45,7 @@ func (r *Runtime) newContext(vars Value) (Value, error) {
 	if err := r.ctxClasses(); err != nil {
 		return Value{}, err
 	}
-	if vars[0] == 0 {
+	if vars.Kind == 0 {
 		d, err := r.newDict()
 		if err != nil {
 			return Value{}, err
@@ -85,7 +85,7 @@ var tokenMissingRepr = methodFn("__repr__", func(r *Runtime, args []Value) (Valu
 
 // currentContext is the calling thread's context.
 func (r *Runtime) currentContext() (Value, error) {
-	if r.cur.ctx[0] == 0 {
+	if r.cur.ctx.Kind == 0 {
 		c, err := r.newContext(Value{})
 		if err != nil {
 			return Value{}, err
@@ -109,7 +109,7 @@ func (r *Runtime) ctxState(args []Value, kind int, method string) (mem.Ref, erro
 
 func (r *Runtime) ctxVarsOf(ctx Value) mem.Ref {
 	st, _, _ := r.ioKind(ctx)
-	return mem.Ref(r.ioField(st, ctxVars)[1])
+	return mem.Ref(r.ioField(st, ctxVars).Payload)
 }
 
 func (r *Runtime) isContextVar(v Value) bool {
@@ -132,7 +132,7 @@ func (r *Runtime) ctxSet(var_, val Value) error {
 		return err
 	}
 	st, _, _ := r.ioKind(ctx)
-	old := mem.Ref(r.ioField(st, ctxVars)[1])
+	old := mem.Ref(r.ioField(st, ctxVars).Payload)
 	fresh, err := r.newDict()
 	if err != nil {
 		return err
@@ -140,15 +140,15 @@ func (r *Runtime) ctxSet(var_, val Value) error {
 	r.hold(fresh)
 	keys, vals := r.dictRecords(old)
 	for i, k := range keys {
-		if k == var_ && val[0] == 0 {
+		if k == var_ && val.Kind == 0 {
 			continue
 		}
-		if err := r.dictSet(mem.Ref(fresh[1]), k, vals[i]); err != nil {
+		if err := r.dictSet(mem.Ref(fresh.Payload), k, vals[i]); err != nil {
 			return err
 		}
 	}
-	if val[0] != 0 {
-		if err := r.dictSet(mem.Ref(fresh[1]), var_, val); err != nil {
+	if val.Kind != 0 {
+		if err := r.dictSet(mem.Ref(fresh.Payload), var_, val); err != nil {
 			return err
 		}
 	}
@@ -172,7 +172,7 @@ func (r *Runtime) contextVarRepr(v Value) (string, error) {
 		return "", err
 	}
 	s := "<ContextVar name=" + name
-	if d := r.ioField(st, cvDefault); d[0] != 0 {
+	if d := r.ioField(st, cvDefault); d.Kind != 0 {
 		ds, err := r.toRepr(d)
 		if err != nil {
 			return "", err
@@ -213,7 +213,7 @@ func init() {
 	}
 	view := func(name string, pick func(r *Runtime, k, v Value) (Value, error)) member {
 		return method(ioContext, name, 0, 0, func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error) {
-			keys, vals := r.dictRecords(mem.Ref(r.ioField(st, ctxVars)[1]))
+			keys, vals := r.dictRecords(mem.Ref(r.ioField(st, ctxVars).Payload))
 			items := make([]Value, len(keys))
 			for i := range keys {
 				v, err := pick(r, keys[i], vals[i])
@@ -238,7 +238,7 @@ func init() {
 			if err := r.ctxKey(args[0]); err != nil {
 				return Value{}, err
 			}
-			v, ok, err := r.dictGet(mem.Ref(r.ioField(st, ctxVars)[1]), args[0])
+			v, ok, err := r.dictGet(mem.Ref(r.ioField(st, ctxVars).Payload), args[0])
 			if err == nil && !ok {
 				err = r.keyError(args[0])
 			}
@@ -248,11 +248,11 @@ func init() {
 			if err := r.ctxKey(args[0]); err != nil {
 				return Value{}, err
 			}
-			_, ok, err := r.dictGet(mem.Ref(r.ioField(st, ctxVars)[1]), args[0])
+			_, ok, err := r.dictGet(mem.Ref(r.ioField(st, ctxVars).Payload), args[0])
 			return Bool(ok), err
 		}),
 		method(ioContext, "__len__", 0, 0, func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error) {
-			return Int(int64(r.dictLen(mem.Ref(r.ioField(st, ctxVars)[1])))), nil
+			return Int(int64(r.dictLen(mem.Ref(r.ioField(st, ctxVars).Payload)))), nil
 		}),
 		view("__iter__", func(r *Runtime, k, v Value) (Value, error) { return k, nil }),
 		method(ioContext, "__eq__", 1, 1, func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error) {
@@ -267,7 +267,7 @@ func init() {
 			if err := r.ctxKey(args[0]); err != nil {
 				return Value{}, err
 			}
-			v, ok, err := r.dictGet(mem.Ref(r.ioField(st, ctxVars)[1]), args[0])
+			v, ok, err := r.dictGet(mem.Ref(r.ioField(st, ctxVars).Payload), args[0])
 			if err != nil || ok {
 				return v, err
 			}
@@ -325,7 +325,7 @@ func init() {
 				}
 				def = kwv[i]
 			}
-			if r.unwrap(args[1])[0] != value.KindString {
+			if r.unwrap(args[1]).Kind != value.KindString {
 				return Value{}, raise("TypeError", "context variable name must be a str")
 			}
 			if err := r.ctxClasses(); err != nil {
@@ -356,7 +356,7 @@ func init() {
 			if len(args) == 1 {
 				return args[0], nil
 			}
-			if d := r.ioField(st, cvDefault); d[0] != 0 {
+			if d := r.ioField(st, cvDefault); d.Kind != 0 {
 				return d, nil
 			}
 			return Value{}, r.lookupError(self)
@@ -438,7 +438,7 @@ func init() {
 				return Value{}, err
 			}
 			v := r.ioField(st, i)
-			if v[0] == 0 {
+			if v.Kind == 0 {
 				return r.tokenMissing()
 			}
 			return v, nil
@@ -502,7 +502,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		if err := r.dictSetStr(r.clsDict(mem.Ref(r.ctxClass("Token")[1])), "MISSING", missing); err != nil {
+		if err := r.dictSetStr(r.clsDict(mem.Ref(r.ctxClass("Token").Payload)), "MISSING", missing); err != nil {
 			return nil, err
 		}
 		return consts, nil

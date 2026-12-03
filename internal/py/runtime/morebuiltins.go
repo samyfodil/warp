@@ -128,35 +128,35 @@ func moreBuiltins() {
 		if len(args) == 0 {
 			return r.locals()
 		}
-		switch args[0][0] {
+		switch args[0].Kind {
 		case model.KModule:
 			return r.moduleDictValue(args[0]), nil
 		case value.KindFunction:
 			d, err := r.funcDict(args[0])
 			return Value{model.KDict, uint64(d)}, err
 		case model.KType:
-			return r.typeDict(int(args[0][1]))
+			return r.typeDict(int(args[0].Payload))
 		case model.KObj, model.KExc:
 			if allowed, slotted := r.slotNames(r.classOf(args[0])); slotted && !allowed["__dict__"] {
 				return Value{}, raise("TypeError", "vars() argument must have __dict__ attribute")
 			}
-			if args[0][0] == model.KObj || args[0][0] == model.KExc {
+			if args[0].Kind == model.KObj || args[0].Kind == model.KExc {
 				return r.instDictValue(args[0])
 			}
 			d, _, err := r.instDict(args[0], true)
 			return Value{model.KDict, uint64(d)}, err
 		case model.KClass:
-			return r.newProxy(Value{model.KDict, uint64(args[0][1])})
+			return r.newProxy(Value{model.KDict, uint64(args[0].Payload)})
 		}
 		return Value{}, raise("TypeError", "vars() argument must have __dict__ attribute")
 	})
 	def("remove", model.KList, listRemoveFn)
 	def("clear", model.KDict, func(r *Runtime, args []Value) (Value, error) {
-		if in := mem.Ref(r.heap.ObjInternal(uint32(args[0][1]))); in != 0 && r.m.Cell(in).Tag == value.TagObject {
+		if in := mem.Ref(r.heap.ObjInternal(uint32(args[0].Payload))); in != 0 && r.m.Cell(in).Tag == value.TagObject {
 			// An instance's __dict__ is the instance's own storage: its attributes go, the view stays.
-			keys, _ := r.dictRecords(mem.Ref(args[0][1]))
+			keys, _ := r.dictRecords(mem.Ref(args[0].Payload))
 			for _, k := range keys {
-				if _, err := r.dictDelete(mem.Ref(args[0][1]), k); err != nil {
+				if _, err := r.dictDelete(mem.Ref(args[0].Payload), k); err != nil {
 					return Value{}, err
 				}
 			}
@@ -179,8 +179,8 @@ func moreBuiltins() {
 }
 
 func (r *Runtime) attrName(v Value, fn string) (string, error) {
-	if v[0] == value.KindString {
-		return r.nameString(mem.Ref(v[1])), nil
+	if v.Kind == value.KindString {
+		return r.nameString(mem.Ref(v.Payload)), nil
 	}
 	s, ok := r.strValue(v)
 	if !ok {
@@ -192,7 +192,7 @@ func (r *Runtime) attrName(v Value, fn string) (string, error) {
 // roundFloat is round(x[, n]) on a float: the correctly rounded decimal (half to even on the
 // exact binary value, as CPython's dtoa rounding is), an int when n is absent.
 func (r *Runtime) roundFloat(f float64, nd Value) (Value, error) {
-	if nd[0] == model.KNone {
+	if nd.Kind == model.KNone {
 		switch {
 		case math.IsNaN(f):
 			return Value{}, raise("ValueError", "cannot convert float NaN to integer")
@@ -246,10 +246,10 @@ func roundHalfEven(q *big.Float) *big.Int {
 
 // roundInt is round(i, n): i itself for n >= 0, else rounded half to even at 10**-n.
 func (r *Runtime) roundInt(v, nd Value) (Value, error) {
-	if v[0] == model.KBool {
-		v = Int(int64(v[1]))
+	if v.Kind == model.KBool {
+		v = Int(int64(v.Payload))
 	}
-	if nd[0] == model.KNone || r.bigOf(nd).Sign() >= 0 {
+	if nd.Kind == model.KNone || r.bigOf(nd).Sign() >= 0 {
 		return v, nil
 	}
 	x := r.bigOf(v)
@@ -294,7 +294,7 @@ func (r *Runtime) nextFilter(ref mem.Ref) (Value, bool, error) {
 			return Value{}, false, err
 		}
 		test := x
-		if fn[0] != model.KNone {
+		if fn.Kind != model.KNone {
 			if test, err = r.call(fn, []Value{x}); err != nil {
 				return Value{}, false, err
 			}
@@ -364,12 +364,12 @@ func (r *Runtime) idOf(v Value) (Value, error) {
 }
 
 func smallID(v Value) (int64, bool) {
-	if v[0] == 0 || v[1] >= 1<<32 {
+	if v.Kind == 0 || v.Payload >= 1<<32 {
 		return 0, false
 	}
-	return int64(v[0]<<32 | v[1]), true
+	return int64(v.Kind<<32 | v.Payload), true
 }
 
 func bigID(v Value) *big.Int {
-	return new(big.Int).Or(new(big.Int).Lsh(big.NewInt(int64(v[0])+1), 64), new(big.Int).SetUint64(v[1]))
+	return new(big.Int).Or(new(big.Int).Lsh(big.NewInt(int64(v.Kind)+1), 64), new(big.Int).SetUint64(v.Payload))
 }

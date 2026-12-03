@@ -162,9 +162,9 @@ func kernelRuntime(t *testing.T) (*Runtime, func(string) []Value) {
 // answers, checks the answer against the Go builtin's. It reports whether the kernel answered.
 func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Value) bool {
 	t.Helper()
-	region := []value.Value{{}, value.FromPair(callee)}
+	region := []value.Value{{}, callee}
 	for _, a := range args {
-		region = append(region, value.FromPair(a))
+		region = append(region, a)
 	}
 	ans, declined, err := kbuild.Run(name, r.m.Bytes(), region, len(args))
 	if err != nil {
@@ -174,8 +174,8 @@ func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Val
 		return false
 	}
 	var want Value
-	if callee[0] == model.KBuiltin && builtins[callee[1]].owner != 0 {
-		m, err := r.GetAttr(args[0], builtins[callee[1]].name)
+	if callee.Kind == model.KBuiltin && builtins[callee.Payload].owner != 0 {
+		m, err := r.GetAttr(args[0], builtins[callee.Payload].name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +191,7 @@ func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Val
 			return true
 		}
 	}
-	if got := ans.Pair(); got != want && !r.sameNewStr(got, want, args) {
+	if got := ans; got != want && !r.sameNewStr(got, want, args) {
 		t.Errorf("%s%s: kernel %v, builtin %v", name, r.kernelArgs(args), ans, want)
 	}
 	return true
@@ -200,7 +200,7 @@ func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Val
 // sameNewStr is whether a kernel's str got and the builtin's want are new strs of the same text,
 // neither an argument: a kernel's new str is another cell than Go's.
 func (r *Runtime) sameNewStr(got, want Value, args []Value) bool {
-	if got[0] != value.KindString || want[0] != value.KindString || slices.Contains(args, got) || slices.Contains(args, want) {
+	if got.Kind != value.KindString || want.Kind != value.KindString || slices.Contains(args, got) || slices.Contains(args, want) {
 		return false
 	}
 	g, ok1 := r.strValue(got)
@@ -215,8 +215,8 @@ func (r *Runtime) kernelArgs(args []Value) string {
 			s += ", "
 		}
 		s += r.typeName(a)
-		if a[0] == model.KClass {
-			s += " " + r.clsName(mem.Ref(a[1]))
+		if a.Kind == model.KClass {
+			s += " " + r.clsName(mem.Ref(a.Payload))
 		}
 	}
 	return s + ")"

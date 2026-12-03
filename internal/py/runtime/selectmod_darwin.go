@@ -129,7 +129,7 @@ func keventInit() {
 		}
 		read := int16(unix.EVFILT_READ)
 		vals := []uint64{0, uint64(read), unix.EV_ADD, 0, 0, 0}
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			iv, err := r.toIndex(a[1])
 			if err != nil {
 				return Value{}, err
@@ -144,7 +144,7 @@ func keventInit() {
 			vals[1] = uint64(n.Int64())
 		}
 		for i, mask := range [...]uint64{2: math.MaxUint16, 3: math.MaxUint32} {
-			if mask != 0 && a[i][0] != 0 {
+			if mask != 0 && a[i].Kind != 0 {
 				m, err := r.longMask(a[i])
 				if err != nil {
 					return Value{}, err
@@ -152,7 +152,7 @@ func keventInit() {
 				vals[i] = m & mask
 			}
 		}
-		if a[4][0] != 0 {
+		if a[4].Kind != 0 {
 			iv, err := r.toIndex(a[4])
 			if err != nil {
 				return Value{}, err
@@ -163,7 +163,7 @@ func keventInit() {
 			}
 			vals[4] = uint64(n.Int64())
 		}
-		if a[5][0] != 0 {
+		if a[5].Kind != 0 {
 			if u := r.unwrap(a[5]); !isIntLike(u) {
 				return Value{}, raise("TypeError", "kevent() argument 6 must be int, not %s", r.typeName(a[5]))
 			}
@@ -444,7 +444,7 @@ func kqueueInit() {
 		if maxevents == 0 {
 			// No events to collect: kevent(2) applies the changes and returns at once.
 			ms = 0
-		} else if len(args) == 4 && args[3][0] != model.KNone {
+		} else if len(args) == 4 && args[3].Kind != model.KNone {
 			ns, err := r.pyTimeFromObject(args[3], time.Second)
 			if err != nil {
 				return Value{}, raise("TypeError", "timeout argument must be a number or None, got %s", r.typeName(args[3]))
@@ -456,9 +456,9 @@ func kqueueInit() {
 			deadline = time.Now().Add(time.Duration(ns))
 		}
 		var changes []Value
-		if args[1][0] != model.KNone {
+		if args[1].Kind != model.KNone {
 			u := r.unwrap(args[1])
-			if u[0] != model.KList && u[0] != model.KTuple {
+			if u.Kind != model.KList && u.Kind != model.KTuple {
 				if _, err := r.getIter(args[1]); err != nil {
 					if r.errIs(err, "TypeError") {
 						return Value{}, raise("TypeError", "changelist is not iterable")
@@ -480,7 +480,7 @@ func kqueueInit() {
 			return Value{}, r.osErr(unix.ENOSYS)
 		}
 		chl, evl := make([]hostos.Kevent, len(changes)), make([]hostos.Kevent, maxevents)
-		hostToProg := mem.Ref(r.ioField(st, kqMap)[1])
+		hostToProg := mem.Ref(r.ioField(st, kqMap).Payload)
 		for i, c := range changes {
 			ce, err := r.keventSelf(c, "control")
 			if err != nil {
@@ -528,7 +528,7 @@ func kqueueInit() {
 			ident := e.Ident
 			if e.Filter == unix.EVFILT_READ || e.Filter == unix.EVFILT_WRITE || e.Filter == unix.EVFILT_VNODE {
 				if p, ok, err := r.dictGet(hostToProg, Int(int64(ident))); err == nil && ok {
-					ident = uint64(int64(p[1]))
+					ident = uint64(int64(p.Payload))
 				}
 			}
 			ev, err := r.ioNew(cls, ioKevent, rawInt(int64(ident)), rawInt(int64(e.Filter)), rawInt(int64(e.Flags)),

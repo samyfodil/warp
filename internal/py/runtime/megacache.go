@@ -27,17 +27,17 @@ func (r *Runtime) megaSites() *icSites {
 // for the site and the class: the one tagged with both, else an empty one, else the first, the others moving one
 // way down and the last's leaving, cleared for them.
 func (r *Runtime) megaRoute(s *icSites, e int, obj Value) (*icSites, int) {
-	if e < 0 || r.icWord(s, e, value.PyICKindOff)&value.PyICKindMask != value.PyICMega || obj[0] != model.KObj {
+	if e < 0 || r.icWord(s, e, value.PyICKindOff)&value.PyICKindMask != value.PyICMega || obj.Kind != model.KObj {
 		return s, e
 	}
-	cls := r.instClass(mem.Ref(obj[1]))
+	cls := r.instClass(mem.Ref(obj.Payload))
 	m := r.megaSites()
-	if cls[0] != model.KClass || m == nil {
+	if cls.Kind != model.KClass || m == nil {
 		return s, e
 	}
 	site := uint32(s.cell) + mem.CellHeaderSize + uint32(e)
-	set := int(value.PyMegaSet(site, uint32(cls[1])))
-	tag := value.PyMegaTag(site, uint32(cls[1]))
+	set := int(value.PyMegaSet(site, uint32(cls.Payload)))
+	tag := value.PyMegaTag(site, uint32(cls.Payload))
 	end := set + value.PyMegaWays*value.PyMegaSlotSize
 	empty := -1
 	for slot := set; slot < end; slot += value.PyMegaSlotSize {

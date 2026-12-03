@@ -34,11 +34,11 @@ func initBase(id int) bool {
 
 // baseOf is the builtin value an instance of a builtin subclass carries.
 func (r *Runtime) baseOf(v Value) (Value, bool) {
-	if v[0] != model.KObj {
+	if v.Kind != model.KObj {
 		return Value{}, false
 	}
-	b := r.instBase(mem.Ref(v[1]))
-	return b, b[0] != model.KNone && b[0] != model.KUnbound
+	b := r.instBase(mem.Ref(v.Payload))
+	return b, b.Kind != model.KNone && b.Kind != model.KUnbound
 }
 
 // unwrap is v's builtin value when it is an instance of a builtin subclass, else v.
@@ -95,8 +95,8 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 	if ok && ci.plain {
 		return r.constructPlain(cls, ci, args, kwn, kwv)
 	}
-	base := r.clsBase(mem.Ref(cls[1]))
-	name := r.clsName(mem.Ref(cls[1]))
+	base := r.clsBase(mem.Ref(cls.Payload))
+	name := r.clsName(mem.Ref(cls.Payload))
 	newFn, _ := r.lookup(cls, "__new__")
 	if ok && ci.noNew || !ok && r.noNew(cls) {
 		return Value{}, raise("TypeError", "cannot create '%s' instances", r.tpName(cls))
@@ -134,7 +134,7 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 			if inst, err = r.newExcArgs(base, args, ownInit); err != nil {
 				return Value{}, err
 			}
-			r.setObjClass(mem.Ref(inst[1]), cls)
+			r.setObjClass(mem.Ref(inst.Payload), cls)
 		}
 	case base == tyModule:
 		// ModuleType.__new__ makes an empty module; __init__ names it.
@@ -176,7 +176,7 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 		if inst, err = r.newInstance(cls, v); err != nil {
 			return Value{}, err
 		}
-		if base == tyStr && v[0] == value.KindString && len(args) == 1 && (args[0][0] == value.KindString || args[0][0] == model.KInt) && len(kwn) == 0 &&
+		if base == tyStr && v.Kind == value.KindString && len(args) == 1 && (args[0].Kind == value.KindString || args[0].Kind == model.KInt) && len(kwn) == 0 &&
 			r.isTypeMethod(newFn, tyStr, "__new__") {
 			r.noteStrPlan(cls, inst)
 		}
@@ -202,7 +202,7 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 	if err != nil {
 		return Value{}, err
 	}
-	if res[0] != model.KNone {
+	if res.Kind != model.KNone {
 		return Value{}, raise("TypeError", "__init__() should return None, not '%s'", r.typeName(res))
 	}
 	return inst, nil
@@ -213,17 +213,17 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 const pkAbstract = "\x00PyAbstract"
 
 func (r *Runtime) setAbstract(cls Value, flag bool) error {
-	r.classChanged(mem.Ref(cls[1]))
+	r.classChanged(mem.Ref(cls.Payload))
 	return r.setFnProp(cls, pkAbstract, Bool(flag))
 }
 
 func (r *Runtime) abstractCheck(cls Value) error {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return nil
 	}
-	ref := mem.Ref(cls[1])
+	ref := mem.Ref(cls.Payload)
 	cell, off, ok := r.privateEntry(ref, pkAbstract)
-	if !ok || r.heap.EntryRaw(cell, off).Pair() != Bool(true) {
+	if !ok || r.heap.EntryRaw(cell, off) != Bool(true) {
 		return nil
 	}
 	var names []string
@@ -323,17 +323,17 @@ func subclassMethods() {
 			return Value{}, raise("TypeError", "object.__new__(X): X is not a type object")
 		}
 		cls := args[0]
-		if cls[0] == model.KType {
-			return r.construct(int(cls[1]), nil)
+		if cls.Kind == model.KType {
+			return r.construct(int(cls.Payload), nil)
 		}
-		base := r.clsBase(mem.Ref(cls[1]))
+		base := r.clsBase(mem.Ref(cls.Payload))
 		if isGroupType(base) {
 			return r.newGroupExc(cls, args[1:])
 		}
 		if isExcType(base) {
 			e, err := r.newExc(base, args[1:])
 			if err == nil {
-				r.setObjClass(mem.Ref(e[1]), cls)
+				r.setObjClass(mem.Ref(e.Payload), cls)
 			}
 			return e, err
 		}
@@ -354,7 +354,7 @@ func subclassMethods() {
 				return Value{}, raise("TypeError", "%s.__new__(X): X is not a type object", types[t].name)
 			}
 			v, err := r.callKw(typeValue(t), args[1:], kwn, kwv)
-			if err != nil || args[0][0] == model.KType || t == tyReversed && r.typeOf(v) != tyReversed {
+			if err != nil || args[0].Kind == model.KType || t == tyReversed && r.typeOf(v) != tyReversed {
 				return v, err
 			}
 			return r.newInstance(args[0], v)
@@ -374,7 +374,7 @@ func subclassMethods() {
 				}
 				self = args[0]
 			}
-			if t == tyList && len(kwn) > 0 && args[0][0] == model.KObj {
+			if t == tyList && len(kwn) > 0 && args[0].Kind == model.KObj {
 				if newFn, _ := r.lookup(r.classOf(args[0]), "__new__"); !r.isTypeMethod(newFn, tyObject, "__new__") {
 					kwn, kwv = nil, nil
 				}
@@ -384,7 +384,7 @@ func subclassMethods() {
 				return Value{}, err
 			}
 			if t == tyDict {
-				return None, r.update(mem.Ref(self[1]), fresh)
+				return None, r.update(mem.Ref(self.Payload), fresh)
 			}
 			r.adopt(self, fresh)
 			return None, nil
@@ -416,7 +416,7 @@ func subclassMethods() {
 		}
 		defType(t, "__repr__", func(r *Runtime, args []Value) (Value, error) {
 			self := r.unwrap(args[0])
-			if self[0] == model.KByteArray {
+			if self.Kind == model.KByteArray {
 				// bytearray_repr names the instance's type.
 				return r.newStr(r.typeName(args[0]) + "(" + bytesRepr(r.bytesOf(self)) + ")")
 			}
@@ -424,13 +424,13 @@ func subclassMethods() {
 			if err != nil {
 				return Value{}, err
 			}
-			if self[0] == model.KSet || self[0] == model.KFrozenSet {
+			if self.Kind == model.KSet || self.Kind == model.KFrozenSet {
 				// set_repr names a subclass's type: Name({...}), or Name() when empty.
 				name := r.typeName(args[0])
-				if r.setUsed(mem.Ref(self[1])) == 0 {
+				if r.setUsed(mem.Ref(self.Payload)) == 0 {
 					return r.newStr(name + "()")
 				}
-				if self[0] == model.KFrozenSet {
+				if self.Kind == model.KFrozenSet {
 					s = s[len("frozenset(") : len(s)-1]
 				}
 				return r.newStr(name + "(" + s + ")")
@@ -445,8 +445,8 @@ func subclassMethods() {
 		// An empty spec formats as str(instance), its own __str__ included (format_obj).
 		defType(t, "__format__", func(r *Runtime, args []Value) (Value, error) {
 			spec := ""
-			if len(args) > 1 && args[1][0] == value.KindString {
-				spec = r.m.ReadString(mem.Ref(args[1][1]))
+			if len(args) > 1 && args[1].Kind == value.KindString {
+				spec = r.m.ReadString(mem.Ref(args[1].Payload))
 			}
 			if spec == "" {
 				return r.call(typeValue(tyStr), args[:1])
@@ -493,7 +493,7 @@ func subclassMethods() {
 			}
 			self := r.unwrap(args[0])
 			v, err := r.getItem(self, args[1])
-			if pe, ok := err.(*PyError); ok && pe.Type == "KeyError" && self[0] == model.KDict {
+			if pe, ok := err.(*PyError); ok && pe.Type == "KeyError" && self.Kind == model.KDict {
 				if fn, ok := r.special(args[0], "__missing__"); ok {
 					return r.callSpecial(fn, args[0], args[1])
 				}

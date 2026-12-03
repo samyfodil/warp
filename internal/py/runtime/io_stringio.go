@@ -121,10 +121,10 @@ func (r *Runtime) stringIOState(self Value, method string) (mem.Ref, error) {
 
 // sioText is code points lo to hi of the buffer.
 func (r *Runtime) sioText(st mem.Ref, lo, hi int) []rune {
-	return fromUTF32(r.baSlice(mem.Ref(r.ioField(st, sioBuf)[1]), 4*lo, 4*hi))
+	return fromUTF32(r.baSlice(mem.Ref(r.ioField(st, sioBuf).Payload), 4*lo, 4*hi))
 }
 
-func (r *Runtime) sioLen(st mem.Ref) int { return r.baLen(mem.Ref(r.ioField(st, sioBuf)[1])) / 4 }
+func (r *Runtime) sioLen(st mem.Ref) int { return r.baLen(mem.Ref(r.ioField(st, sioBuf).Payload)) / 4 }
 
 // sioWrite writes s at the position after universal-newline decoding and writenl, as
 // write_str does, and returns the code points it was given.
@@ -136,15 +136,15 @@ func (r *Runtime) sioWrite(st mem.Ref, s string) (int, error) {
 		r.ioSetInt(st, sioPendingCR, b2i(pending))
 		r.ioSetInt(st, sioSeenNL, seen)
 	}
-	if nl := r.ioField(st, sioWriteNL); nl[0] == value.KindString {
-		s = strings.ReplaceAll(s, "\n", r.m.ReadString(mem.Ref(nl[1])))
+	if nl := r.ioField(st, sioWriteNL); nl.Kind == value.KindString {
+		s = strings.ReplaceAll(s, "\n", r.m.ReadString(mem.Ref(nl.Payload)))
 	}
 	rs := runes(s)
 	if len(rs) == 0 {
 		return n, nil
 	}
 	pos := r.ioInt(st, sioPos)
-	if err := r.baWriteAt(mem.Ref(r.ioField(st, sioBuf)[1]), 4*pos, utf32(rs)); err != nil {
+	if err := r.baWriteAt(mem.Ref(r.ioField(st, sioBuf).Payload), 4*pos, utf32(rs)); err != nil {
 		return 0, err
 	}
 	r.ioSetInt(st, sioPos, pos+len(rs))
@@ -165,7 +165,7 @@ func (r *Runtime) sioLine(st mem.Ref, limit int) []rune {
 	end := len(rest)
 	nl := r.ioField(st, sioReadNL)
 	switch {
-	case r.ioInt(st, sioTranslate) != 0 || nl[0] == value.KindString && r.m.ReadString(mem.Ref(nl[1])) == "\n":
+	case r.ioInt(st, sioTranslate) != 0 || nl.Kind == value.KindString && r.m.ReadString(mem.Ref(nl.Payload)) == "\n":
 		for i, c := range rest {
 			if c == '\n' {
 				end = i + 1
@@ -187,7 +187,7 @@ func (r *Runtime) sioLine(st mem.Ref, limit int) []rune {
 			}
 		}
 	default:
-		sep := runes(r.m.ReadString(mem.Ref(nl[1])))
+		sep := runes(r.m.ReadString(mem.Ref(nl.Payload)))
 		for i := 0; i+len(sep) <= len(rest); i++ {
 			if string(rest[i:i+len(sep)]) == string(sep) {
 				end = i + len(sep)
@@ -229,37 +229,37 @@ func init() {
 			return Value{}, err
 		}
 		init, newline := vals[0], vals[1]
-		if newline[0] == model.KUnbound {
+		if newline.Kind == model.KUnbound {
 			if newline, err = r.newStr("\n"); err != nil {
 				return Value{}, err
 			}
 		}
 		nl := ""
 		switch {
-		case newline[0] == model.KNone:
-		case r.unwrap(newline)[0] == value.KindString:
+		case newline.Kind == model.KNone:
+		case r.unwrap(newline).Kind == value.KindString:
 			newline = r.unwrap(newline)
-			nl = r.m.ReadString(mem.Ref(newline[1]))
+			nl = r.m.ReadString(mem.Ref(newline.Payload))
 			if nl != "" && nl != "\n" && nl != "\r" && nl != "\r\n" {
 				return Value{}, raise("ValueError", "illegal newline value: %s", r.repr(newline))
 			}
 		default:
 			return Value{}, raise("TypeError", "newline must be str or None, not %s", r.typeName(newline))
 		}
-		if init[0] != model.KUnbound && init[0] != model.KNone && r.unwrap(init)[0] != value.KindString {
+		if init.Kind != model.KUnbound && init.Kind != model.KNone && r.unwrap(init).Kind != value.KindString {
 			return Value{}, raise("TypeError", "initial_value must be str or None, not %s", r.typeName(init))
 		}
 		r.ioSetField(st, sioReadNL, newline)
 		writeNL := None
-		if newline[0] == value.KindString && strings.HasPrefix(nl, "\r") {
+		if newline.Kind == value.KindString && strings.HasPrefix(nl, "\r") {
 			writeNL = newline
 		}
 		r.ioSetField(st, sioWriteNL, writeNL)
-		r.ioSetInt(st, sioUniversal, b2i(newline[0] == model.KNone || nl == ""))
-		r.ioSetInt(st, sioTranslate, b2i(newline[0] == model.KNone))
+		r.ioSetInt(st, sioUniversal, b2i(newline.Kind == model.KNone || nl == ""))
+		r.ioSetInt(st, sioTranslate, b2i(newline.Kind == model.KNone))
 		r.ioSetInt(st, sioSeenNL, 0)
 		r.ioSetInt(st, sioPendingCR, 0)
-		if err := r.baTruncate(mem.Ref(r.ioField(st, sioBuf)[1]), 0); err != nil {
+		if err := r.baTruncate(mem.Ref(r.ioField(st, sioBuf).Payload), 0); err != nil {
 			return Value{}, err
 		}
 		r.ioSetInt(st, sioPos, 0)
@@ -377,7 +377,7 @@ func init() {
 			return Value{}, err
 		}
 		size := r.ioInt(st, sioPos)
-		if len(args) == 2 && args[1][0] != model.KNone {
+		if len(args) == 2 && args[1].Kind != model.KNone {
 			if size, err = r.sizeArg(args, 1); err != nil {
 				return Value{}, err
 			}
@@ -386,7 +386,7 @@ func init() {
 			}
 		}
 		if size < r.sioLen(st) {
-			if err := r.baTruncate(mem.Ref(r.ioField(st, sioBuf)[1]), 4*size); err != nil {
+			if err := r.baTruncate(mem.Ref(r.ioField(st, sioBuf).Payload), 4*size); err != nil {
 				return Value{}, err
 			}
 		}
@@ -420,7 +420,7 @@ func init() {
 			if line, err = r.callMethod(args[0], "readline"); err != nil {
 				return Value{}, err
 			}
-			if r.unwrap(line)[0] != value.KindString {
+			if r.unwrap(line).Kind != value.KindString {
 				return Value{}, raise("OSError", "readline() should have returned a str object, not '%s'", r.typeName(line))
 			}
 		}
@@ -467,7 +467,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if d[0] != model.KNone {
+		if d.Kind != model.KNone {
 			if d, err = r.callMethod(d, "copy"); err != nil {
 				return Value{}, err
 			}
@@ -479,10 +479,10 @@ func init() {
 			return Value{}, err
 		}
 		state := args[1]
-		if state[0] != model.KTuple || r.tupleLen(mem.Ref(state[1])) < 4 {
+		if state.Kind != model.KTuple || r.tupleLen(mem.Ref(state.Payload)) < 4 {
 			return Value{}, raise("TypeError", "%s.__setstate__ argument should be 4-tuple, got %s", r.typeName(args[0]), r.typeName(state))
 		}
-		item := func(i int) Value { return r.tupleAt(mem.Ref(state[1]), i) }
+		item := func(i int) Value { return r.tupleAt(mem.Ref(state.Payload), i) }
 		if _, err := r.callKw(r.builtinMethodOf(args[0], "__init__"), []Value{args[0], None, item(1)}, nil, nil); err != nil {
 			return Value{}, err
 		}
@@ -494,7 +494,7 @@ func init() {
 		if !ok {
 			return Value{}, raise("TypeError", "initial_value must be str, not %s", r.typeName(item(0)))
 		}
-		if err := r.baWriteAt(mem.Ref(r.ioField(st, sioBuf)[1]), 0, utf32(runes(text))); err != nil {
+		if err := r.baWriteAt(mem.Ref(r.ioField(st, sioBuf).Payload), 0, utf32(runes(text))); err != nil {
 			return Value{}, err
 		}
 		pv := item(2)
@@ -506,8 +506,8 @@ func init() {
 			return Value{}, raise("ValueError", "position value cannot be negative")
 		}
 		r.ioSetInt(st, sioPos, int(pos))
-		if d := item(3); d[0] != model.KNone {
-			if r.unwrap(d)[0] != model.KDict {
+		if d := item(3); d.Kind != model.KNone {
+			if r.unwrap(d).Kind != model.KDict {
 				return Value{}, raise("TypeError", "fourth item of state should be a dict, got a %s", r.typeName(d))
 			}
 			own, err := r.instDictValue(args[0])
@@ -550,7 +550,7 @@ func init() {
 			vals[j] = kwv[i]
 		}
 		for i, v := range vals[:2] {
-			if v[0] == model.KUnbound {
+			if v.Kind == model.KUnbound {
 				return Value{}, raise("TypeError", "IncrementalNewlineDecoder() missing required argument '%s' (pos %d)", names[i], i+1)
 			}
 		}
@@ -563,7 +563,7 @@ func init() {
 			return Value{}, err
 		}
 		errs := vals[2]
-		if errs[0] == model.KUnbound {
+		if errs.Kind == model.KUnbound {
 			if errs, err = r.newStr("strict"); err != nil {
 				return Value{}, err
 			}
@@ -598,7 +598,7 @@ func init() {
 			return Value{}, err
 		}
 		output := args[1]
-		if dec := r.ioField(st, nldDecoder); dec[0] != model.KNone && dec[0] != model.KUnbound {
+		if dec := r.ioField(st, nldDecoder); dec.Kind != model.KNone && dec.Kind != model.KUnbound {
 			if output, err = r.callKw(r.attrOrNil(dec, "decode"), []Value{args[1]}, []string{"final"}, []Value{Bool(fin)}); err != nil {
 				return Value{}, err
 			}
@@ -619,16 +619,16 @@ func init() {
 			return Value{}, err
 		}
 		buf, flag := Value{}, int64(0)
-		if dec := r.ioField(st, nldDecoder); dec[0] != model.KNone {
+		if dec := r.ioField(st, nldDecoder); dec.Kind != model.KNone {
 			state, err := r.callMethod(dec, "getstate")
 			if err != nil {
 				return Value{}, err
 			}
-			if state[0] != model.KTuple || r.tupleLen(mem.Ref(state[1])) != 2 {
+			if state.Kind != model.KTuple || r.tupleLen(mem.Ref(state.Payload)) != 2 {
 				return Value{}, raise("TypeError", "illegal decoder state")
 			}
-			buf = r.tupleAt(mem.Ref(state[1]), 0)
-			f, err := r.indexValue(r.tupleAt(mem.Ref(state[1]), 1))
+			buf = r.tupleAt(mem.Ref(state.Payload), 0)
+			f, err := r.indexValue(r.tupleAt(mem.Ref(state.Payload), 1))
 			if err != nil {
 				return Value{}, err
 			}
@@ -651,17 +651,17 @@ func init() {
 			return Value{}, err
 		}
 		state := args[1]
-		if state[0] != model.KTuple || r.tupleLen(mem.Ref(state[1])) != 2 {
+		if state.Kind != model.KTuple || r.tupleLen(mem.Ref(state.Payload)) != 2 {
 			return Value{}, raise("TypeError", "state argument must be a tuple")
 		}
-		f, err := r.indexValue(r.tupleAt(mem.Ref(state[1]), 1))
+		f, err := r.indexValue(r.tupleAt(mem.Ref(state.Payload), 1))
 		if err != nil {
 			return Value{}, err
 		}
 		flag, _ := r.int64Of(f)
 		r.ioSetInt(st, nldPendingCR, int(flag&1))
-		if dec := r.ioField(st, nldDecoder); dec[0] != model.KNone {
-			inner, err := r.newTuple([]Value{r.tupleAt(mem.Ref(state[1]), 0), Int(flag >> 1)})
+		if dec := r.ioField(st, nldDecoder); dec.Kind != model.KNone {
+			inner, err := r.newTuple([]Value{r.tupleAt(mem.Ref(state.Payload), 0), Int(flag >> 1)})
 			if err != nil {
 				return Value{}, err
 			}
@@ -678,7 +678,7 @@ func init() {
 		}
 		r.ioSetInt(st, nldSeen, 0)
 		r.ioSetInt(st, nldPendingCR, 0)
-		if dec := r.ioField(st, nldDecoder); dec[0] != model.KNone {
+		if dec := r.ioField(st, nldDecoder); dec.Kind != model.KNone {
 			if _, err := r.callMethod(dec, "reset"); err != nil {
 				return Value{}, err
 			}

@@ -37,19 +37,19 @@ func (r *Runtime) newDictView(d Value, mode int) (Value, error) {
 
 // viewMapping is the dict v is a view of, the subclass instance when it is one.
 func (r *Runtime) viewMapping(v Value) Value {
-	if ref := mem.Ref(v[1]); r.nfields(ref) > 2 {
+	if ref := mem.Ref(v.Payload); r.nfields(ref) > 2 {
 		return r.field(ref, 2)
 	}
 	return r.viewDictValue(v)
 }
 
-func (r *Runtime) viewDictValue(v Value) Value { return r.field(mem.Ref(v[1]), 0) }
-func (r *Runtime) viewDict(v Value) mem.Ref    { return mem.Ref(r.viewDictValue(v)[1]) }
-func (r *Runtime) viewMode(v Value) int        { return int(r.intField(mem.Ref(v[1]), 1)) }
+func (r *Runtime) viewDictValue(v Value) Value { return r.field(mem.Ref(v.Payload), 0) }
+func (r *Runtime) viewDict(v Value) mem.Ref    { return mem.Ref(r.viewDictValue(v).Payload) }
+func (r *Runtime) viewMode(v Value) int        { return int(r.intField(mem.Ref(v.Payload), 1)) }
 
 // isSetView reports a keys or items view, which behaves as a set.
 func (r *Runtime) isSetView(v Value) bool {
-	return v[0] == model.KDictView && r.viewMode(v) != viewValues
+	return v.Kind == model.KDictView && r.viewMode(v) != viewValues
 }
 
 // viewEntry is what a view yields for the dict entry at i: its key, its value, or the pair.
@@ -68,7 +68,7 @@ func (r *Runtime) nextView(view Value, pos int, advance func(int), took func() e
 	d := r.viewDict(view)
 	entries := r.dictEntries(d)
 	for ; pos < r.dictUsed(d); pos++ {
-		if k := r.recKey(entries, pos); k[0] != 0 {
+		if k := r.recKey(entries, pos); k.Kind != 0 {
 			if err := took(); err != nil {
 				return Value{}, false, err
 			}
@@ -85,7 +85,7 @@ func (r *Runtime) nextView(view Value, pos int, advance func(int), took func() e
 func (r *Runtime) nextViewReversed(view Value, pos int, advance func(int), took func() error) (Value, bool, error) {
 	d := r.viewDict(view)
 	for pos = min(pos, r.dictUsed(d)); pos > 0; pos-- {
-		if k := r.recKey(r.dictEntries(d), pos-1); k[0] != 0 {
+		if k := r.recKey(r.dictEntries(d), pos-1); k.Kind != 0 {
 			if err := took(); err != nil {
 				return Value{}, false, err
 			}
@@ -105,14 +105,14 @@ func (r *Runtime) viewContains(view, item Value) (bool, error) {
 		_, ok, err := r.dictGet(d, item)
 		return ok, err
 	case viewItems:
-		if item[0] != model.KTuple || r.tupleLen(mem.Ref(item[1])) != 2 {
+		if item.Kind != model.KTuple || r.tupleLen(mem.Ref(item.Payload)) != 2 {
 			return false, nil
 		}
-		v, ok, err := r.dictGet(d, r.tupleAt(mem.Ref(item[1]), 0))
+		v, ok, err := r.dictGet(d, r.tupleAt(mem.Ref(item.Payload), 0))
 		if err != nil || !ok {
 			return false, err
 		}
-		return r.equal(v, r.tupleAt(mem.Ref(item[1]), 1))
+		return r.equal(v, r.tupleAt(mem.Ref(item.Payload), 1))
 	}
 	_, vals := r.dictRecords(d)
 	for _, v := range vals {
@@ -168,7 +168,7 @@ func (r *Runtime) asSet(v Value) (Value, bool, error) {
 // viewCompare is a comparison with a view operand: keys and items views compare as sets, a values
 // view equals only itself. ok is false when the operands are not a view comparison.
 func (r *Runtime) viewCompare(op bytecode.Op, a, b Value) (bool, bool, error) {
-	if a[0] != model.KDictView && b[0] != model.KDictView {
+	if a.Kind != model.KDictView && b.Kind != model.KDictView {
 		return false, false, nil
 	}
 	sa, okA, err := r.asSet(a)

@@ -202,7 +202,7 @@ func (r *Runtime) resolvePool(u *codeUnit) error {
 	r.m.Pin(pool)
 	u.consts = pool
 	for i, k := range art.Constants {
-		v := k.Pair()
+		v := k
 		switch k.Kind {
 		case value.KindBigIntConst:
 			b, ok := new(big.Int).SetString(art.BigInts[k.Payload], 10)
@@ -246,8 +246,8 @@ func (r *Runtime) resolvePool(u *codeUnit) error {
 		case model.KFunc:
 			continue
 		}
-		if poolPinned(v[0]) {
-			r.m.Pin(mem.Ref(v[1]))
+		if poolPinned(v.Kind) {
+			r.m.Pin(mem.Ref(v.Payload))
 		}
 		r.setSlot(pool, mem.SlotSize*i, v)
 	}
@@ -362,7 +362,7 @@ func (r *Runtime) dropUnits(live map[*codeUnit]bool, resurrected bool, mark func
 	r.tracer.Drain()
 	r.zzMarkDiff(pre, preWeak, pools)
 	for fi, c := range r.codeObjs {
-		if fi >= len(r.art.Funcs) && !r.m.IsMarked(mem.Ref(c[1])) {
+		if fi >= len(r.art.Funcs) && !r.m.IsMarked(mem.Ref(c.Payload)) {
 			r.disown(c)
 			delete(r.codeObjs, fi)
 		}
@@ -408,7 +408,7 @@ func (r *Runtime) liveUnits() map[*codeUnit]bool {
 		}
 	}
 	for fi, c := range r.codeObjs {
-		if fi >= len(r.art.Funcs) && r.m.IsMarked(mem.Ref(c[1])) {
+		if fi >= len(r.art.Funcs) && r.m.IsMarked(mem.Ref(c.Payload)) {
 			note(fi)
 		}
 	}
@@ -426,8 +426,8 @@ func (r *Runtime) releaseUnit(u *codeUnit) {
 		if k.Kind == model.KLiveConst {
 			continue
 		}
-		if v := u.constAt(r, i); poolPinned(v[0]) {
-			r.m.Unpin(mem.Ref(v[1]))
+		if v := u.constAt(r, i); poolPinned(v.Kind) {
+			r.m.Unpin(mem.Ref(v.Payload))
 		}
 	}
 	for _, v := range u.live {
@@ -474,7 +474,7 @@ func packDeaths(deaths [][]uint16) (dws []uint64, dbig [][]uint16) {
 // releaseDeaths unbinds the temporaries dying after instruction at of function x in frame.
 func (r *Runtime) releaseDeaths(x *fnExec, frame mem.Ref, at int) {
 	for _, reg := range x.deaths[at] {
-		if r.get(frame, int(reg))[0] != 0 {
+		if r.get(frame, int(reg)).Kind != 0 {
 			r.set(frame, int(reg), Value{})
 		}
 	}

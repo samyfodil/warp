@@ -41,10 +41,10 @@ type ctorInfo struct {
 
 // ctorOf is class cls's ctorInfo, false for a class that has no version tag to give.
 func (r *Runtime) ctorOf(cls Value) (*ctorInfo, bool) {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return nil, false
 	}
-	ref := mem.Ref(cls[1])
+	ref := mem.Ref(cls.Payload)
 	old, ok := r.ctors[ref]
 	if ok && old.version != 0 && old.version == r.typeVersion(ref) &&
 		(old.meta == 0 || r.metaOf(cls) == Value{model.KClass, uint64(old.meta)} && r.typeVersion(old.meta) == old.metaVersion) {
@@ -58,11 +58,11 @@ func (r *Runtime) ctorOf(cls Value) (*ctorInfo, bool) {
 	if ok {
 		ci.plans = old.plans
 	}
-	if m := r.metaOf(cls); m[0] == model.KClass {
+	if m := r.metaOf(cls); m.Kind == model.KClass {
 		if ci.metaVersion = r.assignVersion(m); ci.metaVersion == 0 {
 			return nil, false
 		}
-		ci.meta = mem.Ref(m[1])
+		ci.meta = mem.Ref(m.Payload)
 		fn, ok := r.lookup(m, "__call__")
 		ci.metaCall = ok && !r.isTypeMethod(fn, tyType, "__call__")
 	}
@@ -98,7 +98,7 @@ func (r *Runtime) constructPlain(cls Value, ci *ctorInfo, args []Value, kwn []st
 	}
 	if ci.objectInit {
 		if len(args) > 0 || len(kwn) > 0 {
-			return Value{}, raise("TypeError", "%s() takes no arguments", r.clsName(mem.Ref(cls[1])))
+			return Value{}, raise("TypeError", "%s() takes no arguments", r.clsName(mem.Ref(cls.Payload)))
 		}
 		return inst, nil
 	}
@@ -106,7 +106,7 @@ func (r *Runtime) constructPlain(cls Value, ci *ctorInfo, args []Value, kwn []st
 	if err != nil {
 		return Value{}, err
 	}
-	if res[0] != model.KNone {
+	if res.Kind != model.KNone {
 		return Value{}, raise("TypeError", "__init__() should return None, not '%s'", r.typeName(res))
 	}
 	return inst, nil
@@ -130,7 +130,7 @@ func (r *Runtime) noteCtorPlan(cls Value, ci *ctorInfo, inst Value) {
 		r.makePlan(cls, ci, inst, mem.PyCtorKindBare)
 		return
 	}
-	if ci.init[0] != value.KindFunction || r.pyFunc(r.funcIndex(ci.init)).Frees > 0 {
+	if ci.init.Kind != value.KindFunction || r.pyFunc(r.funcIndex(ci.init)).Frees > 0 {
 		return
 	}
 	r.makePlan(cls, ci, inst, mem.PyCtorKindNone)
@@ -159,7 +159,7 @@ func (r *Runtime) noteObjectPlan(inst Value) {
 	if r.opts.NoNative || r.opts.GCStress || uint32(w) == 0 || r.m.ReadUint32(at) != 0 {
 		return
 	}
-	cell, err := r.m.Alloc(value.TagNativeFnTable, mem.PyCtorMoldOff+r.m.Cell(mem.Ref(inst[1])).Size)
+	cell, err := r.m.Alloc(value.TagNativeFnTable, mem.PyCtorMoldOff+r.m.Cell(mem.Ref(inst.Payload)).Size)
 	if err != nil {
 		return
 	}
@@ -183,7 +183,7 @@ func (r *Runtime) noteSpecialPlan(cls Value) {
 		return
 	}
 	for _, sp := range planSpecials {
-		if r.planSpecial(cls, sp.name)[0] != 0 {
+		if r.planSpecial(cls, sp.name).Kind != 0 {
 			r.makePlan(cls, ci, Value{}, mem.PyCtorKindNone)
 			return
 		}
@@ -194,7 +194,7 @@ func (r *Runtime) noteSpecialPlan(cls Value) {
 // which the template's call gives its closure.
 func (r *Runtime) planSpecial(cls Value, name string) Value {
 	fn, ok := r.lookup(cls, name)
-	if !ok || fn[0] != value.KindFunction {
+	if !ok || fn.Kind != value.KindFunction {
 		return Value{}
 	}
 	return fn
@@ -211,8 +211,8 @@ var planSpecials = [...]struct {
 // unset.
 func (r *Runtime) makePlan(cls Value, ci *ctorInfo, inst Value, kind uint32) {
 	var size uint32
-	if inst[0] != 0 {
-		size = r.m.Cell(mem.Ref(inst[1])).Size
+	if inst.Kind != 0 {
+		size = r.m.Cell(mem.Ref(inst.Payload)).Size
 	}
 	cell, err := r.m.Alloc(value.TagNativeFnTable, mem.PyCtorMoldOff+size)
 	if err != nil {
@@ -221,34 +221,34 @@ func (r *Runtime) makePlan(cls Value, ci *ctorInfo, inst Value, kind uint32) {
 	r.m.Pin(cell)
 	body := cell + mem.CellHeaderSize
 	r.m.WriteUint32(body+mem.PyCtorVersionOff, ci.version)
-	r.m.WriteUint32(body+mem.PyCtorClassOff, uint32(cls[1]))
-	if inst[0] != 0 {
+	r.m.WriteUint32(body+mem.PyCtorClassOff, uint32(cls.Payload))
+	if inst.Kind != 0 {
 		r.planMold(body, inst)
 		r.m.WriteUint32(body+mem.PyCtorKindOff, kind)
 		switch kind {
 		case mem.PyCtorKindNone:
-			r.m.WriteUint32(body+mem.PyCtorInitOff, uint32(ci.init[1]))
+			r.m.WriteUint32(body+mem.PyCtorInitOff, uint32(ci.init.Payload))
 			r.own(ci.init)
 		case mem.PyCtorKindStr:
 			base := body + mem.PyCtorMoldOff + mem.CellHeaderSize + value.PyInstBaseOff
-			r.m.WriteUint64(base, None[0])
-			r.m.WriteUint64(base+8, None[1])
+			r.m.WriteUint64(base, None.Kind)
+			r.m.WriteUint64(base+8, None.Payload)
 		}
 	}
 	for _, s := range planSpecials {
-		if fn := r.planSpecial(cls, s.name); fn[0] != 0 {
-			r.m.WriteUint32(body+s.off, uint32(fn[1]))
+		if fn := r.planSpecial(cls, s.name); fn.Kind != 0 {
+			r.m.WriteUint32(body+s.off, uint32(fn.Payload))
 			r.own(fn)
 		}
 	}
 	ci.plans = append(ci.plans, cell)
-	r.heap.WriteCellValue(uint32(cls[1]), leadOff(clsPlan), value.FromPair(Int(int64(body))))
+	r.heap.WriteCellValue(uint32(cls.Payload), leadOff(clsPlan), Int(int64(body)))
 }
 
 // planMold writes inst, an instance just born, into the plan whose body is body as the instances it
 // makes are born: its block's bytes, their free list's head and its cell, uncounted.
 func (r *Runtime) planMold(body mem.Ref, inst Value) {
-	obj := mem.Ref(inst[1])
+	obj := mem.Ref(inst.Payload)
 	size := r.m.Cell(obj).Size
 	total := size + mem.CellPrefixSize
 	var free uint32
@@ -265,7 +265,7 @@ func (r *Runtime) planMold(body mem.Ref, inst Value) {
 // ctorWhy says why a call of class cls has no construct plan the call template takes, for the call
 // statistics.
 func (r *Runtime) ctorWhy(cls Value) string {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return "builtin type"
 	}
 	ci, ok := r.ctorOf(cls)
@@ -284,7 +284,7 @@ func (r *Runtime) ctorWhy(cls Value) string {
 		return "not plain"
 	case ci.shape == 0:
 		return "no shape"
-	case ci.init[0] != value.KindFunction:
+	case ci.init.Kind != value.KindFunction:
 		return "__init__ " + r.typeName(ci.init)
 	case r.pyFunc(r.funcIndex(ci.init)).Frees > 0:
 		return "__init__ closure"
@@ -300,7 +300,7 @@ func (r *Runtime) forgetCtors() {
 	for ref, ci := range r.ctors {
 		if len(ci.plans) > 0 {
 			r.dropPlans(ref)
-			r.heap.WriteCellValue(uint32(ref), leadOff(clsPlan), value.FromPair(Int(0)))
+			r.heap.WriteCellValue(uint32(ref), leadOff(clsPlan), Int(0))
 		}
 	}
 	clear(r.ctors)

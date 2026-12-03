@@ -301,7 +301,7 @@ func (a *ast2obj) obj(name string, fields []Value, at any) Value {
 	r.hold(o)
 	c := astClassOf(name)
 	for i, f := range c.fields {
-		if fields[i][0] == 0 {
+		if fields[i].Kind == 0 {
 			return a.fail(raise("SystemError", "ast2obj: %s.%s unset", name, f.name))
 		}
 		if err := r.setAttr(o, f.name, fields[i]); err != nil {

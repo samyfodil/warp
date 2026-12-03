@@ -661,7 +661,7 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	r.m.SetBirthTags(youngTags)
 	r.armYoung()
 	r.heap.Mem = r.m
-	r.heap.Count = func(old, v value.Value) { r.recount(old.Pair(), v.Pair()) }
+	r.heap.Count = func(old, v value.Value) { r.recount(old, v) }
 	r.initHashSecret()
 	r.sigs()
 	r.tracer.H = &r.heap
@@ -742,7 +742,7 @@ func (r *Runtime) Run() error {
 // flushIO is flush_io: sys.stderr, then sys.stdout, flushed, what that raises ignored.
 func (r *Runtime) flushIO() {
 	for _, name := range []string{"stderr", "stdout"} {
-		if f, err := r.sysStream(name); err == nil && f[0] != model.KNone {
+		if f, err := r.sysStream(name); err == nil && f.Kind != model.KNone {
 			r.callMethod(f, "flush")
 		}
 	}
@@ -836,13 +836,13 @@ func (r *Runtime) fatalStartUp(msg string, err error) error {
 func (r *Runtime) finish(err error) error {
 	if pe, ok := err.(*PyError); ok {
 		r.runErr = pe
-		if pe.Msg == "" && (pe.Args != nil || pe.Exc[0] == model.KExc) {
+		if pe.Msg == "" && (pe.Args != nil || pe.Exc.Kind == model.KExc) {
 			// The embedder's message is the exception's str(), made only now as CPython makes it.
 			v := pe.Exc
-			if v[0] != model.KExc {
+			if v.Kind != model.KExc {
 				v, _ = r.excOf(pe)
 			}
-			if v[0] == model.KExc {
+			if v.Kind == model.KExc {
 				pe.Msg = r.excMessage(v)
 			}
 		}
@@ -881,7 +881,7 @@ func slotOff(frame mem.Ref, i int) mem.Ref {
 	return frame + mem.FrameHeaderSize + mem.Ref(i*mem.SlotSize)
 }
 
-func (r *Runtime) get(frame mem.Ref, i int) Value { return r.m.FrameSlot(frame, i) }
+func (r *Runtime) get(frame mem.Ref, i int) Value { return value.FromPair(r.m.FrameSlot(frame, i)) }
 
 // regs is the frame's first n registers, read and written in place. It is valid until the arena next
 // allocates; letting go of a reference (decRef) does not allocate.
@@ -893,13 +893,13 @@ func (r *Runtime) regs(frame mem.Ref, n int) []Value {
 	return unsafe.Slice((*Value)(unsafe.Pointer(&w[0])), n)
 }
 func (r *Runtime) set(frame mem.Ref, i int, v Value) {
-	p := r.m.SlotPtr(slotOff(frame, i))
+	p := r.slotPtr(slotOff(frame, i))
 	old := *p
 	*p = v
-	if mayCount(v[0]) {
+	if mayCount(v.Kind) {
 		r.incRef(v)
 	}
-	if mayCount(old[0]) {
+	if mayCount(old.Kind) {
 		r.decRef(old)
 	}
 }
@@ -921,7 +921,7 @@ func (r *Runtime) clearRegs(frame mem.Ref, i, n int) {
 	for j, regs := 0, r.regs(frame, i+n); j < n; j++ {
 		old := regs[i+j]
 		regs[i+j] = Value{}
-		if mayCount(old[0]) {
+		if mayCount(old.Kind) {
 			r.decRef(old)
 		}
 	}
@@ -931,12 +931,12 @@ func (r *Runtime) clearRegs(frame mem.Ref, i, n int) {
 // and any other callee is given a copy, so a caller's slice can stay on its own stack.
 func (r *Runtime) call(callee Value, args []Value) (Value, error) {
 	switch {
-	case callee[0] == value.KindFunction:
+	case callee.Kind == value.KindFunction:
 		if err := r.callPoint(); err != nil {
 			return Value{}, err
 		}
 		return r.callFunc(callee, args, nil, nil)
-	case callee[0] == model.KMeth && r.methFunc(callee)[0] == value.KindFunction:
+	case callee.Kind == model.KMeth && r.methFunc(callee).Kind == value.KindFunction:
 		if err := r.callPoint(); err != nil {
 			return Value{}, err
 		}
@@ -958,8 +958,8 @@ func (r *Runtime) call(callee Value, args []Value) (Value, error) {
 
 // callRegs calls callee, not a function, with registers first to first+n of frame, stack entry top.
 func (r *Runtime) callRegs(top int, callee Value, frame mem.Ref, first, n int) (Value, error) {
-	if callee[0] == model.KBuiltin && r.tracers == 0 && r.cur != nil {
-		return r.callBuiltinRegs(callee[1], frame, first, n)
+	if callee.Kind == model.KBuiltin && r.tracers == 0 && r.cur != nil {
+		return r.callBuiltinRegs(callee.Payload, frame, first, n)
 	}
 	// call copies what it keeps: the arguments are read from this array.
 	var buf [8]Value
@@ -970,7 +970,7 @@ func (r *Runtime) callRegs(top int, callee Value, frame mem.Ref, first, n int) (
 	for i := range n {
 		args = append(args, r.get(frame, first+i))
 	}
-	if r.tracers != 0 && callee[0] == model.KBuiltin {
+	if r.tracers != 0 && callee.Kind == model.KBuiltin {
 		held := slices.Clone(args)
 		return r.profileC(top, callee, func() (Value, error) { return r.call(callee, held) })
 	}
@@ -986,7 +986,7 @@ func (r *Runtime) callKwRegs(top int, frame mem.Ref, b, first, npos, nkw int) (V
 	n := b + 1 + npos - first
 	var pbuf, kbuf [8]Value
 	var nbuf [8]string
-	if callee[0] == value.KindFunction && n <= len(pbuf) && nkw <= len(kbuf) {
+	if callee.Kind == value.KindFunction && n <= len(pbuf) && nkw <= len(kbuf) {
 		pos, kwv, kwn := pbuf[:n], kbuf[:nkw], nbuf[:nkw]
 		r.kwArgs(frame, b, first, npos, pos, kwv, kwn)
 		if r.m.InterruptRequested() {
@@ -994,12 +994,12 @@ func (r *Runtime) callKwRegs(top int, frame mem.Ref, b, first, npos, nkw int) (V
 		}
 		return r.callFunc(callee, pos, kwn, kwv)
 	}
-	if callee[0] == model.KBuiltin && r.tracers == 0 && r.cur != nil && builtins[callee[1]].kw != nil {
-		return r.callBuiltinKwRegs(callee[1], frame, b, first, npos, nkw)
+	if callee.Kind == model.KBuiltin && r.tracers == 0 && r.cur != nil && builtins[callee.Payload].kw != nil {
+		return r.callBuiltinKwRegs(callee.Payload, frame, b, first, npos, nkw)
 	}
 	pos, kwv, kwn := make([]Value, n), make([]Value, nkw), make([]string, nkw)
 	r.kwArgs(frame, b, first, npos, pos, kwv, kwn)
-	if r.tracers != 0 && callee[0] == model.KBuiltin {
+	if r.tracers != 0 && callee.Kind == model.KBuiltin {
 		return r.profileC(top, callee, func() (Value, error) { return r.callKw(callee, pos, kwn, kwv) })
 	}
 	return r.callKw(callee, pos, kwn, kwv)
@@ -1013,7 +1013,7 @@ func (r *Runtime) kwArgs(frame mem.Ref, b, first, npos int, pos, kwv []Value, kw
 	nkw := len(kwv)
 	for i := range kwv {
 		kwv[i] = r.get(frame, b+1+npos+i)
-		kwn[i] = r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i)[1]))
+		kwn[i] = r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i).Payload))
 	}
 }
 
@@ -1030,7 +1030,7 @@ func (r *Runtime) callBuiltinKwRegs(id uint64, frame mem.Ref, b, first, npos, nk
 	}
 	for i := range nkw {
 		t.args = append(t.args, r.get(frame, b+1+npos+i))
-		t.kwn = append(t.kwn, r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i)[1])))
+		t.kwn = append(t.kwn, r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i).Payload)))
 	}
 	end := len(t.args)
 	pos, kwv, kwn := t.args[base:kbase:kbase], t.args[kbase:end:end], t.kwn[nbase:len(t.kwn):len(t.kwn)]
@@ -1095,22 +1095,22 @@ func (r *Runtime) callObject(callee Value, args []Value) (Value, error) {
 	if err := r.switchPoint(); err != nil {
 		return Value{}, err
 	}
-	switch callee[0] {
+	switch callee.Kind {
 	case value.KindFunction:
 		return r.callFunc(callee, args, nil, nil)
 	case model.KBuiltin:
-		if err := r.selfCheck(callee[1], args); err != nil {
+		if err := r.selfCheck(callee.Payload, args); err != nil {
 			return Value{}, err
 		}
-		args = r.valueSelf(callee[1], args)
+		args = r.valueSelf(callee.Payload, args)
 		mark := len(r.roots)
-		v, err := builtins[callee[1]].fn(r, args)
+		v, err := builtins[callee.Payload].fn(r, args)
 		if len(r.roots) != mark {
 			r.dropRoots(mark)
 		}
 		return v, err
 	case model.KType:
-		return r.construct(int(callee[1]), args)
+		return r.construct(int(callee.Payload), args)
 	case model.KClass:
 		return r.callClass(callee, args)
 	case model.KAlias:
@@ -1193,13 +1193,13 @@ func (r *Runtime) popFrame(frame mem.Ref) {
 func (r *Runtime) popFrameRegs(frame mem.Ref, n int) {
 	if top := len(r.frames) - 1; r.frames[top].lazyTB != 0 {
 		r.forceLazyAt(top)
-		if r.frames[top].fobj[0] != 0 {
+		if r.frames[top].fobj.Kind != 0 {
 			r.settleFrame(top, false)
 		}
 	}
 	f := &r.frames[len(r.frames)-1]
 	for _, v := range r.regs(frame, n) {
-		if mayCount(v[0]) {
+		if mayCount(v.Kind) {
 			r.decRef(v)
 		}
 	}
@@ -1311,24 +1311,24 @@ func (r *Runtime) collect(cycles bool) {
 	mark := func(v Value) {
 		if zzFreeQuarantine {
 			if c, ok := counted(v); ok && r.zzFreed[c] {
-				panic(fmt.Sprintf("py: a root names an object freed at count zero: kind %#x", v[0]))
+				panic(fmt.Sprintf("py: a root names an object freed at count zero: kind %#x", v.Kind))
 			}
 		}
-		switch v[0] {
+		switch v.Kind {
 		case value.KindBigInt, value.KindString, model.KBytes:
-			r.m.Mark(mem.Ref(v[1]))
+			r.m.Mark(mem.Ref(v.Payload))
 		case value.KindFunction, value.KindObject, value.KindBox:
-			r.tracer.MarkPush(value.FromPair(v))
+			r.tracer.MarkPush(v)
 		case model.KList, model.KDict, model.KObj, model.KClass, model.KExc, model.KSet, model.KFrozenSet, model.KGen, model.KCoro, model.KAsyncGen, model.KModule, model.KByteArray:
-			r.tracer.MarkPush(value.NewObject(uint32(v[1])))
+			r.tracer.MarkPush(value.NewObject(uint32(v.Payload)))
 		case model.KProxy:
-			r.tracer.MarkPush(value.Value{Kind: value.KindBox, Payload: v[1]})
+			r.tracer.MarkPush(value.Value{Kind: value.KindBox, Payload: v.Payload})
 		case model.KTuple, model.KIter, model.KRange, model.KComplex, model.KAlias, model.KUnion, model.KMeth, model.KSuper, model.KDesc,
 			model.KPartial, model.KCached, model.KCmpKey, model.KGetter, model.KSlice, model.KDictView, model.KWeakRef, model.KLock, model.KRLock, model.KAGenAwait, model.KMemView:
-			r.tracer.MarkCell(uint32(v[1]))
+			r.tracer.MarkCell(uint32(v.Payload))
 		}
 	}
-	r.tracer.Other = func(v value.Value) { mark(v.Pair()) }
+	r.tracer.Other = func(v value.Value) { mark(v) }
 	// A pass that drops unreferenced units marks their pools only once it knows which are live.
 	unitPass := r.unitPassDue()
 	roots := func() {
@@ -1530,7 +1530,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 		}
 		mark(t.trace)
 		mark(t.profile)
-		if t.ctx[0] != 0 {
+		if t.ctx.Kind != 0 {
 			mark(t.ctx)
 		}
 	}
@@ -1561,7 +1561,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 	for _, s := range r.foundSpecs {
 		mark(s)
 	}
-	if r.emptyBytes[0] != 0 {
+	if r.emptyBytes.Kind != 0 {
 		mark(r.emptyBytes)
 	}
 	for _, u := range r.units {
@@ -1572,7 +1572,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 	for _, v := range r.newOwners {
 		mark(v)
 	}
-	if r.csvDialects[0] != 0 {
+	if r.csvDialects.Kind != 0 {
 		mark(r.csvDialects)
 	}
 	if r.sig != nil {
@@ -1591,7 +1591,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 		mark(v)
 	}
 	for _, v := range r.warnState {
-		if v[0] != 0 {
+		if v.Kind != 0 {
 			mark(v)
 		}
 	}
@@ -1620,7 +1620,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 	}
 	mark(r.builtinsMod)
 	mark(r.cacheInfo)
-	if r.abcData[0] != 0 {
+	if r.abcData.Kind != 0 {
 		mark(r.abcData)
 	}
 	if r.extraGlobals != 0 {
@@ -1638,7 +1638,7 @@ func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 		return r.run(fi, frame, 0)
 	}
 	f := &r.frames[len(r.frames)-1]
-	n := r.nativeIn(u, fi, r.execOf(u, fi).deaths, f.globals, f.builtins, f.locals[0] != 0)
+	n := r.nativeIn(u, fi, r.execOf(u, fi).deaths, f.globals, f.builtins, f.locals.Kind != 0)
 	if n == nil || !n.entry {
 		return r.run(fi, frame, 0)
 	}
@@ -1773,13 +1773,13 @@ func (r *Runtime) resumeMarked(fi int, frame mem.Ref, pc int, handlers *[]handle
 			}
 		}
 		if err == nil || len(hs) == 0 {
-			if err == nil && (r.frames[top].fobj[0] != 0 || r.frames[top].lazyTB != 0) {
+			if err == nil && (r.frames[top].fobj.Kind != 0 || r.frames[top].lazyTB != 0) {
 				r.popHandlers(top, v)
 			}
 			if r.tracers != 0 {
 				err = r.leaveTraced(top, v, err, &hs)
 			}
-			if r.frames[top].fobj[0] != 0 {
+			if r.frames[top].fobj.Kind != 0 {
 				r.settleFrame(top, err == nil)
 			}
 			if err != nil {
@@ -1793,7 +1793,7 @@ func (r *Runtime) resumeMarked(fi int, frame mem.Ref, pc int, handlers *[]handle
 			if r.tracers != 0 {
 				err = r.leaveTraced(top, v, err, &hs)
 			}
-			if r.frames[top].fobj[0] != 0 {
+			if r.frames[top].fobj.Kind != 0 {
 				r.settleFrame(top, false)
 			}
 			r.keepUnwound(err)
@@ -1827,9 +1827,9 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 	lr, hi := pf.LiveRegs, int(f.NumRegs)
 	// nat is the function's baseline code (docs/75), once it is hot, entered at each instruction with a
 	// template; the instruction its exit names, hand, is stepped here.
-	nat, hand := r.nativeIn(u, fi, deaths, g, r.frames[top].builtins, loc[0] != 0), -1
+	nat, hand := r.nativeIn(u, fi, deaths, g, r.frames[top].builtins, loc.Kind != 0), -1
 	if nat == nil && r.opts.CallStats {
-		r.noteInterpreted(u, fi, deaths, loc[0] != 0)
+		r.noteInterpreted(u, fi, deaths, loc.Kind != 0)
 	}
 	for {
 		if len(r.roots) != rootMark {
@@ -1913,7 +1913,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 	dispatch:
 		if fast && qruns[pc] >= minQuick {
 			r.quickNative = nat != nil
-			next, owed := r.quickOps(u, words, dws, frame, pc, ic, g, fr.builtins, loc[0] != 0)
+			next, owed := r.quickOps(u, words, dws, frame, pc, ic, g, fr.builtins, loc.Kind != 0)
 			if owed < 0 {
 				r.Stats.Dispatched-- // the instruction it stopped at, which the switch counts
 				if nat != nil {
@@ -1955,7 +1955,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				break
 			}
 			v := u.constAt(r, k)
-			if p := r.m.SlotPtr(slotOff(frame, int(a))); !mayCount(v[0]) && !mayCount((*p)[0]) {
+			if p := r.slotPtr(slotOff(frame, int(a))); !mayCount(v.Kind) && !mayCount((*p).Kind) {
 				*p = v
 				quick = true
 				break
@@ -1963,7 +1963,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			r.set(frame, int(a), v)
 		case bytecode.OpMov:
 			v := r.get(frame, int(b))
-			if p := r.m.SlotPtr(slotOff(frame, int(a))); *p == v || !mayCount(v[0]) && !mayCount((*p)[0]) {
+			if p := r.slotPtr(slotOff(frame, int(a))); *p == v || !mayCount(v.Kind) && !mayCount((*p).Kind) {
 				*p = v
 				quick = true
 				break
@@ -1972,17 +1972,17 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 		case bytecode.OpPyAdd, bytecode.OpPySub, bytecode.OpPyMul, bytecode.OpPyTrueDiv, bytecode.OpPyFloorDiv, bytecode.OpPyMod,
 			bytecode.OpPyPow, bytecode.OpPyLShift, bytecode.OpPyRShift, bytecode.OpPyAnd, bytecode.OpPyOr, bytecode.OpPyXor, bytecode.OpPyMatMul:
 			x, y := r.get(frame, int(b)), r.get(frame, int(c))
-			if x[0] == model.KInt && y[0] == model.KInt && (op == bytecode.OpPyAdd || op == bytecode.OpPySub) {
-				s := int64(x[1]) + int64(y[1])
+			if x.Kind == model.KInt && y.Kind == model.KInt && (op == bytecode.OpPyAdd || op == bytecode.OpPySub) {
+				s := int64(x.Payload) + int64(y.Payload)
 				if op == bytecode.OpPySub {
-					s = int64(x[1]) - int64(y[1])
+					s = int64(x.Payload) - int64(y.Payload)
 				}
 				if model.IsSmall(s) {
 					// An int holds no reference: only what the register held is let go of.
-					p := r.m.SlotPtr(slotOff(frame, int(a)))
+					p := r.slotPtr(slotOff(frame, int(a)))
 					old := *p
 					*p = Int(s)
-					if mayCount(old[0]) {
+					if mayCount(old.Kind) {
 						r.decRef(old)
 					} else {
 						quick = true
@@ -2001,8 +2001,8 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			r.set(frame, int(a), v)
 		case bytecode.OpPyLt, bytecode.OpPyLe, bytecode.OpPyGt, bytecode.OpPyGe, bytecode.OpPyEq, bytecode.OpPyNe:
 			x, y := r.get(frame, int(b)), r.get(frame, int(c))
-			if x[0] == model.KInt && y[0] == model.KInt {
-				i, j := int64(x[1]), int64(y[1])
+			if x.Kind == model.KInt && y.Kind == model.KInt {
+				i, j := int64(x.Payload), int64(y.Payload)
 				var res bool
 				switch op {
 				case bytecode.OpPyLt:
@@ -2018,10 +2018,10 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				default:
 					res = i != j
 				}
-				p := r.m.SlotPtr(slotOff(frame, int(a)))
+				p := r.slotPtr(slotOff(frame, int(a)))
 				old := *p
 				*p = Bool(res)
-				if mayCount(old[0]) {
+				if mayCount(old.Kind) {
 					r.decRef(old)
 				} else {
 					quick = true
@@ -2088,14 +2088,14 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 					}
 				}
 				if nat == nil && !r.opts.NoNative {
-					nat = r.nativeIn(u, fi, deaths, g, fr.builtins, loc[0] != 0) // a loop makes the function hot
+					nat = r.nativeIn(u, fi, deaths, g, fr.builtins, loc.Kind != 0) // a loop makes the function hot
 					quick = quick && nat == nil
 				}
 			}
 		case bytecode.OpPyJumpIfFalse:
 			v := r.get(frame, int(b))
-			t := v[1] != 0
-			if quick = v[0] == model.KBool || v[0] == model.KInt; !quick {
+			t := v.Payload != 0
+			if quick = v.Kind == model.KBool || v.Kind == model.KInt; !quick {
 				var err error
 				if t, err = r.truth(v); err != nil {
 					return Value{}, err
@@ -2106,8 +2106,8 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 		case bytecode.OpPyJumpIfTrue:
 			v := r.get(frame, int(b))
-			t := v[1] != 0
-			if quick = v[0] == model.KBool || v[0] == model.KInt; !quick {
+			t := v.Payload != 0
+			if quick = v.Kind == model.KBool || v.Kind == model.KInt; !quick {
 				var err error
 				if t, err = r.truth(v); err != nil {
 					return Value{}, err
@@ -2117,7 +2117,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				pc = bytecode.WordTarget(w)
 			}
 		case bytecode.OpPyGetGlobal:
-			if loc[0] != 0 && c == 0 {
+			if loc.Kind != 0 && c == 0 {
 				if v, ok, err := r.nameGet(loc, strs[b]); err != nil {
 					return Value{}, err
 				} else if ok {
@@ -2128,7 +2128,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			e := ic.entry(at)
 			if e >= 0 {
 				if v, ok := r.globalFast(ic, e, u, g, fr.builtins, int(b)); ok {
-					if p := r.m.SlotPtr(slotOff(frame, int(a))); uncounted2(v[0], p[0]) || r.quickStore(p, v) {
+					if p := r.slotPtr(slotOff(frame, int(a))); uncounted2(v.Kind, p.Kind) || r.quickStore(p, v) {
 						*p = v
 						quick = true
 					} else {
@@ -2146,7 +2146,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			name := strs[a]
 			var has bool
 			switch {
-			case loc[0] != 0:
+			case loc.Kind != 0:
 				_, ok, err := r.nameGet(loc, name)
 				if err != nil {
 					return Value{}, err
@@ -2159,10 +2159,10 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				if err != nil {
 					return Value{}, err
 				}
-				has = v[0] != 0
+				has = v.Kind != 0
 			default:
 				v := r.globalAt(int(a))
-				has = v[0] != 0 && v[0] != model.KUnbound
+				has = v.Kind != 0 && v.Kind != model.KUnbound
 			}
 			if has {
 				break
@@ -2175,7 +2175,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, err
 			}
 		case bytecode.OpPySetGlobal:
-			if loc[0] != 0 && c == 0 {
+			if loc.Kind != 0 && c == 0 {
 				k, err := r.newStr(strs[a])
 				if err != nil {
 					return Value{}, err
@@ -2203,9 +2203,9 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.setGlobalAt(int(a), r.get(frame, int(b)))
 		case bytecode.OpPyCall:
-			if k := r.get(frame, int(b))[0]; r.tracers == 0 && (k == model.KBuiltin || k == model.KType) {
+			if k := r.get(frame, int(b)).Kind; r.tracers == 0 && (k == model.KBuiltin || k == model.KType) {
 				if v, ok := r.quickCallRegs(frame, b, c); ok {
-					if r.quickCallDone(unsafe.Pointer(r.m.SlotPtr(slotOff(frame, 0))), a, b, c, v) {
+					if r.quickCallDone(unsafe.Pointer(r.slotPtr(slotOff(frame, 0))), a, b, c, v) {
 						quick = true
 						break
 					}
@@ -2217,7 +2217,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 					break
 				}
 			}
-			if int(a) >= nlocals && r.get(frame, int(a))[0] != 0 {
+			if int(a) >= nlocals && r.get(frame, int(a)).Kind != 0 {
 				r.set(frame, int(a), Value{})
 			}
 			if r.gcDue() {
@@ -2225,7 +2225,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			var v Value
 			var err error
-			if callee := r.get(frame, int(b)); callee[0] == value.KindFunction {
+			if callee := r.get(frame, int(b)); callee.Kind == value.KindFunction {
 				v, err = r.callFuncFrom(callee, frame, int(b)+1, int(c))
 			} else {
 				v, err = r.callRegs(top, callee, frame, int(b)+1, int(c))
@@ -2265,7 +2265,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				s, err = r.constSet(vals)
 			} else if s, err = r.newSet(); err == nil {
 				for _, v := range vals {
-					if err = r.setAdd(mem.Ref(s[1]), v); err != nil {
+					if err = r.setAdd(mem.Ref(s.Payload), v); err != nil {
 						break
 					}
 				}
@@ -2275,11 +2275,11 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), s)
 		case bytecode.OpPySetAdd:
-			if err := r.setAdd(mem.Ref(r.get(frame, int(a))[1]), r.get(frame, int(b))); err != nil {
+			if err := r.setAdd(mem.Ref(r.get(frame, int(a)).Payload), r.get(frame, int(b))); err != nil {
 				return Value{}, err
 			}
 		case bytecode.OpPyListAppend:
-			if err := r.listAppend(mem.Ref(r.get(frame, int(a))[1]), r.get(frame, int(b))); err != nil {
+			if err := r.listAppend(mem.Ref(r.get(frame, int(a)).Payload), r.get(frame, int(b))); err != nil {
 				return Value{}, err
 			}
 		case bytecode.OpPyGetItem:
@@ -2288,7 +2288,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			if err != nil {
 				return Value{}, err
 			}
-			if obj[0] == model.KObj {
+			if obj.Kind == model.KObj {
 				r.fillSubscr(ic, ic.entry(at), obj, subscrGet)
 			}
 			r.set(frame, int(a), v)
@@ -2297,7 +2297,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			if err := r.setItem(obj, r.get(frame, int(b)), r.get(frame, int(c))); err != nil {
 				return Value{}, err
 			}
-			if obj[0] == model.KObj {
+			if obj.Kind == model.KObj {
 				r.fillSubscr(ic, ic.entry(at), obj, subscrSet)
 			}
 		case bytecode.OpPyGetIter:
@@ -2325,13 +2325,13 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			r.set(frame, int(c), v)
 		case bytecode.OpPyUnpack:
 			src, n := r.get(frame, int(b)), int(c)
-			if n <= unpackMax && (src[0] == model.KTuple && r.tupleLen(mem.Ref(src[1])) == n || src[0] == model.KList && r.listLen(mem.Ref(src[1])) == n) {
+			if n <= unpackMax && (src.Kind == model.KTuple && r.tupleLen(mem.Ref(src.Payload)) == n || src.Kind == model.KList && r.listLen(mem.Ref(src.Payload)) == n) {
 				var xs [unpackMax]Value
 				for i := range n {
-					if src[0] == model.KTuple {
-						xs[i] = r.tupleAt(mem.Ref(src[1]), i)
+					if src.Kind == model.KTuple {
+						xs[i] = r.tupleAt(mem.Ref(src.Payload), i)
 					} else {
-						xs[i] = r.listAt(mem.Ref(src[1]), i)
+						xs[i] = r.listAt(mem.Ref(src.Payload), i)
 					}
 					r.incRef(xs[i])
 				}
@@ -2356,7 +2356,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			if err != nil {
 				return Value{}, err
 			}
-			if obj[0] == model.KObj {
+			if obj.Kind == model.KObj {
 				r.fillSubscr(ic, ic.entry(at), obj, subscrContains)
 			}
 			r.set(frame, int(a), Bool(in))
@@ -2380,16 +2380,16 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			bytecode.OpPyInPlaceMatMul, bytecode.OpPyInPlaceTrueDiv, bytecode.OpPyInPlaceFloorDiv, bytecode.OpPyInPlaceMod,
 			bytecode.OpPyInPlacePow, bytecode.OpPyInPlaceLShift, bytecode.OpPyInPlaceRShift:
 			x, y := r.get(frame, int(b)), r.get(frame, int(c))
-			if x[0] == model.KInt && y[0] == model.KInt && (op == bytecode.OpPyInPlaceAdd || op == bytecode.OpPyInPlaceSub) {
-				s := int64(x[1]) + int64(y[1])
+			if x.Kind == model.KInt && y.Kind == model.KInt && (op == bytecode.OpPyInPlaceAdd || op == bytecode.OpPyInPlaceSub) {
+				s := int64(x.Payload) + int64(y.Payload)
 				if op == bytecode.OpPyInPlaceSub {
-					s = int64(x[1]) - int64(y[1])
+					s = int64(x.Payload) - int64(y.Payload)
 				}
 				if model.IsSmall(s) {
-					p := r.m.SlotPtr(slotOff(frame, int(a)))
+					p := r.slotPtr(slotOff(frame, int(a)))
 					old := *p
 					*p = Int(s)
-					if mayCount(old[0]) {
+					if mayCount(old.Kind) {
 						r.decRef(old)
 					}
 					break
@@ -2411,23 +2411,23 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpGetBox:
-			v := r.boxGet(uint32(r.get(frame, int(b))[1]))
-			if v[0] == model.KUnbound {
+			v := r.boxGet(uint32(r.get(frame, int(b)).Payload))
+			if v.Kind == model.KUnbound {
 				return Value{}, raise("UnboundLocalError", "cannot access local variable '%s' where it is not associated with a value", strs[c])
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpSetBox:
-			r.boxSet(uint32(r.get(frame, int(a))[1]), r.get(frame, int(b)))
+			r.boxSet(uint32(r.get(frame, int(a)).Payload), r.get(frame, int(b)))
 		case bytecode.OpGetUpval:
 			v := r.boxGet(r.upvalBox(r.get(frame, int(r.pyFunc(fi).ClosureReg)), int(b)))
-			if v[0] == model.KUnbound {
+			if v.Kind == model.KUnbound {
 				return Value{}, nameError(strs[c], fmt.Sprintf("cannot access free variable '%s' where it is not associated with a value in enclosing scope", strs[c]))
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyClassNS:
 			r.set(frame, int(a), loc)
 		case bytecode.OpPyClassDeref:
-			if loc[0] != 0 {
+			if loc.Kind != 0 {
 				if v, ok, err := r.nameGet(loc, strs[c]); err != nil {
 					return Value{}, err
 				} else if ok {
@@ -2436,7 +2436,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				}
 			}
 			v := r.boxGet(r.upvalBox(r.get(frame, int(r.pyFunc(fi).ClosureReg)), int(b)))
-			if v[0] == model.KUnbound {
+			if v.Kind == model.KUnbound {
 				return Value{}, nameError(strs[c], fmt.Sprintf("cannot access free variable '%s' where it is not associated with a value in enclosing scope", strs[c]))
 			}
 			r.set(frame, int(a), v)
@@ -2450,10 +2450,10 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 		case bytecode.OpThrow:
 			v := r.get(frame, int(a))
-			if v[0] != model.KExc {
+			if v.Kind != model.KExc {
 				// A bare raise outside an except clause of its own function re-raises the
 				// exception a caller is handling, as RAISE_VARARGS 0 reads the topmost one.
-				if v = r.handledException(); v[0] != model.KExc {
+				if v = r.handledException(); v.Kind != model.KExc {
 					return Value{}, raise("RuntimeError", "No active exception to reraise")
 				}
 			}
@@ -2483,7 +2483,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			e := ic.entry(at)
 			if e >= 0 {
 				if v, ok := r.attrFast(ic, e, r.get(frame, int(b))); ok {
-					if p := r.m.SlotPtr(slotOff(frame, int(a))); uncounted2(v[0], p[0]) || r.quickStore(p, v) {
+					if p := r.slotPtr(slotOff(frame, int(a))); uncounted2(v.Kind, p.Kind) || r.quickStore(p, v) {
 						*p = v
 						quick = true
 					} else {
@@ -2503,8 +2503,8 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			e := ic.entry(at)
 			if e >= 0 {
 				if fn, self, ok := r.methodFast(ic, e, r.get(frame, int(b))); ok {
-					p, q := r.m.SlotPtr(slotOff(frame, int(a))), r.m.SlotPtr(slotOff(frame, int(a)+1))
-					if quick = (uncounted2(fn[0], p[0]) || r.quickStore(p, fn)) && (uncounted2(self[0], q[0]) || r.quickStore(q, self)); quick {
+					p, q := r.slotPtr(slotOff(frame, int(a))), r.slotPtr(slotOff(frame, int(a)+1))
+					if quick = (uncounted2(fn.Kind, p.Kind) || r.quickStore(p, fn)) && (uncounted2(self.Kind, q.Kind) || r.quickStore(q, self)); quick {
 						*p, *q = fn, self
 						break
 					}
@@ -2527,12 +2527,12 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				r.autoGC()
 			}
 			first := int(b) + 1
-			if r.get(frame, first)[0] == model.KUnbound {
+			if r.get(frame, first).Kind == model.KUnbound {
 				first++
 			}
 			var v Value
 			var err error
-			if callee := r.get(frame, int(b)); callee[0] == value.KindFunction {
+			if callee := r.get(frame, int(b)); callee.Kind == value.KindFunction {
 				v, err = r.callFuncFrom(callee, frame, first, int(b)+1+int(c)-first)
 			} else {
 				v, err = r.callRegs(top, callee, frame, first, int(b)+1+int(c)-first)
@@ -2554,7 +2554,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			npos, nkw := int(c&0xFF), int(c>>8&0x7F)
 			first := int(b) + 1
-			if c&0x8000 != 0 && r.get(frame, first)[0] == model.KUnbound {
+			if c&0x8000 != 0 && r.get(frame, first).Kind == model.KUnbound {
 				first++
 			}
 			r.fillCallKw(ic, ic.entry(at), frame, int(b), first, npos, nkw)
@@ -2576,7 +2576,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			var v Value
 			var err error
-			if callee := r.get(frame, int(b)); r.tracers != 0 && callee[0] == model.KBuiltin {
+			if callee := r.get(frame, int(b)); r.tracers != 0 && callee.Kind == model.KBuiltin {
 				v, err = r.profileC(top, callee, func() (Value, error) { return r.callEx(callee, r.get(frame, int(b)+1), r.get(frame, int(b)+2)) })
 			} else {
 				v, err = r.callEx(callee, r.get(frame, int(b)+1), r.get(frame, int(b)+2))
@@ -2603,7 +2603,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				}
 				return Value{}, err
 			}
-			l := mem.Ref(r.get(frame, int(a))[1])
+			l := mem.Ref(r.get(frame, int(a)).Payload)
 			for _, x := range xs {
 				if err := r.listAppend(l, x); err != nil {
 					return Value{}, err
@@ -2616,7 +2616,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			spec := ""
 			if c&4 != 0 {
-				spec = r.m.ReadString(mem.Ref(r.get(frame, int(b)+1)[1]))
+				spec = r.m.ReadString(mem.Ref(r.get(frame, int(b)+1).Payload))
 			}
 			s, err := r.format(v, spec)
 			if err != nil {
@@ -2629,7 +2629,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 		case bytecode.OpPyBuildString:
 			var sb strings.Builder
 			for i := 0; i < int(c); i++ {
-				sb.WriteString(r.m.ReadString(mem.Ref(r.get(frame, int(b)+i)[1])))
+				sb.WriteString(r.m.ReadString(mem.Ref(r.get(frame, int(b)+i).Payload)))
 			}
 			v, err := r.newStr(sb.String())
 			if err != nil {
@@ -2648,7 +2648,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, r.yielded(yieldSignal{v: v, pc: pc - 1, from: true})
 			}
 			r.set(frame, int(a), v)
-			if r.tracers != 0 && (isGenLike(sub) || sub[0] == model.KAGenAwait) {
+			if r.tracers != 0 && (isGenLike(sub) || sub.Kind == model.KAGenAwait) {
 				if err := r.traceStopIteration(top, v); err != nil {
 					return Value{}, err
 				}
@@ -2660,13 +2660,13 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyMatchMap:
-			v, err := r.matchMap(r.get(frame, int(b)), r.get(frame, int(c)), r.get(frame, int(c)+1)[1] != 0)
+			v, err := r.matchMap(r.get(frame, int(b)), r.get(frame, int(c)), r.get(frame, int(c)+1).Payload != 0)
 			if err != nil {
 				return Value{}, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyMatchClass:
-			v, err := r.matchClass(r.get(frame, int(b)), r.get(frame, int(b)+1), int(int64(r.get(frame, int(b)+2)[1])), r.get(frame, int(b)+3))
+			v, err := r.matchClass(r.get(frame, int(b)), r.get(frame, int(b)+1), int(int64(r.get(frame, int(b)+2).Payload)), r.get(frame, int(b)+3))
 			if err != nil {
 				return Value{}, err
 			}
@@ -2706,11 +2706,11 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), t)
 		case bytecode.OpPySetUpdate:
-			if err := r.setUpdate(mem.Ref(r.get(frame, int(a))[1]), r.get(frame, int(b))); err != nil {
+			if err := r.setUpdate(mem.Ref(r.get(frame, int(a)).Payload), r.get(frame, int(b))); err != nil {
 				return Value{}, err
 			}
 		case bytecode.OpPyDictUpdate:
-			if err := r.mappingUpdate(mem.Ref(r.get(frame, int(a))[1]), r.get(frame, int(b))); err != nil {
+			if err := r.mappingUpdate(mem.Ref(r.get(frame, int(a)).Payload), r.get(frame, int(b))); err != nil {
 				return Value{}, err
 			}
 		case bytecode.OpPyAwaitable:
@@ -2746,7 +2746,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			r.set(frame, int(a), v)
 		case bytecode.OpPyAWithExc:
 			exc := r.get(frame, int(c))
-			v, err := r.callAwaitable(r.get(frame, int(b)), []Value{r.classOf(exc), exc, r.excField(mem.Ref(exc[1]), excTracebackF)})
+			v, err := r.callAwaitable(r.get(frame, int(b)), []Value{r.classOf(exc), exc, r.excField(mem.Ref(exc.Payload), excTracebackF)})
 			if err != nil {
 				return Value{}, err
 			}
@@ -2771,7 +2771,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			if c == bytecode.PyIntrFrozenSet {
 				v := args[0]
-				v[0] = model.KFrozenSet
+				v.Kind = model.KFrozenSet
 				r.set(frame, int(a), v)
 				break
 			}
@@ -2825,7 +2825,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, err
 			}
 		case bytecode.OpPyDelGlobal:
-			if loc[0] != 0 && c == 0 {
+			if loc.Kind != 0 && c == 0 {
 				k, err := r.newStr(strs[a])
 				if err != nil {
 					return Value{}, err
@@ -2895,7 +2895,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 		case bytecode.OpPyWithExc:
 			exc := r.get(frame, int(b))
-			res, err := r.call(r.get(frame, int(a)), []Value{r.classOf(exc), exc, r.excField(mem.Ref(exc[1]), excTracebackF)})
+			res, err := r.call(r.get(frame, int(a)), []Value{r.classOf(exc), exc, r.excField(mem.Ref(exc.Payload), excTracebackF)})
 			if err != nil {
 				return Value{}, err
 			}
@@ -2908,7 +2908,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, r.reraise(exc)
 			}
 		case bytecode.OpPyDictMerge:
-			if err := r.dictMerge(mem.Ref(r.get(frame, int(a))[1]), r.get(frame, int(b)), r.get(frame, int(a)-2)); err != nil {
+			if err := r.dictMerge(mem.Ref(r.get(frame, int(a)).Payload), r.get(frame, int(b)), r.get(frame, int(a)-2)); err != nil {
 				return Value{}, err
 			}
 		case bytecode.OpPySetAttr:
@@ -2931,8 +2931,8 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, err
 			}
 			for i := 0; i < int(c); i++ {
-				if v := r.get(frame, int(b)+2*i+1); v[0] != model.KUnbound {
-					if err := r.dictSet(mem.Ref(d[1]), r.get(frame, int(b)+2*i), v); err != nil {
+				if v := r.get(frame, int(b)+2*i+1); v.Kind != model.KUnbound {
+					if err := r.dictSet(mem.Ref(d.Payload), r.get(frame, int(b)+2*i), v); err != nil {
 						return Value{}, err
 					}
 				}
@@ -2940,7 +2940,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			r.set(frame, int(a), d)
 		case bytecode.OpPyClassGet:
 			v := r.get(frame, int(b))
-			if v[0] == model.KUnbound {
+			if v.Kind == model.KUnbound {
 				var err error
 				if v, err = r.globalIn(u, g, int(c)); err != nil {
 					return Value{}, err
@@ -2989,7 +2989,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				pc = bytecode.WordTarget(w)
 			}
 		case bytecode.OpPyCheckBound:
-			if r.get(frame, int(a))[0] == model.KUnbound {
+			if r.get(frame, int(a)).Kind == model.KUnbound {
 				return Value{}, raise("UnboundLocalError", "cannot access local variable '%s' where it is not associated with a value", strs[b])
 			}
 		default:
@@ -3004,8 +3004,8 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 					done = false
 					break
 				}
-				p := r.m.SlotPtr(slotOff(frame, int(d&0xFFFF)-1))
-				if mayCount((*p)[0]) {
+				p := r.slotPtr(slotOff(frame, int(d&0xFFFF)-1))
+				if mayCount((*p).Kind) {
 					done = false
 					break
 				}
@@ -3026,20 +3026,20 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 // The program's globals are an elements cell with a slot per name of the artifact's Strings, an
 // unbound name a hole there (docs/56 §7.44 step 8b); here an unbound name reads as the zero Value.
 func (r *Runtime) globalAt(name int) Value {
-	v := r.m.ReadSlot(heap.ElemAddr(uint32(r.globals), uint32(name)))
-	if value.FromPair(v).IsMissing() {
+	v := value.FromPair(r.m.ReadSlot(heap.ElemAddr(uint32(r.globals), uint32(name))))
+	if v.IsMissing() {
 		return Value{}
 	}
 	return v
 }
 
 func (r *Runtime) setGlobalAt(name int, v Value) {
-	if v[0] == model.KUnbound {
-		v = value.Hole.Pair()
+	if v.Kind == model.KUnbound {
+		v = value.Hole
 	}
 	at := heap.ElemAddr(uint32(r.globals), uint32(name))
-	r.recount(r.m.ReadSlot(at), v)
-	r.m.WriteSlot(at, v)
+	r.recount(value.FromPair(r.m.ReadSlot(at)), v)
+	r.m.WriteSlot(at, v.Pair())
 }
 
 // globalIn reads global name (an index into unit u's strings) from globals g, 0 for the program's
@@ -3048,7 +3048,7 @@ func (r *Runtime) setGlobalAt(name int, v Value) {
 // or a class body runs in, else its globals.
 func (r *Runtime) setName(u *codeUnit, g mem.Ref, loc Value, strs []string, name int, v Value) error {
 	switch {
-	case loc[0] != 0:
+	case loc.Kind != 0:
 		k, err := r.newStr(strs[name])
 		if err != nil {
 			return err
@@ -3073,7 +3073,7 @@ func (r *Runtime) globalIn(u *codeUnit, g mem.Ref, name int) (Value, error) {
 			return r.global(name)
 		}
 		v, err := r.globalGet(u.art.Strings[name])
-		if err != nil || v[0] != 0 {
+		if err != nil || v.Kind != 0 {
 			return v, err
 		}
 		return r.frameBuiltin(u.art.Strings[name])
@@ -3085,7 +3085,7 @@ func (r *Runtime) globalIn(u *codeUnit, g mem.Ref, name int) (Value, error) {
 }
 
 func (r *Runtime) global(name int) (Value, error) {
-	if v := r.globalAt(name); v[0] != model.KUnbound {
+	if v := r.globalAt(name); v.Kind != model.KUnbound {
 		return v, nil
 	}
 	if v, ok, err := r.mainDefault(r.art.Strings[name]); ok || err != nil {
@@ -3140,7 +3140,7 @@ func (r *Runtime) nativeBuiltin(name string) (Value, error) {
 }
 
 // bound reports whether module name is bound.
-func (r *Runtime) bound(name int) bool { return r.globalAt(name)[0] != model.KUnbound }
+func (r *Runtime) bound(name int) bool { return r.globalAt(name).Kind != model.KUnbound }
 
 var binNames = map[bytecode.Op]string{
 	bytecode.OpPyAdd: "+", bytecode.OpPySub: "-", bytecode.OpPyMul: "*",
@@ -3153,8 +3153,8 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 	if v, ok, err := r.proxyBinary(op, a, b); ok {
 		return v, err
 	}
-	if a[0] == model.KInt && b[0] == model.KInt {
-		x, y := int64(a[1]), int64(b[1])
+	if a.Kind == model.KInt && b.Kind == model.KInt {
+		x, y := int64(a.Payload), int64(b.Payload)
 		switch op {
 		case bytecode.OpPyAdd:
 			if s := x + y; model.IsSmall(s) {
@@ -3198,23 +3198,23 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 		}
 	}
 	// A subclass's own __rmod__ goes before str's and bytes' % (binary_op1).
-	if op == bytecode.OpPyMod && (a[0] == value.KindString || a[0] == model.KBytes || a[0] == model.KByteArray) &&
+	if op == bytecode.OpPyMod && (a.Kind == value.KindString || a.Kind == model.KBytes || a.Kind == model.KByteArray) &&
 		isInstance(b) && r.isSubclass(r.classOf(b), r.classOf(a)) {
-		if rev, ok := r.special(b, "__rmod__"); ok && rev[0] != model.KBuiltin {
-			if v, err := r.callSpecial(rev, b, a); err != nil || v[0] != model.KNotImplemented {
+		if rev, ok := r.special(b, "__rmod__"); ok && rev.Kind != model.KBuiltin {
+			if v, err := r.callSpecial(rev, b, a); err != nil || v.Kind != model.KNotImplemented {
 				return v, err
 			}
 		}
 	}
-	if op == bytecode.OpPyMod && a[0] == value.KindString {
-		return r.percent(r.m.ReadString(mem.Ref(a[1])), b)
+	if op == bytecode.OpPyMod && a.Kind == value.KindString {
+		return r.percent(r.m.ReadString(mem.Ref(a.Payload)), b)
 	}
-	if op == bytecode.OpPyMod && (a[0] == model.KBytes || a[0] == model.KByteArray) {
+	if op == bytecode.OpPyMod && (a.Kind == model.KBytes || a.Kind == model.KByteArray) {
 		s, err := r.bytesPercent(r.bytesOf(a), b)
 		if err != nil {
 			return Value{}, err
 		}
-		return r.newBytesKind(a[0], s)
+		return r.newBytesKind(a.Kind, s)
 	}
 	if isInstance(a) || isInstance(b) {
 		if v, ok, err := r.objBinary(op, a, b); ok {
@@ -3230,7 +3230,7 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 		// No builtin type implements @.
 		return Value{}, r.binaryTypeError(op, a, b)
 	}
-	if a[0] == model.KComplex || b[0] == model.KComplex {
+	if a.Kind == model.KComplex || b.Kind == model.KComplex {
 		if v, ok, err := r.complexBinary(op, a, b); ok {
 			return v, err
 		}
@@ -3242,11 +3242,11 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 	}
 	if isBitOp(op) {
 		switch {
-		case a[0] == model.KBool && b[0] == model.KBool && op != bytecode.OpPyLShift && op != bytecode.OpPyRShift:
-			v, _, err := smallBits(op, int64(a[1]), int64(b[1]))
-			return Bool(v[1] != 0), err
-		case a[0] != value.KindBigInt && b[0] != value.KindBigInt && isIntLike(a) && isIntLike(b):
-			if v, ok, err := smallBits(op, int64(a[1]), int64(b[1])); ok {
+		case a.Kind == model.KBool && b.Kind == model.KBool && op != bytecode.OpPyLShift && op != bytecode.OpPyRShift:
+			v, _, err := smallBits(op, int64(a.Payload), int64(b.Payload))
+			return Bool(v.Payload != 0), err
+		case a.Kind != value.KindBigInt && b.Kind != value.KindBigInt && isIntLike(a) && isIntLike(b):
+			if v, ok, err := smallBits(op, int64(a.Payload), int64(b.Payload)); ok {
 				return v, err
 			}
 			fallthrough
@@ -3254,13 +3254,13 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 			return r.bigBits(op, r.bigOf(a), r.bigOf(b))
 		}
 	} else if op == bytecode.OpPyPow {
-		if (a[0] == model.KFloat || isIntLike(a)) && (b[0] == model.KFloat || isIntLike(b)) {
+		if (a.Kind == model.KFloat || isIntLike(a)) && (b.Kind == model.KFloat || isIntLike(b)) {
 			return r.pow(a, b)
 		}
 	} else if isIntLike(a) && isIntLike(b) {
 		return r.bigBinary(op, r.bigOf(a), r.bigOf(b))
 	}
-	if (a[0] == model.KFloat || isIntLike(a)) && (b[0] == model.KFloat || isIntLike(b)) && !isBitOp(op) && op != bytecode.OpPyPow {
+	if (a.Kind == model.KFloat || isIntLike(a)) && (b.Kind == model.KFloat || isIntLike(b)) && !isBitOp(op) && op != bytecode.OpPyPow {
 		x, err := r.floatOperand(a)
 		if err != nil {
 			return Value{}, err
@@ -3280,12 +3280,12 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 	switch {
 	case isAnySet(a) && isAnySet(b) && (op == bytecode.OpPyOr || op == bytecode.OpPyAnd || op == bytecode.OpPySub || op == bytecode.OpPyXor):
 		return r.setBinary(binNames[op], a, b, false)
-	case (a[0] == model.KDict || a[0] == model.KGlobals) && (b[0] == model.KDict || b[0] == model.KGlobals) && op == bytecode.OpPyOr:
+	case (a.Kind == model.KDict || a.Kind == model.KGlobals) && (b.Kind == model.KDict || b.Kind == model.KGlobals) && op == bytecode.OpPyOr:
 		d, err := r.dictCopyOf(a)
 		if err != nil {
 			return Value{}, err
 		}
-		return d, r.update(mem.Ref(d[1]), b)
+		return d, r.update(mem.Ref(d.Payload), b)
 	}
 	return Value{}, r.binaryTypeError(op, a, b)
 }
@@ -3295,7 +3295,7 @@ func (r *Runtime) binary(op bytecode.Op, a, b Value) (Value, error) {
 // the rest, as their sq_repeat say, and a result past the memory budget is a MemoryError.
 func (r *Runtime) repeatLimit(seq Value, n, units, size int64) error {
 	if units > 0 && n > math.MaxInt64/units {
-		switch seq[0] {
+		switch seq.Kind {
 		case value.KindString:
 			return raise("OverflowError", "repeated string is too long")
 		case model.KBytes:
@@ -3319,7 +3319,7 @@ func (r *Runtime) sizeLimit(size int64) error {
 
 // isBuiltinSeq says v is a value of a builtin type with sq_repeat.
 func isBuiltinSeq(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case value.KindString, model.KList, model.KTuple, model.KBytes, model.KByteArray:
 		return true
 	}
@@ -3332,9 +3332,9 @@ func (r *Runtime) binaryTypeError(op bytecode.Op, a, b Value) error {
 	if op == bytecode.OpPyAdd {
 		// The left operand's sq_concat refuses the right one, as CPython's do.
 		switch {
-		case a[0] == model.KList || a[0] == model.KTuple || a[0] == value.KindString:
+		case a.Kind == model.KList || a.Kind == model.KTuple || a.Kind == value.KindString:
 			return raise("TypeError", "can only concatenate %s (not \"%s\") to %s", r.typeName(a), r.typeName(b), r.typeName(a))
-		case a[0] == model.KBytes || a[0] == model.KByteArray:
+		case a.Kind == model.KBytes || a.Kind == model.KByteArray:
 			return raise("TypeError", "can't concat %s to %s", r.typeName(b), r.typeName(a))
 		}
 	}
@@ -3351,9 +3351,9 @@ func (r *Runtime) binaryTypeError(op bytecode.Op, a, b Value) error {
 
 // seqBinary is + on two sequences of one type and * of a sequence by an int, in either order.
 func (r *Runtime) seqBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
-	if op == bytecode.OpPyMul && (isBuiltinSeq(a) && b[0] == value.KindBigInt || isBuiltinSeq(b) && a[0] == value.KindBigInt) {
+	if op == bytecode.OpPyMul && (isBuiltinSeq(a) && b.Kind == value.KindBigInt || isBuiltinSeq(b) && a.Kind == value.KindBigInt) {
 		seq, count := a, b
-		if b[0] != value.KindBigInt {
+		if b.Kind != value.KindBigInt {
 			seq, count = b, a
 		}
 		n := r.bigOf(count)
@@ -3375,7 +3375,9 @@ func (r *Runtime) seqBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
 	if v, ok, err := r.bytesBinary(op, a, b); ok {
 		return v, true, err
 	}
-	seq := func(v Value) bool { return v[0] == value.KindString || v[0] == model.KList || v[0] == model.KTuple }
+	seq := func(v Value) bool {
+		return v.Kind == value.KindString || v.Kind == model.KList || v.Kind == model.KTuple
+	}
 	build := func(kind uint64, xs []Value) (Value, error) {
 		if kind == model.KList {
 			return r.newList(xs)
@@ -3383,9 +3385,9 @@ func (r *Runtime) seqBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
 		return r.newTuple(xs)
 	}
 	switch {
-	case op == bytecode.OpPyAdd && seq(a) && a[0] == b[0]:
+	case op == bytecode.OpPyAdd && seq(a) && a.Kind == b.Kind:
 		// An immutable sequence concatenated with an empty one is the other operand itself, as in CPython.
-		if a[0] != model.KList {
+		if a.Kind != model.KList {
 			if n, _ := r.length(b); n == 0 {
 				return a, true, nil
 			}
@@ -3393,26 +3395,26 @@ func (r *Runtime) seqBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
 				return b, true, nil
 			}
 		}
-		if a[0] == value.KindString {
-			v, err := r.newStr(r.m.ReadString(mem.Ref(a[1])) + r.m.ReadString(mem.Ref(b[1])))
+		if a.Kind == value.KindString {
+			v, err := r.newStr(r.m.ReadString(mem.Ref(a.Payload)) + r.m.ReadString(mem.Ref(b.Payload)))
 			return v, true, err
 		}
 		x, _ := r.items(a)
 		y, _ := r.items(b)
-		v, err := build(a[0], append(append([]Value(nil), x...), y...))
+		v, err := build(a.Kind, append(append([]Value(nil), x...), y...))
 		return v, true, err
-	case op == bytecode.OpPyMul && seq(a) && (b[0] == model.KInt || b[0] == model.KBool):
-	case op == bytecode.OpPyMul && seq(b) && (a[0] == model.KInt || a[0] == model.KBool):
+	case op == bytecode.OpPyMul && seq(a) && (b.Kind == model.KInt || b.Kind == model.KBool):
+	case op == bytecode.OpPyMul && seq(b) && (a.Kind == model.KInt || a.Kind == model.KBool):
 		a, b = b, a
 	default:
 		return Value{}, false, nil
 	}
-	n := max(int64(b[1]), 0)
-	if n == 1 && a[0] != model.KList {
+	n := max(int64(b.Payload), 0)
+	if n == 1 && a.Kind != model.KList {
 		return a, true, nil
 	}
-	if a[0] == value.KindString {
-		s := r.m.ReadString(mem.Ref(a[1]))
+	if a.Kind == value.KindString {
+		s := r.m.ReadString(mem.Ref(a.Payload))
 		if err := r.repeatLimit(a, n, int64(runeCount(s)), int64(len(s))); err != nil {
 			return Value{}, true, err
 		}
@@ -3427,7 +3429,7 @@ func (r *Runtime) seqBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
 	for range n {
 		out = append(out, x...)
 	}
-	v, err := build(a[0], out)
+	v, err := build(a.Kind, out)
 	return v, true, err
 }
 
@@ -3477,11 +3479,11 @@ func (r *Runtime) bigBinary(op bytecode.Op, x, y *big.Int) (Value, error) {
 }
 
 func (r *Runtime) toFloat(v Value) float64 {
-	switch v[0] {
+	switch v.Kind {
 	case model.KFloat:
-		return math.Float64frombits(v[1])
+		return math.Float64frombits(v.Payload)
 	case model.KInt, model.KBool:
-		return float64(int64(v[1]))
+		return float64(int64(v.Payload))
 	}
 	f, _ := new(big.Float).SetInt(r.bigOf(v)).Float64()
 	return f
@@ -3490,7 +3492,7 @@ func (r *Runtime) toFloat(v Value) float64 {
 // floatOperand is v, an int or a float, as the float an arithmetic operator takes it as: an int past
 // the range of a float raises OverflowError, as PyLong_AsDouble does.
 func (r *Runtime) floatOperand(v Value) (float64, error) {
-	if v[0] != value.KindBigInt {
+	if v.Kind != value.KindBigInt {
 		return r.toFloat(v), nil
 	}
 	f, acc := new(big.Float).SetInt(r.bigOf(v)).Float64()
@@ -3544,7 +3546,7 @@ func floatBinary(op bytecode.Op, x, y float64) (Value, error) {
 }
 
 func (r *Runtime) compare(op bytecode.Op, a, b Value) (bool, error) {
-	num := func(v Value) bool { return v[0] == model.KFloat || isIntLike(v) }
+	num := func(v Value) bool { return v.Kind == model.KFloat || isIntLike(v) }
 	if isInstance(a) || isInstance(b) {
 		if err := r.enterC(" in comparison"); err != nil {
 			return false, err
@@ -3559,7 +3561,7 @@ func (r *Runtime) compare(op bytecode.Op, a, b Value) (bool, error) {
 	if res, ok, err := r.viewCompare(op, a, b); ok {
 		return res, err
 	}
-	if a[0] == value.KindBox && b[0] == value.KindBox {
+	if a.Kind == value.KindBox && b.Kind == value.KindBox {
 		return r.cellCompare(op, a, b)
 	}
 	if (op == bytecode.OpPyEq || op == bytecode.OpPyNe) && !(num(a) && num(b)) {
@@ -3568,43 +3570,43 @@ func (r *Runtime) compare(op bytecode.Op, a, b Value) (bool, error) {
 	}
 	var c int
 	switch {
-	case a[0] == model.KInt && b[0] == model.KInt:
-		x, y := int64(a[1]), int64(b[1])
+	case a.Kind == model.KInt && b.Kind == model.KInt:
+		x, y := int64(a.Payload), int64(b.Payload)
 		c = cmp3(x < y, x > y)
 	case isIntLike(a) && isIntLike(b):
 		c = r.bigOf(a).Cmp(r.bigOf(b))
-	case (a[0] == model.KFloat || isIntLike(a)) && (b[0] == model.KFloat || isIntLike(b)):
+	case (a.Kind == model.KFloat || isIntLike(a)) && (b.Kind == model.KFloat || isIntLike(b)):
 		x, y := r.exactFloat(a), r.exactFloat(b)
 		if x == nil || y == nil { // NaN: unordered
 			return op == bytecode.OpPyNe, nil
 		}
 		c = x.Cmp(y)
-	case a[0] == value.KindString && b[0] == value.KindString:
-		c = strings.Compare(r.m.ReadString(mem.Ref(a[1])), r.m.ReadString(mem.Ref(b[1])))
+	case a.Kind == value.KindString && b.Kind == value.KindString:
+		c = strings.Compare(r.m.ReadString(mem.Ref(a.Payload)), r.m.ReadString(mem.Ref(b.Payload)))
 	case isBytesLike(a) && isBytesLike(b):
 		c = strings.Compare(r.bytesOf(a), r.bytesOf(b))
-	case a[0] == model.KComplex || b[0] == model.KComplex:
+	case a.Kind == model.KComplex || b.Kind == model.KComplex:
 		return false, raise("TypeError", "'%s' not supported between instances of '%s' and '%s'", cmpNames[op], r.typeName(a), r.typeName(b))
 	case isAnySet(a) && isAnySet(b):
 		return r.setCompare(cmpNames[op], a, b)
-	case a[0] == model.KCmpKey && b[0] == model.KCmpKey:
+	case a.Kind == model.KCmpKey && b.Kind == model.KCmpKey:
 		res, err := r.call(r.cs(a, 0), []Value{r.cs(a, 1), r.cs(b, 1)})
 		if err != nil {
 			return false, err
 		}
 		return r.compare(op, res, Int(0))
-	case a[0] == model.KList && b[0] == model.KList:
+	case a.Kind == model.KList && b.Kind == model.KList:
 		i, la, lb, err := r.listMismatch(a, b)
 		if err != nil {
 			return false, err
 		}
 		if i < la && i < lb {
-			x, y := r.listAt(mem.Ref(a[1]), i), r.listAt(mem.Ref(b[1]), i)
+			x, y := r.listAt(mem.Ref(a.Payload), i), r.listAt(mem.Ref(b.Payload), i)
 			r.hold(x, y)
 			return r.compare(op, x, y)
 		}
 		c = cmp3(la < lb, la > lb)
-	case a[0] == model.KTuple && b[0] == model.KTuple:
+	case a.Kind == model.KTuple && b.Kind == model.KTuple:
 		// Lexicographic: the first unequal pair decides, else the shorter sequence is less.
 		x, _ := r.items(a)
 		y, _ := r.items(b)
@@ -3658,8 +3660,8 @@ func cmp3(lt, gt bool) int {
 
 // exactFloat converts an int or float without rounding, so int/float comparisons are exact.
 func (r *Runtime) exactFloat(v Value) *big.Float {
-	if v[0] == model.KFloat {
-		f := math.Float64frombits(v[1])
+	if v.Kind == model.KFloat {
+		f := math.Float64frombits(v.Payload)
 		if math.IsNaN(f) {
 			return nil
 		}
@@ -3671,32 +3673,32 @@ func (r *Runtime) exactFloat(v Value) *big.Float {
 // unaryPos is +v: an int, float or complex as it is (a bool its int), else v's __pos__, else the
 // builtin number an instance of a subclass carries.
 func (r *Runtime) unaryPos(v Value) (Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KBool:
-		return Int(int64(v[1])), nil
+		return Int(int64(v.Payload)), nil
 	case model.KInt, value.KindBigInt, model.KFloat, model.KComplex:
 		return v, nil
 	}
 	if fn, ok := r.special(v, "__pos__"); ok {
 		return r.callSpecial(fn, v)
 	}
-	if b, ok := r.baseOf(v); ok && (isIntLike(b) || b[0] == model.KFloat || b[0] == model.KComplex) {
+	if b, ok := r.baseOf(v); ok && (isIntLike(b) || b.Kind == model.KFloat || b.Kind == model.KComplex) {
 		return r.unaryPos(b)
 	}
 	return Value{}, raise("TypeError", "bad operand type for unary +: '%s'", r.typeName(v))
 }
 
 func (r *Runtime) neg(v Value) (Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, model.KBool:
-		if x := -int64(v[1]); model.IsSmall(x) {
+		if x := -int64(v.Payload); model.IsSmall(x) {
 			return Int(x), nil
 		}
 		return r.newBig(new(big.Int).Neg(r.bigOf(v)))
 	case value.KindBigInt:
 		return r.newBig(new(big.Int).Neg(r.bigOf(v)))
 	case model.KFloat:
-		return Float(-math.Float64frombits(v[1])), nil
+		return Float(-math.Float64frombits(v.Payload)), nil
 	case model.KComplex:
 		c := r.cplxOf(v)
 		return r.newComplex(cplx{-c.re, -c.im})
@@ -3715,12 +3717,12 @@ const unpackMax = 8
 func floatArith(op bytecode.Op, x, y Value) (Value, bool) {
 	var f, g float64
 	switch {
-	case x[0] == model.KFloat && y[0] == model.KFloat:
-		f, g = math.Float64frombits(x[1]), math.Float64frombits(y[1])
-	case x[0] == model.KFloat && y[0] == model.KInt:
-		f, g = math.Float64frombits(x[1]), float64(int64(y[1]))
-	case x[0] == model.KInt && y[0] == model.KFloat:
-		f, g = float64(int64(x[1])), math.Float64frombits(y[1])
+	case x.Kind == model.KFloat && y.Kind == model.KFloat:
+		f, g = math.Float64frombits(x.Payload), math.Float64frombits(y.Payload)
+	case x.Kind == model.KFloat && y.Kind == model.KInt:
+		f, g = math.Float64frombits(x.Payload), float64(int64(y.Payload))
+	case x.Kind == model.KInt && y.Kind == model.KFloat:
+		f, g = float64(int64(x.Payload)), math.Float64frombits(y.Payload)
 	default:
 		return Value{}, false
 	}

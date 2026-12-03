@@ -135,7 +135,7 @@ func init() {
 				k string
 				v int
 			}{{"collections", r.gcs.collections[g]}, {"collected", r.gcs.collected[g]}, {"uncollectable", 0}} {
-				if err := r.dictSetStr(mem.Ref(d[1]), kv.k, Int(int64(kv.v))); err != nil {
+				if err := r.dictSetStr(mem.Ref(d.Payload), kv.k, Int(int64(kv.v))); err != nil {
 					return Value{}, err
 				}
 			}
@@ -297,7 +297,7 @@ func (r *Runtime) collectGen(gen int) int {
 
 // gcCallbacks calls each of gc.callbacks with phase and the info dict CPython passes.
 func (r *Runtime) gcCallbacks(phase string, gen, collected int) {
-	if r.gcs.callbks[0] == 0 || r.listLen(mem.Ref(r.gcs.callbks[1])) == 0 {
+	if r.gcs.callbks.Kind == 0 || r.listLen(mem.Ref(r.gcs.callbks.Payload)) == 0 {
 		return
 	}
 	p, err := r.newStr(phase)
@@ -312,11 +312,11 @@ func (r *Runtime) gcCallbacks(phase string, gen, collected int) {
 		k string
 		v int
 	}{{"generation", gen}, {"collected", collected}, {"uncollectable", 0}} {
-		if r.dictSetStr(mem.Ref(info[1]), kv.k, Int(int64(kv.v))) != nil {
+		if r.dictSetStr(mem.Ref(info.Payload), kv.k, Int(int64(kv.v))) != nil {
 			return
 		}
 	}
-	cbs := r.listItemsCopy(mem.Ref(r.gcs.callbks[1]))
+	cbs := r.listItemsCopy(mem.Ref(r.gcs.callbks.Payload))
 	r.hold(cbs...)
 	for _, cb := range cbs {
 		if _, err := r.call(cb, []Value{p, info}); err != nil {
@@ -341,7 +341,7 @@ func (r *Runtime) forObjects(fn func(mem.Ref, Value)) {
 	note := func(v Value) {
 		if c, ok := counted(v); ok {
 			if _, seen := kinds[c]; !seen {
-				kinds[c] = v[0]
+				kinds[c] = v.Kind
 			}
 		}
 	}

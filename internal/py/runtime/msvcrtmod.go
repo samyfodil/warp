@@ -72,7 +72,7 @@ func (r *Runtime) fdHandle(d *pyFD) (uintptr, bool) {
 // crtChar is the "char" converter: bytes or bytearray of length 1.
 func (r *Runtime) crtChar(fn string, v Value) (byte, error) {
 	u := r.unwrap(v)
-	if (u[0] == model.KBytes || u[0] == model.KByteArray) && len(r.bytesOf(u)) == 1 {
+	if (u.Kind == model.KBytes || u.Kind == model.KByteArray) && len(r.bytesOf(u)) == 1 {
 		return r.bytesOf(u)[0], nil
 	}
 	return 0, raise("TypeError", "%s() argument must be a byte string of length 1, not %s", fn, r.argTypeName(v))
@@ -80,7 +80,7 @@ func (r *Runtime) crtChar(fn string, v Value) (byte, error) {
 
 // crtWChar is the "int(accept={str})" converter: a str of one character, as a wchar_t.
 func (r *Runtime) crtWChar(fn string, v Value) (uint16, error) {
-	if u := r.unwrap(v); u[0] == value.KindString {
+	if u := r.unwrap(v); u.Kind == value.KindString {
 		if s, _ := r.strValue(v); len([]rune(s)) == 1 {
 			return uint16([]rune(s)[0]), nil
 		}

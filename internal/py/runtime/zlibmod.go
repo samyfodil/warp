@@ -94,19 +94,19 @@ func (r *Runtime) zlibStateCell(n int) (Value, error) {
 
 // zlibBuf is a state cell's bytes at the arena's current address.
 func (r *Runtime) zlibBuf(cell Value) []byte {
-	b := r.m.Body(mem.Ref(cell[1]))
+	b := r.m.Body(mem.Ref(cell.Payload))
 	return b[mem.StringHeaderSize : mem.StringHeaderSize+int(binary.LittleEndian.Uint32(b))]
 }
 
 func (r *Runtime) zlibDeflater(st mem.Ref) *zlib.Deflater {
-	if c := r.ioField(st, zfState); c[0] != model.KNone {
+	if c := r.ioField(st, zfState); c.Kind != model.KNone {
 		return zlib.BindDeflater(r.zlibBuf(c))
 	}
 	return nil
 }
 
 func (r *Runtime) zlibInflater(st mem.Ref) *zlib.Inflater {
-	if c := r.ioField(st, zfState); c[0] != model.KNone {
+	if c := r.ioField(st, zfState); c.Kind != model.KNone {
 		return zlib.BindInflater(r.zlibBuf(c))
 	}
 	return nil
@@ -128,11 +128,11 @@ func (r *Runtime) zlibEnd(st mem.Ref, msg string) error {
 
 // zlibMsg is zst.msg: the live stream's message, or the one an ended stream kept.
 func (r *Runtime) zlibMsg(st mem.Ref, msg string) string {
-	if r.ioField(st, zfState)[0] != model.KNone {
+	if r.ioField(st, zfState).Kind != model.KNone {
 		return msg
 	}
-	if m := r.ioField(st, zfMsg); m[0] != model.KNone {
-		return r.m.ReadString(mem.Ref(m[1]))
+	if m := r.ioField(st, zfMsg); m.Kind != model.KNone {
+		return r.m.ReadString(mem.Ref(m.Payload))
 	}
 	return ""
 }
@@ -172,7 +172,7 @@ func (r *Runtime) zlibRaise(format string, a ...any) error {
 
 // zlibBuffer is a Py_buffer argument (PyBUF_SIMPLE): bytes, bytearray or a C-contiguous memoryview.
 func (r *Runtime) zlibBuffer(v Value) ([]byte, error) {
-	if u := r.unwrap(v); u[0] == model.KMemView {
+	if u := r.unwrap(v); u.Kind == model.KMemView {
 		if err := r.mvCheck(u); err != nil {
 			return nil, err
 		}
@@ -185,7 +185,7 @@ func (r *Runtime) zlibBuffer(v Value) ([]byte, error) {
 	return r.ioBuffer(v, "")
 }
 
-func truthyBool(v Value) bool { return v[0] == model.KBool && v[1] != 0 }
+func truthyBool(v Value) bool { return v.Kind == model.KBool && v.Payload != 0 }
 
 func zlibFn(name string, p *clinicParser, minpos, maxpos int, fn func(r *Runtime, a []Value) (Value, error)) {
 	impl := func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -263,12 +263,12 @@ func init() {
 			return Value{}, err
 		}
 		level, wbits := zlib.DefaultCompression, zlib.MaxWBits
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if level, err = r.clinicInt(a[1]); err != nil {
 				return Value{}, err
 			}
 		}
-		if a[2][0] != 0 {
+		if a[2].Kind != 0 {
 			if wbits, err = r.clinicInt(a[2]); err != nil {
 				return Value{}, err
 			}
@@ -308,12 +308,12 @@ func init() {
 			return Value{}, err
 		}
 		wbits, bufsize := zlib.MaxWBits, zlibDefBufSize
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if wbits, err = r.clinicInt(a[1]); err != nil {
 				return Value{}, err
 			}
 		}
-		if a[2][0] != 0 {
+		if a[2].Kind != 0 {
 			if bufsize, err = r.clinicSsize(a[2]); err != nil {
 				return Value{}, err
 			}
@@ -360,7 +360,7 @@ func init() {
 	zlibFn("compressobj", &clinicParser{"compressobj", 0, []string{"level", "method", "wbits", "memLevel", "strategy", "zdict"}}, 0, 6, func(r *Runtime, a []Value) (Value, error) {
 		p := [5]int{zlib.DefaultCompression, zlib.Deflated, zlib.MaxWBits, zlib.DefMemLevel, zlib.DefaultStrategy}
 		for i := range p {
-			if a[i][0] != 0 {
+			if a[i].Kind != 0 {
 				var err error
 				if p[i], err = r.clinicInt(a[i]); err != nil {
 					return Value{}, err
@@ -368,7 +368,7 @@ func init() {
 			}
 		}
 		var zdict []byte
-		if a[5][0] != 0 {
+		if a[5].Kind != 0 {
 			var err error
 			if zdict, err = r.zlibBuffer(a[5]); err != nil {
 				return Value{}, err
@@ -383,7 +383,7 @@ func init() {
 			return Value{}, err
 		}
 		d := zlib.NewDeflater(r.zlibBuf(cell), p[0], p[1], p[2], p[3], p[4])
-		if a[5][0] != 0 {
+		if a[5].Kind != 0 {
 			if ret := d.SetDictionary(zdict); ret == zlib.StreamError {
 				return Value{}, raise("ValueError", "Invalid dictionary")
 			} else if ret != zlib.OK {
@@ -395,15 +395,15 @@ func init() {
 
 	zlibFn("decompressobj", &clinicParser{"decompressobj", 0, []string{"wbits", "zdict"}}, 0, 2, func(r *Runtime, a []Value) (Value, error) {
 		wbits := zlib.MaxWBits
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			var err error
 			if wbits, err = r.clinicInt(a[0]); err != nil {
 				return Value{}, err
 			}
 		}
 		zdict := None
-		if a[1][0] != 0 {
-			if u := r.unwrap(a[1]); !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
+		if a[1].Kind != 0 {
+			if u := r.unwrap(a[1]); !isBytesLike(u) && u.Kind != model.KMemView && !r.isBuffer(u) {
 				return Value{}, raise("TypeError", "zdict argument must support the buffer protocol")
 			}
 			zdict = a[1]
@@ -463,7 +463,7 @@ func init() {
 			return Value{}, err
 		}
 		mode := zlib.Finish
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			if mode, err = r.clinicInt(a[0]); err != nil {
 				return Value{}, err
 			}
@@ -531,7 +531,7 @@ func init() {
 			return Value{}, err
 		}
 		maxLength := 0
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if maxLength, err = r.clinicSsize(a[1]); err != nil {
 				return Value{}, err
 			}
@@ -572,7 +572,7 @@ func init() {
 			switch ret {
 			case zlib.OK, zlib.BufError, zlib.StreamEnd:
 			default:
-				if ret == zlib.NeedDict && r.ioField(st, zfZdict)[0] != model.KNone {
+				if ret == zlib.NeedDict && r.ioField(st, zfZdict).Kind != model.KNone {
 					if err := r.zlibSetInflateDict(st); err != nil {
 						return Value{}, err
 					}
@@ -600,7 +600,7 @@ func init() {
 			return Value{}, err
 		}
 		length := zlibDefBufSize
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			if length, err = r.clinicSsize(a[0]); err != nil {
 				return Value{}, err
 			}
@@ -700,14 +700,14 @@ func init() {
 			a[j] = kwv[i]
 		}
 		wbits := zlib.MaxWBits
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			var err error
 			if wbits, err = r.cIntArg(a[0]); err != nil {
 				return Value{}, err
 			}
 		}
 		zdict := None
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			zdict = a[1]
 		}
 		size, ret := zlib.InflaterSize(wbits)
@@ -726,7 +726,7 @@ func init() {
 			return Value{}, err
 		}
 		maxLength := -1
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if maxLength, err = r.clinicSsize(a[1]); err != nil {
 				return Value{}, err
 			}
@@ -861,7 +861,7 @@ func (r *Runtime) zlibInflateObj(cls Value, kind, size, wbits int, zdict Value) 
 		return Value{}, err
 	}
 	r.hold(obj)
-	if zdict[0] != model.KNone && wbits < 0 {
+	if zdict.Kind != model.KNone && wbits < 0 {
 		st, err := r.ioState(obj, kind, "__new__")
 		if err != nil {
 			return Value{}, err
@@ -920,7 +920,7 @@ func (r *Runtime) zlibSaveUnconsumed(st mem.Ref, data, in []byte, ret int) error
 // zlibCopy is deflateCopy or inflateCopy into a new object with self's other fields.
 func (r *Runtime) zlibCopy(st mem.Ref, cls Value, kind int, what string) (Value, error) {
 	src := r.ioField(st, zfState)
-	if src[0] == model.KNone {
+	if src.Kind == model.KNone {
 		return Value{}, raise("ValueError", "Inconsistent stream state")
 	}
 	n := len(r.zlibBuf(src))
@@ -941,7 +941,7 @@ func (r *Runtime) zlibCopy(st mem.Ref, cls Value, kind int, what string) (Value,
 // decompress_buf.
 func (r *Runtime) zlibDecompressorRun(self Value, st mem.Ref, data []byte, maxLength int) (Value, error) {
 	in := data
-	if p := r.ioField(st, zfTail); p[0] != model.KNone {
+	if p := r.ioField(st, zfTail); p.Kind != model.KNone {
 		in = append([]byte(r.bytesOf(p)), data...)
 	}
 	res, left, err := r.zlibDecompressBuf(st, in, maxLength)

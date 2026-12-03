@@ -16,11 +16,11 @@ import (
 
 // toIndex is v as an int, through __index__: a range bound or a sequence index.
 func (r *Runtime) toIndex(v Value) (Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, value.KindBigInt:
 		return v, nil
 	case model.KBool:
-		return Int(int64(v[1])), nil
+		return Int(int64(v.Payload)), nil
 	}
 	if b, ok := r.baseOf(v); ok && isIntLike(b) {
 		return r.toIndex(b)
@@ -55,8 +55,8 @@ func (r *Runtime) makeRange(args []Value) (Value, error) {
 	if len(vals) > 2 {
 		step = vals[2]
 	}
-	if start[0] == model.KInt && stop[0] == model.KInt && step[0] == model.KInt {
-		return r.newRange(int64(start[1]), int64(stop[1]), int64(step[1]))
+	if start.Kind == model.KInt && stop.Kind == model.KInt && step.Kind == model.KInt {
+		return r.newRange(int64(start.Payload), int64(stop.Payload), int64(step.Payload))
 	}
 	if r.bigOf(step).Sign() == 0 {
 		return Value{}, raise("ValueError", "range() arg 3 must not be zero")
@@ -75,9 +75,9 @@ func (r *Runtime) newRangeOf(start, stop, step Value) (Value, error) {
 
 // isBigRange reports a range with a field that is not a small int.
 func (r *Runtime) isBigRange(v Value) bool {
-	ref := mem.Ref(v[1])
+	ref := mem.Ref(v.Payload)
 	for i := range 3 {
-		if r.field(ref, i)[0] == value.KindBigInt {
+		if r.field(ref, i).Kind == value.KindBigInt {
 			return true
 		}
 	}
@@ -86,7 +86,7 @@ func (r *Runtime) isBigRange(v Value) bool {
 
 // rangeBig is a range's start, step and length in math/big.
 func (r *Runtime) rangeBig(v Value) (start, step, n *big.Int) {
-	ref := mem.Ref(v[1])
+	ref := mem.Ref(v.Payload)
 	start, stop, step := r.bigOf(r.field(ref, 0)), r.bigOf(r.field(ref, 1)), r.bigOf(r.field(ref, 2))
 	n = new(big.Int)
 	lo, hi, st := start, stop, step
@@ -111,7 +111,7 @@ func (r *Runtime) rangeIterFast(v Value, rev bool) bool {
 	if r.cLongSize() == 4 {
 		lo, hi = math.MinInt32, math.MaxInt32
 	}
-	ref := mem.Ref(v[1])
+	ref := mem.Ref(v.Payload)
 	var f [3]int64
 	for i := range f {
 		b := r.bigOf(r.field(ref, i))
@@ -199,7 +199,7 @@ func (r *Runtime) rangeContains(v, x Value) bool {
 func (r *Runtime) rangeSlice(v, lo, hi, st Value) (Value, error) {
 	start, step, n := r.rangeBig(v)
 	sstep := big.NewInt(1)
-	if st[0] != model.KNone {
+	if st.Kind != model.KNone {
 		s, err := r.toIndex(st)
 		if err != nil {
 			return Value{}, raise("TypeError", "slice indices must be integers or None or have an __index__ method")
@@ -211,7 +211,7 @@ func (r *Runtime) rangeSlice(v, lo, hi, st Value) (Value, error) {
 	}
 	neg := sstep.Sign() < 0
 	bound := func(x Value, dflt *big.Int) (*big.Int, error) {
-		if x[0] == model.KNone {
+		if x.Kind == model.KNone {
 			return dflt, nil
 		}
 		xi, err := r.toIndex(x)
@@ -334,7 +334,7 @@ func rangeMethods() {
 		if err := arity("count", args[1:], 1, 1); err != nil {
 			return Value{}, err
 		}
-		if isIntLike(args[1]) && args[1][0] != model.KBool {
+		if isIntLike(args[1]) && args[1].Kind != model.KBool {
 			return Int(int64(b2i(r.rangeContains(args[0], args[1])))), nil
 		}
 		n := 0

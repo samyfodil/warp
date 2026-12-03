@@ -43,28 +43,28 @@ func (r *Runtime) superMethod(s *icSites, e int, super, self, cls Value, name st
 
 // superHit reports whether entry e is a PyICSuperMethod for self's class at its version and cls.
 func (r *Runtime) superHit(s *icSites, e int, self, cls Value) bool {
-	if r.icWord(s, e, value.PyICKindOff)&value.PyICKindMask != value.PyICSuperMethod || self[0] != model.KObj ||
-		cls[0] != model.KClass || uint32(cls[1]) != r.icWord(s, e, value.PyICAuxOff) {
+	if r.icWord(s, e, value.PyICKindOff)&value.PyICKindMask != value.PyICSuperMethod || self.Kind != model.KObj ||
+		cls.Kind != model.KClass || uint32(cls.Payload) != r.icWord(s, e, value.PyICAuxOff) {
 		return false
 	}
-	c := r.instClass(mem.Ref(self[1]))
-	return c[0] == model.KClass && uint32(c[1]) == r.icWord(s, e, value.PyICOwnerOff) &&
-		r.typeVersion(mem.Ref(c[1])) == r.icWord(s, e, value.PyICVersionOff)
+	c := r.instClass(mem.Ref(self.Payload))
+	return c.Kind == model.KClass && uint32(c.Payload) == r.icWord(s, e, value.PyICOwnerOff) &&
+		r.typeVersion(mem.Ref(c.Payload)) == r.icWord(s, e, value.PyICVersionOff)
 }
 
 // fillSuper records super().name's plain function or builtin method fn, bound to self, for an
 // instance self, whose class's version tag covers the dicts of its MRO that the lookup read.
 func (r *Runtime) fillSuper(s *icSites, e int, self, cls Value, name string, fn, me Value) {
-	method := fn[0] == value.KindFunction || fn[0] == model.KBuiltin && isMethod(fn)
-	if self[0] != model.KObj || cls[0] != model.KClass || !method || me != self ||
+	method := fn.Kind == value.KindFunction || fn.Kind == model.KBuiltin && isMethod(fn)
+	if self.Kind != model.KObj || cls.Kind != model.KClass || !method || me != self ||
 		name == "__new__" || name == "__class__" || !r.icTakesFills(s, e) {
 		return
 	}
-	owner := r.instClass(mem.Ref(self[1]))
-	if owner[0] != model.KClass {
+	owner := r.instClass(mem.Ref(self.Payload))
+	if owner.Kind != model.KClass {
 		return
 	}
 	if v := r.assignVersion(owner); v != 0 {
-		r.icSet(s, e, value.PyICSuperMethod, v, uint32(owner[1]), tySuper, 0, uint32(cls[1]), fn)
+		r.icSet(s, e, value.PyICSuperMethod, v, uint32(owner.Payload), tySuper, 0, uint32(cls.Payload), fn)
 	}
 }

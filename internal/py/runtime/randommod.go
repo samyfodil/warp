@@ -22,8 +22,8 @@ var randomMembers []member
 // mtOf is self's generator, made and seeded from the clock and the host's entropy at its first use
 // when no seed() came first.
 func (r *Runtime) mtOf(self Value) (*mt19937, error) {
-	if self[0] == model.KObj {
-		if cell, off, ok := r.privateEntry(mem.Ref(self[1]), pkMT); ok {
+	if self.Kind == model.KObj {
+		if cell, off, ok := r.privateEntry(mem.Ref(self.Payload), pkMT); ok {
 			return &mt19937{&r.heap, uint32(r.heap.EntryRaw(cell, off).Payload)}, nil
 		}
 	}
@@ -35,17 +35,17 @@ func (r *Runtime) mtOf(self Value) (*mt19937, error) {
 	if err != nil {
 		return nil, err
 	}
-	if self[0] != model.KObj {
+	if self.Kind != model.KObj {
 		return nil, raise("TypeError", "descriptor requires a '_random.Random' object but received '%s'", r.typeName(self))
 	}
 	k, err := r.internKey(pkMT)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.heap.AppendProp(uint32(self[1]), k, value.FromPair(t), value.PropPrivate|value.PropWritable); err != nil {
+	if err := r.heap.AppendProp(uint32(self.Payload), k, t, value.PropPrivate|value.PropWritable); err != nil {
 		return nil, err
 	}
-	g := &mt19937{&r.heap, uint32(t[1])}
+	g := &mt19937{&r.heap, uint32(t.Payload)}
 	g.seedBig(r.entropySeed())
 	return g, nil
 }
@@ -96,7 +96,7 @@ func init() {
 	seed := func(r *Runtime, g *mt19937, args []Value) (Value, error) {
 		var n *big.Int
 		switch {
-		case len(args) == 0 || args[0][0] == model.KNone:
+		case len(args) == 0 || args[0].Kind == model.KNone:
 			n = r.entropySeed()
 		case isIntLike(args[0]):
 			n = new(big.Int).Abs(r.intOf(args[0]))
@@ -140,7 +140,7 @@ func init() {
 	})
 	add("setstate", 1, 1, func(r *Runtime, g *mt19937, args []Value) (Value, error) {
 		st := args[0]
-		if st[0] != model.KTuple {
+		if st.Kind != model.KTuple {
 			return Value{}, raise("TypeError", "state vector must be a tuple")
 		}
 		items := r.tupleItems(st)

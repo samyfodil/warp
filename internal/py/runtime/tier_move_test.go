@@ -24,9 +24,9 @@ func TestPyMoveTemplate(t *testing.T) {
 	r.incRef(shared) // held twice: a move over it leaves it alive
 	lonely, _ := r.newList(nil)
 	immortal, _ := r.newTuple([]Value{None})
-	*r.m.CellPrefixWord(mem.Ref(immortal[1])) |= rcImmortal
+	*r.m.CellPrefixWord(mem.Ref(immortal.Payload)) |= rcImmortal
 	dead, _ := r.newList(nil)
-	*r.m.CellPrefixWord(mem.Ref(dead[1])) |= rcDead
+	*r.m.CellPrefixWord(mem.Ref(dead.Payload)) |= rcDead
 	str, _ := r.newStr("s")
 	values := []Value{Int(3), Float(2.5), None, Bool(true), str, Value{}, shared, lonely, immortal, dead}
 	window := make([]byte, 16*4)
@@ -114,7 +114,7 @@ func TestPyClearTemplate(t *testing.T) {
 	r.incRef(shared)
 	lonely, _ := r.newList(nil)
 	dead, _ := r.newList(nil)
-	*r.m.CellPrefixWord(mem.Ref(dead[1])) |= rcDead
+	*r.m.CellPrefixWord(mem.Ref(dead.Payload)) |= rcDead
 	str, _ := r.newStr("s")
 	values := []Value{Int(3), None, str, Value{}, shared, lonely, dead}
 	window := make([]byte, 16*4)

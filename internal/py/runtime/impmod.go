@@ -35,20 +35,20 @@ func (r *Runtime) codeModule(c Value) (int, bool) {
 // execModule runs compiled-in module idx's body with globals as its namespace: the module in
 // sys.modules whose dict that is, or a module made around it.
 func (r *Runtime) execModule(idx int, globals Value) error {
-	if globals[0] != model.KDict {
+	if globals.Kind != model.KDict {
 		return raise("TypeError", "exec() globals must be a dict, not %s", r.typeName(globals))
 	}
 	var m Value
 	if r.sysModules != 0 {
 		_, mods := r.dictRecords(r.sysModules)
 		for _, x := range mods {
-			if x[0] == model.KModule && r.moduleDictValue(x) == globals {
+			if x.Kind == model.KModule && r.moduleDictValue(x) == globals {
 				m = x
 				break
 			}
 		}
 	}
-	if m[0] == 0 {
+	if m.Kind == 0 {
 		name := r.pyFunc(r.pyModuleFunc[idx]).Module
 		n, err := r.newStr(name)
 		if err != nil {
@@ -64,11 +64,11 @@ func (r *Runtime) execModule(idx int, globals Value) error {
 		if err != nil {
 			return err
 		}
-		if err := r.dictSetStr(mem.Ref(globals[1]), "__file__", f); err != nil {
+		if err := r.dictSetStr(mem.Ref(globals.Payload), "__file__", f); err != nil {
 			return err
 		}
 	}
-	body, err := r.newFunctionIn(r.pyModuleFunc[idx], 0, mem.Ref(globals[1]))
+	body, err := r.newFunctionIn(r.pyModuleFunc[idx], 0, mem.Ref(globals.Payload))
 	if err != nil {
 		return err
 	}
@@ -238,7 +238,7 @@ func init() {
 		if err != nil || !ok {
 			return None, err
 		}
-		return r.importModule(r.m.ReadString(mem.Ref(args[0][1])))
+		return r.importModule(r.m.ReadString(mem.Ref(args[0].Payload)))
 	})
 	impFn("_frozen_module_names", 0, 0, func(r *Runtime, args []Value) (Value, error) {
 		names := stdlib.FrozenNames()
