@@ -1,8 +1,6 @@
 package compiler
 
 import (
-	"slices"
-
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/value"
@@ -688,9 +686,7 @@ func (c *compiler) planAnnexB(fc *funcCompiler, body []ast.Stmt, funcsGlobal boo
 			// A name the eval ALSO var-declares stays on this list: step 7.a skips only the CREATE for it, while
 			// 7.b (the reached-position copy) runs regardless and is gated at runtime on membership of this list.
 			// `eval("if (1) function f(){} after = f; var f = 123")` must see the function in `after`.
-			if !slices.Contains(fc.annexBEvalNames, fn.Name) {
-				fc.annexBEvalNames = append(fc.annexBEvalNames, fn.Name)
-			}
+			fc.annexBEvalNames.add(fn.Name)
 			fc.annexBTargets[fn] = annexBTarget{varEnv: true}
 		case funcsGlobal:
 			fc.addGlobalVar(fn.Name)

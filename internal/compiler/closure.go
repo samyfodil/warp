@@ -231,7 +231,7 @@ func (fc *funcCompiler) isGlobalLexical(name string) bool {
 	for root.parent != nil {
 		root = root.parent
 	}
-	return slices.Contains(root.globalLexical, name)
+	return root.globalLexical.has(name)
 }
 
 // emitGlobalStore writes register src to the global binding `name`, routing a script-level lexical to

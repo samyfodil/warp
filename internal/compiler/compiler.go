@@ -1038,10 +1038,10 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	// SKIPPED for a direct eval (evalEnv): EvalDeclarationInstantiation already instantiates the eval's
 	// var names into the caller's variable environment (create-if-absent), so re-initializing here would
 	// reset an existing caller binding to undefined — `function(){ var x=1; eval("var x; x") }` must read 1.
-	if len(fc.globalVars) > 0 && !c.evalEnv {
+	if len(fc.globalVars.list) > 0 && !c.evalEnv {
 		u := fc.pushTemp()
 		fc.e.Emit(bytecode.OpLoadUndef, u, 0, 0)
-		for _, name := range fc.globalVars {
+		for _, name := range fc.globalVars.list {
 			fc.emitGlobalStore(name, u, 2)
 		}
 		fc.popTo(fc.tempBase)
@@ -1049,10 +1049,10 @@ func (c *compiler) compileProgram(p *ast.Program) {
 
 	// Bind script-level let/const as the TDZ sentinel (vs var's undefined): the name resolves but a
 	// read before its declaration runs is a ReferenceError (OpGetGlobal throws on the sentinel).
-	if len(fc.globalLexical) > 0 {
+	if len(fc.globalLexical.list) > 0 {
 		u := fc.pushTemp()
 		fc.e.Emit(bytecode.OpLoadTDZ, u, 0, 0)
-		for _, name := range fc.globalLexical {
+		for _, name := range fc.globalLexical.list {
 			fc.emitGlobalStore(name, u, 0) // → OpSetGlobalLex (these are all script-level lexicals)
 		}
 		fc.popTo(fc.tempBase)
@@ -1204,13 +1204,13 @@ func (c *compiler) compileProgram(p *ast.Program) {
 		// A direct-eval unit's var/function names are instantiated in the CALLER's var env by the VM, not
 		// pre-created as globals — so they go to the Eval* lists, leaving GlobalVars empty (no global
 		// pre-creation). Top-level let/const leaking is a deferred edge.
-		c.art.EvalVarNames = fc.globalVars
-		c.art.EvalFuncNames = fc.globalFuncs
-		c.art.EvalAnnexBNames = fc.annexBEvalNames
+		c.art.EvalVarNames = fc.globalVars.list
+		c.art.EvalFuncNames = fc.globalFuncs.list
+		c.art.EvalAnnexBNames = fc.annexBEvalNames.list
 	} else {
-		c.art.GlobalVars = fc.globalVars // the loader pre-creates these as undefined globals
-		c.art.GlobalLexicals = fc.globalLexical
-		c.art.GlobalFuncs = fc.globalFuncs
+		c.art.GlobalVars = fc.globalVars.list // the loader pre-creates these as undefined globals
+		c.art.GlobalLexicals = fc.globalLexical.list
+		c.art.GlobalFuncs = fc.globalFuncs.list
 	}
 }
 
@@ -2974,9 +2974,7 @@ func (c *compiler) emitHoistedFuncStore(n *ast.FuncDecl, idx int, fc *funcCompil
 	r := fc.pushTemp()
 	fc.emitMakeFunc(r, idx)
 	if funcsGlobal {
-		if !slices.Contains(fc.globalFuncs, n.Name) {
-			fc.globalFuncs = append(fc.globalFuncs, n.Name)
-		}
+		fc.globalFuncs.add(n.Name)
 		fc.emitGlobalStore(n.Name, r, 0) // a function declaration is var-like → global object
 	} else if !fc.emitStoreVar(n.Name, r) { // local / captured-local box
 		c.bail("function %q not hoisted", n.Name) // unreachable: collectDecls ran
@@ -4864,11 +4862,11 @@ type funcCompiler struct {
 	// closure (real script semantics). Ordered + deduped; nil in nested functions, whose vars are
 	// locals. compileProgram hoist-binds each to undefined, and a script-level VarDecl/read/write
 	// resolves through OpGetGlobal/OpSetGlobal (resolve returns !ok for them).
-	globalVars []string
+	globalVars nameList
 	// globalFuncs are the script-level function-declaration names (a subset of the var-scoped names,
 	// kept separately so the loader's GlobalDeclarationInstantiation check can apply the function-
 	// specific CanDeclareGlobalFunction rule). Ordered + deduped; nil in nested functions.
-	globalFuncs []string
+	globalFuncs nameList
 	// annexBEvalNames are a DIRECT-EVAL unit's Annex-B B.3.2.3 block-function names — the var bindings
 	// EvalDeclarationInstantiation creates in the CALLER's variable environment for a sloppy block-level
 	// function. Kept out of globalVars because the two lists feed different spec steps: globalVars
@@ -4876,7 +4874,7 @@ type funcCompiler struct {
 	// SyntaxError when an intervening scope already binds the name, while a block function is NOT a
 	// VarDeclaredName and step 9's Annex-B insertion has no such early error — `function f(){ let z;
 	// eval("{ function z(){} }") }` is legal. Ordered + deduped; nil outside a direct-eval unit.
-	annexBEvalNames []string
+	annexBEvalNames nameList
 	// lexical is the set of let/const local names in this function. Their slots start as the TDZ
 	// sentinel (OpLoadTDZ) at entry, a non-boxed local read is guarded by OpCheckTDZ, and a bare
 	// `let x;` writes undefined to leave the dead zone. globalLexical is the script-level equivalent:
@@ -4884,7 +4882,7 @@ type funcCompiler struct {
 	// which bind undefined). A captured-then-boxed lexical, an upvalue, or a global read throws on the
 	// sentinel in the VM directly, so only the non-boxed local read needs the compiler-emitted check.
 	lexical       map[string]bool
-	globalLexical []string
+	globalLexical nameList
 	// constNames / globalConst are the subset of lexical bindings declared `const` (local and
 	// script-level respectively). Assignment to a const binding is always a TypeError, so an
 	// assignment that resolves to one of these names compiles to OpThrowTypeError (after the RHS is
@@ -6054,9 +6052,7 @@ func (fc *funcCompiler) continueTarget(label string) *loopCtx {
 
 // addGlobalVar records a script-level var name (deduped, source order preserved).
 func (fc *funcCompiler) addGlobalVar(name string) {
-	if !slices.Contains(fc.globalVars, name) {
-		fc.globalVars = append(fc.globalVars, name)
-	}
+	fc.globalVars.add(name)
 }
 
 // markLexical records a let/const binding: a script-level one (funcsGlobal) is a global lexical
@@ -6068,9 +6064,7 @@ func (fc *funcCompiler) markLexical(name string, funcsGlobal bool) {
 		return
 	}
 	if funcsGlobal {
-		if !slices.Contains(fc.globalLexical, name) {
-			fc.globalLexical = append(fc.globalLexical, name)
-		}
+		fc.globalLexical.add(name)
 		return
 	}
 	if fc.lexical == nil {
