@@ -120,6 +120,11 @@ const (
 	HdrHostCall = 201
 	// HostCallAsync is HdrHostCall's mark for an async function's call (jitcore's handAsyncCall).
 	HostCallAsync = 2
+	// The async function bodies jitcore's handAsyncCall is running (u16, the two bytes after
+	// HdrHostCall). The kernel calls a body with its own return address in place of its caller's,
+	// which Go's unwinder cannot walk: a host call in one is made through its exit, not in place
+	// (handGoCall). At its ceiling the kernel hands the call off.
+	HdrAsyncBodies = 202
 	// The running realm's %Promise.prototype% (u32, the other half of HdrRealmID's word) while the
 	// promise protector holds, so that native code may do Promise.prototype.then; 0 when it does not.
 	HdrPromiseProto = 204

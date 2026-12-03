@@ -338,24 +338,23 @@ type VM struct {
 	hostYoung  []uint32
 
 	// goCallee names the VM in its arena's header, for the host calls machine code makes in place
-	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit.
+	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit, goCallErr the throw.
 	goCallee   jitcore.GoCalleeHolder
 	goCallLeft uint8
+	goCallErr  error
 
 	// fast is the fast variant's call in flight (GoCall), for the machine-code entry that catches a
 	// panic out of it (enterCaught), the innermost lowered one when fastCatchAt is loweredDepth+1, and
 	// fastOuter the calls in flight under the entries above (fastNest). fastArm is, per function, whether
 	// its entries from Go catch; fastEntryFn the function+1 of the innermost entry from Go that does
 	// not, which a call catching its own panic arms (fastGuarded). fastPanic is the throw such a panic
-	// makes (SetFastPanic), and fastLeft one a call that caught its own declined with, for the call's
-	// exit to throw.
+	// makes (SetFastPanic).
 	fast        fastLive
 	fastOuter   []fastLive
 	fastCatchAt int
 	fastArm     []bool
 	fastEntryFn uint32
 	fastPanic   func(p any) error
-	fastLeft    any
 
 	// try/catch handler stack: the records live in a pinned TagHandlers mem cell and the control words
 	// (depth, capacity, cell ref) in the mem header (HdrHandlerSP / HdrHandlerStack) so a lowered push/pop

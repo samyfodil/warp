@@ -23,8 +23,8 @@ func stackFrames(n int) int {
 	return stackFrames(n-1) + int(pad[n%len(pad)])
 }
 
-// hostHookEntry names the trampoline whose host hook (runHostHook) the running host call came
-// through, "" for none (the native driver's loop made it).
+// hostHookEntry names the trampoline whose code made the running host call, in place (handGoCall)
+// or through its host hook (runHostHook), "" for none (the native driver's loop made it).
 func hostHookEntry() string {
 	pcs := make([]uintptr, 64)
 	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs)])
@@ -32,7 +32,7 @@ func hostHookEntry() string {
 	for {
 		f, more := frames.Next()
 		fn := strings.Split(f.Function[strings.LastIndexByte(f.Function, '/')+1:], ".")[1]
-		if fn == "runHostHook" {
+		if fn == "runHostHook" || fn == "handGoCall" {
 			hooked = true
 		} else if hooked {
 			return fn
@@ -215,9 +215,9 @@ func TestFastHostCallMovesStackAndArena(t *testing.T) {
 		if entry != "callIn" {
 			via := "the driver's loop"
 			if entry != "" {
-				via = entry + "'s host hook"
+				via = entry + "'s code"
 			}
-			t.Errorf("the host call past the arena's move came through %s, want callIn's host hook", via)
+			t.Errorf("the host call past the arena's move came through %s, want callIn's code", via)
 		}
 	}
 }

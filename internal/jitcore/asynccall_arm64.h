@@ -26,6 +26,9 @@ TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  handoff
 	MOVWU const_hkPromiseProto(R1), R7
 	CBZ  R7, handoff
+	MOVHU const_hkAsyncBodies(R1), R7
+	ADD  $1, R7, R7
+	TBNZ $16, R7, handoff
 	// R12, R13: this.
 	TBNZ $0, R10, thisraw
 	MOVD (R3), R7
@@ -218,8 +221,14 @@ hsp:
 	MOVD R11, R0
 	MOVWU const_hkFnTabConsts(R6), R2
 	ADD  R1, R2, R2
+	MOVHU const_hkAsyncBodies(R1), R7
+	ADD  $1, R7, R7
+	MOVH R7, const_hkAsyncBodies(R1)
 	MOVD (R6), R9
 	CALL (R9)
+	MOVHU const_hkAsyncBodies(R1), R9
+	SUB  $1, R9, R9
+	MOVH R9, const_hkAsyncBodies(R1)
 	// R4: the charge frame. A park at an await or a return at the entry frame ends the call here.
 	ADD  R26, R1, R4
 	MOVD R0, const_hkACCode(R4)

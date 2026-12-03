@@ -2519,8 +2519,8 @@ xhandoff:
 	MOVB R8, const_hkRealm(SI)
 	JMP  handoff
 host:
-	// A host function whose flags name a builtin kernel: the kernel finishes the call. Any other the
-	// driver calls, told the function cell and the operands (mem.HdrHostCall).
+	// A host function whose flags name a builtin kernel: the kernel finishes the call. Any other Go
+	// makes in place (handGoCall), told the function cell and the operands.
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindHost
 	JNE  handoff
 	MOVL const_hkFuncFlags(SI)(AX*1), R9
@@ -2534,23 +2534,21 @@ host:
 hostexit:
 	MOVQ AX, const_hkScratch0(SI)
 	MOVQ CX, const_hkScratch1(SI)
-	TESTL $const_hkFuncGoFast, const_hkFuncFlags(SI)(AX*1)
-	JEQ  hostmark
 	JMP  ·handGoCall(SB)
-hostmark:
-	MOVB $1, const_hkHostCall(SI)
 handoff:
 	HANDOFF
 
-// handGoCall makes in place the call of a host function with a Go fast variant
-// (value.FuncFlagGoFast), entered from handCall with the function cell and the operands where a host
-// call's exit leaves them (HdrScratch0 and HdrScratch1). goCall makes it, told the arena and the
+// handGoCall makes in place the call of a host function, entered from handCall with the function
+// cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). goCall makes it, told the arena and the
 // exit's handoff: past an answer the code goes on at R11, the window and the constant pool moved
 // with the arena; past a decline it makes the exit. The word above the pushes is the return into the
 // trampoline that entered the code, so Go's unwinder walks from goCall through this frame to the
-// trampoline's.
+// trampoline's. In an async function's body (HdrAsyncBodies) that word is handAsyncCall's, which the
+// unwinder cannot walk: the call is made through the exit.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
+	CMPW const_hkAsyncBodies(SI), $0
+	JNE  declined
 	PUSHQ R11
 	PUSHQ DX
 	PUSHQ DI

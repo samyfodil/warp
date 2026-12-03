@@ -26,6 +26,8 @@ TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	CMPL const_hkPromiseProto(SI), $0
 	JEQ  handoff
+	CMPW const_hkAsyncBodies(SI), $-1
+	JEQ  handoff
 	// R12, R13: this.
 	TESTL $const_hkFnStrict, const_hkFnTabFlags(R9)
 	JNE  thisraw
@@ -242,7 +244,9 @@ hsp:
 	MOVL const_hkFnTabConsts(R9), DX
 	ADDQ SI, DX
 	MOVQ (R9), AX
+	INCW const_hkAsyncBodies(SI)
 	CALL AX
+	DECW const_hkAsyncBodies(SI)
 	// A park at an await or a return at the entry frame ends the call here.
 	MOVQ AX, const_hkACCode(SI)(R15*1)
 	MOVQ const_hkACEntry(SI)(R15*1), DX

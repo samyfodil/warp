@@ -2428,8 +2428,8 @@ xhandoff:
 	MOVB R7, const_hkRealm(R1)
 	B    handoff
 host:
-	// A host function whose flags name a builtin kernel: the kernel finishes the call. Any other the
-	// driver calls, told the function cell and the operands (mem.HdrHostCall).
+	// A host function whose flags name a builtin kernel: the kernel finishes the call. Any other Go
+	// makes in place (handGoCall), told the function cell and the operands.
 	CMP  $const_hkFuncKindHost, R7
 	BNE  handoff
 	MOVWU const_hkFuncFlags(R4), R16
@@ -2440,16 +2440,11 @@ host:
 	MOVD (R16)(R7<<3), R16
 	JMP  (R16)
 hostexit:
-	// R16: the function's flags.
 	SUB  R1, R4, R7
 	MOVD R7, const_hkScratch0(R1)
 	MOVD R9, const_hkScratch1(R1)
-	TBZ  $const_hkFuncGoFastBit, R16, hostmark
 	MOVD const_hkGoCall(R1), R16
 	JMP  (R16)
-hostmark:
-	MOVD $1, R7
-	MOVB R7, const_hkHostCall(R1)
 handoff:
 	HANDOFF
 
@@ -14591,9 +14586,8 @@ TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
 TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 	RET
 
-// handGoCall makes in place the call of a host function with a Go fast variant
-// (value.FuncFlagGoFast), entered from handCall, through HdrGoCall, with the function cell and the
-// operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). It lies past the
+// handGoCall makes in place the call of a host function, entered from handCall, through HdrGoCall,
+// with the function cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). It lies past the
 // kernels' code (Text), which may run from a copy, so it runs from Go's own and its call into Go is
 // one Go's unwinder walks. goCall makes it, told the arena and the
 // exit's handoff: past an answer the code goes on at R17, the window and the constant pool moved
@@ -14602,8 +14596,12 @@ TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 // goCall through this frame to the trampoline's; the assembler tracks the frame's size only through
 // an ADD or SUB of RSP. Its top word, 72(RSP), is left as it is: the trampoline's prologue saved the
 // frame pointer there (R29 names it). The template code keeps no value in a register across the call.
+// In an async function's body (HdrAsyncBodies) R30 is handAsyncCall's return, which the unwinder
+// cannot walk: the call is made through the exit.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
+	MOVHU const_hkAsyncBodies(R1), R3
+	CBNZ R3, declined
 	SUB  $80, RSP
 	MOVD R30, (RSP)
 	MOVD R1, 8(RSP)

@@ -225,14 +225,12 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				// the code past the call. The step makes the handoff's exit only if the call needs it; the
 				// catch below always does.
 				vm.mem.WriteUint8(mem.HdrHostCall, 0)
-				if p := vm.fastLeft; p != nil {
-					// The fast variant declined the call panicking (fastGuarded): the call throws.
-					vm.fastLeft = nil
-					err = vm.fastPanic(p)
-				} else if left := vm.goCallLeft; left != goCallMade {
+				if vm.goCallLeft == goCallMade {
+					// Made in place (GoCall): the call throws or suspends the run.
+					err, vm.goCallLeft, vm.goCallErr = vm.goCallErr, goCallNone, nil
+				} else {
 					err = vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
 				}
-				vm.goCallLeft = goCallNone
 				if err == nil && (vm.suspendKind == suspendNone || frame != termFrame) {
 					off = load.HandoffNext(code)
 					continue
@@ -309,84 +307,19 @@ type hostOut struct {
 }
 
 // HostExit is the driver's step of a host call (the handoff branch of driveNativeExits) where the code
-// makes it, in the trampoline (load.HostHook), which cleared the mark: a call that returns has the
-// trampoline resume the code past it in the frame HdrCurrent names again, as the driver's next entry
-// would; any other outcome goes to the driver (vm.run.out).
-//
-// It is hostCall and callHost in one for the call of the running realm and module whose step needs
-// nothing else (no census, no collection due, no bookkeeping pending); any other takes hostExit.
+// makes it, in the trampoline (load.HostHook), which cleared the mark. Machine code made the call in
+// place (GoCall) unless a state the slow way is for held: a call made there whose outcome does not
+// resume the code (a throw or a park) goes to the driver (vm.run.out); any other is hostExit's.
 func (vm *VM) HostExit(h *load.HostHook) {
-	m := vm.mem
-	// The header and the running frame's registers are in the arena by construction: read in place,
-	// from its base before the call and again after (a call may move it).
-	base := unsafe.Pointer(unsafe.SliceData(m.Bytes()))
-	cur := *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
-	frame, funcIdx := mem.Ref(uint32(cur)), int(uint32(cur>>32))
-	cell, ops := *(*uint32)(unsafe.Add(base, mem.HdrScratch0)), *(*uint64)(unsafe.Add(base, mem.HdrScratch1))
-	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
-	if hostIdx < uint32(len(vm.hostFast)) && vm.hostFast[hostIdx] != nil && vm.fastHostExit(h, cur) {
-		return
-	}
-	mid := vm.curMid
-	if *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.census != nil || vm.pendHost.set || ZZBaselineStepHook != nil ||
-		vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined ||
-		int(vm.fnRefMid(uint32(funcIdx))) != mid || hostIdx >= uint32(len(vm.hostFuncs)) || vm.hostFuncs[hostIdx] == nil ||
-		vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
-		vm.hostCallDepth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
+	if vm.goCallLeft == goCallNone {
 		vm.hostExit(h)
 		return
 	}
-	code := h.Code
-	pc := load.HandoffPC(code)
-	a, b, c := uintptr(uint16(ops)), uintptr(uint16(ops>>16)), uint16(ops>>32)
-	sp := *(*uint64)(unsafe.Add(base, mem.HdrStackSP))
-	realmMark, hostCell, saves := len(vm.realmSaves), vm.hostCell, len(vm.hostSaves)
-	p := &vm.pendHost
-	p.set, p.parked, p.fast, p.frame, p.idx, p.ip = true, false, false, frame, funcIdx, pc
-	vm.dropIdxMemo()
-	// enterHostActivation's charge, made only for a host activation right above another.
-	ha := hostActivation{mark: vm.hostFrameMark}
-	var err error
-	if used := uintptr(sp) - m.StackBase(); vm.hostCallDepth == 0 || used > ha.mark {
-		vm.hostFrameMark = used
-	} else {
-		ha, err = vm.chargeHostActivation(ha)
-	}
-	if err == nil {
-		depth := vm.hostCallDepth
-		vm.hostCallDepth = depth + 1
-		vm.hostCell = cell
-		win := unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize)
-		var args []value.Value
-		if c != 0 {
-			args = unsafe.Slice((*value.Value)(unsafe.Add(win, (b+2)*mem.SlotSize)), c)
-		}
-		var res value.Value
-		res, err = vm.hostFuncs[hostIdx](vm, *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
-		vm.hostCallDepth = depth
-		vm.leaveHostActivation(ha)
-		if err == nil {
-			base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
-			*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+a*mem.SlotSize)) = res
-		}
-	}
-	p.set = false
-	if len(vm.hostSaves) > saves {
-		vm.endHost(saves)
-	}
-	vm.hostCell = hostCell
-	vm.realmSaveRelease(realmMark)
-	base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
-	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = sp
-	if err != nil || vm.suspendKind != suspendNone && mem.Ref(uint32(cur)) == vm.run.term {
-		vm.hostOut(h, mem.Ref(uint32(cur)), int(uint32(cur>>32)), pc, err)
-		return
-	}
-	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
-	if vm.curMid != mid {
-		vm.useModule(mid)
-	}
-	vm.hostBack(h, cur, code)
+	vm.goCallLeft = goCallNone
+	err := vm.goCallErr
+	vm.goCallErr = nil
+	cur := vm.mem.ReadUint64(mem.HdrCurrent)
+	vm.hostOut(h, mem.Ref(uint32(cur)), int(uint32(cur>>32)), load.HandoffPC(h.Code), err)
 }
 
 // What a fast variant's call did (GoCall): answered it, declined it (the variant did or a state the
@@ -397,36 +330,6 @@ const (
 	fastDeclined
 	fastExitOwed
 )
-
-// fastHostExit makes the exit HostExit steps of a call of a function with a fast variant, which
-// machine code made in place (GoCall), where the call is made (goCallLeft), and reports whether it
-// did; where it did not, the call is the function's HostFunc's to make: the variant declined it, or
-// GoCall made no call, for a state the slow way is for, which holds at the exit too.
-func (vm *VM) fastHostExit(h *load.HostHook, cur uint64) bool {
-	left := vm.goCallLeft
-	if left == goCallNone {
-		return false
-	}
-	vm.goCallLeft = goCallNone
-	frame, funcIdx := mem.Ref(uint32(cur)), int(uint32(cur>>32))
-	if left == goCallDeclined {
-		return vm.fastLeftOut(h, frame, funcIdx)
-	}
-	vm.hostOut(h, frame, funcIdx, load.HandoffPC(h.Code), nil)
-	return true
-}
-
-// fastLeftOut has a declined call whose fast variant panicked (fastLeft) throw, and reports whether
-// it did; any other declined call is the function's HostFunc's to make.
-func (vm *VM) fastLeftOut(h *load.HostHook, frame mem.Ref, funcIdx int) bool {
-	p := vm.fastLeft
-	if p == nil {
-		return false
-	}
-	vm.fastLeft = nil
-	vm.hostOut(h, frame, funcIdx, load.HandoffPC(h.Code), vm.fastPanic(p))
-	return true
-}
 
 // fastLive is a fast variant's call in flight (GoCall), for the machine-code entry a panic out of the
 // variant unwinds to (enterCaught): its activation, its exit's code, the collection hold it took and
@@ -556,15 +459,16 @@ func (vm *VM) armFast() {
 }
 
 // fastGuarded is f's call under an entry that catches no panic out of it: a panic declines the call,
-// left for its exit to throw (fastLeft).
-func (vm *VM) fastGuarded(f FastHostFunc, this value.Value, args []value.Value) (res value.Value, ok bool) {
+// and is p.
+func (vm *VM) fastGuarded(f FastHostFunc, this value.Value, args []value.Value) (res value.Value, ok bool, p any) {
 	vm.armFast()
 	defer func() {
-		if p := recover(); p != nil {
-			vm.fastLeft, res, ok = p, value.Value{}, false
+		if p = recover(); p != nil {
+			res, ok = value.Value{}, false
 		}
 	}()
-	return f(this, args)
+	res, ok = f(this, args)
+	return
 }
 
 // fastPanicked is enterCaught's catch of p: the fast variant's call is left made, throwing.
@@ -580,77 +484,126 @@ func (vm *VM) fastPanicked(p any) uint64 {
 	return l.code
 }
 
-// What a call jitcore's handGoCall made in place leaves its exit (goCallLeft), for a function with a
-// fast variant: nothing (the variant was not run), the call to make by its HostFunc (the variant
-// declined it), or the exit only (the call is made).
+// What a call jitcore's handGoCall made in place leaves its exit (goCallLeft): nothing (it made no
+// call, for a state the exit's slow way is for), or the exit of the call made, which throws goCallErr
+// or, with none, suspends the run.
 const (
 	goCallNone uint8 = iota
-	goCallDeclined
 	goCallMade
 )
 
-// GoCall is jitcore.GoCallee's: the call machine code made in place of a host function with a fast
-// variant (jitcore's handGoCall), code the exit's code, made by the variant with its answer in the out
-// slot, where a call's result comes back. The variant runs with the pending host call its own
-// (pendingHost.fast) and collection held, which is all a call back into the VM from it needs; one
-// that made the call's bookkeeping (makeHost) has it undone as HostExit does. A fast variant does not
-// read new.target, which a call back into the VM hands over as any host call does. A call the variant
-// did not answer is left to the call's exit (goCallLeft), its function cell and operands where the
-// exit reads them.
+// GoCall is jitcore.GoCallee's: a host function's call machine code makes in place (jitcore's
+// handGoCall), code the exit's code, the answer in the out slot, where a call's result comes back. A
+// function with a fast variant has it make the call, and its HostFunc where it declines. A call not
+// made in place is left to the call's exit, its function cell and operands where the exit reads them.
+//
+// A HostFunc's call is made as the exit's slow way (hostExit) would make it for a call of the running
+// realm and module whose step needs nothing else: no new.target, no collection due, no bookkeeping
+// pending, no host activation right above another (enterHostActivation's charge); for any other it
+// makes no call. Its bookkeeping waits until something reads it (pendingHost).
 func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 	cell, ops := *(*uint32)(unsafe.Add(base, mem.HdrScratch0)), *(*uint64)(unsafe.Add(base, mem.HdrScratch1))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
-	if hostIdx >= uint32(len(vm.hostFast)) || *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set ||
+	if hostIdx >= uint32(len(vm.hostFuncs)) || *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set ||
 		vm.census != nil || ZZBaselineStepHook != nil {
 		return base, false
 	}
-	f := vm.hostFast[hostIdx]
-	if f == nil {
-		return base, false
-	}
 	cur := *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
-	b := uintptr(uint16(ops >> 16))
+	b, c := uintptr(uint16(ops>>16)), uint16(ops>>32)
 	win := unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize)
 	var args []value.Value
-	if n := uint16(ops >> 32); n != 0 {
-		args = unsafe.Slice((*value.Value)(unsafe.Add(win, (b+2)*mem.SlotSize)), n)
+	if c != 0 {
+		args = (*[1 << 16]value.Value)(unsafe.Add(win, (b+2)*mem.SlotSize))[:c:c]
 	}
 	p := &vm.pendHost
-	p.set, p.fast = true, true
-	// Under an entry that catches a panic out of the call (fastCatchAt), the call's record is the
-	// entry's to read; under any other, the call catches its own (fastGuarded).
-	l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
-	l.live, l.flushed, l.cur, l.code, l.depth = true, false, cur, code, vm.hostCallDepth
-	l.sp, l.realmMark, l.mid = *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), len(vm.realmSaves), vm.curMid
-	vm.hostCallDepth++
-	var res value.Value
-	var ok bool
-	if this := *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)); armed || vm.fastPanic == nil {
-		res, ok = f(this, args)
-	} else {
-		res, ok = vm.fastGuarded(f, this, args)
+	if f := vm.hostFast[hostIdx]; f != nil {
+		p.set, p.fast = true, true
+		// Under an entry that catches a panic out of the call (fastCatchAt), the call's record is the
+		// entry's to read; under any other, the call catches its own (fastGuarded).
+		l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
+		l.live, l.flushed, l.cur, l.code, l.depth = true, false, cur, code, vm.hostCallDepth
+		l.sp, l.realmMark, l.mid = *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), len(vm.realmSaves), vm.curMid
+		vm.hostCallDepth++
+		var res value.Value
+		var ok bool
+		var panicked any
+		if this := *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)); armed || vm.fastPanic == nil {
+			res, ok = f(this, args)
+		} else {
+			res, ok, panicked = vm.fastGuarded(f, this, args)
+		}
+		vm.hostCallDepth--
+		p.set, l.live = false, false
+		did := fastDeclined
+		if ok {
+			did = fastAnswered
+		}
+		if l.flushed {
+			did = vm.fastFlushed(l, did, res, ops)
+		}
+		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+		switch {
+		case did == fastAnswered:
+			*(*value.Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = res
+			return base, true
+		case did == fastExitOwed:
+			vm.goCallLeft = goCallMade
+			return base, false
+		case panicked != nil:
+			vm.goCallLeft, vm.goCallErr = goCallMade, vm.fastPanic(panicked)
+			return base, false
+		}
+		// Declined: the HostFunc makes the call, its arguments where they were.
+		win = unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize)
+		if c != 0 {
+			args = (*[1 << 16]value.Value)(unsafe.Add(win, (b+2)*mem.SlotSize))[:c:c]
+		}
 	}
-	vm.hostCallDepth--
-	p.set, l.live = false, false
-	did := fastDeclined
-	if ok {
-		did = fastAnswered
+	fn := vm.hostFuncs[hostIdx]
+	frame, funcIdx, mid := mem.Ref(uint32(cur)), uint32(cur>>32), vm.curMid
+	sp, mark, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostFrameMark, vm.hostCallDepth
+	used := uintptr(sp) - vm.mem.StackBase()
+	if fn == nil || vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined ||
+		vm.fnRefMid(funcIdx) != uint32(mid) || vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
+		depth != 0 && used <= mark ||
+		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
+		return base, false
 	}
-	if l.flushed {
-		did = vm.fastFlushed(l, did, res, ops)
+	realmMark, hostCell, saves := len(vm.realmSaves), vm.hostCell, len(vm.hostSaves)
+	p.set, p.parked, p.fast, p.frame, p.idx, p.ip = true, false, false, frame, int(funcIdx), load.HandoffPC(code)
+	vm.idxMemoOK = false
+	*(*uint64)(unsafe.Add(base, mem.HdrIdxFreeProto)) = 0
+	vm.hostFrameMark, vm.hostCallDepth, vm.hostCell = used, depth+1, cell
+	res, err := fn(vm, *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
+	vm.hostFrameMark, vm.hostCallDepth, vm.hostCell = mark, depth, hostCell
+	p.set = false
+	if len(vm.hostSaves) != saves || len(vm.realmSaves) != realmMark {
+		vm.goCallUnwind(saves, realmMark)
 	}
 	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
-	if did == fastAnswered {
-		*(*value.Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = res
-		return base, true
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = sp
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
+	if vm.curMid != mid {
+		vm.useModule(mid)
 	}
-	vm.goCallLeft = goCallDeclined
-	if did == fastExitOwed {
-		vm.goCallLeft = goCallMade
+	if err != nil || vm.suspendKind != suspendNone && frame == vm.run.term {
+		if err == nil {
+			*(*value.Value)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize+uintptr(uint16(ops))*mem.SlotSize)) = res
+		}
+		vm.goCallLeft, vm.goCallErr = goCallMade, err
+		return base, false
 	}
-	*(*uint64)(unsafe.Add(base, mem.HdrScratch0)) = uint64(cell)
-	*(*uint64)(unsafe.Add(base, mem.HdrScratch1)) = ops
-	return base, false
+	*(*value.Value)(unsafe.Add(base, uintptr(sp)+mem.FrameHeaderSize)) = res
+	return base, true
+}
+
+// goCallUnwind ends what a call GoCall made left past saves host call bookkeepings and realmMark
+// realm switches.
+func (vm *VM) goCallUnwind(saves, realmMark int) {
+	if len(vm.hostSaves) > saves {
+		vm.endHost(saves)
+	}
+	vm.realmSaveRelease(realmMark)
 }
 
 // hostBack has the trampoline resume the code past a host call as the return stub resumes a caller:

@@ -86,7 +86,7 @@ func (vm *VM) SetFastPanic(f func(p any) error) { vm.fastPanic = f }
 func (vm *VM) DefineHostFunc(fn HostFunc) (value.Value, error) { return vm.defineHost(fn, nil) }
 
 // DefineFastHostFunc is DefineHostFunc for a function with a fast variant, which machine code calls
-// in its place (HostExit).
+// in its place (GoCall).
 func (vm *VM) DefineFastHostFunc(fn HostFunc, fast FastHostFunc) (value.Value, error) {
 	return vm.defineHost(fn, fast)
 }
@@ -99,11 +99,7 @@ func (vm *VM) defineHost(fn HostFunc, fast FastHostFunc) (value.Value, error) {
 		vm.releaseHostID(id)
 		return f, err
 	}
-	cell := vm.objInternal(f.Ref())
-	if fast != nil {
-		vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagGoFast)
-	}
-	vm.hostOwner[id] = cell
+	vm.hostOwner[id] = vm.objInternal(f.Ref())
 	vm.hostYoung = append(vm.hostYoung, id)
 	return f, nil
 }

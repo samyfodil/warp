@@ -684,6 +684,7 @@ const (
 	hkCurrent      = mem.HdrCurrent
 	hkRealm        = mem.HdrRealmID
 	hkHostCall     = mem.HdrHostCall
+	hkAsyncBodies  = mem.HdrAsyncBodies
 	hkGlobalVal    = mem.HdrGlobalThisPayload
 	hkScratch0     = mem.HdrScratch0
 	hkScratch1     = mem.HdrScratch1
@@ -894,8 +895,6 @@ const (
 	hkPropValue     = value.PropValueOff
 	hkFuncFlags     = mem.CellHeaderSize + value.FuncFlagsOff
 	hkNativeShift   = value.FuncFlagNativeShift
-	hkFuncGoFast    = value.FuncFlagGoFast
-	hkFuncGoFastBit = value.FuncFlagGoFastBit
 	hkGoCallee      = mem.HdrGoCallee
 	hkGoCall        = mem.HdrGoCall
 	hkCtorCapShift  = value.FuncFlagCtorCapShift
