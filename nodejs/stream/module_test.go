@@ -35,3 +35,6 @@ func TestLegacy(t *testing.T) { nodetest.Check(t, "testdata/legacy.js", nil) }
 
 // The flag getters (destroyed, writable, writableEnded, closed, readableEnded) read from hot code.
 func TestStateGetters(t *testing.T) { nodetest.Check(t, "testdata/state_getters.js", nil) }
+
+// duplexPair: data, end, zero-length writes, object mode and backpressure between the two sides.
+func TestDuplexPair(t *testing.T) { nodetest.Check(t, "testdata/duplexpair.js", nil) }
