@@ -36,11 +36,42 @@ func (vm *VM) notConstructorError(v value.Value, s errSite) error {
 	return vm.typeErr(vm.calleeOrDefault(v, s, callsite.Construct) + " is not a constructor")
 }
 
+// calleeKey is a call site whose callee a TypeError names, and calleeText what it is named there.
+type calleeKey struct {
+	art     *bytecode.Artifact
+	idx, ip int
+	kind    callsite.Kind
+}
+
+type calleeText struct {
+	name  string
+	found bool
+}
+
+// maxCallees bounds the call sites whose callee text is kept, as code made by eval can have any
+// number of them.
+const maxCallees = 4096
+
 func (vm *VM) calleeOrDefault(v value.Value, s errSite, kind callsite.Kind) string {
-	if text, top, module, off, ok := vm.siteSource(s); ok {
-		if name, ok := callsite.Callee(text, top, module, off, kind); ok {
-			return name
+	// Finding the callee re-parses the code around the call: a script that throws there in a loop
+	// would pay for it at every throw.
+	s = vm.siteOnTop(s)
+	if s.art == nil {
+		return vm.defaultCallSite(v)
+	}
+	k := calleeKey{s.art, s.idx, s.ip, kind}
+	t, seen := vm.callees[k]
+	if !seen {
+		if text, top, module, off, ok := vm.siteSource(s); ok {
+			t.name, t.found = callsite.Callee(text, top, module, off, kind)
 		}
+		if vm.callees == nil || len(vm.callees) >= maxCallees {
+			vm.callees = make(map[calleeKey]calleeText)
+		}
+		vm.callees[k] = t
+	}
+	if t.found {
+		return t.name
 	}
 	return vm.defaultCallSite(v)
 }
@@ -96,14 +127,7 @@ func (vm *VM) destructureError(v value.Value, s errSite) error {
 // siteSource locates s in the source: the text to re-parse (the function's own, or its unit's for
 // top-level code) and the offset of the instruction's position in it. ok is false without a source.
 func (vm *VM) siteSource(s errSite) (text string, top, module bool, off int, ok bool) {
-	if s.top {
-		frames, _ := vm.captureTrace(1, 0, false)
-		if len(frames) == 0 || frames[0].ip < 0 {
-			return "", false, false, 0, false
-		}
-		m, idx := vm.frameProto(frames[0])
-		s.art, s.idx, s.ip = m.art, idx, int(frames[0].ip)
-	}
+	s = vm.siteOnTop(s)
 	art := s.art
 	if art == nil || art.Source == "" || s.idx < 0 || s.idx >= len(art.Funcs) || s.ip < 0 {
 		return "", false, false, 0, false
@@ -122,6 +146,20 @@ func (vm *VM) siteSource(s errSite) (text string, top, module bool, off int, ok 
 		return "", false, false, 0, false
 	}
 	return f.SourceText, false, false, off - start, true
+}
+
+// siteOnTop is s with the running frame's instruction in place of top, or no instruction if there is
+// no frame there.
+func (vm *VM) siteOnTop(s errSite) errSite {
+	if !s.top {
+		return s
+	}
+	frames, _ := vm.captureTrace(1, 0, false)
+	if len(frames) == 0 || frames[0].ip < 0 {
+		return errSite{}
+	}
+	m, idx := vm.frameProto(frames[0])
+	return errSite{art: m.art, idx: idx, ip: int(frames[0].ip), spread: s.spread}
 }
 
 // sourceStart is where text, a function's source, occurs in src around offset off.

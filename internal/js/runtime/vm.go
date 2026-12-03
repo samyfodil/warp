@@ -160,6 +160,8 @@ type VM struct {
 	// evalMod memoizes an eval module by its artifact-cache key, so a source whose artifact was evicted
 	// and recompiled reuses its module. See registerEvalModule.
 	evalMod map[evalModKey]int
+	// callees memoizes the callee text of the call sites a TypeError was thrown at (calleetext.go).
+	callees map[calleeKey]calleeText
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
 	// stable resolvedPath, used as the dedup key (moduleByPath) and as the referrer for nested imports.
@@ -1361,6 +1363,7 @@ func (vm *VM) load(art *bytecode.Artifact) error {
 	vm.modules = nil
 	vm.fnMid = nil
 	vm.moduleByArt = nil
+	vm.callees = nil
 	vm.moduleByPath = nil
 	vm.moduleSources = nil   // the [[ModuleSource]] objects went with the module records
 	vm.anyDeferredNs = false // the deferred namespaces went with the module table
