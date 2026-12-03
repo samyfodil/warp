@@ -23,9 +23,9 @@ const childEnv = "NODETEST_CHILD"
 // CheckChild is CheckProcess for a case that uses the process's own stdio (process.stdin,
 // process.stdout, fds 0-2): it runs in a child process, this test binary again running only the
 // test named child (which calls RunChild), with stdout and stderr pipes and stdin a pipe carrying
-// <case>.stdin (empty when there is none), as gen.js --process ran it under node. There print
-// writes to the real stdout, as console.log does in node, so the prints and the stream writes
-// interleave as they did in node's run. It compares stdout, the exit code and stderr (as
+// <case>.stdin (empty when there is none), as gen.js --process ran it under node. There print is
+// console.log, as gen.js makes it, so the prints and the stream writes go through process.stdout
+// as they did in node's run. It compares stdout, the exit code and stderr (as
 // NormalizeStderr leaves it) with the case's Recording of each.
 func CheckChild(t *testing.T, file, child string) {
 	t.Helper()
@@ -77,8 +77,8 @@ func CheckChild(t *testing.T, file, child string) {
 	}
 }
 
-// RunChild is the child side of CheckChild: in the child it runs the case (print writing to the
-// real stdout, TMP a fresh directory, the loop's stderr the real one) and exits with its exit code
+// RunChild is the child side of CheckChild: in the child it runs the case (print console.log, TMP a
+// fresh directory, the loop's stderr the real one) and exits with its exit code
 // before the testing package prints anything; anywhere else it skips t.
 func RunChild(t *testing.T) {
 	spec, ok := os.LookupEnv(childEnv)
@@ -103,26 +103,8 @@ func RunChild(t *testing.T) {
 		if err := vm.Set("TMP", tmp); err != nil {
 			return err
 		}
-		str, err := vm.Get("String")
-		if err != nil {
-			return err
-		}
-		print, err := vm.NewFunction("print", func(call js.FunctionCall) (js.Value, error) {
-			parts := make([]string, len(call.Arguments))
-			for k, a := range call.Arguments {
-				s, err := vm.Call(str, js.Value{}, a)
-				if err != nil {
-					return js.Value{}, err
-				}
-				parts[k] = s.String()
-			}
-			os.Stdout.WriteString(strings.Join(parts, " ") + "\n")
-			return js.Value{}, nil
-		})
-		if err != nil {
-			return err
-		}
-		return vm.Set("print", print)
+		_, err := vm.RunString(`globalThis.print = (...a) => console.log(a.map(String).join(' '));`)
+		return err
 	}
 	err = loop.Run(func(vm *js.Runtime) {
 		if err := prepare(vm); err != nil {
