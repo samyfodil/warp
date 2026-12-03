@@ -3,9 +3,9 @@ package runtime
 import "testing"
 
 // handPropSet reads a receiver's object flags only once it knows the receiver is an object or a
-// function: a Number's payload is its f64 bits, and one with low bits set (a time in seconds, as
-// Google's search page writes a symbol onto) once read flags far out of the arena. A write to a
-// primitive is ignored, or throws in strict code. Each row is node's value on both tiers.
+// function: a Number's payload is its f64 bits, and one with low bits set (a time in seconds with a
+// fraction, as here) once read flags far out of the arena. A write to a primitive is ignored, or
+// throws in strict code. Each row is node's value on both tiers.
 func TestPrimitiveReceiverPropertyWrites(t *testing.T) {
 	runTierStringCases(t, []tierStringCase{
 		{"P1 symbol key on a number", `(function(){ var s=Symbol('s'); var r=0; for(var i=0;i<40;i++){ var n=1860000000.123+i; n[s]=i; r+=(n[s]===undefined) } return String(r) })()`, "40"},
