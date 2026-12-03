@@ -199,6 +199,8 @@ type Runtime struct {
 	// list under zzFreeQuarantine.
 	freeBuf []mem.Ref
 	zzFreed map[mem.Ref]bool
+	// sealedOwner is the sealed object that holds each sealed storage cell (tenureStartup).
+	sealedOwner map[mem.Ref]mem.Ref
 	// zzMarkCheck makes every marking step mark again without the tracer's kind rules and compare
 	// (zzMarkDiff); zzMarkChecks counts the comparisons. Tests set it.
 	zzMarkCheck  bool

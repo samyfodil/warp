@@ -123,3 +123,80 @@ func TestSealedObjectsDie(t *testing.T) {
 		t.Fatalf("a sealed heap changes what dies: %q, with the heap sealed %q", plain, stress)
 	}
 }
+
+// A builtin that mutates a sealed container stores into it through the write barrier: a list sealed
+// at start-up grows, from machine code and from the interpreter, and keeps what it was given.
+func TestSealedKernelStore(t *testing.T) {
+	const src = "import sys\ndef grow(p):\n    for i in range(200):\n        p.append(str(i) * 9)\n" +
+		"grow(sys.argv)\nprint(''.join(sys.argv[-200:]) == ''.join(str(i) * 9 for i in range(200)))\n"
+	for _, noNative := range []bool{false, true} {
+		art, err := compiler.Compile(src, "t.py")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out progOut
+		opts := Options{Out: &out, Host: hostos.Real(), GCStress: true, NoNative: noNative}
+		opts.Config.Flags.NoSite = 1
+		r, err := New(art, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Run(); err != nil {
+			t.Fatalf("NoNative=%v: %v", noNative, err)
+		}
+		if got := out.String(); got != "True\n" {
+			t.Fatalf("NoNative=%v: %q", noNative, got)
+		}
+	}
+}
+
+// What a sealed list's storage held before it grew is not traced again: the items it named may have
+// died, and their cells been freed, since.
+func TestSealedStorageReplaced(t *testing.T) {
+	defer func(q bool) { zzFreeQuarantine = q }(zzFreeQuarantine)
+	zzFreeQuarantine = true
+	r, l := sealedRuntime(t)
+	young, err := r.newList([]Value{None})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.listSet(l, 0, young)
+	r.dropRoots(0)
+	old := r.listItems(l)
+	for r.listItems(l) == old {
+		if err := r.listAppend(l, None); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.listSet(l, 0, None)
+	r.deaths()
+	for range 2 * stressFullEvery {
+		r.collect(true)
+	}
+}
+
+// A sealed container that dies by count lets go of what it holds: the young list only it held dies
+// with it, and a walk of its children sees them.
+func TestSealedContainerReleases(t *testing.T) {
+	defer func(q bool) { zzFreeQuarantine = q }(zzFreeQuarantine)
+	zzFreeQuarantine = true
+	r, l := sealedRuntime(t)
+	young, err := r.newList([]Value{None})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.listSet(l, 0, young)
+	r.dropRoots(0)
+	seen := 0
+	r.forChildren(l, func(Value) { seen++ })
+	if seen != r.listLen(l) {
+		t.Fatalf("a walk of the sealed list's children saw %d of its %d items", seen, r.listLen(l))
+	}
+	for *r.m.CellPrefixWord(l)>>16 != 0 {
+		r.decRef(Value{model.KList, uint64(l)})
+	}
+	r.deaths()
+	if !r.zzFreed[mem.Ref(young[1])] {
+		t.Fatal("the young list the dead sealed list held was not let go")
+	}
+}

@@ -27,6 +27,9 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 	if len(args)+2 > len(buf) {
 		region = make([]value.Value, 0, len(args)+2)
 	}
+	if k >= jitcore.NumHand && jitcore.GenBuiltins[k-jitcore.NumHand].Mutates && len(args) > 0 {
+		r.rememberReceiver(args[0])
+	}
 	region = append(region, value.Value{}, value.Value{})
 	for _, a := range args {
 		region = append(region, value.FromPair(a))

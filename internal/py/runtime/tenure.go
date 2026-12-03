@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -12,9 +13,13 @@ import (
 // cell goes through mem.Barrier, which puts the cell in the remembered set; the marking re-traces
 // those cells, so a young string, byte string or big int that only a sealed container holds is
 // kept. Counted objects need no barrier to be found (the count walk marks them), but every store
-// is barriered alike. The sealed objects still die by count: their finalizers run and their weak
-// references clear as any object's do; only their cells are never reused, and a cycle made of
-// nothing but sealed objects is not collected.
+// is barriered alike. The kernels that mutate a container (kbuild.Def.Mutates) decline a sealed one
+// from machine code, and their Go entry remembers it before the run. A remembered storage cell is
+// traced through the sealed object that holds it, the one it was sealed with (sealedOwner), so that
+// a cell its holder has since left behind for a larger one is never traced again, and what a dead
+// sealed object held is not traced either. The sealed objects still die by count: their finalizers
+// run, what they hold is let go and their weak references clear as any object's do; only their
+// cells are never reused, and a cycle made of nothing but sealed objects is not collected.
 
 // stressFullEvery is how many collections of a tenured heap under the stress option pass before
 // one checks the whole sealed prefix for a store the barrier missed (verifyBarriers).
@@ -31,6 +36,43 @@ func (r *Runtime) tenureStartup() {
 		u.tenured = true
 	}
 	r.m.Tenure()
+	r.m.WriteUint32(mem.HdrPyTenureBase, uint32(r.m.TenureBase()))
+	r.sealedOwner = map[mem.Ref]mem.Ref{}
+	var cells []mem.Ref
+	r.m.WalkTenured(func(ref mem.Ref, h *mem.CellHeader) bool {
+		if h.Tag != value.TagObject {
+			return true
+		}
+		var ok bool
+		if cells, ok = r.objectStorage(ref, cells[:0]); ok {
+			for _, c := range cells {
+				r.sealedOwner[c] = ref
+			}
+		}
+		return true
+	})
+}
+
+// rememberReceiver is the write barrier of a builtin that mutates the container it is called on,
+// before its machine code runs.
+func (r *Runtime) rememberReceiver(v Value) {
+	switch v[0] {
+	case model.KList, model.KDict, model.KSet, model.KByteArray:
+		r.m.Barrier(mem.Ref(v[1]))
+	}
+}
+
+// sealedDead says the sealed cell c died by count, which let go of what it held.
+func (r *Runtime) sealedDead(c mem.Ref) bool {
+	return *r.m.CellPrefixWord(c)&rcDead != 0
+}
+
+// sealedHome is the sealed cell that holds c's contents: the object c's storage belongs to, else c.
+func (r *Runtime) sealedHome(c mem.Ref) mem.Ref {
+	if o, ok := r.sealedOwner[c]; ok {
+		return o
+	}
+	return c
 }
 
 // marked says cell ref survives the collection in progress: it is marked or pinned, or sealed.
@@ -41,6 +83,9 @@ func (r *Runtime) marked(ref mem.Ref) bool {
 // traceSealed pushes what the sealed cell c holds, as the marking of an object reaches it.
 func (r *Runtime) traceSealed(c mem.Ref) {
 	t := &r.tracer
+	if r.sealedDead(c) {
+		return
+	}
 	switch r.m.Cell(c).Tag {
 	case mem.TagFree:
 	case value.TagObject:
@@ -57,7 +102,7 @@ func (r *Runtime) traceSealed(c mem.Ref) {
 // markRemembered marks what the sealed cells stored into since the seal reach.
 func (r *Runtime) markRemembered() {
 	for _, c := range r.m.Remembered() {
-		r.traceSealed(c)
+		r.traceSealed(r.sealedHome(c))
 	}
 }
 
@@ -67,7 +112,7 @@ func (r *Runtime) markRemembered() {
 func (r *Runtime) verifyBarriers() {
 	pre, preWeak := r.m.SaveMarks(), slices.Clone(r.tracer.Weak)
 	r.m.WalkTenured(func(ref mem.Ref, h *mem.CellHeader) bool {
-		if h.GCFlags&mem.FlagRemembered == 0 {
+		if _, held := r.sealedOwner[ref]; !held && h.GCFlags&mem.FlagRemembered == 0 {
 			r.traceSealed(ref)
 		}
 		return true
