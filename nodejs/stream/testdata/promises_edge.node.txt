@@ -1,0 +1,6 @@
+promise class true Promise
+finished class true
+iterator getter boom
+after iterator getter resolved
+state getter rs getter
+after state getter resolved

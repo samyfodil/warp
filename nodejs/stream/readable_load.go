@@ -290,6 +290,9 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		}
 		return v.Keep(), nil
 	}
+	if m.promise, err = primordial(r, "Promise"); err != nil {
+		return nil, err
+	}
 	ee, err := require.Require(r, "events")
 	if err != nil {
 		return nil, err

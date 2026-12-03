@@ -3,7 +3,6 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
-	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -688,7 +687,7 @@ func (m *eosModule) eosWeb(stream, signal, callback js.Value) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
-	then, err := goutil.Global(m.r, "Promise", "prototype", "then")
+	then, err := primordial(m.r, "PromisePrototypeThen")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -788,7 +787,7 @@ func (m *eosModule) finished(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	promise, err := goutil.Global(r, "Promise")
+	promise, err := primordial(r, "Promise")
 	if err != nil {
 		return js.Value{}, err
 	}

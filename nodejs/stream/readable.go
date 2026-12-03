@@ -31,6 +31,7 @@ type readableMod struct {
 	updateListeningNT, endReadableNT, endWritableNT       js.Value
 	iterResumeFn, iterYieldOK, iterRejected               js.Value
 	iterReturnOK, iterReturnRejected, iterProto           js.Value
+	promise                                               js.Value
 	valueSyms                                             [4]js.Value
 	f                                                     *fromMod
 

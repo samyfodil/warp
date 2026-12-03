@@ -46,3 +46,10 @@ func TestFrom(t *testing.T) { nodetest.Check(t, "testdata/from.js", nil) }
 // The module's own surface: key order, operator methods, promises and promisify.custom getters,
 // legacy helpers, and stream/promises.
 func TestModule(t *testing.T) { nodetest.Check(t, "testdata/module.js", nil) }
+
+// stream/promises: errors thrown by getters while pipeline classifies its last argument, and
+// a replaced global Promise.
+func TestPromisesEdge(t *testing.T) { nodetest.Check(t, "testdata/promises_edge.js", nil) }
+
+// Readable.from awaits a promise of a subclass with the thenable jobs the engine adds.
+func TestFromSubclass(t *testing.T) { nodetest.Check(t, "testdata/from_subclass.js", nil) }

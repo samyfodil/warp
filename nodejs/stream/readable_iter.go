@@ -264,13 +264,23 @@ func (m *readableMod) iterSettle(it, value js.Value, done, reject bool) error {
 	return r.ResolvePromise(p, res)
 }
 
-// iterAwait reacts to v as await would, calling ok or rejected with (it, result).
+// iterAwait reacts to v as await would, calling ok or rejected with (it, result): a promise
+// whose constructor is not %Promise% is wrapped, as PromiseResolve does.
 func (m *readableMod) iterAwait(it, v, ok, rejected js.Value) error {
 	r := m.r
 	p := v
-	if _, _, isPromise, err := r.PromiseState(v); err != nil {
+	_, _, isPromise, err := r.PromiseState(v)
+	if err != nil {
 		return err
-	} else if !isPromise {
+	}
+	if isPromise {
+		ctor, err := v.Get("constructor")
+		if err != nil {
+			return err
+		}
+		isPromise = ctor.StrictEquals(m.promise)
+	}
+	if !isPromise {
 		if p, err = r.NewPendingPromise(); err != nil {
 			return err
 		}

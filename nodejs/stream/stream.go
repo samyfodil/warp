@@ -2,7 +2,6 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -223,8 +222,17 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 		return err
 	}
 	isStreamLike := func(v js.Value) (bool, error) {
+		u.err = nil
+		defer func() { u.err = nil }()
+		if u.isNode(v) || u.err != nil {
+			return true, u.err
+		}
 		iterable, err := u.isIterable(v, js.Value{})
-		return u.isNode(v) || iterable || u.isWebStream(v), err
+		if iterable || err != nil {
+			return true, err
+		}
+		web := u.isWebStream(v)
+		return web, u.err
 	}
 	pl, err := streamRequire(r, "internal/streams/pipeline", "pipelineImpl")
 	if err != nil {
@@ -237,7 +245,7 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 	if _, err := builtin.Require(r, "stream"); err != nil {
 		return err
 	}
-	promise, err := goutilGlobal(r, "Promise")
+	promise, err := primordial(r, "Promise")
 	if err != nil {
 		return err
 	}
@@ -312,8 +320,13 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 	return exports.Set("pipeline", pipeline)
 }
 
-func goutilGlobal(r *js.Runtime, name string) (js.Value, error) {
-	v, err := goutil.Global(r, name)
+// primordial is node's primordials[name], kept: user code cannot replace it.
+func primordial(r *js.Runtime, name string) (js.Value, error) {
+	prim, err := builtin.Primordials(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	v, err := prim.Get(name)
 	return v.Keep(), err
 }
 
