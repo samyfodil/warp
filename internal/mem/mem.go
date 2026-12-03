@@ -848,6 +848,13 @@ func (m *Memory) Free(ref Ref) {
 		*c = [3]uint64{}
 	}
 	h := m.cellAt(uintptr(ref))
+	if uintptr(ref) < m.tenureBase {
+		// The sealed prefix is never reallocated: a cell freed there only stops being a cell.
+		h.Tag = TagFree
+		h.GCFlags = 0
+		m.Unpin(ref)
+		return
+	}
 	sz := h.Size
 	h.Tag = TagFree
 	h.GCFlags = 0
@@ -895,14 +902,38 @@ func (m *Memory) Walk(visit func(ref Ref, h *CellHeader) bool) {
 	}
 }
 
-// CountPrefixed walks the heap as Walk does, without a call per cell: it counts each cell whose prefix
+// WalkYoung is Walk over the collected heap alone, above the sealed prefix Tenure made.
+func (m *Memory) WalkYoung(visit func(ref Ref, h *CellHeader) bool) {
+	m.retireLAB()
+	for off := m.tenureBase; off < m.heapNext(); {
+		ref, h, next := m.blockAt(off)
+		if !visit(ref, h) {
+			return
+		}
+		off = next
+	}
+}
+
+// WalkTenured is Walk over the sealed prefix alone.
+func (m *Memory) WalkTenured(visit func(ref Ref, h *CellHeader) bool) {
+	m.retireLAB()
+	for off := m.heapBase; off < m.tenureBase; {
+		ref, h, next := m.blockAt(off)
+		if !visit(ref, h) {
+			return
+		}
+		off = next
+	}
+}
+
+// CountPrefixed walks the collected heap, above the sealed prefix, as Walk does, without a call per cell: it counts each cell whose prefix
 // word w has no bit of none and is at least least or has a bit of some, and of those it appends each
 // unmarked one to pinned when it is pinned and to u otherwise. The cells must have a prefix word
 // (SetCellPrefix).
 func (m *Memory) CountPrefixed(none, some, least uint64, u, pinned []Ref) ([]Ref, []Ref, int) {
 	m.retireLAB()
 	total := 0
-	for off, end := m.heapBase, m.heapNext(); off < end; {
+	for off, end := m.tenureBase, m.heapNext(); off < end; {
 		ref, h, next := m.blockAt(off)
 		off = next
 		if h.Tag == TagFree {

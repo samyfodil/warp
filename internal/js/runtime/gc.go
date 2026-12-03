@@ -241,7 +241,7 @@ func (vm *VM) markRemembered() {
 		case value.TagObject:
 			vm.markObjectBody(uint32(ref))
 		case value.TagPropExt:
-			vm.markExtBlockChain(uint32(ref))
+			vm.tracer.MarkExtBlockChain(uint32(ref))
 		case value.TagValueBox:
 			vm.markPush(vm.readBox(uint32(ref)))
 		case value.TagEnv:
@@ -256,31 +256,6 @@ func (vm *VM) markRemembered() {
 		}
 	}
 	vm.markReachable(value.Undefined) // drain everything the arms pushed (Undefined itself is a no-op)
-}
-
-// markExtBlockChain walks a property-extension block STANDALONE: every slot with a non-zero
-// name that is not tombstoned is traced like a live entry. Sound because an unused slot's name and
-// flags words are always zero (blocks are alloc-zeroed; delete/compaction zero a vacated slot).
-// The walk continues into YOUNG successor blocks and stops at a tenured one, which sits in the
-// remembered set on its own if mutated.
-func (vm *VM) markExtBlockChain(ref uint32) {
-	for ref != 0 {
-		n := int(vm.mem.Cell(mem.Ref(ref)).Size-mem.CellHeaderSize-value.ExtEntriesOff) / value.PropEntrySize
-		for j := 0; j < n; j++ {
-			eOff := value.ExtEntriesOff + j*value.PropEntrySize
-			nameRef := vm.readU32(ref, eOff+value.PropNameOff)
-			if nameRef == 0 || vm.readU32(ref, eOff+value.PropFlagsOff)&value.PropDeleted != 0 {
-				continue
-			}
-			vm.markEntrySlot(ref, eOff, nameRef)
-		}
-		next := vm.readU32(ref, value.ExtNextOff)
-		if next == 0 || vm.mem.IsTenured(mem.Ref(next)) {
-			return
-		}
-		vm.mem.Mark(mem.Ref(next))
-		ref = next
-	}
 }
 
 // tenureBuiltins seals everything live right after builtin installation as the immortal heap

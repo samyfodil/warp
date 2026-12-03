@@ -309,6 +309,32 @@ func (t *Tracer) MarkObjectBody(ref uint32) {
 	t.MarkShape(t.H.Shape(ref))
 }
 
+// MarkExtBlockChain walks a property-extension block STANDALONE: every slot with a non-zero
+// name that is not tombstoned is traced like a live entry. Sound because an unused slot's name and
+// flags words are always zero (blocks are alloc-zeroed; delete/compaction zero a vacated slot).
+// The walk continues into YOUNG successor blocks and stops at a tenured one, which sits in the
+// remembered set on its own if mutated.
+func (t *Tracer) MarkExtBlockChain(ref uint32) {
+	h := t.H
+	for ref != 0 {
+		n := int(h.Mem.Cell(mem.Ref(ref)).Size-mem.CellHeaderSize-value.ExtEntriesOff) / value.PropEntrySize
+		for j := 0; j < n; j++ {
+			eOff := value.ExtEntriesOff + j*value.PropEntrySize
+			nameRef := h.ReadU32(ref, eOff+value.PropNameOff)
+			if nameRef == 0 || h.ReadU32(ref, eOff+value.PropFlagsOff)&value.PropDeleted != 0 {
+				continue
+			}
+			t.MarkEntrySlot(ref, eOff, nameRef)
+		}
+		next := h.ReadU32(ref, value.ExtNextOff)
+		if next == 0 || h.Mem.IsTenured(mem.Ref(next)) {
+			return
+		}
+		t.Mark(mem.Ref(next))
+		ref = next
+	}
+}
+
 // MarkEntrySlot pushes one property entry's outgoing refs: the name cell (+ a symbol's description),
 // and the value — an accessor cell's getter/setter pair, or the raw data value (inline, or KindBox
 // which markOne then traces through). Shared by markObjectBody and the remembered ext-block walk.
