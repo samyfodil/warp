@@ -27,6 +27,11 @@ func TestTransform(t *testing.T) { nodetest.Check(t, "testdata/transform.js", ni
 // AbortSignal cancellation, util.promisify.
 func TestPipeline(t *testing.T) { nodetest.Check(t, "testdata/pipeline.js", nil) }
 
+// pipeline's other paths: arrays, iterables and functions at each position, a destination
+// function's promise, backpressure, { end: false }, a pre-aborted signal, the listeners left on a
+// readable last stream, late errors, web streams, and the argument and return value errors.
+func TestPipelinePaths(t *testing.T) { nodetest.Check(t, "testdata/pipeline_paths.js", nil) }
+
 // The Readable operators and their validation and abort.
 func TestOperators(t *testing.T) { nodetest.Check(t, "testdata/operators.js", nil) }
 

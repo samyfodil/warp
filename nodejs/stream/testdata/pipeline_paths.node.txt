@@ -1,0 +1,41 @@
+array returns writable true
+array undefined undefined ab
+iterable source undefined x,y,z
+source fn undefined g1,g2 object true
+backpressure undefined 01234 true
+passthrough got 12!
+dest promise undefined 12! true true
+dest null undefined null 0
+dest rejects sink broke undefined true
+dest iterable data mm,nn
+dest iterable undefined undefined
+then once undefined thenable value 1 true
+end false e1e2 false true
+end false later e1e2e3
+pre-aborted AbortError ABORT_ERR early true
+bad signal no throw
+bad signal rejected ERR_INVALID_ARG_TYPE
+readable last undefined 0 0 0 2
+after finish cb 1 undefined
+late error seen late 1
+mid error mid emits true true
+abort error AbortError undefined
+unable Error ERR_STREAM_UNABLE_TO_PIPE Cannot pipe to a closed or destroyed stream
+unable closed Error ERR_STREAM_UNABLE_TO_PIPE Cannot pipe to a closed or destroyed stream
+missing TypeError ERR_MISSING_ARGS The "streams" argument must be specified
+only cb TypeError ERR_MISSING_ARGS The "streams" argument must be specified
+cb not fn TypeError ERR_INVALID_ARG_TYPE The "streams[stream.length - 1]" property must be of type function. Received type number (5)
+source returns TypeError ERR_INVALID_RETURN_VALUE Expected Iterable, AsyncIterable or Stream to be returned from the "source" function but got type number (5).
+transform returns TypeError ERR_INVALID_RETURN_VALUE Expected AsyncIterable to be returned from the "transform[0]" function but got type number (5).
+dest returns TypeError ERR_INVALID_RETURN_VALUE Expected AsyncIterable or Promise to be returned from the "destination" function but got type number (5).
+bad middle TypeError ERR_INVALID_ARG_TYPE The "body" argument must be of type function or an instance of Blob, ReadableStream, WritableStream, Stream, Iterable, AsyncIterable, or Promise or { readable, writable } pair. Received type number (7)
+object source TypeError ERR_INVALID_ARG_TYPE The "body" argument must be of type function or an instance of Blob, ReadableStream, WritableStream, Stream, Iterable, AsyncIterable, or Promise or { readable, writable } pair. Received an instance of Object
+close before end undefined true
+dst closed ERR_STREAM_PREMATURE_CLOSE true
+pre-finished undefined late true
+chain <A.><B.>
+gen throws gen threw a
+web source w1,w2
+web sink n1,n2
+web transform t1~
+all done
