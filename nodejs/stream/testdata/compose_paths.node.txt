@@ -1,0 +1,310 @@
+-- compose args
+none TypeError ERR_MISSING_ARGS
+writable first TypeError ERR_INVALID_ARG_VALUE
+readable last TypeError ERR_INVALID_ARG_VALUE
+not a stream TypeError ERR_INVALID_ARG_TYPE
+one duplex true
+one readable Duplexify true false
+-- compose transforms
+flags true true false false Duplex
+tt t1
+tt t2
+tt t3
+tt t4
+tt t5
+tt t6
+tt t7
+tt t8
+tt t9
+tt t10
+tt t11
+tt t12
+tt data A!B!C!
+tt end A!B!C!
+tt finish
+tt close
+-- compose object mode
+modes true true
+om data z
+om end z
+om finish
+om close
+-- compose drain
+drain write 1 true
+drain write 2 true
+drain write 3 true
+drain write 4 true
+drain t1
+drain t2
+drain t3
+drain t4
+drain t5
+drain t6
+drain t7
+drain t8
+drain t9
+drain t10
+drain data 1
+drain data 2
+drain data 3
+drain data 4
+drain end 1,2,3,4
+drain finish
+drain close
+-- compose readable only
+ro flags true false
+ro t1
+ro t2
+ro t3
+ro t4
+ro t5
+ro t6
+ro t7
+ro t8
+ro data xy
+ro end xy
+ro close
+-- compose writable only
+wo flags false true
+wo write q
+wo write r
+wo t1
+wo t2
+wo t3
+wo t4
+wo t5
+wo t6
+wo t7
+wo t8
+wo t9
+wo t10
+wo finish
+wo close
+-- compose closed
+cl flags false false
+cl t1
+cl t2
+cl t3
+cl t4
+cl t5
+cl t6
+cl t7
+cl t8
+cl write z
+cl close
+-- compose destroy
+cd t1
+cd t2
+cd t3
+cd t4
+cd t5
+cd t6
+cd error AbortError ABORT_ERR The operation was aborted
+cd close
+cd inner true true
+-- compose destroy error
+ce error Error undefined boom
+ce close
+-- compose destroy after finish
+cf write last
+cf finish
+cf close
+-- compose inner error
+ci t1
+ci t2
+ci t3
+ci t4
+ci t5
+ci t6
+ci error Error undefined bad
+ci close
+-- compose functions
+fn flags true true true true
+fn t1
+fn t2
+fn t3
+fn t4
+fn t5
+fn t6
+fn t7
+fn t8
+fn t9
+fn t10
+fn t11
+fn t12
+fn t13
+fn t14
+fn t15
+fn t16
+fn data a12
+fn data b12
+fn end a12,b12
+fn finish
+fn close
+-- compose function sink
+fs flags false true
+fs got m
+fs got n
+fs finish
+fs close
+-- compose web head
+wh flags true true
+wh data HI
+wh end HI
+wh finish
+wh close
+-- compose web tail
+wt flags true true
+wt data jk?
+wt end jk?
+wt finish
+wt close
+-- compose web readable
+wr flags true false
+wr data r1r2
+wr end r1r2
+wr close
+-- compose web writable
+ww flags false true
+ww sink st
+ww finish
+ww close
+-- from streams
+duplex same true
+readable Duplexify true false true
+fr data f1
+fr data f2
+fr end f1,f2
+fr close
+writable false true
+fw write fw1
+fw finish
+fw close
+stream true false
+-- from generator function
+gf t1
+gf t2
+gf t3
+gf t4
+gf t5
+gf t6
+gf t7
+gf t8
+gf t9
+gf t10
+gf t11
+gf t12
+gf t13
+gf t14
+gen opts object false
+gen got w1
+gf data w1+
+gf w1 cb
+gen got w2
+gf data w2+
+gf w2 cb
+gen end
+gf end w1+,w2+
+gf finish
+gf close
+-- from function returning a stream
+fn stream true
+fn number TypeError ERR_INVALID_RETURN_VALUE
+fn number message Expected Iterable, AsyncIterable or AsyncFunction to be returned from the "body" function but got type number (5).
+-- from async function
+af flags false true true
+af t1
+af t2
+af got a1
+af t3
+af t4
+af t5
+af t6
+af t7
+af t8
+af t9
+af t10
+af t11
+af t12
+af got a2
+af finish
+af close
+-- from async function value
+av got v
+av error TypeError ERR_INVALID_RETURN_VALUE Expected nully to be returned from the "body" function but got type string ('x').
+av close
+-- from async function throws
+at error Error undefined fn fail
+at close
+-- from async function aborted
+ab abort event AbortError
+ab caught AbortError ABORT_ERR AbortError
+ab close
+-- from blob
+blob flags true false
+blob data ArrayBuffer blob data
+blob end
+-- from iterables
+array flags true false true
+arr data i1
+arr data i2
+arr end i1,i2
+arr close
+str data str
+str end str
+str close
+-- from pairs
+node pair true true
+pn write pn1
+pn data n1
+pn finish
+pn end n1
+pn close
+gen pair true false
+pg data g1
+pg end g1
+pg close
+null pair false false
+-- from pair reads
+node pair reads 4 4
+iterable pair reads 5 2
+pair reads error ABORT_ERR
+pair reads error ABORT_ERR
+-- from promises
+promise flags true false true
+pa t1
+pa t2
+pa t3
+pa t4
+pa t5
+pa t6
+pa data pv
+pa end pv
+pa close
+pnull end 
+pnull close
+prej error Error undefined pr
+prej close
+-- from thenables
+sync thenable TypeError Cannot read properties of undefined (reading 'push')
+th error Error undefined late
+th close
+-- from invalid
+number TypeError ERR_INVALID_ARG_TYPE
+number message The "body" argument must be of type function or an instance of Blob, ReadableStream, WritableStream, Stream, Iterable, AsyncIterable, or Promise or { readable, writable } pair. Received type number (5)
+null TypeError ERR_INVALID_ARG_TYPE
+-- from legacy stream
+legacy flags true false
+lg data od
+lg end od
+lg close
+-- Duplexify
+class Duplexify 1 true true
+own length,name,prototype
+prototype false false false
+proto true true
+fromWeb true
+call TypeError undefined
+closed false false true true
+sub true true true
+all done

@@ -1,26 +1,18 @@
 // Package stream is Node.js's "stream" core module and "stream/promises": Readable, Writable,
-// Duplex, Transform, PassThrough, pipeline, finished, compose, addAbortSignal, Readable.from and
-// the stream operators. The classes, the module objects, Readable.from, pipeline and the operators
-// are Go; compose and duplexify are still Node v23.11.1's own lib/internal/streams/*.js (lib/), run
-// by the builtin loader (nodejs/internal/builtin) with the internals they need.
+// Duplex, Transform, PassThrough, pipeline, finished, compose, addAbortSignal, Readable.from,
+// Duplex.from and the stream operators, all in Go; web streams (nodejs/webstreams) take part as
+// pipeline and compose stages and in finished.
 //
-// Not ported: the web-streams adapters (Readable.fromWeb / toWeb, Duplex.fromWeb / toWeb and
-// web streams as pipeline or compose stages), since warp has no web streams; stream/web and
-// stream/consumers, for the same reason.
+// Not ported: node's internal/webstreams/adapters, behind Readable.fromWeb / toWeb, Writable's and
+// Duplex's, and stream/consumers.
 package stream
 
 import (
-	"embed"
-
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	_ "github.com/samyfodil/warp/nodejs/string_decoder" // Readable.setEncoding
 )
 
-//go:embed lib
-var lib embed.FS
-
 func init() {
-	builtin.RegisterFS(lib, "lib")
 	builtin.CoreModule("stream", "stream")
 	builtin.CoreModule("stream/promises", "stream/promises")
 }

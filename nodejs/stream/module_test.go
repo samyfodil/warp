@@ -44,6 +44,11 @@ func TestOperators(t *testing.T) { nodetest.Check(t, "testdata/operators.js", ni
 // early exits, reduce's and toArray's paths, and the argument errors.
 func TestOperatorsPaths(t *testing.T) { nodetest.Check(t, "testdata/operators_paths.js", nil) }
 
+// compose's checks, ticks, backpressure, one-sided and closed composes, destroys and errors,
+// function and web-stream ends; Duplex.from of every kind of body, a pair's property reads, and
+// the Duplexify class.
+func TestComposePaths(t *testing.T) { nodetest.Check(t, "testdata/compose_paths.js", nil) }
+
 // finished() on web streams: settled after and before the call, errors, an abort whose sink's abort
 // is pending, a transform's sides, the order against reader.closed and writer.closed.
 func TestEosWeb(t *testing.T) { nodetest.Check(t, "testdata/eos_web.js", nil) }
