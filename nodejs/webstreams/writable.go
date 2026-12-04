@@ -304,9 +304,11 @@ func (m *realm) finishInFlightClose(stream js.Value) error {
 	}
 	s.setState(wsClosed)
 	if writer := field(stream, fWriter); !writer.IsUndefined() {
-		return m.resolve(field(writer, fWriterClosed), js.Value{})
+		if err := m.resolve(field(writer, fWriterClosed), js.Value{}); err != nil {
+			return err
+		}
 	}
-	return nil
+	return m.settleIsClosed(stream, false, js.Value{})
 }
 
 func (m *realm) finishInFlightCloseWithError(stream, e js.Value) error {
@@ -342,6 +344,10 @@ func (m *realm) rejectCloseAndClosed(stream js.Value) error {
 		if err := setField(stream, fCloseRequest, js.Value{}); err != nil {
 			return err
 		}
+	}
+	m.ws(stream).setBit(wsClosedRejected, true)
+	if err := m.settleIsClosed(stream, true, stored); err != nil {
+		return err
 	}
 	if writer := field(stream, fWriter); !writer.IsUndefined() {
 		return m.rejectHandled(field(writer, fWriterClosed), stored)

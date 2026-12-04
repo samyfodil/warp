@@ -4,6 +4,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/webstreams"
 )
 
 // eosModule is node's lib/internal/streams/end-of-stream.js: eos(stream, options, callback) calls
@@ -679,19 +680,24 @@ func (m *eosModule) eosWeb(stream, signal, callback js.Value) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
-	closed, err := stream.GetKey(m.u.symbol("kIsClosedPromise"))
+	promise, ok, err := webstreams.ClosedPromise(m.r, stream)
 	if err != nil {
 		return js.Value{}, err
 	}
-	promise, err := closed.Get("promise")
-	if err != nil {
-		return js.Value{}, err
+	if !ok {
+		closed, err := stream.GetKey(m.u.symbol("kIsClosedPromise"))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if promise, err = closed.Get("promise"); err != nil {
+			return js.Value{}, err
+		}
 	}
 	then, err := primordial(m.r, "PromisePrototypeThen")
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := then.Call(promise, settled, settled); err != nil {
+	if _, err := then.Call(js.Value{}, promise, settled, settled); err != nil {
 		return js.Value{}, err
 	}
 	return m.nop, nil

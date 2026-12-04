@@ -1,0 +1,74 @@
+-- readable closes later
+rl t1
+rl t2
+rl close
+rl t3
+rl reader closed
+rl t4
+rl finished ok false
+-- readable closed before
+rb t1
+rb t2
+rb t3
+rb t4
+rb finished ok false
+-- readable errors later
+re t1
+re t2
+re t3
+re reader rejected rerr
+re t4
+re finished Error rerr false
+-- readable errored before
+reb t1
+reb t2
+reb t3
+reb t4
+reb finished Error early false
+-- writable closes
+wc write a
+wc t1
+wc t2
+wc t3
+wc writer closed
+wc t4
+wc t5
+wc t6
+wc t7
+wc t8
+wc finished ok false
+-- writable errors
+we t1
+we t2
+we write rejected werr
+we writer rejected werr
+we t3
+we t4
+we t5
+we t6
+we t7
+we t8
+we finished Error werr false
+-- writable abort pending
+wa sink abort stop
+wa release
+wa abort done
+wa finished Error stop false
+-- writable closed before
+wcb t1
+wcb t2
+wcb t3
+wcb t4
+wcb finished ok false
+-- transform sides
+ts read x false
+ts read undefined true
+tsr finished ok false
+tsw finished ok false
+-- promise form
+pf resolved
+pf rejected pf err
+-- cleanup
+cu function
+all done
+cu finished ok false

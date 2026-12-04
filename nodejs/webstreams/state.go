@@ -48,6 +48,8 @@ const (
 	wsBackpressure            = 4
 	wsAbortPending            = 8
 	wsAbortWasAlreadyErroring = 16
+	wsClosedRejected          = 32 // RejectCloseAndClosedPromiseIfNeeded ran
+	wsClosedAsked             = 64 // ClosedPromise made its promise, which the Go close settles
 
 	wcStarted = 1
 
@@ -169,6 +171,7 @@ func (w wsView) abortPending() bool                 { return w.bit(wsAbortPendin
 func (w wsView) setAbortPending(on bool)            { w.setBit(wsAbortPending, on) }
 func (w wsView) abortWasAlreadyErroring() bool      { return w.bit(wsAbortWasAlreadyErroring) }
 func (w wsView) setAbortWasAlreadyErroring(on bool) { w.setBit(wsAbortWasAlreadyErroring, on) }
+func (w wsView) closedRejected() bool               { return w.bit(wsClosedRejected) }
 func (m *realm) isWritableStream(v js.Value) bool   { return v.HasPrivate(sWSFlags) }
 
 // wcView is a WritableStreamDefaultController's slots.
@@ -271,3 +274,16 @@ func (s stView) sync() bool                     { return s.bit(stSync) }
 func (s stView) setSync(on bool)                { s.setBit(stSync, on) }
 func (s stView) finished() bool                 { return s.bit(stFinished) }
 func (s stView) setFinished(on bool)            { s.setBit(stFinished, on) }
+
+// settleIsClosed settles stream's closed promise (ClosedPromise) when something asked for it:
+// fulfilled, or rejected with e and marked handled.
+func (m *realm) settleIsClosed(stream js.Value, rejected bool, e js.Value) error {
+	p := slot(stream, sIsClosed)
+	if p.IsUndefined() {
+		return nil
+	}
+	if rejected {
+		return m.rejectHandled(p, e)
+	}
+	return m.resolve(p, js.Value{})
+}

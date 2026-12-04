@@ -102,8 +102,8 @@ func (m *realm) init() error {
 	if err := r.SetFastPath(m.fn(fnSinkWrote), js.FastSinkWrote, data); err != nil {
 		return err
 	}
-	// A sink's close's end for a writable stream.
-	data = js.FastPathData{Values: []js.Value{r.Number(fInFlightClose), r.Number(fFlags), r.Number(stateMask),
+	// A sink's close's end for a writable stream whose closed promise no one asked for.
+	data = js.FastPathData{Values: []js.Value{r.Number(fInFlightClose), r.Number(fFlags), r.Number(stateMask | wsClosedAsked),
 		r.Number(wsWritable), r.Number(wsClosed), r.Number(fWriter), r.Number(fWriterClosed)}}
 	if err := r.SetFastPath(m.fn(fnSinkClosed), js.FastSinkClosed, data); err != nil {
 		return err

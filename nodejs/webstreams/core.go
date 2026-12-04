@@ -253,7 +253,7 @@ var (
 	sAbortAlgorithm, sIterator, sNext, sOngoing, sWriter, sInFlightWrite, sCloseRequest    js.Private
 	sInFlightClose, sAbortPromise, sAbortReason, sWriteRequests, sReady, sWrite, sClose    js.Private
 	sAbort, sAbortController, sReadable, sWritable, sBackpressureChange, sTransform        js.Private
-	sFlush, sFinish                                                                        js.Private
+	sFlush, sFinish, sIsClosed                                                             js.Private
 )
 
 func init() {
@@ -270,6 +270,7 @@ func init() {
 		"ready": &sReady, "write": &sWrite, "close": &sClose, "abort": &sAbort,
 		"abortController": &sAbortController, "readable": &sReadable, "writable": &sWritable,
 		"backpressureChange": &sBackpressureChange, "transform": &sTransform, "flush": &sFlush, "finish": &sFinish,
+		"isClosed": &sIsClosed,
 	} {
 		*p = js.NewPrivate("webstreams." + name)
 	}

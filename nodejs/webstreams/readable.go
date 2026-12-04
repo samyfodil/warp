@@ -171,6 +171,9 @@ func (m *realm) cancelStream(stream js.Value, reason js.Value) (js.Value, error)
 func (m *realm) closeStream(stream js.Value) error {
 	s := m.rs(stream)
 	s.setState(stateClosed)
+	if err := m.settleIsClosed(stream, false, js.Value{}); err != nil {
+		return err
+	}
 	reader := s.get(fReader)
 	if reader.IsUndefined() {
 		return nil
@@ -197,6 +200,9 @@ func (m *realm) errorStream(stream, e js.Value) error {
 	s := m.rs(stream)
 	s.setState(stateErrored)
 	if err := setSlot(stream, sStoredError, e); err != nil {
+		return err
+	}
+	if err := m.settleIsClosed(stream, true, e); err != nil {
 		return err
 	}
 	reader := field(stream, fReader)

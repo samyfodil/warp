@@ -86,6 +86,46 @@ func IsErrored(r *js.Runtime, stream js.Value) bool {
 	return err == nil && m.isReadableStream(stream) && m.rs(stream).state() == stateErrored
 }
 
+// ClosedPromise is a ReadableStream's or a WritableStream's closed promise, node's
+// stream[kIsClosedPromise].promise, which end-of-stream waits on: fulfilled as the stream closes,
+// rejected (handled) with the error it errors with. It is made the first time it is asked for, and
+// settled then if the stream is past that point. ok is false for an object that is neither stream.
+func ClosedPromise(r *js.Runtime, stream js.Value) (p js.Value, ok bool, err error) {
+	m, err := get(r)
+	if err != nil {
+		return js.Value{}, false, err
+	}
+	readable := m.isReadableStream(stream)
+	if !readable && !m.isWritableStream(stream) {
+		return js.Value{}, false, nil
+	}
+	if p := slot(stream, sIsClosed); !p.IsUndefined() {
+		return p, true, nil
+	}
+	if p, err = m.newPromise(); err != nil {
+		return js.Value{}, false, err
+	}
+	if err := setSlot(stream, sIsClosed, p); err != nil {
+		return js.Value{}, false, err
+	}
+	var closed, errored bool
+	if readable {
+		s := m.rs(stream).state()
+		closed, errored = s == stateClosed, s == stateErrored
+	} else {
+		w := m.ws(stream)
+		w.setBit(wsClosedAsked, true)
+		closed, errored = w.state() == wsClosed, w.closedRejected()
+	}
+	switch {
+	case closed:
+		err = m.resolve(p, js.Value{})
+	case errored:
+		err = m.rejectHandled(p, slot(stream, sStoredError))
+	}
+	return p, true, err
+}
+
 // Cancel is ReadableStreamCancel: a promise.
 func Cancel(r *js.Runtime, stream, reason js.Value) (js.Value, error) {
 	m, err := get(r)

@@ -44,6 +44,10 @@ func TestOperators(t *testing.T) { nodetest.Check(t, "testdata/operators.js", ni
 // early exits, reduce's and toArray's paths, and the argument errors.
 func TestOperatorsPaths(t *testing.T) { nodetest.Check(t, "testdata/operators_paths.js", nil) }
 
+// finished() on web streams: settled after and before the call, errors, an abort whose sink's abort
+// is pending, a transform's sides, the order against reader.closed and writer.closed.
+func TestEosWeb(t *testing.T) { nodetest.Check(t, "testdata/eos_web.js", nil) }
+
 // The legacy Stream class: pipe() with backpressure, end and close, { end: false }, stdio dests,
 // error re-emission and cleanup, and eventNames().
 func TestLegacy(t *testing.T) { nodetest.Check(t, "testdata/legacy.js", nil) }
