@@ -162,3 +162,70 @@ function run(n) {
 		}
 	}
 }
+
+// A host function machine code calls in place calls back into JS that makes the first second realm and
+// throws out of one of its functions: the call bracketed no realm (there was one when it began), and
+// the throw unwinds past the return that would have popped the switch. The dispatch the call made
+// drops the switch at its end, before the host call returns (goCallFlushed's release finds nothing
+// left), so what runs after the call builds its literals from its own realm's intrinsics.
+func TestLazyHostCallRestoresRealm(t *testing.T) {
+	src := `function enter() { thrower()() }
+function run(n) {
+	const AP = Array.prototype, OP = Object.prototype;
+	let same = 0;
+	for (let i = 0; i < n; i++) {
+		swallow(enter);
+		if (Object.getPrototypeOf([]) === AP && Object.getPrototypeOf({}) === OP) same++;
+	}
+	return same
+}`
+	for _, native := range []bool{false, true} {
+		v := New(mem.New(1<<24, 1<<18), boolOpt(native)...)
+		if err := v.LoadProgram(compileProgram(t, src)); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.InstallBuiltins(); err != nil {
+			t.Fatal(err)
+		}
+		define := func(name string, fn HostFunc) {
+			f, err := v.DefineHostFunc(fn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := v.DefineGlobal(name, f); err != nil {
+				t.Fatal(err)
+			}
+		}
+		define("thrower", func(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+			g, err := vm.CreateRealm()
+			if err != nil {
+				return value.Undefined, err
+			}
+			return vm.EvalInRealm(g.Ref(), "(function () { throw new Error('from the other realm') })")
+		})
+		define("swallow", func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+			if _, err := vm.Call(args[0], value.Undefined, nil); err == nil {
+				return value.Undefined, &ThrownError{Value: value.Number(0)}
+			}
+			return value.Number(1), nil
+		})
+		if _, err := v.Run(); err != nil {
+			t.Fatal(err)
+		}
+		global := v.globalObj
+		run, err := v.getMember(v.GlobalThis().Ref(), "run")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := v.Call(value.Value(run), value.Undefined, []value.Value{value.Number(3)})
+		if err != nil {
+			t.Fatalf("native %v: %v", native, err)
+		}
+		if !got.IsNumber() || got.Number() != 3 {
+			t.Errorf("native %v: literals came from the caller's realm after %v of 3 calls", native, got)
+		}
+		if v.globalObj != global || len(v.realmSaves) != 0 {
+			t.Errorf("native %v: after the run the global is %d (was %d), %d realm saves left", native, v.globalObj, global, len(v.realmSaves))
+		}
+	}
+}
