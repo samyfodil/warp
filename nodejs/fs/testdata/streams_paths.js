@@ -59,11 +59,13 @@ task('shape', (done) => {
   rs.autoClose = false; ws.autoClose = false;
   print('autoClose set', rs.autoClose, ws.autoClose, rs._readableState.autoDestroy, ws._writableState.autoDestroy);
   rs.autoClose = true; ws.autoClose = true;
-  print('url path', rel(fs.createReadStream(new URL('file://' + p('abc.txt'))).path));
+  const urlStream = fs.createReadStream(new URL('file://' + p('abc.txt')));
+  print('url path', rel(urlStream.path));
+  urlStream.destroy();
   print('close methods', rs.close.name, rs.close.length, ws.close.name, ws.close.length, ws.destroySoon === ws.end, ws.destroySoon === fs.WriteStream.prototype.end);
   rs.destroy(); ws.destroy();
-  let open = 2;
-  for (const stream of [rs, ws]) stream.on('close', () => { if (--open === 0) done(); });
+  let open = 3;
+  for (const stream of [rs, ws, urlStream]) stream.on('close', () => { if (--open === 0) done(); });
 });
 
 task('validation', (done) => {
