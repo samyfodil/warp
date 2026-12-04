@@ -106,10 +106,13 @@ func (r *Runtime) rememberRun(k jitcore.HandKernel, args []Value) {
 
 // forgetDead takes the cells of c, an object that just died by count, out of the remembered set: it
 // let go of what it held, and its cells wait for the sweep or a free with what they named, which
-// may die and be freed before the next collection. A dead object that comes back is remembered again
+// may die and be freed before the next collection. Its cell is unmarked too: the passes after a
+// minor marking take a marked cell for live, and a dead weak reference left old would call its
+// callback when its referent dies. A dead object that comes back is old and remembered again
 // (revive).
 func (r *Runtime) forgetDead(c mem.Ref) {
 	r.m.Forget(c)
+	r.m.Unmark(c)
 	if r.m.Cell(c).Tag != value.TagObject {
 		return
 	}

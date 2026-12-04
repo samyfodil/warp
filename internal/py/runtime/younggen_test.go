@@ -214,6 +214,55 @@ func TestYoungDeadOwnerForgotten(t *testing.T) {
 	}
 }
 
+// A weak reference that dies by count while old leaves the weak list at the next collection, as it
+// would at a full one, and calls nothing: its referent dies after it and is freed, and the minor
+// collections that follow must not take the dead reference for a live one whose referent died.
+func TestYoungDeadWeakRefCallsNothing(t *testing.T) {
+	src := "import weakref\nclass T:\n    pass\nlog = []\ndef cb(r):\n    log.append(1)\n" +
+		"for i in range(40):\n    t = T()\n    w = weakref.ref(t, cb)\n    for j in range(3):\n        pass\n" +
+		"    del w\n    del t\n    for j in range(3):\n        pass\nprint(len(log))\n"
+	if got, _ := runOptsProgram(t, "deadweak.py", src, Options{GCStress: true}, nil); got != "0\n" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// A dead object is not old, and one that comes back is old and remembered again: a minor collection
+// traces it whole, what it holds without a count included. A module's cell is kept for the sweep
+// when it dies, and its dict, which the list holds as well, outlives it.
+func TestYoungRevivedIsOld(t *testing.T) {
+	verifyMinors(t)
+	r, l := youngRuntime(t)
+	name, err := r.newStr("m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod, err := r.newModule(name, None)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := r.getAttr(mod, "__dict__")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.listSet(l, 0, mod)
+	if err := r.listAppend(l, d); err != nil {
+		t.Fatal(err)
+	}
+	r.dropRoots(0)
+	r.collect(true)
+	c := mem.Ref(mod.Payload)
+	r.listSet(l, 0, None)
+	r.deaths()
+	if !r.isDead(mod) || r.m.IsMarked(c) {
+		t.Fatalf("the module died %v, old %v", r.isDead(mod), r.m.IsMarked(c))
+	}
+	r.listSet(l, 0, mod)
+	if r.isDead(mod) || !r.m.IsMarked(c) || r.m.Cell(c).GCFlags&mem.FlagRemembered == 0 {
+		t.Fatalf("the module came back %v, old %v", !r.isDead(mod), r.m.IsMarked(c))
+	}
+	r.minor()
+}
+
 // A mutating kernel run from Go remembers an old receiver it stored a young string into, and one it
 // gave young storage, with no safe point between the value's birth and the run: under the stress
 // option the call itself collects first, which makes an argument old.
