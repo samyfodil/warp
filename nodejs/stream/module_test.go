@@ -39,6 +39,11 @@ func TestOptionsSpread(t *testing.T) { nodetest.Check(t, "testdata/options_sprea
 // The Readable operators and their validation and abort.
 func TestOperators(t *testing.T) { nodetest.Check(t, "testdata/operators.js", nil) }
 
+// The operators' ticks per chunk, map's concurrency, thenables, throws and rejections, the signal,
+// an early end closing the source, plain async iterables, flatMap's kinds, the promise operators'
+// early exits, reduce's and toArray's paths, and the argument errors.
+func TestOperatorsPaths(t *testing.T) { nodetest.Check(t, "testdata/operators_paths.js", nil) }
+
 // The legacy Stream class: pipe() with backpressure, end and close, { end: false }, stdio dests,
 // error re-emission and cleanup, and eventNames().
 func TestLegacy(t *testing.T) { nodetest.Check(t, "testdata/legacy.js", nil) }
