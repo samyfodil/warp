@@ -38,6 +38,10 @@ var ErrEarlySyntax = errors.New("compiler: early SyntaxError")
 // constant counts must stay below it.
 const maxOperand = 0xFFFF
 
+// maxArrayWindow is the most elements an array literal builds from a window of a register each; a
+// longer one appends them one at a time, so its function's frame does not grow with it.
+const maxArrayWindow = 256
+
 // Compile compiles a whole program into one Artifact with a single "<main>" function whose
 // return value is the program's last expression (or undefined for an empty program).
 func Compile(p *ast.Program) (*bytecode.Artifact, error) {
@@ -8272,9 +8276,11 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				hasSpread = true
 			}
 		}
-		if hasSpread {
+		if hasSpread || len(n.Elems) > maxArrayWindow {
 			// [a, ...b, c]: build incrementally into a fresh empty array — append one value
-			// (OpAppendElem) or splice an array's elements (OpAppendSpread), preserving order.
+			// (OpAppendElem) or splice an array's elements (OpAppendSpread), preserving order. A long
+			// literal is built so too, rather than from a window of a register per element, which would
+			// size its function's frame by it.
 			arr := fc.pushTemp()
 			fc.e.Emit(bytecode.OpNewArray, arr, arr, 0)
 			for _, el := range n.Elems {
