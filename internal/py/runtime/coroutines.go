@@ -140,6 +140,6 @@ func coroMethods() {
 		if err := arity("__await__", args[1:], 0, 0); err != nil {
 			return Value{}, err
 		}
-		return Value{model.KGen, args[0].Payload}, nil
+		return Value{Kind: model.KGen, Payload: args[0].Payload}, nil
 	})
 }

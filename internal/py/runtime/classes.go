@@ -182,7 +182,7 @@ func (r *Runtime) makeClass(name, bases, ns Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	cls := Value{model.KClass, uint64(obj)}
+	cls := Value{Kind: model.KClass, Payload: uint64(obj)}
 	r.hold(cls)
 	ref := mem.Ref(obj)
 	// The cell may be a dead class's: a cache entry naming that class must not match this one.
@@ -351,7 +351,7 @@ func (r *Runtime) lookupFrom(mro []Value, name string) (Value, bool) {
 				return v, true
 			}
 		} else if id, ok := typeMethods[typeKey{int(c.Payload), name}]; ok {
-			return Value{model.KBuiltin, uint64(id)}, true
+			return Value{Kind: model.KBuiltin, Payload: uint64(id)}, true
 		}
 	}
 	return Value{}, false
@@ -445,7 +445,7 @@ func (r *Runtime) newMethod(kind uint64, a, b Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{kind, uint64(ref)}), nil
+	return r.held(Value{Kind: kind, Payload: uint64(ref)}), nil
 }
 
 // bind is a function read through an instance: a bound method; anything else is itself.
@@ -483,7 +483,7 @@ func (r *Runtime) superLookup(sup Value, name string) (Value, Value, Value, bool
 	owner, obj := r.classOf(self), self
 	var buf [8]Value
 	if isClass(self) && slices.Contains(r.linearizationBuf(buf[:], self), after) {
-		owner, obj = self, Value{model.KUnbound, 0}
+		owner, obj = self, Value{Kind: model.KUnbound, Payload: 0}
 	}
 	mro := r.linearizationBuf(buf[:], owner)
 	for i, c := range mro {
@@ -505,7 +505,7 @@ func (r *Runtime) superLookup(sup Value, name string) (Value, Value, Value, bool
 				}
 			}
 			if id, ok := typeMethods[typeKey{int(m.Payload), name}]; ok {
-				return Value{model.KBuiltin, uint64(id)}, obj, owner, true
+				return Value{Kind: model.KBuiltin, Payload: uint64(id)}, obj, owner, true
 			}
 		}
 		break
@@ -538,7 +538,7 @@ func (r *Runtime) builtinSpecial(v Value, name string) (Value, bool) {
 		v = b
 	}
 	id, ok := methods[methodKey{v.Kind, name}]
-	return Value{model.KBuiltin, uint64(id)}, ok
+	return Value{Kind: model.KBuiltin, Payload: uint64(id)}, ok
 }
 
 // callSpecial calls a special method found on self's class.
@@ -974,7 +974,7 @@ func (r *Runtime) newDesc(kind int, a, b, c Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KDesc, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KDesc, Payload: uint64(ref)}), nil
 }
 
 // newProperty is property(fget, fset, fdel, doc): without a doc it takes fget's __doc__, and

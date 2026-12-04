@@ -195,7 +195,7 @@ func (x *xmlParser) charge(n int) bool {
 	if err != nil {
 		return false
 	}
-	if err := x.r.listAppend(mem.Ref(b.list.Payload), Value{model.KBytes, uint64(ref)}); err != nil {
+	if err := x.r.listAppend(mem.Ref(b.list.Payload), Value{Kind: model.KBytes, Payload: uint64(ref)}); err != nil {
 		return false
 	}
 	b.reserved += size

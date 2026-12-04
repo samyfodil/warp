@@ -16,7 +16,7 @@ func (r *Runtime) newProxy(m Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KProxy, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KProxy, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) proxyTarget(v Value) Value { return r.boxGet(uint32(v.Payload)) }

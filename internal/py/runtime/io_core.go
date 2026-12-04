@@ -228,7 +228,7 @@ func (r *Runtime) ioNew(cls Value, kind int, fields ...Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return inst, r.heap.AppendProp(uint32(inst.Payload), k, Value{model.KTuple, uint64(st)}, value.PropPrivate|value.PropWritable)
+	return inst, r.heap.AppendProp(uint32(inst.Payload), k, Value{Kind: model.KTuple, Payload: uint64(st)}, value.PropPrivate|value.PropWritable)
 }
 
 // ioState is self's state record when it is of kind, else the TypeError a C method raises for a

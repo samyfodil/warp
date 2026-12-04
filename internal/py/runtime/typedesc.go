@@ -306,7 +306,7 @@ func builtinEntryKind(id uint64) (teKind, bool) {
 func (r *Runtime) typeEntryRaw(id int, e *typeEntry) (Value, bool, error) {
 	if e.callable() && e.kind != teStatic {
 		bid, ok := typeImpls[typeKey{id, e.name}]
-		return Value{model.KBuiltin, uint64(bid)}, ok, nil
+		return Value{Kind: model.KBuiltin, Payload: uint64(bid)}, ok, nil
 	}
 	switch e.kind {
 	case teInt:
@@ -326,7 +326,7 @@ func (r *Runtime) typeEntryRaw(id int, e *typeEntry) (Value, bool, error) {
 		if !ok {
 			return Value{}, false, nil
 		}
-		v, err = r.newDesc(descStatic, Value{model.KBuiltin, uint64(bid)}, None, None)
+		v, err = r.newDesc(descStatic, Value{Kind: model.KBuiltin, Payload: uint64(bid)}, None, None)
 	case teGetSet, teMember:
 		var name Value
 		if name, err = r.newStr(e.name); err == nil {
@@ -774,7 +774,7 @@ func descriptorTypeMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.newTuple([]Value{Value{model.KBuiltin, uint64(globalBuiltins["getattr"])}, a})
+		return r.newTuple([]Value{Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["getattr"])}, a})
 	}
 	for _, name := range []string{"method_descriptor", "wrapper_descriptor", "classmethod_descriptor"} {
 		t := typeIDs[name]

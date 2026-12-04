@@ -37,7 +37,7 @@ func (r *Runtime) newFunctionIn(fi int, upvals uint32, g mem.Ref) (Value, error)
 	if err != nil {
 		return Value{}, err
 	}
-	fn := r.held(Value{value.KindFunction, uint64(obj)})
+	fn := r.held(Value{Kind: value.KindFunction, Payload: uint64(obj)})
 	fc, err := r.heap.NewFuncCell(value.FuncKindJS, uint32(fi))
 	if err != nil {
 		return Value{}, err
@@ -81,15 +81,15 @@ func (r *Runtime) builtinsFor(g mem.Ref) mem.Ref {
 // builtinsValue is builtins b as a Python dict, the builtins module's for 0.
 func (r *Runtime) builtinsValue(b mem.Ref) (Value, error) {
 	if b != 0 {
-		return Value{model.KDict, uint64(b)}, nil
+		return Value{Kind: model.KDict, Payload: uint64(b)}, nil
 	}
 	if r.builtinsDict != 0 {
-		return Value{model.KDict, uint64(r.builtinsDict)}, nil
+		return Value{Kind: model.KDict, Payload: uint64(r.builtinsDict)}, nil
 	}
 	if _, err := r.importModule("builtins"); err != nil {
 		return Value{}, err
 	}
-	return Value{model.KDict, uint64(r.builtinsDict)}, nil
+	return Value{Kind: model.KDict, Payload: uint64(r.builtinsDict)}, nil
 }
 
 // fnGlobals is the globals dict a function runs with, 0 for the program's.
@@ -116,9 +116,9 @@ func (r *Runtime) curGlobals() mem.Ref {
 // globalsValue is globals g as a Python value: the dict, or the program's globals.
 func globalsValue(g mem.Ref) Value {
 	if g == 0 {
-		return Value{model.KGlobals, 0}
+		return Value{Kind: model.KGlobals, Payload: 0}
 	}
-	return Value{model.KDict, uint64(g)}
+	return Value{Kind: model.KDict, Payload: uint64(g)}
 }
 
 // defFunc is the function a def whose defaults are constants and which closes over nothing makes: a
@@ -172,7 +172,7 @@ func (r *Runtime) newBox(v Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{value.KindBox, uint64(ref)}), nil
+	return r.held(Value{Kind: value.KindBox, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) boxGet(box uint32) Value    { return r.heap.ReadBox(box) }
@@ -186,7 +186,7 @@ func (r *Runtime) newUpvals(boxes []uint32) (uint32, error) {
 	}
 	for i, b := range boxes {
 		r.m.WriteU32(ref, 4*i, b)
-		r.incRef(Value{value.KindBox, uint64(b)})
+		r.incRef(Value{Kind: value.KindBox, Payload: uint64(b)})
 	}
 	return uint32(ref), nil
 }
@@ -207,7 +207,7 @@ func (r *Runtime) closureTuple(fn Value) (Value, error) {
 	}
 	cells := make([]Value, len(r.pyFunc(r.funcIndex(fn)).FreeNames))
 	for i := range cells {
-		cells[i] = Value{value.KindBox, uint64(r.heap.ReadU32(up, 4*i))}
+		cells[i] = Value{Kind: value.KindBox, Payload: uint64(r.heap.ReadU32(up, 4*i))}
 	}
 	return r.newTuple(cells)
 }

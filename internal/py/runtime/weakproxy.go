@@ -136,7 +136,7 @@ func (r *Runtime) basicWeak(obj Value, proxy bool) (Value, bool) {
 	if !ok {
 		return Value{}, false
 	}
-	w := Value{model.KWeakRef, uint64(c)}
+	w := Value{Kind: model.KWeakRef, Payload: uint64(c)}
 	if r.weakTarget(w) != obj {
 		return Value{}, false
 	}
@@ -180,7 +180,7 @@ func (r *Runtime) weakOwnerDied(w Value) {
 // pruneBasicWeak drops the basic references the collection cleared or freed.
 func (r *Runtime) pruneBasicWeak(live func(uint32) bool) {
 	for k, c := range r.weakBasic {
-		if !live(c) || r.weakTarget(Value{model.KWeakRef, uint64(c)}) == None {
+		if !live(c) || r.weakTarget(Value{Kind: model.KWeakRef, Payload: uint64(c)}) == None {
 			delete(r.weakBasic, k)
 		}
 	}
@@ -226,7 +226,7 @@ func init() {
 			return fn(r, t, o)
 		})
 	}
-	builtin := func(name string) Value { return Value{model.KBuiltin, uint64(globalBuiltins[name])} }
+	builtin := func(name string) Value { return Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[name])} }
 
 	add("__repr__", func(r *Runtime, args []Value) (Value, error) {
 		return r.newStr(r.weakProxyRepr(args[0]))

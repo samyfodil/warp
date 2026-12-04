@@ -43,12 +43,12 @@ func (r *Runtime) addNativeAttrs(cls Value, attrs []nativeAttr) error {
 		if a.member {
 			kind = descNativeMember
 		}
-		d, err := r.newDesc(kind, name, cls, Value{model.KBuiltin, uint64(a.get)})
+		d, err := r.newDesc(kind, name, cls, Value{Kind: model.KBuiltin, Payload: uint64(a.get)})
 		if err != nil {
 			return err
 		}
 		if a.set >= 0 {
-			r.setField(mem.Ref(d.Payload), descSetF, Value{model.KBuiltin, uint64(a.set)})
+			r.setField(mem.Ref(d.Payload), descSetF, Value{Kind: model.KBuiltin, Payload: uint64(a.set)})
 		}
 		if err := r.dictSetStr(r.clsDict(mem.Ref(cls.Payload)), a.name, d); err != nil {
 			return err

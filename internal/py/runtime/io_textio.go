@@ -1259,7 +1259,7 @@ func init() {
 			return Value{}, err
 		}
 		names := []string{"encoding", "errors", "newline", "line_buffering", "write_through"}
-		vals := []Value{None, None, {model.KEllipsis, 0}, None, None}
+		vals := []Value{None, None, {Kind: model.KEllipsis, Payload: 0}, None, None}
 		for i, k := range kwn {
 			j := indexOf(names, k)
 			if j < 0 {

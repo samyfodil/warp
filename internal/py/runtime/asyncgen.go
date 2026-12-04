@@ -60,7 +60,7 @@ func (r *Runtime) newAsyncGen(fn Value, fi int, frame mem.Ref) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return g, r.heap.AppendProp(uint32(g.Payload), k, Value{model.KTuple, uint64(st)}, value.PropPrivate|value.PropWritable)
+	return g, r.heap.AppendProp(uint32(g.Payload), k, Value{Kind: model.KTuple, Payload: uint64(st)}, value.PropPrivate|value.PropWritable)
 }
 
 func (r *Runtime) agState(g Value) mem.Ref {
@@ -99,7 +99,7 @@ func (r *Runtime) newAGenAwait(variant uint8, g, arg Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KAGenAwait, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KAGenAwait, Payload: uint64(ref)}), nil
 }
 
 // agUnwrap is async_gen_unwrap_value: a step's outcome as its awaitable reports it. A wrapped
@@ -547,7 +547,7 @@ func asyncGenMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.held(Value{model.KAGenAwait, uint64(ref)}), nil
+		return r.held(Value{Kind: model.KAGenAwait, Payload: uint64(ref)}), nil
 	})
 	modFn("sys", "set_asyncgen_hooks", func(r *Runtime, args []Value) (Value, error) {
 		return Value{}, raise("TypeError", "set_asyncgen_hooks() takes keyword arguments")

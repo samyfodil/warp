@@ -254,7 +254,7 @@ func (r *Runtime) typeModified(ref mem.Ref) {
 		return
 	}
 	r.setTypeVersion(ref, 0)
-	for _, w := range r.subclasses[Value{model.KClass, uint64(ref)}] {
+	for _, w := range r.subclasses[Value{Kind: model.KClass, Payload: uint64(ref)}] {
 		if c := r.weakTarget(w); c.Kind == model.KClass {
 			r.typeModified(mem.Ref(c.Payload))
 		}
@@ -317,7 +317,7 @@ func (r *Runtime) icInstance(s *icSites, e int, obj Value) bool {
 		return false
 	}
 	ref, owner := mem.Ref(obj.Payload), r.icWord(s, e, value.PyICOwnerOff)
-	if r.instClass(ref) != (Value{model.KClass, uint64(owner)}) || r.typeVersion(mem.Ref(owner)) != r.icWord(s, e, value.PyICVersionOff) ||
+	if r.instClass(ref) != (Value{Kind: model.KClass, Payload: uint64(owner)}) || r.typeVersion(mem.Ref(owner)) != r.icWord(s, e, value.PyICVersionOff) ||
 		r.heap.ObjInternal(uint32(ref)) != 0 {
 		return false
 	}
@@ -406,7 +406,7 @@ func (r *Runtime) icDescHolds(s *icSites, e int) bool {
 		return true
 	}
 	c := r.icWord(s, e, value.PyICDescClsOff)
-	return r.instClass(mem.Ref(d)) == Value{model.KClass, uint64(c)} && r.typeVersion(mem.Ref(c)) == r.icWord(s, e, value.PyICDescVerOff)
+	return r.instClass(mem.Ref(d)) == Value{Kind: model.KClass, Payload: uint64(c)} && r.typeVersion(mem.Ref(c)) == r.icWord(s, e, value.PyICDescVerOff)
 }
 
 // icAttrClass reports whether the class attribute entry e found is what it was: when it is an
@@ -417,7 +417,7 @@ func (r *Runtime) icAttrClass(s *icSites, e int, cv Value) bool {
 	if aux == 0 {
 		return true
 	}
-	return r.instClass(mem.Ref(cv.Payload)) == Value{model.KClass, uint64(aux)} && r.typeVersion(mem.Ref(aux)) == r.icWord(s, e, value.PyICIndexOff)
+	return r.instClass(mem.Ref(cv.Payload)) == Value{Kind: model.KClass, Payload: uint64(aux)} && r.typeVersion(mem.Ref(aux)) == r.icWord(s, e, value.PyICIndexOff)
 }
 
 // attrValueClass is what an entry records for class attribute cv (icAttrClass): its class and the
@@ -497,7 +497,7 @@ func (r *Runtime) attrHit(s *icSites, e int, obj Value, name string, method bool
 		if !shaped && !r.icInstance(s, e, obj) {
 			break
 		}
-		cv, cls := r.icValue(s, e), Value{model.KClass, uint64(r.icWord(s, e, value.PyICOwnerOff))}
+		cv, cls := r.icValue(s, e), Value{Kind: model.KClass, Payload: uint64(r.icWord(s, e, value.PyICOwnerOff))}
 		if !r.icAttrClass(s, e, cv) {
 			break
 		}
@@ -546,7 +546,7 @@ func (r *Runtime) attrHit(s *icSites, e int, obj Value, name string, method bool
 		return v, self, err, ok
 	case value.PyICClassAttr:
 		owner := r.icWord(s, e, value.PyICOwnerOff)
-		if obj != (Value{model.KClass, uint64(owner)}) || r.typeVersion(mem.Ref(owner)) != r.icWord(s, e, value.PyICVersionOff) {
+		if obj != (Value{Kind: model.KClass, Payload: uint64(owner)}) || r.typeVersion(mem.Ref(owner)) != r.icWord(s, e, value.PyICVersionOff) {
 			break
 		}
 		if v := r.icValue(s, e); r.icAttrClass(s, e, v) {
@@ -650,7 +650,7 @@ func (r *Runtime) fillAttr(s *icSites, e int, obj Value, name string, method boo
 		// loadMethod's answer for a receiver of a kind no class or module stands behind: its builtin
 		// type's method, by kind and name, fixed since the runtime's tables were made.
 		if id, ok := methods[methodKey{obj.Kind, name}]; ok && r.icTakesFills(s, e) {
-			r.icSet(s, e, value.PyICTypeMethod, 0, uint32(obj.Kind), 0, 0, 0, Value{model.KBuiltin, uint64(id)})
+			r.icSet(s, e, value.PyICTypeMethod, 0, uint32(obj.Kind), 0, 0, 0, Value{Kind: model.KBuiltin, Payload: uint64(id)})
 		}
 		return
 	}
@@ -795,7 +795,7 @@ func typeMethodKind(k uint64) bool {
 // entry of its own (a class, setModuleClass) and its dict still reads through the entry's table.
 func (r *Runtime) moduleHit(s *icSites, e int, obj Value) (Value, bool) {
 	ref := r.icWord(s, e, value.PyICOwnerOff)
-	if obj != (Value{model.KModule, uint64(ref)}) || r.heap.ReadU32(ref, value.ObjCountOff) != r.icWord(s, e, value.PyICVersionOff) {
+	if obj != (Value{Kind: model.KModule, Payload: uint64(ref)}) || r.heap.ReadU32(ref, value.ObjCountOff) != r.icWord(s, e, value.PyICVersionOff) {
 		return Value{}, false
 	}
 	d, t := r.moduleDictValue(obj), r.icWord(s, e, value.PyICAuxOff)
@@ -1061,7 +1061,7 @@ func (r *Runtime) globalFast(s *icSites, e int, u *codeUnit, g, builtins mem.Ref
 	if binary.LittleEndian.Uint64(kv) != value.KindString || uint32(binary.LittleEndian.Uint64(kv[8:])) != u32(ent[value.PyICKeyOff:]) {
 		return Value{}, false
 	}
-	return Value{binary.LittleEndian.Uint64(kv[16:]), binary.LittleEndian.Uint64(kv[24:])}, true
+	return Value{Kind: binary.LittleEndian.Uint64(kv[16:]), Payload: binary.LittleEndian.Uint64(kv[24:])}, true
 }
 
 // plainInst reads from the arena that obj is an instance of class owner at type version ver without
@@ -1110,13 +1110,13 @@ func (r *Runtime) attrFast(s *icSites, e int, obj Value) (Value, bool) {
 			loc &^= value.PyICLocExt
 		}
 		p := cell + int(loc)
-		return Value{binary.LittleEndian.Uint64(buf[p:]), binary.LittleEndian.Uint64(buf[p+8:])}, true
+		return Value{Kind: binary.LittleEndian.Uint64(buf[p:]), Payload: binary.LittleEndian.Uint64(buf[p+8:])}, true
 	}
 	if w&(value.PyICKindMask|value.PyICShaped) == value.PyICClassValue|value.PyICShaped {
 		// A class attribute that binds to nothing (a number, a string, None) of a shaped instance,
 		// whose shape says it has no entry of the name.
 		at := int(s.cell) + mem.CellHeaderSize + e + value.PyICValueOff
-		cv := Value{binary.LittleEndian.Uint64(buf[at:]), binary.LittleEndian.Uint64(buf[at+8:])}
+		cv := Value{Kind: binary.LittleEndian.Uint64(buf[at:]), Payload: binary.LittleEndian.Uint64(buf[at+8:])}
 		if icU32(ent[value.PyICAuxOff:]) != 0 || mayCount(cv.Kind) || !r.icShaped(s, e, obj, icU32(ent[value.PyICIndexOff:])) {
 			return Value{}, false
 		}
@@ -1136,7 +1136,7 @@ func (r *Runtime) attrFast(s *icSites, e int, obj Value) (Value, bool) {
 	if icU32(pe[value.PropNameOff:]) != icU32(ent[value.PyICKeyOff:]) || icU32(pe[value.PropFlagsOff:])&(value.PropDeleted|value.PropPrivate) != 0 {
 		return Value{}, false
 	}
-	return Value{binary.LittleEndian.Uint64(pe[value.PropValueOff:]), binary.LittleEndian.Uint64(pe[value.PropValueOff+8:])}, true
+	return Value{Kind: binary.LittleEndian.Uint64(pe[value.PropValueOff:]), Payload: binary.LittleEndian.Uint64(pe[value.PropValueOff+8:])}, true
 }
 
 // storeFast is setAttrAt's hit for a plain instance's own entry (PyICInstStore): the cell the entry
@@ -1182,7 +1182,7 @@ func (r *Runtime) methodFast(s *icSites, e int, obj Value) (Value, Value, bool) 
 			return Value{}, Value{}, false
 		}
 		at := int(s.cell) + mem.CellHeaderSize + e + value.PyICValueOff
-		return Value{binary.LittleEndian.Uint64(buf[at:]), binary.LittleEndian.Uint64(buf[at+8:])}, obj, true
+		return Value{Kind: binary.LittleEndian.Uint64(buf[at:]), Payload: binary.LittleEndian.Uint64(buf[at+8:])}, obj, true
 	}
 	if w&(value.PyICKindMask|value.PyICShaped) == value.PyICClassValue|value.PyICShaped {
 		// The shape says the instance has no entry of the name.
@@ -1190,7 +1190,7 @@ func (r *Runtime) methodFast(s *icSites, e int, obj Value) (Value, Value, bool) 
 			return Value{}, Value{}, false
 		}
 		at := int(s.cell) + mem.CellHeaderSize + e + value.PyICValueOff
-		cv := Value{binary.LittleEndian.Uint64(buf[at:]), binary.LittleEndian.Uint64(buf[at+8:])}
+		cv := Value{Kind: binary.LittleEndian.Uint64(buf[at:]), Payload: binary.LittleEndian.Uint64(buf[at+8:])}
 		return cv, obj, cv.Kind == value.KindFunction
 	}
 	if w&value.PyICKindMask != value.PyICClassValue || w&value.PyICShaped != 0 || icU32(ent[value.PyICAuxOff:]) != 0 ||
@@ -1198,7 +1198,7 @@ func (r *Runtime) methodFast(s *icSites, e int, obj Value) (Value, Value, bool) 
 		return Value{}, Value{}, false
 	}
 	at := int(s.cell) + mem.CellHeaderSize + e + value.PyICValueOff
-	cv := Value{binary.LittleEndian.Uint64(buf[at:]), binary.LittleEndian.Uint64(buf[at+8:])}
+	cv := Value{Kind: binary.LittleEndian.Uint64(buf[at:]), Payload: binary.LittleEndian.Uint64(buf[at+8:])}
 	ref := uint32(obj.Payload)
 	if cv.Kind != value.KindFunction || r.heap.Shape(ref) != 0 {
 		return Value{}, Value{}, false

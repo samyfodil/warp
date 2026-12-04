@@ -376,7 +376,7 @@ func (m *marshalR) decode(code byte) (Value, error) {
 	case 'T':
 		return Bool(true), nil
 	case '.':
-		return Value{model.KEllipsis, 0}, nil
+		return Value{Kind: model.KEllipsis, Payload: 0}, nil
 	case 'S':
 		return typeValue(typeIDs["StopIteration"]), nil
 	case 'i':

@@ -97,7 +97,7 @@ func (r *Runtime) runInteractive(src string) error {
 	}
 	code, err := r.call(r.builtinRef("compile"), []Value{s, name, mode})
 	if err == nil {
-		_, err = r.call(r.builtinRef("exec"), []Value{code, Value{model.KGlobals, 0}})
+		_, err = r.call(r.builtinRef("exec"), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 	}
 	pe, ok := err.(*PyError)
 	if err == nil || !ok {

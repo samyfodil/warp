@@ -46,7 +46,7 @@ func (r *Runtime) newAliasStarred(kind uint64, origin Value, args []Value, starr
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{kind, uint64(ref)}), nil
+	return r.held(Value{Kind: kind, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) aliasOrigin(v Value) Value    { return r.field(mem.Ref(v.Payload), alOrigin) }
@@ -609,7 +609,7 @@ func aliasMethods() {
 	both("__eq__", gu, func(r *Runtime, args []Value) (Value, error) {
 		a, b := r.unwrap(args[0]), r.unwrap(args[1])
 		if a.Kind != b.Kind || !isTypeLike(a) || a.Kind != model.KAlias && a.Kind != model.KUnion {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		eq, err := r.aliasEqual(a, b)
 		return Bool(eq), err
@@ -625,7 +625,7 @@ func aliasMethods() {
 				a, b = b, a
 			}
 			if !r.unionable(a) || !r.unionable(b) {
-				return Value{model.KNotImplemented, 0}, nil
+				return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 			}
 			return r.makeUnion([]Value{a, b})
 		})

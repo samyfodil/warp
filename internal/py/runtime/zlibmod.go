@@ -89,7 +89,7 @@ func (r *Runtime) zlibStateCell(n int) (Value, error) {
 		return Value{}, err
 	}
 	clear(r.m.Body(ref)[mem.StringHeaderSize : mem.StringHeaderSize+n])
-	return r.held(Value{model.KBytes, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KBytes, Payload: uint64(ref)}), nil
 }
 
 // zlibBuf is a state cell's bytes at the arena's current address.

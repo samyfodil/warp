@@ -1405,12 +1405,12 @@ func (r *Runtime) collect(cycles bool) {
 					mark(globalsValue(f.globals))
 				}
 				if f.builtins != 0 {
-					mark(Value{model.KDict, uint64(f.builtins)})
+					mark(Value{Kind: model.KDict, Payload: uint64(f.builtins)})
 				}
 				mark(f.locals)
 				mark(f.fobj)
 				if f.flocals != 0 {
-					mark(Value{model.KDict, uint64(f.flocals)})
+					mark(Value{Kind: model.KDict, Payload: uint64(f.flocals)})
 				}
 				// The registers above the live bound are dead temporaries: unbound now, so a scan that
 				// later reads them (a growing bound, a generator's parked frame) never follows a ref to a
@@ -1608,7 +1608,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 		mark(v)
 	}
 	if r.sysModules != 0 {
-		mark(Value{model.KDict, uint64(r.sysModules)})
+		mark(Value{Kind: model.KDict, Payload: uint64(r.sysModules)})
 	}
 	for _, c := range r.tbClasses {
 		mark(c)
@@ -1624,7 +1624,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 		mark(r.abcData)
 	}
 	if r.extraGlobals != 0 {
-		mark(Value{model.KDict, uint64(r.extraGlobals)})
+		mark(Value{Kind: model.KDict, Payload: uint64(r.extraGlobals)})
 	}
 }
 
@@ -2758,7 +2758,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				args[i] = r.get(frame, int(b)+i)
 			}
 			if fn, ok := globalBuiltins[in.Name]; ok && strings.HasPrefix(in.Name, "__exceptstar_") {
-				v, err := r.call(Value{model.KBuiltin, uint64(fn)}, args)
+				v, err := r.call(Value{Kind: model.KBuiltin, Payload: uint64(fn)}, args)
 				if err != nil {
 					return Value{}, err
 				}
@@ -3127,14 +3127,14 @@ func (r *Runtime) nativeBuiltin(name string) (Value, error) {
 	}
 	switch name {
 	case "NotImplemented":
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	case "Ellipsis":
-		return Value{model.KEllipsis, 0}, nil
+		return Value{Kind: model.KEllipsis, Payload: 0}, nil
 	case "__debug__":
 		return Bool(true), nil
 	}
 	if id, ok := globalBuiltins[name]; ok {
-		return Value{model.KBuiltin, uint64(id)}, nil
+		return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 	}
 	return Value{}, nameError(name, fmt.Sprintf("name '%s' is not defined", name))
 }

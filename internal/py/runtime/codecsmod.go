@@ -487,7 +487,7 @@ func (r *Runtime) errorHandler(name string) (Value, error) {
 		return h, nil
 	}
 	if id, ok := handlerFns[name]; ok {
-		return Value{model.KBuiltin, uint64(id)}, nil
+		return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 	}
 	return Value{}, raise("LookupError", "unknown error handler name '%s'", name)
 }

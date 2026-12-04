@@ -110,7 +110,7 @@ func (r *Runtime) installCacheBytecode(ext Value) error {
 	if !ok {
 		return raise("SystemError", "_cache_bytecode not made")
 	}
-	fn, err := r.call(mk, []Value{{model.KBuiltin, uint64(stubPycID)}})
+	fn, err := r.call(mk, []Value{{Kind: model.KBuiltin, Payload: uint64(stubPycID)}})
 	if err != nil {
 		return err
 	}

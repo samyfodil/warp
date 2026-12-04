@@ -299,7 +299,7 @@ func (r *Runtime) typeOf(v Value) int {
 	return tyIterator
 }
 
-func typeValue(id int) Value { return Value{model.KType, uint64(id)} }
+func typeValue(id int) Value { return Value{Kind: model.KType, Payload: uint64(id)} }
 
 // isinstance is isinstance(v, cls) for a class or a tuple of them. A value whose class is cls itself
 // is an instance before any __instancecheck__ is asked, as in CPython's PyObject_IsInstance.
@@ -529,13 +529,13 @@ func (r *Runtime) newExcObjNamed(id int, args []Value, names Value) (Value, erro
 		if err != nil {
 			return Value{}, err
 		}
-		return r.held(Value{model.KExc, uint64(obj)}), nil
+		return r.held(Value{Kind: model.KExc, Payload: uint64(obj)}), nil
 	}
 	obj, err := r.heap.NewObjectProps(value.ObjBodySize, 0, keys, vals[:excFields], value.PropPrivate|value.PropWritable)
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KExc, uint64(obj)}), nil
+	return r.held(Value{Kind: model.KExc, Payload: uint64(obj)}), nil
 }
 
 // excType is the builtin exception type an exception is laid out as.
@@ -725,7 +725,7 @@ func (r *Runtime) raiseValue(exc, cause Value, hasCause bool) error {
 // code's interned name, else a fresh str.
 func (r *Runtime) attrNameStr(name string) (Value, error) {
 	if k, ok := r.nameKey(name); ok {
-		return Value{value.KindString, uint64(k)}, nil
+		return Value{Kind: value.KindString, Payload: uint64(k)}, nil
 	}
 	return r.newStr(name)
 }
@@ -985,7 +985,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 			if err != nil {
 				return Value{}, err
 			}
-			return Value{model.KDict, uint64(d)}, nil
+			return Value{Kind: model.KDict, Payload: uint64(d)}, nil
 		}
 		c := r.classOf(obj)
 		cv, inClass := Value{}, false
@@ -1061,7 +1061,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 		case "__flags__":
 			return Int(int64(r.typeFlags(obj))), nil
 		case "__dict__":
-			return r.newProxy(Value{model.KDict, uint64(ref)})
+			return r.newProxy(Value{Kind: model.KDict, Payload: uint64(ref)})
 		case "__type_params__":
 			// The class's own, as type's getset reads it: a subclass does not inherit them.
 			if v, ok := r.dictGetStr(r.clsDict(ref), name); ok {
@@ -1130,11 +1130,11 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 		for _, c := range r.linearization(obj) {
 			t := int(c.Payload)
 			if id, ok := typeMethods[typeKey{t, name}]; ok {
-				return Value{model.KBuiltin, uint64(id)}, nil
+				return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 			}
 			if kind, ok := typeKinds[t]; ok {
 				if id, ok := methods[methodKey{kind, name}]; ok {
-					return Value{model.KBuiltin, uint64(id)}, nil
+					return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 				}
 			}
 			if name == "__hash__" && mutableTypes[t] {
@@ -1142,7 +1142,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 			}
 			for _, n := range dundersOf(t) {
 				if n == name {
-					return Value{model.KBuiltin, uint64(dunderID(t, n))}, nil
+					return Value{Kind: model.KBuiltin, Payload: uint64(dunderID(t, n))}, nil
 				}
 			}
 		}
@@ -1269,7 +1269,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 			}
 		} else if name == "__dict__" {
 			d, err := r.funcDict(obj)
-			return Value{model.KDict, uint64(d)}, err
+			return Value{Kind: model.KDict, Payload: uint64(d)}, err
 		}
 		switch name {
 		case "__doc__", "__qualname__", "__name__", "__module__":
@@ -1484,11 +1484,11 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 	// The kind's methods are property's for a descriptor; the other descriptor types' come from
 	// their own dicts below.
 	if id, ok := methods[methodKey{obj.Kind, name}]; ok && !sharedKinds[obj.Kind] && (obj.Kind != model.KDesc || r.descKind(obj) == descProperty) {
-		return r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(id)}, obj)
+		return r.newMethod(model.KMeth, Value{Kind: model.KBuiltin, Payload: uint64(id)}, obj)
 	}
 	if b, ok := r.baseOf(obj); ok {
 		if id, ok := methods[methodKey{b.Kind, name}]; ok {
-			return r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(id)}, obj)
+			return r.newMethod(model.KMeth, Value{Kind: model.KBuiltin, Payload: uint64(id)}, obj)
 		}
 	}
 	if !isInstance(obj) && obj.Kind != model.KExc {
@@ -1501,7 +1501,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 	if !isInstance(obj) && obj.Kind != model.KExc && !strings.HasPrefix(name, "_") {
 		// A builtin type's static and class methods read through a value: 'a'.maketrans, {}.fromkeys.
 		if id, ok := typeMethods[typeKey{r.typeOf(obj), name}]; ok {
-			return Value{model.KBuiltin, uint64(id)}, nil
+			return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 		}
 	}
 	if !isInstance(obj) && strings.HasPrefix(name, "__") {
@@ -1512,19 +1512,19 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 		}
 		for _, n := range dundersOf(t) {
 			if n == name {
-				return r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(dunderID(t, n))}, obj)
+				return r.newMethod(model.KMeth, Value{Kind: model.KBuiltin, Payload: uint64(dunderID(t, n))}, obj)
 			}
 		}
 		// A dunder the builtin type's own dict has (weakref.ReferenceType's __init__ and __hash__), bound
 		// as its slot wrapper is; its __new__ stays a static method. Not any typeMethods entry: the
 		// runtime registers dunders there that the type does not define (int's __matmul__).
 		if id, ok := typeMethods[typeKey{t, name}]; ok && name != "__new__" && typeDictHas(t, name) {
-			return r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(id)}, obj)
+			return r.newMethod(model.KMeth, Value{Kind: model.KBuiltin, Payload: uint64(id)}, obj)
 		}
 	}
 	if obj.Kind == model.KBuiltin {
 		if id, ok := builtinAttrs[builtinAttr{int(obj.Payload), name}]; ok {
-			return Value{model.KBuiltin, uint64(id)}, nil
+			return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 		}
 	}
 	if a := r.unwrap(obj); a.Kind == model.KAlias || a.Kind == model.KUnion {
@@ -1907,11 +1907,11 @@ func (r *Runtime) loadMethod(obj Value, name string) (Value, Value, error) {
 	}
 	if b, ok := r.baseOf(obj); ok {
 		if id, ok := methods[methodKey{b.Kind, name}]; ok {
-			return Value{model.KBuiltin, uint64(id)}, obj, nil
+			return Value{Kind: model.KBuiltin, Payload: uint64(id)}, obj, nil
 		}
 	}
 	if id, ok := methods[methodKey{obj.Kind, name}]; ok && !sharedKinds[obj.Kind] && (obj.Kind != model.KDesc || r.descKind(obj) == descProperty) {
-		return Value{model.KBuiltin, uint64(id)}, obj, nil
+		return Value{Kind: model.KBuiltin, Payload: uint64(id)}, obj, nil
 	}
 	v, err := r.getAttr(obj, name)
 	return v, Value{}, err

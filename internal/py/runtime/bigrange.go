@@ -70,7 +70,7 @@ func (r *Runtime) newRangeOf(start, stop, step Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KRange, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KRange, Payload: uint64(ref)}), nil
 }
 
 // isBigRange reports a range with a field that is not a small int.

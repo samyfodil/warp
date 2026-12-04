@@ -47,7 +47,7 @@ func init() {
 }
 
 // hostCallee is what a host function is a bound method of.
-func hostCallee() Value { return Value{model.KBuiltin, uint64(hostCallID)} }
+func hostCallee() Value { return Value{Kind: model.KBuiltin, Payload: uint64(hostCallID)} }
 
 // callHostFunc calls the host function whose bound tuple is self.
 func (r *Runtime) callHostFunc(self Value, args []Value, kwn []string, kwv []Value) (Value, error) {
@@ -233,7 +233,7 @@ func (r *Runtime) runSource(name, src, mode string) (Value, error) {
 	if mode == "eval" {
 		run = "eval"
 	}
-	return r.call(r.builtinRef(run), []Value{code, Value{model.KGlobals, 0}})
+	return r.call(r.builtinRef(run), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 }
 
 // Import is importlib.import_module(name).
@@ -473,6 +473,6 @@ func (r *Runtime) ExecCompiled(art *bytecode.Artifact) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.call(r.builtinRef("exec"), []Value{code, Value{model.KGlobals, 0}})
+	_, err = r.call(r.builtinRef("exec"), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 	return err
 }

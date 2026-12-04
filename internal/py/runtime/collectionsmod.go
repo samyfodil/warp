@@ -869,7 +869,7 @@ func init() {
 		if err := r.setFnProp(self, pkDefaultFactory, factory); err != nil {
 			return Value{}, err
 		}
-		_, err := r.callKw(Value{model.KBuiltin, uint64(typeMethods[typeKey{tyDict, "__init__"}])}, append([]Value{self}, rest...), kwn, kwv)
+		_, err := r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(typeMethods[typeKey{tyDict, "__init__"}])}, append([]Value{self}, rest...), kwn, kwv)
 		return None, err
 	})
 	ioDef(dd, "__missing__", func(r *Runtime, args []Value) (Value, error) {
@@ -969,7 +969,7 @@ func init() {
 			self, other = right, left
 		}
 		if r.unwrap(other).Kind != model.KDict {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		res, err := r.call(r.classOf(self), []Value{r.defaultFactory(self), left})
 		if err != nil {
@@ -1138,7 +1138,7 @@ func init() {
 			var extra []moduleConst
 			for i, m := range members {
 				if m.name == "__class_getitem__" {
-					cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(m.id)}, None, None)
+					cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}, None, None)
 					if err != nil {
 						return nil, err
 					}
@@ -1178,7 +1178,7 @@ func init() {
 			out = append(out, moduleConst{c.name, cls})
 		}
 		if !r.opts.NoAccelerators {
-			out = append(out, moduleConst{"_count_elements", Value{model.KBuiltin, uint64(collectionsCountElements)}})
+			out = append(out, moduleConst{"_count_elements", Value{Kind: model.KBuiltin, Payload: uint64(collectionsCountElements)}})
 		}
 		return out, nil
 	}
@@ -1249,7 +1249,7 @@ func (r *Runtime) dequeIterNext(it Value) (Value, bool, error) {
 // dequeCompare is deque_richcompare.
 func (r *Runtime) dequeCompare(v, w Value, op bytecode.Op) (Value, error) {
 	if !r.isDeque(v) || !r.isDeque(w) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	vst, _, _ := r.ioKind(v)
 	wst, _, _ := r.ioKind(w)

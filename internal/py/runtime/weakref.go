@@ -164,7 +164,7 @@ func (r *Runtime) newWeakRef(args []Value) (Value, error) {
 		}
 		r.weakOf[t] = append(r.weakOf[t], c)
 	}
-	return r.held(Value{model.KWeakRef, uint64(c)}), nil
+	return r.held(Value{Kind: model.KWeakRef, Payload: uint64(c)}), nil
 }
 
 // weakTarget is a reference's referent, None once it is collected.
@@ -216,7 +216,7 @@ func (r *Runtime) weakHash(w Value) (uint64, error) {
 func (r *Runtime) weakCompare(a, b Value, eq bool) (Value, error) {
 	wa, wb := r.unwrap(a), r.unwrap(b)
 	if wa.Kind != model.KWeakRef || wb.Kind != model.KWeakRef {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	ta, tb := r.weakTarget(wa), r.weakTarget(wb)
 	if ta == None || tb == None {
@@ -253,7 +253,7 @@ func (r *Runtime) weakRefsTo(obj Value) []Value {
 	var first, second Value
 	var out []Value
 	for c := r.weakHead; c != 0; c = r.m.ReadU32(mem.Ref(c), value.FRNextOff) {
-		w := Value{model.KWeakRef, uint64(c)}
+		w := Value{Kind: model.KWeakRef, Payload: uint64(c)}
 		o := r.weakOwner(w)
 		if r.isDead(w) || r.isDead(o) || r.weakTarget(w) != obj {
 			continue
@@ -325,7 +325,7 @@ func (r *Runtime) weakCallbacks() {
 			return
 		}
 		r.m.WriteU32(mem.Ref(c), value.FRPendingOff, 0)
-		w := Value{model.KWeakRef, uint64(c)}
+		w := Value{Kind: model.KWeakRef, Payload: uint64(c)}
 		if cb := r.weakCallback(w); cb.Kind != model.KNone {
 			r.heap.WriteCellValue(c, value.FRCallbackOff, None)
 			due = append(due, cb, r.weakOwner(w))
@@ -363,7 +363,7 @@ func (r *Runtime) unraisableMsg(obj Value, err error, msg string) {
 	}
 	r.hold(args)
 	hook, herr := r.sysStream("unraisablehook")
-	if herr == nil && hook.Kind != model.KNone && hook != (Value{model.KBuiltin, uint64(sysHookIDs["__unraisablehook__"])}) {
+	if herr == nil && hook.Kind != model.KNone && hook != (Value{Kind: model.KBuiltin, Payload: uint64(sysHookIDs["__unraisablehook__"])}) {
 		if _, cerr := r.call(hook, []Value{args}); cerr == nil {
 			return
 		} else if hargs, aerr := r.unraisableArgs(hook, cerr, "Exception ignored in sys.unraisablehook"); aerr == nil {

@@ -57,7 +57,7 @@ func TestPyMoveTemplate(t *testing.T) {
 					}
 					continue
 				case !oldAlive:
-					owed := Value{r.m.ReadUint64(mem.HdrPyOwed), r.m.ReadUint64(mem.HdrPyOwed + 8)}
+					owed := Value{Kind: r.m.ReadUint64(mem.HdrPyOwed), Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}
 					wantNew := beforeNew
 					if beforeNew >= 0 {
 						wantNew++
@@ -120,7 +120,7 @@ func TestPyClearTemplate(t *testing.T) {
 	window := make([]byte, 16*4)
 	arena := r.m.Bytes()
 	owed := func() Value {
-		v := Value{r.m.ReadUint64(mem.HdrPyOwed), r.m.ReadUint64(mem.HdrPyOwed + 8)}
+		v := Value{Kind: r.m.ReadUint64(mem.HdrPyOwed), Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}
 		r.m.WriteUint64(mem.HdrPyOwed, 0)
 		r.m.WriteUint64(mem.HdrPyOwed+8, 0)
 		return v

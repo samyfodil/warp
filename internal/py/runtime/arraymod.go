@@ -1213,7 +1213,7 @@ func init() {
 		if len(args) > 1 || len(kwn) > 0 {
 			return Value{}, raise("TypeError", "__reduce__() takes no arguments")
 		}
-		fn := Value{model.KBuiltin, uint64(globalBuiltins["iter"])}
+		fn := Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["iter"])}
 		a := r.ioField(st, 0)
 		if a.Kind == model.KNone {
 			empty, err := r.newTuple(nil)
@@ -1390,7 +1390,7 @@ func init() {
 			var extra []moduleConst
 			for i, m := range members {
 				if m.name == "__class_getitem__" {
-					cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(m.id)}, None, None)
+					cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}, None, None)
 					if err != nil {
 						return nil, err
 					}
@@ -1542,7 +1542,7 @@ func (r *Runtime) arraySetItem(st mem.Ref, d *arrayDescr, key, v Value, del bool
 // arrayCompare is array_richcompare.
 func (r *Runtime) arrayCompare(st mem.Ref, d *arrayDescr, w Value, op bytecode.Op) (Value, error) {
 	if !r.isArray(w) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	wst, wd, _ := r.arraySelf(w, "compare")
 	vn, wn := r.arrayLen(st, d), r.arrayLen(wst, wd)

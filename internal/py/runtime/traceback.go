@@ -145,7 +145,7 @@ func (r *Runtime) keepUnwound(err error) {
 	off := len(r.pendVals)
 	var b Value
 	if f.builtins != 0 {
-		b = Value{model.KDict, uint64(f.builtins)}
+		b = Value{Kind: model.KDict, Payload: uint64(f.builtins)}
 	}
 	for _, v := range []Value{globalsValue(f.globals), b, f.fobj} {
 		r.incRef(v)
@@ -626,7 +626,7 @@ func (r *Runtime) attachRecord(obj Value, n int) (mem.Ref, error) {
 		return 0, err
 	}
 	r.m.WriteU32(mem.Ref(e), value.ElemLengthOff, uint32(n))
-	ev := Value{model.KTuple, uint64(e)}
+	ev := Value{Kind: model.KTuple, Payload: uint64(e)}
 	return mem.Ref(e), r.heap.AppendProp(uint32(obj.Payload), r.slotsKey, ev, value.PropPrivate|value.PropWritable)
 }
 
@@ -734,7 +734,7 @@ func (r *Runtime) frameGen(f Value) (Value, bool) {
 	if !ok {
 		return Value{}, false
 	}
-	return Value{v.Payload >> 32, v.Payload & (1<<32 - 1)}, true
+	return Value{Kind: v.Payload >> 32, Payload: v.Payload & (1<<32 - 1)}, true
 }
 
 // genDied lets the frame object of generator g, which dies, forget it.
@@ -1342,7 +1342,7 @@ func (r *Runtime) reportUncaught(pe *PyError) {
 	if m, ok := r.modules["sys"]; ok {
 		hook, _ = r.dictGetStr(r.moduleDict(m), "excepthook")
 	}
-	if hook.Kind == 0 || hook == (Value{model.KBuiltin, uint64(sysExcepthook)}) {
+	if hook.Kind == 0 || hook == (Value{Kind: model.KBuiltin, Payload: uint64(sysExcepthook)}) {
 		r.writeStderr(r.FormatException(pe))
 		return
 	}

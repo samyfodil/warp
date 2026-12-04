@@ -27,7 +27,7 @@ func (r *Runtime) newRecord(variant uint8, fields ...Value) (mem.Ref, error) {
 
 // rawInt carries a Go integer in a record field; unlike Int it may be outside the small range,
 // because Python never sees it.
-func rawInt(n int64) Value { return Value{model.KInt, uint64(n)} }
+func rawInt(n int64) Value { return Value{Kind: model.KInt, Payload: uint64(n)} }
 
 func (r *Runtime) variant(ref mem.Ref) uint8            { return uint8(r.elemAt(ref, 0).Payload) }
 func (r *Runtime) field(ref mem.Ref, i int) Value       { return r.elemAt(ref, i+1) }

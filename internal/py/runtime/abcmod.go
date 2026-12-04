@@ -104,7 +104,7 @@ func (r *Runtime) abcAddToWeakSet(impl Value, key string, obj Value) error {
 		return err
 	}
 	r.hold(wr)
-	cb, err := r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(abcDestroy)}, wr)
+	cb, err := r.newMethod(model.KMeth, Value{Kind: model.KBuiltin, Payload: uint64(abcDestroy)}, wr)
 	if err != nil {
 		return err
 	}

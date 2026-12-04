@@ -651,7 +651,7 @@ func (a *ast2obj) expr(e parser.Expr, ctx string) Value {
 		}
 		return a.constant(b, e, None)
 	case *parser.Const:
-		v := map[string]Value{"None": None, "True": Bool(true), "False": Bool(false), "Ellipsis": {model.KEllipsis, 0}}[e.V]
+		v := map[string]Value{"None": None, "True": Bool(true), "False": Bool(false), "Ellipsis": {Kind: model.KEllipsis, Payload: 0}}[e.V]
 		return a.constant(v, e, None)
 	case *parser.BinOp:
 		return a.obj("BinOp", []Value{a.expr(e.Left, ""), a.single(astBinOps[e.Op]), a.expr(e.Right, "")}, e)

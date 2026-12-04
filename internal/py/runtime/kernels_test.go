@@ -63,7 +63,7 @@ func TestKernelLayout(t *testing.T) {
 			t.Errorf("hash constant %d: kernels %#x, runtime %#x", i, h[0], h[1])
 		}
 	}
-	if v, err := (&Runtime{}).hashOf(Value{model.KNone, 0}); err != nil || v != defs.PyHashNone {
+	if v, err := (&Runtime{}).hashOf(Value{Kind: model.KNone, Payload: 0}); err != nil || v != defs.PyHashNone {
 		t.Errorf("hash(None) %#x, kernels %#x", v, uint64(defs.PyHashNone))
 	}
 	if types[tyBool].base != tyInt {
@@ -71,7 +71,7 @@ func TestKernelLayout(t *testing.T) {
 	}
 	r := &Runtime{}
 	for _, e := range defs.PyKindTypes {
-		if got := r.typeOf(Value{e.Kind, 0}); got != e.Type {
+		if got := r.typeOf(Value{Kind: e.Kind, Payload: 0}); got != e.Type {
 			t.Errorf("kind %#x: kernels type %d, runtime %d", e.Kind, e.Type, got)
 		}
 	}
@@ -227,9 +227,9 @@ func (r *Runtime) kernelArgs(args []Value) string {
 func TestBuiltinKernels(t *testing.T) {
 	r, list := kernelRuntime(t)
 	values, classes, strs := list("values"), list("classes"), list("strs")
-	builtin := func(name string) Value { return Value{model.KBuiltin, uint64(globalBuiltins[name])} }
+	builtin := func(name string) Value { return Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[name])} }
 	method := func(owner uint64, name string) Value {
-		return Value{model.KBuiltin, uint64(methods[methodKey{owner, name}])}
+		return Value{Kind: model.KBuiltin, Payload: uint64(methods[methodKey{owner, name}])}
 	}
 	answered := map[string]int{}
 	run := func(name string, callee Value, args ...Value) {

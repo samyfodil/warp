@@ -386,7 +386,7 @@ func (r *Runtime) newIter(variant uint8, seq Value, pos uint64) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) reversed(v Value) (Value, error) {
@@ -517,7 +517,7 @@ func (r *Runtime) enumerate(v, start Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) nextEnumerate(ref mem.Ref) (Value, bool, error) {
@@ -552,7 +552,7 @@ func (r *Runtime) zip(args []Value, strict bool) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 }
 
 // nextZip is zip_next: with strict, an argument that ends before or after the others raises.
@@ -935,7 +935,7 @@ func (r *Runtime) newSlice(lo, hi, st Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KSlice, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KSlice, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) sliceParts(s Value) (Value, Value, Value) {

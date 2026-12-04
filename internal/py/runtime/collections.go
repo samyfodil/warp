@@ -49,7 +49,7 @@ func (r *Runtime) goClassBases(module, name string, bases Value, members []membe
 		return Value{}, err
 	}
 	for _, m := range members {
-		if err := r.dictSetStr(mem.Ref(ns.Payload), m.name, Value{model.KBuiltin, uint64(m.id)}); err != nil {
+		if err := r.dictSetStr(mem.Ref(ns.Payload), m.name, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}); err != nil {
 			return Value{}, err
 		}
 	}

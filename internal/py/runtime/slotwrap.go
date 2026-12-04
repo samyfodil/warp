@@ -161,7 +161,7 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 			o, ok = x, true
 		}
 		if !ok {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		switch {
 		case inPlace:
@@ -182,13 +182,13 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 		}
 		o := r.unwrap(x)
 		if isInstance(o) {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		if _, numeric := numericTypeRank[t]; numeric && numericRank(o) == 0 {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		if (t == tySet || t == tyFrozenset) && !setLike(o) {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		v, err := r.compare(op, self, o)
 		return Bool(v), err
@@ -201,13 +201,13 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 		}
 		o, ok := r.slotOperand(t, "divmod", x)
 		if !ok {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		a, b := self, o
 		if name == "__rdivmod__" {
 			a, b = o, self
 		}
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["divmod"])}, []Value{a, b})
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["divmod"])}, []Value{a, b})
 	case "__len__":
 		n, err := r.length(self)
 		return Int(int64(n)), err
@@ -270,7 +270,7 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 		}
 		return self, nil
 	case "__abs__":
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["abs"])}, []Value{self})
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["abs"])}, []Value{self})
 	case "__invert__":
 		return r.invert(self)
 	case "__index__", "__int__":
@@ -343,7 +343,7 @@ func (r *Runtime) objectSlot(name string, self Value, rest []Value) (Value, erro
 		if self == x {
 			return Bool(true), nil
 		}
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	case "__ne__":
 		x, err := one()
 		if err != nil {
@@ -363,7 +363,7 @@ func (r *Runtime) objectSlot(name string, self Value, rest []Value) (Value, erro
 		if _, err := one(); err != nil {
 			return Value{}, err
 		}
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	return r.slotCall(-1, name, append([]Value{self}, rest...))
 }

@@ -16,7 +16,7 @@ import (
 // Go builtin's answer for each one it answers, and some answered.
 func TestCoreCallFromGo(t *testing.T) {
 	r, list := kernelRuntime(t)
-	callee := Value{model.KBuiltin, uint64(methods[methodKey{value.KindString, "lower"}])}
+	callee := Value{Kind: model.KBuiltin, Payload: uint64(methods[methodKey{value.KindString, "lower"}])}
 	answered := 0
 	for _, s := range list("strs") {
 		if s.Kind != value.KindString {

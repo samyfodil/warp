@@ -47,7 +47,7 @@ func (r *Runtime) newInstanceOf(cls, base Value, ci *ctorInfo) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	inst := r.held(Value{model.KObj, uint64(obj)})
+	inst := r.held(Value{Kind: model.KObj, Payload: uint64(obj)})
 	if base.Kind == model.KWeakRef {
 		r.setWeakOwner(base, inst)
 	}
@@ -140,13 +140,13 @@ func (r *Runtime) instDictValue(inst Value) (Value, error) {
 		return r.heap.EntryRaw(cell, off), nil
 	}
 	if in := r.heap.ObjInternal(uint32(ref)); in != 0 {
-		return Value{model.KDict, uint64(in)}, nil
+		return Value{Kind: model.KDict, Payload: uint64(in)}, nil
 	}
 	d, err := r.heap.NewObject(value.ObjEntriesOff, 0)
 	if err != nil {
 		return Value{}, err
 	}
-	dv := r.held(Value{model.KDict, uint64(d)})
+	dv := r.held(Value{Kind: model.KDict, Payload: uint64(d)})
 	r.heap.SetInternal(d, uint32(ref))
 	k, err := r.internKey(pkDictObj)
 	if err != nil {
@@ -237,7 +237,7 @@ func (r *Runtime) entriesToTable(ref mem.Ref) error {
 		if err != nil {
 			return err
 		}
-		r.hold(Value{model.KDict, uint64(d)})
+		r.hold(Value{Kind: model.KDict, Payload: uint64(d)})
 		holder = mem.Ref(d)
 	}
 	r.heap.SetInternal(uint32(holder), t)

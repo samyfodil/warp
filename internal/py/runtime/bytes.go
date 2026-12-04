@@ -38,7 +38,7 @@ func (r *Runtime) newBytes(s string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	v := r.held(Value{model.KBytes, uint64(ref)})
+	v := r.held(Value{Kind: model.KBytes, Payload: uint64(ref)})
 	if s == "" {
 		r.emptyBytes = v
 	}
@@ -50,7 +50,7 @@ func (r *Runtime) newByteArray(s string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	v := r.held(Value{model.KByteArray, uint64(obj)})
+	v := r.held(Value{Kind: model.KByteArray, Payload: uint64(obj)})
 	return v, r.baStore(mem.Ref(obj), s)
 }
 
@@ -67,7 +67,7 @@ func (r *Runtime) newBytesKind(kind uint64, s string) (Value, error) {
 func (r *Runtime) baStore(ref mem.Ref, s string) error {
 	d := r.baData(ref)
 	if d != 0 && len(s) != int(r.m.ReadU32(d, value.ABByteLenOff)) {
-		if err := r.resizeCheck(Value{model.KByteArray, uint64(ref)}); err != nil {
+		if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
 			return err
 		}
 	}
@@ -140,7 +140,7 @@ func (r *Runtime) baWriteAt(ref mem.Ref, pos int, data []byte) error {
 	n := r.baLen(ref)
 	end := max(n, pos+len(data))
 	if end != n {
-		if err := r.resizeCheck(Value{model.KByteArray, uint64(ref)}); err != nil {
+		if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
 			return err
 		}
 	}
@@ -160,7 +160,7 @@ func (r *Runtime) baTruncate(ref mem.Ref, n int) error {
 	if n >= r.baLen(ref) {
 		return nil
 	}
-	if err := r.resizeCheck(Value{model.KByteArray, uint64(ref)}); err != nil {
+	if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
 		return err
 	}
 	r.m.WriteU32(r.baData(ref), value.ABByteLenOff, uint32(n))

@@ -59,7 +59,7 @@ func iterPickleMethods() {
 }
 
 func (r *Runtime) builtinRef(name string) Value {
-	return Value{model.KBuiltin, uint64(globalBuiltins[name])}
+	return Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[name])}
 }
 
 // iterReduce is an iterator's __reduce__.
@@ -260,7 +260,7 @@ func (r *Runtime) remainingItems(ref mem.Ref) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		cp := r.held(Value{model.KIter, uint64(cref)})
+		cp := r.held(Value{Kind: model.KIter, Payload: uint64(cref)})
 		for {
 			v, ok, err := r.next(cp)
 			if err != nil {
@@ -370,7 +370,7 @@ func (r *Runtime) iterLengthHint(it Value) (Value, error) {
 		return r.call(r.builtinRef("len"), []Value{rng})
 	case "iterator":
 		if _, ok := r.special(seq, "__len__"); !ok {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 	}
 	n, err := r.length(seq)

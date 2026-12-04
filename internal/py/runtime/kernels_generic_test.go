@@ -155,7 +155,7 @@ func TestGenericKernels(t *testing.T) {
 		}
 		return out
 	}
-	reprFn := Value{model.KBuiltin, uint64(globalBuiltins["repr"])}
+	reprFn := Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["repr"])}
 	repr := func(v Value) string {
 		rv, err := r.Call(reprFn, []Value{v}, nil, nil)
 		if err != nil {
@@ -257,7 +257,7 @@ func TestGenericKernels(t *testing.T) {
 			var pool []Value
 			if bind.Holder == "builtins" {
 				id, ok := globalBuiltins[bind.Name]
-				callee, pool = Value{model.KBuiltin, uint64(id)}, globals
+				callee, pool = Value{Kind: model.KBuiltin, Payload: uint64(id)}, globals
 				if ty, isType := typeIDs[bind.Name]; !ok && isType {
 					callee, ok = typeValue(ty), true
 				}
@@ -269,7 +269,7 @@ func TestGenericKernels(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s: no function %s.%s", d.Name, bind.Holder, bind.Name)
 				}
-				callee, pool = Value{model.KBuiltin, uint64(id)}, globals
+				callee, pool = Value{Kind: model.KBuiltin, Payload: uint64(id)}, globals
 			} else {
 				ok := genericHolders[bind.Holder]
 				id, found := pyKernelIndex(bind.Holder, bind.Name)
@@ -284,7 +284,7 @@ func TestGenericKernels(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				callee = Value{model.KBuiltin, uint64(id)}
+				callee = Value{Kind: model.KBuiltin, Payload: uint64(id)}
 				if pool, err = r.Items(l); err != nil {
 					t.Fatal(err)
 				}

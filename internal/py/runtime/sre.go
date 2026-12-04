@@ -90,19 +90,19 @@ func (r *Runtime) sreTypeWithProps(module, name string, members []member, props 
 }) (Value, error) {
 	var extra []moduleConst
 	for _, p := range props {
-		prop, err := r.newProperty(Value{model.KBuiltin, uint64(p.id)}, None, None, None)
+		prop, err := r.newProperty(Value{Kind: model.KBuiltin, Payload: uint64(p.id)}, None, None, None)
 		if err != nil {
 			return Value{}, err
 		}
 		extra = append(extra, moduleConst{p.name, prop})
 	}
-	cgi, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(classGetitemAlias)}, None, None)
+	cgi, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(classGetitemAlias)}, None, None)
 	if err != nil {
 		return Value{}, err
 	}
 	extra = append(extra, moduleConst{"__class_getitem__", cgi})
 	if name == "Pattern" {
-		extra = append(extra, moduleConst{"__hash__", Value{model.KBuiltin, uint64(srePatternHash)}})
+		extra = append(extra, moduleConst{"__hash__", Value{Kind: model.KBuiltin, Payload: uint64(srePatternHash)}})
 	}
 	return r.goClass(module, name, typeValue(tyObject), members, extra...)
 }
@@ -155,7 +155,7 @@ func (r *Runtime) sreGetText(v Value) (sreText, error) {
 			return sreText{b: t.bytes(r), n: t.n}, nil
 		}
 		if t.cps != 0 {
-			r.hold(Value{value.KindString, uint64(t.cps)})
+			r.hold(Value{Kind: value.KindString, Payload: uint64(t.cps)})
 		}
 		return sreText{rs: t.runes(r), n: t.n}, nil
 	case isBytesLike(u):
@@ -561,7 +561,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["iter"])}, []Value{search, None})
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["iter"])}, []Value{search, None})
 	})
 	pm("split", func(r *Runtime, p *srePat, args []Value, kwn []string, kwv []Value) (Value, error) {
 		a, err := r.sreArgs("split", args, kwn, kwv, "string", "maxsplit")
@@ -649,7 +649,7 @@ func init() {
 		}
 		q, err := r.srePattern(args[0])
 		if err != nil {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		if q.obj == p.obj {
 			return Bool(true), nil

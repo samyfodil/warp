@@ -58,7 +58,7 @@ func init() {
 		return r.objectDir(args[0])
 	})
 	defType(tyObject, "__subclasshook__", func(r *Runtime, args []Value) (Value, error) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	})
 	defType(tyType, "mro", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("mro", args, 1, 1); err != nil {

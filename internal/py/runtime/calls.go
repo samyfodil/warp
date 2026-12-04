@@ -348,12 +348,12 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 			return r.typeCall(pos, kwn, kwv)
 		}
 		if b, ok := typeCtors[id]; ok {
-			return r.callKw(Value{model.KBuiltin, uint64(b)}, pos, kwn, kwv)
+			return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(b)}, pos, kwn, kwv)
 		}
 		if t := types[id]; t.ctor != "" {
-			return r.callKw(Value{model.KBuiltin, uint64(globalBuiltins[t.ctor])}, pos, kwn, kwv)
+			return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[t.ctor])}, pos, kwn, kwv)
 		} else if t.name == "partial" {
-			return r.callKw(Value{model.KBuiltin, uint64(partialBuiltin)}, pos, kwn, kwv)
+			return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(partialBuiltin)}, pos, kwn, kwv)
 		}
 		if nb, ok := typeMethods[typeKey{id, "__new__"}]; ok && builtins[nb].kw != nil {
 			// type_call: the keywords go to the type's __new__, then to its __init__.

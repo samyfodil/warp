@@ -324,7 +324,7 @@ func (r *Runtime) importModuleOnce(name string) (Value, error) {
 		if !r.hasFunc(sp, f.name) {
 			continue
 		}
-		if err := r.dictSetStr(dict, f.name, Value{model.KBuiltin, uint64(f.id)}); err != nil {
+		if err := r.dictSetStr(dict, f.name, Value{Kind: model.KBuiltin, Payload: uint64(f.id)}); err != nil {
 			return Value{}, err
 		}
 	}
@@ -359,7 +359,7 @@ func (r *Runtime) importModuleOnce(name string) (Value, error) {
 	}
 	if name == "builtins" {
 		r.forever(m)
-		r.forever(Value{model.KDict, uint64(dict)})
+		r.forever(Value{Kind: model.KDict, Payload: uint64(dict)})
 		r.builtinsMod, r.builtinsDict = m, dict
 	}
 	return m, r.specModule(m, name)
@@ -420,7 +420,7 @@ func (r *Runtime) moduleBuiltins(d mem.Ref) error {
 	if _, err := r.importModule("builtins"); err != nil {
 		return err
 	}
-	return r.dictSetStr(d, "__builtins__", Value{model.KDict, uint64(r.builtinsDict)})
+	return r.dictSetStr(d, "__builtins__", Value{Kind: model.KDict, Payload: uint64(r.builtinsDict)})
 }
 
 // runPyModule imports a compiled-in Python module: its module object, recorded before its body
@@ -516,7 +516,7 @@ func (r *Runtime) newModuleObj(name, dict Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	m := r.held(Value{model.KModule, uint64(obj)})
+	m := r.held(Value{Kind: model.KModule, Payload: uint64(obj)})
 	for f, v := range [2]Value{name, dict} {
 		k, err := r.internKey(modFieldNames[f])
 		if err != nil {
@@ -863,7 +863,7 @@ func (r *Runtime) mainModule() (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	m, err := r.newModuleObj(n, Value{model.KGlobals, 0})
+	m, err := r.newModuleObj(n, Value{Kind: model.KGlobals, Payload: 0})
 	if err != nil {
 		return Value{}, err
 	}
@@ -999,7 +999,7 @@ func (r *Runtime) sysExtras(vi Value) ([]moduleConst, error) {
 	}
 	out = append(out, moduleConst{"_xoptions", xo})
 	for name, id := range sysHookIDs {
-		out = append(out, moduleConst{name, Value{model.KBuiltin, uint64(id)}})
+		out = append(out, moduleConst{name, Value{Kind: model.KBuiltin, Payload: uint64(id)}})
 	}
 	iit, err := r.structSeqType("sys", "int_info", []string{"bits_per_digit", "sizeof_digit", "default_max_str_digits", "str_digits_check_threshold"})
 	if err != nil {

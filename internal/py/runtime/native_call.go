@@ -153,7 +153,7 @@ func (r *Runtime) materializeFrames(root, top mem.Ref, fi int) {
 		caller := &r.frames[len(r.frames)-1]
 		pc := int(r.m.ReadUint32(r.recordAt(c.frame, c.fi) + mem.PyRecPCOff))
 		caller.pc = pc
-		fn := Value{value.KindFunction, uint64(r.m.ReadUint32(r.recordAt(c.frame, c.fi) + mem.PyRecFuncOff))}
+		fn := Value{Kind: value.KindFunction, Payload: uint64(r.m.ReadUint32(r.recordAt(c.frame, c.fi) + mem.PyRecFuncOff))}
 		if fn.Payload == 0 {
 			w := r.execOf(r.unitOf(caller.fi), caller.fi).words[pc]
 			fn = r.get(caller.frame, int(uint16(w>>32)))

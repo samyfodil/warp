@@ -473,7 +473,7 @@ func (r *Runtime) newLock(variant uint8) (Value, error) {
 	if variant == model.RecRLock {
 		kind = model.KRLock
 	}
-	return r.held(Value{kind, uint64(ref)}), nil
+	return r.held(Value{Kind: kind, Payload: uint64(ref)}), nil
 }
 
 func isLock(v Value) bool { return v.Kind == model.KLock || v.Kind == model.KRLock }

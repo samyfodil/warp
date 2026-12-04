@@ -260,7 +260,7 @@ func (r *Runtime) globalsDict() (Value, error) {
 // level it is globals().
 func (r *Runtime) locals() (Value, error) {
 	if len(r.frames) == 0 {
-		return Value{model.KGlobals, 0}, nil
+		return Value{Kind: model.KGlobals, Payload: 0}, nil
 	}
 	return r.localsOf(len(r.frames) - 1)
 }
@@ -277,7 +277,7 @@ func (r *Runtime) localsOf(i int) (Value, error) {
 	}
 	// A frame's locals() is one dict, refreshed from its variables each time, as CPython's f_locals:
 	// what exec bound there stays, an unbound variable's name goes.
-	d := Value{model.KDict, uint64(top.flocals)}
+	d := Value{Kind: model.KDict, Payload: uint64(top.flocals)}
 	if top.flocals == 0 {
 		var err error
 		if d, err = r.newDict(); err != nil {
@@ -365,7 +365,7 @@ func (r *Runtime) dirOf(v Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.callKw(Value{model.KBuiltin, uint64(globalBuiltins["sorted"])}, []Value{l}, nil, nil)
+		return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["sorted"])}, []Value{l}, nil, nil)
 	}
 	fn, err := r.getAttr(r.classOf(v), "__dir__")
 	if err != nil {
@@ -375,7 +375,7 @@ func (r *Runtime) dirOf(v Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.callKw(Value{model.KBuiltin, uint64(globalBuiltins["sorted"])}, []Value{res}, nil, nil)
+	return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["sorted"])}, []Value{res}, nil, nil)
 }
 
 func introspectBuiltins() {
@@ -405,7 +405,7 @@ func introspectBuiltins() {
 		if l.Kind == model.KGlobals {
 			return r.dirOf(l)
 		}
-		return r.callKw(Value{model.KBuiltin, uint64(globalBuiltins["sorted"])}, []Value{l}, nil, nil)
+		return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["sorted"])}, []Value{l}, nil, nil)
 	})
 	view := func(name string, lo, hi int, fn func(r *Runtime, args []Value) (Value, error)) {
 		def(name, model.KGlobals, func(r *Runtime, args []Value) (Value, error) {

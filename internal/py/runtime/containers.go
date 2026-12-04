@@ -19,7 +19,7 @@ import (
 // Container layouts are docs/56 §7.1.
 
 func (r *Runtime) slot(ref mem.Ref, off int) Value {
-	return Value{r.m.ReadU64(ref, off), r.m.ReadU64(ref, off+8)}
+	return Value{Kind: r.m.ReadU64(ref, off), Payload: r.m.ReadU64(ref, off+8)}
 }
 
 func (r *Runtime) setSlot(ref mem.Ref, off int, v Value) {
@@ -57,7 +57,7 @@ func (r *Runtime) emptyTuple() (Value, error) {
 			return Value{}, err
 		}
 		r.m.Pin(mem.Ref(e))
-		r.emptyTup = Value{model.KTuple, uint64(e)}
+		r.emptyTup = Value{Kind: model.KTuple, Payload: uint64(e)}
 		r.forever(r.emptyTup)
 	}
 	return r.emptyTup, nil
@@ -74,7 +74,7 @@ func (r *Runtime) newTuple(vals []Value) (Value, error) {
 	for i, v := range vals {
 		r.setElem(mem.Ref(e), i, v)
 	}
-	return r.held(Value{model.KTuple, uint64(e)}), nil
+	return r.held(Value{Kind: model.KTuple, Payload: uint64(e)}), nil
 }
 
 // buildSeq is a new list (or tuple) of the n values in frame's registers from first on.
@@ -90,13 +90,13 @@ func (r *Runtime) buildSeq(list bool, frame mem.Ref, first, n int) (Value, error
 		for i := range n {
 			r.setElem(mem.Ref(e), i, r.get(frame, first+i))
 		}
-		return r.held(Value{model.KTuple, uint64(e)}), nil
+		return r.held(Value{Kind: model.KTuple, Payload: uint64(e)}), nil
 	}
 	obj, err := r.heap.NewObject(value.ObjEntriesOff, 0)
 	if err != nil {
 		return Value{}, err
 	}
-	l := r.held(Value{model.KList, uint64(obj)})
+	l := r.held(Value{Kind: model.KList, Payload: uint64(obj)})
 	e, err := r.heap.NewStorage(uint32(max(n, 4)), uint32(n), value.ElemFmtHoley)
 	if err != nil {
 		return Value{}, err
@@ -133,7 +133,7 @@ func (r *Runtime) newList(vals []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	l := r.held(Value{model.KList, uint64(obj)})
+	l := r.held(Value{Kind: model.KList, Payload: uint64(obj)})
 	e, err := r.heap.NewStorage(uint32(max(len(vals), 4)), uint32(len(vals)), value.ElemFmtHoley)
 	if err != nil {
 		return Value{}, err
@@ -228,7 +228,7 @@ func (r *Runtime) newDictKeys(log uint8, m uint32) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	d := r.held(Value{model.KDict, uint64(obj)})
+	d := r.held(Value{Kind: model.KDict, Payload: uint64(obj)})
 	t, err := r.newKeys(log, m)
 	if err != nil {
 		return Value{}, err
@@ -294,7 +294,7 @@ func (r *Runtime) recKey(st mem.Ref, i int) Value {
 		if !ok {
 			return Value{}
 		}
-		return Value{value.KindString, uint64(r.m.ReadU32(mem.Ref(cell), off+value.PropNameOff))}
+		return Value{Kind: value.KindString, Payload: uint64(r.m.ReadU32(mem.Ref(cell), off+value.PropNameOff))}
 	}
 	k := r.heap.HtKey(uint32(st), r.tableData(st), value.HTHashedMapStride, uint32(i))
 	if k.IsMissing() {
@@ -1308,7 +1308,7 @@ func (r *Runtime) newRange(start, stop, step int64) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KRange, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KRange, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) rangeOf(v Value) (start, stop, step int64, n int) {
@@ -1426,7 +1426,7 @@ func (r *Runtime) ownedIter(it, v Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(own)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(own)}), nil
 }
 
 // ownsBaseIter reports whether it is a forward iterator at its start over instance v's list, tuple or
@@ -1491,7 +1491,7 @@ func (r *Runtime) dictIter(variant uint8, seq Value, pos int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 }
 
 // dictIterSized raises the RuntimeError of a dict that changed size since its iterator began.

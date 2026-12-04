@@ -20,10 +20,10 @@ func TestCountedMatchesKindList(t *testing.T) {
 		want[k] = true
 	}
 	for k := uint64(0); k < 512; k++ {
-		if c, ok := counted(Value{k, 7}); ok != want[k] || ok && c != 7 {
+		if c, ok := counted(Value{Kind: k, Payload: 7}); ok != want[k] || ok && c != 7 {
 			t.Errorf("counted(kind %#x, 7) = %d, %v; want counted %v", k, c, ok, want[k])
 		}
-		if _, ok := counted(Value{k, 0}); ok {
+		if _, ok := counted(Value{Kind: k, Payload: 0}); ok {
 			t.Errorf("counted(kind %#x, 0) is counted", k)
 		}
 	}

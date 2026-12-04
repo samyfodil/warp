@@ -68,12 +68,12 @@ func TestFpyKernels(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s.%s is no builtin", c.holder, c.name)
 		}
-		region := []value.Value{{}, Value{model.KBuiltin, uint64(id)}}
+		region := []value.Value{{}, Value{Kind: model.KBuiltin, Payload: uint64(id)}}
 		for _, a := range args {
 			region = append(region, a)
 		}
 		if c.flag != 'D' || !strings.HasPrefix(c.want, "EXC:") {
-			r.checkBuiltin(t, c, fns[i], fin, Value{model.KBuiltin, uint64(id)})
+			r.checkBuiltin(t, c, fns[i], fin, Value{Kind: model.KBuiltin, Payload: uint64(id)})
 		}
 		ans, declined, err := kbuild.Run(name, r.m.Bytes(), region, len(args))
 		if err != nil {
@@ -183,7 +183,7 @@ func TestFpySetClearCounts(t *testing.T) {
 	}
 	r.hold(s)
 	before := counts()
-	region := []value.Value{{}, Value{model.KBuiltin, uint64(id)}, s}
+	region := []value.Value{{}, Value{Kind: model.KBuiltin, Payload: uint64(id)}, s}
 	if _, declined, err := kbuild.Run("PySetClear", r.m.Bytes(), region, 1); err != nil || declined {
 		t.Fatalf("PySetClear: declined %v, %v", declined, err)
 	}

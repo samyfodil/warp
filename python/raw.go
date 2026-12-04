@@ -22,7 +22,7 @@ func (x Raw) val() pyrt.Value {
 	if x.k == model.KUnbound {
 		return pyrt.None
 	}
-	return pyrt.Value{x.k, x.p}
+	return pyrt.Value{Kind: x.k, Payload: x.p}
 }
 
 // IsNone reports whether x is None.

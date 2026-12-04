@@ -85,7 +85,7 @@ func (r *Runtime) emptyBase(id int) (Value, error) {
 
 func (r *Runtime) isTypeMethod(v Value, typ int, name string) bool {
 	id, ok := typeMethods[typeKey{typ, name}]
-	return ok && v == Value{model.KBuiltin, uint64(id)}
+	return ok && v == Value{Kind: model.KBuiltin, Payload: uint64(id)}
 }
 
 // construct runs a class call: __new__ (a user's, or the builtin default for the class's base),
@@ -252,7 +252,7 @@ func (r *Runtime) abstractCheck(cls Value) error {
 // reflected method gets its turn.
 func notImpl(v Value, err error) (Value, error) {
 	if pe, ok := err.(*PyError); ok && pe.Type == "TypeError" {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	return v, err
 }

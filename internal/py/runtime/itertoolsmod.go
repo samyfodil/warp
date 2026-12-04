@@ -1107,7 +1107,7 @@ func itertoolsTypes() {
 			if err != nil {
 				return Value{}, err
 			}
-			return tuple(r, Value{model.KBuiltin, uint64(globalBuiltins["iter"])}, a)
+			return tuple(r, Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["iter"])}, a)
 		}
 		a, err := tuple(r, parent, r.ts(ref, 1))
 		if err != nil {
@@ -1890,7 +1890,7 @@ func (r *Runtime) nextItertool(ref mem.Ref) (Value, bool, error) {
 		}
 		key := r.ts(ref, 3)
 		r.setTS(ref, 2, key)
-		self := Value{model.KIter, uint64(ref)}
+		self := Value{Kind: model.KIter, Payload: uint64(ref)}
 		g, err := r.grouperCreate(self, key)
 		if err != nil {
 			return stop(err)
@@ -1899,7 +1899,7 @@ func (r *Runtime) nextItertool(ref mem.Ref) (Value, bool, error) {
 		return yield(r.newTuple([]Value{key, g}))
 	case toolGrouper:
 		parent := mem.Ref(r.unwrap(r.ts(ref, 0)).Payload)
-		if r.ts(parent, 5) != (Value{model.KIter, uint64(ref)}) {
+		if r.ts(parent, 5) != (Value{Kind: model.KIter, Payload: uint64(ref)}) {
 			return stop(nil)
 		}
 		if r.toolNull(r.ts(parent, 4)) {

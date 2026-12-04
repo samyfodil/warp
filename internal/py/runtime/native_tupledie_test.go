@@ -80,7 +80,7 @@ func TestTupleDropKernel(t *testing.T) {
 	if !run(twins[1]) {
 		t.Fatal("PyDrop declined a tuple Go let die")
 	}
-	if got := value.FromPair(counts()); got != (value.Value{byGo.Kind - (before.Kind - byGo.Kind), byGo.Payload - (before.Payload - byGo.Payload)}) {
+	if got := value.FromPair(counts()); got != (value.Value{Kind: byGo.Kind - (before.Kind - byGo.Kind), Payload: byGo.Payload - (before.Payload - byGo.Payload)}) {
 		t.Fatalf("items' counts %v after the kernel, %v before it and %v after Go's", got, byGo, before)
 	}
 	c := mem.Ref(twins[1].Payload)

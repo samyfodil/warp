@@ -698,7 +698,7 @@ func init() {
 			if v, ok, err := r.union(self, args[0]); ok || err != nil {
 				return v, err
 			}
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}),
 		{"__ror__", methodFn("__ror__", func(r *Runtime, args []Value) (Value, error) {
 			if err := arity("__ror__", args, 2, 2); err != nil {
@@ -707,7 +707,7 @@ func init() {
 			if v, ok, err := r.union(args[1], args[0]); ok || err != nil {
 				return v, err
 			}
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		})},
 		reduce(ioTypeAlias, taName),
 	}
@@ -801,7 +801,7 @@ func (r *Runtime) typingMakeClass(name string) (Value, error) {
 		case m.id < 0:
 			extra = append(extra, moduleConst{m.name, None})
 		case m.name == "__class_getitem__" || m.name == "__init_subclass__":
-			cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(m.id)}, None, None)
+			cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}, None, None)
 			if err != nil {
 				return Value{}, err
 			}
@@ -860,7 +860,7 @@ func (r *Runtime) paramSpecAttrCompare(kind int, args []Value, eq bool) (Value, 
 	sa, oka, _ := r.typingKindOf(a, kind)
 	sb, okb, _ := r.typingKindOf(b, kind)
 	if !oka || !okb || r.classOf(a) != r.classOf(b) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	op := bytecode.OpPyEq
 	if !eq {

@@ -84,7 +84,7 @@ func (r *Runtime) newGenBody(fn Value, fi int, frame mem.Ref, body uint32) (Valu
 	if err != nil {
 		return Value{}, err
 	}
-	g := r.held(Value{model.KGen, uint64(obj)})
+	g := r.held(Value{Kind: model.KGen, Payload: uint64(obj)})
 	// The parked window holds the registers, the function and the generator's one frame object,
 	// made at first use (genFrameSlot).
 	n := int(r.fn(fi).NumRegs)

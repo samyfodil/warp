@@ -47,7 +47,7 @@ func (r *Runtime) ctorOf(cls Value) (*ctorInfo, bool) {
 	ref := mem.Ref(cls.Payload)
 	old, ok := r.ctors[ref]
 	if ok && old.version != 0 && old.version == r.typeVersion(ref) &&
-		(old.meta == 0 || r.metaOf(cls) == Value{model.KClass, uint64(old.meta)} && r.typeVersion(old.meta) == old.metaVersion) {
+		(old.meta == 0 || r.metaOf(cls) == Value{Kind: model.KClass, Payload: uint64(old.meta)} && r.typeVersion(old.meta) == old.metaVersion) {
 		return old, true
 	}
 	v := r.assignVersion(cls)
@@ -311,7 +311,7 @@ func (r *Runtime) planFuncs(cell mem.Ref) []Value {
 	var fns []Value
 	for _, off := range []mem.Ref{mem.PyCtorInitOff, mem.PyCtorGetItemOff, mem.PyCtorSetItemOff, mem.PyCtorGetAttrOff} {
 		if ref := r.m.ReadUint32(cell + mem.CellHeaderSize + off); ref != 0 {
-			fns = append(fns, Value{value.KindFunction, uint64(ref)})
+			fns = append(fns, Value{Kind: value.KindFunction, Payload: uint64(ref)})
 		}
 	}
 	return fns

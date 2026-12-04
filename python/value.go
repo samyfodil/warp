@@ -666,7 +666,7 @@ func (rt *Runtime) toPyOf(rv reflect.Value) (pyrt.Value, error) {
 	switch t {
 	case valueType:
 		v := rv.Field(1)
-		return rt.valueOf(Value{rt: (*Runtime)(rv.Field(0).UnsafePointer()), v: pyrt.Value{v.Field(0).Uint(), v.Field(1).Uint()}})
+		return rt.valueOf(Value{rt: (*Runtime)(rv.Field(0).UnsafePointer()), v: pyrt.Value{Kind: v.Field(0).Uint(), Payload: v.Field(1).Uint()}})
 	case bytesType:
 		return r.NewBytes(rv.Bytes())
 	case bigIntType:

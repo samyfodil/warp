@@ -84,7 +84,7 @@ type sortArrays struct {
 	par            int
 }
 
-var sortHole = Value{value.KindMissing, 0}
+var sortHole = Value{Kind: value.KindMissing, Payload: 0}
 
 func newSortArrays(vals, keys []Value) *sortArrays {
 	n := len(vals)

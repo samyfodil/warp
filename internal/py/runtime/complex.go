@@ -23,7 +23,7 @@ func (r *Runtime) newComplex(c cplx) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KComplex, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KComplex, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) cplxOf(v Value) cplx {

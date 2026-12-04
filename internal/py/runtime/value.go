@@ -16,8 +16,8 @@ import (
 type Value = value.Value
 
 // Int is the int v, which must be small (model.IsSmall); Runtime.NewInt takes any int64.
-func Int(v int64) Value     { return Value{model.KInt, uint64(v)} }
-func Float(f float64) Value { return Value{model.KFloat, math.Float64bits(f)} }
+func Int(v int64) Value     { return Value{Kind: model.KInt, Payload: uint64(v)} }
+func Float(f float64) Value { return Value{Kind: model.KFloat, Payload: math.Float64bits(f)} }
 
 // Immediate reports whether v is all in its two words, None, a bool, a small int or a float: no
 // object of the arena that a root must keep.
@@ -27,12 +27,12 @@ const immediateKinds = 1<<model.KNone | 1<<model.KBool | 1<<model.KInt | 1<<mode
 
 func Bool(b bool) Value {
 	if b {
-		return Value{model.KBool, 1}
+		return Value{Kind: model.KBool, Payload: 1}
 	}
-	return Value{model.KBool, 0}
+	return Value{Kind: model.KBool, Payload: 0}
 }
 
-var None = Value{model.KNone, 0}
+var None = Value{Kind: model.KNone, Payload: 0}
 
 func (r *Runtime) newBig(b *big.Int) (Value, error) {
 	if b.IsInt64() && model.IsSmall(b.Int64()) {
@@ -42,7 +42,7 @@ func (r *Runtime) newBig(b *big.Int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{value.KindBigInt, uint64(ref)}), nil
+	return r.held(Value{Kind: value.KindBigInt, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) bigOf(v Value) *big.Int {
@@ -58,7 +58,7 @@ func (r *Runtime) newStr(s string) (Value, error) {
 		return Value{}, err
 	}
 	r.m.Cell(ref).Aux |= value.StrSlot
-	return r.held(Value{value.KindString, uint64(ref)}), nil
+	return r.held(Value{Kind: value.KindString, Payload: uint64(ref)}), nil
 }
 
 // strValue is v's text when v is a str or an instance of a str subclass (PyUnicode_Check).

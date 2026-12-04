@@ -106,7 +106,7 @@ func init() {
 			return Value{}, err
 		}
 		if !r.isNamespace(args[1]) {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		a, err := r.instDictValue(args[0])
 		if err != nil {

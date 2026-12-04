@@ -122,7 +122,7 @@ func (r *Runtime) decRefLast(v Value, w *uint64) {
 	*w -= rcOne
 	if *w&rcZero == 0 {
 		*w |= rcZero
-		r.zero = append(r.zero, Value{v.Kind, v.Payload})
+		r.zero = append(r.zero, Value{Kind: v.Kind, Payload: v.Payload})
 	} else {
 		r.zeroDue = true // a kept entry's count went up and back to zero
 	}
@@ -338,7 +338,7 @@ func (r *Runtime) clearWeakFrom(c mem.Ref, garbage map[mem.Ref]bool) {
 	ws := r.weakOf[c]
 	for i := len(ws) - 1; i >= 0; i-- {
 		w := ws[i]
-		owner := r.weakOwner(Value{model.KWeakRef, uint64(w)})
+		owner := r.weakOwner(Value{Kind: model.KWeakRef, Payload: uint64(w)})
 		if *r.m.CellPrefixWord(mem.Ref(w))&rcDead != 0 || r.isDead(owner) {
 			continue // a reference that died first calls nothing
 		}
@@ -351,7 +351,7 @@ func (r *Runtime) clearWeakFrom(c mem.Ref, garbage map[mem.Ref]bool) {
 			continue
 		}
 		r.m.WriteU32(mem.Ref(w), value.FRPendingOff, r.m.ReadU32(mem.Ref(w), value.FRPendingOff)+1)
-		r.hold(Value{model.KWeakRef, uint64(w)}, owner) // it lives until its callback has run, as in CPython
+		r.hold(Value{Kind: model.KWeakRef, Payload: uint64(w)}, owner) // it lives until its callback has run, as in CPython
 		r.weakPending = append(r.weakPending, w)
 	}
 	delete(r.weakOf, c)
@@ -483,7 +483,7 @@ func protoValue(proto uint32) Value {
 	if proto == 0 {
 		return Value{}
 	}
-	return Value{value.KindObject, uint64(proto)}
+	return Value{Kind: value.KindObject, Payload: uint64(proto)}
 }
 
 func (r *Runtime) setRCFlag(v Value, f uint64) {
@@ -523,7 +523,7 @@ func (r *Runtime) releaseRecord(f *activeFrame) {
 		r.decRef(f.locals)
 	}
 	if f.flocals != 0 {
-		r.decRef(Value{model.KDict, uint64(f.flocals)})
+		r.decRef(Value{Kind: model.KDict, Payload: uint64(f.flocals)})
 	}
 }
 
@@ -537,7 +537,7 @@ func (r *Runtime) holdDict(d mem.Ref) {
 		*w += rcOne
 		return
 	}
-	r.incRef(Value{model.KDict, uint64(d)})
+	r.incRef(Value{Kind: model.KDict, Payload: uint64(d)})
 }
 
 // releaseDict lets go of a reference to dict d that holdDict counted: decRef of one that stays alive
@@ -550,7 +550,7 @@ func (r *Runtime) releaseDict(d mem.Ref) {
 		*w -= rcOne
 		return
 	}
-	r.decRef(Value{model.KDict, uint64(d)})
+	r.decRef(Value{Kind: model.KDict, Payload: uint64(d)})
 }
 
 // setRecordValue stores v in a frame record's field at p, counted.

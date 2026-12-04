@@ -273,7 +273,7 @@ func (r *Runtime) utimeTimes(times, ns Value, nsGiven bool) (*[2]hostos.Timespec
 		}
 		for i, v := range r.tupleItems(ns) {
 			// split_py_long_to_s_and_ns: divmod by a billion, each part a time_t.
-			q, err := r.call(Value{model.KBuiltin, uint64(globalBuiltins["divmod"])}, []Value{v, Int(1e9)})
+			q, err := r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["divmod"])}, []Value{v, Int(1e9)})
 			if err != nil {
 				return nil, err
 			}

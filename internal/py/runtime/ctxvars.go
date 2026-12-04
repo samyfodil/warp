@@ -258,7 +258,7 @@ func init() {
 		method(ioContext, "__eq__", 1, 1, func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error) {
 			ost, k, ok := r.ioKind(args[0])
 			if !ok || k != ioContext {
-				return Value{model.KNotImplemented, 0}, nil
+				return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 			}
 			eq, err := r.equal(r.ioField(st, ctxVars), r.ioField(ost, ctxVars))
 			return Bool(eq), err
@@ -454,12 +454,12 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.newContext(Value{model.KDict, uint64(r.ctxVarsOf(ctx))})
+		return r.newContext(Value{Kind: model.KDict, Payload: uint64(r.ctxVarsOf(ctx))})
 	})
 	hostMembers["_contextvars.ContextVar"] = ctxVarMembers
 	spec("_contextvars").consts = func(r *Runtime) ([]moduleConst, error) {
 		var consts []moduleConst
-		alias := Value{model.KBuiltin, uint64(classGetitemAlias)}
+		alias := Value{Kind: model.KBuiltin, Payload: uint64(classGetitemAlias)}
 		for _, c := range []struct {
 			name    string
 			members []member

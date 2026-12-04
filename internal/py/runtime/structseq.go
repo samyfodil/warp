@@ -191,7 +191,7 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 		v Value
 	}{{"__module__", mod}, {"__match_args__", mt}, {"n_fields", Int(int64(len(seq) + len(extra)))},
 		{"n_sequence_fields", Int(int64(len(seq)))}, {"n_unnamed_fields", Int(int64(unnamed))},
-		{"__new__", Value{model.KBuiltin, uint64(structSeqNew)}}, {"__repr__", Value{model.KBuiltin, uint64(structSeqRepr)}}} {
+		{"__new__", Value{Kind: model.KBuiltin, Payload: uint64(structSeqNew)}}, {"__repr__", Value{Kind: model.KBuiltin, Payload: uint64(structSeqRepr)}}} {
 		if err := r.dictSetStr(d, kv.k, kv.v); err != nil {
 			return Value{}, err
 		}

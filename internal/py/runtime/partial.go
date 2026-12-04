@@ -74,7 +74,7 @@ func (r *Runtime) newPartial(fn, args, kw Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KPartial, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KPartial, Payload: uint64(ref)}), nil
 }
 
 // partialNew is partial_new: func's own arguments come first when it is a partial with no instance

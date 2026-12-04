@@ -87,7 +87,7 @@ func (r *Runtime) collectGarbage(g []mem.Ref) {
 	if r.gcs.debug&gcDebugSaveAll != 0 && r.gcs.garbage.Kind != 0 {
 		kinds := r.kindsWithin(all)
 		for _, c := range g {
-			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage.Payload), Value{k, uint64(c)}) != nil {
+			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage.Payload), Value{Kind: k, Payload: uint64(c)}) != nil {
 				break
 			}
 		}
@@ -98,7 +98,7 @@ func (r *Runtime) collectGarbage(g []mem.Ref) {
 			if zzCycleTrace != nil {
 				zzCycleTrace(r, "clearing function", []mem.Ref{c})
 			}
-			fn := Value{value.KindFunction, uint64(c)}
+			fn := Value{Kind: value.KindFunction, Payload: uint64(c)}
 			// Held, as delete_garbage holds what it clears, until the deaths its clearing causes ran.
 			r.incRef(fn)
 			r.funcClear(fn)
@@ -281,9 +281,9 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 		switch {
 		case !in[c]:
 		case k == model.KMemView:
-			r.mvRelease(Value{model.KMemView, uint64(c)})
+			r.mvRelease(Value{Kind: model.KMemView, Payload: uint64(c)})
 		case k == model.KGen || k == model.KCoro || k == model.KAsyncGen:
-			r.genDied(Value{k, uint64(c)})
+			r.genDied(Value{Kind: k, Payload: uint64(c)})
 		case k == model.KExc:
 			r.excDied(c)
 		case k == model.KObj:
@@ -298,7 +298,7 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 		*w = *w&^rcZero | rcDead
 		r.gcs.died++
 		if r.subclasses != nil || r.ctors != nil {
-			r.dropSubclasses(Value{model.KClass, uint64(c)})
+			r.dropSubclasses(Value{Kind: model.KClass, Payload: uint64(c)})
 		}
 	}
 	var owner mem.Ref

@@ -59,7 +59,7 @@ func (r *Runtime) newSet() (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	s := r.held(Value{model.KSet, uint64(obj)})
+	s := r.held(Value{Kind: model.KSet, Payload: uint64(obj)})
 	t, err := r.newTable(setMinSize)
 	if err != nil {
 		return Value{}, err

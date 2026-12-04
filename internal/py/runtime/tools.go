@@ -48,7 +48,7 @@ func (r *Runtime) newTool(kind int, n int64, slots ...Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) toolKind(ref mem.Ref) int          { return int(r.intField(ref, 0)) }
@@ -127,7 +127,7 @@ func (r *Runtime) newCallable(kind uint64, sub int, n int64, a, b, c Value) (Val
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{kind, uint64(ref)}), nil
+	return r.held(Value{Kind: kind, Payload: uint64(ref)}), nil
 }
 
 // A callable's record: its sub-kind, a hit count (an lru_cache's), an integer, then three slots.
@@ -164,7 +164,7 @@ func (r *Runtime) callCallable(f Value, pos []Value, kwn []string, kwv []Value) 
 func (r *Runtime) cachedCall(f Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
 	key := append([]Value(nil), pos...)
 	if len(kwn) > 0 {
-		key = append(key, Value{model.KNotImplemented, 1})
+		key = append(key, Value{Kind: model.KNotImplemented, Payload: 1})
 		for i, k := range kwn {
 			s, err := r.newStr(k)
 			if err != nil {
@@ -408,7 +408,7 @@ func operatorModule() {
 	})
 	fixed("delitem", 2, func(r *Runtime, args []Value) (Value, error) { return None, r.delItem(args[0], args[1]) })
 	fixed("abs", 1, func(r *Runtime, args []Value) (Value, error) {
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["abs"])}, args)
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["abs"])}, args)
 	})
 	fixed("index", 1, func(r *Runtime, args []Value) (Value, error) { return r.indexValue(args[0]) })
 	fixed("countOf", 2, func(r *Runtime, args []Value) (Value, error) {

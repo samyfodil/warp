@@ -555,7 +555,7 @@ func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 // noteOwed counts an owed exit at instruction h of frame by its op, the kind of the old value its
 // write replaced, and the kinds of its deaths' values.
 func (r *Runtime) noteOwed(x *fnExec, frame mem.Ref, h int) {
-	old := Value{r.m.ReadUint64(mem.HdrPyOwed), r.m.ReadUint64(mem.HdrPyOwed + 8)}
+	old := Value{Kind: r.m.ReadUint64(mem.HdrPyOwed), Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}
 	key := fmt.Sprintf("%s old %s", bytecode.WordOp(x.words[h]), r.typeName(old))
 	if old.Kind == model.KIter {
 		key += fmt.Sprintf("/%d", r.variant(mem.Ref(old.Payload)))
@@ -576,7 +576,7 @@ func (r *Runtime) noteOwed(x *fnExec, frame mem.Ref, h int) {
 // replaced (mem.HdrPyOwed), then its deaths, as the interpreter's slot write and loop do.
 func (r *Runtime) payOwed(x *fnExec, frame mem.Ref, h int) {
 	if k := r.m.ReadUint64(mem.HdrPyOwed); k != 0 {
-		old := Value{k, r.m.ReadUint64(mem.HdrPyOwed + 8)}
+		old := Value{Kind: k, Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}
 		r.m.WriteUint64(mem.HdrPyOwed, 0)
 		r.m.WriteUint64(mem.HdrPyOwed+8, 0)
 		if mayCount(old.Kind) {

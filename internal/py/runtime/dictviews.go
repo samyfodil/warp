@@ -32,7 +32,7 @@ func (r *Runtime) newDictView(d Value, mode int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KDictView, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KDictView, Payload: uint64(ref)}), nil
 }
 
 // viewMapping is the dict v is a view of, the subclass instance when it is one.

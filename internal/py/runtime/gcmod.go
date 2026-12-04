@@ -377,7 +377,7 @@ func (r *Runtime) forObjects(fn func(mem.Ref, Value)) {
 		case model.KTuple, model.KList, model.KDict, model.KSet, model.KFrozenSet, model.KObj, model.KClass, model.KExc,
 			model.KModule, model.KGen, model.KCoro, model.KAsyncGen, model.KMeth, value.KindFunction, value.KindObject,
 			model.KIter, model.KPartial, model.KCached, model.KDictView, model.KByteArray, model.KDesc:
-			fn(c, Value{k, uint64(c)})
+			fn(c, Value{Kind: k, Payload: uint64(c)})
 		}
 	}
 }

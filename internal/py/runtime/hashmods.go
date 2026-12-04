@@ -1193,7 +1193,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if err := r.dictSet(mem.Ref(ctors.Payload), Value{model.KBuiltin, uint64(opensslCtorIDs[n])}, nv); err != nil {
+			if err := r.dictSet(mem.Ref(ctors.Payload), Value{Kind: model.KBuiltin, Payload: uint64(opensslCtorIDs[n])}, nv); err != nil {
 				return nil, err
 			}
 		}

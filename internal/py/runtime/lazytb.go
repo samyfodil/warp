@@ -61,7 +61,7 @@ func (r *Runtime) lazyCatch(pe *PyError, exc Value) bool {
 		l.vals = r.detachPend(callee, l.vals[:0])
 	}
 	f.lazyTB++
-	r.heap.WriteCellValue(uint32(ref), leadOff(excTracebackF), Value{model.KInt, lazyTBMark | uint64(i)})
+	r.heap.WriteCellValue(uint32(ref), leadOff(excTracebackF), Value{Kind: model.KInt, Payload: lazyTBMark | uint64(i)})
 	pe.TB = nil
 	return true
 }

@@ -75,7 +75,7 @@ func TestPyBuildTupleTemplate(t *testing.T) {
 			if got := runTemplate(t, bytecode.OpPyBuildTuple, 0, 1, 2, nil, window, arena); got != owedExit || slotOf(window, 0).Kind != model.KTuple || countOf(r, lonely) != 1 {
 				t.Errorf("%s: over a last reference: exit %d, slot %#x, count %d", name, got, slotOf(window, 0), countOf(r, lonely))
 			}
-			if owed := (Value{r.m.ReadUint64(mem.HdrPyOwed), r.m.ReadUint64(mem.HdrPyOwed + 8)}); owed != lonely {
+			if owed := (Value{Kind: r.m.ReadUint64(mem.HdrPyOwed), Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}); owed != lonely {
 				t.Errorf("%s: owed %#x, want the list", name, owed)
 			}
 			r.m.WriteUint64(mem.HdrPyOwed, 0)
@@ -90,7 +90,7 @@ func TestPyBuildTupleTemplate(t *testing.T) {
 	slotBytes(window, 1, Int(3))
 	slotBytes(window, 2, Int(4))
 	got := runTemplate(t, bytecode.OpPyBuildTuple, 0, 1, 2, nil, window, arena)
-	if tup := slotOf(window, 0); got != 1 || tup != (Value{model.KTuple, freed.Payload}) || r.tupleAt(mem.Ref(tup.Payload), 1) != Int(4) {
+	if tup := slotOf(window, 0); got != 1 || tup != (Value{Kind: model.KTuple, Payload: freed.Payload}) || r.tupleAt(mem.Ref(tup.Payload), 1) != Int(4) {
 		t.Errorf("over a freed block: exit %d, slot %#x, want the tuple at %#x", got, tup, freed.Payload)
 	}
 	if r.m.ReadUint64(mem.HdrHeapNext) != next || r.m.Used() != used+uintptr(pyTupleTotal(2)) {

@@ -163,7 +163,7 @@ func TestCallsAllocateNothingPerIteration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			args := []Value{{model.KInt, n}}
+			args := []Value{{Kind: model.KInt, Payload: n}}
 			run := func() {
 				if _, err := r.Call(fn, args, nil, nil); err != nil {
 					t.Fatal(err)
@@ -187,7 +187,7 @@ func TestKeywordNamesAllocateNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := []Value{{model.KInt, n}}
+	args := []Value{{Kind: model.KInt, Payload: n}}
 	run := func() {
 		if _, err := r.Call(fn, args, nil, nil); err != nil {
 			t.Fatal(err)
@@ -231,7 +231,7 @@ func TestCycleCollectionAllocationsDoNotGrowWithCells(t *testing.T) {
 		t.Fatal(err)
 	}
 	collect := func(n int) float64 {
-		args := []Value{{model.KInt, uint64(n)}}
+		args := []Value{{Kind: model.KInt, Payload: uint64(n)}}
 		return testing.AllocsPerRun(5, func() {
 			if _, err := r.Call(fn, args, nil, nil); err != nil {
 				t.Fatal(err)

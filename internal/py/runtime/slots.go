@@ -159,7 +159,7 @@ func (r *Runtime) slotsCell(obj Value, make bool) (mem.Ref, error) {
 		}
 		r.setElem(mem.Ref(e), i, v)
 	}
-	ev := Value{model.KTuple, uint64(e)}
+	ev := Value{Kind: model.KTuple, Payload: uint64(e)}
 	if ok {
 		r.heap.WriteCellValue(cell, off+value.PropValueOff, ev)
 		return mem.Ref(e), nil

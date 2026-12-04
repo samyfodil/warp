@@ -51,7 +51,7 @@ func slotBytes(w []byte, i int, v Value) {
 }
 
 func slotOf(w []byte, i int) Value {
-	return Value{binary.LittleEndian.Uint64(w[16*i:]), binary.LittleEndian.Uint64(w[16*i+8:])}
+	return Value{Kind: binary.LittleEndian.Uint64(w[16*i:]), Payload: binary.LittleEndian.Uint64(w[16*i+8:])}
 }
 
 func smallMag(v Value, bound int64) bool {
@@ -173,7 +173,7 @@ func TestPyTemplatesBinary(t *testing.T) {
 				}
 			}
 		}
-		for _, held := range []Value{{model.KList, 64}, {value.KindObject, 64}, {model.KTuple, 64}, {model.KType, 1}} {
+		for _, held := range []Value{{Kind: model.KList, Payload: 64}, {Kind: value.KindObject, Payload: 64}, {Kind: model.KTuple, Payload: 64}, {Kind: model.KType, Payload: 1}} {
 			slotBytes(window, 1, held)
 			slotBytes(window, 2, Int(1))
 			slotBytes(window, 3, Int(2))
@@ -261,7 +261,7 @@ func TestPyTemplatesTruth(t *testing.T) {
 // kinds below 64 counted calls uncounted.
 func TestUncountedKinds(t *testing.T) {
 	for k := range uint64(64) {
-		_, isCounted := counted(Value{k, 64})
+		_, isCounted := counted(Value{Kind: k, Payload: 64})
 		if uncounted := model.UncountedKinds>>k&1 != 0; uncounted && isCounted {
 			t.Errorf("kind %#x is in model.UncountedKinds but counted", k)
 		}
@@ -274,7 +274,7 @@ func TestUncountedKinds(t *testing.T) {
 // the instruction off untouched.
 func TestPyTemplatesDeaths(t *testing.T) {
 	window := make([]byte, 16*6)
-	list := Value{model.KList, 64}
+	list := Value{Kind: model.KList, Payload: 64}
 	for _, c := range []struct {
 		name   string
 		op     bytecode.Op
@@ -436,7 +436,7 @@ func TestPyTemplatesItems(t *testing.T) {
 // kinds counted counts.
 func TestCountedKinds(t *testing.T) {
 	for k := range uint64(256) {
-		_, isCounted := counted(Value{k, 64})
+		_, isCounted := counted(Value{Kind: k, Payload: 64})
 		var inMask bool
 		switch {
 		case k < 64:
@@ -456,7 +456,7 @@ func TestPyTemplatesIs(t *testing.T) {
 	r := newOpsRuntime(t)
 	inner, _ := r.newList(nil)
 	other, _ := r.newList(nil)
-	vs := append(opValues(t, r), inner, other, Value{model.KType, 3})
+	vs := append(opValues(t, r), inner, other, Value{Kind: model.KType, Payload: 3})
 	window := make([]byte, 16*4)
 	for _, x := range vs {
 		for _, y := range vs {

@@ -71,7 +71,7 @@ func TestPyStrEqTemplate(t *testing.T) {
 				t.Errorf("%v %#x %#x: exit %d, slot %#x, want %v", op, pair[0], pair[1], got, slotOf(window, 1), want)
 			}
 		}
-		for _, pair := range [][2]Value{{{value.KindString, 0}, strs[2]}, {strs[2], {value.KindString, 0}}} {
+		for _, pair := range [][2]Value{{{Kind: value.KindString, Payload: 0}, strs[2]}, {strs[2], {Kind: value.KindString, Payload: 0}}} {
 			slotBytes(window, 1, old)
 			slotBytes(window, 2, pair[0])
 			slotBytes(window, 3, pair[1])
@@ -127,7 +127,7 @@ func TestPyContainsStrTemplate(t *testing.T) {
 		}
 	}
 	for _, pair := range [][2]Value{{strs[1], list}, {Int(1), strs[1]}, {None, strs[1]},
-		{{value.KindString, 0}, strs[1]}, {strs[1], {value.KindString, 0}}} {
+		{{Kind: value.KindString, Payload: 0}, strs[1]}, {strs[1], {Kind: value.KindString, Payload: 0}}} {
 		slotBytes(window, 1, old)
 		slotBytes(window, 2, pair[0])
 		slotBytes(window, 3, pair[1])

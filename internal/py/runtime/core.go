@@ -151,7 +151,7 @@ func (r *Runtime) coreRaise(k jitcore.HandKernel, id int, args [coreout.MaxRaise
 			return r.repr(v)
 		}
 		return r.typeName(v)
-	}, func(kind, payload uint64) string { return r.typeName(Value{kind, payload}) })}
+	}, func(kind, payload uint64) string { return r.typeName(Value{Kind: kind, Payload: payload}) })}
 }
 
 // coreCall makes callback c on x and y, which the caller counts for the call as CPython counts a

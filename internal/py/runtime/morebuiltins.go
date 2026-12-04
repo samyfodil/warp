@@ -35,7 +35,7 @@ func moreBuiltins() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.held(Value{model.KIter, uint64(ref)}), nil
+		return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 	})
 	def("filter", 0, func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("filter", args, 2, 2); err != nil {
@@ -49,7 +49,7 @@ func moreBuiltins() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.held(Value{model.KIter, uint64(ref)}), nil
+		return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 	})
 	def("getattr", 0, func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("getattr", args, 2, 3); err != nil {
@@ -133,7 +133,7 @@ func moreBuiltins() {
 			return r.moduleDictValue(args[0]), nil
 		case value.KindFunction:
 			d, err := r.funcDict(args[0])
-			return Value{model.KDict, uint64(d)}, err
+			return Value{Kind: model.KDict, Payload: uint64(d)}, err
 		case model.KType:
 			return r.typeDict(int(args[0].Payload))
 		case model.KObj, model.KExc:
@@ -144,9 +144,9 @@ func moreBuiltins() {
 				return r.instDictValue(args[0])
 			}
 			d, _, err := r.instDict(args[0], true)
-			return Value{model.KDict, uint64(d)}, err
+			return Value{Kind: model.KDict, Payload: uint64(d)}, err
 		case model.KClass:
-			return r.newProxy(Value{model.KDict, uint64(args[0].Payload)})
+			return r.newProxy(Value{Kind: model.KDict, Payload: uint64(args[0].Payload)})
 		}
 		return Value{}, raise("TypeError", "vars() argument must have __dict__ attribute")
 	})

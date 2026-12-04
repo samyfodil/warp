@@ -131,7 +131,7 @@ func (r *Runtime) sigs() *sigState {
 			st.handlers[i] = Int(0)
 		}
 		// CPython's start-up: SIGINT raises KeyboardInterrupt, SIGPIPE and SIGXFSZ are ignored.
-		st.handlers[r.sigNum("SIGINT")] = Value{model.KBuiltin, uint64(defaultIntHandler)}
+		st.handlers[r.sigNum("SIGINT")] = Value{Kind: model.KBuiltin, Payload: uint64(defaultIntHandler)}
 		if p := r.sigNum("SIGPIPE"); p != 0 {
 			st.handlers[p] = Int(1)
 		}

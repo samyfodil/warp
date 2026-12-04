@@ -544,7 +544,7 @@ func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value,
 			if _, err := r.importModule("builtins"); err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSetStr(g, "__builtins__", Value{model.KDict, uint64(r.builtinsDict)}); err != nil {
+			if err := r.dictSetStr(g, "__builtins__", Value{Kind: model.KDict, Payload: uint64(r.builtinsDict)}); err != nil {
 				return Value{}, err
 			}
 		}

@@ -1134,7 +1134,7 @@ func (r *Runtime) writeRepr(sb *strings.Builder, v Value, open map[mem.Ref]bool)
 		}
 	case model.KIter:
 		if r.variant(ref) == model.RecTool && (r.toolKind(ref) == toolCount || r.toolKind(ref) == toolRepeat) {
-			s, err := r.call(Value{model.KBuiltin, uint64(typeMethods[typeKey{r.typeOf(v), "__repr__"}])}, []Value{v})
+			s, err := r.call(Value{Kind: model.KBuiltin, Payload: uint64(typeMethods[typeKey{r.typeOf(v), "__repr__"}])}, []Value{v})
 			if err != nil {
 				return err
 			}

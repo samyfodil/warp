@@ -112,7 +112,7 @@ func (r *Runtime) mvMake(obj Value, off int, fmtv Value, item int, ro bool, shap
 	if err != nil {
 		return Value{}, err
 	}
-	v := r.held(Value{model.KMemView, uint64(ref)})
+	v := r.held(Value{Kind: model.KMemView, Payload: uint64(ref)})
 	u := r.mvStore(obj)
 	if u.Kind == model.KByteArray {
 		r.addExports(u, 1)
