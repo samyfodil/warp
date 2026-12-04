@@ -83,10 +83,30 @@ func TestVerifyRejectsBadOperands(t *testing.T) {
 		"params":        func(_ []byte, a *Artifact) { a.Funcs[0].NumParams = 3 },
 		"row":           func(c []byte, _ *Artifact) { EncodeInto(c[8:], OpMethodGuard, 0, 0, NumMethodGuards) },
 		"env shape":     func(c []byte, _ *Artifact) { EncodeInto(c[8:], OpPushBlockEnv, 0, 0, 0) },
+		"string":        func(c []byte, _ *Artifact) { EncodeInto(c[8:], OpTypeofIs, 0, 0, 0) },
 	} {
 		if err := Verify(build(edit)); err == nil {
 			t.Errorf("%s: Verify accepted the mutant", name)
 		}
+	}
+}
+
+// TestVerifyRejectsBadPythonNames checks a Python name operand outside the string pool is refused:
+// the pool a Python name indexes is the artifact's strings, not its constants.
+func TestVerifyRejectsBadPythonNames(t *testing.T) {
+	build := func(name uint16) *Artifact {
+		code := make([]byte, 2*InstrSize)
+		EncodeInto(code[0:], OpPyImport, 0, name, 0)
+		EncodeInto(code[8:], OpReturn, 0, 0, 0)
+		return &Artifact{Lang: LangPy, Code: code, Constants: []value.Value{value.Null, value.Null}, Strings: []string{"x"},
+			Funcs:   []FuncProto{{NumRegs: 1, Length: uint32(len(code))}},
+			PyFuncs: []PyFunc{{}}}
+	}
+	if err := Verify(build(0)); err != nil {
+		t.Fatalf("a name in the pool: %v", err)
+	}
+	if err := Verify(build(1)); err == nil {
+		t.Fatal("Verify accepted a name past the string pool")
 	}
 }
 

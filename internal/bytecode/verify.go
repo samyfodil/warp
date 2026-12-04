@@ -584,7 +584,6 @@ func (v *verifier) special(op Op, a, b, c int) error {
 		if a < 2 {
 			return fmt.Errorf("a keyword merge into register %d has no callee register", a)
 		}
-		return v.reg(a-2, "callee")
 	case OpPyLoadConstW:
 		if k := b | c<<16; k >= len(v.art.Constants) {
 			return fmt.Errorf("constant %d outside the pool of %d", k, len(v.art.Constants))
