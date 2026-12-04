@@ -198,7 +198,7 @@ func (loop *EventLoop) runTimers() {
 	}
 	var next js.Value
 	for {
-		next, err = loop.processTimers.Call(js.Value{}, now)
+		next, err = loop.callInOutermostScope(loop.processTimers, now)
 		if err == nil {
 			break
 		}
@@ -242,7 +242,7 @@ func (loop *EventLoop) runCheck() {
 		return
 	}
 	for {
-		_, err := loop.processImmediate.Call(js.Value{})
+		_, err := loop.callInOutermostScope(loop.processImmediate)
 		loop.afterCallback(err, true)
 		if loop.info(loop.immediateInfo, kHasOutstanding) == 0 || loop.stopping() {
 			break
@@ -395,4 +395,17 @@ func (loop *EventLoop) SetInterval(fn func(*js.Runtime), timeout time.Duration) 
 // ClearInterval is safe to call inside or outside the loop.
 func (loop *EventLoop) ClearInterval(i *Interval) {
 	loop.addJob(func() { loop.goClear("clearInterval", i.v) }, true)
+}
+
+// callInOutermostScope calls fn as the callback of node's MakeCallback from the loop, the outermost
+// callback scope: the callbacks fn runs open nested scopes, whose close does not run the ticks and
+// promise jobs (afterCallback does, once fn returns).
+func (loop *EventLoop) callInOutermostScope(fn js.Value, args ...js.Value) (js.Value, error) {
+	h, err := loop.hooks()
+	if err != nil {
+		return js.Value{}, err
+	}
+	h.scopeDepth++
+	defer func() { h.scopeDepth-- }()
+	return fn.Call(js.Value{}, args...)
 }

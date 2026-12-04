@@ -137,6 +137,11 @@ close during write Error [ERR_STREAM_PREMATURE_CLOSE]: Premature close null
 write cb after destroy ERR_STREAM_DESTROYED
 -- destroy mid write
 closed mid write null
+-- sync error order
+sync error order caught Z_DATA_ERROR true | after sync true | error event Z_DATA_ERROR | tick
+-- finishFlush async
+async sync-flush finish null 789c4a4c4a06000000ffff
+async full flush default null 789c4a4c4a06000000ffff0300024d0127
 -- processChunk legacy
 processChunk sync 402ef0d46173 true
 processChunk data 402ef0d46173

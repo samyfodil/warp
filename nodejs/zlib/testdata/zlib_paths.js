@@ -259,6 +259,30 @@ task('destroy mid write', (done) => {
   setImmediate(() => d.destroy());
 });
 
+task('sync error order', (done) => {
+  const order = [];
+  const d = zlib.createInflate();
+  d.on('error', (e) => order.push('error event ' + e.code));
+  try {
+    d._processChunk(Buffer.from('garbage'), C.Z_FINISH);
+  } catch (e) {
+    order.push('caught ' + e.code + ' ' + (e === d._readableState.errored));
+  }
+  process.nextTick(() => order.push('tick'));
+  order.push('after sync ' + d.destroyed);
+  setImmediate(() => { print('sync error order', order.join(' | ')); done(); });
+});
+
+task('finishFlush async', (done) => {
+  zlib.deflate('abc', { finishFlush: C.Z_SYNC_FLUSH }, (err, out) => {
+    print('async sync-flush finish', err, out.toString('hex'));
+    zlib.deflate('abc', { flush: C.Z_FULL_FLUSH }, (err2, out2) => {
+      print('async full flush default', err2, out2.toString('hex'));
+      done();
+    });
+  });
+});
+
 task('processChunk legacy', (done) => {
   const d = zlib.createDeflate();
   const sync = d._processChunk(Buffer.from('legacy'), C.Z_FINISH);
@@ -314,14 +338,14 @@ task('input conversion', (done) => {
   attempt('async bad callback', () => zlib.deflate('x', {}, 5));
   attempt('async bad callback 2', () => zlib.deflate('x', 5));
   attempt('async bad input', () => zlib.deflate(5, () => {}));
-  let pending = 0;
-  for (const k of ['arraybuffer', 'dataview', 'uint16']) {
-    pending++;
-    zlib.deflate(forms[k], (err, out) => {
-      print('async ' + k, err, hex(out));
-      if (--pending === 0) done();
+  const order = ['arraybuffer', 'dataview', 'uint16'];
+  (function next(i) {
+    if (i === order.length) return done();
+    zlib.deflate(forms[order[i]], (err, out) => {
+      print('async ' + order[i], err, hex(out));
+      next(i + 1);
     });
-  }
+  })(0);
 });
 
 task('callback shapes', (done) => {
