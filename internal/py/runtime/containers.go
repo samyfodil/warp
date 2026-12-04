@@ -51,6 +51,16 @@ func (r *Runtime) setElemWeak(e mem.Ref, i int, v Value) {
 	r.setSlotWeak(e, value.ElemSlotsOff+mem.SlotSize*i, v)
 }
 
+// setElemFresh stores v in item i of e over a value the slot no longer counts (one moved elsewhere or
+// let go of), and counts v.
+func (r *Runtime) setElemFresh(e mem.Ref, i int, v Value) {
+	off := value.ElemSlotsOff + mem.SlotSize*i
+	r.barrier(e, v)
+	r.m.WriteU64(e, off, v.Kind)
+	r.m.WriteU64(e, off+8, v.Payload)
+	r.incRef(v)
+}
+
 // elemSlots is the slot region of an elements cell, for moving items in bulk.
 func (r *Runtime) elemSlots(e mem.Ref) []byte { return r.m.Body(e)[value.ElemSlotsOff:] }
 

@@ -299,3 +299,113 @@ func TestYoungKernelRun(t *testing.T) {
 		}
 	})
 }
+
+// A young string stored by a Go path that counts it over a slot that no longer counts its value (an
+// assigned slice, an insert) remembers the old list: it survives minor collections, every one checked.
+func TestYoungFreshStores(t *testing.T) {
+	verifyMinors(t)
+	const text = "a young string stored over a moved slot"
+	for _, c := range []struct {
+		name  string
+		store func(r *Runtime, l mem.Ref, s Value) error
+	}{
+		{"insert", func(r *Runtime, l mem.Ref, s Value) error { return r.listInsert(l, 0, s) }},
+		{"slice", func(r *Runtime, l mem.Ref, s Value) error {
+			xs, err := r.newList([]Value{s})
+			if err != nil {
+				return err
+			}
+			return r.setSlice(Value{Kind: model.KList, Payload: uint64(l)}, Int(0), Int(1), None, xs)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, l := youngRuntime(t)
+			if err := r.listReserve(l, 2); err != nil {
+				t.Fatal(err)
+			}
+			r.dropRoots(0)
+			r.collect(true)
+			items := r.listItems(l)
+			if !r.m.IsOld(items) {
+				t.Fatal("the list's storage is not old")
+			}
+			s, err := r.newStr(text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.store(r, l, s); err != nil {
+				t.Fatal(err)
+			}
+			if r.listItems(l) != items {
+				t.Fatal("the store gave the list new storage")
+			}
+			r.dropRoots(0)
+			r.deathPoint() // the list the slice came from dies: only l's storage holds the string
+			for range 3 {
+				r.minor()
+			}
+			if got := r.m.ReadString(mem.Ref(s.Payload)); got != text {
+				t.Fatalf("the string became %q", got)
+			}
+		})
+	}
+}
+
+// A young immortal object only an old list's storage holds survives a minor collection: no count
+// keeps it, so the store remembers the storage, whose marking traces it.
+func TestYoungImmortalInStorage(t *testing.T) {
+	verifyMinors(t)
+	r, l := youngRuntime(t)
+	s, err := r.newStr("held by an immortal list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	young, err := r.newList([]Value{s})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.forever(young)
+	r.listSet(l, 0, young)
+	r.dropRoots(0)
+	r.minor()
+	in := r.listItems(mem.Ref(young.Payload))
+	if !r.m.IsOld(mem.Ref(young.Payload)) || r.m.ReadString(mem.Ref(r.elemAt(in, 0).Payload)) != "held by an immortal list" {
+		t.Fatal("the immortal list did not survive with its string")
+	}
+}
+
+// Programs whose stores take the Go paths that count over a slot or a value of their own keep what
+// they stored, every minor collection checked.
+func TestYoungStorePaths(t *testing.T) {
+	verifyMinors(t)
+	s := func(c string) string { return "'" + c + "' * 20 + str(len(sys.argv))" }
+	want := func(c string) string { return strings.Repeat(c, 20) + "1\n" }
+	const pre = "import sys\nclass C:\n    pass\ndef f():\n    pass\n"
+	const post = "f()\nf()\nf()\n"
+	for _, p := range []struct{ name, src, want string }{
+		{"slice.py", pre + "l = [None, None]\nl.pop()\nf()\nl[0:1] = [" + s("a") + "]\n" + post + "print(l[0])\n", want("a")},
+		{"slice_ext.py", pre + "l = [None, None, None, None]\nf()\nl[::2] = [" + s("b") + ", " + s("c") + "]\n" + post + "print(l[0])\nprint(l[2])\n", want("b") + want("c")},
+		{"insert.py", pre + "l = [None, None]\nl.pop()\nf()\nl.insert(0, " + s("d") + ")\n" + post + "print(l[0])\n", want("d")},
+		{"unbound_insert.py", pre + "l = [None, None]\nl.pop()\nf()\nlist.insert(l, 0, " + s("e") + ")\n" + post + "print(l[0])\n", want("e")},
+		{"insort.py", pre + "import _bisect\ndef put(l):\n    _bisect.insort_right(l, " + s("g") + ")\nl = ['a', 'z', 'x']\nl.pop()\nf()\nput(l)\n" + post + "print(l[1])\n", want("g")},
+		{"sublist.py", pre + "class L(list):\n    pass\nl = L([None, None])\nl.pop()\nf()\nl.insert(0, " + s("h") + ")\nl.append(" + s("i") + ")\n" + post + "print(l[0])\nprint(l[2])\n", want("h") + want("i")},
+		{"subdict.py", pre + "class D(dict):\n    pass\nd = D(k=None)\nf()\nd.setdefault('j', " + s("j") + ")\n" + post + "print(d['j'])\n", want("j")},
+		{"subset.py", pre + "class S(set):\n    pass\nx = S()\nf()\nx.add(" + s("k") + ")\n" + post + "print(x.pop())\n", want("k")},
+		{"deque.py", pre + "import collections\nq = collections.deque([None, None])\nf()\nq.append(" + s("l") + ")\nq.appendleft(" + s("m") + ")\nq[1] = " + s("n") + "\n" + post + "print(q[0])\nprint(q[1])\nprint(q[3])\n", want("m") + want("n") + want("l")},
+		{"heapq.py", pre + "import heapq\nh = ['z' * 30]\nh.pop()\nf()\nheapq.heappush(h, " + s("o") + ")\n" + post + "print(h[0])\n", want("o")},
+		{"iadd.py", pre + "l = [None, None]\nl.pop()\nl.pop()\nf()\nl += [" + s("p") + "]\n" + post + "print(l[0])\n", want("p")},
+		{"dict_ior.py", pre + "d = {'k': None}\nf()\nd |= {'k': " + s("q") + "}\n" + post + "print(d['k'])\n", want("q")},
+		{"set_ior.py", pre + "x = set()\nf()\nx |= {" + s("r") + "}\n" + post + "print(x.pop())\n", want("r")},
+		{"odict.py", pre + "import collections\nd = collections.OrderedDict(k=None, j=None)\nf()\nd['k'] = " + s("t") + "\nd.move_to_end('k', last=False)\n" + post + "print(d['k'])\n", want("t")},
+		{"gensend.py", pre + "def g():\n    x = yield\n    yield\n    print(x)\n    yield\nit = g()\nnext(it)\nf()\nit.send(" + s("u") + ")\n" + post + "next(it)\n", want("u")},
+		{"attrs.py", pre + "o = C()\no.x = None\nf()\nC.y = " + s("v") + "\nsetattr(o, 'x', " + s("w") + ")\nvars(o)['z'] = " + s("x") + "\n" + post + "print(C.y)\nprint(o.x)\nprint(o.z)\n", want("v") + want("w") + want("x")},
+		{"sort.py", pre + "l = ['zz', 'yy']\nf()\nl[0] = " + s("f") + "\nl.sort()\n" + post + "print(l[0])\n", want("f")},
+		{"bigint.py", pre + "l = [None]\nf()\nl[0] = 10 ** 40 + len(sys.argv)\n" + post + "print(l[0])\n", "10000000000000000000000000000000000000001\n"},
+	} {
+		t.Run(p.name, func(t *testing.T) {
+			if got, _ := runOptsProgram(t, p.name, p.src, Options{GCStress: true}, nil); got != p.want {
+				t.Fatalf("got %q, want %q", got, p.want)
+			}
+		})
+	}
+}

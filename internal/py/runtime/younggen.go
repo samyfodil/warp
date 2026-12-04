@@ -159,17 +159,17 @@ func (r *Runtime) markYoungRemembered() {
 	}
 }
 
-// markUncounted marks the strings, byte strings and big ints storage cell c holds.
+// markUncounted marks what storage cell c holds that no count keeps: its strings, byte strings and
+// big ints, and its immortal objects with what they reach.
 func (r *Runtime) markUncounted(c mem.Ref) {
 	vals := r.uncounted[:0]
 	r.forChildrenV(c, func(v value.Value) {
-		switch v.Kind {
-		case value.KindString, value.KindBigInt, model.KBytes:
+		if r.needsBarrier(v) {
 			vals = append(vals, v)
 		}
 	})
 	for _, v := range vals {
-		r.m.Mark(mem.Ref(v.Payload))
+		r.tracer.MarkPush(v)
 	}
 	r.uncounted = vals[:0]
 }
