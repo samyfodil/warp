@@ -1,0 +1,71 @@
+-- string and buffer
+string options true 16
+string end hello
+string close
+buffer options false
+buffer end bytes
+buffer close
+-- sync iterable
+sync options true 1 true true
+sync end 1,2,3
+sync close
+-- generator
+gen end a,b
+gen close
+-- async generator
+asyncgen end 1,2,3
+asyncgen close
+-- promises in a sync iterable
+promises end x,y,z,w
+promises close
+-- rejected promise
+rejected error boom
+rejected close
+-- thenable
+thenable end t,u
+thenable close
+-- null value
+null sync error ERR_STREAM_NULL_VALUES
+null sync close
+-- null async value
+null async error ERR_STREAM_NULL_VALUES
+null async close
+-- null promise value
+null promise error ERR_STREAM_NULL_VALUES
+null promise close
+-- throwing iterator
+throwing error gen failed
+throwing close
+-- invalid
+invalid undefined ERR_INVALID_ARG_TYPE The "iterable" argument must be an instance of Iterable. Received undefined
+invalid null ERR_INVALID_ARG_TYPE The "iterable" argument must be an instance of Iterable. Received null
+invalid 42 ERR_INVALID_ARG_TYPE The "iterable" argument must be an instance of Iterable. Received type number (42)
+invalid [object Object] ERR_INVALID_ARG_TYPE The "iterable" argument must be an instance of Iterable. Received an instance of Object
+invalid true ERR_INVALID_ARG_TYPE The "iterable" argument must be an instance of Iterable. Received type boolean (true)
+not callable TypeError
+-- backpressure
+pulled before read 2 2
+bp end 0,1,2,3,4,5,6,7,8,9
+bp close
+pulled total 10
+-- destroy calls return
+first 0
+return called
+closed true
+-- destroy with error calls throw
+first 1
+caught in generator stop
+stream error stop
+closed
+-- destroy awaits return value
+return called
+stream error return failed
+closed
+-- tick order
+order sync,p1,p2,p3,data a,data b,tick,end
+-- async tick order
+async order p1,p2,p3,p4,data 1,data 2
+-- options
+opts false 3 utf8
+options end é
+options close

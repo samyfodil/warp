@@ -1,0 +1,4 @@
+async iterator Promise p1,data:0,p2,data:1,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12
+sync iterable Promise p1,data:a,data:b,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12
+async iterator MyP p1,p2,p3,data:0,p4,p5,p6,data:1,p7,p8,p9,p10,p11,p12
+sync iterable MyP p1,p2,p3,data:a,data:b,p4,p5,p6,p7,p8,p9,p10,p11,p12

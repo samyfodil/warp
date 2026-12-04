@@ -1,0 +1,35 @@
+keys isDestroyed,isDisturbed,isErrored,isReadable,isWritable,Readable,Writable,Duplex,Transform,PassThrough,duplexPair,pipeline,addAbortSignal,finished,destroy,compose,setDefaultHighWaterMark,getDefaultHighWaterMark,promises,Stream,_isArrayBufferView,_isUint8Array,_uint8ArrayToBuffer
+promises same true finished,pipeline
+promises descriptor function undefined true true get
+pipeline pipeline 0 pipeline 0
+finished eos 3 true
+custom function get true false undefined
+custom function get true false undefined
+promisify true true
+operator map map 2 false true true
+operator filter filter 2 false true true
+operator flatMap flatMap 2 false true true
+operator take take 1 false true true
+operator drop drop 1 false true true
+operator asIndexedPairs absent
+operator toArray toArray 1 false true true
+operator reduce reduce 3 false true true
+operator forEach forEach 2 false true true
+operator some some 1 false true true
+operator every every 1 false true true
+operator find find 2 false true true
+new map ERR_ILLEGAL_CONSTRUCTOR TypeError Illegal constructor
+new toArray ERR_ILLEGAL_CONSTRUCTOR
+own prototype keys length,name,prototype object
+helpers function function true _uint8ArrayToBuffer 1
+toBuffer true i! true
+is true true false
+predicates true false false false
+hwm true 16
+classes Duplex Transform PassThrough function function function function
+pipeline resolved a,b
+pipeline rejected bad
+aborted AbortError ABORT_ERR
+mapped 2,4,6
+ctor of mapped Readable
+finished resolved

@@ -244,7 +244,7 @@ func nullishName(v js.Value) string {
 
 type readableKey struct{}
 
-func loadReadable(r *js.Runtime, module js.Value) error {
+func readableOf(r *js.Runtime) (*readableMod, error) {
 	m, ok := r.Data(readableKey{}).(*readableMod)
 	if !ok {
 		var err error
@@ -252,9 +252,17 @@ func loadReadable(r *js.Runtime, module js.Value) error {
 			m, err = newReadable(r)
 			return err
 		}); err != nil {
-			return err
+			return nil, err
 		}
 		r.SetData(readableKey{}, m)
+	}
+	return m, nil
+}
+
+func loadReadable(r *js.Runtime, module js.Value) error {
+	m, err := readableOf(r)
+	if err != nil {
+		return err
 	}
 	return module.Set("exports", m.ctor)
 }
@@ -281,6 +289,9 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 			}
 		}
 		return v.Keep(), nil
+	}
+	if m.promise, err = primordial(r, "Promise"); err != nil {
+		return nil, err
 	}
 	ee, err := require.Require(r, "events")
 	if err != nil {
@@ -402,6 +413,9 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		return nil, err
 	}
 	if err := m.iterTemplates(); err != nil {
+		return nil, err
+	}
+	if err := m.fromTemplates(); err != nil {
 		return nil, err
 	}
 
@@ -558,11 +572,7 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 			return m.fromList(n, newRS(m, c.Argument(1)))
 		}},
 		{"from", 2, func(c js.FunctionCall) (js.Value, error) {
-			from, err := builtin.Require(r, "internal/streams/from")
-			if err != nil {
-				return js.Value{}, err
-			}
-			return from.Call(js.Value{}, m.ctor, c.Argument(0), c.Argument(1))
+			return m.from(m.ctor, c.Argument(0), c.Argument(1))
 		}},
 		{"fromWeb", 2, func(c js.FunctionCall) (js.Value, error) {
 			a, err := builtin.Require(r, "internal/webstreams/adapters")
