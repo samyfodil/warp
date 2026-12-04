@@ -129,12 +129,17 @@ func (w *genWorld) collect(minor bool) {
 	}
 }
 
-// check reports the first reachable cell the heap no longer holds as the shadow says.
-func (w *genWorld) check() error {
+// check reports the first reachable cell the heap no longer holds as the shadow says, or a cell the
+// collection should have freed: unreachable and, after a minor collection, young.
+func (w *genWorld) check(minor bool) error {
+	cells := map[Ref]bool{}
+	w.m.Walk(func(ref Ref, h *CellHeader) bool {
+		cells[ref] = h.Tag == 1
+		return true
+	})
 	for _, r := range w.reachable() {
-		h := w.m.Cell(r)
-		if h.Tag != 1 {
-			return fmt.Errorf("reachable cell %d has tag %d", r, h.Tag)
+		if !cells[r] {
+			return fmt.Errorf("reachable cell %d is not a live block of the heap", r)
 		}
 		body := w.m.Body(r)
 		if got := binary.LittleEndian.Uint32(body); got != w.stamp[r] {
@@ -146,13 +151,17 @@ func (w *genWorld) check() error {
 			}
 		}
 	}
-	n := 0
-	w.m.Walk(func(ref Ref, h *CellHeader) bool {
-		n++
-		return true
-	})
-	if n == 0 {
+	if len(cells) == 0 {
 		return fmt.Errorf("the heap does not walk")
+	}
+	reach := map[Ref]bool{}
+	for _, r := range w.reachable() {
+		reach[r] = true
+	}
+	for r, live := range cells {
+		if live && !reach[r] && !(minor && w.m.IsMarked(r)) {
+			return fmt.Errorf("cell %d outlived the collection: unreachable and not old (minor %v)", r, minor)
+		}
 	}
 	return nil
 }
@@ -161,7 +170,9 @@ func (w *genWorld) check() error {
 // every fourth. It returns the first check that failed.
 func (w *genWorld) run(steps int) error {
 	for range 4 {
-		w.roots = append(w.roots, w.alloc())
+		r := w.alloc()
+		w.rc[r]++ // a root is held: a count never frees it
+		w.roots = append(w.roots, r)
 	}
 	for s := range steps {
 		live := w.reachable()
@@ -177,8 +188,9 @@ func (w *genWorld) run(steps int) error {
 			w.alloc() // garbage at once
 		}
 		if s%7 == 6 {
-			w.collect(s%28 != 27)
-			if err := w.check(); err != nil {
+			minor := s%28 != 27
+			w.collect(minor)
+			if err := w.check(minor); err != nil {
 				return fmt.Errorf("step %d: %w", s, err)
 			}
 		}
@@ -210,6 +222,17 @@ func TestGenerationalRandomNeedsBarrier(t *testing.T) {
 	t.Fatal("no seed lost a cell without the barrier: the random test cannot see a missing barrier")
 }
 
+// live reports whether ref is a live block of the heap, not just a header left past the frontier
+// or inside a free run.
+func (w *genWorld) live(ref Ref) bool {
+	found := false
+	w.m.Walk(func(r Ref, h *CellHeader) bool {
+		found = r == ref && h.Tag == 1
+		return r < ref
+	})
+	return found
+}
+
 func TestGenerationalMarksStick(t *testing.T) {
 	for _, prefix := range []bool{false, true} {
 		w := newGenWorld(t, prefix, 1)
@@ -217,22 +240,22 @@ func TestGenerationalMarksStick(t *testing.T) {
 		old, gone := w.alloc(), w.alloc()
 		w.roots = []Ref{old}
 		w.collect(false)
-		if !m.IsMarked(old) || m.IsMarked(gone) || m.Cell(gone).Tag == 1 {
+		if !m.IsMarked(old) || m.IsMarked(gone) || w.live(gone) {
 			t.Fatalf("prefix %v: a full collection keeps the survivor's mark and frees the rest", prefix)
 		}
 		young, dead := w.alloc(), w.alloc()
 		w.roots = []Ref{young} // old is no longer reachable: only a full collection finds that
 		w.collect(true)
 		switch {
-		case !m.IsMarked(old) || m.Cell(old).Tag != 1:
+		case !m.IsMarked(old) || !w.live(old):
 			t.Fatalf("prefix %v: a minor collection freed or unmarked an old cell", prefix)
 		case !m.IsMarked(young):
 			t.Fatalf("prefix %v: a minor collection's survivor is not old", prefix)
-		case m.Cell(dead).Tag == 1:
+		case w.live(dead):
 			t.Fatalf("prefix %v: a minor collection kept a dead young cell", prefix)
 		}
 		w.collect(false)
-		if m.Cell(old).Tag == 1 {
+		if w.live(old) {
 			t.Fatalf("prefix %v: a full collection kept an old cell nothing reaches", prefix)
 		}
 	}
@@ -278,12 +301,12 @@ func TestGenerationalPinnedStaysYoung(t *testing.T) {
 	m.Pin(p)
 	w.collect(true)
 	w.collect(true)
-	if m.Cell(p).Tag != 1 || m.IsMarked(p) {
+	if !w.live(p) || m.IsMarked(p) {
 		t.Fatal("a pinned young cell must live through minor collections unmarked")
 	}
 	m.Unpin(p)
 	w.collect(true)
-	if m.Cell(p).Tag == 1 {
+	if w.live(p) {
 		t.Fatal("an unpinned young cell nothing reaches outlived a minor collection")
 	}
 }
