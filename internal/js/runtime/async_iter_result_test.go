@@ -162,45 +162,47 @@ var asyncIterResultCases = []reportCase{
 		  a().then(function(){$report(o+'|res')},function(e){$report(o+'|rej:'+e.constructor.name)})`},
 }
 
-// TestAsyncIterResultIsObject runs asyncIterResultCases on both tiers, reading what $report was handed after Run()
-// drains the microtask queue. A Run() error is folded into the report string so remaining rows still run.
+// TestAsyncIterResultIsObject runs asyncIterResultCases on both tiers.
 func TestAsyncIterResultIsObject(t *testing.T) {
-	run := func(t *testing.T, c reportCase, opts ...Option) string {
-		t.Helper()
-		p := compileProgram(t, c.src)
-		v := New(mem.New(1<<24, 1<<18), opts...)
-		if err := v.LoadProgram(p); err != nil {
-			t.Fatalf("LoadProgram: %v", err)
-		}
-		if err := v.InstallBuiltins(); err != nil {
-			t.Fatalf("InstallBuiltins: %v", err)
-		}
-		got := "<never reported>"
-		fn, err := v.DefineHostFunc(func(vv *VM, _ value.Value, args []value.Value) (value.Value, error) {
-			if a := arg(args, 0); a.IsString() {
-				got = vv.strContentBE(a.Ref())
-			} else {
-				got = a.String()
-			}
-			return value.Undefined, nil
-		})
-		if err != nil {
-			t.Fatalf("DefineHostFunc: %v", err)
-		}
-		if err := v.DefineGlobal("$report", fn); err != nil {
-			t.Fatalf("DefineGlobal: %v", err)
-		}
-		if _, err := v.Run(); err != nil {
-			return "ENGINE:" + err.Error()
-		}
-		return got
-	}
 	for _, c := range asyncIterResultCases {
-		if got := run(t, c); got != c.want {
+		if got := reportOut(t, c.src); got != c.want {
 			t.Errorf("%s bytecode: got %q, want %q", c.name, got, c.want)
 		}
-		if got := run(t, c, WithNative()); got != c.want {
+		if got := reportOut(t, c.src, WithNative()); got != c.want {
 			t.Errorf("%s native: got %q, want %q", c.name, got, c.want)
 		}
 	}
+}
+
+// reportOut runs src on one tier (opts) and returns what it handed $report, read after Run() drains
+// the microtask queue. A Run() error is folded into the string so the remaining rows still run.
+func reportOut(t *testing.T, src string, opts ...Option) string {
+	t.Helper()
+	p := compileProgram(t, src)
+	v := New(mem.New(1<<24, 1<<18), opts...)
+	if err := v.LoadProgram(p); err != nil {
+		t.Fatalf("LoadProgram: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("InstallBuiltins: %v", err)
+	}
+	got := "<never reported>"
+	fn, err := v.DefineHostFunc(func(vv *VM, _ value.Value, args []value.Value) (value.Value, error) {
+		if a := arg(args, 0); a.IsString() {
+			got = vv.strContentBE(a.Ref())
+		} else {
+			got = a.String()
+		}
+		return value.Undefined, nil
+	})
+	if err != nil {
+		t.Fatalf("DefineHostFunc: %v", err)
+	}
+	if err := v.DefineGlobal("$report", fn); err != nil {
+		t.Fatalf("DefineGlobal: %v", err)
+	}
+	if _, err := v.Run(); err != nil {
+		return "ENGINE:" + err.Error()
+	}
+	return got
 }

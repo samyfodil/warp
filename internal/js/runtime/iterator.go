@@ -56,6 +56,9 @@ func (vm *VM) getIteratorAt(src value.Value, s errSite) (value.Value, error) {
 			return vm.iterateViaSymbol(src, proto, s)
 		}
 	}
+	if s.async {
+		return value.Undefined, vm.notAsyncIterableError(src, s, value.Undefined)
+	}
 	if src.IsObjectLike() {
 		// Builtins absent (no @@iterator interned — e.g. a bare VM in a unit test): recognize the
 		// built-in iterables directly — an array, or any object with a callable .next (its own iterator).
@@ -114,6 +117,9 @@ func (vm *VM) iterateViaSymbol(src value.Value, base uint32, s errSite) (value.V
 		return value.Undefined, err
 	}
 	if !fn.IsFunction() {
+		if s.async {
+			return value.Undefined, vm.notAsyncIterableError(src, s, fn)
+		}
 		return value.Undefined, vm.notIterableError(src, s)
 	}
 	if it, ok, err := vm.builtinCollectionIterator(fn, src); ok {
@@ -138,6 +144,10 @@ func (vm *VM) getAsyncIterator(src value.Value) (value.Value, error) {
 }
 
 func (vm *VM) getAsyncIteratorAt(src value.Value, s errSite) (value.Value, error) {
+	if (src == value.Undefined || src == value.Null) && vm.symAsyncIterator != 0 {
+		return value.Undefined, vm.nullishNameError(src, "Symbol(Symbol.asyncIterator)", false)
+	}
+	s.async = true
 	if src.IsObjectLike() && vm.symAsyncIterator != 0 {
 		fn, err := vm.readMember(src, src.Ref(), vm.symAsyncIterator)
 		if err != nil {
@@ -147,14 +157,14 @@ func (vm *VM) getAsyncIteratorAt(src value.Value, s errSite) (value.Value, error
 			// GetMethod: a PRESENT @@asyncIterator must be callable — a non-callable one (e.g. `false`)
 			// is a TypeError, NOT a fall-through to the sync iterator. Only undefined/null falls back.
 			if !fn.IsFunction() {
-				return value.Undefined, vm.throwType("[Symbol.asyncIterator] is not a function")
+				return value.Undefined, vm.notAsyncIterableError(src, s, fn)
 			}
 			it, cerr := vm.Call(fn, src, nil)
 			if cerr != nil {
 				return value.Undefined, cerr
 			}
 			if !it.IsObjectLike() {
-				return value.Undefined, vm.throwType("[Symbol.asyncIterator]() did not return an object")
+				return value.Undefined, vm.throwType("Result of the Symbol.asyncIterator method is not an object")
 			}
 			return it, nil
 		}

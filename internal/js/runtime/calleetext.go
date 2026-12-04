@@ -11,13 +11,15 @@ import (
 // errSite is the instruction a TypeError is thrown at, so its message can name the source there as
 // V8 does: instruction ip of function idx in art, or, with top, the running frame's instruction,
 // looked up only once something fails (a native exit). The zero errSite is no instruction, as for a
-// builtin, whose messages name values by type. spread marks a spread element's iteration.
+// builtin, whose messages name values by type. spread marks a spread element's iteration, async a
+// for await's or an async generator's yield*.
 type errSite struct {
 	art    *bytecode.Artifact
 	idx    int
 	ip     int
 	top    bool
 	spread bool
+	async  bool
 }
 
 func (vm *VM) siteAt(idx, pc, entry int) errSite {
@@ -99,6 +101,21 @@ func (vm *VM) notIterableError(v value.Value, s errSite) error {
 		return vm.typeErr("Spread syntax requires ...iterable[Symbol.iterator] to be a function")
 	}
 	return vm.typeErr(vm.defaultCallSite(v) + " is not iterable (cannot read property Symbol(Symbol.iterator))")
+}
+
+// notAsyncIterableError is the TypeError of iterating v asynchronously at s when m, the
+// @@asyncIterator or else the @@iterator v has, is not callable: a for await names v as V8 does, and
+// V8's yield* calls m.
+func (vm *VM) notAsyncIterableError(v value.Value, s errSite, m value.Value) error {
+	if text, top, module, off, ok := vm.siteSource(s); ok {
+		switch name, hint := callsite.Iterable(text, top, module, off, callsite.GetIterator); hint {
+		case callsite.NotAsync:
+			return vm.typeErr(name + " is not async iterable")
+		case callsite.CallNotAsync:
+			return vm.typeErr(name + " is not a function or its return value is not async iterable")
+		}
+	}
+	return vm.typeErr(vm.defaultCallSite(m) + " is not a function")
 }
 
 // destructureError is the TypeError of an object pattern at s destructuring v, null or undefined.
