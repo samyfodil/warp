@@ -182,6 +182,7 @@ number alg threw NotSupportedError 9 Unrecognized algorithm name
 bad usage enum threw TypeError ERR_INVALID_ARG_VALUE Failed to execute 'generateKey' on 'SubtleCrypto': 3rd argument[0] value 'nope' is not a valid enum value of type KeyUsage.
 usages not a sequence threw TypeError ERR_INVALID_ARG_TYPE Failed to execute 'generateKey' on 'SubtleCrypto': 3rd argument can not be converted to sequence.
 bad format threw TypeError ERR_INVALID_ARG_VALUE Failed to execute 'importKey' on 'SubtleCrypto': 1st argument value 'pem' is not a valid enum value of type KeyFormat.
+symbol format threw TypeError ERR_INVALID_ARG_VALUE Failed to execute 'importKey' on 'SubtleCrypto': 1st argument value 'Symbol(pem)' is not a valid enum value of type KeyFormat.
 jwk not object threw TypeError ERR_INVALID_ARG_TYPE Failed to execute 'importKey' on 'SubtleCrypto': 2nd argument can not be converted to a dictionary
 not a key threw TypeError ERR_INVALID_ARG_TYPE Failed to execute 'sign' on 'SubtleCrypto': 2nd argument is not of type CryptoKey.
 wrong key usage threw InvalidAccessError 15 Unable to use this key to sign

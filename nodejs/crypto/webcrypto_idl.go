@@ -8,6 +8,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/warning"
+	"github.com/samyfodil/warp/nodejs/internal/webidl"
 )
 
 // The Web Crypto API's WebIDL conversions as node's lib/internal/crypto/webidl.js does them, and
@@ -178,7 +179,7 @@ func (w *webCrypto) isShared(view js.Value) bool {
 
 // enum is createEnumConverter(name, values).
 func (w *webCrypto) enum(v js.Value, name string, values []string, o idlOpts) (string, error) {
-	s, err := v.ToString()
+	s, err := webidl.String(v)
 	if err != nil {
 		return "", err
 	}

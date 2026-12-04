@@ -291,6 +291,54 @@ func Branded(r *js.Runtime, this js.Value, brand js.Private, iface string) error
 	return nerrors.Throw(nerrors.NewTypeError(r, nerrors.ErrCodeInvalidThis, "Value of \"this\" must be of type %s", iface))
 }
 
+// String is String(v): ToString, but a symbol's description where ToString would throw.
+func String(v js.Value) (string, error) {
+	if v.IsSymbol() {
+		return v.String(), nil
+	}
+	return v.ToString()
+}
+
+// pastDepth is what inspect shows past its depth for an object with keys of its own, as node's Blob
+// has (its state, under symbols): "[Constructor]", with its toStringTag when that differs, stylized
+// "special".
+func pastDepth(r *js.Runtime, this, opts, tagKey js.Value) (js.Value, error) {
+	label := "Object"
+	ctor, err := this.Get("constructor")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if ctor.IsFunction() {
+		n, err := ctor.Get("name")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if n.IsString() && n.String() != "" {
+			label = n.String()
+		}
+	}
+	tag, err := this.GetKey(tagKey)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if tag.IsString() && tag.String() != "" && tag.String() != label {
+		label += " [" + tag.String() + "]"
+	}
+	s, err := r.ToValue("[" + label + "]")
+	if err != nil {
+		return js.Value{}, err
+	}
+	stylize, err := opts.Get("stylize")
+	if err != nil || !stylize.IsFunction() {
+		return s, err
+	}
+	special, err := r.ToValue("special")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return stylize.Call(opts, s, special)
+}
+
 // Throw returns the error throwing ScriptError(ctorName, msg).
 func Throw(r *js.Runtime, ctorName, msg string) error {
 	return nerrors.Throw(ScriptError(r, ctorName, msg))
@@ -519,8 +567,11 @@ func Callback(r *js.Runtime, v js.Value, what string) (js.Value, error) {
 type InspectStyle int
 
 const (
-	// InspectNested is node's customInspect (web streams, Blob): one level deeper.
+	// InspectNested is node's Blob: one level deeper, "[Blob]" past the depth.
 	InspectNested InspectStyle = iota
+	// InspectStream is the web streams' customInspect: InspectNested, but undefined past the depth
+	// (the function returns its own this, which is unbound).
+	InspectStream
 	// InspectAsGiven is undici's Headers and FormData: depth defaulting to the depth argument.
 	InspectAsGiven
 	// InspectDepth2 is undici's Request and Response: a null depth made 2.
@@ -556,7 +607,11 @@ func DefineInspect(r *js.Runtime, proto js.Value, style InspectStyle, fields fun
 	if err != nil {
 		return err
 	}
-	f, err := r.NewFunction("[nodejs.util.inspect.custom]", func(call js.FunctionCall) (js.Value, error) {
+	tagKey, err := r.Symbol("toStringTag")
+	if err != nil {
+		return err
+	}
+	f, err := r.NewMethod("[nodejs.util.inspect.custom]", 2, func(call js.FunctionCall) (js.Value, error) {
 		name, o, err := fields(call.This)
 		if err != nil || name == "" {
 			return call.This, err
@@ -581,9 +636,12 @@ func DefineInspect(r *js.Runtime, proto js.Value, style InspectStyle, fields fun
 			return js.Value{}, err
 		}
 		switch style {
-		case InspectNested:
+		case InspectNested, InspectStream:
 			if depth < 0 {
-				return call.This, nil
+				if style == InspectStream {
+					return js.Value{}, nil
+				}
+				return pastDepth(r, call.This, opts, tagKey)
 			}
 			fresh, err := r.NewObject()
 			if err != nil {

@@ -20,3 +20,16 @@ for (const hwm of [NaN, 'abc', '7', -1, Infinity, null, true, 1.5]) {
     }
   }
 }
+// Past the depth, the streams' customInspect answers its own unbound this, undefined; a Blob's
+// inspect answers the Blob.
+let controller;
+const subjects = [new ReadableStream({ start(c) { controller = c; } }), new WritableStream(), new TransformStream(),
+  new ReadableStream().getReader(), new WritableStream().getWriter(), new CountQueuingStrategy({ highWaterMark: 1 }),
+  new TextEncoderStream(), new TextDecoderStream(), new Blob([])];
+subjects.push(controller);
+for (const o of subjects) {
+  const f = o[util.inspect.custom];
+  print(o.constructor.name, f.name, f.length, util.inspect({ a: { b: o } }, { depth: 1 }), util.inspect(o, { depth: -1 }));
+}
+class MyBlob extends Blob {}
+print(util.inspect({ a: { b: new MyBlob([]), c: new File([], 'f') } }, { depth: 1, colors: true }));

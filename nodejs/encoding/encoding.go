@@ -605,7 +605,7 @@ func (s *state) defineStreams() error {
 		}
 		return o, o.Set("writable", writable)
 	}
-	if err := webidl.DefineInspect(r, s.encoderStreamClass.Proto, webidl.InspectNested, func(this js.Value) (string, js.Value, error) {
+	if err := webidl.DefineInspect(r, s.encoderStreamClass.Proto, webidl.InspectStream, func(this js.Value) (string, js.Value, error) {
 		if !isEnc(this) {
 			return "", js.Value{}, nil
 		}
@@ -614,7 +614,7 @@ func (s *state) defineStreams() error {
 	}); err != nil {
 		return err
 	}
-	return webidl.DefineInspect(r, s.decoderStreamCls.Proto, webidl.InspectNested, func(this js.Value) (string, js.Value, error) {
+	return webidl.DefineInspect(r, s.decoderStreamCls.Proto, webidl.InspectStream, func(this js.Value) (string, js.Value, error) {
 		if !isDec(this) {
 			return "", js.Value{}, nil
 		}

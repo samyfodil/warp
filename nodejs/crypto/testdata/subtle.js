@@ -202,6 +202,7 @@ const data = bytes('the quick brown fox');
   await attempt('bad usage enum', () => s.generateKey({ name: 'AES-GCM', length: 128 }, true, ['nope']));
   await attempt('usages not a sequence', () => s.generateKey({ name: 'AES-GCM', length: 128 }, true, 5));
   await attempt('bad format', () => s.importKey('pem', data, 'AES-GCM', true, ['encrypt']));
+  await attempt('symbol format', () => s.importKey(Symbol('pem'), data, 'AES-GCM', true, ['encrypt']));
   await attempt('jwk not object', () => s.importKey('jwk', 5, 'AES-GCM', true, ['encrypt']));
   await attempt('not a key', () => s.sign('HMAC', {}, data));
   await attempt('wrong key usage', async () => s.sign('HMAC', await s.importKey('raw', bytes('k'), { name: 'HMAC', hash: 'SHA-1' }, true, ['verify']), data));

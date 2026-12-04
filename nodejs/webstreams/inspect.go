@@ -84,7 +84,7 @@ func (m *realm) defineInspect() error {
 	}
 	for _, d := range defs {
 		c, f := d.c, d.f
-		if err := webidl.DefineInspect(r, c.Proto, webidl.InspectNested, func(this js.Value) (string, js.Value, error) {
+		if err := webidl.DefineInspect(r, c.Proto, webidl.InspectStream, func(this js.Value) (string, js.Value, error) {
 			if !m.isInstance(c, this) {
 				return "", js.Value{}, nil
 			}

@@ -67,3 +67,14 @@ ByteLengthQueuingStrategy 1.5 1.5 ByteLengthQueuingStrategy { highWaterMark: 1.5
   accepted
   accepted
   accepted
+ReadableStream [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+WritableStream [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+TransformStream [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+ReadableStreamDefaultReader [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+WritableStreamDefaultWriter [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+CountQueuingStrategy [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+TextEncoderStream [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+TextDecoderStream [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+Blob [nodejs.util.inspect.custom] 2 { a: { b: [Blob] } } [Blob]
+ReadableStreamDefaultController [nodejs.util.inspect.custom] 2 { a: { b: undefined } } undefined
+{ a: { b: [36m[MyBlob [Blob]][39m, c: [36m[File][39m } }
