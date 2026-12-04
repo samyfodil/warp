@@ -204,6 +204,14 @@ type Memory struct {
 	tenureBase uintptr
 	remembered []Ref
 
+	// Generational mode (young.go): marks outlive a collection and a marked cell is old. young holds
+	// the blocks Go handed out since the last collection and frontierAtGC the frontier it left; minor
+	// is set between BeginMinor and SweepMinor.
+	generational bool
+	minor        bool
+	young        []span
+	frontierAtGC uintptr
+
 	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
 	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).
 	prefix uintptr
@@ -432,6 +440,7 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 	if m.prefix != 0 {
 		if ref, ok := m.freePopExact(tot32); ok {
 			m.freeBytes -= uintptr(tot32)
+			m.recordYoung(uintptr(ref), uintptr(ref)+total)
 			return m.birth(uintptr(ref), tag, tot32, zero), nil
 		}
 	}
@@ -458,12 +467,14 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
 	if ref, ok := m.freePopExact(tot32); ok {
 		m.freeBytes -= uintptr(tot32)
+		m.recordYoung(uintptr(ref), uintptr(ref)+total)
 		return m.birth(uintptr(ref), tag, tot32, zero), nil
 	}
 
 	// Best-fit (small classes) / first-fit (large tail): take a free block >= total and split it.
 	if bestSz, ref, ok := m.bestFitTake(uint32(total)); ok {
 		m.freeBytes -= uintptr(bestSz)
+		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(bestSz))
 
 		allocSz := uint32(total)
 		remSz := bestSz - allocSz
@@ -580,6 +591,7 @@ func (m *Memory) installLAB(ref Ref, size uint32) {
 	}
 	m.freeBytes -= uintptr(size)
 	m.labEnd = uintptr(ref) + uintptr(size)
+	m.recordYoung(uintptr(ref), m.labEnd)
 	m.setHeapNext(uintptr(ref))
 	m.publishLimit(m.labEnd)
 }
@@ -759,7 +771,7 @@ func (m *Memory) popSmall(g int) (Ref, bool) {
 
 // arenaHead is the arena offset of class g's free list's head when the arena keeps that list, else 0.
 func (m *Memory) arenaHead(g int) uintptr {
-	if m.freeArena == 0 || g < FreeArenaMin || g > FreeArenaMax {
+	if m.freeArena == 0 || m.generational || g < FreeArenaMin || g > FreeArenaMax {
 		return 0
 	}
 	return m.freeArena + 4*uintptr(g-FreeArenaMin)
@@ -814,7 +826,7 @@ func (m *Memory) SetInlineFree(on bool) {
 		return
 	}
 	floor := ^uint64(0)
-	if on {
+	if on && !m.generational {
 		floor = uint64(m.tenureBase)
 	}
 	*m.birthLogWord(BirthLogFreeFloor) = floor
@@ -854,6 +866,12 @@ func (m *Memory) Free(ref Ref) {
 		h.GCFlags = 0
 		m.Unpin(ref)
 		return
+	}
+	if m.generational {
+		if h.GCFlags&FlagRemembered != 0 {
+			m.forget(ref)
+		}
+		m.clearMark(ref)
 	}
 	sz := h.Size
 	h.Tag = TagFree
@@ -1097,6 +1115,9 @@ func (m *Memory) AllocsSinceSweep() uint64 {
 // barrier-exempt precisely because everything allocated after the one Tenure stays young — so a
 // re-tenure PANICS rather than silently invalidating that invariant.
 func (m *Memory) Tenure() {
+	if m.generational {
+		panic("mem: Tenure in generational mode, where old cells are the marked ones")
+	}
 	if m.Tenured() {
 		panic("mem: Tenure called twice — re-tenuring would seal live user data and break the young-target barrier exemption")
 	}
@@ -1129,7 +1150,7 @@ func (m *Memory) IsTenured(ref Ref) bool { return uintptr(ref) < m.tenureBase }
 // target enters the remembered set once (FlagRemembered dedups), making it a permanent extra trace
 // root. Callers only pass heap cell refs — never stack/frame offsets, which would false-positive.
 func (m *Memory) Barrier(ref Ref) {
-	if uintptr(ref) < m.tenureBase {
+	if uintptr(ref) < m.tenureBase || m.generational && m.IsMarked(ref) {
 		m.barrierSlow(ref)
 	}
 }

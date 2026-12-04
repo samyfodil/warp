@@ -1,0 +1,289 @@
+package mem
+
+import (
+	"encoding/binary"
+	"fmt"
+	"math/rand/v2"
+	"testing"
+)
+
+// genSlots is how many child refs a test cell holds, after its stamp.
+const genSlots = 3
+
+// genWorld is a heap graph over a generational memory with a Go-side shadow of it: every cell's
+// stamp and what each slot holds, which is what the heap must still say after any collection.
+type genWorld struct {
+	t       *testing.T
+	m       *Memory
+	rng     *rand.Rand
+	barrier bool
+	roots   []Ref
+	stamp   map[Ref]uint32
+	slots   map[Ref]*[genSlots]Ref
+	rc      map[Ref]int
+	next    uint32
+}
+
+func newGenWorld(t *testing.T, prefix bool, seed uint64) *genWorld {
+	m := New(8<<20, 1<<12)
+	if prefix {
+		m.SetCellPrefix()
+	}
+	m.SetGenerational(true)
+	return &genWorld{t: t, m: m, rng: rand.New(rand.NewPCG(seed, 7)), barrier: true,
+		stamp: map[Ref]uint32{}, slots: map[Ref]*[genSlots]Ref{}, rc: map[Ref]int{}}
+}
+
+func (w *genWorld) alloc() Ref {
+	extra := uint32(w.rng.IntN(6)) * 8
+	ref, err := w.m.Alloc(1, 4+4*genSlots+extra)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.next++
+	binary.LittleEndian.PutUint32(w.m.Body(ref), w.next)
+	w.stamp[ref], w.slots[ref], w.rc[ref] = w.next, &[genSlots]Ref{}, 0
+	return ref
+}
+
+// store writes child into slot i of holder, as a runtime does: the barrier on the holder, then the
+// count moves; a child whose count drops to zero may be freed at once, as a count's death frees.
+func (w *genWorld) store(holder Ref, i int, child Ref) {
+	binary.LittleEndian.PutUint32(w.m.Body(holder)[4+4*i:], uint32(child))
+	if w.barrier {
+		w.m.Barrier(holder)
+	}
+	old := w.slots[holder][i]
+	w.slots[holder][i] = child
+	if child != 0 {
+		w.rc[child]++
+	}
+	w.drop(old)
+}
+
+func (w *genWorld) drop(ref Ref) {
+	if ref == 0 {
+		return
+	}
+	if w.rc[ref]--; w.rc[ref] == 0 && w.rng.IntN(2) == 0 {
+		kids := *w.slots[ref]
+		delete(w.stamp, ref)
+		delete(w.slots, ref)
+		delete(w.rc, ref)
+		w.m.Free(ref)
+		for _, k := range kids {
+			w.drop(k)
+		}
+	}
+}
+
+// reachable is what the shadow graph reaches from the roots.
+func (w *genWorld) reachable() []Ref {
+	seen := map[Ref]bool{}
+	var out []Ref
+	stack := append([]Ref(nil), w.roots...)
+	for len(stack) > 0 {
+		r := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if r == 0 || seen[r] {
+			continue
+		}
+		seen[r] = true
+		out = append(out, r)
+		for _, c := range w.slots[r] {
+			stack = append(stack, c)
+		}
+	}
+	return out
+}
+
+// collect marks from the roots (and, in a minor collection, through the remembered cells) and sweeps.
+func (w *genWorld) collect(minor bool) {
+	m := w.m
+	var stack []Ref
+	if minor {
+		m.BeginMinor()
+		for _, r := range m.Remembered() {
+			for i := range genSlots {
+				stack = append(stack, Ref(binary.LittleEndian.Uint32(m.Body(r)[4+4*i:])))
+			}
+		}
+	} else {
+		m.BeginCollection()
+	}
+	stack = append(stack, w.roots...)
+	for len(stack) > 0 {
+		r := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if r == 0 || !m.TryMark(r) {
+			continue
+		}
+		for i := range genSlots {
+			stack = append(stack, Ref(binary.LittleEndian.Uint32(m.Body(r)[4+4*i:])))
+		}
+	}
+	if minor {
+		m.SweepMinor()
+	} else {
+		m.Sweep()
+	}
+}
+
+// check reports the first reachable cell the heap no longer holds as the shadow says.
+func (w *genWorld) check() error {
+	for _, r := range w.reachable() {
+		h := w.m.Cell(r)
+		if h.Tag != 1 {
+			return fmt.Errorf("reachable cell %d has tag %d", r, h.Tag)
+		}
+		body := w.m.Body(r)
+		if got := binary.LittleEndian.Uint32(body); got != w.stamp[r] {
+			return fmt.Errorf("reachable cell %d has stamp %d, want %d", r, got, w.stamp[r])
+		}
+		for i, c := range w.slots[r] {
+			if got := Ref(binary.LittleEndian.Uint32(body[4+4*i:])); got != c {
+				return fmt.Errorf("cell %d slot %d holds %d, want %d", r, i, got, c)
+			}
+		}
+	}
+	n := 0
+	w.m.Walk(func(ref Ref, h *CellHeader) bool {
+		n++
+		return true
+	})
+	if n == 0 {
+		return fmt.Errorf("the heap does not walk")
+	}
+	return nil
+}
+
+// run mutates the graph for steps steps, collecting every few: mostly minor collections, a full one
+// every fourth. It returns the first check that failed.
+func (w *genWorld) run(steps int) error {
+	for range 4 {
+		w.roots = append(w.roots, w.alloc())
+	}
+	for s := range steps {
+		live := w.reachable()
+		holder := live[w.rng.IntN(len(live))]
+		switch op := w.rng.IntN(10); {
+		case op < 5:
+			w.store(holder, w.rng.IntN(genSlots), w.alloc())
+		case op < 8:
+			w.store(holder, w.rng.IntN(genSlots), live[w.rng.IntN(len(live))])
+		case op < 9:
+			w.store(holder, w.rng.IntN(genSlots), 0)
+		default:
+			w.alloc() // garbage at once
+		}
+		if s%7 == 6 {
+			w.collect(s%28 != 27)
+			if err := w.check(); err != nil {
+				return fmt.Errorf("step %d: %w", s, err)
+			}
+		}
+	}
+	return nil
+}
+
+func TestGenerationalRandom(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		for seed := range uint64(20) {
+			w := newGenWorld(t, prefix, seed)
+			if err := w.run(3000); err != nil {
+				t.Fatalf("prefix %v seed %d: %v", prefix, seed, err)
+			}
+		}
+	}
+}
+
+// Without the barrier, a young cell stored only into an old one dies in a minor collection: the
+// random test must see it.
+func TestGenerationalRandomNeedsBarrier(t *testing.T) {
+	for seed := range uint64(20) {
+		w := newGenWorld(t, true, seed)
+		w.barrier = false
+		if w.run(3000) != nil {
+			return
+		}
+	}
+	t.Fatal("no seed lost a cell without the barrier: the random test cannot see a missing barrier")
+}
+
+func TestGenerationalMarksStick(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		w := newGenWorld(t, prefix, 1)
+		m := w.m
+		old, gone := w.alloc(), w.alloc()
+		w.roots = []Ref{old}
+		w.collect(false)
+		if !m.IsMarked(old) || m.IsMarked(gone) || m.Cell(gone).Tag == 1 {
+			t.Fatalf("prefix %v: a full collection keeps the survivor's mark and frees the rest", prefix)
+		}
+		young, dead := w.alloc(), w.alloc()
+		w.roots = []Ref{young} // old is no longer reachable: only a full collection finds that
+		w.collect(true)
+		switch {
+		case !m.IsMarked(old) || m.Cell(old).Tag != 1:
+			t.Fatalf("prefix %v: a minor collection freed or unmarked an old cell", prefix)
+		case !m.IsMarked(young):
+			t.Fatalf("prefix %v: a minor collection's survivor is not old", prefix)
+		case m.Cell(dead).Tag == 1:
+			t.Fatalf("prefix %v: a minor collection kept a dead young cell", prefix)
+		}
+		w.collect(false)
+		if m.Cell(old).Tag == 1 {
+			t.Fatalf("prefix %v: a full collection kept an old cell nothing reaches", prefix)
+		}
+	}
+}
+
+func TestGenerationalBarrier(t *testing.T) {
+	w := newGenWorld(t, true, 2)
+	m := w.m
+	old := w.alloc()
+	w.roots = []Ref{old}
+	w.collect(false)
+	young := w.alloc()
+	m.Barrier(young)
+	if len(m.Remembered()) != 0 {
+		t.Fatal("a store into a young cell was remembered")
+	}
+	m.Barrier(old)
+	m.Barrier(old)
+	if len(m.Remembered()) != 1 || m.Cell(old).GCFlags&FlagRemembered == 0 {
+		t.Fatalf("an old cell stored into twice is remembered once: %v", m.Remembered())
+	}
+	w.collect(true)
+	if len(m.Remembered()) != 0 || m.Cell(old).GCFlags&FlagRemembered != 0 {
+		t.Fatal("the remembered set outlived the collection")
+	}
+	m.Barrier(old)
+	m.Free(old)
+	if len(m.Remembered()) != 0 || m.IsMarked(old) {
+		t.Fatal("a freed cell stays remembered or marked")
+	}
+	again := w.alloc()
+	if again != old || m.IsMarked(again) {
+		t.Fatalf("the freed block's new cell %d (old %d) is not young", again, old)
+	}
+}
+
+func TestGenerationalPinnedStaysYoung(t *testing.T) {
+	w := newGenWorld(t, true, 3)
+	m := w.m
+	w.roots = []Ref{w.alloc()}
+	w.collect(false)
+	p := w.alloc()
+	m.Pin(p)
+	w.collect(true)
+	w.collect(true)
+	if m.Cell(p).Tag != 1 || m.IsMarked(p) {
+		t.Fatal("a pinned young cell must live through minor collections unmarked")
+	}
+	m.Unpin(p)
+	w.collect(true)
+	if m.Cell(p).Tag == 1 {
+		t.Fatal("an unpinned young cell nothing reaches outlived a minor collection")
+	}
+}

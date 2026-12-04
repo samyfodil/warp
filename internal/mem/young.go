@@ -1,0 +1,208 @@
+package mem
+
+import (
+	"math/bits"
+	"slices"
+)
+
+// Generational mode (SetGenerational) keeps the marks a collection leaves: a cell the marking reached
+// stays marked, and a marked cell is old. A minor collection (BeginMinor, SweepMinor) marks from the
+// roots and the remembered set and stops at old cells, which TryMark already does, then sweeps only
+// the memory handed out since the last collection, so its cost follows what was allocated since, not
+// the heap. A full collection (BeginCollection, Sweep) clears the marks first and marks everything.
+//
+// A cell's mark is what makes it old, so a store of a young ref into a marked cell goes through
+// Barrier, which remembers the cell, and the marking of the next minor collection traces the
+// remembered cells. Every collection, minor or full, ends with every survivor marked, so the
+// remembered set starts over.
+//
+// What was handed out since the last collection is found without the inline allocators' help: they
+// only bump, in an allocation buffer Go installed (installLAB records it) or at the frontier (past
+// the frontier the last collection left). Go's own takes of a free block are recorded as they happen.
+// The arena's free lists, which inline code pops without Go, are not kept in this mode (arenaHead),
+// and inline code frees nothing (SetInlineFree), since a free must clear the cell's mark.
+
+// span is a range of heap offsets [lo, hi) that starts at a block.
+type span struct{ lo, hi uintptr }
+
+// SetGenerational turns generational mode on or off. It must be set before the first allocation and
+// is incompatible with Tenure.
+func (m *Memory) SetGenerational(on bool) {
+	if m.heapNext() != m.heapBase || m.Tenured() {
+		panic("mem: SetGenerational after the first allocation")
+	}
+	m.generational = on
+	m.frontierAtGC = m.heapBase
+	m.SetInlineFree(false)
+}
+
+// Generational reports whether the memory keeps marks across collections.
+func (m *Memory) Generational() bool { return m.generational }
+
+// IsOld reports whether ref is an old cell: marked in generational mode, in the sealed prefix
+// otherwise.
+func (m *Memory) IsOld(ref Ref) bool {
+	if m.generational {
+		return m.IsMarked(ref)
+	}
+	return uintptr(ref) < m.tenureBase
+}
+
+// recordYoung notes that the block [lo, hi) was handed out since the last collection.
+func (m *Memory) recordYoung(lo, hi uintptr) {
+	if m.generational {
+		m.young = append(m.young, span{lo, hi})
+	}
+}
+
+// BeginMinor starts a minor collection: unlike BeginCollection, it keeps the marks.
+func (m *Memory) BeginMinor() {
+	m.minor = true
+	m.BeginCollection()
+}
+
+// SweepMinor ends a minor collection: every unmarked, unpinned cell handed out since the last
+// collection is freed, a run of them as one free block, and what lived is old from now on. The free
+// blocks that were already free stay as they are, on the free-list; a full collection coalesces them.
+func (m *Memory) SweepMinor() {
+	if !m.generational {
+		panic("mem: SweepMinor without generational mode")
+	}
+	m.sweepGen++
+	*m.StrCursor() = [3]uint64{}
+	m.allocsSinceSweep = 0
+	m.retireLAB()
+	liveBefore := m.liveHeap()
+	var keep []span
+	for _, s := range m.youngSpans() {
+		keep = m.sweepSpan(s.lo, s.hi, keep)
+	}
+	m.minor = false
+	m.endCycle(keep)
+	m.finishSweep(liveBefore)
+}
+
+// youngSpans is what was handed out since the last collection, sorted, overlaps merged: the recorded
+// blocks and the frontier's advance. Blocks only split between collections, so a merged span still
+// starts at a block and walks block by block to its end.
+func (m *Memory) youngSpans() []span {
+	s := m.young
+	if f := m.frontier(); f > m.frontierAtGC {
+		s = append(s, span{m.frontierAtGC, f})
+	}
+	slices.SortFunc(s, func(a, b span) int {
+		switch {
+		case a.lo < b.lo:
+			return -1
+		case a.lo > b.lo:
+			return 1
+		}
+		return 0
+	})
+	out := s[:0]
+	for _, x := range s {
+		if n := len(out); n > 0 && x.lo <= out[n-1].hi {
+			out[n-1].hi = max(out[n-1].hi, x.hi)
+			continue
+		}
+		out = append(out, x)
+	}
+	m.young = out
+	return out
+}
+
+// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block, and appends to
+// keep the cells that live unmarked (pinned): they stay young.
+func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
+	run := uintptr(0) // the block start of the run of dead cells being gathered, or 0
+	for off := lo; off < hi; {
+		ref, h, next := m.blockAt(off)
+		if next <= off || next > m.frontier() {
+			panic("mem: a young span does not walk by blocks")
+		}
+		switch {
+		case h.Tag == TagFree, m.IsMarked(ref):
+			run = m.endRun(run, off)
+		case m.IsPinned(ref):
+			run = m.endRun(run, off)
+			keep = append(keep, span{off, next})
+		default:
+			if run == 0 {
+				run = off
+			}
+		}
+		off = next
+	}
+	m.endRun(run, hi)
+	return keep
+}
+
+// endRun frees the run of dead cells [run, end), if any, and reports that none is being gathered.
+func (m *Memory) endRun(run, end uintptr) uintptr {
+	if run != 0 {
+		m.freeRun(run, end)
+	}
+	return 0
+}
+
+// endCycle ends a collection in generational mode: the remembered set starts over, as every survivor
+// is marked, and the young memory is what keep holds (the young cells that survived unmarked) until
+// allocation adds to it.
+func (m *Memory) endCycle(keep []span) {
+	if !m.generational {
+		return
+	}
+	m.clearRemembered()
+	m.young = append(m.young[:0], keep...)
+	m.frontierAtGC = m.frontier()
+}
+
+// clearRemembered empties the remembered set. Its cells are live: a cell leaves the set as it is
+// freed (forget), and a collection that sweeps begins with an empty set (BeginCollection) or keeps
+// every cell in it marked (a minor one).
+func (m *Memory) clearRemembered() {
+	for _, ref := range m.remembered {
+		m.cellAt(uintptr(ref)).GCFlags &^= FlagRemembered
+	}
+	m.remembered = m.remembered[:0]
+}
+
+// forget takes ref out of the remembered set: the cell dies. The set is scanned from its end, where
+// the cells remembered last are; it holds what was stored into since the last collection.
+func (m *Memory) forget(ref Ref) {
+	m.cellAt(uintptr(ref)).GCFlags &^= FlagRemembered
+	for i := len(m.remembered) - 1; i >= 0; i-- {
+		if m.remembered[i] == ref {
+			last := len(m.remembered) - 1
+			m.remembered[i] = m.remembered[last]
+			m.remembered = m.remembered[:last]
+			return
+		}
+	}
+}
+
+// clearMark unmarks the cell at ref, which is being freed: a mark kept past a collection must never
+// outlive its cell, as the block may be split differently when it is taken again.
+func (m *Memory) clearMark(ref Ref) {
+	off := uintptr(ref)
+	if off < m.heapBase {
+		return
+	}
+	w, mask := m.markBit(off)
+	if m.markBits[w]&mask == 0 {
+		return
+	}
+	m.markBits[w] &^= mask
+	if m.markBits[w] == 0 {
+		m.markSum[w>>6] &^= 1 << (uint(w) & 63)
+	}
+}
+
+// markedCount is the number of marked cells: what a generational memory holds old.
+func (m *Memory) markedCount() int {
+	n := 0
+	for _, w := range m.markBits {
+		n += bits.OnesCount64(w)
+	}
+	return n
+}
