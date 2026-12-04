@@ -1,0 +1,266 @@
+package readline
+
+import (
+	stderrors "errors"
+	"strings"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/internal/webidl"
+)
+
+// Readline is node's lib/internal/readline/promises.js class: the escapes its methods make wait in
+// todo until commit() writes them to the stream, or are written on the next tick with autoCommit.
+type readline struct {
+	autoCommit bool
+	todo       []string
+}
+
+var streamSlot = js.NewPrivate("Readline.stream")
+
+type promisesMod struct {
+	r *js.Runtime
+	// tickWrite is the next tick's `stream.write(data)`.
+	tickWrite js.Value
+}
+
+// state is the instance's private state, or the TypeError V8 throws for reading #autoCommit (or
+// writing #todo) of an object whose class did not declare it.
+func (m *promisesMod) state(this js.Value, write bool) (*readline, error) {
+	if s, ok := webidl.Data[*readline](m.r, this); ok {
+		return s, nil
+	}
+	if write {
+		return nil, m.r.ThrowTypeError("Cannot write private member #todo to an object whose class did not declare it")
+	}
+	return nil, m.r.ThrowTypeError("Cannot read private member #autoCommit from an object whose class did not declare it")
+}
+
+// queue is `if (this.#autoCommit) process.nextTick(() => this.#stream.write(data)); else
+// this.#todo.push(data)`.
+func (m *promisesMod) queue(this js.Value, data string) error {
+	s, err := m.state(this, false)
+	if err != nil {
+		return err
+	}
+	if !s.autoCommit {
+		s.todo = append(s.todo, data)
+		return nil
+	}
+	stream, err := this.GetPrivate(streamSlot)
+	if err != nil {
+		return err
+	}
+	d, err := m.r.ToValue(data)
+	if err != nil {
+		return err
+	}
+	return nextTick(m.r, m.tickWrite, stream, d)
+}
+
+func (m *promisesMod) construct(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	if call.NewTarget.IsUndefined() {
+		return js.Value{}, r.ThrowTypeError("Class constructor Readline cannot be invoked without 'new'")
+	}
+	stream, options := call.Argument(0), call.Argument(1)
+	utils, err := builtin.Require(r, "internal/streams/utils")
+	if err != nil {
+		return js.Value{}, err
+	}
+	isWritable, err := utils.Get("isWritable")
+	if err != nil {
+		return js.Value{}, err
+	}
+	ok, err := isWritable.Call(utils, stream)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !ok.ToBoolean() {
+		return js.Value{}, errors.ArgType(r, "stream", []string{"Writable"}, stream)
+	}
+	s := &readline{}
+	if options.IsObject() {
+		auto, err := options.Get("autoCommit")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !auto.IsNullish() {
+			if err := errors.ValidateBoolean(r, auto, "options.autoCommit"); err != nil {
+				return js.Value{}, err
+			}
+			s.autoCommit = auto.ToBoolean()
+		}
+	}
+	if err := call.This.SetPrivate(streamSlot, stream); err != nil {
+		return js.Value{}, err
+	}
+	return js.Value{}, r.SetHostData(call.This, s)
+}
+
+func (m *promisesMod) cursorTo(call js.FunctionCall) (js.Value, error) {
+	x, y := call.Argument(0), call.Argument(1)
+	if err := errors.ValidateInteger(m.r, x, "x"); err != nil {
+		return js.Value{}, err
+	}
+	if !y.IsNullish() {
+		if err := errors.ValidateInteger(m.r, y, "y"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	data, err := cursorToData(m.r, x, y)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return call.This, m.queue(call.This, data)
+}
+
+func (m *promisesMod) moveCursor(call js.FunctionCall) (js.Value, error) {
+	dx, dy := call.Argument(0), call.Argument(1)
+	if !dx.ToBoolean() && !dy.ToBoolean() {
+		return call.This, nil
+	}
+	if err := errors.ValidateInteger(m.r, dx, "dx"); err != nil {
+		return js.Value{}, err
+	}
+	if err := errors.ValidateInteger(m.r, dy, "dy"); err != nil {
+		return js.Value{}, err
+	}
+	data, err := moveCursorData(m.r, dx, dy)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return call.This, m.queue(call.This, data)
+}
+
+func (m *promisesMod) clearLine(call js.FunctionCall) (js.Value, error) {
+	dir := call.Argument(0)
+	if err := errors.ValidateIntegerIn(m.r, dir, "dir", -1, 1); err != nil {
+		return js.Value{}, err
+	}
+	data, err := clearLineData(dir)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return call.This, m.queue(call.This, data)
+}
+
+func (m *promisesMod) clearScreenDown(call js.FunctionCall) (js.Value, error) {
+	return call.This, m.queue(call.This, clearScreenDown)
+}
+
+// commit is `new Promise((resolve) => { this.#stream.write(this.#todo.join(”), resolve); this.#todo
+// = [] })`: the stream's write callback resolves the promise with whatever it is called with.
+func (m *promisesMod) commit(call js.FunctionCall) (js.Value, error) {
+	r := m.r
+	promise, resolve, reject, err := r.NewPromise()
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !call.This.HasPrivate(streamSlot) {
+		e, err := r.NewError("TypeError", "Cannot read private member #stream from an object whose class did not declare it")
+		if err != nil {
+			return js.Value{}, err
+		}
+		return promise, reject(e)
+	}
+	s, err := m.state(call.This, false)
+	if err != nil {
+		return js.Value{}, err
+	}
+	stream, err := call.This.GetPrivate(streamSlot)
+	if err != nil {
+		return js.Value{}, err
+	}
+	done, err := r.NewFunction("", func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, resolve(c.Argument(0))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	_, err = write(r, stream, strings.Join(s.todo, ""), done)
+	var exc *js.Exception
+	if stderrors.As(err, &exc) {
+		return promise, reject(exc.Value())
+	}
+	if err != nil {
+		return js.Value{}, err
+	}
+	s.todo = nil
+	return promise, nil
+}
+
+func (m *promisesMod) rollback(call js.FunctionCall) (js.Value, error) {
+	s, err := m.state(call.This, true)
+	if err != nil {
+		return js.Value{}, err
+	}
+	s.todo = nil
+	return call.This, nil
+}
+
+func loadPromises(r *js.Runtime, module js.Value) error {
+	m := &promisesMod{r: r}
+	tick, err := r.NewFunction("", func(c js.FunctionCall) (js.Value, error) {
+		stream := c.Argument(0)
+		fn, err := stream.Get("write")
+		if err != nil {
+			return js.Value{}, err
+		}
+		return fn.Call(stream, c.Argument(1))
+	})
+	if err != nil {
+		return err
+	}
+	m.tickWrite = tick.Keep()
+	ctor, err := r.NewScopedConstructor("Readline", m.construct)
+	if err != nil {
+		return err
+	}
+	one, err := r.ToValue(1)
+	if err != nil {
+		return err
+	}
+	if err := ctor.DefineDataProperty("length", one, false, false, true); err != nil {
+		return err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return err
+	}
+	for _, f := range []struct {
+		name   string
+		length int
+		fn     js.Func
+	}{
+		{"cursorTo", 1, m.cursorTo},
+		{"moveCursor", 2, m.moveCursor},
+		{"clearLine", 1, m.clearLine},
+		{"clearScreenDown", 0, m.clearScreenDown},
+		{"commit", 0, m.commit},
+		{"rollback", 0, m.rollback},
+	} {
+		newMethod := r.NewScopedMethod
+		if f.name == "commit" { // its promise's resolver outlives the call
+			newMethod = r.NewMethod
+		}
+		fn, err := newMethod(f.name, f.length, f.fn)
+		if err != nil {
+			return err
+		}
+		if err := proto.DefineDataProperty(f.name, fn, true, false, true); err != nil {
+			return err
+		}
+	}
+	exports, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	if err := exports.Set("Readline", ctor); err != nil {
+		return err
+	}
+	return module.Set("exports", exports)
+}
+
+func init() { builtin.RegisterInternal("internal/readline/promises", loadPromises) }
