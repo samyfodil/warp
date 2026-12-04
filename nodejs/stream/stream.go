@@ -259,57 +259,70 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	pipeline, err := r.NewScopedMethod("pipeline", 0, func(c js.FunctionCall) (js.Value, error) {
-		executor, err := r.NewScopedMethod("", 2, func(e js.FunctionCall) (js.Value, error) {
-			streams := c.Arguments
-			var signal, end js.Value
-			if n := len(streams); n > 0 {
-				last := streams[n-1]
-				if last.ToBoolean() && last.IsObject() && !last.IsFunction() {
-					like, err := isStreamLike(last)
-					if err != nil {
-						return js.Value{}, err
-					}
-					if !like {
-						streams = streams[:n-1]
-						if signal, err = last.Get("signal"); err != nil {
-							return js.Value{}, err
-						}
-						if end, err = last.Get("end"); err != nil {
-							return js.Value{}, err
-						}
-					}
-				}
-			}
-			list, err := r.NewArray(streams...)
-			if err != nil {
-				return js.Value{}, err
-			}
-			data, err := r.NewArray(e.Argument(0), e.Argument(1))
-			if err != nil {
-				return js.Value{}, err
-			}
-			done, err := settle.New(data)
-			if err != nil {
-				return js.Value{}, err
-			}
-			opts, err := r.NewObject()
-			if err != nil {
-				return js.Value{}, err
-			}
-			if err := opts.Set("signal", signal); err != nil {
-				return js.Value{}, err
-			}
-			if err := opts.Set("end", end); err != nil {
-				return js.Value{}, err
-			}
-			_, err = pl.Call(js.Value{}, list, done, opts)
-			return js.Value{}, err
-		})
+	executor, err := r.NewFunctionTemplate("", 2, func(e js.FunctionCall) (js.Value, error) {
+		streams := e.Data
+		n, err := streams.Length()
 		if err != nil {
 			return js.Value{}, err
 		}
-		return r.New(promise, executor)
+		var signal, end js.Value
+		if n > 0 {
+			last, err := streams.GetIndex(n - 1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if last.ToBoolean() && last.IsObject() && !last.IsFunction() {
+				like, err := isStreamLike(last)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if !like {
+					if err := streams.Set("length", n-1); err != nil {
+						return js.Value{}, err
+					}
+					if signal, err = last.Get("signal"); err != nil {
+						return js.Value{}, err
+					}
+					if end, err = last.Get("end"); err != nil {
+						return js.Value{}, err
+					}
+				}
+			}
+		}
+		data, err := r.NewArray(e.Argument(0), e.Argument(1))
+		if err != nil {
+			return js.Value{}, err
+		}
+		done, err := settle.New(data)
+		if err != nil {
+			return js.Value{}, err
+		}
+		opts, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := opts.Set("signal", signal); err != nil {
+			return js.Value{}, err
+		}
+		if err := opts.Set("end", end); err != nil {
+			return js.Value{}, err
+		}
+		_, err = pl.Call(js.Value{}, streams, done, opts)
+		return js.Value{}, err
+	})
+	if err != nil {
+		return err
+	}
+	pipeline, err := r.NewScopedMethod("pipeline", 0, func(c js.FunctionCall) (js.Value, error) {
+		streams, err := r.NewArray(c.Arguments...)
+		if err != nil {
+			return js.Value{}, err
+		}
+		fn, err := executor.New(streams)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return r.New(promise, fn)
 	})
 	if err != nil {
 		return err

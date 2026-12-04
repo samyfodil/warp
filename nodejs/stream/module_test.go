@@ -3,6 +3,7 @@ package stream_test
 import (
 	"testing"
 
+	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 )
 
@@ -53,3 +54,25 @@ func TestPromisesEdge(t *testing.T) { nodetest.Check(t, "testdata/promises_edge.
 
 // Readable.from awaits a promise of a subclass with the thenable jobs the engine adds.
 func TestFromSubclass(t *testing.T) { nodetest.Check(t, "testdata/from_subclass.js", nil) }
+
+// stream/promises.pipeline makes no host function per call: the Runtime's host function table
+// does not grow with the calls, with or without trailing options.
+func TestPromisesPipelineNoHostFunctionPerCall(t *testing.T) {
+	setup := func(r *js.Runtime) error {
+		count, err := r.NewFunction("hostFunctionCount", func(js.FunctionCall) (js.Value, error) {
+			return r.ToValue(r.HostFunctionCount())
+		})
+		if err != nil {
+			return err
+		}
+		return r.Set("hostFunctionCount", count)
+	}
+	const want = "pipeline 100 49 x 0\n"
+	for _, tier := range nodetest.Tiers {
+		t.Run(tier.Name, func(t *testing.T) {
+			if got := nodetest.Run(t, "testdata/promises_funcs.js", setup, tier.Opts...); got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
