@@ -472,14 +472,15 @@ func (r *Runtime) quickDictSet(ref mem.Ref, key, val Value) bool {
 	}
 	g := r.heap.HtGeometry(uint32(st))
 	if i >= 0 {
-		r.m.Barrier(st)
+		r.barrier(st, val)
 		return r.quickStore(r.slotPtr(st+mem.CellHeaderSize+mem.Ref(g.DataBase+uint32(i)*g.Stride+16)), val)
 	}
 	used := r.m.ReadU32(st, value.HTUsedOff)
 	if !empty && r.keysUsable(st) <= 0 {
 		return false
 	}
-	r.m.Barrier(st)
+	r.barrier(st, key)
+	r.barrier(st, val)
 	at := st + mem.CellHeaderSize + mem.Ref(g.DataBase+used*g.Stride)
 	kp, vp := r.slotPtr(at), r.slotPtr(at+16)
 	if _, ok := counted(*kp); ok {

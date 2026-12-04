@@ -681,7 +681,7 @@ func (r *Runtime) runBound(fn Value, fi int, frame mem.Ref) (Value, error) {
 		return g, nil
 	}
 	if r.opts.GCStress {
-		r.gc()
+		r.stressGC()
 	}
 	return r.invoke(fi, frame)
 }

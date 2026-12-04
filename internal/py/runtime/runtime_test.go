@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,16 +27,20 @@ import (
 )
 
 type mode struct {
-	name     string
-	wpy      bool // round-trip the artifact through a .wpy file first
-	gcStress bool // collect at every call and back edge
-	pure     bool // without the native accelerators, against name.want
+	name       string
+	wpy        bool     // round-trip the artifact through a .wpy file first
+	gcStress   bool     // collect at every call and back edge
+	stressFull bool     // every stress collection a full one (Options.GCStressFull)
+	pure       bool     // without the native accelerators, against name.want
+	only       []string // the programs the mode runs, when not all
 }
 
 var modes = []mode{
 	{name: "interp"},
 	{name: "wpy", wpy: true},
 	{name: "gcstress", gcStress: true},
+	{name: "gcstressfull", gcStress: true, stressFull: true, only: []string{"asyncgens.py", "attrcache.py",
+		"delchain.py", "finalizers.py", "generators.py", "nativeweak.py"}},
 	{name: "pure", pure: true},
 }
 
@@ -81,6 +86,9 @@ func TestPrograms(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range modes {
+			if m.only != nil && !slices.Contains(m.only, filepath.Base(file)) {
+				continue
+			}
 			want := accelWant
 			if m.pure {
 				want = pureWant
@@ -121,7 +129,7 @@ func TestPrograms(t *testing.T) {
 					}
 				}
 				var out bytes.Buffer
-				opts := Options{Out: &out, GCStress: m.gcStress, NoAccelerators: m.pure, Host: hostos.Real()}
+				opts := Options{Out: &out, GCStress: m.gcStress, GCStressFull: m.stressFull, NoAccelerators: m.pure, Host: hostos.Real()}
 				if goruntime.GOOS == "windows" {
 					opts.Config.Flags.UTF8Mode = 1
 				}

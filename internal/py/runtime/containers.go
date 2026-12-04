@@ -23,15 +23,18 @@ func (r *Runtime) slot(ref mem.Ref, off int) Value {
 }
 
 func (r *Runtime) setSlot(ref mem.Ref, off int, v Value) {
-	r.m.Barrier(ref)
+	r.barrier(ref, v)
 	r.recount(r.slot(ref, off), v)
 	r.m.WriteU64(ref, off, v.Kind)
 	r.m.WriteU64(ref, off+8, v.Payload)
 }
 
-// setSlotWeak is setSlot for a slot that holds its value weakly: not counted.
+// setSlotWeak is setSlot for a slot that holds its value weakly: not counted. With generations, a
+// weak value needs no barrier, as what does not keep it alive need not see it.
 func (r *Runtime) setSlotWeak(ref mem.Ref, off int, v Value) {
-	r.m.Barrier(ref)
+	if !r.m.Generational() {
+		r.m.Barrier(ref)
+	}
 	r.m.WriteU64(ref, off, v.Kind)
 	r.m.WriteU64(ref, off+8, v.Payload)
 }
@@ -524,7 +527,7 @@ func (r *Runtime) dictStore(ref mem.Ref, key, val Value, st mem.Ref, e int, h ui
 
 // tableStore puts v into the slot at off of hash table t, counting it as heap.WriteCellValue does.
 func (r *Runtime) tableStore(t uint32, off int, v Value) {
-	r.m.Barrier(mem.Ref(t))
+	r.barrier(mem.Ref(t), v)
 	p := r.slotPtr(mem.Ref(t) + mem.CellHeaderSize + mem.Ref(off))
 	if old := *p; old != v && (mayCount(old.Kind) || mayCount(v.Kind)) {
 		r.recount(old, v)

@@ -160,6 +160,8 @@ func (r *Runtime) suspend(g Value, ref mem.Ref, frame mem.Ref, y *yieldSignal, h
 	r.m.WriteU32(ref, value.GenPcOff, uint32(y.pc))
 	r.m.WriteU32(ref, value.GenHandlerSPOff, uint32(len(hs)))
 	r.m.WriteU32(ref, value.GenHandlersOff, uint32(hands))
+	// The parked registers and the handler records are traced through this cell (markGen).
+	r.m.Barrier(ref)
 	return nil
 }
 
