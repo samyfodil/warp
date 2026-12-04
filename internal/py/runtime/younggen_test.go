@@ -409,3 +409,16 @@ func TestYoungStorePaths(t *testing.T) {
 		})
 	}
 }
+
+// Under generations no function gets baseline code, whose stores into cells take no write barrier,
+// even a hot loop with eager linking.
+func TestYoungLinksNoBaselineCode(t *testing.T) {
+	src := "def run(l):\n    for i in range(300):\n        l[0] = str(i) * 3\nl = [None]\nrun(l)\nprint(l[0])\n"
+	got, r := runOptsProgram(t, "hot.py", src, Options{GCStress: true, NativeEager: true}, nil)
+	if got != "299299299\n" {
+		t.Fatalf("got %q", got)
+	}
+	if r.Stats.Linked != 0 || r.Stats.NativeRuns != 0 {
+		t.Fatalf("%d functions linked, %d native runs", r.Stats.Linked, r.Stats.NativeRuns)
+	}
+}

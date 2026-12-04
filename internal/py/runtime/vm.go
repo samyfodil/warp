@@ -675,6 +675,7 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	if opts.GCStress && !opts.GCStressFull {
 		r.m.SetGenerational(true)
 		r.m.WriteUint32(mem.HdrPyTenureBase, ^uint32(0)) // machine code stores into no container
+		r.opts.NoNative = true                           // baseline code stores with no write barrier
 	}
 	r.m.SetGCStress(opts.GCStress) // the back edges' attention word carries the stress option
 	r.gcs.threshold = [3]int{700, 10, 10}
