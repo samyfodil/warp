@@ -1,8 +1,9 @@
 // FileHandle.readableWebStream: a byte stream of the file in 16 KiB chunks, BYOB reads, the handle's
 // states (locked, closing, closed), the options check and its warning, a close or a cancel while
 // streaming, an empty file, and a read the program replaced. TMP is a fresh empty directory. A
-// handle whose stream errored stays open, and referenced: closing it cancels the errored stream,
-// which rejects with nothing to handle it, and node warns as it collects an open one.
+// handle whose stream errored stays referenced and its close is never called: it would cancel the
+// errored stream, which rejects with nothing to handle it, and node warns as it collects an open
+// one. Its descriptor is closed at the end all the same, as Windows deletes no open file.
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -168,5 +169,6 @@ task('read rejects', async (done) => {
     print('--', name);
     await new Promise((resolve) => fn(resolve));
   }
+  for (const fh of open) fs.closeSync(fh.fd);
   print('all done');
 })();

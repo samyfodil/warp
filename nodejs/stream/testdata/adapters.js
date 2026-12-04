@@ -4,7 +4,7 @@
 // string encodings, writev, the signal option, the options' reads and the argument checks. A web
 // sink's promise settles in fewer ticks in warp's web streams (the spec's count) than in node's, so
 // no case counts ticks across one.
-const { Readable, Writable, Duplex, PassThrough } = require('stream');
+const { Readable, Writable, Duplex, PassThrough, getDefaultHighWaterMark } = require('stream');
 const zlib = require('zlib');
 
 const tasks = [];
@@ -499,7 +499,7 @@ task('writable toWeb args', (done) => {
 task('writable fromWeb', (done) => {
   const ws = new WritableStream({ write(c) { print('wfw sink', bytes(c)); } });
   const w = Writable.fromWeb(ws);
-  print('wfw', w.writableObjectMode, w.writableHighWaterMark, w._write.name, w._write.length, w._writev.name,
+  print('wfw', w.writableObjectMode, w.writableHighWaterMark === getDefaultHighWaterMark(false), w._write.name, w._write.length, w._writev.name,
     w._writev.length, w._final.name, w._final.length, w._destroy.name, w._destroy.length, ws.locked);
   events(w, 'wfw', done);
   w.write('hé');

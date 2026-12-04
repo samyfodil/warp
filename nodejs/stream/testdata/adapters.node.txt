@@ -192,7 +192,7 @@ null TypeError ERR_INVALID_ARG_TYPE The "streamWritable" argument must be an str
 write only TypeError ERR_INVALID_ARG_TYPE The "streamWritable" argument must be an stream.Writable. Received an instance of Object
 fake no throw
 -- writable fromWeb
-wfw false 65536 write 3 writev 2 final 1 destroy 2 true
+wfw false true write 3 writev 2 final 1 destroy 2 true
 wfw sink Buffer[104,195,169]
 wfw sink Buffer[104,105]
 wfw sink Buffer[98,117,102]

@@ -24,13 +24,13 @@ ws shutdown ShutdownWrap
 ws closed
 -- writable failure
 wf writeBuffer Uint8Array[9] WriteWrap true false 0 null onWriteComplete object
-wf write Error EPIPE -32 write write EPIPE detail
-wf closed Error EPIPE -32 write write EPIPE detail
+wf write Error EPIPE true write write EPIPE detail
+wf closed Error EPIPE true write write EPIPE detail
 -- writable error code
 we writeBuffer Uint8Array[1] WriteWrap true false 0 null onWriteComplete object
-we write Error EBADF -9 write write EBADF [object Object]
-we write2 Error EBADF -9 write write EBADF [object Object]
-we closed Error EBADF -9 write write EBADF [object Object]
+we write Error EBADF true write write EBADF [object Object]
+we write2 Error EBADF true write write EBADF [object Object]
+we closed Error EBADF true write write EBADF [object Object]
 -- readable
 r onread function  1
 r readStart

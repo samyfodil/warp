@@ -65,13 +65,7 @@ func TestAdaptersStreamBase(t *testing.T) {
 		}{
 			{"adapters", func() (js.Value, error) { return builtin.Require(r, "internal/webstreams/adapters") }},
 			{"streamWrap", func() (js.Value, error) { return builtin.Binding(r, "stream_wrap") }},
-			{"uvEOF", func() (js.Value, error) {
-				uv, err := builtin.Binding(r, "uv")
-				if err != nil {
-					return js.Value{}, err
-				}
-				return uv.Get("UV_EOF")
-			}},
+			{"uv", func() (js.Value, error) { return builtin.Binding(r, "uv") }},
 		} {
 			v, err := g.get()
 			if err != nil {

@@ -5,7 +5,8 @@
 const internal = (id) => require(id);
 const adapters = globalThis.adapters ?? internal('internal/webstreams/adapters');
 const binding = globalThis.streamWrap ?? internal('internal/test/binding').internalBinding('stream_wrap');
-const UV_EOF = globalThis.uvEOF ?? internal('internal/test/binding').internalBinding('uv').UV_EOF;
+const uv = globalThis.uv ?? internal('internal/test/binding').internalBinding('uv');
+const { UV_EOF } = uv;
 const { streamBaseState: state, kReadBytesOrError, kLastWriteWasAsync } = binding;
 const { newWritableStreamFromStreamBase, newReadableStreamFromStreamBase } = adapters;
 
@@ -28,7 +29,7 @@ function codeOf(fn) {
 }
 
 function errStr(e) {
-  return e && `${e.name} ${e.code} ${e.errno} ${e.syscall} ${e.message}`;
+  return e && `${e.name} ${e.code} ${e.errno === uv[`UV_${e.code}`]} ${e.syscall} ${e.message}`;
 }
 
 function bytes(c) {
@@ -102,14 +103,14 @@ task('writable failure', async (done) => {
   await after(4);
   const req = h.pending.shift();
   req.error = 'detail';
-  req.oncomplete(-32);
+  req.oncomplete(uv.UV_EPIPE);
   await p;
   await after(4);
   done();
 });
 
 task('writable error code', async (done) => {
-  const h = handle('we', [{ ret: -9 }, {}]);
+  const h = handle('we', [{ ret: uv.UV_EBADF }, {}]);
   const writer = newWritableStreamFromStreamBase(h).getWriter();
   await writer.write(new Uint8Array([1])).catch((e) => print('we write', errStr(e)));
   await writer.write(new Uint8Array([2])).catch((e) => print('we write2', errStr(e)));
