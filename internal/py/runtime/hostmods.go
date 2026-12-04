@@ -46,7 +46,7 @@ func builtinsConsts(r *Runtime) ([]moduleConst, error) {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		out = append(out, moduleConst{n, Value{model.KBuiltin, uint64(globalBuiltins[n])}})
+		out = append(out, moduleConst{n, Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[n])}})
 	}
 	tnames := make([]string, 0, len(typeIDs))
 	for n, id := range typeIDs {
@@ -59,7 +59,7 @@ func builtinsConsts(r *Runtime) ([]moduleConst, error) {
 		out = append(out, moduleConst{n, typeValue(typeIDs[n])})
 	}
 	out = append(out, moduleConst{"None", None}, moduleConst{"True", Bool(true)}, moduleConst{"False", Bool(false)},
-		moduleConst{"NotImplemented", Value{model.KNotImplemented, 0}}, moduleConst{"Ellipsis", Value{model.KEllipsis, 0}},
+		moduleConst{"NotImplemented", Value{Kind: model.KNotImplemented, Payload: 0}}, moduleConst{"Ellipsis", Value{Kind: model.KEllipsis, Payload: 0}},
 		moduleConst{"__debug__", Bool(true)})
 	return out, nil
 }

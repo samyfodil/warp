@@ -50,7 +50,7 @@ func init() {
 			return Value{}, err
 		}
 		r.hold(d)
-		if err := r.dictSetStr(mem.Ref(d[1]), "exclude_simple", Bool(p.ExcludeSimple)); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), "exclude_simple", Bool(p.ExcludeSimple)); err != nil {
 			return Value{}, err
 		}
 		if p.Exceptions != nil {
@@ -68,7 +68,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSetStr(mem.Ref(d[1]), "exceptions", t); err != nil {
+			if err := r.dictSetStr(mem.Ref(d.Payload), "exceptions", t); err != nil {
 				return Value{}, err
 			}
 		}
@@ -96,7 +96,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSetStr(mem.Ref(d[1]), s.Scheme, v); err != nil {
+			if err := r.dictSetStr(mem.Ref(d.Payload), s.Scheme, v); err != nil {
 				return Value{}, err
 			}
 		}

@@ -37,9 +37,9 @@ func init() {
 			return Value{}, err
 		}
 		encoding, hasEncoding := "", false
-		if a[2][0] != 0 {
+		if a[2].Kind != 0 {
 			u := r.unwrap(a[2])
-			if u[0] != value.KindString {
+			if u.Kind != value.KindString {
 				return Value{}, raise("TypeError", "tokenizeriter() argument 'encoding' must be str, not %s", r.typeName(a[2]))
 			}
 			if encoding, err = r.utf8Arg(u); err != nil {
@@ -99,7 +99,7 @@ func init() {
 
 // utf8Arg is PyUnicode_AsUTF8AndSize of str s: its UTF-8, a lone surrogate a UnicodeEncodeError.
 func (r *Runtime) utf8Arg(s Value) (string, error) {
-	b, err := r.encodeTo(r.m.ReadString(mem.Ref(s[1])), "utf-8", "strict")
+	b, err := r.encodeTo(r.m.ReadString(mem.Ref(s.Payload)), "utf-8", "strict")
 	if err != nil {
 		return "", err
 	}
@@ -234,7 +234,7 @@ func (r *Runtime) tokenizerReadline(readline Value, t *pytok.Tok) ([]byte, error
 	enc, hasEnc := t.Encoding()
 	u := r.unwrap(raw)
 	if hasEnc {
-		if u[0] != model.KBytes {
+		if u.Kind != model.KBytes {
 			return nil, raise("TypeError", "readline() returned a non-bytes object")
 		}
 		s, err := r.decodeFrom(r.bytesOf(u), enc, "replace")
@@ -243,7 +243,7 @@ func (r *Runtime) tokenizerReadline(readline Value, t *pytok.Tok) ([]byte, error
 		}
 		r.hold(s)
 		u = r.unwrap(s)
-	} else if u[0] != value.KindString {
+	} else if u.Kind != value.KindString {
 		return nil, raise("TypeError", "readline() returned a non-string object")
 	}
 	s, err := r.utf8Arg(u)

@@ -71,7 +71,7 @@ func (r *Runtime) typingCall(name string, args ...Value) (Value, error) {
 
 // typingTypeCheck is type_check: None as its type, else typing._type_check(arg, msg).
 func (r *Runtime) typingTypeCheck(arg Value, msg string) (Value, error) {
-	if arg[0] == model.KNone {
+	if arg.Kind == model.KNone {
 		return typeValue(tyNone), nil
 	}
 	m, err := r.newStr(msg)
@@ -89,7 +89,7 @@ func (r *Runtime) typingCaller() Value {
 	f := r.frames[len(r.frames)-1]
 	if f.globals == 0 {
 		// The program's globals, the view.
-		if v, err := r.globalGet("__name__"); err == nil && v[0] != 0 {
+		if v, err := r.globalGet("__name__"); err == nil && v.Kind != 0 {
 			return v
 		}
 		return None
@@ -168,7 +168,7 @@ func (r *Runtime) newTypeVar(name, bound, evalBound, constraints, evalConstraint
 	if err != nil {
 		return Value{}, err
 	}
-	if module[0] != 0 {
+	if module.Kind != 0 {
 		if err := r.setAttr(tv, "__module__", module); err != nil {
 			return Value{}, err
 		}
@@ -186,7 +186,7 @@ func (r *Runtime) newParamSpec(name, bound Value, covariant, contravariant, infe
 	if err != nil {
 		return Value{}, err
 	}
-	if module[0] != 0 {
+	if module.Kind != 0 {
 		if err := r.setAttr(ps, "__module__", module); err != nil {
 			return Value{}, err
 		}
@@ -204,7 +204,7 @@ func (r *Runtime) newTypeVarTuple(name, module Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if module[0] != 0 {
+	if module.Kind != 0 {
 		if err := r.setAttr(tvt, "__module__", module); err != nil {
 			return Value{}, err
 		}
@@ -218,7 +218,7 @@ func (r *Runtime) newTypeAlias(name, typeParams, computeValue, val, module Value
 	if err != nil {
 		return Value{}, err
 	}
-	if typeParams[0] == model.KNone {
+	if typeParams.Kind == model.KNone {
 		typeParams = Value{}
 	}
 	return r.ioNew(cls, ioTypeAlias, name, typeParams, computeValue, val, module)
@@ -228,7 +228,7 @@ func (r *Runtime) newTypeAlias(name, typeParams, computeValue, val, module Value
 // _Py_make_paramspec, _Py_make_typevartuple, _Py_subscript_generic, _Py_make_typealias).
 func (r *Runtime) typingIntrinsic(which uint16, args []Value) (Value, error) {
 	null := func(v Value) Value {
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			return Value{}
 		}
 		return v
@@ -293,7 +293,7 @@ func (r *Runtime) typingNewArgs(fname string, args []Value, kwn []string, kwv []
 	for i, k := range kwn {
 		switch {
 		case k == "name":
-			if name[0] != 0 {
+			if name.Kind != 0 {
 				return Value{}, nil, nil, raise("TypeError", "argument for %s() given by name ('name') and position (1)", fname)
 			}
 			name = kwv[i]
@@ -303,10 +303,10 @@ func (r *Runtime) typingNewArgs(fname string, args []Value, kwn []string, kwv []
 			return Value{}, nil, nil, raise("TypeError", "%s() got an unexpected keyword argument '%s'", fname, k)
 		}
 	}
-	if name[0] == 0 {
+	if name.Kind == 0 {
 		return Value{}, nil, nil, raise("TypeError", "%s() missing required argument 'name' (pos 1)", fname)
 	}
-	if r.unwrap(name)[0] != value.KindString {
+	if r.unwrap(name).Kind != value.KindString {
 		return Value{}, nil, nil, raise("TypeError", "%s() argument 'name' must be str, not %s", fname, r.typeName(name))
 	}
 	return name, rest, kw, nil
@@ -357,7 +357,7 @@ func init() {
 				return Bool(r.ioInt(st, i) != 0), nil
 			}
 			v := r.ioField(st, i)
-			if v[0] == 0 {
+			if v.Kind == 0 {
 				return None, nil
 			}
 			return v, nil
@@ -426,7 +426,7 @@ func init() {
 				return Value{}, raise("ValueError", "Variance cannot be specified with infer_variance.")
 			}
 			b := Value{}
-			if bound[0] != model.KNone {
+			if bound.Kind != model.KNone {
 				if b, err = r.typingTypeCheck(bound, "Bound must be a type."); err != nil {
 					return Value{}, err
 				}
@@ -436,7 +436,7 @@ func init() {
 			switch {
 			case len(constraints) == 1:
 				return Value{}, raise("TypeError", "A single constraint is not allowed")
-			case len(constraints) > 1 && b[0] != 0:
+			case len(constraints) > 1 && b.Kind != 0:
 				return Value{}, raise("TypeError", "Constraints cannot be combined with bound=...")
 			case len(constraints) > 1:
 				if cs, err = r.newTuple(constraints); err != nil {
@@ -468,11 +468,11 @@ func init() {
 		field(ioTypeVar, "__contravariant__", tvContravariant, true),
 		field(ioTypeVar, "__infer_variance__", tvInferVariance, true),
 		getset(ioTypeVar, "__bound__", func(r *Runtime, st mem.Ref, self Value) (Value, error) {
-			if b := r.ioField(st, tvBound); b[0] != 0 {
+			if b := r.ioField(st, tvBound); b.Kind != 0 {
 				return b, nil
 			}
 			eb := r.ioField(st, tvEvalBound)
-			if eb[0] == 0 {
+			if eb.Kind == 0 {
 				return None, nil
 			}
 			b, err := r.call(eb, nil)
@@ -483,11 +483,11 @@ func init() {
 			return b, nil
 		}),
 		getset(ioTypeVar, "__constraints__", func(r *Runtime, st mem.Ref, self Value) (Value, error) {
-			if c := r.ioField(st, tvConstraints); c[0] != 0 {
+			if c := r.ioField(st, tvConstraints); c.Kind != 0 {
 				return c, nil
 			}
 			ec := r.ioField(st, tvEvalConstraints)
-			if ec[0] == 0 {
+			if ec.Kind == 0 {
 				return r.newTuple(nil)
 			}
 			c, err := r.call(ec, nil)
@@ -676,11 +676,11 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if r.unwrap(a[0])[0] != value.KindString {
+			if r.unwrap(a[0]).Kind != value.KindString {
 				return Value{}, raise("TypeError", "typealias() argument 'name' must be str, not %s", r.typeName(a[0]))
 			}
 			tp := a[2]
-			if tp[0] != 0 && r.unwrap(tp)[0] != model.KTuple {
+			if tp.Kind != 0 && r.unwrap(tp).Kind != model.KTuple {
 				return Value{}, raise("TypeError", "type_params must be a tuple")
 			}
 			return r.newTypeAlias(a[0], tp, Value{}, a[1], r.typingCaller())
@@ -689,7 +689,7 @@ func init() {
 			return r.ioField(st, taName), nil
 		}),
 		method(ioTypeAlias, "__getitem__", 1, 1, func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error) {
-			if r.ioField(st, taTypeParams)[0] == 0 {
+			if r.ioField(st, taTypeParams).Kind == 0 {
 				return Value{}, raise("TypeError", "Only generic type aliases are subscriptable")
 			}
 			return r.subscriptAlias(self, args[0])
@@ -698,7 +698,7 @@ func init() {
 			if v, ok, err := r.union(self, args[0]); ok || err != nil {
 				return v, err
 			}
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}),
 		{"__ror__", methodFn("__ror__", func(r *Runtime, args []Value) (Value, error) {
 			if err := arity("__ror__", args, 2, 2); err != nil {
@@ -707,7 +707,7 @@ func init() {
 			if v, ok, err := r.union(args[1], args[0]); ok || err != nil {
 				return v, err
 			}
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		})},
 		reduce(ioTypeAlias, taName),
 	}
@@ -715,20 +715,20 @@ func init() {
 		field(ioTypeAlias, "__name__", taName, false),
 		getset(ioTypeAlias, "__parameters__", func(r *Runtime, st mem.Ref, self Value) (Value, error) {
 			tp := r.ioField(st, taTypeParams)
-			if tp[0] == 0 {
+			if tp.Kind == 0 {
 				return r.newTuple(nil)
 			}
 			return r.unpackTypeVarTuples(tp)
 		}),
 		getset(ioTypeAlias, "__type_params__", func(r *Runtime, st mem.Ref, self Value) (Value, error) {
 			tp := r.ioField(st, taTypeParams)
-			if tp[0] == 0 {
+			if tp.Kind == 0 {
 				return r.newTuple(nil)
 			}
 			return tp, nil
 		}),
 		getset(ioTypeAlias, "__value__", func(r *Runtime, st mem.Ref, self Value) (Value, error) {
-			if v := r.ioField(st, taValue); v[0] != 0 {
+			if v := r.ioField(st, taValue); v.Kind != 0 {
 				return v, nil
 			}
 			v, err := r.call(r.ioField(st, taComputeValue), nil)
@@ -739,10 +739,10 @@ func init() {
 			return v, nil
 		}),
 		getset(ioTypeAlias, "__module__", func(r *Runtime, st mem.Ref, self Value) (Value, error) {
-			if m := r.ioField(st, taModule); m[0] != 0 {
+			if m := r.ioField(st, taModule); m.Kind != 0 {
 				return m, nil
 			}
-			if cv := r.ioField(st, taComputeValue); cv[0] == value.KindFunction {
+			if cv := r.ioField(st, taComputeValue); cv.Kind == value.KindFunction {
 				return r.getAttr(cv, "__module__")
 			}
 			return None, nil
@@ -801,7 +801,7 @@ func (r *Runtime) typingMakeClass(name string) (Value, error) {
 		case m.id < 0:
 			extra = append(extra, moduleConst{m.name, None})
 		case m.name == "__class_getitem__" || m.name == "__init_subclass__":
-			cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(m.id)}, None, None)
+			cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}, None, None)
 			if err != nil {
 				return Value{}, err
 			}
@@ -860,7 +860,7 @@ func (r *Runtime) paramSpecAttrCompare(kind int, args []Value, eq bool) (Value, 
 	sa, oka, _ := r.typingKindOf(a, kind)
 	sb, okb, _ := r.typingKindOf(b, kind)
 	if !oka || !okb || r.classOf(a) != r.classOf(b) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	op := bytecode.OpPyEq
 	if !eq {

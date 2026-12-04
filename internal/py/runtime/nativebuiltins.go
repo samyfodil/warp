@@ -151,7 +151,7 @@ func (r *Runtime) publishContext() {
 		return
 	}
 	var vars uint64
-	if c := r.cur.ctx; c[0] != 0 {
+	if c := r.cur.ctx; c.Kind != 0 {
 		vars = uint64(r.ctxVarsOf(c))
 	}
 	r.m.WriteUint64(mem.Ref(uint32(w))-kernelContextOff, vars)
@@ -182,7 +182,7 @@ func (r *Runtime) initBuiltinKernels() error {
 	if err != nil {
 		return err
 	}
-	r.m.WriteUint64(body-kernelEmptyBytesOff, eb[1])
+	r.m.WriteUint64(body-kernelEmptyBytesOff, eb.Payload)
 	tb, err := r.typeBases()
 	if err != nil {
 		return err
@@ -240,11 +240,11 @@ func (r *Runtime) NativeBuiltinHits() []NativeBuiltinHit {
 // kernelIndex is the kernel table's index of the callee, a builtin or a builtin type; -1 for any
 // other.
 func kernelIndex(callee Value) int {
-	switch callee[0] {
+	switch callee.Kind {
 	case model.KBuiltin:
-		return int(callee[1])
+		return int(callee.Payload)
 	case model.KType:
-		return len(builtins) + int(callee[1])
+		return len(builtins) + int(callee.Payload)
 	}
 	return -1
 }

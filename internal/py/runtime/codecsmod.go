@@ -137,14 +137,14 @@ func (r *Runtime) encodeStr(e *encoder, s, errors string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if rep[0] == model.KBytes {
+			if rep.Kind == model.KBytes {
 				b := r.bytesOf(rep)
 				if len(b)%e.unit != 0 {
 					return "", fail
 				}
 				out = append(out, b...)
 			} else {
-				str := r.m.ReadString(mem.Ref(rep[1]))
+				str := r.m.ReadString(mem.Ref(rep.Payload))
 				if e.asciiRep {
 					for k := 0; k < len(str); k++ {
 						if str[k] >= 0x80 {
@@ -222,7 +222,7 @@ func (r *Runtime) decodeStr(d *decoder, s, errors string, final bool) (string, i
 			if err != nil {
 				return "", 0, err
 			}
-			sb.WriteString(r.m.ReadString(mem.Ref(rep[1])))
+			sb.WriteString(r.m.ReadString(mem.Ref(rep.Payload)))
 			i = pos
 		}
 	}
@@ -248,11 +248,11 @@ func (r *Runtime) callErrorHandler(name string, fail *codecError, n int) (Value,
 	if fail.kind == "decode" {
 		what = "decoding error handler must return (str, int) tuple"
 	}
-	if res[0] != model.KTuple || r.tupleLen(mem.Ref(res[1])) != 2 {
+	if res.Kind != model.KTuple || r.tupleLen(mem.Ref(res.Payload)) != 2 {
 		return Value{}, 0, raise("TypeError", "%s", what)
 	}
 	t := r.tupleItems(res)
-	if !(t[0][0] == value.KindString || fail.kind == "encode" && t[0][0] == model.KBytes) || !isIntLike(t[1]) {
+	if !(t[0].Kind == value.KindString || fail.kind == "encode" && t[0].Kind == model.KBytes) || !isIntLike(t[1]) {
 		return Value{}, 0, raise("TypeError", "%s", what)
 	}
 	r.hold(t[0])
@@ -487,7 +487,7 @@ func (r *Runtime) errorHandler(name string) (Value, error) {
 		return h, nil
 	}
 	if id, ok := handlerFns[name]; ok {
-		return Value{model.KBuiltin, uint64(id)}, nil
+		return Value{Kind: model.KBuiltin, Payload: uint64(id)}, nil
 	}
 	return Value{}, raise("LookupError", "unknown error handler name '%s'", name)
 }
@@ -551,7 +551,7 @@ func (r *Runtime) encodeTo(s, enc, errors string) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		switch v[0] {
+		switch v.Kind {
 		case model.KBytes:
 			return v, nil
 		case model.KByteArray:
@@ -596,7 +596,7 @@ func (r *Runtime) decodeFrom(s, enc, errors string) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(v)[0] != value.KindString {
+		if r.unwrap(v).Kind != value.KindString {
 			return Value{}, raise("TypeError", "'%s' decoder returned '%s' instead of 'str'; use codecs.decode() to decode to arbitrary types", enc, r.typeName(v))
 		}
 		return v, nil
@@ -626,7 +626,7 @@ func (r *Runtime) codecCall(obj Value, enc, errors string, which int) (Value, er
 	if err != nil {
 		return Value{}, err
 	}
-	if res[0] != model.KTuple || r.tupleLen(mem.Ref(res[1])) != 2 {
+	if res.Kind != model.KTuple || r.tupleLen(mem.Ref(res.Payload)) != 2 {
 		return Value{}, raise("TypeError", "%s must return a tuple (object, integer)", []string{"encoder", "decoder"}[which])
 	}
 	return r.tupleItems(res)[0], nil
@@ -677,7 +677,7 @@ func (r *Runtime) codecLookup(enc string) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if res[0] == model.KNone {
+		if res.Kind == model.KNone {
 			continue
 		}
 		if ok, _ := r.isinstance(res, typeValue(tyTuple)); !ok || r.lenOf(res) != 4 {
@@ -704,25 +704,25 @@ func (r *Runtime) lenOf(v Value) int {
 // codecData is a codec function's input as bytes: a bytes-like object, or for the functions that
 // take one, a str as its UTF-8.
 func (r *Runtime) codecData(v Value, strOK bool) (string, error) {
-	if strOK && v[0] == value.KindString {
-		return r.m.ReadString(mem.Ref(v[1])), nil
+	if strOK && v.Kind == value.KindString {
+		return r.m.ReadString(mem.Ref(v.Payload)), nil
 	}
 	return r.bytesArg(v)
 }
 
 func (r *Runtime) codecStr(v Value, fn string) (string, error) {
-	if v[0] != value.KindString {
-		if b, ok := r.baseOf(v); ok && b[0] == value.KindString {
-			return r.m.ReadString(mem.Ref(b[1])), nil
+	if v.Kind != value.KindString {
+		if b, ok := r.baseOf(v); ok && b.Kind == value.KindString {
+			return r.m.ReadString(mem.Ref(b.Payload)), nil
 		}
 		return "", raise("TypeError", "%s() argument 1 must be str, not %s", fn, r.typeName(v))
 	}
-	return r.m.ReadString(mem.Ref(v[1])), nil
+	return r.m.ReadString(mem.Ref(v.Payload)), nil
 }
 
 // errorsArg is a codec function's errors argument: None or absent is strict.
 func (r *Runtime) errorsArg(args []Value, i int, fn string) (string, error) {
-	if i >= len(args) || args[i][0] == model.KNone {
+	if i >= len(args) || args[i].Kind == model.KNone {
 		return "strict", nil
 	}
 	s, ok := r.strValue(args[i])
@@ -801,13 +801,13 @@ func init() {
 	for which, name := range []string{"encode", "decode"} {
 		modKw("_codecs", name, []string{"obj", "encoding", "errors"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 			obj := kwOr(kw, args, 0, "obj", Value{})
-			if obj[0] == 0 {
+			if obj.Kind == 0 {
 				return Value{}, raise("TypeError", "%s() missing required argument 'obj' (pos 1)", name)
 			}
 			enc, errs := "utf-8", "strict"
 			for i, p := range []*string{&enc, &errs} {
 				v := kwOr(kw, args, i+1, []string{"encoding", "errors"}[i], Value{})
-				if v[0] == 0 {
+				if v.Kind == 0 {
 					continue
 				}
 				s, ok := r.strValue(v)
@@ -1054,7 +1054,7 @@ func init() {
 		})
 	}
 	codecFn("escape_encode", 1, 2, func(r *Runtime, args []Value) (Value, error) {
-		if args[0][0] != model.KBytes {
+		if args[0].Kind != model.KBytes {
 			return Value{}, raise("TypeError", "escape_encode() argument 1 must be bytes, not %s", r.typeName(args[0]))
 		}
 		s := r.bytesOf(args[0])
@@ -1098,7 +1098,7 @@ func init() {
 			if c == 0xfffe {
 				continue
 			}
-			if err := r.dictSet(mem.Ref(d[1]), Int(int64(c)), Int(int64(i))); err != nil {
+			if err := r.dictSet(mem.Ref(d.Payload), Int(int64(c)), Int(int64(i))); err != nil {
 				return Value{}, err
 			}
 		}
@@ -1114,7 +1114,7 @@ func init() {
 			return Value{}, err
 		}
 		e := latin1Encoder
-		if len(args) > 2 && args[2][0] != model.KNone {
+		if len(args) > 2 && args[2].Kind != model.KNone {
 			if e, err = r.charmapEncoder(args[2]); err != nil {
 				return Value{}, err
 			}
@@ -1135,7 +1135,7 @@ func init() {
 			return Value{}, err
 		}
 		d := latin1Decoder
-		if len(args) > 2 && args[2][0] != model.KNone {
+		if len(args) > 2 && args[2].Kind != model.KNone {
 			if d, err = r.charmapDecoder(args[2]); err != nil {
 				return Value{}, err
 			}
@@ -1173,9 +1173,9 @@ func (r *Runtime) charmapEncoder(m Value) (*encoder, error) {
 			} else {
 				b = []byte{byte(n)}
 			}
-		case v[0] == model.KBytes:
+		case v.Kind == model.KBytes:
 			b = []byte(r.bytesOf(v))
-		case v[0] == model.KNone:
+		case v.Kind == model.KNone:
 		default:
 			if lookupErr == nil {
 				lookupErr = raise("TypeError", "character mapping must return integer, bytes or None, not %s", r.typeName(v))
@@ -1195,8 +1195,8 @@ func (r *Runtime) charmapEncoder(m Value) (*encoder, error) {
 // from byte values to code points, str or None.
 func (r *Runtime) charmapDecoder(m Value) (*decoder, error) {
 	undefined := "character maps to <undefined>"
-	if m[0] == value.KindString {
-		table := runes(r.m.ReadString(mem.Ref(m[1])))
+	if m.Kind == value.KindString {
+		table := runes(r.m.ReadString(mem.Ref(m.Payload)))
 		return &decoder{name: "charmap", step: func(s string, i int, final bool, sb *strings.Builder) (int, int, string) {
 			if b := int(s[i]); b < len(table) && table[b] != 0xfffe {
 				writeRune(sb, table[b])
@@ -1223,12 +1223,12 @@ func (r *Runtime) charmapDecoder(m Value) (*decoder, error) {
 				writeRune(sb, rune(n.Int64()))
 				return 1, 0, ""
 			}
-		case r.unwrap(v)[0] == value.KindString:
+		case r.unwrap(v).Kind == value.KindString:
 			if str, _ := r.strValue(v); str != "￾" {
 				sb.WriteString(str)
 				return 1, 0, ""
 			}
-		case v[0] == model.KNone:
+		case v.Kind == model.KNone:
 		default:
 			lookupErr = raise("TypeError", "character mapping must return integer, None or str")
 		}
@@ -1595,7 +1595,7 @@ func (r *Runtime) utf7Decode(s, errors string, final bool) (string, int, error) 
 		if err != nil {
 			return 0, err
 		}
-		out = append(out, runes(r.m.ReadString(mem.Ref(rep[1])))...)
+		out = append(out, runes(r.m.ReadString(mem.Ref(rep.Payload)))...)
 		return pos, nil
 	}
 	i := 0
@@ -1720,11 +1720,11 @@ func errorHandlerFns() {
 			}
 			exc := args[0]
 			kind := ""
-			if exc[0] == model.KExc {
-				kind = uniKind(r.excType(mem.Ref(exc[1])))
+			if exc.Kind == model.KExc {
+				kind = uniKind(r.excType(mem.Ref(exc.Payload)))
 			}
 			if name == "strict" {
-				if exc[0] != model.KExc {
+				if exc.Kind != model.KExc {
 					return Value{}, raise("TypeError", "codec must pass exception instance")
 				}
 				return Value{}, r.excError(exc)
@@ -1734,12 +1734,12 @@ func errorHandlerFns() {
 				return Value{}, raise("TypeError", "don't know how to handle %s in error callback", r.typeName(exc))
 			}
 			n := 0
-			if f[1][0] == value.KindString {
-				n = runeCount(r.m.ReadString(mem.Ref(f[1][1])))
-			} else if f[1][0] == model.KBytes {
+			if f[1].Kind == value.KindString {
+				n = runeCount(r.m.ReadString(mem.Ref(f[1].Payload)))
+			} else if f[1].Kind == model.KBytes {
 				n = len(r.bytesOf(f[1]))
 			}
-			start, end := int(int64(f[2][1])), int(int64(f[3][1]))
+			start, end := int(int64(f[2].Payload)), int(int64(f[3].Payload))
 			start, end = max(0, min(start, n-1)), max(1, min(end, n))
 			return fn(r, exc, kind, f, start, end)
 		}})
@@ -1751,7 +1751,7 @@ func errorHandlerFns() {
 		}
 		return r.newTuple([]Value{rep, Int(int64(pos))})
 	}
-	text := func(r *Runtime, f []Value) []rune { return runes(r.m.ReadString(mem.Ref(f[1][1]))) }
+	text := func(r *Runtime, f []Value) []rune { return runes(r.m.ReadString(mem.Ref(f[1].Payload))) }
 	add("strict", nil)
 	add("ignore", func(r *Runtime, exc Value, kind string, f []Value, start, end int) (Value, error) {
 		v, err := r.newStr("")
@@ -1840,8 +1840,8 @@ func errorHandlerFns() {
 			return Value{}, raise("TypeError", "don't know how to handle %s in error callback", r.typeName(exc))
 		}
 		enc := ""
-		if f[0][0] == value.KindString {
-			enc = normalizeEncoding(r.m.ReadString(mem.Ref(f[0][1])))
+		if f[0].Kind == value.KindString {
+			enc = normalizeEncoding(r.m.ReadString(mem.Ref(f[0].Payload)))
 		}
 		var e *encoder
 		var d *decoder

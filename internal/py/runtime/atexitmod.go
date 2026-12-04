@@ -25,8 +25,8 @@ func (r *Runtime) atexitCallFuncs() error {
 		}
 		var kwn []string
 		var kwv []Value
-		if cb.kwargs[0] == model.KDict {
-			keys, vals := r.dictRecords(mem.Ref(cb.kwargs[1]))
+		if cb.kwargs.Kind == model.KDict {
+			keys, vals := r.dictRecords(mem.Ref(cb.kwargs.Payload))
 			for j, k := range keys {
 				name, _ := r.strValue(k)
 				kwn = append(kwn, name)
@@ -68,7 +68,7 @@ func init() {
 			}
 			r.hold(d)
 			for i, k := range kwn {
-				if err := r.dictSetStr(mem.Ref(d[1]), k, kwv[i]); err != nil {
+				if err := r.dictSetStr(mem.Ref(d.Payload), k, kwv[i]); err != nil {
 					return Value{}, err
 				}
 			}

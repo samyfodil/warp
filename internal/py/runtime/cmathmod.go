@@ -419,7 +419,7 @@ func (r *Runtime) complexArg(v Value) (cplx, error) {
 			if err != nil {
 				return cplx{}, err
 			}
-			if u := r.unwrap(res); u[0] == model.KComplex {
+			if u := r.unwrap(res); u.Kind == model.KComplex {
 				return r.cplxOf(u), nil
 			}
 			return cplx{}, raise("TypeError", "__complex__ returned non-complex (type %s)", r.typeName(res))

@@ -149,7 +149,7 @@ func (s *argSig) byKeyword(mod, name string, fn func(r *Runtime, args []Value) (
 			return Value{}, err
 		}
 		k := len(out)
-		for k > 0 && out[k-1][0] == 0 {
+		for k > 0 && out[k-1].Kind == 0 {
 			k--
 		}
 		return fn(r, out[:k])
@@ -204,11 +204,11 @@ func (s *argSig) method(tname, mname string, b *builtin, classMethod bool) {
 	check := func(r *Runtime, args []Value, kwn []string, kwv []Value) ([]Value, error) {
 		qual := tname
 		if tname == "type" || classMethod {
-			switch c := args[0]; c[0] {
+			switch c := args[0]; c.Kind {
 			case model.KClass:
-				qual = r.m.ReadString(mem.Ref(r.clsField(mem.Ref(c[1]), clsQual)[1]))
+				qual = r.m.ReadString(mem.Ref(r.clsField(mem.Ref(c.Payload), clsQual).Payload))
 			case model.KType:
-				qual = types[c[1]].name
+				qual = types[c.Payload].name
 			}
 		}
 		return s.checkAs(qual, mname, args[1:], kwn, kwv)
@@ -246,7 +246,7 @@ func (s *argSig) method(tname, mname string, b *builtin, classMethod bool) {
 				return fn(r, args)
 			}
 			k := len(out)
-			for k > 0 && out[k-1][0] == 0 {
+			for k > 0 && out[k-1].Kind == 0 {
 				k--
 			}
 			return fn(r, append([]Value{args[0]}, out[:k]...))

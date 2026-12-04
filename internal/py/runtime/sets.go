@@ -38,12 +38,12 @@ func (r *Runtime) entKey(table mem.Ref, i uint64) Value {
 	if k.IsMissing() {
 		return Value{}
 	}
-	return k.Pair()
+	return k
 }
 
 func (r *Runtime) setEntry(table mem.Ref, i uint64, key Value, h uint64) {
-	k := value.FromPair(key)
-	if key[0] == 0 {
+	k := key
+	if key.Kind == 0 {
 		k = value.Hole
 	}
 	r.heap.SetProbeEntry(uint32(table), uint32(i), k, h)
@@ -59,7 +59,7 @@ func (r *Runtime) newSet() (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	s := r.held(Value{model.KSet, uint64(obj)})
+	s := r.held(Value{Kind: model.KSet, Payload: uint64(obj)})
 	t, err := r.newTable(setMinSize)
 	if err != nil {
 		return Value{}, err
@@ -92,10 +92,10 @@ func (r *Runtime) setLookup(ref mem.Ref, key Value, h uint64) (uint64, bool, err
 		for j := i; ; j++ {
 			k := r.entKey(table, j)
 			eh := r.entHash(table, j)
-			if k[0] == 0 && eh == 0 {
+			if k.Kind == 0 && eh == 0 {
 				return j, false, nil
 			}
-			if eh == h && k[0] != 0 {
+			if eh == h && k.Kind != 0 {
 				if k == key {
 					return j, true, nil
 				}
@@ -136,7 +136,7 @@ func (r *Runtime) setAddEntry(ref mem.Ref, key Value, h uint64) error {
 			k := r.entKey(table, j)
 			eh := r.entHash(table, j)
 			switch {
-			case k[0] == 0 && eh == 0:
+			case k.Kind == 0 && eh == 0:
 				used, fill := r.setUsed(ref), r.setFill(ref)
 				if haveFree {
 					r.setEntry(table, free, key, h)
@@ -149,7 +149,7 @@ func (r *Runtime) setAddEntry(ref mem.Ref, key Value, h uint64) error {
 					return nil
 				}
 				return r.setGrow(ref, used+1)
-			case eh == h && k[0] != 0:
+			case eh == h && k.Kind != 0:
 				if k == key {
 					return nil
 				}
@@ -160,7 +160,7 @@ func (r *Runtime) setAddEntry(ref mem.Ref, key Value, h uint64) error {
 				if r.setTable(ref) != table || r.entKey(table, j) != k {
 					return r.setAddEntry(ref, key, h)
 				}
-			case k[0] == 0 && eh == dummyHash:
+			case k.Kind == 0 && eh == dummyHash:
 				free, haveFree = j, true
 			}
 			if probes == 0 {
@@ -185,13 +185,13 @@ func (r *Runtime) setGrow(ref mem.Ref, used int) error {
 func (r *Runtime) insertClean(table mem.Ref, mask uint64, key Value, h uint64) {
 	i, perturb := h&mask, h
 	for {
-		if r.entKey(table, i)[0] == 0 {
+		if r.entKey(table, i).Kind == 0 {
 			r.setEntry(table, i, key, h)
 			return
 		}
 		if i+linearProbes <= mask {
 			for j := i + 1; j <= i+linearProbes; j++ {
-				if r.entKey(table, j)[0] == 0 {
+				if r.entKey(table, j).Kind == 0 {
 					r.setEntry(table, j, key, h)
 					return
 				}
@@ -219,7 +219,7 @@ func (r *Runtime) setResize(ref mem.Ref, minused int) error {
 	}
 	mask := uint64(size - 1)
 	for i := uint64(0); i <= oldMask; i++ {
-		if k := r.entKey(old, i); k[0] != 0 {
+		if k := r.entKey(old, i); k.Kind != 0 {
 			r.insertClean(t, mask, k, r.entHash(old, i))
 		}
 	}
@@ -269,7 +269,7 @@ func (r *Runtime) setDiscard(ref mem.Ref, key Value) (bool, error) {
 func (r *Runtime) setNext(ref mem.Ref, pos uint64) (Value, uint64, uint64, bool) {
 	table, mask := r.setTable(ref), r.setMask(ref)
 	for ; pos <= mask; pos++ {
-		if k := r.entKey(table, pos); k[0] != 0 {
+		if k := r.entKey(table, pos); k.Kind != 0 {
 			return k, r.entHash(table, pos), pos + 1, true
 		}
 	}
@@ -312,7 +312,7 @@ func (r *Runtime) setMerge(ref, other mem.Ref) error {
 		verbatim := mask == omask && r.setFill(other) == r.setUsed(other)
 		for i := uint64(0); i <= omask; i++ {
 			k := r.entKey(ot, i)
-			if k[0] == 0 {
+			if k.Kind == 0 {
 				continue
 			}
 			if verbatim {
@@ -338,19 +338,19 @@ func (r *Runtime) setMerge(ref, other mem.Ref) error {
 
 // setUpdate is set_update_internal: from a set, a dict's keys (one resize first), or any iterable.
 func (r *Runtime) setUpdate(ref mem.Ref, other Value) error {
-	switch other[0] {
+	switch other.Kind {
 	case model.KSet, model.KFrozenSet:
-		return r.setMerge(ref, mem.Ref(other[1]))
+		return r.setMerge(ref, mem.Ref(other.Payload))
 	case model.KDict:
-		keys, _ := r.dictRecords(mem.Ref(other[1]))
+		keys, _ := r.dictRecords(mem.Ref(other.Payload))
 		if uint64(r.setFill(ref)+len(keys))*5 >= r.setMask(ref)*3 {
 			if err := r.setResize(ref, (r.setUsed(ref)+len(keys))*2); err != nil {
 				return err
 			}
 		}
-		entries := r.dictEntries(mem.Ref(other[1]))
-		for e := 0; e < r.dictUsed(mem.Ref(other[1])); e++ {
-			if k := r.recKey(entries, e); k[0] != 0 {
+		entries := r.dictEntries(mem.Ref(other.Payload))
+		for e := 0; e < r.dictUsed(mem.Ref(other.Payload)); e++ {
+			if k := r.recKey(entries, e); k.Kind != 0 {
 				if err := r.setAddEntry(ref, k, r.recHash(entries, e)); err != nil {
 					return err
 				}
@@ -374,13 +374,13 @@ func (r *Runtime) setUpdate(ref mem.Ref, other Value) error {
 }
 
 // makeSet is make_new_set: a new set holding iterable's items.
-func isAnySet(v Value) bool { return v[0] == model.KSet || v[0] == model.KFrozenSet }
+func isAnySet(v Value) bool { return v.Kind == model.KSet || v.Kind == model.KFrozenSet }
 
 // like gives a set operation's result the kind of its left operand, so frozenset ops make
 // frozensets.
 func like(so, res Value) Value {
-	if so[0] == model.KFrozenSet {
-		res[0] = model.KFrozenSet
+	if so.Kind == model.KFrozenSet {
+		res.Kind = model.KFrozenSet
 	}
 	return res
 }
@@ -405,10 +405,10 @@ func (r *Runtime) frozensetHash(ref mem.Ref) uint64 {
 
 func (r *Runtime) makeSet(iterable Value) (Value, error) {
 	s, err := r.newSet()
-	if err != nil || iterable[0] == 0 {
+	if err != nil || iterable.Kind == 0 {
 		return s, err
 	}
-	return s, r.setUpdate(mem.Ref(s[1]), iterable)
+	return s, r.setUpdate(mem.Ref(s.Payload), iterable)
 }
 
 // constSet builds a constant set display of three or more items as CPython does: the display
@@ -429,7 +429,7 @@ func (r *Runtime) constFrozenSet(vals []Value) (Value, error) {
 		return Value{}, err
 	}
 	for _, v := range vals {
-		if err := r.setAdd(mem.Ref(first[1]), v); err != nil {
+		if err := r.setAdd(mem.Ref(first.Payload), v); err != nil {
 			return Value{}, err
 		}
 	}
@@ -437,12 +437,12 @@ func (r *Runtime) constFrozenSet(vals []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	for _, e := range r.setEntries(mem.Ref(first[1])) {
-		if err := r.setAddEntry(mem.Ref(second[1]), e.key, e.h); err != nil {
+	for _, e := range r.setEntries(mem.Ref(first.Payload)) {
+		if err := r.setAddEntry(mem.Ref(second.Payload), e.key, e.h); err != nil {
 			return Value{}, err
 		}
 	}
-	second[0] = model.KFrozenSet
+	second.Kind = model.KFrozenSet
 	return second, nil
 }
 
@@ -472,7 +472,7 @@ func (r *Runtime) setPop(ref mem.Ref) (Value, error) {
 	}
 	table, mask := r.setTable(ref), r.setMask(ref)
 	i := uint64(r.m.ReadU32(table, value.PTFingerOff)) & mask
-	for r.entKey(table, i)[0] == 0 {
+	for r.entKey(table, i).Kind == 0 {
 		if i++; i > mask {
 			i = 0
 		}
@@ -493,13 +493,13 @@ func (r *Runtime) setIntersection(so, other Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	rref := mem.Ref(res[1])
+	rref := mem.Ref(res.Payload)
 	if isAnySet(other) {
-		if r.setUsed(mem.Ref(other[1])) > r.setUsed(mem.Ref(so[1])) {
+		if r.setUsed(mem.Ref(other.Payload)) > r.setUsed(mem.Ref(so.Payload)) {
 			so, other = other, so
 		}
-		for _, e := range r.setEntries(mem.Ref(other[1])) {
-			_, ok, err := r.setLookup(mem.Ref(so[1]), e.key, e.h)
+		for _, e := range r.setEntries(mem.Ref(other.Payload)) {
+			_, ok, err := r.setLookup(mem.Ref(so.Payload), e.key, e.h)
 			if err != nil {
 				return Value{}, err
 			}
@@ -524,7 +524,7 @@ func (r *Runtime) setIntersection(so, other Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		_, ok, err := r.setLookup(mem.Ref(so[1]), x, h)
+		_, ok, err := r.setLookup(mem.Ref(so.Payload), x, h)
 		if err != nil {
 			return Value{}, err
 		}
@@ -532,7 +532,7 @@ func (r *Runtime) setIntersection(so, other Value) (Value, error) {
 			if err := r.setAddEntry(rref, x, h); err != nil {
 				return Value{}, err
 			}
-			if r.setUsed(rref) >= r.setUsed(mem.Ref(so[1])) {
+			if r.setUsed(rref) >= r.setUsed(mem.Ref(so.Payload)) {
 				return res, nil
 			}
 		}
@@ -541,18 +541,18 @@ func (r *Runtime) setIntersection(so, other Value) (Value, error) {
 
 // setDifferenceUpdate is set_difference_update_internal.
 func (r *Runtime) setDifferenceUpdate(so, other Value) error {
-	ref := mem.Ref(so[1])
+	ref := mem.Ref(so.Payload)
 	if so == other {
 		return r.setClear(ref)
 	}
 	if isAnySet(other) {
-		if r.setUsed(mem.Ref(other[1]))>>3 > r.setUsed(ref) {
+		if r.setUsed(mem.Ref(other.Payload))>>3 > r.setUsed(ref) {
 			var err error
 			if other, err = r.setIntersection(so, other); err != nil {
 				return err
 			}
 		}
-		for _, e := range r.setEntries(mem.Ref(other[1])) {
+		for _, e := range r.setEntries(mem.Ref(other.Payload)) {
 			if _, err := r.setDiscardEntry(ref, e.key, e.h); err != nil {
 				return err
 			}
@@ -587,15 +587,15 @@ func (r *Runtime) setDifferenceUpdate(so, other Value) error {
 // setDifference is set_difference.
 func (r *Runtime) setDifference(so, other Value) (Value, error) {
 	var otherSize int
-	switch other[0] {
+	switch other.Kind {
 	case model.KSet, model.KFrozenSet:
-		otherSize = r.setUsed(mem.Ref(other[1]))
+		otherSize = r.setUsed(mem.Ref(other.Payload))
 	case model.KDict:
-		otherSize = r.dictLen(mem.Ref(other[1]))
+		otherSize = r.dictLen(mem.Ref(other.Payload))
 	default:
 		otherSize = -1
 	}
-	if otherSize < 0 || r.setUsed(mem.Ref(so[1]))>>2 > otherSize {
+	if otherSize < 0 || r.setUsed(mem.Ref(so.Payload))>>2 > otherSize {
 		res, err := r.makeSet(so)
 		if err != nil {
 			return Value{}, err
@@ -606,18 +606,18 @@ func (r *Runtime) setDifference(so, other Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	for _, e := range r.setEntries(mem.Ref(so[1])) {
+	for _, e := range r.setEntries(mem.Ref(so.Payload)) {
 		var in bool
-		if other[0] == model.KDict {
-			_, in, err = r.dictGet(mem.Ref(other[1]), e.key)
+		if other.Kind == model.KDict {
+			_, in, err = r.dictGet(mem.Ref(other.Payload), e.key)
 		} else {
-			_, in, err = r.setLookup(mem.Ref(other[1]), e.key, e.h)
+			_, in, err = r.setLookup(mem.Ref(other.Payload), e.key, e.h)
 		}
 		if err != nil {
 			return Value{}, err
 		}
 		if !in {
-			if err := r.setAddEntry(mem.Ref(res[1]), e.key, e.h); err != nil {
+			if err := r.setAddEntry(mem.Ref(res.Payload), e.key, e.h); err != nil {
 				return Value{}, err
 			}
 		}
@@ -629,16 +629,16 @@ func (r *Runtime) setDifference(so, other Value) (Value, error) {
 // now, as _PyDict_Next and set_next do: an __eq__ that empties it ends the walk. Each key counts
 // until the instruction ends, as CPython increfs the key it holds.
 func (r *Runtime) setSymmetricUpdate(so, other Value) error {
-	ref := mem.Ref(so[1])
+	ref := mem.Ref(so.Payload)
 	if so == other {
 		return r.setClear(ref)
 	}
-	switch other[0] {
+	switch other.Kind {
 	case model.KDict:
-		d := mem.Ref(other[1])
+		d := mem.Ref(other.Payload)
 		for e := 0; e < r.dictUsed(d); e++ {
 			k := r.recKey(r.dictEntries(d), e)
-			if k[0] == 0 {
+			if k.Kind == 0 {
 				continue
 			}
 			r.hold(k)
@@ -655,7 +655,7 @@ func (r *Runtime) setSymmetricUpdate(so, other Value) error {
 		}
 		other = r.held(tmp)
 	}
-	o := mem.Ref(other[1])
+	o := mem.Ref(other.Payload)
 	for pos := uint64(0); ; {
 		k, h, next, ok := r.setNext(o, pos)
 		if !ok {
@@ -693,13 +693,13 @@ func (r *Runtime) setIsSubset(so, other Value) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		return r.setUsed(mem.Ref(tmp[1])) == r.setUsed(mem.Ref(so[1])), nil
+		return r.setUsed(mem.Ref(tmp.Payload)) == r.setUsed(mem.Ref(so.Payload)), nil
 	}
-	if r.setUsed(mem.Ref(so[1])) > r.setUsed(mem.Ref(other[1])) {
+	if r.setUsed(mem.Ref(so.Payload)) > r.setUsed(mem.Ref(other.Payload)) {
 		return false, nil
 	}
-	for _, e := range r.setEntries(mem.Ref(so[1])) {
-		_, ok, err := r.setLookup(mem.Ref(other[1]), e.key, e.h)
+	for _, e := range r.setEntries(mem.Ref(so.Payload)) {
+		_, ok, err := r.setLookup(mem.Ref(other.Payload), e.key, e.h)
 		if err != nil || !ok {
 			return false, err
 		}
@@ -720,7 +720,7 @@ func (r *Runtime) setIsSuperset(so, other Value) (bool, error) {
 		if err != nil || !more {
 			return err == nil, err
 		}
-		if ok, err := r.setContains(mem.Ref(so[1]), x); err != nil || !ok {
+		if ok, err := r.setContains(mem.Ref(so.Payload), x); err != nil || !ok {
 			return false, err
 		}
 	}
@@ -728,14 +728,14 @@ func (r *Runtime) setIsSuperset(so, other Value) (bool, error) {
 
 func (r *Runtime) setIsDisjoint(so, other Value) (bool, error) {
 	if so == other {
-		return r.setUsed(mem.Ref(so[1])) == 0, nil
+		return r.setUsed(mem.Ref(so.Payload)) == 0, nil
 	}
 	if isAnySet(other) {
-		if r.setUsed(mem.Ref(other[1])) > r.setUsed(mem.Ref(so[1])) {
+		if r.setUsed(mem.Ref(other.Payload)) > r.setUsed(mem.Ref(so.Payload)) {
 			so, other = other, so
 		}
-		for _, e := range r.setEntries(mem.Ref(other[1])) {
-			_, ok, err := r.setLookup(mem.Ref(so[1]), e.key, e.h)
+		for _, e := range r.setEntries(mem.Ref(other.Payload)) {
+			_, ok, err := r.setLookup(mem.Ref(so.Payload), e.key, e.h)
 			if err != nil || ok {
 				return false, err
 			}
@@ -751,7 +751,7 @@ func (r *Runtime) setIsDisjoint(so, other Value) (bool, error) {
 		if err != nil || !more {
 			return err == nil, err
 		}
-		if ok, err := r.setContains(mem.Ref(so[1]), x); err != nil || ok {
+		if ok, err := r.setContains(mem.Ref(so.Payload), x); err != nil || ok {
 			return false, err
 		}
 	}
@@ -759,7 +759,7 @@ func (r *Runtime) setIsDisjoint(so, other Value) (bool, error) {
 
 // setCompare is set_richcompare's ordering: subset and superset tests.
 func (r *Runtime) setCompare(op string, a, b Value) (bool, error) {
-	na, nb := r.setUsed(mem.Ref(a[1])), r.setUsed(mem.Ref(b[1]))
+	na, nb := r.setUsed(mem.Ref(a.Payload)), r.setUsed(mem.Ref(b.Payload))
 	switch op {
 	case "<=":
 		return r.setIsSubset(a, b)
@@ -787,7 +787,7 @@ func (r *Runtime) setBinary(op string, a, b Value, inPlace bool) (Value, error) 
 }
 
 func (r *Runtime) setOp(op string, a, b Value, inPlace bool) (Value, error) {
-	ref := mem.Ref(a[1])
+	ref := mem.Ref(a.Payload)
 	switch op {
 	case "|":
 		if inPlace {
@@ -797,13 +797,13 @@ func (r *Runtime) setOp(op string, a, b Value, inPlace bool) (Value, error) {
 		if err != nil || a == b {
 			return res, err
 		}
-		return res, r.setUpdate(mem.Ref(res[1]), b)
+		return res, r.setUpdate(mem.Ref(res.Payload), b)
 	case "&":
 		res, err := r.setIntersection(a, b)
 		if err != nil || !inPlace {
 			return res, err
 		}
-		r.setSwap(ref, mem.Ref(res[1]))
+		r.setSwap(ref, mem.Ref(res.Payload))
 		return a, nil
 	case "-":
 		if inPlace {

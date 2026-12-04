@@ -20,20 +20,20 @@ var subscrNames = [subscrKinds]string{"__getitem__", "__setitem__", "__contains_
 // inst, an instance of a dict subclass, runs the special method with dict's own: its class at its
 // version tag, whose MRO's dicts the tag covers, lets the templates take the instance's base dict.
 func (r *Runtime) fillSubscr(s *icSites, e int, inst Value, k int) {
-	if e < 0 || !r.icTakesFills(s, e) || r.instBase(mem.Ref(inst[1]))[0] != model.KDict {
+	if e < 0 || !r.icTakesFills(s, e) || r.instBase(mem.Ref(inst.Payload)).Kind != model.KDict {
 		return
 	}
-	cls := r.instClass(mem.Ref(inst[1]))
-	if cls[0] != model.KClass {
+	cls := r.instClass(mem.Ref(inst.Payload))
+	if cls.Kind != model.KClass {
 		return
 	}
 	v := r.assignVersion(cls)
 	if v == 0 || r.icWord(s, e, value.PyICKindOff)&value.PyICKindMask == value.PyICSubscrBase &&
-		r.icWord(s, e, value.PyICOwnerOff) == uint32(cls[1]) && r.icWord(s, e, value.PyICVersionOff) == v {
+		r.icWord(s, e, value.PyICOwnerOff) == uint32(cls.Payload) && r.icWord(s, e, value.PyICVersionOff) == v {
 		return
 	}
 	own := r.dictOwn[k]
-	if own[0] == 0 {
+	if own.Kind == 0 {
 		var ok bool
 		if own, ok = r.lookup(typeValue(tyDict), subscrNames[k]); !ok {
 			return
@@ -41,6 +41,6 @@ func (r *Runtime) fillSubscr(s *icSites, e int, inst Value, k int) {
 		r.dictOwn[k] = own
 	}
 	if cv, found := r.lookup(cls, subscrNames[k]); found && cv == own {
-		r.icSet(s, e, value.PyICSubscrBase, v, uint32(cls[1]), 0, 0, 0, Value{})
+		r.icSet(s, e, value.PyICSubscrBase, v, uint32(cls.Payload), 0, 0, 0, Value{})
 	}
 }

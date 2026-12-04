@@ -42,14 +42,14 @@ var b64Decode = func() (t [256]byte) {
 
 // asciiBuffer is ascii_buffer_converter: an ASCII str's bytes or a buffer's.
 func (r *Runtime) asciiBuffer(v Value) (string, error) {
-	if u := r.unwrap(v); u[0] == value.KindString {
-		s := r.m.ReadString(mem.Ref(u[1]))
+	if u := r.unwrap(v); u.Kind == value.KindString {
+		s := r.m.ReadString(mem.Ref(u.Payload))
 		if !isASCII(s) {
 			return "", raise("ValueError", "string argument should contain only ASCII characters")
 		}
 		return s, nil
 	}
-	if u := r.unwrap(v); u[0] == model.KMemView {
+	if u := r.unwrap(v); u.Kind == model.KMemView {
 		if err := r.mvCheck(u); err != nil {
 			return "", err
 		}
@@ -59,7 +59,7 @@ func (r *Runtime) asciiBuffer(v Value) (string, error) {
 			return "", raise("TypeError", "argument should be a contiguous buffer, not '%s'", r.typeName(v))
 		}
 	}
-	if u := r.unwrap(v); !isBytesLike(u) && u[0] != model.KMemView && !r.isBuffer(u) {
+	if u := r.unwrap(v); !isBytesLike(u) && u.Kind != model.KMemView && !r.isBuffer(u) {
 		return "", raise("TypeError", "argument should be bytes, buffer or ASCII string, not '%s'", r.typeName(v))
 	}
 	b, err := r.ioBuffer(v, "")
@@ -92,7 +92,7 @@ func binasciiPositional(name string, lo, hi int, fn func(r *Runtime, a []Value) 
 }
 
 func (r *Runtime) flag(v Value, dflt bool) (bool, error) {
-	if v[0] == 0 {
+	if v.Kind == 0 {
 		return dflt, nil
 	}
 	return r.truth(v)
@@ -313,7 +313,7 @@ func init() {
 				return Value{}, err
 			}
 			per := 1
-			if a[2][0] != 0 {
+			if a[2].Kind != 0 {
 				if per, err = r.clinicInt(a[2]); err != nil {
 					return Value{}, err
 				}

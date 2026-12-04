@@ -155,7 +155,7 @@ func TestGenericKernels(t *testing.T) {
 		}
 		return out
 	}
-	reprFn := Value{model.KBuiltin, uint64(globalBuiltins["repr"])}
+	reprFn := Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["repr"])}
 	repr := func(v Value) string {
 		rv, err := r.Call(reprFn, []Value{v}, nil, nil)
 		if err != nil {
@@ -168,7 +168,7 @@ func TestGenericKernels(t *testing.T) {
 		return r.typeName(v) + " " + genericAddr.ReplaceAllString(s, "")
 	}
 	items := func(v Value) []Value {
-		if v[0] != model.KList && v[0] != model.KTuple {
+		if v.Kind != model.KList && v.Kind != model.KTuple {
 			return nil
 		}
 		xs, err := r.Items(v)
@@ -257,7 +257,7 @@ func TestGenericKernels(t *testing.T) {
 			var pool []Value
 			if bind.Holder == "builtins" {
 				id, ok := globalBuiltins[bind.Name]
-				callee, pool = Value{model.KBuiltin, uint64(id)}, globals
+				callee, pool = Value{Kind: model.KBuiltin, Payload: uint64(id)}, globals
 				if ty, isType := typeIDs[bind.Name]; !ok && isType {
 					callee, ok = typeValue(ty), true
 				}
@@ -269,7 +269,7 @@ func TestGenericKernels(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s: no function %s.%s", d.Name, bind.Holder, bind.Name)
 				}
-				callee, pool = Value{model.KBuiltin, uint64(id)}, globals
+				callee, pool = Value{Kind: model.KBuiltin, Payload: uint64(id)}, globals
 			} else {
 				ok := genericHolders[bind.Holder]
 				id, found := pyKernelIndex(bind.Holder, bind.Name)
@@ -284,7 +284,7 @@ func TestGenericKernels(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				callee = Value{model.KBuiltin, uint64(id)}
+				callee = Value{Kind: model.KBuiltin, Payload: uint64(id)}
 				if pool, err = r.Items(l); err != nil {
 					t.Fatal(err)
 				}
@@ -317,9 +317,9 @@ func TestGenericKernels(t *testing.T) {
 				r.deathPoint()
 				bDelta := delta(bBefore, counts(b, shared))
 				aBefore := counts(a, shared)
-				region := []value.Value{{}, value.FromPair(callee)}
+				region := []value.Value{{}, callee}
 				for _, x := range a {
-					region = append(region, value.FromPair(x))
+					region = append(region, x)
 				}
 				// Each run has an allocation buffer readied, as an exit to Go readies one, and a core
 				// kernel that asks for more room runs again once it has it, as the runner runs it.
@@ -352,7 +352,7 @@ func TestGenericKernels(t *testing.T) {
 					return
 				}
 				answered++
-				r.hold(ans.Pair())
+				r.hold(ans)
 				r.deathPoint()
 				aDelta := delta(aBefore, counts(a, shared))
 				shown := make([]string, len(in))
@@ -361,10 +361,10 @@ func TestGenericKernels(t *testing.T) {
 				}
 				call := fmt.Sprintf("%s.%s(%s)", bind.Holder, bind.Name, strings.Join(shown, ", "))
 				if raised != nil {
-					t.Errorf("%s: %s answered %s, the builtin raised %v", d.Name, call, repr(ans.Pair()), raised)
+					t.Errorf("%s: %s answered %s, the builtin raised %v", d.Name, call, repr(ans), raised)
 					return
 				}
-				got := ans.Pair()
+				got := ans
 				if bind.Holder == "builtins" && bind.Name == "id" {
 					// An object's id is its identity: the builtin's on the kernel's own arguments.
 					if want, raised = r.Call(callee, a, nil, nil); raised != nil {

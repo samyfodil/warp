@@ -35,10 +35,10 @@ func (r *Runtime) osErrorClass(id int, args []Value) int {
 	if no, ok, err := r.winerrorArg(args); ok && err == nil {
 		e = Int(no)
 	}
-	if e[0] != model.KInt && e[0] != model.KBool {
+	if e.Kind != model.KInt && e.Kind != model.KBool {
 		return id
 	}
-	if name, ok := r.errnos().class[int64(e[1])]; ok {
+	if name, ok := r.errnos().class[int64(e.Payload)]; ok {
 		return typeIDs[name]
 	}
 	return id
@@ -51,7 +51,7 @@ func (r *Runtime) winerrorArg(args []Value) (int64, bool, error) {
 		return 0, false, nil
 	}
 	w := r.unwrap(args[3])
-	if w[0] != model.KInt && w[0] != model.KBool {
+	if w.Kind != model.KInt && w.Kind != model.KBool {
 		return 0, false, nil
 	}
 	n, err := r.clinicLong(w)
@@ -80,22 +80,22 @@ func (r *Runtime) osInit(e Value, id int, args []Value) error {
 				if err != nil {
 					return err
 				}
-				r.setExcField(mem.Ref(e[1]), excArgsF, t)
+				r.setExcField(mem.Ref(e.Payload), excArgsF, t)
 			}
 		}
-		if n >= 3 && args[2][0] != model.KNone {
+		if n >= 3 && args[2].Kind != model.KNone {
 			if id == typeIDs["BlockingIOError"] && isIntLike(args[2]) {
 				fields[4] = args[2]
 			} else {
 				fields[2] = args[2]
-				if n == 5 && args[4][0] != model.KNone {
+				if n == 5 && args[4].Kind != model.KNone {
 					fields[3] = args[4]
 				}
 				t, err := r.newTuple([]Value{fields[0], args[1]})
 				if err != nil {
 					return err
 				}
-				r.setExcField(mem.Ref(e[1]), excArgsF, t)
+				r.setExcField(mem.Ref(e.Payload), excArgsF, t)
 			}
 		}
 	}
@@ -104,30 +104,30 @@ func (r *Runtime) osInit(e Value, id int, args []Value) error {
 
 func (r *Runtime) setOSFields(e Value, fields []Value) error {
 	for i := range fields {
-		if fields[i][0] == 0 {
-			fields[i] = value.Hole.Pair()
+		if fields[i].Kind == 0 {
+			fields[i] = value.Hole
 		}
 	}
 	t, err := r.newTuple(fields)
 	if err != nil {
 		return err
 	}
-	ref := mem.Ref(e[1])
+	ref := mem.Ref(e.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkOSError); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(t))
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, t)
 		return nil
 	}
 	k, err := r.internKey(pkOSError)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(ref), k, value.FromPair(t), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(ref), k, t, value.PropPrivate|value.PropWritable)
 }
 
 // osFields is an OSError's fields, nil for an exception that has none.
 func (r *Runtime) osFieldsOf(e Value) []Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(e[1]), pkOSError); ok {
-		return r.tupleItems(r.heap.EntryRaw(cell, off).Pair())
+	if cell, off, ok := r.privateEntry(mem.Ref(e.Payload), pkOSError); ok {
+		return r.tupleItems(r.heap.EntryRaw(cell, off))
 	}
 	return nil
 }
@@ -144,14 +144,14 @@ func (r *Runtime) osField(name string) int {
 // osAttr reads one of an OSError's fields.
 func (r *Runtime) osAttr(e Value, name string) (Value, bool, error) {
 	i := r.osField(name)
-	if i < 0 || !isOSErrorType(r.excType(mem.Ref(e[1]))) {
+	if i < 0 || !isOSErrorType(r.excType(mem.Ref(e.Payload))) {
 		return Value{}, false, nil
 	}
 	v := None
 	if fs := r.osFieldsOf(e); fs != nil && i < len(fs) {
 		v = fs[i]
 	}
-	if value.FromPair(v).IsMissing() {
+	if v.IsMissing() {
 		if name == "characters_written" {
 			return Value{}, true, raise("AttributeError", "characters_written")
 		}
@@ -163,7 +163,7 @@ func (r *Runtime) osAttr(e Value, name string) (Value, bool, error) {
 // setOSAttr writes one of an OSError's fields.
 func (r *Runtime) setOSAttr(e Value, name string, v Value) (bool, error) {
 	i := r.osField(name)
-	if i < 0 || !isOSErrorType(r.excType(mem.Ref(e[1]))) {
+	if i < 0 || !isOSErrorType(r.excType(mem.Ref(e.Payload))) {
 		return false, nil
 	}
 	fs := r.osFieldsOf(e)
@@ -199,8 +199,8 @@ func (r *Runtime) osStr(e Value) (string, bool) {
 		}
 		return s
 	}
-	given := func(v Value) bool { return v[0] != model.KNone && !value.FromPair(v).IsMissing() }
-	if len(fs) > osWinerror && r.platform() == "windows" && !value.FromPair(fs[osWinerror]).IsMissing() {
+	given := func(v Value) bool { return v.Kind != model.KNone && !v.IsMissing() }
+	if len(fs) > osWinerror && r.platform() == "windows" && !fs[osWinerror].IsMissing() {
 		// winerror has the priority over errno.
 		switch w := fs[osWinerror]; {
 		case given(filename):
@@ -209,18 +209,18 @@ func (r *Runtime) osStr(e Value) (string, bool) {
 				s += " -> " + r.repr(filename2)
 			}
 			return s, true
-		case strerror[0] != 0 && !value.FromPair(strerror).IsMissing():
+		case strerror.Kind != 0 && !strerror.IsMissing():
 			return "[WinError " + str(w) + "] " + str(strerror), true
 		}
 	}
 	switch {
-	case filename[0] != model.KNone && !value.FromPair(filename).IsMissing():
+	case filename.Kind != model.KNone && !filename.IsMissing():
 		s := "[Errno " + str(errno) + "] " + str(strerror) + ": " + r.repr(filename)
-		if filename2[0] != model.KNone && !value.FromPair(filename2).IsMissing() {
+		if filename2.Kind != model.KNone && !filename2.IsMissing() {
 			s += " -> " + r.repr(filename2)
 		}
 		return s, true
-	case errno[0] != model.KNone && strerror[0] != model.KNone:
+	case errno.Kind != model.KNone && strerror.Kind != model.KNone:
 		return "[Errno " + str(errno) + "] " + str(strerror), true
 	}
 	return "", false

@@ -180,7 +180,7 @@ func init() {
 			return Value{}, err
 		}
 		cat, ok := r.localeCat(int64(c))
-		query := len(args) == 1 || args[1][0] == model.KNone
+		query := len(args) == 1 || args[1].Kind == model.KNone
 		if !ok {
 			if query {
 				return Value{}, r.localeError("locale query failed")
@@ -268,7 +268,7 @@ func init() {
 			{"int_frac_digits", Int(127)}, {"frac_digits", Int(127)}, {"p_cs_precedes", Int(127)}, {"p_sep_by_space", Int(127)},
 			{"n_cs_precedes", Int(127)}, {"n_sep_by_space", Int(127)}, {"p_sign_posn", Int(127)}, {"n_sign_posn", Int(127)},
 			{"decimal_point", r.mustStr(".")}, {"thousands_sep", r.mustStr("")}, {"grouping", empty2}} {
-			if err := r.dictSetStr(mem.Ref(d[1]), kv.k, kv.v); err != nil {
+			if err := r.dictSetStr(mem.Ref(d.Payload), kv.k, kv.v); err != nil {
 				return Value{}, err
 			}
 		}
@@ -348,12 +348,12 @@ func init() {
 			}
 			msg := args[0]
 			if n > 1 {
-				if d := args[0]; r.unwrap(d)[0] != value.KindString && d[0] != model.KNone {
+				if d := args[0]; r.unwrap(d).Kind != value.KindString && d.Kind != model.KNone {
 					return Value{}, raise("TypeError", "%s() argument 1 must be str or None, not %s", name, r.typeName(d))
 				}
 				msg = args[1]
 			}
-			if r.unwrap(msg)[0] != value.KindString {
+			if r.unwrap(msg).Kind != value.KindString {
 				if n == 1 {
 					return Value{}, raise("TypeError", "%s() argument must be str, not %s", name, r.typeName(msg))
 				}
@@ -410,7 +410,7 @@ func init() {
 		if err := arity("textdomain", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		if args[0][0] != model.KNone {
+		if args[0].Kind != model.KNone {
 			text, ok := r.strValue(args[0])
 			if !ok {
 				return Value{}, raise("TypeError", "textdomain() argument must be str or None, not %s", r.typeName(args[0]))
@@ -426,10 +426,10 @@ func init() {
 		if err := arity("bindtextdomain", args, 2, 2); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "bindtextdomain() argument 1 must be str, not %s", r.typeName(args[0]))
 		}
-		if args[1][0] == model.KNone {
+		if args[1].Kind == model.KNone {
 			return r.newStr("/usr/share/locale")
 		}
 		return args[1], nil

@@ -85,7 +85,7 @@ func (r *Runtime) entryStat(self Value, follow bool) (Value, error) {
 	if follow {
 		key = "_stat"
 	}
-	if v := r.attr(self, key); v[0] != 0 && v[0] != model.KNone {
+	if v := r.attr(self, key); v.Kind != 0 && v.Kind != model.KNone {
 		return v, nil
 	}
 	if follow {
@@ -103,7 +103,7 @@ func (r *Runtime) entryStat(self Value, follow bool) (Value, error) {
 	if err := r.convertPath(p, pv); err != nil {
 		return Value{}, err
 	}
-	host, err := r.at(p, int(int64(r.attr(self, "_dirfd")[1])))
+	host, err := r.at(p, int(int64(r.attr(self, "_dirfd").Payload)))
 	var fi fs.FileInfo
 	if err == nil {
 		fi, err = r.statPath(host, follow)
@@ -119,7 +119,7 @@ func (r *Runtime) entryStat(self Value, follow bool) (Value, error) {
 }
 
 func (r *Runtime) entryType(self Value) uint32 {
-	return uint32(int64(r.attr(self, "_type")[1]))
+	return uint32(int64(r.attr(self, "_type").Payload))
 }
 
 // entryIs answers is_dir and is_file: from the type the directory gave, following a link only
@@ -148,7 +148,7 @@ func (r *Runtime) entryTest(self Value, follow bool, want uint32) (Value, error)
 			}
 			return Value{}, err
 		}
-		t = uint32(int64(r.tupleItems(r.unwrap(st))[0][1])) & syscall.S_IFMT
+		t = uint32(int64(r.tupleItems(r.unwrap(st))[0].Payload)) & syscall.S_IFMT
 	}
 	return Bool(t == want), nil
 }
@@ -207,11 +207,11 @@ func init() {
 	}))
 	next := func(r *Runtime, args []Value) (Value, error) {
 		self := args[0]
-		l, i := r.attr(self, "_ents"), int(int64(r.attr(self, "_i")[1]))
-		if l[0] != model.KList || i >= r.listLen(mem.Ref(l[1])) {
+		l, i := r.attr(self, "_ents"), int(int64(r.attr(self, "_i").Payload))
+		if l.Kind != model.KList || i >= r.listLen(mem.Ref(l.Payload)) {
 			return Value{}, raise("StopIteration", "")
 		}
-		t := r.tupleItems(r.listAt(mem.Ref(l[1]), i))
+		t := r.tupleItems(r.listAt(mem.Ref(l.Payload), i))
 		if err := r.setAttr(self, "_i", Int(int64(i+1))); err != nil {
 			return Value{}, err
 		}

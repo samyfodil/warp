@@ -12,7 +12,7 @@ import (
 // for a callee of the same code. No keyword may name a positional-only parameter.
 func (r *Runtime) fillCallKw(s *icSites, e int, frame mem.Ref, b, first, npos, nkw int) {
 	callee := r.get(frame, b)
-	if e < 0 || callee[0] != value.KindFunction || !r.icTakesFills(s, e) {
+	if e < 0 || callee.Kind != value.KindFunction || !r.icTakesFills(s, e) {
 		return
 	}
 	fi := r.funcIndex(callee)
@@ -28,7 +28,7 @@ func (r *Runtime) fillCallKw(s *icSites, e int, frame mem.Ref, b, first, npos, n
 		return
 	}
 	for i := range nkw {
-		if r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i)[1])) != pf.Params[n+i] {
+		if r.nameString(mem.Ref(r.get(frame, b+1+npos+nkw+i).Payload)) != pf.Params[n+i] {
 			return
 		}
 	}

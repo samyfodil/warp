@@ -78,7 +78,7 @@ func init() {
 				return Value{}, err
 			}
 		}
-		return None, r.dictSet(mem.Ref(r.ioField(st, plDict)[1]), Int(int64(fd)), Int(int64(mask)))
+		return None, r.dictSet(mem.Ref(r.ioField(st, plDict).Payload), Int(int64(fd)), Int(int64(mask)))
 	})
 	ioDef(pl, "modify", func(r *Runtime, args []Value) (Value, error) {
 		st, err := self(r, args, "modify")
@@ -96,7 +96,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		d := mem.Ref(r.ioField(st, plDict)[1])
+		d := mem.Ref(r.ioField(st, plDict).Payload)
 		if _, ok, err := r.dictGet(d, Int(int64(fd))); err != nil || !ok {
 			if err == nil {
 				err = r.osErr(syscall.ENOENT)
@@ -117,7 +117,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		ok, err := r.dictDelete(mem.Ref(r.ioField(st, plDict)[1]), Int(int64(fd)))
+		ok, err := r.dictDelete(mem.Ref(r.ioField(st, plDict).Payload), Int(int64(fd)))
 		if err == nil && !ok {
 			err = r.keyError(Int(int64(fd)))
 		}
@@ -133,7 +133,7 @@ func init() {
 		}
 		ms := -1
 		var deadline time.Time
-		if len(args) == 2 && args[1][0] != model.KNone {
+		if len(args) == 2 && args[1].Kind != model.KNone {
 			ns, err := r.pyTimeFromObject(args[1], time.Millisecond)
 			if err != nil {
 				if r.errIs(err, "TypeError") {
@@ -153,12 +153,12 @@ func init() {
 		if r.ioInt(st, plRunning) != 0 {
 			return Value{}, raise("RuntimeError", "concurrent poll() invocation")
 		}
-		keys, vals := r.dictRecords(mem.Ref(r.ioField(st, plDict)[1]))
+		keys, vals := r.dictRecords(mem.Ref(r.ioField(st, plDict).Payload))
 		fds := make([]int, len(keys))
 		events := make([]int16, len(keys))
 		for i := range keys {
-			fds[i] = int(int64(keys[i][1]))
-			events[i] = int16(uint16(int64(vals[i][1])))
+			fds[i] = int(int64(keys[i].Payload))
+			events[i] = int16(uint16(int64(vals[i].Payload)))
 		}
 		r.ioSetInt(st, plRunning, 1)
 		revents, err := r.hostPoll(fds, events, ms, deadline)
@@ -283,8 +283,8 @@ func (r *Runtime) unsignedShort(v Value) (int, error) {
 // rounded as _PyTime_ROUND_TIMEOUT: nanoseconds from a float or an int.
 func (r *Runtime) pyTimeFromObject(v Value, unit time.Duration) (int64, error) {
 	u := r.unwrap(v)
-	if u[0] == model.KFloat {
-		d := math.Float64frombits(u[1])
+	if u.Kind == model.KFloat {
+		d := math.Float64frombits(u.Payload)
 		if math.IsNaN(d) {
 			return 0, raise("ValueError", "Invalid value NaN (not a number)")
 		}
@@ -408,7 +408,7 @@ func (r *Runtime) hostWaitSliced(ms int, deadline time.Time, wait func(ms int) (
 func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 	ms := -1
 	var deadline time.Time
-	if timeout[0] != model.KNone {
+	if timeout.Kind != model.KNone {
 		ns, err := r.pyTimeFromObject(timeout, time.Second)
 		if err != nil {
 			if r.errIs(err, "TypeError") {
@@ -427,7 +427,7 @@ func (r *Runtime) selectSelect(rl, wl, xl, timeout Value) (Value, error) {
 	var fds [3][]int
 	for k, l := range lists {
 		u := r.unwrap(l)
-		if u[0] != model.KList && u[0] != model.KTuple {
+		if u.Kind != model.KList && u.Kind != model.KTuple {
 			if _, err := r.getIter(l); err != nil {
 				if r.errIs(err, "TypeError") {
 					return Value{}, raise("TypeError", "arguments 1-3 must be sequences")

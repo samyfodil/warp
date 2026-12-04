@@ -85,12 +85,31 @@ const stackWalkMax = 1 << 16
 // and most builtins do none of that. Whatever reads or pushes one of them flushes first (flushHost),
 // and sees what an eager call would have left.
 type pendingHost struct {
-	set, parked bool // parked: the driver made the handoff's exit
-	fast        bool // a fast variant's call (GoCall), whose activation and code are vm.fast's
-	frame       mem.Ref
-	idx         int
-	ip          uint32
+	set   bool
+	how   pendHow
+	frame mem.Ref
+	idx   int
+	ip    uint32
+	// A lazy call's (pendLazy) own: the callee's function cell, module, realm saves and stack top, and the frame mark
+	// and function cell it replaces once its activation is made (activateHost).
+	cell    uint32
+	mid     int
+	realm   int
+	sp      uint64
+	markOld uintptr
+	cellOld uint32
 }
+
+// pendHow is what made a pending host call, and so what flushing it makes of its activation.
+type pendHow uint8
+
+const (
+	pendEager     pendHow = iota // hostCall: its host activation made when the call is
+	pendParked                   // the driver made the handoff's exit
+	pendFast                     // a fast variant's call (GoCall), whose activation and code are vm.fast's
+	pendLazy                     // a call GoCall makes in place, its host activation made when read
+	pendLazyAwake                // pendLazy with its host activation made (activateHost)
+)
 
 // hostSave is what a flushed host call (flushHost) replaced, which endHost puts back.
 type hostSave struct {
@@ -101,6 +120,11 @@ type hostSave struct {
 	exit                                uint32
 	pushed                              bool
 	segs, deopts                        int
+	// A lazy call (pendLazy) keeps what its return puts back: the stack top, running activation and module, the realm saves and frame mark.
+	sp, cur        uint64
+	mid, realmMark int
+	markOld        uintptr
+	cellOld        uint32
 }
 
 // flushHost makes the pending host call's bookkeeping, if one is pending (makeHost).
@@ -110,20 +134,49 @@ func (vm *VM) flushHost() {
 	}
 }
 
+// activateHost makes a lazy pending call's (pendLazy) host activation the innermost: its frame mark,
+// where the stack top stood when it was made, and its function cell replace the enclosing activation's,
+// which the call's return gives back. What sets either (enterHostActivation, then the host call that
+// follows it) makes it first.
+func (vm *VM) activateHost() {
+	if p := &vm.pendHost; p.set && p.how == pendLazy {
+		p.how, p.markOld, p.cellOld = pendLazyAwake, vm.hostFrameMark, vm.hostCell
+		vm.hostFrameMark, vm.hostCell = uintptr(p.sp)-vm.mem.StackBase(), p.cell
+	}
+}
+
+// runningHostCell is the function cell of the host function running: a lazy pending call's own, until
+// its activation is made.
+func (vm *VM) runningHostCell() uint32 {
+	if p := &vm.pendHost; p.set && p.how == pendLazy {
+		return p.cell
+	}
+	return vm.hostCell
+}
+
 // makeHost makes the pending host call's bookkeeping: its handoff exit, its caller's segment and
 // deopt frame, and its activation the running one.
 func (vm *VM) makeHost() {
 	p := &vm.pendHost
+	frame, idx, ip, parked := p.frame, p.idx, p.ip, p.how == pendParked
+	lazy := p.how >= pendLazy
+	if lazy {
+		vm.activateHost()
+	}
 	p.set = false
-	frame, idx, ip, parked := p.frame, p.idx, p.ip, p.parked
-	if p.fast {
+	if p.how == pendFast {
 		// The call's return ends what this makes (fastRestore).
 		l := &vm.fast
 		frame, idx, ip, parked = mem.Ref(uint32(l.cur)), int(uint32(l.cur>>32)), load.HandoffPC(l.code), false
 		l.flushed, l.saves = true, len(vm.hostSaves)
 	}
 	s := hostSave{activeFrame: vm.activeFrame, callIPFrame: vm.callIPFrame, dispFrame: vm.dispFrame, activeFunc: vm.activeFunc,
-		callIP: vm.callIP, activeLowered: vm.activeLowered, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames)}
+		callIP: vm.callIP, activeLowered: vm.activeLowered, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames),
+	}
+	if lazy {
+		s.sp, s.cur, s.mid, s.realmMark, s.markOld = p.sp, uint64(frame)|uint64(idx)<<32, p.mid, p.realm, p.markOld
+		s.cellOld = p.cellOld
+	}
 	if !parked {
 		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(frame), idx, int32(ip)), true
 	}

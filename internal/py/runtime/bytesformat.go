@@ -21,7 +21,7 @@ func (r *Runtime) bytesPercent(format string, args Value) (string, error) {
 	arglen, argidx := -1, -2
 	base := r.unwrap(args)
 	var items []Value
-	if base[0] == model.KTuple {
+	if base.Kind == model.KTuple {
 		var err error
 		if items, err = r.items(base); err != nil {
 			return "", err
@@ -30,7 +30,7 @@ func (r *Runtime) bytesPercent(format string, args Value) (string, error) {
 	}
 	var dict Value
 	// A type with mp_subscript other than tuple, bytes, str and bytearray serves %(key)s.
-	switch base[0] {
+	switch base.Kind {
 	case model.KTuple, model.KBytes, value.KindString, model.KByteArray:
 	case model.KDict, model.KList, model.KMemView, model.KRange:
 		dict = args
@@ -70,7 +70,7 @@ func (r *Runtime) bytesPercent(format string, args Value) (string, error) {
 			continue
 		}
 		if i < len(format) && format[i] == '(' {
-			if dict[0] == 0 {
+			if dict.Kind == 0 {
 				return "", raise("TypeError", "format requires a mapping")
 			}
 			i++
@@ -313,11 +313,11 @@ func (r *Runtime) bytesPercent(format string, args Value) (string, error) {
 		if width > n {
 			res.WriteString(strings.Repeat(" ", width-n))
 		}
-		if dict[0] != 0 && argidx < arglen {
+		if dict.Kind != 0 && argidx < arglen {
 			return "", raise("TypeError", "not all arguments converted during bytes formatting")
 		}
 	}
-	if argidx < arglen && dict[0] == 0 {
+	if argidx < arglen && dict.Kind == 0 {
 		return "", raise("TypeError", "not all arguments converted during bytes formatting")
 	}
 	return res.String(), nil
@@ -325,7 +325,7 @@ func (r *Runtime) bytesPercent(format string, args Value) (string, error) {
 
 // bytesFormatObj is format_obj, %b and %s: a bytes-like object's content, or what __bytes__ gives.
 func (r *Runtime) bytesFormatObj(v Value) (string, error) {
-	if u := r.unwrap(v); u[0] == model.KBytes || u[0] == model.KByteArray {
+	if u := r.unwrap(v); u.Kind == model.KBytes || u.Kind == model.KByteArray {
 		return r.bytesOf(u), nil
 	}
 	if fn, ok := r.special(v, "__bytes__"); ok {
@@ -333,12 +333,12 @@ func (r *Runtime) bytesFormatObj(v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if u := r.unwrap(res); u[0] != model.KBytes {
+		if u := r.unwrap(res); u.Kind != model.KBytes {
 			return "", raise("TypeError", "__bytes__ returned non-bytes (type %s)", r.typeName(res))
 		}
 		return r.bytesOf(r.unwrap(res)), nil
 	}
-	if u := r.unwrap(v); u[0] == model.KMemView || r.isBuffer(u) {
+	if u := r.unwrap(v); u.Kind == model.KMemView || r.isBuffer(u) {
 		b, err := r.ioBuffer(v, "")
 		return string(b), err
 	}
@@ -412,7 +412,7 @@ func (r *Runtime) formatLong(n *big.Int, alt bool, prec int, typ byte) (string, 
 // numberCheck is PyNumber_Check: an int, float or complex, or an object with __index__, __int__ or
 // __float__.
 func (r *Runtime) numberCheck(v Value) bool {
-	switch r.unwrap(v)[0] {
+	switch r.unwrap(v).Kind {
 	case model.KInt, value.KindBigInt, model.KBool, model.KFloat, model.KComplex:
 		return true
 	}
@@ -426,7 +426,7 @@ func (r *Runtime) numberCheck(v Value) bool {
 
 // byteConverter is byte_converter, %c: a one-byte bytes or bytearray, or an int in range(256).
 func (r *Runtime) byteConverter(v Value) (byte, error) {
-	if (v[0] == model.KBytes || v[0] == model.KByteArray) && len(r.bytesOf(v)) == 1 {
+	if (v.Kind == model.KBytes || v.Kind == model.KByteArray) && len(r.bytesOf(v)) == 1 {
 		return r.bytesOf(v)[0], nil
 	}
 	iv, err := r.toIndex(v)

@@ -48,7 +48,7 @@ func (r *Runtime) newTool(kind int, n int64, slots ...Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{model.KIter, uint64(ref)}), nil
+	return r.held(Value{Kind: model.KIter, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) toolKind(ref mem.Ref) int          { return int(r.intField(ref, 0)) }
@@ -59,23 +59,23 @@ func (r *Runtime) setTS(ref mem.Ref, i int, v Value) { r.setField(ref, 2+i, v) }
 
 // listInts reads a list of small ints (an itertools index state).
 func (r *Runtime) listInts(l Value) []int {
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	out := make([]int, r.listLen(ref))
 	for i := range out {
-		out[i] = int(int64(r.listAt(ref, i)[1]))
+		out[i] = int(int64(r.listAt(ref, i).Payload))
 	}
 	return out
 }
 
 func (r *Runtime) setListInts(l Value, xs []int) {
-	ref := mem.Ref(l[1])
+	ref := mem.Ref(l.Payload)
 	for i, x := range xs {
 		r.listSet(ref, i, Int(int64(x)))
 	}
 }
 
 func (r *Runtime) pick(pool Value, idx []int) (Value, error) {
-	ref := mem.Ref(pool[1])
+	ref := mem.Ref(pool.Payload)
 	vals := make([]Value, len(idx))
 	for i, j := range idx {
 		vals[i] = r.tupleAt(ref, j)
@@ -88,7 +88,7 @@ func (r *Runtime) nextTool(ref mem.Ref) (Value, bool, error) {
 		return r.nextItertool(ref)
 	}
 	fn := r.ts(ref, 0)
-	if fn[0] == model.KNone {
+	if fn.Kind == model.KNone {
 		return Value{}, false, nil
 	}
 	v, err := r.call(fn, nil)
@@ -127,7 +127,7 @@ func (r *Runtime) newCallable(kind uint64, sub int, n int64, a, b, c Value) (Val
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{kind, uint64(ref)}), nil
+	return r.held(Value{Kind: kind, Payload: uint64(ref)}), nil
 }
 
 // A callable's record: its sub-kind, a hit count (an lru_cache's), an integer, then three slots.
@@ -138,11 +138,11 @@ const (
 	callSlotF
 )
 
-func (r *Runtime) cs(v Value, i int) Value { return r.field(mem.Ref(v[1]), callSlotF+i) }
+func (r *Runtime) cs(v Value, i int) Value { return r.field(mem.Ref(v.Payload), callSlotF+i) }
 
 // callCallable calls one of the callable cells.
 func (r *Runtime) callCallable(f Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
-	switch f[0] {
+	switch f.Kind {
 	case model.KPartial:
 		return r.partialCall(f, pos, kwn, kwv)
 	case model.KCached:
@@ -164,7 +164,7 @@ func (r *Runtime) callCallable(f Value, pos []Value, kwn []string, kwv []Value) 
 func (r *Runtime) cachedCall(f Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
 	key := append([]Value(nil), pos...)
 	if len(kwn) > 0 {
-		key = append(key, Value{model.KNotImplemented, 1})
+		key = append(key, Value{Kind: model.KNotImplemented, Payload: 1})
 		for i, k := range kwn {
 			s, err := r.newStr(k)
 			if err != nil {
@@ -177,12 +177,12 @@ func (r *Runtime) cachedCall(f Value, pos []Value, kwn []string, kwv []Value) (V
 	if err != nil {
 		return Value{}, err
 	}
-	cache := mem.Ref(r.cs(f, 1)[1])
+	cache := mem.Ref(r.cs(f, 1).Payload)
 	if v, ok, err := r.dictGet(cache, k); err != nil || ok {
 		if ok {
 			// Re-inserting hashes the key, which may run Python and collect: v is held meanwhile.
 			r.hold(v)
-			r.setIntField(mem.Ref(f[1]), callHitsF, r.intField(mem.Ref(f[1]), callHitsF)+1)
+			r.setIntField(mem.Ref(f.Payload), callHitsF, r.intField(mem.Ref(f.Payload), callHitsF)+1)
 			// Most recently used goes last.
 			r.dictDelete(cache, k)
 			err = r.dictSet(cache, k, v)
@@ -190,10 +190,10 @@ func (r *Runtime) cachedCall(f Value, pos []Value, kwn []string, kwv []Value) (V
 		return v, err
 	}
 	misses := r.cs(f, 2)
-	if misses[0] != model.KInt {
+	if misses.Kind != model.KInt {
 		misses = Int(0)
 	}
-	r.setField(mem.Ref(f[1]), callSlotF+2, Int(int64(misses[1])+1))
+	r.setField(mem.Ref(f.Payload), callSlotF+2, Int(int64(misses.Payload)+1))
 	v, err := r.callKw(r.cs(f, 0), pos, kwn, kwv)
 	if err != nil {
 		return Value{}, err
@@ -202,7 +202,7 @@ func (r *Runtime) cachedCall(f Value, pos []Value, kwn []string, kwv []Value) (V
 	if err := r.dictSet(cache, k, v); err != nil {
 		return Value{}, err
 	}
-	if max := r.intField(mem.Ref(f[1]), callIntF); max >= 0 && int64(r.dictLen(cache)) > max {
+	if max := r.intField(mem.Ref(f.Payload), callIntF); max >= 0 && int64(r.dictLen(cache)) > max {
 		keys, _ := r.dictRecords(cache)
 		r.dictDelete(cache, keys[0])
 	}
@@ -214,21 +214,21 @@ func (r *Runtime) getterCall(f Value, obj Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	switch r.intField(mem.Ref(f[1]), callSubF) {
+	switch r.intField(mem.Ref(f.Payload), callSubF) {
 	case callMethod:
-		name := r.m.ReadString(mem.Ref(r.unwrap(args[0])[1]))
+		name := r.m.ReadString(mem.Ref(r.unwrap(args[0]).Payload))
 		fn, self, err := r.loadMethod(obj, name)
 		if err != nil {
 			return Value{}, err
 		}
 		call := args[1:]
-		if self[0] != model.KUnbound {
+		if self.Kind != model.KUnbound {
 			call = append([]Value{self}, call...)
 		}
 		var kwn []string
 		var kwv []Value
-		if kw := r.cs(f, 1); kw[0] == model.KDict {
-			keys, vals := r.dictRecords(mem.Ref(kw[1]))
+		if kw := r.cs(f, 1); kw.Kind == model.KDict {
+			keys, vals := r.dictRecords(mem.Ref(kw.Payload))
 			for i, k := range keys {
 				name, _ := r.strValue(k)
 				kwn, kwv = append(kwn, name), append(kwv, vals[i])
@@ -237,11 +237,11 @@ func (r *Runtime) getterCall(f Value, obj Value) (Value, error) {
 		return r.callKw(fn, call, kwn, kwv)
 	}
 	one := func(a Value) (Value, error) {
-		if r.intField(mem.Ref(f[1]), callSubF) == getItem {
+		if r.intField(mem.Ref(f.Payload), callSubF) == getItem {
 			return r.getItem(obj, a)
 		}
 		v := obj
-		for _, part := range strings.Split(r.m.ReadString(mem.Ref(a[1])), ".") {
+		for _, part := range strings.Split(r.m.ReadString(mem.Ref(a.Payload)), ".") {
 			var err error
 			if v, err = r.getAttr(v, part); err != nil {
 				return Value{}, err
@@ -310,7 +310,7 @@ func functoolsModule() {
 }
 
 func (r *Runtime) isCallable(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case value.KindFunction, model.KBuiltin, model.KType, model.KClass, model.KMeth,
 		model.KPartial, model.KCached, model.KCmpKey, model.KGetter, model.KAlias, model.KWeakRef:
 		return true
@@ -408,7 +408,7 @@ func operatorModule() {
 	})
 	fixed("delitem", 2, func(r *Runtime, args []Value) (Value, error) { return None, r.delItem(args[0], args[1]) })
 	fixed("abs", 1, func(r *Runtime, args []Value) (Value, error) {
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["abs"])}, args)
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["abs"])}, args)
 	})
 	fixed("index", 1, func(r *Runtime, args []Value) (Value, error) { return r.indexValue(args[0]) })
 	fixed("countOf", 2, func(r *Runtime, args []Value) (Value, error) {
@@ -466,7 +466,7 @@ func operatorModule() {
 	mc := modFn("_operator", "methodcaller", nil)
 	builtins[mc].fn = func(r *Runtime, args []Value) (Value, error) { return builtins[mc].kw(r, args, nil, nil) }
 	builtins[mc].kw = func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
-		if len(args) == 0 || r.unwrap(args[0])[0] != value.KindString {
+		if len(args) == 0 || r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "method name must be a string")
 		}
 		t, err := r.newTuple(args)
@@ -478,7 +478,7 @@ func operatorModule() {
 			return Value{}, err
 		}
 		for i, k := range kwn {
-			if err := r.dictSetStr(mem.Ref(d[1]), k, kwv[i]); err != nil {
+			if err := r.dictSetStr(mem.Ref(d.Payload), k, kwv[i]); err != nil {
 				return Value{}, err
 			}
 		}

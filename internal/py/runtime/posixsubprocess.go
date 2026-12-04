@@ -58,7 +58,7 @@ func (r *Runtime) reapFailedSpawn(pid int) (int, int, bool) {
 // fsConverter is PyUnicode_FSConverter: a path as the host's bytes.
 func (r *Runtime) fsConverter(v Value) (string, error) {
 	p := r.unwrap(v)
-	if p[0] != value.KindString && p[0] != model.KBytes {
+	if p.Kind != value.KindString && p.Kind != model.KBytes {
 		f, ok := r.specialAny(v, "__fspath__")
 		if !ok {
 			return "", raise("TypeError", "expected str, bytes or os.PathLike object, not %s", r.typeName(v))
@@ -67,14 +67,14 @@ func (r *Runtime) fsConverter(v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if p = r.unwrap(res); p[0] != value.KindString && p[0] != model.KBytes {
+		if p = r.unwrap(res); p.Kind != value.KindString && p.Kind != model.KBytes {
 			return "", raise("TypeError", "expected %s.__fspath__() to return str or bytes, not %s", r.typeName(v), r.typeName(res))
 		}
 	}
 	var s string
-	if p[0] == value.KindString {
+	if p.Kind == value.KindString {
 		var err error
-		if s, err = r.fsEncode(r.m.ReadString(mem.Ref(p[1]))); err != nil {
+		if s, err = r.fsEncode(r.m.ReadString(mem.Ref(p.Payload))); err != nil {
 			return "", err
 		}
 	} else {
@@ -99,7 +99,7 @@ func (r *Runtime) bytesToCharpArray(v Value) ([]string, error) {
 			return nil, err
 		}
 		u := r.unwrap(item)
-		if u[0] != model.KBytes {
+		if u.Kind != model.KBytes {
 			return nil, raise("TypeError", "expected bytes, %s found", r.typeName(item))
 		}
 		s := r.bytesOf(u)
@@ -141,7 +141,7 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if args[3][0] != model.KTuple {
+	if args[3].Kind != model.KTuple {
 		return Value{}, raise("TypeError", "fork_exec() argument 4 must be tuple, not %s", r.typeName(args[3]))
 	}
 	fdArgs := make([]int, 8)
@@ -171,7 +171,7 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 	if _, err := r.truth(args[22]); err != nil {
 		return Value{}, err
 	}
-	if args[21][0] != model.KNone {
+	if args[21].Kind != model.KNone {
 		return Value{}, raise("RuntimeError", "preexec_fn not supported: the child of a Go process cannot run Python before exec")
 	}
 	if closeFds && errpipeWrite < 3 {
@@ -180,7 +180,7 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 	keep := r.tupleItems(args[3])
 	prev := -1
 	for _, k := range keep {
-		if k[0] != model.KInt && k[0] != model.KBool && k[0] != value.KindBigInt {
+		if k.Kind != model.KInt && k.Kind != model.KBool && k.Kind != value.KindBigInt {
 			return Value{}, raise("ValueError", "bad value(s) in fds_to_keep")
 		}
 		n := r.bigOf(k)
@@ -194,10 +194,10 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 		return Value{}, err
 	}
 	var argv []string
-	if args[0][0] != model.KNone {
+	if args[0].Kind != model.KNone {
 		u := r.unwrap(args[0])
 		// PySequence_Fast(process_args, "argv must be a tuple").
-		if u[0] != model.KList && u[0] != model.KTuple {
+		if u.Kind != model.KList && u.Kind != model.KTuple {
 			if _, err := r.getIter(args[0]); err != nil {
 				if r.errIs(err, "TypeError") {
 					return Value{}, raise("TypeError", "argv must be a tuple")
@@ -218,7 +218,7 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 		}
 	}
 	var env []string
-	hasEnv := args[5][0] != model.KNone
+	hasEnv := args[5].Kind != model.KNone
 	if hasEnv {
 		if env, err = r.bytesToCharpArray(args[5]); err != nil {
 			return Value{}, err
@@ -231,7 +231,7 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 	if werr != nil {
 		dir = ""
 	}
-	cwdGiven := args[4][0] != model.KNone
+	cwdGiven := args[4].Kind != model.KNone
 	if cwdGiven {
 		cwd, err := r.fsConverter(args[4])
 		if err != nil {
@@ -240,17 +240,17 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 		dir = r.resolve(cwd)
 	}
 	attr := &hostos.SpawnAttr{Dir: dir, Setsid: callSetsid, Pgid: pgid, Setpgid: pgid >= 0, Uid: -1, Gid: -1, Umask: childUmask}
-	if args[18][0] != model.KNone {
-		if args[18][0] != model.KList {
+	if args[18].Kind != model.KNone {
+		if args[18].Kind != model.KList {
 			return Value{}, raise("TypeError", "setgroups argument must be a list")
 		}
-		groups := r.listVals(mem.Ref(args[18][1]))
+		groups := r.listVals(mem.Ref(args[18].Payload))
 		if len(groups) > 65536 {
 			return Value{}, raise("ValueError", "too many extra_groups")
 		}
 		attr.SetGroups = true
 		for _, g := range groups {
-			if g[0] != model.KInt && g[0] != model.KBool && g[0] != value.KindBigInt {
+			if g.Kind != model.KInt && g.Kind != model.KBool && g.Kind != value.KindBigInt {
 				return Value{}, raise("TypeError", "extra_groups must be integers")
 			}
 			id, err := r.idConverter(g, "gid")
@@ -260,19 +260,19 @@ func (r *Runtime) forkExec(args []Value) (Value, error) {
 			attr.Groups = append(attr.Groups, uint32(id))
 		}
 	}
-	if args[17][0] != model.KNone {
+	if args[17].Kind != model.KNone {
 		if attr.Gid, err = r.idConverter(args[17], "gid"); err != nil {
 			return Value{}, err
 		}
 	}
-	if args[19][0] != model.KNone {
+	if args[19].Kind != model.KNone {
 		if attr.Uid, err = r.idConverter(args[19], "uid"); err != nil {
 			return Value{}, err
 		}
 	}
 	keepSet := map[int]bool{}
 	for _, k := range keep {
-		keepSet[int(int64(k[1]))] = true
+		keepSet[int(int64(k.Payload))] = true
 	}
 	sp, ok := r.hostOS().Proc.(hostos.Spawner)
 	if !ok {

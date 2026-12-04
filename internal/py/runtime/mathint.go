@@ -149,7 +149,7 @@ func (r *Runtime) mathPerm(args []Value) (Value, error) {
 	if err := arity("perm", args, 1, 2); err != nil {
 		return Value{}, err
 	}
-	if len(args) == 1 || args[1][0] == model.KNone {
+	if len(args) == 1 || args[1].Kind == model.KNone {
 		return r.mathFactorial(args[:1])
 	}
 	n, k, err := r.combPerm(args)
@@ -359,17 +359,17 @@ func (t tripleLength) float() float64 {
 // sumprodFloats are a and b as sumprod's float path takes them: two floats, or a float and an exact
 // int or bool that converts to one.
 func (r *Runtime) sumprodFloats(a, b Value) (x, y float64, ok bool) {
-	exactInt := func(v Value) bool { return v[0] == model.KInt || v[0] == model.KBool || v[0] == value.KindBigInt }
+	exactInt := func(v Value) bool { return v.Kind == model.KInt || v.Kind == model.KBool || v.Kind == value.KindBigInt }
 	conv := func(v Value) (float64, bool) {
-		if v[0] == model.KFloat {
-			return math.Float64frombits(v[1]), true
+		if v.Kind == model.KFloat {
+			return math.Float64frombits(v.Payload), true
 		}
 		f, err := r.floatArg(v)
 		return f, err == nil
 	}
 	switch {
-	case a[0] == model.KFloat && (b[0] == model.KFloat || exactInt(b)):
-	case b[0] == model.KFloat && exactInt(a):
+	case a.Kind == model.KFloat && (b.Kind == model.KFloat || exactInt(b)):
+	case b.Kind == model.KFloat && exactInt(a):
 	default:
 		return 0, 0, false
 	}
@@ -486,9 +486,9 @@ func (r *Runtime) mathSumprod(args []Value) (Value, error) {
 // longOf is v's value when v is an exact int (not a bool) that fits a C long, as sumprod's int path
 // takes it.
 func (r *Runtime) longOf(v Value) (int64, bool) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt:
-		return int64(v[1]), r.fitsCLong(int64(v[1]))
+		return int64(v.Payload), r.fitsCLong(int64(v.Payload))
 	case value.KindBigInt:
 		return r.cLong(r.bigOf(v))
 	}

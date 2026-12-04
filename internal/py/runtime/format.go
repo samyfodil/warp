@@ -117,12 +117,12 @@ func specInt(s string) (int, error) {
 }
 
 func (r *Runtime) format(v Value, spec string) (string, error) {
-	if v[0] == model.KComplex {
+	if v.Kind == model.KComplex {
 		s, err := r.formatComplex(r.cplxOf(v), spec)
 		if err != nil {
 			return "", err
 		}
-		return r.m.ReadString(mem.Ref(s[1])), nil
+		return r.m.ReadString(mem.Ref(s.Payload)), nil
 	}
 	if fn, ok := r.special(v, "__format__"); ok {
 		s, err := r.newStr(spec)
@@ -150,7 +150,7 @@ func (r *Runtime) format(v Value, spec string) (string, error) {
 		return "", err
 	}
 	def := byte(0)
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, value.KindBigInt, model.KBool:
 		def = 'd'
 	case value.KindString:
@@ -159,13 +159,13 @@ func (r *Runtime) format(v Value, spec string) (string, error) {
 	if err := sp.checkGrouping(def); err != nil {
 		return "", err
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KInt, value.KindBigInt, model.KBool:
 		return r.formatInt(v, sp)
 	case model.KFloat:
-		return r.formatFloat(math.Float64frombits(v[1]), sp)
+		return r.formatFloat(math.Float64frombits(v.Payload), sp)
 	case value.KindString:
-		return r.formatStr(r.m.ReadString(mem.Ref(v[1])), sp)
+		return r.formatStr(r.m.ReadString(mem.Ref(v.Payload)), sp)
 	}
 	return "", raise("TypeError", "unsupported format string passed to %s.__format__", r.typeName(v))
 }
@@ -506,7 +506,7 @@ func trimZeros(s string) string {
 func (r *Runtime) convert(v Value, conv byte) (Value, error) {
 	switch conv {
 	case 's':
-		if v[0] == value.KindString {
+		if v.Kind == value.KindString {
 			return v, nil
 		}
 		return r.textOf(v, "__str__", false)
@@ -546,9 +546,9 @@ func (r *Runtime) percent(format string, args Value) (Value, error) {
 	base := r.unwrap(args)
 	_, getitem := r.special(args, "__getitem__")
 	switch {
-	case base[0] == model.KTuple:
+	case base.Kind == model.KTuple:
 		items, _ = r.items(base)
-	case base[0] == model.KDict || isInstance(args) && base[0] != value.KindString && getitem:
+	case base.Kind == model.KDict || isInstance(args) && base.Kind != value.KindString && getitem:
 		mapping, items = args, []Value{args}
 	default:
 		items = []Value{args}
@@ -576,7 +576,7 @@ func (r *Runtime) percent(format string, args Value) (Value, error) {
 		var v Value
 		haveV := false
 		if format[i] == '(' {
-			if mapping[0] == 0 {
+			if mapping.Kind == 0 {
 				return Value{}, raise("TypeError", "format requires a mapping")
 			}
 			// The key runs to the ')' closing the '(', nested parentheses included.
@@ -733,10 +733,10 @@ func (r *Runtime) percent(format string, args Value) (Value, error) {
 					}
 					return Value{}, err
 				}
-				if iv[0] != model.KInt || int64(iv[1]) < 0 || int64(iv[1]) > 0x10FFFF {
+				if iv.Kind != model.KInt || int64(iv.Payload) < 0 || int64(iv.Payload) > 0x10FFFF {
 					return Value{}, raise("OverflowError", "%%c arg not in range(0x110000)")
 				}
-				s = runeString(rune(int64(iv[1])))
+				s = runeString(rune(int64(iv.Payload)))
 			}
 			s, err = r.pad(s, "", sp, '>')
 		default:
@@ -750,7 +750,7 @@ func (r *Runtime) percent(format string, args Value) (Value, error) {
 		}
 		b.WriteString(s)
 	}
-	if next < len(items) && !usedMapping && args[0] != model.KDict {
+	if next < len(items) && !usedMapping && args.Kind != model.KDict {
 		return Value{}, raise("TypeError", "not all arguments converted during string formatting")
 	}
 	return r.newStr(b.String())
@@ -886,7 +886,7 @@ func (r *Runtime) formatField(name string, args []Value, kw map[string]Value, ma
 		if *manual {
 			return Value{}, raise("ValueError", "cannot switch from manual field specification to automatic field numbering")
 		}
-		if mapping[0] != model.KUnbound {
+		if mapping.Kind != model.KUnbound {
 			return Value{}, raise("ValueError", "Format string contains positional fields")
 		}
 		if *auto >= len(args) {
@@ -903,14 +903,14 @@ func (r *Runtime) formatField(name string, args []Value, kw map[string]Value, ma
 		if err != nil {
 			return Value{}, err
 		}
-		if mapping[0] != model.KUnbound {
+		if mapping.Kind != model.KUnbound {
 			return Value{}, raise("ValueError", "Format string contains positional fields")
 		}
 		if n >= len(args) {
 			return Value{}, raise("IndexError", "Replacement index %d out of range for positional args tuple", n)
 		}
 		v = args[n]
-	case mapping[0] != model.KUnbound:
+	case mapping.Kind != model.KUnbound:
 		k, err := r.newStr(head)
 		if err != nil {
 			return Value{}, err

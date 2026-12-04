@@ -16,29 +16,29 @@ import (
 // ArrayBuffer's shape (§7.44 step 9), an object cell whose internal cell is a resizable
 // TagArrayBuffer whose max byte length is its room, replaced by a larger one when it outgrows it.
 
-func isBytesLike(v Value) bool { return v[0] == model.KBytes || v[0] == model.KByteArray }
+func isBytesLike(v Value) bool { return v.Kind == model.KBytes || v.Kind == model.KByteArray }
 
 func (r *Runtime) baData(ref mem.Ref) mem.Ref { return mem.Ref(r.heap.ObjInternal(uint32(ref))) }
 
 // bytesOf is the content of a bytes or bytearray.
 func (r *Runtime) bytesOf(v Value) string {
-	if v[0] == model.KByteArray {
-		ab := r.baData(mem.Ref(v[1]))
+	if v.Kind == model.KByteArray {
+		ab := r.baData(mem.Ref(v.Payload))
 		n := int(r.m.ReadU32(ab, value.ABByteLenOff))
 		return string(r.m.Body(ab)[value.ABDataOff : value.ABDataOff+n])
 	}
-	return r.m.ReadString(mem.Ref(v[1]))
+	return r.m.ReadString(mem.Ref(v.Payload))
 }
 
 func (r *Runtime) newBytes(s string) (Value, error) {
-	if s == "" && r.emptyBytes[0] != 0 {
+	if s == "" && r.emptyBytes.Kind != 0 {
 		return r.emptyBytes, nil
 	}
 	ref, err := r.m.AllocString(value.TagString, s, uint32(len(s)))
 	if err != nil {
 		return Value{}, err
 	}
-	v := r.held(Value{model.KBytes, uint64(ref)})
+	v := r.held(Value{Kind: model.KBytes, Payload: uint64(ref)})
 	if s == "" {
 		r.emptyBytes = v
 	}
@@ -50,7 +50,7 @@ func (r *Runtime) newByteArray(s string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	v := r.held(Value{model.KByteArray, uint64(obj)})
+	v := r.held(Value{Kind: model.KByteArray, Payload: uint64(obj)})
 	return v, r.baStore(mem.Ref(obj), s)
 }
 
@@ -67,7 +67,7 @@ func (r *Runtime) newBytesKind(kind uint64, s string) (Value, error) {
 func (r *Runtime) baStore(ref mem.Ref, s string) error {
 	d := r.baData(ref)
 	if d != 0 && len(s) != int(r.m.ReadU32(d, value.ABByteLenOff)) {
-		if err := r.resizeCheck(Value{model.KByteArray, uint64(ref)}); err != nil {
+		if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
 			return err
 		}
 	}
@@ -140,7 +140,7 @@ func (r *Runtime) baWriteAt(ref mem.Ref, pos int, data []byte) error {
 	n := r.baLen(ref)
 	end := max(n, pos+len(data))
 	if end != n {
-		if err := r.resizeCheck(Value{model.KByteArray, uint64(ref)}); err != nil {
+		if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
 			return err
 		}
 	}
@@ -160,7 +160,7 @@ func (r *Runtime) baTruncate(ref mem.Ref, n int) error {
 	if n >= r.baLen(ref) {
 		return nil
 	}
-	if err := r.resizeCheck(Value{model.KByteArray, uint64(ref)}); err != nil {
+	if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
 		return err
 	}
 	r.m.WriteU32(r.baData(ref), value.ABByteLenOff, uint32(n))
@@ -197,7 +197,7 @@ func bytesRepr(s string) string {
 }
 
 func (r *Runtime) bytesReprOf(v Value) string {
-	if v[0] == model.KByteArray {
+	if v.Kind == model.KByteArray {
 		return "bytearray(" + bytesRepr(r.bytesOf(v)) + ")"
 	}
 	return bytesRepr(r.bytesOf(v))
@@ -209,27 +209,27 @@ func (r *Runtime) byteValue(v Value) (byte, error) {
 	if err != nil {
 		return 0, err
 	}
-	if v[0] != model.KInt || int64(v[1]) < 0 || int64(v[1]) > 255 {
+	if v.Kind != model.KInt || int64(v.Payload) < 0 || int64(v.Payload) > 255 {
 		return 0, raise("ValueError", "byte must be in range(0, 256)")
 	}
-	return byte(v[1]), nil
+	return byte(v.Payload), nil
 }
 
 // bytesObject is PyObject_Bytes: x's __bytes__, else the bytes of a bytes-like object or an iterable
 // of ints; a str or an int is not one, as bytesFrom takes it for bytes(x).
 func (r *Runtime) bytesObject(x Value) (string, error) {
-	if u := r.unwrap(x); u[0] != model.KBytes {
+	if u := r.unwrap(x); u.Kind != model.KBytes {
 		if fn, ok := r.special(x, "__bytes__"); ok {
 			b, err := r.callSpecial(fn, x)
 			if err != nil {
 				return "", err
 			}
-			if r.unwrap(b)[0] != model.KBytes {
+			if r.unwrap(b).Kind != model.KBytes {
 				return "", raise("TypeError", "__bytes__ returned non-bytes (type %s)", r.typeName(b))
 			}
 			return r.bytesOf(r.unwrap(b)), nil
 		}
-		if u[0] == value.KindString || r.indexable(x) {
+		if u.Kind == value.KindString || r.indexable(x) {
 			return "", raise("TypeError", "cannot convert '%s' object to bytes", r.typeName(x))
 		}
 	}
@@ -239,7 +239,7 @@ func (r *Runtime) bytesObject(x Value) (string, error) {
 // bytesFrom is the content bytes(x) and bytearray(x) build from x: a count of zero bytes, a
 // bytes-like object's bytes, or an iterable's ints.
 func (r *Runtime) bytesFrom(x Value) (string, error) {
-	if r.unwrap(x)[0] == value.KindString {
+	if r.unwrap(x).Kind == value.KindString {
 		return "", raise("TypeError", "string argument without an encoding")
 	}
 	if r.indexable(x) {
@@ -262,7 +262,7 @@ func (r *Runtime) bytesFrom(x Value) (string, error) {
 	switch {
 	case isBytesLike(x):
 		return r.bytesOf(x), nil
-	case x[0] == model.KMemView:
+	case x.Kind == model.KMemView:
 		b, err := r.mvToBytes(x)
 		return string(b), err
 	}
@@ -279,10 +279,10 @@ func (r *Runtime) bytesFrom(x Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if iv[0] != model.KInt || int64(iv[1]) < 0 || int64(iv[1]) > 255 {
+		if iv.Kind != model.KInt || int64(iv.Payload) < 0 || int64(iv.Payload) > 255 {
 			return "", raise("ValueError", "bytes must be in range(0, 256)")
 		}
-		out[i] = byte(iv[1])
+		out[i] = byte(iv.Payload)
 	}
 	return string(out), nil
 }
@@ -293,7 +293,7 @@ func (r *Runtime) bytesArg(v Value) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if v[0] == model.KMemView {
+	if v.Kind == model.KMemView {
 		b, err := r.mvToBytes(v)
 		return string(b), err
 	}
@@ -313,7 +313,7 @@ func (r *Runtime) subArg(v Value) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if v[0] == model.KMemView {
+	if v.Kind == model.KMemView {
 		b, err := r.mvToBytes(v)
 		return string(b), err
 	}
@@ -329,13 +329,13 @@ func (r *Runtime) subArg(v Value) (string, error) {
 
 // fillByte is the pad character of ljust, rjust or center: bytes or a bytearray of length one.
 func (r *Runtime) fillByte(v Value, name string) (byte, error) {
-	if u := r.unwrap(v); u[0] == model.KBytes || u[0] == model.KByteArray {
+	if u := r.unwrap(v); u.Kind == model.KBytes || u.Kind == model.KByteArray {
 		if s := r.bytesOf(u); len(s) == 1 {
 			return s[0], nil
 		}
 	}
 	what := r.typeName(v)
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		what = "None"
 	}
 	return 0, raise("TypeError", "%s() argument 2 must be a byte string of length 1, not %s", name, what)
@@ -343,7 +343,7 @@ func (r *Runtime) fillByte(v Value, name string) (byte, error) {
 
 // joinItems is the items of bytes.join's argument, PySequence_Fast's way.
 func (r *Runtime) joinItems(v Value) ([]Value, error) {
-	if v[0] == model.KTuple || v[0] == model.KList {
+	if v.Kind == model.KTuple || v.Kind == model.KList {
 		return r.items(v)
 	}
 	it, err := r.getIter(v)
@@ -366,7 +366,7 @@ func (r *Runtime) joinItems(v Value) ([]Value, error) {
 
 // extendFrom is the bytes bytearray.extend(x) appends: a bytes-like object's, or an iterable's ints.
 func (r *Runtime) extendFrom(x Value) (string, error) {
-	if isBytesLike(x) || x[0] == model.KMemView || r.isBuffer(x) {
+	if isBytesLike(x) || x.Kind == model.KMemView || r.isBuffer(x) {
 		return r.bytesArg(x)
 	}
 	it, err := r.getIter(x)
@@ -393,12 +393,12 @@ func (r *Runtime) extendFrom(x Value) (string, error) {
 func (r *Runtime) bytesGetItem(obj, key Value) (Value, error) {
 	s := r.bytesOf(obj)
 	what := "byte"
-	if obj[0] == model.KByteArray {
+	if obj.Kind == model.KByteArray {
 		what = "bytearray"
 	}
 	i, err := r.seqIndex(key, len(s), what)
 	if err != nil {
-		if obj[0] == model.KBytes && r.errIs(err, "IndexError") {
+		if obj.Kind == model.KBytes && r.errIs(err, "IndexError") {
 			return Value{}, raise("IndexError", "index out of range")
 		}
 		return Value{}, err
@@ -412,18 +412,18 @@ func (r *Runtime) bytesSlice(obj, lo, hi, st Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if obj[0] == model.KBytes && step == 1 && start == 0 && length == len(s) {
+	if obj.Kind == model.KBytes && step == 1 && start == 0 && length == len(s) {
 		return obj, nil
 	}
 	out := make([]byte, length)
 	for i := range out {
 		out[i] = s[start+int64(i)*step]
 	}
-	return r.newBytesKind(obj[0], string(out))
+	return r.newBytesKind(obj.Kind, string(out))
 }
 
 func (r *Runtime) baSetItem(obj, key, val Value) error {
-	ref := mem.Ref(obj[1])
+	ref := mem.Ref(obj.Payload)
 	s := []byte(r.bytesOf(obj))
 	i, err := r.seqIndex(key, len(s), "bytearray")
 	if err != nil {
@@ -453,7 +453,7 @@ func (r *Runtime) baSetSlice(obj, lo, hi, st, val Value) error {
 	}
 	if step == 1 {
 		stop = max(stop, start)
-		return r.baStore(mem.Ref(obj[1]), s[:start]+with+s[stop:])
+		return r.baStore(mem.Ref(obj.Payload), s[:start]+with+s[stop:])
 	}
 	if len(with) != length {
 		return raise("ValueError", "attempt to assign bytes of size %d to extended slice of size %d", len(with), length)
@@ -462,7 +462,7 @@ func (r *Runtime) baSetSlice(obj, lo, hi, st, val Value) error {
 	for i := range length {
 		b[start+int64(i)*step] = with[i]
 	}
-	return r.baStore(mem.Ref(obj[1]), string(b))
+	return r.baStore(mem.Ref(obj.Payload), string(b))
 }
 
 func (r *Runtime) baDelItem(obj, key Value) error {
@@ -471,7 +471,7 @@ func (r *Runtime) baDelItem(obj, key Value) error {
 	if err != nil {
 		return err
 	}
-	return r.baStore(mem.Ref(obj[1]), s[:i]+s[i+1:])
+	return r.baStore(mem.Ref(obj.Payload), s[:i]+s[i+1:])
 }
 
 func (r *Runtime) baDelSlice(obj, lo, hi, st Value) error {
@@ -490,7 +490,7 @@ func (r *Runtime) baDelSlice(obj, lo, hi, st Value) error {
 			out = append(out, s[i])
 		}
 	}
-	return r.baStore(mem.Ref(obj[1]), string(out))
+	return r.baStore(mem.Ref(obj.Payload), string(out))
 }
 
 // bytesContains is `item in seq`: an int byte, or a subsequence.
@@ -507,24 +507,24 @@ func (r *Runtime) bytesContains(item, seq Value) (bool, error) {
 
 // bytesBinary is + and * where a bytes-like operand is involved; ok is false when it is not.
 func (r *Runtime) bytesBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
-	count := func(v Value) bool { return v[0] == model.KInt || v[0] == model.KBool }
+	count := func(v Value) bool { return v.Kind == model.KInt || v.Kind == model.KBool }
 	if op == bytecode.OpPyAdd && isBytesLike(a) {
 		var err error
 		if b, err = r.bufferOf(b); err != nil {
 			return Value{}, true, err
 		}
-		if b[0] == model.KMemView {
+		if b.Kind == model.KMemView {
 			s, err := r.bytesArg(b)
 			if err != nil {
 				return Value{}, true, err
 			}
-			v, err := r.newBytesKind(a[0], r.bytesOf(a)+s)
+			v, err := r.newBytesKind(a.Kind, r.bytesOf(a)+s)
 			return v, true, err
 		}
 	}
 	switch {
 	case op == bytecode.OpPyAdd && isBytesLike(a) && isBytesLike(b):
-		v, err := r.newBytesKind(a[0], r.bytesOf(a)+r.bytesOf(b))
+		v, err := r.newBytesKind(a.Kind, r.bytesOf(a)+r.bytesOf(b))
 		return v, true, err
 	case op == bytecode.OpPyAdd && isBytesLike(a) && !isInstance(b):
 		return Value{}, true, raise("TypeError", "can't concat %s to %s", r.typeName(b), r.typeName(a))
@@ -534,11 +534,11 @@ func (r *Runtime) bytesBinary(op bytecode.Op, a, b Value) (Value, bool, error) {
 	default:
 		return Value{}, false, nil
 	}
-	s, n := r.bytesOf(a), max(int64(b[1]), 0)
+	s, n := r.bytesOf(a), max(int64(b.Payload), 0)
 	if err := r.repeatLimit(a, n, int64(len(s)), int64(len(s))); err != nil {
 		return Value{}, true, err
 	}
-	v, err := r.newBytesKind(a[0], strings.Repeat(s, int(n)))
+	v, err := r.newBytesKind(a.Kind, strings.Repeat(s, int(n)))
 	return v, true, err
 }
 
@@ -794,11 +794,11 @@ func bytesKeywordMethods() {
 			if !ok {
 				return r.newBytesKind(kind, "")
 			}
-			if kind == model.KBytes && src[0] == model.KBytes {
+			if kind == model.KBytes && src.Kind == model.KBytes {
 				return src, nil
 			}
 			_, hasEnc := kw["encoding"]
-			if len(args) > 1 || hasEnc || kw["errors"][0] != 0 {
+			if len(args) > 1 || hasEnc || kw["errors"].Kind != 0 {
 				text, ok := r.strValue(src)
 				if !ok {
 					return Value{}, raise("TypeError", "encoding without a string argument")
@@ -820,7 +820,7 @@ func bytesKeywordMethods() {
 					if err != nil {
 						return Value{}, err
 					}
-					if r.unwrap(b)[0] != model.KBytes {
+					if r.unwrap(b).Kind != model.KBytes {
 						return Value{}, raise("TypeError", "__bytes__ returned non-bytes (type %s)", r.typeName(b))
 					}
 					return b, nil
@@ -843,7 +843,7 @@ func bytesKeywordMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.encodeTo(r.m.ReadString(mem.Ref(args[0][1])), enc, errs)
+		return r.encodeTo(r.m.ReadString(mem.Ref(args[0].Payload)), enc, errs)
 	})
 	defBoth("decode", bytesDecodeFn, bytearrayDecodeFn)
 	toBytes := func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
@@ -866,10 +866,10 @@ func bytesKeywordMethods() {
 			return Value{}, err
 		}
 		x := new(big.Int)
-		if args[0][0] == value.KindBigInt {
+		if args[0].Kind == value.KindBigInt {
 			x.Set(r.bigOf(args[0]))
 		} else {
-			x.SetInt64(int64(args[0][1]))
+			x.SetInt64(int64(args[0].Payload))
 		}
 		if x.Sign() < 0 && !signed {
 			return Value{}, raise("OverflowError", "can't convert negative int to unsigned")
@@ -940,7 +940,7 @@ func (r *Runtime) intBytesArgs(name string, args []Value, kw map[string]Value, f
 	if len(args) > 0 {
 		v0 = args[0]
 	}
-	if v0[0] == 0 {
+	if v0.Kind == 0 {
 		return Value{}, "", false, raise("TypeError", "%s() missing required argument '%s' (pos 1)", name, first)
 	}
 	order := "big"
@@ -974,7 +974,7 @@ func (r *Runtime) intBytesArgs(name string, args []Value, kw map[string]Value, f
 // str sep must be ASCII, and so must a bytes one unless the result is bytes (binascii's).
 func (r *Runtime) strhex(b string, sep Value, perSep int, returnBytes bool) (string, error) {
 	var sepChar byte
-	if sep[0] != 0 {
+	if sep.Kind != 0 {
 		n, err := r.length(sep)
 		if err != nil {
 			return "", err
@@ -983,13 +983,13 @@ func (r *Runtime) strhex(b string, sep Value, perSep int, returnBytes bool) (str
 			return "", raise("ValueError", "sep must be length 1.")
 		}
 		switch u := r.unwrap(sep); {
-		case u[0] == value.KindString:
-			c := []rune(r.m.ReadString(mem.Ref(u[1])))[0]
+		case u.Kind == value.KindString:
+			c := []rune(r.m.ReadString(mem.Ref(u.Payload)))[0]
 			if c > 0xff {
 				return "", raise("ValueError", "sep must be ASCII.")
 			}
 			sepChar = byte(c)
-		case u[0] == model.KBytes:
+		case u.Kind == model.KBytes:
 			sepChar = r.bytesOf(u)[0]
 		default:
 			return "", raise("TypeError", "sep must be str or bytes.")
@@ -1037,7 +1037,7 @@ func (r *Runtime) hexArgs(fname string, args []Value, kwn []string, kwv []Value)
 		return Value{}, 0, err
 	}
 	per := 1
-	if a[1][0] != 0 {
+	if a[1].Kind != 0 {
 		if per, err = r.clinicInt(a[1]); err != nil {
 			return Value{}, 0, err
 		}
@@ -1092,12 +1092,12 @@ func (r *Runtime) bytesPartition(self, sepArg Value, last bool) (Value, error) {
 	vals := make([]Value, 3)
 	for k, p := range pieces {
 		switch {
-		case base[0] == model.KBytes && i >= 0 && k == 1:
+		case base.Kind == model.KBytes && i >= 0 && k == 1:
 			vals[k] = sepArg
-		case base[0] == model.KBytes && i < 0 && (k == 0 && !last || k == 2 && last):
+		case base.Kind == model.KBytes && i < 0 && (k == 0 && !last || k == 2 && last):
 			vals[k] = self
 		default:
-			if vals[k], err = r.newBytesKind(base[0], p); err != nil {
+			if vals[k], err = r.newBytesKind(base.Kind, p); err != nil {
 				return Value{}, err
 			}
 			r.hold(vals[k])
@@ -1114,7 +1114,7 @@ func (r *Runtime) decodeBytes(args []Value) (Value, error) {
 	}
 	vals := []string{"utf-8", "strict"}
 	for i, k := range []string{"encoding", "errors"} {
-		if i+1 >= len(args) || args[i+1][0] == model.KUnbound {
+		if i+1 >= len(args) || args[i+1].Kind == model.KUnbound {
 			continue
 		}
 		s, isStr := r.strValue(args[i+1])

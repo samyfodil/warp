@@ -10,16 +10,16 @@ import (
 
 // metaOf is a class's metaclass when it is a user class, else the zero Value (type).
 func (r *Runtime) metaOf(cls Value) Value {
-	if cls[0] != model.KClass {
+	if cls.Kind != model.KClass {
 		return Value{}
 	}
-	return r.clsField(mem.Ref(cls[1]), clsMeta)
+	return r.clsField(mem.Ref(cls.Payload), clsMeta)
 }
 
 // metaSpecial finds a dunder on a class's metaclass, which serves the class as a class's serve its
 // instances.
 func (r *Runtime) metaSpecial(cls Value, name string) (Value, bool) {
-	if m := r.metaOf(cls); m[0] == model.KClass {
+	if m := r.metaOf(cls); m.Kind == model.KClass {
 		return r.lookup(m, name)
 	}
 	return Value{}, false
@@ -29,11 +29,11 @@ func (r *Runtime) metaSpecial(cls Value, name string) (Value, bool) {
 // unset) and its bases' metaclasses.
 func (r *Runtime) derivedMeta(explicit, bases Value) (Value, error) {
 	winner := explicit
-	if winner[0] == 0 {
+	if winner.Kind == 0 {
 		winner = typeValue(tyType)
 	}
-	for i := 0; i < r.tupleLen(mem.Ref(bases[1])); i++ {
-		m := r.classOf(r.tupleAt(mem.Ref(bases[1]), i))
+	for i := 0; i < r.tupleLen(mem.Ref(bases.Payload)); i++ {
+		m := r.classOf(r.tupleAt(mem.Ref(bases.Payload), i))
 		switch {
 		case r.isSubclass(winner, m):
 		case r.isSubclass(m, winner):
@@ -57,8 +57,8 @@ func (r *Runtime) classStatement(name, bases, body, kw Value) (Value, error) {
 	var meta Value
 	var kwn []string
 	var kwv []Value
-	if kw[0] == model.KDict {
-		keys, vals := r.dictRecords(mem.Ref(kw[1]))
+	if kw.Kind == model.KDict {
+		keys, vals := r.dictRecords(mem.Ref(kw.Payload))
 		for i, k := range keys {
 			n, ok := r.strValue(k)
 			if !ok {
@@ -71,7 +71,7 @@ func (r *Runtime) classStatement(name, bases, body, kw Value) (Value, error) {
 			}
 		}
 	}
-	if meta[0] == 0 || isClass(meta) {
+	if meta.Kind == 0 || isClass(meta) {
 		var err error
 		if meta, err = r.derivedMeta(meta, bases); err != nil {
 			return Value{}, err
@@ -121,9 +121,9 @@ func (r *Runtime) classStatement(name, bases, body, kw Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if cell[0] == value.KindBox && isClass(cls) {
-		if got := r.boxGet(uint32(cell[1])); got != cls {
-			if got[0] == model.KUnbound || got[0] == 0 {
+	if cell.Kind == value.KindBox && isClass(cls) {
+		if got := r.boxGet(uint32(cell.Payload)); got != cls {
+			if got.Kind == model.KUnbound || got.Kind == 0 {
 				return Value{}, raise("RuntimeError", "__class__ not set defining %s as %s. Was __classcell__ propagated to type.__new__?", r.repr(name), r.repr(cls))
 			}
 			return Value{}, raise("TypeError", "__class__ set to %s defining %s as %s", r.repr(got), r.repr(name), r.repr(cls))
@@ -183,7 +183,7 @@ func (r *Runtime) mroEntries(bases Value) (Value, error) {
 
 // metaPrepare is a metaclass's own __prepare__, as it reads through the metaclass.
 func (r *Runtime) metaPrepare(meta Value) (Value, bool) {
-	if meta[0] != model.KClass {
+	if meta.Kind != model.KClass {
 		return Value{}, false
 	}
 	if _, ok := r.lookup(meta, "__prepare__"); !ok {
@@ -200,29 +200,29 @@ func (r *Runtime) typeNew(meta, name, bases, ns Value, kwn []string, kwv []Value
 	if err != nil {
 		return Value{}, err
 	}
-	if meta[0] == model.KClass {
-		r.setClsField(mem.Ref(cls[1]), clsMeta, meta)
+	if meta.Kind == model.KClass {
+		r.setClsField(mem.Ref(cls.Payload), clsMeta, meta)
 	}
 	// __module__ from the calling frame's globals when the namespace has none, as type_new does.
-	if _, ok := r.dictGetStr(r.clsDict(mem.Ref(cls[1])), "__module__"); !ok {
+	if _, ok := r.dictGetStr(r.clsDict(mem.Ref(cls.Payload)), "__module__"); !ok {
 		k, err := r.newStr("__name__")
 		if err != nil {
 			return Value{}, err
 		}
 		if mod, err := r.getItem(globalsValue(r.curGlobals()), k); err == nil {
-			if err := r.dictSetStr(r.clsDict(mem.Ref(cls[1])), "__module__", mod); err != nil {
+			if err := r.dictSetStr(r.clsDict(mem.Ref(cls.Payload)), "__module__", mod); err != nil {
 				return Value{}, err
 			}
 		} else if !r.errIs(err, "KeyError") {
 			return Value{}, err
 		}
 	}
-	if _, ok := r.dictGetStr(r.clsDict(mem.Ref(cls[1])), "__doc__"); !ok {
-		if err := r.dictSetStr(r.clsDict(mem.Ref(cls[1])), "__doc__", None); err != nil {
+	if _, ok := r.dictGetStr(r.clsDict(mem.Ref(cls.Payload)), "__doc__"); !ok {
+		if err := r.dictSetStr(r.clsDict(mem.Ref(cls.Payload)), "__doc__", None); err != nil {
 			return Value{}, err
 		}
 	}
-	keys, vals := r.dictRecords(r.clsDict(mem.Ref(cls[1])))
+	keys, vals := r.dictRecords(r.clsDict(mem.Ref(cls.Payload)))
 	for i, v := range vals {
 		// _PyObject_LookupSpecial: a builtin value's type answers too (property's __set_name__).
 		fn, ok := r.special(v, "__set_name__")
@@ -236,7 +236,7 @@ func (r *Runtime) typeNew(meta, name, bases, ns Value, kwn []string, kwv []Value
 		}
 	}
 	fn, _ := r.lookupFrom(r.linearization(cls)[1:], "__init_subclass__")
-	if fn[0] == model.KDesc && r.descKind(fn) == descClass {
+	if fn.Kind == model.KDesc && r.descKind(fn) == descClass {
 		fn = r.descFn(fn, 0)
 	}
 	if _, err := r.callKw(fn, []Value{cls}, kwn, kwv); err != nil {
@@ -271,18 +271,18 @@ func metaclassMethods() {
 			return Value{}, raise("TypeError", "type.__new__(X): X is not a type object (%s)", r.typeName(args[0]))
 		}
 		switch {
-		case r.unwrap(args[1])[0] != value.KindString:
+		case r.unwrap(args[1]).Kind != value.KindString:
 			return Value{}, raise("TypeError", "type.__new__() argument 1 must be str, not %s", r.typeName(args[1]))
-		case args[2][0] != model.KTuple:
+		case args[2].Kind != model.KTuple:
 			return Value{}, raise("TypeError", "type.__new__() argument 2 must be tuple, not %s", r.typeName(args[2]))
-		case r.unwrap(args[3])[0] != model.KDict:
+		case r.unwrap(args[3]).Kind != model.KDict:
 			return Value{}, raise("TypeError", "type.__new__() argument 3 must be dict, not %s", r.typeName(args[3]))
 		}
 		ns, err := r.newDict()
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.update(mem.Ref(ns[1]), args[3]); err != nil {
+		if err := r.update(mem.Ref(ns.Payload), args[3]); err != nil {
 			return Value{}, err
 		}
 		return r.typeNew(args[0], args[1], args[2], ns, kwn, kwv)
@@ -335,7 +335,7 @@ func metaclassMethods() {
 		return None, nil
 	})
 	kwType("__call__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
-		if len(args) == 0 || args[0][0] != model.KClass {
+		if len(args) == 0 || args[0].Kind != model.KClass {
 			return Value{}, raise("TypeError", "descriptor '__call__' of 'type' object needs an argument")
 		}
 		return r.constructInstance(args[0], args[1:], kwn, kwv)
@@ -352,7 +352,7 @@ func init() {
 		if !isFunction(args[0]) {
 			return Value{}, raise("TypeError", "__build_class__: func must be a function")
 		}
-		if r.unwrap(args[1])[0] != value.KindString {
+		if r.unwrap(args[1]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "__build_class__: name is not a string")
 		}
 		bases, err := r.newTuple(args[2:])
@@ -366,7 +366,7 @@ func init() {
 				return Value{}, err
 			}
 			for i, k := range kwn {
-				if err := r.dictSetStr(mem.Ref(d[1]), k, kwv[i]); err != nil {
+				if err := r.dictSetStr(mem.Ref(d.Payload), k, kwv[i]); err != nil {
 					return Value{}, err
 				}
 			}
@@ -383,11 +383,11 @@ func init() {
 // then runs on it.
 func (r *Runtime) typeCall(args []Value, kwn []string, kwv []Value) (Value, error) {
 	switch {
-	case r.unwrap(args[0])[0] != value.KindString:
+	case r.unwrap(args[0]).Kind != value.KindString:
 		return Value{}, raise("TypeError", "type.__new__() argument 1 must be str, not %s", r.typeName(args[0]))
-	case args[1][0] != model.KTuple:
+	case args[1].Kind != model.KTuple:
 		return Value{}, raise("TypeError", "type.__new__() argument 2 must be tuple, not %s", r.typeName(args[1]))
-	case r.unwrap(args[2])[0] != model.KDict:
+	case r.unwrap(args[2]).Kind != model.KDict:
 		return Value{}, raise("TypeError", "type.__new__() argument 3 must be dict, not %s", r.typeName(args[2]))
 	}
 	winner, err := r.derivedMeta(typeValue(tyType), args[1])
@@ -407,7 +407,7 @@ func (r *Runtime) typeCall(args []Value, kwn []string, kwv []Value) (Value, erro
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.update(mem.Ref(ns[1]), args[2]); err != nil {
+		if err := r.update(mem.Ref(ns.Payload), args[2]); err != nil {
 			return Value{}, err
 		}
 		if cls, err = r.typeNew(winner, args[0], args[1], ns, kwn, kwv); err != nil {

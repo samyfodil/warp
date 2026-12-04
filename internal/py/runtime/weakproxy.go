@@ -85,7 +85,7 @@ func (r *Runtime) newWeakProxy(args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if cb[0] == model.KNone {
+	if cb.Kind == model.KNone {
 		if w, ok := r.basicWeak(obj, true); ok {
 			return r.weakOwner(w), nil
 		}
@@ -99,7 +99,7 @@ func (r *Runtime) newWeakProxy(args []Value) (Value, error) {
 		return Value{}, err
 	}
 	r.setWeakOwner(w, p)
-	if cb[0] == model.KNone {
+	if cb.Kind == model.KNone {
 		r.setBasicWeak(obj, true, w)
 	}
 	return p, nil
@@ -108,7 +108,7 @@ func (r *Runtime) newWeakProxy(args []Value) (Value, error) {
 // newBasicRef is ReferenceType(obj, callback=None) for the type itself: without a callback it is
 // obj's one basic reference, as get_basic_refs finds it.
 func (r *Runtime) newBasicRef(args []Value) (Value, error) {
-	if len(args) == 1 || len(args) == 2 && args[1][0] == model.KNone {
+	if len(args) == 1 || len(args) == 2 && args[1].Kind == model.KNone {
 		if w, ok := r.basicWeak(args[0], false); ok {
 			return w, nil
 		}
@@ -128,7 +128,7 @@ type weakKey struct {
 }
 
 func (r *Runtime) basicWeak(obj Value, proxy bool) (Value, bool) {
-	ref, ok := weakRefOf(value.FromPair(obj))
+	ref, ok := weakRefOf(obj)
 	if !ok {
 		return Value{}, false
 	}
@@ -136,7 +136,7 @@ func (r *Runtime) basicWeak(obj Value, proxy bool) (Value, bool) {
 	if !ok {
 		return Value{}, false
 	}
-	w := Value{model.KWeakRef, uint64(c)}
+	w := Value{Kind: model.KWeakRef, Payload: uint64(c)}
 	if r.weakTarget(w) != obj {
 		return Value{}, false
 	}
@@ -144,26 +144,26 @@ func (r *Runtime) basicWeak(obj Value, proxy bool) (Value, bool) {
 }
 
 func (r *Runtime) setBasicWeak(obj Value, proxy bool, w Value) {
-	ref, ok := weakRefOf(value.FromPair(obj))
+	ref, ok := weakRefOf(obj)
 	if !ok {
 		return
 	}
 	if r.weakBasic == nil {
 		r.weakBasic = map[weakKey]uint32{}
 	}
-	r.weakBasic[weakKey{ref, proxy}] = uint32(w[1])
+	r.weakBasic[weakKey{ref, proxy}] = uint32(w.Payload)
 }
 
 // weakDied drops w, a reference dying by count, from Runtime.weakBasic, as weakref_dealloc unlinks
 // it: its referent's next basic reference or proxy is a new one, and nothing finds the dead one,
 // whose owner may be freed already.
 func (r *Runtime) weakDied(w Value) {
-	ref, ok := weakRefOf(value.FromPair(r.weakTarget(w)))
+	ref, ok := weakRefOf(r.weakTarget(w))
 	if !ok {
 		return
 	}
 	for _, k := range [2]weakKey{{ref, false}, {ref, true}} {
-		if r.weakBasic[k] == uint32(w[1]) {
+		if r.weakBasic[k] == uint32(w.Payload) {
 			delete(r.weakBasic, k)
 		}
 	}
@@ -174,13 +174,13 @@ func (r *Runtime) weakDied(w Value) {
 // instance's cell may be freed before w itself dies, so nothing may ask w's owner afterwards.
 func (r *Runtime) weakOwnerDied(w Value) {
 	r.weakDied(w)
-	r.heap.WriteWeakValue(uint32(w[1]), heap.FinRegRec(0)+value.FRTargetOff, value.Undefined)
+	r.heap.WriteWeakValue(uint32(w.Payload), heap.FinRegRec(0)+value.FRTargetOff, value.Undefined)
 }
 
 // pruneBasicWeak drops the basic references the collection cleared or freed.
 func (r *Runtime) pruneBasicWeak(live func(uint32) bool) {
 	for k, c := range r.weakBasic {
-		if !live(c) || r.weakTarget(Value{model.KWeakRef, uint64(c)}) == None {
+		if !live(c) || r.weakTarget(Value{Kind: model.KWeakRef, Payload: uint64(c)}) == None {
 			delete(r.weakBasic, k)
 		}
 	}
@@ -226,7 +226,7 @@ func init() {
 			return fn(r, t, o)
 		})
 	}
-	builtin := func(name string) Value { return Value{model.KBuiltin, uint64(globalBuiltins[name])} }
+	builtin := func(name string) Value { return Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[name])} }
 
 	add("__repr__", func(r *Runtime, args []Value) (Value, error) {
 		return r.newStr(r.weakProxyRepr(args[0]))

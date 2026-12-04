@@ -299,7 +299,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if args[0][0] != model.KNone {
+		if args[0].Kind != model.KNone {
 			return Value{}, raise("ValueError", "EventAttributes must be None")
 		}
 		io, err := winCap[hostos.WinIOCP](r)
@@ -400,7 +400,7 @@ func init() {
 			return Value{}, err
 		}
 		ev := ^uintptr(0)
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			if ev, err = r.voidPtr(a[0]); err != nil {
 				return Value{}, err
 			}
@@ -417,7 +417,7 @@ func init() {
 			o.op.Close(false)
 			return Value{}, err
 		}
-		r.holdHost(mem.Ref(obj[1]), o)
+		r.holdHost(mem.Ref(obj.Payload), o)
 		return obj, nil
 	})
 	ioDef(cls, "getresult", func(r *Runtime, args []Value) (Value, error) {
@@ -447,7 +447,7 @@ func init() {
 		switch {
 		case code == winErrSuccess, code == winErrMoreData:
 		case code == winErrBrokenPipe && (o.typ == ovRead || o.typ == ovReadInto || o.typ == ovReadFrom):
-		case code == winErrBrokenPipe && o.typ == ovReadFromInto && r.ioField(st, ovfBytes)[0] != model.KNone:
+		case code == winErrBrokenPipe && o.typ == ovReadFromInto && r.ioField(st, ovfBytes).Kind != model.KNone:
 		default:
 			return Value{}, r.ovFail(herr)
 		}
@@ -797,7 +797,7 @@ func isWinSpace(c byte) bool { return c == ' ' || c >= '\t' && c <= '\r' }
 // ovWide is a Py_UNICODE argument (PyUnicode_AsWideCharString): a str without NUL, or None where
 // noneOK, as nil.
 func (r *Runtime) ovWide(v Value, fname, arg string, noneOK bool) (*string, error) {
-	if v[0] == model.KNone && noneOK {
+	if v.Kind == model.KNone && noneOK {
 		return nil, nil
 	}
 	s, ok := r.strValue(v)
@@ -815,7 +815,7 @@ func (r *Runtime) ovWide(v Value, fname, arg string, noneOK bool) (*string, erro
 }
 
 // isTupleArg is PyTuple_Check.
-func (r *Runtime) isTupleArg(v Value) bool { return r.unwrap(v)[0] == model.KTuple }
+func (r *Runtime) isTupleArg(v Value) bool { return r.unwrap(v).Kind == model.KTuple }
 
 // ovParseAddress is parse_address: (host, port) of AF_INET, or (host, port, flowinfo, scope_id) of
 // AF_INET6, the host a numeric string the system reads (WSAStringToAddressW).
@@ -887,7 +887,7 @@ func (r *Runtime) ovUnparseAddress(sa hostos.Sockaddr) (Value, error) {
 // ovOf is the rest of Overlapped self, for its member or getset name.
 func (r *Runtime) ovOf(self Value, name string) (*iocpOverlapped, error) {
 	if _, k, ok := r.ioKind(self); ok && k == ioIOCPOverlapped {
-		if o, ok := r.hostHeld[mem.Ref(self[1])].(*iocpOverlapped); ok {
+		if o, ok := r.hostHeld[mem.Ref(self.Payload)].(*iocpOverlapped); ok {
 			return o, nil
 		}
 	}
@@ -901,7 +901,7 @@ func (r *Runtime) ovSelf(args []Value, method string, lo, hi int) (*iocpOverlapp
 		return nil, 0, nil, raise("TypeError", "unbound method Overlapped.%s() needs an argument", method)
 	}
 	st, k, ok := r.ioKind(args[0])
-	o, held := r.hostHeld[mem.Ref(args[0][1])].(*iocpOverlapped)
+	o, held := r.hostHeld[mem.Ref(args[0].Payload)].(*iocpOverlapped)
 	if !ok || k != ioIOCPOverlapped || !held {
 		return nil, 0, nil, raise("TypeError", "descriptor '%s' for '_overlapped.Overlapped' objects doesn't apply to a '%s' object", method, r.typeName(args[0]))
 	}
@@ -1085,7 +1085,7 @@ func (r *Runtime) ovWriteMem(o *iocpOverlapped, p []byte) []byte {
 
 // ovReadBytes is an allocating read's bytes, the first n of its buffer: the same object each time.
 func (r *Runtime) ovReadBytes(o *iocpOverlapped, st mem.Ref, n uint32) (Value, error) {
-	if b := r.ioField(st, ovfBytes); b[0] == model.KBytes && len(r.m.StringBytes(mem.Ref(b[1]))) == int(n) {
+	if b := r.ioField(st, ovfBytes); b.Kind == model.KBytes && len(r.m.StringBytes(mem.Ref(b.Payload))) == int(n) {
 		return b, nil
 	}
 	b, err := r.newBytes(string(o.buf[:min(int(n), len(o.buf))]))
@@ -1117,7 +1117,7 @@ func (r *Runtime) bufferMem(v Value) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if u[0] == model.KMemView {
+	if u.Kind == model.KMemView {
 		if err := r.mvCheck(u); err != nil {
 			return nil, err
 		}
@@ -1146,13 +1146,13 @@ func (r *Runtime) bufferMem(v Value) ([]byte, error) {
 
 // storeMem is the live memory of a bytes or bytearray.
 func (r *Runtime) storeMem(u Value) []byte {
-	if u[0] == model.KByteArray {
-		ab := r.baData(mem.Ref(u[1]))
+	if u.Kind == model.KByteArray {
+		ab := r.baData(mem.Ref(u.Payload))
 		if ab == 0 {
 			return nil
 		}
 		n := int(r.m.ReadU32(ab, value.ABByteLenOff))
 		return r.m.Body(ab)[value.ABDataOff : value.ABDataOff+n : value.ABDataOff+n]
 	}
-	return r.m.StringBytes(mem.Ref(u[1]))
+	return r.m.StringBytes(mem.Ref(u.Payload))
 }

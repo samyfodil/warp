@@ -1713,6 +1713,7 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	vm.dropIdxMemo()
 	this := vm.getReg(frame, base)
 	// An activation, so it may cost stack — see enterHostActivation.
+	sp := vm.mem.ReadUint64(mem.HdrStackSP)
 	ha, ferr := vm.enterHostActivation()
 	if ferr != nil {
 		return ferr
@@ -1728,14 +1729,20 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	// The arguments are the caller's operand region itself (regWindow), which the caller's frame
 	// keeps alive and nothing writes until the call returns. Convention: a host builtin neither
 	// writes nor retains its args slice (everything durable is copied into mem cells already).
+	savedCell := vm.hostCell
 	vm.hostCell = cell
 	res, err := vm.hostFuncs[hostIdx](vm, this, vm.regWindow(frame, base+2, argc))
+	vm.hostCell = savedCell
 	vm.hostNewTarget = savedNT
 	if swapped {
 		vm.restoreCallerRealm(savedRealm)
 	}
 	vm.hostCallDepth = depth
 	vm.leaveHostActivation(ha)
+	if vm.mem.ReadUint64(mem.HdrStackSP) > sp {
+		// A panic the builtin recovered left the activation a call under it charged.
+		vm.mem.WriteUint64(mem.HdrStackSP, sp)
+	}
 	if err != nil {
 		return err
 	}
@@ -1812,6 +1819,7 @@ type hostActivation struct {
 // its first host call would set the mark to 0, so a join cycle underneath it would compare EQUAL to
 // 0 and be charged nothing at all.
 func (vm *VM) enterHostActivation() (hostActivation, error) {
+	vm.activateHost()
 	mark := vm.hostFrameMark
 	if used := vm.mem.StackUsed(); vm.hostCallDepth == 0 || used > mark {
 		vm.hostFrameMark = used // reached from JS, or a JS frame is paying for this lap
@@ -1934,8 +1942,10 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
 		savedRealm, swapped := vm.calleeRealmSwitch(fn)
 		savedNT := vm.takeNewTarget()
+		savedCell := vm.hostCell
 		vm.hostCell = cell
 		r, e := vm.hostFuncs[target](vm, this, args)
+		vm.hostCell = savedCell
 		vm.hostNewTarget = savedNT
 		if swapped {
 			vm.restoreCallerRealm(savedRealm)

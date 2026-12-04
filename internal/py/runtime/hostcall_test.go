@@ -27,7 +27,7 @@ func TestHostCallSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	fail, err := r.NewHostFunc("fail", None, func(args []Value, _ []string, _ []Value) (Value, error) {
-		if args[0][1]%3 == 1 {
+		if args[0].Payload%3 == 1 {
 			return Value{}, RaiseNew("ValueError", "odd")
 		}
 		return args[0], nil

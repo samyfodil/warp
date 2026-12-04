@@ -121,7 +121,7 @@ func (r *Runtime) dictResize(ref mem.Ref, log uint8, unicode bool) error {
 // dictPrepare is insertdict's first step, before its lookup: a unicode table given a key not an exact
 // str becomes general (insertion_resize(mp, 0)).
 func (r *Runtime) dictPrepare(ref mem.Ref, key Value) error {
-	if key[0] == value.KindString {
+	if key.Kind == value.KindString {
 		return nil
 	}
 	st := r.dictEntries(ref)
@@ -156,7 +156,7 @@ func (r *Runtime) dictClone(ref mem.Ref, src mem.Ref) error {
 			r.heap.HtSetKey(t, g.DataBase, g.Stride, i, value.Missing(0))
 			r.heap.HtSetValue(t, g.DataBase, g.Stride, i, value.Undefined)
 		} else {
-			r.tableStore(t, at, k.Pair())
+			r.tableStore(t, at, k)
 			r.tableStore(t, at+16, r.recVal(src, int(i)))
 		}
 		r.heap.HtSetHash(ng, i, r.heap.HtHash(g, i))
@@ -189,17 +189,17 @@ func (r *Runtime) dictCopyOf(src Value) (Value, error) {
 		return Value{}, err
 	}
 	u := r.unwrap(src)
-	if u[0] != model.KDict {
-		return d, r.update(mem.Ref(d[1]), src)
+	if u.Kind != model.KDict {
+		return d, r.update(mem.Ref(d.Payload), src)
 	}
-	o := mem.Ref(u[1])
+	o := mem.Ref(u.Payload)
 	if r.dictLen(o) == 0 {
 		return d, nil
 	}
 	if st := r.dictEntries(o); r.isTable(st) && r.dictIterPlain(src) && r.dictCleanForCopy(st) {
-		return d, r.dictClone(mem.Ref(d[1]), st)
+		return d, r.dictClone(mem.Ref(d.Payload), st)
 	}
-	return d, r.update(mem.Ref(d[1]), src)
+	return d, r.update(mem.Ref(d.Payload), src)
 }
 
 // dictSizeof is dict.__sizeof__ of the dict ref (_PyDict_SizeOf) when its storage is a table.
@@ -256,7 +256,7 @@ func (r *Runtime) dictKeysEmpty(ref mem.Ref) bool {
 // empty keys: no lookup, the keys general unless key is a str.
 func (r *Runtime) dictInsertEmpty(ref mem.Ref, key, val Value, h uint64) error {
 	st := r.dictEntries(ref)
-	r.setKeysMeta(st, generalBit(key[0] != value.KindString))
+	r.setKeysMeta(st, generalBit(key.Kind != value.KindString))
 	return r.dictStore(ref, key, val, st, -1, h)
 }
 
@@ -276,22 +276,22 @@ func (r *Runtime) dictInsertMissed(ref mem.Ref, key, val Value, h uint64) error 
 // iterable's length up front, then its keys inserted in order under their stored hashes; ok false
 // for any other iterable.
 func (r *Runtime) fromKeysPresized(it, v Value) (Value, bool, error) {
-	if it[0] != model.KDict && it[0] != model.KSet && it[0] != model.KFrozenSet {
+	if it.Kind != model.KDict && it.Kind != model.KSet && it.Kind != model.KFrozenSet {
 		return Value{}, false, nil
 	}
 	d, err := r.newDict()
 	if err != nil {
 		return Value{}, true, err
 	}
-	ref, o := mem.Ref(d[1]), mem.Ref(it[1])
-	if it[0] == model.KDict {
+	ref, o := mem.Ref(d.Payload), mem.Ref(it.Payload)
+	if it.Kind == model.KDict {
 		if err := r.dictResize(ref, estimateLog2(r.dictLen(o)), r.dictUnicode(r.dictEntries(o))); err != nil {
 			return Value{}, true, err
 		}
 		for e := 0; e < r.dictUsed(o); e++ {
 			st := r.dictEntries(o)
 			k := r.recKey(st, e)
-			if k[0] == 0 {
+			if k.Kind == 0 {
 				continue
 			}
 			r.hold(k)
@@ -311,7 +311,7 @@ func (r *Runtime) fromKeysPresized(it, v Value) (Value, bool, error) {
 	for i := uint64(0); i <= r.setMask(o); i++ {
 		t := r.setTable(o)
 		k := r.entKey(t, i)
-		if k[0] == 0 {
+		if k.Kind == 0 {
 			continue
 		}
 		r.hold(k)
@@ -330,11 +330,11 @@ func (r *Runtime) dictFromItems(frame mem.Ref, base, n int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	ref := mem.Ref(d[1])
+	ref := mem.Ref(d.Payload)
 	if n > 5 {
 		unicode := true
 		for i := range n {
-			if r.get(frame, base+2*i)[0] != value.KindString {
+			if r.get(frame, base+2*i).Kind != value.KindString {
 				unicode = false
 				break
 			}

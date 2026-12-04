@@ -56,28 +56,28 @@ func (r *Runtime) setImpFields(e Value, fields []Value) error {
 	if err != nil {
 		return err
 	}
-	ref := mem.Ref(e[1])
+	ref := mem.Ref(e.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkImportError); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(t))
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, t)
 		return nil
 	}
 	k, err := r.internKey(pkImportError)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(ref), k, value.FromPair(t), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(ref), k, t, value.PropPrivate|value.PropWritable)
 }
 
 func (r *Runtime) impFieldsOf(e Value) []Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(e[1]), pkImportError); ok {
-		return r.tupleItems(r.heap.EntryRaw(cell, off).Pair())
+	if cell, off, ok := r.privateEntry(mem.Ref(e.Payload), pkImportError); ok {
+		return r.tupleItems(r.heap.EntryRaw(cell, off))
 	}
 	return nil
 }
 
 func (r *Runtime) impAttr(e Value, name string) (Value, bool) {
 	i := indexOf(impFields, name)
-	if i < 0 || !isImportErrorType(r.excType(mem.Ref(e[1]))) {
+	if i < 0 || !isImportErrorType(r.excType(mem.Ref(e.Payload))) {
 		return Value{}, false
 	}
 	if fs := r.impFieldsOf(e); fs != nil {
@@ -88,7 +88,7 @@ func (r *Runtime) impAttr(e Value, name string) (Value, bool) {
 
 func (r *Runtime) setImpAttr(e Value, name string, v Value) (bool, error) {
 	i := indexOf(impFields, name)
-	if i < 0 || !isImportErrorType(r.excType(mem.Ref(e[1]))) {
+	if i < 0 || !isImportErrorType(r.excType(mem.Ref(e.Payload))) {
 		return false, nil
 	}
 	fs := r.impFieldsOf(e)
@@ -102,7 +102,7 @@ func (r *Runtime) setImpAttr(e Value, name string, v Value) (bool, error) {
 // impStr is str() of an ImportError with a msg, ok false otherwise.
 func (r *Runtime) impStr(e Value) (string, bool) {
 	fs := r.impFieldsOf(e)
-	if fs == nil || fs[0][0] == model.KNone {
+	if fs == nil || fs[0].Kind == model.KNone {
 		return "", false
 	}
 	s, err := r.toStr(fs[0])

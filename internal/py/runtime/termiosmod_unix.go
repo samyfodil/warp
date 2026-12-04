@@ -133,7 +133,7 @@ func init() {
 			return Value{}, err
 		}
 		term := r.unwrap(args[2])
-		if term[0] != model.KList || r.listLen(mem.Ref(term[1])) != 7 {
+		if term.Kind != model.KList || r.listLen(mem.Ref(term.Payload)) != 7 {
 			return Value{}, raise("TypeError", "tcsetattr, arg 3: must be 7 element list")
 		}
 		// The old mode first, for the fields the list does not carry.
@@ -143,7 +143,7 @@ func init() {
 		}
 		items := make([]Value, 7)
 		for i := range items {
-			items[i] = r.listAt(mem.Ref(term[1]), i)
+			items[i] = r.listAt(mem.Ref(term.Payload), i)
 		}
 		var nums [6]uint64
 		for i := range nums {
@@ -155,13 +155,13 @@ func init() {
 		}
 		a.iflag, a.oflag, a.cflag, a.lflag = nums[0], nums[1], nums[2], nums[3]
 		cc := r.unwrap(items[6])
-		if cc[0] != model.KList || r.listLen(mem.Ref(cc[1])) != termiosNCCS {
+		if cc.Kind != model.KList || r.listLen(mem.Ref(cc.Payload)) != termiosNCCS {
 			return Value{}, raise("TypeError", "tcsetattr: attributes[6] must be %d element list", termiosNCCS)
 		}
 		for i := range a.cc {
-			v := r.unwrap(r.listAt(mem.Ref(cc[1]), i))
+			v := r.unwrap(r.listAt(mem.Ref(cc.Payload), i))
 			switch {
-			case v[0] == model.KBytes && len(r.bytesOf(v)) == 1:
+			case v.Kind == model.KBytes && len(r.bytesOf(v)) == 1:
 				a.cc[i] = r.bytesOf(v)[0]
 			case isIntLike(v):
 				n, err := r.clinicLong(v)

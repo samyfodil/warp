@@ -24,7 +24,7 @@ func (r *Runtime) hostFd(v Value) (int, error) {
 
 // optOffset is copy_file_range's and splice's offset: None for the descriptor's position.
 func (r *Runtime) optOffset(v Value) (*int64, error) {
-	if v[0] == 0 || v[0] == model.KNone {
+	if v.Kind == 0 || v.Kind == model.KNone {
 		return nil, nil
 	}
 	n, err := r.clinicLong(v)
@@ -107,7 +107,7 @@ func init() {
 			}
 			ov, dv := kwOr(kw, args, 3, "offset_src", None), kwOr(kw, args, 4, "offset_dst", None)
 			var flags uint64
-			if fv := kwOr(kw, args, 5, "flags", Value{}); withFlags && fv[0] != 0 {
+			if fv := kwOr(kw, args, 5, "flags", Value{}); withFlags && fv.Kind != 0 {
 				if flags, err = r.clinicUnsigned(fv, 32); err != nil {
 					return Value{}, err
 				}

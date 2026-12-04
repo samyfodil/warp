@@ -58,7 +58,7 @@ func TestStrHashKeptInCell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, ref := range []mem.Ref{mem.Ref(made[1]), mem.Ref(key)} {
+	for _, ref := range []mem.Ref{mem.Ref(made.Payload), mem.Ref(key)} {
 		if r.m.Cell(ref).Aux&value.StrSlot == 0 {
 			t.Fatalf("cell %d has no hash slot", ref)
 		}

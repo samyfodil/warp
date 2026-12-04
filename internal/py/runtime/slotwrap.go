@@ -65,9 +65,9 @@ func numericRank(v Value) int {
 	switch {
 	case isIntLike(v):
 		return 1
-	case v[0] == model.KFloat:
+	case v.Kind == model.KFloat:
 		return 2
-	case v[0] == model.KComplex:
+	case v.Kind == model.KComplex:
 		return 3
 	}
 	return 0
@@ -76,7 +76,7 @@ func numericRank(v Value) int {
 var numericTypeRank = map[int]int{tyInt: 1, tyBool: 1, tyFloat: 2, tyComplex: 3}
 
 // setLike are the types whose binary slots take only another set.
-func setLike(v Value) bool { return v[0] == model.KSet || v[0] == model.KFrozenSet }
+func setLike(v Value) bool { return v.Kind == model.KSet || v.Kind == model.KFrozenSet }
 
 // slotOperand is other as type t's binary slot takes it, false when the slot answers NotImplemented.
 func (r *Runtime) slotOperand(t int, op string, other Value) (Value, bool) {
@@ -91,7 +91,7 @@ func (r *Runtime) slotOperand(t int, op string, other Value) (Value, bool) {
 	case tySet, tyFrozenset:
 		return o, setLike(o)
 	case tyDict:
-		return o, o[0] == model.KDict
+		return o, o.Kind == model.KDict
 	}
 	if isInstance(o) && op != "mod" {
 		return Value{}, false
@@ -122,7 +122,7 @@ func (r *Runtime) instanceOfType(v Value, t int) bool {
 	if t == tyObject {
 		return true
 	}
-	if isInstance(v) || v[0] == model.KExc {
+	if isInstance(v) || v.Kind == model.KExc {
 		var buf [8]Value
 		for _, c := range r.linearizationBuf(buf[:], r.classOf(v)) {
 			if c == typeValue(t) {
@@ -161,7 +161,7 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 			o, ok = x, true
 		}
 		if !ok {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		switch {
 		case inPlace:
@@ -182,13 +182,13 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 		}
 		o := r.unwrap(x)
 		if isInstance(o) {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		if _, numeric := numericTypeRank[t]; numeric && numericRank(o) == 0 {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		if (t == tySet || t == tyFrozenset) && !setLike(o) {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		v, err := r.compare(op, self, o)
 		return Bool(v), err
@@ -201,13 +201,13 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 		}
 		o, ok := r.slotOperand(t, "divmod", x)
 		if !ok {
-			return Value{model.KNotImplemented, 0}, nil
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		a, b := self, o
 		if name == "__rdivmod__" {
 			a, b = o, self
 		}
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["divmod"])}, []Value{a, b})
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["divmod"])}, []Value{a, b})
 	case "__len__":
 		n, err := r.length(self)
 		return Int(int64(n)), err
@@ -265,12 +265,12 @@ func (r *Runtime) slotCall(t int, name string, args []Value) (Value, error) {
 	case "__neg__":
 		return r.neg(self)
 	case "__pos__":
-		if self[0] == model.KBool {
-			return Int(int64(self[1])), nil
+		if self.Kind == model.KBool {
+			return Int(int64(self.Payload)), nil
 		}
 		return self, nil
 	case "__abs__":
-		return r.call(Value{model.KBuiltin, uint64(globalBuiltins["abs"])}, []Value{self})
+		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["abs"])}, []Value{self})
 	case "__invert__":
 		return r.invert(self)
 	case "__index__", "__int__":
@@ -343,7 +343,7 @@ func (r *Runtime) objectSlot(name string, self Value, rest []Value) (Value, erro
 		if self == x {
 			return Bool(true), nil
 		}
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	case "__ne__":
 		x, err := one()
 		if err != nil {
@@ -354,7 +354,7 @@ func (r *Runtime) objectSlot(name string, self Value, rest []Value) (Value, erro
 			return Value{}, err
 		}
 		v, err := r.call(eq, []Value{self, x})
-		if err != nil || v[0] == model.KNotImplemented {
+		if err != nil || v.Kind == model.KNotImplemented {
 			return v, err
 		}
 		t, err := r.truth(v)
@@ -363,13 +363,13 @@ func (r *Runtime) objectSlot(name string, self Value, rest []Value) (Value, erro
 		if _, err := one(); err != nil {
 			return Value{}, err
 		}
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	return r.slotCall(-1, name, append([]Value{self}, rest...))
 }
 
 // identityHash is object.__hash__, the hash r.hash gives a value without one of its own.
-func identityHash(v Value) uint64 { return v[0]<<32 ^ v[1] }
+func identityHash(v Value) uint64 { return v.Kind<<32 ^ v.Payload }
 
 // hashValue is a hash as hash() returns it: the signed 64-bit value.
 func (r *Runtime) hashValue(h uint64) (Value, error) {

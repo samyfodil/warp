@@ -43,11 +43,11 @@ func (r *Runtime) threadExcepthook(args Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if file[0] == model.KNone {
-		if thread[0] == model.KNone {
+	if file.Kind == model.KNone {
+		if thread.Kind == model.KNone {
 			return None, nil
 		}
-		if file, err = r.getAttr(thread, "_stderr"); err != nil || file[0] == model.KNone {
+		if file, err = r.getAttr(thread, "_stderr"); err != nil || file.Kind == model.KNone {
 			return None, err
 		}
 	}
@@ -55,7 +55,7 @@ func (r *Runtime) threadExcepthook(args Value) (Value, error) {
 		return Value{}, err
 	}
 	name, ok := Value{}, false
-	if thread[0] != model.KNone {
+	if thread.Kind != model.KNone {
 		if name, ok, err = r.lookupAttr(thread, "name"); err != nil {
 			return Value{}, err
 		}
@@ -92,9 +92,9 @@ func (r *Runtime) fileWrite(file Value, s string) error {
 // to file, which is then flushed. A report that cannot be written is lost.
 func (r *Runtime) displayExc(file, value, tb Value) {
 	text := fmt.Sprintf("TypeError: print_exception(): Exception expected for value, %s found\n", r.typeName(value))
-	if value[0] == model.KExc {
-		if c, err := r.tbClass(tbTraceback); err == nil && r.classOf(tb) == c && r.excField(mem.Ref(value[1]), excTracebackF)[0] == model.KNone {
-			r.setExcField(mem.Ref(value[1]), excTracebackF, tb)
+	if value.Kind == model.KExc {
+		if c, err := r.tbClass(tbTraceback); err == nil && r.classOf(tb) == c && r.excField(mem.Ref(value.Payload), excTracebackF).Kind == model.KNone {
+			r.setExcField(mem.Ref(value.Payload), excTracebackF, tb)
 		}
 		var sb strings.Builder
 		r.formatExc(&sb, value, nil, map[Value]bool{})

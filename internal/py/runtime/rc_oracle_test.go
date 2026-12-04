@@ -44,12 +44,12 @@ func (r *Runtime) rcOracle() []string {
 		for _, f := range fs {
 			edge("frame globals", globalsValue(f.globals))
 			if f.builtins != 0 {
-				edge("frame builtins", Value{model.KDict, uint64(f.builtins)})
+				edge("frame builtins", Value{Kind: model.KDict, Payload: uint64(f.builtins)})
 			}
 			edge("frame object", f.fobj)
 			edge("frame locals", f.locals)
 			if f.flocals != 0 {
-				edge("frame f_locals", Value{model.KDict, uint64(f.flocals)})
+				edge("frame f_locals", Value{Kind: model.KDict, Payload: uint64(f.flocals)})
 			}
 			if f.inGen {
 				continue
@@ -169,7 +169,7 @@ func (r *Runtime) holdersOf(c mem.Ref) []string {
 				uint64(body[off+4])<<32 | uint64(body[off+5])<<40 | uint64(body[off+6])<<48 | uint64(body[off+7])<<56
 			p := uint64(body[off+8]) | uint64(body[off+9])<<8 | uint64(body[off+10])<<16 | uint64(body[off+11])<<24
 			if p == uint64(c) && body[off+12] == 0 && body[off+13] == 0 && body[off+14] == 0 && body[off+15] == 0 {
-				if cc, ok := counted(Value{k, p}); ok && cc == c && len(out) < 8 {
+				if cc, ok := counted(Value{Kind: k, Payload: p}); ok && cc == c && len(out) < 8 {
 					out = append(out, fmt.Sprintf("cell %d tag %d +%d kind %#x%s", ref, h.Tag, off, k, r.ownerOf(ref)))
 				}
 			}
@@ -255,7 +255,7 @@ func TestZZRCProgram(t *testing.T) {
 	}
 	zzRCUnder = func(r *Runtime, v Value) {
 		c, _ := counted(v)
-		fmt.Printf("UNDERFLOW after check %d: kind %#x cell %d word %#x type %s\n%s\n", n, v[0], c, *r.m.CellPrefixWord(c), r.typeName(v), pyStack(r))
+		fmt.Printf("UNDERFLOW after check %d: kind %#x cell %d word %#x type %s\n%s\n", n, v.Kind, c, *r.m.CellPrefixWord(c), r.typeName(v), pyStack(r))
 	}
 	if os.Getenv("ZZ_RCNOCHECK") != "" {
 		zzRCCheck = func(*Runtime) { n++ }

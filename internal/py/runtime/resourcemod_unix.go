@@ -165,7 +165,7 @@ func init() {
 			if err := r.audit("resource.prlimit", []Value{Int(int64(pid)), Int(int64(res)), limits}); err != nil {
 				return Value{}, err
 			}
-			set := limits[0] != None[0]
+			set := limits.Kind != None.Kind
 			var cur, max uint64
 			if set {
 				if cur, max, err = py2rlimit(r, limits); err != nil {

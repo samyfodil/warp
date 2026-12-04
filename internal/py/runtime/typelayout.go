@@ -34,17 +34,17 @@ const pkLayoutInfo = "\x00PyLayoutInfo"
 // its own solid base; its __dict__ and weak references are what its __slots__ and marks say
 // (slotNames).
 func (r *Runtime) layoutOf(c Value) classLayout {
-	if c[0] == model.KType {
-		l, ok := cpythonLayouts[types[c[1]].name]
+	if c.Kind == model.KType {
+		l, ok := cpythonLayouts[types[c.Payload].name]
 		if !ok {
 			l = cpythonLayouts["object"]
 		}
 		return classLayout{dict: l.dict, weak: l.weak, basic: l.basic, item: l.item, solid: typeValue(typeIDs[l.solid])}
 	}
-	if cell, off, ok := r.privateEntry(mem.Ref(c[1]), pkLayoutInfo); ok {
+	if cell, off, ok := r.privateEntry(mem.Ref(c.Payload), pkLayoutInfo); ok {
 		t := mem.Ref(r.heap.EntryRaw(cell, off).Payload)
-		return classLayout{dict: r.tupleAt(t, 0)[1] != 0, weak: r.tupleAt(t, 1)[1] != 0, basic: int(r.tupleAt(t, 2)[1]),
-			item: int(r.tupleAt(t, 3)[1]), solid: r.tupleAt(t, 4)}
+		return classLayout{dict: r.tupleAt(t, 0).Payload != 0, weak: r.tupleAt(t, 1).Payload != 0, basic: int(r.tupleAt(t, 2).Payload),
+			item: int(r.tupleAt(t, 3).Payload), solid: r.tupleAt(t, 4)}
 	}
 	allowed, slotted := r.slotNames(c)
 	l := classLayout{dict: !slotted || allowed["__dict__"], weak: !slotted || allowed["__weakref__"], solid: c}
@@ -77,7 +77,7 @@ func (r *Runtime) typeNewLayout(cls Value, bs []Value, ns mem.Ref) error {
 	if slots, ok := r.dictGetStr(ns, "__slots__"); ok {
 		addDict, addWeak = false, false
 		names := []Value{slots}
-		if r.unwrap(slots)[0] != value.KindString {
+		if r.unwrap(slots).Kind != value.KindString {
 			names, _ = r.items(slots)
 		}
 		seen := map[string]bool{}
@@ -128,7 +128,7 @@ func (r *Runtime) typeNewLayout(cls Value, bs []Value, ns mem.Ref) error {
 	if err != nil {
 		return err
 	}
-	if err := r.heap.AppendProp(uint32(cls[1]), k, value.FromPair(t), value.PropPrivate); err != nil {
+	if err := r.heap.AppendProp(uint32(cls.Payload), k, t, value.PropPrivate); err != nil {
 		return err
 	}
 	var attrs []nativeAttr
@@ -150,7 +150,7 @@ func (r *Runtime) typeNewLayout(cls Value, bs []Value, ns mem.Ref) error {
 		if err != nil {
 			return err
 		}
-		r.setField(mem.Ref(d[1]), descDocF, doc)
+		r.setField(mem.Ref(d.Payload), descDocF, doc)
 	}
 	return nil
 }
@@ -162,7 +162,7 @@ func (r *Runtime) bestBase(bs []Value) (Value, error) {
 	for _, b := range bs {
 		cand := r.layoutOf(b).solid
 		switch {
-		case winner[0] == 0:
+		case winner.Kind == 0:
 			winner, base = cand, b
 		case r.isSubclass(winner, cand):
 		case r.isSubclass(cand, winner):
@@ -171,7 +171,7 @@ func (r *Runtime) bestBase(bs []Value) (Value, error) {
 			return Value{}, raise("TypeError", "multiple bases have instance lay-out conflict")
 		}
 	}
-	if base[0] == 0 {
+	if base.Kind == 0 {
 		// A class's bases leave out object, which is then its best base, as type_new's (object,).
 		return typeValue(tyObject), nil
 	}
@@ -188,7 +188,7 @@ func init() {
 	}})
 	subtypeDictSet = len(builtins)
 	builtins = append(builtins, builtin{name: "__dict__", fn: func(r *Runtime, args []Value) (Value, error) {
-		if args[1][0] == model.KUnbound {
+		if args[1].Kind == model.KUnbound {
 			// Deleting it is allowed: the instance starts a new, empty dict.
 			fresh, err := r.newDict()
 			if err != nil {
@@ -197,7 +197,7 @@ func init() {
 			return None, r.setInstDict(args[0], fresh, fresh)
 		}
 		d := r.unwrap(args[1])
-		if d[0] != model.KDict {
+		if d.Kind != model.KDict {
 			return Value{}, raise("TypeError", "__dict__ must be set to a dictionary, not a '%s'", r.typeName(args[1]))
 		}
 		return None, r.setInstDict(args[0], args[1], d)
@@ -236,13 +236,13 @@ const (
 // a heap type's bits, its base's inherited ones, a managed __dict__ and weak-reference list when its
 // layout adds them over the builtin base, and Py_TPFLAGS_IS_ABSTRACT while it has abstract methods.
 func (r *Runtime) typeFlags(c Value) uint64 {
-	if c[0] == model.KType {
-		if f, ok := cpythonTypeFlags[types[c[1]].name]; ok {
+	if c.Kind == model.KType {
+		if f, ok := cpythonTypeFlags[types[c.Payload].name]; ok {
 			return f
 		}
 		return tpImmutable | tpReady | tpHaveGC
 	}
-	ref := mem.Ref(c[1])
+	ref := mem.Ref(c.Payload)
 	_, _, native := r.privateEntry(ref, pkNative)
 	if f, ok := r.cTypeFlags(c); ok {
 		return f
@@ -250,7 +250,7 @@ func (r *Runtime) typeFlags(c Value) uint64 {
 	base := typeValue(r.clsBase(ref))
 	// The inherited bits come from tp_base, the best base.
 	from := base
-	if bb, err := r.bestBase(r.tupleItems(r.clsField(ref, clsBases))); err == nil && bb[0] != 0 {
+	if bb, err := r.bestBase(r.tupleItems(r.clsField(ref, clsBases))); err == nil && bb.Kind != 0 {
 		from = bb
 	}
 	f := uint64(tpHeapType|tpBaseType|tpReady|tpHaveGC) | r.typeFlags(from)&tpInherited
@@ -264,7 +264,7 @@ func (r *Runtime) typeFlags(c Value) uint64 {
 	if l.weak && !bl.weak && bl.item == 0 {
 		f |= tpManagedWeakref
 	}
-	if cell, off, ok := r.privateEntry(ref, pkAbstract); ok && r.heap.EntryRaw(cell, off).Pair() == Bool(true) {
+	if cell, off, ok := r.privateEntry(ref, pkAbstract); ok && r.heap.EntryRaw(cell, off) == Bool(true) {
 		f |= tpAbstract
 	}
 	f = f&^collectionFlags | r.collectionFlag(c)
@@ -273,29 +273,29 @@ func (r *Runtime) typeFlags(c Value) uint64 {
 
 // cTypeFlags is a module's C type's flags, CPython's own.
 func (r *Runtime) cTypeFlags(c Value) (uint64, bool) {
-	ref := mem.Ref(c[1])
+	ref := mem.Ref(c.Payload)
 	if _, _, native := r.privateEntry(ref, pkNative); !native {
 		return 0, false
 	}
 	mod, ok := r.nativeModules[c]
 	if !ok {
 		m, found := r.dictGetStr(r.clsDict(ref), "__module__")
-		if !found || m[0] != value.KindString {
+		if !found || m.Kind != value.KindString {
 			return 0, false
 		}
-		mod = r.m.ReadString(mem.Ref(m[1]))
+		mod = r.m.ReadString(mem.Ref(m.Payload))
 	}
-	f, ok := cpythonCTypeFlags[mod+"."+r.m.ReadString(mem.Ref(r.clsField(ref, clsQual)[1]))]
+	f, ok := cpythonCTypeFlags[mod+"."+r.m.ReadString(mem.Ref(r.clsField(ref, clsQual).Payload))]
 	return f, ok
 }
 
 // collectionFlag is a class's Py_TPFLAGS_SEQUENCE or Py_TPFLAGS_MAPPING: _abc's, else the first its
 // MRO has (type_ready_inherit's inherit_patma_flags).
 func (r *Runtime) collectionFlag(c Value) uint64 {
-	if c[0] == model.KType {
+	if c.Kind == model.KType {
 		return r.typeFlags(c) & collectionFlags
 	}
-	if cell, off, ok := r.privateEntry(mem.Ref(c[1]), pkCollection); ok {
+	if cell, off, ok := r.privateEntry(mem.Ref(c.Payload), pkCollection); ok {
 		return uint64(r.heap.EntryRaw(cell, off).Payload)
 	}
 	if f, ok := r.cTypeFlags(c); ok {

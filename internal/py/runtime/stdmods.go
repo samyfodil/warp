@@ -16,10 +16,10 @@ import (
 func (r *Runtime) less(a, b Value) (bool, error) { return r.compare(bytecode.OpPyLt, a, b) }
 
 func (r *Runtime) heapArg(v Value) (mem.Ref, error) {
-	if v[0] != model.KList {
+	if v.Kind != model.KList {
 		return 0, raise("TypeError", "heap argument must be a list")
 	}
-	return mem.Ref(v[1]), nil
+	return mem.Ref(v.Payload), nil
 }
 
 // siftDown and siftUp are heapq's _siftdown and _siftup.
@@ -67,13 +67,13 @@ func (r *Runtime) siftUp(h mem.Ref, pos int) error {
 // set. lo, hi and key are zero Values when not given.
 func (r *Runtime) bisect(a, x, lov, hv, key Value, left bool) (int, error) {
 	lo, hi := 0, -1
-	if lov[0] != 0 {
+	if lov.Kind != 0 {
 		var err error
 		if lo, err = r.clinicSsize(lov); err != nil {
 			return 0, err
 		}
 	}
-	if hv[0] != 0 && hv[0] != model.KNone {
+	if hv.Kind != 0 && hv.Kind != model.KNone {
 		// _Py_convert_optional_to_ssize_t.
 		if !r.indexable(hv) {
 			return 0, raise("TypeError", "argument should be integer or None, not '%s'", r.typeName(hv))
@@ -105,7 +105,7 @@ func (r *Runtime) bisect(a, x, lov, hv, key Value, left bool) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if key[0] != 0 && key[0] != model.KNone {
+		if key.Kind != 0 && key.Kind != model.KNone {
 			if v, err = r.call(key, []Value{v}); err != nil {
 				return 0, err
 			}
@@ -131,7 +131,7 @@ func (r *Runtime) bisect(a, x, lov, hv, key Value, left bool) (int, error) {
 
 // shallowCopy is copy.copy.
 func (r *Runtime) shallowCopy(x Value) (Value, error) {
-	switch x[0] {
+	switch x.Kind {
 	case model.KList:
 		xs, err := r.items(x)
 		if err != nil {
@@ -143,7 +143,7 @@ func (r *Runtime) shallowCopy(x Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		return d, r.update(mem.Ref(d[1]), x)
+		return d, r.update(mem.Ref(d.Payload), x)
 	case model.KSet:
 		return r.makeSet(x)
 	case model.KByteArray:
@@ -160,7 +160,7 @@ func (r *Runtime) shallowCopy(x Value) (Value, error) {
 // copyInstance makes a new instance of x's class without running __init__, its dict a copy of x's
 // (each value deep-copied through memo when memo is set).
 func (r *Runtime) copyInstance(x Value, memo map[Value]Value) (Value, error) {
-	inst, err := r.newInstance(r.classOf(x), r.instBase(mem.Ref(x[1])))
+	inst, err := r.newInstance(r.classOf(x), r.instBase(mem.Ref(x.Payload)))
 	if err != nil {
 		return Value{}, err
 	}
@@ -177,7 +177,7 @@ func (r *Runtime) copyInstance(x Value, memo map[Value]Value) (Value, error) {
 		}
 		for i := range min(r.tupleLen(from), r.tupleLen(to)) {
 			v := r.elemAt(from, i)
-			if memo != nil && !value.FromPair(v).IsMissing() {
+			if memo != nil && !v.IsMissing() {
 				if v, err = r.deepCopy(v, memo); err != nil {
 					return Value{}, err
 				}
@@ -214,7 +214,7 @@ func (r *Runtime) deepCopy(x Value, memo map[Value]Value) (Value, error) {
 	if c, ok := memo[x]; ok {
 		return c, nil
 	}
-	switch x[0] {
+	switch x.Kind {
 	case model.KList:
 		out, err := r.newList(nil)
 		if err != nil {
@@ -230,7 +230,7 @@ func (r *Runtime) deepCopy(x Value, memo map[Value]Value) (Value, error) {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.listAppend(mem.Ref(out[1]), c); err != nil {
+			if err := r.listAppend(mem.Ref(out.Payload), c); err != nil {
 				return Value{}, err
 			}
 		}
@@ -263,7 +263,7 @@ func (r *Runtime) deepCopy(x Value, memo map[Value]Value) (Value, error) {
 			return Value{}, err
 		}
 		memo[x] = d
-		keys, vals := r.dictRecords(mem.Ref(x[1]))
+		keys, vals := r.dictRecords(mem.Ref(x.Payload))
 		for i, k := range keys {
 			kc, err := r.deepCopy(k, memo)
 			if err != nil {
@@ -273,7 +273,7 @@ func (r *Runtime) deepCopy(x Value, memo map[Value]Value) (Value, error) {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSet(mem.Ref(d[1]), kc, vc); err != nil {
+			if err := r.dictSet(mem.Ref(d.Payload), kc, vc); err != nil {
 				return Value{}, err
 			}
 		}
@@ -285,12 +285,12 @@ func (r *Runtime) deepCopy(x Value, memo map[Value]Value) (Value, error) {
 		}
 		s = like(x, s)
 		memo[x] = s
-		for _, e := range r.setEntries(mem.Ref(x[1])) {
+		for _, e := range r.setEntries(mem.Ref(x.Payload)) {
 			c, err := r.deepCopy(e.key, memo)
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.setAdd(mem.Ref(s[1]), c); err != nil {
+			if err := r.setAdd(mem.Ref(s.Payload), c); err != nil {
 				return Value{}, err
 			}
 		}
@@ -411,10 +411,10 @@ func (g *mt19937) seedBig(n *big.Int) {
 const bigWordBits = 32 << (^big.Word(0) >> 63)
 
 func (r *Runtime) intOf(v Value) *big.Int {
-	if v[0] == value.KindBigInt {
+	if v.Kind == value.KindBigInt {
 		return r.bigOf(v)
 	}
-	return big.NewInt(int64(v[1]))
+	return big.NewInt(int64(v.Payload))
 }
 
 func floorDiv(a, b *big.Int) *big.Int {
@@ -519,7 +519,7 @@ func init() {
 		bisectFn(name, func(r *Runtime, a []Value) (Value, error) {
 			args := a[:2]
 			x, probe := a[1], a[1]
-			if key := a[4]; key[0] != 0 && key[0] != model.KNone {
+			if key := a[4]; key.Kind != 0 && key.Kind != model.KNone {
 				k, err := r.call(key, []Value{x})
 				if err != nil {
 					return Value{}, err
@@ -530,15 +530,15 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if args[0][0] == model.KList {
-				return None, r.listInsert(mem.Ref(args[0][1]), i, x)
+			if args[0].Kind == model.KList {
+				return None, r.listInsert(mem.Ref(args[0].Payload), i, x)
 			}
 			fn, self, err := r.loadMethod(args[0], "insert")
 			if err != nil {
 				return Value{}, err
 			}
 			call := []Value{Int(int64(i)), x}
-			if self[0] != 0 {
+			if self.Kind != 0 {
 				call = append([]Value{self}, call...)
 			}
 			_, err = r.call(fn, call)
@@ -550,8 +550,8 @@ func init() {
 
 // bytesOrStr is a str's UTF-8 or a bytes-like object's bytes.
 func (r *Runtime) bytesOrStr(v Value) string {
-	if v[0] == value.KindString {
-		return r.m.ReadString(mem.Ref(v[1]))
+	if v.Kind == value.KindString {
+		return r.m.ReadString(mem.Ref(v.Payload))
 	}
 	return r.bytesOf(v)
 }

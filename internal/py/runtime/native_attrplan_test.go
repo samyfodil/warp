@@ -671,7 +671,7 @@ def run(o, names, picks):
 			t.Fatal(err)
 		}
 	}
-	cell := uint32(o[1])
+	cell := uint32(o.Payload)
 	hash := r.heap.HashRef(cell)
 	if hash == 0 {
 		t.Fatal("no property hash index")

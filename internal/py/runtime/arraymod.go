@@ -150,7 +150,7 @@ func (r *Runtime) arrayStore(st mem.Ref) Value { return r.ioField(st, arStore) }
 func (r *Runtime) arrayBytes(st mem.Ref) string { return r.bytesOf(r.arrayStore(st)) }
 
 func (r *Runtime) arrayLen(st mem.Ref, d *arrayDescr) int {
-	return r.baLen(mem.Ref(r.arrayStore(st)[1])) / d.size
+	return r.baLen(mem.Ref(r.arrayStore(st).Payload)) / d.size
 }
 
 // arrayResize is array_resize's checks and over-allocation, then the new content.
@@ -173,7 +173,7 @@ func (r *Runtime) arrayResize(st mem.Ref, d *arrayDescr, data string) error {
 			r.ioSetInt(st, arAllocated, n>>4+extra+n)
 		}
 	}
-	return r.baStore(mem.Ref(r.arrayStore(st)[1]), data)
+	return r.baStore(mem.Ref(r.arrayStore(st).Payload), data)
 }
 
 // arrayExportCheck refuses a resize while a view exports the array, after a collection has
@@ -255,10 +255,10 @@ func (r *Runtime) arrayItem(d *arrayDescr, v Value) ([]byte, error) {
 		return out, nil
 	case akUnicode:
 		u := r.unwrap(v)
-		if u[0] != value.KindString {
+		if u.Kind != value.KindString {
 			return nil, raise("TypeError", "array item must be unicode character")
 		}
-		rs := runes(r.m.ReadString(mem.Ref(u[1])))
+		rs := runes(r.m.ReadString(mem.Ref(u.Payload)))
 		if len(rs) != 1 {
 			return nil, raise("TypeError", "array item must be unicode character")
 		}
@@ -544,10 +544,10 @@ func init() {
 			return Value{}, raise("TypeError", "array() takes %s %d argument%s (%d given)", how, n, plural(n), len(rest))
 		}
 		tc := r.unwrap(rest[0])
-		if tc[0] != value.KindString || runeCount(r.m.ReadString(mem.Ref(tc[1]))) != 1 {
+		if tc.Kind != value.KindString || runeCount(r.m.ReadString(mem.Ref(tc.Payload))) != 1 {
 			return Value{}, raise("TypeError", "array() argument 1 must be a unicode character, not %s", r.typeName(rest[0]))
 		}
-		code := runes(r.m.ReadString(mem.Ref(tc[1])))[0]
+		code := runes(r.m.ReadString(mem.Ref(tc.Payload)))[0]
 		var d *arrayDescr
 		if code < 128 {
 			d = r.arrayDescrOf(byte(code))
@@ -561,10 +561,10 @@ func init() {
 		init := rest[1]
 		u := r.unwrap(init)
 		switch {
-		case u[0] == value.KindString && d.code != 'u':
+		case u.Kind == value.KindString && d.code != 'u':
 			return Value{}, raise("TypeError", "cannot use a str to initialize an array with typecode '%c'", d.code)
-		case u[0] == value.KindString:
-			return r.newArray(c, d, r.arrayUnicode(d, r.m.ReadString(mem.Ref(u[1]))))
+		case u.Kind == value.KindString:
+			return r.newArray(c, d, r.arrayUnicode(d, r.m.ReadString(mem.Ref(u.Payload))))
 		case r.isArray(init):
 			_, id, _ := r.arraySelf(init, "__new__")
 			if id.code == 'u' && d.code != 'u' {
@@ -577,7 +577,7 @@ func init() {
 			}
 			return r.newArray(c, d, data)
 		}
-		if u[0] == model.KList || u[0] == model.KTuple || r.isArray(init) {
+		if u.Kind == model.KList || u.Kind == model.KTuple || r.isArray(init) {
 			xs, err := r.items(init)
 			if err != nil {
 				return Value{}, err
@@ -610,7 +610,7 @@ func init() {
 		if err := noArgs("buffer_info", args); err != nil {
 			return Value{}, err
 		}
-		data := r.baData(mem.Ref(r.arrayStore(st)[1]))
+		data := r.baData(mem.Ref(r.arrayStore(st).Payload))
 		return r.newTuple([]Value{Int(int64(data) + value.ABDataOff), Int(int64(r.arrayLen(st, d)))})
 	})
 	meth("byteswap", func(r *Runtime, self Value, st mem.Ref, d *arrayDescr, args []Value) (Value, error) {
@@ -623,7 +623,7 @@ func init() {
 				b[j], b[k] = b[k], b[j]
 			}
 		}
-		return None, r.baWriteAt(mem.Ref(r.arrayStore(st)[1]), 0, b)
+		return None, r.baWriteAt(mem.Ref(r.arrayStore(st).Payload), 0, b)
 	})
 	arrayCopy := func(r *Runtime, self Value, st mem.Ref, d *arrayDescr, args []Value) (Value, error) {
 		return r.newArray(r.hostClasses[cls], d, r.arrayBytes(st))
@@ -691,7 +691,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if b[0] != model.KBytes {
+		if b.Kind != model.KBytes {
 			return Value{}, raise("TypeError", "read() didn't return bytes")
 		}
 		data := r.bytesOf(b)
@@ -710,10 +710,10 @@ func init() {
 		if err := oneArg("fromlist", args); err != nil {
 			return Value{}, err
 		}
-		if args[0][0] != model.KList {
+		if args[0].Kind != model.KList {
 			return Value{}, raise("TypeError", "arg must be list")
 		}
-		data, err := r.arrayItems(d, r.listVals(mem.Ref(args[0][1])))
+		data, err := r.arrayItems(d, r.listVals(mem.Ref(args[0].Payload)))
 		if err != nil {
 			return Value{}, err
 		}
@@ -724,13 +724,13 @@ func init() {
 			return Value{}, err
 		}
 		u := r.unwrap(args[0])
-		if u[0] != value.KindString {
+		if u.Kind != value.KindString {
 			return Value{}, raise("TypeError", "fromunicode() argument must be str, not %s", r.typeName(args[0]))
 		}
 		if d.code != 'u' {
 			return Value{}, raise("ValueError", "fromunicode() may only be called on unicode type arrays")
 		}
-		return None, r.arrayResize(st, d, r.arrayBytes(st)+r.arrayUnicode(d, r.m.ReadString(mem.Ref(u[1]))))
+		return None, r.arrayResize(st, d, r.arrayBytes(st)+r.arrayUnicode(d, r.m.ReadString(mem.Ref(u.Payload))))
 	})
 	meth("index", func(r *Runtime, self Value, st mem.Ref, d *arrayDescr, args []Value) (Value, error) {
 		if len(args) < 1 || len(args) > 3 {
@@ -908,7 +908,7 @@ func init() {
 		for i := n - 1; i >= 0; i-- {
 			out = append(out, data[i*d.size:(i+1)*d.size]...)
 		}
-		return None, r.baWriteAt(mem.Ref(r.arrayStore(st)[1]), 0, out)
+		return None, r.baWriteAt(mem.Ref(r.arrayStore(st).Payload), 0, out)
 	})
 	meth("tobytes", func(r *Runtime, self Value, st mem.Ref, d *arrayDescr, args []Value) (Value, error) {
 		if err := noArgs("tobytes", args); err != nil {
@@ -1004,7 +1004,7 @@ func init() {
 			return Value{}, err
 		}
 		n := r.arrayLen(st, d)
-		if u := r.unwrap(args[0]); u[0] == model.KSlice {
+		if u := r.unwrap(args[0]); u.Kind == model.KSlice {
 			start, _, step, length, err := r.arraySlice(args[0], n)
 			if err != nil {
 				return Value{}, err
@@ -1187,7 +1187,7 @@ func init() {
 			return Value{}, err
 		}
 		a := r.ioField(st, 0)
-		if a[0] == model.KNone {
+		if a.Kind == model.KNone {
 			return Value{}, raise("StopIteration", "")
 		}
 		ast, d, err := r.arraySelf(a, "__next__")
@@ -1213,9 +1213,9 @@ func init() {
 		if len(args) > 1 || len(kwn) > 0 {
 			return Value{}, raise("TypeError", "__reduce__() takes no arguments")
 		}
-		fn := Value{model.KBuiltin, uint64(globalBuiltins["iter"])}
+		fn := Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["iter"])}
 		a := r.ioField(st, 0)
-		if a[0] == model.KNone {
+		if a.Kind == model.KNone {
 			empty, err := r.newTuple(nil)
 			if err != nil {
 				return Value{}, err
@@ -1255,7 +1255,7 @@ func init() {
 				i = int(b.Int64())
 			}
 		}
-		if a := r.ioField(st, 0); a[0] != model.KNone {
+		if a := r.ioField(st, 0); a.Kind != model.KNone {
 			ast, d, err := r.arraySelf(a, "__setstate__")
 			if err != nil {
 				return Value{}, err
@@ -1278,10 +1278,10 @@ func init() {
 			return Value{}, raise("TypeError", "%s is not a subtype of array.array", r.tpName(atype))
 		}
 		tc := r.unwrap(args[1])
-		if tc[0] != value.KindString || runeCount(r.m.ReadString(mem.Ref(tc[1]))) != 1 {
+		if tc.Kind != value.KindString || runeCount(r.m.ReadString(mem.Ref(tc.Payload))) != 1 {
 			return Value{}, raise("TypeError", "_array_reconstructor() argument 2 must be a unicode character, not %s", r.typeName(args[1]))
 		}
-		code := runes(r.m.ReadString(mem.Ref(tc[1])))[0]
+		code := runes(r.m.ReadString(mem.Ref(tc.Payload)))[0]
 		var d *arrayDescr
 		if code < 128 {
 			d = r.arrayDescrOf(byte(code))
@@ -1296,7 +1296,7 @@ func init() {
 		if mf < mfUint8 || mf > mfUTF32BE {
 			return Value{}, raise("ValueError", "third argument must be a valid machine format code.")
 		}
-		if args[3][0] != model.KBytes {
+		if args[3].Kind != model.KBytes {
 			return Value{}, raise("TypeError", "fourth argument should be bytes, not %s", r.typeName(args[3]))
 		}
 		items := r.bytesOf(args[3])
@@ -1390,7 +1390,7 @@ func init() {
 			var extra []moduleConst
 			for i, m := range members {
 				if m.name == "__class_getitem__" {
-					cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(m.id)}, None, None)
+					cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}, None, None)
 					if err != nil {
 						return nil, err
 					}
@@ -1472,7 +1472,7 @@ func (r *Runtime) arraySlice(s Value, n int) (start, stop, step, length int, err
 func (r *Runtime) arraySetItem(st mem.Ref, d *arrayDescr, key, v Value, del bool) error {
 	n := r.arrayLen(st, d)
 	data := r.arrayBytes(st)
-	if u := r.unwrap(key); u[0] != model.KSlice {
+	if u := r.unwrap(key); u.Kind != model.KSlice {
 		i, err := r.arrayIndexArg(key, n)
 		if err != nil {
 			return err
@@ -1487,7 +1487,7 @@ func (r *Runtime) arraySetItem(st mem.Ref, d *arrayDescr, key, v Value, del bool
 		if err != nil {
 			return err
 		}
-		return r.baWriteAt(mem.Ref(r.arrayStore(st)[1]), i*d.size, item)
+		return r.baWriteAt(mem.Ref(r.arrayStore(st).Payload), i*d.size, item)
 	}
 	start, stop, step, length, err := r.arraySlice(key, n)
 	if err != nil {
@@ -1536,13 +1536,13 @@ func (r *Runtime) arraySetItem(st mem.Ref, d *arrayDescr, key, v Value, del bool
 	for k, i := 0, start; k < length; k, i = k+1, i+step {
 		copy(b[i*d.size:], other[k*d.size:(k+1)*d.size])
 	}
-	return r.baWriteAt(mem.Ref(r.arrayStore(st)[1]), 0, b)
+	return r.baWriteAt(mem.Ref(r.arrayStore(st).Payload), 0, b)
 }
 
 // arrayCompare is array_richcompare.
 func (r *Runtime) arrayCompare(st mem.Ref, d *arrayDescr, w Value, op bytecode.Op) (Value, error) {
 	if !r.isArray(w) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	wst, wd, _ := r.arraySelf(w, "compare")
 	vn, wn := r.arrayLen(st, d), r.arrayLen(wst, wd)

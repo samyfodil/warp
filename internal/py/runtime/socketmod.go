@@ -394,10 +394,10 @@ func (r *Runtime) idnaHost(v Value) (string, error) {
 	u := r.unwrap(v)
 	var s string
 	switch {
-	case u[0] == model.KBytes || u[0] == model.KByteArray:
+	case u.Kind == model.KBytes || u.Kind == model.KByteArray:
 		s = r.bytesOf(u)
-	case u[0] == value.KindString:
-		s = r.m.ReadString(mem.Ref(u[1]))
+	case u.Kind == value.KindString:
+		s = r.m.ReadString(mem.Ref(u.Payload))
 		if !isASCII(s) {
 			enc, err := r.encodeTo(s, "idna", "strict")
 			if err != nil {
@@ -559,8 +559,8 @@ func (r *Runtime) getsockaddrarg(st mem.Ref, v Value, caller string) (hostos.Soc
 	case hasUnix && family == int(afUnix):
 		var path string
 		u := r.unwrap(v)
-		if u[0] == value.KindString {
-			p, err := r.fsEncode(r.m.ReadString(mem.Ref(u[1])))
+		if u.Kind == value.KindString {
+			p, err := r.fsEncode(r.m.ReadString(mem.Ref(u.Payload)))
 			if err != nil {
 				return nil, err
 			}
@@ -593,7 +593,7 @@ func (r *Runtime) inetSockaddrArg(v Value, family int, caller string) (hostos.So
 	if inet4 {
 		name = "AF_INET"
 	}
-	if r.unwrap(v)[0] != model.KTuple {
+	if r.unwrap(v).Kind != model.KTuple {
 		return nil, raise("TypeError", "%s(): %s address must be tuple, not %s", caller, name, r.typeName(v))
 	}
 	items := r.tupleItems(r.unwrap(v))
@@ -664,7 +664,7 @@ func init() {
 		}
 		family, typ, proto := -1, -1, -1
 		for i, p := range []*int{&family, &typ, &proto} {
-			if a[i][0] != 0 {
+			if a[i].Kind != 0 {
 				if *p, err = r.clinicInt(a[i]); err != nil {
 					return Value{}, err
 				}
@@ -677,7 +677,7 @@ func init() {
 		fileno := a[3]
 		fd := -1
 		switch {
-		case fileno[0] == 0 || fileno[0] == model.KNone:
+		case fileno.Kind == 0 || fileno.Kind == model.KNone:
 			if err := r.audit("socket.__new__", []Value{args[0], Int(int64(family)), Int(int64(typ)), Int(int64(proto))}); err != nil {
 				return Value{}, err
 			}
@@ -695,7 +695,7 @@ func init() {
 				return Value{}, r.osErr(err)
 			}
 			fd = r.adoptSocket(h, typ&r.sockConst("SOCK_NONBLOCK") == 0)
-		case r.handleSockets() && fileno[0] == model.KBytes:
+		case r.handleSockets() && fileno.Kind == model.KBytes:
 			// A socket another process shared (socket.share): its WSAPROTOCOL_INFOW.
 			ws, err := r.winSockets()
 			if err != nil {
@@ -1086,7 +1086,7 @@ func init() {
 			}
 			val = binary.NativeEndian.AppendUint32(nil, uint32(int32(flag)))
 		case len(args) == 4:
-			if args[2][0] != model.KNone {
+			if args[2].Kind != model.KNone {
 				return Value{}, raise("TypeError", "setsockopt() argument 3 must be NoneType, not %s", r.typeName(args[2]))
 			}
 			m, err := r.longMask(args[3])
@@ -1233,12 +1233,12 @@ func init() {
 				return Value{}, raise("TypeError", "%s() argument 'buffer' must be read-write bytes-like object, not %s", nm, r.typeName(a[0]))
 			}
 			nbytes, flags := 0, 0
-			if a[1][0] != 0 {
+			if a[1].Kind != 0 {
 				if nbytes, err = r.clinicSsize(a[1]); err != nil {
 					return Value{}, err
 				}
 			}
-			if a[2][0] != 0 {
+			if a[2].Kind != 0 {
 				if flags, err = r.clinicInt(a[2]); err != nil {
 					return Value{}, err
 				}
@@ -1616,7 +1616,7 @@ func (r *Runtime) notSocket(err error) bool {
 
 // socketParseTimeout is socket_parse_timeout: nanoseconds, -1 for None.
 func (r *Runtime) socketParseTimeout(v Value) (int64, error) {
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		return -1, nil
 	}
 	ns, err := r.pyTimeFromObject(v, time.Second)
@@ -1786,7 +1786,7 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 		r.hold(items...)
 		for _, it := range items {
 			// "(iiy*)": any sequence of three but bytes.
-			if !r.sequenceCheck(it) || r.unwrap(it)[0] == model.KBytes {
+			if !r.sequenceCheck(it) || r.unwrap(it).Kind == model.KBytes {
 				return Value{}, raise("TypeError", "[sendmsg() ancillary data items]() argument must be 3-item sequence, not %s", r.typeName(it))
 			}
 			parts, err := r.items(it)
@@ -1803,7 +1803,7 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 				}
 			}
 			pu := r.unwrap(parts[2])
-			if pu[0] == value.KindString || !isBytesLike(pu) && pu[0] != model.KMemView && !r.isBuffer(pu) {
+			if pu.Kind == value.KindString || !isBytesLike(pu) && pu.Kind != model.KMemView && !r.isBuffer(pu) {
 				return Value{}, raise("TypeError", "a bytes-like object is required, not '%s'", r.typeName(parts[2]))
 			}
 			b, err := r.ioBuffer(parts[2], "")
@@ -1834,7 +1834,7 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 		}
 	}
 	var to hostos.Sockaddr
-	if len(args) > 3 && args[3][0] != model.KNone {
+	if len(args) > 3 && args[3].Kind != model.KNone {
 		if to, err = r.getsockaddrarg(st, args[3], "sendmsg"); err != nil {
 			return Value{}, err
 		}

@@ -46,16 +46,16 @@ func opValues(t *testing.T, r *Runtime) []Value {
 }
 
 func slotBytes(w []byte, i int, v Value) {
-	binary.LittleEndian.PutUint64(w[16*i:], v[0])
-	binary.LittleEndian.PutUint64(w[16*i+8:], v[1])
+	binary.LittleEndian.PutUint64(w[16*i:], v.Kind)
+	binary.LittleEndian.PutUint64(w[16*i+8:], v.Payload)
 }
 
 func slotOf(w []byte, i int) Value {
-	return Value{binary.LittleEndian.Uint64(w[16*i:]), binary.LittleEndian.Uint64(w[16*i+8:])}
+	return Value{Kind: binary.LittleEndian.Uint64(w[16*i:]), Payload: binary.LittleEndian.Uint64(w[16*i+8:])}
 }
 
 func smallMag(v Value, bound int64) bool {
-	n := int64(v[1])
+	n := int64(v.Payload)
 	return n > -bound && n < bound
 }
 
@@ -67,11 +67,11 @@ func TestPyTemplatesBinary(t *testing.T) {
 	r := newOpsRuntime(t)
 	var vs []Value
 	for _, v := range opValues(t, r) {
-		if v[0] != value.KindString { // "ab" * 2**62 is no test of a template
+		if v.Kind != value.KindString { // "ab" * 2**62 is no test of a template
 			vs = append(vs, v)
 		}
 	}
-	isNum := func(v Value) bool { return v[0] == model.KInt || v[0] == model.KFloat }
+	isNum := func(v Value) bool { return v.Kind == model.KInt || v.Kind == model.KFloat }
 	ops := []bytecode.Op{bytecode.OpPyAdd, bytecode.OpPySub, bytecode.OpPyMul, bytecode.OpPyTrueDiv,
 		bytecode.OpPyFloorDiv, bytecode.OpPyMod, bytecode.OpPyLt, bytecode.OpPyLe, bytecode.OpPyGt,
 		bytecode.OpPyGe, bytecode.OpPyEq, bytecode.OpPyNe, bytecode.OpPyInPlaceAdd, bytecode.OpPyInPlaceSub,
@@ -89,7 +89,7 @@ func TestPyTemplatesBinary(t *testing.T) {
 		}
 		for i, x := range vs {
 			for j, y := range vs {
-				if bop == bytecode.OpPyLShift && y[0] == model.KInt && int64(y[1]) > 1000 {
+				if bop == bytecode.OpPyLShift && y.Kind == model.KInt && int64(y.Payload) > 1000 {
 					continue // the interpreter would build an int of a billion bits: no test of a template
 				}
 				var want Value
@@ -116,19 +116,19 @@ func TestPyTemplatesBinary(t *testing.T) {
 				case compare:
 					// An int beside a float compares natively where a double holds it exactly.
 					exact := func(v Value) bool {
-						return v[0] == model.KFloat || v[0] == model.KInt && int64(v[1]) > -(1<<53) && int64(v[1]) <= 1<<53
+						return v.Kind == model.KFloat || v.Kind == model.KInt && int64(v.Payload) > -(1<<53) && int64(v.Payload) <= 1<<53
 					}
-					native = x[0] == model.KInt && y[0] == model.KInt || isNum(x) && isNum(y) && exact(x) && exact(y)
+					native = x.Kind == model.KInt && y.Kind == model.KInt || isNum(x) && isNum(y) && exact(x) && exact(y)
 					// == and != of None with None, or of unlike kinds identity decides (not two numbers).
 					if op == bytecode.OpPyEq || op == bytecode.OpPyNe {
-						byIdentity := func(v Value) bool { return isNum(v) || v[0] == model.KBool || v[0] == model.KNone }
-						num := func(v Value) bool { return isNum(v) || v[0] == model.KBool }
-						native = native || x[0] == model.KNone && y[0] == model.KNone ||
-							x[0] != y[0] && byIdentity(x) && byIdentity(y) && !(num(x) && num(y))
+						byIdentity := func(v Value) bool { return isNum(v) || v.Kind == model.KBool || v.Kind == model.KNone }
+						num := func(v Value) bool { return isNum(v) || v.Kind == model.KBool }
+						native = native || x.Kind == model.KNone && y.Kind == model.KNone ||
+							x.Kind != y.Kind && byIdentity(x) && byIdentity(y) && !(num(x) && num(y))
 					}
-				case ix[0] == model.KInt && iy[0] == model.KInt:
-					native = want[0] == model.KInt
-					switch n, k := int64(ix[1]), int64(iy[1]); bop {
+				case ix.Kind == model.KInt && iy.Kind == model.KInt:
+					native = want.Kind == model.KInt
+					switch n, k := int64(ix.Payload), int64(iy.Payload); bop {
 					case bytecode.OpPyTrueDiv:
 						native = smallMag(ix, 1<<53) && smallMag(iy, 1<<53)
 					case bytecode.OpPyLShift:
@@ -173,7 +173,7 @@ func TestPyTemplatesBinary(t *testing.T) {
 				}
 			}
 		}
-		for _, held := range []Value{{model.KList, 64}, {value.KindObject, 64}, {model.KTuple, 64}, {model.KType, 1}} {
+		for _, held := range []Value{{Kind: model.KList, Payload: 64}, {Kind: value.KindObject, Payload: 64}, {Kind: model.KTuple, Payload: 64}, {Kind: model.KType, Payload: 1}} {
 			slotBytes(window, 1, held)
 			slotBytes(window, 2, Int(1))
 			slotBytes(window, 3, Int(2))
@@ -200,8 +200,8 @@ func TestPyTemplatesTruth(t *testing.T) {
 		vs = append(vs, l, tu)
 	}
 	empty, _ := r.newList(nil)
-	r.listAppend(mem.Ref(empty[1]), Int(1))
-	r.setListLen(mem.Ref(empty[1]), 0) // emptied, its capacity kept
+	r.listAppend(mem.Ref(empty.Payload), Int(1))
+	r.setListLen(mem.Ref(empty.Payload), 0) // emptied, its capacity kept
 	vs = append(vs, empty)
 	none, _ := r.newStr("")
 	vs = append(vs, none)
@@ -211,9 +211,9 @@ func TestPyTemplatesTruth(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		seq := x[0] == model.KList || x[0] == model.KTuple
-		native := x[0] == model.KUnbound || x[0] == model.KNone || x[0] == model.KBool || x[0] == model.KInt ||
-			x[0] == model.KFloat || x[0] == value.KindString || seq
+		seq := x.Kind == model.KList || x.Kind == model.KTuple
+		native := x.Kind == model.KUnbound || x.Kind == model.KNone || x.Kind == model.KBool || x.Kind == model.KInt ||
+			x.Kind == model.KFloat || x.Kind == value.KindString || seq
 		for _, when := range []bool{true, false} {
 			op := bytecode.OpPyJumpIfFalse
 			if when {
@@ -248,7 +248,7 @@ func TestPyTemplatesTruth(t *testing.T) {
 			t.Errorf("not %#x: exit %d, slot %#x: want %#x", x, got, slotOf(window, 1), Bool(!truth))
 		}
 		want := uint64(1)
-		if x[0] == model.KUnbound {
+		if x.Kind == model.KUnbound {
 			want = 0
 		}
 		if got := runTemplate(t, bytecode.OpPyCheckBound, 2, 0, 0, nil, window, arena); got != want {
@@ -261,7 +261,7 @@ func TestPyTemplatesTruth(t *testing.T) {
 // kinds below 64 counted calls uncounted.
 func TestUncountedKinds(t *testing.T) {
 	for k := range uint64(64) {
-		_, isCounted := counted(Value{k, 64})
+		_, isCounted := counted(Value{Kind: k, Payload: 64})
 		if uncounted := model.UncountedKinds>>k&1 != 0; uncounted && isCounted {
 			t.Errorf("kind %#x is in model.UncountedKinds but counted", k)
 		}
@@ -274,7 +274,7 @@ func TestUncountedKinds(t *testing.T) {
 // the instruction off untouched.
 func TestPyTemplatesDeaths(t *testing.T) {
 	window := make([]byte, 16*6)
-	list := Value{model.KList, 64}
+	list := Value{Kind: model.KList, Payload: 64}
 	for _, c := range []struct {
 		name   string
 		op     bytecode.Op
@@ -335,7 +335,7 @@ func TestPyTemplatesItems(t *testing.T) {
 	}
 	pair, _ := r.newTuple([]Value{Int(5), Float(2.5)})
 	immortal, _ := r.newTuple([]Value{None})
-	*r.m.CellPrefixWord(mem.Ref(immortal[1])) |= rcImmortal
+	*r.m.CellPrefixWord(mem.Ref(immortal.Payload)) |= rcImmortal
 	str, _ := r.newStr("x")
 	elems := []Value{Int(7), str, Float(1.5), None, inner, pair, immortal, Bool(true)}
 	list, _ := r.newList(elems)
@@ -346,7 +346,7 @@ func TestPyTemplatesItems(t *testing.T) {
 		for i := int64(-10); i <= 10; i++ {
 			for _, key := range []Value{Int(i), Bool(i == 1), Float(float64(i))} {
 				want, err := r.getItem(seq, key)
-				native := err == nil && key[0] == model.KInt && (seq[0] == model.KList || seq[0] == model.KTuple || seq[0] == value.KindString)
+				native := err == nil && key.Kind == model.KInt && (seq.Kind == model.KList || seq.Kind == model.KTuple || seq.Kind == value.KindString)
 				before := countOf(r, want)
 				slotBytes(window, 1, Int(0))
 				slotBytes(window, 2, seq)
@@ -355,9 +355,9 @@ func TestPyTemplatesItems(t *testing.T) {
 				switch {
 				case !native && (got != 0 || slotOf(window, 1) != Int(0)):
 					t.Errorf("%#x[%#x]: exit %d, slot %#x: want a handoff", seq, key, got, slotOf(window, 1))
-				case native && seq[0] == value.KindString:
+				case native && seq.Kind == value.KindString:
 					// A str's item is a fresh str of its one character.
-					if got != 1 || slotOf(window, 1)[0] != value.KindString || r.str(slotOf(window, 1)) != r.str(want) {
+					if got != 1 || slotOf(window, 1).Kind != value.KindString || r.str(slotOf(window, 1)) != r.str(want) {
 						t.Errorf("%#x[%#x]: exit %d, slot %#x: want %q", seq, key, got, slotOf(window, 1), r.str(want))
 					}
 				case native && (got != 1 || slotOf(window, 1) != want):
@@ -420,7 +420,7 @@ func TestPyTemplatesItems(t *testing.T) {
 		}
 	}
 	// A dead new value hands off: incRef revives it.
-	w := r.m.CellPrefixWord(mem.Ref(pair[1]))
+	w := r.m.CellPrefixWord(mem.Ref(pair.Payload))
 	saved := *w
 	*w |= rcDead
 	slotBytes(window, 1, target)
@@ -436,7 +436,7 @@ func TestPyTemplatesItems(t *testing.T) {
 // kinds counted counts.
 func TestCountedKinds(t *testing.T) {
 	for k := range uint64(256) {
-		_, isCounted := counted(Value{k, 64})
+		_, isCounted := counted(Value{Kind: k, Payload: 64})
 		var inMask bool
 		switch {
 		case k < 64:
@@ -456,7 +456,7 @@ func TestPyTemplatesIs(t *testing.T) {
 	r := newOpsRuntime(t)
 	inner, _ := r.newList(nil)
 	other, _ := r.newList(nil)
-	vs := append(opValues(t, r), inner, other, Value{model.KType, 3})
+	vs := append(opValues(t, r), inner, other, Value{Kind: model.KType, Payload: 3})
 	window := make([]byte, 16*4)
 	for _, x := range vs {
 		for _, y := range vs {
@@ -506,14 +506,14 @@ func TestPyTemplatesForIter(t *testing.T) {
 			t.Fatal(err)
 		}
 		b, _ := r.getIter(seq)
-		handoff := seq[0] == model.KRange && r.isBigRange(seq)
+		handoff := seq.Kind == model.KRange && r.isBigRange(seq)
 		grown := false
 		for step := 0; step < 10; step++ {
 			// A range step whose start+pos*step leaves int64 hands off; the interpreter takes it.
 			overflow := false
-			if seq[0] == model.KRange && !handoff {
+			if seq.Kind == model.KRange && !handoff {
 				start, _, by, _ := r.rangeOf(seq)
-				p := new(big.Int).Mul(big.NewInt(r.intField(mem.Ref(a[1]), 1)), big.NewInt(by))
+				p := new(big.Int).Mul(big.NewInt(r.intField(mem.Ref(a.Payload), 1)), big.NewInt(by))
 				overflow = !p.IsInt64() || !p.Add(p, big.NewInt(start)).IsInt64()
 			}
 			want, ok, err := r.next(b)
@@ -547,8 +547,8 @@ func TestPyTemplatesForIter(t *testing.T) {
 				got := runTemplate(t, bytecode.OpPyForIter, 0, 2, 3, deaths, window, arena)
 				// A str's step makes a fresh str of its character, as Go's does: equal to Go's.
 				cur := slotOf(window, 3)
-				fresh := seq[0] == value.KindString
-				same := cur == want || fresh && cur[0] == value.KindString && r.str(cur) == r.str(want)
+				fresh := seq.Kind == value.KindString
+				same := cur == want || fresh && cur.Kind == value.KindString && r.str(cur) == r.str(want)
 				switch {
 				case (handoff || deaths != nil) && (got != 0 || slotOf(window, 3) != old):
 					t.Fatalf("%#x step %d deaths %v: exit %d: want a handoff", seq, step, deaths, got)
@@ -572,7 +572,7 @@ func TestPyTemplatesForIter(t *testing.T) {
 					r.incRef(inner)
 				}
 			}
-			if pa, pb := r.intField(mem.Ref(a[1]), 1), r.intField(mem.Ref(b[1]), 1); pa != pb {
+			if pa, pb := r.intField(mem.Ref(a.Payload), 1), r.intField(mem.Ref(b.Payload), 1); pa != pb {
 				t.Fatalf("%#x step %d: position %d, want %d", seq, step, pa, pb)
 			}
 			if !ok {
@@ -580,7 +580,7 @@ func TestPyTemplatesForIter(t *testing.T) {
 			}
 			if step == 2 && seq == list && !grown {
 				grown = true
-				if err := r.listAppend(mem.Ref(list[1]), Int(42)); err != nil {
+				if err := r.listAppend(mem.Ref(list.Payload), Int(42)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -595,7 +595,7 @@ func TestPyTemplatesListAppend(t *testing.T) {
 	r := newOpsRuntime(t)
 	inner, _ := r.newList(nil)
 	immortal, _ := r.newTuple(nil)
-	*r.m.CellPrefixWord(mem.Ref(immortal[1])) |= rcImmortal
+	*r.m.CellPrefixWord(mem.Ref(immortal.Payload)) |= rcImmortal
 	list, _ := r.newList(nil) // room for 4
 	tuple, _ := r.newTuple(nil)
 	window := make([]byte, 16*4)
@@ -603,7 +603,7 @@ func TestPyTemplatesListAppend(t *testing.T) {
 	var want []Value
 	grew := false
 	for i, v := range []Value{Int(3), inner, Float(2), immortal, Int(9)} {
-		grew = grew || r.listLen(mem.Ref(list[1])) == int(r.m.ReadU32(r.listItems(mem.Ref(list[1])), value.ElemCapOff))
+		grew = grew || r.listLen(mem.Ref(list.Payload)) == int(r.m.ReadU32(r.listItems(mem.Ref(list.Payload)), value.ElemCapOff))
 		before := countOf(r, v)
 		slotBytes(window, 1, list)
 		slotBytes(window, 2, v)
@@ -633,12 +633,12 @@ func TestPyTemplatesListAppend(t *testing.T) {
 	slotBytes(window, 2, inner)
 	before := countOf(r, inner)
 	if got := runTemplate(t, bytecode.OpPyListAppend, 1, 2, 0, []uint16{2}, window, arena); got != 1 ||
-		r.listLen(mem.Ref(short[1])) != 1 || countOf(r, inner) != before || slotOf(window, 2) != (Value{}) {
+		r.listLen(mem.Ref(short.Payload)) != 1 || countOf(r, inner) != before || slotOf(window, 2) != (Value{}) {
 		t.Errorf("append of a dying list: exit %d: want it appended, its count kept, the slot unbound", got)
 	}
 	slotBytes(window, 2, Int(4))
 	if got := runTemplate(t, bytecode.OpPyListAppend, 1, 2, 0, []uint16{2}, window, arena); got != 1 ||
-		slotOf(window, 2) != (Value{}) || r.listLen(mem.Ref(short[1])) != 2 {
+		slotOf(window, 2) != (Value{}) || r.listLen(mem.Ref(short.Payload)) != 2 {
 		t.Errorf("append of a dying int: exit %d, slot %#x", got, slotOf(window, 2))
 	}
 }
@@ -650,7 +650,7 @@ func TestPyTemplatesUnpack(t *testing.T) {
 	r := newOpsRuntime(t)
 	inner, _ := r.newList(nil)
 	immortal, _ := r.newTuple(nil)
-	*r.m.CellPrefixWord(mem.Ref(immortal[1])) |= rcImmortal
+	*r.m.CellPrefixWord(mem.Ref(immortal.Payload)) |= rcImmortal
 	var srcs []Value
 	for _, xs := range [][]Value{{Int(1), Float(2)}, {inner, immortal}, {inner, inner, Int(3)}, {Int(1)},
 		{Int(1), Int(2), Int(3), Int(4)}, {None, inner, Bool(true)}, {inner, Int(1), inner, Float(3), immortal},
@@ -712,7 +712,7 @@ func TestPyTemplatesUnpack(t *testing.T) {
 	}
 	dead, _ := r.newList(nil)
 	pair, _ := r.newTuple([]Value{inner, dead})
-	w := r.m.CellPrefixWord(mem.Ref(dead[1]))
+	w := r.m.CellPrefixWord(mem.Ref(dead.Payload))
 	*w |= rcDead
 	before := countOf(r, inner)
 	slotBytes(window, 1, pair)
@@ -737,13 +737,13 @@ func TestPyTemplatesUnary(t *testing.T) {
 			switch op {
 			case bytecode.OpPyNeg:
 				want, err = r.neg(x)
-				native = x[0] == model.KInt && int64(x[1]) != model.MinSmall || x[0] == model.KFloat
+				native = x.Kind == model.KInt && int64(x.Payload) != model.MinSmall || x.Kind == model.KFloat
 			case bytecode.OpPyPos:
 				want, err = r.unaryPos(x)
-				native = x[0] == model.KInt || x[0] == model.KFloat
+				native = x.Kind == model.KInt || x.Kind == model.KFloat
 			case bytecode.OpPyInvert:
 				want, err = r.invert(x)
-				native = x[0] == model.KInt
+				native = x.Kind == model.KInt
 			}
 			slotBytes(window, 1, None)
 			slotBytes(window, 2, x)
@@ -768,7 +768,7 @@ func TestPyTemplatesCountedDeaths(t *testing.T) {
 	r.incRef(shared) // held twice: once by its root, once more
 	lonely, _ := r.newList([]Value{Int(1), Int(2)})
 	immortal, _ := r.newTuple([]Value{Int(1), Int(2)})
-	*r.m.CellPrefixWord(mem.Ref(immortal[1])) |= rcImmortal
+	*r.m.CellPrefixWord(mem.Ref(immortal.Payload)) |= rcImmortal
 	window := make([]byte, 16*6)
 	arena := r.m.Bytes()
 	for _, c := range []struct {
@@ -819,8 +819,8 @@ func TestPyTemplatesCountedDeaths(t *testing.T) {
 }
 
 func boolAsInt(v Value) Value {
-	if v[0] == model.KBool {
-		return Int(int64(v[1]))
+	if v.Kind == model.KBool {
+		return Int(int64(v.Payload))
 	}
 	return v
 }

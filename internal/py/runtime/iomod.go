@@ -12,7 +12,7 @@ func (r *Runtime) printTo(f Value, parts []string, sep, end string) error {
 			return err
 		}
 		call := []Value{v}
-		if self[0] != 0 {
+		if self.Kind != 0 {
 			call = append([]Value{self}, v)
 		}
 		_, err = r.call(fn, call)

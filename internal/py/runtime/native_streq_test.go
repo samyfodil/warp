@@ -51,7 +51,7 @@ func TestPyStrEqTemplate(t *testing.T) {
 				slotBytes(window, 3, y)
 				got := runTemplate(t, op, 1, 2, 3, deaths, window, arena)
 				if got != 1 || slotOf(window, 1) != Bool(want) {
-					t.Errorf("%v %q %q: exit %d, slot %#x, want %v", op, r.m.ReadString(mem.Ref(x[1])), r.m.ReadString(mem.Ref(y[1])),
+					t.Errorf("%v %q %q: exit %d, slot %#x, want %v", op, r.m.ReadString(mem.Ref(x.Payload)), r.m.ReadString(mem.Ref(y.Payload)),
 						got, slotOf(window, 1), want)
 				}
 				if deaths != nil && slotOf(window, 3) != (Value{}) {
@@ -71,7 +71,7 @@ func TestPyStrEqTemplate(t *testing.T) {
 				t.Errorf("%v %#x %#x: exit %d, slot %#x, want %v", op, pair[0], pair[1], got, slotOf(window, 1), want)
 			}
 		}
-		for _, pair := range [][2]Value{{{value.KindString, 0}, strs[2]}, {strs[2], {value.KindString, 0}}} {
+		for _, pair := range [][2]Value{{{Kind: value.KindString, Payload: 0}, strs[2]}, {strs[2], {Kind: value.KindString, Payload: 0}}} {
 			slotBytes(window, 1, old)
 			slotBytes(window, 2, pair[0])
 			slotBytes(window, 3, pair[1])
@@ -118,7 +118,7 @@ func TestPyContainsStrTemplate(t *testing.T) {
 			slotBytes(window, 3, y)
 			got := runTemplate(t, bytecode.OpPyContains, 1, 2, 3, deaths, window, arena)
 			if got != 1 || slotOf(window, 1) != Bool(want) {
-				t.Errorf("%q in %q: exit %d, slot %#x, want %v", r.m.ReadString(mem.Ref(x[1])), r.m.ReadString(mem.Ref(y[1])),
+				t.Errorf("%q in %q: exit %d, slot %#x, want %v", r.m.ReadString(mem.Ref(x.Payload)), r.m.ReadString(mem.Ref(y.Payload)),
 					got, slotOf(window, 1), want)
 			}
 			if deaths != nil && slotOf(window, 2) != (Value{}) {
@@ -127,7 +127,7 @@ func TestPyContainsStrTemplate(t *testing.T) {
 		}
 	}
 	for _, pair := range [][2]Value{{strs[1], list}, {Int(1), strs[1]}, {None, strs[1]},
-		{{value.KindString, 0}, strs[1]}, {strs[1], {value.KindString, 0}}} {
+		{{Kind: value.KindString, Payload: 0}, strs[1]}, {strs[1], {Kind: value.KindString, Payload: 0}}} {
 		slotBytes(window, 1, old)
 		slotBytes(window, 2, pair[0])
 		slotBytes(window, 3, pair[1])

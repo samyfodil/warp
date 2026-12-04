@@ -145,7 +145,7 @@ func (vm *VM) NewSlotAccessor(v, load value.Value) (get, set value.Value, err er
 // hostSlotGet is HandSlotGet's Go function: its box's value, or, the box empty, its loader's result,
 // kept unless nullish.
 func hostSlotGet(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
-	up := vm.readU32(vm.hostCell, value.FuncUpvalsOff)
+	up := vm.readU32(vm.runningHostCell(), value.FuncUpvalsOff)
 	if v := vm.readBox(vm.upvalBoxAt(up, 0)); !v.IsMissing() {
 		return v, nil
 	}
@@ -161,7 +161,7 @@ func hostSlotGet(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
 
 // hostSlotSet is HandSlotSet's Go function.
 func hostSlotSet(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	vm.writeBox(vm.upvalBoxAt(vm.readU32(vm.hostCell, value.FuncUpvalsOff), 0), arg(args, 0))
+	vm.writeBox(vm.upvalBoxAt(vm.readU32(vm.runningHostCell(), value.FuncUpvalsOff), 0), arg(args, 0))
 	return value.Undefined, nil
 }
 

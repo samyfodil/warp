@@ -25,7 +25,7 @@ var (
 // newInstance makes an instance of cls carrying base (None for a plain object).
 func (r *Runtime) newInstance(cls, base Value) (Value, error) {
 	var ci *ctorInfo
-	if cls[0] == model.KClass {
+	if cls.Kind == model.KClass {
 		ci, _ = r.ctorOf(cls)
 	}
 	return r.newInstanceOf(cls, base, ci)
@@ -43,22 +43,22 @@ func (r *Runtime) newInstanceOf(cls, base Value, ci *ctorInfo) (Value, error) {
 		}
 	}
 	obj, err := r.heap.NewObjectProps(value.ObjBodySize, classProto(cls), r.instKeys[:2],
-		[]value.Value{value.FromPair(cls), value.FromPair(base)}, value.PropPrivate|value.PropWritable)
+		[]value.Value{cls, base}, value.PropPrivate|value.PropWritable)
 	if err != nil {
 		return Value{}, err
 	}
-	inst := r.held(Value{model.KObj, uint64(obj)})
-	if base[0] == model.KWeakRef {
+	inst := r.held(Value{Kind: model.KObj, Payload: uint64(obj)})
+	if base.Kind == model.KWeakRef {
 		r.setWeakOwner(base, inst)
 	}
-	if cls[0] == model.KClass {
+	if cls.Kind == model.KClass {
 		ok := ci != nil
 		if ok && ci.hasDel || !ok && r.classHasDel(cls) {
 			if err := r.weakListAdd(&r.delFinList, inst); err != nil {
 				return Value{}, err
 			}
 		}
-		if ok && !r.opts.NoShapes && base[0] == model.KNone {
+		if ok && !r.opts.NoShapes && base.Kind == model.KNone {
 			r.shapeInstance(obj, cls, ci)
 		}
 	}
@@ -85,7 +85,7 @@ func (r *Runtime) shapeInstance(obj uint32, cls Value, ci *ctorInfo) {
 // birthShape is the shape of obj, a new instance of class cls with only its private entries, in
 // cls's tree; 0 when the shape budget or the arena refuses one.
 func (r *Runtime) birthShape(obj uint32, cls Value) uint32 {
-	s := r.heap.ShapeRootFor(uint32(cls[1]), value.ShapeLayout(value.ShapeKindPyInst, uint32(r.heap.DirectCap(obj))))
+	s := r.heap.ShapeRootFor(uint32(cls.Payload), value.ShapeLayout(value.ShapeKindPyInst, uint32(r.heap.DirectCap(obj))))
 	for i := range int(r.heap.ReadU32(obj, value.ObjCountOff)) {
 		cell, off := r.heap.EntryAt(obj, uint32(i))
 		if s == 0 || r.heap.EntryRaw(cell, off).IsBox() {
@@ -106,10 +106,10 @@ func (r *Runtime) classHasDel(cls Value) bool {
 }
 
 func (r *Runtime) instClass(ref mem.Ref) Value {
-	return r.heap.ReadCellValue(uint32(ref), instClassOff).Pair()
+	return r.heap.ReadCellValue(uint32(ref), instClassOff)
 }
 func (r *Runtime) instBase(ref mem.Ref) Value {
-	return r.heap.ReadCellValue(uint32(ref), instBaseOff).Pair()
+	return r.heap.ReadCellValue(uint32(ref), instBaseOff)
 }
 
 // privateEntry finds an object's private entry named name.
@@ -135,33 +135,33 @@ func (r *Runtime) privateEntry(ref mem.Ref, name string) (cell uint32, off int, 
 // instDictValue is x.__dict__: the dict assigned to it, else its materialized dict over its own
 // entries, made on first use.
 func (r *Runtime) instDictValue(inst Value) (Value, error) {
-	ref := mem.Ref(inst[1])
+	ref := mem.Ref(inst.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkDictObj); ok {
-		return r.heap.EntryRaw(cell, off).Pair(), nil
+		return r.heap.EntryRaw(cell, off), nil
 	}
 	if in := r.heap.ObjInternal(uint32(ref)); in != 0 {
-		return Value{model.KDict, uint64(in)}, nil
+		return Value{Kind: model.KDict, Payload: uint64(in)}, nil
 	}
 	d, err := r.heap.NewObject(value.ObjEntriesOff, 0)
 	if err != nil {
 		return Value{}, err
 	}
-	dv := r.held(Value{model.KDict, uint64(d)})
+	dv := r.held(Value{Kind: model.KDict, Payload: uint64(d)})
 	r.heap.SetInternal(d, uint32(ref))
 	k, err := r.internKey(pkDictObj)
 	if err != nil {
 		return Value{}, err
 	}
-	return dv, r.heap.AppendProp(uint32(ref), k, value.FromPair(dv), value.PropPrivate|value.PropWritable)
+	return dv, r.heap.AppendProp(uint32(ref), k, dv, value.PropPrivate|value.PropWritable)
 }
 
 // setInstDict is x.__dict__ = v, v a dict or an instance of a dict subclass whose dict is d: the
 // instance reads through d from now on, and x.__dict__ is v. Its materialized dict, if any, keeps
 // the attributes as a dict of its own.
 func (r *Runtime) setInstDict(inst, v, d Value) error {
-	ref := mem.Ref(inst[1])
+	ref := mem.Ref(inst.Payload)
 	cur, err := r.instDictValue(inst)
-	if err != nil || cur == v || r.dictEntries(mem.Ref(d[1])) == r.dictEntries(ref) {
+	if err != nil || cur == v || r.dictEntries(mem.Ref(d.Payload)) == r.dictEntries(ref) {
 		return err
 	}
 	if cell, off, ok := r.privateEntry(ref, pkDictObj); ok {
@@ -176,7 +176,7 @@ func (r *Runtime) setInstDict(inst, v, d Value) error {
 		r.heap.RemoveEntry(uint32(ref), cell, off, r.m.ReadU32(mem.Ref(cell), off+value.PropFlagsOff))
 	}
 	r.dropAttrs(ref)
-	r.heap.SetInternal(uint32(ref), uint32(d[1]))
+	r.heap.SetInternal(uint32(ref), uint32(d.Payload))
 	if v == d {
 		return nil
 	}
@@ -184,7 +184,7 @@ func (r *Runtime) setInstDict(inst, v, d Value) error {
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(ref), k, value.FromPair(v), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(ref), k, v, value.PropPrivate|value.PropWritable)
 }
 
 // entriesTable is a dict table holding an object's attribute entries, as insertdict's
@@ -198,12 +198,12 @@ func (r *Runtime) entriesTable(st mem.Ref) (uint32, error) {
 	used := uint32(0)
 	for i := range int(r.m.ReadU32(st, value.ObjCountOff)) {
 		k := r.recKey(st, i)
-		if k[0] == 0 {
+		if k.Kind == 0 {
 			continue
 		}
 		h := r.recHash(st, i)
-		r.heap.HtSetKey(t, g.DataBase, g.Stride, used, value.FromPair(k))
-		r.heap.HtSetValue(t, g.DataBase, g.Stride, used, value.FromPair(r.recVal(st, i)))
+		r.heap.HtSetKey(t, g.DataBase, g.Stride, used, k)
+		r.heap.HtSetValue(t, g.DataBase, g.Stride, used, r.recVal(st, i))
 		r.heap.HtSetHash(g, used, h)
 		r.heap.HtLink(g, used, uint32(h))
 		used++
@@ -237,7 +237,7 @@ func (r *Runtime) entriesToTable(ref mem.Ref) error {
 		if err != nil {
 			return err
 		}
-		r.hold(Value{model.KDict, uint64(d)})
+		r.hold(Value{Kind: model.KDict, Payload: uint64(d)})
 		holder = mem.Ref(d)
 	}
 	r.heap.SetInternal(uint32(holder), t)
@@ -249,7 +249,7 @@ func (r *Runtime) entriesToTable(ref mem.Ref) error {
 // setInstClass is x.__class__ = c, allowed only between classes whose instances are laid out alike:
 // the same builtin base and the same slots.
 func (r *Runtime) setInstClass(inst, c Value) error {
-	ref := mem.Ref(inst[1])
+	ref := mem.Ref(inst.Payload)
 	if err := r.classAssignable(r.instClass(ref), c); err != nil {
 		return err
 	}
@@ -260,13 +260,13 @@ func (r *Runtime) setInstClass(inst, c Value) error {
 // setClassClass is C.__class__ = m: a class's metaclass changes between metaclasses laid out alike.
 func (r *Runtime) setClassClass(cls, m Value) error {
 	old := r.metaOf(cls)
-	if old[0] == 0 {
+	if old.Kind == 0 {
 		old = typeValue(tyType)
 	}
 	if err := r.classAssignable(old, m); err != nil {
 		return err
 	}
-	r.setClsField(mem.Ref(cls[1]), clsMeta, m)
+	r.setClsField(mem.Ref(cls.Payload), clsMeta, m)
 	return nil
 }
 
@@ -275,12 +275,12 @@ func (r *Runtime) classAssignable(old, c Value) error {
 	if !isClass(c) {
 		return raise("TypeError", "__class__ must be set to a class, not '%s' object", r.typeName(c))
 	}
-	if c[0] != model.KClass || old[0] != model.KClass {
+	if c.Kind != model.KClass || old.Kind != model.KClass {
 		return raise("TypeError", "__class__ assignment only supported for mutable types or ModuleType subclasses")
 	}
 	oldSlots, oldSlotted := r.slotNames(old)
 	newSlots, newSlotted := r.slotNames(c)
-	same := r.clsBase(mem.Ref(c[1])) == r.clsBase(mem.Ref(old[1])) && oldSlotted == newSlotted && len(oldSlots) == len(newSlots)
+	same := r.clsBase(mem.Ref(c.Payload)) == r.clsBase(mem.Ref(old.Payload)) && oldSlotted == newSlotted && len(oldSlots) == len(newSlots)
 	for n := range oldSlots {
 		same = same && newSlots[n]
 	}
@@ -293,7 +293,7 @@ func (r *Runtime) classAssignable(old, c Value) error {
 // setObjClass stamps an instance's or exception's class, the prototype with it.
 func (r *Runtime) setObjClass(ref mem.Ref, cls Value) {
 	r.heap.ShapeDemote(uint32(ref))
-	r.heap.WriteCellValue(uint32(ref), instClassOff, value.FromPair(cls))
+	r.heap.WriteCellValue(uint32(ref), instClassOff, cls)
 	old, proto := r.heap.ReadU32(uint32(ref), value.ObjProtoOff), classProto(cls)
 	r.heap.WriteU32(uint32(ref), value.ObjProtoOff, proto)
 	r.recount(protoValue(old), protoValue(proto))
@@ -302,8 +302,8 @@ func (r *Runtime) setObjClass(ref mem.Ref, cls Value) {
 // classProto is the prototype an instance of cls has: the class cell of a class, so a hidden class
 // is per class, and none for a builtin type.
 func classProto(cls Value) uint32 {
-	if cls[0] == model.KClass {
-		return uint32(cls[1])
+	if cls.Kind == model.KClass {
+		return uint32(cls.Payload)
 	}
 	return 0
 }

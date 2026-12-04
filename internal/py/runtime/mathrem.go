@@ -70,7 +70,7 @@ func (r *Runtime) mathNextafterKw(args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if len(args) < 3 || args[2][0] == 0 || args[2][0] == model.KNone {
+	if len(args) < 3 || args[2].Kind == 0 || args[2].Kind == model.KNone {
 		return mathNextafter(x, y)
 	}
 	iv, err := r.indexValue(args[2])
@@ -139,7 +139,7 @@ func (r *Runtime) isclose(args []Value) (Value, error) {
 	}
 	fs := [4]float64{0, 0, 1e-09, 0}
 	for i, a := range args {
-		if a[0] == 0 {
+		if a.Kind == 0 {
 			continue
 		}
 		f, err := r.floatArg(a)

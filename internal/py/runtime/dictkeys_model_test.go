@@ -232,16 +232,16 @@ func TestDictKeysModel(t *testing.T) {
 		return k
 	}
 	idOf := func(k Value) int {
-		if k[0] == model.KInt {
-			return int(int64(k[1]))
+		if k.Kind == model.KInt {
+			return int(int64(k.Payload))
 		}
 		var id int
-		fmt.Sscanf(r.m.ReadString(mem.Ref(k[1])), "s%d", &id)
+		fmt.Sscanf(r.m.ReadString(mem.Ref(k.Payload)), "s%d", &id)
 		return id
 	}
 	check := func(seq, step int, op string, d Value, m *keysModel) {
 		t.Helper()
-		ref := mem.Ref(d[1])
+		ref := mem.Ref(d.Payload)
 		st := r.dictEntries(ref)
 		meta := r.keysMeta(st)
 		b := r.m.ReadU32(st, value.HTBucketCntOff)
@@ -252,7 +252,7 @@ func TestDictKeysModel(t *testing.T) {
 			m.log, m.general, m.empty, m.nentries, m.usable, m.used)
 		var gs []int
 		for i := range int(r.m.ReadU32(st, value.HTUsedOff)) {
-			if k := r.recKey(st, i); k[0] == 0 {
+			if k := r.recKey(st, i); k.Kind == 0 {
 				gs = append(gs, -1)
 			} else {
 				gs = append(gs, idOf(k))
@@ -309,13 +309,13 @@ func TestDictKeysModel(t *testing.T) {
 			switch c := rng.Intn(20); {
 			case c < 8:
 				op = "insert"
-				if err := r.dictSet(mem.Ref(p.d[1]), key(id), Int(1)); err != nil {
+				if err := r.dictSet(mem.Ref(p.d.Payload), key(id), Int(1)); err != nil {
 					t.Fatal(err)
 				}
 				p.m.insert(id)
 			case c < 11:
 				op = "delete"
-				ok, err := r.dictDelete(mem.Ref(p.d[1]), key(id))
+				ok, err := r.dictDelete(mem.Ref(p.d.Payload), key(id))
 				if err != nil {
 					t.Fatal(err)
 				}

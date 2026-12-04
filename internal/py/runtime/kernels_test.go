@@ -63,7 +63,7 @@ func TestKernelLayout(t *testing.T) {
 			t.Errorf("hash constant %d: kernels %#x, runtime %#x", i, h[0], h[1])
 		}
 	}
-	if v, err := (&Runtime{}).hashOf(Value{model.KNone, 0}); err != nil || v != defs.PyHashNone {
+	if v, err := (&Runtime{}).hashOf(Value{Kind: model.KNone, Payload: 0}); err != nil || v != defs.PyHashNone {
 		t.Errorf("hash(None) %#x, kernels %#x", v, uint64(defs.PyHashNone))
 	}
 	if types[tyBool].base != tyInt {
@@ -71,7 +71,7 @@ func TestKernelLayout(t *testing.T) {
 	}
 	r := &Runtime{}
 	for _, e := range defs.PyKindTypes {
-		if got := r.typeOf(Value{e.Kind, 0}); got != e.Type {
+		if got := r.typeOf(Value{Kind: e.Kind, Payload: 0}); got != e.Type {
 			t.Errorf("kind %#x: kernels type %d, runtime %d", e.Kind, e.Type, got)
 		}
 	}
@@ -162,9 +162,9 @@ func kernelRuntime(t *testing.T) (*Runtime, func(string) []Value) {
 // answers, checks the answer against the Go builtin's. It reports whether the kernel answered.
 func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Value) bool {
 	t.Helper()
-	region := []value.Value{{}, value.FromPair(callee)}
+	region := []value.Value{{}, callee}
 	for _, a := range args {
-		region = append(region, value.FromPair(a))
+		region = append(region, a)
 	}
 	ans, declined, err := kbuild.Run(name, r.m.Bytes(), region, len(args))
 	if err != nil {
@@ -174,8 +174,8 @@ func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Val
 		return false
 	}
 	var want Value
-	if callee[0] == model.KBuiltin && builtins[callee[1]].owner != 0 {
-		m, err := r.GetAttr(args[0], builtins[callee[1]].name)
+	if callee.Kind == model.KBuiltin && builtins[callee.Payload].owner != 0 {
+		m, err := r.GetAttr(args[0], builtins[callee.Payload].name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +191,7 @@ func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Val
 			return true
 		}
 	}
-	if got := ans.Pair(); got != want && !r.sameNewStr(got, want, args) {
+	if got := ans; got != want && !r.sameNewStr(got, want, args) {
 		t.Errorf("%s%s: kernel %v, builtin %v", name, r.kernelArgs(args), ans, want)
 	}
 	return true
@@ -200,7 +200,7 @@ func kernelCase(t *testing.T, r *Runtime, name string, callee Value, args ...Val
 // sameNewStr is whether a kernel's str got and the builtin's want are new strs of the same text,
 // neither an argument: a kernel's new str is another cell than Go's.
 func (r *Runtime) sameNewStr(got, want Value, args []Value) bool {
-	if got[0] != value.KindString || want[0] != value.KindString || slices.Contains(args, got) || slices.Contains(args, want) {
+	if got.Kind != value.KindString || want.Kind != value.KindString || slices.Contains(args, got) || slices.Contains(args, want) {
 		return false
 	}
 	g, ok1 := r.strValue(got)
@@ -215,8 +215,8 @@ func (r *Runtime) kernelArgs(args []Value) string {
 			s += ", "
 		}
 		s += r.typeName(a)
-		if a[0] == model.KClass {
-			s += " " + r.clsName(mem.Ref(a[1]))
+		if a.Kind == model.KClass {
+			s += " " + r.clsName(mem.Ref(a.Payload))
 		}
 	}
 	return s + ")"
@@ -227,9 +227,9 @@ func (r *Runtime) kernelArgs(args []Value) string {
 func TestBuiltinKernels(t *testing.T) {
 	r, list := kernelRuntime(t)
 	values, classes, strs := list("values"), list("classes"), list("strs")
-	builtin := func(name string) Value { return Value{model.KBuiltin, uint64(globalBuiltins[name])} }
+	builtin := func(name string) Value { return Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[name])} }
 	method := func(owner uint64, name string) Value {
-		return Value{model.KBuiltin, uint64(methods[methodKey{owner, name}])}
+		return Value{Kind: model.KBuiltin, Payload: uint64(methods[methodKey{owner, name}])}
 	}
 	answered := map[string]int{}
 	run := func(name string, callee Value, args ...Value) {

@@ -27,12 +27,12 @@ func (r *Runtime) newRecord(variant uint8, fields ...Value) (mem.Ref, error) {
 
 // rawInt carries a Go integer in a record field; unlike Int it may be outside the small range,
 // because Python never sees it.
-func rawInt(n int64) Value { return Value{model.KInt, uint64(n)} }
+func rawInt(n int64) Value { return Value{Kind: model.KInt, Payload: uint64(n)} }
 
-func (r *Runtime) variant(ref mem.Ref) uint8            { return uint8(r.elemAt(ref, 0)[1]) }
+func (r *Runtime) variant(ref mem.Ref) uint8            { return uint8(r.elemAt(ref, 0).Payload) }
 func (r *Runtime) field(ref mem.Ref, i int) Value       { return r.elemAt(ref, i+1) }
 func (r *Runtime) setField(ref mem.Ref, i int, v Value) { r.setElem(ref, i+1, v) }
-func (r *Runtime) intField(ref mem.Ref, i int) int64    { return int64(r.field(ref, i)[1]) }
+func (r *Runtime) intField(ref mem.Ref, i int) int64    { return int64(r.field(ref, i).Payload) }
 func (r *Runtime) nfields(ref mem.Ref) int              { return r.tupleLen(ref) - 1 }
 
 // setIntField stores a raw integer. When the field holds no counted value there is nothing to count.

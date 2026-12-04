@@ -42,7 +42,7 @@ func (r *Runtime) coerceSlice(v Value) (Value, error) {
 // or raises as the method's first argument.
 func (r *Runtime) coerceAffix(v Value, name string) (Value, error) {
 	u := r.unwrap(v)
-	if u[0] != model.KTuple {
+	if u.Kind != model.KTuple {
 		b, err := r.bytesArg(v)
 		if err != nil {
 			if r.errIs(err, "TypeError") {
@@ -93,7 +93,7 @@ func (r *Runtime) coerceJoin(v Value) (Value, error) {
 	}
 	parts := make([]Value, len(xs))
 	for i, x := range xs {
-		if !isBytesLike(x) && x[0] != model.KMemView && !r.isBuffer(x) {
+		if !isBytesLike(x) && x.Kind != model.KMemView && !r.isBuffer(x) {
 			return Value{}, raise("TypeError", "sequence item %d: expected a bytes-like object, %s found", i, r.typeName(x))
 		}
 		b, err := r.bytesArg(x)

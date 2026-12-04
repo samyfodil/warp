@@ -24,7 +24,7 @@ type lazyTB struct {
 	vals   []Value
 }
 
-func isLazyTB(v Value) bool { return v[0] == model.KInt && v[1]&lazyTBMark != 0 }
+func isLazyTB(v Value) bool { return v.Kind == model.KInt && v.Payload&lazyTBMark != 0 }
 
 // lazyCatch is caught's path for an exception whose traceback can wait; false leaves it to
 // materialize.
@@ -37,14 +37,14 @@ func (r *Runtime) lazyCatch(pe *PyError, exc Value) bool {
 	var callee tbEntry
 	if len(pe.TB) == 2 {
 		callee = pe.TB[0]
-		if callee.code[0] != 0 || callee.fobj[0] != 0 || r.pendOf(callee) == nil || r.activationOf(callee.regs, callee.fi) >= 0 {
+		if callee.code.Kind != 0 || callee.fobj.Kind != 0 || r.pendOf(callee) == nil || r.activationOf(callee.regs, callee.fi) >= 0 {
 			return false
 		}
 	}
-	if e.code[0] != 0 || e.fobj[0] != 0 || e.snap != 0 || e.regs == 0 || e.regs != f.frame || e.fi != f.fi || f.fobj[0] != 0 {
+	if e.code.Kind != 0 || e.fobj.Kind != 0 || e.snap != 0 || e.regs == 0 || e.regs != f.frame || e.fi != f.fi || f.fobj.Kind != 0 {
 		return false
 	}
-	ref := mem.Ref(exc[1])
+	ref := mem.Ref(exc.Payload)
 	if r.heap.ReadCellValue(uint32(ref), leadOff(excTracebackF)).Pair()[0] != model.KNone {
 		return false
 	}
@@ -61,7 +61,7 @@ func (r *Runtime) lazyCatch(pe *PyError, exc Value) bool {
 		l.vals = r.detachPend(callee, l.vals[:0])
 	}
 	f.lazyTB++
-	r.heap.WriteCellValue(uint32(ref), leadOff(excTracebackF), value.FromPair(Value{model.KInt, lazyTBMark | uint64(i)}))
+	r.heap.WriteCellValue(uint32(ref), leadOff(excTracebackF), Value{Kind: model.KInt, Payload: lazyTBMark | uint64(i)})
 	pe.TB = nil
 	return true
 }
@@ -82,7 +82,7 @@ func (r *Runtime) dropLazy(i int) {
 
 // forceTB makes the traceback exc's field marks (mark), and returns it.
 func (r *Runtime) forceTB(ref mem.Ref, mark Value) Value {
-	i := int(mark[1] &^ lazyTBMark)
+	i := int(mark.Payload &^ lazyTBMark)
 	l := &r.lazyTBs[i]
 	e, callee := l.e, l.callee
 	tb := []tbEntry{e}
@@ -94,8 +94,8 @@ func (r *Runtime) forceTB(ref mem.Ref, mark Value) Value {
 		e = tb[1]
 	}
 	r.dropLazy(i)
-	r.heap.WriteCellValue(uint32(ref), leadOff(excTracebackF), value.FromPair(None))
-	if j := r.activationOf(e.regs, e.fi); j >= 0 && r.frames[j].fobj[0] != 0 {
+	r.heap.WriteCellValue(uint32(ref), leadOff(excTracebackF), None)
+	if j := r.activationOf(e.regs, e.fi); j >= 0 && r.frames[j].fobj.Kind != 0 {
 		tb[len(tb)-1].fobj = r.frames[j].fobj
 	}
 	held := len(r.roots)
@@ -104,7 +104,7 @@ func (r *Runtime) forceTB(ref mem.Ref, mark Value) Value {
 		return None
 	}
 	r.dropRoots(held)
-	return r.heap.ReadCellValue(uint32(ref), leadOff(excTracebackF)).Pair()
+	return r.heap.ReadCellValue(uint32(ref), leadOff(excTracebackF))
 }
 
 // forceLazyAt makes the tracebacks still waiting on stack entry top, which stops running.
@@ -119,7 +119,7 @@ func (r *Runtime) forceLazyAt(top int) {
 		if r.m.Cell(l.exc).Tag != value.TagObject {
 			continue
 		}
-		if v := r.heap.ReadCellValue(uint32(l.exc), leadOff(excTracebackF)).Pair(); isLazyTB(v) && int(v[1]&^lazyTBMark) == i {
+		if v := r.heap.ReadCellValue(uint32(l.exc), leadOff(excTracebackF)); isLazyTB(v) && int(v.Payload&^lazyTBMark) == i {
 			r.forceTB(l.exc, v)
 		}
 	}
@@ -127,8 +127,8 @@ func (r *Runtime) forceLazyAt(top int) {
 
 // excDied drops the lazy traceback of exception ref, which dies.
 func (r *Runtime) excDied(ref mem.Ref) {
-	if v := r.heap.ReadCellValue(uint32(ref), leadOff(excTracebackF)).Pair(); isLazyTB(v) {
-		r.dropLazy(int(v[1] &^ lazyTBMark))
+	if v := r.heap.ReadCellValue(uint32(ref), leadOff(excTracebackF)); isLazyTB(v) {
+		r.dropLazy(int(v.Payload &^ lazyTBMark))
 	}
 }
 

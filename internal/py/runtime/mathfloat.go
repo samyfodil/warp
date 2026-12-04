@@ -128,7 +128,7 @@ func (r *Runtime) logArg(v Value, f func(float64) float64) (float64, error) {
 		return 0, err
 	}
 	res, err := mathResult1(f(x), x, false)
-	return math.Float64frombits(res[1]), err
+	return math.Float64frombits(res.Payload), err
 }
 
 func mathLog(r *Runtime, args []Value) (Value, error) {
@@ -201,9 +201,9 @@ func mathRound(name string, round func(float64) float64) mathBody {
 		if isIntLike(v) {
 			return r.toInt(v)
 		}
-		if v[0] == model.KFloat {
+		if v.Kind == model.KFloat {
 			// An exact float, as CPython's PyFloat_CheckExact, before any special method.
-			return r.toInt(Float(round(math.Float64frombits(v[1]))))
+			return r.toInt(Float(round(math.Float64frombits(v.Payload))))
 		}
 		if fn, ok := r.special(v, dunder); ok {
 			return r.callSpecial(fn, v)

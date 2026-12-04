@@ -164,7 +164,7 @@ func (r *Runtime) importBySpec(name string) (Value, bool, error) {
 	if err != nil {
 		return Value{}, true, err
 	}
-	if spec[0] == model.KNone {
+	if spec.Kind == model.KNone {
 		return Value{}, true, r.importErr("ModuleNotFoundError", "No module named "+strRepr(name), name)
 	}
 	r.hold(spec)
@@ -208,7 +208,7 @@ func (r *Runtime) loadSourceSpec(name string, spec Value) (Value, bool, error) {
 		return Value{}, true, err
 	}
 	var path []string
-	pkg := locs[0] != model.KNone
+	pkg := locs.Kind != model.KNone
 	if pkg {
 		items, err := r.items(locs)
 		if err != nil {
@@ -265,8 +265,8 @@ func (r *Runtime) searchPath(name string) ([]string, error) {
 	}
 	var dirs []string
 	for _, it := range items {
-		if it[0] == value.KindString {
-			dirs = append(dirs, r.m.ReadString(mem.Ref(it[1])))
+		if it.Kind == value.KindString {
+			dirs = append(dirs, r.m.ReadString(mem.Ref(it.Payload)))
 		}
 	}
 	return dirs, nil
@@ -328,7 +328,7 @@ func (r *Runtime) runModuleCode(name string, fi int, file string, pkg bool, path
 	if err != nil {
 		return Value{}, err
 	}
-	dict := mem.Ref(d[1])
+	dict := mem.Ref(d.Payload)
 	n, err := r.newStr(name)
 	if err != nil {
 		return Value{}, err
@@ -428,7 +428,7 @@ func (r *Runtime) namespacePackage(name string, dirs []string) (Value, error) {
 		return Value{}, err
 	}
 	for _, a := range []moduleConst{{"__name__", n}, {"__doc__", None}, {"__package__", n}, {"__file__", None}, {"__path__", l}} {
-		if err := r.dictSetStr(mem.Ref(d[1]), a.name, a.v); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), a.name, a.v); err != nil {
 			return Value{}, err
 		}
 	}
@@ -463,7 +463,7 @@ func (r *Runtime) enterModule(name string, m Value) (func(), error) {
 		end()
 		return nil, err
 	}
-	if spec, ok := r.dictGetStr(r.moduleDict(m), "__spec__"); ok && spec[0] != model.KNone {
+	if spec, ok := r.dictGetStr(r.moduleDict(m), "__spec__"); ok && spec.Kind != model.KNone {
 		r.hold(spec)
 		if err := r.setAttr(spec, "_initializing", Bool(true)); err != nil {
 			end()
@@ -515,7 +515,7 @@ func (r *Runtime) leaveImport(i int) error {
 		r.disown(h.lock)
 	}
 	r.cur.imports = r.cur.imports[:i]
-	if lock[0] == 0 {
+	if lock.Kind == 0 {
 		return nil
 	}
 	_, err := r.callMethod(lock, "release")
@@ -526,7 +526,7 @@ func (r *Runtime) leaveImport(i int) error {
 // starts another thread.
 func (r *Runtime) holdImportLocks() error {
 	for i := range r.cur.imports {
-		if r.cur.imports[i].lock[0] != 0 {
+		if r.cur.imports[i].lock.Kind != 0 {
 			continue
 		}
 		lock, err := r.takeModuleLock(r.cur.imports[i].name)
@@ -542,7 +542,7 @@ func (r *Runtime) holdImportLocks() error {
 // takeModuleLock is importlib's lock for module name, acquired; none before importlib is up.
 func (r *Runtime) takeModuleLock(name string) (Value, error) {
 	lock, err := r.moduleLock(name)
-	if err != nil || lock[0] == 0 {
+	if err != nil || lock.Kind == 0 {
 		return Value{}, err
 	}
 	if _, err := r.callMethod(lock, "acquire"); err != nil {
@@ -577,7 +577,7 @@ func (r *Runtime) ensureInitialized(name string, m Value) error {
 		return nil
 	}
 	var spec Value
-	if m[0] == model.KModule {
+	if m.Kind == model.KModule {
 		v, ok := r.dictGetStr(r.moduleDict(m), "__spec__")
 		if !ok {
 			return nil
@@ -590,7 +590,7 @@ func (r *Runtime) ensureInitialized(name string, m Value) error {
 		}
 		spec = v
 	}
-	if spec[0] == model.KNone || !r.specInitializing(spec) {
+	if spec.Kind == model.KNone || !r.specInitializing(spec) {
 		return nil
 	}
 	unlock, ok := r.bootstrapFunc("_lock_unlock_module")
@@ -609,19 +609,19 @@ func (r *Runtime) ensureInitialized(name string, m Value) error {
 // false. An instance of a class with no _initializing, __getattribute__ or __getattr__ of its own
 // answers from its own namespace; the last such class is kept for its class epoch.
 func (r *Runtime) specInitializing(spec Value) bool {
-	if spec[0] == model.KObj {
+	if spec.Kind == model.KObj {
 		c := r.classOf(spec)
 		if c != r.specClass || r.specEpoch != r.attrEpoch {
 			_, custom := r.userGetattribute(spec)
 			_, inClass := r.lookup(c, "_initializing")
 			_, getattr := r.special(spec, "__getattr__")
-			if c[0] == model.KClass && !custom && !inClass && !getattr {
+			if c.Kind == model.KClass && !custom && !inClass && !getattr {
 				r.recount(r.specClass, c)
 				r.specClass, r.specEpoch = c, r.attrEpoch
 			}
 		}
 		if c == r.specClass && r.specEpoch == r.attrEpoch {
-			v, ok := r.dictGetStr(mem.Ref(spec[1]), "_initializing")
+			v, ok := r.dictGetStr(mem.Ref(spec.Payload), "_initializing")
 			if !ok {
 				return false
 			}
@@ -699,12 +699,12 @@ func (r *Runtime) pathZero() (string, bool) {
 // CPython's ImportError naming where m came from.
 func (r *Runtime) importFrom(m Value, name string) (Value, error) {
 	v, err := r.getAttr(m, name)
-	if err == nil || !r.errIs(err, "AttributeError") || m[0] != model.KModule {
+	if err == nil || !r.errIs(err, "AttributeError") || m.Kind != model.KModule {
 		return v, err
 	}
 	mod := r.moduleName(m)
-	if nv, nerr := r.getAttr(m, "__name__"); nerr == nil && nv[0] == value.KindString {
-		mod = r.m.ReadString(mem.Ref(nv[1]))
+	if nv, nerr := r.getAttr(m, "__name__"); nerr == nil && nv.Kind == value.KindString {
+		mod = r.m.ReadString(mem.Ref(nv.Payload))
 	}
 	sub := mod + "." + name
 	if v, err := r.importModule(sub); err == nil {
@@ -713,8 +713,8 @@ func (r *Runtime) importFrom(m Value, name string) (Value, error) {
 		return Value{}, err
 	}
 	where := "unknown location"
-	if f, ferr := r.getAttr(m, "__file__"); ferr == nil && f[0] == value.KindString {
-		where = r.m.ReadString(mem.Ref(f[1]))
+	if f, ferr := r.getAttr(m, "__file__"); ferr == nil && f.Kind == value.KindString {
+		where = r.m.ReadString(mem.Ref(f.Payload))
 	}
 	if r.initializing[mod] {
 		return Value{}, r.importErr("ImportError", "cannot import name '"+name+"' from partially initialized module '"+mod+"' (most likely due to a circular import) ("+where+")", mod)
@@ -728,9 +728,9 @@ func (r *Runtime) importErrName(err error) string {
 	if !ok {
 		return ""
 	}
-	if pe.Exc[0] == model.KExc {
-		if fs := r.impFieldsOf(pe.Exc); fs != nil && fs[1][0] == value.KindString {
-			return r.m.ReadString(mem.Ref(fs[1][1]))
+	if pe.Exc.Kind == model.KExc {
+		if fs := r.impFieldsOf(pe.Exc); fs != nil && fs[1].Kind == value.KindString {
+			return r.m.ReadString(mem.Ref(fs[1].Payload))
 		}
 	}
 	return ""
@@ -754,13 +754,13 @@ func (r *Runtime) resolveRelative(name string, g mem.Ref) (string, error) {
 	var pkg string
 	pv, spec := get("__package__"), get("__spec__")
 	switch {
-	case pv[0] != 0 && pv[0] != model.KNone:
+	case pv.Kind != 0 && pv.Kind != model.KNone:
 		text, ok := r.strValue(pv)
 		if !ok {
 			return "", raise("TypeError", "package must be a string")
 		}
 		pkg = text
-	case spec[0] != 0 && spec[0] != model.KNone:
+	case spec.Kind != 0 && spec.Kind != model.KNone:
 		parent, err := r.getAttr(spec, "parent")
 		if err != nil {
 			return "", err
@@ -771,11 +771,11 @@ func (r *Runtime) resolveRelative(name string, g mem.Ref) (string, error) {
 			return "", err
 		}
 		nv := get("__name__")
-		if nv[0] == 0 {
+		if nv.Kind == 0 {
 			return "", raise("KeyError", "'__name__' not in globals")
 		}
 		pkg = r.str(nv)
-		if get("__path__")[0] == 0 {
+		if get("__path__").Kind == 0 {
 			pkg, _, _ = cutLast(pkg)
 		}
 	}

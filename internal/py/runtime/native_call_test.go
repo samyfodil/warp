@@ -51,7 +51,7 @@ func chainRuntime(t *testing.T) (*Runtime, [3]Value) {
 				fns[k] = r.globalAt(i)
 			}
 		}
-		if fns[k][0] == 0 {
+		if fns[k].Kind == 0 {
 			t.Fatalf("no function %s", name)
 		}
 	}
@@ -85,8 +85,8 @@ func nativeCall(t *testing.T, r *Runtime, caller mem.Ref, fi, pc int) (mem.Ref, 
 	}
 	clear(r.m.WindowSlots(frame, slots))
 	for i := range c {
-		from := r.m.SlotPtr(slotOff(caller, b+1+i))
-		*r.m.SlotPtr(slotOff(frame, i)) = *from
+		from := r.slotPtr(slotOff(caller, b+1+i))
+		*r.slotPtr(slotOff(frame, i)) = *from
 		*from = Value{}
 	}
 	// The record starts as whatever the stack held, as a template finds it; the template writes each

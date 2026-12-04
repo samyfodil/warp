@@ -47,28 +47,28 @@ func (r *Runtime) setSynFields(e Value, fields []Value) error {
 	if err != nil {
 		return err
 	}
-	ref := mem.Ref(e[1])
+	ref := mem.Ref(e.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkSyntaxError); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(t))
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, t)
 		return nil
 	}
 	k, err := r.internKey(pkSyntaxError)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(ref), k, value.FromPair(t), value.PropPrivate|value.PropWritable)
+	return r.heap.AppendProp(uint32(ref), k, t, value.PropPrivate|value.PropWritable)
 }
 
 func (r *Runtime) synFieldsOf(e Value) []Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(e[1]), pkSyntaxError); ok {
-		return r.tupleItems(r.heap.EntryRaw(cell, off).Pair())
+	if cell, off, ok := r.privateEntry(mem.Ref(e.Payload), pkSyntaxError); ok {
+		return r.tupleItems(r.heap.EntryRaw(cell, off))
 	}
 	return nil
 }
 
 func (r *Runtime) synAttr(e Value, name string) (Value, bool) {
 	i := indexOf(synFields, name)
-	if i < 0 || !isSyntaxErrorType(r.excType(mem.Ref(e[1]))) {
+	if i < 0 || !isSyntaxErrorType(r.excType(mem.Ref(e.Payload))) {
 		return Value{}, false
 	}
 	if fs := r.synFieldsOf(e); fs != nil {
@@ -79,7 +79,7 @@ func (r *Runtime) synAttr(e Value, name string) (Value, bool) {
 
 func (r *Runtime) setSynAttr(e Value, name string, v Value) (bool, error) {
 	i := indexOf(synFields, name)
-	if i < 0 || !isSyntaxErrorType(r.excType(mem.Ref(e[1]))) {
+	if i < 0 || !isSyntaxErrorType(r.excType(mem.Ref(e.Payload))) {
 		return false, nil
 	}
 	fs := r.synFieldsOf(e)
@@ -98,14 +98,14 @@ func (r *Runtime) synStr(e Value) (string, bool) {
 	}
 	msg := r.str(fs[0])
 	file := ""
-	if fs[1][0] == value.KindString {
-		file = r.m.ReadString(mem.Ref(fs[1][1]))
+	if fs[1].Kind == value.KindString {
+		file = r.m.ReadString(mem.Ref(fs[1].Payload))
 		// my_basename: past the last SEP only.
 		file = file[strings.LastIndexByte(file, r.sep())+1:]
 	}
-	line, haveLine := "", fs[2][0] == model.KInt
+	line, haveLine := "", fs[2].Kind == model.KInt
 	if haveLine {
-		line = strconv.FormatInt(int64(fs[2][1]), 10)
+		line = strconv.FormatInt(int64(fs[2].Payload), 10)
 	}
 	switch {
 	case file != "" && haveLine:
@@ -122,7 +122,7 @@ func (r *Runtime) synStr(e Value) (string, bool) {
 // source text and carets under offset..end_offset (print_error_text); ok is false for an exception
 // that is not one or whose fields parse_syntax_error refuses. msg is what the last line shows.
 func (r *Runtime) synReport(e Value) (head string, msg Value, ok bool) {
-	if !isSyntaxErrorType(r.excType(mem.Ref(e[1]))) {
+	if !isSyntaxErrorType(r.excType(mem.Ref(e.Payload))) {
 		return "", Value{}, false
 	}
 	fs := r.synFieldsOf(e)
@@ -130,13 +130,13 @@ func (r *Runtime) synReport(e Value) (head string, msg Value, ok bool) {
 		return "", Value{}, false
 	}
 	asInt := func(v Value) (int, bool) {
-		if v[0] == model.KInt || v[0] == model.KBool {
-			return int(int64(v[1])), true
+		if v.Kind == model.KInt || v.Kind == model.KBool {
+			return int(int64(v.Payload)), true
 		}
 		return 0, false
 	}
 	file := "<string>"
-	if fs[1][0] != model.KNone {
+	if fs[1].Kind != model.KNone {
 		file = r.str(fs[1])
 	}
 	lineno, ok := asInt(fs[2])
@@ -144,19 +144,19 @@ func (r *Runtime) synReport(e Value) (head string, msg Value, ok bool) {
 		return "", Value{}, false
 	}
 	offset := -1
-	if fs[3][0] != model.KNone {
+	if fs[3].Kind != model.KNone {
 		if offset, ok = asInt(fs[3]); !ok {
 			return "", Value{}, false
 		}
 	}
 	endLineno, endOffset := lineno, -1
-	if r.excType(mem.Ref(e[1])) == typeIDs["SyntaxError"] {
-		if fs[5][0] != model.KNone {
+	if r.excType(mem.Ref(e.Payload)) == typeIDs["SyntaxError"] {
+		if fs[5].Kind != model.KNone {
 			if endLineno, ok = asInt(fs[5]); !ok {
 				return "", Value{}, false
 			}
 		}
-		if fs[6][0] != model.KNone {
+		if fs[6].Kind != model.KNone {
 			if endOffset, ok = asInt(fs[6]); !ok {
 				return "", Value{}, false
 			}
@@ -164,7 +164,7 @@ func (r *Runtime) synReport(e Value) (head string, msg Value, ok bool) {
 	}
 	var sb strings.Builder
 	sb.WriteString("  File \"" + file + "\", line " + strconv.Itoa(lineno) + "\n")
-	if fs[4][0] != model.KNone {
+	if fs[4].Kind != model.KNone {
 		text := r.str(fs[4])
 		// An error spanning lines is highlighted to the end of its first; the carets stop at the
 		// end of the text.

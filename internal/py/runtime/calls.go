@@ -32,7 +32,7 @@ func (r *Runtime) makeFunc(cur int, frame mem.Ref, fi int, defaults, kwdefaults 
 		boxes := make([]uint32, len(ups))
 		for i, u := range ups {
 			if u.FromParentLocal {
-				boxes[i] = uint32(r.get(frame, int(u.Index))[1])
+				boxes[i] = uint32(r.get(frame, int(u.Index)).Payload)
 			} else {
 				boxes[i] = r.upvalBox(r.get(frame, int(r.pyFunc(cur).ClosureReg)), int(u.Index))
 			}
@@ -46,12 +46,12 @@ func (r *Runtime) makeFunc(cur int, frame mem.Ref, fi int, defaults, kwdefaults 
 	if err != nil {
 		return Value{}, err
 	}
-	if defaults[0] == model.KTuple {
+	if defaults.Kind == model.KTuple {
 		if err := r.setFnProp(fn, pkDefaults, defaults); err != nil {
 			return Value{}, err
 		}
 	}
-	if kwdefaults[0] == model.KDict {
+	if kwdefaults.Kind == model.KDict {
 		if err := r.setFnProp(fn, pkKwDefaults, kwdefaults); err != nil {
 			return Value{}, err
 		}
@@ -76,9 +76,9 @@ func (r *Runtime) defaults(fn Value, fi int) ([]Value, map[string]Value) {
 func (r *Runtime) posDefaults(buf []Value, fn Value, fi int) []Value {
 	pos := buf[:0]
 	if d, ok := r.fnProp(fn, pkDefaults); ok {
-		if d[0] == model.KTuple {
-			for i, n := 0, r.tupleLen(mem.Ref(d[1])); i < n; i++ {
-				pos = append(pos, r.tupleAt(mem.Ref(d[1]), i))
+		if d.Kind == model.KTuple {
+			for i, n := 0, r.tupleLen(mem.Ref(d.Payload)); i < n; i++ {
+				pos = append(pos, r.tupleAt(mem.Ref(d.Payload), i))
 			}
 		}
 		return pos
@@ -95,12 +95,12 @@ func (r *Runtime) kwDefaults(fn Value, fi int) map[string]Value {
 	pf := r.pyFunc(fi)
 	var kw map[string]Value
 	if kd, ok := r.fnProp(fn, pkKwDefaults); ok {
-		if kd[0] == model.KDict {
-			entries := r.dictEntries(mem.Ref(kd[1]))
-			kw = make(map[string]Value, r.dictLen(mem.Ref(kd[1])))
-			for e, n := 0, r.dictUsed(mem.Ref(kd[1])); e < n; e++ {
-				if k := r.recKey(entries, e); k[0] != 0 {
-					kw[r.m.ReadString(mem.Ref(k[1]))] = r.recVal(entries, e)
+		if kd.Kind == model.KDict {
+			entries := r.dictEntries(mem.Ref(kd.Payload))
+			kw = make(map[string]Value, r.dictLen(mem.Ref(kd.Payload)))
+			for e, n := 0, r.dictUsed(mem.Ref(kd.Payload)); e < n; e++ {
+				if k := r.recKey(entries, e); k.Kind != 0 {
+					kw[r.m.ReadString(mem.Ref(k.Payload))] = r.recVal(entries, e)
 				}
 			}
 		}
@@ -123,10 +123,10 @@ func (r *Runtime) kwDefaults(fn Value, fi int) map[string]Value {
 func (r *Runtime) kwDefault(kd Value, own bool, fi, i int) (Value, bool) {
 	pf := r.pyFunc(fi)
 	if own {
-		if kd[0] != model.KDict {
+		if kd.Kind != model.KDict {
 			return Value{}, false
 		}
-		return r.dictGetStr(mem.Ref(kd[1]), pf.Params[i])
+		return r.dictGetStr(mem.Ref(kd.Payload), pf.Params[i])
 	}
 	if j := i - int(r.fn(fi).NumParams); j < len(pf.KwDefaults) && pf.KwDefaults[j] >= 0 {
 		return r.unitOf(fi).constAt(r, int(pf.KwDefaults[j])), true
@@ -146,8 +146,8 @@ func (r *Runtime) bindArgs(fn Value, fi int, frame mem.Ref, pos []Value, kwn []s
 	f, pf := r.fn(fi), r.pyFunc(fi)
 	// The function's __qualname__, which a program may have reassigned (dataclasses do), names it.
 	name := func() string {
-		if q, err := r.getAttr(fn, "__qualname__"); err == nil && q[0] == value.KindString {
-			return r.m.ReadString(mem.Ref(q[1]))
+		if q, err := r.getAttr(fn, "__qualname__"); err == nil && q.Kind == value.KindString {
+			return r.m.ReadString(mem.Ref(q.Payload))
 		}
 		return f.Name
 	}
@@ -187,7 +187,7 @@ func (r *Runtime) bindArgs(fn Value, fi int, frame mem.Ref, pos []Value, kwn []s
 			return err
 		}
 		r.set(frame, slot, d)
-		extra = mem.Ref(d[1])
+		extra = mem.Ref(d.Payload)
 	}
 	for i, k := range kwn {
 		at := -1
@@ -199,7 +199,7 @@ func (r *Runtime) bindArgs(fn Value, fi int, frame mem.Ref, pos []Value, kwn []s
 		}
 		switch {
 		case at >= 0:
-			if r.get(frame, at)[0] != model.KUnbound {
+			if r.get(frame, at).Kind != model.KUnbound {
 				return raise("TypeError", "%s() got multiple values for argument '%s'", name(), k)
 			}
 			r.set(frame, at, kwv[i])
@@ -216,7 +216,7 @@ func (r *Runtime) bindArgs(fn Value, fi int, frame mem.Ref, pos []Value, kwn []s
 	if len(pos) > np && !pf.VarArgs {
 		kwGiven := 0
 		for i := np; i < np+nk; i++ {
-			if r.get(frame, i)[0] != model.KUnbound {
+			if r.get(frame, i).Kind != model.KUnbound {
 				kwGiven++
 			}
 		}
@@ -224,7 +224,7 @@ func (r *Runtime) bindArgs(fn Value, fi int, frame mem.Ref, pos []Value, kwn []s
 	}
 	var missing []string
 	for i := 0; i < np; i++ {
-		if r.get(frame, i)[0] != model.KUnbound {
+		if r.get(frame, i).Kind != model.KUnbound {
 			continue
 		}
 		if d := i - (np - len(defs)); d >= 0 {
@@ -239,7 +239,7 @@ func (r *Runtime) bindArgs(fn Value, fi int, frame mem.Ref, pos []Value, kwn []s
 	var kd Value
 	own, looked := false, false
 	for i := np; i < np+nk; i++ {
-		if r.get(frame, i)[0] != model.KUnbound {
+		if r.get(frame, i).Kind != model.KUnbound {
 			continue
 		}
 		if !looked {
@@ -309,19 +309,19 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 	if r.m.InterruptRequested() {
 		return Value{}, ErrInterrupted
 	}
-	switch callee[0] {
+	switch callee.Kind {
 	case value.KindFunction:
 		return r.callFunc(callee, pos, kwn, kwv)
 	case model.KMeth:
 		return r.callKw(r.methFunc(callee), append([]Value{r.methSelf(callee)}, pos...), kwn, kwv)
 	case model.KBuiltin:
-		if err := r.selfCheck(callee[1], pos); err != nil {
+		if err := r.selfCheck(callee.Payload, pos); err != nil {
 			return Value{}, err
 		}
-		pos = r.valueSelf(callee[1], pos)
-		b := builtins[callee[1]]
+		pos = r.valueSelf(callee.Payload, pos)
+		b := builtins[callee.Payload]
 		if b.kw == nil {
-			return Value{}, raise("TypeError", "%s() takes no keyword arguments", r.functionStr(callee[1]))
+			return Value{}, raise("TypeError", "%s() takes no keyword arguments", r.functionStr(callee.Payload))
 		}
 		mark := len(r.roots)
 		defer func() { r.dropRoots(mark) }()
@@ -333,7 +333,7 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 	case model.KPartial, model.KCached, model.KCmpKey, model.KGetter:
 		return r.callCallable(callee, pos, kwn, kwv)
 	case model.KType:
-		id := int(callee[1])
+		id := int(callee.Payload)
 		if isExcType(id) && (isImportErrorType(id) || nameFieldsOK(id)) {
 			e, err := r.newExc(id, pos)
 			if err != nil {
@@ -348,12 +348,12 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 			return r.typeCall(pos, kwn, kwv)
 		}
 		if b, ok := typeCtors[id]; ok {
-			return r.callKw(Value{model.KBuiltin, uint64(b)}, pos, kwn, kwv)
+			return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(b)}, pos, kwn, kwv)
 		}
 		if t := types[id]; t.ctor != "" {
-			return r.callKw(Value{model.KBuiltin, uint64(globalBuiltins[t.ctor])}, pos, kwn, kwv)
+			return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins[t.ctor])}, pos, kwn, kwv)
 		} else if t.name == "partial" {
-			return r.callKw(Value{model.KBuiltin, uint64(partialBuiltin)}, pos, kwn, kwv)
+			return r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(partialBuiltin)}, pos, kwn, kwv)
 		}
 		if nb, ok := typeMethods[typeKey{id, "__new__"}]; ok && builtins[nb].kw != nil {
 			// type_call: the keywords go to the type's __new__, then to its __init__.
@@ -403,7 +403,7 @@ func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Va
 		regs := r.regs(frame, len(pos))
 		for i, a := range pos {
 			regs[i] = a
-			if mayCount(a[0]) {
+			if mayCount(a.Kind) {
 				r.incRef(a)
 			}
 		}
@@ -460,7 +460,7 @@ func (r *Runtime) callNative(fn Value, pos []Value) (Value, bool, error) {
 	regs := r.regs(frame, c.slots)
 	for i, a := range pos {
 		regs[i] = a
-		if mayCount(a[0]) {
+		if mayCount(a.Kind) {
 			r.incRef(a)
 		}
 	}
@@ -550,7 +550,7 @@ func (r *Runtime) callEntered(fn Value, n int) (Value, bool, error) {
 	base = unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
 	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = uint64(stage)
 	v := *(*Value)(unsafe.Add(base, stage+2*mem.FrameHeaderSize+uintptr(2+n)*mem.SlotSize))
-	if mayCount(v[0]) {
+	if mayCount(v.Kind) {
 		r.decRef(v)
 	}
 	return v, true, nil
@@ -566,7 +566,7 @@ func (r *Runtime) callInExit(fn Value, stage mem.Ref, n int, exit uint64) (Value
 			return Value{}, false, nil
 		}
 		for _, a := range r.regs(stage, 2+n)[2:] {
-			if mayCount(a[0]) {
+			if mayCount(a.Kind) {
 				r.decRef(a)
 			}
 		}
@@ -637,8 +637,8 @@ func (r *Runtime) callFuncFrom(fn Value, caller mem.Ref, first, n int) (Value, e
 		return Value{}, err
 	}
 	for i := range n {
-		from := r.m.SlotPtr(slotOff(caller, first+i))
-		*r.m.SlotPtr(slotOff(frame, i)) = *from
+		from := r.slotPtr(slotOff(caller, first+i))
+		*r.slotPtr(slotOff(frame, i)) = *from
 		*from = Value{}
 	}
 	v, err := r.runBound(fn, fi, frame)
@@ -667,7 +667,7 @@ func (r *Runtime) runBound(fn Value, fi int, frame mem.Ref) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		g[0] = model.KCoro
+		g.Kind = model.KCoro
 		r.held(g)
 		// Collected before it starts, it warns that it was never awaited.
 		if err := r.weakListAdd(&r.delFinList, g); err != nil {
@@ -694,8 +694,8 @@ func (r *Runtime) callEx(callee, args, kwargs Value) (Value, error) {
 	}
 	var kwn []string
 	var kwv []Value
-	if kwargs[0] == model.KDict {
-		keys, vals := r.dictRecords(mem.Ref(kwargs[1]))
+	if kwargs.Kind == model.KDict {
+		keys, vals := r.dictRecords(mem.Ref(kwargs.Payload))
 		for i, k := range keys {
 			name, _ := r.strValue(k)
 			kwn = append(kwn, name)
@@ -707,13 +707,13 @@ func (r *Runtime) callEx(callee, args, kwargs Value) (Value, error) {
 
 // funcStr names a callee in a call's error, as CPython's _PyObject_FunctionStr does.
 func (r *Runtime) funcStr(f Value) string {
-	switch f[0] {
+	switch f.Kind {
 	case value.KindFunction:
 		return "__main__." + r.fn(r.funcIndex(f)).Name + "()"
 	case model.KMeth:
 		return r.funcStr(r.methFunc(f))
 	case model.KBuiltin:
-		return builtins[f[1]].name + "()"
+		return builtins[f.Payload].name + "()"
 	case model.KClass, model.KType:
 		return r.qualName(f) + "()"
 	}
@@ -723,13 +723,13 @@ func (r *Runtime) funcStr(f Value) string {
 // dictMerge is a call's **mapping into its keyword dict: str keys only, none repeated. callee names
 // the function in the error.
 func (r *Runtime) dictMerge(d mem.Ref, m, callee Value) error {
-	if m[0] != model.KDict {
+	if m.Kind != model.KDict {
 		return raise("TypeError", "%s argument after ** must be a mapping, not %s", r.funcStr(callee), r.typeName(m))
 	}
-	entries := r.dictEntries(mem.Ref(m[1]))
-	for e := 0; e < r.dictUsed(mem.Ref(m[1])); e++ {
+	entries := r.dictEntries(mem.Ref(m.Payload))
+	for e := 0; e < r.dictUsed(mem.Ref(m.Payload)); e++ {
 		k := r.recKey(entries, e)
-		if k[0] == 0 {
+		if k.Kind == 0 {
 			continue
 		}
 		ks, ok := r.strValue(k)

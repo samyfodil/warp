@@ -43,10 +43,10 @@ func TestPyBuildTupleTemplate(t *testing.T) {
 			next := r.m.ReadUint64(mem.HdrHeapNext)
 			got := runTemplate(t, bytecode.OpPyBuildTuple, 0, 1, 2, deaths, window, arena)
 			tup := slotOf(window, 0)
-			if got != 1 || tup[0] != model.KTuple {
+			if got != 1 || tup.Kind != model.KTuple {
 				t.Fatalf("%s: exit %d, slot %#x", name, got, tup)
 			}
-			ref := mem.Ref(tup[1])
+			ref := mem.Ref(tup.Payload)
 			if r.tupleLen(ref) != 2 || r.tupleAt(ref, 0) != items[0] || r.tupleAt(ref, 1) != items[1] || countOf(r, tup) != 1 {
 				t.Errorf("%s: tuple of %d items %#x %#x, count %d", name, r.tupleLen(ref), r.tupleAt(ref, 0), r.tupleAt(ref, 1), countOf(r, tup))
 			}
@@ -72,10 +72,10 @@ func TestPyBuildTupleTemplate(t *testing.T) {
 			slotBytes(window, 0, lonely)
 			slotBytes(window, 1, Int(1))
 			slotBytes(window, 2, Int(2))
-			if got := runTemplate(t, bytecode.OpPyBuildTuple, 0, 1, 2, nil, window, arena); got != owedExit || slotOf(window, 0)[0] != model.KTuple || countOf(r, lonely) != 1 {
+			if got := runTemplate(t, bytecode.OpPyBuildTuple, 0, 1, 2, nil, window, arena); got != owedExit || slotOf(window, 0).Kind != model.KTuple || countOf(r, lonely) != 1 {
 				t.Errorf("%s: over a last reference: exit %d, slot %#x, count %d", name, got, slotOf(window, 0), countOf(r, lonely))
 			}
-			if owed := (Value{r.m.ReadUint64(mem.HdrPyOwed), r.m.ReadUint64(mem.HdrPyOwed + 8)}); owed != lonely {
+			if owed := (Value{Kind: r.m.ReadUint64(mem.HdrPyOwed), Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}); owed != lonely {
 				t.Errorf("%s: owed %#x, want the list", name, owed)
 			}
 			r.m.WriteUint64(mem.HdrPyOwed, 0)
@@ -84,21 +84,21 @@ func TestPyBuildTupleTemplate(t *testing.T) {
 	}
 	// A freed block of the tuple's size comes before the allocation buffer, as in Go's alloc.
 	freed, _ := r.newTuple([]Value{Int(1), Int(2)})
-	r.m.Free(mem.Ref(freed[1]))
+	r.m.Free(mem.Ref(freed.Payload))
 	next, used := r.m.ReadUint64(mem.HdrHeapNext), r.m.Used()
 	slotBytes(window, 0, Int(0))
 	slotBytes(window, 1, Int(3))
 	slotBytes(window, 2, Int(4))
 	got := runTemplate(t, bytecode.OpPyBuildTuple, 0, 1, 2, nil, window, arena)
-	if tup := slotOf(window, 0); got != 1 || tup != (Value{model.KTuple, freed[1]}) || r.tupleAt(mem.Ref(tup[1]), 1) != Int(4) {
-		t.Errorf("over a freed block: exit %d, slot %#x, want the tuple at %#x", got, tup, freed[1])
+	if tup := slotOf(window, 0); got != 1 || tup != (Value{Kind: model.KTuple, Payload: freed.Payload}) || r.tupleAt(mem.Ref(tup.Payload), 1) != Int(4) {
+		t.Errorf("over a freed block: exit %d, slot %#x, want the tuple at %#x", got, tup, freed.Payload)
 	}
 	if r.m.ReadUint64(mem.HdrHeapNext) != next || r.m.Used() != used+uintptr(pyTupleTotal(2)) {
 		t.Errorf("over a freed block: heap next %d (was %d), used %d (was %d)", r.m.ReadUint64(mem.HdrHeapNext), next, r.m.Used(), used)
 	}
 	// Each miss hands off before any write.
 	dead, _ := r.newList(nil)
-	*r.m.CellPrefixWord(mem.Ref(dead[1])) |= rcDead
+	*r.m.CellPrefixWord(mem.Ref(dead.Payload)) |= rcDead
 	r.m.Births()
 	logWord := r.m.ReadUint64(mem.HdrBirthLog)
 	limit := r.m.ReadUint64(mem.HdrPrefixLimit)
@@ -151,10 +151,10 @@ func TestPyBuildListTemplate(t *testing.T) {
 		born := len(r.m.Births())
 		got := runTemplate(t, bytecode.OpPyBuildList, 0, 1, c.n, c.deaths, window, arena)
 		l := slotOf(window, 0)
-		if got != 1 || l[0] != model.KList {
+		if got != 1 || l.Kind != model.KList {
 			t.Fatalf("%s: exit %d, slot %#x", name, got, l)
 		}
-		ref := mem.Ref(l[1])
+		ref := mem.Ref(l.Payload)
 		e := r.listItems(ref)
 		if r.listLen(ref) != int(c.n) || int(r.m.ReadU32(e, 4)) != max(int(c.n), 4) || countOf(r, l) != 1 {
 			t.Errorf("%s: length %d, capacity %d, count %d", name, r.listLen(ref), r.m.ReadU32(e, 4), countOf(r, l))
@@ -181,7 +181,7 @@ func TestPyBuildListTemplate(t *testing.T) {
 }
 
 // holeValue is a list's empty slot past its length.
-var holeValue = Value(value.Hole.Pair())
+var holeValue = value.Hole
 
 // pyTupleTotal is the bytes a tuple of n items takes in the allocation buffer, its prefix included.
 func pyTupleTotal(n int) int { return int(mem.CellPrefixSize+mem.CellHeaderSize) + 16 + 16*n }
@@ -223,10 +223,10 @@ func TestPyGetIterTemplate(t *testing.T) {
 		slotBytes(window, 1, c.src)
 		got := runTemplate(t, bytecode.OpPyGetIter, c.a, 1, 0, c.deaths, window, arena)
 		v := slotOf(window, int(c.a))
-		if got != 1 || v[0] != model.KIter {
+		if got != 1 || v.Kind != model.KIter {
 			t.Fatalf("%s: exit %d, slot %#x", name, got, v)
 		}
-		ref := mem.Ref(v[1])
+		ref := mem.Ref(v.Payload)
 		if r.variant(ref) != model.RecIter || r.field(ref, 0) != c.src || r.intField(ref, 1) != 0 || countOf(r, v) != 1 {
 			t.Errorf("%s: iterator variant %#x over %#x at %d, count %d", name, r.variant(ref), r.field(ref, 0), r.intField(ref, 1), countOf(r, v))
 		}

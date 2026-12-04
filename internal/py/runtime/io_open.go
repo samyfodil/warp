@@ -24,19 +24,19 @@ func (r *Runtime) ioOpen(args []Value, kw map[string]Value) (Value, error) {
 		}
 	}
 	file := kwOr(kw, args, 0, "file", Value{})
-	if file[0] == model.KUnbound {
+	if file.Kind == model.KUnbound {
 		return Value{}, raise("TypeError", "open() missing required argument 'file' (pos 1)")
 	}
 	modeV := kwOr(kw, args, 1, "mode", Value{})
 	mode := "r"
-	if modeV[0] != model.KUnbound {
-		if modeV[0] != value.KindString {
+	if modeV.Kind != model.KUnbound {
+		if modeV.Kind != value.KindString {
 			return Value{}, raise("TypeError", "open() argument 'mode' must be str, not %s", r.typeName(modeV))
 		}
-		mode = r.m.ReadString(mem.Ref(modeV[1]))
+		mode = r.m.ReadString(mem.Ref(modeV.Payload))
 	}
 	buffering := -1
-	if b := kwOr(kw, args, 2, "buffering", Value{}); b[0] != model.KUnbound {
+	if b := kwOr(kw, args, 2, "buffering", Value{}); b.Kind != model.KUnbound {
 		n, err := r.clinicInt(b)
 		if err != nil {
 			return Value{}, err
@@ -52,12 +52,12 @@ func (r *Runtime) ioOpen(args []Value, kw map[string]Value) (Value, error) {
 		v    Value
 		name string
 	}{{encoding, "encoding"}, {errs, "errors"}, {newline, "newline"}} {
-		if c.v[0] != model.KNone && r.unwrap(c.v)[0] != value.KindString {
+		if c.v.Kind != model.KNone && r.unwrap(c.v).Kind != value.KindString {
 			return Value{}, raise("TypeError", "open() argument '%s' must be str or None, not %s", c.name, r.typeName(c.v))
 		}
 	}
 	u := r.unwrap(file)
-	if !isIntLike(u) && u[0] != value.KindString && u[0] != model.KBytes {
+	if !isIntLike(u) && u.Kind != value.KindString && u.Kind != model.KBytes {
 		if _, err := r.getAttr(r.classOf(file), "__fspath__"); err != nil {
 			return Value{}, raise("TypeError", "invalid file: %s", r.repr(file))
 		}
@@ -114,7 +114,7 @@ func (r *Runtime) ioOpen(args []Value, kw map[string]Value) (Value, error) {
 			v    Value
 			what string
 		}{{encoding, "an encoding"}, {errs, "an errors"}, {newline, "a newline"}} {
-			if c.v[0] != model.KNone {
+			if c.v.Kind != model.KNone {
 				return Value{}, raise("ValueError", "binary mode doesn't take %s argument", c.what)
 			}
 		}
@@ -213,7 +213,7 @@ func (r *Runtime) ioOpen(args []Value, kw map[string]Value) (Value, error) {
 // textEncoding is io.text_encoding(encoding): "utf-8" in UTF-8 mode or "locale" for None, with
 // EncodingWarning under -X warn_default_encoding.
 func (r *Runtime) textEncoding(encoding Value, stacklevel int) (Value, error) {
-	if encoding[0] != model.KNone {
+	if encoding.Kind != model.KNone {
 		return encoding, nil
 	}
 	if r.opts.Config.Flags.WarnDefaultEncoding != 0 {
@@ -235,7 +235,7 @@ func init() {
 		if err := arity("open_code", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "open_code() argument 'path' must be str, not %s", r.typeName(args[0]))
 		}
 		mode, err := r.newStr("rb")
@@ -254,20 +254,20 @@ func init() {
 		sep, end := " ", "\n"
 		for k, p := range map[string]*string{"sep": &sep, "end": &end} {
 			switch v, ok := kw[k]; {
-			case !ok || v[0] == model.KNone:
-			case v[0] == value.KindString:
-				*p = r.m.ReadString(mem.Ref(v[1]))
+			case !ok || v.Kind == model.KNone:
+			case v.Kind == value.KindString:
+				*p = r.m.ReadString(mem.Ref(v.Payload))
 			default:
 				return Value{}, raise("TypeError", "%s must be None or a string, not %s", k, r.typeName(v))
 			}
 		}
 		file, ok := kw["file"]
-		if !ok || file[0] == model.KNone {
+		if !ok || file.Kind == model.KNone {
 			var err error
 			if file, err = r.sysStream("stdout"); err != nil {
 				return Value{}, err
 			}
-			if file[0] == model.KNone {
+			if file.Kind == model.KNone {
 				return None, nil
 			}
 		}
@@ -305,7 +305,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if stderr, err := r.sysStream("stderr"); err == nil && stderr[0] != model.KNone {
+		if stderr, err := r.sysStream("stderr"); err == nil && stderr.Kind != model.KNone {
 			if _, err := r.callMethod(stderr, "flush"); err != nil {
 				return Value{}, err
 			}
@@ -317,7 +317,7 @@ func init() {
 		if err := r.audit("builtins.input", []Value{prompt}); err != nil {
 			return Value{}, err
 		}
-		if prompt[0] != model.KNone {
+		if prompt.Kind != model.KNone {
 			s, err := r.toStr(prompt)
 			if err != nil {
 				return Value{}, err
@@ -372,7 +372,7 @@ func (r *Runtime) sysStreamNeeded(name string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if v[0] == model.KNone {
+	if v.Kind == model.KNone {
 		return Value{}, raise("RuntimeError", "lost sys.%s", name)
 	}
 	return v, nil
@@ -497,7 +497,7 @@ func (r *Runtime) makeStdio(fd int, name string) (Value, error) {
 func (r *Runtime) flushStdio() {
 	for _, name := range []string{"stdout", "stderr"} {
 		s, err := r.sysStream(name)
-		if err != nil || s[0] == model.KNone {
+		if err != nil || s.Kind == model.KNone {
 			continue
 		}
 		if closed, err := r.getAttr(s, "closed"); err == nil {

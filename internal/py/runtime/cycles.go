@@ -66,7 +66,7 @@ func (r *Runtime) collectCycles() bool {
 func (r *Runtime) collectGarbage(g []mem.Ref) {
 	r.weakCallbacks()
 	for _, v := range r.unreachableFinalizers(g) {
-		w := r.m.CellPrefixWord(mem.Ref(v[1]))
+		w := r.m.CellPrefixWord(mem.Ref(v.Payload))
 		if *w&(rcFinalizer|rcFinalized|rcDead) != rcFinalizer {
 			continue // an earlier finalizer let go of it, and it was finalized as it died
 		}
@@ -84,10 +84,10 @@ func (r *Runtime) collectGarbage(g []mem.Ref) {
 	if zzCycleTrace != nil {
 		zzCycleTrace(r, "garbage after finalizers", g)
 	}
-	if r.gcs.debug&gcDebugSaveAll != 0 && r.gcs.garbage[0] != 0 {
+	if r.gcs.debug&gcDebugSaveAll != 0 && r.gcs.garbage.Kind != 0 {
 		kinds := r.kindsWithin(all)
 		for _, c := range g {
-			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage[1]), Value{k, uint64(c)}) != nil {
+			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage.Payload), Value{Kind: k, Payload: uint64(c)}) != nil {
 				break
 			}
 		}
@@ -98,7 +98,7 @@ func (r *Runtime) collectGarbage(g []mem.Ref) {
 			if zzCycleTrace != nil {
 				zzCycleTrace(r, "clearing function", []mem.Ref{c})
 			}
-			fn := Value{value.KindFunction, uint64(c)}
+			fn := Value{Kind: value.KindFunction, Payload: uint64(c)}
 			// Held, as delete_garbage holds what it clears, until the deaths its clearing causes ran.
 			r.incRef(fn)
 			r.funcClear(fn)
@@ -168,8 +168,8 @@ func (r *Runtime) unreachableFinalizers(u []mem.Ref) []Value {
 			continue
 		}
 		for i := range l.n {
-			if o := r.elemAt(l.cell, i); !value.FromPair(o).IsMissing() {
-				due[mem.Ref(o[1])] = o
+			if o := r.elemAt(l.cell, i); !o.IsMissing() {
+				due[mem.Ref(o.Payload)] = o
 			}
 		}
 	}
@@ -216,7 +216,7 @@ func (r *Runtime) garbageOf(set []mem.Ref, pending bool) []mem.Ref {
 		return 0, false
 	}
 	external := func(v value.Value) {
-		if j, in := member(v.Pair()); in {
+		if j, in := member(v); in {
 			b.ext[j]--
 		}
 	}
@@ -240,7 +240,7 @@ func (r *Runtime) garbageOf(set []mem.Ref, pending bool) []mem.Ref {
 		}
 	}
 	reachChild := func(v value.Value) {
-		if j, in := member(v.Pair()); in {
+		if j, in := member(v); in {
 			reach(j)
 		}
 	}
@@ -281,9 +281,9 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 		switch {
 		case !in[c]:
 		case k == model.KMemView:
-			r.mvRelease(Value{model.KMemView, uint64(c)})
+			r.mvRelease(Value{Kind: model.KMemView, Payload: uint64(c)})
 		case k == model.KGen || k == model.KCoro || k == model.KAsyncGen:
-			r.genDied(Value{k, uint64(c)})
+			r.genDied(Value{Kind: k, Payload: uint64(c)})
 		case k == model.KExc:
 			r.excDied(c)
 		case k == model.KObj:
@@ -298,12 +298,12 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 		*w = *w&^rcZero | rcDead
 		r.gcs.died++
 		if r.subclasses != nil || r.ctors != nil {
-			r.dropSubclasses(Value{model.KClass, uint64(c)})
+			r.dropSubclasses(Value{Kind: model.KClass, Payload: uint64(c)})
 		}
 	}
 	var owner mem.Ref
 	release := func(x value.Value) {
-		v := x.Pair()
+		v := x
 		if k, ok := counted(v); ok && !in[k] {
 			r.releaseChild(owner, v)
 		}
@@ -317,7 +317,7 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 func (r *Runtime) kindsWithin(set []mem.Ref) map[mem.Ref]uint64 {
 	kinds := map[mem.Ref]uint64{}
 	note := func(x value.Value) {
-		if k, ok := counted(x.Pair()); ok {
+		if k, ok := counted(x); ok {
 			kinds[k] = x.Kind
 		}
 	}

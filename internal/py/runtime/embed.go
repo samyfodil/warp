@@ -47,14 +47,14 @@ func init() {
 }
 
 // hostCallee is what a host function is a bound method of.
-func hostCallee() Value { return Value{model.KBuiltin, uint64(hostCallID)} }
+func hostCallee() Value { return Value{Kind: model.KBuiltin, Payload: uint64(hostCallID)} }
 
 // callHostFunc calls the host function whose bound tuple is self.
 func (r *Runtime) callHostFunc(self Value, args []Value, kwn []string, kwv []Value) (Value, error) {
-	if self[0] != model.KTuple {
+	if self.Kind != model.KTuple {
 		return Value{}, raise("TypeError", "hostcall: no host function")
 	}
-	slot := int(r.tupleAt(mem.Ref(self[1]), 0)[1])
+	slot := int(r.tupleAt(mem.Ref(self.Payload), 0).Payload)
 	if slot >= len(r.hostFuncs) || r.hostFuncs[slot].fn == nil {
 		return Value{}, raise("SystemError", "hostcall: the host function is gone")
 	}
@@ -70,15 +70,15 @@ func (r *Runtime) callHostFunc(self Value, args []Value, kwn []string, kwv []Val
 // hostFn is the Go function of host function callee, a bound method of the hostcall builtin, read in
 // place from the arena at base; nil for any other callee.
 func (r *Runtime) hostFn(base unsafe.Pointer, callee Value) HostFunc {
-	if callee[0] != model.KMeth {
+	if callee.Kind != model.KMeth {
 		return nil
 	}
-	rec := unsafe.Add(base, uintptr(uint32(callee[1]))+mem.CellHeaderSize+value.ElemSlotsOff)
+	rec := unsafe.Add(base, uintptr(uint32(callee.Payload))+mem.CellHeaderSize+value.ElemSlotsOff)
 	self := *(*Value)(unsafe.Add(rec, 2*mem.SlotSize))
-	if *(*Value)(unsafe.Add(rec, mem.SlotSize)) != hostCallee() || self[0] != model.KTuple {
+	if *(*Value)(unsafe.Add(rec, mem.SlotSize)) != hostCallee() || self.Kind != model.KTuple {
 		return nil
 	}
-	if slot := *(*uint64)(unsafe.Add(base, uintptr(uint32(self[1]))+mem.CellHeaderSize+value.ElemSlotsOff+8)); slot < uint64(len(r.hostFuncs)) {
+	if slot := *(*uint64)(unsafe.Add(base, uintptr(uint32(self.Payload))+mem.CellHeaderSize+value.ElemSlotsOff+8)); slot < uint64(len(r.hostFuncs)) {
 		return r.hostFuncs[slot].fn
 	}
 	return nil
@@ -86,20 +86,20 @@ func (r *Runtime) hostFn(base unsafe.Pointer, callee Value) HostFunc {
 
 // hostFuncOf is the bound host function m is, ok false for any other value.
 func (r *Runtime) hostFuncOf(m Value) (name, module Value, ok bool) {
-	if m[0] != model.KMeth {
+	if m.Kind != model.KMeth {
 		return Value{}, Value{}, false
 	}
 	if r.methFunc(m) != hostCallee() {
 		return Value{}, Value{}, false
 	}
-	self := mem.Ref(r.methSelf(m)[1])
+	self := mem.Ref(r.methSelf(m).Payload)
 	return r.tupleAt(self, 1), r.tupleAt(self, 2), true
 }
 
 // hostFuncPass runs before the sweep: a host function the program no longer reaches is forgotten.
 func (r *Runtime) hostFuncPass() {
 	for slot, h := range r.hostFuncs {
-		if ref := mem.Ref(h.self[1]); h.fn != nil && !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
+		if ref := mem.Ref(h.self.Payload); h.fn != nil && !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
 			r.hostFuncs[slot] = hostFunc{}
 			r.hostFuncFree = append(r.hostFuncFree, slot)
 		}
@@ -233,7 +233,7 @@ func (r *Runtime) runSource(name, src, mode string) (Value, error) {
 	if mode == "eval" {
 		run = "eval"
 	}
-	return r.call(r.builtinRef(run), []Value{code, Value{model.KGlobals, 0}})
+	return r.call(r.builtinRef(run), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 }
 
 // Import is importlib.import_module(name).
@@ -298,7 +298,7 @@ func (r *Runtime) CallStaged(callee Value, n int) (Value, error) {
 
 // CallArgs calls callee with the positional arguments args, which it reads and does not keep.
 func (r *Runtime) CallArgs(callee Value, args []Value) (Value, error) {
-	if callee[0] == value.KindFunction {
+	if callee.Kind == value.KindFunction {
 		if v, ok, err := r.callIn(callee, args); ok {
 			return v, err
 		}
@@ -325,7 +325,7 @@ func (r *Runtime) callArgs(callee Value, args []Value) (Value, error) {
 // cannot be made now. The caller writes values it holds there and calls CallEntry before anything
 // else runs in the runtime, or leaves them.
 func (r *Runtime) EntryArgs(callee Value, n int) *Value {
-	if callee[0] != value.KindFunction {
+	if callee.Kind != value.KindFunction {
 		return nil
 	}
 	return (*Value)(r.entryArgs(callee, n))
@@ -364,10 +364,12 @@ func (r *Runtime) NewInt(x int64) (Value, error) {
 	}
 	return r.newBig(big.NewInt(x))
 }
-func (r *Runtime) NewList(vs []Value) (Value, error)         { return r.newList(vs) }
-func (r *Runtime) NewTuple(vs []Value) (Value, error)        { return r.newTuple(vs) }
-func (r *Runtime) NewDict() (Value, error)                   { return r.newDict() }
-func (r *Runtime) DictSet(d, key, v Value) error             { return r.dictSet(mem.Ref(r.unwrap(d)[1]), key, v) }
+func (r *Runtime) NewList(vs []Value) (Value, error)  { return r.newList(vs) }
+func (r *Runtime) NewTuple(vs []Value) (Value, error) { return r.newTuple(vs) }
+func (r *Runtime) NewDict() (Value, error)            { return r.newDict() }
+func (r *Runtime) DictSet(d, key, v Value) error {
+	return r.dictSet(mem.Ref(r.unwrap(d).Payload), key, v)
+}
 func (r *Runtime) NewModuleNamed(name string) (Value, error) { return r.newEmbeddedModule(name) }
 
 func (r *Runtime) newEmbeddedModule(name string) (Value, error) {
@@ -381,28 +383,28 @@ func (r *Runtime) newEmbeddedModule(name string) (Value, error) {
 // Conversions out.
 
 // IsNone, IsInt, ... report v's builtin type (a subclass instance counts as its base).
-func (r *Runtime) IsNone(v Value) bool { return v[0] == model.KNone }
+func (r *Runtime) IsNone(v Value) bool { return v.Kind == model.KNone }
 func (r *Runtime) IsInt(v Value) bool  { return isIntLike(r.unwrap(v)) }
 func (r *Runtime) IsFloat(v Value) bool {
-	return r.unwrap(v)[0] == model.KFloat
+	return r.unwrap(v).Kind == model.KFloat
 }
-func (r *Runtime) IsStr(v Value) bool { return r.unwrap(v)[0] == value.KindString }
+func (r *Runtime) IsStr(v Value) bool { return r.unwrap(v).Kind == value.KindString }
 func (r *Runtime) IsBytes(v Value) bool {
 	u := r.unwrap(v)
-	return u[0] == model.KBytes || u[0] == model.KByteArray
+	return u.Kind == model.KBytes || u.Kind == model.KByteArray
 }
-func (r *Runtime) IsList(v Value) bool  { return r.unwrap(v)[0] == model.KList }
-func (r *Runtime) IsTuple(v Value) bool { return r.unwrap(v)[0] == model.KTuple }
-func (r *Runtime) IsDict(v Value) bool  { return r.unwrap(v)[0] == model.KDict }
+func (r *Runtime) IsList(v Value) bool  { return r.unwrap(v).Kind == model.KList }
+func (r *Runtime) IsTuple(v Value) bool { return r.unwrap(v).Kind == model.KTuple }
+func (r *Runtime) IsDict(v Value) bool  { return r.unwrap(v).Kind == model.KDict }
 
 // BigIntOf is an int's value.
 func (r *Runtime) BigIntOf(v Value) *big.Int { return new(big.Int).Set(r.bigOf(r.unwrap(v))) }
 
 // FloatOf is a float's value.
-func (r *Runtime) FloatOf(v Value) float64 { return math.Float64frombits(r.unwrap(v)[1]) }
+func (r *Runtime) FloatOf(v Value) float64 { return math.Float64frombits(r.unwrap(v).Payload) }
 
 // StrOf is a str's text, its UTF-8 (a lone surrogate as Python's surrogatepass would write it).
-func (r *Runtime) StrOf(v Value) string { return r.m.ReadString(mem.Ref(r.unwrap(v)[1])) }
+func (r *Runtime) StrOf(v Value) string { return r.m.ReadString(mem.Ref(r.unwrap(v).Payload)) }
 
 // BytesOf is a bytes or bytearray's content, copied.
 func (r *Runtime) BytesOf(v Value) []byte { return []byte(r.bytesOf(r.unwrap(v))) }
@@ -471,6 +473,6 @@ func (r *Runtime) ExecCompiled(art *bytecode.Artifact) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.call(r.builtinRef("exec"), []Value{code, Value{model.KGlobals, 0}})
+	_, err = r.call(r.builtinRef("exec"), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 	return err
 }

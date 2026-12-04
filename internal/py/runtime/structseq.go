@@ -36,10 +36,10 @@ func structSeqMethods() {
 		if err != nil {
 			return Value{}, err
 		}
-		d := r.clsDict(mem.Ref(cls[1]))
+		d := r.clsDict(mem.Ref(cls.Payload))
 		nseq, _ := r.dictGetStr(d, "n_sequence_fields")
 		nall, _ := r.dictGetStr(d, "n_fields")
-		ns, na := int(nseq[1]), int(nall[1])
+		ns, na := int(nseq.Payload), int(nall.Payload)
 		switch {
 		case ns == na && len(xs) != ns:
 			return Value{}, raise("TypeError", "%s() takes a %d-sequence (%d-sequence given)", r.tpName(cls), ns, len(xs))
@@ -49,11 +49,11 @@ func structSeqMethods() {
 			return Value{}, raise("TypeError", "%s() takes an at most %d-sequence (%d-sequence given)", r.tpName(cls), na, len(xs))
 		}
 		items := append([]Value(nil), xs...)
-		extra := r.structSeqExtra[uint64(cls[1])]
+		extra := r.structSeqExtra[uint64(cls.Payload)]
 		for i := len(items); i < na; i++ {
 			v := None
-			if len(args) > 2 && args[2][0] == model.KDict {
-				if x, ok := r.dictGetStr(mem.Ref(args[2][1]), extra[i-ns]); ok {
+			if len(args) > 2 && args[2].Kind == model.KDict {
+				if x, ok := r.dictGetStr(mem.Ref(args[2].Payload), extra[i-ns]); ok {
 					v = x
 				}
 			}
@@ -65,14 +65,14 @@ func structSeqMethods() {
 	builtins = append(builtins, builtin{name: "__repr__", owner: ownerType, fn: func(r *Runtime, args []Value) (Value, error) {
 		obj := args[0]
 		cls := r.classOf(obj)
-		items := r.tupleItems(r.instBase(mem.Ref(obj[1])))
+		items := r.tupleItems(r.instBase(mem.Ref(obj.Payload)))
 		var sb strings.Builder
 		name := r.className(cls)
-		if mod, ok := r.dictGetStr(r.clsDict(mem.Ref(cls[1])), "__module__"); ok && mod[0] == value.KindString && r.m.ReadString(mem.Ref(mod[1])) != "builtins" {
-			name = r.m.ReadString(mem.Ref(mod[1])) + "." + name
+		if mod, ok := r.dictGetStr(r.clsDict(mem.Ref(cls.Payload)), "__module__"); ok && mod.Kind == value.KindString && r.m.ReadString(mem.Ref(mod.Payload)) != "builtins" {
+			name = r.m.ReadString(mem.Ref(mod.Payload)) + "." + name
 		}
 		sb.WriteString(name + "(")
-		for i, f := range r.structSeqNames[uint64(cls[1])] {
+		for i, f := range r.structSeqNames[uint64(cls.Payload)] {
 			if i > 0 {
 				sb.WriteString(", ")
 			}
@@ -123,7 +123,7 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 	}
 	r.forever(cls)
 	r.structSeqs[key] = cls
-	d := r.clsDict(mem.Ref(cls[1]))
+	d := r.clsDict(mem.Ref(cls.Payload))
 	var match []Value
 	var reprNames []string
 	unnamed, next := 0, 0
@@ -173,11 +173,11 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 		if err != nil {
 			return Value{}, err
 		}
-		if err := r.heap.AppendProp(uint32(cls[1]), k, value.FromPair(rawInt(int64(len(extra)))), value.PropPrivate|value.PropWritable); err != nil {
+		if err := r.heap.AppendProp(uint32(cls.Payload), k, rawInt(int64(len(extra))), value.PropPrivate|value.PropWritable); err != nil {
 			return Value{}, err
 		}
 	}
-	r.structSeqNames[uint64(cls[1])], r.structSeqExtra[uint64(cls[1])] = reprNames, extra
+	r.structSeqNames[uint64(cls.Payload)], r.structSeqExtra[uint64(cls.Payload)] = reprNames, extra
 	mt, err := r.newTuple(match)
 	if err != nil {
 		return Value{}, err
@@ -191,7 +191,7 @@ func (r *Runtime) structSeqTypeEx(module, name string, seq, extra []string) (Val
 		v Value
 	}{{"__module__", mod}, {"__match_args__", mt}, {"n_fields", Int(int64(len(seq) + len(extra)))},
 		{"n_sequence_fields", Int(int64(len(seq)))}, {"n_unnamed_fields", Int(int64(unnamed))},
-		{"__new__", Value{model.KBuiltin, uint64(structSeqNew)}}, {"__repr__", Value{model.KBuiltin, uint64(structSeqRepr)}}} {
+		{"__new__", Value{Kind: model.KBuiltin, Payload: uint64(structSeqNew)}}, {"__repr__", Value{Kind: model.KBuiltin, Payload: uint64(structSeqRepr)}}} {
 		if err := r.dictSetStr(d, kv.k, kv.v); err != nil {
 			return Value{}, err
 		}
@@ -225,7 +225,7 @@ func (r *Runtime) structSeqFieldDoc(key, f string, m Value) error {
 	if err != nil {
 		return err
 	}
-	r.setField(mem.Ref(m[1]), descDocF, dv)
+	r.setField(mem.Ref(m.Payload), descDocF, dv)
 	return nil
 }
 
@@ -236,7 +236,7 @@ func (r *Runtime) structSeqNoNew(cls Value) error {
 	if err != nil {
 		return err
 	}
-	if _, err := r.dictDelete(r.clsDict(mem.Ref(cls[1])), k); err != nil {
+	if _, err := r.dictDelete(r.clsDict(mem.Ref(cls.Payload)), k); err != nil {
 		return err
 	}
 	r.markNoNew(cls)
@@ -246,7 +246,7 @@ func (r *Runtime) structSeqNoNew(cls Value) error {
 // newStructSeq is an instance of struct sequence type cls holding items: its sequence, then its
 // named-only fields.
 func (r *Runtime) newStructSeq(cls Value, items []Value) (Value, error) {
-	n := len(items) - len(r.structSeqExtra[uint64(cls[1])])
+	n := len(items) - len(r.structSeqExtra[uint64(cls.Payload)])
 	t, err := r.newTuple(items[:n])
 	if err != nil {
 		return Value{}, err

@@ -40,7 +40,7 @@ func TestDropKernel(t *testing.T) {
 	}
 	run := func(v Value) bool {
 		r.m.Births()
-		_, declined, err := kbuild.Run("PyDrop", r.m.Bytes(), []value.Value{{}, {}, value.FromPair(v)}, 1)
+		_, declined, err := kbuild.Run("PyDrop", r.m.Bytes(), []value.Value{{}, {}, v}, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,13 +79,13 @@ func TestDropKernel(t *testing.T) {
 	oCount, _ := r.refCount(o)
 	for i, v := range held("dies") {
 		if !run(v) {
-			t.Fatalf("dies[%d] (kind %#x) declined", i, v[0])
+			t.Fatalf("dies[%d] (kind %#x) declined", i, v.Kind)
 		}
-		if tag := r.m.Cell(mem.Ref(v[1])).Tag; tag != mem.TagFree {
+		if tag := r.m.Cell(mem.Ref(v.Payload)).Tag; tag != mem.TagFree {
 			t.Fatalf("dies[%d]: its cell has tag %d", i, tag)
 		}
-		if n := r.m.TakeInlineFreed(); uint64(n) != want[i][1] {
-			t.Fatalf("dies[%d]: %d cells counted freed, want %d", i, n, want[i][1])
+		if n := r.m.TakeInlineFreed(); uint64(n) != want[i].Payload {
+			t.Fatalf("dies[%d]: %d cells counted freed, want %d", i, n, want[i].Payload)
 		}
 		if i == 0 {
 			// Go's next tuple of the size takes the block the kernel put on its class's list.
@@ -93,8 +93,8 @@ func TestDropKernel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if again[1] != v[1] {
-				t.Fatalf("a tuple after the kernel freed one is at %#x, not in its block at %#x", again[1], v[1])
+			if again.Payload != v.Payload {
+				t.Fatalf("a tuple after the kernel freed one is at %#x, not in its block at %#x", again.Payload, v.Payload)
 			}
 		}
 	}

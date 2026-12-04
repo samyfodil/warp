@@ -34,7 +34,7 @@ func init() {
 			return Value{}, err
 		}
 		effective := false
-		if v := kw["effective_ids"]; v[0] != 0 {
+		if v := kw["effective_ids"]; v.Kind != 0 {
 			if effective, err = r.truth(v); err != nil {
 				return Value{}, err
 			}
@@ -251,13 +251,13 @@ func init() {
 
 // utimeTimes is utime's times or ns as the two times to set, nil for now.
 func (r *Runtime) utimeTimes(times, ns Value, nsGiven bool) (*[2]hostos.Timespec, error) {
-	if times[0] != model.KNone && nsGiven {
+	if times.Kind != model.KNone && nsGiven {
 		return nil, raise("ValueError", "utime: you may specify either 'times' or 'ns' but not both")
 	}
 	var out [2]hostos.Timespec
 	switch {
-	case times[0] != model.KNone:
-		if times[0] != model.KTuple || r.tupleLen(mem.Ref(times[1])) != 2 {
+	case times.Kind != model.KNone:
+		if times.Kind != model.KTuple || r.tupleLen(mem.Ref(times.Payload)) != 2 {
 			return nil, raise("TypeError", "utime: 'times' must be either a tuple of two ints or None")
 		}
 		for i, v := range r.tupleItems(times) {
@@ -268,12 +268,12 @@ func (r *Runtime) utimeTimes(times, ns Value, nsGiven bool) (*[2]hostos.Timespec
 			out[i] = hostos.Timespec{Sec: s, Nsec: n}
 		}
 	case nsGiven:
-		if ns[0] != model.KTuple || r.tupleLen(mem.Ref(ns[1])) != 2 {
+		if ns.Kind != model.KTuple || r.tupleLen(mem.Ref(ns.Payload)) != 2 {
 			return nil, raise("TypeError", "utime: 'ns' must be a tuple of two ints")
 		}
 		for i, v := range r.tupleItems(ns) {
 			// split_py_long_to_s_and_ns: divmod by a billion, each part a time_t.
-			q, err := r.call(Value{model.KBuiltin, uint64(globalBuiltins["divmod"])}, []Value{v, Int(1e9)})
+			q, err := r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["divmod"])}, []Value{v, Int(1e9)})
 			if err != nil {
 				return nil, err
 			}
@@ -297,8 +297,8 @@ func (r *Runtime) utimeTimes(times, ns Value, nsGiven bool) (*[2]hostos.Timespec
 // objectToTimespec is _PyTime_ObjectToTimespec with _PyTime_ROUND_FLOOR: a float's whole seconds
 // and its nanoseconds floored, an integer's seconds.
 func (r *Runtime) objectToTimespec(v Value) (int64, int64, error) {
-	if v[0] == model.KFloat {
-		d := math.Float64frombits(v[1])
+	if v.Kind == model.KFloat {
+		d := math.Float64frombits(v.Payload)
 		if math.IsNaN(d) {
 			return 0, 0, raise("ValueError", "Invalid value NaN (not a number)")
 		}

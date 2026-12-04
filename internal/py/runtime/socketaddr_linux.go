@@ -81,7 +81,7 @@ func (r *Runtime) canIfIndex(name string) (int, error) {
 
 // familySockaddrArg is getsockaddrarg for the families past inet and unix.
 func (r *Runtime) familySockaddrArg(st mem.Ref, family int, v Value, caller string) (hostos.Sockaddr, error) {
-	isTuple := r.unwrap(v)[0] == model.KTuple
+	isTuple := r.unwrap(v).Kind == model.KTuple
 	var items []Value
 	if isTuple {
 		items = r.tupleItems(r.unwrap(v))
@@ -163,7 +163,7 @@ func (r *Runtime) familySockaddrArg(st mem.Ref, family int, v Value, caller stri
 			ne.PutUint32(sa.Data[0:], uint32(int32(dev)))
 			return sa, nil
 		case unix.BTPROTO_SCO:
-			if r.unwrap(v)[0] != model.KBytes {
+			if r.unwrap(v).Kind != model.KBytes {
 				return nil, wrong(nil)
 			}
 			sa := rawSockaddr(family, 8)
@@ -455,7 +455,7 @@ func sendmsgAfalgDef(cls string) {
 			return nil
 		}
 		op := -1
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if err := mustInt(a[1], "op"); err != nil {
 				return Value{}, err
 			}
@@ -465,7 +465,7 @@ func sendmsgAfalgDef(cls string) {
 		}
 		var iv string
 		hasIV := false
-		if a[2][0] != 0 {
+		if a[2].Kind != 0 {
 			var msg string
 			if msg, err = r.convertSimple('y', "*", a[2], &iv); err != nil {
 				return Value{}, err
@@ -476,13 +476,13 @@ func sendmsgAfalgDef(cls string) {
 			hasIV = true
 		}
 		assoclen := -1
-		if a[3][0] != 0 {
+		if a[3].Kind != 0 {
 			if err := mustInt(a[3], "assoclen"); err != nil {
 				return Value{}, err
 			}
 		}
 		flags := 0
-		if a[4][0] != 0 {
+		if a[4].Kind != 0 {
 			if err := r.parseTuple(a[4:5], "i:sendmsg_afalg", &flags); err != nil {
 				return Value{}, err
 			}
@@ -490,7 +490,7 @@ func sendmsgAfalgDef(cls string) {
 		if op < 0 {
 			return Value{}, raise("TypeError", "Invalid or missing argument 'op'")
 		}
-		if a[3][0] != 0 {
+		if a[3].Kind != 0 {
 			n, err := r.clinicLong(a[3])
 			if err == nil && (n > math.MaxInt32 || n < math.MinInt32) {
 				err = raise("OverflowError", "Python int too large to convert to C int")
@@ -504,7 +504,7 @@ func sendmsgAfalgDef(cls string) {
 			assoclen = int(n)
 		}
 		var data []byte
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			if data, err = r.sendmsgIovec(a[0]); err != nil {
 				return Value{}, err
 			}

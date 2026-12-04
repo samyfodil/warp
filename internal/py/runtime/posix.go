@@ -1065,7 +1065,7 @@ func posixModule() {
 	})
 	posixFn("fspath", 1, 1, func(r *Runtime, args []Value) (Value, error) {
 		v := args[0]
-		if u := r.unwrap(v); u[0] == value.KindString || u[0] == model.KBytes {
+		if u := r.unwrap(v); u.Kind == value.KindString || u.Kind == model.KBytes {
 			return v, nil
 		}
 		f, ok := r.specialAny(v, "__fspath__")
@@ -1076,7 +1076,7 @@ func posixModule() {
 		if err != nil {
 			return Value{}, err
 		}
-		if u := r.unwrap(p); u[0] != value.KindString && u[0] != model.KBytes {
+		if u := r.unwrap(p); u.Kind != value.KindString && u.Kind != model.KBytes {
 			return Value{}, raise("TypeError", "expected %s.__fspath__() to return str or bytes, not %s", r.typeName(v), r.typeName(p))
 		}
 		return p, nil
@@ -1112,7 +1112,7 @@ func posixModule() {
 			if err != nil {
 				return nil, err
 			}
-			if err := r.dictSet(mem.Ref(env[1]), kb, vb); err != nil {
+			if err := r.dictSet(mem.Ref(env.Payload), kb, vb); err != nil {
 				return nil, err
 			}
 		}

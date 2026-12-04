@@ -29,7 +29,7 @@ func (r *Runtime) sreMatch(v Value) (*sreM, error) {
 	ms := r.tupleItems(st[smMarks])
 	marks := make([]int64, len(ms))
 	for i, m := range ms {
-		marks[i] = int64(m[1])
+		marks[i] = int64(m.Payload)
 	}
 	return &sreM{obj: v, st: st, pattern: p, marks: marks}, nil
 }
@@ -38,29 +38,29 @@ func (m *sreM) groups() int { return len(m.marks) / 2 }
 
 // index is match_getindex: a group by number or name, IndexError when there is none.
 func (r *Runtime) sreGroupIndex(m *sreM, g Value) (int, error) {
-	if g[0] == 0 {
+	if g.Kind == 0 {
 		return 0, nil
 	}
 	i := int64(-1)
-	if g[0] == model.KInt || g[0] == model.KBool || g[0] == value.KindBigInt {
+	if g.Kind == model.KInt || g.Kind == model.KBool || g.Kind == value.KindBigInt {
 		n, err := r.indexOf(g)
 		if err != nil {
 			return 0, err
 		}
 		i = n
-	} else if _, ok := r.special(g, "__index__"); ok && g[0] != value.KindString {
+	} else if _, ok := r.special(g, "__index__"); ok && g.Kind != value.KindString {
 		n, err := r.indexOf(g)
 		if err != nil {
 			return 0, err
 		}
 		i = n
-	} else if m.pattern.groupindex[0] == model.KDict {
-		v, ok, err := r.dictGet(mem.Ref(m.pattern.groupindex[1]), g)
+	} else if m.pattern.groupindex.Kind == model.KDict {
+		v, ok, err := r.dictGet(mem.Ref(m.pattern.groupindex.Payload), g)
 		if err != nil {
 			return 0, err
 		}
-		if ok && v[0] == model.KInt {
-			i = int64(v[1])
+		if ok && v.Kind == model.KInt {
+			i = int64(v.Payload)
 		}
 	}
 	if i < 0 || i >= int64(m.groups()) {
@@ -72,7 +72,7 @@ func (r *Runtime) sreGroupIndex(m *sreM, g Value) (int, error) {
 // slice is match_getslice_by_index: the group's text, def when it did not take part.
 func (r *Runtime) sreMatchSlice(m *sreM, index int, def Value) (Value, error) {
 	s := m.st[smString]
-	if s[0] == model.KNone || m.marks[2*index] < 0 {
+	if s.Kind == model.KNone || m.marks[2*index] < 0 {
 		return def, nil
 	}
 	t, err := r.sreGetText(s)
@@ -134,7 +134,7 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 		if err != nil {
 			return Value{}, err
 		}
-		if a[0][0] == 0 {
+		if a[0].Kind == 0 {
 			return None, nil
 		}
 		return a[0], nil
@@ -164,10 +164,10 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 			return Value{}, err
 		}
 		r.hold(res)
-		if m.pattern.groupindex[0] != model.KDict {
+		if m.pattern.groupindex.Kind != model.KDict {
 			return res, nil
 		}
-		keys, _ := r.dictRecords(mem.Ref(m.pattern.groupindex[1]))
+		keys, _ := r.dictRecords(mem.Ref(m.pattern.groupindex.Payload))
 		for _, k := range keys {
 			i, err := r.sreGroupIndex(m, k)
 			if err != nil {
@@ -177,7 +177,7 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSet(mem.Ref(res[1]), k, v); err != nil {
+			if err := r.dictSet(mem.Ref(res.Payload), k, v); err != nil {
 				return Value{}, err
 			}
 		}
@@ -213,7 +213,7 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 		if err != nil {
 			return Value{}, err
 		}
-		if a[0][0] == 0 {
+		if a[0].Kind == 0 {
 			return Value{}, raise("TypeError", "expand() missing required argument 'template' (pos 1)")
 		}
 		tmpl, err := r.sreCompileTemplate(m.pattern, a[0])
@@ -252,20 +252,20 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 	mp("pos", func(r *Runtime, m *sreM) (Value, error) { return m.st[smPos], nil })
 	mp("endpos", func(r *Runtime, m *sreM) (Value, error) { return m.st[smEndpos], nil })
 	mp("lastindex", func(r *Runtime, m *sreM) (Value, error) {
-		if li := int64(m.st[smLastindex][1]); li >= 0 {
+		if li := int64(m.st[smLastindex].Payload); li >= 0 {
 			return Int(li), nil
 		}
 		return None, nil
 	})
 	mp("lastgroup", func(r *Runtime, m *sreM) (Value, error) {
-		li := int64(m.st[smLastindex][1])
-		if ig := m.pattern.indexgroup; ig[0] == model.KTuple && li >= 0 && li < int64(r.tupleLen(mem.Ref(ig[1]))) {
+		li := int64(m.st[smLastindex].Payload)
+		if ig := m.pattern.indexgroup; ig.Kind == model.KTuple && li >= 0 && li < int64(r.tupleLen(mem.Ref(ig.Payload))) {
 			return r.tupleItems(ig)[li], nil
 		}
 		return None, nil
 	})
 	mp("regs", func(r *Runtime, m *sreM) (Value, error) {
-		if m.st[smRegs][0] != model.KNone {
+		if m.st[smRegs].Kind != model.KNone {
 			return m.st[smRegs], nil
 		}
 		pairs := make([]Value, m.groups())
@@ -313,10 +313,10 @@ func sreScannerInit() {
 			if err != nil {
 				return Value{}, err
 			}
-			if st[6][1] != 0 {
+			if st[6].Payload != 0 {
 				return Value{}, raise("ValueError", "regular expression scanner already executing")
 			}
-			if st[2][0] == model.KNone {
+			if st[2].Kind == model.KNone {
 				return None, nil
 			}
 			p, err := r.srePattern(st[0])
@@ -327,11 +327,11 @@ func sreScannerInit() {
 			if err != nil {
 				return Value{}, err
 			}
-			x, err := r.sreNewRun(p, t, int(int64(st[2][1])), int(int64(st[3][1])))
+			x, err := r.sreNewRun(p, t, int(int64(st[2].Payload)), int(int64(st[3].Payload)))
 			if err != nil {
 				return Value{}, err
 			}
-			x.setMustAdvance(st[5][1] != 0)
+			x.setMustAdvance(st[5].Payload != 0)
 			st[6] = Bool(true)
 			if err := r.sreSetState(self, pkSreScanner, st); err != nil {
 				return Value{}, err
@@ -349,7 +349,7 @@ func sreScannerInit() {
 				}
 				return Value{}, r.sreErr(err)
 			}
-			m, err := r.sreNewMatch(p, x, st[1], int(int64(st[4][1])), int(int64(st[3][1])), status)
+			m, err := r.sreNewMatch(p, x, st[1], int(int64(st[4].Payload)), int(int64(st[3].Payload)), status)
 			if err != nil {
 				return Value{}, err
 			}
@@ -378,7 +378,7 @@ func sreScannerInit() {
 
 // sreTemplate is _sre.template(pattern, template): template is [literal, group, literal, ...].
 func (r *Runtime) sreTemplate(t Value) (Value, error) {
-	if t[0] != model.KList {
+	if t.Kind != model.KList {
 		return Value{}, raise("TypeError", "template() argument 2 must be list, not %s", r.typeName(t))
 	}
 	items, err := r.items(t)
@@ -398,7 +398,7 @@ func (r *Runtime) sreTemplate(t Value) (Value, error) {
 			return Value{}, raise("TypeError", "invalid template")
 		}
 		lit := items[i+1]
-		if lit[0] == value.KindString && r.m.ReadString(mem.Ref(lit[1])) == "" || lit[0] == model.KBytes && r.bytesOf(lit) == "" {
+		if lit.Kind == value.KindString && r.m.ReadString(mem.Ref(lit.Payload)) == "" || lit.Kind == model.KBytes && r.bytesOf(lit) == "" {
 			lit = None
 		}
 		st = append(st, Int(idx), lit)
@@ -430,12 +430,12 @@ func (r *Runtime) sreCompileTemplate(p *srePat, repl Value) ([]Value, error) {
 	if err != nil && r.errIs(err, "TypeError") {
 		var plain Value
 		switch {
-		case repl[0] == model.KObj && r.isSubclass(r.classOf(repl), typeValue(tyStr)):
+		case repl.Kind == model.KObj && r.isSubclass(r.classOf(repl), typeValue(tyStr)):
 			plain, err = r.call(typeValue(tyStr), []Value{repl})
-		case isBytesLike(repl) && repl[0] != model.KBytes || repl[0] == model.KMemView || r.isBuffer(repl):
+		case isBytesLike(repl) && repl.Kind != model.KBytes || repl.Kind == model.KMemView || r.isBuffer(repl):
 			plain, err = r.call(typeValue(tyBytes), []Value{repl})
 		}
-		if plain[0] == 0 {
+		if plain.Kind == 0 {
 			return nil, err
 		}
 		if err != nil {
@@ -460,7 +460,7 @@ func (r *Runtime) sreExpand(t []Value, m *sreM) (Value, error) {
 	}
 	parts := []Value{t[0]}
 	for i := 1; i < len(t); i += 2 {
-		idx := int(int64(t[i][1]))
+		idx := int(int64(t[i].Payload))
 		if idx >= m.groups() {
 			return Value{}, raise("IndexError", "no such group")
 		}
@@ -468,14 +468,14 @@ func (r *Runtime) sreExpand(t []Value, m *sreM) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		if v[0] != model.KNone {
+		if v.Kind != model.KNone {
 			parts = append(parts, r.held(v))
 		}
-		if t[i+1][0] != model.KNone {
+		if t[i+1].Kind != model.KNone {
 			parts = append(parts, t[i+1])
 		}
 	}
-	return r.sreJoin(t[0][0] != value.KindString, parts)
+	return r.sreJoin(t[0].Kind != value.KindString, parts)
 }
 
 // sreJoin joins str or bytes pieces as str.join and bytes.join do.
@@ -582,7 +582,7 @@ func (r *Runtime) sreSubx(p *srePat, repl, string Value, count int, subn bool) (
 				return Value{}, err
 			}
 		}
-		if item[0] != model.KNone {
+		if item.Kind != model.KNone {
 			parts = append(parts, r.held(item))
 		}
 		i = e

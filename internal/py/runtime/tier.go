@@ -333,7 +333,7 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 			err := r.hostErr
 			if err == nil {
 				r.Stats.CallsDone++
-				err = r.finishCall(r.frames[root].frame, r.frames[root].fi, at, r.m.ReadSlot(r.m.OutSlot(0)), true)
+				err = r.finishCall(r.frames[root].frame, r.frames[root].fi, at, value.FromPair(r.m.ReadSlot(r.m.OutSlot(0))), true)
 			}
 			if err != nil {
 				r.hostErr = nil
@@ -375,7 +375,7 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 			// result is one counted reference in the out slot.
 			r.Stats.CallsDone++
 			at := int(load.HandoffPC(code))
-			v := r.m.ReadSlot(r.m.OutSlot(0))
+			v := value.FromPair(r.m.ReadSlot(r.m.OutSlot(0)))
 			if depth != 0 {
 				r.materializeFrames(frame, cur, fi)
 			}
@@ -529,14 +529,14 @@ func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
 	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = dw
 	if err == nil {
-		if mayCount(v[0]) {
+		if mayCount(v.Kind) {
 			r.incRef(v)
 		}
 		*(*Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = v
 		args := (*[1 << 16]Value)(unsafe.Add(base, at+mem.SlotSize))[:c:c]
 		for i, old := range args {
 			args[i] = Value{}
-			if mayCount(old[0]) {
+			if mayCount(old.Kind) {
 				r.decRef(old)
 			}
 		}
@@ -555,16 +555,16 @@ func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 // noteOwed counts an owed exit at instruction h of frame by its op, the kind of the old value its
 // write replaced, and the kinds of its deaths' values.
 func (r *Runtime) noteOwed(x *fnExec, frame mem.Ref, h int) {
-	old := Value{r.m.ReadUint64(mem.HdrPyOwed), r.m.ReadUint64(mem.HdrPyOwed + 8)}
+	old := Value{Kind: r.m.ReadUint64(mem.HdrPyOwed), Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}
 	key := fmt.Sprintf("%s old %s", bytecode.WordOp(x.words[h]), r.typeName(old))
-	if old[0] == model.KIter {
-		key += fmt.Sprintf("/%d", r.variant(mem.Ref(old[1])))
-		if r.variant(mem.Ref(old[1])) == model.RecTool {
-			key += fmt.Sprintf("/%d", r.toolKind(mem.Ref(old[1])))
+	if old.Kind == model.KIter {
+		key += fmt.Sprintf("/%d", r.variant(mem.Ref(old.Payload)))
+		if r.variant(mem.Ref(old.Payload)) == model.RecTool {
+			key += fmt.Sprintf("/%d", r.toolKind(mem.Ref(old.Payload)))
 		}
 	}
 	for _, d := range x.deaths[h] {
-		key += fmt.Sprintf(" r%d:%#x", d, r.get(frame, int(d))[0])
+		key += fmt.Sprintf(" r%d:%#x", d, r.get(frame, int(d)).Kind)
 	}
 	if r.Stats.OwedExits == nil {
 		r.Stats.OwedExits = map[string]int{}
@@ -576,10 +576,10 @@ func (r *Runtime) noteOwed(x *fnExec, frame mem.Ref, h int) {
 // replaced (mem.HdrPyOwed), then its deaths, as the interpreter's slot write and loop do.
 func (r *Runtime) payOwed(x *fnExec, frame mem.Ref, h int) {
 	if k := r.m.ReadUint64(mem.HdrPyOwed); k != 0 {
-		old := Value{k, r.m.ReadUint64(mem.HdrPyOwed + 8)}
+		old := Value{Kind: k, Payload: r.m.ReadUint64(mem.HdrPyOwed + 8)}
 		r.m.WriteUint64(mem.HdrPyOwed, 0)
 		r.m.WriteUint64(mem.HdrPyOwed+8, 0)
-		if mayCount(old[0]) {
+		if mayCount(old.Kind) {
 			r.decRef(old)
 		}
 	}

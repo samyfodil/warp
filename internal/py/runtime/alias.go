@@ -46,28 +46,28 @@ func (r *Runtime) newAliasStarred(kind uint64, origin Value, args []Value, starr
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{kind, uint64(ref)}), nil
+	return r.held(Value{Kind: kind, Payload: uint64(ref)}), nil
 }
 
-func (r *Runtime) aliasOrigin(v Value) Value    { return r.field(mem.Ref(v[1]), alOrigin) }
-func (r *Runtime) aliasArgsTuple(v Value) Value { return r.field(mem.Ref(v[1]), alArgs) }
-func (r *Runtime) aliasStarred(v Value) bool    { return r.intField(mem.Ref(v[1]), alStarred) != 0 }
+func (r *Runtime) aliasOrigin(v Value) Value    { return r.field(mem.Ref(v.Payload), alOrigin) }
+func (r *Runtime) aliasArgsTuple(v Value) Value { return r.field(mem.Ref(v.Payload), alArgs) }
+func (r *Runtime) aliasStarred(v Value) bool    { return r.intField(mem.Ref(v.Payload), alStarred) != 0 }
 func (r *Runtime) aliasArgs(v Value) []Value    { return r.tupleItems(r.aliasArgsTuple(v)) }
 
 // isAlias reports a GenericAlias, or an instance of a subclass of it.
-func (r *Runtime) isAlias(v Value) bool { return r.unwrap(v)[0] == model.KAlias }
+func (r *Runtime) isAlias(v Value) bool { return r.unwrap(v).Kind == model.KAlias }
 
 // subscriptAlias is origin[key]: a tuple key is the arguments, anything else the one argument.
 func (r *Runtime) subscriptAlias(origin, key Value) (Value, error) {
 	args := []Value{key}
-	if key[0] == model.KTuple {
+	if key.Kind == model.KTuple {
 		args = r.tupleItems(key)
 	}
 	return r.newAlias(model.KAlias, origin, args)
 }
 
 func isTypeLike(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KType, model.KClass, model.KAlias, model.KUnion:
 		return true
 	}
@@ -77,12 +77,12 @@ func isTypeLike(v Value) bool {
 // unionable is what | may join into a types.UnionType: None, a type, an alias, a union or a
 // TypeAliasType.
 func (r *Runtime) unionable(v Value) bool {
-	return v[0] == model.KNone || isTypeLike(v) || r.isAlias(v) || r.isTypeAliasType(v)
+	return v.Kind == model.KNone || isTypeLike(v) || r.isAlias(v) || r.isTypeAliasType(v)
 }
 
 // union is a | b over types and None: the members flattened, repeats dropped.
 func (r *Runtime) union(a, b Value) (Value, bool, error) {
-	if !r.unionable(a) || !r.unionable(b) || a[0] != model.KUnion && b[0] != model.KUnion && !isTypeLike(a) && !isTypeLike(b) && !r.isAlias(a) && !r.isAlias(b) && !r.isTypeAliasType(a) && !r.isTypeAliasType(b) {
+	if !r.unionable(a) || !r.unionable(b) || a.Kind != model.KUnion && b.Kind != model.KUnion && !isTypeLike(a) && !isTypeLike(b) && !r.isAlias(a) && !r.isAlias(b) && !r.isTypeAliasType(a) && !r.isTypeAliasType(b) {
 		return Value{}, false, nil
 	}
 	v, err := r.makeUnion([]Value{a, b})
@@ -93,10 +93,10 @@ func (r *Runtime) union(a, b Value) (Value, bool, error) {
 func (r *Runtime) makeUnion(xs []Value) (Value, error) {
 	var members []Value
 	add := func(v Value) error {
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			v = typeValue(tyNone)
 		}
-		if v[0] == model.KUnion {
+		if v.Kind == model.KUnion {
 			for _, m := range r.aliasArgs(v) {
 				if err := addUnique(r, &members, m); err != nil {
 					return err
@@ -131,12 +131,12 @@ func addUnique(r *Runtime, xs *[]Value, v Value) error {
 // by its repr, a class or function by its module and qualified name (no module for builtins),
 // anything else by repr.
 func (r *Runtime) typeRepr(v Value) string {
-	switch v[0] {
+	switch v.Kind {
 	case model.KType:
-		if m, ok := typeModules[types[v[1]].name]; ok {
-			return m + "." + types[v[1]].name
+		if m, ok := typeModules[types[v.Payload].name]; ok {
+			return m + "." + types[v.Payload].name
 		}
-		return types[v[1]].name
+		return types[v.Payload].name
 	case model.KEllipsis:
 		return "..."
 	case model.KAlias, model.KUnion:
@@ -163,11 +163,11 @@ func (r *Runtime) typeRepr(v Value) string {
 	qual, err1 := r.getAttr(v, "__qualname__")
 	r.hold(qual)
 	mod, err2 := r.getAttr(v, "__module__")
-	if err1 == nil && err2 == nil && qual[0] == value.KindString && mod[0] == value.KindString {
-		if m := r.m.ReadString(mem.Ref(mod[1])); m != "builtins" {
-			return m + "." + r.m.ReadString(mem.Ref(qual[1]))
+	if err1 == nil && err2 == nil && qual.Kind == value.KindString && mod.Kind == value.KindString {
+		if m := r.m.ReadString(mem.Ref(mod.Payload)); m != "builtins" {
+			return m + "." + r.m.ReadString(mem.Ref(qual.Payload))
 		}
-		return r.m.ReadString(mem.Ref(qual[1]))
+		return r.m.ReadString(mem.Ref(qual.Payload))
 	}
 	return r.repr(v)
 }
@@ -181,13 +181,13 @@ func (r *Runtime) aliasRepr(v Value) string {
 	parts := make([]string, 0)
 	for _, a := range r.aliasArgs(v) {
 		switch {
-		case v[0] == model.KUnion && a == typeValue(tyNone):
+		case v.Kind == model.KUnion && a == typeValue(tyNone):
 			parts = append(parts, "None")
 		default:
 			parts = append(parts, r.typeRepr(a))
 		}
 	}
-	if v[0] == model.KUnion {
+	if v.Kind == model.KUnion {
 		return strings.Join(parts, " | ")
 	}
 	if len(parts) == 0 {
@@ -203,10 +203,10 @@ func (r *Runtime) aliasRepr(v Value) string {
 // aliasEqual is == on two aliases: the same kind, starring, origin and arguments; two unions with
 // the same members in any order.
 func (r *Runtime) aliasEqual(a, b Value) (bool, error) {
-	if a[0] != b[0] {
+	if a.Kind != b.Kind {
 		return false, nil
 	}
-	if a[0] == model.KUnion {
+	if a.Kind == model.KUnion {
 		x, y := r.aliasArgs(a), r.aliasArgs(b)
 		for _, pair := range [][2][]Value{{x, y}, {y, x}} {
 			for _, m := range pair[0] {
@@ -237,12 +237,12 @@ func (r *Runtime) aliasEqual(a, b Value) (bool, error) {
 
 // aliasHash is ga_hash (hash(origin) ^ hash(args)) or a union's (its members' frozenset's).
 func (r *Runtime) aliasHash(v Value) (uint64, error) {
-	if v[0] == model.KUnion {
+	if v.Kind == model.KUnion {
 		s, err := r.makeSet(r.aliasArgsTuple(v))
 		if err != nil {
 			return 0, err
 		}
-		return r.frozensetHash(mem.Ref(s[1])), nil
+		return r.frozensetHash(mem.Ref(s.Payload)), nil
 	}
 	h1, err := r.hash(r.aliasOrigin(v))
 	if err != nil {
@@ -255,8 +255,8 @@ func (r *Runtime) aliasHash(v Value) (uint64, error) {
 // aliasParams is __parameters__: the type variables among the arguments and their parameters, in
 // order, each once (_Py_make_parameters).
 func (r *Runtime) aliasParams(v Value) (Value, error) {
-	ref := mem.Ref(v[1])
-	if p := r.field(ref, alParams); p[0] != model.KNone {
+	ref := mem.Ref(v.Payload)
+	if p := r.field(ref, alParams); p.Kind != model.KNone {
 		return p, nil
 	}
 	var params []Value
@@ -271,10 +271,10 @@ func (r *Runtime) aliasParams(v Value) (Value, error) {
 	var collect func(args []Value) error
 	collect = func(args []Value) error {
 		for _, t := range args {
-			if t[0] == model.KType || t[0] == model.KClass {
+			if t.Kind == model.KType || t.Kind == model.KClass {
 				continue
 			}
-			if t[0] == model.KTuple || t[0] == model.KList {
+			if t.Kind == model.KTuple || t.Kind == model.KList {
 				if err := collect(r.seqItems(t)); err != nil {
 					return err
 				}
@@ -294,7 +294,7 @@ func (r *Runtime) aliasParams(v Value) (Value, error) {
 				return err
 			}
 			r.hold(sub)
-			if sub[0] == model.KTuple {
+			if sub.Kind == model.KTuple {
 				for _, x := range r.tupleItems(sub) {
 					addParam(x)
 				}
@@ -321,19 +321,19 @@ func isAttributeError(err error) bool {
 // unpackArgs expands *tuple[...] arguments of a fixed length (_unpack_args).
 func (r *Runtime) unpackArgs(item Value) ([]Value, error) {
 	var items []Value
-	if item[0] == model.KTuple {
+	if item.Kind == model.KTuple {
 		items = r.tupleItems(item)
 	} else {
 		items = []Value{item}
 	}
 	var out []Value
 	for _, x := range items {
-		if !isTypeLike(x) || x[0] != model.KType && x[0] != model.KClass {
+		if !isTypeLike(x) || x.Kind != model.KType && x.Kind != model.KClass {
 			sub, err := r.getAttr(x, "__typing_unpacked_tuple_args__")
 			r.hold(sub)
-			if err == nil && sub[0] == model.KTuple {
+			if err == nil && sub.Kind == model.KTuple {
 				xs := r.tupleItems(sub)
-				if len(xs) == 0 || xs[len(xs)-1][0] != model.KEllipsis {
+				if len(xs) == 0 || xs[len(xs)-1].Kind != model.KEllipsis {
 					out = append(out, xs...)
 					continue
 				}
@@ -394,7 +394,7 @@ func (r *Runtime) substParams(self Value, args []Value, params []Value, item Val
 	}
 	var out []Value
 	for _, arg := range args {
-		if arg[0] == model.KType || arg[0] == model.KClass {
+		if arg.Kind == model.KType || arg.Kind == model.KClass {
 			out = append(out, arg)
 			continue
 		}
@@ -421,7 +421,7 @@ func (r *Runtime) substParams(self Value, args []Value, params []Value, item Val
 		} else {
 			r.hold(arg)
 		}
-		if unpack && arg[0] == model.KTuple {
+		if unpack && arg.Kind == model.KTuple {
 			out = append(out, r.tupleItems(arg)...)
 		} else {
 			out = append(out, arg)
@@ -439,7 +439,7 @@ func (r *Runtime) substTvars(obj Value, params, argitems []Value) (Value, error)
 		}
 		return Value{}, err
 	}
-	if sub[0] != model.KTuple || r.tupleLen(mem.Ref(sub[1])) == 0 {
+	if sub.Kind != model.KTuple || r.tupleLen(mem.Ref(sub.Payload)) == 0 {
 		return obj, nil
 	}
 	var subargs []Value
@@ -447,7 +447,7 @@ func (r *Runtime) substTvars(obj Value, params, argitems []Value) (Value, error)
 		for i, q := range params {
 			if q == p {
 				a := argitems[i]
-				if r.isTypeVarTuple(q) && a[0] == model.KTuple {
+				if r.isTypeVarTuple(q) && a.Kind == model.KTuple {
 					subargs = append(subargs, r.tupleItems(a)...)
 				} else {
 					subargs = append(subargs, a)
@@ -475,7 +475,7 @@ func (r *Runtime) aliasGetItem(self, item Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if v[0] == model.KUnion {
+	if v.Kind == model.KUnion {
 		res := args[0]
 		for _, a := range args[1:] {
 			if res, err = r.binary(bytecode.OpPyOr, res, a); err != nil {
@@ -492,7 +492,7 @@ func (r *Runtime) aliasGetItem(self, item Value) (Value, error) {
 func (r *Runtime) aliasAttr(v Value, name string) (Value, bool, error) {
 	switch name {
 	case "__origin__":
-		if v[0] == model.KUnion {
+		if v.Kind == model.KUnion {
 			return Value{}, false, nil
 		}
 		return r.aliasOrigin(v), true, nil
@@ -502,12 +502,12 @@ func (r *Runtime) aliasAttr(v Value, name string) (Value, bool, error) {
 		p, err := r.aliasParams(v)
 		return p, true, err
 	case "__unpacked__":
-		if v[0] == model.KUnion {
+		if v.Kind == model.KUnion {
 			return Value{}, false, nil
 		}
 		return Bool(r.aliasStarred(v)), true, nil
 	case "__typing_unpacked_tuple_args__":
-		if v[0] == model.KUnion {
+		if v.Kind == model.KUnion {
 			return Value{}, false, nil
 		}
 		if r.aliasStarred(v) && r.aliasOrigin(v) == typeValue(tyTuple) {
@@ -515,7 +515,7 @@ func (r *Runtime) aliasAttr(v Value, name string) (Value, bool, error) {
 		}
 		return None, true, nil
 	case "__class__":
-		if v[0] == model.KUnion {
+		if v.Kind == model.KUnion {
 			return typeValue(tyUnionType), true, nil
 		}
 		return typeValue(tyGenericAlias), true, nil
@@ -608,8 +608,8 @@ func aliasMethods() {
 	both("__call__", ga, func(r *Runtime, args []Value) (Value, error) { return r.aliasCall(args[0], args[1:], nil, nil) })
 	both("__eq__", gu, func(r *Runtime, args []Value) (Value, error) {
 		a, b := r.unwrap(args[0]), r.unwrap(args[1])
-		if a[0] != b[0] || !isTypeLike(a) || a[0] != model.KAlias && a[0] != model.KUnion {
-			return Value{model.KNotImplemented, 0}, nil
+		if a.Kind != b.Kind || !isTypeLike(a) || a.Kind != model.KAlias && a.Kind != model.KUnion {
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		eq, err := r.aliasEqual(a, b)
 		return Bool(eq), err
@@ -625,7 +625,7 @@ func aliasMethods() {
 				a, b = b, a
 			}
 			if !r.unionable(a) || !r.unionable(b) {
-				return Value{model.KNotImplemented, 0}, nil
+				return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 			}
 			return r.makeUnion([]Value{a, b})
 		})

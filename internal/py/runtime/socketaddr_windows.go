@@ -42,7 +42,7 @@ func (r *Runtime) familySockaddrArg(st mem.Ref, family int, v Value, caller stri
 		}
 		var s string
 		var n int
-		if u[0] != model.KTuple || r.parseTuple(r.tupleItems(u), "si", &s, &n) != nil {
+		if u.Kind != model.KTuple || r.parseTuple(r.tupleItems(u), "si", &s, &n) != nil {
 			return nil, raise("OSError", "%s(): wrong format", caller)
 		}
 		sa := &hostos.SockaddrRaw{Family: family, Data: make([]byte, sockaddrBthSize-2)}
@@ -52,16 +52,16 @@ func (r *Runtime) familySockaddrArg(st mem.Ref, family int, v Value, caller stri
 		if proto != r.sockConst("HV_PROTOCOL_RAW") {
 			return nil, raise("OSError", "%s(): unsupported AF_HYPERV protocol: %d", caller, proto)
 		}
-		if u[0] != model.KTuple {
+		if u.Kind != model.KTuple {
 			return nil, raise("TypeError", "%s(): AF_HYPERV address must be tuple, not %s", caller, r.typeName(v))
 		}
 		items := r.tupleItems(u)
-		if len(items) != 2 || r.unwrap(items[0])[0] != value.KindString || r.unwrap(items[1])[0] != value.KindString {
+		if len(items) != 2 || r.unwrap(items[0]).Kind != value.KindString || r.unwrap(items[1]).Kind != value.KindString {
 			return nil, raise("TypeError", "AF_HYPERV address must be a str tuple (vm_id, service_id)")
 		}
 		sa := &hostos.SockaddrRaw{Family: family, Data: make([]byte, sockaddrHvSize-2)}
 		for i, name := range []string{"vm_id", "service_id"} {
-			if !uuidFromString(r.m.ReadString(mem.Ref(r.unwrap(items[i])[1])), sa.Data[2+16*i:18+16*i]) {
+			if !uuidFromString(r.m.ReadString(mem.Ref(r.unwrap(items[i]).Payload)), sa.Data[2+16*i:18+16*i]) {
 				return nil, raise("ValueError", "%s(): AF_HYPERV address %s is not a valid UUID string", caller, name)
 			}
 		}

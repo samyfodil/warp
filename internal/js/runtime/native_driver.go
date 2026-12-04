@@ -517,7 +517,7 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 	}
 	p := &vm.pendHost
 	if f := vm.hostFast[hostIdx]; f != nil {
-		p.set, p.fast = true, true
+		p.set, p.how = true, pendFast
 		// Under an entry that catches a panic out of the call (fastCatchAt), the call's record is the
 		// entry's to read; under any other, the call catches its own (fastGuarded).
 		l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
@@ -560,50 +560,60 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 		}
 	}
 	fn := vm.hostFuncs[hostIdx]
-	frame, funcIdx, mid := mem.Ref(uint32(cur)), uint32(cur>>32), vm.curMid
-	sp, mark, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostFrameMark, vm.hostCallDepth
-	used := uintptr(sp) - vm.mem.StackBase()
+	funcIdx, mid := uint32(cur>>32), vm.curMid
+	sp, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
 	if fn == nil || vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined ||
 		vm.fnRefMid(funcIdx) != uint32(mid) || vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
-		depth != 0 && used <= mark ||
+		depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark ||
 		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
 		return base, false
 	}
-	realmMark, hostCell, saves := len(vm.realmSaves), vm.hostCell, len(vm.hostSaves)
-	p.set, p.parked, p.fast, p.frame, p.idx, p.ip = true, false, false, frame, int(funcIdx), load.HandoffPC(code)
+	p.set, p.how, p.frame, p.idx, p.ip, p.cell, p.mid, p.realm, p.sp = true, pendLazy, mem.Ref(uint32(cur)), int(funcIdx), load.HandoffPC(code), cell, mid, len(vm.realmSaves), sp
 	vm.idxMemoOK = false
 	*(*uint64)(unsafe.Add(base, mem.HdrIdxFreeProto)) = 0
-	vm.hostFrameMark, vm.hostCallDepth, vm.hostCell = used, depth+1, cell
+	saves := len(vm.hostSaves)
+	vm.hostCallDepth = depth + 1
 	res, err := fn(vm, *(*value.Value)(unsafe.Add(win, b*mem.SlotSize)), args)
-	vm.hostFrameMark, vm.hostCallDepth, vm.hostCell = mark, depth, hostCell
+	vm.hostCallDepth = depth
+	if len(vm.hostSaves) > saves {
+		base = vm.goCallFlushed(saves)
+	} else {
+		if p.how == pendLazyAwake {
+			vm.hostFrameMark, vm.hostCell = p.markOld, p.cellOld
+			vm.mem.WriteUint64(mem.HdrStackSP, p.sp)
+		}
+		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	}
 	p.set = false
-	if len(vm.hostSaves) != saves || len(vm.realmSaves) != realmMark {
-		vm.goCallUnwind(saves, realmMark)
-	}
-	base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
-	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = sp
-	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
-	if vm.curMid != mid {
-		vm.useModule(mid)
-	}
-	if err != nil || vm.suspendKind != suspendNone && frame == vm.run.term {
+	cur = *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
+	if err != nil || vm.suspendKind != suspendNone && mem.Ref(uint32(cur)) == vm.run.term {
 		if err == nil {
-			*(*value.Value)(unsafe.Add(base, uintptr(frame)+mem.FrameHeaderSize+uintptr(uint16(ops))*mem.SlotSize)) = res
+			*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+uintptr(uint16(ops))*mem.SlotSize)) = res
 		}
 		vm.goCallLeft, vm.goCallErr = goCallMade, err
 		return base, false
 	}
-	*(*value.Value)(unsafe.Add(base, uintptr(sp)+mem.FrameHeaderSize)) = res
+	*(*value.Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = res
 	return base, true
 }
 
-// goCallUnwind ends what a call GoCall made left past saves host call bookkeepings and realmMark
-// realm switches.
-func (vm *VM) goCallUnwind(saves, realmMark int) {
-	if len(vm.hostSaves) > saves {
-		vm.endHost(saves)
+// goCallFlushed ends what a lazy call GoCall made left once its bookkeeping was flushed (makeHost):
+// the call's own save, the first past n, and every one above it that a panic or a throw left behind go,
+// and what it replaced comes back: the stack top, the running activation and module, the realm
+// switches, the frame mark and the function cell. It returns the arena's base, which the call may have
+// moved.
+func (vm *VM) goCallFlushed(n int) unsafe.Pointer {
+	s := vm.hostSaves[n]
+	vm.endHost(n)
+	vm.realmSaveRelease(s.realmMark)
+	vm.hostFrameMark, vm.hostCell = s.markOld, s.cellOld
+	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = s.sp
+	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = s.cur
+	if vm.curMid != s.mid {
+		vm.useModule(s.mid)
 	}
-	vm.realmSaveRelease(realmMark)
+	return base
 }
 
 // hostBack has the trampoline resume the code past a host call as the return stub resumes a caller:
@@ -724,17 +734,19 @@ func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, 
 		}
 	}
 	a, b, c := uint16(ops), uint16(ops>>16), uint16(ops>>32)
-	sp, realmMark, hostCell := vm.mem.ReadUint64(mem.HdrStackSP), len(vm.realmSaves), vm.hostCell
+	sp, realmMark := vm.mem.ReadUint64(mem.HdrStackSP), len(vm.realmSaves)
 	vm.flushHost()
 	saves := len(vm.hostSaves)
 	p := &vm.pendHost
-	p.set, p.parked, p.fast, p.frame, p.idx, p.ip = true, parked, false, frame, funcIdx, pc
+	p.set, p.how, p.frame, p.idx, p.ip = true, pendEager, frame, funcIdx, pc
+	if parked {
+		p.how = pendParked
+	}
 	err := vm.callHost(frame, a, b, c, cell)
 	p.set = false
 	if len(vm.hostSaves) > saves {
 		vm.endHost(saves)
 	}
-	vm.hostCell = hostCell
 	vm.realmSaveRelease(realmMark)
 	vm.mem.WriteUint64(mem.HdrStackSP, sp)
 	return err

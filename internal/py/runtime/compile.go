@@ -208,17 +208,17 @@ func (r *Runtime) sourceText(v Value, fn, file string) (string, error) {
 		return "", err
 	}
 	switch {
-	case v[0] == value.KindString:
-		s := r.m.ReadString(mem.Ref(v[1]))
+	case v.Kind == value.KindString:
+		s := r.m.ReadString(mem.Ref(v.Payload))
 		if !utf8.ValidString(s) {
 			if _, err := r.encodeTo(s, "utf-8", "strict"); err != nil {
 				return "", err
 			}
 		}
 		return parser.TranslateNewlines(s), nil
-	case isBytesLike(v) || v[0] == model.KMemView:
+	case isBytesLike(v) || v.Kind == model.KMemView:
 		var b string
-		if v[0] == model.KMemView {
+		if v.Kind == model.KMemView {
 			bs, err := r.call(r.mustAttr(v, "tobytes"), nil)
 			if err != nil {
 				return "", err
@@ -266,7 +266,7 @@ func (r *Runtime) decodeSource(b, file string) (string, error) {
 	if err != nil {
 		return "", r.tokInitErr(err, file)
 	}
-	return r.m.ReadString(mem.Ref(s[1])), nil
+	return r.m.ReadString(mem.Ref(s.Payload)), nil
 }
 
 // tokInitErr is _PyPegen_raise_tokenizer_init_error: a LookupError, SyntaxError, ValueError or
@@ -277,7 +277,7 @@ func (r *Runtime) tokInitErr(err error, file string) error {
 		return err
 	}
 	msg := pe.Msg
-	if pe.Exc[0] == model.KExc {
+	if pe.Exc.Kind == model.KExc {
 		msg = r.excStr(pe.Exc)
 	}
 	m, merr := r.newStr(msg)
@@ -400,7 +400,7 @@ func compileBuiltins() {
 		}
 		src, fname, mode := kwOr(kw, args, 0, "source", Value{}), kwOr(kw, args, 1, "filename", Value{}), kwOr(kw, args, 2, "mode", Value{})
 		for i, v := range []Value{src, fname, mode} {
-			if v[0] == 0 {
+			if v.Kind == 0 {
 				return Value{}, raise("TypeError", "compile() missing required argument '%s' (pos %d)", []string{"source", "filename", "mode"}[i], i+1)
 			}
 		}
@@ -416,10 +416,10 @@ func compileBuiltins() {
 		if err != nil {
 			return Value{}, err
 		}
-		if mode = r.unwrap(mode); mode[0] != value.KindString {
+		if mode = r.unwrap(mode); mode.Kind != value.KindString {
 			return Value{}, raise("TypeError", "compile() argument 'mode' must be str, not %s", r.typeName(mode))
 		}
-		modeName := r.m.ReadString(mem.Ref(mode[1]))
+		modeName := r.m.ReadString(mem.Ref(mode.Payload))
 		m, ok := compileModes[modeName]
 		funcType := modeName == "func_type"
 		if !ok && !funcType {
@@ -503,15 +503,15 @@ func compileBuiltins() {
 // globals and locals given, the caller's when absent.
 func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value, error) {
 	src := kwOr(kw, args, 0, "source", Value{})
-	if src[0] == 0 {
+	if src.Kind == 0 {
 		return Value{}, raise("TypeError", "%s() missing required argument 'source' (pos 1)", fn)
 	}
 	globals, locals := kwOr(kw, args, 1, "globals", None), kwOr(kw, args, 2, "locals", None)
 	var g mem.Ref
-	switch globals[0] {
+	switch globals.Kind {
 	case model.KNone:
 		g = r.curGlobals()
-		if locals[0] == model.KNone {
+		if locals.Kind == model.KNone {
 			var err error
 			if locals, err = r.locals(); err != nil {
 				return Value{}, err
@@ -519,7 +519,7 @@ func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value,
 		}
 		globals = globalsValue(g)
 	case model.KDict:
-		g = mem.Ref(globals[1])
+		g = mem.Ref(globals.Payload)
 	case model.KGlobals:
 	default:
 		if fn == "eval" {
@@ -530,7 +530,7 @@ func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value,
 		}
 		return Value{}, raise("TypeError", "exec() globals must be a dict, not %s", r.typeName(globals))
 	}
-	if locals[0] == model.KNone {
+	if locals.Kind == model.KNone {
 		locals = globals
 	} else if !r.isMappingValue(locals) {
 		if fn == "eval" {
@@ -544,7 +544,7 @@ func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value,
 			if _, err := r.importModule("builtins"); err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSetStr(g, "__builtins__", Value{model.KDict, uint64(r.builtinsDict)}); err != nil {
+			if err := r.dictSetStr(g, "__builtins__", Value{Kind: model.KDict, Payload: uint64(r.builtinsDict)}); err != nil {
 				return Value{}, err
 			}
 		}
@@ -577,7 +577,7 @@ func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value,
 		return Value{}, err
 	}
 	closure := Value{}
-	if c, ok := kw["closure"]; ok && c[0] != model.KNone {
+	if c, ok := kw["closure"]; ok && c.Kind != model.KNone {
 		closure = c
 	}
 	return r.runCode(fi, g, globals, locals, closure)
@@ -588,23 +588,23 @@ func (r *Runtime) execEval(fn string, args []Value, kw map[string]Value) (Value,
 func (r *Runtime) runCode(fi int, g mem.Ref, globals, locals, closure Value) (Value, error) {
 	nfree := len(r.pyFunc(fi).FreeNames)
 	var upvals uint32
-	if closure[0] != 0 || nfree > 0 {
-		if !r.isModuleBody(fi) && nfree == 0 && closure[0] != 0 {
+	if closure.Kind != 0 || nfree > 0 {
+		if !r.isModuleBody(fi) && nfree == 0 && closure.Kind != 0 {
 			return Value{}, raise("TypeError", "cannot use a closure with this code object")
 		}
-		if closure[0] == 0 {
+		if closure.Kind == 0 {
 			return Value{}, raise("TypeError", "code object requires a closure of exactly length %d", nfree)
 		}
 		cells, err := r.items(closure)
-		if err != nil || closure[0] != model.KTuple || len(cells) != nfree {
+		if err != nil || closure.Kind != model.KTuple || len(cells) != nfree {
 			return Value{}, raise("TypeError", "code object requires a closure of exactly length %d", nfree)
 		}
 		boxes := make([]uint32, nfree)
 		for i, c := range cells {
-			if c[0] != value.KindBox {
+			if c.Kind != value.KindBox {
 				return Value{}, raise("TypeError", "closure can only contain cells")
 			}
-			boxes[i] = uint32(c[1])
+			boxes[i] = uint32(c.Payload)
 		}
 		if upvals, err = r.newUpvals(boxes); err != nil {
 			return Value{}, err
@@ -637,13 +637,13 @@ func (r *Runtime) runCode(fi int, g mem.Ref, globals, locals, closure Value) (Va
 // nameGet reads name from a locals mapping: ok false when it is not there (a KeyError from a
 // mapping that is not a dict).
 func (r *Runtime) nameGet(m Value, name string) (Value, bool, error) {
-	switch m[0] {
+	switch m.Kind {
 	case model.KDict:
-		v, ok := r.dictGetStr(mem.Ref(m[1]), name)
+		v, ok := r.dictGetStr(mem.Ref(m.Payload), name)
 		return v, ok, nil
 	case model.KGlobals:
 		v, err := r.globalGet(name)
-		return v, err == nil && v[0] != 0, err
+		return v, err == nil && v.Kind != 0, err
 	}
 	k, err := r.newStr(name)
 	if err != nil {
@@ -661,7 +661,7 @@ func (r *Runtime) nameGet(m Value, name string) (Value, bool, error) {
 
 // isMappingValue is PyMapping_Check: the value's type subscripts.
 func (r *Runtime) isMappingValue(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KDict, model.KGlobals, model.KList, model.KTuple, value.KindString, model.KBytes, model.KByteArray,
 		model.KRange, model.KMemView, model.KProxy:
 		return true
@@ -676,7 +676,7 @@ func (r *Runtime) callMethod(obj Value, name string, args ...Value) (Value, erro
 	if err != nil {
 		return Value{}, err
 	}
-	if self[0] != 0 {
+	if self.Kind != 0 {
 		args = append([]Value{self}, args...)
 	}
 	return r.call(fn, args)

@@ -35,12 +35,12 @@ func init() {
 			return Value{}, err
 		}
 		sizehint, flags := -1, 0
-		if a[0][0] != 0 {
+		if a[0].Kind != 0 {
 			if sizehint, err = r.clinicInt(a[0]); err != nil {
 				return Value{}, err
 			}
 		}
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if flags, err = r.clinicInt(a[1]); err != nil {
 				return Value{}, err
 			}
@@ -158,7 +158,7 @@ func init() {
 			return Value{}, err
 		}
 		mask := uint32(unix.EPOLLIN | unix.EPOLLPRI | unix.EPOLLOUT)
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			m, err := r.clinicUintMask(a[1])
 			if err != nil {
 				return Value{}, err
@@ -219,7 +219,7 @@ func init() {
 		}
 		ms := -1
 		var deadline time.Time
-		if a[0][0] != 0 && a[0][0] != model.KNone {
+		if a[0].Kind != 0 && a[0].Kind != model.KNone {
 			ns, err := r.pyTimeFromObject(a[0], time.Second)
 			if err != nil {
 				if r.errIs(err, "TypeError") {
@@ -239,7 +239,7 @@ func init() {
 			}
 		}
 		maxevents := -1
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if maxevents, err = r.clinicInt(a[1]); err != nil {
 				return Value{}, err
 			}
@@ -300,7 +300,7 @@ func init() {
 		var extra []moduleConst
 		for i := 0; i < len(members); i++ {
 			if members[i].name == "fromfd" {
-				cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(members[i].id)}, None, None)
+				cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(members[i].id)}, None, None)
 				if err != nil {
 					return nil, err
 				}

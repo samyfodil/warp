@@ -36,7 +36,7 @@ const dequeMinRing = 8
 
 func (r *Runtime) dqInt(st mem.Ref, f int) int       { return r.ioInt(st, f) }
 func (r *Runtime) dqSetInt(st mem.Ref, f int, n int) { r.ioSetInt(st, f, n) }
-func (r *Runtime) dqRingRef(st mem.Ref) mem.Ref      { return mem.Ref(r.ioField(st, dqRing)[1]) }
+func (r *Runtime) dqRingRef(st mem.Ref) mem.Ref      { return mem.Ref(r.ioField(st, dqRing).Payload) }
 func (r *Runtime) dqBump(st mem.Ref)                 { r.dqSetInt(st, dqState, r.dqInt(st, dqState)+1) }
 
 // dqAt is item i from the left.
@@ -242,12 +242,12 @@ func (r *Runtime) isSameObject(a, b Value) bool { return a == b }
 
 // isDequeLen reports whether fn is deque's __len__.
 func isDequeLen(fn Value) bool {
-	if fn[0] != model.KBuiltin {
+	if fn.Kind != model.KBuiltin {
 		return false
 	}
 	for _, m := range ioMembers["collections.deque"] {
 		if m.name == "__len__" {
-			return fn[1] == uint64(m.id)
+			return fn.Payload == uint64(m.id)
 		}
 	}
 	return false
@@ -339,7 +339,7 @@ func init() {
 			iterable, maxlenObj = a[0], a[1]
 		}
 		maxlen := -1
-		if maxlenObj[0] != 0 && maxlenObj[0] != model.KNone {
+		if maxlenObj.Kind != 0 && maxlenObj.Kind != model.KNone {
 			u := r.unwrap(maxlenObj)
 			if !isIntLike(u) {
 				return Value{}, raise("TypeError", "an integer is required")
@@ -356,7 +356,7 @@ func init() {
 		if err := r.dqClear(st); err != nil {
 			return Value{}, err
 		}
-		if iterable[0] != 0 {
+		if iterable.Kind != 0 {
 			if err := r.dqExtend(args[0], st, iterable, false); err != nil {
 				return Value{}, err
 			}
@@ -862,14 +862,14 @@ func init() {
 		factory := Value{}
 		if len(rest) > 0 {
 			factory, rest = rest[0], rest[1:]
-			if factory[0] != model.KNone && !r.isCallable(factory) {
+			if factory.Kind != model.KNone && !r.isCallable(factory) {
 				return Value{}, raise("TypeError", "first argument must be callable or None")
 			}
 		}
 		if err := r.setFnProp(self, pkDefaultFactory, factory); err != nil {
 			return Value{}, err
 		}
-		_, err := r.callKw(Value{model.KBuiltin, uint64(typeMethods[typeKey{tyDict, "__init__"}])}, append([]Value{self}, rest...), kwn, kwv)
+		_, err := r.callKw(Value{Kind: model.KBuiltin, Payload: uint64(typeMethods[typeKey{tyDict, "__init__"}])}, append([]Value{self}, rest...), kwn, kwv)
 		return None, err
 	})
 	ioDef(dd, "__missing__", func(r *Runtime, args []Value) (Value, error) {
@@ -877,7 +877,7 @@ func init() {
 			return Value{}, err
 		}
 		factory := r.defaultFactory(args[0])
-		if factory[0] == model.KNone {
+		if factory.Kind == model.KNone {
 			t, err := r.newTuple([]Value{args[1]})
 			if err != nil {
 				return Value{}, err
@@ -908,7 +908,7 @@ func init() {
 		self := args[0]
 		var fargs Value
 		var err error
-		if f := r.defaultFactory(self); f[0] == model.KNone {
+		if f := r.defaultFactory(self); f.Kind == model.KNone {
 			fargs, err = r.newTuple(nil)
 		} else {
 			fargs, err = r.newTuple([]Value{f})
@@ -942,7 +942,7 @@ func init() {
 			return Value{}, err
 		}
 		def := "None"
-		if f, ok := r.fnProp(self, pkDefaultFactory); ok && f[0] != 0 {
+		if f, ok := r.fnProp(self, pkDefaultFactory); ok && f.Kind != 0 {
 			if r.reprActive[f] {
 				def = "..."
 			} else {
@@ -968,8 +968,8 @@ func init() {
 		if !r.isDefaultDict(left) {
 			self, other = right, left
 		}
-		if r.unwrap(other)[0] != model.KDict {
-			return Value{model.KNotImplemented, 0}, nil
+		if r.unwrap(other).Kind != model.KDict {
+			return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 		}
 		res, err := r.call(r.classOf(self), []Value{r.defaultFactory(self), left})
 		if err != nil {
@@ -1009,7 +1009,7 @@ func init() {
 		// A dict reads and writes its table; anything else, a dict subclass included, goes through
 		// its bound get and __setitem__, as _count_elements' general path.
 		var get Value
-		if mapping[0] != model.KDict {
+		if mapping.Kind != model.KDict {
 			if get, err = r.getAttr(mapping, "get"); err != nil {
 				return Value{}, err
 			}
@@ -1026,8 +1026,8 @@ func init() {
 			}
 			r.hold(k)
 			cur := Int(0)
-			if mapping[0] == model.KDict {
-				if v, found, err := r.dictGet(mem.Ref(mapping[1]), k); err != nil {
+			if mapping.Kind == model.KDict {
+				if v, found, err := r.dictGet(mem.Ref(mapping.Payload), k); err != nil {
 					return Value{}, err
 				} else if found {
 					cur = v
@@ -1070,16 +1070,16 @@ func init() {
 		}
 		obj := args[1]
 		u := r.unwrap(obj)
-		if u[0] != model.KTuple {
-			if obj[0] == model.KNone {
+		if u.Kind != model.KTuple {
+			if obj.Kind == model.KNone {
 				return args[0], nil
 			}
 			return Value{}, raise("TypeError", "descriptor for index '%d' for tuple subclasses doesn't apply to '%s' object", index, r.typeName(obj))
 		}
-		if index < 0 || index >= r.tupleLen(mem.Ref(u[1])) {
+		if index < 0 || index >= r.tupleLen(mem.Ref(u.Payload)) {
 			return Value{}, raise("IndexError", "tuple index out of range")
 		}
-		return r.elemAt(mem.Ref(u[1]), index), nil
+		return r.elemAt(mem.Ref(u.Payload), index), nil
 	})
 	ioDef(tg, "__set__", func(r *Runtime, args []Value) (Value, error) {
 		return Value{}, raise("AttributeError", "can't set attribute")
@@ -1138,7 +1138,7 @@ func init() {
 			var extra []moduleConst
 			for i, m := range members {
 				if m.name == "__class_getitem__" {
-					cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(m.id)}, None, None)
+					cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}, None, None)
 					if err != nil {
 						return nil, err
 					}
@@ -1178,7 +1178,7 @@ func init() {
 			out = append(out, moduleConst{c.name, cls})
 		}
 		if !r.opts.NoAccelerators {
-			out = append(out, moduleConst{"_count_elements", Value{model.KBuiltin, uint64(collectionsCountElements)}})
+			out = append(out, moduleConst{"_count_elements", Value{Kind: model.KBuiltin, Payload: uint64(collectionsCountElements)}})
 		}
 		return out, nil
 	}
@@ -1190,7 +1190,7 @@ var collectionsCountElements int
 
 // defaultFactory is a defaultdict's default_factory, None when unset.
 func (r *Runtime) defaultFactory(self Value) Value {
-	if f, ok := r.fnProp(self, pkDefaultFactory); ok && f[0] != 0 {
+	if f, ok := r.fnProp(self, pkDefaultFactory); ok && f.Kind != 0 {
 		return f
 	}
 	return None
@@ -1249,7 +1249,7 @@ func (r *Runtime) dequeIterNext(it Value) (Value, bool, error) {
 // dequeCompare is deque_richcompare.
 func (r *Runtime) dequeCompare(v, w Value, op bytecode.Op) (Value, error) {
 	if !r.isDeque(v) || !r.isDeque(w) {
-		return Value{model.KNotImplemented, 0}, nil
+		return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 	}
 	vst, _, _ := r.ioKind(v)
 	wst, _, _ := r.ioKind(w)
@@ -1353,8 +1353,8 @@ func (r *Runtime) repeatCount(v Value) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if iv[0] == model.KInt {
-		return int(int64(iv[1])), nil
+	if iv.Kind == model.KInt {
+		return int(int64(iv.Payload)), nil
 	}
 	n := r.bigOf(iv)
 	if !n.IsInt64() {

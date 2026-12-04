@@ -4,33 +4,35 @@ import (
 	"math"
 	"math/big"
 	"strconv"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// Value is one window slot: {kind, payload}, the same two words every tier reads.
-type Value = [2]uint64
+// Value is one window slot: {kind, payload}, the same two words every tier reads, held in Go as the
+// two-field struct JS uses, which Go passes in registers where it passes an array in memory.
+type Value = value.Value
 
 // Int is the int v, which must be small (model.IsSmall); Runtime.NewInt takes any int64.
-func Int(v int64) Value     { return Value{model.KInt, uint64(v)} }
-func Float(f float64) Value { return Value{model.KFloat, math.Float64bits(f)} }
+func Int(v int64) Value     { return Value{Kind: model.KInt, Payload: uint64(v)} }
+func Float(f float64) Value { return Value{Kind: model.KFloat, Payload: math.Float64bits(f)} }
 
 // Immediate reports whether v is all in its two words, None, a bool, a small int or a float: no
 // object of the arena that a root must keep.
-func Immediate(v Value) bool { return v[0] < 64 && immediateKinds>>v[0]&1 != 0 }
+func Immediate(v Value) bool { return v.Kind < 64 && immediateKinds>>v.Kind&1 != 0 }
 
 const immediateKinds = 1<<model.KNone | 1<<model.KBool | 1<<model.KInt | 1<<model.KFloat
 
 func Bool(b bool) Value {
 	if b {
-		return Value{model.KBool, 1}
+		return Value{Kind: model.KBool, Payload: 1}
 	}
-	return Value{model.KBool, 0}
+	return Value{Kind: model.KBool, Payload: 0}
 }
 
-var None = Value{model.KNone, 0}
+var None = Value{Kind: model.KNone, Payload: 0}
 
 func (r *Runtime) newBig(b *big.Int) (Value, error) {
 	if b.IsInt64() && model.IsSmall(b.Int64()) {
@@ -40,14 +42,14 @@ func (r *Runtime) newBig(b *big.Int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.held(Value{value.KindBigInt, uint64(ref)}), nil
+	return r.held(Value{Kind: value.KindBigInt, Payload: uint64(ref)}), nil
 }
 
 func (r *Runtime) bigOf(v Value) *big.Int {
-	if v[0] == model.KInt || v[0] == model.KBool {
-		return big.NewInt(int64(v[1]))
+	if v.Kind == model.KInt || v.Kind == model.KBool {
+		return big.NewInt(int64(v.Payload))
 	}
-	return r.heap.ReadBigInt(uint32(v[1]))
+	return r.heap.ReadBigInt(uint32(v.Payload))
 }
 
 func (r *Runtime) newStr(s string) (Value, error) {
@@ -56,16 +58,16 @@ func (r *Runtime) newStr(s string) (Value, error) {
 		return Value{}, err
 	}
 	r.m.Cell(ref).Aux |= value.StrSlot
-	return r.held(Value{value.KindString, uint64(ref)}), nil
+	return r.held(Value{Kind: value.KindString, Payload: uint64(ref)}), nil
 }
 
 // strValue is v's text when v is a str or an instance of a str subclass (PyUnicode_Check).
 func (r *Runtime) strValue(v Value) (string, bool) {
 	u := r.unwrap(v)
-	if u[0] != value.KindString {
+	if u.Kind != value.KindString {
 		return "", false
 	}
-	return r.m.ReadString(mem.Ref(u[1])), true
+	return r.m.ReadString(mem.Ref(u.Payload)), true
 }
 
 // nameStringMax is the longest string nameString keeps: a name, not text.
@@ -98,23 +100,23 @@ func (r *Runtime) nameString(ref mem.Ref) string {
 }
 
 func isIntLike(v Value) bool {
-	return v[0] == model.KInt || v[0] == value.KindBigInt || v[0] == model.KBool
+	return v.Kind == model.KInt || v.Kind == value.KindBigInt || v.Kind == model.KBool
 }
 
 // truth is bool(v): an instance's __bool__, else its __len__, else true.
 func (r *Runtime) truth(v Value) (bool, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone, model.KUnbound:
 		return false, nil
 	case model.KBool, model.KInt:
-		return v[1] != 0, nil
+		return v.Payload != 0, nil
 	case model.KFloat:
-		return math.Float64frombits(v[1]) != 0, nil
+		return math.Float64frombits(v.Payload) != 0, nil
 	case model.KComplex:
 		c := r.cplxOf(v)
 		return c.re != 0 || c.im != 0, nil
 	case value.KindString:
-		return r.m.ViewString(mem.Ref(v[1])) != "", nil
+		return r.m.ViewString(mem.Ref(v.Payload)) != "", nil
 	case model.KRange:
 		_, _, n := r.rangeBig(v)
 		return n.Sign() != 0, nil
@@ -130,10 +132,10 @@ func (r *Runtime) truth(v Value) (bool, error) {
 			if err != nil {
 				return false, err
 			}
-			if res[0] != model.KBool {
+			if res.Kind != model.KBool {
 				return false, raise("TypeError", "__bool__ should return bool, returned %s", r.typeName(res))
 			}
-			return res[1] != 0, nil
+			return res.Payload != 0, nil
 		}
 		if fn, ok := r.special(v, "__len__"); ok {
 			n, err := r.length(v)
@@ -149,13 +151,13 @@ func (r *Runtime) truth(v Value) (bool, error) {
 
 // typeName is v's type name as CPython's type(v).__name__ prints it.
 func (r *Runtime) typeName(v Value) string {
-	if c := r.moduleClass(v); c[0] == model.KClass {
+	if c := r.moduleClass(v); c.Kind == model.KClass {
 		return r.className(c)
 	}
-	switch v[0] {
+	switch v.Kind {
 	case model.KIter:
-		name := r.iterName(mem.Ref(v[1]))
-		if mod := typeModules[name]; mod != "" && r.variant(mem.Ref(v[1])) == model.RecTool {
+		name := r.iterName(mem.Ref(v.Payload))
+		if mod := typeModules[name]; mod != "" && r.variant(mem.Ref(v.Payload)) == model.RecTool {
 			return mod + "." + name
 		}
 		return name
@@ -163,7 +165,7 @@ func (r *Runtime) typeName(v Value) string {
 		return r.tpName(r.classOf(v))
 	case model.KClass:
 		// A class's type is its metaclass.
-		if m := r.metaOf(v); m[0] == model.KClass {
+		if m := r.metaOf(v); m.Kind == model.KClass {
 			return r.tpName(m)
 		}
 	case model.KExc:
@@ -173,13 +175,13 @@ func (r *Runtime) typeName(v Value) string {
 	case model.KAGenAwait:
 		return types[r.typeOf(v)].name
 	case model.KGetter:
-		return [...]string{"operator.itemgetter", "operator.attrgetter", "operator.methodcaller"}[r.intField(mem.Ref(v[1]), callSubF)]
+		return [...]string{"operator.itemgetter", "operator.attrgetter", "operator.methodcaller"}[r.intField(mem.Ref(v.Payload), callSubF)]
 	}
 	return kindName(v)
 }
 
 func kindName(v Value) string {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone:
 		return "NoneType"
 	case model.KBool:
@@ -265,24 +267,24 @@ func (r *Runtime) toStr(v Value) (string, error) {
 		return "", err
 	}
 	defer r.leaveC()
-	switch v[0] {
+	switch v.Kind {
 	case model.KProxy:
 		return r.toStr(r.proxyTarget(v))
 	case model.KNone:
 		return "None", nil
 	case model.KBool:
-		if v[1] != 0 {
+		if v.Payload != 0 {
 			return "True", nil
 		}
 		return "False", nil
 	case model.KInt:
-		return strconv.FormatInt(int64(v[1]), 10), nil
+		return strconv.FormatInt(int64(v.Payload), 10), nil
 	case value.KindBigInt:
 		return r.bigDecimal(r.bigOf(v))
 	case model.KFloat:
-		return model.FloatRepr(math.Float64frombits(v[1])), nil
+		return model.FloatRepr(math.Float64frombits(v.Payload)), nil
 	case value.KindString:
-		return r.m.ReadString(mem.Ref(v[1])), nil
+		return r.m.ReadString(mem.Ref(v.Payload)), nil
 	case model.KBytes, model.KByteArray:
 		return r.bytesReprOf(v), nil
 	case model.KComplex:
@@ -293,11 +295,17 @@ func (r *Runtime) toStr(v Value) (string, error) {
 		if s, ok, err := r.objText(v, "__str__"); ok {
 			return s, err
 		}
-		if v[0] == model.KExc {
+		if v.Kind == model.KExc {
 			if _, ok := r.special(v, "__repr__"); !ok {
 				return r.excStr(v), nil
 			}
 		}
 	}
 	return r.toRepr(v)
+}
+
+// slotPtr is the register slot at off, to read and replace in one go; valid until the next Alloc
+// that grows the arena.
+func (r *Runtime) slotPtr(off mem.Ref) *Value {
+	return (*Value)(unsafe.Pointer(r.m.SlotPtr(off)))
 }

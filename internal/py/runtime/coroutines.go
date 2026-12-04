@@ -9,7 +9,7 @@ import (
 // Coroutines are docs/56 §7.18: an async function's call is a generator cell of kind KCoro, and
 // await is yield from over the awaitable's iterator.
 
-func isGenLike(v Value) bool { return v[0] == model.KGen || v[0] == model.KCoro }
+func isGenLike(v Value) bool { return v.Kind == model.KGen || v.Kind == model.KCoro }
 
 // warnUnawaited is _PyErr_WarnUnawaitedCoroutine: the RuntimeWarning of a coroutine finalized before
 // it started, through warnings._warn_unawaited_coroutine when it is there; what fails is
@@ -36,7 +36,7 @@ func (r *Runtime) warnUnawaited(coro Value) {
 // isIterator reports whether v answers next(): a builtin iterator, a generator, or an instance
 // whose class defines __next__.
 func (r *Runtime) isIterator(v Value) bool {
-	if v[0] == model.KIter || v[0] == model.KGen {
+	if v.Kind == model.KIter || v.Kind == model.KGen {
 		return true
 	}
 	_, ok := r.special(v, "__next__")
@@ -45,11 +45,11 @@ func (r *Runtime) isIterator(v Value) bool {
 
 // awaitable is the iterator `await v` delegates to: a coroutine itself, or what __await__ returns.
 func (r *Runtime) awaitable(v Value) (Value, error) {
-	if v[0] == model.KCoro || v[0] == model.KAGenAwait {
+	if v.Kind == model.KCoro || v.Kind == model.KAGenAwait {
 		return v, nil
 	}
 	// A generator whose code is marked CO_ITERABLE_COROUTINE (types.coroutine) is awaited itself.
-	if v[0] == model.KGen {
+	if v.Kind == model.KGen {
 		if c, ok := r.fnProp(v, pkGenCode); ok && r.codeFlags(c)&coIterableCoroutine != 0 {
 			return v, nil
 		}
@@ -63,9 +63,9 @@ func (r *Runtime) awaitable(v Value) (Value, error) {
 		return Value{}, err
 	}
 	switch {
-	case it[0] == model.KCoro:
+	case it.Kind == model.KCoro:
 		return Value{}, raise("TypeError", "__await__() returned a coroutine")
-	case !r.isIterator(it) && it[0] != model.KAGenAwait:
+	case !r.isIterator(it) && it.Kind != model.KAGenAwait:
 		return Value{}, raise("TypeError", "__await__() returned non-iterator of type '%s'", r.typeName(it))
 	}
 	return it, nil
@@ -140,6 +140,6 @@ func coroMethods() {
 		if err := arity("__await__", args[1:], 0, 0); err != nil {
 			return Value{}, err
 		}
-		return Value{model.KGen, args[0][1]}, nil
+		return Value{Kind: model.KGen, Payload: args[0].Payload}, nil
 	})
 }

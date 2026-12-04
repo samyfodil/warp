@@ -23,7 +23,7 @@ const (
 )
 
 func (r *Runtime) warningsState() error {
-	if r.warnState[wsFilters][0] != 0 {
+	if r.warnState[wsFilters].Kind != 0 {
 		return nil
 	}
 	mark := len(r.roots)
@@ -113,7 +113,7 @@ func (r *Runtime) warningsOverride(i int, name string, ok func(Value) bool, msg 
 // warnCheckMatched is check_matched: None matches anything, an exact str the same text, anything
 // else is a regex whose match(arg) decides.
 func (r *Runtime) warnCheckMatched(obj, arg Value) (bool, error) {
-	switch obj[0] {
+	switch obj.Kind {
 	case model.KNone:
 		return true, nil
 	case value.KindString:
@@ -138,13 +138,13 @@ func (r *Runtime) warnFilter(category, text Value, lineno int, module Value) (st
 	if err != nil {
 		return "", Value{}, err
 	}
-	if filters[0] != model.KList {
+	if filters.Kind != model.KList {
 		return "", Value{}, raise("ValueError", "_warnings.filters must be a list")
 	}
-	ref := mem.Ref(filters[1])
+	ref := mem.Ref(filters.Payload)
 	for i := 0; i < r.listLen(ref); i++ {
 		item := r.listAt(ref, i)
-		if item[0] != model.KTuple || r.tupleLen(mem.Ref(item[1])) != 5 {
+		if item.Kind != model.KTuple || r.tupleLen(mem.Ref(item.Payload)) != 5 {
 			return "", Value{}, raise("ValueError", "_warnings.filters item %d isn't a 5-tuple", i)
 		}
 		mark := len(r.roots)
@@ -191,9 +191,9 @@ func (r *Runtime) warnFilterMatch(item, category, text Value, lineno int, module
 // warnAlreadyWarned is already_warned: whether registry holds key, a registry made for an older
 // filters version emptied first; with set, key goes in.
 func (r *Runtime) warnAlreadyWarned(registry, key Value, set bool) (bool, error) {
-	ref := mem.Ref(registry[1])
+	ref := mem.Ref(registry.Payload)
 	ver, ok := r.dictGetStr(ref, "version")
-	if !ok || ver[0] != model.KInt || int64(ver[1]) != r.warnVersion {
+	if !ok || ver.Kind != model.KInt || int64(ver.Payload) != r.warnVersion {
 		if _, err := r.callMethod(registry, "clear"); err != nil {
 			return false, err
 		}
@@ -239,14 +239,14 @@ func (r *Runtime) warnShow(filename Value, lineno int, text, category, sourcelin
 		return
 	}
 	stderr, err := r.sysStream("stderr")
-	if err != nil || stderr[0] == model.KNone {
+	if err != nil || stderr.Kind == model.KNone {
 		if r.opts.Err != nil {
 			fmt.Fprint(r.opts.Err, "lost sys.stderr\n")
 		}
 		return
 	}
 	write := func(v Value) bool {
-		if v[0] != value.KindString {
+		if v.Kind != value.KindString {
 			s, err := r.toStr(v)
 			if err != nil {
 				return false
@@ -267,7 +267,7 @@ func (r *Runtime) warnShow(filename Value, lineno int, text, category, sourcelin
 			return
 		}
 	}
-	if sourceline[0] != 0 {
+	if sourceline.Kind != 0 {
 		// CPython strips the indentation into a copy it then does not write.
 		if write(sourceline) {
 			write(str("\n"))
@@ -283,7 +283,7 @@ func (r *Runtime) warnShow(filename Value, lineno int, text, category, sourcelin
 // warnCallShow is call_show_warning: warnings._showwarnmsg of a WarningMessage when the module
 // has it (imported for a warning with a source, which only it can trace), else show_warning.
 func (r *Runtime) warnCallShow(category, text, message, filename Value, lineno int, sourceline, source Value) error {
-	show, found, err := r.warningsAttr("_showwarnmsg", source[0] != 0)
+	show, found, err := r.warningsAttr("_showwarnmsg", source.Kind != 0)
 	if err != nil {
 		return err
 	}
@@ -304,7 +304,7 @@ func (r *Runtime) warnCallShow(category, text, message, filename Value, lineno i
 	if !found {
 		return raise("RuntimeError", "unable to get warnings.WarningMessage")
 	}
-	if source[0] == 0 {
+	if source.Kind == 0 {
 		source = None
 	}
 	msg, err := r.call(cls, []Value{message, category, filename, Int(int64(lineno)), None, None, source})
@@ -319,15 +319,15 @@ func (r *Runtime) warnCallShow(category, text, message, filename Value, lineno i
 // warnExplicitCore is warn_explicit. A zero module is the one filename names, a zero registry or
 // sourceline is none, a zero source no source.
 func (r *Runtime) warnExplicitCore(category, message, filename Value, lineno int, module, registry, sourceline, source Value) error {
-	if module[0] == model.KNone {
+	if module.Kind == model.KNone {
 		return nil
 	}
-	if registry[0] != 0 && registry[0] != model.KDict && registry[0] != model.KNone {
+	if registry.Kind != 0 && registry.Kind != model.KDict && registry.Kind != model.KNone {
 		return raise("TypeError", "'registry' must be a dict or None")
 	}
 	mark := len(r.roots)
 	defer r.dropRoots(mark)
-	if module[0] == 0 {
+	if module.Kind == 0 {
 		name, _ := r.strValue(filename)
 		switch {
 		case name == "":
@@ -363,14 +363,14 @@ func (r *Runtime) warnExplicitCore(category, message, filename Value, lineno int
 		}
 		r.hold(message)
 	}
-	if source[0] == model.KNone {
+	if source.Kind == model.KNone {
 		source = Value{}
 	}
 	key, err := r.newTuple([]Value{text, category, Int(int64(lineno))})
 	if err != nil {
 		return err
 	}
-	hasRegistry := registry[0] == model.KDict
+	hasRegistry := registry.Kind == model.KDict
 	if hasRegistry {
 		if warned, err := r.warnAlreadyWarned(registry, key, false); err != nil || warned {
 			return err
@@ -389,7 +389,7 @@ func (r *Runtime) warnExplicitCore(category, message, filename Value, lineno int
 	}
 	if action != "always" {
 		if hasRegistry {
-			if err := r.dictSet(mem.Ref(registry[1]), key, Bool(true)); err != nil {
+			if err := r.dictSet(mem.Ref(registry.Payload), key, Bool(true)); err != nil {
 				return err
 			}
 		}
@@ -397,7 +397,7 @@ func (r *Runtime) warnExplicitCore(category, message, filename Value, lineno int
 		switch action {
 		case "once":
 			if !hasRegistry {
-				if registry, err = r.warningsOverride(wsOnce, "onceregistry", func(v Value) bool { return v[0] == model.KDict }, "dict"); err != nil {
+				if registry, err = r.warningsOverride(wsOnce, "onceregistry", func(v Value) bool { return v.Kind == model.KDict }, "dict"); err != nil {
 					return err
 				}
 			}
@@ -427,7 +427,7 @@ func (r *Runtime) warnCategory(message, category Value) (Value, error) {
 	switch {
 	case isWarning:
 		category = r.classOf(message)
-	case category[0] == 0 || category[0] == model.KNone:
+	case category.Kind == 0 || category.Kind == model.KNone:
 		category = typeValue(typeIDs["UserWarning"])
 	}
 	if ok, err := r.issubclass(category, typeValue(typeIDs["Warning"])); err != nil || !ok {
@@ -497,7 +497,7 @@ func (r *Runtime) warnContext(stacklevel int, skip []string) (filename Value, li
 	if module, ok, err = r.globalLookup(globals, "__name__"); err != nil {
 		return
 	}
-	if _, isStr := r.strValue(module); !ok || (module[0] != model.KNone && !isStr) {
+	if _, isStr := r.strValue(module); !ok || (module.Kind != model.KNone && !isStr) {
 		module, err = r.newStr("<string>")
 	}
 	return
@@ -505,17 +505,17 @@ func (r *Runtime) warnContext(stacklevel int, skip []string) (filename Value, li
 
 // globalLookup is globals[name] of a module's globals, a dict or the main module's slots.
 func (r *Runtime) globalLookup(globals Value, name string) (Value, bool, error) {
-	if globals[0] == model.KDict {
-		v, ok := r.dictGetStr(mem.Ref(globals[1]), name)
+	if globals.Kind == model.KDict {
+		v, ok := r.dictGetStr(mem.Ref(globals.Payload), name)
 		return v, ok, nil
 	}
 	v, err := r.globalGet(name)
-	return v, err == nil && v[0] != 0, err
+	return v, err == nil && v.Kind != 0, err
 }
 
 func (r *Runtime) globalStore(globals Value, name string, v Value) error {
-	if globals[0] == model.KDict {
-		return r.dictSetStr(mem.Ref(globals[1]), name, v)
+	if globals.Kind == model.KDict {
+		return r.dictSetStr(mem.Ref(globals.Payload), name, v)
 	}
 	k, err := r.newStr(name)
 	if err != nil {
@@ -548,11 +548,11 @@ func (r *Runtime) warnSourceLine(globals Value, lineno int) (Value, error) {
 		return Value{}, err
 	}
 	loader, err := r.callMethod(ext, "_bless_my_loader", globals)
-	if err != nil || loader[0] == model.KNone {
+	if err != nil || loader.Kind == model.KNone {
 		return Value{}, err
 	}
 	r.hold(loader)
-	name, ok := r.dictGetStr(mem.Ref(globals[1]), "__name__")
+	name, ok := r.dictGetStr(mem.Ref(globals.Payload), "__name__")
 	if !ok {
 		return Value{}, nil
 	}
@@ -561,7 +561,7 @@ func (r *Runtime) warnSourceLine(globals Value, lineno int) (Value, error) {
 		return Value{}, err
 	}
 	src, err := r.call(getSource, []Value{name})
-	if err != nil || src[0] == model.KNone {
+	if err != nil || src.Kind == model.KNone {
 		return Value{}, err
 	}
 	r.hold(src)
@@ -569,7 +569,7 @@ func (r *Runtime) warnSourceLine(globals Value, lineno int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	ref := mem.Ref(lines[1])
+	ref := mem.Ref(lines.Payload)
 	if lineno-1 < 0 || lineno-1 >= r.listLen(ref) {
 		return Value{}, raise("IndexError", "list index out of range")
 	}
@@ -595,11 +595,11 @@ func init() {
 				a[i] = v
 			}
 		}
-		if a[0][0] == 0 {
+		if a[0].Kind == 0 {
 			return Value{}, raise("TypeError", "warn() missing required argument 'message' (pos 1)")
 		}
 		stacklevel := 1
-		if a[2][0] != 0 {
+		if a[2].Kind != 0 {
 			n, err := r.clinicInt(a[2])
 			if err != nil {
 				return Value{}, err
@@ -608,7 +608,7 @@ func init() {
 		}
 		var skip []string
 		if p, ok := kw["skip_file_prefixes"]; ok {
-			if p[0] != model.KTuple {
+			if p.Kind != model.KTuple {
 				if ok, _ := r.isinstance(p, typeValue(typeIDs["tuple"])); !ok {
 					return Value{}, raise("TypeError", "warn() argument 'skip_file_prefixes' must be tuple, not %s", r.typeName(p))
 				}
@@ -640,7 +640,7 @@ func init() {
 			}
 		}
 		for i := 0; i < 4; i++ {
-			if a[i][0] == 0 {
+			if a[i].Kind == 0 {
 				return Value{}, raise("TypeError", "warn_explicit() missing required argument '%s' (pos %d)", names[i], i+1)
 			}
 		}
@@ -651,19 +651,19 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if a[5][0] == 0 {
+		if a[5].Kind == 0 {
 			a[5] = None
 		}
 		var line Value
-		if g := a[6]; g[0] != 0 && g[0] != model.KNone {
-			if g[0] != model.KDict {
+		if g := a[6]; g.Kind != 0 && g.Kind != model.KNone {
+			if g.Kind != model.KDict {
 				return Value{}, raise("TypeError", "module_globals must be a dict, not '%s'", r.typeName(g))
 			}
 			if line, err = r.warnSourceLine(g, lineno); err != nil {
 				return Value{}, err
 			}
 		}
-		if a[7][0] == 0 {
+		if a[7].Kind == 0 {
 			a[7] = None
 		}
 		return None, r.warnExplicitCore(a[1], a[0], a[2], lineno, a[4], a[5], line, a[7])

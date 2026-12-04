@@ -19,7 +19,7 @@ func init() {
 			return Value{}, err
 		}
 		flags := 0
-		if a[1][0] != 0 {
+		if a[1].Kind != 0 {
 			if flags, err = r.clinicInt(a[1]); err != nil {
 				return Value{}, err
 			}

@@ -205,7 +205,7 @@ func init() {
 			}
 			vals[j] = kwv[i]
 		}
-		if vals[0][0] == model.KUnbound {
+		if vals[0].Kind == model.KUnbound {
 			return Value{}, raise("TypeError", "FileIO() missing required argument 'file' (pos 1)")
 		}
 		self := args[0]
@@ -220,7 +220,7 @@ func init() {
 			r.ioSetInt(st, fioFD, -1)
 		}
 		file, mode := vals[0], "r"
-		if vals[1][0] != model.KUnbound {
+		if vals[1].Kind != model.KUnbound {
 			text, ok := r.strValue(vals[1])
 			if !ok {
 				return Value{}, raise("TypeError", "FileIO() argument 'mode' must be str, not %s", r.typeName(vals[1]))
@@ -231,7 +231,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if file[0] == model.KFloat {
+		if file.Kind == model.KFloat {
 			return Value{}, raise("TypeError", "integer argument expected, got float")
 		}
 		fd := -1
@@ -309,7 +309,7 @@ func init() {
 			if !closefd {
 				return Value{}, raise("ValueError", "Cannot use closefd=False with file name")
 			}
-			if opener := vals[3]; opener[0] != model.KNone {
+			if opener := vals[3]; opener.Kind != model.KNone {
 				got, err := r.call(opener, []Value{file, Int(int64(flags))})
 				if err != nil {
 					return Value{}, err
@@ -379,7 +379,7 @@ func init() {
 		if windows {
 			d.crtMode = 0
 		}
-		if name[0] == 0 {
+		if name.Kind == 0 {
 			name = file
 		}
 		if err := r.setAttr(self, "name", name); err != nil {
@@ -511,7 +511,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if args[1][0] == model.KFloat {
+		if args[1].Kind == model.KFloat {
 			return Value{}, raise("TypeError", "an integer is required")
 		}
 		pos, err := r.sizeArg(args, 1)
@@ -574,7 +574,7 @@ func init() {
 			return Value{}, r.osErr(syscall.EINVAL)
 		}
 		var size int64
-		if len(args) == 2 && args[1][0] != model.KNone {
+		if len(args) == 2 && args[1].Kind != model.KNone {
 			n, err := r.sizeArg(args, 1)
 			if err != nil {
 				return Value{}, err
@@ -768,7 +768,7 @@ func init() {
 		if err != nil {
 			return err
 		}
-		if v[0] != model.KBool {
+		if v.Kind != model.KBool {
 			return raise("TypeError", "attribute value type must be bool")
 		}
 		r.ioSetInt(st, fioFinalizing, b2i(v == Bool(true)))

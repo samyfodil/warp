@@ -110,17 +110,17 @@ func (r *Runtime) typeDict(id int) (Value, error) {
 	if kind, ok := typeKinds[id]; ok {
 		for key, bid := range methods {
 			if key.kind == kind {
-				names[key.name] = Value{model.KBuiltin, uint64(bid)}
+				names[key.name] = Value{Kind: model.KBuiltin, Payload: uint64(bid)}
 			}
 		}
 	}
 	for key, bid := range typeMethods {
 		if key.t == id {
-			names[key.name] = Value{model.KBuiltin, uint64(bid)}
+			names[key.name] = Value{Kind: model.KBuiltin, Payload: uint64(bid)}
 		}
 	}
 	for _, n := range dundersOf(id) {
-		names[n] = Value{model.KBuiltin, uint64(dunderID(id, n))}
+		names[n] = Value{Kind: model.KBuiltin, Payload: uint64(dunderID(id, n))}
 	}
 	if mutableTypes[id] {
 		names["__hash__"] = None
@@ -135,7 +135,7 @@ func (r *Runtime) typeDict(id int) (Value, error) {
 		return Value{}, err
 	}
 	for _, k := range keys {
-		if err := r.dictSetStr(mem.Ref(d[1]), k, names[k]); err != nil {
+		if err := r.dictSetStr(mem.Ref(d.Payload), k, names[k]); err != nil {
 			return Value{}, err
 		}
 	}
@@ -144,7 +144,7 @@ func (r *Runtime) typeDict(id int) (Value, error) {
 
 // typeAttr answers a builtin type's own attributes: its MRO, bases, module, dict and slot dunders.
 func (r *Runtime) typeAttr(obj Value, name string) (Value, bool, error) {
-	id := int(obj[1])
+	id := int(obj.Payload)
 	switch name {
 	case "__mro__":
 		t, err := r.newTuple(r.linearization(obj))
@@ -199,7 +199,7 @@ func (r *Runtime) typeAttr(obj Value, name string) (Value, bool, error) {
 	}
 	for _, n := range dundersOf(id) {
 		if n == name {
-			return Value{model.KBuiltin, uint64(dunderID(id, n))}, true, nil
+			return Value{Kind: model.KBuiltin, Payload: uint64(dunderID(id, n))}, true, nil
 		}
 	}
 	return Value{}, false, nil

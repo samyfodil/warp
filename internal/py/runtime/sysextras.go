@@ -125,7 +125,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if hook[0] == model.KNone {
+		if hook.Kind == model.KNone {
 			return Value{}, raise("RuntimeError", "lost sys.breakpointhook")
 		}
 		var kwn []string
@@ -156,7 +156,7 @@ func init() {
 		if err := arity("setrecursionlimit", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		if args[0][0] == model.KFloat {
+		if args[0].Kind == model.KFloat {
 			return Value{}, raise("TypeError", "'float' object cannot be interpreted as an integer")
 		}
 		v, err := r.indexValue(args[0])
@@ -187,7 +187,7 @@ func init() {
 			return Value{}, err
 		}
 		v := kwOr(kw, args, 0, "maxdigits", Value{})
-		if v[0] == model.KUnbound {
+		if v.Kind == model.KUnbound {
 			return Value{}, raise("TypeError", "set_int_max_str_digits() missing required argument 'maxdigits' (pos 1)")
 		}
 		iv, err := r.indexValue(v)
@@ -226,9 +226,9 @@ func init() {
 		if b := r.bigOf(n); b.Sign() < 0 {
 			return Value{}, raise("ValueError", "__sizeof__() should return >= 0")
 		}
-		if args[0][0] == model.KDict && n[0] == model.KInt {
+		if args[0].Kind == model.KDict && n.Kind == model.KInt {
 			// The GC preheader of an exact dict, as sys.getsizeof adds it for a GC-tracked type.
-			return Int(int64(n[1]) + 16), nil
+			return Int(int64(n.Payload) + 16), nil
 		}
 		return n, nil
 	})
@@ -237,7 +237,7 @@ func init() {
 		if err := arity("call_tracing", args, 2, 2); err != nil {
 			return Value{}, err
 		}
-		if args[1][0] != model.KTuple {
+		if args[1].Kind != model.KTuple {
 			return Value{}, raise("TypeError", "call_tracing() argument 2 must be tuple, not %s", r.typeName(args[1]))
 		}
 		items, err := r.items(args[1])
@@ -256,7 +256,7 @@ func init() {
 	})
 	modKw("sys", "set_coroutine_origin_tracking_depth", []string{"depth"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		v := kwOr(kw, args, 0, "depth", Value{})
-		if v[0] == model.KUnbound {
+		if v.Kind == model.KUnbound {
 			return Value{}, raise("TypeError", "set_coroutine_origin_tracking_depth() missing required argument 'depth' (pos 1)")
 		}
 		n, err := r.clinicInt(v)
@@ -271,7 +271,7 @@ func init() {
 	})
 	modKw("sys", "_getframemodulename", []string{"depth"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		depth := 0
-		if v := kwOr(kw, args, 0, "depth", Value{}); v[0] != model.KUnbound {
+		if v := kwOr(kw, args, 0, "depth", Value{}); v.Kind != model.KUnbound {
 			var err error
 			if depth, err = r.clinicInt(v); err != nil {
 				return Value{}, err
@@ -305,7 +305,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSet(mem.Ref(d[1]), Int(r.cur.ident), f); err != nil {
+			if err := r.dictSet(mem.Ref(d.Payload), Int(r.cur.ident), f); err != nil {
 				return Value{}, err
 			}
 		}
@@ -317,7 +317,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
-			if err := r.dictSet(mem.Ref(d[1]), Int(t.ident), f); err != nil {
+			if err := r.dictSet(mem.Ref(d.Payload), Int(t.ident), f); err != nil {
 				return Value{}, err
 			}
 		}
@@ -329,8 +329,8 @@ func init() {
 			return Value{}, err
 		}
 		r.hold(d)
-		if exc := r.handledException(); exc[0] != model.KNone {
-			if err := r.dictSet(mem.Ref(d[1]), Int(r.cur.ident), exc); err != nil {
+		if exc := r.handledException(); exc.Kind != model.KNone {
+			if err := r.dictSet(mem.Ref(d.Payload), Int(r.cur.ident), exc); err != nil {
 				return Value{}, err
 			}
 		}
@@ -357,7 +357,7 @@ func init() {
 		if err := arity("activate_stack_trampoline", args, 1, 1); err != nil {
 			return Value{}, err
 		}
-		if r.unwrap(args[0])[0] != value.KindString {
+		if r.unwrap(args[0]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "activate_stack_trampoline() argument must be str, not %s", r.typeName(args[0]))
 		}
 		return Value{}, raise("ValueError", "perf trampoline not available")
@@ -420,13 +420,13 @@ func (r *Runtime) unraisableArgs(obj Value, err error, msg string) (Value, error
 	}
 	excType, excValue, tb := None, None, None
 	if pe, ok := err.(*PyError); ok && len(pe.TB) == 0 && len(r.frames) > 0 &&
-		(pe.Exc[0] == 0 || pe.Exc[0] == model.KExc && r.excField(mem.Ref(pe.Exc[1]), excTracebackF)[0] == model.KNone) {
+		(pe.Exc.Kind == 0 || pe.Exc.Kind == model.KExc && r.excField(mem.Ref(pe.Exc.Payload), excTracebackF).Kind == model.KNone) {
 		// _PyErr_WriteUnraisableMsg: an exception without a traceback takes the running frame's.
 		f := r.frames[len(r.frames)-1]
 		r.traceHere(err, f.fi, f.pc)
 	}
 	if exc, ok := r.caught(err); ok {
-		excType, excValue, tb = r.classOf(exc), exc, r.excField(mem.Ref(exc[1]), excTracebackF)
+		excType, excValue, tb = r.classOf(exc), exc, r.excField(mem.Ref(exc.Payload), excTracebackF)
 	}
 	m := None
 	if msg != "" {
@@ -451,17 +451,17 @@ func (r *Runtime) defaultUnraisable(arg Value) error {
 	var sb strings.Builder
 	msg, obj := field("err_msg"), field("object")
 	switch {
-	case msg[0] == value.KindString:
-		sb.WriteString(r.m.ReadString(mem.Ref(msg[1])))
-		if obj[0] != model.KNone {
+	case msg.Kind == value.KindString:
+		sb.WriteString(r.m.ReadString(mem.Ref(msg.Payload)))
+		if obj.Kind != model.KNone {
 			sb.WriteString(": ")
 		} else {
 			sb.WriteString(":")
 		}
-	case obj[0] != model.KNone:
+	case obj.Kind != model.KNone:
 		sb.WriteString("Exception ignored in: ")
 	}
-	if obj[0] != model.KNone {
+	if obj.Kind != model.KNone {
 		s, err := r.toRepr(obj)
 		if err != nil {
 			s = "<object repr() failed>"
@@ -471,7 +471,7 @@ func (r *Runtime) defaultUnraisable(arg Value) error {
 	if sb.Len() > 0 {
 		sb.WriteString("\n")
 	}
-	if exc := field("exc_value"); exc[0] == model.KExc {
+	if exc := field("exc_value"); exc.Kind == model.KExc {
 		sb.WriteString(r.FormatException(r.excError(exc)))
 	}
 	r.writeStderr(sb.String())

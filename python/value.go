@@ -315,9 +315,9 @@ func (v Value) Len() (int, error) {
 
 // Bool is bool(v).
 func (v Value) Bool() (bool, error) {
-	switch v.v[0] {
+	switch v.v.Kind {
 	case model.KNone, model.KBool, model.KInt:
-		return v.v[1] != 0, nil
+		return v.v.Payload != 0, nil
 	}
 	var b bool
 	err := v.do(func(r *pyrt.Runtime) (err error) {
@@ -357,7 +357,7 @@ func (v Value) IsNone() bool { return v.rt == nil || v.v == pyrt.None }
 
 // Int64 is an int's value, an error for another type or one that does not fit.
 func (v Value) Int64() (n int64, err error) {
-	if n = int64(v.v[1]); v.v[0] != model.KInt {
+	if n = int64(v.v.Payload); v.v.Kind != model.KInt {
 		n, err = v.bigInt64()
 	}
 	return
@@ -365,8 +365,8 @@ func (v Value) Int64() (n int64, err error) {
 
 // bigInt64 is Int64 of a value that is not a small int.
 func (v Value) bigInt64() (int64, error) {
-	if v.v[0] == model.KBool {
-		return int64(v.v[1]), nil
+	if v.v.Kind == model.KBool {
+		return int64(v.v.Payload), nil
 	}
 	b, err := v.BigInt()
 	if err != nil {
@@ -399,11 +399,11 @@ func (v Value) Float64() (float64, error) {
 	if v.rt == nil {
 		return 0, errors.New("python: None is not a float")
 	}
-	switch v.v[0] {
+	switch v.v.Kind {
 	case model.KFloat:
-		return math.Float64frombits(v.v[1]), nil
+		return math.Float64frombits(v.v.Payload), nil
 	case model.KInt, model.KBool:
-		return float64(int64(v.v[1])), nil
+		return float64(int64(v.v.Payload)), nil
 	}
 	var out float64
 	err := v.do(func(r *pyrt.Runtime) error {
@@ -666,7 +666,7 @@ func (rt *Runtime) toPyOf(rv reflect.Value) (pyrt.Value, error) {
 	switch t {
 	case valueType:
 		v := rv.Field(1)
-		return rt.valueOf(Value{rt: (*Runtime)(rv.Field(0).UnsafePointer()), v: pyrt.Value{v.Index(0).Uint(), v.Index(1).Uint()}})
+		return rt.valueOf(Value{rt: (*Runtime)(rv.Field(0).UnsafePointer()), v: pyrt.Value{Kind: v.Field(0).Uint(), Payload: v.Field(1).Uint()}})
 	case bytesType:
 		return r.NewBytes(rv.Bytes())
 	case bigIntType:

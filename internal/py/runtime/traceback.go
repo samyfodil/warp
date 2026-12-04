@@ -139,26 +139,26 @@ func (r *Runtime) keepUnwound(err error) {
 	}
 	f := &r.frames[len(r.frames)-1]
 	e := &pe.TB[len(pe.TB)-1]
-	if e.regs != f.frame || e.fi != f.fi || e.snap != 0 || e.code[0] != 0 {
+	if e.regs != f.frame || e.fi != f.fi || e.snap != 0 || e.code.Kind != 0 {
 		return
 	}
 	off := len(r.pendVals)
 	var b Value
 	if f.builtins != 0 {
-		b = Value{model.KDict, uint64(f.builtins)}
+		b = Value{Kind: model.KDict, Payload: uint64(f.builtins)}
 	}
 	for _, v := range []Value{globalsValue(f.globals), b, f.fobj} {
 		r.incRef(v)
 		r.pendVals = append(r.pendVals, v)
 	}
 	pf := r.pyFunc(f.fi)
-	if f.fobj[0] == 0 && f.locals[0] == 0 && f.fi != 0 && pf.Module == "" && !r.isUnitBody(f.fi) {
+	if f.fobj.Kind == 0 && f.locals.Kind == 0 && f.fi != 0 && pf.Module == "" && !r.isUnitBody(f.fi) {
 		keep := func(reg int) {
 			at := off + pendRegs + reg
 			for len(r.pendVals) <= at {
 				r.pendVals = append(r.pendVals, Value{})
 			}
-			if r.pendVals[at][0] == 0 {
+			if r.pendVals[at].Kind == 0 {
 				v := r.get(f.frame, reg)
 				r.incRef(v)
 				r.pendVals[at] = v
@@ -233,9 +233,9 @@ func (r *Runtime) dropPending(mark int) {
 // fixContext sets, before pe's first frame is recorded, its context: the exception being handled
 // where it was raised.
 func (r *Runtime) fixContext(pe *PyError) {
-	if len(pe.TB) == 0 && pe.Context[0] == 0 {
+	if len(pe.TB) == 0 && pe.Context.Kind == 0 {
 		pe.Context = None
-		if h := r.handledException(); h[0] == model.KExc && h != pe.Exc {
+		if h := r.handledException(); h.Kind == model.KExc && h != pe.Exc {
 			pe.Context = h
 		}
 	}
@@ -258,7 +258,7 @@ func (r *Runtime) tracebackAdd(err error, name, file string, line int) error {
 	}
 	r.hold(g, code)
 	r.fixContext(pe)
-	pe.TB = append(pe.TB, tbEntry{fi: -1, line: line, globals: mem.Ref(g[1]), pc: 0, code: code})
+	pe.TB = append(pe.TB, tbEntry{fi: -1, line: line, globals: mem.Ref(g.Payload), pc: 0, code: code})
 	return err
 }
 
@@ -292,10 +292,10 @@ func (r *Runtime) emptyCode(name, file string, line int) (Value, error) {
 
 // emptyCodeLine is the line of a code object emptyCode made, ok false for any other value.
 func (r *Runtime) emptyCodeLine(c Value) (int, bool) {
-	if c[0] != model.KObj {
+	if c.Kind != model.KObj {
 		return 0, false
 	}
-	cell, off, ok := r.privateEntry(mem.Ref(c[1]), pkCodeEmpty)
+	cell, off, ok := r.privateEntry(mem.Ref(c.Payload), pkCodeEmpty)
 	if !ok {
 		return 0, false
 	}
@@ -308,15 +308,15 @@ func (r *Runtime) emptyCodeLine(c Value) (int, bool) {
 // instruction that raised it, where exc's traceback has the frame, so its f_lineno is that line, as a
 // finally's re-raise leaves it where it re-raises.
 func (r *Runtime) leaveAtRaise(top int, exc Value) {
-	tb := r.excField(mem.Ref(exc[1]), excTracebackF)
+	tb := r.excField(mem.Ref(exc.Payload), excTracebackF)
 	if !isInstance(tb) {
 		return
 	}
 	if f, err := r.getAttr(tb, "tb_frame"); err != nil || f != r.frames[top].fobj {
 		return
 	}
-	if l, err := r.getAttr(tb, "tb_lasti"); err == nil && l[0] == model.KInt && int64(l[1]) >= 0 {
-		r.frames[top].pc = int(l[1]) / 2
+	if l, err := r.getAttr(tb, "tb_lasti"); err == nil && l.Kind == model.KInt && int64(l.Payload) >= 0 {
+		r.frames[top].pc = int(l.Payload) / 2
 	}
 }
 
@@ -338,7 +338,7 @@ func (r *Runtime) fromCause(err error, cause *PyError) error {
 	if !ok {
 		return err
 	}
-	ref := mem.Ref(exc[1])
+	ref := mem.Ref(exc.Payload)
 	r.setExcField(ref, excCauseF, c)
 	r.setExcField(ref, excSuppressF, Bool(true))
 	e := r.excError(exc).(*PyError)
@@ -351,28 +351,28 @@ func (r *Runtime) fromCause(err error, cause *PyError) error {
 // cycle (Floyd's walk stops at one already there).
 func (r *Runtime) materialize(pe *PyError, exc Value) error {
 	r.implicitContext(pe, exc)
-	return r.materializeTB(pe, mem.Ref(exc[1]))
+	return r.materializeTB(pe, mem.Ref(exc.Payload))
 }
 
 // implicitContext sets exc's __context__ to the exception being handled when err was raised.
 func (r *Runtime) implicitContext(pe *PyError, exc Value) {
-	ref := mem.Ref(exc[1])
-	if ctx := pe.Context; ctx[0] == model.KExc && ctx != exc {
+	ref := mem.Ref(exc.Payload)
+	if ctx := pe.Context; ctx.Kind == model.KExc && ctx != exc {
 		o, slow, toggle := ctx, ctx, false
 		for {
-			c := r.excField(mem.Ref(o[1]), excContextF)
-			if c[0] != model.KExc {
+			c := r.excField(mem.Ref(o.Payload), excContextF)
+			if c.Kind != model.KExc {
 				break
 			}
 			if c == exc {
-				r.setExcField(mem.Ref(o[1]), excContextF, None)
+				r.setExcField(mem.Ref(o.Payload), excContextF, None)
 				break
 			}
 			if o = c; o == slow {
 				break
 			}
 			if toggle {
-				slow = r.excField(mem.Ref(slow[1]), excContextF)
+				slow = r.excField(mem.Ref(slow.Payload), excContextF)
 			}
 			toggle = !toggle
 		}
@@ -386,7 +386,7 @@ func (r *Runtime) materializeTB(pe *PyError, ref mem.Ref) error {
 	next := r.excField(ref, excTracebackF)
 	for _, e := range pe.TB {
 		r.hold(globalsValue(e.globals))
-		if e.fobj[0] != 0 {
+		if e.fobj.Kind != 0 {
 			r.hold(e.fobj)
 		}
 	}
@@ -397,12 +397,12 @@ func (r *Runtime) materializeTB(pe *PyError, ref mem.Ref) error {
 	for i := len(pe.TB) - 1; i >= 0; i-- {
 		var back Value
 		for j := i + 1; j < len(pe.TB); j++ {
-			if pe.TB[j].code[0] == 0 {
+			if pe.TB[j].code.Kind == 0 {
 				back = frames[j]
 				break
 			}
 		}
-		if c := pe.TB[i].code; c[0] != 0 {
+		if c := pe.TB[i].code; c.Kind != 0 {
 			f, err := r.cFrame(pe.TB[i])
 			if err != nil {
 				return err
@@ -410,7 +410,7 @@ func (r *Runtime) materializeTB(pe *PyError, ref mem.Ref) error {
 			frames[i] = r.held(f)
 			continue
 		}
-		if fo := pe.TB[i].fobj; fo[0] != 0 {
+		if fo := pe.TB[i].fobj; fo.Kind != 0 {
 			frames[i] = fo
 			continue
 		}
@@ -421,16 +421,16 @@ func (r *Runtime) materializeTB(pe *PyError, ref mem.Ref) error {
 		frames[i] = r.held(f)
 		// The frame the exception is caught in runs on: this is its frame object from now on, which
 		// keeps its locals once it stops, as the traceback's frame in CPython is the frame's own.
-		if j := r.activationOf(pe.TB[i].regs, pe.TB[i].fi); i == len(pe.TB)-1 && j >= 0 && pe.TB[i].regs != 0 && r.frames[j].fobj[0] == 0 {
+		if j := r.activationOf(pe.TB[i].regs, pe.TB[i].fi); i == len(pe.TB)-1 && j >= 0 && pe.TB[i].regs != 0 && r.frames[j].fobj.Kind == 0 {
 			r.setRecordValue(&r.frames[j].fobj, f)
 		}
-		if back[0] == 0 {
+		if back.Kind == 0 {
 			if err := r.markCaller(f, pe.TB[i].regs); err != nil {
 				return err
 			}
 		}
 	}
-	if len(frames) > 0 && next[0] != model.KNone && isInstance(next) {
+	if len(frames) > 0 && next.Kind != model.KNone && isInstance(next) {
 		if f, err := r.getAttr(next, "tb_frame"); err == nil && isInstance(f) {
 			if _, linked := r.tbField(f, frBack); !linked {
 				r.setTbField(f, frBack, frames[0])
@@ -462,7 +462,7 @@ func (r *Runtime) materializeTB(pe *PyError, ref mem.Ref) error {
 // an interpreter frame, from the top of the stack down; None outside one.
 func (r *Runtime) handledException() Value {
 	for i := len(r.frames) - 1; i >= 0; i-- {
-		if v := r.frameHandled(i); v[0] == model.KExc {
+		if v := r.frameHandled(i); v.Kind == model.KExc {
 			return v
 		}
 	}
@@ -481,7 +481,7 @@ func (r *Runtime) frameHandled(i int) Value {
 		}
 	}
 	if best >= 0 {
-		if v := r.get(f.frame, int(pf.Handlers[best].Reg)); v[0] == model.KExc {
+		if v := r.get(f.frame, int(pf.Handlers[best].Reg)); v.Kind == model.KExc {
 			return v
 		}
 	}
@@ -497,7 +497,7 @@ const (
 )
 
 func (r *Runtime) tbClass(k int) (Value, error) {
-	if r.tbClasses[k][0] != 0 {
+	if r.tbClasses[k].Kind != 0 {
 		return r.tbClasses[k], nil
 	}
 	var members []member
@@ -592,7 +592,7 @@ func (r *Runtime) tbRecord(obj Value) mem.Ref {
 		e, _ := r.slotsCell(obj, false)
 		return e
 	}
-	cell, off, flags, ok := r.heap.OwnEntry(uint32(obj[1]), r.slotsKey, 0)
+	cell, off, flags, ok := r.heap.OwnEntry(uint32(obj.Payload), r.slotsKey, 0)
 	if !ok {
 		return 0
 	}
@@ -626,8 +626,8 @@ func (r *Runtime) attachRecord(obj Value, n int) (mem.Ref, error) {
 		return 0, err
 	}
 	r.m.WriteU32(mem.Ref(e), value.ElemLengthOff, uint32(n))
-	ev := Value{model.KTuple, uint64(e)}
-	return mem.Ref(e), r.heap.AppendProp(uint32(obj[1]), r.slotsKey, value.FromPair(ev), value.PropPrivate|value.PropWritable)
+	ev := Value{Kind: model.KTuple, Payload: uint64(e)}
+	return mem.Ref(e), r.heap.AppendProp(uint32(obj.Payload), r.slotsKey, ev, value.PropPrivate|value.PropWritable)
 }
 
 // tbField is field i of obj's record, ok false when it is absent.
@@ -637,7 +637,7 @@ func (r *Runtime) tbField(obj Value, i int) (Value, bool) {
 		return Value{}, false
 	}
 	v := r.elemAt(e, i)
-	return v, !value.FromPair(v).IsMissing()
+	return v, !v.IsMissing()
 }
 
 // setTbField sets field i of obj's record; zero v makes it absent.
@@ -649,8 +649,8 @@ func (r *Runtime) setTbField(obj Value, i int, v Value) {
 			return
 		}
 	}
-	if v[0] == 0 {
-		v = value.Hole.Pair()
+	if v.Kind == 0 {
+		v = value.Hole
 	}
 	r.setElem(e, i, v)
 }
@@ -666,15 +666,15 @@ var codeFields = map[string]uint64{"co_argcount": model.KInt, "co_posonlyargcoun
 
 // privateSet gives object v the private entry name holding x, replacing the one it has.
 func (r *Runtime) privateSet(v Value, name string, x Value) error {
-	if cell, off, ok := r.privateEntry(mem.Ref(v[1]), name); ok {
-		r.heap.WriteCellValue(cell, off+value.PropValueOff, value.FromPair(x))
+	if cell, off, ok := r.privateEntry(mem.Ref(v.Payload), name); ok {
+		r.heap.WriteCellValue(cell, off+value.PropValueOff, x)
 		return nil
 	}
 	k, err := r.internKey(name)
 	if err != nil {
 		return err
 	}
-	return r.heap.AppendProp(uint32(v[1]), k, value.FromPair(x), value.PropPrivate)
+	return r.heap.AppendProp(uint32(v.Payload), k, x, value.PropPrivate)
 }
 
 // markExecuting records on frame object f that it is function fi's activation in register window
@@ -725,7 +725,7 @@ func (r *Runtime) frameLocals(f Value) (Value, error) {
 // setFrameGen records generator g as frame object f's. As in CPython, the frame does not keep its
 // generator alive: the record holds g uncounted, and g's death takes it back (genDied).
 func (r *Runtime) setFrameGen(f, g Value) {
-	r.setTbField(f, frGen, rawInt(int64(g[0]<<32|g[1])))
+	r.setTbField(f, frGen, rawInt(int64(g.Kind<<32|g.Payload)))
 }
 
 // frameGen is frame object f's generator, ok false once it died or for a frame of none.
@@ -734,7 +734,7 @@ func (r *Runtime) frameGen(f Value) (Value, bool) {
 	if !ok {
 		return Value{}, false
 	}
-	return Value{v[1] >> 32, v[1] & (1<<32 - 1)}, true
+	return Value{Kind: v.Payload >> 32, Payload: v.Payload & (1<<32 - 1)}, true
 }
 
 // genDied lets the frame object of generator g, which dies, forget it.
@@ -748,7 +748,7 @@ func (r *Runtime) genDied(g Value) {
 		return
 	}
 	f := r.get(regs, genFrameSlot(r, r.genFunc(cell)))
-	if f[0] != model.KObj {
+	if f.Kind != model.KObj {
 		return
 	}
 	if cur, ok := r.frameGen(f); ok && cur == g {
@@ -765,10 +765,10 @@ func (r *Runtime) frameActivation(f Value) int {
 	if !ok {
 		return -1
 	}
-	regs := mem.Ref(int64(rv[1]))
+	regs := mem.Ref(int64(rv.Payload))
 	fi := -1
 	if v, ok := r.tbField(f, frFn); ok {
-		fi = int(int64(v[1]))
+		fi = int(int64(v.Payload))
 	}
 	for j, a := range r.frames {
 		if a.frame == regs && a.fi == fi {
@@ -836,11 +836,11 @@ func init() {
 					switch name {
 					case "f_trace":
 						// del f_trace leaves the frame without one.
-						if v[0] == 0 {
+						if v.Kind == 0 {
 							v = None
 						}
 					case "f_trace_lines", "f_trace_opcodes":
-						if v[0] != model.KBool {
+						if v.Kind != model.KBool {
 							return Value{}, raise("TypeError", "attribute value type must be bool")
 						}
 						if name == "f_trace_opcodes" && v == Bool(true) {
@@ -892,10 +892,10 @@ func frameBack(r *Runtime, args []Value) (Value, error) {
 		return v, nil
 	}
 	if v, ok := r.tbField(f, frCaller); ok {
-		regs := mem.Ref(int64(v[1]))
+		regs := mem.Ref(int64(v.Payload))
 		fi := -1
 		if v, ok := r.tbField(f, frCallerFn); ok {
-			fi = int(int64(v[1]))
+			fi = int(int64(v.Payload))
 		}
 		for j, a := range r.frames {
 			if a.frame == regs && a.fi == fi {
@@ -916,14 +916,14 @@ func frameClear(r *Runtime, args []Value) (Value, error) {
 	}
 	// A suspended generator's frame: _PyGen_Finalize closes the generator.
 	if g, ok := r.frameGen(f); ok {
-		if g[0] == model.KCoro && r.genState(r.genCell(g)) == genCreated {
+		if g.Kind == model.KCoro && r.genState(r.genCell(g)) == genCreated {
 			r.warnUnawaited(g)
 		}
 		if err := r.genClose(g); err != nil {
 			return Value{}, err
 		}
 	}
-	if l, ok := r.tbAttr(f, "f_locals"); ok && l[0] == model.KDict {
+	if l, ok := r.tbAttr(f, "f_locals"); ok && l.Kind == model.KDict {
 		empty, err := r.newDict()
 		if err != nil {
 			return Value{}, err
@@ -967,9 +967,9 @@ func codeReplace(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, er
 				return Value{}, err
 			}
 			kwv[i] = Int(int64(n))
-		case want == value.KindString && u[0] != value.KindString:
+		case want == value.KindString && u.Kind != value.KindString:
 			return Value{}, raise("TypeError", "replace() argument '%s' must be str, not %s", k, r.typeName(kwv[i]))
-		case want == model.KTuple && u[0] != model.KTuple:
+		case want == model.KTuple && u.Kind != model.KTuple:
 			return Value{}, raise("TypeError", "replace() argument '%s' must be tuple, not %s", k, r.typeName(kwv[i]))
 		}
 	}
@@ -990,13 +990,13 @@ func codeReplace(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, er
 	if err != nil {
 		return Value{}, err
 	}
-	return c, r.heap.AppendProp(uint32(c[1]), k, value.FromPair(rawInt(int64(fi))), value.PropPrivate|value.PropWritable)
+	return c, r.heap.AppendProp(uint32(c.Payload), k, rawInt(int64(fi)), value.PropPrivate|value.PropWritable)
 }
 
 // codeFlags is code object c's co_flags.
 func (r *Runtime) codeFlags(c Value) int64 {
-	if f, ok := r.tbAttr(c, "co_flags"); ok && f[0] == model.KInt {
-		return int64(f[1])
+	if f, ok := r.tbAttr(c, "co_flags"); ok && f.Kind == model.KInt {
+		return int64(f.Payload)
 	}
 	return 0
 }
@@ -1044,7 +1044,7 @@ func (r *Runtime) codeObject(fi int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if err := r.heap.AppendProp(uint32(c[1]), k, value.FromPair(rawInt(int64(fi))), value.PropPrivate|value.PropWritable); err != nil {
+	if err := r.heap.AppendProp(uint32(c.Payload), k, rawInt(int64(fi)), value.PropPrivate|value.PropWritable); err != nil {
 		return Value{}, err
 	}
 	if r.codeObjs == nil {
@@ -1057,10 +1057,10 @@ func (r *Runtime) codeObject(fi int) (Value, error) {
 
 // codeFunc is the function index code object c runs, ok false for any other value.
 func (r *Runtime) codeFunc(c Value) (int, bool) {
-	if c[0] != model.KObj {
+	if c.Kind != model.KObj {
 		return 0, false
 	}
-	cell, off, ok := r.privateEntry(mem.Ref(c[1]), pkCodeFn)
+	cell, off, ok := r.privateEntry(mem.Ref(c.Payload), pkCodeFn)
 	if !ok {
 		return 0, false
 	}
@@ -1124,7 +1124,7 @@ func (r *Runtime) frameObject(fi, line, pc int, g, builtins mem.Ref, locals, bac
 	r.setElem(rec, fTrace, None)
 	r.setElem(rec, fTraceLines, Bool(true))
 	r.setElem(rec, fTraceOpcodes, Bool(false))
-	if back[0] != 0 {
+	if back.Kind != 0 {
 		r.setElem(rec, frBack, back)
 	}
 	return f, nil
@@ -1135,8 +1135,8 @@ func (r *Runtime) frameObject(fi, line, pc int, g, builtins mem.Ref, locals, bac
 func (r *Runtime) setFrameFields(rec mem.Ref, line, pc int, locals Value) {
 	r.setElem(rec, fLineno, lineValue(line))
 	r.setElem(rec, fLasti, lasti(pc))
-	if locals[0] == 0 {
-		locals = value.Hole.Pair()
+	if locals.Kind == 0 {
+		locals = value.Hole
 	}
 	r.setElem(rec, fLocals, locals)
 }
@@ -1206,7 +1206,7 @@ func (r *Runtime) popHandlers(top int, ret Value) {
 		if uint32(af.pc) < h.Lo || uint32(af.pc) >= h.Hi {
 			continue
 		}
-		if v := r.get(af.frame, int(h.Reg)); v[0] != 0 && v != ret {
+		if v := r.get(af.frame, int(h.Reg)); v.Kind != 0 && v != ret {
 			r.set(af.frame, int(h.Reg), Value{})
 			popped = true
 		}
@@ -1223,7 +1223,7 @@ func (r *Runtime) settleFrame(i int, returned bool) {
 	// Returning, a frame object the activation alone holds dies with it, unseen: CPython's frame clear
 	// takes ownership of the frame's data only for one something else holds. Unwinding, the
 	// exception's traceback entries name it uncounted, until it is caught.
-	if n, ok := r.refCount(f.fobj); returned && ok && n <= 1 && *r.m.CellPrefixWord(mem.Ref(f.fobj[1]))&rcWeak == 0 {
+	if n, ok := r.refCount(f.fobj); returned && ok && n <= 1 && *r.m.CellPrefixWord(mem.Ref(f.fobj.Payload))&rcWeak == 0 {
 		return
 	}
 	locals, err := r.localsOf(i)
@@ -1244,7 +1244,7 @@ func (r *Runtime) liveFrame(i int) (Value, error) {
 			return Value{}, err
 		}
 		f := r.frames[j]
-		if f.fobj[0] != 0 {
+		if f.fobj.Kind != 0 {
 			// The activation's frame object, its line, offset and locals brought up to date.
 			if rec := r.tbRecord(f.fobj); rec != 0 {
 				r.setFrameFields(rec, r.frameLine(j), f.pc, locals)
@@ -1342,7 +1342,7 @@ func (r *Runtime) reportUncaught(pe *PyError) {
 	if m, ok := r.modules["sys"]; ok {
 		hook, _ = r.dictGetStr(r.moduleDict(m), "excepthook")
 	}
-	if hook[0] == 0 || hook == (Value{model.KBuiltin, uint64(sysExcepthook)}) {
+	if hook.Kind == 0 || hook == (Value{Kind: model.KBuiltin, Payload: uint64(sysExcepthook)}) {
 		r.writeStderr(r.FormatException(pe))
 		return
 	}
@@ -1351,7 +1351,7 @@ func (r *Runtime) reportUncaught(pe *PyError) {
 		fmt.Fprint(r.opts.Err, r.FormatException(pe))
 		return
 	}
-	if _, err := r.call(hook, []Value{r.classOf(exc), exc, r.excField(mem.Ref(exc[1]), excTracebackF)}); err != nil {
+	if _, err := r.call(hook, []Value{r.classOf(exc), exc, r.excField(mem.Ref(exc.Payload), excTracebackF)}); err != nil {
 		fmt.Fprint(r.opts.Err, "Error in sys.excepthook:\n"+r.FormatException(err)+"\nOriginal exception was:\n"+r.FormatException(pe))
 	}
 }
@@ -1364,20 +1364,20 @@ func (r *Runtime) FormatException(err error) string {
 		return err.Error() + "\n"
 	}
 	var sb strings.Builder
-	if pe.Exc[0] != model.KExc && pe.Args != nil {
+	if pe.Exc.Kind != model.KExc && pe.Args != nil {
 		// The line is the str() of its arguments; when that fails the Go message stands.
 		r.excOf(pe)
 	}
-	if pe.Exc[0] == model.KExc {
+	if pe.Exc.Kind == model.KExc {
 		pending := make([]tbEntry, len(pe.TB))
 		copy(pending, pe.TB)
-		if pe.Context[0] == model.KExc && r.excField(mem.Ref(pe.Exc[1]), excContextF)[0] == model.KNone {
-			r.setExcField(mem.Ref(pe.Exc[1]), excContextF, pe.Context)
+		if pe.Context.Kind == model.KExc && r.excField(mem.Ref(pe.Exc.Payload), excContextF).Kind == model.KNone {
+			r.setExcField(mem.Ref(pe.Exc.Payload), excContextF, pe.Context)
 		}
 		r.formatExc(&sb, pe.Exc, pending, map[Value]bool{})
 		return sb.String()
 	}
-	if pe.Context[0] == model.KExc {
+	if pe.Context.Kind == model.KExc {
 		r.formatExc(&sb, pe.Context, nil, map[Value]bool{})
 		sb.WriteString("\nDuring handling of the above exception, another exception occurred:\n\n")
 	}
@@ -1388,13 +1388,13 @@ func (r *Runtime) FormatException(err error) string {
 
 func (r *Runtime) formatExc(sb *strings.Builder, exc Value, pending []tbEntry, seen map[Value]bool) {
 	seen[exc] = true
-	ref := mem.Ref(exc[1])
+	ref := mem.Ref(exc.Payload)
 	cause, context := r.excField(ref, excCauseF), r.excField(ref, excContextF)
 	switch {
-	case cause[0] == model.KExc && !seen[cause]:
+	case cause.Kind == model.KExc && !seen[cause]:
 		r.formatExc(sb, cause, nil, seen)
 		sb.WriteString("\nThe above exception was the direct cause of the following exception:\n\n")
-	case context[0] == model.KExc && !seen[context] && !r.suppressContext(exc):
+	case context.Kind == model.KExc && !seen[context] && !r.suppressContext(exc):
 		r.formatExc(sb, context, nil, seen)
 		sb.WriteString("\nDuring handling of the above exception, another exception occurred:\n\n")
 	}
@@ -1411,7 +1411,7 @@ func (r *Runtime) formatExc(sb *strings.Builder, exc Value, pending []tbEntry, s
 
 func (r *Runtime) suppressContext(exc Value) bool {
 	v, err := r.getAttr(exc, "__suppress_context__")
-	return err == nil && v[0] == model.KBool && v[1] != 0
+	return err == nil && v.Kind == model.KBool && v.Payload != 0
 }
 
 // formatFrames writes the pending entries (innermost first) and then the chain tb, outermost first.
@@ -1424,7 +1424,7 @@ func (r *Runtime) formatFrames(sb *strings.Builder, pending []tbEntry, tb Value)
 	var rows []row
 	for i := len(pending) - 1; i >= 0; i-- {
 		e := pending[i]
-		if e.code[0] != 0 {
+		if e.code.Kind != 0 {
 			file, err1 := r.getAttr(e.code, "co_filename")
 			name, err2 := r.getAttr(e.code, "co_name")
 			if err1 == nil && err2 == nil {
@@ -1444,7 +1444,7 @@ func (r *Runtime) formatFrames(sb *strings.Builder, pending []tbEntry, tb Value)
 		}
 		return v, true
 	}
-	for tb[0] != model.KNone && isInstance(tb) {
+	for tb.Kind != model.KNone && isInstance(tb) {
 		line, ok1 := attr(tb, "tb_lineno")
 		file, ok2 := attr(tb, "tb_frame", "f_code", "co_filename")
 		name, ok3 := attr(tb, "tb_frame", "f_code", "co_name")
@@ -1452,11 +1452,11 @@ func (r *Runtime) formatFrames(sb *strings.Builder, pending []tbEntry, tb Value)
 		if !ok1 || !ok2 || !ok3 || !ok4 {
 			break
 		}
-		w := row{r.str(file), r.str(name), int(int64(line[1])), -1, -1}
+		w := row{r.str(file), r.str(name), int(int64(line.Payload)), -1, -1}
 		if code, ok := attr(tb, "tb_frame", "f_code"); ok {
 			if fi, ok := r.codeFunc(code); ok {
-				if lasti, ok := attr(tb, "tb_lasti"); ok && lasti[0] == model.KInt && int64(lasti[1]) >= 0 {
-					w.fi, w.pc = fi, int(int64(lasti[1]))/2
+				if lasti, ok := attr(tb, "tb_lasti"); ok && lasti.Kind == model.KInt && int64(lasti.Payload) >= 0 {
+					w.fi, w.pc = fi, int(int64(lasti.Payload))/2
 				}
 			}
 		}
@@ -1483,10 +1483,10 @@ func (r *Runtime) formatFrames(sb *strings.Builder, pending []tbEntry, tb Value)
 // and its message.
 func (r *Runtime) excLine(exc Value) string {
 	name := r.typeName(exc)
-	if c := r.classOf(exc); c[0] == model.KClass {
-		name = r.m.ReadString(mem.Ref(r.clsField(mem.Ref(c[1]), clsQual)[1]))
-		if m, ok := r.dictGetStr(r.clsDict(mem.Ref(c[1])), "__module__"); ok && m[0] == value.KindString {
-			if mod := r.m.ReadString(mem.Ref(m[1])); mod != "__main__" && mod != "builtins" {
+	if c := r.classOf(exc); c.Kind == model.KClass {
+		name = r.m.ReadString(mem.Ref(r.clsField(mem.Ref(c.Payload), clsQual).Payload))
+		if m, ok := r.dictGetStr(r.clsDict(mem.Ref(c.Payload)), "__module__"); ok && m.Kind == value.KindString {
+			if mod := r.m.ReadString(mem.Ref(m.Payload)); mod != "__main__" && mod != "builtins" {
 				name = mod + "." + name
 			}
 		}
@@ -1495,7 +1495,7 @@ func (r *Runtime) excLine(exc Value) string {
 	head, value := "", exc
 	if h, msg, ok := r.synReport(exc); ok {
 		head, value = h, msg
-		if value[0] == model.KNone {
+		if value.Kind == model.KNone {
 			return head + name + "\n"
 		}
 	}
@@ -1520,26 +1520,26 @@ func (r *Runtime) str(v Value) string {
 func init() {
 	excInfo := func(r *Runtime) (Value, error) {
 		h := r.handledException()
-		if h[0] != model.KExc {
+		if h.Kind != model.KExc {
 			return r.newTuple([]Value{None, None, None})
 		}
-		return r.newTuple([]Value{r.classOf(h), h, r.excField(mem.Ref(h[1]), excTracebackF)})
+		return r.newTuple([]Value{r.classOf(h), h, r.excField(mem.Ref(h.Payload), excTracebackF)})
 	}
 	sysExcepthook = modFn("sys", "excepthook", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("excepthook", args, 3, 3); err != nil {
 			return Value{}, err
 		}
 		// PyErr_Display: the report goes to sys.stderr, nowhere when it is None.
-		if stderr, err := r.sysStream("stderr"); err == nil && stderr[0] == model.KNone {
+		if stderr, err := r.sysStream("stderr"); err == nil && stderr.Kind == model.KNone {
 			return None, nil
 		}
 		exc := args[1]
-		if exc[0] != model.KExc {
+		if exc.Kind != model.KExc {
 			r.writeStderr(fmt.Sprintf("TypeError: print_exception(): Exception expected for value, %s found\n", r.typeName(exc)))
 			return None, nil
 		}
-		if args[2][0] != model.KNone && r.excField(mem.Ref(exc[1]), excTracebackF)[0] == model.KNone {
-			r.setExcField(mem.Ref(exc[1]), excTracebackF, args[2])
+		if args[2].Kind != model.KNone && r.excField(mem.Ref(exc.Payload), excTracebackF).Kind == model.KNone {
+			r.setExcField(mem.Ref(exc.Payload), excTracebackF, args[2])
 		}
 		var sb strings.Builder
 		r.formatExc(&sb, exc, nil, map[Value]bool{})
@@ -1554,7 +1554,7 @@ func init() {
 			return Value{}, err
 		}
 		v := args[0]
-		if v[0] == model.KNone {
+		if v.Kind == model.KNone {
 			return None, nil
 		}
 		if _, err := r.importModule("builtins"); err != nil {
@@ -1568,7 +1568,7 @@ func init() {
 			return Value{}, err
 		}
 		out, ok := r.dictGetStr(r.moduleDict(sys), "stdout")
-		if !ok || out[0] == model.KNone {
+		if !ok || out.Kind == model.KNone {
 			return Value{}, raise("RuntimeError", "lost sys.stdout")
 		}
 		text, err := r.toRepr(v)
@@ -1580,8 +1580,8 @@ func init() {
 				return Value{}, err
 			}
 			enc := "utf-8"
-			if e, err := r.getAttr(out, "encoding"); err == nil && e[0] == value.KindString {
-				enc = r.m.ReadString(mem.Ref(e[1]))
+			if e, err := r.getAttr(out, "encoding"); err == nil && e.Kind == value.KindString {
+				enc = r.m.ReadString(mem.Ref(e.Payload))
 			}
 			b, err := r.encodeTo(text, enc, "backslashreplace")
 			if err != nil {
@@ -1640,7 +1640,7 @@ func init() {
 		if err := arity("with_traceback", args[1:], 1, 1); err != nil {
 			return Value{}, err
 		}
-		if tb := args[1]; tb[0] != model.KNone {
+		if tb := args[1]; tb.Kind != model.KNone {
 			if c, err := r.tbClass(tbTraceback); err != nil || r.classOf(tb) != c {
 				if err != nil {
 					return Value{}, err
@@ -1648,7 +1648,7 @@ func init() {
 				return Value{}, raise("TypeError", "__traceback__ must be a traceback or None")
 			}
 		}
-		r.setExcField(mem.Ref(args[0][1]), excTracebackF, args[1])
+		r.setExcField(mem.Ref(args[0].Payload), excTracebackF, args[1])
 		return args[0], nil
 	})
 }
@@ -1748,7 +1748,7 @@ func (r *Runtime) codeSignature(fi int) ([]moduleConst, error) {
 // standard error when sys.stderr is not set up yet.
 func (r *Runtime) writeStderr(text string) {
 	stderr, err := r.sysStream("stderr")
-	if err != nil || stderr[0] == model.KNone {
+	if err != nil || stderr.Kind == model.KNone {
 		if r.opts.Err != nil {
 			fmt.Fprint(r.opts.Err, text)
 		}

@@ -30,13 +30,13 @@ const (
 
 var tyMemoryview int
 
-func (r *Runtime) mvRef(v Value) mem.Ref { return mem.Ref(v[1]) }
+func (r *Runtime) mvRef(v Value) mem.Ref { return mem.Ref(v.Payload) }
 
 func (r *Runtime) mvInts(t Value) []int {
 	xs := r.tupleItems(t)
 	out := make([]int, len(xs))
 	for i, x := range xs {
-		out[i] = int(int64(x[1]))
+		out[i] = int(int64(x.Payload))
 	}
 	return out
 }
@@ -52,7 +52,7 @@ func (r *Runtime) mvTuple(xs []int) (Value, error) {
 // newMemView makes a view of exporter obj: a bytes, a bytearray, another view, or an object whose
 // __buffer__ returns a view.
 func (r *Runtime) newMemView(obj Value) (Value, error) {
-	switch obj[0] {
+	switch obj.Kind {
 	case model.KMemView:
 		if err := r.mvCheck(obj); err != nil {
 			return Value{}, err
@@ -66,7 +66,7 @@ func (r *Runtime) newMemView(obj Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.mvMake(obj, 0, f, 1, obj[0] == model.KBytes, []int{n}, []int{1})
+		return r.mvMake(obj, 0, f, 1, obj.Kind == model.KBytes, []int{n}, []int{1})
 	}
 	fn, ok := r.specialAny(obj, "__buffer__")
 	if st, d, err := r.arraySelf(obj, "__buffer__"); err == nil && (!ok || r.isArrayBuffer(fn)) {
@@ -78,20 +78,20 @@ func (r *Runtime) newMemView(obj Value) (Value, error) {
 	}
 	// A subclass of bytes or bytearray exports its value through the builtin's buffer, unless it
 	// defines its own __buffer__; the view's obj is the instance.
-	if u := r.unwrap(obj); (u[0] == model.KBytes || u[0] == model.KByteArray) &&
+	if u := r.unwrap(obj); (u.Kind == model.KBytes || u.Kind == model.KByteArray) &&
 		(!ok || r.isTypeMethod(fn, tyBytes, "__buffer__") || r.isTypeMethod(fn, tyBytearray, "__buffer__")) {
 		f, err := r.newStr("B")
 		if err != nil {
 			return Value{}, err
 		}
-		return r.mvMake(obj, 0, f, 1, u[0] == model.KBytes, []int{len(r.bytesOf(u))}, []int{1})
+		return r.mvMake(obj, 0, f, 1, u.Kind == model.KBytes, []int{len(r.bytesOf(u))}, []int{1})
 	}
 	if ok {
 		v, err := r.callSpecial(fn, obj, Int(0))
 		if err != nil {
 			return Value{}, err
 		}
-		if v[0] != model.KMemView {
+		if v.Kind != model.KMemView {
 			return Value{}, raise("TypeError", "__buffer__ returned non-memoryview object")
 		}
 		return v, nil
@@ -112,15 +112,15 @@ func (r *Runtime) mvMake(obj Value, off int, fmtv Value, item int, ro bool, shap
 	if err != nil {
 		return Value{}, err
 	}
-	v := r.held(Value{model.KMemView, uint64(ref)})
+	v := r.held(Value{Kind: model.KMemView, Payload: uint64(ref)})
 	u := r.mvStore(obj)
-	if u[0] == model.KByteArray {
+	if u.Kind == model.KByteArray {
 		r.addExports(u, 1)
 	}
-	if obj[0] == model.KMemView {
+	if obj.Kind == model.KMemView {
 		r.mvAddExports(obj, 1)
 	}
-	if u[0] == model.KByteArray || obj[0] == model.KMemView {
+	if u.Kind == model.KByteArray || obj.Kind == model.KMemView {
 		if err := r.registerView(v); err != nil {
 			return Value{}, err
 		}
@@ -136,10 +136,10 @@ func (r *Runtime) mvAddExports(v Value, d int) {
 // mvUnexport is what a view of exporter obj the program dropped gives back. An exporter left
 // unmarked too is settled as well: a finalizer may yet resurrect it (a BytesIO's close).
 func (r *Runtime) mvUnexport(obj Value) {
-	if u := r.mvStore(obj); u[0] == model.KByteArray {
+	if u := r.mvStore(obj); u.Kind == model.KByteArray {
 		r.addExports(u, -1)
 	}
-	if obj[0] == model.KMemView {
+	if obj.Kind == model.KMemView {
 		r.mvAddExports(obj, -1)
 	}
 }
@@ -192,12 +192,12 @@ func (r *Runtime) exporterView(obj Value, flags int) (Value, error) {
 		}
 		return r.mvMake(obj, 0, f, d.size, false, []int{r.arrayLen(st, d)}, []int{d.size})
 	}
-	if obj[0] != model.KMemView {
+	if obj.Kind != model.KMemView {
 		u := r.unwrap(obj)
-		if flags&pyBufWritable != 0 && u[0] == model.KBytes {
+		if flags&pyBufWritable != 0 && u.Kind == model.KBytes {
 			return Value{}, raise("BufferError", "Object is not writable.")
 		}
-		return r.mvMake(obj, 0, bfmt, 1, u[0] == model.KBytes, []int{len(r.bytesOf(u))}, []int{1})
+		return r.mvMake(obj, 0, bfmt, 1, u.Kind == model.KBytes, []int{len(r.bytesOf(u))}, []int{1})
 	}
 	if err := r.mvCheck(obj); err != nil {
 		return Value{}, err
@@ -251,7 +251,7 @@ func (r *Runtime) releaseBuffer(args []Value) (Value, error) {
 		return Value{}, err
 	}
 	v := args[1]
-	if v[0] != model.KMemView {
+	if v.Kind != model.KMemView {
 		return Value{}, raise("TypeError", "expected a memoryview object")
 	}
 	ref := r.mvRef(v)
@@ -280,7 +280,7 @@ func (r *Runtime) mvReleaseChecked(v Value) error {
 // mvStore is the bytes or bytearray holding the buffer of a view's exporter obj: an array's items,
 // or the value of a bytes or bytearray (subclass instance).
 func (r *Runtime) mvStore(obj Value) Value {
-	if obj[0] == model.KMemView {
+	if obj.Kind == model.KMemView {
 		return r.mvStore(r.field(r.mvRef(obj), mvObj))
 	}
 	if st, k, ok := r.ioKind(obj); ok && k == ioArray {
@@ -291,7 +291,7 @@ func (r *Runtime) mvStore(obj Value) Value {
 
 // isBuffer is PyObject_CheckBuffer for an instance: its class exports a buffer (__buffer__).
 func (r *Runtime) isBuffer(v Value) bool {
-	if v[0] != model.KObj {
+	if v.Kind != model.KObj {
 		return false
 	}
 	_, ok := r.special(v, "__buffer__")
@@ -302,7 +302,7 @@ func (r *Runtime) isBuffer(v Value) bool {
 // bytearray), the view the __buffer__ of v's class returns, the bytes or bytearray a subclass's
 // instance carries, or v itself.
 func (r *Runtime) bufferOf(v Value) (Value, error) {
-	if v[0] != model.KObj {
+	if v.Kind != model.KObj {
 		return v, nil
 	}
 	fn, ok := r.special(v, "__buffer__")
@@ -319,11 +319,11 @@ func (r *Runtime) bufferOf(v Value) (Value, error) {
 }
 
 func (r *Runtime) exports(ba Value) int {
-	return int(r.m.ReadU32(r.baData(mem.Ref(ba[1])), value.ABFlagsOff) >> value.ABExportShift)
+	return int(r.m.ReadU32(r.baData(mem.Ref(ba.Payload)), value.ABFlagsOff) >> value.ABExportShift)
 }
 
 func (r *Runtime) addExports(ba Value, d int) {
-	ab := r.baData(mem.Ref(ba[1]))
+	ab := r.baData(mem.Ref(ba.Payload))
 	f := r.m.ReadU32(ab, value.ABFlagsOff)
 	n := max(int(f>>value.ABExportShift)+d, 0)
 	r.m.WriteU32(ab, value.ABFlagsOff, f&(1<<value.ABExportShift-1)|uint32(n)<<value.ABExportShift)
@@ -336,7 +336,7 @@ func (r *Runtime) registerView(v Value) error {
 	if r.viewList != 0 {
 		n = r.tupleLen(r.viewList)
 		for i := range n {
-			if value.FromPair(r.elemAt(r.viewList, i)).IsMissing() {
+			if r.elemAt(r.viewList, i).IsMissing() {
 				r.setElemWeak(r.viewList, i, v)
 				return nil
 			}
@@ -348,7 +348,7 @@ func (r *Runtime) registerView(v Value) error {
 		return err
 	}
 	for i := range int(size) {
-		x := value.Hole.Pair()
+		x := value.Hole
 		if i < n {
 			x = r.elemAt(r.viewList, i)
 		}
@@ -367,10 +367,10 @@ func (r *Runtime) viewPass() {
 	r.m.Mark(r.viewList)
 	for i := range r.tupleLen(r.viewList) {
 		v := r.elemAt(r.viewList, i)
-		if value.FromPair(v).IsMissing() || r.m.IsMarked(mem.Ref(v[1])) {
+		if v.IsMissing() || r.m.IsMarked(mem.Ref(v.Payload)) {
 			continue
 		}
-		r.setElemWeak(r.viewList, i, value.Hole.Pair())
+		r.setElemWeak(r.viewList, i, value.Hole)
 		if ref := r.mvRef(v); r.intField(ref, mvReleased) == 0 {
 			r.mvUnexport(r.field(ref, mvObj))
 		}
@@ -403,10 +403,10 @@ func (r *Runtime) mvRelease(v Value) {
 	}
 	r.setIntField(ref, mvReleased, 1)
 	obj := r.field(ref, mvObj)
-	if u := r.mvStore(obj); u[0] == model.KByteArray {
+	if u := r.mvStore(obj); u.Kind == model.KByteArray {
 		r.addExports(u, -1)
 	}
-	if obj[0] == model.KMemView {
+	if obj.Kind == model.KMemView {
 		r.mvAddExports(obj, -1)
 	}
 }
@@ -414,16 +414,16 @@ func (r *Runtime) mvRelease(v Value) {
 // mvBytes is the exporter's bytes now: a copy for bytes, the live buffer for a bytearray.
 func (r *Runtime) mvBytes(v Value) []byte {
 	obj := r.mvStore(r.field(r.mvRef(v), mvObj))
-	if obj[0] == model.KByteArray {
-		ab := r.baData(mem.Ref(obj[1]))
+	if obj.Kind == model.KByteArray {
+		ab := r.baData(mem.Ref(obj.Payload))
 		n := int(r.m.ReadU32(ab, value.ABByteLenOff))
 		return r.m.Body(ab)[value.ABDataOff : value.ABDataOff+n]
 	}
-	return []byte(r.m.ViewString(mem.Ref(obj[1])))
+	return []byte(r.m.ViewString(mem.Ref(obj.Payload)))
 }
 
 func (r *Runtime) mvFormat(v Value) string {
-	return r.m.ReadString(mem.Ref(r.field(r.mvRef(v), mvFmt)[1]))
+	return r.m.ReadString(mem.Ref(r.field(r.mvRef(v), mvFmt).Payload))
 }
 
 // mvItemAt decodes the item at byte offset off.
@@ -440,7 +440,7 @@ func (r *Runtime) mvItemAt(v Value, buf []byte, off int) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return r.tupleAt(mem.Ref(vals[1]), 0), nil
+	return r.tupleAt(mem.Ref(vals.Payload), 0), nil
 }
 
 // mvOffsets lists the byte offset of every item, in C order.
@@ -510,10 +510,10 @@ func (r *Runtime) mvIndex(v, key Value, dim int) (int, error) {
 	if err != nil {
 		return 0, raise("TypeError", "memoryview: invalid slice key")
 	}
-	if k[0] != model.KInt {
+	if k.Kind != model.KInt {
 		return 0, raise("IndexError", "cannot fit 'int' into an index-sized integer")
 	}
-	i := int(int64(k[1]))
+	i := int(int64(k.Payload))
 	if i < 0 {
 		i += shape[dim]
 	}
@@ -531,9 +531,9 @@ func (r *Runtime) mvGetItem(v, key Value) (Value, error) {
 	shape := r.mvInts(r.field(ref, mvShape))
 	off := int(r.intField(ref, mvOff))
 	switch {
-	case key[0] == model.KEllipsis:
+	case key.Kind == model.KEllipsis:
 		return v, nil
-	case key[0] == model.KSlice:
+	case key.Kind == model.KSlice:
 		if len(shape) != 1 {
 			return Value{}, raise("NotImplementedError", "multi-dimensional slicing is not implemented")
 		}
@@ -545,7 +545,7 @@ func (r *Runtime) mvGetItem(v, key Value) (Value, error) {
 		stride := r.mvInts(r.field(ref, mvStrides))[0]
 		return r.mvMake(r.field(ref, mvObj), off+int(start)*stride, r.field(ref, mvFmt), int(r.intField(ref, mvItem)),
 			r.intField(ref, mvRO) != 0, []int{n}, []int{stride * int(step)})
-	case key[0] == model.KTuple:
+	case key.Kind == model.KTuple:
 		idx := r.tupleItems(key)
 		if len(idx) != len(shape) {
 			if len(idx) < len(shape) {
@@ -586,7 +586,7 @@ func (r *Runtime) mvSetItem(v, key, x Value) error {
 	}
 	shape := r.mvInts(r.field(ref, mvShape))
 	item := int(r.intField(ref, mvItem))
-	if key[0] == model.KSlice {
+	if key.Kind == model.KSlice {
 		dst, err := r.mvGetItem(v, key)
 		if err != nil {
 			return err
@@ -854,7 +854,7 @@ func (r *Runtime) mvAttr(v Value, name string) (Value, bool, error) {
 func (r *Runtime) mvEqual(a, b Value) (bool, error) {
 	views := [2]Value{a, b}
 	for i, x := range views {
-		if x[0] == model.KMemView {
+		if x.Kind == model.KMemView {
 			if r.intField(r.mvRef(x), mvReleased) != 0 {
 				return a == b, nil
 			}

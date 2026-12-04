@@ -97,7 +97,7 @@ func (r *Runtime) runInteractive(src string) error {
 	}
 	code, err := r.call(r.builtinRef("compile"), []Value{s, name, mode})
 	if err == nil {
-		_, err = r.call(r.builtinRef("exec"), []Value{code, Value{model.KGlobals, 0}})
+		_, err = r.call(r.builtinRef("exec"), []Value{code, Value{Kind: model.KGlobals, Payload: 0}})
 	}
 	pe, ok := err.(*PyError)
 	if err == nil || !ok {
@@ -110,7 +110,7 @@ func (r *Runtime) runInteractive(src string) error {
 		if sys, ok := r.modules["sys"]; ok {
 			d := r.moduleDict(sys)
 			for k, v := range map[string]Value{"last_exc": exc, "last_type": r.classOf(exc), "last_value": exc,
-				"last_traceback": r.excField(mem.Ref(exc[1]), excTracebackF)} {
+				"last_traceback": r.excField(mem.Ref(exc.Payload), excTracebackF)} {
 				if err := r.dictSetStr(d, k, v); err != nil {
 					return err
 				}

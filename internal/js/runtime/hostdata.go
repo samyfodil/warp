@@ -39,7 +39,7 @@ func (vm *VM) NewHostInstance(proto, data value.Value) (value.Value, error) {
 
 // HostData is the data of the running host function (NewHostInstance), undefined when it has none.
 func (vm *VM) HostData() value.Value {
-	if ref := vm.readU32(vm.hostCell, value.FuncFastDataOff); ref != 0 {
+	if ref := vm.readU32(vm.runningHostCell(), value.FuncFastDataOff); ref != 0 {
 		return vm.refValue(ref)
 	}
 	return value.Undefined

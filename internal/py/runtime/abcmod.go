@@ -29,7 +29,7 @@ var abcDestroy int
 
 // abcDataClass is _abc._abc_data, made at first use.
 func (r *Runtime) abcDataClass() (Value, error) {
-	if r.abcData[0] == 0 {
+	if r.abcData.Kind == 0 {
 		doc, err := r.newStr("Internal state held by ABC machinery.")
 		if err != nil {
 			return Value{}, err
@@ -61,8 +61,8 @@ func (r *Runtime) abcImpl(self Value) (Value, error) {
 }
 
 func (r *Runtime) abcField(impl Value, key string) Value {
-	if cell, off, ok := r.privateEntry(mem.Ref(impl[1]), key); ok {
-		return r.heap.EntryRaw(cell, off).Pair()
+	if cell, off, ok := r.privateEntry(mem.Ref(impl.Payload), key); ok {
+		return r.heap.EntryRaw(cell, off)
 	}
 	return None
 }
@@ -71,7 +71,7 @@ func (r *Runtime) abcField(impl Value, key string) Value {
 // that takes none is in no set.
 func (r *Runtime) abcInWeakSet(impl Value, key string, obj Value) (bool, error) {
 	set := r.abcField(impl, key)
-	if set[0] != model.KSet || r.setUsed(mem.Ref(set[1])) == 0 {
+	if set.Kind != model.KSet || r.setUsed(mem.Ref(set.Payload)) == 0 {
 		return false, nil
 	}
 	if !r.weakable(obj) {
@@ -89,7 +89,7 @@ func (r *Runtime) abcInWeakSet(impl Value, key string, obj Value) (bool, error) 
 // use, whose callback takes it out of the set (through a weak reference to the set) when obj goes.
 func (r *Runtime) abcAddToWeakSet(impl Value, key string, obj Value) error {
 	set := r.abcField(impl, key)
-	if set[0] != model.KSet {
+	if set.Kind != model.KSet {
 		var err error
 		if set, err = r.newSet(); err != nil {
 			return err
@@ -104,7 +104,7 @@ func (r *Runtime) abcAddToWeakSet(impl Value, key string, obj Value) error {
 		return err
 	}
 	r.hold(wr)
-	cb, err := r.newMethod(model.KMeth, Value{model.KBuiltin, uint64(abcDestroy)}, wr)
+	cb, err := r.newMethod(model.KMeth, Value{Kind: model.KBuiltin, Payload: uint64(abcDestroy)}, wr)
 	if err != nil {
 		return err
 	}
@@ -114,13 +114,13 @@ func (r *Runtime) abcAddToWeakSet(impl Value, key string, obj Value) error {
 		return err
 	}
 	r.hold(ref)
-	return r.setAdd(mem.Ref(set[1]), ref)
+	return r.setAdd(mem.Ref(set.Payload), ref)
 }
 
 // abcClear empties the set under key, if there is one.
 func (r *Runtime) abcClear(impl Value, key string) error {
-	if set := r.abcField(impl, key); set[0] == model.KSet {
-		return r.setClear(mem.Ref(set[1]))
+	if set := r.abcField(impl, key); set.Kind == model.KSet {
+		return r.setClear(mem.Ref(set.Payload))
 	}
 	return nil
 }
@@ -165,7 +165,7 @@ func (r *Runtime) abcComputeAbstracts(self Value) error {
 		if ok, err := r.isAbstract(v); err != nil {
 			return err
 		} else if ok {
-			if err := r.setAdd(mem.Ref(abstracts[1]), k); err != nil {
+			if err := r.setAdd(mem.Ref(abstracts.Payload), k); err != nil {
 				return err
 			}
 		}
@@ -174,7 +174,7 @@ func (r *Runtime) abcComputeAbstracts(self Value) error {
 	if err != nil {
 		return err
 	}
-	if bases[0] != model.KTuple {
+	if bases.Kind != model.KTuple {
 		return raise("TypeError", "__bases__ is not tuple")
 	}
 	for _, b := range r.tupleItems(bases) {
@@ -204,7 +204,7 @@ func (r *Runtime) abcComputeAbstracts(self Value) error {
 			if ok, err := r.isAbstract(v); err != nil {
 				return err
 			} else if ok {
-				if err := r.setAdd(mem.Ref(abstracts[1]), k); err != nil {
+				if err := r.setAdd(mem.Ref(abstracts.Payload), k); err != nil {
 					return err
 				}
 			}
@@ -220,14 +220,14 @@ func (r *Runtime) abcComputeAbstracts(self Value) error {
 // setCollectionFlag is set_collection_flag_recursive: child and its subclasses take flag, but an
 // immutable type and those that have it already.
 func (r *Runtime) setCollectionFlag(child Value, flag uint64) error {
-	if child[0] != model.KClass || r.typeFlags(child)&tpImmutable != 0 || r.typeFlags(child)&collectionFlags == flag {
+	if child.Kind != model.KClass || r.typeFlags(child)&tpImmutable != 0 || r.typeFlags(child)&collectionFlags == flag {
 		return nil
 	}
 	if err := r.setFnProp(child, pkCollection, rawInt(int64(flag))); err != nil {
 		return err
 	}
 	for _, w := range r.subclasses[child] {
-		if c := r.weakTarget(w); c[0] != model.KNone {
+		if c := r.weakTarget(w); c.Kind != model.KNone {
 			if err := r.setCollectionFlag(c, flag); err != nil {
 				return err
 			}
@@ -239,8 +239,8 @@ func (r *Runtime) setCollectionFlag(child Value, flag uint64) error {
 func init() {
 	abcDestroy = methodFn("_destroy", func(r *Runtime, args []Value) (Value, error) {
 		// The weak reference to the set, then the dead weak reference to take out of it.
-		if set := r.weakTarget(args[0]); set[0] == model.KSet {
-			if _, err := r.setDiscard(mem.Ref(set[1]), args[1]); err != nil {
+		if set := r.weakTarget(args[0]); set.Kind == model.KSet {
+			if _, err := r.setDiscard(mem.Ref(set.Payload), args[1]); err != nil {
 				return Value{}, err
 			}
 		}
@@ -275,16 +275,16 @@ func init() {
 		if err := r.setAttr(self, "_abc_impl", data); err != nil {
 			return Value{}, err
 		}
-		if self[0] != model.KClass {
+		if self.Kind != model.KClass {
 			return None, nil
 		}
-		d := r.clsDict(mem.Ref(self[1]))
+		d := r.clsDict(mem.Ref(self.Payload))
 		flags, ok := r.dictGetStr(d, "__abc_tpflags__")
 		if !ok {
 			return None, nil
 		}
-		if flags[0] == model.KInt {
-			v := uint64(int64(flags[1]))
+		if flags.Kind == model.KInt {
+			v := uint64(int64(flags.Payload))
 			if v&collectionFlags == collectionFlags {
 				return Value{}, raise("TypeError", "__abc_tpflags__ cannot be both Py_TPFLAGS_SEQUENCE and Py_TPFLAGS_MAPPING")
 			}
@@ -359,7 +359,7 @@ func init() {
 		}
 		subtype := r.classOf(inst)
 		if subtype == sub {
-			if int64(r.abcField(impl, pkAbcNegVersion)[1]) == r.abcInvalidation {
+			if int64(r.abcField(impl, pkAbcNegVersion).Payload) == r.abcInvalidation {
 				if ok, err := r.abcInWeakSet(impl, pkAbcNegCache, sub); err != nil || ok {
 					return Bool(false), err
 				}
@@ -392,7 +392,7 @@ func init() {
 		if ok, err := r.abcInWeakSet(impl, pkAbcCache, sub); err != nil || ok {
 			return Bool(ok), err
 		}
-		if int64(r.abcField(impl, pkAbcNegVersion)[1]) < r.abcInvalidation {
+		if int64(r.abcField(impl, pkAbcNegVersion).Payload) < r.abcInvalidation {
 			if err := r.abcClear(impl, pkAbcNegCache); err != nil {
 				return Value{}, err
 			}
@@ -413,7 +413,7 @@ func init() {
 		case Bool(false):
 			return Bool(false), r.abcAddToWeakSet(impl, pkAbcNegCache, sub)
 		}
-		if ok[0] != model.KNotImplemented {
+		if ok.Kind != model.KNotImplemented {
 			return Value{}, raise("AssertionError", "__subclasshook__ must return either False, True, or NotImplemented")
 		}
 		// 4. A direct subclass.
@@ -423,10 +423,10 @@ func init() {
 			}
 		}
 		// 5. A subclass of a registered class.
-		if reg := r.abcField(impl, pkAbcRegistry); reg[0] == model.KSet {
-			for _, w := range r.setEntries(mem.Ref(reg[1])) {
+		if reg := r.abcField(impl, pkAbcRegistry); reg.Kind == model.KSet {
+			for _, w := range r.setEntries(mem.Ref(reg.Payload)) {
 				rc := r.weakTarget(w.key)
-				if rc[0] == model.KNone {
+				if rc.Kind == model.KNone {
 					continue
 				}
 				if ok, err := r.issubclass(sub, rc); err != nil {
@@ -469,9 +469,9 @@ func init() {
 				return Value{}, err
 			}
 			r.hold(s)
-			if src := r.abcField(impl, k); src[0] == model.KSet {
-				for _, e := range r.setEntries(mem.Ref(src[1])) {
-					if err := r.setAdd(mem.Ref(s[1]), e.key); err != nil {
+			if src := r.abcField(impl, k); src.Kind == model.KSet {
+				for _, e := range r.setEntries(mem.Ref(src.Payload)) {
+					if err := r.setAdd(mem.Ref(s.Payload), e.key); err != nil {
 						return Value{}, err
 					}
 				}

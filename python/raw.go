@@ -14,7 +14,7 @@ import (
 // Its kind and payload are two fields, not a pyrt.Value, so that a Raw goes in registers.
 type Raw struct{ k, p uint64 }
 
-func raw(v pyrt.Value) Raw { return Raw{v[0], v[1]} }
+func raw(v pyrt.Value) Raw { return Raw{v.Kind, v.Payload} }
 
 // val is x as the runtime holds it: kind 0, an unbound local's, is no argument's or result's, and
 // stands for None.
@@ -22,7 +22,7 @@ func (x Raw) val() pyrt.Value {
 	if x.k == model.KUnbound {
 		return pyrt.None
 	}
-	return pyrt.Value{x.k, x.p}
+	return pyrt.Value{Kind: x.k, Payload: x.p}
 }
 
 // IsNone reports whether x is None.

@@ -13,7 +13,7 @@ import (
 // attribute values or its materialized dict, then its class, then what its builtin base visits.
 // Atomic objects visit nothing.
 func (r *Runtime) referents(v Value) ([]Value, error) {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone, model.KBool, model.KInt, model.KFloat, value.KindString, model.KBytes, value.KindBigInt,
 		model.KComplex, model.KByteArray, model.KType, model.KRange, model.KNotImplemented, model.KEllipsis:
 		return nil, nil
@@ -28,10 +28,10 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 	case model.KSet, model.KFrozenSet:
 		return r.items(v)
 	case model.KDict:
-		keys, vals := r.dictRecords(mem.Ref(v[1]))
+		keys, vals := r.dictRecords(mem.Ref(v.Payload))
 		strKeys := true
 		for _, k := range keys {
-			strKeys = strKeys && k[0] == value.KindString
+			strKeys = strKeys && k.Kind == value.KindString
 		}
 		var out []Value
 		for i := range vals {
@@ -42,22 +42,22 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 		}
 		return out, nil
 	case model.KObj:
-		ref := mem.Ref(v[1])
+		ref := mem.Ref(v.Payload)
 		var out []Value
 		if cell, off, ok := r.privateEntry(ref, pkDictObj); ok {
-			out = append(out, r.heap.EntryRaw(cell, off).Pair())
+			out = append(out, r.heap.EntryRaw(cell, off))
 		} else {
 			r.heap.ForEachEntry(uint32(ref), func(c uint32, o int, _ uint32) bool {
 				if r.m.ReadU32(mem.Ref(c), o+value.PropFlagsOff)&value.PropPrivate == 0 {
-					out = append(out, r.heap.EntryRaw(c, o).Pair())
+					out = append(out, r.heap.EntryRaw(c, o))
 				}
 				return true
 			})
 		}
-		if cls := r.instClass(ref); cls[0] == model.KClass {
+		if cls := r.instClass(ref); cls.Kind == model.KClass {
 			out = append(out, cls)
 		}
-		if base := r.instBase(ref); base[0] != model.KNone && base[0] != model.KUnbound {
+		if base := r.instBase(ref); base.Kind != model.KNone && base.Kind != model.KUnbound {
 			more, err := r.referents(base)
 			if err != nil {
 				return nil, err
@@ -76,7 +76,7 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 			}
 		}
 		for _, p := range []string{pkDefaults, pkKwDefaults} {
-			if x, ok := r.fnProp(v, p); ok && x[0] != model.KNone {
+			if x, ok := r.fnProp(v, p); ok && x.Kind != model.KNone {
 				out = append(out, x)
 			}
 		}
@@ -88,11 +88,11 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 		if x, ok := r.fnProp(v, pkDict); ok {
 			out = append(out, x)
 		}
-		if x, err := r.getAttr(v, "__closure__"); err == nil && x[0] != model.KNone {
+		if x, err := r.getAttr(v, "__closure__"); err == nil && x.Kind != model.KNone {
 			out = append(out, x)
 		}
 		for _, p := range []string{pkAnnotations, pkTypeParams} {
-			if x, ok := r.fnProp(v, p); ok && x[0] != model.KNone {
+			if x, ok := r.fnProp(v, p); ok && x.Kind != model.KNone {
 				out = append(out, x)
 			}
 		}
@@ -111,13 +111,13 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 	case model.KClass:
 		var out []Value
 		for _, n := range []string{"__dict__", "__mro__", "__bases__", "__base__"} {
-			if x, err := r.getAttr(v, n); err == nil && x[0] != model.KNone {
+			if x, err := r.getAttr(v, n); err == nil && x.Kind != model.KNone {
 				out = append(out, x)
 			}
 		}
 		return out, nil
 	case value.KindBox:
-		if x := r.boxGet(uint32(v[1])); x[0] != model.KUnbound && !value.FromPair(x).IsMissing() {
+		if x := r.boxGet(uint32(v.Payload)); x.Kind != model.KUnbound && !x.IsMissing() {
 			return []Value{x}, nil
 		}
 		return nil, nil
@@ -128,7 +128,7 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 	}
 	var out []Value
 	r.forChildren(c, func(x Value) {
-		if _, ok := counted(x); ok || x[0] == model.KInt || x[0] == model.KFloat || x[0] == value.KindString {
+		if _, ok := counted(x); ok || x.Kind == model.KInt || x.Kind == model.KFloat || x.Kind == value.KindString {
 			out = append(out, x)
 		}
 	})
@@ -139,13 +139,13 @@ func (r *Runtime) referents(v Value) ([]Value, error) {
 // types, object() and code objects are not tracked; a tuple or dict is when something in it may be
 // (CPython untracks one holding only atomic values).
 func (r *Runtime) isTracked(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KType:
 		return false
 	case model.KTuple, model.KDict:
 		var xs []Value
-		if v[0] == model.KDict {
-			keys, vals := r.dictRecords(mem.Ref(v[1]))
+		if v.Kind == model.KDict {
+			keys, vals := r.dictRecords(mem.Ref(v.Payload))
 			xs = append(keys, vals...)
 		} else {
 			xs, _ = r.items(v)
@@ -157,12 +157,12 @@ func (r *Runtime) isTracked(v Value) bool {
 		}
 		return false
 	case model.KObj:
-		cls := r.instClass(mem.Ref(v[1]))
+		cls := r.instClass(mem.Ref(v.Payload))
 		if cls == typeValue(tyObject) {
 			return false
 		}
-		if _, ok := r.structSeqNames[cls[1]]; ok && cls[0] == model.KClass {
-			return r.isTracked(r.instBase(mem.Ref(v[1])))
+		if _, ok := r.structSeqNames[cls.Payload]; ok && cls.Kind == model.KClass {
+			return r.isTracked(r.instBase(mem.Ref(v.Payload)))
 		}
 	}
 	return r.gcType(v)
@@ -171,15 +171,15 @@ func (r *Runtime) isTracked(v Value) bool {
 // mayBeTracked is _PyObject_GC_MAY_BE_TRACKED: x is of a type the collector tracks, and a tuple is
 // tracked itself.
 func (r *Runtime) mayBeTracked(x Value) bool {
-	if x[0] == model.KTuple {
+	if x.Kind == model.KTuple {
 		return r.isTracked(x)
 	}
-	return x[0] == model.KType || r.gcType(x)
+	return x.Kind == model.KType || r.gcType(x)
 }
 
 // gcType says whether v's type is one CPython's collector tracks instances of.
 func (r *Runtime) gcType(v Value) bool {
-	switch v[0] {
+	switch v.Kind {
 	case model.KNone, model.KBool, model.KInt, model.KFloat, value.KindString, model.KBytes, value.KindBigInt,
 		model.KComplex, model.KByteArray, model.KType, model.KRange, model.KNotImplemented, model.KEllipsis:
 		return false

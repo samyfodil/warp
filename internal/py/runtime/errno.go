@@ -24,7 +24,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if err := r.dictSet(mem.Ref(code[1]), Int(e.no), s); err != nil {
+			if err := r.dictSet(mem.Ref(code.Payload), Int(e.no), s); err != nil {
 				return nil, err
 			}
 		}

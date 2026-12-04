@@ -56,7 +56,7 @@ func init() {
 			return Value{}, err
 		}
 		flags := unix.EFD_CLOEXEC
-		if fv := kwOr(kw, args, 1, "flags", Value{}); fv[0] != 0 {
+		if fv := kwOr(kw, args, 1, "flags", Value{}); fv.Kind != 0 {
 			if flags, err = r.clinicInt(fv); err != nil {
 				return Value{}, err
 			}
@@ -97,7 +97,7 @@ func init() {
 			return Value{}, err
 		}
 		flags := uint64(unix.MFD_CLOEXEC)
-		if fv := kwOr(kw, args, 1, "flags", Value{}); fv[0] != 0 {
+		if fv := kwOr(kw, args, 1, "flags", Value{}); fv.Kind != 0 {
 			if flags, err = r.clinicUnsigned(fv, 32); err != nil {
 				return Value{}, err
 			}
@@ -118,7 +118,7 @@ func init() {
 			return Value{}, err
 		}
 		var flags uint64
-		if fv := kwOr(kw, args, 1, "flags", Value{}); fv[0] != 0 {
+		if fv := kwOr(kw, args, 1, "flags", Value{}); fv.Kind != 0 {
 			if flags, err = r.clinicUnsigned(fv, 32); err != nil {
 				return Value{}, err
 			}
