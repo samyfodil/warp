@@ -4,7 +4,6 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
-	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 type export struct {
@@ -156,19 +155,11 @@ func (a *api) lazyStreams() error {
 	if a.streamsLoaded {
 		return nil
 	}
-	streams, err := builtin.Require(a.r, "internal/fs/streams")
-	if err != nil {
+	st := &streams{a: a, r: a.r}
+	if err := st.load(); err != nil {
 		return err
 	}
-	rs, err := streams.Get("ReadStream")
-	if err != nil {
-		return err
-	}
-	ws, err := streams.Get("WriteStream")
-	if err != nil {
-		return err
-	}
-	a.readStream, a.writeStream = rs.Keep(), ws.Keep()
+	a.readStream, a.writeStream = st.readStream, st.writeStream
 	a.fileReadStream, a.fileWriteStream = a.readStream, a.writeStream
 	a.streamsLoaded = true
 	return nil
@@ -246,7 +237,7 @@ func forInKeys(o js.Value) ([]js.Value, error) {
 	return keys, nil
 }
 
-// internals is what node's lib/internal/fs/streams.js requires from internal/fs/utils and
+// internals is what node's lib files require from internal/fs/utils and
 // internal/fs/promises.
 func (a *api) internals() (js.Value, error) {
 	r := a.r
@@ -419,6 +410,7 @@ func (a *api) build(module js.Value) error {
 		return err
 	}
 	a.r.SetData(internalsKey{}, internals.Keep())
+	a.r.SetData(apiKey{}, a)
 	return module.Set("exports", exports)
 }
 

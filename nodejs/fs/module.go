@@ -10,9 +10,8 @@
 // event loop still gets the callback API: the operation runs in place and the callback runs as a job.
 //
 // The streams (createReadStream / createWriteStream, ReadStream / WriteStream,
-// FileHandle.createReadStream / createWriteStream) are node's own lib/internal/fs/streams.js
-// (lib/), run by the builtin loader over this package's functions; FileHandle.readLines is readline's
-// Interface over such a stream, as in node.
+// FileHandle.createReadStream / createWriteStream) are node's lib/internal/fs/streams.js in Go
+// (streams.go); FileHandle.readLines is readline's Interface over such a stream, as in node.
 //
 // Stubbed (they need a watcher or are not ported): watch, watchFile, unwatchFile, opendir / Dir,
 // cp, fs.promises.watch. Each throws ERR_METHOD_NOT_IMPLEMENTED.
@@ -44,6 +43,8 @@ const ModuleName = "fs"
 var lib embed.FS
 
 type internalsKey struct{}
+
+type apiKey struct{}
 
 type binding struct {
 	r  *js.Runtime
@@ -99,6 +100,7 @@ func init() {
 		v, _ := r.Data(internalsKey{}).(js.Value)
 		return v, nil
 	})
+	builtin.RegisterInternal("internal/fs/streams", loadStreams)
 	builtin.RegisterConstants("fs", constantsObject)
 	builtin.RegisterBinding("fs", fsBinding)
 	require.RegisterCoreModule(ModuleName, Require)
@@ -113,6 +115,22 @@ func init() {
 		}
 		return module.Set("exports", promises)
 	})
+}
+
+// loadStreams is node's internal/fs/streams: the ReadStream and WriteStream classes of fs.
+func loadStreams(r *js.Runtime, module js.Value) error {
+	if _, err := require.Require(r, ModuleName); err != nil {
+		return err
+	}
+	a, _ := r.Data(apiKey{}).(*api)
+	if err := a.lazyStreams(); err != nil {
+		return err
+	}
+	exports, err := a.options("ReadStream", a.readStream, "WriteStream", a.writeStream)()
+	if err != nil {
+		return err
+	}
+	return module.Set("exports", exports)
 }
 
 // fsBinding is the part of node's internalBinding('fs') (src/node_file.cc) the ported modules call
