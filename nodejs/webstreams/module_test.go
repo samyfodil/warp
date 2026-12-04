@@ -53,3 +53,6 @@ func TestOrderTicks(t *testing.T) {
 		})
 	}
 }
+
+// A BYOB request's respond checks bytesWritten as node does, before any conversion.
+func TestRespondArgument(t *testing.T) { nodetest.Check(t, "testdata/respond.js", nil) }

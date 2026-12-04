@@ -1,0 +1,14 @@
+undefined TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received undefined
+zero TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received 0
+NaN TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received NaN
+empty TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received ''
+null TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received null
+three ok false 3
+nine RangeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received 9
+infinity RangeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received Infinity
+string ok false 4
+object ok false 2
+closed zero ok true 0
+closed one TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received 1
+closed string TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received '0'
+closed -0 ok true 0

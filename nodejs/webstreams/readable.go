@@ -1576,6 +1576,33 @@ func (m *realm) byteRespond(controller js.Value, bytesWritten int) error {
 	return m.byteRespondInternal(controller, bytesWritten)
 }
 
+// bytesWritten is respond's argument as node's readableByteStreamControllerRespond checks it, with
+// no conversion first: 0 in a closed stream; else truthy, and within the view. Past those checks a
+// value node would carry on with (a negative or fractional one, a string) gets the [EnforceRange]
+// unsigned long long conversion.
+func (m *realm) bytesWritten(controller, v js.Value) (int, error) {
+	_, s := m.byteStream(controller)
+	if s.state() == stateClosed {
+		if f, _ := v.ToNumber(); v.IsNumber() && f == 0 {
+			return 0, nil
+		}
+		return 0, webidl.InvalidArgValue(m.r, "bytesWritten", v, "is invalid")
+	}
+	if !v.ToBoolean() {
+		return 0, webidl.InvalidArgValue(m.r, "bytesWritten", v, "is invalid")
+	}
+	f, err := v.ToNumber()
+	if err != nil {
+		return 0, err
+	}
+	if first := m.pendingAt(controller, 0); float64(first.bytesFilled())+f > float64(first.byteLength()) {
+		return 0, webidl.Coded(m.r, "RangeError", "ERR_INVALID_ARG_VALUE", "The argument 'bytesWritten' is invalid. Received %s",
+			webidl.Inspect(m.r, v))
+	}
+	n, err := webidl.UnsignedLongLong(m.r, m.val(f), true, "bytesWritten")
+	return int(n), err
+}
+
 func (m *realm) byteRespondWithNewView(controller, view js.Value) error {
 	_, s := m.byteStream(controller)
 	first := m.pendingAt(controller, 0)
@@ -2015,10 +2042,6 @@ func (m *realm) defineReadable() error {
 		if err := brThis(call); err != nil {
 			return js.Value{}, err
 		}
-		n, err := webidl.UnsignedLongLong(r, call.Argument(0), true, "bytesWritten")
-		if err != nil {
-			return js.Value{}, err
-		}
 		controller := field(call.This, fController)
 		if controller.IsUndefined() {
 			return js.Value{}, m.throwInvalidState("This BYOB request has been invalidated")
@@ -2030,7 +2053,11 @@ func (m *realm) defineReadable() error {
 		if m.isDetached(buf) {
 			return js.Value{}, m.throwInvalidState("Viewed ArrayBuffer is detached")
 		}
-		return js.Value{}, m.byteRespond(controller, int(n))
+		n, err := m.bytesWritten(controller, call.Argument(0))
+		if err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, m.byteRespond(controller, n)
 	}); err != nil {
 		return err
 	}
