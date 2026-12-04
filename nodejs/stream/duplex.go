@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -16,7 +17,7 @@ type duplexMod struct {
 	wm *writableMod
 
 	ctor, proto, tctor, tproto, pctor, pproto js.Value
-	objectAssign, kCallback, final, prefinish js.Value
+	kCallback, final, prefinish               js.Value
 	passTransform                             js.Value
 
 	constructDone, transformDone, flushDone *js.FunctionTemplate
@@ -225,7 +226,7 @@ func (m *duplexMod) transformInit(this, options js.Value) error {
 			if err != nil {
 				return err
 			}
-			if _, err := m.objectAssign.Call(js.Value{}, o, options); err != nil {
+			if err := goutil.CopyDataProperties(o, options); err != nil {
 				return err
 			}
 			whwm, err := options.Get("writableHighWaterMark")
@@ -239,7 +240,7 @@ func (m *duplexMod) transformInit(this, options js.Value) error {
 				name string
 				v    js.Value
 			}{{"highWaterMark", m.u.null()}, {"readableHighWaterMark", r.Number(0)}, {"writableHighWaterMark", whwm}} {
-				if err := o.Set(p.name, p.v); err != nil {
+				if err := o.DefineDataProperty(p.name, p.v, true, true, true); err != nil {
 					return err
 				}
 			}
@@ -474,9 +475,6 @@ func newDuplex(r *js.Runtime) (*duplexMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.objectAssign, err = prim.Get("ObjectAssign"); err != nil {
-		return nil, err
-	}
 	getDescriptor, err := prim.Get("ObjectGetOwnPropertyDescriptor")
 	if err != nil {
 		return nil, err
@@ -489,7 +487,7 @@ func newDuplex(r *js.Runtime) (*duplexMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.objectAssign, m.kCallback = m.objectAssign.Keep(), kCallback.Keep()
+	m.kCallback = kCallback.Keep()
 	for _, t := range []struct {
 		dst    **js.FunctionTemplate
 		length int

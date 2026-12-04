@@ -10,6 +10,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // Argument handling: node's lib/internal/fs/utils.js.
@@ -312,29 +313,18 @@ func (a *api) abortError(cause js.Value) error {
 	return a.r.Throw(e)
 }
 
-// spread is { ...o }: o's own enumerable properties, copied in order.
-func (a *api) spread(o js.Value) (js.Value, error) {
-	assign, err := a.objectAssign()
-	if err != nil {
-		return js.Value{}, err
-	}
+// spread is { ...srcs[0], ...srcs[1], ... }.
+func (a *api) spread(srcs ...js.Value) (js.Value, error) {
 	target, err := a.r.NewObject()
 	if err != nil {
 		return js.Value{}, err
 	}
-	return assign.Call(js.Value{}, target, o)
-}
-
-func (a *api) objectAssign() (js.Value, error) {
-	g, err := a.r.GlobalObject()
-	if err != nil {
-		return js.Value{}, err
+	for _, src := range srcs {
+		if err := goutil.CopyDataProperties(target, src); err != nil {
+			return js.Value{}, err
+		}
 	}
-	obj, err := g.Get("Object")
-	if err != nil {
-		return js.Value{}, err
-	}
-	return obj.Get("assign")
+	return target, nil
 }
 
 // options makes a plain object of the given properties, in order.

@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/events"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -211,10 +212,10 @@ func (m *readableMod) wrapStatic(src, options js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := opts.Set("objectMode", om); err != nil {
+	if err := opts.DefineDataProperty("objectMode", om, true, true, true); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := m.objectAssign.Call(js.Value{}, opts, options); err != nil {
+	if err := goutil.CopyDataProperties(opts, options); err != nil {
 		return js.Value{}, err
 	}
 	data, err := r.NewArray(src)
@@ -225,7 +226,7 @@ func (m *readableMod) wrapStatic(src, options js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := opts.Set("destroy", destroy); err != nil {
+	if err := opts.DefineDataProperty("destroy", destroy, true, true, true); err != nil {
 		return js.Value{}, err
 	}
 	readable, err := r.New(m.ctor, opts)
@@ -342,7 +343,6 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 			return get("internal/errors", "codes", "ERR_STREAM_UNSHIFT_AFTER_END_EVENT")
 		}},
 		{&m.set, func() (js.Value, error) { return primordial("SafeSet") }},
-		{&m.objectAssign, func() (js.Value, error) { return primordial("ObjectAssign") }},
 		{&m.parseInt, func() (js.Value, error) { return primordial("NumberParseInt") }},
 	} {
 		if *x.dst, err = x.f(); err != nil {

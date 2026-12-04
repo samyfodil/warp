@@ -21,7 +21,7 @@ type readableMod struct {
 	eeOn, eeRemoveListener, eeRemoveAll                   js.Value
 	buffer, bufferFrom, bufferAlloc, bufferProto          js.Value
 	bufferAllocUnsafe, bufferIsEncoding                   js.Value
-	stringDecoder, set, objectAssign                      js.Value
+	stringDecoder, set                                    js.Value
 	parseInt, addAbortSignal, eos                         js.Value
 	errUnknownEncoding, errInvalidArgType                 js.Value
 	errMethodNotImplemented, errOutOfRange                js.Value

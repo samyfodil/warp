@@ -3,6 +3,7 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -378,10 +379,10 @@ func (m *readableMod) from(ctor, iterable, opts js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("objectMode", r.Bool(true)); err != nil {
+		if err := o.DefineDataProperty("objectMode", r.Bool(true), true, true, true); err != nil {
 			return js.Value{}, err
 		}
-		if _, err := m.objectAssign.Call(js.Value{}, o, opts); err != nil {
+		if err := goutil.CopyDataProperties(o, opts); err != nil {
 			return js.Value{}, err
 		}
 		data, err := r.NewArray(iterable)
@@ -392,7 +393,7 @@ func (m *readableMod) from(ctor, iterable, opts js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := o.Set("read", read); err != nil {
+		if err := o.DefineDataProperty("read", read, true, true, true); err != nil {
 			return js.Value{}, err
 		}
 		return r.New(ctor, o)
@@ -432,13 +433,13 @@ func (m *readableMod) from(ctor, iterable, opts js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("objectMode", r.Bool(true)); err != nil {
+	if err := o.DefineDataProperty("objectMode", r.Bool(true), true, true, true); err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("highWaterMark", m.num(1)); err != nil {
+	if err := o.DefineDataProperty("highWaterMark", m.num(1), true, true, true); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := m.objectAssign.Call(js.Value{}, o, opts); err != nil {
+	if err := goutil.CopyDataProperties(o, opts); err != nil {
 		return js.Value{}, err
 	}
 	readable, err := r.New(ctor, o)

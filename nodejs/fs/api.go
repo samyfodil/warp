@@ -655,15 +655,7 @@ func (a *api) rmdirOptions(options js.Value, rm bool) (recursive, force bool, er
 		if err := errors.ValidateObject(a.r, options, "options", 0); err != nil {
 			return false, false, err
 		}
-		assign, err := a.objectAssign()
-		if err != nil {
-			return false, false, err
-		}
-		target, err := a.r.NewObject()
-		if err != nil {
-			return false, false, err
-		}
-		if o, err = assign.Call(js.Value{}, target, o, options); err != nil {
+		if o, err = a.spread(o, options); err != nil {
 			return false, false, err
 		}
 	}

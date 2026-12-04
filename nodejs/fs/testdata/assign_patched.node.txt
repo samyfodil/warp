@@ -1,0 +1,5 @@
+read hello
+rm false
+rmdir false
+handle stream from a handle
+done

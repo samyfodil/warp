@@ -32,6 +32,10 @@ func TestPipeline(t *testing.T) { nodetest.Check(t, "testdata/pipeline.js", nil)
 // readable last stream, late errors, web streams, and the argument and return value errors.
 func TestPipelinePaths(t *testing.T) { nodetest.Check(t, "testdata/pipeline_paths.js", nil) }
 
+// The option spreads of Readable.from, Readable.wrap and Transform define options' keys on a
+// fresh object: no setter runs and an own __proto__ key stays a key.
+func TestOptionsSpread(t *testing.T) { nodetest.Check(t, "testdata/options_spread.js", nil) }
+
 // The Readable operators and their validation and abort.
 func TestOperators(t *testing.T) { nodetest.Check(t, "testdata/operators.js", nil) }
 

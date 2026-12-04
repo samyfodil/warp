@@ -47,6 +47,9 @@ func TestPromises(t *testing.T) { check(t, "testdata/promises.js") }
 // pipeline copies, the fd option, the FileHandle streams and readLines, fs.writev.
 func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
 
+// fs's option spreads do not go through Object.assign, which a program may replace.
+func TestAssignPatched(t *testing.T) { check(t, "testdata/assign_patched.js") }
+
 // Stats.birthtime is the creation time, which a chmod does not move, through every stat call.
 func TestBirthtime(t *testing.T) { check(t, "testdata/birthtime.js") }
 

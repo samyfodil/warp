@@ -1,0 +1,5 @@
+setters checked
+from iterable null
+from string 16
+wrap 16
+transform false false 0

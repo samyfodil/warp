@@ -533,7 +533,7 @@ func (a *api) streamOptions(this, options js.Value) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	return o, o.Set("fd", this)
+	return o, o.DefineDataProperty("fd", this, true, true, true)
 }
 
 func (a *api) fhCreateReadStream(c js.FunctionCall) (js.Value, error) {
