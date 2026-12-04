@@ -47,6 +47,10 @@ func TestPromises(t *testing.T) { check(t, "testdata/promises.js") }
 // pipeline copies, the fd option, the FileHandle streams and readLines, fs.writev.
 func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
 
+// Every path of the fs streams: class shape, option validation, the fs override, a patched open(),
+// destroying during I/O, flush, autoClose false, signal, positions and FileHandle streams.
+func TestStreamPaths(t *testing.T) { check(t, "testdata/streams_paths.js") }
+
 // fs's option spreads do not go through Object.assign, which a program may replace.
 func TestAssignPatched(t *testing.T) { check(t, "testdata/assign_patched.js") }
 
