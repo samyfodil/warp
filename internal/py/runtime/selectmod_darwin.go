@@ -68,7 +68,7 @@ func init() {
 		var extra []moduleConst
 		for i := 0; i < len(members); i++ {
 			if members[i].name == "fromfd" {
-				cm, err := r.newDesc(descClass, Value{model.KBuiltin, uint64(members[i].id)}, None, None)
+				cm, err := r.newDesc(descClass, Value{Kind: model.KBuiltin, Payload: uint64(members[i].id)}, None, None)
 				if err != nil {
 					return nil, err
 				}
@@ -296,7 +296,7 @@ func keventInit() {
 			}
 			o, err := r.keventSelf(args[1], c.name)
 			if err != nil {
-				return Value{model.KNotImplemented, 0}, nil
+				return Value{Kind: model.KNotImplemented, Payload: 0}, nil
 			}
 			cmp := func(a, b int64) int {
 				switch {
