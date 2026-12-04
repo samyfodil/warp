@@ -4723,7 +4723,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 // temporaries start at r0.
 type funcCompiler struct {
 	// body is the function's own statement list (the closure splice's bet scan reads it); closureBets
-	// caches that scan per name; aliasBoxes marks the box registers a closure splice bound (their
+	// caches that scan, for every name; aliasBoxes marks the box registers a closure splice bound (their
 	// OpGetBox/OpSetBox are unkeyed); closureSpliceDepth > 0 while a closure-spliced body compiles.
 	body               []ast.Stmt
 	closureBets        map[string][]ast.Expr
