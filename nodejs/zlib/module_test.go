@@ -16,3 +16,7 @@ func TestZlibInFlight(t *testing.T) { nodetest.Check(t, "testdata/inflight.js", 
 
 // CompressionStream and DecompressionStream: zlib streams behind web stream pairs.
 func TestCompressionStreams(t *testing.T) { nodetest.Check(t, "testdata/compression.js", nil) }
+
+// zlib's classes and helpers on their less travelled paths: options, instance and export shape,
+// flush, params, reset, close, maxOutputLength, input conversion, early ends and errors.
+func TestZlibPaths(t *testing.T) { nodetest.Check(t, "testdata/zlib_paths.js", nil) }
