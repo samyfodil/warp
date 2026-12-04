@@ -63,3 +63,14 @@ func (s Marks) DiffAbove(o Marks, from Ref) string {
 	}
 	return ""
 }
+
+// Unkept is the first cell o marks that the memory neither marks nor pins: one a sweep would free
+// now although the marking o saved reached it.
+func (m *Memory) Unkept(o Marks) (Ref, bool) {
+	for w, x := range o.words[:min(len(o.words), len(m.markBits))] {
+		if d := x &^ (m.markBits[w] | m.pinBits[w]); d != 0 {
+			return Ref(m.heapBase + uintptr(w*64+bits.TrailingZeros64(d))*8), true
+		}
+	}
+	return 0, false
+}

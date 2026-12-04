@@ -389,3 +389,34 @@ func TestGenerationalCountPrefixedYoungOnly(t *testing.T) {
 	}
 	m.Sweep()
 }
+
+func TestGenerationalForgetAndUnkept(t *testing.T) {
+	w := newGenWorld(t, true, 6)
+	m := w.m
+	old := w.alloc()
+	w.roots = []Ref{old}
+	w.collect(false)
+	m.Barrier(old)
+	m.Forget(old)
+	m.Forget(old)
+	if len(m.Remembered()) != 0 || m.Cell(old).GCFlags&FlagRemembered != 0 {
+		t.Fatal("Forget left the cell remembered")
+	}
+	a, p := w.alloc(), w.alloc()
+	m.Pin(p)
+	m.Mark(a)
+	m.Mark(p)
+	reached := m.SaveMarks()
+	m.Unmark(a)
+	m.Unmark(p)
+	if m.IsMarked(a) || m.IsMarked(p) {
+		t.Fatal("Unmark left a mark")
+	}
+	if c, ok := m.Unkept(reached); !ok || c != a {
+		t.Fatalf("Unkept = %d %v, want the unmarked, unpinned %d", c, ok, a)
+	}
+	m.Mark(a)
+	if c, ok := m.Unkept(reached); ok {
+		t.Fatalf("Unkept = %d with every reached cell marked or pinned", c)
+	}
+}

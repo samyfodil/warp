@@ -170,6 +170,14 @@ func (m *Memory) clearRemembered() {
 	m.remembered = m.remembered[:0]
 }
 
+// Forget takes the cell at ref out of the remembered set, if it is in it: what it holds no longer
+// keeps anything (its owner died).
+func (m *Memory) Forget(ref Ref) {
+	if m.cellAt(uintptr(ref)).GCFlags&FlagRemembered != 0 {
+		m.forget(ref)
+	}
+}
+
 // forget takes ref out of the remembered set: the cell dies. The set is scanned from its end, where
 // the cells remembered last are; it holds what was stored into since the last collection.
 func (m *Memory) forget(ref Ref) {
@@ -183,6 +191,10 @@ func (m *Memory) forget(ref Ref) {
 		}
 	}
 }
+
+// Unmark unmarks the cell at ref: in generational mode, a cell a runtime keeps from the free-list
+// although it died must not stay old.
+func (m *Memory) Unmark(ref Ref) { m.clearMark(ref) }
 
 // clearMark unmarks the cell at ref, which is being freed: a mark kept past a collection must never
 // outlive its cell, as the block may be split differently when it is taken again.
