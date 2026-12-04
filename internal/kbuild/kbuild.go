@@ -27,6 +27,9 @@ type Def struct {
 	// makes each Python binding's Go entry run it (Binding.GoName), and the Go body is built only for
 	// the architectures jitcore has no machine code for.
 	Core bool
+	// Mutates is a kernel that stores into a container its builtin's Go entry remembers when it is
+	// sealed (py/runtime core).
+	Mutates bool
 	// Window is, for a variadic JavaScript builtin that folds its arguments (Math.min), how many a
 	// run reads: the Go entry folds a longer call a window at a time, the answer of one the first
 	// argument of the next.

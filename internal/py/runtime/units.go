@@ -20,6 +20,9 @@ import (
 type codeUnit struct {
 	art  *bytecode.Artifact
 	base int
+	// tenured is set for the units that exist when start-up is sealed (tenureStartup): code and
+	// functions of the sealed heap run them.
+	tenured bool
 	// calls is what a call of each function reads (fnCalls), computed once. deaths are each function's
 	// temporaries' last instructions (liveness.TempDeaths), made at its first run; nil without.
 	calls  []fnCall
@@ -362,7 +365,7 @@ func (r *Runtime) dropUnits(live map[*codeUnit]bool, resurrected bool, mark func
 	r.tracer.Drain()
 	r.zzMarkDiff(pre, preWeak, pools)
 	for fi, c := range r.codeObjs {
-		if fi >= len(r.art.Funcs) && !r.m.IsMarked(mem.Ref(c.Payload)) {
+		if fi >= len(r.art.Funcs) && !r.marked(mem.Ref(c.Payload)) {
 			r.disown(c)
 			delete(r.codeObjs, fi)
 		}
@@ -375,7 +378,7 @@ func (r *Runtime) dropUnits(live map[*codeUnit]bool, resurrected bool, mark func
 func (r *Runtime) liveUnits() map[*codeUnit]bool {
 	live := map[*codeUnit]bool{r.units[0]: true}
 	for _, u := range r.units {
-		if u.pending {
+		if u.pending || u.tenured {
 			live[u] = true
 		}
 	}
@@ -384,7 +387,7 @@ func (r *Runtime) liveUnits() map[*codeUnit]bool {
 			live[r.unitOf(fi)] = true
 		}
 	}
-	r.m.Walk(func(ref mem.Ref, h *mem.CellHeader) bool {
+	r.m.WalkYoung(func(ref mem.Ref, h *mem.CellHeader) bool {
 		if !r.m.IsMarked(ref) {
 			return true
 		}
@@ -408,7 +411,7 @@ func (r *Runtime) liveUnits() map[*codeUnit]bool {
 		}
 	}
 	for fi, c := range r.codeObjs {
-		if fi >= len(r.art.Funcs) && r.m.IsMarked(mem.Ref(c.Payload)) {
+		if fi >= len(r.art.Funcs) && r.marked(mem.Ref(c.Payload)) {
 			note(fi)
 		}
 	}

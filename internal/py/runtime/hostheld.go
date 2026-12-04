@@ -27,7 +27,7 @@ func (r *Runtime) hostHeldDied(obj mem.Ref) {
 // hostHeldPass lets go of what the objects a collection finds dead hold of the host's.
 func (r *Runtime) hostHeldPass() {
 	for obj := range r.hostHeld {
-		if !r.m.IsMarked(obj) && !r.m.IsPinned(obj) {
+		if !r.marked(obj) {
 			r.hostHeldDied(obj)
 		}
 	}

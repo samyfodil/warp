@@ -175,6 +175,7 @@ func (r *Runtime) icSet(s *icSites, e int, kind, version, owner, key, index, aux
 	r.setICWord(s, e, value.PyICKeyOff, key)
 	r.setICWord(s, e, value.PyICIndexOff, index)
 	r.setICWord(s, e, value.PyICAuxOff, aux)
+	r.m.Barrier(s.cell)
 	r.m.WriteSlot(s.cell+mem.CellHeaderSize+mem.Ref(e+value.PyICValueOff), v.Pair())
 	r.setICWord(s, e, value.PyICKindOff, kind|n<<8)
 }

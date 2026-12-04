@@ -9,9 +9,9 @@ import (
 )
 
 func init() {
-	kbuild.Register(kbuild.Def{Name: "PySetAdd", Core: true, Py: []kbuild.Binding{{Holder: "set", Name: "add"}}, Build: pySetAddCore})
-	kbuild.Register(kbuild.Def{Name: "PySetDiscard", Core: true, Py: []kbuild.Binding{{Holder: "set", Name: "discard"}}, Build: func(b *kbuild.B) { pySetRemoveCore(b, "discard", false) }})
-	kbuild.Register(kbuild.Def{Name: "PySetRemove", Core: true, Py: []kbuild.Binding{{Holder: "set", Name: "remove"}}, Build: func(b *kbuild.B) { pySetRemoveCore(b, "remove", true) }})
+	kbuild.Register(mutating(kbuild.Def{Name: "PySetAdd", Core: true, Py: []kbuild.Binding{{Holder: "set", Name: "add"}}, Build: pySetAddCore}, 0, model.KSet))
+	kbuild.Register(mutating(kbuild.Def{Name: "PySetDiscard", Core: true, Py: []kbuild.Binding{{Holder: "set", Name: "discard"}}, Build: func(b *kbuild.B) { pySetRemoveCore(b, "discard", false) }}, 0, model.KSet))
+	kbuild.Register(mutating(kbuild.Def{Name: "PySetRemove", Core: true, Py: []kbuild.Binding{{Holder: "set", Name: "remove"}}, Build: func(b *kbuild.B) { pySetRemoveCore(b, "remove", true) }}, 0, model.KSet))
 }
 
 // pySetProbeCore probes the table of set Arg(0) for key Arg(1) as py/runtime setLookup and

@@ -130,7 +130,7 @@ type xmlParser struct {
 // (xmlparse_dealloc).
 func (r *Runtime) xmlParserPass() {
 	for id, x := range r.xmlParsers {
-		if ref := mem.Ref(x.self.Payload); !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
+		if ref := mem.Ref(x.self.Payload); !r.marked(ref) {
 			x.p.Free()
 			delete(r.xmlParsers, id)
 		}

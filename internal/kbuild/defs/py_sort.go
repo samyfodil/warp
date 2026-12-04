@@ -8,9 +8,9 @@ import (
 )
 
 func init() {
-	kbuild.Register(kbuild.Def{Name: "PyListSort", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "sort"}},
-		Build: func(b *kbuild.B) { pySort(b, false, false) }})
-	kbuild.Register(kbuild.Def{Name: "PyListSortKw", Build: func(b *kbuild.B) { pySort(b, false, true) }})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListSort", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "sort"}},
+		Build: func(b *kbuild.B) { pySort(b, false, false) }}, 0, model.KList))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListSortKw", Build: func(b *kbuild.B) { pySort(b, false, true) }}, 0, model.KList))
 	kbuild.Register(kbuild.Def{Name: "PySorted", Core: true, Py: []kbuild.Binding{{Holder: "builtins", Name: "sorted"}},
 		Build: func(b *kbuild.B) { pySort(b, true, false) }})
 	kbuild.Register(kbuild.Def{Name: "PySortedKw", Build: func(b *kbuild.B) { pySort(b, true, true) }})

@@ -199,6 +199,11 @@ type Runtime struct {
 	// list under zzFreeQuarantine.
 	freeBuf []mem.Ref
 	zzFreed map[mem.Ref]bool
+	// sealedOwner is the sealed object that holds each sealed storage cell (tenureStartup).
+	sealedOwner map[mem.Ref]mem.Ref
+	// sealedWeak is the sealed cells of the lists that hold objects weakly (the finalizer and view
+	// lists as tenureStartup found them): a list that grows later moves to a young cell.
+	sealedWeak map[mem.Ref]bool
 	// zzMarkCheck makes every marking step mark again without the tracer's kind rules and compare
 	// (zzMarkDiff); zzMarkChecks counts the comparisons. Tests set it.
 	zzMarkCheck  bool
@@ -819,6 +824,7 @@ func (r *Runtime) startUp() error {
 			return err
 		}
 	}
+	r.tenureStartup()
 	return nil
 }
 
@@ -1355,6 +1361,7 @@ func (r *Runtime) collect(cycles bool) {
 			}
 		}
 		r.goRoots(mark, unitPass)
+		r.markRemembered()
 		if pe := r.runErr; pe != nil {
 			pe.eachValue(mark)
 		}
@@ -1483,7 +1490,7 @@ func (r *Runtime) collect(cycles bool) {
 	// collection (a group it killed while deaths ran around it) leaves.
 	kept := r.zero[:0]
 	for _, v := range r.zero {
-		if c, _ := counted(v); r.m.IsMarked(c) || r.m.IsPinned(c) {
+		if c, _ := counted(v); r.marked(c) {
 			kept = append(kept, v)
 		}
 	}
@@ -1496,6 +1503,9 @@ func (r *Runtime) collect(cycles bool) {
 	}
 	if zzFreeQuarantine {
 		r.zzCheckFreed()
+	}
+	if r.opts.GCStress && r.m.Tenured() && r.Stats.Collections%stressFullEvery == 0 {
+		r.verifyBarriers()
 	}
 	r.m.Sweep()
 	r.sweptGenerations()
@@ -3037,6 +3047,7 @@ func (r *Runtime) setGlobalAt(name int, v Value) {
 	if v.Kind == model.KUnbound {
 		v = value.Hole
 	}
+	r.m.Barrier(r.globals)
 	at := heap.ElemAddr(uint32(r.globals), uint32(name))
 	r.recount(value.FromPair(r.m.ReadSlot(at)), v)
 	r.m.WriteSlot(at, v.Pair())

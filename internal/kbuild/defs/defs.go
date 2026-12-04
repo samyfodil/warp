@@ -20,6 +20,29 @@ const (
 	mix64Const = 0xff51afd7ed558ccd
 )
 
+// mutating is d for a kernel that stores into a container in argument arg, an object cell of one of
+// kinds: run from machine code it declines a container in the sealed prefix (mem.HdrPyTenureBase),
+// which the builtin's Go entry stores into through the write barrier (mem.Barrier).
+func mutating(d kbuild.Def, arg int, kinds ...uint64) kbuild.Def {
+	build := d.Build
+	d.Mutates = true
+	d.Build = func(b *kbuild.B) {
+		b.If(b.And2(b.NotC(b.InGo()), b.GtU(b.Argc(), b.Const(uint64(arg)))), func() {
+			x := b.Arg(arg)
+			is := b.Eq(x.Kind, b.Const(kinds[0]))
+			for _, k := range kinds[1:] {
+				is = b.Or2(is, b.Eq(x.Kind, b.Const(k)))
+			}
+			b.If(is, func() {
+				sealed := b.Load32(b.Const(0), int32(mem.HdrPyTenureBase))
+				b.If(b.LtU(b.And(x.Payload, b.Const(0xffffffff)), sealed), b.Decline)
+			})
+		})
+		build(b)
+	}
+	return d
+}
+
 // isObjectKind is whether kind k is an object's or a function's.
 func isObjectKind(b *kbuild.B, k kbuild.V) kbuild.C {
 	return b.Or2(b.Eq(k, b.Const(value.KindObject)), b.Eq(k, b.Const(value.KindFunction)))

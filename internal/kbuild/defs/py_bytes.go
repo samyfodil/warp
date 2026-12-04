@@ -89,7 +89,11 @@ func init() {
 		{"Remove", "remove", pyByteArrayRemove}, {"Clear", "clear", pyByteArrayClear}, {"Reverse", "reverse", pyByteArrayReverse},
 		{"Copy", "copy", pyByteArrayCopy}, {"Extend", "extend", pyByteArrayExtend},
 	} {
-		kbuild.Register(kbuild.Def{Name: "PyByteArray" + f.kernel, Core: true, Py: array(f.name), Build: f.build})
+		d := kbuild.Def{Name: "PyByteArray" + f.kernel, Core: true, Py: array(f.name), Build: f.build}
+		if f.name != "copy" {
+			d = mutating(d, 0, model.KByteArray)
+		}
+		kbuild.Register(d)
 	}
 	kbuild.Register(kbuild.Def{Name: "PyBytesJoin", Core: true, Py: both("join"), Build: pyBytesJoin})
 	kbuild.Register(kbuild.Def{Name: "PyBytesSplit", Core: true, Py: both("split"), Build: func(b *kbuild.B) { pyBytesSplit(b, false) }})

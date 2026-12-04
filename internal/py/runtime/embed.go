@@ -99,7 +99,7 @@ func (r *Runtime) hostFuncOf(m Value) (name, module Value, ok bool) {
 // hostFuncPass runs before the sweep: a host function the program no longer reaches is forgotten.
 func (r *Runtime) hostFuncPass() {
 	for slot, h := range r.hostFuncs {
-		if ref := mem.Ref(h.self.Payload); h.fn != nil && !r.m.IsMarked(ref) && !r.m.IsPinned(ref) {
+		if ref := mem.Ref(h.self.Payload); h.fn != nil && !r.marked(ref) {
 			r.hostFuncs[slot] = hostFunc{}
 			r.hostFuncFree = append(r.hostFuncFree, slot)
 		}

@@ -8,11 +8,11 @@ import (
 )
 
 func init() {
-	kbuild.Register(kbuild.Def{Name: "PyDictClear", Py: []kbuild.Binding{{Holder: "dict", Name: "clear"}}, Build: pyDictClear})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDictClear", Py: []kbuild.Binding{{Holder: "dict", Name: "clear"}}, Build: pyDictClear}, 0, model.KDict))
 	kbuild.Register(kbuild.Def{Name: "PyDictCopy", Py: []kbuild.Binding{{Holder: "dict", Name: "copy"}}, Build: pyDictCopy})
-	kbuild.Register(kbuild.Def{Name: "PyDictStore", Build: pyDictStore})
-	kbuild.Register(kbuild.Def{Name: "PyDictUpdate", Py: []kbuild.Binding{{Holder: "dict", Name: "update"}}, Build: pyDictUpdate})
-	kbuild.Register(kbuild.Def{Name: "PyDictMerge", Build: pyDictMerge})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDictStore", Build: pyDictStore}, 0, model.KDict))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDictUpdate", Py: []kbuild.Binding{{Holder: "dict", Name: "update"}}, Build: pyDictUpdate}, 0, model.KDict))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDictMerge", Build: pyDictMerge}, 0, model.KDict))
 	kbuild.Register(kbuild.Def{Name: "PyBuildDict", Build: pyBuildDict})
 }
 

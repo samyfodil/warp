@@ -680,7 +680,7 @@ func (r *Runtime) finalizePass() {
 		r.m.Mark(l.cell)
 		for i := range l.n {
 			g := r.elemAt(l.cell, i)
-			if g.IsMissing() || r.m.IsMarked(mem.Ref(g.Payload)) {
+			if g.IsMissing() || r.marked(mem.Ref(g.Payload)) {
 				continue
 			}
 			r.setElemWeak(l.cell, i, value.Hole)
@@ -696,7 +696,7 @@ func (r *Runtime) finalizePass() {
 		r.m.Mark(l.cell)
 		for i := range l.n {
 			o := r.elemAt(l.cell, i)
-			if o.IsMissing() || r.m.IsMarked(mem.Ref(o.Payload)) {
+			if o.IsMissing() || r.marked(mem.Ref(o.Payload)) {
 				continue
 			}
 			r.setElemWeak(l.cell, i, value.Hole)

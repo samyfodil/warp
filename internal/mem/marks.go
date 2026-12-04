@@ -44,3 +44,22 @@ func (s Marks) Diff(o Marks) string {
 	}
 	return ""
 }
+
+// DiffAbove is Diff for the cells at or above from, and ignores the summary.
+func (s Marks) DiffAbove(o Marks, from Ref) string {
+	if len(s.words) != len(o.words) {
+		return fmt.Sprintf("bitmaps of %d and %d words", len(s.words), len(o.words))
+	}
+	first := (uintptr(from) - s.base) / 8
+	for w := first / 64; w < uintptr(len(s.words)); w++ {
+		d := s.words[w] ^ o.words[w]
+		if w == first/64 {
+			d &^= 1<<(first%64) - 1
+		}
+		if d != 0 {
+			g := w*64 + uintptr(bits.TrailingZeros64(d))
+			return fmt.Sprintf("cell %#x marked %v, %v", s.base+g*8, s.words[w]&(d&-d) != 0, o.words[w]&(d&-d) != 0)
+		}
+	}
+	return ""
+}

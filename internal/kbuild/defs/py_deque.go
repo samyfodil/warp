@@ -8,10 +8,10 @@ import (
 )
 
 func init() {
-	kbuild.Register(kbuild.Def{Name: "PyDequePopLeft", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "popleft"}}, Build: func(b *kbuild.B) { pyDequeTake(b, true) }})
-	kbuild.Register(kbuild.Def{Name: "PyDequePop", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "pop"}}, Build: func(b *kbuild.B) { pyDequeTake(b, false) }})
-	kbuild.Register(kbuild.Def{Name: "PyDequeAppend", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "append"}}, Build: func(b *kbuild.B) { pyDequePush(b, false) }})
-	kbuild.Register(kbuild.Def{Name: "PyDequeAppendLeft", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "appendleft"}}, Build: func(b *kbuild.B) { pyDequePush(b, true) }})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDequePopLeft", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "popleft"}}, Build: func(b *kbuild.B) { pyDequeTake(b, true) }}, 0, model.KObj))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDequePop", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "pop"}}, Build: func(b *kbuild.B) { pyDequeTake(b, false) }}, 0, model.KObj))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDequeAppend", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "append"}}, Build: func(b *kbuild.B) { pyDequePush(b, false) }}, 0, model.KObj))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyDequeAppendLeft", Py: []kbuild.Binding{{Holder: "collections.deque", Name: "appendleft"}}, Build: func(b *kbuild.B) { pyDequePush(b, true) }}, 0, model.KObj))
 }
 
 // A deque's state record (py/runtime collectionsmod.go): a record of model.RecIO whose fields are the

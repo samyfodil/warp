@@ -64,9 +64,6 @@ func (t *Tracer) Children(v value.Value, visit func(value.Value)) {
 // accessor's getter and setter), its internal cell's, and its prototype, in Children's order.
 func (t *Tracer) ObjectChildren(ref uint32, visit func(value.Value)) {
 	h := t.H
-	if h.Mem.IsTenured(mem.Ref(ref)) {
-		return
-	}
 	// The buffer is this walk's alone while visit runs: a walk inside a visit makes its own.
 	buf := t.objBuf[:0]
 	t.objBuf = nil
@@ -307,6 +304,32 @@ func (t *Tracer) MarkObjectBody(ref uint32) {
 		t.MarkPush(value.NewObject(proto)) // the [[Prototype]] chain
 	}
 	t.MarkShape(t.H.Shape(ref))
+}
+
+// MarkExtBlockChain walks a property-extension block STANDALONE: every slot with a non-zero
+// name that is not tombstoned is traced like a live entry. Sound because an unused slot's name and
+// flags words are always zero (blocks are alloc-zeroed; delete/compaction zero a vacated slot).
+// The walk continues into YOUNG successor blocks and stops at a tenured one, which sits in the
+// remembered set on its own if mutated.
+func (t *Tracer) MarkExtBlockChain(ref uint32) {
+	h := t.H
+	for ref != 0 {
+		n := int(h.Mem.Cell(mem.Ref(ref)).Size-mem.CellHeaderSize-value.ExtEntriesOff) / value.PropEntrySize
+		for j := 0; j < n; j++ {
+			eOff := value.ExtEntriesOff + j*value.PropEntrySize
+			nameRef := h.ReadU32(ref, eOff+value.PropNameOff)
+			if nameRef == 0 || h.ReadU32(ref, eOff+value.PropFlagsOff)&value.PropDeleted != 0 {
+				continue
+			}
+			t.MarkEntrySlot(ref, eOff, nameRef)
+		}
+		next := h.ReadU32(ref, value.ExtNextOff)
+		if next == 0 || h.Mem.IsTenured(mem.Ref(next)) {
+			return
+		}
+		t.Mark(mem.Ref(next))
+		ref = next
+	}
 }
 
 // MarkEntrySlot pushes one property entry's outgoing refs: the name cell (+ a symbol's description),

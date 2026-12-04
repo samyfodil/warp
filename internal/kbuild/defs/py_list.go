@@ -9,13 +9,13 @@ import (
 )
 
 func init() {
-	kbuild.Register(kbuild.Def{Name: "PyListAppend", Py: []kbuild.Binding{{Holder: "list", Name: "append"}}, Core: true, Build: pyListAppend})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListAppend", Py: []kbuild.Binding{{Holder: "list", Name: "append"}}, Core: true, Build: pyListAppend}, 0, model.KList))
 	kbuild.Register(kbuild.Def{Name: "PyListCopy", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "copy"}}, Build: pyListCopy})
-	kbuild.Register(kbuild.Def{Name: "PyListPop", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "pop"}}, Build: pyListPop})
-	kbuild.Register(kbuild.Def{Name: "PyListClear", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "clear"}}, Build: pyListClear})
-	kbuild.Register(kbuild.Def{Name: "PyListExtend", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "extend"}}, Build: pyListExtend})
-	kbuild.Register(kbuild.Def{Name: "PyListReverse", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "reverse"}}, Build: pyListReverse})
-	kbuild.Register(kbuild.Def{Name: "PyListInsert", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "insert"}}, Build: pyListInsert})
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListPop", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "pop"}}, Build: pyListPop}, 0, model.KList))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListClear", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "clear"}}, Build: pyListClear}, 0, model.KList))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListExtend", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "extend"}}, Build: pyListExtend}, 0, model.KList))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListReverse", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "reverse"}}, Build: pyListReverse}, 0, model.KList))
+	kbuild.Register(mutating(kbuild.Def{Name: "PyListInsert", Core: true, Py: []kbuild.Binding{{Holder: "list", Name: "insert"}}, Build: pyListInsert}, 0, model.KList))
 	for _, v := range []struct {
 		kernel, name string
 		mode         uint64
