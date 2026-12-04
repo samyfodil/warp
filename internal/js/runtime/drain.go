@@ -86,7 +86,9 @@ func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
 func (vm *VM) drainNative() (bool, error) {
 	prevCtx := vm.ContinuationData()
 	defer vm.SetContinuationData(prevCtx)
-	// Arbitrary JS runs from here, as at Call.
+	// Arbitrary JS runs from here, as at Call: a host call made in place that drains the queue makes
+	// its bookkeeping first, so its return puts back the activation the jobs' frames replace.
+	vm.flushHost()
 	vm.dropIdxMemo()
 	vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
 	var st jitcore.DrainState
@@ -250,6 +252,7 @@ func (vm *VM) startAsyncNative(genCell, promCell uint32) (bool, error) {
 	}
 	at := (vm.readU32(genCell, value.GenPcOff) - vm.protoRef(target).Entry) / bytecode.InstrSize
 	vm.writeU32(genCell, value.GenNativeOff, uint32(f.Offsets[at]))
+	vm.flushHost()
 	savedCurrent := vm.mem.ReadUint64(mem.HdrCurrent)
 	defer vm.mem.WriteUint64(mem.HdrCurrent, savedCurrent)
 	st := jitcore.DrainState{Start: uint64(react)}

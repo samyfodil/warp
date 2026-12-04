@@ -165,3 +165,44 @@ func TestBoundReactionsKeepTheirValues(t *testing.T) {
 		t.Fatalf("bound values %v", got)
 	}
 }
+
+// A microtask checkpoint a host function runs from machine code drains the jobs in machine code, and
+// the code that called the host function goes on in its own activation: the call it makes next
+// returns to it (node's processTimers calls runNextTicks, which runs the reactions, then
+// listOnTimeout).
+func TestCheckpointFromCodeKeepsCaller(t *testing.T) {
+	for _, tier := range []struct {
+		name string
+		opts []Option
+	}{{"bytecode", []Option{WithInterpreterOnly()}}, {"native", nil}} {
+		t.Run(tier.name, func(t *testing.T) {
+			r := newRT(t, tier.opts...)
+			checkpoint := must(t)(r.NewFunction("checkpoint", func(FunctionCall) (Value, error) {
+				return Value{}, r.PerformMicrotaskCheckpoint()
+			}))
+			if err := r.Set("checkpoint", checkpoint); err != nil {
+				t.Fatal(err)
+			}
+			v, err := r.RunString(`
+				let ran = 0;
+				function after() { ran += 1; }
+				function next(i) { return i * 2; }
+				function run() {
+					let sum = 0;
+					for (let i = 0; i < 3; i++) {
+						Promise.resolve().then(after);
+						checkpoint();
+						sum += next(i);
+					}
+					return sum + " " + ran;
+				}
+				run()`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.String() != "6 3" {
+				t.Fatalf("got %q, want %q", v.String(), "6 3")
+			}
+		})
+	}
+}
