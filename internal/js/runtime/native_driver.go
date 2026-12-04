@@ -736,7 +736,6 @@ func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, 
 	a, b, c := uint16(ops), uint16(ops>>16), uint16(ops>>32)
 	sp, realmMark := vm.mem.ReadUint64(mem.HdrStackSP), len(vm.realmSaves)
 	vm.flushHost()
-	hostCell := vm.hostCell
 	saves := len(vm.hostSaves)
 	p := &vm.pendHost
 	p.set, p.how, p.frame, p.idx, p.ip = true, pendEager, frame, funcIdx, pc
@@ -748,7 +747,6 @@ func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, 
 	if len(vm.hostSaves) > saves {
 		vm.endHost(saves)
 	}
-	vm.hostCell = hostCell
 	vm.realmSaveRelease(realmMark)
 	vm.mem.WriteUint64(mem.HdrStackSP, sp)
 	return err
