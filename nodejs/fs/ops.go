@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	iofs "io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -177,6 +178,16 @@ func (c *callArgs) num(i int) int64 {
 	n, err := c.Argument(i).ToInteger()
 	c.fail(err)
 	return n
+}
+
+// offset is node's GetOffset: a safe integer, else -1 (the current position).
+func (c *callArgs) offset(i int) int64 {
+	f, err := c.Argument(i).ToNumber()
+	c.fail(err)
+	if f != math.Trunc(f) || math.Abs(f) > 1<<53-1 {
+		return -1
+	}
+	return int64(f)
 }
 
 func (c *callArgs) flt(i int) float64 {
@@ -530,7 +541,7 @@ var ops = map[string]op{
 	}},
 	// write(fd, buffer, offset, length, position): position < 0 writes at the current position.
 	"write": {5, func(b *binding, call *callArgs, async bool) func() (any, error) {
-		fd, off, length, pos := int(call.num(0)), int(call.num(2)), int(call.num(3)), call.num(4)
+		fd, off, length, pos := int(call.num(0)), int(call.num(2)), int(call.num(3)), call.offset(4)
 		p, _ := b.r.Bytes(call.Argument(1))
 		src := p[off : off+length]
 		if async {
