@@ -1,13 +1,14 @@
-// Package zlib is node's zlib module (lib/zlib.js, node's own) over the engine's port of zlib 1.3,
+// Package zlib is node's zlib module over the engine's port of zlib 1.3,
 // so deflate, gzip and their raw forms make zlib's own bytes and report its errors.
 package zlib
 
 import (
 	"bytes"
-	"embed"
+	_ "embed"
 	"encoding/json"
 	"hash/crc32"
 	"math"
+	"sync"
 
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
@@ -16,17 +17,60 @@ import (
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
 )
 
-//go:embed all:lib
-var lib embed.FS
-
 //go:embed zlibconstants.json
 var constantsJSON []byte
 
 func init() {
-	builtin.RegisterFS(lib, "lib")
+	builtin.RegisterInternal("zlib", load)
 	builtin.CoreModule("zlib", "zlib")
 	builtin.RegisterBinding("zlib", binding)
 	builtin.RegisterConstants("zlib", constants)
+}
+
+type namedConstant struct {
+	name  string
+	value float64
+}
+
+var (
+	constantsOnce sync.Once
+	constantsList []namedConstant
+	constantsMap  map[string]float64
+)
+
+// constantList is zlibconstants.json's entries, in node's order; Z_MAX_CHUNK, which JSON writes as
+// null, is Infinity.
+func constantList() []namedConstant {
+	constantsOnce.Do(func() {
+		dec := json.NewDecoder(bytes.NewReader(constantsJSON))
+		if _, err := dec.Token(); err != nil {
+			panic(err)
+		}
+		constantsMap = map[string]float64{}
+		for dec.More() {
+			k, err := dec.Token()
+			if err != nil {
+				panic(err)
+			}
+			var v *float64
+			if err := dec.Decode(&v); err != nil {
+				panic(err)
+			}
+			n := math.Inf(1)
+			if v != nil {
+				n = *v
+			}
+			constantsList = append(constantsList, namedConstant{k.(string), n})
+			constantsMap[k.(string)] = n
+		}
+	})
+	return constantsList
+}
+
+// constant is the zlib constant name.
+func constant(name string) float64 {
+	constantList()
+	return constantsMap[name]
 }
 
 // constants is internalBinding('constants').zlib, node's, in node's order (zlibconstants.gen.js).
@@ -35,24 +79,8 @@ func constants(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	dec := json.NewDecoder(bytes.NewReader(constantsJSON))
-	if _, err := dec.Token(); err != nil {
-		return js.Value{}, err
-	}
-	for dec.More() {
-		k, err := dec.Token()
-		if err != nil {
-			return js.Value{}, err
-		}
-		var v *float64
-		if err := dec.Decode(&v); err != nil {
-			return js.Value{}, err
-		}
-		n := math.Inf(1) // Z_MAX_CHUNK, which JSON writes as null
-		if v != nil {
-			n = *v
-		}
-		if err := o.Set(k.(string), n); err != nil {
+	for _, c := range constantList() {
+		if err := o.Set(c.name, c.value); err != nil {
 			return js.Value{}, err
 		}
 	}
