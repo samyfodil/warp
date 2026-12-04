@@ -575,18 +575,18 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 			return m.from(m.ctor, c.Argument(0), c.Argument(1))
 		}},
 		{"fromWeb", 2, func(c js.FunctionCall) (js.Value, error) {
-			a, err := builtin.Require(r, "internal/webstreams/adapters")
+			a, err := adaptersOf(r)
 			if err != nil {
 				return js.Value{}, err
 			}
-			return m.invoke(a, "newStreamReadableFromReadableStream", c.Argument(0), c.Argument(1))
+			return a.readableFromWeb(c.Argument(0), c.Argument(1))
 		}},
 		{"toWeb", 2, func(c js.FunctionCall) (js.Value, error) {
-			a, err := builtin.Require(r, "internal/webstreams/adapters")
+			a, err := adaptersOf(r)
 			if err != nil {
 				return js.Value{}, err
 			}
-			return m.invoke(a, "newReadableStreamFromStreamReadable", c.Argument(0), c.Argument(1))
+			return a.readableToWeb(c.Argument(0), c.Argument(1))
 		}},
 		{"wrap", 2, func(c js.FunctionCall) (js.Value, error) { return m.wrapStatic(c.Argument(0), c.Argument(1)) }},
 	} {

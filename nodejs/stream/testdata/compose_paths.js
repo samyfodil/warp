@@ -1,9 +1,9 @@
 // compose's and Duplex.from's paths: compose's argument checks, two transforms against a chain of
 // reactions, backpressure on the head, a readable-only, a writable-only and a closed compose,
 // destroy before the end with and without an error, an error inside, function stages, web streams
-// at either end; Duplex.from of every kind of body but web streams (streams, async generator
-// functions, async functions, a blob, iterables, pairs, promises and thenables), how often it
-// reads a pair's properties, and the Duplexify class.
+// at either end; Duplex.from of every kind of body (streams, async generator functions, async
+// functions, a blob, web streams, iterables, pairs of node and of web streams, promises and
+// thenables), how often it reads a pair's properties, and the Duplexify class.
 const { Readable, Writable, Duplex, Transform, PassThrough, Stream, compose } = require('stream');
 const EventEmitter = require('events');
 
@@ -296,6 +296,17 @@ task('from blob', (done) => {
   d.on('close', done);
 });
 
+task('from web streams', (done) => {
+  const r = Duplex.from(new ReadableStream({ start(c) { c.enqueue('wr1'); c.close(); } }));
+  print('web readable', r.readable, r.writable);
+  events(r, 'fwr', () => {
+    const w = Duplex.from(new WritableStream({ write(c) { print('fww sink', String(c)); } }));
+    print('web writable', w.readable, w.writable);
+    events(w, 'fww', done);
+    w.end('fww1');
+  });
+});
+
 task('from iterables', (done) => {
   const a = Duplex.from(['i1', 'i2']);
   print('array flags', a.readable, a.writable, a.readableObjectMode);
@@ -336,6 +347,27 @@ task('from pair reads', (done) => {
     d.on('close', () => { if (--open === 0) done(); });
     d.destroy();
   }
+});
+
+task('from web pair', (done) => {
+  const web = Duplex.from({
+    readable: new ReadableStream({ start(c) { c.enqueue('p1'); c.close(); } }),
+    writable: new WritableStream({ write(c) { print('pw sink', String(c)); } }),
+  });
+  print('web pair', web.constructor.name, web.readable, web.writable);
+  events(web, 'pw', done);
+  web.end('pw1');
+});
+
+task('web pair reads', (done) => {
+  const k = { r: 0, w: 0 };
+  const rs = new ReadableStream();
+  const ws = new WritableStream();
+  const d = Duplex.from({ get readable() { k.r++; return rs; }, get writable() { k.w++; return ws; } });
+  print('web pair reads', k.r, k.w);
+  d.on('error', (e) => print('web pair reads error', e.code));
+  d.on('close', done);
+  d.destroy();
 });
 
 task('from promises', (done) => {

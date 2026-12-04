@@ -71,6 +71,12 @@ func IsReadableStream(r *js.Runtime, v js.Value) bool {
 	return err == nil && m.isReadableStream(v)
 }
 
+// IsWritableStream reports whether v is a WritableStream.
+func IsWritableStream(r *js.Runtime, v js.Value) bool {
+	m, err := get(r)
+	return err == nil && m.isWritableStream(v)
+}
+
 // IsLocked reports whether a ReadableStream has a reader.
 func IsLocked(r *js.Runtime, stream js.Value) bool { return !field(stream, fReader).IsUndefined() }
 

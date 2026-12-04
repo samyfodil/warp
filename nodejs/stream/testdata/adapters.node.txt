@@ -1,0 +1,404 @@
+-- statics
+Readable fromWeb function 2 ""
+Readable toWeb function 2 ""
+Writable fromWeb function 2 ""
+Writable toWeb function 1 ""
+Duplex fromWeb function 2 ""
+Duplex toWeb function 1 ""
+-- readable toWeb objects
+rto ReadableStream true 1 1
+rto t1
+rto t2
+rto t3
+rto t4
+rto t5
+rto t6
+rto t7
+rto t8
+rto read a false
+rto read b false
+rto read c false
+rto read undefined true
+rto closed true 1 1
+-- readable toWeb bytes
+rtb Uint8Array[104,105] false false
+rtb Uint8Array[121,111] false false
+rtb Uint8Array[7,8] false false
+-- readable toWeb backpressure
+rtp paused false 0
+rtp _read 1
+rtp _read 2
+rtp _read 3
+rtp read Uint8Array[97,98,99]
+rtp paused true 3
+rtp rest Uint8Array[97,98,99]
+rtp _read 4
+rtp rest Uint8Array[97,98,99]
+-- readable toWeb strategy
+rts one false
+rts null options false
+rts count 1 false
+rts count 2 false
+-- readable toWeb error
+rte t1
+rte t2
+rte t3
+rte t4
+rte t5
+rte t6
+rte closed Error undefined boom
+rte read Error undefined boom
+rte listeners 1
+-- readable toWeb premature close
+rtc AbortError ABORT_ERR The operation was aborted ERR_STREAM_PREMATURE_CLOSE
+-- readable toWeb zlib failure
+rtz TypeError Z_DATA_ERROR "" Z_DATA_ERROR true
+-- readable toWeb cancel
+rtx read Uint8Array[120]
+rtx destroy Error undefined enough
+rtx cancelled
+rtx2 cancelled
+-- readable toWeb destroyed
+rtd {"done":true}
+rtd not readable {"done":true}
+rtd ended false
+rtx error Error undefined enough
+rtx close
+rtx2 close true
+rtd ended web {"done":true}
+-- readable toWeb args
+{} TypeError ERR_INVALID_ARG_TYPE The "streamReadable" argument must be an stream.Readable. Received an instance of Object
+null TypeError ERR_INVALID_ARG_TYPE The "streamReadable" argument must be an stream.Readable. Received null
+number TypeError ERR_INVALID_ARG_TYPE The "streamReadable" argument must be an stream.Readable. Received type number (5)
+state null no throw
+state object no throw
+-- readable fromWeb
+rfw true 16 read 0 destroy 2 true
+rfw t1
+rfw t2
+rfw t3
+rfw t4
+rfw t5
+rfw t6
+rfw t7
+rfw t8
+rfw t9
+rfw t10
+rfw data a
+rfw data b
+rfw end
+rfw close
+-- readable fromWeb bytes
+rfb utf8 3
+rfb data hé
+rfb data llo
+rfb end
+rfb close
+-- readable fromWeb buffers
+rfbuf data Buffer[1,2]
+rfbuf data Buffer[115,116,114]
+rfbuf end
+rfbuf close
+-- readable fromWeb error
+rfe error Error undefined web boom
+rfe close
+-- readable fromWeb destroy
+rfd data p1
+rfd cancel Error undefined stop
+rfd error Error undefined stop
+rfd close
+-- readable fromWeb destroy plain
+rfp cancel null
+rfp t1
+rfp t2
+rfp t3
+rfp t4
+rfp close
+-- readable fromWeb destroy closed
+rfc t1
+rfc t2
+rfc t3
+rfc close
+-- readable fromWeb signal
+rfs cancel AbortError
+rfs error AbortError ABORT_ERR
+rfs close
+-- readable fromWeb args
+not a stream TypeError ERR_INVALID_ARG_TYPE The "readableStream" argument must be an instance of ReadableStream. Received an instance of Object
+options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5)
+options null TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null
+encoding TypeError ERR_INVALID_ARG_VALUE The property 'options.encoding' is invalid. Received 'nope'
+objectMode TypeError ERR_INVALID_ARG_TYPE The "options.objectMode" property must be of type boolean. Received type number (1)
+locked TypeError ERR_INVALID_STATE Invalid state: ReadableStream is locked
+option reads highWaterMark,encoding,objectMode,signal
+-- writable toWeb
+wtw desired 3 2
+wtw desired 0
+wtw write ab false
+wtw written ab
+wtw write cd true
+wtw drain
+wtw write ef false
+wtw written cd
+wtw written ef
+wtw finish
+wtw close
+wtw closed true 2 1
+-- writable toWeb object mode
+wto desired 2
+wto desired 1
+wto write [object Object]
+wto closed
+-- writable toWeb abort
+wta t1
+wta t2
+wta aborted true
+wta t3
+wta t4
+-- writable toWeb error
+wta error Error undefined nope
+wta close
+wte error Error undefined bad write
+wte write Error undefined bad write
+wte closed Error undefined bad write
+wte write2 Error undefined bad write
+-- writable toWeb premature close
+wtp AbortError ABORT_ERR The operation was aborted ERR_STREAM_PREMATURE_CLOSE
+-- writable toWeb ended elsewhere
+wtx AbortError ABORT_ERR The operation was aborted undefined
+-- writable toWeb close error
+wtc error Error undefined final failed
+wtc close Error undefined final failed
+-- writable toWeb backpressure
+wtb write aaa
+wtb need drain true -1
+wtb cb
+wtb drain
+wtb write b
+wtb written aaa
+wtb written b
+wtb cb
+wtb write c
+wtb cb
+wtb drain
+wtb written c
+wtb all written
+-- writable toWeb destroyed
+wtd write TypeError ERR_INVALID_STATE Invalid state: WritableStream is closed
+wtd not writable undefined
+-- writable toWeb args
+{} TypeError ERR_INVALID_ARG_TYPE The "streamWritable" argument must be an stream.Writable. Received an instance of Object
+null TypeError ERR_INVALID_ARG_TYPE The "streamWritable" argument must be an stream.Writable. Received null
+write only TypeError ERR_INVALID_ARG_TYPE The "streamWritable" argument must be an stream.Writable. Received an instance of Object
+fake no throw
+-- writable fromWeb
+wfw false 65536 write 3 writev 2 final 1 destroy 2 true
+wfw sink Buffer[104,195,169]
+wfw sink Buffer[104,105]
+wfw sink Buffer[98,117,102]
+wfw sink Buffer[122]
+wfw finish
+wfw close
+-- writable fromWeb strings
+wfs buffer TypeError ERR_UNKNOWN_ENCODING Unknown encoding: buffer
+wfs sink Uint8Array[100,195,169]
+wfs2 sink string raw
+wfs3 sink string obj
+wfs sink Uint8Array[104,105]
+wfs utf8 cb undefined
+wfs base64 cb undefined
+-- writable fromWeb writev
+wfv sink a
+wfv t1
+wfv sink b
+wfv t2
+wfv sink c
+wfv t3
+wfv t4
+wfv t5
+wfv t6
+wfv t7
+wfv cb a
+wfv cb b
+wfv cb c
+wfv t8
+wfv t9
+wfv t10
+wfv finish
+wfv close
+-- writable fromWeb ticks
+wft sink one
+wft t1
+wft t2
+wft cb one
+wft t3
+wft sink two
+wft t4
+wft t5
+wft sink close
+wft t6
+wft t7
+wft t8
+wft t9
+wft t10
+wft t11
+wft t12
+wft t13
+wft t14
+wft t15
+wft t16
+wft end cb
+wft finish
+wft close
+-- writable fromWeb destroy error
+wfd sink abort Error undefined kill
+wfd t1
+wfd t2
+wfd t3
+wfd t4
+wfd t5
+wfd t6
+wfd error Error undefined kill
+wfd close
+-- writable fromWeb destroy
+wfn sink close
+wfn t1
+wfn t2
+wfn t3
+wfn t4
+wfn t5
+wfn t6
+wfn close
+-- writable fromWeb destroy after finish
+wff sink close
+wff finish
+wff close
+-- writable fromWeb web error
+wfe error Error undefined web broke
+wfe close
+-- writable fromWeb write rejected
+wfr cb Error undefined sink threw
+wfr error Error undefined sink threw
+wfr close
+-- writable fromWeb backpressure
+wfb write true false false
+wfb sink a
+wfb release
+wfb sink b
+wfb release
+wfb sink c
+wfb release
+wfb finish
+wfb close
+-- writable fromWeb signal
+wfsig abort AbortError
+wfsig error AbortError ABORT_ERR
+wfsig close
+-- writable fromWeb args
+not a stream TypeError ERR_INVALID_ARG_TYPE The "writableStream" argument must be an instance of WritableStream. Received an instance of Object
+options null TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received null
+objectMode TypeError ERR_INVALID_ARG_TYPE The "options.objectMode" property must be of type boolean. Received type string ('yes')
+decodeStrings TypeError ERR_INVALID_ARG_TYPE The "options.decodeStrings" property must be of type boolean. Received type number (0)
+locked TypeError ERR_INVALID_STATE Invalid state: WritableStream is locked
+option reads highWaterMark,decodeStrings,objectMode,signal
+-- duplex toWeb
+dtw keys writable,readable ReadableStream WritableStream true
+dtw read Uint8Array[112,105,110,103] Uint8Array[112,111,110,103]
+dtw done true
+-- duplex toWeb object mode
+dto desired 16
+dto read {"n":1}
+-- duplex toWeb destroyed
+dtd keys readable,writable
+dtd read {"done":true}
+dtd writable closed undefined
+dtd not writable writable,readable undefined
+dtd nw read Uint8Array[114]
+dtd not readable {"done":true}
+dtd nr write w
+dtd nr written
+-- duplex toWeb args
+readable TypeError ERR_INVALID_ARG_TYPE The "duplex" argument must be an stream.Duplex. Received an instance of Readable
+writable TypeError ERR_INVALID_ARG_TYPE The "duplex" argument must be an stream.Duplex. Received an instance of Writable
+undefined TypeError ERR_INVALID_ARG_TYPE The "duplex" argument must be an stream.Duplex. Received undefined
+fake no throw
+-- duplex fromWeb
+dfw Duplex false true true write writev final read destroy
+dfw t1
+dfw t2
+dfw t3
+dfw t4
+dfw t5
+dfw t6
+dfw t7
+dfw t8
+dfw t9
+dfw t10
+dfw t11
+dfw t12
+dfw data A
+dfw data B
+dfw data C
+dfw finish
+dfw end
+dfw close
+-- duplex fromWeb bytes
+dfb utf8 false
+dfb data hé
+dfb direct cb
+dfb data hi
+dfb base64 cb
+dfb data !
+dfb finish
+dfb end
+dfb close
+-- duplex fromWeb half open
+dfh true
+dfh data only
+dfh end
+dfh sink late
+dfh finish
+dfh close
+-- duplex fromWeb writev
+dfv sink x
+dfv sink y
+dfv end
+dfv finish
+dfv close
+-- duplex fromWeb destroy
+dfd cancel Error undefined zap
+dfd abort Error undefined zap
+dfd t1
+dfd t2
+dfd t3
+dfd t4
+dfd t5
+dfd t6
+dfd error Error undefined zap
+dfd close
+-- duplex fromWeb destroy plain
+dfp cancel null
+dfp abort null
+dfp close
+-- duplex fromWeb readable error
+dfe error Error undefined read side
+dfe close
+-- duplex fromWeb writable error
+dfwe error Error undefined write side
+dfwe close
+-- duplex fromWeb write rejected
+dfr cb Error undefined nope
+dfr error Error undefined nope
+dfr close
+-- duplex fromWeb args
+none TypeError ERR_INVALID_ARG_TYPE The "pair.readable" property must be an instance of ReadableStream. Received undefined
+pair TypeError ERR_INVALID_ARG_TYPE The "pair" argument must be of type object. Received type number (5)
+pair null TypeError ERR_INVALID_ARG_TYPE The "pair" argument must be of type object. Received null
+readable TypeError ERR_INVALID_ARG_TYPE The "pair.readable" property must be an instance of ReadableStream. Received an instance of Object
+writable TypeError ERR_INVALID_ARG_TYPE The "pair.writable" property must be an instance of WritableStream. Received an instance of Object
+options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+encoding TypeError ERR_INVALID_ARG_VALUE The property 'options.encoding' is invalid. Received 'bad'
+objectMode TypeError ERR_INVALID_ARG_TYPE The "options.objectMode" property must be of type boolean. Received null
+pair reads readable,writable
+option reads allowHalfOpen,objectMode,encoding,decodeStrings,highWaterMark,signal
+all done

@@ -589,25 +589,27 @@ func newDuplex(r *js.Runtime) (*duplexMod, error) {
 		return nil, err
 	}
 	for _, s := range []struct {
-		name, module, fn string
-		length           int
-		args             int
+		name   string
+		length int
+		fn     func(a *adaptersMod, c js.FunctionCall) (js.Value, error)
 	}{
-		{"fromWeb", "internal/webstreams/adapters", "newStreamDuplexFromReadableWritablePair", 2, 2},
-		{"toWeb", "internal/webstreams/adapters", "newReadableWritablePairFromDuplex", 1, 1},
+		{"fromWeb", 2, func(a *adaptersMod, c js.FunctionCall) (js.Value, error) {
+			return a.duplexFromWeb(c.Argument(0), c.Argument(1))
+		}},
+		{"toWeb", 1, func(a *adaptersMod, c js.FunctionCall) (js.Value, error) { return a.duplexToWeb(c.Argument(0)) }},
 	} {
-		s := s
-		fn, err := r.NewLentMethod("", s.length, func(c js.FunctionCall) (js.Value, error) {
-			a, err := builtin.Require(r, s.module)
+		fn := s.fn
+		static, err := r.NewLentMethod("", s.length, func(c js.FunctionCall) (js.Value, error) {
+			a, err := adaptersOf(r)
 			if err != nil {
 				return js.Value{}, err
 			}
-			return m.wm.invoke(a, s.fn, c.Arguments[:min(len(c.Arguments), s.args)]...)
+			return fn(a, c)
 		})
 		if err != nil {
 			return nil, err
 		}
-		if err := ctor.Set(s.name, fn); err != nil {
+		if err := ctor.Set(s.name, static); err != nil {
 			return nil, err
 		}
 	}

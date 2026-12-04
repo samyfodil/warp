@@ -1,10 +1,9 @@
 // Package stream is Node.js's "stream" core module and "stream/promises": Readable, Writable,
 // Duplex, Transform, PassThrough, pipeline, finished, compose, addAbortSignal, Readable.from,
-// Duplex.from and the stream operators, all in Go; web streams (nodejs/webstreams) take part as
-// pipeline and compose stages and in finished.
+// Duplex.from, the stream operators, and the web stream adapters behind fromWeb and toWeb, all in
+// Go; web streams (nodejs/webstreams) take part as pipeline and compose stages and in finished.
 //
-// Not ported: node's internal/webstreams/adapters, behind Readable.fromWeb / toWeb, Writable's and
-// Duplex's, and stream/consumers.
+// Not ported: stream/consumers.
 package stream
 
 import (

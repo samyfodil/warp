@@ -535,6 +535,38 @@ func (u *utils) isErrored(stream js.Value) bool {
 	return false
 }
 
+// is runs a predicate on u, returning the exception a property read in it threw.
+func (u *utils) is(f func() bool) (bool, error) {
+	u.err = nil
+	v := f()
+	err := u.err
+	u.err = nil
+	return v, err
+}
+
+// literal is an object literal of name, value pairs.
+func literal(r *js.Runtime, kv ...any) (js.Value, error) {
+	o, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	for i := 0; i < len(kv); i += 2 {
+		if err := o.DefineDataProperty(kv[i].(string), kv[i+1].(js.Value), true, true, true); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return o, nil
+}
+
+// stateObject is an object of n internal fields: the state closures share.
+func stateObject(r *js.Runtime, n int) (js.Value, error) {
+	st, err := r.NewObject()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return st, st.SetInternalFieldCount(n)
+}
+
 func (u *utils) null() js.Value {
 	v, _ := u.r.ToValue(nil)
 	return v

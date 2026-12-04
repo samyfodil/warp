@@ -169,7 +169,7 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 		{&m.finished, "", 0, func(c js.FunctionCall) error { return m.take(c.Data, pdOnfinish) }},
 		{&m.readable, "", 0, func(c js.FunctionCall) error { return m.take(c.Data, pdOnreadable) }},
 		{&m.ended, "", 0, func(c js.FunctionCall) error {
-			_, err := m.invoke(field0(c.Data, pdD), "push", m.u.null())
+			_, err := invokeOn(field0(c.Data, pdD), "push", m.u.null())
 			return err
 		}},
 		{&m.read, "", 0, m.readCall},
@@ -181,7 +181,7 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 		}},
 		{&m.sgFinal, "final", 1, func(c js.FunctionCall) error { return m.feed(c.Data, js.Value{}, true, c.Argument(0)) }},
 		{&m.sgDestroy, "destroy", 2, func(c js.FunctionCall) error {
-			if _, err := m.invoke(field0(c.Data, sgAC), "abort"); err != nil {
+			if _, err := invokeOn(field0(c.Data, sgAC), "abort"); err != nil {
 				return err
 			}
 			_, err := c.Argument(1).Call(js.Value{}, c.Argument(0))
@@ -312,52 +312,12 @@ func (m *composeMod) duplexifyInit(this, options js.Value) error {
 	return nil
 }
 
-func (m *composeMod) invoke(o js.Value, method string, args ...js.Value) (js.Value, error) {
-	f, err := o.Get(method)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return f.Call(o, args...)
-}
-
-// is runs a utils predicate, returning the exception a property read in it threw.
-func (m *composeMod) is(f func() bool) (bool, error) {
-	u := m.u
-	u.err = nil
-	v := f()
-	err := u.err
-	u.err = nil
-	return v, err
-}
-
 func (m *composeMod) throwNew(ctor js.Value, args ...js.Value) error {
 	e, err := m.r.New(ctor, args...)
 	if err != nil {
 		return err
 	}
 	return m.r.Throw(e)
-}
-
-// object is an object literal of name, value pairs.
-func (m *composeMod) object(kv ...any) (js.Value, error) {
-	o, err := m.r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	for i := 0; i < len(kv); i += 2 {
-		if err := o.DefineDataProperty(kv[i].(string), kv[i+1].(js.Value), true, true, true); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return o, nil
-}
-
-func (m *composeMod) state(n int) (js.Value, error) {
-	st, err := m.r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	return st, st.SetInternalFieldCount(n)
 }
 
 // compose
@@ -370,12 +330,12 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, errors.MissingArgs(r, "streams")
 	}
 	if n == 1 {
-		return m.invoke(m.dm.ctor, "from", streams[0])
+		return invokeOn(m.dm.ctor, "from", streams[0])
 	}
 	org := append([]js.Value(nil), streams...)
 	for _, i := range []int{0, n - 1} {
 		if streams[i].IsFunction() {
-			s, err := m.invoke(m.dm.ctor, "from", streams[i])
+			s, err := invokeOn(m.dm.ctor, "from", streams[i])
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -383,7 +343,7 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 	for i, s := range streams {
-		ok, err := m.is(func() bool { return u.isNode(s) || u.isWebStream(s) })
+		ok, err := m.u.is(func() bool { return u.isNode(s) || u.isWebStream(s) })
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -391,7 +351,7 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 			continue
 		}
 		if i < n-1 {
-			ok, err := m.is(func() bool {
+			ok, err := m.u.is(func() bool {
 				return u.isReadable(s).ToBoolean() || u.isReadableStream(s) || u.isTransformStream(s)
 			})
 			if err != nil {
@@ -402,7 +362,7 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		if i > 0 {
-			ok, err := m.is(func() bool {
+			ok, err := m.u.is(func() bool {
 				return u.isWritable(s).ToBoolean() || u.isWritableStream(s) || u.isTransformStream(s)
 			})
 			if err != nil {
@@ -414,7 +374,7 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 
-	st, err := m.state(pdCount)
+	st, err := stateObject(m.r, pdCount)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -427,13 +387,13 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	writable, err := m.is(func() bool {
+	writable, err := m.u.is(func() bool {
 		return u.isWritable(head).ToBoolean() || u.isWritableStream(head) || u.isTransformStream(head)
 	})
 	if err != nil {
 		return js.Value{}, err
 	}
-	readable, err := m.is(func() bool {
+	readable, err := m.u.is(func() bool {
 		return u.isReadable(tail).ToBoolean() || u.isReadableStream(tail) || u.isTransformStream(tail)
 	})
 	if err != nil {
@@ -454,7 +414,7 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	opts, err := m.object("writableObjectMode", r.Bool(wom.ToBoolean()), "readableObjectMode", r.Bool(rom.ToBoolean()),
+	opts, err := literal(m.r, "writableObjectMode", r.Bool(wom.ToBoolean()), "readableObjectMode", r.Bool(rom.ToBoolean()),
 		"writable", r.Bool(writable), "readable", r.Bool(readable))
 	if err != nil {
 		return js.Value{}, err
@@ -494,7 +454,7 @@ func (m *composeMod) composeCall(c js.FunctionCall) (js.Value, error) {
 
 // webSide is a TransformStream's side, or s itself.
 func (m *composeMod) webSide(s js.Value, side string) (js.Value, error) {
-	ts, err := m.is(func() bool { return m.u.isTransformStream(s) })
+	ts, err := m.u.is(func() bool { return m.u.isTransformStream(s) })
 	if err != nil || !ts {
 		return s, err
 	}
@@ -520,13 +480,13 @@ func (m *composeMod) on(stream js.Value, event string, t *js.FunctionTemplate, s
 	if err != nil {
 		return err
 	}
-	_, err = m.invoke(stream, "on", m.u.name(event), f)
+	_, err = invokeOn(stream, "on", m.u.name(event), f)
 	return err
 }
 
 func (m *composeMod) composeHead(st, d, head js.Value) error {
 	u := m.u
-	node, err := m.is(func() bool { return u.isNode(head) })
+	node, err := m.u.is(func() bool { return u.isNode(head) })
 	if err != nil {
 		return err
 	}
@@ -536,7 +496,7 @@ func (m *composeMod) composeHead(st, d, head js.Value) error {
 		}
 		return m.on(head, "drain", m.drained, st)
 	}
-	web, err := m.is(func() bool { return u.isWebStream(head) })
+	web, err := m.u.is(func() bool { return u.isWebStream(head) })
 	if err != nil || !web {
 		return err
 	}
@@ -544,7 +504,7 @@ func (m *composeMod) composeHead(st, d, head js.Value) error {
 	if err != nil {
 		return err
 	}
-	writer, err := m.invoke(w, "getWriter")
+	writer, err := invokeOn(w, "getWriter")
 	if err != nil {
 		return err
 	}
@@ -556,14 +516,14 @@ func (m *composeMod) composeHead(st, d, head js.Value) error {
 
 func (m *composeMod) composeTail(st, d, tail js.Value) error {
 	u := m.u
-	node, err := m.is(func() bool { return u.isNode(tail) })
+	node, err := m.u.is(func() bool { return u.isNode(tail) })
 	if err != nil {
 		return err
 	}
 	if node {
 		return m.nodeTail(st, d, tail)
 	}
-	web, err := m.is(func() bool { return u.isWebStream(tail) })
+	web, err := m.u.is(func() bool { return u.isWebStream(tail) })
 	if err != nil || !web {
 		return err
 	}
@@ -571,7 +531,7 @@ func (m *composeMod) composeTail(st, d, tail js.Value) error {
 	if err != nil {
 		return err
 	}
-	reader, err := m.invoke(rd, "getReader")
+	reader, err := invokeOn(rd, "getReader")
 	if err != nil {
 		return err
 	}
@@ -604,10 +564,10 @@ func (m *composeMod) onfinishedCall(st, err js.Value) error {
 		_, e := cb.Call(js.Value{}, err)
 		return e
 	case err.ToBoolean():
-		_, e := m.invoke(d, "destroy", err)
+		_, e := invokeOn(d, "destroy", err)
 		return e
 	case flags&pdfCompose != 0 && flags&(pdfReadable|pdfWritable) == 0:
-		_, e := m.invoke(d, "destroy")
+		_, e := invokeOn(d, "destroy")
 		return e
 	}
 	return nil
@@ -617,7 +577,7 @@ func (m *composeMod) onfinishedCall(st, err js.Value) error {
 // asks to wait.
 func (m *composeMod) writeCall(c js.FunctionCall) error {
 	st := c.Data
-	ok, err := m.invoke(field0(st, pdHead), "write", c.Argument(0), c.Argument(1))
+	ok, err := invokeOn(field0(st, pdHead), "write", c.Argument(0), c.Argument(1))
 	if err != nil {
 		return err
 	}
@@ -630,7 +590,7 @@ func (m *composeMod) writeCall(c js.FunctionCall) error {
 
 func (m *composeMod) finalCall(c js.FunctionCall) error {
 	st := c.Data
-	if _, err := m.invoke(field0(st, pdHead), "end"); err != nil {
+	if _, err := invokeOn(field0(st, pdHead), "end"); err != nil {
 		return err
 	}
 	return st.SetInternalField(pdOnfinish, c.Argument(0))
@@ -655,7 +615,7 @@ func (m *composeMod) readCall(c js.FunctionCall) error {
 	st := c.Data
 	d, tail := field0(st, pdD), field0(st, pdTail)
 	for {
-		buf, err := m.invoke(tail, "read")
+		buf, err := invokeOn(tail, "read")
 		if err != nil {
 			return err
 		}
@@ -666,7 +626,7 @@ func (m *composeMod) readCall(c js.FunctionCall) error {
 			}
 			return st.SetInternalField(pdOnreadable, read)
 		}
-		more, err := m.invoke(d, "push", buf)
+		more, err := invokeOn(d, "push", buf)
 		if err != nil || !more.ToBoolean() {
 			return err
 		}
@@ -690,7 +650,7 @@ func (m *composeMod) destroyCall(c js.FunctionCall) error {
 	compose := flagsOf(st, pdFlags)&pdfCompose != 0
 	if compose {
 		tail := field0(st, pdTail)
-		node, e := m.is(func() bool { return m.u.isNode(tail) })
+		node, e := m.u.is(func() bool { return m.u.isNode(tail) })
 		if e != nil {
 			return e
 		}
@@ -752,11 +712,11 @@ func (m *composeMod) webCatchErr(st js.Value, err error) error {
 
 // writeAndForget is writer[method](...args).catch(() => {}).
 func (m *composeMod) writeAndForget(writer js.Value, method string, args ...js.Value) error {
-	p, err := m.invoke(writer, method, args...)
+	p, err := invokeOn(writer, method, args...)
 	if err != nil {
 		return err
 	}
-	_, err = m.invoke(p, "catch", m.nop)
+	_, err = invokeOn(p, "catch", m.nop)
 	return err
 }
 
@@ -821,7 +781,7 @@ func (m *composeMod) webReadCall(c js.FunctionCall) (js.Value, error) {
 }
 
 func (m *composeMod) webReadNext(st js.Value) error {
-	res, err := m.invoke(field0(field0(st, waState), pdReader), "read")
+	res, err := invokeOn(field0(field0(st, waState), pdReader), "read")
 	if err != nil {
 		return m.webReadDone(st, err)
 	}
@@ -853,7 +813,7 @@ func (m *composeMod) webReadStep(st js.Value, _ int, ok bool, res js.Value) erro
 		return m.webReadDone(st, err)
 	}
 	d := field0(field0(st, waState), pdD)
-	more, err := m.invoke(d, "push", value)
+	more, err := invokeOn(d, "push", value)
 	if err != nil {
 		return m.webReadDone(st, err)
 	}
@@ -861,7 +821,7 @@ func (m *composeMod) webReadStep(st js.Value, _ int, ok bool, res js.Value) erro
 		return m.a.end(st, normal(js.Value{}))
 	}
 	if done.ToBoolean() {
-		if _, err := m.invoke(d, "push", m.u.null()); err != nil {
+		if _, err := invokeOn(d, "push", m.u.null()); err != nil {
 			return m.webReadDone(st, err)
 		}
 		return m.a.end(st, normal(js.Value{}))
@@ -885,7 +845,7 @@ func (m *composeMod) duplexifyOf(body, name js.Value) (js.Value, error) {
 		{func() bool { return u.isWritableNodeStream(body) }, false, true},
 		{func() bool { return u.isNode(body) }, false, false},
 	} {
-		ok, err := m.is(k.test)
+		ok, err := m.u.is(k.test)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -910,14 +870,14 @@ func (m *composeMod) duplexifyOf(body, name js.Value) (js.Value, error) {
 		{func() bool { return u.isReadableStream(body) }, m.dm.rm.ctor, true},
 		{func() bool { return u.isWritableStream(body) }, m.dm.wm.ctor, false},
 	} {
-		ok, err := m.is(k.test)
+		ok, err := m.u.is(k.test)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !ok {
 			continue
 		}
-		s, err := m.invoke(k.ctor, "fromWeb", body)
+		s, err := invokeOn(k.ctor, "fromWeb", body)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -934,7 +894,7 @@ func (m *composeMod) duplexifyOf(body, name js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if blob.ToBoolean() {
-		ab, err := m.invoke(body, "arrayBuffer")
+		ab, err := invokeOn(body, "arrayBuffer")
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -944,7 +904,7 @@ func (m *composeMod) duplexifyOf(body, name js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		opts, err := m.object("objectMode", m.r.Bool(true), "writable", m.r.Bool(false))
+		opts, err := literal(m.r, "objectMode", m.r.Bool(true), "writable", m.r.Bool(false))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -954,7 +914,7 @@ func (m *composeMod) duplexifyOf(body, name js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return m.invoke(m.duplexifyCtor, "fromWeb", body)
+		return invokeOn(m.duplexifyCtor, "fromWeb", body)
 	}
 	if obj, err := m.objectPair(body); err != nil || obj {
 		if err != nil {
@@ -1010,7 +970,7 @@ func (m *composeMod) webPair(body js.Value) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if ok, err := m.is(func() bool { return s.test(v) }); err != nil || !ok {
+		if ok, err := m.u.is(func() bool { return s.test(v) }); err != nil || !ok {
 			return false, err
 		}
 	}
@@ -1041,7 +1001,7 @@ func (m *composeMod) pairSide(body js.Value, name string, isNodeSide func(js.Val
 	if v, err = body.Get(name); err != nil {
 		return js.Value{}, err
 	}
-	node, err := m.is(func() bool { return isNodeSide(v) })
+	node, err := m.u.is(func() bool { return isNodeSide(v) })
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1059,7 +1019,7 @@ func (m *composeMod) fromFunction(body, name js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if ok, err := m.is(func() bool { return m.u.isDuplexNodeStream(value) }); err != nil || ok {
+	if ok, err := m.u.is(func() bool { return m.u.isDuplexNodeStream(value) }); err != nil || ok {
 		return value, err
 	}
 	fns := make([]js.Value, 3)
@@ -1072,7 +1032,7 @@ func (m *composeMod) fromFunction(body, name js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		opts, err := m.object("objectMode", r.Bool(true), "write", fns[0], "final", fns[1], "destroy", fns[2])
+		opts, err := literal(m.r, "objectMode", r.Bool(true), "write", fns[0], "final", fns[1], "destroy", fns[2])
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -1085,7 +1045,7 @@ func (m *composeMod) fromFunction(body, name js.Value) (js.Value, error) {
 	if !then.IsFunction() {
 		return js.Value{}, m.throwNew(m.errReturnValue, m.u.name("Iterable, AsyncIterable or AsyncFunction"), name, value)
 	}
-	tp, err := m.state(tpCount)
+	tp, err := stateObject(m.r, tpCount)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1111,7 +1071,7 @@ func (m *composeMod) fromFunction(body, name js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	opts, err := m.object("objectMode", r.Bool(true), "readable", r.Bool(false), "write", fns[0], "final", final,
+	opts, err := literal(m.r, "objectMode", r.Bool(true), "readable", r.Bool(false), "write", fns[0], "final", final,
 		"destroy", fns[2])
 	if err != nil {
 		return js.Value{}, err
@@ -1127,7 +1087,7 @@ func (m *composeMod) fromFunction(body, name js.Value) (js.Value, error) {
 // takes that, an async function waits for the body's promise and calls cb on the next tick.
 func (m *composeMod) thenFinalCall(c js.FunctionCall) error {
 	tp := c.Data
-	hold, err := m.state(fwFieldsEnd)
+	hold, err := stateObject(m.r, fwFieldsEnd)
 	if err != nil {
 		return err
 	}
@@ -1175,7 +1135,7 @@ func (m *composeMod) finalWaitStep(st js.Value, _ int, ok bool, v js.Value) erro
 // fromPromise is duplexify of a thenable: a readable Duplexify of the value it fulfills with.
 func (m *composeMod) fromPromise(body, then js.Value) (js.Value, error) {
 	r := m.r
-	tp, err := m.state(tpCount)
+	tp, err := stateObject(m.r, tpCount)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1194,7 +1154,7 @@ func (m *composeMod) fromPromise(body, then js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	opts, err := m.object("objectMode", r.Bool(true), "writable", r.Bool(false), "read", read)
+	opts, err := literal(m.r, "objectMode", r.Bool(true), "writable", r.Bool(false), "read", read)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1211,11 +1171,11 @@ func (m *composeMod) bodyOKCall(c js.FunctionCall) error {
 		return m.r.ThrowTypeError("Cannot read properties of undefined (reading 'push')")
 	}
 	if !val.IsNullish() {
-		if _, err := m.invoke(d, "push", val); err != nil {
+		if _, err := invokeOn(d, "push", val); err != nil {
 			return err
 		}
 	}
-	_, err := m.invoke(d, "push", m.u.null())
+	_, err := invokeOn(d, "push", m.u.null())
 	return err
 }
 
@@ -1241,7 +1201,7 @@ func (m *composeMod) fromAsyncGen(fn js.Value) (g, value js.Value, err error) {
 	if err := setFields(g, field{sgPromise, p}, field{sgResolve, p}, field{sgSignal, signal}, field{sgAC, ac}); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	opts, err := m.object("signal", signal)
+	opts, err := literal(m.r, "signal", signal)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
@@ -1261,9 +1221,9 @@ func (m *composeMod) feed(g, chunk js.Value, done bool, cb js.Value) error {
 	var o js.Value
 	var err error
 	if done {
-		o, err = m.object("done", m.r.Bool(true), "cb", cb)
+		o, err = literal(m.r, "done", m.r.Bool(true), "cb", cb)
 	} else {
-		o, err = m.object("chunk", chunk, "done", m.r.Bool(false), "cb", cb)
+		o, err = literal(m.r, "chunk", chunk, "done", m.r.Bool(false), "cb", cb)
 	}
 	if err != nil {
 		return err
@@ -1328,7 +1288,7 @@ func (m *composeMod) sourceGot(g, v js.Value) (completion, bool, error) {
 		if err != nil {
 			return completion{}, false, err
 		}
-		opts, err := m.object("cause", reason)
+		opts, err := literal(m.r, "cause", reason)
 		if err != nil {
 			return completion{}, false, err
 		}
@@ -1360,20 +1320,20 @@ func (m *composeMod) pair(rs, w js.Value) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if !read.IsFunction() {
-			if rs, err = m.invoke(m.dm.rm.ctor, "wrap", rs); err != nil {
+			if rs, err = invokeOn(m.dm.rm.ctor, "wrap", rs); err != nil {
 				return js.Value{}, err
 			}
 		}
 	}
-	readable, err := m.is(func() bool { return u.isReadable(rs).ToBoolean() })
+	readable, err := m.u.is(func() bool { return u.isReadable(rs).ToBoolean() })
 	if err != nil {
 		return js.Value{}, err
 	}
-	writable, err := m.is(func() bool { return u.isWritable(w).ToBoolean() })
+	writable, err := m.u.is(func() bool { return u.isWritable(w).ToBoolean() })
 	if err != nil {
 		return js.Value{}, err
 	}
-	st, err := m.state(pdCount)
+	st, err := stateObject(m.r, pdCount)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1393,7 +1353,7 @@ func (m *composeMod) pair(rs, w js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	opts, err := m.object("readableObjectMode", r.Bool(rom.ToBoolean()), "writableObjectMode", r.Bool(wom.ToBoolean()),
+	opts, err := literal(m.r, "readableObjectMode", r.Bool(rom.ToBoolean()), "writableObjectMode", r.Bool(wom.ToBoolean()),
 		"readable", r.Bool(readable), "writable", r.Bool(writable))
 	if err != nil {
 		return js.Value{}, err

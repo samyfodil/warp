@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 )
 
@@ -48,6 +49,42 @@ func TestOperatorsPaths(t *testing.T) { nodetest.Check(t, "testdata/operators_pa
 // function and web-stream ends; Duplex.from of every kind of body, a pair's property reads, and
 // the Duplexify class.
 func TestComposePaths(t *testing.T) { nodetest.Check(t, "testdata/compose_paths.js", nil) }
+
+// The web stream adapters: Readable, Writable and Duplex fromWeb and toWeb, both ways against a
+// chain of reactions, backpressure, ends, errors, premature closes, zlib failures, cancels and
+// aborts, destroyed and one-sided streams, string encodings, writev, signals and the checks.
+func TestAdapters(t *testing.T) { nodetest.Check(t, "testdata/adapters.js", nil) }
+
+// The StreamBase adapters, which only node's own code reaches: the case gets the module and the
+// bindings it scripts a handle with.
+func TestAdaptersStreamBase(t *testing.T) {
+	setup := func(r *js.Runtime) error {
+		for _, g := range []struct {
+			name string
+			get  func() (js.Value, error)
+		}{
+			{"adapters", func() (js.Value, error) { return builtin.Require(r, "internal/webstreams/adapters") }},
+			{"streamWrap", func() (js.Value, error) { return builtin.Binding(r, "stream_wrap") }},
+			{"uvEOF", func() (js.Value, error) {
+				uv, err := builtin.Binding(r, "uv")
+				if err != nil {
+					return js.Value{}, err
+				}
+				return uv.Get("UV_EOF")
+			}},
+		} {
+			v, err := g.get()
+			if err != nil {
+				return err
+			}
+			if err := r.Set(g.name, v); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	nodetest.Check(t, "testdata/adapters_streambase.js", setup)
+}
 
 // finished() on web streams: settled after and before the call, errors, an abort whose sink's abort
 // is pending, a transform's sides, the order against reader.closed and writer.closed.

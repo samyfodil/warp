@@ -467,23 +467,27 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 		return nil, err
 	}
 	for _, s := range []struct {
-		name, adapter string
-	}{{"fromWeb", "newStreamWritableFromWritableStream"}, {"toWeb", "newWritableStreamFromStreamWritable"}} {
-		adapter := s.adapter
-		fn, err := r.NewLentMethod("", 2, func(c js.FunctionCall) (js.Value, error) {
-			a, err := builtin.Require(r, "internal/webstreams/adapters")
+		name   string
+		length int
+		fn     func(a *adaptersMod, c js.FunctionCall) (js.Value, error)
+	}{
+		{"fromWeb", 2, func(a *adaptersMod, c js.FunctionCall) (js.Value, error) {
+			return a.writableFromWeb(c.Argument(0), c.Argument(1))
+		}},
+		{"toWeb", 1, func(a *adaptersMod, c js.FunctionCall) (js.Value, error) { return a.writableToWeb(c.Argument(0)) }},
+	} {
+		fn := s.fn
+		static, err := r.NewLentMethod("", s.length, func(c js.FunctionCall) (js.Value, error) {
+			a, err := adaptersOf(r)
 			if err != nil {
 				return js.Value{}, err
 			}
-			if adapter == "newWritableStreamFromStreamWritable" {
-				return m.invoke(a, adapter, c.Argument(0))
-			}
-			return m.invoke(a, adapter, c.Argument(0), c.Argument(1))
+			return fn(a, c)
 		})
 		if err != nil {
 			return nil, err
 		}
-		if err := ctor.Set(s.name, fn); err != nil {
+		if err := ctor.Set(s.name, static); err != nil {
 			return nil, err
 		}
 	}

@@ -244,6 +244,15 @@ ab close
 blob flags true false
 blob data ArrayBuffer blob data
 blob end
+-- from web streams
+web readable true false
+fwr data wr1
+fwr end wr1
+fwr close
+web writable false true
+fww sink fww1
+fww finish
+fww close
 -- from iterables
 array flags true false true
 arr data i1
@@ -270,6 +279,15 @@ node pair reads 4 4
 iterable pair reads 5 2
 pair reads error ABORT_ERR
 pair reads error ABORT_ERR
+-- from web pair
+web pair Duplex true true
+pw sink pw1
+pw finish
+pw data p1
+pw end p1
+pw close
+-- web pair reads
+web pair reads 2 2
 -- from promises
 promise flags true false true
 pa t1

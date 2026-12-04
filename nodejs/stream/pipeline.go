@@ -282,14 +282,6 @@ func (m *pipelineMod) iterable(v js.Value, isAsync js.Value) (bool, error) {
 	return ok, err
 }
 
-func (m *pipelineMod) state(n int) (js.Value, error) {
-	st, err := m.r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	return st, st.SetInternalFieldCount(n)
-}
-
 type field struct {
 	i int
 	v js.Value
@@ -408,7 +400,7 @@ func (m *pipelineMod) impl(streams stages, callback, opts js.Value, once bool) (
 	if err := errors.ValidateAbortSignal(r, outerSignal, "options.signal"); err != nil {
 		return js.Value{}, err
 	}
-	pl, err := m.state(plCount)
+	pl, err := stateObject(m.r, plCount)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -930,7 +922,7 @@ func (m *pipelineMod) addFinishCount(pl js.Value, n int) error {
 // destroyer is node's: what destroys stream when the pipeline fails, unless it finished.
 func (m *pipelineMod) destroyer(stream js.Value, reading, writing bool) (ds, cleanup js.Value, err error) {
 	r := m.r
-	if ds, err = m.state(dsCount); err != nil {
+	if ds, err = stateObject(m.r, dsCount); err != nil {
 		return
 	}
 	if err = ds.SetInternalField(dsStream, stream); err != nil {
@@ -1212,7 +1204,7 @@ func (m *pipelineMod) thenErrCall(c js.FunctionCall) error {
 // eos on dst.
 func (m *pipelineMod) pipe(pl, src, dst js.Value, end bool) (js.Value, error) {
 	r, u := m.r, m.u
-	ps, err := m.state(psCount)
+	ps, err := stateObject(m.r, psCount)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1367,7 +1359,7 @@ func (m *pipelineMod) endsLate(src js.Value) (bool, error) {
 // pump starts pumpToNode(iterable, writable, finish, { end }), or pumpToWeb when web.
 func (m *pipelineMod) pump(pl, iterable, writable js.Value, end, web bool) error {
 	r := m.r
-	st, err := m.state(pmCount)
+	st, err := stateObject(m.r, pmCount)
 	if err != nil {
 		return err
 	}

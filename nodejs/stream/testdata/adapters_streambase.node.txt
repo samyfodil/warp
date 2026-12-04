@@ -1,0 +1,73 @@
+-- exports
+keys newWritableStreamFromStreamWritable,newReadableStreamFromStreamReadable,newStreamWritableFromWritableStream,newStreamReadableFromReadableStream,newReadableWritablePairFromDuplex,newStreamDuplexFromReadableWritablePair,newWritableStreamFromStreamBase,newReadableStreamFromStreamBase
+newWritableStreamFromStreamWritable newWritableStreamFromStreamWritable 1
+newReadableStreamFromStreamReadable newReadableStreamFromStreamReadable 1
+newStreamWritableFromWritableStream newStreamWritableFromWritableStream 1
+newStreamReadableFromReadableStream newStreamReadableFromReadableStream 1
+newReadableWritablePairFromDuplex newReadableWritablePairFromDuplex 1
+newStreamDuplexFromReadableWritablePair newStreamDuplexFromReadableWritablePair 0
+newWritableStreamFromStreamBase newWritableStreamFromStreamBase 2
+newReadableStreamFromStreamBase newReadableStreamFromStreamBase 2
+-- writable
+w writeBuffer Uint8Array[1] WriteWrap true false 0 null onWriteComplete object
+w written 1
+w writeBuffer Uint8Array[2] WriteWrap true false 0 null onWriteComplete object
+w pending 1 true Uint8Array[2]
+w written 2
+w writeBuffer Uint8Array[3] WriteWrap true false 0 null onWriteComplete object
+w pending 1
+w written 3
+w shutdown ShutdownWrap
+w closed
+-- writable shutdown at once
+ws shutdown ShutdownWrap
+ws closed
+-- writable failure
+wf writeBuffer Uint8Array[9] WriteWrap true false 0 null onWriteComplete object
+wf write Error EPIPE -32 write write EPIPE detail
+wf closed Error EPIPE -32 write write EPIPE detail
+-- writable error code
+we writeBuffer Uint8Array[1] WriteWrap true false 0 null onWriteComplete object
+we write Error EBADF -9 write write EBADF [object Object]
+we write2 Error EBADF -9 write write EBADF [object Object]
+we closed Error EBADF -9 write write EBADF [object Object]
+-- readable
+r onread function  1
+r readStart
+r readStart
+r read ArrayBuffer[1,2,3] false
+r readStop
+r readStop
+r ondone
+r read ArrayBuffer[4,5]
+r ended 1
+-- readable backpressure
+rb readStart
+rb readStop
+rb readStop
+rb read ArrayBuffer[1]
+rb readStart
+rb read ArrayBuffer[2]
+-- readable ondone throws at the end
+rt readStart
+rt readStop
+rt readStop
+rt read ondone failed
+-- readable enqueue after close
+rc readStart
+rc readStop
+rc readStop
+rc read {"done":true}
+-- readable cancel
+rx ondone
+rx shutdown ShutdownWrap
+rx canceled
+rx2 cancel no
+-- arguments
+writable handle TypeError ERR_INVALID_ARG_TYPE The "streamBase" argument must be of type object. Received type number (5)
+readable handle TypeError ERR_INVALID_ARG_TYPE The "streamBase" argument must be of type object. Received null
+options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+consumer Error ERR_INVALID_STATE Invalid state: StreamBase already has a consumer
+ondone TypeError ERR_INVALID_ARG_TYPE The "options.ondone" property must be of type function. Received type number (1)
+reads options.ondone,onread,set onread
+all done
