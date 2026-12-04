@@ -15,7 +15,7 @@ import (
 // marked stays marked, and a marked cell is old. A minor collection marks from the roots and the old
 // cells stored into since the last collection (the remembered set), stops at old cells, and sweeps
 // only what was allocated since; the cycle collector runs over the young objects alone. Every
-// stressFullEvery-th collection is a full one, which finds what died among the old.
+// stressGenFullEvery-th collection is a full one, which finds what died among the old.
 //
 // A young counted object needs no barrier: an old cell that holds it counts it, and the cycle
 // collector keeps a young object whose count shows a reference from outside the young ones
@@ -26,13 +26,13 @@ import (
 // run that may have stored such a value (rememberRun).
 
 // zzVerifyMinors, set by a test, checks every minor collection (verifyMinor), not one in
-// stressFullEvery.
+// stressVerifyEvery.
 var zzVerifyMinors bool
 
 // stressMinorDue says whether the stress option's next collection is a minor one: with generations,
-// all but every stressFullEvery-th.
+// all but every stressGenFullEvery-th.
 func (r *Runtime) stressMinorDue() bool {
-	return r.m.Generational() && r.Stats.Collections%stressFullEvery != stressFullEvery-1
+	return r.m.Generational() && r.Stats.Collections%stressGenFullEvery != stressGenFullEvery-1
 }
 
 // stressGC is the stress option's collection at a call, as gc, a minor one when stressMinorDue.

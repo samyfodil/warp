@@ -231,9 +231,9 @@ const programChild = "WARP_PY_PROGRAM_CHILD"
 
 // legTimeout bounds one leg's child process. A leg stuck past it ends with its own goroutine dump,
 // which the parent reports; the parent's timeout would instead name the legs still waiting their turn.
-// gcStressLegTimeout is a gcstress leg's: it collects the whole heap at every call and back edge, and
-// v17dicts.py's took 46 minutes alone on a 4-core amd64 box and ran past 45 on CI's linux/arm64 and
-// macOS runners.
+// gcStressLegTimeout is a gcstress leg's: it collects at every call and back edge. With every
+// collection a full one, v17dicts.py's took 46 minutes alone on a 4-core amd64 box and ran past 45 on
+// CI's linux/arm64 and macOS runners; with minor collections it takes about 9 on a loaded one.
 const (
 	legTimeout         = 45 * time.Minute
 	gcStressLegTimeout = 120 * time.Minute

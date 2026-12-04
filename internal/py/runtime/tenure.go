@@ -22,13 +22,14 @@ import (
 // cells are never reused, and a cycle made of nothing but sealed objects is not collected.
 
 // stressFullEvery is how many collections of a tenured heap under the stress option pass before
-// one checks the whole sealed prefix for a store the barrier missed (verifyBarriers), and, with
-// generations, how many collections pass from one full collection to the next. stressVerifyEvery is
-// how many pass from one minor collection checked (verifyMinor), which costs a full marking, to the
-// next.
+// one checks the whole sealed prefix for a store the barrier missed (verifyBarriers). With
+// generations, stressGenFullEvery is how many pass from one full collection to the next, and
+// stressVerifyEvery from one minor collection checked (verifyMinor) to the next: each costs a full
+// marking, which on a large heap is the work of tens of minor collections.
 const (
-	stressFullEvery   = 8
-	stressVerifyEvery = 64
+	stressFullEvery    = 8
+	stressGenFullEvery = 64
+	stressVerifyEvery  = 64
 )
 
 // tenureStartup collects and seals the heap start-up made, when the runtime may: no code is

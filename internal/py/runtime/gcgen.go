@@ -72,7 +72,7 @@ func (r *Runtime) youngCount() int { return max(len(r.m.Births())-r.youngDied(),
 
 // autoGC is a collection a safe point found due. The heap's pressure is a full collection (which,
 // with gc disabled, frees only what died by count; under the stress option with generations, a minor
-// one but every stressFullEvery-th); otherwise the oldest generation over its threshold is
+// one but every stressGenFullEvery-th); otherwise the oldest generation over its threshold is
 // collected, generation 2 only once what would move there is a quarter of what is there
 // (gc_collect_generations).
 func (r *Runtime) autoGC() {

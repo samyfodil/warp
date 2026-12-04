@@ -117,7 +117,7 @@ type Options struct {
 	// GCStressFull makes every collection of GCStress a full one, over a start-up heap sealed as the
 	// tenured prefix (tenure.go). Without it the stress option keeps generations in the arena
 	// (younggen.go): most collections are minor ones, of what was allocated since the last, and every
-	// stressFullEvery-th is full.
+	// stressGenFullEvery-th is full.
 	GCStressFull bool
 	// MaxThreads bounds the live threads besides the main one (default 256): a thread's goroutine
 	// stack is outside the arena and its budget (docs/56 §7.46).
