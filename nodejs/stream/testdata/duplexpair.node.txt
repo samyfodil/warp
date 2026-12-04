@@ -1,6 +1,7 @@
 sides true true DuplexSide duplexPair 1
 class true constructor,_read,_write,_final
 symbols Symbol(shapeMode),Symbol(kCapture),Symbol(Callback) Symbol(InitOtherSide)
+method names [InitOtherSide] _read _write _final
 own keys _writableState,allowHalfOpen,_maxListeners
 call without new TypeError Class constructor DuplexSide cannot be invoked without 'new'
 write one true

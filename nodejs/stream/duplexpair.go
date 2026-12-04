@@ -155,7 +155,7 @@ func loadDuplexPair(r *js.Runtime, module js.Value) error {
 		length int
 		fn     js.Func
 	}{
-		{kInit, "[kInitOtherSide]", 1, d.initOtherSide},
+		{kInit, "[InitOtherSide]", 1, d.initOtherSide},
 		{"_read", "_read", 0, d.read},
 		{"_write", "_write", 3, d.write},
 		{"_final", "_final", 1, d.final},

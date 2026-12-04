@@ -7,6 +7,8 @@ const [a, b] = duplexPair();
 print('sides', a instanceof Duplex, b instanceof Duplex, a.constructor.name, duplexPair.name, duplexPair.length);
 print('class', Object.getPrototypeOf(a.constructor) === Duplex, Object.getOwnPropertyNames(a.constructor.prototype).join(','));
 print('symbols', Object.getOwnPropertySymbols(a).map(String).join(','), Object.getOwnPropertySymbols(a.constructor.prototype).map(String).join(','));
+const sideProto = a.constructor.prototype;
+print('method names', sideProto[Object.getOwnPropertySymbols(sideProto)[0]].name, sideProto._read.name, sideProto._write.name, sideProto._final.name);
 print('own keys', Reflect.ownKeys(a).filter((k) => typeof k === 'string').slice(-3).join(','));
 try {
   a.constructor();
