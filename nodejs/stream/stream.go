@@ -234,7 +234,7 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 		web := u.isWebStream(v)
 		return web, u.err
 	}
-	pl, err := streamRequire(r, "internal/streams/pipeline", "pipelineImpl")
+	pl, err := pipelineOf(r)
 	if err != nil {
 		return err
 	}
@@ -307,7 +307,7 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 		if err := opts.Set("end", end); err != nil {
 			return js.Value{}, err
 		}
-		_, err = pl.Call(js.Value{}, streams, done, opts)
+		_, err = pl.impl(stages{arr: streams}, done, opts, false)
 		return js.Value{}, err
 	})
 	if err != nil {
