@@ -8,6 +8,8 @@ TextEncoder data w=true function e=false c=true
 TextDecoder data w=true function e=false c=true
 TextEncoderStream data w=true function e=false c=true
 TextDecoderStream data w=true function e=false c=true
+CompressionStream data w=true function e=false c=true
+DecompressionStream data w=true function e=false c=true
 TransformStream data w=true function e=false c=true
 WritableStream data w=true function e=false c=true
 ReadableStream data w=true function e=false c=true
@@ -40,3 +42,4 @@ true undefined
 performance get performance 0 set performance 1 true length,name,prototype true
 navigator get navigator 0 undefined undefined true length,name,prototype true
 4 number
+TextEncoder,TextDecoder,TransformStream,WritableStream,ReadableStream,CountQueuingStrategy,TextEncoderStream,TextDecoderStream,CompressionStream,DecompressionStream,structuredClone,Blob,Navigator

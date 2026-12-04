@@ -2,7 +2,8 @@
 // data property, computed on its first read, reflection on it included, and replaced by a write.
 const shape = (d) => ('value' in d ? `data w=${d.writable} ${typeof d.value}` : `accessor get=${typeof d.get} set=${typeof d.set}`) + ` e=${d.enumerable} c=${d.configurable}`;
 const keys = ['AbortController', 'AbortSignal', 'EventTarget', 'Event', 'CustomEvent', 'DOMException', 'TextEncoder',
-  'TextDecoder', 'TextEncoderStream', 'TextDecoderStream', 'TransformStream', 'WritableStream', 'ReadableStream',
+  'TextDecoder', 'TextEncoderStream', 'TextDecoderStream', 'CompressionStream', 'DecompressionStream',
+  'TransformStream', 'WritableStream', 'ReadableStream',
   'ByteLengthQueuingStrategy', 'CountQueuingStrategy', 'structuredClone', 'atob', 'btoa', 'BroadcastChannel',
   'MessageChannel', 'MessagePort', 'Blob', 'File', 'Performance', 'PerformanceObserver', 'FormData', 'Headers',
   'Request', 'Response', 'MessageEvent', 'Crypto', 'CryptoKey', 'SubtleCrypto', 'Navigator', 'performance', 'navigator'];
@@ -22,3 +23,8 @@ for (const k of ['performance', 'navigator']) {
 const perf = performance;
 performance = 4;
 print(performance, typeof perf.now());
+// The order node defines them in.
+const order = new Set(['TextEncoder', 'TextDecoder', 'TransformStream', 'WritableStream', 'ReadableStream',
+  'CountQueuingStrategy', 'TextEncoderStream', 'TextDecoderStream', 'CompressionStream', 'DecompressionStream',
+  'structuredClone', 'Blob', 'Navigator']);
+print(Object.getOwnPropertyNames(globalThis).filter((k) => order.has(k)).join());

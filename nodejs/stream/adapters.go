@@ -1838,4 +1838,14 @@ func loadAdapters(r *js.Runtime, module js.Value) error {
 	return module.Set("exports", m.exports)
 }
 
+// ReadableWritablePairFromDuplex is node's newReadableWritablePairFromDuplex: an object with a
+// readable and a writable web stream over duplex's two sides.
+func ReadableWritablePairFromDuplex(r *js.Runtime, duplex js.Value) (js.Value, error) {
+	m, err := adaptersOf(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.duplexToWeb(duplex)
+}
+
 func init() { builtin.RegisterInternal("internal/webstreams/adapters", loadAdapters) }

@@ -1,0 +1,105 @@
+-- shape
+CompressionStream 1 function constructor,readable,writable
+readable true true function get readable 0 undefined
+writable true true function get writable 0 undefined
+tag CompressionStream false false true
+global true false true true true
+inspect function [nodejs.util.inspect.custom] 2 false
+DecompressionStream 1 function constructor,readable,writable
+readable true true function get readable 0 undefined
+writable true true function get writable 0 undefined
+tag DecompressionStream false false true
+global true false true true true
+inspect function [nodejs.util.inspect.custom] 2 false
+[object CompressionStream] 0 true true true
+ReadableStream,ReadableStreamDefaultReader,ReadableStreamBYOBReader,ReadableStreamBYOBRequest,ReadableByteStreamController,ReadableStreamDefaultController,TransformStream,TransformStreamDefaultController,WritableStream,WritableStreamDefaultWriter,WritableStreamDefaultController,ByteLengthQueuingStrategy,CountQueuingStrategy,TextEncoderStream,TextDecoderStream,CompressionStream,DecompressionStream
+-- formats
+CompressionStream x TypeError ERR_INVALID_ARG_VALUE Failed to construct 'CompressionStream': 1st argument value 'x' is not a valid enum value of type CompressionFormat.
+CompressionStream case TypeError ERR_INVALID_ARG_VALUE Failed to construct 'CompressionStream': 1st argument value 'GZIP' is not a valid enum value of type CompressionFormat.
+CompressionStream none TypeError ERR_INVALID_ARG_VALUE Failed to construct 'CompressionStream': 1st argument value 'undefined' is not a valid enum value of type CompressionFormat.
+CompressionStream null TypeError ERR_INVALID_ARG_VALUE Failed to construct 'CompressionStream': 1st argument value 'null' is not a valid enum value of type CompressionFormat.
+CompressionStream symbol TypeError ERR_INVALID_ARG_VALUE Failed to construct 'CompressionStream': 1st argument value 'Symbol(gzip)' is not a valid enum value of type CompressionFormat.
+CompressionStream object no throw
+CompressionStream throws RangeError undefined no string
+CompressionStream call TypeError undefined Class constructor CompressionStream cannot be invoked without 'new'
+CompressionStream deflate no throw
+CompressionStream deflate-raw no throw
+CompressionStream gzip no throw
+DecompressionStream x TypeError ERR_INVALID_ARG_VALUE Failed to construct 'DecompressionStream': 1st argument value 'x' is not a valid enum value of type CompressionFormat.
+DecompressionStream case TypeError ERR_INVALID_ARG_VALUE Failed to construct 'DecompressionStream': 1st argument value 'GZIP' is not a valid enum value of type CompressionFormat.
+DecompressionStream none TypeError ERR_INVALID_ARG_VALUE Failed to construct 'DecompressionStream': 1st argument value 'undefined' is not a valid enum value of type CompressionFormat.
+DecompressionStream null TypeError ERR_INVALID_ARG_VALUE Failed to construct 'DecompressionStream': 1st argument value 'null' is not a valid enum value of type CompressionFormat.
+DecompressionStream symbol TypeError ERR_INVALID_ARG_VALUE Failed to construct 'DecompressionStream': 1st argument value 'Symbol(gzip)' is not a valid enum value of type CompressionFormat.
+DecompressionStream object no throw
+DecompressionStream throws RangeError undefined no string
+DecompressionStream call TypeError undefined Class constructor DecompressionStream cannot be invoked without 'new'
+DecompressionStream deflate no throw
+DecompressionStream deflate-raw no throw
+DecompressionStream gzip no throw
+-- receivers
+plain TypeError undefined Cannot read private member #transform from an object whose class did not declare it
+other kind TypeError undefined Cannot read private member #transform from an object whose class did not declare it
+proto TypeError undefined Cannot read private member #transform from an object whose class did not declare it
+inspect other TypeError undefined Cannot read private member #transform from an object whose class did not declare it
+Sub true [object DecompressionStream]
+subclass no throw
+-- compress
+deflate 56 789c0bc94855282ccd4cce56482aca2fcf5348cbaf50c82acd2d2856c82f4b2d5228c94855c849acaa5448c94fd7537074720600ae0e10ee The quick brown fox jumps over the lazy dog. ABC
+deflate-raw 50 0bc94855282ccd4cce56482aca2fcf5348cbaf50c82acd2d2856c82f4b2d5228c94855c849acaa5448c94fd7537074720600 The quick brown fox jumps over the lazy dog. ABC
+gzip 68 1f8b08000000000000..0bc94855282ccd4cce56482aca2fcf5348cbaf50c82acd2d2856c82f4b2d5228c94855c849acaa5448c94fd7537074720600b9cb682530000000 The quick brown fox jumps over the lazy dog. ABC
+deflate empty 8 789c030000000001
+deflate-raw empty 2 0300
+gzip empty 20 1f8b08000000000000..03000000000000000000
+-- decompress
+deflate 2 Uint8Array,Uint8Array 135
+deflate-raw 2 Uint8Array,Uint8Array 135
+gzip 1 Uint8Array 135
+-- strings and views
+views ABCDef
+number write TypeError ERR_INVALID_ARG_TYPE undefined The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)
+number closed TypeError ERR_INVALID_ARG_TYPE undefined The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)
+-- round trip
+deflate 225000 721 true
+deflate-raw 225000 715 true
+gzip 225000 733 true
+-- bad input
+deflate written
+deflate read TypeError Z_DATA_ERROR undefined 
+deflate closed TypeError Z_DATA_ERROR undefined 
+deflate-raw written
+deflate-raw read TypeError Z_DATA_ERROR undefined 
+deflate-raw closed TypeError Z_DATA_ERROR undefined 
+gzip written
+gzip read TypeError Z_DATA_ERROR undefined 
+gzip closed TypeError Z_DATA_ERROR undefined 
+-- truncated
+deflate written
+deflate close TypeError Z_BUF_ERROR undefined 
+deflate read TypeError Z_BUF_ERROR undefined 
+deflate-raw written
+deflate-raw close TypeError Z_BUF_ERROR undefined 
+deflate-raw read TypeError Z_BUF_ERROR undefined 
+gzip written
+gzip close TypeError Z_BUF_ERROR undefined 
+gzip read TypeError Z_BUF_ERROR undefined 
+-- trailing data
+deflate abc
+deflate-raw abc
+gzip abcabc
+-- cancel and abort
+after cancel write Error undefined undefined enough
+after cancel closed Error undefined undefined enough
+after abort read TypeError undefined undefined stop
+-- inspect
+CompressionStream {
+  readable: ReadableStream { locked: false, state: 'readable', supportsBYOB: false },
+  writable: WritableStream { locked: false, state: 'writable' }
+}
+DecompressionStream [Object]
+{ inner: { s: undefined } }
+undefined
+Object [CompressionStream] { readable: [Getter], writable: [Getter] }
+TypeError undefined Cannot read private member #transform from an object whose class did not declare it
+-- globals order
+TextEncoder,TextDecoder,TransformStream,ReadableStream,CountQueuingStrategy,TextEncoderStream,TextDecoderStream,CompressionStream,DecompressionStream,structuredClone,Blob
+all done
