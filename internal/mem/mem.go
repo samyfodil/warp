@@ -211,6 +211,7 @@ type Memory struct {
 	minor        bool
 	young        []span
 	frontierAtGC uintptr
+	whole        [1]span // collectedSpans' answer outside a minor collection
 
 	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
 	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).
@@ -944,28 +945,29 @@ func (m *Memory) WalkTenured(visit func(ref Ref, h *CellHeader) bool) {
 	}
 }
 
-// CountPrefixed walks the collected heap, above the sealed prefix, as Walk does, without a call per cell: it counts each cell whose prefix
+// CountPrefixed walks the collected heap (WalkCollected) as Walk does, without a call per cell: it counts each cell whose prefix
 // word w has no bit of none and is at least least or has a bit of some, and of those it appends each
 // unmarked one to pinned when it is pinned and to u otherwise. The cells must have a prefix word
 // (SetCellPrefix).
 func (m *Memory) CountPrefixed(none, some, least uint64, u, pinned []Ref) ([]Ref, []Ref, int) {
-	m.retireLAB()
 	total := 0
-	for off, end := m.tenureBase, m.heapNext(); off < end; {
-		ref, h, next := m.blockAt(off)
-		off = next
-		if h.Tag == TagFree {
-			continue
-		}
-		if w := *m.CellPrefixWord(ref); w&none != 0 || w < least && w&some == 0 {
-			continue
-		}
-		total++
-		if !m.IsMarked(ref) {
-			if m.IsPinned(ref) {
-				pinned = append(pinned, ref)
-			} else {
-				u = append(u, ref)
+	for _, s := range m.collectedSpans() {
+		for off := s.lo; off < s.hi; {
+			ref, h, next := m.blockAt(off)
+			off = next
+			if h.Tag == TagFree {
+				continue
+			}
+			if w := *m.CellPrefixWord(ref); w&none != 0 || w < least && w&some == 0 {
+				continue
+			}
+			total++
+			if !m.IsMarked(ref) {
+				if m.IsPinned(ref) {
+					pinned = append(pinned, ref)
+				} else {
+					u = append(u, ref)
+				}
 			}
 		}
 	}

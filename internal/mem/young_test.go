@@ -310,3 +310,82 @@ func TestGenerationalPinnedStaysYoung(t *testing.T) {
 		t.Fatal("an unpinned young cell nothing reaches outlived a minor collection")
 	}
 }
+
+func TestGenerationalRandomSweepOracle(t *testing.T) {
+	defer SetSweepOracleForTest(true)()
+	for seed := range uint64(4) {
+		if err := newGenWorld(t, true, seed).run(1500); err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+	}
+}
+
+// A stale ref may mark a free block during a collection; the cell later born in that block must be
+// young, in a minor collection's sweep as in a full one's.
+func TestGenerationalStaleMarkOnFreeBlock(t *testing.T) {
+	for _, minor := range []bool{false, true} {
+		w := newGenWorld(t, true, 4)
+		m := w.m
+		w.roots = []Ref{w.alloc()}
+		w.collect(false)
+		x := w.alloc()
+		w.alloc() // keeps x's block off the frontier
+		m.Free(x)
+		if minor {
+			m.BeginMinor()
+		} else {
+			m.BeginCollection()
+		}
+		m.Mark(w.roots[0])
+		m.Mark(x)
+		if minor {
+			m.SweepMinor()
+		} else {
+			m.Sweep()
+		}
+		reused := false
+		for range 64 {
+			if y := w.alloc(); y == x {
+				if m.IsMarked(y) {
+					t.Fatalf("minor %v: the cell born where a stale ref marked a free block is old", minor)
+				}
+				reused = true
+				break
+			}
+		}
+		if !reused {
+			t.Fatalf("minor %v: the free block was never taken again", minor)
+		}
+	}
+}
+
+func TestGenerationalCountPrefixedYoungOnly(t *testing.T) {
+	w := newGenWorld(t, true, 5)
+	m := w.m
+	old := []Ref{w.alloc(), w.alloc(), w.alloc()}
+	w.roots = old
+	w.collect(false)
+	young := w.alloc()
+	m.BeginMinor()
+	u, _, total := m.CountPrefixed(0, 0, 0, nil, nil)
+	if total != 1 || len(u) != 1 || u[0] != young {
+		t.Fatalf("a minor collection's count saw %d cells, unmarked %v; want only the young %d", total, u, young)
+	}
+	n := 0
+	m.WalkCollected(func(ref Ref, h *CellHeader) bool {
+		if h.Tag != TagFree {
+			n++
+		}
+		return true
+	})
+	if n != 1 {
+		t.Fatalf("WalkCollected in a minor collection visited %d cells, want the young one", n)
+	}
+	m.Mark(young)
+	m.SweepMinor()
+	m.BeginCollection()
+	if _, _, total := m.CountPrefixed(0, 0, 0, nil, nil); total != 4 {
+		t.Fatalf("a full collection's count saw %d cells, want 4", total)
+	}
+	m.Sweep()
+}

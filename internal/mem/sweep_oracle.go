@@ -37,6 +37,9 @@ func (m *Memory) sweepHeaderWalk() {
 		if h.Tag != TagFree && (m.pinBits[w]&mask != 0 || m.markBits[w]&mask != 0) {
 			flush() // a survivor closes the free run
 		} else {
+			if h.Tag == TagFree && m.generational {
+				m.clearMark(ref)
+			}
 			if runSize == 0 {
 				runStart = off
 			}
@@ -65,6 +68,7 @@ func (m *Memory) cloneForOracle() *Memory {
 		c.freeLarge[k] = slices.Clone(m.freeLarge[k])
 	}
 	c.remembered = slices.Clone(m.remembered)
+	c.young = slices.Clone(m.young)
 	return &c
 }
 

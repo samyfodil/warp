@@ -121,7 +121,10 @@ func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 			panic("mem: a young span does not walk by blocks")
 		}
 		switch {
-		case h.Tag == TagFree, m.IsMarked(ref):
+		case h.Tag == TagFree:
+			run = m.endRun(run, off)
+			m.clearMarks(off, next) // a stale ref's mark must not make the cell born there old
+		case m.IsMarked(ref):
 			run = m.endRun(run, off)
 		case m.IsPinned(ref):
 			run = m.endRun(run, off)
@@ -195,6 +198,49 @@ func (m *Memory) clearMark(ref Ref) {
 	m.markBits[w] &^= mask
 	if m.markBits[w] == 0 {
 		m.markSum[w>>6] &^= 1 << (uint(w) & 63)
+	}
+}
+
+// clearMarks unmarks every granule of [lo, hi), a bitmap word at a time where the word is clear.
+func (m *Memory) clearMarks(lo, hi uintptr) {
+	for off := lo; off < hi; {
+		w, mask := m.markBit(off)
+		switch {
+		case m.markBits[w] == 0:
+			off = m.heapBase + uintptr(w+1)<<9
+			continue
+		case m.markBits[w]&mask != 0:
+			m.clearMark(Ref(off))
+		}
+		off += 8
+	}
+}
+
+// Minor reports whether a minor collection is in progress.
+func (m *Memory) Minor() bool { return m.minor }
+
+// collectedSpans is the heap the collection in progress may reclaim, retiring the allocation buffer
+// first: in a minor collection what was handed out since the last collection, otherwise everything
+// above the sealed prefix.
+func (m *Memory) collectedSpans() []span {
+	m.retireLAB()
+	if m.minor {
+		return m.youngSpans()
+	}
+	m.whole[0] = span{m.tenureBase, m.heapNext()}
+	return m.whole[:]
+}
+
+// WalkCollected is Walk over the heap the collection in progress may reclaim (collectedSpans).
+func (m *Memory) WalkCollected(visit func(ref Ref, h *CellHeader) bool) {
+	for _, s := range m.collectedSpans() {
+		for off := s.lo; off < s.hi; {
+			ref, h, next := m.blockAt(off)
+			if !visit(ref, h) {
+				return
+			}
+			off = next
+		}
 	}
 }
 

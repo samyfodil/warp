@@ -263,6 +263,8 @@ func (m *Memory) Sweep() {
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
+		oracle.minor = false
+		oracle.endCycle(nil)
 		oracle.finishSweep(liveBefore)
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
@@ -378,7 +380,12 @@ func (m *Memory) sweepBitmap() {
 		}
 		off = at + size // a live cell's interior bits (none, for a correct marker) are skipped with it
 		if h.Tag == TagFree {
-			continue // a free cell a stale ref marked: it stays free, inside the gap (as the header walk did)
+			// A free cell a stale ref marked: it stays free, inside the gap (as the header walk did). A
+			// generational memory keeps marks, and the cell taken from that block would be born old.
+			if m.generational {
+				m.clearMark(Ref(at))
+			}
+			continue
 		}
 		m.freeRun(runStart, at-m.prefix)
 		runStart = off
