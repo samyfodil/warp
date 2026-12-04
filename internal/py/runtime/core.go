@@ -83,7 +83,7 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			}
 		case coreout.OutCoerce:
 			i := 2 + int(w>>32)
-			v, err := r.coerce(coreout.Coerce(words[0]), value.FromPair(region[i].Pair()))
+			v, err := r.coerce(coreout.Coerce(words[0]), region[i])
 			if err != nil {
 				return Value{}, err
 			}
@@ -146,7 +146,7 @@ func (r *Runtime) keepStorage(args []Value) {
 func (r *Runtime) coreRaise(k jitcore.HandKernel, id int, args [coreout.MaxRaiseArgs]uint64, region []value.Value) error {
 	rs := jitcore.GenBuiltins[k-jitcore.NumHand].Raises[id]
 	return &PyError{Type: rs.Exc, Msg: rs.Format(args, func(verb byte, arg int) string {
-		v := value.FromPair(region[2+arg].Pair())
+		v := region[2+arg]
 		if verb == 'r' {
 			return r.repr(v)
 		}
@@ -179,11 +179,11 @@ func (r *Runtime) coreCall(c coreout.Call, x, y Value, region []value.Value, aux
 	case coreout.CallPow:
 		return r.powValue(x, y, None)
 	case coreout.CallPow3:
-		return r.powValue(x, y, value.FromPair(region[4].Pair()))
+		return r.powValue(x, y, region[4])
 	case coreout.CallDecode:
 		args := make([]Value, len(region)-2)
 		for i := range args {
-			args[i] = value.FromPair(region[2+i].Pair())
+			args[i] = region[2+i]
 		}
 		return r.decodeBytes(args)
 	case coreout.CallPartition:
@@ -193,7 +193,7 @@ func (r *Runtime) coreCall(c coreout.Call, x, y Value, region []value.Value, aux
 	case coreout.CallArrays:
 		return x, r.arrayPieces(x)
 	case coreout.CallSumRest:
-		xs, err := r.items(value.FromPair(region[2].Pair()))
+		xs, err := r.items(region[2])
 		if err != nil {
 			return Value{}, err
 		}

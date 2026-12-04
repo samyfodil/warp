@@ -181,7 +181,7 @@ func TestPyBuildListTemplate(t *testing.T) {
 }
 
 // holeValue is a list's empty slot past its length.
-var holeValue = value.FromPair(value.Hole.Pair())
+var holeValue = value.Hole
 
 // pyTupleTotal is the bytes a tuple of n items takes in the allocation buffer, its prefix included.
 func pyTupleTotal(n int) int { return int(mem.CellPrefixSize+mem.CellHeaderSize) + 16 + 16*n }
