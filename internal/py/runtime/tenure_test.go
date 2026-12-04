@@ -200,3 +200,32 @@ func TestSealedContainerReleases(t *testing.T) {
 		t.Fatal("the young list the dead sealed list held was not let go")
 	}
 }
+
+// The finalizer list start-up sealed holds the objects added to it later weakly: a young cycle with
+// a finalizer still dies, its finalizers run, and the dead entries it leaves are never marked.
+func TestSealedWeakListHoldsWeakly(t *testing.T) {
+	src := `import gc
+class Node:
+    count = 0
+    def __init__(self):
+        self.me = self
+        Node.count += 1
+    def __del__(self):
+        Node.count -= 1
+for _ in range(10):
+    Node()
+gc.collect()
+print(Node.count)
+for _ in range(3):
+    Node()
+    gc.collect()
+print(Node.count)
+`
+	got, r := runMarkProgram(t, "weaklist.py", src, true, nil)
+	if len(r.sealedWeak) == 0 {
+		t.Fatal("start-up sealed no weak list: the test does not reach the sealed one")
+	}
+	if got != "0\n0\n" {
+		t.Fatalf("got %q, want the cycles finalized and collected", got)
+	}
+}

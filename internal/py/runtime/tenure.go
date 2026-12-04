@@ -38,6 +38,12 @@ func (r *Runtime) tenureStartup() {
 	r.m.Tenure()
 	r.m.WriteUint32(mem.HdrPyTenureBase, uint32(r.m.TenureBase()))
 	r.sealedOwner = map[mem.Ref]mem.Ref{}
+	r.sealedWeak = map[mem.Ref]bool{}
+	for _, c := range []mem.Ref{r.delFinList.cell, r.agFinList.cell, r.viewList} {
+		if c != 0 {
+			r.sealedWeak[c] = true
+		}
+	}
 	var cells []mem.Ref
 	r.m.WalkTenured(func(ref mem.Ref, h *mem.CellHeader) bool {
 		if h.Tag != value.TagObject {
@@ -80,10 +86,11 @@ func (r *Runtime) marked(ref mem.Ref) bool {
 	return r.m.IsMarked(ref) || r.m.IsPinned(ref) || r.m.IsTenured(ref)
 }
 
-// traceSealed pushes what the sealed cell c holds, as the marking of an object reaches it.
+// traceSealed pushes what the sealed cell c holds, as the marking of an object reaches it. A list that
+// holds its objects weakly (sealedWeak) keeps none of them.
 func (r *Runtime) traceSealed(c mem.Ref) {
 	t := &r.tracer
-	if r.sealedDead(c) {
+	if r.sealedDead(c) || r.sealedWeak[c] {
 		return
 	}
 	switch r.m.Cell(c).Tag {

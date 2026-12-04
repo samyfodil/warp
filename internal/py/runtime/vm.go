@@ -201,6 +201,9 @@ type Runtime struct {
 	zzFreed map[mem.Ref]bool
 	// sealedOwner is the sealed object that holds each sealed storage cell (tenureStartup).
 	sealedOwner map[mem.Ref]mem.Ref
+	// sealedWeak is the sealed cells of the lists that hold objects weakly (the finalizer and view
+	// lists as tenureStartup found them): a list that grows later moves to a young cell.
+	sealedWeak map[mem.Ref]bool
 	// zzMarkCheck makes every marking step mark again without the tracer's kind rules and compare
 	// (zzMarkDiff); zzMarkChecks counts the comparisons. Tests set it.
 	zzMarkCheck  bool
