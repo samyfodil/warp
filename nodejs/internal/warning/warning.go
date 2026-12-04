@@ -58,7 +58,7 @@ func Plain(r *js.Runtime, msg string) error {
 	return err
 }
 
-// Emit is process.emitWarning(msg, kind, code).
+// Emit is process.emitWarning(msg, kind, code), or process.emitWarning(msg, kind) for code "".
 func Emit(r *js.Runtime, msg, kind, code string) error {
 	process, err := require.Require(r, "process")
 	if err != nil {
@@ -68,8 +68,12 @@ func Emit(r *js.Runtime, msg, kind, code string) error {
 	if err != nil {
 		return err
 	}
-	args := make([]js.Value, 3)
-	for i, s := range []string{msg, kind, code} {
+	strs := []string{msg, kind, code}
+	if code == "" {
+		strs = strs[:2]
+	}
+	args := make([]js.Value, len(strs))
+	for i, s := range strs {
 		if args[i], err = r.ToValue(s); err != nil {
 			return err
 		}

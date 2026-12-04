@@ -16,6 +16,7 @@ const (
 	fhRefs
 	fhCloseResolve
 	fhCloseReject
+	fhLocked
 	fhFields
 )
 
@@ -291,10 +292,7 @@ func (a *api) installFileHandle() error {
 		{"utimes", "utimes", 2, a.fhPromisify("futime", a.futimes, func(c js.FunctionCall) []js.Value {
 			return []js.Value{c.Argument(0), c.Argument(1)}
 		})},
-		{"readableWebStream", "readableWebStream", 0, func(js.FunctionCall) (js.Value, error) {
-			return js.Value{}, errors.Coded(r, "Error", "ERR_METHOD_NOT_IMPLEMENTED",
-				"The FileHandle.readableWebStream() method is not implemented: warp has no web streams")
-		}},
+		{"readableWebStream", "readableWebStream", 0, a.fhReadableWebStream},
 	}
 	for _, m := range methods {
 		f, err := r.NewScopedMethod(m.name, m.length, m.fn)
@@ -395,9 +393,13 @@ func (a *api) fhClose(c js.FunctionCall) (js.Value, error) {
 	return p, nil
 }
 
+// fhCloseNow closes the descriptor, which the handle gives up at once, as node's does.
 func (a *api) fhCloseNow(this js.Value) (js.Value, error) {
 	fd, err := a.fhNumber(this, fhFd)
 	if err != nil {
+		return js.Value{}, err
+	}
+	if err := this.SetInternalField(fhFd, a.val(-1)); err != nil {
 		return js.Value{}, err
 	}
 	p, resolve, reject, err := a.newPromise()
@@ -415,9 +417,6 @@ func (a *api) fhCloseNow(this js.Value) (js.Value, error) {
 				return err
 			}
 			return call(reject, e)
-		}
-		if err := this.SetInternalField(fhFd, a.val(-1)); err != nil {
-			return err
 		}
 		return call(resolve)
 	}, fd)

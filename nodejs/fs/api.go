@@ -24,6 +24,7 @@ type api struct {
 	readStream, writeStream          js.Value
 	fileReadStream, fileWriteStream  js.Value
 	streamsLoaded                    bool
+	webFns                           *webStreamFns
 }
 
 func (a *api) require(id string) (js.Value, error) { return require.Require(a.r, id) }

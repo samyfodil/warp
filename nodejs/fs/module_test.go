@@ -155,3 +155,7 @@ EACCES -13 open EACCES: permission denied, open '<f>'`
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// FileHandle.readableWebStream: the file as a byte stream, the handle's states, the options check,
+// a close or a cancel while streaming, and a read the program replaced.
+func TestReadableWebStream(t *testing.T) { check(t, "testdata/webstream.js") }

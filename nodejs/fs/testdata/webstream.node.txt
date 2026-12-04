@@ -1,0 +1,51 @@
+-- shape
+readableWebStream 0 false true true
+-- read all
+ReadableStream false [object ReadableStream]
+Uint8Array:16384,Uint8Array:16384,Uint8Array:7232 true number true
+again Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+closed -1
+after close Error ERR_INVALID_STATE Invalid state: The FileHandle is closed
+-- byob
+byob false 10 10 true
+byob u16 Uint16Array 4 true
+offset view RangeError ERR_OUT_OF_RANGE The value of "length" is out of range. It must be <= 5. Received 10
+reader closed RangeError ERR_OUT_OF_RANGE The value of "length" is out of range. It must be <= 5. Received 10
+-- empty
+empty 0 number
+empty closed -1
+-- close while streaming
+first 16384
+close event
+closing Error ERR_INVALID_STATE Invalid state: The FileHandle is closed
+next true undefined
+close resolved -1
+reader closed
+-- cancel
+canceled number
+cancel closed -1
+-- options
+{"type":"bytes"} no throw
+then Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+{} no throw
+warning ExperimentalWarning undefined A non-"bytes" options.type has no effect. A byte-oriented steam is always created.
+then Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+{"type":"other"} no throw
+warning ExperimentalWarning undefined A non-"bytes" options.type has no effect. A byte-oriented steam is always created.
+then Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+"bytes" no throw
+warning ExperimentalWarning undefined A non-"bytes" options.type has no effect. A byte-oriented steam is always created.
+then Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+{"type":5} TypeError ERR_INVALID_ARG_TYPE The "options.type" property must be of type string. Received type number (5)
+then Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+null TypeError undefined Cannot read properties of null (reading 'type')
+then Error ERR_INVALID_STATE Invalid state: The FileHandle is locked
+-- replaced read
+read 3 Uint8Array 16384 0 16384
+got 16384
+-- read rejects
+rejects RangeError undefined read failed
+throws TypeError undefined read threw
+undefined TypeError undefined Cannot destructure property 'bytesRead' of '(intermediate value)' as it is undefined.
+number TypeError ERR_INVALID_ARG_VALUE The argument 'bytesWritten' is invalid. Received undefined
+all done
