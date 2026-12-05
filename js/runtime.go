@@ -2617,10 +2617,11 @@ func (r *Runtime) InstanceOf(v, ctor Value) (bool, error) {
 	return ok, r.convertErr(err)
 }
 
-// ToPrimitive is ToPrimitive(v) with no hint, the conversion + and == apply (V8's
-// Value::ToPrimitive): a primitive is returned as it is; an object's Symbol.toPrimitive is called
-// with "default", else its valueOf then its toString. A throw from one of them is returned as its
-// *Exception.
+// ToPrimitive is ToPrimitive(v) with no hint, the conversion the + and == operators apply: a
+// primitive is returned as it is; an object's Symbol.toPrimitive is called with "default", else its
+// valueOf then its toString. A throw from one of them is returned as its *Exception. It is V8's
+// Value::ToPrimitive but for one message: a Symbol.toPrimitive that is no function throws the
+// operators' TypeError ("number 1 is not a function"), where V8's C++ conversions name the property.
 func (r *Runtime) ToPrimitive(v Value) (Value, error) {
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
