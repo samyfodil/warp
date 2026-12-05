@@ -90,6 +90,7 @@ func arraySlice(b *kbuild.B) {
 		b.If(b.GeU(i.Get(), count), l.Break)
 		b.If(b.NonZero(arrCopyOut(b, v.elems.Get(), v.fmt, b.Add(start, i.Get()), d, i.Get())), func() { holey.Set(b.Const(1)) })
 		i.Set(b.Add(i.Get(), b.Const(1)))
+		b.Poll()
 	})
 	b.If(b.NonZero(holey.Get()), func() { b.Store8(d, value.ElemFmtByteOff, b.Const(uint64(value.ElemFmtHoley))) })
 	b.AnswerKind(value.KindObject, b.Sub(d, b.Const(exoObjTotal)))

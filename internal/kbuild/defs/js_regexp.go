@@ -57,6 +57,7 @@ func regExpSource(b *kbuild.B) {
 		c := b.Load8(b.Add(at, i.Get()), 0)
 		b.If(b.Or2(b.Or2(b.Eq(c, b.Const('/')), b.Eq(c, b.Const('\n'))), b.Or2(b.Eq(c, b.Const('\r')), b.Eq(c, b.Const(0xe2)))), func() { whole(b, which) })
 		i.Set(b.Add(i.Get(), b.Const(1)))
+		b.Poll()
 	})
 	b.AnswerKind(value.KindString, src)
 }

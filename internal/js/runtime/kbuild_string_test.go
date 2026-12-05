@@ -132,3 +132,32 @@ func TestKbuildJSONStringifyString(t *testing.T) {
 		}
 	}
 }
+
+// TestKbuildJSONStringifyStringLanes: the kernel tests a word of bytes at a time; every ASCII byte
+// and a non-ASCII character, in every lane of both words of a 16-byte string and in its tail, is
+// answered or declined as its bytes one by one say.
+//
+// Ablate: drop the 0x7f test (the add of one) from jsonPlainWord, and a DEL in a word is answered.
+func TestKbuildJSONStringifyStringLanes(t *testing.T) {
+	vm := kbuildVM(t)
+	const base = "abcdefghijklmnopqr"
+	for at := 0; at < len(base); at++ {
+		for c := 0; c <= 0x80; c++ {
+			ch := string(rune(c))
+			if c == 0x80 {
+				ch = "é"
+			}
+			src := base[:at] + ch + base[at+1:]
+			plain := c >= 0x20 && c < 0x7f && c != '"' && c != '\\'
+			ans, declined := kbuildCall(t, vm, "JSONStringifyString", value.Undefined, vm.kbuildMustStr(t, src))
+			if declined == plain {
+				t.Fatalf("stringify(%q): declined %v", src, declined)
+			}
+			if !declined {
+				if got := kbuildStr(t, vm, ans); got != `"`+src+`"` {
+					t.Fatalf("stringify(%q) = %q", src, got)
+				}
+			}
+		}
+	}
+}

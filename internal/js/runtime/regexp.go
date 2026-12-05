@@ -928,7 +928,19 @@ func hostRegExpFlags(vm *VM, this value.Value, _ []value.Value) (value.Value, er
 
 func hostRegExpSource(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if cell, ok := vm.regExpInternal(this); ok {
-		return vm.AllocString(escapeRegExpSource(vm.strContentBE(vm.readU32(cell, value.ReSourceOff))))
+		src := vm.strContentBE(vm.readU32(cell, value.ReSourceOff))
+		if src == "" {
+			return vm.AllocString("(?:)")
+		}
+		var b strings.Builder
+		for i := 0; i < len(src); {
+			hi, err := vm.pollBlockAt(i, len(src))
+			if err != nil {
+				return value.Undefined, err
+			}
+			i = escapeRegExpRun(&b, src, i, hi)
+		}
+		return vm.AllocString(b.String())
 	}
 	if this.IsObjectLike() && this.Ref() == vm.regexpProto {
 		return vm.AllocString("(?:)")
@@ -942,11 +954,19 @@ func escapeRegExpSource(s string) string {
 	if s == "" {
 		return "(?:)"
 	}
-	// Byte-wise over WTF-8, NOT []rune: a pattern may hold a lone surrogate, which []rune decodes as
-	// THREE U+FFFD. Every character this function rewrites is ASCII or U+2028/U+2029, none of which can
-	// occur inside another sequence's bytes, so the default arm copies the ORIGINAL bytes verbatim.
 	var b strings.Builder
-	for i := 0; i < len(s); {
+	escapeRegExpRun(&b, s, 0, len(s))
+	return b.String()
+}
+
+// escapeRegExpRun writes the escaped source s from byte i on to b until it reaches byte hi, and
+// returns where it stopped: hi, or past it by the rest of the escape or character there.
+//
+// Byte-wise over WTF-8, NOT []rune: a pattern may hold a lone surrogate, which []rune decodes as
+// THREE U+FFFD. Every character this rewrites is ASCII or U+2028/U+2029, none of which can occur
+// inside another sequence's bytes, so the default arm copies the ORIGINAL bytes verbatim.
+func escapeRegExpRun(b *strings.Builder, s string, i, hi int) int {
+	for i < hi {
 		r, size := wtf8.DecodeRuneInString(s[i:])
 		if r == '\\' && i+1 < len(s) { // an escape: copy `\x` verbatim so an already-escaped `/` isn't re-escaped
 			_, n2 := wtf8.DecodeRuneInString(s[i+1:])
@@ -961,16 +981,16 @@ func escapeRegExpSource(s string) string {
 			b.WriteString("\\n")
 		case '\r':
 			b.WriteString("\\r")
-		case ' ':
+		case '\u2028':
 			b.WriteString("\\u2028")
-		case ' ':
+		case '\u2029':
 			b.WriteString("\\u2029")
 		default:
 			b.WriteString(s[i : i+size])
 		}
 		i += size
 	}
-	return b.String()
+	return i
 }
 
 func hostRegExpToString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {

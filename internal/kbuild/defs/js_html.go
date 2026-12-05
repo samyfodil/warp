@@ -38,8 +38,8 @@ func putConst(b *kbuild.B, p kbuild.V, text string) kbuild.V {
 }
 
 // stringHTML is an Annex B CreateHTML method: this string between <tag> and </tag>, with attr (when
-// it has one) set to ToString of the first argument, each of its double quotes written as &quot;.
-// A missing argument is "undefined".
+// it has one) set to ToString of the first argument, each of its double quotes written as &quot;,
+// polling after each byte of it. A missing argument is "undefined".
 func stringHTML(b *kbuild.B, tag, attr string) {
 	s := jsThisStr(b)
 	open := "<" + tag
@@ -72,6 +72,7 @@ func stringHTML(b *kbuild.B, tag, attr string) {
 					quotes.Set(b.Add(quotes.Get(), b.Const(1)))
 				})
 				i.Set(b.Add(i.Get(), b.Const(1)))
+				b.Poll()
 			})
 		})
 	}
@@ -104,6 +105,7 @@ func stringHTML(b *kbuild.B, tag, attr string) {
 					p.Set(b.Add(p.Get(), b.Const(1)))
 				})
 				i.Set(b.Add(i.Get(), b.Const(1)))
+				b.Poll()
 			})
 		})
 		p.Set(putConst(b, p.Get(), `"`))

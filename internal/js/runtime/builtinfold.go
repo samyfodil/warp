@@ -936,6 +936,9 @@ func (vm *VM) arraySliceFold(this, a, b value.Value) (value.Value, bool) {
 	}
 	if code != value.ElemFmtDouble { // g — both tagged codes, as the emitter's fused copy-scan does
 		for i := ua; i < ub; i++ {
+			if vm.foldInterrupted(i - ua) {
+				return value.Undefined, false
+			}
 			if k := value.FromPair(vm.mem.ReadSlot(elemAddr(src, i))); k.IsMissing() || k.IsElemDesc() {
 				return value.Undefined, false
 			}
@@ -959,6 +962,9 @@ func (vm *VM) arraySliceFold(this, a, b value.Value) (value.Value, bool) {
 	vm.setElemFmt(uint32(dst), code)
 	if code == value.ElemFmtDouble {
 		for i := uint32(0); i < n; i++ {
+			if vm.foldInterrupted(i) {
+				return value.Undefined, false
+			}
 			vm.setElem8(uint32(dst), i, vm.elem8(src, ua+i))
 		}
 	} else {
@@ -966,6 +972,9 @@ func (vm *VM) arraySliceFold(this, a, b value.Value) (value.Value, bool) {
 		// refs: one Barrier covers the whole cell, as setElemAt's per-store one would.
 		vm.mem.Barrier(dst)
 		for i := uint32(0); i < n; i++ {
+			if vm.foldInterrupted(i) {
+				return value.Undefined, false
+			}
 			vm.mem.WriteSlot(elemAddr(uint32(dst), i), vm.mem.ReadSlot(elemAddr(src, ua+i)))
 		}
 	}
@@ -1013,6 +1022,13 @@ func (vm *VM) arraySpeciesDefaultFold() bool {
 	acc := uint32(value.FromPair(vm.mem.ReadSlot(mem.Ref(se) + mem.CellHeaderSize + value.PropValueOff)).Payload)
 	g := vm.accessorGetter(acc)
 	return g.Kind == value.KindFunction && g.Ref() == ref(bytecode.SliceRefSpecGetter) // S6
+}
+
+// foldInterrupted is whether a row's loop, at step k of it, finds an interrupt requested: it reads
+// the word every pollBlock steps. The row then refuses, and the real builtin, which polls, ends the
+// call.
+func (vm *VM) foldInterrupted(k uint32) bool {
+	return k%pollBlock == 0 && k != 0 && vm.mem.InterruptRequested()
 }
 
 // ── row: Array.prototype.indexOf(x) ──────────────────────────────────────────────────────────────
@@ -1067,6 +1083,9 @@ func (vm *VM) arrayIndexOfFold(this, x value.Value) (value.Value, bool) {
 	}
 	want := x.Number() // d
 	for k := uint32(0); k < length; k++ {
+		if vm.foldInterrupted(k) {
+			return value.Undefined, false
+		}
 		if code == value.ElemFmtDouble {
 			if math.Float64frombits(vm.elem8(src, k)) == want {
 				return value.Number(float64(k)), true

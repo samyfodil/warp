@@ -71,6 +71,7 @@ func numberParseInt(b *kbuild.B) {
 		next := b.Add(b.Mul(acc.Get(), rd.Get()), d)
 		b.IfElse(b.GtU(next, b.Const(1<<53)), func() { wide.Set(b.Const(1)) }, func() { acc.Set(next) })
 		i.Set(b.Add(i.Get(), b.Const(1)))
+		b.Poll()
 	})
 	b.If(b.Eq(i.Get(), start.Get()), func() { jsAnswerNumber(b, b.Const(jsNaN)) })
 	b.If(b.Zero(wide.Get()), func() { jsAnswerNumber(b, b.Or(b.I2F(acc.Get()), sign.Get())) })
@@ -86,6 +87,7 @@ func parseBigDigits(b *kbuild.B, s, start, end, rd, sign kbuild.V) {
 	b.Loop(func(l *kbuild.Loop) {
 		b.If(b.Ne(b.Load8(b.Add(s, z.Get()), strBytes), b.Const('0')), l.Break)
 		z.Set(b.Add(z.Get(), b.Const(1)))
+		b.Poll()
 	})
 	sig := b.Sub(end, z.Get())
 	bl := jsBits64(b, rd)
@@ -152,6 +154,7 @@ func skipSpaceSign(b *kbuild.B, s kbuild.V) (i *kbuild.Var, n kbuild.V, sign *kb
 		cp, w := decodeAt(b, s, i.Get())
 		b.If(b.NotC(isSpace(b, cp)), l.Break)
 		i.Set(b.Add(i.Get(), w))
+		b.Poll()
 	})
 	sign = b.Var(b.Const(0))
 	b.If(b.LtU(i.Get(), n), func() {
@@ -237,6 +240,7 @@ func numberParseFloat(b *kbuild.B) {
 		b.Loop(func(l *kbuild.Loop) {
 			b.If(b.NotC(isDigit(j.Get())), l.Break)
 			j.Set(b.Add(j.Get(), b.Const(1)))
+			b.Poll()
 		})
 		return b.Sub(j.Get(), from)
 	}
@@ -272,6 +276,7 @@ func numberParseFloat(b *kbuild.B) {
 					exp.Set(b.Add(b.Mul(exp.Get(), b.Const(10)), b.Sub(b.Load8(b.Add(s, j.Get()), strBytes), b.Const('0'))))
 				})
 				j.Set(b.Add(j.Get(), b.Const(1)))
+				b.Poll()
 			})
 		})
 	})
@@ -288,6 +293,7 @@ func numberParseFloat(b *kbuild.B) {
 		b.If(b.GeU(z.Get(), total), func() { jsAnswerNumber(b, sign.Get()) })
 		b.If(b.Ne(digitAt(z.Get()), b.Const('0')), l.Break)
 		z.Set(b.Add(z.Get(), b.Const(1)))
+		b.Poll()
 	})
 	sd := b.Sub(total, z.Get())
 	kept := b.Var(sd)
@@ -299,6 +305,7 @@ func numberParseFloat(b *kbuild.B) {
 		b.If(b.GeU(k.Get(), total), l.Break)
 		b.If(b.Ne(digitAt(k.Get()), b.Const('0')), func() { sticky.Set(b.Const(1)) })
 		k.Set(b.Add(k.Get(), b.Const(1)))
+		b.Poll()
 	})
 	e := b.Var(b.Sub(b.Add(exp.Get(), intCnt), end))
 	b.If(b.NonZero(expNeg.Get()), func() { e.Set(b.Sub(b.Sub(b.Const(0), exp.Get()), b.Sub(end, intCnt))) })

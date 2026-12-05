@@ -803,21 +803,44 @@ func (s *jsonStringifier) serializeArray(v value.Value) error {
 // writeQuoteJSON is QuoteJSONString: write s to b wrapped in double quotes, escaped per the JSON string
 // grammar. It operates on UTF-16 code units (the spec's unit of iteration): a valid surrogate pair emits
 // the supplementary scalar, an unpaired surrogate emits \udXXX (well-formed JSON.stringify, ES2019).
-func writeQuoteJSON(b *jsonBuf, s string) {
-	// Fast path: a string of plain ASCII with nothing to escape is written verbatim between quotes,
-	// the common case for JSON keys and most values.
-	if asciiNoEscape(s) {
-		b.writeByte('"')
-		b.WriteString(s)
-		b.writeByte('"')
-		return
+// It takes s in the blocks next hands it, next(lo, n) being where the block from byte lo ends, and an
+// error from next ends it.
+func writeQuoteJSON(b *jsonBuf, s string, next func(lo, n int) (int, error)) error {
+	// A string of plain ASCII with nothing to escape is written verbatim between quotes, the common
+	// case for JSON keys and most values.
+	lo := 0
+	for lo < len(s) {
+		hi, err := next(lo, len(s))
+		if err != nil {
+			return err
+		}
+		if !asciiNoEscape(s[lo:hi]) {
+			break
+		}
+		lo = hi
 	}
-	// Runs of bytes that need no escape are copied as they are: the string's WTF-8 is its UTF-8 but for
-	// a surrogate's three bytes, which are escaped as a lone code unit, or joined with a low surrogate
-	// right after them into the code point.
 	b.writeByte('"')
-	start := 0
-	for i := 0; i < len(s); {
+	i, start := lo, 0
+	for i < len(s) {
+		hi, err := next(i, len(s))
+		if err != nil {
+			return err
+		}
+		i, start = quoteJSONRun(b, s, i, start, hi)
+	}
+	b.WriteString(s[start:])
+	b.writeByte('"')
+	return nil
+}
+
+// quoteJSONRun is writeQuoteJSON's escaping of s from byte i on, until it reaches byte hi: it writes
+// to b the bytes from start that need no escape before each one that does, and the escape, and
+// returns where it stopped (hi, or past it by the rest of a surrogate pair) and the start of the run
+// it has not written. Runs of bytes that need no escape are copied as they are: the string's WTF-8 is
+// its UTF-8 but for a surrogate's three bytes, which are escaped as a lone code unit, or joined with a
+// low surrogate right after them into the code point.
+func quoteJSONRun(b *jsonBuf, s string, i, start, hi int) (int, int) {
+	for i < hi {
 		c := s[i]
 		if c >= 0x20 && c < 0x80 && c != '"' && c != '\\' {
 			i++
@@ -863,8 +886,7 @@ func writeQuoteJSON(b *jsonBuf, s string) {
 		i++
 		start = i
 	}
-	b.WriteString(s[start:])
-	b.writeByte('"')
+	return i, start
 }
 
 // surrogateUnit is the code unit of the surrogate whose three WTF-8 bytes s starts with.
@@ -892,10 +914,9 @@ func asciiNoEscapeBytes(b []byte) bool {
 	return true
 }
 
-// writeQuoteJSONRef quotes the string cell at ref into b, reading its bytes in place — no Go-string copy
-// for the common flat, all-ASCII string (JSON keys and most values). It flattens a cons string first
-// (a no-op for an already-flat cell), then either writes the bytes verbatim or, for escapes/non-ASCII,
-// falls back to the code-unit path (one string alloc, rare).
+// writeQuoteJSONRef quotes the string cell at ref into b, reading its bytes in place: no Go-string
+// copy. It flattens a cons string first (a no-op for an already-flat cell), and polls every pollBlock
+// bytes of a long string.
 func (vm *VM) writeQuoteJSONRef(b *jsonBuf, ref uint32) error {
 	flat, err := vm.flattenStr(ref)
 	if err != nil {
@@ -903,14 +924,7 @@ func (vm *VM) writeQuoteJSONRef(b *jsonBuf, ref uint32) error {
 	}
 	n := int(vm.readU32(flat, 0))
 	content := vm.mem.Body(flat)[mem.StringHeaderSize : mem.StringHeaderSize+n]
-	if asciiNoEscapeBytes(content) {
-		b.writeByte('"')
-		b.Write(content)
-		b.writeByte('"')
-		return nil
-	}
-	writeQuoteJSON(b, unsafe.String(unsafe.SliceData(content), len(content)))
-	return nil
+	return writeQuoteJSON(b, unsafe.String(unsafe.SliceData(content), n), vm.pollBlockAt)
 }
 
 func writeHex4(b *jsonBuf, u uint16) {

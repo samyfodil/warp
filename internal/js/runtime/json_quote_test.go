@@ -47,6 +47,10 @@ func quoteJSONUnits(s string) string {
 	return string(b.b)
 }
 
+func wholeString(lo, n int) (int, error) { return n, nil }
+
+func byteAtATime(lo, n int) (int, error) { return lo + 1, nil }
+
 func TestWriteQuoteJSON(t *testing.T) {
 	lone := func(u ...uint16) string { return wtf8.Encode(u) }
 	cases := []string{
@@ -58,9 +62,14 @@ func TestWriteQuoteJSON(t *testing.T) {
 	}
 	for _, s := range cases {
 		b := &jsonBuf{}
-		writeQuoteJSON(b, s)
+		writeQuoteJSON(b, s, wholeString)
 		if got, want := string(b.b), quoteJSONUnits(s); got != want {
 			t.Errorf("quote %q: %q, want %q", s, got, want)
+		}
+		split := &jsonBuf{}
+		writeQuoteJSON(split, s, byteAtATime)
+		if string(split.b) != string(b.b) || split.wide != b.wide {
+			t.Errorf("quote %q a byte at a time: %q, want %q", s, split.b, b.b)
 		}
 		ascii := true
 		for i := 0; i < len(b.b); i++ {
@@ -79,7 +88,7 @@ func TestWriteQuoteJSON(t *testing.T) {
 func TestWriteQuoteJSONAllocs(t *testing.T) {
 	s := "<p class=\"x\">héllo 😀\n</p>" + wtf8.Encode([]uint16{0xD800}) + "\t日本"
 	b := &jsonBuf{b: make([]byte, 0, 256)}
-	if n := testing.AllocsPerRun(100, func() { b.Reset(); writeQuoteJSON(b, s) }); n != 0 {
+	if n := testing.AllocsPerRun(100, func() { b.Reset(); writeQuoteJSON(b, s, wholeString) }); n != 0 {
 		t.Fatalf("%v allocations per quote", n)
 	}
 }

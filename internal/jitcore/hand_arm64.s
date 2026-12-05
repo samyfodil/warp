@@ -4473,8 +4473,8 @@ handoff:
 // handStrCharCodeAt: String.prototype.charCodeAt over the call's frame at R3 (this, the function,
 // the arguments; their count in the ops): a string this, flat or a flattened rope, whose bytes are
 // ASCII (an unknown string's are classified once, in its Aux), at a Number position or none. The
-// answer goes to out slot 0. A non-ASCII string, a rope, a position to coerce and any other this hand
-// the call off.
+// answer goes to out slot 0. A non-ASCII string, an unknown one of more than hkScanMax bytes, a rope,
+// a position to coerce and any other this hand the call off.
 TEXT ·handStrCharCodeAt(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD (R3), R4
 	CMP  $const_hkKindString, R4
@@ -4495,6 +4495,8 @@ flat:
 	BEQ  ascii
 	CBNZ R6, handoff
 	MOVWU const_hkBody(R4), R7
+	CMP  $const_hkScanMax, R7
+	BHI  handoff
 	ADD  $const_hkStrBytes, R4, R8
 scan:
 	CMP  $8, R7
@@ -5414,6 +5416,8 @@ argflat:
 	BEQ  ascii
 	CBNZ R6, handoff
 	MOVWU const_hkBody(R7), R6
+	CMP  $const_hkScanMax, R6
+	BHI  handoff
 	ADD  $const_hkStrBytes, R7, R8
 classify:
 	CBZ  R6, isascii
@@ -5437,6 +5441,8 @@ ascii:
 	BEQ  counts
 	CBNZ R6, handoff
 	MOVWU const_hkBody(R5), R6
+	CMP  $const_hkScanMax, R6
+	BHI  handoff
 	ADD  $const_hkStrBytes, R5, R8
 tclassify:
 	CBZ  R6, tascii
@@ -5453,10 +5459,12 @@ tascii:
 	MOVH R4, const_hkStrAux(R5)
 counts:
 	// R8: this's byte count, R10 the search string's; R11 the first candidate, R12 the last. A search
-	// over every candidate (includes, indexOf, lastIndexOf) of more than hkScanMax byte compares is
-	// left to Go, which polls the interrupt word.
+	// string of more than hkScanMax bytes, or a search over every candidate (includes, indexOf,
+	// lastIndexOf) of more than hkScanMax byte compares, is left to Go, which polls the interrupt word.
 	MOVWU const_hkBody(R5), R8
 	MOVWU const_hkBody(R7), R10
+	CMP  $const_hkScanMax, R10
+	BHI  handoff
 	CMP  $2, R16
 	BLO  scanok
 	MUL  R8, R10, R6
@@ -10301,8 +10309,8 @@ handoff:
 // elements cell) of 16-byte slots or unboxed doubles, the elements below its length compared by
 // SameValueZero: a Number by value (NaN to NaN, -0 to +0), a string by content, an identity kind by
 // its payload; a double cell holds no other kind. The answer goes to out slot 0. A hole, an element
-// descriptor or a Smi met before a match, a BigInt, a rope not flattened, a length past the capacity,
-// an int32 cell, a fromIndex and any other this hand the call off.
+// descriptor or a Smi met before a match, a BigInt, a rope not flattened, a length past the capacity
+// or past hkScanMax bytes of slots, an int32 cell, a fromIndex and any other this hand the call off.
 TEXT ·handArrayIncludes(SB), NOSPLIT|NOFRAME, $0-0
 	LSR  $32, R9, R4
 	AND  $0xFFFF, R4, R4
@@ -10329,6 +10337,8 @@ this:
 	MOVWU const_hkElemLength(R7), R12
 	MOVWU const_hkElemCap(R7), R8
 	CMP  R8, R12
+	BHI  handoff
+	CMP  $(const_hkScanMax>>4), R12
 	BHI  handoff
 	MOVBU const_hkElemFmt(R7), R13
 	MOVD $const_hkElemStride8, R8
@@ -12045,6 +12055,8 @@ flat:
 	BEQ  ascii
 	CBNZ R6, handoff
 	MOVWU const_hkBody(R4), R7
+	CMP  $const_hkScanMax, R7
+	BHI  handoff
 	ADD  $const_hkStrBytes, R4, R8
 scan:
 	CMP  $8, R7

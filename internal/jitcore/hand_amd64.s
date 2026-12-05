@@ -4568,8 +4568,8 @@ handoff:
 // handStrCharCodeAt: String.prototype.charCodeAt over the call's frame at window displacement R8
 // (this, the function, the arguments; their count in the ops): a string this, flat or a flattened
 // rope, whose bytes are ASCII (an unknown string's are classified once, in its Aux), at a Number
-// position or none. The answer goes to out slot 0. A non-ASCII string, a rope, a position to coerce
-// and any other this hand the call off.
+// position or none. The answer goes to out slot 0. A non-ASCII string, an unknown one of more than
+// hkScanMax bytes, a rope, a position to coerce and any other this hand the call off.
 TEXT ·handStrCharCodeAt(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ (DI)(R8*1), $const_hkKindString
 	JNE  handoff
@@ -4588,6 +4588,8 @@ flat:
 	TESTL R9, R9
 	JNE  handoff
 	MOVL const_hkBody(SI)(AX*1), R10
+	CMPQ R10, $const_hkScanMax
+	JHI  handoff
 	LEAQ const_hkStrBytes(SI)(AX*1), R9
 	MOVQ $0x8080808080808080, R12
 scan:
@@ -5548,6 +5550,8 @@ argflat:
 	TESTL R10, R10
 	JNE  handoff
 	MOVL const_hkBody(SI)(BX*1), R10
+	CMPQ R10, $const_hkScanMax
+	JHI  handoff
 	LEAQ const_hkStrBytes(SI)(BX*1), R12
 classify:
 	TESTQ R10, R10
@@ -5576,6 +5580,8 @@ ascii:
 	TESTL R10, R10
 	JNE  handoff
 	MOVL const_hkBody(SI)(AX*1), R10
+	CMPQ R10, $const_hkScanMax
+	JHI  handoff
 	LEAQ const_hkStrBytes(SI)(AX*1), R12
 tclassify:
 	TESTQ R10, R10
@@ -5594,9 +5600,12 @@ tascii:
 	MOVW R9, const_hkStrAux(SI)(AX*1)
 counts:
 	// R10: the search string's byte count; R12 the first candidate, R13 the last; CX the answer. A
-	// search over every candidate of more than hkScanMax byte compares is left to Go.
+	// search string of more than hkScanMax bytes, or a search over every candidate of more than
+	// hkScanMax byte compares, is left to Go.
 	MOVL const_hkBody(SI)(BX*1), R10
 	MOVL const_hkBody(SI)(AX*1), R13
+	CMPQ R10, $const_hkScanMax
+	JHI  handoff
 	MOVQ X0, R9
 	CMPQ R9, $2
 	JCS  scanok
@@ -10395,6 +10404,8 @@ this:
 	MOVL const_hkElemLength(SI)(AX*1), BX
 	CMPL BX, const_hkElemCap(SI)(AX*1)
 	JHI  handoff
+	CMPQ BX, $(const_hkScanMax>>4)
+	JHI  handoff
 	MOVBLZX const_hkElemFmt(SI)(AX*1), CX
 	TESTL $const_hkElemStride8, CX
 	JNE  packed8
@@ -12108,6 +12119,8 @@ flat:
 	TESTL R9, R9
 	JNE  handoff
 	MOVL const_hkBody(SI)(AX*1), R10
+	CMPQ R10, $const_hkScanMax
+	JHI  handoff
 	LEAQ const_hkStrBytes(SI)(AX*1), R9
 	MOVQ $0x8080808080808080, R12
 scan:

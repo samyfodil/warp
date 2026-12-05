@@ -322,7 +322,7 @@ func pyStrCaseMap(b *kbuild.B, name string, mode caseMode) {
 	case caseUpper:
 		pyAsciiCaseMap(b, s, n, 'a')
 	}
-	out := caseMapFull(b, s, coreout.TableUnicode, mode, func(w, ascii kbuild.V) kbuild.V {
+	out := caseMapFull(b, s, coreout.TableUnicode, mode, false, func(w, ascii kbuild.V) kbuild.V {
 		aux := b.Var(b.Const(uint64(value.StrSlot)))
 		b.If(b.NonZero(ascii), func() { aux.Set(b.Const(uint64(value.StrSlot | value.StrAsciiYes))) })
 		return pyNewStr(b, w, aux.Get())
@@ -336,14 +336,19 @@ func pyStrCaseMap(b *kbuild.B, name string, mode caseMode) {
 // capital sigma lowered to its final form where Final_Sigma says (handle_capital_sigma); a lone
 // surrogate maps to itself. It runs the text twice: the first pass sizes the answer, which newStr
 // then allocates (asking for room before anything is written) from its bytes and whether it is
-// ASCII; the second pass writes it.
-func caseMapFull(b *kbuild.B, s kbuild.V, table coreout.Table, mode caseMode, newStr func(w, ascii kbuild.V) kbuild.V) kbuild.V {
+// ASCII; the second pass writes it. With poll it polls after each character it maps or looks past.
+func caseMapFull(b *kbuild.B, s kbuild.V, table coreout.Table, mode caseMode, poll bool, newStr func(w, ascii kbuild.V) kbuild.V) kbuild.V {
 	_, records, exts, _ := unicodedb.TableLayout()
 	tab := b.Table(table)
 	pass, out, w, ascii := b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(1))
 	i, prev := b.Var(b.Const(0)), b.Var(b.Const(0))
 	c0, c1, c2 := b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0))
 	rec := func(cp kbuild.V) kbuild.V { return pyUniRecord(b, tab, cp) }
+	maybePoll := func() {
+		if poll {
+			b.Poll()
+		}
+	}
 	// mapping is code point cp's full mapping by the extension number at extOff, else cp moved by
 	// the simple delta at deltaOff.
 	mapping := func(cp, r kbuild.V, extOff, deltaOff int32) {
@@ -376,6 +381,7 @@ func caseMapFull(b *kbuild.B, s kbuild.V, table coreout.Table, mode caseMode, ne
 					b.If(pyHas(b, f, unicodedb.FlagCased), func() { final.Set(b.Const(1)) })
 					l.Break()
 				})
+				maybePoll()
 			})
 			b.If(b.NonZero(final.Get()), func() {
 				_, size := pyDecode(b, b.Add(s, i.Get()))
@@ -389,6 +395,7 @@ func caseMapFull(b *kbuild.B, s kbuild.V, table coreout.Table, mode caseMode, ne
 						l.Break()
 					})
 					q.Set(b.Add(q.Get(), size))
+					maybePoll()
 				})
 			})
 			c0.Set(b.Const(0x3c3))
@@ -437,6 +444,7 @@ func caseMapFull(b *kbuild.B, s kbuild.V, table coreout.Table, mode caseMode, ne
 				b.If(b.NonZero(c2.Get()), func() { emit(c2.Get()) })
 			})
 			i.Set(b.Add(i.Get(), size))
+			maybePoll()
 		})
 		b.If(b.NonZero(pass.Get()), outer.Break)
 		out.Set(newStr(w.Get(), ascii.Get()))

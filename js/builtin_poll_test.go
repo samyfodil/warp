@@ -45,6 +45,21 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	{"split empty separator", `function f(s) { return s.split("") }`, `"aaa"`, `"a".repeat(1 << 22)`},
 	{"normalize NFD", `function f(s) { return s.normalize("NFD") }`, `"\u00e9"`, `"\u00e9".repeat(1 << 22)`},
 	{"normalize NFC one segment", `function f(s) { return s.normalize("NFC") }`, `"\u00e9"`, `"a" + "\u0301\u0323".repeat(1 << 18)`},
+	{"toLowerCase", `function f(s) { return s.toLowerCase() }`, `"AbC"`, `"A".repeat(1 << 27)`},
+	{"toLowerCase of a lower-case string", `function f(s) { return s.toLowerCase() }`, `"abc"`, `"a".repeat(1 << 27)`},
+	{"toUpperCase", `function f(s) { return s.toUpperCase() }`, `"aBc"`, `"a".repeat(1 << 27)`},
+	{"toLowerCase non-ASCII", `function f(s) { return s.toLowerCase() }`, `"\u00c9"`, `"\u00c9".repeat(1 << 23)`},
+	{"toLowerCase final sigma", `function f(s) { return s.toLowerCase() }`, `"\u03a3a"`, `"a\u03a3" + "'".repeat(1 << 24)`},
+	{"trim", `function f(s) { return s.trim() }`, `" a "`, `" ".repeat(1 << 27)`},
+	{"anchor quotes", `function f(s) { return "x".anchor(s) }`, `"a\"b"`, `"\"".repeat(1 << 24)`},
+	{"JSON.stringify string", `function f(s) { return JSON.stringify(s) }`, `"ab"`, `"a".repeat(1 << 27)`},
+	{"parseFloat digits", `function f(s) { return parseFloat(s) }`, `"1.5"`, `"1".repeat(1 << 26)`},
+	{"parseFloat white space", `function f(s) { return parseFloat(s) }`, `" 1"`, `" ".repeat(1 << 26)`},
+	{"parseInt digits", `function f(s) { return parseInt(s) }`, `"15"`, `"1".repeat(1 << 26)`},
+
+	// RegExp.prototype.source.
+	{"RegExp source", `function f(r) { return r.source }`, `/ab/`, `new RegExp("a".repeat(1 << 26))`},
+	{"RegExp source escapes", `function f(r) { return r.source }`, `/a\/b/`, `new RegExp("\\/".repeat(1 << 23))`},
 
 	// TypedArray.
 	{"Float64Array sort", `function f(t) { return t.sort() }`, `new Float64Array(3)`, `new Float64Array(2e7)`},
@@ -60,6 +75,9 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	{"Uint8Array toReversed", `function f(t) { return t.toReversed() }`, `new Uint8Array(3)`, `new Uint8Array(1 << 24)`},
 	{"Uint8Array map builtin callback", `function f(t) { return t.map(Math.abs) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 22)`},
 	{"Uint8Array filter builtin callback", `function f(t) { return t.filter(Boolean) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 22)`},
+	{"Uint8Array indexOf", `function f(t) { return t.indexOf(2) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 27)`},
+	{"Uint8Array lastIndexOf", `function f(t) { return t.lastIndexOf(2) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 27)`},
+	{"Float64Array includes", `function f(t) { return t.includes(2) }`, `new Float64Array(3)`, `new Float64Array(1 << 25)`},
 	{"Uint16Array from Uint8Array", `function f(t) { return new Uint16Array(t) }`, `new Uint8Array(3)`, `new Uint8Array(1 << 23)`},
 	{"Float64Array from Array", `function f(a) { return new Float64Array(a) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
 
@@ -77,6 +95,9 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	{"padEnd non-ASCII filler", `function f(n) { return "x".padEnd(n, "\u00e9") }`, `3`, `1 << 25`},
 
 	// Array and collections.
+	{"Array indexOf", `function f(a) { return a.indexOf(2) }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
+	{"Array slice", `function f(a) { return a.slice() }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
+	{"Array slice range", `function f(a) { return a.slice(0, a.length) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
 	{"Array unshift", `function f(a) { return a.unshift(0) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
 	{"Array toSpliced", `function f(a) { return a.toSpliced(0, 1) }`, `[1, 2, 3]`, `new Array(1 << 19).fill(1)`},
 	{"Array literal spread", `function f(a) { return [...a] }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
@@ -84,6 +105,8 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 		`(function () { var o = {}; for (var i = 0; i < 3e5; i++) o["k" + i] = i; return o })()`},
 	{"Object.assign", `function f(o) { return Object.assign({}, o) }`, `({a: 1, b: 2})`,
 		`(function () { var o = {}; for (var i = 0; i < 3e5; i++) o["k" + i] = i; return o })()`},
+	{"Object.defineProperties", `function f(d) { return Object.defineProperties({}, d) }`, `({a: {value: 1}})`,
+		`(function () { var o = {}; for (var i = 0; i < 1 << 18; i++) o["k" + i] = {value: i}; return o })()`},
 	{"Object.keys", `function f(a) { return Object.keys(a) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
 	{"Object.groupBy builtin callback", `function f(a) { return Object.groupBy(a, Math.abs) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
 	{"iterator reduce builtin callback", `function f(a) { return a.values().reduce(Math.max) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
@@ -124,9 +147,10 @@ const pollTail = 2 * time.Millisecond
 // ErrTimeout. The overshoot is how long the call ran on after it was asked to stop: after the deadline,
 // or after the deadline's timer fired when that was later, as native code reads only the word the
 // timer sets and the timer goroutine of a loaded machine runs late. A call that returns past the
-// deadline is tried again, with the deadline at half the time it took: a builtin makes its result (the
-// string, the array) after its last poll, so a deadline that falls in that tail says nothing. One that
-// never polls returns every time. A call whose deadline's timer fired only as it returned, or not at
+// deadline is tried again, with half the deadline: a builtin makes its result (the string, the array)
+// after its last poll, so a deadline that falls in that tail says nothing. One that never polls
+// returns every time; a deadline grown from the time it took could let a warm call (its input's
+// memory touched) finish inside it. A call whose deadline's timer fired only as it returned, or not at
 // all, says nothing either: errTimerLate, unless a later attempt shows more. A call that returns inside
 // its deadline, at any attempt, is too short on this machine for a stop to show (the first attempt can
 // be slow, its input's memory not yet touched): errTooFast.
@@ -159,7 +183,7 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 			if !ok || end.Sub(fired) < pollTail {
 				err = errTimerLate
 			}
-			deadline = elapsed / 2
+			deadline /= 2
 			continue
 		}
 		if !errors.Is(err, ErrTimeout) {

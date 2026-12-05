@@ -46,12 +46,12 @@ func init() {
 }
 
 // stringCase is String.prototype.toLowerCase (caseLower) or toUpperCase (caseUpper): an ASCII string
-// flips its letters a word at a time, itself when it has none; any other takes the full mapping
-// (caseMapFull), a RangeError past the longest string. The words reach into the cells' padding, whose
-// bytes nothing reads: a letter there only costs a copy. toLocaleLowerCase and toLocaleUpperCase (locale)
-// are the same unless the first argument is not undefined: the locales then go to Go with the string
-// (CallLocaleLower, CallLocaleUpper: CanonicalizeLocaleList, then the mapping of the first locale's
-// language).
+// flips its letters a word at a time, polling after each, itself when it has none; any other takes
+// the full mapping (caseMapFull), a RangeError past the longest string. The words reach into the
+// cells' padding, whose bytes nothing reads: a letter there only costs a copy. toLocaleLowerCase and
+// toLocaleUpperCase (locale) are the same unless the first argument is not undefined: the locales then
+// go to Go with the string (CallLocaleLower, CallLocaleUpper: CanonicalizeLocaleList, then the mapping
+// of the first locale's language).
 func stringCase(b *kbuild.B, mode caseMode, locale bool) {
 	from := uint64('A')
 	if mode == caseUpper {
@@ -84,6 +84,7 @@ func stringCase(b *kbuild.B, mode caseMode, locale bool) {
 			})
 			b.If(b.NonZero(asciiFlips(b, b.Load64(b.Add(s, at.Get()), strBytes), from)), l.Break)
 			at.Set(b.Add(at.Get(), b.Const(8)))
+			b.Poll()
 		})
 		d := allocASCII(b, n)
 		k := b.Var(b.Const(0))
@@ -92,12 +93,13 @@ func stringCase(b *kbuild.B, mode caseMode, locale bool) {
 			x := b.Load64(b.Add(s, k.Get()), strBytes)
 			b.Store64(b.Add(d, k.Get()), strBytes, b.Xor(x, asciiFlips(b, x, from)))
 			k.Set(b.Add(k.Get(), b.Const(8)))
+			b.Poll()
 		})
 		b.AnswerKind(value.KindString, d)
 	})
 	// A code unit takes at most three bytes: more than three times the longest string's units is
 	// too long, fewer bytes than its units is not.
-	out := caseMapFull(b, s, coreout.TableJSCase, mode, func(w, ascii kbuild.V) kbuild.V {
+	out := caseMapFull(b, s, coreout.TableJSCase, mode, true, func(w, ascii kbuild.V) kbuild.V {
 		b.If(b.GtU(w, b.Const(3*value.MaxStringLength)), func() { b.Raise("RangeError", "Invalid string length") })
 		d := allocStr(b, w, b.NonZero(ascii))
 		b.If(b.Zero(ascii), func() { markASCII(b, d, value.StrAsciiNo) })

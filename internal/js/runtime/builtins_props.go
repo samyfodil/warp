@@ -281,6 +281,9 @@ func hostObjectDefineProperties(vm *VM, _ value.Value, args []value.Value) (valu
 	}
 	var pending []keyDesc
 	for _, k := range keys {
+		if err := vm.poll(); err != nil {
+			return value.Undefined, err
+		}
 		desc, derr := hostGetOwnPropertyDescriptor(vm, value.Undefined, []value.Value{props, k}) // [[GetOwnProperty]]
 		if derr != nil {
 			return value.Undefined, derr
@@ -312,6 +315,9 @@ func hostObjectDefineProperties(vm *VM, _ value.Value, args []value.Value) (valu
 	// APPLY pass (step 5): DefinePropertyOrThrow for each collected record. Nothing here reads the
 	// Properties object again, so no user code runs between the defines.
 	for _, p := range pending {
+		if err := vm.poll(); err != nil {
+			return value.Undefined, err
+		}
 		ok, derr := vm.defineFromFields(o.Ref(), p.keyRef, p.name, p.desc)
 		if derr != nil {
 			return value.Undefined, derr

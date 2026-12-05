@@ -261,6 +261,7 @@ func typedArraySearch(b *kbuild.B, op int) {
 				} else {
 					i.Set(b.Add(i.Get(), b.Const(1)))
 				}
+				b.Poll()
 			})
 			notFound()
 		})

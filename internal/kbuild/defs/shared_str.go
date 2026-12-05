@@ -90,21 +90,34 @@ func jsonPlain(b *kbuild.B, c kbuild.V) kbuild.C {
 	return b.And2(inRange(b, c, 0x20, 0x7f-0x20), b.Ne(c, b.Const('"')), b.Ne(c, b.Const('\\')))
 }
 
+// jsonPlainWord is whether every byte of word x is jsonPlain: none has its top bit set, nor gets it
+// with one added (0x7f) or 0x20 taken (a control character), and none is '"' or '\\'. Only a lane
+// that is not plain carries or borrows into the next, so the test is exact.
+func jsonPlainWord(b *kbuild.B, x kbuild.V) kbuild.C {
+	zero := func(v kbuild.V) kbuild.V { return b.And(b.Sub(v, b.Const(lanes)), b.Not(v)) }
+	bad := b.Or(b.Or(x, b.Add(x, b.Const(lanes))), b.Sub(x, b.Const(0x20*lanes)))
+	bad = b.Or(bad, b.Or(zero(b.Xor(x, b.Const('"'*lanes))), zero(b.Xor(x, b.Const('\\'*lanes)))))
+	return b.Zero(b.And(bad, b.Const(0x80*lanes)))
+}
+
 // jsonQuote answers the JSON string literal of flat string cell s when every byte is jsonPlain: s
-// between double quotes. Any byte to escape declines.
+// between double quotes. Any byte to escape declines. It tests the bytes a word at a time, polling
+// after each.
 func jsonQuote(b *kbuild.B, s kbuild.V) {
-	i := asciiScan(b, s, b.Const(0), func(c kbuild.V) kbuild.C { return b.NotC(jsonPlain(b, c)) })
-	b.If(b.Ne(i, b.Load32(s, cellBody)), b.Decline)
 	n := b.Load32(s, cellBody)
+	at := b.Var(b.Const(0))
+	b.Loop(func(l *kbuild.Loop) {
+		b.If(b.LtU(b.Sub(n, at.Get()), b.Const(8)), l.Break)
+		b.If(b.NotC(jsonPlainWord(b, b.Load64(b.Add(s, at.Get()), strBytes))), b.Decline)
+		at.Set(b.Add(at.Get(), b.Const(8)))
+		b.Poll()
+	})
+	i := asciiScan(b, s, at.Get(), func(c kbuild.V) kbuild.C { return b.NotC(jsonPlain(b, c)) })
+	b.If(b.Ne(i, n), b.Decline)
 	d := allocASCII(b, b.Add(n, b.Const(2)))
 	b.Store8(d, strBytes, b.Const('"'))
 	b.Store8(b.Add(d, n), strBytes+1, b.Const('"'))
-	k := b.Var(n)
-	b.Loop(func(l *kbuild.Loop) {
-		b.If(b.Zero(k.Get()), l.Break)
-		k.Set(b.Sub(k.Get(), b.Const(1)))
-		b.Store8(b.Add(d, k.Get()), strBytes+1, b.Load8(b.Add(s, k.Get()), strBytes))
-	})
+	copyBytes(b, b.Add(d, b.Const(strBytes+1)), b.Add(s, b.Const(strBytes)), n)
 	b.AnswerKind(value.KindString, d)
 }
 

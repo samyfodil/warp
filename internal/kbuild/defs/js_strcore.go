@@ -471,8 +471,8 @@ func isSpace(b *kbuild.B, c kbuild.V) kbuild.C {
 		b.Eq(c, b.Const(0x3000)), b.Eq(c, b.Const(0xFEFF)))
 }
 
-// stringTrim is trim, trimStart and trimEnd: the string without the white space at the ends asked.
-// An ASCII string's white space is its bytes 9 to 13 and 32.
+// stringTrim is trim, trimStart and trimEnd: the string without the white space at the ends asked,
+// polling after each character of it. An ASCII string's white space is its bytes 9 to 13 and 32.
 func stringTrim(b *kbuild.B, start, end bool) {
 	s := jsThisStr(b)
 	n := b.Load32(s, cellBody)
@@ -488,6 +488,7 @@ func stringTrim(b *kbuild.B, start, end bool) {
 				b.If(b.GeU(i.Get(), j.Get()), l.Break)
 				b.If(b.NotC(space(i.Get())), l.Break)
 				i.Set(b.Add(i.Get(), b.Const(1)))
+				b.Poll()
 			})
 		}
 		if end {
@@ -495,6 +496,7 @@ func stringTrim(b *kbuild.B, start, end bool) {
 				b.If(b.LeU(j.Get(), i.Get()), l.Break)
 				b.If(b.NotC(space(b.Sub(j.Get(), b.Const(1)))), l.Break)
 				j.Set(b.Sub(j.Get(), b.Const(1)))
+				b.Poll()
 			})
 		}
 	}, func() {
@@ -504,6 +506,7 @@ func stringTrim(b *kbuild.B, start, end bool) {
 				cp, w := decodeAt(b, s, i.Get())
 				b.If(b.NotC(isSpace(b, cp)), l.Break)
 				i.Set(b.Add(i.Get(), w))
+				b.Poll()
 			})
 		}
 		if end {
@@ -518,6 +521,7 @@ func stringTrim(b *kbuild.B, start, end bool) {
 				cp, _ := decodeAt(b, s, k.Get())
 				b.If(b.NotC(isSpace(b, cp)), l.Break)
 				j.Set(k.Get())
+				b.Poll()
 			})
 		}
 	})
