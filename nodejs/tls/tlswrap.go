@@ -164,6 +164,9 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 	w.hold()
 	w.writes++
 	seq := w.writes
+	// The write waits from now, as node's current write does from DoWrite: what fails or cancels the
+	// writes started by then reaches it while the session still encrypts it.
+	w.finishing = append(w.finishing, finishing{req: req, wrap: wrap, seq: seq, upTo: -1})
 	w.writeQueued += len(data)
 	if err := w.updateQueue(); err != nil {
 		return 0, err
@@ -177,21 +180,27 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 			if err := w.updateQueue(); err != nil {
 				return err
 			}
-			f := finishing{req: req, wrap: wrap, seq: seq, upTo: w.outQueued}
-			if werr != nil {
-				f.status = streambase.UVErr("EPROTO")
-			} else {
+			if werr == nil {
 				w.BytesWritten += int64(len(data))
 			}
-			w.finishing = append(w.finishing, f)
+			for i := range w.finishing {
+				if f := &w.finishing[i]; f.seq == seq {
+					f.upTo = w.outQueued
+					if werr != nil {
+						f.status = streambase.UVErr("EPROTO")
+					}
+					break
+				}
+			}
 			return w.finishWrites()
 		})
 	}
 	return 0, nil
 }
 
-// finishing is a write the session took, the seq-th, done once the stream underneath has written
-// the encrypted bytes queued until then (upTo): node's current write, which InvokeQueued finishes.
+// finishing is a write the session takes, the seq-th, done once the stream underneath has written
+// the encrypted bytes queued when the session took it (upTo, -1 until then): node's current write,
+// which InvokeQueued finishes.
 type finishing struct {
 	req    js.Value
 	wrap   *eventloop.AsyncWrap
@@ -253,12 +262,9 @@ func (w *tlsWrap) finishWrites() error {
 		case w.destroyed:
 			status, msg = streambase.UVErr("ECANCELED"), "Canceled because of SSL destruction"
 		case status != 0:
-		case w.outFailed != 0:
-			if f.seq > w.outFailedSeq {
-				return nil
-			}
+		case w.outFailed != 0 && f.seq <= w.outFailedSeq:
 			status = w.outFailed
-		case f.upTo > w.outDone:
+		case f.upTo < 0, w.outFailed != 0, f.upTo > w.outDone:
 			return nil
 		}
 		w.finishing = w.finishing[1:]
