@@ -56,8 +56,9 @@ func runOnAfterInterrupt(t *testing.T, r *Runtime, at time.Duration) time.Durati
 	t.Helper()
 	sent := make(chan time.Time, 1)
 	timer := time.AfterFunc(at, func() {
-		sent <- time.Now()
+		when := time.Now()
 		r.Interrupt()
+		sent <- when
 	})
 	_, err := r.RunString(`f(big)`)
 	end := time.Now()
