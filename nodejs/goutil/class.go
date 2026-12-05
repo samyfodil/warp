@@ -3,6 +3,7 @@ package goutil
 import (
 	"fmt"
 	"regexp"
+	"sync"
 
 	"github.com/samyfodil/warp/js"
 )
@@ -26,32 +27,81 @@ type classKey struct {
 
 var identifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
-// shell is the factory of the class name's shell, compiled once per runtime: the class is named in
-// its source, as V8 names it in "Class constructor X cannot be invoked without 'new'".
+// ReflectApply gives the Reflect.apply node's lib captured before any user code ran (primordials'
+// ReflectApply), which a shell calls its init with, so no patch of Function.prototype or of the
+// array iterator runs between new and init. internal/builtin sets it; without it a shell takes the
+// global Reflect.apply as it is when the class is made.
+var ReflectApply func(r *js.Runtime) (js.Value, error)
+
+// programs holds each shell compiled once for the process: a runtime only runs it.
+var programs sync.Map
+
+// shell is the factory of the class name's shell: the class is named in its source, as V8 names it
+// in "Class constructor X cannot be invoked without 'new'". A shell for an init that reads new.target
+// hands it over first and the arguments as one array.
 func shell(r *js.Runtime, k kind, name string) (js.Value, error) {
 	key := classKey{k, name}
 	if f, ok := r.Data(key).(js.Value); ok {
 		return f, nil
 	}
-	if !identifier.MatchString(name) {
-		return js.Value{}, fmt.Errorf("goutil: %q is not a class name", name)
-	}
-	call := "init.apply(this, a)"
-	if k == withTarget {
-		call = "init.call(this, new.target, ...a)"
-	}
-	f, err := r.RunScript("node:internal/goutil/class", "(init) => class "+name+" { constructor(...a) { return "+call+"; } }")
+	p, err := program(key)
 	if err != nil {
 		return js.Value{}, err
 	}
+	f, err := r.RunProgram(p)
+	if err != nil {
+		return js.Value{}, err
+	}
+	f = f.Keep()
 	r.SetData(key, f)
 	return f, nil
 }
 
-// withNewTargetArg runs init for a shell constructor that passes new.target first.
+func program(key classKey) (*js.Program, error) {
+	if p, ok := programs.Load(key); ok {
+		return p.(*js.Program), nil
+	}
+	if !identifier.MatchString(key.name) {
+		return nil, fmt.Errorf("goutil: %q is not a class name", key.name)
+	}
+	args := "a"
+	if key.kind == withTarget {
+		args = "[new.target, a]"
+	}
+	p, err := js.Compile("node:internal/goutil/class", "(init, apply) => class "+key.name+" { constructor(...a) { return apply(init, this, "+args+"); } }")
+	if err != nil {
+		return nil, err
+	}
+	stored, _ := programs.LoadOrStore(key, p)
+	return stored.(*js.Program), nil
+}
+
+func reflectApply(r *js.Runtime) (js.Value, error) {
+	if ReflectApply != nil {
+		return ReflectApply(r)
+	}
+	reflect, err := r.Get("Reflect")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return reflect.Get("apply")
+}
+
+// withNewTargetArg runs init for a shell that passes new.target and then the arguments' array.
 func withNewTargetArg(init js.Func) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
-		return init(js.FunctionCall{This: c.This, NewTarget: c.Argument(0), Arguments: c.Arguments[1:]})
+		args := c.Argument(1)
+		n, err := args.Length()
+		if err != nil {
+			return js.Value{}, err
+		}
+		list := make([]js.Value, n)
+		for i := range list {
+			if list[i], err = args.GetIndex(int64(i)); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return init(js.FunctionCall{This: c.This, NewTarget: c.Argument(0), Arguments: list})
 	}
 }
 
@@ -107,7 +157,11 @@ func build(r *js.Runtime, k kind, name string, length int, init js.Value) (js.Va
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := factory.Call(js.Value{}, init)
+	apply, err := reflectApply(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	ctor, err := factory.Call(js.Value{}, init, apply)
 	if err != nil {
 		return js.Value{}, err
 	}

@@ -431,6 +431,13 @@ func init() {
 	buffer.Builtin.Require = Require
 	buffer.Builtin.OptionValue = OptionValue
 	buffer.Builtin.IsInsideNodeModules = IsInsideNodeModules
+	goutil.ReflectApply = func(r *js.Runtime) (js.Value, error) {
+		s, err := get(r)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return s.primordials.Get("ReflectApply")
+	}
 	// internalBinding('errors'): what lib/internal/errors.js needs from Go. newError builds an
 	// error the way every coded error of this port is built (errors.NewError: the code, the
 	// "Name [CODE]: message" toString and stack header).
