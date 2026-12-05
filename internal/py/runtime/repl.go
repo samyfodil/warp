@@ -46,9 +46,8 @@ func (r *Runtime) interact() error {
 		}
 		line, eof := readLine(in)
 		if eof && line == "" {
-			if r.opts.Err != nil {
-				io.WriteString(r.opts.Err, "\n")
-			}
+			// The tokenizer's PySys_WriteStderr, through sys.stderr: \r\n on Windows.
+			r.writeStderr("\n")
 			return nil
 		}
 		buf.WriteString(line)
