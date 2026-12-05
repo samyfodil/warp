@@ -91,6 +91,7 @@ type pyOptions struct {
 	help           bool
 	version        int
 	inspect        bool // -i
+	header         bool // the version and copyright lines CPython's interactive start prints
 	memMiB         int
 	noAccelerators bool
 	noNative       bool
@@ -198,7 +199,9 @@ options:
 				f.SafePath = 1
 			case 'q':
 				f.Quiet = 1
-			case 'R':
+			case 'R', 't':
+			case 'J':
+				return nil, &pyUsageError{"-J is reserved for Jython"}
 			case 's':
 				f.NoUserSite = 1
 			case 'S':
@@ -371,19 +374,19 @@ func pyMain(progName string, origArgv, args []string) int {
 	if err != nil {
 		var ue *pyUsageError
 		if errors.As(err, &ue) {
-			fmt.Fprintln(os.Stderr, ue.msg)
-			fmt.Fprintf(os.Stderr, pyUsageLine, progName)
-			fmt.Fprintf(os.Stderr, "Try `%s -h' for more information.\n", progName)
+			fmt.Fprint(os.Stderr, textMode(fmt.Sprintf("%s\n"+pyUsageLine+"Try `%s -h' for more information.\n", ue.msg, progName, progName)))
 		}
 		return exitUsage
 	}
 	switch {
 	case o.help:
-		fmt.Printf(pyUsageLine, progName)
-		fmt.Print(pyHelp)
+		fmt.Print(textMode(fmt.Sprintf(pyUsageLine, progName) + pyHelp))
 		return 0
-	case o.version > 0:
-		fmt.Println("Python 3.12.3")
+	case o.version == 1:
+		fmt.Print(textMode("Python 3.12.3\n"))
+		return 0
+	case o.version > 1:
+		fmt.Print(textMode("Python " + pyruntime.Version() + "\n"))
 		return 0
 	}
 	if o.largePages {
@@ -404,6 +407,9 @@ func pyMain(progName string, origArgv, args []string) int {
 	}
 	o.cfg.OrigArgv = origArgv
 	stdinTTY := isTerminal(os.Stdin)
+	f := &o.cfg.Flags
+	runsCode := o.command != nil || o.module != nil || o.file != "" && o.file != "-"
+	o.header = f.Quiet == 0 && (f.Verbose > 0 || !runsCode && (stdinTTY || f.Interactive != 0))
 	var art *bytecode.Artifact
 	switch {
 	case o.command != nil:
@@ -447,11 +453,7 @@ func pyMain(progName string, origArgv, args []string) int {
 		}
 		o.pathZero("")
 		if o.file == "" && (stdinTTY || o.inspect) {
-			// The REPL, after the banner unless -q.
 			o.cfg.Flags.Interactive = 1
-			if o.cfg.Flags.Quiet == 0 && stdinTTY {
-				fmt.Fprintf(os.Stderr, "Python 3.12.3 (warp) on %s\nType \"help\", \"copyright\", \"credits\" or \"license\" for more information.\n", pyPlatform())
-			}
 			art, _ = o.compilePy("", "<stdin>", false, o.cfg.Flags.Optimize)
 			return runPy(o, art, func(r *pyruntime.Runtime) error { return r.Interact() })
 		}
@@ -477,6 +479,15 @@ func (o *pyOptions) pathZero(p string) {
 		return
 	}
 	o.cfg.PathZero = &p
+}
+
+// textMode is s as CPython writes it while it reads its command line, its standard streams still in
+// the C runtime's text mode: \n is \r\n on Windows.
+func textMode(s string) string {
+	if pyPlatform() == "win32" {
+		return strings.ReplaceAll(s, "\n", "\r\n")
+	}
+	return s
 }
 
 // pyPlatform is sys.platform for the host.
@@ -587,6 +598,13 @@ func runPy(o *pyOptions, art *bytecode.Artifact, run func(*pyruntime.Runtime) er
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "warp:", err)
 		return exitUsage
+	}
+	if o.header {
+		// CPython's pymain_header, once the runtime is up.
+		fmt.Fprintf(os.Stderr, "Python %s on %s\n", pyruntime.Version(), pyPlatform())
+		if o.cfg.Flags.NoSite == 0 {
+			fmt.Fprintln(os.Stderr, `Type "help", "copyright", "credits" or "license" for more information.`)
+		}
 	}
 	stop := forwardSignals(r)
 	err = run(r)

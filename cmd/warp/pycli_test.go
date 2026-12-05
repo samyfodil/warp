@@ -7,11 +7,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	pyruntime "github.com/samyfodil/warp/internal/py/runtime"
 )
 
 // warpIn runs the CLI with stdin, extra environment and a working directory, and returns its
@@ -32,6 +35,15 @@ func warpIn(t *testing.T, dir, stdin string, env []string, args ...string) (stri
 	return stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()
 }
 
+// pyLines is text as a Python program's standard streams write it: with \r\n line ends on Windows,
+// as CPython's do there.
+func pyLines(s string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ReplaceAll(s, "\n", "\r\n")
+	}
+	return s
+}
+
 // TestPyFlags runs a program under CPython's options, through `warp py` and through detection,
 // against CPython 3.12's output.
 func TestPyFlags(t *testing.T) {
@@ -42,7 +54,7 @@ func TestPyFlags(t *testing.T) {
 		}
 		for _, lead := range [][]string{{"py"}, nil} {
 			out, stderr, code := warpIn(t, "testdata/pycli", "", nil, append(lead, strings.Fields(args)...)...)
-			if out != string(want) || code != 0 {
+			if out != pyLines(string(want)) || code != 0 {
 				t.Errorf("%v %s: status %d, stderr %s\n--- got\n%s--- want\n%s", lead, args, code, stderr, out, want)
 			}
 		}
@@ -53,24 +65,33 @@ func TestPyFlags(t *testing.T) {
 // does.
 func TestPyCommandAndModule(t *testing.T) {
 	out, _, _ := warpIn(t, ".", "", nil, "-c", "import sys; print(sys.argv, repr(sys.path[0]))", "a", "b")
-	if want := "['-c', 'a', 'b'] ''\n"; out != want {
+	if want := pyLines("['-c', 'a', 'b'] ''\n"); out != want {
 		t.Errorf("-c: got %q, want %q", out, want)
 	}
 	out, stderr, code := warpIn(t, ".", "", []string{"PYTHONPATH=testdata/pycli"}, "py", "-m", "mainmod", "x", "y")
-	if want := "__main__ ['x', 'y'] True\n"; out != want || code != 0 {
+	if want := pyLines("__main__ ['x', 'y'] True\n"); out != want || code != 0 {
 		t.Errorf("-m: status %d, stderr %s, got %q, want %q", code, stderr, out, want)
 	}
 	out, _, _ = warpIn(t, ".", "import sys; print(sys.argv, repr(sys.path[0]))\n", nil, "py", "-", "z")
-	if want := "['-', 'z'] ''\n"; out != want {
+	if want := pyLines("['-', 'z'] ''\n"); out != want {
 		t.Errorf("stdin: got %q, want %q", out, want)
 	}
-	_, stderr, code = warpIn(t, ".", "", nil, "py", "-t")
-	if code != 2 || !strings.HasPrefix(stderr, "Unknown option: -t\nusage: ") {
-		t.Errorf("unknown option: status %d, stderr %q", code, stderr)
+	for opt, msg := range map[string]string{"-Z": "Unknown option: -Z", "-J": "-J is reserved for Jython"} {
+		_, stderr, code = warpIn(t, ".", "", nil, "py", opt)
+		if code != 2 || !strings.HasPrefix(stderr, pyLines(msg+"\nusage: ")) {
+			t.Errorf("%s: status %d, stderr %q", opt, code, stderr)
+		}
+	}
+	if out, stderr, code = warpIn(t, ".", "", nil, "py", "-t", "-c", "print(1)"); out != pyLines("1\n") || code != 0 {
+		t.Errorf("-t, which CPython ignores: status %d, %q %s", code, out, stderr)
 	}
 	out, _, _ = warpIn(t, ".", "", nil, "py", "-V")
-	if out != "Python 3.12.3\n" {
+	if out != pyLines("Python 3.12.3\n") {
 		t.Errorf("-V: %q", out)
+	}
+	out, _, _ = warpIn(t, ".", "", nil, "py", "-VV")
+	if out != pyLines("Python "+pyruntime.Version()+"\n") {
+		t.Errorf("-VV: %q", out)
 	}
 }
 
@@ -85,8 +106,33 @@ func TestPyREPL(t *testing.T) {
 	wantErr, _ := os.ReadFile("testdata/pycli/repl.stderr")
 	out, stderr, code := warpIn(t, ".", string(in), nil, "py", "-i", "-q")
 	out = regexp.MustCompile(` at 0x[0-9a-f]+`).ReplaceAllString(out, "")
-	if out != string(wantOut) || stderr != string(wantErr) || code != 0 {
+	if out != pyLines(string(wantOut)) || stderr != pyLines(string(wantErr)) || code != 0 {
 		t.Errorf("status %d\n--- stdout\n%s--- want\n%s--- stderr\n%s--- want\n%s", code, out, wantOut, stderr, wantErr)
+	}
+}
+
+// TestPyHeader: the version and copyright lines a start prints, as CPython's pymain_header: for -i on
+// piped standard input too, without the copyright line under -S, never under -q nor for code (-c)
+// unless -v.
+//
+// Ablate: print the header only for a terminal's REPL, as warp did, and -i on a pipe prints none.
+func TestPyHeader(t *testing.T) {
+	head := "Python " + pyruntime.Version() + " on "
+	for _, c := range []struct {
+		args              []string
+		header, copyright bool
+	}{
+		{[]string{"-i"}, true, true},
+		{[]string{"-i", "-S"}, true, false},
+		{[]string{"-i", "-q"}, false, false},
+		{[]string{"-c", "pass"}, false, false},
+		{[]string{"-v", "-c", "pass"}, true, true},
+		{[]string{"-v", "-q", "-c", "pass"}, false, false},
+	} {
+		_, stderr, code := warpIn(t, ".", "", nil, append([]string{"py"}, c.args...)...)
+		if code != 0 || strings.Contains(stderr, head) != c.header || strings.Contains(stderr, `Type "help"`) != c.copyright {
+			t.Errorf("%v: status %d, stderr %q", c.args, code, stderr)
+		}
 	}
 }
 
@@ -141,7 +187,7 @@ func TestPyModulePaths(t *testing.T) {
 	if main, err = filepath.EvalSymlinks(main); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := warp(t, main); out != string(want) || code != 0 {
+	if out, code := warp(t, main); out != pyLines(string(want)) || code != 0 {
 		t.Errorf("exit %d, printed %q, want %q", code, out, want)
 	}
 }
@@ -160,7 +206,7 @@ func TestPyNativeModes(t *testing.T) {
 		}
 		out, stderr, code := warpIn(t, ".", "", nil, args...)
 		m := stats.FindStringSubmatch(stderr)
-		if out != "20102\n" || code != 0 || m == nil {
+		if out != pyLines("20102\n") || code != 0 || m == nil {
 			t.Fatalf("-X %s: status %d, out %q, stderr %s", mode, code, out, stderr)
 		}
 		linked[mode], _ = strconv.Atoi(m[1])
@@ -182,7 +228,7 @@ func TestPyShapesModes(t *testing.T) {
 	src := "class C:\n    def __init__(self):\n        self.a = 1\n        self.b = 2\n\nc = C()\nc.c = 3\nc.a = 10\ndel c.b\nprint(sorted(c.__dict__.items()))\n"
 	const want = "[('a', 10), ('c', 3)]\n"
 	for _, args := range [][]string{{"py", "-c", src}, {"py", "-X", "shapes=0", "-c", src}, {"py", "-X", "shapes", "-c", src}} {
-		if out, stderr, code := warpIn(t, ".", "", nil, args...); out != want || code != 0 {
+		if out, stderr, code := warpIn(t, ".", "", nil, args...); out != pyLines(want) || code != 0 {
 			t.Errorf("%v: status %d, out %q, stderr %s", args, code, out, stderr)
 		}
 	}
@@ -198,7 +244,7 @@ func TestPyArenaDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"py", src}, {src}} {
-		if out, stderr, code := warpIn(t, ".", "", nil, args...); out != "314572800\n" || code != 0 {
+		if out, stderr, code := warpIn(t, ".", "", nil, args...); out != pyLines("314572800\n") || code != 0 {
 			t.Errorf("%v: status %d, stderr %s, out %q", args, code, stderr, out)
 		}
 	}
@@ -225,7 +271,7 @@ func TestPyCompileCache(t *testing.T) {
 		return len(m)
 	}
 	dir := t.TempDir()
-	if out, stderr, code := warpIn(t, ".", "", nil, "py", "-X", "compile_cache="+dir, "-c", "import colorsys; print(1)"); out != "1\n" || code != 0 {
+	if out, stderr, code := warpIn(t, ".", "", nil, "py", "-X", "compile_cache="+dir, "-c", "import colorsys; print(1)"); out != pyLines("1\n") || code != 0 {
 		t.Fatalf("status %d: %s %s", code, out, stderr)
 	}
 	if units(filepath.Join(dir, "*", "*.unit")) == 0 {
@@ -241,7 +287,7 @@ func TestPyCompileCache(t *testing.T) {
 	if units(filepath.Join(home, "warp", "units", "*", "*.unit"))+units(filepath.Join(home, "Library", "Caches", "warp", "units", "*", "*.unit")) == 0 {
 		t.Error("no units in the default directory")
 	}
-	if out, stderr, code := warpIn(t, ".", "", nil, "py", "--check-hash-based-pycs", "never", "-c", "import _imp; print(_imp.check_hash_based_pycs)"); out != "never\n" || code != 0 {
+	if out, stderr, code := warpIn(t, ".", "", nil, "py", "--check-hash-based-pycs", "never", "-c", "import _imp; print(_imp.check_hash_based_pycs)"); out != pyLines("never\n") || code != 0 {
 		t.Errorf("--check-hash-based-pycs never: status %d: %q %s", code, out, stderr)
 	}
 }
@@ -262,7 +308,7 @@ func TestPyPycachePrefix(t *testing.T) {
 	} {
 		args := append(append([]string{"py"}, c.x...), "-c", "import sys; print(repr(sys.pycache_prefix))")
 		out, stderr, code := warpIn(t, ".", "", append([]string{"PYTHONPYCACHEPREFIX="}, c.env...), args...)
-		if out != c.want+"\n" || code != 0 {
+		if out != pyLines(c.want+"\n") || code != 0 {
 			t.Errorf("%v %v: status %d, %q %s, want %s", c.env, c.x, code, out, stderr, c.want)
 		}
 	}
@@ -287,7 +333,7 @@ func TestPyProgramCache(t *testing.T) {
 	run := func(cache, want string, extra ...string) {
 		t.Helper()
 		args := append(append([]string{"py", "-X", "compile_cache=" + cache}, extra...), filepath.Join(dir, "main.py"))
-		if out, stderr, code := warpIn(t, ".", "", nil, args...); out != want+"\n" || code != 0 {
+		if out, stderr, code := warpIn(t, ".", "", nil, args...); out != pyLines(want+"\n") || code != 0 {
 			t.Fatalf("%v: status %d, %q %s, want %q", extra, code, out, stderr, want)
 		}
 	}

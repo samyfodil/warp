@@ -93,12 +93,13 @@ func TestNodeUncaught(t *testing.T) {
 // runs that, and pins the language checks: -o refuses an extension of the other language, and an
 // artifact whose header disagrees with its extension is refused (docs/56).
 func TestPython(t *testing.T) {
-	want, err := os.ReadFile("testdata/py/control.want")
+	b, err := os.ReadFile("testdata/py/control.want")
 	if err != nil {
 		t.Fatal(err)
 	}
+	want := pyLines(string(b))
 	for _, tier := range []string{"bytecode", "native", "jit"} {
-		if out, code := warp(t, "-tier", tier, "testdata/py/control.py"); out != string(want) || code != 0 {
+		if out, code := warp(t, "-tier", tier, "testdata/py/control.py"); out != want || code != 0 {
 			t.Errorf("-tier %s: status %d, stdout:\n%s", tier, code, out)
 		}
 	}
@@ -107,7 +108,7 @@ func TestPython(t *testing.T) {
 	if _, code := warp(t, "-o", wpy, "testdata/py/control.py"); code != 0 {
 		t.Fatalf("-o %s: status %d", wpy, code)
 	}
-	if out, code := warp(t, "-tier", "native", wpy); out != string(want) || code != 0 {
+	if out, code := warp(t, "-tier", "native", wpy); out != want || code != 0 {
 		t.Errorf("the .wpy: status %d, stdout:\n%s", code, out)
 	}
 	if _, code := warp(t, "-o", filepath.Join(dir, "control.wjs"), "testdata/py/control.py"); code != exitUsage {
