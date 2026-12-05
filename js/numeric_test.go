@@ -48,7 +48,9 @@ func TestToPrimitive(t *testing.T) {
 		`({ get [Symbol.toPrimitive]() { throw new EvalError("get"); } })`:            "EvalError: get",
 		`({ [Symbol.toPrimitive]() { return {}; } })`:                                 "TypeError: Cannot convert object to primitive value",
 		`({ valueOf: null, toString: null })`:                                         "TypeError: Cannot convert object to primitive value",
-		`({ [Symbol.toPrimitive]: 1 })`:                                               "TypeError",
+		`({ [Symbol.toPrimitive]: 1 })`:                                               "TypeError: number 1 is not a function",
+		`({ [Symbol.toPrimitive]: "x" })`:                                             `TypeError: string "x" is not a function`,
+		`({ [Symbol.toPrimitive]: {} })`:                                              "TypeError: object is not a function",
 	}
 	for src, want := range throws {
 		_, err := r.ToPrimitive(must(t)(r.RunString(src)))
@@ -59,6 +61,33 @@ func TestToPrimitive(t *testing.T) {
 	}
 	if got := must(t)(r.RunString(`1 + 1`)).String(); got != "2" {
 		t.Fatalf("the runtime is unusable after the throws: %s", got)
+	}
+}
+
+// A Symbol.toPrimitive that is no function throws V8's TypeError for the call, naming the value.
+func TestToPrimitiveNotCallable(t *testing.T) {
+	r := newRT(t)
+	got := must(t)(r.RunString(`(() => {
+		const out = [];
+		const tryit = (f) => { try { f(); } catch (e) { out.push(e.message); } };
+		for (const p of [1, "x", {}, true]) {
+			const o = { [Symbol.toPrimitive]: p };
+			tryit(() => o + 1);
+			tryit(() => o - 1);
+			tryit(() => String(o));
+			tryit(() => Number(o));
+			tryit(() => o < 1);
+		}
+		return out.join("|");
+	})()`)).String()
+	var want []string
+	for _, w := range []string{"number 1", `string "x"`, "object", "boolean true"} {
+		for range 5 {
+			want = append(want, w+" is not a function")
+		}
+	}
+	if got != strings.Join(want, "|") {
+		t.Fatalf("got %s", got)
 	}
 }
 
