@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"os"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -16,6 +17,7 @@ func TestSplitPastDenseCeiling(t *testing.T) {
 	if err := vm.InstallBuiltins(); err != nil {
 		t.Fatal(err)
 	}
+	defer vm.Close() // the next test needs the memory this one wrote
 	v, err := vm.EvalScript(`var a = "ab".repeat((1 << 23) + 1).split(""); [a.length, a[0], a[1], a[a.length - 1], a[1 << 24], Array.isArray(a)].join()`)
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +37,7 @@ func TestReplaceAllPastChunk(t *testing.T) {
 	if err := vm.InstallBuiltins(); err != nil {
 		t.Fatal(err)
 	}
+	defer vm.Close() // the next test needs the memory this one wrote
 	v, err := vm.EvalScript(`var n = (1 << 20) + 3, s = "a".repeat(n).replaceAll("a", (m, p) => p % 7 == 0 ? "é" : "" + (p & 1));
 		var want = ""; for (var i = n - 9; i < n; i++) want += i % 7 == 0 ? "é" : "" + (i & 1);
 		[s.length, s.slice(0, 9), s.slice(-9) == want].join()`)
@@ -56,6 +59,7 @@ func TestReplacePastMaxBytes(t *testing.T) {
 	if err := vm.InstallBuiltins(); err != nil {
 		t.Fatal(err)
 	}
+	defer vm.Close() // the next test needs the memory this one wrote
 	v, err := vm.EvalScript(`var r = "é".repeat(1 << 27), s = "xaxax".replaceAll("a", r), out = [s.length, s.slice(0, 3), s.slice(-3), s.charAt((1 << 27) + 1)];
 		s = null;
 		try { "aaaaa".replaceAll("a", r) } catch (e) { out.push(e.name) }
@@ -66,4 +70,21 @@ func TestReplacePastMaxBytes(t *testing.T) {
 	if got, want := vm.ToString(v), "268435459,xéé,ééx,x,RangeError"; got != want {
 		t.Fatalf("got %s, want %s", got, want)
 	}
+}
+
+// TestCloseGivesTheArenaBack: a closed VM keeps no more of its arena than the header's page, which
+// an interrupt from another goroutine may still write.
+func TestCloseGivesTheArenaBack(t *testing.T) {
+	vm := New(mem.New(1<<28, 1<<18))
+	if err := vm.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vm.EvalScript(`var a = []; for (var i = 0; i < 1e5; i++) a.push({i}); a.length`); err != nil {
+		t.Fatal(err)
+	}
+	vm.Close()
+	if n := len(vm.mem.Bytes()); n > os.Getpagesize() {
+		t.Fatalf("a closed VM keeps %d bytes of its arena", n)
+	}
+	vm.mem.RequestInterrupt()
 }

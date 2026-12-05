@@ -28,6 +28,7 @@ package mem
 import (
 	"fmt"
 	"math/bits"
+	"os"
 	"runtime"
 	"sync/atomic"
 	"unsafe"
@@ -331,6 +332,21 @@ func newMemory(name string, capBytes, maxStack int, reserved bool) *Memory {
 	releaseWith(m, res)
 	m.publishInterruptWord()
 	return m
+}
+
+// Release gives the arena's memory back to the system now, as V8's Isolate::Dispose frees its heap,
+// rather than once m is unreachable, when the address space goes back as before. m must not be used
+// afterwards. The header's page stays: another goroutine's interrupt may still write it.
+func (m *Memory) Release() {
+	ps := uintptr(os.Getpagesize())
+	keep := min((HeaderSize+ps-1)&^(ps-1), uintptr(len(m.mem)))
+	if m.reserve == nil {
+		m.mem = append([]byte(nil), m.mem[:keep]...)
+		m.publishInterruptWord()
+		return
+	}
+	decommit(m.reserve[keep:len(m.mem)])
+	m.mem = m.mem[:keep:keep]
 }
 
 // Alloc allocates a heap cell with the given tag and bodyBytes of body.

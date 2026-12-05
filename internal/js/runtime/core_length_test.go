@@ -16,6 +16,7 @@ func TestJSCoreStringLength(t *testing.T) {
 	if err := vm.InstallBuiltins(); err != nil {
 		t.Fatal(err)
 	}
+	defer vm.Close()
 	for _, c := range []struct{ name, src string }{
 		{"anchor", `'x'.anchor('"'.repeat(9e7))`},
 		{"fontcolor", `'x'.fontcolor('"'.repeat(9e7))`},

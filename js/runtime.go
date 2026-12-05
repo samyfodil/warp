@@ -378,7 +378,7 @@ func NativeSupported() bool {
 // was not given.
 func (r *Runtime) Native() bool { return r.native && NativeSupported() }
 
-// Close releases what the VM holds outside its arena. The Runtime must not be used afterwards.
+// Close releases what the VM holds, its arena's memory included. The Runtime must not be used afterwards.
 func (r *Runtime) Close() {
 	if !r.closed {
 		r.closed = true

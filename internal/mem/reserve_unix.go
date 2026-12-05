@@ -5,6 +5,9 @@ package mem
 import (
 	"runtime"
 	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 // reserve maps capBytes of anonymous address space up front, so the arena can grow by RESLICING a
@@ -31,6 +34,15 @@ func reserve(capBytes uintptr) []byte {
 func commit([]byte, uintptr) bool { return true }
 
 func unreserve(r []byte) { syscall.Munmap(r) }
+
+// decommit gives r's pages back to the system and leaves r mapped, reading zero: a fresh anonymous
+// mapping takes its place. A failed one leaves the pages as they were.
+func decommit(r []byte) {
+	if len(r) > 0 {
+		unix.MmapPtr(-1, 0, unsafe.Pointer(unsafe.SliceData(r)), uintptr(len(r)),
+			unix.PROT_READ|unix.PROT_WRITE, unix.MAP_ANON|unix.MAP_PRIVATE|unix.MAP_FIXED)
+	}
+}
 
 // releaseWith arranges for r to be unmapped once m is unreachable. The reservation is invisible to
 // the Go collector, so nothing else would ever return it.

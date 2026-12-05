@@ -209,8 +209,9 @@ func (vm *VM) sabReconcile() {
 }
 
 // Close releases this VM's hold on every off-arena SharedArrayBuffer store it adopted, and on the native
-// code it installed. A store outlives the VM as long as another VM holds it. There is no finalizer
-// backstop: a VM dropped without Close leaks its stores (never a stale read). Idempotent.
+// code it installed, and gives its arena's memory back (mem.Memory.Release). A store outlives the VM
+// as long as another VM holds it. There is no finalizer backstop: a VM dropped without Close leaks its
+// stores (never a stale read). Idempotent.
 func (vm *VM) Close() {
 	vm.releaseWaiters() // an outstanding Atomics.waitAsync names a promise cell in the arena being dropped
 	for h := range vm.sabAdopted {
@@ -223,4 +224,5 @@ func (vm *VM) Close() {
 		vm.mem.WriteUint64(mem.HdrFnTable, 0)
 		vm.nat.Release()
 	}
+	vm.mem.Release()
 }

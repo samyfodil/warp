@@ -35,6 +35,13 @@ func unreserve(r []byte) {
 	windows.VirtualFree(uintptr(unsafe.Pointer(unsafe.SliceData(r))), 0, windows.MEM_RELEASE)
 }
 
+// decommit gives r's pages back to the system and leaves r reserved.
+func decommit(r []byte) {
+	if len(r) > 0 {
+		windows.VirtualFree(uintptr(unsafe.Pointer(unsafe.SliceData(r))), uintptr(len(r)), windows.MEM_DECOMMIT)
+	}
+}
+
 // releaseWith arranges for r to be given back once m is unreachable. The reservation is invisible to
 // the Go collector, so nothing else would ever return it.
 func releaseWith(m *Memory, r []byte) {

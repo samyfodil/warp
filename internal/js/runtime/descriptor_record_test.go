@@ -73,8 +73,9 @@ func TestFromAsyncIgnoresPrototypePollution(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		s := v.ToString(got)
 		v.Close()
-		if s := v.ToString(got); s != "3:2" { // node: 3:2
+		if s != "3:2" { // node: 3:2
 			t.Fatalf("Array.fromAsync with Object.prototype.get defined = %q, want %q (opts=%d)", s, "3:2", len(opts))
 		}
 	}

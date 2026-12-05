@@ -48,3 +48,28 @@ func TestArenaGrowthDoesNotMoveTheBacking(t *testing.T) {
 		t.Fatal("grow relocated the backing on the reserved path")
 	}
 }
+
+// TestReleaseGivesTheArenaBack: Release hands what the arena wrote back to the system at once, not
+// when the Memory becomes unreachable, and an interrupt after it still lands in the header. Ablate by
+// making decommit a no-op.
+func TestReleaseGivesTheArenaBack(t *testing.T) {
+	const capBytes = 256 << 20
+	m := New(capBytes, 1<<20)
+	for {
+		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
+			break
+		}
+	}
+	before := vmRSS(t)
+	m.Release()
+	after := vmRSS(t)
+	t.Logf("RSS %d MiB -> %d MiB", before>>20, after>>20)
+	if after+capBytes/2 > before {
+		t.Fatalf("Release gave back %d MiB of a full %d MiB arena", (before-min(before, after))>>20, capBytes>>20)
+	}
+	m.RequestInterrupt()
+	if !m.InterruptRequested() {
+		t.Fatal("an interrupt after Release was lost")
+	}
+	runtime.KeepAlive(m)
+}
