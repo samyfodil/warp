@@ -379,9 +379,11 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 			if depth != 0 {
 				r.materializeFrames(frame, cur, fi)
 			}
+			// The frame is at the call while Go finishes it: what runs meanwhile, another thread's
+			// collection too, reads the frame's live registers at its pc.
+			r.frames[len(r.frames)-1].pc = at
 			if err := r.finishCall(cur, fi, at, v, true); err != nil {
 				if depth == 0 {
-					r.frames[root].pc = at
 					return 0, nativeNext, err
 				}
 				return r.leaveChain(root, at, err)
@@ -412,6 +414,7 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 			}
 			if depth != 0 {
 				r.materializeFrames(frame, cur, fi)
+				r.frames[len(r.frames)-1].pc = h
 				r.payOwed(x, cur, h)
 				return r.leaveChain(root, next, nil)
 			}
@@ -454,6 +457,7 @@ func (r *Runtime) runNativeFrom(n *nativeFn, u *codeUnit, frame mem.Ref, pc int,
 						return h + 1, nativeNext, nil
 					}
 					r.materializeFrames(frame, cur, fi)
+					r.frames[len(r.frames)-1].pc = h
 					if owed {
 						r.releaseDeaths(x, cur, h)
 					}
