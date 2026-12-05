@@ -246,31 +246,15 @@ func (a *api) internals() (js.Value, error) {
 		return js.Value{}, err
 	}
 	err = a.setFuncs(utils, []export{
-		{"copyObject", 1, func(c js.FunctionCall) (js.Value, error) { return a.copyObject(c.Argument(0)) }},
-		{"getOptions", 0, func(c js.FunctionCall) (js.Value, error) {
-			def := c.Argument(1)
-			if def.IsUndefined() {
-				return a.getOptions(c.Argument(0), nil)
-			}
-			return a.getOptions(c.Argument(0), func() (js.Value, error) { return def, nil })
-		}},
-		{"getValidatedFd", 0, func(c js.FunctionCall) (js.Value, error) {
-			fd, err := a.validatedFd(c.Argument(0), propName(c.Argument(1), "fd"))
-			return a.val(fd), err
-		}},
 		{"getValidatedPath", 0, func(c js.FunctionCall) (js.Value, error) {
 			p, err := a.validatedPath(c.Argument(0), propName(c.Argument(1), "path"))
 			return a.val(p), err
-		}},
-		{"validatePath", 1, func(c js.FunctionCall) (js.Value, error) {
-			_, err := a.validatedPath(c.Argument(0), propName(c.Argument(1), "path"))
-			return js.Value{}, err
 		}},
 	})
 	if err != nil {
 		return js.Value{}, err
 	}
-	promises, err := a.options("exports", a.promises, "FileHandle", a.fileHandle, "kRef", a.kRef, "kUnref", a.kUnref)()
+	promises, err := a.options("exports", a.promises, "FileHandle", a.fileHandle)()
 	if err != nil {
 		return js.Value{}, err
 	}
