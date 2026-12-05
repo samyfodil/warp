@@ -602,9 +602,10 @@ func (d *serializer) transferOrClone(o js.Value, clone bool) (string, bool, erro
 }
 
 // finish is SerializerDelegate::Finish: each host object transferred, up to the first that is
-// cloned, or cloned.
+// cloned, or cloned. The data of a JS transferable may hold more host objects, which it adds.
 func (d *serializer) finish() error {
-	for i, o := range d.hosts {
+	for i := 0; i < len(d.hosts); i++ {
+		o := d.hosts[i]
 		transfer := d.firstCloned < 0 || i < d.firstCloned
 		if dd, ok := d.b.bindingData(o); ok {
 			switch dd := dd.(type) {
@@ -828,6 +829,9 @@ func (b *state) deserialize(m *message, portList bool) (value, ports js.Value, e
 			if err != nil {
 				return js.Value{}, js.Value{}, err
 			}
+			if err := b.setupJSTransferables(); err != nil {
+				return js.Value{}, js.Value{}, err
+			}
 			o, err := b.createObject.Call(null, info)
 			if err != nil {
 				return js.Value{}, js.Value{}, err
@@ -878,6 +882,25 @@ func (b *state) deserialize(m *message, portList bool) (value, ports js.Value, e
 		}
 	}
 	return value, ports, nil
+}
+
+// setupJSTransferables runs internal/worker/js_transferable's setup, which node's bootstrap/node.js
+// runs, the first time a message holds an object node's lib makes: it gives the binding the
+// function that makes such an object from its deserializeInfo.
+func (b *state) setupJSTransferables() error {
+	if b.createObject.IsFunction() {
+		return nil
+	}
+	m, err := builtin.Require(b.r, "internal/worker/js_transferable")
+	if err != nil {
+		return err
+	}
+	setup, err := m.Get("setup")
+	if err != nil {
+		return err
+	}
+	_, err = setup.Call(m)
+	return err
 }
 
 // readIterable is ReadIterable: an array's elements, or what an iterable yields; false for
