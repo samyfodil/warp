@@ -11,6 +11,24 @@ import (
 // block that can or to the tail, grown. While allocation is black the allocators allocate until
 // CloseRoom, which marks what they made. A memory with cell prefixes but no births log has no inline
 // allocation.
+// RoomAgain is Room for a kernel that ran out of room after bumping from start, and runs again from
+// where it began: what it made there is lost, so it readies room for that and need bytes more, and at
+// least twice last, the room the call's previous such request asked for (0 at its first). A kernel
+// that makes many cells one after another, a split's pieces, then runs a number of times logarithmic
+// in what it makes, not once per free block too small to hold it all, each left full of pieces made
+// for nothing. It returns the room it asked for, the call's next last.
+func (m *Memory) RoomAgain(need, start, last uintptr) (uintptr, error) {
+	room := need
+	if next := m.heapNext(); next > start {
+		room += next - start
+	}
+	room = max(room, 2*last)
+	return room, m.Room(room)
+}
+
+// HeapNext is where the inline allocators bump from next, the start a RoomAgain names.
+func (m *Memory) HeapNext() uintptr { return m.heapNext() }
+
 func (m *Memory) Room(need uintptr) error {
 	if m.prefix != 0 && !m.birthLog {
 		return ErrNoInlineAlloc

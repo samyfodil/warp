@@ -168,3 +168,24 @@ func TestReduceMemory(t *testing.T) {
 		t.Errorf("%d collections; heap used %d before, %d after", gcs, before, after)
 	}
 }
+
+// A split into many pieces on a heap whose free memory is small blocks runs again from its start
+// only a few times, each time with room for more than it made before, rather than once per block,
+// leaving each full of pieces made for nothing.
+func TestSplitOnFragmentedHeap(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(64<<20))
+	if _, err := r.RunString(`globalThis.keep = []; { const drop = []; for (let i = 0; i < 4000; i++) (i % 2 ? keep : drop).push(new Array(60).fill(i)) }
+globalThis.codes = Array.from({length: 250}, (_, i) => String.fromCharCode(65 + i % 26, 65 + (i / 26 | 0))).join(" ");`); err != nil {
+		t.Fatal(err)
+	}
+	r.ReduceMemory()
+	before := r.HeapStatistics().UsedHeapSize
+	v, err := r.RunString(`codes.split(" ").length`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grew := r.HeapStatistics().UsedHeapSize - before
+	if n, _ := v.ToInteger(); n != 250 || grew > 64<<10 {
+		t.Fatalf("split into %d pieces; the heap grew %d bytes", n, grew)
+	}
+}
