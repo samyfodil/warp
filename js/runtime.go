@@ -2617,6 +2617,46 @@ func (r *Runtime) InstanceOf(v, ctor Value) (bool, error) {
 	return ok, r.convertErr(err)
 }
 
+// ToPrimitive is ToPrimitive(v) with no hint, the conversion + and == apply (V8's
+// Value::ToPrimitive): a primitive is returned as it is; an object's Symbol.toPrimitive is called
+// with "default", else its valueOf then its toString. A throw from one of them is returned as its
+// *Exception.
+func (r *Runtime) ToPrimitive(v Value) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return Value{}, err
+	}
+	if !x.IsObjectLike() {
+		return v, nil
+	}
+	return r.op(func() (value.Value, error) { return r.vm.ToPrimitive(x) })
+}
+
+// ToNumeric is ToNumeric(v), the conversion the arithmetic operators apply (V8's
+// Value::ToNumeric): a Number or a BigInt is returned as it is, an object goes through
+// ToPrimitive with the hint "number" and a BigInt it gives stays one, and anything else becomes
+// its ToNumber. A Symbol throws a TypeError; a throw from an object's conversion is returned as
+// its *Exception.
+func (r *Runtime) ToNumeric(v Value) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return Value{}, err
+	}
+	switch {
+	case v.IsNumber(), v.IsBigInt():
+		return v, nil
+	case x.IsObjectLike(), x.IsSymbol():
+		return r.op(func() (value.Value, error) { return r.vm.ToNumeric(x) })
+	}
+	return r.value(value.Number(r.vm.ToNumber(x))), nil
+}
+
 // Iterate collects the values an iterable yields ([...v]).
 func (r *Runtime) Iterate(v Value) ([]Value, error) {
 	if r.faultErr != nil {
