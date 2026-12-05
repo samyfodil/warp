@@ -291,6 +291,12 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1112(DI)
 	LEAQ ·handSiteMiss(SB), AX
 	MOVQ AX, 1120(DI)
+	LEAQ ·handAddPrivate(SB), AX
+	MOVQ AX, 1128(DI)
+	LEAQ ·handHasPrivate(SB), AX
+	MOVQ AX, 1136(DI)
+	LEAQ ·handGetPrivateMethod(SB), AX
+	MOVQ AX, 1144(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -379,14 +385,14 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	CMPL t, const_hkObjProto(SI)(obj*1); \
 	JNE  shnone
 
-// SHAPESTEP is an append's shape step (docs/45): the shape an object takes when it gains the data
-// entry key (writable, enumerable, configurable), left in hkScratch2: its shape's transition for the
-// entry, the one child or the table's way; for an unshaped, empty, plain object with the realm's
+// SHAPESTEP is an append's shape step (docs/45): the shape an object takes when it gains the entry
+// key of the attributes attrs (attrsHi their term of the table's hash: hkDataAttrs and hkDataAttrsHi
+// for a data entry), left in hkScratch2: its shape's transition for the entry, the one child or the table's way; for an unshaped, empty, plain object with the realm's
 // Object.prototype, the realm's root of its capacity (SHROOT). An unshaped object otherwise stays so
 // (0). A transition not made yet hands off, and the bytecode tier's append makes it, unless the shape
 // is closed (value.ShapeClosed): then the object demotes, as the bytecode tier's would. obj is the
 // object's ref, cnt its count; s, t, i and w are scratch.
-#define SHAPESTEP(obj, key, cnt, s, t, i, w) \
+#define SHAPESTEP(obj, key, cnt, s, t, i, w, attrs, attrsHi) \
 	MOVL const_hkObjShape(SI)(obj*1), s; \
 	TESTL s, s; \
 	JNE  shstep; \
@@ -410,14 +416,14 @@ shstep: \
 	JNE  shtable; \
 	CMPL const_hkShapeKey(SI)(t*1), key; \
 	JNE  shmiss; \
-	CMPL const_hkShapeAttrs(SI)(t*1), $const_hkDataAttrs; \
+	CMPL const_hkShapeAttrs(SI)(t*1), $attrs; \
 	JNE  shmiss; \
 	JMP  shdone; \
 shtable: \
 	MOVL const_hkSTCap(SI)(t*1), s; \
 	DECL s; \
 	MOVL key, i; \
-	XORL $const_hkDataAttrsHi, i; \
+	XORL $attrsHi, i; \
 	MOVL $0x9E3779B1, w; \
 	IMULL w, i; \
 	SHRL $7, i; \
@@ -430,7 +436,7 @@ shprobe: \
 	JEQ  shmiss; \
 	CMPL const_hkSTEntries(SI)(w*1), key; \
 	JNE  shnext; \
-	CMPL (const_hkSTEntries+4)(SI)(w*1), $const_hkDataAttrs; \
+	CMPL (const_hkSTEntries+4)(SI)(w*1), $attrs; \
 	JEQ  shhit; \
 shnext: \
 	INCL i; \
@@ -2623,7 +2629,7 @@ hashless:
 	JCC  handoff
 keyed:
 	MOVQ CX, X0
-	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10)
+	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkDataAttrs, const_hkDataAttrsHi)
 	// R12: the direct block's capacity, from the cell's size.
 	MOVL const_hkCellSize(SI)(AX*1), R12
 	CMPL R12, $const_hkObjTotal
@@ -4384,7 +4390,7 @@ append:
 	MOVL const_hkObjCount(SI)(R12*1), R8
 	CMPQ R8, $const_hkAppendMax
 	JCC  handoff
-	SHAPESTEP(R12, BX, R8, AX, R9, R10, R13)
+	SHAPESTEP(R12, BX, R8, AX, R9, R10, R13, const_hkDataAttrs, const_hkDataAttrsHi)
 	MOVL const_hkCellSize(SI)(R12*1), AX
 	MOVL $const_hkDirectProps, R9
 	CMPL AX, $const_hkObjTotal
@@ -8348,12 +8354,12 @@ done:
 
 // PROPSCAN finds the own entry named by the string ref in BX among the first hkPrivScanMax entries of
 // the object whose ref is in R12, whose flags masked by mask are want, and reaches found with its
-// offset in R10; an absent entry hands off. It clobbers AX, CX, R8, R12 and R13.
-#define PROPSCAN(mask, want) \
+// offset in R10; with none among them it goes to absent. It clobbers AX, CX, R8, R12 and R13.
+#define PROPSCAN(mask, want, absent) \
 count: \
 	MOVL const_hkObjCount(SI)(R12*1), R13; \
 	TESTL R13, R13; \
-	JEQ  handoff; \
+	JEQ  absent; \
 	CMPL R13, $const_hkPrivScanMax; \
 	JLS  counted; \
 	MOVL $const_hkPrivScanMax, R13; \
@@ -8383,22 +8389,23 @@ skip: \
 	ADDQ $const_hkPropEntry, R10; \
 	DECL R13; \
 	JNE  entry; \
-	JMP  handoff; \
+	JMP  absent; \
 nextblock: \
 	LEAQ (R12)(R8*1), AX; \
 	MOVL (SI)(AX*1), R12; \
 	TESTL R12, R12; \
-	JEQ  handoff; \
+	JEQ  absent; \
 	LEAQ const_hkExtEntries(R12), R10; \
 	LEAQ (const_hkExtEntries+const_hkExtProps*const_hkPropEntry)(R12), CX; \
 	MOVL $const_hkExtNext, R8; \
 	JMP  entry
 
-// PRIVSCAN finds the own private data element keyed by the string in the slot at displacement R9
-// of the object or function in the slot at R8 (privateEntry) by a walk of at most hkPrivScanMax
-// entries, and reaches found with the entry's offset in R10; an absent element and anything else
-// hand off. It clobbers AX, BX, CX, R8, R12 and R13.
-#define PRIVSCAN \
+// PRIVSCAN finds the own private element keyed by the string in the slot at displacement R9 of the
+// object or function in the slot at R8 whose flags masked by mask are private (privateEntry's for
+// hkPropHidden) by a walk of at most hkPrivScanMax entries, and reaches found with the entry's
+// offset in R10; with none among them it goes to absent, and anything else hands off. It clobbers
+// AX, BX, CX, R8, R12 and R13.
+#define PRIVSCAN(mask, absent) \
 	MOVQ (DI)(R8*1), AX; \
 	CMPQ AX, $const_hkKindObject; \
 	JEQ  obj; \
@@ -8409,7 +8416,7 @@ obj: \
 	JNE  handoff; \
 	MOVL 8(DI)(R9*1), BX; \
 	MOVL 8(DI)(R8*1), R12; \
-	PROPSCAN(const_hkPropHidden, const_hkPropPrivate)
+	PROPSCAN(mask, const_hkPropPrivate, absent)
 
 // handGetPrivate: OpGetPrivate, R[a] = R[b].#k for the private key string in R[c]: the value in the
 // box of R[b]'s own private data element keyed k (privateEntry), found by a walk of its first
@@ -8417,7 +8424,7 @@ obj: \
 TEXT ·handGetPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVQ R10, X0
-	PRIVSCAN
+	PRIVSCAN(const_hkPropHidden, handoff)
 found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  handoff
@@ -8437,13 +8444,234 @@ TEXT ·handSetPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ R9, X0
 	MOVQ R8, R9
 	MOVQ R10, R8
-	PRIVSCAN
+	PRIVSCAN(const_hkPropHidden, handoff)
 found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
 	JNE  handoff
 	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
 	MOVQ X0, R8
 	STOREBOX
+
+// handAddPrivate: OpAddPrivate, R[a].#k = R[c] installed as R[a]'s new private element for the
+// private key string in R[b] (addPrivate): the entry {k, private | writable, a new box holding R[c]}
+// appended as handDefineProp appends one, to the objects it takes that have no hash index. An
+// element of the key already there (privateAddGuard's TypeError) and everything else hand off.
+TEXT ·handAddPrivate(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	CMPQ (DI)(R10*1), $const_hkKindObject
+	JNE  handoff
+	CMPQ (DI)(R8*1), $const_hkKindString
+	JNE  handoff
+	MOVQ 8(DI)(R10*1), AX
+	CMPL const_hkObjInt(SI)(AX*1), $0
+	JNE  handoff
+	TESTL $(const_hkDefineFlags|const_hkChainLink), const_hkObjFlags(SI)(AX*1)
+	JNE  handoff
+	MOVL 8(DI)(R8*1), R8
+	MOVL const_hkObjNext(SI)(AX*1), CX
+	TESTL CX, CX
+	JEQ  hashless
+	CMPL const_hkExtHash(SI)(CX*1), $0
+	JNE  handoff
+hashless:
+	MOVL const_hkObjCount(SI)(AX*1), CX
+	CMPQ CX, $const_hkAppendMax
+	JCC  handoff
+	MOVQ CX, X0
+	SHAPESTEP(AX, R8, CX, BX, R12, R13, R10, const_hkPrivAttrs, const_hkPrivAttrsHi)
+	// R12: the direct block's capacity, from the cell's size.
+	MOVL const_hkCellSize(SI)(AX*1), R12
+	CMPL R12, $const_hkObjTotal
+	JNE  sized
+	MOVL $const_hkDirectProps, R12
+	JMP  scan
+sized:
+	SUBL $const_hkEntriesStart, R12
+	MOVL $0xAAAAAAAB, R13
+	IMULQ R13, R12
+	SHRQ $36, R12
+scan:
+	// No entry of the key, as handDefineProp finds none.
+	CMPL const_hkObjShape(SI)(AX*1), $0
+	JEQ  scanned
+	CMPQ const_hkScratch2(SI), $0
+	JNE  place
+scanned:
+	MOVQ AX, R10
+	LEAQ const_hkEntriesStart(AX), BX
+	MOVQ R12, R13
+	TESTQ CX, CX
+	JEQ  place
+block:
+	CMPQ R13, CX
+	CMOVQHI CX, R13
+	SUBQ R13, CX
+entry:
+	CMPL (SI)(BX*1), R8
+	JEQ  handoff
+	ADDQ $const_hkPropEntry, BX
+	DECQ R13
+	JNE  entry
+	TESTQ CX, CX
+	JEQ  place
+	CMPQ R10, AX
+	JNE  extnext
+	MOVL const_hkObjNext(SI)(R10*1), R10
+	JMP  linked
+extnext:
+	MOVL const_hkExtNext(SI)(R10*1), R10
+linked:
+	TESTL R10, R10
+	JEQ  handoff
+	LEAQ const_hkExtEntries(R10), BX
+	MOVL $const_hkExtProps, R13
+	JMP  block
+place:
+	// X3: a new box holding R[c], bumped from the allocation buffer.
+	MOVQ const_hkHeapNext(SI), BX
+	LEAQ const_hkBoxTotal(BX), R13
+	CMPQ R13, const_hkHeapLimit(SI)
+	JHI  handoff
+	MOVQ R13, const_hkHeapNext(SI)
+	MOVQ $const_hkBoxHeader, R13
+	MOVQ R13, (SI)(BX*1)
+	MOVOU (DI)(R9*1), X1
+	MOVOU X1, const_hkBody(SI)(BX*1)
+	MOVQ BX, X3
+	// BX: where the entry goes.
+	MOVQ X0, CX
+	MOVL const_hkSweepMirror(SI), R10
+	TESTL R10, R10
+	JEQ  handoff
+	MOVL const_hkTenure(SI)(R10*1), R10
+	CMPQ CX, R12
+	JCC  ext
+	CMPQ AX, R10
+	JCC  direct
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
+	JEQ  handoff
+direct:
+	MOVQ AX, R10
+	IMUL3Q $const_hkPropEntry, CX, BX
+	ADDQ AX, BX
+	ADDQ $const_hkEntriesStart, BX
+	JMP  write
+ext:
+	// The entry's extension cell: block (count-capacity)/ExtProps of the chain (R12), slot the rest
+	// (R13); R10 walks the chain, BX the word naming the next cell.
+	CMPQ AX, R10
+	JCS  handoff
+	MOVQ CX, R13
+	SUBQ R12, R13
+	MOVQ R13, R12
+	SHRQ $3, R12
+	ANDQ $7, R13
+	MOVQ AX, R10
+hop:
+	CMPQ R10, AX
+	JNE  hopext
+	LEAQ const_hkObjNext(R10), BX
+	JMP  hopread
+hopext:
+	LEAQ const_hkExtNext(R10), BX
+hopread:
+	MOVL (SI)(BX*1), CX
+	TESTL CX, CX
+	JNE  hoplinked
+	// The chain ends here: only a new block's first slot opens a cell.
+	TESTQ R12, R12
+	JNE  handoff
+	TESTQ R13, R13
+	JNE  handoff
+	MOVQ const_hkHeapNext(SI), CX
+	LEAQ const_hkExtTotal(CX), R10
+	CMPQ R10, const_hkHeapLimit(SI)
+	JHI  handoff
+	MOVQ R10, const_hkHeapNext(SI)
+	MOVQ $const_hkExtHeader, R10
+	MOVQ R10, (SI)(CX*1)
+	LEAQ 8(CX), R10
+	MOVL $(const_hkExtTotal/8-1), R12
+zero:
+	MOVQ $0, (SI)(R10*1)
+	ADDQ $8, R10
+	DECQ R12
+	JNE  zero
+	MOVL CX, (SI)(BX*1)
+hoplinked:
+	MOVQ CX, R10
+	DECQ R12
+	JGE  hop
+	IMUL3Q $const_hkPropEntry, R13, BX
+	ADDQ R10, BX
+	ADDQ $const_hkExtEntries, BX
+write:
+	MOVL R8, (SI)(BX*1)
+	MOVL $const_hkPrivFlags, 4(SI)(BX*1)
+	MOVQ $const_hkKindBox, const_hkPropValue(SI)(BX*1)
+	MOVQ X3, CX
+	MOVQ CX, (const_hkPropValue+8)(SI)(BX*1)
+	INCL const_hkObjCount(SI)(AX*1)
+	MOVL const_hkScratch2(SI), CX
+	MOVL CX, const_hkObjShape(SI)(AX*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handHasPrivate: OpHasPrivate and OpHasPrivateMethod, R[a] = #k in R[b] for the private key string
+// in R[c]: whether the object or function R[b] has an own private element keyed k, found by a walk of
+// all its entries. A field's entry holds a box as every private element's does, so finding the entry
+// answers privateEntry as it answers privateMethod. A primitive (the TypeError), more than
+// hkPrivScanMax entries and anything else hand off.
+TEXT ·handHasPrivate(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVQ R10, X0
+	MOVQ R8, X2
+	PRIVSCAN(const_hkPropHidden, absent)
+found:
+	MOVL $1, AX
+	JMP  answer
+absent:
+	MOVQ X2, R8
+	MOVL 8(DI)(R8*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
+no:
+	XORL AX, AX
+answer:
+	MOVQ X0, R10
+	MOVQ $const_hkKindBool, (DI)(R10*1)
+	MOVQ AX, 8(DI)(R10*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handGetPrivateMethod: OpGetPrivateMethod, R[a] = R[b].#m for the private key string in R[c]
+// (getPrivateMethod): the function of R[b]'s own private method keyed m, in the entry or its box, or
+// what its private accessor's getter returns (handGetterCall), found as handGetPrivate finds an
+// element. An absent member (the TypeError) and anything else hand off.
+TEXT ·handGetPrivateMethod(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVQ R10, X0
+	MOVQ CX, X1
+	PRIVSCAN(const_hkPropHidden, handoff)
+found:
+	TESTL $const_hkPropAccessor, 4(SI)(R10*1)
+	JNE  getter
+	MOVOU const_hkPropValue(SI)(R10*1), X2
+	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
+	JNE  answer
+	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
+	MOVOU const_hkBody(SI)(AX*1), X2
+answer:
+	MOVQ X0, R10
+	MOVOU X2, (DI)(R10*1)
+	JMP  R11
+getter:
+	MOVQ R10, AX
+	JMP  ·handGetterCall(SB)
+handoff:
+	HANDOFF
 
 // handFieldGetter: the native builtin of a field-test getter (js.FastFieldTest) called as a function,
 // which hands off to its Go function; handGetterCall runs the getter in handFieldGet.
@@ -8483,7 +8711,7 @@ pass:
 	CMPQ (DI)(CX*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(CX*1), R12
-	PROPSCAN(const_hkPropNotPlain, 0)
+	PROPSCAN(const_hkPropNotPlain, 0, handoff)
 found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindObject
 	JNE  handoff

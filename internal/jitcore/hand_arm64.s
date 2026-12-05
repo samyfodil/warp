@@ -292,6 +292,12 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1112(R3)
 	MOVD $·handSiteMiss(SB), R4
 	MOVD R4, 1120(R3)
+	MOVD $·handAddPrivate(SB), R4
+	MOVD R4, 1128(R3)
+	MOVD $·handHasPrivate(SB), R4
+	MOVD R4, 1136(R3)
+	MOVD $·handGetPrivateMethod(SB), R4
+	MOVD R4, 1144(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -365,14 +371,14 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	CMP  w, t; \
 	BNE  shnone
 
-// SHAPESTEP is an append's shape step (docs/45): the shape an object takes when it gains the data
-// entry key (writable, enumerable, configurable), left in hkScratch2: its shape's transition for the
-// entry, the one child or the table's way; for an unshaped, empty, plain object with the realm's
+// SHAPESTEP is an append's shape step (docs/45): the shape an object takes when it gains the entry
+// key of the attributes attrs (attrsHi their term of the table's hash: hkDataAttrs and hkDataAttrsHi
+// for a data entry), left in hkScratch2: its shape's transition for the entry, the one child or the table's way; for an unshaped, empty, plain object with the realm's
 // Object.prototype, the realm's root of its capacity (SHROOT). An unshaped object otherwise stays so
 // (0). A transition not made yet hands off, and the bytecode tier's append makes it, unless the shape
 // is closed (value.ShapeClosed): then the object demotes, as the bytecode tier's would. obj is the
 // object's address, cnt its count; s, t, i, w and m are scratch.
-#define SHAPESTEP(obj, key, cnt, s, t, i, w, m) \
+#define SHAPESTEP(obj, key, cnt, s, t, i, w, m, attrs, attrsHi) \
 	MOVWU const_hkObjShape(obj), s; \
 	CBNZ s, shstep; \
 	CBNZ cnt, shnone; \
@@ -401,13 +407,13 @@ shstep: \
 	CMP  key, i; \
 	BNE  shmiss; \
 	MOVWU const_hkShapeAttrs(w), i; \
-	CMP  $const_hkDataAttrs, i; \
+	CMP  $attrs, i; \
 	BNE  shmiss; \
 	B    shdone; \
 shtable: \
 	MOVWU const_hkSTCap(w), m; \
 	SUB  $1, m, m; \
-	EORW $const_hkDataAttrsHi, key, i; \
+	EORW $attrsHi, key, i; \
 	MOVW $0x9E3779B1, s; \
 	MULW s, i, i; \
 	LSRW $7, i, i; \
@@ -419,7 +425,7 @@ shprobe: \
 	CMP  key, t; \
 	BNE  shnext; \
 	MOVWU (const_hkSTEntries+4)(s), t; \
-	CMP  $const_hkDataAttrs, t; \
+	CMP  $attrs, t; \
 	BEQ  shhit; \
 shnext: \
 	ADD  $1, i, i; \
@@ -2499,7 +2505,7 @@ keyed:
 slotkey:
 	MOVWU 8(R11), R5
 key:
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi)
 	// R8: the direct block's capacity, from the cell's size.
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
@@ -4304,7 +4310,7 @@ append:
 	MOVWU const_hkObjCount(R4), R6
 	CMP  $const_hkAppendMax, R6
 	BHS  handoff
-	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7)
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkDataAttrs, const_hkDataAttrsHi)
 	MOVWU const_hkCellSize(R4), R13
 	MOVD $const_hkDirectProps, R8
 	CMP  $const_hkObjTotal, R13
@@ -8176,11 +8182,11 @@ done:
 
 // PROPSCAN finds the own entry named by the string ref in R4 among the first hkPrivScanMax entries of
 // the object whose ref is in R5, whose flags masked by mask are want, and reaches found with its
-// address in R8; an absent entry hands off. It clobbers R3-R8 and R15.
-#define PROPSCAN(mask, want) \
+// address in R8; with none among them it goes to absent. It clobbers R3-R8 and R15.
+#define PROPSCAN(mask, want, absent) \
 	ADD  R5, R1, R3; \
 	MOVWU const_hkObjCount(R3), R5; \
-	CBZ  R5, handoff; \
+	CBZ  R5, absent; \
 	CMP  $const_hkPrivScanMax, R5; \
 	BLS  counted; \
 	MOVD $const_hkPrivScanMax, R5; \
@@ -8211,21 +8217,22 @@ skip: \
 	ADD  $const_hkPropEntry, R8, R8; \
 	SUBS $1, R5, R5; \
 	BNE  entry; \
-	B    handoff; \
+	B    absent; \
 nextblock: \
 	MOVWU (R3)(R15), R3; \
-	CBZ  R3, handoff; \
+	CBZ  R3, absent; \
 	ADD  R3, R1, R3; \
 	ADD  $const_hkExtEntries, R3, R8; \
 	ADD  $(const_hkExtEntries+const_hkExtProps*const_hkPropEntry), R3, R7; \
 	MOVD $const_hkExtNext, R15; \
 	B    entry
 
-// PRIVSCAN finds the own private data element keyed by the string in the slot at R12 of the
-// object or function in the slot at R11 (privateEntry) by a walk of at most hkPrivScanMax entries,
-// and reaches found with the entry's address in R8; an absent element and anything else hand off.
-// It clobbers R3-R8 and R15.
-#define PRIVSCAN \
+// PRIVSCAN finds the own private element keyed by the string in the slot at R12 of the object or
+// function in the slot at R11 whose flags masked by mask are private (privateEntry's for
+// hkPropHidden) by a walk of at most hkPrivScanMax entries, and reaches found with the entry's
+// address in R8; with none among them it goes to absent, and anything else hands off. It clobbers
+// R3-R8 and R15.
+#define PRIVSCAN(mask, absent) \
 	MOVD (R11), R13; \
 	CMP  $const_hkKindObject, R13; \
 	BEQ  obj; \
@@ -8237,14 +8244,14 @@ obj: \
 	BNE  handoff; \
 	MOVWU 8(R12), R4; \
 	MOVWU 8(R11), R5; \
-	PROPSCAN(const_hkPropHidden, const_hkPropPrivate)
+	PROPSCAN(mask, const_hkPropPrivate, absent)
 
 // handGetPrivate: OpGetPrivate, R[a] = R[b].#k for the private key string in R[c]: the value in the
 // box of R[b]'s own private data element keyed k (privateEntry), found by a walk of its first
 // hkPrivScanMax entries. An absent element (the TypeError), one past them and anything else hand off.
 TEXT ·handGetPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
-	PRIVSCAN
+	PRIVSCAN(const_hkPropHidden, handoff)
 found:
 	MOVD const_hkPropValue(R8), R6
 	CMP  $const_hkKindBox, R6
@@ -8265,7 +8272,7 @@ TEXT ·handSetPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD R12, R14
 	MOVD R11, R12
 	MOVD R10, R11
-	PRIVSCAN
+	PRIVSCAN(const_hkPropHidden, handoff)
 found:
 	MOVD const_hkPropValue(R8), R6
 	CMP  $const_hkKindBox, R6
@@ -8274,6 +8281,219 @@ found:
 	MOVD R14, R11
 	ADD  R13, R1, R14
 	STOREBOX
+
+// handAddPrivate: OpAddPrivate, R[a].#k = R[c] installed as R[a]'s new private element for the
+// private key string in R[b] (addPrivate): the entry {k, private | writable, a new box holding R[c]}
+// appended as handDefineProp appends one, to the objects it takes that have no hash index. An
+// element of the key already there (privateAddGuard's TypeError) and everything else hand off.
+TEXT ·handAddPrivate(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVD (R10), R13
+	CMP  $const_hkKindObject, R13
+	BNE  handoff
+	MOVD (R11), R13
+	CMP  $const_hkKindString, R13
+	BNE  handoff
+	MOVWU 8(R10), R3
+	ADD  R3, R1, R4
+	MOVWU const_hkObjInt(R4), R13
+	CBNZ R13, handoff
+	MOVWU const_hkObjFlags(R4), R13
+	MOVD $(const_hkDefineFlags|const_hkChainLink), R14
+	TST  R14, R13
+	BNE  handoff
+	MOVWU const_hkObjNext(R4), R13
+	CBZ  R13, hashless
+	ADD  R13, R1, R13
+	MOVWU const_hkExtHash(R13), R13
+	CBNZ R13, handoff
+hashless:
+	MOVWU const_hkObjCount(R4), R6
+	CMP  $const_hkAppendMax, R6
+	BHS  handoff
+	MOVWU 8(R11), R5
+	SHAPESTEP(R4, R5, R6, R13, R14, R15, R16, R7, const_hkPrivAttrs, const_hkPrivAttrsHi)
+	// R8: the direct block's capacity, from the cell's size.
+	MOVWU const_hkCellSize(R4), R13
+	MOVD $const_hkDirectProps, R8
+	CMP  $const_hkObjTotal, R13
+	BEQ  scan
+	SUB  $const_hkEntriesStart, R13, R13
+	MOVD $const_hkPropEntry, R8
+	UDIV R8, R13, R8
+scan:
+	// No entry of the key, as handDefineProp finds none.
+	MOVWU const_hkObjShape(R4), R13
+	CBZ  R13, scanned
+	MOVD const_hkScratch2(R1), R13
+	CBNZ R13, place
+scanned:
+	MOVD R4, R11
+	ADD  $const_hkEntriesStart, R4, R7
+	MOVD $const_hkObjNext, R15
+	MOVD R6, R16
+	MOVD R8, R13
+	CBZ  R16, place
+block:
+	CMP  R13, R16
+	CSEL LO, R16, R13, R14
+	SUB  R14, R16, R16
+entry:
+	MOVWU (R7), R13
+	CMP  R5, R13
+	BEQ  handoff
+	ADD  $const_hkPropEntry, R7, R7
+	SUBS $1, R14, R14
+	BNE  entry
+	CBZ  R16, place
+	MOVWU (R11)(R15), R11
+	CBZ  R11, handoff
+	ADD  R11, R1, R11
+	ADD  $const_hkExtEntries, R11, R7
+	MOVD $const_hkExtProps, R13
+	MOVD $const_hkExtNext, R15
+	B    block
+place:
+	// R10: a new box holding R[c], bumped from the allocation buffer.
+	MOVD const_hkHeapNext(R1), R10
+	ADD  $const_hkBoxTotal, R10, R13
+	MOVD const_hkHeapLimit(R1), R14
+	CMP  R14, R13
+	BHI  handoff
+	MOVD R13, const_hkHeapNext(R1)
+	ADD  R10, R1, R13
+	MOVD $const_hkBoxHeader, R14
+	MOVD R14, (R13)
+	LDP  (R12), (R14, R15)
+	STP  (R14, R15), const_hkBody(R13)
+	// R7: where the entry goes.
+	CMP  R8, R6
+	BHS  ext
+	MOVWU const_hkSweepMirror(R1), R13
+	CBZ  R13, handoff
+	ADD  R13, R1, R13
+	MOVWU const_hkTenure(R13), R13
+	CMP  R13, R3
+	BHS  direct
+	MOVBU const_hkGCFlags(R4), R13
+	TBZ  $const_hkRememberedBit, R13, handoff
+direct:
+	MOVD R4, R11
+	MOVD $const_hkPropEntry, R13
+	MADD R13, R4, R6, R7
+	ADD  $const_hkEntriesStart, R7, R7
+	B    write
+ext:
+	// The entry's extension cell: block (count-capacity)/ExtProps of the chain, slot the rest.
+	MOVWU const_hkSweepMirror(R1), R13
+	CBZ  R13, handoff
+	ADD  R13, R1, R13
+	MOVWU const_hkTenure(R13), R13
+	CMP  R13, R3
+	BLO  handoff
+	SUB  R8, R6, R13
+	LSR  $3, R13, R14
+	AND  $7, R13, R16
+	MOVD R4, R11
+	MOVD $const_hkObjNext, R15
+hop:
+	MOVWU (R11)(R15), R13
+	CBNZ R13, linked
+	// The chain ends here: only a new block's first slot opens a cell.
+	CBNZ R14, handoff
+	CBNZ R16, handoff
+	MOVD const_hkHeapNext(R1), R13
+	ADD  $const_hkExtTotal, R13, R7
+	MOVD const_hkHeapLimit(R1), R12
+	CMP  R12, R7
+	BHI  handoff
+	MOVD R7, const_hkHeapNext(R1)
+	ADD  R13, R1, R7
+	MOVD $const_hkExtHeader, R12
+	MOVD R12, (R7)
+	ADD  $8, R7, R7
+	MOVD $(const_hkExtTotal/8-1), R12
+zero:
+	MOVD.P ZR, 8(R7)
+	SUB  $1, R12, R12
+	CBNZ R12, zero
+	MOVW R13, (R11)(R15)
+linked:
+	ADD  R13, R1, R11
+	MOVD $const_hkExtNext, R15
+	SUBS $1, R14, R14
+	BPL  hop
+	MOVD $const_hkPropEntry, R13
+	MADD R13, R11, R16, R7
+	ADD  $const_hkExtEntries, R7, R7
+write:
+	MOVW R5, (R7)
+	MOVD $const_hkPrivFlags, R14
+	MOVW R14, 4(R7)
+	MOVD $const_hkKindBox, R13
+	STP  (R13, R10), const_hkPropValue(R7)
+	ADD  $1, R6, R6
+	MOVW R6, const_hkObjCount(R4)
+	MOVWU const_hkScratch2(R1), R13
+	MOVW R13, const_hkObjShape(R4)
+	JMP  (R17)
+handoff:
+	HANDOFF
+
+// handHasPrivate: OpHasPrivate and OpHasPrivateMethod, R[a] = #k in R[b] for the private key string
+// in R[c]: whether the object or function R[b] has an own private element keyed k, found by a walk of
+// all its entries. A field's entry holds a box as every private element's does, so finding the entry
+// answers privateEntry as it answers privateMethod. A primitive (the TypeError), more than
+// hkPrivScanMax entries and anything else hand off.
+TEXT ·handHasPrivate(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	PRIVSCAN(const_hkPropHidden, absent)
+found:
+	MOVD $1, R14
+	B    answer
+absent:
+	MOVWU 8(R11), R5
+	ADD  R5, R1, R3
+	MOVWU const_hkObjCount(R3), R5
+	CMP  $const_hkPrivScanMax, R5
+	BHI  handoff
+no:
+	MOVD ZR, R14
+answer:
+	MOVD $const_hkKindBool, R13
+	STP  (R13, R14), (R10)
+	JMP  (R17)
+handoff:
+	HANDOFF
+
+// handGetPrivateMethod: OpGetPrivateMethod, R[a] = R[b].#m for the private key string in R[c]
+// (getPrivateMethod): the function of R[b]'s own private method keyed m, in the entry or its box, or
+// what its private accessor's getter returns (handGetterCall), found as handGetPrivate finds an
+// element. An absent member (the TypeError) and anything else hand off.
+TEXT ·handGetPrivateMethod(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	PRIVSCAN(const_hkPropHidden, handoff)
+found:
+	MOVWU 4(R8), R6
+	AND  $const_hkPropAccessor, R6, R6
+	CBNZ R6, getter
+	MOVD const_hkPropValue(R8), R13
+	CMP  $const_hkKindBox, R13
+	BNE  raw
+	MOVWU (const_hkPropValue+8)(R8), R6
+	ADD  R6, R1, R6
+	LDP  const_hkBody(R6), (R13, R14)
+	B    answer
+raw:
+	LDP  const_hkPropValue(R8), (R13, R14)
+answer:
+	STP  (R13, R14), (R10)
+	JMP  (R17)
+getter:
+	MOVD R8, R10
+	B    ·handGetterCall(SB)
+handoff:
+	HANDOFF
 
 // handFieldGetter: the native builtin of a field-test getter (js.FastFieldTest) called as a function,
 // which hands off to its Go function; handGetterCall runs the getter in handFieldGet.
@@ -8314,7 +8534,7 @@ pass:
 	CMP  $const_hkKindObject, R5
 	BNE  handoff
 	MOVWU 8(R8), R5
-	PROPSCAN(const_hkPropNotPlain, 0)
+	PROPSCAN(const_hkPropNotPlain, 0, handoff)
 found:
 	MOVD const_hkPropValue(R8), R5
 	CMP  $const_hkKindObject, R5

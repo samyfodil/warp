@@ -581,6 +581,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandGetPrivate, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpSetPrivate:
 		t.call(jitcore.HandSetPrivate, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpAddPrivate:
+		t.call(jitcore.HandAddPrivate, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpHasPrivate, bytecode.OpHasPrivateMethod:
+		t.call(jitcore.HandHasPrivate, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpGetPrivateMethod:
+		t.callLanding(jitcore.HandGetPrivateMethod, jitcore.Ops(a, b, c, 0), a)
 	case bytecode.OpAppendElem:
 		t.call(jitcore.HandAppendElem, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpNewArrayRes:

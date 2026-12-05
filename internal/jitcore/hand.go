@@ -399,6 +399,15 @@ const (
 	// HandSiteMiss is the call-site entry (mem.FnTabSiteOff) of a function with none of its own: back
 	// to the call site's miss path, whose address the site's jump leaves in the return register.
 	HandSiteMiss
+	// HandAddPrivate is OpAddPrivate, slot c installed as the new private element of the object in
+	// slot a keyed by the private key in slot b: its entry appended, holding a new box of the value.
+	HandAddPrivate
+	// HandHasPrivate is OpHasPrivate and OpHasPrivateMethod, slot a whether the object in slot b has an
+	// own private element keyed by the private key in slot c, found as HandGetPrivate finds one;
+	// HandGetPrivateMethod is OpGetPrivateMethod, slot a the function of its private method or what its
+	// private getter returns.
+	HandHasPrivate
+	HandGetPrivateMethod
 	NumHand
 )
 
@@ -700,6 +709,11 @@ const (
 	hkObjFlags    = mem.CellHeaderSize + value.ObjFlagsOff
 	hkDefineFlags = value.ObjNonExtensible | value.ObjBoxedProps | value.ObjTAKindProto | value.ObjTAProto | value.ObjWatched
 	hkDataAttrs   = value.DefaultDataAttrs
+	// A private element's entry flags, and what its shape edge records of it (heap.Heap.entryAttrs of
+	// a boxed private entry) with the hash's attributes term.
+	hkPrivFlags   = value.PropPrivate | value.PropWritable
+	hkPrivAttrs   = hkPrivFlags&value.ShapeAttrMask | value.ShapeAttrShared
+	hkPrivAttrsHi = hkPrivAttrs << 24 & 0xFFFFFFFF
 	// A plain object's summary of its names: the count it was taken at, at hkNamesShift, the names' bits
 	// from hkNamesBits.
 	hkNamesShift     = value.ObjNamesShift
