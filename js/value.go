@@ -155,6 +155,16 @@ func (v Value) ToInteger() (int64, error) {
 	return toInteger(n), err
 }
 
+// ToInt32 is ToInt32(v), V8's Value::Int32Value: ToNumber, which may run the object's conversion
+// and throw, then the wrap to 32 bits.
+func (v Value) ToInt32() (int32, error) {
+	n, err := v.ToNumber()
+	if err != nil {
+		return 0, err
+	}
+	return value.ToInt32(n), nil
+}
+
 // ToBoolean is ToBoolean(v).
 func (v Value) ToBoolean() bool {
 	if v.r != nil && v.r.faultErr != nil {

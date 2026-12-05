@@ -1,6 +1,8 @@
 package streambase
 
 import (
+	"errors"
+
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
@@ -28,9 +30,20 @@ func init() {
 	builtin.RegisterBinding("js_stream", jsStreamBinding)
 }
 
-// call runs the object's callback name with args, as JSStream's MakeCallback does: its int result,
-// UV_EPROTO when it gives none.
+// call runs the object's callback name with args as JSStream's calls do, under a TryCatchScope: its
+// result as an int32, UV_EPROTO when there is no callback or it throws. A throw is reported as
+// uncaught once the callback's scope has closed; the error is then what unwinds when nothing
+// handled it.
 func (j *JSStream) call(name string, args ...js.Value) (int, error) {
+	n, err := j.tryCall(name, args)
+	var ex *js.Exception
+	if err == nil || !errors.As(err, &ex) {
+		return n, err
+	}
+	return uvErr("EPROTO"), j.Loop.TriggerUncaughtException(ex.Value(), false)
+}
+
+func (j *JSStream) tryCall(name string, args []js.Value) (int, error) {
 	fn, err := j.Object().Get(name)
 	if err != nil {
 		return 0, err
@@ -38,14 +51,11 @@ func (j *JSStream) call(name string, args ...js.Value) (int, error) {
 	if !fn.IsFunction() {
 		return uvErr("EPROTO"), nil
 	}
-	v, err := j.Loop.MakeCallback(j.Wrap, j.Object(), fn, args...)
+	v, err := j.Loop.MakeCallbackCaught(j.Wrap, j.Object(), fn, args...)
 	if err != nil {
 		return 0, err
 	}
-	if !v.IsNumber() {
-		return uvErr("EPROTO"), nil
-	}
-	n, err := v.ToInteger()
+	n, err := v.ToInt32()
 	return int(n), err
 }
 

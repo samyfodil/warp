@@ -94,12 +94,17 @@ func (h *readHandle) run() {
 			if err != nil {
 				return err
 			}
+			loop := eventloop.Get(r)
 			if chunk != nil {
 				data, err := buffer.WrapBytes(r, chunk)
 				if err != nil {
 					return err
 				}
-				if _, err := r.Call(onread, obj, null, data); err != nil {
+				err = loop.CallbackScope(func() error { // CallJSOnreadMethod's MakeCallback
+					_, err := r.Call(onread, obj, null, data)
+					return err
+				})
+				if err != nil {
 					return err
 				}
 			}
@@ -112,8 +117,10 @@ func (h *readHandle) run() {
 						return err
 					}
 				}
-				_, err := r.Call(onread, obj, arg, null)
-				return err
+				return loop.CallbackScope(func() error {
+					_, err := r.Call(onread, obj, arg, null)
+					return err
+				})
 			}
 			return nil
 		})

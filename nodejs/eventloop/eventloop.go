@@ -433,7 +433,8 @@ func (h *Handle) Close() {
 
 // Post runs fn on the loop as a poll-phase callback, followed by a checkpoint; an error it returns
 // (what its JS threw) is an uncaught exception, as an I/O callback's is. It reports false when the
-// loop is terminated, and fn is then dropped.
+// loop is terminated, and fn is then dropped. fn's own calls into JS are in no callback scope: use
+// PostCallback for those, and Post for fn that enters JS through MakeCallback or CallbackScope.
 func (h *Handle) Post(fn func(*js.Runtime) error) bool {
 	loop := h.loop
 	loop.pendingLock.Lock()
@@ -447,6 +448,14 @@ func (h *Handle) Post(fn func(*js.Runtime) error) bool {
 	loop.pendingLock.Unlock()
 	loop.wakeup()
 	return true
+}
+
+// PostCallback is Post with fn in a callback scope (CallbackScope), as a native completion that
+// calls into JS itself is in node.
+func (h *Handle) PostCallback(fn func(*js.Runtime) error) bool {
+	return h.Post(func(r *js.Runtime) error {
+		return h.loop.CallbackScope(func() error { return fn(r) })
+	})
 }
 
 // ErrAlreadyStarted is what Run, Start and StartInForeground return for a loop that is running.
@@ -654,15 +663,18 @@ func (loop *EventLoop) RunOnLoop(fn func(*js.Runtime)) bool {
 	return loop.addAuxJob(func() { fn(loop.vm) })
 }
 
-func (loop *EventLoop) addAuxJob(fn func()) bool { return loop.addJob(fn, false) }
+func (loop *EventLoop) addAuxJob(fn func()) bool {
+	return loop.addJob(func() error { fn(); return nil }, false)
+}
 
-func (loop *EventLoop) addJob(fn func(), clear bool) bool {
+// addJob queues fn; its error is a callback's (afterCallback).
+func (loop *EventLoop) addJob(fn func() error, clear bool) bool {
 	loop.pendingLock.Lock()
 	if loop.terminated {
 		loop.pendingLock.Unlock()
 		return false
 	}
-	loop.pending = append(loop.pending, pollJob{fn: func() error { fn(); return nil }, clear: clear})
+	loop.pending = append(loop.pending, pollJob{fn: fn, clear: clear})
 	loop.pendingLock.Unlock()
 	loop.wakeup()
 	return true
@@ -964,7 +976,7 @@ func (loop *EventLoop) CallbackScope(fn func() error) error {
 		err = loop.checkpoint()
 	}
 	if err != nil {
-		loop.uncaught(err)
+		loop.HandleError(err)
 		return errUncaught
 	}
 	return nil

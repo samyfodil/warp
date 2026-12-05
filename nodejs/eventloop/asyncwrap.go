@@ -667,23 +667,32 @@ func (loop *EventLoop) WithDefaultTrigger(id float64, fn func() error) error {
 // MakeCallback is InternalMakeCallback: fn called on recv with args inside w's callback scope —
 // its async context frame and ids pushed, the before and after hooks (or the async_hooks
 // trampoline), and, as the outermost scope, the checkpoint when it closes.
+//
+// As the outermost scope, it reports an exception the call or the checkpoint throws while still in
+// the scope (with w's async ids, as node's message listener sees them), and returns errUncaught.
 func (loop *EventLoop) MakeCallback(w *AsyncWrap, recv, fn js.Value, args ...js.Value) (js.Value, error) {
-	return loop.makeCallback(w, false, recv, fn, args)
+	return loop.makeCallback(w, false, false, recv, fn, args)
+}
+
+// MakeCallbackCaught is MakeCallback under a native TryCatch that is not verbose (JSStream's): an
+// exception comes back as it is, after the scope closed, for the caller to report.
+func (loop *EventLoop) MakeCallbackCaught(w *AsyncWrap, recv, fn js.Value, args ...js.Value) (js.Value, error) {
+	return loop.makeCallback(w, false, true, recv, fn, args)
 }
 
 // CallInScope is fn in w's callback scope without the task queues (InternalCallbackScope with
 // kSkipTaskQueues, around a call node's C++ makes itself): the frame, ids and hooks, no checkpoint.
 func (loop *EventLoop) CallInScope(w *AsyncWrap, recv, fn js.Value, args ...js.Value) (js.Value, error) {
-	return loop.makeCallback(w, true, recv, fn, args)
+	return loop.makeCallback(w, true, false, recv, fn, args)
 }
 
 // makeCallback is InternalCallbackScope around fn's call, in a handle scope: the Values it makes on
 // the way, the hooks' arguments and the async context's, die with it, and only the result escapes.
-func (loop *EventLoop) makeCallback(w *AsyncWrap, skipTicks bool, recv, fn js.Value, args []js.Value) (js.Value, error) {
-	return loop.vm.EscapableHandleScope(func() (js.Value, error) { return loop.callbackScope(w, skipTicks, recv, fn, args) })
+func (loop *EventLoop) makeCallback(w *AsyncWrap, skipTicks, caught bool, recv, fn js.Value, args []js.Value) (js.Value, error) {
+	return loop.vm.EscapableHandleScope(func() (js.Value, error) { return loop.callbackScope(w, skipTicks, caught, recv, fn, args) })
 }
 
-func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks bool, recv, fn js.Value, args []js.Value) (js.Value, error) {
+func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv, fn js.Value, args []js.Value) (js.Value, error) {
 	r := loop.vm
 	h, err := loop.hooks()
 	if err != nil {
@@ -727,6 +736,10 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks bool, recv, fn js.V
 		err = loop.emit(h, kAfter, h.after, w.ID)
 		failed = err != nil
 	}
+	if failed && h.scopeDepth == 1 && !caught {
+		loop.HandleError(err)
+		err = errUncaught
+	}
 	if _, perr := loop.popAsyncContext(w.ID); perr != nil && err == nil {
 		err = perr
 	}
@@ -734,10 +747,17 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks bool, recv, fn js.V
 	if failed || err != nil {
 		return js.Value{}, err
 	}
-	if h.scopeDepth > 1 || skipTicks {
+	if h.scopeDepth > 1 || skipTicks || loop.stopping() {
 		return ret, nil
 	}
-	return ret, loop.checkpoint()
+	if err = loop.checkpoint(); err != nil {
+		if !caught {
+			loop.HandleError(err)
+			err = errUncaught
+		}
+		return js.Value{}, err
+	}
+	return ret, nil
 }
 
 // installAsyncHooks is the async_hooks part of node's bootstrap (lib/internal/bootstrap/node.js):

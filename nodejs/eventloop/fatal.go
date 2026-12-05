@@ -279,8 +279,10 @@ func (loop *EventLoop) emitExitEvent(event string) error {
 	if err != nil {
 		return err
 	}
-	_, err = loop.vm.Call(emit, p, ev, code)
-	return err
+	return loop.CallbackScope(func() error { // ProcessEmit is a MakeCallback
+		_, err := loop.vm.Call(emit, p, ev, code)
+		return err
+	})
 }
 
 func indexOf(keys []string, k string) int {

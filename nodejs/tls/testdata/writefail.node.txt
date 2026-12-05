@@ -1,0 +1,7 @@
+secureConnect
+write one ok
+duplex error boom
+client error ECONNRESET boom
+write two ECONNRESET write ECONNRESET
+client close
+client error ECONNRESET write ECONNRESET

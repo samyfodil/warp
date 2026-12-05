@@ -32,7 +32,7 @@ func (loop *EventLoop) HasSignalHandler(sig int) bool {
 // Signal delivers sig to the program: each started Signal handle for it gets onsignal(signum) on the
 // loop. It is safe from any goroutine; it reports false when the loop has ended.
 func (loop *EventLoop) Signal(sig int) bool {
-	return loop.RunOnLoop(func(*js.Runtime) {
+	return loop.addJob(func() error {
 		for _, s := range append([]*signalWrap(nil), loop.signals[sig]...) {
 			if s.closed {
 				continue
@@ -45,11 +45,11 @@ func (loop *EventLoop) Signal(sig int) bool {
 				}
 			}
 			if err != nil {
-				loop.uncaught(err)
-				return
+				return err
 			}
 		}
-	})
+		return nil
+	}, false)
 }
 
 func (s *signalWrap) start(sig int) int {

@@ -1,0 +1,5 @@
+data listener same-id=true boom caught end tick
+completion callback cb caught end tick
+onerror same-id=true onerror caught end tick
+sync onerror caught sync onerror
+beforeExit caught end tick

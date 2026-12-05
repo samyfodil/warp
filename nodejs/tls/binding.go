@@ -80,8 +80,8 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		}),
 		"receive": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
 			b, ok := r.Bytes(call.Argument(0))
-			if ok && len(b) > 0 && w.mc != nil {
-				w.mc.feed(append([]byte(nil), b...))
+			if ok && len(b) > 0 && w.mc != nil && !w.destroyed && w.mc.feed(append([]byte(nil), b...)) {
+				w.hold()
 			}
 			return js.Value{}, nil
 		}),
@@ -296,8 +296,7 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, nil
 		}),
 		"destroySSL": method(func(w *tlsWrap, call js.FunctionCall) (js.Value, error) {
-			w.destroy()
-			return js.Value{}, nil
+			return js.Value{}, w.destroy()
 		}),
 		// setMaxSendFragment: Go's TLS sends records of its own sizing; only the protocol's
 		// maximum is the size it already uses.
@@ -352,18 +351,15 @@ func tlsWrapBinding(r *js.Runtime) (js.Value, error) {
 		}
 		w.Wrap.MakeWeak()
 		w.mc = newMemConn(func(p []byte) {
-			w.post(func() error {
-				if w.destroyed {
-					return nil
-				}
-				return w.under.WriteGo(p, func(status int) error {
-					if status < 0 && !w.destroyed {
-						return w.gotEnd(status)
-					}
-					return nil
-				})
-			})
+			w.post(func() error { return w.queueOut(p) })
 		})
+		// A handshake waiting for the peer holds the loop no more: begin's hold goes until a feed.
+		w.mc.onIdle = func() {
+			w.post(func() error {
+				w.release()
+				return nil
+			})
+		}
 		layer.Core().Listener = w.underRead
 		if w.server {
 			w.started = true

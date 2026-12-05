@@ -156,3 +156,33 @@ func TestToPrimitiveForeignValue(t *testing.T) {
 		t.Errorf("ToNumeric of another Runtime's value: %v", err)
 	}
 }
+
+func TestToInt32(t *testing.T) {
+	r := newRT(t)
+	cases := map[string]int32{
+		`5.9`: 5, `-5.9`: -5, `2147483648`: -2147483648, `4294967297`: 1, `-1e21`: 559939584, `1e300`: 0,
+		`NaN`: 0, `Infinity`: 0, `undefined`: 0, `null`: 0, `true`: 1, `"12"`: 12, `" 0x10 "`: 16, `"x"`: 0,
+		`({ valueOf() { return 7.5; } })`: 7, `[3]`: 3,
+	}
+	for src, want := range cases {
+		n, err := must(t)(r.RunString(src)).ToInt32()
+		if err != nil || n != want {
+			t.Errorf("ToInt32(%s) = %d, %v, want %d", src, n, err, want)
+		}
+	}
+	if n, err := (Value{}).ToInt32(); err != nil || n != 0 {
+		t.Errorf("ToInt32(Value{}) = %d, %v", n, err)
+	}
+	throws := map[string]string{
+		`1n`:       "TypeError: Cannot convert a BigInt value to a number",
+		`Symbol()`: "TypeError: Cannot convert a Symbol value to a number",
+		`({ valueOf() { throw new RangeError("vo"); } })`: "RangeError: vo",
+	}
+	for src, want := range throws {
+		_, err := must(t)(r.RunString(src)).ToInt32()
+		var ex *Exception
+		if !errors.As(err, &ex) || !strings.HasPrefix(ex.Message(), want) {
+			t.Errorf("ToInt32(%s) = %v, want a throw of %q", src, err, want)
+		}
+	}
+}
