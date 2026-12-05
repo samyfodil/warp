@@ -23,8 +23,9 @@ func pollSlack() time.Duration {
 // pollCase calls fn on an argument too large to finish within pollDeadline on the machines the suite
 // runs on (a faster one skips the case: a call that returns before the deadline says nothing about
 // polling). small is an argument that warms fn up (a native Runtime lowers a hot function) and big the
-// expression for the one that does not. Every case of a tier runs on one Runtime: each defines its own f
-// and drops its big input afterwards, so the arena holds one case's input at a time.
+// expression for the one that does not. Each case runs on a Runtime of its own: on a shared one, the
+// garbage a case's input left could hold the arena when the next case allocates, and nothing collects
+// and retries when an allocation fails.
 type pollCase struct{ name, fn, small, big string }
 
 var pollCases = []pollCase{
@@ -156,11 +157,10 @@ const pollTail = 2 * time.Millisecond
 // be slow, its input's memory not yet touched): errTooFast.
 func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, err error) {
 	t.Helper()
-	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nbig = " + tc.big
+	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nvar big = " + tc.big
 	if _, err := r.RunString(setup); err != nil {
 		t.Fatal(err)
 	}
-	defer r.RunString("big = undefined")
 	deadline := pollDeadline
 	for range pollAttempts {
 		r.SetTimeout(deadline)
@@ -204,12 +204,9 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 // returning success.
 func TestBuiltinsPollTheDeadline(t *testing.T) {
 	for _, tier := range pollTiers {
-		r := newRT(t, append([]Option{WithMemoryLimit(1 << 30)}, tier.opts...)...)
-		if _, err := r.RunString("var big"); err != nil {
-			t.Fatal(err)
-		}
 		for _, tc := range pollCases {
 			t.Run(tc.name+"/"+tier.name, func(t *testing.T) {
+				r := newRT(t, append([]Option{WithMemoryLimit(1 << 30)}, tier.opts...)...)
 				overs, err := runPollCase(t, r, tc)
 				t.Logf("overshoot %v", overs)
 				if errors.Is(err, errTooFast) {
@@ -226,6 +223,5 @@ func TestBuiltinsPollTheDeadline(t *testing.T) {
 				}
 			})
 		}
-		r.Close() // the next tier's Runtime needs the memory this one wrote
 	}
 }
