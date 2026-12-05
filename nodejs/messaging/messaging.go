@@ -374,8 +374,12 @@ func (b *state) nativeError(ctor, code, msg string) error {
 	return nerrors.Throw(nerrors.NewNativeError(b.r, ctor, code, msg))
 }
 
-// isJSTransferable is JSTransferable::IsJSTransferable: the object has a transfer mode.
+// isJSTransferable is JSTransferable::IsJSTransferable: the object has a transfer mode, a mark or a
+// registered package's (goutil.RegisterTransferable).
 func (b *state) isJSTransferable(o js.Value) (bool, error) {
+	if goutil.Transferable(o) {
+		return true, nil
+	}
 	_, _, found, err := o.OwnDataProperty(b.transferMode)
 	return found, err
 }
@@ -408,6 +412,9 @@ func (b *state) transferModeOf(o js.Value) (uint32, error) {
 			return modeCloneable, nil
 		}
 		return modeDisallow, nil
+	}
+	if goutil.Transferable(o) {
+		return modeTransferable, nil
 	}
 	v, err := o.GetKey(b.transferMode)
 	if err != nil {

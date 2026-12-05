@@ -41,6 +41,14 @@ type realm struct {
 	closeSentinel                     js.Value // the close record a WritableStream queues
 	abortCtor                         js.Value // internal/abort_controller's AbortController, once a stream needs one
 	typedArrays                       map[string]typedArray
+
+	// a transfer's: the symbols of node's transfer protocol, the transfer mode private symbol (a
+	// CloneableDOMException's mark), the constructors a deserializeInfo names, and what a transfer
+	// first makes
+	kTransfer, kTransferList, kDeserialize, kClone, transferMode   js.Value
+	noop                                                           js.Value
+	transferredReadable, transferredWritable, transferredTransform js.Value
+	xfer                                                           *transferIntrinsics
 }
 
 type typedArray struct {
@@ -129,6 +137,12 @@ const (
 	fnSinkCloseFailed
 	fnSinkWrote
 	fnSinkWriteFailed
+	fnCrossRealmReadableMessage
+	fnCrossRealmReadableMessageError
+	fnCrossRealmWritableMessage
+	fnCrossRealmWritableMessageError
+	fnCrossRealmWriteResume
+	fnTransferGet
 	numFns
 )
 
@@ -184,6 +198,13 @@ var fnNames = [numFns]string{
 	fnSinkCloseFailed:          "sinkCloseFailed",
 	fnSinkWrote:                "sinkWrote",
 	fnSinkWriteFailed:          "sinkWriteFailed",
+
+	fnCrossRealmReadableMessage:      "crossRealmReadableMessage",
+	fnCrossRealmReadableMessageError: "crossRealmReadableMessageError",
+	fnCrossRealmWritableMessage:      "crossRealmWritableMessage",
+	fnCrossRealmWritableMessageError: "crossRealmWritableMessageError",
+	fnCrossRealmWriteResume:          "crossRealmWriteResume",
+	fnTransferGet:                    "transferGet",
 }
 
 var fnByName = func() map[string]fnID {
@@ -253,7 +274,7 @@ var (
 	sAbortAlgorithm, sIterator, sNext, sOngoing, sWriter, sInFlightWrite, sCloseRequest    js.Private
 	sInFlightClose, sAbortPromise, sAbortReason, sWriteRequests, sReady, sWrite, sClose    js.Private
 	sAbort, sAbortController, sReadable, sWritable, sBackpressureChange, sTransform        js.Private
-	sFlush, sFinish, sIsClosed                                                             js.Private
+	sFlush, sFinish, sIsClosed, sPort, sPort1, sPort2, sBackpressure                       js.Private
 )
 
 func init() {
@@ -270,7 +291,8 @@ func init() {
 		"ready": &sReady, "write": &sWrite, "close": &sClose, "abort": &sAbort,
 		"abortController": &sAbortController, "readable": &sReadable, "writable": &sWritable,
 		"backpressureChange": &sBackpressureChange, "transform": &sTransform, "flush": &sFlush, "finish": &sFinish,
-		"isClosed": &sIsClosed,
+		"isClosed": &sIsClosed, "port": &sPort, "transfer.port1": &sPort1, "transfer.port2": &sPort2,
+		"backpressure": &sBackpressure,
 	} {
 		*p = js.NewPrivate("webstreams." + name)
 	}
@@ -558,6 +580,11 @@ const (
 	algTSSourcePull
 	algTSSourceCancel
 	algTSIdentity
+	algCrossRealmPull
+	algCrossRealmCancel
+	algCrossRealmWrite
+	algCrossRealmClose
+	algCrossRealmAbort
 )
 
 // callAlgorithm calls controller's algorithm f with args: its result, a promise or a value to react
@@ -601,7 +628,7 @@ func (m *realm) goAlgorithm(alg int, stream js.Value, args []js.Value) (js.Value
 	case algTSIdentity:
 		return js.Value{}, m.tsEnqueue(arg(1), arg(0))
 	}
-	return js.Value{}, nil
+	return m.crossRealmAlgorithm(alg, stream, arg)
 }
 
 func (m *realm) alg(a int) js.Value { return m.r.Number(float64(a)) }

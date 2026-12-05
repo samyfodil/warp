@@ -1,0 +1,94 @@
+clone rs throws DataCloneError 25 Object that needs transfer was found in message but not listed in transferList
+clone ws throws DataCloneError 25 Object that needs transfer was found in message but not listed in transferList
+clone ts throws DataCloneError 25 Object that needs transfer was found in message but not listed in transferList
+clone in obj throws DataCloneError 25 Object that needs transfer was found in message but not listed in transferList
+locked rs throws DataCloneError 25 Cannot transfer a locked ReadableStream
+locked ws throws DataCloneError 25 Cannot transfer a locked WritableStream
+locked ts r throws DataCloneError 25 Cannot transfer a locked ReadableStream
+locked ts w throws DataCloneError 25 Cannot transfer a locked WritableStream
+twice throws DataCloneError 25 Transfer list contains duplicate ReadableStream
+locked after [
+  true,
+  "ReadableStream { locked: true, state: 'readable', supportsBYOB: false }"
+]
+again throws DataCloneError 25 Cannot transfer a locked ReadableStream
+shape [
+  true,
+  true,
+  [ 'constructor' ],
+  [ 'constructor' ],
+  true,
+  false,
+  "ReadableStream { locked: false, state: 'readable', supportsBYOB: false }",
+  '[object ReadableStream]'
+]
+ws shape [
+  true,
+  [ 'constructor' ],
+  "WritableStream { locked: false, state: 'writable' }",
+  true,
+  "WritableStream { locked: true, state: 'writable' }"
+]
+ts shape [
+  true,
+  [ 'constructor' ],
+  'TransformStream {\n' +
+    "  readable: ReadableStream { locked: false, state: 'readable', supportsBYOB: false },\n" +
+    "  writable: WritableStream { locked: false, state: 'writable' },\n" +
+    '  backpressure: undefined\n' +
+    '}',
+  true,
+  true,
+  true,
+  true
+]
+nested [ true, true ]
+uncloneable [ true, true ]
+untransferable throws DataCloneError 25 Cannot transfer object of unsupported type.
+untransferable nested TransformStream {
+  readable: ReadableStream { locked: false, state: 'readable', supportsBYOB: false },
+  writable: WritableStream { locked: false, state: 'writable' },
+  backpressure: undefined
+}
+chunks [ 'a', { b: 1 }, Uint8Array(2) [ 1, 2 ], 7n ]
+pulls [ [ 1, 2, 3 ], [ 0, 1, 2, 3 ] ]
+error rejects TypeError undefined boom
+error dom [ 'Object', undefined, undefined, undefined, false ]
+error fn [
+  'CloneableDOMException',
+  'DataCloneError',
+  'Internal transferred ReadableStream error',
+  25
+]
+exc shape [
+  [ 'message', 'name', 'code' ],
+  [ 'stack', 'message', 'name', 'code' ],
+  'function',
+  'get',
+  0,
+  true,
+  true,
+  undefined,
+  true,
+  true,
+  true,
+  'CloneableDOMException',
+  2,
+  [ 'constructor' ],
+  'DataCloneError: Internal transferred ReadableStream error',
+  'DataCloneError: Internal transferred ReadableStream error',
+  '[object DOMException]',
+  [
+    'Error',
+    'Unknown deserialize spec internal/webstreams/transfer:InternalCloneableDOMException'
+  ]
+]
+bad chunk [
+  'CloneableDOMException',
+  'DataCloneError',
+  'Internal transferred ReadableStream error',
+  25,
+  'CloneableDOMException',
+  'DataCloneError',
+  '() => 1 could not be cloned.'
+]

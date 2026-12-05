@@ -31,6 +31,11 @@ func TestReleasedWriterPromises(t *testing.T) { nodetest.Check(t, "testdata/rele
 // canceled source or an abort signal shut it down with, though the source closes as the cancel runs.
 func TestPipeOutcomes(t *testing.T) { nodetest.Check(t, "testdata/pipe_outcomes.js", nil) }
 
+// Transferred streams: the transfer list's errors, the shapes of a transferred ReadableStream,
+// WritableStream and TransformStream, chunks, pulls, errors, cancels and aborts across the port, the
+// CloneableDOMException a value that does not clone fails with, and when the port is ref'd.
+func TestTransfer(t *testing.T) { nodetest.Check(t, "testdata/transfer.js", nil) }
+
 // The order of the events of reading, writing, piping and transforming, as node has it: reads
 // pending and fulfilled, pulls, errors and cancels, a writer's queue, pipeTo under backpressure and
 // erroring, transforms with flush and backpressure, a pipeThrough chain and a reader loop.

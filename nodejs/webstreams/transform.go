@@ -92,10 +92,7 @@ func (m *realm) constructTransform(c js.RawCall) (any, error) {
 }
 
 func (m *realm) initTransform(stream, startPromise js.Value, wHWM float64, wSize js.Value, rHWM float64, rSize js.Value) error {
-	if err := m.brand(stream, sTSFlags, 0, fBackpressureChange+1); err != nil {
-		return err
-	}
-	if err := setSlots(stream, slotVal{sReadable, js.Value{}}, slotVal{sWritable, js.Value{}}, slotVal{sController, js.Value{}}, slotVal{sBackpressureChange, js.Value{}}); err != nil {
+	if err := m.initTransformState(stream); err != nil {
 		return err
 	}
 	writable, err := m.createWritable(startPromise, m.alg(algTSSinkWrite), m.alg(algTSSinkClose), m.alg(algTSSinkAbort), stream, wHWM, wSize)
@@ -180,6 +177,14 @@ func (m *realm) setupTransformController(stream, controller, transform, flush, c
 		return err
 	}
 	return setField(stream, fController, controller)
+}
+
+// initTransformState makes stream a TransformStream with no sides, controller or backpressure yet.
+func (m *realm) initTransformState(stream js.Value) error {
+	if err := m.brand(stream, sTSFlags, 0, fBackpressureChange+1); err != nil {
+		return err
+	}
+	return setSlots(stream, slotVal{sReadable, js.Value{}}, slotVal{sWritable, js.Value{}}, slotVal{sController, js.Value{}}, slotVal{sBackpressureChange, js.Value{}})
 }
 
 func (m *realm) tsClearAlgorithms(controller js.Value) error {

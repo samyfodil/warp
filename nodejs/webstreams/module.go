@@ -67,7 +67,7 @@ func (m *realm) init() error {
 	if m.closeSentinel, err = r.NewObject(); err != nil {
 		return err
 	}
-	for _, fns := range []map[string]js.Func{m.readableFns(), m.teeFns(), m.pipeFns(), m.fromFns(), m.iterFns(), m.writableFns(), m.transformFns(), m.apiFns()} {
+	for _, fns := range []map[string]js.Func{m.readableFns(), m.teeFns(), m.pipeFns(), m.fromFns(), m.iterFns(), m.writableFns(), m.transformFns(), m.apiFns(), m.transferFns()} {
 		if err := m.defineFns(fns); err != nil {
 			return err
 		}
@@ -124,7 +124,7 @@ func (m *realm) init() error {
 	if err := r.SetFastPath(m.fn(fnPipeReady), js.FastPipeRead, data); err != nil {
 		return err
 	}
-	for _, def := range []func() error{m.defineReadable, m.defineAsyncIterator, m.defineReadableMethods, m.defineWritable, m.defineTransform, m.defineStrategies, m.defineInspect} {
+	for _, def := range []func() error{m.defineReadable, m.defineAsyncIterator, m.defineReadableMethods, m.defineWritable, m.defineTransform, m.defineStrategies, m.defineInspect, m.defineTransfer} {
 		if err := def(); err != nil {
 			return err
 		}
@@ -179,13 +179,28 @@ func (m *realm) classes() []*webidl.Class {
 		m.writableController, m.byteLengthStrategy, m.countStrategy}
 }
 
-// moduleExports maps the module ids node's own code requires the streams by to the classes each has.
+// moduleExports maps the module ids node's own code requires the streams by to what each exports:
+// the classes, and the constructors a transferred stream's deserializeInfo names.
 var moduleExports = map[string][]string{
 	"internal/webstreams/readablestream": {"ReadableStream", "ReadableStreamDefaultReader", "ReadableStreamBYOBReader",
-		"ReadableStreamBYOBRequest", "ReadableByteStreamController", "ReadableStreamDefaultController"},
-	"internal/webstreams/writablestream":    {"WritableStream", "WritableStreamDefaultWriter", "WritableStreamDefaultController"},
-	"internal/webstreams/transformstream":   {"TransformStream", "TransformStreamDefaultController"},
+		"ReadableStreamBYOBRequest", "ReadableByteStreamController", "ReadableStreamDefaultController",
+		"TransferredReadableStream"},
+	"internal/webstreams/writablestream": {"WritableStream", "WritableStreamDefaultWriter", "WritableStreamDefaultController",
+		"TransferredWritableStream"},
+	"internal/webstreams/transformstream":   {"TransformStream", "TransformStreamDefaultController", "TransferredTransformStream"},
 	"internal/webstreams/queuingstrategies": {"ByteLengthQueuingStrategy", "CountQueuingStrategy"},
+	"internal/webstreams/transfer":          {"CloneableDOMException", "InternalCloneableDOMException"},
+}
+
+// moduleExport is the value moduleExports names.
+func (m *realm) moduleExport(name string) (js.Value, error) {
+	for _, c := range m.classes() {
+		if c.Name == name {
+			return c.Ctor, nil
+		}
+	}
+	v, _, err := m.transferExport(name)
+	return v, err
 }
 
 func init() {
@@ -198,7 +213,7 @@ func init() {
 	})
 	for id, names := range moduleExports {
 		require.RegisterCoreModule(id, func(r *js.Runtime, module js.Value) error {
-			all, err := Exports(r)
+			m, err := get(r)
 			if err != nil {
 				return err
 			}
@@ -207,7 +222,7 @@ func init() {
 				return err
 			}
 			for _, n := range names {
-				v, err := all.Get(n)
+				v, err := m.moduleExport(n)
 				if err != nil {
 					return err
 				}

@@ -72,7 +72,12 @@ func (m *realm) defineInspect() error {
 		}},
 		{m.writableController, func(this js.Value) (js.Value, error) { return fields("stream", field(this, fStream)) }},
 		{m.transformStream, func(this js.Value) (js.Value, error) {
-			return fields("readable", field(this, fReadable), "writable", slot(this, sWritable), "backpressure", m.ts(this).backpressure())
+			t := m.ts(this)
+			var bp js.Value
+			if t.backpressureSet() {
+				bp = m.val(t.backpressure())
+			}
+			return fields("readable", field(this, fReadable), "writable", slot(this, sWritable), "backpressure", bp)
 		}},
 		{m.transformController, func(this js.Value) (js.Value, error) { return fields("stream", field(this, fStream)) }},
 		{m.byteLengthStrategy, func(this js.Value) (js.Value, error) {
