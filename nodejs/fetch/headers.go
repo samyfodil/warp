@@ -389,7 +389,7 @@ var iteratorTarget = js.NewPrivate("fetch.iteratorTarget")
 func (s *state) defineHeaders() error {
 	r := s.r
 	var err error
-	if s.headersClass, err = webidl.NewScopedClass(r, "Headers", 0, func(call js.FunctionCall) (any, error) {
+	if s.headersClass, err = webidl.NewScopedClassAs(r, "_Headers", "Headers", 0, func(call js.FunctionCall) (any, error) {
 		h := &headers{list: &headerList{}}
 		if init := call.Argument(0); !init.IsUndefined() {
 			if err := s.fill(h, init, "Headers contructor"); err != nil {

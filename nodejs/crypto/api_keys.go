@@ -7,42 +7,26 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // ── KeyObject (lib/internal/crypto/keys.js) ─────────────────────────────────────────────────────
 
 // class is an ES class name extending parent (none when parent is the zero Value): new only.
 func (a *api) class(name string, length int, parent js.Value, construct func(js.FunctionCall) error) (js.Value, js.Value, error) {
-	r := a.r
-	ctor, err := r.NewScopedConstructor(name, func(c js.FunctionCall) (js.Value, error) {
-		if c.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", name)
-		}
+	ctor, err := goutil.Class(a.r, name, length, a.r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, construct(c)
 	})
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	if err := ctor.DefineDataProperty("length", a.val(length), false, false, true); err != nil {
-		return js.Value{}, js.Value{}, err
+	if parent.IsObject() {
+		if err := goutil.Extends(ctor, parent); err != nil {
+			return js.Value{}, js.Value{}, err
+		}
 	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	if parent.IsObject() {
-		pp, err := parent.Get("prototype")
-		if err != nil {
-			return js.Value{}, js.Value{}, err
-		}
-		if err := proto.SetPrototype(pp); err != nil {
-			return js.Value{}, js.Value{}, err
-		}
-		if err := ctor.SetPrototype(parent); err != nil {
-			return js.Value{}, js.Value{}, err
-		}
-	}
-	if err := ctor.DefineDataProperty("prototype", proto, false, false, false); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
 	return ctor.Keep(), proto.Keep(), nil

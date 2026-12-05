@@ -17,3 +17,7 @@ func TestV17Errors(t *testing.T) { nodetest.Check(t, "testdata/v17_errors.js", n
 func TestV17JSONStrings(t *testing.T) { nodetest.Check(t, "testdata/v17_json_strings.js", nil) }
 
 func TestV17EventLoop(t *testing.T) { nodetest.Check(t, "testdata/v17_eventloop.js", nil) }
+
+// Constructors lib defines with class syntax are real classes, Go-made or not: how util.inspect
+// prints them, calling them without new, their descriptors, instances and inheritance chain.
+func TestClassShape(t *testing.T) { nodetest.Check(t, "testdata/classes.js", nil) }

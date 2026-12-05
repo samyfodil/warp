@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -252,29 +253,13 @@ func newCompose(r *js.Runtime) (*composeMod, error) {
 // as Duplex's does.
 func (m *composeMod) duplexifyClass() error {
 	r := m.r
-	ctor, err := r.NewLentConstructor("Duplexify", func(c js.FunctionCall) (js.Value, error) {
-		if c.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor Duplexify cannot be invoked without 'new'")
-		}
+	ctor, err := goutil.Class(r, "Duplexify", 1, r.NewLentFunction, func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, m.duplexifyInit(c.This, c.Argument(0))
 	})
 	if err != nil {
 		return err
 	}
-	proto, err := ctor.Get("prototype")
-	if err != nil {
-		return err
-	}
-	if err := proto.SetPrototype(m.dm.proto); err != nil {
-		return err
-	}
-	if err := ctor.SetPrototype(m.dm.ctor); err != nil {
-		return err
-	}
-	if err := ctor.DefineDataProperty("length", r.Number(1), false, false, true); err != nil {
-		return err
-	}
-	if err := ctor.DefineDataProperty("prototype", proto, false, false, false); err != nil {
+	if err := goutil.Extends(ctor, m.dm.ctor); err != nil {
 		return err
 	}
 	m.duplexifyCtor = ctor.Keep()

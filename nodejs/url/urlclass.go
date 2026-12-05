@@ -117,44 +117,26 @@ func (m *mod) val(x any) js.Value {
 // its URLSearchParams a private slot, so nothing is kept past a call. The prototype's members are added after, then its toStringTag, as node's own keys
 // list strings before symbols.
 func (m *mod) class(name string, length int, construct js.Func) (js.Value, js.Value, error) {
-	r := m.r
-	ctor, err := r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", name)
-		}
-		return construct(call)
-	})
+	ctor, err := goutil.Class(m.r, name, length, m.r.NewScopedFunction, construct)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	return m.classOf(ctor, length)
+	return m.classOf(ctor)
 }
 
 // rawClass is class with a raw constructor, for a class a server constructs per request.
 func (m *mod) rawClass(name string, length int, construct js.RawFunc) (js.Value, js.Value, error) {
-	r := m.r
-	ctor, err := r.NewRawConstructor(name, func(c js.RawCall) (js.Raw, error) {
-		if c.NewTarget().IsUndefined() {
-			return js.Raw{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", name)
-		}
-		return construct(c)
-	})
+	ctor, err := goutil.RawClass(m.r, name, length, construct)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	return m.classOf(ctor, length)
+	return m.classOf(ctor)
 }
 
-// classOf is the constructor ctor, of the given length, and its prototype.
-func (m *mod) classOf(ctor js.Value, length int) (js.Value, js.Value, error) {
-	if err := ctor.DefineDataProperty("length", m.val(length), false, false, true); err != nil {
-		return js.Value{}, js.Value{}, err
-	}
+// classOf is the constructor ctor and its prototype.
+func (m *mod) classOf(ctor js.Value) (js.Value, js.Value, error) {
 	proto, err := ctor.Get("prototype")
-	if err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	return ctor, proto, ctor.DefineDataProperty("prototype", proto, false, false, false)
+	return ctor, proto, err
 }
 
 // method defines a class method (no prototype, not a constructor), enumerable as node's

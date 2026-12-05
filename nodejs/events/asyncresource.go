@@ -18,37 +18,15 @@ var (
 // class makes a class constructor named name over construct: `new` only, its prototype
 // non-writable, inheriting from parent and parent.prototype.
 func (m *mod) class(name string, length int, parent js.Value, construct js.Func) (js.Value, js.Value, error) {
-	r := m.r
-	ctor, err := r.NewConstructor(name, func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", name)
-		}
-		return construct(call)
-	})
+	ctor, err := goutil.ClassWithNewTarget(m.r, name, length, m.r.NewFunction, construct)
 	if err != nil {
 		return js.Value{}, js.Value{}, err
 	}
-	if err := ctor.DefineDataProperty("length", m.val(length), false, false, true); err != nil {
+	if err := goutil.Extends(ctor, parent); err != nil {
 		return js.Value{}, js.Value{}, err
 	}
 	proto, err := ctor.Get("prototype")
-	if err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	parentProto, err := parent.Get("prototype")
-	if err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	if err := proto.SetPrototype(parentProto); err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	if err := ctor.SetPrototype(parent); err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	if err := ctor.DefineDataProperty("prototype", proto, false, false, false); err != nil {
-		return js.Value{}, js.Value{}, err
-	}
-	return ctor, proto, nil
+	return ctor, proto, err
 }
 
 // private reads a private field, throwing V8's TypeError for an object without it.

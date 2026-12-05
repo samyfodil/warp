@@ -431,7 +431,7 @@ func (s *state) fromInnerRequest(q *request, ex extracted, signal js.Value, guar
 func (s *state) defineRequest() error {
 	r := s.r
 	var err error
-	if s.requestClass, err = webidl.NewScopedClass(r, "Request", 1, s.constructRequest); err != nil {
+	if s.requestClass, err = webidl.NewScopedClassAs(r, "_Request", "Request", 1, s.constructRequest); err != nil {
 		return err
 	}
 	c := s.requestClass

@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -326,28 +327,13 @@ func newOps(r *js.Runtime) (*opsMod, error) {
 // an empty stream needs an initial value.
 func (m *opsMod) reduceAwareClass() error {
 	r := m.r
-	ctor, err := r.NewScopedConstructor("ReduceAwareErrMissingArgs", func(c js.FunctionCall) (js.Value, error) {
+	ctor, err := goutil.ClassWithNewTarget(r, "ReduceAwareErrMissingArgs", 0, r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
 		return m.reduceAwareError(c.NewTarget)
 	})
 	if err != nil {
 		return err
 	}
-	setProto, err := primordial(r, "ObjectSetPrototypeOf")
-	if err != nil {
-		return err
-	}
-	proto, err := ctor.Get("prototype")
-	if err != nil {
-		return err
-	}
-	parentProto, err := m.missingArgs.Get("prototype")
-	if err != nil {
-		return err
-	}
-	if _, err := setProto.Call(js.Value{}, proto, parentProto); err != nil {
-		return err
-	}
-	if _, err := setProto.Call(js.Value{}, ctor, m.missingArgs); err != nil {
+	if err := goutil.Extends(ctor, m.missingArgs); err != nil {
 		return err
 	}
 	m.reduceAware = ctor.Keep()

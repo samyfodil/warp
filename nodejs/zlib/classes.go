@@ -41,13 +41,13 @@ func (m *zmod) constructor(name string, length int, parent js.Value, fn js.Func)
 	return
 }
 
-// class is constructor for one of node's classes, whose prototype property is not writable.
-func (m *zmod) class(name string, length int, parent js.Value, fn js.Func) (ctor js.Value, err error) {
-	ctor, proto, err := m.constructor(name, length, parent, fn)
-	if err != nil {
-		return js.Value{}, err
+// class makes one of node's classes, inheriting from parent when there is one.
+func (m *zmod) class(name string, length int, parent js.Value, fn js.Func) (js.Value, error) {
+	ctor, err := goutil.Class(m.r, name, length, m.r.NewScopedFunction, fn)
+	if err != nil || parent.IsUndefined() {
+		return ctor, err
 	}
-	return ctor, ctor.DefineDataProperty("prototype", proto, false, false, false)
+	return ctor, goutil.Extends(ctor, parent)
 }
 
 // zlibBase is the ZlibBase constructor and its prototype.
@@ -658,9 +658,6 @@ func (m *zmod) exports() (js.Value, error) {
 			params, maxParam = m.zstdDParams, m.maxZstdD
 		}
 		ctor, err := m.class(f.name, 1, zstdCtor, func(c js.FunctionCall) (js.Value, error) {
-			if c.NewTarget.IsUndefined() {
-				return js.Value{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", f.name)
-			}
 			return js.Value{}, m.zstdInit(c.This, c.Argument(0), int(constant(f.mode)), params, maxParam)
 		})
 		if err != nil {
@@ -712,11 +709,7 @@ func mustGet(o js.Value, key string) js.Value {
 
 // zstdClass is the Zstd base class, one a `new` makes.
 func (m *zmod) zstdClass(base js.Value) (js.Value, error) {
-	r := m.r
 	return m.class("Zstd", 4, base, func(c js.FunctionCall) (js.Value, error) {
-		if c.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor Zstd cannot be invoked without 'new'")
-		}
 		mode, err := c.Argument(1).ToInteger()
 		if err != nil {
 			return js.Value{}, err

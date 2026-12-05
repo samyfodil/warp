@@ -13,6 +13,7 @@ import (
 	"github.com/samyfodil/warp/internal/wtf8"
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // Class is an interface object and its prototype.
@@ -33,34 +34,50 @@ type Class struct {
 // the instance carries (nil for none). A nil construct makes the interface not constructible
 // ("Illegal constructor"); calling it without new throws, as for every WebIDL interface.
 func NewClass(r *js.Runtime, name string, length int, construct func(call js.FunctionCall) (any, error)) (*Class, error) {
-	return newClass(r, name, length, interfaceConstructor(r, name, construct), false)
+	return newClass(r, name, length, construct, false)
 }
 
 // NewScopedClass is NewClass for an interface whose constructor, operations and attributes keep no
 // Value in Go past a call: all of them are scoped host functions (Scoped).
 func NewScopedClass(r *js.Runtime, name string, length int, construct func(call js.FunctionCall) (any, error)) (*Class, error) {
-	return newClass(r, name, length, interfaceConstructor(r, name, construct), true)
+	return newClass(r, name, length, construct, true)
+}
+
+// NewScopedClassAs is NewScopedClass for an interface whose class reports shell, not name, in "Class
+// constructor shell cannot be invoked without 'new'" (undici's bundled classes are _Headers and the
+// like).
+func NewScopedClassAs(r *js.Runtime, shell, name string, length int, construct func(call js.FunctionCall) (any, error)) (*Class, error) {
+	c, err := newClass(r, shell, length, construct, true)
+	if err != nil {
+		return nil, err
+	}
+	n, err := r.ToValue(name)
+	if err != nil {
+		return nil, err
+	}
+	c.Name = name
+	if err := c.Ctor.DefineDataProperty("name", n, false, false, true); err != nil {
+		return nil, err
+	}
+	return c, c.setTag()
 }
 
 // NewLentClass is NewScopedClass with lent host functions (js.Runtime.NewLentFunction), for an
 // interface on a hot path.
 func NewLentClass(r *js.Runtime, name string, length int, construct func(call js.FunctionCall) (any, error)) (*Class, error) {
 	c := &Class{r: r, Name: name, Scoped: true, Lent: true}
-	ctor, err := r.NewLentConstructor(name, interfaceConstructor(r, name, construct))
+	ctor, err := goutil.Class(r, name, length, r.NewLentFunction, interfaceConstructor(r, construct))
 	if err != nil {
 		return nil, err
 	}
-	return c, c.init(ctor, length)
+	return c, c.init(ctor)
 }
 
 // NewRawClass is NewLentClass with a raw constructor (js.RawFunc), for an interface constructed on a
 // hot path: construct returns the instance's host data, if any.
 func NewRawClass(r *js.Runtime, name string, length int, construct func(c js.RawCall) (any, error)) (*Class, error) {
 	c := &Class{r: r, Name: name, Scoped: true, Lent: true}
-	ctor, err := r.NewRawConstructor(name, func(call js.RawCall) (js.Raw, error) {
-		if call.NewTarget().IsUndefined() {
-			return js.Raw{}, Throw(r, "TypeError", "Class constructor "+name+" cannot be invoked without 'new'")
-		}
+	ctor, err := goutil.RawClass(r, name, length, func(call js.RawCall) (js.Raw, error) {
 		data, err := construct(call)
 		if err != nil || data == nil {
 			return js.Raw{}, err
@@ -70,15 +87,12 @@ func NewRawClass(r *js.Runtime, name string, length int, construct func(c js.Raw
 	if err != nil {
 		return nil, err
 	}
-	return c, c.init(ctor, length)
+	return c, c.init(ctor)
 }
 
-// interfaceConstructor is the interface name's constructor running construct.
-func interfaceConstructor(r *js.Runtime, name string, construct func(call js.FunctionCall) (any, error)) js.Func {
+// interfaceConstructor is the constructor body running construct.
+func interfaceConstructor(r *js.Runtime, construct func(call js.FunctionCall) (any, error)) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, Throw(r, "TypeError", "Class constructor "+name+" cannot be invoked without 'new'")
-		}
 		if construct == nil {
 			return js.Value{}, Throw(r, "TypeError", "Illegal constructor")
 		}
@@ -97,38 +111,40 @@ func interfaceConstructor(r *js.Runtime, name string, construct func(call js.Fun
 // make the instance (one with private fields, say): construct runs for `new` and returns the
 // instance, typically from Runtime.Construct(parent, call.NewTarget, ...). A plain call throws with
 // className, the name the class itself reports.
-func NewSubclass(r *js.Runtime, name, className string, length int, parent js.Value, construct func(call js.FunctionCall) (js.Value, error)) (*Class, error) {
-	c, err := newClass(r, name, length, func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, Throw(r, "TypeError", "Class constructor "+className+" cannot be invoked without 'new'")
-		}
-		return construct(call)
-	}, false)
+func NewSubclass(r *js.Runtime, name, className string, length int, parent js.Value, construct js.Func) (*Class, error) {
+	ctor, err := goutil.ClassWithNewTarget(r, className, length, r.NewFunction, construct)
 	if err != nil {
+		return nil, err
+	}
+	n, err := r.ToValue(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctor.DefineDataProperty("name", n, false, false, true); err != nil {
+		return nil, err
+	}
+	c := &Class{r: r, Name: name}
+	if err := c.init(ctor); err != nil {
 		return nil, err
 	}
 	return c, c.Extends(parent)
 }
 
-func newClass(r *js.Runtime, name string, length int, fn js.Func, scoped bool) (*Class, error) {
-	c := &Class{r: r, Name: name, Scoped: scoped}
-	newCtor := r.NewConstructor
+func newClass(r *js.Runtime, name string, length int, construct func(call js.FunctionCall) (any, error), scoped bool) (*Class, error) {
+	mk := r.NewFunction
 	if scoped {
-		newCtor = r.NewScopedConstructor
+		mk = r.NewScopedFunction
 	}
-	ctor, err := newCtor(name, fn)
+	ctor, err := goutil.Class(r, name, length, mk, interfaceConstructor(r, construct))
 	if err != nil {
 		return nil, err
 	}
-	return c, c.init(ctor, length)
+	c := &Class{r: r, Name: name, Scoped: scoped}
+	return c, c.init(ctor)
 }
 
-// init makes ctor, of the given length, c's interface object.
-func (c *Class) init(ctor js.Value, length int) error {
-	r := c.r
-	if err := setLength(r, ctor, length); err != nil {
-		return err
-	}
+// init makes ctor c's interface object.
+func (c *Class) init(ctor js.Value) error {
 	c.Ctor = ctor
 	var err error
 	if c.Proto, err = ctor.Get("prototype"); err != nil {
@@ -137,11 +153,16 @@ func (c *Class) init(ctor js.Value, length int) error {
 	if err := ctor.DefineDataProperty("prototype", c.Proto, false, false, false); err != nil {
 		return err
 	}
-	tag, err := r.Symbol("toStringTag")
+	return c.setTag()
+}
+
+// setTag gives the prototype its toStringTag, the interface's name.
+func (c *Class) setTag() error {
+	tag, err := c.r.Symbol("toStringTag")
 	if err != nil {
 		return err
 	}
-	n, err := r.ToValue(c.Name)
+	n, err := c.r.ToValue(c.Name)
 	if err != nil {
 		return err
 	}

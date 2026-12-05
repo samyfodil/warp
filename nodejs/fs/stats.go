@@ -5,6 +5,7 @@ import (
 	"math/big"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // Stats, BigIntStats and Dirent: node's lib/internal/fs/utils.js.
@@ -318,23 +319,14 @@ func (a *api) installDirent() error {
 		return err
 	}
 	a.kType = kType.Keep()
-	ctor, err := r.NewScopedConstructor("Dirent", func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor Dirent cannot be invoked without 'new'")
-		}
+	ctor, err := goutil.Class(r, "Dirent", 3, r.NewScopedFunction, func(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, a.initDirent(call.This, call.Argument(0), call.Argument(1), call.Argument(2))
 	})
 	if err != nil {
 		return err
 	}
-	if err := ctor.DefineDataProperty("length", a.val(3), false, false, true); err != nil {
-		return err
-	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
-		return err
-	}
-	if err := ctor.DefineDataProperty("prototype", proto, false, false, false); err != nil {
 		return err
 	}
 	for _, d := range direntTypes {

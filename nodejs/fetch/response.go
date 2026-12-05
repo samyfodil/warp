@@ -142,7 +142,7 @@ func (s *state) initializeResponse(o js.Value, p *response, init responseInit, e
 func (s *state) defineResponse() error {
 	r := s.r
 	var err error
-	if s.responseClass, err = webidl.NewScopedClass(r, "Response", 0, func(call js.FunctionCall) (any, error) {
+	if s.responseClass, err = webidl.NewScopedClassAs(r, "_Response", "Response", 0, func(call js.FunctionCall) (any, error) {
 		bodyInit := call.Argument(0)
 		init, err := s.convertResponseInit(call.Argument(1), "Response constructor")
 		if err != nil {

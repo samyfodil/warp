@@ -95,7 +95,7 @@ func (s *state) entryValue(value js.Value, filename *string) (js.Value, error) {
 func (s *state) defineFormData() error {
 	r := s.r
 	var err error
-	if s.formDataClass, err = webidl.NewScopedClass(r, "FormData", 0, func(call js.FunctionCall) (any, error) {
+	if s.formDataClass, err = webidl.NewScopedClassAs(r, "_FormData", "FormData", 1, func(call js.FunctionCall) (any, error) {
 		if form := call.Argument(0); !form.IsUndefined() {
 			return nil, typeError(r, "FormData constructor", "Argument 1 could not be converted to: undefined.")
 		}

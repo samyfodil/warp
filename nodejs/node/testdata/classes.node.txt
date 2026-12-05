@@ -1,0 +1,297 @@
+url.URL [class URL] class=true
+  URL 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor URL cannot be invoked without 'new'
+  instance URL true [object URL] chain=URL
+url.URLSearchParams [class URLSearchParams] class=true
+  URLSearchParams 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor URLSearchParams cannot be invoked without 'new'
+  instance URLSearchParams { 'a' => '1' } true [object URLSearchParams] chain=URLSearchParams
+url.Url [Function: Url] class=false
+buffer.Blob [class Blob] class=true
+  Blob 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor Blob cannot be invoked without 'new'
+  instance Blob [Object] true [object Blob] chain=Blob
+buffer.File [class File extends Blob] class=true
+  File 2 chain=Blob
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor File cannot be invoked without 'new'
+  instance File [Object] true [object File] chain=File>Blob
+util.TextEncoder [class TextEncoder] class=true
+  TextEncoder 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor TextEncoder cannot be invoked without 'new'
+  instance { encoding: 'utf-8' } true [object TextEncoder] chain=TextEncoder
+util.TextDecoder [class TextDecoder] class=true
+  TextDecoder 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor TextDecoder cannot be invoked without 'new'
+  instance TextDecoder { encoding: 'utf-8', fatal: false, ignoreBOM: false } true [object TextDecoder] chain=TextDecoder
+Headers [class Headers] class=true
+  Headers 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor _Headers cannot be invoked without 'new'
+  instance Headers { a: '1' } true [object Headers] chain=Headers
+Request [class Request] class=true
+  Request 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor _Request cannot be invoked without 'new'
+  instance Request true [object Request] chain=Request
+Response [class Response] class=true
+  Response 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor _Response cannot be invoked without 'new'
+  instance Response true [object Response] chain=Response
+FormData [class FormData] class=true
+  FormData 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor _FormData cannot be invoked without 'new'
+  instance FormData {} true [object FormData] chain=FormData
+MessageEvent [class MessageEvent extends Event] class=true
+  MessageEvent 1 chain=Event
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor _MessageEvent cannot be invoked without 'new'
+  instance MessageEvent [Object] true [object MessageEvent] chain=MessageEvent>Event
+SubtleCrypto [class SubtleCrypto] class=true
+  SubtleCrypto 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor SubtleCrypto cannot be invoked without 'new'
+Crypto [class Crypto] class=true
+  Crypto 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor Crypto cannot be invoked without 'new'
+CryptoKey [class CryptoKey] class=true
+  CryptoKey 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor CryptoKey cannot be invoked without 'new'
+crypto.KeyObject [class KeyObject] class=true
+  KeyObject 2 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor KeyObject cannot be invoked without 'new'
+crypto.X509Certificate [class X509Certificate] class=true
+  X509Certificate 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor X509Certificate cannot be invoked without 'new'
+diagnostics_channel.Channel [class Channel] class=true
+  Channel 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor Channel cannot be invoked without 'new'
+  instance Channel { _subscribers: undefined, _stores: undefined, name: 'x' } true [object Object] chain=Channel
+events.EventEmitter <ref *1> [Function: EventEmitter] class=false
+  instance EventEmitter true [object Object] chain=EventEmitter
+events.EventEmitterAsyncResource make The "options.name" property must be of type string. Received undefined
+events.EventEmitterAsyncResource [class EventEmitterAsyncResource extends EventEmitter] class=true
+  EventEmitterAsyncResource 0 chain=EventEmitter
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor EventEmitterAsyncResource cannot be invoked without 'new'
+async_hooks.AsyncResource [class AsyncResource] class=true
+  AsyncResource 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor AsyncResource cannot be invoked without 'new'
+  instance AsyncResource true [object Object] chain=AsyncResource
+process.allowedNodeEnvironmentFlags [class NodeEnvironmentFlagsSet extends Set] class=true
+  NodeEnvironmentFlagsSet 1 chain=Set
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor NodeEnvironmentFlagsSet cannot be invoked without 'new'
+  instance NodeEnvironmentFlagsSet(0) [Set] true [object Set] chain=NodeEnvironmentFlagsSet>Set
+fs.Dirent [class Dirent] class=true
+  Dirent 3 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor Dirent cannot be invoked without 'new'
+  instance Dirent true [object Object] chain=Dirent
+fs.ReadStream [Function: ReadStream] class=false
+fs.WriteStream [Function: WriteStream] class=false
+v8.GCProfiler [class GCProfiler] class=true
+  GCProfiler 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor GCProfiler cannot be invoked without 'new'
+  instance GCProfiler {} true [object Object] chain=GCProfiler
+v8.Serializer [Function: Serializer] class=false
+v8.DefaultSerializer [class DefaultSerializer extends Serializer] class=true
+  DefaultSerializer 0 chain=Serializer
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor DefaultSerializer cannot be invoked without 'new'
+v8.DefaultDeserializer [class DefaultDeserializer extends Deserializer] class=true
+  DefaultDeserializer 0 chain=Deserializer
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor DefaultDeserializer cannot be invoked without 'new'
+stream.Stream <ref *1> [Function: Stream] class=false
+stream.Readable [Function: Readable] class=false
+  instance Readable true [object Object] chain=Readable>Stream>EventEmitter
+stream.Writable [Function: Writable] class=false
+stream.Duplex [Function: Duplex] class=false
+stream.Transform [Function: Transform] class=false
+stream.PassThrough [Function: PassThrough] class=false
+console.Console [Function: Console] class=false
+zlib.Gzip [Function: Gzip] class=false
+zlib.Inflate [Function: Inflate] class=false
+zlib.BrotliCompress [Function: BrotliCompress] class=false
+zlib.ZstdCompress [class ZstdCompress extends Zstd] class=true
+  ZstdCompress 1 chain=Zstd>ZlibBase>Transform>Duplex>Readable>Stream>EventEmitter
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ZstdCompress cannot be invoked without 'new'
+zlib.ZstdDecompress [class ZstdDecompress extends Zstd] class=true
+  ZstdDecompress 1 chain=Zstd>ZlibBase>Transform>Duplex>Readable>Stream>EventEmitter
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ZstdDecompress cannot be invoked without 'new'
+AbortController [class AbortController] class=true
+  AbortController 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor AbortController cannot be invoked without 'new'
+  instance AbortController [Object] true [object AbortController] chain=AbortController
+DOMException [class DOMException] class=true
+  DOMException 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor DOMException cannot be invoked without 'new'
+  instance DOMException [AbortError]: m true [object DOMException] chain=DOMException>Error
+EventTarget [class EventTarget] { [Symbol(nodejs.event_target)]: true } class=true
+  EventTarget 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor EventTarget cannot be invoked without 'new'
+MessageChannel [Function: MessageChannel] class=false
+stream/Duplexify [class Duplexify extends Duplex] class=true
+  Duplexify 1 chain=Duplex>Readable>Stream>EventEmitter
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor Duplexify cannot be invoked without 'new'
+  instance Duplexify true [object Object] chain=Duplexify>Duplex>Readable>Stream>EventEmitter
+stream/DuplexSide [class DuplexSide extends Duplex] class=true
+  DuplexSide 1 chain=Duplex>Readable>Stream>EventEmitter
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor DuplexSide cannot be invoked without 'new'
+  instance DuplexSide true [object Object] chain=DuplexSide>Duplex>Readable>Stream>EventEmitter
+stream/web.ReadableStream [class ReadableStream] { from: [Function: from] } class=true
+  ReadableStream 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableStream cannot be invoked without 'new'
+stream/web.ReadableStreamDefaultReader [class ReadableStreamDefaultReader] class=true
+  ReadableStreamDefaultReader 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableStreamDefaultReader cannot be invoked without 'new'
+stream/web.ReadableStreamBYOBReader [class ReadableStreamBYOBReader] class=true
+  ReadableStreamBYOBReader 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableStreamBYOBReader cannot be invoked without 'new'
+stream/web.ReadableStreamBYOBRequest [class ReadableStreamBYOBRequest] class=true
+  ReadableStreamBYOBRequest 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableStreamBYOBRequest cannot be invoked without 'new'
+stream/web.ReadableByteStreamController [class ReadableByteStreamController] class=true
+  ReadableByteStreamController 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableByteStreamController cannot be invoked without 'new'
+stream/web.ReadableStreamDefaultController [class ReadableStreamDefaultController] class=true
+  ReadableStreamDefaultController 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableStreamDefaultController cannot be invoked without 'new'
+stream/web.TransformStream [class TransformStream] class=true
+  TransformStream 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor TransformStream cannot be invoked without 'new'
+stream/web.TransformStreamDefaultController [class TransformStreamDefaultController] class=true
+  TransformStreamDefaultController 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor TransformStreamDefaultController cannot be invoked without 'new'
+stream/web.WritableStream [class WritableStream] class=true
+  WritableStream 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor WritableStream cannot be invoked without 'new'
+stream/web.WritableStreamDefaultWriter [class WritableStreamDefaultWriter] class=true
+  WritableStreamDefaultWriter 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor WritableStreamDefaultWriter cannot be invoked without 'new'
+stream/web.WritableStreamDefaultController [class WritableStreamDefaultController] class=true
+  WritableStreamDefaultController 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor WritableStreamDefaultController cannot be invoked without 'new'
+stream/web.ByteLengthQueuingStrategy [class ByteLengthQueuingStrategy] class=true
+  ByteLengthQueuingStrategy 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ByteLengthQueuingStrategy cannot be invoked without 'new'
+stream/web.CountQueuingStrategy [class CountQueuingStrategy] class=true
+  CountQueuingStrategy 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor CountQueuingStrategy cannot be invoked without 'new'
+stream/web.TextEncoderStream [class TextEncoderStream] class=true
+  TextEncoderStream 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor TextEncoderStream cannot be invoked without 'new'
+stream/web.TextDecoderStream [class TextDecoderStream] class=true
+  TextDecoderStream 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor TextDecoderStream cannot be invoked without 'new'
+stream/web.CompressionStream [class CompressionStream] class=true
+  CompressionStream 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor CompressionStream cannot be invoked without 'new'
+stream/web.DecompressionStream [class DecompressionStream] class=true
+  DecompressionStream 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor DecompressionStream cannot be invoked without 'new'
+stream/web.ReadableStream# [class ReadableStream] { from: [Function: from] } class=true
+  ReadableStream 0 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor ReadableStream cannot be invoked without 'new'
+  instance ReadableStream [Object] true [object ReadableStream] chain=ReadableStream
+stream/web.CompressionStream# [class CompressionStream] class=true
+  CompressionStream 1 chain=-
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor CompressionStream cannot be invoked without 'new'
+  instance CompressionStream [Object] true [object CompressionStream] chain=CompressionStream
+fs.promises FileHandle [class FileHandle extends EventEmitter] class=true
+  FileHandle 1 chain=EventEmitter
+  prototype false false false own=length,name,prototype
+  proto.first=constructor constructor=true
+  call TypeError Class constructor FileHandle cannot be invoked without 'new'
+  instance FileHandle true [object Object] chain=FileHandle>EventEmitter

@@ -6,6 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // FileHandle (lib/internal/fs/promises.js), an EventEmitter. Its state is in internal fields, as
@@ -181,10 +182,7 @@ func (a *api) installFileHandle() error {
 	if err != nil {
 		return err
 	}
-	ctor, err := r.NewScopedConstructor("FileHandle", func(c js.FunctionCall) (js.Value, error) {
-		if c.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor FileHandle cannot be invoked without 'new'")
-		}
+	ctor, err := goutil.Class(r, "FileHandle", 1, r.NewScopedFunction, func(c js.FunctionCall) (js.Value, error) {
 		this := c.This
 		if _, err := events.Call(this); err != nil {
 			return js.Value{}, err
@@ -202,24 +200,11 @@ func (a *api) installFileHandle() error {
 	if err != nil {
 		return err
 	}
-	if err := ctor.DefineDataProperty("length", a.val(1), false, false, true); err != nil {
+	if err := goutil.Extends(ctor, events); err != nil {
 		return err
 	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
-		return err
-	}
-	parentProto, err := events.Get("prototype")
-	if err != nil {
-		return err
-	}
-	if err := proto.SetPrototype(parentProto); err != nil {
-		return err
-	}
-	if err := ctor.SetPrototype(events); err != nil {
-		return err
-	}
-	if err := ctor.DefineDataProperty("prototype", proto, false, false, false); err != nil {
 		return err
 	}
 	a.fileHandle, a.fileHandleProto = ctor.Keep(), proto.Keep()

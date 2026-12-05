@@ -6,6 +6,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/webidl"
 	"github.com/samyfodil/warp/nodejs/require"
@@ -369,20 +370,14 @@ func (w *webCrypto) keyOf(v js.Value) (*cryptoKey, error) {
 
 func (w *webCrypto) defineCryptoKey() error {
 	r := w.r
-	ctor, err := r.NewConstructor("CryptoKey", func(call js.FunctionCall) (js.Value, error) {
+	ctor, err := goutil.Class(r, "CryptoKey", 0, r.NewFunction, func(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, w.coded("TypeError", "ERR_ILLEGAL_CONSTRUCTOR", "Illegal constructor")
 	})
 	if err != nil {
 		return err
 	}
-	if err := ctor.DefineDataProperty("length", w.val(0), false, false, true); err != nil {
-		return err
-	}
 	w.cryptoKeyCtor = ctor
 	if w.cryptoKeyProto, err = ctor.Get("prototype"); err != nil {
-		return err
-	}
-	if err := ctor.DefineDataProperty("prototype", w.cryptoKeyProto, false, false, false); err != nil {
 		return err
 	}
 	symbol, err := r.Get("Symbol")

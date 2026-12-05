@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -33,9 +34,6 @@ func (d *duplexPair) other(this js.Value) (js.Value, error) {
 }
 
 func (d *duplexPair) construct(c js.FunctionCall) (js.Value, error) {
-	if c.NewTarget.IsUndefined() {
-		return js.Value{}, d.r.ThrowTypeError("Class constructor DuplexSide cannot be invoked without 'new'")
-	}
 	if err := d.m.init(c.This, c.Argument(0)); err != nil {
 		return js.Value{}, err
 	}
@@ -132,21 +130,15 @@ func loadDuplexPair(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	side, err := r.NewScopedConstructor("DuplexSide", d.construct)
+	side, err := goutil.Class(r, "DuplexSide", 1, r.NewScopedFunction, d.construct)
 	if err != nil {
+		return err
+	}
+	if err := goutil.Extends(side, m.ctor); err != nil {
 		return err
 	}
 	proto, err := side.Get("prototype")
 	if err != nil {
-		return err
-	}
-	if err := proto.SetPrototype(m.proto); err != nil {
-		return err
-	}
-	if err := side.SetPrototype(m.ctor); err != nil {
-		return err
-	}
-	if err := side.DefineDataProperty("length", r.Number(1), false, false, true); err != nil {
 		return err
 	}
 	for _, x := range []struct {

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -48,23 +49,17 @@ func newFlagsSet(r *js.Runtime, flags []string) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	ctor, err := r.NewConstructor("NodeEnvironmentFlagsSet", func(call js.FunctionCall) (js.Value, error) {
-		if call.NewTarget.IsUndefined() {
-			return js.Value{}, r.ThrowTypeError("Class constructor NodeEnvironmentFlagsSet cannot be invoked without 'new'")
-		}
+	ctor, err := goutil.Class(r, "NodeEnvironmentFlagsSet", 1, r.NewFunction, func(call js.FunctionCall) (js.Value, error) {
 		return call.This, nil
 	})
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := ctor.SetPrototype(setCtor); err != nil {
+	if err := goutil.Extends(ctor, setCtor); err != nil {
 		return js.Value{}, err
 	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
-		return js.Value{}, err
-	}
-	if err := proto.SetPrototype(setProto); err != nil {
 		return js.Value{}, err
 	}
 	nodeFlags := make([]string, len(flags))
