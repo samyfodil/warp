@@ -2119,12 +2119,12 @@ type FuncProto struct {
 	// Empty for the top-level <main>. A .warp stores it as a reference into Artifact.Source when it is
 	// a slice of it.
 	SourceText string
-	// Positions is the function's pc→source-position side table, for stack traces only: ascending by
-	// IP, each entry says the instructions from IP up to the next entry were compiled from source
-	// position Pos (a 1-based byte offset into Artifact.Source). Nothing on any execution path reads
-	// it; an Error's construction does, once per frame it reports. Empty for functions decoded from a
-	// .warp file (not serialized).
-	Positions []PosEntry
+	// Positions is the function's pc→source-position side table, for stack traces only: PosEntry rows
+	// ascending by IP, each saying the instructions from IP up to the next row were compiled from
+	// source position Pos (a 1-based byte offset into Artifact.Source), kept as EncodePositions writes
+	// them. Nothing on any execution path reads it; an Error's construction does, once per frame it
+	// reports, through PosAt.
+	Positions []byte
 	// EnvRole marks how a function participates in the direct-eval Environment Record chain.
 	// EnvNone (default) = register/box fast path, nothing emitted. EnvResolved = the eval's
 	// VarEnv-owner subtree: resolves its own declared bindings AND free names through env records.
@@ -2247,23 +2247,47 @@ type PosEntry struct {
 	Pos uint32
 }
 
-// PosAt returns the source position the instruction at ip was compiled from: the last entry at or
-// before ip. ok is false when no entry covers it.
-func (f *FuncProto) PosAt(ip int) (pos uint32, ok bool) {
-	t := f.Positions
-	lo, hi := 0, len(t) // find the first entry with IP > ip
-	for lo < hi {
-		m := int(uint(lo+hi) >> 1)
-		if int(t[m].IP) <= ip {
-			lo = m + 1
-		} else {
-			hi = m
-		}
+// EncodePositions packs rows, ascending by IP, as each row's IP less the last's, unsigned, then its
+// Pos less the last's, zigzagged, both as varints, the way V8 packs its source position tables: a
+// row is a byte or two of each rather than eight, and the table is made at its exact size.
+func EncodePositions(rows []PosEntry) []byte {
+	var scratch []byte
+	var ip, pos uint32
+	for _, r := range rows {
+		scratch = binary.AppendUvarint(scratch, uint64(r.IP-ip))
+		scratch = binary.AppendVarint(scratch, int64(r.Pos)-int64(pos))
+		ip, pos = r.IP, r.Pos
 	}
-	if lo == 0 {
+	if scratch == nil {
+		return nil
+	}
+	return append([]byte(nil), scratch...)
+}
+
+// PosAt returns the source position the instruction at ip was compiled from: the last row at or
+// before ip. ok is false when no row covers it. Like V8's, the table is read from its start.
+func (f *FuncProto) PosAt(ip int) (pos uint32, ok bool) {
+	var at uint32
+	for b := f.Positions; len(b) > 0; {
+		dip, n := binary.Uvarint(b)
+		dpos, m := binary.Varint(b[n:])
+		b = b[n+m:]
+		if at += uint32(dip); int(at) > ip {
+			break
+		}
+		pos, ok = uint32(int64(pos)+dpos), true
+	}
+	return pos, ok
+}
+
+// FirstPos is the source position of the table's first row, false when it has none.
+func (f *FuncProto) FirstPos() (uint32, bool) {
+	if len(f.Positions) == 0 {
 		return 0, false
 	}
-	return t[lo-1].Pos, true
+	_, n := binary.Uvarint(f.Positions)
+	d, _ := binary.Varint(f.Positions[n:])
+	return uint32(d), true
 }
 
 // EnvRole values for FuncProto.EnvRole.

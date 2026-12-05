@@ -1388,7 +1388,7 @@ func (c *compiler) layout() {
 			SuperCallOK:        f.superCallOK,
 			NewTargetOK:        f.newTargetOK,
 			ArgumentsForbidden: f.argsForbidden,
-			Positions:          f.positions,
+			Positions:          bytecode.EncodePositions(f.positions),
 			TopLevelEval:       f.topLevelEval,
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
