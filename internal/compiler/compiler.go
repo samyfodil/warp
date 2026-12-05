@@ -21,6 +21,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 	"github.com/samyfodil/warp/internal/wtf8"
 )
@@ -1342,6 +1343,11 @@ func (c *compiler) declaredNames(d ast.Stmt) []string {
 	return nil
 }
 
+// outsideCode is the size from which an artifact's code is kept outside the Go heap (mem.Outside): it
+// lives as long as the artifact, and the Go collector paces itself by what its heap holds as if it
+// were memory that turns to garbage. Below it, the page a mapping rounds up to costs more.
+const outsideCode = 64 << 10
+
 // layout concatenates every compiled function's body into the artifact's shared Code and
 // builds the FuncProto table, assigning each function its entry offset and length. Called once
 // after all functions are compiled; FuncProto indices (OpMakeFunc operands) match c.funcs.
@@ -1351,7 +1357,13 @@ func (c *compiler) layout() {
 	for _, f := range c.funcs {
 		n += len(f.code)
 	}
-	code := make([]byte, 0, n)
+	var code []byte
+	if n >= outsideCode {
+		code = mem.Outside(c.art, n)[:0]
+	}
+	if code == nil {
+		code = make([]byte, 0, n)
+	}
 	for i, f := range c.funcs {
 		entry := uint32(len(code))
 		code = append(code, f.code...)

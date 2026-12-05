@@ -162,3 +162,26 @@ func TestBitmapsGrowInPlace(t *testing.T) {
 		t.Fatal("grow lost a mark or a pin")
 	}
 }
+
+// TestOutsideIsNotGoHeap pins that Outside's bytes are zeroed, writable and not Go heap: the Go
+// collector neither counts them nor paces itself by them.
+func TestOutsideIsNotGoHeap(t *testing.T) {
+	const n = 64 << 20
+	owner := new(int)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	b := Outside(owner, n)
+	runtime.ReadMemStats(&after)
+	if len(b) != n {
+		t.Fatalf("Outside gave %d bytes, want %d", len(b), n)
+	}
+	if d := int64(after.HeapAlloc) - int64(before.HeapAlloc); d > n/4 {
+		t.Fatalf("the Go heap grew %d bytes for %d outside it", d, n)
+	}
+	if b[0] != 0 || b[n-1] != 0 {
+		t.Fatal("Outside's bytes are not zero")
+	}
+	b[0], b[n-1] = 1, 2
+	runtime.KeepAlive(owner)
+}
