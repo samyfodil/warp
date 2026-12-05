@@ -24,6 +24,7 @@ type webCrypto struct {
 	cryptoClass, subtleClass *webidl.Class
 	cryptoKeyCtor            js.Value
 	cryptoKeyProto           js.Value
+	internalKeyCtor          js.Value
 	internalKeyProto         js.Value
 	crypto, subtle           js.Value
 
@@ -446,7 +447,118 @@ func (w *webCrypto) defineCryptoKey() error {
 	if err := w.internalKeyProto.SetPrototype(w.cryptoKeyProto); err != nil {
 		return err
 	}
-	return w.internalKeyProto.Set("constructor", ctor)
+	if err := w.internalKeyProto.Set("constructor", ctor); err != nil {
+		return err
+	}
+	return w.defineInternalCryptoKey()
+}
+
+// defineInternalCryptoKey makes InternalCryptoKey, which internal/crypto/keys exports for the keys
+// a message carries: new InternalCryptoKey(keyObject, algorithm, keyUsages, extractable), and its
+// prototype's [kClone] and [kDeserialize].
+func (w *webCrypto) defineInternalCryptoKey() error {
+	r := w.r
+	ctor, err := r.NewConstructor("InternalCryptoKey", func(call js.FunctionCall) (js.Value, error) {
+		if err := w.markCloneable(call.This); err != nil {
+			return js.Value{}, err
+		}
+		// A key a message carries gets its properties from [kDeserialize].
+		if !call.Argument(0).ToBoolean() {
+			return js.Value{}, nil
+		}
+		return js.Value{}, w.defineKeyProperties(call.This, call.Argument(0), call.Argument(1), call.Argument(3), call.Argument(2))
+	})
+	if err != nil {
+		return err
+	}
+	if err := ctor.Set("prototype", w.internalKeyProto); err != nil {
+		return err
+	}
+	w.internalKeyCtor = ctor
+	syms, err := builtin.Binding(r, "symbols")
+	if err != nil {
+		return err
+	}
+	kClone, err := syms.Get("messaging_clone_symbol")
+	if err != nil {
+		return err
+	}
+	kDeserialize, err := syms.Get("messaging_deserialize_symbol")
+	if err != nil {
+		return err
+	}
+	clone, err := r.NewFunction("[kClone]", func(call js.FunctionCall) (js.Value, error) {
+		data, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		for _, p := range []struct {
+			name string
+			sym  js.Value
+		}{{"keyObject", w.kKeyObject}, {"algorithm", w.kAlgorithm}, {"usages", w.kKeyUsages}, {"extractable", w.kExtractable}} {
+			v, err := call.This.GetKey(p.sym)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := data.Set(p.name, v); err != nil {
+				return js.Value{}, err
+			}
+		}
+		out, err := r.NewObject()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := out.Set("data", data); err != nil {
+			return js.Value{}, err
+		}
+		return out, out.Set("deserializeInfo", "internal/crypto/keys:InternalCryptoKey")
+	})
+	if err != nil {
+		return err
+	}
+	deserialize, err := r.NewFunction("[kDeserialize]", func(call js.FunctionCall) (js.Value, error) {
+		d := call.Argument(0)
+		if !d.IsObject() {
+			return js.Value{}, r.ThrowTypeError("Cannot destructure the key's data")
+		}
+		var v [4]js.Value
+		for i, name := range []string{"keyObject", "algorithm", "usages", "extractable"} {
+			var err error
+			if v[i], err = d.Get(name); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return js.Value{}, w.defineKeyProperties(call.This, v[0], v[1], v[3], v[2])
+	})
+	if err != nil {
+		return err
+	}
+	if err := w.internalKeyProto.DefineDataProperty(kClone, clone, true, false, true); err != nil {
+		return err
+	}
+	return w.internalKeyProto.DefineDataProperty(kDeserialize, deserialize, true, false, true)
+}
+
+// markCloneable is markTransferMode(key, true, false).
+func (w *webCrypto) markCloneable(key js.Value) error {
+	mode, err := builtin.PrivateSymbol(w.r, "transfer_mode_private_symbol")
+	if err != nil {
+		return err
+	}
+	return key.SetKey(mode, w.val(2))
+}
+
+// defineKeyProperties is node's defineCryptoKeyProperties: the key's own read-only symbol
+// properties.
+func (w *webCrypto) defineKeyProperties(key, keyObject, algorithm, extractable, usages js.Value) error {
+	for _, p := range []struct{ k, v js.Value }{
+		{w.kKeyObject, keyObject}, {w.kAlgorithm, algorithm}, {w.kExtractable, extractable}, {w.kKeyUsages, usages},
+	} {
+		if err := key.DefineDataProperty(p.k, p.v, false, false, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // inspectCryptoKey is CryptoKey's [util.inspect.custom](depth, options).
@@ -593,11 +705,7 @@ func (w *webCrypto) newCryptoKey(keyObject, alg js.Value, usages []string, extra
 	if err := k.SetPrototype(w.internalKeyProto); err != nil {
 		return js.Value{}, err
 	}
-	mode, err := builtin.PrivateSymbol(r, "transfer_mode_private_symbol")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := k.SetKey(mode, w.val(2)); err != nil { // markTransferMode(this, true, false): cloneable
+	if err := w.markCloneable(k); err != nil {
 		return js.Value{}, err
 	}
 	us := make([]js.Value, len(usages))
@@ -608,29 +716,10 @@ func (w *webCrypto) newCryptoKey(keyObject, alg js.Value, usages []string, extra
 	if err != nil {
 		return js.Value{}, err
 	}
-	for _, p := range []struct{ k, v js.Value }{
-		{w.kKeyObject, keyObject}, {w.kAlgorithm, alg}, {w.kExtractable, w.val(extractable)}, {w.kKeyUsages, arr},
-	} {
-		if err := k.DefineDataProperty(p.k, p.v, false, false, false); err != nil {
-			return js.Value{}, err
-		}
+	if err := w.defineKeyProperties(k, keyObject, alg, w.val(extractable), arr); err != nil {
+		return js.Value{}, err
 	}
 	return k, nil
-}
-
-// keyObjectOf makes the crypto module's KeyObject (SecretKeyObject, PublicKeyObject or
-// PrivateKeyObject) over k.
-func (w *webCrypto) keyObjectOf(k *keyData) (js.Value, error) {
-	h, err := w.b.newHandle(k)
-	if err != nil {
-		return js.Value{}, err
-	}
-	class := map[string]string{"secret": "SecretKeyObject", "public": "PublicKeyObject", "private": "PrivateKeyObject"}[k.kind()]
-	ctor, err := w.b.keyObjects.Get(class)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return w.r.New(ctor, h)
 }
 
 // ── Crypto and SubtleCrypto ─────────────────────────────────────────────────────────────────────

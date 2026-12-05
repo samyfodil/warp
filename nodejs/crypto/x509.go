@@ -17,6 +17,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/buffer"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/certobj"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -39,7 +40,20 @@ type x509Handle struct {
 	issuer *x509.Certificate // the issuer the chain it came with gave, for getIssuerCert
 }
 
-type bindingKey struct{}
+// Clone is X509Certificate's TransferData: the copy holds the same certificate.
+func (h *x509Handle) Clone(r *js.Runtime) (js.Value, error) {
+	if r.Data(x509ProtoKey{}) == nil {
+		if _, err := builtin.Binding(r, "crypto"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return r.NewHostObject(r.Data(x509ProtoKey{}).(js.Value), h)
+}
+
+type (
+	bindingKey   struct{}
+	x509ProtoKey struct{} // the X509Certificate handles' prototype, for the clones made in a runtime
+)
 
 // moduleBinding is the crypto module's binding, made when the module loads.
 func moduleBinding(r *js.Runtime) (*binding, error) {
@@ -154,6 +168,7 @@ func x509Extend(r *js.Runtime, o js.Value) error {
 	if err != nil {
 		return err
 	}
+	r.SetData(x509ProtoKey{}, proto)
 	newHandle := func(h *x509Handle) (js.Value, error) { return r.NewHostObject(proto, h) }
 	self := func(this js.Value) (*x509Handle, error) {
 		if d, ok := r.HostData(this); ok {

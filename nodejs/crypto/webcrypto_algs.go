@@ -238,7 +238,7 @@ func (w *webCrypto) hashObject(name string) (js.Value, error) { return w.object(
 
 // newKey makes a CryptoKey over k: its KeyObject, then the key.
 func (w *webCrypto) newKey(k *keyData, alg js.Value, usages []string, extractable bool) (js.Value, error) {
-	ko, err := w.keyObjectOf(k)
+	ko, err := w.b.keyObject(k)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -250,7 +250,7 @@ func (w *webCrypto) keyObjectInput(in *keyInput) (js.Value, error) {
 	if in.object.Runtime() != nil {
 		return in.object, nil
 	}
-	return w.keyObjectOf(in.key)
+	return w.b.keyObject(in.key)
 }
 
 func (w *webCrypto) newKeyFrom(in *keyInput, k *keyData, alg js.Value, usages []string, extractable bool) (js.Value, error) {

@@ -56,10 +56,30 @@ func (a *api) initKeyObject(this, typ, handle js.Value) error {
 	if !handle.IsObject() || handle.IsFunction() {
 		return errors.ArgType(a.r, "handle", []string{"object"}, handle)
 	}
+	if d, ok := a.r.HostData(handle); ok {
+		if k, ok := d.(*keyData); ok {
+			if err := a.r.SetHostData(this, nativeKeyObject{k}); err != nil {
+				return err
+			}
+		}
+	}
 	if err := this.SetKey(a.kKeyType, typ); err != nil {
 		return err
 	}
 	return this.DefineDataProperty(a.kHandle, handle, false, false, false)
+}
+
+// nativeKeyObject is a KeyObject's Go data, as node's KeyObject is a NativeKeyObject over its key.
+type nativeKeyObject struct{ k *keyData }
+
+// Clone is NativeKeyObject's KeyObjectTransferData: the crypto module's KeyObject of the same type
+// over the same key.
+func (n nativeKeyObject) Clone(r *js.Runtime) (js.Value, error) {
+	b, err := moduleBinding(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return b.keyObject(n.k)
 }
 
 func (a *api) keyType(key js.Value) (js.Value, error) { return key.Get("type") }

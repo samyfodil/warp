@@ -109,6 +109,21 @@ func handleOf[T any](a *args, i int) T {
 
 func (b *binding) newHandle(data any) (js.Value, error) { return b.r.NewHostObject(b.proto, data) }
 
+// keyObject is the crypto module's KeyObject (SecretKeyObject, PublicKeyObject or PrivateKeyObject)
+// over k.
+func (b *binding) keyObject(k *keyData) (js.Value, error) {
+	h, err := b.newHandle(k)
+	if err != nil {
+		return js.Value{}, err
+	}
+	class := map[string]string{"secret": "SecretKeyObject", "public": "PublicKeyObject", "private": "PrivateKeyObject"}[k.kind()]
+	ctor, err := b.keyObjects.Get(class)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return b.r.New(ctor, h)
+}
+
 // bytesOf copies the bytes of a Buffer, TypedArray, DataView or ArrayBuffer: the engine's view of
 // them aliases the heap and is only good until the next allocation.
 func (b *binding) bytesOf(v js.Value) ([]byte, error) {

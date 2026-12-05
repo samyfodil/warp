@@ -354,6 +354,20 @@ func (a *api) build(exports js.Value) error {
 	if err != nil {
 		return err
 	}
+	// InternalCryptoKey is Web Crypto's, made when Web Crypto is first used.
+	internalKey, err := r.NewScopedMethod("get InternalCryptoKey", 0, func(js.FunctionCall) (js.Value, error) {
+		w, err := getWebCrypto(r)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return w.internalKeyCtor, nil
+	})
+	if err != nil {
+		return err
+	}
+	if err := ko.DefineAccessorProperty("InternalCryptoKey", internalKey, js.Value{}, true, false); err != nil {
+		return err
+	}
 	a.b.keyObjects = ko.Keep()
 	return nil
 }
