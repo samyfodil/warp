@@ -37,6 +37,9 @@ import (
 // Ref is a 32-bit offset into the Memory backing. 0 is the null Ref.
 type Ref = uint32
 
+// MaxCap is the largest memory cap: the bytes a Ref reaches.
+const MaxCap = 1 << 32
+
 // CellHeader is the 8-byte prefix of every heap cell.
 //
 //	Tag     — caller-defined type byte; TagFree (0) means the cell is on the free-list
@@ -257,6 +260,8 @@ func CheckSizes(capBytes, maxStack int) error {
 	switch {
 	case capBytes <= 0:
 		return fmt.Errorf("memory cap %d must be positive", capBytes)
+	case uint64(capBytes) > MaxCap:
+		return fmt.Errorf("memory cap %d is past the %d bytes a Ref reaches", capBytes, uint64(MaxCap))
 	case maxStack < 0:
 		return fmt.Errorf("stack size %d must be non-negative", maxStack)
 	case uintptr(nullZone)+uintptr(maxStack) > uintptr(capBytes):

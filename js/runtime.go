@@ -190,8 +190,8 @@ const (
 // their syntax is a syntax error, as in an engine that predates them.
 func WithoutFeatures(f Feature) Option { return func(c *config) { c.disabled |= f } }
 
-// WithMemoryLimit sets the arena cap in bytes (default 256 MiB). The call-stack budget scales with it, in
-// the ratio the warp CLI and the conformance runner use.
+// WithMemoryLimit sets the arena cap in bytes (default 256 MiB, at most 4 GiB). The call-stack budget
+// scales with it, in the ratio the warp CLI and the conformance runner use.
 func WithMemoryLimit(bytes int) Option { return func(c *config) { c.memBytes = bytes } }
 
 // WithStackLimit sets the call-stack budget in bytes, which by default is 1/2048 of the arena (128 KiB

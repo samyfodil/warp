@@ -656,6 +656,9 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	if opts.MaxStack >= opts.MemCap {
 		return nil, fmt.Errorf("py: a %d-byte stack does not fit a %d-byte memory cap", opts.MaxStack, opts.MemCap)
 	}
+	if err := mem.CheckSizes(opts.MemCap, opts.MaxStack); err != nil {
+		return nil, fmt.Errorf("py: %w", err)
+	}
 	if opts.MaxThreads == 0 {
 		opts.MaxThreads = 256
 	}

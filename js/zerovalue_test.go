@@ -39,6 +39,7 @@ func TestNewRejectsBadMemory(t *testing.T) {
 	for _, opts := range [][]Option{
 		{WithMemoryLimit(0)},
 		{WithMemoryLimit(-1)},
+		{WithMemoryLimit(5 << 30)}, // past the 4 GiB a 32-bit ref reaches: cells there took truncated refs
 		{WithMemoryLimit(4 << 20), WithStackLimit(8 << 20)},
 		{WithMemoryLimit(1 << 20), WithStackLimit(-1)},
 	} {

@@ -31,6 +31,14 @@ func newRT(t *testing.T, opts ...Option) (*Runtime, *bytes.Buffer) {
 	return rt, &out
 }
 
+// A memory cap past the 4 GiB a 32-bit ref reaches is refused: cells there took truncated refs.
+func TestNewRejectsCapPastRefs(t *testing.T) {
+	if rt, err := New(WithMemoryLimit(5 << 30)); err == nil {
+		rt.Close()
+		t.Fatal("New(WithMemoryLimit(5 GiB)) succeeded")
+	}
+}
+
 func TestExecEvalGetSet(t *testing.T) {
 	rt, out := newRT(t)
 	if err := rt.Exec("setup", "import json\nx = json.dumps({'a': [1, 2]})\nprint('hi', __name__)"); err != nil {

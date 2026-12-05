@@ -290,6 +290,9 @@ func run(src, name string, asModule, doPrint bool, memMiB int, opts []jsruntime.
 
 // runArtifact executes a compiled JavaScript artifact.
 func runArtifact(art *bytecode.Artifact, doPrint bool, memMiB int, opts []jsruntime.Option) (int, error) {
+	if err := mem.CheckSizes(memMiB<<20, 1<<17); err != nil {
+		return exitUsage, err
+	}
 	// The command line is the embedder that lets a program reach the system.
 	v := jsruntime.New(mem.New(memMiB<<20, 1<<17), append([]jsruntime.Option{jsruntime.WithHost(hostos.Real())}, opts...)...)
 	defer func() { printCensus(v.HandoffCensus()) }()
