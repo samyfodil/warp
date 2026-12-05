@@ -68,7 +68,7 @@ func (vm *VM) toPrimitiveErr(v value.Value, hint string) (value.Value, error) {
 		}
 		if exotic != value.Undefined && exotic != value.Null { // GetMethod: present ⇒ must be callable
 			if !exotic.IsFunction() {
-				return value.Undefined, vm.throwType("Symbol.toPrimitive method is not a function")
+				return value.Undefined, vm.throwType(vm.defaultCallSite(exotic) + " is not a function")
 			}
 			hintV, err := vm.AllocString(hint)
 			if err != nil {

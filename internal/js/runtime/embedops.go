@@ -140,6 +140,16 @@ func (vm *VM) ToNumberOrThrow(v value.Value) (float64, error) { return vm.toNumb
 // ToStringOrThrow is ToString(v): a Symbol throws, as an object's conversion may.
 func (vm *VM) ToStringOrThrow(v value.Value) (string, error) { return vm.toStringErr(v) }
 
+// ToPrimitive is ToPrimitive(v) with no hint (V8's Value::ToPrimitive): an object's
+// Symbol.toPrimitive is called with "default", else its valueOf then its toString.
+func (vm *VM) ToPrimitive(v value.Value) (value.Value, error) {
+	return vm.toPrimitiveErr(v, hintDefault)
+}
+
+// ToNumeric is ToNumeric(v) (V8's Value::ToNumeric): a BigInt stays one, anything else is
+// ToNumber(v). A Symbol throws, as an object's conversion may.
+func (vm *VM) ToNumeric(v value.Value) (value.Value, error) { return vm.toNumeric(v) }
+
 // DescriptiveString is String(v): a Symbol is "Symbol(desc)", anything else its ToString.
 func (vm *VM) DescriptiveString(v value.Value) (string, error) {
 	if v.IsSymbol() {

@@ -1,0 +1,78 @@
+-- names and lengths
+cursorTo cursorTo 4 true undefined
+moveCursor moveCursor 4 true undefined
+clearLine clearLine 3 true undefined
+clearScreenDown clearScreenDown 2 true undefined
+Readline cursorTo cursorTo 1
+Readline moveCursor moveCursor 2
+Readline clearLine clearLine 1
+Readline clearScreenDown clearScreenDown 0
+Readline commit commit 0
+Readline rollback rollback 0
+Readline 1 constructor,cursorTo,moveCursor,clearLine,clearScreenDown,commit,rollback
+-- cursorTo
+x only true
+x y true
+x, y=null true
+y only TypeError ERR_INVALID_CURSOR_POS Cannot set cursor row without setting its column
+string x ok true
+NaN x TypeError ERR_INVALID_ARG_VALUE The argument 'x' is invalid. Received NaN
+NaN y TypeError ERR_INVALID_ARG_VALUE The argument 'y' is invalid. Received NaN
+bad cb TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type string ('cb')
+null stream true
+undefined stream true
+no x y true
+written ["\u001b[5G","\u001b[8;5H","\u001b[1G"]
+order sync,null cb,y cb,typeless cb,x cb
+-- moveCursor
+null true true
+bad cb TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type number (5)
+written ["\u001b[3D","\u001b[3C","\u001b[2A","\u001b[2B","\u001b[1C\u001b[1A","\u001b[1D\u001b[1B"]
+order sync,null,zero,write
+-- clearLine and clearScreenDown
+null true true true true
+bad cb line TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received an instance of Object
+bad cb down TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received an instance of Object
+written ["\u001b[1K","\u001b[0K","\u001b[2K","\u001b[2K","\u001b[2K","\u001b[0J"]
+order sync,line,down,written
+-- Readline arguments
+no stream TypeError ERR_INVALID_ARG_TYPE The "stream" argument must be an instance of Writable. Received undefined
+readable TypeError ERR_INVALID_ARG_TYPE The "stream" argument must be an instance of Writable. Received an instance of Readable
+plain TypeError ERR_INVALID_ARG_TYPE The "stream" argument must be an instance of Writable. Received an instance of Object
+bad autoCommit TypeError ERR_INVALID_ARG_TYPE The "options.autoCommit" property must be of type boolean. Received type number (1)
+null autoCommit ok object
+call TypeError undefined Class constructor Readline cannot be invoked without 'new'
+x string TypeError ERR_INVALID_ARG_TYPE The "x" argument must be of type number. Received type string ('1')
+x float RangeError ERR_OUT_OF_RANGE The value of "x" is out of range. It must be an integer. Received 1.5
+y float RangeError ERR_OUT_OF_RANGE The value of "y" is out of range. It must be an integer. Received 1.5
+y null ok object
+dx float RangeError ERR_OUT_OF_RANGE The value of "dx" is out of range. It must be an integer. Received 1.5
+dy string TypeError ERR_INVALID_ARG_TYPE The "dy" argument must be of type number. Received type string ('a')
+dy missing TypeError ERR_INVALID_ARG_TYPE The "dy" argument must be of type number. Received undefined
+zero zero ok object
+zero nan ok object
+dir big RangeError ERR_OUT_OF_RANGE The value of "dir" is out of range. It must be >= -1 && <= 1. Received 2
+dir string TypeError ERR_INVALID_ARG_TYPE The "dir" argument must be of type number. Received type string ('0')
+dir missing TypeError ERR_INVALID_ARG_TYPE The "dir" argument must be of type number. Received undefined
+detached TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+detached moveCursor TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+detached clearLine TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+detached clearScreenDown TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+detached rollback TypeError undefined Cannot write private member #todo to an object whose class did not declare it
+detached moveCursor zero ok number
+detached bad arg first TypeError ERR_INVALID_ARG_TYPE The "x" argument must be of type number. Received type string ('a')
+chain true true true true true
+[object Object] 0
+-- Readline pending list
+before commit []
+commit true ["\u001b[3G\u001b[5;4H\u001b[1D\u001b[2B\u001b[1K\u001b[0K\u001b[2K\u001b[0J"]
+resolved null
+after commit ["\u001b[3G\u001b[5;4H\u001b[1D\u001b[2B\u001b[1K\u001b[0K\u001b[2K\u001b[0J"]
+detached commit TypeError Cannot read private member #stream from an object whose class did not declare it
+after rollback ["\u001b[3G\u001b[5;4H\u001b[1D\u001b[2B\u001b[1K\u001b[0K\u001b[2K\u001b[0J","","\u001b[2K"]
+-- Readline autoCommit
+sync []
+after tick ["\u001b[2;2H","\u001b[2C","\u001b[0K","\u001b[0J"]
+empty commit null ["\u001b[2;2H","\u001b[2C","\u001b[0K","\u001b[0J",""]
+off ["\u001b[2;2H","\u001b[2C","\u001b[0K","\u001b[0J",""]
+all done

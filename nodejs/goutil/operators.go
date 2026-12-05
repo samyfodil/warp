@@ -7,82 +7,17 @@ import (
 	"github.com/samyfodil/warp/js"
 )
 
-// ToPrimitive is the abstract operation ToPrimitive(v, hint) for hint "default", "number" or
-// "string": v when it is no object, else what its Symbol.toPrimitive returns, or else the first
-// primitive its valueOf and toString return, in hint's order.
-func ToPrimitive(r *js.Runtime, v js.Value, hint string) (js.Value, error) {
-	if !v.IsObject() {
-		return v, nil
-	}
-	sym, err := r.Symbol("toPrimitive")
-	if err != nil {
-		return js.Value{}, err
-	}
-	exotic, err := v.GetKey(sym)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if !exotic.IsNullish() {
-		if !exotic.IsFunction() {
-			return js.Value{}, r.ThrowTypeError("%s is not a function", DefaultCallSite(exotic))
-		}
-		h, err := r.ToValue(hint)
-		if err != nil {
-			return js.Value{}, err
-		}
-		p, err := exotic.Call(v, h)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if p.IsObject() {
-			return js.Value{}, r.ThrowTypeError("Cannot convert object to primitive value")
-		}
-		return p, nil
-	}
-	order := []string{"valueOf", "toString"}
-	if hint == "string" {
-		order[0], order[1] = order[1], order[0]
-	}
-	for _, name := range order {
-		f, err := v.Get(name)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !f.IsFunction() {
-			continue
-		}
-		p, err := f.Call(v)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !p.IsObject() {
-			return p, nil
-		}
-	}
-	return js.Value{}, r.ThrowTypeError("Cannot convert object to primitive value")
-}
-
-// DefaultCallSite is how V8 names a callee it has no source text for (BuildDefaultCallSite): its
-// type, with the value itself for a string, number, boolean or null.
-func DefaultCallSite(v js.Value) string {
-	switch {
-	case v.IsString():
-		return `string "` + v.String() + `"`
-	case v.IsNull():
-		return "object null"
-	case v.IsNumber(), v.IsBool():
-		return v.TypeOf() + " " + v.String()
-	}
-	return v.TypeOf()
-}
-
-// Add is the + operator.
+// Add is the + operator: a string on either side after ToPrimitive concatenates, else the sum of
+// the two numeric values.
 func Add(r *js.Runtime, a, b js.Value) (js.Value, error) {
-	pa, err := ToPrimitive(r, a, "default")
+	if x, y, ok := numbers(a, b); ok {
+		return r.Number(x + y), nil
+	}
+	pa, err := r.ToPrimitive(a)
 	if err != nil {
 		return js.Value{}, err
 	}
-	pb, err := ToPrimitive(r, b, "default")
+	pb, err := r.ToPrimitive(b)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -97,21 +32,66 @@ func Add(r *js.Runtime, a, b js.Value) (js.Value, error) {
 		}
 		return r.ToValue(Concat(sa, sb))
 	}
-	if pa.IsBigInt() || pb.IsBigInt() {
-		if !pa.IsBigInt() || !pb.IsBigInt() {
-			return js.Value{}, r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
-		}
-		return r.NewBigInt(new(big.Int).Add(pa.ToBigInt(), pb.ToBigInt()))
+	return arith(r, pa, pb, func(x, y float64) float64 { return x + y }, (*big.Int).Add)
+}
+
+// Sub is the - operator.
+func Sub(r *js.Runtime, a, b js.Value) (js.Value, error) {
+	if x, y, ok := numbers(a, b); ok {
+		return r.Number(x - y), nil
 	}
-	na, err := pa.ToNumber()
+	return arith(r, a, b, func(x, y float64) float64 { return x - y }, (*big.Int).Sub)
+}
+
+// Positive is v > 0.
+func Positive(r *js.Runtime, v js.Value) (bool, error) {
+	n, err := r.ToNumeric(v)
+	if err != nil {
+		return false, err
+	}
+	if n.IsBigInt() {
+		return n.ToBigInt().Sign() > 0, nil
+	}
+	f, err := n.ToNumber()
+	return f > 0, err
+}
+
+// numbers is a and b when both are Numbers, which the operators take as they are.
+func numbers(a, b js.Value) (x, y float64, ok bool) {
+	if !a.IsNumber() || !b.IsNumber() {
+		return 0, 0, false
+	}
+	x, errA := a.ToNumber()
+	y, errB := b.ToNumber()
+	return x, y, errA == nil && errB == nil
+}
+
+// arith is a numeric operator on ToNumeric(a) and ToNumeric(b): f on two Numbers, g on two
+// BigInts, and a TypeError for one of each.
+func arith(r *js.Runtime, a, b js.Value, f func(x, y float64) float64, g func(z, x, y *big.Int) *big.Int) (js.Value, error) {
+	na, err := r.ToNumeric(a)
 	if err != nil {
 		return js.Value{}, err
 	}
-	nb, err := pb.ToNumber()
+	nb, err := r.ToNumeric(b)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return r.ToValue(na + nb)
+	if na.IsBigInt() != nb.IsBigInt() {
+		return js.Value{}, r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
+	}
+	if na.IsBigInt() {
+		return r.NewBigInt(g(new(big.Int), na.ToBigInt(), nb.ToBigInt()))
+	}
+	x, err := na.ToNumber()
+	if err != nil {
+		return js.Value{}, err
+	}
+	y, err := nb.ToNumber()
+	if err != nil {
+		return js.Value{}, err
+	}
+	return r.Number(f(x, y)), nil
 }
 
 // Concat joins strings as JS concatenation does: a lone high surrogate at the end of one and a

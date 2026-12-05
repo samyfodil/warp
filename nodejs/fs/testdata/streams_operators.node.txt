@@ -1,0 +1,64 @@
+read numbers | read len=16 pos=0; data 3; read len=16 pos=3; data 2; read len=16 pos=5 | pos=5 bytesRead=5
+read pos string | read len=16 pos="1"; data 3; read len=16 pos="13"; data 2; read len=16 pos="132" | pos="132" bytesRead=5
+read bytesRead string | read len=16 pos=undefined; data 3; read len=16 pos=undefined; data 2; read len=16 pos=undefined | pos=undefined bytesRead="532"
+read bytesRead string with end | read len=8 pos=undefined; data 4 | pos=undefined bytesRead="24"
+read pos string with end | read len=7 pos="3"; data 4 | pos="34" bytesRead=4
+read bytesRead BigInt | error TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=undefined bytesRead=5n
+read end and pos BigInt | error TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=1n bytesRead=0
+read end BigInt | error TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=0 bytesRead=0
+read pos Symbol | error TypeError: Cannot convert a Symbol value to a number | pos=Symbol(p) bytesRead=0
+read pos valueOf | valueOf; read len=16 pos=object; valueOf; data 3; read len=16 pos=5 | pos=5 bytesRead=3
+read pos toString | toString; read len=16 pos=object; toString; data 3; read len=16 pos="73" | pos="73" bytesRead=3
+read pos toPrimitive | hint number; read len=16 pos=object; hint default; data 3; read len=16 pos=7 | pos=7 bytesRead=3
+read bytesRead toPrimitive string | hint number; read len=16 pos=undefined; hint default; data 3; read len=16 pos=undefined; data 2 | pos=undefined bytesRead="132"
+read pos getter | get pos; get pos; get pos; read len=16 pos=0; get pos; get pos; set pos 3; data 3; get pos; get pos; get pos; read len=16 pos=3; get pos; get pos; set pos 5; data 2; get pos; get pos; get pos; read len=16 pos=5; get pos | pos=5 bytesRead=5
+read pos getter undefined | get pos; get pos; read len=16 pos=undefined; get pos; data 3; get pos; get pos; read len=16 pos=undefined; get pos | pos=undefined bytesRead=3
+read bytesRead getter | get bytesRead; read len=16 pos=undefined; get bytesRead; set bytesRead 3; data 3; get bytesRead; read len=16 pos=undefined; get bytesRead; set bytesRead 5; data 2; get bytesRead; read len=16 pos=undefined; get bytesRead | pos=undefined bytesRead=5
+read end getter | get end; read len=16 pos=0; data 3; get end; read len=16 pos=3 | pos=3 bytesRead=3
+read bytesRead throwing getter | error RangeError: boom | state throws RangeError: boom
+read pos throwing valueOf | error EvalError: vo | pos=object bytesRead=0
+read result BigInt with pos | read len=16 pos=0; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=0 bytesRead=0
+read result BigInt | read len=16 pos=undefined; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=undefined bytesRead=0
+read result string | read len=16 pos=0; callback threw TypeError: The "size" argument must be of type number. Received type string ('3') | pos="03" bytesRead="03"
+read result valueOf | read len=16 pos=0; valueOf; valueOf; valueOf; callback threw TypeError: The "size" argument must be of type number. Received an instance of Object | pos=3 bytesRead=3
+read result valueOf no pos | read len=16 pos=undefined; valueOf; valueOf; callback threw TypeError: The "size" argument must be of type number. Received an instance of Object | pos=undefined bytesRead=3
+read result toPrimitive | read len=16 pos=0; hint number; hint default; hint default; callback threw TypeError: The "size" argument must be of type number. Received an instance of Object | pos=3 bytesRead=3
+read result toPrimitive string | read len=16 pos=0; hint number; hint default; hint default; callback threw TypeError: The "size" argument must be of type number. Received an instance of Object | pos="016" bytesRead="016"
+read result negative string | read len=16 pos=0 | pos=0 bytesRead=0
+read result zero string | read len=16 pos=0 | pos=0 bytesRead=0
+read result throwing valueOf | read len=16 pos=0; callback threw SyntaxError: cmp | pos=0 bytesRead=0
+write numbers | write len=3 pos=0 data=abc; write len=2 pos=3 data=de | pos=5 bytesWritten=5
+write pos string | write len=3 pos="1" data=abc; write len=2 pos="13" data=de | pos="132" bytesWritten=5
+write bytesWritten string | write len=3 pos=undefined data=abc; write len=2 pos=undefined data=de | pos=undefined bytesWritten="232"
+write result string | write len=3 pos=0 data=abc; write len=2 pos="01" data=bc; write len=2 pos=3 data=de | pos=5 bytesWritten="0122"
+write result string no pos | write len=3 pos=undefined data=abc; write len=2 pos="undefined1" data=bc; write len=2 pos=undefined data=de | pos=undefined bytesWritten="0122"
+write result BigInt | write len=3 pos=0 data=abc; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=3 bytesWritten=0
+write bytesWritten BigInt | write len=3 pos=undefined data=abc; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=undefined bytesWritten=1n
+write both BigInt | write len=3 pos=0 data=abc; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=3 bytesWritten=3n
+write size BigInt | write len=3 pos="p" data=abc; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos="p3" bytesWritten=3n
+write pos BigInt | write len=3 pos=1n data=abc; write threw TypeError: Cannot mix BigInt and other types, use explicit conversions; callback threw TypeError: Cannot mix BigInt and other types, use explicit conversions | pos=1n bytesWritten=3
+write pos valueOf | write len=3 pos=object data=abc; valueOf; valueOf; write len=2 pos=13 data=de | pos=15 bytesWritten=5
+write pos getter | get pos; write len=3 pos=0 data=abc; get pos; get pos; set pos 3; get pos; write len=2 pos=3 data=de; get pos; get pos; set pos 5; get pos | pos=5 bytesWritten=5
+write bytesWritten getter | write len=3 pos=undefined data=abc; get bytesWritten; set bytesWritten 3; write len=2 pos=undefined data=de; get bytesWritten; set bytesWritten 5; get bytesWritten | pos=undefined bytesWritten=5
+write bytesWritten throwing getter | write len=3 pos=undefined data=abc; callback threw RangeError: boom | state throws RangeError: boom
+write result throwing valueOf | write len=3 pos=0 data=abc; callback threw SyntaxError: vo | pos=3 bytesWritten=0
+writev numbers | writev pos=0 data=abc|de | pos=5 bytesWritten=5
+writev pos getter | get pos; get pos; writev pos=0 data=abc|de; get pos; get pos; set pos 5; get pos | pos=5 bytesWritten=5
+writev result string | writev pos=0 data=abc|de; writev pos=5 data=cde | pos=5 bytesWritten="023"
+writev pos string | writev pos="1" data=abc|de | pos="15" bytesWritten=5
+write result valueOf | write len=3 pos=0 data=abc; valueOf; valueOf; valueOf; write len=2 pos=3 data=de | pos=5 bytesWritten=5
+write result valueOf no pos | write len=3 pos=undefined data=abc; valueOf; valueOf; valueOf; write len=2 pos=undefined data=de | pos=undefined bytesWritten=5
+write result valueOf partial | write len=3 pos=0 data=abc; valueOf; valueOf; valueOf; valueOf; write len=1 pos=2 data=c; write len=2 pos=3 data=de | pos=5 bytesWritten=5
+write result toPrimitive partial | write len=3 pos=0 data=abc; hint default; hint number; hint default; hint number; write len=2 pos=1 data=bc; write len=2 pos=3 data=de | pos=5 bytesWritten=5
+write result toPrimitive string | write len=3 pos=0 data=abc; hint default; hint number; hint default; hint number; write len=1 pos="02" data=c; write len=2 pos=3 data=de | pos=5 bytesWritten="0212"
+writev result toPrimitive | writev pos=0 data=abc|de; hint default; hint number; hint default; hint number; writev pos=5 data=cde | pos=5 bytesWritten=5
+read fs getters | get pos; get pos; get fs.read; get pos; read len=16 pos=0; get pos; get pos; set pos 3; data 3; get pos; get pos; get fs.read; get pos; read len=16 pos=3; get pos; get pos; set pos 5; data 2; get pos; get pos; get fs.read; get pos; read len=16 pos=5; get fs.close; get pos | pos=5 bytesRead=5
+write fs getters | get fd; get pos; get fs.write; get fd; write len=3 pos=0 data=abc; get pos; get pos; set pos 3; get pos; get fs.write; get fd; write len=2 pos=3 data=de; get pos; get pos; set pos 5; get fd; get fs.fsync; get fd; fsync; get fs.close; get fd; set fd null; get pos | pos=5 bytesWritten=5
+writev fs getters | get pos; get fs.writev; get pos; writev pos=0 data=abc|de; get pos; get pos; set pos 5; get fs.close; get pos | pos=5 bytesWritten=5
+read fs.read no function | get pos; get pos; get fs.read; get pos | destroyed=true errored=TypeError: this[kFs].read is not a function
+write fs.write no function | get pos; get fs.write; threw TypeError: this[kFs].write is not a function | destroyed=false errored=null
+writev fs.writev no function | get pos; get fs.writev; get pos; threw TypeError: this[kFs].writev is not a function | destroyed=false errored=null
+close fs.close no function | get fs.close; error TypeError: stream[kFs].close is not a function; close | destroyed=true errored=TypeError: stream[kFs].close is not a function
+write chunk length getter | get length; get length; get length; write len=3 pos=0 data=abc; get length; get length; get length; get length; write len=2 pos=3 data=de; get length | pos=5 bytesWritten=5
+write chunk length getter no pos | get length; get length; get length; write len=3 pos=undefined data=abc | pos=undefined bytesWritten=3
+all done

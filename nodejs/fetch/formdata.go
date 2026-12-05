@@ -738,6 +738,8 @@ type listIterator struct {
 	index int
 }
 
+func (*listIterator) LibObject() {}
+
 // iteratorProto makes a %...IteratorPrototype% named tag, whose next() walks a FormData's entries.
 func (s *state) iteratorProto(tag string) (js.Value, error) {
 	r := s.r

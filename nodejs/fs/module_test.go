@@ -51,6 +51,11 @@ func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
 // destroying during I/O, flush, autoClose false, signal, positions and FileHandle streams.
 func TestStreamPaths(t *testing.T) { check(t, "testdata/streams_paths.js") }
 
+// The fs streams do node's arithmetic on pos, bytesRead and bytesWritten whatever they hold:
+// strings concatenate, a BigInt with a Number throws, objects convert with each operator's hint as
+// often as node's expressions convert them, and getters run as often as they read the property.
+func TestStreamOperators(t *testing.T) { check(t, "testdata/streams_operators.js") }
+
 // fs's option spreads do not go through Object.assign, which a program may replace.
 func TestAssignPatched(t *testing.T) { check(t, "testdata/assign_patched.js") }
 

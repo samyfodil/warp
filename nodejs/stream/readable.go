@@ -74,19 +74,20 @@ func (m *readableMod) state(stream js.Value) (rs, error) {
 
 func (m *readableMod) num(f float64) js.Value { return m.r.Number(f) }
 
-// chunkLen is chunk.length; a byte chunk's is its byte count, read with no property lookup.
+// chunkLen is chunk.length as node's lib reads it, so that a Buffer's own length or a getter runs. A
+// length that is no Number goes through ToPrimitive with no hint, as node's += takes it, and then
+// counts as its number, where node's += would join a string to the state's length.
 func chunkLen(chunk js.Value) (float64, error) {
-	if chunk.IsArrayBufferView() {
-		if b, ok := chunk.Runtime().Bytes(chunk); ok {
-			return float64(len(b)), nil
-		}
-	}
 	n, err := chunk.Get("length")
 	if err != nil {
 		return 0, err
 	}
-	f, _ := n.ToNumber()
-	return f, nil
+	if n.IsObject() {
+		if n, err = chunk.Runtime().ToPrimitive(n); err != nil {
+			return 0, err
+		}
+	}
+	return n.ToNumber()
 }
 
 func (m *readableMod) newErr(ctor js.Value, args ...js.Value) (js.Value, error) {

@@ -10,3 +10,21 @@ import (
 // Interface over plain streams: lines across splits and \r\n, async iteration, question (callback
 // and readline/promises, with abort), pause / resume / close, and the cursor escapes.
 func TestInterface(t *testing.T) { nodetest.Check(t, "testdata/interface.js", nil) }
+
+// The cursor helpers and readline/promises' Readline: argument checks, null streams, callbacks, the
+// escapes written, the pending list, autoCommit, commit and rollback.
+func TestHelpersPaths(t *testing.T) { nodetest.Check(t, "testdata/helpers_paths.js", nil) }
+
+// The same helpers' observable semantics: operand conversions (how often, with which hint, BigInt),
+// getter reads of options, receivers of absent and borrowed methods, and how writes are scheduled.
+func TestHelpersSemantics(t *testing.T) { nodetest.Check(t, "testdata/helpers_semantics.js", nil) }
+
+// Readline's edges: write that is no function or reads as a getter, the shape of the class and of
+// the callbacks helpers, structuredClone of an instance, and the autoCommit job's throw.
+func TestPromisesEdges(t *testing.T) { nodetest.Check(t, "testdata/promises_edges.js", nil) }
+
+// The helpers take the realm's process object, whatever globalThis.process was when they loaded.
+func TestRealmProcess(t *testing.T) { nodetest.Check(t, "testdata/realm_process.js", nil) }
+
+// The helpers on wrapper objects, the arguments they pass to write, and an autoCommit job run twice.
+func TestHelpersEdges(t *testing.T) { nodetest.Check(t, "testdata/helpers_edges.js", nil) }

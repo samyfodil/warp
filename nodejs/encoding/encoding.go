@@ -22,10 +22,14 @@ type decoder struct {
 	streamed         bool // the decoder has decoded a piece of a stream (node's fast paths are off for good)
 }
 
+func (*decoder) LibObject() {}
+
 // encoderStream is a TextEncoderStream's Go data: a lead surrogate a chunk ended with.
 type encoderStream struct {
 	pendingHigh []byte
 }
+
+func (*encoderStream) LibObject() {}
 
 var (
 	streamTransform = js.NewPrivate("encoding.transform")
