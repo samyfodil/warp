@@ -929,7 +929,7 @@ const (
 //     the per-cell ABByteLenOff word is DEAD for a shared buffer: a growable SAB's byteLength is shared
 //     mutable state and lives in the store, as an atomic (see vm.abByteLen).
 const (
-	ABByteLenOff    = 0  // u32: current byteLength (resize moves this) — DEAD when ABShared: see vm.abByteLen
+	ABByteLenOff    = 0  // u32: current byteLength (resize moves this) — DEAD when ABShared but not ABExternal: see vm.abByteLen
 	ABFlagsOff      = 4  // u32: bit0 = detached, bit1 = resizable, bit2 = shared, bit3 = immutable
 	ABMaxByteLenOff = 8  // u32: max byteLength (== the capacity reserved up front when resizable)
 	ABDataOff       = 12 // NON-SHARED: raw bytes begin here, inline
@@ -944,8 +944,10 @@ const (
 	// bytearray's memoryviews hold: while it is not zero the buffer may not change size.
 	ABExportShift        = 16
 	ABImmutable   uint32 = 8 // ABFlagsOff bit3: an immutable ArrayBuffer (never resizable/detachable; views can't write)
-	// ABExternal (bit4): a non-shared buffer whose bytes are an embedder's, outside the arena, laid out
-	// as a shared one (ABSharedSize, its handle at ABHandleOff) but with a live ABByteLenOff.
+	// ABExternal (bit4): a buffer whose bytes are an embedder's, outside the arena, laid out as a shared
+	// one (ABSharedSize, its handle at ABHandleOff) but with a live ABByteLenOff. Without ABShared the
+	// handle names the VM's external store; with it, a shared store over the embedder's bytes, of which
+	// this buffer views the first ABByteLenOff, fixed when it was made.
 	ABExternal uint32 = 16
 )
 

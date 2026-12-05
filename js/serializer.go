@@ -63,6 +63,7 @@ const (
 	tagHostObject           = '\\'
 	tagError                = 'r'
 	tagWasmModuleTransfer   = 'w'
+	tagWasmMemoryTransfer   = 'm'
 )
 
 // Array buffer view tags.
@@ -136,6 +137,24 @@ type ValueSerializerDelegate interface {
 // by its delegate's GetWasmModuleTransferID; any other cannot be cloned.
 type WasmObject interface {
 	IsWasmModule() bool
+}
+
+// WasmMemory is implemented by the Go data of an embedder's WebAssembly.Memory objects. A shared
+// memory is written as V8 writes one (kWasmMemoryTransfer): its maximum, whether it is a memory64, and
+// its buffer, which the delegate gives an id as any SharedArrayBuffer; the deserializer makes a memory
+// over that buffer with the maker SetWasmMemoryMaker set. An unshared memory cannot be cloned.
+type WasmMemory interface {
+	WasmObject
+	// SharedMemory is the memory o's SharedArrayBuffer, its maximum in pages (-1 for none) and whether
+	// it is a memory64; buffer is undefined for an unshared memory.
+	SharedMemory(o Value) (buffer Value, maximumPages int32, memory64 bool, err error)
+}
+
+// SetWasmMemoryMaker sets how the embedder makes a WebAssembly.Memory over a shared memory's buffer,
+// which V8 does itself (WasmMemoryObject::New) when it deserializes one. Without it, a shared memory
+// cannot be deserialized.
+func (r *Runtime) SetWasmMemoryMaker(f func(buffer Value, maximumPages int32, memory64 bool) (Value, error)) {
+	r.newWasmMemory = f
 }
 
 // SerializerDelegateDefaults is V8's ValueSerializer::Delegate defaults: a data clone error is an
@@ -456,8 +475,26 @@ func (s *ValueSerializer) writeReceiver(o Value) error {
 	return s.cannotClone(o)
 }
 
-// writeWasmObject is V8's WriteWasmModule, and its refusal of the other WebAssembly objects.
+// writeWasmObject is V8's WriteWasmModule and WriteWasmMemory, and their refusal of the other
+// WebAssembly objects.
 func (s *ValueSerializer) writeWasmObject(o Value, w WasmObject) error {
+	if m, ok := w.(WasmMemory); ok {
+		buf, maxPages, memory64, err := m.SharedMemory(o)
+		if err != nil {
+			return err
+		}
+		if buf.IsUndefined() {
+			return s.cannotClone(o)
+		}
+		s.buf = append(s.buf, tagWasmMemoryTransfer)
+		s.WriteUint32(uint32(maxPages<<1) ^ uint32(maxPages>>31))
+		if memory64 {
+			s.buf = append(s.buf, 1)
+		} else {
+			s.buf = append(s.buf, 0)
+		}
+		return s.writeObject(buf)
+	}
 	if !w.IsWasmModule() {
 		return s.cannotClone(o)
 	}
@@ -1100,6 +1137,8 @@ func (d *ValueDeserializer) readObjectInternal() (Value, bool, error) {
 		return d.readHostObject()
 	case tagWasmModuleTransfer:
 		return d.readWasmModuleTransfer()
+	case tagWasmMemoryTransfer:
+		return d.readWasmMemory()
 	case tagSharedObject:
 		if d.version >= 15 {
 			if _, ok := d.uint32(); !ok {
@@ -1705,6 +1744,32 @@ func (d *ValueDeserializer) readWasmModuleTransfer() (Value, bool, error) {
 	}
 	id := d.nextID
 	d.nextID++
+	d.add(id, m)
+	return m, true, nil
+}
+
+// readWasmMemory is V8's ReadWasmMemory: a memory over the shared buffer it reads, made by the
+// embedder's maker.
+func (d *ValueDeserializer) readWasmMemory() (Value, bool, error) {
+	id := d.nextID
+	d.nextID++
+	u, ok := d.uint32()
+	if !ok || d.pos >= len(d.data) || d.data[d.pos] > 1 {
+		return Value{}, false, nil
+	}
+	maxPages, memory64 := int32(u>>1)^-int32(u&1), d.data[d.pos] == 1
+	d.pos++
+	buf, ok, err := d.readObject()
+	if err != nil || !ok {
+		return Value{}, false, err
+	}
+	if !d.r.IsSharedArrayBuffer(buf) || d.r.newWasmMemory == nil {
+		return Value{}, false, nil
+	}
+	m, err := d.r.newWasmMemory(buf, maxPages, memory64)
+	if err != nil {
+		return Value{}, false, err
+	}
 	d.add(id, m)
 	return m, true, nil
 }

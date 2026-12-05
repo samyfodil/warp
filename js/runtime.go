@@ -98,6 +98,8 @@ type Runtime struct {
 	hostData map[uint64]any
 	nextHost uint64
 	closed   bool
+	// newWasmMemory is the embedder's WebAssembly.Memory over a shared buffer (SetWasmMemoryMaker).
+	newWasmMemory func(buffer Value, maximumPages int32, memory64 bool) (Value, error)
 
 	postMu sync.Mutex
 	posted []func() // Post, run on the VM goroutine

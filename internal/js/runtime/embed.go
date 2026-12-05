@@ -575,7 +575,7 @@ func (vm *VM) HeapSpaces() []mem.Space { return vm.mem.Spaces() }
 func (vm *VM) ExternalMemory() uintptr {
 	var n uintptr
 	for _, s := range vm.sabAdopted {
-		n += uintptr(len(s.words)) * 8
+		n += uintptr(len(s.bytes()))
 	}
 	for _, b := range vm.extStores {
 		n += uintptr(len(b))

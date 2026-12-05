@@ -189,3 +189,96 @@ func TestValueSerializerWasm(t *testing.T) {
 		}
 	}
 }
+
+// memData stands for an embedder's WebAssembly.Memory, shared when buf is a SharedArrayBuffer.
+type memData struct {
+	wasmData
+	buf Value
+}
+
+func (m *memData) SharedMemory(Value) (Value, int32, bool, error) { return m.buf, 3, false, nil }
+
+// sabDelegate gives SharedArrayBuffers ids and reads each back as a new buffer over the same bytes.
+type sabDelegate struct {
+	SerializerDelegateDefaults
+	DeserializerDelegateDefaults
+	sabs []Value
+}
+
+func (d *sabDelegate) GetSharedArrayBufferID(_ *ValueSerializer, sab Value) (uint32, error) {
+	d.sabs = append(d.sabs, sab)
+	return uint32(len(d.sabs) - 1), nil
+}
+
+func (d *sabDelegate) GetSharedArrayBufferFromID(vd *ValueDeserializer, id uint32) (Value, error) {
+	return vd.Runtime().CloneSharedArrayBuffer(d.sabs[id])
+}
+
+// TestValueSerializerWasmMemory: a shared memory goes as V8's kWasmMemoryTransfer, its maximum and its
+// buffer (by the delegate's id), and reads back through the embedder's maker, once per object, over
+// the buffer read; with no maker it cannot be read, and an unshared memory cannot be written.
+func TestValueSerializerWasmMemory(t *testing.T) {
+	r := newRT(t)
+	proto := must(t)(r.RunString(`(class Memory {}).prototype`))
+	sab := must(t)(r.RunString(`const sab = new SharedArrayBuffer(8); new Uint8Array(sab)[1] = 5; sab`))
+	mem := must(t)(r.NewHostObject(proto, &memData{buf: sab}))
+	if err := r.Set("mem", mem); err != nil {
+		t.Fatal(err)
+	}
+	made := 0
+	r.SetWasmMemoryMaker(func(buf Value, maxPages int32, memory64 bool) (Value, error) {
+		made++
+		if maxPages != 3 || memory64 {
+			t.Errorf("maker got %d pages, memory64 %v", maxPages, memory64)
+		}
+		return r.NewHostObject(proto, &memData{buf: buf})
+	})
+	d := &sabDelegate{}
+	s := r.NewValueSerializer(d)
+	s.WriteHeader()
+	if err := s.WriteValue(must(t)(r.RunString(`[mem, mem, sab]`))); err != nil {
+		t.Fatal(err)
+	}
+	b := s.Release()
+	if got, want := hex.EncodeToString(b), "ff0f41036d060075005e015e02240003"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	vd := r.NewValueDeserializer(b, d)
+	if err := vd.ReadHeader(); err != nil {
+		t.Fatal(err)
+	}
+	back := must(t)(vd.ReadValue())
+	m, _ := r.HostData(must(t)(back.Get("0")))
+	if err := r.Set("back", back); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("buf", m.(*memData).buf); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`[back[0] === back[1], back[0] !== mem, buf === back[2], buf !== sab, new Uint8Array(buf)[1]].join()`)).String(); got != "true,true,true,true,5" || made != 1 {
+		t.Errorf("read back: %s, %d made", got, made)
+	}
+
+	r.SetWasmMemoryMaker(nil)
+	vd = r.NewValueDeserializer(b, d)
+	if err := vd.ReadHeader(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vd.ReadValue(); err == nil || err.(*Exception).Message() != "Error: Unable to deserialize cloned data." {
+		t.Errorf("no maker: %v", err)
+	}
+	for _, c := range []struct {
+		data *memData
+		dlg  ValueSerializerDelegate
+		msg  string
+	}{
+		{&memData{}, d, "#<Memory> could not be cloned."},
+		{&memData{buf: sab}, nil, "#<SharedArrayBuffer> could not be cloned."},
+	} {
+		o := must(t)(r.NewHostObject(proto, c.data))
+		err := r.NewValueSerializer(c.dlg).WriteValue(o)
+		if ex, ok := err.(*Exception); !ok || ex.Message() != "Error: "+c.msg {
+			t.Errorf("%s: %v", c.msg, err)
+		}
+	}
+}

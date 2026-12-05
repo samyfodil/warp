@@ -268,7 +268,8 @@ func TestSABStoreIsEightByteAligned(t *testing.T) {
 
 // TestABDataOffHasExactlyOneReader: value.ABDataOff addresses inline arena bytes, which a shared buffer
 // lacks, so only the inline branch of abData may read it. value.ABByteLenOff is dead for a shared buffer
-// (its byteLength is an off-arena atomic); abByteLen/abSetByteLen must be its only accessors.
+// not over an embedder's bytes (its byteLength is an off-arena atomic); abByteLen/abSetByteLen must be
+// its only accessors.
 func TestABDataOffHasExactlyOneReader(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -277,10 +278,10 @@ func TestABDataOffHasExactlyOneReader(t *testing.T) {
 	allowed := map[string][]string{
 		"value.ABDataOff":    {"func (vm *VM) abData("},
 		"value.ABByteLenOff": {"func (vm *VM) abByteLen(", "func (vm *VM) abSetByteLen("},
-		// SharedArrayBufferHandle / NewSharedArrayBufferFromHandle are the cross-agent handoff seam:
-		// the ONLY places a handle legitimately leaves or enters a cell besides construction.
+		// SharedArrayBufferHandle / sharedArrayBufferOver are the cross-agent handoff seam: the ONLY
+		// places a handle legitimately leaves or enters a cell besides construction.
 		"value.ABHandleOff": {"func (vm *VM) sabStoreOf(", "func (vm *VM) sabCensusAdd(", "func (vm *VM) allocArrayBufferCell(",
-			"func (vm *VM) SharedArrayBufferHandle(", "func (vm *VM) NewSharedArrayBufferFromHandle(",
+			"func (vm *VM) SharedArrayBufferHandle(", "func (vm *VM) sharedArrayBufferOver(",
 			"func (vm *VM) NewExternalArrayBuffer(", "func (vm *VM) DetachExternalArrayBuffer(", "func (vm *VM) extBytes(",
 			"func (vm *VM) extCensusAdd("},
 	}

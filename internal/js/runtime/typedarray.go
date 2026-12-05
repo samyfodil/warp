@@ -67,7 +67,7 @@ func (vm *VM) abData(abCell uint32) []byte {
 
 // abByteLen is the buffer's CURRENT byteLength.
 func (vm *VM) abByteLen(abCell uint32) uint32 {
-	if vm.readU32(abCell, value.ABFlagsOff)&value.ABShared != 0 {
+	if vm.readU32(abCell, value.ABFlagsOff)&(value.ABShared|value.ABExternal) == value.ABShared {
 		return vm.sabStoreOf(abCell).byteLen.Load()
 	}
 	return vm.readU32(abCell, value.ABByteLenOff)
@@ -76,7 +76,7 @@ func (vm *VM) abByteLen(abCell uint32) uint32 {
 // abSetByteLen publishes a new byteLength (resize / grow / detach). For a shared buffer this is a
 // store visible to every agent holding the handle.
 func (vm *VM) abSetByteLen(abCell, n uint32) {
-	if vm.readU32(abCell, value.ABFlagsOff)&value.ABShared != 0 {
+	if vm.readU32(abCell, value.ABFlagsOff)&(value.ABShared|value.ABExternal) == value.ABShared {
 		vm.sabStoreOf(abCell).byteLen.Store(n)
 		return
 	}
@@ -885,6 +885,12 @@ func (vm *VM) NewSharedArrayBufferFromHandle(h uint32) (value.Value, error) {
 	if s == nil {
 		return value.Undefined, fmt.Errorf("vm: SharedArrayBuffer handle %d no longer resolves — the sending agent released it before this VM adopted it", h)
 	}
+	return vm.sharedArrayBufferOver(h, s)
+}
+
+// sharedArrayBufferOver builds a SharedArrayBuffer object over store s, whose handle h this VM has
+// adopted. A buffer over an embedder's store keeps the byteLength the store has in use now.
+func (vm *VM) sharedArrayBufferOver(h uint32, s *sabStore) (value.Value, error) {
 	obj, err := vm.newObjectSized(value.ExoObjBodySize)
 	if err != nil {
 		return value.Undefined, err
@@ -895,15 +901,33 @@ func (vm *VM) NewSharedArrayBufferFromHandle(h uint32) (value.Value, error) {
 		return value.Undefined, err
 	}
 	c := uint32(cell)
-	flags := uint32(value.ABShared)
+	flags, maxLen := uint32(value.ABShared), s.maxByteLen
 	if s.growable {
 		flags |= value.ABResizable
 	}
+	if s.ext != nil {
+		flags |= value.ABExternal
+		maxLen = min(s.extLen(), uint32(len(s.ext)))
+	}
 	vm.writeU32(c, value.ABFlagsOff, flags)
-	vm.writeU32(c, value.ABMaxByteLenOff, s.maxByteLen)
+	vm.writeU32(c, value.ABMaxByteLenOff, maxLen)
 	vm.writeU32(c, value.ABHandleOff, h) // must precede any abByteLen/abData on this cell
+	if s.ext != nil {
+		vm.abSetByteLen(c, maxLen)
+	}
 	vm.setObjInternal(obj.Ref(), c)
 	return obj, nil
+}
+
+// CloneSharedArrayBuffer is a new SharedArrayBuffer over v's backing store (V8's SharedArrayBuffer::New
+// over v's GetBackingStore()), as structured clone makes one: it shares v's bytes, and its byteLength is
+// the store's now.
+func (vm *VM) CloneSharedArrayBuffer(v value.Value) (value.Value, error) {
+	h, ok := vm.SharedArrayBufferHandle(v)
+	if !ok {
+		return value.Undefined, vm.throwType("not a SharedArrayBuffer")
+	}
+	return vm.NewSharedArrayBufferFromHandle(h)
 }
 
 // hostArrayBufferResize is ArrayBuffer.prototype.resize(newLength): grow or shrink a resizable buffer

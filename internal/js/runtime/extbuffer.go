@@ -8,6 +8,9 @@ package runtime
 // by the census the shared stores use.
 
 import (
+	"math"
+	"unsafe"
+
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -43,6 +46,23 @@ func (vm *VM) NewExternalArrayBuffer(data []byte) (value.Value, error) {
 	return obj, nil
 }
 
+// NewExternalSharedArrayBuffer is a SharedArrayBuffer over data, an embedder's bytes that never move
+// and stay valid while a buffer over them lives (V8's SharedArrayBuffer over a shared BackingStore: a
+// shared WebAssembly memory's), 8-aligned for Atomics. length() is how many are in use: the byteLength
+// of this buffer and of each one CloneSharedArrayBuffer makes over it, which each keeps. It may be
+// called from any agent's goroutine.
+func (vm *VM) NewExternalSharedArrayBuffer(data []byte, length func() uint32) (value.Value, error) {
+	if len(data) > math.MaxUint32 {
+		return value.Undefined, vm.throwRange("Array buffer allocation failed")
+	}
+	if uintptr(unsafe.Pointer(unsafe.SliceData(data)))%8 != 0 {
+		return value.Undefined, vm.throwType("external SharedArrayBuffer bytes are not 8-aligned")
+	}
+	h, s := sabAllocExternal(data, length)
+	vm.sabAdoptCreated(h, s)
+	return vm.sharedArrayBufferOver(h, s)
+}
+
 // DetachExternalArrayBuffer detaches an external buffer: its views see no bytes from now on, and its
 // store is dropped.
 func (vm *VM) DetachExternalArrayBuffer(buf value.Value) error {
@@ -50,7 +70,7 @@ func (vm *VM) DetachExternalArrayBuffer(buf value.Value) error {
 		return vm.throwType("not an ArrayBuffer")
 	}
 	ab := vm.arrayBufferParts(buf.Ref())
-	if ab == 0 || vm.readU32(ab, value.ABFlagsOff)&value.ABExternal == 0 {
+	if ab == 0 || vm.readU32(ab, value.ABFlagsOff)&(value.ABExternal|value.ABShared) != value.ABExternal {
 		return vm.throwType("not an external ArrayBuffer")
 	}
 	vm.writeU32(ab, value.ABFlagsOff, vm.readU32(ab, value.ABFlagsOff)|value.ABDetached)
@@ -66,7 +86,7 @@ func (vm *VM) extBytes(abCell uint32) []byte {
 
 // extCensusAdd records a live external buffer cell during marking (traceHook).
 func (vm *VM) extCensusAdd(abCell uint32) {
-	if len(vm.extStores) == 0 || vm.readU32(abCell, value.ABFlagsOff)&value.ABExternal == 0 {
+	if len(vm.extStores) == 0 || vm.readU32(abCell, value.ABFlagsOff)&(value.ABExternal|value.ABShared) != value.ABExternal {
 		return
 	}
 	if vm.extCensus == nil {

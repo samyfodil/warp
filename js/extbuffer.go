@@ -22,3 +22,44 @@ func (r *Runtime) DetachExternalArrayBuffer(v Value) error {
 	}
 	return r.convertErr(r.vm.DetachExternalArrayBuffer(raw))
 }
+
+// NewExternalSharedArrayBuffer is a SharedArrayBuffer over data, bytes the embedder keeps outside the
+// arena that never move and stay valid while any buffer over them lives (V8's SharedArrayBuffer over a
+// shared BackingStore, as a shared WebAssembly memory's): JS and every agent it is shared with read
+// and write data itself. data must be 8-aligned, for Atomics. length() is how many of its bytes are in
+// use, the byteLength this buffer and each CloneSharedArrayBuffer makes over it keep; any agent's
+// goroutine may call it.
+func (r *Runtime) NewExternalSharedArrayBuffer(data []byte, length func() int) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	n := func() uint32 { return uint32(min(max(length(), 0), len(data))) }
+	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewExternalSharedArrayBuffer(data, n)) })
+}
+
+// CloneSharedArrayBuffer is a new SharedArrayBuffer over the backing store of the SharedArrayBuffer v
+// (V8's SharedArrayBuffer::New over v's GetBackingStore()), as a structured clone of v is: it shares
+// v's bytes, and its byteLength is the store's now.
+func (r *Runtime) CloneSharedArrayBuffer(v Value) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	raw, err := r.raw(v)
+	if err != nil {
+		return Value{}, err
+	}
+	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.CloneSharedArrayBuffer(raw)) })
+}
+
+// SharedStore names the backing store of a SharedArrayBuffer: two buffers share their bytes when
+// their stores are equal.
+type SharedStore struct{ h uint32 }
+
+// SharedArrayBufferStore is the backing store of v, when v is a SharedArrayBuffer.
+func (r *Runtime) SharedArrayBufferStore(v Value) (SharedStore, bool) {
+	if r.faultErr != nil {
+		return SharedStore{}, false
+	}
+	h, ok := r.vm.SharedArrayBufferHandle(r.own(v))
+	return SharedStore{h}, ok
+}

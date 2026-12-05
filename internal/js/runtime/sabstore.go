@@ -37,6 +37,11 @@ type sabStore struct {
 	// words, not a []byte: Go's tiny allocator can return a sub-8-aligned block for a small odd size, and
 	// BigInt64Array atomics need 8-byte alignment.
 	words []uint64
+	// ext, when set, is the store's bytes in place of words: an embedder's, at their final capacity and
+	// 8-aligned (a shared WebAssembly memory's). extLen is how many of them are in use now, the
+	// byteLength a buffer made over the store gets; each buffer keeps its own (value.ABExternal).
+	ext    []byte
+	extLen func() uint32
 	// byteLen is shared mutable state: grow publishes the new length here and every agent's byteLength
 	// getter, view length and bounds check reads it back. Monotonic, so a plain atomic word suffices.
 	byteLen    atomic.Uint32
@@ -49,6 +54,9 @@ type sabStore struct {
 // bytes returns the store's whole capacity window. Never nil-checked by callers: a zero-length store
 // yields a nil slice, and nil[0:0] is legal.
 func (s *sabStore) bytes() []byte {
+	if s.ext != nil {
+		return s.ext
+	}
 	if len(s.words) == 0 {
 		return nil
 	}
@@ -83,6 +91,17 @@ func sabAlloc(byteLen, maxByteLen uint32, growable bool) (uint32, *sabStore) {
 	}
 	s := &sabStore{words: make([]uint64, (int(capacity)+7)/8), maxByteLen: maxByteLen, growable: growable}
 	s.byteLen.Store(byteLen)
+	return sabRegister(s), s
+}
+
+// sabAllocExternal is sabAlloc for a store over an embedder's bytes, of which length() are in use.
+func sabAllocExternal(data []byte, length func() uint32) (uint32, *sabStore) {
+	s := &sabStore{ext: data, extLen: length, maxByteLen: uint32(len(data))}
+	return sabRegister(s), s
+}
+
+// sabRegister gives s a handle, with ONE reference already taken.
+func sabRegister(s *sabStore) uint32 {
 	s.refs = 1
 	sabReg.mu.Lock()
 	defer sabReg.mu.Unlock()
@@ -95,7 +114,7 @@ func sabAlloc(byteLen, maxByteLen uint32, growable bool) (uint32, *sabStore) {
 	sabReg.next++
 	s.handle = h
 	sabReg.stores[h] = s
-	return h, s
+	return h
 }
 
 // sabAddRef takes one more reference to an existing handle, returning its store (nil if the handle no
