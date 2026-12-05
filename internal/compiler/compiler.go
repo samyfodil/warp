@@ -1347,7 +1347,11 @@ func (c *compiler) declaredNames(d ast.Stmt) []string {
 // after all functions are compiled; FuncProto indices (OpMakeFunc operands) match c.funcs.
 func (c *compiler) layout() {
 	funcs := make([]bytecode.FuncProto, len(c.funcs))
-	var code []byte
+	n := 0
+	for _, f := range c.funcs {
+		n += len(f.code)
+	}
+	code := make([]byte, 0, n)
 	for i, f := range c.funcs {
 		entry := uint32(len(code))
 		code = append(code, f.code...)

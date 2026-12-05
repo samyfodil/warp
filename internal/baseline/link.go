@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -273,6 +274,37 @@ func Link(art *bytecode.Artifact, fi, self int) (*Linked, error) {
 // return (the template's result goes in register 0). The code is in k's buffers until k's next link.
 func (k *Linker) Link(art *bytecode.Artifact, fi, self int) (*Linked, error) {
 	return k.link(art, fi, self, nil, false)
+}
+
+// keptScratch bounds the bytes of each buffer a Linker keeps after Trim.
+const keptScratch = 256 << 10
+
+// Trim lets go of the buffers a link grew past keptScratch, so that the largest function a Linker
+// ever links does not size what it keeps for the rest of its life: a module-sized function's code
+// and tables run to tens of megabytes. Call it once done with the last Linked.
+func (k *Linker) Trim() {
+	k.code = trim(k.code)
+	k.handoffs = trim(k.handoffs)
+	k.fwdIns = trim(k.fwdIns)
+	k.counts = trim(k.counts)
+	k.fixes = trim(k.fixes)
+	k.intrs = trim(k.intrs)
+	k.covered = trim(k.covered)
+	k.depths = trim(k.depths)
+	k.work = trim(k.work)
+	k.targets, k.targetsMade = trim(k.targets), false
+	k.values = trim(k.values)
+	k.strs = trim(k.strs)
+	k.jumps = trim(k.jumps)
+	k.loads = trim(k.loads)
+}
+
+func trim[T any](s []T) []T {
+	var t T
+	if uintptr(cap(s))*unsafe.Sizeof(t) > keptScratch {
+		return nil
+	}
+	return s
 }
 
 // link is Link after prefix's code and yields when prefix is not nil, every offset in the result
