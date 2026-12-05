@@ -1,0 +1,8 @@
+wrap x ok true
+wrap y ok true
+wrap move ok true
+ctor call TypeError undefined Class constructor Readline cannot be invoked without 'new'
+bool wrapper TypeError ERR_INVALID_ARG_TYPE The "options.autoCommit" property must be of type boolean. Received an instance of Boolean
+arg counts [2,2,2,2]
+job twice ["\u001b[5G","\u001b[5G"]
+done

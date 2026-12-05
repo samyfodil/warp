@@ -8,7 +8,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
-	"github.com/samyfodil/warp/nodejs/internal/webidl"
+	"github.com/samyfodil/warp/nodejs/require"
 )
 
 // The cursor helpers of node's lib/internal/readline/callbacks.js, and the escapes both they and
@@ -112,9 +112,9 @@ func nextTick(r *js.Runtime, process, fn js.Value, args ...js.Value) error {
 	return err
 }
 
-// loadProcess is the process object the module's functions schedule on.
+// loadProcess is the realm's process object, which the module's functions schedule on.
 func loadProcess(r *js.Runtime) (js.Value, error) {
-	process, err := goutil.Global(r, "process")
+	process, err := require.Require(r, "process")
 	return process.Keep(), err
 }
 
@@ -137,20 +137,26 @@ func validateCallback(r *js.Runtime, callback js.Value) error {
 	return errors.ValidateFunction(r, callback, "callback")
 }
 
-// write is stream.write(data, callback).
-func write(r *js.Runtime, stream js.Value, data string, callback js.Value) (js.Value, error) {
+// write is callee(data(), args...), callee being stream.write as the caller's source names it: the
+// method is read before data is made, and found to be no function only after.
+func write(r *js.Runtime, stream js.Value, callee string, data func() string, args ...js.Value) (js.Value, error) {
 	fn, err := stream.Get("write")
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !fn.IsFunction() {
-		return js.Value{}, r.ThrowTypeError("stream.write is not a function")
-	}
-	d, err := r.ToValue(data)
+	d, err := r.ToValue(data())
 	if err != nil {
 		return js.Value{}, err
 	}
-	return fn.Call(stream, d, callback)
+	if !fn.IsFunction() {
+		return js.Value{}, r.ThrowTypeError("%s is not a function", callee)
+	}
+	return fn.Call(stream, append([]js.Value{d}, args...)...)
+}
+
+// streamWrite is write for the callbacks helpers, whose source calls stream.write(data, callback).
+func streamWrite(r *js.Runtime, stream js.Value, data string, callback js.Value) (js.Value, error) {
+	return write(r, stream, "stream.write", func() string { return data }, callback)
 }
 
 func yes(r *js.Runtime) (js.Value, error) { return r.ToValue(true) }
@@ -181,13 +187,13 @@ func cursorTo(r *js.Runtime, process js.Value) js.Func {
 			return yes(r)
 		}
 		if !x.IsNumber() {
-			return js.Value{}, webidl.Coded(r, "TypeError", "ERR_INVALID_CURSOR_POS", "Cannot set cursor row without setting its column")
+			return js.Value{}, errors.Coded(r, "TypeError", "ERR_INVALID_CURSOR_POS", "Cannot set cursor row without setting its column")
 		}
 		data, err := cursorToData(r, x, y)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return write(r, stream, data, callback)
+		return streamWrite(r, stream, data, callback)
 	}
 }
 
@@ -253,7 +259,7 @@ func moveCursor(r *js.Runtime, process js.Value) js.Func {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return write(r, stream, data, callback)
+		return streamWrite(r, stream, data, callback)
 	}
 }
 
@@ -287,7 +293,7 @@ func clearLineFn(r *js.Runtime, process js.Value) js.Func {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return write(r, stream, data, callback)
+		return streamWrite(r, stream, data, callback)
 	}
 }
 
@@ -303,7 +309,7 @@ func clearScreenDownFn(r *js.Runtime, process js.Value) js.Func {
 			}
 			return yes(r)
 		}
-		return write(r, stream, clearScreenDown, callback)
+		return streamWrite(r, stream, clearScreenDown, callback)
 	}
 }
 
@@ -326,7 +332,7 @@ func loadCallbacks(r *js.Runtime, module js.Value) error {
 		{"cursorTo", 4, cursorTo(r, process)},
 		{"moveCursor", 4, moveCursor(r, process)},
 	} {
-		fn, err := r.NewScopedMethod(f.name, f.length, f.fn)
+		fn, err := goutil.ScopedFunction(r, f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}

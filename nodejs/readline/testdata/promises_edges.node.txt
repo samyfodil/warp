@@ -1,0 +1,27 @@
+A rejected TypeError this[#stream].write is not a function
+C wrote "\u001b[2G\u001b[9G"
+C2 wrote ""
+D clearLine object ["length","name","prototype"]
+D new clearLine ok object
+D clearScreenDown object ["length","name","prototype"]
+D new clearScreenDown ok object
+D cursorTo object ["length","name","prototype"]
+D new cursorTo ok object
+D moveCursor object ["length","name","prototype"]
+D new moveCursor ok object
+E TypeError [ERR_INVALID_CURSOR_POS]: Cannot set cursor row without setting its column ["code"] TypeError [ERR_INVALID_CURSOR_POS]: Cannot set cursor row without setting its column true
+F 0 0
+G cursorTo TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+G rollback TypeError undefined Cannot write private member #todo to an object whose class did not declare it
+G commit rejected TypeError Cannot read private member #stream from an object whose class did not declare it
+H 42
+I late
+J TypeError undefined Cannot convert a Symbol value to a string
+K this string "\u001b[2G" undefined
+K ok string
+S Readline 1 ["length","name","prototype"] ["constructor","cursorTo","moveCursor","clearLine","clearScreenDown","commit","rollback"]
+S ctor desc true false true
+S method desc true false true undefined
+W {} true
+B uncaught TypeError this[#stream].write is not a function
+done

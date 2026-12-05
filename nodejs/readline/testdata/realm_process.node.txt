@@ -1,0 +1,3 @@
+fake nextTick lookups 0
+cb ran
+done

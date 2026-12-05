@@ -10,12 +10,15 @@ import (
 	"github.com/samyfodil/warp/nodejs/internal/webidl"
 )
 
-// Readline is node's lib/internal/readline/promises.js class: the escapes its methods make wait in
-// todo until commit() writes them to the stream, or are written on the next tick with autoCommit.
+// readline is the state of node's lib/internal/readline/promises.js Readline: the escapes its
+// methods make wait in todo until commit() writes them to the stream, or are written on the next
+// tick with autoCommit.
 type readline struct {
 	autoCommit bool
 	todo       []string
 }
+
+func (*readline) LibObject() {}
 
 var (
 	streamSlot     = js.NewPrivate("Readline.stream")
@@ -23,8 +26,9 @@ var (
 )
 
 type promisesMod struct {
-	r       *js.Runtime
-	process js.Value
+	r          *js.Runtime
+	process    js.Value
+	isWritable js.Value // internal/streams/utils' isWritable, which node's module takes when it loads
 }
 
 // state is the instance's private state, or the TypeError V8 throws for reading #autoCommit (or
@@ -66,15 +70,7 @@ func (m *promisesMod) queue(this js.Value, data string) error {
 		if err != nil {
 			return js.Value{}, err
 		}
-		fn, err := stream.Get("write")
-		if err != nil {
-			return js.Value{}, err
-		}
-		d, err := m.r.ToValue(data)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return fn.Call(stream, d)
+		return write(m.r, stream, "this[#stream].write", func() string { return data })
 	})
 	if err != nil {
 		return err
@@ -88,15 +84,7 @@ func (m *promisesMod) construct(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, r.ThrowTypeError("Class constructor Readline cannot be invoked without 'new'")
 	}
 	stream, options := call.Argument(0), call.Argument(1)
-	utils, err := builtin.Require(r, "internal/streams/utils")
-	if err != nil {
-		return js.Value{}, err
-	}
-	isWritable, err := utils.Get("isWritable")
-	if err != nil {
-		return js.Value{}, err
-	}
-	ok, err := isWritable.Call(utils, stream)
+	ok, err := m.isWritable.Call(js.Value{}, stream)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -220,7 +208,7 @@ func (m *promisesMod) commit(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = write(r, stream, strings.Join(s.todo, ""), done)
+	_, err = write(r, stream, "this[#stream].write", func() string { return strings.Join(s.todo, "") }, done)
 	var exc *js.Exception
 	if stderrors.As(err, &exc) {
 		return promise, reject(exc.Value())
@@ -246,7 +234,15 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	m := &promisesMod{r: r, process: process}
+	utils, err := builtin.Require(r, "internal/streams/utils")
+	if err != nil {
+		return err
+	}
+	isWritable, err := utils.Get("isWritable")
+	if err != nil {
+		return err
+	}
+	m := &promisesMod{r: r, process: process, isWritable: isWritable.Keep()}
 	ctor, err := r.NewScopedConstructor("Readline", m.construct)
 	if err != nil {
 		return err
