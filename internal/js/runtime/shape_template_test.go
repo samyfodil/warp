@@ -17,7 +17,7 @@ func valueDisp(i int) uint32 {
 func (vm *VM) siteEntry(t *testing.T, fn string, n int) uint32 {
 	t.Helper()
 	for _, m := range vm.modules {
-		for fi, table := range m.sites {
+		for fi, table := range m.siteCells {
 			if table != 0 && m.art.Funcs[fi].Name == fn {
 				return table + uint32(n*value.ICEntrySize)
 			}
