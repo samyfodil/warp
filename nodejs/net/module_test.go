@@ -27,3 +27,7 @@ func TestPipe(t *testing.T) {
 // dns.Resolver against a DNS server the test runs: every record type, ANY, NXDOMAIN, NODATA,
 // SERVFAIL, a timeout, a truncated answer retried over TCP, cancel, and numeric lookups.
 func TestDNS(t *testing.T) { nodetest.Check(t, "testdata/dns.js", nil) }
+
+// net.SocketAddress and net.BlockList over internalBinding('block_list'): parsing and printing
+// addresses, the rules across IPv4 and IPv6, clones sharing a list's rules, a refused connect.
+func TestBlockList(t *testing.T) { nodetest.Check(t, "testdata/blocklist.js", nil) }
