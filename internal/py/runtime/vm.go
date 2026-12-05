@@ -119,6 +119,10 @@ type Options struct {
 	// (younggen.go): most collections are minor ones, of what was allocated since the last, and every
 	// stressGenFullEvery-th is full.
 	GCStressFull bool
+	// GCStressVerify checks every collection of GCStress rather than a sample: a minor one against a
+	// full marking before its sweep (verifyMinor), and with GCStressFull the sealed prefix against the
+	// marking (verifyBarriers).
+	GCStressVerify bool
 	// MaxThreads bounds the live threads besides the main one (default 256): a thread's goroutine
 	// stack is outside the arena and its budget (docs/56 §7.46).
 	MaxThreads int
@@ -588,8 +592,9 @@ type activeFrame struct {
 
 type Stats struct {
 	Collections int
-	// MinorCollections is how many of the collections were minor ones (younggen.go).
-	MinorCollections int
+	// MinorCollections is how many of the collections were minor ones (younggen.go), Verified how many
+	// of them the stress option checked against a full marking (verifyMinor, verifyBarriers).
+	MinorCollections, Verified int
 	// NativeRuns counts runNative's invocations (docs/75), Linked the functions given some;
 	// Handoffs the exits that hand an instruction to Go, Materialized the frames call templates
 	// pushed that an exit gave records (materializeFrames), CallsDone the calls Go finished after a
@@ -1526,17 +1531,23 @@ func (r *Runtime) collect(cycles bool) {
 	if zzFreeQuarantine {
 		r.zzCheckFreed()
 	}
-	if r.opts.GCStress && r.m.Tenured() && r.Stats.Collections%stressFullEvery == 0 {
+	verified := false
+	if r.opts.GCStress && r.m.Tenured() && (r.opts.GCStressVerify || r.Stats.Collections%stressFullEvery == 0) {
 		r.verifyBarriers()
+		verified = true
 	}
 	if minor {
-		if zzVerifyMinors || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
+		if r.opts.GCStressVerify || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
 			r.verifyMinor(roots)
+			verified = true
 		}
 		r.m.SweepMinor()
 		r.Stats.MinorCollections++
 	} else {
 		r.m.Sweep()
+	}
+	if verified {
+		r.Stats.Verified++
 	}
 	r.sweptGenerations()
 	r.Stats.Collections++
