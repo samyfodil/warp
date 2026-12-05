@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"testing/fstest"
@@ -37,6 +38,29 @@ func TestMountOverAFile(t *testing.T) {
 	}
 	if _, err := m.Stat(filepath.Join(other, "x")); !errors.Is(err, syscall.ENOTDIR) {
 		t.Errorf("a path under a plain file outside the mount: %v, want the host's ENOTDIR", err)
+	}
+}
+
+// TestMountNamespacedPath: on Windows node's fs hands the host every path as \\?\C:\..., which names
+// the mount as the plain path does, and so does the path in another case.
+//
+// Ablate: compare name with m.dir as it comes in under, and the archive's file is missing.
+func TestMountNamespacedPath(t *testing.T) {
+	if filepath.Separator != '\\' {
+		t.Skip("Windows paths")
+	}
+	archive := filepath.Join(t.TempDir(), "app.warp")
+	if err := os.WriteFile(archive, []byte("zip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := Mount(Real().FS, archive, fstest.MapFS{"src/main.js": {Data: []byte("x")}})
+	for _, p := range []string{`\\?\` + archive + `\src\main.js`, strings.ToUpper(archive) + `\src\main.js`} {
+		if fi, err := m.Stat(p); err != nil || fi.Size() != 1 {
+			t.Errorf("Stat(%s) = %v %v, want the archive's file", p, fi, err)
+		}
+	}
+	if _, err := m.Stat(`\\?\` + archive + `\public`); !errors.Is(err, syscall.ENOENT) {
+		t.Errorf("a path the archive lacks: %v, want ENOENT", err)
 	}
 }
 

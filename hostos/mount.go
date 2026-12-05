@@ -47,20 +47,51 @@ type mountFS struct {
 // mountDev is the device number the mount's files report.
 const mountDev = 0x7761
 
-// rel is the fsys path of host path name, ok when name is under the mount and fsys has it.
-func (m *mountFS) rel(name string) (string, bool) {
+// under is name's path below the mount point, "" for the point itself, ok when name is there. A Windows
+// name may carry the \\?\ prefix node's fs gives every path (toNamespacedPath), and names the point
+// whatever its case, as it does on the host.
+func (m *mountFS) under(name string) (string, bool) {
 	if !filepath.IsAbs(name) {
 		return "", false
 	}
 	name = filepath.Clean(name)
-	var r string
+	if filepath.Separator == '\\' {
+		switch {
+		case prefixedUNC(name):
+			name = `\\` + name[8:]
+		case prefixedDisk(name):
+			name = name[4:]
+		}
+	}
+	n := len(m.dir)
 	switch {
-	case name == m.dir:
-		r = "."
-	case strings.HasPrefix(name, m.dir+string(filepath.Separator)):
-		r = filepath.ToSlash(name[len(m.dir)+1:])
-	default:
+	case len(name) < n || !samePath(name[:n], m.dir):
 		return "", false
+	case len(name) == n:
+		return "", true
+	case name[n] == filepath.Separator:
+		return name[n+1:], true
+	}
+	return "", false
+}
+
+// samePath reports whether host paths a and b are one: on Windows whatever their case.
+func samePath(a, b string) bool {
+	if filepath.Separator == '\\' {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// rel is the fsys path of host path name, ok when name is under the mount and fsys has it.
+func (m *mountFS) rel(name string) (string, bool) {
+	rest, ok := m.under(name)
+	if !ok {
+		return "", false
+	}
+	r := "."
+	if rest != "" {
+		r = filepath.ToSlash(rest)
 	}
 	if _, err := fs.Stat(m.fsys, r); err != nil {
 		return "", false
@@ -72,10 +103,10 @@ func (m *mountFS) rel(name string) (string, bool) {
 // holds there (an archive is a file), a host ENOTDIR means only that the mount does not have the path,
 // so it reads as ENOENT, as a missing entry of a real directory would.
 func (m *mountFS) hostErr(name string, err error) error {
-	if err == nil || !errors.Is(err, syscall.ENOTDIR) || !filepath.IsAbs(name) {
+	if err == nil || !errors.Is(err, syscall.ENOTDIR) {
 		return err
 	}
-	if n := filepath.Clean(name); n != m.dir && !strings.HasPrefix(n, m.dir+string(filepath.Separator)) {
+	if _, in := m.under(name); !in {
 		return err
 	}
 	var pe *fs.PathError
