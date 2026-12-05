@@ -25,7 +25,8 @@ import (
 // one checks the whole sealed prefix for a store the barrier missed (verifyBarriers). With
 // generations, stressGenFullEvery is how many pass from one full collection to the next, and
 // stressVerifyEvery from one minor collection checked (verifyMinor) to the next: each costs a full
-// marking, which on a large heap is the work of tens of minor collections.
+// marking, which on a large heap is the work of tens of minor collections. Options.GCStressVerify
+// checks every collection.
 const (
 	stressFullEvery    = 8
 	stressGenFullEvery = 64

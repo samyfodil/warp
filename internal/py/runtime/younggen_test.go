@@ -20,7 +20,7 @@ func youngRuntime(t *testing.T) (*Runtime, mem.Ref) {
 		t.Fatal(err)
 	}
 	var out progOut
-	opts := Options{Out: &out, Host: hostos.Real(), GCStress: true}
+	opts := Options{Out: &out, Host: hostos.Real(), GCStress: true, GCStressVerify: true}
 	opts.Config.Flags.NoSite = 1
 	r, err := New(art, opts)
 	if err != nil {
@@ -60,16 +60,9 @@ func (r *Runtime) minor() {
 	r.collect(true)
 }
 
-func verifyMinors(t *testing.T) {
-	old := zzVerifyMinors
-	zzVerifyMinors = true
-	t.Cleanup(func() { zzVerifyMinors = old })
-}
-
 // A young string only an old list holds survives minor collections when it was stored through the
 // barrier, and the check of a minor collection reports it when it was not.
 func TestYoungStoreBarrier(t *testing.T) {
-	verifyMinors(t)
 	const text = "a young string only an old list holds"
 	store := func(r *Runtime, l mem.Ref, barrier bool) Value {
 		s, err := r.newStr(text)
@@ -109,7 +102,6 @@ func TestYoungStoreBarrier(t *testing.T) {
 // A young object an old list counts needs no barrier: the store remembers nothing, and the cycle
 // collector keeps the object through minor collections, with what it holds.
 func TestYoungCountedNeedsNoBarrier(t *testing.T) {
-	verifyMinors(t)
 	r, l := youngRuntime(t)
 	s, err := r.newStr("held by a young list")
 	if err != nil {
@@ -138,7 +130,6 @@ func TestYoungCountedNeedsNoBarrier(t *testing.T) {
 func TestYoungStorageReplaced(t *testing.T) {
 	defer func(q bool) { zzFreeQuarantine = q }(zzFreeQuarantine)
 	zzFreeQuarantine = true
-	verifyMinors(t)
 	r, l := youngRuntime(t)
 	young, err := r.newList([]Value{None})
 	if err != nil {
@@ -173,7 +164,6 @@ func TestYoungStorageReplaced(t *testing.T) {
 // Programs whose stores reach old cells through the kernels' Go entry and the generators' parking
 // keep what they stored, every minor collection checked.
 func TestYoungProgramStores(t *testing.T) {
-	verifyMinors(t)
 	for _, p := range []struct{ name, src, want string }{
 		{"strings.py", "import sys\ndef grow(p):\n    for i in range(200):\n        p.append(str(i) * 9)\n" +
 			"grow(sys.argv)\nprint(''.join(sys.argv[-200:]) == ''.join(str(i) * 9 for i in range(200)))\n", "True\n"},
@@ -187,7 +177,7 @@ func TestYoungProgramStores(t *testing.T) {
 			"    def __del__(self):\n        Node.count -= 1\nfor _ in range(10):\n    Node()\nx = 0\nfor i in range(50):\n    x += i\nprint(Node.count, x)\n", "0 1225\n"},
 	} {
 		t.Run(p.name, func(t *testing.T) {
-			got, r := runOptsProgram(t, p.name, p.src, Options{GCStress: true}, nil)
+			got, r := runOptsProgram(t, p.name, p.src, Options{GCStress: true, GCStressVerify: true}, nil)
 			if got != p.want {
 				t.Fatalf("got %q, want %q", got, p.want)
 			}
@@ -204,12 +194,11 @@ func TestYoungProgramStores(t *testing.T) {
 func TestYoungDeadOwnerForgotten(t *testing.T) {
 	defer func(q bool) { zzFreeQuarantine = q }(zzFreeQuarantine)
 	zzFreeQuarantine = true
-	verifyMinors(t)
 	src := "class O:\n    pass\n" +
 		"def run():\n    o = O()\n    for i in range(20):\n        setattr(o, 'a%d' % i, i)\n" +
 		"    for i in range(3):\n        pass\n    o.a19 = [1]\n    del o\n    for i in range(3):\n        pass\n" +
 		"run()\nprint('ok')\n"
-	if got, _ := runOptsProgram(t, "dead.py", src, Options{GCStress: true}, nil); got != "ok\n" {
+	if got, _ := runOptsProgram(t, "dead.py", src, Options{GCStress: true, GCStressVerify: true}, nil); got != "ok\n" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -230,7 +219,6 @@ func TestYoungDeadWeakRefCallsNothing(t *testing.T) {
 // traces it whole, what it holds without a count included. A module's cell is kept for the sweep
 // when it dies, and its dict, which the list holds as well, outlives it.
 func TestYoungRevivedIsOld(t *testing.T) {
-	verifyMinors(t)
 	r, l := youngRuntime(t)
 	name, err := r.newStr("m")
 	if err != nil {
@@ -267,7 +255,6 @@ func TestYoungRevivedIsOld(t *testing.T) {
 // gave young storage, with no safe point between the value's birth and the run: under the stress
 // option the call itself collects first, which makes an argument old.
 func TestYoungKernelRun(t *testing.T) {
-	verifyMinors(t)
 	const text = "a young string a kernel stored"
 	t.Run("value", func(t *testing.T) {
 		r, l := youngRuntime(t)
@@ -303,7 +290,6 @@ func TestYoungKernelRun(t *testing.T) {
 // A young string stored by a Go path that counts it over a slot that no longer counts its value (an
 // assigned slice, an insert) remembers the old list: it survives minor collections, every one checked.
 func TestYoungFreshStores(t *testing.T) {
-	verifyMinors(t)
 	const text = "a young string stored over a moved slot"
 	for _, c := range []struct {
 		name  string
@@ -354,7 +340,6 @@ func TestYoungFreshStores(t *testing.T) {
 // A young immortal object only an old list's storage holds survives a minor collection: no count
 // keeps it, so the store remembers the storage, whose marking traces it.
 func TestYoungImmortalInStorage(t *testing.T) {
-	verifyMinors(t)
 	r, l := youngRuntime(t)
 	s, err := r.newStr("held by an immortal list")
 	if err != nil {
@@ -377,7 +362,6 @@ func TestYoungImmortalInStorage(t *testing.T) {
 // Programs whose stores take the Go paths that count over a slot or a value of their own keep what
 // they stored, every minor collection checked.
 func TestYoungStorePaths(t *testing.T) {
-	verifyMinors(t)
 	s := func(c string) string { return "'" + c + "' * 20 + str(len(sys.argv))" }
 	want := func(c string) string { return strings.Repeat(c, 20) + "1\n" }
 	const pre = "import sys\nclass C:\n    pass\ndef f():\n    pass\n"
@@ -403,7 +387,7 @@ func TestYoungStorePaths(t *testing.T) {
 		{"bigint.py", pre + "l = [None]\nf()\nl[0] = 10 ** 40 + len(sys.argv)\n" + post + "print(l[0])\n", "10000000000000000000000000000000000000001\n"},
 	} {
 		t.Run(p.name, func(t *testing.T) {
-			if got, _ := runOptsProgram(t, p.name, p.src, Options{GCStress: true}, nil); got != p.want {
+			if got, _ := runOptsProgram(t, p.name, p.src, Options{GCStress: true, GCStressVerify: true}, nil); got != p.want {
 				t.Fatalf("got %q, want %q", got, p.want)
 			}
 		})

@@ -25,10 +25,6 @@ import (
 // declines every container, mem.HdrPyTenureBase), and their Go entry remembers the receiver after a
 // run that may have stored such a value (rememberRun).
 
-// zzVerifyMinors, set by a test, checks every minor collection (verifyMinor), not one in
-// stressVerifyEvery.
-var zzVerifyMinors bool
-
 // stressMinorDue says whether the stress option's next collection is a minor one: with generations,
 // all but every stressGenFullEvery-th.
 func (r *Runtime) stressMinorDue() bool {

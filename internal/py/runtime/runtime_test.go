@@ -31,18 +31,27 @@ type mode struct {
 	wpy        bool     // round-trip the artifact through a .wpy file first
 	gcStress   bool     // collect at every call and back edge
 	stressFull bool     // every stress collection a full one (Options.GCStressFull)
+	verify     bool     // every stress collection checked (Options.GCStressVerify)
 	pure       bool     // without the native accelerators, against name.want
-	only       []string // the programs the mode runs, when not all
+	only       []string // the programs the mode runs, when not all and not -stress.all
 }
 
+// The stress legs: gcstress keeps generations and checks a sample of its collections, gcstressverify
+// checks every one of the same collections, and gcstressfull makes every collection a full one, over
+// a sealed start-up heap. The last two cost several gcstress legs each, so by default they run a few
+// programs, and -stress.all runs them on every one.
 var modes = []mode{
 	{name: "interp"},
 	{name: "wpy", wpy: true},
 	{name: "gcstress", gcStress: true},
-	{name: "gcstressfull", gcStress: true, stressFull: true, only: []string{"asyncgens.py", "attrcache.py",
-		"delchain.py", "finalizers.py", "generators.py", "nativeweak.py"}},
+	{name: "gcstressverify", gcStress: true, verify: true, only: stressPrograms},
+	{name: "gcstressfull", gcStress: true, stressFull: true, only: stressPrograms},
 	{name: "pure", pure: true},
 }
+
+var stressPrograms = []string{"asyncgens.py", "attrcache.py", "delchain.py", "finalizers.py", "generators.py", "nativeweak.py"}
+
+var stressAll = flag.Bool("stress.all", false, "run TestPrograms' gcstressverify and gcstressfull legs on every program")
 
 // TestPrograms runs every testdata program on every mode and compares stdout with CPython's (the .want
 // files). The accelerators are on except in the pure mode; a program whose output differs with them (a few
@@ -86,7 +95,7 @@ func TestPrograms(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range modes {
-			if m.only != nil && !slices.Contains(m.only, filepath.Base(file)) {
+			if m.only != nil && !*stressAll && !inChild && !slices.Contains(m.only, filepath.Base(file)) {
 				continue
 			}
 			want := accelWant
@@ -129,7 +138,8 @@ func TestPrograms(t *testing.T) {
 					}
 				}
 				var out bytes.Buffer
-				opts := Options{Out: &out, GCStress: m.gcStress, GCStressFull: m.stressFull, NoAccelerators: m.pure, Host: hostos.Real()}
+				opts := Options{Out: &out, GCStress: m.gcStress, GCStressFull: m.stressFull, GCStressVerify: m.verify,
+					NoAccelerators: m.pure, Host: hostos.Real()}
 				if goruntime.GOOS == "windows" {
 					opts.Config.Flags.UTF8Mode = 1
 				}
@@ -240,7 +250,7 @@ const (
 )
 
 // runProgramChild runs program base's leg in mode m in a child process of this test binary. It returns
-// the leg's stats line and the child's CPU time.
+// the leg's stats line and the child's CPU and wall time.
 func runProgramChild(base string, m mode) ([]string, error) {
 	timeout := legTimeout
 	if m.gcStress {
@@ -269,7 +279,8 @@ func runProgramChild(base string, m mode) ([]string, error) {
 			log = append(log, "{Collections:"+strings.TrimSpace(stats))
 		}
 	}
-	return append(log, fmt.Sprintf("cpu %v", cmd.ProcessState.UserTime()+cmd.ProcessState.SystemTime())), nil
+	return append(log, fmt.Sprintf("cpu %v wall %v", cmd.ProcessState.UserTime()+cmd.ProcessState.SystemTime(),
+		time.Since(start).Round(time.Millisecond))), nil
 }
 
 // exitWithParent ends this process once parent, the test binary that started it, is gone (killed by

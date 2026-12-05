@@ -93,6 +93,18 @@ func TestSealedStoreBarrier(t *testing.T) {
 			r.collect(true)
 		}
 	})
+	t.Run("verified", func(t *testing.T) {
+		r, l := sealedRuntime(t)
+		r.opts.GCStressVerify = true
+		store(r, l, false)
+		r.Stats.Collections = 1
+		defer func() {
+			if v := recover(); v == nil || !strings.Contains(v.(string), "skipped the write barrier") {
+				t.Fatalf("the first collection checked did not report a store without the barrier: %v", v)
+			}
+		}()
+		r.collect(true)
+	})
 }
 
 // Objects the start-up made die by count, with their weak references cleared, as any object's do.

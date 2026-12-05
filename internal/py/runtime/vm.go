@@ -119,6 +119,10 @@ type Options struct {
 	// (younggen.go): most collections are minor ones, of what was allocated since the last, and every
 	// stressGenFullEvery-th is full.
 	GCStressFull bool
+	// GCStressVerify checks every collection of GCStress rather than a sample: a minor one against a
+	// full marking before its sweep (verifyMinor), and with GCStressFull the sealed prefix against the
+	// marking (verifyBarriers).
+	GCStressVerify bool
 	// MaxThreads bounds the live threads besides the main one (default 256): a thread's goroutine
 	// stack is outside the arena and its budget (docs/56 §7.46).
 	MaxThreads int
@@ -1526,11 +1530,11 @@ func (r *Runtime) collect(cycles bool) {
 	if zzFreeQuarantine {
 		r.zzCheckFreed()
 	}
-	if r.opts.GCStress && r.m.Tenured() && r.Stats.Collections%stressFullEvery == 0 {
+	if r.opts.GCStress && r.m.Tenured() && (r.opts.GCStressVerify || r.Stats.Collections%stressFullEvery == 0) {
 		r.verifyBarriers()
 	}
 	if minor {
-		if zzVerifyMinors || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
+		if r.opts.GCStressVerify || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
 			r.verifyMinor(roots)
 		}
 		r.m.SweepMinor()
