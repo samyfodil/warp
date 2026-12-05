@@ -683,10 +683,12 @@ type VM struct {
 	// pollTick counts down the Go-side builtin loop steps between reads of the interrupt word (poll).
 	pollTick int32
 	// intrSet: intrTimer is armed for the current deadline. intrFired counts the timer's callbacks that
-	// have finished, intrSeen is its value when the timer was armed.
-	intrSet   bool
-	intrFired atomic.Uint32
-	intrSeen  uint32
+	// have finished, intrSeen is its value when the timer was armed, and intrFiredAt is when the last
+	// callback ran (written before it counts itself).
+	intrSet     bool
+	intrFired   atomic.Uint32
+	intrSeen    uint32
+	intrFiredAt time.Time
 
 	// objToStringHosts and errToStringHosts are the host-table ids of every realm's
 	// Object.prototype.toString and Error.prototype.toString, which NoSideEffectsToString recognizes.
@@ -824,8 +826,20 @@ func (vm *VM) fireDeadline() {
 	if d := ZZDeadlineFireDelay; d > 0 {
 		time.Sleep(d)
 	}
+	vm.intrFiredAt = time.Now()
 	vm.mem.RequestInterrupt()
 	vm.intrFired.Add(1)
+}
+
+// DeadlineFiredAt reports when the timer of the deadline SetDeadline last armed fired, false if it has
+// not: when the interrupt word asked the run that deadline bounded to stop. Native code polls only that
+// word, so it stops when the timer fires, which on a loaded machine can be well after the deadline. The
+// owner goroutine, between runs.
+func (vm *VM) DeadlineFiredAt() (time.Time, bool) {
+	if vm.intrFired.Load() == vm.intrSeen {
+		return time.Time{}, false
+	}
+	return vm.intrFiredAt, true
 }
 
 // EnableInterrupt arms the bytecode tier's check of the interrupt word, so Interrupt stops code on

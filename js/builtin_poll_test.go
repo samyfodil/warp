@@ -110,17 +110,26 @@ var pollTiers = []struct {
 const pollAttempts = 3
 
 var (
-	errReturned = errors.New("the call returned instead of failing")
-	errTooFast  = errors.New("the call returned inside the deadline")
+	errReturned  = errors.New("the call returned instead of failing")
+	errTooFast   = errors.New("the call returned inside the deadline")
+	errTimerLate = errors.New("the deadline's timer fired only as the call returned")
 )
 
+// pollTail is how long before a call returned the deadline's timer must have fired for the attempt to
+// say anything: a timer starved until the call ends (its goroutine's P busy in native code) fires as
+// the call returns, after the builtin's last poll.
+const pollTail = 2 * time.Millisecond
+
 // runPollCase returns the overshoot of each attempt, and the last attempt's error when it was not
-// ErrTimeout. A call that returns past the deadline is tried again, with the deadline at half the time
-// it took: the timer goroutine of a loaded machine can fire after the call ended, and a builtin makes
-// its result (the string, the array) after its last poll, so a deadline that falls in that tail says
-// nothing. One that never polls returns every time. A call that returns inside its deadline, at any
-// attempt, is too short on this machine for a stop to show (the first attempt can be slow, its input's
-// memory not yet touched): errTooFast.
+// ErrTimeout. The overshoot is how long the call ran on after it was asked to stop: after the deadline,
+// or after the deadline's timer fired when that was later, as native code reads only the word the
+// timer sets and the timer goroutine of a loaded machine runs late. A call that returns past the
+// deadline is tried again, with the deadline at half the time it took: a builtin makes its result (the
+// string, the array) after its last poll, so a deadline that falls in that tail says nothing. One that
+// never polls returns every time. A call whose deadline's timer fired only as it returned, or not at
+// all, says nothing either: errTimerLate, unless a later attempt shows more. A call that returns inside
+// its deadline, at any attempt, is too short on this machine for a stop to show (the first attempt can
+// be slow, its input's memory not yet touched): errTooFast.
 func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, err error) {
 	t.Helper()
 	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nbig = " + tc.big
@@ -133,8 +142,13 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 		r.SetTimeout(deadline)
 		t0 := time.Now()
 		_, err = r.RunString(`f(big)`)
-		elapsed := time.Since(t0)
+		end := time.Now()
+		elapsed := end.Sub(t0)
 		over := elapsed - deadline
+		fired, ok := r.vm.DeadlineFiredAt()
+		if ok {
+			over = min(over, end.Sub(fired))
+		}
 		r.SetTimeout(0)
 		overs = append(overs, over)
 		if err == nil {
@@ -142,6 +156,9 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 				return overs, errTooFast
 			}
 			err = errReturned
+			if !ok || end.Sub(fired) < pollTail {
+				err = errTimerLate
+			}
 			deadline = elapsed / 2
 			continue
 		}
@@ -174,11 +191,14 @@ func TestBuiltinsPollTheDeadline(t *testing.T) {
 				if errors.Is(err, errTooFast) {
 					t.Skipf("an attempt finished inside its deadline: the input is too small for this machine to reach it")
 				}
+				if errors.Is(err, errTimerLate) {
+					t.Skipf("the deadline's timer fired only as the last attempt returned: this machine runs the timer too late to tell")
+				}
 				if err != nil {
 					t.Fatalf("err = %v, want ErrTimeout", err)
 				}
 				if last := overs[len(overs)-1]; last > pollSlack() {
-					t.Errorf("stopped %v past each attempt's deadline (%v at first) in each of %d attempts, want under %v", overs, pollDeadline, pollAttempts, pollSlack())
+					t.Errorf("stopped %v after each attempt's stop request (a deadline of %v at first) in each of %d attempts, want under %v", overs, pollDeadline, pollAttempts, pollSlack())
 				}
 			})
 		}
