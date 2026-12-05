@@ -362,6 +362,36 @@ func (m *Memory) Release() {
 	m.released = true
 }
 
+// trimTail gives back the backing past the frontier, less a slack the heap may grow into again,
+// after a full sweep whose heap shrank: a peak no longer holds its memory. The backing grows into
+// the reservation again on demand (grow). Not under noShrink, while a black Room's inline
+// allocators may bump to the backing's end, or when the tail is small.
+func (m *Memory) trimTail() {
+	if m.reserve == nil || m.noShrink || m.roomBlack {
+		return
+	}
+	old := uintptr(len(m.mem))
+	front := max(m.frontier(), m.heapBase)
+	ps := uintptr(os.Getpagesize())
+	keep := (front + max(trimSlack, (front-m.heapBase)/4) + ps - 1) &^ (ps - 1)
+	if keep >= old || old-keep < trimMin || keep > old/2 {
+		return
+	}
+	if decommit(m.reserve[keep:old]) != nil {
+		return
+	}
+	m.mem = m.mem[:keep:keep]
+	if m.labEnd == 0 {
+		m.publishLimit(keep)
+	}
+}
+
+// trimSlack is the least backing trimTail leaves past the frontier, trimMin the least it gives back.
+const (
+	trimSlack = 8 << 20
+	trimMin   = 32 << 20
+)
+
 // Alloc allocates a heap cell with the given tag and bodyBytes of body.
 //
 // It first searches the free-list for the smallest available block >= requested size

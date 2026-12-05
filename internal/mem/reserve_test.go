@@ -103,3 +103,33 @@ func TestReleaseForgetsTheRunner(t *testing.T) {
 		t.Fatalf("an interrupt after Release wrote the old runner's word: %#x", v)
 	}
 }
+
+// TestSweepTrimsTheTail: a full sweep after a peak gives the backing past the frontier back, less
+// its slack, and the arena grows into the reservation again after. Ablate by dropping Sweep's
+// trimTail.
+func TestSweepTrimsTheTail(t *testing.T) {
+	const capBytes = 512 << 20
+	m := New(capBytes, 1<<20)
+	for len(m.mem) < 256<<20 {
+		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peak := len(m.mem)
+	before := vmRSS(t)
+	m.Sweep() // nothing is marked: every cell dies, and the frontier falls to the heap's base
+	after := vmRSS(t)
+	t.Logf("backing %d MiB -> %d MiB, RSS %d MiB -> %d MiB", peak>>20, len(m.mem)>>20, before>>20, after>>20)
+	if len(m.mem) > peak/4 {
+		t.Fatalf("the sweep kept %d MiB of a %d MiB backing over an empty heap", len(m.mem)>>20, peak>>20)
+	}
+	if after > before/2 {
+		t.Fatalf("the trimmed tail is still resident: RSS %d MiB -> %d MiB", before>>20, after>>20)
+	}
+	for len(m.mem) < 64<<20 {
+		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
+			t.Fatalf("the arena did not grow again after the trim: %v", err)
+		}
+	}
+	runtime.KeepAlive(m)
+}
