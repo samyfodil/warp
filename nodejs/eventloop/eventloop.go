@@ -371,7 +371,9 @@ func (loop *EventLoop) RunAsync(work func(), done func(*js.Runtime)) {
 }
 
 // RunAsyncErr is RunAsync with a done that returns the error its JS callback threw, which the loop
-// treats as Node treats an exception thrown by an I/O callback.
+// treats as Node treats an exception thrown by an I/O callback. done is libuv's after-work callback,
+// in no callback scope: it calls JS in one, MakeCallback's or CallbackScope's, as node's bindings do,
+// so the ticks run before it lets its request go.
 func (loop *EventLoop) RunAsyncErr(work func(), done func(*js.Runtime) error) {
 	loop.pendingAsync++
 	frame := loop.currentFrame()
@@ -483,17 +485,14 @@ func (loop *EventLoop) Run(fn func(*js.Runtime)) error {
 	}
 	loop.updateTime()
 	// node's StartExecution: the main script runs in a callback scope with async id 1.
-	if err := loop.pushAsyncContext(1, 0, loop.mainResource); err != nil {
-		loop.HandleError(err)
-	} else {
-		fn(loop.vm)
-		if _, err := loop.popAsyncContext(1); err != nil {
-			loop.HandleError(err)
+	loop.HandleError(loop.CallbackScope(func() error {
+		if err := loop.pushAsyncContext(1, 0, loop.mainResource); err != nil {
+			return err
 		}
-	}
-	if !loop.stopping() {
-		loop.afterCallback(loop.checkpoint(), false)
-	}
+		fn(loop.vm)
+		_, err := loop.popAsyncContext(1)
+		return err
+	}))
 	loop.run(false)
 	loop.spinExit()
 	loop.setStopped()
@@ -933,16 +932,42 @@ func (loop *EventLoop) runPending(startup bool) int {
 // threw is an uncaught exception, and otherwise the checkpoint runs. withCheckpoint false is for a
 // caller that runs its own checkpoint (Run's script end, which the checkpoint itself is).
 func (loop *EventLoop) afterCallback(err error, withCheckpoint bool) {
-	for {
-		if err != nil {
-			loop.uncaught(err)
-			return // a failed scope runs no checkpoint; the next callback's will
-		}
-		if !withCheckpoint || loop.stopping() {
-			return
-		}
-		err, withCheckpoint = loop.checkpoint(), false
+	if err == nil && withCheckpoint {
+		err = loop.CallbackScope(func() error { return nil }) // the checkpoint is a scope's close
 	}
+	if err != nil && err != errUncaught {
+		loop.uncaught(err) // a failed scope runs no checkpoint; the next callback's will
+	}
+}
+
+// errUncaught is the error of a callback scope whose exception was uncaught in it (CallbackScope).
+var errUncaught = errors.New("eventloop: the callback's exception was uncaught in its scope")
+
+// CallbackScope runs fn in node's callback scope (InternalCallbackScope, with no async resource),
+// one level deeper: the scopes fn's calls open are nested, and their close leaves the ticks and
+// promise jobs alone. The outermost scope's close runs them, still inside it, as
+// InternalCallbackScope::Close does at depth 1, and an exception fn or they throw there is uncaught
+// inside it, as V8 reports one with no JS below: then CallbackScope returns errUncaught, which
+// HandleError takes as handled. A nested scope returns fn's error to the JS below. It must be called
+// on the loop.
+func (loop *EventLoop) CallbackScope(fn func() error) error {
+	h, err := loop.hooks()
+	if err != nil {
+		return err
+	}
+	h.scopeDepth++
+	defer func() { h.scopeDepth-- }()
+	if err = fn(); h.scopeDepth > 1 {
+		return err
+	}
+	if err == nil && !loop.stopping() {
+		err = loop.checkpoint()
+	}
+	if err != nil {
+		loop.uncaught(err)
+		return errUncaught
+	}
+	return nil
 }
 
 // ── the task queues ──────────────────────────────────────────────────────────────────────────────

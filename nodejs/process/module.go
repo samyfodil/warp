@@ -187,8 +187,10 @@ func stdioBinding(r *js.Runtime) (js.Value, error) {
 			}
 			h.Post(func(r *js.Runtime) error {
 				h.Close()
-				_, err := r.Call(cb, js.Value{})
-				return err
+				return loop.CallbackScope(func() error { // ShutdownWrap's MakeCallback
+					_, err := r.Call(cb, js.Value{})
+					return err
+				})
 			})
 			return js.Value{}, nil
 		}},

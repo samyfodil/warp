@@ -82,26 +82,32 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 			return f(s, call)
 		}
 	}
-	for name, f := range map[string]js.Func{
-		"init":      method(initFn),
-		"params":    params,
-		"write":     method(func(s *stream, call js.FunctionCall) (js.Value, error) { return s.write(call, true) }),
-		"writeSync": method(func(s *stream, call js.FunctionCall) (js.Value, error) { return s.write(call, false) }),
-		"close": method(func(s *stream, call js.FunctionCall) (js.Value, error) {
+	for _, m := range []struct {
+		name string
+		f    js.Func
+	}{
+		{"write", method(func(s *stream, call js.FunctionCall) (js.Value, error) { return s.write(call, true) })},
+		{"writeSync", method(func(s *stream, call js.FunctionCall) (js.Value, error) { return s.write(call, false) })},
+		{"close", method(func(s *stream, call js.FunctionCall) (js.Value, error) {
 			s.close()
 			return js.Value{}, nil
-		}),
-		"reset": method(func(s *stream, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"init", method(initFn)},
+		{"params", params},
+		{"reset", method(func(s *stream, call js.FunctionCall) (js.Value, error) {
 			if e := s.ctx.reset(); e != nil {
 				return js.Value{}, s.emitError(e)
 			}
 			return js.Value{}, nil
-		}),
-		"getAsyncId": method(func(s *stream, call js.FunctionCall) (js.Value, error) { return r.ToValue(s.wrap.ID) }),
+		})},
+		{"getAsyncId", method(func(s *stream, call js.FunctionCall) (js.Value, error) { return r.ToValue(s.wrap.ID) })},
 	} {
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+		if err := goutil.SetScopedFunc(r, proto, m.name, m.f); err != nil {
 			return js.Value{}, err
 		}
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	return ctor, nil
 }

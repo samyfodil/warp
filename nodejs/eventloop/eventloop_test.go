@@ -242,6 +242,60 @@ func TestImmediate(t *testing.T) {
 	}
 }
 
+// The native immediates run in one check phase, in one callback scope, before the JS immediates: one
+// that throws is uncaught in the scope and the next still runs, as RunAndClearNativeImmediates
+// drains them.
+func TestNativeImmediateAfterAnUncaughtOne(t *testing.T) {
+	t.Parallel()
+	loop := newLoop(t)
+	var err error
+	loop.Run(func(vm *js.Runtime) {
+		var natives, process, first, second js.Value
+		if natives, err = vm.RunString(`
+		var log = [];
+		setImmediate(() => log.push("js immediate"));
+		globalThis.natives = {
+			process: { _fatalException(e) { log.push("uncaught " + e.message); return true; }, emit() {} },
+			first() { log.push("first"); throw new Error("boom"); },
+			second() { log.push("second"); },
+		};
+		`); err != nil {
+			return
+		}
+		if process, err = natives.Get("process"); err != nil {
+			return
+		}
+		if first, err = natives.Get("first"); err != nil {
+			return
+		}
+		if second, err = natives.Get("second"); err != nil {
+			return
+		}
+		if err = loop.AttachProcess(process); err != nil {
+			return
+		}
+		if err = loop.SetUnrefImmediate(first); err != nil {
+			return
+		}
+		err = loop.SetUnrefImmediate(second)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	loop.Run(func(vm *js.Runtime) {
+		var v js.Value
+		v, err = vm.RunString(`log.join()`)
+		got = v.String()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "first,uncaught boom,second,js immediate"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
 func TestRunNoSchedule(t *testing.T) {
 	loop := newLoop(t)
 	fired := false

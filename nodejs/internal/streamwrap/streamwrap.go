@@ -257,8 +257,10 @@ func (h *writeHandle) run() {
 			if verr != nil {
 				return verr
 			}
-			_, cerr := r.Call(cb, js.Value{}, arg)
-			return cerr
+			return eventloop.Get(r).CallbackScope(func() error { // WriteWrap's MakeCallback
+				_, cerr := r.Call(cb, js.Value{}, arg)
+				return cerr
+			})
 		})
 		if j.shutdown {
 			return

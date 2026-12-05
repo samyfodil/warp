@@ -1,0 +1,213 @@
+-- options
+chunkSize string TypeError ERR_INVALID_ARG_TYPE The "options.chunkSize" property must be of type number. Received type string ('x')
+chunkSize NaN ok object
+chunkSize inf RangeError ERR_OUT_OF_RANGE The value of "options.chunkSize" is out of range. It must be a finite number. Received Infinity
+chunkSize small RangeError ERR_OUT_OF_RANGE The value of "options.chunkSize" is out of range. It must be >= 64. Received 63
+chunkSize min ok object
+chunkSize undefined ok object
+chunkSize null TypeError ERR_INVALID_ARG_TYPE The "options.chunkSize" property must be of type number. Received null
+flush range RangeError ERR_OUT_OF_RANGE The value of "options.flush" is out of range. It must be >= 0 and <= 5. Received 6
+flush type TypeError ERR_INVALID_ARG_TYPE The "options.flush" property must be of type number. Received type string ('x')
+finishFlush range RangeError ERR_OUT_OF_RANGE The value of "options.finishFlush" is out of range. It must be >= 0 and <= 5. Received -1
+finishFlush ok ok object
+maxOutputLength 0 RangeError ERR_OUT_OF_RANGE The value of "options.maxOutputLength" is out of range. It must be >= 1 and <= 9007199254740991. Received 0
+maxOutputLength big RangeError ERR_OUT_OF_RANGE The value of "options.maxOutputLength" is out of range. It must be >= 1 and <= 9007199254740991. Received 1_152_921_504_606_847_000
+maxOutputLength ok ok object
+windowBits low RangeError ERR_OUT_OF_RANGE The value of "options.windowBits" is out of range. It must be >= 8 and <= 15. Received 7
+windowBits deflate 8 ok object
+windowBits gzip 8 RangeError ERR_OUT_OF_RANGE The value of "options.windowBits" is out of range. It must be >= 9 and <= 15. Received 8
+windowBits high RangeError ERR_OUT_OF_RANGE The value of "options.windowBits" is out of range. It must be >= 8 and <= 15. Received 16
+windowBits string TypeError ERR_INVALID_ARG_TYPE The "options.windowBits" property must be of type number. Received type string ('x')
+windowBits inflate 0 ok object
+windowBits deflate 0 RangeError ERR_OUT_OF_RANGE The value of "options.windowBits" is out of range. It must be >= 8 and <= 15. Received 0
+windowBits gunzip null ok object
+windowBits inflateRaw 0 RangeError ERR_OUT_OF_RANGE The value of "options.windowBits" is out of range. It must be >= 8 and <= 15. Received 0
+level RangeError ERR_OUT_OF_RANGE The value of "options.level" is out of range. It must be >= -1 and <= 9. Received 10
+level float ok object
+memLevel RangeError ERR_OUT_OF_RANGE The value of "options.memLevel" is out of range. It must be >= 1 and <= 9. Received 0
+memLevel high RangeError ERR_OUT_OF_RANGE The value of "options.memLevel" is out of range. It must be >= 1 and <= 9. Received 10
+strategy RangeError ERR_OUT_OF_RANGE The value of "options.strategy" is out of range. It must be >= 0 and <= 4. Received 5
+strategy neg RangeError ERR_OUT_OF_RANGE The value of "options.strategy" is out of range. It must be >= 0 and <= 4. Received -1
+dictionary type TypeError ERR_INVALID_ARG_TYPE The "options.dictionary" property must be an instance of Buffer, TypedArray, DataView, or ArrayBuffer. Received type string ('abc')
+dictionary arraybuffer ok object
+dictionary view ok object
+dictionary dataview ok object
+deflateRaw window mutated 9
+encoding stripped false false null
+highWaterMark 7 7
+no new true true false object
+deflate opts null Deflate
+opts number ok object
+-- brotli and zstd params
+brotli bad key RangeError ERR_BROTLI_INVALID_PARAM foo is not a valid Brotli parameter
+brotli neg key RangeError ERR_BROTLI_INVALID_PARAM -1 is not a valid Brotli parameter
+brotli big key RangeError ERR_BROTLI_INVALID_PARAM 100000 is not a valid Brotli parameter
+brotli bad value TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+brotli dup key RangeError ERR_BROTLI_INVALID_PARAM 01 is not a valid Brotli parameter
+zstd bad key RangeError ERR_ZSTD_INVALID_PARAM foo is not a valid zstd parameter
+zstd bad value TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received an instance of Object
+zstd dparam bad RangeError ERR_ZSTD_INVALID_PARAM 1100 is not a valid zstd parameter
+-- shape
+exports crc32,Deflate,Inflate,Gzip,Gunzip,DeflateRaw,InflateRaw,Unzip,BrotliCompress,BrotliDecompress,ZstdCompress,ZstdDecompress,deflate,deflateSync,gzip,gzipSync,deflateRaw,deflateRawSync,unzip,unzipSync,inflate,inflateSync,gunzip,gunzipSync,inflateRaw,inflateRawSync,brotliCompress,brotliCompressSync,brotliDecompress,brotliDecompressSync,zstdCompress,zstdCompressSync,zstdDecompress,zstdDecompressSync,createDeflate,createInflate,createDeflateRaw,createInflateRaw,createGzip,createGunzip,createUnzip,createBrotliCompress,createBrotliDecompress,createZstdCompress,createZstdDecompress,constants,codes
+names crc32,Deflate,Inflate,Gzip,Gunzip,DeflateRaw,InflateRaw,Unzip,BrotliCompress,BrotliDecompress,ZstdCompress,ZstdDecompress,deflate,deflateSync,gzip,gzipSync,deflateRaw,deflateRawSync,unzip,unzipSync,inflate,inflateSync,gunzip,gunzipSync,inflateRaw,inflateRawSync,brotliCompress,brotliCompressSync,brotliDecompress,brotliDecompressSync,zstdCompress,zstdCompressSync,zstdDecompress,zstdDecompressSync,createDeflate,createInflate,createDeflateRaw,createInflateRaw,createGzip,createGunzip,createUnzip,createBrotliCompress,createBrotliDecompress,createZstdCompress,createZstdDecompress,constants,codes,ZLIB_VERNUM
+legacy constants 36 false
+legacy desc {"value":4,"writable":false,"enumerable":false,"configurable":false}
+constants desc {"value":"object","writable":false,"enumerable":true,"configurable":false}
+codes {"0":"Z_OK","1":"Z_STREAM_END","2":"Z_NEED_DICT","Z_OK":0,"Z_STREAM_END":1,"Z_NEED_DICT":2,"Z_ERRNO":-1,"Z_STREAM_ERROR":-2,"Z_DATA_ERROR":-3,"Z_MEM_ERROR":-4,"Z_BUF_ERROR":-5,"Z_VERSION_ERROR":-6,"-1":"Z_ERRNO","-2":"Z_STREAM_ERROR","-3":"Z_DATA_ERROR","-4":"Z_MEM_ERROR","-5":"Z_BUF_ERROR","-6":"Z_VERSION_ERROR"} true {"value":"object","writable":false,"enumerable":true,"configurable":false}
+class Deflate Deflate 1 function Zlib Zlib true ["constructor"]
+class Inflate Inflate 1 function Zlib Zlib true ["constructor"]
+class Gzip Gzip 1 function Zlib Zlib true ["constructor"]
+class Gunzip Gunzip 1 function Zlib Zlib true ["constructor"]
+class DeflateRaw DeflateRaw 1 function Zlib Zlib true ["constructor"]
+class InflateRaw InflateRaw 1 function Zlib Zlib true ["constructor"]
+class Unzip Unzip 1 function Zlib Zlib true ["constructor"]
+class BrotliCompress BrotliCompress 1 function Brotli Brotli true ["constructor"]
+class BrotliDecompress BrotliDecompress 1 function Brotli Brotli true ["constructor"]
+class ZstdCompress ZstdCompress 1 function Zstd Zstd true ["constructor"]
+class ZstdDecompress ZstdDecompress 1 function Zstd Zstd true ["constructor"]
+fn deflate asyncBufferWrapper 3 {"e":true,"w":true,"c":true}
+fn deflateSync syncBufferWrapper 2 {"e":true,"w":true,"c":true}
+fn gzip asyncBufferWrapper 3 {"e":true,"w":true,"c":true}
+fn gzipSync syncBufferWrapper 2 {"e":true,"w":true,"c":true}
+fn unzip asyncBufferWrapper 3 {"e":true,"w":true,"c":true}
+fn unzipSync syncBufferWrapper 2 {"e":true,"w":true,"c":true}
+fn inflate asyncBufferWrapper 3 {"e":true,"w":true,"c":true}
+fn inflateSync syncBufferWrapper 2 {"e":true,"w":true,"c":true}
+fn gunzip asyncBufferWrapper 3 {"e":true,"w":true,"c":true}
+fn gunzipSync syncBufferWrapper 2 {"e":true,"w":true,"c":true}
+fn createDeflate value 1 {"e":true,"w":false,"c":true}
+fn createInflate value 1 {"e":true,"w":false,"c":true}
+fn createDeflateRaw value 1 {"e":true,"w":false,"c":true}
+fn createInflateRaw value 1 {"e":true,"w":false,"c":true}
+fn createGzip value 1 {"e":true,"w":false,"c":true}
+fn createGunzip value 1 {"e":true,"w":false,"c":true}
+fn createUnzip value 1 {"e":true,"w":false,"c":true}
+fn createBrotliCompress value 1 {"e":true,"w":false,"c":true}
+fn createBrotliDecompress value 1 {"e":true,"w":false,"c":true}
+fn createZstdCompress value 1 {"e":true,"w":false,"c":true}
+fn createZstdDecompress value 1 {"e":true,"w":false,"c":true}
+fn constants undefined undefined {"e":true,"w":false,"c":false}
+fn codes undefined undefined {"e":true,"w":false,"c":false}
+base proto ZlibBase 4 ["constructor","_closed","reset","_flush","_final","flush","close","_destroy","_transform","_processChunk"] true true
+zlib proto Zlib 2 ["constructor","params"]
+_closed desc true true function undefined get
+base method reset  0 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method _flush  1 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method _final  1 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method flush  2 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method close  1 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method _destroy  2 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method _transform  3 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+base method _processChunk  3 {"value":"function","writable":true,"enumerable":true,"configurable":true}
+params fn params 3
+own keys _writeState,_events,_readableState,_writableState,_maxListeners,_eventsCount,bytesWritten,_handle,_outBuffer,_outOffset,_chunkSize,_defaultFlushFlag,_finishFlushFlag,_defaultFullFlushFlag,_info,_maxOutputLength,_level,_strategy
+own symbols shapeMode,kCapture,kCallback,kError
+own handle object Zlib false Uint32Array 2 16384 0 16384 -1 0 0 4 3 undefined true 0
+handle keys onerror 1 zlibOnError true
+handle proto ["write","writeSync","close","init","params","reset","constructor","jsref"]
+closed null true true
+-- stream handle after write
+after write 3600 true onerror,buffer,cb,availOutBefore,availInBefore,inOff,flushFlag 3600 0 null
+after end 3600 true
+-- flush forms
+flush full+cb 2,9
+flush kind+cb 2,9
+flush cb only 3
+flush bad kind TypeError ERR_INVALID_ARG_TYPE The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined
+flush after end undefined
+flush after finish
+-- flush kinds bytes
+flush bytes 789c|ca48cdc9c90708|3000062c0215
+-- params
+params level RangeError ERR_OUT_OF_RANGE The value of "level" is out of range. It must be >= -1 and <= 9. Received 10
+params strategy RangeError ERR_OUT_OF_RANGE The value of "strategy" is out of range. It must be >= 0 and <= 4. Received 9
+params level type TypeError ERR_INVALID_ARG_TYPE The "level" argument must be of type number. Received type string ('x')
+params same no cb TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined
+params same 1 0
+params changed undefined 9 1
+params level 0 2
+params out d486723fcc41 true
+-- reset
+reset 9f8fb1ff29d9 second
+reset after close ok 
+-- close and destroy
+close cb true true
+close event true
+close during write Error [ERR_STREAM_PREMATURE_CLOSE]: Premature close null
+write cb after destroy ERR_STREAM_DESTROYED
+-- destroy mid write
+closed mid write null
+-- sync error order
+sync error order caught Z_DATA_ERROR true | after sync true | error event Z_DATA_ERROR | tick
+-- finishFlush async
+async sync-flush finish null 789c4a4c4a06000000ffff
+async full flush default null 789c4a4c4a06000000ffff0300024d0127
+-- processChunk legacy
+processChunk sync 402ef0d46173 true
+processChunk data 402ef0d46173
+processChunk cb
+-- processChunk closed
+closed cb called
+-- maxOutputLength
+sync over RangeError ERR_BUFFER_TOO_LARGE Cannot create a Buffer larger than 1000 bytes
+sync exact ok number
+sync chunked RangeError ERR_BUFFER_TOO_LARGE Cannot create a Buffer larger than 70000 bytes
+async over ERR_BUFFER_TOO_LARGE Cannot create a Buffer larger than 1000 bytes undefined
+async ok null 100000
+-- info option
+info sync buffer,engine Deflate 12 true
+info async null buffer,engine Gzip true
+-- input conversion
+sync string ok string
+sync buffer ok string
+sync arraybuffer ok string
+sync dataview ok string
+sync uint8 ok string
+sync uint16 ok string
+sync sab ok object
+sync number TypeError ERR_INVALID_ARG_TYPE The "buffer" argument must be of type string or an instance of Buffer, TypedArray, DataView, or ArrayBuffer. Received type number (5)
+sync undefined TypeError ERR_INVALID_ARG_TYPE The "buffer" argument must be of type string or an instance of Buffer, TypedArray, DataView, or ArrayBuffer. Received undefined
+sync null TypeError ERR_INVALID_ARG_TYPE The "buffer" argument must be of type string or an instance of Buffer, TypedArray, DataView, or ArrayBuffer. Received null
+sync object TypeError ERR_INVALID_ARG_TYPE The "buffer" argument must be of type string or an instance of Buffer, TypedArray, DataView, or ArrayBuffer. Received an instance of Object
+async no callback TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined
+async bad callback TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received type number (5)
+async bad callback 2 TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined
+async bad input TypeError ERR_INVALID_ARG_TYPE The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)
+async arraybuffer null 0a31ec92cf5e
+async dataview null 0a31ec92cf5e
+async uint16 null f7f0c7057b59
+-- callback shapes
+this in cb null 21 false
+error cb Z_DATA_ERROR -3 incorrect header check undefined
+empty unzip Z_BUF_ERROR unexpected end of file undefined
+empty inflate Z_BUF_ERROR unexpected end of file undefined
+empty deflate null 789c030000000001
+-- errors in streams
+gunzip errors Z_DATA_ERROR -3 incorrect header check true null
+gunzip close
+-- inflate trailing data
+trailing end early 13 false
+-- gunzip trailing
+gunzip garbage after member Error Z_DATA_ERROR incorrect header check
+gunzip zeros after member ok string
+inflate truncated Error Z_BUF_ERROR unexpected end of file
+truncated sync flush 0
+unzip data part one 
+unzip data part two
+unzip end
+-- backpressure
+backpressure total true
+-- pipe and writable
+pipe roundtrip true 0 true
+-- empty write and ends
+empty writes 789c030000000001
+write after end ok 
+write after end error ERR_STREAM_WRITE_AFTER_END
+-- crc32
+crc32 no arg TypeError ERR_INVALID_ARG_TYPE The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined
+crc32 number TypeError ERR_INVALID_ARG_TYPE The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (5)
+crc32 value type TypeError ERR_INVALID_ARG_TYPE The "value" argument must be of type number. Received type string ('x')
+crc32 value neg RangeError ERR_OUT_OF_RANGE The value of "value" is out of range. It must be >= 0 && <= 4294967295. Received -1
+crc32 value big RangeError ERR_OUT_OF_RANGE The value of "value" is out of range. It must be >= 0 && <= 4294967295. Received 4294967296
+crc32 value float RangeError ERR_OUT_OF_RANGE The value of "value" is out of range. It must be an integer. Received 1.5
+crc32 views 1438416925 4282505490 2882460411 608641629 0 3904355907 3310005809 crc32 1
