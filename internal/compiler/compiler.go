@@ -1365,10 +1365,8 @@ func (c *compiler) layout() {
 			UsesArguments:      f.usesArguments,
 			ArgumentsReg:       f.argumentsReg,
 			ArgsLengthOnly:     f.argsLenOnly,
-			FastForOf:          f.fastForOf,
 			MappedArgs:         f.mappedArgs,
 			SimpleParams:       f.simpleParams,
-			MappedParamSlots:   f.mappedParamSlots,
 			UsesSuper:          f.usesSuper,
 			UsesNewTarget:      f.usesNewTarget,
 			DerivedCtor:        f.derivedCtor,
@@ -1383,7 +1381,6 @@ func (c *compiler) layout() {
 			NoPrototype:        f.noPrototype,
 			Strict:             f.strict,
 			Upvalues:           f.upvals,
-			SelfName:           f.selfName,
 			SourceText:         f.source,
 			EnvRole:            f.envRole,
 			EnvShapeIdx:        f.envShapeIdx,
@@ -1391,10 +1388,12 @@ func (c *compiler) layout() {
 			SuperCallOK:        f.superCallOK,
 			NewTargetOK:        f.newTargetOK,
 			ArgumentsForbidden: f.argsForbidden,
-			PrivateNames:       f.privateNames,
 			Positions:          f.positions,
 			TopLevelEval:       f.topLevelEval,
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
+		}
+		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil {
+			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName, PrivateNames: f.privateNames}
 		}
 	}
 	c.art.Code = code

@@ -640,14 +640,14 @@ func (v *verifier) verifyFunc() error {
 			return err
 		}
 	}
-	for _, r := range fn.MappedParamSlots {
+	for _, r := range fn.MappedParamSlots() {
 		if r != ArgUnmapped {
 			if err := v.reg(int(r), "mapped parameter"); err != nil {
 				return err
 			}
 		}
 	}
-	for _, rg := range fn.FastForOf {
+	for _, rg := range fn.FastForOf() {
 		if rg.Start > rg.End || rg.End > fn.Length {
 			return fmt.Errorf("for-of region [%d, %d) outside the body", rg.Start, rg.End)
 		}

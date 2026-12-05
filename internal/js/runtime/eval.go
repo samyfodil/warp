@@ -558,7 +558,7 @@ func privNameKey(names []bytecode.PrivateName) string {
 // caller's nearest function env. Either way its names resolve out through the caller's lexical chain.
 func (vm *VM) directEvalString(source string, callerLex, callerThis, callerNewTarget, callerFuncObj value.Value, thisOwner evalThisOwner, cf *bytecode.FuncProto) (value.Value, error) {
 	callerStrict, superPropOK, superCallOK := cf.Strict, cf.SuperPropOK, cf.SuperCallOK
-	newTargetOK, argsForbidden, privateNames := cf.NewTargetOK, cf.ArgumentsForbidden, cf.PrivateNames
+	newTargetOK, argsForbidden, privateNames := cf.NewTargetOK, cf.ArgumentsForbidden, cf.PrivateNames()
 	key := directEvalKey{source, callerStrict, superPropOK, superCallOK, newTargetOK, argsForbidden, privNameKey(privateNames), vm.disabled}
 	art, ok := directEvalCacheGet(key)
 	if !ok {
