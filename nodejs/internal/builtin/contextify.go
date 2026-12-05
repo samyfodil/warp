@@ -76,6 +76,8 @@ type contextifyScript struct {
 	rejected bool
 }
 
+func (*contextifyScript) LibObject() {}
+
 func contextifyBinding(r *js.Runtime) (js.Value, error) {
 	o, err := r.NewObject()
 	if err != nil {

@@ -31,6 +31,8 @@ type iterData struct {
 	index  int
 }
 
+func (*iterData) LibObject() {}
+
 func (m *mod) params(this js.Value) (*paramsData, error) {
 	if d, ok := webidl.Data[*paramsData](m.r, this); ok {
 		return d, nil

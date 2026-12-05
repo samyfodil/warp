@@ -382,6 +382,8 @@ type headersIterator struct {
 	index int
 }
 
+func (*headersIterator) LibObject() {}
+
 var iteratorTarget = js.NewPrivate("fetch.iteratorTarget")
 
 func (s *state) defineHeaders() error {

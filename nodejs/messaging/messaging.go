@@ -381,13 +381,22 @@ func (b *state) isJSTransferable(o js.Value) (bool, error) {
 
 // isBaseObject is BaseObject::IsBaseObject: an object a binding made.
 func (b *state) isBaseObject(o js.Value) bool {
-	_, ok := b.r.HostData(o)
+	_, ok := b.bindingData(o)
 	return ok
+}
+
+// bindingData is the Go data of o when o is a binding's object, not one node's lib makes.
+func (b *state) bindingData(o js.Value) (any, bool) {
+	d, ok := b.r.HostData(o)
+	if _, lib := d.(goutil.LibObject); lib {
+		return nil, false
+	}
+	return d, ok
 }
 
 // transferModeOf is GetTransferMode: a port's, a cloneable binding object's, or a JS transferable's.
 func (b *state) transferModeOf(o js.Value) (uint32, error) {
-	if d, ok := b.r.HostData(o); ok {
+	if d, ok := b.bindingData(o); ok {
 		switch d := d.(type) {
 		case *port:
 			if d.detached() {
@@ -597,7 +606,7 @@ func (d *serializer) transferOrClone(o js.Value, clone bool) (string, bool, erro
 func (d *serializer) finish() error {
 	for i, o := range d.hosts {
 		transfer := d.firstCloned < 0 || i < d.firstCloned
-		if dd, ok := d.b.r.HostData(o); ok {
+		if dd, ok := d.b.bindingData(o); ok {
 			switch dd := dd.(type) {
 			case *port:
 				if !transfer {
