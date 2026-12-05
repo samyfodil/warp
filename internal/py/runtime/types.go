@@ -1039,7 +1039,7 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 		case "__bases__":
 			return r.clsField(ref, clsBases), nil
 		case "__module__":
-			if v, ok := r.dictGetStr(r.clsDict(ref), name); ok && r.isNativeAttr(v) {
+			if v, ok := r.dictGetStr(r.clsDict(ref), name); !ok || r.isNativeAttr(v) {
 				if m, ok := r.nativeModules[obj]; ok {
 					return r.newStr(m)
 				}

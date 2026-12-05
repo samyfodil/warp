@@ -41,12 +41,16 @@ func (r *Runtime) goClassBases(module, name string, bases Value, members []membe
 	if err != nil {
 		return Value{}, err
 	}
-	mod, err := r.newStr(module)
-	if err != nil {
-		return Value{}, err
-	}
-	if err := r.dictSetStr(mem.Ref(ns.Payload), "__module__", mod); err != nil {
-		return Value{}, err
+	// A static type named without a dot has no __module__ in its dict; type.__module__ answers
+	// builtins for it (nativeModules).
+	if module != "builtins" {
+		mod, err := r.newStr(module)
+		if err != nil {
+			return Value{}, err
+		}
+		if err := r.dictSetStr(mem.Ref(ns.Payload), "__module__", mod); err != nil {
+			return Value{}, err
+		}
 	}
 	for _, m := range members {
 		if err := r.dictSetStr(mem.Ref(ns.Payload), m.name, Value{Kind: model.KBuiltin, Payload: uint64(m.id)}); err != nil {
