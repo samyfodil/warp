@@ -230,6 +230,7 @@ type Memory struct {
 	// may be non-zero. Sweep's scan and the end-of-cycle reset skip every word whose summary bit is
 	// clear. markSum is reset with the marks; pinSum only ever gains bits.
 	markSum, pinSum []uint64
+	released        bool // Release gave the backing back
 
 	// reserve is the full-cap address-space reservation `mem` is a prefix of (nil where the platform
 	// could not make one — then mem is an ordinary Go slice and grow copies). See reserve().
@@ -336,17 +337,29 @@ func newMemory(name string, capBytes, maxStack int, reserved bool) *Memory {
 
 // Release gives the arena's memory back to the system now, as V8's Isolate::Dispose frees its heap,
 // rather than once m is unreachable, when the address space goes back as before. m must not be used
-// afterwards. The header's page stays: another goroutine's interrupt may still write it.
+// afterwards. The header's page stays, since another goroutine's interrupt may still write it, but it
+// names no runner to preempt any more. Where the system refuses, the memory goes back as before.
 func (m *Memory) Release() {
-	ps := uintptr(os.Getpagesize())
-	keep := min((HeaderSize+ps-1)&^(ps-1), uintptr(len(m.mem)))
-	if m.reserve == nil {
-		m.mem = append([]byte(nil), m.mem[:keep]...)
-		m.publishInterruptWord()
+	if m.released {
 		return
 	}
-	decommit(m.reserve[keep:len(m.mem)])
-	m.mem = m.mem[:keep:keep]
+	m.ForgetRunner()
+	ps := uintptr(os.Getpagesize())
+	keep := min((HeaderSize+ps-1)&^(ps-1), uintptr(len(m.mem)))
+	if m.reserve != nil {
+		if decommit(m.reserve[keep:]) != nil {
+			return
+		}
+		m.mem = m.mem[:keep:keep]
+	} else {
+		m.mem = make([]byte, keep)
+		m.publishInterruptWord()
+	}
+	m.markBits, m.pinBits, m.markSum, m.pinSum = nil, nil, nil, nil
+	m.free = nil
+	clear(m.freeLarge[:])
+	m.births, m.remembered, m.young = nil, nil, nil
+	m.released = true
 }
 
 // Alloc allocates a heap cell with the given tag and bodyBytes of body.
@@ -1232,7 +1245,10 @@ func (m *Memory) grow(need uintptr) bool {
 		m.mem = m.reserve[:n:n] // same memory, so no copy and no relocation
 	} else {
 		nm := make([]byte, n)
-		copy(nm, m.mem)
+		copy(nm[:HdrInterrupt], m.mem[:HdrInterrupt])
+		copy(nm[HdrGPreempt+8:], m.mem[HdrGPreempt+8:])
+		atomic.StoreUint64((*uint64)(unsafe.Pointer(&nm[HdrInterrupt])), atomic.LoadUint64((*uint64)(unsafe.Pointer(&m.mem[HdrInterrupt]))))
+		atomic.StorePointer((*unsafe.Pointer)(unsafe.Pointer(&nm[HdrGPreempt])), atomic.LoadPointer((*unsafe.Pointer)(unsafe.Pointer(&m.mem[HdrGPreempt]))))
 		m.mem = nm
 		m.publishInterruptWord()
 	}
@@ -1320,11 +1336,17 @@ func preemptRunner(intr unsafe.Pointer) {
 // PreemptRunner asks the goroutine that last entered native code over this memory to take a yield
 // exit at its next back edge, without an interrupt: its owner then decides why (a thread switch,
 // docs/56 §7.46). Safe from any goroutine.
-func (m *Memory) PreemptRunner() { preemptRunner(atomic.LoadPointer(&m.intrPtr)) }
+func (m *Memory) PreemptRunner() {
+	atomic.AddInt32(&m.requesting, 1)
+	preemptRunner(atomic.LoadPointer(&m.intrPtr))
+	atomic.AddInt32(&m.requesting, -1)
+}
 
-// ForgetRunner clears the goroutine RunAt recorded, before that goroutine ends.
+// ForgetRunner clears the goroutine RunAt recorded, before that goroutine ends, and waits out the
+// requests that may have read it already, so none writes the goroutine after.
 func (m *Memory) ForgetRunner() {
 	atomic.StorePointer((*unsafe.Pointer)(unsafe.Add(atomic.LoadPointer(&m.intrPtr), HdrGPreempt-HdrInterrupt)), nil)
+	m.settle()
 }
 
 // ClearInterrupt withdraws a request (the owner, between runs). A word already clear is not
@@ -1337,7 +1359,9 @@ func (m *Memory) ClearInterrupt() {
 
 // InterruptPending reports whether a request, or the word code polls, is set for ClearInterrupt to clear.
 func (m *Memory) InterruptPending() bool {
-	return atomic.LoadUint32(&m.intrReq) != 0 || atomic.LoadUint32((*uint32)(atomic.LoadPointer(&m.intrPtr))) != 0
+	pending := atomic.LoadUint32(&m.intrReq) != 0 || atomic.LoadUint32((*uint32)(atomic.LoadPointer(&m.intrPtr))) != 0
+	runtime.KeepAlive(m) // the word lies in a backing m's cleanup gives back
+	return pending
 }
 
 func (m *Memory) clearInterrupt() {

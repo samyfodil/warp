@@ -4,7 +4,9 @@ package mem
 
 import (
 	"runtime"
+	"sync/atomic"
 	"testing"
+	"unsafe"
 )
 
 // TestArenaCapBoundsProcessRSS pins the point of the arena cap: a hostile program that fills the
@@ -71,5 +73,33 @@ func TestReleaseGivesTheArenaBack(t *testing.T) {
 	if !m.InterruptRequested() {
 		t.Fatal("an interrupt after Release was lost")
 	}
+	m.Release()
+	if m.markBits != nil || len(m.mem) > HeaderSize+65536 {
+		t.Fatalf("a second Release left %d bytes and %d mark words", len(m.mem), len(m.markBits))
+	}
 	runtime.KeepAlive(m)
+}
+
+var staleRunner uintptr
+
+// TestReleaseForgetsTheRunner: after Release, an interrupt from another goroutine no longer writes
+// the preemption word of the goroutine that last ran the arena's code, which may run something else
+// by then. Ablate by dropping Release's ForgetRunner.
+func TestReleaseForgetsTheRunner(t *testing.T) {
+	old := atomic.LoadUintptr(&preemptValue)
+	SetPreemptValue(0xdead)
+	defer SetPreemptValue(old)
+	m := New(16<<20, 1<<20)
+	atomic.StorePointer((*unsafe.Pointer)(unsafe.Add(atomic.LoadPointer(&m.intrPtr), HdrGPreempt-HdrInterrupt)), unsafe.Pointer(&staleRunner))
+	m.RequestInterrupt()
+	if atomic.LoadUintptr(&staleRunner) != 0xdead {
+		t.Fatal("the probe's runner word was not written before Release")
+	}
+	atomic.StoreUintptr(&staleRunner, 0)
+	m.Release()
+	m.RequestInterrupt()
+	m.PreemptRunner()
+	if v := atomic.LoadUintptr(&staleRunner); v != 0 {
+		t.Fatalf("an interrupt after Release wrote the old runner's word: %#x", v)
+	}
 }

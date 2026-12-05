@@ -11,6 +11,6 @@ func commit([]byte, uintptr) bool { return true }
 
 func unreserve([]byte) {}
 
-func decommit([]byte) {}
+func decommit([]byte) error { return nil }
 
 func releaseWith(*Memory, []byte) {}
