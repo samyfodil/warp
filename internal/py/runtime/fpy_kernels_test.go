@@ -14,7 +14,7 @@ import (
 // TestFpyKernels runs each case's kernel on the values its lambda makes and checks the answer and the
 // receiver's state after against what CPython 3.12.3 made of the same call (fpy_cases_test.go): a
 // case flagged A must be answered, D must be declined, ? may be either.
-var fpyAddr = regexp.MustCompile(` at 0x[0-9a-f]+`)
+var fpyAddr = regexp.MustCompile(` at 0x[0-9a-fA-F]+`)
 
 func TestFpyKernels(t *testing.T) {
 	r, _ := kernelRuntime(t)

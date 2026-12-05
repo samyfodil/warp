@@ -71,7 +71,7 @@ type iocpOverlapped struct {
 
 func (o *iocpOverlapped) release(r *Runtime, obj mem.Ref) {
 	if err := o.op.Close(o.typ != ovNotStarted); err != nil {
-		r.unraisable(None, raise("RuntimeError", "<_overlapped.Overlapped object at %#x> still has pending operation at deallocation, the process may crash", uint64(obj)))
+		r.unraisable(None, raise("RuntimeError", "<_overlapped.Overlapped object at %s> still has pending operation at deallocation, the process may crash", pointerHex(uint64(obj))))
 	}
 	o.letGo()
 }

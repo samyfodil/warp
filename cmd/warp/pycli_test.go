@@ -105,7 +105,7 @@ func TestPyREPL(t *testing.T) {
 	wantOut, _ := os.ReadFile("testdata/pycli/repl.stdout")
 	wantErr, _ := os.ReadFile("testdata/pycli/repl.stderr")
 	out, stderr, code := warpIn(t, ".", string(in), nil, "py", "-i", "-q")
-	out = regexp.MustCompile(` at 0x[0-9a-f]+`).ReplaceAllString(out, "")
+	out = regexp.MustCompile(` at 0x[0-9a-fA-F]+`).ReplaceAllString(out, "")
 	if out != pyLines(string(wantOut)) || stderr != pyLines(string(wantErr)) || code != 0 {
 		t.Errorf("status %d\n--- stdout\n%s--- want\n%s--- stderr\n%s--- want\n%s", code, out, wantOut, stderr, wantErr)
 	}

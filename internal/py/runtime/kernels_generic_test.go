@@ -104,7 +104,7 @@ def gen_fresh(x):
     return _copy.deepcopy(x)
 `
 
-var genericAddr = regexp.MustCompile(` at 0x[0-9a-f]+`)
+var genericAddr = regexp.MustCompile(` at 0x[0-9a-fA-F]+`)
 
 // genericHolders are the types whose methods' kernels run on gen_selfs's values of the type.
 var genericHolders = map[string]bool{

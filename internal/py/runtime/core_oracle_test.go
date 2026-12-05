@@ -16,7 +16,7 @@ import (
 var coreOracleHolder = flag.String("oracle.holder", "", "run TestCoreOracle for this holder only")
 
 // oracleAddr is the address a default repr shows, which differs between two fresh objects.
-var oracleAddr = regexp.MustCompile(` at 0x[0-9a-f]+`)
+var oracleAddr = regexp.MustCompile(` at 0x[0-9a-fA-F]+`)
 
 // coreModules are the holders that are modules: their functions take no receiver.
 var coreModules = map[string]bool{"builtins": true, "math": true}

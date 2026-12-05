@@ -10,7 +10,7 @@ import re
 import sys
 
 VERDICTS = ("pass", "fail", "error", "skip", "xfail", "xpass")
-ADDRESS = re.compile(r" at 0x[0-9a-f]+")
+ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
 
 
 def rows(d, m):

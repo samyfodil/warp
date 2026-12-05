@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	goruntime "runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -1519,12 +1520,24 @@ func (r *Runtime) sliceIndex(v Value, n int) (int, error) {
 	return int(min(i, int64(n))), nil
 }
 
-// idHex is the address CPython's default reprs print: hex(id(v)).
+// idHex is the address CPython's default reprs print, id(v) as its %p writes it.
 func idHex(v Value) string {
 	if id, ok := smallID(v); ok {
-		return fmt.Sprintf("%#x", id)
+		return pointerHex(uint64(id))
 	}
-	return fmt.Sprintf("%#x", bigID(v))
+	if goruntime.GOOS == "windows" {
+		return "0x" + strings.ToUpper(bigID(v).Text(16))
+	}
+	return "0x" + bigID(v).Text(16)
+}
+
+// pointerHex is CPython's %p of p: 0x and lower-case digits, or on Windows, as the C runtime CPython
+// builds with writes it, 16 upper-case digits.
+func pointerHex(p uint64) string {
+	if goruntime.GOOS == "windows" {
+		return fmt.Sprintf("0x%016X", p)
+	}
+	return fmt.Sprintf("%#x", p)
 }
 
 // enumerateCall is enumerate_vectorcall's hand-written parser of enumerate(iterable, start=0).
