@@ -78,6 +78,29 @@ func (vm *VM) privateSymDelete(o, k value.Value) {
 	}
 }
 
+// PrivateSymbolGet is o[k] for k a private symbol, which no code can see: o's own element, undefined
+// and not found when o has none or is a primitive. ok is false when k is not a private symbol.
+func (vm *VM) PrivateSymbolGet(o, k value.Value) (v value.Value, found, ok bool) {
+	if !vm.isPrivateSymbol(k) {
+		return value.Undefined, false, false
+	}
+	if o.IsObjectLike() {
+		if box, has := vm.privateEntry(o.Ref(), k.Ref()); has {
+			return vm.readBox(box), true, true
+		}
+	}
+	return value.Undefined, false, true
+}
+
+// PrivateSymbolPut is o[k] = v for k a private symbol, as [[Set]] does it, running no code. ok is
+// false when k is not a private symbol.
+func (vm *VM) PrivateSymbolPut(o, k, v value.Value) (ok bool, err error) {
+	if !vm.isPrivateSymbol(k) {
+		return false, nil
+	}
+	return true, vm.privateSymPut(o, k, v)
+}
+
 func (vm *VM) privateSymHas(o, k value.Value) bool {
 	if !o.IsObjectLike() {
 		return false

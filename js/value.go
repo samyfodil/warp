@@ -515,6 +515,9 @@ func (v Value) GetKey(key Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
+	if x, _, ok := v.r.vm.PrivateSymbolGet(v.val(), k); ok {
+		return v.r.wrap(x)
+	}
 	return v.r.op(func() (value.Value, error) { return v.r.vm.ObjectGet(v.val(), k) })
 }
 
@@ -619,7 +622,7 @@ func (v Value) SetKey(key Value, x any) error {
 	if err != nil {
 		return err
 	}
-	return v.r.opErr(func() error { return v.r.vm.ObjectSet(v.val(), k, val.val()) })
+	return v.setKey(k, val.val())
 }
 
 // SetKeyValue is SetKey for an x that is already a Value: it boxes nothing, where SetKey's any
@@ -639,7 +642,17 @@ func (v Value) SetKeyValue(key, x Value) error {
 	if err != nil {
 		return err
 	}
-	return v.r.opErr(func() error { return v.r.vm.ObjectSet(v.val(), k, val) })
+	return v.setKey(k, val)
+}
+
+// setKey is v[k] = x. A private symbol's element is set with no call into JS: it runs no code.
+func (v Value) setKey(k, x value.Value) error {
+	if v.IsObject() {
+		if ok, err := v.r.vm.PrivateSymbolPut(v.val(), k, x); ok {
+			return v.r.convertErr(err)
+		}
+	}
+	return v.r.opErr(func() error { return v.r.vm.ObjectSet(v.val(), k, x) })
 }
 
 // SetValue is Set for an x that is already a Value, boxing nothing.
@@ -898,6 +911,13 @@ func (v Value) OwnDataProperty(key Value) (val Value, isData, found bool, err er
 	k, err := r.raw(key)
 	if err != nil {
 		return Value{}, false, false, err
+	}
+	if x, has, ok := r.vm.PrivateSymbolGet(v.val(), k); ok {
+		if !has {
+			return Value{}, false, false, nil
+		}
+		val, err = r.wrap(x)
+		return val, true, true, err
 	}
 	var raw value.Value
 	if err = r.opErr(func() (e error) {
