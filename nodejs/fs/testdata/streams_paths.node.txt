@@ -145,4 +145,11 @@ after destroy true Error|EBADF|file closed
 fh with fs throws Error|ERR_METHOD_NOT_IMPLEMENTED|The FileHandle with fs method is not implemented throws Error|ERR_METHOD_NOT_IMPLEMENTED|The FileHandle with fs method is not implemented
 refs released Error|EBADF|file closed
 fh stream events data:26 true
+again open:w:666 write:a done:a cb-a write:b done:b cb-b:ERR_STREAM_DESTROYED close error:ERR_STREAM_DESTROYED close event "ab"
+again real open ready kConstruct kIoDone error close "ab"
+end x RangeError|ERR_OUT_OF_RANGE|The value of "size" is out of range. It must be >= 0 && <= 9007199254740991. Received NaN
+no Buffer abcd
+shared _construct true
+close listener ReadStream "bound " 1 false
+close listener RS "bound close" 2 false
 all done

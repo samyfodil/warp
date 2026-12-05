@@ -27,9 +27,10 @@ type streams struct {
 	openRead, openWrite                                 js.Value
 	readStream, writeStream                             js.Value
 	fhFulfilled, fhRejected                             js.Value
+	functionBind, constructFn                           js.Value
 
-	openDone, emitOverride, readDone, writeDone, ioDone, ioClosed, flushed, closed, boundClose *js.FunctionTemplate
-	fhOpen, fhClose, fhFsync, fhRead, fhWrite, fhWritev                                        *js.FunctionTemplate
+	openDone, emitOverride, readDone, writeDone, ioDone, ioClosed, flushed, closed *js.FunctionTemplate
+	fhOpen, fhClose, fhFsync, fhRead, fhWrite, fhWritev                            *js.FunctionTemplate
 }
 
 func (s *streams) bind(t *js.FunctionTemplate, vals ...js.Value) (js.Value, error) {
@@ -111,6 +112,13 @@ func (s *streams) load() error {
 	if err != nil {
 		return err
 	}
+	prim, err := builtin.Primordials(r)
+	if err != nil {
+		return err
+	}
+	if s.functionBind = get(prim, "FunctionPrototypeBind"); err != nil {
+		return err
+	}
 	for _, k := range []struct {
 		slot *js.Value
 		name string
@@ -135,7 +143,6 @@ func (s *streams) load() error {
 		{&s.ioClosed, "", 1, s.onIoClosed},
 		{&s.flushed, "", 1, s.onFlushed},
 		{&s.closed, "", 1, s.onClosed},
-		{&s.boundClose, "bound ", 0, s.onBoundClose},
 		{&s.fhOpen, "open", 4, s.fhOpenOp},
 		{&s.fhClose, "close", 2, s.fhCloseOp},
 		{&s.fhFsync, "fsync", 2, s.fhFsyncOp},
@@ -171,6 +178,11 @@ func (s *streams) load() error {
 		}
 		*o.slot = f.Keep()
 	}
+	construct, err := r.NewScopedMethod("_construct", 1, s.construct)
+	if err != nil {
+		return err
+	}
+	s.constructFn = construct.Keep()
 	if err := s.defineRead(); err != nil {
 		return err
 	}
@@ -184,8 +196,8 @@ type method struct {
 	fn        js.Func
 }
 
-// defineClass makes the constructor name over base, with the autoClose accessor, open, then methods,
-// then pending, in the order node defines them.
+// defineClass makes the constructor name over base, with the autoClose accessor, open, the _construct
+// both classes share, then methods, then pending, in the order node defines them.
 func (s *streams) defineClass(name string, ctor js.Func, base, open js.Value, autoClose string, methods []method) (js.Value, error) {
 	r := s.r
 	class, err := r.NewScopedConstructor(name, ctor)
@@ -236,6 +248,9 @@ func (s *streams) defineClass(name string, ctor js.Func, base, open js.Value, au
 	if err := proto.DefineDataProperty("open", open, true, true, true); err != nil {
 		return js.Value{}, err
 	}
+	if err := proto.DefineDataProperty("_construct", s.constructFn, true, true, true); err != nil {
+		return js.Value{}, err
+	}
 	for _, m := range methods {
 		var fn js.Value
 		if m.fn == nil {
@@ -261,7 +276,6 @@ func (s *streams) defineClass(name string, ctor js.Func, base, open js.Value, au
 
 func (s *streams) defineRead() error {
 	class, err := s.defineClass("ReadStream", s.constructRead, s.readable, s.openRead, "_readableState", []method{
-		{"_construct", "_construct", 1, s.construct},
 		{"_read", "", 1, s.read},
 		{"_destroy", "", 2, s.destroy},
 		{"close", "", 1, s.closeRead},
@@ -272,7 +286,6 @@ func (s *streams) defineRead() error {
 
 func (s *streams) defineWrite() error {
 	class, err := s.defineClass("WriteStream", s.constructWrite, s.writable, s.openWrite, "_writableState", []method{
-		{"_construct", "_construct", 1, s.construct},
 		{"_write", "", 3, s.write},
 		{"_writev", "", 2, s.writev},
 		{"_destroy", "", 2, s.destroy},
@@ -346,7 +359,7 @@ func (s *streams) importHandle(stream, handle js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	bound, err := s.bind(s.boundClose, stream, closeFn)
+	bound, err := s.functionBind.Call(js.Value{}, closeFn, stream)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -782,7 +795,7 @@ func (s *streams) read(c js.FunctionCall) (js.Value, error) {
 		_, err := a.invoke(this, "push", a.null())
 		return js.Value{}, err
 	}
-	buf, err := buffer.Alloc(s.r, int(n))
+	buf, err := buffer.AllocUnsafeSlow(s.r, a.val(n))
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -848,7 +861,7 @@ func (s *streams) onRead(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !bytesRead.StrictEquals(length) {
-		dst, err := buffer.Alloc(s.r, int(n))
+		dst, err := buffer.AllocUnsafeSlow(s.r, bytesRead)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -980,11 +993,6 @@ func (s *streams) closeWrite(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, err
 }
 
-func (s *streams) onBoundClose(c js.FunctionCall) (js.Value, error) {
-	_, err := field(c, 1).Call(field(c, 0), c.Arguments...)
-	return js.Value{}, err
-}
-
 // writeAll is writeAll and writevAll: one fs.write (or fs.writev) of data, continued by onWrite
 // until size bytes are written.
 func (s *streams) writeAll(stream, data, size, pos, cb js.Value, retries float64, vectored bool) error {
@@ -1072,7 +1080,7 @@ func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 	case size != 0 && !math.IsNaN(size):
 		var next js.Value
 		if vectored {
-			bufCtor, err := a.r.Get("Buffer")
+			bufCtor, err := buffer.Constructor(a.r)
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -1101,11 +1109,11 @@ func (s *streams) onIODone(c js.FunctionCall) (js.Value, error) {
 	if err := s.setIO(stream, false); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := cb.Call(js.Value{}, er); err != nil {
+	destroyed, err := stream.Get("destroyed")
+	if err != nil {
 		return js.Value{}, err
 	}
-	destroyed, err := stream.Get("destroyed")
-	if err != nil || !destroyed.ToBoolean() {
+	if _, err := cb.Call(js.Value{}, er); err != nil || !destroyed.ToBoolean() {
 		return js.Value{}, err
 	}
 	return js.Value{}, s.emit(stream, s.kIoDone, er)

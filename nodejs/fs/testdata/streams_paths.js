@@ -1,6 +1,8 @@
 // fs streams, every path of lib/internal/fs/streams.js: the classes' shape, option validation, the
 // fs override (short reads and writes, EAGAIN, errors, writev only), a patched open(), destroying
-// during I/O, flush, autoClose false, signal, emitClose, positions, and FileHandle streams.
+// during I/O (a write callback that writes again and destroys), flush, autoClose false, signal,
+// emitClose, positions, a read size that is no number, the writev retry with no global Buffer, and
+// FileHandle streams with their bound close listener.
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -249,7 +251,9 @@ task('emitClose, signal', (done) => {
   rs.on('close', () => ev.push('close'));
   rs.on('end', () => ev.push('end'));
   rs.resume();
-  rs.on('end', () => setTimeout(() => {
+  // closed is set once the descriptor is closed, which emits nothing: wait for it.
+  const closed = () => {
+    if (!rs.closed) return setTimeout(closed, 5);
     print('emitClose false', ev.join(','), rs.destroyed, rs.closed);
     const ac = new AbortController();
     const r2 = fs.createReadStream(p('abc.txt'), { signal: ac.signal });
@@ -257,7 +261,8 @@ task('emitClose, signal', (done) => {
     r2.on('error', (e) => ev2.push('error:' + E(e)));
     r2.on('close', () => { print('signal', ev2.join(','), r2.destroyed); done(); });
     ac.abort();
-  }, 10));
+  };
+  rs.on('end', closed);
 });
 
 task('rs.close', (done) => {
@@ -618,6 +623,96 @@ task('filehandle closed before read', async (done) => {
   rs.on('error', (e) => ev.push('error:' + E(e)));
   rs.on('data', (c) => ev.push('data:' + c.length));
   rs.on('close', () => { print('fh stream events', ev.join(','), rs.destroyed); done(); });
+});
+
+task('write callback writes again, then destroys', (done) => {
+  const log = [];
+  const f = p('again.txt');
+  const ws = fs.createWriteStream(f, { fs: wrapFs(log, {
+    write(fd, buf, off, len, pos, cb) {
+      const s = buf.toString('latin1', off, off + len);
+      log.push('write:' + s);
+      setTimeout(() => fs.write(fd, buf, off, len, pos, (e, n, b) => { log.push('done:' + s); cb(e, n, b); }), 20);
+    },
+  }) });
+  ws.write('a', () => {
+    log.push('cb-a');
+    ws.write('b', (e) => log.push('cb-b:' + (e && e.code)));
+    ws.destroy();
+  });
+  ws.on('error', (e) => log.push('error:' + e.code));
+  ws.on('close', () => {
+    log.push('close event');
+    setTimeout(() => { print('again', log.join(' '), JSON.stringify(fs.readFileSync(f, 'latin1'))); done(); }, 60);
+  });
+});
+
+task('write callback writes again, then destroys, real fs', (done) => {
+  const f = p('again-real.txt');
+  const ws = fs.createWriteStream(f);
+  const ev = [];
+  const emit = ws.emit;
+  ws.emit = function(e, ...args) {
+    ev.push(typeof e === 'symbol' ? e.description : e);
+    return emit.call(this, e, ...args);
+  };
+  ws.on('open', () => ws.write('a', () => { ws.write('b'); ws.destroy(); }));
+  ws.on('error', () => {});
+  ws.on('close', () => setTimeout(() => {
+    print('again real', ev.join(' '), JSON.stringify(fs.readFileSync(f, 'latin1')));
+    done();
+  }, 50));
+});
+
+task('read end not a number', (done) => {
+  const rs = fs.createReadStream(p('abc.txt'));
+  rs.end = 'x';
+  rs.on('data', (d) => print('end x data', String(d)));
+  rs.on('error', (e) => print('end x', E(e)));
+  rs.on('close', done);
+});
+
+task('writev retry without a global Buffer', (done) => {
+  const saved = globalThis.Buffer;
+  let first = true;
+  const f = p('nobuffer.txt');
+  const ws = fs.createWriteStream(f, { fs: {
+    open: (...a) => fs.open(...a),
+    writev(fd, bufs, pos, cb) {
+      if (!first) return fs.writev(fd, bufs, pos, cb);
+      first = false;
+      delete globalThis.Buffer;
+      fs.writev(fd, [bufs[0].subarray(0, 1)], pos, (e, n) => cb(e, n, bufs));
+    },
+    close: (fd, cb) => fs.close(fd, cb),
+  } });
+  ws.on('error', (e) => { globalThis.Buffer = saved; print('no Buffer error', E(e)); });
+  ws.on('close', () => {
+    globalThis.Buffer = saved;
+    print('no Buffer', fs.readFileSync(f, 'latin1'));
+    done();
+  });
+  ws.cork();
+  ws.write('ab');
+  ws.write('cd');
+  ws.uncork();
+  ws.end();
+});
+
+task('filehandle close listener, shared _construct', async (done) => {
+  print('shared _construct', fs.ReadStream.prototype._construct === fs.WriteStream.prototype._construct);
+  class RS extends fs.ReadStream {
+    close(a, b) { return super.close(a); }
+  }
+  for (const C of [fs.ReadStream, RS]) {
+    const fh = await fsp.open(p('abc.txt'), 'r');
+    const rs = new C(undefined, { fd: fh });
+    const l = fh.listeners('close');
+    const b = l[l.length - 1];
+    print('close listener', C.name, JSON.stringify(b.name), b.length, 'prototype' in b);
+    await new Promise((resolve) => { rs.on('close', resolve); rs.resume(); });
+  }
+  done();
 });
 
 (async () => {
