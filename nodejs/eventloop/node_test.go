@@ -31,6 +31,11 @@ func TestAsyncLocalStorageHot(t *testing.T) { nodetest.Check(t, "testdata/als_ho
 // nodeTiming's milestones, event-loop utilization, timerify and the globals.
 func TestPerfHooks(t *testing.T) { nodetest.Check(t, "testdata/perf.js", nil) }
 
+// createHistogram and monitorEventLoopDelay: the values, bucket precision and percentiles node's
+// HdrHistogram gives, the handles' shapes, clones that share a histogram, and the delay monitor's
+// timer as a handle wrap.
+func TestHistogram(t *testing.T) { nodetest.Check(t, "testdata/histogram.js", nil) }
+
 // vm.compileFunction and vm.Script: a function compiled from a body and parameter names (its
 // source text, context extensions, a body that cannot close it early), and frames placed by a script
 // origin's offsets.

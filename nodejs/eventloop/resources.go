@@ -18,7 +18,7 @@ var wrapNames = map[string]string{
 	"FSREQCALLBACK": "FSReqCallback", "FSREQPROMISE": "FSReqPromise", "GETADDRINFOREQWRAP": "GetAddrInfoReqWrap",
 	"GETNAMEINFOREQWRAP": "GetNameInfoReqWrap", "QUERYWRAP": "QueryWrap", "TCPCONNECTWRAP": "ConnectWrap",
 	"PIPECONNECTWRAP": "ConnectWrap", "SHUTDOWNWRAP": "SimpleShutdownWrap", "WRITEWRAP": "SimpleWriteWrap",
-	"UDPSENDWRAP": "SendWrap",
+	"UDPSENDWRAP": "SendWrap", "ELDHISTOGRAM": "IntervalHistogram",
 }
 
 // TrackHandleWrap is TrackHandle for w, named as node names its provider's wraps.

@@ -898,7 +898,8 @@ const loopClockGrain = time.Millisecond
 // A timer due in 1ms waits at most 1ms and never a negative time, which poll takes as forever:
 // the busy goroutines get the test's goroutine preempted at arbitrary points of pollTimeout.
 func TestPollTimeoutNotPastTheExpiry(t *testing.T) {
-	loop := &EventLoop{base: nodehost.Hrtime(), canRun: 1, timerActive: true, timerRefed: true}
+	loop := &EventLoop{base: nodehost.Hrtime(), canRun: 1}
+	loop.timer.refed = true
 	stop := make(chan struct{})
 	defer close(stop)
 	for range runtime.GOMAXPROCS(0) {
@@ -914,7 +915,7 @@ func TestPollTimeoutNotPastTheExpiry(t *testing.T) {
 	}
 	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); {
 		loop.updateTime()
-		loop.timerExpiry = loop.now + 1
+		loop.scheduleTimer(1)
 		if d, block := loop.pollTimeout(); block && (d <= 0 || d > time.Millisecond) {
 			t.Fatalf("a timer due in 1ms waits %v", d)
 		}

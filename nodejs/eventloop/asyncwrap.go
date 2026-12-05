@@ -595,6 +595,53 @@ func (w *AsyncWrap) Object() js.Value {
 // a handle once closed, a request done, an object only JS keeps alive.
 func (w *AsyncWrap) MakeWeak() { w.object.SetWeak() }
 
+// OnCollect runs fn once the collector has taken obj, as BaseObject's weak callback runs
+// OnGCCollect: an open handle wrap's closes its handle then.
+func (loop *EventLoop) OnCollect(obj js.Value, fn func() error) error {
+	r := loop.vm
+	if loop.collectFns == nil {
+		prim, err := builtin.Primordials(r)
+		if err != nil {
+			return err
+		}
+		ctor, err := prim.Get("FinalizationRegistry")
+		if err != nil {
+			return err
+		}
+		if loop.collectRegister, err = prim.Get("FinalizationRegistryPrototypeRegister"); err != nil {
+			return err
+		}
+		cleanup, err := r.NewFunction("", func(call js.FunctionCall) (js.Value, error) {
+			id, _ := call.Argument(0).ToNumber()
+			f := loop.collectFns[id]
+			delete(loop.collectFns, id)
+			if f == nil {
+				return js.Value{}, nil
+			}
+			return js.Value{}, f()
+		})
+		if err != nil {
+			return err
+		}
+		reg, err := r.New(ctor, cleanup)
+		if err != nil {
+			return err
+		}
+		loop.collected, loop.collectRegister = reg.Keep(), loop.collectRegister.Keep()
+		loop.collectFns = map[float64]func() error{}
+	}
+	loop.collectSeq++
+	id, err := r.ToValue(loop.collectSeq)
+	if err != nil {
+		return err
+	}
+	if _, err := r.Call(loop.collectRegister, js.Value{}, loop.collected, obj, id); err != nil {
+		return err
+	}
+	loop.collectFns[loop.collectSeq] = fn
+	return nil
+}
+
 // ClearWeak keeps the object alive again until MakeWeak, while it has work in flight.
 func (w *AsyncWrap) ClearWeak() { w.object.ClearWeak() }
 

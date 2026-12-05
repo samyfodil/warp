@@ -84,17 +84,21 @@ type EventLoop struct {
 	timers           js.Value // the timers module
 	processTimers    js.Value // setupTimers' callbacks
 	processImmediate js.Value
-	immediateInfo    js.Value // Uint32Array: kCount, kRefCount, kHasOutstanding
-	timeoutInfo      js.Value // Int32Array: the refed timers
-	timerActive      bool     // the timer handle is started
-	timerRefed       bool     // uv_ref'd: it keeps the loop alive
-	timerExpiry      float64  // loop time it fires at
-	immediateIdle    bool     // toggleImmediateRef: refed immediates keep the loop from blocking or ending
+	immediateInfo    js.Value   // Uint32Array: kCount, kRefCount, kHasOutstanding
+	timeoutInfo      js.Value   // Int32Array: the refed timers
+	timer            uvTimer    // Environment's timer handle: processTimers' (scheduleTimer, toggleTimerRef)
+	uvTimers         []*uvTimer // the started libuv timers, the timer handle among them (uv__run_timers' heap)
+	timerSeq         uint64     // libuv's timer_counter: the start order that breaks an expiry tie
+	immediateIdle    bool       // toggleImmediateRef: refed immediates keep the loop from blocking or ending
 	nativeImmediates []func() error
 	io               *poller        // the descriptors IOWatchers wait on (io.go)
 	closing          []func() error // close callbacks, run in the closing phase (uv__run_closing_handles)
 	async            *asyncHooks    // Environment::AsyncHooks, made with internalBinding('async_wrap')
-	mainResource     js.Value       // the resource of the main script's callback scope
+	collected        js.Value       // the FinalizationRegistry behind OnCollect, and its register
+	collectRegister  js.Value
+	collectFns       map[float64]func() error
+	collectSeq       float64
+	mainResource     js.Value // the resource of the main script's callback scope
 
 	// performance: the milestones (ns on the hrtime clock, -1 unset) and the arrays node's lib
 	// reads them through; the loop metrics libuv keeps (uv_metrics_idle_time, uv_metrics_info).
@@ -184,6 +188,7 @@ func NewEventLoop(opts ...Option) (*EventLoop, error) {
 		stderr:        os.Stderr,
 	}
 	loop.stopCond = sync.NewCond(&loop.stopLock)
+	loop.timer.cb = loop.runTimerHandle
 	for i := range loop.marks {
 		loop.marks[i] = -1
 	}
@@ -652,7 +657,10 @@ func (loop *EventLoop) Terminate() {
 	if err := loop.clearTimers(); err != nil {
 		loop.HandleError(err)
 	}
-	loop.timerActive, loop.immediateIdle, loop.nativeImmediates = false, false, nil
+	for len(loop.uvTimers) > 0 {
+		loop.stopTimer(loop.uvTimers[0])
+	}
+	loop.immediateIdle, loop.nativeImmediates = false, nil
 	loop.closeIO()
 }
 
@@ -729,8 +737,10 @@ func (loop *EventLoop) setStopped() {
 // refs is what keeps the loop alive: refed timers and immediates, requests in flight.
 func (loop *EventLoop) refs() int {
 	n := loop.pendingAsync + loop.handleRefs + len(loop.closing)
-	if loop.timerActive && loop.timerRefed {
-		n++
+	for _, t := range loop.uvTimers {
+		if t.refed {
+			n++
+		}
 	}
 	if loop.immediateIdle {
 		n++
@@ -876,11 +886,12 @@ func (loop *EventLoop) pollTimeout() (time.Duration, bool) {
 	if loop.stopping() || loop.immediateIdle || len(loop.closing) > 0 || !loop.alive() {
 		return 0, false
 	}
-	if !loop.timerActive {
+	next := loop.nextTimer()
+	if next == nil {
 		return -1, true
 	}
 	since := loop.updateTime()
-	ms := loop.timerExpiry - loop.now
+	ms := next.expiry - loop.now
 	if ms <= 0 {
 		return 0, false
 	}

@@ -1,0 +1,194 @@
+create [ 9223372036854776000, 0, NaN, 0, 0, NaN ]
+create bad throws RangeError ERR_OUT_OF_RANGE The value of "options.lowest" is out of range. It must be >= 1 && <= 9007199254740991. Received 0
+create bad highest throws RangeError ERR_OUT_OF_RANGE The value of "options.highest" is out of range. It must be >= 20 && <= 9007199254740991. Received 15
+create bad figures throws RangeError ERR_OUT_OF_RANGE The value of "options.figures" is out of range. It must be >= 1 && <= 5. Received 6
+stats [
+  1,
+  999,
+  186.66666666666666,
+  364.93956881775495,
+  6,
+  0,
+  [ [ 0, 1 ], [ 50, 5 ], [ 75, 100 ], [ 87.5, 999 ], [ 100, 999 ] ],
+  5,
+  999,
+  1n,
+  6n
+]
+record bad throws RangeError ERR_OUT_OF_RANGE The value of "val" is out of range. It must be >= 1 && <= 9007199254740991. Received 0
+record big [ 999, 6, 1, 1n ]
+record bigint 7
+record bigint 0 throws RangeError ERR_OUT_OF_RANGE value is out of range
+record bigint -1 throws RangeError ERR_OUT_OF_RANGE value is out of range
+record bigint 2^64 throws RangeError ERR_OUT_OF_RANGE value is out of range
+record bigint 2^63 throws RangeError ERR_OUT_OF_RANGE value is out of range
+record float throws RangeError ERR_OUT_OF_RANGE The value of "val" is out of range. It must be an integer. Received 1.5
+percentile bad throws RangeError ERR_OUT_OF_RANGE The value of "percentile" is out of range. It must be > 0 && <= 100. Received 0
+percentile big throws RangeError ERR_OUT_OF_RANGE The value of "percentile" is out of range. It must be > 0 && <= 100. Received 101
+inspect Histogram {
+  min: 1,
+  max: 999,
+  mean: 161,
+  exceeds: 1,
+  stddev: 343.66802918763665,
+  count: 7,
+  percentiles: SafeMap(5) [Map] {
+    0 => 1,
+    50 => 7,
+    75 => 100,
+    87.5 => 999,
+    100 => 999
+  }
+}
+json {"count":7,"min":1,"max":999,"mean":161,"exceeds":1,"stddev":343.66802918763665,"percentiles":{"0":1,"50":7,"75":100,"100":999,"87.5":999}}
+clone [ 'RecordableHistogram', 7, 1, 999, 'function', 7 ]
+clone shared [ 8, 8 ]
+add [ 9, 1, 999, 1 ]
+add self [ 4, [ [ 0, 2 ], [ 50, 2 ], [ 75, 9 ], [ 100, 9 ] ] ]
+add bad throws TypeError ERR_INVALID_ARG_TYPE The "other" argument must be an instance of RecordableHistogram. Received an instance of Object
+add narrow [
+  8,
+  1,
+  103,
+  [ [ 0, 1 ], [ 50, 5 ], [ 75, 10 ], [ 87.5, 100 ], [ 100, 100 ] ]
+]
+reset [ 0, 9223372036854776000, 0 ]
+delta 0
+delta 2 [ 1, true ]
+coarse [
+  512,
+  989855743,
+  186976544,
+  343913972.0449167,
+  8,
+  0,
+  [
+    [ 0, 512 ],
+    [ 50, 99840 ],
+    [ 75, 7634944 ],
+    [ 87.5, 499122176 ],
+    [ 93.75, 985661440 ],
+    [ 100, 985661440 ]
+  ],
+  1023,
+  100351,
+  501219327,
+  989855743,
+  100351n,
+  [
+    [ 0, 512n ],
+    [ 50, 99840n ],
+    [ 75, 7634944n ],
+    [ 87.5, 499122176n ],
+    [ 93.75, 985661440n ],
+    [ 100, 985661440n ]
+  ]
+]
+bigint bounds [ 2, 0, 2000, 2000n ]
+big values [
+  1,
+  9007199254740991,
+  3377974732652544,
+  3733275997076392.5,
+  4,
+  0,
+  [
+    [ 0, 1 ],
+    [ 50, 1099511627776 ],
+    [ 75, 4503599627370496 ],
+    [ 87.5, 9002801208229888 ],
+    [ 100, 9002801208229888 ]
+  ],
+  9007199254740991n,
+  9007199254740991n
+]
+many [
+  1,
+  4014079,
+  1334359.3885,
+  1193114.5903495185,
+  2000,
+  0,
+  [
+    [ 0, 1 ],
+    [ 50, 999424 ],
+    [ 75, 2244608 ],
+    [ 87.5, 3047424 ],
+    [ 93.75, 3506176 ],
+    [ 96.875, 3751936 ],
+    [ 98.4375, 3866624 ],
+    [ 99.21875, 3932160 ],
+    [ 99.609375, 3964928 ],
+    [ 99.8046875, 3981312 ],
+    [ 99.90234375, 3981312 ],
+    [ 99.951171875, 3997696 ],
+    [ 100, 3997696 ]
+  ],
+  3997695
+]
+empty [
+  0,
+  [ [ 100, 0 ] ],
+  [ [ 100, 0n ] ],
+  9223372036854775807n,
+  0n,
+  0n,
+  0n
+]
+handle [
+  'Histogram',
+  [
+    'record',     'recordDelta',
+    'count',      'exceeds',
+    'min',        'max',
+    'mean',       'stddev',
+    'percentile', 'reset'
+  ],
+  [
+    'add',
+    'constructor',
+    'countBigInt',
+    'exceedsBigInt',
+    'maxBigInt',
+    'minBigInt',
+    'percentileBigInt',
+    'percentiles',
+    'percentilesBigInt'
+  ]
+]
+eld init [ 'ELDHISTOGRAM' ]
+eld bad throws RangeError ERR_OUT_OF_RANGE The value of "options.resolution" is out of range. It must be >= 1 && <= 9007199254740991. Received 0
+eld res0 [ 'IntervalHistogram' ]
+eld handle [
+  'Histogram',
+  [
+    'count',      'exceeds',
+    'min',        'max',
+    'mean',       'stddev',
+    'percentile', 'reset',
+    'start',      'stop'
+  ],
+  [
+    'constructor',
+    'countBigInt',
+    'exceedsBigInt',
+    'maxBigInt',
+    'minBigInt',
+    'percentileBigInt',
+    'percentiles',
+    'percentilesBigInt'
+  ],
+  [ 'close', 'constructor', 'hasRef', 'ref', 'unref' ],
+  true
+]
+eld [ 'ELDHistogram', 'function', true, false, true, 0 ]
+eld clone [ 'Histogram', 'undefined', 0 ]
+eld res1 [ [], false ]
+port RecordableHistogram 8
+eld ran true true true true true true 0
+eld clone shared true true
+eld stopped true
+eld reset 0 9223372036854776000 0
+eld ref true [ 'IntervalHistogram' ]
+eld closing false true 0
+eld closed false []

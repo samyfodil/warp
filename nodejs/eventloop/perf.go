@@ -12,8 +12,8 @@ import (
 )
 
 // internalBinding('performance') (src/node_perf.cc): the clock, the milestones, the observer
-// counts, the loop's idle time and metrics, and the entry callback, for node's own
-// lib/internal/perf/*.js and lib/perf_hooks.js.
+// counts, the loop's idle time and metrics, the entry callback, and the histograms (histogram.go),
+// for node's own lib/internal/perf/*.js and lib/perf_hooks.js.
 
 // node's PerformanceMilestone and PerformanceEntryType (src/node_perf_common.h).
 const (
@@ -175,6 +175,9 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 		if err := goutil.SetFunc(r, o, f.name, f.f); err != nil {
 			return js.Value{}, err
 		}
+	}
+	if err := histogramClasses(r, o); err != nil {
+		return js.Value{}, err
 	}
 	if err := goutil.SetRawFunc(r, o, "now", func(js.RawCall) (js.Raw, error) {
 		return js.NumberRaw(float64(nodehost.Hrtime()) / 1e6), nil

@@ -3,6 +3,7 @@ package eventloop
 import (
 	"encoding/binary"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/samyfodil/warp/js"
@@ -88,7 +89,7 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, nil
 		}},
 		{name: "toggleTimerRef", f: func(call js.FunctionCall) (js.Value, error) {
-			loop.timerRefed = call.Argument(0).ToBoolean()
+			loop.timer.refed = call.Argument(0).ToBoolean()
 			return js.Value{}, nil
 		}},
 		{name: "toggleImmediateRef", f: func(call js.FunctionCall) (js.Value, error) {
@@ -166,9 +167,51 @@ func (loop *EventLoop) getNow() float64 {
 }
 
 // scheduleTimer is uv_timer_start on the timer handle: it fires ms after the loop time.
-func (loop *EventLoop) scheduleTimer(ms float64) {
-	loop.timerActive = true
-	loop.timerExpiry = loop.now + ms
+func (loop *EventLoop) scheduleTimer(ms float64) { loop.startTimer(&loop.timer, ms, 0) }
+
+// A uvTimer is a libuv timer: the timer handle, or one node's C++ starts (the event loop delay
+// monitor's). Referenced, a started one keeps the loop alive.
+type uvTimer struct {
+	cb     func()
+	expiry float64 // loop time it fires at
+	repeat float64 // ms between firings, 0 for one
+	seq    uint64  // start order
+	active bool
+	ready  bool // taken as due by the running timers phase, its callback not yet run
+	refed  bool
+}
+
+// startTimer is uv_timer_start: t fires timeout ms past the loop time, then every repeat ms when
+// repeat is not 0.
+func (loop *EventLoop) startTimer(t *uvTimer, timeout, repeat float64) {
+	loop.stopTimer(t)
+	loop.timerSeq++
+	t.expiry, t.repeat, t.seq, t.active = loop.now+timeout, repeat, loop.timerSeq, true
+	loop.uvTimers = append(loop.uvTimers, t)
+}
+
+// stopTimer is uv_timer_stop, which also drops t from a running timers phase's due ones.
+func (loop *EventLoop) stopTimer(t *uvTimer) {
+	t.ready = false
+	if !t.active {
+		return
+	}
+	t.active = false
+	if i := slices.Index(loop.uvTimers, t); i >= 0 {
+		loop.uvTimers = slices.Delete(loop.uvTimers, i, i+1)
+	}
+}
+
+// nextTimer is the started timer that fires first: the earliest expiry, of equal ones the first
+// started.
+func (loop *EventLoop) nextTimer() *uvTimer {
+	var next *uvTimer
+	for _, t := range loop.uvTimers {
+		if next == nil || t.expiry < next.expiry || t.expiry == next.expiry && t.seq < next.seq {
+			next = t
+		}
+	}
+	return next
 }
 
 func (loop *EventLoop) info(arr js.Value, field int) uint32 {
@@ -179,7 +222,37 @@ func (loop *EventLoop) info(arr js.Value, field int) uint32 {
 	return binary.NativeEndian.Uint32(b[4*field:])
 }
 
-// runTimers is the timers phase: when the timer handle is due, Environment::RunTimers calls
+// runTimers is the timers phase, uv__run_timers: it takes the timers due, earliest first, stopping
+// each; then each in turn, unless a callback before it stopped it, is restarted when it repeats and
+// called.
+func (loop *EventLoop) runTimers() {
+	var buf [4]*uvTimer
+	ready := buf[:0]
+	for {
+		t := loop.nextTimer()
+		if t == nil || t.expiry > loop.now {
+			break
+		}
+		loop.stopTimer(t)
+		t.ready = true
+		ready = append(ready, t)
+	}
+	for _, t := range ready {
+		if !t.ready {
+			continue
+		}
+		t.ready = false
+		if loop.stopping() {
+			continue
+		}
+		if t.repeat != 0 {
+			loop.startTimer(t, t.repeat, t.repeat)
+		}
+		t.cb()
+	}
+}
+
+// runTimerHandle is the timer handle's callback, Environment::RunTimers: it calls
 // processTimers(now) until it returns without an exception, each one uncaught in its callback scope,
 // and its result restarts the handle (the next expiry, which RunTimers takes as a whole number of
 // milliseconds, negative when no timer left is refed) or leaves it stopped (0). The scope closes
@@ -187,11 +260,7 @@ func (loop *EventLoop) info(arr js.Value, field int) uint32 {
 //
 // The handle fires only when it is due: otherwise there is no callback scope, so no checkpoint runs
 // the ticks and promise jobs an uncaught exception left.
-func (loop *EventLoop) runTimers() {
-	if !loop.timerActive || loop.timerExpiry > loop.now {
-		return
-	}
-	loop.timerActive = false
+func (loop *EventLoop) runTimerHandle() {
 	now, err := loop.vm.ToValue(loop.getNow())
 	if err != nil {
 		loop.HandleError(err)
@@ -212,9 +281,9 @@ func (loop *EventLoop) runTimers() {
 		}
 		if expiry != 0 {
 			loop.scheduleTimer(max(math.Trunc(math.Abs(expiry))-loop.now, 1))
-			loop.timerRefed = expiry > 0
+			loop.timer.refed = expiry > 0
 		} else {
-			loop.timerRefed = false
+			loop.timer.refed = false
 		}
 		return nil
 	}))
