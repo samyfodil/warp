@@ -1,0 +1,46 @@
+Hash Hash>LazyTransform>Transform>Duplex>Readable>Stream>EventEmitter>Object Transform true Writable true
+ own _options,_events,_readableState,_writableState,allowHalfOpen,_maxListeners,_eventsCount options {"highWaterMark":7}
+ proto copy,_transform,_flush,update,digest
+ ctor proto LazyTransform
+Hmac Hmac>LazyTransform>Transform>Duplex>Readable>Stream>EventEmitter>Object Transform true Writable true
+ own _options,_events,_readableState,_writableState,allowHalfOpen,_maxListeners,_eventsCount options {"encoding":"utf8"}
+ proto update,digest,_flush,_transform
+ ctor proto LazyTransform
+Cipheriv Cipheriv>LazyTransform>Transform>Duplex>Readable>Stream>EventEmitter>Object Transform true Writable true
+ own _decoder,_options,_events,_readableState,_writableState,allowHalfOpen,_maxListeners,_eventsCount options undefined
+ proto _transform,_flush,update,final,setAutoPadding,getAuthTag,setAAD
+ ctor proto LazyTransform
+Decipheriv Decipheriv>LazyTransform>Transform>Duplex>Readable>Stream>EventEmitter>Object Transform true Writable true
+ own _decoder,_options,_events,_readableState,_writableState,allowHalfOpen,_maxListeners,_eventsCount options {"x":1}
+ proto _transform,_flush,update,final,setAutoPadding,setAuthTag,setAAD
+ ctor proto LazyTransform
+Sign Sign>Writable>Stream>EventEmitter>Object Transform false Writable true
+ own _events,_writableState,_maxListeners options undefined
+ proto _write,update,sign
+ ctor proto Writable
+Verify Verify>Writable>Stream>EventEmitter>Object Transform false Writable true
+ own _events,_writableState,_maxListeners options undefined
+ proto _write,update,verify
+ ctor proto Writable
+LazyTransform LazyTransform 1 true
+  _readableState function true function 1 true true
+  _writableState function true function 1 true true
+before _options
+readable true true false utf8
+after _options,_events,_readableState,_writableState,allowHalfOpen,_maxListeners,_eventsCount
+set before use _options,_readableState
+clone _options
+hwm 7 7
+hash stream ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad digest after ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+update after ERR_CRYPTO_HASH_FINALIZED
+shake 5881092d 5881092d
+hmac 342e519ce0ad6c03a36b98eeb3f1d130db4813b9df4d1160eda488d712dc78ee digest after 64
+cipher 1c90dd4078388a2f2cdee31205b1f222
+decipher hello world
+sign own _events,_writableState,_maxListeners writable true
+data a9993e364706816aba3e25717850c26c9cd0d89d
+bad decrypt ERR_OSSL_BAD_DECRYPT error:1C800064:Provider routines::bad decrypt true
+end
+verify true
+pipeline 678a1b7deffe4da0980ea9ee3c39a2bd buffer
+pipeline done undefined

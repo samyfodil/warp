@@ -518,7 +518,10 @@ func (a *api) initCipher(decipher bool) func(this js.Value, args []js.Value) err
 		if err := this.SetKey(a.kHandle, handle); err != nil {
 			return err
 		}
-		return this.Set("_decoder", a.null())
+		if err := this.Set("_decoder", a.null()); err != nil {
+			return err
+		}
+		return this.Set("_options", options)
 	}
 }
 
@@ -533,7 +536,23 @@ func (a *api) cipherUpdate(c js.FunctionCall) (js.Value, error) {
 	} else if !data.IsArrayBufferView() {
 		return js.Value{}, errors.ArgType(a.r, "data", []string{"string", "Buffer", "TypedArray", "DataView"}, data)
 	}
-	h, err := a.handle(c.This)
+	ret, err := a.cipherUpdateHandle(c.This, data, inEnc)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if outEnc.ToBoolean() && !(outEnc.IsString() && outEnc.String() == "buffer") {
+		d, err := a.decoder(c.This, outEnc)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return a.val(d.write(buffer.Bytes(a.r, ret))), nil
+	}
+	return ret, nil
+}
+
+// cipherUpdateHandle is this[kHandle].update(data, inEnc): the bytes data in inEnc became.
+func (a *api) cipherUpdateHandle(this, data, inEnc js.Value) (js.Value, error) {
+	h, err := a.handle(this)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -548,18 +567,12 @@ func (a *api) cipherUpdate(c js.FunctionCall) (js.Value, error) {
 	if ret.IsUndefined() {
 		return js.Value{}, a.plainError("Trying to add data in unsupported state")
 	}
-	if outEnc.ToBoolean() && !(outEnc.IsString() && outEnc.String() == "buffer") {
-		d, err := a.decoder(c.This, outEnc)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return a.val(d.write(buffer.Bytes(a.r, ret))), nil
-	}
 	return ret, nil
 }
 
-func (a *api) cipherFinal(c js.FunctionCall) (js.Value, error) {
-	h, err := a.handle(c.This)
+// cipherFinalHandle is this[kHandle].final(): the last bytes, or the error it throws.
+func (a *api) cipherFinalHandle(this js.Value) (js.Value, error) {
+	h, err := a.handle(this)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -578,6 +591,48 @@ func (a *api) cipherFinal(c js.FunctionCall) (js.Value, error) {
 		case "auth":
 			return js.Value{}, a.plainError("Unsupported state or unable to authenticate data")
 		}
+	}
+	return ret, nil
+}
+
+// cipherTransform is Cipheriv's and Decipheriv's _transform: what the handle makes of the chunk is
+// pushed.
+func (a *api) cipherTransform(c js.FunctionCall) (js.Value, error) {
+	ret, err := a.cipherUpdateHandle(c.This, c.Argument(0), c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := push(c.This, ret); err != nil {
+		return js.Value{}, err
+	}
+	_, err = c.Argument(2).Call(js.Value{})
+	return js.Value{}, err
+}
+
+// cipherFlush is their _flush: the handle's last bytes are pushed, and what final or push throws
+// goes to the callback.
+func (a *api) cipherFlush(c js.FunctionCall) (js.Value, error) {
+	callback := c.Argument(0)
+	ret, err := a.cipherFinalHandle(c.This)
+	if err == nil {
+		err = push(c.This, ret)
+	}
+	if err != nil {
+		ex, ok := err.(*js.Exception)
+		if !ok {
+			return js.Value{}, err
+		}
+		_, err = callback.Call(js.Value{}, ex.Value())
+		return js.Value{}, err
+	}
+	_, err = callback.Call(js.Value{})
+	return js.Value{}, err
+}
+
+func (a *api) cipherFinal(c js.FunctionCall) (js.Value, error) {
+	ret, err := a.cipherFinalHandle(c.This)
+	if err != nil {
+		return js.Value{}, err
 	}
 	if out := c.Argument(0); out.ToBoolean() && !(out.IsString() && out.String() == "buffer") {
 		d, err := a.decoder(c.This, out)

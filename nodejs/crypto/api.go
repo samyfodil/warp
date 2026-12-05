@@ -28,6 +28,7 @@ type api struct {
 	kKeyType                         js.Value
 	hash, hmac, cipheriv, decipheriv js.Value
 	sign, verify                     js.Value
+	writable                         js.Value // stream.Writable, which Sign and Verify call
 	keyObject, secretKey             js.Value
 	publicKey, privateKey            js.Value
 	asymmetricKey, domException      js.Value
@@ -432,7 +433,10 @@ func (a *api) initHash(this js.Value, args []js.Value) error {
 	if err != nil {
 		return err
 	}
-	return this.SetKey(a.kState, st)
+	if err := this.SetKey(a.kState, st); err != nil {
+		return err
+	}
+	return this.Set("_options", options)
 }
 
 func (a *api) hashCopy(c js.FunctionCall) (js.Value, error) {
@@ -532,7 +536,7 @@ func (a *api) hashDigest(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	sum := s.sum()
+	sum := s.digest()
 	if err := st.SetKey(a.kFinalized, a.val(true)); err != nil {
 		return js.Value{}, err
 	}
@@ -572,7 +576,58 @@ func (a *api) initHmac(this js.Value, args []js.Value) error {
 	if err != nil {
 		return err
 	}
-	return this.SetKey(a.kState, st)
+	if err := this.SetKey(a.kState, st); err != nil {
+		return err
+	}
+	return this.Set("_options", options)
+}
+
+// hashTransform is Hash.prototype._transform, Hmac's too: the chunk goes to the handle, without
+// update's checks.
+func (a *api) hashTransform(c js.FunctionCall) (js.Value, error) {
+	s, err := a.hashState(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	buf, err := a.toBuf(c.Argument(0), c.Argument(1))
+	if err != nil {
+		return js.Value{}, err
+	}
+	p, err := a.b.bytesOf(buf)
+	if err != nil {
+		return js.Value{}, err
+	}
+	s.write(p)
+	_, err = c.Argument(2).Call(js.Value{})
+	return js.Value{}, err
+}
+
+// hashFlush is Hash.prototype._flush, Hmac's too: the handle's digest is pushed, with no state
+// finalized.
+func (a *api) hashFlush(c js.FunctionCall) (js.Value, error) {
+	s, err := a.hashState(c.This)
+	if err != nil {
+		return js.Value{}, err
+	}
+	buf, err := a.b.buf(s.digest())
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := push(c.This, buf); err != nil {
+		return js.Value{}, err
+	}
+	_, err = c.Argument(0).Call(js.Value{})
+	return js.Value{}, err
+}
+
+// push is stream.push(chunk), as node's lib calls it.
+func push(stream, chunk js.Value) error {
+	f, err := stream.Get("push")
+	if err != nil {
+		return err
+	}
+	_, err = f.Call(stream, chunk)
+	return err
 }
 
 func (a *api) hmacDigest(c js.FunctionCall) (js.Value, error) {
@@ -595,7 +650,7 @@ func (a *api) hmacDigest(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	sum := s.sum()
+	sum := s.digest()
 	if err := st.SetKey(a.kFinalized, a.val(true)); err != nil {
 		return js.Value{}, err
 	}

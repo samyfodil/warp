@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -27,17 +28,59 @@ func (a *api) newInstance(ctor *js.Value) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) { return a.r.New(*ctor, c.Arguments...) }
 }
 
+// extend makes the class ctor inherit from super, as ObjectSetPrototypeOf does to it and its
+// prototype.
+func extend(ctor, proto, super js.Value) error {
+	sp, err := super.Get("prototype")
+	if err != nil {
+		return err
+	}
+	if err := proto.SetPrototype(sp); err != nil {
+		return err
+	}
+	return ctor.SetPrototype(super)
+}
+
 func (a *api) installClasses() error {
+	lazy, err := builtin.Require(a.r, "internal/streams/lazy_transform")
+	if err != nil {
+		return err
+	}
+	stream, err := builtin.Require(a.r, "stream")
+	if err != nil {
+		return err
+	}
+	writable, err := stream.Get("Writable")
+	if err != nil {
+		return err
+	}
+	a.writable = writable.Keep()
+	transform, err := a.r.NewScopedMethod("_transform", 3, a.hashTransform)
+	if err != nil {
+		return err
+	}
+	flush, err := a.r.NewScopedMethod("_flush", 1, a.hashFlush)
+	if err != nil {
+		return err
+	}
 	var proto js.Value
-	var err error
 	if a.hash, proto, err = a.fnClass("Hash", 2, a.initHash); err != nil {
+		return err
+	}
+	if err := extend(a.hash, proto, lazy); err != nil {
+		return err
+	}
+	if err := a.method(proto, "copy", 1, a.hashCopy); err != nil {
+		return err
+	}
+	if err := proto.Set("_transform", transform); err != nil {
+		return err
+	}
+	if err := proto.Set("_flush", flush); err != nil {
 		return err
 	}
 	update, err := a.r.NewScopedMethod("update", 2, a.hashUpdate)
 	if err != nil {
-		return err
-	}
-	if err := a.method(proto, "copy", 1, a.hashCopy); err != nil {
 		return err
 	}
 	if err := proto.Set("update", update); err != nil {
@@ -49,10 +92,19 @@ func (a *api) installClasses() error {
 	if a.hmac, proto, err = a.fnClass("Hmac", 3, a.initHmac); err != nil {
 		return err
 	}
+	if err := extend(a.hmac, proto, lazy); err != nil {
+		return err
+	}
 	if err := proto.Set("update", update); err != nil {
 		return err
 	}
 	if err := a.method(proto, "digest", 1, a.hmacDigest); err != nil {
+		return err
+	}
+	if err := proto.Set("_flush", flush); err != nil {
+		return err
+	}
+	if err := proto.Set("_transform", transform); err != nil {
 		return err
 	}
 
@@ -63,11 +115,20 @@ func (a *api) installClasses() error {
 	if a.decipheriv, dproto, err = a.fnClass("Decipheriv", 4, a.initCipher(true)); err != nil {
 		return err
 	}
+	if err := extend(a.cipheriv, cproto, lazy); err != nil {
+		return err
+	}
+	if err := extend(a.decipheriv, dproto, lazy); err != nil {
+		return err
+	}
 	for _, m := range []struct {
 		name   string
 		length int
 		fn     js.Func
-	}{{"update", 3, a.cipherUpdate}, {"final", 1, a.cipherFinal}, {"setAutoPadding", 1, a.setAutoPadding}, {"setAAD", 2, a.setAAD}} {
+	}{
+		{"_transform", 3, a.cipherTransform}, {"_flush", 1, a.cipherFlush}, {"update", 3, a.cipherUpdate},
+		{"final", 1, a.cipherFinal}, {"setAutoPadding", 1, a.setAutoPadding},
+	} {
 		f, err := a.r.NewScopedMethod(m.name, m.length, m.fn)
 		if err != nil {
 			return err
@@ -84,8 +145,27 @@ func (a *api) installClasses() error {
 	if err := a.method(dproto, "setAuthTag", 2, a.setAuthTag); err != nil {
 		return err
 	}
+	setAAD, err := a.r.NewScopedMethod("setAAD", 2, a.setAAD)
+	if err != nil {
+		return err
+	}
+	for _, p := range []js.Value{cproto, dproto} {
+		if err := p.Set("setAAD", setAAD); err != nil {
+			return err
+		}
+	}
 
 	if a.sign, proto, err = a.fnClass("Sign", 2, a.initSign); err != nil {
+		return err
+	}
+	if err := extend(a.sign, proto, writable); err != nil {
+		return err
+	}
+	write, err := a.r.NewScopedMethod("_write", 3, a.signWrite)
+	if err != nil {
+		return err
+	}
+	if err := proto.Set("_write", write); err != nil {
 		return err
 	}
 	signUpdate, err := a.r.NewScopedMethod("update", 2, a.signUpdate)
@@ -99,6 +179,12 @@ func (a *api) installClasses() error {
 		return err
 	}
 	if a.verify, proto, err = a.fnClass("Verify", 2, a.initSign); err != nil {
+		return err
+	}
+	if err := extend(a.verify, proto, writable); err != nil {
+		return err
+	}
+	if err := proto.Set("_write", write); err != nil {
 		return err
 	}
 	if err := proto.Set("update", signUpdate); err != nil {

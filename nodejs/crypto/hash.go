@@ -85,6 +85,9 @@ type hashState struct {
 	xof    *sha3.SHAKE
 	xofLen int
 	d      *digest
+	mac    bool   // an HMAC's
+	done   bool   // an HMAC's context is gone: its digest was taken
+	out    []byte // a hash's digest, once taken
 }
 
 func newHashState(d *digest, xofLen int) *hashState {
@@ -103,6 +106,23 @@ func (s *hashState) write(p []byte) {
 		return
 	}
 	s.h.Write(p)
+}
+
+// digest is the handle's digest, as node's Hash and Hmac give it: a hash's is taken once and kept,
+// so an XOF's output is read once; an HMAC's context goes with its first, after which node returns
+// EVP_MAX_MD_SIZE bytes it never wrote (zeros here).
+func (s *hashState) digest() []byte {
+	if s.mac {
+		if s.done {
+			return make([]byte, 64)
+		}
+		s.done = true
+		return s.sum()
+	}
+	if s.out == nil {
+		s.out = s.sum()
+	}
+	return s.out
 }
 
 func (s *hashState) sum() []byte {
@@ -137,7 +157,7 @@ func (s *hashState) clone(xofLen int) (*hashState, error) {
 }
 
 func newHMAC(d *digest, key []byte) *hashState {
-	return &hashState{h: hmac.New(d.new, key)}
+	return &hashState{h: hmac.New(d.new, key), mac: true}
 }
 
 func pbkdf2Key(d *digest, password, salt []byte, iter, keylen int) ([]byte, error) {

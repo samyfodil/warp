@@ -973,7 +973,24 @@ func (a *api) initSign(this js.Value, args []js.Value) error {
 	if err != nil {
 		return err
 	}
-	return this.SetKey(a.kHandle, h)
+	if err := this.SetKey(a.kHandle, h); err != nil {
+		return err
+	}
+	_, err = a.writable.Call(this, arg(args, 1))
+	return err
+}
+
+// signWrite is Sign.prototype._write, Verify's too: the chunk goes to this.update.
+func (a *api) signWrite(c js.FunctionCall) (js.Value, error) {
+	update, err := c.This.Get("update")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := update.Call(c.This, c.Argument(0), c.Argument(1)); err != nil {
+		return js.Value{}, err
+	}
+	_, err = c.Argument(2).Call(js.Value{})
+	return js.Value{}, err
 }
 
 func (a *api) signState(this js.Value) (*signState, error) {

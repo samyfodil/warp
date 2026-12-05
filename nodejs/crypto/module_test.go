@@ -24,3 +24,8 @@ func TestCipher(t *testing.T)    { check(t, "testdata/cipher.js") }
 func TestKeys(t *testing.T)      { check(t, "testdata/keys.js") }
 func TestWebCrypto(t *testing.T) { check(t, "testdata/webcrypto.js") }
 func TestSubtle(t *testing.T)    { check(t, "testdata/subtle.js") }
+
+// Hash, Hmac and the ciphers are LazyTransforms, Sign and Verify Writables, as node's lib makes them.
+//
+// Ablate: leave Hash's prototype on Object.prototype, and it has no write.
+func TestStreams(t *testing.T) { check(t, "testdata/streams.js") }
