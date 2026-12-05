@@ -881,6 +881,8 @@ func TestCallAnyConverts(t *testing.T) {
 		t.Errorf("show({NaN: 1}) = %v %v, want an error", v, err)
 	}
 	six, _ := rt.ToValue(6)
+	// add's code links in the warm-up run, not in the runs counted.
+	defer pyrt.SetNativeThresholdForTest(0)()
 	if n := testing.AllocsPerRun(100, func() {
 		if v, err := add.CallAny(six, six); err != nil || v.v != pyrt.Int(12) {
 			t.Fatalf("add(6, 6) = %v %v", v, err)
