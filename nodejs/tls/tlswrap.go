@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/samyfodil/warp/js"
@@ -69,7 +70,9 @@ type tlsWrap struct {
 	writes                      int
 	shutdown                    bool
 	finishing                   []finishing
-	destroyed                   bool
+	// jobsOut counts the writes and shutdowns on the session's goroutine whose end the loop has not run.
+	jobsOut   int
+	destroyed bool
 }
 
 // post runs fn on the loop, from a session goroutine.
@@ -172,9 +175,13 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 		return 0, err
 	}
 	conn := w.conn
-	w.jobs <- func() {
+	queued := !w.handshaken || w.jobsOut > 0
+	write := func() {
 		_, werr := conn.Write(data)
 		w.post(func() error {
+			if queued {
+				w.jobsOut--
+			}
 			w.release()
 			w.writeQueued -= len(data)
 			if err := w.updateQueue(); err != nil {
@@ -195,6 +202,14 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 			return w.finishWrites()
 		})
 	}
+	// Once the loop has seen the handshake done, with nothing out on the session's goroutine, the
+	// write is encrypted here, as DoWrite's SSL_write is on node's loop.
+	if !queued {
+		write()
+		return 0, nil
+	}
+	w.jobsOut++
+	w.jobs <- write
 	return 0, nil
 }
 
@@ -322,19 +337,40 @@ func (w *tlsWrap) Shutdown(req js.Value) (int, error) {
 	w.hold()
 	w.shutdown = true
 	conn := w.conn
-	w.jobs <- func() {
-		conn.CloseWrite()
-		// close_notify goes out before the stream underneath shuts, as TLSWrap's EncOut runs before its
-		// DoShutdown: a shutdown asked for while the handshake's last flight is held waits for it.
+	queued := w.jobsOut > 0
+	// close_notify goes out before the stream underneath shuts, as TLSWrap's EncOut runs before its
+	// DoShutdown: a shutdown asked for while the handshake's last flight is held waits for it.
+	shut := func() {
 		w.mc.afterFlush(func() {
 			w.post(func() error {
+				if queued {
+					w.jobsOut--
+				}
 				w.release()
 				return finish()
 			})
 		})
 	}
+	// With nothing out on the session's goroutine the shutdown is the loop's, as DoShutdown is node's:
+	// close_notify once the loop has seen the handshake done (SSL_shutdown sends nothing before), then
+	// the stream underneath, after what the session gave the loop.
+	if !queued {
+		if w.handshaken {
+			conn.CloseWrite()
+		}
+		shut()
+		return 0, nil
+	}
+	w.jobsOut++
+	w.jobs <- func() {
+		conn.CloseWrite()
+		shut()
+	}
 	return 0, nil
 }
+
+// lateJobs delays each job of a session's goroutine (tests): what JS sees must not wait on it.
+var lateJobs atomic.Int64
 
 // config is the session's tls.Config from the context sc and the TLSWrap's settings.
 func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
@@ -503,6 +539,9 @@ func (w *tlsWrap) begin() error {
 	jobs := w.jobs
 	go func() {
 		for job := range jobs {
+			if d := lateJobs.Load(); d != 0 {
+				time.Sleep(time.Duration(d))
+			}
 			job()
 		}
 	}()

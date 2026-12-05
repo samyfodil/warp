@@ -2,14 +2,30 @@ package tls_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
 	_ "github.com/samyfodil/warp/nodejs/node"
+	"github.com/samyfodil/warp/nodejs/tls"
 )
 
 // tls and https over loopback: a CA-signed server, trusted and untrusted clients, the peer
 // certificate, cipher, protocol and ALPN, a hostname mismatch, a self-signed server, and https.get.
 func TestTLS(t *testing.T) { nodetest.Check(t, "testdata/tls.js", nil) }
+
+// With the session's goroutine late, JS sees the same: the loop encrypts the writes and shuts the
+// session down when nothing is out on the goroutine, as node's loop does. A server's shutdown before
+// its handshake is done does not wait for it, so the server's tlsClientError comes before the next
+// connection's events; writes finish in node's order.
+//
+// Ablate: shut a session down from its goroutine always, and tls's tlsClientErrors come late; write
+// from it always, and slowduplex's later writes finish before the echo.
+func TestTLSLateSession(t *testing.T) {
+	tls.LateJobs(t, 50*time.Millisecond)
+	for _, name := range []string{"tls", "slowduplex", "writefail", "jsstream"} {
+		t.Run(name, func(t *testing.T) { nodetest.Check(t, "testdata/"+name+".js", nil) })
+	}
+}
 
 // A TLS socket over a JS duplex: a throw from the duplex's write is an uncaught exception reported
 // after the write's callback scope closed (JSStream's TryCatch).
