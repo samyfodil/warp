@@ -378,6 +378,7 @@ func TestYoungStorePaths(t *testing.T) {
 		{"deque.py", pre + "import collections\nq = collections.deque([None, None])\nf()\nq.append(" + s("l") + ")\nq.appendleft(" + s("m") + ")\nq[1] = " + s("n") + "\n" + post + "print(q[0])\nprint(q[1])\nprint(q[3])\n", want("m") + want("n") + want("l")},
 		{"heapq.py", pre + "import heapq\nh = ['z' * 30]\nh.pop()\nf()\nheapq.heappush(h, " + s("o") + ")\n" + post + "print(h[0])\n", want("o")},
 		{"iadd.py", pre + "l = [None, None]\nl.pop()\nl.pop()\nf()\nl += [" + s("p") + "]\n" + post + "print(l[0])\n", want("p")},
+		{"dict_set.py", pre + "d = {'k': None}\nf()\nd['k'] = " + s("s") + "\n" + post + "print(d['k'])\n", want("s")},
 		{"dict_ior.py", pre + "d = {'k': None}\nf()\nd |= {'k': " + s("q") + "}\n" + post + "print(d['k'])\n", want("q")},
 		{"set_ior.py", pre + "x = set()\nf()\nx |= {" + s("r") + "}\n" + post + "print(x.pop())\n", want("r")},
 		{"odict.py", pre + "import collections\nd = collections.OrderedDict(k=None, j=None)\nf()\nd['k'] = " + s("t") + "\nd.move_to_end('k', last=False)\n" + post + "print(d['k'])\n", want("t")},

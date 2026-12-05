@@ -44,12 +44,15 @@ var modes = []mode{
 	{name: "interp"},
 	{name: "wpy", wpy: true},
 	{name: "gcstress", gcStress: true},
-	{name: "gcstressverify", gcStress: true, verify: true, only: stressPrograms},
+	{name: "gcstressverify", gcStress: true, verify: true, only: verifyPrograms},
 	{name: "gcstressfull", gcStress: true, stressFull: true, only: stressPrograms},
 	{name: "pure", pure: true},
 }
 
 var stressPrograms = []string{"asyncgens.py", "attrcache.py", "delchain.py", "finalizers.py", "generators.py", "nativeweak.py"}
+
+// verifyPrograms adds to them programs whose stores into old containers the barriers cover.
+var verifyPrograms = append(slices.Clip(stressPrograms), "unittestmod.py")
 
 var stressAll = flag.Bool("stress.all", false, "run TestPrograms' gcstressverify and gcstressfull legs on every program")
 
@@ -95,14 +98,15 @@ func TestPrograms(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range modes {
-			if m.only != nil && !*stressAll && !inChild && !slices.Contains(m.only, filepath.Base(file)) {
-				continue
-			}
+			skip := m.only != nil && !*stressAll && !inChild && !slices.Contains(m.only, filepath.Base(file))
 			want := accelWant
 			if m.pure {
 				want = pureWant
 			}
 			t.Run(filepath.Base(file)+"/"+m.name, func(t *testing.T) {
+				if skip {
+					t.Skipf("%s runs on %s; -stress.all runs it on every program", m.name, strings.Join(m.only, ", "))
+				}
 				if !inChild {
 					done := legs.add(filepath.Base(file), m)
 					t.Parallel()
@@ -159,6 +163,9 @@ func TestPrograms(t *testing.T) {
 				}
 				if out.String() != string(want) {
 					t.Fatalf("output differs\n--- got\n%s--- want\n%s", out.String(), want)
+				}
+				if m.verify && r.Stats.Verified < r.Stats.MinorCollections {
+					t.Fatalf("%d of %d minor collections checked", r.Stats.Verified, r.Stats.MinorCollections)
 				}
 				t.Logf("%+v", r.Stats)
 			})

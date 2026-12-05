@@ -592,8 +592,9 @@ type activeFrame struct {
 
 type Stats struct {
 	Collections int
-	// MinorCollections is how many of the collections were minor ones (younggen.go).
-	MinorCollections int
+	// MinorCollections is how many of the collections were minor ones (younggen.go), Verified how many
+	// of them the stress option checked against a full marking (verifyMinor, verifyBarriers).
+	MinorCollections, Verified int
 	// NativeRuns counts runNative's invocations (docs/75), Linked the functions given some;
 	// Handoffs the exits that hand an instruction to Go, Materialized the frames call templates
 	// pushed that an exit gave records (materializeFrames), CallsDone the calls Go finished after a
@@ -1530,17 +1531,23 @@ func (r *Runtime) collect(cycles bool) {
 	if zzFreeQuarantine {
 		r.zzCheckFreed()
 	}
+	verified := false
 	if r.opts.GCStress && r.m.Tenured() && (r.opts.GCStressVerify || r.Stats.Collections%stressFullEvery == 0) {
 		r.verifyBarriers()
+		verified = true
 	}
 	if minor {
 		if r.opts.GCStressVerify || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
 			r.verifyMinor(roots)
+			verified = true
 		}
 		r.m.SweepMinor()
 		r.Stats.MinorCollections++
 	} else {
 		r.m.Sweep()
+	}
+	if verified {
+		r.Stats.Verified++
 	}
 	r.sweptGenerations()
 	r.Stats.Collections++
