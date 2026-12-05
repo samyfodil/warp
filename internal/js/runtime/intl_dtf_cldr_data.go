@@ -798,9 +798,10 @@ var cldrZoneMetazone = sync.OnceValue(func() map[string][]cldrMzSpan {
 	}
 })
 
-var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
-	return map[string]*dtfCLDRLocale{
-		"af": {
+var dtfCLDRLocales = cldrTable[dtfCLDRLocale]{build: func(tag string) *dtfCLDRLocale {
+	switch tag {
+	case "af":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januarie", "Februarie", "Maart", "April", "Mei", "Junie", "Julie", "Augustus", "September", "Oktober", "November", "Desember"}, []string{"Jan.", "Feb.", "Mrt.", "Apr.", "Mei", "Jun.", "Jul.", "Aug.", "Sep.", "Okt.", "Nov.", "Des."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Sondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrydag", "Saterdag"}, []string{"So.", "Ma.", "Di.", "Wo.", "Do.", "Vr.", "Sa."}, []string{"S", "M", "D", "W", "D", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "die middag", "am": "vm.", "evening1": "die aand", "midnight": "middernag", "morning1": "die oggend", "night1": "die nag", "pm": "nm."}, {"afternoon1": "die middag", "am": "vm.", "evening1": "die aand", "midnight": "middernag", "morning1": "die oggend", "night1": "die nag", "pm": "nm."}, {"afternoon1": "in die middag", "am": "v", "evening1": "in die aand", "midnight": "mn", "morning1": "die oggend", "night1": "in die nag", "pm": "n"}},
@@ -882,8 +883,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ak": {
+		}
+	case "ak":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Ɔpɛpɔn", "Ɔgyefoɔ", "Ɔbɛnem", "Oforisuo", "Kɔtɔnimma", "Ayɛwohomumu", "Kutawonsa", "Ɔsanaa", "Ɛbɔ", "Ahinime", "Obubuo", "Ɔpɛnimma"}, []string{"Ɔpɛpɔn", "Ɔgyefoɔ", "Ɔbɛnem", "Oforisuo", "Kɔtɔnimma", "Ayɛwohomumu", "Kutawonsa", "Ɔsanaa", "Ɛbɔ", "Ahinime", "Obubuo", "Ɔpɛnimma"}, []string{"Ɔp", "Ɔg", "Ɔb", "O", "K", "A", "Ku", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Sun", "Dwoada", "Benada", "Wukuada", "Yawoada", "Fiada", "Memeneda"}, []string{"Kwa", "Dwo", "Ben", "Wuk", "Yaw", "Fia", "Mem"}, []string{"K", "D", "B", "W", "Y", "F", "M"}},
 			dayPeriods: [3]map[string]string{{"am": "AN", "pm": "ANW"}, {"am": "AN", "pm": "ANW"}, {"am": "an", "pm": "anw"}},
@@ -965,8 +967,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"am": {
+		}
+	case "am":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ጃንዋሪ", "ፌብሩዋሪ", "ማርች", "ኤፕሪል", "ሜይ", "ጁን", "ጁላይ", "ኦገስት", "ሴፕቴምበር", "ኦክቶበር", "ኖቬምበር", "ዲሴምበር"}, []string{"ጃን", "ፌብ", "ማርች", "ኤፕሪ", "ሜይ", "ጁን", "ጁላይ", "ኦገስ", "ሴፕቴ", "ኦክቶ", "ኖቬም", "ዲሴም"}, []string{"ጃ", "ፌ", "ማ", "ኤ", "ሜ", "ጁ", "ጁ", "ኦ", "ሴ", "ኦ", "ኖ", "ዲ"}},
 			days:       [3][]string{[]string{"እሑድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ"}, []string{"እሑድ", "ሰኞ", "ማክሰ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ"}, []string{"እ", "ሰ", "ማ", "ረ", "ሐ", "ዓ", "ቅ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ከሰዓት", "am": "ጥዋት", "evening1": "በምሽት", "midnight": "እኩለ ሌሊት", "morning1": "ጥዋት", "night1": "በሌሊት", "noon": "ቀትር", "pm": "ከሰዓት"}, {"afternoon1": "ከሰዓት", "am": "ጥዋት", "evening1": "በምሽት", "midnight": "እኩለ ሌሊት", "morning1": "ጥዋት", "night1": "በሌሊት", "noon": "ቀትር", "pm": "ከሰዓት"}, {"afternoon1": "ከሰዓት", "am": "ጠ", "evening1": "በምሽት", "midnight": "እኩለ ሌሊት", "morning1": "ጥዋት", "night1": "በሌሊት", "noon": "ቀ", "pm": "ከ"}},
@@ -1048,8 +1051,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ar": {
+		}
+	case "ar":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"}, []string{"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"}, []string{"ي", "ف", "م", "أ", "و", "ن", "ل", "غ", "س", "ك", "ب", "د"}},
 			days:       [3][]string{[]string{"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"}, []string{"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"}, []string{"ح", "ن", "ث", "ر", "خ", "ج", "س"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ظهرًا", "afternoon2": "بعد الظهر", "am": "ص", "evening1": "مساءً", "morning1": "في الصباح", "morning2": "صباحًا", "night1": "في المساء", "night2": "ليلاً", "pm": "م"}, {"afternoon1": "ظهرًا", "afternoon2": "بعد الظهر", "am": "ص", "evening1": "مساءً", "morning1": "فجرًا", "morning2": "ص", "night1": "في المساء", "night2": "ليلاً", "pm": "م"}, {"afternoon1": "ظهرًا", "afternoon2": "بعد الظهر", "am": "ص", "evening1": "مساءً", "morning1": "فجرًا", "morning2": "صباحًا", "night1": "منتصف الليل", "night2": "ليلاً", "pm": "م"}},
@@ -1132,8 +1136,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"جمهورية الصي", "جمهورية الصي", "جمهورية الصي"}},
 				},
 			},
-		},
-		"as": {
+		}
+	case "as":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"জানুৱাৰী", "ফেব্ৰুৱাৰী", "মাৰ্চ", "এপ্ৰিল", "মে’", "জুন", "জুলাই", "আগষ্ট", "ছেপ্তেম্বৰ", "অক্টোবৰ", "নৱেম্বৰ", "ডিচেম্বৰ"}, []string{"জানু", "ফেব্ৰু", "মাৰ্চ", "এপ্ৰিল", "মে’", "জুন", "জুলাই", "আগ", "ছেপ্তে", "অক্টো", "নৱে", "ডিচে"}, []string{"জ", "ফ", "ম", "এ", "ম", "জ", "জ", "আ", "ছ", "অ", "ন", "ড"}},
 			days:       [3][]string{[]string{"দেওবাৰ", "সোমবাৰ", "মঙ্গলবাৰ", "বুধবাৰ", "বৃহস্পতিবাৰ", "শুক্ৰবাৰ", "শনিবাৰ"}, []string{"দেও", "সোম", "মঙ্গল", "বুধ", "বৃহ", "শুক্ৰ", "শনি"}, []string{"দ", "স", "ম", "ব", "ব", "শ", "শ"}},
 			dayPeriods: [3]map[string]string{{"am": "পূৰ্বাহ্ন", "pm": "অপৰাহ্ন"}, {"am": "পূৰ্বাহ্ন", "pm": "অপৰাহ্ন"}, {"am": "পূৰ্বাহ্ন", "pm": "অপৰাহ্ন"}},
@@ -1215,8 +1220,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"az": {
+		}
+	case "az":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"}, []string{"yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"}, []string{"B.", "B.e.", "Ç.a.", "Ç.", "C.a.", "C.", "Ş."}, []string{"7", "1", "2", "3", "4", "5", "6"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "gündüz", "am": "AM", "evening1": "axşamüstü", "midnight": "gecəyarı", "morning1": "sübh", "morning2": "səhər", "night1": "axşam", "night2": "gecə", "noon": "günorta", "pm": "PM"}, {"afternoon1": "gündüz", "am": "AM", "evening1": "axşamüstü", "midnight": "gecəyarı", "morning1": "sübh", "morning2": "səhər", "night1": "axşam", "night2": "gecə", "noon": "günorta", "pm": "PM"}, {"afternoon1": "gündüz", "am": "a", "evening1": "axşamüstü", "midnight": "gecəyarı", "morning1": "sübh", "morning2": "səhər", "night1": "axşam", "night2": "gecə", "noon": "g", "pm": "p"}},
@@ -1298,8 +1304,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"az-Latn": {
+		}
+	case "az-Latn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"}, []string{"yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"}, []string{"B.", "B.e.", "Ç.a.", "Ç.", "C.a.", "C.", "Ş."}, []string{"7", "1", "2", "3", "4", "5", "6"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "gündüz", "am": "AM", "evening1": "axşamüstü", "midnight": "gecəyarı", "morning1": "sübh", "morning2": "səhər", "night1": "axşam", "night2": "gecə", "noon": "günorta", "pm": "PM"}, {"afternoon1": "gündüz", "am": "AM", "evening1": "axşamüstü", "midnight": "gecəyarı", "morning1": "sübh", "morning2": "səhər", "night1": "axşam", "night2": "gecə", "noon": "günorta", "pm": "PM"}, {"afternoon1": "gündüz", "am": "a", "evening1": "axşamüstü", "midnight": "gecəyarı", "morning1": "sübh", "morning2": "səhər", "night1": "axşam", "night2": "gecə", "noon": "g", "pm": "p"}},
@@ -1379,8 +1386,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ba": {
+		}
+	case "ba":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ғинуар", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"}, []string{"ғин.", "фев.", "мар.", "апр.", "май", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."}, []string{"Ғ", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д"}},
 			days:       [3][]string{[]string{"йәкшәмбе", "дүшәмбе", "шишәмбе", "шаршамбы", "кесаҙна", "йома", "шәмбе"}, []string{"йәк.", "дүш.", "шиш.", "шар.", "кес.", "йом.", "шәм."}, []string{"Й", "Д", "Ш", "Ш", "К", "Й", "Ш"}},
 			dayPeriods: [3]map[string]string{{"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}},
@@ -1462,8 +1470,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"be": {
+		}
+	case "be":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"студзеня", "лютага", "сакавіка", "красавіка", "мая", "чэрвеня", "ліпеня", "жніўня", "верасня", "кастрычніка", "лістапада", "снежня"}, []string{"сту", "лют", "сак", "кра", "мая", "чэр", "ліп", "жні", "вер", "кас", "ліс", "сне"}, []string{"с", "л", "с", "к", "м", "ч", "л", "ж", "в", "к", "л", "с"}},
 			days:       [3][]string{[]string{"нядзеля", "панядзелак", "аўторак", "серада", "чацвер", "пятніца", "субота"}, []string{"нд", "пн", "аў", "ср", "чц", "пт", "сб"}, []string{"н", "п", "а", "с", "ч", "п", "с"}},
 			dayPeriods: [3]map[string]string{{"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}, {"am": "am", "pm": "pm"}},
@@ -1545,8 +1554,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"bg": {
+		}
+	case "bg":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"януари", "февруари", "март", "април", "май", "юни", "юли", "август", "септември", "октомври", "ноември", "декември"}, []string{"яну", "фев", "март", "апр", "май", "юни", "юли", "авг", "сеп", "окт", "ное", "дек"}, []string{"я", "ф", "м", "а", "м", "ю", "ю", "а", "с", "о", "н", "д"}},
 			days:       [3][]string{[]string{"неделя", "понеделник", "вторник", "сряда", "четвъртък", "петък", "събота"}, []string{"нд", "пн", "вт", "ср", "чт", "пт", "сб"}, []string{"н", "п", "в", "с", "ч", "п", "с"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "следобед", "am": "пр.об.", "evening1": "вечерта", "midnight": "полунощ", "morning1": "сутринта", "morning2": "на обяд", "night1": "през нощта", "pm": "сл.об."}, {"afternoon1": "следобед", "am": "am", "evening1": "вечерта", "midnight": "полунощ", "morning1": "сутринта", "morning2": "на обяд", "night1": "през нощта", "pm": "pm"}, {"afternoon1": "следобед", "am": "am", "evening1": "вечерта", "midnight": "полунощ", "morning1": "сутринта", "morning2": "на обяд", "night1": "през нощта", "pm": "pm"}},
@@ -1633,8 +1643,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"bn": {
+		}
+	case "bn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"}, []string{"জানু", "ফেব", "মার্চ", "এপ্রি", "মে", "জুন", "জুল", "আগ", "সেপ", "অক্টো", "নভে", "ডিসে"}, []string{"জা", "ফে", "মা", "এ", "মে", "জুন", "জু", "আ", "সে", "অ", "ন", "ডি"}},
 			days:       [3][]string{[]string{"রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"}, []string{"রবি", "সোম", "মঙ্গল", "বুধ", "বৃহস্পতি", "শুক্র", "শনি"}, []string{"র", "সো", "ম", "বু", "বৃ", "শু", "শ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "দুপুরবেলায়", "afternoon2": "বিকাল", "am": "AM", "evening1": "সন্ধ্যাবেলায়", "morning1": "ভোরবেলায়", "morning2": "সকালবেলায়", "night1": "রাত্রিবেলায়", "pm": "PM"}, {"afternoon1": "দুপুর", "afternoon2": "বিকাল", "am": "AM", "evening1": "সন্ধ্যা", "morning1": "ভোর", "morning2": "সকাল", "night1": "রাত্রি", "pm": "PM"}, {"afternoon1": "দুপুর", "afternoon2": "বিকাল", "am": "AM", "evening1": "সন্ধ্যা", "morning1": "ভোর", "morning2": "সকাল", "night1": "রাত্রি", "pm": "PM"}},
@@ -1717,8 +1728,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"আগে R.O.C.", "আগে R.O.C.", "আগে R.O.C."}, "1": [3]string{"মিঙ্গুয়া", "মিঙ্গুয়া", "মিঙ্গুয়া"}},
 				},
 			},
-		},
-		"bs": {
+		}
+	case "bs":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "mart", "april", "maj", "juni", "juli", "august", "septembar", "oktobar", "novembar", "decembar"}, []string{"jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"}, []string{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "okt", "nov", "dec"}},
 			days:       [3][]string{[]string{"nedjelja", "ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "subota"}, []string{"ned", "pon", "uto", "sri", "čet", "pet", "sub"}, []string{"N", "P", "U", "S", "Č", "P", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "poslijepodne", "am": "prijepodne", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "po noći", "noon": "podne", "pm": "popodne"}, {"afternoon1": "poslijepodne", "am": "a.\u202fm.", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "po noći", "noon": "podne", "pm": "p.\u202fm."}, {"afternoon1": "poslijepodne", "am": "a.\u202fm.", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "po noći", "noon": "podne", "pm": "p.\u202fm."}},
@@ -1804,8 +1816,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"prije R.O.C.", "prije R.O.C.", "prije R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"bs-Latn": {
+		}
+	case "bs-Latn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "mart", "april", "maj", "juni", "juli", "august", "septembar", "oktobar", "novembar", "decembar"}, []string{"jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"}, []string{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "okt", "nov", "dec"}},
 			days:       [3][]string{[]string{"nedjelja", "ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "subota"}, []string{"ned", "pon", "uto", "sri", "čet", "pet", "sub"}, []string{"N", "P", "U", "S", "Č", "P", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "poslijepodne", "am": "prijepodne", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "po noći", "noon": "podne", "pm": "popodne"}, {"afternoon1": "poslijepodne", "am": "a.\u202fm.", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "po noći", "noon": "podne", "pm": "p.\u202fm."}, {"afternoon1": "poslijepodne", "am": "a.\u202fm.", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "po noći", "noon": "podne", "pm": "p.\u202fm."}},
@@ -1885,8 +1898,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"prije R.O.C.", "prije R.O.C.", "prije R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ca": {
+		}
+	case "ca":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"de gener", "de febrer", "de març", "d’abril", "de maig", "de juny", "de juliol", "d’agost", "de setembre", "d’octubre", "de novembre", "de desembre"}, []string{"de gen.", "de febr.", "de març", "d’abr.", "de maig", "de juny", "de jul.", "d’ag.", "de set.", "d’oct.", "de nov.", "de des."}, []string{"GN", "FB", "MÇ", "AB", "MG", "JN", "JL", "AG", "ST", "OC", "NV", "DS"}},
 			days:       [3][]string{[]string{"diumenge", "dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte"}, []string{"dg.", "dl.", "dt.", "dc.", "dj.", "dv.", "ds."}, []string{"dg.", "dl.", "dt.", "dc.", "dj.", "dv.", "ds."}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "migdia", "afternoon2": "tarda", "am": "a.\u00a0m.", "evening1": "vespre", "midnight": "mitjanit", "morning1": "matinada", "morning2": "matí", "night1": "nit", "pm": "p.\u00a0m."}, {"afternoon1": "migdia", "afternoon2": "tarda", "am": "a.\u202fm.", "evening1": "vespre", "midnight": "mitjanit", "morning1": "matinada", "morning2": "matí", "night1": "nit", "pm": "p.\u202fm."}, {"afternoon1": "migdia", "afternoon2": "tarda", "am": "a.\u202fm.", "evening1": "vespre", "midnight": "mitjanit", "morning1": "matinada", "morning2": "matí", "night1": "nit", "pm": "p.\u202fm."}},
@@ -1972,8 +1986,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Abans de ROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"chr": {
+		}
+	case "chr":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ᎤᏃᎸᏔᏅ", "ᎧᎦᎵ", "ᎠᏅᏱ", "ᎧᏬᏂ", "ᎠᏂᏍᎬᏘ", "ᏕᎭᎷᏱ", "ᎫᏰᏉᏂ", "ᎦᎶᏂ", "ᏚᎵᏍᏗ", "ᏚᏂᏅᏗ", "ᏅᏓᏕᏆ", "ᎥᏍᎩᏱ"}, []string{"ᎤᏃ", "ᎧᎦ", "ᎠᏅ", "ᎧᏬ", "ᎠᏂ", "ᏕᎭ", "ᎫᏰ", "ᎦᎶ", "ᏚᎵ", "ᏚᏂ", "ᏅᏓ", "ᎥᏍ"}, []string{"Ꭴ", "Ꭷ", "Ꭰ", "Ꭷ", "Ꭰ", "Ꮥ", "Ꭻ", "Ꭶ", "Ꮪ", "Ꮪ", "Ꮕ", "Ꭵ"}},
 			days:       [3][]string{[]string{"ᎤᎾᏙᏓᏆᏍᎬ", "ᎤᎾᏙᏓᏉᏅᎯ", "ᏔᎵᏁᎢᎦ", "ᏦᎢᏁᎢᎦ", "ᏅᎩᏁᎢᎦ", "ᏧᎾᎩᎶᏍᏗ", "ᎤᎾᏙᏓᏈᏕᎾ"}, []string{"ᏆᏍᎬ", "ᏉᏅᎯ", "ᏔᎵᏁ", "ᏦᎢᏁ", "ᏅᎩᏁ", "ᏧᎾᎩ", "ᏈᏕᎾ"}, []string{"Ꮖ", "Ꮙ", "Ꮤ", "Ꮶ", "Ꮕ", "Ꮷ", "Ꭴ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ᏒᎯᏱᎢᏗᏢ", "am": "ᏌᎾᎴ", "morning1": "ᏌᎾᎴ", "noon": "ᎢᎦ", "pm": "ᏒᎯᏱᎢᏗᏢ"}, {"afternoon1": "ᏒᎯᏱᎢᏗᏢ", "am": "ᏌᎾᎴ", "morning1": "ᏌᎾᎴ", "noon": "ᎢᎦ", "pm": "ᏒᎯᏱᎢ"}, {"afternoon1": "ᏒᎯᏱᎢᏗᏢ", "am": "Ꮜ", "morning1": "ᏌᎾᎴ", "noon": "Ꭲ", "pm": "Ꮢ"}},
@@ -2055,8 +2070,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"cs": {
+		}
+	case "cs":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince"}, []string{"led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"}, []string{"ne", "po", "út", "st", "čt", "pá", "so"}, []string{"N", "P", "Ú", "S", "Č", "P", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "odpoledne", "am": "dop.", "evening1": "večer", "midnight": "půlnoc", "morning1": "ráno", "morning2": "dopoledne", "night1": "v noci", "noon": "poledne", "pm": "odp."}, {"afternoon1": "odp.", "am": "dop.", "evening1": "več.", "midnight": "půln.", "morning1": "r.", "morning2": "dop.", "night1": "v n.", "noon": "pol.", "pm": "odp."}, {"afternoon1": "o.", "am": "dop.", "evening1": "v.", "midnight": "půl.", "morning1": "r.", "morning2": "d.", "night1": "n.", "noon": "pol.", "pm": "odp."}},
@@ -2144,8 +2160,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"před ROC", "před ROC", "před ROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"cv": {
+		}
+	case "cv":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"кӑрлач", "нарӑс", "пуш", "ака", "ҫу", "ҫӗртме", "утӑ", "ҫурла", "авӑн", "юпа", "чӳк", "раштав"}, []string{"кӑр.", "нар.", "пуш", "ака", "ҫу", "ҫӗрт.", "утӑ", "ҫур.", "авӑн", "юпа", "чӳк", "раш."}, []string{"К", "Н", "П", "А", "Ҫ", "Ҫ", "У", "Ҫ", "А", "Ю", "Ч", "Р"}},
 			days:       [3][]string{[]string{"вырсарни кун", "тунти кун", "ытлари кун", "юн кун", "кӗҫнерни кун", "эрне кун", "шӑмат кун"}, []string{"вр", "тн", "ыт", "юн", "кҫ", "эр", "шм"}, []string{"В", "Т", "Ы", "Ю", "К", "Э", "Ш"}},
 			dayPeriods: [3]map[string]string{{"am": "к.\u202fу.", "pm": "к.\u202fх."}, {"am": "к.\u202fу.", "pm": "к.\u202fх."}, {"am": "к.\u202fу.", "pm": "к.\u202fх."}},
@@ -2235,8 +2252,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Китай Республики йӗркеличченхи", "респ. й-ч.", "р. й-ч."}, "1": [3]string{"Китай Республики йӗркеленӗрен", "респ. й-р.", "р. й-р."}},
 				},
 			},
-		},
-		"cy": {
+		}
+	case "cy":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Ionawr", "Chwefror", "Mawrth", "Ebrill", "Mai", "Mehefin", "Gorffennaf", "Awst", "Medi", "Hydref", "Tachwedd", "Rhagfyr"}, []string{"Ion", "Chwef", "Maw", "Ebr", "Mai", "Meh", "Gorff", "Awst", "Medi", "Hyd", "Tach", "Rhag"}, []string{"I", "Ch", "M", "E", "M", "M", "G", "A", "M", "H", "T", "Rh"}},
 			days:       [3][]string{[]string{"Dydd Sul", "Dydd Llun", "Dydd Mawrth", "Dydd Mercher", "Dydd Iau", "Dydd Gwener", "Dydd Sadwrn"}, []string{"Sul", "Llun", "Maw", "Mer", "Iau", "Gwen", "Sad"}, []string{"S", "Ll", "M", "M", "I", "G", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "y prynhawn", "am": "yb", "evening1": "yr hwyr", "midnight": "canol nos", "morning1": "y bore", "noon": "canol dydd", "pm": "yh"}, {"afternoon1": "y prynhawn", "am": "AM", "evening1": "yr hwyr", "midnight": "canol nos", "morning1": "y bore", "noon": "canol dydd", "pm": "PM"}, {"afternoon1": "yn y prynhawn", "am": "b", "evening1": "min nos", "midnight": "canol nos", "morning1": "yn y bore", "noon": "canol dydd", "pm": "h"}},
@@ -2319,8 +2337,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"da": {
+		}
+	case "da":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"}, []string{"jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"}, []string{"søn.", "man.", "tirs.", "ons.", "tors.", "fre.", "lør."}, []string{"S", "M", "T", "O", "T", "F", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "om eftermiddagen", "am": "AM", "evening1": "om aftenen", "midnight": "midnat", "morning1": "om morgenen", "morning2": "om formiddagen", "night1": "om natten", "pm": "PM"}, {"afternoon1": "om eftermiddagen", "am": "AM", "evening1": "om aftenen", "midnight": "midnat", "morning1": "om morgenen", "morning2": "om formiddagen", "night1": "om natten", "pm": "PM"}, {"afternoon1": "om eftermiddagen", "am": "a", "evening1": "om aftenen", "midnight": "midnat", "morning1": "om morgenen", "morning2": "om formiddagen", "night1": "om natten", "pm": "p"}},
@@ -2402,8 +2421,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"før R.O.C.", "før R.O.C.", "før R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"de": {
+		}
+	case "de":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}, []string{"Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}, []string{"So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."}, []string{"S", "M", "D", "M", "D", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "mittags", "afternoon2": "nachmittags", "am": "AM", "evening1": "abends", "midnight": "Mitternacht", "morning1": "morgens", "morning2": "vormittags", "night1": "nachts", "pm": "PM"}, {"afternoon1": "mittags", "afternoon2": "nachm.", "am": "AM", "evening1": "abends", "midnight": "Mitternacht", "morning1": "morgens", "morning2": "vorm.", "night1": "nachts", "pm": "PM"}, {"afternoon1": "mittags", "afternoon2": "nachm.", "am": "AM", "evening1": "abends", "midnight": "Mitternacht", "morning1": "morgens", "morning2": "vorm.", "night1": "nachts", "pm": "PM"}},
@@ -2490,8 +2510,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"vor Volksrepublik China", "BROC", "v. VR China"}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"dsb": {
+		}
+	case "dsb":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januara", "februara", "měrca", "apryla", "maja", "junija", "julija", "awgusta", "septembra", "oktobra", "nowembra", "decembra"}, []string{"jan.", "feb.", "měr.", "apr.", "maj.", "jun.", "jul.", "awg.", "sep.", "okt.", "now.", "dec."}, []string{"j", "f", "m", "a", "m", "j", "j", "a", "s", "o", "n", "d"}},
 			days:       [3][]string{[]string{"njeźela", "pónjeźele", "wałtora", "srjoda", "stwórtk", "pětk", "sobota"}, []string{"nje", "pón", "wał", "srj", "stw", "pět", "sob"}, []string{"n", "p", "w", "s", "s", "p", "s"}},
 			dayPeriods: [3]map[string]string{{"am": "dopołdnja", "pm": "wótpołdnja"}, {"am": "dop.", "pm": "wótp."}, {"am": "dop.", "pm": "wótp."}},
@@ -2573,8 +2594,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"el": {
+		}
+	case "el":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Ιανουαρίου", "Φεβρουαρίου", "Μαρτίου", "Απριλίου", "Μαΐου", "Ιουνίου", "Ιουλίου", "Αυγούστου", "Σεπτεμβρίου", "Οκτωβρίου", "Νοεμβρίου", "Δεκεμβρίου"}, []string{"Ιαν", "Φεβ", "Μαρ", "Απρ", "Μαΐ", "Ιουν", "Ιουλ", "Αυγ", "Σεπ", "Οκτ", "Νοε", "Δεκ"}, []string{"Ι", "Φ", "Μ", "Α", "Μ", "Ι", "Ι", "Α", "Σ", "Ο", "Ν", "Δ"}},
 			days:       [3][]string{[]string{"Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"}, []string{"Κυρ", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ", "Σάβ"}, []string{"Κ", "Δ", "Τ", "Τ", "Π", "Π", "Σ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "το μεσημέρι", "am": "π.μ.", "evening1": "το απόγευμα", "morning1": "το πρωί", "night1": "το βράδυ", "pm": "μ.μ."}, {"afternoon1": "μεσημ.", "am": "π.μ.", "evening1": "απόγ.", "morning1": "πρωί", "night1": "βράδυ", "pm": "μ.μ."}, {"afternoon1": "μεσημ.", "am": "πμ", "evening1": "απόγ.", "morning1": "πρωί", "night1": "βράδυ", "pm": "μμ"}},
@@ -2656,8 +2678,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"προ R.O.C.", "προ R.O.C.", "προ R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"en": {
+		}
+	case "en":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}, []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}, []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "in the afternoon", "am": "AM", "evening1": "in the evening", "midnight": "midnight", "morning1": "in the morning", "night1": "at night", "noon": "noon", "pm": "PM"}, {"afternoon1": "in the afternoon", "am": "AM", "evening1": "in the evening", "midnight": "midnight", "morning1": "in the morning", "night1": "at night", "noon": "noon", "pm": "PM"}, {"afternoon1": "in the afternoon", "am": "a", "evening1": "in the evening", "midnight": "mi", "morning1": "in the morning", "night1": "at night", "noon": "n", "pm": "p"}},
@@ -2743,8 +2766,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"B.R.O.C.", "B.R.O.C.", "B.R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"es": {
+		}
+	case "es":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"}, []string{"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"}, []string{"E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}, []string{"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}, []string{"D", "L", "M", "X", "J", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "a.\u00a0m.", "evening1": "de la tarde", "morning1": "de la madrugada", "morning2": "de la mañana", "night1": "de la noche", "noon": "del mediodía", "pm": "p.\u00a0m."}, {"am": "a.\u202fm.", "evening1": "de la tarde", "morning1": "de la madrugada", "morning2": "de la mañana", "night1": "de la noche", "noon": "del mediodía", "pm": "p.\u202fm."}, {"am": "a.\u202fm.", "evening1": "de la tarde", "morning1": "de la madrugada", "morning2": "de la mañana", "night1": "de la noche", "noon": "del mediodía", "pm": "p.\u202fm."}},
@@ -2834,8 +2858,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"antes de RDC", "antes de RDC", "antes de RDC"}, "1": [3]string{"minguo", "minguo", "minguo"}},
 				},
 			},
-		},
-		"et": {
+		}
+	case "et":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"jaanuar", "veebruar", "märts", "aprill", "mai", "juuni", "juuli", "august", "september", "oktoober", "november", "detsember"}, []string{"jaan", "veebr", "märts", "apr", "mai", "juuni", "juuli", "aug", "sept", "okt", "nov", "dets"}, []string{"J", "V", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"pühapäev", "esmaspäev", "teisipäev", "kolmapäev", "neljapäev", "reede", "laupäev"}, []string{"P", "E", "T", "K", "N", "R", "L"}, []string{"P", "E", "T", "K", "N", "R", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "pärastlõunal", "am": "AM", "evening1": "õhtul", "midnight": "keskööl", "morning1": "hommikul", "night1": "öösel", "noon": "keskpäeval", "pm": "PM"}, {"afternoon1": "pärastlõunal", "am": "AM", "evening1": "õhtul", "midnight": "keskööl", "morning1": "hommikul", "night1": "öösel", "noon": "keskpäeval", "pm": "PM"}, {"afternoon1": "pärastlõunal", "am": "AM", "evening1": "õhtul", "midnight": "keskööl", "morning1": "hommikul", "night1": "öösel", "noon": "keskpäeval", "pm": "PM"}},
@@ -2917,8 +2942,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"eu": {
+		}
+	case "eu":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"urtarrila", "otsaila", "martxoa", "apirila", "maiatza", "ekaina", "uztaila", "abuztua", "iraila", "urria", "azaroa", "abendua"}, []string{"urt.", "ots.", "mar.", "api.", "mai.", "eka.", "uzt.", "abu.", "ira.", "urr.", "aza.", "abe."}, []string{"U", "O", "M", "A", "M", "E", "U", "A", "I", "U", "A", "A"}},
 			days:       [3][]string{[]string{"igandea", "astelehena", "asteartea", "asteazkena", "osteguna", "ostirala", "larunbata"}, []string{"ig.", "al.", "ar.", "az.", "og.", "or.", "lr."}, []string{"I", "A", "A", "A", "O", "O", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "eguerdiko", "afternoon2": "arratsaldeko", "am": "AM", "evening1": "iluntzeko", "midnight": "gauerdia", "morning1": "goizaldeko", "morning2": "goizeko", "night1": "gaueko", "pm": "PM"}, {"afternoon1": "eguerd.", "afternoon2": "arrats.", "am": "AM", "evening1": "iluntz.", "midnight": "gauerdia", "morning1": "goizald.", "morning2": "goizeko", "night1": "gaueko", "pm": "PM"}, {"afternoon1": "eguerd.", "afternoon2": "arrats.", "am": "g", "evening1": "iluntz.", "midnight": "gauerd.", "morning1": "goizald.", "morning2": "goizeko", "night1": "gaueko", "pm": "a"}},
@@ -3000,8 +3026,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"R.O.C. aurretik", "R.O.C. aurretik", "R.O.C. aurretik"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"fa": {
+		}
+	case "fa":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ژانویهٔ", "فوریهٔ", "مارس", "آوریل", "مهٔ", "ژوئن", "ژوئیهٔ", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"}, []string{"ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"}, []string{"ژ", "ف", "م", "آ", "م", "ژ", "ژ", "ا", "س", "ا", "ن", "د"}},
 			days:       [3][]string{[]string{"یکشنبه", "دوشنبه", "سه\u200cشنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"}, []string{"یکشنبه", "دوشنبه", "سه\u200cشنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"}, []string{"ی", "د", "س", "چ", "پ", "ج", "ش"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "بعدازظهر", "afternoon2": "عصر", "am": "قبل\u200cازظهر", "morning1": "بامداد", "morning2": "صبح", "night1": "شب", "night2": "نیمه\u200cشب", "pm": "بعدازظهر"}, {"afternoon1": "ظهر", "afternoon2": "عصر", "am": "ق.ظ.", "morning1": "بامداد", "morning2": "صبح", "night1": "شب", "night2": "نیمه\u200cشب", "pm": "ب.ظ."}, {"afternoon1": "ظهر", "afternoon2": "عصر", "am": "ق", "morning1": "بامداد", "morning2": "صبح", "night1": "شب", "night2": "نیمه\u200cشب", "pm": "ب"}},
@@ -3084,8 +3111,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"قبل از R.O.C.", "قبل از R.O.C.", "قبل از R.O.C."}, "1": [3]string{"تقویم مینگو", "تقویم مینگو", "تقویم مینگو"}},
 				},
 			},
-		},
-		"fi": {
+		}
+	case "fi":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"tammikuuta", "helmikuuta", "maaliskuuta", "huhtikuuta", "toukokuuta", "kesäkuuta", "heinäkuuta", "elokuuta", "syyskuuta", "lokakuuta", "marraskuuta", "joulukuuta"}, []string{"tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu"}, []string{"T", "H", "M", "H", "T", "K", "H", "E", "S", "L", "M", "J"}},
 			days:       [3][]string{[]string{"sunnuntaina", "maanantaina", "tiistaina", "keskiviikkona", "torstaina", "perjantaina", "lauantaina"}, []string{"su", "ma", "ti", "ke", "to", "pe", "la"}, []string{"S", "M", "T", "K", "T", "P", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "iltapäivällä", "am": "ap.", "evening1": "illalla", "midnight": "keskiyöllä", "morning1": "aamulla", "morning2": "aamupäivällä", "night1": "yöllä", "noon": "keskipäivällä", "pm": "ip."}, {"afternoon1": "iltap.", "am": "ap.", "evening1": "illalla", "midnight": "keskiyöllä", "morning1": "aamulla", "morning2": "aamup.", "night1": "yöllä", "noon": "keskip.", "pm": "ip."}, {"afternoon1": "ip.", "am": "ap.", "evening1": "illalla", "midnight": "ky.", "morning1": "aamulla", "morning2": "ap.", "night1": "yöllä", "noon": "kp.", "pm": "ip."}},
@@ -3179,8 +3207,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ennen Kiinan tasavaltaa", "e. Kiinan tasav.", "e. Kiinan tasav."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"fil": {
+		}
+	case "fil":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo", "Hulyo", "Agosto", "Setyembre", "Oktubre", "Nobyembre", "Disyembre"}, []string{"Ene", "Peb", "Mar", "Abr", "May", "Hun", "Hul", "Ago", "Set", "Okt", "Nob", "Dis"}, []string{"Ene", "Peb", "Mar", "Abr", "May", "Hun", "Hul", "Ago", "Set", "Okt", "Nob", "Dis"}},
 			days:       [3][]string{[]string{"Linggo", "Lunes", "Martes", "Miyerkules", "Huwebes", "Biyernes", "Sabado"}, []string{"Lin", "Lun", "Mar", "Miy", "Huw", "Biy", "Sab"}, []string{"Lin", "Lun", "Mar", "Miy", "Huw", "Biy", "Sab"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ng hapon", "am": "AM", "evening1": "ng gabi", "midnight": "hatinggabi", "morning1": "ng umaga", "morning2": "madaling-araw", "night1": "ng gabi", "noon": "tanghaling-tapat", "pm": "PM"}, {"afternoon1": "ng hapon", "am": "AM", "evening1": "ng gabi", "midnight": "hatinggabi", "morning1": "ng umaga", "morning2": "madaling-araw", "night1": "ng gabi", "noon": "tanghaling-tapat", "pm": "PM"}, {"afternoon1": "ng hapon", "am": "am", "evening1": "ng gabi", "midnight": "hatinggabi", "morning1": "ng umaga", "morning2": "madaling-araw", "night1": "ng gabi", "noon": "tanghaling-tapat", "pm": "pm"}},
@@ -3262,8 +3291,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Bago ang R.O.C.", "Bago ang R.O.C.", "Bago ang R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"fr": {
+		}
+	case "fr":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"}, []string{"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}, []string{"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."}, []string{"D", "L", "M", "M", "J", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "de l’après-midi", "am": "AM", "evening1": "du soir", "midnight": "minuit", "morning1": "du matin", "night1": "du matin", "noon": "midi", "pm": "PM"}, {"afternoon1": "après-midi", "am": "AM", "evening1": "soir", "midnight": "minuit", "morning1": "matin", "night1": "matin", "noon": "midi", "pm": "PM"}, {"afternoon1": "ap.m.", "am": "AM", "evening1": "soir", "midnight": "minuit", "morning1": "mat.", "night1": "matin", "noon": "midi", "pm": "PM"}},
@@ -3349,8 +3379,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"avant RdC", "av. RdC", "av. RdC"}, "1": [3]string{"RdC", "RdC", "RdC"}},
 				},
 			},
-		},
-		"ga": {
+		}
+	case "ga":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Eanáir", "Feabhra", "Márta", "Aibreán", "Bealtaine", "Meitheamh", "Iúil", "Lúnasa", "Meán Fómhair", "Deireadh Fómhair", "Samhain", "Nollaig"}, []string{"Ean", "Feabh", "Márta", "Aib", "Beal", "Meith", "Iúil", "Lún", "MFómh", "DFómh", "Samh", "Noll"}, []string{"E", "F", "M", "A", "B", "M", "I", "L", "M", "D", "S", "N"}},
 			days:       [3][]string{[]string{"Dé Domhnaigh", "Dé Luain", "Dé Máirt", "Dé Céadaoin", "Déardaoin", "Dé hAoine", "Dé Sathairn"}, []string{"Domh", "Luan", "Máirt", "Céad", "Déar", "Aoine", "Sath"}, []string{"D", "L", "M", "C", "D", "A", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "r.n.", "pm": "i.n."}, {"am": "r.n.", "pm": "i.n."}, {"am": "r.n.", "pm": "i.n."}},
@@ -3432,8 +3463,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"gd": {
+		}
+	case "gd":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"dhen Fhaoilleach", "dhen Ghearran", "dhen Mhàrt", "dhen Ghiblean", "dhen Chèitean", "dhen Ògmhios", "dhen Iuchar", "dhen Lùnastal", "dhen t-Sultain", "dhen Dàmhair", "dhen t-Samhain", "dhen Dùbhlachd"}, []string{"Faoi", "Gearr", "Màrt", "Gibl", "Cèit", "Ògmh", "Iuch", "Lùna", "Sult", "Dàmh", "Samh", "Dùbh"}, []string{"F", "G", "M", "G", "C", "Ò", "I", "L", "S", "D", "S", "D"}},
 			days:       [3][]string{[]string{"DiDòmhnaich", "DiLuain", "DiMàirt", "DiCiadain", "DiarDaoin", "DihAoine", "DiSathairne"}, []string{"DiD", "DiL", "DiM", "DiC", "Dia", "Dih", "DiS"}, []string{"D", "L", "M", "C", "A", "H", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "m", "pm": "f"}, {"am": "m", "pm": "f"}, {"am": "m", "pm": "f"}},
@@ -3519,8 +3551,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Ro Ph. na Sìne", "Ro PnS", "Ro PnS"}, "1": [3]string{"Mínguó", "Mínguó", "Mínguó"}},
 				},
 			},
-		},
-		"gl": {
+		}
+	case "gl":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"xaneiro", "febreiro", "marzo", "abril", "maio", "xuño", "xullo", "agosto", "setembro", "outubro", "novembro", "decembro"}, []string{"xan.", "feb.", "mar.", "abr.", "maio", "xuño", "xul.", "ago.", "set.", "out.", "nov.", "dec."}, []string{"x.", "f.", "m.", "a.", "m.", "x.", "x.", "a.", "s.", "o.", "n.", "d."}},
 			days:       [3][]string{[]string{"domingo", "luns", "martes", "mércores", "xoves", "venres", "sábado"}, []string{"dom.", "luns", "mar.", "mér.", "xov.", "ven.", "sáb."}, []string{"d.", "l.", "m.", "m.", "x.", "v.", "s."}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "do mediodía", "am": "a.m.", "evening1": "da tarde", "midnight": "da noite", "morning1": "da madrugada", "morning2": "da mañá", "night1": "da noite", "pm": "p.m."}, {"afternoon1": "do mediodía", "am": "a.m.", "evening1": "da tarde", "midnight": "da noite", "morning1": "da madrugada", "morning2": "da mañá", "night1": "da noite", "pm": "p.m."}, {"afternoon1": "do mediodía", "am": "a.m.", "evening1": "da tarde", "midnight": "da noite", "morning1": "da madrugada", "morning2": "da mañá", "night1": "da noite", "pm": "p.m."}},
@@ -3602,8 +3635,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"gu": {
+		}
+	case "gu":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"જાન્યુઆરી", "ફેબ્રુઆરી", "માર્ચ", "એપ્રિલ", "મે", "જૂન", "જુલાઈ", "ઑગસ્ટ", "સપ્ટેમ્બર", "ઑક્ટોબર", "નવેમ્બર", "ડિસેમ્બર"}, []string{"જાન્યુ", "ફેબ્રુ", "માર્ચ", "એપ્રિલ", "મે", "જૂન", "જુલાઈ", "ઑગસ્ટ", "સપ્ટે", "ઑક્ટો", "નવે", "ડિસે"}, []string{"જા", "ફે", "મા", "એ", "મે", "જૂ", "જુ", "ઑ", "સ", "ઑ", "ન", "ડિ"}},
 			days:       [3][]string{[]string{"રવિવાર", "સોમવાર", "મંગળવાર", "બુધવાર", "ગુરુવાર", "શુક્રવાર", "શનિવાર"}, []string{"રવિ", "સોમ", "મંગળ", "બુધ", "ગુરુ", "શુક્ર", "શનિ"}, []string{"ર", "સો", "મં", "બુ", "ગુ", "શુ", "શ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "બપોરે", "am": "AM", "evening1": "સાંજે", "midnight": "મધ્યરાત્રિ", "morning1": "સવારે", "night1": "રાત્રે", "pm": "PM"}, {"afternoon1": "બપોરે", "am": "AM", "evening1": "સાંજે", "midnight": "મધ્યરાત્રિ", "morning1": "સવારે", "night1": "રાત્રે", "pm": "PM"}, {"afternoon1": "બપોરે", "am": "AM", "evening1": "સાંજે", "midnight": "મ.રાત્રિ", "morning1": "સવારે", "night1": "રાત્રે", "pm": "PM"}},
@@ -3685,8 +3719,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"આર.ઓ.સી. પહેલાં", "આર.ઓ.સી. પહેલાં", "આર.ઓ.સી. પહેલાં"}, "1": [3]string{"આર.ઓ.સી.", "આર.ઓ.સી.", "આર.ઓ.સી."}},
 				},
 			},
-		},
-		"ha": {
+		}
+	case "ha":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Janairu", "Faburairu", "Maris", "Afirilu", "Mayu", "Yuni", "Yuli", "Agusta", "Satumba", "Oktoba", "Nuwamba", "Disamba"}, []string{"Jan", "Fab", "Mar", "Afi", "May", "Yun", "Yul", "Agu", "Sat", "Okt", "Nuw", "Dis"}, []string{"J", "F", "M", "A", "M", "Y", "Y", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Lahadi", "Litinin", "Talata", "Laraba", "Alhamis", "Jummaʼa", "Asabar"}, []string{"Lah", "Lit", "Tal", "Lar", "Alh", "Jum", "Asa"}, []string{"L", "L", "T", "L", "A", "J", "A"}},
 			dayPeriods: [3]map[string]string{{"am": "Safiya", "pm": "Yamma"}, {"am": "SF", "pm": "YM"}, {"am": "SF", "pm": "YM"}},
@@ -3768,8 +3803,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"he": {
+		}
+	case "he":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"}, []string{"ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"יום ראשון", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי", "יום שישי", "יום שבת"}, []string{"יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "שבת"}, []string{"א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "בצהריים", "afternoon2": "אחר הצהריים", "am": "AM", "evening1": "בערב", "midnight": "חצות", "morning1": "בבוקר", "night1": "בלילה", "night2": "לפנות בוקר", "pm": "PM"}, {"afternoon1": "צהריים", "afternoon2": "אחר הצהריים", "am": "AM", "evening1": "ערב", "midnight": "חצות", "morning1": "בוקר", "night1": "לילה", "night2": "לפנות בוקר", "pm": "PM"}, {"afternoon1": "בצהריים", "afternoon2": "אחה״צ", "am": "AM", "evening1": "בערב", "midnight": "חצות", "morning1": "בבוקר", "night1": "בלילה", "night2": "לפנות בוקר", "pm": "PM"}},
@@ -3852,8 +3888,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"לפני הרפובליקה של סין", "לפני R.O.C", "לפני R.O.C"}, "1": [3]string{"לספירת הרפובליקה של סין", "ROC", "ROC"}},
 				},
 			},
-		},
-		"hi": {
+		}
+	case "hi":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"}, []string{"जन॰", "फ़र॰", "मार्च", "अप्रैल", "मई", "जून", "जुल॰", "अग॰", "सित॰", "अक्टू॰", "नव॰", "दिस॰"}, []string{"ज", "फ़", "मा", "अ", "म", "जू", "जु", "अ", "सि", "अ", "न", "दि"}},
 			days:       [3][]string{[]string{"रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"}, []string{"रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"}, []string{"र", "सो", "मं", "बु", "गु", "शु", "श"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "दोपहर", "am": "am", "evening1": "शाम", "midnight": "मध्यरात्रि", "morning1": "सुबह", "night1": "रात", "pm": "pm"}, {"afternoon1": "दोपहर", "am": "am", "evening1": "शाम", "midnight": "मध्यरात्रि", "morning1": "सुबह", "night1": "रात", "pm": "pm"}, {"afternoon1": "दोपहर", "am": "am", "evening1": "शाम", "midnight": "मध्यरात्रि", "morning1": "सुबह", "night1": "रात", "pm": "pm"}},
@@ -3935,8 +3972,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"hi-Latn": {
+		}
+	case "hi-Latn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}, []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Raviwaar", "Somwaar", "Mangalwaar", "Budhwaar", "Guruwaar", "Shukrawaar", "Shaniwaar"}, []string{"Ravi", "Som", "Mangal", "Budh", "Guru", "Shukra", "Shani"}, []string{"Ra", "So", "Ma", "Bu", "Gu", "Sh", "Sha"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "dopahar", "am": "AM", "evening1": "shaam", "midnight": "aadhi raat", "morning1": "subah", "night1": "raat", "noon": "Madhyanh", "pm": "PM"}, {"afternoon1": "dopahar", "am": "AM", "evening1": "shaam", "midnight": "midnight", "morning1": "subah", "night1": "raat", "noon": "noon", "pm": "PM"}, {"afternoon1": "dopahar", "am": "a", "evening1": "shaam", "midnight": "mi", "morning1": "subah", "night1": "raat", "noon": "n", "pm": "p"}},
@@ -4026,8 +4064,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"B.R.O.C.", "B.R.O.C.", "B.R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"hr": {
+		}
+	case "hr":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"siječnja", "veljače", "ožujka", "travnja", "svibnja", "lipnja", "srpnja", "kolovoza", "rujna", "listopada", "studenoga", "prosinca"}, []string{"sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"}, []string{"1.", "2.", "3.", "4.", "5.", "6.", "7.", "8.", "9.", "10.", "11.", "12."}},
 			days:       [3][]string{[]string{"nedjelja", "ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "subota"}, []string{"ned", "pon", "uto", "sri", "čet", "pet", "sub"}, []string{"N", "P", "U", "S", "Č", "P", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "poslije podne", "am": "AM", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "noću", "noon": "podne", "pm": "PM"}, {"afternoon1": "popodne", "am": "AM", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "noću", "noon": "podne", "pm": "PM"}, {"afternoon1": "popodne", "am": "AM", "evening1": "navečer", "midnight": "ponoć", "morning1": "ujutro", "night1": "noću", "noon": "podne", "pm": "PM"}},
@@ -4111,8 +4150,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"prije R.O.C.", "prije R.O.C.", "prije R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"hsb": {
+		}
+	case "hsb":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januara", "februara", "měrca", "apryla", "meje", "junija", "julija", "awgusta", "septembra", "oktobra", "nowembra", "decembra"}, []string{"jan.", "feb.", "měr.", "apr.", "mej.", "jun.", "jul.", "awg.", "sep.", "okt.", "now.", "dec."}, []string{"j", "f", "m", "a", "m", "j", "j", "a", "s", "o", "n", "d"}},
 			days:       [3][]string{[]string{"njedźela", "póndźela", "wutora", "srjeda", "štwórtk", "pjatk", "sobota"}, []string{"nje", "pón", "wut", "srj", "štw", "pja", "sob"}, []string{"n", "p", "w", "s", "š", "p", "s"}},
 			dayPeriods: [3]map[string]string{{"am": "dopołdnja", "pm": "popołdnju"}, {"am": "dop.", "pm": "pop."}, {"am": "dop.", "pm": "pop."}},
@@ -4194,8 +4234,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ht": {
+		}
+	case "ht":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"}, []string{"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}, []string{"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."}, []string{"D", "L", "M", "M", "J", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "de l’après-midi", "am": "AM", "evening1": "du soir", "midnight": "minuit", "morning1": "du matin", "night1": "de la nuit", "noon": "midi", "pm": "PM"}, {"afternoon1": "après-midi", "am": "AM", "evening1": "soir", "midnight": "minuit", "morning1": "matin", "night1": "matin", "noon": "midi", "pm": "PM"}, {"afternoon1": "ap.m.", "am": "AM", "evening1": "soir", "midnight": "minuit", "morning1": "mat.", "night1": "matin", "noon": "midi", "pm": "PM"}},
@@ -4281,8 +4322,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"avant RdC", "av. RdC", "av. RdC"}, "1": [3]string{"RdC", "RdC", "RdC"}},
 				},
 			},
-		},
-		"hu": {
+		}
+	case "hu":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"}, []string{"jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."}, []string{"J", "F", "M", "Á", "M", "J", "J", "A", "Sz", "O", "N", "D"}},
 			days:       [3][]string{[]string{"vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"}, []string{"V", "H", "K", "Sze", "Cs", "P", "Szo"}, []string{"V", "H", "K", "Sz", "Cs", "P", "Sz"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "délután", "am": "de.", "evening1": "este", "midnight": "éjfél", "morning1": "reggel", "morning2": "délelőtt", "night1": "éjjel", "night2": "hajnal", "noon": "dél", "pm": "du."}, {"afternoon1": "du.", "am": "de.", "evening1": "este", "midnight": "éjfél", "morning1": "reggel", "morning2": "de.", "night1": "éjjel", "night2": "hajnal", "noon": "dél", "pm": "du."}, {"afternoon1": "délután", "am": "de.", "evening1": "este", "midnight": "éjfél", "morning1": "reggel", "morning2": "de.", "night1": "éjjel", "night2": "hajnal", "noon": "dél", "pm": "du."}},
@@ -4364,8 +4406,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"R.O.C. előtt", "R.O.C. előtt", "R.O.C. előtt"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"hy": {
+		}
+	case "hy":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"հունվարի", "փետրվարի", "մարտի", "ապրիլի", "մայիսի", "հունիսի", "հուլիսի", "օգոստոսի", "սեպտեմբերի", "հոկտեմբերի", "նոյեմբերի", "դեկտեմբերի"}, []string{"հնվ", "փտվ", "մրտ", "ապր", "մյս", "հնս", "հլս", "օգս", "սեպ", "հոկ", "նոյ", "դեկ"}, []string{"Հ", "Փ", "Մ", "Ա", "Մ", "Հ", "Հ", "Օ", "Ս", "Հ", "Ն", "Դ"}},
 			days:       [3][]string{[]string{"կիրակի", "երկուշաբթի", "երեքշաբթի", "չորեքշաբթի", "հինգշաբթի", "ուրբաթ", "շաբաթ"}, []string{"կիր", "երկ", "երք", "չրք", "հնգ", "ուր", "շբթ"}, []string{"Կ", "Ե", "Ե", "Չ", "Հ", "Ո", "Շ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ցերեկվա", "am": "AM", "evening1": "երեկոյան", "midnight": "կեսգիշերին", "morning1": "առավոտյան", "night1": "գիշերվա", "noon": "կեսօրին", "pm": "PM"}, {"afternoon1": "ցերեկը", "am": "AM", "evening1": "երեկոյան", "midnight": "կեսգիշեր", "morning1": "առավոտյան", "night1": "գիշերը", "noon": "կեսօր", "pm": "PM"}, {"afternoon1": "ցրկ", "am": "ա", "evening1": "երկ", "midnight": "կգ․", "morning1": "առվ", "night1": "գշր", "noon": "կօ․", "pm": "հ"}},
@@ -4447,8 +4490,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"id": {
+		}
+	case "id":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}, []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}, []string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}, []string{"M", "S", "S", "R", "K", "J", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "siang", "am": "AM", "evening1": "sore", "midnight": "tengah malam", "morning1": "pagi", "night1": "malam", "noon": "tengah hari", "pm": "PM"}, {"afternoon1": "siang", "am": "AM", "evening1": "sore", "midnight": "tengah malam", "morning1": "pagi", "night1": "malam", "noon": "tengah hari", "pm": "PM"}, {"afternoon1": "siang", "am": "AM", "evening1": "sore", "midnight": "tengah malam", "morning1": "pagi", "night1": "malam", "noon": "tengah hari", "pm": "PM"}},
@@ -4532,8 +4576,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Sebelum R.O.C.", "Sebelum R.O.C.", "Sebelum R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ig": {
+		}
+	case "ig":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Jenụwarị", "Febrụwarị", "Maachị", "Epreel", "Mee", "Jun", "Julaị", "Ọgọọst", "Septemba", "Ọktoba", "Novemba", "Disemba"}, []string{"Jen", "Feb", "Maa", "Epr", "Mee", "Juu", "Jul", "Ọgọ", "Sep", "Ọkt", "Nov", "Dis"}, []string{"J", "F", "M", "E", "M", "J", "J", "Ọ", "S", "Ọ", "N", "D"}},
 			days:       [3][]string{[]string{"Sọndee", "Mọnde", "Tiuzdee", "Wenezdee", "Tọọzdee", "Fraịdee", "Satọdee"}, []string{"Sọn", "Mọn", "Tiu", "Wen", "Tọọ", "Fraị", "Sat"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "N’ụtụtụ", "pm": "N’abali"}, {"am": "N’ụtụtụ", "pm": "N’abalị"}, {"am": "N’ụtụtụ", "pm": "N’abalị"}},
@@ -4615,8 +4660,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"is": {
+		}
+	case "is":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"janúar", "febrúar", "mars", "apríl", "maí", "júní", "júlí", "ágúst", "september", "október", "nóvember", "desember"}, []string{"jan.", "feb.", "mar.", "apr.", "maí", "jún.", "júl.", "ágú.", "sep.", "okt.", "nóv.", "des."}, []string{"J", "F", "M", "A", "M", "J", "J", "Á", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"sunnudagur", "mánudagur", "þriðjudagur", "miðvikudagur", "fimmtudagur", "föstudagur", "laugardagur"}, []string{"sun.", "mán.", "þri.", "mið.", "fim.", "fös.", "lau."}, []string{"S", "M", "Þ", "M", "F", "F", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "síðdegis", "am": "f.h.", "evening1": "að kvöldi", "midnight": "miðnætti", "morning1": "að morgni", "night1": "að nóttu", "noon": "hádegi", "pm": "e.h."}, {"afternoon1": "síðdegis", "am": "f.h.", "evening1": "að kvöldi", "midnight": "miðnætti", "morning1": "að morgni", "night1": "að nóttu", "noon": "hádegi", "pm": "e.h."}, {"afternoon1": "sd.", "am": "f.", "evening1": "kv.", "midnight": "mn.", "morning1": "mrg.", "night1": "n.", "noon": "h.", "pm": "e."}},
@@ -4699,8 +4745,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"fyrir lýðveldi Kína", "fyrir lýðv. Kína", "fyrir lv.K."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"it": {
+		}
+	case "it":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"}, []string{"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"}, []string{"G", "F", "M", "A", "M", "G", "L", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"}, []string{"dom", "lun", "mar", "mer", "gio", "ven", "sab"}, []string{"D", "L", "M", "M", "G", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "del pomeriggio", "am": "AM", "evening1": "di sera", "midnight": "mezzanotte", "morning1": "di mattina", "night1": "di notte", "noon": "mezzogiorno", "pm": "PM"}, {"afternoon1": "di pomeriggio", "am": "AM", "evening1": "di sera", "midnight": "mezzanotte", "morning1": "di mattina", "night1": "di notte", "noon": "mezzogiorno", "pm": "PM"}, {"afternoon1": "di pomeriggio", "am": "m.", "evening1": "di sera", "midnight": "mezzanotte", "morning1": "di mattina", "night1": "di notte", "noon": "mezzogiorno", "pm": "p."}},
@@ -4784,8 +4831,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Prima di R.O.C.", "Prima di R.O.C.", "Prima di R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"ja": {
+		}
+	case "ja":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"}, []string{"日", "月", "火", "水", "木", "金", "土"}, []string{"日", "月", "火", "水", "木", "金", "土"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "昼", "am": "午前", "evening1": "夕方", "midnight": "真夜中", "morning1": "朝", "night1": "夜", "night2": "夜中", "noon": "正午", "pm": "午後"}, {"afternoon1": "昼", "am": "午前", "evening1": "夕方", "midnight": "真夜中", "morning1": "朝", "night1": "夜", "night2": "夜中", "noon": "正午", "pm": "午後"}, {"afternoon1": "昼", "am": "午前", "evening1": "夕方", "midnight": "真夜中", "morning1": "朝", "night1": "夜", "night2": "夜中", "noon": "正午", "pm": "午後"}},
@@ -4876,8 +4924,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民国前", "民国前", "民国前"}, "1": [3]string{"民国", "民国", "民国"}},
 				},
 			},
-		},
-		"jv": {
+		}
+	case "jv":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}, []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agt", "Sep", "Okt", "Nov", "Des"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}, []string{"Ahad", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}, []string{"A", "S", "S", "R", "K", "J", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "Isuk", "pm": "Wengi"}, {"am": "Isuk", "pm": "Wengi"}, {"am": "Isuk", "pm": "Wengi"}},
@@ -4959,8 +5008,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ka": {
+		}
+	case "ka":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"იანვარი", "თებერვალი", "მარტი", "აპრილი", "მაისი", "ივნისი", "ივლისი", "აგვისტო", "სექტემბერი", "ოქტომბერი", "ნოემბერი", "დეკემბერი"}, []string{"იან", "თებ", "მარ", "აპრ", "მაი", "ივნ", "ივლ", "აგვ", "სექ", "ოქტ", "ნოე", "დეკ"}, []string{"ი", "თ", "მ", "ა", "მ", "ი", "ი", "ა", "ს", "ო", "ნ", "დ"}},
 			days:       [3][]string{[]string{"კვირა", "ორშაბათი", "სამშაბათი", "ოთხშაბათი", "ხუთშაბათი", "პარასკევი", "შაბათი"}, []string{"კვი", "ორშ", "სამ", "ოთხ", "ხუთ", "პარ", "შაბ"}, []string{"კ", "ო", "ს", "ო", "ხ", "პ", "შ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ნაშუადღევს", "am": "AM", "evening1": "საღამოს", "midnight": "შუაღამეს", "morning1": "დილით", "night1": "ღამით", "noon": "შუადღეს", "pm": "PM"}, {"afternoon1": "ნაშუადღ.", "am": "AM", "evening1": "საღ.", "midnight": "შუაღამეს", "morning1": "დილ.", "night1": "ღამ.", "noon": "შუადღ.", "pm": "PM"}, {"afternoon1": "ნაშუადღ.", "am": "a", "evening1": "საღ.", "midnight": "შუაღამეს", "morning1": "დილ.", "night1": "ღამ.", "noon": "შუადღ.", "pm": "p"}},
@@ -5042,8 +5092,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"kk": {
+		}
+	case "kk":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"}, []string{"қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел."}, []string{"Қ", "А", "Н", "С", "М", "М", "Ш", "Т", "Қ", "Қ", "Қ", "Ж"}},
 			days:       [3][]string{[]string{"жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"}, []string{"жс", "дс", "сс", "ср", "бс", "жм", "сб"}, []string{"Ж", "Д", "С", "С", "Б", "Ж", "С"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "түстен кейінгі", "am": "AM", "evening1": "кешкі", "midnight": "түн жарымы", "morning1": "таңғы", "night1": "түнгі", "noon": "түскі", "pm": "PM"}, {"afternoon1": "түстен кейінгі", "am": "AM", "evening1": "кешкі", "midnight": "түн жарымы", "morning1": "таңғы", "night1": "түнгі", "noon": "түскі", "pm": "PM"}, {"afternoon1": "түстен кейінгі", "am": "AM", "evening1": "кешкі", "midnight": "түнгі", "morning1": "таңғы", "night1": "түнгі", "noon": "түскі", "pm": "PM"}},
@@ -5127,8 +5178,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"kk-Arab": {
+		}
+	case "kk-Arab":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"قاڭتار", "اقپان", "ناۋرىز", "ءساۋىر", "مامىر", "ماۋسىم", "شىلدە", "تامىز", "قىركۇيەك", "قازان", "قاراشا", "جەلتوقسان"}, []string{"قاڭتار", "اقپان", "ناۋرىز", "ءساۋىر", "مامىر", "ماۋسىم", "شىلدە", "تامىز", "قىركۇيەك", "قازان", "قاراشا", "جەلتوقسان"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"جەكسەنبى", "دۇيسەنبى", "سەيسەنبى", "سارسەنبى", "بەيسەنبى", "جۇما", "سەنبى"}, []string{"جەك", "دۇي", "سەي", "سار", "بەي", "جۇم", "سەن"}, []string{"ج", "د", "س", "س", "ب", "ج", "س"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "تۇستەن كەيىنگى", "am": "ت د", "evening1": "كەشى", "midnight": "ءتۇن جارىمى", "morning1": "تاڭعى", "night1": "تۇنگى", "noon": "تۇسكى", "pm": "ت ك"}, {"afternoon1": "تۇستەن كەيىنگى", "am": "ت\u202fد", "evening1": "كەش", "midnight": "ءتۇن جارىمى", "morning1": "تاڭعى", "night1": "تۇنگى", "noon": "تۇسكى", "pm": "ت\u202fك"}, {"afternoon1": "تۇستەن كەيىنگى", "am": "ت\u202fد", "evening1": "كەش", "midnight": "تۇنگى", "morning1": "تاڭعى", "night1": "تۇنگى", "noon": "تۇسكى", "pm": "ت\u202fك"}},
@@ -5212,8 +5264,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"kk-Cyrl": {
+		}
+	case "kk-Cyrl":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"}, []string{"қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел."}, []string{"Қ", "А", "Н", "С", "М", "М", "Ш", "Т", "Қ", "Қ", "Қ", "Ж"}},
 			days:       [3][]string{[]string{"жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"}, []string{"жс", "дс", "сс", "ср", "бс", "жм", "сб"}, []string{"Ж", "Д", "С", "С", "Б", "Ж", "С"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "түстен кейінгі", "am": "AM", "evening1": "кешкі", "midnight": "түн жарымы", "morning1": "таңғы", "night1": "түнгі", "noon": "түскі", "pm": "PM"}, {"afternoon1": "түстен кейінгі", "am": "AM", "evening1": "кешкі", "midnight": "түн жарымы", "morning1": "таңғы", "night1": "түнгі", "noon": "түскі", "pm": "PM"}, {"afternoon1": "түстен кейінгі", "am": "AM", "evening1": "кешкі", "midnight": "түнгі", "morning1": "таңғы", "night1": "түнгі", "noon": "түскі", "pm": "PM"}},
@@ -5293,8 +5346,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"km": {
+		}
+	case "km":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"}, []string{"មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"}, []string{"ម", "ក", "ម", "ម", "ឧ", "ម", "ក", "ស", "ក", "ត", "វ", "ធ"}},
 			days:       [3][]string{[]string{"អាទិត្យ", "ច័ន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"}, []string{"អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហ", "សុក្រ", "សៅរ៍"}, []string{"អ", "ច", "អ", "ព", "ព", "ស", "ស"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "នៅពេលរសៀល", "am": "AM", "evening1": "នៅពេល\u200bល្ងាច", "midnight": "អធ្រាត្រ", "morning1": "នៅពេល\u200bព្រឹក", "night1": "នៅពេល\u200bយប់", "noon": "ថ្ងៃត្រង់", "pm": "PM"}, {"afternoon1": "នៅពេលរសៀល", "am": "AM", "evening1": "នៅពេល\u200bល្ងាច", "midnight": "អធ្រាត្រ", "morning1": "នៅពេល\u200bព្រឹក", "night1": "នៅពេល\u200bយប់", "noon": "ថ្ងៃត្រង់", "pm": "PM"}, {"afternoon1": "នៅពេលរសៀល", "am": "a", "evening1": "នៅពេល\u200bល្ងាច", "midnight": "អធ្រាត្រ", "morning1": "នៅពេល\u200bព្រឹក", "night1": "នៅពេល\u200bយប់", "noon": "ថ្ងៃត្រង់", "pm": "p"}},
@@ -5376,8 +5430,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"kn": {
+		}
+	case "kn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ಜನವರಿ", "ಫೆಬ್ರವರಿ", "ಮಾರ್ಚ್", "ಏಪ್ರಿಲ್", "ಮೇ", "ಜೂನ್", "ಜುಲೈ", "ಆಗಸ್ಟ್", "ಸೆಪ್ಟೆಂಬರ್", "ಅಕ್ಟೋಬರ್", "ನವೆಂಬರ್", "ಡಿಸೆಂಬರ್"}, []string{"ಜನ", "ಫೆಬ್ರ", "ಮಾರ್ಚ್", "ಏಪ್ರಿ", "ಮೇ", "ಜೂನ್", "ಜುಲೈ", "ಆಗ", "ಸೆಪ್ಟೆಂ", "ಅಕ್ಟೋ", "ನವೆಂ", "ಡಿಸೆಂ"}, []string{"ಜ", "ಫೆ", "ಮಾ", "ಏ", "ಮೇ", "ಜೂ", "ಜು", "ಆ", "ಸೆ", "ಅ", "ನ", "ಡಿ"}},
 			days:       [3][]string{[]string{"ಭಾನುವಾರ", "ಸೋಮವಾರ", "ಮಂಗಳವಾರ", "ಬುಧವಾರ", "ಗುರುವಾರ", "ಶುಕ್ರವಾರ", "ಶನಿವಾರ"}, []string{"ಭಾನು", "ಸೋಮ", "ಮಂಗಳ", "ಬುಧ", "ಗುರು", "ಶುಕ್ರ", "ಶನಿ"}, []string{"ಭಾ", "ಸೋ", "ಮಂ", "ಬು", "ಗು", "ಶು", "ಶ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ಮಧ್ಯಾಹ್ನ", "am": "AM", "evening1": "ಸಂಜೆ", "midnight": "ಮಧ್ಯ ರಾತ್ರಿ", "morning1": "ಬೆಳಗ್ಗೆ", "night1": "ರಾತ್ರಿ", "pm": "PM"}, {"afternoon1": "ಮಧ್ಯಾಹ್ನ", "am": "AM", "evening1": "ಸಂಜೆ", "midnight": "ಮಧ್ಯ ರಾತ್ರಿ", "morning1": "ಬೆಳಗ್ಗೆ", "night1": "ರಾತ್ರಿ", "pm": "PM"}, {"afternoon1": "ಮಧ್ಯಾಹ್ನ", "am": "a", "evening1": "ಸಂಜೆ", "midnight": "ಮಧ್ಯರಾತ್ರಿ", "morning1": "ಬೆಳಗ್ಗೆ", "night1": "ರಾತ್ರಿ", "pm": "p"}},
@@ -5458,8 +5513,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ಆರ್.ಓ.ಸಿ.ಗೆ ಮುಂಚೆ", "ಆರ್.ಓ.ಸಿ.ಗೆ ಮುಂಚೆ", "ಆರ್.ಓ.ಸಿ.ಗೆ ಮುಂಚೆ"}, "1": [3]string{"ಮಿಂಗೋ", "ಮಿಂಗೋ", "ಮಿಂಗೋ"}},
 				},
 			},
-		},
-		"ko": {
+		}
+	case "ko":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"}, []string{"1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"}, []string{"1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"}},
 			days:       [3][]string{[]string{"일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"}, []string{"일", "월", "화", "수", "목", "금", "토"}, []string{"일", "월", "화", "수", "목", "금", "토"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "오후", "am": "오전", "evening1": "저녁", "midnight": "자정", "morning1": "아침", "morning2": "오전", "night1": "밤", "noon": "정오", "pm": "오후"}, {"afternoon1": "오후", "am": "오전", "evening1": "저녁", "midnight": "자정", "morning1": "아침", "morning2": "오전", "night1": "밤", "noon": "정오", "pm": "오후"}, {"afternoon1": "오후", "am": "오전", "evening1": "저녁", "midnight": "자정", "morning1": "아침", "morning2": "오전", "night1": "밤", "noon": "정오", "pm": "오후"}},
@@ -5551,8 +5607,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"중화민국전", "중화민국전", "중화민국전"}, "1": [3]string{"중화민국", "중화민국", "중화민국"}},
 				},
 			},
-		},
-		"kok": {
+		}
+	case "kok":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"जानेवारी", "फेब्रुवारी", "मार्च", "एप्रील", "मे", "जून", "जुलय", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"}, []string{"जाने", "फेब्रु", "मार्च", "एप्री", "मे", "जून", "जुल", "ऑग", "सप्टें", "ऑक्टो", "नोव्हें", "डिसें"}, []string{"जा", "फे", "मा", "ए", "मे", "जू", "जु", "ऑ", "स", "ऑ", "नो", "डि"}},
 			days:       [3][]string{[]string{"आयतार", "सोमार", "मंगळार", "बुधवार", "बिरेस्तार", "शुक्रार", "शेनवार"}, []string{"आयतार", "सोमार", "मंगळार", "बुधवार", "बिरेस्तार", "शुक्रार", "शेनवार"}, []string{"आ", "सो", "मं", "बु", "बि", "शु", "शे"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "दनपारां", "am": "सकाळीं", "evening1": "सांजे", "midnight": "मध्यानरात", "morning1": "सकाळीं", "night1": "राती", "pm": "सांजे"}, {"afternoon1": "दनपार", "am": "AM", "evening1": "सांज", "midnight": "मध्यान", "morning1": "सकाळ", "night1": "रात", "pm": "PM"}, {"afternoon1": "दनपार", "am": "a", "evening1": "सांज", "midnight": "मध्यान", "morning1": "सकाळ", "night1": "रात", "pm": "PM"}},
@@ -5634,8 +5691,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"kok-Deva": {
+		}
+	case "kok-Deva":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"जानेवारी", "फेब्रुवारी", "मार्च", "एप्रील", "मे", "जून", "जुलय", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"}, []string{"जाने", "फेब्रु", "मार्च", "एप्री", "मे", "जून", "जुल", "ऑग", "सप्टें", "ऑक्टो", "नोव्हें", "डिसें"}, []string{"जा", "फे", "मा", "ए", "मे", "जू", "जु", "ऑ", "स", "ऑ", "नो", "डि"}},
 			days:       [3][]string{[]string{"आयतार", "सोमार", "मंगळार", "बुधवार", "बिरेस्तार", "शुक्रार", "शेनवार"}, []string{"आयतार", "सोमार", "मंगळार", "बुधवार", "बिरेस्तार", "शुक्रार", "शेनवार"}, []string{"आ", "सो", "मं", "बु", "बि", "शु", "शे"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "दनपारां", "am": "सकाळीं", "evening1": "सांजे", "midnight": "मध्यानरात", "morning1": "सकाळीं", "night1": "राती", "pm": "सांजे"}, {"afternoon1": "दनपार", "am": "AM", "evening1": "सांज", "midnight": "मध्यान", "morning1": "सकाळ", "night1": "रात", "pm": "PM"}, {"afternoon1": "दनपार", "am": "a", "evening1": "सांज", "midnight": "मध्यान", "morning1": "सकाळ", "night1": "रात", "pm": "PM"}},
@@ -5715,8 +5773,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ky": {
+		}
+	case "ky":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"}, []string{"янв.", "фев.", "мар.", "апр.", "май", "июн.", "июл.", "авг.", "сен.", "окт.", "ноя.", "дек."}, []string{"Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д"}},
 			days:       [3][]string{[]string{"жекшемби", "дүйшөмбү", "шейшемби", "шаршемби", "бейшемби", "жума", "ишемби"}, []string{"жек.", "дүй.", "шейш.", "шарш.", "бейш.", "жума", "ишм."}, []string{"Ж", "Д", "Ш", "Ш", "Б", "Ж", "И"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "түштөн кийин", "am": "таңкы", "evening1": "кечинде", "midnight": "түн ортосу", "morning1": "эртең менен", "night1": "түн ичинде", "noon": "чак түш", "pm": "түштөн кийинки"}, {"afternoon1": "түштөн кийин", "am": "тң", "evening1": "кечинде", "midnight": "түн ортосу", "morning1": "эртең менен", "night1": "түн ичинде", "noon": "чак түш", "pm": "тк"}, {"afternoon1": "түшт кйн", "am": "тң", "evening1": "кечк", "midnight": "түн орт", "morning1": "эртң мн", "night1": "түн", "noon": "чт", "pm": "тк"}},
@@ -5798,8 +5857,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"lo": {
+		}
+	case "lo":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ມັງກອນ", "ກຸມພາ", "ມີນາ", "ເມສາ", "ພຶດສະພາ", "ມິຖຸນາ", "ກໍລະກົດ", "ສິງຫາ", "ກັນຍາ", "ຕຸລາ", "ພະຈິກ", "ທັນວາ"}, []string{"ມ.ກ.", "ກ.ພ.", "ມ.ນ.", "ມ.ສ.", "ພ.ພ.", "ມິ.ຖ.", "ກ.ລ.", "ສ.ຫ.", "ກ.ຍ.", "ຕ.ລ.", "ພ.ຈ.", "ທ.ວ."}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"ວັນອາທິດ", "ວັນຈັນ", "ວັນອັງຄານ", "ວັນພຸດ", "ວັນພະຫັດ", "ວັນສຸກ", "ວັນເສົາ"}, []string{"ອາທິດ", "ຈັນ", "ອັງຄານ", "ພຸດ", "ພະຫັດ", "ສຸກ", "ເສົາ"}, []string{"ອາ", "ຈ", "ອ", "ພ", "ພຫ", "ສຸ", "ສ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ຕອນບ່າຍ", "am": "ກ່ອນທ່ຽງ", "evening1": "ຕອນແລງ", "midnight": "ທ່ຽງຄືນ", "morning1": "ຕອນເຊົ້າ", "night1": "ຕອນກາງຄືນ", "noon": "ຕອນທ່ຽງ", "pm": "ຫຼັງທ່ຽງ"}, {"afternoon1": "ຕອນບ່າຍ", "am": "ກ່ອນທ່ຽງ", "evening1": "ຕອນແລງ", "midnight": "ທ່ຽງຄືນ", "morning1": "ຕອນເຊົ້າ", "night1": "ກາງຄືນ", "noon": "ຕອນທ່ຽງ", "pm": "ຫຼັງທ່ຽງ"}, {"afternoon1": "ຕອນທ່ຽງ", "am": "ກ່ອນທ່ຽງ", "evening1": "ຕອນແລງ", "midnight": "ທ່ຽງຄືນ", "morning1": "ຕອນເຊົ້າ", "night1": "ກາງຄືນ", "noon": "ຕອນທ່ຽງ", "pm": "ຫຼັງທ່ຽງ"}},
@@ -5885,8 +5945,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ກ່ອນ R.O.C.", "ກ່ອນ R.O.C.", "ກ່ອນ R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"lt": {
+		}
+	case "lt":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"sausio", "vasario", "kovo", "balandžio", "gegužės", "birželio", "liepos", "rugpjūčio", "rugsėjo", "spalio", "lapkričio", "gruodžio"}, []string{"saus.", "vas.", "kov.", "bal.", "geg.", "birž.", "liep.", "rugp.", "rugs.", "spal.", "lapkr.", "gruod."}, []string{"S", "V", "K", "B", "G", "B", "L", "R", "R", "S", "L", "G"}},
 			days:       [3][]string{[]string{"sekmadienis", "pirmadienis", "antradienis", "trečiadienis", "ketvirtadienis", "penktadienis", "šeštadienis"}, []string{"sk", "pr", "an", "tr", "kt", "pn", "št"}, []string{"S", "P", "A", "T", "K", "P", "Š"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "popietė", "am": "priešpiet", "evening1": "vakaras", "midnight": "vidurnaktis", "morning1": "rytas", "night1": "naktis", "noon": "perpiet", "pm": "popiet"}, {"afternoon1": "popietė", "am": "priešpiet", "evening1": "vakaras", "midnight": "vidurnaktis", "morning1": "rytas", "night1": "naktis", "noon": "perpiet", "pm": "popiet"}, {"afternoon1": "popietė", "am": "pr.\u202fp.", "evening1": "vakaras", "midnight": "vidurnaktis", "morning1": "rytas", "night1": "naktis", "noon": "perpiet", "pm": "pop."}},
@@ -5977,8 +6038,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Prieš R.O.C.", "Prieš R.O.C.", "Prieš R.O.C."}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"lv": {
+		}
+	case "lv":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"janvāris", "februāris", "marts", "aprīlis", "maijs", "jūnijs", "jūlijs", "augusts", "septembris", "oktobris", "novembris", "decembris"}, []string{"janv.", "febr.", "marts", "apr.", "maijs", "jūn.", "jūl.", "aug.", "sept.", "okt.", "nov.", "dec."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"svētdiena", "pirmdiena", "otrdiena", "trešdiena", "ceturtdiena", "piektdiena", "sestdiena"}, []string{"svētd.", "pirmd.", "otrd.", "trešd.", "ceturtd.", "piektd.", "sestd."}, []string{"S", "P", "O", "T", "C", "P", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "pēcpusdienā", "am": "priekšpusdienā", "evening1": "vakarā", "midnight": "pusnaktī", "morning1": "no rīta", "night1": "naktī", "noon": "pusdienlaikā", "pm": "pēcpusdienā"}, {"afternoon1": "pēcpusd.", "am": "priekšp.", "evening1": "vakarā", "midnight": "pusnaktī", "morning1": "no rīta", "night1": "naktī", "noon": "pusd.", "pm": "pēcp."}, {"afternoon1": "pēcpusd.", "am": "priekšp.", "evening1": "vakarā", "midnight": "pusnaktī", "morning1": "no rīta", "night1": "naktī", "noon": "pusd.", "pm": "pēcp."}},
@@ -6060,8 +6122,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"pirms Ķīnas Republikas dibināšanas", "pirms republikas", "pirms rep."}, "1": [3]string{"Miņgo", "Miņgo", "Miņgo"}},
 				},
 			},
-		},
-		"mk": {
+		}
+	case "mk":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"јануари", "февруари", "март", "април", "мај", "јуни", "јули", "август", "септември", "октомври", "ноември", "декември"}, []string{"јан.", "фев.", "мар.", "апр.", "мај", "јун.", "јул.", "авг.", "сеп.", "окт.", "ное.", "дек."}, []string{"ј", "ф", "м", "а", "м", "ј", "ј", "а", "с", "о", "н", "д"}},
 			days:       [3][]string{[]string{"недела", "понеделник", "вторник", "среда", "четврток", "петок", "сабота"}, []string{"нед.", "пон.", "вто.", "сре.", "чет.", "пет.", "саб."}, []string{"н", "п", "в", "с", "ч", "п", "с"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "попладне", "am": "претпл.", "evening1": "навечер", "midnight": "полноќ", "morning1": "наутро", "morning2": "претпладне", "night1": "ноќе", "noon": "напладне", "pm": "попл."}, {"afternoon1": "попладне", "am": "претпл.", "evening1": "навечер", "midnight": "полноќ", "morning1": "наутро", "morning2": "претпладне", "night1": "ноќе", "noon": "напладне", "pm": "попл."}, {"afternoon1": "попл.", "am": "претпл.", "evening1": "навечер", "midnight": "полн.", "morning1": "наутро", "morning2": "претпл.", "night1": "ноќе", "noon": "напл.", "pm": "попл."}},
@@ -6144,8 +6207,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"пред Р.К.", "пр. Р.К.", "пр. Р.К."}, "1": [3]string{"мингуо", "мингуо", "мингуо"}},
 				},
 			},
-		},
-		"ml": {
+		}
+	case "ml":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ", "ജൂലൈ", "ഓഗസ്റ്റ്", "സെപ്റ്റംബർ", "ഒക്\u200cടോബർ", "നവംബർ", "ഡിസംബർ"}, []string{"ജനു", "ഫെബ്രു", "മാർ", "ഏപ്രി", "മേയ്", "ജൂൺ", "ജൂലൈ", "ഓഗ", "സെപ്റ്റം", "ഒക്ടോ", "നവം", "ഡിസം"}, []string{"ജ", "ഫെ", "മാ", "ഏ", "മെ", "ജൂൺ", "ജൂ", "ഓ", "സെ", "ഒ", "ന", "ഡി"}},
 			days:       [3][]string{[]string{"ഞായറാഴ്\u200cച", "തിങ്കളാഴ്\u200cച", "ചൊവ്വാഴ്ച", "ബുധനാഴ്\u200cച", "വ്യാഴാഴ്\u200cച", "വെള്ളിയാഴ്\u200cച", "ശനിയാഴ്\u200cച"}, []string{"ഞായർ", "തിങ്കൾ", "ചൊവ്വ", "ബുധൻ", "വ്യാഴം", "വെള്ളി", "ശനി"}, []string{"ഞ", "തി", "ചൊ", "ബു", "വ്യാ", "വെ", "ശ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ഉച്ചയ്ക്ക്", "afternoon2": "ഉച്ചതിരിഞ്ഞ്", "am": "AM", "evening1": "വൈകുന്നേരം", "evening2": "സന്ധ്യ", "midnight": "അർദ്ധരാത്രി", "morning1": "പുലർച്ചെ", "morning2": "രാവിലെ", "night1": "രാത്രി", "noon": "ഉച്ച", "pm": "PM"}, {"afternoon1": "ഉച്ചയ്ക്ക്", "afternoon2": "ഉച്ചതിരിഞ്ഞ്", "am": "AM", "evening1": "വൈകുന്നേരം", "evening2": "സന്ധ്യ", "midnight": "അർദ്ധരാത്രി", "morning1": "പുലർച്ചെ", "morning2": "രാവിലെ", "night1": "രാത്രി", "noon": "ഉച്ച", "pm": "PM"}, {"afternoon1": "ഉച്ചയ്ക്ക്", "afternoon2": "ഉച്ചതിരിഞ്ഞ്", "am": "AM", "evening1": "വൈകുന്നേരം", "evening2": "സന്ധ്യ", "midnight": "അ", "morning1": "പുലർച്ചെ", "morning2": "രാവിലെ", "night1": "രാത്രി", "noon": "ഉച്ച", "pm": "PM"}},
@@ -6227,8 +6291,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"R.O.C-യ്\u200cക്ക് മുമ്പ്", "R.O.C-യ്\u200cക്ക് മു.", "R.O.C-യ്\u200cക്ക് മു."}, "1": [3]string{"മിംഗ്വോ", "മിംഗ്വോ", "മിംഗ്വോ"}},
 				},
 			},
-		},
-		"mn": {
+		}
+	case "mn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"нэгдүгээр сар", "хоёрдугаар сар", "гуравдугаар сар", "дөрөвдүгээр сар", "тавдугаар сар", "зургаадугаар сар", "долоодугаар сар", "наймдугаар сар", "есдүгээр сар", "аравдугаар сар", "арван нэгдүгээр сар", "арван хоёрдугаар сар"}, []string{"1-р сар", "2-р сар", "3-р сар", "4-р сар", "5-р сар", "6-р сар", "7-р сар", "8-р сар", "9-р сар", "10-р сар", "11-р сар", "12-р сар"}, []string{"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"}},
 			days:       [3][]string{[]string{"ням", "даваа", "мягмар", "лхагва", "пүрэв", "баасан", "бямба"}, []string{"Ня", "Да", "Мя", "Лх", "Пү", "Ба", "Бя"}, []string{"Ня", "Да", "Мя", "Лх", "Пү", "Ба", "Бя"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "өдөр", "am": "ү.ө.", "evening1": "орой", "midnight": "шөнө дунд", "morning1": "өглөө", "night1": "шөнө", "noon": "үд дунд", "pm": "ү.х."}, {"afternoon1": "өдөр", "am": "ү.ө.", "evening1": "орой", "midnight": "шөнө дунд", "morning1": "өглөө", "night1": "шөнө", "noon": "үд дунд", "pm": "ү.х."}, {"afternoon1": "өдөр", "am": "ү.ө.", "evening1": "орой", "midnight": "шөнө дунд", "morning1": "өглөө", "night1": "шөнө", "noon": "үд дунд", "pm": "ү.х."}},
@@ -6312,8 +6377,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"mr": {
+		}
+	case "mr":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"}, []string{"जाने", "फेब्रु", "मार्च", "एप्रि", "मे", "जून", "जुलै", "ऑग", "सप्टें", "ऑक्टो", "नोव्हें", "डिसें"}, []string{"जा", "फे", "मा", "ए", "मे", "जू", "जु", "ऑ", "स", "ऑ", "नो", "डि"}},
 			days:       [3][]string{[]string{"रविवार", "सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"}, []string{"रवि", "सोम", "मंगळ", "बुध", "गुरु", "शुक्र", "शनि"}, []string{"र", "सो", "मं", "बु", "गु", "शु", "श"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "दुपार", "am": "AM", "evening1": "संध्याकाळ", "midnight": "मध्यरात्र", "morning1": "पहाट", "morning2": "सकाळ", "night1": "रात्र", "noon": "मध्यान्ह", "pm": "PM"}, {"afternoon1": "दुपार", "am": "AM", "evening1": "संध्याकाळ", "midnight": "मध्यरात्र", "morning1": "पहाट", "morning2": "सकाळ", "night1": "रात्र", "noon": "मध्यान्ह", "pm": "PM"}, {"afternoon1": "दु", "am": "a", "evening1": "सं", "midnight": "म.रा.", "morning1": "प", "morning2": "स", "night1": "रा", "noon": "दु", "pm": "p"}},
@@ -6396,8 +6462,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"आर.ओ.सी. आधी", "आर.ओ.सी. आधी", "आर.ओ.सी. आधी"}, "1": [3]string{"मिंगू", "मिंगू", "मिंगू"}},
 				},
 			},
-		},
-		"ms": {
+		}
+	case "ms":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"}, []string{"Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"}, []string{"J", "F", "M", "A", "M", "J", "J", "O", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"}, []string{"Ahd", "Isn", "Sel", "Rab", "Kha", "Jum", "Sab"}, []string{"A", "I", "S", "R", "K", "J", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "tengah hari", "am": "PG", "evening1": "petang", "morning1": "tengah malam", "morning2": "pagi", "night1": "malam", "pm": "PTG"}, {"afternoon1": "tengah hari", "am": "PG", "evening1": "petang", "morning1": "pagi", "morning2": "pagi", "night1": "malam", "pm": "PTG"}, {"afternoon1": "tengah hari", "am": "PG", "evening1": "petang", "morning1": "pagi", "morning2": "pagi", "night1": "malam", "pm": "PTG"}},
@@ -6481,8 +6548,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Sebelum R.O.C", "BROC", "Sblm R.O.C"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"my": {
+		}
+	case "my":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ဇန်နဝါရီ", "ဖေဖော်ဝါရီ", "မတ်", "ဧပြီ", "မေ", "ဇွန်", "ဇူလိုင်", "ဩဂုတ်", "စက်တင်ဘာ", "အောက်တိုဘာ", "နိုဝင်ဘာ", "ဒီဇင်ဘာ"}, []string{"ဇန်", "ဖေ", "မတ်", "ဧ", "မေ", "ဇွန်", "ဇူ", "ဩ", "စက်", "အောက်", "နို", "ဒီ"}, []string{"ဇ", "ဖ", "မ", "ဧ", "မ", "ဇ", "ဇ", "ဩ", "စ", "အ", "န", "ဒ"}},
 			days:       [3][]string{[]string{"တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"}, []string{"တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"}, []string{"တ", "တ", "အ", "ဗ", "က", "သ", "စ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "နေ့လယ်", "am": "နံနက်", "evening1": "ညနေ", "midnight": "သန်းခေါင်ယံ", "morning1": "နံနက်", "night1": "ည", "noon": "မွန်းတည့်", "pm": "ညနေ"}, {"afternoon1": "နေ့လယ်", "am": "နံနက်", "evening1": "ညနေ", "midnight": "သန်းခေါင်ယံ", "morning1": "နံနက်", "night1": "ည", "noon": "မွန်းတည့်", "pm": "ညနေ"}, {"afternoon1": "နေ့လယ်", "am": "နံနက်", "evening1": "ညနေ", "midnight": "သန်းခေါင်ယံ", "morning1": "နံနက်", "night1": "ည", "noon": "မွန်းတည့်", "pm": "ညနေ"}},
@@ -6565,8 +6633,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"nb": {
+		}
+	case "nb":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"}, []string{"jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"}, []string{"søn.", "man.", "tir.", "ons.", "tor.", "fre.", "lør."}, []string{"S", "M", "T", "O", "T", "F", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "på ettermiddagen", "am": "a.m.", "evening1": "på kvelden", "midnight": "midnatt", "morning1": "på morgenen", "morning2": "på formiddagen", "night1": "på natten", "pm": "p.m."}, {"afternoon1": "etterm.", "am": "a.m.", "evening1": "kveld", "midnight": "midn.", "morning1": "morg.", "morning2": "form.", "night1": "natt", "pm": "p.m."}, {"afternoon1": "em.", "am": "a", "evening1": "kv.", "midnight": "mn.", "morning1": "mg.", "morning2": "fm.", "night1": "nt.", "pm": "p"}},
@@ -6652,8 +6721,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Før R.O.C.", "Før ROC", "Før ROC"}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"ne": {
+		}
+	case "ne":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर"}, []string{"जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर"}, []string{"जन", "फेब", "मार्च", "अप्र", "मे", "जुन", "जुल", "अग", "सेप", "अक्टो", "नोभे", "डिसे"}},
 			days:       [3][]string{[]string{"आइतबार", "सोमबार", "मङ्गलबार", "बुधबार", "बिहिबार", "शुक्रबार", "शनिबार"}, []string{"आइत", "सोम", "मङ्गल", "बुध", "बिहि", "शुक्र", "शनि"}, []string{"आ", "सो", "म", "बु", "बि", "शु", "श"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "अपरान्ह", "afternoon2": "साँझ", "am": "पूर्वाह्न", "evening1": "बेलुकी", "midnight": "मध्यरात", "morning1": "बिहान", "night1": "रात", "noon": "मध्यान्ह", "pm": "अपराह्न"}, {"afternoon1": "अपरान्ह", "afternoon2": "साँझ", "am": "पूर्वाह्न", "evening1": "बेलुकी", "midnight": "मध्यरात", "morning1": "बिहान", "night1": "रात", "noon": "मध्यान्ह", "pm": "अपराह्न"}, {"afternoon1": "अपरान्ह", "afternoon2": "साँझ", "am": "पूर्वाह्न", "evening1": "बेलुकी", "midnight": "मध्यरात", "morning1": "बिहान", "night1": "रात", "noon": "मध्यान्ह", "pm": "अपराह्न"}},
@@ -6735,8 +6805,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"nl": {
+		}
+	case "nl":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"}, []string{"jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"}, []string{"zo", "ma", "di", "wo", "do", "vr", "za"}, []string{"Z", "M", "D", "W", "D", "V", "Z"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "’s middags", "am": "a.m.", "evening1": "’s avonds", "midnight": "middernacht", "morning1": "’s ochtends", "night1": "’s nachts", "pm": "p.m."}, {"afternoon1": "’s middags", "am": "a.m.", "evening1": "’s avonds", "midnight": "middernacht", "morning1": "’s ochtends", "night1": "’s nachts", "pm": "p.m."}, {"afternoon1": "’s middags", "am": "a.m.", "evening1": "’s avonds", "midnight": "middernacht", "morning1": "’s ochtends", "night1": "’s nachts", "pm": "p.m."}},
@@ -6823,8 +6894,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"voor R.O.C.", "voor R.O.C.", "voor R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"nn": {
+		}
+	case "nn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"}, []string{"jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"søndag", "måndag", "tysdag", "onsdag", "torsdag", "fredag", "laurdag"}, []string{"sø.", "må.", "ty.", "on.", "to.", "fr.", "la."}, []string{"S", "M", "T", "O", "T", "F", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "på ettermiddagen", "am": "f.m.", "evening1": "på kvelden", "midnight": "midnatt", "morning1": "på morgonen", "morning2": "på formiddagen", "night1": "på natta", "pm": "e.m."}, {"afternoon1": "etterm.", "am": "f.m.", "evening1": "kveld", "midnight": "midn.", "morning1": "morg.", "morning2": "form.", "night1": "natt", "pm": "e.m."}, {"afternoon1": "em.", "am": "a", "evening1": "kv.", "midnight": "mn.", "morning1": "mg.", "morning2": "fm.", "night1": "nt.", "pm": "p"}},
@@ -6910,8 +6982,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Før R.O.C.", "Før ROC", "Før ROC"}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"no": {
+		}
+	case "no":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"}, []string{"jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"}, []string{"søn.", "man.", "tir.", "ons.", "tor.", "fre.", "lør."}, []string{"S", "M", "T", "O", "T", "F", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "på ettermiddagen", "am": "a.m.", "evening1": "på kvelden", "midnight": "midnatt", "morning1": "på morgenen", "morning2": "på formiddagen", "night1": "på natten", "pm": "p.m."}, {"afternoon1": "etterm.", "am": "a.m.", "evening1": "kveld", "midnight": "midn.", "morning1": "morg.", "morning2": "form.", "night1": "natt", "pm": "p.m."}, {"afternoon1": "em.", "am": "a", "evening1": "kv.", "midnight": "mn.", "morning1": "mg.", "morning2": "fm.", "night1": "nt.", "pm": "p"}},
@@ -6997,8 +7070,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Før R.O.C.", "Før ROC", "Før ROC"}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"or": {
+		}
+	case "or":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ଜାନୁଆରୀ", "ଫେବୃଆରୀ", "ମାର୍ଚ୍ଚ", "ଅପ୍ରେଲ", "ମଇ", "ଜୁନ", "ଜୁଲାଇ", "ଅଗଷ୍ଟ", "ସେପ୍ଟେମ୍ବର", "ଅକ୍ଟୋବର", "ନଭେମ୍ବର", "ଡିସେମ୍ବର"}, []string{"ଜାନୁଆରୀ", "ଫେବୃଆରୀ", "ମାର୍ଚ୍ଚ", "ଅପ୍ରେଲ", "ମଇ", "ଜୁନ", "ଜୁଲାଇ", "ଅଗଷ୍ଟ", "ସେପ୍ଟେମ୍ବର", "ଅକ୍ଟୋବର", "ନଭେମ୍ବର", "ଡିସେମ୍ବର"}, []string{"ଜା", "ଫେ", "ମା", "ଅ", "ମଇ", "ଜୁ", "ଜୁ", "ଅ", "ସେ", "ଅ", "ନ", "ଡି"}},
 			days:       [3][]string{[]string{"ରବିବାର", "ସୋମବାର", "ମଙ୍ଗଳବାର", "ବୁଧବାର", "ଗୁରୁବାର", "ଶୁକ୍ରବାର", "ଶନିବାର"}, []string{"ରବି", "ସୋମ", "ମଙ୍ଗଳ", "ବୁଧ", "ଗୁରୁ", "ଶୁକ୍ର", "ଶନି"}, []string{"ର", "ସୋ", "ମ", "ବୁ", "ଗୁ", "ଶୁ", "ଶ"}},
 			dayPeriods: [3]map[string]string{{"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}},
@@ -7080,8 +7154,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"pa": {
+		}
+	case "pa":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ਜਨਵਰੀ", "ਫ਼ਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ", "ਦਸੰਬਰ"}, []string{"ਜਨ", "ਫ਼ਰ", "ਮਾਰਚ", "ਅਪ੍ਰੈ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾ", "ਅਗ", "ਸਤੰ", "ਅਕਤੂ", "ਨਵੰ", "ਦਸੰ"}, []string{"ਜ", "ਫ਼", "ਮਾ", "ਅ", "ਮ", "ਜੂ", "ਜੁ", "ਅ", "ਸ", "ਅ", "ਨ", "ਦ"}},
 			days:       [3][]string{[]string{"ਐਤਵਾਰ", "ਸੋਮਵਾਰ", "ਮੰਗਲਵਾਰ", "ਬੁੱਧਵਾਰ", "ਵੀਰਵਾਰ", "ਸ਼ੁੱਕਰਵਾਰ", "ਸ਼ਨੀਵਾਰ"}, []string{"ਐਤ", "ਸੋਮ", "ਮੰਗਲ", "ਬੁੱਧ", "ਵੀਰ", "ਸ਼ੁੱਕਰ", "ਸ਼ਨੀ"}, []string{"ਐ", "ਸੋ", "ਮੰ", "ਬੁੱ", "ਵੀ", "ਸ਼ੁੱ", "ਸ਼"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ਦੁਪਹਿਰੇ", "am": "AM", "evening1": "ਸ਼ਾਮੀਂ", "midnight": "ਅੱਧੀ ਰਾਤ", "morning1": "ਸਵੇਰੇ", "night1": "ਰਾਤੀਂ", "pm": "PM"}, {"afternoon1": "ਦੁਪਹਿਰੇ", "am": "AM", "evening1": "ਸ਼ਾਮੀਂ", "midnight": "ਅੱਧੀ ਰਾਤ", "morning1": "ਸਵੇਰੇ", "night1": "ਰਾਤੀਂ", "pm": "PM"}, {"afternoon1": "ਦੁਪਹਿਰੇ", "am": "AM", "evening1": "ਸ਼ਾਮੀਂ", "midnight": "ਅੱਧੀ ਰਾਤ", "morning1": "ਸਵੇਰੇ", "night1": "ਰਾਤੀਂ", "pm": "PM"}},
@@ -7163,8 +7238,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ਚੀਨ ਦੇ ਗਣਰਾਜ ਤੋਂ ਪਹਿਲਾਂ", "ਆਰ.ਓ.ਸੀ ਤੋਂ ਪਹਿਲਾਂ", "ਆਰ.ਓ.ਸੀ ਤੋਂ ਪਹਿਲਾਂ"}, "1": [3]string{"ਮਿੰਗ", "ਮਿੰਗ", "ਮਿੰਗ"}},
 				},
 			},
-		},
-		"pa-Guru": {
+		}
+	case "pa-Guru":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ਜਨਵਰੀ", "ਫ਼ਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ", "ਦਸੰਬਰ"}, []string{"ਜਨ", "ਫ਼ਰ", "ਮਾਰਚ", "ਅਪ੍ਰੈ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾ", "ਅਗ", "ਸਤੰ", "ਅਕਤੂ", "ਨਵੰ", "ਦਸੰ"}, []string{"ਜ", "ਫ਼", "ਮਾ", "ਅ", "ਮ", "ਜੂ", "ਜੁ", "ਅ", "ਸ", "ਅ", "ਨ", "ਦ"}},
 			days:       [3][]string{[]string{"ਐਤਵਾਰ", "ਸੋਮਵਾਰ", "ਮੰਗਲਵਾਰ", "ਬੁੱਧਵਾਰ", "ਵੀਰਵਾਰ", "ਸ਼ੁੱਕਰਵਾਰ", "ਸ਼ਨੀਵਾਰ"}, []string{"ਐਤ", "ਸੋਮ", "ਮੰਗਲ", "ਬੁੱਧ", "ਵੀਰ", "ਸ਼ੁੱਕਰ", "ਸ਼ਨੀ"}, []string{"ਐ", "ਸੋ", "ਮੰ", "ਬੁੱ", "ਵੀ", "ਸ਼ੁੱ", "ਸ਼"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ਦੁਪਹਿਰੇ", "am": "AM", "evening1": "ਸ਼ਾਮੀਂ", "midnight": "ਅੱਧੀ ਰਾਤ", "morning1": "ਸਵੇਰੇ", "night1": "ਰਾਤੀਂ", "pm": "PM"}, {"afternoon1": "ਦੁਪਹਿਰੇ", "am": "AM", "evening1": "ਸ਼ਾਮੀਂ", "midnight": "ਅੱਧੀ ਰਾਤ", "morning1": "ਸਵੇਰੇ", "night1": "ਰਾਤੀਂ", "pm": "PM"}, {"afternoon1": "ਦੁਪਹਿਰੇ", "am": "AM", "evening1": "ਸ਼ਾਮੀਂ", "midnight": "ਅੱਧੀ ਰਾਤ", "morning1": "ਸਵੇਰੇ", "night1": "ਰਾਤੀਂ", "pm": "PM"}},
@@ -7244,8 +7320,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ਚੀਨ ਦੇ ਗਣਰਾਜ ਤੋਂ ਪਹਿਲਾਂ", "ਆਰ.ਓ.ਸੀ ਤੋਂ ਪਹਿਲਾਂ", "ਆਰ.ਓ.ਸੀ ਤੋਂ ਪਹਿਲਾਂ"}, "1": [3]string{"ਮਿੰਗ", "ਮਿੰਗ", "ਮਿੰਗ"}},
 				},
 			},
-		},
-		"pcm": {
+		}
+	case "pcm":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Jénúári", "Fẹ́búári", "Mach", "Éprel", "Mee", "Jun", "Julai", "Ọgọst", "Sẹptẹ́mba", "Ọktóba", "Nọvẹ́mba", "Disẹ́mba"}, []string{"Jén", "Fẹ́b", "Mach", "Épr", "Mee", "Jun", "Jul", "Ọgọ", "Sẹp", "Ọkt", "Nọv", "Dis"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Sọ́ndè", "Mọ́ndè", "Tiúzdè", "Wẹ́nẹ́zdè", "Tọ́zdè", "Fraídè", "Sátọdè"}, []string{"Sọ́n", "Mọ́n", "Tiú", "Wẹ́n", "Tọ́z", "Fraí", "Sát"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "Fọ mọ́nin", "pm": "Fọ ívnin"}, {"am": "FM", "pm": "FI"}, {"am": "FM", "pm": "FI"}},
@@ -7327,8 +7404,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"pl": {
+		}
+	case "pl":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"}, []string{"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"}, []string{"s", "l", "m", "k", "m", "c", "l", "s", "w", "p", "l", "g"}},
 			days:       [3][]string{[]string{"niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"}, []string{"niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."}, []string{"n", "p", "w", "ś", "c", "p", "s"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "po południu", "am": "AM", "evening1": "wieczorem", "midnight": "o północy", "morning1": "rano", "morning2": "przed południem", "night1": "w nocy", "noon": "w południe", "pm": "PM"}, {"afternoon1": "po południu", "am": "AM", "evening1": "wieczorem", "midnight": "o północy", "morning1": "rano", "morning2": "przed południem", "night1": "w nocy", "noon": "w południe", "pm": "PM"}, {"afternoon1": "po poł.", "am": "a", "evening1": "wiecz.", "midnight": "o półn.", "morning1": "rano", "morning2": "przed poł.", "night1": "w nocy", "noon": "w poł.", "pm": "p"}},
@@ -7416,8 +7494,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"przed ROC", "Przed ROC", "przed ROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ps": {
+		}
+	case "ps":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"جنوري", "فبروري", "مارچ", "اپریل", "مۍ", "جون", "جولای", "اګست", "سېپتمبر", "اکتوبر", "نومبر", "دسمبر"}, []string{"جنوري", "فبروري", "مارچ", "اپریل", "مۍ", "جون", "جولای", "اګست", "سېپتمبر", "اکتوبر", "نومبر", "دسمبر"}, []string{"ج", "ف", "م", "ا", "م", "ج", "ج", "ا", "س", "ا", "ن", "د"}},
 			days:       [3][]string{[]string{"يونۍ", "دونۍ", "درېنۍ", "څلرنۍ", "پينځنۍ", "جمعه", "اونۍ"}, []string{"يونۍ", "دونۍ", "درېنۍ", "څلرنۍ", "پينځنۍ", "جمعه", "اونۍ"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "غ.م.", "pm": "غ.و."}, {"am": "غ.م.", "pm": "غ.و."}, {"am": "غ.م.", "pm": "غ.و."}},
@@ -7500,8 +7579,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"pt": {
+		}
+	case "pt":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"}, []string{"jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}, []string{"dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."}, []string{"D", "S", "T", "Q", "Q", "S", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "da tarde", "am": "AM", "evening1": "da noite", "midnight": "meia-noite", "morning1": "da manhã", "night1": "da madrugada", "noon": "meio-dia", "pm": "PM"}, {"afternoon1": "da tarde", "am": "AM", "evening1": "da noite", "midnight": "meia-noite", "morning1": "da manhã", "night1": "da madrugada", "noon": "meio-dia", "pm": "PM"}, {"afternoon1": "da tarde", "am": "AM", "evening1": "da noite", "midnight": "meia-noite", "morning1": "da manhã", "night1": "da madrugada", "noon": "meio-dia", "pm": "PM"}},
@@ -7587,8 +7667,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Antes da R.C.", "Antes da R.C.", "Antes da R.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"qu": {
+		}
+	case "qu":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"}, []string{"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"}, []string{"Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sab"}, []string{"D", "L", "M", "X", "J", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "a.m.", "pm": "p.m."}, {"am": "a.m.", "pm": "p.m."}, {"am": "a.m.", "pm": "p.m."}},
@@ -7670,8 +7751,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"rm": {
+		}
+	case "rm":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"da schaner", "da favrer", "da mars", "d’avrigl", "da matg", "da zercladur", "da fanadur", "d’avust", "da settember", "d’october", "da november", "da december"}, []string{"schan.", "favr.", "mars", "avr.", "matg", "zercl.", "fan.", "avust", "sett.", "oct.", "nov.", "dec."}, []string{"S", "F", "M", "A", "M", "Z", "F", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"dumengia", "glindesdi", "mardi", "mesemna", "gievgia", "venderdi", "sonda"}, []string{"du", "gli", "ma", "me", "gie", "ve", "so"}, []string{"D", "G", "M", "M", "G", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}, {"am": "a", "pm": "p"}},
@@ -7757,8 +7839,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ro": {
+		}
+	case "ro":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"}, []string{"ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."}, []string{"I", "F", "M", "A", "M", "I", "I", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă"}, []string{"dum.", "lun.", "mar.", "mie.", "joi", "vin.", "sâm."}, []string{"D", "L", "M", "M", "J", "V", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "după-amiaza", "am": "a.m.", "evening1": "seara", "midnight": "la miezul nopții", "morning1": "dimineața", "night1": "noaptea", "noon": "la amiază", "pm": "p.m."}, {"afternoon1": "după-amiaza", "am": "a.m.", "evening1": "seara", "midnight": "miezul nopții", "morning1": "dimineața", "night1": "noaptea", "noon": "amiază", "pm": "p.m."}, {"afternoon1": "după-amiaza", "am": "a.m.", "evening1": "seara", "midnight": "miezul nopții", "morning1": "dimineața", "night1": "noaptea", "noon": "amiază", "pm": "p.m."}},
@@ -7840,8 +7923,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"înainte de Republica China", "î.R.C.", "î.R.C."}, "1": [3]string{"Republica China", "R.C.", "R.C."}},
 				},
 			},
-		},
-		"ru": {
+		}
+	case "ru":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}, []string{"янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."}, []string{"Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д"}},
 			days:       [3][]string{[]string{"воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"}, []string{"вс", "пн", "вт", "ср", "чт", "пт", "сб"}, []string{"В", "П", "В", "С", "Ч", "П", "С"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "дня", "am": "AM", "evening1": "вечера", "midnight": "полночь", "morning1": "утра", "night1": "ночи", "noon": "полдень", "pm": "PM"}, {"afternoon1": "дня", "am": "AM", "evening1": "вечера", "midnight": "полн.", "morning1": "утра", "night1": "ночи", "noon": "полд.", "pm": "PM"}, {"afternoon1": "дня", "am": "AM", "evening1": "веч.", "midnight": "полн.", "morning1": "утра", "night1": "ночи", "noon": "полд.", "pm": "PM"}},
@@ -7928,8 +8012,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"до основания Китайской республики", "BROC", "до респ."}, "1": [3]string{"Миньго", "Minguo", "Миньго"}},
 				},
 			},
-		},
-		"sd": {
+		}
+	case "sd":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"جنوري", "فيبروري", "مارچ", "اپريل", "مئي", "جون", "جولاءِ", "آگسٽ", "سيپٽمبر", "آڪٽوبر", "نومبر", "ڊسمبر"}, []string{"جنوري", "فيبروري", "مارچ", "اپريل", "مئي", "جون", "جولاءِ", "آگسٽ", "سيپٽمبر", "آڪٽوبر", "نومبر", "ڊسمبر"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"آچر", "سومر", "اڱارو", "اربع", "خميس", "جمعو", "ڇنڇر"}, []string{"آچر", "سومر", "اڱارو", "اربع", "خميس", "جمعو", "ڇنڇر"}, []string{"آچر", "سو", "اڱ", "اربع", "خم", "جم", "ڇن"}},
 			dayPeriods: [3]map[string]string{{"am": "صبح، منجهند", "pm": "منجهند، شام"}, {"am": "صبح", "pm": "شام"}, {"am": "صبح", "pm": "شام"}},
@@ -8011,8 +8096,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"sd-Arab": {
+		}
+	case "sd-Arab":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"جنوري", "فيبروري", "مارچ", "اپريل", "مئي", "جون", "جولاءِ", "آگسٽ", "سيپٽمبر", "آڪٽوبر", "نومبر", "ڊسمبر"}, []string{"جنوري", "فيبروري", "مارچ", "اپريل", "مئي", "جون", "جولاءِ", "آگسٽ", "سيپٽمبر", "آڪٽوبر", "نومبر", "ڊسمبر"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"آچر", "سومر", "اڱارو", "اربع", "خميس", "جمعو", "ڇنڇر"}, []string{"آچر", "سومر", "اڱارو", "اربع", "خميس", "جمعو", "ڇنڇر"}, []string{"آچر", "سو", "اڱ", "اربع", "خم", "جم", "ڇن"}},
 			dayPeriods: [3]map[string]string{{"am": "صبح، منجهند", "pm": "منجهند، شام"}, {"am": "صبح", "pm": "شام"}, {"am": "صبح", "pm": "شام"}},
@@ -8093,8 +8179,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"shn": {
+		}
+	case "shn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ၸၼ်ႇဝႃႇရီႇ", "ၾႅပ်ႇဝႃႇရီႇ", "မၢတ်ႉၶ်ျ", "ဢေႇပရႄႇ", "မေႇ", "ၸုၼ်ႇ", "ၸူႇလၢႆႇ", "ဢေႃးၵၢတ်ႉ", "သႅပ်ႇထႅမ်ႇပႃႇ", "ဢွၵ်ႇထူဝ်ႇပႃႇ", "ၼူဝ်ႇဝႅမ်ႇပႃႇ", "တီႇသႅမ်ႇပႃႇ"}, []string{"ၸၼ်ႇ", "ၾႅပ်ႇ", "မၢတ်ႉၶ်ျ", "ဢေႇ", "မေႇ", "ၸုၼ်ႇ", "ၸူႇ", "ဢေႃး", "သႅပ်ႇ", "ဢွၵ်ႇ", "ၼူဝ်ႇ", "တီႇ"}, []string{"ၸ.", "ၾ.", "မ.", "ဢ.", "မ.", "ၸ.", "ၸ.", "ဢ.", "သ.", "ဢ.", "ၼ.", "တ."}},
 			days:       [3][]string{[]string{"ဝၼ်းဢႃးတိတ်ႉ", "ဝၼ်းၸၼ်", "ဝၼ်းဢင်းၵၢၼ်း", "ဝၼ်းပုတ်ႉ", "ဝၼ်းၽတ်း", "ဝၼ်းသုၵ်း", "ဝၼ်းသဝ်"}, []string{"တိတ်ႉ", "ၸၼ်", "ၵၢၼ်း", "ပုတ်ႉ", "ၽတ်း", "သုၵ်း", "သဝ်"}, []string{"တိ.", "ၸ.", "ၵ.", "ပု.", "ၽ.", "သု.", "သ."}},
 			dayPeriods: [3]map[string]string{{"am": "တွၼ်ႈၸဝ်ႉ", "pm": "တွၼ်ႈလႃႈ"}, {"am": "တၸ.", "pm": "တလ."}, {"am": "ၸ.", "pm": "လ."}},
@@ -8180,8 +8267,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ပီဢွၼ်တၢင်းထၢႆႇဝၢၼ်း", "ပဢတ. ထၢႆႇဝၢၼ်း", "ပဢတ. ထၢႆႇဝၢၼ်း"}, "1": [3]string{"ထၢႆႇဝၢၼ်း", "ထၢႆႇဝၢၼ်း", "ထၢႆႇဝၢၼ်း"}},
 				},
 			},
-		},
-		"si": {
+		}
+	case "si":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"දුරුතු", "නවම්", "මැදින්", "බක්", "වෙසක්", "පොසොන්", "ඇසළ", "නිකිණි", "බිනර", "වප්", "ඉල්", "උඳුවප්"}, []string{"දුරුතු", "නවම්", "මැදින්", "බක්", "වෙසක්", "පොසොන්", "ඇසළ", "නිකිණි", "බිනර", "වප්", "ඉල්", "උඳුවප්"}, []string{"දු", "න", "මැ", "බ", "වෙ", "පො", "ඇ", "නි", "බි", "ව", "ඉ", "උ"}},
 			days:       [3][]string{[]string{"ඉරිදා", "සඳුදා", "අඟහරුවාදා", "බදාදා", "බ්\u200dරහස්පතින්දා", "සිකුරාදා", "සෙනසුරාදා"}, []string{"ඉරිදා", "සඳුදා", "අඟහ", "බදාදා", "බ්\u200dරහස්", "සිකු", "සෙන"}, []string{"ඉ", "ස", "අ", "බ", "බ්\u200dර", "සි", "සෙ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "දවල්", "am": "පෙ.ව.", "evening1": "හවස", "midnight": "මැදියම", "morning1": "පාන්දර", "morning2": "උදේ", "night1": "රෑ", "night2": "මැදියමට පසු", "noon": "මධ්\u200dයාහ්නය", "pm": "ප.ව."}, {"afternoon1": "දවල්", "am": "පෙ.ව.", "evening1": "හවස", "midnight": "මැදියම", "morning1": "පාන්දර", "morning2": "උදේ", "night1": "රෑ", "night2": "මැදියමට පසු", "noon": "මධ්\u200dයාහ්නය", "pm": "ප.ව."}, {"afternoon1": "ද", "am": "පෙ", "evening1": "හ", "midnight": "මැ", "morning1": "පා", "morning2": "උ", "night1": "රෑ", "night2": "මැ", "noon": "ම", "pm": "ප"}},
@@ -8262,8 +8350,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"sk": {
+		}
+	case "sk":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januára", "februára", "marca", "apríla", "mája", "júna", "júla", "augusta", "septembra", "októbra", "novembra", "decembra"}, []string{"jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"}, []string{"j", "f", "m", "a", "m", "j", "j", "a", "s", "o", "n", "d"}},
 			days:       [3][]string{[]string{"nedeľa", "pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota"}, []string{"ne", "po", "ut", "st", "št", "pi", "so"}, []string{"n", "p", "u", "s", "š", "p", "s"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "popoludní", "am": "AM", "evening1": "večer", "midnight": "o polnoci", "morning1": "ráno", "morning2": "dopoludnia", "night1": "v noci", "noon": "napoludnie", "pm": "PM"}, {"afternoon1": "popol.", "am": "AM", "evening1": "večer", "midnight": "o poln.", "morning1": "ráno", "morning2": "dopol.", "night1": "v noci", "noon": "napol.", "pm": "PM"}, {"afternoon1": "pop.", "am": "AM", "evening1": "več.", "midnight": "o poln.", "morning1": "ráno", "morning2": "dop.", "night1": "v n.", "noon": "nap.", "pm": "PM"}},
@@ -8346,8 +8435,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"pred ROC", "pred ROC", "pred ROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"sl": {
+		}
+	case "sl":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "marec", "april", "maj", "junij", "julij", "avgust", "september", "oktober", "november", "december"}, []string{"jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "avg.", "sep.", "okt.", "nov.", "dec."}, []string{"j", "f", "m", "a", "m", "j", "j", "a", "s", "o", "n", "d"}},
 			days:       [3][]string{[]string{"nedelja", "ponedeljek", "torek", "sreda", "četrtek", "petek", "sobota"}, []string{"ned.", "pon.", "tor.", "sre.", "čet.", "pet.", "sob."}, []string{"n", "p", "t", "s", "č", "p", "s"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "popoldan", "am": "dop.", "evening1": "zvečer", "midnight": "opolnoči", "morning1": "zjutraj", "morning2": "dopoldan", "night1": "ponoči", "noon": "opoldne", "pm": "pop."}, {"afternoon1": "pop.", "am": "dop.", "evening1": "zveč.", "midnight": "opoln.", "morning1": "zjut.", "morning2": "dop.", "night1": "ponoči", "noon": "opold.", "pm": "pop."}, {"afternoon1": "p", "am": "d", "evening1": "zv", "midnight": "24.00", "morning1": "zj", "morning2": "d", "night1": "po", "noon": "12.00", "pm": "p"}},
@@ -8429,8 +8519,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"pred RK", "pred RK", "pred RK"}, "1": [3]string{"Minguo koledar", "Minguo koledar", "Minguo koledar"}},
 				},
 			},
-		},
-		"so": {
+		}
+	case "so":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Janaayo", "Febraayo", "Maarso", "Abriil", "Maayo", "Juun", "Luulyo", "Agosto", "Sebtembar", "Oktoobar", "Noofeembar", "Diseembar"}, []string{"Jan", "Feb", "Mar", "Abr", "May", "Jun", "Lul", "Ogs", "Seb", "Okt", "Nof", "Dis"}, []string{"J", "F", "M", "A", "M", "J", "L", "O", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Axad", "Isniin", "Talaado", "Arbaco", "Khamiis", "Jimco", "Sabti"}, []string{"Axd", "Isn", "Tldo", "Arbc", "Khms", "Jmc", "Sbti"}, []string{"A", "I", "T", "A", "Kh", "J", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "GH", "pm": "GD"}, {"am": "GH", "pm": "GD"}, {"am": "h", "pm": "d"}},
@@ -8512,8 +8603,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Kahor R.O.C.", "Kahor R.O.C.", "Kahor R.O.C."}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"sq": {
+		}
+	case "sq":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor"}, []string{"jan", "shk", "mar", "pri", "maj", "qer", "korr", "gush", "sht", "tet", "nën", "dhj"}, []string{"j", "sh", "m", "p", "m", "q", "k", "g", "sh", "t", "n", "dh"}},
 			days:       [3][]string{[]string{"e diel", "e hënë", "e martë", "e mërkurë", "e enjte", "e premte", "e shtunë"}, []string{"die", "hën", "mar", "mër", "enj", "pre", "sht"}, []string{"d", "h", "m", "m", "e", "p", "sh"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "e pasdites", "am": "e paradites", "evening1": "e mbrëmjes", "midnight": "e mesnatës", "morning1": "e mëngjesit", "morning2": "e paradites", "night1": "e natës", "noon": "e mesditës", "pm": "e pasdites"}, {"afternoon1": "e pasdites", "am": "p.d.", "evening1": "e mbrëmjes", "midnight": "e mesnatës", "morning1": "e mëngjesit", "morning2": "e paradites", "night1": "e natës", "noon": "e mesditës", "pm": "m.d."}, {"afternoon1": "e pasdites", "am": "p.d.", "evening1": "e mbrëmjes", "midnight": "e mesnatës", "morning1": "e mëngjesit", "morning2": "e paradites", "night1": "e natës", "noon": "e mesditës", "pm": "m.d."}},
@@ -8595,8 +8687,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"sr": {
+		}
+	case "sr":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"јануар", "фебруар", "март", "април", "мај", "јун", "јул", "август", "септембар", "октобар", "новембар", "децембар"}, []string{"јан", "феб", "мар", "апр", "мај", "јун", "јул", "авг", "сеп", "окт", "нов", "дец"}, []string{"ј", "ф", "м", "а", "м", "ј", "ј", "а", "с", "о", "н", "д"}},
 			days:       [3][]string{[]string{"недеља", "понедељак", "уторак", "среда", "четвртак", "петак", "субота"}, []string{"нед", "пон", "уто", "сре", "чет", "пет", "суб"}, []string{"н", "п", "у", "с", "ч", "п", "с"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "по подне", "am": "AM", "evening1": "увече", "midnight": "поноћ", "morning1": "ујутру", "night1": "ноћу", "noon": "подне", "pm": "PM"}, {"afternoon1": "по подне", "am": "AM", "evening1": "увече", "midnight": "поноћ", "morning1": "ујутру", "night1": "ноћу", "noon": "подне", "pm": "PM"}, {"afternoon1": "по подне", "am": "AM", "evening1": "увече", "midnight": "поноћ", "morning1": "ујутру", "night1": "ноћу", "noon": "подне", "pm": "PM"}},
@@ -8678,8 +8771,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Пре РК", "Пре РК", "Пре РК"}, "1": [3]string{"РК", "РК", "РК"}},
 				},
 			},
-		},
-		"sr-Cyrl": {
+		}
+	case "sr-Cyrl":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"јануар", "фебруар", "март", "април", "мај", "јун", "јул", "август", "септембар", "октобар", "новембар", "децембар"}, []string{"јан", "феб", "мар", "апр", "мај", "јун", "јул", "авг", "сеп", "окт", "нов", "дец"}, []string{"ј", "ф", "м", "а", "м", "ј", "ј", "а", "с", "о", "н", "д"}},
 			days:       [3][]string{[]string{"недеља", "понедељак", "уторак", "среда", "четвртак", "петак", "субота"}, []string{"нед", "пон", "уто", "сре", "чет", "пет", "суб"}, []string{"н", "п", "у", "с", "ч", "п", "с"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "по подне", "am": "AM", "evening1": "увече", "midnight": "поноћ", "morning1": "ујутру", "night1": "ноћу", "noon": "подне", "pm": "PM"}, {"afternoon1": "по подне", "am": "AM", "evening1": "увече", "midnight": "поноћ", "morning1": "ујутру", "night1": "ноћу", "noon": "подне", "pm": "PM"}, {"afternoon1": "по подне", "am": "AM", "evening1": "увече", "midnight": "поноћ", "morning1": "ујутру", "night1": "ноћу", "noon": "подне", "pm": "PM"}},
@@ -8759,8 +8853,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Пре РК", "Пре РК", "Пре РК"}, "1": [3]string{"РК", "РК", "РК"}},
 				},
 			},
-		},
-		"sr-Latn": {
+		}
+	case "sr-Latn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar", "novembar", "decembar"}, []string{"jan", "feb", "mar", "apr", "maj", "jun", "jul", "avg", "sep", "okt", "nov", "dec"}, []string{"j", "f", "m", "a", "m", "j", "j", "a", "s", "o", "n", "d"}},
 			days:       [3][]string{[]string{"nedelja", "ponedeljak", "utorak", "sreda", "četvrtak", "petak", "subota"}, []string{"ned", "pon", "uto", "sre", "čet", "pet", "sub"}, []string{"n", "p", "u", "s", "č", "p", "s"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "po podne", "am": "AM", "evening1": "uveče", "midnight": "ponoć", "morning1": "ujutru", "night1": "noću", "noon": "podne", "pm": "PM"}, {"afternoon1": "po podne", "am": "AM", "evening1": "uveče", "midnight": "ponoć", "morning1": "ujutru", "night1": "noću", "noon": "podne", "pm": "PM"}, {"afternoon1": "po podne", "am": "AM", "evening1": "uveče", "midnight": "ponoć", "morning1": "ujutru", "night1": "noću", "noon": "podne", "pm": "PM"}},
@@ -8840,8 +8935,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Pre RK", "Pre RK", "Pre RK"}, "1": [3]string{"RK", "RK", "RK"}},
 				},
 			},
-		},
-		"sv": {
+		}
+	case "sv":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"}, []string{"jan.", "feb.", "mars", "apr.", "maj", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "dec."}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"}, []string{"sön", "mån", "tis", "ons", "tors", "fre", "lör"}, []string{"S", "M", "T", "O", "T", "F", "L"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "på eftermiddagen", "am": "fm", "evening1": "på kvällen", "midnight": "midnatt", "morning1": "på morgonen", "morning2": "på förmiddagen", "night1": "på natten", "pm": "em"}, {"afternoon1": "på efterm.", "am": "fm", "evening1": "på kvällen", "midnight": "midnatt", "morning1": "på morg.", "morning2": "på förm.", "night1": "på natten", "pm": "em"}, {"afternoon1": "på efterm.", "am": "fm", "evening1": "på kvällen", "midnight": "midn.", "morning1": "på morg.", "morning2": "på förm.", "night1": "på natten", "pm": "em"}},
@@ -8927,8 +9023,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"före Republiken Kina", "före R.K.", "f.R.K."}, "1": [3]string{"Minguo", "R.K.", "R.K."}},
 				},
 			},
-		},
-		"sw": {
+		}
+	case "sw":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba"}, []string{"Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"}, []string{"Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "mchana", "am": "AM", "evening1": "jioni", "midnight": "saa sita za usiku", "morning1": "alfajiri", "morning2": "asubuhi", "night1": "usiku", "noon": "saa sita za mchana", "pm": "PM"}, {"afternoon1": "mchana", "am": "AM", "evening1": "jioni", "midnight": "saa sita za usiku", "morning1": "alfajiri", "morning2": "asubuhi", "night1": "usiku", "noon": "adhuhuri", "pm": "PM"}, {"afternoon1": "mchana", "am": "am", "evening1": "jioni", "midnight": "usiku", "morning1": "alfajiri", "morning2": "asubuhi", "night1": "usiku", "noon": "mchana", "pm": "pm"}},
@@ -9010,8 +9107,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ta": {
+		}
+	case "ta":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"}, []string{"ஜன.", "பிப்.", "மார்.", "ஏப்.", "மே", "ஜூன்", "ஜூலை", "ஆக.", "செப்.", "அக்.", "நவ.", "டிச."}, []string{"ஜ", "பி", "மா", "ஏ", "மே", "ஜூ", "ஜூ", "ஆ", "செ", "அ", "ந", "டி"}},
 			days:       [3][]string{[]string{"ஞாயிறு", "திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி"}, []string{"ஞாயி.", "திங்.", "செவ்.", "புத.", "வியா.", "வெள்.", "சனி"}, []string{"ஞா", "தி", "செ", "பு", "வி", "வெ", "ச"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "மதியம்", "afternoon2": "பிற்பகல்", "am": "AM", "evening1": "மாலை", "evening2": "அந்தி மாலை", "midnight": "நள்ளிரவு", "morning1": "அதிகாலை", "morning2": "காலை", "night1": "இரவு", "noon": "நண்பகல்", "pm": "PM"}, {"afternoon1": "மதியம்", "afternoon2": "பிற்பகல்", "am": "AM", "evening1": "மாலை", "evening2": "அந்தி மாலை", "midnight": "நள்ளிரவு", "morning1": "அதிகாலை", "morning2": "காலை", "night1": "இரவு", "noon": "நண்பகல்", "pm": "PM"}, {"afternoon1": "மதி.", "afternoon2": "பிற்.", "am": "AM", "evening1": "மா.", "evening2": "அந்தி மா.", "midnight": "நள்.", "morning1": "காலை", "morning2": "கா.", "night1": "இர.", "noon": "நண்.", "pm": "PM"}},
@@ -9095,8 +9193,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"R.O.C. -க்கு முன்பு", "ROCக்கு முன்", "ROCக்கு முன்"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"te": {
+		}
+	case "te":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"}, []string{"జన", "ఫిబ్ర", "మార్చి", "ఏప్రి", "మే", "జూన్", "జులై", "ఆగ", "సెప్టెం", "అక్టో", "నవం", "డిసెం"}, []string{"జ", "ఫి", "మా", "ఏ", "మే", "జూ", "జు", "ఆ", "సె", "అ", "న", "డి"}},
 			days:       [3][]string{[]string{"ఆదివారం", "సోమవారం", "మంగళవారం", "బుధవారం", "గురువారం", "శుక్రవారం", "శనివారం"}, []string{"ఆది", "సోమ", "మంగళ", "బుధ", "గురు", "శుక్ర", "శని"}, []string{"ఆ", "సో", "మ", "బు", "గు", "శు", "శ"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "మధ్యాహ్నం", "am": "AM", "evening1": "సాయంత్రం", "midnight": "అర్ధరాత్రి", "morning1": "ఉదయం", "night1": "రాత్రి", "pm": "PM"}, {"afternoon1": "మధ్యాహ్నం", "am": "AM", "evening1": "సాయంత్రం", "midnight": "అర్ధరాత్రి", "morning1": "ఉదయం", "night1": "రాత్రి", "pm": "PM"}, {"afternoon1": "మధ్యాహ్నం", "am": "AM", "evening1": "సాయంత్రం", "midnight": "అర్ధరాత్రి", "morning1": "ఉదయం", "night1": "రాత్రి", "pm": "PM"}},
@@ -9178,8 +9277,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"R.O.C. పూర్వం", "R.O.C. పూర్వం", "R.O.C. పూర్వం"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"th": {
+		}
+	case "th":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"}, []string{"ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."}, []string{"ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."}},
 			days:       [3][]string{[]string{"วันอาทิตย์", "วันจันทร์", "วันอังคาร", "วันพุธ", "วันพฤหัสบดี", "วันศุกร์", "วันเสาร์"}, []string{"อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัส", "ศุกร์", "เสาร์"}, []string{"อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "ในตอนบ่าย", "afternoon2": "บ่าย", "am": "ก่อนเที่ยง", "evening1": "ในตอนเย็น", "evening2": "ค่ำ", "midnight": "เที่ยงคืน", "morning1": "ในตอนเช้า", "night1": "กลางคืน", "noon": "เที่ยง", "pm": "หลังเที่ยง"}, {"afternoon1": "ในตอนบ่าย", "afternoon2": "บ่าย", "am": "AM", "evening1": "ในตอนเย็น", "evening2": "ค่ำ", "midnight": "เที่ยงคืน", "morning1": "ในตอนเช้า", "night1": "กลางคืน", "noon": "เที่ยง", "pm": "PM"}, {"afternoon1": "เที่ยง", "afternoon2": "บ่าย", "am": "a", "evening1": "เย็น", "evening2": "ค่ำ", "midnight": "เที่ยงคืน", "morning1": "เช้า", "night1": "กลางคืน", "noon": "เที่ยง", "pm": "p"}},
@@ -9270,8 +9370,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"ปีก่อนไต้หวัน", "ปีก่อนไต้หวัน", "ปีก่อนไต้หวัน"}, "1": [3]string{"ไต้หวัน", "ไต้หวัน", "ไต้หวัน"}},
 				},
 			},
-		},
-		"ti": {
+		}
+	case "ti":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ጥሪ", "ለካቲት", "መጋቢት", "ሚያዝያ", "ጉንበት", "ሰነ", "ሓምለ", "ነሓሰ", "መስከረም", "ጥቅምቲ", "ሕዳር", "ታሕሳስ"}, []string{"ጥሪ", "ለካ", "መጋ", "ሚያ", "ግን", "ሰነ", "ሓም", "ነሓ", "መስ", "ጥቅ", "ሕዳ", "ታሕ"}, []string{"ጥ", "ለ", "መ", "ሚ", "ግ", "ሰ", "ሓ", "ነ", "መ", "ጥ", "ሕ", "ታ"}},
 			days:       [3][]string{[]string{"ሰንበት", "ሰኑይ", "ሰሉስ", "ረቡዕ", "ሓሙስ", "ዓርቢ", "ቀዳም"}, []string{"ሰን", "ሰኑ", "ሰሉ", "ረቡ", "ሓሙ", "ዓር", "ቀዳ"}, []string{"ሰ", "ሰ", "ሰ", "ረ", "ሓ", "ዓ", "ቀ"}},
 			dayPeriods: [3]map[string]string{{"am": "ቅ.ቀ.", "pm": "ድ.ቀ."}, {"am": "ቅ.ቀ.", "pm": "ድ.ቀ."}, {"am": "ቅ.ቀ.", "pm": "ድ.ቀ."}},
@@ -9353,8 +9454,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"tk": {
+		}
+	case "tk":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"ýanwar", "fewral", "mart", "aprel", "maý", "iýun", "iýul", "awgust", "sentýabr", "oktýabr", "noýabr", "dekabr"}, []string{"ýan", "few", "mart", "apr", "maý", "iýun", "iýul", "awg", "sen", "okt", "noý", "dek"}, []string{"Ý", "F", "M", "A", "M", "I", "I", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"ýekşenbe", "duşenbe", "sişenbe", "çarşenbe", "penşenbe", "anna", "şenbe"}, []string{"ýek", "duş", "siş", "çar", "pen", "ann", "şen"}, []string{"Ý", "D", "S", "Ç", "P", "A", "Ş"}},
 			dayPeriods: [3]map[string]string{{"am": "günortadan öň", "pm": "günortadan soň"}, {"am": "go.öň", "pm": "go.soň"}, {"am": "öň", "pm": "soň"}},
@@ -9436,8 +9538,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"tr": {
+		}
+	case "tr":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"}, []string{"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"}, []string{"O", "Ş", "M", "N", "M", "H", "T", "A", "E", "E", "K", "A"}},
 			days:       [3][]string{[]string{"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"}, []string{"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"}, []string{"P", "P", "S", "Ç", "P", "C", "C"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "öğleden sonra", "afternoon2": "akşamüstü", "am": "ÖÖ", "evening1": "akşam", "midnight": "gece yarısı", "morning1": "sabah", "morning2": "öğleden önce", "night1": "gece", "noon": "öğle", "pm": "ÖS"}, {"afternoon1": "öğleden sonra", "afternoon2": "akşamüstü", "am": "ÖÖ", "evening1": "akşam", "midnight": "gece yarısı", "morning1": "sabah", "morning2": "öğleden önce", "night1": "gece", "noon": "öğle", "pm": "ÖS"}, {"afternoon1": "öğleden sonra", "afternoon2": "akşamüstü", "am": "öö", "evening1": "akşam", "midnight": "gece", "morning1": "sabah", "morning2": "öğleden önce", "night1": "gece", "noon": "ö", "pm": "ös"}},
@@ -9519,8 +9622,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"R.O.C. Öncesi", "BROC", "BROC"}, "1": [3]string{"Minguo", "Minguo", "Minguo"}},
 				},
 			},
-		},
-		"uk": {
+		}
+	case "uk":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"}, []string{"січ.", "лют.", "бер.", "квіт.", "трав.", "черв.", "лип.", "серп.", "вер.", "жовт.", "лист.", "груд."}, []string{"с", "л", "б", "к", "т", "ч", "л", "с", "в", "ж", "л", "г"}},
 			days:       [3][]string{[]string{"неділя", "понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота"}, []string{"нд", "пн", "вт", "ср", "чт", "пт", "сб"}, []string{"Н", "П", "В", "С", "Ч", "П", "С"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "дня", "am": "дп", "evening1": "вечора", "midnight": "ночі", "morning1": "ранку", "night1": "ночі", "noon": "дня", "pm": "пп"}, {"afternoon1": "дня", "am": "дп", "evening1": "вечора", "midnight": "ночі", "morning1": "ранку", "night1": "ночі", "noon": "дня", "pm": "пп"}, {"afternoon1": "дня", "am": "дп", "evening1": "вечора", "midnight": "ночі", "morning1": "ранку", "night1": "ночі", "noon": "дня", "pm": "пп"}},
@@ -9602,8 +9706,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"und": {
+		}
+	case "und":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12"}, []string{"M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}, []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}, {"am": "AM", "pm": "PM"}},
@@ -9693,8 +9798,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"ur": {
+		}
+	case "ur":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"}, []string{"جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"}, []string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"}, []string{"اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"}, []string{"S", "M", "T", "W", "T", "F", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "دوپہر میں", "afternoon2": "سہ پہر", "am": "AM", "evening1": "شام میں", "midnight": "آدھی رات", "morning1": "صبح میں", "night1": "رات میں", "pm": "PM"}, {"afternoon1": "دوپہر", "afternoon2": "سہ پہر", "am": "AM", "evening1": "شام", "midnight": "آدھی رات", "morning1": "صبح", "night1": "رات", "pm": "PM"}, {"afternoon1": "دوپہر", "afternoon2": "سہ پہر", "am": "a", "evening1": "شام", "midnight": "نصف شب", "morning1": "صبح", "night1": "رات", "pm": "p"}},
@@ -9776,8 +9882,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"قبل از جمہوریہ چین", "قبل از جمہوریہ چین", "قبل از جمہوریہ چین"}, "1": [3]string{"جمہوریہ چین", "جمہوریہ چین", "جمہوریہ چین"}},
 				},
 			},
-		},
-		"uz": {
+		}
+	case "uz":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"}, []string{"yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"}, []string{"Y", "F", "M", "A", "M", "I", "I", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"}, []string{"Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"}, []string{"Y", "D", "S", "C", "P", "J", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "kunduzi", "am": "TO", "evening1": "kechqurun", "midnight": "yarim tun", "morning1": "ertalab", "night1": "kechasi", "noon": "tush payti", "pm": "TK"}, {"afternoon1": "kunduzi", "am": "TO", "evening1": "kechqurun", "midnight": "yarim tun", "morning1": "ertalab", "night1": "kechasi", "noon": "tush payti", "pm": "TK"}, {"afternoon1": "kunduzi", "am": "TO", "evening1": "kechqurun", "midnight": "yarim tun", "morning1": "ertalab", "night1": "kechasi", "noon": "tush payti", "pm": "TK"}},
@@ -9859,8 +9966,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"uz-Latn": {
+		}
+	case "uz-Latn":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"}, []string{"yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"}, []string{"Y", "F", "M", "A", "M", "I", "I", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"}, []string{"Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"}, []string{"Y", "D", "S", "C", "P", "J", "S"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "kunduzi", "am": "TO", "evening1": "kechqurun", "midnight": "yarim tun", "morning1": "ertalab", "night1": "kechasi", "noon": "tush payti", "pm": "TK"}, {"afternoon1": "kunduzi", "am": "TO", "evening1": "kechqurun", "midnight": "yarim tun", "morning1": "ertalab", "night1": "kechasi", "noon": "tush payti", "pm": "TK"}, {"afternoon1": "kunduzi", "am": "TO", "evening1": "kechqurun", "midnight": "yarim tun", "morning1": "ertalab", "night1": "kechasi", "noon": "tush payti", "pm": "TK"}},
@@ -9940,8 +10048,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"vi": {
+		}
+	case "vi":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"tháng 1", "tháng 2", "tháng 3", "tháng 4", "tháng 5", "tháng 6", "tháng 7", "tháng 8", "tháng 9", "tháng 10", "tháng 11", "tháng 12"}, []string{"thg 1", "thg 2", "thg 3", "thg 4", "thg 5", "thg 6", "thg 7", "thg 8", "thg 9", "thg 10", "thg 11", "thg 12"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"}, []string{"CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"}, []string{"CN", "T2", "T3", "T4", "T5", "T6", "T7"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "chiều", "am": "SA", "evening1": "tối", "midnight": "nửa đêm", "morning1": "sáng", "night1": "đêm", "noon": "trưa", "pm": "CH"}, {"afternoon1": "chiều", "am": "SA", "evening1": "tối", "midnight": "nửa đêm", "morning1": "sáng", "night1": "đêm", "noon": "TR", "pm": "CH"}, {"afternoon1": "chiều", "am": "s", "evening1": "tối", "midnight": "nửa đêm", "morning1": "sáng", "night1": "đêm", "noon": "tr", "pm": "c"}},
@@ -10031,8 +10140,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"Trước R.O.C", "Trước R.O.C", "Trước R.O.C"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"yo": {
+		}
+	case "yo":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Oṣù Ṣẹ́rẹ́", "Oṣù Èrèlè", "Oṣù Ẹrẹ̀nà", "Oṣù Ìgbé", "Oṣù Ẹ̀bibi", "Oṣù Òkúdu", "Oṣù Agẹmọ", "Oṣù Ògún", "Oṣù Owewe", "Oṣù Ọ̀wàrà", "Oṣù Bélú", "Oṣù Ọ̀pẹ̀"}, []string{"Oṣù Ṣẹ́rẹ́", "Oṣù Èrèlè", "Oṣù Ẹrẹ̀nà", "Oṣù Ìgbé", "Oṣù Ẹ̀bibi", "Oṣù Òkúdu", "Oṣù Agẹmọ", "Oṣù Ògún", "Oṣù Owewe", "Oṣù Ọ̀wàrà", "Oṣù Bélú", "Oṣù Ọ̀pẹ̀"}, []string{"S", "È", "Ẹ", "Ì", "Ẹ̀", "Ò", "A", "Ò", "O", "Ọ̀", "B", "Ọ̀"}},
 			days:       [3][]string{[]string{"Ọjọ́ Àìkú", "Ọjọ́ Ajé", "Ọjọ́ Ìsẹ́gun", "Ọjọ́rú", "Ọjọ́bọ", "Ọjọ́ Ẹtì", "Ọjọ́ Àbámẹ́ta"}, []string{"Àìkú", "Ajé", "Ìsẹ́gun", "Ọjọ́rú", "Ọjọ́bọ", "Ẹtì", "Àbámẹ́ta"}, []string{"À", "A", "Ì", "Ọ", "Ọ", "Ẹ", "À"}},
 			dayPeriods: [3]map[string]string{{"am": "Àárọ̀", "pm": "Ọ̀sán"}, {"am": "Àárọ̀", "pm": "Ọ̀sán"}, {"am": "Àárọ̀", "pm": "Ọ̀sán"}},
@@ -10114,8 +10224,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
-		"yue": {
+		}
+	case "yue":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"日", "一", "二", "三", "四", "五", "六"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "中午", "afternoon2": "下晝", "am": "上晝", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下晝"}, {"afternoon1": "中午", "afternoon2": "下晝", "am": "上晝", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下晝"}, {"afternoon1": "中午", "afternoon2": "下晝", "am": "上晝", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下晝"}},
@@ -10206,8 +10317,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民國前", "民國前", "民國前"}, "1": [3]string{"民國", "民國", "民國"}},
 				},
 			},
-		},
-		"yue-Hans": {
+		}
+	case "yue-Hans":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"日", "一", "二", "三", "四", "五", "六"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "中午", "afternoon2": "下昼", "am": "上昼", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下昼"}, {"afternoon1": "中午", "afternoon2": "下昼", "am": "上昼", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下昼"}, {"afternoon1": "中午", "afternoon2": "下昼", "am": "上昼", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下昼"}},
@@ -10291,8 +10403,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民国前", "民国前", "民国前"}, "1": [3]string{"民国", "民国", "民国"}},
 				},
 			},
-		},
-		"yue-Hant": {
+		}
+	case "yue-Hant":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"日", "一", "二", "三", "四", "五", "六"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "中午", "afternoon2": "下晝", "am": "上晝", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下晝"}, {"afternoon1": "中午", "afternoon2": "下晝", "am": "上晝", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下晝"}, {"afternoon1": "中午", "afternoon2": "下晝", "am": "上晝", "evening1": "夜晚", "midnight": "午夜", "morning1": "清晨", "morning2": "朝早", "night1": "凌晨", "pm": "下晝"}},
@@ -10373,8 +10486,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民國前", "民國前", "民國前"}, "1": [3]string{"民國", "民國", "民國"}},
 				},
 			},
-		},
-		"zh": {
+		}
+	case "zh":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}, []string{"日", "一", "二", "三", "四", "五", "六"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "清晨", "morning2": "上午", "night1": "凌晨", "pm": "下午"}, {"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "早上", "morning2": "上午", "night1": "凌晨", "pm": "下午"}, {"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "早上", "morning2": "上午", "night1": "凌晨", "pm": "下午"}},
@@ -10464,8 +10578,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民国前", "民国前", "民国前"}, "1": [3]string{"民国", "民国", "民国"}},
 				},
 			},
-		},
-		"zh-Hans": {
+		}
+	case "zh-Hans":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}, []string{"日", "一", "二", "三", "四", "五", "六"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "清晨", "morning2": "上午", "night1": "凌晨", "pm": "下午"}, {"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "早上", "morning2": "上午", "night1": "凌晨", "pm": "下午"}, {"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "早上", "morning2": "上午", "night1": "凌晨", "pm": "下午"}},
@@ -10545,8 +10660,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民国前", "民国前", "民国前"}, "1": [3]string{"民国", "民国", "民国"}},
 				},
 			},
-		},
-		"zh-Hant": {
+		}
+	case "zh-Hant":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
 			days:       [3][]string{[]string{"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"}, []string{"週日", "週一", "週二", "週三", "週四", "週五", "週六"}, []string{"日", "一", "二", "三", "四", "五", "六"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "清晨", "morning2": "上午", "night1": "凌晨", "pm": "下午"}, {"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "清晨", "morning2": "上午", "night1": "凌晨", "pm": "下午"}, {"afternoon1": "中午", "afternoon2": "下午", "am": "上午", "evening1": "晚上", "midnight": "午夜", "morning1": "清晨", "morning2": "上午", "night1": "凌晨", "pm": "下午"}},
@@ -10635,8 +10751,9 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"民國前", "民國前", "民國前"}, "1": [3]string{"民國", "民國", "民國"}},
 				},
 			},
-		},
-		"zu": {
+		}
+	case "zu":
+		return &dtfCLDRLocale{
 			months:     [3][]string{[]string{"Januwari", "Februwari", "Mashi", "Ephreli", "Meyi", "Juni", "Julayi", "Agasti", "Septhemba", "Okthoba", "Novemba", "Disemba"}, []string{"Jan", "Feb", "Mas", "Eph", "Mey", "Jun", "Jul", "Aga", "Sep", "Okt", "Nov", "Dis"}, []string{"J", "F", "M", "E", "M", "J", "J", "A", "S", "O", "N", "D"}},
 			days:       [3][]string{[]string{"ISonto", "UMsombuluko", "ULwesibili", "ULwesithathu", "ULwesine", "ULwesihlanu", "UMgqibelo"}, []string{"Son", "Mso", "Bil", "Tha", "Sin", "Hla", "Mgq"}, []string{"S", "M", "B", "T", "S", "H", "M"}},
 			dayPeriods: [3]map[string]string{{"afternoon1": "emini", "am": "AM", "evening1": "ntambama", "morning1": "entathakusa", "morning2": "ekuseni", "night1": "ebusuku", "pm": "PM"}, {"afternoon1": "emini", "am": "AM", "evening1": "ntambama", "morning1": "entathakusa", "morning2": "ekuseni", "night1": "ebusuku", "pm": "PM"}, {"afternoon1": "emini", "am": "a", "evening1": "ntambama", "morning1": "entathakusa", "morning2": "ekuseni", "night1": "ebusuku", "pm": "p"}},
@@ -10718,6 +10835,7 @@ var dtfCLDRLocales = sync.OnceValue(func() map[string]*dtfCLDRLocale {
 					eras: map[string][3]string{"0": [3]string{"BROC", "BROC", "BROC"}, "1": [3]string{"ROC", "ROC", "ROC"}},
 				},
 			},
-		},
+		}
 	}
-})
+	return nil
+}}

@@ -4,6 +4,7 @@ package lazytab
 
 import (
 	"bytes"
+	"fmt"
 	"go/ast"
 	"go/format"
 	"go/parser"
@@ -13,17 +14,24 @@ import (
 
 // Rewrite turns each top-level `var name = map[K]V{...}` of src into
 // `var name = sync.OnceValue(func() map[K]V { return map[K]V{...} })` and formats the result;
-// readers call name() for the map.
-func Rewrite(src []byte) ([]byte, error) {
+// readers call name() for the map. A map[string]*T named in perKey, a table of per-locale data,
+// instead becomes `var name = cldrTable[T]{build: func(tag string) *T { switch tag { ... } }}`,
+// whose entries are built one key at a time; readers call name.get(key).
+func Rewrite(src []byte, perKey ...string) ([]byte, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
 	type edit struct {
-		at   int
-		text string
+		at, end int
+		text    string
 	}
+	keyed := map[string]bool{}
+	for _, n := range perKey {
+		keyed[n] = true
+	}
+	off := func(p token.Pos) int { return fset.Position(p).Offset }
 	var edits []edit
 	for _, d := range f.Decls {
 		gd, ok := d.(*ast.GenDecl)
@@ -42,10 +50,30 @@ func Rewrite(src []byte) ([]byte, error) {
 			if _, ok := lit.Type.(*ast.MapType); !ok {
 				continue
 			}
-			typ := string(src[fset.Position(lit.Type.Pos()).Offset:fset.Position(lit.Type.End()).Offset])
-			edits = append(edits, edit{fset.Position(lit.Pos()).Offset, "sync.OnceValue(func() " + typ + " { return "},
-				edit{fset.Position(lit.End()).Offset, " })"})
+			if name := vs.Names[0].Name; keyed[name] {
+				delete(keyed, name)
+				star, ok := lit.Type.(*ast.MapType).Value.(*ast.StarExpr)
+				if !ok {
+					return nil, fmt.Errorf("lazytab: %s is not a map of pointers", name)
+				}
+				elem := string(src[off(star.X.Pos()):off(star.X.End())])
+				var b bytes.Buffer
+				fmt.Fprintf(&b, "cldrTable[%s]{build: func(tag string) *%s {\n\tswitch tag {\n", elem, elem)
+				for _, e := range lit.Elts {
+					kv := e.(*ast.KeyValueExpr)
+					fmt.Fprintf(&b, "\tcase %s:\n\t\treturn &%s%s\n", src[off(kv.Key.Pos()):off(kv.Key.End())], elem, src[off(kv.Value.Pos()):off(kv.Value.End())])
+				}
+				b.WriteString("\t}\n\treturn nil\n}}")
+				edits = append(edits, edit{off(lit.Pos()), off(lit.End()), b.String()})
+				continue
+			}
+			typ := string(src[off(lit.Type.Pos()):off(lit.Type.End())])
+			edits = append(edits, edit{off(lit.Pos()), off(lit.Pos()), "sync.OnceValue(func() " + typ + " { return "},
+				edit{off(lit.End()), off(lit.End()), " })"})
 		}
+	}
+	for name := range keyed {
+		return nil, fmt.Errorf("lazytab: no table %s", name)
 	}
 	if len(edits) == 0 {
 		return format.Source(src)
@@ -53,13 +81,18 @@ func Rewrite(src []byte) ([]byte, error) {
 	sort.Slice(edits, func(i, j int) bool { return edits[i].at < edits[j].at })
 	var out bytes.Buffer
 	pos := 0
+	sync := false
 	for _, e := range edits {
 		out.Write(src[pos:e.at])
 		out.WriteString(e.text)
-		pos = e.at
+		pos = e.end
+		sync = sync || e.at == e.end
 	}
 	out.Write(src[pos:])
 	res := out.Bytes()
+	if !sync {
+		return format.Source(res)
+	}
 	for _, im := range f.Imports {
 		if im.Path.Value == `"sync"` {
 			return format.Source(res)

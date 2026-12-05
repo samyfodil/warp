@@ -89,10 +89,10 @@ func nfLocaleView(locale string) nfCLDRView {
 			continue
 		}
 		seen[t] = true
-		if d, ok := nfCLDRRegional()[t]; ok {
+		if d, ok := nfCLDRRegional.get(t); ok {
 			v.chain = append(v.chain, d)
 		}
-		if d, ok := nfCLDRLocales()[t]; ok {
+		if d, ok := nfCLDRLocales.get(t); ok {
 			v.chain = append(v.chain, d)
 		}
 	}
