@@ -261,6 +261,7 @@ func (m *Memory) Sweep() {
 	m.minor = false
 	m.endCycle(nil)
 	m.finishSweep(liveBefore)
+	m.reducerCollected(m.gcEnded, m.HeapSize())
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
@@ -318,7 +319,8 @@ func (m *Memory) freeRun(start, end uintptr) {
 	m.releasePages(start+FreeLinkOff+4, end)
 }
 
-// releaseMin is the smallest free run whose pages a sweep gives back to the system.
+// releaseMin is the smallest free run whose pages a sweep gives back to the system, unless it reduces
+// memory (SetReduceMemory).
 const releaseMin = 64 << 10
 
 var sysPageSize = uintptr(os.Getpagesize())
@@ -328,7 +330,7 @@ var sysPageSize = uintptr(os.Getpagesize())
 // process's memory. They read as zero, or as they were, when next touched. Only a reservation's pages
 // can be given back.
 func (m *Memory) releasePages(start, end uintptr) {
-	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin {
+	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin && !m.reduceMemory {
 		return
 	}
 	lo, hi := (start+sysPageSize-1)&^(sysPageSize-1), end&^(sysPageSize-1)

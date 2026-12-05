@@ -185,6 +185,8 @@ type Memory struct {
 	gcSpeed, mutSpeed speedRing
 	gcStress          bool
 	sweepPoison       bool    // test knob: a sweep fills what it frees with a pattern (SetSweepPoison)
+	reduceMemory      bool    // a sweep gives back the whole pages of every free run (SetReduceMemory)
+	reducer           reducer // the memory reducer's state (reducer.go)
 	markHi            uintptr // the frontier when the current Sweep began: the bound of the marks it clears
 	noShrink          bool    // Sweep must not reclaim the bump region (a parked lowered activation owns cells above it)    // test knob: when set, HeapPressure always reports true (collect at every safe point)
 	allocsSinceSweep  uint64  // heap cells allocated since the last Sweep; 0 ⇒ a collect has nothing new to trace
@@ -1155,6 +1157,12 @@ func (m *Memory) SetGCStress(on bool) {
 // SetSweepPoison makes every sweep fill the memory it frees with a pattern, so a reference the
 // marking missed reads garbage rather than the dead cell's old contents (a test knob).
 func (m *Memory) SetSweepPoison(on bool) { m.sweepPoison = on }
+
+// SetReduceMemory makes every sweep give back to the system the whole pages of every free run, not
+// only those of runs of releaseMin and up, as V8's sweeper discards the unused pages of free memory
+// when its heap reduces memory: a sweep that runs while the program is idle, and is not soon to
+// allocate into the runs again.
+func (m *Memory) SetReduceMemory(on bool) { m.reduceMemory = on }
 
 // SetNoShrink suppresses Sweep's reclaim-the-bump-region step for one collection.
 //

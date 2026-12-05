@@ -149,3 +149,22 @@ func TestHeapStatistics(t *testing.T) {
 		t.Errorf("spaces sum to used %d size %d; statistics say %d and %d", used, size, st.UsedHeapSize, st.TotalHeapSize)
 	}
 }
+
+// ReduceMemory collects what the script dropped, so the heap uses less than it did.
+func TestReduceMemory(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(64<<20))
+	if _, err := r.RunString(`globalThis.kept = []; for (let i = 0; i < 20000; i++) { const a = new Array(16).fill(i); if (i % 2) kept.push(a) }`); err != nil {
+		t.Fatal(err)
+	}
+	gcs := 0
+	r.OnGC(func(start bool) {
+		if start {
+			gcs++
+		}
+	})
+	before := r.HeapStatistics().UsedHeapSize
+	r.ReduceMemory()
+	if after := r.HeapStatistics().UsedHeapSize; gcs != 1 || after >= before {
+		t.Errorf("%d collections; heap used %d before, %d after", gcs, before, after)
+	}
+}
