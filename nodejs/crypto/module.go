@@ -175,7 +175,9 @@ func (b *binding) async(cb js.Value, work func() (func() (js.Value, error), erro
 		return err
 	}
 	if loop := eventloop.Get(b.r); loop != nil {
-		loop.RunAsyncErr(func() { res, werr = work() }, done)
+		loop.RunAsyncErr(func() { res, werr = work() }, func(r *js.Runtime) error {
+			return loop.CallbackScope(func() error { return done(r) }) // CryptoJob's MakeCallback
+		})
 		return nil
 	}
 	res, werr = work()

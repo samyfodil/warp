@@ -371,7 +371,9 @@ func (s *realm) offLoop(work func(), done func() (js.Value, error)) (js.Value, e
 		return r.ResolvePromise(p, v)
 	}
 	if loop := eventloop.Get(s.r); loop != nil {
-		loop.RunAsyncErr(work, finish)
+		loop.RunAsyncErr(work, func(r *js.Runtime) error {
+			return loop.CallbackScope(func() error { return finish(r) }) // a foreground task's scope
+		})
 		return p, nil
 	}
 	work()

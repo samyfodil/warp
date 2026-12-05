@@ -180,9 +180,10 @@ func (loop *EventLoop) info(arr js.Value, field int) uint32 {
 }
 
 // runTimers is the timers phase: when the timer handle is due, Environment::RunTimers calls
-// processTimers(now) until it returns without an exception, and its result restarts the handle
-// (the next expiry, which RunTimers takes as a whole number of milliseconds, negative when no
-// timer left is refed) or leaves it stopped (0). The callback scope's close is a checkpoint.
+// processTimers(now) until it returns without an exception, each one uncaught in its callback scope,
+// and its result restarts the handle (the next expiry, which RunTimers takes as a whole number of
+// milliseconds, negative when no timer left is refed) or leaves it stopped (0). The scope closes
+// after that, and its close is a checkpoint.
 //
 // The handle fires only when it is due: otherwise there is no callback scope, so no checkpoint runs
 // the ticks and promise jobs an uncaught exception left.
@@ -196,54 +197,56 @@ func (loop *EventLoop) runTimers() {
 		loop.HandleError(err)
 		return
 	}
-	var next js.Value
-	for {
-		next, err = loop.callInOutermostScope(loop.processTimers, now)
-		if err == nil {
-			break
+	loop.HandleError(loop.CallbackScope(func() error {
+		next, err := loop.processTimers.Call(js.Value{}, now)
+		for err != nil {
+			loop.uncaught(err) // TryCatchScope's verbose report, inside the scope
+			if loop.stopping() {
+				return nil
+			}
+			next, err = loop.processTimers.Call(js.Value{}, now)
 		}
-		loop.uncaught(err)
-		if loop.stopping() {
-			return
+		expiry, err := next.ToNumber()
+		if err != nil {
+			return err
 		}
-	}
-	expiry, err := next.ToNumber()
-	if err != nil {
-		loop.HandleError(err)
-		return
-	}
-	if expiry != 0 {
-		loop.scheduleTimer(max(math.Trunc(math.Abs(expiry))-loop.now, 1))
-		loop.timerRefed = expiry > 0
-	} else {
-		loop.timerRefed = false
-	}
-	if !loop.stopping() {
-		loop.afterCallback(loop.checkpoint(), false)
-	}
+		if expiry != 0 {
+			loop.scheduleTimer(max(math.Trunc(math.Abs(expiry))-loop.now, 1))
+			loop.timerRefed = expiry > 0
+		} else {
+			loop.timerRefed = false
+		}
+		return nil
+	}))
 }
 
-// runCheck is the check phase, Environment::CheckImmediate: the native immediates first, in a
-// callback scope whose close is a checkpoint every iteration (the ticks and promise jobs a failed
-// scope left run there), then processImmediate while an exception leaves part of its batch
-// outstanding. With no refed immediate left the idle handle stops.
+// runCheck is the check phase, Environment::CheckImmediate: the native immediates first, in one
+// callback scope, an exception uncaught in it before the rest run, as RunAndClearNativeImmediates
+// drains them; then processImmediate, each call in its callback scope (MakeCallback's), whose close
+// is a checkpoint unless it threw, while an exception leaves part of its batch outstanding. With no
+// refed immediate left the idle handle stops.
 func (loop *EventLoop) runCheck() {
 	natives := loop.nativeImmediates
 	loop.nativeImmediates = nil
-	var err error
-	for k, f := range natives {
-		if err = f(); err != nil {
-			loop.nativeImmediates = append(natives[k+1:], loop.nativeImmediates...)
-			break
+	loop.HandleError(loop.CallbackScope(func() error {
+		for _, f := range natives {
+			if err := f(); err != nil {
+				loop.uncaught(err)
+				if loop.stopping() {
+					return nil
+				}
+			}
 		}
-	}
-	loop.afterCallback(err, true)
+		return nil
+	}))
 	if loop.stopping() || loop.info(loop.immediateInfo, kCount) == 0 {
 		return
 	}
 	for {
-		_, err := loop.callInOutermostScope(loop.processImmediate)
-		loop.afterCallback(err, true)
+		loop.HandleError(loop.CallbackScope(func() error {
+			_, err := loop.processImmediate.Call(js.Value{})
+			return err
+		}))
 		if loop.info(loop.immediateInfo, kHasOutstanding) == 0 || loop.stopping() {
 			break
 		}
@@ -395,17 +398,4 @@ func (loop *EventLoop) SetInterval(fn func(*js.Runtime), timeout time.Duration) 
 // ClearInterval is safe to call inside or outside the loop.
 func (loop *EventLoop) ClearInterval(i *Interval) {
 	loop.addJob(func() { loop.goClear("clearInterval", i.v) }, true)
-}
-
-// callInOutermostScope calls fn as the callback of node's MakeCallback from the loop, the outermost
-// callback scope: the callbacks fn runs open nested scopes, whose close does not run the ticks and
-// promise jobs (afterCallback does, once fn returns).
-func (loop *EventLoop) callInOutermostScope(fn js.Value, args ...js.Value) (js.Value, error) {
-	h, err := loop.hooks()
-	if err != nil {
-		return js.Value{}, err
-	}
-	h.scopeDepth++
-	defer func() { h.scopeDepth-- }()
-	return fn.Call(js.Value{}, args...)
 }

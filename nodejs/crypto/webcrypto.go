@@ -257,7 +257,9 @@ func (w *webCrypto) jobWith(work func() ([]byte, error), result func([]byte) (js
 		return r.ResolvePromise(p, v)
 	}
 	if loop := eventloop.Get(w.r); loop != nil {
-		loop.RunAsyncErr(func() { out, werr = work() }, done)
+		loop.RunAsyncErr(func() { out, werr = work() }, func(r *js.Runtime) error {
+			return loop.CallbackScope(func() error { return done(r) }) // CryptoJob's MakeCallback
+		})
 		return p, nil
 	}
 	out, werr = work()

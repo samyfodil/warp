@@ -836,7 +836,7 @@ func (a *api) randomFill(c js.FunctionCall) (js.Value, error) {
 // run, or as a job with no loop.
 func (a *api) later(fn func() error) error {
 	if loop := eventloop.Get(a.r); loop != nil {
-		loop.RunAsyncErr(func() {}, func(*js.Runtime) error { return fn() })
+		loop.RunAsyncErr(func() {}, func(*js.Runtime) error { return loop.CallbackScope(fn) })
 		return nil
 	}
 	job, err := a.r.NewFunction("", func(js.FunctionCall) (js.Value, error) { return js.Value{}, fn() })

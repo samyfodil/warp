@@ -441,7 +441,10 @@ func (b *binding) run(name string, args []js.Value, done func(res any, err error
 	var werr error
 	finish := func(*js.Runtime) error { return done(res, werr) }
 	if loop := eventloop.Get(b.r); loop != nil {
-		loop.RunAsyncErr(func() { res, werr = work() }, finish)
+		// FSReqCallback's MakeCallback: the callback in a callback scope
+		loop.RunAsyncErr(func() { res, werr = work() }, func(r *js.Runtime) error {
+			return loop.CallbackScope(func() error { return finish(r) })
+		})
 		return nil, nil
 	}
 	res, werr = work()
