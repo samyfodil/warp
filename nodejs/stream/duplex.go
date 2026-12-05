@@ -736,7 +736,79 @@ func loadDuplexModule(pick func(m *duplexMod) js.Value) func(r *js.Runtime, modu
 	}
 }
 
+// lazyTransform is lib/internal/streams/lazy_transform.js: a Transform whose stream state is made by
+// accessors on its prototype the first time it is read, for the crypto classes that are streams
+// only to the code that uses them as streams.
+func (m *duplexMod) lazyTransform() (js.Value, error) {
+	r := m.r
+	ctor, err := r.NewLentConstructor("LazyTransform", func(c js.FunctionCall) (js.Value, error) {
+		if !c.This.IsObject() {
+			return js.Value{}, r.ThrowTypeError("Cannot set properties of undefined (setting '_options')")
+		}
+		return js.Value{}, c.This.Set("_options", c.Argument(0))
+	})
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := ctor.DefineDataProperty("length", r.Number(1), false, false, true); err != nil {
+		return js.Value{}, err
+	}
+	proto, err := ctor.Get("prototype")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := proto.SetPrototype(m.tproto); err != nil {
+		return js.Value{}, err
+	}
+	if err := ctor.SetPrototype(m.tctor); err != nil {
+		return js.Value{}, err
+	}
+	for _, name := range []string{"_readableState", "_writableState"} {
+		get, err := r.NewLentMethod("", 0, func(c js.FunctionCall) (js.Value, error) {
+			options, err := c.This.Get("_options")
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := m.transformInit(c.This, options); err != nil {
+				return js.Value{}, err
+			}
+			ws, err := c.This.Get("_writableState")
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := ws.Set("decodeStrings", r.Bool(false)); err != nil {
+				return js.Value{}, err
+			}
+			return c.This.Get(name)
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		set, err := r.NewLentMethod("", 1, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, c.This.DefineDataProperty(name, c.Argument(0), true, true, true)
+		})
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := proto.DefineAccessorProperty(name, get, set, true, true); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return ctor, nil
+}
+
 func init() {
+	builtin.RegisterInternal("internal/streams/lazy_transform", func(r *js.Runtime, module js.Value) error {
+		m, err := duplexOf(r)
+		if err != nil {
+			return err
+		}
+		ctor, err := m.lazyTransform()
+		if err != nil {
+			return err
+		}
+		return module.Set("exports", ctor)
+	})
 	builtin.RegisterInternal("internal/streams/duplex", loadDuplexModule(func(m *duplexMod) js.Value { return m.ctor }))
 	builtin.RegisterInternal("internal/streams/transform", loadDuplexModule(func(m *duplexMod) js.Value { return m.tctor }))
 	builtin.RegisterInternal("internal/streams/passthrough", loadDuplexModule(func(m *duplexMod) js.Value { return m.pctor }))
