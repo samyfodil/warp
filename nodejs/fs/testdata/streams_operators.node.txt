@@ -52,4 +52,13 @@ write result valueOf partial | write len=3 pos=0 data=abc; valueOf; valueOf; val
 write result toPrimitive partial | write len=3 pos=0 data=abc; hint default; hint number; hint default; hint number; write len=2 pos=1 data=bc; write len=2 pos=3 data=de | pos=5 bytesWritten=5
 write result toPrimitive string | write len=3 pos=0 data=abc; hint default; hint number; hint default; hint number; write len=1 pos="02" data=c; write len=2 pos=3 data=de | pos=5 bytesWritten="0212"
 writev result toPrimitive | writev pos=0 data=abc|de; hint default; hint number; hint default; hint number; writev pos=5 data=cde | pos=5 bytesWritten=5
+read fs getters | get pos; get pos; get fs.read; get pos; read len=16 pos=0; get pos; get pos; set pos 3; data 3; get pos; get pos; get fs.read; get pos; read len=16 pos=3; get pos; get pos; set pos 5; data 2; get pos; get pos; get fs.read; get pos; read len=16 pos=5; get fs.close; get pos | pos=5 bytesRead=5
+write fs getters | get fd; get pos; get fs.write; get fd; write len=3 pos=0 data=abc; get pos; get pos; set pos 3; get pos; get fs.write; get fd; write len=2 pos=3 data=de; get pos; get pos; set pos 5; get fd; get fs.fsync; get fd; fsync; get fs.close; get fd; set fd null; get pos | pos=5 bytesWritten=5
+writev fs getters | get pos; get fs.writev; get pos; writev pos=0 data=abc|de; get pos; get pos; set pos 5; get fs.close; get pos | pos=5 bytesWritten=5
+read fs.read no function | get pos; get pos; get fs.read; get pos | destroyed=true errored=TypeError: this[kFs].read is not a function
+write fs.write no function | get pos; get fs.write; threw TypeError: this[kFs].write is not a function | destroyed=false errored=null
+writev fs.writev no function | get pos; get fs.writev; get pos; threw TypeError: this[kFs].writev is not a function | destroyed=false errored=null
+close fs.close no function | get fs.close; error TypeError: stream[kFs].close is not a function; close | destroyed=true errored=TypeError: stream[kFs].close is not a function
+write chunk length getter | get length; get length; get length; write len=3 pos=0 data=abc; get length; get length; get length; get length; write len=2 pos=3 data=de; get length | pos=5 bytesWritten=5
+write chunk length getter no pos | get length; get length; get length; write len=3 pos=undefined data=abc | pos=undefined bytesWritten=3
 all done

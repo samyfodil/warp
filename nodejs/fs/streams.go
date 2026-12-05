@@ -723,6 +723,10 @@ func (s *streams) construct(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	fsOpen, err := a.member(kfs, "open")
+	if err != nil {
+		return js.Value{}, err
+	}
 	var args [3]js.Value
 	for i, name := range []string{"path", "flags", "mode"} {
 		if args[i], err = stream.Get(name); err != nil {
@@ -733,7 +737,7 @@ func (s *streams) construct(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.invoke(kfs, "open", args[0], args[1], args[2], done)
+	_, err = a.call(kfs, fsOpen, "stream[kFs].open", args[0], args[1], args[2], done)
 	return js.Value{}, err
 }
 
@@ -814,6 +818,10 @@ func (s *streams) read(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	read, err := a.member(kfs, "read")
+	if err != nil {
+		return js.Value{}, err
+	}
 	fd, err := this.GetProp(s.keys.fd)
 	if err != nil {
 		return js.Value{}, err
@@ -825,7 +833,7 @@ func (s *streams) read(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.invoke(kfs, "read", fd, buf, a.val(0), a.val(n), pos, cb)
+	_, err = a.call(kfs, read, "this[kFs].read", fd, buf, a.val(0), a.val(n), pos, cb)
 	return js.Value{}, err
 }
 
@@ -945,11 +953,18 @@ func (s *streams) closeStream(stream, er, cb js.Value) error {
 	if err != nil {
 		return err
 	}
+	fsync, err := s.a.member(kfs, "fsync")
+	if err != nil {
+		return err
+	}
+	if fd, err = stream.GetProp(s.keys.fd); err != nil {
+		return err
+	}
 	done, err := s.bind(s.flushed, stream, er, cb)
 	if err != nil {
 		return err
 	}
-	_, err = s.a.invoke(kfs, "fsync", fd, done)
+	_, err = s.a.call(kfs, fsync, "stream[kFs].fsync", fd, done)
 	return err
 }
 
@@ -962,6 +977,10 @@ func (s *streams) closeFd(stream, er, cb js.Value) error {
 	if err != nil {
 		return err
 	}
+	closeFn, err := s.a.member(kfs, "close")
+	if err != nil {
+		return err
+	}
 	fd, err := stream.GetProp(s.keys.fd)
 	if err != nil {
 		return err
@@ -970,7 +989,7 @@ func (s *streams) closeFd(stream, er, cb js.Value) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.a.invoke(kfs, "close", fd, done); err != nil {
+	if _, err := s.a.call(kfs, closeFn, "stream[kFs].close", fd, done); err != nil {
 		return err
 	}
 	return stream.Set("fd", s.a.null())
@@ -1030,6 +1049,14 @@ func (s *streams) writeAll(stream, data, size, pos, cb js.Value, retries float64
 	if err != nil {
 		return err
 	}
+	name := "write"
+	if vectored {
+		name = "writev"
+	}
+	write, err := a.member(kfs, name)
+	if err != nil {
+		return err
+	}
 	fd, err := stream.GetProp(s.keys.fd)
 	if err != nil {
 		return err
@@ -1039,14 +1066,14 @@ func (s *streams) writeAll(stream, data, size, pos, cb js.Value, retries float64
 		return err
 	}
 	if !vectored {
-		_, err = a.invoke(kfs, "write", fd, data, a.val(0), size, pos, done)
+		_, err = a.call(kfs, write, "this[kFs].write", fd, data, a.val(0), size, pos, done)
 		return err
 	}
 	cur, err := stream.GetProp(s.keys.pos)
 	if err != nil {
 		return err
 	}
-	_, err = a.invoke(kfs, "writev", fd, data, cur, done)
+	_, err = a.call(kfs, write, "this[kFs].writev", fd, data, cur, done)
 	return err
 }
 

@@ -20,8 +20,25 @@ const E = (err) => err.name + ': ' + err.message;
 
 // fakeFs is an fs override whose read / write / writev answer with results in turn (a read past
 // them answers 0, a write its full length) from setImmediate; results may be a function of the log.
-// A throw from the stream's callback is logged and ends the task.
-function fakeFs(results, log, end) {
+// A throw from the stream's callback is logged and ends the task. With getters, each method is a
+// getter that logs its reads and gives getters[method] once a case puts one there.
+function fakeFs(results, log, end, getters) {
+  const ops = fakeOps(results, log, end);
+  if (!getters) return ops;
+  const o = {};
+  for (const k of Object.keys(ops)) {
+    Object.defineProperty(o, k, {
+      enumerable: true,
+      get() {
+        log.push('get fs.' + k);
+        return k in getters ? getters[k] : ops[k];
+      },
+    });
+  }
+  return o;
+}
+
+function fakeOps(results, log, end) {
   if (typeof results === 'function') results = results(log);
   let i = 0;
   const next = (dflt) => (i < results.length ? results[i++] : dflt);
@@ -47,6 +64,7 @@ function fakeFs(results, log, end) {
       answer(cb, next(bufs.reduce((n, b) => n + b.length, 0)), bufs);
     },
     close(fd, cb) { process.nextTick(cb); },
+    fsync(fd, cb) { log.push('fsync'); process.nextTick(cb); },
   };
 }
 
@@ -67,7 +85,9 @@ function readCase(name, results, opts, setup) {
       print(name, '|', log.join('; '), '|', state);
       done();
     };
-    rs = fs.createReadStream(null, { fd: 99, fs: fakeFs(results, log, end), highWaterMark: 16, ...opts });
+    const { fsGetters, ...o } = opts;
+    rs = fs.createReadStream(null, { fd: 99, fs: fakeFs(results, log, end, fsGetters), highWaterMark: 16, ...o });
+    log.length = 0;
     setup?.(rs, log);
     rs.on('data', (c) => log.push('data ' + c.length));
     rs.on('error', (err) => log.push('error ' + E(err)));
@@ -92,8 +112,11 @@ function writeCase(name, results, opts, setup, chunks = ['abc', 'de']) {
       print(name, '|', log.join('; '), '|', state);
       done();
     };
-    ws = fs.createWriteStream(null, { fd: 99, fs: fakeFs(results, log, end), ...opts });
+    const { fsGetters, ...o } = opts;
+    ws = fs.createWriteStream(null, { fd: 99, fs: fakeFs(results, log, end, fsGetters), ...o });
+    log.length = 0;
     setup?.(ws, log);
+    if (typeof chunks === 'function') chunks = chunks(log);
     ws.on('error', (err) => log.push('error ' + E(err)));
     ws.on('close', end);
     const attempt = (fn) => {
@@ -198,6 +221,59 @@ writeCase('write result valueOf partial', (log) => [valueOfLog(log, 2)], { start
 writeCase('write result toPrimitive partial', (log) => [hintLog(log, 1)], { start: 0 });
 writeCase('write result toPrimitive string', (log) => [hintLog(log, '2')], { start: 0 });
 writeCase('writev result toPrimitive', (log) => [hintLog(log, 2)], { start: 0, corked: true });
+
+// Each call reads the fs method before its arguments, and finds it no function only after them.
+readCase('read fs getters', [3, 2], { start: 0, fsGetters: {} }, (rs, log) => { getterLog(rs, 'pos', log, 0); });
+writeCase('write fs getters', [], { start: 0, flush: true, fsGetters: {} }, (ws, log) => {
+  getterLog(ws, 'pos', log, 0);
+  getterLog(ws, 'fd', log, 99);
+});
+writeCase('writev fs getters', [], { start: 0, corked: true, fsGetters: {} }, (ws, log) => { getterLog(ws, 'pos', log, 0); });
+
+// A method that is no function by the time it is called, once the stream is constructed: a read's
+// TypeError destroys the stream, which then waits for an I/O that never ends, and a write's or a
+// destroy's reaches its caller; the case reports a moment later.
+function noFunctionCase(name, make, method, use) {
+  task(name, (done) => {
+    const log = [];
+    const swap = {};
+    const s = make(null, { fd: 99, fs: fakeFs([], log, () => {}, swap), start: 0 });
+    swap[method] = 5;
+    log.length = 0;
+    getterLog(s, 'pos', log, 0);
+    s.on('error', (err) => log.push('error ' + E(err)));
+    s.on('close', () => log.push('close'));
+    setImmediate(() => {
+      try {
+        use(s);
+      } catch (err) {
+        log.push('threw ' + E(err));
+      }
+    });
+    setTimeout(() => {
+      print(name, '|', log.join('; '), '|', `destroyed=${s.destroyed} errored=${s.errored ? E(s.errored) : s.errored}`);
+      done();
+    }, 20);
+  });
+}
+noFunctionCase('read fs.read no function', fs.createReadStream, 'read', (rs) => rs.resume());
+noFunctionCase('write fs.write no function', fs.createWriteStream, 'write', (ws) => ws.write('abc'));
+noFunctionCase('writev fs.writev no function', fs.createWriteStream, 'writev', (ws) => {
+  ws.cork();
+  ws.write('abc');
+  ws.write('de');
+  ws.uncork();
+});
+noFunctionCase('close fs.close no function', fs.createReadStream, 'close', (rs) => rs.destroy());
+
+// _write adds data.length to pos, reading it again: a Buffer's own length getter runs each time.
+const lenLog = (log, s) => {
+  const b = Buffer.from(s);
+  Object.defineProperty(b, 'length', { get() { log.push('get length'); return s.length; } });
+  return b;
+};
+writeCase('write chunk length getter', [], { start: 0 }, undefined, (log) => [lenLog(log, 'abc'), lenLog(log, 'de')]);
+writeCase('write chunk length getter no pos', [], {}, undefined, (log) => [lenLog(log, 'abc')]);
 
 (async () => {
   for (const [name, fn] of tasks) {

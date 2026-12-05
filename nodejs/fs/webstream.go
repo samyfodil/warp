@@ -300,8 +300,14 @@ func (a *api) invoke(o js.Value, name string, args ...js.Value) (js.Value, error
 	if err != nil {
 		return js.Value{}, err
 	}
+	return a.call(o, f, name, args...)
+}
+
+// call is the call of f, read as o's member, once its arguments are evaluated: o.m(args) reads
+// o.m first and finds it is no function only after. callee names it in the TypeError.
+func (a *api) call(o, f js.Value, callee string, args ...js.Value) (js.Value, error) {
 	if !f.IsFunction() {
-		return js.Value{}, a.r.ThrowTypeError("%s is not a function", name)
+		return js.Value{}, a.r.ThrowTypeError("%s is not a function", callee)
 	}
 	return f.Call(o, args...)
 }
