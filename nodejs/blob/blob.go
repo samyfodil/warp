@@ -531,7 +531,7 @@ func (s *state) read(d *Data, kind int) (js.Value, error) {
 			}
 			out = append(out, b...)
 		}
-		h.Post(func(*js.Runtime) error {
+		h.PostCallback(func(*js.Runtime) error {
 			h.Close()
 			return settle(out, rerr)
 		})
@@ -617,7 +617,7 @@ func (s *state) pullFn(call js.FunctionCall) (js.Value, error) {
 	fsys := nodehost.Of(r).Host.FS
 	go func() {
 		b, rerr := readPart(fsys, pt)
-		h.Post(func(*js.Runtime) error {
+		h.PostCallback(func(*js.Runtime) error {
 			h.Close()
 			if rerr != nil {
 				e, err := notReadable(r)

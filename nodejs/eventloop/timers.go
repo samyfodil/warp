@@ -380,7 +380,7 @@ func (loop *EventLoop) SetTimeout(fn func(*js.Runtime), timeout time.Duration) *
 // ClearTimeout cancels a Timer returned by SetTimeout if it has not run yet.
 // ClearTimeout is safe to call inside or outside the loop.
 func (loop *EventLoop) ClearTimeout(t *Timer) {
-	loop.addJob(func() { loop.goClear("clearTimeout", t.v) }, true)
+	loop.addJob(func() error { loop.goClear("clearTimeout", t.v); return nil }, true)
 }
 
 // SetInterval runs fn on the loop after every timeout period and returns an Interval for
@@ -397,5 +397,5 @@ func (loop *EventLoop) SetInterval(fn func(*js.Runtime), timeout time.Duration) 
 // ClearInterval cancels an Interval returned by SetInterval.
 // ClearInterval is safe to call inside or outside the loop.
 func (loop *EventLoop) ClearInterval(i *Interval) {
-	loop.addJob(func() { loop.goClear("clearInterval", i.v) }, true)
+	loop.addJob(func() error { loop.goClear("clearInterval", i.v); return nil }, true)
 }

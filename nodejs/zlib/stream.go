@@ -182,7 +182,11 @@ func (s *stream) write(call js.FunctionCall, async bool) (js.Value, error) {
 		s.ctx.setBuffers(in, ob[outOff:outOff+outLen])
 		s.ctx.setFlush(int(flush))
 		s.ctx.work()
-		if s.checkError() {
+		ok, err := s.checkError()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if ok {
 			s.updateWriteResult()
 			s.writing = false
 		}
@@ -220,21 +224,19 @@ func (s *stream) write(call js.FunctionCall, async bool) (js.Value, error) {
 					_, left := s.ctx.remaining()
 					copy(ob[outOff:], out[:outLen-left])
 				}
-				if !s.checkError() {
-					return nil
+				if ok, err := s.checkError(); !ok || err != nil {
+					return err
 				}
 				s.updateWriteResult()
 				cb, err := obj.GetPrivate(writeCBKey)
 				if err != nil {
 					return err
 				}
-				if _, err := s.loop.MakeCallback(s.wrap, obj, cb); err != nil {
-					return err
-				}
+				_, err = s.loop.MakeCallback(s.wrap, obj, cb)
 				if s.pendingDone {
 					s.close()
 				}
-				return nil
+				return err
 			})
 		})
 	})
@@ -257,15 +259,12 @@ func (s *stream) updateWriteResult() {
 }
 
 // checkError hands JS the step's error, if any; false when there was one.
-func (s *stream) checkError() bool {
+func (s *stream) checkError() (bool, error) {
 	e := s.ctx.errorInfo()
 	if e == nil {
-		return true
+		return true, nil
 	}
-	if err := s.emitError(e); err != nil {
-		s.loop.HandleError(err)
-	}
-	return false
+	return false, s.emitError(e)
 }
 
 // emitError is onerror(message, errno, code).
@@ -278,24 +277,20 @@ func (s *stream) emitError(e *compressionError) error {
 	}
 	s.writing = false
 	if onerror.IsFunction() {
-		msg, err := r.ToValue(e.message)
-		if err != nil {
+		var msg, errno, code js.Value
+		if msg, err = r.ToValue(e.message); err != nil {
 			return err
 		}
-		errno, err := r.ToValue(e.err)
-		if err != nil {
+		if errno, err = r.ToValue(e.err); err != nil {
 			return err
 		}
-		code, err := r.ToValue(e.code)
-		if err != nil {
+		if code, err = r.ToValue(e.code); err != nil {
 			return err
 		}
-		if _, err := s.loop.MakeCallback(s.wrap, obj, onerror, msg, errno, code); err != nil {
-			return err
-		}
+		_, err = s.loop.MakeCallback(s.wrap, obj, onerror, msg, errno, code)
 	}
 	if s.pendingDone {
 		s.close()
 	}
-	return nil
+	return err
 }

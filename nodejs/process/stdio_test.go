@@ -24,6 +24,9 @@ func TestStdin(t *testing.T) { checkChild(t, "testdata/stdin.js") }
 // stdin 'data' with setEncoding over 85 KB, pause() and resume().
 func TestStdinData(t *testing.T) { checkChild(t, "testdata/stdin_data.js") }
 
+// A read from stdin is in a callback scope: its ticks wait past a nested one.
+func TestStdinScope(t *testing.T) { checkChild(t, "testdata/stdin_scope.js") }
+
 // A read-then-paused stdin lets the process exit.
 func TestStdinUnread(t *testing.T) { checkChild(t, "testdata/stdin_unread.js") }
 

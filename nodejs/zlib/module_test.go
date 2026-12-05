@@ -26,3 +26,8 @@ func TestZlibPaths(t *testing.T) { nodetest.Check(t, "testdata/zlib_paths.js", n
 // Zstd classes' prototypes, and a synchronous zlib error in an uncaught exception handler, an fs
 // callback and an immediate.
 func TestZlibHostile(t *testing.T) { nodetest.Check(t, "testdata/zlib_hostile.js", nil) }
+
+// zlib's calls into JS in callback scopes: a throwing 'data' listener, completion callback or
+// onerror reported inside the scope, a synchronous write's throwing onerror back to the caller, and
+// a synchronous zlib error in a 'beforeExit' listener.
+func TestCallbackScope(t *testing.T) { nodetest.Check(t, "testdata/callback_scope.js", nil) }

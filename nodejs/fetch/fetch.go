@@ -200,7 +200,7 @@ func (s *state) start(state js.Value, nf *netFetch, q *request, data []byte, has
 	method, url, redirect := q.method, q.url(), q.redirect
 	go func() {
 		out, err := cl.fetchHTTP(ctx, method, url, redirect, hl, data, hasBody)
-		nf.handle.Post(func(*js.Runtime) error {
+		nf.handle.PostCallback(func(*js.Runtime) error {
 			if err != nil {
 				return s.fail(state, nf, err)
 			}
@@ -338,7 +338,7 @@ func (nf *netFetch) readLoop(s *state, state js.Value) {
 		if err != nil && !done {
 			fail = err
 		}
-		ok := nf.handle.Post(func(*js.Runtime) error { return s.chunk(state, nf, chunk, done, fail) })
+		ok := nf.handle.PostCallback(func(*js.Runtime) error { return s.chunk(state, nf, chunk, done, fail) })
 		if done || fail != nil || !ok {
 			nf.body.Close()
 			return
