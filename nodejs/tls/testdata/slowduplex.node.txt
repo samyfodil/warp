@@ -1,0 +1,6 @@
+secureConnect
+wrote one ok
+echoed onetwothree
+wrote two ECANCELED
+wrote three ECANCELED
+client close

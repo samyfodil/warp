@@ -58,7 +58,18 @@ type tlsWrap struct {
 	handshaken  bool
 	inflight    int
 	writeQueued int
-	destroyed   bool
+	// The encrypted bytes go to the stream underneath one write at a time, as TLSWrap's EncOut
+	// writes them: outBuf waits while a write is out (outBusy). outQueued, outSent and outDone count
+	// the bytes queued, handed to the stream and written. A failed write stays out, as in node, so
+	// nothing more is written: outFailed is its status, for the first outFailedSeq writes.
+	outBuf                      []byte
+	outBusy                     bool
+	outQueued, outSent, outDone int
+	outFailed, outFailedSeq     int
+	writes                      int
+	shutdown                    bool
+	finishing                   []finishing
+	destroyed                   bool
 }
 
 // post runs fn on the loop, from a session goroutine.
@@ -151,6 +162,8 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 		return 0, err
 	}
 	w.hold()
+	w.writes++
+	seq := w.writes
 	w.writeQueued += len(data)
 	if err := w.updateQueue(); err != nil {
 		return 0, err
@@ -164,32 +177,122 @@ func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 			if err := w.updateQueue(); err != nil {
 				return err
 			}
-			status := 0
+			f := finishing{req: req, wrap: wrap, seq: seq, upTo: w.outQueued}
 			if werr != nil {
-				status = streambase.UVErr("EPROTO")
+				f.status = streambase.UVErr("EPROTO")
 			} else {
 				w.BytesWritten += int64(len(data))
 			}
-			return w.complete(req, wrap, status)
+			w.finishing = append(w.finishing, f)
+			return w.finishWrites()
 		})
 	}
 	return 0, nil
 }
 
+// finishing is a write the session took, the seq-th, done once the stream underneath has written
+// the encrypted bytes queued until then (upTo): node's current write, which InvokeQueued finishes.
+type finishing struct {
+	req    js.Value
+	wrap   *eventloop.AsyncWrap
+	seq    int
+	upTo   int
+	status int
+}
+
+// queueOut queues encrypted bytes from the session for the stream underneath.
+func (w *tlsWrap) queueOut(p []byte) error {
+	if w.destroyed {
+		return nil
+	}
+	w.outBuf = append(w.outBuf, p...)
+	w.outQueued += len(p)
+	return w.encOut()
+}
+
+// encOut writes the encrypted bytes queued to the stream underneath, unless a write is out.
+func (w *tlsWrap) encOut() error {
+	if w.outBusy || len(w.outBuf) == 0 {
+		return nil
+	}
+	p := w.outBuf
+	w.outBuf = nil
+	w.outBusy = true
+	w.outSent += len(p)
+	return w.under.WriteGo(p, w.wroteOut)
+}
+
+// wroteOut is the end of an encrypted write to the stream underneath (OnStreamAfterWrite). A failure
+// fails the writes started by then, unless the session was shut down, and leaves the write out; with
+// none waiting it goes nowhere, as in node, whose read side is the stream's own.
+func (w *tlsWrap) wroteOut(status int) error {
+	if w.destroyed {
+		return nil
+	}
+	if status < 0 {
+		if !w.shutdown {
+			w.outFailed, w.outFailedSeq = status, w.writes
+		}
+		return w.finishWrites()
+	}
+	w.outBusy = false
+	w.outDone = w.outSent
+	if err := w.finishWrites(); err != nil {
+		return err
+	}
+	return w.encOut()
+}
+
+// finishWrites finishes in order the writes whose encrypted bytes the stream underneath has
+// written, those a failed write fails, and on a destroyed session every write, canceled.
+func (w *tlsWrap) finishWrites() error {
+	for len(w.finishing) > 0 {
+		f := w.finishing[0]
+		status, msg := f.status, ""
+		switch {
+		case w.destroyed:
+			status, msg = streambase.UVErr("ECANCELED"), "Canceled because of SSL destruction"
+		case status != 0:
+		case w.outFailed != 0:
+			if f.seq > w.outFailedSeq {
+				return nil
+			}
+			status = w.outFailed
+		case f.upTo > w.outDone:
+			return nil
+		}
+		w.finishing = w.finishing[1:]
+		if err := w.complete(f.req, f.wrap, status, msg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (w *tlsWrap) updateQueue() error { return w.Object().Set("writeQueueSize", w.writeQueued) }
 
-// complete calls req.oncomplete(status, handle, error).
-func (w *tlsWrap) complete(req js.Value, wrap *eventloop.AsyncWrap, status int) error {
+// complete calls req.oncomplete(status, handle, error), error being msg when there is one, which
+// req.error holds too, as StreamReq::Done sets it.
+func (w *tlsWrap) complete(req js.Value, wrap *eventloop.AsyncWrap, status int, msg string) error {
 	oncomplete, err := req.Get("oncomplete")
 	if err != nil {
 		return err
+	}
+	var ev js.Value
+	if msg != "" {
+		if ev, err = w.R.ToValue(msg); err != nil {
+			return err
+		}
+		if err := req.Set("error", ev); err != nil {
+			return err
+		}
 	}
 	if oncomplete.IsFunction() {
 		sv, err := w.R.ToValue(status)
 		if err != nil {
 			return err
 		}
-		if _, err := w.Loop.MakeCallback(wrap, req, oncomplete, sv, w.Object(), js.Value{}); err != nil {
+		if _, err := w.Loop.MakeCallback(wrap, req, oncomplete, sv, w.Object(), ev); err != nil {
 			return err
 		}
 	}
@@ -204,13 +307,14 @@ func (w *tlsWrap) Shutdown(req js.Value) (int, error) {
 		return 0, err
 	}
 	finish := func() error {
-		w.under.ShutdownGo(func(status int) error { return w.complete(req, wrap, status) })
+		w.under.ShutdownGo(func(status int) error { return w.complete(req, wrap, status, "") })
 		return nil
 	}
 	if w.conn == nil {
 		return 0, finish()
 	}
 	w.hold()
+	w.shutdown = true
 	conn := w.conn
 	w.jobs <- func() {
 		conn.CloseWrite()
@@ -638,10 +742,11 @@ func sslError(r *js.Runtime, err error) (js.Value, error) {
 	return e, nil
 }
 
-// destroy is DestroySSL: the session goes, the stream underneath gets its reads back.
-func (w *tlsWrap) destroy() {
+// destroy is DestroySSL: the session goes, the stream underneath gets its reads back, and a write
+// still waiting is canceled.
+func (w *tlsWrap) destroy() error {
 	if w.destroyed {
-		return
+		return nil
 	}
 	w.destroyed = true
 	close(w.dead)
@@ -657,6 +762,7 @@ func (w *tlsWrap) destroy() {
 	for w.inflight > 0 {
 		w.release()
 	}
+	return w.finishWrites()
 }
 
 // underRead is the listener on the stream underneath: its bytes go to the session.
@@ -665,11 +771,17 @@ func (w *tlsWrap) underRead(nread int, data []byte) error {
 		return nil
 	}
 	if nread > 0 {
-		w.mc.feed(append([]byte(nil), data...))
+		if w.mc.feed(append([]byte(nil), data...)) {
+			w.hold()
+		}
 		return nil
 	}
 	if nread == streambase.UVErr("EOF") {
-		if w.mc.feedEOF() {
+		ends, woke := w.mc.feedEOF()
+		if woke {
+			w.hold()
+		}
+		if ends {
 			// The handshake fails on this end, as OpenSSL reports it in node's read callback: before
 			// anything the loop runs next. The session's own report of it finds the end reported.
 			return w.handshakeFailed(io.EOF)
