@@ -6,6 +6,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -28,6 +29,9 @@ type streams struct {
 	readStream, writeStream                             js.Value
 	fhFulfilled, fhRejected                             js.Value
 	functionBind, constructFn                           js.Value
+
+	// keys are the stream properties each read and write goes through.
+	keys struct{ pos, end, fd, destroyed, bytesRead, bytesWritten js.PropKey }
 
 	openDone, emitOverride, readDone, writeDone, ioDone, ioClosed, flushed, closed *js.FunctionTemplate
 	fhOpen, fhClose, fhFsync, fhRead, fhWrite, fhWritev                            *js.FunctionTemplate
@@ -66,6 +70,7 @@ func (s *streams) throw(code string, args ...js.Value) error {
 	return errors.Throw(s.newError(code, args...))
 }
 
+// number is v, a value validated as a Number.
 func number(v js.Value) float64 {
 	f, err := v.ToNumber()
 	if err != nil {
@@ -128,6 +133,15 @@ func (s *streams) load() error {
 			return err
 		}
 		*k.slot = sym.Keep()
+	}
+	for _, k := range []struct {
+		slot *js.PropKey
+		name string
+	}{{&s.keys.pos, "pos"}, {&s.keys.end, "end"}, {&s.keys.fd, "fd"}, {&s.keys.destroyed, "destroyed"},
+		{&s.keys.bytesRead, "bytesRead"}, {&s.keys.bytesWritten, "bytesWritten"}} {
+		if *k.slot, err = r.PropKey(k.name); err != nil {
+			return err
+		}
 	}
 	for _, t := range []struct {
 		slot   **js.FunctionTemplate
@@ -773,23 +787,17 @@ func (s *streams) onOpen(c js.FunctionCall) (js.Value, error) {
 // read is ReadStream's _read.
 func (s *streams) read(c js.FunctionCall) (js.Value, error) {
 	a, this := s.a, c.This
-	pos, err := this.Get("pos")
+	pos, err := this.GetProp(s.keys.pos)
 	if err != nil {
 		return js.Value{}, err
 	}
-	end, err := this.Get("end")
-	if err != nil {
-		return js.Value{}, err
-	}
-	n := number(c.Argument(0))
+	key := s.keys.bytesRead
 	if !pos.IsUndefined() {
-		n = math.Min(number(end)-number(pos)+1, n)
-	} else {
-		read, err := this.Get("bytesRead")
-		if err != nil {
-			return js.Value{}, err
-		}
-		n = math.Min(number(end)-number(read)+1, n)
+		key = s.keys.pos
+	}
+	n, err := s.remaining(this, key, c.Argument(0))
+	if err != nil {
+		return js.Value{}, err
 	}
 	if n <= 0 {
 		_, err := a.invoke(this, "push", a.null())
@@ -806,16 +814,44 @@ func (s *streams) read(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	fd, err := this.Get("fd")
+	fd, err := this.GetProp(s.keys.fd)
 	if err != nil {
 		return js.Value{}, err
 	}
-	done, err := s.bind(s.readDone, this)
+	if pos, err = this.GetProp(s.keys.pos); err != nil {
+		return js.Value{}, err
+	}
+	cb, err := s.bind(s.readDone, this)
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = a.invoke(kfs, "read", fd, buf, a.val(0), a.val(n), pos, done)
+	_, err = a.invoke(kfs, "read", fd, buf, a.val(0), a.val(n), pos, cb)
 	return js.Value{}, err
+}
+
+// remaining is MathMin(this.end - this[key] + 1, n).
+func (s *streams) remaining(this js.Value, key js.PropKey, n js.Value) (float64, error) {
+	end, err := this.GetProp(s.keys.end)
+	if err != nil {
+		return 0, err
+	}
+	cur, err := this.GetProp(key)
+	if err != nil {
+		return 0, err
+	}
+	left, err := goutil.Sub(s.r, end, cur)
+	if err != nil {
+		return 0, err
+	}
+	if left, err = goutil.Add(s.r, left, s.r.Number(1)); err != nil {
+		return 0, err
+	}
+	x, err := left.ToNumber()
+	if err != nil {
+		return 0, err
+	}
+	y, err := n.ToNumber()
+	return math.Min(x, y), err
 }
 
 func (s *streams) onRead(c js.FunctionCall) (js.Value, error) {
@@ -824,7 +860,7 @@ func (s *streams) onRead(c js.FunctionCall) (js.Value, error) {
 	if err := s.setIO(this, false); err != nil {
 		return js.Value{}, err
 	}
-	destroyed, err := this.Get("destroyed")
+	destroyed, err := this.GetProp(s.keys.destroyed)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -835,25 +871,18 @@ func (s *streams) onRead(c js.FunctionCall) (js.Value, error) {
 		_, err := s.errorOrDestroy.Call(js.Value{}, this, er)
 		return js.Value{}, err
 	}
-	n := number(bytesRead)
-	if !(n > 0) {
+	more, err := goutil.Positive(s.r, bytesRead)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if !more {
 		_, err := a.invoke(this, "push", a.null())
 		return js.Value{}, err
 	}
-	pos, err := this.Get("pos")
-	if err != nil {
+	if err := s.advance(this, local(bytesRead)); err != nil {
 		return js.Value{}, err
 	}
-	if !pos.IsUndefined() {
-		if err := this.Set("pos", a.val(number(pos)+n)); err != nil {
-			return js.Value{}, err
-		}
-	}
-	total, err := this.Get("bytesRead")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := this.Set("bytesRead", a.val(number(total)+n)); err != nil {
+	if err := s.addTo(this, s.keys.bytesRead, local(bytesRead)); err != nil {
 		return js.Value{}, err
 	}
 	length, err := buf.Get("length")
@@ -897,7 +926,7 @@ func (s *streams) onIoClosed(c js.FunctionCall) (js.Value, error) {
 }
 
 func (s *streams) closeStream(stream, er, cb js.Value) error {
-	fd, err := stream.Get("fd")
+	fd, err := stream.GetProp(s.keys.fd)
 	if err != nil {
 		return err
 	}
@@ -933,7 +962,7 @@ func (s *streams) closeFd(stream, er, cb js.Value) error {
 	if err != nil {
 		return err
 	}
-	fd, err := stream.Get("fd")
+	fd, err := stream.GetProp(s.keys.fd)
 	if err != nil {
 		return err
 	}
@@ -1001,7 +1030,7 @@ func (s *streams) writeAll(stream, data, size, pos, cb js.Value, retries float64
 	if err != nil {
 		return err
 	}
-	fd, err := stream.Get("fd")
+	fd, err := stream.GetProp(s.keys.fd)
 	if err != nil {
 		return err
 	}
@@ -1013,7 +1042,7 @@ func (s *streams) writeAll(stream, data, size, pos, cb js.Value, retries float64
 		_, err = a.invoke(kfs, "write", fd, data, a.val(0), size, pos, done)
 		return err
 	}
-	cur, err := stream.Get("pos")
+	cur, err := stream.GetProp(s.keys.pos)
 	if err != nil {
 		return err
 	}
@@ -1024,7 +1053,7 @@ func (s *streams) writeAll(stream, data, size, pos, cb js.Value, retries float64
 func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 	a := s.a
 	stream, cb := field(c, 0), field(c, 1)
-	size, pos := number(field(c, 2)), number(field(c, 3))
+	size, pos := field(c, 2), field(c, 3)
 	retries, _ := field(c, 4).ToNumber()
 	vectored := field(c, 5).ToBoolean()
 	er, bytesWritten, buf := c.Argument(0), c.Argument(1), c.Argument(2)
@@ -1041,7 +1070,7 @@ func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 	if vectored {
 		op = "writev"
 	}
-	destroyed, err := stream.Get("destroyed")
+	destroyed, err := stream.GetProp(s.keys.destroyed)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1054,12 +1083,7 @@ func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 		_, err := cb.Call(js.Value{}, er)
 		return js.Value{}, err
 	}
-	written := number(bytesWritten)
-	total, err := stream.Get("bytesWritten")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := stream.Set("bytesWritten", a.val(number(total)+written)); err != nil {
+	if err := s.addTo(stream, s.keys.bytesWritten, local(bytesWritten)); err != nil {
 		return js.Value{}, err
 	}
 	if bytesWritten.ToBoolean() {
@@ -1067,8 +1091,12 @@ func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 	} else {
 		retries++
 	}
-	size -= written
-	pos += written
+	if size, err = goutil.Sub(s.r, size, bytesWritten); err != nil {
+		return js.Value{}, err
+	}
+	if pos, err = goutil.Add(s.r, pos, bytesWritten); err != nil {
+		return js.Value{}, err
+	}
 	switch {
 	case retries > 5:
 		e, err := s.newError("ERR_SYSTEM_ERROR", a.val(op+" failed"))
@@ -1077,7 +1105,7 @@ func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 		}
 		_, err = cb.Call(js.Value{}, e)
 		return js.Value{}, err
-	case size != 0 && !math.IsNaN(size):
+	case size.ToBoolean():
 		var next js.Value
 		if vectored {
 			bufCtor, err := buffer.Constructor(a.r)
@@ -1098,7 +1126,7 @@ func (s *streams) onWrite(c js.FunctionCall) (js.Value, error) {
 		} else if next, err = a.invoke(buf, "slice", bytesWritten); err != nil {
 			return js.Value{}, err
 		}
-		return js.Value{}, s.writeAll(stream, next, a.val(size), a.val(pos), cb, retries, vectored)
+		return js.Value{}, s.writeAll(stream, next, size, pos, cb, retries, vectored)
 	}
 	_, err = cb.Call(js.Value{})
 	return js.Value{}, err
@@ -1109,7 +1137,7 @@ func (s *streams) onIODone(c js.FunctionCall) (js.Value, error) {
 	if err := s.setIO(stream, false); err != nil {
 		return js.Value{}, err
 	}
-	destroyed, err := stream.Get("destroyed")
+	destroyed, err := stream.GetProp(s.keys.destroyed)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1119,13 +1147,34 @@ func (s *streams) onIODone(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, s.emit(stream, s.kIoDone, er)
 }
 
-// advance is this.pos += n when pos is set.
-func (s *streams) advance(this js.Value, n float64) error {
-	pos, err := this.Get("pos")
+// advance is `if (this.pos !== undefined) this.pos += n()`.
+func (s *streams) advance(this js.Value, n func() (js.Value, error)) error {
+	pos, err := this.GetProp(s.keys.pos)
 	if err != nil || pos.IsUndefined() {
 		return err
 	}
-	return this.Set("pos", s.a.val(number(pos)+n))
+	return s.addTo(this, s.keys.pos, n)
+}
+
+// addTo is this[key] += n(), with n evaluated after this[key] is read.
+func (s *streams) addTo(this js.Value, key js.PropKey, n func() (js.Value, error)) error {
+	cur, err := this.GetProp(key)
+	if err != nil {
+		return err
+	}
+	v, err := n()
+	if err != nil {
+		return err
+	}
+	if cur, err = goutil.Add(s.r, cur, v); err != nil {
+		return err
+	}
+	return this.SetProp(key, cur)
+}
+
+// local is the operand of a compound assignment that is a local variable.
+func local(v js.Value) func() (js.Value, error) {
+	return func() (js.Value, error) { return v, nil }
 }
 
 // write is WriteStream's _write.
@@ -1135,7 +1184,7 @@ func (s *streams) write(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	pos, err := this.Get("pos")
+	pos, err := this.GetProp(s.keys.pos)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1149,7 +1198,7 @@ func (s *streams) write(c js.FunctionCall) (js.Value, error) {
 	if err := s.writeAll(this, data, length, pos, done, 0, false); err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, s.advance(this, number(length))
+	return js.Value{}, s.advance(this, func() (js.Value, error) { return data.Get("length") })
 }
 
 // writev is WriteStream's _writev.
@@ -1160,7 +1209,7 @@ func (s *streams) writev(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	chunks := make([]js.Value, n)
-	size := 0.0
+	size := s.r.Number(0)
 	for i := range chunks {
 		entry, err := data.GetKey(a.val(i))
 		if err != nil {
@@ -1173,13 +1222,15 @@ func (s *streams) writev(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		size += number(length)
+		if size, err = goutil.Add(s.r, size, length); err != nil {
+			return js.Value{}, err
+		}
 	}
 	list, err := s.r.NewArray(chunks...)
 	if err != nil {
 		return js.Value{}, err
 	}
-	pos, err := this.Get("pos")
+	pos, err := this.GetProp(s.keys.pos)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1190,10 +1241,10 @@ func (s *streams) writev(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := s.writeAll(this, list, a.val(size), pos, done, 0, true); err != nil {
+	if err := s.writeAll(this, list, size, pos, done, 0, true); err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, s.advance(this, size)
+	return js.Value{}, s.advance(this, local(size))
 }
 
 // The fs operations of a FileHandle stream, as node's FileHandleOperations makes them.

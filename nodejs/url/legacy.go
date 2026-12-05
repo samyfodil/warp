@@ -173,12 +173,7 @@ func (x *run) toNumber(v js.Value) float64 {
 	if x.err != nil {
 		return 0
 	}
-	p, err := goutil.ToPrimitive(x.l.r, v, "number")
-	if err != nil {
-		x.err = err
-		return 0
-	}
-	n, err := p.ToNumber()
+	n, err := v.ToNumber()
 	x.err = err
 	return n
 }
