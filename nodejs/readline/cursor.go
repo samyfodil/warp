@@ -6,7 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
-	"github.com/samyfodil/warp/nodejs/eventloop"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/internal/webidl"
 )
@@ -78,27 +78,27 @@ func plusOne(r *js.Runtime, v js.Value) (string, error) {
 	return numberString(r, f+1)
 }
 
-// nextTick is process.nextTick(fn, args...).
-func nextTick(r *js.Runtime, fn js.Value, args ...js.Value) error {
-	if loop := eventloop.Get(r); loop != nil {
-		nt, err := loop.NextTick()
-		if err != nil {
-			return err
-		}
-		_, err = nt.Call(js.Value{}, append([]js.Value{fn}, args...)...)
-		return err
-	}
-	job, err := r.NewFunction("", func(js.FunctionCall) (js.Value, error) {
-		return fn.Call(js.Value{}, args...)
-	})
+// nextTick is process.nextTick(fn, args...), looked up on the process object when it is called.
+func nextTick(r *js.Runtime, process, fn js.Value, args ...js.Value) error {
+	tick, err := process.Get("nextTick")
 	if err != nil {
 		return err
 	}
-	return r.QueueJob(job)
+	if !tick.IsFunction() {
+		return r.ThrowTypeError("process.nextTick is not a function")
+	}
+	_, err = tick.Call(process, append([]js.Value{fn}, args...)...)
+	return err
+}
+
+// loadProcess is the process object the module's functions schedule on.
+func loadProcess(r *js.Runtime) (js.Value, error) {
+	process, err := goutil.Global(r, "process")
+	return process.Keep(), err
 }
 
 // tickNull is `if (typeof callback === 'function') process.nextTick(callback, null)`.
-func tickNull(r *js.Runtime, callback js.Value) error {
+func tickNull(r *js.Runtime, process, callback js.Value) error {
 	if !callback.IsFunction() {
 		return nil
 	}
@@ -106,7 +106,7 @@ func tickNull(r *js.Runtime, callback js.Value) error {
 	if err != nil {
 		return err
 	}
-	return nextTick(r, callback, null)
+	return nextTick(r, process, callback, null)
 }
 
 func validateCallback(r *js.Runtime, callback js.Value) error {
@@ -122,6 +122,9 @@ func write(r *js.Runtime, stream js.Value, data string, callback js.Value) (js.V
 	if err != nil {
 		return js.Value{}, err
 	}
+	if !fn.IsFunction() {
+		return js.Value{}, r.ThrowTypeError("stream.write is not a function")
+	}
 	d, err := r.ToValue(data)
 	if err != nil {
 		return js.Value{}, err
@@ -131,7 +134,7 @@ func write(r *js.Runtime, stream js.Value, data string, callback js.Value) (js.V
 
 func yes(r *js.Runtime) (js.Value, error) { return r.ToValue(true) }
 
-func cursorTo(r *js.Runtime) js.Func {
+func cursorTo(r *js.Runtime, process js.Value) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
 		stream, x, y, callback := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
 		if err := validateCallback(r, callback); err != nil {
@@ -151,7 +154,7 @@ func cursorTo(r *js.Runtime) js.Func {
 			}
 		}
 		if stream.IsNullish() || !x.IsNumber() && !y.IsNumber() {
-			if err := tickNull(r, callback); err != nil {
+			if err := tickNull(r, process, callback); err != nil {
 				return js.Value{}, err
 			}
 			return yes(r)
@@ -213,14 +216,14 @@ func moveCursorData(r *js.Runtime, dx, dy js.Value) (string, error) {
 	return data.String(), nil
 }
 
-func moveCursor(r *js.Runtime) js.Func {
+func moveCursor(r *js.Runtime, process js.Value) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
 		stream, dx, dy, callback := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
 		if err := validateCallback(r, callback); err != nil {
 			return js.Value{}, err
 		}
 		if stream.IsNullish() || !dx.ToBoolean() && !dy.ToBoolean() {
-			if err := tickNull(r, callback); err != nil {
+			if err := tickNull(r, process, callback); err != nil {
 				return js.Value{}, err
 			}
 			return yes(r)
@@ -247,14 +250,14 @@ func clearLineData(dir js.Value) (string, error) {
 	return clearLine, nil
 }
 
-func clearLineFn(r *js.Runtime) js.Func {
+func clearLineFn(r *js.Runtime, process js.Value) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
 		stream, dir, callback := call.Argument(0), call.Argument(1), call.Argument(2)
 		if err := validateCallback(r, callback); err != nil {
 			return js.Value{}, err
 		}
 		if stream.IsNullish() {
-			if err := tickNull(r, callback); err != nil {
+			if err := tickNull(r, process, callback); err != nil {
 				return js.Value{}, err
 			}
 			return yes(r)
@@ -267,14 +270,14 @@ func clearLineFn(r *js.Runtime) js.Func {
 	}
 }
 
-func clearScreenDownFn(r *js.Runtime) js.Func {
+func clearScreenDownFn(r *js.Runtime, process js.Value) js.Func {
 	return func(call js.FunctionCall) (js.Value, error) {
 		stream, callback := call.Argument(0), call.Argument(1)
 		if err := validateCallback(r, callback); err != nil {
 			return js.Value{}, err
 		}
 		if stream.IsNullish() {
-			if err := tickNull(r, callback); err != nil {
+			if err := tickNull(r, process, callback); err != nil {
 				return js.Value{}, err
 			}
 			return yes(r)
@@ -284,6 +287,10 @@ func clearScreenDownFn(r *js.Runtime) js.Func {
 }
 
 func loadCallbacks(r *js.Runtime, module js.Value) error {
+	process, err := loadProcess(r)
+	if err != nil {
+		return err
+	}
 	exports, err := r.NewObject()
 	if err != nil {
 		return err
@@ -293,10 +300,10 @@ func loadCallbacks(r *js.Runtime, module js.Value) error {
 		length int
 		fn     js.Func
 	}{
-		{"clearLine", 3, clearLineFn(r)},
-		{"clearScreenDown", 2, clearScreenDownFn(r)},
-		{"cursorTo", 4, cursorTo(r)},
-		{"moveCursor", 4, moveCursor(r)},
+		{"clearLine", 3, clearLineFn(r, process)},
+		{"clearScreenDown", 2, clearScreenDownFn(r, process)},
+		{"cursorTo", 4, cursorTo(r, process)},
+		{"moveCursor", 4, moveCursor(r, process)},
 	} {
 		fn, err := r.NewScopedMethod(f.name, f.length, f.fn)
 		if err != nil {

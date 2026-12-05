@@ -1,0 +1,99 @@
+move valueOf ok true
+valueOf calls 3
+move neg valueOf ok true
+move bigint valueOf ok true
+move bigint ok true
+clearLine bigint valueOf ok true
+move symbol TypeError undefined Cannot convert a Symbol value to a number
+clearLine symbol TypeError undefined Cannot convert a Symbol value to a number
+cursorTo prim stream TypeError undefined stream.write is not a function
+cursorTo num stream TypeError undefined stream.write is not a function
+cursorTo no write TypeError undefined stream.write is not a function
+move str ok true
+written ["\u001b[2C","\u001b[2D","\u001b[3C","\u001b[4C\u001b[5A","\u001b[1K","\u001b[ 3 C\u001b[2A"]
+getter seq ok object
+getter reads 3
+seq2 reads 3 []
+fn options TypeError ERR_INVALID_ARG_TYPE The "options.autoCommit" property must be of type boolean. Received type number (1)
+string options TypeError ERR_INVALID_ARG_TYPE The "options.autoCommit" property must be of type boolean. Received type number (1)
+subclass true x ["\u001b[4G\u001b[0J"]
+reflect true object
+inspect Readline {} {}
+proto desc false false false
+ctor true
+new method TypeError undefined rl.cursorTo is not a constructor
+commit 5 TypeError Cannot read private member #stream from an object whose class did not declare it
+commit undefined TypeError Cannot read properties of undefined (reading '#stream')
+commit null TypeError Cannot read properties of null (reading '#stream')
+commit x TypeError Cannot read private member #stream from an object whose class did not declare it
+tw rejected wboom
+tw todo kept "\u001b[2G"
+tw resolve value 7
+cb length 1 ""
+twice first
+reentrant "\u001b[2G"
+reentrant after ""
+late write 1 "\u001b[6G"
+clearLine stateful ok true
+clearLine reads 2
+move stateful ok true
+move reads 2
+move stateful pos ok true
+move pos reads 3
+move hints ok true
+hints number,number,default
+move hints neg ok true
+hints neg number,number
+clear hints ok true
+clear hints number,number
+move string pos ok true
+move toString only ok true
+move date ok true
+move array ok true
+move bigint flip ok true
+move bigint neg flip ok true
+move nan ok true
+move throwing Error undefined vboom
+clear throwing Error undefined gboom
+cursorTo toPrim ok true
+write getter throws Error undefined wgboom
+write non-function TypeError undefined stream.write is not a function
+write non-function clearLine TypeError undefined stream.write is not a function
+write non-function move TypeError undefined stream.write is not a function
+written2 ["\u001b[2C","\u001b[2D","\u001b[3C","\u001b[4C\u001b[5A","\u001b[1K","\u001b[ 3 C\u001b[2A","\u001b[2K","\u001b[-5D","\u001b[-7C","\u001b[2C","\u001b[2D","\u001b[2K","\u001b[2C","\u001b[4C","\u001b[DC","\u001b[3C","","\u001b[-9D","","\u001b[3;2.5H"]
+getter object reads 3 ["\u001b[3G"]
+getter invalid TypeError ERR_INVALID_ARG_TYPE The "options.autoCommit" property must be of type boolean. Received type string ('no')
+getter invalid reads 2
+getter nullish ok object
+getter nullish reads 1
+getter throws Error undefined aboom
+options null ok object
+nullish this cursorTo undefined TypeError undefined Cannot read properties of undefined (reading '#autoCommit')
+nullish this cursorTo null TypeError undefined Cannot read properties of null (reading '#autoCommit')
+nullish this cursorTo 5 TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+nullish this clearScreenDown undefined TypeError undefined Cannot read properties of undefined (reading '#autoCommit')
+nullish this clearScreenDown null TypeError undefined Cannot read properties of null (reading '#autoCommit')
+nullish this clearScreenDown 5 TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+nullish this rollback undefined TypeError undefined Cannot set properties of undefined (setting '#todo')
+nullish this rollback null TypeError undefined Cannot set properties of null (setting '#todo')
+nullish this rollback 5 TypeError undefined Cannot write private member #todo to an object whose class did not declare it
+nullish this clearLine undefined TypeError undefined Cannot read properties of undefined (reading '#autoCommit')
+nullish this clearLine null TypeError undefined Cannot read properties of null (reading '#autoCommit')
+nullish this clearLine 5 TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+nullish this moveCursor undefined TypeError undefined Cannot read properties of undefined (reading '#autoCommit')
+nullish this moveCursor null TypeError undefined Cannot read properties of null (reading '#autoCommit')
+nullish this moveCursor 5 TypeError undefined Cannot read private member #autoCommit from an object whose class did not declare it
+nullish this commit undefined ok object
+nullish this commit null ok object
+nullish this commit 5 ok object
+nullish commit rejected TypeError Cannot read properties of undefined (reading '#stream')
+nullish commit rejected TypeError Cannot read properties of null (reading '#stream')
+nullish commit rejected TypeError Cannot read private member #stream from an object whose class did not declare it
+prototype desc false false false
+prototype assign TypeError
+resolver [1,"","undefined",""]
+tick shapes [[true,1,"function",0,""],[true,1,"function",0,""],[true,1,"function",0,""],[true,1,"function",0,""],[true,2,"function",0,""]]
+nextTick missing helper TypeError undefined process.nextTick is not a function
+nextTick missing class TypeError undefined process.nextTick is not a function
+patched nextTick calls 2
+done

@@ -17,12 +17,14 @@ type readline struct {
 	todo       []string
 }
 
-var streamSlot = js.NewPrivate("Readline.stream")
+var (
+	streamSlot     = js.NewPrivate("Readline.stream")
+	autoCommitSlot = js.NewPrivate("Readline.autoCommit")
+)
 
 type promisesMod struct {
-	r *js.Runtime
-	// tickWrite is the next tick's `stream.write(data)`.
-	tickWrite js.Value
+	r       *js.Runtime
+	process js.Value
 }
 
 // state is the instance's private state, or the TypeError V8 throws for reading #autoCommit (or
@@ -30,6 +32,16 @@ type promisesMod struct {
 func (m *promisesMod) state(this js.Value, write bool) (*readline, error) {
 	if s, ok := webidl.Data[*readline](m.r, this); ok {
 		return s, nil
+	}
+	if this.IsNullish() {
+		kind := "undefined"
+		if this.IsNull() {
+			kind = "null"
+		}
+		if write {
+			return nil, m.r.ThrowTypeError("Cannot set properties of %s (setting '#todo')", kind)
+		}
+		return nil, m.r.ThrowTypeError("Cannot read properties of %s (reading '#autoCommit')", kind)
 	}
 	if write {
 		return nil, m.r.ThrowTypeError("Cannot write private member #todo to an object whose class did not declare it")
@@ -48,15 +60,26 @@ func (m *promisesMod) queue(this js.Value, data string) error {
 		s.todo = append(s.todo, data)
 		return nil
 	}
-	stream, err := this.GetPrivate(streamSlot)
+	receiver := this.Keep()
+	job, err := m.r.NewMethod("", 0, func(js.FunctionCall) (js.Value, error) {
+		stream, err := receiver.GetPrivate(streamSlot)
+		if err != nil {
+			return js.Value{}, err
+		}
+		fn, err := stream.Get("write")
+		if err != nil {
+			return js.Value{}, err
+		}
+		d, err := m.r.ToValue(data)
+		if err != nil {
+			return js.Value{}, err
+		}
+		return fn.Call(stream, d)
+	})
 	if err != nil {
 		return err
 	}
-	d, err := m.r.ToValue(data)
-	if err != nil {
-		return err
-	}
-	return nextTick(m.r, m.tickWrite, stream, d)
+	return nextTick(m.r, m.process, job)
 }
 
 func (m *promisesMod) construct(call js.FunctionCall) (js.Value, error) {
@@ -81,16 +104,27 @@ func (m *promisesMod) construct(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, errors.ArgType(r, "stream", []string{"Writable"}, stream)
 	}
 	s := &readline{}
-	if options.IsObject() {
+	if !options.IsNullish() {
 		auto, err := options.Get("autoCommit")
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !auto.IsNullish() {
-			if err := errors.ValidateBoolean(r, auto, "options.autoCommit"); err != nil {
+			checked, err := options.Get("autoCommit")
+			if err != nil {
 				return js.Value{}, err
 			}
-			s.autoCommit = auto.ToBoolean()
+			if err := errors.ValidateBoolean(r, checked, "options.autoCommit"); err != nil {
+				return js.Value{}, err
+			}
+			stored, err := options.Get("autoCommit")
+			if err != nil {
+				return js.Value{}, err
+			}
+			s.autoCommit = stored.ToBoolean()
+			if err := call.This.SetPrivate(autoCommitSlot, stored); err != nil {
+				return js.Value{}, err
+			}
 		}
 	}
 	if err := call.This.SetPrivate(streamSlot, stream); err != nil {
@@ -159,7 +193,14 @@ func (m *promisesMod) commit(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !call.This.HasPrivate(streamSlot) {
-		e, err := r.NewError("TypeError", "Cannot read private member #stream from an object whose class did not declare it")
+		message := "Cannot read private member #stream from an object whose class did not declare it"
+		switch {
+		case call.This.IsUndefined():
+			message = "Cannot read properties of undefined (reading '#stream')"
+		case call.This.IsNull():
+			message = "Cannot read properties of null (reading '#stream')"
+		}
+		e, err := r.NewError("TypeError", message)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -173,7 +214,7 @@ func (m *promisesMod) commit(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	done, err := r.NewFunction("", func(c js.FunctionCall) (js.Value, error) {
+	done, err := r.NewMethod("", 1, func(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, resolve(c.Argument(0))
 	})
 	if err != nil {
@@ -201,19 +242,11 @@ func (m *promisesMod) rollback(call js.FunctionCall) (js.Value, error) {
 }
 
 func loadPromises(r *js.Runtime, module js.Value) error {
-	m := &promisesMod{r: r}
-	tick, err := r.NewFunction("", func(c js.FunctionCall) (js.Value, error) {
-		stream := c.Argument(0)
-		fn, err := stream.Get("write")
-		if err != nil {
-			return js.Value{}, err
-		}
-		return fn.Call(stream, c.Argument(1))
-	})
+	process, err := loadProcess(r)
 	if err != nil {
 		return err
 	}
-	m.tickWrite = tick.Keep()
+	m := &promisesMod{r: r, process: process}
 	ctor, err := r.NewScopedConstructor("Readline", m.construct)
 	if err != nil {
 		return err
@@ -227,6 +260,9 @@ func loadPromises(r *js.Runtime, module js.Value) error {
 	}
 	proto, err := ctor.Get("prototype")
 	if err != nil {
+		return err
+	}
+	if err := ctor.DefineDataProperty("prototype", proto, false, false, false); err != nil {
 		return err
 	}
 	for _, f := range []struct {
