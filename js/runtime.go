@@ -128,6 +128,9 @@ type Runtime struct {
 	ctxFired atomic.Uint32   // hook runs finished; ctxSeen is its value when the hook was armed
 	ctxSeen  uint32
 
+	interrupts     atomic.Uint64 // Interrupt calls; interruptsSeen is their count as of the last outermost call's end
+	interruptsSeen uint64
+
 	faultErr  *EngineError // set once native code faulted: the Runtime refuses all further work
 	faultOn   bool         // panic-on-fault is armed by the outermost call in progress
 	faultPrev bool         // the goroutine's setting before it was armed
@@ -1171,12 +1174,30 @@ func (r *Runtime) leaveSlow(err error) error {
 		if r.ctx != nil {
 			err = r.limitErr(err)
 		}
-		r.disarmLimits()
+		err = r.endInterrupts(err)
 	}
 	if err == nil {
 		return nil
 	}
 	return r.convertErr(err)
+}
+
+// endInterrupts disarms the outermost call's limits, which withdraws any interrupt request (the
+// deadline's timer and the context's hook can fire as the call ends). An Interrupt made during a call
+// that then completed came after its last check of the word: it fails that call (err nil) instead of
+// vanishing with the withdrawal. One that lands while the word is cleared is made again, for the
+// next call.
+func (r *Runtime) endInterrupts(err error) error {
+	n := r.interrupts.Load()
+	r.disarmLimits()
+	if r.interrupts.Load() != n {
+		r.vm.Interrupt()
+	}
+	if err == nil && n != r.interruptsSeen {
+		err = jsruntime.ErrInterrupted
+	}
+	r.interruptsSeen = n
+	return err
 }
 
 // isLimitErr reports whether err is an interrupt or a timeout.
@@ -1281,7 +1302,10 @@ var ErrOutOfMemory = mem.ErrOutOfMemory
 // Interrupt stops the JS running on this Runtime, or the next call if none is: it fails with an error
 // matching ErrInterrupted. It is safe to call from any goroutine. Native-compiled loops check for it
 // at every iteration, so it takes effect promptly even in a tight loop.
-func (r *Runtime) Interrupt() { r.vm.Interrupt() }
+func (r *Runtime) Interrupt() {
+	r.interrupts.Add(1)
+	r.vm.Interrupt()
+}
 
 // MemoryUsed reports the bytes the Runtime's heap holds: live cells (as of the last collection, plus
 // what was allocated since) and the current stack. WithMemoryLimit caps it.

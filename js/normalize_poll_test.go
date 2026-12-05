@@ -67,7 +67,7 @@ func runOnAfterInterrupt(t *testing.T, r *Runtime, at time.Duration) time.Durati
 	}
 	when := <-sent
 	if err == nil {
-		// The Interrupt came after the call's last poll, or after it returned: it stops the next call.
+		// The Interrupt came as the call returned: it stops the next call.
 		if _, err := r.RunString(`0`); !errors.Is(err, ErrInterrupted) {
 			t.Fatalf("the call after a late Interrupt: %v, want ErrInterrupted", err)
 		}
