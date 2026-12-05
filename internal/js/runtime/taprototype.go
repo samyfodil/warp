@@ -196,8 +196,7 @@ func (vm *VM) taFilterFrom(this value.Value, ta uint32, cb, thisArg value.Value,
 // BigInt elements it compares by mathematical value.
 func (vm *VM) taDefaultCompare(a, b value.Value) int {
 	if a.IsBigInt() {
-		c, _ := vm.bigIntCmp(a, b)
-		return c
+		return vm.bigIntOf(a).Cmp(vm.bigIntOf(b))
 	}
 	x, y := a.Number(), b.Number()
 	xNaN, yNaN := math.IsNaN(x), math.IsNaN(y)

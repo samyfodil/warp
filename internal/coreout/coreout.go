@@ -344,6 +344,9 @@ const (
 	// CallDictInsertLooked is CallDictInsert after a lookup in which an __eq__ ran: the dict is as that
 	// code left it, so insertdict's steps before its lookup are not taken again.
 	CallDictInsertLooked
+	// CallBigIntText is the digits of BigInt x in radix y.Payload, an integer word from 2 to 36, a "-"
+	// before a negative x: a string.
+	CallBigIntText
 )
 
 // TACoerceState is the bit of a typed array method's call state that says the call is a coercion.

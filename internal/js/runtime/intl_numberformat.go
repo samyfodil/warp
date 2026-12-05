@@ -253,11 +253,7 @@ func (vm *VM) toIntlMathematicalValue(v value.Value) (intlMV, error) {
 		return intlMV{}, vm.throwType("Cannot convert a Symbol value to a number")
 	}
 	if p.IsBigInt() {
-		i, ok := new(big.Int).SetString(vm.bigIntString(p), 10)
-		if !ok {
-			return intlMV{kind: mvNaN}, nil
-		}
-		return mvFromRat(new(big.Rat).SetInt(i)), nil
+		return mvFromRat(new(big.Rat).SetInt(vm.bigIntOf(p))), nil
 	}
 	if p.IsString() {
 		return mvFromString(vm.strContentBE(p.Ref())), nil

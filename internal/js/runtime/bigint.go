@@ -220,35 +220,46 @@ func (vm *VM) bigIntArith(op bytecode.Op, lhs, rhs value.Value) (value.Value, er
 		return value.Undefined, vm.bigIntMixErr()
 	}
 	x, y := vm.bigIntOf(lhs), vm.bigIntOf(rhs)
-	z := new(big.Int)
+	if lhs == rhs {
+		y = x
+	}
+	var z *big.Int
+	var err error
 	switch op {
 	case bytecode.OpAdd:
-		z.Add(x, y)
+		z = new(big.Int).Add(x, y)
 	case bytecode.OpSub:
-		z.Sub(x, y)
+		z = new(big.Int).Sub(x, y)
 	case bytecode.OpMul:
 		if x.Sign() != 0 && y.Sign() != 0 && x.BitLen()+y.BitLen()-1 > maxBigIntBits {
 			return value.Undefined, vm.bigIntTooBig()
 		}
-		z.Mul(x, y)
+		z, err = vm.bigMul(x, y)
 	case bytecode.OpDiv:
 		if y.Sign() == 0 {
 			return value.Undefined, vm.throwRange("Division by zero")
 		}
-		z.Quo(x, y) // truncated toward zero
+		z, _, err = vm.bigQuoRem(x, y) // truncated toward zero
 	case bytecode.OpMod:
 		if y.Sign() == 0 {
 			return value.Undefined, vm.throwRange("Division by zero")
 		}
-		z.Rem(x, y) // truncated, sign of the dividend
+		_, z, err = vm.bigQuoRem(x, y) // truncated, sign of the dividend
 	case bytecode.OpPow:
 		if y.Sign() < 0 {
 			return value.Undefined, vm.throwRange("Exponent must be non-negative")
 		}
-		if x.CmpAbs(bigOne) > 0 && (!y.IsInt64() || y.Int64() > maxBigIntBits || int64(x.BitLen()-1)*y.Int64() >= maxBigIntBits) {
+		if x.CmpAbs(bigOne) <= 0 {
+			z = new(big.Int).Exp(x, y, nil)
+			break
+		}
+		if !y.IsInt64() || y.Int64() > maxBigIntBits || int64(x.BitLen()-1)*y.Int64() >= maxBigIntBits {
 			return value.Undefined, vm.bigIntTooBig()
 		}
-		z.Exp(x, y, nil)
+		z, err = vm.bigExp(x, y.Int64())
+	}
+	if err != nil {
+		return value.Undefined, err
 	}
 	if z.BitLen() > maxBigIntBits {
 		return value.Undefined, vm.bigIntTooBig()
@@ -331,45 +342,48 @@ func (vm *VM) bigIntNot(v value.Value) (value.Value, error) {
 
 // bigIntEquals reports BigInt == other by mathematical value (== with a Number / numeric String, or
 // === / == with another BigInt). A non-numeric other (NaN, a non-numeric string) is unequal.
-func (vm *VM) bigIntEquals(a, b value.Value) bool {
-	cmp, ok := vm.bigIntCmp(a, b)
-	return ok && cmp == 0
+func (vm *VM) bigIntEquals(a, b value.Value) (bool, error) {
+	cmp, ok, err := vm.bigIntCmp(a, b)
+	return ok && cmp == 0, err
 }
 
 // bigIntCmp compares two values where at least one is a BigInt, by exact mathematical value, returning
 // (-1/0/1, comparable). The other side may be a BigInt, Number, or numeric String; NaN is incomparable.
-func (vm *VM) bigIntCmp(a, b value.Value) (int, bool) {
+func (vm *VM) bigIntCmp(a, b value.Value) (int, bool, error) {
 	af, bf := new(big.Float), new(big.Float)
-	if !vm.bigFloatOf(a, af) || !vm.bigFloatOf(b, bf) {
-		return 0, false
+	if ok, err := vm.bigFloatOf(a, af); !ok || err != nil {
+		return 0, false, err
 	}
-	return af.Cmp(bf), true
+	if ok, err := vm.bigFloatOf(b, bf); !ok || err != nil {
+		return 0, false, err
+	}
+	return af.Cmp(bf), true, nil
 }
 
 // bigFloatOf sets dst to the exact big.Float value of v (a BigInt, Number, or other primitive coerced
 // via ToNumber), returning false when v is not comparable as a number (NaN).
-func (vm *VM) bigFloatOf(v value.Value, dst *big.Float) bool {
+func (vm *VM) bigFloatOf(v value.Value, dst *big.Float) (bool, error) {
 	if v.IsBigInt() {
 		dst.SetInt(vm.bigIntOf(v))
-		return true
+		return true, nil
 	}
 	if v.IsString() {
 		// A BigInt compared to a String uses StringToBigInt (exact integer parse), NOT ToNumber: a
 		// non-integer string ("1.", "0.", "1e3") is incomparable, and a long integer string compares
 		// exactly (no float rounding). Empty/whitespace is 0n.
-		z, ok := parseBigIntString(vm.strContentBE(v.Ref()))
-		if !ok {
-			return false
+		z, ok, err := vm.stringToBigInt(vm.strContentBE(v.Ref()))
+		if !ok || err != nil {
+			return false, err
 		}
 		dst.SetInt(z)
-		return true
+		return true, nil
 	}
 	f := vm.toNumber(v)
 	if math.IsNaN(f) {
-		return false
+		return false, nil
 	}
 	dst.SetFloat64(f)
-	return true
+	return true, nil
 }
 
 // toBigInt is the ToBigInt coercion used by the BigInt() function: a BigInt is returned as-is; a
@@ -423,7 +437,10 @@ func (vm *VM) bigIntSource(v value.Value) string {
 // parseBigInt parses a string as a BigInt literal (decimal, or 0x/0o/0b prefixed), as `BigInt("…")`
 // and a BigInt literal at load both require. Whitespace-only is 0n; a malformed literal is a SyntaxError.
 func (vm *VM) parseBigInt(s string) (value.Value, error) {
-	z, ok := parseBigIntString(s)
+	z, ok, err := vm.stringToBigInt(s)
+	if err != nil {
+		return value.Undefined, err
+	}
 	if !ok {
 		return value.Undefined, &ThrownError{Value: mustError(vm, "SyntaxError", "Cannot convert "+s+" to a BigInt")}
 	}
@@ -560,7 +577,11 @@ func hostBigIntToString(vm *VM, this value.Value, args []value.Value) (value.Val
 			return value.Undefined, vm.throwRange("toString() radix must be between 2 and 36")
 		}
 	}
-	return vm.AllocString(vm.bigIntOf(b).Text(radix))
+	text, err := vm.bigText(vm.bigIntOf(b), radix)
+	if err != nil {
+		return value.Undefined, err
+	}
+	return vm.AllocString(text)
 }
 
 // hostBigIntToLocaleString is BigInt.prototype.toLocaleString(locales, options): it must first coerce
@@ -574,7 +595,11 @@ func hostBigIntToLocaleString(vm *VM, this value.Value, args []value.Value) (val
 		return value.Undefined, vm.throwType("BigInt.prototype.toLocaleString requires that 'this' be a BigInt")
 	}
 	if !vm.numberFormatCtor.IsFunction() { // realm without Intl: the plain decimal rendering
-		return vm.AllocString(vm.bigIntOf(b).Text(10))
+		text, err := vm.bigText(vm.bigIntOf(b), 10)
+		if err != nil {
+			return value.Undefined, err
+		}
+		return vm.AllocString(text)
 	}
 	nf, err := vm.construct(vm.numberFormatCtor, []value.Value{arg(args, 0), arg(args, 1)}, vm.numberFormatCtor)
 	if err != nil {
@@ -591,30 +616,21 @@ func hostBigIntValueOf(vm *VM, this value.Value, _ []value.Value) (value.Value, 
 	return b, nil
 }
 
-// parseBigIntString parses a BigInt string (trimmed; decimal or 0x/0o/0b), returning (value, ok).
-func parseBigIntString(s string) (*big.Int, bool) {
-	isWS := func(c byte) bool {
-		return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
-	}
-	i, j := 0, len(s) // trim LEADING/TRAILING ASCII whitespace only — internal whitespace is invalid
-	for i < j && isWS(s[i]) {
-		i++
-	}
-	for j > i && isWS(s[j-1]) {
-		j--
-	}
-	t := s[i:j]
+// bigIntLiteral splits a StringToBigInt string t, trimmed of white space, into its digits, their
+// radix and sign: decimal with an optional sign, or 0x/0o/0b with none. ok is false when it is not
+// one. An empty t is no digits.
+func bigIntLiteral(t string) (digits string, radix int, neg, ok bool) {
 	if t == "" {
-		return big.NewInt(0), true
+		return "", 10, false, true
 	}
 	base := 10
-	neg, signed := false, false
+	signed := false
 	if t[0] == '+' || t[0] == '-' {
 		neg, signed = t[0] == '-', true
 		t = t[1:]
 	}
-	if t != "" && (t[0] == '+' || t[0] == '-') {
-		return nil, false // at most one leading sign (Go's SetString would accept "+0" / "-0" → "++0")
+	if t == "" {
+		return "", 0, false, false
 	}
 	if len(t) > 2 && t[0] == '0' {
 		switch t[1] {
@@ -629,15 +645,83 @@ func parseBigIntString(s string) (*big.Int, bool) {
 		// or NonDecimalIntegerLiteral, which has no sign slot at all. So the test is "was there a sign",
 		// not "was it negative": `+0x10` is as illegal as `-0x10`.
 		if base != 10 && signed {
-			return nil, false // a radix-prefixed BigInt string (0x/0o/0b) may not carry a sign
+			return "", 0, false, false // a radix-prefixed BigInt string (0x/0o/0b) may not carry a sign
 		}
 	}
-	z, ok := new(big.Int).SetString(t, base)
+	return t, base, neg, true
+}
+
+// stringToBigInt is StringToBigInt: the BigInt s spells (bigIntLiteral) between leading and trailing
+// ASCII white space (internal white space is invalid), ok false when it spells none. It trims and
+// checks the digits a block at a time, polling, and reads them with bigParse.
+func (vm *VM) stringToBigInt(s string) (z *big.Int, ok bool, err error) {
+	i, j := 0, len(s)
+	for i < j {
+		hi, err := vm.pollBlockAt(i, j)
+		if err != nil {
+			return nil, false, err
+		}
+		for i < hi && isBigIntSpace(s[i]) {
+			i++
+		}
+		if i < hi {
+			break
+		}
+	}
+	for j > i {
+		lo, err := vm.pollBlockAt(len(s)-j, len(s)-i)
+		if err != nil {
+			return nil, false, err
+		}
+		stop := len(s) - lo
+		for j > stop && isBigIntSpace(s[j-1]) {
+			j--
+		}
+		if j > stop {
+			break
+		}
+	}
+	digits, radix, neg, ok := bigIntLiteral(s[i:j])
 	if !ok {
-		return nil, false
+		return nil, false, nil
+	}
+	if digits == "" {
+		return new(big.Int), true, nil
+	}
+	for lo := 0; lo < len(digits); {
+		hi, err := vm.pollBlockAt(lo, len(digits))
+		if err != nil {
+			return nil, false, err
+		}
+		for i := lo; i < hi; i++ {
+			if digitValue(digits[i]) >= radix {
+				return nil, false, nil
+			}
+		}
+		lo = hi
+	}
+	if z, err = vm.bigParse(digits, radix); err != nil {
+		return nil, false, err
 	}
 	if neg {
 		z.Neg(z)
 	}
-	return z, true
+	return z, true, nil
+}
+
+func isBigIntSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
+}
+
+// digitValue is the value of digit character c in a radix up to 36, or 36 for any other byte.
+func digitValue(c byte) int {
+	switch {
+	case '0' <= c && c <= '9':
+		return int(c - '0')
+	case 'a' <= c && c <= 'z':
+		return int(c-'a') + 10
+	case 'A' <= c && c <= 'Z':
+		return int(c-'A') + 10
+	}
+	return 36
 }

@@ -126,6 +126,9 @@ func (vm *VM) toStringErr(v value.Value) (string, error) {
 	if p.IsSymbol() {
 		return "", vm.throwType("Cannot convert a Symbol value to a string")
 	}
+	if p.IsBigInt() {
+		return vm.bigText(vm.bigIntOf(p), 10)
+	}
 	return vm.toString(p), nil
 }
 
@@ -152,6 +155,13 @@ func (vm *VM) toStringValue(v value.Value) (value.Value, error) {
 		}
 		ref, err := arenastr.FromNumber(vm.mem, p.Number())
 		return value.NewString(ref), err
+	}
+	if p.IsBigInt() {
+		text, err := vm.bigText(vm.bigIntOf(p), 10)
+		if err != nil {
+			return value.Undefined, err
+		}
+		return vm.AllocString(text)
 	}
 	return vm.AllocString(vm.toString(p))
 }

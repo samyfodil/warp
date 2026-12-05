@@ -256,6 +256,12 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 			return value.Undefined, err
 		}
 		return vm.localeCase(s, y, c == coreout.CallLocaleUpper)
+	case coreout.CallBigIntText:
+		text, err := vm.bigText(vm.bigIntOf(x), int(y.Payload))
+		if err != nil {
+			return value.Undefined, err
+		}
+		return vm.AllocString(text)
 	case coreout.CallRawObject:
 		cooked, err := vm.toObject(x)
 		if err != nil {

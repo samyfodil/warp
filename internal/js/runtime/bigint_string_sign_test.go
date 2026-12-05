@@ -30,7 +30,7 @@ func runBuiltinsStr(t *testing.T, src string) string {
 // `0o`, `0b`) has no sign slot at all. So a sign in front of a radix prefix makes the string invalid
 // whichever sign it is.
 //
-// MECHANISM: parseBigIntString (bigint.go) must reject a radix prefix after a sign of EITHER kind (the guard tests `signed`, not `neg`), else `BigInt("+0x10")` is 16n and `16n == "+0x10"` is true.
+// MECHANISM: bigIntLiteral (bigint.go) must reject a radix prefix after a sign of EITHER kind (the guard tests `signed`, not `neg`), else `BigInt("+0x10")` is 16n and `16n == "+0x10"` is true.
 //
 // ABLATION: revert that guard and the plus-sign rows below return "16"/"3"/"15"/"true" instead of "SyntaxError"/"false".
 //

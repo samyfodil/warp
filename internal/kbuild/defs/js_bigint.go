@@ -1,6 +1,7 @@
 package defs
 
 import (
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/kbuild"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -34,12 +35,23 @@ func bigDigit(b *kbuild.B, x kbuild.V) kbuild.V {
 	return c.Get()
 }
 
+// bigIntToStringMax is the longest magnitude, in bytes, bigIntToString writes itself: its long
+// division takes time quadratic in the bytes, a byte at a time, where Go's conversion splits a long
+// one, polling between the parts, and divides a word at a time.
+const bigIntToStringMax = 16
+
 // bigIntToString is toString(radix): the digits of the BigInt in radix (10 when undefined, else
 // ToIntegerOrInfinity of it from 2 to 36, a RangeError past them), a "-" before a negative one. A
-// magnitude of one word divides as a word; a longer one is copied and divided in place by the
-// largest power of the radix under 2^32, bytes first to last, a chunk of digits per pass.
+// magnitude of one word divides as a word; a longer one, up to bigIntToStringMax bytes, is copied
+// and divided in place by the largest power of the radix under 2^32, bytes first to last, a chunk
+// of digits per pass; a longer one still goes to Go (CallBigIntText) once the radix is known.
 func bigIntToString(b *kbuild.B) {
-	big := b.And(thisBigInt(b, "toString"), b.Const(0xffffffff))
+	this := thisBigInt(b, "toString")
+	big := b.And(this, b.Const(0xffffffff))
+	b.If(b.Eq(b.Resume(), b.Const(1)), func() {
+		a := b.CallAnswer()
+		b.Answer(a.Kind, a.Payload)
+	})
 	radix := b.Var(b.Const(10))
 	b.If(b.NonZero(b.Argc()), func() {
 		a := b.Arg(0)
@@ -51,6 +63,9 @@ func bigIntToString(b *kbuild.B) {
 	})
 	r := radix.Get()
 	n := b.Load32(big, cellBody+value.BigLenOff)
+	b.If(b.GtU(n, b.Const(bigIntToStringMax)), func() {
+		b.Callback(coreout.CallBigIntText, b.Const(1), b.Const(0), kbuild.Pair{Kind: b.Const(value.KindBigInt), Payload: this}, kbuild.Pair{Kind: b.Const(value.KindNumber), Payload: r})
+	})
 	neg := b.Eq(b.Load32(big, cellBody+value.BigSignOff), b.Const(uint64(value.BigNeg)))
 	// per is the digits of a radix^per chunk under 2^32; log2 is floor(log2(radix)), so a digit holds
 	// that many bits at least.

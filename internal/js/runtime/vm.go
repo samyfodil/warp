@@ -1417,7 +1417,10 @@ func (vm *VM) buildConsts(art *bytecode.Artifact, scopeObj uint32) (constsRef, n
 			if int(bi) >= len(art.BigInts) {
 				return value.Value{}, fmt.Errorf("vm: bigint const #%d out of range (have %d bigints)", bi, len(art.BigInts))
 			}
-			z, ok := parseBigIntString(art.BigInts[bi])
+			z, ok, err := vm.stringToBigInt(art.BigInts[bi])
+			if err != nil {
+				return value.Value{}, err
+			}
 			if !ok {
 				return value.Value{}, fmt.Errorf("vm: malformed bigint literal %q", art.BigInts[bi])
 			}
@@ -2143,7 +2146,7 @@ func (vm *VM) abstractEquals(a, b value.Value) (bool, error) {
 	// not take this path: spec Abstract Equality ToPrimitive's the object (steps 9-10) before the
 	// BigInt/Number compare (step 11).
 	if (a.IsBigInt() && !b.IsObjectLike()) || (b.IsBigInt() && !a.IsObjectLike()) {
-		return vm.bigIntEquals(a, b), nil
+		return vm.bigIntEquals(a, b)
 	}
 	if a.IsBool() {
 		return vm.abstractEquals(value.Number(value.ToNumber(a)), b)
@@ -2198,9 +2201,9 @@ func (vm *VM) relational(op bytecode.Op, a, b value.Value) (bool, error) {
 		return false, vm.throwType("Cannot convert a Symbol value to a number")
 	}
 	if a.IsBigInt() || b.IsBigInt() { // BigInt vs BigInt/Number/String compares by value
-		cmp, ok := vm.bigIntCmp(a, b)
+		cmp, ok, err := vm.bigIntCmp(a, b)
 		if !ok {
-			return false, nil // an incomparable operand (NaN) makes every relation false
+			return false, err // an incomparable operand (NaN) makes every relation false
 		}
 		return relCmp(op, cmp, 0), nil
 	}

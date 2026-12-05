@@ -28,6 +28,10 @@ func pollSlack() time.Duration {
 // and retries when an allocation fails.
 type pollCase struct{ name, fn, small, big string }
 
+// bigDivisionOperands are a dividend of 32 million bits and a divisor of half that, powers of three:
+// math/big divides one less than a power of two by another in a fraction of the time.
+const bigDivisionOperands = `(function () { var y = 3n ** 10000000n; return [y * y + 12345n, y] })()`
+
 var pollCases = []pollCase{
 	// String.prototype.replace, replaceAll, split and normalize.
 	{"replace regexp global", `function f(s) { return s.replace(/a/g, "cc") }`, `"aaa"`, `"a".repeat(1 << 23)`},
@@ -57,6 +61,19 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	{"parseFloat digits", `function f(s) { return parseFloat(s) }`, `"1.5"`, `"1".repeat(1 << 26)`},
 	{"parseFloat white space", `function f(s) { return parseFloat(s) }`, `" 1"`, `" ".repeat(1 << 26)`},
 	{"parseInt digits", `function f(s) { return parseInt(s) }`, `"15"`, `"1".repeat(1 << 26)`},
+
+	// BigInt arithmetic, digits and StringToBigInt.
+	{"BigInt multiply", `function f(p) { return p[0] * p[1] }`, `[12n, 5n]`, `[(1n << 120000000n) - 1n, (1n << 120000000n) - 3n]`},
+	{"BigInt divide", `function f(p) { return p[0] / p[1] }`, `[12n, 5n]`, bigDivisionOperands},
+	{"BigInt remainder", `function f(p) { return p[0] % p[1] }`, `[12n, 5n]`, bigDivisionOperands},
+	{"BigInt exponent", `function f(e) { return 3n ** e }`, `5n`, `12000000n`},
+	{"BigInt toString", `function f(x) { return x.toString() }`, `12n`, `(1n << 4000000n) - 1n`},
+	{"BigInt toString radix", `function f(x) { return x.toString(7) }`, `12n`, `(1n << 4000000n) - 1n`},
+	{"BigInt String", `function f(x) { return String(x) }`, `12n`, `(1n << 4000000n) - 1n`},
+	{"BigInt template", "function f(x) { return `${x}` }", `12n`, `(1n << 4000000n) - 1n`},
+	{"BigInt concatenation", `function f(x) { return "" + x }`, `12n`, `(1n << 4000000n) - 1n`},
+	{"BigInt parse", `function f(s) { return BigInt(s) }`, `"12"`, `"1".repeat(1 << 21)`},
+	{"BigInt compared with a string", `function f(s) { return 1n < s }`, `"12"`, `"1".repeat(1 << 21)`},
 
 	// RegExp.prototype.source.
 	{"RegExp source", `function f(r) { return r.source }`, `/ab/`, `new RegExp("a".repeat(1 << 26))`},
