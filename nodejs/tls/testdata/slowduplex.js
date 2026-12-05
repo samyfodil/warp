@@ -1,6 +1,8 @@
 // The encrypted bytes go to the stream underneath one write at a time, as TLSWrap's EncOut writes
 // them: over a duplex that finishes each write late, what the session says meanwhile (the client's
 // Finished while its ClientHello is out) waits for that write, as JSStream allows no second one.
+// The duplex finishes a write 200 ms after the socket under it wrote it, far longer than the echo
+// takes to come back, so the writes after the first are still out when the echo ends the test.
 const tls = require('tls');
 const net = require('net');
 const fs = require('fs');
@@ -18,7 +20,7 @@ server.listen(0, '127.0.0.1', () => {
   const duplex = new Duplex({
     read() {},
     write(chunk, enc, cb) {
-      tcp.write(chunk, () => setTimeout(cb, 20));
+      tcp.write(chunk, () => setTimeout(cb, 200));
     },
   });
   tcp.on('data', (d) => duplex.push(d));

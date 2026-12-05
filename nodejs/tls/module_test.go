@@ -18,12 +18,20 @@ func TestTLS(t *testing.T) { nodetest.Check(t, "testdata/tls.js", nil) }
 // its handshake is done does not wait for it, so the server's tlsClientError comes before the next
 // connection's events; writes finish in node's order.
 //
+// slowduplex's goroutine is later than its duplex finishes a write (200 ms), so a write that went
+// through the goroutine would finish before the echo.
+//
 // Ablate: shut a session down from its goroutine always, and tls's tlsClientErrors come late; write
 // from it always, and slowduplex's later writes finish before the echo.
 func TestTLSLateSession(t *testing.T) {
-	tls.LateJobs(t, 50*time.Millisecond)
-	for _, name := range []string{"tls", "slowduplex", "writefail", "jsstream"} {
-		t.Run(name, func(t *testing.T) { nodetest.Check(t, "testdata/"+name+".js", nil) })
+	for _, c := range []struct {
+		name string
+		late time.Duration
+	}{{"tls", 50 * time.Millisecond}, {"slowduplex", 500 * time.Millisecond}, {"writefail", 50 * time.Millisecond}, {"jsstream", 50 * time.Millisecond}} {
+		t.Run(c.name, func(t *testing.T) {
+			tls.LateJobs(t, c.late)
+			nodetest.Check(t, "testdata/"+c.name+".js", nil)
+		})
 	}
 }
 
