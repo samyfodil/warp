@@ -22,13 +22,20 @@ import (
 // cells are never reused, and a cycle made of nothing but sealed objects is not collected.
 
 // stressFullEvery is how many collections of a tenured heap under the stress option pass before
-// one checks the whole sealed prefix for a store the barrier missed (verifyBarriers).
-const stressFullEvery = 8
+// one checks the whole sealed prefix for a store the barrier missed (verifyBarriers). With
+// generations, stressGenFullEvery is how many pass from one full collection to the next, and
+// stressVerifyEvery from one minor collection checked (verifyMinor) to the next: each costs a full
+// marking, which on a large heap is the work of tens of minor collections.
+const (
+	stressFullEvery    = 8
+	stressGenFullEvery = 64
+	stressVerifyEvery  = 64
+)
 
 // tenureStartup collects and seals the heap start-up made, when the runtime may: no code is
 // running and no thread but the main one exists.
 func (r *Runtime) tenureStartup() {
-	if !r.opts.GCStress || r.m.Tenured() || len(r.frames) != 0 || len(r.threads) > 1 || r.collecting {
+	if !r.opts.GCStress || r.m.Generational() || r.m.Tenured() || len(r.frames) != 0 || len(r.threads) > 1 || r.collecting {
 		return
 	}
 	r.collect(true)
@@ -106,8 +113,15 @@ func (r *Runtime) traceSealed(c mem.Ref) {
 	}
 }
 
-// markRemembered marks what the sealed cells stored into since the seal reach.
+// markRemembered marks what the sealed cells stored into since the seal reach, or in generational
+// mode what the old cells stored into since the last collection reach (markYoungRemembered).
 func (r *Runtime) markRemembered() {
+	if r.m.Generational() {
+		if r.m.Minor() {
+			r.markYoungRemembered()
+		}
+		return
+	}
 	for _, c := range r.m.Remembered() {
 		r.traceSealed(r.sealedHome(c))
 	}

@@ -243,8 +243,7 @@ func (r *Runtime) setSlice(obj, lo, hi, st, val Value) error {
 	tail := body[mem.SlotSize*hi64 : mem.SlotSize*n]
 	copy(body[mem.SlotSize*(lo64+int64(len(xs))):], tail)
 	for i, x := range xs {
-		r.setElemWeak(e, int(lo64)+i, x)
-		r.incRef(x)
+		r.setElemFresh(e, int(lo64)+i, x)
 	}
 	m := n - int(hi64-lo64) + len(xs)
 	for i := m; i < n; i++ {
@@ -716,8 +715,7 @@ func (r *Runtime) listInsert(ref mem.Ref, i int, v Value) error {
 	e := r.listItems(ref)
 	body := r.elemSlots(e)
 	copy(body[mem.SlotSize*(i+1):], body[mem.SlotSize*i:mem.SlotSize*n])
-	r.setElemWeak(e, i, v) // the slot's old value moved one up
-	r.incRef(v)
+	r.setElemFresh(e, i, v) // the slot's old value moved one up
 	return nil
 }
 

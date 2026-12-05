@@ -257,10 +257,14 @@ func (m *Memory) Sweep() {
 	}
 	m.resetFreeList()
 	m.sweepBitmap()
+	m.minor = false
+	m.endCycle(nil)
 	m.finishSweep(liveBefore)
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
+		oracle.minor = false
+		oracle.endCycle(nil)
 		oracle.finishSweep(liveBefore)
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
@@ -376,7 +380,12 @@ func (m *Memory) sweepBitmap() {
 		}
 		off = at + size // a live cell's interior bits (none, for a correct marker) are skipped with it
 		if h.Tag == TagFree {
-			continue // a free cell a stale ref marked: it stays free, inside the gap (as the header walk did)
+			// A free cell a stale ref marked: it stays free, inside the gap (as the header walk did). A
+			// generational memory keeps marks, and the cell taken from that block would be born old.
+			if m.generational {
+				m.clearMark(Ref(at))
+			}
+			continue
 		}
 		m.freeRun(runStart, at-m.prefix)
 		runStart = off
@@ -388,8 +397,9 @@ func (m *Memory) sweepBitmap() {
 // install, and the pacing decision.
 func (m *Memory) finishSweep(liveBefore uintptr) {
 	// Reset the bitmap for the next cycle: only the words a mark can have set, [heapBase, markHi), so a
-	// young collection does not pay for the arena's high-water mark.
-	if hi := m.markWords(m.markHi); hi > 0 {
+	// young collection does not pay for the arena's high-water mark. A generational memory keeps them:
+	// they are what is old.
+	if hi := m.markWords(m.markHi); hi > 0 && !m.generational {
 		for s, sum := range m.markSum[:min((hi+63)>>6, len(m.markSum))] {
 			for sum != 0 {
 				m.markBits[s<<6+bits.TrailingZeros64(sum)] = 0

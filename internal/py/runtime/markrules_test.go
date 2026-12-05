@@ -17,13 +17,19 @@ import (
 // runMarkProgram runs src, with set applied to the runtime before it runs, and returns its output.
 func runMarkProgram(t *testing.T, name, src string, gcStress bool, set func(*Runtime)) (string, *Runtime) {
 	t.Helper()
+	return runOptsProgram(t, name, src, Options{GCStress: gcStress}, set)
+}
+
+// runOptsProgram is runMarkProgram with the runtime's options, besides its output and host.
+func runOptsProgram(t *testing.T, name, src string, opts Options, set func(*Runtime)) (string, *Runtime) {
+	t.Helper()
 	art, err := compiler.CompileWith(src, name, testLoader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out progOut
-	opts := Options{Out: &out, GCStress: gcStress, Host: hostos.Real()}
-	if gcStress {
+	opts.Out, opts.Host = &out, hostos.Real()
+	if opts.GCStress {
 		opts.Config.Flags.NoSite = 1
 	}
 	r, err := New(art, opts)

@@ -76,6 +76,10 @@ func (r *Runtime) revive(c mem.Ref) {
 			panic("py: a reference revived an object freed at count zero")
 		}
 		*r.m.CellPrefixWord(c) = *r.m.CellPrefixWord(c)&^rcDead + rcOne
+		if r.m.Generational() {
+			r.m.Mark(c) // unmarked as it died (forgetDead)
+		}
+		r.m.Barrier(c) // what it holds without a count was forgotten as it died
 		r.forChildren(c, func(v Value) {
 			k, ok := counted(v)
 			if !ok {
@@ -239,6 +243,9 @@ func (r *Runtime) deaths() {
 			r.clearWeak(c)
 		}
 		*w = *w&^rcZero | rcDead
+		if r.m.Generational() {
+			r.forgetDead(c)
+		}
 		r.gcs.died++
 		switch v.Kind {
 		case model.KClass:

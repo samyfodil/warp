@@ -114,6 +114,11 @@ type Options struct {
 	Out      io.Writer
 	GCStress bool      // collect at every call and back edge (tests: makes a missing root fail every time)
 	Err      io.Writer // sys.stderr; discarded when nil
+	// GCStressFull makes every collection of GCStress a full one, over a start-up heap sealed as the
+	// tenured prefix (tenure.go). Without it the stress option keeps generations in the arena
+	// (younggen.go): most collections are minor ones, of what was allocated since the last, and every
+	// stressGenFullEvery-th is full.
+	GCStressFull bool
 	// MaxThreads bounds the live threads besides the main one (default 256): a thread's goroutine
 	// stack is outside the arena and its budget (docs/56 §7.46).
 	MaxThreads int
@@ -204,6 +209,10 @@ type Runtime struct {
 	// sealedWeak is the sealed cells of the lists that hold objects weakly (the finalizer and view
 	// lists as tenureStartup found them): a list that grows later moves to a young cell.
 	sealedWeak map[mem.Ref]bool
+	// stressMinor makes the next collection a minor one (younggen.go); uncounted is markRemembered's
+	// buffer of the values a storage cell holds without a count.
+	stressMinor bool
+	uncounted   []Value
 	// zzMarkCheck makes every marking step mark again without the tracer's kind rules and compare
 	// (zzMarkDiff); zzMarkChecks counts the comparisons. Tests set it.
 	zzMarkCheck  bool
@@ -579,6 +588,8 @@ type activeFrame struct {
 
 type Stats struct {
 	Collections int
+	// MinorCollections is how many of the collections were minor ones (younggen.go).
+	MinorCollections int
 	// NativeRuns counts runNative's invocations (docs/75), Linked the functions given some;
 	// Handoffs the exits that hand an instruction to Go, Materialized the frames call templates
 	// pushed that an exit gave records (materializeFrames), CallsDone the calls Go finished after a
@@ -660,7 +671,12 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	if !opts.NoNative && !opts.GCStress {
 		r.goCode, r.goOffs = goEntryCode()
 	}
-	r.m.SetCellPrefix()            // the reference count's word (docs/65)
+	r.m.SetCellPrefix() // the reference count's word (docs/65)
+	if opts.GCStress && !opts.GCStressFull {
+		r.m.SetGenerational(true)
+		r.m.WriteUint32(mem.HdrPyTenureBase, ^uint32(0)) // machine code stores into no container
+		r.opts.NoNative = true                           // baseline code stores with no write barrier
+	}
 	r.m.SetGCStress(opts.GCStress) // the back edges' attention word carries the stress option
 	r.gcs.threshold = [3]int{700, 10, 10}
 	r.m.SetBirthTags(youngTags)
@@ -1306,12 +1322,18 @@ func setKindRules(t *heap.Tracer) {
 // With cycles, Python may run, and the cycle collector frees the cycles the marking found; without,
 // they wait for a collection that may (docs/65 §5.1).
 func (r *Runtime) collect(cycles bool) {
+	minor := r.stressMinor
+	r.stressMinor = false
 	if r.collecting {
 		return
 	}
 	r.collecting = true
 	defer func() { r.collecting = false }()
-	r.m.BeginCollection()
+	if minor {
+		r.m.BeginMinor()
+	} else {
+		r.m.BeginCollection()
+	}
 	// Every Python value is on a shared layout (docs/56 §7.44): the shared tracer follows it,
 	// handing back through Other the values whose kind only Python knows.
 	mark := func(v Value) {
@@ -1336,7 +1358,7 @@ func (r *Runtime) collect(cycles bool) {
 	}
 	r.tracer.Other = func(v value.Value) { mark(v) }
 	// A pass that drops unreferenced units marks their pools only once it knows which are live.
-	unitPass := r.unitPassDue()
+	unitPass := !minor && r.unitPassDue()
 	roots := func() {
 		for _, u := range r.units {
 			if u.art != nil && (u.base == 0 || !unitPass) {
@@ -1507,7 +1529,15 @@ func (r *Runtime) collect(cycles bool) {
 	if r.opts.GCStress && r.m.Tenured() && r.Stats.Collections%stressFullEvery == 0 {
 		r.verifyBarriers()
 	}
-	r.m.Sweep()
+	if minor {
+		if zzVerifyMinors || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
+			r.verifyMinor(roots)
+		}
+		r.m.SweepMinor()
+		r.Stats.MinorCollections++
+	} else {
+		r.m.Sweep()
+	}
 	r.sweptGenerations()
 	r.Stats.Collections++
 }

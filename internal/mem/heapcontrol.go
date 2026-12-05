@@ -66,6 +66,10 @@ func SetGrowingFactorForTest(f float64) (restore func()) {
 // The mutator's speed is what it allocated, as V8's allocation throughput: the heap's growth plus
 // what it gave back with Free meanwhile.
 func (m *Memory) BeginCollection() {
+	if m.generational && !m.minor {
+		m.ClearMarks()
+		m.clearRemembered()
+	}
 	now := gcClock()
 	if m.gcEnded != 0 {
 		if used := m.liveHeap() + m.freedSince; used > m.gcLiveLast {

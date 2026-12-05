@@ -27,7 +27,8 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 	if len(args)+2 > len(buf) {
 		region = make([]value.Value, 0, len(args)+2)
 	}
-	if k >= jitcore.NumHand && jitcore.GenBuiltins[k-jitcore.NumHand].Mutates && len(args) > 0 {
+	gen := r.m.Generational()
+	if !gen && k >= jitcore.NumHand && jitcore.GenBuiltins[k-jitcore.NumHand].Mutates && len(args) > 0 {
 		r.rememberReceiver(args[0])
 	}
 	region = append(region, value.Value{}, value.Value{})
@@ -55,6 +56,10 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			argc = coreout.ArgcSaturated
 		}
 		declined := jitcore.Call(k, r.m.Bytes(), region, argc)
+		if gen {
+			// Before the callback the run may ask for, which may collect, as may the next safe point.
+			r.rememberRun(k, args)
+		}
 		w := r.m.ReadUint64(mem.HdrCoreOut)
 		r.m.WriteUint64(mem.HdrCoreOut, 0)
 		r.m.CloseRoom()

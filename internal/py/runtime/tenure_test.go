@@ -20,7 +20,7 @@ func sealedRuntime(t *testing.T) (*Runtime, mem.Ref) {
 		t.Fatal(err)
 	}
 	var out progOut
-	opts := Options{Out: &out, Host: hostos.Real(), GCStress: true}
+	opts := Options{Out: &out, Host: hostos.Real(), GCStress: true, GCStressFull: true}
 	opts.Config.Flags.NoSite = 1
 	r, err := New(art, opts)
 	if err != nil {
@@ -105,7 +105,7 @@ func TestSealedObjectsDie(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out progOut
-		opts := Options{Out: &out, Host: hostos.Real(), GCStress: stress}
+		opts := Options{Out: &out, Host: hostos.Real(), GCStress: stress, GCStressFull: true}
 		opts.Config.Flags.NoSite = 1
 		r, err := New(art, opts)
 		if err != nil {
@@ -135,7 +135,7 @@ func TestSealedKernelStore(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out progOut
-		opts := Options{Out: &out, Host: hostos.Real(), GCStress: true, NoNative: noNative}
+		opts := Options{Out: &out, Host: hostos.Real(), GCStress: true, GCStressFull: true, NoNative: noNative}
 		opts.Config.Flags.NoSite = 1
 		r, err := New(art, opts)
 		if err != nil {
@@ -221,7 +221,7 @@ for _ in range(3):
     gc.collect()
 print(Node.count)
 `
-	got, r := runMarkProgram(t, "weaklist.py", src, true, nil)
+	got, r := runOptsProgram(t, "weaklist.py", src, Options{GCStress: true, GCStressFull: true}, nil)
 	if len(r.sealedWeak) == 0 {
 		t.Fatal("start-up sealed no weak list: the test does not reach the sealed one")
 	}

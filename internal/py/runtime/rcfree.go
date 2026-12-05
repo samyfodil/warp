@@ -58,6 +58,7 @@ func (r *Runtime) freeDead(v Value) {
 		}
 		for _, s := range cells {
 			r.zzFreed[s] = true
+			r.m.Unmark(s) // an old cell's mark is not the marking reaching it
 		}
 		return
 	}

@@ -14,7 +14,11 @@ import (
 // code ran.
 func (r *Runtime) collectCycles() bool {
 	u, pinned, total := r.unreachable()
-	r.gcs.longTotal = total
+	// A minor collection counts the young objects alone: the long-lived total stays the last full one's.
+	full := !r.m.Minor()
+	if full {
+		r.gcs.longTotal = total
+	}
 	if len(u) == 0 {
 		return false
 	}
@@ -56,7 +60,9 @@ func (r *Runtime) collectCycles() bool {
 	defer r.m.SetAllocBlack(false)
 	r.weakPass()
 	r.collectGarbage(g)
-	r.gcs.longTotal = total - r.gcFound
+	if full {
+		r.gcs.longTotal = total - r.gcFound
+	}
 	return true
 }
 
@@ -128,7 +134,8 @@ func (r *Runtime) markCell(c mem.Ref) {
 var zzCycleTrace func(r *Runtime, step string, cells []mem.Ref)
 
 // unreachable is U: every counted object the marking left that has not died, in heap order; the
-// pinned ones it left; and how many counted objects live in all.
+// pinned ones it left; and how many counted objects live in all. A minor collection's are the young
+// ones' (mem.WalkCollected): an old object is marked.
 func (r *Runtime) unreachable() (u, pinned []mem.Ref, total int) {
 	return r.m.CountPrefixed(rcDead|rcImmortal, rcZero|rcWeak|rcFinalizer, rcOne, nil, nil)
 }
@@ -373,7 +380,7 @@ func (r *Runtime) funcClear(fn Value) {
 // or a finalizer, with what it reaches; with frozenOnly, the objects gc.freeze() keeps.
 func (r *Runtime) markCounted(frozenOnly bool) {
 	mark := func() {
-		r.m.WalkYoung(func(ref mem.Ref, h *mem.CellHeader) bool {
+		r.m.WalkCollected(func(ref mem.Ref, h *mem.CellHeader) bool {
 			if h.Tag == mem.TagFree || r.m.IsMarked(ref) {
 				return true
 			}
