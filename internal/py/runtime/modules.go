@@ -104,6 +104,9 @@ type moduleConst struct {
 	v    Value
 }
 
+// Version is sys.version, CPython's Py_GetVersion.
+func Version() string { return "3.12.3 (warp) [" + goruntime.Version() + "]" }
+
 var moduleSpecs = map[string]*moduleSpec{}
 
 func spec(mod string) *moduleSpec {
@@ -700,7 +703,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		strs := map[string]string{"version": "3.12.3 (warp) [" + goruntime.Version() + "]", "byteorder": "little", "platform": map[string]string{"windows": "win32"}[r.platform()]}
+		strs := map[string]string{"version": Version(), "byteorder": "little", "platform": map[string]string{"windows": "win32"}[r.platform()]}
 		if strs["platform"] == "" {
 			strs["platform"] = r.platform()
 		}
