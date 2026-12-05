@@ -32,6 +32,7 @@ func TestZZTwoFlatReadsProbe(t *testing.T) {
 	}
 	m := mem.New(1<<30, 1<<22)
 	v := New(m, WithNative())
+	defer v.Close()
 	if err := v.LoadProgram(art); err != nil {
 		t.Fatal(err)
 	}

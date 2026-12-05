@@ -4,7 +4,9 @@ package mem
 
 import (
 	"runtime"
+	"sync/atomic"
 	"testing"
+	"unsafe"
 )
 
 // TestArenaCapBoundsProcessRSS pins the point of the arena cap: a hostile program that fills the
@@ -70,6 +72,64 @@ func TestReleaseGivesTheArenaBack(t *testing.T) {
 	m.RequestInterrupt()
 	if !m.InterruptRequested() {
 		t.Fatal("an interrupt after Release was lost")
+	}
+	m.Release()
+	if m.markBits != nil || len(m.mem) > HeaderSize+65536 {
+		t.Fatalf("a second Release left %d bytes and %d mark words", len(m.mem), len(m.markBits))
+	}
+	runtime.KeepAlive(m)
+}
+
+var staleRunner uintptr
+
+// TestReleaseForgetsTheRunner: after Release, an interrupt from another goroutine no longer writes
+// the preemption word of the goroutine that last ran the arena's code, which may run something else
+// by then. Ablate by dropping Release's ForgetRunner.
+func TestReleaseForgetsTheRunner(t *testing.T) {
+	old := atomic.LoadUintptr(&preemptValue)
+	SetPreemptValue(0xdead)
+	defer SetPreemptValue(old)
+	m := New(16<<20, 1<<20)
+	atomic.StorePointer((*unsafe.Pointer)(unsafe.Add(atomic.LoadPointer(&m.intrPtr), HdrGPreempt-HdrInterrupt)), unsafe.Pointer(&staleRunner))
+	m.RequestInterrupt()
+	if atomic.LoadUintptr(&staleRunner) != 0xdead {
+		t.Fatal("the probe's runner word was not written before Release")
+	}
+	atomic.StoreUintptr(&staleRunner, 0)
+	m.Release()
+	m.RequestInterrupt()
+	m.PreemptRunner()
+	if v := atomic.LoadUintptr(&staleRunner); v != 0 {
+		t.Fatalf("an interrupt after Release wrote the old runner's word: %#x", v)
+	}
+}
+
+// TestSweepTrimsTheTail: a full sweep after a peak gives the backing past the frontier back, less
+// its slack, and the arena grows into the reservation again after. Ablate by dropping Sweep's
+// trimTail.
+func TestSweepTrimsTheTail(t *testing.T) {
+	const capBytes = 512 << 20
+	m := New(capBytes, 1<<20)
+	for len(m.mem) < 256<<20 {
+		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peak := len(m.mem)
+	before := vmRSS(t)
+	m.Sweep() // nothing is marked: every cell dies, and the frontier falls to the heap's base
+	after := vmRSS(t)
+	t.Logf("backing %d MiB -> %d MiB, RSS %d MiB -> %d MiB", peak>>20, len(m.mem)>>20, before>>20, after>>20)
+	if len(m.mem) > peak/4 {
+		t.Fatalf("the sweep kept %d MiB of a %d MiB backing over an empty heap", len(m.mem)>>20, peak>>20)
+	}
+	if after > before/2 {
+		t.Fatalf("the trimmed tail is still resident: RSS %d MiB -> %d MiB", before>>20, after>>20)
+	}
+	for len(m.mem) < 64<<20 {
+		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
+			t.Fatalf("the arena did not grow again after the trim: %v", err)
+		}
 	}
 	runtime.KeepAlive(m)
 }

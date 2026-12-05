@@ -1,6 +1,7 @@
 package mem
 
 import (
+	"runtime"
 	"sync/atomic"
 	"unsafe"
 )
@@ -23,7 +24,9 @@ func AttnWord(b uint32) uint64 { return uint64(b) << 32 }
 // Attention loads the word at HdrInterrupt: the interrupt flag in the low half, AttnWord(bits) in the
 // high half.
 func (m *Memory) Attention() uint64 {
-	return atomic.LoadUint64((*uint64)(atomic.LoadPointer(&m.intrPtr)))
+	w := atomic.LoadUint64((*uint64)(atomic.LoadPointer(&m.intrPtr)))
+	runtime.KeepAlive(m) // the word lies in a backing m's cleanup gives back
+	return w
 }
 
 // SetAttention raises bits. Safe from any goroutine, with RequestInterrupt's protocol: the request is

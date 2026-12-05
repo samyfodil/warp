@@ -270,6 +270,7 @@ func (m *Memory) Sweep() {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
 		}
 	}
+	m.trimTail()
 }
 
 // resetFreeList empties the free-list, which a sweep rebuilds from scratch. Every class resets with

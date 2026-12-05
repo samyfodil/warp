@@ -106,6 +106,7 @@ func TestCallExitRootsRegionOperands(t *testing.T) {
 			m := mem.New(1<<30, 1<<22)
 			m.SetGCStress(true)
 			v := New(m, WithNative())
+			defer v.Close()
 			if e := v.LoadProgram(p); e != nil {
 				t.Fatalf("LoadProgram: %v", e)
 			}
@@ -136,6 +137,7 @@ func TestExitMapKindStaysLive(t *testing.T) {
 	m := mem.New(1<<30, 1<<22)
 	m.SetGCStress(true)
 	v := New(m, WithNative())
+	defer v.Close()
 	if e := v.LoadProgram(p); e != nil {
 		t.Fatalf("LoadProgram: %v", e)
 	}
