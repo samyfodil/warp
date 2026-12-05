@@ -30,21 +30,16 @@ func numberString(r *js.Runtime, f float64) (string, error) {
 	return v.ToString()
 }
 
-// sign is the sign of v as `v < 0` and `v > 0` see it: -1, 0 (also for NaN), or 1.
-func sign(v js.Value) (int, error) {
-	if v.IsBigInt() {
-		s, err := v.ToString()
-		switch {
-		case err != nil:
-			return 0, err
-		case strings.HasPrefix(s, "-"):
-			return -1, nil
-		case s == "0":
-			return 0, nil
-		}
-		return 1, nil
+// numericSign is the sign of v as one `v < 0` or `v > 0` sees it: -1, 0 (also for NaN), or 1.
+func numericSign(r *js.Runtime, v js.Value) (int, error) {
+	n, err := r.ToNumeric(v)
+	if err != nil {
+		return 0, err
 	}
-	f, err := v.ToNumber()
+	if n.IsBigInt() {
+		return n.ToBigInt().Sign(), nil
+	}
+	f, err := n.ToNumber()
 	switch {
 	case err != nil:
 		return 0, err
@@ -56,17 +51,43 @@ func sign(v js.Value) (int, error) {
 	return 0, nil
 }
 
+// sign is the sign of v as `v < 0` followed by `v > 0` see it: each converts v again.
+func sign(r *js.Runtime, v js.Value) (int, error) {
+	n, err := numericSign(r, v)
+	if err != nil || n < 0 {
+		return n, err
+	}
+	n, err = numericSign(r, v)
+	if err != nil || n > 0 {
+		return n, err
+	}
+	return 0, nil
+}
+
 // negated is the text of -v.
 func negated(r *js.Runtime, v js.Value) (string, error) {
-	if v.IsBigInt() {
-		s, err := v.ToString()
-		return strings.TrimPrefix(s, "-"), err
+	n, err := r.ToNumeric(v)
+	if err != nil {
+		return "", err
 	}
-	f, err := v.ToNumber()
+	if n.IsBigInt() {
+		z := n.ToBigInt()
+		return z.Neg(z).String(), nil
+	}
+	f, err := n.ToNumber()
 	if err != nil {
 		return "", err
 	}
 	return numberString(r, -f)
+}
+
+// defaultText is the text `” + v` appends for v.
+func defaultText(r *js.Runtime, v js.Value) (string, error) {
+	p, err := r.ToPrimitive(v)
+	if err != nil {
+		return "", err
+	}
+	return p.ToString()
 }
 
 // plusOne is the text of v + 1 for a number v.
@@ -193,7 +214,7 @@ func moveCursorData(r *js.Runtime, dx, dy js.Value) (string, error) {
 		d        js.Value
 		neg, pos string
 	}{{dx, "D", "C"}, {dy, "A", "B"}} {
-		s, err := sign(a.d)
+		s, err := sign(r, a.d)
 		if err != nil {
 			return "", err
 		}
@@ -203,7 +224,7 @@ func moveCursorData(r *js.Runtime, dx, dy js.Value) (string, error) {
 			text, err = negated(r, a.d)
 			text += a.neg
 		case s > 0:
-			text, err = a.d.ToString()
+			text, err = defaultText(r, a.d)
 			text += a.pos
 		default:
 			continue
@@ -237,8 +258,8 @@ func moveCursor(r *js.Runtime, process js.Value) js.Func {
 }
 
 // clearLineData is the escape for clearing left of the cursor (dir < 0), right of it, or the line.
-func clearLineData(dir js.Value) (string, error) {
-	s, err := sign(dir)
+func clearLineData(r *js.Runtime, dir js.Value) (string, error) {
+	s, err := sign(r, dir)
 	switch {
 	case err != nil:
 		return "", err
@@ -262,7 +283,7 @@ func clearLineFn(r *js.Runtime, process js.Value) js.Func {
 			}
 			return yes(r)
 		}
-		data, err := clearLineData(dir)
+		data, err := clearLineData(r, dir)
 		if err != nil {
 			return js.Value{}, err
 		}

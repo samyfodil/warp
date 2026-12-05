@@ -173,7 +173,7 @@ func (m *promisesMod) clearLine(call js.FunctionCall) (js.Value, error) {
 	if err := errors.ValidateIntegerIn(m.r, dir, "dir", -1, 1); err != nil {
 		return js.Value{}, err
 	}
-	data, err := clearLineData(dir)
+	data, err := clearLineData(m.r, dir)
 	if err != nil {
 		return js.Value{}, err
 	}
