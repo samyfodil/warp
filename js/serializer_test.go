@@ -107,3 +107,85 @@ func TestValueSerializer(t *testing.T) {
 		t.Errorf("function: %v", err)
 	}
 }
+
+// wasmData stands for an embedder's WebAssembly object.
+type wasmData struct{ module bool }
+
+func (w *wasmData) IsWasmModule() bool { return w.module }
+
+// wasmDelegate gives each module the id 7 and reads id 7 back as a new module.
+type wasmDelegate struct {
+	hostDelegate
+	modules int
+}
+
+func (d *wasmDelegate) GetWasmModuleTransferID(*ValueSerializer, Value) (uint32, bool, error) {
+	d.modules++
+	return 7, true, nil
+}
+
+func (d *wasmDelegate) GetWasmModuleFromID(vd *ValueDeserializer, id uint32) (Value, error) {
+	return vd.Runtime().NewHostObject(d.proto, &wasmData{module: id == 7})
+}
+
+// TestValueSerializerWasm: a WebAssembly module goes by the id its delegate gives (V8's
+// kWasmModuleTransfer, once per object), and with no delegate as nothing at all; the other
+// WebAssembly objects cannot be cloned, even by a delegate that takes host objects.
+func TestValueSerializerWasm(t *testing.T) {
+	r := newRT(t)
+	protos := must(t)(r.RunString(`[class Module {}.prototype, class Memory {}.prototype]`))
+	mproto, memproto := must(t)(protos.Get("0")), must(t)(protos.Get("1"))
+	mod := must(t)(r.NewHostObject(mproto, &wasmData{module: true}))
+	mem := must(t)(r.NewHostObject(memproto, &wasmData{}))
+	if err := r.Set("mod", mod); err != nil {
+		t.Fatal(err)
+	}
+	v := must(t)(r.RunString(`[mod, mod]`))
+	d := &wasmDelegate{hostDelegate: hostDelegate{proto: mproto}}
+	s := r.NewValueSerializer(d)
+	s.WriteHeader()
+	if err := s.WriteValue(v); err != nil {
+		t.Fatal(err)
+	}
+	b := s.Release()
+	if got, want := hex.EncodeToString(b), "ff0f410277075e012400"+"02"; got != want || d.modules != 1 {
+		t.Errorf("modules: got %s (%d ids), want %s", got, d.modules, want)
+	}
+	vd := r.NewValueDeserializer(b, d)
+	if err := vd.ReadHeader(); err != nil {
+		t.Fatal(err)
+	}
+	back := must(t)(vd.ReadValue())
+	if err := r.Set("back", back); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`back[0] === back[1] && back[0] !== mod`)); !got.ToBoolean() {
+		t.Error("the module did not read back as one new object")
+	}
+	if w, _ := r.HostData(must(t)(back.Get("0"))); w == nil || !w.(*wasmData).module {
+		t.Errorf("module data: got %v", w)
+	}
+
+	s = r.NewValueSerializer(nil)
+	s.WriteHeader()
+	if err := s.WriteValue(mod); err != nil {
+		t.Fatal(err)
+	}
+	if got := hex.EncodeToString(s.Release()); got != "ff0f" {
+		t.Errorf("a module with no delegate: got %s, want ff0f", got)
+	}
+	vd = r.NewValueDeserializer([]byte{0xff, 0x0f, 'w', 7}, nil)
+	if err := vd.ReadHeader(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vd.ReadValue(); err == nil || err.(*Exception).Message() != "Error: Unable to deserialize cloned data." {
+		t.Errorf("a module read with no delegate: %v", err)
+	}
+
+	for _, dlg := range []ValueSerializerDelegate{nil, d} {
+		err := r.NewValueSerializer(dlg).WriteValue(mem)
+		if ex, ok := err.(*Exception); !ok || ex.Message() != "Error: #<Memory> could not be cloned." {
+			t.Errorf("a memory: %v", err)
+		}
+	}
+}

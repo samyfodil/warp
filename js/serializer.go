@@ -62,6 +62,7 @@ const (
 	tagSharedObject         = 'p'
 	tagHostObject           = '\\'
 	tagError                = 'r'
+	tagWasmModuleTransfer   = 'w'
 )
 
 // Array buffer view tags.
@@ -125,6 +126,16 @@ type ValueSerializerDelegate interface {
 	IsHostObject(s *ValueSerializer, object Value) (bool, error)
 	WriteHostObject(s *ValueSerializer, object Value) error
 	GetSharedArrayBufferID(s *ValueSerializer, sab Value) (uint32, error)
+	// GetWasmModuleTransferID is the id a WebAssembly.Module goes by; with none (ok false) the
+	// serializer writes nothing for it, as V8's does.
+	GetWasmModuleTransferID(s *ValueSerializer, module Value) (id uint32, ok bool, err error)
+}
+
+// WasmObject is implemented by the Go data of the WebAssembly objects an embedder makes, which V8
+// makes itself: ValueSerializer takes one as V8 takes its own, never as a host object. A module goes
+// by its delegate's GetWasmModuleTransferID; any other cannot be cloned.
+type WasmObject interface {
+	IsWasmModule() bool
 }
 
 // SerializerDelegateDefaults is V8's ValueSerializer::Delegate defaults: a data clone error is an
@@ -147,6 +158,10 @@ func (SerializerDelegateDefaults) WriteHostObject(s *ValueSerializer, object Val
 
 func (SerializerDelegateDefaults) GetSharedArrayBufferID(s *ValueSerializer, sab Value) (uint32, error) {
 	return 0, s.r.throwError("Error", s.r.NoSideEffectsToString(sab)+" could not be cloned.")
+}
+
+func (SerializerDelegateDefaults) GetWasmModuleTransferID(*ValueSerializer, Value) (uint32, bool, error) {
+	return 0, false, nil
 }
 
 func (r *Runtime) throwError(ctor, message string) error {
@@ -377,7 +392,11 @@ func (s *ValueSerializer) writeReceiver(o Value) error {
 	}
 	switch cls {
 	case "":
-		host, err := s.isHostObject(o)
+		data, hasData := r.HostData(o)
+		if w, ok := data.(WasmObject); ok {
+			return s.writeWasmObject(o, w)
+		}
+		host, err := s.isHostObject(o, hasData)
 		if err != nil {
 			return err
 		}
@@ -437,12 +456,26 @@ func (s *ValueSerializer) writeReceiver(o Value) error {
 	return s.cannotClone(o)
 }
 
-func (s *ValueSerializer) isHostObject(o Value) (bool, error) {
+// writeWasmObject is V8's WriteWasmModule, and its refusal of the other WebAssembly objects.
+func (s *ValueSerializer) writeWasmObject(o Value, w WasmObject) error {
+	if !w.IsWasmModule() {
+		return s.cannotClone(o)
+	}
+	id, ok, err := s.d.GetWasmModuleTransferID(s, o)
+	if err != nil || !ok {
+		return err
+	}
+	s.buf = append(s.buf, tagWasmModuleTransfer)
+	s.WriteUint32(id)
+	return nil
+}
+
+// isHostObject says whether o, which carries Go data when hasData, is a host object.
+func (s *ValueSerializer) isHostObject(o Value, hasData bool) (bool, error) {
 	if s.d.HasCustomHostObject() {
 		return s.d.IsHostObject(s, o)
 	}
-	_, ok := s.r.HostData(o)
-	return ok, nil
+	return hasData, nil
 }
 
 func (s *ValueSerializer) writeHostObject(o Value) error {
@@ -778,6 +811,8 @@ func (s *ValueSerializer) writeError(o Value) error {
 type ValueDeserializerDelegate interface {
 	ReadHostObject(d *ValueDeserializer) (Value, error)
 	GetSharedArrayBufferFromID(d *ValueDeserializer, id uint32) (Value, error)
+	// GetWasmModuleFromID is the WebAssembly.Module the serializer's delegate gave id.
+	GetWasmModuleFromID(d *ValueDeserializer, id uint32) (Value, error)
 }
 
 // DeserializerDelegateDefaults is V8's ValueDeserializer::Delegate defaults: neither a host object
@@ -789,6 +824,10 @@ func (DeserializerDelegateDefaults) ReadHostObject(d *ValueDeserializer) (Value,
 }
 
 func (DeserializerDelegateDefaults) GetSharedArrayBufferFromID(d *ValueDeserializer, _ uint32) (Value, error) {
+	return Value{}, d.r.throwError("Error", "Unable to deserialize cloned data.")
+}
+
+func (DeserializerDelegateDefaults) GetWasmModuleFromID(d *ValueDeserializer, _ uint32) (Value, error) {
 	return Value{}, d.r.throwError("Error", "Unable to deserialize cloned data.")
 }
 
@@ -1059,6 +1098,8 @@ func (d *ValueDeserializer) readObjectInternal() (Value, bool, error) {
 		return d.readError()
 	case tagHostObject:
 		return d.readHostObject()
+	case tagWasmModuleTransfer:
+		return d.readWasmModuleTransfer()
 	case tagSharedObject:
 		if d.version >= 15 {
 			if _, ok := d.uint32(); !ok {
@@ -1650,6 +1691,22 @@ func (d *ValueDeserializer) readError() (Value, bool, error) {
 	}
 	d.add(id, e)
 	return e, true, nil
+}
+
+// readWasmModuleTransfer is V8's ReadWasmModuleTransfer: the module its delegate gives for the id.
+func (d *ValueDeserializer) readWasmModuleTransfer() (Value, bool, error) {
+	transfer, ok := d.uint32()
+	if !ok {
+		return Value{}, false, nil
+	}
+	m, err := d.d.GetWasmModuleFromID(d, transfer)
+	if err != nil {
+		return Value{}, false, err
+	}
+	id := d.nextID
+	d.nextID++
+	d.add(id, m)
+	return m, true, nil
 }
 
 func (d *ValueDeserializer) readHostObject() (Value, bool, error) {
