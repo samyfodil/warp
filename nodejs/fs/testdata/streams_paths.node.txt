@@ -1,0 +1,155 @@
+class ReadStream 2 true
+ proto constructor false true true false false ReadStream 2
+ proto autoClose false false undefined true true get 0
+ proto open true true true false false deprecated 0
+ proto _construct true true true false false _construct 1
+ proto _read true true true false false  1
+ proto _destroy true true true false false  2
+ proto close true true true false false  1
+ proto pending false true undefined true false get 0
+class WriteStream 2 true
+ proto constructor false true true false false WriteStream 2
+ proto autoClose false false undefined true true get 0
+ proto open true true true false false deprecated 0
+ proto _construct true true true false false _construct 1
+ proto _write true true true false false  3
+ proto _writev true true true false false  2
+ proto _destroy true true true false false  2
+ proto close true true true false false  1
+ proto destroySoon true true true false false  3
+ proto pending false true undefined true false get 0
+rs own fd,path,flags,mode,start,end,pos,bytesRead,_events,_readableState,_maxListeners,_eventsCount,Symbol(kFs),Symbol(kIsPerformingIO),Symbol(shapeMode),Symbol(kCapture)
+ws own fd,path,flags,mode,flush,start,pos,bytesWritten,_events,_writableState,_maxListeners,_eventsCount,Symbol(kFs),Symbol(kIsPerformingIO),Symbol(shapeMode),Symbol(kCapture)
+rs inspect ReadStream {
+  fd: null,
+  path: '<tmp>/abc.txt',
+  flags: 'r',
+  mode: 438,
+  start: undefined,
+  end: Infinity,
+  pos: undefined,
+  bytesRead: 0,
+  _events: [Object],
+  _readableState: [ReadableState],
+  _maxListeners: undefined,
+  _eventsCount: 1,
+  [Symbol(kFs)]: [Object],
+  [Symbol(kIsPerformingIO)]: false,
+  [Symbol(shapeMode)]: true,
+  [Symbol(kCapture)]: false
+}
+ws inspect WriteStream {
+  fd: null,
+  path: '<tmp>/shape.txt',
+  flags: 'w',
+  mode: 438,
+  flush: false,
+  start: undefined,
+  pos: undefined,
+  bytesWritten: 0,
+  _events: [Object],
+  _writableState: [WritableState],
+  _maxListeners: undefined,
+  _eventsCount: 1,
+  [Symbol(kFs)]: [Object],
+  [Symbol(kIsPerformingIO)]: false,
+  [Symbol(shapeMode)]: true,
+  [Symbol(kCapture)]: false
+}
+flags r 666 w 666 undefined Infinity undefined undefined undefined false
+autoClose true true 65536 true
+autoClose set false false false false
+url path <tmp>/abc.txt
+close methods  1  1 true true
+rs path throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received null throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received type number (12) throws TypeError|ERR_INVALID_ARG_VALUE|The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'a\x00b'
+rs start throws RangeError|ERR_OUT_OF_RANGE|The value of "start" is out of range. It must be an integer. Received 1.5 throws TypeError|ERR_INVALID_ARG_TYPE|The "start" argument must be of type number. Received type string ('1') throws RangeError|ERR_OUT_OF_RANGE|The value of "start" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 throws RangeError|ERR_OUT_OF_RANGE|The value of "start" is out of range. It must be >= 0 && <= 9007199254740991. Received 9_007_199_254_740_992
+rs end throws TypeError|ERR_INVALID_ARG_TYPE|The "end" argument must be of type number. Received type string ('x') throws RangeError|ERR_OUT_OF_RANGE|The value of "end" is out of range. It must be >= 0 && <= 9007199254740991. Received -2 ok throws RangeError|ERR_OUT_OF_RANGE|The value of "start" is out of range. It must be <= "end" (here: 2). Received 3 ok
+rs opts ok throws TypeError|ERR_INVALID_ARG_TYPE|The "options" argument must be one of type string or object. Received type number (5) throws TypeError|ERR_INVALID_ARG_VALUE|The argument 'encoding' is invalid encoding. Received 'bogus' ok throws TypeError|ERR_INVALID_ARG_VALUE|The argument 'encoding' is invalid encoding. Received 'bogus'
+rs flags ok
+rs fd throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fd" property must be of type number or an instance of FileHandle. Received type string ('x') throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fd" property must be of type number or an instance of FileHandle. Received an instance of Object throws RangeError|ERR_OUT_OF_RANGE|The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1 throws RangeError|ERR_OUT_OF_RANGE|The value of "fd" is out of range. It must be an integer. Received 1.5 throws RangeError|ERR_OUT_OF_RANGE|The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received 2147483648
+rs fs throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.open" property must be of type function. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.read" property must be of type function. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.close" property must be of type function. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.close" property must be of type function. Received type number (1) ok ok
+rs fd+fs ok ok
+ws path throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received type number (12) throws TypeError|ERR_INVALID_ARG_TYPE|The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+ws start throws RangeError|ERR_OUT_OF_RANGE|The value of "start" is out of range. It must be an integer. Received 1.5 throws RangeError|ERR_OUT_OF_RANGE|The value of "start" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 throws TypeError|ERR_INVALID_ARG_TYPE|The "start" argument must be of type number. Received type string ('a')
+ws flush throws TypeError|ERR_INVALID_ARG_TYPE|The "options.flush" property must be of type boolean. Received type string ('yes') ok ok throws TypeError|ERR_INVALID_ARG_TYPE|The "options.flush" property must be of type boolean. Received type number (0)
+ws fs throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.write" property must be of type function. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.write" property must be of type function. Received type number (1) throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.writev" property must be of type function. Received type string ('x') ok ok ok throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.fsync" property must be of type function. Received undefined throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fs.fsync" property must be of type function. Received undefined
+ws fd throws TypeError|ERR_INVALID_ARG_TYPE|The "options.fd" property must be of type number or an instance of FileHandle. Received type string ('x') throws RangeError|ERR_OUT_OF_RANGE|The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -4 throws RangeError|ERR_OUT_OF_RANGE|The value of "fd" is out of range. It must be an integer. Received 1.5
+fh+fs throws Error|ERR_METHOD_NOT_IMPLEMENTED|The FileHandle with fs method is not implemented throws Error|ERR_METHOD_NOT_IMPLEMENTED|The FileHandle with fs method is not implemented
+short reads bcdef/5,ghijk/5,lmnop/5,qr/2 17 18 open:r:600 read:8:1 read:8:6 read:7:11 read:2:16 close
+no start 13 undefined 13 open:r:666 read:5:undefined read:5:undefined read:3:undefined close
+open error open error:Error|EBOOM|open boom true true null
+read error open:r:666 read close error:Error|EREAD|read boom true null
+close error open:r:666 read:65536:undefined read:65536:undefined close error:Error|ECLOSE|close boom true null
+both Error|EREAD|read boom
+close only Error|ECLOSE|close boom
+empty end 0 open:r:666 read:65536:undefined close
+end 0 "a" 1
+start past end 0 100
+end past size 7,7,2 26
+fd given true undefined undefined false false
+after end efghijklmnopqrstuvwxyz false false true false
+close cb undefined true null true
+fd closed throws Error|EBADF|EBADF: bad file descriptor, fstat
+still open false false 26
+destroy mid read open:r:666 read read ready destroy read cb close closed null
+destroy err mid read open:r:666 read close error:first closed
+emitClose false end true true
+signal error:AbortError|ABORT_ERR|The operation was aborted true
+rs.close cb:Error [ERR_STREAM_PREMATURE_CLOSE]: Premature close true
+patched open abcd 1 open,close true true Sub
+patched open error Error|ENOENT|ENOENT: no such file or directory, open '<tmp>/nope.txt' 1
+patched ws patched
+open returns undefined undefined undefined true
+warnings DeprecationWarning:DEP0135:ReadStream.prototype.open() is deprecated
+write override open:w:640 write:2:2 write:2:4 close 4 6 "\u0000\u0000abcd"
+short writes open:w:666 write:10:1 write:7:4 write:4:7 write:1:10 write:5:11 write:2:14 close 15 "\u00000123456789ABCDE"
+short unpositioned open:w:666 write:10:undefined write:6:NaN write:2:NaN close 10 "0123456789"
+EAGAIN retried open:w:666 write:11 write:11 write:11 write:11 close 11 eagain-data
+stalled write open:w:666 write write write write write write close error:SystemError|ERR_SYSTEM_ERROR|A system error occurred: undefined returned undefined (undefined) 0 true
+write error open:w:666 write write cb:Error|EWB|wboom close cb2:Error|EWB|wboom error:Error|EWB|wboom true 0
+writev open:w:666 writev:4:undefined close 7 abbcccd
+writev short open:w:666 writev:3:0 writev:1:10 writev:1:10 writev:1:10 writev:1:10 close 10 12        90
+writev only methods true function function
+writev only open:w:666 writev:3:undefined close xyz
+write only methods function true
+write only open:w:666 write:1:undefined write:1:undefined write:1:undefined close xyz
+writev stalled open:w:666 close error:SystemError|ERR_SYSTEM_ERROR|A system error occurred: undefined returned undefined (undefined)
+destroy mid write open:w:666 write destroy write cb cb:Error|ERR_STREAM_DESTROYED|Cannot call write after a stream was destroyed close error:Error|ERR_STREAM_DESTROYED|Cannot call write after a stream was destroyed closed 0
+flush prop true
+flush order open:w:666 write:7:undefined fsync close
+flush error open:w:666 write:1:undefined fsync close error:Error|EFS|fsync boom true
+no flush open:w:666 write:1:undefined close
+flush fd write:1:undefined fsync close null
+ws.close twice finish,cb1:undefined,close,cb2:undefined true true
+close autoClose false finish,close,cb true null data
+destroySoon true true
+ws stays open false false true 9
+pos after write 3
+pos after write 2 3
+positioned ...ABCDE.. 5 8
+hex hi! true hex
+pending true null
+events open:number:true,ready:false true null
+ws open fail endcb:Error|ENOENT|ENOENT: no such file or directory, open '<tmp>/nodir/x',error:Error|ENOENT|ENOENT: no such file or directory, open '<tmp>/nodir/x' null true
+exists with wx TypeError|ERR_INVALID_ARG_VALUE|The argument 'flags' is invalid. Received 'w+x'
+fd chunks abcdefghij|klmnopqrst|uvwxyz throws Error|EBADF|EBADF: bad file descriptor, fstat
+fh read defg|hi 6 null true
+fh closed Error|EBADF|file closed
+fh autoClose false 26 false
+fh2 after destroy Error|EBADF|file closed
+fh closed under stream close true
+fh write "\u0000\u0000ABCD" 4
+fh write handle closed Error|EBADF|file closed
+fh write autoClose false 1
+after destroy true Error|EBADF|file closed
+fh with fs throws Error|ERR_METHOD_NOT_IMPLEMENTED|The FileHandle with fs method is not implemented throws Error|ERR_METHOD_NOT_IMPLEMENTED|The FileHandle with fs method is not implemented
+refs released Error|EBADF|file closed
+fh stream events data:26 true
+again open:w:666 write:a done:a cb-a write:b done:b cb-b:ERR_STREAM_DESTROYED close error:ERR_STREAM_DESTROYED close event "ab"
+again real open ready kConstruct kIoDone error close "ab"
+end x RangeError|ERR_OUT_OF_RANGE|The value of "size" is out of range. It must be >= 0 && <= 9007199254740991. Received NaN
+no Buffer abcd
+shared _construct true
+close listener ReadStream "bound " 1 false
+close listener RS "bound close" 2 false
+all done

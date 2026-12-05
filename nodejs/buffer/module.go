@@ -403,6 +403,29 @@ func Alloc(r *js.Runtime, n int) (js.Value, error) {
 	return s.newSized(n)
 }
 
+// AllocUnsafeSlow is Buffer.allocUnsafeSlow(size), zero-filled: a Buffer of size bytes over memory of
+// its own, size checked as node checks it.
+func AllocUnsafeSlow(r *js.Runtime, size js.Value) (js.Value, error) {
+	s, err := stateOf(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := s.validateSize(size); err != nil {
+		return js.Value{}, err
+	}
+	return s.newFast(size)
+}
+
+// Constructor is the module's Buffer, the one node's own modules require, whatever a program did to
+// the global.
+func Constructor(r *js.Runtime) (js.Value, error) {
+	s, err := stateOf(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.buffer, nil
+}
+
 // EncodeBytes is data as buf.toString(enc) gives it, utf8 for an undefined enc.
 func EncodeBytes(r *js.Runtime, data []byte, enc js.Value) (js.Value, error) {
 	e := encUTF8
