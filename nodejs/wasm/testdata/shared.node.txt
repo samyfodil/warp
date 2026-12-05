@@ -1,0 +1,23 @@
+true 65536 false 65536 true true
+add property [ undefined, [] ]
+strict add property throws TypeError undefined Cannot add property x, object is not extensible
+grow [ 1, 65536, 131072, false, true ]
+clone true true true 131072 7 true true
+shared 9 9
+stale 131072 false false 131072 false
+import true false 2 196608 196608
+grow clone 3 262144 262144
+grow past maximum throws RangeError undefined WebAssembly.Memory.grow(): Maximum memory size exceeded
+own true true 65536 65536
+object true true true 262144 262144 false
+zero 0 0 0 65536 65536
+zero shared 4
+atomics 2304 2309 0 not-equal not-equal
+waitAsync true 1 0
+v8 shared throws Error undefined #<SharedArrayBuffer> could not be cloned.
+transfer throws DataCloneError 25 Found invalid value in transferList.
+transfer buffer throws DataCloneError 25 Found invalid value in transferList.
+unshared throws DataCloneError 25 #<Memory> could not be cloned.
+unshared buffer false false
+woken ok
+port true true 262144 9 true

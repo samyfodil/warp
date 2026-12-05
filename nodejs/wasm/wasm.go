@@ -3,7 +3,7 @@
 // streaming forms) on samyfodil/wazy. Wasm runs synchronously on the calling goroutine, JS imports
 // re-entering the engine on it; compile and instantiate from bytes compile off the loop. A memory's
 // bytes are wazy's, outside the JS arena: its buffer is an external ArrayBuffer over them, detached
-// and made again when the memory grows.
+// and made again when the memory grows; a shared memory's is a SharedArrayBuffer, never detached.
 package wasm
 
 import (
@@ -38,7 +38,9 @@ type state struct {
 
 	seq      int
 	memories map[wa.Memory]*memoryObj
-	globals  map[wa.Global]source
+	// sharedMems are the shared memories by the store of their buffers, for a clone's.
+	sharedMems map[js.SharedStore]*memoryObj
+	globals    map[wa.Global]source
 
 	exportTypes map[source]*binary.FunctionType
 	funcRefs    map[source]uint64
@@ -86,6 +88,7 @@ func get(r *js.Runtime) (*state, error) {
 			err = s.main.init()
 		}
 	}
+	r.SetWasmMemoryMaker(s.main.memoryFromBuffer)
 	if err != nil {
 		r.SetData(stateKey{}, nil)
 		return nil, err

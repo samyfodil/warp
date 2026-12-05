@@ -14,3 +14,6 @@ func TestMessaging(t *testing.T) { nodetest.Check(t, "testdata/messaging.js", ni
 // The transfer list's checks and errors, SharedArrayBuffer sharing, process.env, receiveMessageOnPort,
 // a transferred port and ArrayBuffer, BroadcastChannel, and MessagePort's prototype.
 func TestTransfer(t *testing.T) { nodetest.Check(t, "testdata/transfer.js", nil) }
+
+// A SharedArrayBuffer's clones: new buffers over the same bytes.
+func TestSharedArrayBufferClone(t *testing.T) { nodetest.Check(t, "testdata/sab.js", nil) }

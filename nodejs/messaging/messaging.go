@@ -669,7 +669,7 @@ func (b *state) serialize(value js.Value, transferList []js.Value, sourcePort js
 		} else if found {
 			return nil, b.dataCloneError(transferUnsupported)
 		}
-		if r.InternalClass(entry) == "ArrayBuffer" {
+		if r.InternalClass(entry) == "ArrayBuffer" && !r.IsSharedArrayBuffer(entry) {
 			if detached, err := entry.Get("detached"); err != nil {
 				return nil, err
 			} else if detached.ToBoolean() || !r.IsDetachable(entry) {
@@ -873,7 +873,15 @@ func (b *state) deserialize(m *message, portList bool) (value, ports js.Value, e
 			return js.Value{}, js.Value{}, err
 		}
 	}
-	vd := r.NewValueDeserializer(m.data, &deserializer{hosts: hosts, sabs: m.sabs, wasm: m.wasmModules})
+	sabs := make([]js.Value, len(m.sabs))
+	for i, sab := range m.sabs {
+		c, err := r.CloneSharedArrayBuffer(sab)
+		if err != nil {
+			return js.Value{}, js.Value{}, err
+		}
+		sabs[i] = c
+	}
+	vd := r.NewValueDeserializer(m.data, &deserializer{hosts: hosts, sabs: sabs, wasm: m.wasmModules})
 	for i, ab := range m.arrayBuffers {
 		vd.TransferArrayBuffer(uint32(i), ab)
 	}

@@ -21,3 +21,6 @@ func TestContextCodeGenerationAgainstNode(t *testing.T) {
 
 // Clones of WebAssembly objects: modules to the same runtime and through a port; the others throw.
 func TestCloneAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/clone.js", nil) }
+
+// A shared WebAssembly.Memory: its SharedArrayBuffer buffers, growth, clones and Atomics.
+func TestSharedMemoryAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/shared.js", nil) }

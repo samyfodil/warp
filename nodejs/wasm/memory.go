@@ -13,15 +13,36 @@ import (
 // memoryObj is a WebAssembly.Memory's Go data: wazy's memory, where it is registered (for an
 // importer), and the bytes its current buffer views. The buffer is an external ArrayBuffer over
 // wazy's bytes; when the memory has grown (from JS, or from wasm, which JS sees at the next call
-// between them) it is detached and the next read of buffer makes another, as V8 does.
+// between them) it is detached and the next read of buffer makes another, as V8 does. A shared
+// memory's buffer is a frozen SharedArrayBuffer instead (sharedBuffer), bufLen bytes long, never
+// detached.
 type memoryObj struct {
 	mem    wa.Memory
 	src    source
+	rl     *realm
 	viewed []byte
 	hasBuf bool
+	shared bool
+	bufLen int
 }
 
 func (*memoryObj) IsWasmModule() bool { return false }
+
+// SharedMemory is what a clone of a shared memory carries: its buffer and its maximum.
+func (mo *memoryObj) SharedMemory(o js.Value) (js.Value, int32, bool, error) {
+	if !mo.shared {
+		return js.Value{}, 0, false, nil
+	}
+	buf, err := mo.rl.buffer(o, mo)
+	if err != nil {
+		return js.Value{}, 0, false, err
+	}
+	max, ok := mo.mem.Definition().Max()
+	if !ok {
+		return buf, -1, false, nil
+	}
+	return buf, int32(max), false, nil
+}
 
 var bufferKey = js.NewPrivate("WebAssembly.Memory buffer")
 
@@ -35,13 +56,13 @@ func (s *realm) memoryOf(v js.Value) (*memoryObj, bool) {
 
 // memories are the Memory objects JS holds, by memory: one object for one memory wherever it is
 // exported, and the ones to check after wasm ran.
-func (s *realm) memoryObject(mem wa.Memory, src source) (js.Value, error) {
+func (s *realm) memoryObject(mem wa.Memory, src source, shared bool) (js.Value, error) {
 	if mo, ok := s.memories[mem]; ok {
 		if o, ok := s.stored("m:" + mo.src.key()); ok {
 			return o, nil
 		}
 	}
-	mo := &memoryObj{mem: mem, src: src}
+	mo := &memoryObj{mem: mem, src: src, rl: s, shared: shared}
 	o, err := s.r.NewHostObject(s.memory.proto, mo)
 	if err != nil {
 		return js.Value{}, err
@@ -117,7 +138,7 @@ func (s *realm) newMemory(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, s.rangeError(api, "could not allocate memory")
 	}
 	mem := mod.ExportedMemory("m")
-	mo := &memoryObj{mem: mem, src: source{name, "m"}}
+	mo := &memoryObj{mem: mem, src: source{name, "m"}, rl: s, shared: shared}
 	if err := s.keepMemory(mo, call.This); err != nil {
 		return js.Value{}, err
 	}
@@ -166,8 +187,10 @@ func (s *realm) defineMemoryProto() error {
 		if !ok {
 			return js.Value{}, s.rangeError(api, "Unable to grow instance memory")
 		}
-		if err := s.detachBuffer(call.This, mo); err != nil {
-			return js.Value{}, err
+		if !mo.shared {
+			if err := s.detachBuffer(call.This, mo); err != nil {
+				return js.Value{}, err
+			}
 		}
 		return s.val(prev), nil
 	}); err != nil {
@@ -201,6 +224,9 @@ func sameBytes(a, b []byte) bool {
 
 // buffer is memory.buffer: the buffer over the current bytes, made once per size.
 func (s *realm) buffer(obj js.Value, mo *memoryObj) (js.Value, error) {
+	if mo.shared {
+		return s.sharedBuffer(obj, mo)
+	}
 	b := current(mo.mem)
 	if mo.hasBuf && sameBytes(b, mo.viewed) {
 		return obj.GetPrivate(bufferKey)
@@ -232,11 +258,84 @@ func (s *realm) detachBuffer(obj js.Value, mo *memoryObj) error {
 	return nil
 }
 
+// sharedBuffer is a shared memory's buffer, as V8 makes it: a frozen SharedArrayBuffer of the bytes in
+// use when it is made, another made once the memory has grown, the old one left as it is. Every
+// buffer of one memory, whichever Memory object (the memory's or a clone's) it is made for, is over
+// the same store of wazy's bytes, so Atomics waits and notifies through any of them meet; a buffer
+// of none (a memory of no pages yet) has a store of its own.
+func (s *realm) sharedBuffer(obj js.Value, mo *memoryObj) (js.Value, error) {
+	n := int(mo.mem.Size())
+	if mo.hasBuf && mo.bufLen == n {
+		return obj.GetPrivate(bufferKey)
+	}
+	key := "mb:" + mo.src.key()
+	var ab js.Value
+	var err error
+	if prev, ok := s.stored(key); ok {
+		ab, err = s.r.CloneSharedArrayBuffer(prev)
+	} else {
+		data := sharedBytes(mo.mem)
+		if ab, err = s.r.NewExternalSharedArrayBuffer(data, func() int { return int(mo.mem.Size()) }); err == nil {
+			store, _ := s.r.SharedArrayBufferStore(ab)
+			if s.sharedMems == nil {
+				s.sharedMems = map[js.SharedStore]*memoryObj{}
+			}
+			s.sharedMems[store] = mo
+			if len(data) > 0 {
+				err = s.keep(key, ab)
+			}
+		}
+	}
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := s.freeze.Call(js.Value{}, ab); err != nil {
+		return js.Value{}, err
+	}
+	b, _ := s.r.Bytes(ab)
+	mo.hasBuf, mo.bufLen = true, len(b)
+	return ab, obj.SetPrivate(bufferKey, ab)
+}
+
+// sharedBytes is a shared memory's bytes up to its maximum, where Read gives only those in use: wazy
+// makes them once, at that capacity, since a shared memory's bytes never move. None for a memory of no
+// pages, whose bytes cannot be named yet. A SharedArrayBuffer is at most 65535 pages long.
+//
+// This leans on wazy's layout of a shared memory, as api.Memory has no way to give its bytes; a wazy
+// API that does would replace it.
+func sharedBytes(mem wa.Memory) []byte {
+	b, _ := mem.Read(0, mem.Size())
+	if len(b) == 0 {
+		return nil
+	}
+	max, _ := mem.Definition().Max()
+	return unsafe.Slice(unsafe.SliceData(b), min(uint64(max), maxPages-1)*65536)
+}
+
+// memoryFromBuffer is the shared memory a clone carries (V8's WasmMemoryObject::New): a new Memory
+// object of the memory whose bytes buf is over, buf, frozen, its buffer.
+func (s *realm) memoryFromBuffer(buf js.Value, _ int32, _ bool) (js.Value, error) {
+	store, _ := s.r.SharedArrayBufferStore(buf)
+	orig, ok := s.sharedMems[store]
+	if !ok {
+		return js.Value{}, s.throwKind("Error", "Unable to deserialize cloned data.")
+	}
+	if _, err := s.freeze.Call(js.Value{}, buf); err != nil {
+		return js.Value{}, err
+	}
+	b, _ := s.r.Bytes(buf)
+	o, err := s.r.NewHostObject(s.memory.proto, &memoryObj{mem: orig.mem, src: orig.src, rl: s, shared: true, hasBuf: true, bufLen: len(b)})
+	if err != nil {
+		return js.Value{}, err
+	}
+	return o, o.SetPrivate(bufferKey, buf)
+}
+
 // refreshMemories detaches the buffer of every memory that wasm grew, so JS sees the growth as it
 // would under V8.
 func (s *realm) refreshMemories() error {
 	for _, mo := range s.memories {
-		if !mo.hasBuf || sameBytes(current(mo.mem), mo.viewed) {
+		if mo.shared || !mo.hasBuf || sameBytes(current(mo.mem), mo.viewed) {
 			continue
 		}
 		obj, ok := s.stored("m:" + mo.src.key())

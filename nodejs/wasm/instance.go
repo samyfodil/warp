@@ -21,6 +21,8 @@ type instance struct {
 	// funcImports is, per imported function, the exported function it was given (none for a JS
 	// function), so that the instance exporting it again exports that same function.
 	funcImports []source
+	// memImport is the Memory object it imported, its exports' too, until they are made.
+	memImport js.Value
 }
 
 func (*instance) IsWasmModule() bool { return false }
@@ -107,6 +109,7 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 	byNS := map[string][]*importItem{}
 	var order []string
 	var funcImports []source
+	var memImport js.Value
 	funcIdx, tagIdx := 0, 0
 	for i, imp := range d.ImportSection {
 		ns, err := imports.Get(imp.Module)
@@ -141,7 +144,7 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 			if !ok {
 				return nil, s.throwNew(s.linkError, api+": "+where+": memory import must be a WebAssembly.Memory object")
 			}
-			it.src = mo.src
+			it.src, memImport = mo.src, v
 		case externGlobal:
 			src, err := s.globalImport(api, where, imp, v)
 			if err != nil {
@@ -187,7 +190,7 @@ func (s *realm) link(api string, m *module, imports js.Value) (*instance, error)
 		}
 		return nil, s.throwNew(s.linkError, api+": "+msg)
 	}
-	return &instance{mod: mod, name: name, module: m, funcImports: funcImports}, nil
+	return &instance{mod: mod, name: name, module: m, funcImports: funcImports, memImport: memImport}, nil
 }
 
 func apiWithResolver(ctx context.Context, resolved map[string]wa.Module) context.Context {
@@ -367,6 +370,7 @@ func (s *realm) rangeErrorPlain(msg string) error { return s.throwKind("RangeErr
 // attachExports makes an instance's exports object: null-prototype, frozen, an export's value by its
 // kind, a function the same object wherever it is exported.
 func (s *realm) attachExports(obj js.Value, inst *instance) error {
+	defer func() { inst.memImport = js.Value{} }()
 	r := s.r
 	exports, err := r.NewObject()
 	if err != nil {
@@ -400,7 +404,12 @@ func (s *realm) attachExports(obj js.Value, inst *instance) error {
 			}
 			byFunc[e.Index] = v
 		case externMemory:
-			if v, err = s.memoryObject(inst.mod.ExportedMemory(e.Name), source{inst.name, e.Name}); err != nil {
+			if !inst.memImport.IsUndefined() {
+				v = inst.memImport
+				break
+			}
+			shared := len(d.MemorySection) > 0 && d.MemorySection[0].IsShared
+			if v, err = s.memoryObject(inst.mod.ExportedMemory(e.Name), source{inst.name, e.Name}, shared); err != nil {
 				return err
 			}
 		case externGlobal:
