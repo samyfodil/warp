@@ -157,6 +157,7 @@ func runAccessorTier(t *testing.T, src string, useNative bool) (value.Value, *VM
 		opts = append(opts, WithNative())
 	}
 	v := New(m, opts...)
+	defer v.Close()
 	if err := v.LoadProgram(art); err != nil {
 		t.Fatal(err)
 	}
@@ -421,6 +422,7 @@ func TestAccessorICGCStress(t *testing.T) {
 			m := mem.New(1<<30, 1<<22)
 			m.SetGCStress(true)
 			v := New(m, WithNative())
+			defer v.Close()
 			if err := v.LoadProgram(art); err != nil {
 				t.Fatal(err)
 			}
@@ -466,6 +468,7 @@ func TestAccessorICThrowNoHandler(t *testing.T) {
 			opts = append(opts, WithNative())
 		}
 		v := New(m, opts...)
+		defer v.Close()
 		if err := v.LoadProgram(art); err != nil {
 			t.Fatal(err)
 		}

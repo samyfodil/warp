@@ -22,6 +22,7 @@ package runtime
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -213,7 +214,8 @@ func (vm *VM) sabReconcile() {
 // as long as another VM holds it. There is no finalizer backstop: a VM dropped without Close leaks its
 // stores (never a stale read). Idempotent.
 func (vm *VM) Close() {
-	vm.releaseWaiters() // an outstanding Atomics.waitAsync names a promise cell in the arena being dropped
+	vm.SetDeadline(time.Time{}) // an armed timer's callback holds vm until it fires
+	vm.releaseWaiters()         // an outstanding Atomics.waitAsync names a promise cell in the arena being dropped
 	for h := range vm.sabAdopted {
 		sabRelease(h)
 	}

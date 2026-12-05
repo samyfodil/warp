@@ -182,5 +182,6 @@ func TestBuiltinsPollTheDeadline(t *testing.T) {
 				}
 			})
 		}
+		r.Close() // the next tier's Runtime needs the memory this one wrote
 	}
 }
