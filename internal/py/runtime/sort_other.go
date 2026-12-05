@@ -21,9 +21,9 @@ func sortedGo(r *Runtime, args []Value) (Value, error) {
 }
 
 func listSortKwGo(r *Runtime, args []Value) (Value, error) {
-	return r.sortGo(args[0], args[1], args[2][1] != 0, false)
+	return r.sortGo(args[0], args[1], args[2].Payload != 0, false)
 }
 
 func sortedKwGo(r *Runtime, args []Value) (Value, error) {
-	return r.sortGo(args[0], args[1], args[2][1] != 0, true)
+	return r.sortGo(args[0], args[1], args[2].Payload != 0, true)
 }

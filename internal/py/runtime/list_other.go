@@ -16,14 +16,14 @@ func listAppendGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) != 2 {
 		return Value{}, raise("TypeError", "list.append() takes exactly one argument (%d given)", len(args)-1)
 	}
-	return None, r.listAppend(mem.Ref(args[0][1]), args[1])
+	return None, r.listAppend(mem.Ref(args[0].Payload), args[1])
 }
 
 func listPopGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) > 2 {
 		return Value{}, raise("TypeError", "pop expected at most 1 argument, got %d", len(args)-1)
 	}
-	ref := mem.Ref(args[0][1])
+	ref := mem.Ref(args[0].Payload)
 	n := r.listLen(ref)
 	i, err := r.popIndex(args[1:], n, "pop from empty list")
 	if err != nil {
@@ -37,7 +37,7 @@ func listInsertGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) != 3 {
 		return Value{}, raise("TypeError", "insert expected 2 arguments, got %d", len(args)-1)
 	}
-	ref := mem.Ref(args[0][1])
+	ref := mem.Ref(args[0].Payload)
 	at, err := r.clinicSsize(args[1])
 	if err != nil {
 		return Value{}, err
@@ -66,7 +66,7 @@ func listClearGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) != 1 {
 		return Value{}, raise("TypeError", "list.clear() takes no arguments (%d given)", len(args)-1)
 	}
-	r.setListLen(mem.Ref(args[0][1]), 0)
+	r.setListLen(mem.Ref(args[0].Payload), 0)
 	return None, nil
 }
 
@@ -107,7 +107,7 @@ func seqIndexGo(r *Runtime, args []Value) (Value, error) {
 			return Int(int64(i)), err
 		}
 	}
-	if args[0][0] == model.KTuple {
+	if args[0].Kind == model.KTuple {
 		return Value{}, raise("ValueError", "tuple.index(x): x not in tuple")
 	}
 	return Value{}, raise("ValueError", "%s is not in list", r.repr(args[1]))
@@ -142,7 +142,7 @@ func listRemoveGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) != 2 {
 		return Value{}, raise("TypeError", "list.remove() takes exactly one argument (%d given)", len(args)-1)
 	}
-	ref := mem.Ref(args[0][1])
+	ref := mem.Ref(args[0].Payload)
 	for i := 0; i < r.listLen(ref); i++ {
 		eq, err := r.equalItem(r.listAt(ref, i), args[1])
 		if err != nil {
@@ -172,8 +172,8 @@ func listExtendGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) != 2 {
 		return Value{}, raise("TypeError", "list.extend() takes exactly one argument (%d given)", len(args)-1)
 	}
-	ref := mem.Ref(args[0][1])
-	if k := args[1][0]; k == model.KList || k == model.KTuple {
+	ref := mem.Ref(args[0].Payload)
+	if k := args[1].Kind; k == model.KList || k == model.KTuple {
 		xs, err := r.items(args[1])
 		if err != nil {
 			return Value{}, err
@@ -205,7 +205,7 @@ func listReverseGo(r *Runtime, args []Value) (Value, error) {
 	if len(args) != 1 {
 		return Value{}, raise("TypeError", "list.reverse() takes no arguments (%d given)", len(args)-1)
 	}
-	ref := mem.Ref(args[0][1])
+	ref := mem.Ref(args[0].Payload)
 	for i, j := 0, r.listLen(ref)-1; i < j; i, j = i+1, j-1 {
 		a, b := r.listAt(ref, i), r.listAt(ref, j)
 		r.listSet(ref, i, b)

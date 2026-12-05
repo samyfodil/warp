@@ -72,7 +72,7 @@ func bytesAffixGo(r *Runtime, args []Value, name string, suffix bool) (Value, er
 		return Value{}, err
 	}
 	cands := []Value{args[1]}
-	tuple := r.unwrap(args[1])[0] == model.KTuple
+	tuple := r.unwrap(args[1]).Kind == model.KTuple
 	if tuple {
 		cands, _ = r.items(r.unwrap(args[1]))
 	}
@@ -197,7 +197,7 @@ func bytesMapBy(r *Runtime, args []Value, name string, f func(byte) byte) (Value
 	if err := arity(name, args[1:], 0, 0); err != nil {
 		return Value{}, err
 	}
-	return r.newBytesKind(args[0][0], bytesMap(r.bytesOf(args[0]), f))
+	return r.newBytesKind(args[0].Kind, bytesMap(r.bytesOf(args[0]), f))
 }
 
 func bytesStripBy(r *Runtime, args []Value, name string, left, right bool) (Value, error) {
@@ -206,7 +206,7 @@ func bytesStripBy(r *Runtime, args []Value, name string, left, right bool) (Valu
 	}
 	s := r.bytesOf(args[0])
 	in := bytesSpace
-	if len(args) == 2 && args[1][0] != model.KNone {
+	if len(args) == 2 && args[1].Kind != model.KNone {
 		chars, err := r.bytesArg(args[1])
 		if err != nil {
 			return Value{}, err
@@ -220,7 +220,7 @@ func bytesStripBy(r *Runtime, args []Value, name string, left, right bool) (Valu
 	for right && hi > lo && in(s[hi-1]) {
 		hi--
 	}
-	return r.newBytesKind(args[0][0], s[lo:hi])
+	return r.newBytesKind(args[0].Kind, s[lo:hi])
 }
 
 func bytesJustBy(r *Runtime, args []Value, name string, place func(s string, n int, fill byte) string) (Value, error) {
@@ -240,12 +240,12 @@ func bytesJustBy(r *Runtime, args []Value, name string, place func(s string, n i
 	s := r.bytesOf(args[0])
 	n := w - len(s)
 	if n <= 0 {
-		return r.newBytesKind(args[0][0], s)
+		return r.newBytesKind(args[0].Kind, s)
 	}
 	if err := r.sizeLimit(int64(w)); err != nil {
 		return Value{}, err
 	}
-	return r.newBytesKind(args[0][0], place(s, n, fill))
+	return r.newBytesKind(args[0].Kind, place(s, n, fill))
 }
 
 func bytesRep(n int, c byte) string { return strings.Repeat(string([]byte{c}), n) }
@@ -280,7 +280,7 @@ func byteArrayGo(r *Runtime, args []Value, name string, lo, hi int, fn func(r *R
 	if err := arity(name, args[1:], lo, hi); err != nil {
 		return Value{}, err
 	}
-	return fn(r, mem.Ref(args[0][1]), r.bytesOf(args[0]), args[1:])
+	return fn(r, mem.Ref(args[0].Payload), r.bytesOf(args[0]), args[1:])
 }
 
 func bytearrayAppendGo(r *Runtime, args []Value) (Value, error) {
@@ -435,14 +435,14 @@ func bytesJoinGo(r *Runtime, args []Value) (Value, error) {
 	}
 	parts := make([]string, len(xs))
 	for i, x := range xs {
-		if !isBytesLike(x) && x[0] != model.KMemView && !r.isBuffer(x) {
+		if !isBytesLike(x) && x.Kind != model.KMemView && !r.isBuffer(x) {
 			return Value{}, raise("TypeError", "sequence item %d: expected a bytes-like object, %s found", i, r.typeName(x))
 		}
 		if parts[i], err = r.bytesArg(x); err != nil {
 			return Value{}, err
 		}
 	}
-	return r.newBytesKind(args[0][0], strings.Join(parts, r.bytesOf(args[0])))
+	return r.newBytesKind(args[0].Kind, strings.Join(parts, r.bytesOf(args[0])))
 }
 
 func bytesReplaceGo(r *Runtime, args []Value) (Value, error) {
@@ -473,9 +473,9 @@ func bytesReplaceGo(r *Runtime, args []Value) (Value, error) {
 		}
 	}
 	if old == "" {
-		return r.newBytesKind(args[0][0], replaceEmpty(s, with, n))
+		return r.newBytesKind(args[0].Kind, replaceEmpty(s, with, n))
 	}
-	return r.newBytesKind(args[0][0], strings.Replace(s, old, with, n))
+	return r.newBytesKind(args[0].Kind, strings.Replace(s, old, with, n))
 }
 
 // replaceEmpty is s with with inserted before each of its first n bytes, and after the last when n
@@ -503,16 +503,16 @@ func bytesZfillGo(r *Runtime, args []Value) (Value, error) {
 	}
 	s := r.bytesOf(args[0])
 	if w <= len(s) {
-		return r.newBytesKind(args[0][0], s)
+		return r.newBytesKind(args[0].Kind, s)
 	}
 	if err := r.sizeLimit(int64(w)); err != nil {
 		return Value{}, err
 	}
 	fill := strings.Repeat("0", w-len(s))
 	if s != "" && (s[0] == '+' || s[0] == '-') {
-		return r.newBytesKind(args[0][0], s[:1]+fill+s[1:])
+		return r.newBytesKind(args[0].Kind, s[:1]+fill+s[1:])
 	}
-	return r.newBytesKind(args[0][0], fill+s)
+	return r.newBytesKind(args[0].Kind, fill+s)
 }
 
 func bytesRemoveAffixGo(r *Runtime, args []Value, name string, suffix bool) (Value, error) {
@@ -529,7 +529,7 @@ func bytesRemoveAffixGo(r *Runtime, args []Value, name string, suffix bool) (Val
 	} else if !suffix {
 		s = strings.TrimPrefix(s, p)
 	}
-	return r.newBytesKind(args[0][0], s)
+	return r.newBytesKind(args[0].Kind, s)
 }
 
 func bytesIsasciiGo(r *Runtime, args []Value) (Value, error) {
@@ -583,7 +583,7 @@ func bytesCapitalizeGo(r *Runtime, args []Value) (Value, error) {
 			b[i] = c + 32
 		}
 	}
-	return r.newBytesKind(args[0][0], string(b))
+	return r.newBytesKind(args[0].Kind, string(b))
 }
 
 func bytesTitleGo(r *Runtime, args []Value) (Value, error) {
@@ -608,7 +608,7 @@ func bytesTitleGo(r *Runtime, args []Value) (Value, error) {
 			prevCased = false
 		}
 	}
-	return r.newBytesKind(args[0][0], string(b))
+	return r.newBytesKind(args[0].Kind, string(b))
 }
 
 func bytesRemoveprefixGo(r *Runtime, args []Value) (Value, error) {
@@ -648,7 +648,7 @@ func bytesTranslateGo(r *Runtime, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	table := ""
-	if args[1][0] != model.KNone {
+	if args[1].Kind != model.KNone {
 		t, err := r.bytesArg(args[1])
 		if err != nil {
 			return Value{}, err
@@ -678,7 +678,7 @@ func bytesTranslateGo(r *Runtime, args []Value) (Value, error) {
 		}
 		out = append(out, c)
 	}
-	return r.newBytesKind(args[0][0], string(out))
+	return r.newBytesKind(args[0].Kind, string(out))
 }
 
 func bytearrayTranslateGo(r *Runtime, args []Value) (Value, error) { return bytesTranslateGo(r, args) }
@@ -702,10 +702,10 @@ func bytesSplitAt(r *Runtime, args []Value, name string, last bool) (Value, erro
 		return Value{}, err
 	}
 	sep, maxsplit := None, Int(-1)
-	if len(args) > 1 && args[1][0] != model.KUnbound {
+	if len(args) > 1 && args[1].Kind != model.KUnbound {
 		sep = args[1]
 	}
-	if len(args) > 2 && args[2][0] != model.KUnbound {
+	if len(args) > 2 && args[2].Kind != model.KUnbound {
 		maxsplit = args[2]
 	}
 	n, err := r.clinicSsize(maxsplit)
@@ -715,9 +715,9 @@ func bytesSplitAt(r *Runtime, args []Value, name string, last bool) (Value, erro
 	s := r.bytesOf(args[0])
 	var parts []string
 	switch {
-	case sep[0] == model.KNone && last:
+	case sep.Kind == model.KNone && last:
 		parts = rsplit(s, "", bytesSpaceRune, n)
-	case sep[0] == model.KNone:
+	case sep.Kind == model.KNone:
 		parts = bytesSplit(s, n)
 	default:
 		sp, err := r.bytesArg(sep)
@@ -738,7 +738,7 @@ func bytesSplitAt(r *Runtime, args []Value, name string, last bool) (Value, erro
 	}
 	out := make([]Value, len(parts))
 	for i, p := range parts {
-		if out[i], err = r.newBytesKind(args[0][0], p); err != nil {
+		if out[i], err = r.newBytesKind(args[0].Kind, p); err != nil {
 			return Value{}, err
 		}
 	}
@@ -773,7 +773,7 @@ func expandtabsAt(r *Runtime, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	tab := 8
-	if len(args) > 1 && args[1][0] != model.KUnbound {
+	if len(args) > 1 && args[1].Kind != model.KUnbound {
 		var err error
 		if tab, err = r.clinicInt(args[1]); err != nil {
 			return Value{}, err
@@ -801,7 +801,7 @@ func expandtabsAt(r *Runtime, args []Value) (Value, error) {
 			col++
 		}
 	}
-	return r.newBytesKind(args[0][0], b.String())
+	return r.newBytesKind(args[0].Kind, b.String())
 }
 
 func bytesSplitlinesGo(r *Runtime, args []Value) (Value, error)     { return splitlinesAt(r, args) }
@@ -812,7 +812,7 @@ func splitlinesAt(r *Runtime, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	keep := false
-	if len(args) > 1 && args[1][0] != model.KUnbound {
+	if len(args) > 1 && args[1].Kind != model.KUnbound {
 		t, err := r.truth(args[1])
 		if err != nil {
 			return Value{}, err
@@ -838,7 +838,7 @@ func splitlinesAt(r *Runtime, args []Value) (Value, error) {
 		if keep {
 			end = j
 		}
-		v, err := r.newBytesKind(args[0][0], s[i:end])
+		v, err := r.newBytesKind(args[0].Kind, s[i:end])
 		if err != nil {
 			return Value{}, err
 		}

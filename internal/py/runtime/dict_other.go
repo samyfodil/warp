@@ -11,7 +11,7 @@ func dictGetGo(r *Runtime, args []Value) (Value, error) {
 	if err := unpackTuple("get", args[1:], 1, 2); err != nil {
 		return Value{}, err
 	}
-	v, ok, err := r.dictGet(mem.Ref(args[0][1]), args[1])
+	v, ok, err := r.dictGet(mem.Ref(args[0].Payload), args[1])
 	if err != nil || ok {
 		return v, err
 	}
@@ -25,14 +25,14 @@ func dictSetdefaultGo(r *Runtime, args []Value) (Value, error) {
 	if err := unpackTuple("setdefault", args[1:], 1, 2); err != nil {
 		return Value{}, err
 	}
-	return r.dictSetdefault(mem.Ref(args[0][1]), args[1], args[2:])
+	return r.dictSetdefault(mem.Ref(args[0].Payload), args[1], args[2:])
 }
 
 func dictPopGo(r *Runtime, args []Value) (Value, error) {
 	if err := unpackTuple("pop", args[1:], 1, 2); err != nil {
 		return Value{}, err
 	}
-	v, ok, err := r.dictTake(mem.Ref(args[0][1]), args[1])
+	v, ok, err := r.dictTake(mem.Ref(args[0].Payload), args[1])
 	switch {
 	case err != nil:
 		return Value{}, err

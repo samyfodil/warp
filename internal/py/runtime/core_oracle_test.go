@@ -125,7 +125,7 @@ func TestCoreOracle(t *testing.T) {
 			fmt.Fprintf(&s, "answered %s", r.repr(v))
 		}
 		for _, a := range args {
-			if a[0] == 0 {
+			if a.Kind == 0 {
 				s.WriteString(" | absent")
 				continue
 			}
@@ -147,8 +147,8 @@ func TestCoreOracle(t *testing.T) {
 			}
 			var id uint64
 			if !coreModules[key[0]] {
-				if m := fresh(key[0] + "." + key[1] + ","); m[0][0] == model.KBuiltin {
-					id = m[0][1]
+				if m := fresh(key[0] + "." + key[1] + ","); m[0].Kind == model.KBuiltin {
+					id = m[0].Payload
 				}
 			}
 			for _, self := range selves {

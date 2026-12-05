@@ -122,11 +122,11 @@ func strAffixAt(r *Runtime, args []Value, name string, test func(s, p string) bo
 	if lo <= hi {
 		s = runeStr(rs[lo:hi])
 	}
-	if u := r.unwrap(args[1]); u[0] != value.KindString && u[0] != model.KTuple {
+	if u := r.unwrap(args[1]); u.Kind != value.KindString && u.Kind != model.KTuple {
 		return Value{}, raise("TypeError", "%s first arg must be str or a tuple of str, not %s", name, r.typeName(args[1]))
 	}
 	cands := []Value{args[1]}
-	if r.unwrap(args[1])[0] == model.KTuple {
+	if r.unwrap(args[1]).Kind == model.KTuple {
 		cands, _ = r.items(r.unwrap(args[1]))
 	}
 	for _, c := range cands {
@@ -155,7 +155,7 @@ func strStripAt(r *Runtime, args []Value, name string, left, right bool) (Value,
 	}
 	s := strSelf(r, args)
 	cut := func(c rune) bool { return isPySpace(c) }
-	if len(args) == 2 && args[1][0] != model.KNone {
+	if len(args) == 2 && args[1].Kind != model.KNone {
 		chars, ok := r.strValue(args[1])
 		if !ok {
 			return Value{}, raise("TypeError", "%s arg must be None or str", name)
@@ -320,7 +320,7 @@ func strSplitAt(r *Runtime, args []Value, name string, last bool) (Value, error)
 	}
 	s := strSelf(r, args)
 	var parts []string
-	if len(args) == 1 || args[1][0] == model.KNone {
+	if len(args) == 1 || args[1].Kind == model.KNone {
 		if last {
 			parts = rsplit(s, "", isPySpace, n)
 		} else {
@@ -354,7 +354,7 @@ func strJoinGo(r *Runtime, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	seq := args[1]
-	if seq[0] != model.KList && seq[0] != model.KTuple {
+	if seq.Kind != model.KList && seq.Kind != model.KTuple {
 		var err error
 		if seq, err = r.joinSeq(seq); err != nil {
 			return Value{}, err
@@ -364,7 +364,7 @@ func strJoinGo(r *Runtime, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	if len(xs) == 1 && xs[0][0] == value.KindString {
+	if len(xs) == 1 && xs[0].Kind == value.KindString {
 		return xs[0], nil
 	}
 	parts := make([]string, len(xs))

@@ -16,7 +16,7 @@ func strNoArgs(r *Runtime, args []Value, name string) (string, error) {
 	if len(args) != 1 {
 		return "", raise("TypeError", "str.%s() takes no arguments (%d given)", name, len(args)-1)
 	}
-	return r.m.ReadString(mem.Ref(args[0][1])), nil
+	return r.m.ReadString(mem.Ref(args[0].Payload)), nil
 }
 
 func strAllGo(r *Runtime, args []Value, name string, test func(c rune) bool, empty bool) (Value, error) {
@@ -176,7 +176,7 @@ func strPadGo(r *Runtime, args []Value, name string, align byte) (Value, error) 
 		}
 		fill, _ = decodeRune(f)
 	}
-	s := r.m.ReadString(mem.Ref(args[0][1]))
+	s := r.m.ReadString(mem.Ref(args[0].Payload))
 	if w <= runeCount(s) {
 		return args[0], nil
 	}
@@ -217,7 +217,7 @@ func strZfillGo(r *Runtime, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	s := r.m.ReadString(mem.Ref(args[0][1]))
+	s := r.m.ReadString(mem.Ref(args[0].Payload))
 	if w <= runeCount(s) {
 		return args[0], nil
 	}

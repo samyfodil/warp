@@ -54,8 +54,8 @@ func intSelfGo(method string, args []Value) (Value, error) {
 	if err := methodArgs("int", method, args); err != nil {
 		return Value{}, err
 	}
-	if args[0][0] == model.KBool {
-		return Int(int64(args[0][1])), nil
+	if args[0].Kind == model.KBool {
+		return Int(int64(args[0].Payload)), nil
 	}
 	return args[0], nil
 }
@@ -80,7 +80,7 @@ func floatIsIntegerGo(r *Runtime, args []Value) (Value, error) {
 	if err := methodArgs("float", "is_integer", args); err != nil {
 		return Value{}, err
 	}
-	f := math.Float64frombits(args[0][1])
+	f := math.Float64frombits(args[0].Payload)
 	return Bool(f == math.Trunc(f) && !math.IsInf(f, 0)), nil
 }
 
@@ -151,7 +151,7 @@ func floatToIntGo(r *Runtime, name string, args []Value, f func(float64) float64
 	if err := methodArgs("float", name, args); err != nil {
 		return Value{}, err
 	}
-	x := math.Float64frombits(args[0][1])
+	x := math.Float64frombits(args[0].Payload)
 	switch {
 	case math.IsNaN(x):
 		return Value{}, raise("ValueError", "cannot convert float NaN to integer")
@@ -177,7 +177,7 @@ func floatAsIntegerRatioGo(r *Runtime, args []Value) (Value, error) {
 	if err := methodArgs("float", "as_integer_ratio", args); err != nil {
 		return Value{}, err
 	}
-	f := math.Float64frombits(args[0][1])
+	f := math.Float64frombits(args[0].Payload)
 	switch {
 	case math.IsNaN(f):
 		return Value{}, raise("ValueError", "cannot convert NaN to integer ratio")
@@ -200,7 +200,7 @@ func floatHexGo(r *Runtime, args []Value) (Value, error) {
 	if err := methodArgs("float", "hex", args); err != nil {
 		return Value{}, err
 	}
-	return r.newStr(floatHex(math.Float64frombits(args[0][1])))
+	return r.newStr(floatHex(math.Float64frombits(args[0].Payload)))
 }
 
 func absGo(r *Runtime, args []Value) (Value, error) {
