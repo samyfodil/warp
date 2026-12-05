@@ -23,6 +23,8 @@ type instance struct {
 	funcImports []source
 }
 
+func (*instance) IsWasmModule() bool { return false }
+
 var (
 	exportsKey    = js.NewPrivate("WebAssembly.Instance exports")
 	wasmExportKey = js.NewPrivate("WebAssembly exported function")

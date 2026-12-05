@@ -21,6 +21,8 @@ type memoryObj struct {
 	hasBuf bool
 }
 
+func (*memoryObj) IsWasmModule() bool { return false }
+
 var bufferKey = js.NewPrivate("WebAssembly.Memory buffer")
 
 const maxPages = 65536

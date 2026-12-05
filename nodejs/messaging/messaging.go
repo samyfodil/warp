@@ -74,6 +74,7 @@ type message struct {
 	arrayBuffers  []js.Value
 	sabs          []js.Value
 	transferables []transferData
+	wasmModules   []Cloneable
 	close         bool
 }
 
@@ -480,6 +481,17 @@ func (d *serializer) WriteHostObject(_ *js.ValueSerializer, o js.Value) error {
 	return b.dataCloneError(cloneUnsupported)
 }
 
+// GetWasmModuleTransferID is node's: the module goes in the message's list of modules.
+func (d *serializer) GetWasmModuleTransferID(_ *js.ValueSerializer, module js.Value) (uint32, bool, error) {
+	data, _ := d.b.r.HostData(module)
+	c, ok := data.(Cloneable)
+	if !ok {
+		return 0, false, nil
+	}
+	d.m.wasmModules = append(d.m.wasmModules, c)
+	return uint32(len(d.m.wasmModules) - 1), true, nil
+}
+
 func (d *serializer) GetSharedArrayBufferID(_ *js.ValueSerializer, sab js.Value) (uint32, error) {
 	for i, s := range d.m.sabs {
 		if s.SameAs(sab) {
@@ -764,6 +776,14 @@ type deserializer struct {
 	js.DeserializerDelegateDefaults
 	hosts []js.Value
 	sabs  []js.Value
+	wasm  []Cloneable
+}
+
+func (d *deserializer) GetWasmModuleFromID(vd *js.ValueDeserializer, id uint32) (js.Value, error) {
+	if int(id) >= len(d.wasm) {
+		return d.DeserializerDelegateDefaults.GetWasmModuleFromID(vd, id)
+	}
+	return d.wasm[id].Clone(vd.Runtime())
 }
 
 func (d *deserializer) ReadHostObject(vd *js.ValueDeserializer) (js.Value, error) {
@@ -853,7 +873,7 @@ func (b *state) deserialize(m *message, portList bool) (value, ports js.Value, e
 			return js.Value{}, js.Value{}, err
 		}
 	}
-	vd := r.NewValueDeserializer(m.data, &deserializer{hosts: hosts, sabs: m.sabs})
+	vd := r.NewValueDeserializer(m.data, &deserializer{hosts: hosts, sabs: m.sabs, wasm: m.wasmModules})
 	for i, ab := range m.arrayBuffers {
 		vd.TransferArrayBuffer(uint32(i), ab)
 	}

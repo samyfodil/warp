@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/nodejs/internal/nodetest"
+	_ "github.com/samyfodil/warp/nodejs/node"
 )
 
 // Modules, instances, exports, traps, memory growth and detach, globals, tables, linking errors and
@@ -17,3 +18,6 @@ func TestContextWebAssemblyAgainstNode(t *testing.T) { nodetest.Check(t, "testda
 func TestContextCodeGenerationAgainstNode(t *testing.T) {
 	nodetest.Check(t, "testdata/codegen.js", nil)
 }
+
+// Clones of WebAssembly objects: modules to the same runtime and through a port; the others throw.
+func TestCloneAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/clone.js", nil) }

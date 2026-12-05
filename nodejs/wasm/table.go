@@ -19,6 +19,8 @@ type tableObj struct {
 	shim wa.Module
 }
 
+func (*tableObj) IsWasmModule() bool { return false }
+
 const maxTableInitial = 10000000
 
 func (s *realm) tableOf(v js.Value) (*tableObj, bool) {

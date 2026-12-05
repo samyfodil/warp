@@ -11,10 +11,31 @@ import (
 )
 
 // module is a WebAssembly.Module's Go data: wazy's compiled module and its decoded sections (for
-// the import and export descriptors, the custom sections and the import types linking needs).
+// the import and export descriptors, the custom sections and the import types linking needs), and
+// its bytes, which another runtime a message carries it to compiles.
 type module struct {
 	compiled wazy.CompiledModule
 	decoded  *binary.Module
+	wire     []byte
+	owner    *state
+}
+
+func (*module) IsWasmModule() bool { return true }
+
+// Clone is the module a message carries (V8's WasmModuleObject::FromCompiledModule): in its own
+// runtime another Module over the same compiled module, in another the same bytes compiled there.
+func (m *module) Clone(r *js.Runtime) (js.Value, error) {
+	s, err := get(r)
+	if err != nil {
+		return js.Value{}, err
+	}
+	c := m
+	if s != m.owner {
+		if c, err = s.main.compileBytes(m.wire); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return s.main.moduleObject(c, s.main.module.proto)
 }
 
 // compileBytes compiles a module; it runs off the loop for compile and instantiate.
@@ -30,7 +51,7 @@ func (s *realm) compileBytes(b []byte) (*module, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &module{compiled: compiled, decoded: decoded}, nil
+	return &module{compiled: compiled, decoded: decoded, wire: b, owner: s.state}, nil
 }
 
 // checkHeader reports a bad preamble in V8's words.

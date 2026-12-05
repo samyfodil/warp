@@ -14,6 +14,8 @@ type globalObj struct {
 	src source
 }
 
+func (*globalObj) IsWasmModule() bool { return false }
+
 var globalTypes = map[string]binary.ValueType{
 	"i32": tI32, "i64": tI64, "f32": tF32, "f64": tF64, "externref": tExternref, "anyfunc": tFuncref, "funcref": tFuncref,
 }

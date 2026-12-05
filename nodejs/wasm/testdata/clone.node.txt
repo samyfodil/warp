@@ -1,0 +1,15 @@
+clone [ true, true, 42, [ { name: 'f', kind: 'function' } ] ]
+twice [ true, true ]
+v8 module <Buffer ff 0f>
+v8 in array <Buffer ff 0f 41 02 49 02 24 00 02>
+v8 module rt throws Error undefined Unable to deserialize cloned data.
+v8 memory throws Error undefined #<Memory> could not be cloned.
+memory throws DataCloneError 25 #<Memory> could not be cloned.
+memory in obj throws DataCloneError 25 #<Memory> could not be cloned.
+instance throws DataCloneError 25 #<Instance> could not be cloned.
+exports throws DataCloneError 25 function 0() { [native code] } could not be cloned.
+func throws DataCloneError 25 function 0() { [native code] } could not be cloned.
+global throws DataCloneError 25 #<Global> could not be cloned.
+table throws DataCloneError 25 #<Table> could not be cloned.
+transfer module throws DataCloneError 25 Found invalid value in transferList.
+port true true 42
