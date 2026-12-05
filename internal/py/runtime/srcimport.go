@@ -817,11 +817,19 @@ func (r *Runtime) bootstrapImport() error {
 	if _, err := r.importModule("builtins"); err != nil {
 		return err
 	}
-	imp, err := r.importModule("_imp")
+	// init_importlib's order, which -v shows.
+	verbose := r.opts.Config.Flags.Verbose > 0
+	if verbose {
+		r.writeStderr("import _frozen_importlib # frozen\n")
+	}
+	b, err := r.importModule("_frozen_importlib")
 	if err != nil {
 		return err
 	}
-	b, err := r.importModule("_frozen_importlib")
+	if verbose {
+		r.writeStderr("import _imp # builtin\n")
+	}
+	imp, err := r.importModule("_imp")
 	if err != nil {
 		return err
 	}

@@ -62,6 +62,7 @@ const (
 	ioHKEY           // winreg's PyHKEY (winregmod.go)
 	ioWinOverlapped  // _winapi's Overlapped (winapimod.go)
 	ioIOCPOverlapped // _overlapped's Overlapped (overlappedmod.go)
+	ioStdPrinter     // stderrprinter (stdprinter.go)
 )
 
 const pkIOState = "\x00PyIOState"

@@ -810,6 +810,9 @@ func (r *Runtime) Interact() error {
 // startUp does CPython's start-up before the program: the import system, then site unless -S.
 func (r *Runtime) startUp() error {
 	r.mainFile() // fixed before the program can change directory
+	if err := r.preliminaryStderr(); err != nil {
+		return r.fatalStartUp("_PySys_Create: can't initialize sys module", err)
+	}
 	if err := r.bootstrapImport(); err != nil {
 		return r.fatalStartUp("_PyImport_InitCore: failed to initialize importlib", err)
 	}
