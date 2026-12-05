@@ -1,0 +1,65 @@
+-- receivers and callbacks
+_final() TypeError undefined callback is not a function
+_final(cb) ok undefined
+_destroy(null) TypeError undefined callback is not a function
+_destroy(null, cb) ok undefined
+close() ok undefined
+close on undefined TypeError undefined Cannot read properties of undefined (reading 'destroy')
+flush on null TypeError undefined Cannot read properties of null (reading '_defaultFullFlushFlag')
+_transform(null) TypeError undefined Cannot read properties of null (reading 'Symbol(kFlushFlag)')
+_closed on undefined TypeError undefined Cannot read properties of undefined (reading '_handle')
+reset on null TypeError undefined Cannot read properties of null (reading '_handle')
+_processChunk with no handle TypeError undefined Cannot read properties of null (reading 'writeSync')
+-- no owner
+uncaught TypeError Cannot read properties of null (reading '_writeState')
+-- params
+Brotli string params TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('a')
+Brotli hex key TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+Brotli binary key taken RangeError ERR_BROTLI_INVALID_PARAM 0b1 is not a valid Brotli parameter
+Brotli BOM key TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+Brotli fraction key RangeError ERR_BROTLI_INVALID_PARAM 1.5 is not a valid Brotli parameter
+Brotli params getter TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+Brotli params read 4
+Zstd string params TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('a')
+Zstd hex key TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+Zstd binary key taken RangeError ERR_ZSTD_INVALID_PARAM 0b1 is not a valid zstd parameter
+Zstd BOM key TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+Zstd fraction key RangeError ERR_ZSTD_INVALID_PARAM 1.5 is not a valid zstd parameter
+Zstd params getter TypeError ERR_INVALID_ARG_TYPE The "options.params[key]" property must be of type number. Received type string ('x')
+Zstd params read 4
+-- deflateRaw windowBits 8
+frozen TypeError undefined Cannot assign to read only property 'windowBits' of object '#<Object>'
+rewritten 9
+-- option reads
+createGzip {"encoding":"utf8"} windowBits,windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,ownKeys,encoding
+createDeflate {} windowBits,windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,objectMode,writableObjectMode,ownKeys,info
+createInflate {"windowBits":15} windowBits,windowBits,windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,objectMode,writableObjectMode,ownKeys,windowBits,info
+createInflate {"windowBits":0} windowBits,windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,objectMode,writableObjectMode,ownKeys,windowBits,info
+createInflate {} windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,objectMode,writableObjectMode,ownKeys,info
+createDeflateRaw {"windowBits":9} windowBits,windowBits,windowBits,windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,objectMode,writableObjectMode,ownKeys,windowBits,info
+createGzip {"objectMode":true,"writableObjectMode":true} windowBits,windowBits,level,memLevel,strategy,dictionary,chunkSize,flush,finishFlush,maxOutputLength,encoding,objectMode,ownKeys,objectMode,writableObjectMode
+-- zstd classes
+ZstdCompress false false false
+ZstdDecompress false false false
+Zstd false false false
+-- sync error in the main script
+main script caught end tick
+-- sync error in an uncaught exception handler
+uncaught handler caught end tick
+-- sync error in an fs callback
+fs callback caught end tick
+-- sync error in an immediate
+immediate caught end tick
+-- sync error in a tick
+tick caught end tick
+-- sync error in a promise job
+promise job caught end tick
+-- sync error in a crypto callback
+randomBytes caught end tick
+-- sync error in a pbkdf2 callback
+pbkdf2 caught end tick
+-- sync error in a dns callback
+lookup caught end tick
+-- sync error after WebAssembly.compile
+wasm caught end tick
+all done

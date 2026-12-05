@@ -3,7 +3,6 @@ package zlib
 import (
 	"encoding/binary"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/samyfodil/warp/js"
@@ -42,6 +41,15 @@ func (m *zmod) constructor(name string, length int, parent js.Value, fn js.Func)
 	return
 }
 
+// class is constructor for one of node's classes, whose prototype property is not writable.
+func (m *zmod) class(name string, length int, parent js.Value, fn js.Func) (ctor js.Value, err error) {
+	ctor, proto, err := m.constructor(name, length, parent, fn)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return ctor, ctor.DefineDataProperty("prototype", proto, false, false, false)
+}
+
 // zlibBase is the ZlibBase constructor and its prototype.
 func (m *zmod) zlibBase() (ctor js.Value, err error) {
 	r := m.r
@@ -67,7 +75,7 @@ func (m *zmod) zlibBase() (ctor js.Value, err error) {
 		return
 	}
 	closed, err := r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) {
-		h, err := c.This.Get("_handle")
+		h, err := m.get(c.This, "_handle")
 		return m.bool(!h.ToBoolean()), err
 	})
 	if err != nil {
@@ -82,23 +90,26 @@ func (m *zmod) zlibBase() (ctor js.Value, err error) {
 		fn     js.Func
 	}{
 		{"reset", 0, func(c js.FunctionCall) (js.Value, error) {
-			h, err := c.This.Get("_handle")
+			h, err := m.get(c.This, "_handle")
 			if err != nil {
 				return js.Value{}, err
 			}
 			if err := m.internalAssert(h.ToBoolean(), "zlib binding closed"); err != nil {
 				return js.Value{}, err
 			}
-			return invoke(h, "reset")
+			return m.invoke(h, "reset")
 		}},
 		{"_flush", 1, func(c js.FunctionCall) (js.Value, error) {
 			empty, err := m.newBuffer("alloc", m.num(0))
 			if err != nil {
 				return js.Value{}, err
 			}
-			return invoke(c.This, "_transform", empty, m.str(""), c.Argument(0))
+			return m.invoke(c.This, "_transform", empty, m.str(""), c.Argument(0))
 		}},
-		{"_final", 1, func(c js.FunctionCall) (js.Value, error) { return c.Argument(0).Call(js.Value{}) }},
+		{"_final", 1, func(c js.FunctionCall) (js.Value, error) {
+			_, err := m.call(c.Argument(0), "callback", js.Value{})
+			return js.Value{}, err
+		}},
 		{"flush", 2, m.flush},
 		{"close", 1, func(c js.FunctionCall) (js.Value, error) {
 			if c.Argument(0).ToBoolean() {
@@ -106,13 +117,15 @@ func (m *zmod) zlibBase() (ctor js.Value, err error) {
 					return js.Value{}, err
 				}
 			}
-			return invoke(c.This, "destroy")
+			_, err := m.invoke(c.This, "destroy")
+			return js.Value{}, err
 		}},
 		{"_destroy", 2, func(c js.FunctionCall) (js.Value, error) {
 			if err := m.closeEngine(c.This); err != nil {
 				return js.Value{}, err
 			}
-			return c.Argument(1).Call(js.Value{}, c.Argument(0))
+			_, err := m.call(c.Argument(1), "callback", js.Value{}, c.Argument(0))
+			return js.Value{}, err
 		}},
 		{"_transform", 3, m.transformChunk},
 		{"_processChunk", 3, func(c js.FunctionCall) (js.Value, error) {
@@ -142,13 +155,13 @@ func (m *zmod) flush(c js.FunctionCall) (js.Value, error) {
 	this, kind, callback := c.This, c.Argument(0), c.Argument(1)
 	if kind.IsFunction() || kind.IsUndefined() && !callback.ToBoolean() {
 		callback = kind
-		full, err := this.Get("_defaultFullFlushFlag")
+		full, err := m.get(this, "_defaultFullFlushFlag")
 		if err != nil {
 			return js.Value{}, err
 		}
 		kind = full
 	}
-	finished, err := this.Get("writableFinished")
+	finished, err := m.get(this, "writableFinished")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -158,13 +171,13 @@ func (m *zmod) flush(c js.FunctionCall) (js.Value, error) {
 		}
 		return js.Value{}, nil
 	}
-	ended, err := this.Get("writableEnded")
+	ended, err := m.get(this, "writableEnded")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if ended.ToBoolean() {
 		if callback.ToBoolean() {
-			_, err = invoke(this, "once", m.str("end"), callback)
+			_, err = m.invoke(this, "once", m.str("end"), callback)
 		}
 		return js.Value{}, err
 	}
@@ -172,37 +185,37 @@ func (m *zmod) flush(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = invoke(this, "write", chunk, m.str(""), callback)
+	_, err = m.invoke(this, "write", chunk, m.str(""), callback)
 	return js.Value{}, err
 }
 
 // transformChunk is ZlibBase.prototype._transform(chunk, encoding, cb).
 func (m *zmod) transformChunk(c js.FunctionCall) (js.Value, error) {
 	this, chunk := c.This, c.Argument(0)
-	flag, err := numberOf(this, "_defaultFlushFlag")
+	flag, err := m.numberOf(this, "_defaultFlushFlag")
 	if err != nil {
 		return js.Value{}, err
 	}
-	if carried, err := chunk.GetKey(m.kFlushFlag); err != nil {
+	if carried, err := m.getKey(chunk, m.kFlushFlag); err != nil {
 		return js.Value{}, err
 	} else if carried.IsNumber() {
 		flag, _ = carried.ToNumber()
 	}
-	ended, err := this.Get("writableEnded")
+	ended, err := m.get(this, "writableEnded")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if ended.ToBoolean() {
-		length, err := numberOf(this, "writableLength")
+		length, err := m.numberOf(this, "writableLength")
 		if err != nil {
 			return js.Value{}, err
 		}
-		size, err := numberOf(chunk, "byteLength")
+		size, err := m.numberOf(chunk, "byteLength")
 		if err != nil {
 			return js.Value{}, err
 		}
 		if length == size {
-			finish, err := numberOf(this, "_finishFlushFlag")
+			finish, err := m.numberOf(this, "_finishFlushFlag")
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -223,17 +236,28 @@ func (m *zmod) zlibInit(this, opts js.Value, mode int) error {
 	strategy := constant("Z_DEFAULT_STRATEGY")
 	dictionary := js.Value{}
 	if opts.ToBoolean() {
+		// (opts.windowBits == null || opts.windowBits === 0) && inflating, reading as node does.
 		wb, err := opts.Get("windowBits")
 		if err != nil {
 			return err
 		}
+		zero := wb.IsNullish()
+		if !zero {
+			if wb, err = opts.Get("windowBits"); err != nil {
+				return err
+			}
+			zero = isNumber(wb, 0)
+		}
 		inflating := mode == int(constant("INFLATE")) || mode == int(constant("GUNZIP")) || mode == int(constant("UNZIP"))
-		if f, _ := wb.ToNumber(); inflating && (wb.IsNullish() || wb.IsNumber() && f == 0) {
+		if zero && inflating {
 			windowBits = 0
 		} else {
 			min := constant("Z_MIN_WINDOWBITS")
 			if mode == int(constant("GZIP")) {
 				min++
+			}
+			if wb, err = opts.Get("windowBits"); err != nil {
+				return err
 			}
 			if windowBits, err = m.checkRangesOrGetDefault(wb, "options.windowBits", min,
 				constant("Z_MAX_WINDOWBITS"), windowBits); err != nil {
@@ -285,7 +309,7 @@ func (m *zmod) zlibInit(this, opts js.Value, mode int) error {
 	if err := this.SetValue("_writeState", state); err != nil {
 		return err
 	}
-	if _, err := invoke(handle, "init", m.num(windowBits), m.num(level), m.num(memLevel), m.num(strategy),
+	if _, err := m.invoke(handle, "init", m.num(windowBits), m.num(level), m.num(memLevel), m.num(strategy),
 		state, m.processCB, dictionary); err != nil {
 		return err
 	}
@@ -323,11 +347,11 @@ func (m *zmod) params(c js.FunctionCall) (js.Value, error) {
 	if _, err := m.checkRangesOrGetDefault(strategy, "strategy", constant("Z_DEFAULT_STRATEGY"), constant("Z_FIXED"), 0); err != nil {
 		return js.Value{}, err
 	}
-	curLevel, err := this.Get("_level")
+	curLevel, err := m.get(this, "_level")
 	if err != nil {
 		return js.Value{}, err
 	}
-	curStrategy, err := this.Get("_strategy")
+	curStrategy, err := m.get(this, "_strategy")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -340,7 +364,7 @@ func (m *zmod) params(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		_, err = invoke(this, "flush", m.num(constant("Z_SYNC_FLUSH")), after)
+		_, err = m.invoke(this, "flush", m.num(constant("Z_SYNC_FLUSH")), after)
 		return js.Value{}, err
 	}
 	return js.Value{}, m.nextTick(callback)
@@ -357,11 +381,14 @@ func (m *zmod) paramSet(opts, array js.Value, maxParam int, invalid string) erro
 	for i := 0; i+4 <= len(b); i += 4 {
 		binary.LittleEndian.PutUint32(b[i:], math.MaxUint32)
 	}
-	if !opts.ToBoolean() {
+	if opts.IsNullish() {
 		return nil
 	}
 	params, err := opts.Get("params")
-	if err != nil || !params.ToBoolean() || !params.IsObject() {
+	if err != nil || !params.ToBoolean() {
+		return err
+	}
+	if params, err = opts.Get("params"); err != nil {
 		return err
 	}
 	keys, err := params.Keys()
@@ -369,18 +396,15 @@ func (m *zmod) paramSet(opts, array js.Value, maxParam int, invalid string) erro
 		return err
 	}
 	for _, origKey := range keys {
-		key, convErr := strconv.ParseFloat(strings.TrimSpace(origKey), 64)
-		if origKey == "" {
-			key, convErr = 0, nil
+		key, err := m.str(origKey).ToNumber()
+		if err != nil {
+			return err
 		}
-		var taken bool
-		if convErr == nil && key >= 0 && key <= float64(maxParam) && key == math.Trunc(key) {
-			taken = int32(binary.LittleEndian.Uint32(b[int(key)*4:])) != -1
-		}
-		if convErr != nil || key < 0 || key > float64(maxParam) || key != math.Trunc(key) || taken || math.IsNaN(key) {
+		if !(key >= 0 && key <= float64(maxParam)) || key != math.Trunc(key) ||
+			binary.LittleEndian.Uint32(b[int(key)*4:]) != math.MaxUint32 {
 			return nerrors.Throw(nerrors.NewKind(r, "RangeError", invalid, "%s is not a valid %s parameter", origKey, invalidName(invalid)))
 		}
-		value, err := params.Get(origKey)
+		value, err := m.param(opts, origKey)
 		if err != nil {
 			return err
 		}
@@ -393,6 +417,9 @@ func (m *zmod) paramSet(opts, array js.Value, maxParam int, invalid string) erro
 				n = 1
 			}
 		default:
+			if value, err = m.param(opts, origKey); err != nil {
+				return err
+			}
 			return nerrors.ArgType(r, "options.params[key]", []string{"number"}, value)
 		}
 		binary.LittleEndian.PutUint32(b[int(key)*4:], toUint32(n))
@@ -400,11 +427,29 @@ func (m *zmod) paramSet(opts, array js.Value, maxParam int, invalid string) erro
 	return nil
 }
 
+// param is opts.params[key], read afresh each time as node's code reads it.
+func (m *zmod) param(opts js.Value, key string) (js.Value, error) {
+	params, err := opts.Get("params")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.get(params, key)
+}
+
 func invalidName(code string) string {
 	if code == "ERR_ZSTD_INVALID_PARAM" {
 		return "zstd"
 	}
 	return "Brotli"
+}
+
+// isNumber is v === f.
+func isNumber(v js.Value, f float64) bool {
+	if !v.IsNumber() {
+		return false
+	}
+	n, _ := v.ToNumber()
+	return n == f
 }
 
 // toUint32 is ToUint32 of a number.
@@ -436,7 +481,7 @@ func (m *zmod) brotliInit(this, opts js.Value, mode int) error {
 	if err := this.SetValue("_writeState", state); err != nil {
 		return err
 	}
-	if _, err := invoke(handle, "init", m.brotliParams, state, m.processCB); err != nil {
+	if _, err := m.invoke(handle, "init", m.brotliParams, state, m.processCB); err != nil {
 		return err
 	}
 	return m.base(this, opts, mode, handle, constant("BROTLI_OPERATION_PROCESS"),
@@ -482,7 +527,7 @@ func (m *zmod) zstdInit(this, opts js.Value, mode int, params js.Value, maxParam
 	if err != nil {
 		return err
 	}
-	if _, err := invoke(handle, "init", params, pledged, state, m.processCB); err != nil {
+	if _, err := m.invoke(handle, "init", params, pledged, state, m.processCB); err != nil {
 		return err
 	}
 	if err := m.base(this, opts, mode, handle, constant("ZSTD_e_continue"), constant("ZSTD_e_end"), constant("ZSTD_e_flush")); err != nil {
@@ -564,8 +609,8 @@ func (m *zmod) exports() (js.Value, error) {
 				if err != nil {
 					return err
 				}
-				if f, _ := wb.ToNumber(); wb.IsNumber() && f == 8 {
-					return opts.Set("windowBits", 9)
+				if isNumber(wb, 8) {
+					return goutil.Set(r, opts, m.str("windowBits"), m.num(9)) // strict mode: a failed write throws
 				}
 			}
 			return nil
@@ -612,7 +657,7 @@ func (m *zmod) exports() (js.Value, error) {
 		if f.params == "d" {
 			params, maxParam = m.zstdDParams, m.maxZstdD
 		}
-		ctor, _, err := m.constructor(f.name, 1, zstdCtor, func(c js.FunctionCall) (js.Value, error) {
+		ctor, err := m.class(f.name, 1, zstdCtor, func(c js.FunctionCall) (js.Value, error) {
 			if c.NewTarget.IsUndefined() {
 				return js.Value{}, r.ThrowTypeError("Class constructor %s cannot be invoked without 'new'", f.name)
 			}
@@ -668,7 +713,7 @@ func mustGet(o js.Value, key string) js.Value {
 // zstdClass is the Zstd base class, one a `new` makes.
 func (m *zmod) zstdClass(base js.Value) (js.Value, error) {
 	r := m.r
-	ctor, _, err := m.constructor("Zstd", 4, base, func(c js.FunctionCall) (js.Value, error) {
+	return m.class("Zstd", 4, base, func(c js.FunctionCall) (js.Value, error) {
 		if c.NewTarget.IsUndefined() {
 			return js.Value{}, r.ThrowTypeError("Class constructor Zstd cannot be invoked without 'new'")
 		}
@@ -682,7 +727,6 @@ func (m *zmod) zstdClass(base js.Value) (js.Value, error) {
 		}
 		return js.Value{}, m.zstdInit(c.This, c.Argument(0), int(mode), c.Argument(2), int(maxParam))
 	})
-	return ctor, err
 }
 
 // defineJsref is the accessor node's JS puts on the Zlib handle prototype.
@@ -700,7 +744,7 @@ func (m *zmod) defineJsref() error {
 	if err != nil {
 		return err
 	}
-	get, err := r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) { return c.This.GetKey(m.ownerSym) })
+	get, err := r.NewScopedMethod("get", 0, func(c js.FunctionCall) (js.Value, error) { return m.getKey(c.This, m.ownerSym) })
 	if err != nil {
 		return err
 	}
@@ -736,7 +780,7 @@ func (m *zmod) crc32Function() (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return invoke(binding, "crc32", data, value)
+		return m.invoke(binding, "crc32", data, value)
 	})
 }
 

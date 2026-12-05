@@ -92,16 +92,37 @@ func (m *zmod) null() js.Value {
 
 func (m *zmod) bool(b bool) js.Value { return m.r.Bool(b) }
 
-func invoke(o js.Value, name string, args ...js.Value) (js.Value, error) {
-	f, err := o.Get(name)
+// get is strict-mode o[name]: reading off undefined or null throws V8's TypeError.
+func (m *zmod) get(o js.Value, name string) (js.Value, error) {
+	if o.IsNullish() {
+		return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", o.String(), name)
+	}
+	return o.Get(name)
+}
+
+// getKey is get for a symbol key.
+func (m *zmod) getKey(o, key js.Value) (js.Value, error) { return goutil.Get(m.r, o, key) }
+
+// call is f(...args) on this, with V8's TypeError naming expr when f is no function: what a program
+// passed or put in place of a function throws, as node's code does.
+func (m *zmod) call(f js.Value, expr string, this js.Value, args ...js.Value) (js.Value, error) {
+	if !f.IsFunction() {
+		return js.Value{}, m.r.ThrowTypeError("%s is not a function", expr)
+	}
+	return f.Call(this, args...)
+}
+
+// invoke is o[name](...args) as strict-mode JS runs it.
+func (m *zmod) invoke(o js.Value, name string, args ...js.Value) (js.Value, error) {
+	f, err := m.get(o, name)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return f.Call(o, args...)
+	return m.call(f, name, o, args...)
 }
 
-func numberOf(o js.Value, key string) (float64, error) {
-	v, err := o.Get(key)
+func (m *zmod) numberOf(o js.Value, key string) (float64, error) {
+	v, err := m.get(o, key)
 	if err != nil {
 		return 0, err
 	}
@@ -109,7 +130,7 @@ func numberOf(o js.Value, key string) (float64, error) {
 }
 
 func (m *zmod) isType(name string, v js.Value) (bool, error) {
-	r, err := invoke(m.types, name, v)
+	r, err := m.invoke(m.types, name, v)
 	return r.ToBoolean(), err
 }
 
@@ -128,7 +149,7 @@ func (m *zmod) isInstance(o, proto js.Value) (bool, error) {
 }
 
 func (m *zmod) nextTick(args ...js.Value) error {
-	_, err := invoke(m.process, "nextTick", args...)
+	_, err := m.invoke(m.process, "nextTick", args...)
 	return err
 }
 
@@ -180,7 +201,7 @@ func (m *zmod) internalAssert(ok bool, message string) error {
 }
 
 func (m *zmod) newBuffer(name string, args ...js.Value) (js.Value, error) {
-	return invoke(m.buffer, name, args...)
+	return m.invoke(m.buffer, name, args...)
 }
 
 func newZlib(r *js.Runtime) (*zmod, error) {
@@ -350,7 +371,7 @@ func (m *zmod) makeFunctions() error {
 // zlibOnError is the handle's onerror(message, errno, code): there is no way to recover, so the
 // stream is destroyed with node's generic error and remembers it.
 func (m *zmod) zlibOnError(c js.FunctionCall) (js.Value, error) {
-	self, err := c.This.GetKey(m.ownerSym)
+	self, err := m.getKey(c.This, m.ownerSym)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -364,7 +385,7 @@ func (m *zmod) zlibOnError(c js.FunctionCall) (js.Value, error) {
 	if err := e.SetValue("code", c.Argument(2)); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invoke(self, "destroy", e); err != nil {
+	if _, err := m.invoke(self, "destroy", e); err != nil {
 		return js.Value{}, err
 	}
 	return js.Value{}, self.SetKeyValue(m.kError, e)
@@ -424,7 +445,9 @@ func (m *zmod) base(this, opts js.Value, mode int, handle js.Value, flush, finis
 			if err != nil {
 				return err
 			}
-			strip = strip || v.ToBoolean()
+			if strip = v.ToBoolean(); strip {
+				break
+			}
 		}
 		if strip {
 			copied, err := r.NewObject()
@@ -501,12 +524,12 @@ func (m *zmod) base(this, opts js.Value, mode int, handle js.Value, flush, finis
 
 // closeEngine is _close(engine).
 func (m *zmod) closeEngine(engine js.Value) error {
-	handle, err := engine.Get("_handle")
+	handle, err := m.get(engine, "_handle")
 	if err != nil {
 		return err
 	}
 	if !handle.IsNullish() {
-		if _, err := invoke(handle, "close"); err != nil {
+		if _, err := m.invoke(handle, "close"); err != nil {
 			return err
 		}
 	}
@@ -514,22 +537,22 @@ func (m *zmod) closeEngine(engine js.Value) error {
 }
 
 func (m *zmod) processChunk(self, chunk js.Value, flushFlag float64, cb js.Value) error {
-	handle, err := self.Get("_handle")
+	handle, err := m.get(self, "_handle")
 	if err != nil {
 		return err
 	}
 	if !handle.ToBoolean() {
 		return m.nextTick(cb)
 	}
-	chunkSize, err := numberOf(self, "_chunkSize")
+	chunkSize, err := m.numberOf(self, "_chunkSize")
 	if err != nil {
 		return err
 	}
-	outOffset, err := numberOf(self, "_outOffset")
+	outOffset, err := m.numberOf(self, "_outOffset")
 	if err != nil {
 		return err
 	}
-	availIn, err := numberOf(chunk, "byteLength")
+	availIn, err := m.numberOf(chunk, "byteLength")
 	if err != nil {
 		return err
 	}
@@ -546,11 +569,11 @@ func (m *zmod) processChunk(self, chunk js.Value, flushFlag float64, cb js.Value
 			return err
 		}
 	}
-	outBuffer, err := self.Get("_outBuffer")
+	outBuffer, err := m.get(self, "_outBuffer")
 	if err != nil {
 		return err
 	}
-	_, err = invoke(handle, "write", flag, chunk, m.num(0), m.num(availIn), outBuffer, m.num(outOffset), m.num(availOut))
+	_, err = m.invoke(handle, "write", flag, chunk, m.num(0), m.num(availIn), outBuffer, m.num(outOffset), m.num(availOut))
 	return err
 }
 
@@ -563,31 +586,31 @@ func writeState(state js.Value, r *js.Runtime) (availOut, availIn float64) {
 
 func (m *zmod) processChunkSync(self, chunk js.Value, flushFlag float64) (js.Value, error) {
 	r := m.r
-	availInBefore, err := numberOf(chunk, "byteLength")
+	availInBefore, err := m.numberOf(chunk, "byteLength")
 	if err != nil {
 		return js.Value{}, err
 	}
-	chunkSize, err := numberOf(self, "_chunkSize")
+	chunkSize, err := m.numberOf(self, "_chunkSize")
 	if err != nil {
 		return js.Value{}, err
 	}
-	outOffset, err := numberOf(self, "_outOffset")
+	outOffset, err := m.numberOf(self, "_outOffset")
 	if err != nil {
 		return js.Value{}, err
 	}
-	maxOutput, err := numberOf(self, "_maxOutputLength")
+	maxOutput, err := m.numberOf(self, "_maxOutputLength")
 	if err != nil {
 		return js.Value{}, err
 	}
-	state, err := self.Get("_writeState")
+	state, err := m.get(self, "_writeState")
 	if err != nil {
 		return js.Value{}, err
 	}
-	handle, err := self.Get("_handle")
+	handle, err := m.get(self, "_handle")
 	if err != nil {
 		return js.Value{}, err
 	}
-	buffer, err := self.Get("_outBuffer")
+	buffer, err := m.get(self, "_outBuffer")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -599,7 +622,7 @@ func (m *zmod) processChunkSync(self, chunk js.Value, flushFlag float64) (js.Val
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invoke(self, "on", m.str("error"), onError); err != nil {
+	if _, err := m.invoke(self, "on", m.str("error"), onError); err != nil {
 		return js.Value{}, err
 	}
 	var (
@@ -612,7 +635,7 @@ func (m *zmod) processChunkSync(self, chunk js.Value, flushFlag float64) (js.Val
 		flag       = m.num(flushFlag)
 	)
 	for {
-		if _, err := invoke(handle, "writeSync", flag, chunk, m.num(inOff), m.num(availInBefore), buffer, m.num(offset), m.num(availOutBe)); err != nil {
+		if _, err := m.invoke(handle, "writeSync", flag, chunk, m.num(inOff), m.num(availInBefore), buffer, m.num(offset), m.num(availOutBe)); err != nil {
 			return js.Value{}, err
 		}
 		if e, err := box.GetIndex(0); err != nil {
@@ -620,7 +643,7 @@ func (m *zmod) processChunkSync(self, chunk js.Value, flushFlag float64) (js.Val
 		} else if e.ToBoolean() {
 			return js.Value{}, r.Throw(e)
 		}
-		if e, err := self.GetKey(m.kError); err != nil {
+		if e, err := m.getKey(self, m.kError); err != nil {
 			return js.Value{}, err
 		} else if e.ToBoolean() {
 			return js.Value{}, r.Throw(e)
@@ -629,7 +652,7 @@ func (m *zmod) processChunkSync(self, chunk js.Value, flushFlag float64) (js.Val
 		inDelta := availInBefore - availInAfter
 		inputRead += inDelta
 		if have := availOutBe - availOutAfter; have > 0 {
-			out, err := invoke(buffer, "slice", m.num(offset), m.num(offset+have))
+			out, err := m.invoke(buffer, "slice", m.num(offset), m.num(offset+have))
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -683,18 +706,16 @@ func (m *zmod) concat(buffers []js.Value, nread float64) (js.Value, error) {
 func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 	r := m.r
 	handle := c.This
-	self, err := handle.GetKey(m.ownerSym)
+	self, err := m.getKey(handle, m.ownerSym)
 	if err != nil {
 		return js.Value{}, err
 	}
-	finish := func() (js.Value, error) {
-		cb, err := handle.Get("cb")
-		if err != nil {
-			return js.Value{}, err
-		}
-		return cb.Call(handle)
+	finish := func() (js.Value, error) { return m.invoke(handle, "cb") }
+	state, err := m.get(self, "_writeState")
+	if err != nil {
+		return js.Value{}, err
 	}
-	destroyed, err := self.Get("destroyed")
+	destroyed, err := m.get(self, "destroyed")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -704,38 +725,34 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 		}
 		return finish()
 	}
-	state, err := self.Get("_writeState")
-	if err != nil {
-		return js.Value{}, err
-	}
 	availOutAfter, availInAfter := writeState(state, r)
-	availInBefore, err := numberOf(handle, "availInBefore")
+	availInBefore, err := m.numberOf(handle, "availInBefore")
 	if err != nil {
 		return js.Value{}, err
 	}
 	inDelta := availInBefore - availInAfter
-	written, err := numberOf(self, "bytesWritten")
+	written, err := m.numberOf(self, "bytesWritten")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if err := self.SetValue("bytesWritten", m.num(written+inDelta)); err != nil {
 		return js.Value{}, err
 	}
-	availOutBefore, err := numberOf(handle, "availOutBefore")
+	availOutBefore, err := m.numberOf(handle, "availOutBefore")
 	if err != nil {
 		return js.Value{}, err
 	}
-	outOffset, err := numberOf(self, "_outOffset")
+	outOffset, err := m.numberOf(self, "_outOffset")
 	if err != nil {
 		return js.Value{}, err
 	}
 	streamBufferIsFull := false
 	if have := availOutBefore - availOutAfter; have > 0 {
-		outBuffer, err := self.Get("_outBuffer")
+		outBuffer, err := m.get(self, "_outBuffer")
 		if err != nil {
 			return js.Value{}, err
 		}
-		out, err := invoke(outBuffer, "slice", m.num(outOffset), m.num(outOffset+have))
+		out, err := m.invoke(outBuffer, "slice", m.num(outOffset), m.num(outOffset+have))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -743,18 +760,18 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 		if err := self.SetValue("_outOffset", m.num(outOffset)); err != nil {
 			return js.Value{}, err
 		}
-		pushed, err := invoke(self, "push", out)
+		pushed, err := m.invoke(self, "push", out)
 		if err != nil {
 			return js.Value{}, err
 		}
 		streamBufferIsFull = !pushed.ToBoolean()
 	}
-	if destroyed, err = self.Get("destroyed"); err != nil {
+	if destroyed, err = m.get(self, "destroyed"); err != nil {
 		return js.Value{}, err
 	} else if destroyed.ToBoolean() {
 		return finish()
 	}
-	chunkSize, err := numberOf(self, "_chunkSize")
+	chunkSize, err := m.numberOf(self, "_chunkSize")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -774,7 +791,7 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 	if availOutAfter == 0 {
-		inOff, err := numberOf(handle, "inOff")
+		inOff, err := m.numberOf(handle, "inOff")
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -787,7 +804,7 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 		if !streamBufferIsFull {
 			return js.Value{}, m.writeAgain(self, handle)
 		}
-		oldRead, err := self.Get("_read")
+		oldRead, err := m.get(self, "_read")
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -802,7 +819,7 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, self.SetValue("_read", resume)
 	}
 	if availInAfter > 0 {
-		if _, err := invoke(self, "push", m.null()); err != nil {
+		if _, err := m.invoke(self, "push", m.null()); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -826,7 +843,7 @@ func (m *zmod) writeAgain(self, handle js.Value) error {
 		}
 		args = append(args, v)
 	}
-	_, err := invoke(handle, "write", args...)
+	_, err := m.invoke(handle, "write", args...)
 	return err
 }
 
@@ -851,7 +868,7 @@ func (m *zmod) resumeRead_(c js.FunctionCall) (js.Value, error) {
 	if err := m.writeAgain(self, handle); err != nil {
 		return js.Value{}, err
 	}
-	return invoke(self, "_read", c.Argument(0))
+	return m.invoke(self, "_read", c.Argument(0))
 }
 
 func (m *zmod) paramsAfterFlushCallback(c js.FunctionCall) (js.Value, error) {
@@ -859,7 +876,7 @@ func (m *zmod) paramsAfterFlushCallback(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	handle, err := self.Get("_handle")
+	handle, err := m.get(self, "_handle")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -874,10 +891,10 @@ func (m *zmod) paramsAfterFlushCallback(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invoke(handle, "params", level, strategy); err != nil {
+	if _, err := m.invoke(handle, "params", level, strategy); err != nil {
 		return js.Value{}, err
 	}
-	destroyed, err := self.Get("destroyed")
+	destroyed, err := m.get(self, "destroyed")
 	if err != nil || destroyed.ToBoolean() {
 		return js.Value{}, err
 	}
@@ -891,7 +908,7 @@ func (m *zmod) paramsAfterFlushCallback(c js.FunctionCall) (js.Value, error) {
 	if err != nil || !callback.ToBoolean() {
 		return js.Value{}, err
 	}
-	return callback.Call(js.Value{})
+	return m.call(callback, "callback", js.Value{})
 }
 
 // zlibBuffer is the asynchronous convenience functions' body.
@@ -938,17 +955,17 @@ func (m *zmod) zlibBuffer(engine, buffer, callback js.Value) error {
 		event string
 		fn    js.Value
 	}{{"data", m.onData}, {"error", m.onBufError}, {"end", m.onEnd}} {
-		if _, err := invoke(engine, "on", m.str(l.event), l.fn); err != nil {
+		if _, err := m.invoke(engine, "on", m.str(l.event), l.fn); err != nil {
 			return err
 		}
 	}
-	_, err = invoke(engine, "end", buffer)
+	_, err = m.invoke(engine, "end", buffer)
 	return err
 }
 
 func (m *zmod) zlibBufferOnData(c js.FunctionCall) (js.Value, error) {
 	this, chunk := c.This, c.Argument(0)
-	buffers, err := this.Get("buffers")
+	buffers, err := m.get(this, "buffers")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -964,11 +981,11 @@ func (m *zmod) zlibBufferOnData(c js.FunctionCall) (js.Value, error) {
 	} else if err := buffers.Push(chunk); err != nil {
 		return js.Value{}, err
 	}
-	nread, err := numberOf(this, "nread")
+	nread, err := m.numberOf(this, "nread")
 	if err != nil {
 		return js.Value{}, err
 	}
-	length, err := numberOf(chunk, "length")
+	length, err := m.numberOf(chunk, "length")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -976,17 +993,17 @@ func (m *zmod) zlibBufferOnData(c js.FunctionCall) (js.Value, error) {
 	if err := this.SetValue("nread", m.num(nread)); err != nil {
 		return js.Value{}, err
 	}
-	maxOutput, err := numberOf(this, "_maxOutputLength")
+	maxOutput, err := m.numberOf(this, "_maxOutputLength")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if nread <= maxOutput {
 		return js.Value{}, nil
 	}
-	if _, err := invoke(this, "close"); err != nil {
+	if _, err := m.invoke(this, "close"); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invoke(this, "removeAllListeners", m.str("end")); err != nil {
+	if _, err := m.invoke(this, "removeAllListeners", m.str("end")); err != nil {
 		return js.Value{}, err
 	}
 	e, err := nerrors.NewKind(m.r, "RangeError", "ERR_BUFFER_TOO_LARGE",
@@ -994,19 +1011,19 @@ func (m *zmod) zlibBufferOnData(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return invoke(this, "cb", e)
+	return m.invoke(this, "cb", e)
 }
 
 func (m *zmod) zlibBufferOnError(c js.FunctionCall) (js.Value, error) {
-	if _, err := invoke(c.This, "removeAllListeners", m.str("end")); err != nil {
+	if _, err := m.invoke(c.This, "removeAllListeners", m.str("end")); err != nil {
 		return js.Value{}, err
 	}
-	return invoke(c.This, "cb", c.Argument(0))
+	return m.invoke(c.This, "cb", c.Argument(0))
 }
 
 func (m *zmod) zlibBufferOnEnd(c js.FunctionCall) (js.Value, error) {
 	this := c.This
-	nread, err := numberOf(this, "nread")
+	nread, err := m.numberOf(this, "nread")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1014,7 +1031,7 @@ func (m *zmod) zlibBufferOnEnd(c js.FunctionCall) (js.Value, error) {
 	if nread == 0 {
 		buf, err = m.newBuffer("alloc", m.num(0))
 	} else {
-		bufs, e := this.Get("buffers")
+		bufs, e := m.get(this, "buffers")
 		if e != nil {
 			return js.Value{}, e
 		}
@@ -1030,15 +1047,15 @@ func (m *zmod) zlibBufferOnEnd(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := invoke(this, "close"); err != nil {
+	if _, err := m.invoke(this, "close"); err != nil {
 		return js.Value{}, err
 	}
-	info, err := this.Get("_info")
+	info, err := m.get(this, "_info")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !info.ToBoolean() {
-		return invoke(this, "cb", m.null(), buf)
+		return m.invoke(this, "cb", m.null(), buf)
 	}
 	res, err := m.r.NewObject()
 	if err != nil {
@@ -1050,7 +1067,7 @@ func (m *zmod) zlibBufferOnEnd(c js.FunctionCall) (js.Value, error) {
 	if err := res.SetValue("engine", this); err != nil {
 		return js.Value{}, err
 	}
-	return invoke(this, "cb", m.null(), res)
+	return m.invoke(this, "cb", m.null(), res)
 }
 
 func (m *zmod) zlibBufferSync(engine, buffer js.Value) (js.Value, error) {
@@ -1073,7 +1090,7 @@ func (m *zmod) zlibBufferSync(engine, buffer js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	finish, err := engine.Get("_finishFlushFlag")
+	finish, err := m.get(engine, "_finishFlushFlag")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -1085,7 +1102,7 @@ func (m *zmod) zlibBufferSync(engine, buffer js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	info, err := engine.Get("_info")
+	info, err := m.get(engine, "_info")
 	if err != nil || !info.ToBoolean() {
 		return out, err
 	}

@@ -20,3 +20,9 @@ func TestCompressionStreams(t *testing.T) { nodetest.Check(t, "testdata/compress
 // zlib's classes and helpers on their less travelled paths: options, instance and export shape,
 // flush, params, reset, close, maxOutputLength, input conversion, early ends and errors.
 func TestZlibPaths(t *testing.T) { nodetest.Check(t, "testdata/zlib_paths.js", nil) }
+
+// zlib reached past its API: missing callbacks and receivers that are no streams, what the methods
+// return, Brotli and zstd params, frozen DeflateRaw options, the options' reads in node's order, the
+// Zstd classes' prototypes, and a synchronous zlib error in an uncaught exception handler, an fs
+// callback and an immediate.
+func TestZlibHostile(t *testing.T) { nodetest.Check(t, "testdata/zlib_hostile.js", nil) }
