@@ -78,6 +78,10 @@ jobs:
           cache-dependency-path: "**/go.sum"
       - name: engine packages
         run: go test -count=1 -timeout 60m $(go list ./... | grep -v -e '/internal/js/runtime$' -e '/internal/py/runtime$')
+      # Near chunks are asked for at addresses that may lie in Go memory (go test -race checks pointers).
+      - name: executable memory under pointer checks
+        if: runner.os == 'Linux'
+        run: go test -count=1 -gcflags=all=-d=checkptr ./internal/execmem/
       - name: JavaScript runtime
         run: go test -count=1 -timeout 150m ./internal/js/runtime/
       - name: Node.js layer

@@ -39,18 +39,20 @@ func newChunk(size int) (*chunk, error) {
 }
 
 // mapRx maps the memory file executable, where SetNear asks when one of its hints is free (a kernel
-// that knows no MAP_FIXED_NOREPLACE takes it as a hint), else anywhere.
+// that knows no MAP_FIXED_NOREPLACE takes it as a hint), else anywhere. A hint is an integer all the
+// way into the system call: it may lie in Go memory, which a pointer made from it would not be allowed
+// to.
 func mapRx(fd int, size uintptr) ([]byte, error) {
 	const prot = unix.PROT_READ | unix.PROT_EXEC
 	for _, at := range nearHints(size) {
-		p, err := unix.MmapPtr(fd, 0, unsafe.Add(nil, at), size, prot, unix.MAP_SHARED|unix.MAP_FIXED_NOREPLACE)
-		if err != nil {
+		r, _, errno := unix.Syscall6(unix.SYS_MMAP, at, size, prot, unix.MAP_SHARED|unix.MAP_FIXED_NOREPLACE, uintptr(fd), 0)
+		if errno != 0 {
 			continue
 		}
-		if uintptr(p) == at {
-			return unsafe.Slice((*byte)(p), size), nil
+		if r == at {
+			return unsafe.Slice(*(**byte)(unsafe.Pointer(&r)), size), nil
 		}
-		unix.MunmapPtr(p, size)
+		unix.Syscall(unix.SYS_MUNMAP, r, size, 0)
 	}
 	p, err := unix.MmapPtr(fd, 0, nil, size, prot, unix.MAP_SHARED)
 	if err != nil {
