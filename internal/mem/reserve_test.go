@@ -110,6 +110,7 @@ func TestReleaseForgetsTheRunner(t *testing.T) {
 func TestSweepTrimsTheTail(t *testing.T) {
 	const capBytes = 512 << 20
 	m := New(capBytes, 1<<20)
+	base := vmRSS(t)
 	for len(m.mem) < 256<<20 {
 		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
 			t.Fatal(err)
@@ -119,12 +120,14 @@ func TestSweepTrimsTheTail(t *testing.T) {
 	before := vmRSS(t)
 	m.Sweep() // nothing is marked: every cell dies, and the frontier falls to the heap's base
 	after := vmRSS(t)
-	t.Logf("backing %d MiB -> %d MiB, RSS %d MiB -> %d MiB", peak>>20, len(m.mem)>>20, before>>20, after>>20)
+	t.Logf("backing %d MiB -> %d MiB, RSS %d MiB -> %d MiB over %d MiB", peak>>20, len(m.mem)>>20, before>>20, after>>20, base>>20)
 	if len(m.mem) > peak/4 {
 		t.Fatalf("the sweep kept %d MiB of a %d MiB backing over an empty heap", len(m.mem)>>20, peak>>20)
 	}
-	if after > before/2 {
-		t.Fatalf("the trimmed tail is still resident: RSS %d MiB -> %d MiB", before>>20, after>>20)
+	// Against what the process held before the fill, since arenas earlier tests dropped stay mapped
+	// until a Go collection runs their cleanups.
+	if after-min(after, base) > (before-min(before, base))/2 {
+		t.Fatalf("the trimmed tail is still resident: RSS %d MiB -> %d MiB over %d MiB", before>>20, after>>20, base>>20)
 	}
 	for len(m.mem) < 64<<20 {
 		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
@@ -132,4 +135,30 @@ func TestSweepTrimsTheTail(t *testing.T) {
 		}
 	}
 	runtime.KeepAlive(m)
+}
+
+// TestBitmapsGrowInPlace pins that on the reserved path the mark and pin bitmaps are prefixes of their
+// own reservation, as the backing is of its: a grow lengthens them without a copy, and they are not
+// Go heap that the Go collector paces by.
+func TestBitmapsGrowInPlace(t *testing.T) {
+	m := New(64<<20, 1<<20)
+	first, err := m.Alloc(1, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Mark(first)
+	m.Pin(first)
+	marks, pins := &m.markBits[0], &m.pinBits[0]
+	start := len(m.markBits)
+	for len(m.markBits) == start {
+		if _, err := m.Alloc(1, 4096-cellHeaderSize); err != nil {
+			t.Fatalf("bitmaps never grew: %v", err)
+		}
+	}
+	if &m.markBits[0] != marks || &m.pinBits[0] != pins {
+		t.Fatal("grow copied the bitmaps on the reserved path")
+	}
+	if !m.IsMarked(first) || !m.IsPinned(first) {
+		t.Fatal("grow lost a mark or a pin")
+	}
 }
