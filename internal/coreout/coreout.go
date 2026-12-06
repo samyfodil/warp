@@ -42,7 +42,9 @@ const (
 	// OutPoll asks the caller to poll: an interrupt request ends the call with its error, as it
 	// ends a builtin in Go; with none the caller runs the kernel again as it ran it, so a path
 	// polls, as it asks for room, before it writes what that run would see. An operand of 1 makes
-	// the run resume where it says, as after OutCall (the two words at mem.HdrCoreArgs).
+	// the run resume where it says, as after OutCall (the two words at mem.HdrCoreArgs). An operand
+	// of 2 does that and gives the run made again the pair at mem.HdrCoreCallX as its first operand,
+	// as after an OutCall whose x it was.
 	OutPoll
 
 	// InGo is the outcome word a builtin's Go entry writes before it runs the kernel: a path that

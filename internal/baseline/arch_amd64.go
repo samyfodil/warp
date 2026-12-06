@@ -65,7 +65,9 @@ func emitConcat(dst, base uint16, segs []uint16) (template, bool) {
 	return amd64.EmitConcat(dst, base, segs)
 }
 
-func baselineStubs(metaBase uint16) ([]byte, int, int) { return amd64.BaselineStubs(metaBase) }
+func baselineStubs(metaBase uint16, async bool) ([]byte, int, int) {
+	return amd64.BaselineStubs(metaBase, async)
+}
 
 // patchWord sets the 32-bit field at code[at:] to x.
 func patchWord(code []byte, at int, x uint64) { amd64.PatchImm32(code, at, uint32(x)) }

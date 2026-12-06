@@ -411,7 +411,7 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	}
 	l.Handoffs = k.handoffs
 	l.FwdIns, l.Counts = k.fwdIns, k.counts
-	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs)
+	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, fn.IsAsync && !fn.IsGenerator && !py)
 	stubBase := int32(len(l.Code))
 	l.RetStub, l.IntrStub = stubBase+int32(retStub), stubBase+int32(intrStub)
 	l.Code = append(l.Code, stubs...)
@@ -632,7 +632,8 @@ func unitOf(art *bytecode.Artifact) jitcore.Unit {
 	return jitcore.Unit{NameIC: uint32(art.NameICConst()), GlobalCache: uint32(art.GlobalCacheConst()),
 		FnMeta: uint32(art.FnMetaConst()), ForOfTable: uint32(art.IntrinsicForOfTableConst()),
 		TypeofTable: uint32(art.TypeofTableConst()), IterScratch: uint32(art.IterScratchMirrorConst()),
-		FoldTable: uint32(art.IntrinsicFoldTableConst()), WideConsts: uint32(art.WideConstBase())}
+		FoldTable: uint32(art.IntrinsicFoldTableConst()), PushTable: uint32(art.IntrinsicPushTableConst()),
+		WideConsts: uint32(art.WideConstBase())}
 }
 
 // callWeight is what a call of a function of n instructions counts on its hotness counter: one, and

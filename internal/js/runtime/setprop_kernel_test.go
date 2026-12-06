@@ -49,6 +49,19 @@ func TestSetPropWalk(t *testing.T) {
 		{"array length shrinks", `function f(a, n) { a.length = n; } var r = "";
 			for (var i = 0; i < 20; i++) { var a = [1, 2, 3, 4, i], d = [1.5, 2.5, i + 0.5]; f(a, 2); f(d, 1); r += a.join() + d.join() + a.length;
 				f(a, 0); a.push(i); r += a.join() + "|"; } r`, 0},
+		{"array of anything length shrinks", `function f(a, n) { a.length = n; } var r = "";
+			for (var i = 0; i < 20; i++) { var a = [{}, "s", i, null, [i]]; f(a, 3); r += a.length + typeof a[3] + (3 in a); f(a, 3);
+				f(a, 0); a.push(i, "x"); a[3] = 1; r += a.join() + a.length + (2 in a) + "|"; } r`, 0},
+		{"array with named properties", `function f(a, n) { a.length = n; } var r = "";
+			for (var i = 0; i < 20; i++) { var a = Object.assign([1, "x", {}], {k: i}); f(a, 1); var m = /(a)(b)?/.exec("xab" + i); f(m, 1);
+				r += a.length + a.k + "," + m.length + m.index + m.input + m[1] + "|"; } r`, 0},
+		{"array element descriptor", `function f(a, n) { a.length = n; } var r = "";
+			for (var i = 0; i < 20; i++) { var a = [1, "x", 3, 4]; Object.defineProperty(a, 1, {value: "y", configurable: false}); f(a, 0);
+				var b = [1, "x", 3]; Object.defineProperty(b, 2, {value: i, writable: false}); f(b, 1); r += a.length + a.join() + b.length; } r`, 40},
+		{"array index-named property", `function f(a, n) { a.length = n; } var r = "";
+			for (var i = 0; i < 20; i++) { var a = [1, "x"], b = [1, "x", {}];
+				Object.defineProperty(a, "9", {get() { return i; }, configurable: true}); b[4294967294] = i; f(a, 1); f(b, 2);
+				r += a.length + "," + (9 in a) + b.length + "," + (4294967294 in b) + "|"; } r`, 40},
 		{"object length", `function f(o, n) { o.length = n; } var o = {length: 3}, r = 0; for (var i = 0; i < 20; i++) { f(o, i); r += o.length; } r`, 0},
 		{"array length hands off", `"use strict"; function f(a, n) { try { a.length = n; return a.length; } catch (e) { return e.name; } }
 			var r = []; for (var i = 0; i < 2; i++) { var h = [1, , 3], fr = Object.freeze([1, 2]), named = [1, 2, 3]; named.x = 1;

@@ -1,9 +1,20 @@
 package syntax
 
 import (
+	"errors"
 	"math"
 	"strings"
+	"sync/atomic"
 )
+
+// ErrInterrupted is the error a search fails with once its interrupt flag is raised.
+var ErrInterrupted = errors.New("regexp2: interrupted")
+
+// ScanBlock is the most positions a scan of a subject covers between two polls of its interrupt flag.
+const ScanBlock = 1 << 16
+
+// Interrupted reports whether the interrupt flag intr is raised.
+func Interrupted(intr *uint32) bool { return intr != nil && atomic.LoadUint32(intr) != 0 }
 
 // Simple describes a capture-free, case-sensitive pattern whose matches in an all-ASCII subject a
 // byte scan finds without any matcher: an ASCII literal (`%5F`, `\/route`) or a greedy run of one
@@ -103,82 +114,137 @@ func ExtractSimple(tree *RegexTree) *Simple {
 }
 
 // Find is the leftmost match at or after from in the all-ASCII subject s, as the pattern's matcher
-// finds it: its extent [start, end), or start -1 when there is none.
-func (sp *Simple) Find(s string, from int) (start, end int) {
+// finds it: its extent [start, end), or start -1 when there is none. It polls intr every ScanBlock
+// bytes and fails with ErrInterrupted once it is raised.
+func (sp *Simple) Find(s string, from int, intr *uint32) (start, end int, err error) {
 	if from < 0 || from > len(s) {
-		return -1, -1
+		return -1, -1, nil
 	}
 	if sp.Lit != "" {
-		return sp.findLit(s, from)
+		return sp.findLit(s, from, intr)
 	}
 	switch {
 	case sp.Begin:
 		if from != 0 {
-			return -1, -1
+			return -1, -1, nil
 		}
-		k := sp.run(s, 0)
+		k := sp.run(s, intr)
+		if k < 0 {
+			return -1, -1, ErrInterrupted
+		}
 		if k < sp.Min || sp.End && k != len(s) {
-			return -1, -1
+			return -1, -1, nil
 		}
-		return 0, k
+		return 0, k, nil
 	case sp.End:
 		t := len(s)
-		for t > from && sp.In[s[t-1]] {
-			t--
+		for t > from {
+			lim := max(from, t-ScanBlock)
+			for t > lim && sp.In[s[t-1]] {
+				t--
+			}
+			if t > lim {
+				break
+			}
+			if t > from && Interrupted(intr) {
+				return -1, -1, ErrInterrupted
+			}
 		}
 		if sp.Max >= 0 {
 			t = max(t, len(s)-sp.Max)
 		}
 		if len(s)-t < sp.Min {
-			return -1, -1
+			return -1, -1, nil
 		}
-		return t, len(s)
+		return t, len(s), nil
 	case sp.Max == 1 && sp.Min == 1:
-		for p := from; p < len(s); p++ {
-			if sp.In[s[p]] {
-				return p, p + 1
+		for lo := from; lo < len(s); lo += ScanBlock {
+			if lo > from && Interrupted(intr) {
+				return -1, -1, ErrInterrupted
+			}
+			for p := lo; p < min(lo+ScanBlock, len(s)); p++ {
+				if sp.In[s[p]] {
+					return p, p + 1, nil
+				}
 			}
 		}
-		return -1, -1
+		return -1, -1, nil
 	}
-	for p := from; p <= len(s); {
-		k := sp.run(s, p)
-		if k >= sp.Min {
-			return p, p + k
+	n := 0 // the length of the class run that ends before p, capped at Max
+	for lo := from; lo < len(s); lo += ScanBlock {
+		if lo > from && Interrupted(intr) {
+			return -1, -1, ErrInterrupted
 		}
-		p += k + 1
+		for p := lo; p < min(lo+ScanBlock, len(s)); p++ {
+			if sp.In[s[p]] {
+				if n++; n == sp.Max {
+					return p + 1 - n, p + 1, nil
+				}
+				continue
+			}
+			if n >= sp.Min {
+				return p - n, p, nil
+			}
+			n = 0
+		}
 	}
-	return -1, -1
+	if n >= sp.Min {
+		return len(s) - n, len(s), nil
+	}
+	return -1, -1, nil
 }
 
-// run is the length of the class run at p, capped at Max: a cap is only ever reached by a run long
-// enough for Min, so a shorter result is the whole run.
-func (sp *Simple) run(s string, p int) int {
+// run is the length of the class run at the start of s, capped at Max, or -1 when intr was raised.
+func (sp *Simple) run(s string, intr *uint32) int {
+	end := len(s)
+	if sp.Max >= 0 {
+		end = min(end, sp.Max)
+	}
 	k := 0
-	for p+k < len(s) && sp.In[s[p+k]] && (sp.Max < 0 || k < sp.Max) {
-		k++
+	for {
+		w := min(end, k+ScanBlock)
+		for k < w && sp.In[s[k]] {
+			k++
+		}
+		if k < w || k == end {
+			return k
+		}
+		if Interrupted(intr) {
+			return -1
+		}
 	}
-	return k
 }
 
-func (sp *Simple) findLit(s string, from int) (int, int) {
+func (sp *Simple) findLit(s string, from int, intr *uint32) (int, int, error) {
 	l := sp.Lit
 	switch {
 	case sp.Begin:
 		if from != 0 || len(s) < len(l) || s[:len(l)] != l || sp.End && len(s) != len(l) {
-			return -1, -1
+			return -1, -1, nil
 		}
-		return 0, len(l)
+		return 0, len(l), nil
 	case sp.End:
 		at := len(s) - len(l)
 		if at < from || s[at:] != l {
-			return -1, -1
+			return -1, -1, nil
 		}
-		return at, len(s)
+		return at, len(s), nil
 	}
-	at := strings.Index(s[from:], l)
-	if at < 0 {
-		return -1, -1
+	for {
+		w := from + ScanBlock
+		if w+len(l) > len(s) {
+			at := strings.Index(s[from:], l)
+			if at < 0 {
+				return -1, -1, nil
+			}
+			return from + at, from + at + len(l), nil
+		}
+		if at := strings.Index(s[from:w+len(l)-1], l); at >= 0 {
+			return from + at, from + at + len(l), nil
+		}
+		if Interrupted(intr) {
+			return -1, -1, ErrInterrupted
+		}
+		from = w
 	}
-	return from + at, from + at + len(l)
 }

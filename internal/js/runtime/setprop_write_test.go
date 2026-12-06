@@ -50,6 +50,55 @@ func TestSetPropOwnWrites(t *testing.T) {
 	}
 }
 
+// TestSetPropNamedOrdinary: machine code writes the named properties of an object whose internal
+// cell holds internal slots only (value.NamedOrdinaryCells: a regexp's lastIndex, a key a map, a date
+// or a promise gains) as it writes a plain object's, and still hands off a non-writable lastIndex, a
+// frozen regexp and the exotic objects whose cells answer named keys of their own.
+func TestSetPropNamedOrdinary(t *testing.T) {
+	loop := func(mk, body string) string {
+		return `var o = ` + mk + `; function f(o, x) { ` + body + ` } var r = 0; for (var i = 0; i < 50; i++) r += f(o, i); r`
+	}
+	for _, c := range []struct {
+		name, src string
+		handoffs  int
+	}{
+		{"regexp lastIndex", loop(`/a/y`, `o.lastIndex = x; return o.lastIndex;`), 0},
+		{"regexp gains", loop(`/a/g`, `o.k = x; return o.k + o.lastIndex;`), 0},
+		{"map gains", loop(`new Map`, `o.k = x; return o.k + o.size;`), 0},
+		{"date gains", loop(`new Date(0)`, `o.k = x; return o.k + o.getTime();`), 0},
+		{"promise gains", loop(`Promise.resolve(1)`, `o.k = x; return o.k;`), 0},
+		{"regexp lastIndex read-only", `var o = /a/y; Object.defineProperty(o, "lastIndex", {writable: false});
+			function f(o, x) { o.lastIndex = x; return o.lastIndex; } var r = 0; for (var i = 0; i < 50; i++) r += f(o, i); r`, 50},
+		{"regexp read-only strict", `var o = /a/y; Object.defineProperty(o, "lastIndex", {value: 7, writable: false});
+			function f(o, x) { "use strict"; try { o.lastIndex = x; } catch (e) { return e instanceof TypeError ? 1 : 100; } return 1000; }
+			var r = 0; for (var i = 0; i < 50; i++) r += f(o, i); r + o.lastIndex`, 50},
+		{"regexp frozen later", `var o = /a/y; function f(o, x) { o.k = x; return o.k; } var r = 0;
+			for (var i = 0; i < 50; i++) { if (i == 25) Object.freeze(o); r += f(o, i); } r`, 25},
+		{"typed array", loop(`new Uint8Array(4)`, `o.Infinity = x; o[1] = x; return o.Infinity + o[1];`), 50},
+		{"string box", loop(`new String("abc")`, `o.length = x; return o.length;`), 50},
+		{"array", loop(`[1, 2, 3]`, `o.k = x; return o.k + o.length;`), 50},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := compileProgram(t, c.src)
+			want := runStressed(t, p, false)
+			n := 0
+			ZZBaselineStepHook = func(op bytecode.Op) {
+				if op == bytecode.OpSetProp {
+					n++
+				}
+			}
+			got := runStressed(t, p, true)
+			ZZBaselineStepHook = nil
+			if got != want {
+				t.Fatalf("native %q, bytecode %q", got, want)
+			}
+			if n > c.handoffs {
+				t.Fatalf("%d SETPROP handoffs, want at most %d", n, c.handoffs)
+			}
+		})
+	}
+}
+
 // runStressed is runGetPropProgram with a collection at every allocation exit and sweep poisoning.
 func runStressed(t *testing.T, p *bytecode.Artifact, native bool) string {
 	t.Helper()

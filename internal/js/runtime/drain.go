@@ -67,12 +67,17 @@ func (vm *VM) drainUnwatched() bool {
 }
 
 // drainJobs is jitcore.DrainJobs, an entry that catches no panic out of a fast variant's call its
-// code makes (enterCaught): each call catches its own.
+// code makes (enterCaught): each call catches its own. While it runs, the record it took off the
+// queue is a root (vm.drains); the one a previous call left is not, since a collection since may have
+// freed it.
 func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
 	at, entryFn := vm.fastCatchAt, vm.fastEntryFn
 	vm.fastCatchAt, vm.fastEntryFn = 0, 0
 	nested := vm.fastNest()
+	st.React = 0
+	vm.drains = append(vm.drains, st)
 	r := jitcore.DrainJobs(arena, st)
+	vm.drains = vm.drains[:len(vm.drains)-1]
 	if nested {
 		vm.fastUnnest()
 	}
@@ -86,6 +91,9 @@ func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
 func (vm *VM) drainNative() (bool, error) {
 	prevCtx := vm.ContinuationData()
 	defer vm.SetContinuationData(prevCtx)
+	if s := vm.handlerStack(); vm.holdHandlers() {
+		defer vm.mem.Unpin(mem.Ref(s))
+	}
 	// Arbitrary JS runs from here, as at Call: a host call made in place that drains the queue makes
 	// its bookkeeping first, so its return puts back the activation the jobs' frames replace.
 	vm.flushHost()
@@ -204,7 +212,7 @@ func (vm *VM) finishDrainedAwait(react uint32, st *jitcore.DrainState, exited bo
 	if vm.mem.ReadUint8(mem.HdrRealmID) != rid {
 		vm.adoptKernelRealm()
 	}
-	saved := handlerState{uint32(st.HStack), uint32(st.HSP), uint32(st.HSP >> 32)}
+	saved := handlerState{stack: uint32(st.HStack), sp: uint32(st.HSP), cap: uint32(st.HSP >> 32)}
 	vm.mem.Pin(mem.Ref(vm.handlerStack()))
 	savedGen, savedKind := vm.curGen, vm.suspendKind
 	vm.curGen, vm.suspendKind = gen, suspendNone

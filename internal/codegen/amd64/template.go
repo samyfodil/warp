@@ -125,6 +125,26 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
 		t.a.u32(slot(a) + payloadOff)
 		t.fwdBool = true
+	case bytecode.OpIntrinsicIs:
+		// R[a] = whether R[b] is the function slot c of the intrinsic ref table names (none for a zero slot).
+		t.a.emit(0x8B, 0x8A) // mov ecx, [rdx+d]: the table's ref
+		t.a.u32(u.PushTable*slotSize + payloadOff)
+		t.a.emit(0x8B, 0x8C, 0x0E) // mov ecx, [rsi+rcx+d]: slot c
+		t.a.u32(mem.CellHeaderSize + 4*uint32(c))
+		t.a.emit(0x31, 0xC0)       // xor eax, eax
+		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+kind], KindFunction
+		t.a.u32(slot(b))
+		t.a.emit(value.KindFunction)
+		t.a.emit(0x75, 13)   // jne past the setcc
+		t.a.emit(0x85, 0xC9) // test ecx, ecx
+		t.a.emit(0x74, 9)    // jz past the setcc
+		t.a.emit(0x3B, 0x8F) // cmp ecx, [rdi+d+8]: its ref
+		t.a.u32(slot(b) + payloadOff)
+		t.a.emit(0x0F, 0x94, 0xC0) // sete al
+		t.storeKind(slot(a), value.KindBool)
+		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
+		t.a.u32(slot(a) + payloadOff)
+		t.fwdBool = true
 	case bytecode.OpCheckCoercible:
 		// undefined and null are adjacent kinds: one unsigned compare of the kind less undefined's.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
@@ -134,8 +154,22 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x77, jitcore.HandoffLen) // ja past the handoff
 		t.handoff()
 	case bytecode.OpToString:
-		t.handoffUnlessKind(slot(b), value.KindString)
+		// A String is its own ToString; a Number, undefined, null or a Boolean goes through the kernel,
+		// which answers in out slot 0.
+		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b], KindString
+		t.a.u32(slot(b))
+		t.a.emit(value.KindString)
+		t.a.emit(0x75, 0) // jne the kernel
+		other := len(t.a.buf)
 		t.copy16(0x87, slot(b), slot(a))
+		t.a.emit(0xEB, 0) // jmp past the kernel
+		done := len(t.a.buf)
+		t.a.buf[other-1] = byte(len(t.a.buf) - other)
+		ok := t.enter(jitcore.HandToString, jitcore.Ops(a, b, 0, 0))
+		t.handoff()
+		t.a.patchRel32At(ok, len(t.a.buf))
+		t.outSlotTo(a)
+		t.a.buf[done-1] = byte(len(t.a.buf) - done)
 	case bytecode.OpToPropertyKey:
 		// Only an object or a function, adjacent kinds, runs code to become a key.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
@@ -333,6 +367,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchRel32At(slow, t.a.label())
 		t.call(jitcore.HandTruthy, jitcore.Ops(a, b, 0, 1))
 		t.boolTail(a)
+	case bytecode.OpEq, bytecode.OpNeq:
+		// Operands of one kind are of one type, which == compares as === does; any other pair hands off.
+		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
+		t.a.u32(slot(b))
+		t.a.emit(0x48, 0x3B, 0x87) // cmp rax, [rdi+c kind]
+		t.a.u32(slot(c))
+		t.a.emit(0x74, jitcore.HandoffLen) // je past the handoff
+		t.handoff()
+		t.call(jitcore.HandStrictEq, jitcore.Ops(a, b, c, uint8(op-bytecode.OpEq)))
 	case bytecode.OpStrictEq, bytecode.OpStrictNeq:
 		// The answer is the Boolean of the inline comparison, or the kernel's.
 		neq := op == bytecode.OpStrictNeq
@@ -591,6 +634,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandPopHandler, 0)
 	case bytecode.OpInstanceof:
 		t.call(jitcore.HandInstanceof, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpDeleteIndex:
+		t.call(jitcore.HandDeleteIndex, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpIn, bytecode.OpForInAlive:
 		// A for-in key still a property of its object is `key in obj`, unless a proxy on the object's
 		// chain makes it the trap-aware visit's (selector 1, arm64's template).
@@ -653,6 +698,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandNewArray, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpNewObject:
 		t.call(jitcore.HandNewObject, jitcore.Ops(a, uint16(value.PlainCap(int(b))), 0, 0))
+	case bytecode.OpNewRegExp:
+		t.call(jitcore.HandNewRegExp, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpGetIndex:
 		t.callLanding(jitcore.HandGetIndex, jitcore.Ops(a, b, c, 0), a)
 	case bytecode.OpSetIndex:
@@ -770,7 +817,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpYield:
 		// The park: the resume point (c and d, jitcore.ParkOperands), its code offset and the register
 		// the resume value lands in on the running generator, the operand in the scratch words, and a
-		// ParkExit to the driver.
+		// ParkExit to the driver; an await of an async function's first segment the call kernel
+		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+record]
 		t.a.u32(uint32(numRegs) * slotSize)
 		t.a.emit(0x85, 0xC0, 0x74, 0) // test eax, eax; jz the handoff
@@ -789,6 +837,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x46, byte(mem.HdrScratch2)) // movdqu [rsi+HdrScratch2], xmm0
 		t.a.emit(0xB8)                                          // mov eax, the park's exit code
 		t.a.u32(uint32(ParkExit(c&1 != 0)))
+		if c&1 != 0 {
+			t.a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+record+8]
+			t.a.u32(uint32(numRegs)*slotSize + 8)
+			t.a.emit(0x4D, 0x85, 0xD2) // test r10, r10
+			plain := t.a.label()
+			t.a.emit(0x74, 0) // jz the ret
+			t.a.asyncEnd()
+			t.a.patchRel8(plain, t.a.label())
+		}
 		t.a.emit(0xC3) // ret
 		t.a.buf[none-1] = byte(len(t.a.buf) - none)
 		t.handoff()
@@ -1853,6 +1910,6 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 }
 
 // Stubs is BaselineStubs' code, in b's buffers.
-func (b *TemplateBuf) Stubs(metaBase uint16) (code []byte, retStub, intrStub int) {
-	return b.reset().a.stubs(metaBase)
+func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
+	return b.reset().a.stubs(metaBase, async)
 }

@@ -130,6 +130,23 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit32(0x9AC02400 | kind<<16 | regFwdPayload<<5 | regFwdPayload) // lsr x6, x6, kind
 		t.a.emit32(0x92400000 | regFwdPayload<<5 | regFwdPayload)            // and x6, x6, #1
 		t.boolResult(a)
+	case bytecode.OpIntrinsicIs:
+		// R[a] = whether R[b] is the function slot c of the intrinsic ref table names (none for a zero slot).
+		t.ldrConstRef(10, u.PushTable)
+		t.a.addX(10, 10, regArena)
+		t.a.ldrW(10, 10, mem.CellHeaderSize+4*uint32(c))
+		t.ldrAbs(9, regWindow, t.slot(b))
+		t.a.movz(regFwdPayload, 0, 0)
+		t.a.cmpXImm(9, value.KindFunction)
+		other := t.a.bCond(condNE)
+		none := len(t.a.buf)
+		t.a.emit32(0x3400000A) // cbz w10, past the compare
+		t.ldrAbs(9, regWindow, t.slot(b)+payloadOff)
+		t.a.emit32(0x6B0A013F)                 // cmp w9, w10
+		t.a.emit32(0x9A9F17E0 | regFwdPayload) // cset x6, eq
+		t.a.patchBCond(other, len(t.a.buf))
+		t.a.patchCbz(none, len(t.a.buf))
+		t.boolResult(a)
 	case bytecode.OpCheckCoercible:
 		// undefined and null are adjacent kinds: one unsigned compare of the kind less undefined's.
 		t.ldrAbs(9, regWindow, t.slot(a))
@@ -139,8 +156,19 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.handoff()
 		t.a.patchBCond(past, len(t.a.buf))
 	case bytecode.OpToString:
-		t.handoffUnlessKind(t.slot(b), value.KindString)
+		// A String is its own ToString; a Number, undefined, null or a Boolean goes through the kernel,
+		// which answers in out slot 0.
+		t.ldrAbs(9, regWindow, t.slot(b))
+		t.a.cmpXImm(9, value.KindString)
+		other := t.a.bCond(condNE)
 		t.copy16(regWindow, t.slot(b), t.slot(a))
+		done := t.a.bUncond()
+		t.a.patchBCond(other, len(t.a.buf))
+		ok := t.enter(jitcore.HandToString, jitcore.Ops(a, b, 0, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
+		t.a.patchBUncond(done, len(t.a.buf))
 	case bytecode.OpToPropertyKey:
 		// Only an object or a function, adjacent kinds, runs code to become a key.
 		t.ldrAbs(9, regWindow, t.slot(b))
@@ -308,6 +336,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchBCond(slow, len(t.a.buf))
 		t.call(jitcore.HandTruthy, jitcore.Ops(a, b, 0, 1))
 		t.fwdTail(a)
+	case bytecode.OpEq, bytecode.OpNeq:
+		// Operands of one kind are of one type, which == compares as === does; any other pair hands off.
+		t.ldrAbs(9, regWindow, t.slot(b))
+		t.ldrAbs(10, regWindow, t.slot(c))
+		t.a.emit32(0xEB0A013F) // cmp x9, x10
+		past := t.a.bCond(condEQ)
+		t.handoff()
+		t.a.patchBCond(past, len(t.a.buf))
+		t.call(jitcore.HandStrictEq, jitcore.Ops(a, b, c, uint8(op-bytecode.OpEq)))
 	case bytecode.OpStrictEq, bytecode.OpStrictNeq:
 		// The answer is the Boolean of the inline comparison, or the kernel's.
 		neq := op == bytecode.OpStrictNeq
@@ -536,6 +573,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandPopHandler, 0)
 	case bytecode.OpInstanceof:
 		t.call(jitcore.HandInstanceof, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpDeleteIndex:
+		t.call(jitcore.HandDeleteIndex, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpIn, bytecode.OpForInAlive:
 		// A for-in key still a property of its object is `key in obj`, unless a proxy on the object's
 		// chain makes it the trap-aware visit's (selector 1).
@@ -596,6 +635,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandNewArray, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpNewObject:
 		t.call(jitcore.HandNewObject, jitcore.Ops(a, uint16(value.PlainCap(int(b))), 0, 0))
+	case bytecode.OpNewRegExp:
+		t.call(jitcore.HandNewRegExp, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpGetIndex:
 		t.callLanding(jitcore.HandGetIndex, jitcore.Ops(a, b, c, 0), a)
 	case bytecode.OpSetIndex:
@@ -715,7 +756,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpYield:
 		// The park: the resume point (c and d, jitcore.ParkOperands), its code offset and the register
 		// the resume value lands in on the running generator, the operand in the scratch words, and a
-		// ParkExit to the driver.
+		// ParkExit to the driver; an await of an async function's first segment the call kernel
+		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
 		t.ldrWAt(9, regWindow, uint32(numRegs)*slotSize)
 		none := len(t.a.buf)
 		t.a.emit32(0x34000000 | 9) // cbz w9, the handoff
@@ -732,7 +774,16 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.ldrAbs(11, regWindow, t.slot(b)+payloadOff)
 		t.strAt(10, regArena, mem.HdrScratch2)
 		t.strAt(11, regArena, mem.HdrScratch3)
+		if c&1 != 0 {
+			t.a.ldrXFar(6, regWindow, uint32(numRegs)*slotSize+8)
+		}
 		t.a.movImm64(regWindow, ParkExit(c&1 != 0))
+		if c&1 != 0 {
+			plain := len(t.a.buf)
+			t.a.emit32(0xB4000000 | 6) // cbz x6, the ret
+			t.a.asyncEnd()
+			t.a.patchCbz(plain, len(t.a.buf))
+		}
 		t.a.ret()
 		t.a.patchCbz(none, len(t.a.buf))
 		t.handoff()
@@ -1916,6 +1967,6 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 }
 
 // Stubs is BaselineStubs' code, in b's buffers.
-func (b *TemplateBuf) Stubs(metaBase uint16) (code []byte, retStub, intrStub int) {
-	return b.reset().a.stubs(metaBase)
+func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
+	return b.reset().a.stubs(metaBase, async)
 }

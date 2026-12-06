@@ -66,6 +66,7 @@ func arrayToReversed(b *kbuild.B) {
 		b.If(b.GeU(i.Get(), n), l.Break)
 		notNum.Set(b.Or(notNum.Get(), arrCopyOut(b, v.elems.Get(), v.fmt, b.Sub(b.Sub(n, i.Get()), b.Const(1)), d, i.Get())))
 		i.Set(b.Add(i.Get(), b.Const(1)))
+		b.Poll()
 	})
 	arrNewAnswer(b, d, notNum.Get())
 }
@@ -111,6 +112,7 @@ func arrayWith(b *kbuild.B) {
 			notNum.Set(b.Or(notNum.Get(), arrCopyOut(b, v.elems.Get(), v.fmt, i.Get(), d, i.Get())))
 		})
 		i.Set(b.Add(i.Get(), b.Const(1)))
+		b.Poll()
 	})
 	arrNewAnswer(b, d, notNum.Get())
 }
@@ -141,21 +143,17 @@ func arrayCopyWithin(b *kbuild.B) {
 	final := arrFromArg(b, 2, n, n)
 	count := b.Var(b.Const(0))
 	b.If(b.Lt(from, final), func() { count.Set(mins(b, b.Sub(final, from), b.Sub(n, to))) })
-	b.Poll()
-	b.IfElse(b.And2(b.Lt(from, to), b.Lt(to, b.Add(from, count.Get()))), func() {
-		i := b.Var(count.Get())
-		b.Loop(func(l *kbuild.Loop) {
-			b.If(b.Zero(i.Get()), l.Break)
-			i.Set(b.Sub(i.Get(), b.Const(1)))
-			arrCopySlot(b, v, b.Add(from, i.Get()), b.Add(to, i.Get()))
-		})
-	}, func() {
-		i := b.Var(b.Const(0))
-		b.Loop(func(l *kbuild.Loop) {
-			b.If(b.GeU(i.Get(), count.Get()), l.Break)
-			arrCopySlot(b, v, b.Add(from, i.Get()), b.Add(to, i.Get()))
-			i.Set(b.Add(i.Get(), b.Const(1)))
-		})
+	first := pollFrom(b, count.Get())
+	back := b.Var(b.Const(0))
+	b.If(b.And2(b.Lt(from, to), b.Lt(to, b.Add(from, count.Get()))), func() { back.Set(b.Const(1)) })
+	step := b.Var(first)
+	b.Loop(func(l *kbuild.Loop) {
+		b.If(b.GeU(step.Get(), count.Get()), l.Break)
+		pollEvery(b, step.Get(), first)
+		i := b.Var(step.Get())
+		b.If(b.NonZero(back.Get()), func() { i.Set(b.Sub(b.Sub(count.Get(), step.Get()), b.Const(1))) })
+		arrCopySlot(b, v, b.Add(from, i.Get()), b.Add(to, i.Get()))
+		step.Set(b.Add(step.Get(), b.Const(1)))
 	})
 	r := b.Recv()
 	b.Answer(r.Kind, r.Payload)
@@ -187,6 +185,7 @@ func arrayToSpliced(b *kbuild.B) {
 		b.If(b.GeU(i.Get(), start), l.Break)
 		notNum.Set(b.Or(notNum.Get(), arrCopyOut(b, v.elems.Get(), v.fmt, i.Get(), d, i.Get())))
 		i.Set(b.Add(i.Get(), b.Const(1)))
+		b.Poll()
 	})
 	j := b.Var(b.Const(0))
 	b.Loop(func(l *kbuild.Loop) {
@@ -208,6 +207,7 @@ func arrayToSpliced(b *kbuild.B) {
 		b.If(b.GeU(at.Get(), n), l.Break)
 		notNum.Set(b.Or(notNum.Get(), arrCopyOut(b, v.elems.Get(), v.fmt, at.Get(), d, b.Sub(b.Add(at.Get(), items.Get()), skip.Get()))))
 		at.Set(b.Add(at.Get(), b.Const(1)))
+		b.Poll()
 	})
 	arrNewAnswer(b, d, notNum.Get())
 }

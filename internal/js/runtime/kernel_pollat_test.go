@@ -13,7 +13,7 @@ import (
 // resume where the one before stopped (a run started over would poll at the same step forever, or
 // write twice). The run of a kernel from machine code is TestJSCoreLongLoopDeclinesFromMachineCode's.
 func TestKernelsResumeAfterPoll(t *testing.T) {
-	vm := New(mem.New(64<<20, 1<<18), WithShapes())
+	vm := New(mem.New(256<<20, 1<<18), WithShapes())
 	if err := vm.InstallBuiltins(); err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,9 @@ function pat(k) { var t = new Uint8Array(n); for (var i = 0; i < n; i++) t[i] = 
 var a = pat(1), b = new Uint8Array(n), c = pat(2), d = pat(3), e = new Uint16Array(n), src = pat(4)
 var cs = c.subarray(0, n - 1), ds = d.subarray(1)
 var f = new Float64Array(n), h = new Int32Array(n), g
-for (var i = 0; i < n; i++) { f[i] = (i * 7919) % 1000003 / 3 - 1e5; h[i] = (i * 7919) % 1000003 - 5e5 }`
+for (var i = 0; i < n; i++) { f[i] = (i * 7919) % 1000003 / 3 - 1e5; h[i] = (i * 7919) % 1000003 - 5e5 }
+var p = [], q = [], s = [], u = [], w = [], ws = [], x
+for (var i = 0; i < n; i++) { p.push(i); q.push(i); s.push(i + 0.5); u.push(i); w.push(i); ws.push("s" + i) }`
 	if _, err := vm.EvalScript(setup); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +37,12 @@ for (var i = 0; i < n; i++) { f[i] = (i * 7919) % 1000003 / 3 - 1e5; h[i] = (i *
 		{"set converting", `e.set(src)`, `e.every((v, i) => v === (i * 7 + 4 & 255))`},
 		{"sort", `f.sort()`, `f.every((v, i) => i === 0 || f[i - 1] <= v)`},
 		{"toSorted", `g = h.toSorted()`, `g.every((v, i) => i === 0 || g[i - 1] <= v) && h.every((v, i) => v === (i * 7919) % 1000003 - 5e5)`},
+		{"array copyWithin overlapping up", `p.copyWithin(1, 0)`, `p.every((v, i) => v === (i === 0 ? 0 : i - 1))`},
+		{"array copyWithin down", `q.copyWithin(0, 1)`, `q.every((v, i) => v === (i === n - 1 ? i : i + 1))`},
+		{"array copyWithin doubles", `s.copyWithin(3, 0, n - 5)`, `s.every((v, i) => v === (i < 3 || i >= n - 2 ? i : i - 3) + 0.5)`},
+		{"array unshift", `u.unshift(-1, -2)`, `u.length === n + 2 && u.every((v, i) => v === (i < 2 ? -1 - i : i - 2))`},
+		{"array shift", `x = w.shift()`, `x === 0 && w.length === n - 1 && w.every((v, i) => v === i + 1)`},
+		{"array shift strings", `x = ws.shift()`, `x === "s0" && ws.length === n - 1 && ws.every((v, i) => v === "s" + (i + 1)) && !(n - 1 in ws)`},
 	} {
 		fn, err := vm.EvalScript("(function () { return " + c.run + " })")
 		if err != nil {

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
@@ -50,7 +51,11 @@ func (vm *VM) baselineOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value
 	switch op {
 	case bytecode.OpYield, bytecode.OpGenStart:
 		// The heap frame parks: the bytecode tier's arm, which records where the resume continues (and
-		// for a yield or an await the register the resume value lands in) on the generator.
+		// for a yield or an await the register the resume value lands in) on the generator. The first
+		// segment of an async call machine code made parks in its templates, which find its generator.
+		if vm.asyncCharge(frame, idx) != 0 {
+			return 0, value.Undefined, fmt.Errorf("%w: %v stepped in an async call's first segment", ErrUnknownOpcode, op)
+		}
 		if vm.curGen == 0 {
 			return vm.baselineStep(frame, idx, int(fn.Entry)+int(ip)*bytecode.InstrSize)
 		}
