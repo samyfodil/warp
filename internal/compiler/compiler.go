@@ -6557,7 +6557,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	// in boxed locals the field-init / static-init closures capture as upvalues — so a `yield`/`await` in
 	// the key runs in the surrounding generator/async function and a side-effecting key runs once, not per
 	// construction. Allocate the boxes here (before those functions compile, so they capture them); the
-	// keys are evaluated into them after the members are built, before static-init runs (see below). A
+	// keys are evaluated into them in source order with the methods' keys, before static-init runs. A
 	// private field is never computed and a static block has no key, so `f.Computed` selects exactly the
 	// public computed fields (instance and static).
 	fieldKeySlot := map[int]uint16{}
@@ -6800,6 +6800,39 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		fc.popTo(mark)
 	}
 
+	// The computed keys, methods' and fields' alike, in source order (ClassElementEvaluation), each
+	// ToPropertyKey'd once. No key can reach the class under construction, so evaluating them all before
+	// any method installs is not observable. A method's key waits in a register for its install, a
+	// field's goes to its captured box, read by the field-init closure and by static-init below.
+	type computedKey struct{ elem, method, field int }
+	var keyOrder []computedKey
+	for i, m := range ce.Methods {
+		if m.Computed {
+			keyOrder = append(keyOrder, computedKey{m.Elem, i, -1})
+		}
+	}
+	for i, f := range ce.Fields {
+		if f.Computed {
+			keyOrder = append(keyOrder, computedKey{f.Elem, -1, i})
+		}
+	}
+	slices.SortFunc(keyOrder, func(a, b computedKey) int { return a.elem - b.elem })
+	keysBase := fc.top
+	methodKey := map[int]uint16{}
+	for _, k := range keyOrder {
+		if k.method >= 0 {
+			rk := fc.compileExpr(ce.Methods[k.method].KeyExpr)
+			fc.e.Emit(bytecode.OpToPropertyKey, rk, rk, 0)
+			methodKey[k.method] = rk
+			continue
+		}
+		mark := fc.top
+		rk := fc.compileExpr(ce.Fields[k.field].KeyExpr)
+		fc.e.Emit(bytecode.OpToPropertyKey, rk, rk, 0)
+		fc.e.Emit(bytecode.OpSetBox, fieldKeySlot[k.field], rk, 0)
+		fc.popTo(mark)
+	}
+
 	for mi, m := range ce.Methods {
 		target := rProto
 		if m.Static {
@@ -6887,8 +6920,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 			continue
 		}
 		if m.Computed {
-			rkey := fc.compileExpr(m.KeyExpr)
-			fc.e.Emit(bytecode.OpToPropertyKey, rkey, rkey, 0) // ToPropertyKey once (name + install + clear-enum)
+			rkey := methodKey[mi]
 			prefix := uint16(0)
 			switch m.Kind {
 			case "get":
@@ -6926,23 +6958,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		}
 		fc.popTo(mark)
 	}
-
-	// Evaluate the computed field keys now (after the members are installed), in field source order and in
-	// this enclosing scope, stashing each into its captured box — read by the field-init closure at
-	// construction and by static-init below. Per spec field keys interleave with method keys;
-	// here all field keys run after the method keys (the AST holds methods and fields in separate lists), an
-	// ordering only observable for side-effecting keys that mix methods and fields — no test exercises it.
-	for i := range ce.Fields {
-		slot, ok := fieldKeySlot[i]
-		if !ok {
-			continue
-		}
-		mark := fc.top
-		rk := fc.compileExpr(ce.Fields[i].KeyExpr)
-		fc.e.Emit(bytecode.OpToPropertyKey, rk, rk, 0)
-		fc.e.Emit(bytecode.OpSetBox, slot, rk, 0)
-		fc.popTo(mark)
-	}
+	fc.popTo(keysBase)
 
 	// Static fields + static blocks: run once, after the methods are installed, in synthesized functions
 	// invoked with `this` = the class (so `this.x = ...` and a static block's `this` resolve to the
