@@ -9791,6 +9791,9 @@ func (fc *funcCompiler) compileMemberAssign(n *ast.MemberAssignExpr, discard boo
 	if !ok {
 		rv = fc.compileNamedExpr(n.Value, n.NameHint) // NameHint set only for a class field (else "" = no naming)
 	}
+	if n.Computed && n.Define && isAnonFnDef(n.Value) {
+		fc.e.Emit(bytecode.OpSetFnName, rv, rkey, 0) // a computed class field's Named Evaluation: .name = the key
+	}
 	if op == bytecode.OpSetProp {
 		fc.notePropFunc(n.Key, n.Value)
 		rkey = fc.c.propNameConst(n.Key)

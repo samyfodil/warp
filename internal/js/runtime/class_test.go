@@ -124,6 +124,14 @@ func TestRunClassFieldBooleans(t *testing.T) {
 		{"field with no init is undefined", `class C { x; } new C().x === undefined`, true},
 		{"instance field enumerable", `class C { x = 1; } Object.getOwnPropertyDescriptor(new C(), "x").enumerable`, true},
 		{"static field enumerable", `class C { static x = 1; } Object.getOwnPropertyDescriptor(C, "x").enumerable`, true},
+
+		// An anonymous function or class a field holds is named by the field's key (Named Evaluation).
+		{"computed field names arrow", `var k = "f"; class C { [k] = () => 1; } new C().f.name === "f"`, true},
+		{"computed static field names function", `var k = "s"; class C { static [k] = function () {}; } C.s.name === "s"`, true},
+		{"computed field names by symbol", `var s = Symbol("d"); class C { [s] = () => 1; } new C()[s].name === "[d]"`, true},
+		{"computed field names class", `var k = 7; class C { static [k] = class {}; } C[7].name === "7"`, true},
+		{"computed field keeps own name", `var k = "f"; class C { [k] = function g() {}; } new C().f.name === "g"`, true},
+		{"private field names arrow", `class C { #p = () => 1; n() { return this.#p.name; } } new C().n() === "#p"`, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
