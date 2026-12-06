@@ -222,14 +222,17 @@ func (vm *VM) censusRegExp(cell uint32) string {
 	return s
 }
 
-// censusRecv names what a receiver or a key is: a primitive's kind (a short string's content too),
-// an object's by its internal cell.
+// censusRecv names what a receiver or a key is: a primitive's kind (a short string's content too, a
+// long one a rope or not), an object's by its internal cell.
 func (vm *VM) censusRecv(v value.Value) string {
 	switch {
 	case v.IsString():
 		// A long string is not read: a loop indexing one would read all of it at every step.
 		if vm.strLen(v.Ref()) <= 24 {
 			return "str " + strconv.Quote(vm.strContentBE(v.Ref()))
+		}
+		if vm.mem.Cell(mem.Ref(v.Ref())).Tag == value.TagConsString {
+			return "rope"
 		}
 		return "str"
 	case !v.IsObjectLike():
