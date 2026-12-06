@@ -798,7 +798,18 @@ var cldrZoneMetazone = sync.OnceValue(func() map[string][]cldrMzSpan {
 	}
 })
 
-var dtfCLDRLocales = cldrTable[dtfCLDRLocale]{build: func(tag string) *dtfCLDRLocale {
+var dtfCLDRLocales = cldrTable[dtfCLDRLocale]{keys: []string{
+	"af", "ak", "am", "ar", "as", "az", "az-Latn", "ba", "be", "bg", "bn", "bs",
+	"bs-Latn", "ca", "chr", "cs", "cv", "cy", "da", "de", "dsb", "el", "en", "es",
+	"et", "eu", "fa", "fi", "fil", "fr", "ga", "gd", "gl", "gu", "ha", "he",
+	"hi", "hi-Latn", "hr", "hsb", "ht", "hu", "hy", "id", "ig", "is", "it", "ja",
+	"jv", "ka", "kk", "kk-Arab", "kk-Cyrl", "km", "kn", "ko", "kok", "kok-Deva", "ky", "lo",
+	"lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "nb", "ne", "nl", "nn",
+	"no", "or", "pa", "pa-Guru", "pcm", "pl", "ps", "pt", "qu", "rm", "ro", "ru",
+	"sd", "sd-Arab", "shn", "si", "sk", "sl", "so", "sq", "sr", "sr-Cyrl", "sr-Latn", "sv",
+	"sw", "ta", "te", "th", "ti", "tk", "tr", "uk", "und", "ur", "uz", "uz-Latn",
+	"vi", "yo", "yue", "yue-Hans", "yue-Hant", "zh", "zh-Hans", "zh-Hant", "zu",
+}, build: func(tag string) *dtfCLDRLocale {
 	switch tag {
 	case "af":
 		return &dtfCLDRLocale{
