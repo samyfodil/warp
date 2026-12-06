@@ -297,6 +297,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1136(DI)
 	LEAQ ·handGetPrivateMethod(SB), AX
 	MOVQ AX, 1144(DI)
+	LEAQ ·handNewRegExp(SB), AX
+	MOVQ AX, 1152(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -6328,6 +6330,72 @@ buckets:
 	OUTSLOT(CX)
 	MOVQ $const_hkKindObject, (CX)
 	MOVQ AX, 8(CX)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handNewRegExp: R[a] = the RegExp object a literal evaluates to, as reLitObject makes it: an object of
+// the realm's %RegExp.prototype% over the literal's shared cell, found in the VM's literal table by the
+// pattern and flags constants b and c, with its own lastIndex 0. A literal the table lacks, a realm
+// with no table or no %RegExp.prototype% and a full buffer hand off.
+TEXT ·handNewRegExp(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVL const_hkRealmProtos(SI), R12
+	TESTL R12, R12
+	JEQ  handoff
+	MOVL const_hkReLit(SI)(R12*1), R13
+	TESTL R13, R13
+	JEQ  handoff
+	MOVL 8(DX)(R8*1), AX
+	MOVL 8(DX)(R9*1), BX
+	// R8: value.ReLitHash(AX, BX), then the slot index.
+	IMUL3L $const_hkReLitHashK, AX, R8
+	XORL BX, R8
+	MOVL R8, R9
+	SHRL $15, R9
+	XORL R9, R8
+	MOVL const_hkReLitMask(SI)(R13*1), CX
+probe:
+	ANDL CX, R8
+	LEAQ (R8)(R8*2), R9
+	LEAQ const_hkReLitSlots(R13)(R9*4), R9
+	CMPL (SI)(R9*1), AX
+	JNE  other
+	CMPL 4(SI)(R9*1), BX
+	JEQ  hit
+	JMP  next
+other:
+	CMPL (SI)(R9*1), $0
+	JEQ  handoff
+next:
+	INCL R8
+	JMP  probe
+hit:
+	MOVL const_hkReLitCell(SI)(R9*1), BX
+	MOVL const_hkReProto(SI)(R12*1), R8
+	TESTL R8, R8
+	JEQ  handoff
+	MOVL const_hkReLitLast(SI)(R13*1), R9
+	TESTL R9, R9
+	JEQ  handoff
+	MOVQ const_hkHeapNext(SI), AX
+	LEAQ const_hkExoObjTotal(AX), CX
+	CMPQ CX, const_hkHeapLimit(SI)
+	JHI  handoff
+	MOVQ CX, const_hkHeapNext(SI)
+	MOVQ $const_hkExoObjHeader, CX
+	MOVQ CX, (SI)(AX*1)
+	MOVQ $1, const_hkObjCount(SI)(AX*1) // one property, no object flags
+	MOVQ $0, 16(SI)(AX*1)
+	MOVQ $0, 24(SI)(AX*1)
+	MOVL R8, const_hkObjProto(SI)(AX*1)
+	MOVL BX, const_hkObjInt(SI)(AX*1)
+	MOVL R9, const_hkEntriesStart(SI)(AX*1)
+	MOVL $const_hkPropWritable, const_hkEntriesStart+4(SI)(AX*1)
+	MOVQ $const_hkKindNumber, const_hkEntriesStart+const_hkPropValue(SI)(AX*1)
+	MOVQ $0, const_hkEntriesStart+const_hkPropValue+8(SI)(AX*1)
+	MOVQ $const_hkKindObject, (DI)(R10*1)
+	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF

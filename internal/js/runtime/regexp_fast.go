@@ -900,6 +900,10 @@ func (vm *VM) newRegExpConst(srcRef, flagsRef uint32) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
+	if m := vm.realmProtoMirrorRef; m != 0 && vm.readU32(m, int(value.RealmReLitSlot)*4) != vm.reLitTable {
+		// The realm's cell names an older table (or none): machine code reads the current one from now.
+		vm.mem.WriteU32(mem.Ref(m), int(value.RealmReLitSlot)*4, vm.reLitTable)
+	}
 	return vm.reLitObject(srcRef, e)
 }
 
@@ -944,8 +948,57 @@ func (vm *VM) reLitLookup(srcRef, flagsRef uint32) (reLitEntry, error) {
 			vm.reLitCache = map[[2]uint32]reLitEntry{}
 		}
 		vm.reLitCache[key] = e
+		if err := vm.reLitTableAdd(srcRef, flagsRef, e.cell); err != nil {
+			return reLitEntry{}, err
+		}
 	}
 	return e, nil
+}
+
+// reLitTableAdd records a literal's shared cell in the table the literal's machine-code birth probes
+// (value.TagReLitTable), replacing a table that would be over half full with one twice its size. The
+// one replaced stays pinned: a realm's cell that names it (newRegExpConst renames the running realm's
+// at its next miss) still finds right answers there.
+func (vm *VM) reLitTableAdd(src, flags, cell uint32) error {
+	t := vm.reLitTable
+	if t == 0 || 2*(vm.readU32(t, value.ReLitCountOff)+1) > vm.readU32(t, value.ReLitMaskOff)+1 {
+		n := uint32(64)
+		if t != 0 {
+			n = 2 * (vm.readU32(t, value.ReLitMaskOff) + 1)
+		}
+		c, err := vm.mem.Alloc(value.TagReLitTable, value.ReLitSlotsOff+n*value.ReLitSlotSize)
+		if err != nil {
+			return err
+		}
+		vm.mem.Pin(c)
+		nt := uint32(c)
+		vm.mem.WriteU32(mem.Ref(nt), value.ReLitMaskOff, n-1)
+		vm.mem.WriteU32(mem.Ref(nt), value.ReLitLastIndexOff, vm.lastIndexKey)
+		if t != 0 {
+			for i := range vm.readU32(t, value.ReLitMaskOff) + 1 {
+				at := value.ReLitSlotsOff + int(i)*value.ReLitSlotSize
+				if s := vm.readU32(t, at); s != 0 {
+					vm.reLitTablePut(nt, s, vm.readU32(t, at+4), vm.readU32(t, at+value.ReLitCellOff))
+				}
+			}
+		}
+		vm.reLitTable = nt
+	}
+	vm.reLitTablePut(vm.reLitTable, src, flags, cell)
+	return nil
+}
+
+func (vm *VM) reLitTablePut(t, src, flags, cell uint32) {
+	mask := vm.readU32(t, value.ReLitMaskOff)
+	i := value.ReLitHash(src, flags) & mask
+	for vm.readU32(t, value.ReLitSlotsOff+int(i)*value.ReLitSlotSize) != 0 {
+		i = (i + 1) & mask
+	}
+	at := value.ReLitSlotsOff + int(i)*value.ReLitSlotSize
+	vm.mem.WriteU32(mem.Ref(t), at, src)
+	vm.mem.WriteU32(mem.Ref(t), at+4, flags)
+	vm.mem.WriteU32(mem.Ref(t), at+value.ReLitCellOff, cell)
+	vm.mem.WriteU32(mem.Ref(t), value.ReLitCountOff, vm.readU32(t, value.ReLitCountOff)+1)
 }
 
 // reLitObject builds the fresh RegExp object a literal evaluates to, over e's shared cell (or a

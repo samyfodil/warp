@@ -298,6 +298,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1136(R3)
 	MOVD $·handGetPrivateMethod(SB), R4
 	MOVD R4, 1144(R3)
+	MOVD $·handNewRegExp(SB), R4
+	MOVD R4, 1152(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -6159,6 +6161,78 @@ buckets:
 	OUTSLOT(R7)
 	MOVD $const_hkKindObject, R10
 	STP  (R10, R13), (R7)
+	JMP  (R17)
+handoff:
+	HANDOFF
+
+// handNewRegExp: R[a] = the RegExp object a literal evaluates to, as reLitObject makes it: an object of
+// the realm's %RegExp.prototype% over the literal's shared cell, found in the VM's literal table by the
+// pattern and flags constants b and c, with its own lastIndex 0. A literal the table lacks, a realm
+// with no table or no %RegExp.prototype% and a full buffer hand off.
+TEXT ·handNewRegExp(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTA
+	MOVWU const_hkRealmProtos(R1), R12
+	CBZW R12, handoff
+	ADD  R12, R1, R12
+	MOVWU const_hkReLit(R12), R13
+	CBZW R13, handoff
+	ADD  R13, R1, R13
+	LSR  $16, R9, R3
+	AND  $0xFFFF, R3, R3
+	ADD  R3<<4, R2, R3
+	MOVWU 8(R3), R3
+	LSR  $32, R9, R4
+	AND  $0xFFFF, R4, R4
+	ADD  R4<<4, R2, R4
+	MOVWU 8(R4), R4
+	// R5: value.ReLitHash(R3, R4), then the slot index.
+	MOVW $const_hkReLitHashK, R5
+	MULW R5, R3, R5
+	EORW R4, R5, R5
+	EORW R5>>15, R5, R5
+	MOVWU const_hkReLitMask(R13), R6
+probe:
+	ANDW R6, R5, R5
+	ADD  R5<<1, R5, R7
+	ADD  R7<<2, R13, R7
+	MOVWU const_hkReLitSlots(R7), R8
+	CMPW R3, R8
+	BNE  other
+	MOVWU const_hkReLitSlots+4(R7), R8
+	CMPW R4, R8
+	BEQ  hit
+	B    next
+other:
+	CBZW R8, handoff
+next:
+	ADDW $1, R5, R5
+	B    probe
+hit:
+	MOVWU const_hkReLitSlots+const_hkReLitCell(R7), R7
+	MOVWU const_hkReProto(R12), R8
+	CBZW R8, handoff
+	MOVWU const_hkReLitLast(R13), R6
+	CBZW R6, handoff
+	MOVD const_hkHeapNext(R1), R3
+	ADD  $const_hkExoObjTotal, R3, R4
+	MOVD const_hkHeapLimit(R1), R5
+	CMP  R5, R4
+	BHI  handoff
+	MOVD R4, const_hkHeapNext(R1)
+	ADD  R3, R1, R4
+	MOVD $const_hkExoObjHeader, R5
+	MOVD $1, R13
+	STP  (R5, R13), (R4) // the header; one property, no object flags
+	STP  (ZR, ZR), 16(R4)
+	MOVW R8, const_hkObjProto(R4)
+	MOVW R7, const_hkObjInt(R4)
+	MOVD $const_hkPropWritable, R5
+	ORR  R5<<32, R6, R5
+	MOVD $const_hkKindNumber, R6
+	STP  (R5, R6), const_hkEntriesStart(R4)
+	MOVD ZR, const_hkEntriesStart+const_hkPropValue+8(R4)
+	MOVD $const_hkKindObject, R5
+	STP  (R5, R3), (R10)
 	JMP  (R17)
 handoff:
 	HANDOFF

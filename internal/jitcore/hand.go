@@ -408,6 +408,9 @@ const (
 	// private getter returns.
 	HandHasPrivate
 	HandGetPrivateMethod
+	// HandNewRegExp is OpNewRegExp, slot a a new RegExp object of the literal whose pattern and flags
+	// are constants b and c.
+	HandNewRegExp
 	NumHand
 )
 
@@ -1078,6 +1081,17 @@ const (
 	// %ArrayIteratorPrototype%.next latch, and a private slot's flags.
 	hkForOfPatched = value.ObjForOfProtoPatched
 	hkPrivSlot     = value.PropPrivate | value.PropWritable
+)
+
+// A regexp literal's birth (handNewRegExp): the realm protos cell's words and the literal table's.
+const (
+	hkReProto    = mem.CellHeaderSize + 4*value.RealmReProtoSlot
+	hkReLit      = mem.CellHeaderSize + 4*value.RealmReLitSlot
+	hkReLitMask  = mem.CellHeaderSize + value.ReLitMaskOff
+	hkReLitLast  = mem.CellHeaderSize + value.ReLitLastIndexOff
+	hkReLitSlots = mem.CellHeaderSize + value.ReLitSlotsOff
+	hkReLitCell  = value.ReLitCellOff
+	hkReLitHashK = value.ReLitHashMul - 1<<32 // as a signed 32-bit immediate
 )
 
 // The keyed inline cache (mem.HdrKeyedIC, value.KeyedICEntries) that index reads of an interned name

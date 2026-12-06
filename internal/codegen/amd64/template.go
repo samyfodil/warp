@@ -653,6 +653,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandNewArray, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpNewObject:
 		t.call(jitcore.HandNewObject, jitcore.Ops(a, uint16(value.PlainCap(int(b))), 0, 0))
+	case bytecode.OpNewRegExp:
+		t.call(jitcore.HandNewRegExp, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpGetIndex:
 		t.callLanding(jitcore.HandGetIndex, jitcore.Ops(a, b, c, 0), a)
 	case bytecode.OpSetIndex:

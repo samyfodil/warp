@@ -622,6 +622,7 @@ type VM struct {
 	reText      []byte // reSimpleExec's copy of a matched subject, reused
 	reInitCache map[reInitKey]reInitEntry
 	reLitCache  map[[2]uint32]reLitEntry // regexp literals by their pinned const refs (newRegExpConst)
+	reLitTable  uint32                   // reLitCache's machine-readable copy (value.TagReLitTable), 0 until its first entry
 
 	// hostLifted is how many of the host builtins on the stack (hostCallDepth) lifted its GC hold for the
 	// call into JS they are making,
@@ -1774,6 +1775,8 @@ func (vm *VM) publishRealmProtos() {
 			vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), at+4+4*i, k)
 		}
 	}
+	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReProtoSlot)*4, vm.regexpProto)
+	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReLitSlot)*4, vm.reLitTable)
 }
 
 // publishSweepGen refreshes the SweepGenMirrorConst cell with the live mem.SweepGen() (truncated to u32)
