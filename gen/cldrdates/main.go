@@ -824,7 +824,7 @@ func emit(locales []string, data map[string]*localeData, hourCycles map[string][
 		b.WriteString("},\n},\n")
 	}
 	b.WriteString("}\n")
-	src, err := lazytab.Rewrite([]byte(b.String()))
+	src, err := lazytab.Rewrite([]byte(b.String()), "dtfCLDRLocales")
 	if err != nil {
 		panic(err)
 	}
