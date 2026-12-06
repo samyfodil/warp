@@ -499,11 +499,12 @@ const (
 // Where it makes none, a call instruction's call is left to the call's exit, its function cell and
 // operands where the exit reads them, and a construct's or a forwarded call's instruction hands off.
 // A call made that throws or suspends the run is the exit's to end. Either way it sets the host call
-// mark.
+// mark. The call has no new.target of a host constructor it runs under, as callHost's.
 func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
-	ops, top := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), len(vm.goArgs)
+	ops, top, nt := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), len(vm.goArgs), vm.hostNewTarget
+	vm.hostNewTarget = value.Undefined
 	base, ok := vm.goCall(base, code, ops)
-	vm.goArgs = vm.goArgs[:top]
+	vm.goArgs, vm.hostNewTarget = vm.goArgs[:top], nt
 	if !ok && (ops&(jitcore.GoCallConstruct|jitcore.GoCallForward) == 0 || vm.goCallLeft == goCallMade) {
 		*(*uint8)(unsafe.Add(base, mem.HdrHostCall)) = 1
 	}
@@ -514,9 +515,9 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 // it declines; a construct is the HostFunc's (goConstruct).
 //
 // A HostFunc's call is made as the exit's slow way (hostExit) would make it for a call of the running
-// realm and module whose step needs nothing else: no new.target, no collection due, no bookkeeping
-// pending, no host activation right above another (enterHostActivation's charge); for any other it
-// makes no call. Its bookkeeping waits until something reads it (pendingHost).
+// realm and module whose step needs nothing else: no new.target staged, no collection due, no
+// bookkeeping pending, no host activation right above another (enterHostActivation's charge); for any
+// other it makes no call. Its bookkeeping waits until something reads it (pendingHost).
 func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, bool) {
 	cell := *(*uint32)(unsafe.Add(base, mem.HdrScratch0))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
@@ -601,8 +602,7 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	fn := vm.hostFuncs[hostIdx]
 	funcIdx, mid := uint32(cur>>32), vm.curMid
 	sp, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
-	if fn == nil || construct && !vm.hostConstructable(cell) ||
-		vm.hostNewTarget.Kind != value.KindUndefined || vm.pendingNewTarget.Kind != value.KindUndefined ||
+	if fn == nil || construct && !vm.hostConstructable(cell) || vm.pendingNewTarget.Kind != value.KindUndefined ||
 		vm.fnRefMid(funcIdx) != uint32(mid) || vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
 		depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark ||
 		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {

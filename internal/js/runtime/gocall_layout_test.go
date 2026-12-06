@@ -14,8 +14,9 @@ import (
 // or Reflect.apply forwards to (the census counts them after "GOCALL "), from a list that does not
 // fold the apply into a call (more than 4 elements, Reflect.apply of an arguments object). Each agrees
 // with the bytecode tier: a throw out of the call is caught where the instruction stands, a callee
-// may call back into JS, a constructor that makes its own this returns it, and a non-constructor's
-// construct hands off and throws.
+// may call back into JS, a constructor that makes its own this returns it, a non-constructor's
+// construct hands off and throws, and a call from JS a host constructor runs (new Map's iteration)
+// sees no new.target of its own.
 func TestGoCallConstructForward(t *testing.T) {
 	for _, c := range []struct{ name, src, key string }{
 		{"construct", `var r = []; for (var i = 0; i < 300; i++) { var e = new Error("m" + i), d = new Date(i * 1000);
@@ -25,6 +26,9 @@ func TestGoCallConstructForward(t *testing.T) {
 		{"construct throws", `var r = []; for (var i = 0; i < 300; i++) { try { new ArrayBuffer(i % 3 ? 4 : -1); r.push("ok") }
 			catch (e) { r.push(e.name) } } r.join()`, "CONSTRUCT host ArrayBuffer"},
 		{"not a constructor", `var r = []; for (var i = 0; i < 300; i++) { try { new Symbol() } catch (e) { r.push(e.name) } } r.join()`, ""},
+		{"under a host construct", `var it = { [Symbol.iterator]() { var n = 0; return { next() { var s = typeof Date();
+				return n++ < 2 ? { value: [s + n, n], done: false } : { done: true } } } } }, r = [];
+			for (var i = 0; i < 300; i++) r.push([...new Map(it).keys()].join()); r.join("|")`, "CALL host Date"},
 		{"reflect apply", `var map = Array.prototype.map, dbl = function (x) { return x * 2 }, r = [];
 			for (var i = 0; i < 300; i++) r.push(Reflect.apply(map, [i, 2], [dbl]).join("-")); r.join()`, "CALL host apply"},
 		{"apply", `var map = Array.prototype.map, inc = function (x) { return x + 1 }, r = [];
