@@ -88,6 +88,10 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	{"RegExp subject decode", `function f(s) { return /b/.exec(s) }`, `"abc"`, `"\u00e9".repeat(1 << 24)`},
 	{"RegExp subject pairs", `function f(s) { return /b/u.exec(s) }`, `"abc"`, `"\u00e9\ud83d\ude00".repeat(1 << 22)`},
 	{"RegExp ASCII subject", `function f(s) { return s.replace(/(b)+c/, "x") }`, `"abc"`, `"a".repeat(1 << 25)`},
+	// A literal alternation tests an all-ASCII subject in its bytes, every position a candidate here.
+	// The setup's own test flattens the subject and learns it is all ASCII.
+	{"RegExp literal set scan", `function f(s) { return /ab|ac|ad|ae|af|ag/.test(s) }`, `"abc"`,
+		`(function () { var s = "a".repeat(1 << 24); /ab|ac|ad|ae|af|ag/.test(s); return s })()`},
 
 	// TypedArray.
 	{"Float64Array sort", `function f(t) { return t.sort() }`, `new Float64Array(3)`, `new Float64Array(2e7)`},

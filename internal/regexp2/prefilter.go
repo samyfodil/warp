@@ -22,15 +22,71 @@ type Subject struct {
 	Runes   []rune
 	ASCII   string
 	IsASCII bool
-	// Interrupt, when set, is a flag the backtracker polls every few thousand steps; once it reads
-	// nonzero the search fails with ErrInterrupted.
+	// Interrupt, when set, is a flag the search polls every few thousand steps or scanBlock positions
+	// scanned; once it reads nonzero the search fails with ErrInterrupted.
 	Interrupt *uint32
+	// stopped is set by the poll that read Interrupt raised. The scan that polled returns as if it found
+	// nothing, and its callers on up to the search's entry point, which reports ErrInterrupted (done).
+	stopped bool
+}
+
+const scanBlock = syntax.ScanBlock
+
+// poll reads Interrupt, and reports whether the search is to stop.
+func (s *Subject) poll() bool {
+	if syntax.Interrupted(s.Interrupt) {
+		s.stopped = true
+	}
+	return s.stopped
+}
+
+// done is the error a search of s that ended with err fails with: ErrInterrupted when a scan stopped.
+func (s *Subject) done(err error) error {
+	if s.stopped {
+		s.stopped = false
+		return ErrInterrupted
+	}
+	return err
+}
+
+// indexByte is the first k >= i with t[k] == c, or -1, polling between blocks.
+func (s *Subject) indexByte(t string, i int, c byte) int {
+	for {
+		w := min(i+scanBlock, len(t))
+		if k := strings.IndexByte(t[i:w], c); k >= 0 {
+			return i + k
+		}
+		if w == len(t) || s.poll() {
+			return -1
+		}
+		i = w
+	}
+}
+
+// indexBlocks is find(t, i), the first k >= i at which one of the strings find looks for occurs in t, or
+// -1, searched a block at a time with a poll between blocks. width is the longest of the strings: each
+// block's window reaches that far past it, so a string that starts in the block is seen whole.
+func (s *Subject) indexBlocks(t string, i, width int, find func(t string, i int) int) int {
+	for {
+		w := i + scanBlock
+		if w+width > len(t) {
+			return find(t, i)
+		}
+		if k := find(t[:w+width-1], i); k >= 0 && k < w {
+			return k
+		}
+		if s.poll() {
+			return -1
+		}
+		i = w
+	}
 }
 
 type litSet struct {
 	lits  [][]rune
 	bytes []string // the ASCII spelling of each literal; "" when it holds a non-ASCII rune
 	ascii []string // the non-empty entries of bytes: the literals an all-ASCII subject can hold
+	width int      // the length of the longest of ascii
 	first [256]bool
 }
 
@@ -53,13 +109,14 @@ func newLitSet(lits [][]rune) *litSet {
 			}
 			ls.bytes[i] = string(b)
 			ls.ascii = append(ls.ascii, ls.bytes[i])
+			ls.width = max(ls.width, len(b))
 			ls.first[b[0]] = true
 		}
 	}
 	return ls
 }
 
-// index is the smallest k >= i at which some literal occurs in s, or -1.
+// index is the smallest k >= i at which some literal occurs in s, or -1 (also when the search stopped).
 func (ls *litSet) index(s *Subject, i int) int {
 	if s.IsASCII {
 		t := s.ASCII
@@ -70,30 +127,64 @@ func (ls *litSet) index(s *Subject, i int) int {
 		case n == 0:
 			return -1
 		case n == 1 && len(ls.ascii[0]) == 1:
-			if k := strings.IndexByte(t[i:], ls.ascii[0][0]); k >= 0 {
-				return i + k
-			}
-			return -1
+			return s.indexByte(t, i, ls.ascii[0][0])
 		case n == 1:
-			return indexASCII(t, ls.ascii[0], i)
+			lit := ls.ascii[0]
+			return s.indexBlocks(t, i, len(lit), func(t string, i int) int { return indexASCII(t, lit, i) })
 		case n <= litSetSWARMax:
-			return indexAnyASCII(t, ls.ascii, i)
+			return s.indexBlocks(t, i, ls.width, func(t string, i int) int { return indexAnyASCII(t, ls.ascii, i) })
 		}
-		for k := i; k < len(t); k++ {
-			if !ls.first[t[k]] {
-				continue
+		for k := i; k < len(t); k += scanBlock {
+			end := min(len(t), k+scanBlock)
+			if j := ls.indexBytes(t, k, end); j >= 0 {
+				return j
 			}
-			for _, b := range ls.bytes {
-				if b != "" && strings.HasPrefix(t[k:], b) {
-					return k
-				}
+			if end < len(t) && s.poll() {
+				return -1
 			}
 		}
 		return -1
 	}
 	text := s.Runes
-	for k := i; k < len(text); k++ {
-		r := text[k]
+	for k := i; k < len(text); k += scanBlock {
+		end := min(len(text), k+scanBlock)
+		if j := ls.indexRunes(text, k, end); j >= 0 {
+			return j
+		}
+		if end < len(text) && s.poll() {
+			return -1
+		}
+	}
+	return -1
+}
+
+// indexBytes is the smallest k in [i, end) at which some literal occurs in t, or -1. The scans of a
+// block are functions of their own: in index's loop the subject polled between blocks takes a register
+// the scan needs.
+//
+//go:noinline
+func (ls *litSet) indexBytes(t string, i, end int) int {
+	blk := t[:end]
+	for k := i; k < len(blk); k++ {
+		if !ls.first[blk[k]] {
+			continue
+		}
+		for _, b := range ls.bytes {
+			if b != "" && strings.HasPrefix(t[k:], b) {
+				return k
+			}
+		}
+	}
+	return -1
+}
+
+// indexRunes is indexBytes on runes.
+//
+//go:noinline
+func (ls *litSet) indexRunes(text []rune, i, end int) int {
+	blk := text[:end]
+	for k := i; k < len(blk); k++ {
+		r := blk[k]
 		for _, l := range ls.lits {
 			if l[0] == r && len(text)-k >= len(l) && runesHavePrefix(text[k:], l) {
 				return k

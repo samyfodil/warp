@@ -124,7 +124,7 @@ func (re *Regexp) run(quick bool, textstart int, input []rune) (*Match, error) {
 // scans search instead (engine.go).
 func (re *Regexp) runSubject(quick bool, textstart int, s *Subject, anchored bool) (*Match, error) {
 	if re.lits != nil && textstart >= 0 {
-		return re.litMatch(quick, textstart, s, anchored), nil
+		return re.litMatch(quick, textstart, s, anchored)
 	}
 	// get a cached runner
 	runner := re.getRunner()
@@ -146,16 +146,20 @@ func (runner *runner) runSubject(quick bool, textstart int, s *Subject, anchored
 
 	if re.fast != nil && !anchored && !re.RightToLeft() && textstart <= len(input) {
 		m, from, handled, err := runner.fastScan(s, textstart, quick)
+		if err = s.done(err); err != nil {
+			return nil, err
+		}
 		if handled {
-			if m == nil && err == nil {
+			if m == nil {
 				runner.runtext = nil
 			}
-			return m, err
+			return m, nil
 		}
 		textstart = from
 	}
 
-	return runner.scan(input, textstart, quick, anchored, re.MatchTimeout)
+	m, err := runner.scan(input, textstart, quick, anchored, re.MatchTimeout)
+	return m, s.done(err)
 }
 
 // Scans the string to find the first match. Uses the Match object
@@ -816,13 +820,10 @@ func (r *runner) execute() error {
 				break
 			}
 
-			ch := rune(r.operand(0))
-
-			for c > 0 {
-				if r.forwardcharnext() != ch {
-					goto BreakBackward
-				}
-				c--
+			if left, stopped := r.runOne(rune(r.operand(0)), c); stopped {
+				return ErrInterrupted
+			} else if left > 0 {
+				goto BreakBackward
 			}
 
 			r.advance(2)
@@ -835,13 +836,10 @@ func (r *runner) execute() error {
 			if r.forwardchars() < c {
 				break
 			}
-			ch := rune(r.operand(0))
-
-			for c > 0 {
-				if r.forwardcharnext() == ch {
-					goto BreakBackward
-				}
-				c--
+			if left, stopped := r.runNotOne(rune(r.operand(0)), c); stopped {
+				return ErrInterrupted
+			} else if left > 0 {
+				goto BreakBackward
 			}
 
 			r.advance(2)
@@ -855,13 +853,10 @@ func (r *runner) execute() error {
 				break
 			}
 
-			set := r.operand(0)
-
-			for c > 0 {
-				if !r.setIn(set, r.forwardcharnext()) {
-					goto BreakBackward
-				}
-				c--
+			if left, stopped := r.runSet(r.operand(0), c); stopped {
+				return ErrInterrupted
+			} else if left > 0 {
+				goto BreakBackward
 			}
 
 			r.advance(2)
@@ -875,14 +870,9 @@ func (r *runner) execute() error {
 				c = r.forwardchars()
 			}
 
-			ch := rune(r.operand(0))
-			i := c
-
-			for ; i > 0; i-- {
-				if r.forwardcharnext() != ch {
-					r.backwardnext()
-					break
-				}
+			i, stopped := r.runOne(rune(r.operand(0)), c)
+			if stopped {
+				return ErrInterrupted
 			}
 
 			if c > i {
@@ -900,14 +890,9 @@ func (r *runner) execute() error {
 				c = r.forwardchars()
 			}
 
-			ch := rune(r.operand(0))
-			i := c
-
-			for ; i > 0; i-- {
-				if r.forwardcharnext() == ch {
-					r.backwardnext()
-					break
-				}
+			i, stopped := r.runNotOne(rune(r.operand(0)), c)
+			if stopped {
+				return ErrInterrupted
 			}
 
 			if c > i {
@@ -925,14 +910,9 @@ func (r *runner) execute() error {
 				c = r.forwardchars()
 			}
 
-			set := r.operand(0)
-			i := c
-
-			for ; i > 0; i-- {
-				if !r.setIn(set, r.forwardcharnext()) {
-					r.backwardnext()
-					break
-				}
+			i, stopped := r.runSet(r.operand(0), c)
+			if stopped {
+				return ErrInterrupted
 			}
 
 			if c > i {
@@ -1398,22 +1378,28 @@ func (r *runner) refmatch(index, len int) bool {
 
 	c = len
 
-	if !r.caseInsensitive {
-		for c != 0 {
-			c--
-			cmpos--
-			pos--
-			if r.runtext[cmpos] != r.runtext[pos] {
-				return false
-			}
-
+	for c != 0 {
+		// A long capture is compared a block at a time, polling between blocks: a stop fails the
+		// comparison, and the next step's checkTimeout, due at once, reports it.
+		n := min(c, scanBlock)
+		if c > n && r.interrupted() {
+			r.pollTick = 0
+			return false
 		}
-	} else {
-		for c != 0 {
-			c--
+		c -= n
+		if !r.caseInsensitive {
+			for ; n != 0; n-- {
+				cmpos--
+				pos--
+				if r.runtext[cmpos] != r.runtext[pos] {
+					return false
+				}
+			}
+			continue
+		}
+		for ; n != 0; n-- {
 			cmpos--
 			pos--
-
 			if r.fold(r.runtext[cmpos]) != r.fold(r.runtext[pos]) {
 				return false
 			}
@@ -1474,7 +1460,19 @@ func (r *runner) findFirstChar() bool {
 
 		return true // found a valid start or end anchor
 	} else if r.code.BmPrefix != nil {
-		r.runtextpos = r.code.BmPrefix.Scan(r.runtext, r.runtextpos, 0, r.runtextend)
+		// A forward scan covers scanBlock starts at a time. When none of them is a match, the attempt at
+		// the next start polls first (scan's checkTimeout, due at once), then fails or matches as the
+		// matcher decides, and the scan goes on after it.
+		end, w := r.runtextend, -1
+		if !r.code.RightToLeft && end-r.runtextpos > scanBlock {
+			w = r.runtextpos + scanBlock
+			end = min(end, w+r.code.BmPrefix.Len()-1)
+		}
+		r.runtextpos = r.code.BmPrefix.Scan(r.runtext, r.runtextpos, 0, end)
+		if w >= 0 && (r.runtextpos < 0 || r.runtextpos >= w) {
+			r.runtextpos, r.pollTick = w, 0
+			return true
+		}
 
 		if r.runtextpos == -1 {
 			if r.code.RightToLeft {
@@ -1493,27 +1491,128 @@ func (r *runner) findFirstChar() bool {
 	r.rightToLeft = r.code.RightToLeft
 	r.caseInsensitive = r.code.FcPrefix.CaseInsensitive
 
+	// At most scanBlock characters a call: past them, the attempt at the next one polls first, as for
+	// BmPrefix.
 	set := r.code.FcPrefix.PrefixSet
+	left := r.forwardchars()
+	n := min(left, scanBlock)
 	if set.IsSingleton() {
 		ch := set.SingletonChar()
-		for i := r.forwardchars(); i > 0; i-- {
+		for i := n; i > 0; i-- {
 			if ch == r.forwardcharnext() {
 				r.backwardnext()
 				return true
 			}
 		}
 	} else {
-		for i := r.forwardchars(); i > 0; i-- {
-			n := r.forwardcharnext()
-			//fmt.Printf("%v in %v: %v\n", string(n), set.String(), set.CharIn(n))
-			if set.CharIn(n) {
+		for i := n; i > 0; i-- {
+			if set.CharIn(r.forwardcharnext()) {
 				r.backwardnext()
 				return true
 			}
 		}
 	}
-
+	if left > n {
+		r.pollTick = 0
+		return true
+	}
 	return false
+}
+
+// interrupted reads the subject's interrupt flag.
+func (r *runner) interrupted() bool { return syntax.Interrupted(r.intr) }
+
+// runOne moves the position over up to n characters that are ch, in the operator's direction and with
+// its case folding as forwardcharnext reads them, and leaves it after the last of them. left is how many
+// of the n it did not move over; stopped, that the interrupt flag it polls between blocks was raised.
+// The repeat and loop operators run their characters here, in a loop with the position in a local:
+// execute calls forwardcharnext for each.
+func (r *runner) runOne(ch rune, n int) (left int, stopped bool) {
+	text, pos, ci := r.runtext, r.runtextpos, r.caseInsensitive
+	step, off := r.direction()
+	for n > 0 {
+		m := min(n, scanBlock)
+		n -= m
+		for ; m > 0; m-- {
+			c := text[pos+off]
+			if ci {
+				c = r.fold(c)
+			}
+			if c != ch {
+				r.runtextpos = pos
+				return n + m, false
+			}
+			pos += step
+		}
+		if n > 0 && r.interrupted() {
+			r.runtextpos = pos
+			return n, true
+		}
+	}
+	r.runtextpos = pos
+	return 0, false
+}
+
+// runNotOne is runOne over characters that are not ch.
+func (r *runner) runNotOne(ch rune, n int) (left int, stopped bool) {
+	text, pos, ci := r.runtext, r.runtextpos, r.caseInsensitive
+	step, off := r.direction()
+	for n > 0 {
+		m := min(n, scanBlock)
+		n -= m
+		for ; m > 0; m-- {
+			c := text[pos+off]
+			if ci {
+				c = r.fold(c)
+			}
+			if c == ch {
+				r.runtextpos = pos
+				return n + m, false
+			}
+			pos += step
+		}
+		if n > 0 && r.interrupted() {
+			r.runtextpos = pos
+			return n, true
+		}
+	}
+	r.runtextpos = pos
+	return 0, false
+}
+
+// runSet is runOne over characters in set k.
+func (r *runner) runSet(k int, n int) (left int, stopped bool) {
+	text, pos, ci := r.runtext, r.runtextpos, r.caseInsensitive
+	step, off := r.direction()
+	for n > 0 {
+		m := min(n, scanBlock)
+		n -= m
+		for ; m > 0; m-- {
+			c := text[pos+off]
+			if ci {
+				c = r.fold(c)
+			}
+			if !r.setIn(k, c) {
+				r.runtextpos = pos
+				return n + m, false
+			}
+			pos += step
+		}
+		if n > 0 && r.interrupted() {
+			r.runtextpos = pos
+			return n, true
+		}
+	}
+	r.runtextpos = pos
+	return 0, false
+}
+
+// direction is how forwardcharnext moves the position, and where the character it reads is from it.
+func (r *runner) direction() (step, off int) {
+	if r.rightToLeft {
+		return -1, -1
+	}
+	return 1, 0
 }
 
 func (r *runner) initMatch() {
@@ -1745,7 +1844,7 @@ func (r *runner) startTimeoutWatch() {
 }
 
 // ErrInterrupted is the error a search fails with once its subject's interrupt flag is raised.
-var ErrInterrupted = errors.New("regexp2: interrupted")
+var ErrInterrupted = syntax.ErrInterrupted
 
 // pollEvery is how many backtracker steps pass between reads of the interrupt flag.
 const pollEvery = 4096

@@ -86,8 +86,8 @@ func (vm *VM) reASCIIInput(flat uint32, s string) (*regexp2.Subject, error) {
 // or after position 0.
 func (vm *VM) reASCIIMatch(cell uint32, prog *regexp2.Regexp, sp *syntax.Simple, flat uint32, s string) (bool, error) {
 	if sp != nil {
-		st, _ := sp.Find(s, 0)
-		return st >= 0, nil
+		st, _, err := sp.Find(s, 0, vm.mem.InterruptFlag())
+		return st >= 0, vm.reErr(err)
 	}
 	in, err := vm.reASCIIInput(flat, s)
 	if err != nil {
@@ -130,7 +130,10 @@ func (vm *VM) reSimpleExec(rx, subj value.Value, cell uint32) (value.Value, bool
 	}
 	spans := vm.reSpans[:0]
 	if sp != nil {
-		st, en := sp.Find(s, 0)
+		st, en, err := sp.Find(s, 0, vm.mem.InterruptFlag())
+		if err != nil {
+			return value.Undefined, true, vm.reErr(err)
+		}
 		spans = append(spans, st, en-st)
 	} else {
 		in, err := vm.reASCIIInput(flat, s)
@@ -232,7 +235,10 @@ func (vm *VM) reSimpleReplace(rx, subj, repl value.Value) (value.Value, bool, er
 	for from := 0; from <= len(s); {
 		var st, en int
 		if sp != nil {
-			st, en = sp.Find(s, from)
+			var err error
+			if st, en, err = sp.Find(s, from, vm.mem.InterruptFlag()); err != nil {
+				return value.Undefined, true, vm.reErr(err)
+			}
 		} else {
 			var n int
 			var rerr error

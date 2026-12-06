@@ -467,11 +467,11 @@ func (d *dfa) classAt(text []rune, i int) uint16 {
 // searchFwd scans text from p. It returns the end of the leftmost-first match starting at or after p
 // (-1: none), or, with earliest, the first position at which ANY match ends. ok is false when the
 // cache overflowed and the caller must fall back to the backtracker. pf, when not nil, is only ever
-// consulted in an idle state, where it may skip positions at which no match can start.
+// consulted in an idle state, where it may skip positions at which no match can start. It polls sub
+// every scanBlock positions, and returns -1 once sub stopped.
 func (d *dfa) searchFwd(sub *Subject, p int, earliest bool, pf *prefilter) (end int, ok bool) {
-	text := sub.Runes
-	n := len(text)
-	s := d.start(d.classAt(text, p-1))
+	all := sub.Runes
+	s := d.start(d.classAt(all, p-1))
 	end = -1
 	if s < 0 || d.cm.overflow {
 		d.giveUp()
@@ -481,20 +481,23 @@ func (d *dfa) searchFwd(sub *Subject, p int, earliest bool, pf *prefilter) (end 
 	// character (the compiler cannot prove step and start leave them alone -- they do not: both may
 	// grow the cache, so the locals are re-read after every call to either).
 	flat, sflag, stride, ascii := d.flat, d.sflag, d.stride, &d.cm.ascii
+	// text is the subject up to where the next poll is due. The loop tests only its end, as it would
+	// the subject's: a character past it extends it after a poll.
+	text := all[:min(len(all), p+scanBlock)]
 	for i := p; ; i++ {
 		if f := sflag[s]; f&sfIdle != 0 {
-			if d.first != nil && i < n {
+			if d.first != nil && i < len(text) {
 				j := i
 				if sub.IsASCII && d.firstBR != nil {
-					j = d.firstBR.index(sub.ASCII, i)
+					j = d.firstBR.index(sub.ASCII[:len(text)], i)
 				} else {
-					for j < n && uint32(text[j]) < 128 && !d.first[text[j]] {
+					for j < len(text) && uint32(text[j]) < 128 && !d.first[text[j]] {
 						j++
 					}
 				}
 				if j > i {
 					i = j
-					if s = d.start(d.classAt(text, i-1)); s < 0 || d.cm.overflow {
+					if s = d.start(d.classAt(all, i-1)); s < 0 || d.cm.overflow {
 						d.giveUp()
 						return -1, false
 					}
@@ -508,16 +511,22 @@ func (d *dfa) searchFwd(sub *Subject, p int, earliest bool, pf *prefilter) (end 
 				}
 				if j > i {
 					i = j
-					if s = d.start(d.classAt(text, i-1)); s < 0 || d.cm.overflow {
+					if s = d.start(d.classAt(all, i-1)); s < 0 || d.cm.overflow {
 						d.giveUp()
 						return -1, false
 					}
 					flat, sflag = d.flat, d.sflag
 				}
 			}
+			if i >= len(text) && i < len(all) {
+				if sub.poll() {
+					return -1, true
+				}
+				text = all[:min(len(all), i+scanBlock)]
+			}
 		}
 		var c uint16
-		if i < n {
+		if i < len(text) {
 			if r := text[i]; uint32(r) < 128 {
 				c = ascii[r]
 			} else if c = d.cm.class(r); d.cm.overflow {
@@ -545,17 +554,25 @@ func (d *dfa) searchFwd(sub *Subject, p int, earliest bool, pf *prefilter) (end 
 				return end, true
 			}
 		}
-		if i >= n || f&sfDead != 0 {
-			return end, true
+		if i+1 >= len(text) || f&sfDead != 0 {
+			if i >= len(all) || f&sfDead != 0 {
+				return end, true
+			}
+			if sub.poll() {
+				return -1, true
+			}
+			text = all[:min(len(all), i+1+scanBlock)]
 		}
 	}
 }
 
-// searchRev scans text leftwards from e, anchored there, and returns the smallest s >= p such that
-// [s, e) is a match (-1: none).
-func (d *dfa) searchRev(text []rune, e, p int) (start int, ok bool) {
+// searchRev scans sub's runes leftwards from e, anchored there, and returns the smallest s >= p such
+// that [s, e) is a match (-1: none, also once sub stopped).
+func (d *dfa) searchRev(sub *Subject, e, p int) (start int, ok bool) {
+	text := sub.Runes
 	s := d.start(d.classAt(text, e))
 	start = -1
+	lo := max(p, e-scanBlock)
 	for j := e; ; j-- {
 		if s < 0 || d.cm.overflow {
 			d.giveUp()
@@ -584,8 +601,14 @@ func (d *dfa) searchRev(text []rune, e, p int) (start int, ok bool) {
 		if f&sfMatch != 0 {
 			start = j
 		}
-		if j <= p || f&sfDead != 0 {
-			return start, !d.cm.overflow
+		if j <= lo || f&sfDead != 0 {
+			if j <= p || f&sfDead != 0 {
+				return start, !d.cm.overflow
+			}
+			if sub.poll() {
+				return -1, true
+			}
+			lo = max(p, j-scanBlock)
 		}
 	}
 }
