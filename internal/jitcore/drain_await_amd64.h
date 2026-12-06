@@ -108,6 +108,14 @@ awtaken:
 	MOVL const_hkHandlerStack(SI), DX
 	MOVQ DX, const_hkDrainHStack(R13)
 	MOVL const_hkGenHandlers(R11), DX
+	TESTL DX, DX
+	JNE  awhave
+	MOVL const_hkSpareHandlers(SI), DX
+	TESTL DX, DX
+	JEQ  awhave
+	MOVL const_hkCellHeader(SI)(DX*1), CX
+	MOVL CX, const_hkSpareHandlers(SI)
+awhave:
 	MOVL DX, const_hkHandlerStack(SI)
 	XORL CX, CX
 	TESTL DX, DX
@@ -173,6 +181,16 @@ awdone:
 awstate:
 	MOVL CX, const_hkGenState(R11)
 	MOVL const_hkHandlerStack(SI), DX
+	MOVL const_hkHandlerSP(SI), CX
+	TESTL CX, CX
+	JNE  awgive
+	TESTL DX, DX
+	JEQ  awgive
+	MOVL const_hkSpareHandlers(SI), CX
+	MOVL CX, const_hkCellHeader(SI)(DX*1)
+	MOVL DX, const_hkSpareHandlers(SI)
+	XORL DX, DX
+awgive:
 	MOVL DX, const_hkGenHandlers(R11)
 	MOVL const_hkHandlerSP(SI), DX
 	MOVL DX, const_hkGenHandlerSP(R11)

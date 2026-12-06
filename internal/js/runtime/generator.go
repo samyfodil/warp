@@ -246,19 +246,40 @@ func (vm *VM) makeGenerator(fnVal value.Value, args []value.Value, this value.Va
 	return obj, nil
 }
 
-// handlerState is the active handler stack's control words, saved while a generator's own stack runs.
-type handlerState struct{ stack, sp, cap uint32 }
+// handlerState is the active handler stack's control words, saved while a generator's own stack runs;
+// held when the save pinned the stack (holdHandlers).
+type handlerState struct {
+	stack, sp, cap uint32
+	held           bool
+}
+
+// holdHandlers pins the active handler stack, which Go is about to keep aside, when nothing pinned it:
+// one machine code made (an async body's, handAsyncCall) is rooted only while it is the active one.
+// It reports whether it pinned it.
+func (vm *VM) holdHandlers() bool {
+	s := mem.Ref(vm.handlerStack())
+	if s == 0 || vm.mem.IsPinned(s) {
+		return false
+	}
+	vm.mem.Pin(s)
+	return true
+}
 
 // enterGenHandlers swaps in genCell's own handler stack and returns the one it replaces. The active
 // stack is pinned, as ensureHandlerCap pins the VM's own: the enclosing stacks a nest of resumes saves
-// live only in Go. A stack parked in its generator is not pinned, and lives as long as the generator
+// live only in Go (the one replaced is held when nothing pinned it). A stack parked in its generator is not pinned, and lives as long as the generator
 // does (markGeneratorFrame marks it). While it runs the generator does not hold it: growing it frees
-// the cell, and the collector must not mark a freed ref. Flat function fn, the generator's, gets its
-// stack on its first run when its code has a try, ahead of the first push, which machine code would
-// otherwise hand off to make it.
+// the cell, and the collector must not mark a freed ref. A generator with no stack takes a spare one
+// (see takeSpareHandlers), which the pushes of the functions it calls need. Flat function fn, the
+// generator's, gets its stack on its first run when its code has a try and no spare was there, ahead
+// of the first push, which machine code would otherwise hand off to make it.
 func (vm *VM) enterGenHandlers(genCell, fn uint32) handlerState {
-	saved := handlerState{vm.handlerStack(), vm.handlerSP(), vm.handlerCap()}
-	vm.setHandlerStack(vm.readU32(genCell, value.GenHandlersOff))
+	saved := handlerState{vm.handlerStack(), vm.handlerSP(), vm.handlerCap(), vm.holdHandlers()}
+	stack := vm.readU32(genCell, value.GenHandlersOff)
+	if stack == 0 {
+		stack = vm.takeSpareHandlers()
+	}
+	vm.setHandlerStack(stack)
 	vm.setHandlerSP(vm.readU32(genCell, value.GenHandlerSPOff))
 	vm.setHandlerCap(vm.handlerCapOf(vm.handlerStack()))
 	vm.mem.Pin(mem.Ref(vm.handlerStack()))
@@ -291,15 +312,59 @@ func (vm *VM) fnHasTry(ref uint32) bool {
 	return t == 2
 }
 
+// takeSpareHandlers removes the first spare handler stack (mem.HdrSpareHandlers) and returns it, 0
+// when there is none. The activations that park or end with no handler live give their stacks back
+// (giveSpareHandlers, and the drain and async call kernels), so the ones that call a function with a
+// try need not hand off to make one. A spare is unpinned: markRoots marks the list.
+func (vm *VM) takeSpareHandlers() uint32 {
+	head := vm.mem.ReadUint32(mem.HdrSpareHandlers)
+	if head != 0 {
+		vm.mem.WriteUint32(mem.HdrSpareHandlers, vm.readU32(head, 0))
+	}
+	return head
+}
+
+// maxSpareHandlers is how many spare handler stacks a collection keeps.
+const maxSpareHandlers = 8
+
+// markSpareHandlers marks the first maxSpareHandlers spares and drops the rest from the list, for
+// the collector to sweep: every activation that ends with no handler live gives its stack, whether
+// it took one or made its own.
+func (vm *VM) markSpareHandlers() {
+	r := vm.mem.ReadUint32(mem.HdrSpareHandlers)
+	for n := 1; r != 0; n++ {
+		vm.mem.Mark(mem.Ref(r))
+		if n == maxSpareHandlers {
+			vm.writeU32(r, 0, 0)
+			return
+		}
+		r = vm.readU32(r, 0)
+	}
+}
+
+func (vm *VM) giveSpareHandlers(stack uint32) {
+	vm.writeU32(stack, 0, vm.mem.ReadUint32(mem.HdrSpareHandlers))
+	vm.mem.WriteUint32(mem.HdrSpareHandlers, stack)
+}
+
 // leaveGenHandlers parks the generator's handler stack (possibly grown or advanced) back in genCell,
-// unpinned, and restores saved.
+// unpinned, and restores saved, unpinned again when the save held it. A stack with no handler live
+// goes to the spares instead.
 func (vm *VM) leaveGenHandlers(genCell uint32, saved handlerState) {
-	vm.writeU32(genCell, value.GenHandlersOff, vm.handlerStack())
-	vm.writeU32(genCell, value.GenHandlerSPOff, vm.handlerSP())
-	vm.mem.Unpin(mem.Ref(vm.handlerStack()))
+	stack, sp := vm.handlerStack(), vm.handlerSP()
+	vm.mem.Unpin(mem.Ref(stack))
+	if stack != 0 && sp == 0 {
+		vm.giveSpareHandlers(stack)
+		stack = 0
+	}
+	vm.writeU32(genCell, value.GenHandlersOff, stack)
+	vm.writeU32(genCell, value.GenHandlerSPOff, sp)
 	vm.setHandlerStack(saved.stack)
 	vm.setHandlerSP(saved.sp)
 	vm.setHandlerCap(saved.cap)
+	if saved.held {
+		vm.mem.Unpin(mem.Ref(saved.stack))
+	}
 }
 
 // handlerCapOf is the capacity (number of records) of a handler-stack cell, 0 for the nil ref. The

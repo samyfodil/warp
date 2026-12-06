@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -64,7 +65,16 @@ func TestBuiltinPollBaseline(t *testing.T) {
 	}
 }
 
-func runPollCase(t *testing.T, tc builtinPollCase, wrap bool, stop func(v *VM)) {
+// pollTail is how long before a call returned its stop must have been requested for a returned call
+// to count as one that ran on past it. Native code polls only the interrupt word, which a timer sets,
+// and a timer starved of a P while native code runs (one P, or every P busy) fires late: at the first
+// Go code after the kernel, as the call makes its result after its last poll. Every case runs at
+// least 100ms, so a timer on time at 50ms falls well before that stretch.
+const pollTail = 25 * time.Millisecond
+
+// runPollCase runs tc's call after stop has arranged for the stop 50ms in; stop returns when that stop
+// was requested, once it was.
+func runPollCase(t *testing.T, tc builtinPollCase, wrap bool, stop func(v *VM) (requested func() (time.Time, bool))) {
 	v := newPollVM(t)
 	defer v.Close()
 	if _, err := v.EvalScript(tc.setup); err != nil {
@@ -75,9 +85,19 @@ func runPollCase(t *testing.T, tc builtinPollCase, wrap bool, stop func(v *VM)) 
 		call = `var caught = false; try { ` + call + ` } catch (e) { caught = true }; caught`
 	}
 	t0 := time.Now()
-	stop(v)
+	requested := stop(v)
 	_, err := v.EvalScript(call)
-	el := time.Since(t0)
+	end := time.Now()
+	at, ok := requested()
+	if !ok {
+		at = t0.Add(50 * time.Millisecond)
+	}
+	if err == nil && (!ok || end.Sub(at) < pollTail) {
+		t.Skipf("the stop was requested only %v before the call returned, %v after its start: this machine runs the timer too late to tell", end.Sub(at), end.Sub(t0))
+	}
+	if err == nil {
+		t.Fatalf("err = nil %v after the stop was requested, want an interrupt error", end.Sub(at))
+	}
 	want := ErrDeadlineExceeded
 	if errors.Is(err, ErrInterrupted) {
 		want = ErrInterrupted
@@ -85,8 +105,8 @@ func runPollCase(t *testing.T, tc builtinPollCase, wrap bool, stop func(v *VM)) 
 	if !errors.Is(err, want) {
 		t.Fatalf("err = %v, want an interrupt error", err)
 	}
-	if el > 400*time.Millisecond {
-		t.Errorf("stopped after %v, want ~50ms", el)
+	if over := end.Sub(at); over > 350*time.Millisecond {
+		t.Errorf("stopped %v after the stop was requested (%v after the start), want a few ms", over, end.Sub(t0))
 	}
 	v.SetDeadline(time.Time{})
 	v.ClearInterrupt()
@@ -107,7 +127,10 @@ func TestBuiltinPollDeadline(t *testing.T) {
 				name += "/try"
 			}
 			t.Run(name, func(t *testing.T) {
-				runPollCase(t, tc, wrap, func(v *VM) { v.SetDeadline(time.Now().Add(50 * time.Millisecond)) })
+				runPollCase(t, tc, wrap, func(v *VM) func() (time.Time, bool) {
+					v.SetDeadline(time.Now().Add(50 * time.Millisecond))
+					return v.DeadlineFiredAt
+				})
 			})
 		}
 	}
@@ -116,9 +139,20 @@ func TestBuiltinPollDeadline(t *testing.T) {
 func TestBuiltinPollInterrupt(t *testing.T) {
 	for _, tc := range builtinPollCases {
 		t.Run(tc.name, func(t *testing.T) {
-			runPollCase(t, tc, true, func(v *VM) {
+			runPollCase(t, tc, true, func(v *VM) func() (time.Time, bool) {
 				v.EnableInterrupt()
-				time.AfterFunc(50*time.Millisecond, v.Interrupt)
+				var at atomic.Pointer[time.Time]
+				time.AfterFunc(50*time.Millisecond, func() {
+					now := time.Now()
+					at.Store(&now)
+					v.Interrupt()
+				})
+				return func() (time.Time, bool) {
+					if p := at.Load(); p != nil {
+						return *p, true
+					}
+					return time.Time{}, false
+				}
 			})
 		})
 	}

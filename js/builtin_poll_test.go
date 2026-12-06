@@ -58,6 +58,11 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	{"trim", `function f(s) { return s.trim() }`, `" a "`, `" ".repeat(1 << 27)`},
 	{"anchor quotes", `function f(s) { return "x".anchor(s) }`, `"a\"b"`, `"\"".repeat(1 << 24)`},
 	{"JSON.stringify string", `function f(s) { return JSON.stringify(s) }`, `"ab"`, `"a".repeat(1 << 27)`},
+	// JSON.parse's scans, over flat text: a rope's flattening is a copy that does not poll.
+	{"JSON.parse white space", `function f(s) { return JSON.parse(s) }`, `" 1"`, `"1".padStart(1 << 28)`},
+	{"JSON.parse string", `function f(s) { return JSON.parse(s) }`, `'"a"'`, `JSON.stringify("a".repeat(1 << 27))`},
+	{"JSON.parse string escapes", `function f(s) { return JSON.parse(s) }`, `'"\\u0041"'`, `JSON.stringify("\u0001".repeat(1 << 24))`},
+	{"JSON.parse number", `function f(s) { return JSON.parse(s) }`, `"1"`, `"1".repeat(1 << 27)`},
 	{"parseFloat digits", `function f(s) { return parseFloat(s) }`, `"1.5"`, `"1".repeat(1 << 26)`},
 	{"parseFloat white space", `function f(s) { return parseFloat(s) }`, `" 1"`, `" ".repeat(1 << 26)`},
 	{"parseInt digits", `function f(s) { return parseInt(s) }`, `"15"`, `"1".repeat(1 << 26)`},
@@ -78,6 +83,15 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	// RegExp.prototype.source.
 	{"RegExp source", `function f(r) { return r.source }`, `/ab/`, `new RegExp("a".repeat(1 << 26))`},
 	{"RegExp source escapes", `function f(r) { return r.source }`, `/a\/b/`, `new RegExp("\\/".repeat(1 << 23))`},
+	// A subject a RegExp has not seen is decoded to UTF-16 and then to the matcher's runes; a stopped
+	// decode keeps nothing, so each attempt decodes again.
+	{"RegExp subject decode", `function f(s) { return /b/.exec(s) }`, `"abc"`, `"\u00e9".repeat(1 << 24)`},
+	{"RegExp subject pairs", `function f(s) { return /b/u.exec(s) }`, `"abc"`, `"\u00e9\ud83d\ude00".repeat(1 << 22)`},
+	{"RegExp ASCII subject", `function f(s) { return s.replace(/(b)+c/, "x") }`, `"abc"`, `"a".repeat(1 << 25)`},
+	// A literal alternation tests an all-ASCII subject in its bytes, every position a candidate here.
+	// The setup's own test flattens the subject and learns it is all ASCII.
+	{"RegExp literal set scan", `function f(s) { return /ab|ac|ad|ae|af|ag/.test(s) }`, `"abc"`,
+		`(function () { var s = "a".repeat(1 << 24); /ab|ac|ad|ae|af|ag/.test(s); return s })()`},
 
 	// TypedArray.
 	{"Float64Array sort", `function f(t) { return t.sort() }`, `new Float64Array(3)`, `new Float64Array(2e7)`},
@@ -111,13 +125,21 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	// String padding: the argument is the length asked for. The ASCII paths copy at memmove speed and
 	// finish inside the deadline at any size a Runtime holds, so only the unit path is timed here.
 	{"padEnd non-ASCII filler", `function f(n) { return "x".padEnd(n, "\u00e9") }`, `3`, `1 << 25`},
+	{"repeat", `function f(n) { return "ab".repeat(n) }`, `3`, `1 << 27`},
 
 	// Array and collections.
 	{"Array indexOf", `function f(a) { return a.indexOf(2) }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
 	{"Array slice", `function f(a) { return a.slice() }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
 	{"Array slice range", `function f(a) { return a.slice(0, a.length) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
 	{"Array unshift", `function f(a) { return a.unshift(0) }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
-	{"Array toSpliced", `function f(a) { return a.toSpliced(0, 1) }`, `[1, 2, 3]`, `new Array(1 << 19).fill(1)`},
+	{"Array shift", `function f(a) { return a.shift() }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Array toSpliced", `function f(a) { return a.toSpliced(0, 1) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Array toSpliced middle", `function f(a) { return a.toSpliced(a.length >> 1, 1, 2) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Array toReversed", `function f(a) { return a.toReversed() }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Array with", `function f(a) { return a.with(0, 2) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Array concat", `function f(a) { return a.concat(a) }`, `[1, 2, 3]`, `new Array(1 << 22).fill(1)`},
+	{"Array copyWithin", `function f(a) { return a.copyWithin(0, 1) }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
+	{"Array copyWithin overlapping", `function f(a) { return a.copyWithin(1, 0) }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
 	{"Array literal spread", `function f(a) { return [...a] }`, `[1, 2, 3]`, `new Array(1 << 21).fill(1)`},
 	{"Object.entries", `function f(o) { return Object.entries(o) }`, `({a: 1, b: 2})`,
 		`(function () { var o = {}; for (var i = 0; i < 3e5; i++) o["k" + i] = i; return o })()`},

@@ -1369,6 +1369,9 @@ type jsonParser struct {
 	// buf is the scratch an escaped string decodes into, reused: each string() result is copied into
 	// the arena before the next is decoded.
 	buf []byte
+	// err is what a poll in a run of white space returned. The run stops there, at white space, where
+	// the parse expects a token, so the parse fails at once: errf returns err.
+	err error
 }
 
 // parse parses the whole text; with records, the root's record is left on top of vm.jsonKids.
@@ -1398,16 +1401,43 @@ func (p *jsonParser) close(kind uint8, kids int) {
 }
 
 func (p *jsonParser) errf(msg string) error {
+	if p.err != nil {
+		return p.err
+	}
 	return &ThrownError{Value: mustError(p.vm, "SyntaxError", msg)}
 }
 
-// ws skips JSON whitespace (space, tab, LF, CR only).
+// ws skips JSON whitespace (space, tab, LF, CR only). Small enough to inline: a byte past ' ' is
+// none, and a run goes to wsRun.
 func (p *jsonParser) ws() {
-	for p.pos < len(p.s) {
-		switch p.s[p.pos] {
-		case ' ', '\t', '\n', '\r':
-			p.pos++
-		default:
+	if p.pos < len(p.s) && p.s[p.pos] > ' ' {
+		return
+	}
+	p.wsRun()
+}
+
+// jsonSpace has bit c set for each JSON whitespace byte c.
+const jsonSpace = 1<<' ' | 1<<'\t' | 1<<'\n' | 1<<'\r'
+
+// wsRun is ws over a run, polling after each pollBlock bytes of it; a poll's error stops it (p.err).
+func (p *jsonParser) wsRun() {
+	if p.err != nil {
+		return
+	}
+	s, i := p.s, p.pos
+	for {
+		for end := min(i+pollBlock, len(s)); i < end; i++ {
+			if c := s[i]; c > ' ' || jsonSpace>>c&1 == 0 {
+				p.pos = i
+				return
+			}
+		}
+		p.pos = i
+		if i == len(s) {
+			return
+		}
+		if err := p.vm.pollBy(pollBlock); err != nil {
+			p.err = err
 			return
 		}
 	}
@@ -1587,9 +1617,15 @@ func (p *jsonParser) number() (value.Value, error) {
 		p.pos++
 	} else if p.pos < len(p.s) && p.s[p.pos] >= '1' && p.s[p.pos] <= '9' {
 		p.digits()
+		if p.atDigit() {
+			if err := p.longDigits(); err != nil {
+				return value.Undefined, err
+			}
+		}
 	} else {
 		return value.Undefined, p.errf("Unexpected token in JSON")
 	}
+	intEnd := p.pos
 	// fraction
 	if p.pos < len(p.s) && p.s[p.pos] == '.' {
 		p.pos++
@@ -1597,7 +1633,13 @@ func (p *jsonParser) number() (value.Value, error) {
 			return value.Undefined, p.errf("Unexpected token in JSON")
 		}
 		p.digits()
+		if p.atDigit() {
+			if err := p.longDigits(); err != nil {
+				return value.Undefined, err
+			}
+		}
 	}
+	mantEnd := p.pos
 	// exponent
 	if p.pos < len(p.s) && (p.s[p.pos] == 'e' || p.s[p.pos] == 'E') {
 		p.pos++
@@ -1608,25 +1650,144 @@ func (p *jsonParser) number() (value.Value, error) {
 			return value.Undefined, p.errf("Unexpected token in JSON")
 		}
 		p.digits()
+		if p.atDigit() {
+			if err := p.longDigits(); err != nil {
+				return value.Undefined, err
+			}
+		}
 	}
 	// The grammar was validated above, so the only error ParseFloat can still report is ErrRange, and on
 	// overflow it returns ±Inf, which is the rounded MV the spec asks for (25.5.1.1, 6.1.6.1): `1e400`
 	// is a value, not a syntax error.
-	f, err := value.ParseFloat(p.s[start:p.pos])
+	tok := p.s[start:p.pos]
+	if len(tok) > pollBlock {
+		var err error
+		if tok, err = p.shortNumber(start, intEnd, mantEnd); err != nil {
+			return value.Undefined, err
+		}
+	}
+	f, err := value.ParseFloat(tok)
 	if err != nil && !errors.Is(err, strconv.ErrRange) {
 		return value.Undefined, p.errf("Invalid number in JSON")
 	}
 	return value.Number(f), nil
 }
 
+// jsonNumberDigits is the most significant digits shortNumber keeps: a float64 halfway between two
+// neighbours has at most 767, so digits past these move a value between two of them only.
+const jsonNumberDigits = 800
+
+// shortNumber is the number token from start to p.pos, longer than pollBlock bytes, its integer part
+// ending at intEnd and its fraction at mantEnd, made short for ParseFloat with the same value rounded:
+// its first jsonNumberDigits significant digits, then a 1 when a later one is not 0, which keeps it on
+// the same side of every halfway point, and the decimal exponent that places them.
+func (p *jsonParser) shortNumber(start, intEnd, mantEnd int) (string, error) {
+	s := p.s
+	sign := ""
+	if s[start] == '-' {
+		sign = "-"
+		start++
+	}
+	// The value is 0.d × 10^point for its significant digits d, which are lead then more. The
+	// grammar's integer part is 0 or starts with one.
+	lead, more := s[start:intEnd], ""
+	if mantEnd > intEnd {
+		more = s[intEnd+1 : mantEnd]
+	}
+	point := int64(len(lead))
+	if lead == "0" {
+		z, err := p.zeros(more)
+		if err != nil {
+			return "", err
+		}
+		if z == len(more) {
+			return sign + "0", nil
+		}
+		lead, more, point = more[z:], "", -int64(z)
+	}
+	var keep string
+	var rest [2]string
+	if len(lead) >= jsonNumberDigits {
+		keep, rest = lead[:jsonNumberDigits], [2]string{lead[jsonNumberDigits:], more}
+	} else {
+		n := min(len(more), jsonNumberDigits-len(lead))
+		keep, rest[0] = lead+more[:n], more[n:]
+	}
+	sticky := ""
+	for _, r := range rest {
+		z, err := p.zeros(r)
+		if err != nil {
+			return "", err
+		}
+		if z < len(r) {
+			sticky = "1"
+			break
+		}
+	}
+	var e int64
+	if p.pos > mantEnd {
+		exp := s[mantEnd+1 : p.pos]
+		neg := exp[0] == '-'
+		if neg || exp[0] == '+' {
+			exp = exp[1:]
+		}
+		z, err := p.zeros(exp)
+		if err != nil {
+			return "", err
+		}
+		// Past 2^40 the value is 0 or Infinity whatever its digits: the exponent saturates there.
+		if exp = exp[z:]; len(exp) > 13 {
+			e = 1 << 40
+		} else {
+			for _, c := range []byte(exp) {
+				e = e*10 + int64(c-'0')
+			}
+			e = min(e, 1<<40)
+		}
+		if neg {
+			e = -e
+		}
+	}
+	return sign + "0." + keep + sticky + "e" + strconv.FormatInt(point+e, 10), nil
+}
+
+// zeros is the length of the run of 0s s starts with, polling before each pollBlock of it.
+func (p *jsonParser) zeros(s string) (int, error) {
+	for lo := 0; lo < len(s); lo += pollBlock {
+		if err := p.vm.pollBy(pollBlock); err != nil {
+			return 0, err
+		}
+		block := s[lo:min(lo+pollBlock, len(s))]
+		if rest := strings.TrimLeft(block, "0"); rest != "" {
+			return lo + len(block) - len(rest), nil
+		}
+	}
+	return len(s), nil
+}
+
 func (p *jsonParser) atDigit() bool {
 	return p.pos < len(p.s) && p.s[p.pos] >= '0' && p.s[p.pos] <= '9'
 }
 
+// digits skips a run of digits, pollBlock of them at most, inlined: number goes on with longDigits
+// while more follow.
 func (p *jsonParser) digits() {
-	for p.atDigit() {
-		p.pos++
+	s, i := p.s, p.pos
+	for end := min(i+pollBlock, len(s)); i < end && s[i]-'0' < 10; {
+		i++
 	}
+	p.pos = i
+}
+
+// longDigits is the rest of a run of digits longer than pollBlock, polling after each pollBlock.
+func (p *jsonParser) longDigits() error {
+	for p.atDigit() {
+		if err := p.vm.pollBy(pollBlock); err != nil {
+			return err
+		}
+		p.digits()
+	}
+	return nil
 }
 
 // string parses a JSON string starting at the opening quote, returning its decoded contents.
@@ -1636,19 +1797,35 @@ func (p *jsonParser) string() (string, error) {
 	// the arena (AllocString, internPropKey) before p.s can go away, so no builder copy is needed; an
 	// escaped one decodes into p.buf, which the next string() reuses.
 	start := p.pos
-	for p.pos < len(p.s) {
-		c := p.s[p.pos]
-		if c == '"' {
-			p.pos++
-			return p.s[start : p.pos-1], nil
+	s, i := p.s, p.pos
+plain:
+	for {
+		for end := min(i+pollBlock, len(s)); i < end; i++ {
+			c := s[i]
+			if c == '"' {
+				p.pos = i + 1
+				return s[start:i], nil
+			}
+			if c == '\\' || c < 0x20 {
+				break plain
+			}
 		}
-		if c == '\\' || c < 0x20 {
+		if i == len(s) {
 			break
 		}
-		p.pos++
+		if err := p.vm.pollBy(pollBlock); err != nil {
+			return "", err
+		}
 	}
+	p.pos = i
 	b := append(p.buf[:0], p.s[start:p.pos]...)
-	for {
+	for next := p.pos + pollBlock; ; {
+		if p.pos >= next {
+			if err := p.vm.pollBy(pollBlock); err != nil {
+				return "", err
+			}
+			next = p.pos + pollBlock
+		}
 		if p.pos >= len(p.s) {
 			return "", p.errf("Unterminated string in JSON")
 		}

@@ -107,7 +107,7 @@ func (r *runner) fastScan(s *Subject, p int, quick bool) (m *Match, start int, h
 				return quickHit, p, true, nil
 			}
 			if ok {
-				if st, ok := fs.rev.searchRev(s.Runes, end, p); ok && st >= 0 {
+				if st, ok := fs.rev.searchRev(s, end, p); ok && st >= 0 {
 					m, err := r.scan(s.Runes, st, false, true, r.re.MatchTimeout)
 					if m != nil || err != nil {
 						return m, st, true, err
@@ -115,6 +115,9 @@ func (r *runner) fastScan(s *Subject, p int, quick bool) (m *Match, start int, h
 					fastMisses.Add(1)
 				}
 			}
+		}
+		if s.stopped {
+			return nil, p, true, nil
 		}
 	}
 	if pf := fp.pf; pf != nil && pf.prefix != nil {

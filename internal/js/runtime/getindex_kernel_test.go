@@ -29,6 +29,11 @@ func TestGetIndexWalk(t *testing.T) {
 		{"view of an offset", `function f(t, i) { return t[i]; } var b = new Uint8Array([9, 8, 7, 6]).buffer, t = new Uint8Array(b, 2), r = 0; for (var i = 0; i < 40; i++) r += f(t, i % 2); r`, 0},
 		{"detached view", `function f(t, i) { return t[i]; } var t = new Uint8Array(4); structuredClone(t.buffer, {transfer: [t.buffer]}); var r = 0; for (var i = 0; i < 40; i++) r += f(t, 1) === undefined ? 1 : 0; r`, 0},
 		{"string char", `function f(s, i) { return s[i]; } var r = ""; for (var i = 0; i < 40; i++) r += f("abc" + i, 1); r`, 0},
+		{"string past its length", `function f(s, i) { return s[i]; } var r = 0; for (var i = 0; i < 40; i++) r += (f("abc", i) === undefined) + (f("", i) === undefined); r`, 0},
+		{"non-ASCII string past its length", `function f(s, i) { return s[i]; } var r = ""; for (var i = 0; i < 40; i++) r += f("é€" + i, i % 8); r`, 40},
+		{"index on String.prototype", `String.prototype[5] = "p"; function f(s, i) { return s[i]; } var r = ""; for (var i = 0; i < 40; i++) r += f("abc", i % 8); r`, 40},
+		{"index on Object.prototype later", `function f(s, i) { return s[i]; } var r = "";
+			for (var i = 0; i < 40; i++) { if (i == 20) Object.prototype[6] = "q"; r += f("abc", i % 8); } r`, 20},
 		{"symbol key", `var k = Symbol("k"); function f(o, k) { return o[k]; } var o = {[k]: 3}, r = 0; for (var i = 0; i < 40; i++) r += f(o, k); r`, 0},
 		{"string key", `function f(o, k) { return o[k]; } var o = {alpha: 1, beta: 2}, ks = Object.keys(o), r = 0; for (var i = 0; i < 40; i++) r += f(o, ks[i % 2]); r`, 0},
 		{"string key length", `function f(o, k) { return o[k]; } var ks = Object.keys({length: 0}), r = 0; for (var i = 0; i < 40; i++) r += f([1, 2, 3], ks[0]); r`, 0},

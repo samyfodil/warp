@@ -108,6 +108,7 @@ type Code struct {
 	Caps        map[int]int // mapping of user group numbers -> impl group slots
 	Capsize     int         // number of impl group slots
 	FcPrefix    *Prefix     // the set of candidate first characters (may be null)
+	FcASCII     ASCIISet    // FcPrefix's set over ASCII, as SetASCII
 	BmPrefix    *BmPrefix   // the fixed prefix string as a Boyer-Moore machine (may be null)
 	Anchors     AnchorLoc   // the set of zero-length start anchors (RegexFCD.Bol, etc)
 	RightToLeft bool        // true if right to left

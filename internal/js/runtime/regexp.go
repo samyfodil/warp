@@ -463,10 +463,13 @@ type reScratch struct {
 // input is the subject as the matcher walks it in the given mode, converted on first use.
 // reInputOf is sub.input for a pattern with flag bits, its Subject wired to this VM's interrupt flag
 // so a runaway backtrack stops with the run (vm.reErr).
-func (vm *VM) reInputOf(sub *reSubject, bits uint32) *reInput {
-	in := sub.input(bits&(value.ReUnicode|value.ReUnicodeSets) != 0)
+func (vm *VM) reInputOf(sub *reSubject, bits uint32) (*reInput, error) {
+	in, err := vm.reInput(sub, bits&(value.ReUnicode|value.ReUnicodeSets) != 0)
+	if err != nil {
+		return nil, err
+	}
 	in.subj.Interrupt = vm.mem.InterruptFlag()
-	return in
+	return in, nil
 }
 
 // reErr is the error a matcher error aborts the operation with: an interrupt becomes the run's
@@ -478,7 +481,8 @@ func (vm *VM) reErr(err error) error {
 	return nil
 }
 
-func (sub *reSubject) input(unicode bool) *reInput {
+// reInput is sub's input in the given mode, converted on first use.
+func (vm *VM) reInput(sub *reSubject, unicode bool) (*reInput, error) {
 	k := 0
 	if unicode {
 		k = 1
@@ -486,7 +490,10 @@ func (sub *reSubject) input(unicode bool) *reInput {
 	if sub.dec.in[k] == nil {
 		var in *reInput
 		if scr := sub.dec.scr; scr != nil {
-			r, u := utf16ToRunesInto(scr.runes[k][:0], scr.unitAt[k][:0], sub.units, unicode)
+			r, u, err := vm.utf16ToRunes(scr.runes[k][:0], scr.unitAt[k][:0], sub.units, unicode)
+			if err != nil {
+				return nil, err
+			}
 			scr.runes[k], scr.unitAt[k] = r, u
 			in = &scr.in[k]
 			*in = reInput{runes: r, unitAt: u, subj: regexp2.Subject{Runes: r}}
@@ -494,7 +501,10 @@ func (sub *reSubject) input(unicode bool) *reInput {
 				in.unitAt = nil
 			}
 		} else {
-			r, u := utf16ToRunes(sub.units, unicode)
+			r, u, err := vm.utf16ToRunes(nil, nil, sub.units, unicode)
+			if err != nil {
+				return nil, err
+			}
 			in = &reInput{runes: r, unitAt: u, subj: regexp2.Subject{Runes: r}}
 		}
 		if len(sub.bytes) == len(sub.units) { // one byte per unit: all ASCII, so rune i is byte i
@@ -502,7 +512,7 @@ func (sub *reSubject) input(unicode bool) *reInput {
 		}
 		sub.dec.in[k] = in
 	}
-	return sub.dec.in[k]
+	return sub.dec.in[k], nil
 }
 
 // substring is the WTF-8 bytes of units [start, end). An all-ASCII subject has one byte per unit
@@ -523,38 +533,70 @@ func (sub *reSubject) substring(start, end int) string {
 // loop, a matchAll iterator's next(), and every exec a split or replace drives all re-present one
 // subject. Keyed by CONTENT (a string compare, the cheap part), never by a cell ref a collection could
 // recycle.
-func (vm *VM) newSubject(v value.Value, s string) *reSubject {
+func (vm *VM) newSubject(v value.Value, s string) (*reSubject, error) {
 	return vm.newSubjectMode(v, s, false)
 }
 
 // newSubjectMode is newSubject; scratch says the caller runs no JS while it holds the subject and
 // hands it back with reSubjDone, so a first-sight subject may decode into vm.reScr (see reScratch).
-func (vm *VM) newSubjectMode(v value.Value, s string, scratch bool) *reSubject {
-	sub := vm.reSubjTake(reSubject{bytes: s, val: value.Undefined})
+func (vm *VM) newSubjectMode(v value.Value, s string, scratch bool) (*reSubject, error) {
+	var dec *reDecoded
 	if last := &vm.reLastSubj; last.dec != nil && last.bytes == s {
-		sub.dec = vm.reOwnDec(last.dec, scratch)
-	} else if dec := vm.reSubjRingFind(s); dec != nil {
-		sub.dec = dec
-		vm.reLastSubj = reSubject{bytes: s, dec: dec}
+		dec = vm.reOwnDec(last.dec, scratch)
+	} else if d := vm.reSubjRingFind(s); d != nil {
+		dec = d
+		vm.reLastSubj = reSubject{bytes: s, dec: d}
 	} else if scratch && vm.reScr.busy == 0 && !vm.reSubjRingSeen(s) {
 		// First sight: decode into the scratch and note the contents, so a second sight (an
-		// alternating subject the ring exists for) takes the owned path below and is kept.
+		// alternating subject the ring exists for) takes the owned path below and is kept. The memo
+		// lets go of the scratch first: a decode an interrupt stops leaves it half written.
 		d := &vm.reScr.dec
-		*d = reDecoded{units: wtf8.AppendDecode(d.units[:0], s), scr: &vm.reScr}
+		if vm.reLastSubj.dec == d {
+			vm.reLastSubj = reSubject{}
+		}
+		units, err := vm.reDecode(d.units[:0], s)
+		if err != nil {
+			return nil, err
+		}
+		*d = reDecoded{units: units, scr: &vm.reScr}
 		vm.reScr.busy++
-		sub.dec = d
+		dec = d
 		vm.reLastSubj = reSubject{bytes: s, dec: d}
 		vm.reSubjRingAdd(s, nil)
 	} else {
-		sub.dec = &reDecoded{units: wtf8.Decode(s)}
-		vm.reLastSubj = reSubject{bytes: s, dec: sub.dec}
-		vm.reSubjRingAdd(s, sub.dec)
+		units, err := vm.reDecode(make([]uint16, 0, len(s)), s)
+		if err != nil {
+			return nil, err
+		}
+		dec = &reDecoded{units: units}
+		vm.reLastSubj = reSubject{bytes: s, dec: dec}
+		vm.reSubjRingAdd(s, dec)
 	}
-	sub.units = sub.dec.units
+	sub := vm.reSubjTake(reSubject{units: dec.units, bytes: s, val: value.Undefined, dec: dec})
 	if v.IsString() {
 		sub.val = v
 	}
-	return sub
+	return sub, nil
+}
+
+// reDecodeBlock is the most bytes of a subject reDecode decodes between two polls.
+const reDecodeBlock = 1 << 16
+
+// reDecode is wtf8.AppendDecode(units, s), polling after each reDecodeBlock bytes: a subject of
+// hundreds of MB takes seconds. Each block ends where a character starts.
+func (vm *VM) reDecode(units []uint16, s string) ([]uint16, error) {
+	for len(s) > reDecodeBlock {
+		k := reDecodeBlock
+		for s[k]&0xC0 == 0x80 {
+			k--
+		}
+		units = wtf8.AppendDecode(units, s[:k])
+		s = s[k:]
+		if err := vm.pollBy(builtinPollEvery); err != nil {
+			return nil, err
+		}
+	}
+	return wtf8.AppendDecode(units, s), nil
 }
 
 // subjectValue is S as a JS value, allocated on first use — a subject that never matches never pays
@@ -641,7 +683,9 @@ func (vm *VM) execRegExpCore(reObj value.Value, sub *reSubject, existsOnly bool,
 	if lastIndex > len(sub.units) {
 		return resetAndFail()
 	}
-	in = vm.reInputOf(sub, bits)
+	if in, err = vm.reInputOf(sub, bits); err != nil {
+		return nil, false, nil, 0, err
+	}
 	startRune := in.runeAt(lastIndex)
 	own := vm.regExpOwned(cell)
 	var rerr error
@@ -1203,7 +1247,10 @@ func hostRegExpMatch(vm *VM, this value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
-	sub := vm.newSubject(arg(args, 0), s)
+	sub, err := vm.newSubject(arg(args, 0), s)
+	if err != nil {
+		return value.Undefined, err
+	}
 	var results []reResult
 	if cell, ok := vm.rePristine(this, reNeedMatch); ok { // flags are the bits, exec the installed one
 		if vm.readU32(cell, value.ReFlagsOff)&value.ReGlobal == 0 {
@@ -1273,7 +1320,11 @@ func hostRegExpSearch(vm *VM, this value.Value, args []value.Value) (value.Value
 			return value.Undefined, err
 		}
 	}
-	res, err := vm.regExpExecRaw(this, vm.newSubject(arg(args, 0), s), false)
+	sub, err := vm.newSubject(arg(args, 0), s)
+	if err != nil {
+		return value.Undefined, err
+	}
+	res, err := vm.regExpExecRaw(this, sub, false)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1306,7 +1357,10 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	sub := vm.newSubject(arg(args, 0), s)
+	sub, err := vm.newSubject(arg(args, 0), s)
+	if err != nil {
+		return value.Undefined, err
+	}
 	units := sub.units
 	repl := arg(args, 1)
 	functional := repl.IsFunction()
@@ -1665,7 +1719,11 @@ func hostRegExpSplit(vm *VM, this value.Value, args []value.Value) (value.Value,
 	// could patch the exec the loop would use.
 	if lim := arg(args, 1); lim == value.Undefined || lim.IsNumber() {
 		if cell, ok := vm.rePristine(rx, reNeedSplit); ok {
-			return vm.reFastSplit(cell, vm.newSubject(arg(args, 0), s), lim)
+			sub, err := vm.newSubject(arg(args, 0), s)
+			if err != nil {
+				return value.Undefined, err
+			}
+			return vm.reFastSplit(cell, sub, lim)
 		}
 	}
 	ctor, err := vm.speciesConstructor(rx, vm.regexpCtorValue())
@@ -1689,7 +1747,10 @@ func hostRegExpSplit(vm *VM, this value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
-	sub := vm.newSubject(arg(args, 0), s)
+	sub, err := vm.newSubject(arg(args, 0), s)
+	if err != nil {
+		return value.Undefined, err
+	}
 	units := sub.units
 	lim := int64(1)<<32 - 1
 	if a := arg(args, 1); a != value.Undefined {
@@ -1970,7 +2031,10 @@ func regExpStringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.
 	// The iterated string lives in the iterator's own slot, so it is already S: newSubject reuses that
 	// exact cell and no match in the iteration ever copies it.
 	strVal := vm.readBox(strBox)
-	sub := vm.newSubject(strVal, vm.strContentBE(strVal.Ref()))
+	sub, err := vm.newSubject(strVal, vm.strContentBE(strVal.Ref()))
+	if err != nil {
+		return value.Undefined, err
+	}
 	units := sub.units
 	r, err := vm.regExpExec(rx, sub)
 	if err != nil {

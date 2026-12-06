@@ -53,3 +53,44 @@ func TestApplyFoldFires(t *testing.T) {
 	}
 	t.Fatal("no OpIntrinsicIs emitted: g.apply(null, [1,2]) was not folded")
 }
+
+// TestIntrinsicIsInMachineCode: OpIntrinsicIs, the guard of the apply fold and of a scalar-replaced
+// new Array(n), runs in machine code: the intrinsic, an own apply, a patched apply and a replaced Array
+// answer as the bytecode tier does, and none hands off.
+func TestIntrinsicIsInMachineCode(t *testing.T) {
+	for _, c := range []struct{ name, src string }{
+		{"apply", `function g(a, b) { return a + b } function f(x) { return g.apply(null, x) } var s = 0; for (var i = 0; i < 200; i++) s += f([i, 1]); s`},
+		{"own apply", `function g() { return 1 } g.apply = function () { return 2 }; function f() { return g.apply(null, [1]) } var s = 0; for (var i = 0; i < 200; i++) s += f(); s`},
+		{"patched apply", `function g() { return 1 } function f() { return g.apply(null, [1]) } var s = 0; for (var i = 0; i < 200; i++) { if (i === 100) Function.prototype.apply = function () { return 5 }; s += f() } s`},
+		{"array", `function f(n) { var a = new Array(4); a[0] = n; a[1] = 2; return a.length + a[0] * a[1] } var s = 0; for (var i = 1; i < 200; i++) s += f(i & 7); s`},
+		{"replaced array", `function f(n) { var a = new Array(4); a[0] = n; a[1] = 2; return a.length + a[0] * a[1] } var s = 0; for (var i = 1; i < 200; i++) { if (i === 100) Array = function (n) { this.length = n + 1 }; s += f(3) } s`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := compileProgram(t, c.src)
+			emitted := false
+			for off := 0; off+bytecode.InstrSize <= len(p.Code); off += bytecode.InstrSize {
+				if op, _, _, _ := bytecode.DecodeAt(p.Code, off); op == bytecode.OpIntrinsicIs {
+					emitted = true
+				}
+			}
+			if !emitted {
+				t.Fatal("no OpIntrinsicIs emitted")
+			}
+			want := runGetPropProgram(t, p, false)
+			n := 0
+			ZZBaselineStepHook = func(op bytecode.Op) {
+				if op == bytecode.OpIntrinsicIs {
+					n++
+				}
+			}
+			got := runGetPropProgram(t, p, true)
+			ZZBaselineStepHook = nil
+			if got != want {
+				t.Fatalf("native %q, bytecode %q", got, want)
+			}
+			if n != 0 {
+				t.Fatalf("%d OpIntrinsicIs handoffs", n)
+			}
+		})
+	}
+}

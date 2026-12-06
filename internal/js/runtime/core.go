@@ -118,6 +118,10 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			if w>>32 != 0 {
 				state, aux = vm.mem.ReadUint64(mem.HdrCoreArgs), vm.mem.ReadUint64(mem.HdrCoreArgs+8)
 			}
+			if w>>32 == 2 {
+				first = value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallX))
+				holdFirst(first)
+			}
 		case coreout.OutTable:
 			var err error
 			switch coreout.Table(w >> 32) {

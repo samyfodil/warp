@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
@@ -312,7 +313,19 @@ func (vm *VM) walkStack(emit func(traceFrame) bool) (openTop mem.Ref) {
 				return false
 			}
 			if !vm.inStack(frame) {
-				return true // a heap frame (generator / async body) is only ever entered from Go
+				// A heap frame (generator / async body) is entered from Go, but for the first segment of
+				// an async call machine code made, whose caller goes on, as a synchronous caller does.
+				acct := mem.Ref(0)
+				if native {
+					acct = vm.asyncCharge(frame, int(fn))
+				}
+				if acct == 0 {
+					return true
+				}
+				caller := vm.mem.ReadUint64(acct + jitcore.AsyncCallCaller)
+				frame, fn = mem.Ref(uint32(caller)), uint32(caller>>32)
+				ip = int32(vm.nativePCAt(int(fn), int(uint32(vm.mem.ReadUint64(acct+jitcore.AsyncCallSite)))))
+				continue
 			}
 			if native {
 				nf := vm.nativeFn(int(fn))

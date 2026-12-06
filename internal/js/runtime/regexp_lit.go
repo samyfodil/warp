@@ -136,7 +136,10 @@ func (vm *VM) execRegExpFresh(cell uint32, sub *reSubject, existsOnly bool) (val
 		return value.Undefined, &ThrownError{Value: mustError(vm, "SyntaxError", cerr.Error())}
 	}
 	sticky := bits&value.ReSticky != 0
-	in := vm.reInputOf(sub, bits)
+	in, err := vm.reInputOf(sub, bits)
+	if err != nil {
+		return value.Undefined, err
+	}
 	own := vm.regExpOwned(cell)
 	var rerr error
 	if existsOnly {
@@ -208,7 +211,8 @@ func (vm *VM) reLitContains(e reLitEntry, arg value.Value) (hit, ok bool) {
 	if err != nil {
 		return false, false
 	}
-	return prog.ContainsASCII(vm.mem.ViewString(mem.Ref(ref)))
+	hit, ok, err = prog.ContainsASCII(vm.mem.ViewString(mem.Ref(ref)), vm.mem.InterruptFlag())
+	return hit, ok && err == nil // stopped: the full path's search stops too, and throws
 }
 
 // regExpLitQuickTest is regExpLitCall(false, ...) for the case that can run no JS and throw nothing:

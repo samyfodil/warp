@@ -33,6 +33,7 @@ import "unsafe"
 //	HdrLegacyArgsAcc   the VM (shared arguments-accessor cell, written together with the above)
 //	HdrHandlerSP       the VM + generated code (try-handler stack {sp u32, cap u32})
 //	HdrHandlerStack    the VM + generated code (TagHandlers records cell ref)
+//	HdrSpareHandlers   the VM + generated code (the spare handler stacks' list, see below)
 //	HdrSweepMirror     the VM (its sweep-generation mirror cell ref, 0 until made)
 //	HdrJitCore       the native driver (the jitcore entry table's address, docs/63)
 //	HdrIdxFreeProto    the VM (the prototype whose chain holds no indexed property, vm.protoChainIndexed)
@@ -120,16 +121,11 @@ const (
 	// The host-call mark (u8, the byte after HdrRealmID): 1 while a handoff of the call kernel names a
 	// host callee it does not finish, whose function cell's ref it leaves in HdrScratch0 and the call's
 	// operands (jitcore.Ops) in HdrScratch1; HostCallAsync while a call instruction's handoff hands Go
-	// an async function's call machine code began (jitcore.AsyncCall*), the frame that charges it in
-	// HdrScratch0. The driver clears it as it takes the call.
+	// the end of an async function's call machine code made that it did not finish (jitcore.AsyncCall*),
+	// the frame that charges the call in HdrScratch0. The driver clears it as it takes the call.
 	HdrHostCall = 201
 	// HostCallAsync is HdrHostCall's mark for an async function's call (jitcore's handAsyncCall).
 	HostCallAsync = 2
-	// The async function bodies jitcore's handAsyncCall is running (u16, the two bytes after
-	// HdrHostCall). The kernel calls a body with its own return address in place of its caller's,
-	// which Go's unwinder cannot walk: a host call in one is made through its exit, not in place
-	// (handGoCall). At its ceiling the kernel hands the call off.
-	HdrAsyncBodies = 202
 	// The running realm's %Promise.prototype% (u32, the other half of HdrRealmID's word) while the
 	// promise protector holds, so that native code may do Promise.prototype.then; 0 when it does not.
 	HdrPromiseProto = 204
@@ -255,8 +251,12 @@ const (
 	// HdrGoCall is handGoCall's address, which arm64's handCall jumps to from wherever its code runs:
 	// a copy of the kernels' code (execmem.Carry) reaches nothing past itself by a relative branch.
 	HdrGoCall = HdrGoCallee + 8
+	// HdrSpareHandlers is the first of the spare try-handler stacks (u32, 0 when there is none): the
+	// empty TagHandlers cells an activation with no stack of its own takes, and gives back when it
+	// parks or ends with none of its handlers live. A cell's first body word links the next.
+	HdrSpareHandlers = HdrGoCall + 8
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrGoCall + 8
+	HeaderSize = HdrSpareHandlers + 8
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64
