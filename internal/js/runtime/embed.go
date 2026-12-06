@@ -5,6 +5,7 @@ package runtime
 
 import (
 	"strings"
+	"time"
 
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
@@ -490,6 +491,33 @@ func (vm *VM) CollectIfPressured() {
 	if vm.hostCallDepth == vm.hostLifted && vm.mem.HeapPressure() {
 		vm.collect() // self-defers under unmapped lowered activations
 	}
+}
+
+// ReduceMemory runs a collection whose sweep gives back to the system the whole pages of every free
+// run (mem.SetReduceMemory), when one can run now.
+func (vm *VM) ReduceMemory() {
+	if !vm.canCollect() {
+		return
+	}
+	vm.mem.SetReduceMemory(true)
+	vm.collect()
+	vm.mem.SetReduceMemory(false)
+}
+
+// MemoryReducer runs the memory reducer's timer (mem.ReducerTimer), collecting as ReduceMemory does
+// if it says to, and returns how long until the timer is next due, false while it waits for a
+// collection.
+func (vm *VM) MemoryReducer() (time.Duration, bool) {
+	if vm.mem.ReducerTimer(vm.canCollect()) {
+		vm.ReduceMemory()
+	}
+	return vm.mem.ReducerNext()
+}
+
+// canCollect reports whether a collection asked for now runs rather than defers: the bytecode safe
+// point's own condition, as CollectIfPressured's, no HoldCollection, and no lowered activation.
+func (vm *VM) canCollect() bool {
+	return vm.hostCallDepth == vm.hostLifted && vm.gcHold == 0 && vm.loweredDepth == 0
 }
 
 // HoldCollection defers every collection until the matching ReleaseCollection, so a host may hold

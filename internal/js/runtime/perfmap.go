@@ -84,10 +84,10 @@ func (vm *VM) perfMapNote(idx int, f *shared.Fn, addr uint64, size int, tier str
 	b = append(b, name...)
 	b = append(b, ' ')
 	b = append(b, m.art.SourceName...)
-	if len(fn.Positions) > 0 {
+	if pos, ok := fn.FirstPos(); ok {
 		// The first source position, not PosAt(0): a closure's reserved first instruction has none.
 		b = append(b, ':')
-		b = strconv.AppendInt(b, int64(p.lineOf(m.art, fn.Positions[0].Pos)), 10)
+		b = strconv.AppendInt(b, int64(p.lineOf(m.art, pos)), 10)
 	}
 	b = append(b, " #"...)
 	b = strconv.AppendInt(b, int64(idx), 10)

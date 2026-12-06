@@ -19,8 +19,9 @@ func (vm *VM) collect() {
 		return // a host holds raw values (HoldCollection); the pressure that asked persists
 	}
 	// No allocations since the last sweep and no pressure: skip the whole-live-set mark. Pressure
-	// (which gcStress forces) never skips.
-	if vm.mem.AllocsSinceSweep() == 0 && !vm.mem.HeapPressure() {
+	// (which gcStress forces) never skips, nor does a collection reducing memory, whose sweep gives
+	// back pages the last one kept.
+	if vm.mem.AllocsSinceSweep() == 0 && !vm.mem.HeapPressure() && !vm.mem.ReducingMemory() {
 		return
 	}
 	vm.flushHost()

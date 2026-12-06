@@ -56,6 +56,7 @@ func (m *Memory) cloneForOracle() *Memory {
 	c := *m
 	c.mem = bytes.Clone(m.mem)
 	c.reserve = nil
+	c.side = nil
 	c.markBits = slices.Clone(m.markBits)
 	c.pinBits = slices.Clone(m.pinBits)
 	c.markSum = slices.Clone(m.markSum)

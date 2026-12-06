@@ -84,14 +84,18 @@ func TestVerifyChecksJS(t *testing.T) {
 		{"env publish shape", func(a *Artifact) { putInstr(a, OpEnvPublish, 0, 0, 0) }, "env shape"},
 		{"rest register", func(a *Artifact) { a.Funcs[0].HasRest, a.Funcs[0].RestReg = true, 9 }, "rest register"},
 		{"this-box register", func(a *Artifact) { a.Funcs[0].DerivedThisBoxReg = 10 }, "this-box register"},
-		{"mapped parameter", func(a *Artifact) { a.Funcs[0].MappedParamSlots = []uint16{9} }, "mapped parameter register"},
+		{"mapped parameter", func(a *Artifact) { a.Funcs[0].Rare = &FuncRare{MappedParamSlots: []uint16{9}} }, "mapped parameter register"},
 		{"env register", func(a *Artifact) { a.EnvShapes = []EnvShape{{Regs: []uint16{9}}} }, "env register"},
 		{"wide constant pool", func(a *Artifact) {
 			a.WideConstants = []value.Value{{Kind: value.KindObject}}
 		}, "of kind"},
-		{"for-of region", func(a *Artifact) { a.Funcs[0].FastForOf = []FastForOfRegion{{Start: 16, End: 8}} }, "for-of region"},
-		{"for-of source", func(a *Artifact) { a.Funcs[0].FastForOf = []FastForOfRegion{{Start: 0, End: 8, Src: 9}} }, "for-of register"},
-		{"for-of index", func(a *Artifact) { a.Funcs[0].FastForOf = []FastForOfRegion{{Start: 0, End: 8, Idx: 9}} }, "for-of register"},
+		{"for-of region", func(a *Artifact) { a.Funcs[0].Rare = &FuncRare{FastForOf: []FastForOfRegion{{Start: 16, End: 8}}} }, "for-of region"},
+		{"for-of source", func(a *Artifact) {
+			a.Funcs[0].Rare = &FuncRare{FastForOf: []FastForOfRegion{{Start: 0, End: 8, Src: 9}}}
+		}, "for-of register"},
+		{"for-of index", func(a *Artifact) {
+			a.Funcs[0].Rare = &FuncRare{FastForOf: []FastForOfRegion{{Start: 0, End: 8, Idx: 9}}}
+		}, "for-of register"},
 		{"closure-context op", func(a *Artifact) { putInstr(a, OpNewCtx, 0, 0, 0) }, "no compiler emits it"},
 		{"python op", func(a *Artifact) { putInstr(a, OpPyAdd, 0, 0, 0) }, "in a js artifact"},
 		{"wide constant", func(a *Artifact) { putInstr(a, OpLoadWideConst, 0, 0, 0) }, "wide constant"},

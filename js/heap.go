@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"io"
 	"strconv"
+	"time"
 
 	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
 )
@@ -74,6 +75,30 @@ func (r *Runtime) HeapSpaces() []HeapSpace {
 		out = append(out, HeapSpace{Name: s.Name, Size: int(s.Size), Used: int(s.Used), Available: int(s.Available)})
 	}
 	return out
+}
+
+// ReduceMemory collects garbage and gives back to the system every whole page of the heap's free
+// memory, not only those of the large free runs every collection gives back, as V8's memory reducer
+// collects once allocation has slowed: it is for when the program has allocated little for a while,
+// and so is not soon to need the pages again. It does nothing while JS runs.
+func (r *Runtime) ReduceMemory() {
+	if r.faultErr != nil {
+		return
+	}
+	r.sweep(false)
+	r.vm.ReduceMemory()
+}
+
+// MemoryReducer runs V8's memory reducer: some time after a collection grew the heap, once the
+// program allocates slowly, it collects twice as ReduceMemory does, so that a heap grown while the
+// program was busy gives back what it no longer holds once the program idles. It is to be called
+// between tasks, as V8's platform runs the reducer's timer task, and again once the time it returns
+// has passed, false while it waits for a collection.
+func (r *Runtime) MemoryReducer() (time.Duration, bool) {
+	if r.faultErr != nil {
+		return 0, false
+	}
+	return r.vm.MemoryReducer()
 }
 
 // OnGC installs fn to hear each garbage collection begin (start true) and end; nil removes it. fn

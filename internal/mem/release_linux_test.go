@@ -39,3 +39,44 @@ func TestSweepReleasesLargeFreeRuns(t *testing.T) {
 		}
 	}
 }
+
+// TestReduceMemorySweepReleasesSmallFreeRuns checks that a sweep keeps the pages of a free run under
+// releaseMin, and that one reducing memory gives back its whole pages.
+func TestReduceMemorySweepReleasesSmallFreeRuns(t *testing.T) {
+	m := New(16<<20, 0)
+	if m.reserve == nil {
+		t.Skip("no reservation")
+	}
+	a := mustAlloc(t, m, 1, 8)
+	dead := mustAlloc(t, m, 1, 16<<10)
+	for i := range m.Body(dead) {
+		m.Body(dead)[i] = 0xff
+	}
+	b := mustAlloc(t, m, 2, 8)
+	body := m.mem[uintptr(dead)+FreeLinkOff+4 : uintptr(dead)+(16<<10)]
+	zeros := func() int {
+		n := 0
+		for _, c := range body {
+			if c == 0 {
+				n++
+			}
+		}
+		return n
+	}
+	m.Mark(a)
+	m.Mark(b)
+	m.Sweep()
+	if h := m.Cell(dead); h.Tag != TagFree {
+		t.Fatalf("dead cell tag %d, want free", h.Tag)
+	}
+	if n := zeros(); n != 0 {
+		t.Fatalf("a sweep released %d bytes of a %d-byte run", n, len(body))
+	}
+	m.SetReduceMemory(true)
+	m.Mark(a)
+	m.Mark(b)
+	m.Sweep()
+	if n := zeros(); n < len(body)-2*int(sysPageSize) {
+		t.Fatalf("a sweep reducing memory released %d of %d bytes", n, len(body))
+	}
+}
