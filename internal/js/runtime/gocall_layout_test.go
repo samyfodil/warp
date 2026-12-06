@@ -1,0 +1,69 @@
+//go:build arm64 || amd64
+
+package runtime
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/samyfodil/warp/internal/mem"
+)
+
+// TestGoCallConstructForward: machine code makes in place the construct of a host constructor with no
+// kernel of its own, and the call of a host function with none that Function.prototype.call or apply
+// or Reflect.apply forwards to (the census counts them after "GOCALL "), from a list that does not
+// fold the apply into a call (more than 4 elements, Reflect.apply of an arguments object). Each agrees
+// with the bytecode tier: a throw out of the call is caught where the instruction stands, a callee
+// may call back into JS, a constructor that makes its own this returns it, and a non-constructor's
+// construct hands off and throws.
+func TestGoCallConstructForward(t *testing.T) {
+	for _, c := range []struct{ name, src, key string }{
+		{"construct", `var r = []; for (var i = 0; i < 300; i++) { var e = new Error("m" + i), d = new Date(i * 1000);
+			r.push(e.message, e instanceof Error, d.getTime(), new ArrayBuffer(i & 7).byteLength) } r.join()`, "CONSTRUCT host Error"},
+		{"self this", `var r = []; for (var i = 0; i < 300; i++) { var v = new DataView(new ArrayBuffer(8), i & 3);
+			r.push(v.byteOffset, v instanceof DataView) } r.join()`, "CONSTRUCT host DataView"},
+		{"construct throws", `var r = []; for (var i = 0; i < 300; i++) { try { new ArrayBuffer(i % 3 ? 4 : -1); r.push("ok") }
+			catch (e) { r.push(e.name) } } r.join()`, "CONSTRUCT host ArrayBuffer"},
+		{"not a constructor", `var r = []; for (var i = 0; i < 300; i++) { try { new Symbol() } catch (e) { r.push(e.name) } } r.join()`, ""},
+		{"reflect apply", `var map = Array.prototype.map, dbl = function (x) { return x * 2 }, r = [];
+			for (var i = 0; i < 300; i++) r.push(Reflect.apply(map, [i, 2], [dbl]).join("-")); r.join()`, "CALL host apply"},
+		{"apply", `var map = Array.prototype.map, inc = function (x) { return x + 1 }, r = [];
+			for (var i = 0; i < 300; i++) r.push(map.apply([i, 1], [inc, null, 0, 0, 0]).join("-")); r.join()`, "CALL host apply"},
+		{"call", `var parse = JSON.parse, r = [];
+			for (var i = 0; i < 300; i++) r.push(parse.call(JSON, "[" + i + "]")[0]); r.join()`, "CALL host call"},
+		{"apply arguments", `function f() { return Reflect.apply(JSON.parse, JSON, arguments) } var r = [];
+			for (var i = 0; i < 300; i++) r.push(f("[" + i + "]")[0]); r.join()`, "CALL host apply"},
+		{"forward throws", `var parse = JSON.parse, r = [];
+			for (var i = 0; i < 300; i++) { try { r.push(parse.call(JSON, i % 5 ? "1" : "{")) } catch (e) { r.push(e.name) } } r.join()`, "CALL host call"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := compileProgram(t, c.src)
+			want := runGetPropProgram(t, p, false)
+			if got := runGetPropProgram(t, p, true); got != want {
+				t.Fatalf("native %q, bytecode %q", got, want)
+			}
+			if c.key == "" {
+				return
+			}
+			v := New(mem.New(1<<24, 1<<18), append(boolOpt(true), WithHandoffCensus())...)
+			if err := v.LoadProgram(p); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.InstallBuiltins(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := v.Run(); err != nil {
+				t.Fatal(err)
+			}
+			in := 0
+			for k, n := range v.HandoffCensus() {
+				if strings.HasPrefix(k, "GOCALL "+c.key) {
+					in += n
+				}
+			}
+			if in < 250 {
+				t.Fatalf("%d of 300 %s made in place, census %v", in, c.key, v.HandoffCensus())
+			}
+		})
+	}
+}

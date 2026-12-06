@@ -2644,12 +2644,14 @@ handoff:
 	HANDOFF
 
 // handGoCall makes in place the call of a host function, entered from handCall with the function
-// cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). goCall makes it, told the arena and the
-// exit's handoff: past an answer the code goes on at R11, the window and the constant pool moved
-// with the arena; past a decline it makes the exit. The word above the pushes is the return into the
-// trampoline that entered the code, so Go's unwinder walks from goCall through this frame to the
-// trampoline's. In an async function's body (HdrAsyncBodies) that word is handAsyncCall's, which the
-// unwinder cannot walk: the call is made through the exit.
+// cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1), or from
+// handConstruct and handCallJS with theirs (GoCallConstruct, GoCallForward). goCall makes it, told
+// the arena and the exit's handoff: past an answer the code goes on at R11, the window and the
+// constant pool moved with the arena; past a decline it takes the exit, the host call mark set where
+// the exit makes the call or ends it. The word above the pushes is the return into the trampoline
+// that entered the code, so Go's unwinder walks from goCall through this frame to the trampoline's.
+// In an async function's body (HdrAsyncBodies) that word is handAsyncCall's, which the unwinder
+// cannot walk: a call instruction's call is made through the exit, and any other hands off.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
 	CMPW const_hkAsyncBodies(SI), $0
@@ -2678,10 +2680,13 @@ TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	ADDQ R13, DI
 	ADDQ R13, DX
 	TESTB AL, AL
-	JEQ  declined
+	JEQ  out
 	JMP  R11
 declined:
+	TESTB $const_hkGoCallLayouts, (const_hkScratch1+7)(SI)
+	JNE  out
 	MOVB $1, const_hkHostCall(SI)
+out:
 	HANDOFF
 
 // handDefineProp: R[a].name = R[c] as CreateDataProperty, name const b, for a plain, extensible
@@ -6318,8 +6323,10 @@ TEXT ·handConstruct(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindHost
 	JNE  js
+	MOVQ AX, R9
 	MOVL const_hkFuncFlags(SI)(AX*1), AX
 	SHRL $const_hkNativeShift, AX
+	JEQ  gocall
 	DECL AX
 	CMPL AX, $const_hkHandMapNew
 	JEQ  run
@@ -6340,6 +6347,12 @@ run:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ (R9)(AX*8), R9
 	JMP  R9
+gocall:
+	// Any other host constructor Go makes in place (handGoCall).
+	MOVQ R9, const_hkScratch0(SI)
+	BTSQ $const_hkGoCallConstructBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 js:
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindJS
 	JNE  handoff
@@ -7794,7 +7807,8 @@ handoff:
 
 // handCallJS: the call of the JavaScript function in X3 with this in X2 and the c arguments from
 // R8+32 (a displacement from the window), as handCall's JS arm makes it: the forwarding builtins'
-// (Function.prototype.call and apply, Reflect.apply) last act. Any callee handCall's JS arm would
+// (Function.prototype.call and apply, Reflect.apply) last act. A host function with no kernel of its
+// own Go calls in place (handGoCall), this in the out slot. Any other callee handCall's arms would
 // not enter hands off, nothing written but the scratch words.
 TEXT ·handCallJS(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ X3, AX
@@ -8142,9 +8156,27 @@ fcell:
 	CMPB (SI)(AX*1), $const_hkTagFuncCell
 	JNE  handoff
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindJS
-	JNE  handoff
+	JNE  host
 	MOVL const_hkFuncTarget(SI)(AX*1), AX
 	JMP  fnid
+host:
+	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindHost
+	JNE  handoff
+	MOVL const_hkFuncFlags(SI)(AX*1), R9
+	SHRL $const_hkNativeShift, R9
+	JNE  handoff
+	MOVQ CX, R9
+	SHRQ $48, R9
+	JNE  handoff
+	MOVQ AX, const_hkScratch0(SI)
+	OUTSLOT(R9)
+	MOVOU X2, (R9)
+	LEAQ 32(DI)(R8*1), R9
+	SUBQ SI, R9
+	MOVQ R9, const_hkScratch2(SI)
+	BTSQ $const_hkGoCallForwardBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 handoff:
 	HANDOFF
 

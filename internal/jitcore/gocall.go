@@ -15,6 +15,18 @@ type GoCallee interface {
 	GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool)
 }
 
+// The operands of a call handGoCall makes for a kernel other than handCall's host arm, bits of the
+// operands it is told (mem.HdrScratch1): a construct's (handConstruct), the constructor in slot b+1 and
+// the arguments from b+2; a forwarding builtin's (handCallJS: Function.prototype.call and apply,
+// Reflect.apply), this in the out slot and the c arguments at the arena offset in mem.HdrScratch2.
+// Neither is left to the exit: where GoCall makes no call, the instruction hands off.
+const (
+	GoCallConstructBit = 56
+	GoCallForwardBit   = 57
+	GoCallConstruct    = 1 << GoCallConstructBit
+	GoCallForward      = 1 << GoCallForwardBit
+)
+
 // A GoCalleeHolder is what the arena header names (mem.HdrGoCallee): its maker keeps it, which the
 // header does not.
 type GoCalleeHolder struct{ C GoCallee }

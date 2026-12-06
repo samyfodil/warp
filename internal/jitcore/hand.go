@@ -917,23 +917,26 @@ const (
 	hkExtEntries      = mem.CellHeaderSize + value.ExtEntriesOff
 	// hkWalkArms marks handPropWalk's depth register for a walk that starts at a primitive's
 	// prototype, depth 1, whose proto arms it probes before the level's own entries.
-	hkWalkArmsBit   = 8
-	hkWalkArms      = 1 << hkWalkArmsBit
-	hkExtNext       = mem.CellHeaderSize + value.ExtNextOff
-	hkExtHash       = mem.CellHeaderSize + value.ExtHashOff
-	hkExtProps      = value.ExtProps
-	hkPropAccessor  = value.PropAccessor
-	hkPropValue     = value.PropValueOff
-	hkFuncFlags     = mem.CellHeaderSize + value.FuncFlagsOff
-	hkNativeShift   = value.FuncFlagNativeShift
-	hkGoCallee      = mem.HdrGoCallee
-	hkGoCall        = mem.HdrGoCall
-	hkCtorCapShift  = value.FuncFlagCtorCapShift
-	hkNoAppendBit   = 4
-	hkTAKeys        = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer
-	hkByteLengthBit = 5
-	hkByteOffsetBit = 6
-	hkBufferBit     = 7
+	hkWalkArmsBit        = 8
+	hkWalkArms           = 1 << hkWalkArmsBit
+	hkExtNext            = mem.CellHeaderSize + value.ExtNextOff
+	hkExtHash            = mem.CellHeaderSize + value.ExtHashOff
+	hkExtProps           = value.ExtProps
+	hkPropAccessor       = value.PropAccessor
+	hkPropValue          = value.PropValueOff
+	hkFuncFlags          = mem.CellHeaderSize + value.FuncFlagsOff
+	hkNativeShift        = value.FuncFlagNativeShift
+	hkGoCallee           = mem.HdrGoCallee
+	hkGoCall             = mem.HdrGoCall
+	hkGoCallConstructBit = GoCallConstructBit
+	hkGoCallForwardBit   = GoCallForwardBit
+	hkGoCallLayouts      = (GoCallConstruct | GoCallForward) >> 56
+	hkCtorCapShift       = value.FuncFlagCtorCapShift
+	hkNoAppendBit        = 4
+	hkTAKeys             = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer
+	hkByteLengthBit      = 5
+	hkByteOffsetBit      = 6
+	hkBufferBit          = 7
 	// hkTAShifts is log2 of each element kind's size, a nibble per kind.
 	hkTAShifts = 1<<(4*value.TAInt16) | 1<<(4*value.TAUint16) | 2<<(4*value.TAInt32) | 2<<(4*value.TAUint32) |
 		2<<(4*value.TAFloat32) | uint64(3)<<(4*value.TAFloat64) | uint64(1)<<(4*value.TAFloat16) |

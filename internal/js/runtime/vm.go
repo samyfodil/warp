@@ -339,9 +339,11 @@ type VM struct {
 
 	// goCallee names the VM in its arena's header, for the host calls machine code makes in place
 	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit, goCallErr the throw.
+	// goArgs holds, as a stack, the arguments of the forwarded calls in flight (jitcore.GoCallForward).
 	goCallee   jitcore.GoCalleeHolder
 	goCallLeft uint8
 	goCallErr  error
+	goArgs     []value.Value
 
 	// fast is the fast variant's call in flight (GoCall), for the machine-code entry that catches a
 	// panic out of it (enterCaught), the innermost lowered one when fastCatchAt is loweredDepth+1, and

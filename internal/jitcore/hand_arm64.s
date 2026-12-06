@@ -6143,6 +6143,7 @@ TEXT ·handConstruct(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  js
 	MOVWU const_hkFuncFlags(R4), R7
 	LSR  $const_hkNativeShift, R7, R7
+	CBZ  R7, gocall
 	SUB  $1, R7, R7
 	CMP  $const_hkHandMapNew, R7
 	BEQ  run
@@ -6162,6 +6163,14 @@ run:
 	ORR  $(1<<48), R9, R9
 	MOVD const_hkJitCore(R1), R16
 	MOVD (R16)(R7<<3), R16
+	JMP  (R16)
+gocall:
+	// Any other host constructor Go makes in place (handGoCall).
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
+	ORR  $(1<<const_hkGoCallConstructBit), R9, R9
+	MOVD R9, const_hkScratch1(R1)
+	MOVD const_hkGoCall(R1), R16
 	JMP  (R16)
 js:
 	CMP  $const_hkFuncKindJS, R7
@@ -7585,7 +7594,8 @@ handoff:
 
 // handCallJS: the call of the JavaScript function in the scratch words hkScratch2 with this in
 // hkScratch0 and the c arguments from R3+32, as handCall's JS arm makes it: the forwarding builtins'
-// (Function.prototype.call and apply, Reflect.apply) last act. Any callee handCall's JS arm would
+// (Function.prototype.call and apply, Reflect.apply) last act. A host function with no kernel of its
+// own Go calls in place (handGoCall), this in the out slot. Any other callee handCall's arms would
 // not enter hands off, nothing written but the scratch words.
 TEXT ·handCallJS(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD const_hkScratch2(R1), R7
@@ -7890,9 +7900,29 @@ fcell:
 	BNE  handoff
 	MOVWU const_hkFuncKind(R4), R7
 	CMP  $const_hkFuncKindJS, R7
-	BNE  handoff
+	BNE  host
 	MOVWU const_hkFuncTarget(R4), R5
 	B    fnid
+host:
+	CMP  $const_hkFuncKindHost, R7
+	BNE  handoff
+	MOVWU const_hkFuncFlags(R4), R7
+	LSR  $const_hkNativeShift, R7, R7
+	CBNZ R7, handoff
+	LSR  $48, R9, R7
+	CBNZ R7, handoff
+	OUTSLOT(R7)
+	LDP  const_hkScratch0(R1), (R5, R6)
+	STP  (R5, R6), (R7)
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
+	ADD  $32, R3, R7
+	SUB  R1, R7, R7
+	MOVD R7, const_hkScratch2(R1)
+	ORR  $(1<<const_hkGoCallForwardBit), R9, R9
+	MOVD R9, const_hkScratch1(R1)
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
 handoff:
 	HANDOFF
 
@@ -15873,17 +15903,19 @@ TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 	RET
 
 // handGoCall makes in place the call of a host function, entered from handCall, through HdrGoCall,
-// with the function cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). It lies past the
+// with the function cell and the operands where a host call's exit leaves them (HdrScratch0 and
+// HdrScratch1), or from handConstruct and handCallJS with theirs (GoCallConstruct, GoCallForward). It lies past the
 // kernels' code (Text), which may run from a copy, so it runs from Go's own and its call into Go is
 // one Go's unwinder walks. goCall makes it, told the arena and the
 // exit's handoff: past an answer the code goes on at R17, the window and the constant pool moved
-// with the arena; past a decline it makes the exit. Its frame keeps R30, the return into the
+// with the arena; past a decline it takes the exit, the host call mark set where the exit makes the
+// call or ends it. Its frame keeps R30, the return into the
 // trampoline that entered the code, where a Go function keeps its own, so Go's unwinder walks from
 // goCall through this frame to the trampoline's; the assembler tracks the frame's size only through
 // an ADD or SUB of RSP. Its top word, 72(RSP), is left as it is: the trampoline's prologue saved the
 // frame pointer there (R29 names it). The template code keeps no value in a register across the call.
 // In an async function's body (HdrAsyncBodies) R30 is handAsyncCall's return, which the unwinder
-// cannot walk: the call is made through the exit.
+// cannot walk: a call instruction's call is made through the exit, and any other hands off.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
 	MOVHU const_hkAsyncBodies(R1), R3
@@ -15909,11 +15941,15 @@ TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	SUB  R4, R1, R4
 	ADD  R4, R0, R0
 	ADD  R4, R2, R2
-	CBZ  R3, declined
+	CBZ  R3, out
 	JMP  (R17)
 declined:
+	MOVBU const_hkScratch1+7(R1), R7
+	TST  $const_hkGoCallLayouts, R7
+	BNE  out
 	MOVD $1, R7
 	MOVB R7, const_hkHostCall(R1)
+out:
 	HANDOFF
 
 // goCallKernel is handGoCall's address (HdrGoCall).
