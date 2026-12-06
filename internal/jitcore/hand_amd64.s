@@ -462,20 +462,40 @@ shdone: \
 	MOVQ t, const_hkScratch2(SI)
 
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / by the selector, or R[b] + 1 (4) or
-// R[b] - 1 (5) for a Number, NaN canonical.
+// R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number (ToNumber runs
+// no code for them), unless a string makes + a concatenation.
 TEXT ·handArith(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R8*1), $0
 	JEQ  numeric
 	// A string + is a concatenation.
 	CMPQ (DI)(R8*1), $const_hkKindString
-	JNE  handoff
+	JNE  bprim
 	MOVQ CX, AX
 	SHRQ $48, AX
 	JNE  handoff
 	JMP  ·handConcat(SB)
+bprim:
+	MOVQ (DI)(R8*1), R12
+	CMPQ R12, $const_hkKindBool
+	JNE  bnull
+	MOVQ 8(DI)(R8*1), R12
+	CVTSQ2SD R12, X0
+	JMP  first
+bnull:
+	CMPQ R12, $const_hkKindNull
+	JNE  bundef
+	XORPS X0, X0
+	JMP  first
+bundef:
+	CMPQ R12, $const_hkKindUndef
+	JNE  handoff
+	MOVQ $0x7FF8000000000000, R12
+	MOVQ R12, X0
+	JMP  first
 numeric:
 	MOVSD 8(DI)(R8*1), X0
+first:
 	MOVQ CX, AX
 	SHRQ $48, AX
 	CMPQ AX, $4
@@ -486,8 +506,26 @@ numeric:
 	JMP  op
 two:
 	CMPQ (DI)(R9*1), $0
-	JNE  handoff
+	JNE  cprim
 	MOVSD 8(DI)(R9*1), X1
+	JMP  op
+cprim:
+	MOVQ (DI)(R9*1), R12
+	CMPQ R12, $const_hkKindBool
+	JNE  cnull
+	MOVQ 8(DI)(R9*1), R12
+	CVTSQ2SD R12, X1
+	JMP  op
+cnull:
+	CMPQ R12, $const_hkKindNull
+	JNE  cundef
+	XORPS X1, X1
+	JMP  op
+cundef:
+	CMPQ R12, $const_hkKindUndef
+	JNE  handoff
+	MOVQ $0x7FF8000000000000, R12
+	MOVQ R12, X1
 op:
 	CMPQ AX, $1
 	JEQ  sub
@@ -917,20 +955,22 @@ handoff:
 
 // handBitwise: R[a] = R[b] op R[c] for two Numbers, op & | ^ << >> >>> by the selector, on ToInt32
 // of each, or ~R[b] (6, c naming b): a truncation outside the int64 range (and NaN, Infinity) hands
-// off.
+// off. A Boolean is its payload and undefined or null 0, ToInt32 of their Numbers.
 TEXT ·handBitwise(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
+	MOVQ $const_hkInt64Invalid, R12
 	CMPQ (DI)(R8*1), $0
-	JNE  handoff
-	CMPQ (DI)(R9*1), $0
-	JNE  handoff
+	JNE  bprim
 	CVTTSD2SQ 8(DI)(R8*1), AX
+	CMPQ AX, R12
+	JEQ  handoff
+second:
+	CMPQ (DI)(R9*1), $0
+	JNE  cprim
 	CVTTSD2SQ 8(DI)(R9*1), R8
-	MOVQ $const_hkInt64Invalid, R9
-	CMPQ AX, R9
+	CMPQ R8, R12
 	JEQ  handoff
-	CMPQ R8, R9
-	JEQ  handoff
+ints:
 	MOVQ CX, R9
 	SHRQ $48, R9
 	MOVQ R8, CX
@@ -971,6 +1011,28 @@ num:
 	MOVQ $0, (DI)(R10*1)
 	MOVSD X0, 8(DI)(R10*1)
 	JMP  R11
+bprim:
+	MOVQ (DI)(R8*1), R13
+	XORL AX, AX
+	CMPQ R13, $const_hkKindUndef
+	JEQ  second
+	CMPQ R13, $const_hkKindNull
+	JEQ  second
+	CMPQ R13, $const_hkKindBool
+	JNE  handoff
+	MOVQ 8(DI)(R8*1), AX
+	JMP  second
+cprim:
+	MOVQ (DI)(R9*1), R13
+	XORL R8, R8
+	CMPQ R13, $const_hkKindUndef
+	JEQ  ints
+	CMPQ R13, $const_hkKindNull
+	JEQ  ints
+	CMPQ R13, $const_hkKindBool
+	JNE  handoff
+	MOVQ 8(DI)(R9*1), R8
+	JMP  ints
 handoff:
 	HANDOFF
 

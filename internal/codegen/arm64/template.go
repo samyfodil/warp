@@ -325,6 +325,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchBCond(slow, len(t.a.buf))
 		t.call(jitcore.HandTruthy, jitcore.Ops(a, b, 0, 1))
 		t.fwdTail(a)
+	case bytecode.OpEq, bytecode.OpNeq:
+		// Operands of one kind are of one type, which == compares as === does; any other pair hands off.
+		t.ldrAbs(9, regWindow, t.slot(b))
+		t.ldrAbs(10, regWindow, t.slot(c))
+		t.a.emit32(0xEB0A013F) // cmp x9, x10
+		past := t.a.bCond(condEQ)
+		t.handoff()
+		t.a.patchBCond(past, len(t.a.buf))
+		t.call(jitcore.HandStrictEq, jitcore.Ops(a, b, c, uint8(op-bytecode.OpEq)))
 	case bytecode.OpStrictEq, bytecode.OpStrictNeq:
 		// The answer is the Boolean of the inline comparison, or the kernel's.
 		neq := op == bytecode.OpStrictNeq

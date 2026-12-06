@@ -451,19 +451,38 @@ shdone: \
 	MOVD t, const_hkScratch2(R1)
 
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / by the selector, or R[b] + 1 (4) or
-// R[b] - 1 (5) for a Number, NaN canonical.
+// R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number (ToNumber runs
+// no code for them), unless a string makes + a concatenation.
 TEXT ·handArith(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R11), R13
 	CBZ  R13, numeric
 	// A string + is a concatenation.
 	CMP  $const_hkKindString, R13
-	BNE  handoff
+	BNE  bprim
 	LSR  $48, R9, R13
 	CBNZ R13, handoff
 	B    ·handConcat(SB)
+bprim:
+	CMP  $const_hkKindBool, R13
+	BNE  bnull
+	MOVD 8(R11), R14
+	SCVTFD R14, F0
+	B    first
+bnull:
+	CMP  $const_hkKindNull, R13
+	BNE  bundef
+	FMOVD ZR, F0
+	B    first
+bundef:
+	CMP  $const_hkKindUndef, R13
+	BNE  handoff
+	MOVD $0x7FF8000000000000, R14
+	FMOVD R14, F0
+	B    first
 numeric:
 	FMOVD 8(R11), F0
+first:
 	LSR  $48, R9, R13
 	CMP  $4, R13
 	BLO  two
@@ -472,8 +491,25 @@ numeric:
 	B    op
 two:
 	MOVD (R12), R14
-	CBNZ R14, handoff
+	CBNZ R14, cprim
 	FMOVD 8(R12), F1
+	B    op
+cprim:
+	CMP  $const_hkKindBool, R14
+	BNE  cnull
+	MOVD 8(R12), R14
+	SCVTFD R14, F1
+	B    op
+cnull:
+	CMP  $const_hkKindNull, R14
+	BNE  cundef
+	FMOVD ZR, F1
+	B    op
+cundef:
+	CMP  $const_hkKindUndef, R14
+	BNE  handoff
+	MOVD $0x7FF8000000000000, R14
+	FMOVD R14, F1
 op:
 	CBZ  R13, add
 	CMP  $1, R13
@@ -904,27 +940,32 @@ handoff:
 	HANDOFF
 
 // handBitwise: R[a] = R[b] op R[c] for two Numbers, op & | ^ << >> >>> by the selector, on ToInt32
-// of each: a truncation that saturates (outside the int64 range, Infinity) hands off.
+// of each: a truncation that saturates (outside the int64 range, Infinity) hands off. A Boolean is its
+// payload and undefined or null 0, ToInt32 of their Numbers.
 TEXT ·handBitwise(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R11), R13
-	CBNZ R13, handoff
-	MOVD (R12), R13
-	CBNZ R13, handoff
+	CBNZ R13, bprim
 	FMOVD 8(R11), F0
-	FMOVD 8(R12), F1
 	FCVTZSD F0, R13
-	FCVTZSD F1, R14
 	MOVD $0x7FFFFFFFFFFFFFFF, R15
 	CMP  R15, R13
-	BEQ  handoff
-	CMP  R15, R14
 	BEQ  handoff
 	ADD  $1, R15, R15
 	CMP  R15, R13
 	BEQ  handoff
+second:
+	MOVD (R12), R14
+	CBNZ R14, cprim
+	FMOVD 8(R12), F1
+	FCVTZSD F1, R14
+	MOVD $0x7FFFFFFFFFFFFFFF, R15
 	CMP  R15, R14
 	BEQ  handoff
+	ADD  $1, R15, R15
+	CMP  R15, R14
+	BEQ  handoff
+ints:
 	LSR  $48, R9, R15
 	CBZ  R15, and
 	CMP  $2, R15
@@ -961,6 +1002,30 @@ num:
 	MOVD ZR, (R10)
 	FMOVD F0, 8(R10)
 	JMP  (R17)
+bprim:
+	CMP  $const_hkKindUndef, R13
+	BEQ  bzero
+	CMP  $const_hkKindNull, R13
+	BEQ  bzero
+	CMP  $const_hkKindBool, R13
+	BNE  handoff
+	MOVD 8(R11), R13
+	B    second
+bzero:
+	MOVD ZR, R13
+	B    second
+cprim:
+	CMP  $const_hkKindUndef, R14
+	BEQ  czero
+	CMP  $const_hkKindNull, R14
+	BEQ  czero
+	CMP  $const_hkKindBool, R14
+	BNE  handoff
+	MOVD 8(R12), R14
+	B    ints
+czero:
+	MOVD ZR, R14
+	B    ints
 handoff:
 	HANDOFF
 
