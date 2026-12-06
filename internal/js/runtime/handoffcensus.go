@@ -76,8 +76,6 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " [" + vm.censusRecv(vm.getReg(frame, c)) + "]"
 	case bytecode.OpIn:
 		key += " " + vm.censusRecv(vm.getReg(frame, c)) + " [" + vm.censusRecv(vm.getReg(frame, b)) + "]"
-	case bytecode.OpGetIterator, bytecode.OpIterNext:
-		key += " " + vm.censusRecv(vm.getReg(frame, b))
 	case bytecode.OpToString:
 		key += " " + vm.censusKind(vm.getReg(frame, b))
 	case bytecode.OpDefineProp, bytecode.OpDefineGetter:
@@ -92,6 +90,10 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 		key += fmt.Sprintf(" sp=%d cap=%d", min(vm.handlerSP(), 2), min(vm.handlerCap(), 9))
 	case bytecode.OpSetIndex:
 		key += " " + vm.censusRecv(vm.getReg(frame, a)) + " [" + vm.censusRecv(vm.getReg(frame, b)) + "]"
+	case bytecode.OpGetIterator:
+		key += " " + vm.censusRecv(vm.getReg(frame, b)) + vm.censusIterMethod(vm.getReg(frame, b)) + vm.censusTag(vm.getReg(frame, b))
+	case bytecode.OpIterNext:
+		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " next=" + vm.censusCallee(vm.getReg(frame, c)) + vm.censusTag(vm.getReg(frame, b))
 	case bytecode.OpBuiltinFold:
 		// The fold's this and arguments: a rope apart from a flat string, a full Map or Set table.
 		key += fmt.Sprintf(" %d", c)
@@ -167,6 +169,34 @@ func (vm *VM) censusAsyncRefusal(callee value.Value) string {
 		return "frame"
 	}
 	return "prologue"
+}
+
+// censusIterMethod names what v's [Symbol.iterator] resolves to by a data-property walk, without
+// running a getter.
+func (vm *VM) censusIterMethod(v value.Value) string {
+	if !v.IsObjectLike() || vm.symIterator == 0 {
+		return ""
+	}
+	cell, off, flags, found := vm.lookupMember(v.Ref(), vm.symIterator)
+	if !found || flags&value.PropAccessor != 0 {
+		return " @@iterator=?"
+	}
+	return " @@iterator=" + vm.censusCallee(vm.entryValue(cell, off))
+}
+
+// censusTag is v's @@toStringTag when a data property gives one.
+func (vm *VM) censusTag(v value.Value) string {
+	if !v.IsObjectLike() || vm.symToStringTag == 0 {
+		return ""
+	}
+	cell, off, flags, found := vm.lookupMember(v.Ref(), vm.symToStringTag)
+	if !found || flags&value.PropAccessor != 0 {
+		return " tag=?"
+	}
+	if t := vm.entryValue(cell, off); t.IsString() {
+		return " tag=" + vm.strContentBE(t.Ref())
+	}
+	return " tag=?"
 }
 
 // censusName is property-name constant idx's content.
