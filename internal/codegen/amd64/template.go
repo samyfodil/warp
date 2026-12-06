@@ -154,8 +154,22 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x77, jitcore.HandoffLen) // ja past the handoff
 		t.handoff()
 	case bytecode.OpToString:
-		t.handoffUnlessKind(slot(b), value.KindString)
+		// A String is its own ToString; a Number, undefined, null or a Boolean goes through the kernel,
+		// which answers in out slot 0.
+		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b], KindString
+		t.a.u32(slot(b))
+		t.a.emit(value.KindString)
+		t.a.emit(0x75, 0) // jne the kernel
+		other := len(t.a.buf)
 		t.copy16(0x87, slot(b), slot(a))
+		t.a.emit(0xEB, 0) // jmp past the kernel
+		done := len(t.a.buf)
+		t.a.buf[other-1] = byte(len(t.a.buf) - other)
+		ok := t.enter(jitcore.HandToString, jitcore.Ops(a, b, 0, 0))
+		t.handoff()
+		t.a.patchRel32At(ok, len(t.a.buf))
+		t.outSlotTo(a)
+		t.a.buf[done-1] = byte(len(t.a.buf) - done)
 	case bytecode.OpToPropertyKey:
 		// Only an object or a function, adjacent kinds, runs code to become a key.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]

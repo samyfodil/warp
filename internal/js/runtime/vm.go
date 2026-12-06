@@ -1783,6 +1783,13 @@ func (vm *VM) publishRealmProtos() {
 	for i, w := range coll {
 		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmCollSlot)+i)*4, w)
 	}
+	for i, name := range [value.PrimStrs]string{value.PrimUndefined: "undefined", value.PrimNull: "null", value.PrimFalse: "false", value.PrimTrue: "true"} {
+		ref, err := vm.internPropKey(name)
+		if err != nil {
+			ref = 0
+		}
+		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmPrimStrSlot)+i)*4, ref)
+	}
 }
 
 // collCopyBlock fills w, a collection copy block (value.CollFields), for the prototype proto of an

@@ -301,6 +301,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1152(DI)
 	LEAQ ·handDeleteIndex(SB), AX
 	MOVQ AX, 1160(DI)
+	LEAQ ·handToString(SB), AX
+	MOVQ AX, 1168(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -326,6 +328,32 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 #define HANDOFF \
 	SUBQ $const_hkHandoffLen, R11; \
 	JMP  R11
+
+// PRIMSTR leaves in AX the interned string the realm holds for the undefined, null or Boolean at
+// (DI)(slot*1), and hands off for any other kind or while the block is unpublished. It uses BX and R12
+// and the label pstr.
+#define PRIMSTR(slot) \
+	MOVQ (DI)(slot*1), AX; \
+	XORL BX, BX; \
+	CMPQ AX, $const_hkKindUndef; \
+	JEQ  pstr; \
+	INCL BX; \
+	CMPQ AX, $const_hkKindNull; \
+	JEQ  pstr; \
+	CMPQ AX, $const_hkKindBool; \
+	JNE  handoff; \
+	MOVL $const_hkPrimFalse, BX; \
+	CMPQ 8(DI)(slot*1), $0; \
+	JEQ  pstr; \
+	INCL BX; \
+pstr: \
+	MOVL const_hkRealmProtos(SI), R12; \
+	TESTL R12, R12; \
+	JEQ  handoff; \
+	ADDQ SI, R12; \
+	MOVL const_hkPrimStr(R12)(BX*4), AX; \
+	TESTL AX, AX; \
+	JEQ  handoff
 
 // REALMSWAP stores the running realm's header words in its realm table entry from and loads the
 // header words of entry to (hkRealmTab's order, HdrPromiseProto with the stored word), through tmp.
@@ -6096,8 +6124,9 @@ handoff:
 // allocation buffer. A small join of a non-ASCII or unknown side (whose surrogate seam concatStrRefs
 // repairs), a rope to flatten and a full buffer hand off.
 TEXT ·handConcat(SB), NOSPLIT|NOFRAME, $0-0
+again:
 	CMPQ (DI)(R9*1), $const_hkKindString
-	JNE  handoff
+	JNE  convert
 	// AX: the left string, BX the right; R12, R13 their byte counts.
 	MOVL 8(DI)(R8*1), AX
 	MOVL 8(DI)(R9*1), BX
@@ -6205,6 +6234,68 @@ right:
 	MOVOU (DI)(R9*1), X0
 	MOVOU X0, (DI)(R10*1)
 	JMP  R11
+convert:
+	// The right side is ToString'd into out slot 0, which stands for slot c from here on. A Number
+	// is Number.prototype.toString's answer, entered as a call of it on slot c, returning to
+	// handConcatConv with the operands in the scratch words.
+	MOVQ (DI)(R9*1), AX
+	TESTQ AX, AX
+	JNE  primitive
+	MOVQ R11, const_hkScratch0(SI)
+	MOVQ CX, const_hkScratch1(SI)
+	LEAQ ·handConcatConv(SB), R11
+	ADDQ $const_hkHandoffLen, R11
+	MOVQ R9, R8
+	XORL CX, CX
+	MOVQ const_hkJitCore(SI), AX
+	MOVQ (const_hkGenNumberToString*8)(AX), AX
+	JMP  AX
+primitive:
+	PRIMSTR(R9)
+	OUTSLOT(R13)
+	MOVQ $const_hkKindString, (R13)
+	MOVQ AX, 8(R13)
+	MOVQ R13, R9
+	SUBQ DI, R9
+	JMP  again
+handoff:
+	HANDOFF
+
+// handConcatConv: where the Number's string returns to handConcat: its first HandoffLen bytes are the
+// decline, the handoff of the site handConcat was entered from (the saved return address less
+// HandoffLen: mov r11, [rsi+hkScratch0]; sub r11, 11; jmp r11), the rest takes the answer in out slot 0
+// for slot c and concatenates.
+TEXT ·handConcatConv(SB), NOSPLIT|NOFRAME, $0-0
+	BYTE $0x4C; BYTE $0x8B; BYTE $0x5E; BYTE $const_hkScratch0
+	BYTE $0x49; BYTE $0x83; BYTE $0xEB; BYTE $const_hkHandoffLen
+	BYTE $0x41; BYTE $0xFF; BYTE $0xE3
+	MOVQ const_hkScratch0(SI), R11
+	MOVQ const_hkScratch1(SI), CX
+	SLOTS
+	OUTSLOT(R9)
+	SUBQ DI, R9
+	JMP  ·handConcat(SB)
+
+// handToString: OpToString of a Number, undefined, null or a Boolean, answered in out slot 0, which
+// the template's landing copies into slot a. A Number is Number.prototype.toString's answer, entered as
+// a call of it on slot b with no argument; the others are the realm's interned strings.
+TEXT ·handToString(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	CMPQ (DI)(R8*1), $0
+	JEQ  number
+	PRIMSTR(R8)
+	OUTSLOT(R9)
+	MOVQ $const_hkKindString, (R9)
+	MOVQ AX, 8(R9)
+	JMP  R11
+number:
+	XORL CX, CX
+	MOVQ const_hkJitCore(SI), AX
+	MOVQ (const_hkGenNumberToString*8)(AX), AX
+	JMP  AX
 handoff:
 	HANDOFF
 

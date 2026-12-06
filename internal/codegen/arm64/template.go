@@ -156,8 +156,19 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.handoff()
 		t.a.patchBCond(past, len(t.a.buf))
 	case bytecode.OpToString:
-		t.handoffUnlessKind(t.slot(b), value.KindString)
+		// A String is its own ToString; a Number, undefined, null or a Boolean goes through the kernel,
+		// which answers in out slot 0.
+		t.ldrAbs(9, regWindow, t.slot(b))
+		t.a.cmpXImm(9, value.KindString)
+		other := t.a.bCond(condNE)
 		t.copy16(regWindow, t.slot(b), t.slot(a))
+		done := t.a.bUncond()
+		t.a.patchBCond(other, len(t.a.buf))
+		ok := t.enter(jitcore.HandToString, jitcore.Ops(a, b, 0, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
+		t.a.patchBUncond(done, len(t.a.buf))
 	case bytecode.OpToPropertyKey:
 		// Only an object or a function, adjacent kinds, runs code to become a key.
 		t.ldrAbs(9, regWindow, t.slot(b))

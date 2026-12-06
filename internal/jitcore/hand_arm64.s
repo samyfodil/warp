@@ -302,6 +302,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1152(R3)
 	MOVD $·handDeleteIndex(SB), R4
 	MOVD R4, 1160(R3)
+	MOVD $·handToString(SB), R4
+	MOVD R4, 1168(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -323,6 +325,31 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 #define HANDOFF \
 	ADD  $4, R17, R17; \
 	JMP  (R17)
+
+// PRIMSTR leaves in R3 the interned string the realm holds for the undefined, null or Boolean at
+// slot's address, and hands off for any other kind or while the block is unpublished. It uses R4 and
+// the label pstr.
+#define PRIMSTR(slot) \
+	MOVD (slot), R3; \
+	MOVD ZR, R4; \
+	CMP  $const_hkKindUndef, R3; \
+	BEQ  pstr; \
+	MOVD $1, R4; \
+	CMP  $const_hkKindNull, R3; \
+	BEQ  pstr; \
+	CMP  $const_hkKindBool, R3; \
+	BNE  handoff; \
+	MOVD 8(slot), R3; \
+	MOVD $const_hkPrimFalse, R4; \
+	CBZ  R3, pstr; \
+	ADD  $1, R4, R4; \
+pstr: \
+	MOVWU const_hkRealmProtos(R1), R3; \
+	CBZW R3, handoff; \
+	ADD  R3, R1, R3; \
+	ADD  R4<<2, R3, R3; \
+	MOVWU const_hkPrimStr(R3), R3; \
+	CBZW R3, handoff
 
 // REALMSWAP stores the running realm's header words in its realm table entry from and loads the
 // header words of entry to (hkRealmTab's order, HdrPromiseProto with the stored word), using R4 and R8.
@@ -5923,9 +5950,10 @@ handoff:
 // allocation buffer. A small join of a non-ASCII or unknown side (whose surrogate seam concatStrRefs
 // repairs), a rope to flatten and a full buffer hand off.
 TEXT ·handConcat(SB), NOSPLIT|NOFRAME, $0-0
+again:
 	MOVD (R12), R14
 	CMP  $const_hkKindString, R14
-	BNE  handoff
+	BNE  convert
 	MOVWU 8(R11), R3
 	MOVWU 8(R12), R4
 	ADD  R3, R1, R5
@@ -6029,6 +6057,62 @@ right:
 	LDP  (R12), (R13, R14)
 	STP  (R13, R14), (R10)
 	JMP  (R17)
+convert:
+	// The right side is ToString'd into out slot 0, which stands for slot c from here on. A Number
+	// is Number.prototype.toString's answer, entered as a call of it on slot c, returning to
+	// handConcatConv with the operands in the scratch words.
+	CBNZ R14, primitive
+	MOVD R17, const_hkScratch0(R1)
+	MOVD R9, const_hkScratch1(R1)
+	MOVD $·handConcatConv(SB), R17
+	MOVD R12, R3
+	MOVD ZR, R9
+	MOVD const_hkJitCore(R1), R4
+	MOVD (const_hkGenNumberToString*8)(R4), R4
+	JMP  (R4)
+primitive:
+	PRIMSTR(R12)
+	OUTSLOT(R12)
+	MOVD $const_hkKindString, R4
+	STP  (R4, R3), (R12)
+	B    again
+handoff:
+	HANDOFF
+
+// handConcatConv: where the Number's string returns to handConcat: the answer is its first
+// instruction, the decline the ones after it, the handoff of the site handConcat was entered from; the
+// rest takes the answer in out slot 0 for slot c and concatenates.
+TEXT ·handConcatConv(SB), NOSPLIT|NOFRAME, $0-0
+	B    answer
+	MOVD const_hkScratch0(R1), R17
+	HANDOFF
+answer:
+	MOVD const_hkScratch0(R1), R17
+	MOVD const_hkScratch1(R1), R9
+	SLOTS
+	OUTSLOT(R12)
+	B    ·handConcat(SB)
+
+// handToString: OpToString of a Number, undefined, null or a Boolean, answered in out slot 0, which
+// the template's landing copies into slot a. A Number is Number.prototype.toString's answer, entered as
+// a call of it on slot b with no argument; the others are the realm's interned strings.
+TEXT ·handToString(SB), NOSPLIT|NOFRAME, $0-0
+	LSR  $16, R9, R11
+	AND  $0xFFFF, R11, R11
+	ADD  R11<<4, R0, R11
+	MOVD (R11), R14
+	CBZ  R14, number
+	PRIMSTR(R11)
+	OUTSLOT(R5)
+	MOVD $const_hkKindString, R4
+	STP  (R4, R3), (R5)
+	JMP  (R17)
+number:
+	MOVD R11, R3
+	MOVD ZR, R9
+	MOVD const_hkJitCore(R1), R4
+	MOVD (const_hkGenNumberToString*8)(R4), R4
+	JMP  (R4)
 handoff:
 	HANDOFF
 

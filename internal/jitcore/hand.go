@@ -414,6 +414,10 @@ const (
 	// HandDeleteIndex is OpDeleteIndex, slot a whether deleting the own property keyed by slot c from
 	// the plain object in slot b succeeded: the entry shifted out of its direct block.
 	HandDeleteIndex
+	// HandToString is OpToString of a Number, undefined, null or a Boolean into out slot 0, the
+	// template's landing copying it into slot a: a Number goes to GenNumberToString, the others to the
+	// realm's interned strings.
+	HandToString
 	NumHand
 )
 
@@ -1100,6 +1104,13 @@ const (
 	hkReLitSlots = mem.CellHeaderSize + value.ReLitSlotsOff
 	hkReLitCell  = value.ReLitCellOff
 	hkReLitHashK = value.ReLitHashMul - 1<<32 // as a signed 32-bit immediate
+)
+
+// The realm's primitive strings (value.RealmPrimStrSlot) and the kernel a Number's string comes from.
+const (
+	hkPrimStr           = mem.CellHeaderSize + 4*value.RealmPrimStrSlot
+	hkPrimFalse         = value.PrimFalse
+	hkGenNumberToString = GenNumberToString
 )
 
 // The realm's collection copy blocks (value.RealmCollSlot): Map's words, then Set's.

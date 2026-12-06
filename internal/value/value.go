@@ -656,7 +656,8 @@ const (
 // prototypes of the iterators a jitcore builtin makes, then %Iterator%. A regexp literal's birth reads
 // the realm's %RegExp.prototype% at RealmReProtoSlot and the VM's regexp-literal table at
 // RealmReLitSlot (0 until the first literal is cached). RealmCollSlot starts the realm's collection
-// copy blocks, CollFields words for Map and then for Set.
+// copy blocks, CollFields words for Map and then for Set, and RealmPrimStrSlot the interned strings
+// ToString gives undefined, null, false and true (PrimUndefined and the rest).
 const (
 	RealmABProtoSlot    = RealmArgsIndexSlot + RealmArgsIndexKeys
 	RealmTAProtoSlot    = RealmABProtoSlot + 1
@@ -669,7 +670,18 @@ const (
 	RealmReProtoSlot    = RealmResultSlot + ResultLayouts*ResultStride
 	RealmReLitSlot      = RealmReProtoSlot + 1
 	RealmCollSlot       = RealmReLitSlot + 1
-	RealmProtoCellSize  = (RealmCollSlot + 2*CollFields) * 4
+	RealmPrimStrSlot    = RealmCollSlot + 2*CollFields
+	RealmProtoCellSize  = (RealmPrimStrSlot + PrimStrs) * 4
+)
+
+// The words of the realm's primitive string block (RealmPrimStrSlot): the interned refs of "undefined",
+// "null", "false" and "true", 0 until published.
+const (
+	PrimUndefined = iota
+	PrimNull
+	PrimFalse
+	PrimTrue
+	PrimStrs
 )
 
 // A collection copy block's words: what `new Map(m)` (`new Set(s)`) checks to copy the table of m (s)
