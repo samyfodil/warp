@@ -300,6 +300,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1144(R3)
 	MOVD $·handNewRegExp(SB), R4
 	MOVD R4, 1152(R3)
+	MOVD $·handDeleteIndex(SB), R4
+	MOVD R4, 1160(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -8875,6 +8877,125 @@ resolved:
 	MOVW R12, 8(R11)
 	FMOVD F0, R3
 	JMP  (R3)
+handoff:
+	HANDOFF
+
+// handDeleteIndex: R[a] = delete R[b][R[c]] for a plain object b (no internal cell, no extension block,
+// no watched, chain-link, scope, non-extensible or module-namespace flag) and an interned name that is
+// not a canonical numeric string, or a public symbol: true when it has no such own property; else its
+// entry, when configurable, shifted out of the direct block as heap.Heap.RemoveEntry shifts it (the
+// shape returns to its parent for the last entry and is dropped for any other, the summary of the
+// names is forgotten), into an object young or already remembered. A non-configurable property, an
+// exotic or hashed object and every other receiver or key hand off.
+TEXT ·handDeleteIndex(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVD (R11), R13
+	CMP  $const_hkKindObject, R13
+	BNE  handoff
+	MOVD (R12), R13
+	CMP  $const_hkKindSymbol, R13
+	BEQ  symbol
+	CMP  $const_hkKindString, R13
+	BNE  handoff
+	MOVWU 8(R12), R5
+	ADD  R5, R1, R13
+	MOVBU (R13), R14
+	CMP  $const_hkTagString, R14
+	BNE  internkey
+	MOVHU const_hkStrAux(R13), R14
+	TST  $const_hkStrInterned, R14
+	BEQ  internkey
+	TST  $const_hkStrCanonNumeric, R14
+	BNE  handoff
+	B    object
+internkey:
+	MOVD R12, R11
+	MOVD $·handDeleteIndex(SB), R3
+	B    ·handInternKey(SB)
+symbol:
+	MOVWU 8(R12), R5
+	ADD  R5, R1, R13
+	MOVHU const_hkStrAux(R13), R14
+	TST  $const_hkSymPrivate, R14
+	BNE  handoff
+object:
+	MOVWU 8(R11), R4
+	ADD  R4, R1, R3
+	MOVWU const_hkObjFlags(R3), R13
+	MOVD $(const_hkDefineFlags|const_hkChainLink|const_hkObjNamespace), R14
+	TST  R14, R13
+	BNE  handoff
+	MOVWU const_hkObjInt(R3), R13
+	CBNZ R13, handoff
+	MOVWU const_hkObjNext(R3), R13
+	CBNZ R13, handoff
+	MOVWU const_hkObjCount(R3), R6
+	ADD  $const_hkEntriesStart, R3, R7
+	MOVD ZR, R8
+scan:
+	CMP  R6, R8
+	BHS  absent
+	MOVWU (R7), R13
+	CMP  R5, R13
+	BNE  next
+	MOVWU 4(R7), R13
+	TST  $const_hkPropHidden, R13
+	BEQ  found
+next:
+	ADD  $const_hkPropEntry, R7, R7
+	ADD  $1, R8, R8
+	B    scan
+absent:
+	MOVD $const_hkKindBool, R13
+	MOVD $1, R14
+	STP  (R13, R14), (R10)
+	JMP  (R17)
+found:
+	MOVWU 4(R7), R13
+	TST  $const_hkPropConfigurable, R13
+	BEQ  handoff
+	MOVWU const_hkSweepMirror(R1), R13
+	CBZ  R13, handoff
+	ADD  R13, R1, R13
+	MOVWU const_hkTenure(R13), R13
+	CMP  R13, R4
+	BHS  gated
+	MOVBU const_hkGCFlags(R3), R13
+	TBZ  $const_hkRememberedBit, R13, handoff
+gated:
+	SUB  $1, R6, R6
+	MOVWU const_hkObjShape(R3), R13
+	CBZ  R13, shift
+	CMP  R6, R8
+	BNE  demote
+	ADD  R13, R1, R13
+	MOVWU const_hkShapeParent(R13), R13
+	B    setshape
+demote:
+	MOVD ZR, R13
+setshape:
+	MOVW R13, const_hkObjShape(R3)
+shift:
+	CMP  R6, R8
+	BHS  clear
+	MOVD const_hkPropEntry(R7), R13
+	MOVD R13, (R7)
+	LDP  (const_hkPropEntry+const_hkPropValue)(R7), (R13, R14)
+	STP  (R13, R14), const_hkPropValue(R7)
+	ADD  $const_hkPropEntry, R7, R7
+	ADD  $1, R8, R8
+	B    shift
+clear:
+	MOVD ZR, (R7)
+	STP  (ZR, ZR), const_hkPropValue(R7)
+	MOVW R6, const_hkObjCount(R3)
+	MOVWU const_hkObjFlags(R3), R13
+	AND  $const_hkNamesKeep, R13, R13
+	MOVW R13, const_hkObjFlags(R3)
+	MOVD $const_hkKindBool, R13
+	MOVD $1, R14
+	STP  (R13, R14), (R10)
+	JMP  (R17)
 handoff:
 	HANDOFF
 

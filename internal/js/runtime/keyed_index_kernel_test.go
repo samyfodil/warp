@@ -152,3 +152,56 @@ func TestKeyedIndexNames(t *testing.T) {
 		})
 	}
 }
+
+// TestDeleteIndexKernel: delete o[k] of an own configurable property of a plain object, by an interned
+// name, a built name or a public symbol, runs in machine code and leaves what the bytecode tier leaves:
+// the survivors in order, the shape and the inline caches of readers and writers, a property of the
+// prototype showing through, an absent property deleted vacuously. A non-configurable, frozen, sealed,
+// array, function, proxy, private-symbol, numeric-key, many-property or primitive case hands off.
+func TestDeleteIndexKernel(t *testing.T) {
+	for _, c := range []struct {
+		name, src string
+		handoffs  int
+	}{
+		{"last entry", `function d(o, k) { return delete o[k]; } function m(i) { return {a: i, b: 2, c: 3}; } var r = ""; for (var i = 0; i < 60; i++) { var o = m(i); r = d(o, "c") + JSON.stringify(o) + (o.c === undefined) + o.a; o.c = 9; r += JSON.stringify(o); } r`, 0},
+		{"middle and first", `function d(o, k) { return delete o[k]; } function m(i) { return {a: i, b: 2, c: 3, d: 4}; } var r = ""; for (var i = 0; i < 60; i++) { var o = m(i); d(o, "b"); d(o, "a"); r = JSON.stringify(o) + Object.keys(o).join() + o.d + o.c; o.a = 1; r += JSON.stringify(o); } r`, 0},
+		{"readers and writers after", `function d(o, k) { return delete o[k]; } function rd(o) { return o.c; } function wr(o, v) { o.c = v; } var r = 0; for (var i = 0; i < 60; i++) { var o = {a: 1, b: 2, c: 3}; r += rd(o); d(o, "a"); r += rd(o); wr(o, 5); r += rd(o); d(o, "c"); r += rd(o) === undefined ? 1 : 0; wr(o, 7); r += rd(o) + Object.keys(o).length; } r`, 0},
+		{"one shape, many deletes", `function d(o, k) { return delete o[k]; } var ks = ["a", "b", "c"], r = 0; for (var i = 0; i < 90; i++) { var o = {a: 1, b: 2, c: 3}; d(o, ks[i % 3]); r += Object.keys(o).join("") === ["bc", "ac", "ab"][i % 3] ? 1 : 0; } r`, 0},
+		{"absent", `function d(o, k) { return delete o[k]; } var r = 0; for (var i = 0; i < 60; i++) { var o = {a: 1}; r += d(o, "zz") + d(o, "a") + d(o, "a") + Object.keys(o).length; } r`, 0},
+		{"on the prototype", `var P = {x: 1}; function d(o, k) { return delete o[k]; } var r = 0; for (var i = 0; i < 60; i++) { var o = Object.create(P); o.x = 5; r += o.x; d(o, "x"); r += o.x; r += d(o, "x") ? 10 : 0; } r + ":" + P.x`, 0},
+		{"built name", `function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 60; i++) { var o = {n0: 1, n1: 2, n2: 3}; d(o, "n" + (i % 3)); r = JSON.stringify(o); } r`, 0},
+		{"symbol", `var s = Symbol("s"), t = Symbol("t"); function d(o, k) { return delete o[k]; } var r = 0; for (var i = 0; i < 60; i++) { var o = {a: 1, [s]: 2, [t]: 3}; d(o, s); r += (s in o ? 1 : 0) + (t in o ? 10 : 0) + o[t]; } r`, 0},
+		{"survivors keep their values", `function d(o, k) { return delete o[k]; } var r = 0; for (var i = 0; i < 60; i++) { var o = {a: {v: i}, b: [i], c: "s" + i, d: i * 2}; d(o, "a"); r += o.b[0] + o.c.length + o.d; d(o, "c"); r += o.b[0] + o.d + Object.keys(o).length; } r`, 0},
+		{"non-configurable", `function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 40; i++) { var o = {a: 1}; Object.defineProperty(o, "b", {value: 2, configurable: false}); r = d(o, "b") + ":" + d(o, "a") + JSON.stringify(Object.getOwnPropertyNames(o)); } r`, -1},
+		{"strict non-configurable", `"use strict"; function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 40; i++) { var o = {a: 1}; Object.defineProperty(o, "b", {value: 2}); try { d(o, "b"); r = "no"; } catch (e) { r = e.constructor.name; } } r`, -1},
+		{"frozen and sealed", `function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 40; i++) { var f = Object.freeze({a: 1}), s = Object.seal({a: 1}), n = Object.preventExtensions({a: 1}); r = d(f, "a") + "" + d(s, "a") + d(n, "a") + JSON.stringify([f, s, n]); } r`, -1},
+		{"array function proxy", `function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 40; i++) { var a = [1, 2, 3]; a.x = 1; function f() {} f.y = 2; var n = 0, p = new Proxy({a: 1}, {deleteProperty(t, k) { n++; return true; }}); r = d(a, "x") + d(a, 1) + d(a, "length") + JSON.stringify(a) + d(f, "y") + d(f, "name") + d(p, "a") + n; } r`, -1},
+		{"private symbol and primitives", `function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 40; i++) { var o = {}; o[PS] = 1; r = d(o, PS) + "" + (PS in o) + d(1, "a") + d("ab", "length") + d("ab", 0) + d(true, "x"); } try { d(null, "a"); } catch (e) { r += e.constructor.name; } r`, -1},
+		{"numeric keys", `function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 40; i++) { var o = {1: "a", x: 2, "-1": 3}; r = d(o, 1) + d(o, "1") + d(o, "-1") + JSON.stringify(o); } r`, -1},
+		{"many properties", `function d(o, k) { return delete o[k]; } var r = 0; for (var i = 0; i < 40; i++) { var o = {}; for (var j = 0; j < 40; j++) o["p" + j] = j; d(o, "p3"); d(o, "p39"); d(o, "p20"); r += Object.keys(o).length + o.p21 + (o.p20 === undefined ? 1 : 0); } r`, -1},
+		{"global object", `var gx = 1; function d(o, k) { return delete o[k]; } var r = ""; for (var i = 0; i < 20; i++) { globalThis.gy = i; r = d(globalThis, "gy") + ":" + typeof gy + d(globalThis, "gx") + (typeof gx); } r`, -1},
+		{"class instance and prototype", `class C { constructor() { this.a = 1; this.b = 2; } m() { return 3; } } function d(o, k) { return delete o[k]; } var r = 0; for (var i = 0; i < 60; i++) { var c = new C(); d(c, "a"); r += c.b + c.m() + (c.a === undefined ? 1 : 0); d(c, "m"); } r + ":" + typeof C.prototype.m + d(C.prototype, "m") + typeof new C().m`, -1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := compileProgram(t, c.src)
+			want := runKeyed(t, p, false, false)
+			n := 0
+			ZZBaselineStepHook = func(op bytecode.Op) {
+				if op == bytecode.OpDeleteIndex {
+					n++
+				}
+			}
+			got := runKeyed(t, p, true, false)
+			ZZBaselineStepHook = nil
+			if got != want {
+				t.Fatalf("native %q, bytecode %q", got, want)
+			}
+			if c.handoffs >= 0 && n > c.handoffs {
+				t.Errorf("%d DELETEINDEX handoffs, want at most %d", n, c.handoffs)
+			}
+			if stressed := runKeyed(t, p, true, true); stressed != want {
+				t.Fatalf("native under GC stress %q, bytecode %q", stressed, want)
+			}
+		})
+	}
+}

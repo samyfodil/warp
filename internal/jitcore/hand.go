@@ -411,6 +411,9 @@ const (
 	// HandNewRegExp is OpNewRegExp, slot a a new RegExp object of the literal whose pattern and flags
 	// are constants b and c.
 	HandNewRegExp
+	// HandDeleteIndex is OpDeleteIndex, slot a whether deleting the own property keyed by slot c from
+	// the plain object in slot b succeeded: the entry shifted out of its direct block.
+	HandDeleteIndex
 	NumHand
 )
 
@@ -1166,4 +1169,12 @@ const (
 	hkPfinCatchArgs  = hkPfinCatchBound + hkPctorBoundTotal
 	hkPfinTotal      = hkPfinCatchArgs + hkPfinArgsTotal
 	hkPfinData       = 5
+)
+
+// What handDeleteIndex reads of an entry and its object: the flag that lets the entry go, the shape's
+// parent, and a plain object's flags without the summary of its names (heap.Heap.ForgetNames).
+const (
+	hkPropConfigurable = value.PropConfigurable
+	hkShapeParent      = mem.CellHeaderSize + value.ShapeParentOff
+	hkNamesKeep        = 1<<value.ObjNamesShift - 1
 )
