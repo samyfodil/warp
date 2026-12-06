@@ -45,13 +45,13 @@ func TestTemplateGolden(t *testing.T) {
 		name string
 		b    birth
 	}{
-		{"birth arrow", birth{Flat: 70000, Local: 5, ArgCount: 2}},
-		{"birth function", birth{Flat: 7, Local: 6, ArgCount: 1, Lazy: true}},
-		{"birth closure", birth{Flat: 8, Local: 7, ArgCount: 0, FnObj: 12, Captures: []bytecode.UpvalSource{
+		{"birth arrow", birth{Flat: 70000}},
+		{"birth function", birth{Flat: 7, Lazy: true}},
+		{"birth closure", birth{Flat: 8, FnObj: 12, Captures: []bytecode.UpvalSource{
 			{FromParentLocal: true, Index: 4}, {Index: 1}, {ByValue: true, Index: 9}}}},
-		{"birth closure even", birth{Flat: 9, Local: 8, FnObj: 12, Captures: []bytecode.UpvalSource{
+		{"birth closure even", birth{Flat: 9, FnObj: 12, Captures: []bytecode.UpvalSource{
 			{FromParentLocal: true, Index: 4}, {FromParentLocal: true, Index: 5}}}},
-		{"birth into a context", birth{Flat: 10, Local: 9, FnObj: 12, Context: 4}},
+		{"birth into a context", birth{Flat: 10, FnObj: 12, Context: 4}},
 	} {
 		tm, ok := emitBirth(1, c.b, u)
 		line(c.name, tm, ok)

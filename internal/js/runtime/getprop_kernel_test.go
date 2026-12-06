@@ -34,7 +34,8 @@ func TestGetPropWalk(t *testing.T) {
 		{"number method", `function f(n) { return n.toFixed; } var r = 0; for (var i = 0; i < 50; i++) r += f(i + 0.5) === Number.prototype.toFixed ? 1 : 0; r`, 0},
 		{"boolean method", `function f(b) { return b.valueOf; } var r = 0; for (var i = 0; i < 50; i++) r += f(i % 2 == 0) === Boolean.prototype.valueOf ? 1 : 0; r`, 0},
 		{"map method", `function f(m) { return m.get; } var m = new Map(), r = 0; for (var i = 0; i < 50; i++) r += f(m) === Map.prototype.get ? 1 : 0; r`, 0},
-		{"function name", `function g() {} function f(h) { return h.name; } var r = ""; for (var i = 0; i < 50; i++) r = f(g); r`, 0},
+		// The first read of a name deferred at the function's birth makes it on the bytecode tier.
+		{"function name", `function g() {} function f(h) { return h.name; } var r = ""; for (var i = 0; i < 50; i++) r = f(g); r`, 1},
 		{"typed array length", `function f(t) { return t.length; } var r = 0; for (var i = 0; i < 50; i++) r += f(new Uint8Array(i)); r`, 0},
 		{"typed array length shadowed", `var t = new Uint8Array(4); Object.defineProperty(t, "length", {value: 9});
 			function f(t) { return t.length; } var r = 0; for (var i = 0; i < 50; i++) r += f(t); r`, 0},

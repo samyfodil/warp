@@ -1441,7 +1441,8 @@ const (
 	// FuncDirectProps is the inline entry capacity of a FUNCTION object cell — smaller than a plain
 	// object's DirectProps because a function is born with only [length, name] (an ordinary closure's
 	// [prototype, caller, arguments] tail is lazy) or [length, name, prototype] (a class ctor /
-	// generator, born eager). 3 covers every born shape with no birth-time extension cell; the rare
+	// generator, born eager). A script function born with neither defers its length and name too, in
+	// a LazyFuncObjBodySize cell. 3 covers every born shape with no birth-time extension cell; the rare
 	// ordinary-function tail materialization ([+prototype,caller,arguments] → 5 props on first `new` /
 	// reflection) spills the overflow to one TagPropExt block. The direct capacity is NOT a global
 	// constant: the machinery recovers it per-cell from the header Size (see vm.directCap), so a
@@ -1450,6 +1451,13 @@ const (
 	// PropEntrySize = 120 B per function birth.
 	FuncDirectProps = 3
 	FuncObjBodySize = ObjEntriesOff + FuncDirectProps*PropEntrySize
+
+	// LazyFuncDirectProps is the inline entry capacity of a function born with no own property, its
+	// length and name deferred (FuncFlagLazyMeta): one slot, which a property a script gives it takes;
+	// the materialized length and name and the rest spill to TagPropExt blocks, as V8 keeps a closure's
+	// length and name on its map until a script redefines them.
+	LazyFuncDirectProps = 1
+	LazyFuncObjBodySize = ObjEntriesOff + LazyFuncDirectProps*PropEntrySize
 
 	// ExoDirectProps is the inline entry capacity of an exotic object cell (an array, a promise, ...)
 	// that seldom gains an own property: one slot, its first own property; the rest spill to
@@ -1696,10 +1704,17 @@ const (
 	// its own (realmNoDirect), so the call path tells a same-realm call without walking.
 	FuncFlagRealmShift = 12
 	// FuncFlagLazyTail (JS functions only): the own-property tail [prototype, (caller, arguments)] has
-	// NOT been materialized yet — the object carries only [length, name]. The property machinery
+	// NOT been materialized yet — the object carries only [length, name], or nothing while those are
+	// lazy too (FuncFlagLazyMeta). The property machinery
 	// (ownEntry / forEachEntry) materializes it on first observation. Lets an ordinary closure that is
 	// never `new`'d or reflected skip its ~224-byte .prototype object at birth (V8's lazy .prototype).
 	FuncFlagLazyTail uint32 = 4 // bit 2
+	// FuncFlagLazyMeta (JS functions only, bit 9): the own length and name, which lead its own
+	// properties, have NOT been made yet — its FuncProto's ArgCount and Name say what they are. Set at the
+	// birth of a function born with nothing else own (one neither a generator nor a class constructor),
+	// in a LazyFuncObjBodySize cell; ownEntry materializes them on a lookup of either, and the paths
+	// that list every own key before they do. A lazy tail comes after them, so it materializes them first.
+	FuncFlagLazyMeta uint32 = 512
 	// FuncFlagNotCtorMarked (bit 3) is never set: the private non-constructor marker (vm.notCtorKey) only
 	// goes on bound functions, whose TagBound cell has no flags word. lowerConstructOrdinary still tests it.
 	FuncFlagNotCtorMarked uint32 = 8

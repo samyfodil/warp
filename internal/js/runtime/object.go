@@ -107,8 +107,12 @@ func (vm *VM) newObjectSized(bodySize uint32) (value.Value, error) {
 	return value.NewObject(ref), nil
 }
 
-// funcObjCellTotal is a function object's cell size (heap.FuncObjCellTotal).
-const funcObjCellTotal = heap.FuncObjCellTotal
+// funcObjCellTotal is a function object's cell size (heap.FuncObjCellTotal), lazyFuncObjCellTotal a
+// lazy function's (heap.LazyFuncObjCellTotal).
+const (
+	funcObjCellTotal     = heap.FuncObjCellTotal
+	lazyFuncObjCellTotal = heap.LazyFuncObjCellTotal
+)
 
 // directCap is an object cell's inline entry capacity (heap.Heap.DirectCap).
 func (vm *VM) directCap(objRef uint32) int { return vm.heap.DirectCap(objRef) }
@@ -463,10 +467,16 @@ func (vm *VM) ownEntryAny(objRef, keyRef uint32) (entryCell uint32, entryOff int
 // ownEntryOf is the shared own-entry lookup; skipFlags names entry flags that make an entry
 // invisible (see ownEntry/ownEntryAny).
 func (vm *VM) ownEntryOf(objRef, keyRef, skipFlags uint32) (entryCell uint32, entryOff int, flags uint32, found bool) {
-	// A lazy-tail function has deferred its [prototype, caller, arguments] own props; materialize them
-	// before a lookup of one of those keys can miss. Gated on the key so ordinary lookups pay 3 compares.
-	if vm.isTailKey(keyRef) {
-		vm.maybeMaterializeFuncTail(objRef)
+	// A lazy function has deferred its [length, name] (FuncFlagLazyMeta) or its [prototype, caller,
+	// arguments] (FuncFlagLazyTail) own props; materialize them before a lookup of one of those keys can
+	// miss. Gated on the key so ordinary lookups pay 5 compares.
+	switch {
+	case vm.isTailKey(keyRef):
+		if cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyTail); cell != 0 {
+			vm.materializeFuncTail(objRef, cell) // OOM is terminal; flag stays set for a retry
+		}
+	case keyRef == vm.lengthKeyRef() || keyRef == vm.nameKeyRef():
+		vm.maybeMaterializeFuncMeta(objRef)
 	}
 	return vm.heap.OwnEntry(objRef, keyRef, skipFlags)
 }

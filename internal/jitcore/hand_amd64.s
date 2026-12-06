@@ -1293,11 +1293,19 @@ tabuffer:
 	JMP  R11
 function:
 	MOVQ X1, CX
-	BTQ  $49, CX
-	JCC  entries
+	BTQ  $const_hkKeyTailBit, CX
+	JCC  fnmeta
 	TESTL $const_hkLazyTail, const_hkFuncFlags(SI)(R9*1)
 	JNE  handoff
-	JMP  entries
+fnmeta:
+	// A deferred length or name is an own property: a has-walk finds it there.
+	BTQ  $const_hkKeyMetaBit, CX
+	JCC  entries
+	TESTL $const_hkLazyMeta, const_hkFuncFlags(SI)(R9*1)
+	JEQ  entries
+	BTQ  $const_hkKeyHasBit, CX
+	JCS  has
+	JMP  handoff
 boxed:
 	MOVQ X1, CX
 	BTQ  $48, CX
@@ -3057,9 +3065,12 @@ canon:
 	XORL CX, CX
 	CMPL const_hkLengthKey(SI), BX
 	JNE  ktail
-	MOVL $const_hkKeyLength, CX
+	MOVL $(const_hkKeyLength|const_hkKeyMeta), CX
+	JMP  keyed
 ktail:
 	MOVL const_hkBody(SI)(BX*1), AX
+	CMPL AX, $4
+	JEQ  ktmeta
 	CMPL AX, $6
 	JEQ  ktfirst
 	CMPL AX, $9
@@ -3074,6 +3085,11 @@ ktfirst:
 	JNE  keyed
 ktset:
 	ORL  $const_hkKeyTail, CX
+	JMP  keyed
+ktmeta:
+	CMPB const_hkStrBytes(SI)(BX*1), $110
+	JNE  keyed
+	ORL  $const_hkKeyMeta, CX
 keyed:
 	// The keyed inline cache (mem.HdrKeyedIC): the key's entry R8 (an IC entry's base, index R9).
 	MOVL const_hkKeyedIC(SI), R10
@@ -3176,7 +3192,7 @@ kwalk:
 	XORL R13, R13
 	JMP  ·handPropWalk(SB)
 named:
-	MOVL $(const_hkKeyComputed|const_hkKeyTail), AX
+	MOVL $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyMeta), AX
 	CMPL const_hkLengthKey(SI), BX
 	JNE  walk
 	ORL  $const_hkKeyLength, AX
@@ -3677,7 +3693,8 @@ name:
 	// So is an interned name, as handSetProp writes a name const, unless it is a canonical numeric string
 	// (an index, whose append the bytecode tier marks): "length" and "return" (any 6-byte name starting
 	// with 'r'), whose appends it watches too, are written but never appended (KeyNoAppend). A name of 6
-	// or 9 bytes from 'c', 'a' or 'p' may be a lazy function's tail key (KeyTail).
+	// or 9 bytes from 'c', 'a' or 'p' may be a lazy function's tail key (KeyTail), "length" and a name
+	// of 4 bytes from 'n' its meta key (KeyMeta).
 	MOVL 8(DI)(R8*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
 	JNE  handoff
@@ -3689,12 +3706,22 @@ name:
 	MOVL const_hkBody(SI)(BX*1), R12
 	MOVBLZX const_hkStrBytes(SI)(BX*1), R13
 	CMPL BX, const_hkLengthKey(SI)
-	JEQ  noappend
+	JEQ  slength
+	CMPL R12, $4
+	JEQ  four
 	CMPL R12, $6
 	JEQ  six
 	CMPL R12, $9
 	JNE  sset
 	JMP  stail
+four:
+	CMPL R13, $110
+	JNE  sset
+	ORL  $const_hkKeyMeta, AX
+	JMP  sset
+slength:
+	ORL  $const_hkKeyMeta, AX
+	JMP  noappend
 six:
 	CMPL R13, $114
 	JEQ  noappend
@@ -4105,10 +4132,15 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 	CMPB (SI)(AX*1), $const_hkTagFuncCell
 	JNE  handoff
-	// A lazy function's tail key materializes on the bytecode tier.
-	BTQ  $49, CX
-	JCC  own
+	// A lazy function's tail or meta key materializes on the bytecode tier.
+	BTQ  $const_hkKeyTailBit, CX
+	JCC  fnmeta
 	TESTL $const_hkLazyTail, const_hkFuncFlags(SI)(AX*1)
+	JNE  handoff
+fnmeta:
+	BTQ  $const_hkKeyMetaBit, CX
+	JCC  own
+	TESTL $const_hkLazyMeta, const_hkFuncFlags(SI)(AX*1)
 	JNE  handoff
 	JMP  own
 object:
@@ -4393,9 +4425,14 @@ up:
 	CMPB (SI)(AX*1), $const_hkTagFuncCell
 	JNE  own
 	MOVQ X1, CX
-	BTQ  $49, CX
-	JCC  own
+	BTQ  $const_hkKeyTailBit, CX
+	JCC  upmeta
 	TESTL $const_hkLazyTail, const_hkFuncFlags(SI)(AX*1)
+	JNE  handoff
+upmeta:
+	BTQ  $const_hkKeyMetaBit, CX
+	JCC  own
+	TESTL $const_hkLazyMeta, const_hkFuncFlags(SI)(AX*1)
 	JNE  handoff
 	JMP  own
 upend:
@@ -4544,13 +4581,12 @@ handoff:
 	HANDOFF
 
 // handMakeFunc: R[a] = a new JavaScript function: a birth of R9's low 16 bits of bytes bumped from
-// the allocation buffer, of which it writes the function object (its length, R8's low 16 bits, and
-// its name, the function-meta cell R10's entry at R8's high 16 bits, as configurable entries; its
-// flags the flat id; its prototype Function.prototype, or AsyncFunction.prototype for an async function
-// (selector 1); its internal cell the FuncCell after it) and
-// the FuncCell (the function of flat id CX's b | c<<16, no upvalues, the lazy-tail flag when R9's
-// bit 31 is set), as vm.newFunction does. The rest of the birth is the site's, its ref in AX. A
-// full buffer, and the prototype not yet made, hand off.
+// the allocation buffer, of which it writes the function object (no properties yet, its length and
+// name deferred to its first look at them; its flags the flat id; its prototype Function.prototype,
+// or AsyncFunction.prototype for an async function (selector 1); its internal cell the FuncCell after
+// it) and the FuncCell (the function of flat id CX's b | c<<16, no upvalues, the lazy-meta flag, and
+// the lazy-tail flag when R9's bit 31 is set), as vm.newFunction does. The rest of the birth is the
+// site's, its ref in AX. A full buffer, and the prototype not yet made, hand off.
 TEXT ·handMakeFunc(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkFunctionProto(SI), R12
 	BTQ  $48, CX
@@ -4568,9 +4604,9 @@ proto:
 	JHI  handoff
 	MOVQ R9, const_hkHeapNext(SI)
 	// The function object.
-	MOVQ $const_hkFnObjHeader, R9
+	MOVQ $const_hkLazyFnObjHeader, R9
 	MOVQ R9, (SI)(AX*1)
-	// Its count, two, and its flags, the flat id plus one (none past the flags' room).
+	// Its count, none, and its flags, the flat id plus one (none past the flags' room).
 	MOVQ X2, R9
 	SHRQ $16, R9
 	MOVL R9, R9
@@ -4580,45 +4616,28 @@ proto:
 fnid:
 	INCQ R9
 	SHLQ $(32+const_hkFuncIDShift), R9
-	ORQ  $2, R9
 	MOVQ R9, const_hkObjCount(SI)(AX*1)
 	MOVL R12, R9
 	SHLQ $32, R9
 	MOVQ R9, const_hkObjNext(SI)(AX*1)
-	LEAQ const_hkFnObjTotal(AX), R9
+	LEAQ const_hkLazyFnObjTotal(AX), R9
 	MOVQ R9, const_hkObjInt(SI)(AX*1)
-	MOVQ $const_hkMetaFlags, CX
-	MOVL const_hkFnMetaLength(SI)(R10*1), R9
-	ORQ  CX, R9
-	MOVQ R9, const_hkEntName(SI)(AX*1)
-	MOVQ $0, const_hkEntValue(SI)(AX*1)
-	MOVL R8, R9
-	ANDL $0xFFFF, R9
-	CVTSL2SD R9, X0
-	MOVSD X0, const_hkEntValue+8(SI)(AX*1)
-	MOVL const_hkFnMetaName(SI)(R10*1), R9
-	ORQ  CX, R9
-	MOVQ R9, const_hkEntName+const_hkPropEntry(SI)(AX*1)
-	MOVQ $const_hkKindString, const_hkEntValue+const_hkPropEntry(SI)(AX*1)
-	SHRL $16, R8
-	LEAQ (R10)(R8*4), R9
-	MOVL const_hkFnMetaNames(SI)(R9*1), R9
-	MOVQ R9, const_hkEntValue+const_hkPropEntry+8(SI)(AX*1)
-	MOVQ $0, const_hkEntName+2*const_hkPropEntry(SI)(AX*1)
+	MOVQ $0, const_hkEntName(SI)(AX*1)
 	// The FuncCell.
 	MOVQ $const_hkFnCellHeader, R9
-	MOVQ R9, const_hkFnObjTotal(SI)(AX*1)
+	MOVQ R9, const_hkLazyFnObjTotal(SI)(AX*1)
 	MOVQ X2, R9
 	SHRQ $16, R9
 	SHLQ $32, R9
 	ORQ  $const_hkFuncKindJS, R9
-	MOVQ R9, const_hkFnObjTotal+const_hkBody(SI)(AX*1)
-	MOVQ $0, const_hkFnObjTotal+const_hkBody+8(SI)(AX*1)
+	MOVQ R9, const_hkLazyFnObjTotal+const_hkBody(SI)(AX*1)
+	MOVQ $0, const_hkLazyFnObjTotal+const_hkBody+8(SI)(AX*1)
 	MOVQ X1, R9
 	SHRL $31, R9
 	IMUL3L $const_hkLazyTail, R9, R9
-	MOVQ R9, const_hkFnObjTotal+const_hkBody+16(SI)(AX*1)
-	MOVQ $0, const_hkFnObjTotal+const_hkBody+24(SI)(AX*1)
+	ORL  $const_hkLazyMeta, R9
+	MOVQ R9, const_hkLazyFnObjTotal+const_hkBody+16(SI)(AX*1)
+	MOVQ $0, const_hkLazyFnObjTotal+const_hkBody+24(SI)(AX*1)
 	MOVQ X2, CX
 	SLOTA
 	MOVQ $const_hkKindFunction, (DI)(R10*1)
@@ -6189,21 +6208,35 @@ js:
 	JNE  derived
 	TESTL $const_hkFnPlainCtor, const_hkFnTabFlags(R9)
 	JEQ  handoff
-	// BX: the prototype, the constructor's "prototype" entry among its direct ones, data and an object.
+	// BX: the prototype, the constructor's "prototype" entry among its direct ones or, past the end of
+	// its cell (a function born with its length and name deferred has room for one), the first
+	// extension block's, data and an object. R12 is the block, R10 its entry, AX its end, R9 the
+	// entries left.
 	MOVL 24(DI)(R8*1), R12
 	MOVL const_hkPrototypeKey(SI), R13
 	LEAQ const_hkEntriesStart(R12), R10
+	MOVL const_hkCellSize(SI)(R12*1), AX
+	ADDQ R12, AX
 	MOVL const_hkObjCount(SI)(R12*1), R9
-	CMPQ R9, $const_hkFnDirect
-	JLS  protoscan
-	MOVL $const_hkFnDirect, R9
 protoscan:
 	TESTQ R9, R9
 	JEQ  handoff
+	LEAQ const_hkPropEntry(R10), BX
+	CMPQ BX, AX
+	JHI  protonext
 	CMPL (SI)(R10*1), R13
 	JEQ  protofound
 	ADDQ $const_hkPropEntry, R10
 	DECQ R9
+	JMP  protoscan
+protonext:
+	CMPL R12, 24(DI)(R8*1)
+	JNE  handoff
+	MOVL const_hkObjNext(SI)(R12*1), R12
+	TESTL R12, R12
+	JEQ  handoff
+	LEAQ const_hkExtEntries(R12), R10
+	LEAQ (const_hkExtEntries+const_hkExtProps*const_hkPropEntry)(R12), AX
 	JMP  protoscan
 protofound:
 	TESTL $(const_hkPropAccessor|const_hkPropHidden), 4(SI)(R10*1)
@@ -8412,13 +8445,18 @@ kmiss:
 	CMPL const_hkFnMetaCaller(SI)(R13*1), BX
 	JEQ  tail
 	CMPL const_hkFnMetaArguments(SI)(R13*1), BX
+	JEQ  tail
+	CMPL const_hkFnMetaName(SI)(R13*1), BX
 	JNE  length
+	ORL  $const_hkKeyMeta, AX
+	JMP  walk
 tail:
 	ORL  $const_hkKeyTail, AX
+	JMP  walk
 length:
 	CMPL const_hkLengthKey(SI), BX
 	JNE  walk
-	ORL  $const_hkKeyLength, AX
+	ORL  $(const_hkKeyLength|const_hkKeyMeta), AX
 walk:
 	MOVQ X1, CX
 	ANDQ $0xFFFF, CX
@@ -8477,7 +8515,7 @@ object:
 	JEQ  handoff
 	TESTL $const_hkStrCanonNumeric, AX
 	JNE  handoff
-	MOVL $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyHas|const_hkKeyOwn|const_hkKeyOut), AX
+	MOVL $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyMeta|const_hkKeyHas|const_hkKeyOwn|const_hkKeyOut), AX
 	CMPL const_hkLengthKey(SI), BX
 	JNE  walk
 	ORL  $const_hkKeyLength, AX
@@ -11328,8 +11366,11 @@ TEXT ·handSuperCall(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkObjProto(SI)(AX*1), R12
 	TESTL R12, R12
 	JEQ  handoff
-	// BX: new.target's own "prototype".
+	// BX: new.target's own "prototype", among its direct ones: one whose cell has room for fewer than
+	// a function's (born with its length and name deferred) hands off.
 	MOVL 40(DI)(R10*1), AX
+	CMPL const_hkCellSize(SI)(AX*1), $const_hkFnObjTotal
+	JCS  handoff
 	MOVL const_hkPrototypeKey(SI), R13
 	LEAQ const_hkEntriesStart(AX), R8
 	MOVL const_hkObjCount(SI)(AX*1), R9

@@ -54,9 +54,12 @@ func (h *Heap) WriteBox(boxRef uint32, v value.Value) {
 // object's born with one direct slot, and PlainObjCellTotal a plain object's. DirectCap tells the
 // common sizes apart with compares, with no division on the append/scan hot path.
 const (
-	FuncObjCellTotal  = (mem.CellHeaderSize + value.FuncObjBodySize + 7) &^ 7
-	ExoObjCellTotal   = (mem.CellHeaderSize + value.ExoObjBodySize + 7) &^ 7
-	PlainObjCellTotal = (mem.CellHeaderSize + value.ObjBodySize + 7) &^ 7
+	FuncObjCellTotal = (mem.CellHeaderSize + value.FuncObjBodySize + 7) &^ 7
+	// LazyFuncObjCellTotal is the cell size of a function born with its length and name deferred
+	// (value.FuncFlagLazyMeta), the size of an exotic object's, of the same one direct entry.
+	LazyFuncObjCellTotal = (mem.CellHeaderSize + value.LazyFuncObjBodySize + 7) &^ 7
+	ExoObjCellTotal      = (mem.CellHeaderSize + value.ExoObjBodySize + 7) &^ 7
+	PlainObjCellTotal    = (mem.CellHeaderSize + value.ObjBodySize + 7) &^ 7
 )
 
 // directCap returns the number of inline (direct-block) entry slots of an object cell, recovered
