@@ -353,7 +353,10 @@ func (vm *VM) reFastScan(rx value.Value, cell uint32, sub *reSubject, global, sp
 	}
 	sticky := bits&value.ReSticky != 0
 	unicode := bits&(value.ReUnicode|value.ReUnicodeSets) != 0
-	in := vm.reInputOf(sub, bits)
+	in, err := vm.reInputOf(sub, bits)
+	if err != nil {
+		return true, err
+	}
 	size := len(sub.units)
 	var ierr error
 	find := func(li int) (*regexp2.Match, int, int, bool) {
@@ -429,7 +432,10 @@ func (vm *VM) reFastScan(rx value.Value, cell uint32, sub *reSubject, global, sp
 func (vm *VM) reFastAllMatches(rx value.Value, cell uint32, sub *reSubject, global bool) ([]reResult, bool, error) {
 	var results []reResult
 	bits := vm.readU32(cell, value.ReFlagsOff)
-	in := sub.input(bits&(value.ReUnicode|value.ReUnicodeSets) != 0)
+	in, err := vm.reInput(sub, bits&(value.ReUnicode|value.ReUnicodeSets) != 0)
+	if err != nil {
+		return nil, true, err
+	}
 	ok, err := vm.reFastScan(rx, cell, sub, global, false, func(m *regexp2.Match, _, _ int) {
 		results = append(results, reResult{raw: true, hit: true, m: m, in: in, bits: bits})
 	})
@@ -572,7 +578,10 @@ func (vm *VM) reFastSplit(cell uint32, sub *reSubject, limArg value.Value) (valu
 	}
 	units := sub.units
 	size := len(units)
-	in := vm.reInputOf(sub, bits)
+	in, err := vm.reInputOf(sub, bits)
+	if err != nil {
+		return value.Undefined, err
+	}
 	// The elements are gathered first and the array is built once (reArrayOf): CreateDataProperty
 	// of ascending indices on a fresh array nothing else can reach is unobservable.
 	// vals reuses one VM-owned buffer: nothing between here and reArrayOf runs user code (the limit
@@ -1090,7 +1099,10 @@ func (vm *VM) reSubjectOfMode(v value.Value, scratch bool) (*reSubject, error) {
 	if err != nil {
 		return nil, err
 	}
-	sub := vm.newSubjectMode(v, s, scratch)
+	sub, err := vm.newSubjectMode(v, s, scratch)
+	if err != nil {
+		return nil, err
+	}
 	if v.IsString() {
 		vm.reLastSubj.ref, vm.reLastSubj.gen = v.Ref(), vm.mem.SweepGen()
 		for i := range vm.reSubjRing {

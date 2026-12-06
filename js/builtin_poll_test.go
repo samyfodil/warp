@@ -83,6 +83,11 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	// RegExp.prototype.source.
 	{"RegExp source", `function f(r) { return r.source }`, `/ab/`, `new RegExp("a".repeat(1 << 26))`},
 	{"RegExp source escapes", `function f(r) { return r.source }`, `/a\/b/`, `new RegExp("\\/".repeat(1 << 23))`},
+	// A subject a RegExp has not seen is decoded to UTF-16 and then to the matcher's runes; a stopped
+	// decode keeps nothing, so each attempt decodes again.
+	{"RegExp subject decode", `function f(s) { return /b/.exec(s) }`, `"abc"`, `"\u00e9".repeat(1 << 24)`},
+	{"RegExp subject pairs", `function f(s) { return /b/u.exec(s) }`, `"abc"`, `"\u00e9\ud83d\ude00".repeat(1 << 22)`},
+	{"RegExp ASCII subject", `function f(s) { return s.replace(/(b)+c/, "x") }`, `"abc"`, `"a".repeat(1 << 25)`},
 
 	// TypedArray.
 	{"Float64Array sort", `function f(t) { return t.sort() }`, `new Float64Array(3)`, `new Float64Array(2e7)`},

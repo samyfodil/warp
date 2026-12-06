@@ -136,7 +136,10 @@ func (vm *VM) execRegExpFresh(cell uint32, sub *reSubject, existsOnly bool) (val
 		return value.Undefined, &ThrownError{Value: mustError(vm, "SyntaxError", cerr.Error())}
 	}
 	sticky := bits&value.ReSticky != 0
-	in := vm.reInputOf(sub, bits)
+	in, err := vm.reInputOf(sub, bits)
+	if err != nil {
+		return value.Undefined, err
+	}
 	own := vm.regExpOwned(cell)
 	var rerr error
 	if existsOnly {
