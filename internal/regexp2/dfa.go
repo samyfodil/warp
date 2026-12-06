@@ -470,22 +470,26 @@ func (d *dfa) classAt(text []rune, i int) uint16 {
 // consulted in an idle state, where it may skip positions at which no match can start. It polls sub
 // every scanBlock positions, and returns -1 once sub stopped.
 func (d *dfa) searchFwd(sub *Subject, p int, earliest bool, pf *prefilter) (end int, ok bool) {
-	all := sub.Runes
-	s := d.start(d.classAt(all, p-1))
+	s := d.start(d.classAt(sub.Runes, p-1))
 	end = -1
 	if s < 0 || d.cm.overflow {
 		d.giveUp()
 		return -1, false
 	}
-	// The hot fields in locals: the loop body would otherwise reload each through d on every
-	// character (the compiler cannot prove step and start leave them alone -- they do not: both may
-	// grow the cache, so the locals are re-read after every call to either).
-	flat, sflag, stride, ascii := d.flat, d.sflag, d.stride, &d.cm.ascii
-	// text is the subject up to where the next poll is due. The loop tests only its end, as it would
-	// the subject's: a character past it extends it after a poll.
-	text := all[:min(len(all), p+scanBlock)]
-	for i := p; ; i++ {
-		if f := sflag[s]; f&sfIdle != 0 {
+	// fwdRun takes every transition it can; this loop takes the one it stops at, into a state that
+	// wants more than a step: an idle one a skip may leave, a dead one, a match the caller wants now.
+	stop := uint8(sfDead)
+	if d.first != nil || pf != nil {
+		stop |= sfIdle
+	}
+	if earliest {
+		stop |= sfMatch
+	}
+	// text is the subject up to where the next poll is due.
+	text := sub.block(p)
+	i := p
+	for {
+		if d.sflag[s]&sfIdle != 0 {
 			if d.first != nil && i < len(text) {
 				j := i
 				if sub.IsASCII && d.firstBR != nil {
@@ -497,73 +501,98 @@ func (d *dfa) searchFwd(sub *Subject, p int, earliest bool, pf *prefilter) (end 
 				}
 				if j > i {
 					i = j
-					if s = d.start(d.classAt(all, i-1)); s < 0 || d.cm.overflow {
+					if s = d.start(d.classAt(sub.Runes, i-1)); s < 0 || d.cm.overflow {
 						d.giveUp()
 						return -1, false
 					}
-					flat, sflag = d.flat, d.sflag
 				}
 			}
-			if pf != nil && sflag[s]&sfIdle != 0 {
+			if pf != nil && d.sflag[s]&sfIdle != 0 {
 				j := pf.next(sub, i)
 				if j < 0 {
 					return -1, true
 				}
 				if j > i {
 					i = j
-					if s = d.start(d.classAt(all, i-1)); s < 0 || d.cm.overflow {
+					if s = d.start(d.classAt(sub.Runes, i-1)); s < 0 || d.cm.overflow {
 						d.giveUp()
 						return -1, false
 					}
-					flat, sflag = d.flat, d.sflag
 				}
 			}
-			if i >= len(text) && i < len(all) {
-				if sub.poll() {
-					return -1, true
-				}
-				text = all[:min(len(all), i+scanBlock)]
+		}
+		i, s, end = d.fwdRun(text, i, s, stop, end)
+		if i >= len(text) && i < len(sub.Runes) {
+			if sub.poll() {
+				return -1, true
 			}
+			text = sub.block(i)
+			continue
 		}
 		var c uint16
 		if i < len(text) {
 			if r := text[i]; uint32(r) < 128 {
-				c = ascii[r]
+				c = d.cm.ascii[r]
 			} else if c = d.cm.class(r); d.cm.overflow {
 				d.giveUp()
 				return -1, false
 			}
 		}
-		// The cached transition inline; step computes (and caches) a missing one.
 		t := int32(-1)
-		if int(c) < stride {
-			t = flat[int(s)*stride+int(c)]
+		if int(c) < d.stride {
+			t = d.flat[int(s)*d.stride+int(c)]
 		}
 		if t < 0 {
 			if t = d.step(s, c); t < 0 || d.cm.overflow {
 				d.giveUp()
 				return -1, false
 			}
-			flat, sflag = d.flat, d.sflag
 		}
 		s = t
-		f := sflag[s]
+		f := d.sflag[s]
 		if f&sfMatch != 0 {
 			end = i
 			if earliest {
 				return end, true
 			}
 		}
-		if i+1 >= len(text) || f&sfDead != 0 {
-			if i >= len(all) || f&sfDead != 0 {
-				return end, true
-			}
-			if sub.poll() {
-				return -1, true
-			}
-			text = all[:min(len(all), i+1+scanBlock)]
+		if i >= len(sub.Runes) || f&sfDead != 0 {
+			return end, true
 		}
+		i++
 	}
+}
+
+// fwdRun takes the cached transitions on the ASCII characters of text from i in state s, for as long
+// as none leads to a state with a flag in stop, setting end to the position of each that leads to a
+// match. It returns where it stopped, at the end of text or at the character whose transition the
+// caller takes, the state it stopped in, and end. It calls nothing, so that its loop keeps all it
+// needs in registers.
+func (d *dfa) fwdRun(text []rune, i int, s int32, stop uint8, end int) (int, int32, int) {
+	flat, sflag, stride, ascii := d.flat, d.sflag, d.stride, &d.cm.ascii
+	for ; i < len(text); i++ {
+		r := text[i]
+		if uint32(r) >= 128 {
+			break
+		}
+		c := int(ascii[r])
+		if c >= stride {
+			break
+		}
+		t := flat[int(s)*stride+c]
+		if t < 0 {
+			break
+		}
+		f := sflag[t]
+		if f&stop != 0 {
+			break
+		}
+		if f&sfMatch != 0 {
+			end = i
+		}
+		s = t
+	}
+	return i, s, end
 }
 
 // searchRev scans sub's runes leftwards from e, anchored there, and returns the smallest s >= p such

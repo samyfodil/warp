@@ -427,9 +427,8 @@ func apply(r []int, ops []tdop, pos int) {
 // match can start (searchFwd's rule). It polls sub every scanBlock positions, and finds nothing once
 // sub stopped.
 func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
-	all := sub.Runes
 	cm := d.cm
-	si := d.start(d.classAt(all, p-1))
+	si := d.start(d.classAt(sub.Runes, p-1))
 	if si < 0 || cm.overflow {
 		d.giveUp()
 		return false, false
@@ -450,7 +449,7 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 	s := int(si) * stride // the current state's row offset in flat (state * stride)
 	// text is the subject up to where the next poll is due; the scan stops at its end as at the
 	// subject's, and goes on after a poll.
-	text := all[:min(len(all), i+scanBlock)]
+	text := sub.block(i)
 	for {
 		// Every cached transition on an ASCII character runs in fast; it returns at a character it cannot
 		// take (t < 0), or after a transition into a dead state or an idle stretch (t: that transition).
@@ -466,11 +465,11 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 					d.giveUp()
 					return false, false
 				}
-			} else if i < len(all) {
+			} else if i < len(sub.Runes) {
 				if sub.poll() {
 					return false, true
 				}
-				text = all[:min(len(all), i+scanBlock)]
+				text = sub.block(i)
 				continue
 			}
 			if int(c) < stride {
@@ -505,8 +504,8 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 		}
 		// t took the scan into a dead state, or into an idle one at a position the next character cannot
 		// start a match from.
-		if t&tdfaDead != 0 || i >= len(all) {
-			if i >= len(all) && t&tdfaDead == 0 {
+		if t&tdfaDead != 0 || i >= len(sub.Runes) {
+			if i >= len(sub.Runes) && t&tdfaDead == 0 {
 				continue // the end-of-subject transition still has to run
 			}
 			return d.found, true
@@ -521,7 +520,7 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 			if sub.poll() {
 				return false, true
 			}
-			text = all[:min(len(all), i+scanBlock)]
+			text = sub.block(i)
 		}
 		s = int(si) * stride
 	}

@@ -40,6 +40,9 @@ func (s *Subject) poll() bool {
 	return s.stopped
 }
 
+// block is s's runes up to scanBlock past i: what a scan at i covers before its next poll.
+func (s *Subject) block(i int) []rune { return s.Runes[:min(len(s.Runes), i+scanBlock)] }
+
 // done is the error a search of s that ended with err fails with: ErrInterrupted when a scan stopped.
 func (s *Subject) done(err error) error {
 	if s.stopped {
