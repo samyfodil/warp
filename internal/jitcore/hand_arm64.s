@@ -6123,17 +6123,62 @@ TEXT ·handWeakSetNew(SB), NOSPLIT|NOFRAME, $0-0
 // stride, R6 its cell's size) with no iterable (none, undefined or null), constructed (the selector's
 // bit 0): an object of the constructor's own data "prototype" over an empty table of hkHTInitCap
 // buckets and entries, as hostMapCtor's construct makes them, both bumped from the allocation buffer.
-// A call, an iterable, a prototype found elsewhere and a full buffer hand off.
+// new Map(m) and new Set(s) copy the table of m (s) when iterating it and adding each entry is
+// unobservable (hand_amd64.s; R15 the realm's copy block). A call, any other iterable, a prototype
+// found elsewhere and a full buffer hand off.
 TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 	TBZ  $48, R9, handoff
 	LSR  $32, R9, R7
 	AND  $0xFFFF, R7, R7
+	MOVD ZR, R9
 	CBZ  R7, empty
 	MOVD 32(R3), R7
 	CMP  $const_hkKindUndef, R7
 	BEQ  empty
 	CMP  $const_hkKindNull, R7
+	BEQ  empty
+	CMP  $const_hkKindObject, R7
 	BNE  handoff
+	// R9: the table to copy, R6 its size; R15 the realm's copy block for it.
+	MOVWU const_hkRealmProtos(R1), R15
+	CBZW R15, handoff
+	ADD  R15, R1, R15
+	ADD  $const_hkCollMap, R15, R15
+	CMP  $const_hkTagMapTable, R4
+	BEQ  block
+	ADD  $const_hkCollSize, R15, R15
+	CMP  $const_hkTagSetTable, R4
+	BNE  handoff
+block:
+	MOVWU 40(R3), R7
+	ADD  R7, R1, R7
+	MOVWU const_hkCollProto(R15), R10
+	CBZW R10, handoff
+	MOVWU const_hkObjProto(R7), R11
+	CMPW R10, R11
+	BNE  handoff
+	MOVWU const_hkObjCount(R7), R11
+	CBNZW R11, handoff
+	MOVWU const_hkCollIterP(R15), R10
+	ADD  R10, R1, R10
+	MOVWU const_hkObjFlags(R10), R11
+	MOVD $const_hkForOfPatched, R12
+	TST  R12, R11
+	BNE  handoff
+	MOVWU const_hkObjInt(R7), R9
+	CBZW R9, handoff
+	ADD  R9, R1, R7
+	MOVBU (R7), R11
+	CMP  R4, R11
+	BNE  handoff
+	MOVWU const_hkHTStride(R7), R11
+	CMP  R5, R11
+	BNE  handoff
+	MOVWU const_hkHTSize(R7), R11
+	MOVWU const_hkHTUsed(R7), R12
+	CMPW R11, R12
+	BNE  handoff
+	MOVWU 4(R7), R6
 empty:
 	// R8: the constructor's own "prototype" (its direct block), an object.
 	MOVWU const_hkPrototypeKey(R1), R11
@@ -6163,6 +6208,30 @@ found:
 	CMP  $const_hkKindObject, R13
 	BNE  handoff
 	MOVWU const_hkPropValue+8(R12), R8
+	CBZ  R9, alloc
+	// A copy's adder: the new object's prototype is the block's, whose "set" ("add") entry still holds
+	// the intrinsic.
+	MOVWU const_hkCollProto(R15), R10
+	CMPW R8, R10
+	BNE  handoff
+	MOVWU const_hkCollProbe(R15), R10
+	ADD  R10, R1, R10
+	MOVWU const_hkCollKey(R15), R11
+	MOVWU const_hkProbeName(R10), R12
+	CMPW R11, R12
+	BNE  handoff
+	MOVWU const_hkProbeFlags(R10), R12
+	MOVD $const_hkPropNotData, R11
+	TST  R11, R12
+	BNE  handoff
+	MOVD const_hkProbeValue(R10), R12
+	CMP  $const_hkKindFunction, R12
+	BNE  handoff
+	MOVWU const_hkCollFn(R15), R11
+	MOVWU const_hkProbeValue+8(R10), R12
+	CMPW R11, R12
+	BNE  handoff
+alloc:
 	// R13: the object, R14 the table.
 	MOVD const_hkHeapNext(R1), R13
 	ADD  $const_hkExoObjTotal, R13, R14
@@ -6185,14 +6254,24 @@ zero:
 	CBNZ R12, zero
 	MOVW R8, const_hkObjProto(R7)
 	MOVW R14, const_hkObjInt(R7)
-	// The table: its header and body zeroed, then its capacity, bucket count and stride, the buckets
-	// empty.
 	ADD  R14, R1, R7
 	ORR  R6<<32, R4, R10
 	MOVD R10, (R7)
 	ADD  $8, R7, R10
 	LSR  $3, R6, R12
 	SUB  $1, R12, R12
+	CBZ  R9, tzero
+	// A copy: the source's body, its buckets, entries and chains, word for word.
+	ADD  R9, R1, R15
+	ADD  $8, R15, R15
+tcopy:
+	MOVD.P 8(R15), R11
+	MOVD.P R11, 8(R10)
+	SUB  $1, R12, R12
+	CBNZ R12, tcopy
+	B    done
+	// The table: its header and body zeroed, then its capacity, bucket count and stride, the buckets
+	// empty.
 tzero:
 	MOVD.P ZR, 8(R10)
 	SUB  $1, R12, R12
@@ -6208,6 +6287,7 @@ buckets:
 	MOVW.P R10, 4(R12)
 	SUB  $1, R15, R15
 	CBNZ R15, buckets
+done:
 	OUTSLOT(R7)
 	MOVD $const_hkKindObject, R10
 	STP  (R10, R13), (R7)

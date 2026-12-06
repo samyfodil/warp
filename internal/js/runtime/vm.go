@@ -1777,6 +1777,35 @@ func (vm *VM) publishRealmProtos() {
 	}
 	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReProtoSlot)*4, vm.regexpProto)
 	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReLitSlot)*4, vm.reLitTable)
+	var coll [2 * value.CollFields]uint32
+	vm.collCopyBlock(coll[:value.CollFields], vm.forOfMethodRefs[value.ForOfMapProtoID], vm.mapIterProto, "set", hostTraitMapSet)
+	vm.collCopyBlock(coll[value.CollFields:], vm.forOfMethodRefs[value.ForOfSetProtoID], vm.setIterProto, "add", hostTraitSetAdd)
+	for i, w := range coll {
+		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmCollSlot)+i)*4, w)
+	}
+}
+
+// collCopyBlock fills w, a collection copy block (value.CollFields), for the prototype proto of an
+// armed for-of block, whose adder is its own data property name holding a host function of trait t.
+// It leaves w zero otherwise.
+func (vm *VM) collCopyBlock(w []uint32, proto, iterProto uint32, name string, t uint8) {
+	if proto == 0 || iterProto == 0 {
+		return
+	}
+	key, err := vm.internPropKey(name)
+	if err != nil {
+		return
+	}
+	cell, off, flags, found := vm.ownEntry(proto, key)
+	if !found || flags&(value.PropAccessor|value.PropPrivate|value.PropDeleted) != 0 || vm.entryRaw(cell, off).IsBox() {
+		return
+	}
+	fn := vm.entryValue(cell, off)
+	if vm.hostTrait(fn) != t {
+		return
+	}
+	w[value.CollProto], w[value.CollIterProto] = proto, iterProto
+	w[value.CollAdderProbe], w[value.CollAdderKey], w[value.CollAdderFn] = cell+uint32(off), key, fn.Ref()
 }
 
 // publishSweepGen refreshes the SweepGenMirrorConst cell with the live mem.SweepGen() (truncated to u32)

@@ -655,7 +655,8 @@ const (
 // RealmIterProtoSlot starts the realm's iterator words, by IterProto*: the
 // prototypes of the iterators a jitcore builtin makes, then %Iterator%. A regexp literal's birth reads
 // the realm's %RegExp.prototype% at RealmReProtoSlot and the VM's regexp-literal table at
-// RealmReLitSlot (0 until the first literal is cached).
+// RealmReLitSlot (0 until the first literal is cached). RealmCollSlot starts the realm's collection
+// copy blocks, CollFields words for Map and then for Set.
 const (
 	RealmABProtoSlot    = RealmArgsIndexSlot + RealmArgsIndexKeys
 	RealmTAProtoSlot    = RealmABProtoSlot + 1
@@ -667,7 +668,23 @@ const (
 	RealmResultSlot     = RealmIterProtoSlot + RealmIterWords
 	RealmReProtoSlot    = RealmResultSlot + ResultLayouts*ResultStride
 	RealmReLitSlot      = RealmReProtoSlot + 1
-	RealmProtoCellSize  = (RealmReLitSlot + 1) * 4
+	RealmCollSlot       = RealmReLitSlot + 1
+	RealmProtoCellSize  = (RealmCollSlot + 2*CollFields) * 4
+)
+
+// A collection copy block's words: what `new Map(m)` (`new Set(s)`) checks to copy the table of m (s)
+// instead of iterating it. The realm's %Map.prototype%, its %MapIteratorPrototype%, whose
+// ObjForOfProtoPatched mirrors the latch on %Map.prototype%[@@iterator] and
+// %MapIteratorPrototype%.next, and the address of %Map.prototype%'s "set" entry (cellRef +
+// entryOff, as the for-of probes), the "set" key and the intrinsic the entry held when published.
+// All zero when the realm's for-of Map block is unarmed or the entry held no intrinsic adder.
+const (
+	CollProto = iota
+	CollIterProto
+	CollAdderProbe
+	CollAdderKey
+	CollAdderFn
+	CollFields
 )
 
 // The iterator words from RealmIterProtoSlot.

@@ -6292,7 +6292,11 @@ TEXT ·handWeakSetNew(SB), NOSPLIT|NOFRAME, $0-0
 // stride, R13 its cell's size) with no iterable (none, undefined or null), constructed (the selector's
 // bit 0): an object of the constructor's own data "prototype" over an empty table of hkHTInitCap
 // buckets and entries, as hostMapCtor's construct makes them, both bumped from the allocation buffer.
-// A call, an iterable, a prototype found elsewhere and a full buffer hand off.
+// new Map(m) and new Set(s) copy the table of m (s) when iterating it and adding each entry is
+// unobservable: m is a Map of the realm's %Map.prototype% with no own property while the Map
+// protocol's latch is clear, its table has no deleted entry, and the new object's prototype is
+// %Map.prototype%, whose "set" is still the intrinsic adder (the realm's copy block, X1). A call, any
+// other iterable, a prototype found elsewhere and a full buffer hand off.
 TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 	BTQ  $48, CX
 	JCC  handoff
@@ -6304,8 +6308,48 @@ TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ R9, $const_hkKindUndef
 	JEQ  empty
 	CMPQ R9, $const_hkKindNull
+	JEQ  empty
+	CMPQ R9, $const_hkKindObject
 	JNE  handoff
+	// X0: the table to copy, R13 its size; X1 the realm's copy block for it.
+	MOVL const_hkRealmProtos(SI), R9
+	TESTL R9, R9
+	JEQ  handoff
+	ADDQ $const_hkCollMap, R9
+	CMPL BX, $const_hkTagMapTable
+	JEQ  block
+	ADDQ $const_hkCollSize, R9
+	CMPL BX, $const_hkTagSetTable
+	JNE  handoff
+block:
+	MOVL 40(DI)(R8*1), AX
+	MOVL const_hkCollProto(SI)(R9*1), R10
+	TESTL R10, R10
+	JEQ  handoff
+	CMPL const_hkObjProto(SI)(AX*1), R10
+	JNE  handoff
+	CMPL const_hkObjCount(SI)(AX*1), $0
+	JNE  handoff
+	MOVL const_hkCollIterP(SI)(R9*1), R10
+	TESTL $const_hkForOfPatched, const_hkObjFlags(SI)(R10*1)
+	JNE  handoff
+	MOVL const_hkObjInt(SI)(AX*1), AX
+	TESTL AX, AX
+	JEQ  handoff
+	CMPB (SI)(AX*1), BL
+	JNE  handoff
+	CMPL const_hkHTStride(SI)(AX*1), R12
+	JNE  handoff
+	MOVL const_hkHTSize(SI)(AX*1), R10
+	CMPL const_hkHTUsed(SI)(AX*1), R10
+	JNE  handoff
+	MOVL 4(SI)(AX*1), R13
+	MOVQ AX, X0
+	MOVQ R9, X1
+	JMP  proto
 empty:
+	PXOR X0, X0
+proto:
 	// R10: the constructor's own "prototype" (its direct block), an object.
 	MOVL const_hkPrototypeKey(SI), R9
 	TESTL R9, R9
@@ -6331,6 +6375,26 @@ found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL const_hkPropValue+8(SI)(R10*1), R10
+	MOVQ X0, R9
+	TESTQ R9, R9
+	JEQ  alloc
+	// A copy's adder: the new object's prototype is the block's, whose "set" ("add") entry still holds
+	// the intrinsic.
+	MOVQ X1, AX
+	CMPL const_hkCollProto(SI)(AX*1), R10
+	JNE  handoff
+	MOVL const_hkCollProbe(SI)(AX*1), R9
+	MOVL const_hkCollKey(SI)(AX*1), CX
+	CMPL const_hkProbeName(SI)(R9*1), CX
+	JNE  handoff
+	TESTL $const_hkPropNotData, const_hkProbeFlags(SI)(R9*1)
+	JNE  handoff
+	CMPQ const_hkProbeValue(SI)(R9*1), $const_hkKindFunction
+	JNE  handoff
+	MOVL const_hkCollFn(SI)(AX*1), CX
+	CMPL const_hkProbeValue+8(SI)(R9*1), CX
+	JNE  handoff
+alloc:
 	// AX: the object, R9 the table.
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), R9
@@ -6352,8 +6416,6 @@ zero:
 	JNE  zero
 	MOVL R10, const_hkObjProto(SI)(AX*1)
 	MOVL R9, const_hkObjInt(SI)(AX*1)
-	// The table: its header and body zeroed, then its capacity, bucket count and stride, the buckets
-	// empty.
 	MOVQ R13, CX
 	SHLQ $32, CX
 	ORQ  BX, CX
@@ -6362,6 +6424,21 @@ zero:
 	MOVQ R13, R8
 	SHRQ $3, R8
 	DECQ R8
+	MOVQ X0, R10
+	TESTQ R10, R10
+	JEQ  tzero
+	// A copy: the source's body, its buckets, entries and chains, word for word.
+	ADDQ $8, R10
+tcopy:
+	MOVQ (SI)(R10*1), BX
+	MOVQ BX, (SI)(CX*1)
+	ADDQ $8, R10
+	ADDQ $8, CX
+	DECQ R8
+	JNE  tcopy
+	JMP  done
+	// The table: its header and body zeroed, then its capacity, bucket count and stride, the buckets
+	// empty.
 tzero:
 	MOVQ $0, (SI)(CX*1)
 	ADDQ $8, CX
@@ -6377,6 +6454,7 @@ buckets:
 	ADDQ $4, CX
 	DECQ R8
 	JNE  buckets
+done:
 	OUTSLOT(CX)
 	MOVQ $const_hkKindObject, (CX)
 	MOVQ AX, 8(CX)

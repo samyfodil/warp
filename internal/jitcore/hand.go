@@ -1098,6 +1098,17 @@ const (
 	hkReLitHashK = value.ReLitHashMul - 1<<32 // as a signed 32-bit immediate
 )
 
+// The realm's collection copy blocks (value.RealmCollSlot): Map's words, then Set's.
+const (
+	hkCollMap   = mem.CellHeaderSize + 4*value.RealmCollSlot
+	hkCollSize  = 4 * value.CollFields
+	hkCollProto = 4 * value.CollProto
+	hkCollIterP = 4 * value.CollIterProto
+	hkCollProbe = 4 * value.CollAdderProbe
+	hkCollKey   = 4 * value.CollAdderKey
+	hkCollFn    = 4 * value.CollAdderFn
+)
+
 // The keyed inline cache (mem.HdrKeyedIC, value.KeyedICEntries) that index reads of an interned name
 // or a symbol take: the cell's ref, where its keys start, and the shift that leaves a key's entry
 // from its multiplicative hash (hkPHMul).
