@@ -1,0 +1,9 @@
+missing: ['missing failmod_missing']
+raising: ['ValueError: boom 0'] True
+gone: True False
+missing: ['missing failmod_missing']
+raising: ['ValueError: boom 1'] True
+gone: True False
+missing: ['missing failmod_missing']
+raising: ['ValueError: boom 2'] True
+gone: True False

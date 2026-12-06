@@ -227,6 +227,8 @@ func modKw(mod, name string, names []string, impl kwImpl) int {
 // its attribute, as a package does.
 func (r *Runtime) importModule(name string) (Value, error) {
 	if m, ok := r.loaded(name); ok {
+		// The thread importing it, which this one may wait for, can take it out of sys.modules.
+		r.hold(m)
 		return m, r.ensureInitialized(name, m)
 	}
 	if r.sysModules != 0 {
@@ -242,7 +244,13 @@ func (r *Runtime) importModule(name string) (Value, error) {
 		return Value{}, err
 	}
 	m, err := r.findAndLoad(name)
-	if lerr := r.leaveImport(i); err == nil {
+	// Letting the module lock go runs code, where another thread may take the GIL: the module and
+	// the exception, which nothing counts until a handler binds it, stay alive meanwhile.
+	r.hold(m)
+	pe := r.fly(err)
+	lerr := r.leaveImport(i)
+	r.landed(pe)
+	if err == nil {
 		err = lerr
 	}
 	return m, err

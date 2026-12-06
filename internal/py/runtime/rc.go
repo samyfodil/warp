@@ -379,17 +379,22 @@ func (r *Runtime) deathPoint() {
 // deathPointWith is deathPoint while Go code holds err, whose exception nothing counts until a
 // handler binds it: it and what it holds stay alive.
 func (r *Runtime) deathPointWith(err error) {
-	pe, ok := err.(*PyError)
-	if !ok {
-		r.deathPoint()
-		return
-	}
-	r.flying = append(r.flying, pe)
+	pe := r.fly(err)
 	r.deathPoint()
 	r.landed(pe)
 }
 
-// landed takes pe off flying. Threads interleave there, so it is the last entry naming pe, not the
+// fly keeps err's exception, which nothing counts until a handler binds it, alive while the Go code
+// holding it runs code, until landed: a death point or another thread's collection may run there.
+func (r *Runtime) fly(err error) *PyError {
+	pe, ok := err.(*PyError)
+	if ok {
+		r.flying = append(r.flying, pe)
+	}
+	return pe
+}
+
+// landed takes pe off flying (none when nil). Threads interleave there, so it is the last entry naming pe, not the
 // last one.
 func (r *Runtime) landed(pe *PyError) {
 	for i := len(r.flying) - 1; i >= 0; i-- {
