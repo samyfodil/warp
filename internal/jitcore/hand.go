@@ -865,6 +865,7 @@ const (
 	hkSetTableTotal   = (mem.CellHeaderSize + (value.HTHeaderSize+value.HTInitCap*4+7)&^7 + value.HTInitCap*value.HTSetStride + value.HTInitCap*4 + 7) &^ 7
 	hkKeySymbolBit    = 3
 	hkLengthKey       = mem.HdrLengthKey
+	hkNameKey         = mem.HdrNameKey
 	hkStrInterned     = value.StrInterned
 	hkTAKind          = mem.CellHeaderSize + value.TAKindOff
 	hkTAOffset        = mem.CellHeaderSize + value.TAOffsetOff

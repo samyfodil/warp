@@ -2973,8 +2973,8 @@ ktset:
 	ORR  $const_hkKeyTail, R5, R5
 	B    keyed
 ktmeta:
-	MOVBU const_hkStrBytes(R13), R15
-	CMP  $110, R15
+	MOVWU const_hkNameKey(R1), R15
+	CMP  R15, R12
 	BNE  keyed
 	ORR  $const_hkKeyMeta, R5, R5
 keyed:
@@ -3086,11 +3086,16 @@ kwalk:
 	MOVD ZR, R7
 	B    ·handPropWalk(SB)
 named:
-	MOVD $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyMeta), R13
+	MOVD $(const_hkKeyComputed|const_hkKeyTail), R13
+	MOVWU const_hkNameKey(R1), R15
+	CMP  R15, R12
+	BEQ  nmeta
 	MOVWU const_hkLengthKey(R1), R15
 	CMP  R15, R12
 	BNE  walk
 	ORR  $const_hkKeyLength, R13, R13
+nmeta:
+	ORR  $const_hkKeyMeta, R13, R13
 walk:
 	// Slots a and b kept: the receiver is a getter's this.
 	AND  $0xFFFFFFFF, R9, R9
@@ -3626,7 +3631,8 @@ name:
 	BNE  sset
 	B    stail
 four:
-	CMP  $110, R6
+	MOVWU const_hkNameKey(R1), R14
+	CMP  R14, R5
 	BNE  sset
 	ORR  $const_hkKeyMeta, R7, R7
 	B    sset
@@ -8341,11 +8347,16 @@ object:
 	BEQ  handoff
 	TST  $const_hkStrCanonNumeric, R14
 	BNE  handoff
-	MOVD $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyMeta|const_hkKeyHas|const_hkKeyOwn|const_hkKeyOut), R13
+	MOVD $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyHas|const_hkKeyOwn|const_hkKeyOut), R13
+	MOVWU const_hkNameKey(R1), R14
+	CMP  R14, R12
+	BEQ  ometa
 	MOVWU const_hkLengthKey(R1), R14
 	CMP  R14, R12
 	BNE  walk
 	ORR  $const_hkKeyLength, R13, R13
+ometa:
+	ORR  $const_hkKeyMeta, R13, R13
 walk:
 	AND  $0xFFFF, R9, R9
 	ORR  R13<<48, R9, R9

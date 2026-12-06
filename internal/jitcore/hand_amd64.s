@@ -3087,7 +3087,7 @@ ktset:
 	ORL  $const_hkKeyTail, CX
 	JMP  keyed
 ktmeta:
-	CMPB const_hkStrBytes(SI)(BX*1), $110
+	CMPL const_hkNameKey(SI), BX
 	JNE  keyed
 	ORL  $const_hkKeyMeta, CX
 keyed:
@@ -3192,10 +3192,14 @@ kwalk:
 	XORL R13, R13
 	JMP  ·handPropWalk(SB)
 named:
-	MOVL $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyMeta), AX
+	MOVL $(const_hkKeyComputed|const_hkKeyTail), AX
+	CMPL const_hkNameKey(SI), BX
+	JEQ  nmeta
 	CMPL const_hkLengthKey(SI), BX
 	JNE  walk
 	ORL  $const_hkKeyLength, AX
+nmeta:
+	ORL  $const_hkKeyMeta, AX
 walk:
 	// Slots a and b kept: the receiver is a getter's this.
 	MOVQ X1, CX
@@ -3715,7 +3719,7 @@ name:
 	JNE  sset
 	JMP  stail
 four:
-	CMPL R13, $110
+	CMPL BX, const_hkNameKey(SI)
 	JNE  sset
 	ORL  $const_hkKeyMeta, AX
 	JMP  sset
@@ -8515,10 +8519,14 @@ object:
 	JEQ  handoff
 	TESTL $const_hkStrCanonNumeric, AX
 	JNE  handoff
-	MOVL $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyMeta|const_hkKeyHas|const_hkKeyOwn|const_hkKeyOut), AX
+	MOVL $(const_hkKeyComputed|const_hkKeyTail|const_hkKeyHas|const_hkKeyOwn|const_hkKeyOut), AX
+	CMPL const_hkNameKey(SI), BX
+	JEQ  ometa
 	CMPL const_hkLengthKey(SI), BX
 	JNE  walk
 	ORL  $const_hkKeyLength, AX
+ometa:
+	ORL  $const_hkKeyMeta, AX
 walk:
 	MOVQ X1, CX
 	ANDQ $0xFFFF, CX

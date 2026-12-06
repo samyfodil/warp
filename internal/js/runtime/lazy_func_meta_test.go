@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -45,6 +46,15 @@ func TestLazyFuncMeta(t *testing.T) {
 		{"construct", `function F(x) { this.x = x } F.prototype.m = function () { return this.x }; F.extra = 1; var o = new F(3); return o.m() === 3 && o instanceof F && F.name === "F" ? 1 : 0`},
 		{"construct_new_target", `class A { constructor() { this.a = 1 } } function F() {} F.prototype.k = 5; var o = Reflect.construct(A, [], F); return o.k === 5 && o.a === 1 && Object.getPrototypeOf(o) === F.prototype ? 1 : 0`},
 		{"tostring", `var f = function foo(a) { return a }; return String(f) === "function foo(a) { return a }" ? 1 : 0`},
+		{"has_absent", `var g = (a) => 0; var o = {m() {}}; async function af() {} return !Object.hasOwn(g, "x") && !g.hasOwnProperty("x") && !o.m.hasOwnProperty("x") && !af.hasOwnProperty("next") && Object.hasOwn(g, "name") && g.hasOwnProperty("length") && o.m.hasOwnProperty("name") ? 1 : 0`},
+		{"mixin", `var h = (r) => r; var src = {listen() { return "ok" }}; for (var k of Object.getOwnPropertyNames(src)) if (!Object.prototype.hasOwnProperty.call(h, k)) Object.defineProperty(h, k, Object.getOwnPropertyDescriptor(src, k)); return typeof h.listen === "function" && h.listen() === "ok" ? 1 : 0`},
+		{"keyed_other", `var g = (a) => 0; var k = "next", m = "nope"; g[k] = 7; return g[k] === 7 && g[m] === undefined && g.name === "g" && Object.getOwnPropertyNames(g).join() === "length,name,next" ? 1 : 0`},
+		{"forin_shadow_meta", `var p = {name: 1, length: 2, other: 3}; var g = () => 0; Object.setPrototypeOf(g, p); var ks = []; for (var k in g) ks.push(k); return ks.join() === "other" ? 1 : 0`},
+		{"forin_shadow_tail", `var p = {prototype: 1, caller: 2, arguments: 3, other: 4}; var f = function () {}; Object.setPrototypeOf(f, p); var ks = []; for (var k in f) ks.push(k); return ks.join() === "other" ? 1 : 0`},
+		{"forin_shadow_strict", `"use strict"; var p = {prototype: 1, caller: 2, arguments: 3, other: 4}; var f = function () {}; Object.setPrototypeOf(f, p); var ks = []; for (var k in f) ks.push(k); return ks.join() === "caller,arguments,other" ? 1 : 0`},
+		{"delete_name_tail", `"use strict"; var f = function foo() {}; f.x = 1; delete f.name; f.y = 2; return Object.getOwnPropertyNames(f).join() === "length,prototype,x,y" ? 1 : 0`},
+		{"delete_length_tail", `"use strict"; var f = function foo(a) {}; f.x = 1; delete f.length; return Object.getOwnPropertyNames(f).join() === "name,prototype,x" ? 1 : 0`},
+		{"delete_name_indexed", `"use strict"; var f = function foo() {}; for (var i = 0; i < 10; i++) f["u" + i] = i; delete f.name; for (var i = 0; i < 10; i++) delete f["u" + i]; f.z = 1; return Object.getOwnPropertyNames(f).join() === "length,prototype,z" ? 1 : 0`},
 	}
 	for _, tc := range cases {
 		src := fmt.Sprintf(`(function () { var r = 0; for (var i = 0; i < 300; i++) { r = (function () { %s })(); if (r !== 1) return -i } return r })()`, tc.body)
@@ -70,5 +80,31 @@ func TestLazyFuncMeta(t *testing.T) {
 				t.Errorf("%s (native=%v) = %v, want 1", tc.name, native, g.Number())
 			}
 		}
+	}
+}
+
+// TestLazyFuncMetaKeyedHandoffs: a computed key other than length and name reads and writes a lazy
+// function's own property in machine code.
+func TestLazyFuncMetaKeyedHandoffs(t *testing.T) {
+	v := New(mem.New(1<<24, 1<<18), WithNative(), WithHandoffCensus())
+	src := `var g = (a) => 0, k = "next", s = 0;
+		for (let i = 0; i < 300; i++) { g[k] = i; s += g[k] }`
+	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for key, c := range v.HandoffCensus() {
+		if strings.HasPrefix(key, "GETINDEX") || strings.HasPrefix(key, "SETINDEX") {
+			n += c
+		}
+	}
+	if n > 30 {
+		t.Fatalf("%d keyed handoffs in 600 accesses: %v", n, v.HandoffCensus())
 	}
 }

@@ -1195,6 +1195,10 @@ func (vm *VM) enumKeys(v value.Value) (value.Value, error) {
 				}
 				// The raw proto slot is the next level exactly when o is not a proxy, which this branch is.
 				lastLevel := vm.readU32(o, value.ObjProtoOff) == 0
+				if !lastLevel {
+					// A lazy function's deferred keys are own, non-enumerable, and shadow the levels above.
+					vm.forEachDeferredKey(o, func(ref uint32) { considerRef(ref, false) })
+				}
 				vm.forEachEntry(o, func(cellRef uint32, eOff int, nameRef uint32) bool {
 					if vm.isSymbolKey(nameRef) {
 						return true // for-in is string keys only
@@ -1388,6 +1392,11 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 				}
 			}
 		}
+	}
+	if keyRef == vm.lengthKeyRef() || keyRef == vm.nameKeyRef() {
+		// A deferred tail is placed right behind the length and name it was born after, so it is
+		// built while both still stand.
+		vm.maybeMaterializeFuncTail(objRef)
 	}
 	tCell, tOff, targetFlags, found := vm.ownEntry(objRef, keyRef)
 	if !found {

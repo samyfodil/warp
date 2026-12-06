@@ -483,7 +483,7 @@ func (vm *VM) maybeMaterializeFuncTail(objRef uint32) {
 	if cell == 0 {
 		return
 	}
-	_ = vm.materializeFuncTail(objRef, cell) // OOM is terminal; flag stays set for a retry
+	vm.materializeFuncTail(objRef, cell) // OOM is terminal; flag stays set for a retry
 }
 
 // maybeMaterializeFuncMeta materializes objRef's length and name if it is a function carrying
@@ -491,6 +491,32 @@ func (vm *VM) maybeMaterializeFuncTail(objRef uint32) {
 func (vm *VM) maybeMaterializeFuncMeta(objRef uint32) {
 	if cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyMeta); cell != 0 {
 		vm.materializeFuncMeta(objRef, cell) // OOM is terminal; flag stays set for a retry
+	}
+}
+
+// forEachDeferredKey calls fn with each own key the function objRef defers, in the order it would make
+// them: its length and name (FuncFlagLazyMeta), then its prototype and, sloppy, the legacy caller and
+// arguments (FuncFlagLazyTail).
+func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
+	cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyMeta|value.FuncFlagLazyTail)
+	if cell == 0 {
+		return
+	}
+	flags := vm.readU32(cell, value.FuncFlagsOff)
+	if flags&value.FuncFlagLazyMeta != 0 {
+		fn(vm.lengthKeyRef())
+		fn(vm.nameKeyRef())
+	}
+	if flags&value.FuncFlagLazyTail == 0 {
+		return
+	}
+	fn(vm.protoKeyRef())
+	if !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict && vm.legacyCallerGet.IsFunction() {
+		if vm.tailKeyArgs == 0 {
+			vm.tailKeys()
+		}
+		fn(vm.tailKeyCaller)
+		fn(vm.tailKeyArgs)
 	}
 }
 
