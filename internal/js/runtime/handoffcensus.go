@@ -45,6 +45,12 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 			for i, v := range args[:min(len(args), 2)] {
 				key += fmt.Sprintf(" %c=%s", "ta"[i], vm.censusKind(v))
 			}
+			for _, v := range args[:min(len(args), 2)] {
+				if cell, ok := vm.regExpInternal(v); ok {
+					key += " " + vm.censusRegExp(cell)
+					break
+				}
+			}
 			// What call and apply forward to: Function.prototype's this, Reflect.apply's first argument.
 			if strings.Contains(key, " host call ") || strings.Contains(key, " host apply ") {
 				target := args[0]
@@ -105,6 +111,21 @@ func (vm *VM) censusName(idx uint16) string {
 		return vm.strContentBE(ref)
 	}
 	return "?"
+}
+
+// censusRegExp is a RegExp's literal: its source (cut at 48 characters) and flags.
+func (vm *VM) censusRegExp(cell uint32) string {
+	src := []rune(vm.strContentBE(vm.readU32(cell, value.ReSourceOff)))
+	if len(src) > 48 {
+		src = append(src[:48], '…')
+	}
+	s := "/" + string(src) + "/"
+	for i, f := range "dgimsuvy" {
+		if vm.readU32(cell, value.ReFlagsOff)&(1<<i) != 0 {
+			s += string(f)
+		}
+	}
+	return s
 }
 
 // censusRecv names what a receiver or a key is: a primitive's kind (a short string's content too),
