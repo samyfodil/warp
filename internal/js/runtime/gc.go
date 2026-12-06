@@ -169,6 +169,11 @@ func (vm *VM) markRootSet() {
 	for _, r := range vm.liveReacts {
 		vm.markReaction(r)
 	}
+	for _, st := range vm.drains {
+		if r := uint32(st.React); r != 0 {
+			vm.markReaction(r)
+		}
+	}
 	for _, c := range vm.livePromCells {
 		vm.markReachable(vm.promiseObj(c))
 	}

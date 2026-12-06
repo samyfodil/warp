@@ -67,12 +67,17 @@ func (vm *VM) drainUnwatched() bool {
 }
 
 // drainJobs is jitcore.DrainJobs, an entry that catches no panic out of a fast variant's call its
-// code makes (enterCaught): each call catches its own.
+// code makes (enterCaught): each call catches its own. While it runs, the record it took off the
+// queue is a root (vm.drains); the one a previous call left is not, since a collection since may have
+// freed it.
 func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
 	at, entryFn := vm.fastCatchAt, vm.fastEntryFn
 	vm.fastCatchAt, vm.fastEntryFn = 0, 0
 	nested := vm.fastNest()
+	st.React = 0
+	vm.drains = append(vm.drains, st)
 	r := jitcore.DrainJobs(arena, st)
+	vm.drains = vm.drains[:len(vm.drains)-1]
 	if nested {
 		vm.fastUnnest()
 	}

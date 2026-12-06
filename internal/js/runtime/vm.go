@@ -592,8 +592,13 @@ type VM struct {
 	//     promise until the completion writes it somewhere reachable.
 	//   - livePromCells: TagPromise cells alive only in Go locals while JS runs (makeAsync's result
 	//     promise during the body's synchronous first segment).
+	//   - drains: the states of the jitcore.DrainJobs calls running. Each names the record its machine
+	//     code took off the queue (DrainState.React), whose handler or async body a host call made in
+	//     place may collect under: an await's resume runs in its generator's heap frame, which only the
+	//     record reaches.
 	liveReacts    []uint32
 	livePromCells []uint32
+	drains        []*jitcore.DrainState
 
 	// reactArgs backs the arguments runBoundReaction calls a handler with (the reaction's bound
 	// values, then the settled value), a stack: what the handler runs nests above its window. The
