@@ -29,6 +29,9 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 	switch op {
 	case bytecode.OpCall, bytecode.OpConstruct:
 		key += " " + vm.censusCallee(vm.getReg(frame, b+1))
+		if op == bytecode.OpConstruct && strings.Contains(key, "host") && c > 0 {
+			key += " a=" + vm.censusArg(vm.getReg(frame, b+2))
+		}
 		if op == bytecode.OpCall && strings.Contains(key, "host") {
 			// What a host function was called on: this and the first argument, by kind; through
 			// uncurryThis the first argument is this.
@@ -47,12 +50,23 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " ." + vm.censusName(c)
 	case bytecode.OpSetProp:
 		key += " " + vm.censusRecv(vm.getReg(frame, a)) + " ." + vm.censusName(b)
+		if o := vm.getReg(frame, a); key == "SETPROP arr .length" && o.IsObjectLike() {
+			key += vm.censusArrayLength(o.Ref(), vm.getReg(frame, c))
+		}
 	case bytecode.OpGetIndex:
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " [" + vm.censusRecv(vm.getReg(frame, c)) + "]"
 	case bytecode.OpSetIndex:
 		key += " " + vm.censusRecv(vm.getReg(frame, a)) + " [" + vm.censusRecv(vm.getReg(frame, b)) + "]"
 	case bytecode.OpBuiltinFold:
+		// The fold's this and arguments: a rope apart from a flat string, a full Map or Set table.
 		key += fmt.Sprintf(" %d", c)
+		for i := range 1 + int(bytecode.BuiltinFoldRowOf(int(c)).Argc) {
+			r := b
+			if i > 0 {
+				r = b + 1 + uint16(i)
+			}
+			key += " " + vm.censusArg(vm.getReg(frame, r))
+		}
 	case bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod, bytecode.OpBitAnd,
 		bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr, bytecode.OpEq,
 		bytecode.OpNeq, bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte:
@@ -98,6 +112,60 @@ func (vm *VM) censusRecv(v value.Value) string {
 	default:
 		return fmt.Sprintf("tag%d", tag)
 	}
+}
+
+// censusArg is censusKind telling a rope from a flat string and a full Map or Set table.
+func (vm *VM) censusArg(v value.Value) string {
+	if v.IsString() {
+		if vm.mem.Cell(mem.Ref(v.Ref())).Tag == value.TagConsString {
+			return "rope"
+		}
+		return "str"
+	}
+	s := vm.censusRecv(v)
+	if v.IsObjectLike() {
+		if t := vm.objInternal(v.Ref()); t != 0 {
+			if tag := vm.mem.Cell(mem.Ref(t)).Tag; tag == value.TagMapTable || tag == value.TagSetTable {
+				if g := vm.geometry(t); vm.readU32(t, value.HTUsedOff) == g.DataCap {
+					s += " full"
+				}
+			}
+		}
+	}
+	return s
+}
+
+// censusArrayLength is what an array's length store asks of it: shrink, grow or keep, and what the
+// kernel refuses (a holey array, own properties, a non-writable length, an extensibility flag).
+func (vm *VM) censusArrayLength(o uint32, n value.Value) string {
+	e := vm.arrayElements(o)
+	if e == 0 || vm.mem.Cell(mem.Ref(e)).Tag != value.TagElements {
+		return " dict"
+	}
+	s := " kind" + strconv.Itoa(int(n.Kind))
+	if n.Kind == value.KindNumber {
+		switch l := float64(vm.readU32(e, value.ElemLengthOff)); {
+		case n.Number() < l:
+			s = " shrink"
+		case n.Number() > l:
+			s = " grow"
+		default:
+			s = " same"
+		}
+	}
+	if vm.elemFmt(e)&value.ElemFmtHoleyBit != 0 {
+		s += " holey"
+	}
+	if vm.readU32(o, value.ObjCountOff) != 0 {
+		s += " own"
+	}
+	if !vm.arrayLengthWritable(e) {
+		s += " ro"
+	}
+	if vm.readU32(o, value.ObjFlagsOff)&(value.ObjModuleNamespace|value.ObjWatched|value.ObjNonExtensible) != 0 {
+		s += " flags"
+	}
+	return s
 }
 
 // censusKind is censusRecv without a string's content.
