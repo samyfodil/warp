@@ -4062,13 +4062,18 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 object:
 	TESTL $const_hkSetFlags, const_hkObjFlags(SI)(R12*1)
 	JNE  handoff
-	// A promise's named properties are an ordinary object's: its own entries, with no cached index.
+	// A promise's or a regexp's named properties are an ordinary object's (value.NamedOrdinaryCells):
+	// its own entries, with no cached index.
 	MOVL const_hkObjInt(SI)(R12*1), AX
 	TESTL AX, AX
 	JEQ  ordinary
-	CMPB (SI)(AX*1), $const_hkTagPromise
-	JEQ  own
-	JMP  handoff
+	MOVBLZX (SI)(AX*1), AX
+	CMPL AX, $64
+	JCC  handoff
+	MOVQ $const_hkNamedOrdinary, R9
+	BTQ  AX, R9
+	JCC  handoff
+	JMP  own
 ordinary:
 	BTQ  $(48+const_hkKeyComputedBit), CX
 	JCS  own
@@ -4268,12 +4273,17 @@ miss:
 	MOVQ X0, R13
 	TESTQ R13, R13
 	JNE  up
-	// The receiver lacks the key: only a plain object or a promise gains it, checked up its chain.
+	// The receiver lacks the key: only a plain object or a named-ordinary one gains it, checked up
+	// its chain.
 	MOVL const_hkObjInt(SI)(R12*1), AX
 	TESTL AX, AX
 	JEQ  gains
-	CMPB (SI)(AX*1), $const_hkTagPromise
-	JNE  handoff
+	MOVBLZX (SI)(AX*1), AX
+	CMPL AX, $64
+	JCC  handoff
+	MOVQ $const_hkNamedOrdinary, R9
+	BTQ  AX, R9
+	JCC  handoff
 gains:
 	MOVQ X1, CX
 	BTQ  $(48+const_hkNoAppendBit), CX

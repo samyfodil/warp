@@ -3985,14 +3985,18 @@ object:
 	MOVD $const_hkSetFlags, R14
 	TST  R14, R6
 	BNE  handoff
-	// A promise's named properties are an ordinary object's: its own entries, with no cached index.
+	// A promise's or a regexp's named properties are an ordinary object's (value.NamedOrdinaryCells):
+	// its own entries, with no cached index.
 	MOVWU const_hkObjInt(R4), R13
 	CBZ  R13, ordinary
 	ADD  R13, R1, R13
 	MOVBU (R13), R14
-	CMP  $const_hkTagPromise, R14
-	BEQ  own
-	B    handoff
+	CMP  $64, R14
+	BHS  handoff
+	MOVD $const_hkNamedOrdinary, R13
+	LSR  R14, R13, R13
+	TBZ  $0, R13, handoff
+	B    own
 ordinary:
 	LSR  $48, R9, R13
 	TBNZ $const_hkKeyComputedBit, R13, own
@@ -4183,13 +4187,17 @@ inherited:
 	B    append
 miss:
 	CBNZ R16, up
-	// The receiver lacks the key: only a plain object or a promise gains it, checked up its chain.
+	// The receiver lacks the key: only a plain object or a named-ordinary one gains it, checked up
+	// its chain.
 	MOVWU const_hkObjInt(R4), R13
 	CBZ  R13, gains
 	ADD  R13, R1, R13
 	MOVBU (R13), R13
-	CMP  $const_hkTagPromise, R13
-	BNE  handoff
+	CMP  $64, R13
+	BHS  handoff
+	MOVD $const_hkNamedOrdinary, R14
+	LSR  R13, R14, R14
+	TBZ  $0, R14, handoff
 gains:
 	LSR  $48, R9, R13
 	TBNZ $const_hkNoAppendBit, R13, handoff

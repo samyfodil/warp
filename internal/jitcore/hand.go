@@ -773,6 +773,8 @@ const (
 	hkPropWritable = value.PropWritable
 	hkSetFlags     = value.ObjModuleNamespace | value.ObjWatched
 	hkObjWatched   = value.ObjWatched
+	// The internal cells whose objects' named properties are their own entries, as a plain object's.
+	hkNamedOrdinary = value.NamedOrdinaryCells
 	// A function's birth: its object's and FuncCell's sizes and headers, Function.prototype, the
 	// function-meta cell's keys and names, a length or name entry's flags (configurable) in its name
 	// word's high half, the lazy-tail flag.
