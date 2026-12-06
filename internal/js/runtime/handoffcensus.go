@@ -27,7 +27,32 @@ func (vm *VM) HandoffCensus() map[string]int { return vm.census }
 
 // countHandoff counts the handoff of instruction ip of flat function idx, before its step runs.
 func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
-	vm.census[vm.censusKey(frame, idx, ip)]++
+	key := vm.censusKey(frame, idx, ip)
+	if vm.censusWhy != "" {
+		key += " why:" + vm.censusWhy
+		vm.censusWhy = ""
+	}
+	vm.census[key]++
+}
+
+// goCallRefusal is why GoCall made no call of the host function of cell, the first of the states its
+// slow way is for that holds.
+func (vm *VM) goCallRefusal(cell uint32, construct bool, funcIdx uint32, mid int, sp uint64, depth int) string {
+	switch {
+	case vm.hostFuncs[vm.readU32(cell, value.FuncTargetOff)] == nil:
+		return "nofunc"
+	case construct && !vm.hostConstructable(cell):
+		return "notctor"
+	case vm.pendingNewTarget.Kind != value.KindUndefined:
+		return "newtarget"
+	case vm.fnRefMid(funcIdx) != uint32(mid):
+		return "module"
+	case vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell):
+		return "realm"
+	case depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark:
+		return "frame"
+	}
+	return "pressure"
 }
 
 // countGoCall counts a host call GoCall made in place under key, its call's census key (none without
@@ -71,7 +96,7 @@ func (vm *VM) censusKey(frame mem.Ref, idx int, ip uint32) string {
 			// What call and apply forward to: Function.prototype's this, Reflect.apply's first argument.
 			if strings.Contains(key, " host call ") || strings.Contains(key, " host apply ") {
 				target := args[0]
-				if !target.IsObjectLike() && len(args) > 1 {
+				if !target.IsFunction() && len(args) > 1 {
 					target = args[1]
 				}
 				key += " → " + vm.censusCallee(target)

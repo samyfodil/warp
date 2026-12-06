@@ -211,8 +211,10 @@ type VM struct {
 	// perfMapHost (WithPerfMap), when set, is the host each function's machine code is named for perf
 	// on (perfmap.go).
 	perfMapHost *hostos.Host
-	// census (WithHandoffCensus) counts machine code's handoffs, nil when off.
-	census map[string]int
+	// census (WithHandoffCensus) counts machine code's handoffs, nil when off. censusWhy is why the
+	// host call about to hand off was not made in place (goCallRefusal), for its count.
+	census    map[string]int
+	censusWhy string
 	// t2 is the second tier (docs/74, tier2.go) the compiler named t2name runs, nil for none.
 	t2name string
 	t2     *tier2State

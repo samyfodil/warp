@@ -523,6 +523,9 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
 	if hostIdx >= uint32(len(vm.hostFuncs)) || *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set ||
 		ZZBaselineStepHook != nil {
+		if vm.census != nil {
+			vm.censusWhy = "pending"
+		}
 		return base, false
 	}
 	cur := *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
@@ -606,6 +609,9 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		vm.fnRefMid(funcIdx) != uint32(mid) || vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
 		depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark ||
 		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
+		if vm.census != nil {
+			vm.censusWhy = vm.goCallRefusal(cell, construct, funcIdx, mid, sp, depth)
+		}
 		return base, false
 	}
 	p.set, p.how, p.frame, p.idx, p.ip, p.cell, p.mid, p.realm, p.sp = true, pendLazy, mem.Ref(uint32(cur)), int(funcIdx), load.HandoffPC(code), cell, mid, len(vm.realmSaves), sp
@@ -737,6 +743,9 @@ func (vm *VM) hostExit(h *load.HostHook) {
 	code := h.Code
 	pc := load.HandoffPC(code)
 	if vm.census != nil {
+		if vm.censusWhy == "" && vm.mem.ReadUint8(mem.HdrAsyncBodies)|vm.mem.ReadUint8(mem.HdrAsyncBodies+1) != 0 {
+			vm.censusWhy = "asyncbody"
+		}
 		vm.countHandoff(frame, funcIdx, pc)
 	}
 	err := vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
