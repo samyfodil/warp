@@ -3344,9 +3344,11 @@ symbol:
 	// A private symbol's element is a hidden own one (privateSymGet).
 	MOVL 8(DI)(R9*1), BX
 	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
-	JNE  handoff
+	JNE  private
 	MOVL $const_hkKeySymbol, CX
 	JMP  keyed
+private:
+	JMP  ·handPrivSymGet(SB)
 number:
 	// R13: the index, from a Number that is one.
 	MOVSD 8(DI)(R9*1), X0
@@ -3732,9 +3734,11 @@ TEXT ·handSetIndex(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  element
 	MOVL 8(DI)(R8*1), BX
 	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
-	JNE  handoff
+	JNE  private
 	MOVL $const_hkKeySymbol, AX
 	JMP  sset
+private:
+	JMP  ·handPrivSymSet(SB)
 name:
 	// So is an interned name, as handSetProp writes a name const, unless it is a canonical numeric string
 	// (an index, whose append the bytecode tier marks): "length" and "return" (any 6-byte name starting
@@ -8412,7 +8416,10 @@ TEXT ·handIn(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ AX, $const_hkKindFunction
 	JNE  handoff
 object:
-	CMPQ (DI)(R8*1), $const_hkKindString
+	MOVQ (DI)(R8*1), AX
+	CMPQ AX, $const_hkKindSymbol
+	JEQ  symbol
+	CMPQ AX, $const_hkKindString
 	JNE  handoff
 	MOVL 8(DI)(R9*1), R12
 	MOVL 8(DI)(R8*1), BX
@@ -8489,6 +8496,16 @@ walk:
 	MOVQ CX, X1
 	XORL R13, R13
 	JMP  ·handPropWalk(SB)
+symbol:
+	// A symbol key: a private one's element is a hidden own one, a public one a walk with keySymbol.
+	MOVL 8(DI)(R8*1), BX
+	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
+	JNE  private
+	MOVL 8(DI)(R9*1), R12
+	MOVL $(const_hkKeyComputed|const_hkKeySymbol|const_hkKeyHas), AX
+	JMP  walk
+private:
+	JMP  ·handPrivSymHas(SB)
 handoff:
 	HANDOFF
 
@@ -8737,8 +8754,12 @@ TEXT ·handAddPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
-	CMPQ (DI)(R8*1), $const_hkKindString
+	MOVQ (DI)(R8*1), AX
+	CMPQ AX, $const_hkKindString
+	JEQ  keykind
+	CMPQ AX, $const_hkKindSymbol
 	JNE  handoff
+keykind:
 	MOVQ 8(DI)(R10*1), AX
 	CMPL const_hkObjInt(SI)(AX*1), $0
 	JNE  handoff
@@ -8914,6 +8935,92 @@ absent:
 	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
 	JHI  handoff
 no:
+	XORL AX, AX
+answer:
+	MOVQ X0, R10
+	MOVQ $const_hkKindBool, (DI)(R10*1)
+	MOVQ AX, 8(DI)(R10*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handPrivSymGet: handGetIndex's read of a private symbol, as privateSymGet reads it: the value in the
+// box of the object's or function's own private element keyed by the symbol, found by a walk of its
+// first hkPrivScanMax entries, undefined when it has none and no more entries than that. The chain, an
+// accessor and a proxy's trap are never asked.
+TEXT ·handPrivSymGet(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVQ R10, X0
+	MOVQ R8, X2
+	MOVL 8(DI)(R9*1), BX
+	MOVL 8(DI)(R8*1), R12
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
+	JNE  handoff
+	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
+	MOVOU const_hkBody(SI)(AX*1), X1
+	MOVQ X0, R10
+	MOVOU X1, (DI)(R10*1)
+	JMP  R11
+absent:
+	MOVQ X2, R8
+	MOVL 8(DI)(R8*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
+	MOVQ X0, R10
+	MOVQ $const_hkKindUndef, (DI)(R10*1)
+	MOVQ $0, 8(DI)(R10*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymPut writes it, to an object:
+// into the box of its own private element, as handSetPrivate stores into one; with none among its first
+// hkPrivScanMax entries and no more than that, handAddPrivate's append. The element is added whatever
+// the object's extensibility, which handAddPrivate refuses by handing off.
+TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	CMPQ (DI)(R10*1), $const_hkKindObject
+	JNE  handoff
+	MOVQ CX, X1
+	MOVQ R9, X0
+	MOVQ R10, X2
+	MOVL 8(DI)(R8*1), BX
+	MOVL 8(DI)(R10*1), R12
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
+	JNE  handoff
+	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
+	MOVQ X0, R8
+	STOREBOX
+absent:
+	MOVQ X2, R10
+	MOVL 8(DI)(R10*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
+	MOVQ X1, CX
+	JMP  ·handAddPrivate(SB)
+
+// handPrivSymHas: handIn's test of a private symbol, as privateSymHas tests it, of an object or
+// function: whether it has an own private element keyed by the symbol, found as handPrivSymGet finds
+// it.
+TEXT ·handPrivSymHas(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVQ R10, X0
+	MOVQ R9, X2
+	MOVL 8(DI)(R8*1), BX
+	MOVL 8(DI)(R9*1), R12
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	MOVL $1, AX
+	JMP  answer
+absent:
+	MOVQ X2, R9
+	MOVL 8(DI)(R9*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
 	XORL AX, AX
 answer:
 	MOVQ X0, R10

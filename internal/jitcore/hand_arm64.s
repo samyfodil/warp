@@ -3222,9 +3222,11 @@ symbol:
 	ADD  R12, R1, R13
 	MOVHU const_hkStrAux(R13), R15
 	TST  $const_hkSymPrivate, R15
-	BNE  handoff
+	BNE  private
 	MOVD $const_hkKeySymbol, R5
 	B    keyed
+private:
+	B    ·handPrivSymGet(SB)
 number:
 	// R14: the index, from a Number that is one.
 	FMOVD 8(R12), F0
@@ -3637,9 +3639,11 @@ TEXT ·handSetIndex(SB), NOSPLIT|NOFRAME, $0-0
 	ADD  R5, R1, R13
 	MOVHU const_hkStrAux(R13), R13
 	TST  $const_hkSymPrivate, R13
-	BNE  handoff
+	BNE  private
 	MOVD $const_hkKeySymbol, R7
 	B    sset
+private:
+	B    ·handPrivSymSet(SB)
 name:
 	// So is an interned name, as handSetProp writes a name const, unless it is a canonical numeric string
 	// (an index, whose append the bytecode tier marks): "length" and "return" (any 6-byte name starting
@@ -8218,6 +8222,8 @@ TEXT ·handIn(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  handoff
 object:
 	MOVD (R11), R13
+	CMP  $const_hkKindSymbol, R13
+	BEQ  symbol
 	CMP  $const_hkKindString, R13
 	BNE  handoff
 	MOVWU 8(R12), R4
@@ -8305,6 +8311,18 @@ walk:
 	ORR  R13<<48, R9, R9
 	MOVD ZR, R7
 	B    ·handPropWalk(SB)
+symbol:
+	// A symbol key: a private one's element is a hidden own one, a public one a walk with keySymbol.
+	MOVWU 8(R12), R4
+	MOVWU 8(R11), R12
+	ADD  R12, R1, R13
+	MOVHU const_hkStrAux(R13), R14
+	TST  $const_hkSymPrivate, R14
+	BNE  private
+	MOVD $(const_hkKeyComputed|const_hkKeySymbol|const_hkKeyHas), R13
+	B    walk
+private:
+	B    ·handPrivSymHas(SB)
 handoff:
 	HANDOFF
 
@@ -8578,7 +8596,10 @@ TEXT ·handAddPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  handoff
 	MOVD (R11), R13
 	CMP  $const_hkKindString, R13
+	BEQ  keykind
+	CMP  $const_hkKindSymbol, R13
 	BNE  handoff
+keykind:
 	MOVWU 8(R10), R3
 	ADD  R3, R1, R4
 	MOVWU const_hkObjInt(R4), R13
@@ -8743,6 +8764,89 @@ absent:
 	CMP  $const_hkPrivScanMax, R5
 	BHI  handoff
 no:
+	MOVD ZR, R14
+answer:
+	MOVD $const_hkKindBool, R13
+	STP  (R13, R14), (R10)
+	JMP  (R17)
+handoff:
+	HANDOFF
+
+// handPrivSymGet: handGetIndex's read of a private symbol, as privateSymGet reads it: the value in the
+// box of the object's or function's own private element keyed by the symbol, found by a walk of its
+// first hkPrivScanMax entries, undefined when it has none and no more entries than that. The chain, an
+// accessor and a proxy's trap are never asked.
+TEXT ·handPrivSymGet(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVWU 8(R12), R4
+	MOVWU 8(R11), R5
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	MOVD const_hkPropValue(R8), R6
+	CMP  $const_hkKindBox, R6
+	BNE  handoff
+	MOVWU (const_hkPropValue+8)(R8), R6
+	ADD  R6, R1, R6
+	LDP  const_hkBody(R6), (R13, R14)
+	STP  (R13, R14), (R10)
+	JMP  (R17)
+absent:
+	MOVWU 8(R11), R5
+	ADD  R5, R1, R3
+	MOVWU const_hkObjCount(R3), R5
+	CMP  $const_hkPrivScanMax, R5
+	BHI  handoff
+	MOVD $const_hkKindUndef, R13
+	STP  (R13, ZR), (R10)
+	JMP  (R17)
+handoff:
+	HANDOFF
+
+// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymPut writes it, to an object:
+// into the box of its own private element, as handSetPrivate stores into one; with none among its first
+// hkPrivScanMax entries and no more than that, handAddPrivate's append. The element is added whatever
+// the object's extensibility, which handAddPrivate refuses by handing off.
+TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVD (R10), R13
+	CMP  $const_hkKindObject, R13
+	BNE  handoff
+	MOVWU 8(R11), R4
+	MOVWU 8(R10), R5
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	MOVD const_hkPropValue(R8), R6
+	CMP  $const_hkKindBox, R6
+	BNE  handoff
+	MOVWU (const_hkPropValue+8)(R8), R13
+	MOVD R12, R11
+	ADD  R13, R1, R14
+	STOREBOX
+absent:
+	MOVWU 8(R10), R5
+	ADD  R5, R1, R3
+	MOVWU const_hkObjCount(R3), R5
+	CMP  $const_hkPrivScanMax, R5
+	BHI  handoff
+	B    ·handAddPrivate(SB)
+
+// handPrivSymHas: handIn's test of a private symbol, as privateSymHas tests it, of an object or
+// function: whether it has an own private element keyed by the symbol, found as handPrivSymGet finds
+// it.
+TEXT ·handPrivSymHas(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVWU 8(R11), R4
+	MOVWU 8(R12), R5
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	MOVD $1, R14
+	B    answer
+absent:
+	MOVWU 8(R12), R5
+	ADD  R5, R1, R3
+	MOVWU const_hkObjCount(R3), R5
+	CMP  $const_hkPrivScanMax, R5
+	BHI  handoff
 	MOVD ZR, R14
 answer:
 	MOVD $const_hkKindBool, R13
