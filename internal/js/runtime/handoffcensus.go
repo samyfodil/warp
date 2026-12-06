@@ -45,6 +45,14 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 			for i, v := range args[:min(len(args), 2)] {
 				key += fmt.Sprintf(" %c=%s", "ta"[i], vm.censusKind(v))
 			}
+			// What call and apply forward to: Function.prototype's this, Reflect.apply's first argument.
+			if strings.Contains(key, " host call ") || strings.Contains(key, " host apply ") {
+				target := args[0]
+				if !target.IsObjectLike() && len(args) > 1 {
+					target = args[1]
+				}
+				key += " → " + vm.censusCallee(target)
+			}
 		}
 	case bytecode.OpGetProp:
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " ." + vm.censusName(c)
@@ -53,8 +61,24 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 		if o := vm.getReg(frame, a); key == "SETPROP arr .length" && o.IsObjectLike() {
 			key += vm.censusArrayLength(o.Ref(), vm.getReg(frame, c))
 		}
-	case bytecode.OpGetIndex:
+	case bytecode.OpGetIndex, bytecode.OpDeleteIndex:
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " [" + vm.censusRecv(vm.getReg(frame, c)) + "]"
+	case bytecode.OpIn:
+		key += " " + vm.censusRecv(vm.getReg(frame, c)) + " [" + vm.censusRecv(vm.getReg(frame, b)) + "]"
+	case bytecode.OpGetIterator, bytecode.OpIterNext:
+		key += " " + vm.censusRecv(vm.getReg(frame, b))
+	case bytecode.OpToString:
+		key += " " + vm.censusKind(vm.getReg(frame, b))
+	case bytecode.OpDefineProp, bytecode.OpDefineGetter:
+		key += " " + vm.censusRecv(vm.getReg(frame, a)) + " ." + vm.censusName(b)
+	case bytecode.OpPushHandler:
+		if fn.IsAsync || fn.IsGenerator {
+			key += " suspendable"
+		}
+		if c == 1 {
+			key += " finally"
+		}
+		key += fmt.Sprintf(" sp=%d cap=%d", min(vm.handlerSP(), 2), min(vm.handlerCap(), 9))
 	case bytecode.OpSetIndex:
 		key += " " + vm.censusRecv(vm.getReg(frame, a)) + " [" + vm.censusRecv(vm.getReg(frame, b)) + "]"
 	case bytecode.OpBuiltinFold:
