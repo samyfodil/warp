@@ -57,6 +57,9 @@ const (
 	gStackguard0 = 16
 )
 
+// What RequestInterrupt and PreemptRunner store through mem.HdrGPreempt is the value the poll tests.
+func init() { mem.SetPreemptValue(^uintptr(-stackPreempt - 1)) }
+
 // A slot is two words, its kind then its payload (mem.SlotSize).
 const (
 	slotSize   = 16
