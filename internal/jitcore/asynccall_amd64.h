@@ -163,7 +163,7 @@ gen:
 	// R13: the handler stack its first try pushes on, made ahead as enterGenHandlers makes it.
 	XORL R13, R13
 	BTL  $const_hkAsyncTryBit, const_hkFnTabFlags(R9)
-	JCC  prom
+	JCC  spare
 	MOVQ R12, R13
 	MOVQ $const_hkHandlersHeader, AX
 	MOVQ AX, (SI)(R13*1)
@@ -176,6 +176,14 @@ gen:
 	MOVOU X0, 104(SI)(R13*1)
 	MOVOU X0, 120(SI)(R13*1)
 	ADDQ $const_hkHandlersTotal, R12
+	JMP  prom
+spare:
+	// No try of its own: a spare stack, if any, for the pushes of the functions it calls.
+	MOVL const_hkSpareHandlers(SI), R13
+	TESTL R13, R13
+	JEQ  prom
+	MOVL const_hkCellHeader(SI)(R13*1), AX
+	MOVL AX, const_hkSpareHandlers(SI)
 prom:
 	// R12: the result promise's object, R10 its cell, as handPromiseThen makes a derived one.
 	LEAQ const_hkExoObjTotal(R12), R10
@@ -224,7 +232,10 @@ prom:
 	XORL AX, AX
 	TESTL R13, R13
 	JEQ  hsp
-	MOVQ $(const_hkAsyncHandlers<<32), AX
+	MOVL 4(SI)(R13*1), AX
+	SUBL $const_hkCellHeader, AX
+	SHRL $const_hkHandlerRecShift, AX
+	SHLQ $32, AX
 hsp:
 	MOVQ AX, const_hkHandlerSP(SI)
 	// The record a sentinel naming the generator; HdrCurrent the heap frame and the function.
@@ -271,6 +282,16 @@ ended:
 state:
 	MOVL BX, const_hkGenState(R11)
 	MOVL const_hkHandlerStack(SI), BX
+	MOVL const_hkHandlerSP(SI), R10
+	TESTL R10, R10
+	JNE  hpark
+	TESTL BX, BX
+	JEQ  hpark
+	MOVL const_hkSpareHandlers(SI), R10
+	MOVL R10, const_hkCellHeader(SI)(BX*1)
+	MOVL BX, const_hkSpareHandlers(SI)
+	XORL BX, BX
+hpark:
 	MOVL BX, const_hkGenHandlers(R11)
 	MOVL const_hkHandlerSP(SI), BX
 	MOVL BX, const_hkGenHandlerSP(R11)

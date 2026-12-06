@@ -976,6 +976,7 @@ const (
 	hkHasInstanceSym  = mem.HdrHasInstanceSym
 	hkPrototypeKey    = mem.HdrPrototypeKey
 	hkHandlerStack    = mem.HdrHandlerStack
+	hkSpareHandlers   = mem.HdrSpareHandlers
 	hkFinallyBit      = value.HandlerFinallyBit
 	hkHdlrFrame       = mem.CellHeaderSize + value.HdlrFrameOff
 	hkHdlrFunc        = mem.CellHeaderSize + value.HdlrFuncOff

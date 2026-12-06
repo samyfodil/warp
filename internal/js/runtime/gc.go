@@ -157,6 +157,7 @@ func (vm *VM) markRootSet() {
 	for _, fn := range vm.promiseHooks {
 		vm.markReachable(fn)
 	}
+	vm.markSpareHandlers()
 	// Microtask queue (TagReaction FIFO).
 	for r := vm.jobHead(); r != 0; r = vm.readU32(r, value.ReactNextOff) {
 		vm.markReaction(r)

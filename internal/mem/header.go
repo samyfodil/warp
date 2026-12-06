@@ -33,6 +33,7 @@ import "unsafe"
 //	HdrLegacyArgsAcc   the VM (shared arguments-accessor cell, written together with the above)
 //	HdrHandlerSP       the VM + generated code (try-handler stack {sp u32, cap u32})
 //	HdrHandlerStack    the VM + generated code (TagHandlers records cell ref)
+//	HdrSpareHandlers   the VM + generated code (the spare handler stacks' list, see below)
 //	HdrSweepMirror     the VM (its sweep-generation mirror cell ref, 0 until made)
 //	HdrJitCore       the native driver (the jitcore entry table's address, docs/63)
 //	HdrIdxFreeProto    the VM (the prototype whose chain holds no indexed property, vm.protoChainIndexed)
@@ -255,8 +256,12 @@ const (
 	// HdrGoCall is handGoCall's address, which arm64's handCall jumps to from wherever its code runs:
 	// a copy of the kernels' code (execmem.Carry) reaches nothing past itself by a relative branch.
 	HdrGoCall = HdrGoCallee + 8
+	// HdrSpareHandlers is the first of the spare try-handler stacks (u32, 0 when there is none): the
+	// empty TagHandlers cells an activation with no stack of its own takes, and gives back when it
+	// parks or ends with none of its handlers live. A cell's first body word links the next.
+	HdrSpareHandlers = HdrGoCall + 8
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrGoCall + 8
+	HeaderSize = HdrSpareHandlers + 8
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64
