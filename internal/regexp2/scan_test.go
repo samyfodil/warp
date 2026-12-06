@@ -83,6 +83,55 @@ func TestScanSWARDifferential(t *testing.T) {
 	}
 }
 
+// litSet.index against the obvious loop, on all-ASCII subjects and on runes, with sets of every size
+// (past litSetSWARMax the scan filters on the first two runes) over alphabets that mix ASCII and
+// non-ASCII runes, some of whose pairs share a bucket of the pair filter.
+func TestLitSetIndexDifferential(t *testing.T) {
+	rng := rand.New(rand.NewSource(2))
+	alpha := [][]rune{[]rune("ab"), []rune("abc"), []rune("aé"), []rune("aĀ\u0080b"), []rune("x　΁")}
+	rstr := func(a []rune, n int) []rune {
+		r := make([]rune, n)
+		for i := range r {
+			r[i] = a[rng.Intn(len(a))]
+		}
+		return r
+	}
+	for iter := 0; iter < 20000; iter++ {
+		a := alpha[rng.Intn(len(alpha))]
+		lits := make([][]rune, 1+rng.Intn(8))
+		short := rng.Intn(4) == 0
+		for i := range lits {
+			n := 2 + rng.Intn(3)
+			if short {
+				n = 1 + rng.Intn(4)
+			}
+			lits[i] = rstr(a, n)
+		}
+		ls := newLitSet(lits)
+		subj := rstr(a, rng.Intn(140))
+		from := 0
+		if len(subj) > 0 {
+			from = rng.Intn(len(subj) + 1)
+		}
+		want := -1
+		for k := from; k < len(subj) && want < 0; k++ {
+			for _, l := range lits {
+				if len(subj)-k >= len(l) && runesHavePrefix(subj[k:], l) {
+					want = k
+					break
+				}
+			}
+		}
+		sub := &Subject{Runes: subj}
+		if s := string(subj); len(s) == len(subj) {
+			sub.ASCII, sub.IsASCII = s, true
+		}
+		if got := ls.index(sub, from); got != want {
+			t.Fatalf("index(%q, %d) with %q = %d, want %d", string(subj), from, lits, got, want)
+		}
+	}
+}
+
 // BenchmarkLitSetScan is the re_alternation search: three literals over a 204-byte subject whose only
 // occurrence is at the end.
 func BenchmarkLitSetScan(b *testing.B) {

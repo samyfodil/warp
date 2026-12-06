@@ -107,6 +107,13 @@ awtaken:
 	MOVWU const_hkHandlerStack(R1), R9
 	MOVD R9, const_hkDrainHStack(R20)
 	MOVWU const_hkGenHandlers(R6), R9
+	CBNZ R9, awhave
+	MOVWU const_hkSpareHandlers(R1), R9
+	CBZ  R9, awhave
+	ADD  R9, R1, R13
+	MOVWU const_hkCellHeader(R13), R7
+	MOVW R7, const_hkSpareHandlers(R1)
+awhave:
 	MOVW R9, const_hkHandlerStack(R1)
 	MOVWU const_hkGenHandlerSP(R6), R7
 	MOVD ZR, R13
@@ -172,6 +179,15 @@ awdone:
 awstate:
 	MOVW R7, const_hkGenState(R6)
 	MOVWU const_hkHandlerStack(R1), R9
+	MOVWU const_hkHandlerSP(R1), R7
+	CBNZ R7, awgive
+	CBZ  R9, awgive
+	MOVWU const_hkSpareHandlers(R1), R7
+	ADD  R9, R1, R13
+	MOVW R7, const_hkCellHeader(R13)
+	MOVW R9, const_hkSpareHandlers(R1)
+	MOVD ZR, R9
+awgive:
 	MOVW R9, const_hkGenHandlers(R6)
 	MOVWU const_hkHandlerSP(R1), R9
 	MOVW R9, const_hkGenHandlerSP(R6)

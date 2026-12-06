@@ -297,6 +297,14 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1136(DI)
 	LEAQ ·handGetPrivateMethod(SB), AX
 	MOVQ AX, 1144(DI)
+	LEAQ ·handNewRegExp(SB), AX
+	MOVQ AX, 1152(DI)
+	LEAQ ·handDeleteIndex(SB), AX
+	MOVQ AX, 1160(DI)
+	LEAQ ·handToString(SB), AX
+	MOVQ AX, 1168(DI)
+	LEAQ ·handAsyncEnd(SB), AX
+	MOVQ AX, 1176(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -322,6 +330,32 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 #define HANDOFF \
 	SUBQ $const_hkHandoffLen, R11; \
 	JMP  R11
+
+// PRIMSTR leaves in AX the interned string the realm holds for the undefined, null or Boolean at
+// (DI)(slot*1), and hands off for any other kind or while the block is unpublished. It uses BX and R12
+// and the label pstr.
+#define PRIMSTR(slot) \
+	MOVQ (DI)(slot*1), AX; \
+	XORL BX, BX; \
+	CMPQ AX, $const_hkKindUndef; \
+	JEQ  pstr; \
+	INCL BX; \
+	CMPQ AX, $const_hkKindNull; \
+	JEQ  pstr; \
+	CMPQ AX, $const_hkKindBool; \
+	JNE  handoff; \
+	MOVL $const_hkPrimFalse, BX; \
+	CMPQ 8(DI)(slot*1), $0; \
+	JEQ  pstr; \
+	INCL BX; \
+pstr: \
+	MOVL const_hkRealmProtos(SI), R12; \
+	TESTL R12, R12; \
+	JEQ  handoff; \
+	ADDQ SI, R12; \
+	MOVL const_hkPrimStr(R12)(BX*4), AX; \
+	TESTL AX, AX; \
+	JEQ  handoff
 
 // REALMSWAP stores the running realm's header words in its realm table entry from and loads the
 // header words of entry to (hkRealmTab's order, HdrPromiseProto with the stored word), through tmp.
@@ -460,20 +494,40 @@ shdone: \
 	MOVQ t, const_hkScratch2(SI)
 
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / by the selector, or R[b] + 1 (4) or
-// R[b] - 1 (5) for a Number, NaN canonical.
+// R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number (ToNumber runs
+// no code for them), unless a string makes + a concatenation.
 TEXT ·handArith(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R8*1), $0
 	JEQ  numeric
 	// A string + is a concatenation.
 	CMPQ (DI)(R8*1), $const_hkKindString
-	JNE  handoff
+	JNE  bprim
 	MOVQ CX, AX
 	SHRQ $48, AX
 	JNE  handoff
 	JMP  ·handConcat(SB)
+bprim:
+	MOVQ (DI)(R8*1), R12
+	CMPQ R12, $const_hkKindBool
+	JNE  bnull
+	MOVQ 8(DI)(R8*1), R12
+	CVTSQ2SD R12, X0
+	JMP  first
+bnull:
+	CMPQ R12, $const_hkKindNull
+	JNE  bundef
+	XORPS X0, X0
+	JMP  first
+bundef:
+	CMPQ R12, $const_hkKindUndef
+	JNE  handoff
+	MOVQ $0x7FF8000000000000, R12
+	MOVQ R12, X0
+	JMP  first
 numeric:
 	MOVSD 8(DI)(R8*1), X0
+first:
 	MOVQ CX, AX
 	SHRQ $48, AX
 	CMPQ AX, $4
@@ -484,8 +538,26 @@ numeric:
 	JMP  op
 two:
 	CMPQ (DI)(R9*1), $0
-	JNE  handoff
+	JNE  cprim
 	MOVSD 8(DI)(R9*1), X1
+	JMP  op
+cprim:
+	MOVQ (DI)(R9*1), R12
+	CMPQ R12, $const_hkKindBool
+	JNE  cnull
+	MOVQ 8(DI)(R9*1), R12
+	CVTSQ2SD R12, X1
+	JMP  op
+cnull:
+	CMPQ R12, $const_hkKindNull
+	JNE  cundef
+	XORPS X1, X1
+	JMP  op
+cundef:
+	CMPQ R12, $const_hkKindUndef
+	JNE  handoff
+	MOVQ $0x7FF8000000000000, R12
+	MOVQ R12, X1
 op:
 	CMPQ AX, $1
 	JEQ  sub
@@ -915,20 +987,22 @@ handoff:
 
 // handBitwise: R[a] = R[b] op R[c] for two Numbers, op & | ^ << >> >>> by the selector, on ToInt32
 // of each, or ~R[b] (6, c naming b): a truncation outside the int64 range (and NaN, Infinity) hands
-// off.
+// off. A Boolean is its payload and undefined or null 0, ToInt32 of their Numbers.
 TEXT ·handBitwise(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
+	MOVQ $const_hkInt64Invalid, R12
 	CMPQ (DI)(R8*1), $0
-	JNE  handoff
-	CMPQ (DI)(R9*1), $0
-	JNE  handoff
+	JNE  bprim
 	CVTTSD2SQ 8(DI)(R8*1), AX
+	CMPQ AX, R12
+	JEQ  handoff
+second:
+	CMPQ (DI)(R9*1), $0
+	JNE  cprim
 	CVTTSD2SQ 8(DI)(R9*1), R8
-	MOVQ $const_hkInt64Invalid, R9
-	CMPQ AX, R9
+	CMPQ R8, R12
 	JEQ  handoff
-	CMPQ R8, R9
-	JEQ  handoff
+ints:
 	MOVQ CX, R9
 	SHRQ $48, R9
 	MOVQ R8, CX
@@ -969,6 +1043,28 @@ num:
 	MOVQ $0, (DI)(R10*1)
 	MOVSD X0, 8(DI)(R10*1)
 	JMP  R11
+bprim:
+	MOVQ (DI)(R8*1), R13
+	XORL AX, AX
+	CMPQ R13, $const_hkKindUndef
+	JEQ  second
+	CMPQ R13, $const_hkKindNull
+	JEQ  second
+	CMPQ R13, $const_hkKindBool
+	JNE  handoff
+	MOVQ 8(DI)(R8*1), AX
+	JMP  second
+cprim:
+	MOVQ (DI)(R9*1), R13
+	XORL R8, R8
+	CMPQ R13, $const_hkKindUndef
+	JEQ  ints
+	CMPQ R13, $const_hkKindNull
+	JEQ  ints
+	CMPQ R13, $const_hkKindBool
+	JNE  handoff
+	MOVQ 8(DI)(R9*1), R8
+	JMP  ints
 handoff:
 	HANDOFF
 
@@ -2550,16 +2646,14 @@ handoff:
 	HANDOFF
 
 // handGoCall makes in place the call of a host function, entered from handCall with the function
-// cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1). goCall makes it, told the arena and the
-// exit's handoff: past an answer the code goes on at R11, the window and the constant pool moved
-// with the arena; past a decline it makes the exit. The word above the pushes is the return into the
-// trampoline that entered the code, so Go's unwinder walks from goCall through this frame to the
-// trampoline's. In an async function's body (HdrAsyncBodies) that word is handAsyncCall's, which the
-// unwinder cannot walk: the call is made through the exit.
+// cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1), or from
+// handConstruct, handCallJS and handGetterCall with theirs (GoCallLayouts). goCall makes it, told
+// the arena and the exit's handoff: past an answer the code goes on at R11, the window and the
+// constant pool moved with the arena; past a decline it takes the exit, the host call mark set where
+// the exit makes the call or ends it. The word above the pushes is the return into the trampoline
+// that entered the code, so Go's unwinder walks from goCall through this frame to the trampoline's.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
-	CMPW const_hkAsyncBodies(SI), $0
-	JNE  declined
 	PUSHQ R11
 	PUSHQ DX
 	PUSHQ DI
@@ -2584,10 +2678,13 @@ TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	ADDQ R13, DI
 	ADDQ R13, DX
 	TESTB AL, AL
-	JEQ  declined
+	JEQ  out
 	JMP  R11
 declined:
+	TESTB $const_hkGoCallLayouts, (const_hkScratch1+7)(SI)
+	JNE  out
 	MOVB $1, const_hkHostCall(SI)
+out:
 	HANDOFF
 
 // handDefineProp: R[a].name = R[c] as CreateDataProperty, name const b, for a plain, extensible
@@ -3043,7 +3140,15 @@ object:
 	// it is a canonical numeric string.
 	MOVL 8(DI)(R9*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
+	JEQ  flatkey
+	CMPB (SI)(BX*1), $const_hkTagConsString
 	JNE  handoff
+	CMPL const_hkConsRight(SI)(BX*1), $0
+	JNE  handoff
+	MOVL const_hkConsLeft(SI)(BX*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JNE  handoff
+flatkey:
 	MOVWLZX const_hkStrAux(SI)(BX*1), AX
 	TESTL $const_hkStrInterned, AX
 	JEQ  intern
@@ -3280,9 +3385,11 @@ symbol:
 	// A private symbol's element is a hidden own one (privateSymGet).
 	MOVL 8(DI)(R9*1), BX
 	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
-	JNE  handoff
+	JNE  private
 	MOVL $const_hkKeySymbol, CX
 	JMP  keyed
+private:
+	JMP  ·handPrivSymGet(SB)
 number:
 	// R13: the index, from a Number that is one.
 	MOVSD 8(DI)(R9*1), X0
@@ -3455,13 +3562,13 @@ string:
 	MOVL 8(DI)(R8*1), AX
 	CMPB (SI)(AX*1), $const_hkTagString
 	JNE  handoff
+	MOVL const_hkBody(SI)(AX*1), CX
+	CMPQ R13, CX
+	JCC  past
 	MOVWLZX const_hkStrAux(SI)(AX*1), CX
 	ANDL $const_hkAsciiMask, CX
 	CMPL CX, $const_hkAsciiYes
 	JNE  handoff
-	MOVL const_hkBody(SI)(AX*1), CX
-	CMPQ R13, CX
-	JCC  handoff
 	ADDQ R13, AX
 	MOVBLZX const_hkStrBytes(SI)(AX*1), AX
 	MOVL const_hkCharTable(SI), CX
@@ -3474,6 +3581,22 @@ string:
 	MOVQ $const_hkKindString, (DI)(R10*1)
 	MOVQ CX, 8(DI)(R10*1)
 	JMP  R11
+past:
+	// At or past its length in bytes, which no string has fewer of than code units: undefined while
+	// %String.prototype%, a String of "", and its chain hold no indexed property.
+	MOVL const_hkRealmProtos(SI), CX
+	TESTL CX, CX
+	JEQ  handoff
+	MOVL const_hkRealmStringProto(SI)(CX*1), AX
+	TESTL AX, AX
+	JEQ  handoff
+	TESTL $const_hkHasIndexed, const_hkObjFlags(SI)(AX*1)
+	JNE  handoff
+	MOVL const_hkObjProto(SI)(AX*1), CX
+	CMPL const_hkIdxFreeProto(SI), CX
+	JEQ  undefined
+	MOVL CX, AX
+	JMP  chain
 args:
 	// An arguments object's index i: the entry its birth put at i+1 (buildArgsObject), in the direct
 	// block, while that entry is still named i and data, a mapped one's value through its box.
@@ -3652,9 +3775,11 @@ TEXT ·handSetIndex(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  element
 	MOVL 8(DI)(R8*1), BX
 	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
-	JNE  handoff
+	JNE  private
 	MOVL $const_hkKeySymbol, AX
 	JMP  sset
+private:
+	JMP  ·handPrivSymSet(SB)
 name:
 	// So is an interned name, as handSetProp writes a name const, unless it is a canonical numeric string
 	// (an index, whose append the bytecode tier marks): "length" and "return" (any 6-byte name starting
@@ -3662,9 +3787,9 @@ name:
 	// or 9 bytes from 'c', 'a' or 'p' may be a lazy function's tail key (KeyTail).
 	MOVL 8(DI)(R8*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
-	JNE  handoff
+	JNE  internkey
 	TESTW $const_hkStrInterned, const_hkStrAux(SI)(BX*1)
-	JEQ  handoff
+	JEQ  internkey
 	TESTW $const_hkStrCanonNumeric, const_hkStrAux(SI)(BX*1)
 	JNE  handoff
 	XORL AX, AX
@@ -3692,6 +3817,10 @@ tail:
 	JMP  sset
 noappend:
 	ORL  $const_hkKeyNoAppend, AX
+	JMP  sset
+internkey:
+	LEAQ ·handSetIndex(SB), AX
+	JMP  ·handInternKey(SB)
 sset:
 	// The keyed inline cache (hand_arm64.s's handSetIndex): the key's entry R9, taken as a named
 	// site's.
@@ -3977,10 +4106,12 @@ TEXT ·handSetProp(SB), NOSPLIT|NOFRAME, $0-0
 walk:
 	JMP  ·handPropSet(SB)
 length:
-	// "length" (KeyLength) of a genuine array, extensible and unwatched: a packed one with no own
-	// property and a writable length shrinks to a uint32 Number no greater than its length, its
-	// capacity capped there too, as arrayShrinkTo does. A growth and anything else hands off; a
-	// receiver that is no such array takes the ordinary [[Set]]. R10: the elements, R12 the length.
+	// "length" (KeyLength) of a genuine array, extensible and unwatched, whose own properties are
+	// named by no index and whose length is writable: it shrinks to a uint32 Number no greater than its
+	// length, as arrayShrinkTo does. A packed one's capacity is capped there too; in one that may hold
+	// anything but numbers, the slots let go become holes, unless one is an element's descriptor (which
+	// may stop the truncation). A growth and anything else hands off; a receiver that is no such array
+	// takes the ordinary [[Set]]. R10: the elements, R12 the length.
 	MOVQ CX, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9
@@ -3992,13 +4123,9 @@ length:
 	JEQ  walk
 	CMPB (SI)(R10*1), $const_hkTagElements
 	JNE  walk
-	TESTL $(const_hkSetFlags|const_hkObjNonExt), const_hkObjFlags(SI)(AX*1)
-	JNE  handoff
-	CMPL const_hkObjCount(SI)(AX*1), $0
+	TESTL $(const_hkSetFlags|const_hkObjNonExt|const_hkHasIndexed), const_hkObjFlags(SI)(AX*1)
 	JNE  handoff
 	TESTL $const_hkArrayLenRO, const_hkElemFlags(SI)(R10*1)
-	JNE  handoff
-	TESTB $const_hkElemHoley, const_hkElemFmt(SI)(R10*1)
 	JNE  handoff
 	MOVQ CX, R9
 	SHRQ $32, R9
@@ -4019,11 +4146,47 @@ length:
 	JPS  handoff
 	CMPL R12, const_hkElemLength(SI)(R10*1)
 	JHI  handoff
+	TESTB $const_hkElemHoley, const_hkElemFmt(SI)(R10*1)
+	JNE  holey
 	MOVL R12, const_hkElemLength(SI)(R10*1)
 	CMPL R12, const_hkElemCap(SI)(R10*1)
 	JCC  done
 	MOVL R12, const_hkElemCap(SI)(R10*1)
 done:
+	JMP  R11
+holey:
+	// R13: the end of the slots in use, the length or the capacity if less. AX walks from the new
+	// length to it twice: for an element's descriptor, then making each slot a hole.
+	MOVL const_hkElemLength(SI)(R10*1), R13
+	CMPL R13, const_hkElemCap(SI)(R10*1)
+	JLS  scan0
+	MOVL const_hkElemCap(SI)(R10*1), R13
+scan0:
+	MOVQ R12, AX
+scan:
+	CMPQ AX, R13
+	JCC  fill0
+	MOVQ AX, R9
+	SHLQ $4, R9
+	ADDQ R10, R9
+	CMPQ const_hkElemSlots(SI)(R9*1), $const_hkKindElemDesc
+	JEQ  handoff
+	INCQ AX
+	JMP  scan
+fill0:
+	MOVQ R12, AX
+fill:
+	CMPQ AX, R13
+	JCC  cut
+	MOVQ AX, R9
+	SHLQ $4, R9
+	ADDQ R10, R9
+	MOVQ $const_hkKindMissing, const_hkElemSlots(SI)(R9*1)
+	MOVQ $0, const_hkElemSlots+8(SI)(R9*1)
+	INCQ AX
+	JMP  fill
+cut:
+	MOVL R12, const_hkElemLength(SI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -4062,13 +4225,18 @@ TEXT ·handPropSet(SB), NOSPLIT|NOFRAME, $0-0
 object:
 	TESTL $const_hkSetFlags, const_hkObjFlags(SI)(R12*1)
 	JNE  handoff
-	// A promise's named properties are an ordinary object's: its own entries, with no cached index.
+	// A promise's or a regexp's named properties are an ordinary object's (value.NamedOrdinaryCells):
+	// its own entries, with no cached index.
 	MOVL const_hkObjInt(SI)(R12*1), AX
 	TESTL AX, AX
 	JEQ  ordinary
-	CMPB (SI)(AX*1), $const_hkTagPromise
-	JEQ  own
-	JMP  handoff
+	MOVBLZX (SI)(AX*1), AX
+	CMPL AX, $64
+	JCC  handoff
+	MOVQ $const_hkNamedOrdinary, R9
+	BTQ  AX, R9
+	JCC  handoff
+	JMP  own
 ordinary:
 	BTQ  $(48+const_hkKeyComputedBit), CX
 	JCS  own
@@ -4268,12 +4436,17 @@ miss:
 	MOVQ X0, R13
 	TESTQ R13, R13
 	JNE  up
-	// The receiver lacks the key: only a plain object or a promise gains it, checked up its chain.
+	// The receiver lacks the key: only a plain object or a named-ordinary one gains it, checked up
+	// its chain.
 	MOVL const_hkObjInt(SI)(R12*1), AX
 	TESTL AX, AX
 	JEQ  gains
-	CMPB (SI)(AX*1), $const_hkTagPromise
-	JNE  handoff
+	MOVBLZX (SI)(AX*1), AX
+	CMPL AX, $64
+	JCC  handoff
+	MOVQ $const_hkNamedOrdinary, R9
+	BTQ  AX, R9
+	JCC  handoff
 gains:
 	MOVQ X1, CX
 	BTQ  $(48+const_hkNoAppendBit), CX
@@ -5954,8 +6127,9 @@ handoff:
 // allocation buffer. A small join of a non-ASCII or unknown side (whose surrogate seam concatStrRefs
 // repairs), a rope to flatten and a full buffer hand off.
 TEXT ·handConcat(SB), NOSPLIT|NOFRAME, $0-0
+again:
 	CMPQ (DI)(R9*1), $const_hkKindString
-	JNE  handoff
+	JNE  convert
 	// AX: the left string, BX the right; R12, R13 their byte counts.
 	MOVL 8(DI)(R8*1), AX
 	MOVL 8(DI)(R9*1), BX
@@ -6063,6 +6237,68 @@ right:
 	MOVOU (DI)(R9*1), X0
 	MOVOU X0, (DI)(R10*1)
 	JMP  R11
+convert:
+	// The right side is ToString'd into out slot 0, which stands for slot c from here on. A Number
+	// is Number.prototype.toString's answer, entered as a call of it on slot c, returning to
+	// handConcatConv with the operands in the scratch words.
+	MOVQ (DI)(R9*1), AX
+	TESTQ AX, AX
+	JNE  primitive
+	MOVQ R11, const_hkScratch0(SI)
+	MOVQ CX, const_hkScratch1(SI)
+	LEAQ ·handConcatConv(SB), R11
+	ADDQ $const_hkHandoffLen, R11
+	MOVQ R9, R8
+	XORL CX, CX
+	MOVQ const_hkJitCore(SI), AX
+	MOVQ (const_hkGenNumberToString*8)(AX), AX
+	JMP  AX
+primitive:
+	PRIMSTR(R9)
+	OUTSLOT(R13)
+	MOVQ $const_hkKindString, (R13)
+	MOVQ AX, 8(R13)
+	MOVQ R13, R9
+	SUBQ DI, R9
+	JMP  again
+handoff:
+	HANDOFF
+
+// handConcatConv: where the Number's string returns to handConcat: its first HandoffLen bytes are the
+// decline, the handoff of the site handConcat was entered from (the saved return address less
+// HandoffLen: mov r11, [rsi+hkScratch0]; sub r11, 11; jmp r11), the rest takes the answer in out slot 0
+// for slot c and concatenates.
+TEXT ·handConcatConv(SB), NOSPLIT|NOFRAME, $0-0
+	BYTE $0x4C; BYTE $0x8B; BYTE $0x5E; BYTE $const_hkScratch0
+	BYTE $0x49; BYTE $0x83; BYTE $0xEB; BYTE $const_hkHandoffLen
+	BYTE $0x41; BYTE $0xFF; BYTE $0xE3
+	MOVQ const_hkScratch0(SI), R11
+	MOVQ const_hkScratch1(SI), CX
+	SLOTS
+	OUTSLOT(R9)
+	SUBQ DI, R9
+	JMP  ·handConcat(SB)
+
+// handToString: OpToString of a Number, undefined, null or a Boolean, answered in out slot 0, which
+// the template's landing copies into slot a. A Number is Number.prototype.toString's answer, entered as
+// a call of it on slot b with no argument; the others are the realm's interned strings.
+TEXT ·handToString(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	CMPQ (DI)(R8*1), $0
+	JEQ  number
+	PRIMSTR(R8)
+	OUTSLOT(R9)
+	MOVQ $const_hkKindString, (R9)
+	MOVQ AX, 8(R9)
+	JMP  R11
+number:
+	XORL CX, CX
+	MOVQ const_hkJitCore(SI), AX
+	MOVQ (const_hkGenNumberToString*8)(AX), AX
+	JMP  AX
 handoff:
 	HANDOFF
 
@@ -6085,8 +6321,10 @@ TEXT ·handConstruct(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindHost
 	JNE  js
+	MOVQ AX, R9
 	MOVL const_hkFuncFlags(SI)(AX*1), AX
 	SHRL $const_hkNativeShift, AX
+	JEQ  gocall
 	DECL AX
 	CMPL AX, $const_hkHandMapNew
 	JEQ  run
@@ -6107,6 +6345,12 @@ run:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ (R9)(AX*8), R9
 	JMP  R9
+gocall:
+	// Any other host constructor Go makes in place (handGoCall).
+	MOVQ R9, const_hkScratch0(SI)
+	BTSQ $const_hkGoCallConstructBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 js:
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindJS
 	JNE  handoff
@@ -6230,7 +6474,19 @@ TEXT ·handWeakSetNew(SB), NOSPLIT|NOFRAME, $0-0
 // stride, R13 its cell's size) with no iterable (none, undefined or null), constructed (the selector's
 // bit 0): an object of the constructor's own data "prototype" over an empty table of hkHTInitCap
 // buckets and entries, as hostMapCtor's construct makes them, both bumped from the allocation buffer.
-// A call, an iterable, a prototype found elsewhere and a full buffer hand off.
+// new Map(m) and new Set(s) copy the table of m (s) when iterating it and adding each entry is
+// unobservable: m is a Map of the realm's %Map.prototype% with no own property while the Map
+// protocol's latch is clear, its table has no deleted entry, and the new object's prototype is
+// %Map.prototype%, whose "set" is still the intrinsic adder (the realm's copy block, X1).
+// new Map(a) and new Set(a) of an array a read its elements when iterating it is unobservable: a is a
+// genuine array of the realm's %Array.prototype% with no own property while the Array-values
+// protocol's latches are clear (handForOfGuard's), at most hkCollNewMax elements, each present, in a
+// 16-byte or an unboxed double format; a Map's elements are each an array of that prototype with
+// elements 0 and 1 present, and every key but a BigInt, a Smi and a rope not yet flattened hashes in
+// machine code. All of it is checked before anything is written, then the table is allocated with
+// room for the length, so that it never grows, and each entry is inserted as handTable's set does
+// (X0 the elements, X2 the capacity, X3 set). A call, any other iterable, a prototype found
+// elsewhere and a full buffer hand off.
 TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 	BTQ  $48, CX
 	JCC  handoff
@@ -6242,8 +6498,187 @@ TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ R9, $const_hkKindUndef
 	JEQ  empty
 	CMPQ R9, $const_hkKindNull
+	JEQ  empty
+	CMPQ R9, $const_hkKindObject
 	JNE  handoff
+	// X0: the table to copy, R13 its size; X1 the realm's copy block for it.
+	MOVL const_hkRealmProtos(SI), R9
+	TESTL R9, R9
+	JEQ  handoff
+	ADDQ $const_hkCollMap, R9
+	CMPL BX, $const_hkTagMapTable
+	JEQ  block
+	ADDQ $const_hkCollSize, R9
+	CMPL BX, $const_hkTagSetTable
+	JNE  handoff
+block:
+	MOVL 40(DI)(R8*1), AX
+	MOVL const_hkObjInt(SI)(AX*1), R10
+	TESTL R10, R10
+	JEQ  handoff
+	CMPB (SI)(R10*1), $const_hkTagElements
+	JEQ  array
+	MOVL const_hkCollProto(SI)(R9*1), R10
+	TESTL R10, R10
+	JEQ  handoff
+	CMPL const_hkObjProto(SI)(AX*1), R10
+	JNE  handoff
+	CMPL const_hkObjCount(SI)(AX*1), $0
+	JNE  handoff
+	MOVL const_hkCollIterP(SI)(R9*1), R10
+	TESTL $const_hkForOfPatched, const_hkObjFlags(SI)(R10*1)
+	JNE  handoff
+	MOVL const_hkObjInt(SI)(AX*1), AX
+	TESTL AX, AX
+	JEQ  handoff
+	CMPB (SI)(AX*1), BL
+	JNE  handoff
+	CMPL const_hkHTStride(SI)(AX*1), R12
+	JNE  handoff
+	MOVL const_hkHTSize(SI)(AX*1), R10
+	CMPL const_hkHTUsed(SI)(AX*1), R10
+	JNE  handoff
+	MOVL 4(SI)(AX*1), R13
+	MOVQ AX, X0
+	MOVQ R9, X1
+	PXOR X3, X3
+	JMP  proto
+array:
+	// R10: the array's elements, R9 the copy block; the tag and stride wait in hkScratch3, the frame's
+	// displacement in hkScratch2.
+	MOVQ R9, X1
+	MOVQ R8, const_hkScratch2(SI)
+	MOVQ R12, CX
+	SHLQ $32, CX
+	ORQ  BX, CX
+	MOVQ CX, const_hkScratch3(SI)
+	MOVL const_hkRealmProtos(SI), R13
+	MOVL const_hkCollArrProto(SI)(R13*1), R8
+	TESTL R8, R8
+	JEQ  handoff
+	CMPL const_hkObjProto(SI)(AX*1), R8
+	JNE  handoff
+	CMPL const_hkObjCount(SI)(AX*1), $0
+	JNE  handoff
+	MOVL const_hkCollArrIterP(SI)(R13*1), R9
+	TESTL $const_hkForOfLatches, const_hkObjFlags(SI)(R9*1)
+	JNE  handoff
+	MOVL const_hkCollArrIteratorP(SI)(R13*1), R12
+	MOVL const_hkCollArrObjectP(SI)(R13*1), R13
+achain:
+	MOVL const_hkObjProto(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  asource
+	CMPL R9, R12
+	JEQ  achain
+	CMPL R9, R13
+	JEQ  achain
+	JMP  handoff
+asource:
+	// CX: the length; R9 the format; R8 the array prototype of a Map's entries.
+	MOVL const_hkElemLength(SI)(R10*1), CX
+	CMPL CX, const_hkElemCap(SI)(R10*1)
+	JHI  handoff
+	CMPL CX, $const_hkCollNewMax
+	JHI  handoff
+	MOVBLZX const_hkElemFmt(SI)(R10*1), R9
+	CMPQ R9, $const_hkElemFmtHoley
+	JLS  afmt
+	CMPQ R9, $const_hkElemFmtDouble
+	JNE  handoff
+afmt:
+	XORL AX, AX
+aloop:
+	CMPQ AX, CX
+	JEQ  avalid
+	CMPQ R9, $const_hkElemFmtDouble
+	JEQ  adouble
+	MOVQ AX, R13
+	SHLQ $4, R13
+	ADDQ R10, R13
+	MOVQ const_hkElemSlots(SI)(R13*1), R12
+	MOVQ const_hkElemSlots+8(SI)(R13*1), BX
+	CMPL const_hkScratch3(SI), $const_hkTagMapTable
+	JNE  akey
+	// A Map's entry: an array of the prototype whose elements 0 and 1 are present.
+	CMPQ R12, $const_hkKindObject
+	JNE  handoff
+	CMPL const_hkObjProto(SI)(BX*1), R8
+	JNE  handoff
+	MOVL const_hkObjInt(SI)(BX*1), R13
+	TESTL R13, R13
+	JEQ  handoff
+	CMPB (SI)(R13*1), $const_hkTagElements
+	JNE  handoff
+	CMPL const_hkElemLength(SI)(R13*1), $2
+	JCS  handoff
+	CMPL const_hkElemCap(SI)(R13*1), $2
+	JCS  handoff
+	MOVBLZX const_hkElemFmt(SI)(R13*1), R12
+	CMPQ R12, $const_hkElemFmtDouble
+	JEQ  anext
+	CMPQ R12, $const_hkElemFmtHoley
+	JHI  handoff
+	MOVQ const_hkElemSlots+16(SI)(R13*1), R12
+	CMPQ R12, $const_hkKindMissing
+	JEQ  handoff
+	CMPQ R12, $const_hkKindElemDesc
+	JEQ  handoff
+	MOVQ const_hkElemSlots(SI)(R13*1), R12
+	MOVQ const_hkElemSlots+8(SI)(R13*1), BX
+akey:
+	// The key, R12 its kind and BX its payload: present, and one the kernel hashes.
+	CMPQ R12, $const_hkKindMissing
+	JEQ  handoff
+	CMPQ R12, $const_hkKindElemDesc
+	JEQ  handoff
+	CMPQ R12, $const_hkKindBigInt
+	JEQ  handoff
+	CMPQ R12, $const_hkKindSmi
+	JEQ  handoff
+	CMPQ R12, $const_hkKindString
+	JNE  anext
+	CMPB (SI)(BX*1), $const_hkTagConsString
+	JNE  anext
+	CMPL const_hkConsRight(SI)(BX*1), $0
+	JNE  handoff
+	JMP  anext
+adouble:
+	// Unboxed numbers are keys of a Set and never an entry.
+	CMPL const_hkScratch3(SI), $const_hkTagMapTable
+	JEQ  handoff
+anext:
+	INCQ AX
+	JMP  aloop
+avalid:
+	// R13: the capacity, a power of two holding the length, and then the table's size; R12 the stride.
+	MOVQ const_hkScratch3(SI), BX
+	MOVQ BX, R12
+	SHRQ $32, R12
+	MOVL BX, BX
+	MOVQ const_hkScratch2(SI), R8
+	MOVL $const_hkHTInitCap, R13
+acap:
+	CMPQ R13, CX
+	JCC  acapok
+	SHLQ $1, R13
+	JMP  acap
+acapok:
+	MOVQ R13, X2
+	LEAQ 8(R12), R9
+	IMULQ R13, R9
+	ADDQ $const_hkCollTableBase, R9
+	MOVQ R9, R13
+	MOVQ R10, X0
+	MOVL $1, R9
+	MOVQ R9, X3
+	JMP  proto
 empty:
+	PXOR X0, X0
+	PXOR X3, X3
+	MOVL $const_hkHTInitCap, R9
+	MOVQ R9, X2
+proto:
 	// R10: the constructor's own "prototype" (its direct block), an object.
 	MOVL const_hkPrototypeKey(SI), R9
 	TESTL R9, R9
@@ -6269,6 +6704,26 @@ found:
 	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL const_hkPropValue+8(SI)(R10*1), R10
+	MOVQ X0, R9
+	TESTQ R9, R9
+	JEQ  alloc
+	// A copy's adder: the new object's prototype is the block's, whose "set" ("add") entry still holds
+	// the intrinsic.
+	MOVQ X1, AX
+	CMPL const_hkCollProto(SI)(AX*1), R10
+	JNE  handoff
+	MOVL const_hkCollProbe(SI)(AX*1), R9
+	MOVL const_hkCollKey(SI)(AX*1), CX
+	CMPL const_hkProbeName(SI)(R9*1), CX
+	JNE  handoff
+	TESTL $const_hkPropNotData, const_hkProbeFlags(SI)(R9*1)
+	JNE  handoff
+	CMPQ const_hkProbeValue(SI)(R9*1), $const_hkKindFunction
+	JNE  handoff
+	MOVL const_hkCollFn(SI)(AX*1), CX
+	CMPL const_hkProbeValue+8(SI)(R9*1), CX
+	JNE  handoff
+alloc:
 	// AX: the object, R9 the table.
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), R9
@@ -6290,8 +6745,6 @@ zero:
 	JNE  zero
 	MOVL R10, const_hkObjProto(SI)(AX*1)
 	MOVL R9, const_hkObjInt(SI)(AX*1)
-	// The table: its header and body zeroed, then its capacity, bucket count and stride, the buckets
-	// empty.
 	MOVQ R13, CX
 	SHLQ $32, CX
 	ORQ  BX, CX
@@ -6300,24 +6753,358 @@ zero:
 	MOVQ R13, R8
 	SHRQ $3, R8
 	DECQ R8
+	MOVQ X3, R10
+	TESTQ R10, R10
+	JNE  tzero
+	MOVQ X0, R10
+	TESTQ R10, R10
+	JEQ  tzero
+	// A copy: the source's body, its buckets, entries and chains, word for word.
+	ADDQ $8, R10
+tcopy:
+	MOVQ (SI)(R10*1), BX
+	MOVQ BX, (SI)(CX*1)
+	ADDQ $8, R10
+	ADDQ $8, CX
+	DECQ R8
+	JNE  tcopy
+	JMP  done
+	// The table: its header and body zeroed, then its capacity (X2), bucket count and stride, the
+	// buckets empty.
 tzero:
 	MOVQ $0, (SI)(CX*1)
 	ADDQ $8, CX
 	DECQ R8
 	JNE  tzero
-	MOVL $const_hkHTInitCap, const_hkHTDataCap(SI)(R9*1)
-	MOVL $const_hkHTInitCap, const_hkHTBucketCnt(SI)(R9*1)
+	MOVQ X2, R10
+	MOVL R10, const_hkHTDataCap(SI)(R9*1)
+	MOVL R10, const_hkHTBucketCnt(SI)(R9*1)
 	MOVL R12, const_hkHTStride(SI)(R9*1)
 	LEAQ const_hkHTBuckets(R9), CX
-	MOVL $const_hkHTInitCap, R8
+	MOVQ R10, R8
 buckets:
 	MOVL $-1, (SI)(CX*1)
 	ADDQ $4, CX
 	DECQ R8
 	JNE  buckets
+done:
+	MOVQ X3, R10
+	TESTQ R10, R10
+	JNE  fill
 	OUTSLOT(CX)
 	MOVQ $const_hkKindObject, (CX)
 	MOVQ AX, 8(CX)
+	JMP  R11
+fill:
+	// The array's entries in order, as handTable's set makes them: AX the table, BX its stride;
+	// hkScratch0 keeps the object, hkScratch2 the index and hkScratch3 the elements. A Map's value is
+	// held in X1 (kind) and X2 (payload), the key in R12 and R13.
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ X0, R10
+	MOVQ R10, const_hkScratch3(SI)
+	MOVQ $0, const_hkScratch2(SI)
+	MOVQ R12, BX
+	MOVQ R9, AX
+floop:
+	MOVQ const_hkScratch3(SI), R10
+	MOVQ const_hkScratch2(SI), R9
+	CMPL R9, const_hkElemLength(SI)(R10*1)
+	JEQ  fdone
+	MOVBLZX const_hkElemFmt(SI)(R10*1), R8
+	CMPQ R8, $const_hkElemFmtDouble
+	JEQ  fdouble
+	SHLQ $4, R9
+	ADDQ R10, R9
+	MOVQ const_hkElemSlots(SI)(R9*1), R12
+	MOVQ const_hkElemSlots+8(SI)(R9*1), R13
+	JMP  fgot
+fdouble:
+	SHLQ $3, R9
+	ADDQ R10, R9
+	XORL R12, R12
+	MOVQ const_hkElemSlots8(SI)(R9*1), R13
+fgot:
+	CMPQ BX, $const_hkHTMapStride
+	JNE  fkey
+	MOVL const_hkObjInt(SI)(R13*1), R10
+	MOVBLZX const_hkElemFmt(SI)(R10*1), R8
+	CMPQ R8, $const_hkElemFmtDouble
+	JEQ  fpair
+	MOVQ const_hkElemSlots+16(SI)(R10*1), R8
+	MOVQ R8, X1
+	MOVQ const_hkElemSlots+24(SI)(R10*1), R8
+	MOVQ R8, X2
+	MOVQ const_hkElemSlots(SI)(R10*1), R12
+	MOVQ const_hkElemSlots+8(SI)(R10*1), R13
+	JMP  fkey
+fpair:
+	PXOR X1, X1
+	MOVQ const_hkElemSlots8+8(SI)(R10*1), R8
+	MOVQ R8, X2
+	XORL R12, R12
+	MOVQ const_hkElemSlots8(SI)(R10*1), R13
+fkey:
+	TESTQ R12, R12
+	JEQ  fnumber
+	CMPQ R12, $const_hkKindString
+	JEQ  fstring
+	MOVQ R12, R9
+	MOVQ R9, R10
+	SHRQ $33, R10
+	XORQ R10, R9
+	MOVQ $const_hkMix64, R10
+	IMULQ R10, R9
+	MOVQ R9, R10
+	SHRQ $33, R10
+	XORQ R10, R9
+	MOVQ R13, CX
+	MOVQ CX, R10
+	SHRQ $33, R10
+	XORQ R10, CX
+	MOVQ $const_hkMix64, R10
+	IMULQ R10, CX
+	MOVQ CX, R10
+	SHRQ $33, R10
+	XORQ R10, CX
+	XORQ CX, R9
+	JMP  fbucket
+fnumber:
+	MOVQ R13, X0
+	UCOMISD X0, X0
+	JPS  fnan
+	XORPS X4, X4
+	UCOMISD X4, X0
+	JNE  fbits
+	XORL R13, R13
+	XORL R9, R9
+	JMP  fbucket
+fnan:
+	MOVL $0x7ff80000, R9
+	JMP  fbucket
+fbits:
+	MOVQ R13, R9
+	MOVQ R9, R10
+	SHRQ $33, R10
+	XORQ R10, R9
+	MOVQ $const_hkMix64, R10
+	IMULQ R10, R9
+	MOVQ R9, R10
+	SHRQ $33, R10
+	XORQ R10, R9
+	JMP  fbucket
+fstring:
+	CMPB (SI)(R13*1), $const_hkTagConsString
+	JNE  fsflat
+	MOVL const_hkConsLeft(SI)(R13*1), R13
+fsflat:
+	MOVL const_hkBody(SI)(R13*1), CX
+	LEAQ const_hkStrBytes(SI)(R13*1), R10
+	MOVL $const_hkFNVBasis, R9
+ffnv:
+	TESTQ CX, CX
+	JEQ  fbucket
+	MOVBLZX (R10), R8
+	XORL R8, R9
+	IMUL3L $const_hkFNVPrime, R9, R9
+	INCQ R10
+	DECQ CX
+	JMP  ffnv
+fbucket:
+	// R9 the data region, R10 the chains, CX the entry's index, R8 its offset.
+	MOVL const_hkHTBucketCnt(SI)(AX*1), CX
+	LEAL -1(CX), R10
+	ANDL R10, R9
+	LEAQ const_hkHTBuckets(AX)(R9*4), R10
+	MOVQ R10, const_hkScratch1(SI)
+	LEAL (const_hkHTHeaderSize+7)(CX*4), R9
+	ANDL $-8, R9
+	ADDQ AX, R9
+	ADDQ $const_hkBody, R9
+	MOVL const_hkHTDataCap(SI)(AX*1), R10
+	IMULQ BX, R10
+	ADDQ R9, R10
+	MOVQ const_hkScratch1(SI), CX
+	MOVL (SI)(CX*1), CX
+fchain:
+	CMPL CX, $-1
+	JEQ  fabsent
+	MOVQ CX, R8
+	IMULQ BX, R8
+	ADDQ R9, R8
+	CMPQ (SI)(R8*1), R12
+	JNE  fnextlink
+	CMPQ 8(SI)(R8*1), R13
+	JEQ  fhit
+	TESTQ R12, R12
+	JEQ  fnumeq
+	CMPQ R12, $const_hkKindString
+	JEQ  fstreq
+	JMP  fnextlink
+fnumeq:
+	// Two Numbers with other bits are SameValueZero only as two NaNs.
+	MOVQ 8(SI)(R8*1), X4
+	UCOMISD X4, X4
+	JPC  fnextlink
+	UCOMISD X0, X0
+	JPS  fhit
+	JMP  fnextlink
+fstreq:
+	// The stored string, flat as every one this loop stores is, against the key's; X4-X7 keep the
+	// index, the chains, the stride and the data region meanwhile.
+	MOVQ CX, X4
+	MOVQ R10, X5
+	MOVQ BX, X6
+	MOVQ R9, X7
+	MOVL 8(SI)(R8*1), R10
+	MOVWLZX const_hkStrAux(SI)(R10*1), CX
+	ANDW const_hkStrAux(SI)(R13*1), CX
+	TESTL $const_hkStrInterned, CX
+	JNE  fstne
+	MOVL const_hkBody(SI)(R10*1), CX
+	CMPL CX, const_hkBody(SI)(R13*1)
+	JNE  fstne
+	LEAQ const_hkStrBytes(SI)(R10*1), R10
+	LEAQ const_hkStrBytes(SI)(R13*1), BX
+fstcmp8:
+	CMPQ CX, $8
+	JB   fstcmp1
+	MOVQ (R10), R9
+	CMPQ R9, (BX)
+	JNE  fstne
+	ADDQ $8, R10
+	ADDQ $8, BX
+	SUBQ $8, CX
+	JMP  fstcmp8
+fstcmp1:
+	TESTQ CX, CX
+	JEQ  fsteq
+	MOVBLZX (R10), R9
+	CMPB R9, (BX)
+	JNE  fstne
+	INCQ R10
+	INCQ BX
+	DECQ CX
+	JMP  fstcmp1
+fsteq:
+	MOVQ X4, CX
+	MOVQ X5, R10
+	MOVQ X6, BX
+	MOVQ X7, R9
+	JMP  fhit
+fstne:
+	MOVQ X4, CX
+	MOVQ X5, R10
+	MOVQ X6, BX
+	MOVQ X7, R9
+fnextlink:
+	LEAQ (R10)(CX*4), CX
+	MOVL (SI)(CX*1), CX
+	JMP  fchain
+fhit:
+	// A Map's value is overwritten, a Set has nothing to write.
+	CMPQ BX, $const_hkHTMapStride
+	JNE  fnext
+	MOVQ X1, R9
+	MOVQ R9, 16(SI)(R8*1)
+	MOVQ X2, R9
+	MOVQ R9, 24(SI)(R8*1)
+	JMP  fnext
+fabsent:
+	MOVL const_hkHTUsed(SI)(AX*1), CX
+	MOVQ CX, R8
+	IMULQ BX, R8
+	ADDQ R9, R8
+	MOVQ R12, (SI)(R8*1)
+	MOVQ R13, 8(SI)(R8*1)
+	CMPQ BX, $const_hkHTMapStride
+	JNE  flink
+	MOVQ X1, R12
+	MOVQ R12, 16(SI)(R8*1)
+	MOVQ X2, R12
+	MOVQ R12, 24(SI)(R8*1)
+flink:
+	MOVQ const_hkScratch1(SI), R9
+	MOVL (SI)(R9*1), R12
+	LEAQ (R10)(CX*4), R13
+	MOVL R12, (SI)(R13*1)
+	MOVL CX, (SI)(R9*1)
+	INCL CX
+	MOVL CX, const_hkHTUsed(SI)(AX*1)
+	INCL const_hkHTSize(SI)(AX*1)
+fnext:
+	INCQ const_hkScratch2(SI)
+	JMP  floop
+fdone:
+	OUTSLOT(CX)
+	MOVQ $const_hkKindObject, (CX)
+	MOVQ const_hkScratch0(SI), AX
+	MOVQ AX, 8(CX)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handNewRegExp: R[a] = the RegExp object a literal evaluates to, as reLitObject makes it: an object of
+// the realm's %RegExp.prototype% over the literal's shared cell, found in the VM's literal table by the
+// pattern and flags constants b and c, with its own lastIndex 0. A literal the table lacks, a realm
+// with no table or no %RegExp.prototype% and a full buffer hand off.
+TEXT ·handNewRegExp(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVL const_hkRealmProtos(SI), R12
+	TESTL R12, R12
+	JEQ  handoff
+	MOVL const_hkReLit(SI)(R12*1), R13
+	TESTL R13, R13
+	JEQ  handoff
+	MOVL 8(DX)(R8*1), AX
+	MOVL 8(DX)(R9*1), BX
+	// R8: value.ReLitHash(AX, BX), then the slot index.
+	IMUL3L $const_hkReLitHashK, AX, R8
+	XORL BX, R8
+	MOVL R8, R9
+	SHRL $15, R9
+	XORL R9, R8
+	MOVL const_hkReLitMask(SI)(R13*1), CX
+probe:
+	ANDL CX, R8
+	LEAQ (R8)(R8*2), R9
+	LEAQ const_hkReLitSlots(R13)(R9*4), R9
+	CMPL (SI)(R9*1), AX
+	JNE  other
+	CMPL 4(SI)(R9*1), BX
+	JEQ  hit
+	JMP  next
+other:
+	CMPL (SI)(R9*1), $0
+	JEQ  handoff
+next:
+	INCL R8
+	JMP  probe
+hit:
+	MOVL const_hkReLitCell(SI)(R9*1), BX
+	MOVL const_hkReProto(SI)(R12*1), R8
+	TESTL R8, R8
+	JEQ  handoff
+	MOVL const_hkReLitLast(SI)(R13*1), R9
+	TESTL R9, R9
+	JEQ  handoff
+	MOVQ const_hkHeapNext(SI), AX
+	LEAQ const_hkExoObjTotal(AX), CX
+	CMPQ CX, const_hkHeapLimit(SI)
+	JHI  handoff
+	MOVQ CX, const_hkHeapNext(SI)
+	MOVQ $const_hkExoObjHeader, CX
+	MOVQ CX, (SI)(AX*1)
+	MOVQ $1, const_hkObjCount(SI)(AX*1) // one property, no object flags
+	MOVQ $0, 16(SI)(AX*1)
+	MOVQ $0, 24(SI)(AX*1)
+	MOVL R8, const_hkObjProto(SI)(AX*1)
+	MOVL BX, const_hkObjInt(SI)(AX*1)
+	MOVL R9, const_hkEntriesStart(SI)(AX*1)
+	MOVL $const_hkPropWritable, const_hkEntriesStart+4(SI)(AX*1)
+	MOVQ $const_hkKindNumber, const_hkEntriesStart+const_hkPropValue(SI)(AX*1)
+	MOVQ $0, const_hkEntriesStart+const_hkPropValue+8(SI)(AX*1)
+	MOVQ $const_hkKindObject, (DI)(R10*1)
+	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF
@@ -6815,6 +7602,8 @@ kernel:
 	// Any other getter with a generated kernel (docs/76), which leaves the scratch words alone, runs it
 	// as a call of no arguments with this R[b], returning to handGetterKernelRet, the read's resume
 	// kept in mem.HdrScratch2; a global's getter hands off.
+	TESTL R10, R10
+	JEQ  gocall
 	CMPL R10, $const_hkNumHand
 	JLS  handoff
 	BTQ  $const_hkOpsGlobal, CX
@@ -6829,6 +7618,15 @@ kernel:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ -8(R9)(AX*8), R9
 	JMP  R9
+gocall:
+	// A getter with no kernel is made in place (GoCallGetter); a global's hands off.
+	BTQ  $const_hkOpsGlobal, CX
+	JCS  handoff
+	MOVQ AX, const_hkScratch0(SI)
+	MOVL CX, CX
+	BTSQ $const_hkGoCallGetterBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 fieldget:
 	JMP  ·handFieldGet(SB)
 fieldread:
@@ -7018,7 +7816,8 @@ handoff:
 
 // handCallJS: the call of the JavaScript function in X3 with this in X2 and the c arguments from
 // R8+32 (a displacement from the window), as handCall's JS arm makes it: the forwarding builtins'
-// (Function.prototype.call and apply, Reflect.apply) last act. Any callee handCall's JS arm would
+// (Function.prototype.call and apply, Reflect.apply) last act. A host function with no kernel of its
+// own Go calls in place (handGoCall), this in the out slot. Any other callee handCall's arms would
 // not enter hands off, nothing written but the scratch words.
 TEXT ·handCallJS(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ X3, AX
@@ -7366,9 +8165,27 @@ fcell:
 	CMPB (SI)(AX*1), $const_hkTagFuncCell
 	JNE  handoff
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindJS
-	JNE  handoff
+	JNE  host
 	MOVL const_hkFuncTarget(SI)(AX*1), AX
 	JMP  fnid
+host:
+	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindHost
+	JNE  handoff
+	MOVL const_hkFuncFlags(SI)(AX*1), R9
+	SHRL $const_hkNativeShift, R9
+	JNE  handoff
+	MOVQ CX, R9
+	SHRQ $48, R9
+	JNE  handoff
+	MOVQ AX, const_hkScratch0(SI)
+	OUTSLOT(R9)
+	MOVOU X2, (R9)
+	LEAQ 32(DI)(R8*1), R9
+	SUBQ SI, R9
+	MOVQ R9, const_hkScratch2(SI)
+	BTSQ $const_hkGoCallForwardBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 handoff:
 	HANDOFF
 
@@ -8144,15 +8961,18 @@ TEXT ·handIn(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ AX, $const_hkKindFunction
 	JNE  handoff
 object:
-	CMPQ (DI)(R8*1), $const_hkKindString
+	MOVQ (DI)(R8*1), AX
+	CMPQ AX, $const_hkKindSymbol
+	JEQ  symbol
+	CMPQ AX, $const_hkKindString
 	JNE  handoff
 	MOVL 8(DI)(R9*1), R12
 	MOVL 8(DI)(R8*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
-	JNE  handoff
+	JNE  internkey
 	MOVWLZX const_hkStrAux(SI)(BX*1), AX
 	TESTL $const_hkStrInterned, AX
-	JEQ  handoff
+	JEQ  internkey
 	// Selector bit 0 is OpForInAlive's: a proxy on c's chain hands off (hand_arm64.s's handIn).
 	BTQ  $48, CX
 	JCC  keyok
@@ -8221,6 +9041,19 @@ walk:
 	MOVQ CX, X1
 	XORL R13, R13
 	JMP  ·handPropWalk(SB)
+symbol:
+	// A symbol key: a private one's element is a hidden own one, a public one a walk with keySymbol.
+	MOVL 8(DI)(R8*1), BX
+	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
+	JNE  private
+	MOVL 8(DI)(R9*1), R12
+	MOVL $(const_hkKeyComputed|const_hkKeySymbol|const_hkKeyHas), AX
+	JMP  walk
+private:
+	JMP  ·handPrivSymHas(SB)
+internkey:
+	LEAQ ·handIn(SB), AX
+	JMP  ·handInternKey(SB)
 handoff:
 	HANDOFF
 
@@ -8469,8 +9302,12 @@ TEXT ·handAddPrivate(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
-	CMPQ (DI)(R8*1), $const_hkKindString
+	MOVQ (DI)(R8*1), AX
+	CMPQ AX, $const_hkKindString
+	JEQ  keykind
+	CMPQ AX, $const_hkKindSymbol
 	JNE  handoff
+keykind:
 	MOVQ 8(DI)(R10*1), AX
 	CMPL const_hkObjInt(SI)(AX*1), $0
 	JNE  handoff
@@ -8646,6 +9483,288 @@ absent:
 	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
 	JHI  handoff
 no:
+	XORL AX, AX
+answer:
+	MOVQ X0, R10
+	MOVQ $const_hkKindBool, (DI)(R10*1)
+	MOVQ AX, 8(DI)(R10*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handInternKey: hand_arm64.s's, the kernel to enter again in AX, the key's slot at displacement R8, and
+// R13 (handIn's function-meta cell) kept.
+TEXT ·handInternKey(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ AX, X0
+	MOVQ CX, X1
+	MOVQ R8, X5
+	MOVL 8(DI)(R8*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JEQ  flat
+	CMPB (SI)(BX*1), $const_hkTagConsString
+	JNE  handoff
+	CMPL const_hkConsRight(SI)(BX*1), $0
+	JNE  handoff
+	MOVL const_hkConsLeft(SI)(BX*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JNE  handoff
+flat:
+	TESTW $const_hkStrInterned, const_hkStrAux(SI)(BX*1)
+	JNE  resolved
+	// The intern table probed as handGetIndex's intern does: R10 the table, AX the hash, R9 the
+	// bucket, R12 the probes left; X2-X4 keep those three over a compare.
+	MOVL const_hkInternHash(SI), R10
+	TESTL R10, R10
+	JEQ  handoff
+	MOVL const_hkBody(SI)(BX*1), CX
+	LEAQ const_hkStrBytes(SI)(BX*1), R8
+	MOVL $const_hkFNVBasis, AX
+ihash:
+	TESTQ CX, CX
+	JEQ  iprobe
+	MOVBLZX (R8), R9
+	XORL R9, AX
+	IMUL3L $const_hkFNVPrime, AX, AX
+	INCQ R8
+	DECQ CX
+	JMP  ihash
+iprobe:
+	MOVL const_hkIHCap(SI)(R10*1), R12
+	LEAL -1(R12), R9
+	ANDL AX, R9
+ibucket:
+	TESTL R12, R12
+	JEQ  handoff
+	LEAQ const_hkIHBuckets(R10)(R9*8), R8
+	MOVL 4(SI)(R8*1), CX
+	TESTL CX, CX
+	JEQ  handoff
+	CMPL (SI)(R8*1), AX
+	JNE  inext
+	MOVL const_hkBody(SI)(CX*1), R8
+	CMPL R8, const_hkBody(SI)(BX*1)
+	JNE  inext
+	MOVQ AX, X2
+	MOVQ R9, X3
+	MOVQ R12, X4
+	LEAQ const_hkStrBytes(SI)(CX*1), AX
+	LEAQ const_hkStrBytes(SI)(BX*1), R9
+icmp:
+	TESTQ R8, R8
+	JEQ  ifound
+	MOVBLZX (AX), R12
+	CMPB R12, (R9)
+	JNE  imiss
+	INCQ AX
+	INCQ R9
+	DECQ R8
+	JMP  icmp
+imiss:
+	MOVQ X2, AX
+	MOVQ X3, R9
+	MOVQ X4, R12
+inext:
+	INCL R9
+	MOVL const_hkIHCap(SI)(R10*1), R8
+	DECL R8
+	ANDL R8, R9
+	DECL R12
+	JMP  ibucket
+ifound:
+	MOVL CX, BX
+	TESTW $const_hkStrInterned, const_hkStrAux(SI)(BX*1)
+	JEQ  handoff
+resolved:
+	MOVQ X1, CX
+	MOVQ X5, R8
+	MOVL BX, 8(DI)(R8*1)
+	MOVQ X0, AX
+	JMP  AX
+handoff:
+	HANDOFF
+
+// handDeleteIndex: R[a] = delete R[b][R[c]] for a plain object b (no internal cell, no extension block,
+// no watched, chain-link, scope, non-extensible or module-namespace flag) and an interned name that is
+// not a canonical numeric string, or a public symbol: true when it has no such own property; else its
+// entry, when configurable, shifted out of the direct block as heap.Heap.RemoveEntry shifts it (the
+// shape returns to its parent for the last entry and is dropped for any other, the summary of the
+// names is forgotten), into an object young or already remembered. A non-configurable property, an
+// exotic or hashed object and every other receiver or key hand off.
+TEXT ·handDeleteIndex(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	MOVQ (DI)(R9*1), AX
+	CMPQ AX, $const_hkKindSymbol
+	JEQ  symbol
+	CMPQ AX, $const_hkKindString
+	JNE  handoff
+	MOVL 8(DI)(R9*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JNE  internkey
+	MOVWLZX const_hkStrAux(SI)(BX*1), AX
+	TESTL $const_hkStrInterned, AX
+	JEQ  internkey
+	TESTL $const_hkStrCanonNumeric, AX
+	JNE  handoff
+	JMP  object
+internkey:
+	MOVQ R9, R8
+	LEAQ ·handDeleteIndex(SB), AX
+	JMP  ·handInternKey(SB)
+symbol:
+	MOVL 8(DI)(R9*1), BX
+	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
+	JNE  handoff
+object:
+	MOVL 8(DI)(R8*1), R12
+	TESTL $(const_hkDefineFlags|const_hkChainLink|const_hkObjNamespace), const_hkObjFlags(SI)(R12*1)
+	JNE  handoff
+	CMPL const_hkObjInt(SI)(R12*1), $0
+	JNE  handoff
+	CMPL const_hkObjNext(SI)(R12*1), $0
+	JNE  handoff
+	MOVL const_hkObjCount(SI)(R12*1), R13
+	LEAQ const_hkEntriesStart(R12), CX
+	XORL AX, AX
+scan:
+	CMPL AX, R13
+	JCC  absent
+	CMPL (SI)(CX*1), BX
+	JNE  next
+	TESTL $const_hkPropHidden, 4(SI)(CX*1)
+	JEQ  found
+next:
+	ADDQ $const_hkPropEntry, CX
+	INCL AX
+	JMP  scan
+absent:
+	MOVQ $const_hkKindBool, (DI)(R10*1)
+	MOVQ $1, 8(DI)(R10*1)
+	JMP  R11
+found:
+	TESTL $const_hkPropConfigurable, 4(SI)(CX*1)
+	JEQ  handoff
+	MOVL const_hkSweepMirror(SI), R8
+	TESTL R8, R8
+	JEQ  handoff
+	MOVL const_hkTenure(SI)(R8*1), R8
+	CMPQ R12, R8
+	JCC  gated
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
+	JEQ  handoff
+gated:
+	LEAL -1(R13), BX
+	MOVL const_hkObjShape(SI)(R12*1), R8
+	TESTL R8, R8
+	JEQ  shift
+	CMPL AX, BX
+	JNE  demote
+	MOVL const_hkShapeParent(SI)(R8*1), R8
+	JMP  setshape
+demote:
+	XORL R8, R8
+setshape:
+	MOVL R8, const_hkObjShape(SI)(R12*1)
+shift:
+	CMPL AX, BX
+	JCC  clear
+	MOVQ const_hkPropEntry(SI)(CX*1), R8
+	MOVQ R8, (SI)(CX*1)
+	MOVOU (const_hkPropEntry+const_hkPropValue)(SI)(CX*1), X0
+	MOVOU X0, const_hkPropValue(SI)(CX*1)
+	ADDQ $const_hkPropEntry, CX
+	INCL AX
+	JMP  shift
+clear:
+	MOVQ $0, (SI)(CX*1)
+	PXOR X0, X0
+	MOVOU X0, const_hkPropValue(SI)(CX*1)
+	MOVL BX, const_hkObjCount(SI)(R12*1)
+	ANDL $const_hkNamesKeep, const_hkObjFlags(SI)(R12*1)
+	MOVQ $const_hkKindBool, (DI)(R10*1)
+	MOVQ $1, 8(DI)(R10*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handPrivSymGet: handGetIndex's read of a private symbol, as privateSymGet reads it: the value in the
+// box of the object's or function's own private element keyed by the symbol, found by a walk of its
+// first hkPrivScanMax entries, undefined when it has none and no more entries than that. The chain, an
+// accessor and a proxy's trap are never asked.
+TEXT ·handPrivSymGet(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVQ R10, X0
+	MOVQ R8, X2
+	MOVL 8(DI)(R9*1), BX
+	MOVL 8(DI)(R8*1), R12
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
+	JNE  handoff
+	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
+	MOVOU const_hkBody(SI)(AX*1), X1
+	MOVQ X0, R10
+	MOVOU X1, (DI)(R10*1)
+	JMP  R11
+absent:
+	MOVQ X2, R8
+	MOVL 8(DI)(R8*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
+	MOVQ X0, R10
+	MOVQ $const_hkKindUndef, (DI)(R10*1)
+	MOVQ $0, 8(DI)(R10*1)
+	JMP  R11
+handoff:
+	HANDOFF
+
+// handPrivSymSet: handSetIndex's write of a private symbol, as privateSymPut writes it, to an object:
+// into the box of its own private element, as handSetPrivate stores into one; with none among its first
+// hkPrivScanMax entries and no more than that, handAddPrivate's append. The element is added whatever
+// the object's extensibility, which handAddPrivate refuses by handing off.
+TEXT ·handPrivSymSet(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	CMPQ (DI)(R10*1), $const_hkKindObject
+	JNE  handoff
+	MOVQ CX, X1
+	MOVQ R9, X0
+	MOVQ R10, X2
+	MOVL 8(DI)(R8*1), BX
+	MOVL 8(DI)(R10*1), R12
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	CMPQ const_hkPropValue(SI)(R10*1), $const_hkKindBox
+	JNE  handoff
+	MOVL (const_hkPropValue+8)(SI)(R10*1), AX
+	MOVQ X0, R8
+	STOREBOX
+absent:
+	MOVQ X2, R10
+	MOVL 8(DI)(R10*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
+	MOVQ X1, CX
+	JMP  ·handAddPrivate(SB)
+
+// handPrivSymHas: handIn's test of a private symbol, as privateSymHas tests it, of an object or
+// function: whether it has an own private element keyed by the symbol, found as handPrivSymGet finds
+// it.
+TEXT ·handPrivSymHas(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	MOVQ R10, X0
+	MOVQ R9, X2
+	MOVL 8(DI)(R8*1), BX
+	MOVL 8(DI)(R9*1), R12
+	PROPSCAN(const_hkPropHidden, const_hkPropPrivate, absent)
+found:
+	MOVL $1, AX
+	JMP  answer
+absent:
+	MOVQ X2, R9
+	MOVL 8(DI)(R9*1), R12
+	CMPL const_hkObjCount(SI)(R12*1), $const_hkPrivScanMax
+	JHI  handoff
 	XORL AX, AX
 answer:
 	MOVQ X0, R10

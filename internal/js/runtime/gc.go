@@ -158,6 +158,7 @@ func (vm *VM) markRootSet() {
 	for _, fn := range vm.promiseHooks {
 		vm.markReachable(fn)
 	}
+	vm.markSpareHandlers()
 	// Microtask queue (TagReaction FIFO).
 	for r := vm.jobHead(); r != 0; r = vm.readU32(r, value.ReactNextOff) {
 		vm.markReaction(r)
@@ -168,6 +169,11 @@ func (vm *VM) markRootSet() {
 	// livePromCells field comments in vm.go for the silent-tail-loss this prevents).
 	for _, r := range vm.liveReacts {
 		vm.markReaction(r)
+	}
+	for _, st := range vm.drains {
+		if r := uint32(st.React); r != 0 {
+			vm.markReaction(r)
+		}
 	}
 	for _, c := range vm.livePromCells {
 		vm.markReachable(vm.promiseObj(c))
@@ -215,7 +221,13 @@ func (vm *VM) markRootSet() {
 	if vm.gcLowered != nil {
 		lowered = vm.gcLowered.Frames
 		vm.markCarried(vm.gcLowered.Carried)
+		for _, c := range vm.gcLowered.Charges {
+			vm.markAsyncCharge(mem.Ref(c))
+		}
 	}
+	// The running handler stack, which an async body with a try runs on unpinned: only the header
+	// names it while the body runs.
+	vm.mem.Mark(mem.Ref(vm.handlerStack()))
 	vm.mem.WalkFrames(func(frame mem.Ref, n uint32) {
 		// A native frame running bytecode is walked over its bytecode window (deoptFrame).
 		if s, ok := vm.deoptSlots(frame); ok {

@@ -408,6 +408,21 @@ const (
 	// private getter returns.
 	HandHasPrivate
 	HandGetPrivateMethod
+	// HandNewRegExp is OpNewRegExp, slot a a new RegExp object of the literal whose pattern and flags
+	// are constants b and c.
+	HandNewRegExp
+	// HandDeleteIndex is OpDeleteIndex, slot a whether deleting the own property keyed by slot c from
+	// the plain object in slot b succeeded: the entry shifted out of its direct block.
+	HandDeleteIndex
+	// HandToString is OpToString of a Number, undefined, null or a Boolean into out slot 0, the
+	// template's landing copying it into slot a: a Number goes to GenNumberToString, the others to the
+	// realm's interned strings.
+	HandToString
+	// HandAsyncEnd is the end of an async function's first segment that the call kernel entered
+	// (handAsyncCall: its frame's record names the call's charge frame, AsyncCall*), from its return
+	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
+	// word1 in R10 (arm64 R6).
+	HandAsyncEnd
 	NumHand
 )
 
@@ -442,6 +457,7 @@ type Unit struct {
 	IterScratch uint32 // the scratch iterator result's mirror (bytecode.Artifact.IterScratchMirrorConst)
 	TypeofTable uint32 // the kind→typeof-name table (bytecode.Artifact.TypeofTableConst)
 	FoldTable   uint32 // the builtin fold table (bytecode.Artifact.IntrinsicFoldTableConst)
+	PushTable   uint32 // the intrinsic ref table (bytecode.Artifact.IntrinsicPushTableConst)
 	WideConsts  uint32 // the first wide constant (bytecode.Artifact.WideConstBase)
 }
 
@@ -697,7 +713,6 @@ const (
 	hkCurrent      = mem.HdrCurrent
 	hkRealm        = mem.HdrRealmID
 	hkHostCall     = mem.HdrHostCall
-	hkAsyncBodies  = mem.HdrAsyncBodies
 	hkGlobalVal    = mem.HdrGlobalThisPayload
 	hkScratch0     = mem.HdrScratch0
 	hkScratch1     = mem.HdrScratch1
@@ -773,6 +788,8 @@ const (
 	hkPropWritable = value.PropWritable
 	hkSetFlags     = value.ObjModuleNamespace | value.ObjWatched
 	hkObjWatched   = value.ObjWatched
+	// The internal cells whose objects' named properties are their own entries, as a plain object's.
+	hkNamedOrdinary = value.NamedOrdinaryCells
 	// A function's birth: its object's and FuncCell's sizes and headers, Function.prototype, the
 	// function-meta cell's keys and names, a length or name entry's flags (configurable) in its name
 	// word's high half, the lazy-tail flag.
@@ -904,23 +921,27 @@ const (
 	hkExtEntries      = mem.CellHeaderSize + value.ExtEntriesOff
 	// hkWalkArms marks handPropWalk's depth register for a walk that starts at a primitive's
 	// prototype, depth 1, whose proto arms it probes before the level's own entries.
-	hkWalkArmsBit   = 8
-	hkWalkArms      = 1 << hkWalkArmsBit
-	hkExtNext       = mem.CellHeaderSize + value.ExtNextOff
-	hkExtHash       = mem.CellHeaderSize + value.ExtHashOff
-	hkExtProps      = value.ExtProps
-	hkPropAccessor  = value.PropAccessor
-	hkPropValue     = value.PropValueOff
-	hkFuncFlags     = mem.CellHeaderSize + value.FuncFlagsOff
-	hkNativeShift   = value.FuncFlagNativeShift
-	hkGoCallee      = mem.HdrGoCallee
-	hkGoCall        = mem.HdrGoCall
-	hkCtorCapShift  = value.FuncFlagCtorCapShift
-	hkNoAppendBit   = 4
-	hkTAKeys        = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer
-	hkByteLengthBit = 5
-	hkByteOffsetBit = 6
-	hkBufferBit     = 7
+	hkWalkArmsBit        = 8
+	hkWalkArms           = 1 << hkWalkArmsBit
+	hkExtNext            = mem.CellHeaderSize + value.ExtNextOff
+	hkExtHash            = mem.CellHeaderSize + value.ExtHashOff
+	hkExtProps           = value.ExtProps
+	hkPropAccessor       = value.PropAccessor
+	hkPropValue          = value.PropValueOff
+	hkFuncFlags          = mem.CellHeaderSize + value.FuncFlagsOff
+	hkNativeShift        = value.FuncFlagNativeShift
+	hkGoCallee           = mem.HdrGoCallee
+	hkGoCall             = mem.HdrGoCall
+	hkGoCallConstructBit = GoCallConstructBit
+	hkGoCallForwardBit   = GoCallForwardBit
+	hkGoCallGetterBit    = GoCallGetterBit
+	hkGoCallLayouts      = GoCallLayouts >> 56
+	hkCtorCapShift       = value.FuncFlagCtorCapShift
+	hkNoAppendBit        = 4
+	hkTAKeys             = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer
+	hkByteLengthBit      = 5
+	hkByteOffsetBit      = 6
+	hkBufferBit          = 7
 	// hkTAShifts is log2 of each element kind's size, a nibble per kind.
 	hkTAShifts = 1<<(4*value.TAInt16) | 1<<(4*value.TAUint16) | 2<<(4*value.TAInt32) | 2<<(4*value.TAUint32) |
 		2<<(4*value.TAFloat32) | uint64(3)<<(4*value.TAFloat64) | uint64(1)<<(4*value.TAFloat16) |
@@ -963,6 +984,7 @@ const (
 	hkHasInstanceSym  = mem.HdrHasInstanceSym
 	hkPrototypeKey    = mem.HdrPrototypeKey
 	hkHandlerStack    = mem.HdrHandlerStack
+	hkSpareHandlers   = mem.HdrSpareHandlers
 	hkFinallyBit      = value.HandlerFinallyBit
 	hkHdlrFrame       = mem.CellHeaderSize + value.HdlrFrameOff
 	hkHdlrFunc        = mem.CellHeaderSize + value.HdlrFuncOff
@@ -1078,6 +1100,53 @@ const (
 	hkPrivSlot     = value.PropPrivate | value.PropWritable
 )
 
+// The realm's %String.prototype% (its protos cell's word for the String kind), which a string's index
+// past its length reads through (handGetIndex).
+const hkRealmStringProto = mem.CellHeaderSize + 4*value.KindString
+
+// A regexp literal's birth (handNewRegExp): the realm protos cell's words and the literal table's.
+const (
+	hkReProto    = mem.CellHeaderSize + 4*value.RealmReProtoSlot
+	hkReLit      = mem.CellHeaderSize + 4*value.RealmReLitSlot
+	hkReLitMask  = mem.CellHeaderSize + value.ReLitMaskOff
+	hkReLitLast  = mem.CellHeaderSize + value.ReLitLastIndexOff
+	hkReLitSlots = mem.CellHeaderSize + value.ReLitSlotsOff
+	hkReLitCell  = value.ReLitCellOff
+	hkReLitHashK = value.ReLitHashMul - 1<<32 // as a signed 32-bit immediate
+)
+
+// The realm's primitive strings (value.RealmPrimStrSlot) and the kernel a Number's string comes from.
+const (
+	hkPrimStr           = mem.CellHeaderSize + 4*value.RealmPrimStrSlot
+	hkPrimFalse         = value.PrimFalse
+	hkGenNumberToString = GenNumberToString
+)
+
+// The realm's collection copy blocks (value.RealmCollSlot): Map's words, then Set's.
+const (
+	hkCollMap   = mem.CellHeaderSize + 4*value.RealmCollSlot
+	hkCollSize  = 4 * value.CollFields
+	hkCollProto = 4 * value.CollProto
+	hkCollIterP = 4 * value.CollIterProto
+	hkCollProbe = 4 * value.CollAdderProbe
+	hkCollKey   = 4 * value.CollAdderKey
+	hkCollFn    = 4 * value.CollAdderFn
+)
+
+// The realm's collection array words (value.RealmCollArrSlot), hkCollNewMax, the most elements
+// new Map(a) and new Set(a) take in machine code, which has no poll, and hkCollTableBase, what a
+// table of a power-of-two capacity of at least 4 takes past its entries (stride and 8 bytes of
+// bucket and chain each): its cell header, 24 bytes of header and padding.
+const (
+	hkCollArr          = mem.CellHeaderSize + 4*value.RealmCollArrSlot
+	hkCollArrProto     = hkCollArr + 4*value.CollArrProto
+	hkCollArrIterP     = hkCollArr + 4*value.CollArrIterProto
+	hkCollArrIteratorP = hkCollArr + 4*value.CollArrIteratorProto
+	hkCollArrObjectP   = hkCollArr + 4*value.CollArrObjectProto
+	hkCollNewMax       = 1 << 12
+	hkCollTableBase    = mem.CellHeaderSize + 24
+)
+
 // The keyed inline cache (mem.HdrKeyedIC, value.KeyedICEntries) that index reads of an interned name
 // or a symbol take: the cell's ref, where its keys start, and the shift that leaves a key's entry
 // from its multiplicative hash (hkPHMul).
@@ -1134,4 +1203,12 @@ const (
 	hkPfinCatchArgs  = hkPfinCatchBound + hkPctorBoundTotal
 	hkPfinTotal      = hkPfinCatchArgs + hkPfinArgsTotal
 	hkPfinData       = 5
+)
+
+// What handDeleteIndex reads of an entry and its object: the flag that lets the entry go, the shape's
+// parent, and a plain object's flags without the summary of its names (heap.Heap.ForgetNames).
+const (
+	hkPropConfigurable = value.PropConfigurable
+	hkShapeParent      = mem.CellHeaderSize + value.ShapeParentOff
+	hkNamesKeep        = 1<<value.ObjNamesShift - 1
 )

@@ -18,7 +18,7 @@ const litMaxAlts = 16
 func (re *Regexp) FindSpan(s *Subject, startAt int, anchored bool) (start, length int, err error) {
 	if re.lits != nil {
 		k, n := re.litFind(s, startAt, anchored)
-		return k, n, nil
+		return k, n, s.done(nil)
 	}
 	runner := re.getRunner()
 	start, length, err = runner.findSpan(s, startAt, anchored)
@@ -29,8 +29,8 @@ func (re *Regexp) FindSpan(s *Subject, startAt int, anchored bool) (start, lengt
 // findSpan is FindSpan on runner r (re.lits == nil).
 func (r *runner) findSpan(s *Subject, startAt int, anchored bool) (start, length int, err error) {
 	if found, ok := r.tagged(s, startAt, anchored); ok {
-		if !found {
-			return -1, 0, nil
+		if err := s.done(nil); !found || err != nil {
+			return -1, 0, err
 		}
 		res := r.tagRes()
 		return res[0], res[1] - res[0], nil
@@ -46,7 +46,7 @@ func (r *runner) findSpan(s *Subject, startAt int, anchored bool) (start, length
 }
 
 // litFind is the leftmost match of a pure-literal pattern (re.lits) at or after at (only at `at`
-// when anchored): its start and length, or -1. At a position the pattern matches exactly when one
+// when anchored): its start and length, or -1 (also when the search stopped). At a position the pattern matches exactly when one
 // of its strings occurs there, and the match is the FIRST such string in alternative order -- the
 // backtracker tries the alternatives in that order and stops at the first that succeeds.
 func (re *Regexp) litFind(s *Subject, at int, anchored bool) (int, int) {
@@ -68,12 +68,12 @@ func (re *Regexp) litFind(s *Subject, at int, anchored bool) (int, int) {
 			// One byte (`/,/` in a split, `/a/g` in a replace: a search per match) goes straight to the
 			// vectorized byte search; the word filter only pays for a longer literal.
 			if len(re.litASCII) == 1 {
-				if k := strings.IndexByte(s.ASCII[at:], re.litASCII[0]); k >= 0 {
-					return at + k, 1
+				if k := s.indexByte(s.ASCII, at, re.litASCII[0]); k >= 0 {
+					return k, 1
 				}
 				return -1, 0
 			}
-			if k := indexASCII(s.ASCII, re.litASCII, at); k >= 0 {
+			if k := s.indexBlocks(s.ASCII, at, len(re.litASCII), re.indexLit); k >= 0 {
 				return k, len(lit)
 			}
 			return -1, 0
@@ -86,9 +86,14 @@ func (re *Regexp) litFind(s *Subject, at int, anchored bool) (int, int) {
 			}
 			return -1, 0
 		}
-		for k := at; k <= last; k++ {
-			if text[k] == lit[0] && runesHavePrefix(text[k:], lit) {
-				return k, len(lit)
+		for k := at; k <= last; {
+			for w := min(last+1, k+scanBlock); k < w; k++ {
+				if text[k] == lit[0] && runesHavePrefix(text[k:], lit) {
+					return k, len(lit)
+				}
+			}
+			if k <= last && s.poll() {
+				return -1, 0
 			}
 		}
 		return -1, 0
@@ -108,6 +113,9 @@ func (re *Regexp) litFind(s *Subject, at int, anchored bool) (int, int) {
 	return -1, 0 // anchored, and no alternative occurs at `at`
 }
 
+// indexLit is indexASCII of re's one ASCII literal.
+func (re *Regexp) indexLit(t string, i int) int { return indexASCII(t, re.litASCII, i) }
+
 // IsLiteralSet reports whether re is a pure-literal pattern (a fixed case-sensitive string or an
 // alternation of such strings), which ContainsASCII answers.
 func (re *Regexp) IsLiteralSet() bool { return re.lits != nil }
@@ -117,38 +125,41 @@ func (re *Regexp) Simple() *syntax.Simple { return re.simple }
 
 // ContainsASCII reports, for a pure-literal pattern (re.lits), whether one of its strings occurs in
 // the all-ASCII string s -- an unanchored search's whole answer for such a pattern, with no Subject
-// decoding. ok false when re is not such a pattern.
-func (re *Regexp) ContainsASCII(s string) (found, ok bool) {
+// decoding. ok false when re is not such a pattern. It polls interrupt as a search does, and fails
+// with ErrInterrupted once it is raised.
+func (re *Regexp) ContainsASCII(s string, interrupt *uint32) (found, ok bool, err error) {
 	if re.lits == nil {
-		return false, false
+		return false, false, nil
 	}
-	if re.litSet == nil {
-		if re.litASCII == "" { // a non-ASCII rune cannot occur in an all-ASCII subject
-			return false, true
-		}
-		if len(re.litASCII) == 1 {
-			return strings.IndexByte(s, re.litASCII[0]) >= 0, true
-		}
-		return indexASCII(s, re.litASCII, 0) >= 0, true
+	sub := Subject{ASCII: s, IsASCII: true, Interrupt: interrupt}
+	var k int
+	switch {
+	case re.litSet != nil:
+		k = re.litSet.index(&sub, 0) // the ASCII scans verify each candidate in full
+	case re.litASCII == "": // a non-ASCII rune cannot occur in an all-ASCII subject
+		return false, true, nil
+	case len(re.litASCII) == 1:
+		k = sub.indexByte(s, 0, re.litASCII[0])
+	default:
+		k = sub.indexBlocks(s, 0, len(re.litASCII), re.indexLit)
 	}
-	sub := Subject{ASCII: s, IsASCII: true}
-	return re.litSet.index(&sub, 0) >= 0, true // the ASCII scans verify each candidate in full
+	return k >= 0, true, sub.done(nil)
 }
 
 // litMatch is runSubject for a pure-literal pattern: quickHit (quick) or a Match with group 0 only.
-func (re *Regexp) litMatch(quick bool, textstart int, s *Subject, anchored bool) *Match {
+func (re *Regexp) litMatch(quick bool, textstart int, s *Subject, anchored bool) (*Match, error) {
 	k, n := re.litFind(s, textstart, anchored)
 	if k < 0 {
-		return nil
+		return nil, s.done(nil)
 	}
 	if quick {
-		return quickHit
+		return quickHit, nil
 	}
 	m := newMatch(re, 1, s.Runes, textstart)
 	m.matches[0][0], m.matches[0][1] = k, n
 	m.matchcount[0] = 1
 	m.tidy(k + n)
-	return m
+	return m, nil
 }
 
 // GroupCount is the number of capture groups a match of re carries, group 0 included (what
@@ -169,7 +180,7 @@ func (re *Regexp) FindGroupSpans(s *Subject, startAt int, anchored bool, dst []i
 	if re.lits != nil { // no groups but group 0
 		k, n := re.litFind(s, startAt, anchored)
 		if k < 0 {
-			return nil, nil
+			return nil, s.done(nil)
 		}
 		return append(dst, k, n), nil
 	}
@@ -182,8 +193,8 @@ func (re *Regexp) FindGroupSpans(s *Subject, startAt int, anchored bool, dst []i
 // findGroupSpans is FindGroupSpans on runner r (re.lits == nil); dst is already empty.
 func (r *runner) findGroupSpans(s *Subject, startAt int, anchored bool, dst []int) ([]int, error) {
 	if found, ok := r.tagged(s, startAt, anchored); ok {
-		if !found {
-			return nil, nil
+		if err := s.done(nil); !found || err != nil {
+			return nil, err
 		}
 		res := r.tagRes()
 		for g := 0; g+1 < len(res); g += 2 {
@@ -251,7 +262,8 @@ func (o *Owned) release() {
 // MatchSubject is Regexp.MatchSubject.
 func (o *Owned) MatchSubject(s *Subject, startAt int) (bool, error) {
 	if o.re.lits != nil && startAt >= 0 {
-		return o.re.litMatch(true, startAt, s, false) != nil, nil
+		m, err := o.re.litMatch(true, startAt, s, false)
+		return m != nil, err
 	}
 	m, err := o.r.runSubject(true, startAt, s, false)
 	o.release()
@@ -261,7 +273,7 @@ func (o *Owned) MatchSubject(s *Subject, startAt int) (bool, error) {
 // FindSubject is Regexp.FindSubject.
 func (o *Owned) FindSubject(s *Subject, startAt int, anchored bool) (*Match, error) {
 	if o.re.lits != nil && startAt >= 0 {
-		return o.re.litMatch(false, startAt, s, anchored), nil
+		return o.re.litMatch(false, startAt, s, anchored)
 	}
 	m, err := o.r.runSubject(false, startAt, s, anchored)
 	o.release()
@@ -272,7 +284,7 @@ func (o *Owned) FindSubject(s *Subject, startAt int, anchored bool) (*Match, err
 func (o *Owned) FindSpan(s *Subject, startAt int, anchored bool) (start, length int, err error) {
 	if o.re.lits != nil {
 		k, n := o.re.litFind(s, startAt, anchored)
-		return k, n, nil
+		return k, n, s.done(nil)
 	}
 	start, length, err = o.r.findSpan(s, startAt, anchored)
 	o.release()

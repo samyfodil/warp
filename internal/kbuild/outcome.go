@@ -151,6 +151,19 @@ func (b *B) PollAt(state, aux V) {
 	})
 }
 
+// PollAtFirst is PollAt for a path that has written over a value its answer needs: the run made again
+// has first at CallFirst, as after a Callback whose first operand it was.
+func (b *B) PollAtFirst(state, aux V, first Pair) {
+	b.If(b.NonZero(b.Load32(b.Const(0), int32(mem.HdrInterrupt))), func() {
+		z := b.Const(0)
+		b.Store64(z, int32(mem.HdrCoreArgs), state)
+		b.Store64(z, int32(mem.HdrCoreArgs+8), aux)
+		b.Store64(z, int32(mem.HdrCoreCallX), first.Kind)
+		b.Store64(z, int32(mem.HdrCoreCallX+8), first.Payload)
+		b.out(coreout.OutPoll, 2)
+	})
+}
+
 // InGo is whether the run is one from the builtin's Go entry (coreout.InGo).
 func (b *B) InGo() C {
 	return b.Eq(b.Zext32(b.Load64(b.Const(0), int32(mem.HdrCoreOut))), b.Const(uint64(coreout.InGo)))

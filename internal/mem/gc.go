@@ -297,11 +297,15 @@ func (m *Memory) resetLarge() {
 
 // freeRun returns the gap [start, end) between live cells to the allocator: a run that abuts heapNext
 // shrinks the frontier (unless noShrink), any other becomes ONE TagFree cell on the free-list. Only the
-// run's first header is written; the dead cells inside it are never read.
+// run's first header is read and written; the dead cells inside it are never read. A run that is the
+// block the last sweep made, which a whole cycle left free, gives its pages back; one the program
+// reuses at once keeps them, as Go's scavenger keeps what the heap will soon use again. The tail's
+// pages are trimTail's. A sweep that reduces memory gives back the pages of every run, the tail's too.
 func (m *Memory) freeRun(start, end uintptr) {
 	if end == start {
 		return
 	}
+	was := *m.cellAt(start)
 	if m.sweepPoison {
 		for i := start; i < end; i++ {
 			m.mem[i] = 0xA5
@@ -309,14 +313,23 @@ func (m *Memory) freeRun(start, end uintptr) {
 	}
 	if !m.noShrink && end == m.heapNext() {
 		m.setHeapNext(start)
-		m.releasePages(start, end)
+		if m.reduceMemory {
+			m.releasePages(start, end)
+		}
 		return
 	}
 	sz := uint32(end - start)
-	*m.cellAt(start) = CellHeader{Tag: TagFree, Size: sz} // one header store; GCFlags/Aux zeroed
+	flags := flagSwept
+	idle := was.Tag == TagFree && was.Size == sz && was.GCFlags&flagSwept != 0
+	if idle {
+		flags |= was.GCFlags & flagReleased
+	}
+	if (idle || m.reduceMemory) && flags&flagReleased == 0 && m.releasePages(start+FreeLinkOff+4, end) {
+		flags |= flagReleased
+	}
+	*m.cellAt(start) = CellHeader{Tag: TagFree, Size: sz, GCFlags: flags} // one header store; Aux zeroed
 	m.freePush(sz, Ref(start))
 	m.freeBytes += end - start
-	m.releasePages(start+FreeLinkOff+4, end)
 }
 
 // releaseMin is the smallest free run whose pages a sweep gives back to the system, unless it reduces
@@ -325,18 +338,31 @@ const releaseMin = 64 << 10
 
 var sysPageSize = uintptr(os.Getpagesize())
 
-// releasePages gives the whole pages of [start, end) back to the system, as V8 and Go's scavenger give
-// back the pages of free spans, so that what a page's collections free stops counting toward the
-// process's memory. They read as zero, or as they were, when next touched. Only a reservation's pages
-// can be given back.
-func (m *Memory) releasePages(start, end uintptr) {
+// releasePages queues the whole pages of [start, end) to be given back to the system once the sweep
+// ends (flushReleases), as V8 and Go's scavenger give back the pages of free spans, so that what a
+// heap's collections free stops counting toward the process's memory. They read as zero, or as they
+// were, when next touched. Only a reservation's pages can be given back. It reports whether it queued
+// any.
+func (m *Memory) releasePages(start, end uintptr) bool {
 	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin && !m.reduceMemory {
-		return
+		return false
 	}
 	lo, hi := (start+sysPageSize-1)&^(sysPageSize-1), end&^(sysPageSize-1)
-	if lo < hi {
-		release(m.mem[lo:hi])
+	if lo >= hi {
+		return false
 	}
+	m.releaseQ = append(m.releaseQ, span{lo, hi})
+	return true
+}
+
+// flushReleases gives back the pages the sweep queued, after the collection's time is taken: the
+// heap controller paces by the collector's speed, which giving pages back, many times a sweep's own
+// cost, would otherwise count in.
+func (m *Memory) flushReleases() {
+	for _, s := range m.releaseQ {
+		release(m.mem[s.lo:s.hi])
+	}
+	m.releaseQ = m.releaseQ[:0]
 }
 
 // nextLive returns the offset of the first granule at or after off whose markBits|pinBits bit is set,
@@ -460,6 +486,7 @@ func (m *Memory) finishSweep(liveBefore uintptr) {
 	// factor of the collector's and the mutator's measured speeds, at least youngBudget past it, not
 	// when the arena is 3/4 full, so allocation reuses a warm region instead of walking cold memory.
 	m.endCollection(liveBefore, liveAfter)
+	m.flushReleases()
 	next := m.nextLimit(liveAfter)
 	// What the trigger lets the program allocate must also fit in the room a cell bigger than the small
 	// classes can be allocated from (the small free blocks take only small cells): a fragmented heap

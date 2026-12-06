@@ -3,6 +3,8 @@
 package runtime
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -279,6 +281,392 @@ globalThis.run = function () { return f(1); };`, true, false)
 		}
 		if got := v.mem.ReadUint64(mem.HdrStackSP); got != sp || v.mem.ReadUint8(mem.HdrHostCall) != 0 {
 			t.Fatalf("%s: stack pointer %d (was %d), host-call mark %d", body, got, sp, v.mem.ReadUint8(mem.HdrHostCall))
+		}
+	}
+}
+
+// asyncHostVM is drainVM with host functions, defined before src runs, and the handoff census when
+// census.
+func asyncHostVM(t *testing.T, src string, native, census, stress bool, hosts map[string]HostFunc) *VM {
+	t.Helper()
+	opts := boolOpt(native)
+	if census {
+		opts = append(opts, WithHandoffCensus())
+	}
+	m := mem.New(8<<20, 1<<17)
+	m.SetGCStress(stress)
+	v := New(m, opts...)
+	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	for name, fn := range hosts {
+		f, err := v.DefineHostFunc(fn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := v.DefineGlobal(name, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// censusCount is how many handoffs census c counted under keys starting with prefix.
+func censusCount(c map[string]int, prefix string) int {
+	n := 0
+	for k, m := range c {
+		if strings.HasPrefix(k, prefix) {
+			n += m
+		}
+	}
+	return n
+}
+
+// TestAsyncCallExitsServed makes exits in the first segment of async functions machine code calls (a
+// host call with no kernel, a host getter, a host call under a try in a sync function the body calls)
+// and in the innermost of a chain of nested async calls: the caller's driver serves each exit, no
+// call hands off but for an object returned after one, and the log is the bytecode tier's.
+func TestAsyncCallExitsServed(t *testing.T) {
+	const src = `var log = [];
+var o = {}; Object.defineProperty(o, "g", {get: seven});
+function nested(x) { try { return twice(x); } finally { log.push("nf"); } }
+async function host(x) { var s = twice(x); await 0; return "h" + s; }
+async function tried(x) { var s = nested(x); return "t" + s; }
+async function getter(x) { var s = o.g + x; await s; return "g" + s; }
+async function chain(n, x) { if (n == 0) return twice(x); return await chain(n - 1, x); }
+async function obj(x) { var s = twice(x); return {s: s}; }
+for (var i = 0; i < 100; i++) { host(i).then(v => log.push(v)); tried(i).then(v => log.push(v)); getter(i).then(v => log.push(v)); obj(i).then(v => log.push("o" + v.s)); }
+for (var i = 0; i < 20; i++) chain(20, i).then(v => log.push("c" + v));`
+	hosts := map[string]HostFunc{
+		"twice": func(_ *VM, _ value.Value, args []value.Value) (value.Value, error) {
+			return value.Number(2 * args[0].Number()), nil
+		},
+		"seven": func(*VM, value.Value, []value.Value) (value.Value, error) { return value.Number(7), nil },
+	}
+	ref := asyncHostVM(t, src, false, false, false, hosts)
+	want, err := ref.EvalScript(`log.join("|")`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stress := range []bool{false, true} {
+		v := asyncHostVM(t, src, true, true, stress, hosts)
+		c := v.HandoffCensus()
+		calls, refused := censusCount(c, "CALL js suspendable"), 0
+		for k, n := range c {
+			if strings.HasSuffix(k, " refused:prologue") {
+				refused += n
+			}
+		}
+		// The host functions have no name; a full allocation buffer, after each collection under stress,
+		// refuses a call at its prologue; an object returned is an end Go makes. A host call and the
+		// getter are made in place (GOCALL) or handed off, under pressure with its reason, either served by
+		// the caller's driver.
+		ends := c["CALL js suspendable obj end:return obj"]
+		hostCalls := censusCount(c, "CALL host  t=") + censusCount(c, "GOCALL CALL host  t=")
+		getters := censusCount(c, "GETPROP obj .g") + censusCount(c, "GOCALL GETPROP obj .g")
+		if calls != refused+ends || ends+c["CALL js suspendable obj refused:prologue"] != 100 || !stress && refused > 5 ||
+			hostCalls != 320 || getters != 100 {
+			t.Fatalf("stress=%v: census %v: want no async call handed off but at a full allocation buffer and obj's ends, 320 host calls, 100 reads of o.g", stress, c)
+		}
+		got, err := v.EvalScript(`log.join("|")`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g, w := v.ToString(got), ref.ToString(want); g != w {
+			t.Errorf("stress=%v:\n got %s\nwant %s", stress, g, w)
+		}
+	}
+}
+
+// TestAsyncCallHostInPlace calls a host function with no kernel in the first segment of async
+// functions machine code calls: machine code makes every call in place (GoCall), as it does in any
+// other function's code.
+func TestAsyncCallHostInPlace(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	calls, inPlace := 0, 0
+	v := asyncHostVM(t, `var out = 0;
+async function body(x) { var s = probe(x); await 0; out += s; }
+function run(n) { for (var i = 0; i < n; i++) body(i); }`, true, false, false, map[string]HostFunc{
+		"probe": func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+			calls++
+			if vm.pendHost.set && vm.pendHost.how == pendLazy {
+				inPlace++
+			}
+			return args[0], nil
+		},
+	})
+	run, err := v.getMember(v.GlobalThis().Ref(), "run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A first run fills the caches the calls read.
+	for range 2 {
+		calls, inPlace = 0, 0
+		if _, err := v.Call(run, value.Undefined, []value.Value{value.Number(100)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 100 || inPlace != 100 {
+		t.Fatalf("%d of %d calls made in place", inPlace, calls)
+	}
+	if got, err := v.EvalScript(`out`); err != nil || got != value.Number(2*4950) {
+		t.Fatalf("out = %v (%v)", v.ToString(got), err)
+	}
+}
+
+// TestAsyncCallThrowsAfterExit throws in the first segment of async functions machine code calls,
+// after an exit: caught in the body, in a sync function it calls, through a finally and out of a
+// for-of over a generator, uncaught (the promise rejects and the caller goes on, its own handlers
+// where they were), and after an await. The order is node's, with the bytecode tier and under GC
+// stress.
+func TestAsyncCallThrowsAfterExit(t *testing.T) {
+	const src = `var log = [];
+var px = new Proxy(function (x) { return x; }, {});
+var thrower = new Proxy(function (m) { throw new Error(m); }, {});
+function* g3() { try { yield 1; yield 2; yield 3; } finally { log.push("g3 fin"); } }
+async function inBody(x) { px(x); try { thrower("b" + x); } catch (e) { log.push("cb " + e.message); } await 0; return "ib" + x; }
+function nestedCatch(x) { try { thrower("n" + x); } catch (e) { return "nc " + e.message; } }
+async function inNested(x) { px(x); log.push(nestedCatch(x)); return "in" + x; }
+async function uncaught(x) { px(x); thrower("u" + x); log.push("bad"); }
+async function viaFinally(x) { px(x); try { thrower("f" + x); } finally { log.push("fin " + x); } }
+async function finallyCatch(x) { try { try { px(x); thrower("fc" + x); } finally { log.push("fin2 " + x); } } catch (e) { log.push("fc " + e.message); } return "fc" + x; }
+async function direct(x) { px(x); throw new Error("d" + x); }
+async function forOf(x) { for (var v of g3()) { px(v); if (v == 2) throw new Error("fo" + x); } }
+async function afterAwait(x) { await px(x); thrower("aa" + x); }
+async function outer(x) { try { await uncaught(x); } catch (e) { log.push("outer " + e.message); } return "o" + x; }
+function tryCaller(x) { try { uncaught(x).catch(e => log.push("tu " + e.message)); log.push("tc-cont " + x); throw new Error("own" + x); } catch (e) { log.push("tc " + e.message); } }
+function caller(i) {
+  inBody(i).then(v => log.push(v));
+  inNested(i).then(v => log.push(v));
+  uncaught(i).catch(e => log.push("u-catch " + e.message));
+  log.push("after-uncaught " + i);
+  viaFinally(i).catch(e => log.push("vf " + e.message));
+  finallyCatch(i).then(v => log.push(v));
+  direct(i).catch(e => log.push("d-catch " + e.message));
+  forOf(i).catch(e => log.push("fo-catch " + e.message));
+  afterAwait(i).catch(e => log.push("aa-catch " + e.message));
+  outer(i).then(v => log.push(v));
+  tryCaller(i);
+}
+for (var i = 0; i < 2; i++) caller(i);`
+	const want = `cb b0|nc n0|after-uncaught 0|fin 0|fin2 0|fc fc0|g3 fin|tc-cont 0|tc own0|cb b1|nc n1|after-uncaught 1|fin 1|fin2 1|fc fc1|g3 fin|tc-cont 1|tc own1|in0|u-catch u0|vf f0|fc0|d-catch d0|fo-catch fo0|outer u0|tu u0|in1|u-catch u1|vf f1|fc1|d-catch d1|fo-catch fo1|outer u1|tu u1|ib0|aa-catch aa0|o0|ib1|aa-catch aa1|o1`
+	for _, native := range []bool{false, true} {
+		for _, stress := range []bool{false, true} {
+			v := drainVM(t, src, native, stress)
+			got, err := v.EvalScript(`log.join("|")`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := v.ToString(got); s != want {
+				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
+			}
+		}
+	}
+}
+
+// TestAsyncCallFastPanic panics in a host function's fast variant that the first segment of async
+// functions machine code calls: the panic is the throw SetFastPanic makes of it, caught in the body or
+// rejecting the call's promise, in node's order.
+func TestAsyncCallFastPanic(t *testing.T) {
+	const src = `var log = [];
+async function caught(x) { try { boom(x); } catch (e) { log.push("caught " + e); } await 0; return "c" + x; }
+async function rejects(x) { boom(x); log.push("bad"); }
+for (var i = 0; i < 3; i++) { caught(i).then(v => log.push(v)); rejects(i).catch(e => log.push("rej " + e)); }`
+	const want = `caught boom0|caught boom1|caught boom2|rej boom0|rej boom1|rej boom2|c0|c1|c2`
+	for _, native := range []bool{false, true} {
+		for _, stress := range []bool{false, true} {
+			m := mem.New(8<<20, 1<<17)
+			m.SetGCStress(stress)
+			v := New(m, boolOpt(native)...)
+			if err := v.LoadProgram(compileProgram(t, src)); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.InstallBuiltins(); err != nil {
+				t.Fatal(err)
+			}
+			msg := func(args []value.Value) string { return fmt.Sprint("boom", args[0].Number()) }
+			v.SetFastPanic(func(p any) error {
+				s, err := v.AllocString(p.(string))
+				if err != nil {
+					return err
+				}
+				return &ThrownError{Value: s}
+			})
+			boom, err := v.DefineFastHostFunc(func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+				s, err := vm.AllocString(msg(args))
+				if err != nil {
+					return value.Value{}, err
+				}
+				return value.Value{}, &ThrownError{Value: s}
+			}, func(_ value.Value, args []value.Value) (value.Value, bool) {
+				panic(msg(args))
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := v.DefineGlobal("boom", boom); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := v.Run(); err != nil {
+				t.Fatal(err)
+			}
+			got, err := v.EvalScript(`log.join("|")`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := v.ToString(got); s != want {
+				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
+			}
+		}
+	}
+}
+
+// TestAsyncCallInterruptAfterExit interrupts the bodies of async functions machine code called after
+// an exit their caller's driver served, on the caller's handler stack and on stacks of their own: the
+// call returns the interrupt, no finally or catch runs, the call stack, the handler stack and the
+// handoff mark are as they were, and a throw after is caught where it should be.
+func TestAsyncCallInterruptAfterExit(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	for _, body := range []string{
+		`px(x); for (;;) {}`,
+		`px(x); spin();`,
+		`px(x); try { for (;;) {} } catch (e) { log.push("bad"); }`,
+		`try { px(x); spin(); } finally { log.push("bad"); }`,
+	} {
+		v := drainVM(t, `var log = []; var px = new Proxy(function (x) { return x; }, {});
+function spin() { for (;;) {} }
+async function f(x) { `+body+` await x; }
+globalThis.run = function () { try { return f(1); } catch (e) { log.push("caller"); } };`, true, false)
+		run, err := v.getMember(v.GlobalThis().Ref(), "run")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The VM's handler stack, which the caller's try would make.
+		if _, err := v.EvalScript(`(function () { try { throw 1; } catch (e) {} })()`); err != nil {
+			t.Fatal(err)
+		}
+		sp, hs, hsp := v.mem.ReadUint64(mem.HdrStackSP), v.handlerStack(), v.mem.ReadUint64(mem.HdrHandlerSP)
+		v.EnableInterrupt()
+		time.AfterFunc(50*time.Millisecond, v.Interrupt)
+		if _, err := v.Call(run, value.Undefined, nil); err == nil {
+			t.Fatalf("%s: the call was not interrupted", body)
+		}
+		if got := v.mem.ReadUint64(mem.HdrStackSP); got != sp || v.mem.ReadUint8(mem.HdrHostCall) != 0 {
+			t.Fatalf("%s: stack pointer %d (was %d), host-call mark %d", body, got, sp, v.mem.ReadUint8(mem.HdrHostCall))
+		}
+		if v.handlerStack() != hs || v.mem.ReadUint64(mem.HdrHandlerSP) != hsp {
+			t.Fatalf("%s: handler stack %#x %#x (was %#x %#x)", body, v.handlerStack(), v.mem.ReadUint64(mem.HdrHandlerSP), hs, hsp)
+		}
+		v.ClearInterrupt()
+		got, err := v.EvalScript(`(function () { try { throw new Error("after"); } catch (e) { return e.message + " " + log.length; } })()`)
+		if err != nil || v.ToString(got) != "after 0" {
+			t.Fatalf("%s: %v (%v)", body, v.ToString(got), err)
+		}
+	}
+}
+
+// TestAsyncCallRealm calls async functions from machine code whose bodies call into another realm, and
+// ones of another realm, after exits: each body runs on in its own realm, and the values are node's.
+func TestAsyncCallRealm(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		for _, stress := range []bool{false, true} {
+			v := drainVM(t, `var log = [];`, native, stress)
+			g2, err := v.CreateRealm()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := v.setMember(v.GlobalThis().Ref(), "other", g2); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := v.EvalScript(`var inc = other.eval("(function (x) { return x + 1; })");
+var oasync = other.eval("(async function (x) { await 0; return x * 2; })");
+var ocall = other.eval("(function () { var px = new Proxy(function (x) { return x; }, {}); async function ob(x) { px(x); var own = [].constructor === Array; await 0; return own + ' ' + ([].constructor === Array); } return function (x) { return ob(x); }; })()");
+var px = new Proxy(function (x) { return x; }, {});
+async function body(x) { var a = inc(x); px(a); var b = await oasync(a); var c = inc(b); return [a, b, c, Object.getPrototypeOf([]) === Array.prototype].join(","); }
+async function ends(x) { px(x); return inc(x); }
+for (var i = 0; i < 3; i++) { body(i).then(v => log.push(v)); ends(i).then(v => log.push("e" + v)); ocall(i).then(v => log.push("o " + v + " " + (v.constructor === String))); }`); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.RunJobs(); err != nil {
+				t.Fatal(err)
+			}
+			got, err := v.EvalScript(`log.join("|")`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const want = `e1|e2|e3|o true true true|o true true true|o true true true|1,2,3,true|2,4,5,true|3,6,7,true`
+			if s := v.ToString(got); s != want {
+				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
+			}
+		}
+	}
+}
+
+// TestAsyncCallStack captures stacks in the first segment of async functions machine code calls, after
+// an exit: the trace goes on past the body to its caller, as node's does.
+func TestAsyncCallStack(t *testing.T) {
+	const src = `var log = [];
+var px = new Proxy(function (x) { return x; }, {});
+function names(s) { return s.split("\n").slice(1).map(l => l.trim().split(" ")[1]).filter(n => /^(inner|outer|caller|thrower)$/.test(n)).join(","); }
+async function inner(x) { px(x); return names(new Error("e").stack); }
+async function outer(x) { var s = await inner(x); return s; }
+async function thrower(x) { px(x); throw new Error("t"); }
+function caller(x) { inner(x).then(s => log.push("inner " + s)); outer(x).then(s => log.push("outer " + s)); thrower(x).catch(e => log.push("thrower " + names(e.stack))); }
+for (var i = 0; i < 2; i++) caller(i);`
+	const want = `inner inner,caller|thrower thrower,caller|inner inner,caller|thrower thrower,caller|outer inner,outer,caller|outer inner,outer,caller`
+	for _, native := range []bool{false, true} {
+		for _, stress := range []bool{false, true} {
+			v := drainVM(t, src, native, stress)
+			got, err := v.EvalScript(`log.join("|")`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := v.ToString(got); s != want {
+				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
+			}
+		}
+	}
+}
+
+// TestAsyncCallInDrain calls async functions from .then handlers the drain runs, with exits in their
+// bodies: ends of every kind (a primitive and an object returned, a throw, an await, a throw caught in
+// the body) under an activation the drain entered, in node's order, with the bytecode tier and under
+// GC stress.
+func TestAsyncCallInDrain(t *testing.T) {
+	const src = `var log = [];
+var px = new Proxy(function (x) { return x; }, {});
+async function host(x) { px(x); return "h" + x; }
+async function obj(x) { px(x); return {v: x}; }
+async function thrower(x) { px(x); throw new Error("t" + x); }
+async function awaits(x) { px(x); var y = await x; return "a" + y; }
+async function tried(x) { try { px(x); if (x == 1) throw new Error("in"); } catch (e) { log.push("caught " + e.message); } return "tr" + x; }
+for (var i = 0; i < 3; i++) {
+  Promise.resolve(i).then(v => host(v)).then(v => log.push(v));
+  Promise.resolve(i).then(v => obj(v)).then(v => log.push("o" + v.v));
+  Promise.resolve(i).then(v => thrower(v)).catch(e => log.push("c" + e.message));
+  Promise.resolve(i).then(v => { var p = awaits(v); log.push("sync " + v); return p; }).then(v => log.push(v));
+  Promise.resolve(i).then(v => tried(v)).then(v => log.push(v));
+}`
+	const want = `sync 0|sync 1|caught in|sync 2|h0|o0|ct0|a0|tr0|h1|o1|ct1|a1|tr1|h2|o2|ct2|a2|tr2`
+	for _, native := range []bool{false, true} {
+		for _, stress := range []bool{false, true} {
+			v := drainVM(t, src, native, stress)
+			got, err := v.EvalScript(`log.join("|")`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := v.ToString(got); s != want {
+				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
+			}
 		}
 	}
 }

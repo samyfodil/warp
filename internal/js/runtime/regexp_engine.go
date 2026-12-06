@@ -165,28 +165,39 @@ func rePatternForMatcher(source string, unicode bool) string {
 // unitAt is nil when the map is the identity -- always in non-unicode mode, and in unicode mode when the
 // subject holds no surrogate pair -- so the common case allocates one slice, not two. Read it through
 // reInput.unit / reInput.runeAt, never by indexing.
-func utf16ToRunes(units []uint16, unicode bool) (runes []rune, unitAt []int) {
-	return utf16ToRunesInto(nil, nil, units, unicode)
-}
-
-// utf16ToRunesInto is utf16ToRunes building into runes and unitAt (passed empty, reused if they
-// have the room). unitAt comes back nil when every rune is one unit.
-func utf16ToRunesInto(runes []rune, unitAt []int, units []uint16, unicode bool) ([]rune, []int) {
+//
+// runes and unitAt are the buffers to build in, passed empty (nil allocates). The conversion polls
+// after each pollBlock units: a subject of hundreds of MB takes seconds.
+func (vm *VM) utf16ToRunes(runes []rune, unitAt []int, units []uint16, unicode bool) ([]rune, []int, error) {
 	runes = slices.Grow(runes, len(units))[:len(units)]
 	pair := false
-	for i, c := range units {
-		runes[i] = rune(c)
-		if unicode && c >= 0xD800 && c <= 0xDBFF && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] <= 0xDFFF {
-			pair = true
-			break
+	for lo := 0; lo < len(units) && !pair; lo += pollBlock {
+		if lo > 0 {
+			if err := vm.pollBy(pollBlock); err != nil {
+				return nil, nil, err
+			}
+		}
+		for i, hi := lo, min(lo+pollBlock, len(units)); i < hi; i++ {
+			c := units[i]
+			runes[i] = rune(c)
+			if unicode && c >= 0xD800 && c <= 0xDBFF && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] <= 0xDFFF {
+				pair = true
+				break
+			}
 		}
 	}
 	if !pair {
-		return runes, nil
+		return runes, nil, nil
 	}
 	runes = runes[:0]
 	unitAt = slices.Grow(unitAt, len(units)+1)
-	for i := 0; i < len(units); {
+	for i, next := 0, pollBlock; i < len(units); {
+		if i >= next {
+			if err := vm.pollBy(pollBlock); err != nil {
+				return nil, nil, err
+			}
+			next = i + pollBlock
+		}
 		unitAt = append(unitAt, i)
 		c := units[i]
 		if unicode && c >= 0xD800 && c <= 0xDBFF && i+1 < len(units) {
@@ -200,7 +211,7 @@ func utf16ToRunesInto(runes []rune, unitAt []int, units []uint16, unicode bool) 
 		i++
 	}
 	unitAt = append(unitAt, len(units))
-	return runes, unitAt
+	return runes, unitAt, nil
 }
 
 // reInput is a subject in the form the matcher walks: its runes, and the rune→unit offset map

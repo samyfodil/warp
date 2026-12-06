@@ -2,7 +2,18 @@
 // CLDR number formatting data for Intl.NumberFormat (intl_nf_cldr.go).
 package runtime
 
-var nfCLDRLocales = cldrTable[nfCLDRLocale]{build: func(tag string) *nfCLDRLocale {
+var nfCLDRLocales = cldrTable[nfCLDRLocale]{keys: []string{
+	"af", "ak", "am", "ar", "as", "az", "az-Latn", "ba", "be", "bg", "bn", "bs",
+	"bs-Latn", "ca", "chr", "cs", "cv", "cy", "da", "de", "dsb", "el", "en", "es",
+	"et", "eu", "fa", "fi", "fil", "fr", "ga", "gd", "gl", "gu", "ha", "he",
+	"hi", "hi-Latn", "hr", "hsb", "ht", "hu", "hy", "id", "ig", "is", "it", "ja",
+	"jv", "ka", "kk", "kk-Arab", "kk-Cyrl", "km", "kn", "ko", "kok", "kok-Deva", "ky", "lo",
+	"lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "nb", "ne", "nl", "nn",
+	"no", "or", "pa", "pa-Guru", "pcm", "pl", "ps", "pt", "qu", "rm", "ro", "ru",
+	"sd", "sd-Arab", "shn", "si", "sk", "sl", "so", "sq", "sr", "sr-Cyrl", "sr-Latn", "sv",
+	"sw", "ta", "te", "th", "ti", "tk", "tr", "uk", "und", "ur", "uz", "uz-Latn",
+	"vi", "yo", "yue", "yue-Hans", "yue-Hant", "zh", "zh-Hans", "zh-Hant", "zu",
+}, build: func(tag string) *nfCLDRLocale {
 	switch tag {
 	case "af":
 		return &nfCLDRLocale{
@@ -7450,7 +7461,27 @@ var nfCLDRLocales = cldrTable[nfCLDRLocale]{build: func(tag string) *nfCLDRLocal
 // nfCLDRRegional: modern-coverage REGION variants, holding only the number axes that differ
 // from their base locale (en-IN's lakh compact table, pt-PT's suffix-euro currency pattern).
 // Unset fields fall through to the base; units are never overridden per region.
-var nfCLDRRegional = cldrTable[nfCLDRLocale]{build: func(tag string) *nfCLDRLocale {
+var nfCLDRRegional = cldrTable[nfCLDRLocale]{keys: []string{
+	"af-NA", "ar-AE", "ar-DJ", "ar-ER", "ar-KM", "ar-SO", "ar-SS", "bn-IN", "ca-FR", "de-AT", "de-CH", "de-LI",
+	"de-LU", "en-001", "en-150", "en-AG", "en-AI", "en-AT", "en-AU", "en-BB", "en-BE", "en-BI", "en-BM", "en-BS",
+	"en-BW", "en-BZ", "en-CA", "en-CC", "en-CH", "en-CK", "en-CM", "en-CX", "en-CY", "en-CZ", "en-DE", "en-DG",
+	"en-DK", "en-DM", "en-EE", "en-ER", "en-ES", "en-FI", "en-FJ", "en-FK", "en-FM", "en-FR", "en-GB", "en-GD",
+	"en-GE", "en-GG", "en-GH", "en-GI", "en-GM", "en-GS", "en-GY", "en-HK", "en-HU", "en-ID", "en-IE", "en-IL",
+	"en-IM", "en-IN", "en-IO", "en-IT", "en-JE", "en-JM", "en-KE", "en-KI", "en-KN", "en-KY", "en-LC", "en-LR",
+	"en-LS", "en-LT", "en-LV", "en-MG", "en-MO", "en-MS", "en-MT", "en-MU", "en-MV", "en-MW", "en-MY", "en-NA",
+	"en-NF", "en-NG", "en-NL", "en-NO", "en-NR", "en-NU", "en-NZ", "en-PG", "en-PK", "en-PL", "en-PN", "en-PT",
+	"en-PW", "en-RO", "en-RW", "en-SB", "en-SC", "en-SD", "en-SE", "en-SG", "en-SH", "en-SI", "en-SK", "en-SL",
+	"en-SS", "en-SX", "en-SZ", "en-TC", "en-TK", "en-TO", "en-TT", "en-TV", "en-TZ", "en-UA", "en-UG", "en-VC",
+	"en-VG", "en-VU", "en-WS", "en-ZA", "en-ZM", "en-ZW", "es-419", "es-AR", "es-BO", "es-BR", "es-BZ", "es-CL",
+	"es-CO", "es-CR", "es-CU", "es-DO", "es-EC", "es-GQ", "es-GT", "es-HN", "es-MX", "es-NI", "es-PA", "es-PE",
+	"es-PH", "es-PR", "es-PY", "es-SV", "es-US", "es-UY", "es-VE", "fa-AF", "fr-BI", "fr-CA", "fr-CD", "fr-DJ",
+	"fr-DZ", "fr-GN", "fr-HT", "fr-KM", "fr-LU", "fr-MG", "fr-MR", "fr-MU", "fr-RW", "fr-SC", "fr-SY", "fr-TN",
+	"fr-VU", "ha-GH", "hr-BA", "it-CH", "ms-BN", "ms-ID", "ms-SG", "nl-AW", "nl-BQ", "nl-CW", "nl-SR", "nl-SX",
+	"ps-PK", "pt-AO", "pt-CH", "pt-CV", "pt-GQ", "pt-GW", "pt-LU", "pt-MO", "pt-MZ", "pt-PT", "pt-ST", "pt-TL",
+	"qu-BO", "qu-EC", "ro-MD", "ru-BY", "ru-KG", "ru-KZ", "ru-MD", "ru-UA", "so-DJ", "so-ET", "so-KE", "sq-MK",
+	"sw-CD", "sw-KE", "sw-UG", "ta-LK", "ta-MY", "ta-SG", "ti-ER", "ur-IN", "yo-BJ", "zh-Hans-HK", "zh-Hans-MO", "zh-Hans-SG",
+	"zh-Hant-HK", "zh-Hant-MO",
+}, build: func(tag string) *nfCLDRLocale {
 	switch tag {
 	case "af-NA":
 		return &nfCLDRLocale{

@@ -10,7 +10,7 @@ func TestRewritePerKey(t *testing.T) {
 
 var a = map[string]int{"x": 1}
 
-var b = map[string]*loc{"en": {n: 1}, "fr": {n: 2}}
+var b = map[string]*loc{"fr": {n: 2}, "en": {n: 1}}
 `
 	out, err := Rewrite([]byte(src), "b")
 	if err != nil {
@@ -20,7 +20,7 @@ var b = map[string]*loc{"en": {n: 1}, "fr": {n: 2}}
 	for _, want := range []string{
 		`import "sync"`,
 		`var a = sync.OnceValue(func() map[string]int { return map[string]int{"x": 1} })`,
-		`var b = cldrTable[loc]{build: func(tag string) *loc {`,
+		"var b = cldrTable[loc]{keys: []string{\n\t\"en\", \"fr\",\n}, build: func(tag string) *loc {",
 		"case \"en\":\n\t\treturn &loc{n: 1}",
 		"case \"fr\":\n\t\treturn &loc{n: 2}",
 	} {

@@ -492,7 +492,7 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	}
 	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
 	resume, consts := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), *(*uint64)(unsafe.Add(base, mem.HdrScratch2))
-	base, ok := r.GoCall(base, h.Code)
+	base, ok := r.goCall(base, h.Code)
 	if !ok {
 		return
 	}
@@ -503,15 +503,24 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 	h.Back = 1
 }
 
-// GoCall is jitcore.GoCallee's and HostExit's: the call of a host function the exit with code at the
-// activation names, made in place by the code (jitcore's handGoCall) or at the exit, the arena at
-// base. It reports the arena's base after it and whether the code goes on past it: the call made, its
-// arguments let go of and its result, one reference, in the out slot, and nothing due that runNative
-// sees to.
+// GoCall is jitcore.GoCallee's: goCall made in place by the code (jitcore's handGoCall). Where the
+// code cannot go on past it, the exit is the host call's (mem.HdrHostCall), its hook HostExit.
+func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
+	base, ok := r.goCall(base, code)
+	if !ok {
+		*(*uint8)(unsafe.Add(base, mem.HdrHostCall)) = 1
+	}
+	return base, ok
+}
+
+// goCall is GoCall's and HostExit's: the call of a host function the exit with code at the
+// activation names, made in place by the code or at the exit, the arena at base. It reports the
+// arena's base after it and whether the code goes on past it: the call made, its arguments let go of
+// and its result, one reference, in the out slot, and nothing due that runNative sees to.
 // It makes no call where the interpreter's step must see to something first (a tracer, a thread or
 // signal asking for the GIL, an interrupt, a collection); one the code cannot go on past leaves
 // runNative its CALL-DONE (hostDone), which the exit's hook finds made.
-func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
+func (r *Runtime) goCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 	m := r.m
 	// The header and the frame's registers are read in place, from the arena's base before the call
 	// and again after (a call may move it).

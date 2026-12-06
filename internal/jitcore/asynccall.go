@@ -6,45 +6,40 @@ import (
 )
 
 // An async function's call from machine code (handAsyncCall, handCall's arm for a callee whose native
-// table entry flags mem.FnTabFlagAsync). The frame that charges the body's activation to the call stack
-// keeps, in slots of numbers (a collection walks them as such), what the kernel needs once the body
-// parks, returns or exits, and what the driver needs when the call ends in Go; its last slot is a value,
-// the body's await operand or result when Go settles the call. Each name is its slot's payload offset
-// from the frame's ref.
+// table entry flags mem.FnTabFlagAsync). The body is entered as a direct callee is, its exits served by
+// whatever entered the caller's activation; its heap frame's call record is a sentinel naming its
+// generator whose word1 is the ref of the frame that charges the activation to the call stack, which
+// keeps, in slots of numbers (a collection walks them as such), what the call's end needs
+// (handAsyncEnd, or Go's end of a body that throws); its last slot is a value, the body's await
+// operand or result when Go settles the call. Each name is its slot's payload offset from the frame's
+// ref.
 const (
-	// AsyncCallLink: the return address the code that entered the caller's activation left, which
-	// the kernel's own call into the body replaces until the call ends.
-	AsyncCallLink = mem.FrameHeaderSize + 0*mem.SlotSize + 8
 	// AsyncCallResume: the call site's resume address.
-	AsyncCallResume = mem.FrameHeaderSize + 1*mem.SlotSize + 8
+	AsyncCallResume = mem.FrameHeaderSize + 0*mem.SlotSize + 8
+	// AsyncCallSite: the word1 a direct callee's record holds for the call (its resume's code offset,
+	// dst in the high half), where Go continues the caller.
+	AsyncCallSite = mem.FrameHeaderSize + 1*mem.SlotSize + 8
 	// AsyncCallCaller: HdrCurrent at the call, the caller's activation.
 	AsyncCallCaller = mem.FrameHeaderSize + 2*mem.SlotSize + 8
 	// AsyncCallReact: the reaction the body's first await parks with (value.ReactAsync), which names
 	// the generator and the result promise.
 	AsyncCallReact = mem.FrameHeaderSize + 3*mem.SlotSize + 8
-	// AsyncCallHSP and AsyncCallHStack: the caller's handler stack, HdrHandlerSP's word and
-	// HdrHandlerStack's ref, with the running realm's number in the high half.
+	// AsyncCallHSP and AsyncCallHStack: the caller's handler stack, HdrHandlerSP's word (the body's
+	// handler floor when it runs on that stack) and HdrHandlerStack's ref, with the call's realm
+	// number in bits 32-39 and AsyncCallSwapped when the body runs on a stack of its own.
 	AsyncCallHSP    = mem.FrameHeaderSize + 4*mem.SlotSize + 8
 	AsyncCallHStack = mem.FrameHeaderSize + 5*mem.SlotSize + 8
-	// AsyncCallPrev: the frame register the kernel replaces (arm64 R26, amd64 R15), the ref of the
-	// frame of the call the body runs in when it is one.
-	AsyncCallPrev = mem.FrameHeaderSize + 6*mem.SlotSize + 8
 	// AsyncCallEntry: HdrCurrent at the body's entry, its heap frame and the function's flat id.
-	AsyncCallEntry = mem.FrameHeaderSize + 7*mem.SlotSize + 8
-	// AsyncCallCode: the exit code the body's code left with.
-	AsyncCallCode = mem.FrameHeaderSize + 8*mem.SlotSize + 8
-	// AsyncCallCurrent: HdrCurrent at the body's exit when it exited (the exit's activation), else 0:
-	// it parked at an await or returned, which the generator's state says, at its entry frame.
-	AsyncCallCurrent = mem.FrameHeaderSize + 9*mem.SlotSize + 8
-	// AsyncCallHostCall, AsyncCallScratch0 and AsyncCallScratch1: the exit's host-call mark and the
-	// scratch words it leaves with it.
-	AsyncCallHostCall = mem.FrameHeaderSize + 10*mem.SlotSize + 8
-	AsyncCallScratch0 = mem.FrameHeaderSize + 11*mem.SlotSize + 8
-	AsyncCallScratch1 = mem.FrameHeaderSize + 12*mem.SlotSize + 8
+	AsyncCallEntry = mem.FrameHeaderSize + 6*mem.SlotSize + 8
+	// AsyncCallCode: the end's code, 0 for a return, else the await's park.
+	AsyncCallCode = mem.FrameHeaderSize + 7*mem.SlotSize + 8
 	// AsyncCallResult: the operand of the await the body parked at, or its result (a value).
-	AsyncCallResult = mem.FrameHeaderSize + 13*mem.SlotSize
+	AsyncCallResult = mem.FrameHeaderSize + 8*mem.SlotSize
 	// AsyncCallSlots: the frame's slots.
-	AsyncCallSlots = 14
+	AsyncCallSlots = 9
+	// AsyncCallSwapped marks AsyncCallHStack of a body that runs on its own handler stack (its code
+	// has a try), made ahead by the call.
+	AsyncCallSwapped = 1 << 63
 )
 
 // handAsyncCall's constants: the flags that name its callee, the cells it makes and their headers.
@@ -57,28 +52,28 @@ const (
 	hkGenTotal        = (mem.CellHeaderSize + value.GenBodySize + 7) &^ 7
 	hkGenHeader       = uint64(value.TagGenerator) | hkGenTotal<<32
 	hkAsyncHandlers   = 8
+	hkAsyncHandlerSP  = uint64(hkAsyncHandlers) << 32
 	hkHandlersTotal   = mem.CellHeaderSize + hkAsyncHandlers*value.HandlerRecSize
 	hkHandlersHeader  = uint64(value.TagHandlers) | uint64(hkHandlersTotal)<<32
 	hkFrameTag        = value.TagFrame
 	hkAsyncCells      = hkGenTotal + hkExoObjTotal + hkPromTotal + hkReactTotal
 	hkHostCallAsync   = mem.HostCallAsync
-	hkACLink          = AsyncCallLink
+	hkPinned          = mem.FlagPinned
+	hkPinnedBit       = 1
 	hkACResume        = AsyncCallResume
+	hkACSite          = AsyncCallSite
 	hkACCaller        = AsyncCallCaller
 	hkACReact         = AsyncCallReact
 	hkACHSP           = AsyncCallHSP
 	hkACHStack        = AsyncCallHStack
-	hkACPrev          = AsyncCallPrev
 	hkACEntry         = AsyncCallEntry
 	hkACCode          = AsyncCallCode
-	hkACCurrent       = AsyncCallCurrent
-	hkACHostCall      = AsyncCallHostCall
-	hkACScratch0      = AsyncCallScratch0
-	hkACScratch1      = AsyncCallScratch1
 	hkACResult        = AsyncCallResult
 )
 
 var (
 	_ [mem.FnTabFlagAsyncTry - 1<<hkAsyncTryBit]struct{}
 	_ [1<<hkAsyncTryBit - mem.FnTabFlagAsyncTry]struct{}
+	_ [hkPinned - 1<<hkPinnedBit]struct{}
+	_ [1<<hkPinnedBit - hkPinned]struct{}
 )

@@ -324,12 +324,26 @@ func arrayShift(b *kbuild.B) {
 		e := v.elems.Get()
 		b.If(b.LeU(length, b.Load32(e, cellBody+value.ElemCapOff)), func() {
 			b.If(b.NonZero(arrPlainRun(b, v, length)), func() {
-				b.Poll()
+				// The first element is the answer, and the move writes over it: a run made again after
+				// a poll has it as its first operand.
+				b.If(b.And2(b.NotC(b.InGo()), b.GtU(length, b.Const(pollChunk))), b.Decline)
 				s := newArrSlot(b)
-				v.load(s, b.Const(0))
-				i := b.Var(b.Const(1))
+				from := b.Var(b.Const(1))
+				b.IfElse(b.Eq(st.phase, b.Const(arrPolled)), func() {
+					f := b.CallFirst()
+					s.kind.Set(f.Kind)
+					s.pay.Set(f.Payload)
+					from.Set(st.idx)
+				}, func() {
+					v.load(s, b.Const(0))
+					b.PollAtFirst(arrStateWord(b, b.Const(1), arrPolled), length, kbuild.Pair{Kind: s.kind.Get(), Payload: s.pay.Get()})
+				})
+				i := b.Var(from.Get())
 				b.Loop(func(l *kbuild.Loop) {
 					b.If(b.GeU(i.Get(), length), l.Break)
+					b.If(b.And2(b.Zero(b.And(i.Get(), b.Const(pollChunk-1))), b.Ne(i.Get(), from.Get())), func() {
+						b.PollAtFirst(arrStateWord(b, i.Get(), arrPolled), length, kbuild.Pair{Kind: s.kind.Get(), Payload: s.pay.Get()})
+					})
 					arrCopySlot(b, v, i.Get(), b.Sub(i.Get(), b.Const(1)))
 					i.Set(b.Add(i.Get(), b.Const(1)))
 				})
@@ -387,15 +401,25 @@ func arrayUnshift(b *kbuild.B) {
 		})
 	})
 	b.If(b.NonZero(fast.Get()), func() {
+		// The move from the top down, step k moving the element at length-1-k, polls every pollChunk
+		// steps; a run made again resumes at the step (arrPolled), its cell grown already.
+		b.If(b.And2(b.NotC(b.InGo()), b.GtU(length, b.Const(pollChunk))), b.Decline)
+		from := b.Var(b.Const(0))
+		b.IfElse(b.Eq(st.phase, b.Const(arrPolled)), func() { from.Set(st.idx) }, func() {
+			b.PollAt(arrStateWord(b, b.Const(0), arrPolled), length)
+		})
 		e := v.elems.Get()
 		b.If(b.GtU(newLen, b.Load32(e, cellBody+value.ElemCapOff)), func() { arrGrowCell(b, v, obj, length, newLen) })
 		arrBarrier(b, v, length, b.Const(0))
-		b.Poll()
-		i := b.Var(length)
+		k := b.Var(from.Get())
 		b.Loop(func(l *kbuild.Loop) {
-			b.If(b.Zero(i.Get()), l.Break)
-			i.Set(b.Sub(i.Get(), b.Const(1)))
-			arrCopySlot(b, v, i.Get(), b.Add(i.Get(), argc))
+			b.If(b.GeU(k.Get(), length), l.Break)
+			b.If(b.And2(b.Zero(b.And(k.Get(), b.Const(pollChunk-1))), b.Ne(k.Get(), from.Get())), func() {
+				b.PollAt(arrStateWord(b, k.Get(), arrPolled), length)
+			})
+			i := b.Sub(b.Sub(length, k.Get()), b.Const(1))
+			arrCopySlot(b, v, i, b.Add(i, argc))
+			k.Set(b.Add(k.Get(), b.Const(1)))
 		})
 		j := b.Var(b.Const(0))
 		b.Loop(func(l *kbuild.Loop) {
