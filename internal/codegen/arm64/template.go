@@ -130,6 +130,23 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit32(0x9AC02400 | kind<<16 | regFwdPayload<<5 | regFwdPayload) // lsr x6, x6, kind
 		t.a.emit32(0x92400000 | regFwdPayload<<5 | regFwdPayload)            // and x6, x6, #1
 		t.boolResult(a)
+	case bytecode.OpIntrinsicIs:
+		// R[a] = whether R[b] is the function slot c of the intrinsic ref table names (none for a zero slot).
+		t.ldrConstRef(10, u.PushTable)
+		t.a.addX(10, 10, regArena)
+		t.a.ldrW(10, 10, mem.CellHeaderSize+4*uint32(c))
+		t.ldrAbs(9, regWindow, t.slot(b))
+		t.a.movz(regFwdPayload, 0, 0)
+		t.a.cmpXImm(9, value.KindFunction)
+		other := t.a.bCond(condNE)
+		none := len(t.a.buf)
+		t.a.emit32(0x3400000A) // cbz w10, past the compare
+		t.ldrAbs(9, regWindow, t.slot(b)+payloadOff)
+		t.a.emit32(0x6B0A013F)                 // cmp w9, w10
+		t.a.emit32(0x9A9F17E0 | regFwdPayload) // cset x6, eq
+		t.a.patchBCond(other, len(t.a.buf))
+		t.a.patchCbz(none, len(t.a.buf))
+		t.boolResult(a)
 	case bytecode.OpCheckCoercible:
 		// undefined and null are adjacent kinds: one unsigned compare of the kind less undefined's.
 		t.ldrAbs(9, regWindow, t.slot(a))

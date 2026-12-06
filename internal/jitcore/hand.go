@@ -445,6 +445,7 @@ type Unit struct {
 	IterScratch uint32 // the scratch iterator result's mirror (bytecode.Artifact.IterScratchMirrorConst)
 	TypeofTable uint32 // the kind→typeof-name table (bytecode.Artifact.TypeofTableConst)
 	FoldTable   uint32 // the builtin fold table (bytecode.Artifact.IntrinsicFoldTableConst)
+	PushTable   uint32 // the intrinsic ref table (bytecode.Artifact.IntrinsicPushTableConst)
 	WideConsts  uint32 // the first wide constant (bytecode.Artifact.WideConstBase)
 }
 

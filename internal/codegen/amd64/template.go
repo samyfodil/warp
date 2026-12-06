@@ -125,6 +125,26 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
 		t.a.u32(slot(a) + payloadOff)
 		t.fwdBool = true
+	case bytecode.OpIntrinsicIs:
+		// R[a] = whether R[b] is the function slot c of the intrinsic ref table names (none for a zero slot).
+		t.a.emit(0x8B, 0x8A) // mov ecx, [rdx+d]: the table's ref
+		t.a.u32(u.PushTable*slotSize + payloadOff)
+		t.a.emit(0x8B, 0x8C, 0x0E) // mov ecx, [rsi+rcx+d]: slot c
+		t.a.u32(mem.CellHeaderSize + 4*uint32(c))
+		t.a.emit(0x31, 0xC0)       // xor eax, eax
+		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+kind], KindFunction
+		t.a.u32(slot(b))
+		t.a.emit(value.KindFunction)
+		t.a.emit(0x75, 13)   // jne past the setcc
+		t.a.emit(0x85, 0xC9) // test ecx, ecx
+		t.a.emit(0x74, 9)    // jz past the setcc
+		t.a.emit(0x3B, 0x8F) // cmp ecx, [rdi+d+8]: its ref
+		t.a.u32(slot(b) + payloadOff)
+		t.a.emit(0x0F, 0x94, 0xC0) // sete al
+		t.storeKind(slot(a), value.KindBool)
+		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
+		t.a.u32(slot(a) + payloadOff)
+		t.fwdBool = true
 	case bytecode.OpCheckCoercible:
 		// undefined and null are adjacent kinds: one unsigned compare of the kind less undefined's.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
