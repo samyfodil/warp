@@ -37,16 +37,16 @@ func (vm *VM) siteTables(art *bytecode.Artifact) ([]uint32, error) {
 		return nil, nil
 	}
 	counts := make([]uint32, len(art.Funcs))
-	any := false
 	for i := range art.Funcs {
 		fn := &art.Funcs[i]
 		counts[i] = uint32(baseline.PropSites(art.Code[fn.Entry : fn.Entry+fn.Length]))
-		any = any || counts[i] != 0
 	}
-	if !any {
-		return nil, nil
+	for _, c := range counts {
+		if c != 0 {
+			return counts, nil
+		}
 	}
-	return counts, nil
+	return nil, nil
 }
 
 // siteTable is the property-site table of function fi of module m: its sites' own inline cache
