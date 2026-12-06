@@ -1731,7 +1731,15 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	// writes nor retains its args slice (everything durable is copied into mem cells already).
 	savedCell := vm.hostCell
 	vm.hostCell = cell
+	var ph value.Value
+	var pa int
+	if vm.profiling {
+		ph, pa = vm.profEnterHost(vm.getReg(frame, base+1))
+	}
 	res, err := vm.hostFuncs[hostIdx](vm, this, vm.regWindow(frame, base+2, argc))
+	if vm.profiling {
+		vm.profLeaveHost(ph, pa)
+	}
 	vm.hostCell = savedCell
 	vm.hostNewTarget = savedNT
 	if swapped {
@@ -1944,7 +1952,15 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		savedNT := vm.takeNewTarget()
 		savedCell := vm.hostCell
 		vm.hostCell = cell
+		var ph value.Value
+		var pa int
+		if vm.profiling {
+			ph, pa = vm.profEnterHost(fn)
+		}
 		r, e := vm.hostFuncs[target](vm, this, args)
+		if vm.profiling {
+			vm.profLeaveHost(ph, pa)
+		}
 		vm.hostCell = savedCell
 		vm.hostNewTarget = savedNT
 		if swapped {
@@ -2252,6 +2268,9 @@ func (vm *VM) callNativePlain(fn value.Value, target uint32, nf *shared.Fn, this
 // hbase is the handler stack's depth at the entry.
 func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byte, hbase uint32) (value.Value, error) {
 	vm.flushHost()
+	if vm.profiling {
+		vm.profEnter()
+	}
 	entry := uint64(uint32(f)) | uint64(target)<<32
 	vm.mem.WriteUint64(mem.HdrCurrent, entry)
 	savedMid, rid := vm.curMid, vm.realmID

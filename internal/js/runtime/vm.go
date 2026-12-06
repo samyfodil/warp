@@ -678,6 +678,12 @@ type VM struct {
 	// code: its loops poll the word, never the clock.
 	intrArmed bool
 	intrTimer *time.Timer
+	// prof is the CPU profile being recorded (StartCPUProfile), profiling whether one is, profHost the
+	// innermost host function running and profHostAt the depth of JS entries it runs at.
+	prof       *profiler
+	profiling  bool
+	profHost   value.Value
+	profHostAt int
 	// gcHold > 0 defers every collection (HoldCollection).
 	gcHold int
 	// pollTick counts down the Go-side builtin loop steps between reads of the interrupt word (poll).
@@ -922,6 +928,9 @@ func (vm *VM) pollSlow() error {
 	}
 	if vm.deadlinePassed() {
 		return ErrDeadlineExceeded
+	}
+	if vm.profiling {
+		vm.profSample(nil, 0, vm.profHostHere())
 	}
 	return nil
 }
@@ -2744,6 +2753,9 @@ func (vm *VM) dispatchSteps(frame mem.Ref, funcRef, pc int, handlerBase uint32, 
 	// A stack trace (errorstack.go) needs where the code this dispatch interrupted stood: the frame that was
 	// active and the call it was making. Both live in Go locals of the outer loop, so record them, and the
 	// registry depth that orders this entry against native segments' parked exits.
+	if vm.profiling {
+		vm.profEnter()
+	}
 	vm.pushStackSeg(savedActiveFrame, savedActiveFunc)
 	defer func() {
 		vm.curMid, vm.art, vm.constsRef, vm.numConsts, vm.icRef = savedMid, savedArt, savedConsts, savedNum, savedIC
@@ -2860,6 +2872,9 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				}
 				if vm.deadlinePassed() {
 					return value.Undefined, ErrDeadlineExceeded
+				}
+				if vm.profiling {
+					vm.profSample(nil, 0, false)
 				}
 			}
 		}
