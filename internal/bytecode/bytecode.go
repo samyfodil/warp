@@ -2269,25 +2269,36 @@ func EncodePositions(rows []PosEntry) []byte {
 func (f *FuncProto) PosAt(ip int) (pos uint32, ok bool) {
 	var at uint32
 	for b := f.Positions; len(b) > 0; {
-		dip, n := binary.Uvarint(b)
-		dpos, m := binary.Varint(b[n:])
-		b = b[n+m:]
+		dip, dpos, rest, whole := posRow(b)
+		if !whole {
+			break
+		}
 		if at += uint32(dip); int(at) > ip {
 			break
 		}
-		pos, ok = uint32(int64(pos)+dpos), true
+		pos, ok, b = uint32(int64(pos)+dpos), true, rest
 	}
 	return pos, ok
 }
 
 // FirstPos is the source position of the table's first row, false when it has none.
 func (f *FuncProto) FirstPos() (uint32, bool) {
-	if len(f.Positions) == 0 {
-		return 0, false
+	_, d, _, ok := posRow(f.Positions)
+	return uint32(d), ok
+}
+
+// posRow decodes the row b starts with and returns what follows it, false when b does not start with
+// a whole row: a varint cut short or one too long for 64 bits, which only a corrupt file holds.
+func posRow(b []byte) (dip uint64, dpos int64, rest []byte, ok bool) {
+	dip, n := binary.Uvarint(b)
+	if n <= 0 {
+		return 0, 0, nil, false
 	}
-	_, n := binary.Uvarint(f.Positions)
-	d, _ := binary.Varint(f.Positions[n:])
-	return uint32(d), true
+	dpos, m := binary.Varint(b[n:])
+	if m <= 0 {
+		return 0, 0, nil, false
+	}
+	return dip, dpos, b[n+m:], true
 }
 
 // EnvRole values for FuncProto.EnvRole.

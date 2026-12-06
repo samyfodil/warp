@@ -625,6 +625,13 @@ func (v *verifier) verifyFunc() error {
 	if fn.NumParams > fn.NumRegs {
 		return fmt.Errorf("%d parameters in a frame of %d", fn.NumParams, fn.NumRegs)
 	}
+	for b := fn.Positions; len(b) > 0; {
+		_, _, rest, ok := posRow(b)
+		if !ok {
+			return fmt.Errorf("position table cut short at byte %d of %d", len(fn.Positions)-len(b), len(fn.Positions))
+		}
+		b = rest
+	}
 	if fn.UsesArguments {
 		if err := v.reg(int(fn.ArgumentsReg), "arguments"); err != nil {
 			return err

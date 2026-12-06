@@ -102,6 +102,10 @@ func TestVerifyChecksJS(t *testing.T) {
 		{"constant kind", func(a *Artifact) { a.Constants[0] = value.Value{Kind: value.KindObject} }, "of kind"},
 		{"python constant kind", func(a *Artifact) { a.Constants[0] = value.Value{Kind: model.KFloat} }, "of kind"},
 		{"top-level upvalues", func(a *Artifact) { a.Funcs[0].Upvalues = []UpvalSource{{}} }, "top-level"},
+		{"position row cut short", func(a *Artifact) { a.Funcs[1].Positions = []byte{0x02, 0x04, 0x80} }, "position table"},
+		{"position row past 64 bits", func(a *Artifact) {
+			a.Funcs[1].Positions = []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+		}, "position table"},
 	})
 }
 
