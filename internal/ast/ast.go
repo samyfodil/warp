@@ -530,6 +530,7 @@ type ClassMethod struct {
 	IsAsync     bool
 	Private     bool   // `#m() {}` — a private method
 	Source      string // exact source slice from the key (incl. `get`/`set`/`#`) to body end (Function.prototype.toString [[SourceText]])
+	Elem        int    // the element's index in the class body, the order computed keys are evaluated in
 	// Decorators are the method's `@expr` list in source order, applied last-listed first at
 	// class-definition time; a non-undefined return replaces the method. Only a public,
 	// non-computed, non-accessor method is supported; the compiler bails on other combinations.
@@ -616,6 +617,7 @@ type ClassField struct {
 	Private  bool
 	Init     Expr
 	Block    []Stmt // non-nil for a `static { ... }` block (Static is true, Name/Init empty)
+	Elem     int    // the element's index in the class body, the order computed keys are evaluated in
 	// Decorators are the field's `@expr` list in source order, called last-listed first with
 	// (undefined, context); a returned function becomes a per-field initializer composer that
 	// each construction threads the raw initial value through. Only public fields are supported;
