@@ -14,7 +14,9 @@
 // not finish and a body that exits hand the call to Go through the instruction's handoff
 // (mem.HostCallAsync, the frame's ref in HdrScratch0; asyncCallOp). ITERSTEP's call (CX bit 62), no
 // promise protector, a primitive sloppy this, a full stack or buffer hand off.
-TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME, $0-0
+// TOPFRAME: the return address the body's call replaces is not on the stack, so Go's unwinders,
+// the CPU profiler's among them, stop here rather than walk a frame that seems its own caller.
+TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME|TOPFRAME, $0-0
 	MOVL const_hkFnTabFlags(R9), AX
 	ANDL $const_hkAsyncMask, AX
 	CMPL AX, $const_hkAsyncFlags

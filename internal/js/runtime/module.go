@@ -57,10 +57,10 @@ type module struct {
 	// proto, never dereferenced. The name+flags guard re-validates every probe, so a cold, stale, or
 	// wrong-object entry cleanly misses. No traced refs, so the collector skips it.
 	icRef uint32
-	// sites is, per function, its property-site table (VM.siteTables): its sites' own inline cache
-	// entries, which its baseline code reads in place of the per-name cell's. Nil when none runs baseline
-	// code.
-	sites []uint32
+	// sites is, per function, its count of property sites (VM.siteTables), and siteCells its table of
+	// their own inline cache entries once it has linked (VM.siteTable), which its baseline code reads in
+	// place of the per-name cell's. Nil when none runs baseline code.
+	sites, siteCells []uint32
 	// callSites is, per function, its call-site table (VM.callSiteTables): its CALL sites' caches of
 	// their callee. Nil when none runs baseline code.
 	callSites []uint32

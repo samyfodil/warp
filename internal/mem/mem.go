@@ -616,9 +616,11 @@ func (m *Memory) birth(off uintptr, tag uint8, total uint32, zero bool) Ref {
 }
 
 // labMin is the smallest free block worth making the allocation buffer. Each refill costs the inline
-// allocators one service exit, so a block must hold many small cells to pay for it; smaller free
-// cells are still reused, one allocation at a time, by alloc's exact-fit and best-fit paths.
-const labMin = 1024
+// allocators one service exit, so a block must hold several cells to pay for it. Smaller free cells
+// are reused one allocation at a time by alloc's exact-fit and best-fit paths, but only once no block
+// of labMin is left, which the next collection mostly comes before: at 1 KiB the blocks below it
+// stayed free from one collection to the next.
+const labMin = 512
 
 // labRefill gates making a free block the allocation buffer (alloc's refill and Sweep's install).
 // Off, the buffer is only ever the tail.

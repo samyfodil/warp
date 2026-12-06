@@ -3,6 +3,7 @@ package mem
 import (
 	"encoding/binary"
 	"math/bits"
+	"os"
 )
 
 // Mark records the heap cell at ref as live by setting its bit in the mark bitmap (markBits) — off-cell,
@@ -307,12 +308,33 @@ func (m *Memory) freeRun(start, end uintptr) {
 	}
 	if !m.noShrink && end == m.heapNext() {
 		m.setHeapNext(start)
+		m.releasePages(start, end)
 		return
 	}
 	sz := uint32(end - start)
 	*m.cellAt(start) = CellHeader{Tag: TagFree, Size: sz} // one header store; GCFlags/Aux zeroed
 	m.freePush(sz, Ref(start))
 	m.freeBytes += end - start
+	m.releasePages(start+FreeLinkOff+4, end)
+}
+
+// releaseMin is the smallest free run whose pages a sweep gives back to the system.
+const releaseMin = 64 << 10
+
+var sysPageSize = uintptr(os.Getpagesize())
+
+// releasePages gives the whole pages of [start, end) back to the system, as V8 and Go's scavenger give
+// back the pages of free spans, so that what a page's collections free stops counting toward the
+// process's memory. They read as zero, or as they were, when next touched. Only a reservation's pages
+// can be given back.
+func (m *Memory) releasePages(start, end uintptr) {
+	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin {
+		return
+	}
+	lo, hi := (start+sysPageSize-1)&^(sysPageSize-1), end&^(sysPageSize-1)
+	if lo < hi {
+		release(m.mem[lo:hi])
+	}
 }
 
 // nextLive returns the offset of the first granule at or after off whose markBits|pinBits bit is set,
