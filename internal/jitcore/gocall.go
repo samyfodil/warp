@@ -9,8 +9,8 @@ import (
 // A GoCallee makes the calls handGoCall makes in place: a host function's call from machine code,
 // its operands where the call's exit leaves them (mem.HdrScratch0 on), code the exit's code
 // (HandoffCode). GoCall reports the arena's base after the call and whether the code goes on past
-// it, the result in the out slot; where it does not, the code takes the exit, with the host call mark
-// (mem.HdrHostCall).
+// it, the result in the out slot; where it does not, the code takes the exit, which is the host call's
+// where GoCall sets its mark (mem.HdrHostCall).
 type GoCallee interface {
 	GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool)
 }
