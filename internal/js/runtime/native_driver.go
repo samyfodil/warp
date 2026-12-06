@@ -171,6 +171,11 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			frame, funcIdx = mem.Ref(uint32(cur)), int(uint32(cur>>32))
 			fn = vm.nat.Fns[funcIdx]
 			vm.useFnModule(funcIdx)
+		} else if vm.t2 != nil {
+			// The same frame and function can run newer code than fn: an activation that returned and was
+			// called again at that frame after a call nested in it installed the function's newer code.
+			// The newest code holds every older one's exits at their offsets.
+			fn = vm.nat.Fns[funcIdx]
 		}
 		switch {
 		case load.IsYieldExit(code):
