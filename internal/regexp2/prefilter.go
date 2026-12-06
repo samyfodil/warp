@@ -88,13 +88,34 @@ type litSet struct {
 	ascii []string // the non-empty entries of bytes: the literals an all-ASCII subject can hold
 	width int      // the length of the longest of ascii
 	first [256]bool
+	// pair has the bit pairKey gives the first two runes of each literal, or is nil when one of them is a
+	// single rune: a position whose pair's bit is clear starts none of them. Its key is exact for two
+	// ASCII runes.
+	pair *[pairBits / 64]uint64
+}
+
+const pairBits = 1 << 14
+
+func pairKey(r0, r1 rune) uint32 { return (uint32(r0)<<7 ^ uint32(r1)) & (pairBits - 1) }
+
+func (ls *litSet) pairIn(r0, r1 rune) bool {
+	k := pairKey(r0, r1)
+	return ls.pair[k>>6]&(1<<(k&63)) != 0
 }
 
 func newLitSet(lits [][]rune) *litSet {
 	if len(lits) == 0 {
 		return nil
 	}
-	ls := &litSet{lits: lits, bytes: make([]string, len(lits))}
+	ls := &litSet{lits: lits, bytes: make([]string, len(lits)), pair: new([pairBits / 64]uint64)}
+	for _, l := range lits {
+		if len(l) < 2 {
+			ls.pair = nil
+			break
+		}
+		k := pairKey(l[0], l[1])
+		ls.pair[k>>6] |= 1 << (k & 63)
+	}
 	for i, l := range lits {
 		ascii := true
 		for _, r := range l {
@@ -166,7 +187,11 @@ func (ls *litSet) index(s *Subject, i int) int {
 func (ls *litSet) indexBytes(t string, i, end int) int {
 	blk := t[:end]
 	for k := i; k < len(blk); k++ {
-		if !ls.first[blk[k]] {
+		c := blk[k]
+		if !ls.first[c] {
+			continue
+		}
+		if ls.pair != nil && (k+1 >= len(t) || !ls.pairIn(rune(c), rune(t[k+1]))) {
 			continue
 		}
 		for _, b := range ls.bytes {
@@ -185,6 +210,14 @@ func (ls *litSet) indexRunes(text []rune, i, end int) int {
 	blk := text[:end]
 	for k := i; k < len(blk); k++ {
 		r := blk[k]
+		if ls.pair != nil {
+			if k+1 >= len(text) {
+				return -1 // no literal is a single rune
+			}
+			if !ls.pairIn(r, text[k+1]) {
+				continue
+			}
+		}
 		for _, l := range ls.lits {
 			if l[0] == r && len(text)-k >= len(l) && runesHavePrefix(text[k:], l) {
 				return k
