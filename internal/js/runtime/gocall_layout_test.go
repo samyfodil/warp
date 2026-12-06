@@ -15,8 +15,9 @@ import (
 // fold the apply into a call (more than 4 elements, Reflect.apply of an arguments object). Each agrees
 // with the bytecode tier: a throw out of the call is caught where the instruction stands, a callee
 // may call back into JS, a constructor that makes its own this returns it, a non-constructor's
-// construct hands off and throws, and a call from JS a host constructor runs (new Map's iteration)
-// sees no new.target of its own.
+// construct hands off and throws, a call from JS a host constructor runs (new Map's iteration) sees
+// no new.target of its own, and a call from another module's code (an indirect eval's) runs in that
+// module, a throw out of it caught by that code's handler.
 func TestGoCallConstructForward(t *testing.T) {
 	for _, c := range []struct{ name, src, key string }{
 		{"construct", `var r = []; for (var i = 0; i < 300; i++) { var e = new Error("m" + i), d = new Date(i * 1000);
@@ -29,6 +30,8 @@ func TestGoCallConstructForward(t *testing.T) {
 		{"under a host construct", `var it = { [Symbol.iterator]() { var n = 0; return { next() { var s = typeof Date();
 				return n++ < 2 ? { value: [s + n, n], done: false } : { done: true } } } } }, r = [];
 			for (var i = 0; i < 300; i++) r.push([...new Map(it).keys()].join()); r.join("|")`, "CALL host Date"},
+		{"other module", `var g = (0, eval)("(function g(s) {\n var e = new Error(s);\n return JSON.parse(s) > 0 ? e : e })");
+			var r = []; for (var i = 0; i < 300; i++) r.push(g(String(i)).stack.split("\n")[1]); r.slice(0, 3).join("|") + r.length`, "CONSTRUCT host Error"},
 		{"reflect apply", `var map = Array.prototype.map, dbl = function (x) { return x * 2 }, r = [];
 			for (var i = 0; i < 300; i++) r.push(Reflect.apply(map, [i, 2], [dbl]).join("-")); r.join()`, "CALL host apply"},
 		{"apply", `var map = Array.prototype.map, inc = function (x) { return x + 1 }, r = [];
@@ -37,6 +40,8 @@ func TestGoCallConstructForward(t *testing.T) {
 			for (var i = 0; i < 300; i++) r.push(parse.call(JSON, "[" + i + "]")[0]); r.join()`, "CALL host call"},
 		{"apply arguments", `function f() { return Reflect.apply(JSON.parse, JSON, arguments) } var r = [];
 			for (var i = 0; i < 300; i++) r.push(f("[" + i + "]")[0]); r.join()`, "CALL host apply"},
+		{"other module throws", `var g = (0, eval)("(function g(s) {\n try { return JSON.parse.call(JSON, s) } catch (e) { return e.name + e.stack.split('\\n')[1] } })");
+			var r = []; for (var i = 0; i < 300; i++) r.push(g(i % 3 ? "1" : "{")); r.slice(0, 3).join("|") + r.length`, "CALL host call"},
 		{"forward throws", `var parse = JSON.parse, r = [];
 			for (var i = 0; i < 300; i++) { try { r.push(parse.call(JSON, i % 5 ? "1" : "{")) } catch (e) { r.push(e.name) } } r.join()`, "CALL host call"},
 	} {

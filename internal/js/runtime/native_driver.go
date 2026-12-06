@@ -514,10 +514,10 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 // goCall is GoCall's call. A function with a fast variant has it make a call, and its HostFunc where
 // it declines; a construct is the HostFunc's (goConstruct).
 //
-// A HostFunc's call is made as the exit's slow way (hostExit) would make it for a call of the running
-// realm and module whose step needs nothing else: no new.target staged, no collection due, no
-// bookkeeping pending, no host activation right above another (enterHostActivation's charge); for any
-// other it makes no call. Its bookkeeping waits until something reads it (pendingHost).
+// A HostFunc's call is made as the exit's slow way (hostExit) would make it, in its caller's module,
+// for a call of the running realm whose step needs nothing else: no new.target staged, no collection
+// due, no bookkeeping pending, no host activation right above another (enterHostActivation's charge);
+// for any other it makes no call. Its bookkeeping waits until something reads it (pendingHost).
 func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, bool) {
 	cell := *(*uint32)(unsafe.Add(base, mem.HdrScratch0))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
@@ -606,11 +606,11 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	funcIdx, mid := uint32(cur>>32), vm.curMid
 	sp, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
 	if fn == nil || construct && !vm.hostConstructable(cell) || vm.pendingNewTarget.Kind != value.KindUndefined ||
-		vm.fnRefMid(funcIdx) != uint32(mid) || vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
+		vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
 		depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark ||
 		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
 		if vm.census != nil {
-			vm.censusWhy = vm.goCallRefusal(cell, construct, funcIdx, mid, sp, depth)
+			vm.censusWhy = vm.goCallRefusal(cell, construct, sp, depth)
 		}
 		return base, false
 	}
@@ -618,6 +618,9 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	vm.idxMemoOK = false
 	*(*uint64)(unsafe.Add(base, mem.HdrIdxFreeProto)) = 0
 	saves := len(vm.hostSaves)
+	if fmid := int(vm.fnRefMid(funcIdx)); fmid != mid {
+		vm.useModule(fmid)
+	}
 	vm.hostCallDepth = depth + 1
 	var res value.Value
 	var err error
@@ -635,6 +638,9 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 			vm.mem.WriteUint64(mem.HdrStackSP, p.sp)
 		}
 		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+		if vm.curMid != mid {
+			vm.useModule(mid)
+		}
 	}
 	p.set = false
 	vm.countGoCall(censusKey)
