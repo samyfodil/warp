@@ -37,16 +37,17 @@ func TestHandoffCensus(t *testing.T) {
 }
 
 // TestHandoffCensusAsync: an async function's or generator's call that hands off is counted with why:
-// refused at its entry and the function's reason, or its body's exit and the instruction it exited at.
-// A few bodies exit before the proxy call: the first at its global's first read, and any at a timed
-// yield poll.
+// refused at its entry and the function's reason ("prologue" for the call kernel's own, such as a full
+// allocation buffer), or an end the call kernel leaves to Go and its value.
+// A body's exit is its own instruction's, served where the caller's are: the call does not hand off.
 func TestHandoffCensusAsync(t *testing.T) {
 	v := New(mem.New(1<<24, 1<<18), append(boolOpt(true), WithHandoffCensus())...)
 	src := `const p = new Proxy(function () { return 1; }, {});
 		async function args() { return arguments.length }
 		function* gen() { yield 1 }
 		async function exits() { return p() + 1 }
-		for (let i = 0; i < 300; i++) { args(1); gen(); exits() }`
+		async function obj() { return {} }
+		for (let i = 0; i < 300; i++) { args(1); gen(); exits(); obj() }`
 	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
 		t.Fatal(err)
 	}
@@ -57,15 +58,10 @@ func TestHandoffCensusAsync(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := v.HandoffCensus()
-	exited := 0
-	for k, n := range c {
-		if strings.HasPrefix(k, "CALL js suspendable exits exited ") {
-			exited += n
-		}
-	}
 	if c["CALL js suspendable args refused:arguments"] != 300 || c["CALL js suspendable gen refused:generator"] != 300 ||
-		exited != 300 || c["CALL js suspendable exits exited CALL proxy"] < 250 {
-		t.Fatalf("census %v: want 300 refused:arguments, 300 refused:generator, 300 exited (most at CALL proxy)", c)
+		c["CALL proxy"] != 300 || censusCount(c, "CALL js suspendable exits") != 0 ||
+		censusCount(c, "CALL js suspendable obj") != 300 || c["CALL js suspendable obj end:return obj"] < 290 {
+		t.Fatalf("census %v: want 300 refused:arguments, 300 refused:generator, 300 CALL proxy and no call of exits, obj's 300 calls end:return obj but a few a full allocation buffer refused", c)
 	}
 }
 

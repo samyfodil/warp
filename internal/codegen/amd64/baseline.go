@@ -343,14 +343,15 @@ func (a *asm) countDown(constDisp, counterDisp, weight uint32) {
 // The return stub returns the value a return left in window slot 0: to the driver (exit code 0) when
 // the frame's call record is the Go-entered sentinel's, else to the caller, popping the frame,
 // switching the window and the constant pool to the caller's and jumping to its resume, where the
-// value is in the caller's out slot (mem.OutSlot(0)).
-func BaselineStubs(metaBase uint16) (code []byte, retStub, intrStub int) {
+// value is in the caller's out slot (mem.OutSlot(0)). An async function's (async) whose sentinel's
+// word1 names the call kernel's charge frame ends the call there (jitcore.HandAsyncEnd).
+func BaselineStubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
 	var a asm
-	return a.stubs(metaBase)
+	return a.stubs(metaBase, async)
 }
 
 // stubs is BaselineStubs into a, which is empty.
-func (a *asm) stubs(metaBase uint16) (code []byte, retStub, intrStub int) {
+func (a *asm) stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
 	recDisp := uint32(metaBase) * slotSize // record word0; word1 at +8
 	retStub = a.label()
 	a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+recDisp] (record word0)
@@ -358,11 +359,25 @@ func (a *asm) stubs(metaBase uint16) (code []byte, retStub, intrStub int) {
 	a.emit(0x48, 0x89, 0xC1)       // mov rcx, rax
 	a.emit(0x48, 0xC1, 0xE9, 0x20) // shr rcx, 32              (callerFunc)
 	a.emit(0x48, 0x85, 0xC0)       // test rax, rax
-	a.emit(0x74, 0x05)             // jz .exit
-	a.emit(0x83, 0xF9, 0xFF)       // cmp ecx, -1              (the Go-entry sentinel)
-	a.emit(0x75, 0x03)             // jne .direct (over the 3-byte exit)
-	a.emit(0x31, 0xC0)             // xor eax, eax             .exit:
-	a.emit(0xC3)                   // ret
+	toExit := a.label()
+	a.emit(0x74, 0)          // jz .exit
+	a.emit(0x83, 0xF9, 0xFF) // cmp ecx, -1              (the Go-entry sentinel)
+	direct := a.label()
+	a.emit(0x75, 0) // jne .direct
+	if async {
+		a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+recDisp+8] (word1: the charge frame, or 0)
+		a.u32(recDisp + 8)
+		a.emit(0x4D, 0x85, 0xD2) // test r10, r10
+		plain := a.label()
+		a.emit(0x74, 0)    // jz .exit
+		a.emit(0x31, 0xC0) // xor eax, eax: a return
+		a.asyncEnd()
+		a.patchRel8(plain, a.label())
+	}
+	a.patchRel8(toExit, a.label())
+	a.emit(0x31, 0xC0) // xor eax, eax             .exit:
+	a.emit(0xC3)       // ret
+	a.patchRel8(direct, a.label())
 	// .direct: rax = word0, rcx = callerFunc. Load word1 before popping.
 	a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+recDisp+8]      (word1 = callerOff|dst<<32)
 	a.u32(recDisp + 8)
@@ -403,6 +418,17 @@ func (a *asm) realmBack() {
 	a.emit(0x41, 0xFF, 0xA1) // jmp [r9+8*HandRealmBack]
 	a.u32(uint32(8 * jitcore.HandIndex(jitcore.HandRealmBack)))
 }
+
+// asyncEnd jumps to jitcore.HandAsyncEnd, the code in EAX and the record's word1 in R10.
+func (a *asm) asyncEnd() {
+	a.emit(0x4C, 0x8B, 0x8E) // mov r9, [rsi+HdrJitCore]
+	a.u32(uint32(mem.HdrJitCore))
+	a.emit(0x41, 0xFF, 0xA1) // jmp [r9+8*HandAsyncEnd]
+	a.u32(uint32(8 * jitcore.HandIndex(jitcore.HandAsyncEnd)))
+}
+
+// patchRel8 points the short jump at offset at to offset target.
+func (a *asm) patchRel8(at, target int) { a.buf[at+1] = byte(target - (at + 2)) }
 
 // PatchRel32 points the rel32 at code[at:] to code[target:].
 func PatchRel32(code []byte, at, target int) {

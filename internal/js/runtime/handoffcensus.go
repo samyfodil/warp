@@ -151,39 +151,26 @@ func (vm *VM) censusKey(frame mem.Ref, idx int, ip uint32) string {
 }
 
 // censusAsync is why the call of an async function or generator handed off: refused at its entry
-// (with the function's reason, or "prologue" for the call kernel's own checks), its body exited at an
-// instruction ("cascade" when that exit was a nested async call's handoff), or an end the kernel could
-// not finish, with the end's value.
+// (with the function's reason, or "prologue" for the call kernel's own checks), or an end the kernel
+// could not finish, with the end's value: "pinned" for a body whose handler stack Go made, "realm" for
+// one that ended in another realm.
 func (vm *VM) censusAsync(callee value.Value) string {
 	if vm.mem.ReadUint8(mem.HdrHostCall) != mem.HostCallAsync {
 		return " refused:" + vm.censusAsyncRefusal(callee)
 	}
 	acct := mem.Ref(vm.mem.ReadUint32(mem.HdrScratch0))
-	code := vm.mem.ReadUint64(acct + jitcore.AsyncCallCode)
-	cur := vm.mem.ReadUint64(acct + jitcore.AsyncCallCurrent)
+	gen := vm.readU32(uint32(vm.mem.ReadUint64(acct+jitcore.AsyncCallReact)), value.ReactGenOff)
 	switch {
-	case cur == 0:
-		end := "return"
-		if load.IsParkExit(code) {
-			end = "await"
-		}
-		return " end:" + end + " " + vm.censusRecv(value.FromPair(vm.mem.ReadSlot(acct+jitcore.AsyncCallResult)))
-	case uint8(vm.mem.ReadUint64(acct+jitcore.AsyncCallHostCall)) == mem.HostCallAsync:
-		return " cascade"
-	case code == 0 || load.IsYieldExit(code) || load.IsParkExit(code) || load.IsInterruptExit(code):
-		return fmt.Sprintf(" exited code=%#x", code)
+	case vm.readU32(gen, value.GenStateOff) == value.GenRunning:
+		return " end:pinned"
+	case uint8(vm.mem.ReadUint64(acct+jitcore.AsyncCallHStack)>>32) != vm.mem.ReadUint8(mem.HdrRealmID):
+		return " end:realm"
 	}
-	idx, pc := uint32(cur>>32), load.HandoffPC(code)
-	fn, art := vm.protoRef(idx), vm.modules[vm.fnRefMid(idx)].art
-	if pc >= fn.Length/bytecode.InstrSize {
-		return fmt.Sprintf(" exited code=%#x", code)
+	end := "return"
+	if load.IsParkExit(vm.mem.ReadUint64(acct + jitcore.AsyncCallCode)) {
+		end = "await"
 	}
-	op, _, b, _ := bytecode.DecodeAt(art.Code, int(fn.Entry)+int(pc)*bytecode.InstrSize)
-	s := " exited " + op.String()
-	if op == bytecode.OpCall || op == bytecode.OpConstruct {
-		s += " " + vm.censusCallee(vm.getReg(mem.Ref(uint32(cur)), b+1))
-	}
-	return s
+	return " end:" + end + " " + vm.censusRecv(value.FromPair(vm.mem.ReadSlot(acct+jitcore.AsyncCallResult)))
 }
 
 // censusAsyncRefusal is fillNativeTabEntry's reason for not giving an async callee FnTabFlagAsync.

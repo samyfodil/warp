@@ -121,16 +121,11 @@ const (
 	// The host-call mark (u8, the byte after HdrRealmID): 1 while a handoff of the call kernel names a
 	// host callee it does not finish, whose function cell's ref it leaves in HdrScratch0 and the call's
 	// operands (jitcore.Ops) in HdrScratch1; HostCallAsync while a call instruction's handoff hands Go
-	// an async function's call machine code began (jitcore.AsyncCall*), the frame that charges it in
-	// HdrScratch0. The driver clears it as it takes the call.
+	// the end of an async function's call machine code made that it did not finish (jitcore.AsyncCall*),
+	// the frame that charges the call in HdrScratch0. The driver clears it as it takes the call.
 	HdrHostCall = 201
 	// HostCallAsync is HdrHostCall's mark for an async function's call (jitcore's handAsyncCall).
 	HostCallAsync = 2
-	// The async function bodies jitcore's handAsyncCall is running (u16, the two bytes after
-	// HdrHostCall). The kernel calls a body with its own return address in place of its caller's,
-	// which Go's unwinder cannot walk: a host call in one is made through its exit, not in place
-	// (handGoCall). At its ceiling the kernel hands the call off.
-	HdrAsyncBodies = 202
 	// The running realm's %Promise.prototype% (u32, the other half of HdrRealmID's word) while the
 	// promise protector holds, so that native code may do Promise.prototype.then; 0 when it does not.
 	HdrPromiseProto = 204

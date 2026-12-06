@@ -220,7 +220,13 @@ func (vm *VM) markRootSet() {
 	if vm.gcLowered != nil {
 		lowered = vm.gcLowered.Frames
 		vm.markCarried(vm.gcLowered.Carried)
+		for _, c := range vm.gcLowered.Charges {
+			vm.markAsyncCharge(mem.Ref(c))
+		}
 	}
+	// The running handler stack, which an async body with a try runs on unpinned: only the header
+	// names it while the body runs.
+	vm.mem.Mark(mem.Ref(vm.handlerStack()))
 	vm.mem.WalkFrames(func(frame mem.Ref, n uint32) {
 		// A native frame running bytecode is walked over its bytecode window (deoptFrame).
 		if s, ok := vm.deoptSlots(frame); ok {

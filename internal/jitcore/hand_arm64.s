@@ -304,6 +304,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1160(R3)
 	MOVD $·handToString(SB), R4
 	MOVD R4, 1168(R3)
+	MOVD $·handAsyncEnd(SB), R4
+	MOVD R4, 1176(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -15924,13 +15926,9 @@ TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 // function keeps its own, so Go's unwinder walks from goCall through this frame to the
 // trampoline's; the assembler tracks the frame's size only through an ADD or SUB of RSP. Its top
 // word, 72(RSP), is left as it is: the trampoline's prologue saved the frame pointer there (R29
-// names it). The template code keeps no value in a register across the call. In an async function's
-// body (HdrAsyncBodies) R30 is handAsyncCall's return, which the unwinder cannot walk: a call
-// instruction's call is made through the exit, and any other hands off.
+// names it). The template code keeps no value in a register across the call.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
-	MOVHU const_hkAsyncBodies(R1), R3
-	CBNZ R3, declined
 	SUB  $80, RSP
 	MOVD R30, (RSP)
 	MOVD R1, 8(RSP)

@@ -184,6 +184,7 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				ZZYieldExitHook()
 			}
 			if vm.mem.InterruptRequested() {
+				vm.abandonAsync(termFrame, frame, funcIdx)
 				return value.Undefined, vm.interruptErr()
 			}
 			if vm.t2 != nil {
@@ -199,6 +200,7 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			// The template parked the generator or async function running this heap frame (docs/68): its
 			// resume point is on the generator, the operand in the scratch words.
 			if frame != termFrame {
+				vm.abandonAsync(termFrame, frame, funcIdx)
 				return value.Undefined, fmt.Errorf("%w: a park outside its generator's frame", ErrUnknownOpcode)
 			}
 			vm.suspendKind = suspendYield
@@ -208,6 +210,7 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			return value.FromPair(vm.mem.ReadSlot(mem.HdrScratch2)), nil
 		case load.IsInterruptExit(code):
 			// The interrupt word is set (docs/08): the error unwinds every driver, past any handler.
+			vm.abandonAsync(termFrame, frame, funcIdx)
 			return value.Undefined, vm.interruptErr()
 		case code == 0:
 			// A return: its value is in the window's slot 0 (the return stub's contract).
@@ -244,8 +247,7 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
 			} else if saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc)); mark == 0 || mark == mem.HostCallAsync {
 				// The step allocates, as the bytecode tier does: collect first. Not at an async call's
-				// handoff (acct): the frames its body's exit left above the call's charge frame are no
-				// parked exit's until the driver takes that exit, where it collects.
+				// end handed to Go (acct), whose value its charge frame holds until Go takes it.
 				if acct := vm.takeAsyncCall(); acct != 0 {
 					next, err = vm.asyncCallOp(frame, funcIdx, pc, acct)
 				} else {
@@ -267,11 +269,23 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				frame, funcIdx, off = f, fi, o
 				fn = vm.nat.Fns[funcIdx]
 			case next == stepReturned:
-				vm.nat.PopExit(saved)
 				if frame == termFrame {
+					vm.nat.PopExit(saved)
 					return v, nil
 				}
-				frame, funcIdx, off = vm.nativeReturn(frame, funcIdx, v)
+				if acct := vm.asyncCharge(frame, funcIdx); acct != 0 {
+					// A return Go stepped in an async call's first segment ends the call here.
+					f, fi, o, herr := vm.asyncEnd(frame, frame, funcIdx, acct, v, false)
+					vm.nat.PopExit(saved)
+					if herr != nil {
+						vm.abandonAsync(termFrame, f, fi)
+						return value.Undefined, herr
+					}
+					frame, funcIdx, off = f, fi, o
+				} else {
+					vm.nat.PopExit(saved)
+					frame, funcIdx, off = vm.nativeReturn(frame, funcIdx, v)
+				}
 				fn = vm.nat.Fns[funcIdx]
 			case vm.suspendKind != suspendNone && frame == termFrame:
 				// The step parked the generator or async function running this heap frame (docs/68).
@@ -764,9 +778,6 @@ func (vm *VM) hostExit(h *load.HostHook) {
 	code := h.Code
 	pc := load.HandoffPC(code)
 	if vm.census != nil {
-		if vm.censusWhy == "" && vm.mem.ReadUint8(mem.HdrAsyncBodies)|vm.mem.ReadUint8(mem.HdrAsyncBodies+1) != 0 {
-			vm.censusWhy = "asyncbody"
-		}
 		vm.countHandoff(frame, funcIdx, pc)
 	}
 	err := vm.hostCall(frame, funcIdx, pc, vm.mem.ReadUint32(mem.HdrScratch0), vm.mem.ReadUint64(mem.HdrScratch1), false)
@@ -793,10 +804,17 @@ func (vm *VM) nativeReturn(retFrame mem.Ref, retFnIdx int, ret value.Value) (mem
 
 // nativeCatch is the driver-local catch of a throw at instruction pc of frame: a handler of a frame of
 // the segment ending at termFrame resumes that frame's code (the frame, function and offset it
-// returns); any other throw propagates out (the error).
+// returns); any other throw propagates out (the error). The first segment of an async call machine
+// code made (asyncBoundaryOf) is a segment of its own, over the handlers above its floor: a throw
+// nothing there catches rejects the call's promise, and its caller resumes (asyncCatch).
 func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase uint32, pc int) (mem.Ref, int, int, error) {
+	h, hi, acct := vm.asyncBoundaryOf(termFrame, frame, funcIdx)
+	segTerm, segBase := termFrame, hbase
+	if acct != 0 {
+		segTerm, segBase = h, vm.asyncFloor(acct)
+	}
 	for {
-		cf, cfi, landing, caught, rerr := vm.executorCatch(e, termFrame, frame, funcIdx, hbase, pc)
+		cf, cfi, landing, caught, rerr := vm.executorCatch(e, segTerm, frame, funcIdx, segBase, pc)
 		if !caught {
 			break
 		}
@@ -807,12 +825,15 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 		}
 		e, pc = rerr, vm.nativePCAt(cfi, landing)
 	}
-	rf, rfi, resume, handled, herr := vm.loweredLocalCatch(e, termFrame, frame, funcIdx, hbase, pc,
+	rf, rfi, resume, handled, herr := vm.loweredLocalCatch(e, segTerm, frame, funcIdx, segBase, pc,
 		func(f mem.Ref, fi int) (mem.Ref, int, int) {
 			caller, callerFn, callerOff, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fi].NumRegs)
 			return caller, callerFn, callerOff
 		})
 	if !handled {
+		if acct != 0 {
+			return vm.asyncCatch(herr, termFrame, frame, funcIdx, h, hi, acct)
+		}
 		return frame, funcIdx, 0, herr
 	}
 	vm.adoptFnRealm(rfi)

@@ -817,7 +817,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpYield:
 		// The park: the resume point (c and d, jitcore.ParkOperands), its code offset and the register
 		// the resume value lands in on the running generator, the operand in the scratch words, and a
-		// ParkExit to the driver.
+		// ParkExit to the driver; an await of an async function's first segment the call kernel
+		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+record]
 		t.a.u32(uint32(numRegs) * slotSize)
 		t.a.emit(0x85, 0xC0, 0x74, 0) // test eax, eax; jz the handoff
@@ -836,6 +837,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x46, byte(mem.HdrScratch2)) // movdqu [rsi+HdrScratch2], xmm0
 		t.a.emit(0xB8)                                          // mov eax, the park's exit code
 		t.a.u32(uint32(ParkExit(c&1 != 0)))
+		if c&1 != 0 {
+			t.a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+record+8]
+			t.a.u32(uint32(numRegs)*slotSize + 8)
+			t.a.emit(0x4D, 0x85, 0xD2) // test r10, r10
+			plain := t.a.label()
+			t.a.emit(0x74, 0) // jz the ret
+			t.a.asyncEnd()
+			t.a.patchRel8(plain, t.a.label())
+		}
 		t.a.emit(0xC3) // ret
 		t.a.buf[none-1] = byte(len(t.a.buf) - none)
 		t.handoff()
@@ -1900,6 +1910,6 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 }
 
 // Stubs is BaselineStubs' code, in b's buffers.
-func (b *TemplateBuf) Stubs(metaBase uint16) (code []byte, retStub, intrStub int) {
-	return b.reset().a.stubs(metaBase)
+func (b *TemplateBuf) Stubs(metaBase uint16, async bool) (code []byte, retStub, intrStub int) {
+	return b.reset().a.stubs(metaBase, async)
 }

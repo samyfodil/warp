@@ -411,7 +411,7 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	}
 	l.Handoffs = k.handoffs
 	l.FwdIns, l.Counts = k.fwdIns, k.counts
-	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs)
+	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, fn.IsAsync && !fn.IsGenerator && !py)
 	stubBase := int32(len(l.Code))
 	l.RetStub, l.IntrStub = stubBase+int32(retStub), stubBase+int32(intrStub)
 	l.Code = append(l.Code, stubs...)

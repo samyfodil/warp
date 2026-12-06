@@ -303,6 +303,8 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1160(DI)
 	LEAQ ·handToString(SB), AX
 	MOVQ AX, 1168(DI)
+	LEAQ ·handAsyncEnd(SB), AX
+	MOVQ AX, 1176(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -2650,12 +2652,8 @@ handoff:
 // constant pool moved with the arena; past a decline it takes the exit, the host call mark set where
 // the exit makes the call or ends it. The word above the pushes is the return into the trampoline
 // that entered the code, so Go's unwinder walks from goCall through this frame to the trampoline's.
-// In an async function's body (HdrAsyncBodies) that word is handAsyncCall's, which the unwinder
-// cannot walk: a call instruction's call is made through the exit, and any other hands off.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
-	CMPW const_hkAsyncBodies(SI), $0
-	JNE  declined
 	PUSHQ R11
 	PUSHQ DX
 	PUSHQ DI

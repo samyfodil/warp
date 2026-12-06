@@ -418,6 +418,11 @@ const (
 	// template's landing copying it into slot a: a Number goes to GenNumberToString, the others to the
 	// realm's interned strings.
 	HandToString
+	// HandAsyncEnd is the end of an async function's first segment that the call kernel entered
+	// (handAsyncCall: its frame's record names the call's charge frame, AsyncCall*), from its return
+	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
+	// word1 in R10 (arm64 R6).
+	HandAsyncEnd
 	NumHand
 )
 
@@ -708,7 +713,6 @@ const (
 	hkCurrent      = mem.HdrCurrent
 	hkRealm        = mem.HdrRealmID
 	hkHostCall     = mem.HdrHostCall
-	hkAsyncBodies  = mem.HdrAsyncBodies
 	hkGlobalVal    = mem.HdrGlobalThisPayload
 	hkScratch0     = mem.HdrScratch0
 	hkScratch1     = mem.HdrScratch1
