@@ -3457,13 +3457,13 @@ string:
 	MOVL 8(DI)(R8*1), AX
 	CMPB (SI)(AX*1), $const_hkTagString
 	JNE  handoff
+	MOVL const_hkBody(SI)(AX*1), CX
+	CMPQ R13, CX
+	JCC  past
 	MOVWLZX const_hkStrAux(SI)(AX*1), CX
 	ANDL $const_hkAsciiMask, CX
 	CMPL CX, $const_hkAsciiYes
 	JNE  handoff
-	MOVL const_hkBody(SI)(AX*1), CX
-	CMPQ R13, CX
-	JCC  handoff
 	ADDQ R13, AX
 	MOVBLZX const_hkStrBytes(SI)(AX*1), AX
 	MOVL const_hkCharTable(SI), CX
@@ -3476,6 +3476,22 @@ string:
 	MOVQ $const_hkKindString, (DI)(R10*1)
 	MOVQ CX, 8(DI)(R10*1)
 	JMP  R11
+past:
+	// At or past its length in bytes, which no string has fewer of than code units: undefined while
+	// %String.prototype%, a String of "", and its chain hold no indexed property.
+	MOVL const_hkRealmProtos(SI), CX
+	TESTL CX, CX
+	JEQ  handoff
+	MOVL const_hkRealmStringProto(SI)(CX*1), AX
+	TESTL AX, AX
+	JEQ  handoff
+	TESTL $const_hkHasIndexed, const_hkObjFlags(SI)(AX*1)
+	JNE  handoff
+	MOVL const_hkObjProto(SI)(AX*1), CX
+	CMPL const_hkIdxFreeProto(SI), CX
+	JEQ  undefined
+	MOVL CX, AX
+	JMP  chain
 args:
 	// An arguments object's index i: the entry its birth put at i+1 (buildArgsObject), in the direct
 	// block, while that entry is still named i and data, a mapped one's value through its box.
@@ -3979,10 +3995,12 @@ TEXT ·handSetProp(SB), NOSPLIT|NOFRAME, $0-0
 walk:
 	JMP  ·handPropSet(SB)
 length:
-	// "length" (KeyLength) of a genuine array, extensible and unwatched: a packed one with no own
-	// property and a writable length shrinks to a uint32 Number no greater than its length, its
-	// capacity capped there too, as arrayShrinkTo does. A growth and anything else hands off; a
-	// receiver that is no such array takes the ordinary [[Set]]. R10: the elements, R12 the length.
+	// "length" (KeyLength) of a genuine array, extensible and unwatched, whose own properties are
+	// named by no index and whose length is writable: it shrinks to a uint32 Number no greater than its
+	// length, as arrayShrinkTo does. A packed one's capacity is capped there too; in one that may hold
+	// anything but numbers, the slots let go become holes, unless one is an element's descriptor (which
+	// may stop the truncation). A growth and anything else hands off; a receiver that is no such array
+	// takes the ordinary [[Set]]. R10: the elements, R12 the length.
 	MOVQ CX, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9
@@ -3994,13 +4012,9 @@ length:
 	JEQ  walk
 	CMPB (SI)(R10*1), $const_hkTagElements
 	JNE  walk
-	TESTL $(const_hkSetFlags|const_hkObjNonExt), const_hkObjFlags(SI)(AX*1)
-	JNE  handoff
-	CMPL const_hkObjCount(SI)(AX*1), $0
+	TESTL $(const_hkSetFlags|const_hkObjNonExt|const_hkHasIndexed), const_hkObjFlags(SI)(AX*1)
 	JNE  handoff
 	TESTL $const_hkArrayLenRO, const_hkElemFlags(SI)(R10*1)
-	JNE  handoff
-	TESTB $const_hkElemHoley, const_hkElemFmt(SI)(R10*1)
 	JNE  handoff
 	MOVQ CX, R9
 	SHRQ $32, R9
@@ -4021,11 +4035,47 @@ length:
 	JPS  handoff
 	CMPL R12, const_hkElemLength(SI)(R10*1)
 	JHI  handoff
+	TESTB $const_hkElemHoley, const_hkElemFmt(SI)(R10*1)
+	JNE  holey
 	MOVL R12, const_hkElemLength(SI)(R10*1)
 	CMPL R12, const_hkElemCap(SI)(R10*1)
 	JCC  done
 	MOVL R12, const_hkElemCap(SI)(R10*1)
 done:
+	JMP  R11
+holey:
+	// R13: the end of the slots in use, the length or the capacity if less. AX walks from the new
+	// length to it twice: for an element's descriptor, then making each slot a hole.
+	MOVL const_hkElemLength(SI)(R10*1), R13
+	CMPL R13, const_hkElemCap(SI)(R10*1)
+	JLS  scan0
+	MOVL const_hkElemCap(SI)(R10*1), R13
+scan0:
+	MOVQ R12, AX
+scan:
+	CMPQ AX, R13
+	JCC  fill0
+	MOVQ AX, R9
+	SHLQ $4, R9
+	ADDQ R10, R9
+	CMPQ const_hkElemSlots(SI)(R9*1), $const_hkKindElemDesc
+	JEQ  handoff
+	INCQ AX
+	JMP  scan
+fill0:
+	MOVQ R12, AX
+fill:
+	CMPQ AX, R13
+	JCC  cut
+	MOVQ AX, R9
+	SHLQ $4, R9
+	ADDQ R10, R9
+	MOVQ $const_hkKindMissing, const_hkElemSlots(SI)(R9*1)
+	MOVQ $0, const_hkElemSlots+8(SI)(R9*1)
+	INCQ AX
+	JMP  fill
+cut:
+	MOVL R12, const_hkElemLength(SI)(R10*1)
 	JMP  R11
 handoff:
 	HANDOFF

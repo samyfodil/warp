@@ -1083,6 +1083,10 @@ const (
 	hkPrivSlot     = value.PropPrivate | value.PropWritable
 )
 
+// The realm's %String.prototype% (its protos cell's word for the String kind), which a string's index
+// past its length reads through (handGetIndex).
+const hkRealmStringProto = mem.CellHeaderSize + 4*value.KindString
+
 // A regexp literal's birth (handNewRegExp): the realm protos cell's words and the literal table's.
 const (
 	hkReProto    = mem.CellHeaderSize + 4*value.RealmReProtoSlot

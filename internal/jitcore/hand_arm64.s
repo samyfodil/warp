@@ -3335,13 +3335,13 @@ string:
 	MOVBU (R13), R15
 	CMP  $const_hkTagString, R15
 	BNE  handoff
+	MOVWU const_hkBody(R13), R15
+	CMP  R15, R14
+	BHS  past
 	MOVHU const_hkStrAux(R13), R15
 	AND  $const_hkAsciiMask, R15, R15
 	CMP  $const_hkAsciiYes, R15
 	BNE  handoff
-	MOVWU const_hkBody(R13), R15
-	CMP  R15, R14
-	BHS  handoff
 	ADD  $const_hkStrBytes, R13, R13
 	MOVBU (R13)(R14), R14
 	MOVWU const_hkCharTable(R1), R13
@@ -3353,6 +3353,24 @@ string:
 	MOVD $const_hkKindString, R12
 	STP  (R12, R13), (R10)
 	JMP  (R17)
+past:
+	// At or past its length in bytes, which no string has fewer of than code units: undefined while
+	// %String.prototype%, a String of "", and its chain hold no indexed property.
+	MOVWU const_hkRealmProtos(R1), R12
+	CBZ  R12, handoff
+	ADD  R12, R1, R12
+	MOVWU const_hkRealmStringProto(R12), R12
+	CBZ  R12, handoff
+	ADD  R12, R1, R12
+	MOVWU const_hkObjFlags(R12), R13
+	TST  $const_hkHasIndexed, R13
+	BNE  handoff
+	MOVWU const_hkObjProto(R12), R15
+	MOVWU const_hkIdxFreeProto(R1), R12
+	CMP  R12, R15
+	BEQ  undefined
+	MOVD R15, R12
+	B    chain
 args:
 	// An arguments object's index i: the entry its birth put at i+1 (buildArgsObject), in the direct
 	// block, while that entry is still named i and data, a mapped one's value through its box.
@@ -3898,10 +3916,12 @@ TEXT ·handSetProp(SB), NOSPLIT|NOFRAME, $0-0
 walk:
 	B    ·handPropSet(SB)
 length:
-	// "length" (KeyLength) of a genuine array, extensible and unwatched: a packed one with no own
-	// property and a writable length shrinks to a uint32 Number no greater than its length, its
-	// capacity capped there too, as arrayShrinkTo does. A growth and anything else hands off; a
-	// receiver that is no such array takes the ordinary [[Set]]. R6: the elements, R14 the length.
+	// "length" (KeyLength) of a genuine array, extensible and unwatched, whose own properties are
+	// named by no index and whose length is writable: it shrinks to a uint32 Number no greater than its
+	// length, as arrayShrinkTo does. A packed one's capacity is capped there too; in one that may hold
+	// anything but numbers, the slots let go become holes, unless one is an element's descriptor (which
+	// may stop the truncation). A growth and anything else hands off; a receiver that is no such array
+	// takes the ordinary [[Set]]. R6: the elements, R14 the length.
 	MOVD (R10), R13
 	CMP  $const_hkKindObject, R13
 	BNE  walk
@@ -3914,16 +3934,11 @@ length:
 	CMP  $const_hkTagElements, R13
 	BNE  walk
 	MOVWU const_hkObjFlags(R4), R13
-	MOVD $(const_hkSetFlags|const_hkObjNonExt), R14
+	MOVD $(const_hkSetFlags|const_hkObjNonExt|const_hkHasIndexed), R14
 	TST  R14, R13
 	BNE  handoff
-	MOVWU const_hkObjCount(R4), R13
-	CBNZ R13, handoff
 	MOVWU const_hkElemFlags(R6), R13
 	TST  $const_hkArrayLenRO, R13
-	BNE  handoff
-	MOVBU const_hkElemFmt(R6), R13
-	TST  $const_hkElemHoley, R13
 	BNE  handoff
 	MOVD (R12), R13
 	CBNZ R13, handoff
@@ -3938,12 +3953,47 @@ length:
 	MOVWU const_hkElemLength(R6), R15
 	CMP  R15, R14
 	BHI  handoff
+	MOVBU const_hkElemFmt(R6), R13
+	TST  $const_hkElemHoley, R13
+	BNE  holey
 	MOVW R14, const_hkElemLength(R6)
 	MOVWU const_hkElemCap(R6), R15
 	CMP  R15, R14
 	BHS  done
 	MOVW R14, const_hkElemCap(R6)
 done:
+	JMP  (R17)
+holey:
+	// R15: the end of the slots in use, the length or the capacity if less. R7 walks from the new
+	// length to it twice: for an element's descriptor, then making each slot a hole.
+	MOVWU const_hkElemCap(R6), R13
+	CMP  R13, R15
+	BLS  scan0
+	MOVD R13, R15
+scan0:
+	ADD  $const_hkElemSlots, R6, R8
+	MOVD R14, R7
+scan:
+	CMP  R15, R7
+	BHS  fill0
+	ADD  R7<<4, R8, R13
+	MOVD (R13), R13
+	CMP  $const_hkKindElemDesc, R13
+	BEQ  handoff
+	ADD  $1, R7, R7
+	B    scan
+fill0:
+	MOVD R14, R7
+	MOVD $const_hkKindMissing, R13
+fill:
+	CMP  R15, R7
+	BHS  cut
+	ADD  R7<<4, R8, R3
+	STP  (R13, ZR), (R3)
+	ADD  $1, R7, R7
+	B    fill
+cut:
+	MOVW R14, const_hkElemLength(R6)
 	JMP  (R17)
 handoff:
 	HANDOFF
