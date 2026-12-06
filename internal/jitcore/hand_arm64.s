@@ -6293,13 +6293,17 @@ TEXT ·handWeakSetNew(SB), NOSPLIT|NOFRAME, $0-0
 // bit 0): an object of the constructor's own data "prototype" over an empty table of hkHTInitCap
 // buckets and entries, as hostMapCtor's construct makes them, both bumped from the allocation buffer.
 // new Map(m) and new Set(s) copy the table of m (s) when iterating it and adding each entry is
-// unobservable (hand_amd64.s; R15 the realm's copy block). A call, any other iterable, a prototype
-// found elsewhere and a full buffer hand off.
+// unobservable (hand_amd64.s; R15 the realm's copy block). new Map(a) and new Set(a) of an array a
+// read its elements when that is unobservable, all of it checked before anything is written, then
+// insert each entry into a table with room for the length (hand_amd64.s; R16 the table's capacity,
+// R9 the elements' ref). A call, any other iterable, a prototype found elsewhere and a full buffer
+// hand off.
 TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 	TBZ  $48, R9, handoff
 	LSR  $32, R9, R7
 	AND  $0xFFFF, R7, R7
 	MOVD ZR, R9
+	MOVD ZR, R16
 	CBZ  R7, empty
 	MOVD 32(R3), R7
 	CMP  $const_hkKindUndef, R7
@@ -6321,6 +6325,12 @@ TEXT ·handCollectionNew(SB), NOSPLIT|NOFRAME, $0-0
 block:
 	MOVWU 40(R3), R7
 	ADD  R7, R1, R7
+	MOVWU const_hkObjInt(R7), R10
+	CBZW R10, handoff
+	ADD  R10, R1, R10
+	MOVBU (R10), R11
+	CMP  $const_hkTagElements, R11
+	BEQ  array
 	MOVWU const_hkCollProto(R15), R10
 	CBZW R10, handoff
 	MOVWU const_hkObjProto(R7), R11
@@ -6348,7 +6358,133 @@ block:
 	CMPW R11, R12
 	BNE  handoff
 	MOVWU 4(R7), R6
+	B    proto
+array:
+	// R7: the array, R10 its elements (addresses), R15 the copy block.
+	MOVWU const_hkRealmProtos(R1), R11
+	ADD  R11, R1, R11
+	MOVWU const_hkCollArrProto(R11), R12
+	CBZW R12, handoff
+	MOVWU const_hkObjProto(R7), R13
+	CMPW R12, R13
+	BNE  handoff
+	MOVWU const_hkObjCount(R7), R13
+	CBNZW R13, handoff
+	MOVWU const_hkCollArrIterP(R11), R13
+	ADD  R13, R1, R14
+	MOVWU const_hkObjFlags(R14), R14
+	TST  $const_hkForOfLatches, R14
+	BNE  handoff
+	MOVWU const_hkCollArrIteratorP(R11), R14
+	MOVWU const_hkCollArrObjectP(R11), R11
+achain:
+	ADD  R13, R1, R8
+	MOVWU const_hkObjProto(R8), R13
+	CBZW R13, asource
+	CMPW R14, R13
+	BEQ  achain
+	CMPW R11, R13
+	BEQ  achain
+	B    handoff
+asource:
+	// R13: the length; R14 the format; R12 the array prototype of a Map's entries.
+	MOVWU const_hkElemLength(R10), R13
+	MOVWU const_hkElemCap(R10), R14
+	CMP  R14, R13
+	BHI  handoff
+	CMP  $const_hkCollNewMax, R13
+	BHI  handoff
+	MOVBU const_hkElemFmt(R10), R14
+	CMP  $const_hkElemFmtHoley, R14
+	BLS  afmt
+	CMP  $const_hkElemFmtDouble, R14
+	BNE  handoff
+afmt:
+	MOVD ZR, R8
+aloop:
+	CMP  R13, R8
+	BEQ  avalid
+	CMP  $const_hkElemFmtDouble, R14
+	BEQ  adouble
+	LSL  $4, R8, R9
+	ADD  R10, R9, R9
+	MOVD const_hkElemSlots(R9), R7
+	MOVD const_hkElemSlots+8(R9), R11
+	CMP  $const_hkTagMapTable, R4
+	BNE  akey
+	// A Map's entry: an array of the prototype whose elements 0 and 1 are present.
+	CMP  $const_hkKindObject, R7
+	BNE  handoff
+	ADD  R11, R1, R11
+	MOVWU const_hkObjProto(R11), R7
+	CMPW R12, R7
+	BNE  handoff
+	MOVWU const_hkObjInt(R11), R7
+	CBZW R7, handoff
+	ADD  R7, R1, R7
+	MOVBU (R7), R9
+	CMP  $const_hkTagElements, R9
+	BNE  handoff
+	MOVWU const_hkElemLength(R7), R9
+	CMP  $2, R9
+	BLO  handoff
+	MOVWU const_hkElemCap(R7), R9
+	CMP  $2, R9
+	BLO  handoff
+	MOVBU const_hkElemFmt(R7), R9
+	CMP  $const_hkElemFmtDouble, R9
+	BEQ  anext
+	CMP  $const_hkElemFmtHoley, R9
+	BHI  handoff
+	MOVD const_hkElemSlots+16(R7), R9
+	CMP  $const_hkKindMissing, R9
+	BEQ  handoff
+	CMP  $const_hkKindElemDesc, R9
+	BEQ  handoff
+	LDP  const_hkElemSlots(R7), (R9, R11)
+	MOVD R9, R7
+akey:
+	// The key, R7 its kind and R11 its payload: present, and one the kernel hashes.
+	CMP  $const_hkKindMissing, R7
+	BEQ  handoff
+	CMP  $const_hkKindElemDesc, R7
+	BEQ  handoff
+	CMP  $const_hkKindBigInt, R7
+	BEQ  handoff
+	CMP  $const_hkKindSmi, R7
+	BEQ  handoff
+	CMP  $const_hkKindString, R7
+	BNE  anext
+	ADD  R11, R1, R9
+	MOVBU (R9), R7
+	CMP  $const_hkTagConsString, R7
+	BNE  anext
+	MOVWU const_hkConsRight(R9), R7
+	CBNZ R7, handoff
+	B    anext
+adouble:
+	// Unboxed numbers are keys of a Set and never an entry.
+	CMP  $const_hkTagMapTable, R4
+	BEQ  handoff
+anext:
+	ADD  $1, R8, R8
+	B    aloop
+avalid:
+	// R16: the capacity, a power of two holding the length; R6 the table's size, R9 the elements' ref.
+	MOVD $const_hkHTInitCap, R16
+acap:
+	CMP  R13, R16
+	BHS  acapok
+	LSL  $1, R16, R16
+	B    acap
+acapok:
+	ADD  $8, R5, R6
+	MUL  R16, R6, R6
+	ADD  $const_hkCollTableBase, R6, R6
+	SUB  R1, R10, R9
+	B    proto
 empty:
+proto:
 	// R8: the constructor's own "prototype" (its direct block), an object.
 	MOVWU const_hkPrototypeKey(R1), R11
 	CBZ  R11, handoff
@@ -6378,7 +6514,7 @@ found:
 	BNE  handoff
 	MOVWU const_hkPropValue+8(R12), R8
 	CBZ  R9, alloc
-	// A copy's adder: the new object's prototype is the block's, whose "set" ("add") entry still holds
+	// A copy's or an array's adder: the new object's prototype is the block's, whose "set" ("add") entry still holds
 	// the intrinsic.
 	MOVWU const_hkCollProto(R15), R10
 	CMPW R8, R10
@@ -6429,6 +6565,7 @@ zero:
 	ADD  $8, R7, R10
 	LSR  $3, R6, R12
 	SUB  $1, R12, R12
+	CBNZ R16, tzero
 	CBZ  R9, tzero
 	// A copy: the source's body, its buckets, entries and chains, word for word.
 	ADD  R9, R1, R15
@@ -6439,26 +6576,239 @@ tcopy:
 	SUB  $1, R12, R12
 	CBNZ R12, tcopy
 	B    done
-	// The table: its header and body zeroed, then its capacity, bucket count and stride, the buckets
-	// empty.
+	// The table: its header and body zeroed, then its capacity (R16, or hkHTInitCap), bucket count and
+	// stride, the buckets empty.
 tzero:
 	MOVD.P ZR, 8(R10)
 	SUB  $1, R12, R12
 	CBNZ R12, tzero
-	MOVD $const_hkHTInitCap, R10
-	MOVW R10, const_hkHTDataCap(R7)
-	MOVW R10, const_hkHTBucketCnt(R7)
+	MOVD R16, R15
+	CBNZ R16, tcap
+	MOVD $const_hkHTInitCap, R15
+tcap:
+	MOVW R15, const_hkHTDataCap(R7)
+	MOVW R15, const_hkHTBucketCnt(R7)
 	MOVW R5, const_hkHTStride(R7)
 	MOVD $-1, R10
 	ADD  $const_hkHTBuckets, R7, R12
-	MOVD $const_hkHTInitCap, R15
 buckets:
 	MOVW.P R10, 4(R12)
 	SUB  $1, R15, R15
 	CBNZ R15, buckets
 done:
+	CBNZ R16, fill
 	OUTSLOT(R7)
 	MOVD $const_hkKindObject, R10
+	STP  (R10, R13), (R7)
+	JMP  (R17)
+fill:
+	// The array's entries in order, as handTable's set makes them: R5 the table, R6 its stride, R9 the
+	// elements, R3 the index; hkScratch0 keeps the object, hkScratch2 and hkScratch3 a Map's value, R10
+	// and R11 the key.
+	MOVD R13, const_hkScratch0(R1)
+	MOVD R5, R6
+	MOVD R7, R5
+	ADD  R9, R1, R9
+	MOVD ZR, R3
+floop:
+	MOVWU const_hkElemLength(R9), R4
+	CMP  R4, R3
+	BEQ  fdone
+	MOVBU const_hkElemFmt(R9), R7
+	CMP  $const_hkElemFmtDouble, R7
+	BEQ  fdouble
+	LSL  $4, R3, R7
+	ADD  R9, R7, R7
+	LDP  const_hkElemSlots(R7), (R10, R11)
+	B    fgot
+fdouble:
+	LSL  $3, R3, R7
+	ADD  R9, R7, R7
+	MOVD ZR, R10
+	MOVD const_hkElemSlots8(R7), R11
+fgot:
+	CMP  $const_hkHTMapStride, R6
+	BNE  fkey
+	ADD  R11, R1, R7
+	MOVWU const_hkObjInt(R7), R7
+	ADD  R7, R1, R7
+	MOVBU const_hkElemFmt(R7), R4
+	CMP  $const_hkElemFmtDouble, R4
+	BEQ  fpair
+	LDP  const_hkElemSlots+16(R7), (R4, R8)
+	STP  (R4, R8), const_hkScratch2(R1)
+	LDP  const_hkElemSlots(R7), (R10, R11)
+	B    fkey
+fpair:
+	MOVD ZR, R4
+	MOVD const_hkElemSlots8+8(R7), R8
+	STP  (R4, R8), const_hkScratch2(R1)
+	MOVD ZR, R10
+	MOVD const_hkElemSlots8(R7), R11
+fkey:
+	CBZ  R10, fnumber
+	CMP  $const_hkKindString, R10
+	BEQ  fstring
+	MOVD $const_hkMix64, R14
+	EOR  R10>>33, R10, R12
+	MUL  R14, R12, R12
+	EOR  R12>>33, R12, R12
+	EOR  R11>>33, R11, R13
+	MUL  R14, R13, R13
+	EOR  R13>>33, R13, R13
+	EOR  R13, R12, R12
+	B    fbucket
+fnumber:
+	FMOVD R11, F0
+	FCMPD F0, F0
+	BVS  fnan
+	FCMPD $(0.0), F0
+	BNE  fbits
+	MOVD ZR, R11
+	MOVD ZR, R12
+	B    fbucket
+fnan:
+	MOVD $0x7ff80000, R12
+	B    fbucket
+fbits:
+	MOVD $const_hkMix64, R14
+	EOR  R11>>33, R11, R12
+	MUL  R14, R12, R12
+	EOR  R12>>33, R12, R12
+	B    fbucket
+fstring:
+	ADD  R11, R1, R13
+	MOVBU (R13), R14
+	CMP  $const_hkTagConsString, R14
+	BNE  fsflat
+	MOVWU const_hkConsLeft(R13), R11
+	ADD  R11, R1, R13
+fsflat:
+	MOVWU const_hkBody(R13), R14
+	ADD  $const_hkStrBytes, R13, R15
+	MOVD $const_hkFNVBasis, R12
+	MOVD $const_hkFNVPrime, R7
+ffnv:
+	CBZ  R14, fbucket
+	MOVBU.P 1(R15), R8
+	EORW R8, R12, R12
+	MULW R7, R12, R12
+	SUB  $1, R14, R14
+	B    ffnv
+fbucket:
+	// R13: the bucket's address, R8 its chain's head, R7 the data region, R14 the chains.
+	MOVWU const_hkHTBucketCnt(R5), R7
+	SUB  $1, R7, R8
+	AND  R8, R12, R12
+	ADD  $const_hkHTBuckets, R5, R13
+	ADD  R12<<2, R13, R13
+	MOVD R13, const_hkScratch1(R1)
+	MOVWU (R13), R8
+	LSL  $2, R7, R7
+	ADD  $(const_hkHTHeaderSize+7), R7, R7
+	AND  $0xFFFFFFFFFFFFFFF8, R7, R7
+	ADD  R5, R7, R7
+	ADD  $const_hkBody, R7, R7
+	MOVWU const_hkHTDataCap(R5), R14
+	MADD R6, R7, R14, R14
+fchain:
+	// R8: the entry's index, R15 its address.
+	ADDW $1, R8, R15
+	CBZW R15, fabsent
+	MADD R6, R7, R8, R15
+	MOVD (R15), R4
+	CMP  R4, R10
+	BNE  fnextlink
+	MOVD 8(R15), R4
+	CMP  R4, R11
+	BEQ  fhit
+	CBZ  R10, fnumeq
+	CMP  $const_hkKindString, R10
+	BEQ  fstreq
+	B    fnextlink
+fnumeq:
+	// Two Numbers with other bits are SameValueZero only as two NaNs.
+	FMOVD R4, F1
+	FCMPD F1, F1
+	BVC  fnextlink
+	FCMPD F0, F0
+	BVS  fhit
+	B    fnextlink
+fstreq:
+	// R4: the stored string, flat as every one this loop stores is; R12 the key's cell. R6 and R14
+	// serve the compare and are restored after.
+	ADD  R4, R1, R4
+	ADD  R11, R1, R12
+	MOVHU const_hkStrAux(R12), R6
+	MOVHU const_hkStrAux(R4), R14
+	AND  R14, R6, R6
+	AND  $const_hkStrInterned, R6, R6
+	CBNZ R6, funequal
+	MOVWU const_hkBody(R12), R6
+	MOVWU const_hkBody(R4), R14
+	CMP  R14, R6
+	BNE  funequal
+	ADD  $const_hkStrBytes, R12, R12
+	ADD  $const_hkStrBytes, R4, R4
+fcmp8:
+	CMP  $8, R6
+	BLO  fcmp1
+	MOVD.P 8(R12), R14
+	MOVD.P 8(R4), R13
+	CMP  R13, R14
+	BNE  funequal
+	SUB  $8, R6, R6
+	B    fcmp8
+fcmp1:
+	CBZ  R6, fequal
+	MOVBU.P 1(R12), R14
+	MOVBU.P 1(R4), R13
+	CMP  R13, R14
+	BNE  funequal
+	SUB  $1, R6, R6
+	B    fcmp1
+fequal:
+	MOVWU const_hkHTStride(R5), R6
+	B    fhit
+funequal:
+	MOVWU const_hkHTStride(R5), R6
+	MOVWU const_hkHTDataCap(R5), R14
+	MADD R6, R7, R14, R14
+fnextlink:
+	MOVWU (R14)(R8<<2), R8
+	B    fchain
+fhit:
+	// A Map's value is overwritten, a Set has nothing to write.
+	CMP  $const_hkHTMapStride, R6
+	BNE  fnext
+	LDP  const_hkScratch2(R1), (R4, R13)
+	STP  (R4, R13), 16(R15)
+	B    fnext
+fabsent:
+	MOVWU const_hkHTUsed(R5), R8
+	MADD R6, R7, R8, R15
+	STP  (R10, R11), (R15)
+	CMP  $const_hkHTMapStride, R6
+	BNE  flink
+	LDP  const_hkScratch2(R1), (R4, R13)
+	STP  (R4, R13), 16(R15)
+flink:
+	MOVD const_hkScratch1(R1), R13
+	MOVWU (R13), R4
+	MOVW R4, (R14)(R8<<2)
+	MOVW R8, (R13)
+	ADD  $1, R8, R8
+	MOVW R8, const_hkHTUsed(R5)
+	MOVWU const_hkHTSize(R5), R4
+	ADD  $1, R4, R4
+	MOVW R4, const_hkHTSize(R5)
+fnext:
+	ADD  $1, R3, R3
+	B    floop
+fdone:
+	OUTSLOT(R7)
+	MOVD $const_hkKindObject, R10
+	MOVD const_hkScratch0(R1), R13
 	STP  (R10, R13), (R7)
 	JMP  (R17)
 handoff:

@@ -15,7 +15,7 @@ import (
 func TestHandoffCensus(t *testing.T) {
 	v := New(mem.New(1<<24, 1<<18), append(boolOpt(true), WithHandoffCensus())...)
 	src := `var out = 0; const p = new Proxy(function () { return 1; }, {}), re = /a+b/i;
-		for (let i = 0; i < 300; i++) { out += new Map(new Map([[i, i]])).size + p() + re.test("xAab" + i); }`
+		for (let i = 0; i < 300; i++) { out += new Map([[i]]).size + p() + re.test("xAab" + i); }`
 	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
 		t.Fatal(err)
 	}

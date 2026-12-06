@@ -656,8 +656,9 @@ const (
 // prototypes of the iterators a jitcore builtin makes, then %Iterator%. A regexp literal's birth reads
 // the realm's %RegExp.prototype% at RealmReProtoSlot and the VM's regexp-literal table at
 // RealmReLitSlot (0 until the first literal is cached). RealmCollSlot starts the realm's collection
-// copy blocks, CollFields words for Map and then for Set, and RealmPrimStrSlot the interned strings
-// ToString gives undefined, null, false and true (PrimUndefined and the rest).
+// copy blocks, CollFields words for Map and then for Set, RealmPrimStrSlot the interned strings
+// ToString gives undefined, null, false and true (PrimUndefined and the rest), and RealmCollArrSlot the
+// array words that follow them.
 const (
 	RealmABProtoSlot    = RealmArgsIndexSlot + RealmArgsIndexKeys
 	RealmTAProtoSlot    = RealmABProtoSlot + 1
@@ -671,7 +672,8 @@ const (
 	RealmReLitSlot      = RealmReProtoSlot + 1
 	RealmCollSlot       = RealmReLitSlot + 1
 	RealmPrimStrSlot    = RealmCollSlot + 2*CollFields
-	RealmProtoCellSize  = (RealmPrimStrSlot + PrimStrs) * 4
+	RealmCollArrSlot    = RealmPrimStrSlot + PrimStrs
+	RealmProtoCellSize  = (RealmCollArrSlot + CollArrFields) * 4
 )
 
 // The words of the realm's primitive string block (RealmPrimStrSlot): the interned refs of "undefined",
@@ -697,6 +699,19 @@ const (
 	CollAdderKey
 	CollAdderFn
 	CollFields
+)
+
+// The collection array words: what `new Map(a)` (`new Set(a)`) checks to read the elements of the array a
+// instead of iterating it. The realm's %Array.prototype%, %ArrayIteratorPrototype%, whose
+// ObjForOfProtoPatched and ObjIterReturnDefined mirror the latches of the Array-values protocol,
+// %Iterator.prototype% and %Object.prototype%, the chain above it. All zero when the realm's for-of
+// block is unarmed.
+const (
+	CollArrProto = iota
+	CollArrIterProto
+	CollArrIteratorProto
+	CollArrObjectProto
+	CollArrFields
 )
 
 // The iterator words from RealmIterProtoSlot.

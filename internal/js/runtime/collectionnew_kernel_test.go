@@ -49,17 +49,16 @@ func TestCollectionNew(t *testing.T) {
 // and agree with the bytecode tier under GC stress, the copy a table of its own that grows, shrinks and
 // iterates as one built by adding. Every source whose iteration or adder could be observed hands off:
 // a table with a deleted entry, an own @@iterator, a patched @@iterator, next or adder, a subclass, the
-// other kind of collection. handoffs counts the CONSTRUCTs that hand off with no stress, the source's
-// own birth from an array among them.
+// other kind of collection. handoffs counts the CONSTRUCTs that hand off with no stress.
 func TestCollectionNewCopy(t *testing.T) {
 	for _, c := range []struct {
 		name, src string
 		handoffs  int
 	}{
 		{"map", `function f(m) { return new Map(m); } var o = {v: 2}, src = new Map([[1, "a"], ["k", o], [NaN, 3], [-0, 4]]), r = "";
-			for (var i = 0; i < 50; i++) { var m = f(src); m.set("i", i); r = m.size + ":" + [...m.keys()].join("|") + ":" + (m.get("k") === o) + m.get(NaN) + m.get(0) + (m !== src) + src.size + src.has("i"); } r`, 1},
+			for (var i = 0; i < 50; i++) { var m = f(src); m.set("i", i); r = m.size + ":" + [...m.keys()].join("|") + ":" + (m.get("k") === o) + m.get(NaN) + m.get(0) + (m !== src) + src.size + src.has("i"); } r`, 0},
 		{"set", `function f(s) { return new Set(s); } var src = new Set(["a", 1, 1.5, null, undefined]), r = "";
-			for (var i = 0; i < 50; i++) { var s = f(src); s.add(i); s.delete("a"); r = s.size + ":" + [...s].join("|") + src.has("a") + src.size + (Object.getPrototypeOf(s) === Set.prototype); } r`, 1},
+			for (var i = 0; i < 50; i++) { var s = f(src); s.add(i); s.delete("a"); r = s.size + ":" + [...s].join("|") + src.has("a") + src.size + (Object.getPrototypeOf(s) === Set.prototype); } r`, 0},
 		{"empty", `function f(m) { return new Map(m); } var src = new Map(), r = 0; for (var i = 0; i < 50; i++) r += f(src).size + new Set(new Set()).size; r`, 0},
 		{"grow and delete", `function f(m) { return new Map(m); } var src = new Map(), r = "";
 			for (var k = 0; k < 100; k++) src.set("k" + k, k);
@@ -68,9 +67,9 @@ func TestCollectionNewCopy(t *testing.T) {
 		{"iterated source", `function f(m) { return new Map(m); } var src = new Map([[1, 1], [2, 2]]), r = 0;
 			for (var i = 0; i < 20; i++) { for (var e of src) r += e[0]; var m = f(src); for (var k = 3; k < 40; k++) m.set(k, k); for (var e of m) r += e[1]; } r`, 1},
 		{"deleted entry", `function f(m) { return new Map(m); } var src = new Map([[1, 1], [2, 2], [3, 3]]); src.delete(2); var r = "";
-			for (var i = 0; i < 20; i++) r = [...f(src).keys()].join(); r`, 21},
+			for (var i = 0; i < 20; i++) r = [...f(src).keys()].join(); r`, 20},
 		{"own iterator", `function f(m) { return new Map(m); } var src = new Map([[1, 1]]); src[Symbol.iterator] = function* () { yield [7, 7]; };
-			var r = ""; for (var i = 0; i < 20; i++) r = [...f(src)].join(); r`, 21},
+			var r = ""; for (var i = 0; i < 20; i++) r = [...f(src)].join(); r`, 20},
 		{"patched iterator", `function f(m) { return new Map(m); } var src = new Map([[1, 1]]), r = "";
 			for (var i = 0; i < 20; i++) r += f(src).size;
 			Map.prototype[Symbol.iterator] = function* () { yield [8, 8]; }; r + [...Map.prototype.entries.call(f(src))].join()`, 2},

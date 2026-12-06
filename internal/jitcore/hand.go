@@ -1124,6 +1124,20 @@ const (
 	hkCollFn    = 4 * value.CollAdderFn
 )
 
+// The realm's collection array words (value.RealmCollArrSlot), hkCollNewMax, the most elements
+// new Map(a) and new Set(a) take in machine code, which has no poll, and hkCollTableBase, what a
+// table of a power-of-two capacity of at least 4 takes past its entries (stride and 8 bytes of
+// bucket and chain each): its cell header, 24 bytes of header and padding.
+const (
+	hkCollArr          = mem.CellHeaderSize + 4*value.RealmCollArrSlot
+	hkCollArrProto     = hkCollArr + 4*value.CollArrProto
+	hkCollArrIterP     = hkCollArr + 4*value.CollArrIterProto
+	hkCollArrIteratorP = hkCollArr + 4*value.CollArrIteratorProto
+	hkCollArrObjectP   = hkCollArr + 4*value.CollArrObjectProto
+	hkCollNewMax       = 1 << 12
+	hkCollTableBase    = mem.CellHeaderSize + 24
+)
+
 // The keyed inline cache (mem.HdrKeyedIC, value.KeyedICEntries) that index reads of an interned name
 // or a symbol take: the cell's ref, where its keys start, and the shift that leaves a key's entry
 // from its multiplicative hash (hkPHMul).

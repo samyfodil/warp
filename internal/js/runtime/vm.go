@@ -1790,6 +1790,14 @@ func (vm *VM) publishRealmProtos() {
 		}
 		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmPrimStrSlot)+i)*4, ref)
 	}
+	var arr [value.CollArrFields]uint32
+	if vm.forOfMethodRefs[value.ForOfAPIterProbeID] != 0 {
+		arr = [...]uint32{value.CollArrProto: vm.forOfMethodRefs[value.ForOfArrayProtoID], value.CollArrIterProto: vm.forOfMethodRefs[value.ForOfArrayIterProtoID],
+			value.CollArrIteratorProto: vm.forOfMethodRefs[value.ForOfIteratorProtoID], value.CollArrObjectProto: vm.forOfMethodRefs[value.ForOfObjectProtoID]}
+	}
+	for i, w := range arr {
+		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmCollArrSlot)+i)*4, w)
+	}
 }
 
 // collCopyBlock fills w, a collection copy block (value.CollFields), for the prototype proto of an
