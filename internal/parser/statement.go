@@ -648,7 +648,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 				Name: keyName, KeyExpr: keyExpr, Computed: computed, Static: static,
 				Params: params, Rest: restName, Body: body, Kind: kind,
 				IsGenerator: generator, IsAsync: async, Private: private, Decorators: methodDecs,
-				Source: methodSource,
+				Source: methodSource, Elem: i,
 			})
 			continue
 		}
@@ -696,7 +696,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			continue
 		}
 
-		field := ast.ClassField{Name: keyName, Computed: computed, Static: static, Private: private}
+		field := ast.ClassField{Name: keyName, Computed: computed, Static: static, Private: private, Elem: i}
 		if computed {
 			field.KeyExpr = k.keyExpr
 		}
