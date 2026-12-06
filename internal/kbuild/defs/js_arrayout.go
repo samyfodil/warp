@@ -21,6 +21,7 @@ func arrPlainRange(b *kbuild.B, v *arrView, from, to kbuild.V) kbuild.V {
 				l.Break()
 			})
 			i.Set(b.Add(i.Get(), b.Const(1)))
+			b.Poll()
 		})
 	})
 	return ok.Get()
@@ -207,6 +208,7 @@ func arrayConcat(b *kbuild.B) {
 				arrCopyConcatSlot(b, cell, f, i.Get(), d, at.Get())
 				at.Set(b.Add(at.Get(), b.Const(1)))
 				i.Set(b.Add(i.Get(), b.Const(1)))
+				b.Poll()
 			})
 		}, func() {
 			slot := b.Add(d, b.Shl(at.Get(), 4))
@@ -238,6 +240,7 @@ func arrPlainRangeNoHole(b *kbuild.B, v *arrView, n kbuild.V) kbuild.V {
 				l.Break()
 			})
 			i.Set(b.Add(i.Get(), b.Const(1)))
+			b.Poll()
 		})
 	})
 	return ok.Get()
