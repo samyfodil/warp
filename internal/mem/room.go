@@ -4,13 +4,6 @@ import (
 	"sync/atomic"
 )
 
-// Room readies a memory's inline allocators, which only bump, for need bytes more (docs/80): what an
-// allocation of them in Go readies Go's allocator for. The births log moves into the births list, a
-// paced ceiling below them is lifted (the collection it stands for is asked for, AttnGC, as a Go
-// allocation past the trigger asks for it), and a buffer that cannot hold them gives way to a free
-// block that can or to the tail, grown. While allocation is black the allocators allocate until
-// CloseRoom, which marks what they made. A memory with cell prefixes but no births log has no inline
-// allocation.
 // RoomAgain is Room for a kernel that ran out of room after bumping from start, and runs again from
 // where it began: what it made there is lost, so it readies room for that and need bytes more, and at
 // least twice last, the room the call's previous such request asked for (0 at its first). A kernel
@@ -29,6 +22,13 @@ func (m *Memory) RoomAgain(need, start, last uintptr) (uintptr, error) {
 // HeapNext is where the inline allocators bump from next, the start a RoomAgain names.
 func (m *Memory) HeapNext() uintptr { return m.heapNext() }
 
+// Room readies a memory's inline allocators, which only bump, for need bytes more (docs/80): what an
+// allocation of them in Go readies Go's allocator for. The births log moves into the births list, a
+// paced ceiling below them is lifted (the collection it stands for is asked for, AttnGC, as a Go
+// allocation past the trigger asks for it), and a buffer that cannot hold them gives way to a free
+// block that can or to the tail, grown. While allocation is black the allocators allocate until
+// CloseRoom, which marks what they made. A memory with cell prefixes but no births log has no inline
+// allocation.
 func (m *Memory) Room(need uintptr) error {
 	if m.prefix != 0 && !m.birthLog {
 		return ErrNoInlineAlloc
