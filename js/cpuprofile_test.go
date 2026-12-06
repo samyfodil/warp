@@ -3,6 +3,7 @@ package js
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -149,14 +150,16 @@ func TestCPUProfileHostAndIdle(t *testing.T) {
 	r.SetProfileIdle(false)
 	time.Sleep(20 * time.Millisecond)
 	f := readCPUProfile(t, r.StopCPUProfile())
-	if n := f.hits("caller", "spin"); n < 30 {
-		t.Fatalf("%d samples in caller>spin", n)
-	}
-	if n := f.hits("(idle)"); n < 20 {
-		t.Fatalf("%d samples idle", n)
-	}
-	if n := f.hits("(program)"); n < 10 {
-		t.Fatalf("%d samples in (program)", n)
+	// A loaded host's 1 ms ticker can fire a third as often (darwin CI), so each part is held to half
+	// its share of the ticks the profile counted rather than to a count of them.
+	perMS := float64(len(f.Samples)) / (float64(f.EndTime-f.StartTime) / 1000)
+	for _, c := range []struct {
+		path []string
+		ms   float64
+	}{{[]string{"caller", "spin"}, 60}, {[]string{"(idle)"}, 40}, {[]string{"(program)"}, 20}} {
+		if n := f.hits(c.path...); n == 0 || float64(n) < c.ms*perMS/2 {
+			t.Fatalf("%d samples in %s, at %.2f a ms", n, strings.Join(c.path, ">"), perMS)
+		}
 	}
 	if r.StopCPUProfile() != nil {
 		t.Fatal("a second stop has a profile")
