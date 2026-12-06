@@ -9,16 +9,17 @@ import (
 	"github.com/samyfodil/warp/internal/mem"
 )
 
-// TestGoCallConstructForward: machine code makes in place the construct of a host constructor with no
-// kernel of its own, and the call of a host function with none that Function.prototype.call or apply
-// or Reflect.apply forwards to (the census counts them after "GOCALL "), from a list that does not
-// fold the apply into a call (more than 4 elements, Reflect.apply of an arguments object). Each agrees
-// with the bytecode tier: a throw out of the call is caught where the instruction stands, a callee
-// may call back into JS, a constructor that makes its own this returns it, a non-constructor's
-// construct hands off and throws, a call from JS a host constructor runs (new Map's iteration) sees
-// no new.target of its own, and a call from another module's code (an indirect eval's) runs in that
-// module, a throw out of it caught by that code's handler.
-func TestGoCallConstructForward(t *testing.T) {
+// TestGoCallLayouts: machine code makes in place the construct of a host constructor with no kernel
+// of its own, the call of a host function with none that Function.prototype.call or apply or
+// Reflect.apply forwards to, from a list that does not fold the apply into a call (more than 4
+// elements, Reflect.apply of an arguments object), and the call of a host getter with none (the
+// census counts them after "GOCALL "). Each agrees with the bytecode tier: a throw out of the call is
+// caught where the instruction stands, a callee may call back into JS, a constructor that makes its
+// own this returns it, a non-constructor's construct hands off and throws, a call from JS a host
+// constructor runs (new Map's iteration) sees no new.target of its own, and a call from another
+// module's code (an indirect eval's) runs in that module, a throw out of it caught by that code's
+// handler.
+func TestGoCallLayouts(t *testing.T) {
 	for _, c := range []struct{ name, src, key string }{
 		{"construct", `var r = []; for (var i = 0; i < 300; i++) { var e = new Error("m" + i), d = new Date(i * 1000);
 			r.push(e.message, e instanceof Error, d.getTime(), new ArrayBuffer(i & 7).byteLength) } r.join()`, "CONSTRUCT host Error"},
@@ -44,6 +45,13 @@ func TestGoCallConstructForward(t *testing.T) {
 			var r = []; for (var i = 0; i < 300; i++) r.push(g(i % 3 ? "1" : "{")); r.slice(0, 3).join("|") + r.length`, "CALL host call"},
 		{"forward throws", `var parse = JSON.parse, r = [];
 			for (var i = 0; i < 300; i++) { try { r.push(parse.call(JSON, i % 5 ? "1" : "{")) } catch (e) { r.push(e.name) } } r.join()`, "CALL host call"},
+		{"getter", `var re = /a+b/gi, r = []; for (var i = 0; i < 300; i++) r.push(re.flags + i); r.join()`, "GETPROP"},
+		{"getter throws", `var n = 0, o = { get global() { if (n++ % 3 == 0) throw new RangeError("g"); return true } }, r = [];
+			Object.defineProperty(o, "flags", Object.getOwnPropertyDescriptor(RegExp.prototype, "flags"));
+			for (var i = 0; i < 300; i++) { try { r.push(o.flags) } catch (e) { r.push(e.name) } } r.join()`, "GETPROP"},
+		{"getter calls back", `var n = 0, o = { global: true, get sticky() { n++; return n % 2 == 0 } }, r = [];
+			Object.defineProperty(o, "flags", Object.getOwnPropertyDescriptor(RegExp.prototype, "flags"));
+			for (var i = 0; i < 300; i++) r.push(o.flags); r.join() + n`, "GETPROP"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := compileProgram(t, c.src)

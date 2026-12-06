@@ -2645,7 +2645,7 @@ handoff:
 
 // handGoCall makes in place the call of a host function, entered from handCall with the function
 // cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1), or from
-// handConstruct and handCallJS with theirs (GoCallConstruct, GoCallForward). goCall makes it, told
+// handConstruct, handCallJS and handGetterCall with theirs (GoCallLayouts). goCall makes it, told
 // the arena and the exit's handoff: past an answer the code goes on at R11, the window and the
 // constant pool moved with the arena; past a decline it takes the exit, the host call mark set where
 // the exit makes the call or ends it. The word above the pushes is the return into the trampoline
@@ -7604,6 +7604,8 @@ kernel:
 	// Any other getter with a generated kernel (docs/76), which leaves the scratch words alone, runs it
 	// as a call of no arguments with this R[b], returning to handGetterKernelRet, the read's resume
 	// kept in mem.HdrScratch2; a global's getter hands off.
+	TESTL R10, R10
+	JEQ  gocall
 	CMPL R10, $const_hkNumHand
 	JLS  handoff
 	BTQ  $const_hkOpsGlobal, CX
@@ -7618,6 +7620,15 @@ kernel:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ -8(R9)(AX*8), R9
 	JMP  R9
+gocall:
+	// A getter with no kernel is made in place (GoCallGetter); a global's hands off.
+	BTQ  $const_hkOpsGlobal, CX
+	JCS  handoff
+	MOVQ AX, const_hkScratch0(SI)
+	MOVL CX, CX
+	BTSQ $const_hkGoCallGetterBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 fieldget:
 	JMP  ·handFieldGet(SB)
 fieldread:

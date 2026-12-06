@@ -495,9 +495,9 @@ const (
 )
 
 // GoCall is jitcore.GoCallee's: a host function's call machine code makes in place (jitcore's
-// handGoCall), code the exit's code, the answer in the out slot, where a call's result comes back.
-// Where it makes none, a call instruction's call is left to the call's exit, its function cell and
-// operands where the exit reads them, and a construct's or a forwarded call's instruction hands off.
+// handGoCall), code the exit's code, the answer where the code reads it (goCallAnswer). Where it makes
+// none, a call instruction's call is left to the call's exit, its function cell and operands where
+// the exit reads them, and any other instruction (jitcore.GoCallLayouts) hands off.
 // A call made that throws or suspends the run is the exit's to end. Either way it sets the host call
 // mark. The call has no new.target of a host constructor it runs under, as callHost's.
 func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
@@ -505,7 +505,7 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 	vm.hostNewTarget = value.Undefined
 	base, ok := vm.goCall(base, code, ops)
 	vm.goArgs, vm.hostNewTarget = vm.goArgs[:top], nt
-	if !ok && (ops&(jitcore.GoCallConstruct|jitcore.GoCallForward) == 0 || vm.goCallLeft == goCallMade) {
+	if !ok && (ops&jitcore.GoCallLayouts == 0 || vm.goCallLeft == goCallMade) {
 		*(*uint8)(unsafe.Add(base, mem.HdrHostCall)) = 1
 	}
 	return base, ok
@@ -585,7 +585,7 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		switch {
 		case did == fastAnswered:
 			vm.countGoCall(censusKey)
-			*(*value.Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = res
+			goCallAnswer(base, ops, res)
 			return base, true
 		case did == fastExitOwed:
 			vm.countGoCall(censusKey)
@@ -652,12 +652,22 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		vm.goCallLeft, vm.goCallErr = goCallMade, err
 		return base, false
 	}
-	*(*value.Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = res
+	goCallAnswer(base, ops, res)
 	if construct && !res.IsObjectLike() {
 		// The construct's code takes a primitive's instance from slot b.
 		*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+b*mem.SlotSize)) = res
 	}
 	return base, true
+}
+
+// goCallAnswer leaves the answer of a call GoCall made where the code reads it: a getter's in its
+// read's destination, slot a, any other's in the out slot.
+func goCallAnswer(base unsafe.Pointer, ops uint64, res value.Value) {
+	at := uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))
+	if ops&jitcore.GoCallGetter != 0 {
+		at = uintptr(uint32(*(*uint64)(unsafe.Add(base, mem.HdrCurrent)))) + uintptr(uint16(ops))*mem.SlotSize
+	}
+	*(*value.Value)(unsafe.Add(base, at+mem.FrameHeaderSize)) = res
 }
 
 // goConstruct is construct's for the host constructor fn of cell, which GoCall makes in place: this

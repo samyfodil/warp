@@ -930,7 +930,8 @@ const (
 	hkGoCall             = mem.HdrGoCall
 	hkGoCallConstructBit = GoCallConstructBit
 	hkGoCallForwardBit   = GoCallForwardBit
-	hkGoCallLayouts      = (GoCallConstruct | GoCallForward) >> 56
+	hkGoCallGetterBit    = GoCallGetterBit
+	hkGoCallLayouts      = GoCallLayouts >> 56
 	hkCtorCapShift       = value.FuncFlagCtorCapShift
 	hkNoAppendBit        = 4
 	hkTAKeys             = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer

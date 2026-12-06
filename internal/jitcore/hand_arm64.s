@@ -7388,6 +7388,7 @@ kernel:
 	// Any other getter with a generated kernel (docs/76), which leaves the scratch words alone, runs it
 	// as a call of no arguments with this R[b], returning to handGetterKernelRet, the read's resume
 	// kept in mem.HdrScratch2; a global's getter hands off.
+	CBZ  R7, gocall
 	CMP  $const_hkNumHand, R7
 	BLS  handoff
 	TBNZ $const_hkOpsGlobal, R9, handoff
@@ -7399,6 +7400,16 @@ kernel:
 	MOVD const_hkJitCore(R1), R16
 	MOVD (R16)(R7<<3), R16
 	MOVD $·handGetterKernelRet(SB), R17
+	JMP  (R16)
+gocall:
+	// A getter with no kernel is made in place (GoCallGetter); a global's hands off.
+	TBNZ $const_hkOpsGlobal, R9, handoff
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
+	MOVWU R9, R9
+	ORR  $(1<<const_hkGoCallGetterBit), R9, R9
+	MOVD R9, const_hkScratch1(R1)
+	MOVD const_hkGoCall(R1), R16
 	JMP  (R16)
 fieldget:
 	B    ·handFieldGet(SB)
@@ -15904,18 +15915,18 @@ TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
 
 // handGoCall makes in place the call of a host function, entered from handCall, through HdrGoCall,
 // with the function cell and the operands where a host call's exit leaves them (HdrScratch0 and
-// HdrScratch1), or from handConstruct and handCallJS with theirs (GoCallConstruct, GoCallForward). It lies past the
-// kernels' code (Text), which may run from a copy, so it runs from Go's own and its call into Go is
-// one Go's unwinder walks. goCall makes it, told the arena and the
-// exit's handoff: past an answer the code goes on at R17, the window and the constant pool moved
-// with the arena; past a decline it takes the exit, the host call mark set where the exit makes the
-// call or ends it. Its frame keeps R30, the return into the
-// trampoline that entered the code, where a Go function keeps its own, so Go's unwinder walks from
-// goCall through this frame to the trampoline's; the assembler tracks the frame's size only through
-// an ADD or SUB of RSP. Its top word, 72(RSP), is left as it is: the trampoline's prologue saved the
-// frame pointer there (R29 names it). The template code keeps no value in a register across the call.
-// In an async function's body (HdrAsyncBodies) R30 is handAsyncCall's return, which the unwinder
-// cannot walk: a call instruction's call is made through the exit, and any other hands off.
+// HdrScratch1), or from handConstruct, handCallJS and handGetterCall with theirs (GoCallLayouts).
+// It lies past the kernels' code (Text), which may run from a copy, so it runs from Go's own and
+// its call into Go is one Go's unwinder walks. goCall makes it, told the arena and the exit's
+// handoff: past an answer the code goes on at R17, the window and the constant pool moved with the
+// arena; past a decline it takes the exit, the host call mark set where the exit makes the call or
+// ends it. Its frame keeps R30, the return into the trampoline that entered the code, where a Go
+// function keeps its own, so Go's unwinder walks from goCall through this frame to the
+// trampoline's; the assembler tracks the frame's size only through an ADD or SUB of RSP. Its top
+// word, 72(RSP), is left as it is: the trampoline's prologue saved the frame pointer there (R29
+// names it). The template code keeps no value in a register across the call. In an async function's
+// body (HdrAsyncBodies) R30 is handAsyncCall's return, which the unwinder cannot walk: a call
+// instruction's call is made through the exit, and any other hands off.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	NO_LOCAL_POINTERS
 	MOVHU const_hkAsyncBodies(R1), R3

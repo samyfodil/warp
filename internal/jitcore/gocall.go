@@ -18,13 +18,17 @@ type GoCallee interface {
 // The operands of a call handGoCall makes for a kernel other than handCall's host arm, bits of the
 // operands it is told (mem.HdrScratch1): a construct's (handConstruct), the constructor in slot b+1 and
 // the arguments from b+2; a forwarding builtin's (handCallJS: Function.prototype.call and apply,
-// Reflect.apply), this in the out slot and the c arguments at the arena offset in mem.HdrScratch2.
-// Neither is left to the exit: where GoCall makes no call, the instruction hands off.
+// Reflect.apply), this in the out slot and the c arguments at the arena offset in mem.HdrScratch2; a
+// getter's (handGetterCall), this R[b], no arguments and the answer in R[a], not the out slot.
+// None is left to the exit: where GoCall makes no call, the instruction hands off.
 const (
 	GoCallConstructBit = 56
 	GoCallForwardBit   = 57
+	GoCallGetterBit    = 58
 	GoCallConstruct    = 1 << GoCallConstructBit
 	GoCallForward      = 1 << GoCallForwardBit
+	GoCallGetter       = 1 << GoCallGetterBit
+	GoCallLayouts      = GoCallConstruct | GoCallForward | GoCallGetter
 )
 
 // A GoCalleeHolder is what the arena header names (mem.HdrGoCallee): its maker keeps it, which the
