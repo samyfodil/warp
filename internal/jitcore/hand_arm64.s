@@ -2989,7 +2989,17 @@ object:
 	ADD  R12, R1, R13
 	MOVBU (R13), R15
 	CMP  $const_hkTagString, R15
+	BEQ  flatkey
+	CMP  $const_hkTagConsString, R15
 	BNE  handoff
+	MOVWU const_hkConsRight(R13), R15
+	CBNZ R15, handoff
+	MOVWU const_hkConsLeft(R13), R12
+	ADD  R12, R1, R13
+	MOVBU (R13), R15
+	CMP  $const_hkTagString, R15
+	BNE  handoff
+flatkey:
 	MOVHU const_hkStrAux(R13), R15
 	TST  $const_hkStrInterned, R15
 	BEQ  intern
@@ -3653,10 +3663,10 @@ name:
 	ADD  R5, R1, R13
 	MOVBU (R13), R14
 	CMP  $const_hkTagString, R14
-	BNE  handoff
+	BNE  internkey
 	MOVHU const_hkStrAux(R13), R14
 	TST  $const_hkStrInterned, R14
-	BEQ  handoff
+	BEQ  internkey
 	TST  $const_hkStrCanonNumeric, R14
 	BNE  handoff
 	MOVD ZR, R7
@@ -3685,6 +3695,10 @@ tail:
 	B    sset
 noappend:
 	ORR  $const_hkKeyNoAppend, R7, R7
+	B    sset
+internkey:
+	MOVD $·handSetIndex(SB), R3
+	B    ·handInternKey(SB)
 sset:
 	// The keyed inline cache (handGetIndex's): the key's entry R16, claimed cold when another key holds
 	// it, taken as a named site's (mem.HdrScratch1, the entry's base).
@@ -8231,10 +8245,10 @@ object:
 	ADD  R12, R1, R13
 	MOVBU (R13), R14
 	CMP  $const_hkTagString, R14
-	BNE  handoff
+	BNE  internkey
 	MOVHU const_hkStrAux(R13), R14
 	TST  $const_hkStrInterned, R14
-	BEQ  handoff
+	BEQ  internkey
 	TBZ  $48, R9, keyok
 	MOVD R4, R5
 chain:
@@ -8323,6 +8337,9 @@ symbol:
 	B    walk
 private:
 	B    ·handPrivSymHas(SB)
+internkey:
+	MOVD $·handIn(SB), R3
+	B    ·handInternKey(SB)
 handoff:
 	HANDOFF
 
@@ -8769,6 +8786,95 @@ answer:
 	MOVD $const_hkKindBool, R13
 	STP  (R13, R14), (R10)
 	JMP  (R17)
+handoff:
+	HANDOFF
+
+// handInternKey: a string key of handSetIndex or handIn that is not an interned cell, replaced in its
+// slot (R11, slot b) by the interned cell holding its bytes, or by the flat cell a flattened rope
+// caches, and the kernel in R3 entered again with its registers as they were. The string is the same
+// value to every reader, so the slot may be rewritten. A key the intern table lacks (a new property
+// name, whose interning allocates) and a rope not yet flattened hand off. R15, the kernel's own
+// input, and R9, R17 are kept.
+TEXT ·handInternKey(SB), NOSPLIT|NOFRAME, $0-0
+	FMOVD R3, F0
+	MOVWU 8(R11), R12
+	ADD  R12, R1, R13
+	MOVBU (R13), R14
+	CMP  $const_hkTagString, R14
+	BEQ  flat
+	CMP  $const_hkTagConsString, R14
+	BNE  handoff
+	MOVWU const_hkConsRight(R13), R14
+	CBNZ R14, handoff
+	MOVWU const_hkConsLeft(R13), R12
+	ADD  R12, R1, R13
+	MOVBU (R13), R14
+	CMP  $const_hkTagString, R14
+	BNE  handoff
+flat:
+	MOVHU const_hkStrAux(R13), R14
+	TST  $const_hkStrInterned, R14
+	BNE  resolved
+	// The intern table probed as handGetIndex's intern does: R5 the table, R8 the hash, R7 the bucket,
+	// R16 the probes left, R14 the mask.
+	MOVWU const_hkInternHash(R1), R5
+	CBZ  R5, handoff
+	ADD  R5, R1, R5
+	MOVWU const_hkBody(R13), R6
+	ADD  $const_hkStrBytes, R13, R10
+	MOVD $const_hkFNVBasis, R8
+	MOVD $const_hkFNVPrime, R3
+ihash:
+	CBZ  R6, iprobe
+	MOVBU.P 1(R10), R12
+	EORW R12, R8, R8
+	MULW R3, R8, R8
+	SUB  $1, R6, R6
+	B    ihash
+iprobe:
+	MOVWU const_hkIHCap(R5), R16
+	SUB  $1, R16, R14
+	AND  R14, R8, R7
+ibucket:
+	CBZ  R16, handoff
+	ADD  R7<<3, R5, R4
+	MOVWU (const_hkIHBuckets+4)(R4), R6
+	CBZ  R6, handoff
+	MOVWU const_hkIHBuckets(R4), R12
+	CMP  R8, R12
+	BNE  inext
+	ADD  R6, R1, R4
+	MOVWU const_hkBody(R4), R12
+	MOVWU const_hkBody(R13), R10
+	CMP  R10, R12
+	BNE  inext
+	FMOVD R6, F1
+	MOVD R12, R6
+	ADD  $const_hkStrBytes, R4, R4
+	ADD  $const_hkStrBytes, R13, R10
+icmp:
+	CBZ  R6, ifound
+	MOVBU.P 1(R4), R12
+	MOVBU.P 1(R10), R3
+	CMP  R3, R12
+	BNE  inext
+	SUB  $1, R6, R6
+	B    icmp
+inext:
+	ADD  $1, R7, R7
+	AND  R14, R7, R7
+	SUB  $1, R16, R16
+	B    ibucket
+ifound:
+	FMOVD F1, R12
+	ADD  R12, R1, R4
+	MOVHU const_hkStrAux(R4), R4
+	TST  $const_hkStrInterned, R4
+	BEQ  handoff
+resolved:
+	MOVW R12, 8(R11)
+	FMOVD F0, R3
+	JMP  (R3)
 handoff:
 	HANDOFF
 

@@ -3107,7 +3107,15 @@ object:
 	// it is a canonical numeric string.
 	MOVL 8(DI)(R9*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
+	JEQ  flatkey
+	CMPB (SI)(BX*1), $const_hkTagConsString
 	JNE  handoff
+	CMPL const_hkConsRight(SI)(BX*1), $0
+	JNE  handoff
+	MOVL const_hkConsLeft(SI)(BX*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JNE  handoff
+flatkey:
 	MOVWLZX const_hkStrAux(SI)(BX*1), AX
 	TESTL $const_hkStrInterned, AX
 	JEQ  intern
@@ -3746,9 +3754,9 @@ name:
 	// or 9 bytes from 'c', 'a' or 'p' may be a lazy function's tail key (KeyTail).
 	MOVL 8(DI)(R8*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
-	JNE  handoff
+	JNE  internkey
 	TESTW $const_hkStrInterned, const_hkStrAux(SI)(BX*1)
-	JEQ  handoff
+	JEQ  internkey
 	TESTW $const_hkStrCanonNumeric, const_hkStrAux(SI)(BX*1)
 	JNE  handoff
 	XORL AX, AX
@@ -3776,6 +3784,10 @@ tail:
 	JMP  sset
 noappend:
 	ORL  $const_hkKeyNoAppend, AX
+	JMP  sset
+internkey:
+	LEAQ ·handSetIndex(SB), AX
+	JMP  ·handInternKey(SB)
 sset:
 	// The keyed inline cache (hand_arm64.s's handSetIndex): the key's entry R9, taken as a named
 	// site's.
@@ -8424,10 +8436,10 @@ object:
 	MOVL 8(DI)(R9*1), R12
 	MOVL 8(DI)(R8*1), BX
 	CMPB (SI)(BX*1), $const_hkTagString
-	JNE  handoff
+	JNE  internkey
 	MOVWLZX const_hkStrAux(SI)(BX*1), AX
 	TESTL $const_hkStrInterned, AX
-	JEQ  handoff
+	JEQ  internkey
 	// Selector bit 0 is OpForInAlive's: a proxy on c's chain hands off (hand_arm64.s's handIn).
 	BTQ  $48, CX
 	JCC  keyok
@@ -8506,6 +8518,9 @@ symbol:
 	JMP  walk
 private:
 	JMP  ·handPrivSymHas(SB)
+internkey:
+	LEAQ ·handIn(SB), AX
+	JMP  ·handInternKey(SB)
 handoff:
 	HANDOFF
 
@@ -8941,6 +8956,97 @@ answer:
 	MOVQ $const_hkKindBool, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
+handoff:
+	HANDOFF
+
+// handInternKey: hand_arm64.s's, the kernel to enter again in AX, the key in slot b, and R13 (handIn's
+// function-meta cell) kept.
+TEXT ·handInternKey(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ AX, X0
+	MOVQ CX, X1
+	SLOTS
+	MOVL 8(DI)(R8*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JEQ  flat
+	CMPB (SI)(BX*1), $const_hkTagConsString
+	JNE  handoff
+	CMPL const_hkConsRight(SI)(BX*1), $0
+	JNE  handoff
+	MOVL const_hkConsLeft(SI)(BX*1), BX
+	CMPB (SI)(BX*1), $const_hkTagString
+	JNE  handoff
+flat:
+	TESTW $const_hkStrInterned, const_hkStrAux(SI)(BX*1)
+	JNE  resolved
+	// The intern table probed as handGetIndex's intern does: R10 the table, AX the hash, R9 the
+	// bucket, R12 the probes left; X2-X4 keep those three over a compare.
+	MOVL const_hkInternHash(SI), R10
+	TESTL R10, R10
+	JEQ  handoff
+	MOVL const_hkBody(SI)(BX*1), CX
+	LEAQ const_hkStrBytes(SI)(BX*1), R8
+	MOVL $const_hkFNVBasis, AX
+ihash:
+	TESTQ CX, CX
+	JEQ  iprobe
+	MOVBLZX (R8), R9
+	XORL R9, AX
+	IMUL3L $const_hkFNVPrime, AX, AX
+	INCQ R8
+	DECQ CX
+	JMP  ihash
+iprobe:
+	MOVL const_hkIHCap(SI)(R10*1), R12
+	LEAL -1(R12), R9
+	ANDL AX, R9
+ibucket:
+	TESTL R12, R12
+	JEQ  handoff
+	LEAQ const_hkIHBuckets(R10)(R9*8), R8
+	MOVL 4(SI)(R8*1), CX
+	TESTL CX, CX
+	JEQ  handoff
+	CMPL (SI)(R8*1), AX
+	JNE  inext
+	MOVL const_hkBody(SI)(CX*1), R8
+	CMPL R8, const_hkBody(SI)(BX*1)
+	JNE  inext
+	MOVQ AX, X2
+	MOVQ R9, X3
+	MOVQ R12, X4
+	LEAQ const_hkStrBytes(SI)(CX*1), AX
+	LEAQ const_hkStrBytes(SI)(BX*1), R9
+icmp:
+	TESTQ R8, R8
+	JEQ  ifound
+	MOVBLZX (AX), R12
+	CMPB R12, (R9)
+	JNE  imiss
+	INCQ AX
+	INCQ R9
+	DECQ R8
+	JMP  icmp
+imiss:
+	MOVQ X2, AX
+	MOVQ X3, R9
+	MOVQ X4, R12
+inext:
+	INCL R9
+	MOVL const_hkIHCap(SI)(R10*1), R8
+	DECL R8
+	ANDL R8, R9
+	DECL R12
+	JMP  ibucket
+ifound:
+	MOVL CX, BX
+	TESTW $const_hkStrInterned, const_hkStrAux(SI)(BX*1)
+	JEQ  handoff
+resolved:
+	MOVQ X1, CX
+	SLOTS
+	MOVL BX, 8(DI)(R8*1)
+	MOVQ X0, AX
+	JMP  AX
 handoff:
 	HANDOFF
 
