@@ -11,7 +11,8 @@ import (
 
 // TestHandoffCensus: WithHandoffCensus counts each instruction machine code hands to Go once, a
 // construct's and a call's by its callee, a host construct's by its first argument's kind too, and a
-// host call on a RegExp by its pattern and flags.
+// host call on a RegExp by its pattern and flags. A host call machine code makes in place is counted
+// apart, after "GOCALL " (one it could not make there, as when a collection is due, hands off).
 func TestHandoffCensus(t *testing.T) {
 	v := New(mem.New(1<<24, 1<<18), append(boolOpt(true), WithHandoffCensus())...)
 	src := `var out = 0; const p = new Proxy(function () { return 1; }, {}), re = /a+b/i;
@@ -26,8 +27,9 @@ func TestHandoffCensus(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := v.HandoffCensus()
-	if c["CONSTRUCT host Map a=arr"] != 300 || c["CALL proxy"] != 300 || c["CALL host test t=tag32 a=str /a+b/i"] != 300 {
-		t.Fatalf("census %v: want 300 CONSTRUCT host Map a=arr, 300 CALL proxy, 300 CALL host test t=tag32 a=str /a+b/i", c)
+	const test = "CALL host test t=tag32 a=str /a+b/i"
+	if c["CONSTRUCT host Map a=arr"] != 300 || c["CALL proxy"] != 300 || c[test]+c["GOCALL "+test] != 300 || c["GOCALL "+test] < 250 {
+		t.Fatalf("census %v: want 300 CONSTRUCT host Map a=arr, 300 CALL proxy, 300 %s, most in place", c, test)
 	}
 	if New(mem.New(1<<24, 1<<18), boolOpt(true)...).HandoffCensus() != nil {
 		t.Fatal("a census without WithHandoffCensus")

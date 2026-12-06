@@ -505,10 +505,14 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 	cell, ops := *(*uint32)(unsafe.Add(base, mem.HdrScratch0)), *(*uint64)(unsafe.Add(base, mem.HdrScratch1))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
 	if hostIdx >= uint32(len(vm.hostFuncs)) || *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set ||
-		vm.census != nil || ZZBaselineStepHook != nil {
+		ZZBaselineStepHook != nil {
 		return base, false
 	}
 	cur := *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
+	var censusKey string
+	if vm.census != nil {
+		censusKey = "GOCALL " + vm.censusKey(mem.Ref(uint32(cur)), int(cur>>32), load.HandoffPC(code))
+	}
 	b, c := uintptr(uint16(ops>>16)), uint16(ops>>32)
 	win := unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize)
 	var args []value.Value
@@ -544,12 +548,15 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 		switch {
 		case did == fastAnswered:
+			vm.countGoCall(censusKey)
 			*(*value.Value)(unsafe.Add(base, uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))+mem.FrameHeaderSize)) = res
 			return base, true
 		case did == fastExitOwed:
+			vm.countGoCall(censusKey)
 			vm.goCallLeft = goCallMade
 			return base, false
 		case panicked != nil:
+			vm.countGoCall(censusKey)
 			vm.goCallLeft, vm.goCallErr = goCallMade, vm.fastPanic(panicked)
 			return base, false
 		}
@@ -585,6 +592,7 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 	}
 	p.set = false
+	vm.countGoCall(censusKey)
 	cur = *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
 	if err != nil || vm.suspendKind != suspendNone && mem.Ref(uint32(cur)) == vm.run.term {
 		if err == nil {

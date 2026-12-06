@@ -19,12 +19,27 @@ func WithHandoffCensus() Option {
 }
 
 // HandoffCensus is what WithHandoffCensus counted: the handoffs by op, a call's or a construct's by
-// its callee ("Construct host Map", "Call js derived Foo"), and the calls a builtin's kernel left to
-// its Go builtin by the builtin's id ("Whole 7", coreout.WholeX). Nil without the option.
+// its callee ("Construct host Map", "Call js derived Foo"), the calls a builtin's kernel left to its
+// Go builtin by the builtin's id ("Whole 7", coreout.WholeX), and the host calls machine code made in
+// place, with no handoff, as the handoff of their call would be named, after "GOCALL ". Nil without
+// the option.
 func (vm *VM) HandoffCensus() map[string]int { return vm.census }
 
 // countHandoff counts the handoff of instruction ip of flat function idx, before its step runs.
 func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
+	vm.census[vm.censusKey(frame, idx, ip)]++
+}
+
+// countGoCall counts a host call GoCall made in place under key, its call's census key (none without
+// the census).
+func (vm *VM) countGoCall(key string) {
+	if key != "" {
+		vm.census[key]++
+	}
+}
+
+// censusKey names instruction ip of flat function idx running in frame: its op and what it works on.
+func (vm *VM) censusKey(frame mem.Ref, idx int, ip uint32) string {
 	fn := vm.protoRef(uint32(idx))
 	op, a, b, c := bytecode.DecodeAt(vm.modules[vm.fnRefMid(uint32(idx))].art.Code, int(fn.Entry)+int(ip)*bytecode.InstrSize)
 	key := op.String()
@@ -109,7 +124,7 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 		bytecode.OpNeq, bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte:
 		key += " " + vm.censusKind(vm.getReg(frame, b)) + ", " + vm.censusKind(vm.getReg(frame, c))
 	}
-	vm.census[key]++
+	return key
 }
 
 // censusAsync is why the call of an async function or generator handed off: refused at its entry
