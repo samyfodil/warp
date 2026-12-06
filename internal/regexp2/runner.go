@@ -1493,29 +1493,53 @@ func (r *runner) findFirstChar() bool {
 
 	// At most scanBlock characters a call: past them, the attempt at the next one polls first, as for
 	// BmPrefix.
-	set := r.code.FcPrefix.PrefixSet
 	left := r.forwardchars()
 	n := min(left, scanBlock)
-	if set.IsSingleton() {
-		ch := set.SingletonChar()
-		for i := n; i > 0; i-- {
-			if ch == r.forwardcharnext() {
-				r.backwardnext()
-				return true
-			}
-		}
-	} else {
-		for i := n; i > 0; i-- {
-			if set.CharIn(r.forwardcharnext()) {
-				r.backwardnext()
-				return true
-			}
-		}
+	if r.scanFirst(&r.code.FcPrefix.PrefixSet, n) {
+		return true
 	}
 	if left > n {
 		r.pollTick = 0
 		return true
 	}
+	return false
+}
+
+// scanFirst moves the position over up to n characters, as forwardcharnext reads them, to the first
+// that is in set, the pattern's first characters, and reports whether it found one: the position is
+// then where forwardcharnext reads it. Like runOne, it reads the characters in a loop with the
+// position in a local, and tests an ASCII one on code.FcASCII.
+func (r *runner) scanFirst(set *syntax.CharSet, n int) bool {
+	text, pos, ci := r.runtext, r.runtextpos, r.caseInsensitive
+	step, off := r.direction()
+	if set.IsSingleton() {
+		ch := set.SingletonChar()
+		for ; n > 0; n-- {
+			c := text[pos+off]
+			if ci {
+				c = r.fold(c)
+			}
+			if c == ch {
+				r.runtextpos = pos
+				return true
+			}
+			pos += step
+		}
+	} else {
+		ascii := &r.code.FcASCII
+		for ; n > 0; n-- {
+			c := text[pos+off]
+			if ci {
+				c = r.fold(c)
+			}
+			if uint32(c) < 128 && ascii.Has(c) || uint32(c) >= 128 && set.CharIn(c) {
+				r.runtextpos = pos
+				return true
+			}
+			pos += step
+		}
+	}
+	r.runtextpos = pos
 	return false
 }
 
