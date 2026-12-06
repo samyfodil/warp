@@ -116,6 +116,7 @@ function f(s) { return s.split(new R(",")) }`, `"a,b"`, `",".repeat(1 << 18)`},
 	// String padding: the argument is the length asked for. The ASCII paths copy at memmove speed and
 	// finish inside the deadline at any size a Runtime holds, so only the unit path is timed here.
 	{"padEnd non-ASCII filler", `function f(n) { return "x".padEnd(n, "\u00e9") }`, `3`, `1 << 25`},
+	{"repeat", `function f(n) { return "ab".repeat(n) }`, `3`, `1 << 27`},
 
 	// Array and collections.
 	{"Array indexOf", `function f(a) { return a.indexOf(2) }`, `[1, 2, 3]`, `new Array(1 << 23).fill(1)`},
