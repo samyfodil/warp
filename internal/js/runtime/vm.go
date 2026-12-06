@@ -2865,7 +2865,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			vm.collect()
 		}
 		// Cooperative deadline: sample the clock every 8192 ops (one branch when unarmed; a deadline arms it).
-		if vm.intrArmed {
+		if vm.intrArmed || vm.profiling {
 			if vm.deadlineTick++; vm.deadlineTick&8191 == 0 {
 				if vm.mem.InterruptRequested() {
 					return value.Undefined, vm.interruptErr()

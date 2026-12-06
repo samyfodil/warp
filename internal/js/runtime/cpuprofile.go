@@ -50,7 +50,6 @@ type profiler struct {
 	done     chan struct{}
 	interval time.Duration
 	idle     bool
-	armed    bool // intrArmed before the profile armed it
 	out      CPUProfile
 	children map[profKey]int
 	program  int
@@ -77,13 +76,12 @@ func (vm *VM) StartCPUProfile(interval time.Duration) {
 	if interval <= 0 {
 		interval = time.Millisecond
 	}
-	p := &profiler{stop: make(chan struct{}), done: make(chan struct{}), interval: interval, armed: vm.intrArmed,
-		children: map[profKey]int{}}
+	p := &profiler{stop: make(chan struct{}), done: make(chan struct{}), interval: interval, children: map[profKey]int{}}
 	p.out.Start = time.Now()
 	p.out.Nodes = []ProfileNode{{Parent: -1, FunctionName: "(root)"}}
 	p.program = p.node(0, profKey{host: "(program)"}, ProfileNode{FunctionName: "(program)"})
 	p.idleNode = p.node(0, profKey{host: "(idle)"}, ProfileNode{FunctionName: "(idle)"})
-	vm.prof, vm.profiling, vm.intrArmed = p, true, true
+	vm.prof, vm.profiling = p, true
 	go p.tick(vm.mem)
 }
 
@@ -97,7 +95,6 @@ func (vm *VM) StopCPUProfile() *CPUProfile {
 	<-p.done
 	vm.profOutside()
 	vm.prof, vm.profiling, vm.profHost = nil, false, value.Value{}
-	vm.intrArmed = p.armed || vm.intrSet
 	p.out.End = time.Now()
 	return &p.out
 }
