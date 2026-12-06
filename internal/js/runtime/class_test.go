@@ -124,6 +124,19 @@ func TestRunClassFieldBooleans(t *testing.T) {
 		{"field with no init is undefined", `class C { x; } new C().x === undefined`, true},
 		{"instance field enumerable", `class C { x = 1; } Object.getOwnPropertyDescriptor(new C(), "x").enumerable`, true},
 		{"static field enumerable", `class C { static x = 1; } Object.getOwnPropertyDescriptor(C, "x").enumerable`, true},
+
+		// An anonymous function or class a field holds is named by the field's key (Named Evaluation).
+		{"computed field names arrow", `var k = "f"; class C { [k] = () => 1; } new C().f.name === "f"`, true},
+		{"computed static field names function", `var k = "s"; class C { static [k] = function () {}; } C.s.name === "s"`, true},
+		{"computed field names by symbol", `var s = Symbol("d"); class C { [s] = () => 1; } new C()[s].name === "[d]"`, true},
+		{"computed field names class", `var k = 7; class C { static [k] = class {}; } C[7].name === "7"`, true},
+		{"computed field keeps own name", `var k = "f"; class C { [k] = function g() {}; } new C().f.name === "g"`, true},
+		{"private field names arrow", `class C { #p = () => 1; n() { return this.#p.name; } } new C().n() === "#p"`, true},
+
+		// Computed keys are evaluated in source order, fields' and methods' interleaved.
+		{"computed keys in source order", `var log = []; function k(n) { log.push(n); return n; } class C { [k("f1")] = 1; [k("m1")]() {} static [k("sf")] = 2; get [k("g1")]() { return 1; } [k("f2")] = 3; static [k("sm")]() {} } var o = new C(); log.join() === "f1,m1,sf,g1,f2,sm" && o.f1 === 1 && o.f2 === 3 && C.sf === 2 && o.g1 === 1 && typeof C.sm === "function"`, true},
+		{"computed keys converted in source order", `var log = []; function key(n) { return {toString() { log.push(n); return n; }}; } class C { [key("a")] = 1; [key("b")]() { return 2; } static [key("c")] = 3; } log.join() === "a,b,c" && new C().a === 1 && new C().b() === 2 && C.c === 3`, true},
+		{"computed keys yield in source order", `var it = (function* () { class C { [yield "f"] = 1; [yield "m"]() { return 5; } } return new C(); })(); var a = it.next().value, b = it.next("x").value, o = it.next("y").value; a === "f" && b === "m" && o.x === 1 && o.y() === 5`, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

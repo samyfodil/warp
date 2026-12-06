@@ -85,7 +85,8 @@ const tcp = net.createServer((s) => {
   });
 });
 // The server takes one port number for UDP and TCP. Another process may hold the TCP port of the
-// number UDP was given, so a refused listen tries a new pair.
+// number UDP was given, or the system reserve it (Windows' excluded port ranges answer EACCES), so a
+// refused listen tries a new pair.
 function listen() {
   udp = dgram.createSocket('udp4');
   udp.on('message', (q, rinfo) => {
@@ -94,7 +95,7 @@ function listen() {
   });
   udp.bind(0, '127.0.0.1', () => {
     const retry = (err) => {
-      if (err.code !== 'EADDRINUSE') throw err;
+      if (err.code !== 'EADDRINUSE' && err.code !== 'EACCES') throw err;
       udp.close();
       listen();
     };
