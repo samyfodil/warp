@@ -3,8 +3,12 @@
 // SystemError setPriority throws for a process that does not exist. The error's own keys leave out
 // "stack": V8 owns it on each error, this engine on Error.prototype (an open engine decision).
 const os = require('os');
-// freemem and uptime move between the two reads of a comparison on a busy machine: a few tries.
-const converts = (v) => [0, 1, 2, 3, 4].some(() => `${v}` === String(v()));
+// freemem and uptime move between the two reads of a comparison on a busy machine (5 tries in a
+// row differed on a Windows runner), so a number converts when it is within 1% of the call's.
+const converts = (v) => [0, 1, 2, 3, 4].some(() => {
+  const s = `${v}`, w = v();
+  return s === String(w) || typeof w === 'number' && Math.abs(Number(s) - w) <= Math.abs(w) / 100;
+});
 print(Object.keys(os).join());
 for (const k of Object.keys(os)) {
   const v = os[k];
