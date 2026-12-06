@@ -39,7 +39,10 @@ func TestRegExpSimpleMatchesEngine(t *testing.T) {
 		for _, s := range subjects {
 			subj := regexp2.Subject{Runes: []rune(s), ASCII: s, IsASCII: true}
 			for from := 0; from <= len(s); from++ {
-				st, en := sp.Find(s, from)
+				st, en, err := sp.Find(s, from, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
 				m, err := prog.FindSubject(&subj, from, false)
 				if err != nil {
 					t.Fatal(err)

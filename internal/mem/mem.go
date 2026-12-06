@@ -82,6 +82,15 @@ const (
 	FlagRemembered uint8 = 1 << 2 // tenured cell already in the remembered set (Barrier dedup); see Tenure
 )
 
+// Free-block flags, in a TagFree cell's GCFlags. flagSwept marks a block a sweep made, or the part of
+// one that nothing has written since, a buffer's remainder or a split's: free since that sweep.
+// flagReleased marks such a block whose pages are given back (releasePages).
+const (
+	flagSwept    uint8 = 1 << 3
+	flagReleased uint8 = 1 << 4
+	freeFlags          = flagSwept | flagReleased
+)
+
 const (
 	cellHeaderSize = 8          // == unsafe.Sizeof(CellHeader{})
 	smallGranules  = 512        // free-list size classes 1..512 granules (8..4096 B) are direct-indexed; larger use freeLarge
@@ -154,8 +163,11 @@ type Memory struct {
 	// Without the interior state the inline bump allocators stop hitting after the first collection
 	// that leaves a live cell near the frontier: every freed byte is on the free-list, which only Go
 	// can reach, so every inline allocation misses into its service and splits a free block there.
-	labEnd uintptr
-	top    uintptr // the heap frontier while the LAB is interior (else heapNext() is)
+	labEnd   uintptr
+	top      uintptr // the heap frontier while the LAB is interior (else heapNext() is)
+	labFlags uint8   // the free-block flags of the block an interior buffer was made from
+	// releaseQ is the page spans a sweep gives back once the collection is timed (flushReleases).
+	releaseQ []span
 	// Free-list, size-classed by 8-byte granule. Cell sizes are align8'd, so a size maps to a granule
 	// count (size>>3). Sizes up to smallGranules granules (4 KB) are direct-indexed in `free` (no hash on
 	// the hot Alloc path); the larger tail lives in `freeLarge`. Each bucket is a LIFO stack of
@@ -547,7 +559,7 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 			// Split: return the remainder to the free-list.
 			remRef := Ref(uintptr(ref) + total)
 			remH := m.cellAt(uintptr(remRef))
-			*remH = CellHeader{Tag: TagFree, Size: remSz} // one header store; GCFlags/Aux zeroed
+			*remH = CellHeader{Tag: TagFree, Size: remSz, GCFlags: m.cellAt(uintptr(ref)).GCFlags & freeFlags}
 			m.freePush(remSz, remRef)
 			m.freeBytes += uintptr(remSz)
 		} else {
@@ -651,11 +663,13 @@ func (m *Memory) takeLABBlock(total uint32) (size uint32, ref Ref, ok bool) {
 // the old interior buffer's remainder goes back on the free-list, or — from the tail state — the
 // frontier is remembered in top.
 func (m *Memory) installLAB(ref Ref, size uint32) {
+	flags := m.cellAt(uintptr(ref)).GCFlags & freeFlags
 	if m.labEnd != 0 {
 		m.sealLAB()
 	} else {
 		m.top = m.heapNext()
 	}
+	m.labFlags = flags
 	m.freeBytes -= uintptr(size)
 	m.labEnd = uintptr(ref) + uintptr(size)
 	m.recordYoung(uintptr(ref), m.labEnd)
@@ -664,11 +678,12 @@ func (m *Memory) installLAB(ref Ref, size uint32) {
 }
 
 // sealLAB writes an interior buffer's unallocated remainder [heapNext, labEnd) as one TagFree cell on
-// the free-list, so the heap is walkable again.
+// the free-list, so the heap is walkable again. Bumping never wrote the remainder, so it keeps the
+// free-block flags of the block the buffer was made from.
 func (m *Memory) sealLAB() {
 	next := m.heapNext()
 	if rem := m.labEnd - next; rem > 0 {
-		*m.cellAt(next) = CellHeader{Tag: TagFree, Size: uint32(rem)}
+		*m.cellAt(next) = CellHeader{Tag: TagFree, Size: uint32(rem), GCFlags: m.labFlags}
 		m.freePush(uint32(rem), Ref(next))
 		m.freeBytes += rem
 	}

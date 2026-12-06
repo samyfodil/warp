@@ -35,8 +35,9 @@ func init() {
 }
 
 // The states an Array builtin resumes at, in the low bits of the state word, the index it works on
-// above them (the length in aux). arrLen is a run that has the receiver's length at CallAnswer; the
-// others have the answer of the callback that asks for that step of the index.
+// above them (the length in aux). arrLen is a run that has the receiver's length at CallAnswer;
+// arrPolled is a move in place resuming at the step after a poll; the others have the answer of the
+// callback that asks for that step of the index.
 const (
 	arrLen = 1 + iota
 	arrHas
@@ -51,6 +52,7 @@ const (
 	arrBar
 	arrSpeciesNew
 	arrCreate
+	arrPolled
 	arrPhaseBits = 4
 )
 

@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -9,11 +10,22 @@ import (
 // back to Go.
 const SentinelFunc = 0xFFFFFFFF
 
+// AsyncBoundary is the charge frame of the async function's call that machine code entered (jitcore's
+// handAsyncCall) when w0 and w1, a heap frame's call record, are such a call's: a sentinel whose
+// word1 is the charge frame's ref (jitcore.AsyncCall*). Every other sentinel's word1 is 0.
+func AsyncBoundary(w0, w1 uint64) (uint32, bool) {
+	if uint32(w0>>32) != SentinelFunc || uint32(w1) == 0 {
+		return 0, false
+	}
+	return uint32(w1), true
+}
+
 // ParkedScan is every frame of a native activation parked at an exit, with the values the exits
-// carry.
+// carry, and the charge frames of the async calls between them and their Go-entered roots.
 type ParkedScan struct {
 	Frames  map[uint32]ParkedFrame
 	Carried [][2]uint64
+	Charges []uint32
 }
 
 // A ParkedFrame is a parked baseline frame's layout: a window of MetaBase slots, every one a value
@@ -33,7 +45,8 @@ func (n *Native) ScanParked() (ParkedScan, bool) {
 	ok := n.walkParked(n.ExitStack, func(f uint32) bool {
 		_, seen := ls.Frames[f]
 		return seen
-	}, func(f uint32, pf ParkedFrame) { ls.Frames[f] = pf }, func(v [2]uint64) { ls.Carried = append(ls.Carried, v) })
+	}, func(f uint32, pf ParkedFrame) { ls.Frames[f] = pf }, func(v [2]uint64) { ls.Carried = append(ls.Carried, v) },
+		func(c uint32) { ls.Charges = append(ls.Charges, c) })
 	return ls, ok
 }
 
@@ -51,13 +64,14 @@ func (n *Native) ParkedFrames(es uint32, seen []uint32, f func(frame uint32, pf 
 	}, func(fr uint32, pf ParkedFrame) {
 		seen = append(seen, fr)
 		f(fr, pf)
-	}, func([2]uint64) {})
+	}, func([2]uint64) {}, func(uint32) {})
 	return seen, ok
 }
 
 // walkParked visits each parked exit's frame and the native callers above it, through their call
-// records, to the Go-entered root.
-func (n *Native) walkParked(es uint32, seen func(uint32) bool, frame func(uint32, ParkedFrame), carried func([2]uint64)) bool {
+// records, to the Go-entered root. An async call machine code entered (AsyncBoundary) is crossed to
+// its caller, its charge frame reported.
+func (n *Native) walkParked(es uint32, seen func(uint32) bool, frame func(uint32, ParkedFrame), carried func([2]uint64), charge func(uint32)) bool {
 	if es == 0 {
 		return false
 	}
@@ -88,6 +102,12 @@ func (n *Native) walkParked(es uint32, seen func(uint32) bool, frame func(uint32
 			recBase := mem.Ref(f) + mem.FrameHeaderSize + mem.Ref(fn.NumRegs)*mem.SlotSize
 			rw0 := n.M.ReadUint64(recBase)
 			callerFunc := uint32(rw0 >> 32)
+			if c, ok := AsyncBoundary(rw0, n.M.ReadUint64(recBase+8)); ok {
+				charge(c)
+				caller := n.M.ReadUint64(mem.Ref(c) + jitcore.AsyncCallCaller)
+				f, fi = uint32(caller), int(uint32(caller>>32))
+				continue
+			}
 			if rw0 == 0 || callerFunc == SentinelFunc {
 				break // a Go-entered root (or a harness frame that never wrote a record)
 			}

@@ -211,8 +211,10 @@ type VM struct {
 	// perfMapHost (WithPerfMap), when set, is the host each function's machine code is named for perf
 	// on (perfmap.go).
 	perfMapHost *hostos.Host
-	// census (WithHandoffCensus) counts machine code's handoffs, nil when off.
-	census map[string]int
+	// census (WithHandoffCensus) counts machine code's handoffs, nil when off. censusWhy is why the
+	// host call about to hand off was not made in place (goCallRefusal), for its count.
+	census    map[string]int
+	censusWhy string
 	// t2 is the second tier (docs/74, tier2.go) the compiler named t2name runs, nil for none.
 	t2name string
 	t2     *tier2State
@@ -339,9 +341,11 @@ type VM struct {
 
 	// goCallee names the VM in its arena's header, for the host calls machine code makes in place
 	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit, goCallErr the throw.
+	// goArgs holds, as a stack, the arguments of the forwarded calls in flight (jitcore.GoCallForward).
 	goCallee   jitcore.GoCalleeHolder
 	goCallLeft uint8
 	goCallErr  error
+	goArgs     []value.Value
 
 	// fast is the fast variant's call in flight (GoCall), for the machine-code entry that catches a
 	// panic out of it (enterCaught), the innermost lowered one when fastCatchAt is loweredDepth+1, and
@@ -588,8 +592,13 @@ type VM struct {
 	//     promise until the completion writes it somewhere reachable.
 	//   - livePromCells: TagPromise cells alive only in Go locals while JS runs (makeAsync's result
 	//     promise during the body's synchronous first segment).
+	//   - drains: the states of the jitcore.DrainJobs calls running. Each names the record its machine
+	//     code took off the queue (DrainState.React), whose handler or async body a host call made in
+	//     place may collect under: an await's resume runs in its generator's heap frame, which only the
+	//     record reaches.
 	liveReacts    []uint32
 	livePromCells []uint32
+	drains        []*jitcore.DrainState
 
 	// reactArgs backs the arguments runBoundReaction calls a handler with (the reaction's bound
 	// values, then the settled value), a stack: what the handler runs nests above its window. The
@@ -622,6 +631,7 @@ type VM struct {
 	reText      []byte // reSimpleExec's copy of a matched subject, reused
 	reInitCache map[reInitKey]reInitEntry
 	reLitCache  map[[2]uint32]reLitEntry // regexp literals by their pinned const refs (newRegExpConst)
+	reLitTable  uint32                   // reLitCache's machine-readable copy (value.TagReLitTable), 0 until its first entry
 
 	// hostLifted is how many of the host builtins on the stack (hostCallDepth) lifted its GC hold for the
 	// call into JS they are making,
@@ -1774,6 +1784,52 @@ func (vm *VM) publishRealmProtos() {
 			vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), at+4+4*i, k)
 		}
 	}
+	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReProtoSlot)*4, vm.regexpProto)
+	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReLitSlot)*4, vm.reLitTable)
+	var coll [2 * value.CollFields]uint32
+	vm.collCopyBlock(coll[:value.CollFields], vm.forOfMethodRefs[value.ForOfMapProtoID], vm.mapIterProto, "set", hostTraitMapSet)
+	vm.collCopyBlock(coll[value.CollFields:], vm.forOfMethodRefs[value.ForOfSetProtoID], vm.setIterProto, "add", hostTraitSetAdd)
+	for i, w := range coll {
+		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmCollSlot)+i)*4, w)
+	}
+	for i, name := range [value.PrimStrs]string{value.PrimUndefined: "undefined", value.PrimNull: "null", value.PrimFalse: "false", value.PrimTrue: "true"} {
+		ref, err := vm.internPropKey(name)
+		if err != nil {
+			ref = 0
+		}
+		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmPrimStrSlot)+i)*4, ref)
+	}
+	var arr [value.CollArrFields]uint32
+	if vm.forOfMethodRefs[value.ForOfAPIterProbeID] != 0 {
+		arr = [...]uint32{value.CollArrProto: vm.forOfMethodRefs[value.ForOfArrayProtoID], value.CollArrIterProto: vm.forOfMethodRefs[value.ForOfArrayIterProtoID],
+			value.CollArrIteratorProto: vm.forOfMethodRefs[value.ForOfIteratorProtoID], value.CollArrObjectProto: vm.forOfMethodRefs[value.ForOfObjectProtoID]}
+	}
+	for i, w := range arr {
+		vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), (int(value.RealmCollArrSlot)+i)*4, w)
+	}
+}
+
+// collCopyBlock fills w, a collection copy block (value.CollFields), for the prototype proto of an
+// armed for-of block, whose adder is its own data property name holding a host function of trait t.
+// It leaves w zero otherwise.
+func (vm *VM) collCopyBlock(w []uint32, proto, iterProto uint32, name string, t uint8) {
+	if proto == 0 || iterProto == 0 {
+		return
+	}
+	key, err := vm.internPropKey(name)
+	if err != nil {
+		return
+	}
+	cell, off, flags, found := vm.ownEntry(proto, key)
+	if !found || flags&(value.PropAccessor|value.PropPrivate|value.PropDeleted) != 0 || vm.entryRaw(cell, off).IsBox() {
+		return
+	}
+	fn := vm.entryValue(cell, off)
+	if vm.hostTrait(fn) != t {
+		return
+	}
+	w[value.CollProto], w[value.CollIterProto] = proto, iterProto
+	w[value.CollAdderProbe], w[value.CollAdderKey], w[value.CollAdderFn] = cell+uint32(off), key, fn.Ref()
 }
 
 // publishSweepGen refreshes the SweepGenMirrorConst cell with the live mem.SweepGen() (truncated to u32)

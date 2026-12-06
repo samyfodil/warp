@@ -1,21 +1,18 @@
 // handAsyncCall: handCall's arm for a callee whose native table entry flags FnTabFlagAsync, an
 // async function of the running realm, called as makeAsync calls it with no Go (R3 the this slot,
-// R5 the flat id, R6 the entry, R10 its flags): its heap frame (a zeroed window, the parameters,
-// undefined for the missing ones, this as handCall binds it, the function, new.target undefined),
-// its generator running, its handler stack made ahead when its code has a try (FnTabFlagAsyncTry),
-// its result promise and the reaction its first await parks with, all bumped from the allocation
-// buffer. The body runs from its code's start as DrainJobs runs an await's resume: its activation
-// charged to the call stack by a frame that keeps the kernel's state (jitcore.AsyncCall*, its ref
-// in R26, which the body preserves, so a call nested in the body takes no machine stack), its
-// handler stack swapped in, a sentinel record naming its generator. An await of a primitive or of a
-// promise of %Promise.prototype% with no own property parks as the drain parks it, a return of a
-// primitive fulfills the promise, and the promise is the call's result. A park or return machine
-// code does not finish and a body that exits hand the call to Go through the instruction's handoff
-// (mem.HostCallAsync, the frame's ref in HdrScratch0; asyncCallOp). ITERSTEP's call (R9 bit 62), no
-// promise protector, a primitive sloppy this, a full stack or buffer hand off.
-// TOPFRAME: the return address the body's call replaces is not on the stack, so Go's unwinders,
-// the CPU profiler's among them, stop here rather than walk a frame that seems its own caller.
-TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME|TOPFRAME, $0-0
+// R5 the flat id, R6 the entry, R10 its flags, R14 the record's word1 handCall made): its heap frame
+// (a zeroed window, the parameters, undefined for the missing ones, this as handCall binds it, the
+// function, new.target undefined), its generator running, its handler stack made ahead when its code
+// has a try (FnTabFlagAsyncTry), its result promise and the reaction its first await parks with, all
+// bumped from the allocation buffer. The body is entered at its code's start as a direct callee is,
+// R30 untouched: its activation charged to the call stack by a frame that keeps the call's state
+// (jitcore.AsyncCall*), whose ref is its record's word1 next to the sentinel naming its generator.
+// A body with a try runs on its own handler stack, any other on the caller's above its depth there.
+// Its exits go to whatever entered the caller's activation, as a direct callee's do; its return and
+// its awaits' parks end the call (handAsyncEnd). ITERSTEP's call (R9 bit 62), no promise protector,
+// a primitive sloppy this, a full stack or buffer hand off.
+TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD R14, const_hkScratch3(R1)
 	MOVD $const_hkAsyncMask, R7
 	AND  R7, R10, R7
 	MOVD $const_hkAsyncFlags, R8
@@ -28,9 +25,6 @@ TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME|TOPFRAME, $0-0
 	BNE  handoff
 	MOVWU const_hkPromiseProto(R1), R7
 	CBZ  R7, handoff
-	MOVHU const_hkAsyncBodies(R1), R7
-	ADD  $1, R7, R7
-	TBNZ $16, R7, handoff
 	// R12, R13: this.
 	TBNZ $0, R10, thisraw
 	MOVD (R3), R7
@@ -193,68 +187,86 @@ azero:
 	BLO  azero
 	ADD  $const_hkAsyncAcct, R8, R7
 	MOVD R7, const_hkStackSP(R1)
-	MOVD R30, const_hkACLink(R4)
 	MOVD R17, const_hkACResume(R4)
+	MOVD const_hkScratch3(R1), R7
+	MOVD R7, const_hkACSite(R4)
 	MOVD const_hkCurrent(R1), R7
 	MOVD R7, const_hkACCaller(R4)
 	MOVD R3, const_hkACReact(R4)
-	MOVD R26, const_hkACPrev(R4)
-	// The handler stack: the caller's kept, the generator's in (the cell's word cleared while it runs).
+	// The handler stack: the caller's kept, with the realm; a body with a try runs on its own.
 	MOVD const_hkHandlerSP(R1), R7
 	MOVD R7, const_hkACHSP(R4)
 	MOVWU const_hkHandlerStack(R1), R7
 	MOVBU const_hkRealm(R1), R21
 	ORR  R21<<32, R7, R7
-	MOVD R7, const_hkACHStack(R4)
+	CBZ  R25, hkeep
+	MOVD $1, R21
+	ORR  R21<<63, R7, R7
 	MOVW R25, const_hkHandlerStack(R1)
-	MOVD ZR, R7
-	CBZ  R25, hsp
-	MOVD $(const_hkAsyncHandlers<<32), R7
-hsp:
-	MOVD R7, const_hkHandlerSP(R1)
-	// The record a sentinel naming the generator; HdrCurrent the heap frame and the function.
+	MOVD $const_hkAsyncHandlerSP, R21
+	MOVD R21, const_hkHandlerSP(R1)
+hkeep:
+	MOVD R7, const_hkACHStack(R4)
+	// The record a sentinel naming the generator, the charge frame its word1; HdrCurrent the heap
+	// frame and the function.
 	MOVD $const_hkSentinelRec, R7
 	ORR  R24, R7, R7
-	STP  (R7, ZR), (R10)
+	STP  (R7, R8), (R10)
 	ORR  R5<<32, R16, R7
 	MOVD R7, const_hkCurrent(R1)
 	MOVD R7, const_hkACEntry(R4)
-	MOVD R8, R26
 	MOVD R11, R0
 	MOVWU const_hkFnTabConsts(R6), R2
 	ADD  R1, R2, R2
-	MOVHU const_hkAsyncBodies(R1), R7
-	ADD  $1, R7, R7
-	MOVH R7, const_hkAsyncBodies(R1)
 	MOVD (R6), R9
-	CALL (R9)
-	MOVHU const_hkAsyncBodies(R1), R9
-	SUB  $1, R9, R9
-	MOVH R9, const_hkAsyncBodies(R1)
-	// R4: the charge frame. A park at an await or a return at the entry frame ends the call here.
-	ADD  R26, R1, R4
+	JMP  (R9)
+handoff:
+	HANDOFF
+
+// handAsyncEnd: hand_amd64.s's, R0 the code, R6 the record's word1, R4 the charge frame's address
+// from here.
+TEXT ·handAsyncEnd(SB), NOSPLIT|NOFRAME, $0-0
+	MOVWU R6, R7
+	ADD  R7, R1, R4
 	MOVD R0, const_hkACCode(R4)
 	MOVD const_hkACEntry(R4), R9
-	MOVD const_hkCurrent(R1), R10
-	CMP  R9, R10
-	BNE  exited
-	CBZ  R0, ended
-	MOVD $const_hkParkAwait, R9
-	CMP  R9, R0
-	BNE  exited
-ended:
-	// Suspended or completed, its handler stack back in it, the caller's restored. R3: the reaction,
-	// R5 its address, R6 the generator's.
+	LSR  $32, R9, R10
+	MOVWU const_hkFnTab(R1), R11
+	ADD  R1, R11, R11
+	ADD  R10<<const_hkFnTabShift, R11, R11
+	MOVWU const_hkFnTabMeta(R11), R11
+	MOVWU R9, R9
+	ADD  R9, R1, R9
+	ADD  $const_hkCellHeader, R9, R9
+	ADD  R11, R9, R11
+	MOVD ZR, 8(R11)
+	// R21, R22: the operand (the park's scratch words) or the result (the window's slot 0).
+	LDP  const_hkScratch2(R1), (R21, R22)
+	CBNZ R0, value
+	LDP  (R9), (R21, R22)
+value:
+	STP  (R21, R22), const_hkACResult(R4)
+	// R3: the reaction, R5 its address, R6 the generator's.
 	MOVD const_hkACReact(R4), R3
 	ADD  R3, R1, R5
 	MOVWU const_hkReactGen(R5), R6
 	ADD  R6, R1, R6
-	MOVD $const_hkGenSuspended, R7
-	CBNZ R0, state
-	MOVD $const_hkGenCompleted, R7
-state:
-	MOVW R7, const_hkGenState(R6)
+	MOVD const_hkACHStack(R4), R7
+	TBZ  $63, R7, state
+	// Its own stack back in the generator (none when no handler is live: a spare), the caller's
+	// restored.
 	MOVWU const_hkHandlerStack(R1), R9
+	CBZ  R9, hpark
+	ADD  R9, R1, R10
+	MOVBU const_hkGCFlags(R10), R7
+	TBNZ $const_hkPinnedBit, R7, togo
+	MOVWU const_hkHandlerSP(R1), R7
+	CBNZ R7, hpark
+	MOVWU const_hkSpareHandlers(R1), R7
+	MOVW R7, const_hkCellHeader(R10)
+	MOVW R9, const_hkSpareHandlers(R1)
+	MOVD ZR, R9
+hpark:
 	MOVW R9, const_hkGenHandlers(R6)
 	MOVWU const_hkHandlerSP(R1), R9
 	MOVW R9, const_hkGenHandlerSP(R6)
@@ -262,16 +274,14 @@ state:
 	MOVD R9, const_hkHandlerSP(R1)
 	MOVWU const_hkACHStack(R4), R9
 	MOVW R9, const_hkHandlerStack(R1)
-	// R21, R22: the operand (the park's scratch words) or the result (the window's slot 0).
-	LDP  const_hkScratch2(R1), (R21, R22)
-	CBNZ R0, value
-	MOVWU const_hkACEntry(R4), R9
-	ADD  R9, R1, R9
-	LDP  const_hkCellHeader(R9), (R21, R22)
-value:
-	STP  (R21, R22), const_hkACResult(R4)
+state:
+	MOVD $const_hkGenSuspended, R7
+	CBNZ R0, gstate
+	MOVD $const_hkGenCompleted, R7
+gstate:
+	MOVW R7, const_hkGenState(R6)
 	MOVBU const_hkRealm(R1), R9
-	MOVWU const_hkACHStack+4(R4), R10
+	MOVBU const_hkACHStack+4(R4), R10
 	CMP  R9, R10
 	BNE  togo
 	CBNZ R0, park
@@ -386,10 +396,9 @@ deliver:
 	MOVWU const_hkReactDerived(R5), R7
 	ADD  R7, R1, R7
 	MOVWU const_hkPromObj(R7), R13
-	MOVD R26, const_hkStackSP(R1)
-	MOVD const_hkACLink(R4), R30
+	SUB  R1, R4, R7
+	MOVD R7, const_hkStackSP(R1)
 	MOVD const_hkACResume(R4), R17
-	MOVD const_hkACPrev(R4), R26
 	MOVD const_hkACCaller(R4), R7
 	MOVD R7, const_hkCurrent(R1)
 	MOVWU R7, R9
@@ -405,43 +414,16 @@ deliver:
 	MOVD $const_hkKindObject, R10
 	STP  (R10, R13), (R9)
 	JMP  (R17)
-exited:
-	// The body exited: its exit's activation, mark and scratch words kept, its handler stack parked
-	// in its generator, the caller's back; the frame stays for Go to finish the body.
-	MOVD R10, const_hkACCurrent(R4)
-	MOVBU const_hkHostCall(R1), R7
-	MOVD R7, const_hkACHostCall(R4)
-	MOVD const_hkScratch0(R1), R7
-	MOVD R7, const_hkACScratch0(R4)
-	MOVD const_hkScratch1(R1), R7
-	MOVD R7, const_hkACScratch1(R4)
-	MOVD const_hkACReact(R4), R3
-	ADD  R3, R1, R5
-	MOVWU const_hkReactGen(R5), R6
-	ADD  R6, R1, R6
-	MOVWU const_hkHandlerStack(R1), R9
-	MOVW R9, const_hkGenHandlers(R6)
-	MOVWU const_hkHandlerSP(R1), R9
-	MOVW R9, const_hkGenHandlerSP(R6)
-	MOVD const_hkACHSP(R4), R9
-	MOVD R9, const_hkHandlerSP(R1)
-	MOVWU const_hkACHStack(R4), R9
-	MOVW R9, const_hkHandlerStack(R1)
-	B    hand
 togo:
-	MOVD ZR, const_hkACCurrent(R4)
-hand:
 	// The instruction's handoff, which the driver answers with the call's end (asyncCallOp).
 	MOVD $const_hkHostCallAsync, R7
 	MOVB R7, const_hkHostCall(R1)
-	MOVD R26, const_hkScratch0(R1)
-	MOVD const_hkACLink(R4), R30
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
 	MOVD const_hkACResume(R4), R17
-	MOVD const_hkACPrev(R4), R26
 	MOVD const_hkACCaller(R4), R7
 	MOVD R7, const_hkCurrent(R1)
 	MOVWU R7, R9
 	ADD  R9, R1, R0
 	ADD  $const_hkFrameHeader, R0, R0
-handoff:
 	HANDOFF

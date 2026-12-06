@@ -652,6 +652,9 @@ func (b *BmPrefix) Dump(indent string) string {
 	return buf.String()
 }
 
+// Len is the length in runes of the string b finds.
+func (b *BmPrefix) Len() int { return len(b.pattern) }
+
 // Scan uses the Boyer-Moore algorithm to find the first occurrence
 // of the specified string within text, beginning at index, and
 // constrained within beglimit and endlimit.

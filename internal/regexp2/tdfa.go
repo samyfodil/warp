@@ -2,7 +2,6 @@ package regexp2
 
 import (
 	"encoding/binary"
-	"strings"
 
 	"github.com/samyfodil/warp/internal/regexp2/syntax"
 )
@@ -425,12 +424,11 @@ func apply(r []int, ops []tdop, pos int) {
 // search is the leftmost-first search from p (only AT p when the automaton does not seed). found:
 // d.res holds the match's registers. ok false: the engine gave up and the caller must search another
 // way. pf, when not nil, is consulted only in an idle state, where it may skip positions at which no
-// match can start (searchFwd's rule).
+// match can start (searchFwd's rule). It polls sub every scanBlock positions, and finds nothing once
+// sub stopped.
 func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
-	text := sub.Runes
-	n := len(text)
 	cm := d.cm
-	si := d.start(d.classAt(text, p-1))
+	si := d.start(d.classAt(sub.Runes, p-1))
 	if si < 0 || cm.overflow {
 		d.giveUp()
 		return false, false
@@ -449,6 +447,9 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 		}
 	}
 	s := int(si) * stride // the current state's row offset in flat (state * stride)
+	// text is the subject up to where the next poll is due; the scan stops at its end as at the
+	// subject's, and goes on after a poll.
+	text := sub.block(i)
 	for {
 		// Every cached transition on an ASCII character runs in fast; it returns at a character it cannot
 		// take (t < 0), or after a transition into a dead state or an idle stretch (t: that transition).
@@ -457,13 +458,19 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 		if t < 0 {
 			// The character at i (non-ASCII, the end of the subject, or not cached yet), the long way.
 			var c uint16
-			if i < n {
+			if i < len(text) {
 				if r := text[i]; uint32(r) < 128 {
 					c = cm.ascii[r]
 				} else if c = cm.class(r); cm.overflow {
 					d.giveUp()
 					return false, false
 				}
+			} else if i < len(sub.Runes) {
+				if sub.poll() {
+					return false, true
+				}
+				text = sub.block(i)
+				continue
 			}
 			if int(c) < stride {
 				t = d.flat[s+int(c)]
@@ -487,7 +494,7 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 				d.run(pr, i)
 			}
 			s = int(t & tdfaRow)
-			if i >= n {
+			if i >= len(text) { // the end of the subject: the end of a block went round above
 				return d.found, true
 			}
 			i++
@@ -497,8 +504,8 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 		}
 		// t took the scan into a dead state, or into an idle one at a position the next character cannot
 		// start a match from.
-		if t&tdfaDead != 0 || i >= n {
-			if i >= n && t&tdfaDead == 0 {
+		if t&tdfaDead != 0 || i >= len(sub.Runes) {
+			if i >= len(sub.Runes) && t&tdfaDead == 0 {
 				continue // the end-of-subject transition still has to run
 			}
 			return d.found, true
@@ -508,6 +515,12 @@ func (d *tdfa) search(sub *Subject, p int, pf *prefilter) (found, ok bool) {
 				return d.found, true
 			}
 			return false, false
+		}
+		if i >= len(text) {
+			if sub.poll() {
+				return false, true
+			}
+			text = sub.block(i)
 		}
 		s = int(si) * stride
 	}
@@ -599,17 +612,27 @@ func (d *tdfa) run(pr *tprog, i int) {
 
 // skip moves an idle search (state si, no thread) from i to the next position where a match could
 // start: the first-character set, then the prefilter. It returns the new position and state; state -1
-// when no match can start at or after i, -2 when the cache overflowed (the search gives up).
+// when no match can start at or after i (or sub stopped), -2 when the cache overflowed (the search
+// gives up).
 func (d *tdfa) skip(sub *Subject, i int, si int32, pf *prefilter) (int, int32) {
 	text := sub.Runes
 	n := len(text)
 	if d.first != nil && i < n {
 		j := i
-		if sub.IsASCII && d.firstBR != nil {
-			j = d.firstBR.index(sub.ASCII, i)
-		} else {
-			for j < n && uint32(text[j]) < 128 && !d.first[text[j]] {
-				j++
+		for {
+			w := min(n, j+scanBlock)
+			if sub.IsASCII && d.firstBR != nil {
+				j = d.firstBR.index(sub.ASCII[:w], j)
+			} else {
+				for j < w && uint32(text[j]) < 128 && !d.first[text[j]] {
+					j++
+				}
+			}
+			if j < w || w == n {
+				break
+			}
+			if sub.poll() {
+				return i, -1
 			}
 		}
 		if j > i {
@@ -747,21 +770,29 @@ var ZZLeadingRunHook func(answered bool)
 func (r *runner) taggedRun(s *Subject, startAt int) (found, handled bool, at int) {
 	lr := r.re.fast.run
 	t := s.ASCII
-	k := strings.IndexByte(t[startAt:], lr.Lit)
-	if k < 0 {
+	f := s.indexByte(t, startAt, lr.Lit)
+	if f < 0 {
 		if ZZLeadingRunHook != nil {
 			ZZLeadingRunHook(true)
 		}
 		return false, true, 0
 	}
-	f := startAt + k
 	lo := startAt
 	if lr.Max >= 0 && f-lr.Max > lo {
 		lo = f - lr.Max
 	}
 	st := f
-	for st > lo && lr.In[t[st-1]] {
-		st--
+	for st > lo {
+		w := max(lo, st-scanBlock)
+		for st > w && lr.In[t[st-1]] {
+			st--
+		}
+		if st > w || st == lo {
+			break
+		}
+		if s.poll() {
+			return false, true, 0
+		}
 	}
 	if f-st >= lr.Min {
 		if lr.Tail != nil && leadingTailOn {
@@ -810,6 +841,9 @@ func (r *runner) taggedRun(s *Subject, startAt int) (found, handled bool, at int
 				return true, true, 0
 			}
 		}
+	}
+	if s.stopped {
+		return false, true, 0
 	}
 	if ZZLeadingRunHook != nil {
 		ZZLeadingRunHook(false)

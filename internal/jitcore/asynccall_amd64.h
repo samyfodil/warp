@@ -1,22 +1,17 @@
 // handAsyncCall: handCall's arm for a callee whose native table entry flags FnTabFlagAsync, an
 // async function of the running realm, called as makeAsync calls it with no Go (R8 the this slot's
-// offset, R9 the entry, the flat id in hkScratch0): its heap frame (a zeroed window, the
-// parameters, undefined for the missing ones, this as handCall binds it, the function, new.target
-// undefined), its generator running, its handler stack made ahead when its code has a try
-// (FnTabFlagAsyncTry), its result promise and the reaction its first await parks with, all bumped
-// from the allocation buffer. The body runs from its code's start as DrainJobs runs an await's
-// resume: its activation charged to the call stack by a frame that keeps the kernel's state
-// (jitcore.AsyncCall*, its ref in R15, which the body preserves, and the return address the call
-// replaces, so a call nested in the body takes no machine stack), its handler stack swapped in, a
-// sentinel record naming its generator. An await of a primitive or of a promise of
-// %Promise.prototype% with no own property parks as the drain parks it, a return of a primitive
-// fulfills the promise, and the promise is the call's result. A park or return machine code does
-// not finish and a body that exits hand the call to Go through the instruction's handoff
-// (mem.HostCallAsync, the frame's ref in HdrScratch0; asyncCallOp). ITERSTEP's call (CX bit 62), no
-// promise protector, a primitive sloppy this, a full stack or buffer hand off.
-// TOPFRAME: the return address the body's call replaces is not on the stack, so Go's unwinders,
-// the CPU profiler's among them, stop here rather than walk a frame that seems its own caller.
-TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME|TOPFRAME, $0-0
+// offset, R9 the entry, the flat id in hkScratch0, the record's word1 handCall's R10 in hkScratch3):
+// its heap frame (a zeroed window, the parameters, undefined for the missing ones, this as handCall
+// binds it, the function, new.target undefined), its generator running, its handler stack made ahead
+// when its code has a try (FnTabFlagAsyncTry), its result promise and the reaction its first await
+// parks with, all bumped from the allocation buffer. The body is entered at its code's start as a
+// direct callee is: its activation charged to the call stack by a frame that keeps the call's state
+// (jitcore.AsyncCall*), whose ref is its record's word1 next to the sentinel naming its generator.
+// A body with a try runs on its own handler stack, any other on the caller's above its depth there.
+// Its exits go to whatever entered the caller's activation, as a direct callee's do; its return and
+// its awaits' parks end the call (handAsyncEnd). ITERSTEP's call (CX bit 62), no promise protector,
+// a primitive sloppy this, a full stack or buffer hand off.
+TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkFnTabFlags(R9), AX
 	ANDL $const_hkAsyncMask, AX
 	CMPL AX, $const_hkAsyncFlags
@@ -27,8 +22,6 @@ TEXT ·handAsyncCall(SB), NOSPLIT|NOFRAME|TOPFRAME, $0-0
 	CMPB AL, const_hkRealm(SI)
 	JNE  handoff
 	CMPL const_hkPromiseProto(SI), $0
-	JEQ  handoff
-	CMPW const_hkAsyncBodies(SI), $-1
 	JEQ  handoff
 	// R12, R13: this.
 	TESTL $const_hkFnStrict, const_hkFnTabFlags(R9)
@@ -82,18 +75,14 @@ notry:
 	MOVOU X0, 104(SI)(AX*1)
 	MOVOU X0, 120(SI)(AX*1)
 	MOVOU X0, 136(SI)(AX*1)
-	MOVOU X0, 152(SI)(AX*1)
-	MOVOU X0, 168(SI)(AX*1)
-	MOVOU X0, 184(SI)(AX*1)
-	MOVOU X0, 200(SI)(AX*1)
-	MOVOU X0, 216(SI)(AX*1)
 	LEAQ const_hkAsyncAcct(AX), BX
 	MOVQ BX, const_hkStackSP(SI)
-	MOVQ R11, const_hkACResume(SI)(AX*1)
-	MOVQ const_hkCurrent(SI), BX
-	MOVQ BX, const_hkACCaller(SI)(AX*1)
-	MOVQ R15, const_hkACPrev(SI)(AX*1)
 	MOVQ AX, R15
+	MOVQ R11, const_hkACResume(SI)(R15*1)
+	MOVQ const_hkScratch3(SI), BX
+	MOVQ BX, const_hkACSite(SI)(R15*1)
+	MOVQ const_hkCurrent(SI), BX
+	MOVQ BX, const_hkACCaller(SI)(R15*1)
 	// The heap frame: its window zeroed, as Alloc leaves it.
 	MOVQ R10, BX
 	SHLQ $32, BX
@@ -214,65 +203,92 @@ prom:
 	MOVOU const_hkContinuation(SI), X1
 	MOVOU X1, const_hkReactCtx(SI)(CX*1)
 	MOVQ CX, const_hkACReact(SI)(R15*1)
-	// The handler stack: the caller's kept, the generator's in (the cell's word cleared while it runs).
+	// The handler stack: the caller's kept, with the realm; a body with a try runs on its own.
 	MOVQ const_hkHandlerSP(SI), AX
 	MOVQ AX, const_hkACHSP(SI)(R15*1)
 	MOVL const_hkHandlerStack(SI), AX
 	MOVBLZX const_hkRealm(SI), R12
 	SHLQ $32, R12
 	ORQ  R12, AX
-	MOVQ AX, const_hkACHStack(SI)(R15*1)
-	MOVL R13, const_hkHandlerStack(SI)
-	XORL AX, AX
 	TESTL R13, R13
-	JEQ  hsp
-	MOVQ $(const_hkAsyncHandlers<<32), AX
-hsp:
-	MOVQ AX, const_hkHandlerSP(SI)
-	// The record a sentinel naming the generator; HdrCurrent the heap frame and the function.
+	JEQ  hkeep
+	BTSQ $63, AX
+	MOVL R13, const_hkHandlerStack(SI)
+	MOVQ $const_hkAsyncHandlerSP, R12
+	MOVQ R12, const_hkHandlerSP(SI)
+hkeep:
+	MOVQ AX, const_hkACHStack(SI)(R15*1)
+	// The record a sentinel naming the generator, the charge frame its word1; HdrCurrent the heap
+	// frame and the function.
 	MOVL const_hkFnTabMeta(R9), AX
 	LEAQ const_hkCellHeader(SI)(DX*1), DI
 	MOVQ $const_hkSentinelRec, R12
 	ORQ  BX, R12
 	MOVQ R12, (DI)(AX*1)
-	MOVQ $0, 8(DI)(AX*1)
+	MOVQ R15, 8(DI)(AX*1)
 	MOVL const_hkScratch0(SI), AX
 	SHLQ $32, AX
 	ORQ  DX, AX
 	MOVQ AX, const_hkCurrent(SI)
 	MOVQ AX, const_hkACEntry(SI)(R15*1)
-	POPQ AX
-	MOVQ AX, const_hkACLink(SI)(R15*1)
 	MOVL const_hkFnTabConsts(R9), DX
 	ADDQ SI, DX
 	MOVQ (R9), AX
-	INCW const_hkAsyncBodies(SI)
-	CALL AX
-	DECW const_hkAsyncBodies(SI)
-	// A park at an await or a return at the entry frame ends the call here.
+	JMP  AX
+handoff:
+	HANDOFF
+
+// handAsyncEnd: the end of the first segment of an async function's body that handAsyncCall entered,
+// from its return stub (AX 0, the result in the window's slot 0) or an await's park (AX the park's
+// code, the operand in the scratch words), R10 the record's word1, the charge frame (R15 from here).
+// The record goes back to a plain sentinel. A body with a stack of its own parks it in its generator
+// and gives the caller's back; the generator is suspended or completed. A return of a primitive
+// fulfills the promise; an await of a primitive or of a promise of %Promise.prototype% with no own
+// property parks as the drain parks it. The charge frame popped, the caller resumes with the promise
+// as the call's result. Any other end, a stack Go made (pinned, which only Go parks) and a realm
+// switched by the body hand the call to Go through the instruction's handoff (mem.HostCallAsync, the
+// charge frame's ref in HdrScratch0; asyncCallOp), the end's code and value in the charge frame.
+TEXT ·handAsyncEnd(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL R10, R15
 	MOVQ AX, const_hkACCode(SI)(R15*1)
 	MOVQ const_hkACEntry(SI)(R15*1), DX
-	MOVQ const_hkCurrent(SI), R10
-	CMPQ DX, R10
-	JNE  exited
+	MOVQ DX, BX
+	SHRQ $32, BX
+	SHLQ $const_hkFnTabShift, BX
+	ADDL const_hkFnTab(SI), BX
+	MOVL const_hkFnTabMeta(SI)(BX*1), R9
+	MOVL DX, DI
+	LEAQ const_hkCellHeader(SI)(DI*1), DI
+	MOVQ $0, 8(DI)(R9*1)
+	// X1: the operand (the park's scratch words) or the result (the window's slot 0).
+	MOVOU const_hkScratch2(SI), X1
 	TESTQ AX, AX
-	JEQ  ended
-	CMPQ AX, $const_hkParkAwait
-	JNE  exited
-ended:
-	// Suspended or completed, its handler stack back in it, the caller's restored. CX: the reaction,
-	// R8 its address, R11 the generator's.
+	JNE  value
+	MOVOU (DI), X1
+value:
+	MOVOU X1, const_hkACResult(SI)(R15*1)
+	// CX: the reaction, R8 its address, R11 the generator's.
 	MOVQ const_hkACReact(SI)(R15*1), CX
 	LEAQ (SI)(CX*1), R8
 	MOVL const_hkReactGen(R8), R11
 	ADDQ SI, R11
-	MOVL $const_hkGenSuspended, BX
-	TESTQ AX, AX
-	JNE  state
-	MOVL $const_hkGenCompleted, BX
-state:
-	MOVL BX, const_hkGenState(R11)
+	BTQ  $63, const_hkACHStack(SI)(R15*1)
+	JCC  state
+	// Its own stack back in the generator (none when no handler is live: a spare), the caller's
+	// restored.
 	MOVL const_hkHandlerStack(SI), BX
+	TESTL BX, BX
+	JEQ  hpark
+	TESTB $const_hkPinned, const_hkGCFlags(SI)(BX*1)
+	JNE  togo
+	MOVL const_hkHandlerSP(SI), R10
+	TESTL R10, R10
+	JNE  hpark
+	MOVL const_hkSpareHandlers(SI), R10
+	MOVL R10, const_hkCellHeader(SI)(BX*1)
+	MOVL BX, const_hkSpareHandlers(SI)
+	XORL BX, BX
+hpark:
 	MOVL BX, const_hkGenHandlers(R11)
 	MOVL const_hkHandlerSP(SI), BX
 	MOVL BX, const_hkGenHandlerSP(R11)
@@ -280,16 +296,15 @@ state:
 	MOVQ BX, const_hkHandlerSP(SI)
 	MOVL const_hkACHStack(SI)(R15*1), BX
 	MOVL BX, const_hkHandlerStack(SI)
-	// X1: the operand (the park's scratch words) or the result (the window's slot 0).
-	MOVOU const_hkScratch2(SI), X1
+state:
+	MOVL $const_hkGenSuspended, BX
 	TESTQ AX, AX
-	JNE  value
-	MOVL DX, BX
-	MOVOU const_hkCellHeader(SI)(BX*1), X1
-value:
-	MOVOU X1, const_hkACResult(SI)(R15*1)
+	JNE  gstate
+	MOVL $const_hkGenCompleted, BX
+gstate:
+	MOVL BX, const_hkGenState(R11)
 	MOVBLZX const_hkRealm(SI), BX
-	CMPL BX, const_hkACHStack+4(SI)(R15*1)
+	CMPB BL, const_hkACHStack+4(SI)(R15*1)
 	JNE  togo
 	TESTQ AX, AX
 	JNE  park
@@ -396,12 +411,9 @@ deliver:
 	MOVL const_hkReactDerived(R8), BX
 	MOVL const_hkPromObj(SI)(BX*1), R12
 	MOVQ R15, const_hkStackSP(SI)
-	MOVQ const_hkACLink(SI)(R15*1), AX
-	PUSHQ AX
 	MOVQ const_hkACResume(SI)(R15*1), R11
 	MOVQ const_hkACCaller(SI)(R15*1), AX
 	MOVQ AX, const_hkCurrent(SI)
-	MOVQ const_hkACPrev(SI)(R15*1), R15
 	MOVL AX, DI
 	LEAQ const_hkFrameHeader(SI)(DI*1), DI
 	SHRQ $32, AX
@@ -413,41 +425,13 @@ deliver:
 	MOVQ $const_hkKindObject, (BX)
 	MOVQ R12, 8(BX)
 	JMP  R11
-exited:
-	// The body exited: its exit's activation, mark and scratch words kept, its handler stack parked
-	// in its generator, the caller's back; the frame stays for Go to finish the body.
-	MOVQ R10, const_hkACCurrent(SI)(R15*1)
-	MOVBLZX const_hkHostCall(SI), BX
-	MOVQ BX, const_hkACHostCall(SI)(R15*1)
-	MOVQ const_hkScratch0(SI), BX
-	MOVQ BX, const_hkACScratch0(SI)(R15*1)
-	MOVQ const_hkScratch1(SI), BX
-	MOVQ BX, const_hkACScratch1(SI)(R15*1)
-	MOVQ const_hkACReact(SI)(R15*1), CX
-	MOVL const_hkReactGen(SI)(CX*1), R11
-	ADDQ SI, R11
-	MOVL const_hkHandlerStack(SI), BX
-	MOVL BX, const_hkGenHandlers(R11)
-	MOVL const_hkHandlerSP(SI), BX
-	MOVL BX, const_hkGenHandlerSP(R11)
-	MOVQ const_hkACHSP(SI)(R15*1), BX
-	MOVQ BX, const_hkHandlerSP(SI)
-	MOVL const_hkACHStack(SI)(R15*1), BX
-	MOVL BX, const_hkHandlerStack(SI)
-	JMP  hand
 togo:
-	MOVQ $0, const_hkACCurrent(SI)(R15*1)
-hand:
 	// The instruction's handoff, which the driver answers with the call's end (asyncCallOp).
 	MOVB $const_hkHostCallAsync, const_hkHostCall(SI)
 	MOVQ R15, const_hkScratch0(SI)
-	MOVQ const_hkACLink(SI)(R15*1), AX
-	PUSHQ AX
 	MOVQ const_hkACResume(SI)(R15*1), R11
 	MOVQ const_hkACCaller(SI)(R15*1), AX
 	MOVQ AX, const_hkCurrent(SI)
-	MOVQ const_hkACPrev(SI)(R15*1), R15
 	MOVL AX, DI
 	LEAQ const_hkFrameHeader(SI)(DI*1), DI
-handoff:
 	HANDOFF

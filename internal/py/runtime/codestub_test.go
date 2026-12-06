@@ -461,6 +461,7 @@ for how in ("stmt", "importlib"):
         open(src, "w").write("X = 1\n")
         py_compile.compile(src, doraise=True, invalidation_mode=getattr(py_compile.PycInvalidationMode, mode))
         open(src, "w").write("X = 2\n")
+        importlib.invalidate_caches()
         _imp.check_hash_based_pycs = check
         if how == "stmt":
             exec("import " + name)

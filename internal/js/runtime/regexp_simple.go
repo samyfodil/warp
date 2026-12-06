@@ -48,41 +48,52 @@ func (vm *VM) reASCIIProg(cell, refuse uint32) (*regexp2.Regexp, *syntax.Simple)
 const reASCIIRunesKeep = 1 << 16
 
 // reASCIIInput is the matcher input for the all-ASCII view s of the flat cell flat: its bytes widened
-// to runes. It serves searches that run no JS and allocate nothing until they are done with it (s
-// aliases the arena). The same cell with no Sweep since (so not freed and reused: its contents are the
-// ones widened last) reuses the runes, as a run of regexps over one subject asks.
-func (vm *VM) reASCIIInput(flat uint32, s string) *regexp2.Subject {
+// to runes, polling after each pollBlock of them. It serves searches that run no JS and allocate
+// nothing until they are done with it (s aliases the arena). The same cell with no Sweep since (so not
+// freed and reused: its contents are the ones widened last) reuses the runes, as a run of regexps over
+// one subject asks.
+func (vm *VM) reASCIIInput(flat uint32, s string) (*regexp2.Subject, error) {
 	gen := vm.mem.SweepGen()
 	if in := &vm.reWideInput; flat == vm.reWideRef && gen == vm.reWideGen && len(in.Runes) == len(s) && in.Runes != nil {
 		in.ASCII, in.Interrupt = s, vm.mem.InterruptFlag()
-		return in
+		return in, nil
 	}
 	vm.reWideRef, vm.reWideGen = 0, 0
 	r := vm.reWideRunes[:0]
 	if cap(r) < len(s) {
 		r = make([]rune, 0, len(s))
 	}
-	for i := 0; i < len(s); i++ {
-		r = append(r, rune(s[i]))
+	r = r[:len(s)]
+	for lo := 0; lo < len(s); lo += pollBlock {
+		if lo > 0 {
+			if err := vm.pollBy(pollBlock); err != nil {
+				return nil, err
+			}
+		}
+		for i, c := range []byte(s[lo:min(lo+pollBlock, len(s))]) {
+			r[lo+i] = rune(c)
+		}
 	}
 	if cap(r) <= reASCIIRunesKeep {
 		vm.reWideRunes = r
 		vm.reWideRef, vm.reWideGen = flat, gen
 	}
 	vm.reWideInput = regexp2.Subject{Runes: r, ASCII: s, IsASCII: true, Interrupt: vm.mem.InterruptFlag()}
-	return &vm.reWideInput
+	return &vm.reWideInput, nil
 }
 
 // reASCIIMatch reports whether prog (the cell's) matches the all-ASCII view s of the flat cell flat at
 // or after position 0.
 func (vm *VM) reASCIIMatch(cell uint32, prog *regexp2.Regexp, sp *syntax.Simple, flat uint32, s string) (bool, error) {
 	if sp != nil {
-		st, _ := sp.Find(s, 0)
-		return st >= 0, nil
+		st, _, err := sp.Find(s, 0, vm.mem.InterruptFlag())
+		return st >= 0, vm.reErr(err)
 	}
-	in := vm.reASCIIInput(flat, s)
+	in, err := vm.reASCIIInput(flat, s)
+	if err != nil {
+		return false, err
+	}
 	var hit bool
-	var err error
 	if own := vm.regExpOwned(cell); own != nil {
 		hit, err = own.MatchSubject(in, 0)
 	} else {
@@ -119,14 +130,21 @@ func (vm *VM) reSimpleExec(rx, subj value.Value, cell uint32) (value.Value, bool
 	}
 	spans := vm.reSpans[:0]
 	if sp != nil {
-		st, en := sp.Find(s, 0)
+		st, en, err := sp.Find(s, 0, vm.mem.InterruptFlag())
+		if err != nil {
+			return value.Undefined, true, vm.reErr(err)
+		}
 		spans = append(spans, st, en-st)
 	} else {
+		in, err := vm.reASCIIInput(flat, s)
+		if err != nil {
+			return value.Undefined, true, err
+		}
 		var rerr error
 		if own := vm.regExpOwned(cell); own != nil {
-			spans, rerr = own.FindGroupSpans(vm.reASCIIInput(flat, s), 0, false, spans)
+			spans, rerr = own.FindGroupSpans(in, 0, false, spans)
 		} else {
-			spans, rerr = prog.FindGroupSpans(vm.reASCIIInput(flat, s), 0, false, spans)
+			spans, rerr = prog.FindGroupSpans(in, 0, false, spans)
 		}
 		if err := vm.reErr(rerr); err != nil || spans == nil {
 			return value.Undefined, err != nil, err
@@ -207,14 +225,20 @@ func (vm *VM) reSimpleReplace(rx, subj, repl value.Value) (value.Value, bool, er
 	var in *regexp2.Subject
 	var own *regexp2.Owned
 	if sp == nil {
-		in, own = vm.reASCIIInput(flat, s), vm.regExpOwned(cell)
+		if in, err = vm.reASCIIInput(flat, s); err != nil {
+			return value.Undefined, true, err
+		}
+		own = vm.regExpOwned(cell)
 	}
 	spans := vm.reScanSpans[:0]
 	cut := 0
 	for from := 0; from <= len(s); {
 		var st, en int
 		if sp != nil {
-			st, en = sp.Find(s, from)
+			var err error
+			if st, en, err = sp.Find(s, from, vm.mem.InterruptFlag()); err != nil {
+				return value.Undefined, true, vm.reErr(err)
+			}
 		} else {
 			var n int
 			var rerr error

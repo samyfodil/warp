@@ -546,7 +546,7 @@ func jsStrAgain(b *kbuild.B, p kbuild.Pair) kbuild.V {
 // RangeError, an empty string or a count of 0 give the empty string, a result past the longest string
 // is a RangeError. A string that starts with a lone low surrogate and ends with a lone high one meets
 // itself as a pair at each seam, which is written as the one four-byte character (the bytes a + of the
-// copies makes). It polls once per copy.
+// copies makes). It writes the string once, then copies what it has written (fillRepeat).
 func stringRepeat(b *kbuild.B) {
 	jsThisStr(b)
 	n := jsIntArg(b, 0, b.Const(0))
@@ -572,30 +572,23 @@ func stringRepeat(b *kbuild.B) {
 	b.If(b.NonZero(pair.Get()), func() { total.Set(b.Sub(total.Get(), b.Shl(b.Sub(n, b.Const(1)), 1))) })
 	d := allocStr(b, total.Get(), isASCII(b, jsThisAgain(b)))
 	p := b.Var(b.Add(d, b.Const(strBytes)))
-	k := b.Var(b.Const(0))
 	b.IfElse(b.Zero(pair.Get()), func() {
-		b.Loop(func(l *kbuild.Loop) {
-			b.If(b.GeU(k.Get(), jsIntArg(b, 0, b.Const(0))), l.Break)
-			b.Poll()
-			s := jsThisAgain(b)
-			p.Set(copyBytes(b, p.Get(), b.Add(s, b.Const(strBytes)), b.Load32(s, cellBody)))
-			k.Set(b.Add(k.Get(), b.Const(1)))
-		})
+		copyBytes(b, p.Get(), b.Add(jsThisAgain(b), b.Const(strBytes)), m)
+		fillRepeat(b, p.Get(), m, total.Get())
 	}, func() {
 		// The low surrogate, then mid and the pair for each seam, then mid and the high surrogate.
 		p.Set(copyBytes(b, p.Get(), b.Add(jsThisAgain(b), b.Const(strBytes)), b.Const(3)))
-		k.Set(b.Const(1))
-		b.Loop(func(l *kbuild.Loop) {
-			b.Poll()
-			s := jsThisAgain(b)
-			p.Set(copyBytes(b, p.Get(), b.Add(s, b.Const(strBytes+3)), b.Sub(b.Load32(s, cellBody), b.Const(6))))
-			b.If(b.GeU(k.Get(), jsIntArg(b, 0, b.Const(0))), l.Break)
-			b.Store32(p.Get(), 0, pair.Get())
-			p.Set(b.Add(p.Get(), b.Const(4)))
-			k.Set(b.Add(k.Get(), b.Const(1)))
+		mid := b.Sub(m, b.Const(6))
+		b.If(b.GtU(n, b.Const(1)), func() {
+			b.Store32(copyBytes(b, p.Get(), b.Add(jsThisAgain(b), b.Const(strBytes+3)), mid), 0, pair.Get())
+			per := b.Sub(m, b.Const(2))
+			rest := b.Mul(b.Sub(n, b.Const(1)), per)
+			fillRepeat(b, p.Get(), per, rest)
+			p.Set(b.Add(p.Get(), rest))
 		})
 		s := jsThisAgain(b)
-		copyBytes(b, p.Get(), b.Add(b.Add(s, b.Const(strBytes-3)), b.Load32(s, cellBody)), b.Const(3))
+		p.Set(copyBytes(b, p.Get(), b.Add(s, b.Const(strBytes+3)), mid))
+		copyBytes(b, p.Get(), b.Add(b.Add(s, b.Const(strBytes-3)), m), b.Const(3))
 	})
 	b.AnswerKind(value.KindString, d)
 }

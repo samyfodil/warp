@@ -43,8 +43,8 @@ func TestGeneratorHandlerStacksAreCollected(t *testing.T) {
 		}
 		return true
 	})
-	if stacks > 8 {
-		t.Errorf("%d handler stacks survive a collection, want the VM's and the two suspended generators'", stacks)
+	if stacks > 3+maxSpareHandlers {
+		t.Errorf("%d handler stacks survive a collection, want the VM's, the two suspended generators' and the spares", stacks)
 	}
 	if got := finRegProbe(t, v, `churn(), kept.throw("x").value + ", " + keptDeep.throw("y").value`); got != "caught x, deep y" {
 		t.Errorf("suspended generators' handlers after collections: got %q", got)

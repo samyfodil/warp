@@ -146,6 +146,10 @@ func (w *writer) codeFromTree(tree *RegexTree) (*Code, error) {
 	for i, set := range w.settable {
 		setASCII[i] = NewASCIISet(set)
 	}
+	var fcASCII ASCIISet
+	if fcPrefix != nil {
+		fcASCII = NewASCIISet(&fcPrefix.PrefixSet)
+	}
 	return &Code{
 		Codes:       w.emitted,
 		Strings:     w.stringtable,
@@ -155,6 +159,7 @@ func (w *writer) codeFromTree(tree *RegexTree) (*Code, error) {
 		Caps:        w.caps,
 		Capsize:     capsize,
 		FcPrefix:    fcPrefix,
+		FcASCII:     fcASCII,
 		BmPrefix:    bmPrefix,
 		Anchors:     getAnchors(tree),
 		RightToLeft: rtl,

@@ -392,6 +392,7 @@ const (
 	TagStack                 uint8 = 74 // a thread's frame stack (mem.CellStack): frames pushed and popped LIFO in the body; a leaf, its owner marks the frames it knows are live (docs/56 §7.46)
 	TagProbeTable            uint8 = 73 // an open-addressed hash set (see probe-table layout): CPython's set table, iterated in slot order; traced (66-72 are taken by the shape tags)
 	TagContext               uint8 = 75 // a closure context: { parent, nSlots, nSlots tagged Values } (see context layout); traced
+	TagReLitTable            uint8 = 76 // the VM's regexp literals by their pattern and flags constants (see regexp-literal table layout); pinned, untraced (every ref in it is pinned)
 )
 
 // NamedOrdinaryCells has bit t set for each internal-cell tag t whose object is ordinary for a named
@@ -413,6 +414,28 @@ const PlainKeyOrdinaryCells = NamedOrdinaryCells | 1<<TagElements | 1<<TagArrayD
 // NamedOrdinary reports whether an object whose internal cell has tag looks up a named key as a plain
 // object does (NamedOrdinaryCells).
 func NamedOrdinary(tag uint8) bool { return tag < 64 && NamedOrdinaryCells&(1<<tag) != 0 }
+
+// ── regexp-literal table layout (TagReLitTable) ───────────────────────────────────
+// The regexp literals whose shared cell a VM has made (reLitLookup), open-addressed by
+// ReLitHash(pattern, flags) with linear probing: a header, then mask+1 slots of the literal's pattern
+// and flags constants (pinned strings) and its TagRegExp cell. A slot whose pattern is 0 is free; the
+// table is at most half full, and slots are never changed once written. A larger table replaces a full
+// one, which stays (pinned) as it was: a realm's cell that still names it finds what it holds.
+const (
+	ReLitMaskOff      = 0 // u32: slot count minus one (a power of two minus one)
+	ReLitCountOff     = 4 // u32: slots in use
+	ReLitLastIndexOff = 8 // u32: the interned "lastIndex", a literal's object's own first key
+	ReLitSlotsOff     = 16
+	ReLitSlotSize     = 12 // pattern u32 | flags u32 | cell u32
+	ReLitCellOff      = 8
+	ReLitHashMul      = 0x9E3779B1 // ReLitHash's multiplier
+)
+
+// ReLitHash is the probe start of a literal of pattern and flags constants src and flags.
+func ReLitHash(src, flags uint32) uint32 {
+	h := src*ReLitHashMul ^ flags
+	return h ^ h>>15
+}
 
 // ── probe-table layout (TagProbeTable) ────────────────────────────────────────────
 // An open-addressed hash set, CPython's setobject table: a header, then mask+1 entries of a stored
@@ -630,7 +653,12 @@ const (
 // realm's own cell. RealmABSpeciesSlot is the same for ArrayBuffer's slice: nonzero while an ArrayBuffer
 // with no own properties over %ArrayBuffer.prototype% has %ArrayBuffer% for species constructor.
 // RealmIterProtoSlot starts the realm's iterator words, by IterProto*: the
-// prototypes of the iterators a jitcore builtin makes, then %Iterator%.
+// prototypes of the iterators a jitcore builtin makes, then %Iterator%. A regexp literal's birth reads
+// the realm's %RegExp.prototype% at RealmReProtoSlot and the VM's regexp-literal table at
+// RealmReLitSlot (0 until the first literal is cached). RealmCollSlot starts the realm's collection
+// copy blocks, CollFields words for Map and then for Set, RealmPrimStrSlot the interned strings
+// ToString gives undefined, null, false and true (PrimUndefined and the rest), and RealmCollArrSlot the
+// array words that follow them.
 const (
 	RealmABProtoSlot    = RealmArgsIndexSlot + RealmArgsIndexKeys
 	RealmTAProtoSlot    = RealmABProtoSlot + 1
@@ -640,7 +668,50 @@ const (
 	RealmABSpeciesSlot  = RealmTASpeciesSlot + 1
 	RealmIterProtoSlot  = RealmABSpeciesSlot + 1
 	RealmResultSlot     = RealmIterProtoSlot + RealmIterWords
-	RealmProtoCellSize  = (RealmResultSlot + ResultLayouts*ResultStride) * 4
+	RealmReProtoSlot    = RealmResultSlot + ResultLayouts*ResultStride
+	RealmReLitSlot      = RealmReProtoSlot + 1
+	RealmCollSlot       = RealmReLitSlot + 1
+	RealmPrimStrSlot    = RealmCollSlot + 2*CollFields
+	RealmCollArrSlot    = RealmPrimStrSlot + PrimStrs
+	RealmProtoCellSize  = (RealmCollArrSlot + CollArrFields) * 4
+)
+
+// The words of the realm's primitive string block (RealmPrimStrSlot): the interned refs of "undefined",
+// "null", "false" and "true", 0 until published.
+const (
+	PrimUndefined = iota
+	PrimNull
+	PrimFalse
+	PrimTrue
+	PrimStrs
+)
+
+// A collection copy block's words: what `new Map(m)` (`new Set(s)`) checks to copy the table of m (s)
+// instead of iterating it. The realm's %Map.prototype%, its %MapIteratorPrototype%, whose
+// ObjForOfProtoPatched mirrors the latch on %Map.prototype%[@@iterator] and
+// %MapIteratorPrototype%.next, and the address of %Map.prototype%'s "set" entry (cellRef +
+// entryOff, as the for-of probes), the "set" key and the intrinsic the entry held when published.
+// All zero when the realm's for-of Map block is unarmed or the entry held no intrinsic adder.
+const (
+	CollProto = iota
+	CollIterProto
+	CollAdderProbe
+	CollAdderKey
+	CollAdderFn
+	CollFields
+)
+
+// The collection array words: what `new Map(a)` (`new Set(a)`) checks to read the elements of the array a
+// instead of iterating it. The realm's %Array.prototype%, %ArrayIteratorPrototype%, whose
+// ObjForOfProtoPatched and ObjIterReturnDefined mirror the latches of the Array-values protocol,
+// %Iterator.prototype% and %Object.prototype%, the chain above it. All zero when the realm's for-of
+// block is unarmed.
+const (
+	CollArrProto = iota
+	CollArrIterProto
+	CollArrIteratorProto
+	CollArrObjectProto
+	CollArrFields
 )
 
 // The iterator words from RealmIterProtoSlot.

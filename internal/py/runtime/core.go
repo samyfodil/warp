@@ -111,6 +111,12 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			if w>>32 != 0 {
 				state, aux = words[0], words[1]
 			}
+			if w>>32 == 2 {
+				x := value.FromPair(r.m.ReadSlot(mem.HdrCoreCallX))
+				r.incRef(x)
+				r.decRef(first)
+				first = x
+			}
 		case coreout.OutCall:
 			// The run that read the last answer has ended: what it kept is counted (coreOwed), so the
 			// answer and first operand go before this callback, which may be the one ending a sort
