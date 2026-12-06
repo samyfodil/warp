@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/jitcore"
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -24,7 +26,7 @@ func (vm *VM) HandoffCensus() map[string]int { return vm.census }
 // countHandoff counts the handoff of instruction ip of flat function idx, before its step runs.
 func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 	fn := vm.protoRef(uint32(idx))
-	op, a, b, c := bytecode.DecodeAt(vm.art.Code, int(fn.Entry)+int(ip)*bytecode.InstrSize)
+	op, a, b, c := bytecode.DecodeAt(vm.modules[vm.fnRefMid(uint32(idx))].art.Code, int(fn.Entry)+int(ip)*bytecode.InstrSize)
 	key := op.String()
 	switch op {
 	case bytecode.OpCall, bytecode.OpConstruct:
@@ -59,6 +61,9 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 				}
 				key += " → " + vm.censusCallee(target)
 			}
+		}
+		if op == bytecode.OpCall && strings.HasPrefix(key, "CALL js suspendable") {
+			key += vm.censusAsync(vm.getReg(frame, b+1))
 		}
 	case bytecode.OpGetProp:
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " ." + vm.censusName(c)
@@ -103,6 +108,65 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 		key += " " + vm.censusKind(vm.getReg(frame, b)) + ", " + vm.censusKind(vm.getReg(frame, c))
 	}
 	vm.census[key]++
+}
+
+// censusAsync is why the call of an async function or generator handed off: refused at its entry
+// (with the function's reason, or "prologue" for the call kernel's own checks), its body exited at an
+// instruction ("cascade" when that exit was a nested async call's handoff), or an end the kernel could
+// not finish, with the end's value.
+func (vm *VM) censusAsync(callee value.Value) string {
+	if vm.mem.ReadUint8(mem.HdrHostCall) != mem.HostCallAsync {
+		return " refused:" + vm.censusAsyncRefusal(callee)
+	}
+	acct := mem.Ref(vm.mem.ReadUint32(mem.HdrScratch0))
+	code := vm.mem.ReadUint64(acct + jitcore.AsyncCallCode)
+	cur := vm.mem.ReadUint64(acct + jitcore.AsyncCallCurrent)
+	switch {
+	case cur == 0:
+		end := "return"
+		if load.IsParkExit(code) {
+			end = "await"
+		}
+		return " end:" + end + " " + vm.censusRecv(value.FromPair(vm.mem.ReadSlot(acct+jitcore.AsyncCallResult)))
+	case uint8(vm.mem.ReadUint64(acct+jitcore.AsyncCallHostCall)) == mem.HostCallAsync:
+		return " cascade"
+	case code == 0 || load.IsYieldExit(code) || load.IsParkExit(code) || load.IsInterruptExit(code):
+		return fmt.Sprintf(" exited code=%#x", code)
+	}
+	idx, pc := uint32(cur>>32), load.HandoffPC(code)
+	fn, art := vm.protoRef(idx), vm.modules[vm.fnRefMid(idx)].art
+	if pc >= fn.Length/bytecode.InstrSize {
+		return fmt.Sprintf(" exited code=%#x", code)
+	}
+	op, _, b, _ := bytecode.DecodeAt(art.Code, int(fn.Entry)+int(pc)*bytecode.InstrSize)
+	s := " exited " + op.String()
+	if op == bytecode.OpCall || op == bytecode.OpConstruct {
+		s += " " + vm.censusCallee(vm.getReg(mem.Ref(uint32(cur)), b+1))
+	}
+	return s
+}
+
+// censusAsyncRefusal is fillNativeTabEntry's reason for not giving an async callee FnTabFlagAsync.
+func (vm *VM) censusAsyncRefusal(callee value.Value) string {
+	idx := vm.readU32(vm.objInternal(callee.Ref()), value.FuncTargetOff)
+	fn, f := vm.protoRef(idx), vm.nativeFn(int(idx))
+	switch {
+	case f == nil:
+		return "nocode"
+	case fn.IsGenerator:
+		return "generator"
+	case fn.UsesArguments:
+		return "arguments"
+	case fn.HasRest:
+		return "rest"
+	case fn.EnvRole != bytecode.EnvNone:
+		return "env"
+	case vm.realmIDOf(vm.modules[vm.fnRefMid(idx)]) == realmNoDirect:
+		return "realm"
+	case f.Code.FrameSlots() < frameSlots(fn):
+		return "frame"
+	}
+	return "prologue"
 }
 
 // censusName is property-name constant idx's content.
