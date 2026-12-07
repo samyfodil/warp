@@ -75,6 +75,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 	}
 	var state, aux uint64
 	var answer, first value.Value
+	var room uintptr
 	collect := value.Undefined
 	for {
 		vm.mem.WriteUint64(mem.HdrCoreResume, state)
@@ -82,6 +83,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 		vm.mem.WriteSlot(mem.HdrCoreCallX, answer.Pair())
 		vm.mem.WriteSlot(mem.HdrCoreCallY, first.Pair())
 		vm.mem.WriteUint64(mem.HdrCoreOut, uint64(coreout.InGo))
+		start := vm.mem.HeapNext()
 		declined := jitcore.Call(k, vm.mem.Bytes(), region, len(region)-2)
 		w := vm.mem.ReadUint64(mem.HdrCoreOut)
 		vm.mem.WriteUint64(mem.HdrCoreOut, 0)
@@ -108,7 +110,8 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			}, func(kind, payload uint64) string { return vm.typeName(value.Value{Kind: kind, Payload: payload}) })
 			return value.Undefined, &ThrownError{Value: mustError(vm, rs.Exc, msg)}
 		case coreout.OutRoom:
-			if err := vm.mem.Room(uintptr(vm.mem.ReadUint64(mem.HdrCoreArgs))); err != nil {
+			var err error
+			if room, err = vm.mem.RoomAgain(uintptr(vm.mem.ReadUint64(mem.HdrCoreArgs)), start, room); err != nil {
 				return value.Undefined, err
 			}
 		case coreout.OutPoll:

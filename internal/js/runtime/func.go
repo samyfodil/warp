@@ -1513,19 +1513,19 @@ func (vm *VM) makeArguments(frame mem.Ref, base, c uint16, calleeFrame mem.Ref, 
 // or a non-register call path — is still boxed by the prologue. Every mapped param therefore holds
 // a box once the prologue has run, whatever the argument count was.
 func (vm *VM) mappedArgBoxes(calleeFrame mem.Ref, callee *bytecode.FuncProto, nargs uint16) []uint32 {
-	if !callee.MappedArgs || len(callee.MappedParamSlots) == 0 {
+	if !callee.MappedArgs || len(callee.MappedParamSlots()) == 0 {
 		return nil
 	}
 	if callee.ArgsLengthOnly {
 		return nil // no arguments object is built, so there is nothing for a box to alias into
 	}
-	n := len(callee.MappedParamSlots)
+	n := len(callee.MappedParamSlots())
 	if int(nargs) < n {
 		n = int(nargs)
 	}
 	boxes := make([]uint32, n)
 	for i := 0; i < n; i++ {
-		slot := callee.MappedParamSlots[i]
+		slot := callee.MappedParamSlots()[i]
 		if slot == bytecode.ArgUnmapped {
 			continue
 		}
@@ -2811,7 +2811,7 @@ func hasUpvalues(callee *bytecode.FuncProto) bool {
 // member resolving super, a closure reaching its upvalue array (OpGetUpval), or a named function
 // expression binding its own name (OpLoadFuncObj).
 func needsFuncObj(callee *bytecode.FuncProto) bool {
-	return callee.UsesSuper || hasUpvalues(callee) || callee.SelfName != ""
+	return callee.UsesSuper || hasUpvalues(callee) || callee.SelfName() != ""
 }
 
 // The running function value occupies metadata slot NumRegs+2 (UsesSuper functions only): super()

@@ -197,6 +197,8 @@ type Memory struct {
 	gcSpeed, mutSpeed speedRing
 	gcStress          bool
 	sweepPoison       bool    // test knob: a sweep fills what it frees with a pattern (SetSweepPoison)
+	reduceMemory      bool    // a sweep gives back the whole pages of every free run (SetReduceMemory)
+	reducer           reducer // the memory reducer's state (reducer.go)
 	markHi            uintptr // the frontier when the current Sweep began: the bound of the marks it clears
 	noShrink          bool    // Sweep must not reclaim the bump region (a parked lowered activation owns cells above it)    // test knob: when set, HeapPressure always reports true (collect at every safe point)
 	allocsSinceSweep  uint64  // heap cells allocated since the last Sweep; 0 ⇒ a collect has nothing new to trace
@@ -250,6 +252,12 @@ type Memory struct {
 	// reserve is the full-cap address-space reservation `mem` is a prefix of (nil where the platform
 	// could not make one — then mem is an ordinary Go slice and grow copies). See reserve().
 	reserve []byte
+	// side is the reservation markBits, pinBits, markSum and pinSum are prefixes of, each sized for the
+	// whole cap, so that a grow lengthens them in place as it does mem, and only the words a collection
+	// writes take memory, none of it the Go heap's (nil where reserve is, or the platform could not make
+	// it: then they are Go slices and grow copies them). V8 keeps its marking bitmaps outside the heap
+	// it collects in the same way.
+	side []byte
 }
 
 // markWords is the number of uint64 words the bitmap needs to cover heap granules in [heapBase, backingLen).
@@ -339,10 +347,16 @@ func newMemory(name string, capBytes, maxStack int, reserved bool) *Memory {
 	if r := min(oomReserveMax, uintptr(capBytes)/32) &^ 7; initial+r <= uintptr(capBytes) {
 		m.oomReserve = r
 	}
-	m.markBits = make([]uint64, m.markWords(initial))
-	m.pinBits = make([]uint64, len(m.markBits))
-	m.markSum = make([]uint64, (len(m.markBits)+63)>>6)
-	m.pinSum = make([]uint64, len(m.markSum))
+	if res != nil {
+		cw := m.markWords(m.cap)
+		m.side = reserve(uintptr(2*cw+2*((cw+63)>>6)) * 8)
+	}
+	if !m.fitBitmaps(m.markWords(initial)) {
+		unreserve(m.side)
+		m.side = nil
+		m.fitBitmaps(m.markWords(initial))
+	}
+	releaseWith(m, m.side)
 	m.setSP(m.stackBase)
 	*m.hdrU64(HdrStackLimit) = uint64(stackLimit(m.stackBase, m.stackMax))
 	m.setHeapNext(heapBase)
@@ -371,6 +385,9 @@ func (m *Memory) Release() {
 	} else {
 		m.mem = make([]byte, keep)
 		m.publishInterruptWord()
+	}
+	if m.side != nil {
+		decommit(m.side)
 	}
 	m.markBits, m.pinBits, m.markSum, m.pinSum = nil, nil, nil, nil
 	m.free = nil
@@ -1156,6 +1173,12 @@ func (m *Memory) SetGCStress(on bool) {
 // marking missed reads garbage rather than the dead cell's old contents (a test knob).
 func (m *Memory) SetSweepPoison(on bool) { m.sweepPoison = on }
 
+// SetReduceMemory makes every sweep give back to the system the whole pages of every free run, not
+// only those of runs of releaseMin and up a whole cycle left free, as V8's sweeper discards the unused pages of free memory
+// when its heap reduces memory: a sweep that runs while the program is idle, and is not soon to
+// allocate into the runs again.
+func (m *Memory) SetReduceMemory(on bool) { m.reduceMemory = on }
+
 // SetNoShrink suppresses Sweep's reclaim-the-bump-region step for one collection.
 //
 // The lowered tiers' INLINE bump allocator is bump-ONLY: it reads HdrHeapNext/HdrHeapLimit, checks
@@ -1294,6 +1317,9 @@ func (m *Memory) grow(need uintptr) bool {
 				return false
 			}
 		}
+		if !m.fitBitmaps(m.markWords(n)) {
+			return false
+		}
 		m.mem = m.reserve[:n:n] // same memory, so no copy and no relocation
 	} else {
 		nm := make([]byte, n)
@@ -1303,23 +1329,48 @@ func (m *Memory) grow(need uintptr) bool {
 		atomic.StorePointer((*unsafe.Pointer)(unsafe.Pointer(&nm[HdrGPreempt])), atomic.LoadPointer((*unsafe.Pointer)(unsafe.Pointer(&m.mem[HdrGPreempt]))))
 		m.mem = nm
 		m.publishInterruptWord()
+		m.fitBitmaps(m.markWords(n))
 	}
 	// The header words moved with the copy; only the limit changes value on a grow — and only while
 	// the tail is the allocation buffer (an interior buffer's limit is its block's end).
 	if m.labEnd == 0 {
 		m.publishLimit(n)
 	}
-	if w := m.markWords(n); w > len(m.markBits) { // extend the mark and pin bitmaps to cover the larger backing
-		nb := make([]uint64, w)
-		copy(nb, m.markBits)
-		m.markBits = nb
-		np := make([]uint64, w)
-		copy(np, m.pinBits)
-		m.pinBits = np
-		m.markSum = append(m.markSum, make([]uint64, (w+63)>>6-len(m.markSum))...)
-		m.pinSum = append(m.pinSum, make([]uint64, (w+63)>>6-len(m.pinSum))...)
-	}
 	return true
+}
+
+// fitBitmaps lengthens the mark and pin bitmaps and their summaries to cover w bitmap words, within
+// the side reservation where there is one, false where the system has no memory to commit for them.
+func (m *Memory) fitBitmaps(w int) bool {
+	if w <= len(m.markBits) {
+		return true
+	}
+	s := (w + 63) >> 6
+	if m.side == nil {
+		m.markBits = lengthen(m.markBits, w)
+		m.pinBits = lengthen(m.pinBits, w)
+		m.markSum = lengthen(m.markSum, s)
+		m.pinSum = lengthen(m.pinSum, s)
+		return true
+	}
+	cw := m.markWords(m.cap)
+	cs := (cw + 63) >> 6
+	if !commit(m.side, uintptr(w)*8) || !commit(m.side[cw*8:], uintptr(w)*8) ||
+		!commit(m.side[2*cw*8:], uintptr(s)*8) || !commit(m.side[(2*cw+cs)*8:], uintptr(s)*8) {
+		return false
+	}
+	all := unsafe.Slice((*uint64)(unsafe.Pointer(unsafe.SliceData(m.side))), 2*cw+2*cs)
+	m.markBits = all[:w:cw]
+	m.pinBits = all[cw : cw+w : 2*cw]
+	m.markSum = all[2*cw : 2*cw+s : 2*cw+cs]
+	m.pinSum = all[2*cw+cs : 2*cw+cs+s]
+	return true
+}
+
+func lengthen(b []uint64, n int) []uint64 {
+	nb := make([]uint64, n)
+	copy(nb, b)
+	return nb
 }
 
 func (m *Memory) cellAt(off uintptr) *CellHeader {

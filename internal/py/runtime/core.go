@@ -39,6 +39,7 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 	// A callback's answer and first operand, counted while the run after it may read them.
 	var answer, first Value
 	var run coreRun
+	var room uintptr
 	defer func() {
 		r.decRef(answer)
 		r.decRef(first)
@@ -55,6 +56,7 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			r.m.WriteUint64(mem.HdrCoreArgc, uint64(argc))
 			argc = coreout.ArgcSaturated
 		}
+		start := r.m.HeapNext()
 		declined := jitcore.Call(k, r.m.Bytes(), region, argc)
 		if gen {
 			// Before the callback the run may ask for, which may collect, as may the next safe point.
@@ -86,7 +88,8 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 		case coreout.OutRaise:
 			return Value{}, r.coreRaise(k, int(w>>32), words, region)
 		case coreout.OutRoom:
-			if err := r.m.Room(uintptr(words[0])); err != nil {
+			var err error
+			if room, err = r.m.RoomAgain(uintptr(words[0]), start, room); err != nil {
 				return Value{}, err
 			}
 		case coreout.OutCoerce:

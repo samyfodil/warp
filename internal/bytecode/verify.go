@@ -625,6 +625,13 @@ func (v *verifier) verifyFunc() error {
 	if fn.NumParams > fn.NumRegs {
 		return fmt.Errorf("%d parameters in a frame of %d", fn.NumParams, fn.NumRegs)
 	}
+	for b := fn.Positions; len(b) > 0; {
+		_, _, rest, ok := posRow(b)
+		if !ok {
+			return fmt.Errorf("position table cut short at byte %d of %d", len(fn.Positions)-len(b), len(fn.Positions))
+		}
+		b = rest
+	}
 	if fn.UsesArguments {
 		if err := v.reg(int(fn.ArgumentsReg), "arguments"); err != nil {
 			return err
@@ -640,14 +647,14 @@ func (v *verifier) verifyFunc() error {
 			return err
 		}
 	}
-	for _, r := range fn.MappedParamSlots {
+	for _, r := range fn.MappedParamSlots() {
 		if r != ArgUnmapped {
 			if err := v.reg(int(r), "mapped parameter"); err != nil {
 				return err
 			}
 		}
 	}
-	for _, rg := range fn.FastForOf {
+	for _, rg := range fn.FastForOf() {
 		if rg.Start > rg.End || rg.End > fn.Length {
 			return fmt.Errorf("for-of region [%d, %d) outside the body", rg.Start, rg.End)
 		}

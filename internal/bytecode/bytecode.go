@@ -1987,12 +1987,12 @@ type PrivateName struct {
 	Method  bool
 }
 
-// ArgUnmapped marks a formal position in FuncProto.MappedParamSlots that is NOT mapped to its
+// ArgUnmapped marks a formal position in FuncRare.MappedParamSlots that is NOT mapped to its
 // arguments index (a duplicate parameter name shadowed by a later one wins the binding, so only the
 // last occurrence is mapped). 0xFFFF is never a real register slot.
 const ArgUnmapped uint16 = 0xFFFF
 
-// FastForOfRegion is one for-of fast path's throw-close region; see FuncProto.FastForOf.
+// FastForOfRegion is one for-of fast path's throw-close region; see FuncRare.FastForOf.
 //
 // [Start, End) are instruction indices relative to the function's entry, the unit `fc.here()` returns
 // and visa uses for SourcePC. The range covers the loop variable's BINDING and the BODY, and nothing
@@ -2048,13 +2048,6 @@ type FuncProto struct {
 	// is still filled, just with a different thing in it.
 	ArgsLengthOnly bool
 
-	// FastForOf lists this function's for-of FAST-PATH regions: bytecode ranges whose array iterator the
-	// compiler elided (OpForOfFastGuard), and the two registers that stand in for it. A THROW out of such a
-	// region must still run IteratorClose once a `return` has become reachable (the sticky
-	// ObjIterReturnDefined latch), and a throw is not a static edge the compiler can put an
-	// OpForOfFastClose on -- so the unwinder reads this table instead. Empty for most functions.
-	FastForOf        []FastForOfRegion
-	MappedParamSlots []uint16
 	// SimpleParams marks a function whose parameter list is SIMPLE (no default, rest, or destructuring
 	// parameter). It is NOT the same predicate as MappedArgs, which additionally requires sloppy mode,
 	// a non-arrow non-method function, at least one parameter, and a reference to `arguments`. The
@@ -2122,19 +2115,16 @@ type FuncProto struct {
 	// scope's context at its FuncUpvalsOff in place of an upvalue array (Upvalues is then empty), and
 	// the body reads it with OpLoadClosureCtx. Needs the funcObj slot.
 	UsesContext bool
-	// SelfName, when non-empty, is a named function expression's own name, bound (to the function
-	// itself, via OpLoadFuncObj) as a local at entry so the body can reference it. Needs the funcObj slot.
-	SelfName string
 	// SourceText is the function's exact source slice — Function.prototype.toString's [[SourceText]].
 	// Empty for the top-level <main>. A .warp stores it as a reference into Artifact.Source when it is
 	// a slice of it.
 	SourceText string
-	// Positions is the function's pc→source-position side table, for stack traces only: ascending by
-	// IP, each entry says the instructions from IP up to the next entry were compiled from source
-	// position Pos (a 1-based byte offset into Artifact.Source). Nothing on any execution path reads
-	// it; an Error's construction does, once per frame it reports. Empty for functions decoded from a
-	// .warp file (not serialized).
-	Positions []PosEntry
+	// Positions is the function's pc→source-position side table, for stack traces only: PosEntry rows
+	// ascending by IP, each saying the instructions from IP up to the next row were compiled from
+	// source position Pos (a 1-based byte offset into Artifact.Source), kept as EncodePositions writes
+	// them. Nothing on any execution path reads it; an Error's construction does, once per frame it
+	// reports, through PosAt.
+	Positions []byte
 	// EnvRole marks how a function participates in the direct-eval Environment Record chain.
 	// EnvNone (default) = register/box fast path, nothing emitted. EnvResolved = the eval's
 	// VarEnv-owner subtree: resolves its own declared bindings AND free names through env records.
@@ -2158,11 +2148,6 @@ type FuncProto struct {
 	// reference is a SyntaxError (the ContainsArguments early error inside an initializer). Arrows
 	// inherit it (arguments is lexical); an ordinary nested function clears it (it binds its own).
 	ArgumentsForbidden bool
-	// PrivateNames is the enclosing class private environment visible to a direct eval in this function
-	// (class members + nested eval-owners): each #name with its unforgeable mangled key, so the eval can
-	// resolve `this.#x` to the same private element. Only set on env-resolved (eval-owner) functions
-	// lexically inside a class; nil otherwise.
-	PrivateNames []PrivateName
 	// TopLevelEval marks a program <main> that directly owns a top-level `eval(...)` call (not inside a
 	// nested function). Such a <main> gets the env-record frame slots (lexEnv/varEnv) holding the realm's
 	// Global Environment Record, so the top-level eval runs as a real DIRECT eval — inheriting the caller's
@@ -2175,6 +2160,61 @@ type FuncProto struct {
 	// distinct from a same-named one in the function env (where a param-default eval / a captured nested
 	// arrow sees it). EnvShapeIdx then holds the function env's PARAMETER bindings only.
 	BodyVarShapeIdx uint32
+	// Rare holds what few functions have, nil for the rest.
+	Rare *FuncRare
+}
+
+// FuncRare is the part of a FuncProto few functions have, kept apart so that the rest pay a pointer
+// for it rather than its slices and strings.
+type FuncRare struct {
+	// FastForOf lists this function's for-of FAST-PATH regions: bytecode ranges whose array iterator the
+	// compiler elided (OpForOfFastGuard), and the two registers that stand in for it. A THROW out of such a
+	// region must still run IteratorClose once a `return` has become reachable (the sticky
+	// ObjIterReturnDefined latch), and a throw is not a static edge the compiler can put an
+	// OpForOfFastClose on -- so the unwinder reads this table instead. Empty for most functions.
+	FastForOf []FastForOfRegion
+	// MappedParamSlots is the register slot of each formal position of a MappedArgs function.
+	MappedParamSlots []uint16
+	// SelfName, when non-empty, is a named function expression's own name, bound (to the function
+	// itself, via OpLoadFuncObj) as a local at entry so the body can reference it. Needs the funcObj slot.
+	SelfName string
+	// PrivateNames is the enclosing class private environment visible to a direct eval in this function
+	// (class members + nested eval-owners): each #name with its unforgeable mangled key, so the eval can
+	// resolve `this.#x` to the same private element. Only set on env-resolved (eval-owner) functions
+	// lexically inside a class; nil otherwise.
+	PrivateNames []PrivateName
+}
+
+// FastForOf is f's for-of fast-path regions (FuncRare.FastForOf).
+func (f *FuncProto) FastForOf() []FastForOfRegion {
+	if f.Rare == nil {
+		return nil
+	}
+	return f.Rare.FastForOf
+}
+
+// MappedParamSlots is f's mapped parameter registers (FuncRare.MappedParamSlots).
+func (f *FuncProto) MappedParamSlots() []uint16 {
+	if f.Rare == nil {
+		return nil
+	}
+	return f.Rare.MappedParamSlots
+}
+
+// SelfName is f's own name as a named function expression (FuncRare.SelfName).
+func (f *FuncProto) SelfName() string {
+	if f.Rare == nil {
+		return ""
+	}
+	return f.Rare.SelfName
+}
+
+// PrivateNames is the class private environment a direct eval in f sees (FuncRare.PrivateNames).
+func (f *FuncProto) PrivateNames() []PrivateName {
+	if f.Rare == nil {
+		return nil
+	}
+	return f.Rare.PrivateNames
 }
 
 // HasEnvSlots reports whether a JavaScript frame of f allocates the lexEnv and varEnv metadata slots
@@ -2184,7 +2224,7 @@ func (f *FuncProto) HasEnvSlots() bool { return f.EnvRole != EnvNone || f.TopLev
 // HasFuncObjSlots reports whether a JavaScript frame of f allocates the running function and
 // new.target metadata slots (NumRegs+2, +3). The offsets are fixed, so the environments imply them.
 func (f *FuncProto) HasFuncObjSlots() bool {
-	return f.UsesSuper || len(f.Upvalues) > 0 || f.UsesContext || f.SelfName != "" || f.UsesNewTarget || !f.Strict || f.HasEnvSlots()
+	return f.UsesSuper || len(f.Upvalues) > 0 || f.UsesContext || f.SelfName() != "" || f.UsesNewTarget || !f.Strict || f.HasEnvSlots()
 }
 
 // JSMetaSlots is how many metadata slots a JavaScript frame of f keeps past its registers: the call
@@ -2207,23 +2247,58 @@ type PosEntry struct {
 	Pos uint32
 }
 
-// PosAt returns the source position the instruction at ip was compiled from: the last entry at or
-// before ip. ok is false when no entry covers it.
+// EncodePositions packs rows, ascending by IP, as each row's IP less the last's, unsigned, then its
+// Pos less the last's, zigzagged, both as varints, the way V8 packs its source position tables: a
+// row is a byte or two of each rather than eight, and the table is made at its exact size.
+func EncodePositions(rows []PosEntry) []byte {
+	var scratch []byte
+	var ip, pos uint32
+	for _, r := range rows {
+		scratch = binary.AppendUvarint(scratch, uint64(r.IP-ip))
+		scratch = binary.AppendVarint(scratch, int64(r.Pos)-int64(pos))
+		ip, pos = r.IP, r.Pos
+	}
+	if scratch == nil {
+		return nil
+	}
+	return append([]byte(nil), scratch...)
+}
+
+// PosAt returns the source position the instruction at ip was compiled from: the last row at or
+// before ip. ok is false when no row covers it. Like V8's, the table is read from its start.
 func (f *FuncProto) PosAt(ip int) (pos uint32, ok bool) {
-	t := f.Positions
-	lo, hi := 0, len(t) // find the first entry with IP > ip
-	for lo < hi {
-		m := int(uint(lo+hi) >> 1)
-		if int(t[m].IP) <= ip {
-			lo = m + 1
-		} else {
-			hi = m
+	var at uint32
+	for b := f.Positions; len(b) > 0; {
+		dip, dpos, rest, whole := posRow(b)
+		if !whole {
+			break
 		}
+		if at += uint32(dip); int(at) > ip {
+			break
+		}
+		pos, ok, b = uint32(int64(pos)+dpos), true, rest
 	}
-	if lo == 0 {
-		return 0, false
+	return pos, ok
+}
+
+// FirstPos is the source position of the table's first row, false when it has none.
+func (f *FuncProto) FirstPos() (uint32, bool) {
+	_, d, _, ok := posRow(f.Positions)
+	return uint32(d), ok
+}
+
+// posRow decodes the row b starts with and returns what follows it, false when b does not start with
+// a whole row: a varint cut short or one too long for 64 bits, which only a corrupt file holds.
+func posRow(b []byte) (dip uint64, dpos int64, rest []byte, ok bool) {
+	dip, n := binary.Uvarint(b)
+	if n <= 0 {
+		return 0, 0, nil, false
 	}
-	return t[lo-1].Pos, true
+	dpos, m := binary.Varint(b[n:])
+	if m <= 0 {
+		return 0, 0, nil, false
+	}
+	return dip, dpos, b[n+m:], true
 }
 
 // EnvRole values for FuncProto.EnvRole.

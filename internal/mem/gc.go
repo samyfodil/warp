@@ -261,6 +261,7 @@ func (m *Memory) Sweep() {
 	m.minor = false
 	m.endCycle(nil)
 	m.finishSweep(liveBefore)
+	m.reducerCollected(m.gcEnded, m.HeapSize())
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
@@ -299,7 +300,7 @@ func (m *Memory) resetLarge() {
 // run's first header is read and written; the dead cells inside it are never read. A run that is the
 // block the last sweep made, which a whole cycle left free, gives its pages back; one the program
 // reuses at once keeps them, as Go's scavenger keeps what the heap will soon use again. The tail's
-// pages are trimTail's.
+// pages are trimTail's. A sweep that reduces memory gives back the pages of every run, the tail's too.
 func (m *Memory) freeRun(start, end uintptr) {
 	if end == start {
 		return
@@ -312,22 +313,27 @@ func (m *Memory) freeRun(start, end uintptr) {
 	}
 	if !m.noShrink && end == m.heapNext() {
 		m.setHeapNext(start)
+		if m.reduceMemory {
+			m.releasePages(start, end)
+		}
 		return
 	}
 	sz := uint32(end - start)
 	flags := flagSwept
-	if was.Tag == TagFree && was.Size == sz && was.GCFlags&flagSwept != 0 {
+	idle := was.Tag == TagFree && was.Size == sz && was.GCFlags&flagSwept != 0
+	if idle {
 		flags |= was.GCFlags & flagReleased
-		if flags&flagReleased == 0 && m.releasePages(start+FreeLinkOff+4, end) {
-			flags |= flagReleased
-		}
+	}
+	if (idle || m.reduceMemory) && flags&flagReleased == 0 && m.releasePages(start+FreeLinkOff+4, end) {
+		flags |= flagReleased
 	}
 	*m.cellAt(start) = CellHeader{Tag: TagFree, Size: sz, GCFlags: flags} // one header store; Aux zeroed
 	m.freePush(sz, Ref(start))
 	m.freeBytes += end - start
 }
 
-// releaseMin is the smallest free run whose pages a sweep gives back to the system.
+// releaseMin is the smallest free run whose pages a sweep gives back to the system, unless it reduces
+// memory (SetReduceMemory).
 const releaseMin = 64 << 10
 
 var sysPageSize = uintptr(os.Getpagesize())
@@ -338,7 +344,7 @@ var sysPageSize = uintptr(os.Getpagesize())
 // were, when next touched. Only a reservation's pages can be given back. It reports whether it queued
 // any.
 func (m *Memory) releasePages(start, end uintptr) bool {
-	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin {
+	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin && !m.reduceMemory {
 		return false
 	}
 	lo, hi := (start+sysPageSize-1)&^(sysPageSize-1), end&^(sysPageSize-1)

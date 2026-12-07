@@ -204,7 +204,7 @@ func (vm *VM) closeFastForOfOnThrow(f mem.Ref, fnRef uint32, ip, catchIP int, th
 	if !vm.iterReturnDefined || ip < 0 {
 		return
 	}
-	for _, r := range vm.protoRef(fnRef).FastForOf {
+	for _, r := range vm.protoRef(fnRef).FastForOf() {
 		if !r.Covers(uint32(ip)) {
 			continue
 		}
