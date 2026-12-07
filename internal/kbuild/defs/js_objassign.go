@@ -69,11 +69,9 @@ func objectAssign(b *kbuild.B) {
 const assignBarred = wholeAsked + 1
 
 // assignBarrier asks for mem.Barrier of the target at to when it outlived a collection and is not yet
-// traced for the references stored into it, before any is; the run after it starts again. The sweep
-// mirror exists while any kernel runs (ensureSweepMirror).
+// traced for the references stored into it, before any is; the run after it starts again.
 func assignBarrier(b *kbuild.B, to kbuild.V) {
-	tenure := b.Load32(b.Load32(b.Const(0), mem.HdrSweepMirror), mem.CellHeaderSize+8)
-	b.If(b.And2(b.LtU(to, tenure), b.Zero(b.And(b.Load8(to, 1), b.Const(uint64(mem.FlagRemembered))))), func() {
+	b.If(needsBarrier(b, to), func() {
 		b.Callback(coreout.CallBarrier, b.Const(assignBarred), b.Const(0), arrUndefined(b), arrIndexPair(b, to))
 	})
 }

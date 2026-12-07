@@ -92,13 +92,9 @@ thenable:
 	MOVL (R10), R12
 	CMPB (R10), $const_hkTagPromise
 	JNE  gobail
-	// BX: the tenure boundary; the reaction, written below, young or remembered.
-	MOVL const_hkSweepMirror(SI), BX
-	TESTL BX, BX
-	JEQ  gobail
-	MOVL const_hkTenure(SI)(BX*1), BX
-	CMPL AX, BX
-	JCC  ryoung
+	// The reaction, written below, young or remembered.
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  ryoung
 	TESTB $const_hkRemembered, const_hkGCFlags(R8)
 	JEQ  gobail
 ryoung:
@@ -107,8 +103,8 @@ ryoung:
 	JNE  tsettled
 	// Pending: R11 the offset of the thenable's tail word, written with its head word.
 	LEAQ const_hkPromTail(R9), R11
-	CMPL R9, BX
-	JCC  ttail
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JEQ  ttail
 	TESTB $const_hkRemembered, const_hkGCFlags(R10)
 	JEQ  gobail
 	JMP  ttail
@@ -130,8 +126,8 @@ ttail:
 tbarrier:
 	TESTL DX, DX
 	JEQ  tcommit
-	CMPL DX, BX
-	JCC  tcommit
+	TESTB $const_hkOld, const_hkGCFlags(SI)(DX*1)
+	JEQ  tcommit
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(DX*1)
 	JEQ  gobail
 tcommit:

@@ -219,6 +219,14 @@ func (t *tmpl) pyDirectEntry(s *pySlow, private bool) {
 	t.a.emit32(0x91000000 | (mem.CellHeaderSize+value.ObjEntriesOff+value.PropValueOff)<<10 | 14<<5 | 12) // add x12, x14, the value
 }
 
+// pyNotOld joins slow when the cell whose address is in X14 is old: Go stores into it through the
+// barrier. It uses X7.
+func (t *tmpl) pyNotOld(s *pySlow) {
+	t.a.emit32(0x394005C7) // ldrb w7, [x14, #1]: the cell's collector flags
+	t.a.emit32(0x720000FF) // tst w7, #FlagOld
+	s.conds = append(s.conds, t.a.bCond(condNE))
+}
+
 // cellSizeOff is the offset of a cell's size word (mem.CellHeader.Size) from its ref.
 const cellSizeOff = 4
 
@@ -655,9 +663,11 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	appended := t.a.bCond(condNE) // of another shape, the shape before the append maybe
 	t.pyShapeGuard(value.PyICAuxOff, &s)
 	t.pyEntryValue(&s)
+	t.pyNotOld(&s)
 	found := t.a.bUncond()
 	t.a.patchBCond(plain, len(t.a.buf))
 	t.pyPlainGuard(&s)
+	t.pyNotOld(&s)
 	t.pyDirectEntry(&s, false)
 	t.a.patchBUncond(found, len(t.a.buf))
 	t.a.emit32(0xAA0C03EE) // mov x14, x12: the entry's value
@@ -719,6 +729,11 @@ func (t *tmpl) pyAppendEntry(a, c uint16, s *pySlow, ext *[]int) {
 	*ext = append(*ext, len(t.a.buf))
 	t.a.emit32(0xB4000000 | 10) // cbz x10: the extension cell to come
 	t.a.patchBCond(direct, len(t.a.buf))
+	t.pyNotOld(s)
+	t.a.emit32(0xB400008A) // cbz x10, past the next three: no extension cell
+	t.a.emit32(0x39400547) // ldrb w7, [x10, #1]: its collector flags
+	t.a.emit32(0x720000FF) // tst w7, #FlagOld
+	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.ldrAbs(13, regWindow, t.slot(c))
 	t.ldrAbs(15, regWindow, t.slot(c)+payloadOff)
 	t.a.cmpXImm(13, uint32(value.KindBox))

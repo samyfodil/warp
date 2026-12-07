@@ -73,6 +73,7 @@ func (m *Memory) SweepMinor() {
 	m.allocsSinceSweep = 0
 	m.retireLAB()
 	liveBefore := m.liveHeap()
+	m.promoteDemoted()
 	var keep []span
 	for _, s := range m.youngSpans() {
 		keep = m.sweepSpan(s.lo, s.hi, keep)
@@ -111,8 +112,8 @@ func (m *Memory) youngSpans() []span {
 	return out
 }
 
-// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block, and appends to
-// keep the cells that live unmarked (pinned): they stay young.
+// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block, makes the marked
+// ones old, and appends to keep the cells that live unmarked (pinned): they stay young.
 func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 	run := uintptr(0) // the block start of the run of dead cells being gathered, or 0
 	for off := lo; off < hi; {
@@ -126,6 +127,7 @@ func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 			m.clearMarks(off, next) // a stale ref's mark must not make the cell born there old
 		case m.IsMarked(ref):
 			run = m.endRun(run, off)
+			h.GCFlags |= FlagOld
 		case m.IsPinned(ref):
 			run = m.endRun(run, off)
 			keep = append(keep, span{off, next})
@@ -194,7 +196,88 @@ func (m *Memory) forget(ref Ref) {
 
 // Unmark unmarks the cell at ref: in generational mode, a cell a runtime keeps from the free-list
 // although it died must not stay old.
-func (m *Memory) Unmark(ref Ref) { m.clearMark(ref) }
+func (m *Memory) Unmark(ref Ref) {
+	m.clearMark(ref)
+	if h := m.cellAt(uintptr(ref)); h.GCFlags&FlagOld != 0 {
+		h.GCFlags &^= FlagOld
+		m.demoted = append(m.demoted, ref)
+	}
+}
+
+// MakeOld makes the cell at ref old outside a collection: in generational mode, a cell a runtime
+// takes back from death.
+func (m *Memory) MakeOld(ref Ref) {
+	m.Mark(ref)
+	m.cellAt(uintptr(ref)).GCFlags |= FlagOld
+}
+
+// OldFlagMismatch is the first live cell past the sealed prefix whose FlagOld is not its being old
+// (IsOld), for a stress check outside a collection.
+func (m *Memory) OldFlagMismatch() (Ref, bool) {
+	var bad Ref
+	found := false
+	m.Walk(func(ref Ref, h *CellHeader) bool {
+		if h.Tag == TagFree {
+			return true
+		}
+		if old := h.GCFlags&FlagOld != 0; old != m.IsOld(ref) {
+			bad, found = ref, true
+		}
+		return !found
+	})
+	return bad, found
+}
+
+// markPinnedOld marks the old cells a full collection keeps by their pin alone. A pin keeps a cell as
+// it was, so such a cell stays old: unmarked, its FlagOld would make it old to the barrier and young
+// to the collector once the pin goes.
+func (m *Memory) markPinnedOld() {
+	for s, sum := range m.pinSum {
+		for ; sum != 0; sum &= sum - 1 {
+			w := s<<6 + bits.TrailingZeros64(sum)
+			for bit := m.pinBits[w] &^ m.markBits[w]; bit != 0; bit &= bit - 1 {
+				ref := Ref(m.heapBase + uintptr(w<<6+bits.TrailingZeros64(bit))<<3)
+				if m.cellAt(uintptr(ref)).GCFlags&FlagOld != 0 {
+					m.Mark(ref)
+				}
+			}
+		}
+	}
+}
+
+// promoteYoung makes old the marked cells handed out since the last collection, before a full
+// sweep in generational mode rebuilds the free blocks over the dead ones. It returns the cells among
+// them that live unmarked (pinned): they stay young, as a minor sweep keeps them (sweepSpan).
+func (m *Memory) promoteYoung() []span {
+	var keep []span
+	for _, s := range m.youngSpans() {
+		for off := s.lo; off < s.hi; {
+			ref, h, next := m.blockAt(off)
+			switch {
+			case h.Tag == TagFree:
+			case m.IsMarked(ref):
+				h.GCFlags |= FlagOld
+			case m.IsPinned(ref):
+				keep = append(keep, span{off, next})
+			}
+			off = next
+		}
+	}
+	m.promoteDemoted()
+	return keep
+}
+
+// promoteDemoted makes old again the demoted cells the collection marked. A mark only ever starts a
+// live cell, so an entry whose cell was freed since, or whose block holds another cell now, is old
+// exactly when the cell starting there is marked.
+func (m *Memory) promoteDemoted() {
+	for _, ref := range m.demoted {
+		if m.IsMarked(ref) {
+			m.cellAt(uintptr(ref)).GCFlags |= FlagOld
+		}
+	}
+	m.demoted = m.demoted[:0]
+}
 
 // clearMark unmarks the cell at ref, which is being freed: a mark kept past a collection must never
 // outlive its cell, as the block may be split differently when it is taken again.

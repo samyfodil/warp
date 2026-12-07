@@ -71,7 +71,7 @@ gobail:
 // p (its handler the value thunk, the continuation data current) bumped as one block (hkPfst*), the
 // reaction queued; the derived promise is the result, which the loop resolves the job's derived
 // promise with. DrainState.Finally is then 0. 1 when Go is to finish the thunk (an object or
-// function result, the protector tripped, a full buffer, a tenured queue tail outside the
+// function result, the protector tripped, a full buffer, an old queue tail outside the
 // remembered set; nothing written).
 TEXT ·drainFinally(SB), NOSPLIT|NOFRAME, $0-0
 	CMP  $const_hkKindObject, R21
@@ -94,12 +94,9 @@ TEXT ·drainFinally(SB), NOSPLIT|NOFRAME, $0-0
 	// R12: the job queue's tail, whose next word takes the reaction.
 	MOVWU const_hkJobTail(R1), R12
 	CBZW R12, alloc
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZW R14, gobail
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R12
-	BHS  alloc
+	ADD  R12, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, alloc
 	ADD  R12, R1, R13
 	MOVBU const_hkGCFlags(R13), R13
 	TBZ  $const_hkRememberedBit, R13, gobail

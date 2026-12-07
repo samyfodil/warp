@@ -885,7 +885,7 @@ handoff:
 	HANDOFF
 
 // STOREBOX stores the slot at displacement R8 into the box AX, whose ref is in AX: in place for a
-// value that is not a reference, or into a box born after the tenured prefix (mem.Barrier);
+// value that is not a reference, or into a young box (mem.Barrier);
 // otherwise it hands off.
 #define STOREBOX \
 	MOVQ (DI)(R8*1), R9; \
@@ -898,12 +898,8 @@ store: \
 	MOVOU X0, const_hkBody(SI)(AX*1); \
 	JMP  R11; \
 young: \
-	MOVL const_hkSweepMirror(SI), R9; \
-	TESTL R9, R9; \
-	JEQ  handoff; \
-	MOVL const_hkTenure(SI)(R9*1), R9; \
-	CMPQ AX, R9; \
-	JCC  store; \
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1); \
+	JEQ  store; \
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1); \
 	JNE  store; \
 handoff: \
@@ -2790,14 +2786,10 @@ linked:
 place:
 	// BX: where the entry goes.
 	MOVQ X0, CX
-	MOVL const_hkSweepMirror(SI), R10
-	TESTL R10, R10
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R10*1), R10
 	CMPQ CX, R12
 	JCC  ext
-	CMPQ AX, R10
-	JCC  direct
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  direct
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 direct:
@@ -2809,8 +2801,8 @@ direct:
 ext:
 	// The entry's extension cell: block (count-capacity)/ExtProps of the chain (R12), slot the rest
 	// (R13); R10 walks the chain, BX the word naming the next cell.
-	CMPQ AX, R10
-	JCS  handoff
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JNE  handoff
 	MOVQ CX, R13
 	SUBQ R12, R13
 	MOVQ R13, R12
@@ -3974,12 +3966,8 @@ present:
 	CMPQ R8, $const_hkKindString
 	JNE  holey
 young:
-	MOVL const_hkSweepMirror(SI), R8
-	TESTL R8, R8
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R8*1), R8
-	CMPQ AX, R8
-	JCC  holey
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  holey
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 holey:
@@ -4449,12 +4437,8 @@ write:
 	CMPQ R9, $const_hkKindString
 	JNE  store
 young:
-	MOVL const_hkSweepMirror(SI), R9
-	TESTL R9, R9
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R9*1), R9
-	CMPQ R10, R9
-	JCC  store
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
+	JEQ  store
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
 	JEQ  handoff
 store:
@@ -4614,14 +4598,10 @@ append:
 	IMULQ AX, R9
 	SHRQ $36, R9
 room:
-	MOVL const_hkSweepMirror(SI), R10
-	TESTL R10, R10
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R10*1), R10
 	CMPQ R8, R9
 	JCC  ext
-	CMPQ R12, R10
-	JCC  direct
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
+	JEQ  direct
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
 	JEQ  handoff
 direct:
@@ -4632,8 +4612,8 @@ direct:
 ext:
 	// Block (count-capacity)/ExtProps of the chain (R9), slot the rest (R13); R10 walks the chain,
 	// AX the word naming the next cell.
-	CMPQ R12, R10
-	JCS  handoff
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
+	JNE  handoff
 	MOVQ R8, R13
 	SUBQ R9, R13
 	MOVQ R13, R9
@@ -5393,12 +5373,8 @@ hit:
 	// nothing to write.
 	CMPL BX, $const_hkHTMapStride
 	JNE  this
-	MOVL const_hkSweepMirror(SI), R9
-	TESTL R9, R9
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R9*1), R9
-	CMPQ AX, R9
-	JCC  setyoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  setyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 setyoung:
@@ -5444,12 +5420,8 @@ append:
 	MOVL const_hkHTUsed(SI)(AX*1), CX
 	CMPL CX, const_hkHTDataCap(SI)(AX*1)
 	JCC  handoff
-	MOVL const_hkSweepMirror(SI), R8
-	TESTL R8, R8
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R8*1), R8
-	CMPQ AX, R8
-	JCC  addyoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  addyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 addyoung:
@@ -7720,7 +7692,7 @@ handoff:
 // promise's object and cell and the reaction bumped from the allocation buffer, the reaction joining
 // the promise's list while it is pending and the job queue once it is settled, the promise handled
 // from then on. A rejected promise not yet handled (the host's rejection tracking), a tail or promise
-// a tenured cell outside the remembered set (mem.Barrier), a full buffer and anything else hand off.
+// an old cell outside the remembered set (mem.Barrier), a full buffer and anything else hand off.
 TEXT ·handPromiseThen(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
@@ -7738,18 +7710,13 @@ TEXT ·handPromiseThen(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 	CMPB (SI)(AX*1), $const_hkTagPromise
 	JNE  handoff
-	// R10: the tenure boundary.
-	MOVL const_hkSweepMirror(SI), R10
-	TESTL R10, R10
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R10*1), R10
 	MOVL const_hkPromState(SI)(AX*1), BX
 	TESTL BX, BX
 	JNE  settled
 	// Pending: R9 the promise's tail word, written with its head word.
 	LEAQ const_hkPromTail(AX), R9
-	CMPQ AX, R10
-	JCC  tail
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  tail
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 	JMP  tail
@@ -7766,8 +7733,8 @@ tail:
 	MOVL (SI)(R9*1), BX
 	TESTL BX, BX
 	JEQ  alloc
-	CMPQ BX, R10
-	JCC  alloc
+	TESTB $const_hkOld, const_hkGCFlags(SI)(BX*1)
+	JEQ  alloc
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(BX*1)
 	JEQ  handoff
 alloc:
@@ -8565,8 +8532,8 @@ handoff:
 // capacity, at least 4, bumped from the allocation buffer with the format and flags carried, the
 // elements copied and a 16-byte cell's tail holes. The new length is the out slot's answer. An empty
 // array's first element drops the indexed-prototype memo (mem.HdrIdxFreeProto), as growElemLength
-// does: the array may be a prototype. A sparse array (a length past the capacity), a reference into a
-// tenured cell outside the remembered set, an int32 cell, a full buffer and everything else hand off.
+// does: the array may be a prototype. A sparse array (a length past the capacity), a reference into an
+// old cell outside the remembered set, an int32 cell, a full buffer and everything else hand off.
 TEXT ·handAppend(SB), NOSPLIT|NOFRAME, $0-0
 	// R9: the array's elements.
 	TESTL $const_hkDefineFlags, const_hkObjFlags(SI)(BX*1)
@@ -8626,12 +8593,8 @@ fmt:
 	CMPQ R12, $const_hkKindString
 	JNE  store
 ref:
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
-	CMPQ R9, AX
-	JCC  store
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JEQ  store
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R9*1)
 	JEQ  handoff
 store:
@@ -8664,12 +8627,8 @@ answer:
 	JMP  R11
 grow:
 	// The array takes the new cell's ref: a young or remembered array.
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
-	CMPQ BX, AX
-	JCC  young
+	TESTB $const_hkOld, const_hkGCFlags(SI)(BX*1)
+	JEQ  young
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(BX*1)
 	JEQ  handoff
 young:
@@ -8776,12 +8735,8 @@ store:
 	MOVOU X0, const_hkCtxSlots(SI)(R10*1)
 	JMP  R11
 young:
-	MOVL const_hkSweepMirror(SI), R9
-	TESTL R9, R9
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R9*1), R9
-	CMPQ AX, R9
-	JCC  store
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  store
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JNE  store
 handoff:
@@ -9432,14 +9387,10 @@ place:
 	MOVQ BX, X3
 	// BX: where the entry goes.
 	MOVQ X0, CX
-	MOVL const_hkSweepMirror(SI), R10
-	TESTL R10, R10
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R10*1), R10
 	CMPQ CX, R12
 	JCC  ext
-	CMPQ AX, R10
-	JCC  direct
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  direct
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 direct:
@@ -9451,8 +9402,8 @@ direct:
 ext:
 	// The entry's extension cell: block (count-capacity)/ExtProps of the chain (R12), slot the rest
 	// (R13); R10 walks the chain, BX the word naming the next cell.
-	CMPQ AX, R10
-	JCS  handoff
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JNE  handoff
 	MOVQ CX, R13
 	SUBQ R12, R13
 	MOVQ R13, R12
@@ -9691,12 +9642,8 @@ absent:
 found:
 	TESTL $const_hkPropConfigurable, 4(SI)(CX*1)
 	JEQ  handoff
-	MOVL const_hkSweepMirror(SI), R8
-	TESTL R8, R8
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R8*1), R8
-	CMPQ R12, R8
-	JCC  gated
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
+	JEQ  gated
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
 	JEQ  handoff
 gated:
@@ -10034,8 +9981,8 @@ handoff:
 // handListAppend: list.append(x) of one argument on a Python list (KList) with room in its elements
 // cell, as the PyListAppend template appends: the element counted one reference more, over the
 // uncounted hole past the end, and the length one more; the answer is None. A full list (it grows into
-// a new cell), a dead object (which counting would revive), another count of arguments and any other
-// receiver hand off.
+// a new cell), an old elements cell (Go stores into it through mem.Barrier), a dead object (which
+// counting would revive), another count of arguments and any other receiver hand off.
 TEXT ·handListAppend(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ CX, AX
 	SHRQ $32, AX
@@ -10048,6 +9995,8 @@ TEXT ·handListAppend(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkElemLength(SI)(R9*1), R10
 	CMPL R10, const_hkElemCap(SI)(R9*1)
 	JAE  handoff
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JNE  handoff
 	SHLQ $4, R10
 	LEAQ const_hkElemSlots(SI)(R9*1), AX
 	ADDQ AX, R10
@@ -10173,12 +10122,8 @@ target:
 	CMPQ (DI)(R10*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R10*1), BX
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
-	CMPL BX, AX
-	JCS  handoff
+	TESTB $const_hkOld, const_hkGCFlags(SI)(BX*1)
+	JNE  handoff
 	MOVL const_hkObjCount(SI)(BX*1), R10
 	CMPQ R10, $const_hkDirectProps
 	JHI  handoff
@@ -11004,12 +10949,8 @@ builtin:
 	// AX: the scratch result, which takes a reference while young or remembered.
 	TESTL AX, AX
 	JEQ  handoff
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPQ AX, CX
-	JCC  brand
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  brand
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JEQ  handoff
 brand:
@@ -12421,7 +12362,7 @@ handoff:
 // extensible array whose length is writable, its elements 16-byte slots: they go at its length, a
 // holey source marking the target holey and an unboxed double source's elements becoming Numbers, and
 // the length grows by their count. A full cell is regrown first as handAppend regrows: twice the
-// capacity, at least the new length and at least 4. A reference into a tenured cell outside the
+// capacity, at least the new length and at least 4. A reference into an old cell outside the
 // remembered set, a full buffer and everything else hand off before anything is written.
 TEXT ·handAppendSpread(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ R8, BX
@@ -12542,12 +12483,8 @@ fmtok:
 	// In place: a holey source's references only into a young or remembered cell.
 	TESTQ $const_hkElemHoley, BX
 	JEQ  inplace
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
-	CMPQ R8, AX
-	JCC  inplace
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R8*1)
+	JEQ  inplace
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R8*1)
 	JEQ  handoff
 inplace:
@@ -12562,12 +12499,8 @@ inplace:
 	JMP  copy
 grow:
 	// The array takes the new cell's ref: a young or remembered array.
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
-	CMPQ R10, AX
-	JCC  young
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
+	JEQ  young
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R10*1)
 	JEQ  handoff
 young:
@@ -14088,12 +14021,8 @@ adopt:
 	MOVL const_hkJobTail(SI), R13
 	TESTL R13, R13
 	JEQ  rnew
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPL R13, CX
-	JCC  rnew
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R13*1)
+	JEQ  rnew
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R13*1)
 	JEQ  handoff
 rnew:
@@ -14128,14 +14057,10 @@ rejecting:
 	TESTL $const_hkPromHandled, (SI)(R9*1)
 	JEQ  handoff
 barrier:
-	// AX: the tenure boundary; the promise young or remembered; R12 its reactions' head, R13 the job
-	// queue's tail, young or remembered when they join it.
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
-	CMPL R9, AX
-	JCC  pyoung
+	// The promise young or remembered; R12 its reactions' head, R13 the job queue's tail, young or
+	// remembered when they join it.
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JEQ  pyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R9*1)
 	JEQ  handoff
 pyoung:
@@ -14145,8 +14070,8 @@ pyoung:
 	JEQ  commit
 	TESTL R13, R13
 	JEQ  commit
-	CMPL R13, AX
-	JCC  commit
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R13*1)
+	JEQ  commit
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R13*1)
 	JEQ  handoff
 commit:
@@ -14676,11 +14601,11 @@ handoff:
 	CMPL const_hkPromState(SI)(cell*1), $0; \
 	JNE  handoff
 
-// SREMEMBERED hands off when the cell whose ref is ref is tenured (below the boundary bound) and not
-// in the remembered set (mem.Barrier).
-#define SREMEMBERED(ref, bound) \
-	CMPL ref, bound; \
-	JCC  3(PC); \
+// SREMEMBERED hands off when the cell whose ref is ref is old and not in the remembered set
+// (mem.Barrier).
+#define SREMEMBERED(ref) \
+	TESTB $const_hkOld, const_hkGCFlags(SI)(ref*1); \
+	JEQ  3(PC); \
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(ref*1); \
 	JEQ  handoff
 
@@ -14850,25 +14775,21 @@ ready:
 	SPROMISE(AX, CX)
 	MOVQ CX, const_hkScratch2(SI)
 barrier:
-	// AX: the tenure boundary. The promises (CX, BX) young or remembered, and the job queue's tail
-	// each one's reactions join (the queue's, then the write's last reaction), R12.
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
+	// The promises (CX, BX) young or remembered, and the job queue's tail each one's reactions join
+	// (the queue's, then the write's last reaction), R12.
 	MOVQ const_hkScratch0(SI), CX
-	SREMEMBERED(CX, AX)
+	SREMEMBERED(CX)
 	MOVQ const_hkScratch2(SI), BX
 	TESTL BX, BX
 	JEQ  wtail
-	SREMEMBERED(BX, AX)
+	SREMEMBERED(BX)
 wtail:
 	MOVL const_hkJobTail(SI), R12
 	CMPL const_hkPromHead(SI)(CX*1), $0
 	JEQ  rtail
 	TESTL R12, R12
 	JEQ  wlast
-	SREMEMBERED(R12, AX)
+	SREMEMBERED(R12)
 wlast:
 	MOVL const_hkPromTail(SI)(CX*1), R12
 rtail:
@@ -14878,7 +14799,7 @@ rtail:
 	JEQ  commit
 	TESTL R12, R12
 	JEQ  commit
-	SREMEMBERED(R12, AX)
+	SREMEMBERED(R12)
 commit:
 	// The stream's flags, the write no longer in flight, the queue empty (its slots holes, its
 	// length, head and count 0, its total X2).
@@ -15182,7 +15103,7 @@ handoff:
 	HANDOFF
 
 // handSlotSet: the box an accessor's setter closes over (VM.NewSlotAccessor) = the first argument,
-// undefined when none; the answer undefined. A ref into a tenured box outside the remembered set
+// undefined when none; the answer undefined. A ref into an old box outside the remembered set
 // hands off (mem.Barrier).
 TEXT ·handSlotSet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ $const_hkKindUndef, R9
@@ -15206,12 +15127,8 @@ store:
 	MOVQ $0, 8(R9)
 	JMP  R11
 young:
-	MOVL const_hkSweepMirror(SI), R10
-	TESTL R10, R10
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R10*1), R10
-	CMPQ AX, R10
-	JCC  store
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  store
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
 	JNE  store
 handoff:
@@ -15248,12 +15165,8 @@ TEXT ·handQueueCallback(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ R13, $const_hkKindSmi
 	JEQ  handoff
 	// The callback is a reference: a young or remembered cell only.
-	MOVL const_hkSweepMirror(SI), R9
-	TESTL R9, R9
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R9*1), R9
-	CMPQ BX, R9
-	JCC  store
+	TESTB $const_hkOld, const_hkGCFlags(SI)(BX*1)
+	JEQ  store
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(BX*1)
 	JEQ  handoff
 store:
@@ -15352,11 +15265,7 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	UCOMISD (const_hkCtxSlots+8)(SI)(AX*1), X0
 	JNE  handoff
 	JPS  handoff
-	// R8: the tenure boundary. The requests' elements cell: room for one more, young or remembered.
-	MOVL const_hkSweepMirror(SI), R8
-	TESTL R8, R8
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(R8*1), R8
+	// The requests' elements cell: room for one more, young or remembered.
 	SDATA(200, CX)
 	SFIELD(R12, CX, AX)
 	SSLOTKIND(AX, const_hkKindObject)
@@ -15364,7 +15273,7 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkObjInt(SI)(AX*1), AX
 	TESTL AX, AX
 	JEQ  handoff
-	SREMEMBERED(AX, R8)
+	SREMEMBERED(AX)
 	CMPB (SI)(AX*1), $const_hkTagElements
 	JNE  handoff
 	TESTB $const_hkElemStride8, const_hkElemFmt(SI)(AX*1)
@@ -15406,7 +15315,7 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	SSLOTKIND(AX, const_hkKindObject)
 	MOVL (const_hkCtxSlots+8)(SI)(AX*1), AX
 	SFIELDS(AX, BX, R10)
-	SREMEMBERED(R10, R8)
+	SREMEMBERED(R10)
 	SDATA(24, CX)
 	SFIELD(R10, CX, AX)
 	SSLOTKIND(AX, const_hkKindNumber)
@@ -15419,13 +15328,13 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	SSLOTKIND(AX, const_hkKindObject)
 	MOVL (const_hkCtxSlots+8)(SI)(AX*1), AX
 	SPROMISE(AX, CX)
-	SREMEMBERED(CX, R8)
+	SREMEMBERED(CX)
 	CMPL const_hkPromHead(SI)(CX*1), $0
 	JEQ  room
 	MOVL const_hkJobTail(SI), AX
 	TESTL AX, AX
 	JEQ  room
-	SREMEMBERED(AX, R8)
+	SREMEMBERED(AX)
 room:
 	MOVQ const_hkHeapNext(SI), AX
 	ADDQ $(const_hkExoObjTotal+const_hkPromTotal+const_hkReactTotal), AX
@@ -15577,12 +15486,8 @@ TEXT ·handQueueJob(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkJobTail(SI), R13
 	TESTL R13, R13
 	JEQ  alloc
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPL R13, CX
-	JCC  alloc
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R13*1)
+	JEQ  alloc
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R13*1)
 	JEQ  handoff
 alloc:
@@ -15675,25 +15580,21 @@ TEXT ·handSinkClosed(SB), NOSPLIT|NOFRAME, $0-0
 	SPROMISE(AX, CX)
 	MOVQ CX, const_hkScratch2(SI)
 barrier:
-	// AX: the tenure boundary. The promises (CX, BX) young or remembered, and the job queue's tail
-	// each one's reactions join (the queue's, then the close's last reaction), R12.
-	MOVL const_hkSweepMirror(SI), AX
-	TESTL AX, AX
-	JEQ  handoff
-	MOVL const_hkTenure(SI)(AX*1), AX
+	// The promises (CX, BX) young or remembered, and the job queue's tail each one's reactions join
+	// (the queue's, then the close's last reaction), R12.
 	MOVQ const_hkScratch0(SI), CX
-	SREMEMBERED(CX, AX)
+	SREMEMBERED(CX)
 	MOVQ const_hkScratch2(SI), BX
 	TESTL BX, BX
 	JEQ  ctail
-	SREMEMBERED(BX, AX)
+	SREMEMBERED(BX)
 ctail:
 	MOVL const_hkJobTail(SI), R12
 	CMPL const_hkPromHead(SI)(CX*1), $0
 	JEQ  wtail
 	TESTL R12, R12
 	JEQ  clast
-	SREMEMBERED(R12, AX)
+	SREMEMBERED(R12)
 clast:
 	MOVL const_hkPromTail(SI)(CX*1), R12
 wtail:
@@ -15703,7 +15604,7 @@ wtail:
 	JEQ  commit
 	TESTL R12, R12
 	JEQ  commit
-	SREMEMBERED(R12, AX)
+	SREMEMBERED(R12)
 commit:
 	// The close no longer in flight, the stream closed.
 	SDATA(24, AX)

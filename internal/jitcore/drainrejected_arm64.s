@@ -9,7 +9,7 @@
 // continuation data current, its reaction in DrainState.React; 1 when Go is to run it (nothing
 // written). The derived promise is rejected with the reason as rejectPromise rejects it, its
 // reactions joining the queue, when it is handled (no rejection to report to the host); a settled
-// one is left as it is. An unhandled one, and the promise or the queue's tail a tenured cell outside
+// one is left as it is. An unhandled one, and the promise or the queue's tail an old cell outside
 // the remembered set (mem.Barrier), go to Go.
 TEXT ·drainRejected(SB), NOSPLIT|NOFRAME, $0-0
 	// R9: the derived promise's address.
@@ -20,14 +20,11 @@ TEXT ·drainRejected(SB), NOSPLIT|NOFRAME, $0-0
 	BEQ  gobail
 	MOVWU const_hkPromState(R9), R10
 	CBNZW R10, pop
-	// R14: the tenure boundary; the promise young or remembered; R12 its reactions' head, R13 the
+	// The promise young or remembered; R12 its reactions' head, R13 the
 	// queue's tail once the job is off it, young or remembered when they join it.
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZW R14, gobail
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R6
-	BHS  pyoung
+	ADD  R6, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, pyoung
 	MOVBU const_hkGCFlags(R9), R10
 	TBZ  $const_hkRememberedBit, R10, gobail
 pyoung:
@@ -39,8 +36,9 @@ pyoung:
 qtail:
 	CBZW R12, pop
 	CBZW R13, pop
-	CMP  R14, R13
-	BHS  pop
+	ADD  R13, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, pop
 	ADD  R13, R1, R10
 	MOVBU const_hkGCFlags(R10), R10
 	TBZ  $const_hkRememberedBit, R10, gobail

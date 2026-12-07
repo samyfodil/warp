@@ -32,22 +32,18 @@ TEXT ·drainAdopt(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  done
 	CMPL const_hkPromObj(R10), DX
 	JEQ  gobail
-	// BX: the tenure boundary; the reaction (R8) young or remembered, R11 the queue's tail too.
+	// The reaction (R8) young or remembered, R11 the queue's tail too.
 	LEAQ (SI)(AX*1), R8
-	MOVL const_hkSweepMirror(SI), BX
-	TESTL BX, BX
-	JEQ  gobail
-	MOVL const_hkTenure(SI)(BX*1), BX
-	CMPL AX, BX
-	JCC  ryoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  ryoung
 	TESTB $const_hkRemembered, const_hkGCFlags(R8)
 	JEQ  gobail
 ryoung:
 	MOVL const_hkJobTail(SI), R11
 	TESTL R11, R11
 	JEQ  commit
-	CMPL R11, BX
-	JCC  commit
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R11*1)
+	JEQ  commit
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R11*1)
 	JEQ  gobail
 commit:

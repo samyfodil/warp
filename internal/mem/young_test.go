@@ -132,6 +132,9 @@ func (w *genWorld) collect(minor bool) {
 // check reports the first reachable cell the heap no longer holds as the shadow says, or a cell the
 // collection should have freed: unreachable and, after a minor collection, young.
 func (w *genWorld) check(minor bool) error {
+	if c, bad := w.m.OldFlagMismatch(); bad {
+		return fmt.Errorf("cell %d: FlagOld %v, marked %v", c, w.m.Cell(c).GCFlags&FlagOld != 0, w.m.IsMarked(c))
+	}
 	cells := map[Ref]bool{}
 	w.m.Walk(func(ref Ref, h *CellHeader) bool {
 		cells[ref] = h.Tag == 1
@@ -289,6 +292,111 @@ func TestGenerationalBarrier(t *testing.T) {
 	again := w.alloc()
 	if again != old || m.IsMarked(again) {
 		t.Fatalf("the freed block's new cell %d (old %d) is not young", again, old)
+	}
+}
+
+// The barrier reads FlagOld: a minor and a full collection set it on what they mark, Unmark and
+// Free clear it, MakeOld sets it, and an old cell a full collection keeps only by its pin keeps it,
+// so a store into that cell is still remembered.
+func TestGenerationalOldFlag(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		w := newGenWorld(t, prefix, 4)
+		m := w.m
+		a, b := w.alloc(), w.alloc()
+		w.roots = []Ref{a}
+		w.collect(true)
+		if m.Cell(a).GCFlags&FlagOld == 0 || m.Cell(b).GCFlags&FlagOld != 0 {
+			t.Fatalf("prefix %v: a minor collection's survivor is not old, or a fresh cell is", prefix)
+		}
+		c := w.alloc()
+		w.roots = append(w.roots, c)
+		w.collect(false)
+		if m.Cell(c).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: a full collection's young survivor is not old", prefix)
+		}
+		m.Unmark(c)
+		if m.Cell(c).GCFlags&FlagOld != 0 {
+			t.Fatalf("prefix %v: Unmark left FlagOld", prefix)
+		}
+		w.collect(true)
+		if !m.IsMarked(c) || m.Cell(c).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: a demoted cell a minor collection marks again is not old", prefix)
+		}
+		m.Unmark(c)
+		m.MakeOld(c)
+		if !m.IsMarked(c) || m.Cell(c).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: MakeOld did not make the cell old", prefix)
+		}
+		m.Pin(a)
+		w.roots = []Ref{c}
+		w.collect(false)
+		if !m.IsMarked(a) || m.Cell(a).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: an old cell kept by its pin alone did not stay old (flags %#x)", prefix, m.Cell(a).GCFlags)
+		}
+		m.Barrier(a)
+		if len(m.Remembered()) != 1 || m.Remembered()[0] != a {
+			t.Fatalf("prefix %v: a store into an old pinned cell was not remembered: %v", prefix, m.Remembered())
+		}
+		m.Unpin(a)
+		if bad, ok := m.OldFlagMismatch(); ok {
+			t.Fatalf("prefix %v: cell %d's FlagOld disagrees with its mark once its pin went", prefix, bad)
+		}
+		m.Free(c)
+		if m.Cell(c).GCFlags != 0 {
+			t.Fatalf("prefix %v: Free left flags %#x", prefix, m.Cell(c).GCFlags)
+		}
+	}
+}
+
+// A young cell a full collection keeps only by its pin stays young and in the young spans, so a
+// later collection that marks it makes it old.
+func TestGenerationalPinnedYoungAcrossFull(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		w := newGenWorld(t, prefix, 5)
+		m := w.m
+		w.roots = []Ref{w.alloc()}
+		p := w.alloc()
+		m.Pin(p)
+		w.collect(false)
+		if m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld != 0 {
+			t.Fatalf("prefix %v: a pinned young cell nothing reaches became old", prefix)
+		}
+		w.roots = append(w.roots, p)
+		w.collect(true)
+		if !m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: the pinned cell a minor collection marks is not old (flags %#x)", prefix, m.Cell(p).GCFlags)
+		}
+	}
+}
+
+// Tenure makes every cell of the sealed prefix old for the barrier, and nothing past it.
+func TestTenureSetsOldFlag(t *testing.T) {
+	m := New(1<<20, 0)
+	var sealed []Ref
+	for i := range 5 {
+		ref, err := m.Alloc(1, uint32(8+8*i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sealed = append(sealed, ref)
+	}
+	m.Tenure()
+	young, err := m.Alloc(1, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range sealed {
+		if m.Cell(r).GCFlags&FlagOld == 0 {
+			t.Fatalf("sealed cell %d has no FlagOld", r)
+		}
+	}
+	if m.Cell(young).GCFlags&FlagOld != 0 {
+		t.Fatal("a cell born after Tenure has FlagOld")
+	}
+	m.Barrier(young)
+	m.Barrier(sealed[2])
+	if len(m.Remembered()) != 1 || m.Remembered()[0] != sealed[2] {
+		t.Fatalf("remembered %v, want only the sealed cell %d", m.Remembered(), sealed[2])
 	}
 }
 

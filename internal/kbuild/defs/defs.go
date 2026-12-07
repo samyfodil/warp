@@ -43,6 +43,13 @@ func mutating(d kbuild.Def, arg int, kinds ...uint64) kbuild.Def {
 	return d
 }
 
+// needsBarrier is whether a reference stored into the cell at ref takes mem.Barrier: the cell is old
+// and not yet in the remembered set.
+func needsBarrier(b *kbuild.B, ref kbuild.V) kbuild.C {
+	flags := b.And(b.Load8(ref, 1), b.Const(uint64(mem.FlagOld|mem.FlagRemembered)))
+	return b.Eq(flags, b.Const(uint64(mem.FlagOld)))
+}
+
 // isObjectKind is whether kind k is an object's or a function's.
 func isObjectKind(b *kbuild.B, k kbuild.V) kbuild.C {
 	return b.Or2(b.Eq(k, b.Const(value.KindObject)), b.Eq(k, b.Const(value.KindFunction)))

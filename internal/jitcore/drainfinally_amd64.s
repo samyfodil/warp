@@ -78,12 +78,8 @@ TEXT ·drainFinally(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkJobTail(SI), R12
 	TESTL R12, R12
 	JEQ  alloc
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  gobail
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPL R12, CX
-	JCC  alloc
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
+	JEQ  alloc
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
 	JEQ  gobail
 alloc:

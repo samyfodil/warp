@@ -13,7 +13,7 @@
 // fulfilled with undefined. 1 when Go is to run the job (nothing written).
 //
 // A resolve function settles only with a value no then is read of; a reject function only a promise
-// already handled (the host's rejection tracking). The promise, a tenured cell outside the remembered
+// already handled (the host's rejection tracking). The promise, an old cell outside the remembered
 // set, or the job queue's tail its reactions join, goes to Go (mem.Barrier).
 //
 // A resolve function called with an object (not the promise itself, Go's TypeError) answers 2 when
@@ -110,14 +110,11 @@ rejecting:
 	TST  R9, R17
 	BEQ  gobail
 barrier:
-	// R14: the tenure boundary; the promise young or remembered; R9 its reactions' head, R11 the job
+	// The promise young or remembered; R9 its reactions' head, R11 the job
 	// queue's tail once the job is off it, young or remembered when they join it.
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZW R14, gobail
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R12
-	BHS  pyoung
+	ADD  R12, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, pyoung
 	MOVBU const_hkGCFlags(R16), R9
 	TBZ  $const_hkRememberedBit, R9, gobail
 pyoung:
@@ -129,8 +126,9 @@ pyoung:
 qtail:
 	CBZW R9, commit
 	CBZW R11, commit
-	CMP  R14, R11
-	BHS  commit
+	ADD  R11, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, commit
 	ADD  R11, R1, R17
 	MOVBU const_hkGCFlags(R17), R17
 	TBZ  $const_hkRememberedBit, R17, gobail
@@ -191,12 +189,9 @@ object:
 	MOVWU const_hkPromHead(R9), R11
 	CBNZW R11, gobail
 onode:
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZW R14, gobail
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R3
-	BHS  oyoung
+	ADD  R3, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, oyoung
 	MOVBU const_hkGCFlags(R4), R11
 	TBZ  $const_hkRememberedBit, R11, gobail
 oyoung:

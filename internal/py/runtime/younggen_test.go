@@ -162,7 +162,8 @@ func TestYoungStorageReplaced(t *testing.T) {
 }
 
 // Programs whose stores reach old cells through the kernels' Go entry and the generators' parking
-// keep what they stored, every minor collection checked.
+// keep what they stored, every minor collection checked. A sort's full collections keep its old list
+// storage by a pin, and the storage is still old when the list takes it back.
 func TestYoungProgramStores(t *testing.T) {
 	for _, p := range []struct{ name, src, want string }{
 		{"strings.py", "import sys\ndef grow(p):\n    for i in range(200):\n        p.append(str(i) * 9)\n" +
@@ -175,6 +176,9 @@ func TestYoungProgramStores(t *testing.T) {
 			"        if s != str(i) * 5:\n            print('lost', i)\nn = 0\nfor x in g():\n    n += len(str(x))\nprint(n)\n", "110\n"},
 		{"finalizers.py", "class Node:\n    count = 0\n    def __init__(self):\n        self.me = self\n        Node.count += 1\n" +
 			"    def __del__(self):\n        Node.count -= 1\nfor _ in range(10):\n    Node()\nx = 0\nfor i in range(50):\n    x += i\nprint(Node.count, x)\n", "0 1225\n"},
+		{"sort.py", "import gc\nxs = [str(i) for i in range(8, 0, -1)]\nfor i in range(30):\n    pass\n" +
+			"def key(s):\n    gc.collect()\n    return int(s)\nxs.sort(key=key)\nfor i in range(30):\n    pass\nprint(xs)\n",
+			"['1', '2', '3', '4', '5', '6', '7', '8']\n"},
 	} {
 		t.Run(p.name, func(t *testing.T) {
 			got, r := runOptsProgram(t, p.name, p.src, Options{GCStress: true, GCStressVerify: true}, nil)

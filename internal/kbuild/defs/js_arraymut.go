@@ -93,19 +93,15 @@ func arrBarrier(b *kbuild.B, v *arrView, length, idx kbuild.V) {
 
 // arrBarrierCell is arrBarrier of the cell at ref.
 func arrBarrierCell(b *kbuild.B, ref, length, idx kbuild.V) {
-	mir := b.Load32(b.Const(0), mem.HdrSweepMirror)
-	b.If(b.NonZero(mir), func() {
-		tenure := b.Load32(mir, mem.CellHeaderSize+8)
-		b.If(b.And2(b.LtU(ref, tenure), b.Zero(b.And(b.Load8(ref, 1), b.Const(uint64(mem.FlagRemembered))))), func() {
-			b.Callback(coreout.CallBarrier, arrStateWord(b, idx, arrBar), length, arrUndefined(b), arrIndexPair(b, ref))
-		})
+	b.If(needsBarrier(b, ref), func() {
+		b.Callback(coreout.CallBarrier, arrStateWord(b, idx, arrBar), length, arrUndefined(b), arrIndexPair(b, ref))
 	})
 }
 
 // arrGrowCell replaces the elements cell of the array obj, whose first length slots are live, by a
 // cell that holds newLen: twice the capacity, at least 4 and newLen, bumped from the allocation
 // buffer with the format and the flags carried, the slots copied and a 16-byte cell's tail holes, as
-// growElements makes it. The array takes the new cell's ref, which a tenured array outside the
+// growElements makes it. The array takes the new cell's ref, which an old array outside the
 // remembered set has traced first (CallBarrier). v.elems is the new cell.
 func arrGrowCell(b *kbuild.B, v *arrView, obj, length, newLen kbuild.V) {
 	e := v.elems.Get()

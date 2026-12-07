@@ -11,11 +11,11 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// TestJSCoreArrayBarrier runs push, fill and unshift on an array whose cells lie below the tenure
-// boundary the machine code reads (a user array is young in a test VM, so the boundary is moved above
-// it): a store of a reference into the elements cell, and the new elements cell a push past the
-// capacity gives the array, ask for mem.Barrier of the cell it lands in (CallBarrier) before they
-// write, and then run through the builtin's host function to the same array as without it.
+// TestJSCoreArrayBarrier runs push, fill and unshift on an array whose cell is old (a user array is
+// young in a test VM, so the cell takes mem.FlagOld for the call): a store of a reference into the
+// elements cell, and the new elements cell a push past the capacity gives the array, ask for
+// mem.Barrier of the cell it lands in (CallBarrier) before they write, and then run through the
+// builtin's host function to the same array as without it.
 func TestJSCoreArrayBarrier(t *testing.T) {
 	const slack = "var a = [1, 2, 3, 'x']; a.push(5); a.pop(); a.pop()"
 	const full = "var a = [1, 2, 3, 'x']"
@@ -50,9 +50,7 @@ func TestJSCoreArrayBarrier(t *testing.T) {
 		if c.object {
 			cell = mem.Ref(a.Ref())
 		}
-		mirror := mem.Ref(vm.sweepMirrorRef)
-		boundary := vm.mem.ReadU32(mirror, 8)
-		vm.mem.WriteU32(mirror, 8, 1<<31-1)
+		vm.mem.Cell(cell).GCFlags |= mem.FlagOld
 		region := append([]value.Value{a, value.Undefined}, args...)
 		vm.mem.WriteUint64(mem.HdrCoreOut, uint64(coreout.InGo))
 		vm.mem.WriteUint64(mem.HdrCoreResume, 0)
@@ -64,7 +62,7 @@ func TestJSCoreArrayBarrier(t *testing.T) {
 		if got := mem.Ref(vm.mem.ReadUint64(mem.HdrCoreCallY + 8)); got != cell {
 			t.Fatalf("%s: the barrier is asked of cell %d, want %d", c.name, got, cell)
 		}
-		vm.mem.WriteU32(mirror, 8, boundary)
+		vm.mem.Cell(cell).GCFlags &^= mem.FlagOld
 		if _, err := c.host(vm, a, args); err != nil {
 			t.Fatal(err)
 		}

@@ -220,13 +220,8 @@ func (t *tmpl) hotSetProp(a, b, c uint16, s HotSite) {
 	t.a.emit(0x48, 0x83, 0xF9, value.KindString) // cmp rcx, KindString
 	plain := t.a.jLongCond(0x85)
 	t.a.patchRel32At(ref, t.a.label())
-	t.a.emit(0x8B, 0x8E) // mov ecx, [rsi+the sweep mirror's ref]
-	t.a.u32(mem.HdrSweepMirror)
-	t.a.emit(0x85, 0xC9) // test ecx, ecx
-	slow = append(slow, t.a.jLongCond(0x84))
-	t.a.emit(0x3B, 0x84, sibRCX) // cmp eax, [rsi+rcx+the tenure boundary]
-	t.a.u32(mem.CellHeaderSize + 8)
-	young := t.a.jLongCond(0x83)
+	t.a.emit(0xF6, 0x44, sibRAX, 1, mem.FlagOld) // test byte [rsi+rax+1], old
+	young := t.a.jLongCond(0x84)
 	t.a.emit(0xF6, 0x44, sibRAX, 1, mem.FlagRemembered) // test byte [rsi+rax+1], remembered
 	slow = append(slow, t.a.jLongCond(0x84))
 	t.a.patchRel32At(plain, t.a.label())

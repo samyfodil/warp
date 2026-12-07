@@ -252,6 +252,11 @@ func (m *Memory) Sweep() {
 	m.retireLAB()              // the scan needs the buffer's unallocated bytes sealed; the tail is the buffer again
 	liveBefore := m.liveHeap() // for the pacing decision at the end (the buffer is retired: this is heapNext-based)
 	m.markHi = m.heapNext()    // no cell, so no mark, lies at or above the retired frontier
+	var keep []span
+	if m.generational {
+		m.markPinnedOld()
+		keep = m.promoteYoung()
+	}
 	var oracle *Memory
 	if sweepOracle {
 		oracle = m.cloneForOracle()
@@ -259,14 +264,14 @@ func (m *Memory) Sweep() {
 	m.resetFreeList()
 	m.sweepBitmap()
 	m.minor = false
-	m.endCycle(nil)
+	m.endCycle(keep)
 	m.finishSweep(liveBefore)
 	m.reducerCollected(m.gcEnded, m.HeapSize())
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
 		oracle.minor = false
-		oracle.endCycle(nil)
+		oracle.endCycle(keep)
 		oracle.finishSweep(liveBefore)
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)

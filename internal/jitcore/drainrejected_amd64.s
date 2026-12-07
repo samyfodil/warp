@@ -14,14 +14,10 @@ TEXT ·drainRejected(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  gobail
 	CMPL const_hkPromState(R11), $0
 	JNE  pop
-	// BX: the tenure boundary; the promise young or remembered; R12 its reactions' head, DX the
+	// The promise young or remembered; R12 its reactions' head, DX the
 	// queue's tail once the job is off it, young or remembered when they join it.
-	MOVL const_hkSweepMirror(SI), BX
-	TESTL BX, BX
-	JEQ  gobail
-	MOVL const_hkTenure(SI)(BX*1), BX
-	CMPL R9, BX
-	JCC  pyoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JEQ  pyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(R11)
 	JEQ  gobail
 pyoung:
@@ -35,8 +31,8 @@ qtail:
 	JEQ  pop
 	TESTL DX, DX
 	JEQ  pop
-	CMPL DX, BX
-	JCC  pop
+	TESTB $const_hkOld, const_hkGCFlags(SI)(DX*1)
+	JEQ  pop
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(DX*1)
 	JEQ  gobail
 pop:

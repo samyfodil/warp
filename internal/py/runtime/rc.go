@@ -77,7 +77,7 @@ func (r *Runtime) revive(c mem.Ref) {
 		}
 		*r.m.CellPrefixWord(c) = *r.m.CellPrefixWord(c)&^rcDead + rcOne
 		if r.m.Generational() {
-			r.m.Mark(c) // unmarked as it died (forgetDead)
+			r.m.MakeOld(c) // unmarked as it died (forgetDead)
 		}
 		r.m.Barrier(c) // what it holds without a count was forgotten as it died
 		r.forChildren(c, func(v Value) {

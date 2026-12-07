@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -170,18 +169,16 @@ func (r *Runtime) markUncounted(c mem.Ref) {
 	r.uncounted = vals[:0]
 }
 
+// minorVerifyDue says whether this minor collection is one the stress option checks.
+func (r *Runtime) minorVerifyDue() bool {
+	return r.opts.GCStressVerify || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2
+}
+
 // verifyMinor is the stress option's check of a minor collection, before its sweep: what a full
 // marking from the roots reaches must be marked or pinned, else the sweep frees a cell an old one
 // still names. It panics naming the cells that hold the first such cell.
 func (r *Runtime) verifyMinor(roots func()) {
-	pre, preWeak := r.m.SaveMarks(), slices.Clone(r.tracer.Weak)
-	r.m.ClearMarks()
-	roots()
-	r.tracer.Drain()
-	post := r.m.SaveMarks()
-	r.m.RestoreMarks(pre)
-	r.tracer.Weak = append(r.tracer.Weak[:0], preWeak...)
-	if c, ok := r.m.Unkept(post); ok {
+	if c, ok := r.tracer.VerifyMinor(roots); ok {
 		panic(fmt.Sprintf("py: a minor collection would free cell %d (tag %d) the roots reach, held by%s: a store into an old cell skipped the write barrier",
 			c, r.m.Cell(c).Tag, r.youngHolders(c)))
 	}
@@ -189,31 +186,14 @@ func (r *Runtime) verifyMinor(roots func()) {
 
 // youngHolders describes the marked cells that hold c, for verifyMinor's report.
 func (r *Runtime) youngHolders(c mem.Ref) string {
-	var b strings.Builder
-	n := 0
-	r.m.Walk(func(ref mem.Ref, h *mem.CellHeader) bool {
-		if h.Tag == mem.TagFree || !r.m.IsMarked(ref) {
-			return true
-		}
-		held := false
-		r.forChildrenV(ref, func(v value.Value) {
-			if v.Payload == uint64(c) && v.Kind != value.KindMissing {
-				held = true
-			}
-		})
-		if h.Tag == value.TagObject {
-			if in := mem.Ref(r.heap.ObjInternal(uint32(ref))); in == c {
-				held = true
-			}
-		}
-		if held {
-			fmt.Fprintf(&b, " cell %d (tag %d, prefix %#x, remembered %v)", ref, h.Tag, *r.m.CellPrefixWord(ref), h.GCFlags&mem.FlagRemembered != 0)
-			n++
-		}
-		return n < 4
-	})
-	if n == 0 {
+	holders := r.tracer.Holders(c, 4)
+	if len(holders) == 0 {
 		return " no marked cell"
+	}
+	var b strings.Builder
+	for _, ref := range holders {
+		h := r.m.Cell(ref)
+		fmt.Fprintf(&b, " cell %d (tag %d, prefix %#x, remembered %v)", ref, h.Tag, *r.m.CellPrefixWord(ref), h.GCFlags&mem.FlagRemembered != 0)
 	}
 	return b.String()
 }

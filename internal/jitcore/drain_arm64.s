@@ -202,8 +202,8 @@ ppopped:
 	STP  (R9, R10), const_hkContinuation(R1)
 	STP  (R21, R22), const_hkDrainResult(R20)
 settle:
-	// Fulfill the derived promise R6 with (R21, R22), a value no then is read of, unless settled; a
-	// tenured promise or job-queue tail outside the remembered set goes to Go (mem.Barrier).
+	// Fulfill the derived promise R6 with (R21, R22), a value no then is read of, unless settled; an
+	// old promise or job-queue tail outside the remembered set goes to Go (mem.Barrier).
 	CMP  $const_hkKindObject, R21
 	BEQ  adopt
 	CMP  $const_hkKindFunction, R21
@@ -212,12 +212,9 @@ fulfill:
 	ADD  R6, R1, R7
 	MOVWU const_hkPromState(R7), R9
 	CBNZW R9, loop
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZ  R14, returned
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R6
-	BHS  dok
+	ADD  R6, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, dok
 	MOVBU const_hkGCFlags(R7), R9
 	TBZ  $const_hkRememberedBit, R9, returned
 dok:
@@ -225,8 +222,9 @@ dok:
 	MOVWU const_hkJobTail(R1), R10
 	CBZ  R9, write
 	CBZ  R10, write
-	CMP  R14, R10
-	BHS  write
+	ADD  R10, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, write
 	ADD  R10, R1, R11
 	MOVBU const_hkGCFlags(R11), R11
 	TBZ  $const_hkRememberedBit, R11, returned

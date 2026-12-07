@@ -198,19 +198,9 @@ func (t *tmpl) hotSetProp(a, b, c uint16, s HotSite) {
 	t.a.cmpXImm(12, value.KindString)
 	plain := t.a.bCond(condNE)
 	t.a.patchBCond(ref, len(t.a.buf))
-	t.a.ldrW(13, regArena, mem.HdrSweepMirror)
-	t.a.cmpXImm(13, 0)
-	slow = append(slow, t.a.bCond(condEQ))
-	t.a.addX(13, 13, regArena)
-	t.a.ldrW(13, 13, mem.CellHeaderSize+8) // the tenure boundary
-	t.a.emit32(0x6B0D015F)                 // cmp w10, w13
-	young := t.a.bCond(condHS)
 	t.a.emit32(0x3940056D) // ldrb w13, [x11, #1]: the cell's collector flags
-	t.a.movz(14, uint16(mem.FlagRemembered), 0)
-	t.a.emit32(0x6A0E01BF) // tst w13, w14
-	slow = append(slow, t.a.bCond(condEQ))
+	t.oldUnremembered(&slow)
 	t.a.patchBCond(plain, len(t.a.buf))
-	t.a.patchBCond(young, len(t.a.buf))
 	// Two words, as the slot was written: a 16-byte load of two 8-byte stores would not forward.
 	t.ldrAbs(13, regWindow, t.slot(c))
 	t.ldrAbs(14, regWindow, t.slot(c)+payloadOff)

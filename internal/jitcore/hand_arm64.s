@@ -859,7 +859,7 @@ handoff:
 	HANDOFF
 
 // STOREBOX stores the slot at address R11 into the box whose ref is in R13 and address in R14: in
-// place for a value that is not a reference, or into a box born after the tenured prefix
+// place for a value that is not a reference, or into a young box
 // (mem.Barrier); otherwise it hands off.
 #define STOREBOX \
 	MOVD (R11), R15; \
@@ -872,12 +872,9 @@ store: \
 	STP  (R15, R12), const_hkBody(R14); \
 	JMP  (R17); \
 young: \
-	MOVWU const_hkSweepMirror(R1), R15; \
-	CBZ  R15, handoff; \
-	ADD  R15, R1, R15; \
-	MOVWU const_hkTenure(R15), R15; \
-	CMP  R15, R13; \
-	BHS  store; \
+	ADD  R13, R1, R15; \
+	MOVBU const_hkGCFlags(R15), R15; \
+	TBZ  $const_hkOldBit, R15, store; \
 	MOVBU const_hkGCFlags(R14), R15; \
 	TBNZ $const_hkRememberedBit, R15, store; \
 handoff: \
@@ -2664,12 +2661,9 @@ place:
 	// R7: where the entry goes.
 	CMP  R8, R6
 	BHS  ext
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R3
-	BHS  direct
+	ADD  R3, R1, R13
+	MOVBU const_hkGCFlags(R13), R13
+	TBZ  $const_hkOldBit, R13, direct
 	MOVBU const_hkGCFlags(R4), R13
 	TBZ  $const_hkRememberedBit, R13, handoff
 direct:
@@ -2680,12 +2674,8 @@ direct:
 	B    write
 ext:
 	// The entry's extension cell: block (count-capacity)/ExtProps of the chain, slot the rest.
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R3
-	BLO  handoff
+	MOVBU const_hkGCFlags(R4), R13
+	TBNZ $const_hkOldBit, R13, handoff
 	SUB  R8, R6, R13
 	LSR  $3, R13, R14
 	AND  $7, R13, R16
@@ -3894,12 +3884,9 @@ present:
 	CMP  $const_hkKindString, R4
 	BNE  holey
 young:
-	MOVWU const_hkSweepMirror(R1), R4
-	CBZ  R4, handoff
-	ADD  R4, R1, R4
-	MOVWU const_hkTenure(R4), R4
-	CMP  R4, R3
-	BHS  holey
+	ADD  R3, R1, R4
+	MOVBU const_hkGCFlags(R4), R4
+	TBZ  $const_hkOldBit, R4, holey
 	ADD  R3, R1, R4
 	MOVBU const_hkGCFlags(R4), R4
 	TBZ  $const_hkRememberedBit, R4, handoff
@@ -4375,12 +4362,9 @@ write:
 	CMP  $const_hkKindString, R13
 	BNE  store
 young:
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R11
-	BHS  store
+	ADD  R11, R1, R13
+	MOVBU const_hkGCFlags(R13), R13
+	TBZ  $const_hkOldBit, R13, store
 	ADD  R11, R1, R13
 	MOVBU const_hkGCFlags(R13), R13
 	TBZ  $const_hkRememberedBit, R13, handoff
@@ -4543,15 +4527,10 @@ append:
 	MOVD $const_hkPropEntry, R8
 	UDIV R8, R13, R8
 room:
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
 	CMP  R8, R6
 	BHS  ext
-	CMP  R13, R3
-	BHS  direct
 	MOVBU const_hkGCFlags(R4), R13
+	TBZ  $const_hkOldBit, R13, direct
 	TBZ  $const_hkRememberedBit, R13, handoff
 direct:
 	MOVD $const_hkPropEntry, R14
@@ -4561,8 +4540,8 @@ direct:
 ext:
 	// Block (count-capacity)/ExtProps of the chain (R14), slot the rest (R16); R11 walks the chain,
 	// R15 the offset of the word naming the next cell.
-	CMP  R13, R3
-	BLO  handoff
+	MOVBU const_hkGCFlags(R4), R13
+	TBNZ $const_hkOldBit, R13, handoff
 	SUB  R8, R6, R13
 	LSR  $3, R13, R14
 	AND  $7, R13, R16
@@ -5266,14 +5245,8 @@ hit:
 	// nothing to write.
 	CMP  $const_hkHTMapStride, R6
 	BNE  this
-	MOVWU const_hkSweepMirror(R1), R4
-	CBZ  R4, handoff
-	ADD  R4, R1, R4
-	MOVWU const_hkTenure(R4), R4
-	SUB  R1, R5, R13
-	CMP  R4, R13
-	BHS  setyoung
 	MOVBU const_hkGCFlags(R5), R4
+	TBZ  $const_hkOldBit, R4, setyoung
 	TBZ  $const_hkRememberedBit, R4, handoff
 setyoung:
 	ADD  $16, R15, R15
@@ -5321,14 +5294,8 @@ append:
 	MOVWU const_hkHTDataCap(R5), R4
 	CMP  R4, R8
 	BHS  handoff
-	MOVWU const_hkSweepMirror(R1), R4
-	CBZ  R4, handoff
-	ADD  R4, R1, R4
-	MOVWU const_hkTenure(R4), R4
-	SUB  R1, R5, R13
-	CMP  R4, R13
-	BHS  addyoung
 	MOVBU const_hkGCFlags(R5), R4
+	TBZ  $const_hkOldBit, R4, addyoung
 	TBZ  $const_hkRememberedBit, R4, handoff
 addyoung:
 	MADD R6, R7, R8, R15
@@ -7519,7 +7486,7 @@ handoff:
 // promise's object and cell and the reaction bumped from the allocation buffer, the reaction joining
 // the promise's list while it is pending and the job queue once it is settled, the promise handled
 // from then on. A rejected promise not yet handled (the host's rejection tracking), a tail or promise
-// a tenured cell outside the remembered set (mem.Barrier), a full buffer and anything else hand off.
+// an old cell outside the remembered set (mem.Barrier), a full buffer and anything else hand off.
 TEXT ·handPromiseThen(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD (R3), R4
 	CMP  $const_hkKindObject, R4
@@ -7541,18 +7508,12 @@ TEXT ·handPromiseThen(SB), NOSPLIT|NOFRAME, $0-0
 	AND  $0xFF, R10, R6
 	CMP  $const_hkTagPromise, R6
 	BNE  handoff
-	// R14: the tenure boundary.
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZ  R14, handoff
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
 	MOVWU const_hkPromState(R8), R6
 	CBNZ R6, settled
 	// Pending: R11 the promise's tail word, written with its head word.
 	ADD  $const_hkPromTail, R7, R11
-	CMP  R14, R7
-	BHS  tail
 	MOVBU const_hkGCFlags(R8), R6
+	TBZ  $const_hkOldBit, R6, tail
 	TBZ  $const_hkRememberedBit, R6, handoff
 	B    tail
 settled:
@@ -7568,10 +7529,9 @@ tail:
 	// R12: the tail, whose next word takes the reaction.
 	MOVWU (R1)(R11), R12
 	CBZ  R12, alloc
-	CMP  R14, R12
-	BHS  alloc
 	ADD  R12, R1, R6
 	MOVBU const_hkGCFlags(R6), R6
+	TBZ  $const_hkOldBit, R6, alloc
 	TBZ  $const_hkRememberedBit, R6, handoff
 alloc:
 	// R13: the derived promise's object, R15 its cell, R5 the reaction.
@@ -8317,8 +8277,8 @@ handoff:
 // capacity, at least 4, bumped from the allocation buffer with the format and flags carried, the
 // elements copied and a 16-byte cell's tail holes. The new length is the out slot's answer. An empty
 // array's first element drops the indexed-prototype memo (mem.HdrIdxFreeProto), as growElemLength
-// does: the array may be a prototype. A sparse array (a length past the capacity), a reference into a
-// tenured cell outside the remembered set, an int32 cell, a full buffer and everything else hand off.
+// does: the array may be a prototype. A sparse array (a length past the capacity), a reference into an
+// old cell outside the remembered set, an int32 cell, a full buffer and everything else hand off.
 TEXT ·handAppend(SB), NOSPLIT|NOFRAME, $0-0
 	// R5: the array's address, R6 its elements, R7 theirs.
 	ADD  R4, R1, R5
@@ -8389,12 +8349,9 @@ fmt:
 	CMP  $const_hkKindString, R12
 	BNE  store
 ref:
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, handoff
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
-	CMP  R15, R6
-	BHS  store
+	ADD  R6, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, store
 	MOVBU const_hkGCFlags(R7), R15
 	TBZ  $const_hkRememberedBit, R15, handoff
 store:
@@ -8423,12 +8380,9 @@ answer:
 	JMP  (R17)
 grow:
 	// The array takes the new cell's ref: a young or remembered array.
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, handoff
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
-	CMP  R15, R4
-	BHS  young
+	ADD  R4, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, young
 	MOVBU const_hkGCFlags(R5), R15
 	TBZ  $const_hkRememberedBit, R15, handoff
 young:
@@ -8524,12 +8478,9 @@ store:
 	STP  (R15, R12), const_hkCtxSlots(R10)
 	JMP  (R17)
 young:
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, handoff
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
-	CMP  R15, R13
-	BHS  store
+	ADD  R13, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, store
 	MOVBU const_hkGCFlags(R14), R15
 	TBNZ $const_hkRememberedBit, R15, store
 handoff:
@@ -9228,12 +9179,9 @@ place:
 	// R7: where the entry goes.
 	CMP  R8, R6
 	BHS  ext
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R3
-	BHS  direct
+	ADD  R3, R1, R13
+	MOVBU const_hkGCFlags(R13), R13
+	TBZ  $const_hkOldBit, R13, direct
 	MOVBU const_hkGCFlags(R4), R13
 	TBZ  $const_hkRememberedBit, R13, handoff
 direct:
@@ -9244,12 +9192,8 @@ direct:
 	B    write
 ext:
 	// The entry's extension cell: block (count-capacity)/ExtProps of the chain, slot the rest.
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R3
-	BLO  handoff
+	MOVBU const_hkGCFlags(R4), R13
+	TBNZ $const_hkOldBit, R13, handoff
 	SUB  R8, R6, R13
 	LSR  $3, R13, R14
 	AND  $7, R13, R16
@@ -9488,12 +9432,9 @@ found:
 	MOVWU 4(R7), R13
 	TST  $const_hkPropConfigurable, R13
 	BEQ  handoff
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R4
-	BHS  gated
+	ADD  R4, R1, R13
+	MOVBU const_hkGCFlags(R13), R13
+	TBZ  $const_hkOldBit, R13, gated
 	MOVBU const_hkGCFlags(R3), R13
 	TBZ  $const_hkRememberedBit, R13, handoff
 gated:
@@ -9844,8 +9785,8 @@ handoff:
 // handListAppend: list.append(x) of one argument on a Python list (KList) with room in its elements
 // cell, as the PyListAppend template appends: the element counted one reference more, over the
 // uncounted hole past the end, and the length one more; the answer is None. A full list (it grows into
-// a new cell), a dead object (which counting would revive), another count of arguments and any other
-// receiver hand off.
+// a new cell), an old elements cell (Go stores into it through mem.Barrier), a dead object (which
+// counting would revive), another count of arguments and any other receiver hand off.
 TEXT ·handListAppend(SB), NOSPLIT|NOFRAME, $0-0
 	LSR  $32, R9, R4
 	AND  $0xFFFF, R4, R4
@@ -9862,6 +9803,8 @@ TEXT ·handListAppend(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkElemCap(R5), R7
 	CMP  R7, R6
 	BHS  handoff
+	MOVBU const_hkGCFlags(R5), R10
+	TBNZ $const_hkOldBit, R10, handoff
 	LSL  $4, R6, R8
 	ADD  R5, R8, R8
 	ADD  $const_hkElemSlots, R8, R8
@@ -10003,13 +9946,9 @@ target:
 	CMP  $const_hkKindObject, R13
 	BNE  handoff
 	MOVWU 8(R10), R3
-	MOVWU const_hkSweepMirror(R1), R13
-	CBZ  R13, handoff
-	ADD  R13, R1, R13
-	MOVWU const_hkTenure(R13), R13
-	CMP  R13, R3
-	BLO  handoff
 	ADD  R3, R1, R3
+	MOVBU const_hkGCFlags(R3), R13
+	TBNZ $const_hkOldBit, R13, handoff
 	MOVWU const_hkObjCount(R3), R12
 	CMP  $const_hkDirectProps, R12
 	BHI  handoff
@@ -10900,12 +10839,9 @@ builtin:
 	MOVWU const_hkBody(R14), R13
 	CBZ  R13, handoff
 	ADD  R13, R1, R5
-	MOVWU const_hkSweepMirror(R1), R6
-	CBZ  R6, handoff
-	ADD  R6, R1, R6
-	MOVWU const_hkTenure(R6), R6
-	CMP  R6, R13
-	BHS  brand
+	ADD  R13, R1, R6
+	MOVBU const_hkGCFlags(R6), R6
+	TBZ  $const_hkOldBit, R6, brand
 	MOVBU const_hkGCFlags(R5), R6
 	TBZ  $const_hkRememberedBit, R6, handoff
 brand:
@@ -12349,7 +12285,7 @@ handoff:
 // extensible array whose length is writable, its elements 16-byte slots: they go at its length, a
 // holey source marking the target holey and an unboxed double source's elements becoming Numbers, and
 // the length grows by their count. A full cell is regrown first as handAppend regrows: twice the
-// capacity, at least the new length and at least 4. A reference into a tenured cell outside the
+// capacity, at least the new length and at least 4. A reference into an old cell outside the
 // remembered set, a full buffer and everything else hand off before anything is written.
 TEXT ·handAppendSpread(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
@@ -12484,12 +12420,9 @@ fmtok:
 	BHI  grow
 	// In place: a holey source's references only into a young or remembered cell.
 	TBZ  $0, R5, inplace
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, handoff
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
-	CMP  R15, R8
-	BHS  inplace
+	ADD  R8, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, inplace
 	MOVBU const_hkGCFlags(R9), R15
 	TBZ  $const_hkRememberedBit, R15, handoff
 inplace:
@@ -12501,12 +12434,9 @@ inplace:
 	B    copy
 grow:
 	// The array takes the new cell's ref: a young or remembered array.
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, handoff
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
-	CMP  R15, R6
-	BHS  young
+	ADD  R6, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, young
 	MOVBU const_hkGCFlags(R7), R15
 	TBZ  $const_hkRememberedBit, R15, handoff
 young:
@@ -13894,7 +13824,7 @@ handoff:
 // joining the job queue, the answer undefined; a resolve with a plain promise queues its
 // PromiseResolveThenableJob. A resolve with any other object (its then is read), a reject of
 // a promise not yet handled (the host's rejection tracking), promise hooks (no protector) and a
-// promise or queue tail a tenured cell outside the remembered set (mem.Barrier) hand off.
+// promise or queue tail an old cell outside the remembered set (mem.Barrier) hand off.
 TEXT ·handResolveFn(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkPromiseProto(R1), R7
 	CBZ  R7, handoff
@@ -13984,14 +13914,9 @@ adopt:
 	// R13: the job queue's tail, young or remembered.
 	MOVWU const_hkJobTail(R1), R13
 	CBZW R13, rnew
-	MOVWU const_hkSweepMirror(R1), R7
-	CBZW R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkTenure(R7), R7
-	CMP  R7, R13
-	BHS  rnew
 	ADD  R13, R1, R7
 	MOVBU const_hkGCFlags(R7), R7
+	TBZ  $const_hkOldBit, R7, rnew
 	TBZ  $const_hkRememberedBit, R7, handoff
 rnew:
 	// R4: the reaction, R10 its address: of no source, settling the promise, then and v its
@@ -14028,14 +13953,11 @@ rejecting:
 	TST  R7, R10
 	BEQ  handoff
 barrier:
-	// R7: the tenure boundary; the promise young or remembered; R4 its reactions' head, R13 the job
-	// queue's tail, young or remembered when they join it.
-	MOVWU const_hkSweepMirror(R1), R7
-	CBZ  R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkTenure(R7), R7
-	CMP  R7, R8
-	BHS  pyoung
+	// The promise young or remembered; R4 its reactions' head, R13 the job queue's tail, young or
+	// remembered when they join it.
+	ADD  R8, R1, R7
+	MOVBU const_hkGCFlags(R7), R7
+	TBZ  $const_hkOldBit, R7, pyoung
 	MOVBU const_hkGCFlags(R5), R4
 	TBZ  $const_hkRememberedBit, R4, handoff
 pyoung:
@@ -14043,10 +13965,9 @@ pyoung:
 	MOVWU const_hkJobTail(R1), R13
 	CBZ  R4, commit
 	CBZ  R13, commit
-	CMP  R7, R13
-	BHS  commit
 	ADD  R13, R1, R6
 	MOVBU const_hkGCFlags(R6), R6
+	TBZ  $const_hkOldBit, R6, commit
 	TBZ  $const_hkRememberedBit, R6, handoff
 commit:
 	MOVD $const_hkKindBool, R6
@@ -14586,13 +14507,12 @@ handoff:
 	MOVWU const_hkPromState(cell), t; \
 	CBNZW t, handoff
 
-// SREMEMBERED hands off when the cell whose ref is ref is tenured (below the boundary bound) and not
-// in the remembered set (mem.Barrier); t is scratch.
-#define SREMEMBERED(ref, bound, t) \
-	CMP  bound, ref; \
-	BHS  4(PC); \
+// SREMEMBERED hands off when the cell whose ref is ref is old and not in the remembered set
+// (mem.Barrier); t is scratch.
+#define SREMEMBERED(ref, t) \
 	ADD  ref, R1, t; \
 	MOVBU const_hkGCFlags(t), t; \
+	TBZ  $const_hkOldBit, t, 2(PC); \
 	TBZ  $const_hkRememberedBit, t, handoff
 
 // handSinkWrote: a writable stream controller's steps when its sink's write fulfills
@@ -14730,23 +14650,19 @@ ready:
 	MOVWU 8(R8), R5
 	SPROMISE(R5, R3, R11)
 barrier:
-	// R7: the tenure boundary. The promises young or remembered, and the job queue's tail each one's
+	// The promises young or remembered, and the job queue's tail each one's
 	// reactions join (the queue's, then the write's last reaction), R5.
-	MOVWU const_hkSweepMirror(R1), R7
-	CBZ  R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkTenure(R7), R7
 	SUB  R1, R14, R11
-	SREMEMBERED(R11, R7, R12)
+	SREMEMBERED(R11, R12)
 	CBZ  R3, wtail
 	SUB  R1, R3, R11
-	SREMEMBERED(R11, R7, R12)
+	SREMEMBERED(R11, R12)
 wtail:
 	MOVWU const_hkJobTail(R1), R5
 	MOVWU const_hkPromHead(R14), R11
 	CBZ  R11, rtail
 	CBZ  R5, wlast
-	SREMEMBERED(R5, R7, R12)
+	SREMEMBERED(R5, R12)
 wlast:
 	MOVWU const_hkPromTail(R14), R5
 rtail:
@@ -14754,7 +14670,7 @@ rtail:
 	MOVWU const_hkPromHead(R3), R11
 	CBZ  R11, commit
 	CBZ  R5, commit
-	SREMEMBERED(R5, R7, R12)
+	SREMEMBERED(R5, R12)
 commit:
 	// The write no longer in flight, the queue empty (its slots holes, its length, head and count 0,
 	// its total F1), the stream's flags.
@@ -15095,7 +15011,7 @@ handoff:
 	HANDOFF
 
 // handSlotSet: the box an accessor's setter closes over (VM.NewSlotAccessor) = the first argument,
-// undefined when none; the answer undefined. A ref into a tenured box outside the remembered set
+// undefined when none; the answer undefined. A ref into an old box outside the remembered set
 // hands off (mem.Barrier).
 TEXT ·handSlotSet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVD $const_hkKindUndef, R6
@@ -15117,12 +15033,9 @@ store:
 	STP  (R6, ZR), (R4)
 	JMP  (R17)
 young:
-	MOVWU const_hkSweepMirror(R1), R8
-	CBZ  R8, handoff
-	ADD  R8, R1, R8
-	MOVWU const_hkTenure(R8), R8
-	CMP  R8, R4
-	BHS  store
+	ADD  R4, R1, R8
+	MOVBU const_hkGCFlags(R8), R8
+	TBZ  $const_hkOldBit, R8, store
 	MOVBU const_hkGCFlags(R5), R8
 	TBNZ $const_hkRememberedBit, R8, store
 handoff:
@@ -15132,7 +15045,7 @@ handoff:
 // appended to the queue (data slot 1, an array of 16-byte slots with room for three more) with
 // undefined arguments and the continuation-preserved data (mem.HdrContinuation), as
 // VM.QueueCallback does; the answer undefined. Another argument count, a non-function, a full queue,
-// data the slots cannot hold as it is and a queue tenured outside the remembered set hand off.
+// data the slots cannot hold as it is and an old queue outside the remembered set hand off.
 TEXT ·handQueueCallback(SB), NOSPLIT|NOFRAME, $0-0
 	LSR  $32, R9, R5
 	AND  $0xFFFF, R5, R5
@@ -15169,12 +15082,9 @@ TEXT ·handQueueCallback(SB), NOSPLIT|NOFRAME, $0-0
 	CMP  $const_hkKindSmi, R14
 	BEQ  handoff
 	// The callback is a reference: a young or remembered cell only.
-	MOVWU const_hkSweepMirror(R1), R7
-	CBZ  R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkTenure(R7), R7
-	CMP  R7, R8
-	BHS  store
+	ADD  R8, R1, R7
+	MOVBU const_hkGCFlags(R7), R7
+	TBZ  $const_hkOldBit, R7, store
 	MOVBU const_hkGCFlags(R11), R7
 	TBZ  $const_hkRememberedBit, R7, handoff
 store:
@@ -15208,7 +15118,7 @@ handoff:
 // current), as runBoundReaction's handler does it in Go. The answer is undefined; a state shutting
 // down (bit data[2]) answers at once. The new promise's object and cell and the reaction are bumped
 // from the allocation buffer. A queue with chunks, a closed or errored stream, no requests array, a
-// full one, another pull, a promise or cell tenured outside the remembered set (as handResolveFn),
+// full one, another pull, an old promise or cell outside the remembered set (as handResolveFn),
 // a full buffer and anything else hand off with nothing written.
 TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkPromiseProto(R1), R5
@@ -15281,12 +15191,8 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	FMOVD 8(R9), F1
 	FCMPD F1, F0
 	BNE  handoff
-	// R3: the tenure boundary. R9: the requests array's elements cell, room for one more, young or
+	// R9: the requests array's elements cell, room for one more, young or
 	// remembered; the count a Number.
-	MOVWU const_hkSweepMirror(R1), R3
-	CBZ  R3, handoff
-	ADD  R3, R1, R3
-	MOVWU const_hkTenure(R3), R3
 	SDATA(200, R7)
 	SFIELD(R11, R7, R8, R9)
 	SKIND(R8, const_hkKindObject, R9)
@@ -15294,7 +15200,7 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	ADD  R9, R1, R9
 	MOVWU const_hkObjInt(R9), R9
 	CBZW R9, handoff
-	SREMEMBERED(R9, R3, R7)
+	SREMEMBERED(R9, R7)
 	ADD  R9, R1, R9
 	MOVBU (R9), R7
 	CMP  $const_hkTagElements, R7
@@ -15341,7 +15247,7 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU 8(R8), R7
 	SFIELDS(R7, R13, R8, R6)
 	SUB  R1, R8, R7
-	SREMEMBERED(R7, R3, R6)
+	SREMEMBERED(R7, R6)
 	SDATA(24, R7)
 	SFIELD(R8, R7, R6, R13)
 	MOVD (R6), R13
@@ -15359,12 +15265,12 @@ TEXT ·handPipeRead(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU 8(R6), R7
 	SPROMISE(R7, R13, R6)
 	SUB  R1, R13, R7
-	SREMEMBERED(R7, R3, R6)
+	SREMEMBERED(R7, R6)
 	MOVWU const_hkPromHead(R13), R7
 	CBZ  R7, room
 	MOVWU const_hkJobTail(R1), R7
 	CBZ  R7, room
-	SREMEMBERED(R7, R3, R6)
+	SREMEMBERED(R7, R6)
 room:
 	MOVD const_hkHeapNext(R1), R7
 	ADD  $(const_hkExoObjTotal+const_hkPromTotal+const_hkReactTotal), R7, R7
@@ -15507,7 +15413,7 @@ handoff:
 // handQueueJob: a callable job's enqueue (js.FastQueueJob, node's queueMicrotask): its one argument,
 // a function, queued as runtime.VM.QueueJob queues it, a value.ReactCallback reaction under the
 // continuation-preserved data current; the answer undefined. Another argument count, a non-function,
-// a full young generation and a job-queue tail tenured outside the remembered set hand off.
+// a full young generation and an old job-queue tail outside the remembered set hand off.
 TEXT ·handQueueJob(SB), NOSPLIT|NOFRAME, $0-0
 	LSR  $32, R9, R5
 	AND  $0xFFFF, R5, R5
@@ -15519,14 +15425,9 @@ TEXT ·handQueueJob(SB), NOSPLIT|NOFRAME, $0-0
 	// R13: the job queue's tail, young or remembered.
 	MOVWU const_hkJobTail(R1), R13
 	CBZW R13, alloc
-	MOVWU const_hkSweepMirror(R1), R7
-	CBZW R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkTenure(R7), R7
-	CMP  R7, R13
-	BHS  alloc
 	ADD  R13, R1, R7
 	MOVBU const_hkGCFlags(R7), R7
+	TBZ  $const_hkOldBit, R7, alloc
 	TBZ  $const_hkRememberedBit, R7, handoff
 alloc:
 	// R8: the reaction, R10 its address.
@@ -15620,23 +15521,19 @@ TEXT ·handSinkClosed(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU 8(R8), R5
 	SPROMISE(R5, R3, R11)
 barrier:
-	// R7: the tenure boundary. The promises young or remembered, and the job queue's tail each one's
+	// The promises young or remembered, and the job queue's tail each one's
 	// reactions join (the queue's, then the close's last reaction), R5.
-	MOVWU const_hkSweepMirror(R1), R7
-	CBZ  R7, handoff
-	ADD  R7, R1, R7
-	MOVWU const_hkTenure(R7), R7
 	SUB  R1, R14, R11
-	SREMEMBERED(R11, R7, R12)
+	SREMEMBERED(R11, R12)
 	CBZ  R3, ctail
 	SUB  R1, R3, R11
-	SREMEMBERED(R11, R7, R12)
+	SREMEMBERED(R11, R12)
 ctail:
 	MOVWU const_hkJobTail(R1), R5
 	MOVWU const_hkPromHead(R14), R11
 	CBZ  R11, wtail
 	CBZ  R5, clast
-	SREMEMBERED(R5, R7, R12)
+	SREMEMBERED(R5, R12)
 clast:
 	MOVWU const_hkPromTail(R14), R5
 wtail:
@@ -15644,7 +15541,7 @@ wtail:
 	MOVWU const_hkPromHead(R3), R11
 	CBZ  R11, commit
 	CBZ  R5, commit
-	SREMEMBERED(R5, R7, R12)
+	SREMEMBERED(R5, R12)
 commit:
 	// The close no longer in flight, the stream closed.
 	SDATA(24, R7)

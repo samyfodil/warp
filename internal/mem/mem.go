@@ -43,7 +43,7 @@ const MaxCap = 1 << 32
 // CellHeader is the 8-byte prefix of every heap cell.
 //
 //	Tag     — caller-defined type byte; TagFree (0) means the cell is on the free-list
-//	GCFlags — FlagRemembered (bit 2); the mark and pin bits are in side bitmaps, not here
+//	GCFlags — FlagOld, FlagPinned, FlagRemembered; the mark and pin bits are in side bitmaps
 //	Aux     — 16 caller-defined bits in the alignment padding (zero extra memory)
 //	Size    — total cell size including this header; keeps the heap walkable by size
 type CellHeader struct {
@@ -77,9 +77,17 @@ const CellPrefixSize = 8
 // GC flag bits stored in CellHeader.GCFlags. The mark and the pin live in the side bitmaps markBits
 // and pinBits (see Mark, Pin), so a sweep finds every live cell from the bitmaps alone; FlagPinned
 // repeats the pin for inline code, which reads no bitmap.
+//
+// FlagOld repeats a cell's being old for the write barrier, which tests the header of the cell it
+// stores into instead of a bitmap or a boundary: outside a collection a live cell has it when it is
+// in the sealed prefix (Tenure) or, in generational mode, marked. A collection sets it on the young
+// cells it marked (promoteYoung), Unmark clears it, and a full collection marks an old cell it keeps
+// only by its pin (markPinnedOld), so the cell stays old and the barrier still remembers what is
+// stored into it.
 const (
+	FlagOld        uint8 = 1 << 0 // the cell is old: a store of a young ref into it takes Barrier
 	FlagPinned     uint8 = 1 << 1 // the cell is pinned (Pin); inline code frees no such cell
-	FlagRemembered uint8 = 1 << 2 // tenured cell already in the remembered set (Barrier dedup); see Tenure
+	FlagRemembered uint8 = 1 << 2 // old cell already in the remembered set (Barrier dedup)
 )
 
 // Free-block flags, in a TagFree cell's GCFlags. flagSwept marks a block a sweep made, or the part of
@@ -224,10 +232,12 @@ type Memory struct {
 
 	// Generational mode (young.go): marks outlive a collection and a marked cell is old. young holds
 	// the blocks Go handed out since the last collection and frontierAtGC the frontier it left; minor
-	// is set between BeginMinor and SweepMinor.
+	// is set between BeginMinor and SweepMinor. demoted holds the old cells Unmark made young since:
+	// they lie outside the young spans, so a collection that marks one again makes it old by this list.
 	generational bool
 	minor        bool
 	young        []span
+	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
 
@@ -1237,6 +1247,13 @@ func (m *Memory) Tenure() {
 	m.freeBytes = 0
 	m.tenureBase = m.heapNext()
 	m.remembered = m.remembered[:0]
+	for off := m.heapBase; off < m.tenureBase; {
+		_, h, next := m.blockAt(off)
+		if h.Tag != TagFree {
+			h.GCFlags |= FlagOld
+		}
+		off = next
+	}
 	m.syncGCAttention() // the free-list's bytes became live
 }
 
@@ -1251,25 +1268,19 @@ func (m *Memory) TenureBase() Ref { return Ref(m.tenureBase) }
 // The null ref (0) reports true, which every caller treats as "nothing to do" — the same answer.
 func (m *Memory) IsTenured(ref Ref) bool { return uintptr(ref) < m.tenureBase }
 
-// Barrier is the tenured-write barrier: call it with the CELL ref about to receive (or that just
-// received) a possibly-ref-bearing store. A young target returns in two instructions; a tenured
-// target enters the remembered set once (FlagRemembered dedups), making it a permanent extra trace
-// root. Callers only pass heap cell refs — never stack/frame offsets, which would false-positive.
+// Barrier is the write barrier: call it with the CELL ref about to receive (or that just received)
+// a possibly-ref-bearing store. An old target (FlagOld) enters the remembered set once
+// (FlagRemembered dedups), and the next collection traces it as a root. Callers only pass heap cell
+// refs — never stack/frame offsets.
 func (m *Memory) Barrier(ref Ref) {
-	if uintptr(ref) < m.tenureBase || m.generational && m.IsMarked(ref) {
-		m.barrierSlow(ref)
-	}
-}
-
-func (m *Memory) barrierSlow(ref Ref) {
-	h := m.cellAt(uintptr(ref))
-	if h.GCFlags&FlagRemembered == 0 {
+	if h := m.cellAt(uintptr(ref)); h.GCFlags&(FlagOld|FlagRemembered) == FlagOld {
 		h.GCFlags |= FlagRemembered
 		m.remembered = append(m.remembered, ref)
 	}
 }
 
-// Remembered returns the tenured cells mutated since Tenure — the marker's extra trace roots.
+// Remembered returns the old cells stored into since the last collection — the marker's extra
+// trace roots.
 func (m *Memory) Remembered() []Ref { return m.remembered }
 
 // oomReserveMax bounds the OOM reserve (oomReserve), which is otherwise a 32nd of the cap.
