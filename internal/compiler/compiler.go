@@ -536,6 +536,9 @@ func (c *compiler) run(p *ast.Program) (err error) {
 	}()
 	c.envRoles = computeEnvRoles(p, c.evalEnv) // direct-eval: which functions participate in the env-record chain
 	c.captureIdx = newCaptureIndex(p)
+	// Reserve the functions the index counted, so a large program's table is not grown by appends,
+	// each a copy of all of it.
+	c.funcs = make([]funcEntry, 0, 1+int(c.captureIdx.funcs)+int(c.captureIdx.funcs)/8)
 	if p.Source != nil {
 		c.art.SourceName, c.art.Source = p.Source.Name, p.Source.Text // what FuncProto.Positions index
 	}

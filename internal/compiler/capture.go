@@ -42,6 +42,7 @@ type captureIndex struct {
 	span     map[any]idRange
 	stringed []bool // whether a numbered node's own code holds any string
 	next     int32
+	funcs    int32  // the functions, class constructors and class methods, each compiled to a function
 	cur      int32  // the node whose own code is being walked, -1 at the program's top level
 	suppress string // a declaration's own name, until its first occurrence (captureSet)
 }
@@ -65,14 +66,19 @@ func (x *captureIndex) VisitNode(n any) {
 	if n == nil {
 		return
 	}
-	switch n.(type) {
-	case *ast.FuncDecl, *ast.FuncLit, *ast.ClassDecl, *ast.ClassExpr:
-		x.number(n)
+	switch n := n.(type) {
+	case *ast.FuncDecl, *ast.FuncLit:
+		x.funcs++
+	case *ast.ClassExpr:
+		x.funcs += 1 + int32(len(n.Methods))
+	case *ast.ClassDecl: // its functions are its ClassExpr's
+	default:
+		if w, ok := n.(walkable); ok {
+			w.WalkChildren(x)
+		}
 		return
 	}
-	if w, ok := n.(walkable); ok {
-		w.WalkChildren(x)
-	}
+	x.number(n)
 }
 
 func (x *captureIndex) number(n any) {
