@@ -702,7 +702,7 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	notDict := t.a.bCond(condNE)
 	kernel := t.pyDictKernel(jitcore.GenPyDictHas, &s)
 	var missing, nohash []int
-	t.pyDictSlot(&s, &missing, &nohash)
+	t.pyDictSlot(&s, &missing, &nohash, false)
 	t.a.movz(13, 1, 0)
 	found := []int{t.a.bUncond()}
 	t.patchAll(nohash)
@@ -1051,8 +1051,9 @@ func (t *tmpl) pyDecRef(k, p byte) {
 // pyElemSlot finds the element a small int index in X12 names in the list (or, with tuples, the tuple)
 // of kind X9 and payload X11, the index's kind in X10: X14 is then the element slot's address less
 // pyElemKind. A negative index counts from the end; any other container or index, or an index out of
-// range, joins slow. It uses X15.
-func (t *tmpl) pyElemSlot(s *pySlow, tuples bool) {
+// range, joins slow, and for a store so does an old elements cell (Go stores through the barrier). It
+// uses X15.
+func (t *tmpl) pyElemSlot(s *pySlow, tuples, store bool) {
 	t.a.cmpXImm(10, uint32(model.KInt))
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.a.cmpXImm(9, uint32(model.KList))
@@ -1071,6 +1072,11 @@ func (t *tmpl) pyElemSlot(s *pySlow, tuples bool) {
 	t.a.addX(14, regArena, 11)
 	t.a.ldrW(14, 14, mem.CellHeaderSize+value.ObjInternalOff)
 	t.a.addX(14, regArena, 14)
+	if store {
+		t.a.emit32(0x394005CF) // ldrb w15, [x14, #1]: the cell's collector flags
+		t.a.emit32(0x720001FF) // tst w15, #FlagOld
+		s.conds = append(s.conds, t.a.bCond(condNE))
+	}
 	if elems >= 0 {
 		t.a.patchBUncond(elems, len(t.a.buf))
 	}

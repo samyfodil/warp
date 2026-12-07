@@ -670,6 +670,8 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.pyPlainGuard(&slow)
 	t.pyDirectEntry(&slow, false)
 	t.a.patchRel32At(found, t.a.label())
+	t.a.emit(0x42, 0xF6, 0x44, 0x06, 1, mem.FlagOld) // test byte [rsi+r8+1], old: Go stores through the barrier
+	slow = append(slow, t.a.jLongCond(0x85))
 	t.a.emit(0x49, 0x89, 0xC2) // mov r10, rax: the entry's value
 	t.pyMem(0x8B, pyaR11, pyaR10, 0)
 	t.pyMem(0x8B, pyaR8, pyaR10, payloadOff)
@@ -727,6 +729,13 @@ func (t *tmpl) pyAppendEntry(a, c uint16, slow, ext *[]int) {
 	t.a.emit(0x85, 0xC0)                     // test eax, eax: the extension cell to come
 	*ext = append(*ext, t.a.jLongCond(0x84))
 	t.a.patchRel32At(direct, t.a.label())
+	t.a.emit(0x42, 0xF6, 0x44, 0x06, 1, mem.FlagOld) // test byte [rsi+r8+1], old: Go stores through the barrier
+	*slow = append(*slow, t.a.jLongCond(0x85))
+	t.a.emit(0x85, 0xC0) // test eax, eax: an extension cell
+	noExt := t.a.jLongCond(0x84)
+	t.a.emit(0xF6, 0x44, sibRAX, 1, mem.FlagOld) // test byte [rsi+rax+1], old
+	*slow = append(*slow, t.a.jLongCond(0x85))
+	t.a.patchRel32At(noExt, t.a.label())
 	t.pyLoadReg(pyaR12, slot(c))
 	t.pyLoadReg(pyaR13, slot(c)+payloadOff)
 	t.pyRegImm(7, pyaR12, uint32(value.KindBox))

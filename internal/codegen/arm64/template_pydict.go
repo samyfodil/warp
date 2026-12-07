@@ -18,7 +18,7 @@ const pyDictValueAdj = mem.CellHeaderSize + 16 - pyElemKind
 func (t *tmpl) pyElemOrDictSlot(s *pySlow, get bool, missing, nohash *[]int) {
 	t.a.cmpXImm(9, uint32(model.KDict))
 	dict := t.a.bCond(condEQ)
-	t.pyElemSlot(s, get)
+	t.pyElemSlot(s, get, !get)
 	done := t.a.bUncond()
 	t.a.patchBCond(dict, len(t.a.buf))
 	if !get {
@@ -28,7 +28,7 @@ func (t *tmpl) pyElemOrDictSlot(s *pySlow, get bool, missing, nohash *[]int) {
 		t.a.cmpXImm(10, value.KindString)
 		*missing = append(*missing, t.a.bCond(condNE))
 	}
-	t.pyDictSlot(s, missing, nohash)
+	t.pyDictSlot(s, missing, nohash, !get)
 	t.a.patchBUncond(done, len(t.a.buf))
 }
 
@@ -116,7 +116,7 @@ func (t *tmpl) pyKeyText(s *pySlow) (unequal []int) {
 // that hash holding a key not a str (equality decides) and a missing key join slow, or missing when
 // it is given; a str with no kept hash takes nohash when it is given, X9 to X12 as they came. It uses
 // X7 to X17.
-func (t *tmpl) pyDictSlot(s *pySlow, missing, nohash *[]int) {
+func (t *tmpl) pyDictSlot(s *pySlow, missing, nohash *[]int, store bool) {
 	t.a.cmpXImm(10, value.KindString)
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	s.cbs = append(s.cbs, len(t.a.buf))
@@ -151,6 +151,11 @@ func (t *tmpl) pyDictSlot(s *pySlow, missing, nohash *[]int) {
 	t.a.ldrW(9, 14, mem.CellHeaderSize+value.HTStrideOff)
 	t.a.emit32(0x7100001F | value.HTHashedMapStride<<10 | 9<<5) // cmp w9, the hashed stride
 	s.conds = append(s.conds, t.a.bCond(condNE))
+	if store {
+		t.a.emit32(0x394005C9) // ldrb w9, [x14, #1]: the table's collector flags
+		t.a.emit32(0x7200013F) // tst w9, #FlagOld: Go stores into an old table through the barrier
+		s.conds = append(s.conds, t.a.bCond(condNE))
+	}
 	t.a.ldrW(10, 14, mem.CellHeaderSize+value.HTBucketCntOff)
 	t.a.emit32(0x51000000 | 1<<10 | 10<<5 | 9) // sub w9, w10, #1
 	t.a.emit32(0x0A000000 | 13<<16 | 9<<5 | 9) // and w9, w9, w13: the bucket

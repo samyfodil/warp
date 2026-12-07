@@ -726,7 +726,7 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	notDict := t.a.jLongCond(0x85)
 	kernel := t.pyDictKernel(jitcore.GenPyDictHas, &slow)
 	var missing, nohash []int
-	t.pyDictSlot(&slow, &missing, &nohash)
+	t.pyDictSlot(&slow, &missing, &nohash, false)
 	t.a.emit(0x41, 0xBA) // mov r10d, 1
 	t.a.u32(1)
 	found := []int{t.pyJmp()}
@@ -1152,8 +1152,9 @@ func (t *tmpl) pyDecRef(k, p, w byte) {
 // pyElemSlot finds the element a small int index in R9 names in the list (or, with tuples, the tuple)
 // of kind RAX and payload R8, the index's kind in RCX: R10 is then the element slot's arena offset less
 // pyElemKind. A negative index counts from the end; any other container or index, or an index out of
-// range, joins slow. It uses R11.
-func (t *tmpl) pyElemSlot(slow *[]int, tuples bool) {
+// range, joins slow, and for a store so does an old elements cell (Go stores through the barrier). It
+// uses R11.
+func (t *tmpl) pyElemSlot(slow *[]int, tuples, store bool) {
 	t.pyCmpImm(pyKindC, model.KInt)
 	*slow = append(*slow, t.a.jLongCond(0x85))
 	t.a.emit(0x48, 0x81, 0xF8) // cmp rax, KList
@@ -1172,6 +1173,10 @@ func (t *tmpl) pyElemSlot(slow *[]int, tuples bool) {
 	}
 	// A list's elements are its object cell's internal cell.
 	t.a.emit(0x46, 0x8B, 0x54, 0x06, mem.CellHeaderSize+value.ObjInternalOff) // mov r10d, [rsi+r8+internal]
+	if store {
+		t.a.emit(0x42, 0xF6, 0x44, 0x16, 1, mem.FlagOld) // test byte [rsi+r10+1], old
+		*slow = append(*slow, t.a.jLongCond(0x85))
+	}
 	if elems >= 0 {
 		t.a.patchRel32At(elems, t.a.label())
 	}
@@ -1193,7 +1198,7 @@ func (t *tmpl) pyElemOrDictSlot(slow *[]int, get bool, missing, nohash *[]int) {
 	t.a.emit(0x48, 0x3D) // cmp rax, KDict
 	t.a.u32(uint32(model.KDict))
 	dict := t.a.jLongCond(0x84)
-	t.pyElemSlot(slow, get)
+	t.pyElemSlot(slow, get, !get)
 	done := t.pyJmp()
 	t.a.patchRel32At(dict, t.a.label())
 	if !get {
@@ -1203,7 +1208,7 @@ func (t *tmpl) pyElemOrDictSlot(slow *[]int, get bool, missing, nohash *[]int) {
 		t.pyCmpImm(pyKindC, value.KindString)
 		*missing = append(*missing, t.a.jLongCond(0x85))
 	}
-	t.pyDictSlot(slow, missing, nohash)
+	t.pyDictSlot(slow, missing, nohash, !get)
 	t.a.patchRel32At(done, t.a.label())
 }
 
