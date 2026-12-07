@@ -345,6 +345,27 @@ func TestGenerationalOldFlag(t *testing.T) {
 	}
 }
 
+// A young cell a full collection keeps only by its pin stays young and in the young spans, so a
+// later collection that marks it makes it old.
+func TestGenerationalPinnedYoungAcrossFull(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		w := newGenWorld(t, prefix, 5)
+		m := w.m
+		w.roots = []Ref{w.alloc()}
+		p := w.alloc()
+		m.Pin(p)
+		w.collect(false)
+		if m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld != 0 {
+			t.Fatalf("prefix %v: a pinned young cell nothing reaches became old", prefix)
+		}
+		w.roots = append(w.roots, p)
+		w.collect(true)
+		if !m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: the pinned cell a minor collection marks is not old (flags %#x)", prefix, m.Cell(p).GCFlags)
+		}
+	}
+}
+
 // Tenure makes every cell of the sealed prefix old for the barrier, and nothing past it.
 func TestTenureSetsOldFlag(t *testing.T) {
 	m := New(1<<20, 0)

@@ -230,18 +230,25 @@ func (m *Memory) OldFlagMismatch() (Ref, bool) {
 }
 
 // promoteYoung makes old the marked cells handed out since the last collection, before a full
-// sweep in generational mode rebuilds the free blocks over the dead ones.
-func (m *Memory) promoteYoung() {
+// sweep in generational mode rebuilds the free blocks over the dead ones. It returns the cells among
+// them that live unmarked (pinned): they stay young, as a minor sweep keeps them (sweepSpan).
+func (m *Memory) promoteYoung() []span {
+	var keep []span
 	for _, s := range m.youngSpans() {
 		for off := s.lo; off < s.hi; {
 			ref, h, next := m.blockAt(off)
-			if h.Tag != TagFree && m.IsMarked(ref) {
+			switch {
+			case h.Tag == TagFree:
+			case m.IsMarked(ref):
 				h.GCFlags |= FlagOld
+			case m.IsPinned(ref):
+				keep = append(keep, span{off, next})
 			}
 			off = next
 		}
 	}
 	m.promoteDemoted()
+	return keep
 }
 
 // promoteDemoted makes old again the demoted cells the collection marked. A mark only ever starts a
