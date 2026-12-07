@@ -2068,14 +2068,10 @@ func regExpStringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.
 		return vm.iterResult(value.Undefined, true)
 	}
 	rx := vm.readBox(rxBox)
-	// The iterated string lives in the iterator's own slot, so it is already S: newSubject reuses that
-	// exact cell and no match in the iteration ever copies it.
+	// The iterated string lives in the iterator's own slot, so it is already S, and the same cell each
+	// step: reSubjectOf knows it by its ref and neither copies nor compares its bytes again.
 	strVal := vm.readBox(strBox)
-	s, err := vm.reCopy(strVal.Ref())
-	if err != nil {
-		return value.Undefined, err
-	}
-	sub, err := vm.newSubject(strVal, s)
+	sub, err := vm.reSubjectOf(strVal)
 	if err != nil {
 		return value.Undefined, err
 	}
