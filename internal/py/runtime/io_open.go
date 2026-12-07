@@ -202,9 +202,11 @@ func (r *Runtime) ioOpen(args []Value, kw map[string]Value) (Value, error) {
 		return wrapper, r.setAttr(wrapper, "mode", mv)
 	}()
 	if err != nil {
+		pe := r.fly(err)
 		if _, cerr := r.callMethod(raw, "close"); cerr != nil {
 			r.chainContext(cerr, err)
 		}
+		r.landed(pe)
 		return Value{}, err
 	}
 	return result, nil

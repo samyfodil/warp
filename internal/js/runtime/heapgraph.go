@@ -540,8 +540,13 @@ func (b *graphBuilder) ownData(ref, key uint32) (value.Value, bool) {
 	return b.resolve(b.vm.entryValue(cell, off)), true
 }
 
-// ownName is an object's own "name" data property when it is a string.
+// ownName is an object's own "name" data property when it is a string, read without making a lazy
+// function's (FuncFlagLazyMeta), which a snapshot must not allocate.
 func (b *graphBuilder) ownName(ref uint32) string {
+	if cell := b.vm.lazyFuncCell(ref, value.FuncFlagLazyMeta); cell != 0 {
+		_, name := b.vm.lazyMeta(cell)
+		return name
+	}
 	v, ok := b.ownData(ref, b.kName)
 	if !ok || !v.IsString() {
 		return ""

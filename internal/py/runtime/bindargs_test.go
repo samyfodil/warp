@@ -64,7 +64,8 @@ g() takes from 2 to 3 positional arguments but 4 were given
 // whether they are the code's constants or the function's own __kwdefaults__. A call of a function
 // with twenty times the defaults costs well under twenty times twenty. Each measurement runs for
 // at least 50ms: with no host, perf_counter is the engine's monotonic clock, which on Windows moves
-// only at the clock interrupt.
+// only at the clock interrupt. The two sizes are timed in turn, so a stretch of a busy machine
+// slows both rather than one.
 func TestKwOnlyDefaultsLinear(t *testing.T) {
 	const src = `
 import time
@@ -81,17 +82,20 @@ def run(f, reps):
         f()
     return time.perf_counter() - t
 
-def cost(n, const):
-    f = make(n, const)
+def reps_for(f):
     reps = 1
-    while (best := run(f, reps)) < 0.05:
+    while run(f, reps) < 0.05:
         reps *= 2
-    for _ in range(4):
-        best = min(best, run(f, reps))
-    return best / reps
+    return reps
 
 for const in (True, False):
-    ratio = cost(2000, const) / cost(100, const)
+    big, small = make(2000, const), make(100, const)
+    nb, ns = reps_for(big), reps_for(small)
+    tb = ts = float("inf")
+    for _ in range(5):
+        tb = min(tb, run(big, nb) / nb)
+        ts = min(ts, run(small, ns) / ns)
+    ratio = tb / ts
     print(const, ratio < 80 or ratio)
 `
 	const want = "True True\nFalse True\n"

@@ -32,8 +32,10 @@ const (
 // prototype, its length the target's truncated less the arguments bound (not below 0) and its name
 // "bound " and the target's. Reading them runs no code. Any other receiver is the Go builtin's.
 //
-// Every function's object has room for two direct entries, and one past its count is named 0
-// (heap.RemoveEntry clears the one it vacates), so the names alone tell its own length and name: a
+// A function born with its length and name deferred (value.FuncFlagLazyMeta) has room for one direct
+// entry, so the Go builtin's, which reads them deferred. Every other function's object has room for
+// two direct entries, and one past its count is named 0 (heap.RemoveEntry clears the one it vacates),
+// so the names alone tell its own length and name: a
 // private entry is never named either, and a deleted one holds 0, which is no string and, as a
 // length, the 0 Go gives a function with none. A proxy owns no property, so its prototype, which a
 // trap would answer, is never read. A length of a kind other than Number holds a payload below 2^32
@@ -45,6 +47,7 @@ func functionBind(b *kbuild.B) {
 	t := b.Recv()
 	b.If(b.Ne(t.Kind, b.Const(value.KindFunction)), other)
 	target := objRef(b, t.Payload)
+	b.If(b.LtU(b.Load32(target, 4), b.Const(bindFnTotal)), other)
 
 	lengthKey := b.Load32(b.Const(0), mem.HdrLengthKey)
 	e0 := b.Add(target, b.Const(cellBody+value.ObjEntriesOff))

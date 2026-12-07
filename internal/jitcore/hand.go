@@ -482,6 +482,11 @@ func Ops(a, b, c uint16, sel uint8) uint64 {
 	return uint64(a) | uint64(b)<<16 | uint64(c)<<32 | uint64(sel)<<48
 }
 
+// PropOps packs a property site's slot operands and its key's selector, which takes 16 bits (KeyMeta).
+func PropOps(a, b, c, key uint16) uint64 {
+	return uint64(a) | uint64(b)<<16 | uint64(c)<<32 | uint64(key)<<48
+}
+
 // GetPropKernel is the kernel of a property read whose key the selector key describes: HandGetLength
 // for "length", HandGetProp for any other name.
 func GetPropKernel(key uint16) HandKernel {
@@ -494,7 +499,7 @@ func GetPropKernel(key uint16) HandKernel {
 // What a property read's kernel is told of its key, in the selector.
 const (
 	KeyLength = 1 << 0 // "length"
-	KeyTail   = 1 << 1 // a lazy function's tail key: "prototype", "caller", "arguments"
+	KeyTail   = 1 << 1 // a key a lazy function's tail defers (FuncFlagLazyTail): "prototype", "caller", "arguments"
 	// keyComputed is an index read's key, which no inline cache entry names; keySymbol a symbol key,
 	// never a canonical numeric string.
 	keyComputed = 1 << 2
@@ -513,6 +518,8 @@ const (
 	keyHas = 1 << 8
 	keyOwn = 1 << 9
 	keyOut = 1 << 10
+	// KeyMeta is a key a lazy function's meta defers (FuncFlagLazyMeta): "length", "name".
+	KeyMeta = 1 << 11
 )
 
 // IdentityKinds are the kinds whose values are === exactly when their payloads are equal, and
@@ -790,25 +797,25 @@ const (
 	hkObjWatched   = value.ObjWatched
 	// The internal cells whose objects' named properties are their own entries, as a plain object's.
 	hkNamedOrdinary = value.NamedOrdinaryCells
-	// A function's birth: its object's and FuncCell's sizes and headers, Function.prototype, the
-	// function-meta cell's keys and names, a length or name entry's flags (configurable) in its name
-	// word's high half, the lazy-tail flag.
-	hkFnObjTotal    = (mem.CellHeaderSize + value.FuncObjBodySize + 7) &^ 7
-	hkFnObjHeader   = uint64(value.TagObject) | hkFnObjTotal<<32
-	hkFnCellTotal   = (mem.CellHeaderSize + value.FuncBodySize + 7) &^ 7
-	hkFnCellHeader  = uint64(value.TagFuncCell) | hkFnCellTotal<<32
-	hkFunctionProto = mem.HdrFunctionProto
-	hkAsyncFnProto  = mem.HdrAsyncFunctionProto
-	hkObjNext       = mem.CellHeaderSize + value.ObjNextOff
-	hkFnMetaLength  = mem.CellHeaderSize + value.FnMetaKeyLength
-	hkFnMetaName    = mem.CellHeaderSize + value.FnMetaKeyName
-	hkFnMetaNames   = mem.CellHeaderSize + value.FnMetaNamesOff
-	hkMetaFlags     = uint64(value.PropConfigurable) << 32
-	hkLazyTail      = value.FuncFlagLazyTail
-	hkBoxTotal      = (mem.CellHeaderSize + value.BoxBodySize + 7) &^ 7
-	hkBoxHeader     = uint64(value.TagValueBox) | hkBoxTotal<<32
-	hkInt64Invalid  = -1 << 63
-	hkNumMinusOne   = -0x4010000000000000 // math.Float64bits(-1) as an int64
+	// A function's birth: a function object's and FuncCell's sizes and headers (the object of one the
+	// birth kernel makes, its length and name deferred, is a LazyFuncObjBodySize one), Function.prototype,
+	// the function-meta cell's name key, the lazy-tail and lazy-meta flags.
+	hkFnObjTotal      = (mem.CellHeaderSize + value.FuncObjBodySize + 7) &^ 7
+	hkFnObjHeader     = uint64(value.TagObject) | hkFnObjTotal<<32
+	hkLazyFnObjTotal  = (mem.CellHeaderSize + value.LazyFuncObjBodySize + 7) &^ 7
+	hkLazyFnObjHeader = uint64(value.TagObject) | hkLazyFnObjTotal<<32
+	hkFnCellTotal     = (mem.CellHeaderSize + value.FuncBodySize + 7) &^ 7
+	hkFnCellHeader    = uint64(value.TagFuncCell) | hkFnCellTotal<<32
+	hkFunctionProto   = mem.HdrFunctionProto
+	hkAsyncFnProto    = mem.HdrAsyncFunctionProto
+	hkObjNext         = mem.CellHeaderSize + value.ObjNextOff
+	hkFnMetaName      = mem.CellHeaderSize + value.FnMetaKeyName
+	hkLazyTail        = value.FuncFlagLazyTail
+	hkLazyMeta        = value.FuncFlagLazyMeta
+	hkBoxTotal        = (mem.CellHeaderSize + value.BoxBodySize + 7) &^ 7
+	hkBoxHeader       = uint64(value.TagValueBox) | hkBoxTotal<<32
+	hkInt64Invalid    = -1 << 63
+	hkNumMinusOne     = -0x4010000000000000 // math.Float64bits(-1) as an int64
 	// The for-of table cell's words (value.ForOf*ID): its armed probe, the realm's Array.prototype and
 	// the chain %ArrayIteratorPrototype% may have; the latches mirrored on its flags; an array method's
 	// words from its start; and a recorded entry's name, flags and value from the probe word.
@@ -831,6 +838,9 @@ const (
 	// direct capacities and extension cells; the entry flags a read stops at or skips; the hash index.
 	hkKeyLength   = KeyLength
 	hkKeyTail     = KeyTail
+	hkKeyTailBit  = 48 + 1
+	hkKeyMeta     = KeyMeta
+	hkKeyMetaBit  = 48 + 11
 	hkKeyNoAppend = KeyNoAppend
 	hkKeyComputed = keyComputed
 	hkKeyHas      = keyHas
@@ -867,6 +877,7 @@ const (
 	hkSetTableTotal   = (mem.CellHeaderSize + (value.HTHeaderSize+value.HTInitCap*4+7)&^7 + value.HTInitCap*value.HTSetStride + value.HTInitCap*4 + 7) &^ 7
 	hkKeySymbolBit    = 3
 	hkLengthKey       = mem.HdrLengthKey
+	hkNameKey         = mem.HdrNameKey
 	hkStrInterned     = value.StrInterned
 	hkTAKind          = mem.CellHeaderSize + value.TAKindOff
 	hkTAOffset        = mem.CellHeaderSize + value.TAOffsetOff

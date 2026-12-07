@@ -944,11 +944,13 @@ func indexLikeKey(art *bytecode.Artifact, b uint16) bool {
 }
 
 // keyFlags is what a property read's kernel is told of name constant c (jitcore.KeyLength,
-// jitcore.KeyTail).
+// jitcore.KeyTail, jitcore.KeyMeta).
 func keyFlags(art *bytecode.Artifact, c uint16) uint16 {
 	switch constName(art, c) {
 	case "length":
-		return jitcore.KeyLength
+		return jitcore.KeyLength | jitcore.KeyMeta
+	case "name":
+		return jitcore.KeyMeta
 	case "prototype", "caller", "arguments":
 		return jitcore.KeyTail
 	case "byteLength":
@@ -985,8 +987,8 @@ func birthOf(art *bytecode.Artifact, fi, self int, op bytecode.Op, local int) (b
 	if child.IsGenerator || !child.NoPrototype && child.IsClassCtor {
 		return birth{}, false
 	}
-	b := birth{Flat: uint32(self - fi + local), Local: uint16(local), ArgCount: child.ArgCount,
-		Lazy: !child.NoPrototype && !child.IsAsync, Async: child.IsAsync, FnObj: fn.NumRegs + 2}
+	b := birth{Flat: uint32(self - fi + local), Lazy: !child.NoPrototype && !child.IsAsync,
+		Async: child.IsAsync, FnObj: fn.NumRegs + 2}
 	if op == bytecode.OpMakeClosure {
 		if fn.EnvRole != bytecode.EnvNone || fn.TopLevelEval {
 			return birth{}, false
