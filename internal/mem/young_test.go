@@ -318,6 +318,11 @@ func TestGenerationalOldFlag(t *testing.T) {
 		if m.Cell(c).GCFlags&FlagOld != 0 {
 			t.Fatalf("prefix %v: Unmark left FlagOld", prefix)
 		}
+		w.collect(true)
+		if !m.IsMarked(c) || m.Cell(c).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: a demoted cell a minor collection marks again is not old", prefix)
+		}
+		m.Unmark(c)
 		m.MakeOld(c)
 		if !m.IsMarked(c) || m.Cell(c).GCFlags&FlagOld == 0 {
 			t.Fatalf("prefix %v: MakeOld did not make the cell old", prefix)

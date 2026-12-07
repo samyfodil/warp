@@ -73,6 +73,7 @@ func (m *Memory) SweepMinor() {
 	m.allocsSinceSweep = 0
 	m.retireLAB()
 	liveBefore := m.liveHeap()
+	m.promoteDemoted()
 	var keep []span
 	for _, s := range m.youngSpans() {
 		keep = m.sweepSpan(s.lo, s.hi, keep)
@@ -197,7 +198,10 @@ func (m *Memory) forget(ref Ref) {
 // although it died must not stay old.
 func (m *Memory) Unmark(ref Ref) {
 	m.clearMark(ref)
-	m.cellAt(uintptr(ref)).GCFlags &^= FlagOld
+	if h := m.cellAt(uintptr(ref)); h.GCFlags&FlagOld != 0 {
+		h.GCFlags &^= FlagOld
+		m.demoted = append(m.demoted, ref)
+	}
 }
 
 // MakeOld makes the cell at ref old outside a collection: in generational mode, a cell a runtime
@@ -237,6 +241,19 @@ func (m *Memory) promoteYoung() {
 			off = next
 		}
 	}
+	m.promoteDemoted()
+}
+
+// promoteDemoted makes old again the demoted cells the collection marked. A mark only ever starts a
+// live cell, so an entry whose cell was freed since, or whose block holds another cell now, is old
+// exactly when the cell starting there is marked.
+func (m *Memory) promoteDemoted() {
+	for _, ref := range m.demoted {
+		if m.IsMarked(ref) {
+			m.cellAt(uintptr(ref)).GCFlags |= FlagOld
+		}
+	}
+	m.demoted = m.demoted[:0]
 }
 
 // clearMark unmarks the cell at ref, which is being freed: a mark kept past a collection must never

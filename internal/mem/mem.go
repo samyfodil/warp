@@ -231,10 +231,12 @@ type Memory struct {
 
 	// Generational mode (young.go): marks outlive a collection and a marked cell is old. young holds
 	// the blocks Go handed out since the last collection and frontierAtGC the frontier it left; minor
-	// is set between BeginMinor and SweepMinor.
+	// is set between BeginMinor and SweepMinor. demoted holds the old cells Unmark made young since:
+	// they lie outside the young spans, so a collection that marks one again makes it old by this list.
 	generational bool
 	minor        bool
 	young        []span
+	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
 
