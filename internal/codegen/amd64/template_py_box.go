@@ -72,7 +72,7 @@ func (t *tmpl) pySetBox(a, b uint16) {
 	slow = append(slow, t.a.jLongCond(0x85))
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+a payload]: the box
 	t.a.u32(slot(a) + payloadOff)
-	t.a.emit(0x41, 0x89, 0xC2) // mov r10d, eax
+	t.a.emit(0x41, 0x89, 0xC2)                   // mov r10d, eax
 	t.a.emit(0xF6, 0x44, sibRAX, 1, mem.FlagOld) // test byte [rsi+rax+1], old: Go stores through the barrier
 	slow = append(slow, t.a.jLongCond(0x85))
 	t.pyLoadReg(12, slot(b))
