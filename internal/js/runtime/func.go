@@ -235,10 +235,21 @@ func (vm *VM) hostTrait(fn value.Value) uint8 {
 // value referencing the object.
 func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 	// A function object cell has a smaller inline capacity (FuncDirectProps) than a plain object:
-	// it is born with [length, name] (ordinary/arrow/method) or [length, name, prototype] (class
-	// ctor / generator, eager). directCap recovers the capacity from the header Size, so the
-	// property machinery treats this cell exactly like a plain one.
-	obj, err := vm.newObjectSized(value.FuncObjBodySize)
+	// a JavaScript function is born with [length, name, prototype] (class ctor / generator, eager)
+	// or, any other, with its length and name deferred in a smaller LazyFuncDirectProps cell. directCap
+	// recovers the capacity from the header Size, so the property machinery treats this cell exactly
+	// like a plain one.
+	var meta *bytecode.FuncProto
+	lazyMeta := false
+	if kind == value.FuncKindJS {
+		meta = vm.protoRef(target)
+		lazyMeta = lazyMetaBirth(meta)
+	}
+	size := uint32(value.FuncObjBodySize)
+	if lazyMeta {
+		size = value.LazyFuncObjBodySize
+	}
+	obj, err := vm.newObjectSized(size)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -263,8 +274,6 @@ func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 	if target <= value.ObjFuncIDMax {
 		vm.writeU32(obj.Ref(), value.ObjFlagsOff, (target+1)<<value.ObjFuncIDShift)
 	}
-	meta := vm.protoRef(target) // target is a packed (module, index) ref for a JS function
-
 	// The instance's [[Prototype]] and .prototype shape depend on the function kind. An ordinary
 	// function inherits %Function.prototype% and gets a constructable .prototype (with .constructor); a
 	// generator / async-generator inherits %Generator% / %AsyncGenerator% and its .prototype inherits
@@ -291,7 +300,11 @@ func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 	// .length and .name come FIRST (own-property order is [length, name, prototype] per spec): each a
 	// non-writable, non-enumerable, configurable own prop. The name is the declared name, or — for an
 	// anonymous function in a named binding context — the inferred binding name (Named Evaluation).
-	if err := vm.defineFuncMeta(obj.Ref(), meta.Name, float64(meta.ArgCount)); err != nil {
+	// A function born with nothing else own defers them (FuncFlagLazyMeta, materializeFuncMeta).
+	if lazyMeta {
+		cell := vm.objInternal(obj.Ref())
+		vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagLazyMeta)
+	} else if err := vm.defineFuncMeta(obj.Ref(), meta.Name, float64(meta.ArgCount)); err != nil {
 		return value.Undefined, err
 	}
 	// An ORDINARY function (has .prototype, not a class ctor / generator / async) defers its whole
@@ -349,6 +362,9 @@ func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 // failure is terminal (OOM), so a returned error is swallowed by the property paths that have no
 // error channel — the flag stays set and a retry happens on the next observation.
 func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
+	if err := vm.materializeFuncMeta(objRef, cell); err != nil {
+		return err
+	}
 	flags := vm.readU32(cell, value.FuncFlagsOff)
 	if flags&value.FuncFlagLazyTail == 0 {
 		return nil // already materialized (re-entry guard)
@@ -459,17 +475,96 @@ func (vm *VM) tailKeys() {
 	vm.tailKeyArgs, _ = vm.internPropKey("arguments")
 }
 
-// maybeMaterializeFuncTail materializes objRef's deferred tail if it is a function carrying
-// FuncFlagLazyTail. Called by ownEntry (gated on a tail key) and forEachEntry (before enumerating).
+// maybeMaterializeFuncTail materializes all objRef defers if it is a function carrying
+// FuncFlagLazyMeta or FuncFlagLazyTail: its length and name, then its tail. Called by the paths that
+// list every own key.
 func (vm *VM) maybeMaterializeFuncTail(objRef uint32) {
+	cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyMeta|value.FuncFlagLazyTail)
+	if cell == 0 {
+		return
+	}
+	vm.materializeFuncTail(objRef, cell) // OOM is terminal; flag stays set for a retry
+}
+
+// maybeMaterializeFuncMeta materializes objRef's length and name if it is a function carrying
+// FuncFlagLazyMeta. Called by ownEntry, gated on either key.
+func (vm *VM) maybeMaterializeFuncMeta(objRef uint32) {
+	if cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyMeta); cell != 0 {
+		vm.materializeFuncMeta(objRef, cell) // OOM is terminal; flag stays set for a retry
+	}
+}
+
+// forEachDeferredKey calls fn with each own key the function objRef defers, in the order it would make
+// them: its length and name (FuncFlagLazyMeta), then its prototype and, sloppy, the legacy caller and
+// arguments (FuncFlagLazyTail).
+func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
+	cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyMeta|value.FuncFlagLazyTail)
+	if cell == 0 {
+		return
+	}
+	flags := vm.readU32(cell, value.FuncFlagsOff)
+	if flags&value.FuncFlagLazyMeta != 0 {
+		fn(vm.lengthKeyRef())
+		fn(vm.nameKeyRef())
+	}
+	if flags&value.FuncFlagLazyTail == 0 {
+		return
+	}
+	fn(vm.protoKeyRef())
+	if !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict && vm.legacyCallerGet.IsFunction() {
+		if vm.tailKeyArgs == 0 {
+			vm.tailKeys()
+		}
+		fn(vm.tailKeyCaller)
+		fn(vm.tailKeyArgs)
+	}
+}
+
+// lazyFuncCell is the FuncCell of objRef if it is a function with any of flags set, else 0.
+func (vm *VM) lazyFuncCell(objRef, flags uint32) uint32 {
 	cell := vm.objInternal(objRef)
-	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell {
-		return
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncFlagsOff)&flags == 0 {
+		return 0
 	}
-	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyTail == 0 {
-		return
+	return cell
+}
+
+// lazyMetaBirth reports whether a function of proto meta is born with nothing own but its length and
+// name, which it then defers (FuncFlagLazyMeta): any but a generator and a class constructor, which
+// are born with their .prototype. The birth kernel makes these and only these (baseline's birthOf).
+func lazyMetaBirth(meta *bytecode.FuncProto) bool {
+	return !meta.IsGenerator && (meta.NoPrototype || !meta.IsClassCtor)
+}
+
+// lazyMeta is the length and name a function with FuncFlagLazyMeta set in its FuncCell defers: its
+// FuncProto's parameter count and its declared or inferred name.
+func (vm *VM) lazyMeta(cell uint32) (length float64, name string) {
+	meta := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+	return float64(meta.ArgCount), meta.Name
+}
+
+// materializeFuncMeta makes the length and name of a function whose FuncFlagLazyMeta bit is set, in
+// front of the own properties a script gave it since, as newFunction would have made them at birth.
+// The flag is cleared first, as materializeFuncTail clears its own.
+func (vm *VM) materializeFuncMeta(objRef, cell uint32) error {
+	flags := vm.readU32(cell, value.FuncFlagsOff)
+	if flags&value.FuncFlagLazyMeta == 0 {
+		return nil
 	}
-	_ = vm.materializeFuncTail(objRef, cell) // OOM is terminal; flag stays set for a retry
+	vm.writeU32(cell, value.FuncFlagsOff, flags&^value.FuncFlagLazyMeta)
+	userCount := int(vm.readU32(objRef, value.ObjCountOff))
+	length, name := vm.lazyMeta(cell)
+	if err := vm.defineFuncMeta(objRef, name, length); err != nil {
+		return err
+	}
+	if userCount > 0 {
+		count := int(vm.readU32(objRef, value.ObjCountOff))
+		vm.reverseEntries(objRef, 0, userCount)
+		vm.reverseEntries(objRef, userCount, count)
+		vm.reverseEntries(objRef, 0, count)
+		vm.objHashAfterMutation(objRef)
+	}
+	return nil
 }
 
 // orDefault returns v if non-zero, else dflt — for the function-family intrinsics, which are 0 until
@@ -1731,7 +1826,15 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	// writes nor retains its args slice (everything durable is copied into mem cells already).
 	savedCell := vm.hostCell
 	vm.hostCell = cell
+	var ph value.Value
+	var pa int
+	if vm.profiling {
+		ph, pa = vm.profEnterHost(vm.getReg(frame, base+1))
+	}
 	res, err := vm.hostFuncs[hostIdx](vm, this, vm.regWindow(frame, base+2, argc))
+	if vm.profiling {
+		vm.profLeaveHost(ph, pa)
+	}
 	vm.hostCell = savedCell
 	vm.hostNewTarget = savedNT
 	if swapped {
@@ -1944,7 +2047,15 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		savedNT := vm.takeNewTarget()
 		savedCell := vm.hostCell
 		vm.hostCell = cell
+		var ph value.Value
+		var pa int
+		if vm.profiling {
+			ph, pa = vm.profEnterHost(fn)
+		}
 		r, e := vm.hostFuncs[target](vm, this, args)
+		if vm.profiling {
+			vm.profLeaveHost(ph, pa)
+		}
 		vm.hostCell = savedCell
 		vm.hostNewTarget = savedNT
 		if swapped {
@@ -2252,6 +2363,9 @@ func (vm *VM) callNativePlain(fn value.Value, target uint32, nf *shared.Fn, this
 // hbase is the handler stack's depth at the entry.
 func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byte, hbase uint32) (value.Value, error) {
 	vm.flushHost()
+	if vm.profiling {
+		vm.profEnter()
+	}
 	entry := uint64(uint32(f)) | uint64(target)<<32
 	vm.mem.WriteUint64(mem.HdrCurrent, entry)
 	savedMid, rid := vm.curMid, vm.realmID

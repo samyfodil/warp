@@ -260,7 +260,7 @@ func (h *tier2Host) Poll() error {
 	if vm.hostCallDepth == vm.hostLifted && vm.mem.HeapPressure() {
 		vm.collect()
 	}
-	if vm.intrArmed {
+	if vm.intrArmed || vm.profiling {
 		if vm.deadlineTick++; vm.deadlineTick&8191 == 0 {
 			if vm.mem.InterruptRequested() {
 				return vm.interruptErr()
