@@ -9,3 +9,44 @@ Error Incorrect padding
 b'61-62' b'ab' 2679148245 b'7a' b'aGk=\n'
 Error Odd-length string
 891568578 38600999 b'hellohellohello' True
+('?', 1)
+ignore int TypeError don't know how to handle int in error callback
+ignore int TypeError don't know how to handle int in error callback
+ignore float TypeError don't know how to handle float in error callback
+ignore str TypeError don't know how to handle str in error callback
+ignore ValueError TypeError don't know how to handle ValueError in error callback
+replace int TypeError don't know how to handle int in error callback
+replace int TypeError don't know how to handle int in error callback
+replace float TypeError don't know how to handle float in error callback
+replace str TypeError don't know how to handle str in error callback
+replace ValueError TypeError don't know how to handle ValueError in error callback
+backslashreplace int TypeError don't know how to handle int in error callback
+backslashreplace int TypeError don't know how to handle int in error callback
+backslashreplace float TypeError don't know how to handle float in error callback
+backslashreplace str TypeError don't know how to handle str in error callback
+backslashreplace ValueError TypeError don't know how to handle ValueError in error callback
+xmlcharrefreplace int TypeError don't know how to handle int in error callback
+xmlcharrefreplace int TypeError don't know how to handle int in error callback
+xmlcharrefreplace float TypeError don't know how to handle float in error callback
+xmlcharrefreplace str TypeError don't know how to handle str in error callback
+xmlcharrefreplace ValueError TypeError don't know how to handle ValueError in error callback
+namereplace int TypeError don't know how to handle int in error callback
+namereplace int TypeError don't know how to handle int in error callback
+namereplace float TypeError don't know how to handle float in error callback
+namereplace str TypeError don't know how to handle str in error callback
+namereplace ValueError TypeError don't know how to handle ValueError in error callback
+surrogateescape int TypeError don't know how to handle int in error callback
+surrogateescape int TypeError don't know how to handle int in error callback
+surrogateescape float TypeError don't know how to handle float in error callback
+surrogateescape str TypeError don't know how to handle str in error callback
+surrogateescape ValueError TypeError don't know how to handle ValueError in error callback
+surrogatepass int TypeError don't know how to handle int in error callback
+surrogatepass int TypeError don't know how to handle int in error callback
+surrogatepass float TypeError don't know how to handle float in error callback
+surrogatepass str TypeError don't know how to handle str in error callback
+surrogatepass ValueError TypeError don't know how to handle ValueError in error callback
+strict int TypeError codec must pass exception instance
+strict int TypeError codec must pass exception instance
+strict float TypeError codec must pass exception instance
+strict str TypeError codec must pass exception instance
+strict ValueError ValueError v

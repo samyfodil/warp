@@ -1729,8 +1729,11 @@ func errorHandlerFns() {
 				}
 				return Value{}, r.excError(exc)
 			}
-			f := r.uniFieldsOf(exc)
-			if kind == "" || f == nil {
+			var f []Value
+			if kind != "" {
+				f = r.uniFieldsOf(exc)
+			}
+			if f == nil {
 				return Value{}, raise("TypeError", "don't know how to handle %s in error callback", r.typeName(exc))
 			}
 			n := 0

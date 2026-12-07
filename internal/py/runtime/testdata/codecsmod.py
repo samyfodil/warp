@@ -37,3 +37,11 @@ try:
 except binascii.Error as e:
     print("Error", e)
 print(zlib.crc32(b"abc"), zlib.adler32(b"abc"), zlib.decompress(zlib.compress(b"hello" * 3)), len(zlib.compress(b"a" * 100)) < 100)
+import codecs
+print(codecs.lookup_error("replace")(UnicodeEncodeError("ascii", "\xe9", 0, 1, "nope")))
+for name in ("ignore", "replace", "backslashreplace", "xmlcharrefreplace", "namereplace", "surrogateescape", "surrogatepass", "strict"):
+    for arg in (42, 2**31 - 2**16, 0.1, "x", ValueError("v")):
+        try:
+            codecs.lookup_error(name)(arg)
+        except Exception as e:
+            print(name, type(arg).__name__, type(e).__name__, e)
