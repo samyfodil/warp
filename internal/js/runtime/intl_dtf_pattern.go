@@ -66,7 +66,7 @@ func dtfCalChain(locale, calKey string, fn func(*dtfCLDRCal) bool) {
 		locale = locale[:j]
 	}
 	for {
-		if d, ok := dtfCLDRLocales()[locale]; ok {
+		if d, ok := dtfCLDRLocales.get(locale); ok {
 			if c := d.cals[calKey]; c != nil && fn(c) {
 				return
 			}
@@ -77,7 +77,7 @@ func dtfCalChain(locale, calKey string, fn func(*dtfCLDRCal) bool) {
 		}
 		locale = locale[:i]
 	}
-	if d, ok := dtfCLDRLocales()["und"]; ok {
+	if d, ok := dtfCLDRLocales.get("und"); ok {
 		if c := d.cals[calKey]; c != nil {
 			fn(c)
 		}
@@ -147,7 +147,7 @@ func dtfLocaleData(locale string) *dtfCLDRLocale {
 		locale = locale[:j]
 	}
 	for {
-		if d, ok := dtfCLDRLocales()[locale]; ok {
+		if d, ok := dtfCLDRLocales.get(locale); ok {
 			return d
 		}
 		i := strings.LastIndexByte(locale, '-')
@@ -156,7 +156,8 @@ func dtfLocaleData(locale string) *dtfCLDRLocale {
 		}
 		locale = locale[:i]
 	}
-	return dtfCLDRLocales()["und"]
+	d, _ := dtfCLDRLocales.get("und")
+	return d
 }
 
 // ── hour-cycle locale data (supplemental timeData) ───────────────────────────────────

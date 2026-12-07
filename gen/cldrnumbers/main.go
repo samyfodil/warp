@@ -447,7 +447,7 @@ func emit(locales []string, data map[string]*localeData, regional map[string]*lo
 		emitLocale(&b, loc, regional[loc])
 	}
 	b.WriteString("}\n")
-	src, err := lazytab.Rewrite([]byte(b.String()))
+	src, err := lazytab.Rewrite([]byte(b.String()), "nfCLDRLocales", "nfCLDRRegional")
 	if err != nil {
 		panic(err)
 	}

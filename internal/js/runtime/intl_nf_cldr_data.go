@@ -2,11 +2,21 @@
 // CLDR number formatting data for Intl.NumberFormat (intl_nf_cldr.go).
 package runtime
 
-import "sync"
-
-var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
-	return map[string]*nfCLDRLocale{
-		"af": {
+var nfCLDRLocales = cldrTable[nfCLDRLocale]{keys: []string{
+	"af", "ak", "am", "ar", "as", "az", "az-Latn", "ba", "be", "bg", "bn", "bs",
+	"bs-Latn", "ca", "chr", "cs", "cv", "cy", "da", "de", "dsb", "el", "en", "es",
+	"et", "eu", "fa", "fi", "fil", "fr", "ga", "gd", "gl", "gu", "ha", "he",
+	"hi", "hi-Latn", "hr", "hsb", "ht", "hu", "hy", "id", "ig", "is", "it", "ja",
+	"jv", "ka", "kk", "kk-Arab", "kk-Cyrl", "km", "kn", "ko", "kok", "kok-Deva", "ky", "lo",
+	"lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "nb", "ne", "nl", "nn",
+	"no", "or", "pa", "pa-Guru", "pcm", "pl", "ps", "pt", "qu", "rm", "ro", "ru",
+	"sd", "sd-Arab", "shn", "si", "sk", "sl", "so", "sq", "sr", "sr-Cyrl", "sr-Latn", "sv",
+	"sw", "ta", "te", "th", "ti", "tk", "tr", "uk", "und", "ur", "uz", "uz-Latn",
+	"vi", "yo", "yue", "yue-Hans", "yue-Hant", "zh", "zh-Hans", "zh-Hant", "zu",
+}, build: func(tag string) *nfCLDRLocale {
+	switch tag {
+	case "af":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0k"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0m"}, 7: map[string]string{"other": "00\u00a0m"}, 8: map[string]string{"other": "000\u00a0m"}, 9: map[string]string{"other": "0\u00a0mjd"}, 10: map[string]string{"other": "00\u00a0mjd"}, 11: map[string]string{"other": "000\u00a0mjd"}, 12: map[string]string{"other": "0\u00a0bn"}, 13: map[string]string{"other": "00\u00a0bn"}, 14: map[string]string{"other": "000\u00a0bn"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 duisend"}, 4: map[string]string{"other": "00 duisend"}, 5: map[string]string{"other": "000 duisend"}, 6: map[string]string{"other": "0 miljoen"}, 7: map[string]string{"other": "00 miljoen"}, 8: map[string]string{"other": "000 miljoen"}, 9: map[string]string{"other": "0 miljard"}, 10: map[string]string{"other": "00 miljard"}, 11: map[string]string{"other": "000 miljard"}, 12: map[string]string{"other": "0 biljoen"}, 13: map[string]string{"other": "00 biljoen"}, 14: map[string]string{"other": "000 biljoen"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -68,8 +78,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} jt."}, map[string]string{"other": "{0} jt."}, map[string]string{"other": "{0} jaart"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} j."}, map[string]string{"other": "{0} j."}, map[string]string{"other": "{0} jaar"}}, perUnit: [3]string{"{0}/j.", "{0}/j.", "{0} per jaar"}},
 			},
-		},
-		"ak": {
+		}
+	case "ak":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "apem 0"}, 4: map[string]string{"other": "mpem 00"}, 5: map[string]string{"other": "mpem 000"}, 6: map[string]string{"other": "ɔpepem 0"}, 7: map[string]string{"other": "ɔpepem 00"}, 8: map[string]string{"other": "ɔpepem 000"}, 9: map[string]string{"other": "ɔpepepem 0"}, 10: map[string]string{"other": "ɔpepepem 00"}, 11: map[string]string{"other": "ɔpepepem 000"}, 12: map[string]string{"other": "ɔpepepepem 0"}, 13: map[string]string{"other": "ɔpepepepem 00"}, 14: map[string]string{"other": "ɔpepepepem 000"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -131,8 +142,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "yaase {0}"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} y"}, map[string]string{"other": "mfeɛ {0}"}}, perUnit: [3]string{"{0}/y", "{0}/y", "mfeɛ biara {0}"}},
 			},
-		},
-		"am": {
+		}
+	case "am":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ሺ"}, 4: map[string]string{"other": "00\u00a0ሺ"}, 5: map[string]string{"other": "000\u00a0ሺ"}, 6: map[string]string{"other": "0\u00a0ሚ"}, 7: map[string]string{"other": "00\u00a0ሚ"}, 8: map[string]string{"other": "000\u00a0ሚ"}, 9: map[string]string{"other": "0\u00a0ቢ"}, 10: map[string]string{"other": "00\u00a0ቢ"}, 11: map[string]string{"other": "000\u00a0ቢ"}, 12: map[string]string{"other": "0\u00a0ት"}, 13: map[string]string{"other": "00\u00a0ት"}, 14: map[string]string{"other": "000\u00a0ት"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ሺ"}, 4: map[string]string{"other": "00 ሺ"}, 5: map[string]string{"other": "000 ሺ"}, 6: map[string]string{"other": "0 ሚሊዮን"}, 7: map[string]string{"other": "00 ሚሊዮን"}, 8: map[string]string{"other": "000 ሚሊዮን"}, 9: map[string]string{"other": "0 ቢሊዮን"}, 10: map[string]string{"other": "00 ቢሊዮን"}, 11: map[string]string{"other": "000 ቢሊዮን"}, 12: map[string]string{"other": "0 ትሪሊዮን"}, 13: map[string]string{"other": "00 ትሪሊዮን"}, 14: map[string]string{"other": "000 ትሪሊዮን"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -194,8 +206,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ያርድ"}, map[string]string{"other": "{0} ያርድ"}, map[string]string{"other": "{0} ያርድ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ዓመት", "other": "{0} ዓመታት"}, map[string]string{"one": "{0} ዓመት", "other": "{0} ዓ"}, map[string]string{"one": "{0} ዓመት", "other": "{0} ዓመታት"}}, perUnit: [3]string{"{0}/ዓ", "{0}/ዓ", "{0}/ዓ"}},
 			},
-		},
-		"ar": {
+		}
+	case "ar":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"few": "0\u00a0آلاف", "other": "0\u00a0ألف"}, 4: map[string]string{"other": "00\u00a0ألف"}, 5: map[string]string{"other": "000\u00a0ألف"}, 6: map[string]string{"other": "0\u00a0مليون"}, 7: map[string]string{"other": "00\u00a0مليون"}, 8: map[string]string{"other": "000\u00a0مليون"}, 9: map[string]string{"other": "0\u00a0مليار"}, 10: map[string]string{"other": "00\u00a0مليار"}, 11: map[string]string{"other": "000\u00a0مليار"}, 12: map[string]string{"other": "0\u00a0ترليون"}, 13: map[string]string{"other": "00\u00a0ترليون"}, 14: map[string]string{"other": "000\u00a0ترليون"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 آلاف", "other": "0 ألف"}, 4: map[string]string{"other": "00 ألف"}, 5: map[string]string{"other": "000 ألف"}, 6: map[string]string{"few": "0 ملايين", "other": "0 مليون"}, 7: map[string]string{"few": "00 ملايين", "other": "00 مليون"}, 8: map[string]string{"other": "000 مليون"}, 9: map[string]string{"other": "0 مليار"}, 10: map[string]string{"other": "00 مليار"}, 11: map[string]string{"other": "000 مليار"}, 12: map[string]string{"other": "0 ترليون"}, 13: map[string]string{"other": "00 ترليون"}, 14: map[string]string{"other": "000 ترليون"}},
 			curStd:       "\u200f#,##0.00\u00a0¤;\u200f-#,##0.00\u00a0¤", curAcc: "\u061c#,##0.00¤;(\u061c#,##0.00¤)",
@@ -257,8 +270,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"one": "ياردة", "other": "{0} ياردة"}, map[string]string{"other": "{0} ياردة"}, map[string]string{"one": "ياردة", "other": "{0} ياردة"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"few": "{0} سنوات", "one": "سنة واحدة", "other": "{0} سنة", "two": "سنتان"}, map[string]string{"other": "{0} سنة"}, map[string]string{"few": "{0} سنوات", "one": "سنة", "other": "{0} سنة", "two": "سنتان"}}, perUnit: [3]string{"{0}/سنة", "{0}/سنة", "{0} في السنة"}},
 			},
-		},
-		"as": {
+		}
+	case "as":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0হাজাৰ"}, 4: map[string]string{"other": "00\u00a0হাজাৰ"}, 5: map[string]string{"other": "0\u00a0লাখ"}, 6: map[string]string{"other": "0\u00a0নিযুত"}, 7: map[string]string{"other": "00\u00a0নিযুত"}, 8: map[string]string{"other": "0\u00a0নিঃ"}, 9: map[string]string{"other": "0\u00a0শঃ\u00a0কোঃ"}, 10: map[string]string{"other": "00\u00a0শঃ\u00a0কোঃ"}, 11: map[string]string{"other": "000\u00a0শঃ\u00a0কঃ"}, 12: map[string]string{"other": "0\u00a0শঃ\u00a0পঃ"}, 13: map[string]string{"other": "00\u00a0শঃ\u00a0পঃ"}, 14: map[string]string{"other": "000\u00a0শঃ\u00a0পঃ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 হাজাৰ"}, 4: map[string]string{"other": "00 হাজাৰ"}, 5: map[string]string{"other": "0 লাখ"}, 6: map[string]string{"other": "0 নিযুত"}, 7: map[string]string{"other": "00 নিযুত"}, 8: map[string]string{"other": "000 নিযুত"}, 9: map[string]string{"other": "0 শত কোটি"}, 10: map[string]string{"other": "00 শত কোটি"}, 11: map[string]string{"other": "000 শত কোটি"}, 12: map[string]string{"other": "0 শত পৰাৰ্দ্ধ"}, 13: map[string]string{"other": "00 শত পৰাৰ্দ্ধ"}, 14: map[string]string{"other": "000 শত পৰাৰ্দ্ধ"}},
 			curStd:       "¤\u00a0#,##,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -320,8 +334,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} গজ"}, map[string]string{"other": "{0} গজ"}, map[string]string{"other": "{0} গজ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} বছৰ"}, map[string]string{"other": "{0} বছৰ"}, map[string]string{"other": "{0} বছৰ"}}, perUnit: [3]string{"{0}/বছৰ", "{0}/বছৰ", "প্ৰতি {0} বছৰ"}},
 			},
-		},
-		"az": {
+		}
+	case "az":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mlrd"}, 10: map[string]string{"other": "00\u00a0mlrd"}, 11: map[string]string{"other": "000\u00a0mlrd"}, 12: map[string]string{"other": "0\u00a0trln"}, 13: map[string]string{"other": "00\u00a0trln"}, 14: map[string]string{"other": "000\u00a0trln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 min"}, 4: map[string]string{"other": "00 min"}, 5: map[string]string{"other": "000 min"}, 6: map[string]string{"other": "0 milyon"}, 7: map[string]string{"other": "00 milyon"}, 8: map[string]string{"other": "000 milyon"}, 9: map[string]string{"other": "0 milyard"}, 10: map[string]string{"other": "00 milyard"}, 11: map[string]string{"other": "000 milyard"}, 12: map[string]string{"other": "0 trilyon"}, 13: map[string]string{"other": "00 trilyon"}, 14: map[string]string{"other": "000 trilyon"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -382,8 +397,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} il"}, map[string]string{"other": "{0} il"}, map[string]string{"other": "{0} il"}}, perUnit: [3]string{"{0}/il", "{0}/il", "{0}/il"}},
 			},
-		},
-		"az-Latn": {
+		}
+	case "az-Latn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mlrd"}, 10: map[string]string{"other": "00\u00a0mlrd"}, 11: map[string]string{"other": "000\u00a0mlrd"}, 12: map[string]string{"other": "0\u00a0trln"}, 13: map[string]string{"other": "00\u00a0trln"}, 14: map[string]string{"other": "000\u00a0trln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 min"}, 4: map[string]string{"other": "00 min"}, 5: map[string]string{"other": "000 min"}, 6: map[string]string{"other": "0 milyon"}, 7: map[string]string{"other": "00 milyon"}, 8: map[string]string{"other": "000 milyon"}, 9: map[string]string{"other": "0 milyard"}, 10: map[string]string{"other": "00 milyard"}, 11: map[string]string{"other": "000 milyard"}, 12: map[string]string{"other": "0 trilyon"}, 13: map[string]string{"other": "00 trilyon"}, 14: map[string]string{"other": "000 trilyon"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -444,8 +460,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} il"}, map[string]string{"other": "{0} il"}, map[string]string{"other": "{0} il"}}, perUnit: [3]string{"{0}/il", "{0}/il", "{0}/il"}},
 			},
-		},
-		"ba": {
+		}
+	case "ba":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0мең"}, 4: map[string]string{"other": "00\u00a0мең"}, 5: map[string]string{"other": "000\u00a0мең"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 мең"}, 4: map[string]string{"other": "00 мең"}, 5: map[string]string{"other": "000 мең"}, 6: map[string]string{"other": "0 миллион"}, 7: map[string]string{"other": "00 миллион"}, 8: map[string]string{"other": "000 миллион"}, 9: map[string]string{"other": "0 миллиард"}, 10: map[string]string{"other": "00 миллиард"}, 11: map[string]string{"other": "000 миллиард"}, 12: map[string]string{"other": "0 триллион"}, 13: map[string]string{"other": "00 триллион"}, 14: map[string]string{"other": "000 триллион"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -506,8 +523,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} йыл"}, map[string]string{"other": "{0} й."}, map[string]string{"other": "{0} йыл"}}, perUnit: [3]string{"{0}/й", "{0}/й", "{0}/йыл"}},
 			},
-		},
-		"be": {
+		}
+	case "be":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0тыс'.'"}, 4: map[string]string{"other": "00\u00a0тыс'.'"}, 5: map[string]string{"other": "000\u00a0тыс'.'"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"many": "0 тысяч", "one": "0 тысяча", "other": "0 тысячы"}, 4: map[string]string{"many": "00 тысяч", "one": "00 тысяча", "other": "00 тысячы"}, 5: map[string]string{"many": "000 тысяч", "one": "000 тысяча", "other": "000 тысячы"}, 6: map[string]string{"few": "0 мільёны", "many": "0 мільёнаў", "one": "0 мільён", "other": "0 мільёна"}, 7: map[string]string{"few": "00 мільёны", "many": "00 мільёнаў", "one": "00 мільён", "other": "00 мільёна"}, 8: map[string]string{"few": "000 мільёны", "many": "000 мільёнаў", "one": "000 мільён", "other": "000 мільёна"}, 9: map[string]string{"few": "0 мільярды", "many": "0 мільярдаў", "one": "0 мільярд", "other": "0 мільярда"}, 10: map[string]string{"few": "00 мільярды", "many": "00 мільярдаў", "one": "00 мільярд", "other": "00 мільярда"}, 11: map[string]string{"few": "000 мільярды", "many": "000 мільярдаў", "one": "000 мільярд", "other": "000 мільярда"}, 12: map[string]string{"few": "0 трыльёны", "many": "0 трыльёнаў", "one": "0 трыльён", "other": "0 трыльёна"}, 13: map[string]string{"few": "00 трыльёны", "many": "00 трыльёнаў", "one": "00 трыльён", "other": "00 трыльёна"}, 14: map[string]string{"few": "000 трыльёны", "many": "000 трыльёнаў", "one": "000 трыльён", "other": "000 трыльёна"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -569,8 +587,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"few": "{0} ярды", "many": "{0} ярдаў", "one": "{0} ярд", "other": "{0} ярда"}, map[string]string{"few": "{0} ярды", "many": "{0} ярдаў", "one": "{0} ярд", "other": "{0} ярда"}, map[string]string{"few": "{0} ярды", "many": "{0} ярдаў", "one": "{0} ярд", "other": "{0} ярда"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} г."}, map[string]string{"other": "{0} г."}, map[string]string{"few": "{0} гады", "many": "{0} гадоў", "one": "{0} год", "other": "{0} года"}}, perUnit: [3]string{"{0}/г.", "{0}/г.", "{0} у год"}},
 			},
-		},
-		"bg": {
+		}
+	case "bg":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0хил'.'"}, 4: map[string]string{"other": "00\u00a0хил'.'"}, 5: map[string]string{"other": "000\u00a0хил'.'"}, 6: map[string]string{"other": "0\u00a0млн'.'"}, 7: map[string]string{"other": "00\u00a0млн'.'"}, 8: map[string]string{"other": "000\u00a0млн'.'"}, 9: map[string]string{"other": "0\u00a0млрд'.'"}, 10: map[string]string{"other": "00\u00a0млрд'.'"}, 11: map[string]string{"other": "000\u00a0млрд'.'"}, 12: map[string]string{"other": "0\u00a0трлн'.'"}, 13: map[string]string{"other": "00\u00a0трлн'.'"}, 14: map[string]string{"other": "000\u00a0трлн'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 хил'.'", "other": "0 хиляди"}, 4: map[string]string{"other": "00 хиляди"}, 5: map[string]string{"other": "000 хиляди"}, 6: map[string]string{"one": "0 милион", "other": "0 милиона"}, 7: map[string]string{"other": "00 милиона"}, 8: map[string]string{"other": "000 милиона"}, 9: map[string]string{"one": "0 милиард", "other": "0 милиарда"}, 10: map[string]string{"other": "00 милиарда"}, 11: map[string]string{"other": "000 милиарда"}, 12: map[string]string{"one": "0 трилион", "other": "0 трилиона"}, 13: map[string]string{"other": "00 трилиона"}, 14: map[string]string{"other": "000 трилиона"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -632,8 +651,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} ярд", "other": "{0} ярда"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} год."}, map[string]string{"other": "{0} г."}, map[string]string{"one": "{0} година", "other": "{0} години"}}, perUnit: [3]string{"{0}/год.", "{0}/год.", "{0} на година"}},
 			},
-		},
-		"bn": {
+		}
+	case "bn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0হা"}, 4: map[string]string{"other": "00\u00a0হা"}, 5: map[string]string{"other": "0\u00a0লা"}, 6: map[string]string{"other": "00\u00a0লা"}, 7: map[string]string{"other": "0\u00a0কো"}, 8: map[string]string{"other": "00\u00a0কো"}, 9: map[string]string{"other": "000\u00a0কো"}, 10: map[string]string{"one": "0\u00a0শত\u00a0কো", "other": "0শত\u00a0কো"}, 11: map[string]string{"other": "0কো"}, 12: map[string]string{"other": "0\u00a0লা'.'কো'.'"}, 13: map[string]string{"other": "00\u00a0লা'.'কো'.'"}, 14: map[string]string{"other": "000\u00a0লা'.'কো'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 হাজার"}, 4: map[string]string{"other": "00 হাজার"}, 5: map[string]string{"other": "0 লাখ"}, 6: map[string]string{"other": "00 লাখ"}, 7: map[string]string{"other": "0 কোটি"}, 8: map[string]string{"other": "00 কোটি"}, 9: map[string]string{"other": "000 কোটি"}, 10: map[string]string{"other": "0000 কোটি"}, 11: map[string]string{"other": "00000 কোটি"}, 12: map[string]string{"other": "0 লাখ কোটি"}, 13: map[string]string{"other": "00 লাখ কোটি"}, 14: map[string]string{"other": "000 লাখ কোটি"}},
 			curStd:       "#,##,##0.00¤", curAcc: "#,##,##0.00¤;(#,##,##0.00¤)",
@@ -695,8 +715,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} গজ"}, map[string]string{"other": "{0} গজ"}, map[string]string{"other": "{0} গজ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} বছর"}, map[string]string{"other": "{0} বছর"}, map[string]string{"other": "{0} বছর"}}, perUnit: [3]string{"{0} প্রতি বছর", "{0}/বছর", "{0} প্রতি বছর"}},
 			},
-		},
-		"bs": {
+		}
+	case "bs":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0hilj'.'"}, 4: map[string]string{"other": "00\u00a0hilj'.'"}, 5: map[string]string{"other": "000\u00a0hilj'.'"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mlrd'.'"}, 10: map[string]string{"other": "00\u00a0mlrd'.'"}, 11: map[string]string{"other": "000\u00a0mlrd'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 hiljade", "other": "0 hiljada"}, 4: map[string]string{"few": "00 hiljade", "other": "00 hiljada"}, 5: map[string]string{"few": "000 hiljade", "other": "000 hiljada"}, 6: map[string]string{"one": "0 milion", "other": "0 miliona"}, 7: map[string]string{"one": "00 milion", "other": "00 miliona"}, 8: map[string]string{"one": "000 milion", "other": "000 miliona"}, 9: map[string]string{"few": "0 milijarde", "one": "0 milijarda", "other": "0 milijardi"}, 10: map[string]string{"few": "00 milijarde", "one": "00 milijarda", "other": "00 milijardi"}, 11: map[string]string{"few": "000 milijarde", "one": "000 milijarda", "other": "000 milijardi"}, 12: map[string]string{"one": "0 bilion", "other": "0 biliona"}, 13: map[string]string{"one": "00 bilion", "other": "00 biliona"}, 14: map[string]string{"one": "000 bilion", "other": "000 biliona"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -757,8 +778,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jarda", "one": "{0} jard", "other": "{0} jardi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} god."}, map[string]string{"other": "{0} god."}, map[string]string{"few": "{0} godine", "other": "{0} godina"}}, perUnit: [3]string{"{0}/god.", "{0}/god.", "{0} godišnje"}},
 			},
-		},
-		"bs-Latn": {
+		}
+	case "bs-Latn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0hilj'.'"}, 4: map[string]string{"other": "00\u00a0hilj'.'"}, 5: map[string]string{"other": "000\u00a0hilj'.'"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mlrd'.'"}, 10: map[string]string{"other": "00\u00a0mlrd'.'"}, 11: map[string]string{"other": "000\u00a0mlrd'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 hiljade", "other": "0 hiljada"}, 4: map[string]string{"few": "00 hiljade", "other": "00 hiljada"}, 5: map[string]string{"few": "000 hiljade", "other": "000 hiljada"}, 6: map[string]string{"one": "0 milion", "other": "0 miliona"}, 7: map[string]string{"one": "00 milion", "other": "00 miliona"}, 8: map[string]string{"one": "000 milion", "other": "000 miliona"}, 9: map[string]string{"few": "0 milijarde", "one": "0 milijarda", "other": "0 milijardi"}, 10: map[string]string{"few": "00 milijarde", "one": "00 milijarda", "other": "00 milijardi"}, 11: map[string]string{"few": "000 milijarde", "one": "000 milijarda", "other": "000 milijardi"}, 12: map[string]string{"one": "0 bilion", "other": "0 biliona"}, 13: map[string]string{"one": "00 bilion", "other": "00 biliona"}, 14: map[string]string{"one": "000 bilion", "other": "000 biliona"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -819,8 +841,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jarda", "one": "{0} jard", "other": "{0} jardi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} god."}, map[string]string{"other": "{0} god."}, map[string]string{"few": "{0} godine", "other": "{0} godina"}}, perUnit: [3]string{"{0}/god.", "{0}/god.", "{0} godišnje"}},
 			},
-		},
-		"ca": {
+		}
+	case "ca":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0k"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0kM"}, 11: map[string]string{"other": "000\u00a0kM"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 miler", "other": "0 milers"}, 4: map[string]string{"other": "00 milers"}, 5: map[string]string{"other": "000 milers"}, 6: map[string]string{"one": "0 milió", "other": "0 milions"}, 7: map[string]string{"other": "00 milions"}, 8: map[string]string{"other": "000 milions"}, 9: map[string]string{"one": "0 miler de milions", "other": "0 milers de milions"}, 10: map[string]string{"other": "00 milers de milions"}, 11: map[string]string{"other": "000 milers de milions"}, 12: map[string]string{"one": "0 bilió", "other": "0 bilions"}, 13: map[string]string{"other": "00 bilions"}, 14: map[string]string{"other": "000 bilions"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -881,8 +904,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} iarda", "other": "{0} iardes"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} any", "other": "{0} anys"}, map[string]string{"one": "{0} any", "other": "{0} anys"}, map[string]string{"one": "{0} any", "other": "{0} anys"}}, perUnit: [3]string{"{0}/a", "{0}/any", "{0} per any"}},
 			},
-		},
-		"chr": {
+		}
+	case "chr":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ᎢᏯᎦᏴᎵ"}, 4: map[string]string{"other": "00 ᎢᏯᎦᏴᎵ"}, 5: map[string]string{"other": "000 ᎢᏯᎦᏴᎵ"}, 6: map[string]string{"other": "0 ᎢᏳᏆᏗᏅᏛ"}, 7: map[string]string{"other": "00 ᎢᏳᏆᏗᏅᏛ"}, 8: map[string]string{"other": "000 ᎢᏳᏆᏗᏅᏛ"}, 9: map[string]string{"other": "0 ᎢᏯᏔᎳᏗᏅᏛ"}, 10: map[string]string{"other": "00 ᎢᏯᏔᎳᏗᏅᏛ"}, 11: map[string]string{"other": "000 ᎢᏯᏔᎳᏗᏅᏛ"}, 12: map[string]string{"other": "0 ᎢᏯᏦᎠᏗᏅᏛ"}, 13: map[string]string{"other": "00 ᎢᏯᏦᎠᏗᏅᏛ"}, 14: map[string]string{"other": "000 ᎢᏯᏦᎠᏗᏅᏛ"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -944,8 +968,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} ᏯᏗ", "other": "{0} ᎢᏯᏯᏗ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ᎤᏕ", "other": "{0} ᏧᏕ"}, map[string]string{"other": "{0}Ꭴ"}, map[string]string{"one": "{0} ᎤᏕᏘᏴᏌᏗᏒᎢ", "other": "{0} ᏧᏕᏘᏴᏌᏗᏒᎢ"}}, perUnit: [3]string{"{0}/Ꭴ", "{0}/Ꭴ", "{0} ᎤᏕᏘᏴᏌᏗᏒᎢ ᎢᏳᏓᎵ"}},
 			},
-		},
-		"cs": {
+		}
+	case "cs":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tis'.'"}, 4: map[string]string{"other": "00\u00a0tis'.'"}, 5: map[string]string{"other": "000\u00a0tis'.'"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mld'.'"}, 10: map[string]string{"other": "00\u00a0mld'.'"}, 11: map[string]string{"other": "000\u00a0mld'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 tisíce", "many": "0 tisíce", "other": "0 tisíc"}, 4: map[string]string{"many": "00 tisíce", "other": "00 tisíc"}, 5: map[string]string{"many": "000 tisíce", "other": "000 tisíc"}, 6: map[string]string{"few": "0 miliony", "many": "0 milionu", "one": "0 milion", "other": "0 milionů"}, 7: map[string]string{"many": "00 milionu", "other": "00 milionů"}, 8: map[string]string{"many": "000 milionu", "other": "000 milionů"}, 9: map[string]string{"few": "0 miliardy", "many": "0 miliardy", "one": "0 miliarda", "other": "0 miliard"}, 10: map[string]string{"many": "00 miliardy", "other": "00 miliard"}, 11: map[string]string{"many": "000 miliardy", "other": "000 miliard"}, 12: map[string]string{"few": "0 biliony", "many": "0 bilionu", "one": "0 bilion", "other": "0 bilionů"}, 13: map[string]string{"many": "00 bilionu", "other": "00 bilionů"}, 14: map[string]string{"many": "000 bilionu", "other": "000 bilionů"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1006,8 +1031,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} yardy", "many": "{0} yardu", "one": "{0} yard", "other": "{0} yardů"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"few": "{0} roky", "many": "{0} roku", "one": "{0} rok", "other": "{0} let"}, map[string]string{"few": "{0} r.", "many": "{0} r.", "one": "{0} r.", "other": "{0} l."}, map[string]string{"few": "{0} roky", "many": "{0} roku", "one": "{0} rok", "other": "{0} let"}}, perUnit: [3]string{"{0}/rok", "{0}/r.", "{0} za rok"}},
 			},
-		},
-		"cv": {
+		}
+	case "cv":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0пин"}, 4: map[string]string{"other": "00\u00a0пин"}, 5: map[string]string{"other": "000\u00a0пин"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 пин"}, 4: map[string]string{"other": "00 пин"}, 5: map[string]string{"other": "000 пин"}, 6: map[string]string{"other": "0 млн"}, 7: map[string]string{"other": "00 млн"}, 8: map[string]string{"other": "000 млн"}, 9: map[string]string{"other": "0 млрд"}, 10: map[string]string{"other": "00 млрд"}, 11: map[string]string{"other": "000 млрд"}, 12: map[string]string{"other": "0 трлн"}, 13: map[string]string{"other": "00 трлн"}, 14: map[string]string{"other": "000 трлн"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -1068,8 +1094,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ҫул"}, map[string]string{"other": "{0} ҫул"}, map[string]string{"other": "{0} ҫул"}}, perUnit: [3]string{"{0}/ҫул", "{0}/ҫул", "{0}/ҫул"}},
 			},
-		},
-		"cy": {
+		}
+	case "cy":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0K", "many": "0K", "other": "0 mil", "two": "0K"}, 4: map[string]string{"few": "00K", "many": "00K", "other": "00 mil", "two": "00K", "zero": "00K"}, 5: map[string]string{"few": "000K", "many": "000K", "other": "000 mil", "two": "000K", "zero": "000K"}, 6: map[string]string{"other": "0 miliwn"}, 7: map[string]string{"other": "00 miliwn"}, 8: map[string]string{"other": "000 miliwn"}, 9: map[string]string{"other": "0 biliwn"}, 10: map[string]string{"other": "00 biliwn"}, 11: map[string]string{"other": "000 biliwn"}, 12: map[string]string{"other": "0 triliwn"}, 13: map[string]string{"other": "00 triliwn"}, 14: map[string]string{"one": "000T", "other": "000 triliwn"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -1131,8 +1158,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} llath", "two": "{0} lath"}, map[string]string{"other": "{0}llath", "two": "{0}lath"}, map[string]string{"other": "{0} llath", "two": "{0} lath"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} bl"}, map[string]string{"other": "{0}bl"}, map[string]string{"few": "{0} blynedd", "many": "{0} blynedd", "one": "{0} flwyddyn", "other": "{0} mlynedd", "two": "{0} flynedd"}}, perUnit: [3]string{"{0}/bl", "{0}/bl", "{0} y flwyddyn"}},
 			},
-		},
-		"da": {
+		}
+	case "da":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0t"}, 4: map[string]string{"other": "00\u00a0t"}, 5: map[string]string{"other": "000\u00a0t"}, 6: map[string]string{"other": "0\u00a0mio'.'"}, 7: map[string]string{"other": "00\u00a0mio'.'"}, 8: map[string]string{"other": "000\u00a0mio'.'"}, 9: map[string]string{"other": "0\u00a0mia'.'"}, 10: map[string]string{"other": "00\u00a0mia'.'"}, 11: map[string]string{"other": "000\u00a0mia'.'"}, 12: map[string]string{"other": "0\u00a0bio'.'"}, 13: map[string]string{"other": "00\u00a0bio'.'"}, 14: map[string]string{"other": "000\u00a0bio'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tusind"}, 4: map[string]string{"other": "00 tusind"}, 5: map[string]string{"other": "000 tusind"}, 6: map[string]string{"one": "0 million", "other": "0 millioner"}, 7: map[string]string{"other": "00 millioner"}, 8: map[string]string{"other": "000 millioner"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliarder"}, 10: map[string]string{"other": "00 milliarder"}, 11: map[string]string{"other": "000 milliarder"}, 12: map[string]string{"one": "0 billion", "other": "0 billioner"}, 13: map[string]string{"other": "00 billioner"}, 14: map[string]string{"other": "000 billioner"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1193,8 +1221,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}, map[string]string{"one": "{0} engelsk yard", "other": "{0} engelske yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} år"}, map[string]string{"other": "{0} år"}, map[string]string{"other": "{0} år"}}, perUnit: [3]string{"{0}/år", "{0}/år", "{0} om året"}},
 			},
-		},
-		"de": {
+		}
+	case "de":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"other": "0\u00a0Mio'.'"}, 7: map[string]string{"other": "00\u00a0Mio'.'"}, 8: map[string]string{"other": "000\u00a0Mio'.'"}, 9: map[string]string{"other": "0\u00a0Mrd'.'"}, 10: map[string]string{"other": "00\u00a0Mrd'.'"}, 11: map[string]string{"other": "000\u00a0Mrd'.'"}, 12: map[string]string{"other": "0\u00a0Bio'.'"}, 13: map[string]string{"other": "00\u00a0Bio'.'"}, 14: map[string]string{"other": "000\u00a0Bio'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 Tausend"}, 4: map[string]string{"other": "00 Tausend"}, 5: map[string]string{"other": "000 Tausend"}, 6: map[string]string{"one": "0 Million", "other": "0 Millionen"}, 7: map[string]string{"other": "00 Millionen"}, 8: map[string]string{"other": "000 Millionen"}, 9: map[string]string{"one": "0 Milliarde", "other": "0 Milliarden"}, 10: map[string]string{"other": "00 Milliarden"}, 11: map[string]string{"other": "000 Milliarden"}, 12: map[string]string{"one": "0 Billion", "other": "0 Billionen"}, 13: map[string]string{"other": "00 Billionen"}, 14: map[string]string{"other": "000 Billionen"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1255,8 +1284,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} Yard", "other": "{0} Yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} J"}, map[string]string{"other": "{0} J"}, map[string]string{"one": "{0} Jahr", "other": "{0} Jahre"}}, perUnit: [3]string{"{0}/J", "{0}/J", "{0} pro Jahr"}},
 			},
-		},
-		"dsb": {
+		}
+	case "dsb":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tys'.'"}, 4: map[string]string{"other": "00\u00a0tys'.'"}, 5: map[string]string{"other": "000\u00a0tys'.'"}, 6: map[string]string{"other": "0\u00a0mio'.'"}, 7: map[string]string{"other": "00\u00a0mio'.'"}, 8: map[string]string{"other": "000\u00a0mio'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tysac"}, 4: map[string]string{"other": "00 tysac"}, 5: map[string]string{"other": "000 tysac"}, 6: map[string]string{"few": "0 miliony", "one": "0 milion", "other": "0 milionow", "two": "0 miliona"}, 7: map[string]string{"other": "00 milionow"}, 8: map[string]string{"other": "000 milionow"}, 9: map[string]string{"few": "0 miliardy", "one": "0 miliarda", "other": "0 miliardow", "two": "0 miliarźe"}, 10: map[string]string{"other": "00 miliardow"}, 11: map[string]string{"other": "000 miliardow"}, 12: map[string]string{"few": "0 biliony", "one": "0 bilion", "other": "0 bilionow", "two": "0 biliona"}, 13: map[string]string{"other": "00 bilionow"}, 14: map[string]string{"other": "000 bilionow"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1317,8 +1347,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} yardy", "one": "{0} yard", "other": "{0} yardow", "two": "{0} yarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} l."}, map[string]string{"other": "{0} l."}, map[string]string{"few": "{0} lěta", "one": "{0} lěto", "other": "{0} lět", "two": "{0} lěśe"}}, perUnit: [3]string{"{0}/l.", "{0}/l.", "{0} wob lěto"}},
 			},
-		},
-		"el": {
+		}
+	case "el":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0χιλ'.'"}, 4: map[string]string{"other": "00\u00a0χιλ'.'"}, 5: map[string]string{"other": "000\u00a0χιλ'.'"}, 6: map[string]string{"other": "0\u00a0εκ'.'"}, 7: map[string]string{"other": "00\u00a0εκ'.'"}, 8: map[string]string{"other": "000\u00a0εκ'.'"}, 9: map[string]string{"other": "0\u00a0δισ'.'"}, 10: map[string]string{"other": "00\u00a0δισ'.'"}, 11: map[string]string{"other": "000\u00a0δισ'.'"}, 12: map[string]string{"other": "0\u00a0τρισ'.'"}, 13: map[string]string{"other": "00\u00a0τρισ'.'"}, 14: map[string]string{"other": "000\u00a0τρισ'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 χιλιάδα", "other": "0 χιλιάδες"}, 4: map[string]string{"other": "00 χιλιάδες"}, 5: map[string]string{"other": "000 χιλιάδες"}, 6: map[string]string{"one": "0 εκατομμύριο", "other": "0 εκατομμύρια"}, 7: map[string]string{"other": "00 εκατομμύρια"}, 8: map[string]string{"other": "000 εκατομμύρια"}, 9: map[string]string{"one": "0 δισεκατομμύριο", "other": "0 δισεκατομμύρια"}, 10: map[string]string{"other": "00 δισεκατομμύρια"}, 11: map[string]string{"other": "000 δισεκατομμύρια"}, 12: map[string]string{"one": "0 τρισεκατομμύριο", "other": "0 τρισεκατομμύρια"}, 13: map[string]string{"other": "00 τρισεκατομμύρια"}, 14: map[string]string{"other": "000 τρισεκατομμύρια"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1379,8 +1410,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} γρδ"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} γιάρδα", "other": "{0} γιάρδες"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} έτ."}, map[string]string{"other": "{0} έ"}, map[string]string{"one": "{0} έτος", "other": "{0} έτη"}}, perUnit: [3]string{"{0}/έτ.", "{0}/έ", "{0} ανά έτος"}},
 			},
-		},
-		"en": {
+		}
+	case "en":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 thousand"}, 4: map[string]string{"other": "00 thousand"}, 5: map[string]string{"other": "000 thousand"}, 6: map[string]string{"other": "0 million"}, 7: map[string]string{"other": "00 million"}, 8: map[string]string{"other": "000 million"}, 9: map[string]string{"other": "0 billion"}, 10: map[string]string{"other": "00 billion"}, 11: map[string]string{"other": "000 billion"}, 12: map[string]string{"other": "0 trillion"}, 13: map[string]string{"other": "00 trillion"}, 14: map[string]string{"other": "000 trillion"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -1442,8 +1474,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} yard", "other": "{0} yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} yr", "other": "{0} yrs"}, map[string]string{"other": "{0}y"}, map[string]string{"one": "{0} year", "other": "{0} years"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0} per year"}},
 			},
-		},
-		"es": {
+		}
+	case "es":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 millón", "other": "0 millones"}, 7: map[string]string{"other": "00 millones"}, 8: map[string]string{"other": "000 millones"}, 9: map[string]string{"other": "0 mil millones"}, 10: map[string]string{"other": "00 mil millones"}, 11: map[string]string{"other": "000 mil millones"}, 12: map[string]string{"one": "0 billón", "other": "0 billones"}, 13: map[string]string{"other": "00 billones"}, 14: map[string]string{"other": "000 billones"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1505,8 +1538,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} yarda", "other": "{0} yardas"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} a"}, map[string]string{"other": "{0}a"}, map[string]string{"one": "{0} año", "other": "{0} años"}}, perUnit: [3]string{"{0}/a", "{0}/a", "{0} por año"}},
 			},
-		},
-		"et": {
+		}
+	case "et":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tuh"}, 4: map[string]string{"other": "00\u00a0tuh"}, 5: map[string]string{"other": "000\u00a0tuh"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mld"}, 10: map[string]string{"other": "00\u00a0mld"}, 11: map[string]string{"other": "000\u00a0mld"}, 12: map[string]string{"other": "0\u00a0trln"}, 13: map[string]string{"other": "00\u00a0trln"}, 14: map[string]string{"other": "000\u00a0trln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tuhat"}, 4: map[string]string{"other": "00 tuhat"}, 5: map[string]string{"other": "000 tuhat"}, 6: map[string]string{"one": "0 miljon", "other": "0 miljonit"}, 7: map[string]string{"other": "00 miljonit"}, 8: map[string]string{"other": "000 miljonit"}, 9: map[string]string{"one": "0 miljard", "other": "0 miljardit"}, 10: map[string]string{"other": "00 miljardit"}, 11: map[string]string{"other": "000 miljardit"}, 12: map[string]string{"one": "0 triljon", "other": "0 triljonit"}, 13: map[string]string{"other": "00 triljonit"}, 14: map[string]string{"other": "000 triljonit"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -1568,8 +1602,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} jard", "other": "{0} jardi"}, map[string]string{"one": "{0} jard", "other": "{0} jardi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} a"}, map[string]string{"other": "{0} a"}, map[string]string{"one": "{0} aasta", "other": "{0} aastat"}}, perUnit: [3]string{"{0}/a", "{0}/a", "{0} aastas"}},
 			},
-		},
-		"eu": {
+		}
+	case "eu":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00000\u00a0M"}, 11: map[string]string{"other": "000000\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"other": "0 milioi"}, 7: map[string]string{"other": "00 milioi"}, 8: map[string]string{"other": "000 milioi"}, 9: map[string]string{"other": "0000 milioi"}, 10: map[string]string{"other": "00000 milioi"}, 11: map[string]string{"other": "000000 milioi"}, 12: map[string]string{"other": "0 bilioi"}, 13: map[string]string{"other": "00 bilioi"}, 14: map[string]string{"other": "000 bilioi"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -1630,8 +1665,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} urte"}, map[string]string{"other": "{0} u."}, map[string]string{"other": "{0} urte"}}, perUnit: [3]string{"{0}/u.", "{0}/u.", "{0} urte bakoitzeko"}},
 			},
-		},
-		"fa": {
+		}
+	case "fa":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0هزار"}, 4: map[string]string{"other": "00\u00a0هزار"}, 5: map[string]string{"other": "000\u00a0هزار"}, 6: map[string]string{"other": "0\u00a0میلیون"}, 7: map[string]string{"other": "00\u00a0میلیون"}, 8: map[string]string{"other": "000\u00a0میلیون"}, 9: map[string]string{"other": "0\u00a0میلیارد"}, 10: map[string]string{"other": "00\u00a0میلیارد"}, 11: map[string]string{"other": "000\u00a0میلیارد"}, 12: map[string]string{"other": "0\u00a0تریلیون"}, 13: map[string]string{"other": "00\u00a0تریلیون"}, 14: map[string]string{"other": "000\u00a0تریلیون"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 هزار"}, 4: map[string]string{"other": "00 هزار"}, 5: map[string]string{"other": "000 هزار"}, 6: map[string]string{"other": "0 میلیون"}, 7: map[string]string{"other": "00 میلیون"}, 8: map[string]string{"other": "000 میلیون"}, 9: map[string]string{"other": "0 میلیارد"}, 10: map[string]string{"other": "00 میلیارد"}, 11: map[string]string{"other": "000 میلیارد"}, 12: map[string]string{"other": "0 هزارمیلیارد"}, 13: map[string]string{"other": "00 هزارمیلیارد"}, 14: map[string]string{"other": "000 هزارمیلیارد"}},
 			curStd:       "\u200e¤\u00a0#,##0.00", curAcc: "\u200e¤\u00a0#,##0.00;\u200e(¤\u00a0#,##0.00)",
@@ -1692,8 +1728,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} یارد"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0} یارد"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} سال"}, map[string]string{"other": "{0} سال"}, map[string]string{"other": "{0} سال"}}, perUnit: [3]string{"{0}/سال", "{0}/سال", "{0} در سال"}},
 			},
-		},
-		"fi": {
+		}
+	case "fi":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0t'.'"}, 4: map[string]string{"other": "00\u00a0t'.'"}, 5: map[string]string{"other": "000\u00a0t'.'"}, 6: map[string]string{"other": "0\u00a0milj'.'"}, 7: map[string]string{"other": "00\u00a0milj'.'"}, 8: map[string]string{"other": "000\u00a0milj'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bilj'.'"}, 13: map[string]string{"other": "00\u00a0bilj'.'"}, 14: map[string]string{"other": "000\u00a0bilj'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 tuhat", "other": "0 tuhatta"}, 4: map[string]string{"other": "00 tuhatta"}, 5: map[string]string{"other": "000 tuhatta"}, 6: map[string]string{"one": "0 miljoona", "other": "0 miljoonaa"}, 7: map[string]string{"other": "00 miljoonaa"}, 8: map[string]string{"other": "000 miljoonaa"}, 9: map[string]string{"one": "0 miljardi", "other": "0 miljardia"}, 10: map[string]string{"other": "00 miljardia"}, 11: map[string]string{"other": "000 miljardia"}, 12: map[string]string{"one": "0 biljoona", "other": "0 biljoonaa"}, 13: map[string]string{"other": "00 biljoonaa"}, 14: map[string]string{"other": "000 biljoonaa"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -1754,8 +1791,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} jaardi", "other": "{0} jaardia"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} v"}, map[string]string{"other": "{0}v"}, map[string]string{"one": "{0} vuosi", "other": "{0} vuotta"}}, perUnit: [3]string{"{0}/v", "{0}/v", "{0} / vuosi"}},
 			},
-		},
-		"fil": {
+		}
+	case "fil":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 libo", "other": "0 na libo"}, 4: map[string]string{"one": "00 libo", "other": "00 na libo"}, 5: map[string]string{"one": "000 libo", "other": "000 na libo"}, 6: map[string]string{"one": "0 milyon", "other": "0 na milyon"}, 7: map[string]string{"one": "00 milyon", "other": "00 na milyon"}, 8: map[string]string{"one": "000 milyon", "other": "000 na milyon"}, 9: map[string]string{"one": "0 bilyon", "other": "0 na bilyon"}, 10: map[string]string{"one": "00 bilyon", "other": "00 na bilyon"}, 11: map[string]string{"one": "000 bilyon", "other": "000 na bilyon"}, 12: map[string]string{"one": "0 trilyon", "other": "0 na trilyon"}, 13: map[string]string{"one": "00 trilyon", "other": "00 na trilyon"}, 14: map[string]string{"one": "000 trilyon", "other": "000 na trilyon"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -1817,8 +1855,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"one": "{0} yd", "other": "{0} na yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} yarda", "other": "{0} na yarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} taon"}, map[string]string{"other": "{0}taon"}, map[string]string{"one": "{0} taon", "other": "{0} na taon"}}, perUnit: [3]string{"{0}/taon", "{0}/taon", "{0} kada taon"}},
 			},
-		},
-		"fr": {
+		}
+	case "fr":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0k"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0Md"}, 10: map[string]string{"other": "00\u00a0Md"}, 11: map[string]string{"other": "000\u00a0Md"}, 12: map[string]string{"other": "0\u00a0Bn"}, 13: map[string]string{"other": "00\u00a0Bn"}, 14: map[string]string{"other": "000\u00a0Bn"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 millier", "other": "0 mille"}, 4: map[string]string{"other": "00 mille"}, 5: map[string]string{"other": "000 mille"}, 6: map[string]string{"one": "0 million", "other": "0 millions"}, 7: map[string]string{"one": "00 million", "other": "00 millions"}, 8: map[string]string{"one": "000 million", "other": "000 millions"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliards"}, 10: map[string]string{"one": "00 milliard", "other": "00 milliards"}, 11: map[string]string{"one": "000 milliard", "other": "000 milliards"}, 12: map[string]string{"one": "0 billion", "other": "0 billions"}, 13: map[string]string{"one": "00 billion", "other": "00 billions"}, 14: map[string]string{"one": "000 billion", "other": "000 billions"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -1879,8 +1918,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0}\u202fyd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0}\u00a0yard", "other": "{0}\u00a0yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0}\u00a0an", "other": "{0}\u00a0ans"}, map[string]string{"other": "{0}a"}, map[string]string{"one": "{0}\u00a0an", "other": "{0} ans"}}, perUnit: [3]string{"{0}/an", "{0}/a", "{0} par an"}},
 			},
-		},
-		"ga": {
+		}
+	case "ga":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0k"}, 4: map[string]string{"other": "00k"}, 5: map[string]string{"other": "000k"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 mhíle", "one": "0 mhíle", "other": "0 míle", "two": "0 mhíle"}, 4: map[string]string{"other": "00 míle"}, 5: map[string]string{"other": "000 míle"}, 6: map[string]string{"few": "0 mhilliún", "one": "0 mhilliún", "other": "0 milliún", "two": "0 mhilliún"}, 7: map[string]string{"other": "00 milliún"}, 8: map[string]string{"other": "000 milliún"}, 9: map[string]string{"few": "0 bhilliún", "many": "0 mbilliún", "one": "0 bhilliún", "other": "0 billiún", "two": "0 bhilliún"}, 10: map[string]string{"many": "00 mbilliún", "other": "00 billiún"}, 11: map[string]string{"other": "000 billiún"}, 12: map[string]string{"few": "0 thrilliún", "many": "0 dtrilliún", "other": "0 trilliún", "two": "0 thrilliún"}, 13: map[string]string{"many": "00 dtrilliún", "other": "00 trilliún"}, 14: map[string]string{"other": "000 trilliún"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -1942,8 +1982,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"few": "{0} shl.", "other": "{0} sl.", "two": "{0} shl."}, map[string]string{"other": "{0}sl"}, map[string]string{"few": "{0} shlat", "other": "{0} slat", "two": "{0} shlat"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} bl"}, map[string]string{"other": "{0} bl"}, map[string]string{"many": "{0} mbl", "one": "{0} bhliain", "other": "{0} bl", "two": "{0} bhl"}}, perUnit: [3]string{"{0}/bl", "{0}/bl", "{0} sa bhliain"}},
 			},
-		},
-		"gd": {
+		}
+	case "gd":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 mìltean", "one": "0 mhìle", "other": "0 mìle", "two": "0 mhìle"}, 4: map[string]string{"few": "00 mìltean", "one": "00 mhìle", "other": "00 mìle", "two": "00 mhìle"}, 5: map[string]string{"few": "000 mìltean", "one": "000 mhìle", "other": "000 mìle", "two": "000 mhìle"}, 6: map[string]string{"few": "0 milleanan", "one": "0 mhillean", "other": "0 millean", "two": "0 mhillean"}, 7: map[string]string{"few": "00 milleanan", "one": "00 mhillean", "other": "00 millean", "two": "00 mhillean"}, 8: map[string]string{"few": "000 milleanan", "one": "000 mhillean", "other": "000 millean", "two": "000 mhillean"}, 9: map[string]string{"few": "0 billeanan", "one": "0 bhillean", "other": "0 billean", "two": "0 bhillean"}, 10: map[string]string{"few": "00 billeanan", "one": "00 bhillean", "other": "00 billean", "two": "00 bhillean"}, 11: map[string]string{"few": "000 billeanan", "one": "000 bhillean", "other": "000 billean", "two": "000 bhillean"}, 12: map[string]string{"few": "0 trilleanan", "other": "0 trillean", "two": "0 thrillean"}, 13: map[string]string{"few": "00 trilleanan", "other": "00 trillean", "two": "00 thrillean"}, 14: map[string]string{"few": "000 trilleanan", "other": "000 trillean", "two": "000 thrillean"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -2005,8 +2046,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} slat", "two": "{0} shlat"}, map[string]string{"other": "{0}yd"}, map[string]string{"few": "{0} slatan", "other": "{0} slat", "two": "{0} shlat"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} bhlia", "other": "{0} blia", "two": "{0} bhlia"}, map[string]string{"other": "{0}bl"}, map[string]string{"few": "{0} bliadhnaichean", "one": "{0} bhliadhna", "other": "{0} bliadhna", "two": "{0} bhliadhna"}}, perUnit: [3]string{"{0}/bl", "{0}/bl", "{0} sa bhliadhna"}},
 			},
-		},
-		"gl": {
+		}
+	case "gl":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00000\u00a0M"}, 11: map[string]string{"other": "000000\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"one": "0 millón", "other": "0 millóns"}, 7: map[string]string{"other": "00 millóns"}, 8: map[string]string{"other": "000 millóns"}, 9: map[string]string{"other": "0000 millóns"}, 10: map[string]string{"other": "00000 millóns"}, 11: map[string]string{"other": "000000 millóns"}, 12: map[string]string{"one": "0 billón", "other": "0 billóns"}, 13: map[string]string{"other": "00 billóns"}, 14: map[string]string{"other": "000 billóns"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -2067,8 +2109,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} iarda", "other": "{0} iardas"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ano", "other": "{0} anos"}, map[string]string{"other": "{0} a."}, map[string]string{"one": "{0} ano", "other": "{0} anos"}}, perUnit: [3]string{"{0}/ano", "{0}/a.", "{0} por ano"}},
 			},
-		},
-		"gu": {
+		}
+	case "gu":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0હજાર"}, 4: map[string]string{"other": "00\u00a0હજાર"}, 5: map[string]string{"other": "0\u00a0લાખ"}, 6: map[string]string{"other": "00\u00a0લાખ"}, 7: map[string]string{"other": "0\u00a0કરોડ"}, 8: map[string]string{"other": "00\u00a0કરોડ"}, 9: map[string]string{"other": "0\u00a0અબજ"}, 10: map[string]string{"other": "00\u00a0અબજ"}, 11: map[string]string{"other": "0\u00a0નિખર્વ"}, 12: map[string]string{"other": "0\u00a0મહાપદ્મ"}, 13: map[string]string{"other": "0\u00a0શંકુ"}, 14: map[string]string{"other": "0\u00a0જલધિ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 હજાર"}, 4: map[string]string{"other": "00 હજાર"}, 5: map[string]string{"other": "0 લાખ"}, 6: map[string]string{"other": "00 લાખ"}, 7: map[string]string{"other": "0 કરોડ"}, 8: map[string]string{"other": "00 કરોડ"}, 9: map[string]string{"other": "0 અબજ"}, 10: map[string]string{"other": "00 અબજ"}, 11: map[string]string{"other": "0 નિખર્વ"}, 12: map[string]string{"other": "0 મહાપદ્મ"}, 13: map[string]string{"other": "0 શંકુ"}, 14: map[string]string{"other": "0 જલધિ"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##,##0.00;(¤#,##,##0.00)",
@@ -2130,8 +2173,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} વાર"}, map[string]string{"other": "{0} વાર"}, map[string]string{"other": "{0} વાર"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} વર્ષ"}, map[string]string{"other": "{0} વ"}, map[string]string{"other": "{0} વર્ષ"}}, perUnit: [3]string{"{0}/વર્ષ", "{0}/વર્ષ", "{0} પ્રતિ વર્ષ"}},
 			},
-		},
-		"ha": {
+		}
+	case "ha":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00D"}, 5: map[string]string{"other": "000D"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "Dubu 0"}, 4: map[string]string{"other": "Dubu 00"}, 5: map[string]string{"other": "Dubu 000"}, 6: map[string]string{"other": "Miliyan 0"}, 7: map[string]string{"other": "Miliyan 00"}, 8: map[string]string{"other": "Miliyan 000"}, 9: map[string]string{"other": "Biliyan 0"}, 10: map[string]string{"other": "Biliyan 00"}, 11: map[string]string{"other": "Biliyan 000"}, 12: map[string]string{"other": "Triliyan 0"}, 13: map[string]string{"other": "Triliyan 00"}, 14: map[string]string{"other": "Triliyan 000"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -2192,8 +2236,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "yd {0}"}, map[string]string{"one": "yd{0}", "other": "ydk{0}"}, map[string]string{"one": "yadi {0}", "other": "yaduka {0}"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "shkr {0}", "other": "shkru {0}"}, map[string]string{"one": "shkr {0}", "other": "s{0}"}, map[string]string{"one": "shekara {0}", "other": "shekaru {0}"}}, perUnit: [3]string{"{0}/s", "{0}/s", "{0} a shekara"}},
 			},
-		},
-		"he": {
+		}
+	case "he":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K\u200f"}, 4: map[string]string{"other": "00K\u200f"}, 5: map[string]string{"other": "000K\u200f"}, 6: map[string]string{"other": "0M\u200f"}, 7: map[string]string{"other": "00M\u200f"}, 8: map[string]string{"other": "000M\u200f"}, 9: map[string]string{"other": "0B\u200f"}, 10: map[string]string{"other": "00B\u200f"}, 11: map[string]string{"other": "000B\u200f"}, 12: map[string]string{"other": "0T\u200f"}, 13: map[string]string{"other": "00T\u200f"}, 14: map[string]string{"other": "000T\u200f"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "\u200f0 אלף"}, 4: map[string]string{"other": "\u200f00 אלף"}, 5: map[string]string{"other": "\u200f000 אלף"}, 6: map[string]string{"other": "\u200f0 מיליון"}, 7: map[string]string{"other": "\u200f00 מיליון"}, 8: map[string]string{"other": "\u200f000 מיליון"}, 9: map[string]string{"other": "\u200f0 מיליארד"}, 10: map[string]string{"other": "\u200f00 מיליארד"}, 11: map[string]string{"other": "\u200f000 מיליארד"}, 12: map[string]string{"other": "\u200f0 טריליון"}, 13: map[string]string{"other": "\u200f00 טריליון"}, 14: map[string]string{"other": "\u200f000 טריליון"}},
 			curStd:       "\u200f#,##0.00\u00a0\u200f¤;\u200f-#,##0.00\u00a0\u200f¤", curAcc: "\u200f#,##0.00\u00a0\u200f¤;\u200f-#,##0.00\u00a0\u200f¤",
@@ -2254,8 +2299,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} יארד"}, map[string]string{"other": "{0} יארד"}, map[string]string{"other": "{0} יארד"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} שנה", "other": "{0} שנים"}, map[string]string{"other": "{0} ש′"}, map[string]string{"one": "{0} שנה", "other": "{0} שנים"}}, perUnit: [3]string{"{0}/שנה", "{0}/שנה", "{0} לשנה"}},
 			},
-		},
-		"hi": {
+		}
+	case "hi":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0हज़ार"}, 4: map[string]string{"other": "00\u00a0हज़ार"}, 5: map[string]string{"other": "0\u00a0लाख"}, 6: map[string]string{"other": "00\u00a0लाख"}, 7: map[string]string{"other": "0\u00a0क॰"}, 8: map[string]string{"other": "00\u00a0क॰"}, 9: map[string]string{"other": "0\u00a0अ॰"}, 10: map[string]string{"other": "00\u00a0अ॰"}, 11: map[string]string{"other": "0\u00a0ख॰"}, 12: map[string]string{"other": "00\u00a0ख॰"}, 13: map[string]string{"other": "0\u00a0नील"}, 14: map[string]string{"other": "00\u00a0नील"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 हज़ार"}, 4: map[string]string{"other": "00 हज़ार"}, 5: map[string]string{"other": "0 लाख"}, 6: map[string]string{"other": "00 लाख"}, 7: map[string]string{"other": "0 करोड़"}, 8: map[string]string{"other": "00 करोड़"}, 9: map[string]string{"other": "0 अरब"}, 10: map[string]string{"other": "00 अरब"}, 11: map[string]string{"other": "0 खरब"}, 12: map[string]string{"other": "00 खरब"}, 13: map[string]string{"other": "000 खरब"}, 14: map[string]string{"other": "0000 खरब"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##,##0.00",
@@ -2317,8 +2363,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} यार्ड"}, map[string]string{"other": "{0} यार्ड"}, map[string]string{"one": "{0} यार्ड", "other": "{0} गज़"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} वर्ष"}, map[string]string{"other": "{0} व"}, map[string]string{"other": "{0} वर्ष"}}, perUnit: [3]string{"{0}/वर्ष", "{0}/व", "{0} प्रति वर्ष"}},
 			},
-		},
-		"hi-Latn": {
+		}
+	case "hi-Latn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "0L"}, 6: map[string]string{"other": "00L"}, 7: map[string]string{"other": "0Cr"}, 8: map[string]string{"other": "00Cr"}, 9: map[string]string{"other": "000Cr"}, 10: map[string]string{"other": "0KCr"}, 11: map[string]string{"other": "00KCr"}, 12: map[string]string{"other": "0LCr"}, 13: map[string]string{"other": "00LCr"}, 14: map[string]string{"other": "000LCr"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 thousand"}, 4: map[string]string{"other": "00 thousand"}, 5: map[string]string{"other": "0\u202flakh"}, 6: map[string]string{"other": "00\u202flakh"}, 7: map[string]string{"other": "0\u202fcrore"}, 8: map[string]string{"other": "00\u202fcrore"}, 9: map[string]string{"other": "000\u202fcrore"}, 10: map[string]string{"other": "0000\u202fcrore"}, 11: map[string]string{"other": "00000\u202fcrore"}, 12: map[string]string{"other": "0\u202flakh\u202fcrore"}, 13: map[string]string{"other": "00\u202flakh\u202fcrore"}, 14: map[string]string{"other": "000\u202flakh\u202fcrore"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##,##0.00",
@@ -2380,8 +2427,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} yard", "other": "{0} yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} yr", "other": "{0} yrs"}, map[string]string{"other": "{0}y"}, map[string]string{"other": "{0} saal"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0} har saal"}},
 			},
-		},
-		"hr": {
+		}
+	case "hr":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tis'.'"}, 4: map[string]string{"other": "00\u00a0tis'.'"}, 5: map[string]string{"other": "000\u00a0tis'.'"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mlr'.'"}, 10: map[string]string{"other": "00\u00a0mlr'.'"}, 11: map[string]string{"other": "000\u00a0mlr'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 tisuće", "other": "0 tisuća"}, 4: map[string]string{"few": "00 tisuće", "other": "00 tisuća"}, 5: map[string]string{"few": "000 tisuće", "other": "000 tisuća"}, 6: map[string]string{"one": "0 milijun", "other": "0 milijuna"}, 7: map[string]string{"one": "00 milijun", "other": "00 milijuna"}, 8: map[string]string{"one": "000 milijun", "other": "000 milijuna"}, 9: map[string]string{"few": "0 milijarde", "one": "0 milijarda", "other": "0 milijardi"}, 10: map[string]string{"few": "00 milijarde", "one": "00 milijarda", "other": "00 milijardi"}, 11: map[string]string{"few": "000 milijarde", "one": "000 milijarda", "other": "000 milijardi"}, 12: map[string]string{"one": "0 bilijun", "other": "0 bilijuna"}, 13: map[string]string{"one": "00 bilijun", "other": "00 bilijuna"}, 14: map[string]string{"one": "000 bilijun", "other": "000 bilijuna"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -2442,8 +2490,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jarda", "one": "{0} jard", "other": "{0} jardi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} g."}, map[string]string{"other": "{0} g."}, map[string]string{"few": "{0} godine", "other": "{0} godina"}}, perUnit: [3]string{"{0}/g.", "{0}/g.", "{0} godišnje"}},
 			},
-		},
-		"hsb": {
+		}
+	case "hsb":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tys'.'"}, 4: map[string]string{"other": "00\u00a0tys'.'"}, 5: map[string]string{"other": "000\u00a0tys'.'"}, 6: map[string]string{"other": "0\u00a0mio'.'"}, 7: map[string]string{"other": "00\u00a0mio'.'"}, 8: map[string]string{"other": "000\u00a0mio'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tysac"}, 4: map[string]string{"other": "00 tysac"}, 5: map[string]string{"other": "000 tysac"}, 6: map[string]string{"few": "0 miliony", "one": "0 milion", "other": "0 milionow", "two": "0 milionaj"}, 7: map[string]string{"other": "00 milionow"}, 8: map[string]string{"other": "000 milionow"}, 9: map[string]string{"few": "0 miliardy", "one": "0 miliarda", "other": "0 miliardow", "two": "0 miliardźe"}, 10: map[string]string{"other": "00 miliardow"}, 11: map[string]string{"other": "000 miliardow"}, 12: map[string]string{"few": "0 biliony", "one": "0 bilion", "other": "0 bilionow", "two": "0 bilionaj"}, 13: map[string]string{"other": "00 bilionow"}, 14: map[string]string{"other": "000 bilionow"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -2504,8 +2553,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} yardy", "one": "{0} yard", "other": "{0} yardow", "two": "{0} yardaj"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} l."}, map[string]string{"other": "{0} l."}, map[string]string{"few": "{0} lěta", "one": "{0} lěto", "other": "{0} lět", "two": "{0} lěće"}}, perUnit: [3]string{"{0}/l.", "{0}/l.", "{0} wob lěto"}},
 			},
-		},
-		"ht": {
+		}
+	case "ht":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0k"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0Md"}, 10: map[string]string{"other": "00\u00a0Md"}, 11: map[string]string{"other": "000\u00a0Md"}, 12: map[string]string{"other": "0\u00a0Bn"}, 13: map[string]string{"other": "00\u00a0Bn"}, 14: map[string]string{"other": "000\u00a0Bn"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 millier", "other": "0 mille"}, 4: map[string]string{"other": "00 mille"}, 5: map[string]string{"other": "000 mille"}, 6: map[string]string{"one": "0 million", "other": "0 millions"}, 7: map[string]string{"one": "00 million", "other": "00 millions"}, 8: map[string]string{"one": "000 million", "other": "000 millions"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliards"}, 10: map[string]string{"one": "00 milliard", "other": "00 milliards"}, 11: map[string]string{"one": "000 milliard", "other": "000 milliards"}, 12: map[string]string{"one": "0 billion", "other": "0 billions"}, 13: map[string]string{"one": "00 billion", "other": "00 billions"}, 14: map[string]string{"one": "000 billion", "other": "000 billions"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -2566,8 +2616,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0}\u202fyd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0}\u00a0yard", "other": "{0}\u00a0yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0}\u00a0an", "other": "{0}\u00a0ans"}, map[string]string{"other": "{0}a"}, map[string]string{"one": "{0}\u00a0an", "other": "{0} ans"}}, perUnit: [3]string{"{0}/an", "{0}/a", "{0} par an"}},
 			},
-		},
-		"hu": {
+		}
+	case "hu":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0E"}, 4: map[string]string{"other": "00\u00a0E"}, 5: map[string]string{"other": "000\u00a0E"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0Mrd"}, 10: map[string]string{"other": "00\u00a0Mrd"}, 11: map[string]string{"other": "000\u00a0Mrd"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ezer"}, 4: map[string]string{"other": "00 ezer"}, 5: map[string]string{"other": "000 ezer"}, 6: map[string]string{"other": "0 millió"}, 7: map[string]string{"other": "00 millió"}, 8: map[string]string{"other": "000 millió"}, 9: map[string]string{"other": "0 milliárd"}, 10: map[string]string{"other": "00 milliárd"}, 11: map[string]string{"other": "000 milliárd"}, 12: map[string]string{"other": "0 billió"}, 13: map[string]string{"other": "00 billió"}, 14: map[string]string{"other": "000 billió"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -2629,8 +2680,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} év"}, map[string]string{"other": "{0} év"}, map[string]string{"other": "{0} év"}}, perUnit: [3]string{"{0}/év", "{0}/év", "{0}/év"}},
 			},
-		},
-		"hy": {
+		}
+	case "hy":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0հզր"}, 4: map[string]string{"other": "00\u00a0հզր"}, 5: map[string]string{"other": "000\u00a0հզր"}, 6: map[string]string{"other": "0\u00a0մլն"}, 7: map[string]string{"other": "00\u00a0մլն"}, 8: map[string]string{"other": "000\u00a0մլն"}, 9: map[string]string{"other": "0\u00a0մլրդ"}, 10: map[string]string{"other": "00\u00a0մլրդ"}, 11: map[string]string{"other": "000\u00a0մլրդ"}, 12: map[string]string{"other": "0\u00a0տրլն"}, 13: map[string]string{"other": "00\u00a0տրլն"}, 14: map[string]string{"other": "000\u00a0տրլն"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 հազար"}, 4: map[string]string{"other": "00 հազար"}, 5: map[string]string{"other": "000 հազար"}, 6: map[string]string{"other": "0 միլիոն"}, 7: map[string]string{"other": "00 միլիոն"}, 8: map[string]string{"other": "000 միլիոն"}, 9: map[string]string{"other": "0 միլիարդ"}, 10: map[string]string{"other": "00 միլիարդ"}, 11: map[string]string{"other": "000 միլիարդ"}, 12: map[string]string{"other": "0 տրիլիոն"}, 13: map[string]string{"other": "00 տրիլիոն"}, 14: map[string]string{"other": "000 տրիլիոն"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -2692,8 +2744,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} յդ"}, map[string]string{"other": "{0}յդ"}, map[string]string{"other": "{0} յարդ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} տ"}, map[string]string{"other": "{0} տ"}, map[string]string{"other": "{0} տարի"}}, perUnit: [3]string{"{0}/տ", "{0}/տ", "տարեկան {0}"}},
 			},
-		},
-		"id": {
+		}
+	case "id":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0rb"}, 4: map[string]string{"other": "00\u00a0rb"}, 5: map[string]string{"other": "000\u00a0rb"}, 6: map[string]string{"other": "0\u00a0jt"}, 7: map[string]string{"other": "00\u00a0jt"}, 8: map[string]string{"other": "000\u00a0jt"}, 9: map[string]string{"other": "0\u00a0M"}, 10: map[string]string{"other": "00\u00a0M"}, 11: map[string]string{"other": "000\u00a0M"}, 12: map[string]string{"other": "0\u00a0T"}, 13: map[string]string{"other": "00\u00a0T"}, 14: map[string]string{"other": "000\u00a0T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ribu"}, 4: map[string]string{"other": "00 ribu"}, 5: map[string]string{"other": "000 ribu"}, 6: map[string]string{"other": "0 juta"}, 7: map[string]string{"other": "00 juta"}, 8: map[string]string{"other": "000 juta"}, 9: map[string]string{"other": "0 miliar"}, 10: map[string]string{"other": "00 miliar"}, 11: map[string]string{"other": "000 miliar"}, 12: map[string]string{"other": "0 triliun"}, 13: map[string]string{"other": "00 triliun"}, 14: map[string]string{"other": "000 triliun"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
@@ -2755,8 +2808,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} thn"}, map[string]string{"other": "{0} thn"}, map[string]string{"other": "{0} tahun"}}, perUnit: [3]string{"{0}/thn", "{0}/thn", "{0} per tahun"}},
 			},
-		},
-		"ig": {
+		}
+	case "ig":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -2818,8 +2872,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} Ọtụtụ Afọ"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0}/y"}},
 			},
-		},
-		"is": {
+		}
+	case "is":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0þ'.'"}, 4: map[string]string{"other": "00\u00a0þ'.'"}, 5: map[string]string{"other": "000\u00a0þ'.'"}, 6: map[string]string{"other": "0\u00a0m'.'"}, 7: map[string]string{"other": "00\u00a0m'.'"}, 8: map[string]string{"other": "000\u00a0m'.'"}, 9: map[string]string{"other": "0\u00a0ma'.'"}, 10: map[string]string{"other": "00\u00a0ma'.'"}, 11: map[string]string{"other": "000\u00a0ma'.'"}, 12: map[string]string{"other": "0\u00a0bn"}, 13: map[string]string{"other": "00\u00a0bn"}, 14: map[string]string{"other": "000\u00a0bn"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 þúsund"}, 4: map[string]string{"other": "00 þúsund"}, 5: map[string]string{"other": "000 þúsund"}, 6: map[string]string{"one": "0 milljón", "other": "0 milljónir"}, 7: map[string]string{"one": "00 milljón", "other": "00 milljónir"}, 8: map[string]string{"one": "000 milljón", "other": "000 milljónir"}, 9: map[string]string{"one": "0 milljarður", "other": "0 milljarðar"}, 10: map[string]string{"one": "00 milljarður", "other": "00 milljarðar"}, 11: map[string]string{"one": "000 milljarður", "other": "000 milljarðar"}, 12: map[string]string{"one": "0 billjón", "other": "0 billjónir"}, 13: map[string]string{"one": "00 billjón", "other": "00 billjónir"}, 14: map[string]string{"one": "000 billjón", "other": "000 billjónir"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -2880,8 +2935,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} yard", "other": "{0} yardar"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ár"}, map[string]string{"other": "{0}á"}, map[string]string{"other": "{0} ár"}}, perUnit: [3]string{"{0}/ári", "{0}/ár", "{0} á ári"}},
 			},
-		},
-		"it": {
+		}
+	case "it":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0\u00a0Mln"}, 7: map[string]string{"other": "00\u00a0Mln"}, 8: map[string]string{"other": "000\u00a0Mln"}, 9: map[string]string{"other": "0\u00a0Mld"}, 10: map[string]string{"other": "00\u00a0Mld"}, 11: map[string]string{"other": "000\u00a0Mld"}, 12: map[string]string{"other": "0\u00a0Bln"}, 13: map[string]string{"other": "00\u00a0Bln"}, 14: map[string]string{"other": "000\u00a0Bln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "mille", "other": "0 mila"}, 4: map[string]string{"other": "00 mila"}, 5: map[string]string{"other": "000 mila"}, 6: map[string]string{"one": "0 milione", "other": "0 milioni"}, 7: map[string]string{"other": "00 milioni"}, 8: map[string]string{"other": "000 milioni"}, 9: map[string]string{"one": "0 miliardo", "other": "0 miliardi"}, 10: map[string]string{"other": "00 miliardi"}, 11: map[string]string{"other": "000 miliardi"}, 12: map[string]string{"one": "0 mille miliardi", "other": "0 mila miliardi"}, 13: map[string]string{"other": "00 mila miliardi"}, 14: map[string]string{"other": "000 mila miliardi"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -2943,8 +2999,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} iarda", "other": "{0} iarde"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} anno", "other": "{0} anni"}, map[string]string{"one": "{0}anno", "other": "{0}anni"}, map[string]string{"one": "{0} anno", "other": "{0} anni"}}, perUnit: [3]string{"{0}/anno", "{0}/anno", "{0} all’anno"}},
 			},
-		},
-		"ja": {
+		}
+	case "ja":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}, 15: map[string]string{"other": "0000兆"}, 16: map[string]string{"other": "0京"}, 17: map[string]string{"other": "00京"}, 18: map[string]string{"other": "000京"}, 19: map[string]string{"other": "0000京"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}, 15: map[string]string{"other": "0000兆"}, 16: map[string]string{"other": "0京"}, 17: map[string]string{"other": "00京"}, 18: map[string]string{"other": "000京"}, 19: map[string]string{"other": "0000京"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -3006,8 +3063,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0} ヤード"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0}y"}, map[string]string{"other": "{0} 年"}}, perUnit: [3]string{"{0}/年", "{0}/年", "{0}/年"}},
 			},
-		},
-		"jv": {
+		}
+	case "jv":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0È"}, 4: map[string]string{"other": "00È"}, 5: map[string]string{"other": "000È"}, 6: map[string]string{"other": "0Y"}, 7: map[string]string{"other": "00Y"}, 8: map[string]string{"other": "000Y"}, 9: map[string]string{"other": "0M"}, 10: map[string]string{"other": "00M"}, 11: map[string]string{"other": "000M"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 èwu"}, 4: map[string]string{"other": "00 èwu"}, 5: map[string]string{"other": "000 èwu"}, 6: map[string]string{"other": "0 yuta"}, 7: map[string]string{"other": "00 yuta"}, 8: map[string]string{"other": "000 yuta"}, 9: map[string]string{"other": "0 milyar"}, 10: map[string]string{"other": "00 milyar"}, 11: map[string]string{"other": "000 milyar"}, 12: map[string]string{"other": "0 trilyun"}, 13: map[string]string{"other": "00 trilyun"}, 14: map[string]string{"other": "000 trilyun"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -3068,8 +3126,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} taun"}, map[string]string{"other": "{0} taun"}, map[string]string{"other": "{0} taun"}}, perUnit: [3]string{"{0}/taun", "{0}/taun", "{0} saben taun"}},
 			},
-		},
-		"ka": {
+		}
+	case "ka":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ათ'.'"}, 4: map[string]string{"other": "00\u00a0ათ'.'"}, 5: map[string]string{"other": "000\u00a0ათ'.'"}, 6: map[string]string{"other": "0\u00a0მლნ'.'"}, 7: map[string]string{"other": "00\u00a0მლნ'.'"}, 8: map[string]string{"other": "000\u00a0მლნ'.'"}, 9: map[string]string{"other": "0\u00a0მლრდ'.'"}, 10: map[string]string{"other": "00\u00a0მლრდ'.'"}, 11: map[string]string{"other": "000\u00a0მლრ'.'"}, 12: map[string]string{"other": "0\u00a0ტრლ'.'"}, 13: map[string]string{"other": "00\u00a0ტრლ'.'"}, 14: map[string]string{"other": "000\u00a0ტრლ'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ათასი"}, 4: map[string]string{"other": "00 ათასი"}, 5: map[string]string{"other": "000 ათასი"}, 6: map[string]string{"other": "0 მილიონი"}, 7: map[string]string{"other": "00 მილიონი"}, 8: map[string]string{"other": "000 მილიონი"}, 9: map[string]string{"other": "0 მილიარდი"}, 10: map[string]string{"other": "00 მილიარდი"}, 11: map[string]string{"other": "000 მილიარდი"}, 12: map[string]string{"other": "0 ტრილიონი"}, 13: map[string]string{"other": "00 ტრილიონი"}, 14: map[string]string{"other": "000 ტრილიონი"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3131,8 +3190,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} იარდი"}, map[string]string{"other": "{0} იარდი"}, map[string]string{"other": "{0} იარდი"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} წ"}, map[string]string{"other": "{0} წ"}, map[string]string{"other": "{0} წელი"}}, perUnit: [3]string{"{0}/წ", "{0}/წ", "{0} წელში"}},
 			},
-		},
-		"kk": {
+		}
+	case "kk":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0мың"}, 4: map[string]string{"other": "00\u00a0мың"}, 5: map[string]string{"other": "000\u00a0м'.'"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 мың"}, 4: map[string]string{"other": "00 мың"}, 5: map[string]string{"other": "000 мың"}, 6: map[string]string{"other": "0 миллион"}, 7: map[string]string{"other": "00 миллион"}, 8: map[string]string{"other": "000 миллион"}, 9: map[string]string{"other": "0 миллиард"}, 10: map[string]string{"other": "00 миллиард"}, 11: map[string]string{"other": "000 миллиард"}, 12: map[string]string{"other": "0 триллион"}, 13: map[string]string{"other": "00 триллион"}, 14: map[string]string{"other": "000 триллион"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3193,8 +3253,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ж."}, map[string]string{"other": "{0} ж."}, map[string]string{"other": "{0} жыл"}}, perUnit: [3]string{"{0}/ж.", "{0}/ж.", "жылына {0}"}},
 			},
-		},
-		"kk-Arab": {
+		}
+	case "kk-Arab":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0مىڭ"}, 4: map[string]string{"other": "00\u00a0مىڭ"}, 5: map[string]string{"other": "000\u00a0مىڭ"}, 6: map[string]string{"other": "0\u00a0ميلليون"}, 7: map[string]string{"other": "00\u00a0ميلليون"}, 8: map[string]string{"other": "000\u00a0ملن"}, 9: map[string]string{"other": "0\u00a0ميلليارد"}, 10: map[string]string{"other": "00\u00a0ملرد"}, 11: map[string]string{"other": "000\u00a0ملرد"}, 12: map[string]string{"other": "0\u00a0تريلليون"}, 13: map[string]string{"other": "00\u00a0ترلن"}, 14: map[string]string{"other": "000\u00a0ترلن"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 مىڭ"}, 4: map[string]string{"other": "00 مىڭ"}, 5: map[string]string{"other": "000 مىڭ"}, 6: map[string]string{"other": "0 ميلليون"}, 7: map[string]string{"other": "00 ميلليون"}, 8: map[string]string{"other": "000 ميلليون"}, 9: map[string]string{"other": "0 ميلليارد"}, 10: map[string]string{"other": "00 ميلليارد"}, 11: map[string]string{"other": "000 ميلليارد"}, 12: map[string]string{"other": "0 تريلليون"}, 13: map[string]string{"other": "00 تريلليون"}, 14: map[string]string{"other": "000 تريلليون"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -3255,8 +3316,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} يارد"}, map[string]string{"other": "{0} يارد"}, map[string]string{"other": "{0} يارد"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} جىل"}, map[string]string{"other": "{0} جىل"}, map[string]string{"other": "{0} جىل"}}, perUnit: [3]string{"جىلىنا {0}", "جىلىنا {0}", "جىلىنا {0}"}},
 			},
-		},
-		"kk-Cyrl": {
+		}
+	case "kk-Cyrl":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0мың"}, 4: map[string]string{"other": "00\u00a0мың"}, 5: map[string]string{"other": "000\u00a0м'.'"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 мың"}, 4: map[string]string{"other": "00 мың"}, 5: map[string]string{"other": "000 мың"}, 6: map[string]string{"other": "0 миллион"}, 7: map[string]string{"other": "00 миллион"}, 8: map[string]string{"other": "000 миллион"}, 9: map[string]string{"other": "0 миллиард"}, 10: map[string]string{"other": "00 миллиард"}, 11: map[string]string{"other": "000 миллиард"}, 12: map[string]string{"other": "0 триллион"}, 13: map[string]string{"other": "00 триллион"}, 14: map[string]string{"other": "000 триллион"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3317,8 +3379,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ж."}, map[string]string{"other": "{0} ж."}, map[string]string{"other": "{0} жыл"}}, perUnit: [3]string{"{0}/ж.", "{0}/ж.", "жылына {0}"}},
 			},
-		},
-		"km": {
+		}
+	case "km":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0ពាន់"}, 4: map[string]string{"other": "00\u00a0ពាន់"}, 5: map[string]string{"other": "000\u00a0ពាន់"}, 6: map[string]string{"other": "0\u00a0លាន"}, 7: map[string]string{"other": "00\u00a0លាន"}, 8: map[string]string{"other": "000\u00a0លាន"}, 9: map[string]string{"other": "0\u00a0ប៊ីលាន"}, 10: map[string]string{"other": "00\u00a0ប៊ីលាន"}, 11: map[string]string{"other": "000\u00a0ប៊ីលាន"}, 12: map[string]string{"other": "0\u00a0ទ្រីលាន"}, 13: map[string]string{"other": "00\u00a0ទ្រីលាន"}, 14: map[string]string{"other": "000\u00a0ទ្រីលាន"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ពាន់"}, 4: map[string]string{"other": "00 ពាន់"}, 5: map[string]string{"other": "000ពាន់"}, 6: map[string]string{"other": "0 លាន"}, 7: map[string]string{"other": "00 លាន"}, 8: map[string]string{"other": "000 លាន"}, 9: map[string]string{"other": "0 ប៊ីលាន"}, 10: map[string]string{"other": "00 ប៊ីលាន"}, 11: map[string]string{"other": "000 ប៊ីលាន"}, 12: map[string]string{"other": "0 ទ្រីលាន"}, 13: map[string]string{"other": "00 ទ្រីលាន"}, 14: map[string]string{"other": "000 ទ្រីលាន"}},
 			curStd:       "#,##0.00¤", curAcc: "#,##0.00¤;(#,##0.00¤)",
@@ -3380,8 +3443,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} យ៉."}, map[string]string{"other": "{0} យ៉ាត"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ឆ្នាំ"}, map[string]string{"other": "{0} ឆ្នាំ"}, map[string]string{"other": "{0} ឆ្នាំ"}}, perUnit: [3]string{"{0}/ឆ្នាំ", "{0}/ឆ្នាំ", "{0} ក្នុងមួយឆ្នាំ"}},
 			},
-		},
-		"kn": {
+		}
+	case "kn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0ಸಾ"}, 4: map[string]string{"other": "00ಸಾ"}, 5: map[string]string{"other": "000ಸಾ"}, 6: map[string]string{"other": "0ಮಿ"}, 7: map[string]string{"other": "00ಮಿ"}, 8: map[string]string{"other": "000ಮಿ"}, 9: map[string]string{"other": "0ಬಿ"}, 10: map[string]string{"other": "00ಬಿ"}, 11: map[string]string{"other": "000ಬಿ"}, 12: map[string]string{"other": "0ಟ್ರಿ"}, 13: map[string]string{"other": "00ಟ್ರಿ"}, 14: map[string]string{"other": "000ಟ್ರಿ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ಸಾವಿರ"}, 4: map[string]string{"other": "00 ಸಾವಿರ"}, 5: map[string]string{"other": "000 ಸಾವಿರ"}, 6: map[string]string{"other": "0 ಮಿಲಿಯನ್"}, 7: map[string]string{"other": "00 ಮಿಲಿಯನ್"}, 8: map[string]string{"other": "000 ಮಿಲಿಯನ್"}, 9: map[string]string{"other": "0 ಬಿಲಿಯನ್"}, 10: map[string]string{"other": "00 ಬಿಲಿಯನ್"}, 11: map[string]string{"other": "000 ಬಿಲಿಯನ್"}, 12: map[string]string{"other": "0 ಟ್ರಿಲಿಯನ್\u200c"}, 13: map[string]string{"other": "00 ಟ್ರಿಲಿಯನ್\u200c"}, 14: map[string]string{"other": "000 ಟ್ರಿಲಿಯನ್\u200c"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -3443,8 +3507,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ಗ"}, map[string]string{"one": "{0}ಗ", "other": "{0} ಗ"}, map[string]string{"one": "{0} ಗಜ", "other": "{0} ಗಜಗಳು"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ವರ್ಷ", "other": "{0} ವರ್ಷಗಳು"}, map[string]string{"other": "{0}ವ"}, map[string]string{"one": "{0} ವರ್ಷ", "other": "{0} ವರ್ಷಗಳು"}}, perUnit: [3]string{"{0}/ವ", "{0}/ವ", "ಪ್ರತಿ ವರ್ಷಕ್ಕೆ {0}"}},
 			},
-		},
-		"ko": {
+		}
+	case "ko":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0천"}, 4: map[string]string{"other": "0만"}, 5: map[string]string{"other": "00만"}, 6: map[string]string{"other": "000만"}, 7: map[string]string{"other": "0000만"}, 8: map[string]string{"other": "0억"}, 9: map[string]string{"other": "00억"}, 10: map[string]string{"other": "000억"}, 11: map[string]string{"other": "0000억"}, 12: map[string]string{"other": "0조"}, 13: map[string]string{"other": "00조"}, 14: map[string]string{"other": "000조"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0천"}, 4: map[string]string{"other": "0만"}, 5: map[string]string{"other": "00만"}, 6: map[string]string{"other": "000만"}, 7: map[string]string{"other": "0000만"}, 8: map[string]string{"other": "0억"}, 9: map[string]string{"other": "00억"}, 10: map[string]string{"other": "000억"}, 11: map[string]string{"other": "0000억"}, 12: map[string]string{"other": "0조"}, 13: map[string]string{"other": "00조"}, 14: map[string]string{"other": "000조"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -3506,8 +3571,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0}야드"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0}년"}, map[string]string{"other": "{0}년"}, map[string]string{"other": "{0}년"}}, perUnit: [3]string{"{0}/년", "{0}/년", "연당 {0}"}},
 			},
-		},
-		"kok": {
+		}
+	case "kok":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0हज"}, 4: map[string]string{"other": "00हज"}, 5: map[string]string{"other": "0लाख"}, 6: map[string]string{"other": "00लाख"}, 7: map[string]string{"other": "0कोटी"}, 8: map[string]string{"other": "00कोटी"}, 9: map[string]string{"other": "0अब्ज"}, 10: map[string]string{"other": "00अब्ज"}, 11: map[string]string{"other": "0निख"}, 12: map[string]string{"other": "00निख"}, 13: map[string]string{"other": "000निख"}, 14: map[string]string{"other": "0हज'.'निख'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0हज", "other": "0 हजार"}, 4: map[string]string{"one": "00हज", "other": "00 हजार"}, 5: map[string]string{"one": "0लाख", "other": "0 लाख"}, 6: map[string]string{"one": "00लाख", "other": "00 लाख"}, 7: map[string]string{"one": "0कोटी", "other": "0 कोटी"}, 8: map[string]string{"one": "00कोटी", "other": "00 कोटी"}, 9: map[string]string{"one": "0अब्ज", "other": "0 अब्ज"}, 10: map[string]string{"one": "00अब्ज", "other": "00 अब्ज"}, 11: map[string]string{"one": "0निख", "other": "0 निखर्व"}, 12: map[string]string{"one": "00निख", "other": "00 निखर्व"}, 13: map[string]string{"one": "000निख", "other": "000 निखर्व"}, 14: map[string]string{"one": "0हज'.'निख'.'", "other": "0 हजार निखर्व"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##,##0.00",
@@ -3569,8 +3635,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} yd", "other": "{0}yd"}, map[string]string{"one": "{0} yd", "other": "{0} यार्ड"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} वर्स", "other": "{0} वर्सां"}, map[string]string{"other": "{0}वर्स"}, map[string]string{"one": "{0} वर्स", "other": "{0} वर्सां"}}, perUnit: [3]string{"{0}/वर्स", "{0}/वर्स", "दर वर्स {0}"}},
 			},
-		},
-		"kok-Deva": {
+		}
+	case "kok-Deva":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0हज"}, 4: map[string]string{"other": "00हज"}, 5: map[string]string{"other": "0लाख"}, 6: map[string]string{"other": "00लाख"}, 7: map[string]string{"other": "0कोटी"}, 8: map[string]string{"other": "00कोटी"}, 9: map[string]string{"other": "0अब्ज"}, 10: map[string]string{"other": "00अब्ज"}, 11: map[string]string{"other": "0निख"}, 12: map[string]string{"other": "00निख"}, 13: map[string]string{"other": "000निख"}, 14: map[string]string{"other": "0हज'.'निख'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0हज", "other": "0 हजार"}, 4: map[string]string{"one": "00हज", "other": "00 हजार"}, 5: map[string]string{"one": "0लाख", "other": "0 लाख"}, 6: map[string]string{"one": "00लाख", "other": "00 लाख"}, 7: map[string]string{"one": "0कोटी", "other": "0 कोटी"}, 8: map[string]string{"one": "00कोटी", "other": "00 कोटी"}, 9: map[string]string{"one": "0अब्ज", "other": "0 अब्ज"}, 10: map[string]string{"one": "00अब्ज", "other": "00 अब्ज"}, 11: map[string]string{"one": "0निख", "other": "0 निखर्व"}, 12: map[string]string{"one": "00निख", "other": "00 निखर्व"}, 13: map[string]string{"one": "000निख", "other": "000 निखर्व"}, 14: map[string]string{"one": "0हज'.'निख'.'", "other": "0 हजार निखर्व"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##,##0.00",
@@ -3632,8 +3699,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} yd", "other": "{0}yd"}, map[string]string{"one": "{0} yd", "other": "{0} यार्ड"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} वर्स", "other": "{0} वर्सां"}, map[string]string{"other": "{0}वर्स"}, map[string]string{"one": "{0} वर्स", "other": "{0} वर्सां"}}, perUnit: [3]string{"{0}/वर्स", "{0}/वर्स", "दर वर्स {0}"}},
 			},
-		},
-		"ky": {
+		}
+	case "ky":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0миң"}, 4: map[string]string{"other": "00\u00a0миң"}, 5: map[string]string{"other": "000\u00a0миң"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млд"}, 10: map[string]string{"other": "00\u00a0млд"}, 11: map[string]string{"other": "000\u00a0млд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 миң"}, 4: map[string]string{"other": "00 миң"}, 5: map[string]string{"other": "000 миң"}, 6: map[string]string{"other": "0 миллион"}, 7: map[string]string{"other": "00 миллион"}, 8: map[string]string{"other": "000 миллион"}, 9: map[string]string{"other": "0 миллиард"}, 10: map[string]string{"other": "00 миллиард"}, 11: map[string]string{"other": "000 миллиард"}, 12: map[string]string{"other": "0 триллион"}, 13: map[string]string{"other": "00 триллион"}, 14: map[string]string{"other": "000 триллион"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3694,8 +3762,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0}-ж.", "other": "{0} ж."}, map[string]string{"other": "{0} ж."}, map[string]string{"other": "{0} жыл"}}, perUnit: [3]string{"{0}/ж", "{0}/ж", "жылына {0}"}},
 			},
-		},
-		"lo": {
+		}
+	case "lo":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ພັນ"}, 4: map[string]string{"other": "00\u00a0ພັນ"}, 5: map[string]string{"other": "000\u00a0ພັນ"}, 6: map[string]string{"other": "0\u00a0ລ້ານ"}, 7: map[string]string{"other": "00\u00a0ລ້ານ"}, 8: map[string]string{"other": "000\u00a0ລ້ານ"}, 9: map[string]string{"other": "0\u00a0ຕື້"}, 10: map[string]string{"other": "00\u00a0ຕື້"}, 11: map[string]string{"other": "000\u00a0ຕື້"}, 12: map[string]string{"other": "0\u00a0ລ້ານລ້ານ"}, 13: map[string]string{"other": "00ລລ"}, 14: map[string]string{"other": "000ລລ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ພັນ"}, 4: map[string]string{"other": "00 ພັນ"}, 5: map[string]string{"other": "0 ແສນ"}, 6: map[string]string{"other": "0 ລ້ານ"}, 7: map[string]string{"other": "00 ລ້ານ"}, 8: map[string]string{"other": "000 ລ້ານ"}, 9: map[string]string{"other": "0 ຕື້"}, 10: map[string]string{"other": "00 ຕື້"}, 11: map[string]string{"other": "000 ຕື້"}, 12: map[string]string{"other": "0 ລ້ານລ້ານ"}, 13: map[string]string{"other": "00 ລ້ານລ້ານ"}, 14: map[string]string{"other": "000 ລ້ານລ້ານ"}},
 			curStd:       "¤#,##0.00;¤-#,##0.00", curAcc: "¤#,##0.00;¤-#,##0.00",
@@ -3757,8 +3826,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ຫລາ"}, map[string]string{"other": "{0} ຫລາ"}, map[string]string{"other": "{0} ຫລາ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ປີ"}, map[string]string{"other": "{0} ປ"}, map[string]string{"other": "{0} ປີ"}}, perUnit: [3]string{"{0}/ປີ", "{0}/ປີ", "{0} /ປີ"}},
 			},
-		},
-		"lt": {
+		}
+	case "lt":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tūkst'.'"}, 4: map[string]string{"other": "00\u00a0tūkst'.'"}, 5: map[string]string{"other": "000\u00a0tūkst'.'"}, 6: map[string]string{"other": "0\u00a0mln'.'"}, 7: map[string]string{"other": "00\u00a0mln'.'"}, 8: map[string]string{"other": "000\u00a0mln'.'"}, 9: map[string]string{"other": "0\u00a0mlrd'.'"}, 10: map[string]string{"other": "00\u00a0mlrd'.'"}, 11: map[string]string{"other": "000\u00a0mlrd'.'"}, 12: map[string]string{"other": "0\u00a0trln'.'"}, 13: map[string]string{"other": "00\u00a0trln'.'"}, 14: map[string]string{"other": "000\u00a0trln'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 tūkstančiai", "many": "0 tūkstančio", "one": "0 tūkstantis", "other": "0 tūkstančių"}, 4: map[string]string{"few": "00 tūkstančiai", "many": "00 tūkstančio", "one": "00 tūkstantis", "other": "00 tūkstančių"}, 5: map[string]string{"few": "000 tūkstančiai", "many": "000 tūkstančio", "one": "000 tūkstantis", "other": "000 tūkstančių"}, 6: map[string]string{"few": "0 milijonai", "many": "0 milijono", "one": "0 milijonas", "other": "0 milijonų"}, 7: map[string]string{"few": "00 milijonai", "many": "00 milijono", "one": "00 milijonas", "other": "00 milijonų"}, 8: map[string]string{"few": "000 milijonai", "many": "000 milijono", "one": "000 milijonas", "other": "000 milijonų"}, 9: map[string]string{"few": "0 milijardai", "many": "0 milijardo", "one": "0 milijardas", "other": "0 milijardų"}, 10: map[string]string{"few": "00 milijardai", "many": "00 milijardo", "one": "00 milijardas", "other": "00 milijardų"}, 11: map[string]string{"few": "000 milijardai", "many": "000 milijardo", "one": "000 milijardas", "other": "000 milijardų"}, 12: map[string]string{"few": "0 trilijonai", "many": "0 trilijono", "one": "0 trilijonas", "other": "0 trilijonų"}, 13: map[string]string{"few": "00 trilijonai", "many": "00 trilijono", "one": "00 trilijonas", "other": "00 trilijonų"}, 14: map[string]string{"few": "000 trilijonai", "many": "000 trilijono", "one": "000 trilijonas", "other": "000 trilijonų"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3819,8 +3889,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jardai", "many": "{0} jardo", "one": "{0} jardas", "other": "{0} jardų"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} m."}, map[string]string{"other": "{0} m."}, map[string]string{"few": "{0} metai", "one": "{0} metai", "other": "{0} metų"}}, perUnit: [3]string{"{0}/m.", "{0}/m.", "{0} per metus"}},
 			},
-		},
-		"lv": {
+		}
+	case "lv":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tūkst'.'"}, 4: map[string]string{"other": "00\u00a0tūkst'.'"}, 5: map[string]string{"other": "000\u00a0tūkst'.'"}, 6: map[string]string{"other": "0\u00a0milj'.'"}, 7: map[string]string{"other": "00\u00a0milj'.'"}, 8: map[string]string{"other": "000\u00a0milj'.'"}, 9: map[string]string{"other": "0\u00a0mljrd'.'"}, 10: map[string]string{"other": "00\u00a0mljrd'.'"}, 11: map[string]string{"other": "000\u00a0mljrd'.'"}, 12: map[string]string{"other": "0\u00a0trilj'.'"}, 13: map[string]string{"other": "00\u00a0trilj'.'"}, 14: map[string]string{"other": "000\u00a0trilj'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 tūkstotis", "other": "0 tūkstoši", "zero": "0 tūkstošu"}, 4: map[string]string{"one": "00 tūkstotis", "other": "00 tūkstoši"}, 5: map[string]string{"one": "000 tūkstotis", "other": "000 tūkstoši"}, 6: map[string]string{"one": "0 miljons", "other": "0 miljoni", "zero": "0 miljonu"}, 7: map[string]string{"one": "00 miljons", "other": "00 miljoni"}, 8: map[string]string{"one": "000 miljons", "other": "000 miljoni"}, 9: map[string]string{"one": "0 miljards", "other": "0 miljardi", "zero": "0 miljardu"}, 10: map[string]string{"one": "00 miljards", "other": "00 miljardi"}, 11: map[string]string{"one": "000 miljards", "other": "000 miljardi"}, 12: map[string]string{"one": "0 triljons", "other": "0 triljoni", "zero": "0 triljonu"}, 13: map[string]string{"one": "00 triljons", "other": "00 triljoni"}, 14: map[string]string{"one": "000 triljons", "other": "000 triljoni"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3882,8 +3953,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"one": "{0} jards", "other": "{0} jardi"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} jards", "other": "{0} jardi", "zero": "{0} jardu"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} g."}, map[string]string{"other": "{0} g."}, map[string]string{"one": "{0} gads", "other": "{0} gadi", "zero": "{0} gadu"}}, perUnit: [3]string{"{0}/g.", "{0}/g.", "{0} gadā"}},
 			},
-		},
-		"mk": {
+		}
+	case "mk":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0илј'.'"}, 4: map[string]string{"other": "00\u00a0илј'.'"}, 5: map[string]string{"other": "000\u00a0илј'.'"}, 6: map[string]string{"other": "0\u00a0мил'.'"}, 7: map[string]string{"other": "00\u00a0мил'.'"}, 8: map[string]string{"other": "000\u00a0М"}, 9: map[string]string{"other": "0\u00a0милј'.'"}, 10: map[string]string{"other": "00\u00a0милј'.'"}, 11: map[string]string{"one": "000\u00a0мј'.'", "other": "000\u00a0ми'.'"}, 12: map[string]string{"other": "0\u00a0бил'.'"}, 13: map[string]string{"other": "00\u00a0бил'.'"}, 14: map[string]string{"other": "000\u00a0бил'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 илјада", "other": "0 илјади"}, 4: map[string]string{"one": "00 илјада", "other": "00 илјади"}, 5: map[string]string{"one": "000 илјада", "other": "000 илјади"}, 6: map[string]string{"one": "0 милион", "other": "0 милиони"}, 7: map[string]string{"one": "00 милион", "other": "00 милиони"}, 8: map[string]string{"one": "000 милион", "other": "000 милиони"}, 9: map[string]string{"one": "0 милијарда", "other": "0 милијарди"}, 10: map[string]string{"one": "00 милијарда", "other": "00 милијарди"}, 11: map[string]string{"one": "000 милијарда", "other": "000 милијарди"}, 12: map[string]string{"one": "0 билион", "other": "0 билиони"}, 13: map[string]string{"one": "00 билион", "other": "00 билиони"}, 14: map[string]string{"one": "000 билион", "other": "000 билиони"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -3944,8 +4016,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} јард", "other": "{0} јарди"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} год."}, map[string]string{"other": "{0} г."}, map[string]string{"one": "{0} година", "other": "{0} години"}}, perUnit: [3]string{"{0}/год.", "{0}/г.", "{0} годишно"}},
 			},
-		},
-		"ml": {
+		}
+	case "ml":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ആയിരം"}, 4: map[string]string{"other": "00 ആയിരം"}, 5: map[string]string{"other": "000 ആയിരം"}, 6: map[string]string{"other": "0 ദശലക്ഷം"}, 7: map[string]string{"other": "00 ദശലക്ഷം"}, 8: map[string]string{"other": "000 ദശലക്ഷം"}, 9: map[string]string{"other": "0 ബില്യൺ"}, 10: map[string]string{"other": "00 ബില്യൺ"}, 11: map[string]string{"other": "000 ബില്യൺ"}, 12: map[string]string{"other": "0 ട്രില്യൺ"}, 13: map[string]string{"other": "00 ട്രില്യൺ"}, 14: map[string]string{"other": "000 ട്രില്യൺ"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -4007,8 +4080,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} വാര"}, map[string]string{"other": "{0} യാ"}, map[string]string{"other": "{0} വാര"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} വ"}, map[string]string{"other": "{0} വ"}, map[string]string{"other": "{0} വർഷം"}}, perUnit: [3]string{"{0}/വ.", "{0}/വ.", "{0} / വർഷം"}},
 			},
-		},
-		"mn": {
+		}
+	case "mn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"one": "0\u00a0мян'.'", "other": "0\u00a0мян"}, 4: map[string]string{"one": "00\u00a0мян'.'", "other": "00\u00a0мян"}, 5: map[string]string{"one": "000\u00a0мян'.'", "other": "000\u00a0мян"}, 6: map[string]string{"other": "0\u00a0сая"}, 7: map[string]string{"other": "00\u00a0сая"}, 8: map[string]string{"other": "000\u00a0сая"}, 9: map[string]string{"other": "0\u00a0тэрбум"}, 10: map[string]string{"other": "00\u00a0тэрбум"}, 11: map[string]string{"other": "000Т"}, 12: map[string]string{"other": "0ИН"}, 13: map[string]string{"other": "00ИН"}, 14: map[string]string{"other": "000ИН"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 мянга"}, 4: map[string]string{"other": "00 мянга"}, 5: map[string]string{"other": "000 мянга"}, 6: map[string]string{"other": "0 сая"}, 7: map[string]string{"other": "00 сая"}, 8: map[string]string{"other": "000 сая"}, 9: map[string]string{"other": "0 тэрбум"}, 10: map[string]string{"other": "00 тэрбум"}, 11: map[string]string{"other": "000 тэрбум"}, 12: map[string]string{"other": "0 их наяд"}, 13: map[string]string{"other": "00 их наяд"}, 14: map[string]string{"other": "000 их наяд"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -4069,8 +4143,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}, map[string]string{"other": "{0} ярд"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} жил"}, map[string]string{"other": "{0}ж"}, map[string]string{"other": "{0} жил"}}, perUnit: [3]string{"{0}/ж", "{0}/ж", "{0}/жил"}},
 			},
-		},
-		"mr": {
+		}
+	case "mr":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ह"}, 4: map[string]string{"other": "00\u00a0ह"}, 5: map[string]string{"other": "0\u00a0लाख"}, 6: map[string]string{"other": "00\u00a0लाख"}, 7: map[string]string{"other": "0\u00a0कोटी"}, 8: map[string]string{"other": "00\u00a0कोटी"}, 9: map[string]string{"other": "0\u00a0अब्ज"}, 10: map[string]string{"other": "00\u00a0अब्ज"}, 11: map[string]string{"other": "0\u00a0खर्व"}, 12: map[string]string{"other": "00\u00a0खर्व"}, 13: map[string]string{"other": "0\u00a0पद्म"}, 14: map[string]string{"other": "00\u00a0पद्म"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 हजार"}, 4: map[string]string{"other": "00 हजार"}, 5: map[string]string{"other": "0 लाख"}, 6: map[string]string{"other": "00 लाख"}, 7: map[string]string{"other": "0 कोटी"}, 8: map[string]string{"other": "00 कोटी"}, 9: map[string]string{"other": "0 अब्ज"}, 10: map[string]string{"other": "00 अब्ज"}, 11: map[string]string{"other": "0 खर्व"}, 12: map[string]string{"other": "00 खर्व"}, 13: map[string]string{"other": "0 पद्म"}, 14: map[string]string{"other": "00 पद्म"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -4132,8 +4207,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} यार्ड"}, map[string]string{"other": "{0}यार्ड"}, map[string]string{"other": "{0} यार्ड"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} वर्ष", "other": "{0} वर्षे"}, map[string]string{"other": "{0}व"}, map[string]string{"one": "{0} वर्ष", "other": "{0} वर्षे"}}, perUnit: [3]string{"{0}/वर्षी", "{0}/वर्षी", "{0} दर वर्षी"}},
 			},
-		},
-		"ms": {
+		}
+	case "ms":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0J"}, 7: map[string]string{"other": "00J"}, 8: map[string]string{"other": "000J"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ribu"}, 4: map[string]string{"other": "00 ribu"}, 5: map[string]string{"other": "000 ribu"}, 6: map[string]string{"other": "0 juta"}, 7: map[string]string{"other": "00 juta"}, 8: map[string]string{"other": "000 juta"}, 9: map[string]string{"other": "0 bilion"}, 10: map[string]string{"other": "00 bilion"}, 11: map[string]string{"other": "000 bilion"}, 12: map[string]string{"other": "0 trilion"}, 13: map[string]string{"other": "00 trilion"}, 14: map[string]string{"other": "000 trilion"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -4195,8 +4271,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ela"}, map[string]string{"other": "{0} ela"}, map[string]string{"other": "{0} ela"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} thn"}, map[string]string{"other": "{0} thn"}, map[string]string{"other": "{0} tahun"}}, perUnit: [3]string{"{0}/thn", "{0}/thn", "{0} setiap tahun"}},
 			},
-		},
-		"my": {
+		}
+	case "my":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ထောင်"}, 4: map[string]string{"other": "0\u00a0သောင်း"}, 5: map[string]string{"other": "0\u00a0သိန်း"}, 6: map[string]string{"other": "0\u00a0သန်း"}, 7: map[string]string{"other": "0\u00a0ကုဋေ"}, 8: map[string]string{"other": "00\u00a0ကုဋေ"}, 9: map[string]string{"other": "000\u00a0ဋေ"}, 10: map[string]string{"other": "ဋေ\u00a00\u00a0ထ"}, 11: map[string]string{"other": "ဋေ\u00a00\u00a0သ"}, 12: map[string]string{"other": "ဋေ\u00a00\u00a0သိန်း"}, 13: map[string]string{"other": "ဋေ\u00a00\u00a0သန်း"}, 14: map[string]string{"other": "0\u00a0ကောဋိ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ထောင်"}, 4: map[string]string{"other": "0 သောင်း"}, 5: map[string]string{"other": "0 သိန်း"}, 6: map[string]string{"other": "0 သန်း"}, 7: map[string]string{"other": "0 ကုဋေ"}, 8: map[string]string{"other": "00 ကုဋေ"}, 9: map[string]string{"other": "000 ကုဋေ"}, 10: map[string]string{"other": "0000 ကုဋေ"}, 11: map[string]string{"other": "ကုဋေ 0 သောင်း"}, 12: map[string]string{"other": "ကုဋေ 0 သိန်း"}, 13: map[string]string{"other": "ကုဋေ 0 သန်း"}, 14: map[string]string{"other": "0 ကောဋိ"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "¤\u00a0#,##0.00",
@@ -4257,8 +4334,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ကိုက်"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} ကိုက်"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} နှစ်"}, map[string]string{"other": "{0} နှစ်"}, map[string]string{"other": "{0} နှစ်"}}, perUnit: [3]string{"{0}/ နှစ်", "{0}/ နှစ်", "တစ်နှစ်လျှင် {0}"}},
 			},
-		},
-		"nb": {
+		}
+	case "nb":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0k"}, 4: map[string]string{"other": "00k"}, 5: map[string]string{"other": "000k"}, 6: map[string]string{"other": "0\u00a0mill'.'"}, 7: map[string]string{"other": "00\u00a0mill'.'"}, 8: map[string]string{"other": "000\u00a0mill'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bill'.'"}, 13: map[string]string{"other": "00\u00a0bill'.'"}, 14: map[string]string{"other": "000\u00a0bill'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tusen"}, 4: map[string]string{"other": "00 tusen"}, 5: map[string]string{"other": "000 tusen"}, 6: map[string]string{"one": "0 million", "other": "0 millioner"}, 7: map[string]string{"other": "00 millioner"}, 8: map[string]string{"other": "000 millioner"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliarder"}, 10: map[string]string{"other": "00 milliarder"}, 11: map[string]string{"other": "000 milliarder"}, 12: map[string]string{"one": "0 billion", "other": "0 billioner"}, 13: map[string]string{"other": "00 billioner"}, 14: map[string]string{"other": "000 billioner"}},
 			curStd:       "#,##0.00\u00a0¤;-#,##0.00\u00a0¤", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
@@ -4320,8 +4398,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} år"}, map[string]string{"other": "{0}å"}, map[string]string{"other": "{0} år"}}, perUnit: [3]string{"{0}/år", "{0}/år", "{0} per år"}},
 			},
-		},
-		"ne": {
+		}
+	case "ne":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0हजार"}, 4: map[string]string{"other": "00\u00a0हजार"}, 5: map[string]string{"other": "0\u00a0लाख"}, 6: map[string]string{"other": "00\u00a0लाख"}, 7: map[string]string{"other": "0\u00a0करोड"}, 8: map[string]string{"other": "00\u00a0करोड"}, 9: map[string]string{"other": "0\u00a0अरब"}, 10: map[string]string{"other": "00\u00a0अरब"}, 11: map[string]string{"other": "0\u00a0खरब"}, 12: map[string]string{"other": "00\u00a0खरब"}, 13: map[string]string{"other": "0\u00a0शंख"}, 14: map[string]string{"other": "00\u00a0शंख"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 हजार"}, 4: map[string]string{"other": "00 हजार"}, 5: map[string]string{"other": "0 लाख"}, 6: map[string]string{"other": "0 करोड"}, 7: map[string]string{"other": "00 करोड"}, 8: map[string]string{"other": "000 करोड"}, 9: map[string]string{"other": "0 अरब"}, 10: map[string]string{"other": "00 अरब"}, 11: map[string]string{"other": "000 अरब"}, 12: map[string]string{"other": "00 खरब"}, 13: map[string]string{"other": "0 शंख"}, 14: map[string]string{"other": "00 शंख"}},
 			curStd:       "¤\u00a0#,##,##0.00", curAcc: "¤\u00a0#,##,##0.00",
@@ -4382,8 +4461,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} गज"}, map[string]string{"other": "{0} गज"}, map[string]string{"other": "{0} गज"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} वर्ष"}, map[string]string{"other": "{0} वर्ष"}, map[string]string{"other": "{0} वर्ष"}}, perUnit: [3]string{"{0}/वर्ष", "{0}/वर्ष", "{0} प्रति वर्ष"}},
 			},
-		},
-		"nl": {
+		}
+	case "nl":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0\u00a0mln'.'"}, 7: map[string]string{"other": "00\u00a0mln'.'"}, 8: map[string]string{"other": "000\u00a0mln'.'"}, 9: map[string]string{"other": "0\u00a0mld'.'"}, 10: map[string]string{"other": "00\u00a0mld'.'"}, 11: map[string]string{"other": "000\u00a0mld'.'"}, 12: map[string]string{"other": "0\u00a0bln'.'"}, 13: map[string]string{"other": "00\u00a0bln'.'"}, 14: map[string]string{"other": "000\u00a0bln'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 duizend"}, 4: map[string]string{"other": "00 duizend"}, 5: map[string]string{"other": "000 duizend"}, 6: map[string]string{"other": "0 miljoen"}, 7: map[string]string{"other": "00 miljoen"}, 8: map[string]string{"other": "000 miljoen"}, 9: map[string]string{"other": "0 miljard"}, 10: map[string]string{"other": "00 miljard"}, 11: map[string]string{"other": "000 miljard"}, 12: map[string]string{"other": "0 biljoen"}, 13: map[string]string{"other": "00 biljoen"}, 14: map[string]string{"other": "000 biljoen"}},
 			curStd:       "¤\u00a0#,##0.00;¤\u00a0-#,##0.00", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
@@ -4444,8 +4524,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} yard", "other": "{0} yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} jr"}, map[string]string{"other": "{0} jr"}, map[string]string{"other": "{0} jaar"}}, perUnit: [3]string{"{0}/jr", "{0}/jr", "{0} per jaar"}},
 			},
-		},
-		"nn": {
+		}
+	case "nn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0k"}, 4: map[string]string{"other": "00k"}, 5: map[string]string{"other": "000k"}, 6: map[string]string{"other": "0\u00a0mill'.'"}, 7: map[string]string{"other": "00\u00a0mill'.'"}, 8: map[string]string{"other": "000\u00a0mill'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bill'.'"}, 13: map[string]string{"other": "00\u00a0bill'.'"}, 14: map[string]string{"other": "000\u00a0bill'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tusen"}, 4: map[string]string{"other": "00 tusen"}, 5: map[string]string{"other": "000 tusen"}, 6: map[string]string{"one": "0 million", "other": "0 millionar"}, 7: map[string]string{"other": "00 millionar"}, 8: map[string]string{"other": "000 millionar"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliardar"}, 10: map[string]string{"other": "00 milliardar"}, 11: map[string]string{"other": "000 milliardar"}, 12: map[string]string{"one": "0 billion", "other": "0 billionar"}, 13: map[string]string{"other": "00 billionar"}, 14: map[string]string{"other": "000 billionar"}},
 			curStd:       "#,##0.00\u00a0¤;-#,##0.00\u00a0¤", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
@@ -4507,8 +4588,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} engelsk yard", "other": "{0} engelske yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} år"}, map[string]string{"other": "{0}å"}, map[string]string{"other": "{0} år"}}, perUnit: [3]string{"{0}/år", "{0}/år", "{0} per år"}},
 			},
-		},
-		"no": {
+		}
+	case "no":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0k"}, 4: map[string]string{"other": "00k"}, 5: map[string]string{"other": "000k"}, 6: map[string]string{"other": "0\u00a0mill'.'"}, 7: map[string]string{"other": "00\u00a0mill'.'"}, 8: map[string]string{"other": "000\u00a0mill'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bill'.'"}, 13: map[string]string{"other": "00\u00a0bill'.'"}, 14: map[string]string{"other": "000\u00a0bill'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tusen"}, 4: map[string]string{"other": "00 tusen"}, 5: map[string]string{"other": "000 tusen"}, 6: map[string]string{"one": "0 million", "other": "0 millioner"}, 7: map[string]string{"other": "00 millioner"}, 8: map[string]string{"other": "000 millioner"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliarder"}, 10: map[string]string{"other": "00 milliarder"}, 11: map[string]string{"other": "000 milliarder"}, 12: map[string]string{"one": "0 billion", "other": "0 billioner"}, 13: map[string]string{"other": "00 billioner"}, 14: map[string]string{"other": "000 billioner"}},
 			curStd:       "#,##0.00\u00a0¤;-#,##0.00\u00a0¤", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
@@ -4570,8 +4652,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} år"}, map[string]string{"other": "{0}å"}, map[string]string{"other": "{0} år"}}, perUnit: [3]string{"{0}/år", "{0}/år", "{0} per år"}},
 			},
-		},
-		"or": {
+		}
+	case "or":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0ହ"}, 4: map[string]string{"other": "00ହ"}, 5: map[string]string{"other": "000ହ"}, 6: map[string]string{"other": "0ନି"}, 7: map[string]string{"other": "00ନି"}, 8: map[string]string{"other": "000ନି"}, 9: map[string]string{"other": "0ବି"}, 10: map[string]string{"other": "00ବି"}, 11: map[string]string{"other": "000ବି"}, 12: map[string]string{"other": "0ଟ୍ରି"}, 13: map[string]string{"other": "00ଟ୍ରି"}, 14: map[string]string{"other": "000ଟ୍ରି"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ହଜାର"}, 4: map[string]string{"other": "00 ହଜାର"}, 5: map[string]string{"other": "000 ହଜାର"}, 6: map[string]string{"other": "0 ନିୟୁତ"}, 7: map[string]string{"other": "00 ନିୟୁତ"}, 8: map[string]string{"other": "000 ନିୟୁତ"}, 9: map[string]string{"other": "0 ଶହକୋଟି"}, 10: map[string]string{"other": "00 ଶହକୋଟି"}, 11: map[string]string{"other": "000 ଶହକୋଟି"}, 12: map[string]string{"other": "0 ଲକ୍ଷକୋଟି"}, 13: map[string]string{"other": "00 ଲକ୍ଷକୋଟି"}, 14: map[string]string{"other": "000 ଲକ୍ଷକୋଟି"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -4633,8 +4716,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ୟାର୍ଡ୍"}, map[string]string{"other": "{0}ଗଜ"}, map[string]string{"other": "{0} ୟାର୍ଡ୍"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ବର୍ଷ"}, map[string]string{"other": "{0}ବର୍ଷ"}, map[string]string{"other": "{0} ବର୍ଷ"}}, perUnit: [3]string{"{0}/ବର୍ଷ", "{0}/ବର୍ଷ", "{0} ପ୍ରତି ବର୍ଷ"}},
 			},
-		},
-		"pa": {
+		}
+	case "pa":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ਹਜ਼ਾਰ"}, 4: map[string]string{"other": "00\u00a0ਹਜ਼ਾਰ"}, 5: map[string]string{"other": "0\u00a0ਲੱਖ"}, 6: map[string]string{"other": "00\u00a0ਲੱਖ"}, 7: map[string]string{"other": "0\u00a0ਕਰੋੜ"}, 8: map[string]string{"other": "00\u00a0ਕਰੋੜ"}, 9: map[string]string{"other": "0\u00a0ਅਰਬ"}, 10: map[string]string{"other": "00\u00a0ਅਰਬ"}, 11: map[string]string{"other": "0\u00a0ਖਰਬ"}, 12: map[string]string{"other": "00\u00a0ਖਰਬ"}, 13: map[string]string{"other": "0\u00a0ਨੀਲ"}, 14: map[string]string{"other": "00\u00a0ਨੀਲ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ਹਜ਼ਾਰ"}, 4: map[string]string{"other": "00 ਹਜ਼ਾਰ"}, 5: map[string]string{"other": "0 ਲੱਖ"}, 6: map[string]string{"other": "00 ਲੱਖ"}, 7: map[string]string{"other": "0 ਕਰੋੜ"}, 8: map[string]string{"other": "00 ਕਰੋੜ"}, 9: map[string]string{"other": "0 ਅਰਬ"}, 10: map[string]string{"other": "00 ਅਰਬ"}, 11: map[string]string{"other": "0 ਖਰਬ"}, 12: map[string]string{"other": "00 ਖਰਬ"}, 13: map[string]string{"other": "0 ਨੀਲ"}, 14: map[string]string{"other": "00 ਨੀਲ"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -4696,8 +4780,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ਗਜ਼"}, map[string]string{"other": "{0} ਗਜ਼"}, map[string]string{"other": "{0} ਗਜ਼"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ਸਾਲ"}, map[string]string{"other": "{0} ਸਾਲ"}, map[string]string{"other": "{0} ਸਾਲ"}}, perUnit: [3]string{"{0}/ਸਾਲ", "{0}/ਸਾਲ", "{0} ਪ੍ਰਤਿ ਸਾਲ"}},
 			},
-		},
-		"pa-Guru": {
+		}
+	case "pa-Guru":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ਹਜ਼ਾਰ"}, 4: map[string]string{"other": "00\u00a0ਹਜ਼ਾਰ"}, 5: map[string]string{"other": "0\u00a0ਲੱਖ"}, 6: map[string]string{"other": "00\u00a0ਲੱਖ"}, 7: map[string]string{"other": "0\u00a0ਕਰੋੜ"}, 8: map[string]string{"other": "00\u00a0ਕਰੋੜ"}, 9: map[string]string{"other": "0\u00a0ਅਰਬ"}, 10: map[string]string{"other": "00\u00a0ਅਰਬ"}, 11: map[string]string{"other": "0\u00a0ਖਰਬ"}, 12: map[string]string{"other": "00\u00a0ਖਰਬ"}, 13: map[string]string{"other": "0\u00a0ਨੀਲ"}, 14: map[string]string{"other": "00\u00a0ਨੀਲ"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ਹਜ਼ਾਰ"}, 4: map[string]string{"other": "00 ਹਜ਼ਾਰ"}, 5: map[string]string{"other": "0 ਲੱਖ"}, 6: map[string]string{"other": "00 ਲੱਖ"}, 7: map[string]string{"other": "0 ਕਰੋੜ"}, 8: map[string]string{"other": "00 ਕਰੋੜ"}, 9: map[string]string{"other": "0 ਅਰਬ"}, 10: map[string]string{"other": "00 ਅਰਬ"}, 11: map[string]string{"other": "0 ਖਰਬ"}, 12: map[string]string{"other": "00 ਖਰਬ"}, 13: map[string]string{"other": "0 ਨੀਲ"}, 14: map[string]string{"other": "00 ਨੀਲ"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -4759,8 +4844,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ਗਜ਼"}, map[string]string{"other": "{0} ਗਜ਼"}, map[string]string{"other": "{0} ਗਜ਼"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ਸਾਲ"}, map[string]string{"other": "{0} ਸਾਲ"}, map[string]string{"other": "{0} ਸਾਲ"}}, perUnit: [3]string{"{0}/ਸਾਲ", "{0}/ਸਾਲ", "{0} ਪ੍ਰਤਿ ਸਾਲ"}},
 			},
-		},
-		"pcm": {
+		}
+	case "pcm":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 Taúzan"}, 4: map[string]string{"other": "00 Taúzan"}, 5: map[string]string{"other": "000 Taúzan"}, 6: map[string]string{"other": "0 Míliọn"}, 7: map[string]string{"other": "00 Míliọn"}, 8: map[string]string{"other": "000 Míliọn"}, 9: map[string]string{"other": "0 Bíliọn"}, 10: map[string]string{"other": "00 Bíliọn"}, 11: map[string]string{"other": "000 Bíliọn"}, 12: map[string]string{"other": "0 Tríliọn"}, 13: map[string]string{"other": "00 Tríliọn"}, 14: map[string]string{"other": "000 Tríliọn"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
@@ -4822,8 +4908,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} Yad"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} Yiẹ"}, map[string]string{"other": "{0}Yiẹ"}, map[string]string{"other": "{0} Yiẹ"}}, perUnit: [3]string{"{0}/Yiẹ", "{0}/Yiẹ", "{0} Ích yiẹ"}},
 			},
-		},
-		"pl": {
+		}
+	case "pl":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tys'.'"}, 4: map[string]string{"other": "00\u00a0tys'.'"}, 5: map[string]string{"other": "000\u00a0tys'.'"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mld"}, 10: map[string]string{"other": "00\u00a0mld"}, 11: map[string]string{"other": "000\u00a0mld"}, 12: map[string]string{"other": "0\u00a0bln"}, 13: map[string]string{"other": "00\u00a0bln"}, 14: map[string]string{"other": "000\u00a0bln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 tysiące", "many": "0 tysięcy", "one": "0 tysiąc", "other": "0 tysiąca"}, 4: map[string]string{"few": "00 tysiące", "many": "00 tysięcy", "one": "00 tysiąc", "other": "00 tysiąca"}, 5: map[string]string{"few": "000 tysiące", "many": "000 tysięcy", "one": "000 tysiąc", "other": "000 tysiąca"}, 6: map[string]string{"few": "0 miliony", "many": "0 milionów", "one": "0 milion", "other": "0 miliona"}, 7: map[string]string{"few": "00 miliony", "many": "00 milionów", "one": "00 milion", "other": "00 miliona"}, 8: map[string]string{"few": "000 miliony", "many": "000 milionów", "one": "000 milion", "other": "000 miliona"}, 9: map[string]string{"few": "0 miliardy", "many": "0 miliardów", "one": "0 miliard", "other": "0 miliarda"}, 10: map[string]string{"few": "00 miliardy", "many": "00 miliardów", "one": "00 miliard", "other": "00 miliarda"}, 11: map[string]string{"few": "000 miliardy", "many": "000 miliardów", "one": "000 miliard", "other": "000 miliarda"}, 12: map[string]string{"few": "0 biliony", "many": "0 bilionów", "one": "0 bilion", "other": "0 biliona"}, 13: map[string]string{"few": "00 biliony", "many": "00 bilionów", "one": "00 bilion", "other": "00 biliona"}, 14: map[string]string{"few": "000 biliony", "many": "000 bilionów", "one": "000 bilion", "other": "000 biliona"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -4885,8 +4972,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jardy", "many": "{0} jardów", "one": "{0} jard", "other": "{0} jarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"few": "{0} lata", "many": "{0} lat", "one": "{0} rok", "other": "{0} roku"}, map[string]string{"few": "{0} l.", "many": "{0} l.", "other": "{0} r."}, map[string]string{"few": "{0} lata", "many": "{0} lat", "one": "{0} rok", "other": "{0} roku"}}, perUnit: [3]string{"{0}/rok", "{0}/rok", "{0} na rok"}},
 			},
-		},
-		"ps": {
+		}
+	case "ps":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"one": "000G", "other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -4948,8 +5036,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} ګز", "other": "{0} ګزه"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0}/کال", "other": "{0} کالونه"}, map[string]string{"other": "{0} y"}, map[string]string{"one": "{0} کال", "other": "{0} کالونه"}}, perUnit: [3]string{"{0}/کال", "{0}/کال", "{0} په هر کال کې"}},
 			},
-		},
-		"pt": {
+		}
+	case "pt":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0mi"}, 7: map[string]string{"other": "00\u00a0mi"}, 8: map[string]string{"other": "000\u00a0mi"}, 9: map[string]string{"other": "0\u00a0bi"}, 10: map[string]string{"other": "00\u00a0bi"}, 11: map[string]string{"other": "000\u00a0bi"}, 12: map[string]string{"other": "0\u00a0tri"}, 13: map[string]string{"other": "00\u00a0tri"}, 14: map[string]string{"other": "000\u00a0tri"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"one": "00 milhão", "other": "00 milhões"}, 8: map[string]string{"one": "000 milhão", "other": "000 milhões"}, 9: map[string]string{"one": "0 bilhão", "other": "0 bilhões"}, 10: map[string]string{"one": "00 bilhão", "other": "00 bilhões"}, 11: map[string]string{"one": "000 bilhão", "other": "000 bilhões"}, 12: map[string]string{"one": "0 trilhão", "other": "0 trilhões"}, 13: map[string]string{"one": "00 trilhão", "other": "00 trilhões"}, 14: map[string]string{"one": "000 trilhão", "other": "000 trilhões"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -5010,8 +5099,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} jarda", "other": "{0} jardas"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ano", "other": "{0} anos"}, map[string]string{"one": "{0} ano", "other": "{0} anos"}, map[string]string{"one": "{0} ano", "other": "{0} anos"}}, perUnit: [3]string{"{0}/ano", "{0}/ano", "{0} por ano"}},
 			},
-		},
-		"qu": {
+		}
+	case "qu":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -5072,8 +5162,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} w"}, map[string]string{"other": "{0} wata"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0} sapa wata"}},
 			},
-		},
-		"rm": {
+		}
+	case "rm":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"other": "0\u00a0miu'.'"}, 7: map[string]string{"other": "00\u00a0miu'.'"}, 8: map[string]string{"other": "000\u00a0miu'.'"}, 9: map[string]string{"other": "0\u00a0mia'.'"}, 10: map[string]string{"other": "00\u00a0mia'.'"}, 11: map[string]string{"other": "000\u00a0mia'.'"}, 12: map[string]string{"other": "0\u00a0biu'.'"}, 13: map[string]string{"other": "00\u00a0biu'.'"}, 14: map[string]string{"one": "000T\u00a0biu'.'", "other": "000\u00a0biu'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"one": "0 milliun", "other": "0 milliuns"}, 7: map[string]string{"other": "00 milliuns"}, 8: map[string]string{"other": "000 milliuns"}, 9: map[string]string{"one": "0 milliarda", "other": "0 milliardas"}, 10: map[string]string{"other": "00 milliardas"}, 11: map[string]string{"other": "000 milliardas"}, 12: map[string]string{"one": "0 billiun", "other": "0 billiuns"}, 13: map[string]string{"other": "00 billiuns"}, 14: map[string]string{"other": "000 billiuns"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -5135,8 +5226,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"one": "{0} yard", "other": "{0} yards"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} onn", "other": "{0} onns"}, map[string]string{"other": "{0}o."}, map[string]string{"one": "{0} onn", "other": "{0} onns"}}, perUnit: [3]string{"{0}/o.", "{0}/o.", "{0} per onn"}},
 			},
-		},
-		"ro": {
+		}
+	case "ro":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0K"}, 5: map[string]string{"other": "000\u00a0K"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mld'.'"}, 10: map[string]string{"other": "00\u00a0mld'.'"}, 11: map[string]string{"other": "000\u00a0mld'.'"}, 12: map[string]string{"other": "0\u00a0tril'.'"}, 13: map[string]string{"other": "00\u00a0tril'.'"}, 14: map[string]string{"other": "000\u00a0tril'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 mii", "one": "0 mie", "other": "0 de mii"}, 4: map[string]string{"few": "00 mii", "one": "00 mie", "other": "00 de mii"}, 5: map[string]string{"few": "000 mii", "one": "000 mie", "other": "000 de mii"}, 6: map[string]string{"few": "0 milioane", "one": "0 milion", "other": "0 de milioane"}, 7: map[string]string{"few": "00 milioane", "one": "00 milion", "other": "00 de milioane"}, 8: map[string]string{"few": "000 milioane", "one": "000 milion", "other": "000 de milioane"}, 9: map[string]string{"few": "0 miliarde", "one": "0 miliard", "other": "0 de miliarde"}, 10: map[string]string{"few": "00 miliarde", "one": "00 miliard", "other": "00 de miliarde"}, 11: map[string]string{"few": "000 miliarde", "one": "000 miliard", "other": "000 de miliarde"}, 12: map[string]string{"few": "0 trilioane", "one": "0 trilion", "other": "0 de trilioane"}, 13: map[string]string{"few": "00 trilioane", "one": "00 trilion", "other": "00 de trilioane"}, 14: map[string]string{"few": "000 trilioane", "one": "000 trilion", "other": "000 de trilioane"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5197,8 +5289,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} iarzi", "one": "{0} iard", "other": "{0} de iarzi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} an", "other": "{0} ani"}, map[string]string{"other": "{0} a"}, map[string]string{"few": "{0} ani", "one": "{0} an", "other": "{0} de ani"}}, perUnit: [3]string{"{0}/an", "{0}/an", "{0} pe an"}},
 			},
-		},
-		"ru": {
+		}
+	case "ru":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0тыс'.'"}, 4: map[string]string{"other": "00\u00a0тыс'.'"}, 5: map[string]string{"other": "000\u00a0тыс'.'"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"many": "0 тысяч", "one": "0 тысяча", "other": "0 тысячи"}, 4: map[string]string{"many": "00 тысяч", "one": "00 тысяча", "other": "00 тысячи"}, 5: map[string]string{"many": "000 тысяч", "one": "000 тысяча", "other": "000 тысячи"}, 6: map[string]string{"many": "0 миллионов", "one": "0 миллион", "other": "0 миллиона"}, 7: map[string]string{"many": "00 миллионов", "one": "00 миллион", "other": "00 миллиона"}, 8: map[string]string{"many": "000 миллионов", "one": "000 миллион", "other": "000 миллиона"}, 9: map[string]string{"many": "0 миллиардов", "one": "0 миллиард", "other": "0 миллиарда"}, 10: map[string]string{"many": "00 миллиардов", "one": "00 миллиард", "other": "00 миллиарда"}, 11: map[string]string{"many": "000 миллиардов", "one": "000 миллиард", "other": "000 миллиарда"}, 12: map[string]string{"many": "0 триллионов", "one": "0 триллион", "other": "0 триллиона"}, 13: map[string]string{"many": "00 триллионов", "one": "00 триллион", "other": "00 триллиона"}, 14: map[string]string{"many": "000 триллионов", "one": "000 триллион", "other": "000 триллиона"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -5259,8 +5352,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ярд", "other": "{0} ярд."}, map[string]string{"one": "{0} ярд", "other": "{0} ярд."}, map[string]string{"many": "{0} ярдов", "one": "{0} ярд", "other": "{0} ярда"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"many": "{0} л.", "other": "{0} г."}, map[string]string{"many": "{0} л.", "other": "{0} г."}, map[string]string{"many": "{0} лет", "one": "{0} год", "other": "{0} года"}}, perUnit: [3]string{"{0}/г", "{0}/г.", "{0} в год"}},
 			},
-		},
-		"sd": {
+		}
+	case "sd":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0هزار"}, 4: map[string]string{"other": "00\u00a0هزار"}, 5: map[string]string{"other": "000\u00a0هزار"}, 6: map[string]string{"other": "0\u00a0ملين"}, 7: map[string]string{"other": "00\u00a0ملين"}, 8: map[string]string{"other": "000\u00a0ملين"}, 9: map[string]string{"other": "0\u00a0بلين"}, 10: map[string]string{"other": "00\u00a0بلين"}, 11: map[string]string{"other": "000\u00a0بلين"}, 12: map[string]string{"other": "0\u00a0ٽرلين"}, 13: map[string]string{"other": "00\u00a0ٽرلين"}, 14: map[string]string{"other": "000\u00a0ٽرلين"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ھزار"}, 4: map[string]string{"one": "00 ھزار", "other": "00 هزار"}, 5: map[string]string{"other": "000 هزار"}, 6: map[string]string{"other": "0 ملين"}, 7: map[string]string{"other": "00 ملين"}, 8: map[string]string{"other": "000 ملين"}, 9: map[string]string{"other": "0 بلين"}, 10: map[string]string{"other": "00 بلين"}, 11: map[string]string{"other": "000 بلين"}, 12: map[string]string{"other": "0 ٽرلين"}, 13: map[string]string{"other": "00 ٽرلين"}, 14: map[string]string{"other": "000 ٽرلين"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -5322,8 +5416,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} گز"}, map[string]string{"other": "{0} گز"}, map[string]string{"other": "{0} گز"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} سال"}, map[string]string{"other": "{0}س"}, map[string]string{"other": "{0} سال"}}, perUnit: [3]string{"{0}/س", "{0}/س", "{0}/س"}},
 			},
-		},
-		"sd-Arab": {
+		}
+	case "sd-Arab":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0هزار"}, 4: map[string]string{"other": "00\u00a0هزار"}, 5: map[string]string{"other": "000\u00a0هزار"}, 6: map[string]string{"other": "0\u00a0ملين"}, 7: map[string]string{"other": "00\u00a0ملين"}, 8: map[string]string{"other": "000\u00a0ملين"}, 9: map[string]string{"other": "0\u00a0بلين"}, 10: map[string]string{"other": "00\u00a0بلين"}, 11: map[string]string{"other": "000\u00a0بلين"}, 12: map[string]string{"other": "0\u00a0ٽرلين"}, 13: map[string]string{"other": "00\u00a0ٽرلين"}, 14: map[string]string{"other": "000\u00a0ٽرلين"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ھزار"}, 4: map[string]string{"one": "00 ھزار", "other": "00 هزار"}, 5: map[string]string{"other": "000 هزار"}, 6: map[string]string{"other": "0 ملين"}, 7: map[string]string{"other": "00 ملين"}, 8: map[string]string{"other": "000 ملين"}, 9: map[string]string{"other": "0 بلين"}, 10: map[string]string{"other": "00 بلين"}, 11: map[string]string{"other": "000 بلين"}, 12: map[string]string{"other": "0 ٽرلين"}, 13: map[string]string{"other": "00 ٽرلين"}, 14: map[string]string{"other": "000 ٽرلين"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -5385,8 +5480,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} گز"}, map[string]string{"other": "{0} گز"}, map[string]string{"other": "{0} گز"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} سال"}, map[string]string{"other": "{0}س"}, map[string]string{"other": "{0} سال"}}, perUnit: [3]string{"{0}/س", "{0}/س", "{0}/س"}},
 			},
-		},
-		"shn": {
+		}
+	case "shn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ႁဵင်"}, 4: map[string]string{"other": "0 မိုၼ်ႇ"}, 5: map[string]string{"other": "0 သႅၼ်"}, 6: map[string]string{"other": "0 လၢၼ်ႉ"}, 7: map[string]string{"other": "00 လၢၼ်ႉ"}, 8: map[string]string{"other": "000 လၢၼ်ႉ"}, 9: map[string]string{"other": "0 ႁဵင်လၢၼ်ႉ"}, 10: map[string]string{"other": "0 မိုၼ်ႇလၢၼ်ႉ"}, 11: map[string]string{"other": "0 သႅၼ်လၢၼ်ႉ"}, 12: map[string]string{"other": "0 လၢၼ်ႉလၢၼ်ႉ"}, 13: map[string]string{"other": "00 လၢၼ်ႉလၢၼ်ႉ"}, 14: map[string]string{"other": "000 လၢၼ်ႉလၢၼ်ႉ"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -5447,8 +5543,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ဝၢႆႈ"}, map[string]string{"other": "{0}ဝၢႆႈ"}, map[string]string{"other": "{0} ဝၢႆႈ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ပီ"}, map[string]string{"other": "{0}ပီ"}, map[string]string{"other": "{0} ပီ"}}, perUnit: [3]string{"{0}/ပီ", "{0}/ပီ", "{0} တေႃႇပီ"}},
 			},
-		},
-		"si": {
+		}
+	case "si":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "ද0"}, 4: map[string]string{"other": "ද00"}, 5: map[string]string{"other": "ද000"}, 6: map[string]string{"other": "මි0"}, 7: map[string]string{"other": "මි00"}, 8: map[string]string{"other": "මි000"}, 9: map[string]string{"other": "බි0"}, 10: map[string]string{"other": "බි00"}, 11: map[string]string{"other": "බි000"}, 12: map[string]string{"other": "ට්\u200dරි0"}, 13: map[string]string{"other": "ට්\u200dරි00"}, 14: map[string]string{"other": "ට්\u200dරි000"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "දහස 0"}, 4: map[string]string{"other": "දහස 00"}, 5: map[string]string{"other": "දහස 000"}, 6: map[string]string{"other": "මිලියන 0"}, 7: map[string]string{"other": "මිලියන 00"}, 8: map[string]string{"other": "මිලියන 000"}, 9: map[string]string{"other": "බිලියන 0"}, 10: map[string]string{"other": "බිලියන 00"}, 11: map[string]string{"other": "බිලියන 000"}, 12: map[string]string{"other": "ට්\u200dරිලියන 0"}, 13: map[string]string{"other": "ට්\u200dරිලියන 00"}, 14: map[string]string{"other": "ට්\u200dරිලියන 000"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -5510,8 +5607,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "යාර {0}"}, map[string]string{"other": "යාර {0}"}, map[string]string{"other": "යාර {0}"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "වසර {0}"}, map[string]string{"other": "ව {0}"}, map[string]string{"other": "වසර {0}"}}, perUnit: [3]string{"{0}/ව", "{0}/ව", "වසරට {0}"}},
 			},
-		},
-		"sk": {
+		}
+	case "sk":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tis'.'"}, 4: map[string]string{"other": "00\u00a0tis'.'"}, 5: map[string]string{"other": "000\u00a0tis'.'"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mld'.'"}, 10: map[string]string{"other": "00\u00a0mld'.'"}, 11: map[string]string{"other": "000\u00a0mld'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 tisíce", "many": "0 tisíca", "other": "0 tisíc"}, 4: map[string]string{"many": "00 tisíca", "other": "00 tisíc"}, 5: map[string]string{"many": "000 tisíca", "other": "000 tisíc"}, 6: map[string]string{"few": "0 milióny", "many": "0 milióna", "one": "0 milión", "other": "0 miliónov"}, 7: map[string]string{"many": "00 milióna", "other": "00 miliónov"}, 8: map[string]string{"many": "000 milióna", "other": "000 miliónov"}, 9: map[string]string{"few": "0 miliardy", "many": "0 miliardy", "one": "0 miliarda", "other": "0 miliárd"}, 10: map[string]string{"many": "00 miliardy", "other": "00 miliárd"}, 11: map[string]string{"many": "000 miliardy", "other": "000 miliárd"}, 12: map[string]string{"few": "0 bilióny", "many": "0 bilióna", "one": "0 bilión", "other": "0 biliónov"}, 13: map[string]string{"many": "00 bilióna", "other": "00 biliónov"}, 14: map[string]string{"many": "000 bilióna", "other": "000 biliónov"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5572,8 +5670,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} yardy", "many": "{0} yardu", "one": "{0} yard", "other": "{0} yardov"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} r."}, map[string]string{"other": "{0} r."}, map[string]string{"few": "{0} roky", "many": "{0} roka", "one": "{0} rok", "other": "{0} rokov"}}, perUnit: [3]string{"{0}/r.", "{0}/r.", "{0} za rok"}},
 			},
-		},
-		"sl": {
+		}
+	case "sl":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tis'.'"}, 4: map[string]string{"other": "00\u00a0tis'.'"}, 5: map[string]string{"other": "000\u00a0tis'.'"}, 6: map[string]string{"other": "0\u00a0mio'.'"}, 7: map[string]string{"other": "00\u00a0mio'.'"}, 8: map[string]string{"other": "000\u00a0mio'.'"}, 9: map[string]string{"other": "0\u00a0mrd'.'"}, 10: map[string]string{"other": "00\u00a0mrd'.'"}, 11: map[string]string{"other": "000\u00a0mrd'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tisoč"}, 4: map[string]string{"other": "00 tisoč"}, 5: map[string]string{"other": "000 tisoč"}, 6: map[string]string{"few": "0 milijoni", "one": "0 milijon", "other": "0 milijonov", "two": "0 milijona"}, 7: map[string]string{"few": "00 milijona", "one": "00 milijon", "other": "00 milijonov", "two": "00 milijona"}, 8: map[string]string{"few": "000 milijoni", "one": "000 milijon", "other": "000 milijonov", "two": "000 milijona"}, 9: map[string]string{"few": "0 milijarde", "one": "0 milijarda", "other": "0 milijard", "two": "0 milijardi"}, 10: map[string]string{"few": "00 milijarde", "one": "00 milijarda", "other": "00 milijard", "two": "00 milijardi"}, 11: map[string]string{"few": "000 milijarde", "one": "000 milijarda", "other": "000 milijard", "two": "000 milijardi"}, 12: map[string]string{"few": "0 bilijoni", "one": "0 bilijon", "other": "0 bilijonov", "two": "0 bilijona"}, 13: map[string]string{"few": "00 bilijoni", "one": "00 bilijon", "other": "00 bilijonov", "two": "00 bilijona"}, 14: map[string]string{"few": "000 bilijoni", "one": "000 bilijon", "other": "000 bilijonov", "two": "000 bilijona"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5635,8 +5734,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jardi", "one": "{0} jard", "other": "{0} jardov", "two": "{0} jarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} l"}, map[string]string{"other": "{0} l"}, map[string]string{"one": "{0} leto", "other": "{0} let", "two": "{0} leti"}}, perUnit: [3]string{"{0}/l", "{0}/l", "{0} na leto"}},
 			},
-		},
-		"so": {
+		}
+	case "so":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 kun", "other": "0 Kun"}, 4: map[string]string{"other": "00 Kun"}, 5: map[string]string{"other": "000 Kun"}, 6: map[string]string{"other": "0 Milyan"}, 7: map[string]string{"other": "00 Milyan"}, 8: map[string]string{"other": "000 Milyan"}, 9: map[string]string{"other": "0 Bilyan"}, 10: map[string]string{"other": "00 Bilyan"}, 11: map[string]string{"other": "000 Bilyan"}, 12: map[string]string{"other": "0 Tirilyan"}, 13: map[string]string{"other": "00 Tirilyan"}, 14: map[string]string{"other": "000 Tirilyan"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -5698,8 +5798,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yaardi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "snd", "other": "{0} snd"}, map[string]string{"other": "{0}s"}, map[string]string{"one": "{0} Sannad", "other": "{0} Sannado"}}, perUnit: [3]string{"{0}/sk", "{0}/sk", "{0} Sannadkiiba"}},
 			},
-		},
-		"sq": {
+		}
+	case "sq":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mijë"}, 4: map[string]string{"other": "00\u00a0mijë"}, 5: map[string]string{"other": "000\u00a0mijë"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mld"}, 10: map[string]string{"other": "00\u00a0mld"}, 11: map[string]string{"other": "000\u00a0mld"}, 12: map[string]string{"other": "0\u00a0bln"}, 13: map[string]string{"other": "00\u00a0bln"}, 14: map[string]string{"other": "000\u00a0bln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mijë"}, 4: map[string]string{"other": "00 mijë"}, 5: map[string]string{"other": "000 mijë"}, 6: map[string]string{"other": "0 milion"}, 7: map[string]string{"other": "00 milion"}, 8: map[string]string{"other": "000 milion"}, 9: map[string]string{"other": "0 miliard"}, 10: map[string]string{"other": "00 miliard"}, 11: map[string]string{"other": "000 miliard"}, 12: map[string]string{"other": "0 bilion"}, 13: map[string]string{"other": "00 bilion"}, 14: map[string]string{"other": "000 bilion"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5761,8 +5862,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} jard", "other": "{0} jardë"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} vit", "other": "{0} vjet"}, map[string]string{"one": "{0} vit", "other": "{0} vjet"}, map[string]string{"one": "{0} vit", "other": "{0} vjet"}}, perUnit: [3]string{"{0}/vit", "{0}/vit", "{0}/vit"}},
 			},
-		},
-		"sr": {
+		}
+	case "sr":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0хиљ'.'"}, 4: map[string]string{"other": "00\u00a0хиљ'.'"}, 5: map[string]string{"other": "000\u00a0хиљ'.'"}, 6: map[string]string{"other": "0\u00a0мил'.'"}, 7: map[string]string{"other": "00\u00a0мил'.'"}, 8: map[string]string{"other": "000\u00a0мил'.'"}, 9: map[string]string{"other": "0\u00a0млрд'.'"}, 10: map[string]string{"other": "00\u00a0млрд'.'"}, 11: map[string]string{"other": "000\u00a0млрд'.'"}, 12: map[string]string{"other": "0\u00a0бил'.'"}, 13: map[string]string{"other": "00\u00a0бил'.'"}, 14: map[string]string{"other": "000\u00a0бил'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 хиљаде", "other": "0 хиљада"}, 4: map[string]string{"few": "00 хиљаде", "other": "00 хиљада"}, 5: map[string]string{"few": "000 хиљаде", "other": "000 хиљада"}, 6: map[string]string{"one": "0 милион", "other": "0 милиона"}, 7: map[string]string{"one": "00 милион", "other": "00 милиона"}, 8: map[string]string{"one": "000 милион", "other": "000 милиона"}, 9: map[string]string{"few": "0 милијарде", "one": "0 милијарда", "other": "0 милијарди"}, 10: map[string]string{"few": "00 милијарде", "one": "00 милијарда", "other": "00 милијарди"}, 11: map[string]string{"few": "000 милијарде", "one": "000 милијарда", "other": "000 милијарди"}, 12: map[string]string{"one": "0 билион", "other": "0 билиона"}, 13: map[string]string{"one": "00 билион", "other": "00 билиона"}, 14: map[string]string{"one": "000 билион", "other": "000 билиона"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5823,8 +5925,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} јрд"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} јарда", "one": "{0} јард", "other": "{0} јарди"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} год", "other": "{0} год."}, map[string]string{"other": "{0} г"}, map[string]string{"few": "{0} године", "other": "{0} година"}}, perUnit: [3]string{"{0}/год", "{0}/год", "{0} годишње"}},
 			},
-		},
-		"sr-Cyrl": {
+		}
+	case "sr-Cyrl":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0хиљ'.'"}, 4: map[string]string{"other": "00\u00a0хиљ'.'"}, 5: map[string]string{"other": "000\u00a0хиљ'.'"}, 6: map[string]string{"other": "0\u00a0мил'.'"}, 7: map[string]string{"other": "00\u00a0мил'.'"}, 8: map[string]string{"other": "000\u00a0мил'.'"}, 9: map[string]string{"other": "0\u00a0млрд'.'"}, 10: map[string]string{"other": "00\u00a0млрд'.'"}, 11: map[string]string{"other": "000\u00a0млрд'.'"}, 12: map[string]string{"other": "0\u00a0бил'.'"}, 13: map[string]string{"other": "00\u00a0бил'.'"}, 14: map[string]string{"other": "000\u00a0бил'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 хиљаде", "other": "0 хиљада"}, 4: map[string]string{"few": "00 хиљаде", "other": "00 хиљада"}, 5: map[string]string{"few": "000 хиљаде", "other": "000 хиљада"}, 6: map[string]string{"one": "0 милион", "other": "0 милиона"}, 7: map[string]string{"one": "00 милион", "other": "00 милиона"}, 8: map[string]string{"one": "000 милион", "other": "000 милиона"}, 9: map[string]string{"few": "0 милијарде", "one": "0 милијарда", "other": "0 милијарди"}, 10: map[string]string{"few": "00 милијарде", "one": "00 милијарда", "other": "00 милијарди"}, 11: map[string]string{"few": "000 милијарде", "one": "000 милијарда", "other": "000 милијарди"}, 12: map[string]string{"one": "0 билион", "other": "0 билиона"}, 13: map[string]string{"one": "00 билион", "other": "00 билиона"}, 14: map[string]string{"one": "000 билион", "other": "000 билиона"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5885,8 +5988,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} јрд"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} јарда", "one": "{0} јард", "other": "{0} јарди"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} год", "other": "{0} год."}, map[string]string{"other": "{0} г"}, map[string]string{"few": "{0} године", "other": "{0} година"}}, perUnit: [3]string{"{0}/год", "{0}/год", "{0} годишње"}},
 			},
-		},
-		"sr-Latn": {
+		}
+	case "sr-Latn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0hilj'.'"}, 4: map[string]string{"other": "00\u00a0hilj'.'"}, 5: map[string]string{"other": "000\u00a0hilj'.'"}, 6: map[string]string{"other": "0\u00a0mil'.'"}, 7: map[string]string{"other": "00\u00a0mil'.'"}, 8: map[string]string{"other": "000\u00a0mil'.'"}, 9: map[string]string{"other": "0\u00a0mlrd'.'"}, 10: map[string]string{"other": "00\u00a0mlrd'.'"}, 11: map[string]string{"other": "000\u00a0mlrd'.'"}, 12: map[string]string{"other": "0\u00a0bil'.'"}, 13: map[string]string{"other": "00\u00a0bil'.'"}, 14: map[string]string{"other": "000\u00a0bil'.'"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"few": "0 hiljade", "other": "0 hiljada"}, 4: map[string]string{"few": "00 hiljade", "other": "00 hiljada"}, 5: map[string]string{"few": "000 hiljade", "other": "000 hiljada"}, 6: map[string]string{"one": "0 milion", "other": "0 miliona"}, 7: map[string]string{"one": "00 milion", "other": "00 miliona"}, 8: map[string]string{"one": "000 milion", "other": "000 miliona"}, 9: map[string]string{"few": "0 milijarde", "one": "0 milijarda", "other": "0 milijardi"}, 10: map[string]string{"few": "00 milijarde", "one": "00 milijarda", "other": "00 milijardi"}, 11: map[string]string{"few": "000 milijarde", "one": "000 milijarda", "other": "000 milijardi"}, 12: map[string]string{"one": "0 bilion", "other": "0 biliona"}, 13: map[string]string{"one": "00 bilion", "other": "00 biliona"}, 14: map[string]string{"one": "000 bilion", "other": "000 biliona"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -5947,8 +6051,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} jrd"}, map[string]string{"other": "{0} yd"}, map[string]string{"few": "{0} jarda", "one": "{0} jard", "other": "{0} jardi"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} god", "other": "{0} god."}, map[string]string{"other": "{0} g"}, map[string]string{"few": "{0} godine", "other": "{0} godina"}}, perUnit: [3]string{"{0}/god", "{0}/god", "{0} godišnje"}},
 			},
-		},
-		"sv": {
+		}
+	case "sv":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0tn"}, 4: map[string]string{"other": "00\u00a0tn"}, 5: map[string]string{"other": "000\u00a0tn"}, 6: map[string]string{"other": "0\u00a0mn"}, 7: map[string]string{"other": "00\u00a0mn"}, 8: map[string]string{"other": "000\u00a0mn"}, 9: map[string]string{"other": "0\u00a0md"}, 10: map[string]string{"other": "00\u00a0md"}, 11: map[string]string{"other": "000\u00a0md"}, 12: map[string]string{"other": "0\u00a0bn"}, 13: map[string]string{"other": "00\u00a0bn"}, 14: map[string]string{"other": "000\u00a0bn"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 tusen"}, 4: map[string]string{"other": "00 tusen"}, 5: map[string]string{"other": "000 tusen"}, 6: map[string]string{"one": "0 miljon", "other": "0 miljoner"}, 7: map[string]string{"one": "00 miljon", "other": "00 miljoner"}, 8: map[string]string{"other": "000 miljoner"}, 9: map[string]string{"one": "0 miljard", "other": "0 miljarder"}, 10: map[string]string{"other": "00 miljarder"}, 11: map[string]string{"other": "000 miljarder"}, 12: map[string]string{"one": "0 biljon", "other": "0 biljoner"}, 13: map[string]string{"other": "00 biljoner"}, 14: map[string]string{"other": "000 biljoner"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -6009,8 +6114,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"one": "{0} yd", "other": "{0}yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} år"}, map[string]string{"other": "{0}å"}, map[string]string{"other": "{0} år"}}, perUnit: [3]string{"{0}/år", "{0}/år", "{0} per år"}},
 			},
-		},
-		"sw": {
+		}
+	case "sw":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "elfu\u00a00;elfu\u00a0-0"}, 4: map[string]string{"other": "elfu\u00a000;elfu\u00a0-00"}, 5: map[string]string{"other": "elfu\u00a0000;elfu\u00a0-000"}, 6: map[string]string{"one": "0M;-0M", "other": "0M"}, 7: map[string]string{"one": "00M;-00M", "other": "00M"}, 8: map[string]string{"one": "000M;-000M", "other": "000M"}, 9: map[string]string{"other": "0B;-0B"}, 10: map[string]string{"other": "00B;-00B"}, 11: map[string]string{"other": "000B;-000B"}, 12: map[string]string{"one": "0T;-0T", "other": "0T"}, 13: map[string]string{"one": "00T;-00T", "other": "00T"}, 14: map[string]string{"one": "000T;-000T", "other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "elfu 0;elfu -0"}, 4: map[string]string{"other": "elfu 00;elfu -00"}, 5: map[string]string{"other": "elfu 000;elfu -000"}, 6: map[string]string{"other": "milioni 0;milioni -0"}, 7: map[string]string{"other": "milioni 00;milioni -00"}, 8: map[string]string{"other": "milioni 000;milioni -000"}, 9: map[string]string{"other": "bilioni 0;bilioni -0"}, 10: map[string]string{"other": "bilioni 00;bilioni -00"}, 11: map[string]string{"other": "bilioni 000;bilioni -000"}, 12: map[string]string{"other": "trilioni 0;trilioni -0"}, 13: map[string]string{"other": "trilioni 00;trilioni -00"}, 14: map[string]string{"other": "trilioni 000;trilioni -000"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -6071,8 +6177,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "yadi {0}"}, map[string]string{"other": "yadi {0}"}, map[string]string{"other": "yadi {0}"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "mwaka {0}", "other": "miaka {0}"}, map[string]string{"one": "mwaka {0}", "other": "miaka {0}"}, map[string]string{"one": "mwaka {0}", "other": "miaka {0}"}}, perUnit: [3]string{"{0} kwa mwaka", "{0} kwa mwaka", "{0} kwa mwaka"}},
 			},
-		},
-		"ta": {
+		}
+	case "ta":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0ஆ"}, 4: map[string]string{"other": "00ஆ"}, 5: map[string]string{"other": "000ஆ"}, 6: map[string]string{"other": "0மி"}, 7: map[string]string{"other": "00மி"}, 8: map[string]string{"other": "000மி"}, 9: map[string]string{"other": "0பி"}, 10: map[string]string{"other": "00பி"}, 11: map[string]string{"other": "000பி"}, 12: map[string]string{"other": "0டி"}, 13: map[string]string{"other": "00டி"}, 14: map[string]string{"other": "000டி"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ஆயிரம்"}, 4: map[string]string{"other": "00 ஆயிரம்"}, 5: map[string]string{"other": "000 ஆயிரம்"}, 6: map[string]string{"other": "0 மில்லியன்"}, 7: map[string]string{"other": "00 மில்லியன்"}, 8: map[string]string{"other": "000 மில்லியன்"}, 9: map[string]string{"other": "0 பில்லியன்"}, 10: map[string]string{"other": "00 பில்லியன்"}, 11: map[string]string{"other": "000 பில்லியன்"}, 12: map[string]string{"other": "0 டிரில்லியன்"}, 13: map[string]string{"other": "00 டிரில்லியன்"}, 14: map[string]string{"other": "000 டிரில்லியன்"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6134,8 +6241,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} கெஜ."}, map[string]string{"other": "{0} கெஜ."}, map[string]string{"other": "{0} கெஜம்"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ஆண்டு", "other": "{0} ஆண்டு."}, map[string]string{"other": "{0} ஆ"}, map[string]string{"one": "{0} ஆண்டு", "other": "{0} ஆண்டுகள்"}}, perUnit: [3]string{"{0}/ஆ.", "{0}/ஆ.", "ஒரு வருடத்தில் {0}"}},
 			},
-		},
-		"te": {
+		}
+	case "te":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0వే"}, 4: map[string]string{"other": "00వే"}, 5: map[string]string{"other": "000వే"}, 6: map[string]string{"other": "0మి"}, 7: map[string]string{"other": "00మి"}, 8: map[string]string{"other": "000మి"}, 9: map[string]string{"other": "0బి"}, 10: map[string]string{"other": "00బి"}, 11: map[string]string{"other": "000బి"}, 12: map[string]string{"other": "0ట్రి"}, 13: map[string]string{"other": "00ట్రి"}, 14: map[string]string{"other": "000ట్రి"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"one": "0 వేయి", "other": "0 వేలు"}, 4: map[string]string{"other": "00 వేలు"}, 5: map[string]string{"other": "000 వేలు"}, 6: map[string]string{"one": "0 మిలియన్", "other": "0 మిలియన్లు"}, 7: map[string]string{"other": "00 మిలియన్లు"}, 8: map[string]string{"other": "000 మిలియన్లు"}, 9: map[string]string{"one": "0 బిలియన్", "other": "0 బిలియన్లు"}, 10: map[string]string{"other": "00 బిలియన్లు"}, 11: map[string]string{"other": "000 బిలియన్లు"}, 12: map[string]string{"one": "0 ట్రిలియన్", "other": "0 ట్రిలియన్లు"}, 13: map[string]string{"other": "00 ట్రిలియన్లు"}, 14: map[string]string{"other": "000 ట్రిలియన్లు"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6197,8 +6305,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} గ."}, map[string]string{"other": "{0} గ."}, map[string]string{"one": "{0} గజం", "other": "{0} గజాలు"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} సం."}, map[string]string{"other": "{0}సం"}, map[string]string{"one": "{0} సంవత్సరం", "other": "{0} సంవత్సరాలు"}}, perUnit: [3]string{"{0}/సం.", "{0}/సం.", "సంవత్సరానికి {0}"}},
 			},
-		},
-		"th": {
+		}
+	case "th":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 พัน"}, 4: map[string]string{"other": "0 หมื่น"}, 5: map[string]string{"other": "0 แสน"}, 6: map[string]string{"other": "0 ล้าน"}, 7: map[string]string{"other": "00 ล้าน"}, 8: map[string]string{"other": "000 ล้าน"}, 9: map[string]string{"other": "0 พันล้าน"}, 10: map[string]string{"other": "0 หมื่นล้าน"}, 11: map[string]string{"other": "0 แสนล้าน"}, 12: map[string]string{"other": "0 ล้านล้าน"}, 13: map[string]string{"other": "00 ล้านล้าน"}, 14: map[string]string{"other": "000 ล้านล้าน"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6260,8 +6369,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} หลา"}, map[string]string{"other": "{0}หลา"}, map[string]string{"other": "{0} หลา"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ปี"}, map[string]string{"other": "{0}ปี"}, map[string]string{"other": "{0} ปี"}}, perUnit: [3]string{"{0}/ปี", "{0}/ปี", "{0} ต่อปี"}},
 			},
-		},
-		"ti": {
+		}
+	case "ti":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ሽ"}, 4: map[string]string{"other": "00\u00a0ሽ"}, 5: map[string]string{"other": "000\u00a0ሽ"}, 6: map[string]string{"other": "0\u00a0ሚ"}, 7: map[string]string{"other": "00\u00a0ሚ"}, 8: map[string]string{"other": "000\u00a0ሚ"}, 9: map[string]string{"other": "0\u00a0ቢ"}, 10: map[string]string{"other": "00\u00a0ቢ"}, 11: map[string]string{"other": "000\u00a0ቢ"}, 12: map[string]string{"other": "0\u00a0ት"}, 13: map[string]string{"other": "00\u00a0ት"}, 14: map[string]string{"other": "000\u00a0ት"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ሽሕ"}, 4: map[string]string{"other": "00 ሽሕ"}, 5: map[string]string{"other": "000 ሽሕ"}, 6: map[string]string{"other": "0 ሚልዮን"}, 7: map[string]string{"other": "00 ሚልዮን"}, 8: map[string]string{"other": "000 ሚልዮን"}, 9: map[string]string{"other": "0 ቢልዮን"}, 10: map[string]string{"other": "00 ቢልዮን"}, 11: map[string]string{"other": "000 ቢልዮን"}, 12: map[string]string{"other": "0 ትሪልዮን"}, 13: map[string]string{"other": "00 ትሪልዮን"}, 14: map[string]string{"other": "000 ትሪልዮን"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
@@ -6323,8 +6433,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ያ"}, map[string]string{"other": "{0}ያ"}, map[string]string{"one": "{0} ያርድ", "other": "{0} ያርድስ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"one": "{0} ዓመት", "other": "{0} ዓመታት"}, map[string]string{"one": "{0} ዓመት", "other": "{0}ዓመት"}, map[string]string{"one": "{0} ዓመት", "other": "{0} ዓመታት"}}, perUnit: [3]string{"{0}/ዓመት", "{0}/ዓመት", "{0}/ዓመታት"}},
 			},
-		},
-		"tk": {
+		}
+	case "tk":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0müň"}, 4: map[string]string{"other": "00\u00a0müň"}, 5: map[string]string{"other": "000\u00a0müň"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mlrd"}, 10: map[string]string{"other": "00\u00a0mlrd"}, 11: map[string]string{"other": "000\u00a0mlrd"}, 12: map[string]string{"other": "0\u00a0trln"}, 13: map[string]string{"other": "00\u00a0trln"}, 14: map[string]string{"other": "000\u00a0trln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 müň"}, 4: map[string]string{"other": "00 müň"}, 5: map[string]string{"other": "000 müň"}, 6: map[string]string{"other": "0 million"}, 7: map[string]string{"other": "00 million"}, 8: map[string]string{"other": "000 million"}, 9: map[string]string{"other": "0 milliard"}, 10: map[string]string{"other": "00 milliard"}, 11: map[string]string{"other": "000 milliard"}, 12: map[string]string{"other": "0 trillion"}, 13: map[string]string{"other": "00 trillion"}, 14: map[string]string{"other": "000 trillion"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -6385,8 +6496,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ýd"}, map[string]string{"other": "{0} ýd"}, map[string]string{"other": "{0} ýard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ý."}, map[string]string{"other": "{0}ý"}, map[string]string{"other": "{0} ýyl"}}, perUnit: [3]string{"{0}/ý.", "{0}/ý.", "{0}/ý"}},
 			},
-		},
-		"tr": {
+		}
+	case "tr":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0B"}, 4: map[string]string{"other": "00\u00a0B"}, 5: map[string]string{"other": "000\u00a0B"}, 6: map[string]string{"other": "0\u00a0Mn"}, 7: map[string]string{"other": "00\u00a0Mn"}, 8: map[string]string{"other": "000\u00a0Mn"}, 9: map[string]string{"other": "0\u00a0Mr"}, 10: map[string]string{"other": "00\u00a0Mr"}, 11: map[string]string{"other": "000\u00a0Mr"}, 12: map[string]string{"other": "0\u00a0Tn"}, 13: map[string]string{"other": "00\u00a0Tn"}, 14: map[string]string{"other": "000\u00a0Tn"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 bin"}, 4: map[string]string{"other": "00 bin"}, 5: map[string]string{"other": "000 bin"}, 6: map[string]string{"other": "0 milyon"}, 7: map[string]string{"other": "00 milyon"}, 8: map[string]string{"other": "000 milyon"}, 9: map[string]string{"other": "0 milyar"}, 10: map[string]string{"other": "00 milyar"}, 11: map[string]string{"other": "000 milyar"}, 12: map[string]string{"other": "0 trilyon"}, 13: map[string]string{"other": "00 trilyon"}, 14: map[string]string{"other": "000 trilyon"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6448,8 +6560,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yarda"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yıl"}, map[string]string{"other": "{0}y"}, map[string]string{"other": "{0} yıl"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0}/yıl"}},
 			},
-		},
-		"uk": {
+		}
+	case "uk":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0тис'.'"}, 4: map[string]string{"other": "00\u00a0тис'.'"}, 5: map[string]string{"other": "000\u00a0тис'.'"}, 6: map[string]string{"other": "0\u00a0млн"}, 7: map[string]string{"other": "00\u00a0млн"}, 8: map[string]string{"other": "000\u00a0млн"}, 9: map[string]string{"other": "0\u00a0млрд"}, 10: map[string]string{"other": "00\u00a0млрд"}, 11: map[string]string{"other": "000\u00a0млрд"}, 12: map[string]string{"other": "0\u00a0трлн"}, 13: map[string]string{"other": "00\u00a0трлн"}, 14: map[string]string{"other": "000\u00a0трлн"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"many": "0 тисяч", "one": "0 тисяча", "other": "0 тисячі"}, 4: map[string]string{"many": "00 тисяч", "one": "00 тисяча", "other": "00 тисячі"}, 5: map[string]string{"many": "000 тисяч", "one": "000 тисяча", "other": "000 тисячі"}, 6: map[string]string{"few": "0 мільйони", "many": "0 мільйонів", "one": "0 мільйон", "other": "0 мільйона"}, 7: map[string]string{"few": "00 мільйони", "many": "00 мільйонів", "one": "00 мільйон", "other": "00 мільйона"}, 8: map[string]string{"few": "000 мільйони", "many": "000 мільйонів", "one": "000 мільйон", "other": "000 мільйона"}, 9: map[string]string{"few": "0 мільярди", "many": "0 мільярдів", "one": "0 мільярд", "other": "0 мільярда"}, 10: map[string]string{"few": "00 мільярди", "many": "00 мільярдів", "one": "00 мільярд", "other": "00 мільярда"}, 11: map[string]string{"few": "000 мільярди", "many": "000 мільярдів", "one": "000 мільярд", "other": "000 мільярда"}, 12: map[string]string{"few": "0 трильйони", "many": "0 трильйонів", "one": "0 трильйон", "other": "0 трильйона"}, 13: map[string]string{"few": "00 трильйони", "many": "00 трильйонів", "one": "00 трильйон", "other": "00 трильйона"}, 14: map[string]string{"few": "000 трильйони", "many": "000 трильйонів", "one": "000 трильйон", "other": "000 трильйона"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -6510,8 +6623,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"few": "{0} ярди", "many": "{0} ярдів", "one": "{0} ярд", "other": "{0} ярда"}, map[string]string{"other": "{0}ярд"}, map[string]string{"few": "{0} ярди", "many": "{0} ярдів", "one": "{0} ярд", "other": "{0} ярда"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} р."}, map[string]string{"other": "{0}р"}, map[string]string{"few": "{0} роки", "many": "{0} років", "one": "{0} рік", "other": "{0} року"}}, perUnit: [3]string{"{0}/р.", "{0}/р", "{0} на рік"}},
 			},
-		},
-		"und": {
+		}
+	case "und":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
@@ -6572,8 +6686,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} y"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0}/y"}},
 			},
-		},
-		"ur": {
+		}
+	case "ur":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ہزار"}, 4: map[string]string{"other": "00\u00a0ہزار"}, 5: map[string]string{"other": "0\u00a0لاکھ"}, 6: map[string]string{"other": "00\u00a0لاکھ"}, 7: map[string]string{"other": "0\u00a0کروڑ"}, 8: map[string]string{"other": "00\u00a0کروڑ"}, 9: map[string]string{"other": "0\u00a0ارب"}, 10: map[string]string{"other": "00\u00a0ارب"}, 11: map[string]string{"other": "0\u00a0کھرب"}, 12: map[string]string{"other": "00\u00a0کھرب"}, 13: map[string]string{"other": "00\u00a0ٹریلین"}, 14: map[string]string{"other": "000\u00a0ٹریلین"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ہزار"}, 4: map[string]string{"other": "00 ہزار"}, 5: map[string]string{"other": "0 لاکھ"}, 6: map[string]string{"other": "00 لاکھ"}, 7: map[string]string{"other": "0 کروڑ"}, 8: map[string]string{"other": "00 کروڑ"}, 9: map[string]string{"other": "0 ارب"}, 10: map[string]string{"other": "00 ارب"}, 11: map[string]string{"other": "0 کھرب"}, 12: map[string]string{"other": "00 کھرب"}, 13: map[string]string{"other": "00 ٹریلین"}, 14: map[string]string{"other": "000 ٹریلین"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6635,8 +6750,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} یارڈ"}, map[string]string{"other": "{0} یارڈ"}, map[string]string{"other": "{0} یارڈ"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} سال"}, map[string]string{"other": "{0} سال"}, map[string]string{"other": "{0} سال"}}, perUnit: [3]string{"{0}/y", "{0}/سال", "فی سال {0}"}},
 			},
-		},
-		"uz": {
+		}
+	case "uz":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ming"}, 4: map[string]string{"other": "00\u00a0ming"}, 5: map[string]string{"other": "000\u00a0ming"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mlrd"}, 10: map[string]string{"other": "00\u00a0mlrd"}, 11: map[string]string{"other": "000\u00a0mlrd"}, 12: map[string]string{"other": "0\u00a0trln"}, 13: map[string]string{"other": "00\u00a0trln"}, 14: map[string]string{"other": "000\u00a0trln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ming"}, 4: map[string]string{"other": "00 ming"}, 5: map[string]string{"other": "000 ming"}, 6: map[string]string{"other": "0 million"}, 7: map[string]string{"other": "00 million"}, 8: map[string]string{"other": "000 million"}, 9: map[string]string{"other": "0 milliard"}, 10: map[string]string{"other": "00 milliard"}, 11: map[string]string{"other": "000 milliard"}, 12: map[string]string{"other": "0 trillion"}, 13: map[string]string{"other": "00 trillion"}, 14: map[string]string{"other": "000 trillion"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6698,8 +6814,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yil"}, map[string]string{"other": "{0} yil"}, map[string]string{"other": "{0} yil"}}, perUnit: [3]string{"{0}/yil", "{0}/yil", "{0}/yil"}},
 			},
-		},
-		"uz-Latn": {
+		}
+	case "uz-Latn":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0ming"}, 4: map[string]string{"other": "00\u00a0ming"}, 5: map[string]string{"other": "000\u00a0ming"}, 6: map[string]string{"other": "0\u00a0mln"}, 7: map[string]string{"other": "00\u00a0mln"}, 8: map[string]string{"other": "000\u00a0mln"}, 9: map[string]string{"other": "0\u00a0mlrd"}, 10: map[string]string{"other": "00\u00a0mlrd"}, 11: map[string]string{"other": "000\u00a0mlrd"}, 12: map[string]string{"other": "0\u00a0trln"}, 13: map[string]string{"other": "00\u00a0trln"}, 14: map[string]string{"other": "000\u00a0trln"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ming"}, 4: map[string]string{"other": "00 ming"}, 5: map[string]string{"other": "000 ming"}, 6: map[string]string{"other": "0 million"}, 7: map[string]string{"other": "00 million"}, 8: map[string]string{"other": "000 million"}, 9: map[string]string{"other": "0 milliard"}, 10: map[string]string{"other": "00 milliard"}, 11: map[string]string{"other": "000 milliard"}, 12: map[string]string{"other": "0 trillion"}, 13: map[string]string{"other": "00 trillion"}, 14: map[string]string{"other": "000 trillion"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6761,8 +6878,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yil"}, map[string]string{"other": "{0} yil"}, map[string]string{"other": "{0} yil"}}, perUnit: [3]string{"{0}/yil", "{0}/yil", "{0}/yil"}},
 			},
-		},
-		"vi": {
+		}
+	case "vi":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0N"}, 4: map[string]string{"other": "00\u00a0N"}, 5: map[string]string{"other": "000\u00a0N"}, 6: map[string]string{"other": "0\u00a0Tr"}, 7: map[string]string{"other": "00\u00a0Tr"}, 8: map[string]string{"other": "000\u00a0Tr"}, 9: map[string]string{"other": "0\u00a0T"}, 10: map[string]string{"other": "00\u00a0T"}, 11: map[string]string{"other": "000\u00a0T"}, 12: map[string]string{"other": "0\u00a0NT"}, 13: map[string]string{"other": "00\u00a0NT"}, 14: map[string]string{"other": "000\u00a0NT"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 nghìn"}, 4: map[string]string{"other": "00 nghìn"}, 5: map[string]string{"other": "000 nghìn"}, 6: map[string]string{"other": "0 triệu"}, 7: map[string]string{"other": "00 triệu"}, 8: map[string]string{"other": "000 triệu"}, 9: map[string]string{"other": "0 tỷ"}, 10: map[string]string{"other": "00 tỷ"}, 11: map[string]string{"other": "000 tỷ"}, 12: map[string]string{"other": "0 nghìn tỷ"}, 13: map[string]string{"other": "00 nghìn tỷ"}, 14: map[string]string{"other": "000 nghìn tỷ"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
@@ -6823,8 +6941,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0} yard"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} năm"}, map[string]string{"other": "{0} năm"}, map[string]string{"other": "{0} năm"}}, perUnit: [3]string{"{0}/năm", "{0}/năm", "{0}/năm"}},
 			},
-		},
-		"yo": {
+		}
+	case "yo":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0G"}, 10: map[string]string{"other": "00G"}, 11: map[string]string{"other": "000G"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 ẹgbẹ̀rún"}, 4: map[string]string{"other": "00 ẹgbẹ̀rún"}, 5: map[string]string{"other": "000 ẹgbẹ̀rún"}, 6: map[string]string{"other": "0 mílíọ̀nù"}, 7: map[string]string{"other": "00 mílíọ̀nù"}, 8: map[string]string{"other": "000 mílíọ̀nù"}, 9: map[string]string{"other": "0 bilíọ̀nù"}, 10: map[string]string{"other": "00 bilíọ̀nù"}, 11: map[string]string{"other": "000 bilíọ̀nù"}, 12: map[string]string{"other": "0 tiriliọ̀nù"}, 13: map[string]string{"other": "00 tiriliọ̀nù"}, 14: map[string]string{"other": "000 tiriliọ̀nù"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6886,8 +7005,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0} yd"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} ọd"}, map[string]string{"other": "{0} ọd"}, map[string]string{"other": "{0} ọ̀dún"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0} lọ́dún"}},
 			},
-		},
-		"yue": {
+		}
+	case "yue":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0千"}, 4: map[string]string{"other": "0萬"}, 5: map[string]string{"other": "00萬"}, 6: map[string]string{"other": "000萬"}, 7: map[string]string{"other": "0000萬"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0千"}, 4: map[string]string{"other": "0萬"}, 5: map[string]string{"other": "00萬"}, 6: map[string]string{"other": "000萬"}, 7: map[string]string{"other": "0000萬"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -6949,8 +7069,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 碼"}, map[string]string{"other": "{0} 碼"}, map[string]string{"other": "{0} 碼"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}}, perUnit: [3]string{"每年{0}", "每年{0}", "每年 {0}"}},
 			},
-		},
-		"yue-Hans": {
+		}
+	case "yue-Hans":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0千"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0亿"}, 9: map[string]string{"other": "00亿"}, 10: map[string]string{"other": "000亿"}, 11: map[string]string{"other": "0000亿"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0千"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0亿"}, 9: map[string]string{"other": "00亿"}, 10: map[string]string{"other": "000亿"}, 11: map[string]string{"other": "0000亿"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -7012,8 +7133,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 码"}, map[string]string{"other": "{0} 码"}, map[string]string{"other": "{0} 码"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}}, perUnit: [3]string{"每年{0}", "每年{0}", "每年 {0}"}},
 			},
-		},
-		"yue-Hant": {
+		}
+	case "yue-Hant":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0千"}, 4: map[string]string{"other": "0萬"}, 5: map[string]string{"other": "00萬"}, 6: map[string]string{"other": "000萬"}, 7: map[string]string{"other": "0000萬"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0千"}, 4: map[string]string{"other": "0萬"}, 5: map[string]string{"other": "00萬"}, 6: map[string]string{"other": "000萬"}, 7: map[string]string{"other": "0000萬"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -7075,8 +7197,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 碼"}, map[string]string{"other": "{0} 碼"}, map[string]string{"other": "{0} 碼"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}}, perUnit: [3]string{"每年{0}", "每年{0}", "每年 {0}"}},
 			},
-		},
-		"zh": {
+		}
+	case "zh":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0亿"}, 9: map[string]string{"other": "00亿"}, 10: map[string]string{"other": "000亿"}, 11: map[string]string{"other": "0000亿"}, 12: map[string]string{"other": "0万亿"}, 13: map[string]string{"other": "00万亿"}, 14: map[string]string{"other": "000万亿"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0亿"}, 9: map[string]string{"other": "00亿"}, 10: map[string]string{"other": "000亿"}, 11: map[string]string{"other": "0000亿"}, 12: map[string]string{"other": "0万亿"}, 13: map[string]string{"other": "00万亿"}, 14: map[string]string{"other": "000万亿"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -7138,8 +7261,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0}码"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0}码"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0}年"}, map[string]string{"other": "{0}年"}, map[string]string{"other": "{0}年"}}, perUnit: [3]string{"{0}/年", "{0}/年", "{0}/年"}},
 			},
-		},
-		"zh-Hans": {
+		}
+	case "zh-Hans":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0亿"}, 9: map[string]string{"other": "00亿"}, 10: map[string]string{"other": "000亿"}, 11: map[string]string{"other": "0000亿"}, 12: map[string]string{"other": "0万亿"}, 13: map[string]string{"other": "00万亿"}, 14: map[string]string{"other": "000万亿"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0万"}, 5: map[string]string{"other": "00万"}, 6: map[string]string{"other": "000万"}, 7: map[string]string{"other": "0000万"}, 8: map[string]string{"other": "0亿"}, 9: map[string]string{"other": "00亿"}, 10: map[string]string{"other": "000亿"}, 11: map[string]string{"other": "0000亿"}, 12: map[string]string{"other": "0万亿"}, 13: map[string]string{"other": "00万亿"}, 14: map[string]string{"other": "000万亿"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -7201,8 +7325,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0}码"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0}码"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0}年"}, map[string]string{"other": "{0}年"}, map[string]string{"other": "{0}年"}}, perUnit: [3]string{"{0}/年", "{0}/年", "{0}/年"}},
 			},
-		},
-		"zh-Hant": {
+		}
+	case "zh-Hant":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0萬"}, 5: map[string]string{"other": "00萬"}, 6: map[string]string{"other": "000萬"}, 7: map[string]string{"other": "0000萬"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0萬"}, 5: map[string]string{"other": "00萬"}, 6: map[string]string{"other": "000萬"}, 7: map[string]string{"other": "0000萬"}, 8: map[string]string{"other": "0億"}, 9: map[string]string{"other": "00億"}, 10: map[string]string{"other": "000億"}, 11: map[string]string{"other": "0000億"}, 12: map[string]string{"other": "0兆"}, 13: map[string]string{"other": "00兆"}, 14: map[string]string{"other": "000兆"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -7264,8 +7389,9 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 碼"}, map[string]string{"other": "{0}碼"}, map[string]string{"other": "{0} 碼"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}, map[string]string{"other": "{0} 年"}}, perUnit: [3]string{"{0}/年", "{0}/年", "每年 {0}"}},
 			},
-		},
-		"zu": {
+		}
+	case "zu":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 inkulungwane"}, 4: map[string]string{"other": "00 inkulungwane"}, 5: map[string]string{"other": "000 inkulungwane"}, 6: map[string]string{"other": "0 isigidi"}, 7: map[string]string{"other": "00 isigidi"}, 8: map[string]string{"other": "000 isigidi"}, 9: map[string]string{"other": "0 isigidi sezigidi"}, 10: map[string]string{"other": "00 isigidi sezigidi"}, 11: map[string]string{"other": "000 isigidi sezigidi"}, 12: map[string]string{"other": "0 isigidintathu"}, 13: map[string]string{"other": "00 isigidintathu"}, 14: map[string]string{"other": "000 isigidintathu"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
@@ -7327,702 +7453,906 @@ var nfCLDRLocales = sync.OnceValue(func() map[string]*nfCLDRLocale {
 				"yard":                {patterns: [3]map[string]string{map[string]string{"other": "{0} yd"}, map[string]string{"other": "{0}yd"}, map[string]string{"other": "{0} yd"}}},
 				"year":                {patterns: [3]map[string]string{map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} y"}, map[string]string{"other": "{0} y"}}, perUnit: [3]string{"{0}/y", "{0}/y", "{0}/y"}},
 			},
-		},
+		}
 	}
-})
+	return nil
+}}
 
 // nfCLDRRegional: modern-coverage REGION variants, holding only the number axes that differ
 // from their base locale (en-IN's lakh compact table, pt-PT's suffix-euro currency pattern).
 // Unset fields fall through to the base; units are never overridden per region.
-var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
-	return map[string]*nfCLDRLocale{
-		"af-NA": {
+var nfCLDRRegional = cldrTable[nfCLDRLocale]{keys: []string{
+	"af-NA", "ar-AE", "ar-DJ", "ar-ER", "ar-KM", "ar-SO", "ar-SS", "bn-IN", "ca-FR", "de-AT", "de-CH", "de-LI",
+	"de-LU", "en-001", "en-150", "en-AG", "en-AI", "en-AT", "en-AU", "en-BB", "en-BE", "en-BI", "en-BM", "en-BS",
+	"en-BW", "en-BZ", "en-CA", "en-CC", "en-CH", "en-CK", "en-CM", "en-CX", "en-CY", "en-CZ", "en-DE", "en-DG",
+	"en-DK", "en-DM", "en-EE", "en-ER", "en-ES", "en-FI", "en-FJ", "en-FK", "en-FM", "en-FR", "en-GB", "en-GD",
+	"en-GE", "en-GG", "en-GH", "en-GI", "en-GM", "en-GS", "en-GY", "en-HK", "en-HU", "en-ID", "en-IE", "en-IL",
+	"en-IM", "en-IN", "en-IO", "en-IT", "en-JE", "en-JM", "en-KE", "en-KI", "en-KN", "en-KY", "en-LC", "en-LR",
+	"en-LS", "en-LT", "en-LV", "en-MG", "en-MO", "en-MS", "en-MT", "en-MU", "en-MV", "en-MW", "en-MY", "en-NA",
+	"en-NF", "en-NG", "en-NL", "en-NO", "en-NR", "en-NU", "en-NZ", "en-PG", "en-PK", "en-PL", "en-PN", "en-PT",
+	"en-PW", "en-RO", "en-RW", "en-SB", "en-SC", "en-SD", "en-SE", "en-SG", "en-SH", "en-SI", "en-SK", "en-SL",
+	"en-SS", "en-SX", "en-SZ", "en-TC", "en-TK", "en-TO", "en-TT", "en-TV", "en-TZ", "en-UA", "en-UG", "en-VC",
+	"en-VG", "en-VU", "en-WS", "en-ZA", "en-ZM", "en-ZW", "es-419", "es-AR", "es-BO", "es-BR", "es-BZ", "es-CL",
+	"es-CO", "es-CR", "es-CU", "es-DO", "es-EC", "es-GQ", "es-GT", "es-HN", "es-MX", "es-NI", "es-PA", "es-PE",
+	"es-PH", "es-PR", "es-PY", "es-SV", "es-US", "es-UY", "es-VE", "fa-AF", "fr-BI", "fr-CA", "fr-CD", "fr-DJ",
+	"fr-DZ", "fr-GN", "fr-HT", "fr-KM", "fr-LU", "fr-MG", "fr-MR", "fr-MU", "fr-RW", "fr-SC", "fr-SY", "fr-TN",
+	"fr-VU", "ha-GH", "hr-BA", "it-CH", "ms-BN", "ms-ID", "ms-SG", "nl-AW", "nl-BQ", "nl-CW", "nl-SR", "nl-SX",
+	"ps-PK", "pt-AO", "pt-CH", "pt-CV", "pt-GQ", "pt-GW", "pt-LU", "pt-MO", "pt-MZ", "pt-PT", "pt-ST", "pt-TL",
+	"qu-BO", "qu-EC", "ro-MD", "ru-BY", "ru-KG", "ru-KZ", "ru-MD", "ru-UA", "so-DJ", "so-ET", "so-KE", "sq-MK",
+	"sw-CD", "sw-KE", "sw-UG", "ta-LK", "ta-MY", "ta-SG", "ti-ER", "ur-IN", "yo-BJ", "zh-Hans-HK", "zh-Hans-MO", "zh-Hans-SG",
+	"zh-Hant-HK", "zh-Hant-MO",
+}, build: func(tag string) *nfCLDRLocale {
+	switch tag {
+	case "af-NA":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"NAD": [2]string{"$", ""}},
-		},
-		"ar-AE": {
+		}
+	case "ar-AE":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BND": [2]string{"", "$"}},
-		},
-		"ar-DJ": {
+		}
+	case "ar-DJ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"DJF": [2]string{"Fdj", ""}},
-		},
-		"ar-ER": {
+		}
+	case "ar-ER":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ERN": [2]string{"Nfk", ""}},
-		},
-		"ar-KM": {
+		}
+	case "ar-KM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"KMF": [2]string{"CF", ""}},
-		},
-		"ar-SO": {
+		}
+	case "ar-SO":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"SOS": [2]string{"S", ""}},
-		},
-		"ar-SS": {
+		}
+	case "ar-SS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GBP": [2]string{"GB£", "UK£"}, "SSP": [2]string{"£", ""}},
-		},
-		"bn-IN": {
+		}
+	case "bn-IN":
+		return &nfCLDRLocale{
 			curStd: "¤#,##,##0.00", curAcc: "¤#,##,##0.00;(¤#,##,##0.00)",
 			curStdAlpha: "¤\u00a0#,##,##0.00", curAccAlpha: "¤\u00a0#,##,##0.00;(¤\u00a0#,##,##0.00)",
 			curSymbols: map[string][2]string{"USD": [2]string{"$", ""}},
-		},
-		"ca-FR": {
+		}
+	case "ca-FR":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"FRF": [2]string{"F", ""}},
-		},
-		"de-AT": {
+		}
+	case "de-AT":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
-		},
-		"de-CH": {
+		}
+	case "de-CH":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00;¤-#,##0.00", curAcc: "¤\u00a0#,##0.00;¤-#,##0.00",
 			curShort: map[int]map[string]string{3: map[string]string{"other": "0"}, 4: map[string]string{"other": "0"}, 5: map[string]string{"other": "0"}, 6: map[string]string{"other": "¤\u00a00\u00a0Mio'.'"}, 7: map[string]string{"other": "¤\u00a000\u00a0Mio'.'"}, 8: map[string]string{"other": "¤\u00a0000\u00a0Mio'.'"}, 9: map[string]string{"other": "¤\u00a00\u00a0Mrd'.'"}, 10: map[string]string{"other": "¤\u00a000\u00a0Mrd'.'"}, 11: map[string]string{"other": "¤\u00a0000\u00a0Mrd'.'"}, 12: map[string]string{"other": "¤\u00a00\u00a0Bio'.'"}, 13: map[string]string{"other": "¤\u00a000\u00a0Bio'.'"}, 14: map[string]string{"other": "¤\u00a0000\u00a0Bio'.'"}},
-		},
-		"de-LI": {
+		}
+	case "de-LI":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
 			curSymbols: map[string][2]string{"EUR": [2]string{"EUR", "€"}},
-		},
-		"de-LU": {
+		}
+	case "de-LU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"LUF": [2]string{"F", ""}},
-		},
-		"en-001": {
+		}
+	case "en-001":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-150": {
+		}
+	case "en-150":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-AG": {
+		}
+	case "en-AG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-AI": {
+		}
+	case "en-AI":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-AT": {
+		}
+	case "en-AT":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-AU": {
+		}
+	case "en-AU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "BDT": [2]string{"BDT", "Tk"}, "BRL": [2]string{"BRL", "R$"}, "CAD": [2]string{"CAD", "$"}, "CNY": [2]string{"CNY", "¥"}, "CUP": [2]string{"CUP", "₱"}, "EGP": [2]string{"EGP", "£"}, "EUR": [2]string{"EUR", "€"}, "GBP": [2]string{"GBP", "£"}, "HKD": [2]string{"HKD", "$"}, "ILS": [2]string{"ILS", "₪"}, "INR": [2]string{"INR", "₹"}, "ISK": [2]string{"ISK", "Kr"}, "JPY": [2]string{"JPY", "¥"}, "KRW": [2]string{"KRW", "₩"}, "MXN": [2]string{"MXN", "$"}, "NZD": [2]string{"NZD", "$"}, "PHP": [2]string{"PHP", "₱"}, "PYG": [2]string{"PYG", "Gs"}, "SCR": [2]string{"Rs", ""}, "SEK": [2]string{"SEK", "Kr"}, "TWD": [2]string{"TWD", "$"}, "USD": [2]string{"USD", "$"}, "UYU": [2]string{"UYU", "$U"}, "VND": [2]string{"VND", "₫"}, "XCD": [2]string{"XCD", "$"}, "XPF": [2]string{"CFP", ""}},
-		},
-		"en-BB": {
+		}
+	case "en-BB":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BBD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-BE": {
+		}
+	case "en-BE":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-BI": {
+		}
+	case "en-BI":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BIF": [2]string{"FBu", ""}},
-		},
-		"en-BM": {
+		}
+	case "en-BM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BMD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-BS": {
+		}
+	case "en-BS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BSD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-BW": {
+		}
+	case "en-BW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BWP": [2]string{"P", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-BZ": {
+		}
+	case "en-BZ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BZD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CA": {
+		}
+	case "en-CA":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"CAD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCG": [2]string{"Cg", ""}},
-		},
-		"en-CC": {
+		}
+	case "en-CC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CH": {
+		}
+	case "en-CH":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00;¤-#,##0.00", curAcc: "¤\u00a0#,##0.00;¤-#,##0.00",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CK": {
+		}
+	case "en-CK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NZD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CM": {
+		}
+	case "en-CM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CX": {
+		}
+	case "en-CX":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CY": {
+		}
+	case "en-CY":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-CZ": {
+		}
+	case "en-CZ":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-DE": {
+		}
+	case "en-DE":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-DG": {
+		}
+	case "en-DG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-DK": {
+		}
+	case "en-DK":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"DKK": [2]string{"kr.", "kr"}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-DM": {
+		}
+	case "en-DM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-EE": {
+		}
+	case "en-EE":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-ER": {
+		}
+	case "en-ER":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ERN": [2]string{"Nfk", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-ES": {
+		}
+	case "en-ES":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-FI": {
+		}
+	case "en-FI":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-FJ": {
+		}
+	case "en-FJ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"FJD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-FK": {
+		}
+	case "en-FK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"FKP": [2]string{"£", ""}, "GBP": [2]string{"GB£", "£"}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-FM": {
+		}
+	case "en-FM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-FR": {
+		}
+	case "en-FR":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GB": {
+		}
+	case "en-GB":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0k"}, 4: map[string]string{"other": "00k"}, 5: map[string]string{"other": "000k"}, 6: map[string]string{"other": "0m"}, 7: map[string]string{"other": "00m"}, 8: map[string]string{"other": "000m"}, 9: map[string]string{"other": "0bn"}, 10: map[string]string{"other": "00bn"}, 11: map[string]string{"other": "000bn"}, 12: map[string]string{"other": "0tn"}, 13: map[string]string{"other": "00tn"}, 14: map[string]string{"other": "000tn"}},
 			curShort:     map[int]map[string]string{3: map[string]string{"other": "¤0k"}, 4: map[string]string{"other": "¤00k"}, 5: map[string]string{"other": "¤000k"}, 6: map[string]string{"other": "¤0m"}, 7: map[string]string{"other": "¤00m"}, 8: map[string]string{"other": "¤000m"}, 9: map[string]string{"other": "¤0bn"}, 10: map[string]string{"other": "¤00bn"}, 11: map[string]string{"other": "¤000bn"}, 12: map[string]string{"other": "¤0tn"}, 13: map[string]string{"other": "¤00tn"}, 14: map[string]string{"other": "¤000tn"}},
 			curSymbols:   map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GD": {
+		}
+	case "en-GD":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-GE": {
+		}
+	case "en-GE":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"GEL": [2]string{"₾", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GG": {
+		}
+	case "en-GG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GH": {
+		}
+	case "en-GH":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GHS": [2]string{"GH₵", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GI": {
+		}
+	case "en-GI":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GBP": [2]string{"GB£", "£"}, "GIP": [2]string{"£", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GM": {
+		}
+	case "en-GM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GMD": [2]string{"D", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GS": {
+		}
+	case "en-GS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-GY": {
+		}
+	case "en-GY":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GYD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-HK": {
+		}
+	case "en-HK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-HU": {
+		}
+	case "en-HU":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-ID": {
+		}
+	case "en-ID":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"IDR": [2]string{"Rp", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-IE": {
+		}
+	case "en-IE":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-IL": {
+		}
+	case "en-IL":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-IM": {
+		}
+	case "en-IM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-IN": {
+		}
+	case "en-IN":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "0L"}, 6: map[string]string{"other": "00L"}, 7: map[string]string{"other": "0Cr"}, 8: map[string]string{"other": "00Cr"}, 9: map[string]string{"other": "000Cr"}, 10: map[string]string{"other": "0KCr"}, 11: map[string]string{"other": "00KCr"}, 12: map[string]string{"other": "0LCr"}, 13: map[string]string{"other": "00LCr"}, 14: map[string]string{"other": "000LCr"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 thousand"}, 4: map[string]string{"other": "00 thousand"}, 5: map[string]string{"other": "0\u202flakh"}, 6: map[string]string{"other": "00\u202flakh"}, 7: map[string]string{"other": "0\u202fcrore"}, 8: map[string]string{"other": "00\u202fcrore"}, 9: map[string]string{"other": "000\u202fcrore"}, 10: map[string]string{"other": "0000\u202fcrore"}, 11: map[string]string{"other": "00000\u202fcrore"}, 12: map[string]string{"other": "0\u202flakh\u202fcrore"}, 13: map[string]string{"other": "00\u202flakh\u202fcrore"}, 14: map[string]string{"other": "000\u202flakh\u202fcrore"}},
 			curStd:       "¤#,##,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
 			curStdAlpha: "¤\u00a0#,##,##0.00", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0K"}, 4: map[string]string{"other": "¤00K"}, 5: map[string]string{"other": "¤0L"}, 6: map[string]string{"other": "¤00L"}, 7: map[string]string{"other": "¤0Cr"}, 8: map[string]string{"other": "¤00Cr"}, 9: map[string]string{"other": "¤000Cr"}, 10: map[string]string{"other": "¤0KCr"}, 11: map[string]string{"other": "¤00KCr"}, 12: map[string]string{"other": "¤0LCr"}, 13: map[string]string{"other": "¤00LCr"}, 14: map[string]string{"other": "¤000LCr"}},
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}},
-		},
-		"en-IO": {
+		}
+	case "en-IO":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-IT": {
+		}
+	case "en-IT":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-JE": {
+		}
+	case "en-JE":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-JM": {
+		}
+	case "en-JM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JMD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-KE": {
+		}
+	case "en-KE":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "KES": [2]string{"Ksh", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-KI": {
+		}
+	case "en-KI":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-KN": {
+		}
+	case "en-KN":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-KY": {
+		}
+	case "en-KY":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "KYD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-LC": {
+		}
+	case "en-LC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-LR": {
+		}
+	case "en-LR":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "LRD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-LS": {
+		}
+	case "en-LS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "ZAR": [2]string{"R", ""}},
-		},
-		"en-LT": {
+		}
+	case "en-LT":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-LV": {
+		}
+	case "en-LV":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MG": {
+		}
+	case "en-MG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "MGA": [2]string{"Ar", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MO": {
+		}
+	case "en-MO":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "MOP": [2]string{"MOP$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MS": {
+		}
+	case "en-MS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-MT": {
+		}
+	case "en-MT":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GBP": [2]string{"GB£", "£"}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MU": {
+		}
+	case "en-MU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "MUR": [2]string{"Rs", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MV": {
+		}
+	case "en-MV":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "MVR": [2]string{"Rf", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MW": {
+		}
+	case "en-MW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "MWK": [2]string{"MK", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-MY": {
+		}
+	case "en-MY":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "MYR": [2]string{"RM", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NA": {
+		}
+	case "en-NA":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NAD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NF": {
+		}
+	case "en-NF":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NG": {
+		}
+	case "en-NG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NGN": [2]string{"₦", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NL": {
+		}
+	case "en-NL":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00;¤\u00a0-#,##0.00", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NO": {
+		}
+	case "en-NO":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NOK": [2]string{"kr", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NR": {
+		}
+	case "en-NR":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NU": {
+		}
+	case "en-NU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NZD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-NZ": {
+		}
+	case "en-NZ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NZD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-PG": {
+		}
+	case "en-PG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "PGK": [2]string{"K", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-PK": {
+		}
+	case "en-PK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "PKR": [2]string{"Rs", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-PL": {
+		}
+	case "en-PL":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-PN": {
+		}
+	case "en-PN":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NZD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-PT": {
+		}
+	case "en-PT":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-PW": {
+		}
+	case "en-PW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-RO": {
+		}
+	case "en-RO":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-RW": {
+		}
+	case "en-RW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "RWF": [2]string{"RF", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SB": {
+		}
+	case "en-SB":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "SBD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SC": {
+		}
+	case "en-SC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "SCR": [2]string{"SR", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SD": {
+		}
+	case "en-SD":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SE": {
+		}
+	case "en-SE":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "SEK": [2]string{"kr", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SG": {
+		}
+	case "en-SG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "SGD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SH": {
+		}
+	case "en-SH":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GBP": [2]string{"GB£", "£"}, "JPY": [2]string{"JP¥", "¥"}, "SHP": [2]string{"£", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SI": {
+		}
+	case "en-SI":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SK": {
+		}
+	case "en-SK":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SL": {
+		}
+	case "en-SL":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "SLE": [2]string{"Le", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SS": {
+		}
+	case "en-SS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GBP": [2]string{"GB£", "£"}, "JPY": [2]string{"JP¥", "¥"}, "SSP": [2]string{"£", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SX": {
+		}
+	case "en-SX":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ANG": [2]string{"NAf.", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-SZ": {
+		}
+	case "en-SZ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "SZL": [2]string{"E", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-TC": {
+		}
+	case "en-TC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-TK": {
+		}
+	case "en-TK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "NZD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-TO": {
+		}
+	case "en-TO":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "TOP": [2]string{"T$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-TT": {
+		}
+	case "en-TT":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "TTD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-TV": {
+		}
+	case "en-TV":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AUD": [2]string{"$", ""}, "JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-TZ": {
+		}
+	case "en-TZ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "TZS": [2]string{"TSh", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-UA": {
+		}
+	case "en-UA":
+		return &nfCLDRLocale{
 			curStd: "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-UG": {
+		}
+	case "en-UG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "UGX": [2]string{"USh", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-VC": {
+		}
+	case "en-VC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "XCD": [2]string{"$", ""}},
-		},
-		"en-VG": {
+		}
+	case "en-VG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"en-VU": {
+		}
+	case "en-VU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "VUV": [2]string{"VT", ""}},
-		},
-		"en-WS": {
+		}
+	case "en-WS":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "WST": [2]string{"WS$", ""}},
-		},
-		"en-ZA": {
+		}
+	case "en-ZA":
+		return &nfCLDRLocale{
 			curStd: "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
 			curStdAlpha: "", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "ZAR": [2]string{"R", ""}},
-		},
-		"en-ZM": {
+		}
+	case "en-ZM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}, "ZMW": [2]string{"K", "ZK"}},
-		},
-		"en-ZW": {
+		}
+	case "en-ZW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"JPY": [2]string{"JP¥", "¥"}, "USD": [2]string{"US$", "$"}},
-		},
-		"es-419": {
+		}
+	case "es-419":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-AR": {
+		}
+	case "es-AR":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"ARS": [2]string{"$", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-BO": {
+		}
+	case "es-BO":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"BOB": [2]string{"Bs", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-BR": {
+		}
+	case "es-BR":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"BRL": [2]string{"R$", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-BZ": {
+		}
+	case "es-BZ":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"BZD": [2]string{"$", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-CL": {
+		}
+	case "es-CL":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00;¤-#,##0.00", curAcc: "¤#,##0.00;¤-#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00;¤-#,##0.00", curAccAlpha: "¤\u00a0#,##0.00;¤-#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"CLP": [2]string{"$", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-CO": {
+		}
+	case "es-CO":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"COP": [2]string{"$", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-CR": {
+		}
+	case "es-CR":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"CRC": [2]string{"₡", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-CU": {
+		}
+	case "es-CU":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"CUP": [2]string{"$", ""}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-DO": {
+		}
+	case "es-DO":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"DOP": [2]string{"RD$", "$"}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-EC": {
+		}
+	case "es-EC":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00;¤-#,##0.00", curAcc: "¤#,##0.00;¤-#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00;¤-#,##0.00", curAccAlpha: "¤\u00a0#,##0.00;¤-#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"$", ""}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-GQ": {
+		}
+	case "es-GQ":
+		return &nfCLDRLocale{
 			curStd: "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curSymbols: map[string][2]string{"XAF": [2]string{"FCFA", ""}},
-		},
-		"es-GT": {
+		}
+	case "es-GT":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0K"}, 4: map[string]string{"other": "¤00K"}, 5: map[string]string{"other": "¤000K"}, 6: map[string]string{"other": "¤0M"}, 7: map[string]string{"other": "¤00M"}, 8: map[string]string{"other": "¤000M"}, 9: map[string]string{"other": "¤0000M"}, 10: map[string]string{"other": "¤00MRD"}, 11: map[string]string{"other": "¤000MRD"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "GTQ": [2]string{"Q", ""}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-HN": {
+		}
+	case "es-HN":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "HNL": [2]string{"L", ""}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-MX": {
+		}
+	case "es-MX":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0k"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0k"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"BYN": [2]string{"", "p."}, "EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "MRO": [2]string{"MRU", ""}, "MRU": [2]string{"UM", ""}, "MXN": [2]string{"$", ""}, "RON": [2]string{"", "lei"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-NI": {
+		}
+	case "es-NI":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "NIO": [2]string{"C$", ""}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-PA": {
+		}
+	case "es-PA":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "PAB": [2]string{"B/.", ""}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-PE": {
+		}
+	case "es-PE":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤\u00a00\u00a0K"}, 4: map[string]string{"other": "¤\u00a000\u00a0K"}, 5: map[string]string{"other": "¤\u00a0000\u00a0K"}, 6: map[string]string{"other": "¤\u00a00\u00a0M"}, 7: map[string]string{"other": "¤\u00a000\u00a0M"}, 8: map[string]string{"other": "¤\u00a0000\u00a0M"}, 9: map[string]string{"other": "¤\u00a00000\u00a0M"}, 10: map[string]string{"other": "¤\u00a000\u00a0MRD"}, 11: map[string]string{"other": "¤\u00a0000\u00a0MRD"}, 12: map[string]string{"other": "¤\u00a00\u00a0B"}, 13: map[string]string{"other": "¤\u00a000\u00a0B"}, 14: map[string]string{"other": "¤\u00a0000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "PEN": [2]string{"S/", ""}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-PH": {
+		}
+	case "es-PH":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"PHP": [2]string{"₱", ""}},
-		},
-		"es-PR": {
+		}
+	case "es-PR":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"$", ""}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-PY": {
+		}
+	case "es-PY":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤\u00a0#,##0.00;¤\u00a0-#,##0.00", curAcc: "¤\u00a0#,##0.00;¤\u00a0-#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "PYG": [2]string{"Gs.", "₲"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-SV": {
+		}
+	case "es-SV":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"$", ""}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-US": {
+		}
+	case "es-US":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0K"}, 5: map[string]string{"other": "000\u00a0K"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0K"}, 5: map[string]string{"other": "¤000\u00a0K"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "JPY": [2]string{"¥", ""}, "RON": [2]string{"", "lei"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"$", ""}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-UY": {
+		}
+	case "es-UY":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "UYU": [2]string{"$", ""}, "UYW": [2]string{"UP", ""}, "VEF": [2]string{"", "BsF"}, "VND": [2]string{"VND", "₫"}},
-		},
-		"es-VE": {
+		}
+	case "es-VE":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0K"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0000\u00a0M"}, 10: map[string]string{"other": "00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "0\u00a0B"}, 13: map[string]string{"other": "00\u00a0B"}, 14: map[string]string{"other": "000\u00a0B"}},
 			curStd:       "¤#,##0.00;¤-#,##0.00", curAcc: "¤#,##0.00;¤-#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00;¤-#,##0.00", curAccAlpha: "¤\u00a0#,##0.00;¤-#,##0.00",
 			curShort:   map[int]map[string]string{3: map[string]string{"other": "¤0\u00a0K"}, 4: map[string]string{"other": "¤00\u00a0k"}, 5: map[string]string{"other": "¤000\u00a0k"}, 6: map[string]string{"other": "¤0\u00a0M"}, 7: map[string]string{"other": "¤00\u00a0M"}, 8: map[string]string{"other": "¤000\u00a0M"}, 9: map[string]string{"other": "¤0000\u00a0M"}, 10: map[string]string{"other": "¤00\u00a0mil\u00a0M"}, 11: map[string]string{"other": "¤000\u00a0mil\u00a0M"}, 12: map[string]string{"other": "¤0\u00a0B"}, 13: map[string]string{"other": "¤00\u00a0B"}, 14: map[string]string{"other": "¤000\u00a0B"}},
 			curSymbols: map[string][2]string{"EGP": [2]string{"", "E£"}, "EUR": [2]string{"EUR", "€"}, "FKP": [2]string{"", "FK£"}, "SSP": [2]string{"", "SD£"}, "SYP": [2]string{"", "S£"}, "THB": [2]string{"THB", "฿"}, "USD": [2]string{"USD", "$"}, "VEF": [2]string{"Bs.", ""}, "VES": [2]string{"Bs.S", ""}, "VND": [2]string{"VND", "₫"}},
-		},
-		"fa-AF": {
+		}
+	case "fa-AF":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤\u00a0#,##0.00;\u200e(¤\u00a0#,##0.00)",
-		},
-		"fr-BI": {
+		}
+	case "fr-BI":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BIF": [2]string{"FBu", ""}},
-		},
-		"fr-CA": {
+		}
+	case "fr-CA":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0k"}, 4: map[string]string{"other": "00\u00a0k"}, 5: map[string]string{"other": "000\u00a0k"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0G"}, 10: map[string]string{"other": "00\u00a0G"}, 11: map[string]string{"other": "000\u00a0G"}, 12: map[string]string{"other": "0\u00a0T"}, 13: map[string]string{"other": "00\u00a0T"}, 14: map[string]string{"other": "000\u00a0T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mille"}, 4: map[string]string{"other": "00 mille"}, 5: map[string]string{"other": "000 mille"}, 6: map[string]string{"one": "0 million", "other": "0 millions"}, 7: map[string]string{"one": "00 million", "other": "00 millions"}, 8: map[string]string{"one": "000 million", "other": "000 millions"}, 9: map[string]string{"one": "0 milliard", "other": "0 milliards"}, 10: map[string]string{"one": "00 milliard", "other": "00 milliards"}, 11: map[string]string{"one": "000 milliard", "other": "000 milliards"}, 12: map[string]string{"one": "0 billion", "other": "0 billions"}, 13: map[string]string{"one": "00 billion", "other": "00 billions"}, 14: map[string]string{"one": "000 billion", "other": "000 billions"}},
 			curShort:     map[int]map[string]string{3: map[string]string{"other": "0\u00a0k\u00a0¤"}, 4: map[string]string{"other": "00\u00a0k\u00a0¤"}, 5: map[string]string{"other": "000\u00a0k\u00a0¤"}, 6: map[string]string{"other": "0\u00a0M\u00a0¤"}, 7: map[string]string{"other": "00\u00a0M\u00a0¤"}, 8: map[string]string{"other": "000\u00a0M\u00a0¤"}, 9: map[string]string{"other": "0\u00a0G\u00a0¤"}, 10: map[string]string{"other": "00\u00a0G\u00a0¤"}, 11: map[string]string{"other": "000\u00a0G\u00a0¤"}, 12: map[string]string{"other": "0\u00a0T\u00a0¤"}, 13: map[string]string{"other": "00\u00a0T\u00a0¤"}, 14: map[string]string{"other": "000\u00a0T\u00a0¤"}},
 			curSymbols:   map[string][2]string{"ARS": [2]string{"ARS", "$"}, "AUD": [2]string{"$\u00a0AU", "$"}, "BMD": [2]string{"BMD", "$"}, "BND": [2]string{"BND", "$"}, "BYN": [2]string{"", "Br"}, "BZD": [2]string{"BZD", "$"}, "CAD": [2]string{"$", ""}, "CLP": [2]string{"CLP", "$"}, "CNY": [2]string{"CN¥", "¥"}, "COP": [2]string{"COP", "$"}, "FJD": [2]string{"FJD", "$"}, "FKP": [2]string{"FKP", "£"}, "GBP": [2]string{"£", ""}, "GEL": [2]string{"", "GEL"}, "GIP": [2]string{"GIP", "£"}, "HKD": [2]string{"$\u00a0HK", "$"}, "ILS": [2]string{"ILS", "₪"}, "INR": [2]string{"INR", "₹"}, "JPY": [2]string{"¥", ""}, "KMF": [2]string{"", "CF"}, "KRW": [2]string{"KRW", "₩"}, "LBP": [2]string{"LBP", "£L"}, "MXN": [2]string{"MXN", "$"}, "NAD": [2]string{"NAD", "$"}, "NIO": [2]string{"", "C$"}, "NZD": [2]string{"$\u00a0NZ", "$"}, "SBD": [2]string{"SBD", "$"}, "SGD": [2]string{"$\u00a0SG", "$"}, "SRD": [2]string{"SRD", "$"}, "TTD": [2]string{"TTD", "$"}, "USD": [2]string{"$\u00a0US", "$"}, "UYU": [2]string{"UYU", "$"}, "VND": [2]string{"VND", "₫"}, "ZMW": [2]string{"", "ZK"}},
-		},
-		"fr-CD": {
+		}
+	case "fr-CD":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"CDF": [2]string{"FC", ""}},
-		},
-		"fr-DJ": {
+		}
+	case "fr-DJ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"DJF": [2]string{"Fdj", ""}},
-		},
-		"fr-DZ": {
+		}
+	case "fr-DZ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"DZD": [2]string{"DA", ""}},
-		},
-		"fr-GN": {
+		}
+	case "fr-GN":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GNF": [2]string{"FG", ""}},
-		},
-		"fr-HT": {
+		}
+	case "fr-HT":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"HTG": [2]string{"G", ""}},
-		},
-		"fr-KM": {
+		}
+	case "fr-KM":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"KMF": [2]string{"CF", "FC"}},
-		},
-		"fr-LU": {
+		}
+	case "fr-LU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"LUF": [2]string{"F", ""}},
-		},
-		"fr-MG": {
+		}
+	case "fr-MG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"MGA": [2]string{"Ar", ""}},
-		},
-		"fr-MR": {
+		}
+	case "fr-MR":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"MRU": [2]string{"UM", ""}},
-		},
-		"fr-MU": {
+		}
+	case "fr-MU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"MUR": [2]string{"Rs", ""}},
-		},
-		"fr-RW": {
+		}
+	case "fr-RW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"RWF": [2]string{"RF", "FR"}},
-		},
-		"fr-SC": {
+		}
+	case "fr-SC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"SCR": [2]string{"SR", ""}},
-		},
-		"fr-SY": {
+		}
+	case "fr-SY":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"SYP": [2]string{"LS", "£"}},
-		},
-		"fr-TN": {
+		}
+	case "fr-TN":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"TND": [2]string{"DT", ""}},
-		},
-		"fr-VU": {
+		}
+	case "fr-VU":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"VUV": [2]string{"VT", ""}},
-		},
-		"ha-GH": {
+		}
+	case "ha-GH":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"GHS": [2]string{"GH₵", ""}},
-		},
-		"hr-BA": {
+		}
+	case "hr-BA":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BAM": [2]string{"KM", ""}},
-		},
-		"it-CH": {
+		}
+	case "it-CH":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00;¤-#,##0.00", curAcc: "¤\u00a0#,##0.00;¤-#,##0.00",
-		},
-		"ms-BN": {
+		}
+	case "ms-BN":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
 			curStdAlpha: "", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curSymbols: map[string][2]string{"BND": [2]string{"$", ""}},
-		},
-		"ms-ID": {
+		}
+	case "ms-ID":
+		return &nfCLDRLocale{
 			curStd: "¤#,##0.00", curAcc: "¤#,##0.00",
 			curStdAlpha: "¤\u00a0#,##0.00", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curSymbols: map[string][2]string{"IDR": [2]string{"Rp", ""}},
-		},
-		"ms-SG": {
+		}
+	case "ms-SG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"SGD": [2]string{"$", ""}},
-		},
-		"nl-AW": {
+		}
+	case "nl-AW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"AWG": [2]string{"Afl.", ""}},
-		},
-		"nl-BQ": {
+		}
+	case "nl-BQ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"USD": [2]string{"$", ""}},
-		},
-		"nl-CW": {
+		}
+	case "nl-CW":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ANG": [2]string{"NAf.", ""}},
-		},
-		"nl-SR": {
+		}
+	case "nl-SR":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"SRD": [2]string{"$", ""}},
-		},
-		"nl-SX": {
+		}
+	case "nl-SX":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ANG": [2]string{"NAf.", ""}},
-		},
-		"ps-PK": {
+		}
+	case "ps-PK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"PKR": [2]string{"Rs", ""}},
-		},
-		"pt-AO": {
+		}
+	case "pt-AO":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
 			curShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil\u00a0¤"}, 4: map[string]string{"other": "00\u00a0mil\u00a0¤"}, 5: map[string]string{"other": "000\u00a0mil\u00a0¤"}, 6: map[string]string{"other": "0\u00a0M\u00a0¤"}, 7: map[string]string{"other": "00\u00a0M\u00a0¤"}, 8: map[string]string{"other": "000\u00a0M\u00a0¤"}, 9: map[string]string{"other": "0\u00a0mM\u00a0¤"}, 10: map[string]string{"other": "00\u00a0mM\u00a0¤"}, 11: map[string]string{"other": "000\u00a0mM\u00a0¤"}, 12: map[string]string{"other": "0\u00a0Bi\u00a0¤"}, 13: map[string]string{"other": "00\u00a0Bi\u00a0¤"}, 14: map[string]string{"other": "000\u00a0Bi\u00a0¤"}},
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			curSymbols: map[string][2]string{"AOA": [2]string{"Kz", ""}, "PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-CH": {
+		}
+	case "pt-CH":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8030,8 +8360,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-CV": {
+		}
+	case "pt-CV":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8039,8 +8370,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"CVE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-GQ": {
+		}
+	case "pt-GQ":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8048,8 +8380,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-GW": {
+		}
+	case "pt-GW":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8057,8 +8390,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-LU": {
+		}
+	case "pt-LU":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8066,8 +8400,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"LUF": [2]string{"F", ""}, "PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-MO": {
+		}
+	case "pt-MO":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8075,8 +8410,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"MOP": [2]string{"MOP$", ""}, "PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-MZ": {
+		}
+	case "pt-MZ":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8084,8 +8420,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"MZN": [2]string{"MTn", ""}, "PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-PT": {
+		}
+	case "pt-PT":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8093,8 +8430,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-ST": {
+		}
+	case "pt-ST":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8102,8 +8440,9 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"PTE": [2]string{"\u200b", ""}, "STN": [2]string{"Db", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"pt-TL": {
+		}
+	case "pt-TL":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0\u00a0mil"}, 4: map[string]string{"other": "00\u00a0mil"}, 5: map[string]string{"other": "000\u00a0mil"}, 6: map[string]string{"other": "0\u00a0M"}, 7: map[string]string{"other": "00\u00a0M"}, 8: map[string]string{"other": "000\u00a0M"}, 9: map[string]string{"other": "0\u00a0mM"}, 10: map[string]string{"other": "00\u00a0mM"}, 11: map[string]string{"other": "000\u00a0mM"}, 12: map[string]string{"other": "0\u00a0Bi"}, 13: map[string]string{"other": "00\u00a0Bi"}, 14: map[string]string{"other": "000\u00a0Bi"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0 mil"}, 4: map[string]string{"other": "00 mil"}, 5: map[string]string{"other": "000 mil"}, 6: map[string]string{"one": "0 milhão", "other": "0 milhões"}, 7: map[string]string{"other": "00 milhões"}, 8: map[string]string{"other": "000 milhões"}, 9: map[string]string{"other": "0 mil milhões"}, 10: map[string]string{"other": "00 mil milhões"}, 11: map[string]string{"other": "000 mil milhões"}, 12: map[string]string{"one": "0 bilião", "other": "0 biliões"}, 13: map[string]string{"other": "00 biliões"}, 14: map[string]string{"other": "000 biliões"}},
 			curStd:       "#,##0.00\u00a0¤", curAcc: "#,##0.00\u00a0¤;(#,##0.00\u00a0¤)",
@@ -8111,97 +8450,124 @@ var nfCLDRRegional = sync.OnceValue(func() map[string]*nfCLDRLocale {
 			rangePat: "{0} - {1}", approxPat: "~{0}",
 			minGroup:   2,
 			curSymbols: map[string][2]string{"PTE": [2]string{"\u200b", ""}, "SYP": [2]string{"", "£"}},
-		},
-		"qu-BO": {
+		}
+	case "qu-BO":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BOB": [2]string{"Bs", ""}},
-		},
-		"qu-EC": {
+		}
+	case "qu-EC":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"USD": [2]string{"$", ""}},
-		},
-		"ro-MD": {
+		}
+	case "ro-MD":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"MDL": [2]string{"L", ""}},
-		},
-		"ru-BY": {
+		}
+	case "ru-BY":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"BYN": [2]string{"Br", ""}},
-		},
-		"ru-KG": {
+		}
+	case "ru-KG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"KGS": [2]string{"сом", "⃀"}},
-		},
-		"ru-KZ": {
+		}
+	case "ru-KZ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"KZT": [2]string{"₸", ""}},
-		},
-		"ru-MD": {
+		}
+	case "ru-MD":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"MDL": [2]string{"L", ""}},
-		},
-		"ru-UA": {
+		}
+	case "ru-UA":
+		return &nfCLDRLocale{
 			minGroup: 2,
-		},
-		"so-DJ": {
+		}
+	case "so-DJ":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"DJF": [2]string{"Fdj", ""}},
-		},
-		"so-ET": {
+		}
+	case "so-ET":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ETB": [2]string{"Br", ""}},
-		},
-		"so-KE": {
+		}
+	case "so-KE":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"KES": [2]string{"Ksh", ""}},
-		},
-		"sq-MK": {
+		}
+	case "sq-MK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"MKD": [2]string{"den", ""}},
-		},
-		"sw-CD": {
+		}
+	case "sw-CD":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"CDF": [2]string{"FC", ""}},
-		},
-		"sw-KE": {
+		}
+	case "sw-KE":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "elfu\u00a00"}, 4: map[string]string{"other": "elfu\u00a000"}, 5: map[string]string{"other": "elfu\u00a0000"}, 6: map[string]string{"other": "M0"}, 7: map[string]string{"other": "M00"}, 8: map[string]string{"other": "M000"}, 9: map[string]string{"other": "B0"}, 10: map[string]string{"other": "B00"}, 11: map[string]string{"other": "B000"}, 12: map[string]string{"other": "T0"}, 13: map[string]string{"other": "T00"}, 14: map[string]string{"other": "T000"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "elfu 0;elfu -0"}, 4: map[string]string{"one": "elfu 00;elfu -00", "other": "elfu 00"}, 5: map[string]string{"other": "elfu 000"}, 6: map[string]string{"other": "milioni 0"}, 7: map[string]string{"other": "milioni 00"}, 8: map[string]string{"other": "milioni 000"}, 9: map[string]string{"other": "bilioni 0"}, 10: map[string]string{"other": "bilioni 00"}, 11: map[string]string{"other": "bilioni 000"}, 12: map[string]string{"other": "trilioni 0"}, 13: map[string]string{"other": "trilioni 00"}, 14: map[string]string{"other": "trilioni 000"}},
 			curShort:     map[int]map[string]string{3: map[string]string{"other": "¤\u00a0elfu\u00a00"}, 4: map[string]string{"other": "¤\u00a0elfu\u00a000"}, 5: map[string]string{"other": "¤\u00a0elfu\u00a0000"}, 6: map[string]string{"other": "¤\u00a0M0"}, 7: map[string]string{"other": "¤\u00a0M00"}, 8: map[string]string{"other": "¤\u00a0M000"}, 9: map[string]string{"other": "¤\u00a0B0"}, 10: map[string]string{"other": "¤\u00a0B00"}, 11: map[string]string{"other": "¤\u00a0B000"}, 12: map[string]string{"other": "¤\u00a0T0"}, 13: map[string]string{"other": "¤\u00a0T00"}, 14: map[string]string{"other": "¤\u00a0T000"}},
 			curSymbols:   map[string][2]string{"USD": [2]string{"$", ""}},
-		},
-		"sw-UG": {
+		}
+	case "sw-UG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"UGX": [2]string{"USh", ""}},
-		},
-		"ta-LK": {
+		}
+	case "ta-LK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"LKR": [2]string{"Rs.", "Rs"}},
-		},
-		"ta-MY": {
+		}
+	case "ta-MY":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
 			curStdAlpha: "", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curSymbols: map[string][2]string{"MYR": [2]string{"RM", ""}, "SGD": [2]string{"S$", "$"}},
-		},
-		"ta-SG": {
+		}
+	case "ta-SG":
+		return &nfCLDRLocale{
 			curStd: "¤\u00a0#,##0.00", curAcc: "¤#,##0.00;(¤#,##0.00)",
 			curStdAlpha: "", curAccAlpha: "¤\u00a0#,##0.00;(¤\u00a0#,##0.00)",
 			curSymbols: map[string][2]string{"MYR": [2]string{"RM", ""}, "SGD": [2]string{"$", ""}, "USD": [2]string{"US$", "$"}},
-		},
-		"ti-ER": {
+		}
+	case "ti-ER":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"ERN": [2]string{"Nfk", ""}},
-		},
-		"ur-IN": {
+		}
+	case "ur-IN":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"PKR": [2]string{"PKR", "Rs"}},
-		},
-		"yo-BJ": {
+		}
+	case "yo-BJ":
+		return &nfCLDRLocale{
 			compactLong: map[int]map[string]string{3: map[string]string{"other": "0 ɛgbɛ̀rún"}, 4: map[string]string{"other": "00 ɛgbɛ̀rún"}, 5: map[string]string{"other": "000 ɛgbɛ̀rún"}, 6: map[string]string{"other": "0 mílíɔ̀nù"}, 7: map[string]string{"other": "00 mílíɔ̀nù"}, 8: map[string]string{"other": "000 mílíɔ̀nù"}, 9: map[string]string{"other": "0 bilíɔ̀nù"}, 10: map[string]string{"other": "00 bilíɔ̀nù"}, 11: map[string]string{"other": "000 bilíɔ̀nù"}, 12: map[string]string{"other": "0 tiriliɔ̀nù"}, 13: map[string]string{"other": "00 tiriliɔ̀nù"}, 14: map[string]string{"other": "000 tiriliɔ̀nù"}},
-		},
-		"zh-Hans-HK": {
+		}
+	case "zh-Hans-HK":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"CNY": [2]string{"CN¥", "¥"}},
-		},
-		"zh-Hans-MO": {
+		}
+	case "zh-Hans-MO":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"CNY": [2]string{"CN¥", "¥"}, "MOP": [2]string{"MOP$", ""}},
-		},
-		"zh-Hans-SG": {
+		}
+	case "zh-Hans-SG":
+		return &nfCLDRLocale{
 			curSymbols: map[string][2]string{"CNY": [2]string{"CN¥", "¥"}, "SGD": [2]string{"$", ""}},
-		},
-		"zh-Hant-HK": {
+		}
+	case "zh-Hant-HK":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			curShort:     map[int]map[string]string{3: map[string]string{"other": "¤0K"}, 4: map[string]string{"other": "¤00K"}, 5: map[string]string{"other": "¤000K"}, 6: map[string]string{"other": "¤0M"}, 7: map[string]string{"other": "¤00M"}, 8: map[string]string{"other": "¤000M"}, 9: map[string]string{"other": "¤0B"}, 10: map[string]string{"other": "¤00B"}, 11: map[string]string{"other": "¤000B"}, 12: map[string]string{"other": "¤0T"}, 13: map[string]string{"other": "¤00T"}, 14: map[string]string{"other": "¤000T"}},
 			curSymbols:   map[string][2]string{"KRW": [2]string{"₩", ""}, "TWD": [2]string{"NT$", "$"}},
-		},
-		"zh-Hant-MO": {
+		}
+	case "zh-Hant-MO":
+		return &nfCLDRLocale{
 			compactShort: map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			compactLong:  map[int]map[string]string{3: map[string]string{"other": "0K"}, 4: map[string]string{"other": "00K"}, 5: map[string]string{"other": "000K"}, 6: map[string]string{"other": "0M"}, 7: map[string]string{"other": "00M"}, 8: map[string]string{"other": "000M"}, 9: map[string]string{"other": "0B"}, 10: map[string]string{"other": "00B"}, 11: map[string]string{"other": "000B"}, 12: map[string]string{"other": "0T"}, 13: map[string]string{"other": "00T"}, 14: map[string]string{"other": "000T"}},
 			curShort:     map[int]map[string]string{3: map[string]string{"other": "¤0K"}, 4: map[string]string{"other": "¤00K"}, 5: map[string]string{"other": "¤000K"}, 6: map[string]string{"other": "¤0M"}, 7: map[string]string{"other": "¤00M"}, 8: map[string]string{"other": "¤000M"}, 9: map[string]string{"other": "¤0B"}, 10: map[string]string{"other": "¤00B"}, 11: map[string]string{"other": "¤000B"}, 12: map[string]string{"other": "¤0T"}, 13: map[string]string{"other": "¤00T"}, 14: map[string]string{"other": "¤000T"}},
 			curSymbols:   map[string][2]string{"KRW": [2]string{"₩", ""}, "MOP": [2]string{"MOP$", ""}, "TWD": [2]string{"NT$", "$"}},
-		},
+		}
 	}
-})
+	return nil
+}}
