@@ -1,6 +1,7 @@
 package mem
 
 import (
+	"encoding/binary"
 	"fmt"
 	"math/rand"
 	"testing"
@@ -100,11 +101,14 @@ func checkCoverage(t *testing.T, m *Memory, live map[Ref]cellInfo) {
 }
 
 // scribble fills a cell's body with junk, so a sweep that read a dead cell's body as a header would
-// see garbage rather than a convenient zero.
+// see garbage rather than a convenient zero. A draw fills eight bytes: drawing each byte made the
+// test's own filling most of its time.
 func scribble(m *Memory, ref Ref, rng *rand.Rand) {
 	b := m.Body(ref)
-	for i := range b {
-		b[i] = byte(rng.Intn(256))
+	var w [8]byte
+	for len(b) > 0 {
+		binary.LittleEndian.PutUint64(w[:], rng.Uint64())
+		b = b[copy(b, w[:]):]
 	}
 }
 
