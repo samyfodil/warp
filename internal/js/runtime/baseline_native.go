@@ -28,37 +28,49 @@ type baselineState struct {
 	linker  baseline.Linker
 }
 
-// siteTables makes the property-site tables of art's functions (baseline.Linker.SetSites), each
-// site's own inline cache entry, born cold, in one pinned, untraced cell the unit's functions share,
-// as its per-name cell is made at load: per function the base of its first entry, 0 for one with no
-// property site. Nil for a VM whose functions never run baseline code.
+// siteTables counts the property sites of art's functions (baseline.Linker.SetSites): per function
+// its count of sites, 0 for one with none, whose table siteTable makes when the function first links,
+// as V8 makes a function's feedback vector only once it runs. Nil for a VM whose functions never run
+// baseline code.
 func (vm *VM) siteTables(art *bytecode.Artifact) ([]uint32, error) {
 	if !baselineOn || !vm.useNative {
 		return nil, nil
 	}
-	tables := make([]uint32, len(art.Funcs)) // each function's count of sites, then its table
-	n := uint32(0)
+	counts := make([]uint32, len(art.Funcs))
 	for i := range art.Funcs {
 		fn := &art.Funcs[i]
-		tables[i] = uint32(baseline.PropSites(art.Code[fn.Entry : fn.Entry+fn.Length]))
-		n += tables[i]
+		counts[i] = uint32(baseline.PropSites(art.Code[fn.Entry : fn.Entry+fn.Length]))
 	}
-	if n == 0 {
-		return nil, nil
+	for _, c := range counts {
+		if c != 0 {
+			return counts, nil
+		}
 	}
+	return nil, nil
+}
+
+// siteTable is the property-site table of function fi of module m: its sites' own inline cache
+// entries, born cold, in a pinned, untraced cell of its own, made at its first link and kept for
+// every relink and its tier-2 code, which address it; 0 for a function with no property site.
+func (vm *VM) siteTable(m *module, fi int) (uint32, error) {
+	if m.sites == nil || m.sites[fi] == 0 {
+		return 0, nil
+	}
+	if m.siteCells == nil {
+		m.siteCells = make([]uint32, len(m.sites))
+	}
+	if t := m.siteCells[fi]; t != 0 {
+		return t, nil
+	}
+	n := m.sites[fi]
 	cell, err := vm.mem.Alloc(value.TagInlineCache, n*value.ICEntrySize)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	vm.mem.Pin(cell)
 	vm.registerICShapes(uint32(cell), n)
-	at := uint32(cell)
-	for i, c := range tables {
-		if c != 0 {
-			tables[i], at = at, at+c*value.ICEntrySize
-		}
-	}
-	return tables, nil
+	m.siteCells[fi] = uint32(cell)
+	return uint32(cell), nil
 }
 
 // callSiteTables makes the call-site tables of art's functions (baseline.Linker.SetCallSites), each
@@ -172,9 +184,10 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 		return nil
 	}
 	m := vm.modules[vm.fnMid[idx]]
-	var sites uint32
-	if m.sites != nil {
-		sites = m.sites[idx-int(m.fnBase)]
+	sites, err := vm.siteTable(m, idx-int(m.fnBase))
+	if err != nil {
+		b.refused[idx] = true
+		return nil
 	}
 	b.linker.SetSites(sites)
 	var calls uint32
@@ -196,6 +209,7 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 			cf, err = newBaselineFn(l, b.linker.Kernels())
 		}
 	}
+	b.linker.Trim()
 	if err != nil {
 		b.refused[idx] = true
 		return nil

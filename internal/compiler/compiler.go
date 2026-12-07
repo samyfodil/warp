@@ -1347,7 +1347,11 @@ func (c *compiler) declaredNames(d ast.Stmt) []string {
 // after all functions are compiled; FuncProto indices (OpMakeFunc operands) match c.funcs.
 func (c *compiler) layout() {
 	funcs := make([]bytecode.FuncProto, len(c.funcs))
-	var code []byte
+	n := 0
+	for _, f := range c.funcs {
+		n += len(f.code)
+	}
+	code := make([]byte, 0, n)
 	for i, f := range c.funcs {
 		entry := uint32(len(code))
 		code = append(code, f.code...)
@@ -4723,7 +4727,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 // temporaries start at r0.
 type funcCompiler struct {
 	// body is the function's own statement list (the closure splice's bet scan reads it); closureBets
-	// caches that scan per name; aliasBoxes marks the box registers a closure splice bound (their
+	// caches that scan, for every name; aliasBoxes marks the box registers a closure splice bound (their
 	// OpGetBox/OpSetBox are unkeyed); closureSpliceDepth > 0 while a closure-spliced body compiles.
 	body               []ast.Stmt
 	closureBets        map[string][]ast.Expr

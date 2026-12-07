@@ -14,3 +14,5 @@ func unreserve([]byte) {}
 func decommit([]byte) error { return nil }
 
 func releaseWith(*Memory, []byte) {}
+
+func release([]byte) {}

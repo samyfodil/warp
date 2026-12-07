@@ -51,3 +51,9 @@ func releaseWith(m *Memory, r []byte) {
 	}
 	runtime.AddCleanup(m, unreserve, r)
 }
+
+// release gives pages b of a reservation back to the system: they stay committed, but their contents
+// are discarded rather than paged, and they read as zero, or as they were, when next touched.
+func release(b []byte) {
+	windows.VirtualAlloc(uintptr(unsafe.Pointer(unsafe.SliceData(b))), uintptr(len(b)), windows.MEM_RESET, windows.PAGE_READWRITE)
+}

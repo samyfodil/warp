@@ -226,3 +226,39 @@ func TestLABOutOfMemoryLeavesStateUnchanged(t *testing.T) {
 		t.Fatal("a failed Alloc changed the buffer")
 	}
 }
+
+// Holes of half a KiB between live cells are taken as the buffer before a larger block, as every
+// refill takes the smallest block that fits, rather than staying free while a block of 1 KiB or more
+// is left.
+func TestLABRefillsFromHalfKiBHoles(t *testing.T) {
+	m := New(1<<22, 1<<12)
+	const holes, perHole = 8, 9 // 9 cells of 64 B: a 576 B hole
+	var live []Ref
+	alloc := func() Ref {
+		ref, err := m.Alloc(1, 56)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ref
+	}
+	for range holes {
+		for range perHole {
+			alloc()
+		}
+		live = append(live, alloc())
+	}
+	big := alloc()
+	for range 127 {
+		alloc()
+	}
+	live = append(live, alloc())
+	for _, r := range live {
+		m.Mark(r)
+	}
+	m.Sweep()
+	for i := range holes * perHole {
+		if r := alloc(); r >= big {
+			t.Fatalf("cell %d went to the 8 KiB block at %d, not a 576 B hole below it", i, r)
+		}
+	}
+}

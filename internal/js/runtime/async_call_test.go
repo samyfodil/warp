@@ -202,7 +202,9 @@ globalThis.run = function (n) { for (var i = 0; i < n; i++) body(i); };`, true, 
 		v.mem.WalkFrames(func(frame mem.Ref, n uint32) {
 			if above {
 				_, parked := v.gcLowered.Frames[uint32(frame)]
-				if _, deopt := v.deoptSlots(frame); !parked && !deopt {
+				// A slotless frame (baselineStep's pushFrame(0) mark, under an inline allocation that
+				// missed and ran its op as bytecode) has nothing to walk.
+				if _, deopt := v.deoptSlots(frame); n != 0 && !parked && !deopt {
 					unparked++
 				}
 			}

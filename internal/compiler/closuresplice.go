@@ -202,18 +202,15 @@ func (fc *funcCompiler) closureBet(name string) (*ast.FuncLit, int, bool) {
 		}
 	}
 	if fc.closureBets == nil {
-		fc.closureBets = map[string][]ast.Expr{}
-	}
-	inits, done := fc.closureBets[name]
-	if !done {
-		s := &betScanner{name: name}
+		// One scan for every name: a scan per name called would walk a module-sized body once for
+		// each of its thousands of names.
+		s := &betScanner{inits: map[string][]ast.Expr{}}
 		for _, st := range fc.body {
 			s.VisitNode(st)
 		}
-		inits = s.inits
-		fc.closureBets[name] = inits
+		fc.closureBets = s.inits
 	}
-	for _, e := range inits {
+	for _, e := range fc.closureBets[name] {
 		switch x := e.(type) {
 		case *ast.FuncLit:
 			if idx, ok := fc.c.litProto[x]; ok {
@@ -242,11 +239,11 @@ func (fc *funcCompiler) closureBet(name string) (*ast.FuncLit, int, bool) {
 	return nil, 0, false
 }
 
-// betScanner collects the right-hand sides assigned to one name in a function's own code (never
-// descending into a nested function or class: a name there is a different binding or a capture).
+// betScanner collects the right-hand sides assigned to each name in a function's own code, in
+// order (never descending into a nested function or class: a name there is a different binding or a
+// capture).
 type betScanner struct {
-	name  string
-	inits []ast.Expr
+	inits map[string][]ast.Expr
 }
 
 func (b *betScanner) VisitString(string) {}
@@ -259,13 +256,13 @@ func (b *betScanner) VisitNode(n any) {
 		return
 	case *ast.VarDecl:
 		for _, bd := range x.Bindings {
-			if ip, ok := bd.Target.(*ast.IdentPat); ok && ip.Name == b.name && bd.Init != nil {
-				b.inits = append(b.inits, bd.Init)
+			if ip, ok := bd.Target.(*ast.IdentPat); ok && bd.Init != nil {
+				b.inits[ip.Name] = append(b.inits[ip.Name], bd.Init)
 			}
 		}
 	case *ast.AssignExpr:
-		if x.Name == b.name && x.Value != nil {
-			b.inits = append(b.inits, x.Value)
+		if x.Name != "" && x.Value != nil {
+			b.inits[x.Name] = append(b.inits[x.Name], x.Value)
 		}
 	}
 	if w, ok := n.(walkable); ok {

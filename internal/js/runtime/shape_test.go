@@ -291,7 +291,7 @@ func TestShapeWaysRead(t *testing.T) {
 		// The baseline sites' own entries (VM.siteTables): a function's GETPROPs and SETPROPs in order.
 		ways := 0
 		for _, m := range v.modules {
-			for fi, table := range m.sites {
+			for fi, table := range m.siteCells {
 				fn := &m.art.Funcs[fi]
 				n := 0
 				for at := fn.Entry; at < fn.Entry+fn.Length; at += bytecode.InstrSize {
