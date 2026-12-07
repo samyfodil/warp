@@ -1,0 +1,223 @@
+# 82. A young generation for JavaScript and Python
+
+Status: stage 1 (the old bit, the header barrier in machine code, the shared verifier) in progress.
+
+## 1. Why
+
+Both runtimes collect with a full mark of everything above the start-up prefix. The cost of a
+collection follows the live heap, not what was allocated since the last one. On the Next.js page
+(34 rps against node's 71 on .12) `VM.collect` is 3.0% of CPU (mark 2.2%, sweep 0.8%). That share
+grows with every optimization that makes the mutator faster and allocates the same.
+
+Python frees most garbage by count. Its generation-0 and generation-1 collections are CPython's,
+over the young objects' counts (collectYoung), and need no arena marking. What marks the whole
+arena is a heap-pressure collection or a generation-2 one. Those are what a young generation makes
+cheap. Under the stress option, the gcstress legs (v17dicts: 17 MB live, 533k safe points) already
+run generational, but with machine code off (NoNative, and kernels decline every container). That
+makes them run past their CI budget. The header barrier (§3) lets machine code run there.
+
+A young generation makes a collection cost what was allocated since the last one. It also builds the
+write barrier that incremental marking needs later. The arena, the tracer and the jitcore kernels
+are shared, so this is designed once and wired into both runtimes.
+
+## 2. What exists
+
+- **mem generational mode** (internal/mem/young.go). A cell a collection marked stays marked, and a
+  marked cell is old. A minor collection (BeginMinor, SweepMinor) marks from the roots and the
+  remembered set and stops at old cells (TryMark). It then sweeps only the blocks handed out since the
+  last collection: the recorded LABs and Go takes, and the frontier's advance. A full collection
+  clears the marks first. Inline free and the arena's free lists are off in this mode.
+- **The tenured prefix.** Both runtimes seal the start-up heap as immortal (mem.Tenure). A store
+  into a sealed cell goes through mem.Barrier, which remembers the cell. Each collection re-traces the
+  remembered cells. Python's container kernels still decline a sealed container by its ref
+  (HdrPyTenureBase) until stage 3.
+- **Python under GCStress** runs generational mode: minor collections, a full one every
+  stressGenFullEvery-th, and verifyMinor. Machine code there declines every container
+  (HdrPyTenureBase = ^0), so only Go stores into old cells.
+- **JS** runs the tenured prefix only. Machine code guards a store into a possibly old target with
+  the header test (§3) and hands off or calls back for mem.Barrier.
+
+## 3. The old bit
+
+Machine code cannot test "marked" cheaply: the mark bitmap is a Go-side array. It can test the cell
+it is about to store into. So the old state gets a copy in the cell header:
+
+    FlagOld uint8 = 1 << 0   // in CellHeader.GCFlags, live cells only
+
+**Invariant.** Outside a collection, a live cell has FlagOld exactly when it is old. In generational
+mode, old means marked. Otherwise, old means it lies in the sealed prefix.
+
+Where the invariant is kept:
+
+- **Collection end, both kinds.** After the marking and before the sweep, `promoteYoung` walks the
+  young spans and sets FlagOld on each marked cell. A minor sweep already walks those spans
+  (sweepSpan's marked arm). A full collection walks them once before mem.Sweep. Old cells that
+  survive already carry the bit. Old cells that die are freed: a free block's header is rewritten,
+  and every birth writes a whole header with GCFlags 0.
+- **Tenure.** It walks the sealed prefix once and sets FlagOld on every live cell.
+- **Outside a collection.** mem.Unmark clears the bit (Python's forgetDead). A runtime that makes
+  a cell old outside a collection does it through `mem.MakeOld`, which sets the mark and the bit
+  (Python's revive). Mark and TryMark inside a collection do not touch the header.
+
+**The barrier, one form for both modes and both runtimes:**
+
+    Go:       if h.GCFlags&(FlagOld|FlagRemembered) == FlagOld { remember(ref) }
+    machine:  ldrb/movzx flags,[to+1]; and flags,#(Old|Rem); cmp flags,#Old; b.eq slow
+
+This is one dependent load (the target's header line, which the store touches anyway) where
+today's guard takes three: the mirror pointer, word 2, and the flags. Mirror word 2 and
+HdrPyTenureBase stop being barrier inputs. The barrier no longer needs to know which mode the arena
+runs.
+
+## 4. The barrier contract
+
+A store needs the barrier when it writes a reference into a cell that may be old: a cell that
+existed at the last safe point that could collect.
+
+Exempt:
+
+- a cell born since the last safe point, in the same machine-code activation or Go function
+  (a fresh object, a fresh elements block before it is published);
+- frame slots, registers, the operand region, and the Go-side root lists (they are roots);
+- **Python counted values.** A counted object stored into an old cell is counted by that cell, and
+  the cycle collector keeps a young object whose count shows an outside reference
+  (collectCycles). Python's barrier covers what has no count: str, bytes, big int, storage cells an
+  object comes to own, and immortal objects (needsBarrier).
+
+Everything else needs it. JS: object entries and ext blocks, elements, value boxes, environments
+and contexts, map/set/weak tables, promise and reaction cells, generator frames, a flattened cons
+string's left, closures' upvalue boxes. The machine-code audit (§9) lists every store site and
+its guard.
+
+**Granularity.** A cell is remembered whole, once per cycle (FlagRemembered dedups). A big old
+container appended to between collections is re-traced whole at each minor collection. Python's
+counted-value exemption removes the case 12-04 review found quadratic (v17dicts' log list). For JS,
+slot-level dirty cards inside large cells are the upgrade if a profile shows remembered re-tracing.
+
+## 5. The verifier (shared, internal/heap)
+
+Python's verifyMinor moves into heap.Tracer, so both runtimes run the same checks under their stress
+options at every minor collection, before the sweep:
+
+1. **Reachability.** Save the marks and clear them. Mark from the roots and drain. Every cell reached
+   must have been marked or pinned (mem.Unkept), else the sweep would free a cell an old one still
+   names. The report names up to four marked holders (Tracer.Children), with their remembered
+   state. Then restore the marks.
+2. **Old bits.** Every live cell's FlagOld equals its old state (§3).
+3. **Weak entries.** After weak clearing, every key in a reached weak table and every live
+   WeakRef/FinalizationRegistry target is marked or tenured, so no weak entry dangles.
+
+Each runtime supplies its root function and keeps its own extras. Python's extras are the RC
+rescue ordering and the dead-prefix skips. JS's are the generator-frame hook and lowered parked
+frames.
+
+## 6. Minor collections
+
+### Shared
+
+- BeginMinor → roots → remembered cells (each runtime's markRemembered) → ephemerons → weak
+  passes → promoteYoung → SweepMinor.
+- A remembered weak table is re-traced as weak: markInternalCell appends it to Tracer.Weak, so its
+  entries take part in MarkEphemerons and ClearDeadWeak. An old weak container can hold a young
+  target only through a store since the last collection, and that store remembered it.
+- SweepMinor bumps the sweep generation. That invalidates the ext-slot ICs (extGen guard) and the
+  for-of and chain epochs at every minor collection. If minor collections are frequent, the guard
+  moves to a young-only epoch: a minor sweep frees only young cells, and an IC caches only old
+  holders after promotion.
+
+### JS
+
+- Roots: markRootSet unchanged. Remembered: markRemembered unchanged (tag dispatch).
+- finRegWeakPass, pruneMapIters and reclaimHostFuncs read "marked or tenured or pinned" as live. In
+  a minor collection that keeps every old cell, which is correct.
+- **SharedArrayBuffer / external buffer census.** The census is taken during the marking, and a
+  minor marking does not visit old buffers. A store held only by an old cell would be released.
+  Reconcile (sabReconcile, extReconcile) therefore runs only after a full collection.
+- The startup tenure is kept in generational mode for JS. Its prefix carries FlagOld, the marker
+  skips it (IsTenured), and the young spans all lie above it. A full collection then never re-marks
+  the builtin graph. mem lifts the "incompatible with Tenure" panic: Tenure after a full sweep in
+  generational mode also empties the young spans and resets frontierAtGC.
+
+### Python
+
+Generational mode leaves the stress option. A heap-pressure collection becomes a minor one, and a
+generation-2 collection (gc.collect(), or its threshold) stays full. collectYoung is unchanged: it
+already collects young cycles from counts, and it frees by count, which the minor sweep's ledger
+already takes (Free clears the mark and the old bit).
+
+Baseline code and the container kernels run in generational mode. A kernel declines an old
+container (FlagOld) instead of a sealed one: a young container takes uncounted young values with no
+barrier, and an old one goes to Go, which remembers it (rememberRun). Baseline stores take the
+header test. Under the stress option this removes NoNative, which is what makes the gcstress legs
+slow today.
+
+The 12-04 review's list, item by item:
+
+- remember before each jitcore.Call, not once outside the retry loop;
+- generators (remember the generator cell), PyIterNext and pyChainNext (KIter);
+- native inline stores (template_py.go, template_pyattr.go, template_py_box.go): the FlagOld test
+  for uncounted values, which lets machine code take containers again in generational mode
+  (HdrPyTenureBase retires as a barrier input);
+- weak lists stay weak; detached list storage is never traced; pins don't keep children;
+- the unit pass is full-only; Births is not the allocation ledger; young-only CountPrefixed keeps
+  longTotal;
+- a separate minor sweep oracle; verify after the minor marking, before the RC rescue.
+
+## 7. Scheduling
+
+The heap controller (heapcontrol.go) paces full collections from measured GC and mutator speeds. In
+generational mode:
+
+- **Minor** when the bytes handed out since the last collection pass the young budget (8 MB today,
+  youngBudget). A minor collection's cost follows survivors plus the remembered cells.
+- **Full** when old bytes (marked after the last minor) pass the controller's limit computed from
+  the last full collection's live bytes. A full collection also runs under memory pressure, when
+  reducing memory, and when a minor collection promoted more than half of what it scanned (the
+  young generation is not dying young).
+- Python's stress option keeps a full every stressGenFullEvery-th, and a full-only setting for the
+  strongest root check.
+
+## 8. Stages and gates
+
+1. **FlagOld + barrier form.** mem: FlagOld, promoteYoung, MakeOld, Tenure sets the prefix,
+   Barrier tests the header. Machine code (jitcore hand_*.s, kbuild defs, codegen templates, hot
+   tier, both arches) switches every guard to the header test (§9 list). Arena goldens and stencils
+   regenerate per arch. Gate: both arches' core and nodejs packages; Next differential on the Mac
+   (expect neutral to slightly better).
+2. **Shared verifier.** It moves from Python into heap. Python's stress legs keep passing with it.
+3. **Python production generational mode.** The hazard list in §6. Machine code takes containers
+   again with the header test. Gate: gcstress legs under budget, the CPython parity run, threads.
+4. **JS generational mode behind an option.** The minor path in §6, plus a JS stress leg (minor at
+   each safe point, verifier on). The verifier finds missed Go barriers, and each one is fixed
+   where found. Gate: test262 and the nodejs package under the stress leg on both arches.
+5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches.
+6. Later: a bump young buffer (contiguous young space, so LABs stay large after minor sweeps) and
+   incremental marking on the same barrier, for both runtimes.
+
+## 9. Machine-code store audit
+
+Every guarded store in jitcore (hand_*.s, the drain kernels, asynccall and drain_await), the kbuild
+kernels (assignBarrier, arrBarrierCell, collection.remember), the baseline templates (barrierFree,
+the hot-site store, arm64's literal birth) and the second tier (StoreBoxVec) tests the target's
+header, on both arches. None reads the sweep mirror's tenure word.
+
+Stores that skip the barrier, each to fix on both arches:
+
+| # | site | target | when it bites |
+|---|------|--------|---------------|
+| U1 | handSetHome | a function's home word | JS minor collections |
+| U2 | handSetProtoObj | an object literal's prototype | JS minor collections |
+| U3-U6 | handAsyncEnd (asynccall_*.h) | the generator's handler stack, the derived promise's String/Symbol/BigInt result, the reaction's source and continuation | JS minor collections |
+| U7 | drain_await awgive | the generator's handler stack, its guard taken before the body runs | JS minor collections |
+| F1 | the Go-driven generator path (genRoots push and pop) | a parked heap frame written after a collection | JS minor collections |
+| U8 | handListAppend, the PyListAppend template | a list's elements cell | fixed: an old cell hands off |
+| U9 | pySetBox | a box | fixed: an old box hands off |
+| U10 | pySetAttr, pyAppendEntry, pySetItem | an instance's entry or extension cell, a list's elements, a dict's table | fixed: an old cell hands off |
+
+## 10. Open questions
+
+- Whether JS keeps the tenured prefix in generational mode (§6) or drops it as Python's stress
+  mode does.
+- Whether the sweep mirror keeps its tenure word: nothing in machine code reads it now.
+- Whether the sweep-generation guard needs a young-only epoch before the JS default flips (§6).
+- LAB fragmentation after minor sweeps on the Next heap, measured before the bump buffer is built.
