@@ -1,0 +1,19 @@
+importing starpkg.sub
+getattr lazy
+getattr lazy
+['lazy', 'plain', 'sub'] 3 made lazily
+True
+AttributeError module 'missing' has no attribute 'nosuch'
+TypeError Item in badall.__all__ must be str, not int
+['public']
+getattr __path__
+getattr b
+getattr a
+getattr b
+getattr a
+['b', 'a']
+getattr lazy
+ModuleNotFoundError import of starpkg.blocked halted; None in sys.modules
+getattr lazy
+getattr lazy
+1 3 made lazily

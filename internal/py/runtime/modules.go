@@ -231,10 +231,8 @@ func (r *Runtime) importModule(name string) (Value, error) {
 		r.hold(m)
 		return m, r.ensureInitialized(name, m)
 	}
-	if r.sysModules != 0 {
-		if m, ok := r.dictGetStr(r.sysModules, name); ok && m.Kind == model.KNone {
-			return Value{}, r.importErr("ModuleNotFoundError", "import of "+name+" halted; None in sys.modules", name)
-		}
+	if r.importBlocked(name) {
+		return Value{}, r.importErr("ModuleNotFoundError", "import of "+name+" halted; None in sys.modules", name)
 	}
 	if name == "__main__" {
 		return r.mainModule()
@@ -551,46 +549,97 @@ func (r *Runtime) moduleName(m Value) string {
 }
 func (r *Runtime) moduleDict(m Value) mem.Ref { return mem.Ref(r.moduleDictValue(m).Payload) }
 
-// importStar binds each public name of m that the module code names as a global (a name the code
-// never mentions has no global slot and no reader).
+// importStar is from m import * (import_all_from): each name m.__all__ lists, in its order, else
+// each name of m's dict not starting with an underscore, bound to its attribute. A package first
+// imports the listed names it does not have as its submodules (_handle_fromlist). A name the module
+// code never mentions has no global slot and no reader, and is not bound.
 func (r *Runtime) importStar(m Value, g mem.Ref, loc Value) error {
-	keys, vals := r.dictRecords(r.moduleDict(m))
-	public := func(name string) bool { return !strings.HasPrefix(name, "_") }
-	if all, ok := r.dictGetStr(r.moduleDict(m), "__all__"); ok {
-		names, err := r.items(all)
+	bind := func(k, v Value) error {
+		switch {
+		case loc.Kind != 0:
+			return r.setItem(loc, k, v)
+		case g != 0:
+			return r.dictSetStr(g, r.m.ReadString(mem.Ref(k.Payload)), v)
+		}
+		return r.globalsSetItem(k, v)
+	}
+	modName := func() string {
+		if nv, err := r.getAttr(m, "__name__"); err == nil {
+			if s, ok := r.strValue(nv); ok {
+				return s
+			}
+		}
+		return "?"
+	}
+	all, err := r.getAttr(m, "__all__")
+	if err != nil {
+		if !r.errIs(err, "AttributeError") {
+			return err
+		}
+		keys, vals := r.dictRecords(r.moduleDict(m))
+		for i, k := range keys {
+			name, ok := r.strValue(k)
+			if !ok {
+				return raise("TypeError", "Key in %s.__dict__ must be str, not %s", modName(), r.typeName(k))
+			}
+			if strings.HasPrefix(name, "_") {
+				continue
+			}
+			if err := bind(r.unwrap(k), vals[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	names, err := r.items(all)
+	if err != nil {
+		return err
+	}
+	r.hold(names...)
+	if _, err := r.getAttr(m, "__path__"); err == nil {
+		for _, n := range names {
+			name, ok := r.strValue(n)
+			if !ok {
+				return raise("TypeError", "Item in %s.__all__ must be str, not %s", modName(), r.typeName(n))
+			}
+			if _, err := r.getAttr(m, name); err == nil {
+				continue
+			} else if !r.errIs(err, "AttributeError") {
+				return err
+			}
+			sub := modName() + "." + name
+			if _, err := r.importModule(sub); err != nil {
+				if !r.errIs(err, "ModuleNotFoundError") || r.importErrName(err) != sub || r.importBlocked(sub) {
+					return err
+				}
+			}
+		}
+	} else if !r.errIs(err, "AttributeError") {
+		return err
+	}
+	for _, n := range names {
+		name, ok := r.strValue(n)
+		if !ok {
+			return raise("TypeError", "Item in %s.__all__ must be str, not %s", modName(), r.typeName(n))
+		}
+		v, err := r.getAttr(m, name)
 		if err != nil {
 			return err
 		}
-		listed := map[string]bool{}
-		for _, n := range names {
-			if n.Kind == value.KindString {
-				listed[r.m.ReadString(mem.Ref(n.Payload))] = true
-			}
-		}
-		public = func(name string) bool { return listed[name] }
-	}
-	for i, k := range keys {
-		name := r.m.ReadString(mem.Ref(k.Payload))
-		if !public(name) {
-			continue
-		}
-		if loc.Kind != 0 {
-			if err := r.setItem(loc, k, vals[i]); err != nil {
-				return err
-			}
-			continue
-		}
-		if g != 0 {
-			if err := r.dictSetStr(g, name, vals[i]); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := r.globalsSetItem(k, vals[i]); err != nil {
+		if err := bind(r.unwrap(n), v); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// importBlocked reports whether sys.modules holds None for name, which halts its import.
+func (r *Runtime) importBlocked(name string) bool {
+	if r.sysModules == 0 {
+		return false
+	}
+	m, ok := r.dictGetStr(r.sysModules, name)
+	return ok && m.Kind == model.KNone
 }
 
 // floatArg converts a number argument as PyFloat_AsDouble does (math's functions, struct's float
