@@ -128,6 +128,9 @@ func TestFastHostCallMovesStackAndArena(t *testing.T) {
 		var fastAdds, slowAdds, fastMoves, plains int
 		var armed, arenaMoved, stackMoved bool
 		var entry string
+		var yields, yieldsBefore int
+		ZZYieldExitHook = func() { yields++ }
+		defer func() { ZZYieldExitHook = nil }()
 		add, err := v.DefineFastHostFunc(func(_ *VM, _ value.Value, args []value.Value) (value.Value, error) {
 			slowAdds++
 			return value.Number(args[0].Number() + args[1].Number()), nil
@@ -170,7 +173,7 @@ func TestFastHostCallMovesStackAndArena(t *testing.T) {
 		}
 		plain, err := v.DefineHostFunc(func(_ *VM, _ value.Value, args []value.Value) (value.Value, error) {
 			plains++
-			entry = hostHookEntry()
+			entry, yieldsBefore = hostHookEntry(), yields
 			return value.Number(10), nil
 		})
 		if err != nil {
@@ -189,8 +192,10 @@ func TestFastHostCallMovesStackAndArena(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The first run fills the code's caches, taking the exits that does; the second, armed, runs
-		// in the entry it came in by.
+		// in the entry it came in by, unless a back edge finds Go asking the goroutine to stop: that
+		// loop yield gives Go its safe point and the driver resumes the run (docs/55).
 		for _, armed = range []bool{false, true} {
+			yields = 0
 			got, err := v.Call(value.Value(run), value.Undefined, []value.Value{value.Number(100)})
 			if err != nil {
 				t.Fatalf("native %v: %v", native, err)
@@ -217,7 +222,11 @@ func TestFastHostCallMovesStackAndArena(t *testing.T) {
 			if entry != "" {
 				via = entry + "'s code"
 			}
-			t.Errorf("the host call past the arena's move came through %s, want callIn's code", via)
+			if yieldsBefore > 0 {
+				t.Logf("the host call past the arena's move came through %s after %d loop yields: the driver resumed the run", via, yieldsBefore)
+			} else {
+				t.Errorf("the host call past the arena's move came through %s, want callIn's code", via)
+			}
 		}
 	}
 }
