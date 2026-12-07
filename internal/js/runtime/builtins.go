@@ -1460,26 +1460,46 @@ func (vm *VM) hasProperty(objRef uint32, name string) bool {
 func (vm *VM) hasPropertyLazyRef(objRef, keyRef uint32) bool {
 	name := ""
 	for o := objRef; o != 0; o = vm.readU32(o, value.ObjProtoOff) {
-		exotic := vm.arrayElements(o) != 0 || vm.arrayDict(o) != 0 || vm.typedArrayParts(o) != 0
-		if !exotic {
-			if prim, ok := vm.boxedPrimitive(o); ok && prim.IsString() {
-				exotic = true
-			}
-		}
-		if exotic {
-			if name == "" {
-				name = vm.mem.ReadString(keyRef)
-			}
-			if vm.hasOwnProp(o, name) {
-				return true
-			}
-			continue
-		}
-		if _, _, _, found := vm.ownEntry(o, keyRef); found {
+		if vm.hasOwnLazyRef(o, keyRef, &name) {
 			return true
 		}
 	}
 	return false
+}
+
+// hasOwnLazyRef is one level of hasPropertyLazyRef's walk: whether objRef has the own property
+// keyRef, *name the key's string once a level with exotic own properties needed it.
+func (vm *VM) hasOwnLazyRef(objRef, keyRef uint32, name *string) bool {
+	exotic := vm.arrayElements(objRef) != 0 || vm.arrayDict(objRef) != 0 || vm.typedArrayParts(objRef) != 0
+	if !exotic {
+		if prim, ok := vm.boxedPrimitive(objRef); ok && prim.IsString() {
+			exotic = true
+		}
+	}
+	if exotic {
+		if *name == "" {
+			*name = vm.mem.ReadString(keyRef)
+		}
+		return vm.hasOwnProp(objRef, *name)
+	}
+	_, _, _, found := vm.ownEntry(objRef, keyRef)
+	return found
+}
+
+// globalHasRef is HasBinding on the global object's Environment Record, HasProperty(objRef, keyRef):
+// hasPropertyLazyRef's walk up to a proxy in the prototype chain (an intercepted object is one), whose
+// has trap answers for it and the rest of the chain.
+func (vm *VM) globalHasRef(objRef, keyRef uint32) (bool, error) {
+	name := ""
+	for o := objRef; o != 0; o = vm.readU32(o, value.ObjProtoOff) {
+		if vm.hasOwnLazyRef(o, keyRef, &name) {
+			return true, nil
+		}
+		if t, h, ok := vm.proxyParts(o); ok {
+			return vm.proxyHas(t, h, keyRef)
+		}
+	}
+	return false, nil
 }
 
 // hasOwnProperty is the abstract operation HasOwnProperty(O, P) = ? O.[[GetOwnProperty]](P) is not
