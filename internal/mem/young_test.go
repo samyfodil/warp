@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -526,5 +527,231 @@ func TestGenerationalForgetAndUnkept(t *testing.T) {
 	m.Mark(a)
 	if c, ok := m.Unkept(reached); ok {
 		t.Fatalf("Unkept = %d with every reached cell marked or pinned", c)
+	}
+}
+
+// After a full collection the next one comes a young budget later and is minor; minor collections
+// follow each young budget until what they leave live has no young budget's room before the trigger
+// the full collection set, and then a full one is due, which sets the next such trigger.
+func TestGenerationalPacing(t *testing.T) {
+	defer SetYoungBudgetForTest(64 << 10)()
+	defer SetGrowingFactorForTest(2)()
+	m := New(64<<20, 1<<12)
+	m.SetGenerational(true)
+	var keep []Ref
+	alloc := func(bytes int) {
+		for range bytes / 1024 {
+			ref, err := m.Alloc(1, 1024-CellHeaderSize)
+			if err != nil {
+				t.Fatal(err)
+			}
+			keep = append(keep, ref)
+		}
+	}
+	collect := func(minor bool) uintptr {
+		if minor {
+			m.BeginMinor()
+		} else {
+			m.BeginCollection()
+		}
+		for _, ref := range keep {
+			m.Mark(ref)
+		}
+		if minor {
+			m.SweepMinor()
+		} else {
+			m.Sweep()
+		}
+		return m.liveHeap()
+	}
+	alloc(1 << 20)
+	live := collect(false)
+	fullAt := m.fullAt
+	if fullAt < 2*live-live/8 || m.gcNextAt != live+64<<10 || m.FullDue() {
+		t.Fatalf("after a full collection that left %d live: next %d, full at %d, full due %v", live, m.gcNextAt, fullAt, m.FullDue())
+	}
+	minors := 0
+	for !m.FullDue() {
+		if minors++; minors > 64 {
+			t.Fatalf("no full collection due after %d minor ones (live %d, full at %d)", minors, live, fullAt)
+		}
+		alloc(64 << 10)
+		live = collect(true)
+		if want := min(live+64<<10, fullAt); m.gcNextAt != want {
+			t.Fatalf("minor collection %d left %d live: next %d, want %d", minors, live, m.gcNextAt, want)
+		}
+	}
+	if live+64<<10 <= fullAt || minors < 8 {
+		t.Fatalf("a full collection due after %d minor ones, which left %d live of the %d the full one allows", minors, live, fullAt)
+	}
+	live = collect(false)
+	if m.FullDue() || m.fullAt <= fullAt || m.gcNextAt != live+64<<10 {
+		t.Fatalf("after the second full collection (%d live): next %d, full at %d (was %d), full due %v", live, m.gcNextAt, m.fullAt, fullAt, m.FullDue())
+	}
+}
+
+// TestGenerationalArenaFreeLists: in generational mode the arena's free lists, which inline code pops
+// without recording a span, hold only blocks of the young memory: a young cell's free goes there, and
+// so does a run a minor sweep frees of a list's class, and a minor collection keeps what they hold
+// young; a free of an old or demoted cell goes there too and makes its block young memory. A full
+// sweep's runs go to Go's lists, and Go's allocation that takes one moves more of its class to the
+// arena's list, as young memory. Inline frees turn on as without generations.
+func TestGenerationalArenaFreeLists(t *testing.T) {
+	m := New(1<<20, 1<<12)
+	m.SetCellPrefix()
+	m.SetGenerational(true)
+	if err := m.SetBirthLog(5); err != nil {
+		t.Fatal(err)
+	}
+	m.SetInlineFree(true)
+	if *m.birthLogWord(BirthLogFreeFloor) != uint64(m.tenureBase) {
+		t.Fatal("inline frees stayed off in generational mode")
+	}
+	const total = 8 + 32 // a body of 24 bytes: its header and prefix
+	g := total / 8
+	head := m.arenaHead(g)
+	onGo := func(r Ref) bool { return slices.Contains(m.free[g], r-CellPrefixSize) }
+	a, b, c, d, e := mustAlloc(t, m, 7, 24), mustAlloc(t, m, 7, 24), mustAlloc(t, m, 7, 24), mustAlloc(t, m, 7, 24), mustAlloc(t, m, 7, 24)
+	z := mustAlloc(t, m, 7, 8)
+	m.Free(b)
+	if *m.u32At(head) != uint32(b)-CellPrefixSize {
+		t.Fatalf("head %d after a young cell's free, want its block", *m.u32At(head))
+	}
+	m.BeginMinor()
+	for _, r := range []Ref{a, c, d, z} {
+		m.TryMark(r)
+	}
+	m.SweepMinor()
+	block := func(r Ref) uint32 { return uint32(r) - CellPrefixSize }
+	if h := *m.u32At(head); h != block(e) || *m.u32At(uintptr(h) + FreeLinkOff) != block(b) || onGo(b) || onGo(e) {
+		t.Fatalf("after a minor collection: head %d, Go's list %v, want the dead cell's block, then the freed one's", h, m.free[g])
+	}
+	young := func(rs ...Ref) {
+		t.Helper()
+		spans := m.youngSpans()
+		for _, r := range rs {
+			lo := uintptr(block(r))
+			if !slices.ContainsFunc(spans, func(s span) bool { return s.lo <= lo && lo+total <= s.hi }) {
+				t.Fatalf("listed block %d is not young memory (%v)", lo, spans)
+			}
+		}
+	}
+	young(b, e)
+	if m.Cell(a).GCFlags&FlagOld == 0 {
+		t.Fatal("the survivor is not old")
+	}
+	m.Free(a)
+	if *m.u32At(head) != block(a) || onGo(a) {
+		t.Fatalf("an old cell's free: head %d, Go's list %v, want it on the arena's", *m.u32At(head), m.free[g])
+	}
+	m.Unmark(c)
+	if m.Cell(c).GCFlags != FlagDemoted {
+		t.Fatalf("Unmark of an old cell left flags %#x, want FlagDemoted", m.Cell(c).GCFlags)
+	}
+	m.Free(c)
+	if *m.u32At(head) != block(c) || onGo(c) {
+		t.Fatalf("a demoted cell's free: head %d, Go's list %v, want it on the arena's", *m.u32At(head), m.free[g])
+	}
+	young(a, c)
+	m.Unmark(d)
+	m.MakeOld(d)
+	if m.Cell(d).GCFlags != FlagOld {
+		t.Fatalf("MakeOld of a demoted cell left flags %#x", m.Cell(d).GCFlags)
+	}
+	for _, want := range []Ref{c, a, e, b} {
+		if r := mustAlloc(t, m, 7, 24); r != want {
+			t.Fatalf("alloc got %d, want %d: the arena's list, last freed first", r, want)
+		}
+	}
+	if *m.u32At(head) != 0 || len(m.free[g]) != 0 {
+		t.Fatalf("head %d, Go's list %v after taking their blocks", *m.u32At(head), m.free[g])
+	}
+	var dead, kept []Ref
+	for range 3 {
+		dead = append(dead, mustAlloc(t, m, 7, 24))
+		kept = append(kept, mustAlloc(t, m, 7, 24))
+	}
+	m.BeginCollection()
+	for _, r := range append(kept, a, b, c, d, e, z) {
+		m.Mark(r)
+	}
+	m.Sweep()
+	if *m.u32At(head) != 0 || len(m.free[g]) != len(dead) {
+		t.Fatalf("after a full collection: head %d, Go's list %v, want the dead cells' blocks there", *m.u32At(head), m.free[g])
+	}
+	r := mustAlloc(t, m, 7, 24)
+	if !slices.Contains(dead, r) || len(m.free[g]) != 0 || *m.u32At(head) == 0 {
+		t.Fatalf("alloc got %d (dead %v): Go's list %v, head %d, want the rest moved to the arena's", r, dead, m.free[g], *m.u32At(head))
+	}
+	var rest []Ref
+	for _, x := range dead {
+		if x != r {
+			rest = append(rest, x)
+		}
+	}
+	young(rest...)
+}
+
+// A minor sweep joins a free block of an arena list's class to the dead cells beside it, lists the run
+// on its own class's list as young memory, and counts its bytes once.
+func TestMinorSweepJoinsFreeBlocks(t *testing.T) {
+	m := New(1<<20, 1<<12)
+	m.SetCellPrefix()
+	m.SetGenerational(true)
+	if err := m.SetBirthLog(5); err != nil {
+		t.Fatal(err)
+	}
+	const total = 8 + 32
+	a, b := mustAlloc(t, m, 7, 24), mustAlloc(t, m, 7, 24)
+	mustAlloc(t, m, 7, 24) // dies
+	d := mustAlloc(t, m, 7, 24)
+	m.Free(b)
+	free := m.freeBytes
+	m.BeginMinor()
+	m.TryMark(a)
+	m.TryMark(d)
+	m.SweepMinor()
+	block := uint32(b) - CellPrefixSize
+	if h := *m.u32At(m.arenaHead(total / 8)); h != 0 {
+		t.Fatalf("class %d's list holds %d after the sweep joined its block", total/8, h)
+	}
+	if h := *m.u32At(m.arenaHead(2 * total / 8)); h != block {
+		t.Fatalf("class %d's list head %d, want the joined run at %d", 2*total/8, h, block)
+	}
+	if h := m.cellAt(uintptr(block)); h.Tag != TagFree || h.Size != 2*total {
+		t.Fatalf("the run's header %+v, want a free block of %d bytes", *h, 2*total)
+	}
+	if m.freeBytes != free+total {
+		t.Fatalf("free bytes %d after the sweep, want %d", m.freeBytes, free+total)
+	}
+	if !slices.ContainsFunc(m.youngSpans(), func(s span) bool { return s.lo <= uintptr(block) && uintptr(block)+2*total <= s.hi }) {
+		t.Fatal("the listed run is not young memory")
+	}
+}
+
+// sortSpans orders packed spans by their starts, small lists and large, starts that share bytes and
+// starts that do not.
+func TestSortSpans(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 9))
+	var tmp []uint64
+	for _, n := range []int{0, 1, 200, 300, 5000} {
+		for _, top := range []uint64{1 << 16, 1 << 24, 1 << 32} {
+			s := make([]uint64, n)
+			for i := range s {
+				s[i] = packSpan(uintptr(rng.Uint64N(top)), 0) | rng.Uint64N(1<<20)
+			}
+			want := slices.Clone(s)
+			slices.Sort(want)
+			tmp = sortSpans(s, tmp)
+			for i := 1; i < n; i++ {
+				if s[i-1]>>32 > s[i]>>32 {
+					t.Fatalf("n %d top %#x: start %#x before %#x", n, top, s[i-1]>>32, s[i]>>32)
+				}
+			}
+			slices.Sort(s)
+			if !slices.Equal(s, want) {
+				t.Fatalf("n %d top %#x: the spans changed", n, top)
+			}
+		}
 	}
 }

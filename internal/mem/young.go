@@ -17,10 +17,16 @@ import (
 // remembered set starts over.
 //
 // What was handed out since the last collection is found without the inline allocators' help: they
-// only bump, in an allocation buffer Go installed (installLAB records it) or at the frontier (past
-// the frontier the last collection left). Go's own takes of a free block are recorded as they happen.
-// The arena's free lists, which inline code pops without Go, are not kept in this mode (arenaHead),
-// and inline code frees nothing (SetInlineFree), since a free must clear the cell's mark.
+// bump in an allocation buffer Go installed (installLAB records it) or at the frontier (past the
+// frontier the last collection left), and pop the arena's free lists, which hold only blocks of that
+// memory: what inline code freed and what Go freed of its young cells since the last collection, the
+// remainders of blocks Go handed out, and the runs a minor sweep freed there of their classes. Go
+// makes young memory of a block it lists there from elsewhere: an old cell's it frees, and those it
+// moves from its own lists (refillArena). So a free block of a list's class in the young memory is on
+// that list, and a minor collection rebuilds the lists: it joins such a block to the dead cells around
+// it and lists each run of a list's class again, as young memory (sweepSpan). Go puts every other
+// block on its own lists (freePushGo), whose takes it records. A young cell is unmarked, so a free of one, inline or Go's, leaves no mark behind; inline code frees
+// only a cell whose header has no flag, so no old, pinned or demoted one.
 
 // span is a range of heap offsets [lo, hi) that starts at a block.
 type span struct{ lo, hi uintptr }
@@ -39,6 +45,22 @@ func (m *Memory) SetGenerational(on bool) {
 // Generational reports whether the memory keeps marks across collections.
 func (m *Memory) Generational() bool { return m.generational }
 
+// FullDue reports whether the next collection should be a full one (pace).
+func (m *Memory) FullDue() bool { return m.fullDue }
+
+// pace sets the next collection after one that left liveAfter, whose trigger finishSweep set. A
+// minor collection's cost follows what was allocated since the last one, so the next comes a young
+// budget later; the trigger a full collection sets is the next full one's (fullAt), which the old
+// cells' growth reaches. The next collection is a full one when the heap has no young budget's room
+// before it: fullAt, the watermark or the room for large cells comes first.
+func (m *Memory) pace(liveAfter uintptr, minor bool) {
+	if !minor {
+		m.fullAt = m.gcNextAt
+	}
+	m.gcNextAt = min(m.gcNextAt, liveAfter+youngBudget, max(m.fullAt, liveAfter))
+	m.fullDue = m.gcNextAt < liveAfter+youngBudget
+}
+
 // IsOld reports whether ref is an old cell: marked in generational mode, in the sealed prefix
 // otherwise.
 func (m *Memory) IsOld(ref Ref) bool {
@@ -48,11 +70,63 @@ func (m *Memory) IsOld(ref Ref) bool {
 	return uintptr(ref) < m.tenureBase
 }
 
-// recordYoung notes that the block [lo, hi) was handed out since the last collection.
+// recordYoung notes that the block [lo, hi) was handed out since the last collection, as part of the
+// last one noted when it follows it.
 func (m *Memory) recordYoung(lo, hi uintptr) {
-	if m.generational {
-		m.young = append(m.young, span{lo, hi})
+	if !m.generational {
+		return
 	}
+	if n := len(m.young); n > 0 {
+		if last := unpackSpan(m.young[n-1]); last.hi == lo {
+			m.young[n-1] = packSpan(last.lo, hi)
+			return
+		}
+	}
+	m.young = append(m.young, packSpan(lo, hi))
+}
+
+// packSpan is [lo, hi) as the young memory is noted (Memory.young), which sorts as numbers by lo: an
+// arena offset and a size each fit 32 bits.
+func packSpan(lo, hi uintptr) uint64 { return uint64(lo)<<32 | uint64(hi-lo) }
+
+// sortSpans sorts the packed spans s by their starts and returns tmp, the buffer it used: the young
+// memory may hold a block for each Go allocation since the last collection, which a comparison sort
+// made a few percent of an allocating program's time, so a large s takes a radix sort of the starts,
+// a byte at a time.
+func sortSpans(s, tmp []uint64) []uint64 {
+	if len(s) < 256 {
+		slices.Sort(s)
+		return tmp
+	}
+	tmp = slices.Grow(tmp[:0], len(s))[:len(s)]
+	src, dst := s, tmp
+	for shift := 32; shift < 64; shift += 8 {
+		var count [257]int
+		for _, x := range src {
+			count[x>>shift&0xff+1]++
+		}
+		if slices.Contains(count[1:], len(src)) {
+			continue // every start has this byte
+		}
+		for i := 1; i < len(count); i++ {
+			count[i] += count[i-1]
+		}
+		for _, x := range src {
+			d := x >> shift & 0xff
+			dst[count[d]] = x
+			count[d]++
+		}
+		src, dst = dst, src
+	}
+	if &src[0] != &s[0] {
+		copy(s, src)
+	}
+	return tmp
+}
+
+func unpackSpan(x uint64) span {
+	lo := uintptr(x >> 32)
+	return span{lo, lo + uintptr(uint32(x))}
 }
 
 // BeginMinor starts a minor collection: unlike BeginCollection, it keeps the marks.
@@ -72,6 +146,7 @@ func (m *Memory) SweepMinor() {
 	*m.StrCursor() = [3]uint64{}
 	m.allocsSinceSweep = 0
 	m.retireLAB()
+	m.clearArenaFree() // sweepSpan rebuilds them
 	liveBefore := m.liveHeap()
 	m.promoteDemoted()
 	var keep []span
@@ -80,7 +155,7 @@ func (m *Memory) SweepMinor() {
 	}
 	m.minor = false
 	m.endCycle(keep)
-	m.finishSweep(liveBefore)
+	m.finishSweep(liveBefore, true)
 }
 
 // youngSpans is what was handed out since the last collection, sorted, overlaps merged: the recorded
@@ -89,33 +164,38 @@ func (m *Memory) SweepMinor() {
 func (m *Memory) youngSpans() []span {
 	s := m.young
 	if f := m.frontier(); f > m.frontierAtGC {
-		s = append(s, span{m.frontierAtGC, f})
+		s = append(s, packSpan(m.frontierAtGC, f))
 	}
-	slices.SortFunc(s, func(a, b span) int {
-		switch {
-		case a.lo < b.lo:
-			return -1
-		case a.lo > b.lo:
-			return 1
-		}
-		return 0
-	})
-	out := s[:0]
+	m.youngTmp = sortSpans(s, m.youngTmp)
+	var out []span
 	for _, x := range s {
+		x := unpackSpan(x)
 		if n := len(out); n > 0 && x.lo <= out[n-1].hi {
 			out[n-1].hi = max(out[n-1].hi, x.hi)
 			continue
 		}
 		out = append(out, x)
 	}
-	m.young = out
+	m.young = s[:0]
+	for _, x := range out {
+		m.young = append(m.young, packSpan(x.lo, x.hi))
+	}
 	return out
 }
 
-// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block, makes the marked
-// ones old, and appends to keep the cells that live unmarked (pinned): they stay young.
+// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block with the free blocks
+// of the arena's lists' classes among them, makes the marked ones old, and appends to keep the cells
+// that live unmarked (pinned), which stay young, and the runs it lists on the arena's lists (freeRun),
+// which stay young memory. The arena's lists start empty (SweepMinor): every block they held lies in
+// the young memory, and is a free block of their classes there.
 func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 	run := uintptr(0) // the block start of the run of dead cells being gathered, or 0
+	end := func(at uintptr) {
+		if run != 0 && m.freeRun(run, at) {
+			keep = append(keep, span{run, at})
+		}
+		run = 0
+	}
 	for off := lo; off < hi; {
 		ref, h, next := m.blockAt(off)
 		if next <= off || next > m.frontier() {
@@ -123,13 +203,20 @@ func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 		}
 		switch {
 		case h.Tag == TagFree:
-			run = m.endRun(run, off)
 			m.clearMarks(off, next) // a stale ref's mark must not make the cell born there old
+			if m.arenaHead(int((next-off)>>3)) == 0 {
+				end(off) // on Go's list, where it stays
+				break
+			}
+			m.freeBytes -= next - off // freeRun counts it again with its run
+			if run == 0 {
+				run = off
+			}
 		case m.IsMarked(ref):
-			run = m.endRun(run, off)
+			end(off)
 			h.GCFlags |= FlagOld
 		case m.IsPinned(ref):
-			run = m.endRun(run, off)
+			end(off)
 			keep = append(keep, span{off, next})
 		default:
 			if run == 0 {
@@ -138,16 +225,8 @@ func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 		}
 		off = next
 	}
-	m.endRun(run, hi)
+	end(hi)
 	return keep
-}
-
-// endRun frees the run of dead cells [run, end), if any, and reports that none is being gathered.
-func (m *Memory) endRun(run, end uintptr) uintptr {
-	if run != 0 {
-		m.freeRun(run, end)
-	}
-	return 0
 }
 
 // endCycle ends a collection in generational mode: the remembered set starts over, as every survivor
@@ -158,7 +237,10 @@ func (m *Memory) endCycle(keep []span) {
 		return
 	}
 	m.clearRemembered()
-	m.young = append(m.young[:0], keep...)
+	m.young = m.young[:0]
+	for _, x := range keep {
+		m.young = append(m.young, packSpan(x.lo, x.hi))
+	}
 	m.frontierAtGC = m.frontier()
 }
 
@@ -195,11 +277,12 @@ func (m *Memory) forget(ref Ref) {
 }
 
 // Unmark unmarks the cell at ref: in generational mode, a cell a runtime keeps from the free-list
-// although it died must not stay old.
+// although it died must not stay old. An old one is demoted: it is young now but lies outside the
+// young memory.
 func (m *Memory) Unmark(ref Ref) {
 	m.clearMark(ref)
 	if h := m.cellAt(uintptr(ref)); h.GCFlags&FlagOld != 0 {
-		h.GCFlags &^= FlagOld
+		h.GCFlags = h.GCFlags&^FlagOld | FlagDemoted
 		m.demoted = append(m.demoted, ref)
 	}
 }
@@ -208,7 +291,8 @@ func (m *Memory) Unmark(ref Ref) {
 // takes back from death.
 func (m *Memory) MakeOld(ref Ref) {
 	m.Mark(ref)
-	m.cellAt(uintptr(ref)).GCFlags |= FlagOld
+	h := m.cellAt(uintptr(ref))
+	h.GCFlags = h.GCFlags&^FlagDemoted | FlagOld
 }
 
 // OldFlagMismatch is the first live cell past the sealed prefix whose FlagOld is not its being old
@@ -273,7 +357,8 @@ func (m *Memory) promoteYoung() []span {
 func (m *Memory) promoteDemoted() {
 	for _, ref := range m.demoted {
 		if m.IsMarked(ref) {
-			m.cellAt(uintptr(ref)).GCFlags |= FlagOld
+			h := m.cellAt(uintptr(ref))
+			h.GCFlags = h.GCFlags&^FlagDemoted | FlagOld
 		}
 	}
 	m.demoted = m.demoted[:0]

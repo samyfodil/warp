@@ -80,10 +80,11 @@ func (m *Memory) BeginCollection() {
 	m.freedSince = 0
 }
 
-// endCollection records the collection that started with liveBefore and left liveAfter.
-func (m *Memory) endCollection(liveBefore, liveAfter uintptr) {
+// endCollection records the collection that started with liveBefore and left liveAfter. The
+// collector's speed is a full collection's: a minor one marks and sweeps only part of liveBefore.
+func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 	now := gcClock()
-	if m.gcBegan != 0 {
+	if m.gcBegan != 0 && !minor {
 		m.gcSpeed.add(float64(liveBefore), float64(now-m.gcBegan))
 	}
 	m.gcBegan, m.gcEnded, m.gcLiveLast = 0, now, liveAfter

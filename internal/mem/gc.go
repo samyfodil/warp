@@ -265,14 +265,14 @@ func (m *Memory) Sweep() {
 	m.sweepBitmap()
 	m.minor = false
 	m.endCycle(keep)
-	m.finishSweep(liveBefore)
+	m.finishSweep(liveBefore, false)
 	m.reducerCollected(m.gcEnded, m.HeapSize())
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
 		oracle.minor = false
 		oracle.endCycle(keep)
-		oracle.finishSweep(liveBefore)
+		oracle.finishSweep(liveBefore, false)
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
 		}
@@ -306,9 +306,11 @@ func (m *Memory) resetLarge() {
 // block the last sweep made, which a whole cycle left free, gives its pages back; one the program
 // reuses at once keeps them, as Go's scavenger keeps what the heap will soon use again. The tail's
 // pages are trimTail's. A sweep that reduces memory gives back the pages of every run, the tail's too.
-func (m *Memory) freeRun(start, end uintptr) {
+// In generational mode a run goes on Go's lists, but a minor sweep puts one of an arena free list's
+// class there and reports it: it stays young memory (sweepSpan), which the inline allocators take.
+func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 	if end == start {
-		return
+		return false
 	}
 	was := *m.cellAt(start)
 	if m.sweepPoison {
@@ -321,7 +323,7 @@ func (m *Memory) freeRun(start, end uintptr) {
 		if m.reduceMemory {
 			m.releasePages(start, end)
 		}
-		return
+		return false
 	}
 	sz := uint32(end - start)
 	flags := flagSwept
@@ -333,8 +335,17 @@ func (m *Memory) freeRun(start, end uintptr) {
 		flags |= flagReleased
 	}
 	*m.cellAt(start) = CellHeader{Tag: TagFree, Size: sz, GCFlags: flags} // one header store; Aux zeroed
-	m.freePush(sz, Ref(start))
+	switch {
+	case !m.generational:
+		m.freePush(sz, Ref(start))
+	case m.minor && m.arenaHead(int(sz>>3)) != 0:
+		m.freePush(sz, Ref(start))
+		listed = true
+	default:
+		m.freePushGo(sz, Ref(start))
+	}
 	m.freeBytes += end - start
+	return listed
 }
 
 // releaseMin is the smallest free run whose pages a sweep gives back to the system, unless it reduces
@@ -451,7 +462,7 @@ func (m *Memory) sweepBitmap() {
 
 // finishSweep is the part of a sweep after the free runs are rebuilt: the bitmap reset, the LAB
 // install, and the pacing decision.
-func (m *Memory) finishSweep(liveBefore uintptr) {
+func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 	// Reset the bitmap for the next cycle: only the words a mark can have set, [heapBase, markHi), so a
 	// young collection does not pay for the arena's high-water mark. A generational memory keeps them:
 	// they are what is old.
@@ -490,9 +501,12 @@ func (m *Memory) finishSweep(liveBefore uintptr) {
 	// The next collection comes when the heap controller says (heapcontrol.go): liveAfter grown by a
 	// factor of the collector's and the mutator's measured speeds, at least youngBudget past it, not
 	// when the arena is 3/4 full, so allocation reuses a warm region instead of walking cold memory.
-	m.endCollection(liveBefore, liveAfter)
+	m.endCollection(liveBefore, liveAfter, minor)
 	m.flushReleases()
 	next := m.nextLimit(liveAfter)
+	if minor {
+		next = liveAfter + youngBudget
+	}
 	// What the trigger lets the program allocate must also fit in the room a cell bigger than the small
 	// classes can be allocated from (the small free blocks take only small cells): a fragmented heap
 	// whose large blocks and frontier run out first fails such an allocation before its live bytes reach
@@ -502,10 +516,11 @@ func (m *Memory) finishSweep(liveBefore uintptr) {
 	m.gcNextAt = min(m.gcHiWater, next)
 	// A futile collection (it reclaimed under 1/8 of what was in use) still buys cap/16 of headroom,
 	// so a retained allocation loop reaches ErrOutOfMemory promptly.
-	if freed*8 < liveBefore {
-		if back := liveAfter + m.cap/16; back > m.gcNextAt {
-			m.gcNextAt = back
-		}
+	if !minor && freed*8 < liveBefore {
+		m.gcNextAt = max(m.gcNextAt, liveAfter+m.cap/16)
+	}
+	if m.generational {
+		m.pace(liveAfter, minor)
 	}
 	m.closeReserve()
 	m.publishLimit(m.bufferEnd()) // pace the inline allocators to the trigger just set

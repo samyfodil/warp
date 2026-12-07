@@ -88,6 +88,10 @@ const (
 	FlagOld        uint8 = 1 << 0 // the cell is old: a store of a young ref into it takes Barrier
 	FlagPinned     uint8 = 1 << 1 // the cell is pinned (Pin); inline code frees no such cell
 	FlagRemembered uint8 = 1 << 2 // old cell already in the remembered set (Barrier dedup)
+	// FlagDemoted marks an old cell Unmark made young in generational mode until it is old again: it
+	// lies outside the young memory, so inline code does not free it and Go frees it onto its own
+	// lists (young.go).
+	FlagDemoted uint8 = 1 << 3
 )
 
 // Free-block flags, in a TagFree cell's GCFlags. flagSwept marks a block a sweep made, or the part of
@@ -198,6 +202,10 @@ type Memory struct {
 
 	gcHiWater uintptr // precomputed heap-used watermark (cap - cap/4) that triggers a collect; see HeapPressure
 	gcNextAt  uintptr // the ACTUAL trigger level: gcHiWater, raised by Sweep to buy headroom (see Sweep's pacing note)
+	// In generational mode, fullAt is the trigger the last full collection set, and fullDue says a
+	// minor collection since left more live than that (FullDue).
+	fullAt  uintptr
+	fullDue bool
 	// The heap controller's measurements (heapcontrol.go): when the collection under way began, when
 	// the last one ended and what it left live, and the collector's and the mutator's speeds.
 	gcBegan, gcEnded  int64
@@ -231,12 +239,14 @@ type Memory struct {
 	remembered []Ref
 
 	// Generational mode (young.go): marks outlive a collection and a marked cell is old. young holds
-	// the blocks Go handed out since the last collection and frontierAtGC the frontier it left; minor
+	// the blocks Go handed out since the last collection (packSpan) and frontierAtGC the frontier it
+	// left; minor
 	// is set between BeginMinor and SweepMinor. demoted holds the old cells Unmark made young since:
 	// they lie outside the young spans, so a collection that marks one again makes it old by this list.
 	generational bool
 	minor        bool
-	young        []span
+	young        []uint64
+	youngTmp     []uint64 // sortSpans' buffer
 	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
@@ -350,6 +360,7 @@ func newMemory(name string, capBytes, maxStack int, reserved bool) *Memory {
 		gcHiWater:       uintptr(capBytes) - uintptr(capBytes)/4,
 		birthMark:       -1,
 		gcNextAt:        min(uintptr(capBytes)-uintptr(capBytes)/4, youngBudget),
+		fullAt:          min(uintptr(capBytes)-uintptr(capBytes)/4, youngBudget),
 		stackBase:       uintptr(nullZone),
 		stackMax:        uintptr(maxStack),
 		tenureBase:      heapBase, // nothing tenured until Tenure seals the prefix
@@ -544,7 +555,6 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 	if m.prefix != 0 {
 		if ref, ok := m.freePopExact(tot32); ok {
 			m.freeBytes -= uintptr(tot32)
-			m.recordYoung(uintptr(ref), uintptr(ref)+total)
 			return m.birth(uintptr(ref), tag, tot32, zero), nil
 		}
 	}
@@ -571,7 +581,6 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
 	if ref, ok := m.freePopExact(tot32); ok {
 		m.freeBytes -= uintptr(tot32)
-		m.recordYoung(uintptr(ref), uintptr(ref)+total)
 		return m.birth(uintptr(ref), tag, tot32, zero), nil
 	}
 
@@ -845,30 +854,76 @@ func (m *Memory) freePush(sz uint32, ref Ref) {
 	}
 }
 
-// freePopExact pops a recycled cell of exactly sz bytes, or (0, false) if none. Small sizes are an
-// array index; a large one scans its class.
-func (m *Memory) freePopExact(sz uint32) (Ref, bool) {
+// freePushGo is freePush onto Go's lists, never the arena's: in generational mode, a block outside
+// the young memory, which the inline allocators must not take.
+func (m *Memory) freePushGo(sz uint32, ref Ref) {
 	if g := sz >> 3; g <= smallGranules {
-		return m.popSmall(int(g))
+		m.free[g] = append(m.free[g], ref)
+		m.freeBits[g>>6] |= uint64(1) << (uint(g) & 63)
+		return
+	}
+	m.freePush(sz, ref)
+}
+
+// freePopExact pops a recycled cell of exactly sz bytes, or (0, false) if none. Small sizes are an
+// array index; a large one scans its class. In generational mode the block is young memory from then
+// on (recordYoung), as one off the arena's lists already is.
+func (m *Memory) freePopExact(sz uint32) (Ref, bool) {
+	if g := int(sz >> 3); g <= smallGranules {
+		if h := m.arenaHead(g); h != 0 && *m.u32At(h) != 0 {
+			return m.popSmall(g)
+		}
+		ref, ok := m.popSmall(g)
+		if ok && m.generational {
+			m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
+			m.refillArena(g)
+		}
+		return ref, ok
 	}
 	c := largeClass(sz)
 	for i, b := range m.freeLarge[c] {
 		if b.size == sz {
-			return m.takeLarge(c, i).ref, true
+			ref := m.takeLarge(c, i).ref
+			m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
+			return ref, true
 		}
 	}
 	return 0, false
 }
 
-// popSmall pops a block of small class g (granules), or (0, false) if none.
+// refillBlocks is the most blocks refillArena moves at a time.
+const refillBlocks = 64
+
+// refillArena moves blocks of class g from Go's list to the arena's when that is empty, in
+// generational mode, where Go's lists hold what lies outside the young memory (freePushGo): the
+// inline allocators, which pop the arena's lists, would otherwise miss each time Go's list has a
+// block they could take. Each becomes young memory, as the inline allocators take it unrecorded.
+func (m *Memory) refillArena(g int) {
+	h := m.arenaHead(g)
+	if h == 0 || *m.u32At(h) != 0 {
+		return
+	}
+	lst := m.free[g]
+	n := max(len(lst)-refillBlocks, 0)
+	for _, ref := range lst[n:] {
+		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(g)<<3)
+		*m.u32At(uintptr(ref) + FreeLinkOff) = *m.u32At(h)
+		*m.u32At(h) = uint32(ref)
+	}
+	m.free[g] = lst[:n]
+}
+
+// popSmall pops a block of small class g (granules), or (0, false) if none: from the arena's list
+// when it keeps the class, and in generational mode then from Go's (freePushGo).
 func (m *Memory) popSmall(g int) (Ref, bool) {
 	if h := m.arenaHead(g); h != 0 {
-		ref := *m.u32At(h)
-		if ref == 0 {
+		if ref := *m.u32At(h); ref != 0 {
+			*m.u32At(h) = *m.u32At(uintptr(ref) + FreeLinkOff)
+			return Ref(ref), true
+		}
+		if !m.generational {
 			return 0, false
 		}
-		*m.u32At(h) = *m.u32At(uintptr(ref) + FreeLinkOff)
-		return Ref(ref), true
 	}
 	lst := m.free[g]
 	if n := len(lst); n > 0 {
@@ -880,7 +935,7 @@ func (m *Memory) popSmall(g int) (Ref, bool) {
 
 // arenaHead is the arena offset of class g's free list's head when the arena keeps that list, else 0.
 func (m *Memory) arenaHead(g int) uintptr {
-	if m.freeArena == 0 || m.generational || g < FreeArenaMin || g > FreeArenaMax {
+	if m.freeArena == 0 || g < FreeArenaMin || g > FreeArenaMax {
 		return 0
 	}
 	return m.freeArena + 4*uintptr(g-FreeArenaMin)
@@ -928,14 +983,15 @@ func (m *Memory) birthLogWord(off uintptr) *uint64 {
 }
 
 // SetInlineFree lets inline code free cells, or stops it: while on, it may free a young cell (one
-// at or past the tenure base) whose block is of an arena free list's class and that is not pinned,
-// as Free does, putting it on that list. Without a births log it does nothing.
+// at or past the tenure base) whose block is of an arena free list's class and whose header has no
+// flag (not old, pinned or demoted), as Free does, putting it on that list. Without a births log it
+// does nothing.
 func (m *Memory) SetInlineFree(on bool) {
 	if m.freeArena == 0 {
 		return
 	}
 	floor := ^uint64(0)
-	if on && !m.generational {
+	if on {
 		floor = uint64(m.tenureBase)
 	}
 	*m.birthLogWord(BirthLogFreeFloor) = floor
@@ -976,11 +1032,13 @@ func (m *Memory) Free(ref Ref) {
 		m.Unpin(ref)
 		return
 	}
+	outside := false
 	if m.generational {
 		if h.GCFlags&FlagRemembered != 0 {
 			m.forget(ref)
 		}
 		m.clearMark(ref)
+		outside = h.GCFlags&(FlagOld|FlagDemoted) != 0
 	}
 	sz := h.Size
 	h.Tag = TagFree
@@ -992,7 +1050,15 @@ func (m *Memory) Free(ref Ref) {
 		sz += uint32(m.prefix)
 		*m.cellAt(uintptr(ref)) = CellHeader{Tag: TagFree, Size: sz}
 	}
-	m.freePush(sz, ref)
+	switch {
+	case !outside:
+		m.freePush(sz, ref)
+	case m.arenaHead(int(sz>>3)) != 0:
+		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
+		m.freePush(sz, ref)
+	default:
+		m.freePushGo(sz, ref)
+	}
 	m.freeBytes += uintptr(sz)
 	m.freedSince += uintptr(sz)
 	if atomic.LoadUint32(&m.attnReq)&AttnGC != 0 {
@@ -1277,6 +1343,11 @@ func (m *Memory) Barrier(ref Ref) {
 		h.GCFlags |= FlagRemembered
 		m.remembered = append(m.remembered, ref)
 	}
+}
+
+// NeedsBarrier reports whether Barrier remembers the cell at ref: it is old and not yet remembered.
+func (m *Memory) NeedsBarrier(ref Ref) bool {
+	return m.cellAt(uintptr(ref)).GCFlags&(FlagOld|FlagRemembered) == FlagOld
 }
 
 // Remembered returns the old cells stored into since the last collection — the marker's extra

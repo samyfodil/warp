@@ -49,7 +49,7 @@ func TestHeapControllerMeasures(t *testing.T) {
 	m := New(64<<20, 1<<16)
 	m.BeginCollection()
 	time.Sleep(time.Millisecond)
-	m.endCollection(4<<20, 1<<20)
+	m.endCollection(4<<20, 1<<20, false)
 	if m.gcSpeed.n != 1 || m.mutSpeed.n != 0 {
 		t.Fatalf("first collection: %d collector and %d mutator samples, want 1 and 0", m.gcSpeed.n, m.mutSpeed.n)
 	}
