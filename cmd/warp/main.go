@@ -108,6 +108,7 @@ func jsMain(args []string) int {
 		tier2    = fs.String("tier2", "", "with -tier aot or jit, compile hot functions again with this second-tier compiler (relink; default: none)")
 		shapes   = fs.Bool("shapes", false, "give objects hidden classes (docs/45; off by default)")
 		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
+		gen      = fs.Bool("gen", false, "collect JavaScript garbage by generations (docs/82; off by default; Python always does)")
 		bigPages = fs.Bool("largepages", false, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory")
 	)
 	fs.Usage = func() {
@@ -120,7 +121,7 @@ func jsMain(args []string) int {
 		hugeTextLater()
 	}
 	if *asNode {
-		return mainNode(*evalSrc, *asModule, *doPrint, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, fs.Args())
+		return mainNode(*evalSrc, *asModule, *doPrint, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, *gen, fs.Args())
 	}
 	if rest := fs.Args(); *evalSrc == "" && len(rest) > 0 && (*outPath != "" || isPython(rest[0])) {
 		if *outPath != "" {
@@ -178,6 +179,9 @@ func jsMain(args []string) int {
 	if *jitStats {
 		opts = append(opts, jsruntime.WithHandoffCensus())
 	}
+	if *gen {
+		opts = append(opts, jsruntime.WithGenerational())
+	}
 
 	var code int
 	if filepath.Ext(name) == ".wjs" {
@@ -195,7 +199,7 @@ func jsMain(args []string) int {
 }
 
 // mainNode is main for -node. The flags that shape a plain script run do not apply to a node program.
-func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, cacheDir string, perfMap bool, tier2 string, shapes, jitStats bool, args []string) int {
+func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, cacheDir string, perfMap bool, tier2 string, shapes, jitStats, gen bool, args []string) int {
 	if evalSrc != "" || asModule || doPrint {
 		fmt.Fprintln(os.Stderr, "warp: -node runs a file; it does not take -e, -m or -print")
 		return exitUsage
@@ -229,6 +233,9 @@ func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, c
 	}
 	if jitStats {
 		opts = append(opts, js.WithHandoffCensus())
+	}
+	if gen {
+		opts = append(opts, js.WithGenerational())
 	}
 	code, err := runNode(args[0], args[1:], memMiB, opts)
 	if err != nil {
