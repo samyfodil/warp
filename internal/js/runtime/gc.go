@@ -232,6 +232,11 @@ func (vm *VM) markRootSet() {
 		if r := uint32(st.React); r != 0 {
 			vm.markReaction(r)
 		}
+		// The handler stack an await's resume set aside, which only the drain holds while the body
+		// runs, as an async call's charge holds its caller's (markAsyncCharge).
+		if s := uint32(st.HStack); s != 0 {
+			vm.mem.Mark(mem.Ref(s))
+		}
 	}
 	for _, c := range vm.livePromCells {
 		vm.markReachable(vm.promiseObj(c))

@@ -723,3 +723,86 @@ function run(n) { outer(n); }`, true, false, false, map[string]HostFunc{
 		t.Fatal("no collection ran within the drain")
 	}
 }
+
+// A host function called in place from an async body the drain resumed may start another async
+// function, whose first step runs in a drain nested in the first. That drain sets the resumed body's
+// handler stack aside, which nothing in the arena holds while the step runs, nor after the step exits
+// to Go and runs on there, and a collection in either keeps it: the body's try catches through it
+// afterwards.
+//
+// Ablate: drop the HStack mark from the drains' roots in markRootSet (the first case), or the hold in
+// finishDrainedAwait (the second) — the collection frees the stack, and the throw unwinds through
+// the swept cell.
+func TestDrainKeepsCallerHandlers(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	for _, tc := range []struct {
+		name, inner string
+		drains      int // the drains running at the collection
+	}{
+		{"in the nested drain", `async function inner(i) { try { collectNow(); } catch (e) {} await 0; return i; }`, 2},
+		{"after it", `function slow(o) { with (o) { return collectNow(), k; } }
+async function inner(i) { try { slow({ k: i }); } catch (e) {} await 0; return i; }`, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inCall, seen := false, 0
+			v := asyncHostVM(t, `var out = 0;
+`+tc.inner+`
+async function outer(n) {
+	for (var i = 0; i < n; i++) {
+		await 0;
+		try { callInner(i); throw i; } catch (e) { out += e; }
+	}
+}
+function run(n) { outer(n); }`, true, false, false, map[string]HostFunc{
+				"collectNow": func(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+					for !vm.mem.HeapPressure() {
+						if _, err := vm.mem.Alloc(value.TagElements, 1<<12); err != nil {
+							return value.Undefined, err
+						}
+					}
+					before := vm.gcCycles
+					vm.LeaveHostCall()
+					vm.CollectIfPressured()
+					vm.ReenterHostCall()
+					if vm.gcCycles != before && inCall && len(vm.drains) == tc.drains {
+						seen++
+					}
+					return value.Undefined, nil
+				},
+				"callInner": func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+					inner, err := vm.getMember(vm.GlobalThis().Ref(), "inner")
+					if err != nil {
+						return value.Undefined, err
+					}
+					vm.LeaveHostCall()
+					inCall = true
+					p, err := vm.Call(inner, value.Undefined, args)
+					inCall = false
+					vm.ReenterHostCall()
+					return p, err
+				},
+			})
+			v.mem.SetSweepPoison(true)
+			run, err := v.getMember(v.GlobalThis().Ref(), "run")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := v.Call(run, value.Undefined, []value.Value{value.Number(30)}); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.RunJobs(); err != nil {
+				t.Fatal(err)
+			}
+			out, err := v.getMember(v.GlobalThis().Ref(), "out")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out != value.Number(435) {
+				t.Fatalf("out = %v, want 435", v.ToString(out))
+			}
+			if seen == 0 {
+				t.Fatalf("no collection ran with %d drains running", tc.drains)
+			}
+		})
+	}
+}

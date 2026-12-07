@@ -18,7 +18,8 @@ type DrainState struct {
 	Realm  uint64
 	Result [2]uint64
 	// An await's resume (value.ReactAsync, drain_await_<arch>.h): the frame that charges the activation
-	// to the call stack and the handler stack's cell ref at the entry, HSP its word.
+	// to the call stack, and the cell ref of the handler stack running at the entry, which the resume
+	// sets aside until its park or return puts it back (zero otherwise), HSP its word.
 	Acct   uint64
 	HStack uint64
 	// An async function's first step instead of the queue's jobs: the reaction Go made for its first

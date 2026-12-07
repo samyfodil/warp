@@ -595,7 +595,7 @@ type VM struct {
 	//   - drains: the states of the jitcore.DrainJobs calls running. Each names the record its machine
 	//     code took off the queue (DrainState.React), whose handler or async body a host call made in
 	//     place may collect under: an await's resume runs in its generator's heap frame, which only the
-	//     record reaches.
+	//     record reaches, and the handler stack the resume set aside (DrainState.HStack).
 	liveReacts    []uint32
 	livePromCells []uint32
 	drains        []*jitcore.DrainState

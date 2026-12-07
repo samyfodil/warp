@@ -69,14 +69,15 @@ func (vm *VM) drainUnwatched() bool {
 // drainJobs is jitcore.DrainJobs, an entry that catches no panic out of a fast variant's call its
 // code makes (enterCaught): each call catches its own. While it runs, the record it took off the
 // queue is a root (vm.drains); the one a previous call left is not, since a collection since may have
-// freed it. Its frames are native frames on the stack, as the driver's: a collection a host call
-// made in place starts meanwhile walks them through the exit stack, and the async calls they made
-// through their charges, or waits.
+// freed it, and neither is the handler stack a previous call's resume set aside (DrainState.HStack).
+// Its frames are native frames on the stack, as the driver's: a collection a host call made in place
+// starts meanwhile walks them through the exit stack, and the async calls they made through their
+// charges, or waits.
 func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
 	at, entryFn := vm.fastCatchAt, vm.fastEntryFn
 	vm.fastCatchAt, vm.fastEntryFn = 0, 0
 	nested := vm.fastNest()
-	st.React = 0
+	st.React, st.HStack = 0, 0
 	vm.drains = append(vm.drains, st)
 	vm.loweredDepth++
 	r := jitcore.DrainJobs(arena, st)
@@ -196,7 +197,7 @@ func (vm *VM) finishDrained(react uint32, st *jitcore.DrainState, exited bool) e
 // finishDrainedAwait finishes the await's resume react that DrainJobs handed back. A body that exited
 // runs on in the driver to its next park, return or throw, as stepFrame runs it, with the state
 // stepFrame keeps in Go, which the resume in machine code did not make: the handler stack it swapped
-// in pinned, the generator current and rooted. A body parked at an await whose operand machine code
+// in pinned, the one it set aside held, the generator current and rooted. A body parked at an await whose operand machine code
 // does not take (DrainState.Result) awaits it here; a result it does not settle resolves the result
 // promise here.
 func (vm *VM) finishDrainedAwait(react uint32, st *jitcore.DrainState, exited bool) error {
@@ -220,6 +221,7 @@ func (vm *VM) finishDrainedAwait(react uint32, st *jitcore.DrainState, exited bo
 		vm.adoptKernelRealm()
 	}
 	saved := handlerState{stack: uint32(st.HStack), sp: uint32(st.HSP), cap: uint32(st.HSP >> 32)}
+	saved.held = vm.holdStack(saved.stack)
 	vm.mem.Pin(mem.Ref(vm.handlerStack()))
 	savedGen, savedKind := vm.curGen, vm.suspendKind
 	vm.curGen, vm.suspendKind = gen, suspendNone

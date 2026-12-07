@@ -265,6 +265,7 @@ reaches some of them too.
 | site | what was lost | fix |
 |------|---------------|-----|
 | drainJobs | machine code ran outside loweredDepth, so a collection a host call made in place skipped the parked frames and the charges of the async calls they made, and freed the callee's heap frame | the drain counts in loweredDepth, as the driver does |
+| drain_await, finishDrainedAwait | the handler stack running when an await's resume began, which the resume sets aside in DrainState.HStack, and Go in a local after the body exits to it: an async function's first step nested in a resumed body's in-place host call sets the body's stack aside | the drain's roots mark it until the resume puts it back, which clears it; finishDrainedAwait holds it |
 | evaluateImportCall | import()'s promise, held only in Go while the specifier's ToString or a host hook runs JS | livePromCells holds it until the call returns it |
 | HeapGraph, QueryObjects | the walk cleared the marks, which in generational mode are the old cells | it saves the marks and restores them |
 | the test262 harness's `$262.IsHTMLDDA` | the call handler's host-table entry, freed with the handler's cell | a host root |

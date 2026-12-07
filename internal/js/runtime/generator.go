@@ -256,12 +256,15 @@ type handlerState struct {
 // holdHandlers pins the active handler stack, which Go is about to keep aside, when nothing pinned it:
 // one machine code made (an async body's, handAsyncCall) is rooted only while it is the active one.
 // It reports whether it pinned it.
-func (vm *VM) holdHandlers() bool {
-	s := mem.Ref(vm.handlerStack())
-	if s == 0 || vm.mem.IsPinned(s) {
+func (vm *VM) holdHandlers() bool { return vm.holdStack(vm.handlerStack()) }
+
+// holdStack pins handler stack s, which Go is about to keep aside, when nothing pinned it, and
+// reports whether it did.
+func (vm *VM) holdStack(s uint32) bool {
+	if s == 0 || vm.mem.IsPinned(mem.Ref(s)) {
 		return false
 	}
-	vm.mem.Pin(s)
+	vm.mem.Pin(mem.Ref(s))
 	return true
 }
 

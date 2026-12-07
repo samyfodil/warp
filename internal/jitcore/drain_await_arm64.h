@@ -192,6 +192,7 @@ awgive:
 	MOVD R9, const_hkHandlerSP(R1)
 	MOVD const_hkDrainHStack(R20), R9
 	MOVW R9, const_hkHandlerStack(R1)
+	MOVD ZR, const_hkDrainHStack(R20)
 	MOVD const_hkDrainAcct(R20), R9
 	MOVD R9, const_hkStackSP(R1)
 	LDP  const_hkScratch2(R1), (R21, R22)

@@ -194,6 +194,7 @@ awgive:
 	MOVQ DX, const_hkHandlerSP(SI)
 	MOVQ const_hkDrainHStack(R13), DX
 	MOVL DX, const_hkHandlerStack(SI)
+	MOVQ $0, const_hkDrainHStack(R13)
 	MOVQ const_hkDrainAcct(R13), DX
 	MOVQ DX, const_hkStackSP(SI)
 	MOVOU const_hkScratch2(SI), X1
