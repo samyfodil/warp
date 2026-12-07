@@ -53,12 +53,8 @@ func (fc *funcCompiler) markLenOnlyLocals(body []ast.Stmt) {
 		return
 	}
 
-	sc := &lenLocalScanner{
-		strCount:    map[string]int{},
-		lengthReads: map[string]int{},
-		declInit:    map[string]ast.Expr{},
-		declCount:   map[string]int{},
-	}
+	sc := newLenLocalScanner()
+	defer sc.free()
 	for _, s := range body {
 		sc.node(s)
 	}

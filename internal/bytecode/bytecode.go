@@ -1386,6 +1386,15 @@ type opInfo struct {
 	form opForm
 }
 
+// opForms is each opcode's form from ops, formNone for an unassigned one: indexed rather than hashed
+// for the checks that run per instruction.
+var opForms = func() (f [NumOps]opForm) {
+	for op, info := range ops {
+		f[op] = info.form
+	}
+	return f
+}()
+
 var ops = map[Op]opInfo{
 	OpNop:                 {"NOP", formNone},
 	OpLoadConst:           {"LOADCONST", formLoadConst},
@@ -1780,7 +1789,10 @@ func (op Op) Lang() Lang {
 // HasTarget reports whether op's operand A is a branch target (read with TargetAt): a jump, a
 // conditional or fused compare-and-branch, or a handler install.
 func (op Op) HasTarget() bool {
-	switch ops[op].form {
+	if int(op) >= NumOps {
+		return false
+	}
+	switch opForms[op] {
 	case formJump, formCondJump, formCmpJump, formPushHandler:
 		return true
 	}

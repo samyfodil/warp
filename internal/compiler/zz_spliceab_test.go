@@ -253,17 +253,6 @@ func newABSpliceScanner() *abSpliceScanner {
 	}
 }
 
-func newSpliceScanner() *spliceScanner {
-	return &spliceScanner{
-		strCount:  map[string]int{},
-		callCount: map[string]int{},
-		calls:     map[string][]*ast.CallExpr{},
-		declCnt:   map[string]int{},
-		funcLit:   map[string]*ast.FuncLit{},
-		other:     map[string]bool{},
-	}
-}
-
 // ---------------------------------------------------------------------------------------------
 // AB #4: countSpliceCalls / countSpliceCallsVal
 // ---------------------------------------------------------------------------------------------

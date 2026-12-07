@@ -89,6 +89,7 @@ func (fc *funcCompiler) markSRALocals(body []ast.Stmt, paramNames []string) {
 	}
 	factories := fc.sraFactories()
 	sc := newSRAScanner(nil)
+	defer func() { sc.free() }()
 	sc.factories = factories
 	for _, s := range body {
 		sc.node(s)
@@ -123,6 +124,7 @@ func (fc *funcCompiler) markSRALocals(body []ast.Stmt, paramNames []string) {
 		})
 	}
 	if len(fc.sinkLocals) > 0 {
+		sc.free()
 		sc = newSRAScanner(fc.sinkLocals)
 		sc.factories = factories
 		for _, s := range body {
@@ -563,26 +565,6 @@ func sraSinkSet(sc *sraScanner, ok func(name string) bool) map[string]bool {
 		out[name] = true
 	}
 	return out
-}
-
-// newSRAScanner returns an empty scanner; sinks (may be nil) are the write-only locals of the body.
-func newSRAScanner(sinks map[string]bool) *sraScanner {
-	return &sraScanner{
-		strCount:    map[string]int{},
-		accCount:    map[string]int{},
-		accesses:    map[string][]sraAccess{},
-		litDeclCnt:  map[string]int{},
-		literal:     map[string]ast.Expr{},
-		other:       map[string]bool{},
-		arrDeclCnt:  map[string]int{},
-		arrLen:      map[string]int{},
-		arrDecl:     map[string]*ast.VarDecl{},
-		varDecl:     map[string]int{},
-		plainAssign: map[string]int{},
-		declared:    map[string]bool{},
-		factoryCall: map[string]*ast.CallExpr{},
-		sinks:       sinks,
-	}
 }
 
 // expr walks an expression, recognizing a static field read (`p.key` / `p[i]`) or write (`p.key = v`)

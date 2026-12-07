@@ -139,14 +139,8 @@ func (fc *funcCompiler) markSpliceLocals(body []ast.Stmt, paramNames []string, c
 	// or reassign, which the counting invariant cannot see, so a NAMED splice-local at script scope is
 	// escape-unsound. An IIFE callee is never bound to a name, so the IIFE loop runs at ANY scope (its own
 	// vars hoist to <main>-frame register slots while its free vars resolve to globals).
-	sc := &spliceScanner{
-		strCount:  map[string]int{},
-		callCount: map[string]int{},
-		calls:     map[string][]*ast.CallExpr{},
-		declCnt:   map[string]int{},
-		funcLit:   map[string]*ast.FuncLit{},
-		other:     map[string]bool{},
-	}
+	sc := newSpliceScanner()
+	defer sc.free()
 	for _, s := range body {
 		sc.node(s)
 	}
@@ -824,14 +818,8 @@ func (fc *funcCompiler) spliceNestedClosures(fn *ast.FuncLit, depth int) (map[st
 	// every string occurrence of name (strCount), every recognized direct call `name(args)` (callCount,
 	// calls), the single FuncLit declaration (declCnt, funcLit), and any other nested-function/class-bound
 	// name (other) — plus the sawWith/sawEval whole-pass bail.
-	sc := &spliceScanner{
-		strCount:  map[string]int{},
-		callCount: map[string]int{},
-		calls:     map[string][]*ast.CallExpr{},
-		declCnt:   map[string]int{},
-		funcLit:   map[string]*ast.FuncLit{},
-		other:     map[string]bool{},
-	}
+	sc := newSpliceScanner()
+	defer sc.free()
 	for _, s := range fn.Body {
 		sc.node(s)
 	}

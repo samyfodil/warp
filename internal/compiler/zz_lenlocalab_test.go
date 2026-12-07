@@ -38,15 +38,6 @@ func newABLenLocalScanner() *abLenLocalScanner {
 	}
 }
 
-func newLenLocalScanner() *lenLocalScanner {
-	return &lenLocalScanner{
-		strCount:    map[string]int{},
-		lengthReads: map[string]int{},
-		declInit:    map[string]ast.Expr{},
-		declCount:   map[string]int{},
-	}
-}
-
 func (sc *abLenLocalScanner) expr(e ast.Expr) {
 	if e == nil {
 		return
