@@ -1148,7 +1148,7 @@ func (vm *VM) reSubjectOfMode(v value.Value, scratch bool) (*reSubject, error) {
 			}
 		}
 	}
-	s, err := vm.toStringErr(v)
+	s, err := vm.reSubjectText(v)
 	if err != nil {
 		return nil, err
 	}

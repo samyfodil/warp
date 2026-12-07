@@ -7,6 +7,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -564,7 +565,7 @@ func (vm *VM) newSubjectMode(v value.Value, s string, scratch bool) (*reSubject,
 		vm.reLastSubj = reSubject{bytes: s, dec: d}
 		vm.reSubjRingAdd(s, nil)
 	} else {
-		units, err := vm.reDecode(make([]uint16, 0, len(s)), s)
+		units, err := vm.reDecode(nil, s)
 		if err != nil {
 			return nil, err
 		}
@@ -583,8 +584,10 @@ func (vm *VM) newSubjectMode(v value.Value, s string, scratch bool) (*reSubject,
 const reDecodeBlock = 1 << 16
 
 // reDecode is wtf8.AppendDecode(units, s), polling after each reDecodeBlock bytes: a subject of
-// hundreds of MB takes seconds. Each block ends where a character starts.
+// hundreds of MB takes seconds. Each block ends where a character starts. The room for every unit
+// is made first, so no block grows the buffer by a copy of what came before it.
 func (vm *VM) reDecode(units []uint16, s string) ([]uint16, error) {
+	units = slices.Grow(units, len(s))
 	for len(s) > reDecodeBlock {
 		k := reDecodeBlock
 		for s[k]&0xC0 == 0x80 {
@@ -597,6 +600,43 @@ func (vm *VM) reDecode(units []uint16, s string) ([]uint16, error) {
 		}
 	}
 	return wtf8.AppendDecode(units, s), nil
+}
+
+// reSubjectText is ToString(v) for a subject, a String's bytes copied out with reCopy.
+func (vm *VM) reSubjectText(v value.Value) (string, error) {
+	p, err := vm.toPrimitiveErr(v, hintString)
+	if err != nil {
+		return "", err
+	}
+	if p.IsString() {
+		return vm.reCopy(p.Ref())
+	}
+	return vm.toStringErr(p)
+}
+
+// reCopy is the bytes of string ref copied out of the arena, polling after each reDecodeBlock: tens
+// of MB take a large share of a deadline to copy on a slow machine, most of it the faults of the new
+// string's pages, which the Builder leaves for the copy to touch rather than zeroing them first.
+func (vm *VM) reCopy(ref uint32) (string, error) {
+	flat, err := vm.flattenStr(ref)
+	if err != nil {
+		return "", err
+	}
+	s := vm.mem.ViewString(flat)
+	if len(s) <= reDecodeBlock {
+		return strings.Clone(s), nil
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for {
+		b.WriteString(s[b.Len():min(b.Len()+reDecodeBlock, len(s))])
+		if b.Len() == len(s) {
+			return b.String(), nil
+		}
+		if err := vm.pollBy(builtinPollEvery); err != nil {
+			return "", err
+		}
+	}
 }
 
 // subjectValue is S as a JS value, allocated on first use — a subject that never matches never pays
@@ -1243,7 +1283,7 @@ func hostRegExpMatch(vm *VM, this value.Value, args []value.Value) (value.Value,
 	if !this.IsObjectLike() {
 		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.match] called on a non-object")
 	}
-	s, err := vm.toStringErr(arg(args, 0))
+	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1307,7 +1347,7 @@ func hostRegExpSearch(vm *VM, this value.Value, args []value.Value) (value.Value
 	if !this.IsObjectLike() {
 		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.search] called on a non-object")
 	}
-	s, err := vm.toStringErr(arg(args, 0))
+	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1353,7 +1393,7 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 	if v, ok, err := vm.reSimpleReplace(this, arg(args, 0), arg(args, 1)); ok || err != nil {
 		return v, err
 	}
-	s, err := vm.toStringErr(arg(args, 0))
+	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1710,7 +1750,7 @@ func hostRegExpSplit(vm *VM, this value.Value, args []value.Value) (value.Value,
 		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.split] called on a non-object")
 	}
 	rx := this
-	s, err := vm.toStringErr(arg(args, 0))
+	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2031,7 +2071,11 @@ func regExpStringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.
 	// The iterated string lives in the iterator's own slot, so it is already S: newSubject reuses that
 	// exact cell and no match in the iteration ever copies it.
 	strVal := vm.readBox(strBox)
-	sub, err := vm.newSubject(strVal, vm.strContentBE(strVal.Ref()))
+	s, err := vm.reCopy(strVal.Ref())
+	if err != nil {
+		return value.Undefined, err
+	}
+	sub, err := vm.newSubject(strVal, s)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2083,7 +2127,7 @@ func hostRegExpMatchAll(vm *VM, this value.Value, args []value.Value) (value.Val
 	if !this.IsObjectLike() {
 		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.matchAll] called on a non-object")
 	}
-	s, err := vm.toStringErr(arg(args, 0))
+	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
