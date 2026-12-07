@@ -62,6 +62,45 @@ func (r *Runtime) minor() {
 	r.collect(true)
 }
 
+// callProgram runs src as an embedded runtime's program, then calls the function run it defines and
+// closes the runtime. It returns what the program printed and the runtime's statistics of the call.
+func callProgram(t *testing.T, src string, opts Options) (string, *Runtime, Stats) {
+	t.Helper()
+	art, err := compiler.CompileWith(src, "t.py", testLoader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out progOut
+	opts.Out, opts.Host = &out, hostos.Real()
+	r, err := New(art, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.StartEmbedded(); err != nil {
+		t.Fatal(err)
+	}
+	main, err := r.Main()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := r.GetAttr(main, "run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := r.Stats
+	if _, err := r.Call(run, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	st := r.Stats
+	st.MinorCollections -= before.MinorCollections
+	st.Verified -= before.Verified
+	st.Remembered -= before.Remembered
+	if err := r.Close(nil); err != nil {
+		t.Fatal(err)
+	}
+	return out.String(), r, st
+}
+
 // A young string only an old list holds survives minor collections when it was stored through the
 // barrier, and the check of a minor collection reports it when it was not.
 func TestYoungStoreBarrier(t *testing.T) {
@@ -187,7 +226,7 @@ o, d, g = O(), {}, None
 o.x = None
 for i in range(6000):
     d[i] = None
-def run(vals):
+def run():
     global g
     live = []
     for i in range(len(vals)):
@@ -206,43 +245,13 @@ gc.collect()
 	for _, native := range []bool{false, true} {
 		for _, val := range []string{"i", "str(i)"} {
 			t.Run(fmt.Sprintf("native=%v/%s", native, val), func(t *testing.T) {
-				art, err := compiler.CompileWith(src(val), "stores.py", testLoader)
-				if err != nil {
-					t.Fatal(err)
-				}
-				var out progOut
-				r, err := New(art, Options{Out: &out, Host: hostos.Real(), GCStressVerify: true, NativeEager: native})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := r.StartEmbedded(); err != nil {
-					t.Fatal(err)
-				}
-				main, err := r.Main()
-				if err != nil {
-					t.Fatal(err)
-				}
-				run, err := r.GetAttr(main, "run")
-				if err != nil {
-					t.Fatal(err)
-				}
-				vals, err := r.GetAttr(main, "vals")
-				if err != nil {
-					t.Fatal(err)
-				}
-				minors, rem, checked := r.Stats.MinorCollections, r.Stats.Remembered, r.Stats.Verified
-				if _, err := r.Call(run, []Value{vals}, nil, nil); err != nil {
-					t.Fatal(err)
-				}
-				minors, rem, checked = r.Stats.MinorCollections-minors, r.Stats.Remembered-rem, r.Stats.Verified-checked
-				if err := r.Close(nil); err != nil {
-					t.Fatal(err)
-				}
-				if got := out.String(); got != "5999 5999 5999 0 6000\n" {
+				got, _, st := callProgram(t, src(val), Options{GCStressVerify: true, NativeEager: native})
+				if got != "5999 5999 5999 0 6000\n" {
 					t.Fatalf("got %q", got)
 				}
-				if minors < 5 || checked < minors {
-					t.Fatalf("%d minor collections, %d checked", minors, checked)
+				minors, rem := st.MinorCollections, st.Remembered
+				if minors < 5 || st.Verified < minors {
+					t.Fatalf("%d minor collections, %d checked", minors, st.Verified)
 				}
 				if ints := val == "i"; ints && rem > minors/2 || !ints && rem < 2*minors {
 					t.Fatalf("%d cells remembered over %d minor collections", rem, minors)
@@ -550,10 +559,11 @@ func TestYoungNativeStores(t *testing.T) {
 	src := `import gc
 class O:
     pass
-def run(o, l, d, keep, strs):
+def stores(o, l, d, keep, strs):
     box = None
     def get():
         return box
+    live = []
     for i in range(len(keep)):
         o.x = keep[i]
         o.y = strs[i]
@@ -562,20 +572,21 @@ def run(o, l, d, keep, strs):
         d['k'] = keep[i]
         d['s'] = strs[i]
         box = keep[i]
-        t = [i, i]
+        live.append([i, i])
     return get()
+def run():
+    print(stores(o, l, d, keep, strs), o.x, o.y, l, d)
 o, l, d = O(), [None, None], {'k': None, 's': None}
 o.x = o.y = None
 keep, strs = [[i] for i in range(` + strconv.Itoa(n) + `)], [str(i) for i in range(` + strconv.Itoa(n) + `)]
 gc.collect()
-print(run(o, l, d, keep, strs), o.x, o.y, l, d)
 `
-	got, r := runOptsProgram(t, "stores.py", src, Options{GCStressVerify: true, NativeEager: true, CallStats: true}, nil)
+	got, r, st := callProgram(t, src, Options{GCStressVerify: true, NativeEager: true, CallStats: true})
 	if want := "[2999] [2999] 2999 [[2999], '2999'] {'k': [2999], 's': '2999'}\n"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if r.Stats.MinorCollections < 5 || r.Stats.Verified < r.Stats.MinorCollections {
-		t.Fatalf("%d minor collections, %d checked", r.Stats.MinorCollections, r.Stats.Verified)
+	if st.MinorCollections < 5 || st.Verified < st.MinorCollections {
+		t.Fatalf("%d minor collections, %d checked", st.MinorCollections, st.Verified)
 	}
 	stores := 0
 	for key, c := range r.Stats.OpHandoffs {
