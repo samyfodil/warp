@@ -21,8 +21,8 @@ const (
 )
 
 // mutating is d for a kernel that stores into a container in argument arg, an object cell of one of
-// kinds: run from machine code it declines a container in the sealed prefix (mem.HdrPyTenureBase),
-// which the builtin's Go entry stores into through the write barrier (mem.Barrier).
+// kinds: run from machine code it declines an old container the remembered set does not hold, which
+// the builtin's Go entry stores into through the write barrier (mem.Barrier).
 func mutating(d kbuild.Def, arg int, kinds ...uint64) kbuild.Def {
 	build := d.Build
 	d.Mutates = true
@@ -34,8 +34,7 @@ func mutating(d kbuild.Def, arg int, kinds ...uint64) kbuild.Def {
 				is = b.Or2(is, b.Eq(x.Kind, b.Const(k)))
 			}
 			b.If(is, func() {
-				sealed := b.Load32(b.Const(0), int32(mem.HdrPyTenureBase))
-				b.If(b.LtU(b.And(x.Payload, b.Const(0xffffffff)), sealed), b.Decline)
+				b.If(needsBarrier(b, b.And(x.Payload, b.Const(0xffffffff))), b.Decline)
 			})
 		})
 		build(b)

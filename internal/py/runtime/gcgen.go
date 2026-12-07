@@ -70,9 +70,9 @@ func (r *Runtime) youngDue() bool {
 // less objects that died since, so a program whose objects die by count collects nothing.
 func (r *Runtime) youngCount() int { return max(len(r.m.Births())-r.youngDied(), 0) }
 
-// autoGC is a collection a safe point found due. The heap's pressure is a full collection (which,
-// with gc disabled, frees only what died by count; under the stress option with generations, a minor
-// one but every stressGenFullEvery-th); otherwise the oldest generation over its threshold is
+// autoGC is a collection a safe point found due. The heap's pressure is a minor collection when one
+// is due (minorDue), else a full one (which, with gc disabled, frees only what died by count);
+// otherwise the oldest generation over its threshold is
 // collected, generation 2 only once what would move there is a quarter of what is there
 // (gc_collect_generations).
 func (r *Runtime) autoGC() {
@@ -82,9 +82,9 @@ func (r *Runtime) autoGC() {
 	r.gcAuto = true
 	defer func() { r.gcAuto = false }()
 	if r.opts.GCStress || r.m.HeapPressure() {
-		r.stressMinor = r.stressMinorDue()
+		r.minorNext = r.minorDue()
 		r.collectGen(2)
-		r.stressMinor = false
+		r.minorNext = false
 		return
 	}
 	if !r.youngDue() {

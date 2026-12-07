@@ -20,6 +20,7 @@ import (
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/compiler"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/py/stdlib"
@@ -33,19 +34,23 @@ type mode struct {
 	stressFull bool     // every stress collection a full one (Options.GCStressFull)
 	verify     bool     // every stress collection checked (Options.GCStressVerify)
 	pure       bool     // without the native accelerators, against name.want
+	young      uintptr  // the allocation between collections the heap's pressure starts (mem.SetYoungBudgetForTest)
 	only       []string // the programs the mode runs, when not all and not -stress.all
 }
 
 // The stress legs: gcstress keeps generations and checks a sample of its collections, gcstressverify
 // checks every one of the same collections, and gcstressfull makes every collection a full one, over
 // a sealed start-up heap. The last two cost several gcstress legs each, so by default they run a few
-// programs, and -stress.all runs them on every one.
+// programs, and -stress.all runs them on every one. genminor runs machine code, which the stress
+// option's collection at every safe point keeps out, with a minor collection every young budget of
+// allocation, each one checked.
 var modes = []mode{
 	{name: "interp"},
 	{name: "wpy", wpy: true},
 	{name: "gcstress", gcStress: true},
 	{name: "gcstressverify", gcStress: true, verify: true, only: verifyPrograms},
 	{name: "gcstressfull", gcStress: true, stressFull: true, only: stressPrograms},
+	{name: "genminor", verify: true, young: 64 << 10},
 	{name: "pure", pure: true},
 }
 
@@ -140,6 +145,9 @@ func TestPrograms(t *testing.T) {
 					if art, err = warpfile.DecodeCode(data); err != nil {
 						t.Fatal(err)
 					}
+				}
+				if m.young != 0 {
+					defer mem.SetYoungBudgetForTest(m.young)()
 				}
 				var out bytes.Buffer
 				opts := Options{Out: &out, GCStress: m.gcStress, GCStressFull: m.stressFull, GCStressVerify: m.verify,

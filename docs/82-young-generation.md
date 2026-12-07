@@ -1,6 +1,6 @@
 # 82. A young generation for JavaScript and Python
 
-Status: stage 1 (the old bit, the header barrier in machine code, the shared verifier) in progress.
+Status: stages 1 and 2 done; stage 3 (Python production generational mode) in progress.
 
 ## 1. Why
 
@@ -25,15 +25,25 @@ are shared, so this is designed once and wired into both runtimes.
 - **mem generational mode** (internal/mem/young.go). A cell a collection marked stays marked, and a
   marked cell is old. A minor collection (BeginMinor, SweepMinor) marks from the roots and the
   remembered set and stops at old cells (TryMark). It then sweeps only the blocks handed out since the
-  last collection: the recorded LABs and Go takes, and the frontier's advance. A full collection
-  clears the marks first. Inline free and the arena's free lists are off in this mode.
-- **The tenured prefix.** Both runtimes seal the start-up heap as immortal (mem.Tenure). A store
-  into a sealed cell goes through mem.Barrier, which remembers the cell. Each collection re-traces the
-  remembered cells. Python's container kernels still decline a sealed container by its ref
-  (HdrPyTenureBase) until stage 3.
-- **Python under GCStress** runs generational mode: minor collections, a full one every
-  stressGenFullEvery-th, and verifyMinor. Machine code there declines every container
-  (HdrPyTenureBase = ^0), so only Go stores into old cells.
+  last collection: the recorded LABs and Go takes, and the frontier's advance. Go's takes are noted
+  as packed words (start, size), each merged into the last when it follows it, and sorted by a radix
+  sort of the starts at each collection: an allocating program notes one per Go allocation. A full
+  collection clears the marks first. The arena's free lists hold only blocks of the young memory,
+  so inline allocation and inline free run in this mode too: a free block Go lists there from
+  elsewhere (an old cell it frees, or blocks it moves from its own lists when the arena's list of a
+  class runs dry) becomes young memory. A minor sweep rebuilds the arena's lists: it joins each free
+  block of their classes to the dead cells beside it, so the young memory does not stay cut into
+  small blocks, which made small allocation buffers and an inline allocation exit for each.
+- **The tenured prefix.** JS seals the start-up heap as immortal (mem.Tenure), and so does Python
+  under GCStressFull. A store into a sealed cell goes through mem.Barrier, which remembers the cell.
+  Each collection re-traces the remembered cells.
+- **Python** runs generational mode (stage 3): the heap's pressure starts minor collections until
+  mem.FullDue (§7), gc.collect() and generation 2's threshold collect in full, and GCStress makes
+  every stressGenFullEvery-th collection full and checks a sample of the minor ones (verifyMinor).
+  Machine code takes containers, and a container kernel declines an old one the remembered set does
+  not hold (§3). A baseline template's store hands off only when Go's store would remember the cell:
+  it is old and not remembered, and the value is a str, bytes or bigint or an immortal object
+  (pyStoreBarrier, the kind table's KindBarrier). Go's store tests the cell before the value.
 - **JS** runs the tenured prefix only. Machine code guards a store into a possibly old target with
   the header test (§3) and hands off or calls back for mem.Barrier.
 
@@ -169,11 +179,15 @@ The heap controller (heapcontrol.go) paces full collections from measured GC and
 generational mode:
 
 - **Minor** when the bytes handed out since the last collection pass the young budget (8 MB today,
-  youngBudget). A minor collection's cost follows survivors plus the remembered cells.
-- **Full** when old bytes (marked after the last minor) pass the controller's limit computed from
-  the last full collection's live bytes. A full collection also runs under memory pressure, when
-  reducing memory, and when a minor collection promoted more than half of what it scanned (the
-  young generation is not dying young).
+  youngBudget): a minor collection sets the next trigger at what it left live plus the budget. Its
+  cost follows survivors plus the remembered cells.
+- **Full** when a minor collection leaves more live than the trigger the last full collection set
+  (mem.FullDue): the old cells' growth, which only a full collection reclaims, is what fills the
+  heap. The full collection's trigger is the controller's limit from its live bytes, with the
+  futility back-off, as without generations. Only full collections feed the collector's measured
+  speed: a minor one marks and sweeps a part of the heap.
+- Not yet: a full collection when a minor one promoted more than half of what it scanned (the young
+  generation is not dying young), and one when reducing memory.
 - Python's stress option keeps a full every stressGenFullEvery-th, and a full-only setting for the
   strongest root check.
 
@@ -186,7 +200,8 @@ generational mode:
    (expect neutral to slightly better).
 2. **Shared verifier.** It moves from Python into heap. Python's stress legs keep passing with it.
 3. **Python production generational mode.** The hazard list in §6. Machine code takes containers
-   again with the header test. Gate: gcstress legs under budget, the CPython parity run, threads.
+   again with the header test. Gate: gcstress legs under budget, the CPython parity run, threads,
+   and the genminor leg (machine code with a minor collection every 64 KB, each one checked).
 4. **JS generational mode behind an option.** The minor path in §6, plus a JS stress leg (minor at
    each safe point, verifier on). The verifier finds missed Go barriers, and each one is fixed
    where found. Gate: test262 and the nodejs package under the stress leg on both arches.
@@ -210,9 +225,9 @@ Stores that skip the barrier, each to fix on both arches:
 | U3-U6 | handAsyncEnd (asynccall_*.h) | the generator's handler stack, the derived promise's String/Symbol/BigInt result, the reaction's source and continuation | JS minor collections |
 | U7 | drain_await awgive | the generator's handler stack, its guard taken before the body runs | JS minor collections |
 | F1 | the Go-driven generator path (genRoots push and pop) | a parked heap frame written after a collection | JS minor collections |
-| U8 | handListAppend, the PyListAppend template | a list's elements cell | fixed: an old cell hands off |
-| U9 | pySetBox | a box | fixed: an old box hands off |
-| U10 | pySetAttr, pyAppendEntry, pySetItem | an instance's entry or extension cell, a list's elements, a dict's table | fixed: an old cell hands off |
+| U8 | handListAppend, the PyListAppend template | a list's elements cell | fixed: a store Go would remember the cell for hands off |
+| U9 | pySetBox | a box | fixed: a store Go would remember the box for hands off |
+| U10 | pySetAttr, pyAppendEntry, pySetItem | an instance's entry or extension cell, a list's elements, a dict's table | fixed: a store Go would remember the cell for hands off |
 
 ## 10. Open questions
 

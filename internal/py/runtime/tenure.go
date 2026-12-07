@@ -44,7 +44,6 @@ func (r *Runtime) tenureStartup() {
 		u.tenured = true
 	}
 	r.m.Tenure()
-	r.m.WriteUint32(mem.HdrPyTenureBase, uint32(r.m.TenureBase()))
 	r.sealedOwner = map[mem.Ref]mem.Ref{}
 	r.sealedWeak = map[mem.Ref]bool{}
 	for _, c := range []mem.Ref{r.delFinList.cell, r.agFinList.cell, r.viewList} {

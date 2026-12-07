@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -56,7 +57,7 @@ func youngRuntime(t *testing.T) (*Runtime, mem.Ref) {
 
 // minor runs a minor collection.
 func (r *Runtime) minor() {
-	r.stressMinor = true
+	r.minorNext = true
 	r.collect(true)
 }
 
@@ -443,16 +444,65 @@ func TestYoungStorePaths(t *testing.T) {
 	}
 }
 
-// Under generations no function gets baseline code, whose stores into cells take no write barrier,
-// even a hot loop with eager linking.
-func TestYoungLinksNoBaselineCode(t *testing.T) {
-	src := "def run(l):\n    for i in range(300):\n        l[0] = str(i) * 3\nl = [None]\nrun(l)\nprint(l[0])\n"
-	got, r := runOptsProgram(t, "hot.py", src, Options{GCStress: true, NativeEager: true}, nil)
-	if got != "299299299\n" {
+// Under generations a hot loop runs in baseline code, whose stores into an old list take the write
+// barrier: the young strings only the list holds survive minor collections, each one checked.
+func TestYoungBaselineStores(t *testing.T) {
+	defer mem.SetYoungBudgetForTest(64 << 10)()
+	src := "import gc\ndef run(l):\n    for i in range(3000):\n        l[0] = str(i) * 3\n        t = [str(i)] * 8\n" +
+		"l = [None]\ngc.collect()\nrun(l)\nprint(l[0])\n"
+	got, r := runOptsProgram(t, "hot.py", src, Options{GCStressVerify: true, NativeEager: true}, nil)
+	if got != "299929992999\n" {
 		t.Fatalf("got %q", got)
 	}
-	if r.Stats.Linked != 0 || r.Stats.NativeRuns != 0 {
-		t.Fatalf("%d functions linked, %d native runs", r.Stats.Linked, r.Stats.NativeRuns)
+	if r.Stats.NativeRuns == 0 || r.Stats.MinorCollections < 10 || r.Stats.Verified < r.Stats.MinorCollections {
+		t.Fatalf("%d native runs, %d minor collections, %d checked", r.Stats.NativeRuns, r.Stats.MinorCollections, r.Stats.Verified)
+	}
+}
+
+// Under generations machine code stores into an old instance, list, dict and box itself: a counted
+// value needs no barrier, and a str hands off once, Go's store remembering the cell, until the next
+// minor collection forgets it. Every minor collection is checked.
+func TestYoungNativeStores(t *testing.T) {
+	defer mem.SetYoungBudgetForTest(64 << 10)()
+	const n = 3000
+	src := `import gc
+class O:
+    pass
+def run(o, l, d, keep, strs):
+    box = None
+    def get():
+        return box
+    for i in range(len(keep)):
+        o.x = keep[i]
+        o.y = strs[i]
+        l[0] = keep[i]
+        l[1] = strs[i]
+        d['k'] = keep[i]
+        d['s'] = strs[i]
+        box = keep[i]
+        t = [i, i]
+    return get()
+o, l, d = O(), [None, None], {'k': None, 's': None}
+o.x = o.y = None
+keep, strs = [[i] for i in range(` + strconv.Itoa(n) + `)], [str(i) for i in range(` + strconv.Itoa(n) + `)]
+gc.collect()
+print(run(o, l, d, keep, strs), o.x, o.y, l, d)
+`
+	got, r := runOptsProgram(t, "stores.py", src, Options{GCStressVerify: true, NativeEager: true, CallStats: true}, nil)
+	if want := "[2999] [2999] 2999 [[2999], '2999'] {'k': [2999], 's': '2999'}\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if r.Stats.MinorCollections < 5 || r.Stats.Verified < r.Stats.MinorCollections {
+		t.Fatalf("%d minor collections, %d checked", r.Stats.MinorCollections, r.Stats.Verified)
+	}
+	stores := 0
+	for key, c := range r.Stats.OpHandoffs {
+		if strings.HasPrefix(key, "set ") || strings.Contains(key, "SETITEM") || strings.Contains(key, "SETBOX") {
+			stores += c
+		}
+	}
+	if r.Stats.NativeRuns == 0 || stores > n/4 {
+		t.Fatalf("%d native runs, %d handoffs of %d stores: %v", r.Stats.NativeRuns, stores, 7*n, r.Stats.OpHandoffs)
 	}
 }
 

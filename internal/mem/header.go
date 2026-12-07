@@ -97,11 +97,6 @@ const (
 	// pool, published here for code that has no constant pool, the jitcore primitives (docs/63). The
 	// word's other half is HdrCharTable.
 	HdrSweepMirror = 176
-	// HdrPyTenureBase is a Python arena's sealed prefix's end (u32, mem.Memory.TenureBase), over
-	// HdrSweepMirror's word (a Python arena has no sweep-generation mirror): 0 until the start-up heap
-	// is sealed, so that no ref is below it. The Python kernels that mutate a container decline one
-	// below it, which its Go entry stores into through the write barrier.
-	HdrPyTenureBase = HdrSweepMirror
 	// The jitcore entry table's absolute address (u64, docs/63): a jitcore call loads it through
 	// the arena base, so compiled code holds no absolute address.
 	HdrJitCore = 184

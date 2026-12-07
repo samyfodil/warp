@@ -75,6 +75,11 @@ func TestFpyKernels(t *testing.T) {
 		if c.flag != 'D' || !strings.HasPrefix(c.want, "EXC:") {
 			r.checkBuiltin(t, c, fns[i], fin, Value{Kind: model.KBuiltin, Payload: uint64(id)})
 		}
+		if len(args) > 0 {
+			// A collection since the arguments were made may have made the receiver old, which the
+			// Go entry remembers (rememberRun), and so does this, for the run to answer.
+			r.rememberReceiver(args[0])
+		}
 		ans, declined, err := kbuild.Run(name, r.m.Bytes(), region, len(args))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

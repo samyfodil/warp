@@ -115,13 +115,14 @@ type Options struct {
 	GCStress bool      // collect at every call and back edge (tests: makes a missing root fail every time)
 	Err      io.Writer // sys.stderr; discarded when nil
 	// GCStressFull makes every collection of GCStress a full one, over a start-up heap sealed as the
-	// tenured prefix (tenure.go). Without it the stress option keeps generations in the arena
-	// (younggen.go): most collections are minor ones, of what was allocated since the last, and every
-	// stressGenFullEvery-th is full.
+	// tenured prefix (tenure.go), with no generations in the arena. Without it the stress option's
+	// collections are minor ones (younggen.go), of what was allocated since the last, but every
+	// stressGenFullEvery-th, which is full.
 	GCStressFull bool
-	// GCStressVerify checks every collection of GCStress rather than a sample: a minor one against a
-	// full marking before its sweep (verifyMinor), and with GCStressFull the sealed prefix against the
-	// marking (verifyBarriers).
+	// GCStressVerify checks every collection rather than the stress option's sample: a minor one against
+	// a full marking before its sweep (verifyMinor), and with GCStressFull the sealed prefix against the
+	// marking (verifyBarriers). Without GCStress it checks the minor collections the heap's pressure
+	// starts.
 	GCStressVerify bool
 	// MaxThreads bounds the live threads besides the main one (default 256): a thread's goroutine
 	// stack is outside the arena and its budget (docs/56 §7.46).
@@ -216,10 +217,10 @@ type Runtime struct {
 	// sealedWeak is the sealed cells of the lists that hold objects weakly (the finalizer and view
 	// lists as tenureStartup found them): a list that grows later moves to a young cell.
 	sealedWeak map[mem.Ref]bool
-	// stressMinor makes the next collection a minor one (younggen.go); uncounted is markRemembered's
+	// minorNext makes the next collection a minor one (younggen.go); uncounted is markRemembered's
 	// buffer of the values a storage cell holds without a count.
-	stressMinor bool
-	uncounted   []Value
+	minorNext bool
+	uncounted []Value
 	// zzMarkCheck makes every marking step mark again without the tracer's kind rules and compare
 	// (zzMarkDiff); zzMarkChecks counts the comparisons. Tests set it.
 	zzMarkCheck  bool
@@ -683,10 +684,8 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 		r.goCode, r.goOffs = goEntryCode()
 	}
 	r.m.SetCellPrefix() // the reference count's word (docs/65)
-	if opts.GCStress && !opts.GCStressFull {
+	if !opts.GCStress || !opts.GCStressFull {
 		r.m.SetGenerational(true)
-		r.m.WriteUint32(mem.HdrPyTenureBase, ^uint32(0)) // machine code stores into no container
-		r.opts.NoNative = true                           // baseline code stores with no write barrier
 	}
 	r.m.SetGCStress(opts.GCStress) // the back edges' attention word carries the stress option
 	r.gcs.threshold = [3]int{700, 10, 10}
@@ -1336,8 +1335,8 @@ func setKindRules(t *heap.Tracer) {
 // With cycles, Python may run, and the cycle collector frees the cycles the marking found; without,
 // they wait for a collection that may (docs/65 §5.1).
 func (r *Runtime) collect(cycles bool) {
-	minor := r.stressMinor
-	r.stressMinor = false
+	minor := r.minorNext
+	r.minorNext = false
 	if r.collecting {
 		return
 	}

@@ -10,31 +10,41 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// Under the stress option the arena keeps generations (mem.SetGenerational): a cell a collection
-// marked stays marked, and a marked cell is old. A minor collection marks from the roots and the old
-// cells stored into since the last collection (the remembered set), stops at old cells, and sweeps
-// only what was allocated since; the cycle collector runs over the young objects alone. Every
-// stressGenFullEvery-th collection is a full one, which finds what died among the old.
+// The arena keeps generations (mem.SetGenerational), unless the stress option seals a start-up heap
+// instead (Options.GCStressFull): a cell a collection marked stays marked, and a marked cell is old. A
+// minor collection marks from the roots and the old cells stored into since the last collection (the
+// remembered set), stops at old cells, and sweeps only what was allocated since; the cycle collector
+// runs over the young objects alone. The heap's pressure starts minor collections until the old cells
+// outgrow what the last full collection left (mem.FullDue), and gc.collect() and generation 2's
+// threshold collect in full, which finds what died among the old. Under the stress option every
+// stressGenFullEvery-th collection is a full one.
 //
 // A young counted object needs no barrier: an old cell that holds it counts it, and the cycle
 // collector keeps a young object whose count shows a reference from outside the young ones
 // (collectCycles). What has no count does: a string, a byte string or a big int stored into an old
 // cell, and a cell an old one comes to own (storage that grew, a generator's parked registers), go
-// through mem.Barrier. The kernels that mutate a container are run from Go alone (machine code
-// declines every container, mem.HdrPyTenureBase), and their Go entry remembers the receiver after a
-// run that may have stored such a value (rememberRun).
+// through mem.Barrier. A kernel that mutates a container declines an old one from machine code until
+// the remembered set holds it, and its Go entry remembers the receiver after a run that may have
+// stored such a value (rememberRun).
 
-// stressMinorDue says whether the stress option's next collection is a minor one: with generations,
-// all but every stressGenFullEvery-th.
-func (r *Runtime) stressMinorDue() bool {
-	return r.m.Generational() && r.Stats.Collections%stressGenFullEvery != stressGenFullEvery-1
+// minorDue says whether the next collection the heap's pressure starts is a minor one: with
+// generations, all but every stressGenFullEvery-th under the stress option, and otherwise until the
+// memory says a full one is due.
+func (r *Runtime) minorDue() bool {
+	if !r.m.Generational() {
+		return false
+	}
+	if r.opts.GCStress {
+		return r.Stats.Collections%stressGenFullEvery != stressGenFullEvery-1
+	}
+	return !r.m.FullDue()
 }
 
-// stressGC is the stress option's collection at a call, as gc, a minor one when stressMinorDue.
+// stressGC is the stress option's collection at a call, as gc, a minor one when minorDue.
 func (r *Runtime) stressGC() {
-	r.stressMinor = r.stressMinorDue()
+	r.minorNext = r.minorDue()
 	r.gc()
-	r.stressMinor = false
+	r.minorNext = false
 }
 
 // needsBarrier says whether a store of v into an old cell must remember the cell in generational
@@ -51,7 +61,7 @@ func (r *Runtime) needsBarrier(v Value) bool {
 // barrier is the write barrier of a counted store of v into the cell at ref: mem.Barrier, which in
 // generational mode only what needsBarrier needs.
 func (r *Runtime) barrier(ref mem.Ref, v Value) {
-	if !r.m.Generational() || r.needsBarrier(v) {
+	if !r.m.Generational() || r.m.NeedsBarrier(ref) && r.needsBarrier(v) {
 		r.m.Barrier(ref)
 	}
 }
@@ -78,7 +88,7 @@ func (r *Runtime) rememberRun(k jitcore.HandKernel, args []Value) {
 		return
 	}
 	c := mem.Ref(recv.Payload)
-	if !r.m.IsMarked(c) {
+	if !r.m.NeedsBarrier(c) {
 		return
 	}
 	if in := mem.Ref(r.heap.ObjInternal(uint32(c))); in != 0 && !r.m.IsMarked(in) {
@@ -169,9 +179,10 @@ func (r *Runtime) markUncounted(c mem.Ref) {
 	r.uncounted = vals[:0]
 }
 
-// minorVerifyDue says whether this minor collection is one the stress option checks.
+// minorVerifyDue says whether this minor collection is one to check: every one with GCStressVerify,
+// a sample under the stress option, none otherwise.
 func (r *Runtime) minorVerifyDue() bool {
-	return r.opts.GCStressVerify || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2
+	return r.opts.GCStressVerify || r.opts.GCStress && r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2
 }
 
 // verifyMinor is the stress option's check of a minor collection, before its sweep: what a full
