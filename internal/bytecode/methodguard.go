@@ -67,9 +67,10 @@ const (
 	// statics, anything a script defined. So: the cell must be the ordinary function-object size (the
 	// one whose direct capacity is FuncDirectProps), ObjCountOff <= FuncDirectProps so no own entry can
 	// hide in an extension cell, an unrolled scan of that direct block must find no entry named the
-	// method, and the [[Prototype]] must be the holder. The lazily materialized tail (prototype, caller,
-	// arguments -- value.FuncFlagLazyTail) is not in the entries, and names none of the methods a row
-	// of this class can take.
+	// method, and the [[Prototype]] must be the holder (a function whose length and name are deferred,
+	// value.FuncFlagLazyMeta, is the smaller LazyFuncObjBodySize cell, of LazyFuncDirectProps). The
+	// lazily materialized tail (prototype, caller, arguments -- value.FuncFlagLazyTail) and the deferred
+	// length and name are not in the entries, and name none of the methods a row of this class can take.
 	MGRecvFuncScan
 	// MGRecvRegExpLit: a regexp LITERAL that has not been materialized -- `/re/.test(s)` and
 	// `/re/.exec(s)`, the only sites the compiler emits these rows for. The receiver register holds

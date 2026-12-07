@@ -166,8 +166,9 @@ func (vm *VM) publishMethodGuardTable() error {
 //	                  conservatively rather than reasoned about. Its [[Prototype]] is the holder.
 //	MGRecvFuncScan    recv is a KindFunction whose [[internal]] is a TagFuncCell (no Proxy, no bound
 //	                  function), whose cell is the ordinary function-object size (direct capacity
-//	                  value.FuncDirectProps), with ObjCountOff <= FuncDirectProps and no direct-block
-//	                  entry named the method, and whose [[Prototype]] is the holder.
+//	                  value.FuncDirectProps) or a lazy function's (value.LazyFuncDirectProps), with
+//	                  ObjCountOff <= that capacity and no direct-block entry named the method, and
+//	                  whose [[Prototype]] is the holder.
 //	MGRecvPrimitive   recv's kind is the row's kind and the CURRENT realm's wrapper prototype for
 //	                  that kind is the recorded holder. A primitive has no own non-exotic property,
 //	                  so there is nothing to scan; the realm term is what makes a string seen while
@@ -264,15 +265,19 @@ func (vm *VM) methodGuardResolveRow(recv value.Value, id int) value.Value {
 		}
 		o := recv.Ref()
 		internal := vm.objInternal(o)
+		direct := value.FuncDirectProps
+		if vm.mem.Cell(mem.Ref(o)).Size == lazyFuncObjCellTotal {
+			direct = value.LazyFuncDirectProps
+		}
 		if internal == 0 || vm.mem.Cell(mem.Ref(internal)).Tag != value.TagFuncCell ||
-			vm.mem.Cell(mem.Ref(o)).Size != funcObjCellTotal ||
-			vm.readU32(o, value.ObjCountOff) > uint32(value.FuncDirectProps) ||
+			direct == value.FuncDirectProps && vm.mem.Cell(mem.Ref(o)).Size != funcObjCellTotal ||
+			vm.readU32(o, value.ObjCountOff) > uint32(direct) ||
 			vm.readU32(o, value.ObjProtoOff) != holder {
 			return value.Undefined
 		}
 		// The same unrolled own-absence scan as MGRecvProtoScan, over a function object's smaller
 		// direct block.
-		for j := 0; j < value.FuncDirectProps; j++ {
+		for j := 0; j < direct; j++ {
 			if vm.readU32(o, value.ObjEntriesOff+j*value.PropEntrySize+value.PropNameOff) == key {
 				return value.Undefined
 			}
