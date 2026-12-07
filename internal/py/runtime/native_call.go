@@ -461,9 +461,9 @@ var icKindNames = [...]string{"empty", "inst", "store", "class", "datadesc", "cl
 // noteAttrHandoff counts an attribute instruction's handoff by its cache entry's kind and flags and
 // its receiver's kind (Stats.AttrHandoffs).
 func (r *Runtime) noteAttrHandoff(frame mem.Ref, fi, pc int, op bytecode.Op, b, c, a int, why string) {
-	recv := r.get(frame, b)
+	recv, name := r.get(frame, b), c
 	if op == bytecode.OpPySetAttr {
-		recv = r.get(frame, a)
+		recv, name = r.get(frame, a), b
 	}
 	key := attrOpNames[op]
 	if op == bytecode.OpPyLoadMethod && b == a+1 {
@@ -507,7 +507,7 @@ func (r *Runtime) noteAttrHandoff(frame mem.Ref, fi, pc int, op bytecode.Op, b, 
 			}
 		}
 		if k == value.PyICEmpty || k == value.PyICMega || k == value.PyICDataDesc || k == value.PyICClassValue {
-			key += " ." + u.art.Strings[c]
+			key += " ." + u.art.Strings[name]
 			if (k == value.PyICEmpty || k == value.PyICMega) && recv.Kind == model.KObj {
 				key += " " + r.typeName(recv)
 			}

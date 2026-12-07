@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"regexp"
 	goruntime "runtime"
 	"strings"
 	"testing"
@@ -113,5 +114,41 @@ except TypeError as e:
 	}
 	if handed > 100 {
 		t.Errorf("%d megamorphic render calls handed off", handed)
+	}
+}
+
+// TestAttrHandoffKeys: the handoff statistics name an attribute store's attribute, its B operand, as
+// they name a load's, its C.
+func TestAttrHandoffKeys(t *testing.T) {
+	if noNativeTier || goruntime.GOARCH != "amd64" && goruntime.GOARCH != "arm64" {
+		return
+	}
+	const src = `classes = [type("C%d" % i, (), {}) for i in range(12)]
+def put(o, v):
+    o.zebra = v
+    return o.zebra
+n = 0
+for i in range(600):
+    n += put(classes[i % 12](), i)
+print(n)
+`
+	got, r := runOptsProgram(t, "keys.py", src, Options{NativeEager: true, CallStats: true}, nil)
+	if got != "179700\n" {
+		t.Fatalf("got %q", got)
+	}
+	named := regexp.MustCompile(` \.(\S+) C[0-9]+\b`)
+	stores := 0
+	for key, n := range r.Stats.OpHandoffs {
+		m := named.FindStringSubmatch(key)
+		if !strings.HasPrefix(key, "set ") || m == nil {
+			continue
+		}
+		if m[1] != "zebra" {
+			t.Fatalf("a store's handoff named another attribute: %q", key)
+		}
+		stores += n
+	}
+	if stores == 0 {
+		t.Fatalf("no megamorphic store handed off: %v", r.Stats.OpHandoffs)
 	}
 }
