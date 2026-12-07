@@ -1012,11 +1012,13 @@ func hostRegExpFlags(vm *VM, this value.Value, _ []value.Value) (value.Value, er
 
 func hostRegExpSource(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if cell, ok := vm.regExpInternal(this); ok {
-		src := vm.strContentBE(vm.readU32(cell, value.ReSourceOff))
+		// A view, not a copy: nothing allocates in the arena until the escape is written.
+		src := vm.strViewBE(vm.readU32(cell, value.ReSourceOff))
 		if src == "" {
 			return vm.AllocString("(?:)")
 		}
 		var b strings.Builder
+		b.Grow(len(src))
 		for i := 0; i < len(src); {
 			hi, err := vm.pollBlockAt(i, len(src))
 			if err != nil {
