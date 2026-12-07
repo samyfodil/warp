@@ -214,6 +214,37 @@ generational mode:
 - Python's stress option keeps a full every stressGenFullEvery-th, and a full-only setting for the
   strongest root check.
 
+### Measured on Next.js (12-07)
+
+The Next.js server of the A/Bs (`warp -gen` against the default), user instructions per request:
+
+| young budget | none (full only) | 8 MB | 32 MB | 48 MB | 64 MB | 96 MB |
+|---|---|---|---|---|---|---|
+| arm64 (M4) | 22.57M | 30.34M | 25.61M | 24.96M | 24.61M | 23.77M |
+| amd64 | 27.19M | 34.61M | | | | |
+
+Without generations the collector is about 3% of the server's CPU (VM.collect in a CPU profile):
+the controller lets the program allocate about 84 MB between collections, and a collection marks a
+live set of about 45 MB. That 3% is the most generational mode could save there, and it costs
+more:
+
+- **The barrier.** Every collection leaves its survivors old, so the first store into each one
+  afterwards hands off to Go, which remembers the cell. At 96 MB almost no minor collection runs
+  (none at 128 MB), and the server still runs 5% more instructions: that is the barrier alone.
+  Remembering in machine code, into a buffer in the arena (V8's store buffer), removes the handoff.
+- **The minor sweep.** sweepSpan reads the header of every young cell, so its cost follows the
+  bytes allocated, not the survivors: 8% of the CPU at 8 MB. The full sweep jumps from mark to
+  mark in the bitmap (sweepBitmap) and reads only the live headers.
+- **Promotion in place.** Survivors stay where they were allocated, and the holes between them are
+  what the allocation buffer refills from. At 8 MB the buffers averaged 2.2 KB, against 19 KB
+  between full collections, so the inline allocators missed into Go ten times as often (2.7M
+  refills against 0.26M in the same run). The holes grow with the budget, and the survivors that
+  die afterwards stay until a full collection (the peak heap grew 40%).
+
+The default stays full-only. Before it can flip, generational mode needs the barrier's remember in
+machine code, a bitmap minor sweep, and a young budget that grows with the controller's limit or
+the bump young buffer (§8, item 6). On Next.js even then it can win only the collector's 3%.
+
 ## 8. Stages and gates
 
 1. **FlagOld + barrier form.** mem: FlagOld, promoteYoung, MakeOld, Tenure sets the prefix,
@@ -234,7 +265,8 @@ generational mode:
    arches. Tests that bound what machine code hands off skip the bound under the leg
    (boundsHold): the first store into each old cell after a collection hands off, and a check
    marks the whole heap, which bounds on how long a stop takes do not allow for.
-5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches.
+5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches. Measured
+   (§7): it does not yet, at any young budget.
 6. Later: a bump young buffer (contiguous young space, so LABs stay large after minor sweeps) and
    incremental marking on the same barrier, for both runtimes.
 
