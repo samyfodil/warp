@@ -1,6 +1,6 @@
 # 82. A young generation for JavaScript and Python
 
-Status: stages 1 and 2 done; stage 3 (Python production generational mode) in progress.
+Status: stages 1 to 3 done (Python collects by generations); stage 4, JS generational mode behind an option, is next.
 
 ## 1. Why
 

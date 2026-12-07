@@ -256,21 +256,15 @@ const programChild = "WARP_PY_PROGRAM_CHILD"
 
 // legTimeout bounds one leg's child process. A leg stuck past it ends with its own goroutine dump,
 // which the parent reports; the parent's timeout would instead name the legs still waiting their turn.
-// gcStressLegTimeout is a gcstress leg's: it collects at every call and back edge. With every
-// collection a full one, v17dicts.py's took 46 minutes alone on a 4-core amd64 box and ran past 45 on
-// CI's linux/arm64 and macOS runners; with minor collections it takes about 9 on a loaded one.
-const (
-	legTimeout         = 45 * time.Minute
-	gcStressLegTimeout = 120 * time.Minute
-)
+// A gcstress leg collects at every call and back edge, most of the time a minor collection: the
+// slowest, nativebuiltins_diff.py's, takes about 10 minutes with three more beside it on a 4-core
+// amd64 box.
+const legTimeout = 45 * time.Minute
 
 // runProgramChild runs program base's leg in mode m in a child process of this test binary. It returns
 // the leg's stats line and the child's CPU and wall time.
 func runProgramChild(base string, m mode) ([]string, error) {
 	timeout := legTimeout
-	if m.gcStress {
-		timeout = gcStressLegTimeout
-	}
 	if f := flag.Lookup("test.timeout"); f != nil {
 		if d, err := time.ParseDuration(f.Value.String()); err == nil && d > 0 && d < timeout {
 			timeout = d
