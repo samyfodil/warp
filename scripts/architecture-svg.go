@@ -203,8 +203,7 @@ func draw(theme string) string {
 
 	// The engine.
 	s.card(20, 140, 760, 440, "module", 16)
-	s.text(760, 168, "warp: one engine in pure Go", "procname mono", "end")
-	s.text(760, 186, "no cgo, embeds in any Go program", "small", "end")
+	s.text(760, 168, "warp", "procname mono", "end")
 
 	const (
 		bx, by, bw, bh = 40, 196, 320, 148  // bytecode

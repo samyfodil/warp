@@ -51,36 +51,74 @@ its focus is security, interoperability, memory management, and embedding in Go.
 
 ## Quick start
 
-Build from a checkout with **Go 1.27 or newer**. `cmd/warp` is its own Go module and resolves the
-engine and `nodejs/` locally.
+Download `warp` from the [latest release](https://github.com/samyfodil/warp/releases/latest). There is one archive per
+OS and architecture (Linux, macOS and Windows, each on amd64 and arm64), and `SHA256SUMS` lists their checksums.
+On Linux or macOS:
 
 ```sh
-(cd cmd/warp && CGO_ENABLED=0 go build -o ../../warp .)
+v=v0.1.0
+os=$(uname -s | tr A-Z a-z)                                 # linux or darwin
+arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')  # amd64 or arm64
+curl -fL -O https://github.com/samyfodil/warp/releases/download/$v/warp-$v-$os-$arch.tar.gz \
+         -O https://github.com/samyfodil/warp/releases/download/$v/SHA256SUMS
+shasum -a 256 -c --ignore-missing SHA256SUMS
+tar xzf warp-$v-$os-$arch.tar.gz
+sudo install warp-$v-$os-$arch/warp /usr/local/bin/
+```
 
-./warp -e 'const a = [1, 2, 3].map(x => x * 2); a.join(",")'
+On Windows, unzip `warp-v0.1.0-windows-amd64.zip` (or `-arm64`) and run `warp.exe`. On macOS, a
+copy downloaded with a browser is quarantined. Clear that once with
+`xattr -d com.apple.quarantine warp`.
+
+```sh
+warp -e 'const a = [1, 2, 3].map(x => x * 2); a.join(",")'
 # 2,4,6
 
-./warp py -c 'import json; print(json.dumps({"total": sum(range(10))}))'
+warp py -c 'import json; print(json.dumps({"total": sum(range(10))}))'
 # {"total": 45}
 ```
 
-`warp <file>` picks the language from the extension (`.js`, `.mjs`, `.py`), the header of a
-compiled artifact or the `#!` line:
+`warp <file>` picks the language from the file's extension (`.js`, `.mjs`, `.py`), from the header
+of a compiled artifact, or from its `#!` line:
 
 ```sh
-./warp script.js                 # JavaScript, with the JIT
-./warp -tier bytecode script.js  # on the bytecode VM only
-./warp js -m module.mjs          # as an ES module
-./warp node app.js               # as Node.js runs it: require, import, timers, the event loop
-./warp app.py                    # Python, with CPython's command line (warp py -h)
-./warp py -X tier=bytecode app.py
-./warp -o app.wjs app.js         # compile ahead of time; ./warp app.wjs runs it
+warp script.js                 # JavaScript, with the JIT
+warp -tier bytecode script.js  # on the bytecode VM only
+warp js -m module.mjs          # as an ES module
+warp node app.js               # as Node.js runs it: require, import, timers, the event loop
+warp app.py                    # Python, with CPython's command line (warp py -h)
+warp py -X tier=bytecode app.py
+warp -o app.wjs app.js         # compile ahead of time; warp app.wjs runs it
+```
+
+### Build from source
+
+You need **Go 1.27 or newer**. `cmd/warp` is a Go module of its own, and it uses the engine and
+`nodejs/` from the same checkout.
+
+```sh
+git clone https://github.com/samyfodil/warp && cd warp
+(cd cmd/warp && CGO_ENABLED=0 go build -o ../../warp .)
 ```
 
 ## Embedding
 
 [js](js/) and [python](python/) are the Go embedding APIs. A `Runtime` is one isolated program
-with its own arena.
+with its own arena. Add warp to your module. It needs Go 1.27 or newer and builds without cgo.
+Run `go mod tidy` once your code imports warp's packages:
+
+```sh
+go get github.com/samyfodil/warp@v0.1.0
+go mod tidy
+```
+
+```go
+import (
+	"github.com/samyfodil/warp/hostos"
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/python"
+)
+```
 
 ```go
 r, _ := js.New(js.WithTimeout(time.Second))

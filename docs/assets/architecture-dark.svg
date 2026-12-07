@@ -36,8 +36,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", 
 <text x="400.0" y="59.0" class="title" text-anchor="middle">JavaScript and Python 3.12</text>
 <text x="400.0" y="78.0" class="sub" text-anchor="middle">scripts · ES modules · Node.js apps · CPython's command line</text>
 <rect x="20" y="140" width="760" height="440" rx="16" class="module"/>
-<text x="760.0" y="168.0" class="procname mono" text-anchor="end">warp: one engine in pure Go</text>
-<text x="760.0" y="186.0" class="small" text-anchor="end">no cgo, embeds in any Go program</text>
+<text x="760.0" y="168.0" class="procname mono" text-anchor="end">warp</text>
 <path d="M200,90 L200,196" class="wire"/>
 <path d="M195,191 L200,196 L205,191" class="head"/>
 <rect x="113.8" y="106" width="172.5" height="22" rx="11" class="labelpill"/>
