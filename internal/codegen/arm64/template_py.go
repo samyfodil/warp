@@ -3,6 +3,7 @@
 package arm64
 
 import (
+	"math/bits"
 	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -702,7 +703,7 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	notDict := t.a.bCond(condNE)
 	kernel := t.pyDictKernel(jitcore.GenPyDictHas, &s)
 	var missing, nohash []int
-	t.pyDictSlot(&s, &missing, &nohash, false)
+	t.pyDictSlot(&s, &missing, &nohash, -1)
 	t.a.movz(13, 1, 0)
 	found := []int{t.a.bUncond()}
 	t.patchAll(nohash)
@@ -1021,6 +1022,34 @@ func (t *tmpl) pyIncRef(k, p byte, s *pySlow) {
 	t.pyLand(&none)
 }
 
+// tbBit is the bit field of a tbz or tbnz testing the one bit of mask m.
+func tbBit(m uint64) uint32 { return uint32(bits.TrailingZeros64(m)) << 19 }
+
+// pyStoreBarrier joins slow when a store of the value of kind X k and payload X p into the cell whose
+// address is in X cell takes the write barrier in Go (py/runtime barrier): the cell is old and not
+// remembered, and the value names a cell no count keeps (the kind table's model.KindBarrier) or an
+// immortal object. It uses X w.
+func (t *tmpl) pyStoreBarrier(cell, k, p, w byte, s *pySlow) {
+	var free pySlow
+	t.a.emit32(0x39400400 | uint32(cell)<<5 | uint32(w)) // ldrb w, [cell, #1]: the cell's collector flags
+	free.tbs = append(free.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | tbBit(uint64(mem.FlagOld)) | uint32(w)) // tbz w, old
+	free.tbs = append(free.tbs, len(t.a.buf))
+	t.a.emit32(0x37000000 | tbBit(uint64(mem.FlagRemembered)) | uint32(w)) // tbnz w, remembered
+	free.cbs = append(free.cbs, len(t.a.buf))
+	t.a.emit32(0xB4000000 | uint32(p)) // cbz p
+	t.pyKindBits(k, w)
+	s.tbs = append(s.tbs, len(t.a.buf))
+	t.a.emit32(0x37000000 | tbBit(model.KindBarrier) | uint32(w)) // tbnz w, KindBarrier
+	free.tbs = append(free.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | tbBit(model.KindCounted) | uint32(w))              // tbz w, KindCounted
+	t.a.emit32(0xD1000000 | mem.CellPrefixSize<<10 | uint32(p)<<5 | uint32(w)) // sub xw, p, #CellPrefixSize
+	t.a.emit32(0xF8606800 | uint32(w)<<16 | regArena<<5 | uint32(w))           // ldr xw, [x1, xw]: the count word
+	s.tbs = append(s.tbs, len(t.a.buf))
+	t.a.emit32(0x37000000 | tbBit(pyRCImmortal) | uint32(w)) // tbnz w, immortal
+	t.pyLand(&free)
+}
+
 // pyDecRefCheck joins slow unless one reference fewer to the value of kind X k and payload X p leaves
 // a counted object alive (decRef queues it in the zero table at zero): an uncounted value, an immortal
 // object, or one counted more than the references the instruction lets go of, this one and the
@@ -1051,9 +1080,9 @@ func (t *tmpl) pyDecRef(k, p byte) {
 // pyElemSlot finds the element a small int index in X12 names in the list (or, with tuples, the tuple)
 // of kind X9 and payload X11, the index's kind in X10: X14 is then the element slot's address less
 // pyElemKind. A negative index counts from the end; any other container or index, or an index out of
-// range, joins slow, and for a store so does an old elements cell (Go stores through the barrier). It
-// uses X15.
-func (t *tmpl) pyElemSlot(s *pySlow, tuples, store bool) {
+// range, joins slow, and so does a store of slot val (val -1: no store) that takes the elements cell's
+// barrier in Go (pyStoreBarrier). It uses X15, and X7 and X13 for a store.
+func (t *tmpl) pyElemSlot(s *pySlow, tuples bool, val int) {
 	t.a.cmpXImm(10, uint32(model.KInt))
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.a.cmpXImm(9, uint32(model.KList))
@@ -1072,10 +1101,10 @@ func (t *tmpl) pyElemSlot(s *pySlow, tuples, store bool) {
 	t.a.addX(14, regArena, 11)
 	t.a.ldrW(14, 14, mem.CellHeaderSize+value.ObjInternalOff)
 	t.a.addX(14, regArena, 14)
-	if store {
-		t.a.emit32(0x394005CF) // ldrb w15, [x14, #1]: the cell's collector flags
-		t.a.emit32(0x720001FF) // tst w15, #FlagOld
-		s.conds = append(s.conds, t.a.bCond(condNE))
+	if val >= 0 {
+		t.ldrAbs(13, regWindow, t.slot(uint16(val)))
+		t.ldrAbs(15, regWindow, t.slot(uint16(val))+payloadOff)
+		t.pyStoreBarrier(14, 13, 15, 7, s)
 	}
 	if elems >= 0 {
 		t.a.patchBUncond(elems, len(t.a.buf))
@@ -1108,7 +1137,7 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	t.pySubscrBase(&s, c)
 	kernel := t.pyDictKernel(jitcore.GenPyDictSubscr, &s)
 	var nohash []int
-	t.pyElemOrDictSlot(&s, true, nil, &nohash)
+	t.pyElemOrDictSlot(&s, -1, nil, &nohash)
 	t.a.ldrX(13, 14, pyElemKind)
 	t.a.ldrX(15, 14, pyElemKind+payloadOff)
 	kernel = append(kernel, t.a.bUncond())
@@ -1465,7 +1494,7 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	calls := t.pySpecialCall(mem.PyCtorSetItemOff, &x, a, b, c)
 	t.pySubscrBase(&s, b)
 	var store []int
-	t.pyElemOrDictSlot(&s, false, &store, &store)
+	t.pyElemOrDictSlot(&s, int(c), &store, &store)
 	t.a.ldrX(9, 14, pyElemKind)
 	t.a.ldrX(11, 14, pyElemKind+payloadOff)
 	t.ldrAbs(13, regWindow, t.slot(c))
@@ -1802,7 +1831,8 @@ func (t *tmpl) pyKernelNext(k jitcore.HandKernel, s *pySlow, slots ...uint16) {
 
 // pyListAppend is OpPyListAppend of slot b's value to the list in slot a while it has room, as
 // listAppend does: the value counted one reference more over the hole past the end, the length one
-// more. A full list grows in list.append's kernel.
+// more. A full list grows in list.append's kernel; a store that takes the elements cell's barrier in
+// Go (pyStoreBarrier) hands off.
 func (t *tmpl) pyListAppend(a, b uint16) {
 	var s pySlow
 	t.pyDeathsCheck(&s)
@@ -1817,14 +1847,12 @@ func (t *tmpl) pyListAppend(a, b uint16) {
 	t.a.ldrW(12, 14, mem.CellHeaderSize+value.ElemCapOff)
 	t.a.emit32(0xEB0C01FF) // cmp x15, x12
 	full := t.a.bCond(condHS)
-	t.a.emit32(0x394005CA) // ldrb w10, [x14, #1]: the cell's collector flags
-	t.a.emit32(0x7200015F) // tst w10, #FlagOld: Go stores into an old cell through the barrier
-	s.conds = append(s.conds, t.a.bCond(condNE))
+	t.ldrAbs(7, regWindow, t.slot(b))
+	t.ldrAbs(8, regWindow, t.slot(b)+payloadOff)
+	t.pyStoreBarrier(14, 7, 8, 12, &s)
 	t.a.emit32(0x8B000000 | 15<<16 | 4<<10 | 14<<5 | 9) // add x9, x14, x15, lsl #4: the slot past the end
 	t.a.ldrX(10, 9, pyElemKind)
 	t.pyUncounted(&s) // the hole there
-	t.ldrAbs(7, regWindow, t.slot(b))
-	t.ldrAbs(8, regWindow, t.slot(b)+payloadOff)
 	t.pyIncRef(7, 8, &s)
 	t.a.strX(7, 9, pyElemKind)
 	t.a.strX(8, 9, pyElemKind+payloadOff)

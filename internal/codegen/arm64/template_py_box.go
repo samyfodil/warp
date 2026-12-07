@@ -70,8 +70,8 @@ func (t *tmpl) pyBoxDone() (Template, bool) {
 
 // pySetBox is a Python function's OpSetBox: box slot a's value takes slot b's, counted one reference
 // more (a dying slot b then lets go of its own as any death does), and lets go of the old one, as boxSet does through
-// heap.WriteBox. A dead value and an old box (which takes heap.WriteBox's barrier) hand off; an old
-// value whose count would reach zero is freed in jitcore's PyDrop or left to Go.
+// heap.WriteBox. A dead value and a store that takes the box's barrier in Go (pyStoreBarrier) hand
+// off; an old value whose count would reach zero is freed in jitcore's PyDrop or left to Go.
 func (t *tmpl) pySetBox(a, b uint16) {
 	var s pySlow
 	t.pyDeathsCheck(&s)
@@ -80,11 +80,9 @@ func (t *tmpl) pySetBox(a, b uint16) {
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.a.ldrW(9, regWindow, t.slot(a)+payloadOff)
 	t.a.addX(16, 9, regArena)
-	t.a.emit32(0x3940060A) // ldrb w10, [x16, #1]: the box's collector flags
-	t.a.emit32(0x7200015F) // tst w10, #FlagOld: Go stores into an old box through the barrier
-	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.ldrAbs(13, regWindow, t.slot(b))
 	t.ldrAbs(15, regWindow, t.slot(b)+payloadOff)
+	t.pyStoreBarrier(16, 13, 15, 10, &s)
 	t.pyIncRef(13, 15, &s)
 	t.a.ldrX(7, 16, mem.CellHeaderSize)
 	t.a.ldrX(8, 16, mem.CellHeaderSize+payloadOff)

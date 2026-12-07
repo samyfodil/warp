@@ -148,12 +148,22 @@ const (
 		1<<(KAGenAwait-0x80) | 1<<(KMemView-0x80)
 )
 
-// KindCounted and KindUncounted are the bits of a kind's byte in the arena's kind table
+// BarrierLow and BarrierHigh are the kinds whose values, with a payload other than 0, name a cell no
+// count keeps (str, bigint, bytes), laid out as CountedLow and CountedHigh are: in generational mode a
+// store of one into an old cell takes the write barrier, as a store of an immortal object does
+// (py/runtime needsBarrier).
+const (
+	BarrierLow  = 1<<value.KindString | 1<<value.KindBigInt
+	BarrierHigh = 1 << (KBytes - 0x80)
+)
+
+// KindCounted, KindUncounted and KindBarrier are the bits of a kind's byte in the arena's kind table
 // (mem.HdrPyCounted): KindCounted for a kind of CountedLow or CountedHigh, KindUncounted for one of
-// UncountedKinds.
+// UncountedKinds, KindBarrier for one of BarrierLow or BarrierHigh.
 const (
 	KindCounted   = 1
 	KindUncounted = 2
+	KindBarrier   = 4
 )
 
 // KindBits is kind k's byte in the arena's kind table.
@@ -167,9 +177,15 @@ func KindBits(k uint64) byte {
 		if UncountedKinds>>k&1 != 0 {
 			b |= KindUncounted
 		}
+		if BarrierLow>>k&1 != 0 {
+			b |= KindBarrier
+		}
 	case k >= 0x80 && k < 0xC0:
 		if CountedHigh>>(k-0x80)&1 != 0 {
 			b |= KindCounted
+		}
+		if BarrierHigh>>(k-0x80)&1 != 0 {
+			b |= KindBarrier
 		}
 	}
 	return b

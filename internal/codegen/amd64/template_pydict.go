@@ -79,9 +79,9 @@ func (t *tmpl) pyKeyText(slow *[]int) (unequal []int) {
 // pyElemKind. A key of any other kind, a str with no kept hash, a dict with entry storage, an entry
 // of that hash holding a key not a str (equality decides) and a missing key join slow, or missing
 // when it is given; a str with no kept hash takes nohash when it is given, RCX, R8 and R9 as they
-// came. For a store an old table joins slow too (Go stores through the barrier). It uses RAX, RCX,
-// RBX, R8, R11, R12 and R13.
-func (t *tmpl) pyDictSlot(slow, missing, nohash *[]int, store bool) {
+// came. A store of slot val (val -1: no store) that takes the table's barrier in Go (pyStoreBarrier)
+// joins slow too. It uses RAX, RCX, RBX, R8, R11, R12 and R13.
+func (t *tmpl) pyDictSlot(slow, missing, nohash *[]int, val int) {
 	t.pyCmpImm(pyKindC, value.KindString)
 	*slow = append(*slow, t.a.jLongCond(0x85))
 	t.a.emit(0x45, 0x85, 0xC9) // test r9d, r9d
@@ -113,9 +113,10 @@ func (t *tmpl) pyDictSlot(slow, missing, nohash *[]int, store bool) {
 	t.pyArenaMem(false, []byte{0x81}, 7, pyaRSI, pyaR10, mem.CellHeaderSize+value.HTStrideOff)
 	t.a.u32(value.HTHashedMapStride)
 	*slow = append(*slow, t.a.jLongCond(0x85))
-	if store {
-		t.a.emit(0x42, 0xF6, 0x44, 0x16, 1, mem.FlagOld) // test byte [rsi+r10+1], old
-		*slow = append(*slow, t.a.jLongCond(0x85))
+	if val >= 0 {
+		t.pyLoadReg(0, slot(uint16(val)))
+		t.pyLoadReg(11, slot(uint16(val))+payloadOff)
+		t.pyStoreBarrier(10, 0, 11, 1, slow)
 	}
 	t.pyArenaMem(false, []byte{0x8B}, pyaRCX, pyaRSI, pyaR10, mem.CellHeaderSize+value.HTBucketCntOff)
 	t.a.emit(0x8D, 0x41, 0xFF) // lea eax, [rcx-1]

@@ -455,3 +455,22 @@ func TestYoungLinksNoBaselineCode(t *testing.T) {
 		t.Fatalf("%d functions linked, %d native runs", r.Stats.Linked, r.Stats.NativeRuns)
 	}
 }
+
+// The kind table's model.KindBarrier, which machine code tests before a store into an old cell, names
+// the uncounted kinds needsBarrier remembers a store of.
+func TestBarrierKindBits(t *testing.T) {
+	var r Runtime
+	for k := range uint64(256) {
+		bits := model.KindBits(k)
+		if bits&model.KindCounted != 0 {
+			continue
+		}
+		v := Value{Kind: k, Payload: 8}
+		if got, want := bits&model.KindBarrier != 0, r.needsBarrier(v); got != want {
+			t.Errorf("kind %#x: KindBarrier %v, needsBarrier %v", k, got, want)
+		}
+		if v.Payload = 0; r.needsBarrier(v) {
+			t.Errorf("kind %#x: needsBarrier of a payload of 0", k)
+		}
+	}
+}
