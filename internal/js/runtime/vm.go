@@ -591,7 +591,7 @@ type VM struct {
 	//     job queue before it runs, so the queue root no longer covers it, yet it holds the derived/result
 	//     promise until the completion writes it somewhere reachable.
 	//   - livePromCells: TagPromise cells alive only in Go locals while JS runs (makeAsync's result
-	//     promise during the body's synchronous first segment).
+	//     promise during the body's synchronous first segment, import()'s while it loads).
 	//   - drains: the states of the jitcore.DrainJobs calls running. Each names the record its machine
 	//     code took off the queue (DrainState.React), whose handler or async body a host call made in
 	//     place may collect under: an await's resume runs in its generator's heap frame, which only the

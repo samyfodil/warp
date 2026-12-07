@@ -99,6 +99,10 @@ func (vm *VM) evaluateImportCall(specV, optionsV value.Value, phase bytecode.Imp
 	if err != nil {
 		return value.Undefined, err
 	}
+	// The promise lives in this call alone until it returns it, and the steps below run JS: the
+	// specifier's ToString, the attributes' getters, a host hook that evaluates the module.
+	vm.livePromCells = append(vm.livePromCells, promCell)
+	defer func() { vm.livePromCells = vm.livePromCells[:len(vm.livePromCells)-1] }()
 	spec, serr := vm.toStringErr(specV)
 	if serr != nil {
 		if te, ok := serr.(*ThrownError); ok {
