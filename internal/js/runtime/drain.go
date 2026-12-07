@@ -201,6 +201,9 @@ func (vm *VM) finishDrained(react uint32, st *jitcore.DrainState, exited bool) e
 // promise here.
 func (vm *VM) finishDrainedAwait(react uint32, st *jitcore.DrainState, exited bool) error {
 	gen := vm.readU32(react, value.ReactGenOff)
+	// Machine code ran the body's heap frame as a stack frame, without the barrier, and a collection
+	// while it ran may have made the generator old.
+	vm.mem.Barrier(mem.Ref(gen))
 	resultProm := vm.readU32(react, value.ReactDerivedOff)
 	if !exited {
 		if st.Code == 0 {
@@ -223,7 +226,7 @@ func (vm *VM) finishDrainedAwait(react uint32, st *jitcore.DrainState, exited bo
 	vm.genRoots = append(vm.genRoots, gen)
 	v, err := vm.driveNativeResume(frame, target, 0, st.Code)
 	kind := vm.suspendKind
-	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	vm.popGenRoot(gen)
 	vm.curGen, vm.suspendKind = savedGen, savedKind
 	vm.leaveGenHandlers(gen, saved)
 	vm.mem.PopFrame(mem.Ref(st.Acct))

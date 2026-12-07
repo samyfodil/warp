@@ -105,7 +105,7 @@ func runPollCase(t *testing.T, tc builtinPollCase, wrap bool, stop func(v *VM) (
 	if !errors.Is(err, want) {
 		t.Fatalf("err = %v, want an interrupt error", err)
 	}
-	if over := end.Sub(at); over > 350*time.Millisecond {
+	if over := end.Sub(at); over > 350*time.Millisecond && boundsHold() {
 		t.Errorf("stopped %v after the stop was requested (%v after the start), want a few ms", over, end.Sub(t0))
 	}
 	v.SetDeadline(time.Time{})

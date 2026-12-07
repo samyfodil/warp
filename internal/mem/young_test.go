@@ -18,6 +18,7 @@ type genWorld struct {
 	m       *Memory
 	rng     *rand.Rand
 	barrier bool
+	tenure  int // the step at which a full collection seals the heap (Tenure), or 0
 	roots   []Ref
 	stamp   map[Ref]uint32
 	slots   map[Ref]*[genSlots]Ref
@@ -79,10 +80,24 @@ func (w *genWorld) drop(ref Ref) {
 }
 
 // reachable is what the shadow graph reaches from the roots.
-func (w *genWorld) reachable() []Ref {
+func (w *genWorld) reachable() []Ref { return w.reach(w.roots) }
+
+// kept is what the shadow graph reaches from the roots and the live cells of the sealed prefix,
+// which no collection frees.
+func (w *genWorld) kept(cells map[Ref]bool) []Ref {
+	from := append([]Ref(nil), w.roots...)
+	for r := range w.stamp {
+		if w.m.IsTenured(r) && cells[r] {
+			from = append(from, r)
+		}
+	}
+	return w.reach(from)
+}
+
+func (w *genWorld) reach(from []Ref) []Ref {
 	seen := map[Ref]bool{}
 	var out []Ref
-	stack := append([]Ref(nil), w.roots...)
+	stack := append([]Ref(nil), from...)
 	for len(stack) > 0 {
 		r := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
@@ -98,25 +113,26 @@ func (w *genWorld) reachable() []Ref {
 	return out
 }
 
-// collect marks from the roots (and, in a minor collection, through the remembered cells) and sweeps.
+// collect marks from the roots and through the remembered cells, as a runtime's marker does: it
+// skips the sealed prefix, whose cells a full collection keeps in the set. Then it sweeps.
 func (w *genWorld) collect(minor bool) {
 	m := w.m
 	var stack []Ref
 	if minor {
 		m.BeginMinor()
-		for _, r := range m.Remembered() {
-			for i := range genSlots {
-				stack = append(stack, Ref(binary.LittleEndian.Uint32(m.Body(r)[4+4*i:])))
-			}
-		}
 	} else {
 		m.BeginCollection()
+	}
+	for _, r := range m.Remembered() {
+		for i := range genSlots {
+			stack = append(stack, Ref(binary.LittleEndian.Uint32(m.Body(r)[4+4*i:])))
+		}
 	}
 	stack = append(stack, w.roots...)
 	for len(stack) > 0 {
 		r := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if r == 0 || !m.TryMark(r) {
+		if r == 0 || m.IsTenured(r) || !m.TryMark(r) {
 			continue
 		}
 		for i := range genSlots {
@@ -159,7 +175,7 @@ func (w *genWorld) check(minor bool) error {
 		return fmt.Errorf("the heap does not walk")
 	}
 	reach := map[Ref]bool{}
-	for _, r := range w.reachable() {
+	for _, r := range w.kept(cells) {
 		reach[r] = true
 	}
 	for r, live := range cells {
@@ -191,6 +207,13 @@ func (w *genWorld) run(steps int) error {
 		default:
 			w.alloc() // garbage at once
 		}
+		if s == w.tenure && s != 0 {
+			w.collect(false)
+			w.m.Tenure()
+			if err := w.check(false); err != nil {
+				return fmt.Errorf("step %d, tenure: %w", s, err)
+			}
+		}
 		if s%7 == 6 {
 			minor := s%28 != 27
 			w.collect(minor)
@@ -206,6 +229,20 @@ func TestGenerationalRandom(t *testing.T) {
 	for _, prefix := range []bool{false, true} {
 		for seed := range uint64(20) {
 			w := newGenWorld(t, prefix, seed)
+			if err := w.run(3000); err != nil {
+				t.Fatalf("prefix %v seed %d: %v", prefix, seed, err)
+			}
+		}
+	}
+}
+
+// A prefix sealed in generational mode stays old, and what its cells come to hold stays reachable
+// through the remembered set across minor and full collections.
+func TestGenerationalRandomTenured(t *testing.T) {
+	for _, prefix := range []bool{false, true} {
+		for seed := range uint64(20) {
+			w := newGenWorld(t, prefix, seed)
+			w.tenure = 400
 			if err := w.run(3000); err != nil {
 				t.Fatalf("prefix %v seed %d: %v", prefix, seed, err)
 			}

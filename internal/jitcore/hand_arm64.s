@@ -8943,10 +8943,16 @@ fn:
 	CMP  $const_hkKindObject, R14
 	BNE  done
 home:
+	MOVBU const_hkGCFlags(R13), R15
+	TBZ  $const_hkOldBit, R15, store
+	TBZ  $const_hkRememberedBit, R15, handoff
+store:
 	MOVWU 8(R11), R14
 	MOVW R14, const_hkFuncHome(R13)
 done:
 	JMP  (R17)
+handoff:
+	HANDOFF
 
 // SFIELDS leaves in ctx the address of the internal fields' context of the object whose ref is obj,
 // handing off when its first entry is not them (the private entry named key); t is scratch, ctx not
@@ -9881,6 +9887,10 @@ TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	MOVW ZR, const_hkObjProto(R13)
 	JMP  (R17)
 proto:
+	MOVBU const_hkGCFlags(R13), R15
+	TBZ  $const_hkOldBit, R15, store
+	TBZ  $const_hkRememberedBit, R15, handoff
+store:
 	MOVWU 8(R11), R14
 	MOVW R14, const_hkObjProto(R13)
 done:

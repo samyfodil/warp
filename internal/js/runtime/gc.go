@@ -8,12 +8,51 @@ package runtime
 // refs never change.
 
 import (
+	"fmt"
+
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 	shared "github.com/samyfodil/warp/internal/vm"
 )
 
-// collect runs one full mark-sweep. Call ONLY at a safe point (see file comment).
+// stressFullEvery is how many collections pass from one full collection to the next in generational
+// mode under the stress option (mem.SetGCStress).
+const stressFullEvery = 16
+
+// WithGenerational keeps generations in the arena (docs/82): most collections are minor ones, which
+// mark from the roots and the cells stored into since the last collection and sweep only what was
+// allocated since. The memory must be fresh.
+func WithGenerational() Option {
+	return func(vm *VM) { vm.mem.SetGenerational(true) }
+}
+
+// genForTest and genVerifyForTest are the generations setting of the VMs made from now on (tests):
+// WithGenerational, and with verify minor collections checked (verifyDue, verifyMinor) and the sweep
+// poisoning what it frees.
+var genForTest, genVerifyForTest bool
+
+// SetGenerationalForTest sets genForTest and genVerifyForTest and returns the restore func.
+func SetGenerationalForTest(on, verify bool) (restore func()) {
+	oldOn, oldVerify := genForTest, genVerifyForTest
+	genForTest, genVerifyForTest = on, verify
+	return func() { genForTest, genVerifyForTest = oldOn, oldVerify }
+}
+
+// minorDue reports whether the next collection is a minor one: in generational mode, until the
+// memory says a full one is due, or all but every stressFullEvery-th under the stress option, and
+// never while reducing memory or asked for a full one (gcFull).
+func (vm *VM) minorDue() bool {
+	switch {
+	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull:
+		return false
+	case vm.mem.GCStress():
+		return vm.gcCycles%stressFullEvery != stressFullEvery-1
+	}
+	return !vm.mem.FullDue()
+}
+
+// collect runs one mark-sweep, a minor one when minorDue. Call ONLY at a safe point (see file
+// comment).
 func (vm *VM) collect() {
 	if vm.gcHold > 0 {
 		return // a host holds raw values (HoldCollection); the pressure that asked persists
@@ -49,9 +88,22 @@ func (vm *VM) collect() {
 	if vm.gcObserver != nil {
 		vm.gcObserver(true)
 	}
+	minor := vm.minorDue()
+	vm.gcCycles++
+	verify := minor && vm.gcVerify && vm.verifyDue()
+	if verify {
+		vm.verifyOldBits()
+	}
 	vm.sabCensusBegin()
-	vm.mem.BeginCollection()
+	if minor {
+		vm.mem.BeginMinor()
+	} else {
+		vm.mem.BeginCollection()
+	}
 	vm.markRoots()
+	if verify {
+		vm.verifyMinor()
+	}
 	// Weak references see the finished mark: a FinalizationRegistry record whose target went unmarked
 	// is collected here (and its cleanup job queued) before the sweep frees the target.
 	vm.finRegWeakPass()
@@ -61,14 +113,20 @@ func (vm *VM) collect() {
 	vm.pruneMapIters()
 	vm.mem.SetNoShrink(vm.gcLowered != nil)
 	vm.reclaimHostFuncs()
-	vm.mem.Sweep()
+	if minor {
+		vm.mem.SweepMinor()
+	} else {
+		vm.mem.Sweep()
+	}
 	vm.mem.SetNoShrink(false)
 	vm.dropIdxMemo() // the memo's prototype ref may now name another cell
 	// After the sweep, "in the census" means "still has a live cell": release every adopted off-arena
 	// store that no longer does. The early-bail paths above need no equivalent — no mark means no
-	// sweep means nothing died.
-	vm.sabReconcile()
-	vm.extReconcile()
+	// sweep means nothing died. A minor marking does not visit old buffers, so it takes no census.
+	if !minor {
+		vm.sabReconcile()
+		vm.extReconcile()
+	}
 	vm.publishSweepGen() // refresh the ext-slot IC sweepGen guard
 	vm.gcLowered = nil
 	if vm.gcObserver != nil {
@@ -245,9 +303,53 @@ func (vm *VM) markRootSet() {
 	})
 }
 
-// markRemembered re-traces every TENURED cell the write barrier caught mutating since tenure, so
-// the young cells it now points at become reachable. Children are pushed by tag, mirroring markOne.
-// The set only ever grows.
+// verifyShift sets how often verifyDue checks a minor collection: once per 1<<verifyShift bytes of
+// the heap a check marks, counted in minor collections.
+const verifyShift = 18
+
+// verifyDue reports whether this minor collection is checked: every one while the heap above the
+// tenured prefix, which each check marks in full, is small, otherwise one in as many as it holds
+// 1<<verifyShift bytes. The memory poisons what a sweep frees meanwhile, so a cell an unchecked
+// minor collection freed although it was reachable is read as garbage.
+func (vm *VM) verifyDue() bool {
+	vm.verifySkipped++
+	used := vm.mem.Used()
+	if vm.verifySkipped < uint64((used-min(used, vm.mem.TenuredBytes()))>>verifyShift) {
+		return false
+	}
+	vm.verifySkipped = 0
+	return true
+}
+
+// verifyMinor checks the minor collection's marking (tests, genVerifyForTest), before its sweep:
+// every cell a full marking from the roots reaches must be marked or pinned (heap.Tracer.VerifyMinor).
+func (vm *VM) verifyMinor() {
+	c, bad := vm.tracer.VerifyMinor(vm.markRoots)
+	if !bad {
+		return
+	}
+	h := vm.mem.Cell(c)
+	msg := fmt.Sprintf("js: minor collection %d would free cell %d (tag %d, size %d), which the roots reach; marked holders:",
+		vm.gcCycles, c, h.Tag, h.Size)
+	for _, o := range vm.tracer.Holders(c, 4) {
+		oh := vm.mem.Cell(o)
+		msg += fmt.Sprintf(" %d (tag %d, flags %#x)", o, oh.Tag, oh.GCFlags)
+	}
+	panic(msg)
+}
+
+// verifyOldBits checks that every live cell's FlagOld is its being old (tests, genVerifyForTest).
+func (vm *VM) verifyOldBits() {
+	if c, bad := vm.mem.OldFlagMismatch(); bad {
+		h := vm.mem.Cell(c)
+		panic(fmt.Sprintf("js: cell %d (tag %d, flags %#x, marked %v) has an old bit that is not its generation",
+			c, h.Tag, h.GCFlags, vm.mem.IsMarked(c)))
+	}
+}
+
+// markRemembered re-traces every old cell the write barrier caught mutating since the last
+// collection, and every TENURED one since tenure, so the young cells they now point at become
+// reachable. Children are pushed by tag, mirroring markOne.
 func (vm *VM) markRemembered() {
 	for _, ref := range vm.mem.Remembered() {
 		switch vm.mem.Cell(mem.Ref(ref)).Tag {
@@ -280,6 +382,9 @@ func (vm *VM) tenureBuiltins() {
 	if vm.mem.Tenured() || vm.hostCallDepth != 0 || vm.mem.StackUsed() != 0 {
 		return
 	}
+	if vm.mem.Generational() {
+		vm.mem.BeginCollection()
+	}
 	vm.markRoots()
 	vm.finRegWeakPass()
 	vm.tracer.ClearDeadWeak()
@@ -300,7 +405,9 @@ func (vm *VM) traceHook(tag uint8, ref uint32) {
 	case value.TagGenerator:
 		vm.markGeneratorFrame(ref)
 	case value.TagArrayBuffer:
-		vm.sabCensusAdd(ref)
-		vm.extCensusAdd(ref)
+		if !vm.mem.Minor() {
+			vm.sabCensusAdd(ref)
+			vm.extCensusAdd(ref)
+		}
 	}
 }

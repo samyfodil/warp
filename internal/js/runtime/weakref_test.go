@@ -17,6 +17,9 @@ func TestWeakRefIsWeak(t *testing.T) {
 		churn();
 		var sameJob = typeof wrDead.deref();
 	`)
+	// A full collection: one by generations leaves the target old, as a minor one marked it while the
+	// creating job kept it.
+	forceCollect(v)
 	if got := finRegProbe(t, v, finRegChurn+`typeof wrDead.deref() + "," + (wrLive.deref() === live) + "," + sameJob`); got != "undefined,true,object" {
 		t.Fatalf("after the creating job: got %q, want undefined,true,object", got)
 	}

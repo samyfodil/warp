@@ -28,6 +28,8 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/hostos"
+	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/node"
@@ -39,7 +41,17 @@ import (
 // native run after a bytecode one would otherwise run the modules both loaded (node's lib, the
 // cases' helpers) on the bytecode tier and pass for the wrong reason. Every case runs with strict
 // locals, so a scoped host function's local kept past its call fails the case where it is used.
+// ZZ_GEN=1 keeps generations in every Runtime's arena; ZZ_GEN=verify adds a minor collection every
+// 64 KB allocated, checked within a budget (the runtime package's verifyDue).
 func init() {
+	switch os.Getenv("ZZ_GEN") {
+	case "1":
+		jsruntime.SetGenerationalForTest(true, false)
+	case "verify":
+		jsruntime.SetGenerationalForTest(true, true)
+		mem.SetYoungBudgetForTest(64 << 10)
+	}
+	os.Unsetenv("ZZ_GEN") // the scripts' process.env is compared with node's
 	js.ZZStrictLocals = true
 	r, err := js.New(js.WithHost(hostos.Real()))
 	if err != nil {

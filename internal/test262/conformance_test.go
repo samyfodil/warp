@@ -277,6 +277,15 @@ func init() {
 	if os.Getenv("ZZ_SHAPES") == "1" {
 		jsruntime.SetShapesForTest(true)
 	}
+	// ZZ_GEN=1 keeps generations in every VM's arena; ZZ_GEN=verify adds a minor collection every
+	// 64 KB allocated, checked within a budget (the runtime package's verifyDue).
+	switch os.Getenv("ZZ_GEN") {
+	case "1":
+		jsruntime.SetGenerationalForTest(true, false)
+	case "verify":
+		jsruntime.SetGenerationalForTest(true, true)
+		mem.SetYoungBudgetForTest(64 << 10)
+	}
 	if os.Getenv("ZZ_SHAPECHECK") == "1" {
 		jsruntime.SetLayoutCheckForTest(true)
 	}

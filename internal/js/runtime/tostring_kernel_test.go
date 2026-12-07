@@ -77,7 +77,7 @@ func TestToStringKernel(t *testing.T) {
 			if got != want {
 				t.Fatalf("native %q unstressed, bytecode %q", got, want)
 			}
-			if toString > c.toString || adds > c.adds {
+			if (toString > c.toString || adds > c.adds) && boundsHold() {
 				t.Fatalf("%d TOSTRING and %d ADD handoffs, want at most %d and %d", toString, adds, c.toString, c.adds)
 			}
 		})

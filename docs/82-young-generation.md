@@ -1,6 +1,7 @@
 # 82. A young generation for JavaScript and Python
 
-Status: stages 1 to 3 done (Python collects by generations); stage 4, JS generational mode behind an option, is next.
+Status: stages 1 to 4 done (Python collects by generations; JS does behind WithGenerational); stage 5,
+JS scheduling and the Next A/B, is next.
 
 ## 1. Why
 
@@ -44,8 +45,9 @@ are shared, so this is designed once and wired into both runtimes.
   not hold (§3). A baseline template's store hands off only when Go's store would remember the cell:
   it is old and not remembered, and the value is a str, bytes or bigint or an immortal object
   (pyStoreBarrier, the kind table's KindBarrier). Go's store tests the cell before the value.
-- **JS** runs the tenured prefix only. Machine code guards a store into a possibly old target with
-  the header test (§3) and hands off or calls back for mem.Barrier.
+- **JS** runs generational mode behind an option (stage 4: jsruntime.WithGenerational, js.WithGenerational),
+  and the tenured prefix only by default. Machine code guards a store into a possibly old target
+  with the header test (§3) and hands off or calls back for mem.Barrier.
 
 ## 3. The old bit
 
@@ -124,7 +126,13 @@ options at every minor collection, before the sweep:
 
 Each runtime supplies its root function and keeps its own extras. Python's extras are the RC
 rescue ordering and the dead-prefix skips. JS's are the generator-frame hook and lowered parked
-frames.
+frames; its root function is markRoots itself (the root set, the remembered cells, ephemerons).
+
+Each check marks the whole live heap above the tenured prefix, so checking every minor collection
+costs the square of a large heap. JS checks every one while that heap is small, as in most tests,
+and otherwise one in as many as it holds 256 KB (verifyDue), which keeps the checks' cost a
+multiple of the allocation; the memory poisons what each sweep frees, so a cell an unchecked minor
+collection freed although it was reachable is read as garbage rather than as its old contents.
 
 ## 6. Minor collections
 
@@ -151,7 +159,16 @@ frames.
 - The startup tenure is kept in generational mode for JS. Its prefix carries FlagOld, the marker
   skips it (IsTenured), and the young spans all lie above it. A full collection then never re-marks
   the builtin graph. mem lifts the "incompatible with Tenure" panic: Tenure after a full sweep in
-  generational mode also empties the young spans and resets frontierAtGC.
+  generational mode also clears the marks, empties the young spans and resets frontierAtGC.
+- No marking reaches a prefix cell, so what one comes to hold is found only through the remembered
+  set: the set keeps the prefix's cells across collections (clearRemembered), as it does without
+  generations, and drops only the others, which every collection leaves marked.
+- A generator's heap frame takes its stores as a stack frame does, without the barrier, while Go or
+  machine code runs it, and a collection meanwhile (at an exit, or an in-place host call's) may make
+  it old. Go remembers the generator when it stops driving the frame (popGenRoot) and when it
+  finishes a body machine code ran (finishDrainedAwait). The end of an async call's first segment
+  (handAsyncEnd) and of a resume in the drain hand off to that Go when the generator went old while
+  the body ran; the drain already declined to resume an old generator outside the remembered set.
 
 ### Python
 
@@ -191,8 +208,9 @@ generational mode:
   heap. The full collection's trigger is the controller's limit from its live bytes, with the
   futility back-off, as without generations. Only full collections feed the collector's measured
   speed: a minor one marks and sweeps a part of the heap.
+- **Full** when the memory reducer asks for a collection (JS), and when a test asks for one (gcFull).
 - Not yet: a full collection when a minor one promoted more than half of what it scanned (the young
-  generation is not dying young), and one when reducing memory.
+  generation is not dying young).
 - Python's stress option keeps a full every stressGenFullEvery-th, and a full-only setting for the
   strongest root check.
 
@@ -207,9 +225,15 @@ generational mode:
 3. **Python production generational mode.** The hazard list in §6. Machine code takes containers
    again with the header test. Gate: gcstress legs under budget, the CPython parity run, threads,
    and the genminor leg (machine code with a minor collection every 64 KB, each one checked).
-4. **JS generational mode behind an option.** The minor path in §6, plus a JS stress leg (minor at
-   each safe point, verifier on). The verifier finds missed Go barriers, and each one is fixed
-   where found. Gate: test262 and the nodejs package under the stress leg on both arches.
+4. **JS generational mode behind an option.** The minor path in §6, plus a JS verify leg
+   (ZZ_GEN=verify in the runtime package, test262 and nodetest: a minor collection every 64 KB
+   allocated, checked within verifyDue's budget, sweep poison on), as Python's genminor leg. A
+   collection at every safe point is not the leg: it promotes a fresh cell while a register still
+   holds it, which hides the stores the verifier is for. The verifier finds missed barriers, and
+   each one is fixed where found. Gate: test262 and the nodejs package under the leg on both
+   arches. Tests that bound what machine code hands off skip the bound under the leg
+   (boundsHold): the first store into each old cell after a collection hands off, and a check
+   marks the whole heap, which bounds on how long a stop takes do not allow for.
 5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches.
 6. Later: a bump young buffer (contiguous young space, so LABs stay large after minor sweeps) and
    incremental marking on the same barrier, for both runtimes.
@@ -225,19 +249,28 @@ Stores that skip the barrier, each to fix on both arches:
 
 | # | site | target | when it bites |
 |---|------|--------|---------------|
-| U1 | handSetHome | a function's home word | JS minor collections |
-| U2 | handSetProtoObj | an object literal's prototype | JS minor collections |
-| U3-U6 | handAsyncEnd (asynccall_*.h) | the generator's handler stack, the derived promise's String/Symbol/BigInt result, the reaction's source and continuation | JS minor collections |
-| U7 | drain_await awgive | the generator's handler stack, its guard taken before the body runs | JS minor collections |
-| F1 | the Go-driven generator path (genRoots push and pop) | a parked heap frame written after a collection | JS minor collections |
+| U1 | handSetHome | a function's home word | fixed: an old function cell outside the remembered set hands off |
+| U2 | handSetProtoObj | an object literal's prototype | fixed: an old object outside the remembered set hands off |
+| U3-U6 | handAsyncEnd (asynccall_*.h) | the generator's handler stack, the derived promise's String/Symbol/BigInt result, the reaction's source and continuation | fixed: a generator a collection made old while the body ran hands the end to Go, which remembers it |
+| U7 | drain_await awgive | the generator's handler stack, its guard taken before the body runs | fixed: the same after the body, where an in-place host call may have collected |
+| F1 | the Go-driven generator path (genRoots push and pop) | a parked heap frame written after a collection | fixed: popGenRoot remembers the generator |
 | U8 | handListAppend, the PyListAppend template | a list's elements cell | fixed: a store Go would remember the cell for hands off |
 | U9 | pySetBox | a box | fixed: a store Go would remember the box for hands off |
 | U10 | pySetAttr, pyAppendEntry, pySetItem | an instance's entry or extension cell, a list's elements, a dict's table | fixed: a store Go would remember the cell for hands off |
 
+The leg also found cells nothing rooted, and contracts generations break. A minor collection every
+64 KB with the sweep poisoning what it frees makes them fault at once; GC stress without generations
+reaches some of them too.
+
+| site | what was lost | fix |
+|------|---------------|-----|
+| drainJobs | machine code ran outside loweredDepth, so a collection a host call made in place skipped the parked frames and the charges of the async calls they made, and freed the callee's heap frame | the drain counts in loweredDepth, as the driver does |
+| evaluateImportCall | import()'s promise, held only in Go while the specifier's ToString or a host hook runs JS | livePromCells holds it until the call returns it |
+| HeapGraph, QueryObjects | the walk cleared the marks, which in generational mode are the old cells | it saves the marks and restores them |
+| the test262 harness's `$262.IsHTMLDDA` | the call handler's host-table entry, freed with the handler's cell | a host root |
+
 ## 10. Open questions
 
-- Whether JS keeps the tenured prefix in generational mode (§6) or drops it as Python's stress
-  mode does.
 - Whether the sweep mirror keeps its tenure word: nothing in machine code reads it now.
 - Whether the sweep-generation guard needs a young-only epoch before the JS default flips (§6).
 - LAB fragmentation after minor sweeps on the Next heap, measured before the bump buffer is built.

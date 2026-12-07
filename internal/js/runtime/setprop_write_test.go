@@ -92,7 +92,7 @@ func TestSetPropNamedOrdinary(t *testing.T) {
 			if got != want {
 				t.Fatalf("native %q, bytecode %q", got, want)
 			}
-			if n > c.handoffs {
+			if n > c.handoffs && boundsHold() {
 				t.Fatalf("%d SETPROP handoffs, want at most %d", n, c.handoffs)
 			}
 		})

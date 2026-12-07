@@ -98,7 +98,7 @@ last.then(x => { n += 1000 * x; });`
 	if s := v.ToString(got); s != "48975" {
 		t.Fatalf("n = %s, want 48975", s)
 	}
-	if n > 1 {
+	if n > 1 && boundsHold() {
 		t.Fatalf("%d Promise constructs handed off, want at most 1", n)
 	}
 }

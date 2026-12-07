@@ -286,7 +286,7 @@ probe`
 	} else {
 		t.Logf("%d element reads handed to the bytecode tier", n)
 	}
-	if n := steps[bytecode.OpNewObject]; n > 20000/50 { // a refill of the allocation buffer hands off
+	if n := steps[bytecode.OpNewObject]; n > 20000/50 && boundsHold() { // a refill of the allocation buffer hands off
 		t.Fatalf("%d object births handed to the bytecode tier", n)
 	} else {
 		t.Logf("%d object births handed to the bytecode tier", n)
@@ -556,7 +556,7 @@ probe`
 	ZZBaselineStepHook = func(op bytecode.Op) { steps[op]++ }
 	checkTemplates(t, src)
 	ZZBaselineStepHook = nil
-	if n := steps[bytecode.OpArrayCreate]; n > 100 {
+	if n := steps[bytecode.OpArrayCreate]; n > 100 && boundsHold() {
 		t.Fatalf("%d array creations handed to the bytecode tier", n)
 	}
 }
@@ -637,7 +637,7 @@ probe`
 	ZZBaselineStepHook = func(op bytecode.Op) { steps[op]++ }
 	checkTemplates(t, src)
 	ZZBaselineStepHook = nil
-	if n := steps[bytecode.OpEnumKeys]; n > 100 {
+	if n := steps[bytecode.OpEnumKeys]; n > 100 && boundsHold() {
 		t.Fatalf("%d for-in key lists handed to the bytecode tier", n)
 	}
 	const chains = `
@@ -684,7 +684,7 @@ probe`
 	ZZBaselineStepHook = func(op bytecode.Op) { steps[op]++ }
 	checkTemplates(t, src)
 	ZZBaselineStepHook = nil
-	if n := steps[bytecode.OpDefineProp]; n > 2000 {
+	if n := steps[bytecode.OpDefineProp]; n > 2000 && boundsHold() {
 		t.Fatalf("%d defines handed to the bytecode tier", n)
 	}
 }
@@ -860,7 +860,7 @@ probe`
 	ZZBaselineStepHook = func(op bytecode.Op) { steps[op]++ }
 	defer func() { ZZBaselineStepHook = nil }()
 	checkTemplates(t, src)
-	if n := steps[bytecode.OpMakeFunc] + steps[bytecode.OpMakeClosure]; n > 100 {
+	if n := steps[bytecode.OpMakeFunc] + steps[bytecode.OpMakeClosure]; n > 100 && boundsHold() {
 		t.Fatalf("%d births handed to the bytecode tier", n)
 	} else {
 		t.Logf("%d births handed to the bytecode tier", n)

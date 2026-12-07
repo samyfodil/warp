@@ -280,6 +280,8 @@ state:
 	MOVD $const_hkGenCompleted, R7
 gstate:
 	MOVW R7, const_hkGenState(R6)
+	MOVBU const_hkGCFlags(R6), R9
+	TBNZ $const_hkOldBit, R9, togo
 	MOVBU const_hkRealm(R1), R9
 	MOVBU const_hkACHStack+4(R4), R10
 	CMP  R9, R10

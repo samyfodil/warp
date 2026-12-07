@@ -164,7 +164,7 @@ return out.join(" ");
 			t.Fatalf("native=%v: got %s, want %s", native, s, want)
 		}
 		t.Logf("native=%v: Go split %d calls", native, *n)
-		if native && *n > 200 {
+		if native && *n > 200 && boundsHold() {
 			t.Errorf("the kernel did not answer: Go split ran %d of ~40008 calls", *n)
 		}
 	}

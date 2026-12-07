@@ -9160,10 +9160,17 @@ fn:
 	CMPQ BX, $const_hkKindObject
 	JNE  done
 home:
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  store
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
+	JEQ  handoff
+store:
 	MOVL 8(DI)(R8*1), BX
 	MOVL BX, const_hkFuncHome(SI)(AX*1)
 done:
 	JMP  R11
+handoff:
+	HANDOFF
 
 // SFIELDS leaves in ctx the ref of the internal fields' context of the object whose ref is obj,
 // handing off when its first entry is not them (the private entry named key); ctx is not obj.
@@ -10071,6 +10078,11 @@ TEXT ·handSetProtoObj(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL $0, const_hkObjProto(SI)(AX*1)
 	JMP  R11
 proto:
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  store
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
+	JEQ  handoff
+store:
 	MOVL 8(DI)(R8*1), BX
 	MOVL BX, const_hkObjProto(SI)(AX*1)
 done:

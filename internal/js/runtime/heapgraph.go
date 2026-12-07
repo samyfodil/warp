@@ -114,7 +114,11 @@ func (vm *VM) HeapGraph(numbers bool) (*HeapGraph, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer vm.mem.ClearMarks()
+	// The walk marks what it visits. In generational mode the marks are the old cells, which the next
+	// collection needs as they were.
+	pre := vm.mem.SaveMarks()
+	vm.mem.ClearMarks()
+	defer vm.mem.RestoreMarks(pre)
 	t := &vm.tracer
 	t.Sink = func(v value.Value) { b.children = append(b.children, v) }
 	defer func() { t.Sink = nil }()

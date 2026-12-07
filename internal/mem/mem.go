@@ -1027,6 +1027,9 @@ func (m *Memory) Free(ref Ref) {
 	h := m.cellAt(uintptr(ref))
 	if uintptr(ref) < m.tenureBase {
 		// The sealed prefix is never reallocated: a cell freed there only stops being a cell.
+		if m.generational && h.GCFlags&FlagRemembered != 0 {
+			m.forget(ref)
+		}
 		h.Tag = TagFree
 		h.GCFlags = 0
 		m.Unpin(ref)
@@ -1245,6 +1248,9 @@ func (m *Memory) SetGCStress(on bool) {
 	m.syncGCAttention()
 }
 
+// GCStress reports whether SetGCStress is on.
+func (m *Memory) GCStress() bool { return m.gcStress }
+
 // SetSweepPoison makes every sweep fill the memory it frees with a pattern, so a reference the
 // marking missed reads garbage rather than the dead cell's old contents (a test knob).
 func (m *Memory) SetSweepPoison(on bool) { m.sweepPoison = on }
@@ -1297,9 +1303,6 @@ func (m *Memory) AllocsSinceSweep() uint64 {
 // barrier-exempt precisely because everything allocated after the one Tenure stays young — so a
 // re-tenure PANICS rather than silently invalidating that invariant.
 func (m *Memory) Tenure() {
-	if m.generational {
-		panic("mem: Tenure in generational mode, where old cells are the marked ones")
-	}
 	if m.Tenured() {
 		panic("mem: Tenure called twice — re-tenuring would seal live user data and break the young-target barrier exemption")
 	}
@@ -1320,6 +1323,13 @@ func (m *Memory) Tenure() {
 		}
 		off = next
 	}
+	if m.generational {
+		// The prefix is old by its place, not its mark, and nothing above it is allocated yet.
+		m.ClearMarks()
+		m.young = m.young[:0]
+		m.demoted = m.demoted[:0]
+		m.frontierAtGC = m.frontier()
+	}
 	m.syncGCAttention() // the free-list's bytes became live
 }
 
@@ -1329,6 +1339,9 @@ func (m *Memory) Tenured() bool { return m.tenureBase > m.heapBase }
 // TenureBase is the end of the sealed prefix: every ref at or above it is young (the heap base until
 // Tenure runs, when nothing is sealed).
 func (m *Memory) TenureBase() Ref { return Ref(m.tenureBase) }
+
+// TenuredBytes is the size of the sealed prefix, which no marking walks.
+func (m *Memory) TenuredBytes() uintptr { return m.tenureBase - m.heapBase }
 
 // IsTenured reports whether ref lies in the sealed immortal prefix (always false before Tenure).
 // The null ref (0) reports true, which every caller treats as "nothing to do" — the same answer.
@@ -1350,8 +1363,8 @@ func (m *Memory) NeedsBarrier(ref Ref) bool {
 	return m.cellAt(uintptr(ref)).GCFlags&(FlagOld|FlagRemembered) == FlagOld
 }
 
-// Remembered returns the old cells stored into since the last collection — the marker's extra
-// trace roots.
+// Remembered returns the old cells stored into since the last collection, and every cell of the
+// sealed prefix stored into since Tenure — the marker's extra trace roots.
 func (m *Memory) Remembered() []Ref { return m.remembered }
 
 // oomReserveMax bounds the OOM reserve (oomReserve), which is otherwise a 32nd of the cap.

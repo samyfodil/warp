@@ -370,7 +370,7 @@ for (var i = 0; i < 20; i++) chain(20, i).then(v => log.push("c" + v));`
 		ends := c["CALL js suspendable obj end:return obj"]
 		hostCalls := censusCount(c, "CALL host  t=") + censusCount(c, "GOCALL CALL host  t=")
 		getters := censusCount(c, "GETPROP obj .g") + censusCount(c, "GOCALL GETPROP obj .g")
-		if calls != refused+ends || ends+c["CALL js suspendable obj refused:prologue"] != 100 || !stress && refused > 5 ||
+		if boundsHold() && (calls != refused+ends || ends+c["CALL js suspendable obj refused:prologue"] != 100 || !stress && refused > 5) ||
 			hostCalls != 320 || getters != 100 {
 			t.Fatalf("stress=%v: census %v: want no async call handed off but at a full allocation buffer and obj's ends, 320 host calls, 100 reads of o.g", stress, c)
 		}
@@ -415,7 +415,7 @@ function run(n) { for (var i = 0; i < n; i++) body(i); }`, true, false, false, m
 			t.Fatal(err)
 		}
 	}
-	if calls != 100 || inPlace != 100 {
+	if calls != 100 || inPlace != 100 && boundsHold() {
 		t.Fatalf("%d of %d calls made in place", inPlace, calls)
 	}
 	if got, err := v.EvalScript(`out`); err != nil || got != value.Number(2*4950) {

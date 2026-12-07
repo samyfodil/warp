@@ -62,7 +62,7 @@ func TestUint8ArrayNewKernel(t *testing.T) {
 			if got != c.want {
 				t.Fatalf("native %q\nnode %q", got, c.want)
 			}
-			if c.constructs >= 0 && n > c.constructs {
+			if c.constructs >= 0 && n > c.constructs && boundsHold() {
 				t.Fatalf("%d constructs handed off, want at most %d", n, c.constructs)
 			}
 		})

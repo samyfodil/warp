@@ -149,6 +149,7 @@ type config struct {
 	census     bool   // WithHandoffCensus
 	tier2      string // WithTier2
 	shapes     bool   // WithShapes
+	gen        bool   // WithGenerational
 	manualJobs bool
 	timeout    time.Duration
 	host       *hostos.Host
@@ -234,6 +235,12 @@ func WithTier2(name string) Option { return func(c *config) { c.tier2 = name } }
 // compare. Off by default.
 func WithShapes() Option { return func(c *config) { c.shapes = true } }
 
+// WithGenerational collects garbage by generations: most collections are minor ones, which mark
+// from the roots and the old objects stored into since the last collection and sweep only what was
+// allocated since, so their cost follows the allocation, not the heap. Off by default while it is
+// measured.
+func WithGenerational() Option { return func(c *config) { c.gen = true } }
+
 // WithManualJobs leaves the promise job queue to the host: RunScript, Call and the other Go→JS
 // entries no longer drain it on their way out, and no promise reaction runs until the host calls
 // RunJobs. An event loop that interleaves a queue of its own with the job queue (Node runs its
@@ -296,6 +303,9 @@ func New(opts ...Option) (*Runtime, error) {
 	}
 	if c.shapes {
 		vmOpts = append(vmOpts, jsruntime.WithShapes())
+	}
+	if c.gen {
+		vmOpts = append(vmOpts, jsruntime.WithGenerational())
 	}
 	if c.host != nil {
 		vmOpts = append(vmOpts, jsruntime.WithHost(c.host))

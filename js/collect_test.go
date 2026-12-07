@@ -3,6 +3,8 @@ package js
 import (
 	"strings"
 	"testing"
+
+	"github.com/samyfodil/warp/internal/mem"
 )
 
 // Code a forwarding builtin calls (Reflect.apply and construct, Function.prototype.call and apply,
@@ -17,7 +19,7 @@ func TestForwardedCallsCollect(t *testing.T) {
 		`Function.prototype.call.bind(Function.prototype.call)(churn, null)`,
 		`Reflect.apply(Reflect.apply, null, [churn, null, []])`,
 	} {
-		for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20)}} {
+		for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20), WithGenerational()}} {
 			r := newRT(t, opts...)
 			src := `function churn() {
 				let keep = [];
@@ -38,6 +40,38 @@ func TestForwardedCallsCollect(t *testing.T) {
 	}
 }
 
+// Under WithGenerational, an array that outlives collections, so is old, keeps what is stored into it
+// after them: each round puts a fresh object at every slot amid garbage, ten times the memory limit
+// in all. The young budget is well under the limit, so most collections are minor ones: an 8 MB heap
+// has no room for the default budget, and collects in full every time.
+//
+// Ablate: skip the remembered cells outside the sealed prefix in markRemembered — a minor collection
+// frees the objects only the array holds, and the sum is wrong or the run faults.
+func TestGenerationalKeepsStores(t *testing.T) {
+	defer mem.SetYoungBudgetForTest(256 << 10)()
+	r := newRT(t, WithMemoryLimit(8<<20), WithGenerational())
+	v, err := r.RunString(`
+		const table = [];
+		for (let i = 0; i < 1000; i++) table.push({ v: 0, s: "" });
+		for (let round = 1; round <= 20; round++) {
+			for (let i = 0; i < 1000; i++) table[i] = { v: round * i, s: "r" + round };
+			let junk = [];
+			for (let j = 0; j < 40000; j++) {
+				junk.push({ j, s: "x" + j });
+				if (junk.length === 1000) junk = [];
+			}
+		}
+		let sum = 0;
+		for (const o of table) sum += o.v + o.s.length;
+		sum`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.String(); got != "9993000" {
+		t.Fatalf("sum = %s, want 9993000", got)
+	}
+}
+
 // JS a Go host function calls back into collects, as does a microtask checkpoint run from one (node's
 // runMicrotasks): the host function's own hold on collection is lifted while the JS it called runs.
 func TestHostCallbacksCollect(t *testing.T) {
@@ -48,7 +82,7 @@ func TestHostCallbacksCollect(t *testing.T) {
 			if (keep.length === 10000) keep = [];
 		}
 	}`
-	for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20)}} {
+	for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20), WithGenerational()}} {
 		r := newRT(t, opts...)
 		callBack, err := r.NewFunction("callBack", func(call FunctionCall) (Value, error) {
 			return r.Call(call.Argument(0), Value{})

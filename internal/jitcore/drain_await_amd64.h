@@ -6,9 +6,9 @@
 // promise of the running realm's %Promise.prototype% with no own property, or a primitive in a new
 // fulfilled promise) and the reaction, reused, on its list or the job queue end; a return settles the
 // result promise as a .then handler's result settles its derived promise. A rejection, a
-// generator neither parked so nor remembered when old, a function with no code or of another
-// realm, a full stack, any other exit, any other operand and a cell outside the remembered set go to
-// Go (finishDrainedAwait).
+// generator neither parked so nor remembered when old, before the body runs or after, a function
+// with no code or of another realm, a full stack, any other exit, any other operand and a cell
+// outside the remembered set go to Go (finishDrainedAwait).
 awstart:
 	// An async function's first step (DrainState.Start, the reaction Go made for its first await, with
 	// bit 63 set once it ran, which ends the loop): no job to take off the queue, the generator at its
@@ -206,6 +206,13 @@ awresult:
 	MOVBLZX const_hkRealm(SI), CX
 	CMPQ CX, const_hkDrainRealm(R13)
 	JNE  returned
+	// A collection while the body ran (an in-place host call's) made the generator old: Go finishes
+	// the await, and remembers it, whose frame and stack word took stores since.
+	TESTB $const_hkOld, const_hkGCFlags(R11)
+	JEQ  awkept
+	TESTB $const_hkRemembered, const_hkGCFlags(R11)
+	JEQ  returned
+awkept:
 	CMPQ const_hkDrainCode(R13), $0
 	JNE  awpark
 	// Returned: the result fulfills the result promise.

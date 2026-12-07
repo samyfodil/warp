@@ -137,7 +137,8 @@ func (vm *VM) NewInterceptedObject(named, indexed Interceptor, proto value.Value
 // host function's template (NewHostInstance), when call is one, else an ordinary object; intercepted
 // by named and indexed when either is set (NewInterceptedObject); with the [[IsHTMLDDA]] slot when
 // undetectable. Its prototype is proto, an object or null. A callable instance has no own length or
-// name, and call's Go function gets it as its HostData.
+// name, and call's Go function gets it as its HostData; call must stay alive while the instance can
+// be called, as NewHostInstance's proto must.
 func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, undetectable bool, proto value.Value) (value.Value, error) {
 	var obj value.Value
 	var err error

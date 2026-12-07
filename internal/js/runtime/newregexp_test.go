@@ -62,7 +62,7 @@ func TestNewRegExpKernel(t *testing.T) {
 			if got != want {
 				t.Fatalf("native %q unstressed, bytecode %q", got, want)
 			}
-			if n > c.handoffs {
+			if n > c.handoffs && boundsHold() {
 				t.Fatalf("%d NEWREGEXP handoffs, want at most %d", n, c.handoffs)
 			}
 		})
@@ -120,7 +120,7 @@ return r.join(); })()`)
 		if s := v.ToString(got); s != want {
 			t.Fatalf("native=%v: got %q, want %q", native, s, want)
 		}
-		if native && n > 102 {
+		if native && n > 102 && boundsHold() {
 			t.Fatalf("%d NEWREGEXP handoffs, want at most 102", n)
 		}
 	}

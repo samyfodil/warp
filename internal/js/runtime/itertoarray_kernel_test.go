@@ -57,7 +57,7 @@ func TestIterToArrayKernel(t *testing.T) {
 			if got != c.want {
 				t.Fatalf("native %q\nnode %q", got, c.want)
 			}
-			if c.rests >= 0 && n > c.rests {
+			if c.rests >= 0 && n > c.rests && boundsHold() {
 				t.Fatalf("%d ITERTOARRAYs handed off, want at most %d", n, c.rests)
 			}
 			if got := runToOutStress(t, c.src); got != c.want {

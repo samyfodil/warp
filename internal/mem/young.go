@@ -31,16 +31,20 @@ import (
 // span is a range of heap offsets [lo, hi) that starts at a block.
 type span struct{ lo, hi uintptr }
 
-// SetGenerational turns generational mode on or off. It must be set before the first allocation and
-// is incompatible with Tenure.
+// SetGenerational turns generational mode on or off. It must be set before the first allocation. A
+// prefix Tenure seals later is old for good: the marker skips it, and what its cells come to hold is
+// found through the remembered set, which keeps them across collections.
 func (m *Memory) SetGenerational(on bool) {
-	if m.heapNext() != m.heapBase || m.Tenured() {
+	if !m.Fresh() {
 		panic("mem: SetGenerational after the first allocation")
 	}
 	m.generational = on
 	m.frontierAtGC = m.heapBase
 	m.SetInlineFree(false)
 }
+
+// Fresh reports whether nothing was allocated in the memory yet.
+func (m *Memory) Fresh() bool { return m.heapNext() == m.heapBase && !m.Tenured() }
 
 // Generational reports whether the memory keeps marks across collections.
 func (m *Memory) Generational() bool { return m.generational }
@@ -61,13 +65,9 @@ func (m *Memory) pace(liveAfter uintptr, minor bool) {
 	m.fullDue = m.gcNextAt < liveAfter+youngBudget
 }
 
-// IsOld reports whether ref is an old cell: marked in generational mode, in the sealed prefix
-// otherwise.
+// IsOld reports whether ref is an old cell: in the sealed prefix, or marked in generational mode.
 func (m *Memory) IsOld(ref Ref) bool {
-	if m.generational {
-		return m.IsMarked(ref)
-	}
-	return uintptr(ref) < m.tenureBase
+	return uintptr(ref) < m.tenureBase || m.generational && m.IsMarked(ref)
 }
 
 // recordYoung notes that the block [lo, hi) was handed out since the last collection, as part of the
@@ -244,14 +244,20 @@ func (m *Memory) endCycle(keep []span) {
 	m.frontierAtGC = m.frontier()
 }
 
-// clearRemembered empties the remembered set. Its cells are live: a cell leaves the set as it is
-// freed (forget), and a collection that sweeps begins with an empty set (BeginCollection) or keeps
-// every cell in it marked (a minor one).
+// clearRemembered empties the remembered set but for the sealed prefix's cells, which no marking
+// reaches: only the set finds what they hold. Its cells are live: a cell leaves the set as it is
+// freed (forget), and a collection that sweeps begins with only the prefix's (BeginCollection) or
+// keeps every cell in it marked (a minor one).
 func (m *Memory) clearRemembered() {
+	kept := m.remembered[:0]
 	for _, ref := range m.remembered {
+		if uintptr(ref) < m.tenureBase {
+			kept = append(kept, ref)
+			continue
+		}
 		m.cellAt(uintptr(ref)).GCFlags &^= FlagRemembered
 	}
-	m.remembered = m.remembered[:0]
+	m.remembered = kept
 }
 
 // Forget takes the cell at ref out of the remembered set, if it is in it: what it holds no longer

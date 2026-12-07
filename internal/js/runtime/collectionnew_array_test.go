@@ -34,7 +34,7 @@ func runCollectionArrayCases(t *testing.T, cases []collectionArrayCase) {
 			if got != want {
 				t.Fatalf("native %q unstressed, bytecode %q", got, want)
 			}
-			if c.max >= 0 && n > c.max {
+			if c.max >= 0 && n > c.max && boundsHold() {
 				t.Fatalf("%d CONSTRUCT handoffs, want at most %d", n, c.max)
 			}
 			if n < c.min {

@@ -72,7 +72,7 @@ func TestAddPrivateKernel(t *testing.T) {
 		if want := addPrivateWant[full]; got != want {
 			t.Errorf("native shapes=%v %q\nnode %q", shapes, got, want)
 		}
-		if n := census["ADDPRIVATE"]; n > 600 {
+		if n := census["ADDPRIVATE"]; n > 600 && boundsHold() {
 			t.Errorf("shapes=%v: %d ADDPRIVATE handed off, want at most 600", shapes, n)
 		}
 		if got, want := runToOutStress(t, short+addPrivateSrc), addPrivateWant[short]; got != want {

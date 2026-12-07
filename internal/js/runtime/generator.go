@@ -143,7 +143,7 @@ func (vm *VM) runEntry(genCell uint32) error {
 		_, err = vm.dispatch(frame, target, pc, 0)
 	}
 
-	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	vm.popGenRoot(genCell)
 	vm.curGen, vm.suspendKind = savedGen, savedKind
 	vm.leaveGenHandlers(genCell, savedHandlers)
 
@@ -477,7 +477,7 @@ func (vm *VM) stepFrame(genCell uint32, resumeVal value.Value, mode uint8) (valu
 	if realmSwitched {
 		vm.popCalleeRealm(frame)
 	}
-	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	vm.popGenRoot(genCell)
 	vm.curGen, vm.suspendKind = savedGen, savedKind
 	// Save this frame's (possibly grown / advanced) handler stack back, then restore the shared one.
 	vm.leaveGenHandlers(genCell, savedHandlers)
@@ -686,4 +686,12 @@ func hostGeneratorThrow(vm *VM, this value.Value, args []value.Value) (value.Val
 		return value.Undefined, terr
 	}
 	return vm.genResultObject(genCell, v, done)
+}
+
+// popGenRoot ends the driving of genCell's heap frame. The frame took its stores as a stack frame
+// does, without the barrier, and a collection while it ran may have made it old: the generator is
+// remembered, so the next collection traces the frame again (markGeneratorFrame).
+func (vm *VM) popGenRoot(genCell uint32) {
+	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	vm.mem.Barrier(mem.Ref(genCell))
 }

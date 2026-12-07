@@ -696,6 +696,13 @@ type VM struct {
 	profHostAt int
 	// gcHold > 0 defers every collection (HoldCollection).
 	gcHold int
+	// gcCycles counts the collections that marked; gcVerify checks minor ones (tests, verifyDue), and
+	// verifySkipped counts those since the last check.
+	gcCycles      uint64
+	gcVerify      bool
+	verifySkipped uint64
+	// gcFull makes every collection a full one (tests that count what a collection leaves).
+	gcFull bool
 	// pollTick counts down the Go-side builtin loop steps between reads of the interrupt word (poll).
 	pollTick int32
 	// intrSet: intrTimer is armed for the current deadline. intrFired counts the timer's callbacks that
@@ -1020,6 +1027,11 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	m.WriteUint64(mem.HdrJitCore, jitcore.Table())
 	vm.goCallee.C = vm
 	jitcore.SetGoCallee(unsafe.Pointer(unsafe.SliceData(m.Bytes())), &vm.goCallee)
+	if genForTest && m.Fresh() {
+		m.SetGenerational(true)
+		m.SetSweepPoison(genVerifyForTest)
+	}
+	vm.gcVerify = genVerifyForTest && m.Generational()
 	for _, opt := range opts {
 		opt(vm)
 	}

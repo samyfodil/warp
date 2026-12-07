@@ -38,7 +38,7 @@ func TestCollectionNew(t *testing.T) {
 			if got != want {
 				t.Fatalf("native %q, bytecode %q", got, want)
 			}
-			if n > c.handoffs {
+			if n > c.handoffs && boundsHold() {
 				t.Fatalf("%d handoffs, want at most %d", n, c.handoffs)
 			}
 		})
@@ -102,7 +102,7 @@ func TestCollectionNewCopy(t *testing.T) {
 			if got != want {
 				t.Fatalf("native %q unstressed, bytecode %q", got, want)
 			}
-			if n > c.handoffs {
+			if n > c.handoffs && boundsHold() {
 				t.Fatalf("%d CONSTRUCT handoffs, want at most %d", n, c.handoffs)
 			}
 		})

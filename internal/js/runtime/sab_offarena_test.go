@@ -94,7 +94,9 @@ func runSAB(t *testing.T, src string, stress bool) *VM {
 // since the last sweep, which is the state after Run() returns.
 func forceCollect(v *VM) {
 	v.mem.SetGCStress(true)
+	v.gcFull = true
 	v.collect()
+	v.gcFull = false
 	v.mem.SetGCStress(false)
 }
 

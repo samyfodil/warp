@@ -245,8 +245,8 @@ handoff:
 // and gives the caller's back; the generator is suspended or completed. A return of a primitive
 // fulfills the promise; an await of a primitive or of a promise of %Promise.prototype% with no own
 // property parks as the drain parks it. The charge frame popped, the caller resumes with the promise
-// as the call's result. Any other end, a stack Go made (pinned, which only Go parks) and a realm
-// switched by the body hand the call to Go through the instruction's handoff (mem.HostCallAsync, the
+// as the call's result. Any other end, a generator a collection made old, a stack Go made (pinned,
+// which only Go parks) and a realm switched by the body hand the call to Go through the instruction's handoff (mem.HostCallAsync, the
 // charge frame's ref in HdrScratch0; asyncCallOp), the end's code and value in the charge frame.
 TEXT ·handAsyncEnd(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL R10, R15
@@ -303,6 +303,10 @@ state:
 	MOVL $const_hkGenCompleted, BX
 gstate:
 	MOVL BX, const_hkGenState(R11)
+	// A collection while the body ran made the call's cells old: Go ends the call, and remembers the
+	// generator, whose stack word was just written.
+	TESTB $const_hkOld, const_hkGCFlags(R11)
+	JNE  togo
 	MOVBLZX const_hkRealm(SI), BX
 	CMPB BL, const_hkACHStack+4(SI)(R15*1)
 	JNE  togo

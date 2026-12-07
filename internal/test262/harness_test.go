@@ -207,6 +207,9 @@ func hostDetachArrayBuffer(v *jsruntime.VM, _ value.Value, args []value.Value) (
 	return v.DetachArrayBuffer(argAt(args, 0))
 }
 
+// isHTMLDDACallRoot is the host root slot that keeps newIsHTMLDDA's call handler alive.
+const isHTMLDDACallRoot = 0
+
 // newIsHTMLDDA makes $262.IsHTMLDDA: an object with the [[IsHTMLDDA]] slot that, called with no
 // argument or "", returns null (INTERPRETING.md).
 func newIsHTMLDDA(v *jsruntime.VM) (value.Value, error) {
@@ -219,6 +222,9 @@ func newIsHTMLDDA(v *jsruntime.VM) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
+	// The instance calls through the handler's host-table entry, which a collection frees with the
+	// handler's cell.
+	v.SetHostRoot(isHTMLDDACallRoot, call)
 	object, err := v.GetProperty(v.GlobalThis(), "Object")
 	if err != nil {
 		return value.Undefined, err

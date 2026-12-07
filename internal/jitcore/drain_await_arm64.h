@@ -205,6 +205,10 @@ awresult:
 	MOVD const_hkDrainRealm(R20), R10
 	CMP  R9, R10
 	BNE  returned
+	MOVBU const_hkGCFlags(R6), R9
+	TBZ  $const_hkOldBit, R9, awkept
+	TBZ  $const_hkRememberedBit, R9, returned
+awkept:
 	CBNZ R0, awpark
 	// Returned: the result fulfills the result promise.
 	MOVWU const_hkReactDerived(R4), R6

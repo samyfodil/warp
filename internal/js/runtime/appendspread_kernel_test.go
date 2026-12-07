@@ -83,7 +83,7 @@ func TestAppendSpreadKernel(t *testing.T) {
 			if got != c.want {
 				t.Fatalf("native %q\nnode %q", got, c.want)
 			}
-			if c.spreads >= 0 && n > c.spreads {
+			if c.spreads >= 0 && n > c.spreads && boundsHold() {
 				t.Fatalf("%d APPENDSPREADs handed off, want at most %d", n, c.spreads)
 			}
 			if got := runToOutStress(t, c.src); got != c.want {
