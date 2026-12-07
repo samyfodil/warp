@@ -530,8 +530,8 @@ func (r *Runtime) dictStore(ref mem.Ref, key, val Value, st mem.Ref, e int, h ui
 	r.tableStore(g.Ref, at+16, val)
 	r.heap.HtSetHash(g, used, h)
 	r.heap.HtLink(g, used, uint32(h))
-	r.heap.WriteU32(g.Ref, value.HTUsedOff, used+1)
-	r.heap.WriteU32(g.Ref, value.HTSizeOff, r.m.ReadU32(mem.Ref(g.Ref), value.HTSizeOff)+1)
+	r.m.WriteU32(st, value.HTUsedOff, used+1)
+	r.m.WriteU32(st, value.HTSizeOff, r.m.ReadU32(st, value.HTSizeOff)+1)
 	return nil
 }
 
@@ -595,7 +595,7 @@ func (r *Runtime) dictRemove(st mem.Ref, e int) {
 	g := r.heap.HtGeometry(uint32(st))
 	r.heap.HtSetKey(g.Ref, g.DataBase, g.Stride, uint32(e), value.Missing(0))
 	r.heap.HtSetValue(g.Ref, g.DataBase, g.Stride, uint32(e), value.Undefined)
-	r.heap.WriteU32(g.Ref, value.HTSizeOff, r.m.ReadU32(mem.Ref(g.Ref), value.HTSizeOff)-1)
+	r.m.WriteU32(mem.Ref(g.Ref), value.HTSizeOff, r.m.ReadU32(mem.Ref(g.Ref), value.HTSizeOff)-1)
 }
 
 // dictRecords returns the live records' keys and values in insertion order.

@@ -208,8 +208,8 @@ func (r *Runtime) entriesTable(st mem.Ref) (uint32, error) {
 		r.heap.HtLink(g, used, uint32(h))
 		used++
 	}
-	r.heap.WriteU32(t, value.HTUsedOff, used)
-	r.heap.WriteU32(t, value.HTSizeOff, used)
+	r.m.WriteU32(mem.Ref(t), value.HTUsedOff, used)
+	r.m.WriteU32(mem.Ref(t), value.HTSizeOff, used)
 	return t, nil
 }
 

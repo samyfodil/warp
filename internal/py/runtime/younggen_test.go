@@ -125,6 +125,50 @@ func TestYoungCountedNeedsNoBarrier(t *testing.T) {
 	}
 }
 
+// An insert into an old dict remembers its table only for a key or value that needs the barrier: the
+// table's links and counts take none, which would have each minor collection trace all its entries.
+func TestYoungDictInsert(t *testing.T) {
+	r, _ := youngRuntime(t)
+	d, err := r.newDict()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := mem.Ref(d.Payload)
+	for i := range 12 {
+		if err := r.dictSet(ref, Int(int64(i)), Int(int64(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.hold(d)
+	r.collect(true)
+	st := r.dictEntries(ref)
+	if !r.m.IsOld(st) || len(r.m.Remembered()) != 0 {
+		t.Fatalf("the dict's table: old %v, %d cells remembered", r.m.IsOld(st), len(r.m.Remembered()))
+	}
+	if err := r.dictSet(ref, Int(12), Int(12)); err != nil {
+		t.Fatal(err)
+	}
+	if !r.quickDictSet(ref, Int(13), Int(13)) {
+		t.Fatal("quickDictSet declined an int key")
+	}
+	if r.dictEntries(ref) != st {
+		t.Fatal("the inserts grew the table")
+	}
+	if n := len(r.m.Remembered()); n != 0 {
+		t.Fatalf("inserting ints into an old dict remembered %d cells", n)
+	}
+	s, err := r.newStr("a young string")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.dictSet(ref, Int(14), s); err != nil {
+		t.Fatal(err)
+	}
+	if r.m.Cell(st).GCFlags&mem.FlagRemembered == 0 {
+		t.Fatal("inserting a young string into an old dict did not remember its table")
+	}
+}
+
 // What an old list's storage held before it grew is not traced again: the items it named may have
 // died, and their cells been freed, since. Only what it holds without a count is.
 func TestYoungStorageReplaced(t *testing.T) {

@@ -37,24 +37,28 @@ func (h *Heap) NewHashTable(tag uint8, bucketCount, dataCap, stride uint32) (uin
 		return 0, err
 	}
 	c := uint32(cell)
-	h.WriteU32(c, value.HTDataCapOff, dataCap)
-	h.WriteU32(c, value.HTBucketCntOff, bucketCount)
-	h.WriteU32(c, value.HTStrideOff, stride)
+	h.Mem.WriteU32(cell, value.HTDataCapOff, dataCap)
+	h.Mem.WriteU32(cell, value.HTBucketCntOff, bucketCount)
+	h.Mem.WriteU32(cell, value.HTStrideOff, stride)
 	for b := uint32(0); b < bucketCount; b++ {
 		h.HtSetBucket(c, b, value.HTEmpty)
 	}
 	return c, nil
 }
 
+// A table's buckets, chains and counts are entry indices and sizes, which name no cell: their writes
+// take no write barrier, which would have the next minor collection trace every entry of an old
+// table an insert of a value that needs none linked (mem.Barrier). The keys and values take it.
+
 func (h *Heap) HtBucket(table, b uint32) uint32 { return h.ReadU32(table, int(value.HTHeaderSize+b*4)) }
 func (h *Heap) HtSetBucket(table, b, idx uint32) {
-	h.WriteU32(table, int(value.HTHeaderSize+b*4), idx)
+	h.Mem.WriteU32(mem.Ref(table), int(value.HTHeaderSize+b*4), idx)
 }
 func (h *Heap) HtChain(table, chainsBase, i uint32) uint32 {
 	return h.ReadU32(table, int(chainsBase+i*4))
 }
 func (h *Heap) HtSetChain(table, chainsBase, i, next uint32) {
-	h.WriteU32(table, int(chainsBase+i*4), next)
+	h.Mem.WriteU32(mem.Ref(table), int(chainsBase+i*4), next)
 }
 func (h *Heap) HtSetKey(table, dataBase, stride, i uint32, k value.Value) {
 	h.WriteCellValue(table, int(dataBase+i*stride), k)
@@ -104,7 +108,7 @@ func (h *Heap) HtCompactTo(oldTable, bucketCount, dataCap uint32) (uint32, error
 		h.HtLink(g, live, uint32(h.HtHash(g, live)))
 		live++
 	}
-	h.WriteU32(t, value.HTUsedOff, live)
-	h.WriteU32(t, value.HTSizeOff, live)
+	h.Mem.WriteU32(mem.Ref(t), value.HTUsedOff, live)
+	h.Mem.WriteU32(mem.Ref(t), value.HTSizeOff, live)
 	return t, nil
 }
