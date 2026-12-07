@@ -223,21 +223,22 @@ open(%q, 'w').write(' '.join([c.co_filename, ns['f'].__code__.co_filename, ns['g
 }
 
 // TestBadPycPayload: a current .pyc whose payload is no code fails the import as CPython's
-// SourceLoader fails it (probed on the 3.12.3 build), not compiled again.
+// SourceLoader fails it (probed on the 3.12.3 build), not compiled again, nor run from the unit the
+// first import compiled from the same source, which the old module keeps alive.
 func TestBadPycPayload(t *testing.T) {
 	dir := t.TempDir()
 	res := filepath.Join(dir, "res")
 	runWithStore(t, fmt.Sprintf(`import sys, os, glob, importlib, marshal
 d = %q
-open(os.path.join(d, 'modq.py'), 'w').write('X = 1\n')
+open(os.path.join(d, 'modq.py'), 'w').write('X = 1\ndef f():\n    return X\n')
 sys.path.insert(0, d)
 import modq
 pyc = glob.glob(os.path.join(d, '__pycache__', 'modq.*.pyc'))[0]
 head = open(pyc, 'rb').read()[:16]
-res = []
+res, kept = [], []
 for payload in [b'', b'\x00', marshal.dumps(5), b'\xe3\x05']:
     open(pyc, 'wb').write(head + payload)
-    sys.modules.pop('modq', None)
+    kept.append(sys.modules.pop('modq', None))
     importlib.invalidate_caches()
     try:
         import modq

@@ -51,10 +51,12 @@ func (r *Runtime) compileModule(src, raw, file, pkg string) (*codeUnit, error) {
 }
 
 // compileUnit is compileSourceWith, reading and writing the module cache when cache is set; raw is
-// then the source file's bytes.
+// then the source file's bytes. A unit compiled from the same source since the last collection is
+// reused, but by an import, which reads the module cache each time, as CPython's does: a .pyc
+// rewritten since is what it runs.
 func (r *Runtime) compileUnit(src, raw, file string, mode compiler.Mode, pkg string, optimize int, opts parser.Options, cache bool) (*codeUnit, error) {
 	k := unitKey{src, file, mode, pkg, optimize, opts.MaxStrDigits, opts.TypeComments}
-	if u, ok := r.unitCache[k]; ok {
+	if u, ok := r.unitCache[k]; ok && !cache {
 		// Its code may be dead already, kept only until the next collection, and the caller may run
 		// Python before it makes a function over it, as after compiling it.
 		u.pending = true
@@ -136,7 +138,7 @@ func (r *Runtime) compileUnit(src, raw, file string, mode compiler.Mode, pkg str
 	if err != nil {
 		return nil, err
 	}
-	if warned {
+	if warned || cache {
 		return u, nil
 	}
 	if r.unitCache == nil {
