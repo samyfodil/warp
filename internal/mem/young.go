@@ -111,8 +111,8 @@ func (m *Memory) youngSpans() []span {
 	return out
 }
 
-// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block, and appends to
-// keep the cells that live unmarked (pinned): they stay young.
+// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block, makes the marked
+// ones old, and appends to keep the cells that live unmarked (pinned): they stay young.
 func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 	run := uintptr(0) // the block start of the run of dead cells being gathered, or 0
 	for off := lo; off < hi; {
@@ -126,6 +126,7 @@ func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 			m.clearMarks(off, next) // a stale ref's mark must not make the cell born there old
 		case m.IsMarked(ref):
 			run = m.endRun(run, off)
+			h.GCFlags |= FlagOld
 		case m.IsPinned(ref):
 			run = m.endRun(run, off)
 			keep = append(keep, span{off, next})
@@ -194,7 +195,31 @@ func (m *Memory) forget(ref Ref) {
 
 // Unmark unmarks the cell at ref: in generational mode, a cell a runtime keeps from the free-list
 // although it died must not stay old.
-func (m *Memory) Unmark(ref Ref) { m.clearMark(ref) }
+func (m *Memory) Unmark(ref Ref) {
+	m.clearMark(ref)
+	m.cellAt(uintptr(ref)).GCFlags &^= FlagOld
+}
+
+// MakeOld makes the cell at ref old outside a collection: in generational mode, a cell a runtime
+// takes back from death.
+func (m *Memory) MakeOld(ref Ref) {
+	m.Mark(ref)
+	m.cellAt(uintptr(ref)).GCFlags |= FlagOld
+}
+
+// promoteYoung makes old the marked cells handed out since the last collection, before a full
+// sweep in generational mode rebuilds the free blocks over the dead ones.
+func (m *Memory) promoteYoung() {
+	for _, s := range m.youngSpans() {
+		for off := s.lo; off < s.hi; {
+			ref, h, next := m.blockAt(off)
+			if h.Tag != TagFree && m.IsMarked(ref) {
+				h.GCFlags |= FlagOld
+			}
+			off = next
+		}
+	}
+}
 
 // clearMark unmarks the cell at ref, which is being freed: a mark kept past a collection must never
 // outlive its cell, as the block may be split differently when it is taken again.

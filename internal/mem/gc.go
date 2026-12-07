@@ -252,6 +252,9 @@ func (m *Memory) Sweep() {
 	m.retireLAB()              // the scan needs the buffer's unallocated bytes sealed; the tail is the buffer again
 	liveBefore := m.liveHeap() // for the pacing decision at the end (the buffer is retired: this is heapNext-based)
 	m.markHi = m.heapNext()    // no cell, so no mark, lies at or above the retired frontier
+	if m.generational {
+		m.promoteYoung()
+	}
 	var oracle *Memory
 	if sweepOracle {
 		oracle = m.cloneForOracle()
