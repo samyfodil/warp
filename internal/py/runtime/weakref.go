@@ -203,7 +203,9 @@ func (r *Runtime) weakHash(w Value) (uint64, error) {
 	if t == None {
 		return 0, raise("TypeError", "weak object has gone away")
 	}
-	h, err := r.hash(t)
+	// The reference does not count the referent, whose last holder another thread may let go of
+	// while the call lets it run.
+	h, err := r.hash(r.held(t))
 	if err != nil {
 		return 0, err
 	}
@@ -222,6 +224,9 @@ func (r *Runtime) weakCompare(a, b Value, eq bool) (Value, error) {
 	if ta == None || tb == None {
 		return Bool((a == b) == eq), nil // a dead reference is equal only to itself
 	}
+	// Neither reference counts its referent, whose last holder another thread may let go of while a
+	// call lets it run.
+	r.hold(ta, tb)
 	// weakref_richcompare: the referents' own comparison, its result as it is, no identity shortcut.
 	op := bytecode.OpPyEq
 	if !eq {

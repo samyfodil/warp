@@ -188,8 +188,11 @@ type Runtime struct {
 	pendVals []Value
 	pendNext uint64
 	// zero is the zero table: objects whose count reached zero, for the next death point (rc.go).
-	zero     []Value
-	inDeaths bool
+	// Per thread, as roots, with the counts below it; zeroOrphans is what a thread that ended left
+	// there, for the next thread to take the GIL.
+	zero        []Value
+	zeroOrphans []Value
+	inDeaths    bool
 	// finThread is the thread running a finalizer from a death point, whose own death points take
 	// the zero table's entries from zeroFloor on: those below wait for the death point that runs it.
 	finThread *pyThread
@@ -1429,6 +1432,9 @@ func (r *Runtime) collect(cycles bool) {
 					r.m.Mark(mem.Ref(c))
 				}
 				for _, v := range t.pendVals {
+					mark(v)
+				}
+				for _, v := range t.zero {
 					mark(v)
 				}
 			}

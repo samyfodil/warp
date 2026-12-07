@@ -31,6 +31,12 @@ type pyThread struct {
 	// pend and pendVals are the thread's unwound frames' snapshots while another thread runs.
 	pend     []pendLocals
 	pendVals []Value
+	// zero and the counts beside it are the thread's zero table while another thread runs (vm.go):
+	// the objects it let go of, which its own next death point takes. Its Go code may still hold one
+	// it is about to pass on, as a call's result, so no other thread's death point frees them.
+	zero                           []Value
+	zeroFloor, zeroKept, zeroRoots int
+	zeroDue                        bool
 	// stack is the thread's frame stack while another thread runs; cell is the TagStack cell it
 	// lives in (0 for the main thread, whose stack is the arena's own).
 	stack mem.Stack
@@ -254,9 +260,15 @@ func (r *Runtime) takeGIL(t *pyThread) error {
 	if r.cur != t {
 		r.cur.frames, r.cur.roots, r.cur.cells = r.frames, r.roots, r.cells
 		r.cur.pend, r.cur.pendVals = r.pend, r.pendVals
+		r.cur.zero, r.cur.zeroFloor, r.cur.zeroKept, r.cur.zeroRoots, r.cur.zeroDue = r.zero, r.zeroFloor, r.zeroKept, r.zeroRoots, r.zeroDue
 		r.cur.stack = r.m.SwitchStack(t.stack)
 		r.frames, r.roots, r.cells = t.frames, t.roots, t.cells
 		r.pend, r.pendVals = t.pend, t.pendVals
+		r.zero, r.zeroFloor, r.zeroKept, r.zeroRoots, r.zeroDue = t.zero, t.zeroFloor, t.zeroKept, t.zeroRoots, t.zeroDue
+		if len(r.zeroOrphans) != 0 {
+			r.zero = append(r.zero, r.zeroOrphans...)
+			r.zeroOrphans = r.zeroOrphans[:0]
+		}
 		r.cur = t
 		r.publishIdent()
 		r.publishContext()
@@ -412,8 +424,10 @@ func (r *Runtime) threadMain(t *pyThread) {
 	delete(r.threads, t.ident)
 	r.dropRoots(0)
 	r.dropPending(0)
+	r.zeroOrphans = append(r.zeroOrphans, r.zero...)
 	r.frames, r.roots, r.cells = nil, nil, nil
 	r.pend, r.pendVals = nil, nil
+	r.zero, r.zeroFloor, r.zeroKept, r.zeroRoots, r.zeroDue = nil, 0, 0, 0, false
 	r.m.ForgetRunner()
 	r.releaseGIL()
 	select {

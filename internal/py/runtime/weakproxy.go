@@ -66,7 +66,7 @@ func (r *Runtime) weakReferent(v Value) (Value, error) {
 	if t == None {
 		return Value{}, raise("ReferenceError", "weakly-referenced object no longer exists")
 	}
-	return t, nil
+	return r.held(t), nil
 }
 
 // newWeakProxy is proxy(obj, callback=None). Without a callback it is obj's one basic proxy.
