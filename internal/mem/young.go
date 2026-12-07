@@ -212,8 +212,7 @@ func (m *Memory) MakeOld(ref Ref) {
 }
 
 // OldFlagMismatch is the first live cell past the sealed prefix whose FlagOld is not its being old
-// (IsOld), for a stress check outside a collection. An unmarked cell may keep FlagOld when its pin
-// kept it through a full collection.
+// (IsOld), for a stress check outside a collection.
 func (m *Memory) OldFlagMismatch() (Ref, bool) {
 	var bad Ref
 	found := false
@@ -221,12 +220,29 @@ func (m *Memory) OldFlagMismatch() (Ref, bool) {
 		if h.Tag == TagFree {
 			return true
 		}
-		if old := h.GCFlags&FlagOld != 0; old != m.IsOld(ref) && !(old && m.IsPinned(ref)) {
+		if old := h.GCFlags&FlagOld != 0; old != m.IsOld(ref) {
 			bad, found = ref, true
 		}
 		return !found
 	})
 	return bad, found
+}
+
+// markPinnedOld marks the old cells a full collection keeps by their pin alone. A pin keeps a cell as
+// it was, so such a cell stays old: unmarked, its FlagOld would make it old to the barrier and young
+// to the collector once the pin goes.
+func (m *Memory) markPinnedOld() {
+	for s, sum := range m.pinSum {
+		for ; sum != 0; sum &= sum - 1 {
+			w := s<<6 + bits.TrailingZeros64(sum)
+			for bit := m.pinBits[w] &^ m.markBits[w]; bit != 0; bit &= bit - 1 {
+				ref := Ref(m.heapBase + uintptr(w<<6+bits.TrailingZeros64(bit))<<3)
+				if m.cellAt(uintptr(ref)).GCFlags&FlagOld != 0 {
+					m.Mark(ref)
+				}
+			}
+		}
+	}
 }
 
 // promoteYoung makes old the marked cells handed out since the last collection, before a full

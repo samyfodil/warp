@@ -81,8 +81,9 @@ const CellPrefixSize = 8
 // FlagOld repeats a cell's being old for the write barrier, which tests the header of the cell it
 // stores into instead of a bitmap or a boundary: outside a collection a live cell has it when it is
 // in the sealed prefix (Tenure) or, in generational mode, marked. A collection sets it on the young
-// cells it marked (promoteYoung), Unmark clears it, and an old cell a full collection keeps only by
-// its pin keeps it, so the barrier still remembers what is stored into that cell.
+// cells it marked (promoteYoung), Unmark clears it, and a full collection marks an old cell it keeps
+// only by its pin (markPinnedOld), so the cell stays old and the barrier still remembers what is
+// stored into it.
 const (
 	FlagOld        uint8 = 1 << 0 // the cell is old: a store of a young ref into it takes Barrier
 	FlagPinned     uint8 = 1 << 1 // the cell is pinned (Pin); inline code frees no such cell

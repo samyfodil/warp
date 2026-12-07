@@ -254,6 +254,7 @@ func (m *Memory) Sweep() {
 	m.markHi = m.heapNext()    // no cell, so no mark, lies at or above the retired frontier
 	var keep []span
 	if m.generational {
+		m.markPinnedOld()
 		keep = m.promoteYoung()
 	}
 	var oracle *Memory

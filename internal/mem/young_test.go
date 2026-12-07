@@ -330,14 +330,17 @@ func TestGenerationalOldFlag(t *testing.T) {
 		m.Pin(a)
 		w.roots = []Ref{c}
 		w.collect(false)
-		if m.IsMarked(a) || m.Cell(a).GCFlags&FlagOld == 0 {
-			t.Fatalf("prefix %v: an old cell kept by its pin alone lost FlagOld", prefix)
+		if !m.IsMarked(a) || m.Cell(a).GCFlags&FlagOld == 0 {
+			t.Fatalf("prefix %v: an old cell kept by its pin alone did not stay old (flags %#x)", prefix, m.Cell(a).GCFlags)
 		}
 		m.Barrier(a)
 		if len(m.Remembered()) != 1 || m.Remembered()[0] != a {
 			t.Fatalf("prefix %v: a store into an old pinned cell was not remembered: %v", prefix, m.Remembered())
 		}
 		m.Unpin(a)
+		if bad, ok := m.OldFlagMismatch(); ok {
+			t.Fatalf("prefix %v: cell %d's FlagOld disagrees with its mark once its pin went", prefix, bad)
+		}
 		m.Free(c)
 		if m.Cell(c).GCFlags != 0 {
 			t.Fatalf("prefix %v: Free left flags %#x", prefix, m.Cell(c).GCFlags)
