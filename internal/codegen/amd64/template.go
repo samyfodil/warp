@@ -721,14 +721,14 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpGetProp:
 		t.ownEntryProbe(a, b, c, u.NameIC)
 		t.icRefR8(u.NameIC, c)
-		t.callLanding(jitcore.GetPropKernel(d), jitcore.Ops(a, b, c, uint8(d)), a)
+		t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d), a)
 		t.fwdTail(a)
 	case bytecode.OpSetProp:
 		if t.shapes {
 			t.shapeWrite(a, b, c, u.NameIC)
 		}
 		t.icRefR8(u.NameIC, b)
-		t.call(jitcore.HandSetProp, jitcore.Ops(a, b, c, uint8(d)))
+		t.call(jitcore.HandSetProp, jitcore.PropOps(a, b, c, d))
 	case bytecode.OpGetGlobal, bytecode.OpGetGlobalLex:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the global box cache cell's ref
 		t.a.u32(u.GlobalCache*slotSize + payloadOff)
@@ -1569,15 +1569,12 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 	return ok
 }
 
-// A Birth is a function birth a template makes: the child function's flat id and index in its unit,
-// its parameter count, whether its own-property tail is lazy (an ordinary function's), and, for a
-// closure, its captures and the slot of the running function, whose upvalues a transitive capture
-// reads.
+// A Birth is a function birth a template makes: the child function's flat id, whether its
+// own-property tail is lazy (an ordinary function's), and, for a closure, its captures and the slot
+// of the running function, whose upvalues a transitive capture reads. Its length and name are lazy.
 type Birth struct {
-	Flat     uint32
-	Local    uint16
-	ArgCount uint16
-	Lazy     bool
+	Flat uint32
+	Lazy bool
 	// Async is an async function's birth, whose prototype is AsyncFunction.prototype.
 	Async    bool
 	Captures []bytecode.UpvalSource
@@ -1587,7 +1584,7 @@ type Birth struct {
 }
 
 const (
-	birthObjTotal  = (mem.CellHeaderSize + value.FuncObjBodySize + 7) &^ 7
+	birthObjTotal  = (mem.CellHeaderSize + value.LazyFuncObjBodySize + 7) &^ 7
 	birthCellTotal = (mem.CellHeaderSize + value.FuncBodySize + 7) &^ 7
 	birthBoxTotal  = (mem.CellHeaderSize + value.BoxBodySize + 7) &^ 7
 )
@@ -1646,16 +1643,12 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 	if b.Context != 0 {
 		t.handoffUnlessKind(slot(b.Context-1), value.KindContext)
 	}
-	t.a.emit(0x41, 0xB8) // mov r8d, argCount | local<<16
-	t.a.u32(uint32(b.ArgCount) | uint32(b.Local)<<16)
 	word := total
 	if b.Lazy {
 		word |= 1 << 31
 	}
 	t.a.emit(0x41, 0xB9) // mov r9d, total | lazy<<31
 	t.a.u32(word)
-	t.a.emit(0x44, 0x8B, 0x92) // mov r10d, [rdx+d]: the function-meta cell's ref
-	t.a.u32(u.FnMeta*slotSize + payloadOff)
 	sel := uint8(0)
 	if b.Async {
 		sel = 1

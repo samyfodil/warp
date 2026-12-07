@@ -2008,15 +2008,26 @@ func hostFuncBind(vm *VM, this value.Value, args []value.Value) (value.Value, er
 	// the receiver's own entry table: a Proxy owns no entries, so the trap-blind hasOwnProp would
 	// report false for a proxy-wrapped function. The fallible form forwards to the
 	// getOwnPropertyDescriptor trap (or, absent one, to the target).
+	//
+	// A target whose length and name are deferred (FuncFlagLazyMeta) has them as data properties its
+	// FuncProto says, read without making them.
 	length := 0.0
-	targetHasLength, err := vm.hasOwnProperty(this.Ref(), vm.lengthKeyRef())
-	if err != nil {
+	lazy := vm.lazyFuncCell(this.Ref(), value.FuncFlagLazyMeta)
+	var lazyLength float64
+	var lazyName string
+	targetHasLength := lazy != 0
+	if lazy != 0 {
+		lazyLength, lazyName = vm.lazyMeta(lazy)
+	} else if targetHasLength, err = vm.hasOwnProperty(this.Ref(), vm.lengthKeyRef()); err != nil {
 		return value.Undefined, err
 	}
 	if targetHasLength {
-		tl, lerr := vm.GetProperty(this, "length")
-		if lerr != nil {
-			return value.Undefined, lerr
+		tl := value.Number(lazyLength)
+		if lazy == 0 {
+			var lerr error
+			if tl, lerr = vm.GetProperty(this, "length"); lerr != nil {
+				return value.Undefined, lerr
+			}
 		}
 		if tl.IsNumber() {
 			n := tl.Number()
@@ -2032,9 +2043,12 @@ func hostFuncBind(vm *VM, this value.Value, args []value.Value) (value.Value, er
 		return value.Undefined, err
 	}
 	// name = "bound " + (target.name when it is a String, else ""). SetFunctionName(F, targetName, "bound").
-	tn, nerr := vm.GetProperty(this, "name")
-	if nerr != nil {
-		return value.Undefined, nerr
+	var tn value.Value
+	if lazy == 0 {
+		var nerr error
+		if tn, nerr = vm.GetProperty(this, "name"); nerr != nil {
+			return value.Undefined, nerr
+		}
 	}
 	var b arenastr.Builder
 	b.Init(vm.mem)
@@ -2042,6 +2056,8 @@ func hostFuncBind(vm *VM, this value.Value, args []value.Value) (value.Value, er
 		return value.Undefined, err
 	}
 	switch {
+	case lazy != 0:
+		err = b.WriteString(lazyName)
 	case tn.IsString():
 		err = b.WriteRef(tn.Ref())
 	case tn.IsStringConst():

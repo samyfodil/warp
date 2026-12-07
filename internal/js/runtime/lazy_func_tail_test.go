@@ -9,14 +9,14 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// TestFuncObjCellShrink pins the function-object cell's inline capacity: a born function is a
-// FuncDirectProps-slot cell (not a full DirectProps one), so its header Size is the smaller
-// FuncObjBodySize total, measured by the cell Size rather than timing. Runs both tiers: the native
-// inline birth (lowerMakeFunc) and the bytecode/service birth (newFunction) must agree.
+// TestFuncObjCellShrink pins the function-object cell's inline capacity: a born function, its length
+// and name deferred, is a LazyFuncDirectProps-slot cell (not a full DirectProps one), so its header
+// Size is the smaller LazyFuncObjBodySize total, measured by the cell Size rather than timing. Runs
+// both tiers: the machine-code birth (handMakeFunc) and the bytecode birth (newFunction) must agree.
 func TestFuncObjCellShrink(t *testing.T) {
-	const wantTotal = (mem.CellHeaderSize + value.FuncObjBodySize + 7) &^ 7 // 104: 8 header + 96 body
-	if wantTotal >= (mem.CellHeaderSize+value.ObjBodySize+7)&^7 {
-		t.Fatalf("FuncObjBodySize did not shrink below ObjBodySize")
+	const wantTotal = (mem.CellHeaderSize + value.LazyFuncObjBodySize + 7) &^ 7 // 56: 8 header + 48 body
+	if wantTotal >= (mem.CellHeaderSize+value.FuncObjBodySize+7)&^7 {
+		t.Fatalf("LazyFuncObjBodySize did not shrink below FuncObjBodySize")
 	}
 	for _, native := range []bool{false, true} {
 		p := compileProgram(t, `(function(){ return function(){} })()`)
