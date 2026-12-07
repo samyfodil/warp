@@ -207,3 +207,52 @@ sched.spawn(worker("y", 3), "Y")
 sched.run()
 w = middle(2).__await__()
 print(next(w))
+
+# The generator a coroutine's __await__ returns runs the coroutine: its errors name a coroutine,
+# and a closed or finished one cannot be awaited again.
+import types
+
+
+@types.coroutine
+def pause():
+    yield 1
+
+
+async def resumable():
+    await pause()
+    return "r"
+
+
+aw = resumable().__await__()
+print(aw.send(None))
+aw.close()
+try:
+    aw.send(None)
+except RuntimeError as e:
+    print("RuntimeError", e)
+aw = resumable().__await__()
+try:
+    aw.send(5)
+except TypeError as e:
+    print("TypeError", e)
+aw.close()
+
+
+async def stops():
+    raise StopIteration
+
+
+try:
+    stops().__await__().send(None)
+except RuntimeError as e:
+    print("RuntimeError", e)
+aw = resumable().__await__()
+aw.send(None)
+try:
+    aw.send(None)
+except StopIteration as e:
+    print("StopIteration", e.value)
+try:
+    aw.send(None)
+except RuntimeError as e:
+    print("RuntimeError", e)

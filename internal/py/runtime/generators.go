@@ -201,6 +201,9 @@ func (r *Runtime) resumeW(g, sent Value, thrown error) (Value, bool, bool, error
 // when that ran without it (runParked).
 func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep) (Value, bool, bool, error) {
 	ref := r.genCell(g)
+	if g.Kind == model.KGen && r.pyFunc(r.genFunc(ref)).Coroutine {
+		g.Kind = model.KCoro // the generator a coroutine's __await__ returns runs the coroutine
+	}
 	state := r.genState(ref)
 	switch state {
 	case genRunning:
