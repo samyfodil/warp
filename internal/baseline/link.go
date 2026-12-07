@@ -99,7 +99,9 @@ type Linker struct {
 	strs        []uint16
 	jumps       []int32
 	loads       []loopLoad // a rotated loop test's (loopTest)
-	indirect    bool
+	// linked is the instructions, code bytes and handoffs of the large functions linked so far.
+	linked   struct{ instrs, code, handoffs int }
+	indirect bool
 	// counting links checks that count calls and back edges on the function's hotness counter
 	// (SetCounting).
 	counting bool
@@ -299,6 +301,29 @@ func (k *Linker) Trim() {
 	k.loads = trim(k.loads)
 }
 
+// reserveFrom is the instructions from which a link reserves its code and handoffs up front.
+const reserveFrom = 1024
+
+// reserve readies k's code and handoff buffers for a function of n instructions after prefix, at a
+// quarter over what the large functions linked so far took per instruction. Grown by appends
+// instead, a buffer of tens of megabytes is allocated several times over, each one memory the Go
+// heap may have to take back from the operating system.
+func (k *Linker) reserve(n int, prefix *Linked) {
+	code, handoffs := 96*n, n
+	if r := k.linked; r.instrs > 0 {
+		code, handoffs = r.code*n/r.instrs*5/4, r.handoffs*n/r.instrs*5/4
+	}
+	if prefix != nil {
+		code += len(prefix.Code)
+	}
+	if cap(k.code) < code {
+		k.code = make([]byte, 0, code)
+	}
+	if cap(k.handoffs) < handoffs {
+		k.handoffs = make([]Handoff, 0, handoffs)
+	}
+}
+
 func trim[T any](s []T) []T {
 	var t T
 	if uintptr(cap(s))*unsafe.Sizeof(t) > keptScratch {
@@ -314,6 +339,9 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	body := art.Code[fn.Entry : fn.Entry+fn.Length]
 	n := len(body) / bytecode.InstrSize
 	off := make([]int32, n+1)
+	if n >= reserveFrom {
+		k.reserve(n, prefix)
+	}
 	l := &Linked{Code: k.code[:0], NumRegs: fn.NumRegs}
 	if prefix != nil {
 		l.Code = append(l.Code, prefix.Code...)
@@ -466,6 +494,11 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		}
 	}
 	k.code = l.Code
+	if n >= reserveFrom {
+		k.linked.instrs += n
+		k.linked.code += len(l.Code)
+		k.linked.handoffs += len(l.Handoffs)
+	}
 	for _, at := range k.intrs {
 		patchIntr(l.Code, at, int(stubBase)+intrStub)
 	}
