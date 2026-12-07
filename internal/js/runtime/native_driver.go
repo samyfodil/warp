@@ -187,6 +187,11 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				vm.abandonAsync(termFrame, frame, funcIdx)
 				return value.Undefined, vm.interruptErr()
 			}
+			if vm.profiling {
+				// The frame runs in place, no exit parked for it: the walk starts at it.
+				ip := vm.nativePCAt(funcIdx, fn.Code.YieldResume(load.YieldExitIndex(code)))
+				vm.profSample(&traceFrame{fn: uint32(funcIdx), ip: int32(ip)}, frame, false)
+			}
 			if vm.t2 != nil {
 				// The function's hotness counter ran out (docs/74): no stop request to give Go.
 				if f, o, ok := vm.tier2Yield(funcIdx, fn, load.YieldExitIndex(code)); ok {
@@ -246,6 +251,9 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				}
 				saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
 			} else if saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc)); mark == 0 || mark == mem.HostCallAsync {
+				if vm.profiling {
+					vm.profSample(nil, 0, false)
+				}
 				// The step allocates, as the bytecode tier does: collect first. Not at an async call's
 				// end handed to Go (acct), whose value its charge frame holds until Go takes it.
 				if acct := vm.takeAsyncCall(); acct != 0 {
@@ -541,7 +549,7 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	cell := *(*uint32)(unsafe.Add(base, mem.HdrScratch0))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
 	if hostIdx >= uint32(len(vm.hostFuncs)) || *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set ||
-		ZZBaselineStepHook != nil {
+		vm.profiling || ZZBaselineStepHook != nil {
 		if vm.census != nil {
 			vm.censusWhy = "pending"
 		}

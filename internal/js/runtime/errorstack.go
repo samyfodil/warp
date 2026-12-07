@@ -299,6 +299,12 @@ func (vm *VM) inStack(frame mem.Ref) bool {
 // returned frame is the bytecode frame the innermost frame was taken from when its instruction was
 // unknown (0 otherwise) — the stackFix candidate.
 func (vm *VM) walkStack(emit func(traceFrame) bool) (openTop mem.Ref) {
+	return vm.walkStackFrom(0, traceFrame{}, emit)
+}
+
+// walkStackFrom is walkStack from a native frame running in place, topRef, that no exit or
+// segment names: a loop's yield exit, which parks nothing.
+func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame) bool) (openTop mem.Ref) {
 	vm.flushHost()
 	seen := map[mem.Ref]bool{}
 	first := true
@@ -353,6 +359,9 @@ func (vm *VM) walkStack(emit func(traceFrame) bool) (openTop mem.Ref) {
 		return true
 	}
 
+	if topRef != 0 && !chain(topRef, top.fn, top.ip, true) {
+		return openTop
+	}
 	exits := vm.parkedExits()
 	segs := vm.stackSegs
 	k, e := len(segs)-1, len(exits)-1
