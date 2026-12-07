@@ -597,8 +597,9 @@ type activeFrame struct {
 type Stats struct {
 	Collections int
 	// MinorCollections is how many of the collections were minor ones (younggen.go), Verified how many
-	// of them the stress option checked against a full marking (verifyMinor, verifyBarriers).
-	MinorCollections, Verified int
+	// of them the stress option checked against a full marking (verifyMinor, verifyBarriers), and
+	// Remembered how many old cells they traced again for what was stored into them.
+	MinorCollections, Verified, Remembered int
 	// NativeRuns counts runNative's invocations (docs/75), Linked the functions given some;
 	// Handoffs the exits that hand an instruction to Go, Materialized the frames call templates
 	// pushed that an exit gave records (materializeFrames), CallsDone the calls Go finished after a
@@ -1558,6 +1559,7 @@ func (r *Runtime) collect(cycles bool) {
 			r.verifyMinor(roots)
 			verified = true
 		}
+		r.Stats.Remembered += len(r.m.Remembered())
 		r.m.SweepMinor()
 		r.Stats.MinorCollections++
 	} else {
@@ -3105,7 +3107,7 @@ func (r *Runtime) setGlobalAt(name int, v Value) {
 	if v.Kind == model.KUnbound {
 		v = value.Hole
 	}
-	r.m.Barrier(r.globals)
+	r.barrier(r.globals, v)
 	at := heap.ElemAddr(uint32(r.globals), uint32(name))
 	r.recount(value.FromPair(r.m.ReadSlot(at)), v)
 	r.m.WriteSlot(at, v.Pair())

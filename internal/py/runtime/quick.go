@@ -181,7 +181,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if !ok {
 				return at, -1
 			}
-			r.m.Barrier(mem.Ref(cell))
+			r.barrier(mem.Ref(cell), *reg(c))
 			if p, v := r.slotPtr(slot), *reg(c); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {
@@ -252,7 +252,7 @@ func (r *Runtime) quickOps(u *codeUnit, words []uint64, dws []uint64, frame mem.
 			if !ok {
 				return at, -1
 			}
-			r.m.Barrier(mem.Ref(cell))
+			r.barrier(mem.Ref(cell), *reg(b))
 			if p, v := r.slotPtr(slot), *reg(b); uncounted2(v.Kind, p.Kind) {
 				*p = v
 			} else if !r.quickStore(p, v) {

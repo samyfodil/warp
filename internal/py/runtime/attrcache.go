@@ -1251,7 +1251,7 @@ func (r *Runtime) setGlobalIn(s *icSites, e int, g mem.Ref, name string, v Value
 		if r.heap.ObjInternal(uint32(g)) == t {
 			if _, ok := r.icTableValue(t, i, r.icWord(s, e, value.PyICKeyOff)); ok {
 				gm := r.heap.HtGeometry(t)
-				r.heap.HtSetValue(t, gm.DataBase, gm.Stride, i, v)
+				r.tableStore(t, int(gm.DataBase+i*gm.Stride+16), v)
 				return nil
 			}
 		}

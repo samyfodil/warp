@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -167,6 +168,87 @@ func TestYoungDictInsert(t *testing.T) {
 	}
 	if r.m.Cell(st).GCFlags&mem.FlagRemembered == 0 {
 		t.Fatal("inserting a young string into an old dict did not remember its table")
+	}
+}
+
+// Minor collections trace an old cell again for a store into it only when the value needs the
+// barrier: a global of the program's and of a dict's, an attribute, a dict entry and its deletion
+// take none for an int, and every one for a str, interpreted or in machine code.
+func TestYoungStoresRemembered(t *testing.T) {
+	defer mem.SetYoungBudgetForTest(64 << 10)()
+	src := func(val string) string {
+		return `import gc
+class O:
+    pass
+ns = {'n': None}
+exec("def bump(v):\n    global n\n    n = v\n", ns)
+bump = ns['bump']
+o, d, g = O(), {}, None
+o.x = None
+for i in range(6000):
+    d[i] = None
+def run(vals):
+    global g
+    live = []
+    for i in range(len(vals)):
+        v = vals[i]
+        g = v
+        o.x = v
+        bump(v)
+        d[i] = v
+        del d[i]
+        live.append([i] * 8)
+    print(g, o.x, ns['n'], len(d), len(live))
+vals = [` + val + ` for i in range(6000)]
+gc.collect()
+`
+	}
+	for _, native := range []bool{false, true} {
+		for _, val := range []string{"i", "str(i)"} {
+			t.Run(fmt.Sprintf("native=%v/%s", native, val), func(t *testing.T) {
+				art, err := compiler.CompileWith(src(val), "stores.py", testLoader)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var out progOut
+				r, err := New(art, Options{Out: &out, Host: hostos.Real(), GCStressVerify: true, NativeEager: native})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := r.StartEmbedded(); err != nil {
+					t.Fatal(err)
+				}
+				main, err := r.Main()
+				if err != nil {
+					t.Fatal(err)
+				}
+				run, err := r.GetAttr(main, "run")
+				if err != nil {
+					t.Fatal(err)
+				}
+				vals, err := r.GetAttr(main, "vals")
+				if err != nil {
+					t.Fatal(err)
+				}
+				minors, rem, checked := r.Stats.MinorCollections, r.Stats.Remembered, r.Stats.Verified
+				if _, err := r.Call(run, []Value{vals}, nil, nil); err != nil {
+					t.Fatal(err)
+				}
+				minors, rem, checked = r.Stats.MinorCollections-minors, r.Stats.Remembered-rem, r.Stats.Verified-checked
+				if err := r.Close(nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := out.String(); got != "5999 5999 5999 0 6000\n" {
+					t.Fatalf("got %q", got)
+				}
+				if minors < 5 || checked < minors {
+					t.Fatalf("%d minor collections, %d checked", minors, checked)
+				}
+				if ints := val == "i"; ints && rem > minors/2 || !ints && rem < 2*minors {
+					t.Fatalf("%d cells remembered over %d minor collections", rem, minors)
+				}
+			})
+		}
 	}
 }
 

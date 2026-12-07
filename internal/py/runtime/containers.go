@@ -593,8 +593,9 @@ func (r *Runtime) dictRemove(st mem.Ref, e int) {
 		return
 	}
 	g := r.heap.HtGeometry(uint32(st))
-	r.heap.HtSetKey(g.Ref, g.DataBase, g.Stride, uint32(e), value.Missing(0))
-	r.heap.HtSetValue(g.Ref, g.DataBase, g.Stride, uint32(e), value.Undefined)
+	at := int(g.DataBase + uint32(e)*g.Stride)
+	r.tableStore(g.Ref, at, value.Missing(0))
+	r.tableStore(g.Ref, at+16, value.Undefined)
 	r.m.WriteU32(mem.Ref(g.Ref), value.HTSizeOff, r.m.ReadU32(mem.Ref(g.Ref), value.HTSizeOff)-1)
 }
 

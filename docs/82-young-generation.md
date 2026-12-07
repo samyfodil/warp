@@ -99,6 +99,11 @@ and contexts, map/set/weak tables, promise and reaction cells, generator frames,
 string's left, closures' upvalue boxes. The machine-code audit (§9) lists every store site and
 its guard.
 
+A store takes the barrier for what it names, not for the cell it writes: a hash table's buckets,
+chains and counts are indices and sizes and take none (heap.HtSetChain, HtSetBucket), and Python's
+Go stores take it by value (barrier). Otherwise an int stored into an old dict or global has the
+next minor collection trace the whole cell again; Stats.Remembered counts what they trace.
+
 **Granularity.** A cell is remembered whole, once per cycle (FlagRemembered dedups). A big old
 container appended to between collections is re-traced whole at each minor collection. Python's
 counted-value exemption removes the case 12-04 review found quadratic (v17dicts' log list). For JS,
