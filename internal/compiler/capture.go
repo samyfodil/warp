@@ -69,20 +69,16 @@ func (x *captureIndex) VisitNode(n any) {
 	switch n := n.(type) {
 	case *ast.FuncDecl, *ast.FuncLit:
 		x.funcs++
-		x.number(n)
-		return
-	case *ast.ClassDecl:
-		x.funcs += 1 + int32(len(n.Class.Methods))
-		x.number(n)
-		return
 	case *ast.ClassExpr:
 		x.funcs += 1 + int32(len(n.Methods))
-		x.number(n)
+	case *ast.ClassDecl: // its functions are its ClassExpr's
+	default:
+		if w, ok := n.(walkable); ok {
+			w.WalkChildren(x)
+		}
 		return
 	}
-	if w, ok := n.(walkable); ok {
-		w.WalkChildren(x)
-	}
+	x.number(n)
 }
 
 func (x *captureIndex) number(n any) {
