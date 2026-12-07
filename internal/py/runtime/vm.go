@@ -1343,6 +1343,12 @@ func (r *Runtime) collect(cycles bool) {
 	}
 	r.collecting = true
 	defer func() { r.collecting = false }()
+	if minor && r.minorVerifyDue() {
+		if c, bad := r.m.OldFlagMismatch(); bad {
+			panic(fmt.Sprintf("py: cell %d (tag %d, flags %#x, marked %v) has an old bit that is not its generation",
+				c, r.m.Cell(c).Tag, r.m.Cell(c).GCFlags, r.m.IsMarked(c)))
+		}
+	}
 	if minor {
 		r.m.BeginMinor()
 	} else {
@@ -1549,7 +1555,7 @@ func (r *Runtime) collect(cycles bool) {
 		verified = true
 	}
 	if minor {
-		if r.opts.GCStressVerify || r.Stats.Collections%stressVerifyEvery == stressVerifyEvery/2 {
+		if r.minorVerifyDue() {
 			r.verifyMinor(roots)
 			verified = true
 		}

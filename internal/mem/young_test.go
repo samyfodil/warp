@@ -132,18 +132,14 @@ func (w *genWorld) collect(minor bool) {
 // check reports the first reachable cell the heap no longer holds as the shadow says, or a cell the
 // collection should have freed: unreachable and, after a minor collection, young.
 func (w *genWorld) check(minor bool) error {
+	if c, bad := w.m.OldFlagMismatch(); bad {
+		return fmt.Errorf("cell %d: FlagOld %v, marked %v", c, w.m.Cell(c).GCFlags&FlagOld != 0, w.m.IsMarked(c))
+	}
 	cells := map[Ref]bool{}
-	var flagErr error
 	w.m.Walk(func(ref Ref, h *CellHeader) bool {
 		cells[ref] = h.Tag == 1
-		if h.Tag == 1 && flagErr == nil {
-			flagErr = oldFlagAgrees(w.m, ref, h)
-		}
 		return true
 	})
-	if flagErr != nil {
-		return flagErr
-	}
 	for _, r := range w.reachable() {
 		if !cells[r] {
 			return fmt.Errorf("reachable cell %d is not a live block of the heap", r)
@@ -169,19 +165,6 @@ func (w *genWorld) check(minor bool) error {
 		if live && !reach[r] && !(minor && w.m.IsMarked(r)) {
 			return fmt.Errorf("cell %d outlived the collection: unreachable and not old (minor %v)", r, minor)
 		}
-	}
-	return nil
-}
-
-// oldFlagAgrees reports a live cell whose FlagOld is not its being old: a marked cell must have it,
-// and an unmarked one may only when its pin kept it through a full collection.
-func oldFlagAgrees(m *Memory, ref Ref, h *CellHeader) error {
-	old := h.GCFlags&FlagOld != 0
-	switch {
-	case m.IsMarked(ref) && !old:
-		return fmt.Errorf("old cell %d has no FlagOld", ref)
-	case !m.IsMarked(ref) && old && !m.IsPinned(ref):
-		return fmt.Errorf("young cell %d has FlagOld", ref)
 	}
 	return nil
 }

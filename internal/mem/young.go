@@ -207,6 +207,24 @@ func (m *Memory) MakeOld(ref Ref) {
 	m.cellAt(uintptr(ref)).GCFlags |= FlagOld
 }
 
+// OldFlagMismatch is the first live cell past the sealed prefix whose FlagOld is not its being old
+// (IsOld), for a stress check outside a collection. An unmarked cell may keep FlagOld when its pin
+// kept it through a full collection.
+func (m *Memory) OldFlagMismatch() (Ref, bool) {
+	var bad Ref
+	found := false
+	m.Walk(func(ref Ref, h *CellHeader) bool {
+		if h.Tag == TagFree {
+			return true
+		}
+		if old := h.GCFlags&FlagOld != 0; old != m.IsOld(ref) && !(old && m.IsPinned(ref)) {
+			bad, found = ref, true
+		}
+		return !found
+	})
+	return bad, found
+}
+
 // promoteYoung makes old the marked cells handed out since the last collection, before a full
 // sweep in generational mode rebuilds the free blocks over the dead ones.
 func (m *Memory) promoteYoung() {
