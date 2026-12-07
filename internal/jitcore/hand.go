@@ -621,8 +621,12 @@ const (
 	// hkTenure is the tenure boundary in the sweep mirror cell (its word 2): a cell below it is
 	// tenured, and a reference stored into one takes mem.Barrier.
 	hkTenure = mem.CellHeaderSize + 8
-	// hkRemembered marks a tenured cell already in the remembered set (mem.FlagRemembered, in its
-	// header's GC flags byte), where mem.Barrier has nothing left to do: bit hkRememberedBit.
+	// hkOld marks an old cell (mem.FlagOld, in its header's GC flags byte at hkGCFlags): a reference
+	// stored into one takes mem.Barrier unless hkRemembered says it already did. Bit hkOldBit.
+	hkOld    = mem.FlagOld
+	hkOldBit = 0
+	// hkRemembered marks an old cell already in the remembered set (mem.FlagRemembered), where
+	// mem.Barrier has nothing left to do: bit hkRememberedBit.
 	hkRemembered    = mem.FlagRemembered
 	hkRememberedBit = 2
 	hkGCFlags       = 1

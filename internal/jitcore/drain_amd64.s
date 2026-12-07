@@ -219,8 +219,8 @@ ppopped:
 	MOVOU const_hkPromResult(R10), X1
 	MOVOU X1, const_hkDrainResult(R13)
 settle:
-	// Fulfill the derived promise R9 with the result, a value no then is read of, unless settled; a
-	// tenured promise or job-queue tail outside the remembered set goes to Go (mem.Barrier).
+	// Fulfill the derived promise R9 with the result, a value no then is read of, unless settled; an
+	// old promise or job-queue tail outside the remembered set goes to Go (mem.Barrier).
 	MOVQ const_hkDrainResult(R13), CX
 	CMPQ CX, $const_hkKindObject
 	JEQ  adopt
@@ -230,12 +230,8 @@ fulfill:
 	LEAQ (SI)(R9*1), R10
 	CMPL const_hkPromState(R10), $0
 	JNE  loop
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  returned
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPL R9, CX
-	JCC  dok
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JEQ  dok
 	TESTB $const_hkRemembered, const_hkGCFlags(R10)
 	JEQ  returned
 dok:
@@ -245,8 +241,8 @@ dok:
 	JEQ  write
 	TESTL R11, R11
 	JEQ  write
-	CMPL R11, CX
-	JCC  write
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R11*1)
+	JEQ  write
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R11*1)
 	JEQ  returned
 write:

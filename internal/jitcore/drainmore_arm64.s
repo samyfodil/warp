@@ -12,7 +12,7 @@
 // V8's shortcut: the job's reaction, rewritten, passes the thenable's outcome to the promise it
 // resolves (no handler, no capability), joining the thenable's list while it is pending and the job
 // queue once it is settled, the thenable handled from then on. A rejected thenable not yet handled
-// (the host's rejection tracking), the reaction, the thenable or the tail it joins a tenured cell
+// (the host's rejection tracking), the reaction, the thenable or the tail it joins an old cell
 // outside the remembered set (mem.Barrier) go to Go.
 //
 // WebIDL's react to (ReactBound, ReactBoundOne) with a handler for the outcome is drainStep's; one
@@ -106,13 +106,10 @@ thenable:
 	AND  $0xFF, R10, R11
 	CMP  $const_hkTagPromise, R11
 	BNE  gobail
-	// R14: the tenure boundary; the reaction, written below, young or remembered.
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZW R14, gobail
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R3
-	BHS  ryoung
+	// The reaction, written below, young or remembered.
+	ADD  R3, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, ryoung
 	MOVBU const_hkGCFlags(R4), R11
 	TBZ  $const_hkRememberedBit, R11, gobail
 ryoung:
@@ -120,8 +117,9 @@ ryoung:
 	CBNZW R11, tsettled
 	// Pending: R12 the offset of the thenable's tail word, written with its head word.
 	ADD  $const_hkPromTail, R7, R12
-	CMP  R14, R7
-	BHS  ttail
+	ADD  R7, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, ttail
 	MOVBU const_hkGCFlags(R8), R11
 	TBZ  $const_hkRememberedBit, R11, gobail
 	B    ttail
@@ -143,8 +141,9 @@ ttail:
 	MOVD ZR, R13
 tbarrier:
 	CBZW R13, tcommit
-	CMP  R14, R13
-	BHS  tcommit
+	ADD  R13, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, tcommit
 	ADD  R13, R1, R11
 	MOVBU const_hkGCFlags(R11), R11
 	TBZ  $const_hkRememberedBit, R11, gobail

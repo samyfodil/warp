@@ -61,8 +61,8 @@ func (t *tmpl) pyBoxWrite(a uint16, slow []int) {
 
 // pySetBox is a Python function's OpSetBox: box slot a's value takes slot b's, counted one reference
 // more (a dying slot b then lets go of its own as any death does), and lets go of the old one, as boxSet does through
-// heap.WriteBox, whose barrier a Python program's memory, never tenured, never needs. A dead value
-// hands off; an old value whose count would reach zero is freed in jitcore's PyDrop or left to Go.
+// heap.WriteBox. A dead value and an old box (which takes heap.WriteBox's barrier) hand off; an old
+// value whose count would reach zero is freed in jitcore's PyDrop or left to Go.
 func (t *tmpl) pySetBox(a, b uint16) {
 	var slow []int
 	t.pyDeathsCheck(&slow)
@@ -73,6 +73,8 @@ func (t *tmpl) pySetBox(a, b uint16) {
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+a payload]: the box
 	t.a.u32(slot(a) + payloadOff)
 	t.a.emit(0x41, 0x89, 0xC2) // mov r10d, eax
+	t.a.emit(0xF6, 0x44, sibRAX, 1, mem.FlagOld) // test byte [rsi+rax+1], old: Go stores through the barrier
+	slow = append(slow, t.a.jLongCond(0x85))
 	t.pyLoadReg(12, slot(b))
 	t.pyLoadReg(13, slot(b)+payloadOff)
 	t.pyIncRef(12, 13, 11, &slow)

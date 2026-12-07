@@ -1061,20 +1061,19 @@ func (t *tmpl) barrierFree(b uint16, slow *[]int) {
 	t.a.cmpXImm(10, value.KindString)
 	plain := t.a.bCond(condNE)
 	t.a.patchBCond(ref, len(t.a.buf))
-	t.a.ldrW(13, regArena, mem.HdrSweepMirror)
-	t.a.cmpXImm(13, 0)
-	*slow = append(*slow, t.a.bCond(condEQ))
-	t.a.addX(13, 13, regArena)
-	t.a.ldrW(13, 13, mem.CellHeaderSize+8) // the tenure boundary
-	t.a.emit32(0x6B0D013F)                 // cmp w9, w13
-	young := t.a.bCond(condHS)
 	t.a.addX(12, 9, regArena)
 	t.a.emit32(0x3940058D) // ldrb w13, [x12, #1]: the cell's collector flags
-	t.a.movz(14, uint16(mem.FlagRemembered), 0)
-	t.a.emit32(0x6A0E01BF) // tst w13, w14
-	*slow = append(*slow, t.a.bCond(condEQ))
+	t.oldUnremembered(slow)
 	t.a.patchBCond(plain, len(t.a.buf))
-	t.a.patchBCond(young, len(t.a.buf))
+}
+
+// oldUnremembered sends to slow the cell whose collector flags w13 holds when it is old and not yet
+// remembered, where mem.Barrier has work to do. It uses x14.
+func (t *tmpl) oldUnremembered(slow *[]int) {
+	t.a.movz(14, uint16(mem.FlagOld|mem.FlagRemembered), 0)
+	t.a.emit32(0x0A0E01AD) // and w13, w13, w14
+	t.a.cmpXImm(13, uint32(mem.FlagOld))
+	*slow = append(*slow, t.a.bCond(condEQ))
 }
 
 // storeBoxLive stores slot b into the box whose ref is in w9 and goes to the next instruction, unless
@@ -1218,8 +1217,7 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.a.emit32(0xB8400000 | flags<<12 | 14<<5 | 15) // ldur w15, [x14, #flags]: the entry's flags
 	tbz = append(tbz, len(t.a.buf))
 	t.a.emit32(0x36000000 | 15) // tbz w15, #0 (PropWritable)
-	m, z := t.barrier(c)
-	miss, tbz = append(miss, m...), append(tbz, z...)
+	tbz = append(tbz, t.barrier(c))
 	t.ldrAbs(16, regWindow, t.slot(c)+payloadOff)
 	t.a.emit32(0xA9000000 | 16<<10 | 14<<5 | 9) // stp x9, x16, [x14]
 	t.edge(EdgeToNext)

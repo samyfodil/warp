@@ -319,12 +319,8 @@ gstate:
 	MOVOU X1, const_hkPromResult(SI)(BX*1)
 	JMP  deliver
 park:
-	// The drain's await park (drain_await_amd64.h): R12 the tenure boundary, R9 the realm's
+	// The drain's await park (drain_await_amd64.h): R9 the realm's
 	// %Promise.prototype% while its protector holds; R10 the awaited promise's cell, R11 its address.
-	MOVL const_hkSweepMirror(SI), BX
-	TESTL BX, BX
-	JEQ  togo
-	MOVL const_hkTenure(SI)(BX*1), R12
 	MOVL const_hkPromiseProto(SI), R9
 	TESTL R9, R9
 	JEQ  togo
@@ -372,8 +368,8 @@ awprom:
 	TESTL BX, BX
 	JNE  settled
 	LEAQ const_hkPromTail(R10), DX
-	CMPL R10, R12
-	JCC  tail
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
+	JEQ  tail
 	TESTB $const_hkRemembered, const_hkGCFlags(R11)
 	JEQ  togo
 	JMP  tail
@@ -389,8 +385,8 @@ tail:
 	MOVL (SI)(DX*1), DI
 	TESTL DI, DI
 	JEQ  join
-	CMPL DI, R12
-	JCC  join
+	TESTB $const_hkOld, const_hkGCFlags(SI)(DI*1)
+	JEQ  join
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(DI*1)
 	JEQ  togo
 join:

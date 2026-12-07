@@ -907,16 +907,10 @@ func (h *HotAsm) StoreBoxVec(g, x int) []int {
 	plain := h.Jump()
 	h.Patch(ref, h.Len())
 	h.Patch(str, h.Len())
-	h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+HdrSweepMirror]
-	h.a.u32(uint32(mem.HdrSweepMirror))
-	h.a.emit(0x85, 0xC9) // test ecx, ecx
-	fails := []int{h.a.jLongCond(0x84)}
-	h.a.emit(0x8B, 0x8C, 0x0E) // mov ecx, [rsi+rcx+tenure]
-	h.a.u32(uint32(mem.CellHeaderSize) + 8)
-	h.a.emit(0x48, 0x39, 0xC8) // cmp rax, rcx: a young box
-	young := h.a.jLongCond(0x83)
+	h.a.emit(0xF6, 0x44, 0x06, 1, mem.FlagOld) // test byte [rsi+rax+gcflags], FlagOld: a young box
+	young := h.a.jLongCond(0x84)
 	h.a.emit(0xF6, 0x44, 0x06, 1, mem.FlagRemembered) // test byte [rsi+rax+gcflags], FlagRemembered
-	fails = append(fails, h.a.jLongCond(0x84))
+	fails := []int{h.a.jLongCond(0x84)}
 	h.Patch(plain, h.Len())
 	h.Patch(young, h.Len())
 	h.a.emit(0xF3)

@@ -6,7 +6,7 @@
 // promise of the running realm's %Promise.prototype% with no own property, or a primitive in a new
 // fulfilled promise) and the reaction, reused, on its list or the job queue end; a return settles the
 // result promise as a .then handler's result settles its derived promise. A rejection, a
-// generator neither parked so nor remembered when tenured, a function with no code or of another
+// generator neither parked so nor remembered when old, a function with no code or of another
 // realm, a full stack, any other exit, any other operand and a cell outside the remembered set go to
 // Go (finishDrainedAwait).
 awstart:
@@ -42,12 +42,8 @@ await:
 	TESTL R12, R12
 	JEQ  skipped
 awgen:
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  skipped
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPL R9, CX
-	JCC  awyoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R9*1)
+	JEQ  awyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(R11)
 	JEQ  skipped
 awyoung:
@@ -216,11 +212,7 @@ awresult:
 	MOVL const_hkReactDerived(R8), R9
 	JMP  settle
 awpark:
-	// R12: the tenure boundary; R9 the realm's %Promise.prototype% while its protector holds.
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  returned
-	MOVL const_hkTenure(SI)(CX*1), R12
+	// R9 the realm's %Promise.prototype% while its protector holds.
 	MOVL const_hkPromiseProto(SI), R9
 	TESTL R9, R9
 	JEQ  returned
@@ -272,8 +264,8 @@ awprom:
 	JNE  awsettled
 	// Pending: DX its list's tail word, written with its head word before it.
 	LEAQ const_hkPromTail(R10), DX
-	CMPL R10, R12
-	JCC  awtail
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R10*1)
+	JEQ  awtail
 	TESTB $const_hkRemembered, const_hkGCFlags(R11)
 	JEQ  returned
 	JMP  awtail
@@ -290,13 +282,13 @@ awtail:
 	MOVL (SI)(DX*1), DI
 	TESTL DI, DI
 	JEQ  awreact
-	CMPL DI, R12
-	JCC  awreact
+	TESTB $const_hkOld, const_hkGCFlags(SI)(DI*1)
+	JEQ  awreact
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(DI*1)
 	JEQ  returned
 awreact:
-	CMPL AX, R12
-	JCC  awjoin
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  awjoin
 	TESTB $const_hkRemembered, const_hkGCFlags(R8)
 	JEQ  returned
 awjoin:

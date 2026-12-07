@@ -6,7 +6,7 @@
 // promise of the running realm's %Promise.prototype% with no own property, or a primitive in a new
 // fulfilled promise) and the reaction, reused, on its list or the job queue end; a return settles the
 // result promise as a .then handler's result settles its derived promise. A rejection, a
-// generator neither parked so nor remembered when tenured, a function with no code or of another
+// generator neither parked so nor remembered when old, a function with no code or of another
 // realm, a full stack, any other exit, any other operand and a cell outside the remembered set go to
 // Go (finishDrainedAwait).
 awstart:
@@ -42,12 +42,9 @@ await:
 	MOVWU const_hkGenNative(R6), R19
 	CBZW R19, skipped
 awgen:
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, skipped
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
-	CMP  R15, R24
-	BHS  awyoung
+	ADD  R24, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, awyoung
 	MOVBU const_hkGCFlags(R6), R7
 	TBZ  $const_hkRememberedBit, R7, skipped
 awyoung:
@@ -213,11 +210,7 @@ awresult:
 	MOVWU const_hkReactDerived(R4), R6
 	B    settle
 awpark:
-	// R15: the tenure boundary; R13 the realm's %Promise.prototype% while its protector holds.
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, returned
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
+	// R13 the realm's %Promise.prototype% while its protector holds.
 	MOVWU const_hkPromiseProto(R1), R13
 	CBZ  R13, returned
 	CMP  $const_hkKindObject, R21
@@ -270,8 +263,9 @@ awprom:
 	CBNZ R9, awsettled
 	// Pending: R11 its list's tail word, written with its head word before it.
 	ADD  $const_hkPromTail, R7, R11
-	CMP  R15, R7
-	BHS  awtail
+	ADD  R7, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, awtail
 	MOVBU const_hkGCFlags(R8), R9
 	TBZ  $const_hkRememberedBit, R9, returned
 	B    awtail
@@ -288,14 +282,16 @@ awtail:
 	// R12: the tail, whose next word takes the reaction; the reaction's source word takes the promise.
 	MOVWU (R1)(R11), R12
 	CBZ  R12, awreact
-	CMP  R15, R12
-	BHS  awreact
+	ADD  R12, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, awreact
 	ADD  R12, R1, R9
 	MOVBU const_hkGCFlags(R9), R9
 	TBZ  $const_hkRememberedBit, R9, returned
 awreact:
-	CMP  R15, R3
-	BHS  awjoin
+	ADD  R3, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, awjoin
 	MOVBU const_hkGCFlags(R4), R9
 	TBZ  $const_hkRememberedBit, R9, returned
 awjoin:

@@ -10,7 +10,7 @@
 // plain promise of the running realm while its protector holds, whose then is then the intrinsic
 // (DrainState.Then): the job's reaction, rewritten, is the PromiseResolveThenableJob newReaction would
 // make (the continuation data current), queued. A settled derived promise is left as it is; resolving
-// one with itself (a TypeError), a reaction or queue tail a tenured cell outside the remembered set
+// one with itself (a TypeError), a reaction or queue tail an old cell outside the remembered set
 // (mem.Barrier) go to Go.
 //
 // Any other object's then is looked up (Get(object, "then"), DrainState.ThenKey) along its prototype
@@ -45,20 +45,18 @@ TEXT ·drainAdopt(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkPromObj(R7), R12
 	CMPW R22, R12
 	BEQ  gobail
-	// R14: the tenure boundary; the reaction young or remembered, R13 the queue's tail too.
-	MOVWU const_hkSweepMirror(R1), R14
-	CBZW R14, gobail
-	ADD  R14, R1, R14
-	MOVWU const_hkTenure(R14), R14
-	CMP  R14, R3
-	BHS  ryoung
+	// The reaction young or remembered, R13 the queue's tail too.
+	ADD  R3, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, ryoung
 	MOVBU const_hkGCFlags(R4), R12
 	TBZ  $const_hkRememberedBit, R12, gobail
 ryoung:
 	MOVWU const_hkJobTail(R1), R13
 	CBZW R13, commit
-	CMP  R14, R13
-	BHS  commit
+	ADD  R13, R1, R14
+	MOVBU const_hkGCFlags(R14), R14
+	TBZ  $const_hkOldBit, R14, commit
 	ADD  R13, R1, R12
 	MOVBU const_hkGCFlags(R12), R12
 	TBZ  $const_hkRememberedBit, R12, gobail

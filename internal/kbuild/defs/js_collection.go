@@ -5,14 +5,13 @@ import (
 
 	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/kbuild"
-	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
 
 // The Map, Set, WeakMap and WeakSet methods over their hash tables (value.HT*), the machine code
 // being the implementation (docs/80). A table is searched as vm.htFind does it; a miss in a full
 // table asks Go to grow it (CallTableGrow: the iterators' cursors move with the entries), and a
-// store into a tenured table that is not remembered yet asks for the barrier (CallBarrier). Both
+// store into an old table that is not remembered yet asks for the barrier (CallBarrier). Both
 // run the kernel again from the start.
 
 type collection struct {
@@ -187,13 +186,10 @@ func (c collection) held(b *kbuild.B, kk, kp *kbuild.Var) kbuild.V {
 	return h.Get()
 }
 
-// remember asks for the write barrier before a store into table t of object this when t is tenured
-// and not yet in the remembered set (mem.Barrier), once.
+// remember asks for the write barrier before a store into table t of object this when t is old and
+// not yet in the remembered set (mem.Barrier), once.
 func (c collection) remember(b *kbuild.B, this kbuild.Pair, t kbuild.V) {
-	mirror := b.Load32(b.Const(0), int32(mem.HdrSweepMirror))
-	tenure := b.Load32(mirror, mem.CellHeaderSize+8)
-	remembered := b.NonZero(b.And(b.Load8(t, 1), b.Const(uint64(mem.FlagRemembered))))
-	b.If(b.Or2(b.Zero(mirror), b.And2(b.LtU(t, tenure), b.NotC(remembered))), func() {
+	b.If(needsBarrier(b, t), func() {
 		b.If(b.Ne(b.Resume(), b.Const(collBarrierAsked)), func() {
 			b.Callback(coreout.CallBarrier, b.Const(collBarrierAsked), b.Const(0), kbuild.Pair{Kind: this.Kind, Payload: this.Payload}, arrIndexPair(b, t))
 		})

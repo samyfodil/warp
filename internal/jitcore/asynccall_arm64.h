@@ -297,12 +297,8 @@ gstate:
 	STP  (R21, R22), const_hkPromResult(R8)
 	B    deliver
 park:
-	// The drain's await park (drain_await_arm64.h): R15 the tenure boundary, R13 the realm's
+	// The drain's await park (drain_await_arm64.h): R13 the realm's
 	// %Promise.prototype% while its protector holds; R7 the awaited promise's cell, R8 its address.
-	MOVWU const_hkSweepMirror(R1), R15
-	CBZ  R15, togo
-	ADD  R15, R1, R15
-	MOVWU const_hkTenure(R15), R15
 	MOVWU const_hkPromiseProto(R1), R13
 	CBZ  R13, togo
 	CMP  $const_hkKindObject, R21
@@ -352,8 +348,9 @@ awprom:
 	MOVWU const_hkPromState(R8), R9
 	CBNZ R9, settled
 	ADD  $const_hkPromTail, R7, R11
-	CMP  R15, R7
-	BHS  tail
+	ADD  R7, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, tail
 	MOVBU const_hkGCFlags(R8), R9
 	TBZ  $const_hkRememberedBit, R9, togo
 	B    tail
@@ -369,8 +366,9 @@ tail:
 	// R12: the tail, whose next word takes the reaction (young: no barrier for its own words).
 	MOVWU (R1)(R11), R12
 	CBZ  R12, join
-	CMP  R15, R12
-	BHS  join
+	ADD  R12, R1, R15
+	MOVBU const_hkGCFlags(R15), R15
+	TBZ  $const_hkOldBit, R15, join
 	ADD  R12, R1, R9
 	MOVBU const_hkGCFlags(R9), R9
 	TBZ  $const_hkRememberedBit, R9, togo

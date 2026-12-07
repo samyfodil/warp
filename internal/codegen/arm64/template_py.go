@@ -1811,6 +1811,9 @@ func (t *tmpl) pyListAppend(a, b uint16) {
 	t.a.ldrW(12, 14, mem.CellHeaderSize+value.ElemCapOff)
 	t.a.emit32(0xEB0C01FF) // cmp x15, x12
 	full := t.a.bCond(condHS)
+	t.a.emit32(0x394005CA) // ldrb w10, [x14, #1]: the cell's collector flags
+	t.a.emit32(0x7200015F) // tst w10, #FlagOld: Go stores into an old cell through the barrier
+	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.a.emit32(0x8B000000 | 15<<16 | 4<<10 | 14<<5 | 9) // add x9, x14, x15, lsl #4: the slot past the end
 	t.a.ldrX(10, 9, pyElemKind)
 	t.pyUncounted(&s) // the hole there

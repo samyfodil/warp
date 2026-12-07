@@ -86,14 +86,10 @@ rejecting:
 	TESTL $const_hkPromHandled, (R9)
 	JEQ  gobail
 barrier:
-	// CX: the tenure boundary; the promise young or remembered; DX its reactions' head, R11 the job
+	// The promise young or remembered; DX its reactions' head, R11 the job
 	// queue's tail once the job is off it, young or remembered when they join it.
-	MOVL const_hkSweepMirror(SI), CX
-	TESTL CX, CX
-	JEQ  gobail
-	MOVL const_hkTenure(SI)(CX*1), CX
-	CMPL R12, CX
-	JCC  pyoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
+	JEQ  pyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(R9)
 	JEQ  gobail
 pyoung:
@@ -107,8 +103,8 @@ qtail:
 	JEQ  commit
 	TESTL R11, R11
 	JEQ  commit
-	CMPL R11, CX
-	JCC  commit
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R11*1)
+	JEQ  commit
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R11*1)
 	JEQ  gobail
 commit:
@@ -170,12 +166,8 @@ object:
 	CMPL const_hkPromHead(SI)(CX*1), $0
 	JNE  gobail
 onode:
-	MOVL const_hkSweepMirror(SI), DX
-	TESTL DX, DX
-	JEQ  gobail
-	MOVL const_hkTenure(SI)(DX*1), DX
-	CMPL AX, DX
-	JCC  oyoung
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  oyoung
 	TESTB $const_hkRemembered, const_hkGCFlags(R8)
 	JEQ  gobail
 oyoung:

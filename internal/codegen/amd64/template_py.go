@@ -1943,7 +1943,7 @@ func (t *tmpl) pyKernelNext(k jitcore.HandKernel, slow *[]int, slots ...uint16) 
 
 // pyListAppend is OpPyListAppend of slot b's value to the list in slot a while it has room, as
 // listAppend does: the value counted one reference more over the hole past the end, the length one
-// more. A full list grows in list.append's kernel.
+// more. A full list grows in list.append's kernel; an old elements cell hands off.
 func (t *tmpl) pyListAppend(a, b uint16) {
 	var slow []int
 	t.pyDeathsCheck(&slow)
@@ -1957,6 +1957,8 @@ func (t *tmpl) pyListAppend(a, b uint16) {
 	t.a.emit(0x42, 0x8B, 0x4C, 0x16, mem.CellHeaderSize+value.ElemCapOff)     // mov ecx, [rsi+r10+capacity]
 	t.a.emit(0x49, 0x39, 0xCB)                                                // cmp r11, rcx
 	full := t.a.jLongCond(0x83)
+	t.a.emit(0x42, 0xF6, 0x44, 0x16, 1, mem.FlagOld) // test byte [rsi+r10+1], old: Go stores through the barrier
+	slow = append(slow, t.a.jLongCond(0x85))
 	t.a.emit(0x4D, 0x89, 0xD9)       // mov r9, r11
 	t.a.emit(0x49, 0xC1, 0xE1, 0x04) // shl r9, 4
 	t.a.emit(0x4D, 0x01, 0xD1)       // add r9, r10: the slot past the end

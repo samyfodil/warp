@@ -765,17 +765,12 @@ func (h *HotAsm) StoreBoxVec(g, x int) []int {
 	plain := h.Jump()
 	h.Patch(ref, h.Len())
 	h.Patch(str, h.Len())
-	h.a.ldrW(16, regArena, uint32(mem.HdrSweepMirror))
-	fails := []int{len(h.a.buf)}
-	h.a.emit32(0x34000000 | 16)                                // cbz w16
-	h.a.emit32(0x8B204000 | 16<<16 | uint32(regArena)<<5 | 16) // add x16, x1, w16, uxtw
-	h.a.ldrW(16, 16, uint32(mem.CellHeaderSize)+8)             // the tenure boundary
-	h.a.emit32(0x6B00001F | 16<<16 | 9<<5)                     // cmp w9, w16: a young box
-	young := h.bcond(2)                                        // b.hs
-	h.a.emit32(0x8B204000 | 9<<16 | uint32(regArena)<<5 | 17)  // add x17, x1, w9, uxtw
-	h.a.emit32(0x39400000 | 1<<10 | 17<<5 | 17)                // ldrb w17, [x17, #1]: the GC flags
-	h.a.emit32(0x72000000 | 30<<16 | 17<<5 | 31)               // tst w17, #FlagRemembered (1<<2)
-	fails = append(fails, h.bcond(0))
+	h.a.emit32(0x8B204000 | 9<<16 | uint32(regArena)<<5 | 17) // add x17, x1, w9, uxtw
+	h.a.emit32(0x39400000 | 1<<10 | 17<<5 | 17)               // ldrb w17, [x17, #1]: the GC flags
+	h.a.emit32(0x72000000 | 17<<5 | 31)                       // tst w17, #FlagOld (1<<0)
+	young := h.bcond(0)                                       // b.eq: a young box
+	h.a.emit32(0x72000000 | 30<<16 | 17<<5 | 31)              // tst w17, #FlagRemembered (1<<2)
+	fails := []int{h.bcond(0)}
 	h.Patch(plain, h.Len())
 	h.Patch(young, h.Len())
 	h.a.emit32(0x8B204000 | 9<<16 | uint32(regArena)<<5 | 17)                   // add x17, x1, w9, uxtw

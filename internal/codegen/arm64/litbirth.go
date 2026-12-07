@@ -128,8 +128,7 @@ func (t *tmpl) litStore(a, name, c uint16, i int) (Template, bool) {
 	t.a.emit32(0x6B0D019F) // cmp w12, w13
 	miss = append(miss, t.a.bCond(condNE))
 	t.a.emit32(0x91000000 | (d+value.PropValueOff)<<10 | 11<<5 | 14) // add x14, x11, #value: the entry's value
-	m, z := t.barrier(c)
-	miss, tbz = append(miss, m...), append(tbz, z...)
+	tbz = append(tbz, t.barrier(c))
 	t.ldrAbs(16, regWindow, t.slot(c)+payloadOff)
 	t.a.emit32(0xA9000000 | 16<<10 | 14<<5 | 9) // stp x9, x16, [x14]
 	done := t.a.bUncond()
@@ -145,25 +144,18 @@ func (t *tmpl) litStore(a, name, c uint16, i int) (Template, bool) {
 
 // barrier loads slot c's kind into X9 and goes on when its value may be written into the object cell
 // whose ref is W10 and address X11: no reference, or a young or remembered cell (mem.Barrier). It
-// returns the B.conds and CBZs (miss) and TBZs (tbz) taken otherwise.
-func (t *tmpl) barrier(c uint16) (miss, tbz []int) {
+// returns the TBZ taken otherwise.
+func (t *tmpl) barrier(c uint16) int {
 	t.ldrAbs(9, regWindow, t.slot(c))
 	t.a.cmpXImm(9, value.KindNull)
 	young := t.a.bCond(condHI)
 	t.a.cmpXImm(9, value.KindString)
 	plain := t.a.bCond(condNE)
 	t.a.patchBCond(young, len(t.a.buf))
-	t.a.ldrW(15, regArena, uint32(mem.HdrSweepMirror))
-	miss = append(miss, len(t.a.buf))
-	t.a.emit32(0x34000000 | 15) // cbz w15
-	t.a.addX(15, 15, regArena)
-	t.a.ldrW(15, 15, mem.CellHeaderSize+8) // the tenure boundary (jitcore's hkTenure)
-	t.a.emit32(0x6B0F015F)                 // cmp w10, w15
-	young = t.a.bCond(condHS)
 	t.a.emit32(0x39400000 | 1<<10 | 11<<5 | 15) // ldrb w15, [x11, #1]: the GC flags
-	tbz = append(tbz, len(t.a.buf))
+	t.a.emit32(0x36000000 | 2<<5 | 15)          // tbz w15, #0 (old), past the next: a young cell
+	tbz := len(t.a.buf)
 	t.a.emit32(0x36000000 | 2<<19 | 15) // tbz w15, #2 (remembered)
-	t.a.patchBCond(young, len(t.a.buf))
 	t.a.patchBCond(plain, len(t.a.buf))
-	return miss, tbz
+	return tbz
 }
