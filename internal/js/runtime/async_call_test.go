@@ -670,3 +670,56 @@ for (var i = 0; i < 3; i++) {
 		}
 	}
 }
+
+// A host function machine code calls in place may collect, as the js facade's does within a host
+// function's body. Under the native drain, the async call a drained body makes runs its first segment
+// on its generator's heap frame, which only the call's charge roots: the collection walks the drain's
+// native frames through the exit stack, and the charge with them.
+//
+// Ablate: drop the loweredDepth bracket in drainJobs — the collection frees the callee's frame, and
+// the call faults or returns another value.
+func TestDrainAsyncCallHostCollects(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	inDrain := 0
+	v := asyncHostVM(t, `var out = 0;
+async function inner(i) { collectNow(); var o = { i: i }; await 0; return o.i; }
+async function outer(n) { for (var i = 0; i < n; i++) { await 0; out += await inner(i); } }
+function run(n) { outer(n); }`, true, false, false, map[string]HostFunc{
+		"collectNow": func(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+			for !vm.mem.HeapPressure() {
+				if _, err := vm.mem.Alloc(value.TagElements, 1<<12); err != nil {
+					return value.Undefined, err
+				}
+			}
+			before := vm.gcCycles
+			vm.LeaveHostCall()
+			vm.CollectIfPressured()
+			vm.ReenterHostCall()
+			if vm.gcCycles != before && len(vm.drains) > 0 {
+				inDrain++
+			}
+			return value.Undefined, nil
+		},
+	})
+	v.mem.SetSweepPoison(true)
+	run, err := v.getMember(v.GlobalThis().Ref(), "run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Call(run, value.Undefined, []value.Value{value.Number(30)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.RunJobs(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := v.getMember(v.GlobalThis().Ref(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != value.Number(435) {
+		t.Fatalf("out = %v, want 435", v.ToString(out))
+	}
+	if inDrain == 0 {
+		t.Fatal("no collection ran within the drain")
+	}
+}
