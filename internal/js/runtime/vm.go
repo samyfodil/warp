@@ -605,15 +605,15 @@ type VM struct {
 	// running reaction, a liveReacts root, keeps the values alive.
 	reactArgs []value.Value
 
-	// reProgs is this VM's table of compiled matchers, indexed by a TagRegExp cell's ReProgOff slot (minus
-	// one), so an exec reaches its program with one load instead of compileRegex's global lock and map
-	// probe. reProgIdx dedups it. reExecHosts holds the host-table ids of every realm's
+	// reProgs is this VM's table of matchers, each compiled at its first search, indexed by a TagRegExp
+	// cell's ReProgOff slot (minus one), so an exec reaches its program with one load instead of
+	// compileRegex's global lock and map probe. reProgIdx dedups it. reExecHosts holds the host-table ids of every realm's
 	// %RegExp.prototype.exec% (ids kept for good by keepHostID, unlike object refs). reLastSubj is the last subject a
 	// RegExp builtin decoded (vm.newSubject).
-	reProgs     []*regexp2.Regexp
+	reProgs     []reProgEntry
 	reOwned     []*regexp2.Owned           // per reProgs entry: this VM's own matcher state, built on first search (regExpOwned)
 	reLitMemo   [reLitMemoN]reLitMemoEntry // reLitLookup's memo in front of reLitCache
-	reProgIdx   map[*regexp2.Regexp]uint32
+	reProgIdx   map[regexCacheKey]uint32
 	reExecHosts []uint32
 	reLastSubj  reSubject                // the memo itself, updated in place (dec == nil: unset)
 	reScr       reScratch                // first-sight subject decode buffers (regexp.go)

@@ -221,17 +221,30 @@ type reInitKey struct{ source, flags string }
 
 type reInitEntry struct{ bits, slot uint32 }
 
-// regExpParse is RegExpInitialize's validation and compilation as a pure function of the source and
-// flags strings: the flag bits and the compiled matcher, or the SyntaxError message. It is shared by
-// regExpValidate and by the lowering's inline matcher for a literal (regExpInlineTestDFA), so the two
-// cannot disagree about which literals are valid.
-func regExpParse(source, flags string) (bits uint32, prog *regexp2.Regexp, msg string) {
+// regExpCheck is RegExpInitialize's validation as a pure function of the source and flags strings:
+// the flag bits, or the SyntaxError message. It parses the pattern as compileRegex would, so a pattern
+// it accepts compiles.
+func regExpCheck(source, flags string) (bits uint32, msg string) {
 	bits, ferr := parseRegExpFlags(flags)
 	if ferr != nil {
-		return 0, nil, "Invalid flags supplied to RegExp constructor '" + flags + "'"
+		return 0, "Invalid flags supplied to RegExp constructor '" + flags + "'"
 	}
 	if verr := regexp2.ValidateECMAScript(source, bits&value.ReUnicode != 0, bits&value.ReUnicodeSets != 0); verr != nil {
-		return 0, nil, "Invalid regular expression: /" + source + "/: " + verr.Error()
+		return 0, "Invalid regular expression: /" + source + "/: " + verr.Error()
+	}
+	if perr := regexp2.Check(rePatternForMatcher(source, bits&(value.ReUnicode|value.ReUnicodeSets) != 0), reCompileOpts(bits)); perr != nil {
+		return 0, "Invalid regular expression: /" + source + "/: " + perr.Error()
+	}
+	return bits, ""
+}
+
+// regExpParse is regExpCheck and the compiled matcher, as the lowering's inline matcher for a literal
+// (regExpInlineTestDFA) needs it: a literal that does not compile gets no inline matcher, and its
+// search raises the SyntaxError it would without one.
+func regExpParse(source, flags string) (bits uint32, prog *regexp2.Regexp, msg string) {
+	bits, msg = regExpCheck(source, flags)
+	if msg != "" {
+		return 0, nil, msg
 	}
 	prog, cerr := compileRegex(source, bits)
 	if cerr != nil {
@@ -240,18 +253,20 @@ func regExpParse(source, flags string) (bits uint32, prog *regexp2.Regexp, msg s
 	return bits, prog, ""
 }
 
-// regExpValidate parses flags and validates and compiles source, returning the flag bits and the
-// ReProgOff slot of the compiled matcher; every failure is the SyntaxError RegExpInitialize throws.
+// regExpValidate parses flags and validates source, returning the flag bits and the ReProgOff slot of
+// its matcher, which the first search compiles (reProg), as V8 checks a pattern's syntax when a RegExp
+// is made and compiles it when one first runs; every failure is the SyntaxError RegExpInitialize
+// throws.
 func (vm *VM) regExpValidate(source, flags string) (bits, slot uint32, err error) {
 	key := reInitKey{source, flags}
 	if e, ok := vm.reInitCache[key]; ok {
 		return e.bits, e.slot, nil
 	}
-	bits, prog, msg := regExpParse(source, flags)
+	bits, msg := regExpCheck(source, flags)
 	if msg != "" {
 		return 0, 0, &ThrownError{Value: mustError(vm, "SyntaxError", msg)}
 	}
-	slot = vm.reProgSlot(prog)
+	slot = vm.reProgSlot(source, bits)
 	if slot != 0 {
 		if vm.reInitCache == nil {
 			vm.reInitCache = map[reInitKey]reInitEntry{}
@@ -266,26 +281,49 @@ func (vm *VM) regExpValidate(source, flags string) (bits, slot uint32, err error
 // go back to compileRegex's global cache.
 const reProgMax = 4096
 
-// reProgSlot returns the ReProgOff value for prog: 1 + its index in vm.reProgs, or 0 when the table
-// is full.
-func (vm *VM) reProgSlot(prog *regexp2.Regexp) uint32 {
-	if i, ok := vm.reProgIdx[prog]; ok {
+// A reProgEntry is a slot of the VM's matcher table: the matcher once a search compiled it, and until
+// then the source and flag bits to compile it from.
+type reProgEntry struct {
+	prog   *regexp2.Regexp
+	source string
+	bits   uint32
+}
+
+// reProgSlot returns the ReProgOff value for the matcher of source with flag bits bits: 1 + its index
+// in vm.reProgs, shared by the patterns that compile alike, or 0 when the table is full.
+func (vm *VM) reProgSlot(source string, bits uint32) uint32 {
+	k := regexCacheKey{rePatternForMatcher(source, bits&(value.ReUnicode|value.ReUnicodeSets) != 0), reCompileOpts(bits)}
+	if i, ok := vm.reProgIdx[k]; ok {
 		return i + 1
 	}
 	if len(vm.reProgs) >= reProgMax {
 		return 0
 	}
 	if vm.reProgIdx == nil {
-		vm.reProgIdx = map[*regexp2.Regexp]uint32{}
+		vm.reProgIdx = map[regexCacheKey]uint32{}
 	}
 	i := uint32(len(vm.reProgs))
-	vm.reProgs = append(vm.reProgs, prog)
-	vm.reProgIdx[prog] = i
+	vm.reProgs = append(vm.reProgs, reProgEntry{source: source, bits: bits})
+	vm.reProgIdx[k] = i
 	return i + 1
 }
 
+// reProg is the matcher of table slot slot, compiled now if no search has asked for it before.
+func (vm *VM) reProg(slot uint32) (*regexp2.Regexp, error) {
+	e := &vm.reProgs[slot-1]
+	if e.prog == nil {
+		prog, err := compileRegex(e.source, e.bits)
+		if err != nil {
+			return nil, err
+		}
+		e.prog, e.source = prog, ""
+	}
+	return e.prog, nil
+}
+
 // regExpOwned is the VM's own runner for a TagRegExp cell's matcher (regexp2.Owned: a search on it
-// takes no atomic), or nil for a cell with no matcher-table slot, whose caller uses regExpProg. A VM
+// takes no atomic), or nil for a cell with no matcher-table slot or whose matcher does not compile,
+// whose caller uses regExpProg. A VM
 // runs on one goroutine and a search never calls back into JS, so one per program is never in use
 // twice at once.
 func (vm *VM) regExpOwned(cell uint32) *regexp2.Owned {
@@ -298,7 +336,11 @@ func (vm *VM) regExpOwned(cell uint32) *regexp2.Owned {
 	}
 	o := vm.reOwned[slot-1]
 	if o == nil {
-		o = vm.reProgs[slot-1].Own()
+		prog, err := vm.reProg(slot)
+		if err != nil {
+			return nil
+		}
+		o = prog.Own()
 		vm.reOwned[slot-1] = o
 	}
 	return o
@@ -307,7 +349,7 @@ func (vm *VM) regExpOwned(cell uint32) *regexp2.Owned {
 // regExpProg is the compiled matcher of a TagRegExp cell.
 func (vm *VM) regExpProg(cell uint32) (*regexp2.Regexp, error) {
 	if slot := vm.readU32(cell, value.ReProgOff); slot != 0 {
-		return vm.reProgs[slot-1], nil
+		return vm.reProg(slot)
 	}
 	return compileRegex(vm.strContentBE(vm.readU32(cell, value.ReSourceOff)), vm.readU32(cell, value.ReFlagsOff))
 }

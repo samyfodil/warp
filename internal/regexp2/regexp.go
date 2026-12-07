@@ -71,6 +71,13 @@ type Regexp struct {
 	idle *atomic.Pointer[runner]
 }
 
+// Check reports the error Compile would give for expr with opt, nil when it parses: it parses expr
+// and compiles nothing, and a pattern that parses compiles.
+func Check(expr string, opt RegexOptions) error {
+	_, err := syntax.Parse(expr, syntax.RegexOptions(opt))
+	return err
+}
+
 // Compile parses a regular expression and returns, if successful,
 // a Regexp object that can be used to match against text.
 func Compile(expr string, opt RegexOptions) (*Regexp, error) {
