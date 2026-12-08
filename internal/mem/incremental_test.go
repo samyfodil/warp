@@ -124,3 +124,36 @@ func TestIncrementalMarkAndFree(t *testing.T) {
 		}
 	}
 }
+
+// A mark begins early enough that its steps, a step's budget every markStepAlloc, scan the live heap
+// in half the room before the trigger, and at least a quarter of the way to it; a heap one step scans
+// is marked in one pause; and the steps grow to scan what is left before the mark's end (docs/83 §6).
+func TestMarkPacing(t *testing.T) {
+	m := New(64<<20, 1<<20)
+	m.SetIncremental(true)
+	m.gcSpeed.add(2<<20, 1e6) // a step scans 1 MB
+	pace := func(live, trigger uintptr) (begin, end uintptr) {
+		m.gcNextAt = trigger
+		m.paceMarking(live)
+		return m.gcNextAt, m.markEndAt
+	}
+	if b, e := pace(8<<20, 40<<20); e != 40<<20 || b != 40<<20-2*9*markStepAlloc {
+		t.Errorf("8 MB live, trigger at 40 MB: mark from %d to %d, want 9 steps' room twice", b, e)
+	}
+	if b, e := pace(8<<20, 12<<20); e != 12<<20 || b != 9<<20 {
+		t.Errorf("8 MB live, trigger at 12 MB: mark from %d to %d, want a quarter of the way", b, e)
+	}
+	if b, e := pace(1<<20, 40<<20); e != 0 || b != 40<<20 {
+		t.Errorf("1 MB live: mark from %d to %d, want one pause", b, e)
+	}
+
+	m.markEndAt = m.liveHeap() + 4*markStepAlloc
+	m.markWork, m.markScanned = 16<<20, 0
+	if b := m.StepBudget(); b != 4<<20 {
+		t.Errorf("16 MB left, 4 steps to the end: step budget %d, want 4 MB", b)
+	}
+	m.markScanned = 15 << 20
+	if b := m.StepBudget(); b != 1<<20 {
+		t.Errorf("1 MB left: step budget %d, want the measured 1 MB", b)
+	}
+}

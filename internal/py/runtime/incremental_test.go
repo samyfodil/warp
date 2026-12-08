@@ -63,8 +63,8 @@ print(check + total, sum(1 for w in refs if w() is not None) <= len(refs))
 func TestIncrementalMarking(t *testing.T) {
 	want, _ := runOptsProgram(t, "inc.py", incrementalProgram, Options{}, nil)
 
-	defer SetIncrementalForTest(true, true, 512)()
-	defer mem.SetMarkPacingForTest(2<<10, 0)()
+	defer SetIncrementalForTest(true, true)()
+	defer mem.SetMarkPacingForTest(2<<10, 512)()
 	defer mem.SetYoungBudgetForTest(256 << 10)()
 	got, r := runOptsProgram(t, "inc.py", incrementalProgram, Options{GCStressVerify: true}, nil)
 	if got != want {

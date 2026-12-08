@@ -12,9 +12,9 @@ import (
 func init() {
 	switch os.Getenv("ZZ_INC") {
 	case "1":
-		SetIncrementalForTest(true, false, 0)
+		SetIncrementalForTest(true, false)
 	case "verify":
-		SetIncrementalForTest(true, true, 4<<10)
-		mem.SetMarkPacingForTest(16<<10, 0)
+		SetIncrementalForTest(true, true)
+		mem.SetMarkPacingForTest(16<<10, 4<<10)
 	}
 }

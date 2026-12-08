@@ -271,12 +271,18 @@ type Memory struct {
 	// Incremental marking (docs/83): marking is on from BeginMarking to the Sweep that ends the cycle,
 	// markNs is what its steps took (BeginStep, EndStep), and stepBegan is when the current one began.
 	// With incremental set (SetIncremental), markEndAt is the trigger the mark must end by, which the
-	// last sweep set; 0 when the next full collection is one pause.
+	// last sweep set; 0 when the next full collection is one pause. markWork is what the mark has to
+	// scan, the heap that sweep left live (the heap the mark began on when no sweep paced it);
+	// markScanned what its steps had the budget to scan (StepBudget), and stepBudget the current
+	// step's.
 	marking     bool
 	markNs      int64
 	stepBegan   int64
 	incremental bool
 	markEndAt   uintptr
+	markWork    uintptr
+	markScanned uintptr
+	stepBudget  uintptr
 	// In generational mode markBits says which cells are old, which the program reads between
 	// collections, so a mark keeps its own marks in a second bitmap, spareBits (docs/83 §4): the two
 	// trade places for each step (BeginStep, EndStep) and at the final pause (BeginCollection), from

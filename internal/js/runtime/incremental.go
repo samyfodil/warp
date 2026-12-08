@@ -19,15 +19,11 @@ func WithIncrementalMarking() Option {
 // what it frees.
 var incForTest, incVerifyForTest bool
 
-// incStepBudgetForTest, when not 0, is every step's budget in cell bytes.
-var incStepBudgetForTest uintptr
-
-// SetIncrementalForTest sets incForTest, incVerifyForTest and incStepBudgetForTest, and returns the
-// restore func.
-func SetIncrementalForTest(on, verify bool, stepBudget uintptr) (restore func()) {
-	oldOn, oldVerify, oldBudget := incForTest, incVerifyForTest, incStepBudgetForTest
-	incForTest, incVerifyForTest, incStepBudgetForTest = on, verify, stepBudget
-	return func() { incForTest, incVerifyForTest, incStepBudgetForTest = oldOn, oldVerify, oldBudget }
+// SetIncrementalForTest sets incForTest and incVerifyForTest, and returns the restore func.
+func SetIncrementalForTest(on, verify bool) (restore func()) {
+	oldOn, oldVerify := incForTest, incVerifyForTest
+	incForTest, incVerifyForTest = on, verify
+	return func() { incForTest, incVerifyForTest = oldOn, oldVerify }
 }
 
 // beginMarking starts an incremental mark at a safe point: the roots and what the sealed prefix's
@@ -63,10 +59,7 @@ func (vm *VM) beginMarking() bool {
 
 // markStep scans a step's budget of the mark's work at a safe point and reports whether none is left.
 func (vm *VM) markStep() bool {
-	budget := incStepBudgetForTest
-	if budget == 0 {
-		budget = vm.mem.StepBudget()
-	}
+	budget := vm.mem.StepBudget()
 	vm.mem.BeginStep()
 	vm.tracer.SetStepping(true)
 	done := vm.tracer.Step(budget)

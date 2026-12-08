@@ -15,15 +15,11 @@ import "fmt"
 // (tests): Options.IncrementalMarking, and with every final pause checked (verifyMarking).
 var incForTest, incVerifyForTest bool
 
-// incStepBudgetForTest, when not 0, is every step's budget in cell bytes.
-var incStepBudgetForTest uintptr
-
-// SetIncrementalForTest sets incForTest, incVerifyForTest and incStepBudgetForTest, and returns the
-// restore func.
-func SetIncrementalForTest(on, verify bool, stepBudget uintptr) (restore func()) {
-	oldOn, oldVerify, oldBudget := incForTest, incVerifyForTest, incStepBudgetForTest
-	incForTest, incVerifyForTest, incStepBudgetForTest = on, verify, stepBudget
-	return func() { incForTest, incVerifyForTest, incStepBudgetForTest = oldOn, oldVerify, oldBudget }
+// SetIncrementalForTest sets incForTest and incVerifyForTest, and returns the restore func.
+func SetIncrementalForTest(on, verify bool) (restore func()) {
+	oldOn, oldVerify := incForTest, incVerifyForTest
+	incForTest, incVerifyForTest = on, verify
+	return func() { incForTest, incVerifyForTest = oldOn, oldVerify }
 }
 
 // beginMarking starts an incremental mark at a safe point: the roots are marked and scheduled, and
@@ -44,10 +40,7 @@ func (r *Runtime) beginMarking() {
 
 // markStep scans a step's budget of the mark's work and reports whether none is left.
 func (r *Runtime) markStep() bool {
-	budget := incStepBudgetForTest
-	if budget == 0 {
-		budget = r.m.StepBudget()
-	}
+	budget := r.m.StepBudget()
 	r.m.BeginStep()
 	r.tracer.SetStepping(true)
 	r.tracer.Other = r.markValue

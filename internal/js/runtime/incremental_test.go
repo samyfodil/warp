@@ -53,8 +53,8 @@ func TestIncrementalMarking(t *testing.T) {
 	}
 	want := run(New(mem.New(64<<20, 1<<20)))
 
-	defer SetIncrementalForTest(true, true, 512)()
-	defer mem.SetMarkPacingForTest(2<<10, 0)()
+	defer SetIncrementalForTest(true, true)()
+	defer mem.SetMarkPacingForTest(2<<10, 512)()
 	defer mem.SetYoungBudgetForTest(256 << 10)()
 	for _, gen := range []bool{false, true} {
 		restore := SetGenerationalForTest(gen, gen)

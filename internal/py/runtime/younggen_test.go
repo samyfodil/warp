@@ -383,7 +383,7 @@ func TestYoungStorageLeftBehind(t *testing.T) {
 // one pause each: an incremental mark holds minor collections off, and what it reached before it
 // died is collected a mark later, after finalizers.py prints.
 func TestYoungProgramStores(t *testing.T) {
-	defer SetIncrementalForTest(false, false, 0)()
+	defer SetIncrementalForTest(false, false)()
 	for _, p := range []struct{ name, src, want string }{
 		{"strings.py", "import sys\ndef grow(p):\n    for i in range(200):\n        p.append(str(i) * 9)\n" +
 			"grow(sys.argv)\nprint(''.join(sys.argv[-200:]) == ''.join(str(i) * 9 for i in range(200)))\n", "True\n"},

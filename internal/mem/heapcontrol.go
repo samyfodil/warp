@@ -113,9 +113,9 @@ func (m *Memory) BeginMarking() {
 		}
 		clearBitmap(m.spareBits, m.spareSum)
 	}
-	m.marking, m.markNs = true, 0
+	m.marking, m.markNs, m.markScanned = true, 0, 0
 	if m.markEndAt == 0 {
-		m.markEndAt = m.gcNextAt
+		m.markEndAt, m.markWork = m.gcNextAt, m.liveHeap()
 	}
 	m.nextStep()
 }
@@ -153,6 +153,8 @@ func (m *Memory) EndStep() {
 		m.markIn = false
 	}
 	m.markNs += gcClock() - m.stepBegan
+	m.markScanned += m.stepBudget
+	m.stepBudget = 0
 	m.nextStep()
 }
 
@@ -160,15 +162,16 @@ func (m *Memory) EndStep() {
 const markStepNs = 500_000 // a step's scanning time at the measured marking speed
 
 var (
-	markStepAlloc uintptr = 256 << 10 // what the program allocates between two steps
-	markMinLive   uintptr = 4 << 20   // a smaller heap is marked in one pause
+	markStepAlloc         uintptr = 256 << 10 // what the program allocates between two steps
+	markStepBudgetForTest uintptr             // when not 0, every step's budget
 )
 
-// SetMarkPacingForTest sets markStepAlloc and markMinLive and returns the restore func.
-func SetMarkPacingForTest(stepAlloc, minLive uintptr) (restore func()) {
-	oldStep, oldMin := markStepAlloc, markMinLive
-	markStepAlloc, markMinLive = stepAlloc, minLive
-	return func() { markStepAlloc, markMinLive = oldStep, oldMin }
+// SetMarkPacingForTest sets markStepAlloc and every step's budget in cell bytes, which also marks
+// in steps a heap smaller than one, and returns the restore func.
+func SetMarkPacingForTest(stepAlloc, stepBudget uintptr) (restore func()) {
+	oldAlloc, oldBudget := markStepAlloc, markStepBudgetForTest
+	markStepAlloc, markStepBudgetForTest = stepAlloc, stepBudget
+	return func() { markStepAlloc, markStepBudgetForTest = oldAlloc, oldBudget }
 }
 
 // SetIncremental makes full collections mark in steps (docs/83): the sweep before one sets an
@@ -200,8 +203,26 @@ func (m *Memory) readySpare() bool {
 // MarkEndDue reports whether an incremental mark must end now, the heap at its collection's trigger.
 func (m *Memory) MarkEndDue() bool { return m.liveHeap() >= m.markEndAt }
 
-// StepBudget is how many cell bytes a step scans: markStepNs at the marking speed measured so far.
+// StepBudget is how many cell bytes the step about to run scans: markStepNs at the marking speed
+// measured so far (baseStepBudget), or more when what is left of the mark's work, spread over the
+// steps left before its end, is more, so the final pause has little left to scan, as V8 keeps its
+// marking up with the allocation. The step is taken to scan its whole budget (EndStep).
 func (m *Memory) StepBudget() uintptr {
+	b := m.baseStepBudget()
+	if markStepBudgetForTest == 0 {
+		if left := m.markWork - min(m.markWork, m.markScanned); left > b {
+			steps := (m.markEndAt - min(m.markEndAt, m.liveHeap())) / markStepAlloc
+			b = max(b, left/max(steps, 1))
+		}
+	}
+	m.stepBudget = b
+	return b
+}
+
+func (m *Memory) baseStepBudget() uintptr {
+	if markStepBudgetForTest != 0 {
+		return markStepBudgetForTest
+	}
 	if s := m.gcSpeed.speed(); s > 0 {
 		return max(uintptr(s*markStepNs), 64<<10)
 	}
@@ -216,17 +237,24 @@ func (m *Memory) nextStep() {
 }
 
 // paceMarking moves the trigger of a full collection a sweep just set (finishSweep) to where an
-// incremental mark begins: halfway from what the sweep left live, so the steps have half the room
-// to finish in. In generational mode that is when the next collection is a full one (pace), or any
-// under the stress option, whose runtime picks it.
+// incremental mark begins, and keeps it as the point the mark must end by (markEndAt): early enough
+// that its steps, a baseStepBudget each markStepAlloc allocated, scan what the sweep left live in
+// half the room, and at least a quarter of the way from it. A heap one step scans is marked in one
+// pause. In generational mode that is when the next collection is a full one (pace), or any under
+// the stress option, whose runtime picks it.
 func (m *Memory) paceMarking(liveAfter uintptr) {
 	m.markEndAt = 0
-	if !m.incremental || liveAfter < markMinLive && !m.gcStress || m.gcNextAt <= liveAfter ||
-		m.generational && !m.fullDue && !m.gcStress {
+	if !m.incremental || m.gcNextAt <= liveAfter || m.generational && !m.fullDue && !m.gcStress {
 		return
 	}
-	m.markEndAt = m.gcNextAt
-	m.gcNextAt = liveAfter + (m.gcNextAt-liveAfter)/2
+	step := m.baseStepBudget()
+	if liveAfter <= step && !m.gcStress && markStepBudgetForTest == 0 {
+		return
+	}
+	room := m.gcNextAt - liveAfter
+	alloc := 2 * (liveAfter/step + 1) * markStepAlloc
+	m.markEndAt, m.markWork = m.gcNextAt, liveAfter
+	m.gcNextAt = max(m.gcNextAt-min(alloc, room), liveAfter+room/4)
 }
 
 // growingFactor is the controller's factor for the next limit.

@@ -145,14 +145,15 @@ would be traced in a layout it no longer has, or at an address now inside a larg
 
 ## 6. Pacing
 
-A step takes markStepNs (0.5 ms) of scanning at the measured marking speed, after each
-markStepAlloc (256 KB) allocated. Marking starts early enough to finish in half the room before
-the full trigger: at the trigger less twice the allocation its steps take, at least a quarter of
-the way from the live heap to the trigger. When the stack empties the final pause runs at once.
-When the trigger arrives first, the final pause finishes the mark.
-
-Stage 3 starts halfway from the live heap to the trigger (`paceMarking`), and a heap under
-markMinLive (4 MB) live is collected in one pause; stage 5 replaces both with the rule above.
+A step takes markStepNs (0.5 ms) of scanning at the measured marking speed (`baseStepBudget`),
+after each markStepAlloc (256 KB) allocated. Marking starts early enough to finish in half the room
+before the full trigger: at the trigger less twice the allocation its steps take to scan what the
+last sweep left live, at least a quarter of the way from the live heap to the trigger
+(`paceMarking`). A heap one step scans is marked in one pause. A step scans more when what is left
+of the work (what the sweep left live, less the steps' budgets so far), spread over the steps left
+before the trigger, is more (`StepBudget`): the marking keeps up with the allocation, as V8's does,
+so the final pause has little left. When the stack empties the final pause runs at once; when the
+trigger arrives first, the final pause finishes the mark. `TestMarkPacing` checks the rule.
 
 ## 7. Stages
 

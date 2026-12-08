@@ -55,10 +55,10 @@ func init() {
 	// 16 KB allocated and checks every final pause.
 	switch os.Getenv("ZZ_INC") {
 	case "1":
-		jsruntime.SetIncrementalForTest(true, false, 0)
+		jsruntime.SetIncrementalForTest(true, false)
 	case "verify":
-		jsruntime.SetIncrementalForTest(true, true, 4<<10)
-		mem.SetMarkPacingForTest(16<<10, 0)
+		jsruntime.SetIncrementalForTest(true, true)
+		mem.SetMarkPacingForTest(16<<10, 4<<10)
 	}
 	os.Unsetenv("ZZ_GEN") // the scripts' process.env is compared with node's
 	os.Unsetenv("ZZ_INC")
