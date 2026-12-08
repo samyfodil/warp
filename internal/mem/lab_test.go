@@ -177,6 +177,22 @@ func TestLABGrowKeepsTheBufferLimit(t *testing.T) {
 	}
 }
 
+// TestTailAllocLeavesRoom: Go's alloc at the tail leaves at least labMin bytes before the backing's
+// end, so an inline allocator that missed there, asking for room for a larger cell than Go then makes,
+// does not miss again on the next one.
+func TestTailAllocLeavesRoom(t *testing.T) {
+	m := New(1<<22, 1<<12)
+	start := len(m.mem)
+	for len(m.mem) < 8*start {
+		if _, err := m.Alloc(1, 56); err != nil {
+			t.Fatal(err)
+		}
+		if left := uintptr(len(m.mem)) - m.heapNext(); left < labMin {
+			t.Fatalf("%d bytes left past the cursor in a backing of %d, want at least %d", left, len(m.mem), labMin)
+		}
+	}
+}
+
 func TestLABTenureRetiresTheBuffer(t *testing.T) {
 	m, survivor, _ := labFixture(t, 200)
 	m.Tenure()

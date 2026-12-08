@@ -635,6 +635,12 @@ func (m *Memory) bumpTail(tag uint8, total uintptr, zero bool) (Ref, error) {
 		return 0, ErrOutOfMemory
 	}
 	m.setHeapNext(next + total)
+	// An inline allocator asks for room for the largest cell it may make, and one that missed on the
+	// backing's end hands off again for every smaller cell Go makes below it: Go grows the backing while
+	// less than labMin is left past its cell, not only once a cell crosses the end.
+	if room := next + total + labMin; room > uintptr(len(m.mem)) && room <= m.limit() {
+		m.grow(room)
+	}
 	return m.birth(next, tag, uint32(total), zero), nil
 }
 
