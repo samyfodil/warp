@@ -274,3 +274,59 @@ func TestLazySweepAllocates(t *testing.T) {
 	h.m.FinishSweep()
 	h.intact(t, "after allocating", h.chain...)
 }
+
+// A sweep step is asked for once the program has allocated markStepAlloc, though the blocks it
+// allocates from are the ones the sweep frees for it, and the heap does not grow.
+//
+// Ablate: drop sweepLazy's lowering of the trigger by what it frees — no step is asked for.
+func TestLazySweepStepsByAllocation(t *testing.T) {
+	h := newLazyHeap(t, false, 24)
+	h.collect(t)
+	if h.m.HeapPressure() {
+		t.Fatal("a step is asked for right after the pause")
+	}
+	const body = 200
+	for n := uintptr(0); n <= markStepAlloc; n += body {
+		if _, err := h.m.Alloc(1, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !h.m.Sweeping() {
+		t.Fatal("the sweep ended: the heap is too small for the test")
+	}
+	if !h.m.HeapPressure() {
+		t.Fatalf("no step asked for after %d bytes allocated", markStepAlloc)
+	}
+}
+
+// The trigger a lazy sweep sets at its end comes from what the collection left live, as an eager
+// sweep's does: what the program allocated meanwhile is the next collection's to free. Counted in,
+// it made a collection that freed most of the heap look futile, and the back-off set the next mark's
+// end past the room the arena had: a 32 MB JavaScript heap with 20 MB live ran out of memory.
+//
+// Ablate: pass liveHeap() to setTrigger in endLazySweep.
+func TestLazySweepTriggerFromLive(t *testing.T) {
+	lazy, eager := newLazyHeap(t, false, 24), newLazyHeap(t, false, 24)
+	lazy.collect(t)
+	eager.m.BeginCollection()
+	for _, r := range eager.chain {
+		eager.m.Mark(r)
+	}
+	eager.m.Sweep()
+	alloc := func(m *Memory) {
+		for range 1000 {
+			if _, err := m.Alloc(1, 200); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	alloc(lazy.m)
+	if !lazy.m.Sweeping() {
+		t.Fatal("the sweep ended: the heap is too small for the test")
+	}
+	lazy.m.FinishSweep()
+	alloc(eager.m)
+	if lazy.m.gcNextAt != eager.m.gcNextAt {
+		t.Fatalf("the lazy sweep's trigger is %d, the eager one's %d", lazy.m.gcNextAt, eager.m.gcNextAt)
+	}
+}

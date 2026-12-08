@@ -107,7 +107,7 @@ func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 	case m.gcEnded != 0:
 		m.adaptYoung(float64(now-m.gcBegan), float64(now-m.gcEnded))
 	}
-	m.gcBegan, m.gcEnded, m.gcLiveLast, m.markNs = 0, now, liveAfter, 0
+	m.gcBegan, m.gcEnded, m.gcLiveLast, m.markNs = 0, now, m.liveHeap(), 0
 }
 
 // BeginMarking starts an incremental mark (docs/83): the runtime marks the roots and then traces in

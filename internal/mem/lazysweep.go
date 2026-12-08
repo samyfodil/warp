@@ -25,6 +25,9 @@ type sweepState struct {
 	pauseNs    int64
 	ns         int64
 	span       uintptr
+	// live is the heap the pause left the sweep and freed what the sweep has freed of it: what the
+	// collection left live is their difference, not counting what the program allocated meanwhile.
+	live, freed uintptr
 }
 
 // sweepChunk is how much heap a chunk of a lazy sweep covers in the allocator's slow path and in the
@@ -66,7 +69,7 @@ func (m *Memory) beginLazySweep(liveBefore uintptr) {
 	end := m.lastLiveEnd(hi)
 	m.freeRun(end, hi)
 	m.sw = sweepState{on: true, at: m.tenureBase, run: m.tenureBase, hi: end, young: young,
-		liveBefore: liveBefore, span: end - m.tenureBase}
+		liveBefore: liveBefore, span: end - m.tenureBase, live: m.liveHeap()}
 	m.endCycle(nil)
 	done := m.sweepLazy(m.tenureBase + sweepChunk)
 	if sz, ref, ok := m.takeLABBlock(0); ok {
@@ -200,8 +203,14 @@ func (m *Memory) nextSet(bitmap, sum []uint64, off, hi uintptr) uintptr {
 // reports whether it reached the sweep's end, which its caller ends (endLazySweep). It is sweepBitmap
 // over the copy of the live cells, which leaves the frontier where it is (freeRun): an inline
 // allocator parked at a service exit may own cells past it (SetNoShrink).
+//
+// What it frees lowers the trigger as much, so the next step comes once the program has allocated
+// markStepAlloc, as it would were the sweep done: the allocator takes the blocks a chunk frees for
+// it, and a heap that does not grow while the sweep hands it the garbage asked for no step, and the
+// sweep ended only once the program had allocated as much as the garbage.
 func (m *Memory) sweepLazy(limit uintptr) bool {
 	began := gcClock()
+	freeBefore := m.freeBytes
 	hi, off, run := m.sw.hi, m.sw.at, m.sw.run
 	for off < limit && off < hi {
 		at := m.nextSet(m.spareBits, m.spareSum, off, hi)
@@ -231,12 +240,17 @@ func (m *Memory) sweepLazy(limit uintptr) bool {
 	if off >= hi {
 		m.freeRun(run, hi)
 	}
+	freed := m.freeBytes - freeBefore
+	m.sw.freed += freed
+	m.gcNextAt -= min(freed, m.gcNextAt)
 	m.sw.ns += gcClock() - began
 	return off >= hi
 }
 
 // endLazySweep ends a lazy sweep: the inline frees resume, the remembered cells its survivors took
-// while they were still old go (default mode), and the heap controller paces from what it left live.
+// while they were still old go (default mode), and the heap controller paces from what the
+// collection left live, as V8's from the bytes its mark found live: what the program allocated
+// during the sweep is the next collection's to free.
 func (m *Memory) endLazySweep() {
 	m.sw.on = false
 	m.publishFreeFloor()
@@ -246,7 +260,7 @@ func (m *Memory) endLazySweep() {
 	if m.sw.ns > 0 {
 		m.sweepSpeed.add(float64(m.sw.span), float64(m.sw.ns))
 	}
-	m.setTrigger(m.sw.liveBefore, false)
+	m.setTrigger(m.sw.liveBefore, min(m.sw.live-min(m.sw.freed, m.sw.live), m.liveHeap()), false)
 	m.freedSince = 0
 	m.fillLABBatch()
 	m.publishLimit(m.bufferEnd())

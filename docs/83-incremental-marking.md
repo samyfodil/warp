@@ -194,6 +194,10 @@ With incremental collection on (`SetIncremental` turns on both), a full collecti
   frontier has no room; the runtimes' safe points step it where the pressure asks for a collection
   (`SweepStep`, `markStepNs` at the measured sweeping speed, the next step `markStepAlloc` later). A
   chunk never moves the frontier: an inline allocator parked at a service exit may own cells past it.
+- **Steps by allocation.** What a chunk frees lowers the trigger as much, so a step comes every
+  `markStepAlloc` the program allocates. The allocator takes the blocks a chunk frees for it, and
+  the heap does not grow: paced by the heap's growth, a sweep the allocator alone drove ended only
+  once the program had allocated as much as the garbage.
 - **The program meanwhile.** The copy keeps what the program does to the bitmaps from changing
   what the sweep frees: an old cell a runtime keeps although it died (`Unmark`) and a cell only a
   pin kept, unpinned since, survive this sweep as they would an eager one. `Free` leaves a cell the
@@ -201,8 +205,14 @@ With incremental collection on (`SetIncremental` turns on both), a full collecti
   it goes on no free list. No such cell is young: the pause made old every cell it kept, the ones
   only a pin kept too (docs/82), so the young memory never holds a block the sweep is about to make.
   The inline frees stop below the sweep's end (`freeFloor`).
-- **End** (`endLazySweep`). The pacing waits for it: the trigger is set from what the sweep left
-  live, and the collection's time is its pause and its chunks. A collection, a mark, a minor
+- **End** (`endLazySweep`). The pacing waits for it: the trigger is set from what the collection
+  left live, the heap the pause left less what the sweep freed, as V8's limit from the bytes its mark
+  found live; what the program allocated during the sweep is the next collection's to free. Counted
+  in, it made each collection look as if it had freed less, the next trigger higher, and one that
+  freed most of the heap futile, whose back-off set the next mark's end past the arena's room: a
+  32 MB JavaScript heap with 20 MB live ran out of memory under a host making objects from Go
+  (`TestLazySweepTriggerFromLive`; `TestLazySweepStepsByAllocation` for the steps). The collection's
+  time is its pause and its chunks. A collection, a mark, a minor
   collection, `Walk`, `WalkYoung` and `Tenure` finish a sweep under way first (`FinishSweep`); a
   sweep that reduces memory, or that the header-walk oracle checks, is eager.
 - **Tests.** `TestLazySweepRandom` runs the generational random world with lazy sweeps in both

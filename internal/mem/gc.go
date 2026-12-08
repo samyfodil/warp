@@ -548,7 +548,7 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 	// Snapshot the bump pointer: lowered-tier inline bump allocations move HdrHeapNext without
 	// ticking allocsSinceSweep, so AllocsSinceSweep also reports the pointer having moved.
 	m.heapNextAtSweep = m.heapNext()
-	m.setTrigger(liveBefore, minor)
+	m.setTrigger(liveBefore, m.liveHeap(), minor)
 	m.closeReserve()
 	m.fillLABBatch()
 	m.publishLimit(m.bufferEnd()) // pace the inline allocators to the trigger just set
@@ -569,9 +569,9 @@ func (m *Memory) clearMarkWords() {
 	}
 }
 
-// setTrigger records the collection that began with liveBefore (endCollection) and sets the next
-// one's trigger from what it left live.
-func (m *Memory) setTrigger(liveBefore uintptr, minor bool) {
+// setTrigger records the collection that began with liveBefore and left liveAfter live
+// (endCollection) and sets the next one's trigger from it.
+func (m *Memory) setTrigger(liveBefore, liveAfter uintptr, minor bool) {
 	// Pacing. A fixed watermark polled at every instruction would, once the live set passes it with
 	// nothing reclaimable, run a full mark-sweep per instruction (O(cap^2) to reach ErrOutOfMemory).
 	// So a FUTILE collection buys headroom: the next pressure-triggered collect waits until the heap
@@ -581,7 +581,6 @@ func (m *Memory) setTrigger(liveBefore uintptr, minor bool) {
 	// when Alloc fails (mem is JS-agnostic and cannot find the roots), so the watermark doubles as the
 	// safety net. A large live set that still churns keeps collecting; only a sweep that reclaimed
 	// almost nothing, where collecting again cannot help, backs off.
-	liveAfter := m.liveHeap()
 	freed := uintptr(0)
 	if liveBefore > liveAfter {
 		freed = liveBefore - liveAfter

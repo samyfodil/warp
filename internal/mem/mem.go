@@ -219,7 +219,8 @@ type Memory struct {
 	youngGrown uintptr
 	minorShare speedRing
 	// The heap controller's measurements (heapcontrol.go): when the collection under way began, when
-	// the last one ended and what it left live, and the collector's and the mutator's speeds.
+	// the last one ended and the heap it left the program (what it left live and, after a lazy sweep,
+	// what the program allocated during it), and the collector's and the mutator's speeds.
 	// markSpeed is a full collection's marking alone, what it left live over the time to its sweep
 	// (sweepBegan), the steps' included: the units an incremental mark's steps scan in.
 	gcBegan, gcEnded  int64
