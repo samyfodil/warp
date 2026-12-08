@@ -1,7 +1,7 @@
 # 83. Incremental marking for JavaScript and Python
 
-Status: stages 1 to 4 done (12-08), behind options: JavaScript in both modes, Python in its
-generational mode. Stage 5 (pacing, measurements, the default) is next.
+Status: stages 1 to 6 done (12-08), behind options: JavaScript in both modes, Python in its
+generational mode, with lazy sweeping (§8). The measurements of stage 5 decide the default.
 
 ## 1. Why
 
@@ -16,8 +16,9 @@ requests in flight (M4, 12-08):
 Incremental marking spreads the full mark over steps between allocations, on the program's own
 thread, and leaves a final pause of a rescan and the sweep. Marking on another thread is out: a
 value is two words (kind, payload), and a reader racing a store can pair a new kind with an old
-payload. The sweep stays in the final pause; a lazy sweep is the next item, and only both bring the
-pause near a minor collection's mark.
+payload. With the mark in steps the sweep is most of the final pause (Next.js, M4, mean ms: 4.0 =
+mark 0.6 + sweep 3.4; generational 5.4 = 0.5 + 4.8), so the sweep is lazy too (§8): only both
+bring the pause near a minor collection's mark.
 
 ## 2. The scheme: incremental update over the old bit
 
@@ -118,7 +119,10 @@ would be traced in a layout it no longer has, or at an address now inside a larg
   does what a collection does. A collection asked for in full (`gcFull`) or reducing memory drops
   the mark (`DropMarking`: its marks, the remembered cells past the prefix, the work stack and the
   censuses) and marks afresh in one pause, so what died since the mark began dies in it. The direct
-  `mem.Mark` calls of the root walk go through `Tracer.Mark`.
+  `mem.Mark` calls of the root walk go through `Tracer.Mark`. A heap walk (`HeapGraph`:
+  `v8.queryObjects`, heap snapshots) between steps drains a work stack of its own
+  (`Tracer.SetAside`), as its drain hands what it pops to its `Sink` unscanned, and puts the mark
+  bitmap back as it found it, the root list's marks included.
 - **JS, generational.** A mark begins where a full collection would (no minor collection due and
   `MarkDue`); until its final pause none runs, so the young memory grows through the mark. The
   final pause rescans only the remembered cells that are tenured or marked (`markRemembered`).
@@ -171,5 +175,45 @@ trigger arrives first, the final pause finishes the mark. `TestMarkPacing` check
    fresh mark reaches must be marked. Done.
 4. **Python steps and final pause**, with the same leg, and generational mode in both runtimes (the
    second bitmap, §4). Done.
-5. Pacing, Next.js and Django pauses and throughput on both arches; the default.
-6. A lazy sweep.
+5. Pacing, Next.js and Django pauses and throughput on both arches; the default. Pacing done.
+6. A lazy sweep (§8). Done.
+
+## 8. Lazy sweep
+
+With incremental collection on (`SetIncremental` turns on both), a full collection's sweep is lazy
+(lazysweep.go), as V8's sweeper is, on the program's thread:
+
+- **Pause** (`beginLazySweep`). What an eager sweep does before it frees anything (in generational
+  mode `markPinned` and `promoteYoung`), then `copyLive`: the mark and pin bitmaps over the
+  collected heap, copied into the spare bitmap, are the cells the sweep keeps. The run past the last
+  live cell goes back to the frontier at once, a first chunk (`sweepChunk`, 64 KB) is swept for the
+  allocation buffer, and the program runs. No free list is rebuilt.
+- **Chunks.** The sweep walks the copy behind a cursor, from the sealed prefix to the last live
+  cell, as `sweepBitmap` walks the marks: the allocator's slow path sweeps up to
+  `allocSweepChunks` chunks for a cell before the frontier serves it, and the whole sweep when the
+  frontier has no room; the runtimes' safe points step it where the pressure asks for a collection
+  (`SweepStep`, `markStepNs` at the measured sweeping speed, the next step `markStepAlloc` later). A
+  chunk never moves the frontier: an inline allocator parked at a service exit may own cells past it.
+- **The program meanwhile.** The copy keeps what the program does to the bitmaps from changing
+  what the sweep frees: an old cell a runtime keeps although it died (`Unmark`) and a cell only a
+  pin kept, unpinned since, survive this sweep as they would an eager one. `Free` leaves a cell the
+  cursor has not reached to the sweep (`freeUnswept`), which frees it with the dead cells around it:
+  it goes on no free list. No such cell is young: the pause made old every cell it kept, the ones
+  only a pin kept too (docs/82), so the young memory never holds a block the sweep is about to make.
+  The inline frees stop below the sweep's end (`freeFloor`).
+- **End** (`endLazySweep`). The pacing waits for it: the trigger is set from what the sweep left
+  live, and the collection's time is its pause and its chunks. A collection, a mark, a minor
+  collection, `Walk`, `WalkYoung` and `Tenure` finish a sweep under way first (`FinishSweep`); a
+  sweep that reduces memory, or that the header-walk oracle checks, is eager.
+- **Tests.** `TestLazySweepRandom` runs the generational random world with lazy sweeps in both
+  modes, with cell and sealed prefixes and incremental marks, sweeping in random chunks between its
+  mutations, which free cells ahead of the cursor, unmark, unpin and pin; each sweep's end checks
+  that the cells it should free are gone, the free lists and the shadow graph.
+  `TestLazySweepMatchesEager` checks that a lazy sweep, finished at once, leaves the heap and free
+  lists an eager one does. Without the pin bits in the copy or without `freeUnswept`, they fail.
+- **Measured** (Next.js, M4, 12-08, mean). The final pause of an incremental mark: 4.0 → 1.1 ms in
+  the default mode; 5.4 → 3.4 ms in generational mode, where the promotion was then most of it
+  (`promoteYoung` 1.9 ms, `markPinnedOld` 0.6), as it read the 50000 cells only a pin kept young at
+  every collection. With those cells old (docs/82, pinned cells) the generational final pause is
+  1.45 ms (mark 0.62, `markPinned` 0.12, `promoteYoung` 0.54, the copy 0.15) and the minor
+  collection 2.05 ms (4.2 before). A sweep chunk: mean 10 µs, p99 0.3 ms, max 0.8-1.1 ms.
