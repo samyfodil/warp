@@ -134,7 +134,9 @@ func (r *Runtime) constructInstance(cls Value, args []Value, kwn []string, kwv [
 			if inst, err = r.newExcArgs(base, args, ownInit); err != nil {
 				return Value{}, err
 			}
-			r.setObjClass(mem.Ref(inst.Payload), cls)
+			if err := r.setClassOf(inst, cls); err != nil {
+				return Value{}, err
+			}
 		}
 	case base == tyModule:
 		// ModuleType.__new__ makes an empty module; __init__ names it.
@@ -332,10 +334,10 @@ func subclassMethods() {
 		}
 		if isExcType(base) {
 			e, err := r.newExc(base, args[1:])
-			if err == nil {
-				r.setObjClass(mem.Ref(e.Payload), cls)
+			if err != nil {
+				return Value{}, err
 			}
-			return e, err
+			return e, r.setClassOf(e, cls)
 		}
 		if base == tyObject {
 			if err := r.abstractCheck(cls); err != nil {

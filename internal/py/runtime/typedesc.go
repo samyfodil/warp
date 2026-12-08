@@ -692,10 +692,10 @@ func (r *Runtime) builtinNew(t int, args []Value, kwn []string, kwv []Value) (Va
 	}
 	if isExcType(t) {
 		e, err := r.newExc(t, rest)
-		if err == nil {
-			r.setObjClass(mem.Ref(e.Payload), cls)
+		if err != nil {
+			return Value{}, err
 		}
-		return e, err
+		return e, r.setClassOf(e, cls)
 	}
 	v, err := r.callKw(typeValue(t), rest, kwn, kwv)
 	if err != nil {

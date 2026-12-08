@@ -166,6 +166,59 @@ print(sorted(d))
 del d
 print("end")
 `, "del 1\nafter 1\n['b', 'x', 'y']\nbdel\nend\n"},
+		// An exception's __del__ is its class's, however it was made or whatever __class__ became.
+		{"exception del", `
+class E(Exception):
+    def __del__(self):
+        print("del", type(self).__name__)
+e = E("x")
+del e
+print("after")
+class F(Exception):
+    pass
+f = F()
+f.__class__ = E
+del f
+print("swapped")
+g = E()
+g.__class__ = F
+del g
+print("end")
+`, "del E\nafter\ndel E\nswapped\nend\n"},
+		{"raised exception del", `
+class E(Exception):
+    def __del__(self):
+        print("del")
+try:
+    raise E()
+except E:
+    print("caught")
+print("after")
+`, "caught\ndel\nafter\n"},
+		{"exception made by __new__ del", `
+class G(ExceptionGroup):
+    def __del__(self):
+        print("gdel")
+class V(ValueError):
+    def __new__(cls, *a):
+        return super().__new__(cls, *a)
+    def __del__(self):
+        print("vdel")
+g = G("m", [ValueError()])
+del g
+v = V(1)
+del v
+print("end")
+`, "gdel\nvdel\nend\n"},
+		{"exception dict", `
+class E(Exception):
+    def __del__(self):
+        print("del")
+e = E()
+e.__dict__["k"] = 1
+del e
+print("after")
+`, "del\nafter\n"},
 		{"dict with a non-str key", `
 class A:
     def __del__(self):

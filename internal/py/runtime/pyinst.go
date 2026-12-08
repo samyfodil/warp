@@ -105,6 +105,24 @@ func (r *Runtime) classHasDel(cls Value) bool {
 	return ok
 }
 
+// setClassOf gives the object v the class cls: an exception of a user class, made as its builtin
+// base, or x.__class__ = cls. Its __del__ is its class's, as CPython's dealloc looks tp_finalize up
+// on the type it finds, so v joins the objects whose finalizer runs at their death (delFinList), or
+// leaves them, unless its finalizer ran.
+func (r *Runtime) setClassOf(v, cls Value) error {
+	ref := mem.Ref(v.Payload)
+	r.setObjClass(ref, cls)
+	w := r.m.CellPrefixWord(ref)
+	switch has := cls.Kind == model.KClass && r.classHasDel(cls); {
+	case has && *w&(rcFinalizer|rcFinalized) == 0:
+		return r.weakListAdd(&r.delFinList, v)
+	case !has && *w&rcFinalizer != 0:
+		r.weakListRemove(&r.delFinList, v)
+		*w &^= rcFinalizer
+	}
+	return nil
+}
+
 func (r *Runtime) instClass(ref mem.Ref) Value {
 	return r.heap.ReadCellValue(uint32(ref), instClassOff)
 }
@@ -329,8 +347,7 @@ func (r *Runtime) setInstClass(inst, c Value) error {
 	if err := r.classAssignable(r.instClass(ref), c); err != nil {
 		return err
 	}
-	r.setObjClass(ref, c)
-	return nil
+	return r.setClassOf(inst, c)
 }
 
 // setClassClass is C.__class__ = m: a class's metaclass changes between metaclasses laid out alike.

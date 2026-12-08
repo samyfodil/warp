@@ -117,7 +117,9 @@ func (r *Runtime) newGroupExc(cls Value, args []Value) (Value, error) {
 		return Value{}, err
 	}
 	if cls.Kind == model.KClass {
-		r.setObjClass(mem.Ref(e.Payload), cls)
+		if err := r.setClassOf(e, cls); err != nil {
+			return Value{}, err
+		}
 	}
 	f, err := r.newTuple([]Value{msg, excs})
 	if err != nil {
