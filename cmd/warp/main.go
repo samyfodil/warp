@@ -108,8 +108,8 @@ func jsMain(args []string) int {
 		tier2    = fs.String("tier2", "", "with -tier aot or jit, compile hot functions again with this second-tier compiler (relink; default: none)")
 		shapes   = fs.Bool("shapes", false, "give objects hidden classes (docs/45; off by default)")
 		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
-		gen      = fs.Bool("gen", false, "collect JavaScript garbage by generations (docs/82; off by default; Python always does)")
-		inc      = fs.Bool("incremental", false, "mark JavaScript garbage in steps between the program's own (docs/83; off by default; Python takes -X incremental)")
+		gen      = fs.Bool("gen", true, "collect JavaScript garbage by generations (docs/82; -gen=false collects the whole heap every time; Python always does)")
+		inc      = fs.Bool("incremental", true, "mark JavaScript garbage in steps between the program's own and sweep it lazily (docs/83; -incremental=false collects in one pause; Python takes -X incremental)")
 		bigPages = fs.Bool("largepages", false, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory")
 	)
 	fs.Usage = func() {
@@ -238,12 +238,7 @@ func mainNode(evalSrc string, asModule, doPrint bool, tier string, memMiB int, c
 	if jitStats {
 		opts = append(opts, js.WithHandoffCensus())
 	}
-	if gen {
-		opts = append(opts, js.WithGenerational())
-	}
-	if inc {
-		opts = append(opts, js.WithIncrementalMarking())
-	}
+	opts = append(opts, js.WithGenerational(gen), js.WithIncrementalMarking(inc))
 	code, err := runNode(args[0], args[1:], memMiB, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "warp:", err)

@@ -20,7 +20,7 @@ func TestForwardedCallsCollect(t *testing.T) {
 		`Function.prototype.call.bind(Function.prototype.call)(churn, null)`,
 		`Reflect.apply(Reflect.apply, null, [churn, null, []])`,
 	} {
-		for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20), WithGenerational()}} {
+		for _, opts := range [][]Option{{WithMemoryLimit(8 << 20), WithGenerational(false), WithIncrementalMarking(false)}, {WithMemoryLimit(8 << 20)}} {
 			r := newRT(t, opts...)
 			src := `function churn() {
 				let keep = [];
@@ -50,7 +50,7 @@ func TestForwardedCallsCollect(t *testing.T) {
 // frees the objects only the array holds, and the sum is wrong or the run faults.
 func TestGenerationalKeepsStores(t *testing.T) {
 	defer mem.SetYoungBudgetForTest(256 << 10)()
-	r := newRT(t, WithMemoryLimit(8<<20), WithGenerational())
+	r := newRT(t, WithMemoryLimit(8<<20), WithGenerational(true))
 	v, err := r.RunString(`
 		const table = [];
 		for (let i = 0; i < 1000; i++) table.push({ v: 0, s: "" });
@@ -82,44 +82,46 @@ func TestGenerationalKeepsStores(t *testing.T) {
 // both of mem's lazy sweep pacing rules (sweepLazy's lowering of the trigger, endLazySweep's
 // liveAfter; each has a test of its own) — the arena runs out of memory.
 func TestIncrementalStepsForceNoGoCollection(t *testing.T) {
-	r := newRT(t, WithMemoryLimit(32<<20), WithIncrementalMarking())
-	if _, err := r.RunString(`var kept = []`); err != nil {
-		t.Fatal(err)
-	}
-	for r.MemoryUsed() < r.memCap*3/5 {
-		if _, err := r.RunString(`for (let i = 0; i < 10000; i++) kept.push({ i, s: "x" + kept.length })`); err != nil {
+	for _, gen := range []bool{false, true} {
+		r := newRT(t, WithMemoryLimit(32<<20), WithGenerational(gen), WithIncrementalMarking(true))
+		if _, err := r.RunString(`var kept = []`); err != nil {
 			t.Fatal(err)
 		}
-	}
-	collections := 0
-	r.OnGC(func(start bool) {
-		if start {
-			collections++
-		}
-	})
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	forced := ms.NumForcedGC
-	for range 400 {
-		if err := r.HandleScope(func() error {
-			for range 1000 {
-				if _, err := r.NewObject(); err != nil {
-					return err
-				}
+		for r.MemoryUsed() < r.memCap*3/5 {
+			if _, err := r.RunString(`for (let i = 0; i < 10000; i++) kept.push({ i, s: "x" + kept.length })`); err != nil {
+				t.Fatalf("gen %v: %v", gen, err)
 			}
-			return nil
-		}); err != nil {
-			t.Fatal(err)
 		}
-	}
-	runtime.ReadMemStats(&ms)
-	forced = ms.NumForcedGC - forced
-	t.Logf("%d collections, %d forced Go collections", collections, forced)
-	if collections == 0 {
-		t.Fatal("no collection ran")
-	}
-	if forced > uint32(3*collections+3) {
-		t.Fatalf("%d forced Go collections for %d collections", forced, collections)
+		collections := 0
+		r.OnGC(func(start bool) {
+			if start {
+				collections++
+			}
+		})
+		var ms runtime.MemStats
+		runtime.ReadMemStats(&ms)
+		forced := ms.NumForcedGC
+		for range 400 {
+			if err := r.HandleScope(func() error {
+				for range 1000 {
+					if _, err := r.NewObject(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}); err != nil {
+				t.Fatalf("gen %v: %v", gen, err)
+			}
+		}
+		runtime.ReadMemStats(&ms)
+		forced = ms.NumForcedGC - forced
+		t.Logf("gen %v: %d collections, %d forced Go collections", gen, collections, forced)
+		if collections == 0 {
+			t.Fatalf("gen %v: no collection ran", gen)
+		}
+		if forced > uint32(3*collections+3) {
+			t.Fatalf("gen %v: %d forced Go collections for %d collections", gen, forced, collections)
+		}
 	}
 }
 
@@ -133,7 +135,7 @@ func TestHostCallbacksCollect(t *testing.T) {
 			if (keep.length === 10000) keep = [];
 		}
 	}`
-	for _, opts := range [][]Option{{WithMemoryLimit(8 << 20)}, {WithMemoryLimit(8 << 20), WithGenerational()}} {
+	for _, opts := range [][]Option{{WithMemoryLimit(8 << 20), WithGenerational(false), WithIncrementalMarking(false)}, {WithMemoryLimit(8 << 20)}} {
 		r := newRT(t, opts...)
 		callBack, err := r.NewFunction("callBack", func(call FunctionCall) (Value, error) {
 			return r.Call(call.Argument(0), Value{})

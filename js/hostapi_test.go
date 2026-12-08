@@ -192,7 +192,8 @@ func TestHostObjectsReleasedInOneCall(t *testing.T) {
 }
 
 // TestFinalizationRegistryManyCleanups: every one of many collected records gets its callback, and
-// unregister cancels a record already collected whose cleanup has not run.
+// unregister cancels a record already collected whose cleanup has not run. A target a minor
+// collection found live (in a register) is old, and only a full collection frees it.
 func TestFinalizationRegistryManyCleanups(t *testing.T) {
 	r := newRT(t)
 	v := must(t)(r.RunString(`
@@ -209,6 +210,7 @@ func TestFinalizationRegistryManyCleanups(t *testing.T) {
 		if _, err := r.RunString(`{ let s = 0; for (let i = 0; i < 200000; i++) s += ({ a: "x" + i }).a.length }`); err != nil {
 			t.Fatal(err)
 		}
+		r.ReduceMemory()
 	}
 	got := must(t)(r.RunString(`calls`)).String()
 	if got != "50001" {
@@ -349,7 +351,7 @@ func TestPinBatchesKeepStoredValues(t *testing.T) {
 // TestKeptValueDoesNotKeepBatchMates: host data that keeps a Value made beside its object, in the same
 // pin batch, does not keep the object alive: the object is collected, its host data released, and with
 // it the kept Value. A batch kept by one Value holding the rest would make each such object a cycle
-// through Go that no collection breaks.
+// through Go that no collection breaks. The pins made the objects old: a full collection frees them.
 //
 // Ablate: never split in sweepBatch — every object and its host data stay.
 func TestKeptValueDoesNotKeepBatchMates(t *testing.T) {
@@ -374,6 +376,7 @@ func TestKeptValueDoesNotKeepBatchMates(t *testing.T) {
 		if _, err := r.RunString(`{ let s = 0; for (let i = 0; i < 200000; i++) s += ({ a: "x" + i }).a.length }`); err != nil {
 			t.Fatal(err)
 		}
+		r.ReduceMemory()
 	}
 	if len(r.hostData) > n/10 {
 		t.Fatalf("%d host data entries left of %d", len(r.hostData), n)

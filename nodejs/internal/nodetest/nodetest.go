@@ -60,8 +60,11 @@ func init() {
 		jsruntime.SetIncrementalForTest(true, true)
 		mem.SetMarkPacingForTest(16<<10, 4<<10)
 	}
+	// ZZ_GC=eager collects in one generation and one pause, the mode the default is not.
+	js.ZZEagerCollection = os.Getenv("ZZ_GC") == "eager"
 	os.Unsetenv("ZZ_GEN") // the scripts' process.env is compared with node's
 	os.Unsetenv("ZZ_INC")
+	os.Unsetenv("ZZ_GC")
 	js.ZZStrictLocals = true
 	r, err := js.New(js.WithHost(hostos.Real()))
 	if err != nil {

@@ -53,12 +53,14 @@ func TestExternalArrayBuffer(t *testing.T) {
 		if err := r.Set("ab", nil); err != nil {
 			t.Fatal(err)
 		}
-		// The Value Go got for big pins it until Go's collector releases the pin.
+		// The Value Go got for big pins it until Go's collector releases the pin, and the pin made the
+		// buffer old: a full collection frees it.
 		for i := 0; i < 20 && r.HeapStatistics().ExternalMemory != 0; i++ {
 			r.goGC()
 			if _, err := r.RunString(`{ let s = 0; for (let i = 0; i < 200000; i++) s += ({ a: "x" + i }).a.length }`); err != nil {
 				t.Fatal(err)
 			}
+			r.ReduceMemory()
 		}
 		if n := r.HeapStatistics().ExternalMemory; n != 0 {
 			t.Errorf("%v: external memory %d after the buffers died", opts, n)

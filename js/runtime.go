@@ -236,16 +236,20 @@ func WithTier2(name string) Option { return func(c *config) { c.tier2 = name } }
 // compare. Off by default.
 func WithShapes() Option { return func(c *config) { c.shapes = true } }
 
-// WithGenerational collects garbage by generations: most collections are minor ones, which mark
-// from the roots and the old objects stored into since the last collection and sweep only what was
-// allocated since, so their cost follows the allocation, not the heap. Off by default while it is
-// measured.
-func WithGenerational() Option { return func(c *config) { c.gen = true } }
+// WithGenerational sets whether garbage is collected by generations (docs/82), as V8 collects it,
+// on by default: most collections are minor ones, which mark from the roots and the old objects
+// stored into since the last collection and sweep only what was allocated since, so their cost
+// follows the allocation, not the heap. Off, every collection is a full one.
+func WithGenerational(on bool) Option { return func(c *config) { c.gen = on } }
 
-// WithIncrementalMarking marks a full collection's live objects in steps between the program's own,
-// leaving it a pause of a rescan and the sweep (docs/83), in the default and generational modes.
-// Off by default while it is measured.
-func WithIncrementalMarking() Option { return func(c *config) { c.inc = true } }
+// WithIncrementalMarking sets whether a full collection marks the live objects in steps between
+// the program's own and sweeps lazily, leaving it a pause of a rescan (docs/83), as V8's does, on by
+// default. Off, it marks and sweeps in one pause.
+func WithIncrementalMarking(on bool) Option { return func(c *config) { c.inc = on } }
+
+// ZZEagerCollection makes the Runtimes made from now on collect in one generation and one pause
+// unless an option says otherwise (tests: the collector's other mode).
+var ZZEagerCollection bool
 
 // WithManualJobs leaves the promise job queue to the host: RunScript, Call and the other Go→JS
 // entries no longer drain it on their way out, and no promise reaction runs until the host calls
@@ -282,7 +286,7 @@ func (r *Runtime) Host() *hostos.Host { return r.vm.Host() }
 
 // New creates a Runtime with the ECMAScript builtins installed.
 func New(opts ...Option) (*Runtime, error) {
-	c := config{memBytes: 256 << 20}
+	c := config{memBytes: 256 << 20, gen: !ZZEagerCollection, inc: !ZZEagerCollection}
 	for _, o := range opts {
 		o(&c)
 	}
