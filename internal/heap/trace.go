@@ -175,14 +175,81 @@ func (t *Tracer) MarkReachable(v value.Value) {
 	t.Drain()
 }
 
-// MarkPush schedules a value for the markReachable drain loop. A value of a kind that never holds a
-// ref is dropped here rather than popped and dispatched, unless a runtime traces kinds of its own
-// (Other) or an enumeration wants every child (Sink).
+// MarkPush marks the cell v names and schedules what it holds for the drain (docs/83 §3). A string,
+// symbol or big int is marked whole at once; an object, function, environment, context, box or bare
+// cell waits on the work stack only when this marked it, so the stack holds only marked cells and
+// each is traced once. A kind a runtime traces itself waits unmarked, for Other when the drain pops
+// it; one that never holds a ref is dropped unless Other wants every value. An enumeration (Sink)
+// marks nothing and schedules every value.
 func (t *Tracer) MarkPush(v value.Value) {
-	if v.Kind < 64 && leafKinds>>v.Kind&1 != 0 && t.Other == nil && t.Sink == nil {
+	if uint64(leafKinds)>>v.Kind&1 == 0 || t.Other != nil || t.Sink != nil {
+		t.push(v)
+	}
+}
+
+func (t *Tracer) push(v value.Value) {
+	if t.Sink != nil {
+		t.buf = append(t.buf, v)
 		return
 	}
-	t.buf = append(t.buf, v)
+	if t.hasRules && v.Kind < ruleKinds {
+		if r := t.rules[v.Kind]; r != KindDispatch {
+			t.TableEdges++
+			switch r {
+			case KindLeaf:
+				return
+			case KindMark:
+				t.H.Mem.Mark(mem.Ref(v.Payload))
+				return
+			case KindCell:
+				if t.H.Mem.TryMark(mem.Ref(v.Payload)) {
+					t.buf = append(t.buf, v)
+				}
+				return
+			case KindObject:
+				v = value.NewObject(uint32(v.Payload))
+			case KindBoxed:
+				v = value.Value{Kind: value.KindBox, Payload: v.Payload}
+			}
+		}
+	}
+	switch v.Kind {
+	case value.KindObject, value.KindFunction, value.KindBox, value.KindEnv, value.KindContext:
+		// Enumerations took the Sink arm above, so nothing here runs with noMark set.
+		if ref := mem.Ref(v.Payload); !t.H.Mem.IsTenured(ref) && t.H.Mem.TryMark(ref) {
+			t.buf = append(t.buf, v)
+		}
+	case value.KindString:
+		t.MarkStringCell(v.Ref())
+	case value.KindSymbol:
+		t.MarkSymbolRef(v.Ref())
+	case value.KindBigInt:
+		t.Mark(v.Ref())
+	default:
+		t.buf = append(t.buf, v)
+	}
+}
+
+// scan traces what the cell of v, which MarkPush marked and scheduled, holds; a value of a runtime's
+// own kind goes to Other.
+func (t *Tracer) scan(v value.Value) {
+	switch ref := v.Ref(); v.Kind {
+	case value.KindObject, value.KindFunction:
+		t.MarkObjectBody(ref)
+	case value.KindBox:
+		t.MarkPush(t.H.ReadBox(ref))
+	case value.KindEnv:
+		t.MarkEnvBody(ref)
+	case value.KindContext:
+		t.MarkContextBody(ref)
+	default:
+		if t.hasRules && v.Kind < ruleKinds && t.rules[v.Kind] == KindCell {
+			t.MarkInternalCell(ref)
+		} else if t.Other != nil {
+			t.OtherEdges++
+			t.Other(v)
+		}
+	}
 }
 
 // KindRule is what the drain does with a value of a kind no shared layout describes, in place of
@@ -227,46 +294,25 @@ func (t *Tracer) SetKindRules(rules [ruleKinds]KindRule) {
 const leafKinds = 1<<value.KindNumber | 1<<value.KindBool | 1<<value.KindUndefined | 1<<value.KindNull |
 	1<<value.KindSmi | 1<<value.KindInt | 1<<value.KindFloat
 
-// MarkOne marks one value's own cell(s) and pushes its outgoing references. Only the drain loop
-// calls it. A TENURED ref is skipped entirely: the sealed prefix is immortal (Sweep never walks
-// it) and its outgoing refs were frozen at tenure time — post-tenure mutations are re-traced via
-// the remembered set (markRemembered), so nothing young hides behind a tenured cell.
+// MarkOne marks the cell v names and traces what it holds at once, where MarkPush would schedule it.
+// A TENURED ref is skipped entirely: the sealed prefix is immortal (Sweep never walks it) and its
+// outgoing refs were frozen at tenure time — post-tenure mutations are re-traced via the remembered
+// set (markRemembered), so nothing young hides behind a tenured cell.
 func (t *Tracer) MarkOne(v value.Value) {
 	switch {
 	case v.IsString():
 		t.MarkStringCell(v.Ref())
-	case v.IsSymbol(): // a symbol cell + its description string
+	case v.IsSymbol():
+		t.MarkSymbolRef(v.Ref())
+	case v.IsBigInt():
 		t.Mark(v.Ref())
-		if d := t.H.ReadU32(v.Ref(), value.SymDescOff); d != 0 {
-			t.Mark(d)
+	case v.IsBox(), v.IsEnv(), v.IsContext(), v.IsObjectLike():
+		if ref := v.Ref(); ref != 0 && !t.H.Mem.IsTenured(mem.Ref(ref)) && t.tryMark(ref) {
+			t.scan(v)
 		}
-	case v.IsBigInt(): // a bigint cell holds only its magnitude bytes (no refs)
-		t.Mark(v.Ref())
-	case v.IsBox(): // a captured-local box: mark the box cell and trace the value it holds
-		if t.H.Mem.IsTenured(v.Ref()) {
-			return
-		}
-		t.Mark(v.Ref())
-		t.MarkPush(t.H.ReadBox(v.Ref()))
-	case v.IsEnv(): // an Environment Record: trace parent chain, backing object, dict, slot boxes
-		t.MarkEnvOne(v.Ref())
-	case v.IsContext(): // a closure context: its parent chain and its slots
-		ref := v.Ref()
-		if t.H.Mem.IsTenured(ref) || !t.tryMark(ref) {
-			return
-		}
-		t.MarkContextBody(ref)
-	case v.IsObjectLike(): // a plain object or a function (an exotic object) — same cell shape
-		ref := v.Ref()
-		if t.H.Mem.IsTenured(ref) || !t.tryMark(ref) {
-			return // tenured (sealed graph), or already visited — breaks reference cycles
-		}
-		t.MarkObjectBody(ref)
-	default:
-		if t.Other != nil {
-			t.OtherEdges++
-			t.Other(v)
-		}
+	case t.Other != nil:
+		t.OtherEdges++
+		t.Other(v)
 	}
 }
 

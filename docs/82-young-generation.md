@@ -299,7 +299,7 @@ full-only until generational mode wins on both arches.
    marks the whole heap, which bounds on how long a stop takes do not allow for.
 5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches. Measured
    (§7): with the adaptive budget it wins on amd64, not yet on arm64.
-6. Later: incremental marking on the same barrier, for both runtimes. A bump young buffer
+6. Incremental marking on the same barrier, for both runtimes (docs/83). A bump young buffer
    (contiguous young space, so LABs stay large after minor sweeps) was measured on 12-08 and
    dropped: on a heap that does not move, the holes it skips are reused by nobody (the Django
    server's peak memory doubled over 20000 requests), and the softer form, which only stops

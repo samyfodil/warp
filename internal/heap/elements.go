@@ -53,7 +53,7 @@ func (t *Tracer) MarkCell(ref uint32) {
 	t.MarkInternalCell(ref)
 }
 
-// Drain traces everything scheduled with MarkPush or MarkCell.
+// Drain traces everything scheduled with MarkPush.
 func (t *Tracer) Drain() {
 	if t.Sink != nil {
 		buf := t.buf
@@ -66,25 +66,6 @@ func (t *Tracer) Drain() {
 	for n := len(t.buf); n > 0; n = len(t.buf) {
 		next := t.buf[n-1]
 		t.buf = t.buf[:n-1]
-		if t.hasRules && next.Kind < ruleKinds {
-			if r := t.rules[next.Kind]; r != KindDispatch {
-				t.TableEdges++
-				switch r {
-				case KindLeaf:
-					continue
-				case KindMark:
-					t.Mark(mem.Ref(next.Payload))
-					continue
-				case KindCell:
-					t.MarkCell(uint32(next.Payload))
-					continue
-				case KindObject:
-					next = value.NewObject(uint32(next.Payload))
-				case KindBoxed:
-					next = value.Value{Kind: value.KindBox, Payload: next.Payload}
-				}
-			}
-		}
-		t.MarkOne(next)
+		t.scan(next)
 	}
 }
