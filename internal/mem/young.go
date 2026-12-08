@@ -149,10 +149,11 @@ func (m *Memory) SweepMinor() {
 	m.clearArenaFree() // sweepSpan rebuilds them
 	liveBefore := m.liveHeap()
 	m.promoteDemoted()
-	var keep []span
+	keep := m.keepBuf[:0]
 	for _, s := range m.youngSpans() {
 		keep = m.sweepSpan(s.lo, s.hi, keep)
 	}
+	m.keepBuf = keep
 	m.minor = false
 	m.endCycle(keep)
 	m.finishSweep(liveBefore, true)
@@ -167,7 +168,7 @@ func (m *Memory) youngSpans() []span {
 		s = append(s, packSpan(m.frontierAtGC, f))
 	}
 	m.youngTmp = sortSpans(s, m.youngTmp)
-	var out []span
+	out := m.youngOut[:0]
 	for _, x := range s {
 		x := unpackSpan(x)
 		if n := len(out); n > 0 && x.lo <= out[n-1].hi {
@@ -180,6 +181,7 @@ func (m *Memory) youngSpans() []span {
 	for _, x := range out {
 		m.young = append(m.young, packSpan(x.lo, x.hi))
 	}
+	m.youngOut = out
 	return out
 }
 
@@ -339,7 +341,7 @@ func (m *Memory) markPinnedOld() {
 // sweep in generational mode rebuilds the free blocks over the dead ones. It returns the cells among
 // them that live unmarked (pinned): they stay young, as a minor sweep keeps them (sweepSpan).
 func (m *Memory) promoteYoung() []span {
-	var keep []span
+	keep := m.keepBuf[:0]
 	for _, s := range m.youngSpans() {
 		for off := s.lo; off < s.hi; {
 			ref, h, next := m.blockAt(off)
@@ -354,6 +356,7 @@ func (m *Memory) promoteYoung() []span {
 		}
 	}
 	m.promoteDemoted()
+	m.keepBuf = keep
 	return keep
 }
 

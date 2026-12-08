@@ -250,6 +250,8 @@ type Memory struct {
 	minor        bool
 	young        []uint64
 	youngTmp     []uint64 // sortSpans' buffer
+	youngOut     []span   // youngSpans' answer, good for one collection
+	keepBuf      []span   // a collection's young cells that live unmarked, until endCycle takes them
 	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
