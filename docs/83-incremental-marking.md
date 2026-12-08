@@ -148,7 +148,10 @@ would be traced in a layout it no longer has, or at an address now inside a larg
 ## 6. Pacing
 
 A step takes markStepNs (0.5 ms) of scanning at the measured marking speed (`baseStepBudget`),
-after each markStepAlloc (256 KB) allocated. Marking starts early enough to finish in half the room
+after each markStepAlloc (256 KB) allocated. The marking speed (`markSpeed`) is a full
+collection's live bytes over its marking time, from its start (and the steps) to its sweep. The
+collector's speed the heap controller paces by, the heap before over the mark and the sweep,
+overstated it 2.5 times: Next.js's 0.5 ms steps took 1.3 ms. Marking starts early enough to finish in half the room
 before the full trigger: at the trigger less twice the allocation its steps take to scan what the
 last sweep left live, at least a quarter of the way from the live heap to the trigger
 (`paceMarking`). A heap one step scans is marked in one pause. A step scans more when what is left

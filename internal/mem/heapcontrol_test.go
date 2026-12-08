@@ -63,3 +63,20 @@ func TestHeapControllerMeasures(t *testing.T) {
 		t.Fatalf("second collection: mutator samples %d, speed %v", m.mutSpeed.n, m.mutSpeed.speed())
 	}
 }
+
+// The marking speed is a full collection's live bytes over its time to the sweep: the sweep's time,
+// which the collector's speed counts, is not marking (docs/83 §6).
+func TestMarkSpeedLeavesOutTheSweep(t *testing.T) {
+	m := New(64<<20, 1<<16)
+	m.BeginCollection()
+	time.Sleep(time.Millisecond)
+	m.sweepBegan = gcClock()
+	time.Sleep(6 * time.Millisecond)
+	m.endCollection(8<<20, 2<<20, false)
+	if m.markSpeed.n != 1 || m.markSpeed.bytes[0] != 2<<20 {
+		t.Fatalf("marking samples %d, bytes %v: want one of what the collection left live", m.markSpeed.n, m.markSpeed.bytes[0])
+	}
+	if sweep := m.gcSpeed.ns[0] - m.markSpeed.ns[0]; sweep < float64(6*time.Millisecond) {
+		t.Fatalf("the marking time leaves out %v of the collection, want the sweep's 6 ms", time.Duration(sweep))
+	}
+}

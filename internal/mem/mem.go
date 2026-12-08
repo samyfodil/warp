@@ -220,9 +220,13 @@ type Memory struct {
 	minorShare speedRing
 	// The heap controller's measurements (heapcontrol.go): when the collection under way began, when
 	// the last one ended and what it left live, and the collector's and the mutator's speeds.
+	// markSpeed is a full collection's marking alone, what it left live over the time to its sweep
+	// (sweepBegan), the steps' included: the units an incremental mark's steps scan in.
 	gcBegan, gcEnded  int64
 	gcLiveLast        uintptr
 	gcSpeed, mutSpeed speedRing
+	markSpeed         speedRing
+	sweepBegan        int64
 	gcStress          bool
 	sweepPoison       bool    // test knob: a sweep fills what it frees with a pattern (SetSweepPoison)
 	reduceMemory      bool    // a sweep gives back the whole pages of every free run (SetReduceMemory)

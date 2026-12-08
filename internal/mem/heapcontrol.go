@@ -95,6 +95,9 @@ func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 	case m.gcBegan == 0:
 	case !minor:
 		m.gcSpeed.add(float64(liveBefore), float64(now-m.gcBegan+m.markNs))
+		if m.sweepBegan > m.gcBegan {
+			m.markSpeed.add(float64(liveAfter), float64(m.sweepBegan-m.gcBegan+m.markNs))
+		}
 	case m.gcEnded != 0:
 		m.adaptYoung(float64(now-m.gcBegan), float64(now-m.gcEnded))
 	}
@@ -223,7 +226,7 @@ func (m *Memory) baseStepBudget() uintptr {
 	if markStepBudgetForTest != 0 {
 		return markStepBudgetForTest
 	}
-	if s := m.gcSpeed.speed(); s > 0 {
+	if s := m.markSpeed.speed(); s > 0 {
 		return max(uintptr(s*markStepNs), 64<<10)
 	}
 	return 1 << 20

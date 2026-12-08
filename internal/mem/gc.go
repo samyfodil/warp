@@ -292,6 +292,7 @@ func (m *Memory) IsPinned(ref Ref) bool {
 // per 64 granules (512 heap bytes); dead cells are never touched. sweepHeaderWalk (sweep_oracle.go)
 // is kept as a differential oracle (SetSweepOracleForTest).
 func (m *Memory) Sweep() {
+	m.sweepBegan = gcClock()
 	m.sweepGen++ // invalidates cell-ref caches held above this layer (see SweepGen)
 	*m.StrCursor() = [3]uint64{}
 	m.allocsSinceSweep = 0

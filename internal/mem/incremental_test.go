@@ -131,7 +131,7 @@ func TestIncrementalMarkAndFree(t *testing.T) {
 func TestMarkPacing(t *testing.T) {
 	m := New(64<<20, 1<<20)
 	m.SetIncremental(true)
-	m.gcSpeed.add(2<<20, 1e6) // a step scans 1 MB
+	m.markSpeed.add(2<<20, 1e6) // a step scans 1 MB
 	pace := func(live, trigger uintptr) (begin, end uintptr) {
 		m.gcNextAt = trigger
 		m.paceMarking(live)
