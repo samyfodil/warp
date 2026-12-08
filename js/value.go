@@ -82,6 +82,15 @@ func (v Value) IsArrayBufferView() bool {
 	return v.r.vm.IsArrayBufferView(v.val())
 }
 
+// IsCodeLike is V8's Object::IsCodeLike: v is an instance of a code-like template
+// (ObjectTemplate.SetCodeLike).
+func (v Value) IsCodeLike() bool {
+	if v.r == nil || v.r.faultErr != nil || !v.IsObject() {
+		return false
+	}
+	return v.r.vm.IsCodeLike(v.val())
+}
+
 // IsPromise is V8's Value::IsPromise: v is a promise, of %Promise% or a subclass.
 func (v Value) IsPromise() bool {
 	if v.r == nil || v.r.faultErr != nil || !v.IsObject() {

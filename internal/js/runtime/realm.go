@@ -864,9 +864,75 @@ func (vm *VM) SetCodeGenerationFromStrings(globalRef uint32, allow bool) {
 // ensureCanCompileStrings is HostEnsureCanCompileStrings: the current realm may compile a string.
 func (vm *VM) ensureCanCompileStrings() error {
 	if vm.codeGenDisallowed[vm.globalObj] {
-		return &ThrownError{Value: mustError(vm, "EvalError", "Code generation from strings disallowed for this context")}
+		return vm.codeGenError()
 	}
 	return nil
+}
+
+func (vm *VM) codeGenError() error {
+	return &ThrownError{Value: mustError(vm, "EvalError", "Code generation from strings disallowed for this context")}
+}
+
+// CodeGenVerdict is what a ModifyCodeGenHook decides: whether code generation is allowed and, when
+// Has, the source to compile in place of the one asked about.
+type CodeGenVerdict struct {
+	Allowed bool
+	Has     bool
+	Source  string
+}
+
+// ModifyCodeGenHook is V8's ModifyCodeGenerationFromStringsCallback2, asked about source, the
+// argument of an eval or the source a Function constructor built, whenever the current realm
+// disallows code generation from strings or source is no string. codeLike is whether source is a
+// code-like object (for a Function constructor: whether all its arguments are).
+type ModifyCodeGenHook func(source value.Value, codeLike bool) (CodeGenVerdict, error)
+
+// SetModifyCodeGenHook installs fn (nil: none), as V8's
+// Isolate::SetModifyCodeGenerationFromStringsCallback does.
+func (vm *VM) SetModifyCodeGenHook(fn ModifyCodeGenHook) { vm.modifyCodeGen = fn }
+
+// codeLike reports whether v is a code-like object (ObjCodeLikeAux), V8's Object::IsCodeLike.
+func (vm *VM) codeLike(v value.Value) bool {
+	return v.IsObjectLike() && vm.mem.Cell(mem.Ref(v.Ref())).Aux&value.ObjCodeLikeAux != 0
+}
+
+// IsCodeLike reports whether v is a code-like object.
+func (vm *VM) IsCodeLike(v value.Value) bool { return vm.codeLike(v) }
+
+// validateDynamicSource is V8's Compiler::ValidateDynamicCompilationSource: the code to compile for
+// src and true, or false when there is none, which leaves an eval's argument unchanged. A string
+// compiles as it is while the current realm allows code generation; otherwise the code generation
+// hook decides, and with none, only a non-string escapes the EvalError.
+func (vm *VM) validateDynamicSource(src value.Value, codeLike bool) (string, bool, error) {
+	allowed := !vm.codeGenDisallowed[vm.globalObj]
+	if allowed && src.IsString() {
+		return vm.strContentBE(src.Ref()), true, nil
+	}
+	if vm.modifyCodeGen != nil {
+		v, err := vm.modifyCodeGen(src, codeLike)
+		if err != nil {
+			return "", false, err
+		}
+		if v.Allowed && v.Has {
+			return v.Source, true, nil
+		}
+		if v.Allowed {
+			return "", false, nil
+		}
+		return "", false, vm.codeGenError()
+	}
+	if src.IsString() {
+		return "", false, vm.codeGenError()
+	}
+	return "", false, nil
+}
+
+// evalSourceOf is validateDynamicSource for the argument of an eval.
+func (vm *VM) evalSourceOf(src value.Value) (string, bool, error) {
+	if src.IsString() && !vm.codeGenDisallowed[vm.globalObj] {
+		return vm.strContentBE(src.Ref()), true, nil
+	}
+	return vm.validateDynamicSource(src, !src.IsString() && vm.codeLike(src))
 }
 
 // InRealm runs f with the realm owning globalRef current, as V8's Context::Scope enters a context:

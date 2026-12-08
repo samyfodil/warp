@@ -43,12 +43,15 @@ func (vm *VM) createDynamicFunction(this value.Value, args []value.Value, prefix
 		}
 		body = b
 	}
-	if err := vm.ensureCanCompileStrings(); err != nil {
-		return value.Undefined, err
-	}
 	// The newlines match the spec (and isolate the body/params so neither can terminate the wrapper
 	// early). The outer parens make it a function EXPRESSION whose completion value is the function.
 	src := "(" + prefix + " anonymous(" + params + "\n) {\n" + body + "\n})"
+	if vm.codeGenDisallowed[vm.globalObj] {
+		var err error
+		if src, err = vm.disallowedFunctionSource(src, args); err != nil {
+			return value.Undefined, err
+		}
+	}
 	e, ok := vm.evalCacheGet(evalCacheKey{src: src, disabled: vm.disabled})
 	if !ok {
 		prog, perr := parser.Parse("<Function>", src, vm.ParseOptions()...)
@@ -200,4 +203,29 @@ func (vm *VM) installFunctionFamilies() error {
 		}
 	}
 	return nil
+}
+
+// disallowedFunctionSource asks the code generation hook about src, the source a Function
+// constructor built from args while the current realm disallows code generation from strings, as
+// V8's CreateDynamicFunction does: code-like when every argument is.
+func (vm *VM) disallowedFunctionSource(src string, args []value.Value) (string, error) {
+	codeLike := true
+	for _, a := range args {
+		if !vm.codeLike(a) {
+			codeLike = false
+			break
+		}
+	}
+	s, err := vm.AllocString(src)
+	if err != nil {
+		return "", err
+	}
+	code, ok, err := vm.validateDynamicSource(s, codeLike)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", vm.codeGenError()
+	}
+	return code, nil
 }
