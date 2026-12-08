@@ -287,6 +287,11 @@ type Memory struct {
 	markWork    uintptr
 	markScanned uintptr
 	stepBudget  uintptr
+	// lazySweep makes full sweeps lazy (lazysweep.go), sw is the one under way, and sweepSpeed the
+	// heap they cover over their chunks' time.
+	lazySweep  bool
+	sw         sweepState
+	sweepSpeed speedRing
 	// In generational mode markBits says which cells are old, which the program reads between
 	// collections, so a mark keeps its own marks in a second bitmap, spareBits (docs/83 §4): the two
 	// trade places for each step (BeginStep, EndStep) and at the final pause (BeginCollection), from
@@ -615,9 +620,32 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 			return m.birth(next, tag, uint32(total), zero), nil
 		}
 	}
-	if m.freeBytes == 0 {
-		return m.bumpTail(tag, total, zero)
+	// A lazy sweep under way frees more blocks before the frontier serves the cell: a chunk at a time,
+	// allocSweepChunks of them, then the whole sweep when the frontier has no room for it.
+	for chunks := 0; ; chunks++ {
+		if m.freeBytes != 0 {
+			if ref, ok := m.allocFree(tag, total, zero); ok {
+				return ref, nil
+			}
+		}
+		switch {
+		case !m.sw.on:
+			return m.bumpTail(tag, total, zero)
+		case chunks < allocSweepChunks:
+			if m.sweepLazy(m.sw.at + sweepChunk) {
+				m.endLazySweep()
+			}
+		case m.frontier()+total <= m.limit():
+			return m.bumpTail(tag, total, zero)
+		default:
+			m.FinishSweep()
+		}
 	}
+}
+
+// allocFree allocates the cell of total bytes from the free blocks.
+func (m *Memory) allocFree(tag uint8, total uintptr, zero bool) (Ref, bool) {
+	tot32 := uint32(total)
 	// The buffer is exhausted (or is the tail): refill it from a free block of at least labMin bytes
 	// BEFORE reusing a single cell, so the inline allocators, which only bump, hit again. A heap
 	// fragmented into small free cells still reuses them one by one below.
@@ -626,13 +654,13 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 		next := m.heapNext()
 		m.setHeapNext(next + total)
 		m.fillLABBatch()
-		return m.birth(next, tag, uint32(total), zero), nil
+		return m.birth(next, tag, uint32(total), zero), true
 	}
 
 	// Exact-size fast path: a block of exactly `total` needs no best-fit search and no split.
 	if ref, ok := m.freePopExact(tot32); ok {
 		m.freeBytes -= uintptr(tot32)
-		return m.birth(uintptr(ref), tag, tot32, zero), nil
+		return m.birth(uintptr(ref), tag, tot32, zero), true
 	}
 
 	// Best-fit (small classes) / first-fit (large tail): take a free block >= total and split it.
@@ -654,11 +682,9 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 			allocSz = bestSz
 		}
 
-		return m.birth(uintptr(ref), tag, allocSz, zero), nil
+		return m.birth(uintptr(ref), tag, allocSz, zero), true
 	}
-
-	// No fitting free block: bump the frontier.
-	return m.bumpTail(tag, total, zero)
+	return 0, false
 }
 
 // bumpTail allocates at the heap frontier, growing the backing when it must. An interior allocation
@@ -1193,18 +1219,37 @@ func (m *Memory) birthLogWord(off uintptr) *uint64 {
 }
 
 // SetInlineFree lets inline code free cells, or stops it: while on, it may free a young cell (one
-// at or past the tenure base) whose block is of an arena free list's class and whose header has no
-// flag (not old, pinned or demoted), as Free does, putting it on that list. Without a births log it
-// does nothing.
+// at or past freeFloor) whose block is of an arena free list's class and whose header has no flag
+// (not old, pinned or demoted), as Free does, putting it on that list. Without a births log it does
+// nothing.
 func (m *Memory) SetInlineFree(on bool) {
 	if m.freeArena == 0 {
 		return
 	}
 	floor := ^uint64(0)
 	if on {
-		floor = uint64(m.tenureBase)
+		floor = uint64(m.freeFloor())
 	}
 	*m.birthLogWord(BirthLogFreeFloor) = floor
+}
+
+// freeFloor is the lowest cell inline code may free: the tenure base, or while a lazy sweep is under
+// way its end, as a cell below may be one the sweep has yet to reach (Free).
+func (m *Memory) freeFloor() uintptr {
+	if m.sw.on {
+		return max(m.tenureBase, m.sw.hi)
+	}
+	return m.tenureBase
+}
+
+// publishFreeFloor moves the inline frees' floor to freeFloor while they are on.
+func (m *Memory) publishFreeFloor() {
+	if m.freeArena == 0 {
+		return
+	}
+	if p := m.birthLogWord(BirthLogFreeFloor); *p != ^uint64(0) {
+		*p = uint64(m.freeFloor())
+	}
 }
 
 // TakeInlineFreed is the cells inline code freed since the last call.
@@ -1243,6 +1288,10 @@ func (m *Memory) Free(ref Ref) {
 		h.Tag = TagFree
 		h.GCFlags = 0
 		m.Unpin(ref)
+		return
+	}
+	if m.unswept(ref) {
+		m.freeUnswept(ref, h)
 		return
 	}
 	outside := false
@@ -1297,8 +1346,10 @@ func (m *Memory) Body(ref Ref) []byte {
 // visit returns false to stop early.
 //
 // Alloc must not be called during a Walk (a grow would invalidate cell pointers).
-// Free may be called during a Walk; it does not change cell Size or walk order.
+// Free may be called during a Walk; it does not change cell Size or walk order. A lazy sweep under
+// way ends first, as the walks below do.
 func (m *Memory) Walk(visit func(ref Ref, h *CellHeader) bool) {
+	m.FinishSweep()
 	m.retireLAB() // an interior buffer's unallocated bytes are not a cell until sealed
 	for off := m.heapBase; off < m.heapNext(); {
 		ref, h, next := m.blockAt(off)
@@ -1311,6 +1362,7 @@ func (m *Memory) Walk(visit func(ref Ref, h *CellHeader) bool) {
 
 // WalkYoung is Walk over the collected heap alone, above the sealed prefix Tenure made.
 func (m *Memory) WalkYoung(visit func(ref Ref, h *CellHeader) bool) {
+	m.FinishSweep()
 	m.retireLAB()
 	for off := m.tenureBase; off < m.heapNext(); {
 		ref, h, next := m.blockAt(off)
@@ -1517,6 +1569,7 @@ func (m *Memory) Tenure() {
 	if m.Tenured() {
 		panic("mem: Tenure called twice — re-tenuring would seal live user data and break the young-target barrier exemption")
 	}
+	m.FinishSweep()
 	m.retireLAB() // the sealed prefix ends at the frontier, and no buffer may straddle it
 	for g := range m.free {
 		m.free[g] = m.free[g][:0]

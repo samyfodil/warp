@@ -218,6 +218,7 @@ func (m *Memory) BeginMinor() {
 	if m.marking {
 		panic("mem: a minor collection while marking")
 	}
+	m.FinishSweep()
 	m.minor = true
 	m.BeginCollection()
 }
@@ -572,6 +573,7 @@ func (m *Memory) Minor() bool { return m.minor }
 // first: in a minor collection what was handed out since the last collection, otherwise everything
 // above the sealed prefix.
 func (m *Memory) collectedSpans() []span {
+	m.FinishSweep()
 	m.retireLAB()
 	if m.minor {
 		return m.youngSpans()

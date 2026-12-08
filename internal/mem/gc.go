@@ -304,6 +304,10 @@ func (m *Memory) Sweep() {
 		// The set keeps the sealed prefix's, while the headers of those about to die are still cells.
 		m.clearRemembered()
 	}
+	if m.lazyDue() {
+		m.beginLazySweep(liveBefore)
+		return
+	}
 	var oracle *Memory
 	if sweepOracle {
 		oracle = m.cloneForOracle()
@@ -384,7 +388,7 @@ func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 			m.mem[i] = 0xA5
 		}
 	}
-	if !m.noShrink && end == m.heapNext() {
+	if !m.noShrink && !m.sw.on && end == m.heapNext() {
 		m.setHeapNext(start)
 		if m.reduceMemory {
 			m.releasePages(start, end)
@@ -538,17 +542,9 @@ func (m *Memory) youngAgain() bool { return m.marking && !m.generational }
 // finishSweep is the part of a sweep after the free runs are rebuilt: the bitmap reset, the LAB
 // install, and the pacing decision.
 func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
-	// Reset the bitmap for the next cycle: only the words a mark can have set, [heapBase, markHi), so a
-	// young collection does not pay for the arena's high-water mark. A generational memory keeps them:
-	// they are what is old.
-	if hi := m.markWords(m.markHi); hi > 0 && !m.generational {
-		for s, sum := range m.markSum[:min((hi+63)>>6, len(m.markSum))] {
-			for sum != 0 {
-				m.markBits[s<<6+bits.TrailingZeros64(sum)] = 0
-				sum &= sum - 1
-			}
-			m.markSum[s] = 0
-		}
+	// A generational memory keeps the marks: they are what is old.
+	if !m.generational {
+		m.clearMarkWords()
 	}
 	// Make a reclaimed block the allocation buffer at once (the one a refill would take), so inline
 	// allocation resumes in freed memory instead of growing the frontier toward the cap first.
@@ -558,7 +554,30 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 	// Snapshot the bump pointer: lowered-tier inline bump allocations move HdrHeapNext without
 	// ticking allocsSinceSweep, so AllocsSinceSweep also reports the pointer having moved.
 	m.heapNextAtSweep = m.heapNext()
+	m.setTrigger(liveBefore, minor)
+	m.closeReserve()
+	m.fillLABBatch()
+	m.publishLimit(m.bufferEnd()) // pace the inline allocators to the trigger just set
+	m.syncGCAttention()
+}
 
+// clearMarkWords resets the mark bitmap for the next cycle: only the words a mark can have set,
+// [heapBase, markHi), so a young collection does not pay for the arena's high-water mark.
+func (m *Memory) clearMarkWords() {
+	if hi := m.markWords(m.markHi); hi > 0 {
+		for s, sum := range m.markSum[:min((hi+63)>>6, len(m.markSum))] {
+			for sum != 0 {
+				m.markBits[s<<6+bits.TrailingZeros64(sum)] = 0
+				sum &= sum - 1
+			}
+			m.markSum[s] = 0
+		}
+	}
+}
+
+// setTrigger records the collection that began with liveBefore (endCollection) and sets the next
+// one's trigger from what it left live.
+func (m *Memory) setTrigger(liveBefore uintptr, minor bool) {
 	// Pacing. A fixed watermark polled at every instruction would, once the live set passes it with
 	// nothing reclaimable, run a full mark-sweep per instruction (O(cap^2) to reach ErrOutOfMemory).
 	// So a FUTILE collection buys headroom: the next pressure-triggered collect waits until the heap
@@ -598,10 +617,6 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 		m.pace(liveAfter, minor)
 	}
 	m.paceMarking(liveAfter)
-	m.closeReserve()
-	m.fillLABBatch()
-	m.publishLimit(m.bufferEnd()) // pace the inline allocators to the trigger just set
-	m.syncGCAttention()
 }
 
 // youngBudget is the least allocation volume between collections (heapcontrol.go's nextLimit), as

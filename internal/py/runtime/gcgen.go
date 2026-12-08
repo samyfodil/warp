@@ -85,7 +85,10 @@ func (r *Runtime) autoGC() {
 		// An incremental mark (docs/83, incremental.go) begins where a full collection would, then the
 		// pressure asks for its steps until its work is done or its collection's trigger comes. The
 		// stress option, which collects at every safe point, collects generation 0 by counts between
-		// the steps.
+		// the steps. A lazy sweep under way is stepped as the mark is.
+		if r.m.Sweeping() && (!r.m.SweepStep() || !r.opts.GCStress && !r.m.HeapPressure()) {
+			return
+		}
 		switch {
 		case r.m.Marking():
 			if !r.m.MarkEndDue() && !r.markStep() {

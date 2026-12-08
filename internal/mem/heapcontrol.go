@@ -64,8 +64,9 @@ func SetGrowingFactorForTest(f float64) (restore func()) {
 // BeginCollection marks the start of a collection: the mutator ran from the end of the last one to
 // here. A collection that does not call it (a sweep alone) still paces from the speeds measured so far.
 // The mutator's speed is what it allocated, as V8's allocation throughput: the heap's growth plus
-// what it gave back with Free meanwhile.
+// what it gave back with Free meanwhile. A lazy sweep under way ends first.
 func (m *Memory) BeginCollection() {
+	m.FinishSweep()
 	switch {
 	case !m.generational || m.minor:
 	case m.marking:
@@ -88,13 +89,18 @@ func (m *Memory) BeginCollection() {
 
 // endCollection records the collection that started with liveBefore and left liveAfter. The
 // collector's speed is a full collection's: a minor one marks and sweeps only part of liveBefore, and
-// its time against the mutator's sizes the young budget (adaptYoung).
+// its time against the mutator's sizes the young budget (adaptYoung). A lazy sweep's collection took
+// its pause and its chunks, not the program's time between them.
 func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 	now := gcClock()
+	took := now - m.gcBegan
+	if m.sw.pauseNs != 0 {
+		took, m.sw.pauseNs = m.sw.pauseNs+m.sw.ns, 0
+	}
 	switch {
 	case m.gcBegan == 0:
 	case !minor:
-		m.gcSpeed.add(float64(liveBefore), float64(now-m.gcBegan+m.markNs))
+		m.gcSpeed.add(float64(liveBefore), float64(took+m.markNs))
 		if m.sweepBegan > m.gcBegan {
 			m.markSpeed.add(float64(liveAfter), float64(m.sweepBegan-m.gcBegan+m.markNs))
 		}
@@ -110,6 +116,7 @@ func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 // the mark's marks start empty in the spare bitmap, which MarkDue readied, and the old generation's
 // and the remembered set stay as they are for the program.
 func (m *Memory) BeginMarking() {
+	m.FinishSweep()
 	if m.generational {
 		if !m.readySpare() {
 			panic("mem: no memory for the mark bitmap of an incremental mark")
@@ -179,8 +186,8 @@ func SetMarkPacingForTest(stepAlloc, stepBudget uintptr) (restore func()) {
 
 // SetIncremental makes full collections mark in steps (docs/83): the sweep before one sets an
 // earlier trigger, at which the runtime begins marking (MarkDue), and the collection's own becomes
-// the point by which the mark ends (MarkEndDue).
-func (m *Memory) SetIncremental(on bool) { m.incremental = on }
+// the point by which the mark ends (MarkEndDue). Their sweeps are lazy (lazysweep.go).
+func (m *Memory) SetIncremental(on bool) { m.incremental, m.lazySweep = on, on }
 
 // MarkDue reports whether the pressure the runtime sees asks to begin an incremental mark rather
 // than to collect in full. In generational mode it readies the spare bitmap the mark needs, and is

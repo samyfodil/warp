@@ -61,9 +61,13 @@ func (vm *VM) collect() {
 	// until its work is done or the collection's own trigger comes; then this collection is its final
 	// pause. A collection asked for in full, or reducing memory, drops it and marks afresh: it frees
 	// what died since the mark began. In generational mode a mark begins only where a full collection
-	// would run.
-	finishing := vm.mem.Marking()
+	// would run. A lazy sweep under way (mem.SweepStep) is stepped the same way, and a collection
+	// finishes it as it begins.
 	whole := vm.gcFull || vm.mem.ReducingMemory()
+	if vm.mem.Sweeping() && !whole && (!vm.mem.SweepStep() || !vm.mem.HeapPressure()) {
+		return
+	}
+	finishing := vm.mem.Marking()
 	switch {
 	case finishing && whole:
 		vm.dropMarking()

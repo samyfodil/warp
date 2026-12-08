@@ -3,6 +3,7 @@ package mem
 import (
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -38,6 +39,13 @@ type genWorld struct {
 	// runtime's forgetDead leaves them: a store may bring one back (revive) until a collection frees
 	// it.
 	dead []Ref
+
+	// lazy sweeps full collections lazily (lazysweep.go), in chunks and steps between the mutator's,
+	// which also pins cells and unpins them once a live cell holds them. doomed is what the sweep
+	// under way must free, by stamp: a cell born in a freed block has another.
+	lazy   bool
+	pinned []Ref
+	doomed map[Ref]uint32
 }
 
 func newGenWorld(t *testing.T, prefix bool, seed uint64) *genWorld {
@@ -123,13 +131,13 @@ func (w *genWorld) revive(holder Ref, i int) {
 	w.store(holder, i, r)
 }
 
-// reachable is what the shadow graph reaches from the roots.
-func (w *genWorld) reachable() []Ref { return w.reach(w.roots) }
+// reachable is what the shadow graph reaches from the roots and the pinned cells.
+func (w *genWorld) reachable() []Ref { return w.reach(append(slices.Clone(w.roots), w.pinned...)) }
 
-// kept is what the shadow graph reaches from the roots and the live cells of the sealed prefix,
-// which no collection frees.
+// kept is what the shadow graph reaches from the roots, the pinned cells and the live cells of the
+// sealed prefix, which no collection frees.
 func (w *genWorld) kept(cells map[Ref]bool) []Ref {
-	from := append([]Ref(nil), w.roots...)
+	from := append(slices.Clone(w.roots), w.pinned...)
 	for r := range w.stamp {
 		if w.m.IsTenured(r) && cells[r] {
 			from = append(from, r)
@@ -145,7 +153,8 @@ func (w *genWorld) reach(from []Ref) []Ref {
 	for len(stack) > 0 {
 		r := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if r == 0 || seen[r] {
+		// A cell garbage holds may have died by count since: it is no cell of the shadow.
+		if r == 0 || seen[r] || w.slots[r] == nil {
 			continue
 		}
 		seen[r] = true
@@ -195,27 +204,13 @@ func (w *genWorld) collect(minor bool) {
 // collection should have freed: unreachable and, after a minor collection, young in the young memory
 // (a demoted cell lies outside it and waits for a full collection).
 func (w *genWorld) check(minor bool) error {
-	if c, bad := w.m.OldFlagMismatch(); bad {
-		return fmt.Errorf("cell %d: FlagOld %v, marked %v", c, w.m.Cell(c).GCFlags&FlagOld != 0, w.m.IsMarked(c))
-	}
 	cells := map[Ref]bool{}
 	w.m.Walk(func(ref Ref, h *CellHeader) bool {
 		cells[ref] = h.Tag == 1
 		return true
 	})
-	for _, r := range w.reachable() {
-		if !cells[r] {
-			return fmt.Errorf("reachable cell %d is not a live block of the heap", r)
-		}
-		body := w.m.Body(r)
-		if got := binary.LittleEndian.Uint32(body); got != w.stamp[r] {
-			return fmt.Errorf("reachable cell %d has stamp %d, want %d", r, got, w.stamp[r])
-		}
-		for i, c := range w.slots[r] {
-			if got := Ref(binary.LittleEndian.Uint32(body[4+4*i:])); got != c {
-				return fmt.Errorf("cell %d slot %d holds %d, want %d", r, i, got, c)
-			}
-		}
+	if err := w.intact(cells); err != nil {
+		return err
 	}
 	if len(cells) == 0 {
 		return fmt.Errorf("the heap does not walk")
@@ -241,9 +236,16 @@ func (w *genWorld) run(steps int) error {
 		w.rc[r]++ // a root is held: a count never frees it
 		w.roots = append(w.roots, r)
 	}
+	w.m.lazySweep = w.lazy
 	for s := range steps {
+		if err := w.sweepSome(); err != nil {
+			return fmt.Errorf("step %d, lazy sweep: %w", s, err)
+		}
 		live := w.reachable()
 		holder := live[w.rng.IntN(len(live))]
+		for slices.Contains(w.pinned, holder) { // a pin keeps a cell, not what it holds: no marking traces it
+			holder = live[w.rng.IntN(len(live))]
+		}
 		switch op := w.rng.IntN(11); {
 		case op < 5:
 			w.store(holder, w.rng.IntN(genSlots), w.alloc())
@@ -255,6 +257,15 @@ func (w *genWorld) run(steps int) error {
 			w.alloc() // garbage at once
 		default:
 			w.revive(holder, w.rng.IntN(genSlots))
+		}
+		if w.lazy {
+			w.pinOrUnpin(holder)
+		}
+		if (s == w.tenure && s != 0 || s%7 == 6) && w.doomed != nil {
+			w.m.FinishSweep()
+			if err := w.sweepSome(); err != nil {
+				return fmt.Errorf("step %d, lazy sweep: %w", s, err)
+			}
 		}
 		if w.m.Marking() {
 			w.m.BeginStep()
@@ -294,9 +305,161 @@ func (w *genWorld) run(steps int) error {
 			default:
 				w.collect(minor)
 			}
+			if w.m.Sweeping() {
+				w.doom()
+				continue
+			}
 			if err := w.check(minor); err != nil {
 				return fmt.Errorf("step %d: %w", s, err)
 			}
+		}
+	}
+	return nil
+}
+
+// doom notes what the lazy sweep that just began must free: every cell past the sealed prefix the
+// shadow reaches neither from the roots and pins nor from the prefix's cells, but those the mark
+// marked as it went (floating).
+func (w *genWorld) doom() {
+	tenured := map[Ref]bool{}
+	for r := range w.stamp {
+		tenured[r] = w.m.IsTenured(r)
+	}
+	reach := map[Ref]bool{}
+	for _, r := range w.kept(tenured) {
+		reach[r] = true
+	}
+	w.doomed = map[Ref]uint32{}
+	for r, st := range w.stamp {
+		if !reach[r] && !w.m.IsTenured(r) && !w.floating[r] {
+			w.doomed[r] = st
+		}
+	}
+}
+
+// sweepSome sweeps a little of a lazy sweep under way, a step's or a chunk's, now and then, and
+// checks the heap once it ends: what the shadow reaches is as it says, and no doomed cell lives.
+func (w *genWorld) sweepSome() error {
+	if w.m.Sweeping() {
+		switch w.rng.IntN(6) {
+		case 0:
+			w.m.SweepStep()
+		case 1:
+			if w.m.sweepLazy(w.m.sw.at + uintptr(1+w.rng.IntN(512))*8) {
+				w.m.endLazySweep()
+			}
+		}
+	}
+	if w.doomed == nil || w.m.Sweeping() {
+		return nil
+	}
+	doomed := w.doomed
+	w.doomed = nil
+	cells := map[Ref]bool{}
+	w.m.Walk(func(ref Ref, h *CellHeader) bool {
+		cells[ref] = h.Tag == 1
+		return true
+	})
+	for r, st := range doomed {
+		if cells[r] && binary.LittleEndian.Uint32(w.m.Body(r)) == st {
+			return fmt.Errorf("cell %d (stamp %d) outlived the lazy sweep", r, st)
+		}
+	}
+	if err := checkFreeLists(w.m); err != nil {
+		return err
+	}
+	return w.intact(cells)
+}
+
+// intact reports the first reachable cell the heap no longer holds as the shadow says.
+func (w *genWorld) intact(cells map[Ref]bool) error {
+	if c, bad := w.m.OldFlagMismatch(); bad {
+		return fmt.Errorf("cell %d: FlagOld %v, marked %v", c, w.m.Cell(c).GCFlags&FlagOld != 0, w.m.IsMarked(c))
+	}
+	for _, r := range w.reachable() {
+		if !cells[r] {
+			return fmt.Errorf("reachable cell %d is not a live block of the heap", r)
+		}
+		body := w.m.Body(r)
+		if got := binary.LittleEndian.Uint32(body); got != w.stamp[r] {
+			return fmt.Errorf("reachable cell %d has stamp %d, want %d", r, got, w.stamp[r])
+		}
+		for i, c := range w.slots[r] {
+			if got := Ref(binary.LittleEndian.Uint32(body[4+4*i:])); got != c {
+				return fmt.Errorf("cell %d slot %d holds %d, want %d", r, i, got, c)
+			}
+		}
+	}
+	return nil
+}
+
+// pinOrUnpin now and then pins a new cell nothing holds, or stores a pinned one into holder and
+// unpins it, as a runtime hands a cell it kept by a pin over to the graph.
+func (w *genWorld) pinOrUnpin(holder Ref) {
+	switch w.rng.IntN(10) {
+	case 0:
+		r := w.alloc()
+		w.m.Pin(r)
+		w.rc[r]++ // the pin's hold
+		w.pinned = append(w.pinned, r)
+	case 1:
+		if len(w.pinned) == 0 || holder == w.pinned[len(w.pinned)-1] {
+			return
+		}
+		r := w.pinned[len(w.pinned)-1]
+		w.pinned = w.pinned[:len(w.pinned)-1]
+		w.store(holder, w.rng.IntN(genSlots), r)
+		w.m.Unpin(r)
+		w.drop(r)
+	}
+}
+
+// checkFreeLists reports a free list that is not what the memory's count says: a block listed
+// twice, one that is no free block of its list's size, or listed bytes other than freeBytes.
+func checkFreeLists(m *Memory) error {
+	m.syncFree()
+	seen := map[Ref]bool{}
+	var sum uintptr
+	add := func(ref Ref, sz uint32) error {
+		h := m.cellAt(uintptr(ref))
+		switch {
+		case seen[ref]:
+			return fmt.Errorf("free block %d is listed twice", ref)
+		case h.Tag != TagFree || h.Size != sz:
+			return fmt.Errorf("listed block %d (size %d) has tag %d, size %d", ref, sz, h.Tag, h.Size)
+		}
+		seen[ref] = true
+		sum += uintptr(sz)
+		return nil
+	}
+	for g, lst := range m.free {
+		for _, ref := range lst {
+			if err := add(ref, uint32(g)<<3); err != nil {
+				return err
+			}
+		}
+		if h := m.arenaHead(g); h != 0 {
+			for ref := *m.u32At(h); ref != 0; ref = *m.u32At(uintptr(ref) + FreeLinkOff) {
+				if err := add(Ref(ref), uint32(g)<<3); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, lst := range m.freeLarge {
+		for _, b := range lst {
+			if err := add(b.ref, b.size); err != nil {
+				return err
+			}
+		}
+	}
+	if sum != m.freeBytes {
+		return fmt.Errorf("the free lists hold %d bytes, freeBytes says %d", sum, m.freeBytes)
+	}
+	refs := slices.Sorted(maps.Keys(seen))
+	for i := 1; i < len(refs); i++ {
+		if end := uintptr(refs[i-1]) + uintptr(m.cellAt(uintptr(refs[i-1])).Size); end > uintptr(refs[i]) {
+			return fmt.Errorf("listed blocks %d and %d overlap", refs[i-1], refs[i])
 		}
 	}
 	return nil
