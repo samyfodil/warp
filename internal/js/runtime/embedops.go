@@ -255,17 +255,20 @@ func (vm *VM) IterableToArray(v value.Value) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	defer vm.holdRoots(arr)()
+	defer vm.releaseRoots(vm.holdRoots(arr))
 	return arr, vm.ForOf(v, func(x value.Value) error { return vm.opAppendElem(arr, x) })
 }
 
-// holdRoots keeps vals alive across the script a Go caller runs while it holds them, until the
-// returned func runs.
-func (vm *VM) holdRoots(vals ...value.Value) func() {
+// holdRoots keeps vals alive across the script a Go caller runs while it holds them, until
+// releaseRoots of the mark it returns.
+func (vm *VM) holdRoots(vals ...value.Value) int {
 	n := len(vm.closeRoots)
 	vm.closeRoots = append(vm.closeRoots, vals...)
-	return func() { vm.closeRoots = vm.closeRoots[:n] }
+	return n
 }
+
+// releaseRoots ends the holdRoots that returned mark, and every one made since.
+func (vm *VM) releaseRoots(mark int) { vm.closeRoots = vm.closeRoots[:mark] }
 
 // ForOf is for (const x of v) fn(x): an error from fn closes the iterator and is returned.
 func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
@@ -273,7 +276,7 @@ func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
 	if err != nil {
 		return err
 	}
-	defer vm.holdRoots(iter, next)()
+	defer vm.releaseRoots(vm.holdRoots(iter, next))
 	for {
 		if err := vm.poll(); err != nil {
 			return err
@@ -362,7 +365,7 @@ func (vm *VM) OwnPropertyNames(o value.Value, filter PropertyFilter, skipIndices
 	if err != nil {
 		return nil, err
 	}
-	defer vm.holdRoots(keys...)() // a proxy's getOwnPropertyDescriptor trap runs script while Go holds them
+	defer vm.releaseRoots(vm.holdRoots(keys...)) // a proxy's getOwnPropertyDescriptor trap runs script while Go holds them
 	out := keys[:0:0]
 	for _, k := range keys {
 		name, isString := vm.StringContent(k)

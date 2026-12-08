@@ -368,11 +368,11 @@ func (vm *VM) asyncGenRequest(this value.Value, kind int, v value.Value) (value.
 	if wasEmpty {
 		// The body runs as JS called from JS does, with the generator and the promise rooted (the queue
 		// holds the request): the builtin's hold on collection is lifted for it, as stepSync's is.
-		release := vm.holdRoots(this, prom)
+		mark := vm.holdRoots(this, prom)
 		vm.hostLifted++
 		derr := vm.driveAsyncGen(this)
 		vm.hostLifted--
-		release()
+		vm.releaseRoots(mark)
 		if derr != nil {
 			return value.Undefined, derr
 		}

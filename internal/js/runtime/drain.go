@@ -104,7 +104,8 @@ func (vm *VM) drainNative() (bool, error) {
 	vm.flushHost()
 	vm.dropIdxMemo()
 	vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
-	var st jitcore.DrainState
+	st := vm.drainState()
+	defer vm.putDrainState()
 	for {
 		arena := vm.mem.Bytes()
 		load.NoteGoroutine(arena)
@@ -114,14 +115,14 @@ func (vm *VM) drainNative() (bool, error) {
 		if !vm.iterReturnDefined {
 			st.Rejects = 1
 		}
-		r := vm.drainJobs(arena, &st)
+		r := vm.drainJobs(arena, st)
 		switch r >> 32 {
 		case jitcore.DrainEmpty:
 			return true, nil
 		case jitcore.DrainSkipped:
 			return false, nil
 		}
-		err := vm.finishDrained(uint32(r), &st, r>>32 == jitcore.DrainExited)
+		err := vm.finishDrained(uint32(r), st, r>>32 == jitcore.DrainExited)
 		vm.clearKeptObjects()
 		if err != nil || !vm.drainUnwatched() {
 			return vm.jobHead() == 0, err
@@ -272,19 +273,35 @@ func (vm *VM) startAsyncNative(genCell, promCell uint32) (bool, error) {
 	vm.flushHost()
 	savedCurrent := vm.mem.ReadUint64(mem.HdrCurrent)
 	defer vm.mem.WriteUint64(mem.HdrCurrent, savedCurrent)
-	st := jitcore.DrainState{Start: uint64(react)}
+	st := vm.drainState()
+	defer vm.putDrainState()
+	st.Start = uint64(react)
 	arena := vm.mem.Bytes()
 	load.NoteGoroutine(arena)
-	switch r := vm.drainJobs(arena, &st); r >> 32 {
+	switch r := vm.drainJobs(arena, st); r >> 32 {
 	case jitcore.DrainEmpty:
 		return true, nil
 	case jitcore.DrainSkipped:
 		vm.writeU32(genCell, value.GenNativeOff, 0)
 		return false, nil
 	default:
-		return true, vm.finishDrained(react, &st, r>>32 == jitcore.DrainExited)
+		return true, vm.finishDrained(react, st, r>>32 == jitcore.DrainExited)
 	}
 }
+
+// drainState is a cleared DrainState for a native drain at the next depth, which putDrainState gives
+// back: each depth keeps one, as a drain's handlers may drain again under it.
+func (vm *VM) drainState() *jitcore.DrainState {
+	if vm.drainDepth == len(vm.drainStates) {
+		vm.drainStates = append(vm.drainStates, new(jitcore.DrainState))
+	}
+	st := vm.drainStates[vm.drainDepth]
+	vm.drainDepth++
+	*st = jitcore.DrainState{}
+	return st
+}
+
+func (vm *VM) putDrainState() { vm.drainDepth-- }
 
 // protectedThen is DrainState.Then: the running realm's %Promise.prototype.then% while its promise
 // protector holds, else zero.

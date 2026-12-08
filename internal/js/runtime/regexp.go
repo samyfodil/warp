@@ -473,6 +473,43 @@ func (vm *VM) reInputOf(sub *reSubject, bits uint32) (*reInput, error) {
 	return in, nil
 }
 
+// reScanBuf is the input reScanInputOf converts a subject into, with the buffers it keeps for the
+// next conversion.
+type reScanBuf struct {
+	in     reInput
+	runes  []rune
+	unitAt []int
+}
+
+// reScanInputOf is reInputOf for a scan that keeps nothing of the input past its return and runs no
+// JS (reFastScan in spans mode): the input sub has, else the subject converted into vm.reScan's
+// buffers, which sub does not keep. A replace by a function of each fresh string then converts it
+// with no allocation.
+func (vm *VM) reScanInputOf(sub *reSubject, bits uint32) (*reInput, error) {
+	unicode := bits&(value.ReUnicode|value.ReUnicodeSets) != 0
+	k := 0
+	if unicode {
+		k = 1
+	}
+	if sub.dec.in[k] != nil || sub.dec.scr != nil {
+		return vm.reInputOf(sub, bits)
+	}
+	b := &vm.reScan
+	r, u, err := vm.utf16ToRunes(b.runes[:0], b.unitAt[:0], sub.units, unicode)
+	if err != nil {
+		return nil, err
+	}
+	b.runes = r
+	if u != nil {
+		b.unitAt = u
+	}
+	b.in = reInput{runes: r, unitAt: u, subj: regexp2.Subject{Runes: r, Interrupt: vm.mem.InterruptFlag()}}
+	if len(sub.bytes) == len(sub.units) {
+		b.in.subj.ASCII, b.in.subj.IsASCII = sub.bytes, true
+	}
+	return &b.in, nil
+}
+
 // reErr is the error a matcher error aborts the operation with: an interrupt becomes the run's
 // uncatchable interrupt error; a matcher reports nothing else (no match timeout is set).
 func (vm *VM) reErr(err error) error {

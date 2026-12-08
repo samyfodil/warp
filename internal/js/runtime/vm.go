@@ -600,6 +600,11 @@ type VM struct {
 	livePromCells []uint32
 	drains        []*jitcore.DrainState
 
+	// drainStates holds a DrainState for each depth of native drains (drainState), drainDepth the
+	// depth in use: a drain reuses its depth's state instead of making one, which drains keeps.
+	drainStates []*jitcore.DrainState
+	drainDepth  int
+
 	// reactArgs backs the arguments runBoundReaction calls a handler with (the reaction's bound
 	// values, then the settled value), a stack: what the handler runs nests above its window. The
 	// running reaction, a liveReacts root, keeps the values alive.
@@ -617,6 +622,7 @@ type VM struct {
 	reExecHosts []uint32
 	reLastSubj  reSubject                // the memo itself, updated in place (dec == nil: unset)
 	reScr       reScratch                // first-sight subject decode buffers (regexp.go)
+	reScan      reScanBuf                // reScanInputOf's input and buffers
 	reSubjRing  [reSubjRingN]reSubjEntry // recent short subjects, by content (regexp_fast.go)
 	reSubjNext  int
 	reSubjFree  []*reSubject  // recycled reSubjects (reSubjTake / reSubjDone)
@@ -2749,11 +2755,13 @@ func (vm *VM) drainAfterMain(res value.Value, err error) (value.Value, error) {
 		return res, err // nothing queued or outstanding: each helper below would return at once
 	}
 	held := res
-	var thrown *ThrownError
-	if errors.As(err, &thrown) {
-		held = thrown.Value
+	if err != nil {
+		var thrown *ThrownError // escapes into errors.As: made only for an error
+		if errors.As(err, &thrown) {
+			held = thrown.Value
+		}
 	}
-	defer vm.holdRoots(res, held)()
+	defer vm.releaseRoots(vm.holdRoots(res, held))
 	for {
 		if derr := vm.drainMicrotasks(); derr != nil {
 			if err == nil {

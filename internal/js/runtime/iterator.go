@@ -724,7 +724,7 @@ func (vm *VM) iterToArray(iter, next value.Value, done bool) (value.Value, error
 	if err != nil {
 		return value.Undefined, err
 	}
-	defer vm.holdRoots(arr, iter, next)()
+	defer vm.releaseRoots(vm.holdRoots(arr, iter, next))
 	for !done {
 		if err := vm.poll(); err != nil {
 			return value.Undefined, err

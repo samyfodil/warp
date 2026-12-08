@@ -664,3 +664,41 @@ Promise.resolve(5).then(x => log.push("d" + x)).then(() => log.push("e"));`
 		t.Fatalf("no hook ran after it was turned on: %s", logs[1])
 	}
 }
+
+// RunJobs over reactions and async bodies that machine code runs makes no Go allocation: each depth
+// of native drains reuses the DrainState its last drain used (drainState), which the collector reads
+// only while the drain runs (vm.drains), the roots RunJobs holds are released by mark, not by a
+// closure (holdRoots), and drainAfterMain makes errors.As's target only for an error.
+//
+// Ablate: make drainState return new(jitcore.DrainState), holdRoots return a closure again, or the
+// target unconditional; each step allocates once more.
+func TestDrainNativeReusesState(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	v := drainVM(t, `var out = 0; async function g(x) { await null; out += x; } globalThis.run = function () { for (var i = 1; i <= 3; i++) { Promise.resolve(i).then(x => { out += x; }); g(i); } };`, true, false)
+	run, err := v.getMember(v.GlobalThis().Ref(), "run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := func() {
+		if _, err := v.Call(run, value.Undefined, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step()
+	if allocs := testing.AllocsPerRun(50, step); allocs != 0 {
+		t.Errorf("a step allocated %v times, want 0", allocs)
+	}
+	if len(v.drainStates) != 1 || v.drainDepth != 0 {
+		t.Errorf("%d drain states, depth %d; want 1 at depth 0", len(v.drainStates), v.drainDepth)
+	}
+	out, err := v.getMember(v.GlobalThis().Ref(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := value.Number(52 * 12); out != want {
+		t.Fatalf("out = %v, want %v", v.ToString(out), v.ToString(want))
+	}
+}

@@ -606,11 +606,11 @@ func (vm *VM) resumeGeneratorReturn(gen value.Value, genCell uint32, retVal valu
 // the step, as forwardCall's is. Without this a generator body could not collect, and one that made
 // more garbage than the arena holds ran out of memory.
 func (vm *VM) stepSync(gen value.Value, genCell uint32, val value.Value, mode uint8) (value.Value, bool, error) {
-	release := vm.holdRoots(gen)
+	mark := vm.holdRoots(gen)
 	vm.hostLifted++
 	v, kind, err := vm.stepFrame(genCell, val, mode)
 	vm.hostLifted--
-	release()
+	vm.releaseRoots(mark)
 	return v, kind != suspendYield, err
 }
 

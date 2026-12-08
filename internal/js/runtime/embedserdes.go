@@ -230,7 +230,7 @@ func (vm *VM) OwnDataProperty(o, key value.Value) (v value.Value, isData, found 
 	if err != nil || desc == value.Undefined {
 		return value.Undefined, false, false, err
 	}
-	defer vm.holdRoots(desc)()
+	defer vm.releaseRoots(vm.holdRoots(desc))
 	if isData, err = vm.HasProperty(desc, "writable"); err != nil || !isData {
 		return value.Undefined, false, true, err
 	}

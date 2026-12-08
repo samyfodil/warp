@@ -353,7 +353,13 @@ func (vm *VM) reFastScan(rx value.Value, cell uint32, sub *reSubject, global, sp
 	}
 	sticky := bits&value.ReSticky != 0
 	unicode := bits&(value.ReUnicode|value.ReUnicodeSets) != 0
-	in, err := vm.reInputOf(sub, bits)
+	var in *reInput
+	var err error
+	if spans {
+		in, err = vm.reScanInputOf(sub, bits)
+	} else {
+		in, err = vm.reInputOf(sub, bits)
+	}
 	if err != nil {
 		return true, err
 	}
