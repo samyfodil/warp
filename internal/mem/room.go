@@ -40,30 +40,12 @@ func (m *Memory) Room(need uintptr) error {
 		m.reserveOpen = true
 		return ErrOutOfMemory
 	}
-	next := m.heapNext()
 	if m.liveHeap()+need >= m.gcNextAt && atomic.LoadUint32(&m.attnReq)&AttnGC == 0 {
 		m.SetAttention(AttnGC)
 	}
-	if next+need > m.bufferEnd() {
-		if sz, ref, ok := m.takeLABBlock(uint32(need)); ok {
-			m.installLAB(ref, sz)
-		} else {
-			if m.labEnd() != 0 {
-				if m.top+need > m.limit() {
-					m.reserveOpen = true
-					return ErrOutOfMemory
-				}
-				m.retireLAB()
-			}
-			next = m.heapNext()
-			if next+need > m.limit() {
-				m.reserveOpen = true
-				return ErrOutOfMemory
-			}
-			if next+need > uintptr(len(m.mem)) && !m.grow(next+need) {
-				m.reserveOpen = true
-				return ErrOutOfMemory
-			}
+	if m.heapNext()+need > m.bufferEnd() {
+		if err := m.roomBuffer(need); err != nil {
+			return err
 		}
 	}
 	if m.allocBlack {
@@ -82,6 +64,51 @@ func (m *Memory) Room(need uintptr) error {
 		return nil
 	}
 	m.setHeapLimit(m.bufferEnd())
+	return nil
+}
+
+// roomBuffer makes the allocation buffer one that holds need bytes: a free block that does, or the
+// tail, grown. A lazy sweep under way frees more blocks first, as for an allocation in Go (alloc): a
+// chunk at a time, allocSweepChunks of them, then the whole sweep when the frontier has no room for
+// need. Failing with garbage the sweep had yet to free left a kernel's large string out of memory in
+// a 16 MB arena whose sweep had covered a fifth of its span.
+func (m *Memory) roomBuffer(need uintptr) error {
+	for chunks := 0; ; chunks++ {
+		if sz, ref, ok := m.takeLABBlock(uint32(need)); ok {
+			m.installLAB(ref, sz)
+			return nil
+		}
+		switch {
+		case !m.sw.on || chunks >= allocSweepChunks && m.frontier()+need <= m.limit():
+			return m.roomTail(need)
+		case chunks < allocSweepChunks:
+			if m.sweepLazy(m.sw.at + sweepChunk) {
+				m.endLazySweep()
+			}
+		default:
+			m.FinishSweep()
+		}
+	}
+}
+
+// roomTail makes the tail the allocation buffer, its backing grown to hold need bytes.
+func (m *Memory) roomTail(need uintptr) error {
+	if m.labEnd() != 0 {
+		if m.top+need > m.limit() {
+			m.reserveOpen = true
+			return ErrOutOfMemory
+		}
+		m.retireLAB()
+	}
+	next := m.heapNext()
+	if next+need > m.limit() {
+		m.reserveOpen = true
+		return ErrOutOfMemory
+	}
+	if next+need > uintptr(len(m.mem)) && !m.grow(next+need) {
+		m.reserveOpen = true
+		return ErrOutOfMemory
+	}
 	return nil
 }
 

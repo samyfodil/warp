@@ -196,7 +196,9 @@ With incremental collection on (`SetIncremental` turns on both), a full collecti
 - **Chunks.** The sweep walks the copy behind a cursor, from the sealed prefix to the last live
   cell, as `sweepBitmap` walks the marks: the allocator's slow path sweeps up to
   `allocSweepChunks` chunks for a cell before the frontier serves it, and the whole sweep when the
-  frontier has no room; the runtimes' safe points step it where the pressure asks for a collection
+  frontier has no room, and `Room` does the same for the inline allocators' bytes (a kernel's large
+  string ran out of memory in a 16 MB arena whose sweep had covered a fifth of its span, test
+  `TestLazySweepRoom`); the runtimes' safe points step it where the pressure asks for a collection
   (`SweepStep`, `markStepNs` at the measured sweeping speed, the next step `markStepAlloc` later). A
   chunk never moves the frontier: an inline allocator parked at a service exit may own cells past it.
 - **Steps by allocation.** What a chunk frees lowers the trigger as much, so a step comes every

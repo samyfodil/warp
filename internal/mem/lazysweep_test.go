@@ -330,3 +330,40 @@ func TestLazySweepTriggerFromLive(t *testing.T) {
 		t.Fatalf("the lazy sweep's trigger is %d, the eager one's %d", lazy.m.gcNextAt, eager.m.gcNextAt)
 	}
 }
+
+// Room for more than the frontier has left comes, during a lazy sweep, from the garbage the sweep has
+// yet to free, as an allocation in Go does: a kernel's large string asked for it in a 16 MB arena
+// whose sweep had covered a fifth of its span, and ran out of memory.
+//
+// Ablate: return roomTail(need) at once in roomBuffer — ErrOutOfMemory.
+func TestLazySweepRoom(t *testing.T) {
+	m := New(8<<20, 1<<12)
+	var live []Ref
+	for range 2 * sweepChunk / 56 {
+		live = append(live, mustAlloc(t, m, 1, 48))
+	}
+	for range 3 << 20 / 56 {
+		mustAlloc(t, m, 1, 48)
+	}
+	for m.frontier() < 7<<20 {
+		live = append(live, mustAlloc(t, m, 1, 48))
+	}
+	m.BeginCollection()
+	for _, r := range live {
+		m.Mark(r)
+	}
+	m.lazySweep = true
+	m.Sweep()
+	if !m.Sweeping() {
+		t.Fatal("no lazy sweep")
+	}
+	front := m.frontier()
+	const need = 2 << 20
+	if err := m.Room(need); err != nil {
+		t.Fatal(err)
+	}
+	if next, end := m.heapNext(), m.bufferEnd(); next+need > end || m.frontier() != front {
+		t.Fatalf("room for %d: buffer [%d, %d), frontier %d, was %d", need, next, end, m.frontier(), front)
+	}
+	m.FinishSweep()
+}
