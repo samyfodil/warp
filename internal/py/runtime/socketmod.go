@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -33,6 +34,32 @@ const (
 	skProto
 	skTimeout // nanoseconds; -1 for none (blocking), 0 for non-blocking
 )
+
+// recvBufs holds the buffers a receive reads into before it copies their bytes into the arena. A
+// receive may wait with the GIL let go, so two threads may each hold one at once.
+var recvBufs sync.Pool
+
+// recvBufKeep is the largest buffer recvBufs keeps.
+const recvBufKeep = 1 << 20
+
+// recvBuf is a buffer of n bytes, which putRecvBuf gives back.
+func recvBuf(n int) *[]byte {
+	if p, ok := recvBufs.Get().(*[]byte); ok && cap(*p) >= n {
+		*p = (*p)[:n]
+		return p
+	}
+	b := make([]byte, n)
+	return &b
+}
+
+func putRecvBuf(p *[]byte) {
+	if cap(*p) <= recvBufKeep {
+		recvBufs.Put(p)
+	}
+}
+
+// viewString is b as a string without a copy, for a callee that copies it (newBytes).
+func viewString(b []byte) string { return unsafe.String(unsafe.SliceData(b), len(b)) }
 
 func (r *Runtime) sockSelf(v Value, name string) (mem.Ref, error) {
 	if st, k, ok := r.ioKind(v); ok && k == ioSocket {
@@ -1182,24 +1209,26 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		buf := make([]byte, size)
-		got, _, err := recvfrom(r, st, buf, flags, false)
+		buf := recvBuf(size)
+		defer putRecvBuf(buf)
+		got, _, err := recvfrom(r, st, *buf, flags, false)
 		if err != nil {
 			return Value{}, err
 		}
-		return r.newBytes(string(buf[:got]))
+		return r.newBytes(viewString((*buf)[:got]))
 	})
 	meth("recvfrom", func(r *Runtime, self Value, st mem.Ref, args []Value) (Value, error) {
 		size, flags, err := recvArgs(r, "recvfrom", args)
 		if err != nil {
 			return Value{}, err
 		}
-		buf := make([]byte, size)
-		got, from, err := recvfrom(r, st, buf, flags, true)
+		buf := recvBuf(size)
+		defer putRecvBuf(buf)
+		got, from, err := recvfrom(r, st, *buf, flags, true)
 		if err != nil {
 			return Value{}, err
 		}
-		b, err := r.newBytes(string(buf[:got]))
+		b, err := r.newBytes(viewString((*buf)[:got]))
 		if err != nil {
 			return Value{}, err
 		}
@@ -1254,13 +1283,14 @@ func init() {
 				}
 				return Value{}, raise("ValueError", "nbytes is greater than the length of the buffer")
 			}
-			buf := make([]byte, nbytes)
-			got, from, err := recvfrom(r, st, buf, flags, nm == "recvfrom_into")
+			buf := recvBuf(nbytes)
+			defer putRecvBuf(buf)
+			got, from, err := recvfrom(r, st, *buf, flags, nm == "recvfrom_into")
 			if err != nil {
 				return Value{}, err
 			}
 			if got > 0 {
-				if err := r.structWriteAt(a[0], 0, buf[:got]); err != nil {
+				if err := r.structWriteAt(a[0], 0, (*buf)[:got]); err != nil {
 					return Value{}, err
 				}
 			}

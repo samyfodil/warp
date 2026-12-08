@@ -530,7 +530,7 @@ func init() {
 		if n < 0 {
 			return r.callMethod(args[0], "readall")
 		}
-		b, err := r.newByteArray(string(make([]byte, n)))
+		b, err := r.newByteArrayN(n)
 		if err != nil {
 			return Value{}, err
 		}
@@ -543,11 +543,18 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		m, _ := r.int64Of(k)
-		if m < 0 || int(m) > n {
-			return Value{}, raise("ValueError", "readinto returned %d outside buffer size %d", m, n)
+		m, fits := r.int64Of(k)
+		ba := mem.Ref(b.Payload)
+		switch {
+		case !fits:
+			return Value{}, raise("ValueError", "cannot fit 'int' into an index-sized integer")
+		case m < 0:
+			return Value{}, raise("SystemError", "Negative size passed to PyBytes_FromStringAndSize")
+		case m > int64(r.baLen(ba)):
+			// CPython reads past the buffer here.
+			return Value{}, raise("ValueError", "readinto returned %d outside buffer size %d", m, r.baLen(ba))
 		}
-		return r.newBytes(string(r.baSlice(mem.Ref(b.Payload), 0, int(m))))
+		return r.newBytesPrefix(ba, int(m))
 	})
 	ioDef("_RawIOBase", "readall", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("readall", args, 1, 1); err != nil {
@@ -626,11 +633,8 @@ func init() {
 
 // iobaseIsClosed is whether close() has run: the __IOBase_closed attribute, as C reads it.
 func (r *Runtime) iobaseIsClosed(self Value) (bool, error) {
-	v, err := r.getAttr(self, "__IOBase_closed")
-	if err != nil {
-		if r.errIs(err, "AttributeError") {
-			return false, nil
-		}
+	v, ok, err := r.lookupAttr(self, "__IOBase_closed")
+	if err != nil || !ok {
 		return false, err
 	}
 	return r.truth(v)

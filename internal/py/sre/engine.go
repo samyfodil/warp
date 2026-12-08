@@ -36,18 +36,29 @@ type State[T Char] struct {
 
 // NewState starts a match of a pattern with groups groups over str[start:end].
 func NewState[T Char](str []T, start, end, groups int) *State[T] {
-	if start < 0 {
-		start = 0
-	} else if start > len(str) {
-		start = len(str)
-	}
-	if end < 0 {
-		end = 0
-	} else if end > len(str) {
-		end = len(str)
-	}
-	return &State[T]{Str: str, Start: start, End: end, Ptr: start, Mark: make([]int, 2*groups), LastMark: -1, LastIndex: -1}
+	s := new(State[T])
+	s.Init(str, start, end, groups)
+	return s
 }
+
+// Init starts a new match in s, as NewState does. It keeps s's Interrupted and Limit, and the room
+// its stacks have grown.
+func (s *State[T]) Init(str []T, start, end, groups int) {
+	start = min(max(start, 0), len(str))
+	end = min(max(end, 0), len(str))
+	mark := s.Mark
+	if cap(mark) < 2*groups {
+		mark = make([]int, 2*groups)
+	} else {
+		mark = mark[:2*groups]
+		clear(mark)
+	}
+	*s = State[T]{Str: str, Start: start, End: end, Ptr: start, Mark: mark, LastMark: -1, LastIndex: -1,
+		data: s.data[:0], ctxs: s.ctxs[:0], Interrupted: s.Interrupted, Limit: s.Limit}
+}
+
+// Room is how many entries s's stacks hold room for.
+func (s *State[T]) Room() int { return cap(s.data) + cap(s.ctxs) }
 
 // Reset clears the marks and repeats between two matches (state_reset).
 func (s *State[T]) Reset() {

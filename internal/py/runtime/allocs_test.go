@@ -100,6 +100,34 @@ def attrnames(n):
         hasattr(c, "absent")
         getattr(c, "absent", None)
         hasattr(c, "m")
+
+import io
+import re
+word = re.compile(r"(?P<w>[a-z]+)(\d*)")
+
+def regex(n):
+    for i in range(n):
+        m = word.search("--xyz12")
+        m.group(1)
+        m.start("w")
+        m.end(2)
+        m.lastindex
+        word.match("abc")
+        word.fullmatch("9")
+
+class Raw(io.RawIOBase):
+    def readinto(self, b):
+        return 0
+
+def genloop(n):
+    for x in (i for i in range(n)):
+        pass
+
+def ioclosed(n):
+    raw = Raw()  # open: one made at module level is closed when the module's run ends
+    for i in range(n):
+        if raw.closed:
+            raise RuntimeError("closed")
 `
 
 func allocsRuntime(t *testing.T) *Runtime {
@@ -332,5 +360,35 @@ func TestHandlersAtAllocatesNothing(t *testing.T) {
 	run()
 	if got := testing.AllocsPerRun(50, run); got != 0 {
 		t.Errorf("%v allocations", got)
+	}
+}
+
+// A pattern is decoded once, its engine runs are kept and a match is read in place, so matching
+// makes no Go garbage; an I/O object's closed reads the flag quietly, as _PyObject_LookupAttr does,
+// with no AttributeError made when it is not set; and a generator's yield signals with the
+// thread's one signal.
+//
+// Ablate: srePattern decodes the pattern on every call (no srePats), sreDone keeps no run, sreMDone
+// keeps no match, sreArgs fills a slice made per call, iobaseIsClosed reads the flag with getAttr,
+// or yielded takes the address of its argument (&y); each loop allocates per iteration.
+func TestRegexIOAndYieldAllocateNothingPerIteration(t *testing.T) {
+	r := allocsRuntime(t)
+	const n = 200
+	for _, name := range []string{"regex", "ioclosed", "genloop"} {
+		t.Run(name, func(t *testing.T) {
+			fn, err := r.globalGet(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := []Value{{Kind: model.KInt, Payload: n}}
+			run := func() {
+				if _, err := r.Call(fn, args, nil, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := testing.AllocsPerRun(10, run); got > n/10 {
+				t.Errorf("%v allocations for %d iterations", got, n)
+			}
+		})
 	}
 }

@@ -62,33 +62,67 @@ func (r *Runtime) newBytesKind(kind uint64, s string) (Value, error) {
 	return r.newBytes(s)
 }
 
-// baStore replaces a bytearray's content: in its buffer when it fits, else in a new one with at
-// least twice the room.
+// newByteArrayN makes bytearray(n): n zero bytes, made in the arena.
+func (r *Runtime) newByteArrayN(n int) (Value, error) {
+	obj, err := r.heap.NewObject(value.ObjEntriesOff, 0)
+	if err != nil {
+		return Value{}, err
+	}
+	v := r.held(Value{Kind: model.KByteArray, Payload: uint64(obj)})
+	_, err = r.baSized(mem.Ref(obj), n)
+	return v, err
+}
+
+// newBytesPrefix makes a bytes of a bytearray's first n bytes, copied within the arena.
+func (r *Runtime) newBytesPrefix(ba mem.Ref, n int) (Value, error) {
+	if n == 0 {
+		return r.newBytes("")
+	}
+	ref, err := r.m.AllocStringN(value.TagString, uint32(n), uint32(n))
+	if err != nil {
+		return Value{}, err
+	}
+	copy(r.m.StringBytes(ref), r.m.Body(r.baData(ba))[value.ABDataOff:value.ABDataOff+n])
+	return r.held(Value{Kind: model.KBytes, Payload: uint64(ref)}), nil
+}
+
+// baStore replaces a bytearray's content.
 func (r *Runtime) baStore(ref mem.Ref, s string) error {
+	d, err := r.baSized(ref, len(s))
+	if err != nil {
+		return err
+	}
+	copy(r.m.Body(d)[value.ABDataOff:], s)
+	return nil
+}
+
+// baSized gives a bytearray n bytes of content, in its buffer when they fit, else in a new one with
+// at least twice the room, and returns the buffer. Writing them is the caller's: a new buffer's are
+// zero, the old buffer's what they were.
+func (r *Runtime) baSized(ref mem.Ref, n int) (mem.Ref, error) {
 	d := r.baData(ref)
-	if d != 0 && len(s) != int(r.m.ReadU32(d, value.ABByteLenOff)) {
+	if d != 0 && n != int(r.m.ReadU32(d, value.ABByteLenOff)) {
 		if err := r.resizeCheck(Value{Kind: model.KByteArray, Payload: uint64(ref)}); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	room := 0
 	if d != 0 {
 		room = int(r.m.ReadU32(d, value.ABMaxByteLenOff))
 	}
-	if d == 0 || len(s) > room {
-		room = max(len(s), 2*room, 8)
+	if d == 0 || n > room {
+		room = max(n, 2*room, 8)
 		nd, err := r.m.Alloc(value.TagArrayBuffer, uint32(value.ABDataOff+room))
 		if err != nil {
-			return err
+			return 0, err
 		}
 		r.m.WriteU32(nd, value.ABFlagsOff, value.ABResizable)
 		r.m.WriteU32(nd, value.ABMaxByteLenOff, uint32(room))
 		r.heap.SetInternal(uint32(ref), uint32(nd))
 		d = nd
 	}
-	copy(r.m.Body(d)[value.ABDataOff:], s)
-	r.m.WriteU32(d, value.ABByteLenOff, uint32(len(s)))
-	return nil
+	r.m.WriteU32(d, value.ABByteLenOff, uint32(n))
+	return d, nil
 }
 
 // baLen is a bytearray's length.

@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"slices"
+
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -91,7 +93,8 @@ func (r *Runtime) collectGarbage(g []mem.Ref) {
 		zzCycleTrace(r, "garbage after finalizers", g)
 	}
 	if r.gcs.debug&gcDebugSaveAll != 0 && r.gcs.garbage.Kind != 0 {
-		kinds := r.kindsWithin(all)
+		kinds := map[mem.Ref]uint64{}
+		r.kindsWithin(all, kinds)
 		for _, c := range g {
 			if k, ok := kinds[c]; ok && r.listAppend(mem.Ref(r.gcs.garbage.Payload), Value{Kind: k, Payload: uint64(c)}) != nil {
 				break
@@ -167,26 +170,38 @@ func liveCounted(w uint64) bool {
 	return w&(rcDead|rcImmortal) == 0 && (w >= rcOne || w&(rcZero|rcWeak|rcFinalizer) != 0)
 }
 
-// unreachableFinalizers is the objects of U with a finalizer that has not run, in heap order.
+// unreachableFinalizers is the objects of U with a finalizer that has not run, in heap order. Their
+// values come from the finalizer lists, which it reads only when U holds one.
 func (r *Runtime) unreachableFinalizers(u []mem.Ref) []Value {
-	due := map[mem.Ref]Value{}
+	due := r.finDue[:0]
+	for _, c := range u {
+		if *r.m.CellPrefixWord(c)&(rcFinalizer|rcFinalized|rcDead) == rcFinalizer {
+			due = append(due, c)
+		}
+	}
+	r.finDue = due
+	if len(due) == 0 {
+		return nil
+	}
+	if !slices.IsSorted(due) {
+		slices.Sort(due)
+	}
+	out := make([]Value, len(due))
 	for _, l := range []weakList{r.delFinList, r.agFinList} {
 		if l.cell == 0 {
 			continue
 		}
 		for i := range l.n {
-			if o := r.elemAt(l.cell, i); !o.IsMissing() {
-				due[mem.Ref(o.Payload)] = o
+			o := r.elemAt(l.cell, i)
+			if o.IsMissing() {
+				continue
+			}
+			if j, ok := slices.BinarySearch(due, mem.Ref(o.Payload)); ok {
+				out[j] = o
 			}
 		}
 	}
-	var out []Value
-	for _, c := range u {
-		if v, ok := due[c]; ok && *r.m.CellPrefixWord(c)&(rcFinalizer|rcFinalized|rcDead) == rcFinalizer {
-			out = append(out, v)
-		}
-	}
-	return out
+	return slices.DeleteFunc(out, func(v Value) bool { return v.Payload == 0 })
 }
 
 // garbageOf is what of set nothing outside it references, by counts: a member whose count exceeds
@@ -278,13 +293,16 @@ type gcScratch struct {
 // killGroup is the death of objects that only reference each other: each dies, its weak references
 // clear, and each lets go of what it references outside the group.
 func (r *Runtime) killGroup(g []mem.Ref) {
-	in := make(map[mem.Ref]bool, len(g))
+	gm := r.takeGroupMaps()
+	defer r.putGroupMaps(gm)
+	in := gm.in
 	for _, c := range g {
 		in[c] = true
 	}
 	// A view among them releases its export first, as memory_dealloc does; a member is a view when
 	// the others hold it as one.
-	for c, k := range r.kindsWithin(g) {
+	r.kindsWithin(g, gm.kinds)
+	for c, k := range gm.kinds {
 		switch {
 		case !in[c]:
 		case k == model.KMemView:
@@ -320,9 +338,36 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 	}
 }
 
-// kindsWithin is the kind each member of set is referenced by from the others.
-func (r *Runtime) kindsWithin(set []mem.Ref) map[mem.Ref]uint64 {
-	kinds := map[mem.Ref]uint64{}
+// groupMaps are a dying group's members and the kinds they are referenced by (killGroup), kept on
+// the Runtime for the next group.
+type groupMaps struct {
+	in    map[mem.Ref]bool
+	kinds map[mem.Ref]uint64
+}
+
+// groupMapsKeep is the most members of a group whose maps are kept: clearing a map costs its size.
+const groupMapsKeep = 1 << 12
+
+func (r *Runtime) takeGroupMaps() *groupMaps {
+	if n := len(r.groupFree); n > 0 {
+		gm := r.groupFree[n-1]
+		r.groupFree = r.groupFree[:n-1]
+		return gm
+	}
+	return &groupMaps{in: map[mem.Ref]bool{}, kinds: map[mem.Ref]uint64{}}
+}
+
+func (r *Runtime) putGroupMaps(gm *groupMaps) {
+	if len(gm.in) > groupMapsKeep || len(gm.kinds) > groupMapsKeep {
+		return
+	}
+	clear(gm.in)
+	clear(gm.kinds)
+	r.groupFree = append(r.groupFree, gm)
+}
+
+// kindsWithin puts in kinds the kind each member of set is referenced by from the others.
+func (r *Runtime) kindsWithin(set []mem.Ref, kinds map[mem.Ref]uint64) {
 	note := func(x value.Value) {
 		if k, ok := counted(x); ok {
 			kinds[k] = x.Kind
@@ -331,7 +376,6 @@ func (r *Runtime) kindsWithin(set []mem.Ref) map[mem.Ref]uint64 {
 	for _, c := range set {
 		r.forChildrenV(c, note)
 	}
-	return kinds
 }
 
 // isFuncObject says whether the cell at c is a function object: an object whose internal cell is a

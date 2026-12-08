@@ -36,7 +36,11 @@ const (
 	spGroupindex
 	spIndexgroup
 	spIsbytes
+	spSerial // the pattern's number, under which its decoded form is kept (srePats)
 )
+
+// srePatsKeep is the most decoded patterns kept; past it they are dropped and decoded again as used.
+const srePatsKeep = 1 << 12
 
 const (
 	smPattern = iota
@@ -111,12 +115,20 @@ var classGetitemAlias, srePatternHash int
 
 // sreState reads an object's private state tuple, checking its class.
 func (r *Runtime) sreState(v Value, key, what string) ([]Value, error) {
+	t, err := r.sreStateTuple(v, key, what)
+	if err != nil {
+		return nil, err
+	}
+	return r.tupleItems(t), nil
+}
+
+func (r *Runtime) sreStateTuple(v Value, key, what string) (Value, error) {
 	if v.Kind == model.KObj {
 		if cell, off, ok := r.privateEntry(mem.Ref(v.Payload), key); ok {
-			return r.tupleItems(r.heap.EntryRaw(cell, off)), nil
+			return r.heap.EntryRaw(cell, off), nil
 		}
 	}
-	return nil, raise("TypeError", "descriptor requires a '%s' object but received '%s'", what, r.typeName(v))
+	return Value{}, raise("TypeError", "descriptor requires a '%s' object but received '%s'", what, r.typeName(v))
 }
 
 func (r *Runtime) sreSetState(obj Value, key string, items []Value) error {
@@ -204,42 +216,99 @@ type srePat struct {
 	indexgroup Value
 }
 
+// srePattern is pattern v decoded: decoded once, as a pattern never changes, and kept under its
+// serial. A pattern that dies takes its serial with it, so another one made where it was is
+// decoded anew.
 func (r *Runtime) srePattern(v Value) (*srePat, error) {
-	st, err := r.sreState(v, pkSrePattern, "re.Pattern")
+	t, err := r.sreStateTuple(v, pkSrePattern, "re.Pattern")
 	if err != nil {
 		return nil, err
 	}
-	cb := r.bytesOf(st[spCode])
+	serial := int64(r.tupleAt(mem.Ref(t.Payload), spSerial).Payload)
+	if p := r.srePats[serial]; p != nil {
+		return p, nil
+	}
+	st := r.tupleItems(t)
+	cb := r.m.ViewString(mem.Ref(st[spCode].Payload))
 	code := make([]uint32, len(cb)/4)
 	for i := range code {
 		code[i] = binary.LittleEndian.Uint32([]byte(cb[4*i : 4*i+4]))
 	}
-	return &srePat{obj: v, st: st, code: code, groups: int(int64(st[spGroups].Payload)), isBytes: int(int64(st[spIsbytes].Payload)),
-		flags: int64(st[spFlags].Payload), groupindex: st[spGroupindex], indexgroup: st[spIndexgroup]}, nil
+	p := &srePat{obj: v, st: st, code: code, groups: int(int64(st[spGroups].Payload)), isBytes: int(int64(st[spIsbytes].Payload)),
+		flags: int64(st[spFlags].Payload), groupindex: st[spGroupindex], indexgroup: st[spIndexgroup]}
+	if r.srePats == nil || len(r.srePats) >= srePatsKeep {
+		r.srePats = make(map[int64]*srePat)
+	}
+	r.srePats[serial] = p
+	return p, nil
 }
 
-// sreRun is one engine run over text, of the byte or the code point width.
+// sreRun is one engine run over text, of the byte or the code point width. Runs and the states they
+// made are kept for the next match (sreDone).
 type sreRun struct {
-	b *sre.State[byte]
-	u *sre.State[rune]
+	b     *sre.State[byte]
+	u     *sre.State[rune]
+	keptB *sre.State[byte]
+	keptU *sre.State[rune]
+}
+
+// sreTextFits checks that text t is of pattern p's kind, str or bytes.
+func sreTextFits(p *srePat, t sreText) error {
+	if t.isBytes && p.isBytes == 0 {
+		return raise("TypeError", "cannot use a string pattern on a bytes-like object")
+	}
+	if !t.isBytes && p.isBytes > 0 {
+		return raise("TypeError", "cannot use a bytes pattern on a string-like object")
+	}
+	return nil
+}
+
+// sreRunRoom is the most stack entries a kept state holds room for.
+const sreRunRoom = 1 << 14
+
+// sreDone ends run x, keeping it for the next.
+func (r *Runtime) sreDone(x *sreRun) {
+	x.b, x.u = nil, nil
+	if x.keptB != nil {
+		x.keptB.Str = nil
+		if x.keptB.Room() > sreRunRoom {
+			x.keptB = nil
+		}
+	}
+	if x.keptU != nil {
+		x.keptU.Str = nil
+		if x.keptU.Room() > sreRunRoom {
+			x.keptU = nil
+		}
+	}
+	r.sreRuns = append(r.sreRuns, x)
 }
 
 func (r *Runtime) sreNewRun(p *srePat, t sreText, pos, endpos int) (*sreRun, error) {
-	if t.isBytes && p.isBytes == 0 {
-		return nil, raise("TypeError", "cannot use a string pattern on a bytes-like object")
+	if err := sreTextFits(p, t); err != nil {
+		return nil, err
 	}
-	if !t.isBytes && p.isBytes > 0 {
-		return nil, raise("TypeError", "cannot use a bytes pattern on a string-like object")
+	var x *sreRun
+	if n := len(r.sreRuns); n > 0 {
+		x = r.sreRuns[n-1]
+		r.sreRuns = r.sreRuns[:n-1]
+	} else {
+		x = new(sreRun)
 	}
-	limit := r.opts.MemCap / 32
 	if t.rs != nil {
-		s := sre.NewState(t.rs, pos, endpos, p.groups)
-		s.Interrupted, s.Limit = r.m.InterruptRequested, limit
-		return &sreRun{u: s}, nil
+		if x.keptU == nil {
+			x.keptU = &sre.State[rune]{Interrupted: r.m.InterruptRequested, Limit: r.opts.MemCap / 32}
+		}
+		x.u = x.keptU
+		x.u.Init(t.rs, pos, endpos, p.groups)
+		return x, nil
 	}
-	s := sre.NewState(t.b, pos, endpos, p.groups)
-	s.Interrupted, s.Limit = r.m.InterruptRequested, limit
-	return &sreRun{b: s}, nil
+	if x.keptB == nil {
+		x.keptB = &sre.State[byte]{Interrupted: r.m.InterruptRequested, Limit: r.opts.MemCap / 32}
+	}
+	x.b = x.keptB
+	x.b.Init(t.b, pos, endpos, p.groups)
+	return x, nil
 }
 
 // fields gives the run's state through one view: start, end, ptr, marks, lastmark, lastindex.
@@ -326,7 +395,13 @@ func (r *Runtime) sreNewMatch(p *srePat, x *sreRun, string Value, pos, endpos in
 	if status == 0 {
 		return None, nil
 	}
-	marks := make([]Value, 2*(p.groups+1))
+	var buf [32]Value
+	var marks []Value
+	if n := 2 * (p.groups + 1); n <= len(buf) {
+		marks = buf[:n]
+	} else {
+		marks = make([]Value, n)
+	}
 	marks[0], marks[1] = Int(int64(x.start())), Int(int64(x.ptr()))
 	m, lastmark, lastindex := x.marks()
 	for i, j := 0, 0; i < p.groups; i, j = i+1, j+2 {
@@ -357,23 +432,23 @@ func (r *Runtime) sreNewMatch(p *srePat, x *sreRun, string Value, pos, endpos in
 }
 
 // sreArgs parses (string, pos=0, endpos=sys.maxsize) after self.
-func (r *Runtime) sreArgs(fn string, args []Value, kwn []string, kwv []Value, names ...string) ([]Value, error) {
-	out := make([]Value, len(names))
+// sreArgs fills out, one slot per name, from the positional and keyword arguments.
+func (r *Runtime) sreArgs(out []Value, fn string, args []Value, kwn []string, kwv []Value, names ...string) error {
 	if len(args) > len(names) {
-		return nil, raise("TypeError", "%s() takes at most %d arguments (%d given)", fn, len(names), len(args))
+		return raise("TypeError", "%s() takes at most %d arguments (%d given)", fn, len(names), len(args))
 	}
 	copy(out, args)
 	for i, k := range kwn {
 		j := indexOf(names, k)
 		if j < 0 {
-			return nil, raise("TypeError", "%s() got an unexpected keyword argument '%s'", fn, k)
+			return raise("TypeError", "%s() got an unexpected keyword argument '%s'", fn, k)
 		}
 		if out[j].Kind != 0 {
-			return nil, raise("TypeError", "argument for %s() given by name ('%s') and position (%d)", fn, k, j+1)
+			return raise("TypeError", "argument for %s() given by name ('%s') and position (%d)", fn, k, j+1)
 		}
 		out[j] = kwv[i]
 	}
-	return out, nil
+	return nil
 }
 
 func (r *Runtime) sreSsize(v Value, dflt int) (int, error) {
@@ -392,7 +467,8 @@ func (r *Runtime) sreSsize(v Value, dflt int) (int, error) {
 
 // sreStringArgs is (string, pos, endpos) of a matching method.
 func (r *Runtime) sreStringArgs(fn string, args []Value, kwn []string, kwv []Value) (Value, int, int, error) {
-	a, err := r.sreArgs(fn, args, kwn, kwv, "string", "pos", "endpos")
+	var a [3]Value
+	err := r.sreArgs(a[:], fn, args, kwn, kwv, "string", "pos", "endpos")
 	if err != nil {
 		return Value{}, 0, 0, err
 	}
@@ -462,6 +538,7 @@ func init() {
 			if err != nil {
 				return Value{}, err
 			}
+			defer r.sreDone(x)
 			var st int
 			if search {
 				st, err = x.search(p.code)
@@ -490,6 +567,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
+		defer r.sreDone(x)
 		var out []Value
 		for x.start() <= x.end() {
 			x.prepare()
@@ -534,7 +612,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		if _, err := r.sreNewRun(p, t, pos, endpos); err != nil {
+		if err := sreTextFits(p, t); err != nil {
 			return Value{}, err
 		}
 		cls, err := r.sreClass("SRE_Scanner")
@@ -564,7 +642,8 @@ func init() {
 		return r.call(Value{Kind: model.KBuiltin, Payload: uint64(globalBuiltins["iter"])}, []Value{search, None})
 	})
 	pm("split", func(r *Runtime, p *srePat, args []Value, kwn []string, kwv []Value) (Value, error) {
-		a, err := r.sreArgs("split", args, kwn, kwv, "string", "maxsplit")
+		var a [2]Value
+		err := r.sreArgs(a[:], "split", args, kwn, kwv, "string", "maxsplit")
 		if err != nil {
 			return Value{}, err
 		}
@@ -584,6 +663,7 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
+		defer r.sreDone(x)
 		var out []Value
 		n, last := 0, x.start()
 		for maxsplit == 0 || n < maxsplit {
@@ -620,7 +700,8 @@ func init() {
 	})
 	subx := func(name string, subn bool) {
 		pm(name, func(r *Runtime, p *srePat, args []Value, kwn []string, kwv []Value) (Value, error) {
-			a, err := r.sreArgs(name, args, kwn, kwv, "repl", "string", "count")
+			var a [3]Value
+			err := r.sreArgs(a[:], name, args, kwn, kwv, "repl", "string", "count")
 			if err != nil {
 				return Value{}, err
 			}
@@ -848,7 +929,8 @@ func (r *Runtime) sreCompile(a []Value) (Value, error) {
 		return Value{}, err
 	}
 	r.hold(obj)
-	return obj, r.sreSetState(obj, pkSrePattern, []Value{pattern, Int(f), cb, Int(g), gi, ig, Int(int64(isBytes))})
+	r.sreSerial++
+	return obj, r.sreSetState(obj, pkSrePattern, []Value{pattern, Int(f), cb, Int(g), gi, ig, Int(int64(isBytes)), Int(r.sreSerial)})
 }
 
 // srePatternRepr is pattern_repr: re.compile(pattern[, flags]), re.UNICODE left out of a str

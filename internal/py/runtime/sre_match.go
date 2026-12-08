@@ -10,31 +10,51 @@ import (
 
 // re.Match, the scanner, sub/subn and replacement templates, as sre.c's.
 
+// sreM is a match, read in place: its state tuple and its marks tuple, which the match holds.
 type sreM struct {
+	r       *Runtime
 	obj     Value
-	st      []Value
+	st      mem.Ref
 	pattern *srePat
-	marks   []int64
+	marks   mem.Ref
+	n       int // the marks' count
 }
 
 func (r *Runtime) sreMatch(v Value) (*sreM, error) {
-	st, err := r.sreState(v, pkSreMatch, "re.Match")
+	t, err := r.sreStateTuple(v, pkSreMatch, "re.Match")
 	if err != nil {
 		return nil, err
 	}
-	p, err := r.srePattern(st[smPattern])
+	st := mem.Ref(t.Payload)
+	p, err := r.srePattern(r.tupleAt(st, smPattern))
 	if err != nil {
 		return nil, err
 	}
-	ms := r.tupleItems(st[smMarks])
-	marks := make([]int64, len(ms))
-	for i, m := range ms {
-		marks[i] = int64(m.Payload)
+	marks := mem.Ref(r.tupleAt(st, smMarks).Payload)
+	var m *sreM
+	if n := len(r.sreMs); n > 0 {
+		m = r.sreMs[n-1]
+		r.sreMs = r.sreMs[:n-1]
+	} else {
+		m = new(sreM)
 	}
-	return &sreM{obj: v, st: st, pattern: p, marks: marks}, nil
+	*m = sreM{r: r, obj: v, st: st, pattern: p, marks: marks, n: r.tupleLen(marks)}
+	return m, nil
 }
 
-func (m *sreM) groups() int { return len(m.marks) / 2 }
+// sreMDone ends a use of m that sreMatch began, keeping it for the next.
+func (r *Runtime) sreMDone(m *sreM) {
+	*m = sreM{}
+	r.sreMs = append(r.sreMs, m)
+}
+
+// at is the match's state slot i.
+func (m *sreM) at(i int) Value { return m.r.tupleAt(m.st, i) }
+
+// mark is mark i: a group's start (even) or end (odd), -1 when it did not match.
+func (m *sreM) mark(i int) int64 { return int64(m.r.tupleAt(m.marks, i).Payload) }
+
+func (m *sreM) groups() int { return m.n / 2 }
 
 // index is match_getindex: a group by number or name, IndexError when there is none.
 func (r *Runtime) sreGroupIndex(m *sreM, g Value) (int, error) {
@@ -71,15 +91,15 @@ func (r *Runtime) sreGroupIndex(m *sreM, g Value) (int, error) {
 
 // slice is match_getslice_by_index: the group's text, def when it did not take part.
 func (r *Runtime) sreMatchSlice(m *sreM, index int, def Value) (Value, error) {
-	s := m.st[smString]
-	if s.Kind == model.KNone || m.marks[2*index] < 0 {
+	s := m.at(smString)
+	if s.Kind == model.KNone || m.mark(2*index) < 0 {
 		return def, nil
 	}
 	t, err := r.sreGetText(s)
 	if err != nil {
 		return Value{}, err
 	}
-	i, j := int(m.marks[2*index]), int(m.marks[2*index+1])
+	i, j := int(m.mark(2*index)), int(m.mark(2*index+1))
 	return r.sreSlice(s, t, min(i, t.n), min(j, t.n))
 }
 
@@ -93,6 +113,7 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 			if err != nil {
 				return Value{}, err
 			}
+			defer r.sreMDone(m)
 			return fn(r, m, args[1:], kwn, kwv)
 		})})
 	}
@@ -130,7 +151,8 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 		return group(r, m, args[0])
 	})
 	dflt := func(fn string, args []Value, kwn []string, kwv []Value) (Value, error) {
-		a, err := r0Args(fn, args, kwn, kwv, "default")
+		var a [1]Value
+		err := r0Args(a[:], fn, args, kwn, kwv, "default")
 		if err != nil {
 			return Value{}, err
 		}
@@ -200,16 +222,17 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 				return Value{}, err
 			}
 			if which < 2 {
-				return Int(m.marks[2*i+which]), nil
+				return Int(m.mark(2*i + which)), nil
 			}
-			return r.newTuple([]Value{Int(m.marks[2*i]), Int(m.marks[2*i+1])})
+			return r.newTuple([]Value{Int(m.mark(2 * i)), Int(m.mark(2*i + 1))})
 		})
 	}
 	span("start", 0)
 	span("end", 1)
 	span("span", 2)
 	mm("expand", func(r *Runtime, m *sreM, args []Value, kwn []string, kwv []Value) (Value, error) {
-		a, err := r0Args("expand", args, kwn, kwv, "template")
+		var a [1]Value
+		err := r0Args(a[:], "expand", args, kwn, kwv, "template")
 		if err != nil {
 			return Value{}, err
 		}
@@ -236,7 +259,7 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 		if rs := []rune(rp); len(rs) > 50 {
 			rp = string(rs[:50])
 		}
-		return r.newStr(fmt.Sprintf("<%s object; span=(%d, %d), match=%s>", "re.Match", m.marks[0], m.marks[1], rp))
+		return r.newStr(fmt.Sprintf("<%s object; span=(%d, %d), match=%s>", "re.Match", m.mark(0), m.mark(1), rp))
 	})
 	mp := func(name string, f func(r *Runtime, m *sreM) (Value, error)) {
 		prop("Match", name, func(r *Runtime, self Value) (Value, error) {
@@ -244,33 +267,34 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 			if err != nil {
 				return Value{}, err
 			}
+			defer r.sreMDone(m)
 			return f(r, m)
 		})
 	}
-	mp("string", func(r *Runtime, m *sreM) (Value, error) { return m.st[smString], nil })
-	mp("re", func(r *Runtime, m *sreM) (Value, error) { return m.st[smPattern], nil })
-	mp("pos", func(r *Runtime, m *sreM) (Value, error) { return m.st[smPos], nil })
-	mp("endpos", func(r *Runtime, m *sreM) (Value, error) { return m.st[smEndpos], nil })
+	mp("string", func(r *Runtime, m *sreM) (Value, error) { return m.at(smString), nil })
+	mp("re", func(r *Runtime, m *sreM) (Value, error) { return m.at(smPattern), nil })
+	mp("pos", func(r *Runtime, m *sreM) (Value, error) { return m.at(smPos), nil })
+	mp("endpos", func(r *Runtime, m *sreM) (Value, error) { return m.at(smEndpos), nil })
 	mp("lastindex", func(r *Runtime, m *sreM) (Value, error) {
-		if li := int64(m.st[smLastindex].Payload); li >= 0 {
+		if li := int64(m.at(smLastindex).Payload); li >= 0 {
 			return Int(li), nil
 		}
 		return None, nil
 	})
 	mp("lastgroup", func(r *Runtime, m *sreM) (Value, error) {
-		li := int64(m.st[smLastindex].Payload)
+		li := int64(m.at(smLastindex).Payload)
 		if ig := m.pattern.indexgroup; ig.Kind == model.KTuple && li >= 0 && li < int64(r.tupleLen(mem.Ref(ig.Payload))) {
-			return r.tupleItems(ig)[li], nil
+			return r.tupleAt(mem.Ref(ig.Payload), int(li)), nil
 		}
 		return None, nil
 	})
 	mp("regs", func(r *Runtime, m *sreM) (Value, error) {
-		if m.st[smRegs].Kind != model.KNone {
-			return m.st[smRegs], nil
+		if m.at(smRegs).Kind != model.KNone {
+			return m.at(smRegs), nil
 		}
 		pairs := make([]Value, m.groups())
 		for i := range pairs {
-			p, err := r.newTuple([]Value{Int(m.marks[2*i]), Int(m.marks[2*i+1])})
+			p, err := r.newTuple([]Value{Int(m.mark(2 * i)), Int(m.mark(2*i + 1))})
 			if err != nil {
 				return Value{}, err
 			}
@@ -280,26 +304,27 @@ func sreMatchInit(prop func(class, name string, fn func(r *Runtime, self Value) 
 		if err != nil {
 			return Value{}, err
 		}
-		m.st[smRegs] = regs
-		return regs, r.sreSetState(m.obj, pkSreMatch, m.st)
+		r.hold(regs)
+		st := r.tupleItems(Value{Kind: model.KTuple, Payload: uint64(m.st)})
+		st[smRegs] = regs
+		return regs, r.sreSetState(m.obj, pkSreMatch, st)
 	})
 }
 
 // r0Args parses keyword-or-positional arguments by name.
-func r0Args(fn string, args []Value, kwn []string, kwv []Value, names ...string) ([]Value, error) {
-	out := make([]Value, len(names))
+func r0Args(out []Value, fn string, args []Value, kwn []string, kwv []Value, names ...string) error {
 	if len(args) > len(names) {
-		return nil, raise("TypeError", "%s() takes at most %d argument%s (%d given)", fn, len(names), map[bool]string{true: "", false: "s"}[len(names) == 1], len(args))
+		return raise("TypeError", "%s() takes at most %d argument%s (%d given)", fn, len(names), map[bool]string{true: "", false: "s"}[len(names) == 1], len(args))
 	}
 	copy(out, args)
 	for i, k := range kwn {
 		j := indexOf(names, k)
 		if j < 0 {
-			return nil, raise("TypeError", "%s() got an unexpected keyword argument '%s'", fn, k)
+			return raise("TypeError", "%s() got an unexpected keyword argument '%s'", fn, k)
 		}
 		out[j] = kwv[i]
 	}
-	return out, nil
+	return nil
 }
 
 func sreScannerInit() {
@@ -331,6 +356,7 @@ func sreScannerInit() {
 			if err != nil {
 				return Value{}, err
 			}
+			defer r.sreDone(x)
 			x.setMustAdvance(st[5].Payload != 0)
 			st[6] = Bool(true)
 			if err := r.sreSetState(self, pkSreScanner, st); err != nil {
@@ -544,6 +570,7 @@ func (r *Runtime) sreSubx(p *srePat, repl, string Value, count int, subn bool) (
 	if err != nil {
 		return Value{}, err
 	}
+	defer r.sreDone(x)
 	var parts []Value
 	n, i := 0, 0
 	for count == 0 || n < count {
@@ -575,6 +602,7 @@ func (r *Runtime) sreSubx(p *srePat, repl, string Value, count int, subn bool) (
 					return Value{}, err
 				}
 				item, err = r.sreExpand(tmpl, m)
+				r.sreMDone(m)
 			} else {
 				item, err = r.call(filter, []Value{mv})
 			}

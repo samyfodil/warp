@@ -243,6 +243,12 @@ type Runtime struct {
 	gcDisabled, gcAuto bool
 	gcFound            int
 	gcs                gcState
+	groupFree          []*groupMaps      // killGroup's maps, kept for the next group
+	finDue             []mem.Ref         // unreachableFinalizers' scratch
+	srePats            map[int64]*srePat // decoded patterns, by serial (srePattern)
+	sreSerial          int64             // the last pattern's serial
+	sreRuns            []*sreRun         // engine runs kept for the next match
+	sreMs              []*sreM           // matches read in place, kept for the next (sreMatch)
 	// collecting is set while a collection runs: Python code its cycle collector runs collects
 	// nothing more until it ends. gcBusy is CPython's collecting: set from a collection's first
 	// callback to its last.

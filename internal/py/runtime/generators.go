@@ -37,7 +37,9 @@ func (*yieldSignal) Error() string { return "py: yield outside a generator" }
 // (traceReturn), it is a signal of its own.
 func (r *Runtime) yielded(y yieldSignal) *yieldSignal {
 	if r.tracers != 0 {
-		return &y
+		p := new(yieldSignal) // not &y, which would move y to the heap on every yield
+		*p = y
+		return p
 	}
 	r.cur.ysig = y
 	return &r.cur.ysig
