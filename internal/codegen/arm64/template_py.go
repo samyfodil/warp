@@ -178,7 +178,8 @@ func (t *tmpl) pyHandoff(s *pySlow) {
 // that lets go of a reference of its own checks it with pyDecRefCheck, whose bound counts the deaths
 // too, so neither count reaches zero whichever of them are the same object.
 //
-// A template that owes (owe) checks them after its writes instead (pyRelease).
+// A template that owes (owe) checks them after its writes instead (pyRelease), each against the
+// releases of its own object only.
 func (t *tmpl) pyDeathsCheck(s *pySlow, tested ...uint16) {
 	t.pyLoose = t.pyLoose[:0]
 	for _, r := range t.deaths {
@@ -187,7 +188,7 @@ func (t *tmpl) pyDeathsCheck(s *pySlow, tested ...uint16) {
 		}
 	}
 	if t.owe {
-		t.pyCheck, t.pyN = append(t.pyCheck[:0], t.pyLoose...), 1+len(t.pyLoose)
+		t.pyCheck = append(t.pyCheck[:0], t.pyLoose...)
 		return
 	}
 	for _, r := range t.pyLoose {
@@ -201,22 +202,19 @@ func (t *tmpl) pyDeathsCheck(s *pySlow, tested ...uint16) {
 // deaths are let go, a store: that death is not checked, any other needs a count above the others.
 func (t *tmpl) pyDeathsCheckKept(s *pySlow, kept uint16) {
 	t.pyLoose = append(t.pyLoose[:0], t.deaths...)
-	n := 1
 	t.pyCheck = t.pyCheck[:0]
 	for _, r := range t.pyLoose {
 		if r != kept {
-			n++
 			t.pyCheck = append(t.pyCheck, r)
 		}
 	}
 	if t.owe {
-		t.pyN = n
 		return
 	}
 	for _, r := range t.pyCheck {
 		t.ldrAbs(7, regWindow, t.slot(r))
 		t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
-		t.pyAlive(7, 8, n, s)
+		t.pyAlive(7, 8, 1+len(t.pyCheck), s)
 	}
 }
 
@@ -288,15 +286,15 @@ func (t *tmpl) pyUncountedReg(r, tmp byte, s *pySlow) {
 
 // pyRelease lets go of the deaths as the interpreter's loop does: each slot unbound, a counted death's
 // object counted one fewer (pyDeathsCheck found that leaves it alive). A template that owes checks
-// them here, past its writes, and leaves them all to Go at an owed exit unless each stays alive. It
-// uses X7, X8, X10 and X12.
+// them here, past its writes, and leaves them all to Go at an owed exit unless each stays alive
+// through the releases of its object (pyAliveAmong). It uses X7, X8, X10 and X12 to X14.
 func (t *tmpl) pyRelease() {
 	var owed pySlow
 	if t.owe {
-		for _, r := range t.pyCheck {
+		for i, r := range t.pyCheck {
 			t.ldrAbs(7, regWindow, t.slot(r))
 			t.ldrAbs(8, regWindow, t.slot(r)+payloadOff)
-			t.pyAlive(7, 8, t.pyN, &owed)
+			t.pyAliveAmong(7, 8, slices.Delete(slices.Clone(t.pyCheck), i, i+1), &owed)
 		}
 	}
 	for _, r := range t.deaths {
@@ -690,15 +688,22 @@ func (t *tmpl) pyIdentityEq(ne bool) (answered []int) {
 // pyContains is OpPyContains of a str in a str (pyContainsStr), or of a key in a dict, or in an
 // instance of the dict subclass the cache entry names (pySubscrBase): whether the dict's table
 // holds it, a str key's found by pyDictSlot (an empty bucket reached past no other str of its hash
-// saying it does not) and another hashed by the dict kernel (pyDictKernel).
+// saying it does not) and another hashed by the dict kernel (pyDictKernel). The container is counted
+// but in a str, so its death is let go of as any other.
 func (t *tmpl) pyContains(a, b, c uint16) {
 	var s pySlow
-	t.pyDeathsCheck(&s, a, b, c)
+	t.pyDeathsCheck(&s, a, b)
 	t.ldrAbs(9, regWindow, t.slot(c))
 	t.a.cmpXImm(9, value.KindString)
 	str := t.a.bCond(condEQ)
 	t.pyLoad(c, b)
 	t.pySubscrBase(&s, b)
+	// The kernels hash a tuple, a function, a class or a module too: a key of those that dies here is
+	// let go of as any death, or joins slow (as pyOpKernel's operands).
+	restore := t.pyLooseOperands(b, c)
+	if !t.owe && t.pyTestedDeath(b) {
+		t.pyUncountedReg(10, 13, &s)
+	}
 	t.a.cmpXImm(9, uint32(model.KDict))
 	notDict := t.a.bCond(condNE)
 	kernel := t.pyDictKernel(jitcore.GenPyDictHas, &s)
@@ -730,6 +735,7 @@ func (t *tmpl) pyContains(a, b, c uint16) {
 	t.a.movz(14, uint16(model.KBool), 0)
 	t.pyResult(a, &s)
 	t.a.patchBCond(str, len(t.a.buf))
+	restore()
 	t.pyContainsStr(a, b, c)
 }
 
@@ -1135,6 +1141,11 @@ func (t *tmpl) pyGetItem(a, b, c uint16) {
 	calls := t.pySpecialCall(mem.PyCtorGetItemOff, &x, b, c)
 	t.pyOpKernel(jitcore.GenPyStrSubscr, []uint64{value.KindString}, a, b, c, &s)
 	t.pySubscrBase(&s, c)
+	// The dict kernel hashes a tuple too: one that dies here is let go of as any death, or joins slow.
+	defer t.pyLooseOperands(b, c)()
+	if !t.owe && t.pyTestedDeath(c) {
+		t.pyUncountedReg(10, 13, &s)
+	}
 	kernel := t.pyDictKernel(jitcore.GenPyDictSubscr, &s)
 	var nohash []int
 	t.pyElemOrDictSlot(&s, -1, nil, &nohash)
@@ -1296,15 +1307,14 @@ func (t *tmpl) pyLooseOperands(b, c uint16) func() {
 	if !t.owe {
 		return func() {}
 	}
-	loose, check, n := slices.Clone(t.pyLoose), slices.Clone(t.pyCheck), t.pyN
+	loose, check := slices.Clone(t.pyLoose), slices.Clone(t.pyCheck)
 	for _, r := range []uint16{b, c} {
 		if t.pyTestedDeath(r) {
 			t.pyLoose = append(t.pyLoose, r)
 			t.pyCheck = append(t.pyCheck, r)
-			t.pyN++
 		}
 	}
-	return func() { t.pyLoose, t.pyCheck, t.pyN = loose, check, n }
+	return func() { t.pyLoose, t.pyCheck = loose, check }
 }
 
 // pyGetSlice is OpPyGetSlice: slot b's slice by slots c to c+2 (start, stop and step) into slot a, in
@@ -1509,9 +1519,16 @@ func (t *tmpl) pySetItem(a, b, c uint16) {
 	t.patchAll(store)
 	t.pyLoad(a, b)
 	t.pySubscrBase(&s, b)
+	// The store kernel takes any key it hashes, a tuple, a function, a class or a module too: one
+	// that dies here is let go of as any death, or joins slow.
+	restore := t.pyLooseOperands(b, c)
+	if !t.owe && t.pyTestedDeath(b) {
+		t.pyUncountedReg(10, 13, &s)
+	}
 	t.pyKernelCall(jitcore.GenPyDictStore, &s, [][2]byte{{9, 11}, {10, 12}}, []uint16{c}, t.handoff)
 	t.pyRelease()
 	t.edge(EdgeToNext)
+	restore()
 	t.pyHandoff(&s)
 	if calls {
 		// The continuation: __setitem__ returned None, which the store drops, and the deaths go as

@@ -1313,10 +1313,10 @@ type tmpl struct {
 	// pyLoose those of them it counts one fewer (pyDeathsCheck).
 	deaths, pyLoose []uint16
 	// owe is whether the template checks its deaths after its writes, leaving them to Go at an owed
-	// exit when one may reach zero: pyCheck is the deaths it checks, each needing a count of pyN.
+	// exit when one may reach zero: pyCheck is the deaths it checks, each needing a count above the
+	// releases of its object among them.
 	owe     bool
 	pyCheck []uint16
-	pyN     int
 	// pySite is the cache entry of a subscript, a store to one or a membership test
 	// (PySubscrTemplate), or of a keyword call (PyCallKwTemplate), 0 for none.
 	pySite uint32

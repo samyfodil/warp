@@ -501,6 +501,8 @@ print(walk(3000))
 	}
 }
 
+// TestNativeSetKernels: set building, adds and membership tests stay in machine code. The tuple key
+// is a local: one built in the test itself dies there, and Go frees it (TestNativeOperandDeaths).
 func TestNativeSetKernels(t *testing.T) {
 	if !load.Supported {
 		t.Skip("no baseline tier on this platform")
@@ -513,13 +515,14 @@ WORDS = frozenset(["get", "post", "put"])
 def walk(n):
     acc = 0
     for i in range(n):
+        k = (i, "t")
         s = set()
         s.add("a")
         s.add(i)
         s.add((i, "t"))
         s.add(i)
         s.add(None)
-        acc += len(s) + ("a" in s) + (i in s) + ((i, "t") in s) + (i + 1 in s)
+        acc += len(s) + ("a" in s) + (i in s) + (k in s) + (i + 1 in s)
         acc += ("get" in WORDS) + ("head" in WORDS) + (None in s)
         u = {x for x in (i, i + 1, "a", i)}
         acc += len(u) + len({i, "b", None}) + len(set((i, i, "c"))) + len(set([None, i]))
