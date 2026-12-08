@@ -1445,6 +1445,30 @@ func (r *Runtime) RunJobs() error {
 	}
 }
 
+// SetClassCallCallback installs fn, asked for the error to throw when class, a class constructor,
+// is called without new, in the realm class was made in: an error fn returns is thrown in place of
+// the spec's TypeError, which a nil one leaves, so that a host whose constructors are classes can
+// throw what its other constructors throw. nil removes fn.
+func (r *Runtime) SetClassCallCallback(fn func(class Value) error) {
+	if fn == nil {
+		r.vm.SetClassCallHook(nil)
+		return
+	}
+	r.vm.SetClassCallHook(func(class value.Value) error {
+		c, err := r.wrap(class)
+		if err != nil {
+			return err
+		}
+		r.depth++
+		err = fn(c)
+		r.depth--
+		if err == nil {
+			return nil
+		}
+		return r.hostErr(r.hostThrow(err))
+	})
+}
+
 // SetPromiseHooks installs promise hooks, as V8's Context::SetPromiseHooks: init(promise, parent)
 // when a promise is made (parent is the promise a then derives it from), before(promise) and
 // after(promise) around each reaction job, resolve(promise) when it is resolved or rejected. A
