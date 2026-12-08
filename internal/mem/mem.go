@@ -13,7 +13,8 @@
 //     block of at least labMin bytes taken off the free-list (an interior buffer).
 //   - When the buffer cannot fit a request, Alloc refills it from such a block; failing that it
 //     reuses a free cell (exact size, else best-fit and split); failing that it bumps the frontier.
-//     Every block it takes is the smallest that fits (best fit), the buffer's included.
+//     Every block it takes is the smallest that fits (best fit; above 4 KB to within its size
+//     class, an eighth of a power of two), the buffer's included.
 //   - Sweep coalesces consecutive free/dead cells into a single larger block, rebuilds
 //     the free-list from scratch, shrinks the frontier when the trailing region is all free,
 //     and makes the smallest reclaimed block of at least labMin bytes the buffer.
@@ -121,7 +122,9 @@ type largeBlock struct {
 // largeClass is the freeLarge class of a block of sz > 4 KB bytes: its power of two, then which eighth
 // of it. Every block of a class is smaller than every block of the next, so a best fit is the smallest
 // fitting block of the first class that has one. A Next.js server's heap keeps thousands of 4 to 64 KB
-// free blocks, which one flat slice made every allocation-buffer refill scan.
+// free blocks, which one flat slice made every allocation-buffer refill scan; the smallest of a class
+// still made it scan the class, 180 blocks a refill and 22,600 a request in generational mode, so a
+// class above the request's own gives any of its blocks, at most an eighth more than the best.
 func largeClass(sz uint32) int {
 	p := bits.Len32(sz) - 1
 	return (p-12)<<3 | int(sz>>(p-3))&7
@@ -770,12 +773,12 @@ func SetLABRefillForTest(v bool) (restore func()) {
 }
 
 // takeLABBlock removes the smallest free block of at least max(total, labMin) bytes from the free-list
-// for the allocation buffer (best fit, as every block alloc takes). The small cells the buffer serves
-// then use up the small blocks first and leave the large ones to the cells that need them. Taking the
-// first block that fit chopped the large blocks into small cells within each collection cycle, so the
-// cells bigger than what was left went to the frontier and the frontier crept: ~2 MB per 1,000
-// requests in a Next.js server whose live set was flat at 35 MB, with 40 MB free in thousands of
-// blocks of 4 to 64 KB.
+// for the allocation buffer (best fit to within a size class, as every block alloc takes). The small
+// cells the buffer serves then use up the small blocks first and leave the large ones to the cells
+// that need them. Taking the first block that fit chopped the large blocks into small cells within
+// each collection cycle, so the cells bigger than what was left went to the frontier and the frontier
+// crept: ~2 MB per 1,000 requests in a Next.js server whose live set was flat at 35 MB, with 40 MB
+// free in thousands of blocks of 4 to 64 KB.
 func (m *Memory) takeLABBlock(total uint32) (size uint32, ref Ref, ok bool) {
 	if !labRefill {
 		return 0, 0, false
@@ -1004,7 +1007,9 @@ func (m *Memory) heldHeap() uintptr {
 // Ref (ok=false if none fits). Find-and-remove is one step so the caller can't take a different block
 // than it inspected. Small classes are best-fit (the smallest fitting size class, via the freeBits
 // bitset — O(words), so an empty/sparse free-list is cheap, critical on the cold-bump path); the >4 KB
-// tail is best-fit over a flat slice, so its larger blocks stay whole for larger cells.
+// tail takes from the first class with a fitting block (largeClass), so its larger blocks stay whole
+// for larger cells: the best fit in minSize's own class, whose blocks may be too small, and the last
+// block of a class above it, whose blocks all fit and are within an eighth of each other's size.
 func (m *Memory) bestFitTake(minSize uint32) (size uint32, ref Ref, ok bool) {
 	for g0 := int(minSize >> 3); g0 <= smallGranules; {
 		w := g0 >> 6
@@ -1023,9 +1028,10 @@ func (m *Memory) bestFitTake(minSize uint32) (size uint32, ref Ref, ok bool) {
 		m.freeBits[w] &^= uint64(1) << (uint(g) & 63) // stale bit (bucket drained): clear and keep scanning
 		g0 = g + 1
 	}
-	c0 := 0
+	c0, own := 0, -1
 	if minSize > smallGranules<<3 {
-		c0 = largeClass(minSize)
+		own = largeClass(minSize)
+		c0 = own
 	}
 	for c0 < largeClasses {
 		w := c0 >> 6
@@ -1035,14 +1041,17 @@ func (m *Memory) bestFitTake(minSize uint32) (size uint32, ref Ref, ok bool) {
 			continue
 		}
 		c := w<<6 + bits.TrailingZeros64(word)
-		best := -1
-		for i, b := range m.freeLarge[c] { // only minSize's own class can hold blocks too small
-			if b.size >= minSize && (best < 0 || b.size < m.freeLarge[c][best].size) {
-				best = i
+		i := len(m.freeLarge[c]) - 1
+		if c == own {
+			i = -1
+			for j, b := range m.freeLarge[c] {
+				if b.size >= minSize && (i < 0 || b.size < m.freeLarge[c][i].size) {
+					i = j
+				}
 			}
 		}
-		if best >= 0 {
-			blk := m.takeLarge(c, best)
+		if i >= 0 {
+			blk := m.takeLarge(c, i)
 			return blk.size, blk.ref, true
 		}
 		c0 = c + 1

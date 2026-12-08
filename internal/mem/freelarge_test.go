@@ -7,7 +7,7 @@ import (
 )
 
 // TestLargeClassOrder: largeClass is monotonic in the size, and every class's blocks are smaller
-// than the next class's, so the classed best fit is the flat list's.
+// than the next class's, so the classed fit is in the flat list's best fit's class.
 func TestLargeClassOrder(t *testing.T) {
 	prev := largeClass(smallGranules<<3 + 8)
 	if prev != 0 {
@@ -26,7 +26,8 @@ func TestLargeClassOrder(t *testing.T) {
 }
 
 // TestLargeBestFitMatchesLinear drives the classed tail against a flat list best-fit model:
-// pushes, exact pops and best-fit takes of random sizes must take a block of the model's size.
+// pushes, exact pops and best-fit takes of random sizes. A take must take a fitting block of the
+// model's best fit's class, and the best fit itself when that is the requested size's own class.
 func TestLargeBestFitMatchesLinear(t *testing.T) {
 	m := New(1<<20, 1<<12)
 	var model []largeBlock
@@ -72,7 +73,9 @@ func TestLargeBestFitMatchesLinear(t *testing.T) {
 			if !ok {
 				continue
 			}
-			if sz != model[best].size {
+			bc := largeClass(model[best].size)
+			own := min > smallGranules<<3 && largeClass(min) == bc
+			if sz < min || largeClass(sz) != bc || own && sz != model[best].size {
 				t.Fatalf("bestFitTake(%d) took %d bytes, the best fit is %d", min, sz, model[best].size)
 			}
 			j := slices.Index(model, largeBlock{sz, ref})
