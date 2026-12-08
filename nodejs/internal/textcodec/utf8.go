@@ -20,6 +20,13 @@ type UTF8Decoder struct {
 // Decode decodes p, keeping an incomplete trailing sequence for the next call unless last. ok is
 // false when Fatal and p is ill-formed.
 func (d *UTF8Decoder) Decode(p []byte, last bool) (s string, ok bool) {
+	b, ok := d.DecodeBytes(p, last)
+	return string(b), ok
+}
+
+// DecodeBytes is Decode's string as UTF-8 bytes: p itself, less a leading BOM, when p is well-formed
+// and nothing is pending.
+func (d *UTF8Decoder) DecodeBytes(p []byte, last bool) (b []byte, ok bool) {
 	if d.npending == 0 && utf8.Valid(p) {
 		// Well-formed input, every sequence complete: the decode is the bytes themselves, less a
 		// leading BOM.
@@ -32,7 +39,7 @@ func (d *UTF8Decoder) Decode(p []byte, last bool) (s string, ok bool) {
 		if last {
 			d.sawStart = false
 		}
-		return string(p), true
+		return p, true
 	}
 	in := p
 	if d.npending > 0 {
@@ -51,7 +58,7 @@ func (d *UTF8Decoder) Decode(p []byte, last bool) (s string, ok bool) {
 		n, lo, hi := seqLen(c)
 		if n == 0 {
 			if d.Fatal {
-				return "", false
+				return nil, false
 			}
 			out = append(out, "\uFFFD"...)
 			i++
@@ -78,7 +85,7 @@ func (d *UTF8Decoder) Decode(p []byte, last bool) (s string, ok bool) {
 			break
 		}
 		if d.Fatal {
-			return "", false
+			return nil, false
 		}
 		out = append(out, "\uFFFD"...) // one U+FFFD for the maximal subpart
 		i += j
@@ -92,7 +99,7 @@ func (d *UTF8Decoder) Decode(p []byte, last bool) (s string, ok bool) {
 	if last {
 		d.npending, d.sawStart = 0, false
 	}
-	return string(out), true
+	return out, true
 }
 
 // seqLen is a lead byte's sequence length and the range its second byte must fall in; n is 0 for a

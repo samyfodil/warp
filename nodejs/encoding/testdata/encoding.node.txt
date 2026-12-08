@@ -60,3 +60,8 @@ ERR_INVALID_ARG_TYPE
 ""
 "" "h"
 3
+14000 héllo €h 233 true
+"a��b�" "﻿a��b�"
+ERR_ENCODING_INVALID_ENCODED_DATA
+"a�€b"
+"���A" true

@@ -17,6 +17,11 @@ type Decoder interface {
 	Decode(p []byte, last bool) (s string, ok bool)
 }
 
+// BytesDecoder is a Decoder that gives the text as UTF-8 bytes, which may be the input's own.
+type BytesDecoder interface {
+	DecodeBytes(p []byte, last bool) (b []byte, ok bool)
+}
+
 // UTF16Decoder is the Encoding Standard's UTF-16LE (or, with BigEndian, UTF-16BE) decoder.
 type UTF16Decoder struct {
 	BigEndian, Fatal, IgnoreBOM bool

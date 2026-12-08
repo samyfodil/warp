@@ -51,6 +51,12 @@ var bufs = []; for (var i = 0; i < 200; i++) bufs.push(te.encode("buf" + i)); ou
 var u2 = te.encode("hello"); u2.buffer.transfer(); out.push(u2.length);
 out.push(JSON.stringify(Object.getOwnPropertyNames(te.encode("a"))));
 try { TextEncoder.prototype.encode.call({}, "x"); out.push("no"); } catch (e) { out.push(e.constructor.name); }
+function digest(u) { var h = 0; for (var i = 0; i < u.length; i++) h = (h * 31 + u[i]) >>> 0; return u.length + "#" + h; }
+var bigs = "é\ud800z😀".repeat(600) + "\udc00"; var bu = te.encode(bigs);
+out.push(digest(bu), show(bu.subarray(0, 12)), show(bu.subarray(bu.length - 4)));
+var bigRope = ""; for (var k = 0; k < 900; k++) bigRope += "ab中" + k; var br = te.encode(bigRope);
+out.push(digest(br), new TextDecoder().decode(br) === bigRope, Object.getPrototypeOf(br) === Uint8Array.prototype, br.buffer.byteLength);
+out.push(digest(te.encode({ toString() { return "\ud83d".repeat(3000); } })), digest(te.encode("😀".repeat(2000) + "\ud83d")));
 log(out.join("\n"));
 })();
 class TE extends TextEncoder {}

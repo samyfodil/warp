@@ -150,7 +150,8 @@ func (w *tlsWrap) gotEnd(code int) error {
 // Write encrypts data on the session's writer, which finishes req once the session took it.
 func (w *tlsWrap) Write(req js.Value, data []byte) (int, error) {
 	r := w.R
-	req = req.Keep() // the completion's, from the loop
+	data = append([]byte(nil), data...) // the session writes it later
+	req = req.Keep()                    // the completion's, from the loop
 	b, err := builtinStreamState(r)
 	if err != nil {
 		return 0, err

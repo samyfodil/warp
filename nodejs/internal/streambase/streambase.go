@@ -38,6 +38,9 @@ const (
 // readSize is libuv's read buffer, node's suggested allocation.
 const readSize = 64 * 1024
 
+// writevKeep is the largest buffer writev keeps for the next one.
+const writevKeep = 1 << 20
+
 // readBufs are read's buffers: every listener copies what it keeps of a read before returning.
 var readBufs = sync.Pool{New: func() any { return new([readSize]byte) }}
 
@@ -55,7 +58,8 @@ type Hooks struct {
 }
 
 // Base is StreamBase: a stream as its handle object's JS methods see it, whatever carries its bytes
-// (a descriptor's Stream, a TLS session over another stream, JS callbacks).
+// (a descriptor's Stream, a TLS session over another stream, JS callbacks). Write's data may view a
+// buffer's memory and is good for the call only: what an implementation keeps past it, it copies.
 type Base interface {
 	ReadStart() int
 	ReadStop() int
@@ -461,11 +465,12 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 			return 0, nil
 		}
 	}
+	rest := append([]byte(nil), data[n:]...) // before the wrap's init hooks run JS
 	w, err := st.Loop.NewAsyncWrap(req, eventloop.Provider("WRITEWRAP"))
 	if err != nil {
 		return 0, err
 	}
-	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: append([]byte(nil), data[n:]...)})
+	st.writes = append(st.writes, &write{request: request{obj: req.Keep(), wrap: w, untrack: st.Loop.TrackRequestWrap(w)}, data: rest})
 	s.setState(st.R, kLastWriteWasAsync, 1)
 	return st.queued()
 }
@@ -767,10 +772,11 @@ func UVCode(err error) int { return uvCode(err) }
 // UVErr is the (negative) libuv number of the code ("EINVAL").
 func UVErr(code string) int { return uvErr(code) }
 
-// writeData is the bytes a write call gives: a buffer's, or a string's in an encoding.
+// writeData is the bytes a write call gives: a buffer's, viewed (good for the call only, as Base's
+// Write takes them), or a string's in an encoding.
 func writeData(r *js.Runtime, v js.Value, enc string) []byte {
 	if b, ok := r.Bytes(v); ok {
-		return append([]byte(nil), b...)
+		return b
 	}
 	codec := buffer.StringCodecByName(enc)
 	if codec == nil {
@@ -961,6 +967,7 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 		}
 		return st, nil
 	}
+	var writevBuf []byte
 	writeString := func(enc string) js.Func {
 		return func(call js.FunctionCall) (js.Value, error) {
 			st, err := stream(call.This)
@@ -1034,7 +1041,10 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			var data []byte
+			// The chunks' bytes in one buffer, kept for the next writev (Write keeps none of it); a
+			// writev the chunks' getters make meanwhile takes a buffer of its own.
+			data := writevBuf[:0]
+			writevBuf = nil
 			step := int64(2)
 			if allBuffers {
 				step = 1
@@ -1055,6 +1065,9 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 				data = append(data, writeData(r, c, enc)...)
 			}
 			n, err := st.Write(call.Argument(0), data)
+			if cap(data) <= writevKeep {
+				writevBuf = data[:0]
+			}
 			if err != nil {
 				return js.Value{}, err
 			}

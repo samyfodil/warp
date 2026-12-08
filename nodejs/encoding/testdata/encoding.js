@@ -39,4 +39,13 @@ try { new TextDecoder().decode('str', { get stream() { log('stream read'); retur
 try { log(JSON.stringify(new TextDecoder('windows-1252').decode(new Uint8Array([0x80]), 5))); } catch (e) { log(e.code); }
 { const d = new TextDecoder('utf-16le'); log(JSON.stringify(d.decode(new Uint8Array([104]), null)), JSON.stringify(d.decode(new Uint8Array([0])))); }
 { let n = 0; const d = new TextDecoder(); const o = { get stream() { n++; return true; } }; d.decode(new Uint8Array([104]), o); d.decode(new Uint8Array([105]), o); log(n); }
+{
+  const b = new TextEncoder().encode('héllo €'.repeat(2000)); const s = new TextDecoder().decode(b); b[0] = 74;
+  log(s.length, s.slice(0, 8), s.charCodeAt(1), s === 'héllo €'.repeat(2000));
+  const bad = new Uint8Array([0xef, 0xbb, 0xbf, 0x61, 0xff, 0xe2, 0x82, 0x62, 0xf0, 0x9f, 0x98]);
+  log(JSON.stringify(new TextDecoder().decode(bad)), JSON.stringify(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bad)));
+  try { new TextDecoder('utf-8', { fatal: true }).decode(bad); } catch (e) { log(e.code); }
+  const d = new TextDecoder(); log(JSON.stringify(d.decode(bad.subarray(0, 7), { stream: true }) + d.decode(new Uint8Array([0xac, 0x62]))));
+  log(JSON.stringify(new TextDecoder().decode(new Uint8Array([0xed, 0xa0, 0x80, 0x41]))), new TextDecoder().decode(new Uint8Array(0)) === '');
+}
 })();

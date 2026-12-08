@@ -63,6 +63,15 @@ true
 0
 ["0"]
 TypeError
+6003#435775133
+195,169,239,191,189,122,240,159,152,128,195,169
+128,239,191,189
+7090#1939239354
+true
+true
+7090
+9000#1531113600
+8003#267599709
 {"read":3,"written":3} {"read":2,"written":3}
 {"read":2,"written":2}
 TypeError ERR_INVALID_ARG_TYPE The "src" argument must be of type string. Received type number (1)

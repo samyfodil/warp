@@ -87,6 +87,7 @@ func (j *JSStream) Write(req js.Value, data []byte) (int, error) {
 	}
 	s.setState(j.R, kBytesWritten, int32(len(data)))
 	s.setState(j.R, kLastWriteWasAsync, 1)
+	data = append([]byte(nil), data...) // the wrap's init hooks and the stream's JS run before it is read
 	w, err := j.Loop.NewAsyncWrap(req, eventloop.Provider("WRITEWRAP"))
 	if err != nil {
 		return 0, err

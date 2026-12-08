@@ -185,10 +185,15 @@ func (s *state) decodeString(d *decoder, b []byte, stream bool) (string, error) 
 	}
 	str, ok := d.dec.Decode(b, !stream)
 	if !ok {
-		d.dec = textcodec.NewDecoder(d.name, d.fatal, d.ignoreBOM)
-		return "", webidl.Coded(s.r, "TypeError", "ERR_ENCODING_INVALID_ENCODED_DATA", "The encoded data was not valid for encoding %s", d.name)
+		return "", s.decodeFailed(d)
 	}
 	return str, nil
+}
+
+// decodeFailed is the error of ill-formed input to fatal decoder d, which starts over.
+func (s *state) decodeFailed(d *decoder) error {
+	d.dec = textcodec.NewDecoder(d.name, d.fatal, d.ignoreBOM)
+	return webidl.Coded(s.r, "TypeError", "ERR_ENCODING_INVALID_ENCODED_DATA", "The encoded data was not valid for encoding %s", d.name)
 }
 
 func (s *state) init() error {
@@ -241,18 +246,40 @@ func (s *state) defineEncoder() error {
 	}, nil); err != nil {
 		return err
 	}
-	if err := c.Method("encode", 0, func(call js.FunctionCall) (js.Value, error) {
-		if err := this(call); err != nil {
-			return js.Value{}, err
+	if err := c.RawMethod("encode", 0, func(call js.RawCall) (js.Raw, error) {
+		if !call.HasPrivate(call.This(), encoderBrand) {
+			return js.Raw{}, webidl.Coded(r, "TypeError", "ERR_INVALID_THIS", "Value of \"this\" must be of type TextEncoder")
+		}
+		in := call.Arg(0)
+		if in.IsString() {
+			// node's EncodeUtf8String: the string's UTF-8 written straight into the new array.
+			n, err := call.UTF8Length(in)
+			if err != nil {
+				return js.Raw{}, err
+			}
+			u8, err := call.NewUint8Array(n)
+			if err != nil {
+				return js.Raw{}, err
+			}
+			b, _ := call.Bytes(u8)
+			_, err = call.WriteUTF8(b, in)
+			return u8, err
 		}
 		str := ""
-		if in := call.Argument(0); !in.IsUndefined() {
+		if !in.IsUndefined() {
 			var err error
-			if str, err = in.ToString(); err != nil {
-				return js.Value{}, err
+			if str, err = call.ToString(in); err != nil {
+				return js.Raw{}, err
 			}
 		}
-		return s.bytesValue(encodeUTF8(str))
+		b := encodeUTF8(str)
+		u8, err := call.NewUint8Array(len(b))
+		if err != nil {
+			return js.Raw{}, err
+		}
+		dst, _ := call.Bytes(u8)
+		copy(dst, b)
+		return u8, nil
 	}); err != nil {
 		return err
 	}
@@ -387,6 +414,15 @@ func (s *state) defineDecoder() error {
 				return js.Raw{}, webidl.Coded(r, "TypeError", "ERR_INVALID_ARG_TYPE", "The \"list\" argument must be an instance of SharedArrayBuffer, ArrayBuffer or ArrayBufferView.")
 			}
 			b = bytes
+		}
+		// A UTF-8 decode is UTF-8 bytes, b's own when they are well-formed, which the string copies.
+		if bd, ok := d.dec.(textcodec.BytesDecoder); ok && d.name == "utf-8" {
+			d.streamed = d.streamed || stream
+			out, ok := bd.DecodeBytes(b, !stream)
+			if !ok {
+				return js.Raw{}, s.decodeFailed(d)
+			}
+			return call.StringFromUTF8(out)
 		}
 		str, err := s.decodeString(d, b, stream)
 		if err != nil {
