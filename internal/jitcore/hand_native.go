@@ -164,6 +164,8 @@ func handPyNewInstance()
 func handPyStrLower()
 func handPyStrUpper()
 func handSiteMiss()
+func labRefill()
+func labRefillKernel() uintptr
 func handAddPrivate()
 func handHasPrivate()
 func handGetPrivateMethod()

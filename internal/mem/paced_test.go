@@ -40,14 +40,14 @@ func TestPacedLimitMissesAtTheTrigger(t *testing.T) {
 	})
 	t.Run("interior", func(t *testing.T) {
 		m, _, _ := labFixture(t, 400) // a 25 KB reclaimed run becomes the buffer
-		if m.labEnd == 0 {
+		if m.labEnd() == 0 {
 			t.Fatal("no interior buffer")
 		}
 		n := inlineBumpUntilMiss(m, 64)
-		if !m.HeapPressure() || m.heapNext()+64 > m.labEnd && n*64 >= int(m.labEnd-m.top) {
-			t.Fatalf("interior bump of %d cells: pressure %v, cursor %d, buffer end %d", n, m.HeapPressure(), m.heapNext(), m.labEnd)
+		if !m.HeapPressure() || m.heapNext()+64 > m.labEnd() && n*64 >= int(m.labEnd()-m.top) {
+			t.Fatalf("interior bump of %d cells: pressure %v, cursor %d, buffer end %d", n, m.HeapPressure(), m.heapNext(), m.labEnd())
 		}
-		if uintptr(*m.hdrU64(HdrHeapLimit)) >= m.labEnd {
+		if uintptr(*m.hdrU64(HdrHeapLimit)) >= m.labEnd() {
 			t.Fatal("the interior buffer's limit is its block end: not paced")
 		}
 	})
@@ -158,7 +158,7 @@ func TestFragmentedHeapPresses(t *testing.T) {
 	t.Run("buffer", func(t *testing.T) {
 		m := New(1<<22, 1<<12)
 		fragmented(t, m, m.limit()-64, int((m.cap-m.heapBase)/128))
-		if m.labEnd == 0 {
+		if m.labEnd() == 0 {
 			t.Fatal("the swept run did not become the allocation buffer")
 		}
 		pressesBeforeOOM(t, m)

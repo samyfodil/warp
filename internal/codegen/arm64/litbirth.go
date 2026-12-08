@@ -50,11 +50,12 @@ func (t *tmpl) litBirth(a uint16, lb LitBirth) (Template, bool) {
 	t.a.addX(12, 12, 15)
 	t.a.addX(12, 12, regArena)
 	// X13: the birth's ref, X14 its address.
+	rebump := len(t.a.buf)
 	t.a.ldrX(13, regArena, uint32(mem.HdrHeapNext))
 	t.a.emit32(0x91000000 | lb.Total<<10 | 13<<5 | 14) // add x14, x13, #Total
 	t.a.ldrX(15, regArena, uint32(mem.HdrHeapLimit))
 	t.a.emit32(0xEB0F01DF) // cmp x14, x15
-	miss = append(miss, t.a.bCond(condHI))
+	full := t.a.bCond(condHI)
 	t.a.strX(14, regArena, uint32(mem.HdrHeapNext))
 	t.a.addX(14, 13, regArena)
 	// The copy, 32 bytes a pair through X16, rebased past an LDP's reach.
@@ -93,6 +94,14 @@ func (t *tmpl) litBirth(a uint16, lb LitBirth) (Template, bool) {
 	t.strX(15, t.slot(a))
 	t.strX(13, t.slot(a)+payloadOff)
 	done := t.a.bUncond()
+	// A full buffer moves on to its refill batch's next block and bumps again (jitcore labRefill),
+	// X30 kept where the kernels keep it around their calls.
+	t.a.patchBCond(full, len(t.a.buf))
+	t.a.strX(30, regArena, uint32(mem.HdrLabSave))
+	t.ldrAbs(16, regArena, mem.HdrLabCall)
+	t.a.emit32(0xD63F0200) // blr x16
+	t.a.ldrX(30, regArena, uint32(mem.HdrLabSave))
+	t.a.patchBCond(t.a.bCond(condEQ), rebump)
 	t.patchAll(miss)
 	t.handoff()
 	t.a.patchBUncond(done, len(t.a.buf))

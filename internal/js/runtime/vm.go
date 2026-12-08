@@ -1027,6 +1027,7 @@ func New(m *mem.Memory, opts ...Option) *VM {
 	m.WriteUint64(mem.HdrJitCore, jitcore.Table())
 	vm.goCallee.C = vm
 	jitcore.SetGoCallee(unsafe.Pointer(unsafe.SliceData(m.Bytes())), &vm.goCallee)
+	jitcore.SetLabCall(unsafe.Pointer(unsafe.SliceData(m.Bytes())))
 	if genForTest && m.Fresh() {
 		m.SetGenerational(true)
 		m.SetSweepPoison(genVerifyForTest)

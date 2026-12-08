@@ -165,6 +165,7 @@ func (r *Runtime) initBuiltinKernels() error {
 	r.m.WriteUint64(mem.HdrJitCore, jitcore.Table())
 	r.goCallee.C = r
 	jitcore.SetGoCallee(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())), &r.goCallee)
+	jitcore.SetLabCall(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())))
 	for k := range mem.PyCountedBytes {
 		r.m.WriteUint8(mem.HdrPyCounted+mem.Ref(k), model.KindBits(uint64(k)))
 	}

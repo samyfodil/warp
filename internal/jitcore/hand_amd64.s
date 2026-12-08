@@ -331,6 +331,12 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	SUBQ $const_hkHandoffLen, R11; \
 	JMP  R11
 
+// REFILL is where a bump that missed asks labRefill to move the allocation buffer on, and bumps
+// again from again when it did; the code past it is the miss's.
+#define REFILL(again) \
+	CALL ·labRefill(SB); \
+	JEQ  again
+
 // PRIMSTR leaves in AX the interned string the realm holds for the undefined, null or Boolean at
 // (DI)(slot*1), and hands off for any other kind or while the block is unpublished. It uses BX and R12
 // and the label pstr.
@@ -965,10 +971,11 @@ TEXT ·handBoxLocal(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTA
 	CMPQ (DI)(R10*1), $const_hkKindBox
 	JEQ  done
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkBoxTotal(AX), R8
 	CMPQ R8, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R8, const_hkHeapNext(SI)
 	MOVQ $const_hkBoxHeader, R9
 	MOVQ R9, (SI)(AX*1)
@@ -978,6 +985,8 @@ TEXT ·handBoxLocal(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ AX, 8(DI)(R10*1)
 done:
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -2165,11 +2174,12 @@ past:
 	MOVQ AX, R12
 	SHLQ $4, R12
 	ADDQ $const_hkElemCellBase, R12
+rebump:
 	MOVQ const_hkHeapNext(SI), BX
 	LEAQ const_hkExoObjTotal(BX), R13
 	LEAQ (R13)(R12*1), R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  xhandoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	MOVQ $const_hkExoObjHeader, R10
 	MOVQ R10, (SI)(BX*1)
@@ -2397,6 +2407,7 @@ argsobj:
 	JEQ  xhandoff
 	CMPL const_hkArgsValues(SI)(BX*1), $0
 	JEQ  xhandoff
+rebump2:
 	MOVQ const_hkHeapNext(SI), R12
 	LEAQ (const_hkObjTotal+const_hkArgsTotal)(R12), R13
 	TESTL $const_hkFnStrict, const_hkFnTabFlags(R9)
@@ -2406,7 +2417,7 @@ argsobj:
 	ADDQ $const_hkAccTotal, R13
 asized:
 	CMPQ R13, const_hkHeapLimit(SI)
-	JHI  xhandoff
+	JHI  refill2
 	MOVQ R13, const_hkHeapNext(SI)
 	MOVQ $const_hkObjHeader, R13
 	MOVQ R13, (SI)(R12*1)
@@ -2612,6 +2623,11 @@ xrealm:
 	MOVQ R12, const_hkScratch3(SI)
 	MOVB AL, const_hkRealm(SI)
 	JMP  this
+refill:
+	REFILL(rebump)
+	JMP  xhandoff
+refill2:
+	REFILL(rebump2)
 xhandoff:
 	BTQ  $63, const_hkScratch3(SI)
 	JCC  handoff
@@ -2825,10 +2841,11 @@ hopread:
 	JNE  handoff
 	TESTQ R13, R13
 	JNE  handoff
+rebump:
 	MOVQ const_hkHeapNext(SI), CX
 	LEAQ const_hkExtTotal(CX), R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	MOVQ $const_hkExtHeader, R10
 	MOVQ R10, (SI)(CX*1)
@@ -2913,6 +2930,8 @@ hfree:
 	MOVL BX, const_hkPHBuckets+8(SI)(AX*1)
 	INCL const_hkPHUsed(SI)(CX*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -3009,10 +3028,11 @@ TEXT ·handNewObject(SB), NOSPLIT|NOFRAME, $0-0
 	ANDQ $0xFFFF, R9
 	IMUL3Q $const_hkPropEntry, R9, R9
 	ADDQ $const_hkEntriesStart, R9
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ (AX)(R9*1), R8
 	CMPQ R8, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R8, const_hkHeapNext(SI)
 	SHLQ $32, R9
 	ORQ  $const_hkTagObject, R9
@@ -3033,6 +3053,8 @@ zero:
 	MOVQ $const_hkKindObject, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -4636,10 +4658,11 @@ hopread:
 	JNE  handoff
 	TESTQ R13, R13
 	JNE  handoff
+rebump:
 	MOVQ const_hkHeapNext(SI), CX
 	LEAQ const_hkExtTotal(CX), R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	MOVQ $const_hkExtHeader, R10
 	MOVQ R10, (SI)(CX*1)
@@ -4672,6 +4695,8 @@ put:
 	MOVL const_hkScratch2(SI), CX
 	MOVL CX, const_hkObjShape(SI)(R12*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -4692,11 +4717,12 @@ proto:
 	JEQ  handoff
 	MOVQ CX, X2
 	MOVQ R9, X1
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	ANDL $0xFFFF, R9
 	ADDQ AX, R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R9, const_hkHeapNext(SI)
 	// The function object.
 	MOVQ $const_hkLazyFnObjHeader, R9
@@ -4738,6 +4764,9 @@ fnid:
 	MOVQ $const_hkKindFunction, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
+refill:
+	MOVQ X1, R9
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -5894,11 +5923,12 @@ sized:
 	MOVQ R12, R13
 	SHLQ $4, R13
 	ADDQ $const_hkElemCellBase, R13
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), R9
 	LEAQ (R9)(R13*1), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	// The elements: header (tag, format, size), length and capacity, flags 0.
 	MOVQ R13, CX
@@ -6113,6 +6143,8 @@ efnext:
 	ADDQ $const_hkPropEntry, R12
 	DECQ R13
 	JMP  efloop
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -6138,10 +6170,11 @@ again:
 	CMPQ CX, $const_hkConsThreshold
 	JCS  flat
 	// A rope: its length, its sides, and ASCII when both are known to be.
+rebump:
 	MOVQ const_hkHeapNext(SI), R12
 	LEAQ const_hkConsTotal(R12), R13
 	CMPQ R13, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R13, const_hkHeapNext(SI)
 	MOVQ $const_hkConsHeader, R13
 	MOVWLZX const_hkStrAux(SI)(AX*1), R8
@@ -6184,10 +6217,11 @@ rflat:
 	// R8: the cell's size, the bytes rounded up to a word; R12 the cell.
 	LEAQ (const_hkStrCellBase+7)(CX), R8
 	ANDQ $-8, R8
+rebump2:
 	MOVQ const_hkHeapNext(SI), R12
 	LEAQ (R12)(R8*1), R13
 	CMPQ R13, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill2
 	MOVQ R13, const_hkHeapNext(SI)
 	SHLQ $32, R8
 	MOVQ $const_hkStrHeader, R13
@@ -6256,6 +6290,11 @@ primitive:
 	MOVQ R13, R9
 	SUBQ DI, R9
 	JMP  again
+refill:
+	REFILL(rebump)
+	JMP  handoff
+refill2:
+	REFILL(rebump2)
 handoff:
 	HANDOFF
 
@@ -6416,10 +6455,11 @@ protook:
 	JEQ  handoff
 	IMUL3Q $const_hkPropEntry, R10, R9
 	ADDQ $const_hkEntriesStart, R9
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ (AX)(R9*1), R12
 	CMPQ R12, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R12, const_hkHeapNext(SI)
 	SHLQ $32, R9
 	ORQ  $const_hkTagObject, R9
@@ -6452,6 +6492,8 @@ derived:
 	BTSQ $48, CX
 	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -6734,11 +6776,12 @@ found:
 	JNE  handoff
 alloc:
 	// AX: the object, R9 the table.
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), R9
 	LEAQ (R9)(R13*1), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkExoObjHeader, CX
 	MOVQ CX, (SI)(AX*1)
@@ -7049,6 +7092,8 @@ fdone:
 	MOVQ const_hkScratch0(SI), AX
 	MOVQ AX, 8(CX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -7096,10 +7141,11 @@ hit:
 	MOVL const_hkReLitLast(SI)(R13*1), R9
 	TESTL R9, R9
 	JEQ  handoff
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkExoObjHeader, CX
 	MOVQ CX, (SI)(AX*1)
@@ -7115,6 +7161,8 @@ hit:
 	MOVQ $const_hkKindObject, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -7739,12 +7787,13 @@ tail:
 	JEQ  handoff
 alloc:
 	// R10: the derived promise's object, R12 its cell, R13 the reaction.
+rebump:
 	MOVQ const_hkHeapNext(SI), R10
 	LEAQ const_hkExoObjTotal(R10), R12
 	LEAQ const_hkPromTotal(R12), R13
 	LEAQ const_hkReactTotal(R13), BX
 	CMPQ BX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 	ORL  $const_hkPromHandled, (SI)(AX*1)
 	// The object: an exotic cell of one direct entry, of %Promise.prototype% over the cell.
@@ -7813,6 +7862,8 @@ answer:
 	MOVQ $const_hkKindObject, (BX)
 	MOVQ R10, 8(BX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -7920,11 +7971,12 @@ past:
 	MOVQ AX, R12
 	SHLQ $4, R12
 	ADDQ $const_hkElemCellBase, R12
+rebump:
 	MOVQ const_hkHeapNext(SI), BX
 	LEAQ const_hkExoObjTotal(BX), R13
 	LEAQ (R13)(R12*1), R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  xhandoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	MOVQ $const_hkExoObjHeader, R10
 	MOVQ R10, (SI)(BX*1)
@@ -8147,6 +8199,8 @@ xrealm:
 	MOVQ R12, const_hkScratch3(SI)
 	MOVB AL, const_hkRealm(SI)
 	JMP  this
+refill:
+	REFILL(rebump)
 xhandoff:
 	BTQ  $63, const_hkScratch3(SI)
 	JCC  handoff
@@ -8644,10 +8698,11 @@ capped:
 	MOVL CX, AX
 	SHLQ $4, AX
 	ADDQ $const_hkElemCellBase, AX
+rebump:
 	MOVQ const_hkHeapNext(SI), R12
 	LEAQ (R12)(AX*1), R8
 	CMPQ R8, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R8, const_hkHeapNext(SI)
 	SHLQ $32, AX
 	MOVQ R13, R8
@@ -8715,6 +8770,8 @@ regrown:
 	INCL R10
 	MOVL R10, const_hkElemLength(SI)(R12*1)
 	JMP  answer
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -8746,10 +8803,11 @@ handoff:
 // when R[b] holds no context), bumped from the allocation buffer.
 TEXT ·handNewCtx(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkCtxSlots(AX)(R9*1), R12
 	CMPQ R12, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R12, const_hkHeapNext(SI)
 	LEAQ const_hkCtxSlots(R9), R13
 	SHLQ $32, R13
@@ -8777,6 +8835,8 @@ done:
 	MOVQ $const_hkKindContext, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -8789,10 +8849,11 @@ TEXT ·handCopyCtx(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL 8(DI)(R8*1), BX
 	MOVL const_hkCtxLen(SI)(BX*1), R9
 	SHLQ $4, R9
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkCtxSlots(AX)(R9*1), R12
 	CMPQ R12, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R12, const_hkHeapNext(SI)
 	LEAQ const_hkCtxSlots(R9), R13
 	SHLQ $32, R13
@@ -8815,6 +8876,8 @@ done:
 	MOVQ $const_hkKindContext, (DI)(R10*1)
 	MOVQ AX, 8(DI)(R10*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -9382,10 +9445,11 @@ linked:
 	JMP  block
 place:
 	// X3: a new box holding R[c], bumped from the allocation buffer.
+rebump2:
 	MOVQ const_hkHeapNext(SI), BX
 	LEAQ const_hkBoxTotal(BX), R13
 	CMPQ R13, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill2
 	MOVQ R13, const_hkHeapNext(SI)
 	MOVQ $const_hkBoxHeader, R13
 	MOVQ R13, (SI)(BX*1)
@@ -9433,10 +9497,11 @@ hopread:
 	JNE  handoff
 	TESTQ R13, R13
 	JNE  handoff
+rebump:
 	MOVQ const_hkHeapNext(SI), CX
 	LEAQ const_hkExtTotal(CX), R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	MOVQ $const_hkExtHeader, R10
 	MOVQ R10, (SI)(CX*1)
@@ -9465,6 +9530,11 @@ write:
 	MOVL const_hkScratch2(SI), CX
 	MOVL CX, const_hkObjShape(SI)(AX*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
+	JMP  handoff
+refill2:
+	REFILL(rebump2)
 handoff:
 	HANDOFF
 
@@ -10276,10 +10346,11 @@ room:
 	ADDQ $7, AX
 	SHRQ $3, AX
 	IMUL3Q $const_hkExtTotal, AX, R9
+rebump:
 	MOVQ const_hkHeapNext(SI), R12
 	ADDQ R12, R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R9, const_hkHeapNext(SI)
 	MOVL R12, const_hkObjNext(SI)(BX*1)
 cell:
@@ -10392,6 +10463,9 @@ counted:
 	MOVL R10, const_hkObjCount(SI)(BX*1)
 done:
 	JMP  R11
+refill:
+	SUBQ R12, R9
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -10460,10 +10534,11 @@ vnext:
 	// R8: the cell's size, the bytes rounded up to a word; AX the cell, then in X1.
 	LEAQ (const_hkStrCellBase+7)(BX), R8
 	ANDQ $-8, R8
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ (AX)(R8*1), R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	SHLQ $32, R8
 	MOVQ $const_hkStrHeader, R10
@@ -10542,6 +10617,8 @@ empty:
 	MOVOU (DX)(AX*1), X0
 	MOVOU X0, (DI)(R10*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -10838,10 +10915,11 @@ done:
 	// R12: the bytes written; R13 the answer's cell; AX the data again.
 	MOVQ X1, AX
 	SUBQ AX, R12
+rebump:
 	MOVQ const_hkHeapNext(SI), R13
 	LEAQ const_hkObj2Total(R13), R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R9, const_hkHeapNext(SI)
 	MOVQ $const_hkObj2Header, R9
 	MOVQ R9, (SI)(R13*1)
@@ -10875,6 +10953,8 @@ zero:
 	MOVQ $const_hkKindObject, (AX)
 	MOVQ R13, 8(AX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -11058,7 +11138,7 @@ palloc:
 	LEAQ const_hkObjTotal(AX), BX
 	LEAQ const_hkPairElemTotal(BX), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkObjHeader, CX
 	MOVQ CX, (SI)(AX*1)
@@ -11174,6 +11254,8 @@ result:
 	MOVQ $const_hkKindObject, (R10)
 	MOVQ R8, 8(R10)
 	JMP  R11
+refill:
+	REFILL(palloc)
 handoff:
 	HANDOFF
 
@@ -11207,10 +11289,11 @@ flat:
 	// R12: the buffer cell's size; R13 the Uint8Array's ref, BX the cell being born.
 	LEAQ (const_hkABData+7)(R10), R12
 	ANDQ $-8, R12
+rebump:
 	MOVQ const_hkHeapNext(SI), R13
 	LEAQ (2*const_hkExoObjTotal+const_hkTATotal)(R13)(R12*1), BX
 	CMPQ BX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 	MOVQ R13, BX
 	MOVQ $const_hkExoObjHeader, CX
@@ -11306,6 +11389,8 @@ done:
 	MOVQ $const_hkKindObject, (AX)
 	MOVQ R13, 8(AX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -11398,11 +11483,12 @@ found:
 	JNE  handoff
 	MOVL const_hkPropValue+8(SI)(R8*1), BX
 	// AX: the object, R8 the view cell.
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), R8
 	LEAQ const_hkTATotal(R8), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkExoObjHeader, CX
 	MOVQ CX, (SI)(AX*1)
@@ -11455,10 +11541,11 @@ index:
 	JNE  handoff
 	LEAQ (const_hkABData+7)(R10), R13
 	ANDQ $-8, R13
+rebump2:
 	MOVQ const_hkHeapNext(SI), R12
 	LEAQ (2*const_hkExoObjTotal+const_hkTATotal)(R12)(R13*1), R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill2
 	MOVQ $const_hkExoObjHeader, R9
 	MOVQ R9, (SI)(R12*1)
 	MOVQ $0, 8(SI)(R12*1)
@@ -11492,6 +11579,11 @@ dzero:
 	MOVQ BX, const_hkHeapNext(SI)
 	XORL R9, R9
 	JMP  proto
+refill:
+	REFILL(rebump)
+	JMP  handoff
+refill2:
+	REFILL(rebump2)
 handoff:
 	HANDOFF
 
@@ -11729,11 +11821,12 @@ TEXT ·handGetIter(SB), NOSPLIT|NOFRAME, $0-0
 	CMPL const_hkForOfNextFn(SI)(BX*1), $0
 	JEQ  handoff
 	// AX: the iterator, R9 its boxes.
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkObj4Total(AX), R9
 	LEAQ (3*const_hkBoxTotal)(R9), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkObj4Header, CX
 	MOVQ CX, (SI)(AX*1)
@@ -11817,6 +11910,8 @@ brand:
 	MOVQ $const_hkKindFunction, 16(DI)(R10*1)
 	MOVQ CX, 24(DI)(R10*1)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -12146,11 +12241,12 @@ sized:
 	MOVQ R12, R13
 	SHLQ $4, R13
 	ADDQ $const_hkElemCellBase, R13
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkExoObjTotal(AX), R9
 	LEAQ (R9)(R13*1), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ R13, CX
 	SHLQ $32, CX
@@ -12223,6 +12319,8 @@ done:
 	MOVQ $const_hkKindObject, (CX)
 	MOVQ AX, 8(CX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -12288,10 +12386,11 @@ protofound:
 	TESTL $const_hkFnPlainCtor, const_hkFnTabFlags(R9)
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkSuperTotal(AX), R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R9, const_hkHeapNext(SI)
 	MOVQ $const_hkSuperHeader, R9
 	MOVQ R9, (SI)(AX*1)
@@ -12360,6 +12459,8 @@ hgo:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ (R9)(AX*8), R9
 	JMP  R9
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -12537,10 +12638,11 @@ capped:
 	MOVQ AX, R10
 	SHLQ $4, R10
 	ADDQ $const_hkElemCellBase, R10
+rebump:
 	MOVQ const_hkHeapNext(SI), BX
 	ADDQ BX, R10
 	CMPQ R10, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R10, const_hkHeapNext(SI)
 	SUBQ BX, R10
 	SHLQ $32, R10
@@ -12647,6 +12749,9 @@ holes:
 	JMP  holes
 done:
 	JMP  R11
+refill:
+	SUBQ BX, R10
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -13033,11 +13138,12 @@ alloc:
 	MOVQ CX, BX
 	SHLQ $4, BX
 	ADDQ $const_hkElemCellBase, BX
+rebump:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ const_hkExoObjTotal(R8), R13
 	ADDQ R13, BX
 	CMPQ BX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 	SUBQ R13, BX
 	SHLQ $32, BX
@@ -13116,6 +13222,9 @@ done:
 	MOVQ $const_hkKindBool, (DI)(R12*1)
 	MOVQ $1, 8(DI)(R12*1)
 	JMP  R11
+refill:
+	SUBQ R13, BX
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -13336,10 +13445,11 @@ ucopy:
 	MOVQ BX, R13
 	LEAQ (const_hkStrCellBase+7)(R13), R10
 	ANDQ $~7, R10
+rebump:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ (R8)(R10*1), R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R9, const_hkHeapNext(SI)
 	LEAQ (SI)(R8*1), R9
 	MOVQ R10, BX
@@ -13427,10 +13537,11 @@ cut:
 	SUBQ R12, R13
 	LEAQ (const_hkStrCellBase+7)(R13), R10
 	ANDQ $~7, R10
+rebump2:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ (R8)(R10*1), R9
 	CMPQ R9, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill2
 	MOVQ R9, const_hkHeapNext(SI)
 	LEAQ (SI)(R8*1), R9
 	MOVQ R10, BX
@@ -13468,6 +13579,11 @@ done:
 	MOVQ $const_hkKindString, (R9)
 	MOVQ R8, 8(R9)
 	JMP  R11
+refill:
+	REFILL(rebump)
+	JMP  handoff
+refill2:
+	REFILL(rebump2)
 handoff:
 	HANDOFF
 
@@ -13524,10 +13640,11 @@ counted:
 sized:
 	LEAQ (const_hkStrCellBase+7)(CX), R13
 	ANDQ $~7, R13
+rebump:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ (R8)(R13*1), BX
 	CMPQ BX, const_hkHeapLimit(SI)
-	JHI  full
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 	LEAQ (SI)(R8*1), BX
 	SHLQ $32, R13
@@ -13562,6 +13679,8 @@ done:
 	MOVQ $const_hkKindString, (R9)
 	MOVQ R8, 8(R9)
 	JMP  R11
+refill:
+	REFILL(rebump)
 full:
 	MOVQ X1, DX
 handoff:
@@ -13795,10 +13914,11 @@ sized:
 	// R9: the cell's size; R8 the cell; R12 where the bytes go.
 	LEAQ (const_hkStrCellBase+7)(R10), R9
 	ANDQ $~7, R9
+rebump:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ (R8)(R9*1), R12
 	CMPQ R12, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R12, const_hkHeapNext(SI)
 	LEAQ (SI)(R8*1), R12
 	SHLQ $32, R9
@@ -13870,6 +13990,8 @@ done:
 	MOVQ $const_hkKindString, (R9)
 	MOVQ R8, 8(R9)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -13920,11 +14042,12 @@ TEXT ·handPromiseResolve(SB), NOSPLIT|NOFRAME, $0-0
 	JMP  R11
 prim:
 	// R13: the promise's object, BX its cell.
+rebump:
 	MOVQ const_hkHeapNext(SI), R13
 	LEAQ const_hkExoObjTotal(R13), BX
 	LEAQ const_hkPromTotal(BX), AX
 	CMPQ AX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ AX, const_hkHeapNext(SI)
 	MOVQ $const_hkExoObjHeader, AX
 	MOVQ AX, (SI)(R13*1)
@@ -13947,6 +14070,8 @@ prim:
 	MOVQ $const_hkKindObject, (AX)
 	MOVQ R13, 8(AX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -14039,10 +14164,11 @@ adopt:
 	JEQ  handoff
 rnew:
 	// AX: the reaction.
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkReactTotal(AX), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkReactHeader, CX
 	MOVQ CX, (SI)(AX*1)
@@ -14113,6 +14239,8 @@ answer:
 	MOVQ $const_hkKindUndef, (AX)
 	MOVQ $0, 8(AX)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -14257,11 +14385,12 @@ scanned:
 	MOVQ R13, CX
 	SHLQ $4, CX
 	ADDQ $const_hkElemCellBase, CX
+rebump:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ const_hkExoObjTotal(R8), R9
 	LEAQ (R9)(CX*1), R12
 	CMPQ R12, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ R12, const_hkHeapNext(SI)
 	MOVQ R8, X1
 	LEAQ (SI)(R8*1), R12
@@ -14330,6 +14459,8 @@ length:
 	MOVQ X1, R8
 	MOVQ R8, 8(R9)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -14390,11 +14521,12 @@ TEXT ·handBoxLocals(SB), NOSPLIT|NOFRAME, $0-0
 	SHRQ  $16, R12
 	ANDQ  $0xFFFF, R12
 	JEQ   done
+rebump:
 	MOVQ  const_hkHeapNext(SI), AX
 	IMUL3Q $const_hkBoxTotal, R12, R8
 	ADDQ  AX, R8
 	CMPQ  R8, const_hkHeapLimit(SI)
-	JHI   handoff
+	JHI   refill
 	MOVQ  $const_hkBoxHeader, R9
 loop:
 	CMPQ  (DI)(R10*1), $const_hkKindBox
@@ -14412,6 +14544,8 @@ next:
 	MOVQ  AX, const_hkHeapNext(SI)
 done:
 	JMP   R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -14892,10 +15026,11 @@ TEXT ·handPromiseCtor(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ BX, const_hkStackLimit(SI)
 	JHI  handoff
 	// R13: the block, R12 its address.
+rebump:
 	MOVQ const_hkHeapNext(SI), R13
 	LEAQ const_hkPctorTotal(R13), BX
 	CMPQ BX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 	LEAQ (SI)(R13*1), R12
 	// The promise's object, of %Promise.prototype% over its cell, and the cell, pending.
@@ -14981,6 +15116,8 @@ TEXT ·handPromiseCtor(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ $(2<<32|1<<51), BX
 	ORQ  BX, CX
 	JMP  ·handCallJS(SB)
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -15019,10 +15156,11 @@ TEXT ·handPromiseFinally(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ BX, const_hkStackLimit(SI)
 	JHI  handoff
 	// R13: the block, R12 its address.
+rebump:
 	MOVQ const_hkHeapNext(SI), R13
 	LEAQ const_hkPfinTotal(R13), BX
 	CMPQ BX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 	LEAQ (SI)(R13*1), R12
 	// The thunks' objects: a fresh header and the data's thunk's body each, over its bound cell.
@@ -15090,6 +15228,8 @@ TEXT ·handPromiseFinally(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ $(2<<32), R9
 	ORQ  R9, CX
 	JMP  ·handPromiseThen(SB)
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -15351,7 +15491,7 @@ room:
 	MOVQ const_hkHeapNext(SI), AX
 	ADDQ $(const_hkExoObjTotal+const_hkPromTotal+const_hkReactTotal), AX
 	CMPQ AX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 commit:
 	// X2: the pull. The stream disturbed; the state pushed on the requests, their count one more.
 	MOVQ R12, X2
@@ -15483,6 +15623,8 @@ answer:
 	MOVQ $const_hkKindUndef, (AX)
 	MOVQ $0, 8(AX)
 	JMP  R11
+refill:
+	REFILL(room)
 handoff:
 	HANDOFF
 
@@ -15504,10 +15646,11 @@ TEXT ·handQueueJob(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 alloc:
 	// AX: the reaction.
+rebump:
 	MOVQ const_hkHeapNext(SI), AX
 	LEAQ const_hkReactTotal(AX), CX
 	CMPQ CX, const_hkHeapLimit(SI)
-	JHI  handoff
+	JHI  refill
 	MOVQ CX, const_hkHeapNext(SI)
 	MOVQ $const_hkReactHeader, CX
 	MOVQ CX, (SI)(AX*1)
@@ -15532,6 +15675,8 @@ tail:
 	MOVQ $const_hkKindUndef, (R9)
 	MOVQ $0, 8(R9)
 	JMP  R11
+refill:
+	REFILL(rebump)
 handoff:
 	HANDOFF
 
@@ -15720,8 +15865,8 @@ buffer:
 	MOVQ const_hkHeapNext(SI), R12
 	MOVL const_hkCtorTotal(SI)(R10*1), R13
 	ADDQ R12, R13
-	CMPQ R13, R9
-	JHI  handoff
+	CMPQ R13, const_hkPrefixLimit(SI)
+	JHI  refill
 	MOVQ R13, const_hkHeapNext(SI)
 got:
 	MOVQ $const_hkPyPrefixTwo, R9
@@ -15763,6 +15908,8 @@ classed:
 	MOVQ AX, const_hkBirthLog(SI)
 	MOVQ R12, R10
 	JMP  R11
+refill:
+	REFILL(buffer)
 handoff:
 	HANDOFF
 
@@ -15849,8 +15996,8 @@ alloc:
 buffer:
 	MOVQ const_hkHeapNext(SI), R8
 	LEAQ (R8)(R12*1), BX
-	CMPQ BX, R13
-	JHI  handoff
+	CMPQ BX, const_hkPrefixLimit(SI)
+	JHI  refill
 	MOVQ BX, const_hkHeapNext(SI)
 got:
 	// R8: the block, then its cell.
@@ -15890,6 +16037,8 @@ made:
 	MOVQ $const_hkKindString, (AX)
 	MOVQ R8, 8(AX)
 	JMP  R11
+refill:
+	REFILL(buffer)
 handoff:
 	HANDOFF
 
@@ -15908,8 +16057,67 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 TEXT ·handSiteMiss(SB), NOSPLIT|NOFRAME, $0-0
 	JMP  R11
 
+// labRefill moves an interior allocation buffer that ran out on to the refill batch's next block
+// (mem.HdrLabBatch), as Go's alloc does (mem.Memory.advanceLAB): what the buffer had left becomes a
+// free block, its size noted in the block's entry for Go, and the ceiling the inline allocators read
+// is the block's end. A bump that missed calls it and bumps again with ZF set; with ZF clear, no
+// next block, or a ceiling below the buffer's end (a collection due), the bump's miss goes to Go. It
+// keeps every register but the flags.
+TEXT ·labRefill(SB), NOSPLIT|NOFRAME, $0-0
+	PUSHQ AX
+	PUSHQ BX
+	PUSHQ R8
+	PUSHQ R9
+	PUSHQ R10
+	// BX: the next entry; R9: the ceiling word; R8: the buffer's end.
+	MOVL  const_hkLabBatch(SI), BX
+	CMPL  BX, const_hkLabBatch+4(SI)
+	JAE   none
+	MOVWQZX const_hkLabFlags+2(SI), R9
+	MOVQ  const_hkLabEnd(SI), R8
+	CMPQ  R8, (SI)(R9*1)
+	JNE   none
+	// The remainder [AX, R8), if any, a free block of the buffer's flags.
+	MOVQ  const_hkHeapNext(SI), AX
+	SUBQ  AX, R8
+	MOVL  R8, 8(SI)(BX*1)
+	JEQ   move
+	SHLQ  $32, R8
+	MOVBQZX const_hkLabFlags(SI), R10
+	SHLQ  $8, R10
+	ORQ   R10, R8
+	MOVQ  R8, (SI)(AX*1)
+move:
+	MOVL  (SI)(BX*1), AX
+	MOVQ  AX, const_hkHeapNext(SI)
+	MOVL  4(SI)(BX*1), R8
+	ADDQ  AX, R8
+	MOVQ  R8, (SI)(R9*1)
+	MOVQ  R8, const_hkLabEnd(SI)
+	MOVB  12(SI)(BX*1), R10
+	MOVB  R10, const_hkLabFlags(SI)
+	ADDL  $const_hkLabEntrySize, BX
+	MOVL  BX, const_hkLabBatch(SI)
+	XORL  AX, AX
+	JMP   out
+none:
+	TESTQ SI, SI
+out:
+	POPQ  R10
+	POPQ  R9
+	POPQ  R8
+	POPQ  BX
+	POPQ  AX
+	RET
+
 // goCallKernel is handGoCall's address (HdrGoCall).
 TEXT ·goCallKernel(SB), NOSPLIT, $0-8
 	MOVQ $·handGoCall(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
+
+// labRefillKernel is labRefill's address (HdrLabCall).
+TEXT ·labRefillKernel(SB), NOSPLIT, $0-8
+	MOVQ $·labRefill(SB), AX
 	MOVQ AX, ret+0(FP)
 	RET

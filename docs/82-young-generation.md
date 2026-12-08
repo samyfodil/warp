@@ -229,9 +229,12 @@ live set of about 45 MB. That 3% is the most generational mode could save there,
 more:
 
 - **The barrier.** Every collection leaves its survivors old, so the first store into each one
-  afterwards hands off to Go, which remembers the cell. At 96 MB almost no minor collection runs
-  (none at 128 MB), and the server still runs 5% more instructions: that is the barrier alone.
-  Remembering in machine code, into a buffer in the arena (V8's store buffer), removes the handoff.
+  afterwards hands off to Go, which remembers the cell. Remembering in machine code, into a buffer
+  in the arena (V8's store buffer), removes the handoff. At 96 MB almost no minor collection runs
+  (none at 128 MB), and the server still runs 5% more instructions, but a census of the handoffs
+  there puts most of that in the allocators, not the barrier: NEWOBJECT's handoffs rose from 58K to
+  132K a run, with BOXLOCALS, MAKECLOSURE and NEWARRAY next, each a buffer that ran out in a hole
+  (promotion in place, below).
 - **The minor sweep.** sweepSpan reads the header of every young cell, so its cost follows the
   bytes allocated, not the survivors: 8% of the CPU at 8 MB. The full sweep jumps from mark to
   mark in the bitmap (sweepBitmap) and reads only the live headers.
@@ -240,6 +243,13 @@ more:
   between full collections, so the inline allocators missed into Go ten times as often (2.7M
   refills against 0.26M in the same run). The holes grow with the budget, and the survivors that
   die afterwards stay until a full collection (the peak heap grew 40%).
+
+The refill batch (12-08) takes most of those misses off Go: a buffer that is a free block and runs
+out moves on, in machine code, to the next of up to eight free blocks Go took behind it
+([07-runtime-layer.md](07-runtime-layer.md)). In the lab tests NEWOBJECT and PYBUILDTUPLE hand off
+about 9x less. The Next.js server runs 1.0% fewer instructions a request on amd64 (1.5% less CPU)
+and 0.5-0.7% fewer on arm64 in the default mode, and 2.6% (amd64) and 2.9% (arm64) fewer in
+generational mode.
 
 The default stays full-only. Before it can flip, generational mode needs the barrier's remember in
 machine code, a bitmap minor sweep, and a young budget that grows with the controller's limit or

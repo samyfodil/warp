@@ -37,13 +37,20 @@ func freeListBytes(m *Memory) uintptr {
 			n += uintptr(b.size)
 		}
 	}
+	for g := FreeArenaMin; g <= FreeArenaMax; g++ {
+		if h := m.arenaHead(g); h != 0 {
+			for ref := *m.u32At(h); ref != 0; ref = *m.u32At(uintptr(ref) + FreeLinkOff) {
+				n += uintptr(g << 3)
+			}
+		}
+	}
 	return n
 }
 
 func TestLABSweepInstallsTheFreedRun(t *testing.T) {
 	m, survivor, runStart := labFixture(t, 200) // 199 dead cells = 12736 B, a freeLarge block
 	top := uintptr(survivor) + 64
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		t.Fatal("Sweep left the tail as the buffer with a 12 KB free run below the frontier")
 	}
 	if got, want := m.heapNext(), runStart; got != want {
@@ -95,7 +102,7 @@ func TestLABInlineBumpIsAHeapCell(t *testing.T) {
 		seen, refs = append(seen, *h), append(refs, ref)
 		return true
 	})
-	if m.labEnd != 0 {
+	if m.labEnd() != 0 {
 		t.Fatal("Walk did not retire the buffer")
 	}
 	if len(seen) != 3 || refs[0] != Ref(runStart) || seen[0].Tag != 3 || seen[1].Tag != TagFree ||
@@ -128,7 +135,7 @@ func TestLABInlineBumpIsAHeapCell(t *testing.T) {
 // to the frontier, not stop at HdrHeapNext.
 func TestLABSweepWalksPastTheBuffer(t *testing.T) {
 	m, survivor, _ := labFixture(t, 200)
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		t.Fatal("no interior buffer")
 	}
 	if _, err := m.Alloc(1, 56); err != nil { // one live-but-unmarked cell inside the buffer
@@ -150,7 +157,7 @@ func TestLABGrowKeepsTheBufferLimit(t *testing.T) {
 	if _, err := m.Alloc(1, 3*pageSize); err != nil {
 		t.Fatal(err)
 	}
-	if m.labEnd != 0 {
+	if m.labEnd() != 0 {
 		// The retired buffer's run is back on the free-list; the tail is the buffer.
 		t.Fatal("a frontier bump left the buffer interior")
 	}
@@ -161,8 +168,8 @@ func TestLABGrowKeepsTheBufferLimit(t *testing.T) {
 	if _, err := m.Alloc(1, 56); err != nil {
 		t.Fatal(err)
 	}
-	if m.labEnd == 0 || *m.hdrU64(HdrHeapLimit) != limit {
-		t.Fatalf("refill: labEnd %d limit %d, want the run ending at the survivor %d", m.labEnd, *m.hdrU64(HdrHeapLimit), survivor)
+	if m.labEnd() == 0 || *m.hdrU64(HdrHeapLimit) != limit {
+		t.Fatalf("refill: labEnd %d limit %d, want the run ending at the survivor %d", m.labEnd(), *m.hdrU64(HdrHeapLimit), survivor)
 	}
 	m.grow(uintptr(len(m.mem)) * 2)
 	if *m.hdrU64(HdrHeapLimit) != limit {
@@ -173,8 +180,8 @@ func TestLABGrowKeepsTheBufferLimit(t *testing.T) {
 func TestLABTenureRetiresTheBuffer(t *testing.T) {
 	m, survivor, _ := labFixture(t, 200)
 	m.Tenure()
-	if m.labEnd != 0 || m.tenureBase != uintptr(survivor)+64 || m.heapNext() != m.tenureBase {
-		t.Fatalf("Tenure: labEnd %d tenureBase %d next %d, want the frontier %d", m.labEnd, m.tenureBase, m.heapNext(), uintptr(survivor)+64)
+	if m.labEnd() != 0 || m.tenureBase != uintptr(survivor)+64 || m.heapNext() != m.tenureBase {
+		t.Fatalf("Tenure: labEnd %d tenureBase %d next %d, want the frontier %d", m.labEnd(), m.tenureBase, m.heapNext(), uintptr(survivor)+64)
 	}
 	ref, err := m.Alloc(1, 8)
 	if err != nil {
@@ -204,25 +211,25 @@ func TestLABOutOfMemoryLeavesStateUnchanged(t *testing.T) {
 		}
 	}
 	m.Sweep()
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		// 20 cells = 1280 B is a small-class block; the sweep only installs from the >4 KB tail.
 		if _, err := m.Alloc(1, 56); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		t.Fatal("no interior buffer after freeing a 1280 B run")
 	}
-	for m.heapNext()+64 <= m.labEnd {
+	for m.heapNext()+64 <= m.labEnd() {
 		if _, err := m.Alloc(1, 56); err != nil {
 			t.Fatal(err)
 		}
 	}
-	next, end, top, fb := m.heapNext(), m.labEnd, m.top, m.freeBytes
+	next, end, top, fb := m.heapNext(), m.labEnd(), m.top, m.freeBytes
 	if _, err := m.Alloc(1, 56); err != ErrOutOfMemory {
 		t.Fatalf("Alloc past a full heap = %v, want ErrOutOfMemory", err)
 	}
-	if m.heapNext() != next || m.labEnd != end || m.top != top || m.freeBytes != fb {
+	if m.heapNext() != next || m.labEnd() != end || m.top != top || m.freeBytes != fb {
 		t.Fatal("a failed Alloc changed the buffer")
 	}
 }

@@ -167,17 +167,20 @@ type Memory struct {
 	heapNextAtSweep uintptr
 	// The ALLOCATION BUFFER (LAB): the bump region [HdrHeapNext, HdrHeapLimit) that Go's alloc and the
 	// lowered tiers' inline bumps share. Two states:
-	//   - TAIL (labEnd == 0): the buffer is [heapNext, len(mem)) and heapNext IS the heap frontier.
-	//   - INTERIOR (labEnd != 0): the buffer is a free block taken off the free-list, [heapNext,
+	//   - TAIL (labEnd() == 0): the buffer is [heapNext, len(mem)) and heapNext IS the heap frontier.
+	//   - INTERIOR (labEnd() != 0): the buffer is a free block taken off the free-list, [heapNext,
 	//     labEnd), somewhere below the frontier `top`. Its unallocated bytes are not a cell yet, so
 	//     every heap walk (Sweep, Walk, Tenure) first retires it (retireLAB), which writes the
 	//     remainder back as one TagFree cell.
 	// Without the interior state the inline bump allocators stop hitting after the first collection
 	// that leaves a live cell near the frontier: every freed byte is on the free-list, which only Go
 	// can reach, so every inline allocation misses into its service and splits a free block there.
-	labEnd   uintptr
-	top      uintptr // the heap frontier while the LAB is interior (else heapNext() is)
-	labFlags uint8   // the free-block flags of the block an interior buffer was made from
+	// The buffer's end and its block's flags are arena words (HdrLabEnd), as the cursor is: the inline
+	// allocators move an interior buffer to the next block of the refill batch themselves.
+	top uintptr // the heap frontier while the LAB is interior (else heapNext() is)
+	// batchFrom is the end of the buffer the refill batch was taken behind (fillLABBatch): where the
+	// remainder the buffer left when it moved on to the batch's first block ends.
+	batchFrom uintptr
 	// releaseQ is the page spans a sweep gives back once the collection is timed (flushReleases).
 	releaseQ []span
 	// Free-list, size-classed by 8-byte granule. Cell sizes are align8'd, so a size maps to a granule
@@ -436,7 +439,7 @@ func (m *Memory) trimTail() {
 		return
 	}
 	m.mem = m.mem[:keep:keep]
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		m.publishLimit(keep)
 	}
 }
@@ -559,8 +562,9 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 		}
 	}
 	// An interior allocation buffer bumps first: it is freed memory, and the inline allocators share it.
-	if m.labEnd != 0 {
-		if next := m.heapNext(); next+total <= m.labEnd {
+	if end := m.labEnd(); end != 0 {
+		if next := m.heapNext(); next+total <= end || m.advanceLAB(total) {
+			next = m.heapNext()
 			m.setHeapNext(next + total)
 			return m.birth(next, tag, uint32(total), zero), nil
 		}
@@ -575,6 +579,7 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 		m.installLAB(ref, sz)
 		next := m.heapNext()
 		m.setHeapNext(next + total)
+		m.fillLABBatch()
 		return m.birth(next, tag, uint32(total), zero), nil
 	}
 
@@ -613,7 +618,7 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 // bumpTail allocates at the heap frontier, growing the backing when it must. An interior allocation
 // buffer is retired first, so the tail becomes the buffer again and heapNext is the frontier.
 func (m *Memory) bumpTail(tag uint8, total uintptr, zero bool) (Ref, error) {
-	if m.labEnd != 0 {
+	if m.labEnd() != 0 {
 		if m.top+total > m.limit() {
 			m.reserveOpen = true
 			return 0, ErrOutOfMemory // checked before retiring: Memory is unchanged on error but the reserve
@@ -699,48 +704,185 @@ func (m *Memory) takeLABBlock(total uint32) (size uint32, ref Ref, ok bool) {
 // the old interior buffer's remainder goes back on the free-list, or — from the tail state — the
 // frontier is remembered in top.
 func (m *Memory) installLAB(ref Ref, size uint32) {
+	m.settleLAB()
 	flags := m.cellAt(uintptr(ref)).GCFlags & freeFlags
-	if m.labEnd != 0 {
+	if m.labEnd() != 0 {
 		m.sealLAB()
 	} else {
 		m.top = m.heapNext()
 	}
-	m.labFlags = flags
 	m.freeBytes -= uintptr(size)
-	m.labEnd = uintptr(ref) + uintptr(size)
-	m.recordYoung(uintptr(ref), m.labEnd)
+	end := uintptr(ref) + uintptr(size)
+	m.setLAB(end, flags)
+	m.recordYoung(uintptr(ref), end)
 	m.setHeapNext(uintptr(ref))
-	m.publishLimit(m.labEnd)
+	m.publishLimit(end)
 }
 
 // sealLAB writes an interior buffer's unallocated remainder [heapNext, labEnd) as one TagFree cell on
 // the free-list, so the heap is walkable again. Bumping never wrote the remainder, so it keeps the
 // free-block flags of the block the buffer was made from.
 func (m *Memory) sealLAB() {
-	next := m.heapNext()
-	if rem := m.labEnd - next; rem > 0 {
-		*m.cellAt(next) = CellHeader{Tag: TagFree, Size: uint32(rem), GCFlags: m.labFlags}
-		m.freePush(uint32(rem), Ref(next))
+	if rem := m.sealRemainder(); rem > 0 {
+		m.freePush(uint32(rem), Ref(m.heapNext()))
 		m.freeBytes += rem
 	}
+}
+
+// sealRemainder writes an interior buffer's unallocated remainder as one TagFree cell, and returns
+// its size.
+func (m *Memory) sealRemainder() uintptr {
+	next := m.heapNext()
+	rem := m.labEnd() - next
+	if rem > 0 {
+		*m.cellAt(next) = CellHeader{Tag: TagFree, Size: uint32(rem), GCFlags: m.labFlags()}
+	}
+	return rem
+}
+
+// labBatch gates the refill batch (fillLABBatch). Off, an interior buffer that runs out makes the
+// inline allocators exit to Go.
+var labBatch = true
+
+// SetLABBatchForTest flips labBatch; it returns the restore func.
+func SetLABBatchForTest(on bool) (restore func()) {
+	old := labBatch
+	labBatch = on
+	return func() { labBatch = old }
+}
+
+// batch is the refill batch's next entry and the end of its entries (HdrLabBatch).
+func (m *Memory) batch() (next, end uintptr) {
+	return uintptr(*m.u32At(HdrLabBatch)), uintptr(*m.u32At(HdrLabBatch + 4))
+}
+
+// fillLABBatch takes the blocks an interior buffer moves on to when it runs out (HdrLabBatch), so
+// that the inline allocators, which only bump, continue there without exiting to Go: up to
+// LabBatchMax free blocks of at least labMin bytes, the smallest first as takeLABBlock takes them.
+// They count as allocated from the moment they are taken, so moving on to one changes no count, and
+// the ceiling the buffer's end leaves the inline allocators at stays below the collection trigger:
+// the batch takes only what the trigger leaves past the buffer. Counted so, a batch brings the
+// collection on up to its unused bytes early, and the Next.js server of the A/Bs ran 1.3% fewer
+// instructions a request than with them counted as free as the buffer's remainder is: the cycle
+// ends before it allocates from the smallest holes. A memory with cell prefixes but no births log
+// has no inline allocation to keep going.
+func (m *Memory) fillLABBatch() {
+	end := m.labEnd()
+	if !labBatch || !labRefill || end == 0 || m.prefix != 0 && !m.birthLog || m.gcStress || m.allocBlack {
+		return
+	}
+	if _, last := m.batch(); last != 0 {
+		return
+	}
+	held := m.liveHeap() + end - m.heapNext()
+	if held >= m.gcNextAt {
+		return
+	}
+	room := m.gcNextAt - held
+	e := uintptr(HdrLabEntries)
+	for ; e < HdrLabEntries+LabBatchMax*LabEntrySize && room >= labMin; e += LabEntrySize {
+		size, ref, ok := m.bestFitTake(labMin)
+		if !ok {
+			break
+		}
+		if uintptr(size) > room {
+			m.untake(size, ref)
+			break
+		}
+		room -= uintptr(size)
+		m.freeBytes -= uintptr(size)
+		*m.u32At(e) = uint32(ref)
+		*m.u32At(e + 4) = size
+		*m.u32At(e + 8) = 0
+		m.mem[e+12] = m.cellAt(uintptr(ref)).GCFlags & freeFlags
+	}
+	if e == HdrLabEntries {
+		return
+	}
+	m.batchFrom = end
+	*m.u32At(HdrLabBatch) = HdrLabEntries
+	*m.u32At(HdrLabBatch + 4) = uint32(e)
+	ceiling := uint16(HdrHeapLimit)
+	if m.prefix != 0 {
+		ceiling = HdrPrefixLimit
+	}
+	*(*uint16)(unsafe.Pointer(&m.mem[HdrLabFlags+2])) = ceiling
+}
+
+// advanceLAB moves an interior buffer that cannot hold total more bytes on to the refill batch's
+// next block, as the inline allocators do (jitcore labRefill): the buffer's remainder becomes a free
+// block, which the block's entry notes for settleLAB. It reports whether the buffer moved, false
+// with no next block or one too small.
+func (m *Memory) advanceLAB(total uintptr) bool {
+	next, last := m.batch()
+	if next >= last || uintptr(*m.u32At(next + 4)) < total {
+		return false
+	}
+	*m.u32At(next + 8) = uint32(m.sealRemainder())
+	start, size := uintptr(*m.u32At(next)), uintptr(*m.u32At(next + 4))
+	m.setHeapNext(start)
+	m.setLAB(start+size, m.mem[next+12])
+	*m.u32At(HdrLabBatch) = uint32(next + LabEntrySize)
+	m.publishLimit(start + size)
+	return true
+}
+
+// settleLAB takes back the refill batch: the remainder the buffer left in each block it moved on
+// from goes on the free lists, each block it moved on to is young, and the blocks it did not reach
+// go back on the free lists. Every change Go makes to the buffer, and so every walk of the heap,
+// comes after it.
+func (m *Memory) settleLAB() {
+	next, last := m.batch()
+	if last == 0 {
+		return
+	}
+	prev := m.batchFrom
+	for e := uintptr(HdrLabEntries); e < last; e += LabEntrySize {
+		start, size := uintptr(*m.u32At(e)), *m.u32At(e + 4)
+		if e >= next {
+			m.untake(size, Ref(start))
+			m.freeBytes += uintptr(size)
+			continue
+		}
+		if rem := *m.u32At(e + 8); rem != 0 {
+			m.freePush(rem, Ref(prev-uintptr(rem)))
+			m.freeBytes += uintptr(rem)
+		}
+		prev = start + uintptr(size)
+		m.recordYoung(start, prev)
+	}
+	*m.hdrU64(HdrLabBatch) = 0
+}
+
+// untake puts back on the free lists a block the batch took off them and made nothing in. In
+// generational mode it may lie outside the young memory, and the arena's lists, which the inline
+// allocators take from unrecorded, hold only young memory, so a block of their classes becomes young
+// memory first, as one Free lists there does.
+func (m *Memory) untake(sz uint32, ref Ref) {
+	if m.generational && m.arenaHead(int(sz>>3)) != 0 {
+		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
+	}
+	m.freePush(sz, ref)
 }
 
 // retireLAB returns an interior allocation buffer to the free-list and makes the tail the buffer
 // again (heapNext = the frontier, HdrHeapLimit = len(mem)). Every heap walk calls it first. A no-op
 // in the tail state.
 func (m *Memory) retireLAB() {
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		return
 	}
+	m.settleLAB()
 	m.sealLAB()
 	m.setHeapNext(m.top)
-	m.labEnd, m.top = 0, 0
+	m.setLAB(0, 0)
+	m.top = 0
 	m.publishLimit(uintptr(len(m.mem)))
 }
 
 // frontier is the end of the walkable heap: top while the buffer is interior, heapNext otherwise.
 func (m *Memory) frontier() uintptr {
-	if m.labEnd != 0 {
+	if m.labEnd() != 0 {
 		return m.top
 	}
 	return m.heapNext()
@@ -750,8 +892,8 @@ func (m *Memory) frontier() uintptr {
 // blocks, the allocation buffer's remainder and the frontier's distance to the cap.
 func (m *Memory) room() uintptr {
 	r := m.limit() - min(m.frontier(), m.limit())
-	if m.labEnd != 0 {
-		r += m.labEnd - m.heapNext()
+	if end := m.labEnd(); end != 0 {
+		r += end - m.heapNext()
 	}
 	for _, lst := range m.freeLarge {
 		for _, b := range lst {
@@ -769,8 +911,8 @@ func (m *Memory) liveHeap() uintptr {
 
 // heldHeap is liveHeap without the frees machine code logged since the last sync, which only lower it.
 func (m *Memory) heldHeap() uintptr {
-	if m.labEnd != 0 {
-		return m.top - m.heapBase - m.freeBytes - (m.labEnd - m.heapNext())
+	if end := m.labEnd(); end != 0 {
+		return m.top - m.heapBase - m.freeBytes - (end - m.heapNext())
 	}
 	return m.heapNext() - m.heapBase - m.freeBytes
 }
@@ -1382,7 +1524,7 @@ func (m *Memory) limit() uintptr {
 // it so the inline allocators, which bump to len(mem), cannot reach it either. Sweep calls it; not under
 // noShrink, when a parked lowered activation may own cells above the frontier.
 func (m *Memory) closeReserve() {
-	if !m.reserveOpen || m.labEnd != 0 || m.noShrink {
+	if !m.reserveOpen || m.labEnd() != 0 || m.noShrink {
 		return
 	}
 	lim := m.cap - m.oomReserve
@@ -1428,7 +1570,7 @@ func (m *Memory) grow(need uintptr) bool {
 	}
 	// The header words moved with the copy; only the limit changes value on a grow — and only while
 	// the tail is the allocation buffer (an interior buffer's limit is its block's end).
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		m.publishLimit(n)
 	}
 	return true

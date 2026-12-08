@@ -41,13 +41,14 @@ func (t *tmpl) litBirth(a uint16, lb LitBirth) (Template, bool) {
 	t.a.emit(0x85, 0xC9) // test ecx, ecx: not built
 	miss := []int{t.a.jLongCond(0x84)}
 	// RAX: the birth.
+	rebump := len(t.a.buf)
 	t.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+the buffer's next]
 	t.a.u32(uint32(mem.HdrHeapNext))
 	t.a.emit(0x4C, 0x8D, 0x80) // lea r8, [rax+Total]
 	t.a.u32(lb.Total)
 	t.a.emit(0x4C, 0x3B, 0x86) // cmp r8, [rsi+the buffer's limit]
 	t.a.u32(uint32(mem.HdrHeapLimit))
-	miss = append(miss, t.a.jLongCond(0x87))
+	full := t.a.jLongCond(0x87)
 	t.a.emit(0x4C, 0x89, 0x86) // mov [rsi+the buffer's next], r8
 	t.a.u32(uint32(mem.HdrHeapNext))
 	img := mem.CellHeaderSize + lb.Off
@@ -79,9 +80,17 @@ func (t *tmpl) litBirth(a uint16, lb LitBirth) (Template, bool) {
 	t.storeKind(slot(a), value.KindObject)
 	t.a.emit(0x48, 0x89, 0x87) // mov [rdi+a payload], rax
 	t.a.u32(slot(a) + payloadOff)
-	t.a.emit(0xEB, jitcore.HandoffLen) // jmp past the handoff
+	t.a.emit(0xE9) // jmp past the refill and the handoff
+	done := len(t.a.buf)
+	t.a.u32(0)
+	// A full buffer moves on to its refill batch's next block and bumps again (jitcore labRefill).
+	t.a.patchRel32At(full, len(t.a.buf))
+	t.a.emit(0xFF, 0x96) // call [rsi+labRefill's address]
+	t.a.u32(uint32(mem.HdrLabCall))
+	t.a.patchRel32At(t.a.jLongCond(0x84), rebump)
 	t.patchAll(miss)
 	t.handoff()
+	t.a.patchRel32At(done, len(t.a.buf))
 	t.t.Code = t.a.buf
 	return t.t, true
 }

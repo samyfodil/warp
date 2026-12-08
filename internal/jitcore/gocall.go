@@ -42,6 +42,12 @@ func SetGoCallee(base unsafe.Pointer, h *GoCalleeHolder) {
 	*(*uintptr)(unsafe.Add(base, mem.HdrGoCall)) = goCallKernel()
 }
 
+// SetLabCall writes labRefill's address in the header of the arena at base (mem.HdrLabCall), for
+// templates, which reach no kernel by a relative call from wherever they are placed.
+func SetLabCall(base unsafe.Pointer) {
+	*(*uintptr)(unsafe.Add(base, mem.HdrLabCall)) = labRefillKernel()
+}
+
 // goCall is handGoCall's call into Go, with the arena's base and the call's handoff at at.
 func goCall(base, at unsafe.Pointer) (unsafe.Pointer, bool) {
 	return (*(**GoCalleeHolder)(unsafe.Add(base, mem.HdrGoCallee))).C.GoCall(base, HandoffCode(at))

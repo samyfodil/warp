@@ -37,6 +37,8 @@ import "unsafe"
 //	HdrSweepMirror     the VM (its sweep-generation mirror cell ref, 0 until made)
 //	HdrJitCore       the native driver (the jitcore entry table's address, docs/63)
 //	HdrIdxFreeProto    the VM (the prototype whose chain holds no indexed property, vm.protoChainIndexed)
+//	HdrLabEnd .. HdrLabEntries mem and the inline allocators' refill (jitcore labRefill), which
+//	               moves the buffer on to the batch's next block as Go does (Memory.advanceLAB)
 //	HdrRealmID         the VM (the running realm's number, published by loadRealm)
 //	HdrHostCall        the call kernel sets it, the native driver clears it (a handoff's host callee)
 //	HdrRealmProtos     the VM (the wrapper-prototype table cell's ref, written when it is made)
@@ -250,8 +252,31 @@ const (
 	// empty TagHandlers cells an activation with no stack of its own takes, and gives back when it
 	// parks or ends with none of its handlers live. A cell's first body word links the next.
 	HdrSpareHandlers = HdrGoCall + 8
+	// HdrLabEnd is an interior allocation buffer's end (u64, 0 in the tail state; Memory.labEnd).
+	// HdrLabFlags is the free-block flags of the block the buffer was made from (u8), then at +2 the
+	// offset of the ceiling word its inline allocators read (u16: HdrHeapLimit, or HdrPrefixLimit in
+	// a memory with cell prefixes).
+	HdrLabEnd   = HdrSpareHandlers + 8
+	HdrLabFlags = HdrLabEnd + 8
+	// HdrLabBatch is the refill batch: the u32 offset of its next entry and the u32 end of its
+	// entries, both 0 when there is none. The entries, from HdrLabEntries, are free blocks Go took off
+	// the free lists (Memory.fillLABBatch) for the buffer to move on to when it runs out, which the
+	// inline allocators do without Go (jitcore labRefill). Each is LabEntrySize bytes: the block's u32
+	// start and u32 size, the u32 bytes the buffer had left when it moved on to the block, which
+	// became a free block, and the block's u8 free-block flags.
+	HdrLabBatch = HdrLabFlags + 8
+	// HdrLabSave is LabSaveWords u64 words where arm64's labRefill keeps the registers it uses and
+	// its caller's R30.
+	HdrLabSave   = HdrLabBatch + 8
+	LabSaveWords = 6
+	// HdrLabCall is labRefill's address, which templates call it through from wherever they are
+	// placed (jitcore.SetLabCall).
+	HdrLabCall    = HdrLabSave + 8*LabSaveWords
+	HdrLabEntries = HdrLabCall + 8
+	LabBatchMax   = 8
+	LabEntrySize  = 16
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrSpareHandlers + 8
+	HeaderSize = HdrLabEntries + LabBatchMax*LabEntrySize
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64
@@ -481,6 +506,21 @@ func (m *Memory) heapNext() uintptr { return uintptr(*m.hdrU64(HdrHeapNext)) }
 
 func (m *Memory) setHeapNext(v uintptr) { *m.hdrU64(HdrHeapNext) = uint64(v) }
 
+// labEnd is an interior allocation buffer's end, 0 in the tail state. Like the cursor it lives in the
+// backing, as does the flags word (labFlags), because the inline allocators move the buffer on to the
+// refill batch's next block themselves (HdrLabBatch).
+func (m *Memory) labEnd() uintptr { return uintptr(*m.hdrU64(HdrLabEnd)) }
+
+// labFlags is the free-block flags of the block an interior buffer was made from.
+func (m *Memory) labFlags() uint8 { return m.mem[HdrLabFlags] }
+
+// setLAB makes [heapNext, end) the interior buffer, made from a block with the free-block flags
+// flags; end 0 makes the tail the buffer.
+func (m *Memory) setLAB(end uintptr, flags uint8) {
+	*m.hdrU64(HdrLabEnd) = uint64(end)
+	m.mem[HdrLabFlags] = flags
+}
+
 // pacedLimit lowers the inline allocators' ceiling to the address where the heap reaches the next
 // collection trigger (publishLimit). Off, the ceiling is the allocation buffer's end.
 var pacedLimit = true
@@ -494,8 +534,8 @@ func SetPacedLimitForTest(on bool) (restore func()) {
 
 // bufferEnd is the allocation buffer's end: an interior buffer's block end, else the backing's.
 func (m *Memory) bufferEnd() uintptr {
-	if m.labEnd != 0 {
-		return m.labEnd
+	if end := m.labEnd(); end != 0 {
+		return end
 	}
 	return uintptr(len(m.mem))
 }
@@ -516,8 +556,8 @@ func (m *Memory) publishLimit(bufEnd uintptr) {
 	if pacedLimit && !m.gcStress {
 		// liveHeap() == gcNextAt solved for heapNext (see liveHeap's two states).
 		t := m.gcNextAt + m.heapBase + m.freeBytes
-		if m.labEnd != 0 {
-			t = t + m.labEnd - m.top // labEnd < top: the interior buffer's remainder is not live
+		if end := m.labEnd(); end != 0 {
+			t = t + end - m.top // end < top: the interior buffer's remainder is not live
 		}
 		if t > m.heapNext() && t < lim {
 			lim = t &^ 7

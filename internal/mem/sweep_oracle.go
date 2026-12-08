@@ -81,8 +81,8 @@ func (m *Memory) diffSweep(o *Memory) string {
 		return fmt.Sprintf("backing differs at offset %d (bitmap %#x, oracle %#x)", i, m.mem[i], o.mem[i])
 	}
 	switch {
-	case m.labEnd != o.labEnd || m.top != o.top:
-		return fmt.Sprintf("allocation buffer: bitmap end=%d top=%d, oracle end=%d top=%d", m.labEnd, m.top, o.labEnd, o.top)
+	case m.labEnd() != o.labEnd() || m.top != o.top:
+		return fmt.Sprintf("allocation buffer: bitmap end=%d top=%d, oracle end=%d top=%d", m.labEnd(), m.top, o.labEnd(), o.top)
 	case m.freeBytes != o.freeBytes:
 		return fmt.Sprintf("freeBytes: bitmap %d, oracle %d", m.freeBytes, o.freeBytes)
 	case m.freeBits != o.freeBits:

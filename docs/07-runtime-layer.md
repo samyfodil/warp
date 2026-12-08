@@ -87,7 +87,10 @@ Nothing is reconstructed on any of these paths.
 The guarantees and why they hold are in [08-safety-model.md](08-safety-model.md). The runtime's part:
 
 - **Allocation.** Machine code allocates only inside the allocation buffer Go carved out under the
-  cap, and hands off when it cannot.
+  cap, and hands off when it cannot. When the buffer is a free block that ran out, it first moves on
+  to the next of the free blocks Go took for it behind the buffer (the refill batch, `mem.HdrLabBatch`,
+  jitcore's labRefill), which Go counted as allocated when it took them, so moving on changes no
+  count and stays under the collection trigger.
 - **Interrupt.** Machine code polls `mem.HdrInterrupt` at function entries and back edges; the
   interpreter at its safe points; Go builtins through `vm.poll`.
 - **Collection.** It runs only in Go, at a safe point, a handoff or an allocation that machine code

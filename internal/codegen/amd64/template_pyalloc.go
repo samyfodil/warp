@@ -42,6 +42,7 @@ func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, slow *[]int) {
 		}
 	}
 	// The buffer's room for the blocks no free list has.
+	rebump := t.a.label()
 	t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d
 	for i, total := range totals {
 		r := regs[i]
@@ -56,7 +57,13 @@ func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, slow *[]int) {
 	t.a.emit(0x4D, 0x01, 0xEC) // add r12, r13
 	t.a.emit(0x4C, 0x3B, 0xA6) // cmp r12, [rsi+HdrPrefixLimit]
 	t.a.u32(mem.HdrPrefixLimit)
-	*slow = append(*slow, t.a.jLongCond(0x87))
+	// A full buffer moves on to its refill batch's next block and checks again (jitcore labRefill).
+	fits := t.a.jLongCond(0x86)
+	t.a.emit(0xFF, 0x96) // call [rsi+labRefill's address]
+	t.a.u32(mem.HdrLabCall)
+	*slow = append(*slow, t.a.jLongCond(0x85))
+	t.a.patchRel32At(t.pyJmp(), rebump)
+	t.a.patchRel32At(fits, t.a.label())
 	for i, total := range totals {
 		r := regs[i]
 		t.a.emit(0x4D, 0x85, 0xC0|r&7<<3|r&7) // test r, r

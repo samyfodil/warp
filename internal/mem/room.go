@@ -48,7 +48,7 @@ func (m *Memory) Room(need uintptr) error {
 		if sz, ref, ok := m.takeLABBlock(uint32(need)); ok {
 			m.installLAB(ref, sz)
 		} else {
-			if m.labEnd != 0 {
+			if m.labEnd() != 0 {
 				if m.top+need > m.limit() {
 					m.reserveOpen = true
 					return ErrOutOfMemory

@@ -299,7 +299,7 @@ func TestSweepBitmapGapAtHeapEnd(t *testing.T) {
 // TagFree cell, and the gap and it coalesce into one block.
 func TestSweepBitmapGapEndsAtLAB(t *testing.T) {
 	m, survivor, _ := labFixture(t, 200) // the freed run below survivor is now the buffer
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		t.Fatal("fixture did not install an interior buffer")
 	}
 	a := mustAlloc(t, m, 7, 56) // bumps the buffer
@@ -309,8 +309,8 @@ func TestSweepBitmapGapEndsAtLAB(t *testing.T) {
 	m.Mark(a)
 	// b and the third cell die; the gap [b, buffer's cursor) runs into the sealed remainder [cursor, survivor).
 	sweepChecked(t, m)
-	if m.labEnd == 0 || m.heapNext() != uintptr(b) || m.labEnd != uintptr(survivor) {
-		t.Fatalf("buffer = [%d, %d), want the coalesced gap [%d, %d)", m.heapNext(), m.labEnd, b, survivor)
+	if m.labEnd() == 0 || m.heapNext() != uintptr(b) || m.labEnd() != uintptr(survivor) {
+		t.Fatalf("buffer = [%d, %d), want the coalesced gap [%d, %d)", m.heapNext(), m.labEnd(), b, survivor)
 	}
 	checkCoverage(t, m, liveOf(m, survivor, a)) // retires the buffer: after the buffer check
 }

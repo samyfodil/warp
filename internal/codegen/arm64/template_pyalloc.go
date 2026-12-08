@@ -39,6 +39,7 @@ func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, s *pySlow) {
 		}
 	}
 	// The buffer's room for the blocks no free list has.
+	rebump := len(t.a.buf)
 	t.a.emit32(0xAA1F03EC) // mov x12, xzr
 	for i, total := range totals {
 		popped := t.pyCbnz(regs[i])
@@ -48,7 +49,17 @@ func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, s *pySlow) {
 	t.a.ldrX(17, regArena, mem.HdrHeapNext)
 	t.a.addX(12, 12, 17)
 	t.a.emit32(0xEB0F019F) // cmp x12, x15
-	s.conds = append(s.conds, t.a.bCond(condHI))
+	// A full buffer moves on to its refill batch's next block and checks again under the block's
+	// ceiling (jitcore labRefill), X30 kept where the kernels keep it around their calls.
+	fits := t.a.bCond(condLS)
+	t.a.strX(30, regArena, uint32(mem.HdrLabSave))
+	t.a.ldrX(15, regArena, mem.HdrLabCall)
+	t.a.emit32(0xD63F01E0) // blr x15
+	t.a.ldrX(30, regArena, uint32(mem.HdrLabSave))
+	t.a.ldrX(15, regArena, mem.HdrPrefixLimit)
+	s.conds = append(s.conds, t.a.bCond(condNE))
+	t.a.patchBUncond(t.a.bUncond(), rebump)
+	t.a.patchBCond(fits, len(t.a.buf))
 	for i, total := range totals {
 		r := uint32(regs[i])
 		pop := t.pyCbnz(regs[i])

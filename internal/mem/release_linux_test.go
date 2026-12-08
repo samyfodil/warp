@@ -86,7 +86,7 @@ func TestSweepReleasesBufferRemainder(t *testing.T) {
 	m, dead, anchor, body := releaseRun(t)
 	m.Mark(anchor)
 	m.Sweep()
-	if m.labEnd == 0 {
+	if m.labEnd() == 0 {
 		t.Skip("the run is not the allocation buffer")
 	}
 	small := mustAlloc(t, m, 3, 64)

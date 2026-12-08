@@ -96,6 +96,9 @@ func (m *Memory) PinTable(tag uint8, data []byte, word Ref) error {
 // Sweep keeps it. A collection that runs code between its marking and its sweep (V8's allocation
 // during marking) keeps what that code makes.
 func (m *Memory) SetAllocBlack(on bool) {
+	if on {
+		m.settleLAB() // CloseRoom walks the cells made from where Room left the cursor
+	}
 	m.allocBlack = on
 	if m.prefix != 0 && m.birthLog {
 		m.publishLimit(m.bufferEnd())
@@ -523,6 +526,7 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 		m.pace(liveAfter, minor)
 	}
 	m.closeReserve()
+	m.fillLABBatch()
 	m.publishLimit(m.bufferEnd()) // pace the inline allocators to the trigger just set
 	m.syncGCAttention()
 }

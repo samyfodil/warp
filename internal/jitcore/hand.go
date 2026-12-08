@@ -633,6 +633,12 @@ const (
 	hkSweepMirror   = mem.HdrSweepMirror
 	hkHeapNext      = mem.HdrHeapNext
 	hkHeapLimit     = mem.HdrHeapLimit
+	// The allocation buffer's end and flags, the refill batch and its entries (labRefill).
+	hkLabEnd       = mem.HdrLabEnd
+	hkLabFlags     = mem.HdrLabFlags
+	hkLabBatch     = mem.HdrLabBatch
+	hkLabSave      = mem.HdrLabSave
+	hkLabEntrySize = mem.LabEntrySize
 	// An object's count, prototype and direct entries, and an entry's name, flags and value, from
 	// the cell; an inline cache entry's fields, from the entry's base.
 	hkObjCount = mem.CellHeaderSize + value.ObjCountOff
