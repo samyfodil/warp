@@ -68,6 +68,14 @@ Where the invariant is kept:
   generational mode take twice as long as in the default mode (7.3 against 3.7 ms). Old cells that
   survive already carry the bit. Old cells that die are freed: a free block's header is rewritten,
   and every birth writes a whole header with GCFlags 0.
+- **Pinned cells.** A cell kept by its pin alone is old from the collection that keeps it, as a
+  marked one: the minor sweep marks it (sweepYoung), and a full collection marks every pinned cell
+  by the bitmaps before it promotes (`markPinned`). A pin keeps no children (mem.Pin), so its slots
+  name only cells the runtime keeps by other roots, which the collection made old too, and the
+  barrier sees every store after it. Kept young, as they were until 12-08, they were walked again
+  by every collection: a Next.js server kept 50000 of them (compiled code's tables and strings),
+  each its own span, 70% of the cells a full collection's promotion read. A cell pinned across a
+  collection and unpinned after it lives until the next full collection.
 - **Tenure.** It walks the sealed prefix once and sets FlagOld on every live cell.
 - **Outside a collection.** mem.Unmark clears the bit (Python's forgetDead). A runtime that makes
   a cell old outside a collection does it through `mem.MakeOld`, which sets the mark and the bit

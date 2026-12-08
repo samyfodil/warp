@@ -677,23 +677,45 @@ func TestGenerationalOldFlag(t *testing.T) {
 	}
 }
 
-// A young cell a full collection keeps only by its pin stays young and in the young spans, so a
-// later collection that marks it makes it old.
-func TestGenerationalPinnedYoungAcrossFull(t *testing.T) {
-	for _, prefix := range []bool{false, true} {
-		w := newGenWorld(t, prefix, 5)
-		m := w.m
-		w.roots = []Ref{w.alloc()}
-		p := w.alloc()
-		m.Pin(p)
-		w.collect(false)
-		if m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld != 0 {
-			t.Fatalf("prefix %v: a pinned young cell nothing reaches became old", prefix)
-		}
-		w.roots = append(w.roots, p)
-		w.collect(true)
-		if !m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld == 0 {
-			t.Fatalf("prefix %v: the pinned cell a minor collection marks is not old (flags %#x)", prefix, m.Cell(p).GCFlags)
+// A young cell a collection keeps by its pin alone is old from then on, as a marked one, in a minor
+// collection and in a full one: it leaves the young memory, which every collection walks (a Next.js
+// server kept 50000 such cells young), a store into it is remembered, and once the pin goes the
+// next full collection frees it.
+//
+// Ablate: keep such a cell young in sweepYoungSpan, or drop markPinned from Sweep — it stays unmarked
+// and young.
+func TestGenerationalPinnedBecomesOld(t *testing.T) {
+	for _, minor := range []bool{true, false} {
+		for _, prefix := range []bool{false, true} {
+			w := newGenWorld(t, prefix, 5)
+			m := w.m
+			w.roots = []Ref{w.alloc()}
+			w.collect(false)
+			p := w.alloc()
+			m.Pin(p)
+			w.collect(minor)
+			if !m.IsMarked(p) || m.Cell(p).GCFlags&FlagOld == 0 {
+				t.Fatalf("minor %v prefix %v: the cell kept by its pin is not old (flags %#x)", minor, prefix, m.Cell(p).GCFlags)
+			}
+			if slices.ContainsFunc(m.youngSpans(), func(s span) bool { return s.lo <= uintptr(p) && uintptr(p) < s.hi }) {
+				t.Fatalf("minor %v prefix %v: the cell kept by its pin is still young memory", minor, prefix)
+			}
+			if bad, ok := m.OldFlagMismatch(); ok {
+				t.Fatalf("minor %v prefix %v: cell %d's FlagOld disagrees with its mark", minor, prefix, bad)
+			}
+			m.Barrier(p)
+			if !slices.Contains(m.Remembered(), p) {
+				t.Fatalf("minor %v prefix %v: a store into the promoted cell was not remembered", minor, prefix)
+			}
+			m.Unpin(p)
+			w.collect(true)
+			if !w.live(p) {
+				t.Fatalf("minor %v prefix %v: a minor collection freed an old cell", minor, prefix)
+			}
+			w.collect(false)
+			if w.live(p) {
+				t.Fatalf("minor %v prefix %v: the full collection after the unpin kept the cell", minor, prefix)
+			}
 		}
 	}
 }
@@ -726,25 +748,6 @@ func TestTenureSetsOldFlag(t *testing.T) {
 	m.Barrier(sealed[2])
 	if len(m.Remembered()) != 1 || m.Remembered()[0] != sealed[2] {
 		t.Fatalf("remembered %v, want only the sealed cell %d", m.Remembered(), sealed[2])
-	}
-}
-
-func TestGenerationalPinnedStaysYoung(t *testing.T) {
-	w := newGenWorld(t, true, 3)
-	m := w.m
-	w.roots = []Ref{w.alloc()}
-	w.collect(false)
-	p := w.alloc()
-	m.Pin(p)
-	w.collect(true)
-	w.collect(true)
-	if !w.live(p) || m.IsMarked(p) {
-		t.Fatal("a pinned young cell must live through minor collections unmarked")
-	}
-	m.Unpin(p)
-	w.collect(true)
-	if w.live(p) {
-		t.Fatal("an unpinned young cell nothing reaches outlived a minor collection")
 	}
 }
 

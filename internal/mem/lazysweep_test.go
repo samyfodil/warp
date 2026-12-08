@@ -226,14 +226,17 @@ func TestLazySweepFreeUnswept(t *testing.T) {
 	}
 }
 
-// A young cell only its pin kept, freed before the sweep reaches it, leaves the young memory: the
-// sweep frees it with the dead cells after it as one block, which the next minor collection must not
-// split, or the dead cells' headers would be cells again.
-func TestLazySweepFreeUnsweptYoung(t *testing.T) {
+// A young cell only its pin kept is old once the pause kept it, so freed before the sweep reaches it,
+// it is in no young memory: the sweep frees it with the dead cells after it as one block, which the
+// next minor collection must not split, or the dead cells' headers would be cells again.
+func TestLazySweepFreeUnsweptPinned(t *testing.T) {
 	h := newLazyHeap(t, true, lazyUnswept+2)
 	pinned := h.chain[lazyUnswept]
 	h.m.Pin(pinned)
 	h.collect(t, pinned)
+	if !h.m.IsMarked(pinned) || h.m.Cell(pinned).GCFlags&FlagOld == 0 {
+		t.Fatalf("the pause left the cell its pin kept young (flags %#x)", h.m.Cell(pinned).GCFlags)
+	}
 	h.m.Free(pinned)
 	h.m.FinishSweep()
 	h.m.BeginMinor()

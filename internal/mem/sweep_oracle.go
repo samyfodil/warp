@@ -84,23 +84,17 @@ func (m *Memory) cloneForOracle() *Memory {
 }
 
 // promoteYoungWalk is promoteYoung by a walk of every block of the young memory, kept as its oracle.
-func (m *Memory) promoteYoungWalk() []span {
-	var keep []span
+func (m *Memory) promoteYoungWalk() {
 	for _, s := range m.youngSpans() {
 		for off := s.lo; off < s.hi; {
 			ref, h, next := m.blockAt(off)
-			switch {
-			case h.Tag == TagFree:
-			case m.IsMarked(ref):
+			if h.Tag != TagFree && m.IsMarked(ref) {
 				h.GCFlags |= FlagOld
-			case m.IsPinned(ref):
-				keep = append(keep, span{off, next})
 			}
 			off = next
 		}
 	}
 	m.promoteDemoted()
-	return keep
 }
 
 // sweepYoungWalk is sweepYoung by a walk of every block of the young memory, kept as its oracle.
@@ -138,12 +132,10 @@ func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
 			if run == 0 {
 				run = off
 			}
-		case m.IsMarked(ref):
+		case m.IsMarked(ref) || m.IsPinned(ref):
 			end(off)
+			m.Mark(ref)
 			h.GCFlags |= FlagOld
-		case m.IsPinned(ref):
-			end(off)
-			keep = append(keep, span{off, next})
 		default:
 			if run == 0 {
 				run = off

@@ -259,9 +259,10 @@ func (m *Memory) SweepMinor() {
 }
 
 // sweepYoung frees the dead cells of the young memory, each run of them as one free block with the
-// free blocks of the arena's lists' classes among them, makes the marked ones old, and appends to keep
-// the cells that live unmarked (pinned), which stay young, and the runs it lists on the arena's lists
-// (freeRun), which stay young memory. It finds what lives by the mark and pin bitmaps and the free
+// free blocks of the arena's lists' classes among them, makes the live ones old, the pinned ones too
+// (a Next.js server kept 50000 pinned cells young, which every collection walked again), and appends
+// to keep the runs it lists on the arena's lists (freeRun), which stay young memory. It finds what
+// lives by the mark and pin bitmaps and the free
 // blocks Go's lists hold by youngGo, so it reads neither a dead cell nor a block of the arena's lists:
 // every block they held is young memory and joins a run (their heads are cleared by SweepMinor), and
 // what is free besides Go's lists is the runs it makes. A Django server's minor sweeps walked every
@@ -330,13 +331,11 @@ func (m *Memory) sweepYoungSpan(lo, hi uintptr, keep []span, gos []span) ([]span
 		switch block := at - m.prefix; {
 		case h.Tag == TagFree:
 			m.clearMarks(block, next) // a stale ref's mark on a cell freed onto an arena list, which joins the run
-		case m.IsMarked(Ref(at)):
-			end(block)
-			h.GCFlags |= FlagOld
-			run = next
 		default:
+			// A cell kept by its pin alone is old from here on too (markPinned).
 			end(block)
-			keep = append(keep, span{block, next})
+			m.Mark(Ref(at))
+			h.GCFlags |= FlagOld
 			run = next
 		}
 		off = next
@@ -461,31 +460,32 @@ func (m *Memory) OldFlagMismatch() (Ref, bool) {
 	return bad, found
 }
 
-// markPinnedOld marks the old cells a full collection keeps by their pin alone. A pin keeps a cell as
-// it was, so such a cell stays old: unmarked, its FlagOld would make it old to the barrier and young
-// to the collector once the pin goes.
-func (m *Memory) markPinnedOld() {
+// markPinned marks the cells a full collection keeps by their pin alone: a pinned cell is old once a
+// collection kept it, as a marked one, and promoteYoung and promoteDemoted give it FlagOld. Unmarked,
+// an old one's FlagOld would make it old to the barrier and young to the collector once the pin goes.
+// It reads the bitmaps alone, and drops the summary bits of the words Unpin emptied.
+func (m *Memory) markPinned() {
 	for s, sum := range m.pinSum {
-		for ; sum != 0; sum &= sum - 1 {
-			w := s<<6 + bits.TrailingZeros64(sum)
-			for bit := m.pinBits[w] &^ m.markBits[w]; bit != 0; bit &= bit - 1 {
-				ref := Ref(m.heapBase + uintptr(w<<6+bits.TrailingZeros64(bit))<<3)
-				if m.cellAt(uintptr(ref)).GCFlags&FlagOld != 0 {
-					m.Mark(ref)
-				}
+		for b := sum; b != 0; b &= b - 1 {
+			w := s<<6 + bits.TrailingZeros64(b)
+			pin := m.pinBits[w]
+			switch {
+			case pin == 0:
+				m.pinSum[s] &^= b & -b
+			case pin&^m.markBits[w] != 0:
+				m.markBits[w] |= pin
+				m.markSum[w>>6] |= 1 << (w & 63)
 			}
 		}
 	}
 }
 
 // promoteYoung makes old the marked cells handed out since the last collection, before a full
-// sweep in generational mode rebuilds the free blocks over the dead ones. It returns the cells among
-// them that live unmarked (pinned): they stay young, as a minor sweep keeps them (sweepYoung). As
-// sweepYoung, it finds them by the mark and pin bitmaps and reads no dead cell: promoteYoungWalk, its
-// oracle, read every block of the young memory, which took as long as the sweep after it on a
-// Next.js server.
-func (m *Memory) promoteYoung() []span {
-	keep := m.keepBuf[:0]
+// sweep in generational mode rebuilds the free blocks over the dead ones; markPinned marked the
+// pinned ones, so no young cell is left. As sweepYoung, it finds them by the mark bitmap and reads no
+// dead cell: promoteYoungWalk, its oracle, read every block of the young memory, which took as long
+// as the sweep after it on a Next.js server.
+func (m *Memory) promoteYoung() {
 	for _, s := range m.youngSpans() {
 		for off := s.lo; off < s.hi; {
 			at := m.nextLive(off, s.hi)
@@ -500,17 +500,13 @@ func (m *Memory) promoteYoung() []span {
 			case h.Tag == TagFree:
 			case next > s.hi:
 				panic("mem: a full sweep found a young cell past its span")
-			case m.IsMarked(Ref(at)):
-				h.GCFlags |= FlagOld
 			default:
-				keep = append(keep, span{at - m.prefix, next})
+				h.GCFlags |= FlagOld
 			}
 			off = next
 		}
 	}
 	m.promoteDemoted()
-	m.keepBuf = keep
-	return keep
 }
 
 // promoteDemoted makes old again the demoted cells the collection marked. A mark only ever starts a

@@ -2,10 +2,8 @@ package mem
 
 import (
 	"encoding/binary"
-	"fmt"
 	"math/bits"
 	"os"
-	"slices"
 )
 
 // Mark records the heap cell at ref as live by setting its bit in the mark bitmap (markBits) — off-cell,
@@ -312,13 +310,12 @@ func (m *Memory) Sweep() {
 	if sweepOracle {
 		oracle = m.cloneForOracle()
 	}
-	var keep, want []span
 	if m.generational {
-		m.markPinnedOld()
-		keep = m.promoteYoung()
+		m.markPinned()
+		m.promoteYoung()
 		if oracle != nil {
-			oracle.markPinnedOld()
-			want = oracle.promoteYoungWalk()
+			oracle.markPinned()
+			oracle.promoteYoungWalk()
 		}
 	}
 	m.resetFreeList()
@@ -329,13 +326,10 @@ func (m *Memory) Sweep() {
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
 		}
-		if !slices.Equal(keep, want) {
-			panic(fmt.Sprintf("mem: a full sweep kept %v young, the header-walk oracle %v", keep, want))
-		}
 	}
 	m.minor = false
 	m.marking, m.markIn = false, false
-	m.endCycle(keep)
+	m.endCycle(nil)
 	m.finishSweep(liveBefore, false)
 	m.reducerCollected(m.gcEnded, m.HeapSize())
 	m.trimTail()

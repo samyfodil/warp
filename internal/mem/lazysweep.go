@@ -49,10 +49,9 @@ func (m *Memory) lazyDue() bool {
 // and a first chunk, whose free blocks the allocation buffer takes. The pacing waits for the sweep's
 // end; until then the program's allocation asks for its steps.
 func (m *Memory) beginLazySweep(liveBefore uintptr) {
-	var keep []span
 	if m.generational {
-		m.markPinnedOld()
-		keep = m.promoteYoung()
+		m.markPinned()
+		m.promoteYoung()
 	}
 	m.resetFreeList()
 	young := m.youngAgain()
@@ -68,7 +67,7 @@ func (m *Memory) beginLazySweep(liveBefore uintptr) {
 	m.freeRun(end, hi)
 	m.sw = sweepState{on: true, at: m.tenureBase, run: m.tenureBase, hi: end, young: young,
 		liveBefore: liveBefore, span: end - m.tenureBase}
-	m.endCycle(keep)
+	m.endCycle(nil)
 	done := m.sweepLazy(m.tenureBase + sweepChunk)
 	if sz, ref, ok := m.takeLABBlock(0); ok {
 		m.installLAB(ref, sz)
@@ -292,12 +291,9 @@ func (m *Memory) sweepStepSpan() uintptr {
 }
 
 // freeUnswept frees a cell the lazy sweep has yet to reach: the sweep frees it with the dead cells
-// around it, so it goes on no free list now. A young one, a cell only its pin kept in the pause,
-// leaves the young memory too, which must not split the block the sweep makes of it.
+// around it, so it goes on no free list now. No such cell is young: the pause made old every cell it
+// kept, the pinned ones too, and the program allocates behind the cursor or past the sweep's end.
 func (m *Memory) freeUnswept(ref Ref, h *CellHeader) {
-	if m.generational && h.GCFlags&(FlagOld|FlagDemoted) == 0 {
-		m.dropYoung(uintptr(ref)-m.prefix, uintptr(ref)+uintptr(h.Size))
-	}
 	if h.GCFlags&FlagRemembered != 0 {
 		m.forget(ref)
 	}
@@ -306,30 +302,6 @@ func (m *Memory) freeUnswept(ref Ref, h *CellHeader) {
 	clearBit(m.spareBits, m.spareSum, w, mask)
 	h.Tag, h.GCFlags = TagFree, 0
 	m.Unpin(ref)
-}
-
-// dropYoung takes the block [lo, hi) out of the young memory's spans.
-func (m *Memory) dropYoung(lo, hi uintptr) {
-	for i := 0; i < len(m.young); i++ {
-		s := unpackSpan(m.young[i])
-		if s.hi <= lo || s.lo >= hi {
-			continue
-		}
-		switch {
-		case s.lo < lo && hi < s.hi:
-			m.young[i] = packSpan(s.lo, lo)
-			m.young = append(m.young, packSpan(hi, s.hi))
-		case s.lo < lo:
-			m.young[i] = packSpan(s.lo, lo)
-		case hi < s.hi:
-			m.young[i] = packSpan(hi, s.hi)
-		default:
-			last := len(m.young) - 1
-			m.young[i] = m.young[last]
-			m.young = m.young[:last]
-			i--
-		}
-	}
 }
 
 // unswept reports whether ref is a cell the lazy sweep under way has yet to reach.
