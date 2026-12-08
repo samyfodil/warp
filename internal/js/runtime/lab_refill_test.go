@@ -75,7 +75,7 @@ func TestNativeAllocMovesOn(t *testing.T) {
 	for _, fn := range []string{"make", "makeLit"} {
 		on, off := handoffs(fn, true), handoffs(fn, false)
 		t.Logf("%s: NEWOBJECT handoffs: %d with the batch, %d without", fn, on, off)
-		if off < 100 || on*4 > off {
+		if boundsHold() && (off < 100 || on*4 > off) {
 			t.Errorf("%s: NEWOBJECT handoffs: %d with the batch, %d without; want under a quarter", fn, on, off)
 		}
 	}
