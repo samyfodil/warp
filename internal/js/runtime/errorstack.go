@@ -790,6 +790,10 @@ func (vm *VM) NoSideEffectsToString(v value.Value) string {
 	tag := vm.builtinTag(ref)
 	if vm.symToStringTag != 0 {
 		for r, depth := ref, 0; r != 0 && depth < 64; depth++ {
+			var ok bool
+			if r, ok = vm.skipInterceptor(r); !ok {
+				break
+			}
 			if cell, off, flags, found := vm.ownEntry(r, vm.symToStringTag); found {
 				if t := vm.entryValue(cell, off); flags&value.PropAccessor == 0 && t.IsString() {
 					tag = vm.strContentBE(t.Ref())
@@ -803,14 +807,16 @@ func (vm *VM) NoSideEffectsToString(v value.Value) string {
 }
 
 // dataProperty is V8's JSReceiver::GetDataProperty: the value of the data property name found on
-// ref's prototype chain, without running a getter (an accessor, or a proxy on the way, finds none).
+// ref's prototype chain, without running a getter (an accessor, or a proxy on the way, finds none;
+// an intercepted object's interceptor is skipped).
 func (vm *VM) dataProperty(ref uint32, name string) (value.Value, bool) {
 	k, err := vm.internPropKey(name)
 	if err != nil {
 		return value.Undefined, false
 	}
 	for depth := 0; ref != 0 && depth < 64; depth++ {
-		if cell := vm.objInternal(ref); cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagProxy {
+		var ok bool
+		if ref, ok = vm.skipInterceptor(ref); !ok {
 			return value.Undefined, false
 		}
 		if cell, off, flags, found := vm.ownEntry(ref, k); found {
@@ -822,6 +828,20 @@ func (vm *VM) dataProperty(ref uint32, name string) (value.Value, bool) {
 		ref = vm.readU32(ref, value.ObjProtoOff)
 	}
 	return value.Undefined, false
+}
+
+// skipInterceptor is where a lookup that skips interceptors, as V8's LookupIterator does with
+// PROTOTYPE_CHAIN_SKIP_INTERCEPTOR, goes on at ref: an intercepted object's target, which holds its
+// own properties and prototype, else ref itself; ok is false at a proxy, where it finds nothing.
+func (vm *VM) skipInterceptor(ref uint32) (uint32, bool) {
+	t, h, isProxy := vm.proxyParts(ref)
+	if !isProxy {
+		return ref, true
+	}
+	if vm.interceptorOf(h) == nil {
+		return 0, false
+	}
+	return t, true
 }
 
 // functionText is V8's Function::ToString of a function ref, ok false when ref is no function: a

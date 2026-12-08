@@ -198,6 +198,33 @@ Object.setPrototypeOf(globalThis, new Proxy(Object.create(Object.prototype, { pa
 	}
 }
 
+// Messages that describe an object without running JS (V8's NoSideEffectsToString) find its
+// constructor past an intercepted object in its prototype chain, whose interceptor V8's
+// GetDataProperty skips, but not past a proxy. The expectations are node v23.11.1's, with a plain
+// object where it has an object template instance.
+func TestInterceptedObjectInMessages(t *testing.T) {
+	r := newRT(t)
+	m := &mapInterceptor{r: r, vals: map[string]string{"toString": "x"}, keys: []string{"toString"}}
+	o, err := r.NewInterceptedObject(m, nil, must(t)(r.RunString(`Object.prototype`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := must(t)(r.RunString(`o => {
+	class C {}; Object.setPrototypeOf(C.prototype, o); Object.defineProperty(C.prototype, "g", { get() {} });
+	class D {}; Object.setPrototypeOf(D.prototype, new Proxy({}, {})); Object.defineProperty(D.prototype, "g", { get() {} });
+	const r = [];
+	for (const x of [new C(), new D()]) { try { (function () { "use strict"; x.g = 1; })(); } catch (e) { r.push(e.message); } }
+	return r.join(" | ");
+}`))
+	v, err := f.Call(Value{}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := v.String(), "Cannot set property g of #<C> which has only a getter | Cannot set property g of [object Object] which has only a getter"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // An indexed interceptor answers the array-index keys, listed after the object's own indices; the
 // named interceptor's keys come after all the object's own keys, as V8's KeyAccumulator collects them.
 func TestInterceptedObjectIndexed(t *testing.T) {
