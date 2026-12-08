@@ -215,6 +215,9 @@ func unpackSpan(x uint64) span {
 
 // BeginMinor starts a minor collection: unlike BeginCollection, it keeps the marks.
 func (m *Memory) BeginMinor() {
+	if m.marking {
+		panic("mem: a minor collection while marking")
+	}
 	m.minor = true
 	m.BeginCollection()
 }

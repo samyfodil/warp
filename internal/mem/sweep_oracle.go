@@ -34,11 +34,15 @@ func (m *Memory) sweepHeaderWalk() {
 		}
 		runSize = 0
 	}
+	young := m.youngAgain()
 	for off := m.tenureBase; off < m.heapNext(); {
 		ref, h, next := m.blockAt(off)
 		w, mask := m.markBit(uintptr(ref))
 		if h.Tag != TagFree && (m.pinBits[w]&mask != 0 || m.markBits[w]&mask != 0) {
 			flush() // a survivor closes the free run
+			if young {
+				h.GCFlags &^= FlagOld
+			}
 		} else {
 			if h.Tag == TagFree && m.generational {
 				m.clearMark(ref)

@@ -41,6 +41,30 @@ func (m *Memory) TryMark(ref Ref) bool {
 	return true
 }
 
+// MarkOld and TryMarkOld are Mark and TryMark for an incremental mark's start and steps, after which
+// the program runs on (docs/83 §2). The cell gets FlagOld, so the barrier remembers a store into it
+// from now on, as it does an old cell's. A free block is not marked: a stale ref to a cell freed since
+// must not leave a mark to the cell born there, its contents unscanned. The final pause, which the
+// sweep follows, marks with Mark and TryMark.
+func (m *Memory) MarkOld(ref Ref) {
+	if uintptr(ref) >= m.heapBase && m.markOld(uintptr(ref)) {
+		m.Mark(ref)
+	}
+}
+
+func (m *Memory) TryMarkOld(ref Ref) bool {
+	return uintptr(ref) >= m.heapBase && !m.IsMarked(ref) && m.markOld(uintptr(ref)) && m.TryMark(ref)
+}
+
+func (m *Memory) markOld(off uintptr) bool {
+	h := m.cellAt(off)
+	if h.Tag == TagFree {
+		return false
+	}
+	h.GCFlags |= FlagOld
+	return true
+}
+
 // ClearMarks unmarks every cell, as a sweep leaves the bitmap: for a walk of the heap graph that
 // marked cells outside a collection.
 func (m *Memory) ClearMarks() {
@@ -258,6 +282,11 @@ func (m *Memory) Sweep() {
 	m.retireLAB()              // the scan needs the buffer's unallocated bytes sealed; the tail is the buffer again
 	liveBefore := m.liveHeap() // for the pacing decision at the end (the buffer is retired: this is heapNext-based)
 	m.markHi = m.heapNext()    // no cell, so no mark, lies at or above the retired frontier
+	if m.marking {
+		// The barrier remembered marked and unmarked cells while marking; the runtime has traced them.
+		// The set keeps the sealed prefix's, while the headers of those about to die are still cells.
+		m.clearRemembered()
+	}
 	var oracle *Memory
 	if sweepOracle {
 		oracle = m.cloneForOracle()
@@ -284,6 +313,7 @@ func (m *Memory) Sweep() {
 		}
 	}
 	m.minor = false
+	m.marking = false
 	m.endCycle(keep)
 	m.finishSweep(liveBefore, false)
 	m.reducerCollected(m.gcEnded, m.HeapSize())
@@ -441,6 +471,7 @@ func (m *Memory) sweepBitmap() {
 	hi := m.heapNext()
 	runStart := m.tenureBase // start of the current gap: the end of the last live cell
 	w, word := -1, uint64(0) // the bitmap word the last live cell started in, and its live bits
+	young := m.youngAgain()
 	for off := runStart; off < hi; {
 		// The next live cell is most often in the word the last one started in: take it from there
 		// before nextLive's search.
@@ -474,11 +505,18 @@ func (m *Memory) sweepBitmap() {
 			}
 			continue
 		}
+		if young {
+			h.GCFlags &^= FlagOld
+		}
 		m.freeRun(runStart, at-m.prefix)
 		runStart = off
 	}
 	m.freeRun(runStart, hi)
 }
+
+// youngAgain reports whether a sweep's survivors past the sealed prefix lose FlagOld: the marks of an
+// incremental mark set it (markOld), and outside generational mode no such cell is old.
+func (m *Memory) youngAgain() bool { return m.marking && !m.generational }
 
 // finishSweep is the part of a sweep after the free runs are rebuilt: the bitmap reset, the LAB
 // install, and the pacing decision.

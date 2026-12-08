@@ -66,7 +66,7 @@ func SetGrowingFactorForTest(f float64) (restore func()) {
 // The mutator's speed is what it allocated, as V8's allocation throughput: the heap's growth plus
 // what it gave back with Free meanwhile.
 func (m *Memory) BeginCollection() {
-	if m.generational && !m.minor {
+	if m.generational && !m.minor && !m.marking {
 		m.ClearMarks()
 		m.clearRemembered()
 	}
@@ -88,12 +88,32 @@ func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 	switch {
 	case m.gcBegan == 0:
 	case !minor:
-		m.gcSpeed.add(float64(liveBefore), float64(now-m.gcBegan))
+		m.gcSpeed.add(float64(liveBefore), float64(now-m.gcBegan+m.markNs))
 	case m.gcEnded != 0:
 		m.adaptYoung(float64(now-m.gcBegan), float64(now-m.gcEnded))
 	}
-	m.gcBegan, m.gcEnded, m.gcLiveLast = 0, now, liveAfter
+	m.gcBegan, m.gcEnded, m.gcLiveLast, m.markNs = 0, now, liveAfter, 0
 }
+
+// BeginMarking starts an incremental mark (docs/83): the runtime marks the roots and then traces in
+// steps between which the program runs, and a collection (BeginCollection, marking, Sweep) ends it.
+// A cell marked meanwhile is old to the barrier, and one freed loses its mark.
+func (m *Memory) BeginMarking() {
+	if m.generational {
+		m.ClearMarks()
+		m.clearRemembered()
+	}
+	m.marking, m.markNs = true, 0
+}
+
+// Marking reports whether an incremental mark is in progress.
+func (m *Memory) Marking() bool { return m.marking }
+
+// BeginStep and EndStep time a marking step: the collector's speed counts the steps' time, not the
+// program's between them.
+func (m *Memory) BeginStep() { m.stepBegan = gcClock() }
+
+func (m *Memory) EndStep() { m.markNs += gcClock() - m.stepBegan }
 
 // growingFactor is the controller's factor for the next limit.
 func (m *Memory) growingFactor() float64 {

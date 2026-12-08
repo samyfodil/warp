@@ -1,0 +1,106 @@
+package mem
+
+import "testing"
+
+func newIncrementalWorld(t *testing.T, gen, prefix bool, seed uint64) *genWorld {
+	w := newGenWorld(t, prefix, seed)
+	if !gen {
+		w.m.SetGenerational(false)
+	}
+	w.incremental = true
+	return w
+}
+
+// Marking in steps between the mutator's keeps what the roots reach, with and without generational
+// mode, a cell prefix and a sealed prefix: the barrier remembers the marked cells stored into, a freed
+// cell's mark goes with it, and the sweep leaves the default mode's survivors young.
+func TestIncrementalRandom(t *testing.T) {
+	for _, gen := range []bool{false, true} {
+		for _, prefix := range []bool{false, true} {
+			for _, tenure := range []int{0, 400} {
+				for seed := range uint64(10) {
+					w := newIncrementalWorld(t, gen, prefix, seed)
+					w.tenure = tenure
+					if err := w.run(3000); err != nil {
+						t.Fatalf("gen %v prefix %v tenure %d seed %d: %v", gen, prefix, tenure, seed, err)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestIncrementalRandomSweepOracle(t *testing.T) {
+	defer SetSweepOracleForTest(true)()
+	for _, gen := range []bool{false, true} {
+		for seed := range uint64(3) {
+			if err := newIncrementalWorld(t, gen, true, seed).run(1500); err != nil {
+				t.Fatalf("gen %v seed %d: %v", gen, seed, err)
+			}
+		}
+	}
+}
+
+// Without the barrier, a cell stored only into one already scanned is lost: the random test must see
+// it.
+func TestIncrementalRandomNeedsBarrier(t *testing.T) {
+	for _, gen := range []bool{false, true} {
+		failed := false
+		for seed := range uint64(20) {
+			w := newIncrementalWorld(t, gen, false, seed)
+			w.barrier = false
+			if w.run(3000) != nil {
+				failed = true
+				break
+			}
+		}
+		if !failed {
+			t.Fatalf("gen %v: no seed lost a cell without the barrier", gen)
+		}
+	}
+}
+
+// A mark sets FlagOld while marking, a free block is never marked, and a freed cell loses its mark.
+func TestIncrementalMarkAndFree(t *testing.T) {
+	for _, gen := range []bool{false, true} {
+		m := New(1<<20, 1<<12)
+		m.SetGenerational(gen)
+		alloc := func() Ref {
+			ref, err := m.Alloc(1, 16)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ref
+		}
+		a, b, dead := alloc(), alloc(), alloc()
+		m.Free(dead)
+		m.BeginMarking()
+		if !m.TryMarkOld(a) || m.Cell(a).GCFlags&FlagOld == 0 {
+			t.Fatalf("gen %v: a mark while marking left FlagOld off", gen)
+		}
+		if m.TryMarkOld(dead) || m.IsMarked(dead) {
+			t.Fatalf("gen %v: a free block was marked", gen)
+		}
+		m.MarkOld(dead)
+		if m.IsMarked(dead) {
+			t.Fatalf("gen %v: Mark marked a free block", gen)
+		}
+		m.Barrier(a)
+		if len(m.Remembered()) != 1 {
+			t.Fatalf("gen %v: a store into a marked cell was not remembered", gen)
+		}
+		m.MarkOld(b)
+		m.Free(b)
+		if m.IsMarked(b) {
+			t.Fatalf("gen %v: a cell freed while marking kept its mark", gen)
+		}
+		m.BeginCollection()
+		m.Sweep()
+		if m.Marking() || len(m.Remembered()) != 0 {
+			t.Fatalf("gen %v: the sweep left marking %v, %d remembered", gen, m.Marking(), len(m.Remembered()))
+		}
+		if old := m.Cell(a).GCFlags&FlagOld != 0; old != gen {
+			t.Fatalf("gen %v: a survivor's FlagOld is %v", gen, old)
+		}
+	}
+}

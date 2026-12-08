@@ -1,6 +1,6 @@
 # 83. Incremental marking for JavaScript and Python
 
-Status: stage 1 done (12-08); stage 2 (mem's marking mode) is next.
+Status: stages 1 and 2 done (12-08); stage 3 (JavaScript's steps and final pause) is next.
 
 ## 1. Why
 

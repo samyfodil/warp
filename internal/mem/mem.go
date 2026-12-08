@@ -268,6 +268,12 @@ type Memory struct {
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
 
+	// Incremental marking (docs/83): marking is on from BeginMarking to the Sweep that ends the cycle,
+	// markNs is what its steps took (BeginStep, EndStep), and stepBegan is when the current one began.
+	marking   bool
+	markNs    int64
+	stepBegan int64
+
 	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
 	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).
 	prefix uintptr
@@ -1206,7 +1212,7 @@ func (m *Memory) Free(ref Ref) {
 	h := m.cellAt(uintptr(ref))
 	if uintptr(ref) < m.tenureBase {
 		// The sealed prefix is never reallocated: a cell freed there only stops being a cell.
-		if m.generational && h.GCFlags&FlagRemembered != 0 {
+		if h.GCFlags&FlagRemembered != 0 {
 			m.forget(ref)
 		}
 		h.Tag = TagFree
@@ -1215,12 +1221,13 @@ func (m *Memory) Free(ref Ref) {
 		return
 	}
 	outside := false
-	if m.generational {
+	if m.generational || m.marking {
+		// A marked cell freed while marking must not leave its mark to the cell born there next.
 		if h.GCFlags&FlagRemembered != 0 {
 			m.forget(ref)
 		}
 		m.clearMark(ref)
-		outside = h.GCFlags&(FlagOld|FlagDemoted) != 0
+		outside = m.generational && h.GCFlags&(FlagOld|FlagDemoted) != 0
 	}
 	sz := h.Size
 	h.Tag = TagFree

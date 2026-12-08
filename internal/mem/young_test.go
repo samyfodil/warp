@@ -3,6 +3,7 @@ package mem
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -25,6 +26,13 @@ type genWorld struct {
 	slots   map[Ref]*[genSlots]Ref
 	rc      map[Ref]int
 	next    uint32
+
+	// incremental marks a full collection in steps between the mutator's (docs/83), work holding the
+	// marked cells not yet scanned and floating those marked this cycle, which may die after their
+	// mark and outlive it.
+	incremental bool
+	work        []Ref
+	floating    map[Ref]bool
 }
 
 func newGenWorld(t *testing.T, prefix bool, seed uint64) *genWorld {
@@ -76,6 +84,7 @@ func (w *genWorld) drop(ref Ref) {
 		delete(w.stamp, ref)
 		delete(w.slots, ref)
 		delete(w.rc, ref)
+		delete(w.floating, ref)
 		w.m.Free(ref)
 		for _, k := range kids {
 			w.drop(k)
@@ -121,6 +130,7 @@ func (w *genWorld) reach(from []Ref) []Ref {
 // skips the sealed prefix, whose cells a full collection keeps in the set. Then it sweeps.
 func (w *genWorld) collect(minor bool) {
 	m := w.m
+	w.floating = nil
 	var stack []Ref
 	if minor {
 		m.BeginMinor()
@@ -183,7 +193,7 @@ func (w *genWorld) check(minor bool) error {
 		reach[r] = true
 	}
 	for r, live := range cells {
-		if live && !reach[r] && !(minor && w.m.IsMarked(r)) {
+		if live && !reach[r] && !(minor && w.m.IsMarked(r)) && !w.floating[r] {
 			return fmt.Errorf("cell %d outlived the collection: unreachable and not old (minor %v)", r, minor)
 		}
 	}
@@ -211,22 +221,91 @@ func (w *genWorld) run(steps int) error {
 		default:
 			w.alloc() // garbage at once
 		}
+		if w.m.Marking() {
+			w.step(1 + w.rng.IntN(3))
+		}
 		if s == w.tenure && s != 0 {
-			w.collect(false)
+			if w.m.Marking() {
+				w.finishMarking()
+			} else {
+				w.collect(false)
+			}
 			w.m.Tenure()
 			if err := w.check(false); err != nil {
 				return fmt.Errorf("step %d, tenure: %w", s, err)
 			}
 		}
 		if s%7 == 6 {
-			minor := s%28 != 27
-			w.collect(minor)
+			minor := s%28 != 27 && w.m.generational
+			switch {
+			case w.incremental && s%28 == 13:
+				w.m.BeginMarking()
+				w.floating = map[Ref]bool{}
+				w.rescan()
+				continue
+			case w.m.Marking() && s%28 != 27:
+				continue // no minor collection while marking
+			case w.m.Marking():
+				w.finishMarking()
+			default:
+				w.collect(minor)
+			}
 			if err := w.check(minor); err != nil {
 				return fmt.Errorf("step %d: %w", s, err)
 			}
 		}
 	}
 	return nil
+}
+
+func (w *genWorld) slot(r Ref, i int) Ref {
+	return Ref(binary.LittleEndian.Uint32(w.m.Body(r)[4+4*i:]))
+}
+
+// push marks the cell at r and schedules its scan, as the shared tracer's MarkPush does while marking
+// incrementally.
+func (w *genWorld) push(r Ref) {
+	if r != 0 && !w.m.IsTenured(r) && w.m.TryMarkOld(r) {
+		w.work = append(w.work, r)
+		w.floating[r] = true
+	}
+}
+
+// step scans up to n scheduled cells. A cell freed since its push lost its mark and is skipped.
+func (w *genWorld) step(n int) {
+	for ; n > 0 && len(w.work) > 0; n-- {
+		r := w.work[len(w.work)-1]
+		w.work = w.work[:len(w.work)-1]
+		if !w.m.IsMarked(r) || w.m.Cell(r).Tag != 1 {
+			continue
+		}
+		for i := range genSlots {
+			w.push(w.slot(r, i))
+		}
+	}
+}
+
+// rescan schedules the roots and what the remembered cells that are marked or sealed hold: at the
+// start of an incremental mark, and again at its final pause, for the stores since.
+func (w *genWorld) rescan() {
+	for _, r := range w.m.Remembered() {
+		if w.m.IsTenured(r) || w.m.IsMarked(r) {
+			for i := range genSlots {
+				w.push(w.slot(r, i))
+			}
+		}
+	}
+	for _, r := range w.roots {
+		w.push(r)
+	}
+}
+
+// finishMarking is an incremental mark's final pause: the rescan, the rest of the work, the sweep.
+func (w *genWorld) finishMarking() {
+	w.m.BeginCollection()
+	w.rescan()
+	w.step(math.MaxInt)
+	w.m.Sweep()
 }
 
 func TestGenerationalRandom(t *testing.T) {
