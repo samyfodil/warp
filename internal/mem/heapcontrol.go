@@ -81,11 +81,16 @@ func (m *Memory) BeginCollection() {
 }
 
 // endCollection records the collection that started with liveBefore and left liveAfter. The
-// collector's speed is a full collection's: a minor one marks and sweeps only part of liveBefore.
+// collector's speed is a full collection's: a minor one marks and sweeps only part of liveBefore, and
+// its time against the mutator's sizes the young budget (adaptYoung).
 func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 	now := gcClock()
-	if m.gcBegan != 0 && !minor {
+	switch {
+	case m.gcBegan == 0:
+	case !minor:
 		m.gcSpeed.add(float64(liveBefore), float64(now-m.gcBegan))
+	case m.gcEnded != 0:
+		m.adaptYoung(float64(now-m.gcBegan), float64(now-m.gcEnded))
 	}
 	m.gcBegan, m.gcEnded, m.gcLiveLast = 0, now, liveAfter
 }

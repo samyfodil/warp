@@ -66,15 +66,62 @@ func (m *Memory) FullDue() bool { return m.fullDue }
 // every 5000, and the server held 100 MB less for the same CPU. The next collection is a full one
 // when the heap has no young budget's room before fullAt, the watermark or the room for large cells.
 func (m *Memory) pace(liveAfter uintptr, minor bool) {
+	young := m.youngRoom()
 	if !minor {
 		if m.fullDue && m.fullLive != 0 {
 			m.gradeOld(liveAfter)
 		}
 		m.fullLive = liveAfter
-		m.fullAt = min(m.gcNextAt, liveAfter+m.oldAllowance(liveAfter)+youngBudget)
+		m.fullAt = min(m.gcNextAt, liveAfter+m.oldAllowance(liveAfter)+young)
 	}
-	m.gcNextAt = min(m.gcNextAt, liveAfter+youngBudget, max(m.fullAt, liveAfter))
-	m.fullDue = m.gcNextAt < liveAfter+youngBudget
+	m.gcNextAt = min(m.gcNextAt, liveAfter+young, max(m.fullAt, liveAfter))
+	m.fullDue = m.gcNextAt < liveAfter+young
+}
+
+// youngMax is the most a young budget grows to (adaptYoung), at most a quarter of the cap: what the
+// program may allocate between collections stays within the room the triggers leave anyway (pace,
+// finishSweep), and a Next.js server in the default 256 MB arena ran its fastest at 64 MB.
+const youngMax = 64 << 20
+
+// youngShare is the share of the time minor collections may take before adaptYoung grows the young
+// budget: what the heap controller lets full collections take (gcTargetMutatorUtilization).
+const youngShare = 1 - gcTargetMutatorUtilization
+
+// youngRoom is the young budget: the allocation between minor collections.
+func (m *Memory) youngRoom() uintptr {
+	if youngPinned {
+		return youngBudget
+	}
+	return max(m.youngGrown, youngBudget)
+}
+
+// adaptYoung sizes the young budget by what the minor collections cost, as the heap controller sizes
+// the full collections' limit by their speed. A minor collection's time follows what survives it and
+// how many spans the young memory makes more than the budget: a Next.js server, ten requests in
+// flight, kept 15000 cells of each 8 MB, and its minor collections took a fifth of its time. Each one
+// that took gcNs, gcNs+mutatorNs since the collection before it, goes in minorShare; once
+// gcSpeedSamples of them took over youngShare of the time the budget doubles, up to youngMax, and
+// once they took under a quarter of that it halves, down to youngBudget. Then the samples start over,
+// to measure the new budget. Time the program waited counts as the mutator's, so a server that idles
+// shrinks its budget back.
+func (m *Memory) adaptYoung(gcNs, elapsedNs float64) {
+	if youngPinned {
+		return
+	}
+	m.minorShare.add(gcNs, elapsedNs)
+	if m.minorShare.n < gcSpeedSamples {
+		return
+	}
+	young, most := m.youngRoom(), max(youngBudget, min(youngMax, m.cap/4))
+	switch share := m.minorShare.speed(); {
+	case share > youngShare && young < most:
+		m.youngGrown = min(2*young, most)
+	case share < youngShare/4 && young > youngBudget:
+		m.youngGrown = max(young/2, youngBudget)
+	default:
+		return
+	}
+	m.minorShare = speedRing{}
 }
 
 // oldShiftMax is the most times gradeOld doubles the old cells' allowance: to four times what is

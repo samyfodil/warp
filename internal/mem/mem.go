@@ -214,6 +214,10 @@ type Memory struct {
 	fullDue  bool
 	fullLive uintptr
 	oldShift uint8
+	// youngGrown is the young budget adaptYoung grew to (0 until it does; youngRoom), and minorShare
+	// the time the last minor collections took against the time since the collection before each.
+	youngGrown uintptr
+	minorShare speedRing
 	// The heap controller's measurements (heapcontrol.go): when the collection under way began, when
 	// the last one ended and what it left live, and the collector's and the mutator's speeds.
 	gcBegan, gcEnded  int64

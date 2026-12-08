@@ -992,3 +992,59 @@ func TestSortSpans(t *testing.T) {
 		}
 	}
 }
+
+// TestYoungBudgetAdapts: minor collections that take over youngShare of the time double the young
+// budget, up to youngMax or a quarter of the cap; under a quarter of it halves it, down to
+// youngBudget; a pinned budget stays; and a minor collection paces by the budget it has.
+func TestYoungBudgetAdapts(t *testing.T) {
+	minors := func(m *Memory, share float64) {
+		for range gcSpeedSamples {
+			m.adaptYoung(share*1e6, 1e6)
+		}
+	}
+	m := New(1<<30, 1<<12)
+	m.SetGenerational(true)
+	if got := m.youngRoom(); got != youngBudget {
+		t.Fatalf("a fresh heap's young budget is %d, want %d", got, youngBudget)
+	}
+	for want := 2 * youngBudget; want <= youngMax; want *= 2 {
+		minors(m, 0.2)
+		if got := m.youngRoom(); got != want {
+			t.Fatalf("after costly minor collections the budget is %d, want %d", got, want)
+		}
+	}
+	minors(m, 0.2)
+	if got := m.youngRoom(); got != youngMax {
+		t.Fatalf("the budget grew past youngMax to %d", got)
+	}
+	minors(m, youngShare/2)
+	if got := m.youngRoom(); got != youngMax {
+		t.Fatalf("minor collections within the share moved the budget to %d", got)
+	}
+	minors(m, youngShare/8)
+	if got := m.youngRoom(); got != youngMax/2 {
+		t.Fatalf("after cheap minor collections the budget is %d, want %d", got, youngMax/2)
+	}
+	m.gcNextAt, m.fullAt = 1<<29, 1<<29
+	m.pace(1<<20, true)
+	if want := uintptr(1<<20) + youngMax/2; m.gcNextAt != want || m.fullDue {
+		t.Fatalf("a minor collection paced the next at %d (full due %v), want %d", m.gcNextAt, m.fullDue, want)
+	}
+
+	small := New(64<<20, 1<<12)
+	small.SetGenerational(true)
+	for range 4 {
+		minors(small, 0.2)
+	}
+	if got, want := small.youngRoom(), uintptr(64<<20)/4; got != want {
+		t.Fatalf("a 64 MB heap's budget grew to %d, want %d", got, want)
+	}
+
+	defer SetYoungBudgetForTest(1 << 20)()
+	pinned := New(1<<30, 1<<12)
+	pinned.SetGenerational(true)
+	minors(pinned, 0.5)
+	if got := pinned.youngRoom(); got != 1<<20 {
+		t.Fatalf("a pinned budget moved to %d", got)
+	}
+}

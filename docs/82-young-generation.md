@@ -204,9 +204,14 @@ The 12-04 review's list, item by item:
 The heap controller (heapcontrol.go) paces full collections from measured GC and mutator speeds. In
 generational mode:
 
-- **Minor** when the bytes handed out since the last collection pass the young budget (8 MB today,
-  youngBudget): a minor collection sets the next trigger at what it left live plus the budget. Its
-  cost follows survivors plus the remembered cells.
+- **Minor** when the bytes handed out since the last collection pass the young budget: a minor
+  collection sets the next trigger at what it left live plus the budget. Its cost follows the
+  survivors, the remembered cells and the young memory's spans, not the budget, so the budget
+  adapts (adaptYoung): from 8 MB (youngBudget) it doubles, up to 64 MB or a quarter of the cap,
+  while the last eight minor collections took over 3% of the time (the heap controller's share for
+  full ones), and halves back while they took under a quarter of that. A Next.js server with ten
+  requests in flight kept 15000 cells of each 8 MB, and its minor collections took a fifth of its
+  time; the Django server's take about 2.5%.
 - **Full** when a minor collection leaves more live than the trigger the last full collection set
   (mem.FullDue): the old cells' growth, which only a full collection reclaims, is what fills the
   heap. The full collection's trigger is the controller's limit from its live bytes, with the
@@ -257,9 +262,14 @@ about 9x less. The Next.js server runs 1.0% fewer instructions a request on amd6
 and 0.5-0.7% fewer on arm64 in the default mode, and 2.6% (amd64) and 2.9% (arm64) fewer in
 generational mode.
 
-The default stays full-only. Before it can flip, generational mode needs the barrier's remember in
-machine code, and a young budget that grows with the controller's limit or
-the bump young buffer (§8, item 6). On Next.js even then it can win only the collector's 3%.
+The adaptive budget (12-08) takes the server to 64 MB. There generational mode runs 1% more
+instructions and 3% more cycles a request than full-only on arm64 (22.63M against 22.40M, peak
+memory 426 against 424 MB), and 2.5% fewer instructions on amd64 (26.85M against 27.53M, 1.5% less
+CPU, 26 MB more resident). The barrier is not what is left: at 64 MB fewer than one store a request
+hands off to remember a cell, so remembering in machine code would save nothing measurable, and the
+handoffs generational mode adds are the allocators' misses in the holes. What is left is the minor
+sweep, which waits on memory for each survivor's header (half its time on amd64). The default stays
+full-only until generational mode wins on both arches.
 
 ## 8. Stages and gates
 
@@ -282,9 +292,12 @@ the bump young buffer (§8, item 6). On Next.js even then it can win only the co
    (boundsHold): the first store into each old cell after a collection hands off, and a check
    marks the whole heap, which bounds on how long a stop takes do not allow for.
 5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches. Measured
-   (§7): it does not yet, at any young budget.
-6. Later: a bump young buffer (contiguous young space, so LABs stay large after minor sweeps) and
-   incremental marking on the same barrier, for both runtimes.
+   (§7): with the adaptive budget it wins on amd64, not yet on arm64.
+6. Later: incremental marking on the same barrier, for both runtimes. A bump young buffer
+   (contiguous young space, so LABs stay large after minor sweeps) was measured on 12-08 and
+   dropped: on a heap that does not move, the holes it skips are reused by nobody (the Django
+   server's peak memory doubled over 20000 requests), and the softer form, which only stops
+   refilling from small holes, cut 17% off a minor collection and nothing off the server's time.
 
 ## 9. Machine-code store audit
 

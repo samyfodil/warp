@@ -510,7 +510,7 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 	m.flushReleases()
 	next := m.nextLimit(liveAfter)
 	if minor {
-		next = liveAfter + youngBudget
+		next = liveAfter + m.youngRoom()
 	}
 	// What the trigger lets the program allocate must also fit in the room a cell bigger than the small
 	// classes can be allocated from (the small free blocks take only small cells): a fragmented heap
@@ -534,12 +534,17 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 }
 
 // youngBudget is the least allocation volume between collections (heapcontrol.go's nextLimit), as
-// V8's kMinimumAllocationLimitGrowingStep.
+// V8's kMinimumAllocationLimitGrowingStep, and the young budget a minor collection paces by until
+// adaptYoung grows it.
 var youngBudget uintptr = 8 << 20
 
-// SetYoungBudgetForTest sets youngBudget; it returns the restore func.
+// youngPinned keeps the young budget at youngBudget (SetYoungBudgetForTest).
+var youngPinned bool
+
+// SetYoungBudgetForTest pins the young budget at b, which adaptYoung then leaves; it returns the
+// restore func.
 func SetYoungBudgetForTest(b uintptr) (restore func()) {
-	old := youngBudget
-	youngBudget = b
-	return func() { youngBudget = old }
+	old, oldPinned := youngBudget, youngPinned
+	youngBudget, youngPinned = b, true
+	return func() { youngBudget, youngPinned = old, oldPinned }
 }
