@@ -135,6 +135,74 @@ print("after")
 gc.collect()
 print("collected")
 `, "after\ndel\ncollected\n"},
+		// A materialized __dict__ does not hold its instance: the instance dies at its last
+		// reference, and a dict held elsewhere keeps the attributes.
+		{"dict read", `
+class A:
+    def __del__(self):
+        print("del")
+a = A()
+a.x = 1
+a.__dict__
+vars(a)["y"] = 2
+del a
+print("after")
+`, "del\nafter\n"},
+		{"dict outlives instance", `
+class B:
+    def __del__(self):
+        print("bdel")
+class A:
+    def __del__(self):
+        print("del", self.x)
+a = A()
+a.x = 1
+a.b = B()
+d = a.__dict__
+del a
+print("after", d["x"])
+d["y"] = 2
+print(sorted(d))
+del d
+print("end")
+`, "del 1\nafter 1\n['b', 'x', 'y']\nbdel\nend\n"},
+		{"dict with a non-str key", `
+class A:
+    def __del__(self):
+        print("del")
+a = A()
+a.x = 1
+a.__dict__[1] = "one"
+print(a.__dict__)
+del a
+print("after")
+`, "{'x': 1, 1: 'one'}\ndel\nafter\n"},
+		{"dict replaced", `
+class A:
+    def __del__(self):
+        print("del")
+a = A()
+a.x = 1
+d = a.__dict__
+a.__dict__ = {"y": 2}
+print(d, a.__dict__, a.y)
+del a
+print("after", d)
+`, "{'x': 1} {'y': 2} 2\ndel\nafter {'x': 1}\n"},
+		{"cycle with its dict outside", `
+import gc
+class L(list):
+    def __del__(self):
+        print("del")
+a = L()
+a.append(a)
+a.x = "kept"
+d = a.__dict__
+del a
+print("after")
+gc.collect()
+print(d)
+`, "after\ndel\n{'x': 'kept'}\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() { zzRCCheck = nil }()

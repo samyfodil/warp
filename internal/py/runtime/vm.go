@@ -708,6 +708,7 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 			r.markGen(ref)
 		}
 	}
+	r.tracer.WeakInternal = func(obj uint32) bool { return r.isDictView(mem.Ref(obj)) }
 	setKindRules(&r.tracer)
 	r.pyModules = map[string]int{}
 	for fi, pf := range art.PyFuncs {

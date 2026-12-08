@@ -19,6 +19,10 @@ type Tracer struct {
 	// Other receives a value of a kind no shared layout describes, for the runtime that owns the kind
 	// to trace. Nil means such values hold no refs.
 	Other func(v value.Value)
+	// WeakInternal says whether the object at obj, whose internal cell is an object, names it without
+	// holding it: a view of that object's entries, which must not keep it alive. The tracer neither
+	// marks nor enumerates such a link. Nil means every internal object is held.
+	WeakInternal func(obj uint32) bool
 	// Sink, when set, receives each value the drain would trace next instead of tracing it: what a
 	// root list or a cell reaches directly, for a walk of the heap graph (a heap snapshot). The
 	// cells marked meanwhile (boxes, frames, reactions) stay marked until mem's ClearMarks.
@@ -92,7 +96,9 @@ func (t *Tracer) ObjectChildren(ref uint32, visit func(value.Value)) {
 	}
 	internal := h.ObjInternal(ref)
 	if internal != 0 && h.Mem.Cell(mem.Ref(internal)).Tag == value.TagObject {
-		buf = append(buf, value.NewObject(internal))
+		if t.WeakInternal == nil || !t.WeakInternal(ref) {
+			buf = append(buf, value.NewObject(internal))
+		}
 		internal = 0
 	}
 	for _, v := range buf {
@@ -294,7 +300,9 @@ func (t *Tracer) MarkObjectBody(ref uint32) {
 		if t.H.Mem.Cell(mem.Ref(internal)).Tag == value.TagObject {
 			// A mapping whose storage is another object's entries (Python's __dict__): that object
 			// is traced as an object, which also stops at it when it is already marked.
-			t.MarkPush(value.NewObject(internal))
+			if t.WeakInternal == nil || !t.WeakInternal(ref) {
+				t.MarkPush(value.NewObject(internal))
+			}
 		} else {
 			t.Mark(internal)
 			t.MarkInternalCell(internal)

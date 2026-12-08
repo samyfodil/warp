@@ -80,6 +80,7 @@ func (r *Runtime) revive(c mem.Ref) {
 			r.m.MakeOld(c) // unmarked as it died (forgetDead)
 		}
 		r.m.Barrier(c) // what it holds without a count was forgotten as it died
+		r.relinkDict(c)
 		r.forChildren(c, func(v Value) {
 			k, ok := counted(v)
 			if !ok {
@@ -256,6 +257,7 @@ func (r *Runtime) deaths() {
 			r.genDied(v)
 		case model.KExc:
 			r.excDied(mem.Ref(v.Payload))
+			r.dictOwnerDied(c)
 		case model.KWeakRef:
 			r.weakDied(v)
 		case model.KObj:
@@ -263,6 +265,7 @@ func (r *Runtime) deaths() {
 				r.weakOwnerDied(b)
 			}
 			r.hostHeldDied(c)
+			r.dictOwnerDied(c)
 		}
 		if r.releaseVisit == nil {
 			r.releaseVisit = func(v value.Value) { r.releaseChild(r.dying, v) }

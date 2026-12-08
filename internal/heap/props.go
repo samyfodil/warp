@@ -492,13 +492,19 @@ func (h *Heap) ObjInternal(objRef uint32) uint32 { return h.ReadU32(objRef, valu
 // storage is another object's entries) is a reference, which the tracer follows and Count sees.
 func (h *Heap) SetInternal(objRef, internal uint32) {
 	old := h.ObjInternal(objRef)
-	if old != internal {
-		h.ShapeDemote(objRef)
-	}
-	h.WriteU32(objRef, value.ObjInternalOff, internal)
+	h.SetInternalUncounted(objRef, internal)
 	if h.Count != nil && old != internal {
 		h.Count(h.internalValue(old), h.internalValue(internal))
 	}
+}
+
+// SetInternalUncounted is SetInternal without Count: the owner does not count the object it links
+// now, nor counted the one it linked before. The tracer still follows it.
+func (h *Heap) SetInternalUncounted(objRef, internal uint32) {
+	if h.ObjInternal(objRef) != internal {
+		h.ShapeDemote(objRef)
+	}
+	h.WriteU32(objRef, value.ObjInternalOff, internal)
 }
 
 func (h *Heap) internalValue(c uint32) value.Value {

@@ -314,6 +314,12 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 		case k == model.KObj:
 			r.hostHeldDied(c)
 		}
+		// A dict that outlives its instance takes its attributes; one among them dies with it.
+		if in[c] && (k == model.KObj || k == model.KExc) {
+			if d, ok := r.dictView(c); ok && !in[d] {
+				r.dictOwnerDied(c)
+			}
+		}
 	}
 	for _, c := range g {
 		w := r.m.CellPrefixWord(c)

@@ -133,7 +133,11 @@ func (r *Runtime) privateEntry(ref mem.Ref, name string) (cell uint32, off int, 
 }
 
 // instDictValue is x.__dict__: the dict assigned to it, else its materialized dict over its own
-// entries, made on first use.
+// entries, made on first use. The materialized dict reads and writes them through its internal
+// reference, which it does not count, as a CPython instance's dict names nothing of its owner:
+// counted both ways, the two kept each other alive until the cycle collector found them, a Django
+// request and its response with all they held on each request, and an instance whose __dict__ was
+// read ran its __del__ only then. The instance's death lets go of the dict (dictOwnerDied).
 func (r *Runtime) instDictValue(inst Value) (Value, error) {
 	ref := mem.Ref(inst.Payload)
 	if cell, off, ok := r.privateEntry(ref, pkDictObj); ok {
@@ -147,12 +151,80 @@ func (r *Runtime) instDictValue(inst Value) (Value, error) {
 		return Value{}, err
 	}
 	dv := r.held(Value{Kind: model.KDict, Payload: uint64(d)})
-	r.heap.SetInternal(d, uint32(ref))
+	r.heap.SetInternalUncounted(d, uint32(ref))
 	k, err := r.internKey(pkDictObj)
 	if err != nil {
 		return Value{}, err
 	}
 	return dv, r.heap.AppendProp(uint32(ref), k, dv, value.PropPrivate|value.PropWritable)
+}
+
+// dictView is the materialized dict of the instance at inst, while it reads through the instance.
+func (r *Runtime) dictView(inst mem.Ref) (mem.Ref, bool) {
+	cell, off, ok := r.privateEntry(inst, pkDictObj)
+	if !ok {
+		return 0, false
+	}
+	d := mem.Ref(r.heap.EntryRaw(cell, off).Payload)
+	return d, d != 0 && mem.Ref(r.heap.ObjInternal(uint32(d))) == inst
+}
+
+// isDictView says whether the object at d is an instance's materialized dict reading through the
+// instance, a reference it does not count and the tracer does not follow (heap.Tracer.WeakInternal).
+// It reads d alone, as the tracer asks while it marks, when a lookup in the instance could build its
+// shape's lookup table: such a dict is the one object with no entries of its own whose internal cell
+// is an object, as a dict's stores go to its storage, the instance's entries, and every instance has
+// its class's and its base's.
+func (r *Runtime) isDictView(d mem.Ref) bool {
+	in := r.heap.ObjInternal(uint32(d))
+	return in != 0 && r.m.Cell(mem.Ref(in)).Tag == value.TagObject && r.m.ReadU32(d, value.ObjCountOff) == 0
+}
+
+// dictOwnerDied lets the materialized dict of the instance at inst, which is dying, go of it before
+// the instance lets go of its attributes. A dict something else holds takes them as a table of its
+// own, as a CPython dict outlives its instance; one only the instance holds dies with it, empty.
+func (r *Runtime) dictOwnerDied(inst mem.Ref) {
+	d, ok := r.dictView(inst)
+	if !ok {
+		return
+	}
+	var t uint32
+	if *r.m.CellPrefixWord(d) >= 2*rcOne {
+		var err error
+		if t, err = r.entriesTable(inst); err != nil {
+			r.unraisable(Value{Kind: model.KDict, Payload: uint64(d)}, err)
+		}
+	}
+	r.heap.SetInternalUncounted(uint32(d), t)
+}
+
+// relinkDict is the revival of the instance at inst for its materialized dict, which its death let
+// go of (dictOwnerDied): an empty one reads through the instance again; one that took the attributes
+// keeps them, and the instance reads through it from now on, as after entriesToTable. The attributes
+// the instance held, which its death let go of, it holds no more. revive counts the dict it links.
+func (r *Runtime) relinkDict(inst mem.Ref) {
+	if r.m.Cell(inst).Tag != value.TagObject {
+		return
+	}
+	cell, off, ok := r.privateEntry(inst, pkDictObj)
+	if !ok || r.heap.ObjInternal(uint32(inst)) != 0 {
+		return
+	}
+	d := mem.Ref(r.heap.EntryRaw(cell, off).Payload)
+	switch in := r.heap.ObjInternal(uint32(d)); {
+	case d == 0 || in == uint32(inst):
+	case in == 0:
+		r.heap.SetInternalUncounted(uint32(d), uint32(inst))
+	default:
+		r.heap.ForEachEntry(uint32(inst), func(c uint32, o int, _ uint32) bool {
+			if r.m.ReadU32(mem.Ref(c), o+value.PropFlagsOff)&value.PropPrivate == 0 {
+				r.incRef(r.heap.EntryRaw(c, o))
+			}
+			return true
+		})
+		r.dropAttrs(inst)
+		r.heap.SetInternalUncounted(uint32(inst), uint32(d))
+	}
 }
 
 // setInstDict is x.__dict__ = v, v a dict or an instance of a dict subclass whose dict is d: the
@@ -171,7 +243,7 @@ func (r *Runtime) setInstDict(inst, v, d Value) error {
 			if err != nil {
 				return err
 			}
-			r.heap.SetInternal(uint32(proxy), t)
+			r.heap.SetInternalUncounted(uint32(proxy), t)
 		}
 		r.heap.RemoveEntry(uint32(ref), cell, off, r.m.ReadU32(mem.Ref(cell), off+value.PropFlagsOff))
 	}
@@ -240,7 +312,11 @@ func (r *Runtime) entriesToTable(ref mem.Ref) error {
 		r.hold(Value{Kind: model.KDict, Payload: uint64(d)})
 		holder = mem.Ref(d)
 	}
-	r.heap.SetInternal(uint32(holder), t)
+	if r.isDictView(holder) {
+		r.heap.SetInternalUncounted(uint32(holder), t)
+	} else {
+		r.heap.SetInternal(uint32(holder), t)
+	}
 	r.dropAttrs(st)
 	r.heap.SetInternal(uint32(st), uint32(holder))
 	return nil
