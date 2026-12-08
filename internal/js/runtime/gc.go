@@ -60,7 +60,8 @@ func (vm *VM) collect() {
 	// An incremental mark (docs/83, incremental.go): the pressure asks for its start or its next step
 	// until its work is done or the collection's own trigger comes; then this collection is its final
 	// pause. A collection asked for in full, or reducing memory, drops it and marks afresh: it frees
-	// what died since the mark began.
+	// what died since the mark began. In generational mode a mark begins only where a full collection
+	// would run.
 	finishing := vm.mem.Marking()
 	whole := vm.gcFull || vm.mem.ReducingMemory()
 	switch {
@@ -71,7 +72,7 @@ func (vm *VM) collect() {
 		if !vm.mem.MarkEndDue() && !vm.markStep() {
 			return
 		}
-	case !whole && vm.mem.MarkDue():
+	case !whole && !vm.minorDue() && vm.mem.MarkDue():
 		vm.beginMarking()
 		return
 	}
@@ -106,7 +107,7 @@ func (vm *VM) collect() {
 	if vm.gcObserver != nil {
 		vm.gcObserver(true)
 	}
-	minor := vm.minorDue()
+	minor := !finishing && vm.minorDue()
 	vm.gcCycles++
 	verify := minor && vm.gcVerify && vm.verifyDue()
 	if verify {
@@ -379,9 +380,14 @@ func (vm *VM) verifyOldBits() {
 
 // markRemembered re-traces every old cell the write barrier caught mutating since the last
 // collection, and every TENURED one since tenure, so the young cells they now point at become
-// reachable. Children are pushed by tag, mirroring markOne.
+// reachable. Children are pushed by tag, mirroring markOne. An incremental mark re-traces only the
+// tenured ones and those it marked (docs/83 §4): another old cell is traced if the mark reaches it.
 func (vm *VM) markRemembered() {
+	marking := vm.mem.Marking()
 	for _, ref := range vm.mem.Remembered() {
+		if marking && !vm.mem.IsTenured(ref) && !vm.mem.IsMarked(ref) {
+			continue
+		}
 		switch vm.mem.Cell(mem.Ref(ref)).Tag {
 		case value.TagObject:
 			vm.markObjectBody(uint32(ref))

@@ -1,7 +1,7 @@
 # 83. Incremental marking for JavaScript and Python
 
-Status: stages 1 to 3 done (12-08), JavaScript's default mode behind an option; stage 4
-(Python) is next.
+Status: stages 1 to 4 done (12-08), behind options: JavaScript in both modes, Python in its
+generational mode. Stage 5 (pacing, measurements, the default) is next.
 
 ## 1. Why
 
@@ -64,7 +64,8 @@ would be traced in a layout it no longer has, or at an address now inside a larg
 
 ## 4. mem
 
-- `BeginMarking`: BeginCollection's clearing, and `marking` on. The start and the steps mark with
+- `BeginMarking`: BeginCollection's clearing (in generational mode the second bitmap's, below), and
+  `marking` on. The start and the steps mark with
   `MarkOld` and `TryMarkOld`, which set FlagOld and refuse a TagFree block (a stale root would make
   the cell born there black). Mark and TryMark stay as they are: they must inline, and the final
   pause, which the sweep follows, needs neither.
@@ -72,15 +73,31 @@ would be traced in a layout it no longer has, or at an address now inside a larg
   forgets a sealed cell it frees in every mode.
 - In the default mode FlagOld means the sealed prefix: the sweep's live arm clears FlagOld and
   FlagRemembered above it, and the remembered set keeps only the prefix's cells.
-- In generational mode the old cells keep FlagOld with their marks cleared, so the barrier
-  remembers old white cells, which may die. The final pause traces only the remembered cells that
-  are marked or sealed, and the sweep empties the set but for the prefix's before it frees anything.
-- No minor collection runs while marking (BeginMinor panics).
+- In generational mode the mark bits say which cells are old, and Python reads them while its
+  program runs (forgetDead, rememberRun, the young cells' passes), so a mark keeps its marks in a
+  second bitmap, `spareBits`, in the same side reservation, committed from the first mark on
+  (`MarkDue`). The two trade places (slice headers, no copy) for each step (`BeginStep`,
+  `EndStep`) and at the final pause (`BeginCollection`), from which on the mark's bitmap is the
+  old generation's the sweep leaves. Mark, TryMark and IsMarked are unchanged. Invariants: what
+  the mark marked is old (`markOld` sets the old generation's bit too while the mark's bitmap is
+  in), so FlagOld is exactly the old bit between steps (`OldFlagMismatch` holds); `clearMark`
+  clears both bitmaps while marking (`Free`, `Unmark`); `MakeOld` makes a cell old but not marked.
+  The remembered set stays: the final pause traces only the remembered cells that are marked or
+  sealed (another old cell is traced if the mark reaches it), and the sweep empties the set but for
+  the prefix's before it frees anything. `DropMarking` in generational mode only ends the
+  mark: the old generation's bitmap is in, and the full collection that follows clears it as any.
+- No minor collection runs while marking (BeginMinor panics); the runtimes begin a mark only where
+  a full collection would run.
 - Pacing: `gcSpeed` is fed the steps' time (`BeginStep`, `EndStep`) and the final pause's, not the
   cycle's wall time.
+- Pacing in generational mode: `paceMarking` moves the trigger only when the next collection is a
+  full one (`fullDue`), or any under the stress option, whose runtime picks it.
 - Tests: the generational random world (young_test.go) marks a full collection in steps between its
   mutations, in both modes, with and without cell and sealed prefixes, and excuses only the cells
-  marked that cycle (floating garbage) from dying in it.
+  marked that cycle (floating garbage) from dying in it. Its deaths keep their cell half the time
+  in generational mode (`Forget`, `Unmark`), and a store may bring one back (`MakeOld`); between
+  steps it checks FlagOld against the old bit. Without the old generation's bit in `markOld`, or
+  without `clearMark` clearing the spare bitmap, it fails.
 
 ## 5. The runtimes
 
@@ -100,18 +117,30 @@ would be traced in a layout it no longer has, or at an address now inside a larg
   the mark (`DropMarking`: its marks, the remembered cells past the prefix, the work stack and the
   censuses) and marks afresh in one pause, so what died since the mark began dies in it. The direct
   `mem.Mark` calls of the root walk go through `Tracer.Mark`.
+- **JS, generational.** A mark begins where a full collection would (no minor collection due and
+  `MarkDue`); until its final pause none runs, so the young memory grows through the mark. The
+  final pause rescans only the remembered cells that are tenured or marked (`markRemembered`).
 - **JS tests.** `TestIncrementalMarking` (a program rewiring a graph, a generator, closures, a Map
   and a WeakMap, in 512-byte steps every 8 KB, against a one-pause collector's result).
   `ZZ_INC=1` runs a package's tests with incremental marking; `ZZ_INC=verify` marks in 4 KB steps
   every 16 KB from any heap size, checks every final pause (`verifyMarking`: a fresh mark from the
   roots must find only marked or pinned cells) and poisons what the sweep frees. The runtime
-  package, test262 and the node tests take both.
-- **Python.** Steps from `autoGC`. The collector's `mark` and `roots` closures become methods. A
-  minor collection by counts (`collectYoung`) may run between steps: its frees clear marks. The
-  counted-value exemption (docs/82 §4) stays sound: a counted object stored into a marked cell
-  without the barrier ends unmarked, and the cycle collector finds the outside reference in its
-  count (`garbageOf`) and marks it. The unit pass is decided at the start. `forgetDead` and
-  `MakeOld` act while marking as in generational mode.
+  package, test262 and the node tests take both; with `ZZ_GEN=1` the generational mode.
+- **Python** (incremental.go, `Options.IncrementalMarking`, `python.WithIncrementalMarking`,
+  `warp -X incremental`), generational mode only: the stress option's full mode keeps its one-pause
+  collections. `autoGC` under pressure begins a mark where a full collection would, steps while
+  marking, and runs the final pause (`collectGen(2)`) when the work is done or `MarkEndDue`. The
+  root walk is methods (`markValue`, `markRoots`, `markFrames`) whose marks go through the tracer;
+  the unit pass is decided at the start. `collect` finishes a mark, or drops it for a `gc.collect()`
+  the program asked for or one reducing memory. The final pause rescans the remembered cells the
+  mark marked (`markYoungRemembered`); the others are traced if it reaches them. The counted-value
+  exemption (docs/82 §4) stays sound: a counted object stored into a marked cell without the
+  barrier ends unmarked, and the cycle collector finds the outside reference in its count
+  (`garbageOf`) and marks it, so the verifier runs after the counts' marks.
+- **Python tests.** `TestIncrementalMarking` (a graph rewired with dicts and strings, cycles and
+  weak references, a generator, closures, in 512-byte steps every 2 KB, every final pause
+  verified, against a run without). `ZZ_INC=1` and `ZZ_INC=verify` as in JavaScript. Without the
+  rescan of the marked remembered cells, the test's verifier panics.
 
 ## 6. Pacing
 
@@ -132,9 +161,8 @@ markMinLive (4 MB) live is collected in one pause; stage 5 replaces both with th
    pacing by step time. Gate: mem tests, oracle on.
 3. **JS steps and final pause**, behind an option. A stress leg: a one-cell budget, a step at
    every safe point, sweep poison, and the verifier (docs/82 §5) at each final pause: every cell a
-   fresh mark reaches must be marked. Done for the default mode; generational mode's full
-   collections need their own start (no minor collection runs while marking, so the young memory
-   grows through the mark) and come after Python's.
-4. **Python steps and final pause**, with the same leg.
+   fresh mark reaches must be marked. Done.
+4. **Python steps and final pause**, with the same leg, and generational mode in both runtimes (the
+   second bitmap, §4). Done.
 5. Pacing, Next.js and Django pauses and throughput on both arches; the default.
 6. A lazy sweep.

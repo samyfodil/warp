@@ -124,6 +124,10 @@ type Options struct {
 	// marking (verifyBarriers). Without GCStress it checks the minor collections the heap's pressure
 	// starts.
 	GCStressVerify bool
+	// IncrementalMarking marks a full collection's live objects in steps between the program's own,
+	// leaving it a pause of a rescan, the counts' marks and the sweep (docs/83). Without generations
+	// in the arena (GCStressFull) it does nothing.
+	IncrementalMarking bool
 	// MaxThreads bounds the live threads besides the main one (default 256): a thread's goroutine
 	// stack is outside the arena and its budget (docs/56 §7.46).
 	MaxThreads int
@@ -221,6 +225,11 @@ type Runtime struct {
 	// buffer of the values a storage cell holds without a count.
 	minorNext bool
 	uncounted []Value
+	// An incremental mark (incremental.go): incUnitPass is whether its final pause runs the unit
+	// pass, incVerify checks every final pause (tests), and incMarks and incSteps count the marks
+	// and their steps.
+	incUnitPass, incVerify bool
+	incMarks, incSteps     int
 	// zzMarkCheck makes every marking step mark again without the tracer's kind rules and compare
 	// (zzMarkDiff); zzMarkChecks counts the comparisons. Tests set it.
 	zzMarkCheck  bool
@@ -693,6 +702,11 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	r.m.SetCellPrefix() // the reference count's word (docs/65)
 	if !opts.GCStress || !opts.GCStressFull {
 		r.m.SetGenerational(true)
+		r.m.SetIncremental(opts.IncrementalMarking || incForTest)
+		r.incVerify = incVerifyForTest
+		if incVerifyForTest {
+			r.m.SetSweepPoison(true)
+		}
 	}
 	r.m.SetGCStress(opts.GCStress) // the back edges' attention word carries the stress option
 	r.gcs.threshold = [3]int{700, 10, 10}
@@ -1338,18 +1352,159 @@ func setKindRules(t *heap.Tracer) {
 	}
 }
 
+// markValue marks the cell a live value names and schedules what it holds. Every Python value is on
+// a shared layout (docs/56 §7.44): the shared tracer follows it, handing back through Other the
+// values whose kind only Python knows.
+func (r *Runtime) markValue(v Value) {
+	if zzFreeQuarantine {
+		if c, ok := counted(v); ok && r.zzFreed[c] {
+			panic(fmt.Sprintf("py: a root names an object freed at count zero: kind %#x", v.Kind))
+		}
+	}
+	switch v.Kind {
+	case value.KindBigInt, value.KindString, model.KBytes:
+		r.tracer.Mark(mem.Ref(v.Payload))
+	case value.KindFunction, value.KindObject, value.KindBox:
+		r.tracer.MarkPush(v)
+	case model.KList, model.KDict, model.KObj, model.KClass, model.KExc, model.KSet, model.KFrozenSet, model.KGen, model.KCoro, model.KAsyncGen, model.KModule, model.KByteArray:
+		r.tracer.MarkPush(value.NewObject(uint32(v.Payload)))
+	case model.KProxy:
+		r.tracer.MarkPush(value.Value{Kind: value.KindBox, Payload: v.Payload})
+	case model.KTuple, model.KIter, model.KRange, model.KComplex, model.KAlias, model.KUnion, model.KMeth, model.KSuper, model.KDesc,
+		model.KPartial, model.KCached, model.KCmpKey, model.KGetter, model.KSlice, model.KDictView, model.KWeakRef, model.KLock, model.KRLock, model.KAGenAwait, model.KMemView:
+		r.tracer.MarkCell(uint32(v.Payload))
+	}
+}
+
+// markRoots marks the roots: the code units' pools (with unitPass only the start-up units', the unit
+// pass marks the others), the globals, the Go side's tables, the remembered cells, the exceptions
+// being raised, the zero table, the threads and every frame's live registers.
+func (r *Runtime) markRoots(unitPass bool) {
+	mark := r.markValue
+	for _, u := range r.units {
+		if u.art != nil && (u.base == 0 || !unitPass) {
+			r.markPool(u, mark)
+		}
+	}
+	for i := range r.art.Strings {
+		mark(r.globalAt(i))
+	}
+	for _, v := range r.roots {
+		mark(v)
+	}
+	for _, c := range r.cells {
+		r.tracer.Mark(mem.Ref(c))
+	}
+	for _, v := range r.pendVals {
+		mark(v)
+	}
+	for i := range r.lazyTBs {
+		for _, v := range r.lazyTBs[i].vals {
+			mark(v)
+		}
+	}
+	r.goRoots(mark, unitPass)
+	r.markRemembered()
+	if pe := r.runErr; pe != nil {
+		pe.eachValue(mark)
+	}
+	for _, pe := range r.flying {
+		pe.eachValue(mark)
+	}
+	for _, t := range r.strTexts {
+		if t.cps != 0 {
+			r.tracer.Mark(t.ref)
+			r.tracer.Mark(t.cps)
+		}
+	}
+	// What waits below a running finalizer's floor dies when the finalizer returns, in its order.
+	for _, v := range r.zero[:r.zeroFloor] {
+		mark(v)
+	}
+	for _, t := range r.threads {
+		if t.cell != 0 {
+			r.tracer.Mark(t.cell)
+		}
+		for _, c := range t.chunks {
+			r.tracer.Mark(c.cell)
+		}
+		if t.spare != 0 {
+			r.tracer.Mark(t.spare)
+		}
+		if t != r.cur {
+			for _, v := range t.roots {
+				mark(v)
+			}
+			for _, c := range t.cells {
+				r.tracer.Mark(mem.Ref(c))
+			}
+			for _, v := range t.pendVals {
+				mark(v)
+			}
+			for _, v := range t.zero {
+				mark(v)
+			}
+		}
+	}
+	for _, v := range r.agDue {
+		mark(v)
+	}
+	for _, v := range r.delDue {
+		mark(v)
+	}
+	r.markFrames(r.frames)
+	for _, t := range r.threads {
+		if t != r.cur {
+			r.markFrames(t.frames)
+		}
+	}
+}
+
+// markFrames marks what frames hold: their namespaces, function objects and live registers.
+func (r *Runtime) markFrames(frames []activeFrame) {
+	for _, f := range frames {
+		if f.globals != 0 {
+			r.markValue(globalsValue(f.globals))
+		}
+		if f.builtins != 0 {
+			r.markValue(Value{Kind: model.KDict, Payload: uint64(f.builtins)})
+		}
+		r.markValue(f.locals)
+		r.markValue(f.fobj)
+		if f.flocals != 0 {
+			r.markValue(Value{Kind: model.KDict, Payload: uint64(f.flocals)})
+		}
+		// The registers above the live bound are dead temporaries: unbound now, so a scan that later
+		// reads them (a growing bound, a generator's parked frame) never follows a ref to a cell this
+		// collection frees.
+		live := r.liveRegs(f.fi, f.pc)
+		for i := range live {
+			r.markValue(r.get(f.frame, i))
+		}
+		r.clearRegs(f.frame, live, int(r.fn(f.fi).NumRegs)-live)
+	}
+}
+
 // collect marks every cell a live value names and sweeps the rest. It runs at an interpreter safe
 // point, between instructions, where every live value is in a frame register or a module global.
 // With cycles, Python may run, and the cycle collector frees the cycles the marking found; without,
 // they wait for a collection that may (docs/65 §5.1).
 func (r *Runtime) collect(cycles bool) {
-	minor := r.minorNext
+	finishing := r.m.Marking()
+	minor := r.minorNext && !finishing
 	r.minorNext = false
 	if r.collecting {
 		return
 	}
 	r.collecting = true
 	defer func() { r.collecting = false }()
+	// An incremental mark (docs/83, incremental.go) ends with a collection the heap's pressure or the
+	// generations' counts start, its final pause. One asked for otherwise (gc.collect) or reducing
+	// memory drops it and marks afresh: it frees what died since the mark began.
+	if finishing && (!r.gcAuto || r.m.ReducingMemory()) {
+		r.dropMarking()
+		finishing = false
+	}
 	if minor && r.minorVerifyDue() {
 		if c, bad := r.m.OldFlagMismatch(); bad {
 			panic(fmt.Sprintf("py: cell %d (tag %d, flags %#x, marked %v) has an old bit that is not its generation",
@@ -1361,134 +1516,19 @@ func (r *Runtime) collect(cycles bool) {
 	} else {
 		r.m.BeginCollection()
 	}
-	// Every Python value is on a shared layout (docs/56 §7.44): the shared tracer follows it,
-	// handing back through Other the values whose kind only Python knows.
-	mark := func(v Value) {
-		if zzFreeQuarantine {
-			if c, ok := counted(v); ok && r.zzFreed[c] {
-				panic(fmt.Sprintf("py: a root names an object freed at count zero: kind %#x", v.Kind))
-			}
-		}
-		switch v.Kind {
-		case value.KindBigInt, value.KindString, model.KBytes:
-			r.m.Mark(mem.Ref(v.Payload))
-		case value.KindFunction, value.KindObject, value.KindBox:
-			r.tracer.MarkPush(v)
-		case model.KList, model.KDict, model.KObj, model.KClass, model.KExc, model.KSet, model.KFrozenSet, model.KGen, model.KCoro, model.KAsyncGen, model.KModule, model.KByteArray:
-			r.tracer.MarkPush(value.NewObject(uint32(v.Payload)))
-		case model.KProxy:
-			r.tracer.MarkPush(value.Value{Kind: value.KindBox, Payload: v.Payload})
-		case model.KTuple, model.KIter, model.KRange, model.KComplex, model.KAlias, model.KUnion, model.KMeth, model.KSuper, model.KDesc,
-			model.KPartial, model.KCached, model.KCmpKey, model.KGetter, model.KSlice, model.KDictView, model.KWeakRef, model.KLock, model.KRLock, model.KAGenAwait, model.KMemView:
-			r.tracer.MarkCell(uint32(v.Payload))
-		}
-	}
-	r.tracer.Other = func(v value.Value) { mark(v) }
-	// A pass that drops unreferenced units marks their pools only once it knows which are live.
+	mark := r.markValue
+	r.tracer.Other = mark
+	// A pass that drops unreferenced units marks their pools only once it knows which are live. An
+	// incremental mark decided at its start.
 	unitPass := !minor && r.unitPassDue()
-	roots := func() {
-		for _, u := range r.units {
-			if u.art != nil && (u.base == 0 || !unitPass) {
-				r.markPool(u, mark)
-			}
-		}
-		for i := range r.art.Strings {
-			mark(r.globalAt(i))
-		}
-		for _, v := range r.roots {
-			mark(v)
-		}
-		for _, c := range r.cells {
-			r.m.Mark(mem.Ref(c))
-		}
-		for _, v := range r.pendVals {
-			mark(v)
-		}
-		for i := range r.lazyTBs {
-			for _, v := range r.lazyTBs[i].vals {
-				mark(v)
-			}
-		}
-		r.goRoots(mark, unitPass)
-		r.markRemembered()
-		if pe := r.runErr; pe != nil {
-			pe.eachValue(mark)
-		}
-		for _, pe := range r.flying {
-			pe.eachValue(mark)
-		}
-		for _, t := range r.strTexts {
-			if t.cps != 0 {
-				r.m.Mark(t.ref)
-				r.m.Mark(t.cps)
-			}
-		}
-		// What waits below a running finalizer's floor dies when the finalizer returns, in its order.
-		for _, v := range r.zero[:r.zeroFloor] {
-			mark(v)
-		}
-		for _, t := range r.threads {
-			if t.cell != 0 {
-				r.m.Mark(t.cell)
-			}
-			for _, c := range t.chunks {
-				r.m.Mark(c.cell)
-			}
-			if t.spare != 0 {
-				r.m.Mark(t.spare)
-			}
-			if t != r.cur {
-				for _, v := range t.roots {
-					mark(v)
-				}
-				for _, c := range t.cells {
-					r.m.Mark(mem.Ref(c))
-				}
-				for _, v := range t.pendVals {
-					mark(v)
-				}
-				for _, v := range t.zero {
-					mark(v)
-				}
-			}
-		}
-		for _, v := range r.agDue {
-			mark(v)
-		}
-		for _, v := range r.delDue {
-			mark(v)
-		}
-		markFrames := func(frames []activeFrame) {
-			for _, f := range frames {
-				if f.globals != 0 {
-					mark(globalsValue(f.globals))
-				}
-				if f.builtins != 0 {
-					mark(Value{Kind: model.KDict, Payload: uint64(f.builtins)})
-				}
-				mark(f.locals)
-				mark(f.fobj)
-				if f.flocals != 0 {
-					mark(Value{Kind: model.KDict, Payload: uint64(f.flocals)})
-				}
-				// The registers above the live bound are dead temporaries: unbound now, so a scan that
-				// later reads them (a growing bound, a generator's parked frame) never follows a ref to a
-				// cell this collection frees.
-				live := r.liveRegs(f.fi, f.pc)
-				for i := range live {
-					mark(r.get(f.frame, i))
-				}
-				r.clearRegs(f.frame, live, int(r.fn(f.fi).NumRegs)-live)
-			}
-		}
-		markFrames(r.frames)
-		for _, t := range r.threads {
-			if t != r.cur {
-				markFrames(t.frames)
-			}
-		}
+	if finishing {
+		unitPass = r.incUnitPass
 	}
+	roots := func() { r.markRoots(unitPass) }
 	pre, preWeak := r.zzMarks()
+	if finishing {
+		r.tracer.Finish()
+	}
 	roots()
 	r.tracer.Drain()
 	r.zzMarkDiff(pre, preWeak, roots)
@@ -1505,6 +1545,11 @@ func (r *Runtime) collect(cycles bool) {
 			r.markCounted(true)
 		}
 		ran = r.collectCycles()
+	}
+	if finishing && r.incVerify {
+		// After the counts' marks: a counted object stored into a cell a step scanned skipped the
+		// barrier, and its count keeps it.
+		r.verifyMarking(roots)
 	}
 	r.weakPass()
 	r.viewPass()

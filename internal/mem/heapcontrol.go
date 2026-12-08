@@ -66,7 +66,13 @@ func SetGrowingFactorForTest(f float64) (restore func()) {
 // The mutator's speed is what it allocated, as V8's allocation throughput: the heap's growth plus
 // what it gave back with Free meanwhile.
 func (m *Memory) BeginCollection() {
-	if m.generational && !m.minor && !m.marking {
+	switch {
+	case !m.generational || m.minor:
+	case m.marking:
+		// The final pause of a mark: its marks are the collection's.
+		m.swapBitmaps()
+		m.markIn = true
+	default:
 		m.ClearMarks()
 		m.clearRemembered()
 	}
@@ -97,11 +103,15 @@ func (m *Memory) endCollection(liveBefore, liveAfter uintptr, minor bool) {
 
 // BeginMarking starts an incremental mark (docs/83): the runtime marks the roots and then traces in
 // steps between which the program runs, and a collection (BeginCollection, marking, Sweep) ends it.
-// A cell marked meanwhile is old to the barrier, and one freed loses its mark.
+// A cell marked meanwhile is old to the barrier, and one freed loses its mark. In generational mode
+// the mark's marks start empty in the spare bitmap, which MarkDue readied, and the old generation's
+// and the remembered set stay as they are for the program.
 func (m *Memory) BeginMarking() {
 	if m.generational {
-		m.ClearMarks()
-		m.clearRemembered()
+		if !m.readySpare() {
+			panic("mem: no memory for the mark bitmap of an incremental mark")
+		}
+		clearBitmap(m.spareBits, m.spareSum)
 	}
 	m.marking, m.markNs = true, 0
 	if m.markEndAt == 0 {
@@ -115,17 +125,33 @@ func (m *Memory) Marking() bool { return m.marking }
 
 // DropMarking discards the marks of the mark in progress and what the barrier remembered for it, for
 // a collection that marks afresh in one pause: one asked for in full frees what died since the mark
-// began. The mark stays in progress for the sweep, which ends it as it ends any.
+// began. In the default mode the mark stays in progress for the sweep, which ends it as it ends any;
+// in generational mode the collection is a full one as any, which clears the marks and the set.
 func (m *Memory) DropMarking() {
+	if m.generational {
+		m.marking = false
+		return
+	}
 	m.ClearMarks()
 	m.clearRemembered()
 }
 
 // BeginStep and EndStep time a marking step: the collector's speed counts the steps' time, not the
 // program's between them. The next step is due once the program has allocated markStepAlloc more.
-func (m *Memory) BeginStep() { m.stepBegan = gcClock() }
+// In generational mode the mark's bitmap is the mark bitmap from one to the other.
+func (m *Memory) BeginStep() {
+	m.stepBegan = gcClock()
+	if m.generational {
+		m.swapBitmaps()
+		m.markIn = true
+	}
+}
 
 func (m *Memory) EndStep() {
+	if m.generational {
+		m.swapBitmaps()
+		m.markIn = false
+	}
 	m.markNs += gcClock() - m.stepBegan
 	m.nextStep()
 }
@@ -145,14 +171,31 @@ func SetMarkPacingForTest(stepAlloc, minLive uintptr) (restore func()) {
 	return func() { markStepAlloc, markMinLive = oldStep, oldMin }
 }
 
-// SetIncremental makes the default mode's full collections mark in steps (docs/83): the sweep sets
-// an earlier trigger, at which the runtime begins marking (MarkDue), and the collection's own
-// becomes the point by which the mark ends (MarkEndDue). Generational mode ignores it.
+// SetIncremental makes full collections mark in steps (docs/83): the sweep before one sets an
+// earlier trigger, at which the runtime begins marking (MarkDue), and the collection's own becomes
+// the point by which the mark ends (MarkEndDue).
 func (m *Memory) SetIncremental(on bool) { m.incremental = on }
 
 // MarkDue reports whether the pressure the runtime sees asks to begin an incremental mark rather
-// than to collect.
-func (m *Memory) MarkDue() bool { return m.markEndAt != 0 && !m.marking && m.liveHeap() < m.markEndAt }
+// than to collect in full. In generational mode it readies the spare bitmap the mark needs, and is
+// false when the system has no memory to commit for it.
+func (m *Memory) MarkDue() bool {
+	return m.markEndAt != 0 && !m.marking && m.liveHeap() < m.markEndAt && (!m.generational || m.readySpare())
+}
+
+// readySpare readies the spare bitmap a mark of generational mode keeps its marks in, false when the
+// system has no memory to commit for it.
+func (m *Memory) readySpare() bool {
+	if m.spareOn {
+		return true
+	}
+	m.spareOn = true
+	if !m.fitBitmaps(len(m.markBits)) {
+		m.spareOn = false
+		return false
+	}
+	return true
+}
 
 // MarkEndDue reports whether an incremental mark must end now, the heap at its collection's trigger.
 func (m *Memory) MarkEndDue() bool { return m.liveHeap() >= m.markEndAt }
@@ -172,11 +215,14 @@ func (m *Memory) nextStep() {
 	m.syncGCAttention()
 }
 
-// paceMarking moves the trigger a full collection just set (finishSweep) to where an incremental mark
-// begins: halfway from what the collection left live, so the steps have half the room to finish in.
+// paceMarking moves the trigger of a full collection a sweep just set (finishSweep) to where an
+// incremental mark begins: halfway from what the sweep left live, so the steps have half the room
+// to finish in. In generational mode that is when the next collection is a full one (pace), or any
+// under the stress option, whose runtime picks it.
 func (m *Memory) paceMarking(liveAfter uintptr) {
 	m.markEndAt = 0
-	if !m.incremental || m.generational || liveAfter < markMinLive && !m.gcStress || m.gcNextAt <= liveAfter {
+	if !m.incremental || liveAfter < markMinLive && !m.gcStress || m.gcNextAt <= liveAfter ||
+		m.generational && !m.fullDue && !m.gcStress {
 		return
 	}
 	m.markEndAt = m.gcNextAt

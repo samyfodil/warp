@@ -277,6 +277,16 @@ type Memory struct {
 	stepBegan   int64
 	incremental bool
 	markEndAt   uintptr
+	// In generational mode markBits says which cells are old, which the program reads between
+	// collections, so a mark keeps its own marks in a second bitmap, spareBits (docs/83 §4): the two
+	// trade places for each step (BeginStep, EndStep) and at the final pause (BeginCollection), from
+	// which on the mark's are markBits, the old generation's the sweep leaves. markIn says the mark's
+	// marks are markBits now; swapped that the two are in each other's place in the side reservation
+	// (fitBitmaps). spareOn says the spare bitmap is in use (MarkDue).
+	spareBits, spareSum []uint64
+	markIn              bool
+	swapped             bool
+	spareOn             bool
 
 	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
 	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).
@@ -299,11 +309,11 @@ type Memory struct {
 	// reserve is the full-cap address-space reservation `mem` is a prefix of (nil where the platform
 	// could not make one — then mem is an ordinary Go slice and grow copies). See reserve().
 	reserve []byte
-	// side is the reservation markBits, pinBits, markSum and pinSum are prefixes of, each sized for the
-	// whole cap, so that a grow lengthens them in place as it does mem, and only the words a collection
-	// writes take memory, none of it the Go heap's (nil where reserve is, or the platform could not make
-	// it: then they are Go slices and grow copies them). V8 keeps its marking bitmaps outside the heap
-	// it collects in the same way.
+	// side is the reservation markBits, pinBits, spareBits and their summaries are prefixes of, each
+	// sized for the whole cap, so that a grow lengthens them in place as it does mem, and only the
+	// words a collection writes take memory, none of it the Go heap's (nil where reserve is, or the
+	// platform could not make it: then they are Go slices and grow copies them). V8 keeps its marking
+	// bitmaps outside the heap it collects in the same way.
 	side []byte
 }
 
@@ -397,7 +407,7 @@ func newMemory(name string, capBytes, maxStack int, reserved bool) *Memory {
 	}
 	if res != nil {
 		cw := m.markWords(m.cap)
-		m.side = reserve(uintptr(2*cw+2*((cw+63)>>6)) * 8)
+		m.side = reserve(uintptr(3*cw+3*((cw+63)>>6)) * 8)
 	}
 	if !m.fitBitmaps(m.markWords(initial)) {
 		unreserve(m.side)
@@ -437,7 +447,8 @@ func (m *Memory) Release() {
 	if m.side != nil {
 		decommit(m.side)
 	}
-	m.markBits, m.pinBits, m.markSum, m.pinSum = nil, nil, nil, nil
+	m.markBits, m.pinBits, m.markSum, m.pinSum, m.spareBits, m.spareSum = nil, nil, nil, nil, nil, nil
+	m.spareOn, m.swapped, m.markIn = false, false, false
 	m.free = nil
 	clear(m.freeLarge[:])
 	m.goFree = 0
@@ -1625,11 +1636,16 @@ func (m *Memory) grow(need uintptr) bool {
 	return true
 }
 
-// fitBitmaps lengthens the mark and pin bitmaps and their summaries to cover w bitmap words, within
-// the side reservation where there is one, false where the system has no memory to commit for them.
+// fitBitmaps lengthens the mark and pin bitmaps, the spare one when it is on, and their summaries to
+// cover w bitmap words, within the side reservation where there is one, false where the system has
+// no memory to commit for them.
 func (m *Memory) fitBitmaps(w int) bool {
-	if w <= len(m.markBits) {
+	if w <= len(m.markBits) && (!m.spareOn || w <= len(m.spareBits)) {
 		return true
+	}
+	if m.swapped {
+		m.swapBitmaps()
+		defer m.swapBitmaps()
 	}
 	s := (w + 63) >> 6
 	if m.side == nil {
@@ -1637,20 +1653,40 @@ func (m *Memory) fitBitmaps(w int) bool {
 		m.pinBits = lengthen(m.pinBits, w)
 		m.markSum = lengthen(m.markSum, s)
 		m.pinSum = lengthen(m.pinSum, s)
+		if m.spareOn {
+			m.spareBits = lengthen(m.spareBits, w)
+			m.spareSum = lengthen(m.spareSum, s)
+		}
 		return true
 	}
 	cw := m.markWords(m.cap)
 	cs := (cw + 63) >> 6
-	if !commit(m.side, uintptr(w)*8) || !commit(m.side[cw*8:], uintptr(w)*8) ||
-		!commit(m.side[2*cw*8:], uintptr(s)*8) || !commit(m.side[(2*cw+cs)*8:], uintptr(s)*8) {
-		return false
+	n := 2
+	if m.spareOn {
+		n = 3
 	}
-	all := unsafe.Slice((*uint64)(unsafe.Pointer(unsafe.SliceData(m.side))), 2*cw+2*cs)
+	for i := range n {
+		if !commit(m.side[i*cw*8:], uintptr(w)*8) || !commit(m.side[(3*cw+i*cs)*8:], uintptr(s)*8) {
+			return false
+		}
+	}
+	all := unsafe.Slice((*uint64)(unsafe.Pointer(unsafe.SliceData(m.side))), 3*cw+3*cs)
 	m.markBits = all[:w:cw]
 	m.pinBits = all[cw : cw+w : 2*cw]
-	m.markSum = all[2*cw : 2*cw+s : 2*cw+cs]
-	m.pinSum = all[2*cw+cs : 2*cw+cs+s]
+	m.markSum = all[3*cw : 3*cw+s : 3*cw+cs]
+	m.pinSum = all[3*cw+cs : 3*cw+cs+s : 3*cw+2*cs]
+	if m.spareOn {
+		m.spareBits = all[2*cw : 2*cw+w : 3*cw]
+		m.spareSum = all[3*cw+2*cs : 3*cw+2*cs+s]
+	}
 	return true
+}
+
+// swapBitmaps trades the mark bitmap and the spare one.
+func (m *Memory) swapBitmaps() {
+	m.markBits, m.spareBits = m.spareBits, m.markBits
+	m.markSum, m.spareSum = m.spareSum, m.markSum
+	m.swapped = !m.swapped
 }
 
 func lengthen(b []uint64, n int) []uint64 {

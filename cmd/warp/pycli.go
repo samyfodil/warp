@@ -64,6 +64,7 @@ const pyHelp = `Options (and corresponding environment variables):
          prints on exit what that linked and ran, -X shapes=0 gives instances
          dictionaries in place of hidden classes, -X largepages moves warp's code
          onto 2 MiB pages once the process has run two seconds (Linux),
+         -X incremental marks a full collection in steps between the program's own,
          -X compile_cache=<dir> keeps compiled code (the standard library, the
          modules __pycache__ stubs name, the script with the modules it links)
          in dir (default: warp/units in the user's cache directory);
@@ -99,6 +100,7 @@ type pyOptions struct {
 	jitStats       bool
 	noShapes       bool
 	largePages     bool
+	incremental    bool
 	cacheDir       string         // -X compile_cache; "" is unitcache.DefaultDir
 	xPycache       *string        // -X pycache_prefix's value, "" without one
 	envPycache     string         // PYTHONPYCACHEPREFIX
@@ -274,6 +276,9 @@ func (o *pyOptions) xOption(v string) error {
 	case "largepages":
 		// warp's own: the process's code moves onto 2 MiB pages once it has run two seconds.
 		o.largePages = true
+	case "incremental":
+		// warp's own: a full collection marks in steps between the program's own (docs/83).
+		o.incremental = !hasVal || val != "0"
 	case "pycache_prefix":
 		o.xPycache = &val
 	case "compile_cache":
@@ -648,7 +653,7 @@ func (o *pyOptions) runtimeOptions() pyruntime.Options {
 	}
 	opts := pyruntime.Options{MemCap: o.memMiB << 20, Out: os.Stdout, Err: os.Stderr, In: os.Stdin, Config: o.cfg,
 		NoAccelerators: o.noAccelerators, NoNative: o.noNative, NativeEager: o.nativeEager, CallStats: o.jitStats, NoShapes: o.noShapes, Host: hostos.Real(),
-		Rewarn: o.rewarn}
+		Rewarn: o.rewarn, IncrementalMarking: o.incremental}
 	o.units = unitcache.Open(opts.Host, o.cacheDir)
 	opts.UnitStore = o.units
 	return opts

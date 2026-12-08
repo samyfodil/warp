@@ -117,8 +117,10 @@ func (r *Runtime) traceSealed(c mem.Ref) {
 // mode what the old cells stored into since the last collection reach (markYoungRemembered).
 func (r *Runtime) markRemembered() {
 	if r.m.Generational() {
-		if r.m.Minor() {
-			r.markYoungRemembered()
+		// An incremental mark traces again the remembered cells it marked (docs/83 §4); another old
+		// cell is traced if the mark reaches it.
+		if r.m.Minor() || r.m.Marking() {
+			r.markYoungRemembered(r.m.Marking())
 		}
 		return
 	}

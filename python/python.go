@@ -72,6 +72,11 @@ func WithConfig(cfg Config) Option { return func(c *config) { c.opts.Config = cf
 // accelerators (_json, _heapq, _bisect, ...).
 func WithoutAccelerators() Option { return func(c *config) { c.opts.NoAccelerators = true } }
 
+// WithIncrementalMarking marks a full collection's live objects in steps between the program's own,
+// leaving it a pause of a rescan, the counts' marks and the sweep (docs/83). Off by default while
+// it is measured.
+func WithIncrementalMarking() Option { return func(c *config) { c.opts.IncrementalMarking = true } }
+
 // WithCompileCache keeps the compiled code of the standard library and the frozen modules in dir,
 // and reads it back instead of compiling the same source again, in this process or a later one,
 // as js.WithCompileCache keeps JavaScript's. An empty dir is unitcache.DefaultDir: warp/units in the

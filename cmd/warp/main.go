@@ -109,7 +109,7 @@ func jsMain(args []string) int {
 		shapes   = fs.Bool("shapes", false, "give objects hidden classes (docs/45; off by default)")
 		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
 		gen      = fs.Bool("gen", false, "collect JavaScript garbage by generations (docs/82; off by default; Python always does)")
-		inc      = fs.Bool("incremental", false, "mark JavaScript garbage in steps between the program's own (docs/83; off by default)")
+		inc      = fs.Bool("incremental", false, "mark JavaScript garbage in steps between the program's own (docs/83; off by default; Python takes -X incremental)")
 		bigPages = fs.Bool("largepages", false, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory")
 	)
 	fs.Usage = func() {

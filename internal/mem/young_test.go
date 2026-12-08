@@ -33,6 +33,11 @@ type genWorld struct {
 	incremental bool
 	work        []Ref
 	floating    map[Ref]bool
+
+	// dead holds the cells that died by count in generational mode but keep their blocks, as a
+	// runtime's forgetDead leaves them: a store may bring one back (revive) until a collection frees
+	// it.
+	dead []Ref
 }
 
 func newGenWorld(t *testing.T, prefix bool, seed uint64) *genWorld {
@@ -79,7 +84,11 @@ func (w *genWorld) drop(ref Ref) {
 	if ref == 0 {
 		return
 	}
-	if w.rc[ref]--; w.rc[ref] == 0 && w.rng.IntN(2) == 0 {
+	if w.rc[ref]--; w.rc[ref] != 0 {
+		return
+	}
+	switch w.rng.IntN(4) {
+	case 0, 1:
 		kids := *w.slots[ref]
 		delete(w.stamp, ref)
 		delete(w.slots, ref)
@@ -89,7 +98,29 @@ func (w *genWorld) drop(ref Ref) {
 		for _, k := range kids {
 			w.drop(k)
 		}
+	case 2:
+		if w.m.generational && !w.m.IsTenured(ref) {
+			w.m.Forget(ref)
+			w.m.Unmark(ref)
+			delete(w.floating, ref)
+			w.dead = append(w.dead, ref)
+		}
 	}
+}
+
+// revive stores a cell that died but kept its block into slot i of holder, as a runtime brings an
+// object back: old again (MakeOld) and remembered.
+func (w *genWorld) revive(holder Ref, i int) {
+	if len(w.dead) == 0 {
+		return
+	}
+	k := w.rng.IntN(len(w.dead))
+	r := w.dead[k]
+	w.dead[k] = w.dead[len(w.dead)-1]
+	w.dead = w.dead[:len(w.dead)-1]
+	w.m.MakeOld(r)
+	w.m.Barrier(r)
+	w.store(holder, i, r)
 }
 
 // reachable is what the shadow graph reaches from the roots.
@@ -130,7 +161,7 @@ func (w *genWorld) reach(from []Ref) []Ref {
 // skips the sealed prefix, whose cells a full collection keeps in the set. Then it sweeps.
 func (w *genWorld) collect(minor bool) {
 	m := w.m
-	w.floating = nil
+	w.floating, w.dead = nil, nil
 	var stack []Ref
 	if minor {
 		m.BeginMinor()
@@ -161,7 +192,8 @@ func (w *genWorld) collect(minor bool) {
 }
 
 // check reports the first reachable cell the heap no longer holds as the shadow says, or a cell the
-// collection should have freed: unreachable and, after a minor collection, young.
+// collection should have freed: unreachable and, after a minor collection, young in the young memory
+// (a demoted cell lies outside it and waits for a full collection).
 func (w *genWorld) check(minor bool) error {
 	if c, bad := w.m.OldFlagMismatch(); bad {
 		return fmt.Errorf("cell %d: FlagOld %v, marked %v", c, w.m.Cell(c).GCFlags&FlagOld != 0, w.m.IsMarked(c))
@@ -193,7 +225,8 @@ func (w *genWorld) check(minor bool) error {
 		reach[r] = true
 	}
 	for r, live := range cells {
-		if live && !reach[r] && !(minor && w.m.IsMarked(r)) && !w.floating[r] {
+		kept := minor && (w.m.IsMarked(r) || w.m.Cell(r).GCFlags&FlagDemoted != 0)
+		if live && !reach[r] && !kept && !w.floating[r] {
 			return fmt.Errorf("cell %d outlived the collection: unreachable and not old (minor %v)", r, minor)
 		}
 	}
@@ -211,18 +244,27 @@ func (w *genWorld) run(steps int) error {
 	for s := range steps {
 		live := w.reachable()
 		holder := live[w.rng.IntN(len(live))]
-		switch op := w.rng.IntN(10); {
+		switch op := w.rng.IntN(11); {
 		case op < 5:
 			w.store(holder, w.rng.IntN(genSlots), w.alloc())
 		case op < 8:
 			w.store(holder, w.rng.IntN(genSlots), live[w.rng.IntN(len(live))])
 		case op < 9:
 			w.store(holder, w.rng.IntN(genSlots), 0)
-		default:
+		case op < 10:
 			w.alloc() // garbage at once
+		default:
+			w.revive(holder, w.rng.IntN(genSlots))
 		}
 		if w.m.Marking() {
+			w.m.BeginStep()
 			w.step(1 + w.rng.IntN(3))
+			w.m.EndStep()
+			if w.m.generational {
+				if c, bad := w.m.OldFlagMismatch(); bad {
+					return fmt.Errorf("step %d, marking: cell %d: FlagOld %v, old %v", s, c, w.m.Cell(c).GCFlags&FlagOld != 0, w.m.IsOld(c))
+				}
+			}
 		}
 		if s == w.tenure && s != 0 {
 			if w.m.Marking() {
@@ -241,7 +283,9 @@ func (w *genWorld) run(steps int) error {
 			case w.incremental && s%28 == 13:
 				w.m.BeginMarking()
 				w.floating = map[Ref]bool{}
+				w.m.BeginStep()
 				w.rescan()
+				w.m.EndStep()
 				continue
 			case w.m.Marking() && s%28 != 27:
 				continue // no minor collection while marking
@@ -302,6 +346,7 @@ func (w *genWorld) rescan() {
 
 // finishMarking is an incremental mark's final pause: the rescan, the rest of the work, the sweep.
 func (w *genWorld) finishMarking() {
+	w.dead = nil
 	w.m.BeginCollection()
 	w.rescan()
 	w.step(math.MaxInt)

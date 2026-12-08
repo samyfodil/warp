@@ -61,6 +61,8 @@ func TestIncrementalRandomNeedsBarrier(t *testing.T) {
 }
 
 // A mark sets FlagOld while marking, a free block is never marked, and a freed cell loses its mark.
+// In generational mode a cell the mark marked is old between its steps, a young one stays young,
+// and an old one the mark has not reached stays old.
 func TestIncrementalMarkAndFree(t *testing.T) {
 	for _, gen := range []bool{false, true} {
 		m := New(1<<20, 1<<12)
@@ -72,9 +74,13 @@ func TestIncrementalMarkAndFree(t *testing.T) {
 			}
 			return ref
 		}
-		a, b, dead := alloc(), alloc(), alloc()
+		a, b, dead, old, young := alloc(), alloc(), alloc(), alloc(), alloc()
 		m.Free(dead)
+		if gen {
+			m.MakeOld(old)
+		}
 		m.BeginMarking()
+		m.BeginStep()
 		if !m.TryMarkOld(a) || m.Cell(a).GCFlags&FlagOld == 0 {
 			t.Fatalf("gen %v: a mark while marking left FlagOld off", gen)
 		}
@@ -85,14 +91,28 @@ func TestIncrementalMarkAndFree(t *testing.T) {
 		if m.IsMarked(dead) {
 			t.Fatalf("gen %v: Mark marked a free block", gen)
 		}
+		if gen && m.IsMarked(old) {
+			t.Fatalf("gen %v: an old cell is marked before the mark reached it", gen)
+		}
+		m.EndStep()
+		if gen && (!m.IsOld(a) || !m.IsOld(old) || m.IsOld(young)) {
+			t.Fatalf("gen %v: between steps a marked cell old %v, an old one %v, a young one %v", gen, m.IsOld(a), m.IsOld(old), m.IsOld(young))
+		}
 		m.Barrier(a)
 		if len(m.Remembered()) != 1 {
 			t.Fatalf("gen %v: a store into a marked cell was not remembered", gen)
 		}
+		m.BeginStep()
 		m.MarkOld(b)
+		m.EndStep()
 		m.Free(b)
+		m.BeginStep()
 		if m.IsMarked(b) {
 			t.Fatalf("gen %v: a cell freed while marking kept its mark", gen)
+		}
+		m.EndStep()
+		if m.IsMarked(b) {
+			t.Fatalf("gen %v: a cell freed while marking stayed old", gen)
 		}
 		m.BeginCollection()
 		m.Sweep()

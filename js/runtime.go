@@ -243,8 +243,8 @@ func WithShapes() Option { return func(c *config) { c.shapes = true } }
 func WithGenerational() Option { return func(c *config) { c.gen = true } }
 
 // WithIncrementalMarking marks a full collection's live objects in steps between the program's own,
-// leaving it a pause of a rescan and the sweep (docs/83). Generational mode ignores it. Off by
-// default while it is measured.
+// leaving it a pause of a rescan and the sweep (docs/83), in the default and generational modes.
+// Off by default while it is measured.
 func WithIncrementalMarking() Option { return func(c *config) { c.inc = true } }
 
 // WithManualJobs leaves the promise job queue to the host: RunScript, Call and the other Go→JS

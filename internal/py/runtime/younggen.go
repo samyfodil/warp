@@ -143,12 +143,12 @@ func (r *Runtime) forgetDead(c mem.Ref) {
 // markYoungRemembered marks what the old cells stored into since the last collection reach. An
 // object is traced whole, a storage cell for what it holds without a count: the counted values of a
 // live one are kept by their counts. A cell whose flag machine code cleared holds nothing live: its
-// object left it behind (leftBehind), or it was freed.
-func (r *Runtime) markYoungRemembered() {
+// object left it behind (leftBehind), or it was freed. With markedOnly only the marked cells are.
+func (r *Runtime) markYoungRemembered(markedOnly bool) {
 	t := &r.tracer
 	for _, c := range r.m.Remembered() {
 		w := *r.m.CellPrefixWord(c)
-		if w&rcDead != 0 || r.m.Cell(c).GCFlags&mem.FlagRemembered == 0 {
+		if w&rcDead != 0 || r.m.Cell(c).GCFlags&mem.FlagRemembered == 0 || markedOnly && !r.m.IsMarked(c) {
 			continue
 		}
 		switch tag := r.m.Cell(c).Tag; {

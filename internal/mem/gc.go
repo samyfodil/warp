@@ -60,25 +60,35 @@ func (m *Memory) TryMarkOld(ref Ref) bool {
 	return uintptr(ref) >= m.heapBase && !m.IsMarked(ref) && m.markOld(uintptr(ref)) && m.TryMark(ref)
 }
 
+// markOld makes the cell at off old for a mark's start or step, in generational mode in the old
+// generation's bitmap too, which the spare one is meanwhile: a cell the mark scanned must stay old
+// when the program runs (docs/83 §4).
 func (m *Memory) markOld(off uintptr) bool {
 	h := m.cellAt(off)
 	if h.Tag == TagFree {
 		return false
 	}
-	h.GCFlags |= FlagOld
+	h.GCFlags = h.GCFlags&^FlagDemoted | FlagOld
+	if m.markIn {
+		w, mask := m.markBit(off)
+		m.spareBits[w] |= mask
+		m.spareSum[w>>6] |= 1 << (w & 63)
+	}
 	return true
 }
 
 // ClearMarks unmarks every cell, as a sweep leaves the bitmap: for a walk of the heap graph that
 // marked cells outside a collection.
-func (m *Memory) ClearMarks() {
-	for i, sum := range m.markSum {
-		for sum != 0 {
-			b := bits.TrailingZeros64(sum)
-			sum &^= 1 << b
-			m.markBits[i<<6+b] = 0
+func (m *Memory) ClearMarks() { clearBitmap(m.markBits, m.markSum) }
+
+func clearBitmap(words, sum []uint64) {
+	for i, s := range sum {
+		for s != 0 {
+			b := bits.TrailingZeros64(s)
+			s &^= 1 << b
+			words[i<<6+b] = 0
 		}
-		m.markSum[i] = 0
+		sum[i] = 0
 	}
 }
 
@@ -317,7 +327,7 @@ func (m *Memory) Sweep() {
 		}
 	}
 	m.minor = false
-	m.marking = false
+	m.marking, m.markIn = false, false
 	m.endCycle(keep)
 	m.finishSweep(liveBefore, false)
 	m.reducerCollected(m.gcEnded, m.HeapSize())
@@ -583,9 +593,8 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 	}
 	if m.generational {
 		m.pace(liveAfter, minor)
-	} else {
-		m.paceMarking(liveAfter)
 	}
+	m.paceMarking(liveAfter)
 	m.closeReserve()
 	m.fillLABBatch()
 	m.publishLimit(m.bufferEnd()) // pace the inline allocators to the trigger just set

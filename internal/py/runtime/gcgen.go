@@ -82,6 +82,19 @@ func (r *Runtime) autoGC() {
 	r.gcAuto = true
 	defer func() { r.gcAuto = false }()
 	if r.opts.GCStress || r.m.HeapPressure() {
+		// An incremental mark (docs/83, incremental.go) begins where a full collection would, then the
+		// pressure asks for its steps until its work is done or its collection's trigger comes.
+		switch {
+		case r.m.Marking():
+			if !r.m.MarkEndDue() && !r.markStep() {
+				return
+			}
+			r.collectGen(2)
+			return
+		case !r.minorDue() && r.m.MarkDue():
+			r.beginMarking()
+			return
+		}
 		r.minorNext = r.minorDue()
 		r.collectGen(2)
 		r.minorNext = false

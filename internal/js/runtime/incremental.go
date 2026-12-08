@@ -9,8 +9,7 @@ import (
 // collection could run, between which the program runs, and the collection itself is left a final
 // pause: the roots and the remembered cells again, what the steps left, and the sweep.
 
-// WithIncrementalMarking makes the default mode's full collections mark in steps (docs/83).
-// Generational mode ignores it.
+// WithIncrementalMarking makes full collections mark in steps (docs/83).
 func WithIncrementalMarking() Option {
 	return func(vm *VM) { vm.mem.SetIncremental(true) }
 }

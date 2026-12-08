@@ -526,19 +526,27 @@ func (m *Memory) promoteDemoted() {
 }
 
 // clearMark unmarks the cell at ref, which is being freed: a mark kept past a collection must never
-// outlive its cell, as the block may be split differently when it is taken again.
+// outlive its cell, as the block may be split differently when it is taken again. While a mark of
+// generational mode is in progress the cell loses both its old bit and the mark's.
 func (m *Memory) clearMark(ref Ref) {
 	off := uintptr(ref)
 	if off < m.heapBase {
 		return
 	}
 	w, mask := m.markBit(off)
-	if m.markBits[w]&mask == 0 {
+	clearBit(m.markBits, m.markSum, w, mask)
+	if m.marking && m.generational {
+		clearBit(m.spareBits, m.spareSum, w, mask)
+	}
+}
+
+func clearBit(bits, sum []uint64, w int, mask uint64) {
+	if bits[w]&mask == 0 {
 		return
 	}
-	m.markBits[w] &^= mask
-	if m.markBits[w] == 0 {
-		m.markSum[w>>6] &^= 1 << (uint(w) & 63)
+	bits[w] &^= mask
+	if bits[w] == 0 {
+		sum[w>>6] &^= 1 << (uint(w) & 63)
 	}
 }
 

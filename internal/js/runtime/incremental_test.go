@@ -33,7 +33,8 @@ String(check + sum);
 
 // A program that rewires a graph, runs a generator and closures and fills a Map and a WeakMap while
 // incremental marks step through its heap keeps what it reaches: every final pause is checked
-// (verifyMarking), the sweep poisons what it frees, and the result is a one-pause collector's.
+// (verifyMarking), the sweep poisons what it frees, and the result is a one-pause collector's. In
+// generational mode minor collections run between the marks, checked too.
 //
 // Ablate: make heap.Tracer.EndStep leave the cells Mark marked young (skip MarkOld) — a store into
 // an object's extension block a step scanned is not remembered, and the check fails.
@@ -53,12 +54,19 @@ func TestIncrementalMarking(t *testing.T) {
 	want := run(New(mem.New(64<<20, 1<<20)))
 
 	defer SetIncrementalForTest(true, true, 512)()
-	defer mem.SetMarkPacingForTest(8<<10, 0)()
-	v := New(mem.New(64<<20, 1<<20))
-	if got := run(v); got != want {
-		t.Fatalf("incremental marking: %s, want %s", got, want)
-	}
-	if v.incMarks == 0 || v.incSteps < 10*v.incMarks {
-		t.Fatalf("%d incremental marks in %d steps: the program did not mark in steps", v.incMarks, v.incSteps)
+	defer mem.SetMarkPacingForTest(2<<10, 0)()
+	defer mem.SetYoungBudgetForTest(256 << 10)()
+	for _, gen := range []bool{false, true} {
+		restore := SetGenerationalForTest(gen, gen)
+		v := New(mem.New(64<<20, 1<<20))
+		got := run(v)
+		restore()
+		if got != want {
+			t.Fatalf("gen %v: incremental marking: %s, want %s", gen, got, want)
+		}
+		t.Logf("gen %v: %d marks, %d steps", gen, v.incMarks, v.incSteps)
+		if v.incMarks == 0 || v.incSteps < 10*v.incMarks {
+			t.Fatalf("gen %v: %d incremental marks in %d steps: the program did not mark in steps", gen, v.incMarks, v.incSteps)
+		}
 	}
 }
