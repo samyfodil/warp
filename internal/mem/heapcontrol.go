@@ -104,16 +104,84 @@ func (m *Memory) BeginMarking() {
 		m.clearRemembered()
 	}
 	m.marking, m.markNs = true, 0
+	if m.markEndAt == 0 {
+		m.markEndAt = m.gcNextAt
+	}
+	m.nextStep()
 }
 
 // Marking reports whether an incremental mark is in progress.
 func (m *Memory) Marking() bool { return m.marking }
 
+// DropMarking discards the marks of the mark in progress and what the barrier remembered for it, for
+// a collection that marks afresh in one pause: one asked for in full frees what died since the mark
+// began. The mark stays in progress for the sweep, which ends it as it ends any.
+func (m *Memory) DropMarking() {
+	m.ClearMarks()
+	m.clearRemembered()
+}
+
 // BeginStep and EndStep time a marking step: the collector's speed counts the steps' time, not the
-// program's between them.
+// program's between them. The next step is due once the program has allocated markStepAlloc more.
 func (m *Memory) BeginStep() { m.stepBegan = gcClock() }
 
-func (m *Memory) EndStep() { m.markNs += gcClock() - m.stepBegan }
+func (m *Memory) EndStep() {
+	m.markNs += gcClock() - m.stepBegan
+	m.nextStep()
+}
+
+// Incremental marking's pacing (docs/83 §6).
+const markStepNs = 500_000 // a step's scanning time at the measured marking speed
+
+var (
+	markStepAlloc uintptr = 256 << 10 // what the program allocates between two steps
+	markMinLive   uintptr = 4 << 20   // a smaller heap is marked in one pause
+)
+
+// SetMarkPacingForTest sets markStepAlloc and markMinLive and returns the restore func.
+func SetMarkPacingForTest(stepAlloc, minLive uintptr) (restore func()) {
+	oldStep, oldMin := markStepAlloc, markMinLive
+	markStepAlloc, markMinLive = stepAlloc, minLive
+	return func() { markStepAlloc, markMinLive = oldStep, oldMin }
+}
+
+// SetIncremental makes the default mode's full collections mark in steps (docs/83): the sweep sets
+// an earlier trigger, at which the runtime begins marking (MarkDue), and the collection's own
+// becomes the point by which the mark ends (MarkEndDue). Generational mode ignores it.
+func (m *Memory) SetIncremental(on bool) { m.incremental = on }
+
+// MarkDue reports whether the pressure the runtime sees asks to begin an incremental mark rather
+// than to collect.
+func (m *Memory) MarkDue() bool { return m.markEndAt != 0 && !m.marking && m.liveHeap() < m.markEndAt }
+
+// MarkEndDue reports whether an incremental mark must end now, the heap at its collection's trigger.
+func (m *Memory) MarkEndDue() bool { return m.liveHeap() >= m.markEndAt }
+
+// StepBudget is how many cell bytes a step scans: markStepNs at the marking speed measured so far.
+func (m *Memory) StepBudget() uintptr {
+	if s := m.gcSpeed.speed(); s > 0 {
+		return max(uintptr(s*markStepNs), 64<<10)
+	}
+	return 1 << 20
+}
+
+// nextStep sets the trigger to the next step's allocation point, at most the mark's end.
+func (m *Memory) nextStep() {
+	m.gcNextAt = min(m.markEndAt, m.liveHeap()+markStepAlloc)
+	m.publishLimit(m.bufferEnd())
+	m.syncGCAttention()
+}
+
+// paceMarking moves the trigger a full collection just set (finishSweep) to where an incremental mark
+// begins: halfway from what the collection left live, so the steps have half the room to finish in.
+func (m *Memory) paceMarking(liveAfter uintptr) {
+	m.markEndAt = 0
+	if !m.incremental || m.generational || liveAfter < markMinLive && !m.gcStress || m.gcNextAt <= liveAfter {
+		return
+	}
+	m.markEndAt = m.gcNextAt
+	m.gcNextAt = liveAfter + (m.gcNextAt-liveAfter)/2
+}
 
 // growingFactor is the controller's factor for the next limit.
 func (m *Memory) growingFactor() float64 {

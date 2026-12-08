@@ -57,10 +57,28 @@ func (vm *VM) collect() {
 	if vm.gcHold > 0 {
 		return // a host holds raw values (HoldCollection); the pressure that asked persists
 	}
+	// An incremental mark (docs/83, incremental.go): the pressure asks for its start or its next step
+	// until its work is done or the collection's own trigger comes; then this collection is its final
+	// pause. A collection asked for in full, or reducing memory, drops it and marks afresh: it frees
+	// what died since the mark began.
+	finishing := vm.mem.Marking()
+	whole := vm.gcFull || vm.mem.ReducingMemory()
+	switch {
+	case finishing && whole:
+		vm.dropMarking()
+		finishing = false
+	case finishing:
+		if !vm.mem.MarkEndDue() && !vm.markStep() {
+			return
+		}
+	case !whole && vm.mem.MarkDue():
+		vm.beginMarking()
+		return
+	}
 	// No allocations since the last sweep and no pressure: skip the whole-live-set mark. Pressure
 	// (which gcStress forces) never skips, nor does a collection reducing memory, whose sweep gives
 	// back pages the last one kept.
-	if vm.mem.AllocsSinceSweep() == 0 && !vm.mem.HeapPressure() && !vm.mem.ReducingMemory() {
+	if !finishing && vm.mem.AllocsSinceSweep() == 0 && !vm.mem.HeapPressure() && !vm.mem.ReducingMemory() {
 		return
 	}
 	vm.flushHost()
@@ -94,15 +112,23 @@ func (vm *VM) collect() {
 	if verify {
 		vm.verifyOldBits()
 	}
-	vm.sabCensusBegin()
+	if !finishing {
+		vm.beginCensuses()
+	}
 	if minor {
 		vm.mem.BeginMinor()
 	} else {
 		vm.mem.BeginCollection()
 	}
+	if finishing {
+		vm.tracer.Finish()
+	}
 	vm.markRoots()
 	if verify {
 		vm.verifyMinor()
+	}
+	if finishing && vm.incVerify {
+		vm.verifyMarking()
 	}
 	// Weak references see the finished mark: a FinalizationRegistry record whose target went unmarked
 	// is collected here (and its cleanup job queued) before the sweep frees the target.
@@ -138,7 +164,6 @@ func (vm *VM) collect() {
 // running generator frame, and every live stack-frame register. markReachable then closes over the
 // transitive object graph, so this list IS the complete live-set seed.
 func (vm *VM) markRoots() {
-	vm.tracer.Weak = vm.tracer.Weak[:0]
 	vm.markRootSet()
 	vm.markRemembered()
 	vm.tracer.MarkEphemerons()
@@ -235,7 +260,7 @@ func (vm *VM) markRootSet() {
 		// The handler stack an await's resume set aside, which only the drain holds while the body
 		// runs, as an async call's charge holds its caller's (markAsyncCharge).
 		if s := uint32(st.HStack); s != 0 {
-			vm.mem.Mark(mem.Ref(s))
+			vm.tracer.Mark(mem.Ref(s))
 		}
 	}
 	for _, c := range vm.livePromCells {
@@ -260,7 +285,7 @@ func (vm *VM) markRootSet() {
 	// live in Go locals. See the genRoots field comment. Suspended generators nobody is driving are
 	// reached through the object graph.
 	for _, g := range vm.genRoots {
-		vm.mem.Mark(mem.Ref(g))
+		vm.tracer.Mark(mem.Ref(g))
 		vm.markGeneratorFrame(g)
 	}
 	for _, v := range vm.closeRoots {
@@ -290,7 +315,7 @@ func (vm *VM) markRootSet() {
 	}
 	// The running handler stack, which an async body with a try runs on unpinned: only the header
 	// names it while the body runs.
-	vm.mem.Mark(mem.Ref(vm.handlerStack()))
+	vm.tracer.Mark(mem.Ref(vm.handlerStack()))
 	vm.mem.WalkFrames(func(frame mem.Ref, n uint32) {
 		// A native frame running bytecode is walked over its bytecode window (deoptFrame).
 		if s, ok := vm.deoptSlots(frame); ok {
@@ -390,6 +415,7 @@ func (vm *VM) tenureBuiltins() {
 	if vm.mem.Generational() {
 		vm.mem.BeginCollection()
 	}
+	vm.tracer.Weak = vm.tracer.Weak[:0]
 	vm.markRoots()
 	vm.finRegWeakPass()
 	vm.tracer.ClearDeadWeak()

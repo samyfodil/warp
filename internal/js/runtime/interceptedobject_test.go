@@ -40,7 +40,7 @@ func TestInterceptedObjectsPruned(t *testing.T) {
 	if len(v.interceptors) != 50 {
 		t.Fatalf("%d entries before the collection, want 50", len(v.interceptors))
 	}
-	v.collect()
+	forceCollect(v)
 	if len(v.interceptors) != 1 {
 		t.Fatalf("%d entries after the collection, want 1 (the object still reachable)", len(v.interceptors))
 	}

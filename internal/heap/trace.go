@@ -41,12 +41,20 @@ type Tracer struct {
 	enumBuf  []value.Value       // the work stack an enumeration keeps for the next (grow-only scratch)
 	objBuf   []value.Value       // ObjectChildren's scratch
 	shapeBuf []uint32            // MarkShape's work stack (grow-only scratch)
+
+	// stepping is on while an incremental mark's start and steps trace (SetStepping), and marked
+	// holds what Mark marked meanwhile, for EndSteps to make old.
+	stepping bool
+	marked   []mem.Ref
 }
 
 // Mark marks the cell at ref, except while Children enumerates. A Hook marks through it.
 func (t *Tracer) Mark(ref mem.Ref) {
 	if !t.noMark {
 		t.H.Mem.Mark(ref)
+		if t.stepping {
+			t.marked = append(t.marked, ref)
+		}
 	}
 }
 
@@ -55,7 +63,94 @@ func (t *Tracer) Marked(ref mem.Ref) bool { return !t.noMark && t.H.Mem.IsMarked
 
 // tryMark is Marked and Mark in one: it marks the cell at ref and reports whether it was unmarked.
 // While Children enumerates it marks nothing and reports true.
-func (t *Tracer) tryMark(ref uint32) bool { return t.noMark || t.H.Mem.TryMark(mem.Ref(ref)) }
+func (t *Tracer) tryMark(ref uint32) bool {
+	switch {
+	case t.noMark:
+		return true
+	case t.stepping:
+		return t.H.Mem.TryMarkOld(mem.Ref(ref))
+	}
+	return t.H.Mem.TryMark(mem.Ref(ref))
+}
+
+// SetStepping turns on the tracing an incremental mark's start and steps do, between which the
+// program runs (docs/83 §3): a cell is marked with mem.TryMarkOld or, through Mark, made old when
+// the step ends (EndStep), and MarkReachable only schedules what Step scans.
+func (t *Tracer) SetStepping(on bool) { t.stepping = on }
+
+// Stepping reports whether SetStepping is on.
+func (t *Tracer) Stepping() bool { return t.stepping }
+
+// EndStep makes old what Mark marked since the step began (mem.MarkOld): the program, which runs
+// from here, must take the barrier on a store into it. A free block Mark reached through a stale ref
+// loses the mark.
+func (t *Tracer) EndStep() {
+	for _, ref := range t.marked {
+		t.H.Mem.MarkOld(ref)
+	}
+	t.marked = t.marked[:0]
+}
+
+// Finish scans what the steps left, in a final pause. No program runs in it: the cells freed or born
+// again since they were scheduled, which Step would skip, are dropped first, and the drain checks
+// nothing, nor does one a scan nests (MarkReachable).
+func (t *Tracer) Finish() {
+	kept := t.buf[:0]
+	for _, v := range t.buf {
+		if _, ok := t.scheduled(v); ok {
+			kept = append(kept, v)
+		}
+	}
+	t.buf = kept
+	t.Drain()
+}
+
+// DropWork empties the work stack of a mark that is abandoned.
+func (t *Tracer) DropWork() { t.buf = t.buf[:0] }
+
+// Step scans scheduled cells until it has scanned budget bytes of them or none is left, and reports
+// whether none is. A cell freed since it was scheduled lost its mark, and one born at its start since
+// is unmarked or of another tag: Step skips both.
+func (t *Tracer) Step(budget uintptr) bool {
+	for n := len(t.buf); n > 0 && budget > 0; n = len(t.buf) {
+		v := t.buf[n-1]
+		t.buf = t.buf[:n-1]
+		if size, ok := t.scheduled(v); ok {
+			t.scan(v)
+			budget -= min(budget, size)
+		}
+	}
+	return len(t.buf) == 0
+}
+
+// scheduled reports whether the cell of v, which MarkPush scheduled, is still the cell it marked, and
+// the cell's size. A runtime's own kind, which Other traces, is always scanned.
+func (t *Tracer) scheduled(v value.Value) (uintptr, bool) {
+	var tag uint8
+	switch v.Kind {
+	case value.KindObject, value.KindFunction:
+		tag = value.TagObject
+	case value.KindBox:
+		tag = value.TagValueBox
+	case value.KindEnv:
+		tag = value.TagEnv
+	case value.KindContext:
+		tag = value.TagContext
+	default:
+		if !t.hasRules || v.Kind >= ruleKinds || t.rules[v.Kind] != KindCell {
+			return 0, true
+		}
+	}
+	ref := mem.Ref(v.Payload)
+	if !t.H.Mem.IsMarked(ref) {
+		return 0, false
+	}
+	h := t.H.Mem.Cell(ref)
+	if h.Tag == mem.TagFree || tag != 0 && h.Tag != tag {
+		return 0, false
+	}
+	return uintptr(h.Size), true
+}
 
 // Children calls visit with each value v references directly, the edges a mark would follow out of
 // v and the cells v owns (its extension blocks, hash index, internal storage, accessor cells), and
@@ -172,7 +267,9 @@ func (t *Tracer) hook(tag uint8, ref uint32) {
 // drain loop; the inner call drains everything (order is irrelevant for marking).
 func (t *Tracer) MarkReachable(v value.Value) {
 	t.MarkPush(v)
-	t.Drain()
+	if !t.stepping {
+		t.Drain()
+	}
 }
 
 // MarkPush marks the cell v names and schedules what it holds for the drain (docs/83 §3). A string,
@@ -199,10 +296,10 @@ func (t *Tracer) push(v value.Value) {
 			case KindLeaf:
 				return
 			case KindMark:
-				t.H.Mem.Mark(mem.Ref(v.Payload))
+				t.Mark(mem.Ref(v.Payload))
 				return
 			case KindCell:
-				if t.H.Mem.TryMark(mem.Ref(v.Payload)) {
+				if ref := mem.Ref(v.Payload); t.stepping && t.H.Mem.TryMarkOld(ref) || !t.stepping && t.H.Mem.TryMark(ref) {
 					t.buf = append(t.buf, v)
 				}
 				return
@@ -216,7 +313,11 @@ func (t *Tracer) push(v value.Value) {
 	switch v.Kind {
 	case value.KindObject, value.KindFunction, value.KindBox, value.KindEnv, value.KindContext:
 		// Enumerations took the Sink arm above, so nothing here runs with noMark set.
-		if ref := mem.Ref(v.Payload); !t.H.Mem.IsTenured(ref) && t.H.Mem.TryMark(ref) {
+		ref := mem.Ref(v.Payload)
+		if t.H.Mem.IsTenured(ref) {
+			return
+		}
+		if t.stepping && t.H.Mem.TryMarkOld(ref) || !t.stepping && t.H.Mem.TryMark(ref) {
 			t.buf = append(t.buf, v)
 		}
 	case value.KindString:

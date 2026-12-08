@@ -33,12 +33,12 @@ func (vm *VM) markCellRef(ref uint32) {
 		// shape iteratively.
 		vm.markStringCell(ref)
 	case value.TagValueBox:
-		vm.mem.Mark(mem.Ref(ref))
+		vm.tracer.Mark(mem.Ref(ref))
 		vm.markPush(vm.readBox(ref))
 	case value.TagObject:
 		vm.markReachable(value.NewObject(ref))
 	default:
-		vm.mem.Mark(mem.Ref(ref))
+		vm.tracer.Mark(mem.Ref(ref))
 		vm.markInternalCell(ref)
 	}
 	vm.markReachable(value.Undefined) // drain anything the arms pushed

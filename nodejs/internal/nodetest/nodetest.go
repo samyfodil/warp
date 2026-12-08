@@ -51,7 +51,17 @@ func init() {
 		jsruntime.SetGenerationalForTest(true, true)
 		mem.SetYoungBudgetForTest(64 << 10)
 	}
+	// ZZ_INC=1 marks full collections in steps (docs/83); ZZ_INC=verify marks in 4 KB steps every
+	// 16 KB allocated and checks every final pause.
+	switch os.Getenv("ZZ_INC") {
+	case "1":
+		jsruntime.SetIncrementalForTest(true, false, 0)
+	case "verify":
+		jsruntime.SetIncrementalForTest(true, true, 4<<10)
+		mem.SetMarkPacingForTest(16<<10, 0)
+	}
 	os.Unsetenv("ZZ_GEN") // the scripts' process.env is compared with node's
+	os.Unsetenv("ZZ_INC")
 	js.ZZStrictLocals = true
 	r, err := js.New(js.WithHost(hostos.Real()))
 	if err != nil {

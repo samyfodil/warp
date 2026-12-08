@@ -43,12 +43,16 @@ func (m *Memory) TryMark(ref Ref) bool {
 
 // MarkOld and TryMarkOld are Mark and TryMark for an incremental mark's start and steps, after which
 // the program runs on (docs/83 §2). The cell gets FlagOld, so the barrier remembers a store into it
-// from now on, as it does an old cell's. A free block is not marked: a stale ref to a cell freed since
-// must not leave a mark to the cell born there, its contents unscanned. The final pause, which the
-// sweep follows, marks with Mark and TryMark.
+// from now on, as it does an old cell's. A free block is left unmarked: a stale ref to a cell freed
+// since must not leave a mark to the cell born there, its contents unscanned. The final pause, which
+// the sweep follows, marks with Mark and TryMark.
 func (m *Memory) MarkOld(ref Ref) {
-	if uintptr(ref) >= m.heapBase && m.markOld(uintptr(ref)) {
+	switch {
+	case uintptr(ref) < m.heapBase:
+	case m.markOld(uintptr(ref)):
 		m.Mark(ref)
+	default:
+		m.clearMark(ref)
 	}
 }
 
@@ -579,6 +583,8 @@ func (m *Memory) finishSweep(liveBefore uintptr, minor bool) {
 	}
 	if m.generational {
 		m.pace(liveAfter, minor)
+	} else {
+		m.paceMarking(liveAfter)
 	}
 	m.closeReserve()
 	m.fillLABBatch()

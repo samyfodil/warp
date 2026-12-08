@@ -336,7 +336,7 @@ const maxSpareHandlers = 8
 func (vm *VM) markSpareHandlers() {
 	r := vm.mem.ReadUint32(mem.HdrSpareHandlers)
 	for n := 1; r != 0; n++ {
-		vm.mem.Mark(mem.Ref(r))
+		vm.tracer.Mark(mem.Ref(r))
 		if n == maxSpareHandlers {
 			vm.writeU32(r, 0, 0)
 			return

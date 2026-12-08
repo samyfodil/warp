@@ -23,5 +23,6 @@ func init() {
 // takes, holds. Under ZZ_GEN=verify a minor collection every 64 KB makes most cells old, and the
 // first store into an old cell after each collection hands off, for Go's store to remember the
 // cell; a test that runs kernels without collecting runs out of the young budget's allocation room,
-// and they decline; and a check of a collection marks the whole heap.
-func boundsHold() bool { return !genVerifyForTest }
+// and they decline; and a check of a collection marks the whole heap. Under ZZ_INC an incremental mark
+// makes every cell it reaches old in the same way, until its sweep.
+func boundsHold() bool { return !genVerifyForTest && !incForTest }

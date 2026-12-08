@@ -270,9 +270,13 @@ type Memory struct {
 
 	// Incremental marking (docs/83): marking is on from BeginMarking to the Sweep that ends the cycle,
 	// markNs is what its steps took (BeginStep, EndStep), and stepBegan is when the current one began.
-	marking   bool
-	markNs    int64
-	stepBegan int64
+	// With incremental set (SetIncremental), markEndAt is the trigger the mark must end by, which the
+	// last sweep set; 0 when the next full collection is one pause.
+	marking     bool
+	markNs      int64
+	stepBegan   int64
+	incremental bool
+	markEndAt   uintptr
 
 	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
 	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).

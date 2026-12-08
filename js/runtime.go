@@ -150,6 +150,7 @@ type config struct {
 	tier2      string // WithTier2
 	shapes     bool   // WithShapes
 	gen        bool   // WithGenerational
+	inc        bool   // WithIncrementalMarking
 	manualJobs bool
 	timeout    time.Duration
 	host       *hostos.Host
@@ -241,6 +242,11 @@ func WithShapes() Option { return func(c *config) { c.shapes = true } }
 // measured.
 func WithGenerational() Option { return func(c *config) { c.gen = true } }
 
+// WithIncrementalMarking marks a full collection's live objects in steps between the program's own,
+// leaving it a pause of a rescan and the sweep (docs/83). Generational mode ignores it. Off by
+// default while it is measured.
+func WithIncrementalMarking() Option { return func(c *config) { c.inc = true } }
+
 // WithManualJobs leaves the promise job queue to the host: RunScript, Call and the other Go→JS
 // entries no longer drain it on their way out, and no promise reaction runs until the host calls
 // RunJobs. An event loop that interleaves a queue of its own with the job queue (Node runs its
@@ -306,6 +312,9 @@ func New(opts ...Option) (*Runtime, error) {
 	}
 	if c.gen {
 		vmOpts = append(vmOpts, jsruntime.WithGenerational())
+	}
+	if c.inc {
+		vmOpts = append(vmOpts, jsruntime.WithIncrementalMarking())
 	}
 	if c.host != nil {
 		vmOpts = append(vmOpts, jsruntime.WithHost(c.host))

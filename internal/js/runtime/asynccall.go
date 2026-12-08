@@ -215,6 +215,6 @@ func (vm *VM) abandonAsync(termFrame, frame mem.Ref, fnIdx int) {
 func (vm *VM) markAsyncCharge(acct mem.Ref) {
 	vm.markReaction(uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallReact)))
 	if hs := vm.mem.ReadUint64(acct + jitcore.AsyncCallHStack); hs&jitcore.AsyncCallSwapped != 0 {
-		vm.mem.Mark(mem.Ref(uint32(hs)))
+		vm.tracer.Mark(mem.Ref(uint32(hs)))
 	}
 }

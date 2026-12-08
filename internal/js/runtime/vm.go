@@ -703,10 +703,14 @@ type VM struct {
 	// gcHold > 0 defers every collection (HoldCollection).
 	gcHold int
 	// gcCycles counts the collections that marked; gcVerify checks minor ones (tests, verifyDue), and
-	// verifySkipped counts those since the last check.
+	// verifySkipped counts those since the last check. incVerify checks every incremental mark's
+	// final pause (verifyMarking); incMarks counts the incremental marks begun, incSteps their steps.
 	gcCycles      uint64
 	gcVerify      bool
 	verifySkipped uint64
+	incVerify     bool
+	incMarks      uint64
+	incSteps      uint64
 	// gcFull makes every collection a full one (tests that count what a collection leaves).
 	gcFull bool
 	// pollTick counts down the Go-side builtin loop steps between reads of the interrupt word (poll).
@@ -1039,6 +1043,13 @@ func New(m *mem.Memory, opts ...Option) *VM {
 		m.SetSweepPoison(genVerifyForTest)
 	}
 	vm.gcVerify = genVerifyForTest && m.Generational()
+	if incForTest {
+		m.SetIncremental(true)
+		if incVerifyForTest {
+			m.SetSweepPoison(true)
+		}
+		vm.incVerify = incVerifyForTest
+	}
 	for _, opt := range opts {
 		opt(vm)
 	}

@@ -1442,12 +1442,18 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 // every live register, the bound `this`, and — for a super-aware frame — the function object and
 // new.target; and its own handler stack. genCell is a TagGenerator internal cell.
 func (vm *VM) markGeneratorFrame(genCell uint32) {
-	vm.mem.Mark(mem.Ref(vm.readU32(genCell, value.GenHandlersOff)))
+	vm.tracer.Mark(mem.Ref(vm.readU32(genCell, value.GenHandlersOff)))
 	fr := vm.readU32(genCell, value.GenFrameOff)
 	if fr == 0 {
 		return
 	}
-	vm.mem.Mark(fr)
+	vm.tracer.Mark(fr)
+	if vm.tracer.Stepping() && vm.driven(genCell) {
+		// An incremental mark's step, under a frame that runs: its slots may be stale and change without
+		// the barrier. When the driving ends popGenRoot remembers the generator, and a final pause that
+		// finds it still driven walks it from genRoots.
+		return
+	}
 	fn := vm.protoRef(vm.readU32(genCell, value.GenFuncOff)) // GenFuncOff is a packed (module, index) ref
 	frame := mem.Ref(fr)
 	// A generator whose ENTRY SEGMENT is running lowered (runEntryLowered drives the native or emulator
