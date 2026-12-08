@@ -64,7 +64,8 @@ const pyHelp = `Options (and corresponding environment variables):
          prints on exit what that linked and ran, -X shapes=0 gives instances
          dictionaries in place of hidden classes, -X largepages moves warp's code
          onto 2 MiB pages once the process has run two seconds (Linux),
-         -X incremental marks a full collection in steps between the program's own,
+         a full collection marks in steps between the program's own unless
+         -X incremental=0,
          -X compile_cache=<dir> keeps compiled code (the standard library, the
          modules __pycache__ stubs name, the script with the modules it links)
          in dir (default: warp/units in the user's cache directory);
@@ -119,7 +120,7 @@ const pyMaxMemMiB = 4095
 // parsePy reads CPython's options from args, which follow the program name; env reads an
 // environment variable.
 func parsePy(progName string, args []string, env func(string) (string, bool)) (*pyOptions, error) {
-	o := &pyOptions{memMiB: pyMaxMemMiB, progName: progName}
+	o := &pyOptions{memMiB: pyMaxMemMiB, progName: progName, incremental: true}
 	f := &o.cfg.Flags
 	var warn []string
 	i := 0
@@ -277,7 +278,8 @@ func (o *pyOptions) xOption(v string) error {
 		// warp's own: the process's code moves onto 2 MiB pages once it has run two seconds.
 		o.largePages = true
 	case "incremental":
-		// warp's own: a full collection marks in steps between the program's own (docs/83).
+		// warp's own: a full collection marks in steps between the program's own (docs/83) unless
+		// -X incremental=0.
 		o.incremental = !hasVal || val != "0"
 	case "pycache_prefix":
 		o.xPycache = &val
