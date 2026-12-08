@@ -147,13 +147,14 @@ func evalCachePut(key evalCacheKey, e *evalCacheEntry) {
 // (configurable), unlike a Script's — so the global vars it creates are configurable.
 func hostEval(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	src := arg(args, 0)
-	if !src.IsString() {
-		return src, nil // eval of a non-string returns the argument unchanged
-	}
-	if err := vm.ensureCanCompileStrings(); err != nil {
+	code, ok, err := vm.evalSourceOf(src)
+	if err != nil {
 		return value.Undefined, err
 	}
-	return vm.evalSourceNamed("", vm.strContentBE(src.Ref()), true, unitOrigin{evalFrom: vm.curMid + 1})
+	if !ok {
+		return src, nil // eval of a non-string returns the argument unchanged
+	}
+	return vm.evalSourceNamed("", code, true, unitOrigin{evalFrom: vm.curMid + 1})
 }
 
 // unitOrigin is what an added unit's import() reports of where it came from: its [[HostDefined]],
@@ -479,11 +480,12 @@ func (vm *VM) opDirectEvalSpread(frame mem.Ref, base uint16, cf *bytecode.FuncPr
 // runDirectEvalSrc runs a confirmed-%eval% direct eval of `src` (the first eval argument) in the
 // caller's environment — shared by the static-args (opDirectEval) and spread (opDirectEvalSpread) paths.
 func (vm *VM) runDirectEvalSrc(frame mem.Ref, src value.Value, cf *bytecode.FuncProto) (value.Value, error) {
-	if !src.IsString() {
-		return src, nil // eval of a non-string returns the argument unchanged
-	}
-	if err := vm.ensureCanCompileStrings(); err != nil {
+	code, ok, err := vm.evalSourceOf(src)
+	if err != nil {
 		return value.Undefined, err
+	}
+	if !ok {
+		return src, nil // eval of a non-string returns the argument unchanged
 	}
 	callerLex := vm.readLexEnv(frame, cf.NumRegs)
 	callerThis := vm.readThis(frame, cf.NumRegs)
@@ -498,7 +500,7 @@ func (vm *VM) runDirectEvalSrc(frame mem.Ref, src value.Value, cf *bytecode.Func
 	if cf.SuperPropOK {
 		callerFuncObj = vm.readFuncObj(frame, cf.NumRegs)
 	}
-	return vm.directEvalString(vm.strContentBE(src.Ref()), callerLex, callerThis, callerNewTarget, callerFuncObj, vm.thisOwnerFor(frame, cf), cf)
+	return vm.directEvalString(code, callerLex, callerThis, callerNewTarget, callerFuncObj, vm.thisOwnerFor(frame, cf), cf)
 }
 
 // ── the `this` binding a direct eval SHARES with its caller ──────────────────────

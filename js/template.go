@@ -44,13 +44,15 @@ func (t *FunctionTemplate) New(data Value) (Value, error) {
 }
 
 // An ObjectTemplate makes objects with the hooks of V8's ObjectTemplate (docs/81): named and indexed
-// interceptors (SetHandler), a call handler (SetCallAsFunctionHandler) and the [[IsHTMLDDA]] slot
+// interceptors (SetHandler), a call handler (SetCallAsFunctionHandler), the [[IsHTMLDDA]] slot
 // (MarkAsUndetectable), the hooks a browser builds document.all from.
+// SetCodeLike makes its instances code-like.
 type ObjectTemplate struct {
 	r              *Runtime
 	named, indexed Interceptor
 	call           *FunctionTemplate
 	undetectable   bool
+	codeLike       bool
 }
 
 // NewObjectTemplate makes a template for ordinary objects.
@@ -74,6 +76,12 @@ func (t *ObjectTemplate) SetCallAsFunctionHandler(fn Func) error {
 // MarkAsUndetectable gives instances ECMAScript's [[IsHTMLDDA]] slot (Annex B.3.6): typeof is
 // "undefined", ToBoolean false, and == equal to null and undefined.
 func (t *ObjectTemplate) MarkAsUndetectable() { t.undetectable = true }
+
+// SetCodeLike makes instances code-like, as V8's ObjectTemplate::SetCodeLike does for the TC39
+// dynamic code brand checks: eval and the Function constructors tell the code generation callback
+// (SetModifyCodeGenerationFromStringsCallback) so, and eval compiles the source it gives for one
+// rather than return the object.
+func (t *ObjectTemplate) SetCodeLike() { t.codeLike = true }
 
 // NewInstance makes an object of t whose prototype is proto, an object or null.
 func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) {
@@ -99,6 +107,6 @@ func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) {
 		i = &interceptorAdapter{r: r, ic: t.indexed}
 	}
 	return r.alloc(func() (Value, error) {
-		return r.wrapErr(r.vm.NewTemplateInstance(n, i, call, t.undetectable, p))
+		return r.wrapErr(r.vm.NewTemplateInstance(n, i, call, t.undetectable, t.codeLike, p))
 	})
 }

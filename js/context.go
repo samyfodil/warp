@@ -183,6 +183,51 @@ func (r *Runtime) AllowCodeGenerationFromStrings(global Value, allow bool) error
 	return nil
 }
 
+// ModifyCodeGenerationFromStringsResult is V8's: whether code generation is allowed and, when it
+// is, ModifiedSource, a string, to compile in place of the source asked about (a zero Value for
+// none).
+type ModifyCodeGenerationFromStringsResult struct {
+	CodegenAllowed bool
+	ModifiedSource Value
+}
+
+// SetModifyCodeGenerationFromStringsCallback is V8's
+// Isolate::SetModifyCodeGenerationFromStringsCallback: fn is asked about source, an eval's argument
+// or the source a Function constructor built, whenever context, the global object of the context
+// it would compile in, disallows code generation from strings (AllowCodeGenerationFromStrings) or
+// source is no string. isCodeLike is whether source is a code-like object (ObjectTemplate.SetCodeLike;
+// for a Function constructor, whether all its arguments are). An allowed result's ModifiedSource
+// compiles in source's place; an allowed result without one leaves an eval's argument unchanged, as
+// eval of a non-string does, and a disallowed one throws an EvalError, as fn's error is thrown. nil
+// removes fn.
+func (r *Runtime) SetModifyCodeGenerationFromStringsCallback(fn func(context, source Value, isCodeLike bool) (ModifyCodeGenerationFromStringsResult, error)) {
+	if fn == nil {
+		r.vm.SetModifyCodeGenHook(nil)
+		return
+	}
+	r.vm.SetModifyCodeGenHook(func(source value.Value, codeLike bool) (jsruntime.CodeGenVerdict, error) {
+		g, err := r.wrap(r.vm.GlobalThis())
+		if err != nil {
+			return jsruntime.CodeGenVerdict{}, err
+		}
+		s, err := r.wrap(source)
+		if err != nil {
+			return jsruntime.CodeGenVerdict{}, err
+		}
+		r.depth++
+		res, err := fn(g, s, codeLike)
+		r.depth--
+		if err != nil {
+			return jsruntime.CodeGenVerdict{}, r.hostErr(r.hostThrow(err))
+		}
+		v := jsruntime.CodeGenVerdict{Allowed: res.CodegenAllowed}
+		if v.Allowed && res.ModifiedSource.IsString() {
+			v.Has, v.Source = true, res.ModifiedSource.String()
+		}
+		return v, nil
+	})
+}
+
 // RealGet reads key from a context's global object skipping its interceptor (and through its
 // prototype chain): V8's GetRealNamedProperty. found is false when absent.
 func (r *Runtime) RealGet(global, key Value) (v Value, found bool, err error) {

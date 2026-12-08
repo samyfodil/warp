@@ -400,6 +400,7 @@ type VM struct {
 	realms            uint8                   // the last realm number given (realm.go)
 	realmByFuncProto  map[uint32]uint32       // realm %Function.prototype% ref -> that realm's global ref (GetFunctionRealm)
 	codeGenDisallowed map[uint32]bool         // realms (by global ref) that refuse code generation from strings
+	modifyCodeGen     ModifyCodeGenHook       // the host's code generation callback, or nil
 	realmSaves        []realmSave             // caller realms parked by an in-loop cross-realm [[Call]] (10.2.1); see realm.go
 	symIterator       uint32
 	symAsyncIterator  uint32
