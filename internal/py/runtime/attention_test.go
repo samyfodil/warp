@@ -83,7 +83,8 @@ print(gc.get_count()[0] >= base + 1000)
 }
 
 // TestAttentionGCStressCollectsAtBackEdges: the stress option collects at every back edge, so the
-// attention word that gates the back edge's checks carries it.
+// attention word that gates the back edge's checks carries it. Under ZZ_INC=verify a back edge that
+// steps a mark or a lazy sweep collects generation 0; one that only stepped the sweep failed this.
 func TestAttentionGCStressCollectsAtBackEdges(t *testing.T) {
 	src := `
 import gc
