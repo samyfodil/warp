@@ -193,6 +193,7 @@ type Memory struct {
 	freeLarge  [largeClasses][]largeBlock       // free blocks > smallGranules*8 (e.g. coalesced runs) by largeClass
 	largeBits  [(largeClasses + 63) / 64]uint64 // bit c set ⇒ freeLarge[c] is non-empty
 	freeBytes  uintptr                          // sum of all sizes on the free-list (for Used())
+	goFree     uintptr                          // the part of freeBytes on Go's lists (free, freeLarge), not the arena's
 	freedSince uintptr                          // bytes Free returned since the last BeginCollection (the heap controller's)
 
 	// STACK region [stackBase=nullZone, stackBase+stackMax) — LIFO, no GC. The stack
@@ -257,6 +258,7 @@ type Memory struct {
 	youngOut     []span                                 // youngSpans' answer, good for one collection
 	keepBuf      []span                                 // a collection's young cells that live unmarked, until endCycle takes them
 	listed       [FreeArenaMax - FreeArenaMin + 1]uint8 // the runs a minor sweep put on each arena list (freeRun)
+	youngGo      []Ref                                  // the young memory's blocks Go's lists took since the last collection (pushYoung)
 	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
@@ -423,7 +425,8 @@ func (m *Memory) Release() {
 	m.markBits, m.pinBits, m.markSum, m.pinSum = nil, nil, nil, nil
 	m.free = nil
 	clear(m.freeLarge[:])
-	m.births, m.remembered, m.young = nil, nil, nil
+	m.goFree = 0
+	m.births, m.remembered, m.young, m.youngGo = nil, nil, nil, nil
 	m.released = true
 }
 
@@ -608,7 +611,7 @@ func (m *Memory) alloc(tag uint8, bodyBytes uint32, zero bool) (Ref, error) {
 			remRef := Ref(uintptr(ref) + total)
 			remH := m.cellAt(uintptr(remRef))
 			*remH = CellHeader{Tag: TagFree, Size: remSz, GCFlags: m.cellAt(uintptr(ref)).GCFlags & freeFlags}
-			m.freePush(remSz, remRef)
+			m.pushYoung(remSz, remRef)
 			m.freeBytes += uintptr(remSz)
 		} else {
 			// Remainder too small to split; absorb into this cell.
@@ -737,7 +740,7 @@ func (m *Memory) installLAB(ref Ref, size uint32) {
 // free-block flags of the block the buffer was made from.
 func (m *Memory) sealLAB() {
 	if rem := m.sealRemainder(); rem > 0 {
-		m.freePush(uint32(rem), Ref(m.heapNext()))
+		m.pushYoung(uint32(rem), Ref(m.heapNext()))
 		m.freeBytes += rem
 	}
 }
@@ -858,7 +861,7 @@ func (m *Memory) settleLAB() {
 			continue
 		}
 		if rem := *m.u32At(e + 8); rem != 0 {
-			m.freePush(rem, Ref(prev-uintptr(rem)))
+			m.pushYoung(rem, Ref(prev-uintptr(rem)))
 			m.freeBytes += uintptr(rem)
 		}
 		prev = start + uintptr(size)
@@ -989,6 +992,7 @@ func (m *Memory) takeLarge(c, i int) largeBlock {
 	if last == 0 {
 		m.largeBits[c>>6] &^= uint64(1) << (uint(c) & 63)
 	}
+	m.goFree -= uintptr(blk.size)
 	return blk
 }
 
@@ -1000,12 +1004,14 @@ func (m *Memory) freePush(sz uint32, ref Ref) {
 			*m.u32At(h) = uint32(ref)
 		} else {
 			m.free[g] = append(m.free[g], ref)
+			m.goFree += uintptr(sz)
 		}
 		m.freeBits[g>>6] |= uint64(1) << (uint(g) & 63)
 	} else {
 		c := largeClass(sz)
 		m.freeLarge[c] = append(m.freeLarge[c], largeBlock{sz, ref})
 		m.largeBits[c>>6] |= uint64(1) << (uint(c) & 63)
+		m.goFree += uintptr(sz)
 	}
 }
 
@@ -1015,9 +1021,20 @@ func (m *Memory) freePushGo(sz uint32, ref Ref) {
 	if g := sz >> 3; g <= smallGranules {
 		m.free[g] = append(m.free[g], ref)
 		m.freeBits[g>>6] |= uint64(1) << (uint(g) & 63)
+		m.goFree += uintptr(sz)
 		return
 	}
 	m.freePush(sz, ref)
+}
+
+// pushYoung is freePush of a block of the young memory. In generational mode one of a class the
+// arena keeps no list of goes on Go's lists, and stays there through a minor sweep, which must not
+// join it to the dead cells around it: youngGo notes it for that sweep (sweepYoung).
+func (m *Memory) pushYoung(sz uint32, ref Ref) {
+	m.freePush(sz, ref)
+	if m.generational && m.arenaHead(int(sz>>3)) == 0 {
+		m.youngGo = append(m.youngGo, ref)
+	}
 }
 
 // freePopExact pops a recycled cell of exactly sz bytes, or (0, false) if none. Small sizes are an
@@ -1065,6 +1082,7 @@ func (m *Memory) refillArena(g int) {
 		*m.u32At(uintptr(ref) + FreeLinkOff) = *m.u32At(h)
 		*m.u32At(h) = uint32(ref)
 	}
+	m.goFree -= uintptr(len(lst)-n) * uintptr(g) << 3
 	m.free[g] = lst[:n]
 }
 
@@ -1083,6 +1101,7 @@ func (m *Memory) popSmall(g int) (Ref, bool) {
 	lst := m.free[g]
 	if n := len(lst); n > 0 {
 		m.free[g] = lst[:n-1]
+		m.goFree -= uintptr(g) << 3
 		return lst[n-1], true
 	}
 	return 0, false
@@ -1210,7 +1229,7 @@ func (m *Memory) Free(ref Ref) {
 	}
 	switch {
 	case !outside:
-		m.freePush(sz, ref)
+		m.pushYoung(sz, ref)
 	case m.arenaHead(int(sz>>3)) != 0:
 		m.recordYoung(uintptr(ref), uintptr(ref)+uintptr(sz))
 		m.freePush(sz, ref)
@@ -1468,7 +1487,8 @@ func (m *Memory) Tenure() {
 	m.clearArenaFree()
 	clear(m.freeBits[:])
 	m.resetLarge()
-	m.freeBytes = 0
+	m.freeBytes, m.goFree = 0, 0
+	m.youngGo = m.youngGo[:0]
 	m.tenureBase = m.heapNext()
 	m.remembered = m.remembered[:0]
 	for off := m.heapBase; off < m.tenureBase; {

@@ -18,7 +18,8 @@ type genWorld struct {
 	m       *Memory
 	rng     *rand.Rand
 	barrier bool
-	tenure  int // the step at which a full collection seals the heap (Tenure), or 0
+	big     bool // some cells are larger than the arena's lists' classes, up to 2 KB
+	tenure  int  // the step at which a full collection seals the heap (Tenure), or 0
 	roots   []Ref
 	stamp   map[Ref]uint32
 	slots   map[Ref]*[genSlots]Ref
@@ -38,6 +39,9 @@ func newGenWorld(t *testing.T, prefix bool, seed uint64) *genWorld {
 
 func (w *genWorld) alloc() Ref {
 	extra := uint32(w.rng.IntN(6)) * 8
+	if w.big && w.rng.IntN(8) == 0 {
+		extra = uint32(w.rng.IntN(256)) * 8
+	}
 	ref, err := w.m.Alloc(1, 4+4*genSlots+extra)
 	if err != nil {
 		w.t.Fatal(err)
@@ -902,6 +906,63 @@ func TestMinorSweepListsRunsBounded(t *testing.T) {
 	}
 	if m.heapNext() != frontier || len(m.free[g]) != 0 {
 		t.Fatalf("frontier %d (was %d), Go's list %d runs: the runs were not all taken", m.heapNext(), frontier, len(m.free[g]))
+	}
+}
+
+// The minor sweep reads the bitmaps and the free blocks Go's lists hold of the young memory, never a
+// dead cell; the header walk it replaced checks it at every minor collection (sweepYoungWalk), with
+// the arena's free lists and without, cells of their classes and larger, with cell prefixes and
+// without.
+//
+// Ablate: pushYoung does not note the block (youngGo).
+func TestMinorSweepBitmapOracle(t *testing.T) {
+	defer SetSweepOracleForTest(true)()
+	for seed := range uint64(6) {
+		w := newGenWorld(t, seed%3 != 2, seed)
+		w.big = true
+		if seed%3 == 0 {
+			if err := w.m.SetBirthLog(5); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.run(2000); err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+	}
+}
+
+// A free block of the young memory too large for the arena's lists stays on Go's list through a
+// minor sweep, which reads no dead cell: the dead cells on each side of it become runs of their own.
+//
+// Ablate: pushYoung does not note the block (youngGo).
+func TestMinorSweepLeavesGoListedBlock(t *testing.T) {
+	m := New(1<<20, 1<<12)
+	m.SetCellPrefix()
+	m.SetGenerational(true)
+	if err := m.SetBirthLog(5); err != nil {
+		t.Fatal(err)
+	}
+	const small, large = 8 + 32, 8 + 2056
+	a := mustAlloc(t, m, 7, 24)
+	before := mustAlloc(t, m, 7, 24) - CellPrefixSize
+	big := mustAlloc(t, m, 7, 2048)
+	after := mustAlloc(t, m, 7, 24) - CellPrefixSize
+	d := mustAlloc(t, m, 7, 24)
+	m.Free(big)
+	block := big - CellPrefixSize
+	m.BeginMinor()
+	m.TryMark(a)
+	m.TryMark(d)
+	m.SweepMinor()
+	for _, run := range []Ref{before, after} {
+		if h := m.cellAt(uintptr(run)); h.Tag != TagFree || h.Size != small {
+			t.Fatalf("the dead cell at %d is a block %+v, want a run of its own of %d bytes", run, *h, small)
+		}
+	}
+	// The sweep's end may take the block for the allocation buffer at once (finishSweep).
+	lab := m.heapNext() == uintptr(block) && m.labEnd() == uintptr(block)+large
+	if h := m.cellAt(uintptr(block)); h.Tag != TagFree || h.Size != large || !lab && !slices.Contains(m.free[large/8], block) {
+		t.Fatalf("the freed block %+v is neither on Go's list %v nor the allocation buffer", *h, m.free[large/8])
 	}
 }
 

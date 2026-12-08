@@ -62,8 +62,8 @@ mode, old means marked. Otherwise, old means it lies in the sealed prefix.
 Where the invariant is kept:
 
 - **Collection end, both kinds.** After the marking and before the sweep, `promoteYoung` walks the
-  young spans and sets FlagOld on each marked cell. A minor sweep already walks those spans
-  (sweepSpan's marked arm). A full collection walks them once before mem.Sweep. Old cells that
+  young spans and sets FlagOld on each marked cell. A minor sweep already visits those cells
+  (sweepYoung's marked arm). A full collection walks them once before mem.Sweep. Old cells that
   survive already carry the bit. Old cells that die are freed: a free block's header is rewritten,
   and every birth writes a whole header with GCFlags 0.
 - **Tenure.** It walks the sealed prefix once and sets FlagOld on every live cell.
@@ -239,9 +239,11 @@ more:
   there puts most of that in the allocators, not the barrier: NEWOBJECT's handoffs rose from 58K to
   132K a run, with BOXLOCALS, MAKECLOSURE and NEWARRAY next, each a buffer that ran out in a hole
   (promotion in place, below).
-- **The minor sweep.** sweepSpan reads the header of every young cell, so its cost follows the
-  bytes allocated, not the survivors: 8% of the CPU at 8 MB. The full sweep jumps from mark to
-  mark in the bitmap (sweepBitmap) and reads only the live headers.
+- **The minor sweep.** It read the header of every young cell, so its cost followed the bytes
+  allocated, not the survivors: 8% of the CPU at 8 MB. Since 12-08 it finds the survivors in the
+  mark and pin bitmaps, as the full sweep does (sweepYoung), and reads only their headers. What is
+  left follows the number of young spans: the holes full collections left between old cells, each
+  one span and one run (about 20000 a minor collection on the Django server).
 - **Promotion in place.** Survivors stay where they were allocated, and the holes between them are
   what the allocation buffer refills from. At 8 MB the buffers averaged 2.2 KB, against 19 KB
   between full collections, so the inline allocators missed into Go ten times as often (2.7M
@@ -256,7 +258,7 @@ and 0.5-0.7% fewer on arm64 in the default mode, and 2.6% (amd64) and 2.9% (arm6
 generational mode.
 
 The default stays full-only. Before it can flip, generational mode needs the barrier's remember in
-machine code, a bitmap minor sweep, and a young budget that grows with the controller's limit or
+machine code, and a young budget that grows with the controller's limit or
 the bump young buffer (§8, item 6). On Next.js even then it can win only the collector's 3%.
 
 ## 8. Stages and gates

@@ -6,10 +6,13 @@ import (
 	"slices"
 )
 
-// The header-walking sweep, kept as the differential oracle for the bitmap sweep (gc.go).
+// The header-walking sweeps, kept as the differential oracles for the bitmap sweeps (gc.go, young.go).
 // With SetSweepOracleForTest on, every Sweep clones the heap, sweeps the clone with the header walk
 // and the original with the bitmap scan, and panics unless the two agree byte for byte: the backing,
-// the free-list (content AND order), the frontier, the allocation buffer and the pacing state.
+// the free-list (content AND order), the frontier and the allocation buffer. Every SweepMinor does the
+// same with its young memory, and what it keeps young. They are compared as the sweeps end, before
+// the pacing, which times the collection: with cell prefixes, the attention word it sets is in the
+// backing, and the clone's, timed later, could differ.
 
 // sweepOracle gates the differential check in Sweep. Test-only; never set in production.
 var sweepOracle bool
@@ -70,7 +73,61 @@ func (m *Memory) cloneForOracle() *Memory {
 	}
 	c.remembered = slices.Clone(m.remembered)
 	c.young = slices.Clone(m.young)
+	c.youngGo = slices.Clone(m.youngGo)
+	c.youngTmp, c.youngOut, c.keepBuf = nil, nil, nil
 	return &c
+}
+
+// sweepYoungWalk is sweepYoung by a walk of every block of the young memory, kept as its oracle.
+func (m *Memory) sweepYoungWalk(keep []span) []span {
+	for _, s := range m.youngSpans() {
+		keep = m.sweepSpan(s.lo, s.hi, keep)
+	}
+	return keep
+}
+
+// sweepSpan is sweepYoungWalk over the young span [lo, hi). A free block of a class the arena keeps
+// a list of is on that list, and joins the run around it; one of another class is on Go's list,
+// where it stays.
+func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
+	run := uintptr(0) // the block start of the run of dead cells being gathered, or 0
+	end := func(at uintptr) {
+		if run != 0 && m.freeRun(run, at) {
+			keep = append(keep, span{run, at})
+		}
+		run = 0
+	}
+	for off := lo; off < hi; {
+		ref, h, next := m.blockAt(off)
+		if next <= off || next > m.frontier() {
+			panic("mem: a young span does not walk by blocks")
+		}
+		switch {
+		case h.Tag == TagFree:
+			m.clearMarks(off, next)
+			if m.arenaHead(int((next-off)>>3)) == 0 {
+				end(off)
+				break
+			}
+			m.freeBytes -= next - off // freeRun counts it again with its run
+			if run == 0 {
+				run = off
+			}
+		case m.IsMarked(ref):
+			end(off)
+			h.GCFlags |= FlagOld
+		case m.IsPinned(ref):
+			end(off)
+			keep = append(keep, span{off, next})
+		default:
+			if run == 0 {
+				run = off
+			}
+		}
+		off = next
+	}
+	end(hi)
+	return keep
 }
 
 // diffSweep compares the state two sweeps left behind and describes the first difference ("" when
@@ -89,8 +146,6 @@ func (m *Memory) diffSweep(o *Memory) string {
 		return "freeBits differ"
 	case m.largeBits != o.largeBits:
 		return "largeBits differ"
-	case m.gcNextAt != o.gcNextAt || m.heapNextAtSweep != o.heapNextAtSweep:
-		return "pacing state differs"
 	case !slices.Equal(m.markBits, o.markBits) || !slices.Equal(m.pinBits, o.pinBits):
 		return "bitmaps differ"
 	}

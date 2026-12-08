@@ -1,6 +1,7 @@
 package mem
 
 import (
+	"fmt"
 	"math/bits"
 	"slices"
 )
@@ -24,10 +25,11 @@ import (
 // makes young memory of a block it lists there from elsewhere: an old cell's it frees, and those it
 // moves from its own lists (refillArena). So a free block of a list's class in the young memory is on
 // that list, and a minor collection rebuilds the lists: it joins such a block to the dead cells around
-// it and lists the first refillBlocks runs of each list's class again, as young memory (sweepSpan).
-// Go puts every other block on its own lists (freePushGo), whose takes it records. A young cell is
-// unmarked, so a free of one, inline or Go's, leaves no mark behind; inline code frees only a cell
-// whose header has no flag, so no old, pinned or demoted one.
+// it and lists the first refillBlocks runs of each list's class again, as young memory (sweepYoung).
+// Go puts every other block on its own lists (freePushGo), whose takes it records, and notes those of
+// the young memory (youngGo), which the minor sweep, reading no dead cell, must leave where they are.
+// A young cell is unmarked, so a free of one, inline or Go's, leaves no mark behind; inline code frees
+// only a cell whose header has no flag, so no old, pinned or demoted one.
 
 // span is a range of heap offsets [lo, hi) that starts at a block.
 type span struct{ lo, hi uintptr }
@@ -181,18 +183,114 @@ func (m *Memory) SweepMinor() {
 	*m.StrCursor() = [3]uint64{}
 	m.allocsSinceSweep = 0
 	m.retireLAB()
-	m.clearArenaFree() // sweepSpan rebuilds them
+	m.clearArenaFree() // sweepYoung rebuilds them
 	clear(m.listed[:])
 	liveBefore := m.liveHeap()
 	m.promoteDemoted()
-	keep := m.keepBuf[:0]
-	for _, s := range m.youngSpans() {
-		keep = m.sweepSpan(s.lo, s.hi, keep)
+	var oracle *Memory
+	if sweepOracle {
+		oracle = m.cloneForOracle()
+	}
+	keep := m.sweepYoung(m.keepBuf[:0])
+	if oracle != nil {
+		want := oracle.sweepYoungWalk(nil)
+		if msg := m.diffSweep(oracle); msg != "" {
+			panic("mem: bitmap minor sweep diverged from the header-walk oracle: " + msg)
+		}
+		if !slices.Equal(keep, want) {
+			panic(fmt.Sprintf("mem: bitmap minor sweep kept %v young, the header-walk oracle %v", keep, want))
+		}
 	}
 	m.keepBuf = keep
 	m.minor = false
 	m.endCycle(keep)
 	m.finishSweep(liveBefore, true)
+}
+
+// sweepYoung frees the dead cells of the young memory, each run of them as one free block with the
+// free blocks of the arena's lists' classes among them, makes the marked ones old, and appends to keep
+// the cells that live unmarked (pinned), which stay young, and the runs it lists on the arena's lists
+// (freeRun), which stay young memory. It finds what lives by the mark and pin bitmaps and the free
+// blocks Go's lists hold by youngGo, so it reads neither a dead cell nor a block of the arena's lists:
+// every block they held is young memory and joins a run (their heads are cleared by SweepMinor), and
+// what is free besides Go's lists is the runs it makes. A Django server's minor sweeps walked every
+// block of 8 MB of young memory, 0.9 of a minor's 2.4 ms. sweepYoungWalk is its oracle.
+func (m *Memory) sweepYoung(keep []span) []span {
+	m.freeBytes = m.goFree
+	gos := m.youngGoBlocks()
+	for _, s := range m.youngSpans() {
+		keep, gos = m.sweepYoungSpan(s.lo, s.hi, keep, gos)
+	}
+	return keep
+}
+
+// youngGoBlocks is youngGo in heap order, each block once, without the blocks Go took off its lists
+// since: such a block holds a cell now or is free on an arena list. Only a sweep joins blocks, so
+// each still starts a block.
+func (m *Memory) youngGoBlocks() []Ref {
+	slices.Sort(m.youngGo)
+	out := m.youngGo[:0]
+	prev := Ref(0)
+	for _, ref := range m.youngGo {
+		if ref == prev {
+			continue
+		}
+		prev = ref
+		if h := m.cellAt(uintptr(ref)); h.Tag == TagFree && m.arenaHead(int(h.Size>>3)) == 0 {
+			out = append(out, ref)
+		}
+	}
+	m.youngGo = out
+	return out
+}
+
+// sweepYoungSpan is sweepYoung over the young span [lo, hi); gos is the Go-listed blocks from lo on,
+// and it returns those past hi.
+func (m *Memory) sweepYoungSpan(lo, hi uintptr, keep []span, gos []Ref) ([]span, []Ref) {
+	run := lo // the start of the run of dead cells being gathered
+	end := func(at uintptr) {
+		if m.freeRun(run, at) {
+			keep = append(keep, span{run, at})
+		}
+	}
+	for off := lo; off < hi; {
+		for len(gos) > 0 && uintptr(gos[0]) < off {
+			gos = gos[1:]
+		}
+		at := m.nextLive(off, hi)
+		if len(gos) > 0 && uintptr(gos[0]) < hi && uintptr(gos[0])+m.prefix <= at {
+			// A free block on Go's list stays there, between two runs.
+			g := uintptr(gos[0])
+			next := g + uintptr(m.cellAt(g).Size)
+			end(g)
+			m.clearMarks(g, next) // a stale ref's mark must not make the cell born there old
+			run, off = next, next
+			continue
+		}
+		if at >= hi {
+			break
+		}
+		h := m.cellAt(at)
+		next := at + uintptr(h.Size)
+		if h.Size < cellHeaderSize || h.Size&7 != 0 || next > hi {
+			panic("mem: a minor sweep found a mark or pin bit that does not start a cell")
+		}
+		switch block := at - m.prefix; {
+		case h.Tag == TagFree:
+			m.clearMarks(block, next) // a stale ref's mark on a cell freed onto an arena list, which joins the run
+		case m.IsMarked(Ref(at)):
+			end(block)
+			h.GCFlags |= FlagOld
+			run = next
+		default:
+			end(block)
+			keep = append(keep, span{block, next})
+			run = next
+		}
+		off = next
+	}
+	end(hi)
+	return keep, gos
 }
 
 // youngSpans is what was handed out since the last collection, sorted, overlaps merged: the recorded
@@ -221,52 +319,6 @@ func (m *Memory) youngSpans() []span {
 	return out
 }
 
-// sweepSpan frees the dead cells of [lo, hi), each run of them as one free block with the free blocks
-// of the arena's lists' classes among them, makes the marked ones old, and appends to keep the cells
-// that live unmarked (pinned), which stay young, and the runs it lists on the arena's lists (freeRun),
-// which stay young memory. The arena's lists start empty (SweepMinor): every block they held lies in
-// the young memory, and is a free block of their classes there.
-func (m *Memory) sweepSpan(lo, hi uintptr, keep []span) []span {
-	run := uintptr(0) // the block start of the run of dead cells being gathered, or 0
-	end := func(at uintptr) {
-		if run != 0 && m.freeRun(run, at) {
-			keep = append(keep, span{run, at})
-		}
-		run = 0
-	}
-	for off := lo; off < hi; {
-		ref, h, next := m.blockAt(off)
-		if next <= off || next > m.frontier() {
-			panic("mem: a young span does not walk by blocks")
-		}
-		switch {
-		case h.Tag == TagFree:
-			m.clearMarks(off, next) // a stale ref's mark must not make the cell born there old
-			if m.arenaHead(int((next-off)>>3)) == 0 {
-				end(off) // on Go's list, where it stays
-				break
-			}
-			m.freeBytes -= next - off // freeRun counts it again with its run
-			if run == 0 {
-				run = off
-			}
-		case m.IsMarked(ref):
-			end(off)
-			h.GCFlags |= FlagOld
-		case m.IsPinned(ref):
-			end(off)
-			keep = append(keep, span{off, next})
-		default:
-			if run == 0 {
-				run = off
-			}
-		}
-		off = next
-	}
-	end(hi)
-	return keep
-}
-
 // endCycle ends a collection in generational mode: the remembered set starts over, as every survivor
 // is marked, and the young memory is what keep holds (the young cells that survived unmarked) until
 // allocation adds to it.
@@ -279,6 +331,7 @@ func (m *Memory) endCycle(keep []span) {
 	for _, x := range keep {
 		m.young = append(m.young, packSpan(x.lo, x.hi))
 	}
+	m.youngGo = m.youngGo[:0]
 	m.frontierAtGC = m.frontier()
 }
 
@@ -375,7 +428,7 @@ func (m *Memory) markPinnedOld() {
 
 // promoteYoung makes old the marked cells handed out since the last collection, before a full
 // sweep in generational mode rebuilds the free blocks over the dead ones. It returns the cells among
-// them that live unmarked (pinned): they stay young, as a minor sweep keeps them (sweepSpan).
+// them that live unmarked (pinned): they stay young, as a minor sweep keeps them (sweepYoung).
 func (m *Memory) promoteYoung() []span {
 	keep := m.keepBuf[:0]
 	for _, s := range m.youngSpans() {

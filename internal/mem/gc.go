@@ -140,6 +140,7 @@ func (m *Memory) SetBirthLog(tag uint8) error {
 		for _, b := range m.free[g] {
 			m.freePush(uint32(g)<<3, b)
 		}
+		m.goFree -= uintptr(len(m.free[g])) * uintptr(g) << 3
 		m.free[g] = m.free[g][:0]
 	}
 	m.birthLog = true
@@ -266,20 +267,17 @@ func (m *Memory) Sweep() {
 	}
 	m.resetFreeList()
 	m.sweepBitmap()
-	m.minor = false
-	m.endCycle(keep)
-	m.finishSweep(liveBefore, false)
-	m.reducerCollected(m.gcEnded, m.HeapSize())
 	if oracle != nil {
 		oracle.resetFreeList()
 		oracle.sweepHeaderWalk()
-		oracle.minor = false
-		oracle.endCycle(keep)
-		oracle.finishSweep(liveBefore, false)
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
 		}
 	}
+	m.minor = false
+	m.endCycle(keep)
+	m.finishSweep(liveBefore, false)
+	m.reducerCollected(m.gcEnded, m.HeapSize())
 	m.trimTail()
 }
 
@@ -292,7 +290,7 @@ func (m *Memory) resetFreeList() {
 	m.clearArenaFree()
 	clear(m.freeBits[:])
 	m.resetLarge()
-	m.freeBytes = 0
+	m.freeBytes, m.goFree = 0, 0
 }
 
 // resetLarge empties freeLarge, keeping each class's backing array.
@@ -311,7 +309,7 @@ func (m *Memory) resetLarge() {
 // pages are trimTail's. A sweep that reduces memory gives back the pages of every run, the tail's too.
 // In generational mode a run goes on Go's lists, but a minor sweep puts the first refillBlocks runs
 // of each arena free list's class there, as many as refillArena moves, and reports them: they stay
-// young memory (sweepSpan), which the inline allocators take and each minor sweep walks again. Every
+// young memory (sweepYoung), which the inline allocators take and each minor sweep sweeps again. Every
 // run listed so stayed young until a cell of its size took it, and runs of sizes the program seldom
 // makes piled up there: a Django server's minor sweeps walked 75 MB of them, a quarter of its time.
 func (m *Memory) freeRun(start, end uintptr) (listed bool) {

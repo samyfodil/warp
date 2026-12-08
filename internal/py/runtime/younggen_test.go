@@ -408,6 +408,39 @@ func TestYoungProgramStores(t *testing.T) {
 	}
 }
 
+// Each minor collection of a program is checked against the header walk the bitmap minor sweep
+// replaced (mem.SetSweepOracleForTest): objects freed by count onto the arena's lists, by machine code
+// and by Go, strings that die uncounted, list storage large enough for Go's lists to take its blocks,
+// and cycles the collector frees.
+func TestMinorSweepOracleUnderVM(t *testing.T) {
+	defer mem.SetSweepOracleForTest(true)()
+	defer mem.SetYoungBudgetForTest(1 << 20)()
+	src := `class Node:
+    def __init__(self, n):
+        self.n = n
+        self.me = self
+keep = []
+total = 0
+for i in range(20000):
+    s = str(i) * (i % 40)
+    xs = [i] * (i % 300)
+    d = {"k": s, "n": Node(i)}
+    total += len(s) + len(xs) + d["n"].n
+    if i % 500 == 0:
+        keep.append((s, xs))
+print(total, len(keep), sum(len(x) for _, x in keep))
+`
+	for _, native := range []bool{false, true} {
+		got, r := runOptsProgram(t, "minor.py", src, Options{NativeEager: native}, nil)
+		if want := "204703705 40 3900\n"; got != want {
+			t.Fatalf("native %v: got %q, want %q (CPython's)", native, got, want)
+		}
+		if r.Stats.MinorCollections == 0 {
+			t.Fatalf("native %v: no minor collection: the oracle checked nothing", native)
+		}
+	}
+}
+
 // An object that dies by count leaves the remembered set with its cells: an old instance's
 // extension cell is remembered for a list stored into it, and the instance dies, freeing the list
 // only it held before the next minor collection, which must not trace the extension cell.
