@@ -493,6 +493,11 @@ func (vm *VM) CollectIfPressured() {
 	}
 }
 
+// Collecting reports whether a collection is under way between the program's safe points: an
+// incremental mark (docs/83) or the lazy sweep after one. The heap then still holds what it has yet
+// to free.
+func (vm *VM) Collecting() bool { return vm.mem.Marking() || vm.mem.Sweeping() }
+
 // ReduceMemory runs a collection whose sweep gives back to the system the whole pages of every free
 // run (mem.SetReduceMemory), when one can run now.
 func (vm *VM) ReduceMemory() {

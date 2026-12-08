@@ -700,7 +700,10 @@ func (r *Runtime) maybeCollect() {
 
 func (r *Runtime) collectPressured() {
 	r.vm.CollectIfPressured()
-	if r.MemoryUsed() < r.memCap/2 {
+	// Only a finished collection tells what the pins of dropped Values keep: a mark step or a lazy
+	// sweep's chunk leaves the arena holding what the collection has yet to free, and a Go collection
+	// at each of them took 13% of a Next.js server's CPU.
+	if r.vm.Collecting() || r.MemoryUsed() < r.memCap/2 {
 		return
 	}
 	r.goGC()

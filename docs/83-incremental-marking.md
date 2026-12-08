@@ -123,6 +123,11 @@ would be traced in a layout it no longer has, or at an address now inside a larg
   `v8.queryObjects`, heap snapshots) between steps drains a work stack of its own
   (`Tracer.SetAside`), as its drain hands what it pops to its `Sink` unscanned, and puts the mark
   bitmap back as it found it, the root list's marks included.
+- **JS embedding** (package js). A host that makes Values from Go runs Go's collector when a
+  collection leaves the arena past half its cap, as only Go's can find the pins of the Values it
+  dropped (`collectPressured`). It waits for a finished collection (`VM.Collecting`): a step or a
+  lazy sweep's chunk leaves the arena holding what its collection has yet to free, and a Go
+  collection at each of them took 13% of a Next.js server's CPU, 137 of them in 8000 requests.
 - **JS, generational.** A mark begins where a full collection would (no minor collection due and
   `MarkDue`); until its final pause none runs, so the young memory grows through the mark. The
   final pause rescans only the remembered cells that are tenured or marked (`markRemembered`).

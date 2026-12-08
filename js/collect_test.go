@@ -1,6 +1,7 @@
 package js
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -69,6 +70,56 @@ func TestGenerationalKeepsStores(t *testing.T) {
 	}
 	if got := v.String(); got != "9993000" {
 		t.Fatalf("sum = %s, want 9993000", got)
+	}
+}
+
+// With incremental marking, a host making objects from Go steps the mark and the lazy sweep, and
+// with over half the arena live it runs the Go collector only after a collection that finished: a
+// step leaves the arena holding what its collection has yet to free. And the arena does not run
+// out: the lazy sweeps pace the next collection from what each left live.
+//
+// Ablate: drop the Collecting check from collectPressured — a Go collection runs at every step; or
+// both of mem's lazy sweep pacing rules (sweepLazy's lowering of the trigger, endLazySweep's
+// liveAfter; each has a test of its own) — the arena runs out of memory.
+func TestIncrementalStepsForceNoGoCollection(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(32<<20), WithIncrementalMarking())
+	if _, err := r.RunString(`var kept = []`); err != nil {
+		t.Fatal(err)
+	}
+	for r.MemoryUsed() < r.memCap*3/5 {
+		if _, err := r.RunString(`for (let i = 0; i < 10000; i++) kept.push({ i, s: "x" + kept.length })`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	collections := 0
+	r.OnGC(func(start bool) {
+		if start {
+			collections++
+		}
+	})
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	forced := ms.NumForcedGC
+	for range 400 {
+		if err := r.HandleScope(func() error {
+			for range 1000 {
+				if _, err := r.NewObject(); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime.ReadMemStats(&ms)
+	forced = ms.NumForcedGC - forced
+	t.Logf("%d collections, %d forced Go collections", collections, forced)
+	if collections == 0 {
+		t.Fatal("no collection ran")
+	}
+	if forced > uint32(3*collections+3) {
+		t.Fatalf("%d forced Go collections for %d collections", forced, collections)
 	}
 }
 
