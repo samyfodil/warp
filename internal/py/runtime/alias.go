@@ -283,12 +283,12 @@ func (r *Runtime) aliasParams(v Value) (Value, error) {
 			if _, err := r.getAttr(t, "__typing_subst__"); err == nil {
 				addParam(t)
 				continue
-			} else if !isAttributeError(err) {
+			} else if !r.errIs(err, "AttributeError") {
 				return err
 			}
 			sub, err := r.getAttr(t, "__parameters__")
 			if err != nil {
-				if isAttributeError(err) {
+				if r.errIs(err, "AttributeError") {
 					continue
 				}
 				return err
@@ -313,11 +313,6 @@ func (r *Runtime) aliasParams(v Value) (Value, error) {
 	return t, nil
 }
 
-func isAttributeError(err error) bool {
-	pe, ok := err.(*PyError)
-	return ok && pe.Type == "AttributeError"
-}
-
 // unpackArgs expands *tuple[...] arguments of a fixed length (_unpack_args).
 func (r *Runtime) unpackArgs(item Value) ([]Value, error) {
 	var items []Value
@@ -337,7 +332,7 @@ func (r *Runtime) unpackArgs(item Value) ([]Value, error) {
 					out = append(out, xs...)
 					continue
 				}
-			} else if err != nil && !isAttributeError(err) {
+			} else if err != nil && !r.errIs(err, "AttributeError") {
 				return nil, err
 			}
 		}
@@ -359,7 +354,7 @@ func (r *Runtime) substParams(self Value, args []Value, params []Value, item Val
 	for _, p := range params {
 		prepare, err := r.getAttr(p, "__typing_prepare_subst__")
 		if err != nil {
-			if isAttributeError(err) {
+			if r.errIs(err, "AttributeError") {
 				continue
 			}
 			return nil, err
@@ -414,7 +409,7 @@ func (r *Runtime) substParams(self Value, args []Value, params []Value, item Val
 				return nil, err
 			}
 			r.hold(arg)
-		} else if !isAttributeError(err) {
+		} else if !r.errIs(err, "AttributeError") {
 			return nil, err
 		} else if arg, err = r.substTvars(arg, params, argitems); err != nil {
 			return nil, err
@@ -434,7 +429,7 @@ func (r *Runtime) substParams(self Value, args []Value, params []Value, item Val
 func (r *Runtime) substTvars(obj Value, params, argitems []Value) (Value, error) {
 	sub, err := r.getAttr(obj, "__parameters__")
 	if err != nil {
-		if isAttributeError(err) {
+		if r.errIs(err, "AttributeError") {
 			return obj, nil
 		}
 		return Value{}, err

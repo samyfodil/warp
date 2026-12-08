@@ -765,7 +765,7 @@ func (r *Runtime) getAttr(obj Value, name string) (Value, error) {
 // getAttrMissing is getAttr past the lookup: an AttributeError of an instance or a module falls back
 // to its __getattr__.
 func (r *Runtime) getAttrMissing(obj Value, name string, v Value, err error) (Value, error) {
-	if pe, ok := err.(*PyError); ok && pe.Type == "AttributeError" {
+	if r.errIs(err, "AttributeError") {
 		if fn, ok := r.getattrHook(obj); ok {
 			s, serr := r.attrNameStr(name)
 			if serr != nil {
@@ -889,7 +889,7 @@ func (r *Runtime) lookupAttr(obj Value, name string) (Value, bool, error) {
 		v, err = r.getAttrMissing(obj, name, v, err)
 	}
 	if err != nil {
-		if pe, ok := err.(*PyError); ok && pe.Type == "AttributeError" {
+		if r.errIs(err, "AttributeError") {
 			return Value{}, false, nil
 		}
 		return Value{}, false, err

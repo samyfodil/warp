@@ -1,0 +1,10 @@
+dflt
+False
+fallback y
+Other z
+False b'abc' b'abc' b'abc'
+True
+b'xy'
+SystemError Negative size passed to PyBytes_FromStringAndSize
+ValueError cannot fit 'int' into an index-sized integer
+NotImplementedError
