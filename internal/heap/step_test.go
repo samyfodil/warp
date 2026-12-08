@@ -1,6 +1,7 @@
 package heap
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -89,5 +90,55 @@ func TestStepMarksIncrementally(t *testing.T) {
 	m.Sweep()
 	if m.Marking() {
 		t.Fatal("the sweep did not end the mark")
+	}
+}
+
+// A step counts the cells a scan marks whole, an object's extension blocks here, against its budget,
+// not only the scanned cell: a budget of the object cell's bytes stops after it.
+//
+// Ablate: Step counts only the scanned cells' bytes (drop t.makeOld() from it): the step scans y too.
+func TestStepCountsCellsMarkedWhole(t *testing.T) {
+	m := mem.New(1<<24, 1<<12)
+	h := &Heap{Mem: m}
+	tr := &Tracer{H: h}
+	obj := func() uint32 {
+		o, err := h.NewObject(value.ObjEntriesOff+4*value.PropEntrySize, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	link := func(from uint32, name string, v value.Value) {
+		key, err := h.InternPropKey(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.AppendProp(from, key, v, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, x, y, z := obj(), obj(), obj(), obj()
+	link(root, "x", value.NewObject(x))
+	link(x, "y", value.NewObject(y))
+	for i := range 300 {
+		link(x, fmt.Sprintf("p%d", i), value.Smi(int32(i)))
+	}
+	link(y, "z", value.NewObject(z))
+
+	m.BeginMarking()
+	tr.SetStepping(true)
+	tr.MarkReachable(value.NewObject(root))
+	tr.EndStep()
+	tr.Step(1)
+	if !m.IsMarked(mem.Ref(x)) {
+		t.Fatal("the first step did not scan the root")
+	}
+	tr.Step(uintptr(m.Cell(mem.Ref(x)).Size) + 1)
+	tr.EndStep()
+	if !m.IsMarked(mem.Ref(y)) {
+		t.Fatal("the step did not scan x")
+	}
+	if m.IsMarked(mem.Ref(z)) {
+		t.Fatal("a step of x's cell's bytes scanned y too: x's extension blocks were not counted")
 	}
 }

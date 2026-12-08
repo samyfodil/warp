@@ -84,11 +84,15 @@ func (t *Tracer) Stepping() bool { return t.stepping }
 // EndStep makes old what Mark marked since the step began (mem.MarkOld): the program, which runs
 // from here, must take the barrier on a store into it. A free block Mark reached through a stale ref
 // loses the mark.
-func (t *Tracer) EndStep() {
+func (t *Tracer) EndStep() { t.makeOld() }
+
+// makeOld makes old what Mark marked since it last ran, and returns the cells' bytes.
+func (t *Tracer) makeOld() (bytes uintptr) {
 	for _, ref := range t.marked {
-		t.H.Mem.MarkOld(ref)
+		bytes += t.H.Mem.MarkOld(ref)
 	}
 	t.marked = t.marked[:0]
+	return bytes
 }
 
 // Finish scans what the steps left, in a final pause. No program runs in it: the cells freed or born
@@ -108,16 +112,20 @@ func (t *Tracer) Finish() {
 // DropWork empties the work stack of a mark that is abandoned.
 func (t *Tracer) DropWork() { t.buf = t.buf[:0] }
 
-// Step scans scheduled cells until it has scanned budget bytes of them or none is left, and reports
-// whether none is. A cell freed since it was scheduled lost its mark, and one born at its start since
-// is unmarked or of another tag: Step skips both.
+// Step scans scheduled cells until it has marked budget bytes or none is left, and reports whether
+// none is. A scan's bytes are the scanned cell's and those of the cells it marked whole (an object's
+// elements, extension blocks and hash index, strings, a container's storage), which are made old as
+// it goes: the units of the collector's measured speed, the heap's bytes. A cell freed since it was
+// scheduled lost its mark, and one born at its start since is unmarked or of another tag: Step skips
+// both.
 func (t *Tracer) Step(budget uintptr) bool {
-	for n := len(t.buf); n > 0 && budget > 0; n = len(t.buf) {
+	var used uintptr
+	for n := len(t.buf); n > 0 && used < budget; n = len(t.buf) {
 		v := t.buf[n-1]
 		t.buf = t.buf[:n-1]
 		if size, ok := t.scheduled(v); ok {
 			t.scan(v)
-			budget -= min(budget, size)
+			used += size + t.makeOld()
 		}
 	}
 	return len(t.buf) == 0

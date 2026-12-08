@@ -45,15 +45,17 @@ func (m *Memory) TryMark(ref Ref) bool {
 // the program runs on (docs/83 §2). The cell gets FlagOld, so the barrier remembers a store into it
 // from now on, as it does an old cell's. A free block is left unmarked: a stale ref to a cell freed
 // since must not leave a mark to the cell born there, its contents unscanned. The final pause, which
-// the sweep follows, marks with Mark and TryMark.
-func (m *Memory) MarkOld(ref Ref) {
+// the sweep follows, marks with Mark and TryMark. MarkOld returns the bytes of the cell it made old.
+func (m *Memory) MarkOld(ref Ref) uintptr {
 	switch {
 	case uintptr(ref) < m.heapBase:
 	case m.markOld(uintptr(ref)):
 		m.Mark(ref)
+		return uintptr(m.cellAt(uintptr(ref)).Size)
 	default:
 		m.clearMark(ref)
 	}
+	return 0
 }
 
 func (m *Memory) TryMarkOld(ref Ref) bool {

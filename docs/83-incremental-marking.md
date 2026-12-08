@@ -53,13 +53,15 @@ would be traced in a layout it no longer has, or at an address now inside a larg
 - **No drain inside a scan.** MarkReachable drains (MarkEnv, MarkReaction, MarkPromiseCell,
   MarkWrappedFunc, MarkObjRef call it), so the first function a step scans would finish the mark.
   While marking incrementally it only pushes.
-- **Budget by bytes scanned.** A step stops after its budget of cell bytes; one large elements
-  cell can overshoot it once.
+- **Budget by bytes marked.** A step stops after its budget of cell bytes: the scanned cells' and
+  those of the cells their scans marked whole, the units of the collector's measured speed. One
+  large cell can overshoot it once. Counting only the scanned cells let a step that met an object
+  with large extension blocks or elements run 7 to 10 ms on Next.js for a 0.5 ms budget.
 - **Stepping mode** (`SetStepping`, the start and each step). A pushed cell is marked with
   `TryMarkOld`. A cell marked whole (`Tracer.Mark`: strings, extension blocks, hash indexes,
-  internal cells, frames) is logged instead, and `EndStep` makes each old, or unmarks a free block:
-  a call to `MarkOld` would cost `Tracer.Mark` its inlining (cost 69 of 80), and the program runs
-  only after the step. `Step` checks each popped cell (`scheduled`): still marked, not free, and of
+  internal cells, frames) is logged instead, and after each scan of a step (`makeOld`) and at
+  `EndStep` is made old, or a free block unmarked, and its bytes counted: a call to `MarkOld` would
+  cost `Tracer.Mark` its inlining (cost 69 of 80). `Step` checks each popped cell (`scheduled`): still marked, not free, and of
   its kind's tag (TagObject, TagValueBox, TagEnv, TagContext; any live tag for a rule's bare cell).
 
 ## 4. mem
