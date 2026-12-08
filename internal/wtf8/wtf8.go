@@ -14,6 +14,7 @@
 package wtf8
 
 import (
+	"bytes"
 	"math/bits"
 	"strings"
 	"unicode/utf8"
@@ -395,6 +396,75 @@ func IsASCII(s string) bool {
 		}
 	}
 	return true
+}
+
+// AppendValidUTF8 appends p to dst with each ill-formed sequence replaced by U+FFFD, one for each
+// maximal subpart: the Encoding Standard's UTF-8 decode, which V8's String::NewFromUtf8 does. A
+// surrogate's 3-byte form is ill-formed, so what it appends is UTF-8 (canonical WTF-8).
+func AppendValidUTF8(dst, p []byte) []byte {
+	for i := 0; i < len(p); {
+		c := p[i]
+		if c < utf8.RuneSelf {
+			dst = append(dst, c)
+			i++
+			continue
+		}
+		n, lo, hi := seqLen(c)
+		j := 1
+		for ; j < n && i+j < len(p); j++ {
+			b := p[i+j]
+			if j == 1 && (b < lo || b > hi) || j > 1 && (b < 0x80 || b > 0xBF) {
+				break
+			}
+		}
+		if j == n {
+			dst = append(dst, p[i:i+n]...)
+		} else {
+			dst = append(dst, "�"...)
+		}
+		i += j
+	}
+	return dst
+}
+
+// ReplaceSurrogates rewrites each lone surrogate of canonical WTF-8 b as U+FFFD, which is as long:
+// b is then UTF-8.
+func ReplaceSurrogates(b []byte) {
+	for i := 0; i < len(b); {
+		j := bytes.IndexByte(b[i:], 0xED)
+		if j < 0 {
+			return
+		}
+		i += j
+		if i+2 < len(b) && b[i+1] >= 0xA0 {
+			b[i], b[i+1], b[i+2] = 0xEF, 0xBF, 0xBD
+			i += 3
+			continue
+		}
+		i++
+	}
+}
+
+// seqLen is a UTF-8 lead byte's sequence length and the range its second byte must fall in; n is 0
+// for a byte that cannot start one.
+func seqLen(c byte) (n int, lo, hi byte) {
+	switch {
+	case c >= 0xC2 && c <= 0xDF:
+		return 2, 0x80, 0xBF
+	case c == 0xE0:
+		return 3, 0xA0, 0xBF
+	case c >= 0xE1 && c <= 0xEC, c == 0xEE, c == 0xEF:
+		return 3, 0x80, 0xBF
+	case c == 0xED:
+		return 3, 0x80, 0x9F
+	case c == 0xF0:
+		return 4, 0x90, 0xBF
+	case c >= 0xF1 && c <= 0xF3:
+		return 4, 0x80, 0xBF
+	case c == 0xF4:
+		return 4, 0x80, 0x8F
+	}
+	return 0, 0, 0
 }
 
 // UnitAt returns the UTF-16 code unit at index idx of WTF-8 bytes and whether idx is in range,

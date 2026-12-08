@@ -1,6 +1,8 @@
 package js
 
 import (
+	"math"
+
 	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -255,6 +257,47 @@ func (c RawCall) AppendUnits(dst []uint16, x Raw) ([]uint16, error) {
 func (c RawCall) StringFromUnits(units []uint16) (Raw, error) {
 	c.collectIfPressed()
 	v, err := c.r.vm.StringFromUnits(units)
+	if err != nil {
+		return Raw{}, c.r.convertErr(err)
+	}
+	return c.local(v), nil
+}
+
+// StringFromUTF8 is a string holding the UTF-8 bytes b, good until the call returns (V8's
+// String::NewFromUtf8): an ill-formed sequence reads as U+FFFD. b is copied, and may be a buffer's
+// bytes (Bytes).
+func (c RawCall) StringFromUTF8(b []byte) (Raw, error) {
+	c.collectIfPressed()
+	v, err := c.r.vm.StringFromUTF8(b)
+	if err != nil {
+		return Raw{}, c.r.convertErr(err)
+	}
+	return c.local(v), nil
+}
+
+// UTF8Length is the length of string x's UTF-8, a lone surrogate as U+FFFD (V8's
+// String::Utf8Length); 0 for a value that is no string.
+func (c RawCall) UTF8Length(x Raw) (int, error) {
+	n, err := c.r.vm.UTF8Length(x.val())
+	return n, c.r.convertErr(err)
+}
+
+// WriteUTF8 writes as much of string x's UTF-8 as fits whole in dst, a lone surrogate as U+FFFD,
+// and returns the bytes written (V8's String::WriteUtf8 with REPLACE_INVALID_UTF8); nothing for a
+// value that is no string. dst may be a buffer's bytes (Bytes).
+func (c RawCall) WriteUTF8(dst []byte, x Raw) (int, error) {
+	n, err := c.r.vm.WriteUTF8(dst, x.val())
+	return n, c.r.convertErr(err)
+}
+
+// NewUint8Array is a new Uint8Array over a new ArrayBuffer of n zero bytes, good until the call
+// returns (V8's Uint8Array::New over ArrayBuffer::New); Bytes reads its memory.
+func (c RawCall) NewUint8Array(n int) (Raw, error) {
+	if n < 0 || uint64(n) > math.MaxUint32 {
+		return Raw{}, &EngineError{errBufferTooLong}
+	}
+	c.collectIfPressed()
+	v, err := c.r.vm.NewUint8Array(uint32(n))
 	if err != nil {
 		return Raw{}, c.r.convertErr(err)
 	}

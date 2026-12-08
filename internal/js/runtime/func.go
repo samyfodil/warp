@@ -15,6 +15,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/samyfodil/warp/internal/arenastr"
@@ -2874,6 +2875,53 @@ func (vm *VM) StringUnits(dst []uint16, v value.Value) ([]uint16, error) {
 	}
 	return wtf8.AppendDecode(slices.Grow(dst, len(s)), s), nil
 }
+
+// StringFromUTF8 is a new string holding the UTF-8 bytes b, copied straight into an arena cell (b
+// may view the arena), an ill-formed sequence decoded as U+FFFD (wtf8.AppendValidUTF8).
+func (vm *VM) StringFromUTF8(b []byte) (value.Value, error) {
+	if !utf8.Valid(b) {
+		b = wtf8.AppendValidUTF8(make([]byte, 0, len(b)+8), b)
+	}
+	s := unsafe.String(unsafe.SliceData(b), len(b)) // copied, not kept
+	ref, err := vm.mem.AllocString(tagString, s, uint32(len(s)))
+	if err != nil {
+		return value.Undefined, err
+	}
+	vm.heap.SetStrASCII(uint32(ref), wtf8.IsASCII(s))
+	return value.NewString(ref), nil
+}
+
+// UTF8Length is the length of string v's UTF-8, a lone surrogate as U+FFFD; 0 for a value that is no
+// string. It is the length of its WTF-8, which spells a lone surrogate in three bytes too.
+func (vm *VM) UTF8Length(v value.Value) (int, error) {
+	if !v.IsString() {
+		return 0, nil
+	}
+	s, err := arenastr.View(vm.mem, v.Ref())
+	return len(s), err
+}
+
+// WriteUTF8 writes as much of string v's UTF-8 as fits whole in dst, a lone surrogate as U+FFFD, and
+// returns the bytes written; nothing for a value that is no string. dst may view the arena.
+func (vm *VM) WriteUTF8(dst []byte, v value.Value) (int, error) {
+	if !v.IsString() {
+		return 0, nil
+	}
+	s, err := arenastr.View(vm.mem, v.Ref())
+	if err != nil {
+		return 0, err
+	}
+	n := min(len(dst), len(s))
+	for n < len(s) && n > 0 && s[n]&0xC0 == 0x80 {
+		n--
+	}
+	copy(dst, s[:n])
+	wtf8.ReplaceSurrogates(dst[:n])
+	return n, nil
+}
+
+// NewUint8Array is a new %Uint8Array% of the running realm over a new ArrayBuffer of n zero bytes.
+func (vm *VM) NewUint8Array(n uint32) (value.Value, error) { return vm.newTypedArray(value.TAUint8, n) }
 
 // StringFromUnits is a new string holding the code units, written straight into an arena cell.
 func (vm *VM) StringFromUnits(units []uint16) (value.Value, error) {
