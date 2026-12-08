@@ -319,6 +319,11 @@ func (vm *VM) pruneMapIters() {
 			vm.mapIters[obj] = kept
 		}
 	}
+	// A Go map keeps the buckets of its largest size, which a range walks: an emptied one took 15 µs
+	// of every collection on a Next.js server.
+	if len(vm.mapIters) == 0 {
+		vm.mapIters = nil
+	}
 }
 
 // htRebuildWeak is htGrow for a weak table: the live entries, packed, in a table of the same capacity

@@ -330,14 +330,16 @@ type VM struct {
 	// says, per entry, which shared builtin it is, for the calls that answer without running it.
 	// hostOwner is, per entry, the function cell that carries its id, 0 for an entry kept for good;
 	// the collector frees the entries whose cells it swept (reclaimHostFuncs) into hostFree, and
-	// hostYoung lists the entries it still has to check. hostFast is, per entry, its fast variant
-	// (DefineFastHostFunc), nil for most.
+	// hostYoung lists the entries made since the last collection, hostOld those it kept, which only
+	// a full collection checks. hostFast is, per entry, its fast variant (DefineFastHostFunc), nil
+	// for most.
 	hostFuncs  []HostFunc
 	hostFast   []FastHostFunc
 	hostTraits []uint8
 	hostOwner  []uint32
 	hostFree   []uint32
 	hostYoung  []uint32
+	hostOld    []uint32
 
 	// goCallee names the VM in its arena's header, for the host calls machine code makes in place
 	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit, goCallErr the throw.

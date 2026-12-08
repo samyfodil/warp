@@ -63,6 +63,56 @@ func TestHostFuncTableBounded(t *testing.T) {
 	}
 }
 
+// In generational mode a minor collection checks only the host functions made since the last
+// collection, as no old cell dies in it: it frees a young one nothing holds and keeps an old one
+// nothing holds any more, which the next full collection frees.
+//
+// Ablate: drop reclaimHostFuncs' check of hostOld in a full collection — the old function is never
+// freed.
+func TestHostFuncsMinorChecksYoung(t *testing.T) {
+	v := New(mem.New(16<<20, 1<<17), WithGenerational())
+	defer v.Close()
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	define := func(name string) uint32 {
+		f, err := v.DefineHostFunc(hostNoop)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := v.DefineGlobal(name, f); err != nil {
+			t.Fatal(err)
+		}
+		return v.readU32(v.objInternal(f.Ref()), value.FuncTargetOff)
+	}
+	minor := func() {
+		v.mem.SetGCStress(true)
+		v.gcCycles = 0 // not the full collection the stress option runs every stressFullEvery
+		v.collect()
+		v.mem.SetGCStress(false)
+	}
+	old := define("oldFn")
+	forceCollect(v)
+	if !slices.Contains(v.hostOld, old) || len(v.hostYoung) != 0 {
+		t.Fatalf("after a full collection: old %v, young %v; want %d old", v.hostOld, v.hostYoung, old)
+	}
+	young := define("youngFn")
+	if _, err := v.EvalScript(`oldFn = youngFn = undefined; 0`); err != nil {
+		t.Fatal(err)
+	}
+	minor()
+	if v.hostFuncs[young] != nil {
+		t.Fatal("a minor collection kept the young host function nothing holds")
+	}
+	if v.hostFuncs[old] == nil || !slices.Contains(v.hostOld, old) {
+		t.Fatal("a minor collection freed an old host function")
+	}
+	forceCollect(v)
+	if v.hostFuncs[old] != nil || slices.Contains(v.hostOld, old) {
+		t.Fatal("a full collection kept the old host function nothing holds")
+	}
+}
+
 // TestRecordedHostIDsAreKept: the tables that recognize a builtin by its host id (every realm's
 // RegExp.prototype.exec, Object.prototype.toString and Error.prototype.toString) keep the id's entry
 // for good. Once a realm drops those functions and the collector sweeps them, the functions made later
