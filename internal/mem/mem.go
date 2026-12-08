@@ -262,7 +262,7 @@ type Memory struct {
 	youngOut     []span                                 // youngSpans' answer, good for one collection
 	keepBuf      []span                                 // a collection's young cells that live unmarked, until endCycle takes them
 	listed       [FreeArenaMax - FreeArenaMin + 1]uint8 // the runs a minor sweep put on each arena list (freeRun)
-	youngGo      []Ref                                  // the young memory's blocks Go's lists took since the last collection (pushYoung)
+	youngGo      []uint64                               // the young memory's blocks Go's lists took since the last collection (pushYoung), packed as spans of no size
 	youngGoOut   []span                                 // youngGoBlocks' answer, good for one collection
 	demoted      []Ref
 	frontierAtGC uintptr
@@ -1038,7 +1038,7 @@ func (m *Memory) freePushGo(sz uint32, ref Ref) {
 func (m *Memory) pushYoung(sz uint32, ref Ref) {
 	m.freePush(sz, ref)
 	if m.generational && m.arenaHead(int(sz>>3)) == 0 {
-		m.youngGo = append(m.youngGo, ref)
+		m.youngGo = append(m.youngGo, packSpan(uintptr(ref), uintptr(ref)))
 	}
 }
 

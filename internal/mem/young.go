@@ -273,18 +273,20 @@ func (m *Memory) sweepYoung(keep []span) []span {
 
 // youngGoBlocks is the blocks youngGo names, in heap order, each once, without the blocks Go took off
 // its lists since: such a block holds a cell now or is free on an arena list. Only a sweep joins
-// blocks, so each still starts a block of the size read here.
+// blocks, so each still starts a block of the size read here. They sort as the young spans do
+// (sortSpans): a comparison sort of a Next.js server's 10000 a collection was 0.3% of its time.
 func (m *Memory) youngGoBlocks() []span {
-	slices.Sort(m.youngGo)
+	m.youngTmp = sortSpans(m.youngGo, m.youngTmp)
 	out := m.youngGoOut[:0]
-	prev := Ref(0)
-	for _, ref := range m.youngGo {
+	prev := uintptr(0)
+	for _, x := range m.youngGo {
+		ref := unpackSpan(x).lo
 		if ref == prev {
 			continue
 		}
 		prev = ref
-		if h := m.cellAt(uintptr(ref)); h.Tag == TagFree && m.arenaHead(int(h.Size>>3)) == 0 {
-			out = append(out, span{uintptr(ref), uintptr(ref) + uintptr(h.Size)})
+		if h := m.cellAt(ref); h.Tag == TagFree && m.arenaHead(int(h.Size>>3)) == 0 {
+			out = append(out, span{ref, ref + uintptr(h.Size)})
 		}
 	}
 	m.youngGoOut = out
