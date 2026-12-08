@@ -2448,9 +2448,9 @@ func (vm *VM) CallStaged(fn, this value.Value, n int) (value.Value, error) {
 }
 
 // callInFn is fn's flat id and code when a call from Go enters it at its call entry (callIn): a plain
-// function with baseline code that has one, in the running realm with no other, no entry hook.
+// function with baseline code that has one, of the running realm, no entry hook.
 func (vm *VM) callInFn(fn value.Value) (uint32, *shared.Fn) {
-	if !fn.IsFunction() || !vm.useNative || FuncEntryHook != nil || vm.realmsByGlobal != nil {
+	if !fn.IsFunction() || !vm.useNative || FuncEntryHook != nil {
 		return 0, nil
 	}
 	target := vm.readU32(uint32(fn.Payload), value.ObjFlagsOff) >> value.ObjFuncIDShift
@@ -2462,6 +2462,13 @@ func (vm *VM) callInFn(fn value.Value) (uint32, *shared.Fn) {
 			return 0, nil
 		}
 		target = vm.readU32(cell, value.FuncTargetOff)
+	}
+	if vm.realmsByGlobal != nil {
+		// With other realms, only a callee of the running one: a call into another switches realms
+		// in the driver.
+		if rid, ok := vm.nat.TabRealm(int(target)); !ok || rid != vm.realmID || rid == realmNoDirect {
+			return 0, nil
+		}
 	}
 	if nf := vm.nativeFn(int(target)); nf != nil && nf.Plain && nf.Code.HasCallEntry() {
 		return target, nf
