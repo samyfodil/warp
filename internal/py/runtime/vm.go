@@ -1525,10 +1525,10 @@ func (r *Runtime) collect(cycles bool) {
 		unitPass = r.incUnitPass
 	}
 	roots := func() { r.markRoots(unitPass) }
-	pre, preWeak := r.zzMarks()
 	if finishing {
 		r.tracer.Finish()
 	}
+	pre, preWeak := r.zzMarks()
 	roots()
 	r.tracer.Drain()
 	r.zzMarkDiff(pre, preWeak, roots)

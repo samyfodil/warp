@@ -130,7 +130,8 @@ would be traced in a layout it no longer has, or at an address now inside a larg
   `warp -X incremental`), generational mode only: the stress option's full mode keeps its one-pause
   collections. `autoGC` under pressure begins a mark where a full collection would, steps while
   marking, and runs the final pause (`collectGen(2)`) when the work is done or `MarkEndDue`. The
-  root walk is methods (`markValue`, `markRoots`, `markFrames`) whose marks go through the tracer;
+  generations' collections by counts (`collectYoung`) run between steps, and the stress option, which
+  collects at every safe point, collects generation 0 at each step. The root walk is methods (`markValue`, `markRoots`, `markFrames`) whose marks go through the tracer;
   the unit pass is decided at the start. `collect` finishes a mark, or drops it for a `gc.collect()`
   the program asked for or one reducing memory. The final pause rescans the remembered cells the
   mark marked (`markYoungRemembered`); the others are traced if it reaches them. The counted-value
