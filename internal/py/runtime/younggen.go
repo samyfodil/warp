@@ -109,6 +109,11 @@ func (r *Runtime) rememberRun(k jitcore.HandKernel, args []Value) {
 	}
 }
 
+// leftBehind takes storage st, which its object just left for another, out of the remembered set:
+// its slots are stale copies, whose counted values may die and their cells be reused before the next
+// collection. Machine code clears the cell's flag instead (jitcore's pyLeftBehind).
+func (r *Runtime) leftBehind(st mem.Ref) { r.m.Forget(st) }
+
 // forgetDead takes the cells of c, an object that just died by count, out of the remembered set: it
 // let go of what it held, and its cells wait for the sweep or a free with what they named, which
 // may die and be freed before the next collection. Its cell is unmarked too: the passes after a
@@ -136,14 +141,14 @@ func (r *Runtime) forgetDead(c mem.Ref) {
 }
 
 // markYoungRemembered marks what the old cells stored into since the last collection reach. An
-// object is traced whole. A storage cell is traced for what it holds without a count alone: it may
-// be one its object has since left behind for a larger one (listReserve), whose counted values may
-// have died and been freed, and the counted values of a live one are kept by their counts.
+// object is traced whole, a storage cell for what it holds without a count: the counted values of a
+// live one are kept by their counts. A cell whose flag machine code cleared holds nothing live: its
+// object left it behind (leftBehind), or it was freed.
 func (r *Runtime) markYoungRemembered() {
 	t := &r.tracer
 	for _, c := range r.m.Remembered() {
 		w := *r.m.CellPrefixWord(c)
-		if w&rcDead != 0 {
+		if w&rcDead != 0 || r.m.Cell(c).GCFlags&mem.FlagRemembered == 0 {
 			continue
 		}
 		switch tag := r.m.Cell(c).Tag; {

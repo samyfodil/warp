@@ -77,6 +77,7 @@ func (r *Runtime) setRetable(ref, t mem.Ref) {
 	r.heap.SetInternal(uint32(ref), uint32(t))
 	if old != 0 && old != t {
 		r.releaseCell(old)
+		r.leftBehind(old)
 	}
 }
 

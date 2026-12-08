@@ -59,3 +59,17 @@ try:
 except RuntimeError as e:
     print("RuntimeError", e)
 print(len(data))
+
+# What a key function puts into the list during the sort is let go when the list is put back.
+import sys
+o = object()
+L = [3, 1, 2]
+def appender(x):
+    L.append(o)
+    return x
+before = sys.getrefcount(o)
+try:
+    L.sort(key=appender)
+except ValueError as e:
+    print("ValueError", e)
+print(sys.getrefcount(o) - before, L)

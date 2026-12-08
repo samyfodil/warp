@@ -163,6 +163,7 @@ func (r *Runtime) adopt(dst, src Value) {
 		r.heap.SetInternal(uint32(src.Payload), 0)
 		if old != 0 {
 			r.releaseCell(mem.Ref(old))
+			r.leftBehind(mem.Ref(old))
 		}
 	default:
 		copy(r.m.Body(mem.Ref(dst.Payload))[:16], r.m.Body(mem.Ref(src.Payload))[:16])

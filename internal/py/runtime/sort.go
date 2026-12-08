@@ -61,9 +61,12 @@ func (r *Runtime) sortClose(run *sortRun, items []Value, err error) (Value, erro
 		}
 		return r.newList(items)
 	}
-	modified := r.listItems(run.ref) != mem.Ref(run.empty) || r.listLen(run.ref) != 0
+	cur := r.listItems(run.ref)
+	modified := cur != mem.Ref(run.empty) || r.listLen(run.ref) != 0
 	r.heap.SetInternal(uint32(run.ref), uint32(run.orig))
 	r.m.Unpin(run.orig)
+	r.releaseCell(cur)
+	r.leftBehind(cur)
 	for i, x := range items {
 		r.listSet(run.ref, i, x)
 	}

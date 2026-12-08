@@ -191,6 +191,10 @@ The 12-04 review's list, item by item:
   for uncounted values, which lets machine code take containers again in generational mode
   (HdrPyTenureBase retires as a barrier input);
 - weak lists stay weak; detached list storage is never traced; pins don't keep children;
+- storage a container leaves behind for a larger one (a list's growth, a dict's or set's resize or
+  clear, a sort's restore) leaves the remembered set (leftBehind; machine code clears its flag): its
+  slots are stale copies, and a counted value among them that dies may have its cell reused by an
+  immortal object, which the minor marking would mark under the stale kind without tracing it;
 - the unit pass is full-only; Births is not the allocation ledger; young-only CountPrefixed keeps
   longTotal;
 - a separate minor sweep oracle; verify after the minor marking, before the RC rescue.

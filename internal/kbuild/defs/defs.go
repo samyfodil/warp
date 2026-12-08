@@ -49,6 +49,13 @@ func needsBarrier(b *kbuild.B, ref kbuild.V) kbuild.C {
 	return b.Eq(flags, b.Const(uint64(mem.FlagOld)))
 }
 
+// pyLeftBehind takes storage st, which its object just left for another, out of the minor
+// collection's scan of the remembered set by clearing its flag (py/runtime leftBehind): its slots are
+// stale copies, whose counted values may die and their cells be reused.
+func pyLeftBehind(b *kbuild.B, st kbuild.V) {
+	b.Store8(st, 1, b.And(b.Load8(st, 1), b.Const(uint64(^mem.FlagRemembered))))
+}
+
 // isObjectKind is whether kind k is an object's or a function's.
 func isObjectKind(b *kbuild.B, k kbuild.V) kbuild.C {
 	return b.Or2(b.Eq(k, b.Const(value.KindObject)), b.Eq(k, b.Const(value.KindFunction)))

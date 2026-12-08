@@ -171,6 +171,7 @@ func (r *Runtime) listReserve(ref mem.Ref, n int) error {
 		}
 		copy(r.elemSlots(mem.Ref(grown)), r.elemSlots(items)[:mem.SlotSize*l])
 		r.heap.SetInternal(uint32(ref), grown)
+		r.leftBehind(items)
 	}
 	return nil
 }
@@ -545,13 +546,14 @@ func (r *Runtime) tableStore(t uint32, off int, v Value) {
 	*p = v
 }
 
-// retable points the cell that owns ref's table at t, a compaction of it (heap.HtCompactTo), which moved
-// the entries: the old table holds nothing any more.
+// retable points the cell that owns ref's table at t, which took over its entries (heap.HtCompactTo, a
+// clone): the old table is left behind.
 func (r *Runtime) retable(ref mem.Ref, t uint32) {
 	for {
 		in := mem.Ref(r.heap.ObjInternal(uint32(ref)))
 		if r.m.Cell(in).Tag != value.TagObject {
 			r.heap.SetInternal(uint32(ref), t)
+			r.leftBehind(in)
 			return
 		}
 		ref = in

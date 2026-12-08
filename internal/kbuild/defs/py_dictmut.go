@@ -158,7 +158,7 @@ func pyTableRemove(b *kbuild.B, t, ent kbuild.V) {
 // pyDictClear is dict.clear() of an exact dict: every key and value let go of (none may die: a
 // death's __del__ is Go's), the dict left the empty keys, as py/runtime's clear leaves it with a new
 // table: the smallest table emptied in place, a bigger one emptied and replaced by a fresh one of the
-// empty keys, the old one left to the collector.
+// empty keys, the old one left behind (pyLeftBehind) to the collector.
 func pyDictClear(b *kbuild.B) {
 	b.If(b.Ne(b.Argc(), b.Const(1)), b.Decline)
 	t := pyDictTable(b, b.Arg(0))
@@ -181,7 +181,10 @@ func pyDictClear(b *kbuild.B) {
 		pyDropRef(b, b.Load64(ent, 16), b.Load32(ent, 24))
 		pyTableRemove(b, t, ent)
 	})
-	b.IfElse(big, func() { b.Store32(pyDictObj(b, b.Arg(0)), objCell, nt.Get()) }, func() {
+	b.IfElse(big, func() {
+		b.Store32(pyDictObj(b, b.Arg(0)), objCell, nt.Get())
+		pyLeftBehind(b, t)
+	}, func() {
 		pyTableBuckets(b, t)
 		b.Store32(t, cellBody+value.HTUsedOff, b.Const(0))
 		b.Store32(t, cellBody+value.HTSizeOff, b.Const(0))
@@ -320,7 +323,7 @@ func pyKeysBuckets(b *kbuild.B, minsize kbuild.V) kbuild.V {
 // pyDictResize is dictresize of exact dict obj, of table t, to the buckets
 // calculate_log2_keysize(minsize) gives (py/runtime dictResize): the live entries in order in a
 // fresh table, each chained anew, the kind kept, no slots lost; the old table, whose references
-// moved, left to the collector. It answers the new table. A table past pyDictMaxCopy entries
+// moved, left behind (pyLeftBehind) to the collector. It answers the new table. A table past pyDictMaxCopy entries
 // declines, as does no room for the new one, before any write; nothing may decline after it.
 func pyDictResize(b *kbuild.B, obj, t, minsize kbuild.V) kbuild.V {
 	used := b.Load32(t, cellBody+value.HTUsedOff)
@@ -339,6 +342,7 @@ func pyDictResize(b *kbuild.B, obj, t, minsize kbuild.V) kbuild.V {
 	})
 	b.Store32(nt, cellBody+value.HTSizeOff, b.Load32(nt, cellBody+value.HTUsedOff))
 	b.Store32(obj, objCell, nt)
+	pyLeftBehind(b, t)
 	return nt
 }
 
@@ -490,6 +494,7 @@ func pyDictUpdateBy(b *kbuild.B, merge bool) {
 			pyDictGrows(b, obj)
 			ttotal := pyTableTotal(b, sBc, b.Load32(src, cellBody+value.HTDataCapOff))
 			b.Store32(obj, objCell, pyCloneTable(b, src, sUsed, ttotal, pyBlocks(b, ttotal)[0]))
+			pyLeftBehind(b, t)
 			b.AnswerKind(model.KNone, b.Const(0))
 		})
 	}

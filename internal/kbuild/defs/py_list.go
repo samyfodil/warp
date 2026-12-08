@@ -64,6 +64,7 @@ func pyListReserve(b *kbuild.B, obj kbuild.V, store *kbuild.Var, n, need kbuild.
 		copyBytes(b, b.Add(grown, b.Const(pyElemSlots)), b.Add(store.Get(), b.Const(pyElemSlots)), b.Shl(n, 4))
 		pyHoles(b, b.Add(grown, b.Shl(n, 4)), b.Add(grown, b.Shl(nc, 4)))
 		b.Store32(obj, objCell, grown)
+		pyLeftBehind(b, store.Get())
 		store.Set(grown)
 	})
 }

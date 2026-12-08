@@ -9,3 +9,5 @@ ValueError list modified during sort
 10
 RuntimeError key
 10
+ValueError list modified during sort
+0 [1, 2, 3]

@@ -297,6 +297,86 @@ func TestYoungStorageReplaced(t *testing.T) {
 	r.minor()
 }
 
+// Storage a list or dict leaves behind for a larger one leaves the remembered set, in Go and in the
+// kernels: its slots are stale copies, and a counted value that dies has its cell reused, by an object
+// a minor collection would mark under the stale kind without tracing what it holds.
+func TestYoungStorageLeftBehind(t *testing.T) {
+	remembered := func(r *Runtime, c mem.Ref) bool { return r.m.Cell(c).GCFlags&mem.FlagRemembered != 0 }
+	str := func(t *testing.T, r *Runtime, s string) Value {
+		v, err := r.newStr(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, native := range []bool{false, true} {
+		via := map[bool]string{false: "go", true: "kernel"}[native]
+		t.Run("list/"+via, func(t *testing.T) {
+			r, l := youngRuntime(t)
+			if err := r.listAppend(l, str(t, r, "a young string")); err != nil {
+				t.Fatal(err)
+			}
+			old := r.listItems(l)
+			if !remembered(r, old) {
+				t.Fatal("the old storage was not remembered: the test does not reach the case")
+			}
+			for r.listItems(l) == old {
+				var err error
+				if native {
+					_, err = listAppendFn(r, []Value{{Kind: model.KList, Payload: uint64(l)}, None})
+				} else {
+					err = r.listAppend(l, None)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if remembered(r, old) {
+				t.Fatal("the storage the list left behind is still remembered")
+			}
+			r.dropRoots(0)
+			r.minor()
+		})
+		t.Run("dict/"+via, func(t *testing.T) {
+			r, l := youngRuntime(t)
+			dv, err := r.newDict()
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := mem.Ref(dv.Payload)
+			r.listSet(l, 0, dv)
+			if err := r.dictSet(d, str(t, r, "k0"), None); err != nil {
+				t.Fatal(err)
+			}
+			r.dropRoots(0)
+			r.collect(true)
+			old := r.dictEntries(d)
+			if err := r.dictSet(d, str(t, r, "k0"), str(t, r, "a young string")); err != nil {
+				t.Fatal(err)
+			}
+			if !r.m.IsOld(old) || !remembered(r, old) {
+				t.Fatal("the old table was not remembered: the test does not reach the case")
+			}
+			for i := 1; r.dictEntries(d) == old; i++ {
+				k := str(t, r, "k"+strconv.Itoa(i))
+				if native {
+					_, err = dictSetdefaultFn(r, []Value{dv, k, None})
+				} else {
+					err = r.dictSet(d, k, None)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if remembered(r, old) {
+				t.Fatal("the table the dict left behind is still remembered")
+			}
+			r.dropRoots(0)
+			r.minor()
+		})
+	}
+}
+
 // Programs whose stores reach old cells through the kernels' Go entry and the generators' parking
 // keep what they stored, every minor collection checked. A sort's full collections keep its old list
 // storage by a pin, and the storage is still old when the list takes it back.
