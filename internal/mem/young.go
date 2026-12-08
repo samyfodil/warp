@@ -20,13 +20,14 @@ import (
 // bump in an allocation buffer Go installed (installLAB records it) or at the frontier (past the
 // frontier the last collection left), and pop the arena's free lists, which hold only blocks of that
 // memory: what inline code freed and what Go freed of its young cells since the last collection, the
-// remainders of blocks Go handed out, and the runs a minor sweep freed there of their classes. Go
+// remainders of blocks Go handed out, and the runs of their classes a minor sweep listed (freeRun). Go
 // makes young memory of a block it lists there from elsewhere: an old cell's it frees, and those it
 // moves from its own lists (refillArena). So a free block of a list's class in the young memory is on
 // that list, and a minor collection rebuilds the lists: it joins such a block to the dead cells around
-// it and lists each run of a list's class again, as young memory (sweepSpan). Go puts every other
-// block on its own lists (freePushGo), whose takes it records. A young cell is unmarked, so a free of one, inline or Go's, leaves no mark behind; inline code frees
-// only a cell whose header has no flag, so no old, pinned or demoted one.
+// it and lists the first refillBlocks runs of each list's class again, as young memory (sweepSpan).
+// Go puts every other block on its own lists (freePushGo), whose takes it records. A young cell is
+// unmarked, so a free of one, inline or Go's, leaves no mark behind; inline code frees only a cell
+// whose header has no flag, so no old, pinned or demoted one.
 
 // span is a range of heap offsets [lo, hi) that starts at a block.
 type span struct{ lo, hi uintptr }
@@ -147,6 +148,7 @@ func (m *Memory) SweepMinor() {
 	m.allocsSinceSweep = 0
 	m.retireLAB()
 	m.clearArenaFree() // sweepSpan rebuilds them
+	clear(m.listed[:])
 	liveBefore := m.liveHeap()
 	m.promoteDemoted()
 	keep := m.keepBuf[:0]

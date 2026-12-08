@@ -309,8 +309,11 @@ func (m *Memory) resetLarge() {
 // block the last sweep made, which a whole cycle left free, gives its pages back; one the program
 // reuses at once keeps them, as Go's scavenger keeps what the heap will soon use again. The tail's
 // pages are trimTail's. A sweep that reduces memory gives back the pages of every run, the tail's too.
-// In generational mode a run goes on Go's lists, but a minor sweep puts one of an arena free list's
-// class there and reports it: it stays young memory (sweepSpan), which the inline allocators take.
+// In generational mode a run goes on Go's lists, but a minor sweep puts the first refillBlocks runs
+// of each arena free list's class there, as many as refillArena moves, and reports them: they stay
+// young memory (sweepSpan), which the inline allocators take and each minor sweep walks again. Every
+// run listed so stayed young until a cell of its size took it, and runs of sizes the program seldom
+// makes piled up there: a Django server's minor sweeps walked 75 MB of them, a quarter of its time.
 func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 	if end == start {
 		return false
@@ -341,7 +344,8 @@ func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 	switch {
 	case !m.generational:
 		m.freePush(sz, Ref(start))
-	case m.minor && m.arenaHead(int(sz>>3)) != 0:
+	case m.minor && m.arenaHead(int(sz>>3)) != 0 && m.listed[sz>>3-FreeArenaMin] < refillBlocks:
+		m.listed[sz>>3-FreeArenaMin]++
 		m.freePush(sz, Ref(start))
 		listed = true
 	default:

@@ -249,9 +249,10 @@ type Memory struct {
 	generational bool
 	minor        bool
 	young        []uint64
-	youngTmp     []uint64 // sortSpans' buffer
-	youngOut     []span   // youngSpans' answer, good for one collection
-	keepBuf      []span   // a collection's young cells that live unmarked, until endCycle takes them
+	youngTmp     []uint64                               // sortSpans' buffer
+	youngOut     []span                                 // youngSpans' answer, good for one collection
+	keepBuf      []span                                 // a collection's young cells that live unmarked, until endCycle takes them
+	listed       [FreeArenaMax - FreeArenaMin + 1]uint8 // the runs a minor sweep put on each arena list (freeRun)
 	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
@@ -1041,7 +1042,7 @@ func (m *Memory) freePopExact(sz uint32) (Ref, bool) {
 	return 0, false
 }
 
-// refillBlocks is the most blocks refillArena moves at a time.
+// refillBlocks is the most blocks refillArena moves at a time, and a minor sweep lists of a class.
 const refillBlocks = 64
 
 // refillArena moves blocks of class g from Go's list to the arena's when that is empty, in

@@ -766,6 +766,63 @@ func TestMinorSweepJoinsFreeBlocks(t *testing.T) {
 	}
 }
 
+// A minor sweep lists refillBlocks runs of a class on the arena's list, as young memory, and the rest
+// on Go's, outside it: the next minor sweep walks only those it listed, and allocation still takes
+// every run, Go's list refilling the arena's.
+//
+// Ablate: freeRun lists every run of an arena list's class (its m.listed bound).
+func TestMinorSweepListsRunsBounded(t *testing.T) {
+	m := New(1<<22, 1<<12)
+	m.SetCellPrefix()
+	m.SetGenerational(true)
+	if err := m.SetBirthLog(5); err != nil {
+		t.Fatal(err)
+	}
+	const total, runs = 8 + 32, 3 * refillBlocks
+	g := total / 8
+	var live, dead []Ref
+	for range runs {
+		live = append(live, mustAlloc(t, m, 7, 24))
+		dead = append(dead, mustAlloc(t, m, 7, 24))
+	}
+	live = append(live, mustAlloc(t, m, 7, 24))
+	m.BeginMinor()
+	for _, r := range live {
+		m.TryMark(r)
+	}
+	m.SweepMinor()
+	var arena []Ref
+	for b := *m.u32At(m.arenaHead(g)); b != 0; b = *m.u32At(uintptr(b) + FreeLinkOff) {
+		arena = append(arena, Ref(b))
+	}
+	if len(arena) != refillBlocks || len(m.free[g]) != runs-refillBlocks {
+		t.Fatalf("the arena's list holds %d runs and Go's %d, want %d and %d", len(arena), len(m.free[g]), refillBlocks, runs-refillBlocks)
+	}
+	spans := m.youngSpans()
+	young := func(b Ref) bool {
+		return slices.ContainsFunc(spans, func(s span) bool { return s.lo <= uintptr(b) && uintptr(b)+total <= s.hi })
+	}
+	for _, b := range arena {
+		if !young(b) {
+			t.Fatalf("run %d on the arena's list is not young memory", b)
+		}
+	}
+	for _, b := range m.free[g] {
+		if young(b) {
+			t.Fatalf("run %d on Go's list is young memory", b)
+		}
+	}
+	frontier := m.heapNext()
+	for range runs {
+		if r := mustAlloc(t, m, 7, 24); !slices.Contains(dead, r) {
+			t.Fatalf("alloc got %d, not a dead cell's run", r)
+		}
+	}
+	if m.heapNext() != frontier || len(m.free[g]) != 0 {
+		t.Fatalf("frontier %d (was %d), Go's list %d runs: the runs were not all taken", m.heapNext(), frontier, len(m.free[g]))
+	}
+}
+
 // sortSpans orders packed spans by their starts, small lists and large, starts that share bytes and
 // starts that do not.
 func TestSortSpans(t *testing.T) {
