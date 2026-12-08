@@ -2879,15 +2879,17 @@ func (vm *VM) StringUnits(dst []uint16, v value.Value) ([]uint16, error) {
 // StringFromUTF8 is a new string holding the UTF-8 bytes b, copied straight into an arena cell (b
 // may view the arena), an ill-formed sequence decoded as U+FFFD (wtf8.AppendValidUTF8).
 func (vm *VM) StringFromUTF8(b []byte) (value.Value, error) {
-	if !utf8.Valid(b) {
-		b = wtf8.AppendValidUTF8(make([]byte, 0, len(b)+8), b)
-	}
 	s := unsafe.String(unsafe.SliceData(b), len(b)) // copied, not kept
+	ascii := wtf8.IsASCII(s)
+	if !ascii && !utf8.Valid(b) {
+		b = wtf8.AppendValidUTF8(make([]byte, 0, len(b)+8), b)
+		s = unsafe.String(unsafe.SliceData(b), len(b))
+	}
 	ref, err := vm.mem.AllocString(tagString, s, uint32(len(s)))
 	if err != nil {
 		return value.Undefined, err
 	}
-	vm.heap.SetStrASCII(uint32(ref), wtf8.IsASCII(s))
+	vm.heap.SetStrASCII(uint32(ref), ascii)
 	return value.NewString(ref), nil
 }
 
