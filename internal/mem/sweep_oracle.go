@@ -74,8 +74,29 @@ func (m *Memory) cloneForOracle() *Memory {
 	c.remembered = slices.Clone(m.remembered)
 	c.young = slices.Clone(m.young)
 	c.youngGo = slices.Clone(m.youngGo)
+	c.demoted = slices.Clone(m.demoted)
 	c.youngTmp, c.youngOut, c.keepBuf = nil, nil, nil
 	return &c
+}
+
+// promoteYoungWalk is promoteYoung by a walk of every block of the young memory, kept as its oracle.
+func (m *Memory) promoteYoungWalk() []span {
+	var keep []span
+	for _, s := range m.youngSpans() {
+		for off := s.lo; off < s.hi; {
+			ref, h, next := m.blockAt(off)
+			switch {
+			case h.Tag == TagFree:
+			case m.IsMarked(ref):
+				h.GCFlags |= FlagOld
+			case m.IsPinned(ref):
+				keep = append(keep, span{off, next})
+			}
+			off = next
+		}
+	}
+	m.promoteDemoted()
+	return keep
 }
 
 // sweepYoungWalk is sweepYoung by a walk of every block of the young memory, kept as its oracle.

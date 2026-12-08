@@ -61,9 +61,11 @@ mode, old means marked. Otherwise, old means it lies in the sealed prefix.
 
 Where the invariant is kept:
 
-- **Collection end, both kinds.** After the marking and before the sweep, `promoteYoung` walks the
-  young spans and sets FlagOld on each marked cell. A minor sweep already visits those cells
-  (sweepYoung's marked arm). A full collection walks them once before mem.Sweep. Old cells that
+- **Collection end, both kinds.** After the marking and before the sweep, FlagOld is set on each
+  marked cell of the young spans. A minor sweep already visits those cells (sweepYoung's marked
+  arm). A full collection finds them once before mem.Sweep (`promoteYoung`), by the mark bitmap as
+  the minor sweep does: walking every young block's header made a Next.js server's full sweeps in
+  generational mode take twice as long as in the default mode (7.3 against 3.7 ms). Old cells that
   survive already carry the bit. Old cells that die are freed: a free block's header is rewritten,
   and every birth writes a whole header with GCFlags 0.
 - **Tenure.** It walks the sealed prefix once and sets FlagOld on every live cell.
@@ -248,7 +250,11 @@ more:
   allocated, not the survivors: 8% of the CPU at 8 MB. Since 12-08 it finds the survivors in the
   mark and pin bitmaps, as the full sweep does (sweepYoung), and reads only their headers. What is
   left follows the number of young spans: the holes full collections left between old cells, each
-  one span and one run (about 20000 a minor collection on the Django server).
+  one span and one run (about 20000 a minor collection on the Django server). At 64 MB the Next.js
+  server's minor collection keeps 20000 cells and frees 16000 runs over 27000 spans: 4.6 ms on M4,
+  0.95 of it marking and 3.5 sweeping (0.5 sorting the spans, 0.5 the Go-listed blocks). A run no
+  longer reads its first header, a dead cell's that nothing read since its birth, unless it may
+  give pages back (12-08, 0.37 ms less).
 - **Promotion in place.** Survivors stay where they were allocated, and the holes between them are
   what the allocation buffer refills from. At 8 MB the buffers averaged 2.2 KB, against 19 KB
   between full collections, so the inline allocators missed into Go ten times as often (2.7M

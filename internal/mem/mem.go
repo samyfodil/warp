@@ -263,6 +263,7 @@ type Memory struct {
 	keepBuf      []span                                 // a collection's young cells that live unmarked, until endCycle takes them
 	listed       [FreeArenaMax - FreeArenaMin + 1]uint8 // the runs a minor sweep put on each arena list (freeRun)
 	youngGo      []Ref                                  // the young memory's blocks Go's lists took since the last collection (pushYoung)
+	youngGoOut   []span                                 // youngGoBlocks' answer, good for one collection
 	demoted      []Ref
 	frontierAtGC uintptr
 	whole        [1]span // collectedSpans' answer outside a minor collection
@@ -430,7 +431,7 @@ func (m *Memory) Release() {
 	m.free = nil
 	clear(m.freeLarge[:])
 	m.goFree = 0
-	m.births, m.remembered, m.young, m.youngGo = nil, nil, nil, nil
+	m.births, m.remembered, m.young, m.youngGo, m.youngGoOut = nil, nil, nil, nil, nil
 	m.released = true
 }
 

@@ -2,8 +2,10 @@ package mem
 
 import (
 	"encoding/binary"
+	"fmt"
 	"math/bits"
 	"os"
+	"slices"
 )
 
 // Mark records the heap cell at ref as live by setting its bit in the mark bitmap (markBits) — off-cell,
@@ -256,14 +258,18 @@ func (m *Memory) Sweep() {
 	m.retireLAB()              // the scan needs the buffer's unallocated bytes sealed; the tail is the buffer again
 	liveBefore := m.liveHeap() // for the pacing decision at the end (the buffer is retired: this is heapNext-based)
 	m.markHi = m.heapNext()    // no cell, so no mark, lies at or above the retired frontier
-	var keep []span
-	if m.generational {
-		m.markPinnedOld()
-		keep = m.promoteYoung()
-	}
 	var oracle *Memory
 	if sweepOracle {
 		oracle = m.cloneForOracle()
+	}
+	var keep, want []span
+	if m.generational {
+		m.markPinnedOld()
+		keep = m.promoteYoung()
+		if oracle != nil {
+			oracle.markPinnedOld()
+			want = oracle.promoteYoungWalk()
+		}
 	}
 	m.resetFreeList()
 	m.sweepBitmap()
@@ -272,6 +278,9 @@ func (m *Memory) Sweep() {
 		oracle.sweepHeaderWalk()
 		if msg := m.diffSweep(oracle); msg != "" {
 			panic("mem: bitmap sweep diverged from the header-walk oracle: " + msg)
+		}
+		if !slices.Equal(keep, want) {
+			panic(fmt.Sprintf("mem: a full sweep kept %v young, the header-walk oracle %v", keep, want))
 		}
 	}
 	m.minor = false
@@ -303,7 +312,7 @@ func (m *Memory) resetLarge() {
 
 // freeRun returns the gap [start, end) between live cells to the allocator: a run that abuts heapNext
 // shrinks the frontier (unless noShrink), any other becomes ONE TagFree cell on the free-list. Only the
-// run's first header is read and written; the dead cells inside it are never read. A run that is the
+// run's first header is written; the dead cells inside it are never read. A run that is the
 // block the last sweep made, which a whole cycle left free, gives its pages back; one the program
 // reuses at once keeps them, as Go's scavenger keeps what the heap will soon use again. The tail's
 // pages are trimTail's. A sweep that reduces memory gives back the pages of every run, the tail's too.
@@ -316,7 +325,13 @@ func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 	if end == start {
 		return false
 	}
-	was := *m.cellAt(start)
+	// Only a run that may give pages back reads its first header, a dead cell's that nothing has read
+	// since it was handed out: the flag it keeps is releasePages' alone.
+	mayRelease := m.reduceMemory || end-start >= releaseMin
+	var was CellHeader
+	if mayRelease {
+		was = *m.cellAt(start)
+	}
 	if m.sweepPoison {
 		for i := start; i < end; i++ {
 			m.mem[i] = 0xA5
@@ -331,7 +346,7 @@ func (m *Memory) freeRun(start, end uintptr) (listed bool) {
 	}
 	sz := uint32(end - start)
 	flags := flagSwept
-	idle := was.Tag == TagFree && was.Size == sz && was.GCFlags&flagSwept != 0
+	idle := mayRelease && was.Tag == TagFree && was.Size == sz && was.GCFlags&flagSwept != 0
 	if idle {
 		flags |= was.GCFlags & flagReleased
 	}
