@@ -112,6 +112,14 @@ func (t *Tracer) Finish() {
 // DropWork empties the work stack of a mark that is abandoned.
 func (t *Tracer) DropWork() { t.buf = t.buf[:0] }
 
+// SetAside gives a walk of the heap graph (Sink) a work stack of its own and returns the func that
+// puts the old one back: an incremental mark under way keeps the cells it scheduled for its steps.
+func (t *Tracer) SetAside() (restore func()) {
+	buf := t.buf
+	t.buf = nil
+	return func() { t.buf = buf }
+}
+
 // Step scans scheduled cells until it has marked budget bytes or none is left, and reports whether
 // none is. A scan's bytes are the scanned cell's and those of the cells it marked whole (an object's
 // elements, extension blocks and hash index, strings, a container's storage), which are made old as

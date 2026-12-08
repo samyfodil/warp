@@ -110,16 +110,20 @@ func (vm *VM) HeapGraph(numbers bool) (*HeapGraph, error) {
 	if b.kPrototype, err = vm.internPropKey("prototype"); err != nil {
 		return nil, err
 	}
+	// The walk and its root list mark what they visit. The marks are put back as they were: in
+	// generational mode they are the old cells, which the next collection needs, and an incremental
+	// mark under way keeps its own, and the cells it scheduled for its steps (SetAside).
+	vm.flushHost()
+	pre := vm.mem.SaveMarks()
+	defer vm.mem.RestoreMarks(pre)
+	t := &vm.tracer
+	defer t.SetAside()()
+	defer func() { vm.gcLowered = nil }()
 	roots, err := vm.graphRoots()
 	if err != nil {
 		return nil, err
 	}
-	// The walk marks what it visits. In generational mode the marks are the old cells, which the next
-	// collection needs as they were.
-	pre := vm.mem.SaveMarks()
 	vm.mem.ClearMarks()
-	defer vm.mem.RestoreMarks(pre)
-	t := &vm.tracer
 	t.Sink = func(v value.Value) { b.children = append(b.children, v) }
 	defer func() { t.Sink = nil }()
 
