@@ -55,15 +55,49 @@ func (m *Memory) FullDue() bool { return m.fullDue }
 
 // pace sets the next collection after one that left liveAfter, whose trigger finishSweep set. A
 // minor collection's cost follows what was allocated since the last one, so the next comes a young
-// budget later; the trigger a full collection sets is the next full one's (fullAt), which the old
-// cells' growth reaches. The next collection is a full one when the heap has no young budget's room
-// before it: fullAt, the watermark or the room for large cells comes first.
+// budget later. The next full one comes once the old cells grew past what the last full one left by
+// their allowance (oldAllowance), or at the trigger the full one set, whichever is first (fullAt): a
+// minor collection makes old whatever it finds live, the working set of what the program was in the
+// middle of, which soon dies old, where only a full collection frees it. A Django server's minor
+// collections made 190 KB old each, and with the heap controller's factor of 4 its old cells grew
+// from 19 to 68 MB before a full one, one every 30000 requests; with the allowance a full one comes
+// every 5000, and the server held 100 MB less for the same CPU. The next collection is a full one
+// when the heap has no young budget's room before fullAt, the watermark or the room for large cells.
 func (m *Memory) pace(liveAfter uintptr, minor bool) {
 	if !minor {
-		m.fullAt = m.gcNextAt
+		if m.fullDue && m.fullLive != 0 {
+			m.gradeOld(liveAfter)
+		}
+		m.fullLive = liveAfter
+		m.fullAt = min(m.gcNextAt, liveAfter+m.oldAllowance(liveAfter)+youngBudget)
 	}
 	m.gcNextAt = min(m.gcNextAt, liveAfter+youngBudget, max(m.fullAt, liveAfter))
 	m.fullDue = m.gcNextAt < liveAfter+youngBudget
+}
+
+// oldShiftMax is the most times gradeOld doubles the old cells' allowance: to four times what is
+// live, the heap controller's largest factor.
+const oldShiftMax = 3
+
+// oldAllowance is how far the old cells may grow past live, what a full collection left, before the
+// next full one: half of it, doubled oldShift times, and at least half a young budget. CPython
+// collects its oldest generation once a quarter more is long-lived; a quarter here ran twice the full
+// collections of a half for the same CPU on the Django server, and the doublings its full collections
+// earned while the server started up left a heap half again as large (77 MB, 51 MB with a half).
+func (m *Memory) oldAllowance(live uintptr) uintptr {
+	return max(live>>1<<m.oldShift, youngBudget/2)
+}
+
+// gradeOld sets the old cells' allowance by the full collection it brought on, which left liveAfter:
+// when at least half of the allowance's growth lived, the old cells were growing, not dying (a program
+// building its data), and the allowance doubles, so such a program does not pay a full collection for
+// each quarter its heap grows; when most of it died, it is a quarter again.
+func (m *Memory) gradeOld(liveAfter uintptr) {
+	if 2*(liveAfter-min(liveAfter, m.fullLive)) >= m.oldAllowance(m.fullLive) {
+		m.oldShift = min(m.oldShift+1, oldShiftMax)
+	} else {
+		m.oldShift = 0
+	}
 }
 
 // IsOld reports whether ref is an old cell: in the sealed prefix, or marked in generational mode.

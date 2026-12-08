@@ -206,9 +206,13 @@ type Memory struct {
 	gcHiWater uintptr // precomputed heap-used watermark (cap - cap/4) that triggers a collect; see HeapPressure
 	gcNextAt  uintptr // the ACTUAL trigger level: gcHiWater, raised by Sweep to buy headroom (see Sweep's pacing note)
 	// In generational mode, fullAt is the trigger the last full collection set, and fullDue says a
-	// minor collection since left more live than that (FullDue).
-	fullAt  uintptr
-	fullDue bool
+	// minor collection since left more live than that (FullDue). fullLive is what that full
+	// collection left live, and oldShift how far the old cells' allowance past it is doubled
+	// (oldAllowance).
+	fullAt   uintptr
+	fullDue  bool
+	fullLive uintptr
+	oldShift uint8
 	// The heap controller's measurements (heapcontrol.go): when the collection under way began, when
 	// the last one ended and what it left live, and the collector's and the mutator's speeds.
 	gcBegan, gcEnded  int64

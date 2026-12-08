@@ -567,44 +567,63 @@ func TestGenerationalForgetAndUnkept(t *testing.T) {
 	}
 }
 
+// paceWorld is a generational memory of 1 KB cells whose collections mark the cells it keeps.
+type paceWorld struct {
+	t    *testing.T
+	m    *Memory
+	keep []Ref
+}
+
+func newPaceWorld(t *testing.T) *paceWorld {
+	m := New(64<<20, 1<<12)
+	m.SetGenerational(true)
+	return &paceWorld{t: t, m: m}
+}
+
+func (w *paceWorld) alloc(bytes int) []Ref {
+	var refs []Ref
+	for range bytes / 1024 {
+		ref, err := w.m.Alloc(1, 1024-CellHeaderSize)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		refs = append(refs, ref)
+	}
+	return refs
+}
+
+// collect runs a collection, minor or full, that marks the kept cells and extra, and returns what it
+// left live.
+func (w *paceWorld) collect(minor bool, extra ...Ref) uintptr {
+	if minor {
+		w.m.BeginMinor()
+	} else {
+		w.m.BeginCollection()
+	}
+	for _, ref := range append(w.keep, extra...) {
+		w.m.Mark(ref)
+	}
+	if minor {
+		w.m.SweepMinor()
+	} else {
+		w.m.Sweep()
+	}
+	return w.m.liveHeap()
+}
+
 // After a full collection the next one comes a young budget later and is minor; minor collections
-// follow each young budget until what they leave live has no young budget's room before the trigger
-// the full collection set, and then a full one is due, which sets the next such trigger.
+// follow each young budget until the old cells grew past what the full one left by their allowance,
+// half of it, and then a full one is due. Its old cells had all lived, so the next allowance is
+// twice as large.
 func TestGenerationalPacing(t *testing.T) {
 	defer SetYoungBudgetForTest(64 << 10)()
 	defer SetGrowingFactorForTest(2)()
-	m := New(64<<20, 1<<12)
-	m.SetGenerational(true)
-	var keep []Ref
-	alloc := func(bytes int) {
-		for range bytes / 1024 {
-			ref, err := m.Alloc(1, 1024-CellHeaderSize)
-			if err != nil {
-				t.Fatal(err)
-			}
-			keep = append(keep, ref)
-		}
-	}
-	collect := func(minor bool) uintptr {
-		if minor {
-			m.BeginMinor()
-		} else {
-			m.BeginCollection()
-		}
-		for _, ref := range keep {
-			m.Mark(ref)
-		}
-		if minor {
-			m.SweepMinor()
-		} else {
-			m.Sweep()
-		}
-		return m.liveHeap()
-	}
-	alloc(1 << 20)
-	live := collect(false)
+	w := newPaceWorld(t)
+	m := w.m
+	w.keep = w.alloc(1 << 20)
+	live := w.collect(false)
 	fullAt := m.fullAt
-	if fullAt < 2*live-live/8 || m.gcNextAt != live+64<<10 || m.FullDue() {
+	if fullAt != live+live>>1+64<<10 || m.gcNextAt != live+64<<10 || m.FullDue() {
 		t.Fatalf("after a full collection that left %d live: next %d, full at %d, full due %v", live, m.gcNextAt, fullAt, m.FullDue())
 	}
 	minors := 0
@@ -612,18 +631,81 @@ func TestGenerationalPacing(t *testing.T) {
 		if minors++; minors > 64 {
 			t.Fatalf("no full collection due after %d minor ones (live %d, full at %d)", minors, live, fullAt)
 		}
-		alloc(64 << 10)
-		live = collect(true)
+		w.keep = append(w.keep, w.alloc(64<<10)...)
+		live = w.collect(true)
 		if want := min(live+64<<10, fullAt); m.gcNextAt != want {
 			t.Fatalf("minor collection %d left %d live: next %d, want %d", minors, live, m.gcNextAt, want)
 		}
 	}
-	if live+64<<10 <= fullAt || minors < 8 {
+	if live+64<<10 <= fullAt || minors < 4 {
 		t.Fatalf("a full collection due after %d minor ones, which left %d live of the %d the full one allows", minors, live, fullAt)
 	}
-	live = collect(false)
-	if m.FullDue() || m.fullAt <= fullAt || m.gcNextAt != live+64<<10 {
-		t.Fatalf("after the second full collection (%d live): next %d, full at %d (was %d), full due %v", live, m.gcNextAt, m.fullAt, fullAt, m.FullDue())
+	live = w.collect(false)
+	if m.FullDue() || m.oldShift != 1 || m.fullAt != live+live>>1<<1+64<<10 || m.gcNextAt != live+64<<10 {
+		t.Fatalf("after the second full collection (%d live): next %d, full at %d (was %d), shift %d, full due %v", live, m.gcNextAt, m.fullAt, fullAt, m.oldShift, m.FullDue())
+	}
+}
+
+// Cells a minor collection finds live and that die old soon after (a request's working set) are
+// freed by a full collection once the old cells grew by half what the last full one left, not when
+// the heap controller's factor is reached.
+//
+// Ablate: pace sets fullAt to the controller's trigger alone (m.fullAt = m.gcNextAt).
+func TestOldGarbageBounded(t *testing.T) {
+	defer SetYoungBudgetForTest(64 << 10)()
+	defer SetGrowingFactorForTest(4)()
+	w := newPaceWorld(t)
+	m := w.m
+	w.keep = w.alloc(1 << 20)
+	base := w.collect(false)
+	fulls := 0
+	for i := 0; fulls < 3; i++ {
+		if i > 1000 {
+			t.Fatalf("%d full collections in %d", fulls, i)
+		}
+		young := w.alloc(64 << 10)
+		minor := !m.FullDue()
+		live := w.collect(minor, young[:16]...)
+		if live > base+base>>1+2*64<<10 {
+			t.Fatalf("collection %d (minor %v) left %d live of %d kept: old garbage past its allowance", i, minor, live, base)
+		}
+		if !minor {
+			fulls++
+			if live > base+16<<10 {
+				t.Fatalf("full collection %d left %d live, want the %d kept", fulls, live, base)
+			}
+		}
+	}
+	if m.oldShift != 0 {
+		t.Fatalf("allowance doubled %d times though the old cells died", m.oldShift)
+	}
+}
+
+// A program whose old cells all live (one building its data) pays few full collections: each one
+// that finds its old cells lived doubles the next allowance, so their marking adds to under one and a
+// half times the final heap (1.3 measured), not a geometric sum of halves (2.1).
+//
+// Ablate: gradeOld never doubles the allowance.
+func TestLoadPhaseFulls(t *testing.T) {
+	defer SetYoungBudgetForTest(256 << 10)()
+	defer SetGrowingFactorForTest(4)()
+	w := newPaceWorld(t)
+	m := w.m
+	w.keep = w.alloc(1 << 20)
+	w.collect(false)
+	var marked uintptr
+	fulls := 0
+	for m.liveHeap() < 16<<20 {
+		w.keep = append(w.keep, w.alloc(256<<10)...)
+		minor := !m.FullDue()
+		if !minor {
+			fulls++
+			marked += m.liveHeap()
+		}
+		w.collect(minor)
+	}
+	if live := m.liveHeap(); 2*marked > 3*live {
+		t.Fatalf("%d full collections marked %d bytes to grow the heap to %d", fulls, marked, live)
 	}
 }
 
