@@ -165,7 +165,13 @@ collection freed although it was reachable is read as garbage rather than as its
   a minor collection that keeps every old cell, which is correct.
 - **SharedArrayBuffer / external buffer census.** The census is taken during the marking, and a
   minor marking does not visit old buffers. A store held only by an old cell would be released.
-  Reconcile (sabReconcile, extReconcile) therefore runs only after a full collection.
+  Reconcile (sabReconcile, extReconcile) therefore runs only after a full collection. A buffer
+  that dies young gives its store back only at the next full collection, and its cell is small, so
+  the memory held outside the arena counts toward a full collection as V8's external memory does
+  (mem/external.go): once it has grown by 64 MB since the last full collection (V8's
+  kExternalAllocationSoftLimit), the next collection is a whole one and due at once. Without it a
+  loop of SharedArrayBuffers held all of them, in the default mode too, whose arena barely grew
+  (TestExternalMemoryCollects).
 - The startup tenure is kept in generational mode for JS. Its prefix carries FlagOld, the marker
   skips it (IsTenured), and the young spans all lie above it. A full collection then never re-marks
   the builtin graph. mem lifts the "incompatible with Tenure" panic: Tenure after a full sweep in

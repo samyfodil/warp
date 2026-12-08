@@ -169,6 +169,7 @@ func (vm *VM) sabAdoptCreated(h uint32, s *sabStore) {
 		vm.sabAdopted = map[uint32]*sabStore{}
 	}
 	vm.sabAdopted[h] = s
+	vm.mem.AddExternal(uintptr(len(s.bytes())))
 }
 
 // sabAdopt takes this VM's reference to a handle it did not create (a store handed over from another
@@ -220,9 +221,10 @@ func (vm *VM) sabCensusBegin() {
 // sabReconcile releases `adopted minus census`, every store whose last cell just died. Run after Sweep;
 // collect()'s early-bail paths need no equivalent: no mark means no sweep means nothing died.
 func (vm *VM) sabReconcile() {
-	for h := range vm.sabAdopted {
+	for h, s := range vm.sabAdopted {
 		if _, live := vm.sabCensus[h]; !live {
 			delete(vm.sabAdopted, h)
+			vm.mem.SubExternal(uintptr(len(s.bytes())))
 			sabRelease(h)
 		}
 	}

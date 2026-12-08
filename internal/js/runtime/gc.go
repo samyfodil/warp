@@ -40,10 +40,11 @@ func SetGenerationalForTest(on, verify bool) (restore func()) {
 
 // minorDue reports whether the next collection is a minor one: in generational mode, until the
 // memory says a full one is due, or all but every stressFullEvery-th under the stress option, and
-// never while reducing memory or asked for a full one (gcFull).
+// never while reducing memory, asked for a full one (gcFull) or for the memory the buffers hold
+// outside the arena (mem.ExternalDue).
 func (vm *VM) minorDue() bool {
 	switch {
-	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull:
+	case !vm.mem.Generational() || vm.mem.ReducingMemory() || vm.gcFull || vm.mem.ExternalDue():
 		return false
 	case vm.mem.GCStress():
 		return vm.gcCycles%stressFullEvery != stressFullEvery-1
@@ -59,11 +60,12 @@ func (vm *VM) collect() {
 	}
 	// An incremental mark (docs/83, incremental.go): the pressure asks for its start or its next step
 	// until its work is done or the collection's own trigger comes; then this collection is its final
-	// pause. A collection asked for in full, or reducing memory, drops it and marks afresh: it frees
-	// what died since the mark began. In generational mode a mark begins only where a full collection
-	// would run. A lazy sweep under way (mem.SweepStep) is stepped the same way, and a collection
-	// finishes it as it begins.
-	whole := vm.gcFull || vm.mem.ReducingMemory()
+	// pause. A collection asked for in full, reducing memory or for the memory the buffers hold outside
+	// the arena (rare: one per 64 MB it grows) drops it and marks afresh: it frees what died since the
+	// mark began. In generational mode a mark begins only where a full collection would run. A lazy
+	// sweep under way (mem.SweepStep) is stepped the same way, and a collection finishes it as it
+	// begins.
+	whole := vm.gcFull || vm.mem.ReducingMemory() || vm.mem.ExternalDue()
 	if vm.mem.Sweeping() && !whole && (!vm.mem.SweepStep() || !vm.mem.HeapPressure()) {
 		return
 	}
@@ -157,6 +159,7 @@ func (vm *VM) collect() {
 	if !minor {
 		vm.sabReconcile()
 		vm.extReconcile()
+		vm.mem.ExternalCollected()
 	}
 	vm.publishSweepGen() // refresh the ext-slot IC sweepGen guard
 	vm.gcLowered = nil

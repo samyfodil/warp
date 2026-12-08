@@ -241,6 +241,10 @@ type Memory struct {
 	birthTag          [256]bool
 	births            []Ref // the cells of a tracked tag born since ResetBirths (SetBirthTags)
 
+	// external is the memory the cells hold outside the arena, externalBase what of it the last full
+	// collection left (external.go).
+	external, externalBase uintptr
+
 	// roomBlack is a Room opened while allocation is black (CloseRoom): the inline allocators bump
 	// from roomStart, the free lists' heads kept in roomHeads.
 	roomBlack bool
@@ -1496,11 +1500,12 @@ func (m *Memory) Spaces() []Space {
 func (m *Memory) Cap() uintptr { return m.cap }
 
 // HeapPressure reports whether the runtime should collect garbage at its next safe point: usage has
-// reached 3/4 of the cap (or stress mode forces it). The VM polls this between bytecode instructions —
+// reached the trigger, the memory held outside the arena asks for a full collection (ExternalDue),
+// or stress mode forces it. The VM polls this between bytecode instructions —
 // collection must not run mid-instruction, where a freshly-allocated cell may live only in a Go local.
 // It is checked at every op, so it is one heap-used compare against a precomputed watermark.
 func (m *Memory) HeapPressure() bool {
-	return m.gcStress || m.heldHeap() >= m.gcNextAt && m.livePressure()
+	return m.gcStress || m.ExternalDue() || m.heldHeap() >= m.gcNextAt && m.livePressure()
 }
 
 func (m *Memory) livePressure() bool { return m.liveHeap() >= m.gcNextAt }

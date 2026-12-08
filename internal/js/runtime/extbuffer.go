@@ -38,6 +38,7 @@ func (vm *VM) NewExternalArrayBuffer(data []byte) (value.Value, error) {
 	h := vm.extNext
 	vm.extNext++
 	vm.extStores[h] = data
+	vm.mem.AddExternal(uintptr(len(data)))
 	vm.writeU32(c, value.ABFlagsOff, value.ABExternal)
 	vm.writeU32(c, value.ABMaxByteLenOff, uint32(len(data)))
 	vm.writeU32(c, value.ABHandleOff, h)
@@ -75,7 +76,9 @@ func (vm *VM) DetachExternalArrayBuffer(buf value.Value) error {
 	}
 	vm.writeU32(ab, value.ABFlagsOff, vm.readU32(ab, value.ABFlagsOff)|value.ABDetached)
 	vm.abSetByteLen(ab, 0)
-	delete(vm.extStores, vm.readU32(ab, value.ABHandleOff))
+	h := vm.readU32(ab, value.ABHandleOff)
+	vm.mem.SubExternal(uintptr(len(vm.extStores[h])))
+	delete(vm.extStores, h)
 	return nil
 }
 
@@ -97,9 +100,10 @@ func (vm *VM) extCensusAdd(abCell uint32) {
 
 // extReconcile drops every store no live cell named this cycle. Run after Sweep, with sabReconcile.
 func (vm *VM) extReconcile() {
-	for h := range vm.extStores {
+	for h, b := range vm.extStores {
 		if _, live := vm.extCensus[h]; !live {
 			delete(vm.extStores, h)
+			vm.mem.SubExternal(uintptr(len(b)))
 		}
 	}
 	clear(vm.extCensus)
