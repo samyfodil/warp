@@ -448,11 +448,11 @@ type reDecoded struct {
 }
 
 // reScratch holds the decoded forms of a subject seen for the first time by an operation that
-// runs no JS while it holds them and releases its subject (test, and the native driver's quick
-// exec): a fresh string per call -- re.test('abc'+i) -- then decodes into reused buffers instead of
-// allocating four Go objects. busy counts the operations holding it; it is rewritten only at zero.
-// Anyone else who meets it through the memo gets an owned copy (reOwnDec), so nothing outlives an
-// operation still pointing into it.
+// releases its subject (test, the native driver's quick exec, replace): a fresh string per call --
+// re.test('abc'+i) -- then decodes into reused buffers instead of allocating four Go objects. busy
+// counts the operations holding it; it is rewritten only at zero, so JS a holder runs (a replacer)
+// decodes its own first-sight subjects elsewhere. Anyone else who meets it through the memo gets an
+// owned copy (reOwnDec), so nothing outlives an operation still pointing into it.
 type reScratch struct {
 	dec    reDecoded
 	in     [2]reInput
@@ -575,8 +575,8 @@ func (vm *VM) newSubject(v value.Value, s string) (*reSubject, error) {
 	return vm.newSubjectMode(v, s, false)
 }
 
-// newSubjectMode is newSubject; scratch says the caller runs no JS while it holds the subject and
-// hands it back with reSubjDone, so a first-sight subject may decode into vm.reScr (see reScratch).
+// newSubjectMode is newSubject; scratch says the caller hands the subject back with reSubjDone, so a
+// first-sight subject may decode into vm.reScr (see reScratch).
 func (vm *VM) newSubjectMode(v value.Value, s string, scratch bool) (*reSubject, error) {
 	var dec *reDecoded
 	if last := &vm.reLastSubj; last.dec != nil && last.bytes == s {
@@ -1432,14 +1432,13 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 	if v, ok, err := vm.reSimpleReplace(this, arg(args, 0), arg(args, 1)); ok || err != nil {
 		return v, err
 	}
-	s, err := vm.reSubjectText(arg(args, 0))
+	// A subject seen first here decodes into the scratch, which a replacer's nested match finds busy
+	// and leaves alone (reScratch).
+	sub, err := vm.reSubjectOfMode(arg(args, 0), true)
 	if err != nil {
 		return value.Undefined, err
 	}
-	sub, err := vm.newSubject(arg(args, 0), s)
-	if err != nil {
-		return value.Undefined, err
-	}
+	defer vm.reSubjDone(sub)
 	units := sub.units
 	repl := arg(args, 1)
 	functional := repl.IsFunction()
