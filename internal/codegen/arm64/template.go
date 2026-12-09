@@ -98,6 +98,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.copy16(regWindow, t.slot(this), t.slot(a))
 	case bytecode.OpLoadFuncObj:
 		t.copyFwd(regWindow, t.slot(fnObj), t.slot(a), false)
+	case bytecode.OpLoadNewTarget:
+		// The frame's new.target metadata slot, which follows the function object's.
+		if fnObj == math.MaxUint16 {
+			t.handoff()
+			break
+		}
+		t.copy16(regWindow, t.slot(fnObj+1), t.slot(a))
 	case bytecode.OpCheckTDZ:
 		t.handoffIfKind(t.slot(a), value.KindMissing)
 	case bytecode.OpTypeof:
@@ -197,6 +204,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchCbz(number, len(t.a.buf))
 		t.a.patchBCond(bigint, len(t.a.buf))
 		t.copy16(regWindow, t.slot(b), t.slot(a))
+	case bytecode.OpNeg:
+		// A Number's negation inline (NaN past it, to be canonical); anything else hands off.
+		kind := t.condKind(b)
+		slow := len(t.a.buf)
+		t.a.emit32(0xB5000000 | uint32(kind)) // cbnz kind: not a Number
+		t.numberTo(0, b)
+		t.a.emit32(0x1E614000) // fneg d0, d0
+		t.numberResult(a, slow)
+		t.handoff()
 	case bytecode.OpInc: // ++ (selector 4) or -- (5)
 		// A Number's ± 1 inline; anything else through the kernel.
 		kind := t.condKind(b)

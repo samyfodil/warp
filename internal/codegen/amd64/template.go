@@ -92,6 +92,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.copy16(0x87, slot(this), slot(a))
 	case bytecode.OpLoadFuncObj:
 		t.copyFwd(0x87, slot(fnObj), slot(a), false)
+	case bytecode.OpLoadNewTarget:
+		// The frame's new.target metadata slot, which follows the function object's.
+		if fnObj == math.MaxUint16 {
+			t.handoff()
+			break
+		}
+		t.copy16(0x87, slot(fnObj+1), slot(a))
 	case bytecode.OpCheckTDZ:
 		t.handoffIfKind(slot(a), value.KindMissing)
 	case bytecode.OpTypeof:
@@ -197,6 +204,18 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x74, jitcore.HandoffLen)           // je past the handoff
 		t.handoff()
 		t.copy16(0x87, slot(b), slot(a))
+	case bytecode.OpNeg:
+		// A Number's negation inline (NaN past it, to be canonical); anything else hands off.
+		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
+		t.a.u32(slot(b))
+		t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
+		slow := t.a.jLongCond(0x85)
+		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b payload]
+		t.a.u32(slot(b) + payloadOff)
+		t.a.emit(0x48, 0x0F, 0xBA, 0xF8, 63)   // btc rax, 63: the sign
+		t.a.emit(0x66, 0x48, 0x0F, 0x6E, 0xC0) // movq xmm0, rax
+		t.numberResult(a, slow)
+		t.handoff()
 	case bytecode.OpInc: // ++ (selector 4) or -- (5)
 		// A Number's ± 1 inline; anything else through the kernel.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
