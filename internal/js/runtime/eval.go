@@ -109,7 +109,7 @@ var (
 	evalCache   = make(map[evalCacheKey]*evalCacheEntry, evalCacheMax)
 )
 
-func (vm *VM) evalCacheGet(key evalCacheKey) (*evalCacheEntry, bool) {
+func evalCacheGet(key evalCacheKey) (*evalCacheEntry, bool) {
 	evalCacheMu.Lock()
 	e, ok := evalCache[key]
 	if ok {
@@ -217,7 +217,7 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 	key := evalCacheKey{src: source, deletable: deletable, name: name, lineOffset: origin.lineOffset,
 		columnOffset: origin.columnOffset, wrapped: origin.wrapped, params: strings.Join(origin.params, ","),
 		extensions: origin.extensions, disabled: vm.disabled}
-	e, ok := vm.evalCacheGet(key)
+	e, ok := evalCacheGet(key)
 	store := origin.store
 	if store == nil {
 		store = vm.unitCache
@@ -863,16 +863,28 @@ func (vm *VM) throwSyntaxError(msg string) (value.Value, error) {
 
 // CompileScriptArtifact parses and compiles source as a Script, with no VM: the artifact can be run
 // by any number of VMs (RunArtifact), each building its own module from it. name is the file name
-// its stack frames report ("<anonymous>" when empty). A syntax or early error is returned as is.
+// its stack frames report ("<anonymous>" when empty). A syntax or early error is returned as is. The
+// unit is the eval cache's, as a named script's is, so compiling the same source again under the
+// same name compiles nothing (V8's compilation cache): the parse is with every feature on.
 func CompileScriptArtifact(name, source string) (*bytecode.Artifact, error) {
-	if name == "" {
-		name = "<anonymous>"
+	key := evalCacheKey{src: source, name: name}
+	if e, ok := evalCacheGet(key); ok {
+		return e.art, nil
 	}
-	prog, err := parser.Parse(name, source)
+	parseName := name
+	if parseName == "" {
+		parseName = "<anonymous>"
+	}
+	prog, err := parser.Parse(parseName, source)
 	if err != nil {
 		return nil, err
 	}
-	return compiler.Compile(prog)
+	a, err := compiler.Compile(prog)
+	if err != nil {
+		return nil, err
+	}
+	evalCachePut(key, &evalCacheEntry{art: a})
+	return a, nil
 }
 
 // RunArtifact runs a Script artifact from CompileScriptArtifact against the global scope, as

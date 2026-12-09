@@ -87,7 +87,7 @@ func hostShadowRealmEvaluate(vm *VM, this value.Value, args []value.Value) (valu
 		return value.Undefined, err
 	}
 	// Parse+compile in the caller realm: a parse error is a caller-realm SyntaxError (NOT wrapped).
-	e, ok := vm.evalCacheGet(evalCacheKey{src: vm.toString(src), disabled: vm.disabled})
+	e, ok := evalCacheGet(evalCacheKey{src: vm.toString(src), disabled: vm.disabled})
 	if !ok {
 		prog, perr := parser.Parse("<ShadowRealm>", vm.toString(src), vm.ParseOptions()...)
 		if perr != nil {

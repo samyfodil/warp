@@ -88,9 +88,8 @@ func TestEvalCacheEviction(t *testing.T) {
 	for i := 0; i < evalCacheMax; i++ {
 		evalCachePut(k("a"+itoa(uint32(i))), dummy())
 	}
-	var bc VM // no lowered tier: a lookup only counts the hit
 	for i := 0; i < 5; i++ {
-		bc.evalCacheGet(k("a0")) // bump a0's hit count
+		evalCacheGet(k("a0")) // bump a0's hit count
 	}
 	// One more insertion must evict (a low-hit entry), keeping size at the cap and a0 alive.
 	evalCachePut(k("zzz-overflow"), dummy())
@@ -107,5 +106,44 @@ func TestEvalCacheEviction(t *testing.T) {
 	}
 	if !overflowIn {
 		t.Error("freshly inserted entry missing after eviction")
+	}
+}
+
+// TestCompileScriptArtifactCached: compiling a script's source again under the same name reuses the
+// unit (V8's compilation cache, which node's new vm.Script(sameSource) hits), a unit runs in each VM
+// it is handed to, and another name compiles its own.
+//
+// Ablate: CompileScriptArtifact without the evalCacheGet lookup -- the second compile is a new unit.
+func TestCompileScriptArtifactCached(t *testing.T) {
+	src := "Uint8Array.name + ':' + (typeof zzCompileCachedProbe)"
+	a, err := CompileScriptArtifact("evalmachine.<anonymous>", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := CompileScriptArtifact("evalmachine.<anonymous>", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a != b {
+		t.Fatal("the same source and name compiled a second unit")
+	}
+	if c, err := CompileScriptArtifact("other.js", src); err != nil || c == a {
+		t.Fatalf("another name shared the unit (%v)", err)
+	}
+	for i, key := range []any{"k1", "k2"} {
+		vm := New(mem.New(1<<22, 1<<16))
+		if err := vm.InstallBuiltins(); err != nil {
+			t.Fatal(err)
+		}
+		got, err := vm.RunArtifact("evalmachine.<anonymous>", b, key)
+		if err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+		if s := vm.ToString(got); s != "Uint8Array:undefined" {
+			t.Fatalf("run %d = %q", i, s)
+		}
+	}
+	if _, err := CompileScriptArtifact("x.js", "let = ;"); err == nil {
+		t.Fatal("a syntax error compiled")
 	}
 }

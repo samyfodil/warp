@@ -49,7 +49,7 @@ func (vm *VM) createDynamicFunction(this value.Value, args []value.Value, prefix
 	// The newlines match the spec (and isolate the body/params so neither can terminate the wrapper
 	// early). The outer parens make it a function EXPRESSION whose completion value is the function.
 	src := "(" + prefix + " anonymous(" + params + "\n) {\n" + body + "\n})"
-	e, ok := vm.evalCacheGet(evalCacheKey{src: src, disabled: vm.disabled})
+	e, ok := evalCacheGet(evalCacheKey{src: src, disabled: vm.disabled})
 	if !ok {
 		prog, perr := parser.Parse("<Function>", src, vm.ParseOptions()...)
 		if perr != nil {
