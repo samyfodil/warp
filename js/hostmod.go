@@ -464,6 +464,15 @@ func (h *hostFn) settle(resolve, reject func(any) error, v Value, err error) err
 	return err
 }
 
+// PendingHostCalls returns how many calls to AsyncFunc host functions have not settled yet: an event
+// loop stays alive while there are any.
+func (r *Runtime) PendingHostCalls() int {
+	if r.hostmods == nil {
+		return 0
+	}
+	return len(r.hostmods.calls)
+}
+
 func (b *hostBinding) close() {
 	for _, cancel := range b.calls {
 		cancel()

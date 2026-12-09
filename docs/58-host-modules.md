@@ -49,10 +49,11 @@ fixes the contract before code; nothing here changes the arena or a frame shape.
    a pending promise, so calls overlap and the wait counts against no `WithTimeout`; `done` posts the
    settlement to the runtime's thread, which converts the results as for a `Func` and resolves, or
    rejects with an `Error` for `err`. Closing the runtime cancels `ctx` of the calls still out, and a
-   later `done` does nothing. A WebAssembly guest that lowers the import async gets it through
-   wazy's `WithAsyncImportCustom`; with the wazy warp pins, a `done` after the function returned
-   completes the call only under `Instance.CallAsync`, and its `err` there leaves the call
-   unresolved (one before the function returns traps it). A function with a resource in its
+   later `done` does nothing. Under Node's event loop a settlement is an I/O callback of the poll
+   phase, and the loop stays alive while calls are out. A WebAssembly guest that lowers the import
+   async gets it through wazy's `WithAsyncImportCustom`; with the wazy warp pins, a `done` after the
+   function returned completes the call only under `Instance.CallAsync`, and its `err` there leaves
+   the call unresolved (one before the function returns traps it). A function with a resource in its
    parameters or results cannot be an `AsyncFunc` yet.
 
 3. **JS binding.** A WIT interface becomes an ES module named by its WIT package and interface

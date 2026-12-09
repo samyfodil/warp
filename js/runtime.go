@@ -104,6 +104,7 @@ type Runtime struct {
 	postMu sync.Mutex
 	posted []func() error // Post, run on the VM goroutine
 	wake   chan struct{}
+	postTo func(func() error) // WithPost
 
 	manualJobs bool // WithManualJobs: leave() does not drain the job queue
 	native     bool // not WithInterpreterOnly
@@ -151,6 +152,7 @@ type config struct {
 	shapes     bool   // WithShapes
 	gen        bool   // WithGenerational
 	manualJobs bool
+	postTo     func(func() error)
 	timeout    time.Duration
 	host       *hostos.Host
 	hostmods   *hostmod.Registry
@@ -246,6 +248,11 @@ func WithGenerational() Option { return func(c *config) { c.gen = true } }
 // RunJobs. An event loop that interleaves a queue of its own with the job queue (Node runs its
 // nextTick queue ahead of promise jobs) needs the drain as a step of its own.
 func WithManualJobs() Option { return func(c *config) { c.manualJobs = true } }
+
+// WithPost hands each function Post queues to post, for an event loop that runs them itself, on the
+// Runtime's goroutine and outside any call into JS, and reports their errors. RunJobs and Await then
+// run none.
+func WithPost(post func(fn func() error)) Option { return func(c *config) { c.postTo = post } }
 
 // WithTimeout bounds every outermost call from Go into JS (RunScript, Call, a module evaluation, the
 // promise jobs drained after it, and each drain RunJobs makes) to d of wall-clock time. A call that runs past it fails with an
@@ -362,6 +369,7 @@ func New(opts ...Option) (*Runtime, error) {
 	v.SetHostRoot(r.nextSlot, r.hostReg) // a slot no pin takes back: the registry lives as long as r
 	r.nextSlot++
 	r.manualJobs = c.manualJobs
+	r.postTo = c.postTo
 	r.native = !c.interpOnly
 	r.memCap = c.memBytes
 	r.timeout = c.timeout

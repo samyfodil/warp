@@ -1,6 +1,7 @@
 package eventloop
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samyfodil/warp/hostmod"
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
@@ -804,6 +806,50 @@ func TestRunAsync(t *testing.T) {
 	}
 }
 
+// An async host call keeps the loop alive, and its completion from another goroutine wakes the loop,
+// which settles it in the poll phase.
+func TestAsyncHostCall(t *testing.T) {
+	const iface = "acme:later/later@1.0.0"
+	reg := hostmod.New()
+	if err := reg.DefineSource("later.wit", "package acme:later@1.0.0;\ninterface later {\n  twice: async func(v: u32) -> u32;\n}"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.ImplementAsync(iface, "twice", func(_ context.Context, args []hostmod.Value, done func([]hostmod.Value, error)) {
+		v := args[0].(uint32)
+		time.AfterFunc(100*time.Millisecond, func() { done([]hostmod.Value{2 * v}, nil) })
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loop := newLoop(t, EnableConsole(false), WithEngineOptions(js.WithHostModules(reg)))
+	ran := make(chan error, 1)
+	go func() {
+		ran <- loop.Run(func(vm *js.Runtime) {
+			ex, err := vm.HostModuleExports(iface)
+			if err == nil {
+				err = vm.Set("twice", ex["twice"])
+			}
+			if err == nil {
+				_, err = vm.RunString(`twice(21).then((v) => { globalThis.got = v; })`)
+			}
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}()
+	select {
+	case err := <-ran:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the loop did not wake for the completion")
+	}
+	got, err := loop.vm.Get("got")
+	if err != nil || got.String() != "42" {
+		t.Fatalf("got %v, %v: the loop ended before the call settled", got, err)
+	}
+}
+
 // Terminate waits for a request in flight and drops its done; the loop still restarts.
 func TestRunAsyncTerminate(t *testing.T) {
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent(), ignoreWorkers)
@@ -898,7 +944,12 @@ const loopClockGrain = time.Millisecond
 // A timer due in 1ms waits at most 1ms and never a negative time, which poll takes as forever:
 // the busy goroutines get the test's goroutine preempted at arbitrary points of pollTimeout.
 func TestPollTimeoutNotPastTheExpiry(t *testing.T) {
-	loop := &EventLoop{base: nodehost.Hrtime(), canRun: 1}
+	vm, err := js.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer vm.Close()
+	loop := &EventLoop{base: nodehost.Hrtime(), canRun: 1, vm: vm}
 	loop.timer.refed = true
 	stop := make(chan struct{})
 	defer close(stop)
