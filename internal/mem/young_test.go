@@ -1283,6 +1283,21 @@ func TestSortSpans(t *testing.T) {
 	}
 }
 
+// TestYoungBudgetGrowsAtHalfTheShare: minor collections taking 2% of the time, under the 3% the heap
+// controller lets collections take but over half of it, grow the young budget.
+//
+// Ablate: youngShare = 1 - gcTargetMutatorUtilization -- the budget stays.
+func TestYoungBudgetGrowsAtHalfTheShare(t *testing.T) {
+	m := New(1<<30, 1<<12)
+	m.SetGenerational(true)
+	for range gcSpeedSamples {
+		m.adaptYoung(0.02e6, 1e6)
+	}
+	if got := m.youngRoom(); got != 2*youngBudget {
+		t.Fatalf("minor collections taking 2%% of the time left the budget at %d, want %d", got, 2*youngBudget)
+	}
+}
+
 // TestYoungBudgetAdapts: minor collections that take over youngShare of the time double the young
 // budget, up to youngMax or a quarter of the cap; under a quarter of it halves it, down to
 // youngBudget; a pinned budget stays; and a minor collection paces by the budget it has.

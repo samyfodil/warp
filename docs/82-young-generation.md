@@ -283,7 +283,12 @@ about 9x less. The Next.js server runs 1.0% fewer instructions a request on amd6
 and 0.5-0.7% fewer on arm64 in the default mode, and 2.6% (amd64) and 2.9% (arm64) fewer in
 generational mode.
 
-The adaptive budget (12-08) takes the server to 64 MB. There generational mode runs 1% more
+The adaptive budget (12-08) takes the server to 64 MB; on amd64 since 12-09, when it grows while
+minor collections take over 1.5% of the time, half of what the heap controller lets collections
+take. With all 3% it stopped at 32 MB on a 4-core Atom, whose minor collections took 1.9%: a minor
+collection costs more than its own time, as the full collections mark and free what it promotes,
+and that server ran 1.5% fewer cycles a request at 64 MB with a 17 MB lower peak. There
+generational mode runs 1% more
 instructions and 3% more cycles a request than full-only on arm64 (22.63M against 22.40M, peak
 memory 426 against 424 MB), and 2.5% fewer instructions on amd64 (26.85M against 27.53M, 1.5% less
 CPU, 26 MB more resident). The barrier is not what is left: at 64 MB fewer than one store a request
@@ -299,10 +304,10 @@ refill scanned 180 blocks for the class's smallest, cut 2.3% of the instructions
 mode. Then on arm64 the server runs 1.7% fewer cycles a request than with full collections in one
 pause (7.51M against 7.64M; generational mode alone 7.46M), with the same peak memory, and its
 longest pause is 3.0 ms against 12.1. On amd64, a 4-core Atom C3558 with no L3 cache, it runs
-0.8% more cycles a request (58.7M against 58.3M) on 2.0% fewer instructions, its longest pause is
+0.4% fewer cycles a request (58.0M against 58.3M) on 2.8% fewer instructions, its longest pause is
 22 ms against 137 (v8.GCProfiler: the minor collections and final pauses against the full
 collections, 4000 requests), its time in those pauses is 2.3 s against 5.0, and its peak memory
-is 9% more (593 against 543 MB). `warp -gen=false -incremental=false` and the js options give the
+is 5% more (573 against 543 MB). `warp -gen=false -incremental=false` and the js options give the
 old mode back, and ZZ_GC=eager runs the js and nodejs packages' tests in it.
 
 ## 8. Stages and gates

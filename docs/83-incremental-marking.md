@@ -189,7 +189,7 @@ trigger arrives first, the final pause finishes the mark. `TestMarkPacing` check
    default since 12-08, for JavaScript with generational mode (docs/82 §7 has the Next.js
    numbers: 1.7% fewer cycles a request and a 3.0 ms longest pause against 12.1 on arm64, of
    which incremental marking costs 0.8% over generational mode alone; on amd64, a 4-core Atom
-   C3558 with no L3 cache, 0.8% more cycles and 2.0% fewer instructions a request, incremental
+   C3558 with no L3 cache, 0.4% fewer cycles and 2.8% fewer instructions a request, incremental
    marking free over generational mode alone, and a 22 ms longest pause against 137). The
    Django server's longest pause on arm64 goes from 5.2-5.7 ms, a full collection in one pause, to
    2.3-2.4 ms, a minor collection (a final pause is at most 2.2 ms), with 19% less time collecting

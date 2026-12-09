@@ -84,8 +84,12 @@ func (m *Memory) pace(liveAfter uintptr, minor bool) {
 const youngMax = 64 << 20
 
 // youngShare is the share of the time minor collections may take before adaptYoung grows the young
-// budget: what the heap controller lets full collections take (gcTargetMutatorUtilization).
-const youngShare = 1 - gcTargetMutatorUtilization
+// budget: half of what the heap controller lets collections take (gcTargetMutatorUtilization), the
+// full collections' half being the other. A minor collection costs more than its own time: what it
+// promotes, the in-flight requests' cells, the full collections mark and free. With all 3% to
+// itself, a Next.js server on a 4-core Atom stopped at 32 MB, its minor collections taking 1.9% of
+// its time; at 64 MB it runs 1.5% fewer cycles a request with a 17 MB lower peak.
+const youngShare = (1 - gcTargetMutatorUtilization) / 2
 
 // youngRoom is the young budget: the allocation between minor collections.
 func (m *Memory) youngRoom() uintptr {
