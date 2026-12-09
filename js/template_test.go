@@ -63,6 +63,50 @@ func TestFunctionTemplateCycleCollected(t *testing.T) {
 	}
 }
 
+// A function a template made calls the template's Go function after Go has dropped the template and
+// the collector has freed the template's own function, as V8's do: the functions share its
+// host-table entry. Freed with the template's function, the entry left an undetectable object's
+// call handler without a Go function in generational mode, at its first minor collection.
+//
+// Ablate: drop keepHostID from NewHostInstance — the call fails, its host function gone.
+func TestFunctionTemplateOutlivesTemplate(t *testing.T) {
+	for _, gen := range []bool{false, true} {
+		r := newRT(t, WithGenerational(gen), WithIncrementalMarking(false))
+		data, err := r.RunString(`({ n: 7 })`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn := func() Value {
+			tmpl, err := r.NewFunctionTemplate("get", 0, func(c FunctionCall) (Value, error) { return c.Data.Get("n") })
+			if err != nil {
+				t.Fatal(err)
+			}
+			fn, err := tmpl.New(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fn
+		}()
+		if err := r.Set("fn", fn); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			r.goGC()
+			if _, err := r.RunString(`{ let s = 0; for (let i = 0; i < 100000; i++) s += ({ a: "x" + i }).a.length }`); err != nil {
+				t.Fatal(err)
+			}
+			r.ReduceMemory()
+		}
+		v, err := r.RunString(`fn()`)
+		if err != nil {
+			t.Fatalf("gen %v: %v", gen, err)
+		}
+		if n, _ := v.ToNumber(); n != 7 {
+			t.Fatalf("gen %v: fn() = %v, want 7", gen, v)
+		}
+	}
+}
+
 func BenchmarkFunctionTemplateNew(b *testing.B) {
 	r, err := New()
 	if err != nil {
