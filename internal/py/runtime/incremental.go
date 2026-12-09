@@ -58,9 +58,9 @@ func (r *Runtime) dropMarking() {
 	r.tracer.DropWork()
 }
 
-// verifyMarking checks an incremental mark at its final pause (tests, incVerifyForTest), after the
-// counts' marks and before the sweep: every cell a fresh marking from the roots reaches must be
-// marked or pinned. A miss is a store into a cell a step scanned that skipped the barrier, or a root
+// verifyMarking checks an incremental mark at its final pause (tests, incVerifyForTest), on the marks
+// the sweep is about to read: every cell a fresh marking from the roots reaches must be marked or
+// pinned. A miss is a store into a cell a step scanned that skipped the barrier, or a root
 // the final pause does not mark again.
 func (r *Runtime) verifyMarking(roots func()) {
 	if c, ok := r.tracer.VerifyMinor(roots); ok {

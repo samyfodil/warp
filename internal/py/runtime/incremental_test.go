@@ -75,3 +75,61 @@ func TestIncrementalMarking(t *testing.T) {
 		t.Fatalf("%d incremental marks in %d steps: the program did not mark in steps", r.incMarks, r.incSteps)
 	}
 }
+
+const finalizerShapeProgram = `
+import itertools
+
+perms = list(itertools.permutations(("x", "y", "z", "w")))
+
+class C:
+    pass
+
+def make(k):
+    o = C()
+    for n in perms[k % len(perms)]:
+        setattr(o, n, k)
+    return o
+
+class D:
+    def __init__(self, k):
+        self.k = k
+        self.me = self
+    def __del__(self):
+        global held, ran
+        held = make(self.k)
+        ran += 1
+
+held = None
+ran = bad = 0
+window = [None] * 64
+for k in range(4000):
+    make(k)
+    D(k)
+    window[k % len(window)] = [[k, "k%d" % k] for i in range(16)]
+    if held is not None:
+        bad += any(getattr(held, n) != held.x for n in "yzw")
+        held = None
+print(ran > 0, bad)
+`
+
+// An object a finalizer makes while a final pause collects its cycle is born marked, and the shape it
+// takes, which only dead objects held when the mark began, lives with its class's tree: the final
+// pause's check runs on the marks the sweep reads.
+//
+// Ablate: check before the shape trees are marked (verifyMarking right after collectCycles in collect)
+// — a shape the program reaches is unmarked, and the check panics.
+func TestIncrementalFinalizerShapes(t *testing.T) {
+	want, _ := runOptsProgram(t, "incdel.py", finalizerShapeProgram, Options{}, nil)
+
+	defer SetIncrementalForTest(true, true)()
+	defer mem.SetMarkPacingForTest(2<<10, 512)()
+	defer mem.SetYoungBudgetForTest(256 << 10)()
+	defer mem.SetGrowingFactorForTest(1.1)()
+	got, r := runOptsProgram(t, "incdel.py", finalizerShapeProgram, Options{}, nil)
+	if got != want {
+		t.Fatalf("incremental marking: %q, want %q", got, want)
+	}
+	if r.incMarks < 5 {
+		t.Fatalf("%d incremental marks: too few to collect the cycles at a final pause", r.incMarks)
+	}
+}

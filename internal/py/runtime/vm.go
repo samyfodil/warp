@@ -1546,11 +1546,6 @@ func (r *Runtime) collect(cycles bool) {
 		}
 		ran = r.collectCycles()
 	}
-	if finishing && r.incVerify {
-		// After the counts' marks: a counted object stored into a cell a step scanned skipped the
-		// barrier, and its count keeps it.
-		r.verifyMarking(roots)
-	}
 	r.weakPass()
 	r.viewPass()
 	due := len(r.agDue) + len(r.delDue)
@@ -1597,6 +1592,12 @@ func (r *Runtime) collect(cycles bool) {
 		// A class's shape tree lives while the class does; a dead tree leaves the root table first.
 		r.tracer.MarkShapeRoots()
 		r.tracer.ClearDeadShapes()
+	}
+	if finishing && r.incVerify {
+		// What the sweep keeps: a counted object stored into a cell a step scanned skipped the
+		// barrier, and its count keeps it; an object a finalizer made was born marked, and its
+		// shape lives with its class's tree.
+		r.verifyMarking(roots)
 	}
 	if zzFreeQuarantine {
 		r.zzCheckFreed()
