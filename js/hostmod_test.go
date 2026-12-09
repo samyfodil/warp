@@ -339,6 +339,212 @@ func TestHostModuleResourceFinalized(t *testing.T) {
 	t.Logf("%d of %d blobs left", len(bh.blobs), n)
 }
 
+const lendIface = "acme:lend/lend@1.0.0"
+
+// resHost implements acme:lend's res: live holds the reps minted, not yet dropped or taken. Its async
+// functions complete when a test calls their done, in out.
+type resHost struct {
+	next    uint32
+	live    map[uint32]bool
+	dropped map[uint32]int
+	out     []func([]hostmod.Value, error)
+}
+
+func (rh *resHost) mint() uint32 {
+	rh.next++
+	rh.live[rh.next] = true
+	return rh.next
+}
+
+func (rh *resHost) alive(rep hostmod.Value) error {
+	if !rh.live[rep.(uint32)] {
+		return fmt.Errorf("rep %d is gone", rep)
+	}
+	return nil
+}
+
+// lendRT is a Runtime whose globals are acme:lend's exports.
+func lendRT(t *testing.T) (*Runtime, *resHost) {
+	t.Helper()
+	reg := hostmod.New()
+	if err := reg.DefineSource("lend.wit", `package acme:lend@1.0.0;
+interface lend {
+  record arg { x: u32 }
+  resource res {
+    constructor();
+    read: func(a: arg) -> u32;
+    wait: async func() -> u32;
+  }
+  take-two: func(a: res, b: res, c: arg) -> u32;
+  make-two: func() -> tuple<res, string, res>;
+  open: async func() -> res;
+}`); err != nil {
+		t.Fatal(err)
+	}
+	rh := &resHost{live: map[uint32]bool{}, dropped: map[uint32]int{}}
+	ret := func(v hostmod.Value) []hostmod.Value { return []hostmod.Value{v} }
+	for name, fn := range map[string]hostmod.Func{
+		"[constructor]res": func(context.Context, []hostmod.Value) ([]hostmod.Value, error) { return ret(rh.mint()), nil },
+		"[method]res.read": func(_ context.Context, a []hostmod.Value) ([]hostmod.Value, error) {
+			return ret(a[1].([]hostmod.Value)[0]), rh.alive(a[0])
+		},
+		"take-two": func(_ context.Context, a []hostmod.Value) ([]hostmod.Value, error) {
+			err := errors.Join(rh.alive(a[0]), rh.alive(a[1]))
+			delete(rh.live, a[0].(uint32))
+			delete(rh.live, a[1].(uint32))
+			return ret(uint32(2)), err
+		},
+		"make-two": func(context.Context, []hostmod.Value) ([]hostmod.Value, error) {
+			return ret([]hostmod.Value{rh.mint(), 42, rh.mint()}), nil
+		},
+	} {
+		if err := reg.Implement(lendIface, name, fn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"[method]res.wait", "open"} {
+		if err := reg.ImplementAsync(lendIface, name, func(_ context.Context, _ []hostmod.Value, done func([]hostmod.Value, error)) {
+			rh.out = append(rh.out, done)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := reg.ImplementResource(lendIface, "res", func(ctx context.Context, rep uint32) error {
+		if ctx.Err() != nil {
+			t.Errorf("rep %d dropped with a cancelled context", rep)
+		}
+		rh.dropped[rep]++
+		delete(rh.live, rep)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r := newRT(t, WithHostModules(reg))
+	ex, err := r.HostModuleExports(lendIface)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range ex {
+		if err := r.Set(name, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return r, rh
+}
+
+// A method's this, borrowed, cannot be disposed by the getter converting its argument runs, and can
+// once the call returned.
+func TestHostModuleBorrowLentToCall(t *testing.T) {
+	r, rh := lendRT(t)
+	got := must(t)(r.RunString(`const r = new Res();
+let threw;
+const n = r.read({ get x() { try { r[Symbol.dispose](); } catch (e) { threw = e.constructor.name + ": " + e.message; } return 5; } });
+r[Symbol.dispose]();
+[n, threw].join("|")`)).String()
+	if got != "5|TypeError: Resource error: Res is lent to a pending call" {
+		t.Fatalf("got %q", got)
+	}
+	if rh.dropped[1] != 1 {
+		t.Fatalf("drops %v, want rep 1 once", rh.dropped)
+	}
+}
+
+// A getter converting a later argument cannot dispose an own argument, which would fail the call
+// after the first own moved, losing it.
+func TestHostModuleOwnLentToCall(t *testing.T) {
+	r, rh := lendRT(t)
+	got := must(t)(r.RunString(`const a = new Res(), b = new Res();
+let n, threw;
+try {
+  n = takeTwo(a, b, { get x() { try { b[Symbol.dispose](); } catch (e) { threw = e.message; } return 0; } });
+} catch (e) { n = e.message; }
+a[Symbol.dispose](); b[Symbol.dispose]();
+[n, threw].join("|")`)).String()
+	if got != "2|Resource error: Res is lent to a pending call" {
+		t.Errorf("got %q", got)
+	}
+	if len(rh.live) != 0 || len(rh.dropped) != 0 {
+		t.Errorf("reps %v left, %v dropped; want both taken by the host", rh.live, rh.dropped)
+	}
+}
+
+// A move that fails, here on a Map.prototype.delete the guest replaced, drops the own arguments
+// moved before it and leaves the others with their wrappers.
+func TestHostModuleOwnMoveFails(t *testing.T) {
+	r, rh := lendRT(t)
+	got := must(t)(r.RunString(`const a = new Res(), b = new Res();
+const del = Map.prototype.delete;
+let k = 0, n;
+Map.prototype.delete = function (x) { if (++k === 2) throw new Error("no delete"); return del.call(this, x); };
+try { n = takeTwo(a, b, { x: 0 }); } catch (e) { n = e.message; }
+Map.prototype.delete = del;
+b[Symbol.dispose]();
+n`)).String()
+	if got != "no delete" {
+		t.Errorf("got %q", got)
+	}
+	if rh.dropped[1] != 1 || rh.dropped[2] != 1 || len(rh.live) != 0 {
+		t.Errorf("reps %v left, %v dropped; want both dropped once", rh.live, rh.dropped)
+	}
+}
+
+// Results that fail to convert halfway drop the owned resources not reached, once.
+func TestHostModuleResultsFailHalfway(t *testing.T) {
+	r, rh := lendRT(t)
+	if _, err := r.RunString(`makeTwo()`); err == nil {
+		t.Fatal("a string result of 42 converted")
+	}
+	if rh.dropped[2] != 1 || rh.dropped[1] > 1 {
+		t.Fatalf("drops %v, want rep 2 once (rep 1 is its wrapper's)", rh.dropped)
+	}
+}
+
+// A borrow, here an async method's this, stays lent until the call settles: disposing it throws
+// while the call is out, and works after.
+func TestHostModuleAsyncBorrow(t *testing.T) {
+	r, rh := lendRT(t)
+	p := must(t)(r.RunString(`const r = new Res();
+let threw;
+const p = r.wait();
+try { r[Symbol.dispose](); } catch (e) { threw = e.message; }
+p.then((n) => { r[Symbol.dispose](); return [n, threw].join("|"); })`))
+	if len(rh.out) != 1 {
+		t.Fatalf("%d calls out, want 1", len(rh.out))
+	}
+	if err := rh.alive(uint32(1)); err != nil {
+		t.Fatalf("while the call is out: %v", err)
+	}
+	rh.out[0]([]hostmod.Value{uint32(3)}, nil)
+	if got := must(t)(r.Await(p, soon())).String(); got != "3|Resource error: Res is lent to a pending call" {
+		t.Fatalf("got %q", got)
+	}
+	if rh.dropped[1] != 1 {
+		t.Fatalf("drops %v, want rep 1 once", rh.dropped)
+	}
+}
+
+// Owned results nobody receives are dropped once, with a context Close did not cancel: those of a
+// done Close overtook, and of a done after Close, from another goroutine.
+func TestHostModuleAsyncResultsAfterClose(t *testing.T) {
+	r, rh := lendRT(t)
+	must(t)(r.RunString(`open(); open()`))
+	if len(rh.out) != 2 {
+		t.Fatalf("%d calls out, want 2", len(rh.out))
+	}
+	rh.out[0]([]hostmod.Value{rh.mint()}, nil)
+	r.Close()
+	late, rep := rh.out[1], rh.mint()
+	finished := make(chan struct{})
+	go func() {
+		late([]hostmod.Value{rep}, nil)
+		close(finished)
+	}()
+	<-finished
+	if rh.dropped[1] != 1 || rh.dropped[2] != 1 || len(rh.live) != 0 {
+		t.Fatalf("reps %v left, %v dropped; want both dropped once", rh.live, rh.dropped)
+	}
+}
+
 // Wrong registries are refused before any module exists.
 func TestSetHostModulesRefuses(t *testing.T) {
 	reg := hostmod.New()
