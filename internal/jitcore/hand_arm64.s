@@ -9501,15 +9501,22 @@ resolved:
 handoff:
 	HANDOFF
 
-// handDeleteIndex: R[a] = delete R[b][R[c]] for a plain object b (no internal cell, no extension block,
+// handDeleteIndex: R[a] = delete R[b][R[c]] for a plain object b (no internal cell, no property index,
 // no watched, chain-link, scope, non-extensible or module-namespace flag) and an interned name that is
 // not a canonical numeric string, or a public symbol: true when it has no such own property; else its
-// entry, when configurable, shifted out of the direct block as heap.Heap.RemoveEntry shifts it (the
-// shape returns to its parent for the last entry and is dropped for any other, the summary of the
-// names is forgotten), into an object young or already remembered. A non-configurable property, an
-// exotic or hashed object and every other receiver or key hand off.
+// entry, when configurable, shifted out as heap.Heap.RemoveEntry shifts it, the later entries one
+// down across the object's cell and its extension cells (the shape returns to its parent for the last
+// entry and is dropped for any other, the summary of the names is forgotten), into an object and
+// cells young or already remembered. A non-configurable property, an exotic or hashed object and
+// every other receiver or key hand off.
 TEXT ·handDeleteIndex(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
+	// Selector 1 is OpDeleteProp's: the key the name constant c.
+	TBZ  $48, R9, keyed
+	LSR  $32, R9, R12
+	AND  $0xFFFF, R12, R12
+	ADD  R12<<4, R2, R12
+keyed:
 	MOVD (R11), R13
 	CMP  $const_hkKindObject, R13
 	BNE  handoff
@@ -9530,6 +9537,7 @@ TEXT ·handDeleteIndex(SB), NOSPLIT|NOFRAME, $0-0
 	BNE  handoff
 	B    object
 internkey:
+	TBNZ $48, R9, handoff
 	MOVD R12, R11
 	MOVD $·handDeleteIndex(SB), R3
 	B    ·handInternKey(SB)
@@ -9540,6 +9548,7 @@ symbol:
 	TST  $const_hkSymPrivate, R14
 	BNE  handoff
 object:
+	// R3: the object; R7 the entry, R8 the entries left in its block, R6 in all, R15 the block's cell.
 	MOVWU 8(R11), R4
 	ADD  R4, R1, R3
 	MOVWU const_hkObjFlags(R3), R13
@@ -9549,13 +9558,33 @@ object:
 	MOVWU const_hkObjInt(R3), R13
 	CBNZ R13, handoff
 	MOVWU const_hkObjNext(R3), R13
+	CBZ  R13, direct
+	ADD  R13, R1, R13
+	MOVWU const_hkExtHash(R13), R13
 	CBNZ R13, handoff
+direct:
 	MOVWU const_hkObjCount(R3), R6
+	MOVWU const_hkCellSize(R3), R8
+	SUB  $const_hkEntriesStart, R8, R8
+	MOVD $const_hkPropEntry, R13
+	UDIV R13, R8, R8
 	ADD  $const_hkEntriesStart, R3, R7
-	MOVD ZR, R8
+	MOVD R3, R15
 scan:
-	CMP  R6, R8
-	BHS  absent
+	CBZ  R6, absent
+	CBNZ R8, probe
+	CMP  R3, R15
+	BEQ  scanobj
+	MOVWU const_hkExtNext(R15), R15
+	B    scanext
+scanobj:
+	MOVWU const_hkObjNext(R15), R15
+scanext:
+	CBZ  R15, handoff
+	ADD  R15, R1, R15
+	ADD  $const_hkExtEntries, R15, R7
+	MOVD $const_hkExtProps, R8
+probe:
 	MOVWU (R7), R13
 	CMP  R5, R13
 	BNE  next
@@ -9564,7 +9593,8 @@ scan:
 	BEQ  found
 next:
 	ADD  $const_hkPropEntry, R7, R7
-	ADD  $1, R8, R8
+	SUB  $1, R8, R8
+	SUB  $1, R6, R6
 	B    scan
 absent:
 	MOVD $const_hkKindBool, R13
@@ -9572,19 +9602,35 @@ absent:
 	STP  (R13, R14), (R10)
 	JMP  (R17)
 found:
+	// The object and every cell from the entry's block on take the shift's writes: each young or
+	// already remembered.
 	MOVWU 4(R7), R13
 	TST  $const_hkPropConfigurable, R13
 	BEQ  handoff
-	ADD  R4, R1, R13
-	MOVBU const_hkGCFlags(R13), R13
-	TBZ  $const_hkOldBit, R13, gated
 	MOVBU const_hkGCFlags(R3), R13
+	TBZ  $const_hkOldBit, R13, young
 	TBZ  $const_hkRememberedBit, R13, handoff
+young:
+	MOVD R15, R14
 gated:
-	SUB  $1, R6, R6
+	MOVBU const_hkGCFlags(R14), R13
+	TBZ  $const_hkOldBit, R13, gatednext
+	TBZ  $const_hkRememberedBit, R13, handoff
+gatednext:
+	CMP  R3, R14
+	BEQ  gatedobj
+	MOVWU const_hkExtNext(R14), R14
+	B    gatedlink
+gatedobj:
+	MOVWU const_hkObjNext(R14), R14
+gatedlink:
+	CBZ  R14, shape
+	ADD  R14, R1, R14
+	B    gated
+shape:
 	MOVWU const_hkObjShape(R3), R13
 	CBZ  R13, shift
-	CMP  R6, R8
+	CMP  $1, R6
 	BNE  demote
 	ADD  R13, R1, R13
 	MOVWU const_hkShapeParent(R13), R13
@@ -9594,19 +9640,39 @@ demote:
 setshape:
 	MOVW R13, const_hkObjShape(R3)
 shift:
-	CMP  R6, R8
-	BHS  clear
-	MOVD const_hkPropEntry(R7), R13
+	// Each later entry one down, from the next block's first into this block's last.
+	CMP  $1, R6
+	BEQ  clear
+	CMP  $1, R8
+	BNE  sameblock
+	CMP  R3, R15
+	BEQ  shiftobj
+	MOVWU const_hkExtNext(R15), R15
+	B    shiftext
+shiftobj:
+	MOVWU const_hkObjNext(R15), R15
+shiftext:
+	ADD  R15, R1, R15
+	ADD  $const_hkExtEntries, R15, R14
+	MOVD $(const_hkExtProps+1), R8
+	B    move
+sameblock:
+	ADD  $const_hkPropEntry, R7, R14
+move:
+	MOVD (R14), R13
 	MOVD R13, (R7)
-	LDP  (const_hkPropEntry+const_hkPropValue)(R7), (R13, R14)
-	STP  (R13, R14), const_hkPropValue(R7)
-	ADD  $const_hkPropEntry, R7, R7
-	ADD  $1, R8, R8
+	LDP  const_hkPropValue(R14), (R12, R13)
+	STP  (R12, R13), const_hkPropValue(R7)
+	MOVD R14, R7
+	SUB  $1, R8, R8
+	SUB  $1, R6, R6
 	B    shift
 clear:
 	MOVD ZR, (R7)
 	STP  (ZR, ZR), const_hkPropValue(R7)
-	MOVW R6, const_hkObjCount(R3)
+	MOVWU const_hkObjCount(R3), R13
+	SUB  $1, R13, R13
+	MOVW R13, const_hkObjCount(R3)
 	MOVWU const_hkObjFlags(R3), R13
 	AND  $const_hkNamesKeep, R13, R13
 	MOVW R13, const_hkObjFlags(R3)

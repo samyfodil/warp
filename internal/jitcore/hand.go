@@ -412,7 +412,8 @@ const (
 	// are constants b and c.
 	HandNewRegExp
 	// HandDeleteIndex is OpDeleteIndex, slot a whether deleting the own property keyed by slot c from
-	// the plain object in slot b succeeded: the entry shifted out of its direct block.
+	// the plain object in slot b succeeded: the entry shifted out of its cell or extension cell.
+	// Selector 1 is OpDeleteProp, the key name constant c.
 	HandDeleteIndex
 	// HandToString is OpToString of a Number, undefined, null or a Boolean into out slot 0, the
 	// template's landing copying it into slot a: a Number goes to GenNumberToString, the others to the

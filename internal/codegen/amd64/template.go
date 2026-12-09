@@ -636,6 +636,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandInstanceof, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpDeleteIndex:
 		t.call(jitcore.HandDeleteIndex, jitcore.Ops(a, b, c, 0))
+	case bytecode.OpDeleteProp:
+		t.call(jitcore.HandDeleteIndex, jitcore.Ops(a, b, c, 1)) // the key the name constant c
 	case bytecode.OpIn, bytecode.OpForInAlive:
 		// A for-in key still a property of its object is `key in obj`, unless a proxy on the object's
 		// chain makes it the trap-aware visit's (selector 1, arm64's template).

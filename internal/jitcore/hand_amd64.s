@@ -9725,15 +9725,22 @@ resolved:
 handoff:
 	HANDOFF
 
-// handDeleteIndex: R[a] = delete R[b][R[c]] for a plain object b (no internal cell, no extension block,
+// handDeleteIndex: R[a] = delete R[b][R[c]] for a plain object b (no internal cell, no property index,
 // no watched, chain-link, scope, non-extensible or module-namespace flag) and an interned name that is
 // not a canonical numeric string, or a public symbol: true when it has no such own property; else its
-// entry, when configurable, shifted out of the direct block as heap.Heap.RemoveEntry shifts it (the
-// shape returns to its parent for the last entry and is dropped for any other, the summary of the
-// names is forgotten), into an object young or already remembered. A non-configurable property, an
-// exotic or hashed object and every other receiver or key hand off.
+// entry, when configurable, shifted out as heap.Heap.RemoveEntry shifts it, the later entries one
+// down across the object's cell and its extension cells (the shape returns to its parent for the last
+// entry and is dropped for any other, the summary of the names is forgotten), into an object and
+// cells young or already remembered. A non-configurable property, an exotic or hashed object and
+// every other receiver or key hand off.
 TEXT ·handDeleteIndex(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
+	// Selector 1 is OpDeleteProp's: the key the name constant c, R9 its offset from the window.
+	BTQ  $48, CX
+	JCC  keyed
+	ADDQ DX, R9
+	SUBQ DI, R9
+keyed:
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
 	MOVQ (DI)(R9*1), AX
@@ -9751,6 +9758,8 @@ TEXT ·handDeleteIndex(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	JMP  object
 internkey:
+	BTQ  $48, CX
+	JCS  handoff
 	MOVQ R9, R8
 	LEAQ ·handDeleteIndex(SB), AX
 	JMP  ·handInternKey(SB)
@@ -9759,66 +9768,125 @@ symbol:
 	TESTW $const_hkSymPrivate, const_hkStrAux(SI)(BX*1)
 	JNE  handoff
 object:
+	// R12: the object; CX the entry, R8 the entries left in its block, R13 in all, R9 the block's cell.
 	MOVL 8(DI)(R8*1), R12
 	TESTL $(const_hkDefineFlags|const_hkChainLink|const_hkObjNamespace), const_hkObjFlags(SI)(R12*1)
 	JNE  handoff
 	CMPL const_hkObjInt(SI)(R12*1), $0
 	JNE  handoff
-	CMPL const_hkObjNext(SI)(R12*1), $0
+	MOVL const_hkObjNext(SI)(R12*1), AX
+	TESTL AX, AX
+	JEQ  direct
+	CMPL const_hkExtHash(SI)(AX*1), $0
 	JNE  handoff
+direct:
 	MOVL const_hkObjCount(SI)(R12*1), R13
+	MOVL const_hkCellSize(SI)(R12*1), R8
+	SUBQ $const_hkEntriesStart, R8
+	MOVL $0xAAAAAAAB, AX
+	IMULQ AX, R8
+	SHRQ $36, R8
 	LEAQ const_hkEntriesStart(R12), CX
-	XORL AX, AX
+	MOVQ R12, R9
 scan:
-	CMPL AX, R13
-	JCC  absent
+	TESTL R13, R13
+	JEQ  absent
+	TESTL R8, R8
+	JNE  probe
+	CMPQ R9, R12
+	JEQ  scanobj
+	MOVL const_hkExtNext(SI)(R9*1), R9
+	JMP  scanext
+scanobj:
+	MOVL const_hkObjNext(SI)(R9*1), R9
+scanext:
+	TESTL R9, R9
+	JEQ  handoff
+	LEAQ const_hkExtEntries(R9), CX
+	MOVL $const_hkExtProps, R8
+probe:
 	CMPL (SI)(CX*1), BX
 	JNE  next
 	TESTL $const_hkPropHidden, 4(SI)(CX*1)
 	JEQ  found
 next:
 	ADDQ $const_hkPropEntry, CX
-	INCL AX
+	DECL R8
+	DECL R13
 	JMP  scan
 absent:
 	MOVQ $const_hkKindBool, (DI)(R10*1)
 	MOVQ $1, 8(DI)(R10*1)
 	JMP  R11
 found:
+	// The object and every cell from the entry's block on take the shift's writes: each young or
+	// already remembered.
 	TESTL $const_hkPropConfigurable, 4(SI)(CX*1)
 	JEQ  handoff
 	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
-	JEQ  gated
+	JEQ  young
 	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
 	JEQ  handoff
+young:
+	MOVQ R9, AX
 gated:
-	LEAL -1(R13), BX
-	MOVL const_hkObjShape(SI)(R12*1), R8
-	TESTL R8, R8
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  gatednext
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
+	JEQ  handoff
+gatednext:
+	CMPQ AX, R12
+	JEQ  gatedobj
+	MOVL const_hkExtNext(SI)(AX*1), AX
+	JMP  gatedlink
+gatedobj:
+	MOVL const_hkObjNext(SI)(AX*1), AX
+gatedlink:
+	TESTL AX, AX
+	JNE  gated
+	MOVL const_hkObjShape(SI)(R12*1), AX
+	TESTL AX, AX
 	JEQ  shift
-	CMPL AX, BX
+	CMPL R13, $1
 	JNE  demote
-	MOVL const_hkShapeParent(SI)(R8*1), R8
+	MOVL const_hkShapeParent(SI)(AX*1), AX
 	JMP  setshape
 demote:
-	XORL R8, R8
+	XORL AX, AX
 setshape:
-	MOVL R8, const_hkObjShape(SI)(R12*1)
+	MOVL AX, const_hkObjShape(SI)(R12*1)
 shift:
-	CMPL AX, BX
-	JCC  clear
-	MOVQ const_hkPropEntry(SI)(CX*1), R8
-	MOVQ R8, (SI)(CX*1)
-	MOVOU (const_hkPropEntry+const_hkPropValue)(SI)(CX*1), X0
+	// Each later entry one down, from the next block's first into this block's last.
+	CMPL R13, $1
+	JEQ  clear
+	CMPL R8, $1
+	JNE  sameblock
+	CMPQ R9, R12
+	JEQ  shiftobj
+	MOVL const_hkExtNext(SI)(R9*1), R9
+	JMP  shiftext
+shiftobj:
+	MOVL const_hkObjNext(SI)(R9*1), R9
+shiftext:
+	LEAQ const_hkExtEntries(R9), AX
+	MOVL $(const_hkExtProps+1), R8
+	JMP  move
+sameblock:
+	LEAQ const_hkPropEntry(CX), AX
+move:
+	MOVQ (SI)(AX*1), BX
+	MOVQ BX, (SI)(CX*1)
+	MOVOU const_hkPropValue(SI)(AX*1), X0
 	MOVOU X0, const_hkPropValue(SI)(CX*1)
-	ADDQ $const_hkPropEntry, CX
-	INCL AX
+	MOVQ AX, CX
+	DECL R8
+	DECL R13
 	JMP  shift
 clear:
 	MOVQ $0, (SI)(CX*1)
 	PXOR X0, X0
 	MOVOU X0, const_hkPropValue(SI)(CX*1)
-	MOVL BX, const_hkObjCount(SI)(R12*1)
+	DECL const_hkObjCount(SI)(R12*1)
 	ANDL $const_hkNamesKeep, const_hkObjFlags(SI)(R12*1)
 	MOVQ $const_hkKindBool, (DI)(R10*1)
 	MOVQ $1, 8(DI)(R10*1)
