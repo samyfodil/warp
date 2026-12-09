@@ -355,8 +355,12 @@ const (
 	FnTabCallOff = 32
 	// u64: the absolute address of the function's site entry (codegen's SiteEntry), which a call site
 	// whose cache names the function enters with no frame pushed; jitcore's HandSiteMiss, back to the
-	// site's miss path, for a function without one or not to be entered so. Bytes 48-63 are spare.
+	// site's miss path, for a function without one or not to be entered so.
 	FnTabSiteOff = 40
+	// u64: the length (low half) and interned name (high half) of a JS function whose own length and
+	// name are deferred (value.FuncFlagLazyMeta), which the bind kernel makes a bound function of; 0
+	// until the Go builtin's first bind of it notes them. Bytes 56-63 are spare.
+	FnTabBindOff = 48
 )
 
 // Native function table flag bits (FnTabFlagsOff).

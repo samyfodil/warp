@@ -56,10 +56,20 @@ func initExoObj(b *kbuild.B, obj, proto, cell kbuild.V) {
 	b.Store32(obj, objCell, cell)
 }
 
+// taProto is the running realm's prototype of typed arrays of kind k.
+func taProto(b *kbuild.B, k kbuild.V) kbuild.V {
+	return b.Load32(realmSlot(b, value.RealmTAProtoSlot, k), cellBody)
+}
+
 // allocTypedArray is a new typed array object of kind k, the running realm's, of n elements of width
 // bytes over a new ArrayBuffer of its own, and the address of its element 0: the bytes are for the
 // caller to write, every one. More than taNewMax bytes is big's, which ends the run.
 func allocTypedArray(b *kbuild.B, k, n, width kbuild.V, big func()) (obj, data kbuild.V) {
+	return allocTypedArrayOf(b, k, taProto(b, k), n, width, big)
+}
+
+// allocTypedArrayOf is allocTypedArray's of the prototype proto.
+func allocTypedArrayOf(b *kbuild.B, k, proto, n, width kbuild.V, big func()) (obj, data kbuild.V) {
 	bytes := b.Mul(n, width)
 	b.If(b.GtU(bytes, b.Const(taNewMax)), big)
 	abTotal := b.And(b.Add(bytes, b.Const(mem.CellHeaderSize+value.ABHeaderSize+7)), b.Const(^uint64(7)))
@@ -76,7 +86,7 @@ func allocTypedArray(b *kbuild.B, k, n, width kbuild.V, big func()) (obj, data k
 	b.Store64(taObj, -8, b.Const(0))                  // the last word, which a small buffer's header shares
 	b.Store64(ab, cellBody+value.ABByteLenOff, bytes) // and no flags
 	b.Store32(ab, cellBody+value.ABMaxByteLenOff, bytes)
-	initExoObj(b, taObj, b.Load32(realmSlot(b, value.RealmTAProtoSlot, k), cellBody), ta)
+	initExoObj(b, taObj, proto, ta)
 	b.Store64(ta, 0, b.Const(taCellHeader))
 	for off := int32(8); off < taCellTotal; off += 8 {
 		b.Store64(ta, off, b.Const(0))

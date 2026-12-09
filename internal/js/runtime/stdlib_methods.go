@@ -2018,6 +2018,7 @@ func hostFuncBind(vm *VM, this value.Value, args []value.Value) (value.Value, er
 	targetHasLength := lazy != 0
 	if lazy != 0 {
 		lazyLength, lazyName = vm.lazyMeta(lazy)
+		vm.noteBindMeta(lazy, lazyLength, lazyName)
 	} else if targetHasLength, err = vm.hasOwnProperty(this.Ref(), vm.lengthKeyRef()); err != nil {
 		return value.Undefined, err
 	}

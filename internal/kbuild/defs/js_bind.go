@@ -32,8 +32,9 @@ const (
 // prototype, its length the target's truncated less the arguments bound (not below 0) and its name
 // "bound " and the target's. Reading them runs no code. Any other receiver is the Go builtin's.
 //
-// A function born with its length and name deferred (value.FuncFlagLazyMeta) has room for one direct
-// entry, so the Go builtin's, which reads them deferred. Every other function's object has room for
+// A function born with its length and name deferred (value.FuncFlagLazyMeta) has them in its native
+// table entry (mem.FnTabBindOff) once the Go builtin's first bind of it noted them there; till then,
+// and past the table, it is the Go builtin's. Every other function's object has room for
 // two direct entries, and one past its count is named 0 (heap.RemoveEntry clears the one it vacates),
 // so the names alone tell its own length and name: a
 // private entry is never named either, and a deleted one holds 0, which is no string and, as a
@@ -47,21 +48,36 @@ func functionBind(b *kbuild.B) {
 	t := b.Recv()
 	b.If(b.Ne(t.Kind, b.Const(value.KindFunction)), other)
 	target := objRef(b, t.Payload)
-	b.If(b.LtU(b.Load32(target, 4), b.Const(bindFnTotal)), other)
-
 	lengthKey := b.Load32(b.Const(0), mem.HdrLengthKey)
-	e0 := b.Add(target, b.Const(cellBody+value.ObjEntriesOff))
-	data := func(e, key kbuild.V) kbuild.Pair {
-		b.If(b.Ne(b.Load32(e, value.PropNameOff), key), other)
-		b.If(b.NonZero(b.And(b.Load32(e, value.PropFlagsOff), b.Const(uint64(value.PropAccessor)))), other)
-		return kbuild.Pair{Kind: b.Load64(e, value.PropValueOff), Payload: b.Load64(e, value.PropValueOff+8)}
-	}
-	lenBits := arrNumBits(b, data(e0, lengthKey))
-	b.If(b.NotC(b.And2(b.FLt(b.Const(math.Float64bits(-1)), lenBits), b.FLt(lenBits, b.Const(math.Float64bits(1<<31))))), other)
-	n := b.F2I(lenBits)
-	nv := data(b.Add(e0, b.Const(value.PropEntrySize)), b.Load32(b.Const(0), mem.HdrNameKey))
-	b.If(b.Ne(nv.Kind, b.Const(value.KindString)), other)
-	name := b.Var(objRef(b, nv.Payload))
+	n, name := b.Var(b.Const(0)), b.Var(b.Const(0))
+	lazy := b.Var(b.Const(0))
+	fcell := b.Load32(target, objCell)
+	b.If(b.And2(b.NonZero(fcell), b.Eq(b.Load8(fcell, 0), b.Const(uint64(value.TagFuncCell)))), func() {
+		lazy.Set(b.And(b.Load32(fcell, cellBody+value.FuncFlagsOff), b.Const(uint64(value.FuncFlagLazyMeta))))
+	})
+	b.IfElse(b.NonZero(lazy.Get()), func() {
+		idx := b.Load32(fcell, cellBody+value.FuncTargetOff)
+		tab := b.Load64(b.Const(0), mem.HdrFnTable)
+		b.If(b.GeU(idx, b.ShrU(tab, 32)), other)
+		meta := b.Load64(b.Add(b.Zext32(tab), b.Shl(idx, mem.FnTabEntryShift)), mem.FnTabBindOff)
+		b.If(b.Zero(b.ShrU(meta, 32)), other)
+		n.Set(b.Zext32(meta))
+		name.Set(b.ShrU(meta, 32))
+	}, func() {
+		b.If(b.LtU(b.Load32(target, 4), b.Const(bindFnTotal)), other)
+		e0 := b.Add(target, b.Const(cellBody+value.ObjEntriesOff))
+		data := func(e, key kbuild.V) kbuild.Pair {
+			b.If(b.Ne(b.Load32(e, value.PropNameOff), key), other)
+			b.If(b.NonZero(b.And(b.Load32(e, value.PropFlagsOff), b.Const(uint64(value.PropAccessor)))), other)
+			return kbuild.Pair{Kind: b.Load64(e, value.PropValueOff), Payload: b.Load64(e, value.PropValueOff+8)}
+		}
+		lenBits := arrNumBits(b, data(e0, lengthKey))
+		b.If(b.NotC(b.And2(b.FLt(b.Const(math.Float64bits(-1)), lenBits), b.FLt(lenBits, b.Const(math.Float64bits(1<<31))))), other)
+		n.Set(b.F2I(lenBits))
+		nv := data(b.Add(e0, b.Const(value.PropEntrySize)), b.Load32(b.Const(0), mem.HdrNameKey))
+		b.If(b.Ne(nv.Kind, b.Const(value.KindString)), other)
+		name.Set(objRef(b, nv.Payload))
+	})
 	b.If(b.Eq(b.Load8(name.Get(), 0), b.Const(uint64(value.TagConsString))), func() {
 		b.If(b.NonZero(b.Load32(name.Get(), consRight)), other)
 		name.Set(b.Load32(name.Get(), consLeft))
@@ -71,7 +87,7 @@ func functionBind(b *kbuild.B) {
 	nargs := b.Var(b.Const(0))
 	b.If(b.GtU(b.Argc(), b.Const(1)), func() { nargs.Set(b.Sub(b.Argc(), b.Const(1))) })
 	length := b.Var(b.Const(0))
-	b.If(b.GtU(n, nargs.Get()), func() { length.Set(b.Sub(n, nargs.Get())) })
+	b.If(b.GtU(n.Get(), nargs.Get()), func() { length.Set(b.Sub(n.Get(), nargs.Get())) })
 	argsTotal := b.Add(b.Shl(nargs.Get(), 4), b.Const(elemCellBase))
 	nameBytes := b.Load32(name.Get(), cellBody)
 	strLen := b.Add(nameBytes, b.Const(uint64(len(bindNamePrefix))))

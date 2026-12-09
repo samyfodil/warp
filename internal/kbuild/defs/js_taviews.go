@@ -13,15 +13,15 @@ func init() {
 	kbuild.Register(kbuild.Def{Name: "TypedArraySubarray", Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: "subarray"}}, Build: typedArraySubarray})
 }
 
-// allocTAView is a new typed array object of kind k, the running realm's, a view of length elements
+// allocTAView is a new typed array object of kind k and prototype proto, a view of length elements
 // from byte offset off of the ArrayBuffer object ab, length tracking when tracking is not 0.
-func allocTAView(b *kbuild.B, k, ab, off, length, tracking kbuild.V) kbuild.V {
+func allocTAView(b *kbuild.B, k, proto, ab, off, length, tracking kbuild.V) kbuild.V {
 	total := b.Const(exoObjTotal + taCellTotal)
 	obj := b.Load64(b.Const(0), mem.HdrHeapNext)
 	b.If(b.GtU(b.Add(obj, total), b.Load64(b.Const(0), mem.HdrHeapLimit)), func() { b.Room(total) })
 	b.Store64(b.Const(0), mem.HdrHeapNext, b.Add(obj, total))
 	ta := b.Add(obj, b.Const(exoObjTotal))
-	initExoObj(b, obj, b.Load32(realmSlot(b, value.RealmTAProtoSlot, k), cellBody), ta)
+	initExoObj(b, obj, proto, ta)
 	b.Store64(ta, 0, b.Const(taCellHeader))
 	for o := int32(8); o < taCellTotal; o += 8 {
 		b.Store64(ta, o, b.Const(0))
@@ -73,7 +73,7 @@ func typedArraySubarray(b *kbuild.B) {
 		})
 	})
 	b.Poll()
-	out := allocTAView(b, t.kind, b.Load32(t.ta, cellBody+value.TABufferOff), off, count.Get(), tracking.Get())
+	out := allocTAView(b, t.kind, taProto(b, t.kind), b.Load32(t.ta, cellBody+value.TABufferOff), off, count.Get(), tracking.Get())
 	b.AnswerKind(value.KindObject, out)
 }
 
@@ -105,13 +105,17 @@ func zeroBytes(b *kbuild.B, dst, n kbuild.V) {
 	})
 }
 
-// typedArrayNew is new <name>(...) of kind k with the kind's own constructor for new.target, which the
-// Go entry gives as an object in the callee's place (a call has the function there, or undefined): a
-// call is a TypeError. Of the arguments it makes a typed array from a length (ToIndex of a Number, one
-// of a zero-filled new buffer), from a typed array of the same or another numeric type (its elements
-// converted), and from an ArrayBuffer, with a byte offset and a length, a view of it. Any other
-// new.target, argument, buffer (shared, detached, an offset or length the Go builtin rejects) and
-// more than taNewMax bytes are the Go builtin's.
+// typedArrayNew is new <name>(...) of kind k, new.target the Go entry gives as an object in the
+// callee's place (a call has the function there, or undefined): a call is a TypeError. The typed array's
+// prototype is the realm's of the kind for the kind's own constructor, and for any other new.target
+// (a subclass, node's FastBuffer) the object its own "prototype" data property holds, which
+// GetPrototypeFromConstructor reads running no code. Of the arguments it makes a typed array from a
+// length (ToIndex of a Number, one of a zero-filled new buffer), from a typed array of the same or
+// another numeric type (its elements converted), and from an ArrayBuffer, with a byte offset and a
+// length, a view of it. A new.target whose "prototype" is no own data property holding an object
+// (one a getter or a proxy answers, or of another realm's default), any other argument, buffer
+// (shared, detached, an offset or length the Go builtin rejects) and more than taNewMax bytes are the
+// Go builtin's.
 func typedArrayNew(b *kbuild.B, kind uint32, name string) {
 	which := uint64(coreout.WholeTypedArrayNew) + uint64(kind)
 	width := uint64(taWidths[kind])
@@ -119,12 +123,19 @@ func typedArrayNew(b *kbuild.B, kind uint32, name string) {
 	fn := b.Fn()
 	b.If(b.Ne(fn.Kind, b.Const(value.KindObject)), func() { b.Raise("TypeError", "Constructor "+name+" requires 'new'") })
 	k := b.Const(uint64(kind))
-	b.If(b.Ne(b.And(fn.Payload, b.Const(0xffffffff)), b.Load32(realmSlot(b, value.RealmTACtorSlot, k), cellBody)), func() { whole(b, which) })
 	big := func() { whole(b, which) }
+	proto := b.Var(taProto(b, k))
+	nt := objRef(b, fn.Payload)
+	b.If(b.Ne(nt, b.Load32(realmSlot(b, value.RealmTACtorSlot, k), cellBody)), func() {
+		e := anyOwnEntry(b, nt, b.Load32(b.Const(0), mem.HdrPrototypeKey), value.PropPrivate|value.PropAccessor, 0)
+		b.If(b.Zero(e), big)
+		b.If(b.NotC(isObjectKind(b, b.Load64(e, value.PropValueOff))), big)
+		proto.Set(objRef(b, b.Load64(e, value.PropValueOff+8)))
+	})
 	lengthPath := func(n kbuild.V) {
 		b.If(b.Or2(b.Lt(n, b.Const(0)), b.Gt(n, b.Const(taNewMax/width))), big)
 		b.Poll()
-		out, data := allocTypedArray(b, k, n, b.Const(width), big)
+		out, data := allocTypedArrayOf(b, k, proto.Get(), n, b.Const(width), big)
 		zeroBytes(b, data, b.Mul(n, b.Const(width)))
 		b.AnswerKind(value.KindObject, out)
 	}
@@ -162,7 +173,7 @@ func typedArrayNew(b *kbuild.B, kind uint32, name string) {
 			})
 		})
 		b.Poll()
-		out := allocTAView(b, k, b.And(a.Payload, b.Const(0xffffffff)), off, length.Get(), tracking.Get())
+		out := allocTAView(b, k, proto.Get(), b.And(a.Payload, b.Const(0xffffffff)), off, length.Get(), tracking.Get())
 		b.AnswerKind(value.KindObject, out)
 	})
 
@@ -179,7 +190,7 @@ func typedArrayNew(b *kbuild.B, kind uint32, name string) {
 	}
 	b.If(b.GtU(n, b.Const(taNewMax/width)), big)
 	b.Poll()
-	out, dst := allocTypedArray(b, k, n, b.Const(width), big)
+	out, dst := allocTypedArrayOf(b, k, proto.Get(), n, b.Const(width), big)
 	b.IfElse(b.Or2(b.Eq(s.kind, k), b.GeU(k, bigint)), func() {
 		copyBytes(b, dst, taElemAt(b, s, b.Const(0)), b.Mul(n, b.Const(width)))
 	}, func() {

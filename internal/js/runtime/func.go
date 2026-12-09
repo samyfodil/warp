@@ -556,6 +556,23 @@ func (vm *VM) lazyMeta(cell uint32) (length float64, name string) {
 	return float64(meta.ArgCount), meta.Name
 }
 
+// noteBindMeta keeps the length and name a bind read of the function whose FuncCell cell defers them
+// in its native table entry (mem.FnTabBindOff), the name interned and so never freed, for the bind
+// kernel to make the next bound function of it without Go, as V8's bind reads them from the
+// SharedFunctionInfo.
+func (vm *VM) noteBindMeta(cell uint32, length float64, name string) {
+	idx := vm.readU32(cell, value.FuncTargetOff)
+	if vm.nat.Tab == 0 || int(idx) >= vm.nat.TabEntries() || length >= 1<<31 {
+		return
+	}
+	key, err := vm.internPropKey(name)
+	if err != nil {
+		return
+	}
+	e := vm.nat.Tab + mem.CellHeaderSize + mem.Ref(idx)*mem.FnTabEntrySize
+	vm.mem.WriteUint64(e+mem.FnTabBindOff, uint64(length)|uint64(key)<<32)
+}
+
 // materializeFuncMeta makes the length and name of a function whose FuncFlagLazyMeta bit is set, in
 // front of the own properties a script gave it since, as newFunction would have made them at birth.
 // The flag is cleared first, as materializeFuncTail clears its own.
