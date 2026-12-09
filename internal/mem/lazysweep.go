@@ -28,6 +28,8 @@ type sweepState struct {
 	// live is the heap the pause left the sweep and freed what the sweep has freed of it: what the
 	// collection left live is their difference, not counting what the program allocated meanwhile.
 	live, freed uintptr
+	// budget is what the program may allocate before the sweep ends (sweepBudget).
+	budget uintptr
 }
 
 // sweepChunk is how much heap a chunk of a lazy sweep covers in the allocator's slow path and in the
@@ -82,11 +84,12 @@ func (m *Memory) beginLazySweep(liveBefore uintptr) {
 		m.endLazySweep()
 		return
 	}
+	m.sw.budget = m.sweepBudget()
 	m.publishFreeFloor()
 	if m.gcBegan != 0 {
 		m.sw.pauseNs = gcClock() - m.gcBegan
 	}
-	m.gcNextAt = m.liveHeap() + markStepAlloc
+	m.gcNextAt = m.sweepStepAt()
 	m.fillLABBatch()
 	m.publishLimit(m.bufferEnd())
 	m.syncGCAttention()
@@ -281,7 +284,8 @@ func (m *Memory) FinishSweep() {
 
 // SweepStep sweeps a step of a lazy sweep under way: the runtime calls it where the pressure that
 // asks for a collection finds one, as it steps an incremental mark. It reports whether the sweep is
-// done; until then the next step is due once the program has allocated markStepAlloc more.
+// done; until then the next step is due once the program has allocated markStepAlloc more, or its
+// sweep's budget.
 func (m *Memory) SweepStep() bool {
 	if !m.sw.on {
 		return true
@@ -290,22 +294,60 @@ func (m *Memory) SweepStep() bool {
 		m.endLazySweep()
 		return true
 	}
-	m.gcNextAt = m.liveHeap() + markStepAlloc
+	m.gcNextAt = m.sweepStepAt()
 	m.publishLimit(m.bufferEnd())
 	m.syncGCAttention()
 	return false
 }
 
 // sweepStepSpan is how much heap a sweep step covers: markStepNs at the sweeping speed measured so
-// far.
+// far, or more when what is left of the sweep, spread over the steps left before the program has
+// allocated the sweep's budget, is more, so the sweep ends within it, as StepBudget keeps a mark up
+// with the allocation; all that is left once the program has.
 func (m *Memory) sweepStepSpan() uintptr {
+	span := uintptr(4 << 20)
 	if markStepBudgetForTest != 0 {
-		return 16 * markStepBudgetForTest
+		span = 16 * markStepBudgetForTest
+	} else if s := m.sweepSpeed.speed(); s > 0 {
+		span = max(uintptr(s*markStepNs), 256<<10)
 	}
-	if s := m.sweepSpeed.speed(); s > 0 {
-		return max(uintptr(s*markStepNs), 256<<10)
+	left := m.sw.hi - m.sw.at
+	if a := m.sweepAllocated(); a < m.sw.budget {
+		left /= max((m.sw.budget-a)/markStepAlloc, 1)
 	}
-	return 4 << 20
+	return max(span, left)
+}
+
+// sweepBudget is what the program may allocate during the lazy sweep beginning now: as much past the
+// heap the pause left as the trigger an eager sweep sets lets it allocate past what it left live, the
+// heap's growth by the controller's factor, at most half its distance to the cap, and no more than
+// the room (setTrigger). The trigger the sweep's end sets comes from what the collection left live
+// (endLazySweep), and the program's allocation is not checked against it until then: the steps came
+// once the program had allocated markStepAlloc and each swept markStepNs of the heap, so a 16 MB
+// arena with 13 MB live grew to 15.3 MB during one sweep, past its next trigger, and an array's 2 MB
+// of storage ran out of memory before a collection could run.
+func (m *Memory) sweepBudget() uintptr {
+	h := m.sw.live
+	next := min(m.nextLimit(h), m.gcHiWater)
+	if next <= h {
+		return 0
+	}
+	return min(next-h, m.room()*7/8)
+}
+
+// sweepStepAt is the trigger of the lazy sweep's next step: once the program has allocated
+// markStepAlloc more, or the rest of the sweep's budget if less.
+func (m *Memory) sweepStepAt() uintptr {
+	return m.liveHeap() + min(markStepAlloc, m.sw.budget-min(m.sweepAllocated(), m.sw.budget))
+}
+
+// sweepAllocated is what the program has allocated since the lazy sweep's pause, net of what it freed:
+// the heap in use but for what the collection left live and the garbage the sweep has yet to free.
+func (m *Memory) sweepAllocated() uintptr {
+	if u := m.liveHeap() + m.sw.freed; u > m.sw.live {
+		return u - m.sw.live
+	}
+	return 0
 }
 
 // freeUnswept frees a cell the lazy sweep has yet to reach: the sweep frees it with the dead cells

@@ -367,3 +367,51 @@ func TestLazySweepRoom(t *testing.T) {
 	}
 	m.FinishSweep()
 }
+
+// A lazy sweep ends before the program has allocated past the trigger its end sets, as an eager
+// sweep's heap never passes its own, though the program allocates inline at the frontier, as a
+// kernel does, and no allocation of its sweeps a chunk. Stepped only every markStepAlloc, the sweep
+// let a 16 MB arena with 13 MB live grow to 15.3 MB, and an array's 2 MB of storage ran out of
+// memory before a collection could run.
+//
+// Ablate: return the base span from sweepStepSpan and markStepAlloc on from sweepStepAt — the arena
+// runs out of memory mid-sweep.
+func TestLazySweepEndsWithinTrigger(t *testing.T) {
+	defer SetMarkPacingForTest(64<<10, 1<<10)()
+	m := New(8<<20, 1<<12)
+	var live []Ref
+	for m.frontier() < 5<<20 {
+		live = append(live, mustAlloc(t, m, 1, 48))
+		mustAlloc(t, m, 1, 48)
+	}
+	m.BeginCollection()
+	for _, r := range live {
+		m.Mark(r)
+	}
+	m.lazySweep = true
+	m.Sweep()
+	if !m.Sweeping() {
+		t.Fatal("no lazy sweep")
+	}
+	const total = 1 << 10
+	steps := 0
+	for m.Sweeping() {
+		if m.HeapPressure() {
+			m.SweepStep()
+			steps++
+			continue
+		}
+		if next := m.heapNext(); next+total <= uintptr(*m.hdrU64(HdrHeapLimit)) {
+			*m.cellAt(next) = CellHeader{Tag: 1, Size: total}
+			m.setHeapNext(next + total)
+		} else if err := m.Room(total); err != nil {
+			t.Fatalf("after %d steps, heap %d: %v", steps, m.liveHeap(), err)
+		}
+	}
+	if steps < 2 {
+		t.Fatalf("the sweep took %d steps", steps)
+	}
+	if m.liveHeap() > m.gcNextAt {
+		t.Fatalf("the heap is %d at the sweep's end, past the trigger %d its end set", m.liveHeap(), m.gcNextAt)
+	}
+}
