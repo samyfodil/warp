@@ -99,8 +99,8 @@ func (vm *VM) arrayMethodPristine(recv value.Value, id uint16) bool {
 	if !v.IsObjectLike() || v.Ref() != fn {
 		return false
 	}
-	if id == bytecode.ArrayMethodMap {
-		// map allocates with ArraySpeciesCreate, which reads O.constructor and C[@@species] (user-patchable). The inlined loop
+	if bytecode.ArrayMethodSpecies(id) {
+		// map and filter allocate with ArraySpeciesCreate, which reads O.constructor and C[@@species] (user-patchable). The inlined loop
 		// uses OpArrayCreate, valid only when the species is proved default by the same proof as vm.arraySliceFold (terms d, e):
 		// no own "constructor", the recorded [[Prototype]], its "constructor" still %Array%, and %Array%'s @@species still the
 		// built-in getter. (The lowered guard asks for no own property at all, stricter.)

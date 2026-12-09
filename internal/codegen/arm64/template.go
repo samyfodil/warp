@@ -269,8 +269,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		sel := uint8(0)
-		if c == bytecode.ArrayMethodMap {
-			// map's species too (selector 1), read at the slice row of the fold table cell, its ref in X3.
+		if bytecode.ArrayMethodSpecies(c) {
+			// map's and filter's species too (selector 1), read at the slice row of the fold table cell, its ref in X3.
 			t.ldrConstRef(3, u.FoldTable)
 			t.a.movImm64(4, uint64(4*bytecode.FoldRefSlot(bytecode.FoldArraySlice, 0)))
 			t.a.addX(3, 3, 4)

@@ -18,8 +18,8 @@ func SetArrayMapInlineForTest(v bool) (restore func()) {
 }
 
 // arrayMethodCall reports whether n is an inlinable Array.prototype method call -- `recv.forEach(cb[, t])`,
-// `recv.reduce(cb[, init])` or `recv.map(cb[, t])`: not optional, a non-computed member callee, one or two
-// non-spread args.
+// `recv.reduce(cb[, init])`, or map, find, filter, some, every or findIndex with (cb[, t]): not optional, a
+// non-computed member callee, one or two non-spread args.
 func arrayMethodCall(n *ast.CallExpr) (*ast.MemberExpr, uint16, bool) {
 	m, ok := n.Callee.(*ast.MemberExpr)
 	if !ok || n.Optional || m.Computed || m.Optional || len(n.Args) < 1 || len(n.Args) > 2 {
@@ -41,8 +41,22 @@ func arrayMethodCall(n *ast.CallExpr) (*ast.MemberExpr, uint16, bool) {
 		}
 	case "find":
 		return m, bytecode.ArrayMethodFind, true
+	case "filter":
+		return m, bytecode.ArrayMethodFilter, true
+	case "some":
+		return m, bytecode.ArrayMethodSome, true
+	case "every":
+		return m, bytecode.ArrayMethodEvery, true
+	case "findIndex":
+		return m, bytecode.ArrayMethodFindIndex, true
 	}
 	return nil, 0, false
+}
+
+// arrayMethodSplices reports whether method id has a loop that splices a callback's body (forEach, reduce,
+// map); the others always call it.
+func arrayMethodSplices(id uint16) bool {
+	return id == bytecode.ArrayMethodForEach || id == bytecode.ArrayMethodReduce || id == bytecode.ArrayMethodMap
 }
 
 // compileArrayMethodCall compiles `recv.forEach(cb[, t])` / `recv.reduce(cb[, init])` / `recv.map(cb[, t])`.
@@ -64,7 +78,7 @@ func (fc *funcCompiler) compileArrayMethodCall(n *ast.CallExpr, m *ast.MemberExp
 	this := fc.compileExpr(m.Obj) // g+1
 	fn := fc.pushTemp()           // g+2
 	fc.e.Emit(bytecode.OpArrayMethodGuard, g, this, id)
-	if id != bytecode.ArrayMethodFind {
+	if arrayMethodSplices(id) {
 		if si := fc.loopSpliceable(n.Args[0]); si != nil {
 			return fc.compileArrayMethodSpliced(n, m, id, g, si)
 		}
@@ -88,8 +102,12 @@ func (fc *funcCompiler) compileArrayMethodCall(n *ast.CallExpr, m *ast.MemberExp
 		fc.emitArrayReduce(g, len(n.Args) == 2)
 	case bytecode.ArrayMethodMap:
 		fc.emitArrayMap(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodFind:
-		fc.emitArrayFind(g, len(n.Args) == 2)
+	case bytecode.ArrayMethodFind, bytecode.ArrayMethodFindIndex:
+		fc.emitArrayFind(g, len(n.Args) == 2, id == bytecode.ArrayMethodFindIndex)
+	case bytecode.ArrayMethodFilter:
+		fc.emitArrayFilter(g, len(n.Args) == 2)
+	case bytecode.ArrayMethodSome, bytecode.ArrayMethodEvery:
+		fc.emitArraySomeEvery(g, len(n.Args) == 2, id == bytecode.ArrayMethodEvery)
 	}
 	jEnd := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 
@@ -146,10 +164,10 @@ func (fc *funcCompiler) emitArrayForEach(g uint16, hasThis bool) {
 
 // emitArrayFind is Array.prototype.find's loop: the first O[k] below the initial length, a hole read
 // through [[Get]] as find reads every index, for which Call(predicate, thisArg, «O[k], k, O») is truthy,
-// else undefined. Registers: g the length, then the window w = g+1: [thisArg, cb, O[k], k, O] (cb
-// copied down from g+3) and the test past it, so the element outlives the call. The result, in g, is
-// the element found.
-func (fc *funcCompiler) emitArrayFind(g uint16, hasThis bool) {
+// else undefined; findIndex's (index) answers that k, else -1. Registers: g the length, then the window
+// w = g+1: [thisArg, cb, O[k], k, O] (cb copied down from g+3) and the test past it, so the element
+// outlives the call. The result, in g, is the element or index found.
+func (fc *funcCompiler) emitArrayFind(g uint16, hasThis, index bool) {
 	w := g + 1
 	thisArg, cbSlot, v, k, o, test := w, w+1, w+2, w+3, w+4, w+5
 	fc.reserveTo(test)
@@ -170,11 +188,92 @@ func (fc *funcCompiler) emitArrayFind(g uint16, hasThis bool) {
 	fc.e.Emit(bytecode.OpInc, k, k, 0)
 	fc.e.EmitJump(bytecode.OpJump, head, 0, 0)
 	fc.e.PatchTarget(jExit, fc.here())
-	fc.e.Emit(bytecode.OpLoadUndef, g, 0, 0)
+	found := v
+	if index {
+		fc.e.Emit(bytecode.OpLoadSmallInt, g, 0xFFFF, 0) // int16 -1
+		found = k
+	} else {
+		fc.e.Emit(bytecode.OpLoadUndef, g, 0, 0)
+	}
 	jEnd := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 	fc.e.PatchTarget(jFound, fc.here())
-	fc.e.Emit(bytecode.OpMov, g, v, 0)
+	fc.e.Emit(bytecode.OpMov, g, found, 0)
 	fc.e.PatchTarget(jEnd, fc.here())
+}
+
+// emitArraySomeEvery is Array.prototype.some's loop: true at the first present k below the initial length
+// for which Call(cb, thisArg, «O[k], k, O») is truthy, else false; every's (every) false at the first
+// falsy one, else true. Registers: emitArrayFind's, the element slot doubling as the presence flag. The
+// result, in g, is the Boolean.
+func (fc *funcCompiler) emitArraySomeEvery(g uint16, hasThis, every bool) {
+	w := g + 1
+	thisArg, cbSlot, v, k, o, test := w, w+1, w+2, w+3, w+4, w+5
+	fc.reserveTo(test)
+	fc.e.Emit(bytecode.OpMov, o, g+1, 0)
+	fc.e.Emit(bytecode.OpMov, cbSlot, g+3, 0)
+	if hasThis {
+		fc.e.Emit(bytecode.OpMov, thisArg, g+4, 0)
+	} else {
+		fc.e.Emit(bytecode.OpLoadUndef, thisArg, 0, 0)
+	}
+	fc.e.Emit(bytecode.OpGetProp, g, o, fc.c.propNameConst("length"))
+	fc.e.Emit(bytecode.OpLoadSmallInt, k, 0, 0)
+	head := fc.here()
+	jExit := fc.e.Emit(bytecode.OpJumpIfNotLt, 0, k, g)
+	jSkip := fc.emitPresent(v, o, k)
+	fc.e.Emit(bytecode.OpGetIndex, v, o, k)
+	fc.e.Emit(bytecode.OpCall, test, w, 3)
+	decide := bytecode.OpJumpIfTrue
+	if every {
+		decide = bytecode.OpJumpIfFalse
+	}
+	jDecided := fc.e.Emit(decide, 0, test, 0)
+	fc.e.PatchTarget(jSkip, fc.here())
+	fc.e.Emit(bytecode.OpInc, k, k, 0)
+	fc.e.EmitJump(bytecode.OpJump, head, 0, 0)
+	fc.e.PatchTarget(jExit, fc.here())
+	fc.loadConst(g, value.Bool(every))
+	jEnd := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
+	fc.e.PatchTarget(jDecided, fc.here())
+	fc.loadConst(g, value.Bool(!every))
+	fc.e.PatchTarget(jEnd, fc.here())
+}
+
+// emitArrayFilter is Array.prototype.filter's loop: A = ArraySpeciesCreate(O, 0) -- ArrayCreate(0), the
+// guard having proved the species default -- then, for each present k below the initial length whose
+// Call(cb, thisArg, «O[k], k, O») is truthy, CreateDataPropertyOrThrow(A, to, O[k]) and to + 1. A is
+// unreachable from user code until it is returned, so its define never meets an own or frozen property.
+// Registers: emitArrayFind's (the element slot doubling as the presence flag), then A and to. The
+// result, in g, is A.
+func (fc *funcCompiler) emitArrayFilter(g uint16, hasThis bool) {
+	w := g + 1
+	thisArg, cbSlot, v, k, o, test, a, to := w, w+1, w+2, w+3, w+4, w+5, w+6, w+7
+	fc.reserveTo(to)
+	fc.e.Emit(bytecode.OpMov, o, g+1, 0)
+	fc.e.Emit(bytecode.OpMov, cbSlot, g+3, 0)
+	if hasThis {
+		fc.e.Emit(bytecode.OpMov, thisArg, g+4, 0)
+	} else {
+		fc.e.Emit(bytecode.OpLoadUndef, thisArg, 0, 0)
+	}
+	fc.e.Emit(bytecode.OpGetProp, g, o, fc.c.propNameConst("length"))
+	fc.e.Emit(bytecode.OpLoadSmallInt, to, 0, 0)
+	fc.e.Emit(bytecode.OpArrayCreate, a, to, 0)
+	fc.e.Emit(bytecode.OpLoadSmallInt, k, 0, 0)
+	head := fc.here()
+	jExit := fc.e.Emit(bytecode.OpJumpIfNotLt, 0, k, g)
+	jSkip := fc.emitPresent(v, o, k)
+	fc.e.Emit(bytecode.OpGetIndex, v, o, k)
+	fc.e.Emit(bytecode.OpCall, test, w, 3)
+	jOut := fc.e.Emit(bytecode.OpJumpIfFalse, 0, test, 0)
+	fc.e.Emit(bytecode.OpDefineIndex, a, to, v)
+	fc.e.Emit(bytecode.OpInc, to, to, 0)
+	fc.e.PatchTarget(jOut, fc.here())
+	fc.e.PatchTarget(jSkip, fc.here())
+	fc.e.Emit(bytecode.OpInc, k, k, 0)
+	fc.e.EmitJump(bytecode.OpJump, head, 0, 0)
+	fc.e.PatchTarget(jExit, fc.here())
+	fc.e.Emit(bytecode.OpMov, g, a, 0)
 }
 
 // emitArrayReduce is Array.prototype.reduce's loop: the accumulator starts at initialValue, or else at

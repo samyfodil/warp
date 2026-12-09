@@ -61,6 +61,11 @@ func Fingerprint(generation uint64) uint64 {
 	w.c("ArrayMethodForEach", uint64(ArrayMethodForEach))
 	w.c("ArrayMethodReduce", uint64(ArrayMethodReduce))
 	w.c("ArrayMethodMap", uint64(ArrayMethodMap))
+	w.c("ArrayMethodFind", uint64(ArrayMethodFind))
+	w.c("ArrayMethodFilter", uint64(ArrayMethodFilter))
+	w.c("ArrayMethodSome", uint64(ArrayMethodSome))
+	w.c("ArrayMethodEvery", uint64(ArrayMethodEvery))
+	w.c("ArrayMethodFindIndex", uint64(ArrayMethodFindIndex))
 	w.c("NumArrayMethods", uint64(NumArrayMethods))
 	w.value(reflect.ValueOf(ArrayMethodNames))
 

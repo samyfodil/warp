@@ -566,7 +566,7 @@ const (
 	ArrayMethodProbe      = 0
 	ArrayMethodKey        = 1
 	ArrayMethodFn         = 2
-	ArrayMethodTableCount = 4 // == bytecode.NumArrayMethods (TestArrayMethodTableMatchesOps)
+	ArrayMethodTableCount = 8 // == bytecode.NumArrayMethods (TestArrayMethodTableMatchesOps)
 
 	// ── OpForOfMapGuard's inline block: the Map for-of entry guard's four intrinsic refs, RECORDED ONCE
 	// for the first realm installed (installForOfGuardTable) and written all-or-nothing, so the chain

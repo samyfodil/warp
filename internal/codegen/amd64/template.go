@@ -278,8 +278,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		sel := uint8(0)
-		if c == bytecode.ArrayMethodMap {
-			// map's species too (selector 1), read at the slice row of the fold table cell, its ref in X2.
+		if bytecode.ArrayMethodSpecies(c) {
+			// map's and filter's species too (selector 1), read at the slice row of the fold table cell, its ref in X2.
 			t.a.emit(0x8B, 0x82) // mov eax, [rdx+d]: the fold table cell's ref
 			t.a.u32(u.FoldTable*slotSize + payloadOff)
 			t.a.emit(0x05) // add eax, the row's first slot

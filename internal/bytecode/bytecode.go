@@ -977,7 +977,7 @@ const (
 	// ArrayMethod* id) off R[B] provably yields the intrinsic with no observable effect) -- a genuine
 	// Array whose [[Prototype]] is %Array.prototype%, with no own property of that name, and the
 	// prototype's entry still the intrinsic data value. When true the loop the compiler emitted IS the
-	// method, so the [[Get]] and the call are both skipped. For ArrayMethodMap it also proves the
+	// method, so the [[Get]] and the call are both skipped. For map and filter it also proves the
 	// species default (ArraySpeciesCreate is ArrayCreate). Cannot throw.
 	OpArrayMethodGuard Op = 203 // A=dst B=recv C=method id   R[A] = Bool(R[B].<method> is the pristine intrinsic)
 	// OpArrayHas is HasProperty(R[B], ToString(R[C])) for a Number index: `C in B` with the operands in
@@ -1333,11 +1333,19 @@ const (
 	// vm.arrayMethodPristine.
 	ArrayMethodMap
 	ArrayMethodFind
+	// ArrayMethodFilter's guard proves the species default as map's does (ArraySpeciesCreate(recv, 0)).
+	ArrayMethodFilter
+	ArrayMethodSome
+	ArrayMethodEvery
+	ArrayMethodFindIndex
 	NumArrayMethods
 )
 
 // ArrayMethodNames are the property names of the ArrayMethod* ids, in id order.
-var ArrayMethodNames = [NumArrayMethods]string{"forEach", "reduce", "map", "find"}
+var ArrayMethodNames = [NumArrayMethods]string{"forEach", "reduce", "map", "find", "filter", "some", "every", "findIndex"}
+
+// ArrayMethodSpecies reports whether method id's guard also proves the species default.
+func ArrayMethodSpecies(id uint16) bool { return id == ArrayMethodMap || id == ArrayMethodFilter }
 
 // ImportPhase is a ModuleRequest's [[Phase]] — how far along its lifecycle the requested module is
 // carried. It is the C operand of OpRequireModule, and the phase the three ImportCall opcodes
