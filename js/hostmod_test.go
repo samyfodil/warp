@@ -341,11 +341,13 @@ func TestHostModuleResourceFinalized(t *testing.T) {
 
 const lendIface = "acme:lend/lend@1.0.0"
 
-// resHost implements acme:lend's res: live holds the reps minted, not yet dropped or taken.
+// resHost implements acme:lend's res: live holds the reps minted, not yet dropped or taken. Its async
+// functions complete when a test calls their done, in out.
 type resHost struct {
 	next    uint32
 	live    map[uint32]bool
 	dropped map[uint32]int
+	out     []func([]hostmod.Value, error)
 }
 
 func (rh *resHost) mint() uint32 {
@@ -371,9 +373,11 @@ interface lend {
   resource res {
     constructor();
     read: func(a: arg) -> u32;
+    wait: async func() -> u32;
   }
   take-two: func(a: res, b: res, c: arg) -> u32;
   make-two: func() -> tuple<res, string, res>;
+  open: async func() -> res;
 }`); err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +402,17 @@ interface lend {
 			t.Fatal(err)
 		}
 	}
-	if err := reg.ImplementResource(lendIface, "res", func(_ context.Context, rep uint32) error {
+	for _, name := range []string{"[method]res.wait", "open"} {
+		if err := reg.ImplementAsync(lendIface, name, func(_ context.Context, _ []hostmod.Value, done func([]hostmod.Value, error)) {
+			rh.out = append(rh.out, done)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := reg.ImplementResource(lendIface, "res", func(ctx context.Context, rep uint32) error {
+		if ctx.Err() != nil {
+			t.Errorf("rep %d dropped with a cancelled context", rep)
+		}
 		rh.dropped[rep]++
 		delete(rh.live, rep)
 		return nil
@@ -482,6 +496,52 @@ func TestHostModuleResultsFailHalfway(t *testing.T) {
 	}
 	if rh.dropped[2] != 1 || rh.dropped[1] > 1 {
 		t.Fatalf("drops %v, want rep 2 once (rep 1 is its wrapper's)", rh.dropped)
+	}
+}
+
+// A borrow, here an async method's this, stays lent until the call settles: disposing it throws
+// while the call is out, and works after.
+func TestHostModuleAsyncBorrow(t *testing.T) {
+	r, rh := lendRT(t)
+	p := must(t)(r.RunString(`const r = new Res();
+let threw;
+const p = r.wait();
+try { r[Symbol.dispose](); } catch (e) { threw = e.message; }
+p.then((n) => { r[Symbol.dispose](); return [n, threw].join("|"); })`))
+	if len(rh.out) != 1 {
+		t.Fatalf("%d calls out, want 1", len(rh.out))
+	}
+	if err := rh.alive(uint32(1)); err != nil {
+		t.Fatalf("while the call is out: %v", err)
+	}
+	rh.out[0]([]hostmod.Value{uint32(3)}, nil)
+	if got := must(t)(r.Await(p, soon())).String(); got != "3|Resource error: Res is lent to a pending call" {
+		t.Fatalf("got %q", got)
+	}
+	if rh.dropped[1] != 1 {
+		t.Fatalf("drops %v, want rep 1 once", rh.dropped)
+	}
+}
+
+// Owned results nobody receives are dropped once, with a context Close did not cancel: those of a
+// done Close overtook, and of a done after Close, from another goroutine.
+func TestHostModuleAsyncResultsAfterClose(t *testing.T) {
+	r, rh := lendRT(t)
+	must(t)(r.RunString(`open(); open()`))
+	if len(rh.out) != 2 {
+		t.Fatalf("%d calls out, want 2", len(rh.out))
+	}
+	rh.out[0]([]hostmod.Value{rh.mint()}, nil)
+	r.Close()
+	late, rep := rh.out[1], rh.mint()
+	finished := make(chan struct{})
+	go func() {
+		late([]hostmod.Value{rep}, nil)
+		close(finished)
+	}()
+	<-finished
+	if rh.dropped[1] != 1 || rh.dropped[2] != 1 || len(rh.live) != 0 {
+		t.Fatalf("reps %v left, %v dropped; want both dropped once", rh.live, rh.dropped)
 	}
 }
 

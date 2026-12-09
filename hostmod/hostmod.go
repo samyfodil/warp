@@ -169,7 +169,7 @@ func (r *Registry) Implement(iface, name string, impl Func) error {
 }
 
 // ImplementAsync sets the AsyncFunc implementing function name of interface iface, which WIT must
-// declare async, and which may not take or return a resource yet.
+// declare async.
 func (r *Registry) ImplementAsync(iface, name string, impl AsyncFunc) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -183,13 +183,6 @@ func (r *Registry) ImplementAsync(iface, name string, impl AsyncFunc) error {
 	}
 	if !sig.Desc.Async {
 		return fmt.Errorf("hostmod: %s#%s is not an async function", iface, name)
-	}
-	types := sig.Types.Resolver()
-	for t := uint32(0); types(t) != nil; t++ {
-		switch types(t).(type) {
-		case component.OwnDesc, component.BorrowDesc:
-			return fmt.Errorf("hostmod: %s#%s: an AsyncFunc with resources is not supported yet", iface, name)
-		}
 	}
 	f.Impl, f.AsyncImpl = nil, impl
 	in.provided = true

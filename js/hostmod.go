@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"unicode/utf8"
 
@@ -125,10 +126,20 @@ type hostBinding struct {
 	r       *Runtime
 	reg     *hostmod.Registry
 	helper  Value
-	classes map[uint32]*resClass                   // by resource tag
-	exports map[string]map[string]Value            // by interface
-	calls   map[context.Context]context.CancelFunc // the AsyncFunc calls not settled yet
-	wraps   int                                    // own results liftResults has wrapped so far
+	classes map[uint32]*resClass           // by resource tag
+	exports map[string]map[string]Value    // by interface
+	calls   map[context.Context]*asyncCall // the AsyncFunc calls not settled yet
+	wraps   int                            // own results liftResults has wrapped so far
+
+	mu     sync.Mutex // closed and each call's res, which done reaches from any goroutine
+	closed bool
+}
+
+// asyncCall is an AsyncFunc call not settled yet.
+type asyncCall struct {
+	h      *hostFn
+	cancel context.CancelFunc
+	res    []hostmod.Value // what done passed, until the call settles
 }
 
 type resClass struct {
@@ -204,7 +215,7 @@ func (r *Runtime) SetHostModules(reg *hostmod.Registry) error {
 		return r.convertErr(err)
 	}
 	b := &hostBinding{r: r, reg: reg, classes: map[uint32]*resClass{}, exports: map[string]map[string]Value{},
-		calls: map[context.Context]context.CancelFunc{}}
+		calls: map[context.Context]*asyncCall{}}
 	if b.helper, err = r.wrap(h); err != nil {
 		return err
 	}
@@ -498,21 +509,39 @@ func (h *hostFn) callAsync(c FunctionCall) (Value, error) {
 		v, err := h.call(c)
 		return p, h.settle(resolve, reject, v, err)
 	}
-	args, _, err := h.args(c)
+	args, borrows, err := h.args(c)
 	if err != nil {
 		return p, h.settle(resolve, reject, Value{}, err)
 	}
 	b := h.b
 	ctx, cancel := context.WithCancel(b.ctx())
-	b.calls[ctx] = cancel
+	call := &asyncCall{h: h, cancel: cancel}
+	b.calls[ctx] = call
 	var called atomic.Bool
 	h.f.AsyncImpl(ctx, args, func(res []hostmod.Value, err error) {
 		if called.Swap(true) {
 			panic(fmt.Sprintf("hostmod: %s: done called twice", h.f.Name))
 		}
+		if err != nil {
+			res = nil
+		}
+		b.mu.Lock()
+		closed := b.closed
+		if !closed {
+			call.res = res
+		}
+		b.mu.Unlock()
+		if closed {
+			h.dropOwned(ctx, res, 0)
+			return
+		}
 		b.r.post(func() error {
+			if b.closed {
+				return nil
+			}
 			delete(b.calls, ctx)
 			cancel()
+			unlendAll(borrows)
 			var v Value
 			if err == nil {
 				v, err = h.liftResults(ctx, res)
@@ -550,9 +579,14 @@ func (r *Runtime) PendingHostCalls() int {
 	return len(r.hostmods.calls)
 }
 
+// close cancels the calls not settled yet, and drops the owned results of those done already.
 func (b *hostBinding) close() {
-	for _, cancel := range b.calls {
-		cancel()
+	b.mu.Lock()
+	b.closed = true
+	b.mu.Unlock()
+	for ctx, c := range b.calls {
+		c.cancel()
+		c.h.dropOwned(ctx, c.res, 0)
 	}
 }
 
