@@ -273,9 +273,9 @@ const (
 	HandStrTrim
 	HandStrTrimStart
 	HandStrTrimEnd
-	// HandObjectKeys is Object.keys, a native builtin answering a plain object with only its direct
-	// block and no index key: OpEnumKeys' array of its own enumerable string keys, with no walk up the
-	// chain, when the running realm is the function's.
+	// HandObjectKeys is Object.keys, a native builtin answering a plain object with no index key and
+	// at most hkNewArrayMax enumerable string keys, in its own cell and its extension cells:
+	// OpEnumKeys' array of them, with no walk up the chain, when the running realm is the function's.
 	HandObjectKeys
 	// HandParseInt is parseInt (Number.parseInt), a native builtin answering a String of an optional
 	// sign and up to 15 decimal digits, radix 10 or none.

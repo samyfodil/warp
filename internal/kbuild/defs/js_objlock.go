@@ -38,6 +38,9 @@ func objectLock(b *kbuild.B, level int) {
 	o := b.Arg(0)
 	b.If(b.NotC(isObjectKind(b, o.Kind)), func() { b.Answer(o.Kind, o.Payload) })
 	obj := plainObject(b, o, other)
+	if level != lockExtensions {
+		entryPoll(b, obj, other)
+	}
 	b.Store32(obj, cellBody+value.ObjFlagsOff, b.Or(b.Load32(obj, cellBody+value.ObjFlagsOff), b.Const(value.ObjNonExtensible)))
 	b.Store32(obj, cellBody+value.ObjShapeOff, b.Const(0))
 	if level != lockExtensions {

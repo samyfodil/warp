@@ -6028,25 +6028,46 @@ holes:
 	JMP  holes
 enum:
 	// Selector 2 is OpEnumKeys (hand_arm64.s's handNewArray). AX: the object, kept in hkScratch3; R12
-	// its enumerable string keys.
+	// its enumerable string keys, counted over its own cell's entries and then its extension cells':
+	// R9 the entry, R8 the entries left in its block, R13 in all, hkScratch2 the word that links the
+	// next block.
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
 	MOVL 8(DI)(R8*1), AX
 	CMPL const_hkObjInt(SI)(AX*1), $0
 	JNE  handoff
-	CMPL const_hkObjNext(SI)(AX*1), $0
-	JNE  handoff
 	TESTL $(const_hkHasIndexed|const_hkObjBoxedProps|const_hkObjNamespace), const_hkObjFlags(SI)(AX*1)
 	JNE  handoff
-	MOVL const_hkObjCount(SI)(AX*1), R13
-	CMPQ R13, $const_hkDirectProps
-	JHI  handoff
 	MOVQ AX, const_hkScratch3(SI)
 	XORL R12, R12
+	MOVL const_hkObjCount(SI)(AX*1), R13
+	LEAQ const_hkObjNext(AX), R9
+	MOVQ R9, const_hkScratch2(SI)
 	LEAQ const_hkEntriesStart(AX), R9
+	MOVL const_hkCellSize(SI)(AX*1), R8
+	SUBQ $const_hkEntriesStart, R8
+	MOVL $0xAAAAAAAB, BX
+	IMULQ BX, R8
+	SHRQ $36, R8
+	CMPQ R13, R8
+	CMOVQCS R13, R8
 ecount:
+	TESTQ R8, R8
+	JNE  ecentry
 	TESTQ R13, R13
-	JEQ  echain
+	JEQ  ecounted
+	MOVQ const_hkScratch2(SI), R9
+	MOVL (SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  handoff
+	LEAQ const_hkExtNext(R9), R8
+	MOVQ R8, const_hkScratch2(SI)
+	LEAQ const_hkExtEntries(R9), R9
+	MOVQ $const_hkExtProps, R8
+	CMPQ R13, R8
+	CMOVQCS R13, R8
+	JMP  ecount
+ecentry:
 	MOVL 4(SI)(R9*1), BX
 	TESTL $const_hkPropHidden, BX
 	JNE  enext
@@ -6058,8 +6079,12 @@ ecount:
 	INCQ R12
 enext:
 	ADDQ $const_hkPropEntry, R9
+	DECQ R8
 	DECQ R13
 	JMP  ecount
+ecounted:
+	CMPQ R12, $const_hkNewArrayMax
+	JHI  handoff
 echain:
 	// AX: each object up the chain, walked block by block: R9 the entry, BX the entries left in its
 	// block, R13 in all, hkScratch2 the word that links the next.
@@ -6122,12 +6147,34 @@ eborn:
 	MOVL $const_hkElemFmtHoley, BX
 	JMP  sized
 efill:
+	// The keys again, over the same blocks: R12 the entry, R8 the entries left in its block, R13 in
+	// all, R9 the word that links the next block.
 	MOVQ const_hkScratch3(SI), R12
 	MOVL const_hkObjCount(SI)(R12*1), R13
+	LEAQ const_hkObjNext(R12), R9
+	MOVL const_hkCellSize(SI)(R12*1), R8
+	SUBQ $const_hkEntriesStart, R8
+	MOVL $0xAAAAAAAB, BX
+	IMULQ BX, R8
+	SHRQ $36, R8
+	CMPQ R13, R8
+	CMOVQCS R13, R8
 	LEAQ const_hkEntriesStart(R12), R12
 efloop:
+	TESTQ R8, R8
+	JNE  efentry
 	TESTQ R13, R13
 	JEQ  done
+	MOVL (SI)(R9*1), R12
+	TESTL R12, R12
+	JEQ  handoff
+	LEAQ const_hkExtNext(R12), R9
+	LEAQ const_hkExtEntries(R12), R12
+	MOVQ $const_hkExtProps, R8
+	CMPQ R13, R8
+	CMOVQCS R13, R8
+	JMP  efloop
+efentry:
 	MOVL 4(SI)(R12*1), BX
 	TESTL $const_hkPropHidden, BX
 	JNE  efnext
@@ -6141,6 +6188,7 @@ efloop:
 	ADDQ $16, CX
 efnext:
 	ADDQ $const_hkPropEntry, R12
+	DECQ R8
 	DECQ R13
 	JMP  efloop
 refill:

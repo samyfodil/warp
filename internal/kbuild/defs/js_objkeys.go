@@ -35,6 +35,7 @@ func ownKeys(b *kbuild.B, which int) {
 	wholeAnswer(b)
 	b.If(b.Zero(b.Argc()), other)
 	obj := plainObject(b, b.Arg(0), other)
+	entryPoll(b, obj, other)
 	b.If(b.NonZero(b.And(b.Load32(obj, cellBody+value.ObjFlagsOff), b.Const(value.ObjHasIndexedEntry))), other)
 	// each runs body on the name of each key of kind symbol (or string) the answer lists.
 	each := func(symbol bool, body func(name kbuild.V)) {

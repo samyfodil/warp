@@ -5852,7 +5852,9 @@ hfill:
 	SUB  $1, R15, R15
 	B    hfill
 enum:
-	// R3: the object; R4 its enumerable string keys.
+	// R3: the object; R4 its enumerable string keys, counted over its own cell's entries and then its
+	// extension cells': R6 the entry, R7 the entries left in its block, R5 in all, R8 the word that
+	// links the next block.
 	MOVD (R11), R13
 	CMP  $const_hkKindObject, R13
 	BNE  handoff
@@ -5860,19 +5862,37 @@ enum:
 	ADD  R3, R1, R3
 	MOVWU const_hkObjInt(R3), R13
 	CBNZ R13, handoff
-	MOVWU const_hkObjNext(R3), R13
-	CBNZ R13, handoff
 	MOVWU const_hkObjFlags(R3), R13
 	MOVD $(const_hkHasIndexed|const_hkObjBoxedProps|const_hkObjNamespace), R14
 	TST  R14, R13
 	BNE  handoff
 	MOVWU const_hkObjCount(R3), R5
-	CMP  $const_hkDirectProps, R5
-	BHI  handoff
 	ADD  $const_hkEntriesStart, R3, R6
+	ADD  $const_hkObjNext, R3, R8
 	MOVD ZR, R4
+	MOVWU const_hkCellSize(R3), R13
+	MOVD $const_hkDirectProps, R7
+	CMP  $const_hkObjTotal, R13
+	BEQ  edirect
+	SUB  $const_hkEntriesStart, R13, R13
+	MOVD $const_hkPropEntry, R7
+	UDIV R7, R13, R7
+edirect:
+	CMP  R7, R5
+	CSEL LO, R5, R7, R7
 ecount:
-	CBZ  R5, echain
+	CBNZ R7, ecentry
+	CBZ  R5, ecounted
+	MOVWU (R8), R13
+	CBZ  R13, handoff
+	ADD  R13, R1, R13
+	ADD  $const_hkExtEntries, R13, R6
+	ADD  $const_hkExtNext, R13, R8
+	MOVD $const_hkExtProps, R7
+	CMP  R7, R5
+	CSEL LO, R5, R7, R7
+	B    ecount
+ecentry:
 	MOVWU 4(R6), R13
 	TST  $const_hkPropHidden, R13
 	BNE  enext
@@ -5886,8 +5906,12 @@ ecount:
 	ADD  $1, R4, R4
 enext:
 	ADD  $const_hkPropEntry, R6, R6
+	SUB  $1, R7, R7
 	SUB  $1, R5, R5
 	B    ecount
+ecounted:
+	CMP  $const_hkNewArrayMax, R4
+	BHI  handoff
 echain:
 	// R12: each object up the chain, walked block by block: R6 the entry, R7 the entries left in its
 	// block, R5 in all, R8 the word that links the next.
@@ -5947,14 +5971,37 @@ eborn:
 	MOVD $const_hkElemFmtHoley, R6
 	B    sized
 efill:
-	// The keys again, into the slots at R8 (R13 the array, kept).
+	// The keys again, over the same blocks, into the slots at R8 (R13 the array, kept): R6 the entry,
+	// R7 the entries left in its block, R5 in all, R12 the word that links the next block.
 	MOVWU 8(R11), R3
 	ADD  R3, R1, R3
 	MOVWU const_hkObjCount(R3), R5
 	ADD  $const_hkEntriesStart, R3, R6
+	ADD  $const_hkObjNext, R3, R12
+	MOVWU const_hkCellSize(R3), R14
+	MOVD $const_hkDirectProps, R7
+	CMP  $const_hkObjTotal, R14
+	BEQ  fdirect
+	SUB  $const_hkEntriesStart, R14, R14
+	MOVD $const_hkPropEntry, R7
+	UDIV R7, R14, R7
+fdirect:
+	CMP  R7, R5
+	CSEL LO, R5, R7, R7
 	MOVD $const_hkKindString, R3
 efloop:
+	CBNZ R7, efentry
 	CBZ  R5, done
+	MOVWU (R12), R14
+	CBZ  R14, handoff
+	ADD  R14, R1, R14
+	ADD  $const_hkExtEntries, R14, R6
+	ADD  $const_hkExtNext, R14, R12
+	MOVD $const_hkExtProps, R7
+	CMP  R7, R5
+	CSEL LO, R5, R7, R7
+	B    efloop
+efentry:
 	MOVWU 4(R6), R16
 	TST  $const_hkPropHidden, R16
 	BNE  efnext
@@ -5968,6 +6015,7 @@ efloop:
 	STP.P (R3, R14), 16(R8)
 efnext:
 	ADD  $const_hkPropEntry, R6, R6
+	SUB  $1, R7, R7
 	SUB  $1, R5, R5
 	B    efloop
 refill:

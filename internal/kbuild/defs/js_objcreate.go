@@ -72,6 +72,7 @@ func objectDefineProperties(b *kbuild.B) {
 	target := b.Arg(0)
 	to := plainObject(b, target, other)
 	b.If(b.NonZero(b.And(b.Load32(to, cellBody+value.ObjFlagsOff), b.Const(uint64(^uint32(assignTargetFlags))))), other)
+	b.Poll()
 	defineEach(b, to, plainObject(b, b.Arg(1), other), other)
 	b.Answer(target.Kind, target.Payload)
 }
@@ -82,6 +83,7 @@ func objectDefineProperties(b *kbuild.B) {
 // chain, which a define could change, are the Go builtin's.
 func defineEach(b *kbuild.B, to, props kbuild.V, other func()) {
 	b.If(b.Eq(props, to), other)
+	entryCap(b, props, other)
 	b.If(b.NonZero(b.And(b.Load32(props, cellBody+value.ObjFlagsOff), b.Const(value.ObjHasIndexedEntry))), other)
 	assignBarrier(b, to)
 	phase := b.Var(b.Const(0))

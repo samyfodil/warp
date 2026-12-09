@@ -27,6 +27,7 @@ func objectEnumerable(b *kbuild.B, pairs bool) {
 	wholeAnswer(b)
 	b.If(b.Zero(b.Argc()), other)
 	obj := plainObject(b, b.Arg(0), other)
+	entryPoll(b, obj, other)
 	b.If(b.NonZero(b.And(b.Load32(obj, cellBody+value.ObjFlagsOff), b.Const(value.ObjHasIndexedEntry))), other)
 	// each runs body on each entry the answer holds, the path ending at other for one Go must read.
 	each := func(body func(e kbuild.V)) {

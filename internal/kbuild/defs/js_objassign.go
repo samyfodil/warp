@@ -12,6 +12,9 @@ func init() {
 	if value.PlainExactMax >= value.MaxShapedProps || value.PlainExactMax+1 >= heap.PropHashThreshold {
 		panic("defs: a plain object's direct entries no longer fit a shape and stay below a property index")
 	}
+	if heap.PropHashThreshold > value.MaxShapedProps || value.ExtProps != 1<<extShift {
+		panic("defs: an object short of a property index no longer fits a shape, or an extension cell's entries changed")
+	}
 	kbuild.Register(kbuild.Def{Name: "ObjectAssign", Core: true, JS: []kbuild.Binding{{Holder: "Object", Name: "assign"}}, Build: objectAssign})
 }
 
@@ -34,6 +37,7 @@ func objectAssign(b *kbuild.B) {
 	target := b.Arg(0)
 	to := plainObject(b, target, other)
 	b.If(b.NonZero(b.And(b.Load32(to, cellBody+value.ObjFlagsOff), b.Const(uint64(^uint32(assignTargetFlags))))), other)
+	b.Poll()
 	assignBarrier(b, to)
 	i := b.Var(b.Const(1))
 	b.Loop(func(l *kbuild.Loop) {
@@ -46,6 +50,7 @@ func objectAssign(b *kbuild.B) {
 		}
 		b.If(b.Or2(none...), l.Continue)
 		from := plainObject(b, src, other)
+		entryCap(b, from, other)
 		b.If(b.NonZero(b.And(b.Load32(from, cellBody+value.ObjFlagsOff), b.Const(value.ObjHasIndexedEntry))), other)
 		for _, symbols := range []bool{false, true} {
 			eachEntry(b, from, func(e kbuild.V, _ *kbuild.Loop) {
@@ -68,8 +73,9 @@ func objectAssign(b *kbuild.B) {
 // assignBarred is the run of Object.assign after its barrier (wholeAsked is the one after a whole).
 const assignBarred = wholeAsked + 1
 
-// assignBarrier asks for mem.Barrier of the target at to when it outlived a collection and is not yet
-// traced for the references stored into it, before any is; the run after it starts again.
+// assignBarrier asks for mem.Barrier of the cell at to (the target, or an extension cell of it) when
+// it outlived a collection and is not yet traced for the references stored into it, before any is;
+// the run after it starts again.
 func assignBarrier(b *kbuild.B, to kbuild.V) {
 	b.If(needsBarrier(b, to), func() {
 		b.Callback(coreout.CallBarrier, b.Const(assignBarred), b.Const(0), arrUndefined(b), arrIndexPair(b, to))
@@ -105,17 +111,17 @@ func writableData(b *kbuild.B, e kbuild.V) kbuild.C {
 	return b.Eq(b.And(b.Load32(e, value.PropFlagsOff), b.Const(value.PropAccessor|value.PropWritable)), b.Const(value.PropWritable))
 }
 
-// assignAppend appends key's property of v and attrs to the target at to, in its cell, as appendProp does:
-// the object takes the transition its shape has for the entry (heap.ShapeAppended), an empty object
-// of the VM's first realm's %Object.prototype% first taking that prototype's root of its capacity
+// assignAppend appends key's property of v and attrs to the target at to, as appendProp does: in its
+// cell, or past it in the extension cell the chain has for the entry or a fresh one at its end
+// (heap.AppendSlot), each cell a reference is stored into taking its barrier first. The object takes
+// the transition its shape has for the entry (heap.ShapeAppended), an empty object of the VM's first
+// realm's %Object.prototype% first taking that prototype's root of its capacity
 // (value.MirrorPlainRootsOff) when it has one, and an empty one of no such root (shapes off, another
-// prototype) stays unshaped, which claims nothing. A full cell and a shape with no such transition
-// yet are the Go builtin's.
+// prototype) stays unshaped, which claims nothing. A shape with no such transition yet, an object with
+// a property index and one the entry would give one (heap.PropHashThreshold) are the Go builtin's.
 func assignAppend(b *kbuild.B, to, key kbuild.V, v kbuild.Pair, attrs kbuild.V, other func()) {
 	count := b.Load32(to, cellBody+value.ObjCountOff)
-	size := b.Load32(to, 4)
-	end := b.Add(b.Mul(b.Add(count, b.Const(1)), b.Const(value.PropEntrySize)), b.Const(mem.CellHeaderSize+value.ObjEntriesOff))
-	b.If(b.GtU(end, size), other)
+	size := b.Load32(to, cellSize)
 	s := b.Var(b.Load32(to, cellBody+value.ObjShapeOff))
 	shape := b.Var(b.Const(0))
 	b.If(b.And2(b.Zero(s.Get()), b.Zero(count)), func() {
@@ -136,13 +142,62 @@ func assignAppend(b *kbuild.B, to, key kbuild.V, v kbuild.Pair, attrs kbuild.V, 
 		shape.Set(shapeChild(b, s.Get(), key, attrs))
 		b.If(b.Zero(shape.Get()), other)
 	})
-	e := b.Add(to, b.Add(b.Mul(count, b.Const(value.PropEntrySize)), b.Const(cellBody+value.ObjEntriesOff)))
+	direct := pyDirectCap(b, size)
+	at := b.Var(b.Add(to, b.Add(b.Mul(count, b.Const(value.PropEntrySize)), b.Const(cellBody+value.ObjEntriesOff))))
+	b.If(b.GeU(count, direct), func() { at.Set(extSlot(b, to, count, direct, other)) })
+	e := at.Get()
 	b.Store32(e, value.PropNameOff, key)
 	b.Store64(e, value.PropValueOff, v.Kind)
 	b.Store64(e, value.PropValueOff+8, v.Payload)
 	b.Store32(e, value.PropFlagsOff, attrs)
 	b.Store32(to, cellBody+value.ObjCountOff, b.Add(count, b.Const(1)))
 	b.Store32(to, cellBody+value.ObjShapeOff, shape.Get())
+}
+
+// extShift is log2 of value.ExtProps.
+const extShift = 3
+
+// extTotal is a property extension cell's block.
+const extTotal = (mem.CellHeaderSize + value.ExtBodySize + 7) &^ 7
+
+// extSlot is the address of the entry at index count of the object at to, past its direct block of
+// direct entries: in the extension cell the chain has for it, or in a fresh one linked at the chain's
+// end, as heap.AppendSlot finds it, the cell the entry or the link is stored into taking its barrier
+// first. An object with a property index, or one the entry would give one (heap.PropHashThreshold),
+// ends the path at other.
+func extSlot(b *kbuild.B, to, count, direct kbuild.V, other func()) kbuild.V {
+	b.If(b.GeU(b.Add(count, b.Const(1)), b.Const(heap.PropHashThreshold)), other)
+	first := b.Load32(to, cellBody+value.ObjNextOff)
+	b.If(b.NonZero(first), func() { b.If(b.NonZero(b.Load32(first, cellBody+value.ExtHashOff)), other) })
+	j := b.Sub(count, direct)
+	block, slot := b.ShrU(j, extShift), b.And(j, b.Const(value.ExtProps-1))
+	// The walk to the block's cell: owner is the cell whose word at link names it (0: one to come).
+	owner := b.Var(to)
+	link := b.Var(b.Add(to, b.Const(cellBody+value.ObjNextOff)))
+	i := b.Var(b.Const(0))
+	b.Loop(func(l *kbuild.Loop) {
+		next := b.Load32(link.Get(), 0)
+		b.If(b.Or2(b.Eq(i.Get(), block), b.Zero(next)), l.Break)
+		owner.Set(next)
+		link.Set(b.Add(next, b.Const(cellBody+value.ExtNextOff)))
+		i.Set(b.Add(i.Get(), b.Const(1)))
+	})
+	cell := b.Var(b.Load32(link.Get(), 0))
+	b.IfElse(b.Zero(cell.Get()), func() {
+		b.If(b.Or2(b.Ne(i.Get(), block), b.NonZero(slot)), other)
+		assignBarrier(b, owner.Get())
+		ext := allocCell(b, value.TagPropExt, b.Const(extTotal))
+		// The whole body, as Go's allocator gives it: a block off a free list still holds a dead
+		// cell's entries, which the GC's walk of a standalone block reads as live (heap.MarkExtBlockChain).
+		for off := int32(0); off < value.ExtBodySize; off += 8 {
+			b.Store64(ext, cellBody+off, b.Const(0))
+		}
+		b.Store32(link.Get(), 0, ext)
+		cell.Set(ext)
+	}, func() {
+		assignBarrier(b, cell.Get())
+	})
+	return b.Add(cell.Get(), b.Add(b.Mul(slot, b.Const(value.PropEntrySize)), b.Const(cellBody+value.ExtEntriesOff)))
 }
 
 // shapeChild is the transition shape s has for an entry of key and attrs (heap.ShapeChild's lookup),

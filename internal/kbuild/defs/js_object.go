@@ -138,42 +138,60 @@ func internedRef(b *kbuild.B, p kbuild.V, absent, other func()) kbuild.V {
 }
 
 // plainObject is the object o names, when it is an ordinary object whose properties are all in its
-// own cell: not exotic (no internal cell), not a namespace, no shared slots, no extension cell. With no
-// extension cell it has no property index, and so no deleted entry (value.PropDeleted); its properties
-// hold their values (a shared box is a scope's, a namespace's, a mapped argument's or a private
-// element's). Any other value ends the path at other.
+// entries: not exotic (no internal cell), not a namespace, no shared slots. Its entries run on from its
+// own cell into its extension cells, and one with a property index may have deleted entries
+// (value.PropDeleted), which eachEntry and ownEntry skip; its properties hold their values (a shared
+// box is a scope's, a namespace's, a mapped argument's or a private element's). Any other value ends
+// the path at other.
 func plainObject(b *kbuild.B, o kbuild.Pair, other func()) kbuild.V {
 	b.If(b.Ne(o.Kind, b.Const(value.KindObject)), other)
 	obj := objRef(b, o.Payload)
 	exotic := b.Const(uint64(value.ObjModuleNamespace | value.ObjDeferredNamespace | value.ObjBoxedProps))
-	b.If(b.Or2(b.NonZero(b.Load32(obj, cellBody+value.ObjInternalOff)), b.NonZero(b.Load32(obj, cellBody+value.ObjNextOff)),
-		b.NonZero(b.And(b.Load32(obj, cellBody+value.ObjFlagsOff), exotic))), other)
+	b.If(b.Or2(b.NonZero(b.Load32(obj, cellBody+value.ObjInternalOff)), b.NonZero(b.And(b.Load32(obj, cellBody+value.ObjFlagsOff), exotic))), other)
 	return obj
 }
 
+// entryPoll readies a walk of plainObject obj's entries by a path that has written nothing yet: it
+// polls, as the Go builtins poll in theirs, and leaves obj to other past pollChunk entries (entryCap).
+func entryPoll(b *kbuild.B, obj kbuild.V, other func()) {
+	entryCap(b, obj, other)
+	b.Poll()
+}
+
+// entryCap leaves a plainObject obj of more than pollChunk entries to other, the Go builtin, which
+// polls on through them.
+func entryCap(b *kbuild.B, obj kbuild.V, other func()) {
+	b.If(b.GtU(b.Load32(obj, cellBody+value.ObjCountOff), b.Const(pollChunk)), other)
+}
+
 // eachEntry runs body on the address of each of the entries of plainObject obj that is a property,
-// not a private element.
+// not a private element nor a deleted entry, in their order (heap.ForEachEntry): its own cell's,
+// then each extension cell's.
 func eachEntry(b *kbuild.B, obj kbuild.V, body func(e kbuild.V, l *kbuild.Loop)) {
+	left := b.Var(b.Load32(obj, cellBody+value.ObjCountOff))
 	at := b.Var(b.Add(obj, b.Const(cellBody+value.ObjEntriesOff)))
-	end := b.Add(at.Get(), b.Mul(b.Load32(obj, cellBody+value.ObjCountOff), b.Const(value.PropEntrySize)))
+	n := b.Var(pyDirectCap(b, b.Load32(obj, cellSize)))
+	next := b.Var(b.Load32(obj, cellBody+value.ObjNextOff))
 	b.Loop(func(l *kbuild.Loop) {
-		b.If(b.GeU(at.Get(), end), l.Break)
+		b.If(b.Zero(left.Get()), l.Break)
+		b.If(b.Zero(n.Get()), func() {
+			c := next.Get()
+			b.If(b.Zero(c), l.Break)
+			at.Set(b.Add(c, b.Const(cellBody+value.ExtEntriesOff)))
+			next.Set(b.Load32(c, cellBody+value.ExtNextOff))
+			n.Set(b.Const(value.ExtProps))
+		})
 		e := at.Get()
 		at.Set(b.Add(e, b.Const(value.PropEntrySize)))
-		b.If(b.Zero(b.And(b.Load32(e, value.PropFlagsOff), b.Const(value.PropPrivate))), func() { body(e, l) })
+		n.Set(b.Sub(n.Get(), b.Const(1)))
+		left.Set(b.Sub(left.Get(), b.Const(1)))
+		b.If(b.Zero(b.And(b.Load32(e, value.PropFlagsOff), b.Const(value.PropPrivate|value.PropDeleted))), func() { body(e, l) })
 	})
 }
 
 // ownEntry is the address of plainObject obj's property key, 0 for none.
 func ownEntry(b *kbuild.B, obj, key kbuild.V) kbuild.V {
-	found := b.Var(b.Const(0))
-	eachEntry(b, obj, func(e kbuild.V, l *kbuild.Loop) {
-		b.If(b.Eq(b.Load32(e, value.PropNameOff), key), func() {
-			found.Set(e)
-			l.Break()
-		})
-	})
-	return found.Get()
+	return anyOwnEntry(b, obj, key, value.PropPrivate, 0)
 }
 
 // getOwnPropertyDescriptor is Object.getOwnPropertyDescriptor(o, key), and with reflect
@@ -260,6 +278,7 @@ func testIntegrity(b *kbuild.B, frozen bool) {
 	wholeAnswer(b)
 	nonObject(b, func() { answerBool(b, b.Const(1)) })
 	obj := plainObject(b, b.Arg(0), func() { whole(b, which) })
+	entryPoll(b, obj, func() { whole(b, which) })
 	b.If(b.Zero(b.And(b.Load32(obj, cellBody+value.ObjFlagsOff), b.Const(value.ObjNonExtensible))), func() { answerBool(b, b.Const(0)) })
 	eachEntry(b, obj, func(e kbuild.V, _ *kbuild.Loop) {
 		f := b.Load32(e, value.PropFlagsOff)
