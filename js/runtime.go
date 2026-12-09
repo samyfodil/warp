@@ -102,7 +102,7 @@ type Runtime struct {
 	newWasmMemory func(buffer Value, maximumPages int32, memory64 bool) (Value, error)
 
 	postMu sync.Mutex
-	posted []func() // Post, run on the VM goroutine
+	posted []func() error // Post, run on the VM goroutine
 	wake   chan struct{}
 
 	manualJobs bool // WithManualJobs: leave() does not drain the job queue
@@ -397,6 +397,9 @@ func (r *Runtime) Native() bool { return r.native && NativeSupported() }
 func (r *Runtime) Close() {
 	if !r.closed {
 		r.closed = true
+		if r.hostmods != nil {
+			r.hostmods.close()
+		}
 		r.vm.Close()
 		r.FlushCompileCache()
 	}
@@ -1449,8 +1452,8 @@ func (r *Runtime) RunJobs() error {
 				return err
 			}
 		}
-		if !r.runPosted() {
-			return nil
+		if ran, err := r.runPosted(); !ran || err != nil {
+			return err
 		}
 	}
 }

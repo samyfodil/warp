@@ -43,6 +43,18 @@ fixes the contract before code; nothing here changes the arena or a frame shape.
    must not keep guest objects. A declared failure is returned as a `ResultValue` error; a Go `error`
    is a trap, which reaches the guest as a runtime error, never as a fabricated `E`.
 
+   An async WIT function whose work takes seconds or minutes is implemented with `ImplementAsync`
+   and a `hostmod.AsyncFunc`, `func(ctx, args, done func(results []Value, err error))`: it returns
+   at once and calls `done` once, from any goroutine, even before it returns. In JS the call returns
+   a pending promise, so calls overlap and the wait counts against no `WithTimeout`; `done` posts the
+   settlement to the runtime's thread, which converts the results as for a `Func` and resolves, or
+   rejects with an `Error` for `err`. Closing the runtime cancels `ctx` of the calls still out, and a
+   later `done` does nothing. A WebAssembly guest that lowers the import async gets it through
+   wazy's `WithAsyncImportCustom`; with the wazy warp pins, a `done` after the function returned
+   completes the call only under `Instance.CallAsync`, and its `err` there leaves the call
+   unresolved (one before the function returns traps it). A function with a resource in its
+   parameters or results cannot be an `AsyncFunc` yet.
+
 3. **JS binding.** A WIT interface becomes an ES module named by its WIT package and interface
    verbatim, version included (`example:kv/store`, `wasi:io/streams@0.2.0`), and, for an interface
    provided in one version only, also without the version, which is the specifier jco's generated

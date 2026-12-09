@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/samyfodil/warp/hostmod"
@@ -123,8 +124,9 @@ type hostBinding struct {
 	r       *Runtime
 	reg     *hostmod.Registry
 	helper  Value
-	classes map[uint32]*resClass        // by resource tag
-	exports map[string]map[string]Value // by interface
+	classes map[uint32]*resClass                   // by resource tag
+	exports map[string]map[string]Value            // by interface
+	calls   map[context.Context]context.CancelFunc // the AsyncFunc calls not settled yet
 }
 
 type resClass struct {
@@ -157,7 +159,8 @@ func (r *Runtime) SetHostModules(reg *hostmod.Registry) error {
 	if err != nil {
 		return r.convertErr(err)
 	}
-	b := &hostBinding{r: r, reg: reg, classes: map[uint32]*resClass{}, exports: map[string]map[string]Value{}}
+	b := &hostBinding{r: r, reg: reg, classes: map[uint32]*resClass{}, exports: map[string]map[string]Value{},
+		calls: map[context.Context]context.CancelFunc{}}
 	if b.helper, err = r.wrap(h); err != nil {
 		return err
 	}
@@ -255,7 +258,7 @@ func (b *hostBinding) function(f *hostmod.Function) (Value, error) {
 	if f.WIT.Accessor != wit.NotAccessor {
 		return Value{}, fmt.Errorf("js: %s: accessor functions are not supported by the JS binding", f.Name)
 	}
-	if f.Impl == nil {
+	if f.Impl == nil && f.AsyncImpl == nil {
 		return Value{}, fmt.Errorf("js: %s is not implemented", f.Name)
 	}
 	hf := &hostFn{b: b, f: f, resolve: f.Sig.Types.Resolver()}
@@ -325,7 +328,7 @@ func (b *hostBinding) class(tag uint32) (*resClass, error) {
 		return nil, err
 	}
 	for _, f := range in.Funcs {
-		if f.WIT.Resource != res.Name || f.Impl == nil || (f.WIT.Kind != wit.Method && f.WIT.Kind != wit.Static) {
+		if f.WIT.Resource != res.Name || f.Impl == nil && f.AsyncImpl == nil || (f.WIT.Kind != wit.Method && f.WIT.Kind != wit.Static) {
 			continue
 		}
 		fn, err := b.function(f)
@@ -367,6 +370,18 @@ type hostFn struct {
 }
 
 func (h *hostFn) call(c FunctionCall) (Value, error) {
+	args, err := h.args(c)
+	if err != nil {
+		return Value{}, err
+	}
+	res, err := h.f.Impl(h.b.ctx(), args)
+	if err != nil {
+		return Value{}, err
+	}
+	return h.liftResults(res)
+}
+
+func (h *hostFn) args(c FunctionCall) ([]hostmod.Value, error) {
 	d := h.f.Sig.Desc
 	args := make([]hostmod.Value, len(d.Params))
 	var moves []func() error
@@ -382,31 +397,58 @@ func (h *hostFn) call(c FunctionCall) (Value, error) {
 		}
 		x, err := h.lower(p.Type, v, &moves)
 		if err != nil {
-			return Value{}, err
+			return nil, err
 		}
 		args[i] = x
 	}
 	// An own argument moves only once every argument converted, so a failed call leaves its wrappers usable.
 	for _, m := range moves {
 		if err := m(); err != nil {
-			return Value{}, err
+			return nil, err
 		}
 	}
-	res, err := h.f.Impl(h.b.ctx(), args)
-	if err != nil {
-		return Value{}, err
-	}
-	return h.liftResults(res)
+	return args, nil
 }
 
-// callAsync is call for an async function, whose result is a promise: the implementation runs to
-// completion before it returns, as async host calls are not scheduled yet.
+// callAsync is call for an async function, whose result is a promise. A Func runs to completion
+// before it returns; an AsyncFunc settles the promise when it calls done, through Post.
 func (h *hostFn) callAsync(c FunctionCall) (Value, error) {
 	p, resolve, reject, err := h.b.r.NewPromise()
 	if err != nil {
 		return Value{}, err
 	}
-	v, err := h.call(c)
+	if h.f.AsyncImpl == nil {
+		v, err := h.call(c)
+		return p, h.settle(resolve, reject, v, err)
+	}
+	args, err := h.args(c)
+	if err != nil {
+		return p, h.settle(resolve, reject, Value{}, err)
+	}
+	b := h.b
+	ctx, cancel := context.WithCancel(b.ctx())
+	b.calls[ctx] = cancel
+	var called atomic.Bool
+	h.f.AsyncImpl(ctx, args, func(res []hostmod.Value, err error) {
+		if called.Swap(true) {
+			panic(fmt.Sprintf("hostmod: %s: done called twice", h.f.Name))
+		}
+		b.r.post(func() error {
+			delete(b.calls, ctx)
+			cancel()
+			var v Value
+			if err == nil {
+				v, err = h.liftResults(res)
+			}
+			return h.settle(resolve, reject, v, err)
+		})
+	})
+	return p, nil
+}
+
+// settle resolves a call's promise with v, or rejects it with what err threw (an Error for a Go
+// error). The error it returns is the engine's.
+func (h *hostFn) settle(resolve, reject func(any) error, v Value, err error) error {
 	var ex *Exception
 	switch {
 	case err == nil:
@@ -419,7 +461,13 @@ func (h *hostFn) callAsync(c FunctionCall) (Value, error) {
 			err = reject(e)
 		}
 	}
-	return p, err
+	return err
+}
+
+func (b *hostBinding) close() {
+	for _, cancel := range b.calls {
+		cancel()
+	}
 }
 
 func (h *hostFn) liftResults(res []hostmod.Value) (Value, error) {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/samyfodil/warp/hostmod"
 )
@@ -408,4 +409,123 @@ export const out = [p instanceof Promise, await p, await twice(0).catch((e) => e
 	if got := must(t)(ns.Get("out")).String(); got != "true|42|zero" {
 		t.Fatalf("out = %q", got)
 	}
+}
+
+const laterIface = "acme:later/later@1.0.0"
+
+// laterRT is a Runtime whose globals twice and Box are acme:later's, twice implemented by f.
+func laterRT(t *testing.T, f hostmod.AsyncFunc, opts ...Option) *Runtime {
+	t.Helper()
+	reg := hostmod.New()
+	if err := reg.DefineSource("later.wit", `package acme:later@1.0.0;
+interface later {
+  resource box {
+    count: static async func() -> u32;
+  }
+  twice: async func(v: u32) -> u32;
+}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.ImplementAsync(laterIface, "twice", f); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.ImplementAsync(laterIface, "[static]box.count", func(_ context.Context, _ []hostmod.Value, done func([]hostmod.Value, error)) {
+		done([]hostmod.Value{uint32(7)}, nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r := newRT(t, append(opts, WithHostModules(reg))...)
+	ex, err := r.HostModuleExports(laterIface)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"twice", "Box"} {
+		if err := r.Set(name, ex[name]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return r
+}
+
+func soon() time.Time { return time.Now().Add(10 * time.Second) }
+
+// Two calls are out at once while the program runs on, and settle when another goroutine says so.
+func TestHostModuleAsyncFuncLater(t *testing.T) {
+	calls := make(chan func(), 2)
+	r := laterRT(t, func(_ context.Context, args []hostmod.Value, done func([]hostmod.Value, error)) {
+		v := args[0].(uint32)
+		calls <- func() { done([]hostmod.Value{2 * v}, nil) }
+	})
+	all := must(t)(r.RunString(`globalThis.order = [];
+const a = twice(1), b = twice(2);
+a.then((v) => order.push("a" + v));
+b.then((v) => order.push("b" + v));
+order.push("on");
+Promise.all([a, b])`))
+	if len(calls) != 2 {
+		t.Fatalf("%d calls out, want 2", len(calls))
+	}
+	a, b := <-calls, <-calls
+	go func() { b(); a() }()
+	if got := must(t)(r.Await(all, soon())).String(); got != "2,4" {
+		t.Fatalf("results %q", got)
+	}
+	if got := must(t)(r.RunString(`order.join()`)).String(); got != "on,b4,a2" {
+		t.Fatalf("order %q", got)
+	}
+}
+
+// done may come before the AsyncFunc returns, an error rejects with an Error, and a resource's
+// static function may be an AsyncFunc.
+func TestHostModuleAsyncFuncSettles(t *testing.T) {
+	r := laterRT(t, func(_ context.Context, args []hostmod.Value, done func([]hostmod.Value, error)) {
+		v := args[0].(uint32)
+		if v == 0 {
+			go done(nil, errors.New("zero"))
+			return
+		}
+		done([]hostmod.Value{2 * v}, nil)
+	})
+	p := must(t)(r.RunString(`Promise.all([twice(21), twice(0).catch((e) => e instanceof Error && e.message), Box.count()])`))
+	if got := must(t)(r.Await(p, soon())).String(); got != "42,zero,7" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// The time a call is out does not count against WithTimeout.
+func TestHostModuleAsyncFuncOutlivesTimeout(t *testing.T) {
+	r := laterRT(t, func(_ context.Context, args []hostmod.Value, done func([]hostmod.Value, error)) {
+		v := args[0].(uint32)
+		time.AfterFunc(time.Second, func() { done([]hostmod.Value{2 * v}, nil) })
+	}, WithTimeout(500*time.Millisecond))
+	p := must(t)(r.RunString(`const p = twice(4); for (let i = 0; i < 3e4; i++); p`))
+	if got := must(t)(r.Await(p, soon())).String(); got != "8" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// What settling a call ran into reaches Await: here a reaction that ran past the timeout.
+func TestHostModuleAsyncFuncSettleError(t *testing.T) {
+	r := laterRT(t, func(_ context.Context, args []hostmod.Value, done func([]hostmod.Value, error)) {
+		go done([]hostmod.Value{uint32(2)}, nil)
+	}, WithTimeout(100*time.Millisecond))
+	p := must(t)(r.RunString(`const p = twice(1); p.then(() => { for (;;); }); p`))
+	if _, err := r.Await(p, soon()); !errors.Is(err, ErrTimeout) {
+		t.Fatalf("Await: %v, want ErrTimeout", err)
+	}
+}
+
+// Close cancels the context of a call still out, and its done afterwards does nothing.
+func TestHostModuleAsyncFuncClose(t *testing.T) {
+	var ctx context.Context
+	var done func([]hostmod.Value, error)
+	r := laterRT(t, func(c context.Context, _ []hostmod.Value, d func([]hostmod.Value, error)) { ctx, done = c, d })
+	must(t)(r.RunString(`twice(1)`))
+	r.Close()
+	select {
+	case <-ctx.Done():
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close left the call's context live")
+	}
+	done([]hostmod.Value{uint32(2)}, nil)
 }
