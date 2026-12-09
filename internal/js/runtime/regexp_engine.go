@@ -25,7 +25,14 @@ import (
 	"github.com/samyfodil/warp/internal/wtf8"
 )
 
-const regexCacheMax = 128
+// The cache holds at most regexCacheMax programs and regexCacheBytes of their sources. A program's
+// size follows its source's, and the cache outlives every VM: counted by entries alone, the programs
+// of two long literals (64M and 8M characters) held 1.2 GB after their runtimes closed. A pattern
+// over a sixteenth of the bytes is not cached; each VM compiles it once (reInitCache).
+const (
+	regexCacheMax   = 128
+	regexCacheBytes = 1 << 20
+)
 
 type regexCacheKey struct {
 	source string
@@ -40,8 +47,9 @@ type regexCacheEntry struct {
 }
 
 var (
-	regexCacheMu sync.Mutex
-	regexCache   = make(map[regexCacheKey]*regexCacheEntry, regexCacheMax)
+	regexCacheMu   sync.Mutex
+	regexCache     = make(map[regexCacheKey]*regexCacheEntry, regexCacheMax)
+	regexCacheSize int // the bytes of the cached sources
 )
 
 // reCompileOpts maps the compile-relevant flag bits (i/m/s) to regexp2 options. g/y/d/u/v are runtime
@@ -79,7 +87,10 @@ func compileRegex(source string, bits uint32) (*regexp2.Regexp, error) {
 		return e.prog, e.err
 	}
 	prog, err := regexp2.Compile(source, key.opts)
-	if len(regexCache) >= regexCacheMax {
+	if len(source) > regexCacheBytes/16 {
+		return prog, err
+	}
+	for len(regexCache) >= regexCacheMax || regexCacheSize+len(source) > regexCacheBytes {
 		var vk regexCacheKey
 		var ve *regexCacheEntry
 		for k, e := range regexCache {
@@ -88,8 +99,10 @@ func compileRegex(source string, bits uint32) (*regexp2.Regexp, error) {
 			}
 		}
 		delete(regexCache, vk)
+		regexCacheSize -= len(vk.source)
 	}
 	regexCache[key] = &regexCacheEntry{prog: prog, err: err, hits: 1, lastTS: time.Now()}
+	regexCacheSize += len(source)
 	return prog, err
 }
 
