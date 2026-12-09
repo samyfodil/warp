@@ -1,7 +1,7 @@
 # 82. A young generation for JavaScript and Python
 
-Status: stages 1 to 4 done (Python collects by generations; JS does behind WithGenerational); stage 5,
-JS scheduling and the Next A/B, is next.
+Status: done. Python collects by generations; JavaScript does by default since 12-08, with
+incremental marking (§7, docs/83).
 
 ## 1. Why
 
@@ -45,9 +45,10 @@ are shared, so this is designed once and wired into both runtimes.
   not hold (§3). A baseline template's store hands off only when Go's store would remember the cell:
   it is old and not remembered, and the value is a str, bytes or bigint or an immortal object
   (pyStoreBarrier, the kind table's KindBarrier). Go's store tests the cell before the value.
-- **JS** runs generational mode behind an option (stage 4: jsruntime.WithGenerational, js.WithGenerational),
-  and the tenured prefix only by default. Machine code guards a store into a possibly old target
-  with the header test (§3) and hands off or calls back for mem.Barrier.
+- **JS** collects by generations by default since 12-08, with incremental marking (docs/83);
+  `js.WithGenerational(false)` and `warp -gen=false` keep only the tenured prefix, and
+  jsruntime.WithGenerational turns it on below package js. Machine code guards a store into a
+  possibly old target with the header test (§3) and hands off or calls back for mem.Barrier.
 
 ## 3. The old bit
 
@@ -286,10 +287,23 @@ The adaptive budget (12-08) takes the server to 64 MB. There generational mode r
 instructions and 3% more cycles a request than full-only on arm64 (22.63M against 22.40M, peak
 memory 426 against 424 MB), and 2.5% fewer instructions on amd64 (26.85M against 27.53M, 1.5% less
 CPU, 26 MB more resident). The barrier is not what is left: at 64 MB fewer than one store a request
-hands off to remember a cell, so remembering in machine code would save nothing measurable, and the
-handoffs generational mode adds are the allocators' misses in the holes. What is left is the minor
-sweep, which waits on memory for each survivor's header (half its time on amd64). The default stays
-full-only until generational mode wins on both arches.
+hands off to remember a cell, and the Django server remembers one cell every three requests, Go's
+stores and machine code's together (12-08: 654 over 2000 requests, 15 minor collections), so
+remembering in machine code would save nothing measurable in either runtime, and the handoffs
+generational mode adds are the allocators' misses in the holes. What is left is the minor
+sweep, which waits on memory for each survivor's header (half its time on amd64).
+
+Generational mode with incremental marking and the lazy sweep (docs/83) is the default since
+12-08. Taking any block of a large free class above the request's own (`bestFitTake`), where a
+refill scanned 180 blocks for the class's smallest, cut 2.3% of the instructions in generational
+mode. Then on arm64 the server runs 1.7% fewer cycles a request than with full collections in one
+pause (7.51M against 7.64M; generational mode alone 7.46M), with the same peak memory, and its
+longest pause is 3.0 ms against 12.1. On amd64, a 4-core Atom C3558 with no L3 cache, it runs
+0.8% more cycles a request (58.7M against 58.3M) on 2.0% fewer instructions, its longest pause is
+22 ms against 137 (v8.GCProfiler: the minor collections and final pauses against the full
+collections, 4000 requests), its time in those pauses is 2.3 s against 5.0, and its peak memory
+is 9% more (593 against 543 MB). `warp -gen=false -incremental=false` and the js options give the
+old mode back, and ZZ_GC=eager runs the js and nodejs packages' tests in it.
 
 ## 8. Stages and gates
 
@@ -312,7 +326,8 @@ full-only until generational mode wins on both arches.
    (boundsHold): the first store into each old cell after a collection hands off, and a check
    marks the whole heap, which bounds on how long a stop takes do not allow for.
 5. **JS scheduling + Next A/B**, then the default flips when Next wins on both arches. Measured
-   (§7): with the adaptive budget it wins on amd64, not yet on arm64.
+   (§7): with the adaptive budget it wins on amd64, not yet on arm64; with incremental marking and
+   the lazy sweep on both arches, and it is the default (§7, end).
 6. Incremental marking on the same barrier, for both runtimes (docs/83). A bump young buffer
    (contiguous young space, so LABs stay large after minor sweeps) was measured on 12-08 and
    dropped: on a heap that does not move, the holes it skips are reused by nobody (the Django

@@ -1,7 +1,8 @@
 # 83. Incremental marking for JavaScript and Python
 
-Status: stages 1 to 6 done (12-08), behind options: JavaScript in both modes, Python in its
-generational mode, with lazy sweeping (§8). The measurements of stage 5 decide the default.
+Status: done (12-08), with lazy sweeping (§8), and on by default (§7, stage 5): JavaScript in
+generational mode, Python in its generational mode. JavaScript marks incrementally in its other mode
+too, behind its option.
 
 ## 1. Why
 
@@ -104,7 +105,8 @@ would be traced in a layout it no longer has, or at an address now inside a larg
 
 ## 5. The runtimes
 
-- **JS** (incremental.go, `WithIncrementalMarking`, `warp -incremental`). The pressure that asks for
+- **JS** (incremental.go, `WithIncrementalMarking`; package js and `warp` on unless
+  `js.WithIncrementalMarking(false)`, `warp -incremental=false`). The pressure that asks for
   a collection asks, while incremental marking is on, for the mark's start (`MarkDue`), then for a
   step every markStepAlloc, until the work is done or the collection's own trigger comes
   (`MarkEndDue`): then `collect` is the final pause. Steps run only where a collection could,
@@ -136,9 +138,12 @@ would be traced in a layout it no longer has, or at an address now inside a larg
   `ZZ_INC=1` runs a package's tests with incremental marking; `ZZ_INC=verify` marks in 4 KB steps
   every 16 KB from any heap size, checks every final pause (`verifyMarking`: a fresh mark from the
   roots must find only marked or pinned cells) and poisons what the sweep frees. The runtime
-  package, test262 and the node tests take both; with `ZZ_GEN=1` the generational mode.
-- **Python** (incremental.go, `Options.IncrementalMarking`, `python.WithIncrementalMarking`,
-  `warp -X incremental`), generational mode only: the stress option's full mode keeps its one-pause
+  package, test262 and the node tests take both; with `ZZ_GEN=1` the generational mode. `ZZ_GC=eager`
+  runs the js and nodejs packages' tests with one-pause collections and no generations, the old
+  default.
+- **Python** (incremental.go, `Options.IncrementalMarking`; package python and `warp py` on unless
+  `python.WithIncrementalMarking(false)`, `-X incremental=0`; `ZZ_GC=eager` for the python
+  package's tests), generational mode only: the stress option's full mode keeps its one-pause
   collections. `autoGC` under pressure begins a mark where a full collection would, steps while
   marking, and runs the final pause (`collectGen(2)`) when the work is done or `MarkEndDue`. The
   generations' collections by counts (`collectYoung`) run between steps, and the stress option, which
@@ -180,7 +185,18 @@ trigger arrives first, the final pause finishes the mark. `TestMarkPacing` check
    fresh mark reaches must be marked. Done.
 4. **Python steps and final pause**, with the same leg, and generational mode in both runtimes (the
    second bitmap, §4). Done.
-5. Pacing, Next.js and Django pauses and throughput on both arches; the default. Pacing done.
+5. Pacing, Next.js and Django pauses and throughput on both arches; the default. Done: on by
+   default since 12-08, for JavaScript with generational mode (docs/82 §7 has the Next.js
+   numbers: 1.7% fewer cycles a request and a 3.0 ms longest pause against 12.1 on arm64, of
+   which incremental marking costs 0.8% over generational mode alone; on amd64, a 4-core Atom
+   C3558 with no L3 cache, 0.8% more cycles and 2.0% fewer instructions a request, incremental
+   marking free over generational mode alone, and a 22 ms longest pause against 137). The
+   Django server's longest pause on arm64 goes from 5.2-5.7 ms, a full collection in one pause, to
+   2.3-2.4 ms, a minor collection (a final pause is at most 2.2 ms), with 19% less time collecting
+   and throughput within 1% (1616 against 1631 requests a second, mean of 3 rounds). On amd64 (the
+   Atom) its longest pause goes from 31 ms, a full collection, to 14.5-17 ms, a minor collection
+   (a final pause is at most 13.8 ms), at the same throughput (87.8 against 87.5 requests a
+   second, 2 rounds).
 6. A lazy sweep (§8). Done.
 
 ## 8. Lazy sweep
@@ -201,10 +217,24 @@ With incremental collection on (`SetIncremental` turns on both), a full collecti
   `TestLazySweepRoom`); the runtimes' safe points step it where the pressure asks for a collection
   (`SweepStep`, `markStepNs` at the measured sweeping speed, the next step `markStepAlloc` later). A
   chunk never moves the frontier: an inline allocator parked at a service exit may own cells past it.
+  A chunk gives back the pages of the large runs it frees (`releasePages`) as it ends, before the
+  program can take the blocks: left to the sweep's end, as an eager sweep leaves them, they zeroed
+  the cells the program had made there meanwhile (Linux's `MADV_DONTNEED`; a Python dict lost a key
+  under incremental marking on amd64, test `TestLazySweepReleasesBeforeReuse`).
 - **Steps by allocation.** What a chunk frees lowers the trigger as much, so a step comes every
   `markStepAlloc` the program allocates. The allocator takes the blocks a chunk frees for it, and
   the heap does not grow: paced by the heap's growth, a sweep the allocator alone drove ended only
   once the program had allocated as much as the garbage.
+- **A budget.** The program may allocate only so much before the sweep ends (`sweepBudget`): as
+  much past the heap the pause left as an eager sweep's trigger lets it allocate past what it left
+  live. That means the controller's growth, at most half the distance to the cap, and no more than
+  7/8 of the room. A step sweeps more than `markStepNs` when what is left of the sweep, spread over
+  the steps left in the budget, is more (`sweepStepSpan`, as `StepBudget` keeps a mark up). The step
+  after the budget runs out sweeps the rest. The trigger is not checked until the sweep ends, and
+  the inline allocators drive no chunks. Stepped only every `markStepAlloc`, a 16 MB arena with
+  13 MB live grew to 15.3 MB during one sweep on amd64. That was past the trigger its end set, and
+  an array's 2 MB of storage ran out of memory before a collection could run
+  (`TestLazySweepEndsWithinTrigger`).
 - **The program meanwhile.** The copy keeps what the program does to the bitmaps from changing
   what the sweep frees: an old cell a runtime keeps although it died (`Unmark`) and a cell only a
   pin kept, unpinned since, survive this sweep as they would an eager one. `Free` leaves a cell the
