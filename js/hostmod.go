@@ -49,7 +49,7 @@ const hostmodHelperSource = `(function () {
     isMap: (v) => v instanceof M,
     newMap: (pairs) => new M(pairs),
     mapEntries: (m) => [...entries.call(m)],
-    resource(name, ctor, drop) {
+    resource(name, ctor, drop, lent) {
       const live = new M();
       const reg = new FR((rep) => {
         const w = live.get(rep);
@@ -83,6 +83,7 @@ const hostmodHelperSource = `(function () {
         [dispose]() {
           const rep = typeof this === "object" && this !== null && #rep in this ? this.#rep : undefined;
           if (rep === undefined) return;
+          if (lent(rep)) throw new TE("Resource error: " + name + " is lent to a pending call");
           this.#rep = undefined;
           untrack(this, rep);
           drop(rep);
@@ -92,8 +93,8 @@ const hostmodHelperSource = `(function () {
             const rep = typeof obj === "object" && obj !== null && #rep in obj ? obj.#rep : undefined;
             if (rep === undefined) throw new TE('Resource error: Not a valid "' + name + '" resource.');
             if (move) {
-              obj.#rep = undefined;
               untrack(obj, rep);
+              obj.#rep = undefined;
             }
             return rep;
           };
@@ -127,11 +128,54 @@ type hostBinding struct {
 	classes map[uint32]*resClass                   // by resource tag
 	exports map[string]map[string]Value            // by interface
 	calls   map[context.Context]context.CancelFunc // the AsyncFunc calls not settled yet
+	wraps   int                                    // own results liftResults has wrapped so far
 }
 
 type resClass struct {
 	name           string
+	tag            uint32
 	cls, rep, wrap Value
+	lends          map[uint32]int32 // by rep: how many calls borrow it, or ownLend
+}
+
+// ownLend marks a resource lent to a call as an own argument, which the call moves.
+const ownLend = -1
+
+// lend lends rep to a call, refusing one lent as an own already, or lent at all for an own.
+func (rc *resClass) lend(rep uint32, own bool) bool {
+	n := rc.lends[rep]
+	switch {
+	case own && n == 0:
+		rc.lends[rep] = ownLend
+	case !own && n >= 0:
+		rc.lends[rep] = n + 1
+	default:
+		return false
+	}
+	return true
+}
+
+func (rc *resClass) unlend(rep uint32) {
+	if n := rc.lends[rep]; n > 1 {
+		rc.lends[rep] = n - 1
+	} else {
+		delete(rc.lends, rep)
+	}
+}
+
+// lend is a resource argument lent to a call from the check of its argument: a borrow until the call
+// returns, an own until it moves. v keeps the wrapper alive, so finalization cannot drop it meanwhile.
+type lend struct {
+	rc  *resClass
+	rep uint32
+	v   Value
+	own bool
+}
+
+func unlendAll(ls []lend) {
+	for _, l := range ls {
+		l.rc.unlend(l.rep)
+	}
 }
 
 // SetHostModules makes each interface reg provides an ES module of the Runtime, named as
@@ -286,6 +330,14 @@ func (b *hostBinding) class(tag uint32) (*resClass, error) {
 		return nil, err
 	}
 	r := b.r
+	rc := &resClass{name: upperCamel(res.Name), tag: tag, lends: map[uint32]int32{}}
+	lent, err := r.NewFunction("lent", func(c FunctionCall) (Value, error) {
+		rep, _ := c.Argument(0).ToNumber()
+		return r.ToValue(rc.lends[uint32(rep)] != 0)
+	})
+	if err != nil {
+		return nil, err
+	}
 	drop, err := r.NewFunction("drop", func(c FunctionCall) (Value, error) {
 		if res.Drop == nil {
 			return Value{}, nil
@@ -304,7 +356,6 @@ func (b *hostBinding) class(tag uint32) (*resClass, error) {
 			}
 		}
 	}
-	rc := &resClass{name: upperCamel(res.Name)}
 	mk, err := b.helper.Get("resource")
 	if err != nil {
 		return nil, err
@@ -313,7 +364,7 @@ func (b *hostBinding) class(tag uint32) (*resClass, error) {
 	if err != nil {
 		return nil, err
 	}
-	parts, err := r.Call(mk, b.helper, name, ctor, drop)
+	parts, err := r.Call(mk, b.helper, name, ctor, drop, lent)
 	if err != nil {
 		return nil, err
 	}
@@ -370,21 +421,27 @@ type hostFn struct {
 }
 
 func (h *hostFn) call(c FunctionCall) (Value, error) {
-	args, err := h.args(c)
+	args, borrows, err := h.args(c)
 	if err != nil {
 		return Value{}, err
 	}
-	res, err := h.f.Impl(h.b.ctx(), args)
+	defer unlendAll(borrows)
+	ctx := h.b.ctx()
+	res, err := h.f.Impl(ctx, args)
 	if err != nil {
 		return Value{}, err
 	}
-	return h.liftResults(res)
+	return h.liftResults(ctx, res)
 }
 
-func (h *hostFn) args(c FunctionCall) ([]hostmod.Value, error) {
+// args converts a call's arguments. Each resource is lent to the call as soon as its argument is
+// checked, as converting the rest runs guest code, which then can neither dispose nor move it. The
+// own arguments move once every argument converted, so a failed call leaves its wrappers usable; the
+// borrows returned stay lent until the caller releases them.
+func (h *hostFn) args(c FunctionCall) ([]hostmod.Value, []lend, error) {
 	d := h.f.Sig.Desc
 	args := make([]hostmod.Value, len(d.Params))
-	var moves []func() error
+	var ls []lend
 	for i, p := range d.Params {
 		var v Value
 		switch {
@@ -395,19 +452,39 @@ func (h *hostFn) args(c FunctionCall) ([]hostmod.Value, error) {
 		default:
 			v = c.Argument(i)
 		}
-		x, err := h.lower(p.Type, v, &moves)
+		x, err := h.lower(p.Type, v, &ls)
 		if err != nil {
-			return nil, err
+			unlendAll(ls)
+			return nil, nil, err
 		}
 		args[i] = x
 	}
-	// An own argument moves only once every argument converted, so a failed call leaves its wrappers usable.
-	for _, m := range moves {
-		if err := m(); err != nil {
-			return nil, err
+	for i, l := range ls {
+		if !l.own {
+			continue
+		}
+		// A move that fails (on a builtin the guest replaced, or in the engine) keeps its rep in its
+		// wrapper, but no call receives the reps moved before it.
+		if _, err := h.rep(l.rc, l.v, true); err != nil {
+			for _, m := range ls[:i] {
+				if m.own {
+					h.b.dropRep(h.b.ctx(), m.rc.tag, m.rep)
+				}
+			}
+			unlendAll(ls)
+			return nil, nil, err
 		}
 	}
-	return args, nil
+	borrows := ls[:0]
+	for _, l := range ls {
+		if l.own {
+			l.rc.unlend(l.rep)
+		} else {
+			borrows = append(borrows, l)
+		}
+	}
+	clear(ls[len(borrows):])
+	return args, borrows, nil
 }
 
 // callAsync is call for an async function, whose result is a promise. A Func runs to completion
@@ -421,7 +498,7 @@ func (h *hostFn) callAsync(c FunctionCall) (Value, error) {
 		v, err := h.call(c)
 		return p, h.settle(resolve, reject, v, err)
 	}
-	args, err := h.args(c)
+	args, _, err := h.args(c)
 	if err != nil {
 		return p, h.settle(resolve, reject, Value{}, err)
 	}
@@ -438,7 +515,7 @@ func (h *hostFn) callAsync(c FunctionCall) (Value, error) {
 			cancel()
 			var v Value
 			if err == nil {
-				v, err = h.liftResults(res)
+				v, err = h.liftResults(ctx, res)
 			}
 			return h.settle(resolve, reject, v, err)
 		})
@@ -479,7 +556,110 @@ func (b *hostBinding) close() {
 	}
 }
 
-func (h *hostFn) liftResults(res []hostmod.Value) (Value, error) {
+// liftResults converts an implementation's results. When that fails halfway, the owned resources it
+// did not reach are dropped, as no wrapper holds them.
+func (h *hostFn) liftResults(ctx context.Context, res []hostmod.Value) (Value, error) {
+	b := h.b
+	saved := b.wraps
+	b.wraps = 0
+	v, err := h.liftAll(res)
+	if err != nil {
+		h.dropOwned(ctx, res, b.wraps)
+	}
+	b.wraps = saved
+	return v, err
+}
+
+// dropOwned drops the owned resources in res past the first skip, in the order liftAll wraps them.
+// It runs no JS.
+func (h *hostFn) dropOwned(ctx context.Context, res []hostmod.Value, skip int) {
+	var walk func(t component.TypeRef, x hostmod.Value)
+	items := func(et component.TypeRef, x hostmod.Value) {
+		if _, prim := h.desc(et).(component.PrimitiveDesc); prim {
+			return
+		}
+		xs, _ := x.([]hostmod.Value)
+		for _, it := range xs {
+			walk(et, it)
+		}
+	}
+	walk = func(t component.TypeRef, x hostmod.Value) {
+		switch d := h.desc(t).(type) {
+		case component.RecordDesc:
+			if fields, ok := x.([]hostmod.Value); ok && len(fields) == len(d.Fields) {
+				for i, fl := range d.Fields {
+					walk(fl.Type, fields[i])
+				}
+			}
+		case component.VariantDesc:
+			if vv, ok := x.(hostmod.VariantValue); ok && int(vv.Disc) < len(d.Cases) && d.Cases[vv.Disc].Type != nil {
+				walk(*d.Cases[vv.Disc].Type, vv.Payload)
+			}
+		case component.OptionDesc:
+			if x != nil {
+				walk(d.Element, x)
+			}
+		case component.ResultDesc:
+			rv, ok := x.(hostmod.ResultValue)
+			arm := d.Ok
+			if rv.IsErr {
+				arm = d.Err
+			}
+			if ok && arm != nil {
+				walk(*arm, rv.Payload)
+			}
+		case component.TupleDesc:
+			if elems, ok := x.([]hostmod.Value); ok && len(elems) == len(d.Elements) {
+				for i, et := range d.Elements {
+					walk(et, elems[i])
+				}
+			}
+		case component.ListDesc:
+			items(d.Element, x)
+		case component.FixedListDesc:
+			items(d.Element, x)
+		case component.MapDesc:
+			pairs, _ := x.([]hostmod.Value)
+			for _, p := range pairs {
+				if kv, ok := p.([]hostmod.Value); ok && len(kv) == 2 {
+					walk(d.Key, kv[0])
+					walk(d.Value, kv[1])
+				}
+			}
+		case component.OwnDesc:
+			rep, ok := x.(uint32)
+			switch {
+			case !ok:
+			case skip > 0:
+				skip--
+			default:
+				h.b.dropRep(ctx, d.ResourceType, rep)
+			}
+		}
+	}
+	d := h.f.Sig.Desc.Results
+	if d.Unnamed != nil {
+		if len(res) == 1 {
+			walk(*d.Unnamed, res[0])
+		}
+		return
+	}
+	for i, nr := range d.Named {
+		if i < len(res) {
+			walk(nr.Type, res[i])
+		}
+	}
+}
+
+// dropRep drops rep, a resource of tag that no wrapper holds, with ctx's values but not its
+// cancellation: a call cancelled or failed still releases what it was given.
+func (b *hostBinding) dropRep(ctx context.Context, tag, rep uint32) {
+	if res, _, err := b.reg.ResourceByTag(tag); err == nil && res.Drop != nil {
+		res.Drop(context.WithoutCancel(ctx), rep)
+	}
+}
+
+func (h *hostFn) liftAll(res []hostmod.Value) (Value, error) {
 	r := h.b.r
 	d := h.f.Sig.Desc.Results
 	t := d.Unnamed
@@ -570,7 +750,7 @@ func (h *hostFn) wrongValue(x hostmod.Value, want string) error {
 
 // ── JS to canonical (lowering) ──────────────────────────────────────────────────────────────────
 
-func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hostmod.Value, error) {
+func (h *hostFn) lower(t component.TypeRef, v Value, ls *[]lend) (hostmod.Value, error) {
 	r := h.b.r
 	switch d := h.desc(t).(type) {
 	case component.PrimitiveDesc:
@@ -585,7 +765,7 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 			if err != nil {
 				return nil, err
 			}
-			if out[i], err = h.lower(fl.Type, fv, moves); err != nil {
+			if out[i], err = h.lower(fl.Type, fv, ls); err != nil {
 				return nil, err
 			}
 		}
@@ -605,7 +785,7 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 				if err != nil {
 					return nil, err
 				}
-				if payload, err = h.lower(*c.Type, val, moves); err != nil {
+				if payload, err = h.lower(*c.Type, val, ls); err != nil {
 					return nil, err
 				}
 			}
@@ -644,7 +824,7 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 			if v.IsNullish() {
 				return nil, nil
 			}
-			return h.lower(d.Element, v, moves)
+			return h.lower(d.Element, v, ls)
 		}
 		tag, err := h.tagOf(v)
 		if err != nil {
@@ -658,7 +838,7 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 			if err != nil {
 				return nil, err
 			}
-			return h.lower(d.Element, val, moves)
+			return h.lower(d.Element, val, ls)
 		}
 		return nil, r.ThrowTypeError("invalid variant specified for option")
 	case component.ResultDesc:
@@ -680,7 +860,7 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 			if err != nil {
 				return nil, err
 			}
-			if payload, err = h.lower(*arm, val, moves); err != nil {
+			if payload, err = h.lower(*arm, val, ls); err != nil {
 				return nil, err
 			}
 		}
@@ -699,13 +879,13 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 			if i < len(items) {
 				item = items[i]
 			}
-			if out[i], err = h.lower(et, item, moves); err != nil {
+			if out[i], err = h.lower(et, item, ls); err != nil {
 				return nil, err
 			}
 		}
 		return out, nil
 	case component.ListDesc:
-		return h.lowerList(d.Element, v, moves)
+		return h.lowerList(d.Element, v, ls)
 	case component.FixedListDesc:
 		if v.IsNullish() {
 			return nil, r.ThrowTypeError("cannot convert %s to a list of %d", v.String(), d.Length)
@@ -717,7 +897,7 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 				return nil, err
 			}
 		}
-		return h.lowerItems(d.Element, items, moves)
+		return h.lowerItems(d.Element, items, ls)
 	case component.MapDesc:
 		isMap, err := h.b.helperCall("isMap", v)
 		if err != nil {
@@ -744,11 +924,11 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 			if err != nil {
 				return nil, err
 			}
-			lk, err := h.lower(d.Key, k, moves)
+			lk, err := h.lower(d.Key, k, ls)
 			if err != nil {
 				return nil, err
 			}
-			lv, err := h.lower(d.Value, val, moves)
+			lv, err := h.lower(d.Value, val, ls)
 			if err != nil {
 				return nil, err
 			}
@@ -760,24 +940,29 @@ func (h *hostFn) lower(t component.TypeRef, v Value, moves *[]func() error) (hos
 		if err != nil {
 			return nil, err
 		}
-		rep, err := h.rep(rc, v, false)
-		if err != nil {
-			return nil, err
-		}
-		*moves = append(*moves, func() error {
-			_, err := h.rep(rc, v, true)
-			return err
-		})
-		return rep, nil
+		return h.lendRep(rc, v, true, ls)
 	case component.BorrowDesc:
 		rc, err := h.b.class(d.ResourceType)
 		if err != nil {
 			return nil, err
 		}
-		return h.rep(rc, v, false)
+		return h.lendRep(rc, v, false, ls)
 	default:
 		return nil, r.ThrowTypeError("%s: the JS binding does not support %T yet", h.f.Name, d)
 	}
+}
+
+// lendRep reads the rep of v, a resource of rc, and lends it to the call.
+func (h *hostFn) lendRep(rc *resClass, v Value, own bool, ls *[]lend) (hostmod.Value, error) {
+	rep, err := h.rep(rc, v, false)
+	if err != nil {
+		return nil, err
+	}
+	if !rc.lend(rep, own) {
+		return nil, h.b.r.ThrowTypeError("Resource error: %s is lent to a pending call", rc.name)
+	}
+	*ls = append(*ls, lend{rc: rc, rep: rep, v: v, own: own})
+	return rep, nil
 }
 
 func (h *hostFn) rep(rc *resClass, v Value, move bool) (uint32, error) {
@@ -899,7 +1084,7 @@ func wellFormed(s string) string {
 // numericLists are the list elements jco maps to typed arrays, with their widths.
 var numericLists = map[string]int{"u8": 1, "s8": 1, "u16": 2, "s16": 2, "u32": 4, "s32": 4, "u64": 8, "s64": 8, "f32": 4, "f64": 8}
 
-func (h *hostFn) lowerList(et component.TypeRef, v Value, moves *[]func() error) (hostmod.Value, error) {
+func (h *hostFn) lowerList(et component.TypeRef, v Value, ls *[]lend) (hostmod.Value, error) {
 	r := h.b.r
 	if pd, ok := h.desc(et).(component.PrimitiveDesc); ok && numericLists[pd.Prim] != 0 && !v.IsArray() {
 		buf, ok := r.Bytes(v)
@@ -936,7 +1121,7 @@ func (h *hostFn) lowerList(et component.TypeRef, v Value, moves *[]func() error)
 			}
 		}
 	}
-	return h.lowerItems(et, items, moves)
+	return h.lowerItems(et, items, ls)
 }
 
 func toLength(f float64) float64 {
@@ -998,11 +1183,11 @@ func intRange(p string) (int64, int64) {
 
 // lowerItems lowers list elements into the list's canonical shape: the Go slice of a fixed-width
 // primitive element, a []Value otherwise.
-func (h *hostFn) lowerItems(et component.TypeRef, items []Value, moves *[]func() error) (hostmod.Value, error) {
+func (h *hostFn) lowerItems(et component.TypeRef, items []Value, ls *[]lend) (hostmod.Value, error) {
 	out := make([]hostmod.Value, len(items))
 	for i, it := range items {
 		var err error
-		if out[i], err = h.lower(et, it, moves); err != nil {
+		if out[i], err = h.lower(et, it, ls); err != nil {
 			return nil, err
 		}
 	}
@@ -1263,7 +1448,11 @@ func (h *hostFn) lift(t component.TypeRef, x hostmod.Value) (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
-		return r.Call(rc.wrap, Value{}, n)
+		w, err := r.Call(rc.wrap, Value{}, n)
+		if err == nil {
+			h.b.wraps++
+		}
+		return w, err
 	default:
 		return Value{}, r.ThrowTypeError("%s: the JS binding does not support %T yet", h.f.Name, d)
 	}

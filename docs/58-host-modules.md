@@ -91,7 +91,11 @@ fixes the contract before code; nothing here changes the arena or a frame shape.
      handle dropped exactly once by `Symbol.dispose` or, failing that, finalization run on the
      runtime's thread. Identity is (instance, resource type, handle generation): the same live
      handle yields the same object. A moved `own` invalidates its wrapper; a `borrow` is valid only
-     for the call.
+     for the call. A resource is lent to a call from the check of its argument, a `borrow` until the
+     call returns and an `own` until it moves, so the guest code converting the other arguments runs
+     cannot drop or move it: meanwhile disposing it throws a `TypeError`, as does passing it as an
+     `own`, or passing one lent as an `own` at all. Owned results the binding fails to convert are
+     dropped.
    - async functions return promises; streams and futures as jco's async profile maps them.
 
 4. **Python binding.** A WIT interface becomes an importable module: the static `moduleSpecs`
