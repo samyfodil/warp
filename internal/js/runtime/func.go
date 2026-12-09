@@ -1672,19 +1672,39 @@ func (vm *VM) NewIterResult(v value.Value, done bool) (value.Value, error) {
 }
 
 // SetProperty sets property name on an object-or-function value (array-aware). A non-object
-// target is a no-op, mirroring sloppy-mode assignment.
+// target is a no-op, mirroring sloppy-mode assignment. An ordinary name is interned once, in the name
+// cache, whose inline cache answers a write to an own writable data property.
 func (vm *VM) SetProperty(obj value.Value, name string, v value.Value) error {
 	if !obj.IsObjectLike() {
 		return nil
 	}
-	return vm.setMember(obj.Ref(), name, v)
+	e, err := vm.cachedName(name)
+	if err != nil {
+		return err
+	}
+	if !e.plain {
+		return vm.setMember(obj.Ref(), name, v)
+	}
+	if vm.setOwnCached(obj.Ref(), e.key, v, &e.ic) {
+		return nil
+	}
+	_, err = vm.setPropResult(obj.Ref(), e.key, v)
+	return err
 }
 
 // GetProperty reads property name from an object-or-function value (array-aware); undefined for
-// a non-object target or an absent property.
+// a non-object target or an absent property. An ordinary name is read as GetPropertyCached reads it,
+// through the name cache.
 func (vm *VM) GetProperty(obj value.Value, name string) (value.Value, error) {
 	if !obj.IsObjectLike() {
 		return value.Undefined, nil
+	}
+	e, err := vm.cachedName(name)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if e.plain {
+		return vm.GetPropertyCached(obj, e.key, &e.ic)
 	}
 	return vm.getMember(obj.Ref(), name)
 }
@@ -1747,24 +1767,34 @@ func (vm *VM) SetPropertyRef(obj value.Value, keyRef uint32, v value.Value) erro
 // SetPropertyCached is SetPropertyRef with the cache GetPropertyCached keeps: a hit on an own
 // writable data property is the whole [[Set]], as opSetProp's inline cache hit is.
 func (vm *VM) SetPropertyCached(obj value.Value, keyRef uint32, v value.Value, idx *uint32) error {
-	if obj.IsObjectLike() && vm.objInternal(obj.Ref()) == 0 && vm.readU32(obj.Ref(), value.ObjFlagsOff)&value.ObjModuleNamespace == 0 {
-		objRef := obj.Ref()
-		eOff, ok := vm.ownDataAt(objRef, keyRef, *idx)
-		if !ok {
-			var cell, flags uint32
-			if cell, eOff, flags, ok = vm.ownEntry(objRef, keyRef); ok {
-				ok = cell == objRef && flags&(value.PropAccessor|value.PropDeleted) == 0
-				if ok {
-					*idx = uint32((eOff - value.ObjEntriesOff) / value.PropEntrySize)
-				}
-			}
-		}
-		if ok && vm.readU32(objRef, eOff+value.PropFlagsOff)&value.PropWritable != 0 {
-			vm.setEntryValue(objRef, eOff, v)
-			return nil
-		}
+	if obj.IsObjectLike() && vm.setOwnCached(obj.Ref(), keyRef, v, idx) {
+		return nil
 	}
 	return vm.SetPropertyRef(obj, keyRef, v)
+}
+
+// setOwnCached writes v to objRef's own writable data property keyRef when objRef is an ordinary
+// object, with *idx caching where the property is: then the write is the whole [[Set]], in either
+// mode. It reports whether it wrote.
+func (vm *VM) setOwnCached(objRef, keyRef uint32, v value.Value, idx *uint32) bool {
+	if vm.objInternal(objRef) != 0 || vm.readU32(objRef, value.ObjFlagsOff)&value.ObjModuleNamespace != 0 {
+		return false
+	}
+	eOff, ok := vm.ownDataAt(objRef, keyRef, *idx)
+	if !ok {
+		var cell, flags uint32
+		if cell, eOff, flags, ok = vm.ownEntry(objRef, keyRef); ok {
+			ok = cell == objRef && flags&(value.PropAccessor|value.PropDeleted) == 0
+			if ok {
+				*idx = uint32((eOff - value.ObjEntriesOff) / value.PropEntrySize)
+			}
+		}
+	}
+	if !ok || vm.readU32(objRef, eOff+value.PropFlagsOff)&value.PropWritable == 0 {
+		return false
+	}
+	vm.setEntryValue(objRef, eOff, v)
+	return true
 }
 
 // ownDataAt is the offset of objRef's direct entry idx when it is a data property named keyRef.

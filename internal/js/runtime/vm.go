@@ -382,6 +382,7 @@ type VM struct {
 	forOfEpoch uint32 // see bumpForOfEpoch; never reset, so a value never repeats across realms
 	chainEpoch uint32 // see bumpChainEpoch
 	chainCache [1 << chainCacheBits]chainEntry
+	names      [1 << nameCacheBits]nameEntry
 	// iterScratchMirrorRef is a VM-wide 1-word pinned cell mirroring vm.iterScratch's ref (the for-of
 	// dense-iterator fast step's reused {value,done:false} result object, see scratchIterResult),
 	// published at IterScratchMirrorConst and refreshed by publishIterScratch. iterScratch stays 0 until
