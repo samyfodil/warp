@@ -1404,7 +1404,27 @@ fnmeta:
 	JEQ  entries
 	BTQ  $const_hkKeyHasBit, CX
 	JCS  has
-	JMP  handoff
+	// Its value is the one Go noted in the function's native table entry, the name's interned key in
+	// the high half; till Go first read them, Go's.
+	MOVL const_hkFuncTarget(SI)(R9*1), AX
+	CMPL AX, const_hkFnTab+4(SI)
+	JCC  handoff
+	SHLQ $const_hkFnTabShift, AX
+	MOVL const_hkFnTab(SI), R10
+	ADDQ R10, AX
+	MOVQ const_hkFnTabLazyMeta(SI)(AX*1), AX
+	MOVQ AX, R8
+	SHRQ $32, R8
+	JEQ  handoff
+	BTQ  $const_hkKeyLenBit, CX
+	JCC  fnname
+	MOVL AX, AX
+	JMP  number
+fnname:
+	SLOTA
+	MOVQ $const_hkKindString, (DI)(R10*1)
+	MOVQ R8, 8(DI)(R10*1)
+	JMP  R11
 boxed:
 	MOVQ X1, CX
 	BTQ  $48, CX

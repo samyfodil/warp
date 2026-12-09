@@ -556,11 +556,11 @@ func (vm *VM) lazyMeta(cell uint32) (length float64, name string) {
 	return float64(meta.ArgCount), meta.Name
 }
 
-// noteBindMeta keeps the length and name a bind read of the function whose FuncCell cell defers them
-// in its native table entry (mem.FnTabBindOff), the name interned and so never freed, for the bind
-// kernel to make the next bound function of it without Go, as V8's bind reads them from the
-// SharedFunctionInfo.
-func (vm *VM) noteBindMeta(cell uint32, length float64, name string) {
+// noteLazyMeta keeps the length and name Go read of the function whose FuncCell cell defers them in
+// its native table entry (mem.FnTabLazyMetaOff), the name interned and so never freed, for the
+// kernels to answer the next function of it without Go: the bind kernel makes a bound function of it
+// and a property read reads them, as V8 reads them from the SharedFunctionInfo.
+func (vm *VM) noteLazyMeta(cell uint32, length float64, name string) {
 	idx := vm.readU32(cell, value.FuncTargetOff)
 	if vm.nat.Tab == 0 || int(idx) >= vm.nat.TabEntries() || length >= 1<<31 {
 		return
@@ -570,7 +570,7 @@ func (vm *VM) noteBindMeta(cell uint32, length float64, name string) {
 		return
 	}
 	e := vm.nat.Tab + mem.CellHeaderSize + mem.Ref(idx)*mem.FnTabEntrySize
-	vm.mem.WriteUint64(e+mem.FnTabBindOff, uint64(length)|uint64(key)<<32)
+	vm.mem.WriteUint64(e+mem.FnTabLazyMetaOff, uint64(length)|uint64(key)<<32)
 }
 
 // materializeFuncMeta makes the length and name of a function whose FuncFlagLazyMeta bit is set, in
@@ -584,6 +584,7 @@ func (vm *VM) materializeFuncMeta(objRef, cell uint32) error {
 	vm.writeU32(cell, value.FuncFlagsOff, flags&^value.FuncFlagLazyMeta)
 	userCount := int(vm.readU32(objRef, value.ObjCountOff))
 	length, name := vm.lazyMeta(cell)
+	vm.noteLazyMeta(cell, length, name)
 	if err := vm.defineFuncMeta(objRef, name, length); err != nil {
 		return err
 	}

@@ -15,7 +15,7 @@ import (
 // A function given an own property meanwhile still defers them; one whose name was redefined does
 // not.
 //
-// Ablate: drop noteBindMeta's write; every bind of a deferred function is Go's.
+// Ablate: drop noteLazyMeta's write; every bind of a deferred function is Go's.
 func TestCoreBindLazyMeta(t *testing.T) {
 	v := New(mem.New(1<<24, 1<<18), WithHandoffCensus())
 	if err := v.LoadProgram(compileProgram(t, `var out = [];

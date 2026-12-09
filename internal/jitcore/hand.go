@@ -710,6 +710,7 @@ const (
 	hkFnTabSite       = mem.FnTabSiteOff
 	hkFnTabFlags      = mem.FnTabFlagsOff
 	hkFnTabConsts     = mem.FnTabConstsOff
+	hkFnTabLazyMeta   = mem.FnTabLazyMetaOff
 	hkFnTabZero       = mem.FnTabZeroOff
 	hkFnTabCall       = mem.FnTabCallOff
 	hkFnNoDirect      = mem.FnTabFlagNoDirect | mem.FnTabFlagPy
@@ -849,6 +850,7 @@ const (
 	hkKeyLength   = KeyLength
 	hkKeyTail     = KeyTail
 	hkKeyTailBit  = 48 + 1
+	hkKeyLenBit   = 48 + 0
 	hkKeyMeta     = KeyMeta
 	hkKeyMetaBit  = 48 + 11
 	hkKeyNoAppend = KeyNoAppend

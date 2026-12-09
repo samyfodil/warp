@@ -33,8 +33,8 @@ const (
 // "bound " and the target's. Reading them runs no code. Any other receiver is the Go builtin's.
 //
 // A function born with its length and name deferred (value.FuncFlagLazyMeta) has them in its native
-// table entry (mem.FnTabBindOff) once the Go builtin's first bind of it noted them there; till then,
-// and past the table, it is the Go builtin's. Every other function's object has room for
+// table entry (mem.FnTabLazyMetaOff) once Go first read them; till then, and past the table, it is
+// the Go builtin's. Every other function's object has room for
 // two direct entries, and one past its count is named 0 (heap.RemoveEntry clears the one it vacates),
 // so the names alone tell its own length and name: a
 // private entry is never named either, and a deleted one holds 0, which is no string and, as a
@@ -59,7 +59,7 @@ func functionBind(b *kbuild.B) {
 		idx := b.Load32(fcell, cellBody+value.FuncTargetOff)
 		tab := b.Load64(b.Const(0), mem.HdrFnTable)
 		b.If(b.GeU(idx, b.ShrU(tab, 32)), other)
-		meta := b.Load64(b.Add(b.Zext32(tab), b.Shl(idx, mem.FnTabEntryShift)), mem.FnTabBindOff)
+		meta := b.Load64(b.Add(b.Zext32(tab), b.Shl(idx, mem.FnTabEntryShift)), mem.FnTabLazyMetaOff)
 		b.If(b.Zero(b.ShrU(meta, 32)), other)
 		n.Set(b.Zext32(meta))
 		name.Set(b.ShrU(meta, 32))

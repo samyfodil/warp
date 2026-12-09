@@ -1400,8 +1400,27 @@ fnmeta:
 	TBNZ $8, R13, fnhas
 	MOVWU const_hkFuncFlags(R6), R13
 	TST  $const_hkLazyMeta, R13
-	BNE  handoff
+	BNE  fnlazy
 	B    entries
+fnlazy:
+	// Its value is the one Go noted in the function's native table entry, the name's interned key in
+	// the high half; till Go first read them, Go's.
+	MOVWU const_hkFuncTarget(R6), R13
+	MOVWU const_hkFnTab+4(R1), R14
+	CMP  R14, R13
+	BHS  handoff
+	MOVWU const_hkFnTab(R1), R14
+	ADD  R1, R14, R14
+	ADD  R13<<const_hkFnTabShift, R14, R14
+	MOVD const_hkFnTabLazyMeta(R14), R14
+	LSR  $32, R14, R15
+	CBZ  R15, handoff
+	MOVWU R14, R13
+	TBNZ $const_hkKeyLenBit, R9, number
+	SLOTA
+	MOVD $const_hkKindString, R13
+	STP  (R13, R15), (R10)
+	JMP  (R17)
 fnhas:
 	MOVWU const_hkFuncFlags(R6), R13
 	TST  $const_hkLazyMeta, R13

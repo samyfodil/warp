@@ -358,9 +358,9 @@ const (
 	// site's miss path, for a function without one or not to be entered so.
 	FnTabSiteOff = 40
 	// u64: the length (low half) and interned name (high half) of a JS function whose own length and
-	// name are deferred (value.FuncFlagLazyMeta), which the bind kernel makes a bound function of; 0
-	// until the Go builtin's first bind of it notes them. Bytes 56-63 are spare.
-	FnTabBindOff = 48
+	// name are deferred (value.FuncFlagLazyMeta), which the bind kernel makes a bound function of and
+	// a property read answers; 0 until Go first reads them. Bytes 56-63 are spare.
+	FnTabLazyMetaOff = 48
 )
 
 // Native function table flag bits (FnTabFlagsOff).
