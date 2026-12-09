@@ -233,19 +233,21 @@ func deflaterSize(level, method, windowBits, memLevel, strategy int, chromium bo
 	return stateSize[deflateState]() + p.areaSize(), OK
 }
 
-// NewDeflater is deflateInit2 in buf, a zeroed buffer of DeflaterSize bytes; nil for arguments
-// DeflaterSize refuses.
+// NewDeflater is deflateInit2 in buf, a buffer of DeflaterSize bytes, which need not be zeroed;
+// nil for arguments DeflaterSize refuses.
 func NewDeflater(buf []byte, level, method, windowBits, memLevel, strategy int) *Deflater {
 	return newDeflater(buf, level, method, windowBits, memLevel, strategy, false)
 }
 
 // NewChromiumDeflater is deflateInit2 as Chromium's zlib, which node bundles, does it: the same
 // format, but strings are hashed by their first four bytes into at least 15 bits, so the matches,
-// and the bytes, are node's. buf is a zeroed buffer of ChromiumDeflaterSize bytes.
+// and the bytes, are node's. buf is a buffer of ChromiumDeflaterSize bytes, which need not be zeroed.
 func NewChromiumDeflater(buf []byte, level, method, windowBits, memLevel, strategy int) *Deflater {
 	return newDeflater(buf, level, method, windowBits, memLevel, strategy, true)
 }
 
+// newDeflater zeroes what Chromium's deflateInit2 zeroes, the window and prev, besides the state;
+// the reset clears the hash heads, and the pending buffer is written before it is read.
 func newDeflater(buf []byte, level, method, windowBits, memLevel, strategy int, chromium bool) *Deflater {
 	p, ret := checkDeflate(level, method, windowBits, memLevel, strategy)
 	if ret != OK {
@@ -253,6 +255,7 @@ func newDeflater(buf []byte, level, method, windowBits, memLevel, strategy int, 
 	}
 	p.chromium = chromium
 	st, _ := stateAt[deflateState](buf)
+	*st = deflateState{}
 	st.chromium = chromium
 	st.wrap = p.wrap
 	st.wBits = uint(p.wBits)
@@ -268,6 +271,8 @@ func newDeflater(buf []byte, level, method, windowBits, memLevel, strategy int, 
 	st.level = p.level
 	st.strategy = p.strategy
 	s := BindDeflater(buf)
+	clear(s.window)
+	clear(s.prev)
 	s.Reset()
 	return s
 }

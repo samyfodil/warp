@@ -120,8 +120,7 @@ func (c *zlibContext) initZlib() bool {
 		size, ret := zlib.ChromiumDeflaterSize(c.level, zlib.Deflated, c.windowBits, c.memLevel, c.strategy)
 		c.err = ret
 		if ret == zlib.OK {
-			c.state = stateBufs.get(size)
-			clear(c.state)
+			c.state = stateBufs.get(size) // the deflater zeroes what it reads
 			c.def = zlib.NewChromiumDeflater(c.state, c.level, zlib.Deflated, c.windowBits, c.memLevel, c.strategy)
 		}
 	case modeInflate, modeGunzip, modeInflateRaw, modeUnzip:
