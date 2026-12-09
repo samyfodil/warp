@@ -15,7 +15,7 @@ func init() {
 }
 
 // reflectLookup is Reflect.has(o, key), and with get Reflect.get(o, key [, receiver]), of an object
-// whose prototype chain is of ordinaryCell objects that are no namespace, by a chainKey that is no
+// whose prototype chain is of plainLevel objects (functions among them), by a chainKey that is no
 // private symbol: whether a property of the key is on the chain; get answers the first one's value,
 // undefined for none. A value that is no object is a TypeError. Any other object or key on the
 // chain, an accessor get would call, and a value in a shared box are the Go builtin's.
@@ -40,7 +40,7 @@ func reflectLookup(b *kbuild.B, get bool) {
 	at := b.Var(obj)
 	b.Loop(func(l *kbuild.Loop) {
 		o := at.Get()
-		plainLevel(b, o, other)
+		plainLevel(b, o, key, other)
 		b.If(b.NonZero(anyOwnEntry(b, o, key, value.PropPrivate, 0)), func() { answerBool(b, b.Const(1)) })
 		p := b.Load32(o, cellBody+value.ObjProtoOff)
 		b.If(b.Zero(p), l.Break)
@@ -49,11 +49,21 @@ func reflectLookup(b *kbuild.B, get bool) {
 	answerBool(b, b.Const(0))
 }
 
-// plainLevel ends the path at other unless the object at obj is ordinaryCell and no namespace, so its
-// own properties are its entries and no lookup of it runs code.
-func plainLevel(b *kbuild.B, obj kbuild.V, other func()) {
-	b.If(b.NotC(ordinaryCell(b, obj)), other)
+// plainLevel ends the path at other unless the object at obj is no namespace and keeps its own
+// property of key, if any, in its entries, so no lookup of it runs code: an ordinaryCell object, or a
+// function (a FuncCell) that defers none of its own properties or, deferring its length and name
+// alone, is looked up by another key. A function's [[Get]] and [[HasProperty]] are ordinary.
+func plainLevel(b *kbuild.B, obj, key kbuild.V, other func()) {
 	b.If(b.NonZero(b.And(b.Load32(obj, cellBody+value.ObjFlagsOff), b.Const(uint64(value.ObjModuleNamespace|value.ObjDeferredNamespace)))), other)
+	cell := b.Load32(obj, cellBody+value.ObjInternalOff)
+	b.If(b.NonZero(cell), func() {
+		b.If(b.Ne(b.Load8(cell, 0), b.Const(uint64(value.TagFuncCell))), other)
+		flags := b.Load32(cell, cellBody+value.FuncFlagsOff)
+		b.If(b.NonZero(b.And(flags, b.Const(uint64(value.FuncFlagLazyTail)))), other)
+		b.If(b.NonZero(b.And(flags, b.Const(uint64(value.FuncFlagLazyMeta)))), func() {
+			b.If(b.Or2(b.Eq(key, b.Load32(b.Const(0), mem.HdrLengthKey)), b.Eq(key, b.Load32(b.Const(0), mem.HdrNameKey))), other)
+		})
+	})
 }
 
 // chainGet is [[Get]] of key on the object at obj, its prototype chain all plainLevel objects: the
@@ -78,7 +88,7 @@ func chainField(b *kbuild.B, obj, key kbuild.V, other func()) field {
 	at := b.Var(obj)
 	b.Loop(func(l *kbuild.Loop) {
 		o := at.Get()
-		plainLevel(b, o, other)
+		plainLevel(b, o, key, other)
 		e := anyOwnEntry(b, o, key, value.PropPrivate, 0)
 		b.If(b.NonZero(e), func() {
 			b.If(b.NonZero(b.And(b.Load32(e, value.PropFlagsOff), b.Const(value.PropAccessor))), other)

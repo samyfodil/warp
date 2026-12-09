@@ -88,7 +88,7 @@ func assignSet(b *kbuild.B, to, key kbuild.V, v kbuild.Pair, other func()) {
 		p := b.Var(b.Load32(to, cellBody+value.ObjProtoOff))
 		b.Loop(func(l *kbuild.Loop) {
 			b.If(b.Zero(p.Get()), l.Break)
-			plainLevel(b, p.Get(), other)
+			plainLevel(b, p.Get(), key, other)
 			pe := anyOwnEntry(b, p.Get(), key, value.PropPrivate, 0)
 			b.If(b.NonZero(pe), func() {
 				b.If(b.NotC(writableData(b, pe)), other)
