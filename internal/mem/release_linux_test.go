@@ -57,6 +57,50 @@ func TestSweepReleasesLargeFreeRuns(t *testing.T) {
 	}
 }
 
+// A lazy sweep gives back the pages of a run a whole cycle left free before the program can allocate
+// there: a cell made in the run while the sweep is under way keeps its bytes when the sweep ends.
+//
+// Ablate: leave the pages to the sweep's end (drop flushReleases from sweepLazy) — the cell reads
+// zero.
+func TestLazySweepReleasesBeforeReuse(t *testing.T) {
+	defer smallSweepChunks()()
+	m, dead, anchor, body := releaseRun(t)
+	live := []Ref{anchor}
+	for range 64 {
+		mustAlloc(t, m, 1, 64)
+		live = append(live, mustAlloc(t, m, 2, 64))
+	}
+	mark := func() {
+		for _, r := range live {
+			m.Mark(r)
+		}
+	}
+	mark()
+	m.Sweep()
+	m.lazySweep = true
+	mark()
+	m.Sweep()
+	if !m.Sweeping() {
+		t.Fatal("the sweep was not lazy")
+	}
+	c := mustAlloc(t, m, 3, 4096)
+	if c < dead || uintptr(c) >= uintptr(dead)+1<<20 {
+		t.Fatalf("allocated at %d, outside the run at %d", c, dead)
+	}
+	for i := range m.Body(c) {
+		m.Body(c)[i] = 0x5a
+	}
+	m.FinishSweep()
+	for i, b := range m.Body(c) {
+		if b != 0x5a {
+			t.Fatalf("byte %d of a cell allocated during the sweep = %#x after it", i, b)
+		}
+	}
+	if n := zeros(body); n < len(body)-2*int(sysPageSize)-4096 {
+		t.Fatalf("the run's pages were not given back: %d of %d bytes zero", n, len(body))
+	}
+}
+
 // TestSweepKeepsReusedRuns checks that a run the program allocates from before the next sweep keeps
 // its pages, and that a whole cycle with nothing allocated there then gives them back. A page given
 // back reads as zeros, more of them than the cell allocated there zeroed.

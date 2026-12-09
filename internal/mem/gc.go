@@ -420,10 +420,10 @@ const releaseMin = 64 << 10
 var sysPageSize = uintptr(os.Getpagesize())
 
 // releasePages queues the whole pages of [start, end) to be given back to the system once the sweep
-// ends (flushReleases), as V8 and Go's scavenger give back the pages of free spans, so that what a
-// heap's collections free stops counting toward the process's memory. They read as zero, or as they
-// were, when next touched. Only a reservation's pages can be given back. It reports whether it queued
-// any.
+// ends, or a lazy sweep's chunk does (flushReleases), as V8 and Go's scavenger give back the pages of
+// free spans, so that what a heap's collections free stops counting toward the process's memory. They
+// read as zero, or as they were, when next touched. Only a reservation's pages can be given back. It
+// reports whether it queued any.
 func (m *Memory) releasePages(start, end uintptr) bool {
 	if m.reserve == nil || m.sweepPoison || sweepOracle || end-start < releaseMin && !m.reduceMemory {
 		return false

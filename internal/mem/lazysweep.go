@@ -208,6 +208,9 @@ func (m *Memory) nextSet(bitmap, sum []uint64, off, hi uintptr) uintptr {
 // markStepAlloc, as it would were the sweep done: the allocator takes the blocks a chunk frees for
 // it, and a heap that does not grow while the sweep hands it the garbage asked for no step, and the
 // sweep ended only once the program had allocated as much as the garbage.
+//
+// The pages of the runs it gives back go before the program can take the blocks, untimed as an
+// eager sweep's: queued to the sweep's end, they zeroed the cells allocated there meanwhile.
 func (m *Memory) sweepLazy(limit uintptr) bool {
 	began := gcClock()
 	freeBefore := m.freeBytes
@@ -244,6 +247,7 @@ func (m *Memory) sweepLazy(limit uintptr) bool {
 	m.sw.freed += freed
 	m.gcNextAt -= min(freed, m.gcNextAt)
 	m.sw.ns += gcClock() - began
+	m.flushReleases()
 	return off >= hi
 }
 
