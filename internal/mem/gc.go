@@ -585,6 +585,17 @@ func (m *Memory) setTrigger(liveBefore, liveAfter uintptr, minor bool) {
 	if liveBefore > liveAfter {
 		freed = liveBefore - liveAfter
 	}
+	// A collection that ends an incremental mark frees nothing the program allocated while it marked,
+	// which was born marked, so it is futile by the heap the mark began with: by liveBefore a
+	// collection that freed what was garbage when the mark began looked futile once the program had
+	// allocated an eighth more, and the back-off left the old generation to grow by cap/16.
+	basis := liveBefore
+	if !minor {
+		if m.markBegan != 0 {
+			basis = min(basis, m.markBegan)
+		}
+		m.markBegan = 0
+	}
 	// The next collection comes when the heap controller says (heapcontrol.go): liveAfter grown by a
 	// factor of the collector's and the mutator's measured speeds, at least youngBudget past it, not
 	// when the arena is 3/4 full, so allocation reuses a warm region instead of walking cold memory.
@@ -603,7 +614,7 @@ func (m *Memory) setTrigger(liveBefore, liveAfter uintptr, minor bool) {
 	m.gcNextAt = min(m.gcHiWater, next)
 	// A futile collection (it reclaimed under 1/8 of what was in use) still buys cap/16 of headroom,
 	// so a retained allocation loop reaches ErrOutOfMemory promptly.
-	if !minor && freed*8 < liveBefore {
+	if !minor && freed*8 < basis {
 		m.gcNextAt = max(m.gcNextAt, liveAfter+m.cap/16)
 	}
 	if m.generational {

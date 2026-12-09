@@ -157,3 +157,48 @@ func TestMarkPacing(t *testing.T) {
 		t.Errorf("1 MB left: step budget %d, want the measured 1 MB", b)
 	}
 }
+
+// A collection that ends an incremental mark is futile or not by the heap the mark began with: what
+// the program allocated while it marked was born marked, and no collection could have freed it. A
+// Python program whose collection freed an eighth of the heap its mark began with, the program
+// having allocated more meanwhile, backed off by cap/16, and its old generation never reached the
+// trigger of another full collection.
+//
+// Ablate: judge futility by liveBefore in setTrigger (basis := liveBefore alone).
+func TestIncrementalFutilityFromMarkBegin(t *testing.T) {
+	defer SetGrowingFactorForTest(1.1)()
+	defer SetYoungBudgetForTest(256 << 10)()
+	for _, gen := range []bool{false, true} {
+		m := New(64<<20, 1<<12)
+		m.SetGenerational(gen)
+		m.SetIncremental(true)
+		alloc := func(bytes int) (refs []Ref) {
+			for range bytes / 1024 {
+				refs = append(refs, mustAlloc(t, m, 1, 1024-CellHeaderSize))
+			}
+			return refs
+		}
+		live := alloc(6 << 20)
+		alloc(1 << 20)
+		m.BeginMarking()
+		m.BeginStep()
+		for _, r := range live {
+			m.MarkOld(r)
+		}
+		m.EndStep()
+		live = append(live, alloc(2<<20)...)
+		m.BeginCollection()
+		for _, r := range live {
+			m.Mark(r)
+		}
+		m.Sweep()
+		m.FinishSweep()
+		trigger := m.gcNextAt
+		if gen {
+			trigger = m.fullAt
+		}
+		if after := m.liveHeap(); trigger >= after+m.cap/16 {
+			t.Errorf("gen %v: a collection that freed an eighth of the heap its mark began with backed off: full trigger %d, %d live", gen, trigger, after)
+		}
+	}
+}

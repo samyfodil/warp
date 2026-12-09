@@ -123,7 +123,7 @@ func (m *Memory) BeginMarking() {
 		}
 		clearBitmap(m.spareBits, m.spareSum)
 	}
-	m.marking, m.markNs, m.markScanned = true, 0, 0
+	m.marking, m.markNs, m.markScanned, m.markBegan = true, 0, 0, m.liveHeap()
 	if m.markEndAt == 0 {
 		m.markEndAt, m.markWork = m.gcNextAt, m.liveHeap()
 	}

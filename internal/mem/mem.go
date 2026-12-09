@@ -310,6 +310,9 @@ type Memory struct {
 	markIn              bool
 	swapped             bool
 	spareOn             bool
+	// markBegan is the live heap when the incremental mark the next full collection ends began, 0
+	// without one: what the program allocated after it, born marked, that collection cannot free.
+	markBegan uintptr
 
 	// prefix is the word in front of every cell's header (SetCellPrefix): 0, or CellPrefixSize. A
 	// cell's ref still points at its header; the block a cell occupies is [ref-prefix, ref+Size).
@@ -471,7 +474,7 @@ func (m *Memory) Release() {
 		decommit(m.side)
 	}
 	m.markBits, m.pinBits, m.markSum, m.pinSum, m.spareBits, m.spareSum = nil, nil, nil, nil, nil, nil
-	m.spareOn, m.swapped, m.markIn = false, false, false
+	m.spareOn, m.swapped, m.markIn, m.markBegan = false, false, false, 0
 	m.free = nil
 	clear(m.freeLarge[:])
 	m.goFree = 0
