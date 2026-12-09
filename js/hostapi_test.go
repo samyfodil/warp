@@ -142,7 +142,8 @@ func TestValueToString(t *testing.T) {
 
 // TestHostObjectsReleasedInOneCall: a host constructor called many times inside a single outer call
 // (with every Value it made dropped) leaves no pins once the Go collector has run, and its objects
-// and host data are reclaimed.
+// and host data are reclaimed. The objects a minor collection found pinned are old: a full
+// collection frees them.
 func TestHostObjectsReleasedInOneCall(t *testing.T) {
 	r := newRT(t)
 	type data struct{ n int }
@@ -185,6 +186,7 @@ func TestHostObjectsReleasedInOneCall(t *testing.T) {
 		if _, err := r.RunString(`{ let s = 0; for (let i = 0; i < 200000; i++) s += ({ a: "x" + i }).a.length }`); err != nil {
 			t.Fatal(err)
 		}
+		r.ReduceMemory()
 	}
 	if len(r.hostData) > 100 {
 		t.Fatalf("%d host data entries left of %d", len(r.hostData), n)
