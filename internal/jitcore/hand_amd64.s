@@ -499,9 +499,10 @@ shnone: \
 shdone: \
 	MOVQ t, const_hkScratch2(SI)
 
-// handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / by the selector, or R[b] + 1 (4) or
-// R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number (ToNumber runs
-// no code for them), unless a string makes + a concatenation.
+// handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
+// (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
+// (ToNumber runs no code for them), unless a string makes + a concatenation. % takes two integers
+// below 2^62 in magnitude; any other pair is Go's (fmod).
 TEXT ·handArith(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	CMPQ (DI)(R8*1), $0
@@ -538,6 +539,8 @@ first:
 	SHRQ $48, AX
 	CMPQ AX, $4
 	JCS  two
+	CMPQ AX, $6
+	JEQ  two
 	MOVQ $0x3FF0000000000000, R9
 	MOVQ R9, X1
 	SUBQ $4, AX
@@ -565,6 +568,8 @@ cundef:
 	MOVQ $0x7FF8000000000000, R12
 	MOVQ R12, X1
 op:
+	CMPQ AX, $6
+	JEQ  mod
 	CMPQ AX, $1
 	JEQ  sub
 	JHI  muldiv
@@ -589,6 +594,50 @@ store:
 	MOVQ $0, (DI)(R10*1)
 	MOVSD X0, 8(DI)(R10*1)
 	JMP  R11
+mod:
+	// AX and R8 the integers x and y: the truncated remainder, of x's sign (-0 when it is 0 and x is
+	// negative or -0), NaN for a zero y. IDIV's dividend takes DX, the constant pool, kept in R13.
+	CVTTSD2SQ X0, AX
+	CVTSQ2SD AX, X2
+	UCOMISD X0, X2
+	JNE  handoff
+	JPS  handoff
+	MOVQ AX, R8
+	SARQ $62, R8
+	INCQ R8
+	CMPQ R8, $1
+	JHI  handoff
+	CVTTSD2SQ X1, R8
+	CVTSQ2SD R8, X2
+	UCOMISD X1, X2
+	JNE  handoff
+	JPS  handoff
+	MOVQ R8, R9
+	SARQ $62, R9
+	INCQ R9
+	CMPQ R9, $1
+	JHI  handoff
+	TESTQ R8, R8
+	JEQ  modnan
+	MOVQ DX, R13
+	CQO
+	IDIVQ R8
+	MOVQ DX, AX
+	MOVQ R13, DX
+	TESTQ AX, AX
+	JNE  modrem
+	MOVQ X0, AX
+	SHRQ $63, AX
+	SHLQ $63, AX
+	MOVQ AX, X0
+	JMP  store
+modrem:
+	CVTSQ2SD AX, X0
+	JMP  store
+modnan:
+	MOVQ $0x7FF8000000000000, AX
+	MOVQ AX, X0
+	JMP  store
 handoff:
 	HANDOFF
 

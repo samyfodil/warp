@@ -488,9 +488,10 @@ shnone: \
 shdone: \
 	MOVD t, const_hkScratch2(R1)
 
-// handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / by the selector, or R[b] + 1 (4) or
-// R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number (ToNumber runs
-// no code for them), unless a string makes + a concatenation.
+// handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
+// (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
+// (ToNumber runs no code for them), unless a string makes + a concatenation. % takes two integers
+// below 2^62 in magnitude; any other pair is Go's (fmod).
 TEXT ·handArith(SB), NOSPLIT|NOFRAME, $0-0
 	SLOTS
 	MOVD (R11), R13
@@ -524,6 +525,8 @@ first:
 	LSR  $48, R9, R13
 	CMP  $4, R13
 	BLO  two
+	CMP  $6, R13
+	BEQ  two
 	FMOVD $(1.0), F1
 	SUB  $4, R13, R13
 	B    op
@@ -554,6 +557,8 @@ op:
 	BEQ  sub
 	CMP  $2, R13
 	BEQ  mul
+	CMP  $6, R13
+	BEQ  mod
 	FDIVD F1, F0, F0
 	B    canon
 mul:
@@ -573,6 +578,42 @@ store:
 	MOVD ZR, (R10)
 	FMOVD F0, 8(R10)
 	JMP  (R17)
+mod:
+	// R13 and R14 the integers x and y, R11 x's bits: the truncated remainder, of x's sign (-0 when
+	// it is 0 and x is negative or -0), NaN for a zero y.
+	FMOVD F0, R11
+	FMOVD F1, R12
+	FCVTZSD F0, R13
+	SCVTFD R13, F1
+	FCMPD F1, F0
+	BNE  handoff
+	ASR  $62, R13, R14
+	ADD  $1, R14, R14
+	CMP  $1, R14
+	BHI  handoff
+	FMOVD R12, F0
+	FCVTZSD F0, R14
+	SCVTFD R14, F1
+	FCMPD F1, F0
+	BNE  handoff
+	ASR  $62, R14, R15
+	ADD  $1, R15, R15
+	CMP  $1, R15
+	BHI  handoff
+	CBZ  R14, modnan
+	SDIV R14, R13, R15
+	MSUB R14, R13, R15, R15
+	CBNZ R15, modrem
+	AND  $0x8000000000000000, R11, R11
+	FMOVD R11, F0
+	B    store
+modrem:
+	SCVTFD R15, F0
+	B    store
+modnan:
+	MOVD $0x7FF8000000000000, R13
+	FMOVD R13, F0
+	B    store
 handoff:
 	HANDOFF
 

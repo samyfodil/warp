@@ -213,6 +213,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit32(fpArith[op-bytecode.OpAdd])
 		t.numberResult(a, slow)
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, uint8(op-bytecode.OpAdd)))
+	case bytecode.OpMod:
+		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, 6))
 	case bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr:
 		// Two Numbers whose truncations fit an int64, as the kernel takes them, inline; anything else
 		// through the kernel.
