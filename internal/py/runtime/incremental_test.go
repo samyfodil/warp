@@ -130,6 +130,7 @@ func TestIncrementalFinalizerShapes(t *testing.T) {
 		t.Fatalf("incremental marking: %q, want %q", got, want)
 	}
 	if r.incMarks < 5 {
-		t.Fatalf("%d incremental marks: too few to collect the cycles at a final pause", r.incMarks)
+		t.Fatalf("%d incremental marks (%d steps, collections by generation %v, heap %d bytes): too few to collect the cycles at a final pause",
+			r.incMarks, r.incSteps, r.gcs.collections, r.m.HeapSize())
 	}
 }

@@ -217,6 +217,7 @@ func (t *tmpl) pyUncountedReg(r byte, slow *[]int) {
 	t.a.emit(model.KindUncounted)
 	*slow = append(*slow, t.a.jLongCond(0x84))
 }
+
 // pyRelease lets go of the deaths as the interpreter's loop does: each slot unbound, a counted death's
 // object counted one fewer (pyDeathsCheck found that leaves it alive). A template that owes checks
 // them here, past its writes, and leaves them all to Go at an owed exit unless each stays alive

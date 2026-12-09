@@ -380,13 +380,17 @@ func (w *tlsWrap) config(sc *secureContext) (*tls.Config, error) {
 		return nil, err
 	}
 	min, max := sc.versions()
+	curves := sc.curves
+	if curves == nil {
+		curves = defaultCurves
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	cfg := &tls.Config{
 		MinVersion:             min,
 		MaxVersion:             max,
 		CipherSuites:           sc.ciphers,
-		CurvePreferences:       sc.curves,
+		CurvePreferences:       curves,
 		SessionTicketsDisabled: sc.options&opNoTicket != 0,
 		NextProtos:             w.alpn,
 		Time:                   time.Now,
@@ -636,6 +640,7 @@ func (w *tlsWrap) clientHello(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 		}
 		cfg = c
 	}
+	cfg.CurvePreferences = serverCurves(cfg.CurvePreferences, hello.SupportedCurves)
 	return cfg, nil
 }
 

@@ -2,6 +2,7 @@ package hostos
 
 import (
 	"sync"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -20,8 +21,11 @@ var perfFrequency = sync.OnceValue(func() int64 {
 	return f
 })
 
+// PerformanceCounter calls QueryPerformanceCounter through SyscallN, which keeps ticks where it is:
+// LazyProc.Call's go:uintptrescapes would move it to the heap at every read, and the collector reads
+// the clock at every collection.
 func (realProc) PerformanceCounter() (ticks, perSecond int64) {
-	procQueryPerformanceCounter.Call(uintptr(unsafe.Pointer(&ticks)))
+	syscall.SyscallN(procQueryPerformanceCounter.Addr(), uintptr(unsafe.Pointer(&ticks)))
 	return ticks, perfFrequency()
 }
 

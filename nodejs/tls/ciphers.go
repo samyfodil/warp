@@ -2,6 +2,7 @@ package tls
 
 import (
 	"crypto/tls"
+	"slices"
 	"strings"
 )
 
@@ -175,6 +176,44 @@ var curves = map[string]tls.CurveID{
 	"secp384r1": tls.CurveP384, "P-384": tls.CurveP384,
 	"secp521r1": tls.CurveP521, "P-521": tls.CurveP521,
 	"X25519MLKEM768": tls.X25519MLKEM768,
+}
+
+// defaultCurves is OpenSSL's default groups, which ecdhCurve "auto" leaves in place, in its order,
+// over the groups Go has.
+var defaultCurves = []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}
+
+// serverCurves narrows a server's groups pref to the ones OpenSSL's would pick from those the client
+// offers: the first of pref for TLS 1.3 alone and the first of the elliptic curves, which TLS 1.2 has
+// too. Go's server picks by its own order, which CurvePreferences only enables groups in and which
+// since 1.27.5 puts P-384 and P-521 ahead of X25519 and P-256. With none in common, pref stays and
+// the handshake fails as it would.
+func serverCurves(pref, offered []tls.CurveID) []tls.CurveID {
+	var tls13, ec tls.CurveID
+	for _, c := range pref {
+		if !slices.Contains(offered, c) {
+			continue
+		}
+		switch c {
+		case tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521:
+			if ec == 0 {
+				ec = c
+			}
+		default:
+			if tls13 == 0 {
+				tls13 = c
+			}
+		}
+	}
+	var out []tls.CurveID
+	for _, c := range [...]tls.CurveID{tls13, ec} {
+		if c != 0 {
+			out = append(out, c)
+		}
+	}
+	if out == nil {
+		return pref
+	}
+	return out
 }
 
 // sslCiphers is getSSLCiphers: the suites by OpenSSL's names, TLS 1.3's first.
