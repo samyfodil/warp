@@ -135,3 +135,69 @@ func TestNameCacheCollisions(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyCache: reads and writes by an interned string key through the key cache are ObjectGet's and
+// ObjectSet's; an array's "length" and index keys, and a typed array's canonical numeric keys, which
+// the cache leaves to them as GetPropertyCached's contract asks, answer as those objects do.
+func TestKeyCache(t *testing.T) {
+	vm, env := nameCacheVM(t, `
+		var proto = { get g() { return "pg"; } };
+		var o = Object.create(proto);
+		o.d = 1;
+		Object.prototype["-0"] = "proto";
+		({ o, frozen: Object.freeze({ f: 1 }), arr: [10, 20, 30], ta: new Uint8Array(2) })`)
+	key := func(s string) value.Value {
+		k, err := vm.InternKey(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	get := func(o, k value.Value) value.Value {
+		t.Helper()
+		if v, ok, err := vm.GetKeyCached(o, k); ok {
+			if err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		v, err := vm.ObjectGet(o, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	set := func(o, k, v value.Value) error {
+		if ok, err := vm.SetKeyCached(o, k, v); ok {
+			return err
+		}
+		return vm.ObjectSet(o, k, v)
+	}
+	o, frozen, arr, ta := get(env, key("o")), get(env, key("frozen")), get(env, key("arr")), get(env, key("ta"))
+	for i := range 3 {
+		if v := get(ta, key("-0")); v != value.Undefined {
+			t.Fatalf("round %d: ta[\"-0\"] = %v, want undefined", i, vm.ToString(v))
+		}
+		if s := vm.ToString(get(o, key("g"))); s != "pg" {
+			t.Fatalf("round %d: o.g = %q", i, s)
+		}
+		if err := set(o, key("d"), value.Number(float64(i+5))); err != nil {
+			t.Fatal(err)
+		}
+		if n := vm.ToNumber(get(o, key("d"))); n != float64(i+5) {
+			t.Fatalf("round %d: o.d = %v", i, n)
+		}
+		if n := vm.ToNumber(get(arr, key("1"))); n != 20 {
+			t.Fatalf("round %d: arr[\"1\"] = %v, want 20", i, n)
+		}
+		if n := vm.ToNumber(get(arr, key("length"))); n != 3 {
+			t.Fatalf("round %d: arr.length = %v", i, n)
+		}
+		if err := set(frozen, key("f"), value.Number(2)); err == nil {
+			t.Fatalf("round %d: a strict write to a frozen property did not throw", i)
+		}
+	}
+	if _, ok, _ := vm.GetKeyCached(o, value.Number(1)); ok {
+		t.Fatal("a number key took the key cache")
+	}
+}

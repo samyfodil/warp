@@ -515,6 +515,9 @@ func (v Value) GetKey(key Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
+	if x, ok, err := v.r.vm.GetKeyCached(v.val(), k); ok {
+		return v.r.wrapErr(x, err)
+	}
 	if x, _, ok := v.r.vm.PrivateSymbolGet(v.val(), k); ok {
 		return v.r.wrap(x)
 	}
@@ -648,6 +651,9 @@ func (v Value) SetKeyValue(key, x Value) error {
 // setKey is v[k] = x. A private symbol's element is set with no call into JS: it runs no code.
 func (v Value) setKey(k, x value.Value) error {
 	if v.IsObject() {
+		if ok, err := v.r.vm.SetKeyCached(v.val(), k, x); ok {
+			return v.r.convertErr(err)
+		}
 		if ok, err := v.r.vm.PrivateSymbolPut(v.val(), k, x); ok {
 			return v.r.convertErr(err)
 		}

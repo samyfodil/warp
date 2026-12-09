@@ -4,6 +4,7 @@ import (
 	"unsafe"
 
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
 )
 
 // nameCacheBits sizes the VM's cache of the Go names a host reads and writes properties by
@@ -34,4 +35,57 @@ func (vm *VM) cachedName(name string) (*nameEntry, error) {
 	}
 	*e = nameEntry{at: at, key: key, plain: PlainPropKey(name)}
 	return e, nil
+}
+
+// keyCacheBits sizes the VM's cache of the interned keys a host reads and writes properties by as
+// values (GetKeyCached, SetKeyCached): 1<<keyCacheBits entries.
+const keyCacheBits = 8
+
+// A keyEntry is the key cache's entry for an interned string key, with the key's inline cache.
+type keyEntry struct{ key, ic uint32 }
+
+// plainKeyEntry is k's entry in the key cache when k is an interned string an object reads as an
+// ordinary property (PlainPropKey: not "length", no canonical numeric string, which interning marks),
+// nil for any other key.
+func (vm *VM) plainKeyEntry(k value.Value) *keyEntry {
+	if !k.IsString() || vm.lengthKey == 0 {
+		return nil
+	}
+	ref := k.Ref()
+	c := vm.mem.Cell(mem.Ref(ref))
+	if c.Tag != value.TagString || c.Aux&(value.StrInterned|value.StrCanonNumeric) != value.StrInterned || ref == vm.lengthKey {
+		return nil
+	}
+	e := &vm.keys[(ref*0x9E3779B1)>>(32-keyCacheBits)]
+	if e.key != ref {
+		*e = keyEntry{key: ref}
+	}
+	return e
+}
+
+// GetKeyCached is ObjectGet(o, k) for an object o and an ordinary interned string key k, read as
+// GetPropertyCached reads it, through the key cache. ok is false for any other o or k.
+func (vm *VM) GetKeyCached(o, k value.Value) (v value.Value, ok bool, err error) {
+	if !o.IsObjectLike() {
+		return value.Undefined, false, nil
+	}
+	e := vm.plainKeyEntry(k)
+	if e == nil {
+		return value.Undefined, false, nil
+	}
+	v, err = vm.GetPropertyCached(o, e.key, &e.ic)
+	return v, true, err
+}
+
+// SetKeyCached is ObjectSet(o, k, v) for an object o and an ordinary interned string key k, written
+// as SetPropertyCached writes it, through the key cache. ok is false for any other o or k.
+func (vm *VM) SetKeyCached(o, k, v value.Value) (ok bool, err error) {
+	if !o.IsObjectLike() {
+		return false, nil
+	}
+	e := vm.plainKeyEntry(k)
+	if e == nil {
+		return false, nil
+	}
+	return true, vm.SetPropertyCached(o, e.key, v, &e.ic)
 }
