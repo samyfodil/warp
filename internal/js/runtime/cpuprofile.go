@@ -3,8 +3,8 @@ package runtime
 import (
 	"sync/atomic"
 	"time"
-	"unsafe"
 
+	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -250,17 +250,8 @@ func (vm *VM) profFrame(fn uint32) ProfileNode {
 		n.FunctionName = "(anonymous)"
 	}
 	m, idx := vm.frameProto(f)
-	if off, ok := sourceOffset(m.art.Source, m.art.Funcs[idx].SourceText); ok {
+	if off, ok := ast.TextOffset(m.art.Source, m.art.Funcs[idx].SourceText); ok {
 		n.Line, n.Column = m.lineCol(off)
 	}
 	return n
-}
-
-// sourceOffset is where sub, a slice of src, starts in it.
-func sourceOffset(src, sub string) (int, bool) {
-	if sub == "" || src == "" {
-		return 0, false
-	}
-	off := int(uintptr(unsafe.Pointer(unsafe.StringData(sub))) - uintptr(unsafe.Pointer(unsafe.StringData(src))))
-	return off, off >= 0 && off+len(sub) <= len(src)
 }

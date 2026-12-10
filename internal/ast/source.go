@@ -2,14 +2,17 @@ package ast
 
 import "unsafe"
 
-// TextOffset is the offset in text of s, a slice of it: the key parser.InferNames gives a function by
-// its source text. It reports false for a string that is not one.
+// TextOffset is the offset in text of s, a slice of its memory: where a function's source text, which
+// the parser slices from the program's, starts in it. It reports false for a string that is not one.
 func TextOffset(text, s string) (int, bool) {
-	if s == "" {
+	if s == "" || text == "" {
 		return 0, false
 	}
-	off := int(uintptr(unsafe.Pointer(unsafe.StringData(s))) - uintptr(unsafe.Pointer(unsafe.StringData(text))))
-	return off, off >= 0 && off+len(s) <= len(text)
+	p, base := uintptr(unsafe.Pointer(unsafe.StringData(s))), uintptr(unsafe.Pointer(unsafe.StringData(text)))
+	if p < base || p+uintptr(len(s)) > base+uintptr(len(text)) {
+		return 0, false
+	}
+	return int(p - base), true
 }
 
 // Pos is a source position: the parser's 1-based byte offset into the program text (file.Idx), with

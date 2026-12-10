@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/compiler"
 	"github.com/samyfodil/warp/internal/parser"
@@ -510,7 +511,7 @@ func TestWrapperSourceTextStoredOnce(t *testing.T) {
 	if wrapped < 0 {
 		t.Fatal("no wrapper function")
 	}
-	if _, ok := sourceOffset(art2.Source, art2.Funcs[wrapped].SourceText); !ok || art2.Source != art.Source {
+	if _, ok := ast.TextOffset(art2.Funcs[wrapped].SourceText, art2.Source); !ok || art2.Source != art.Source {
 		t.Fatal("the decoded program text is not a slice of the wrapper's")
 	}
 	blob2, err := EncodeCode(art2)

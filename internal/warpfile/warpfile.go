@@ -52,6 +52,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -274,7 +275,7 @@ func encodeFuncSection(funcs []bytecode.FuncProto, source string) []byte {
 	refs := make([]uint64, len(funcs))
 	wraps := make([][2]string, len(funcs))
 	for i, f := range funcs {
-		if off, ok := sourceOffset(f.SourceText, source); ok {
+		if off, ok := ast.TextOffset(source, f.SourceText); ok {
 			refs[i] = uint64(off) + 2
 			f.SourceText = ""
 		} else if pre, post, ok := sourceWrap(f.SourceText, source); ok {
