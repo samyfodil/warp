@@ -46,6 +46,29 @@ func (vm *VM) DenseElement(a value.Value, i int64) (value.Value, bool) {
 	return vm.elemAt(elems, uint32(i)), true
 }
 
+// SetDenseElement is a[i] = x when a is an array whose [[Set]] at i is the store of a plain dense
+// element within the capacity it has (denseCreateData): no setter or proxy can run and nothing is
+// allocated. ok false otherwise, with nothing done.
+func (vm *VM) SetDenseElement(a value.Value, i int64, x value.Value) bool {
+	if !a.IsObjectLike() || uint64(i) >= 1<<32 {
+		return false
+	}
+	arr := a.Ref()
+	elems := vm.arrayElements(arr)
+	if elems == 0 || uint32(i) >= vm.readU32(elems, value.ElemCapOff) || !vm.denseCreateData(arr, i) {
+		return false
+	}
+	idx, length := uint32(i), vm.readU32(elems, value.ElemLengthOff)
+	for j := length; j < idx; j++ {
+		vm.setElemAt(elems, j, value.Hole)
+	}
+	vm.setElemAt(elems, idx, x)
+	if idx >= length {
+		vm.growElemLength(elems, idx+1, true)
+	}
+	return true
+}
+
 // ArrayLength is the length of the array a; ok false when a is no array.
 func (vm *VM) ArrayLength(a value.Value) (uint32, bool) {
 	if !a.IsObjectLike() {
@@ -71,6 +94,21 @@ func (vm *VM) LengthOf(o value.Value) (int64, error) {
 // ObjectGetPrototype is Object.getPrototypeOf(o) (V8's Object::GetPrototypeV2).
 func (vm *VM) ObjectGetPrototype(o value.Value) (value.Value, error) {
 	return hostGetPrototypeOf(vm, value.Undefined, []value.Value{o})
+}
+
+// OrdinaryPrototype is ObjectGetPrototype of an object that is no proxy, whose [[GetPrototypeOf]]
+// runs no code: its prototype, or null. ok false for a proxy or a primitive.
+func (vm *VM) OrdinaryPrototype(o value.Value) (value.Value, bool) {
+	if !o.IsObjectLike() {
+		return value.Undefined, false
+	}
+	if _, _, ok := vm.proxyParts(o.Ref()); ok {
+		return value.Undefined, false
+	}
+	if p := vm.readU32(o.Ref(), value.ObjProtoOff); p != 0 {
+		return vm.refValue(p), true
+	}
+	return value.Null, true
 }
 
 // ObjectSetPrototype is Object.setPrototypeOf(o, proto) (V8's Object::SetPrototypeV2).

@@ -544,6 +544,16 @@ func (v Value) Push(xs ...Value) error {
 		}
 		raws = append(raws, raw)
 	}
+	// Each element a plain store at the length while one is (push's Set of the element and then
+	// of the length), the rest by push itself.
+	if n, ok := v.r.vm.ArrayLength(v.val()); ok {
+		for len(raws) > 0 && v.r.vm.SetDenseElement(v.val(), int64(n), raws[0]) {
+			raws, n = raws[1:], n+1
+		}
+		if len(raws) == 0 {
+			return nil
+		}
+	}
 	return v.r.opErr(func() error { return v.r.vm.ArrayPush(v.val(), raws...) })
 }
 
@@ -698,6 +708,9 @@ func (v Value) SetIndex(i int64, x Value) error {
 	if err != nil {
 		return err
 	}
+	if v.r.vm.SetDenseElement(v.val(), i, raw) {
+		return nil
+	}
 	return v.r.opErr(func() error { return v.r.vm.ObjectSet(v.val(), value.Number(float64(i)), raw) })
 }
 
@@ -809,6 +822,9 @@ func (v Value) Prototype() (Value, error) {
 	}
 	if v.r == nil {
 		return Value{}, ErrZeroValue
+	}
+	if p, ok := v.r.vm.OrdinaryPrototype(v.val()); ok {
+		return v.r.wrap(p)
 	}
 	return v.r.op(func() (value.Value, error) { return v.r.vm.ObjectGetPrototype(v.val()) })
 }
