@@ -57,6 +57,19 @@ func openPerfMap(h *hostos.Host) *perfMap {
 	return perfMapProc
 }
 
+// PerfMapName adds lines, "start size name" each in hex but the name, to the process's perf map on
+// host h: code the VMs did not install, such as the executable's own text once a copy of it on huge
+// pages has replaced the file's mapping.
+func PerfMapName(h *hostos.Host, lines []byte) {
+	p := openPerfMap(h)
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.mapFile.Write(lines)
+}
+
 // perfMapNote writes the perf map line of flat function idx's code f, at addr for size bytes, its op
 // mix and its instructions' code offsets; tier names the code's tier. Files that cannot be created turn
 // the map off.

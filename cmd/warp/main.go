@@ -82,6 +82,7 @@ func main() {
 	case langBuild:
 		os.Exit(buildMain(args))
 	case langArchive:
+		hugeTextLater(false)
 		code, err := runArchive(args[0], args[1:], 256, nil)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "warp:", err)
@@ -110,7 +111,7 @@ func jsMain(args []string) int {
 		jitStats = fs.Bool("jitstats", false, "on exit, print the instructions machine code handed to Go, by op and callee, on stderr")
 		gen      = fs.Bool("gen", true, "collect JavaScript garbage by generations (docs/82; -gen=false collects the whole heap every time; Python always does)")
 		inc      = fs.Bool("incremental", true, "mark JavaScript garbage in steps between the program's own and sweep it lazily (docs/83; -incremental=false collects in one pause; Python takes -X incremental=0)")
-		bigPages = fs.Bool("largepages", false, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory")
+		bigPages = fs.Bool("largepages", true, "on Linux, move warp's own code onto 2 MiB pages once the process has run two seconds: fewer instruction TLB misses for a long-running server, for about 26 MiB more memory (-largepages=false keeps 4 KiB pages)")
 	)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: warp py [option] ... [-c cmd | -m mod | file | -] [arg] ...\n       warp js [flags] <script.js | app.wjs | -> [args...]\n       warp node app.js [args...]\n       warp <file> [args...]\n       warp -o <app.wjs | prog.wpy> <source>\n\nJavaScript flags:\n")
@@ -118,10 +119,10 @@ func jsMain(args []string) int {
 	}
 	fs.Parse(args)
 
-	if *bigPages {
-		hugeTextLater()
-	}
 	if *asNode {
+		if *bigPages {
+			hugeTextLater(*perfMap)
+		}
 		return mainNode(*evalSrc, *asModule, *doPrint, *tier, *memMiB, *cacheDir, *perfMap, *tier2, *shapes, *jitStats, *gen, *inc, fs.Args())
 	}
 	if rest := fs.Args(); *evalSrc == "" && len(rest) > 0 && (*outPath != "" || isPython(rest[0])) {
@@ -143,8 +144,14 @@ func jsMain(args []string) int {
 		if *shapes {
 			pyArgs = append(pyArgs, "-X", "shapes")
 		}
+		if !*bigPages {
+			pyArgs = append(pyArgs, "-X", "largepages=0")
+		}
 		pyArgs = append(pyArgs, rest...)
 		return pyMain("warp", os.Args, pyArgs)
+	}
+	if *bigPages {
+		hugeTextLater(*perfMap)
 	}
 
 	src, name, err := readSource(*evalSrc, fs.Args())

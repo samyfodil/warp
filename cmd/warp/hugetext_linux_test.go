@@ -29,9 +29,11 @@ func fileText(t *testing.T, maps, exe string) uint64 {
 	return n
 }
 
-// TestLargePagesFlag runs programs that outlive the delay and read their own maps: with
-// -largepages (JavaScript, Node, a Python file) or -X largepages, less of the text is still the
-// file's after, and without, all of it.
+// TestLargePagesFlag runs programs that outlive the delay and read their own maps: by default (a built
+// archive too) and with -largepages (JavaScript, Node, a Python file) or -X largepages, less of the text
+// is still the file's after; with -largepages=false or -X largepages=0, all of it.
+//
+// Ablate: give the -largepages flag a false default; the default runs keep all their text.
 func TestLargePagesFlag(t *testing.T) {
 	if thp, err := os.ReadFile("/sys/kernel/mm/transparent_hugepage/enabled"); err != nil || bytes.Contains(thp, []byte("[never]")) {
 		t.Skip("transparent huge pages are off")
@@ -56,17 +58,51 @@ func TestLargePagesFlag(t *testing.T) {
 		}
 		return fileText(t, out, exe)
 	}
-	all := run("py", "maps.py")
+	if _, stderr, code := warpIn(t, dir, "", nil, "build", "-o", "maps.warp", "maps.js"); code != 0 {
+		t.Fatalf("warp build: status %d, stderr %s", code, stderr)
+	}
+	all := run("py", "-X", "largepages=0", "maps.py")
 	if all == 0 {
 		t.Fatal("no file text in the program's maps")
 	}
-	for _, args := range [][]string{{"py", "-X", "largepages", "maps.py"}, {"-largepages", "maps.py"}, {"-largepages", "-node", "maps.js"}} {
+	for _, args := range [][]string{{"py", "maps.py"}, {"py", "-X", "largepages", "maps.py"}, {"-largepages", "maps.py"},
+		{"-node", "maps.js"}, {"-largepages", "-node", "maps.js"}, {"maps.warp"}} {
 		if got := run(args...); got >= all {
 			t.Errorf("%v: %d bytes of text still the file's, %d without", args, got, all)
 		}
 	}
-	if got := run("-node", "maps.js"); got != all {
-		t.Errorf("node without -largepages: %d bytes of file text, want %d", got, all)
+	for _, args := range [][]string{{"-largepages=false", "-node", "maps.js"}, {"-largepages=false", "maps.py"}} {
+		if got := run(args...); got != all {
+			t.Errorf("%v: %d bytes of file text, want %d", args, got, all)
+		}
+	}
+}
+
+// TestPerfMapNamesMovedText runs Node with -perf-map past the move: its perf map, which names the
+// machine code (" js:" lines), then also names Go functions, perf no longer finding them in the file.
+//
+// Ablate: drop nameText's call in hugeTextLater; the map names only machine code.
+func TestPerfMapNamesMovedText(t *testing.T) {
+	if thp, err := os.ReadFile("/sys/kernel/mm/transparent_hugepage/enabled"); err != nil || bytes.Contains(thp, []byte("[never]")) {
+		t.Skip("transparent huge pages are off")
+	}
+	dir := t.TempDir()
+	js := "const fs = require('fs'), f = `/tmp/perf-${process.pid}.map`, t = Date.now();\n" +
+		"let named = false;\n" +
+		"while (!named && Date.now() - t < 15000) named = fs.readFileSync(f, 'utf8').split('\\n').some(l => l && !l.includes(' js:'));\n" +
+		"console.log(process.pid, named);\n"
+	if err := os.WriteFile(dir+"/named.js", []byte(js), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, stderr, code := warpIn(t, dir, "", nil, "-node", "-perf-map", "named.js")
+	pid, named, _ := strings.Cut(strings.TrimSpace(out), " ")
+	if _, err := strconv.Atoi(pid); err == nil {
+		for _, ext := range []string{"map", "ops", "pcs", "tier2"} {
+			os.Remove("/tmp/perf-" + pid + "." + ext)
+		}
+	}
+	if code != 0 || named != "true" {
+		t.Fatalf("status %d, printed %q, stderr %s; want the map to name Go functions", code, out, stderr)
 	}
 }
 
