@@ -1093,6 +1093,10 @@ func (vm *VM) jsonOwnKeyRefs(dst []uint32, ref uint32) ([]uint32, bool) {
 // canonicalIndexKeyRef reports whether the property name at ref is a canonical array index, inspecting
 // the cell bytes in place — the common non-digit-led key is rejected after one byte, with no Go-string copy.
 func (vm *VM) canonicalIndexKeyRef(ref uint32) (uint32, bool) {
+	// An interned key that is not a canonical numeric string is no index: every index string is one.
+	if c := vm.mem.Cell(mem.Ref(ref)); c.Tag == value.TagString && c.Aux&(value.StrInterned|value.StrCanonNumeric) == value.StrInterned {
+		return 0, false
+	}
 	flat, err := vm.flattenStr(ref)
 	if err != nil {
 		return 0, false
