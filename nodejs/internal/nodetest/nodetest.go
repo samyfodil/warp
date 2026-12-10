@@ -284,22 +284,22 @@ func header(s string) string {
 func caseBase(file string) string { return strings.TrimSuffix(file, filepath.Ext(file)) }
 
 var (
-	pidRe    = regexp.MustCompile(`\(node:\d+\)`)
-	headerRe = regexp.MustCompile(`^(file://\$DIR|\$DIR|node:|/|[A-Za-z]:\\).*:\d+$`)
-	caretRe  = regexp.MustCompile(`^\s*\^+$`)
+	pidRe            = regexp.MustCompile(`\(node:\d+\)`)
+	internalHeaderRe = regexp.MustCompile(`^node:.*:\d+$`)
+	caretRe          = regexp.MustCompile(`^\s*\^+$`)
 )
 
-// NormalizeStderr drops from a fatal report what depends on the engine rather than on the Node
-// layer: the stack frames ("    at ..." lines, which name V8's frames and node's internal ones),
-// and the source-line header above the error (node puts its caret on the throw statement, which
-// warp does not record; it shows where the error was created), with the blank line around it. A
-// line keeps its "\r" (node's report on Windows ends its lines with "\r\n").
+// NormalizeStderr drops from a fatal report what depends on node's own JS rather than on the Node
+// layer: the stack frames ("    at ..." lines, which name node's internal ones), and a source-line
+// header above the error that points into node's internal scripts (a rejection whose error has no
+// frames to point at points at node's code that reports it), with the blank line around it. A line
+// keeps its "\r" (node's report on Windows ends its lines with "\r\n").
 func NormalizeStderr(s string) string {
 	lines := strings.Split(s, "\n")
 	blank := func(l string) bool { return l == "" || l == "\r" }
 	var out []string
 	for i := 0; i < len(lines); i++ {
-		if headerRe.MatchString(strings.TrimSuffix(lines[i], "\r")) && i+2 < len(lines) && caretRe.MatchString(strings.TrimSuffix(lines[i+2], "\r")) {
+		if internalHeaderRe.MatchString(strings.TrimSuffix(lines[i], "\r")) && i+2 < len(lines) && caretRe.MatchString(strings.TrimSuffix(lines[i+2], "\r")) {
 			i += 2
 			if i+1 < len(lines) && blank(lines[i+1]) {
 				i++

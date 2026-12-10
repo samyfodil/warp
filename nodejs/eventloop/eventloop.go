@@ -25,6 +25,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,7 +34,6 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
-	"github.com/samyfodil/warp/nodejs/internal/whatwgurl"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -1159,7 +1159,8 @@ func (loop *EventLoop) Abort(code int, msg string) error {
 }
 
 func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
-	handled, err := loop.fatalException(errVal, fromPromise)
+	site := loop.throwSite(errVal, fromPromise)
+	handled, err := loop.fatalException(errVal, fromPromise, site)
 	if err != nil {
 		var ee *ExitError
 		var ex *js.Exception
@@ -1167,7 +1168,7 @@ func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
 		case errors.As(err, &ee): // process.exit() in a listener
 			loop.fatal = ee
 		case errors.As(err, &ex): // the handler threw: kExceptionInFatalExceptionHandler
-			loop.report(ex.Value())
+			loop.report(ex.Value(), loop.throwSite(ex.Value(), false))
 			loop.fatal = &ExitError{Code: 7, Err: loop.rendered(ex)}
 		default:
 			loop.fatal = err
@@ -1177,7 +1178,7 @@ func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
 	if handled.ToBoolean() {
 		return true
 	}
-	loop.report(errVal)
+	loop.report(errVal, site)
 	code := 1
 	if loop.hasExitCode {
 		code = loop.exitCode
@@ -1189,7 +1190,7 @@ func (loop *EventLoop) triggerUncaught(errVal js.Value, fromPromise bool) bool {
 // fatalException calls process._fatalException(err, fromPromise), which code may replace; without a
 // function there, the error is reported and the process ends with code 6, as node's
 // TriggerUncaughtException ends it (kInvalidFatalExceptionMonkeyPatching).
-func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool) (js.Value, error) {
+func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool, site fatalSite) (js.Value, error) {
 	if !loop.process.IsObject() {
 		return loop.vm.ToValue(false)
 	}
@@ -1198,7 +1199,7 @@ func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool) (js.Val
 		return js.Value{}, err
 	}
 	if !fn.IsFunction() {
-		loop.report(errVal)
+		loop.report(errVal, site)
 		return js.Value{}, &ExitError{Code: 6, Err: loop.vm.Throw(errVal)}
 	}
 	promised, err := loop.vm.ToValue(fromPromise)
@@ -1208,20 +1209,53 @@ func (loop *EventLoop) fatalException(errVal js.Value, fromPromise bool) (js.Val
 	return loop.vm.Call(fn, loop.process, errVal, promised)
 }
 
-// report writes node's report of a fatal exception to stderr (ReportFatalException): the source
-// line the error points at with a caret under its column, when the error has a frame in a file
-// that can be read, then the error as util.inspect shows it (a primitive as itself, with node's
-// --trace-uncaught hint), then the node version.
-func (loop *EventLoop) report(errVal js.Value) {
+// fatalSite is where the message of an exception a fatal report is about points, when it points
+// anywhere.
+type fatalSite struct {
+	js.ThrowSite
+	ok bool
+}
+
+// throwSite is where the message of errVal points (V8's message location): the site of its throw,
+// unless it is a rejection's, whose message is made from the error itself (Exception::CreateMessage),
+// as is that of a value no JS threw: at the first frame of its stack trace with a script.
+func (loop *EventLoop) throwSite(errVal js.Value, fromPromise bool) fatalSite {
+	var s fatalSite
+	if !fromPromise {
+		if s.ThrowSite, s.ok = loop.vm.ThrowSite(errVal); s.ok {
+			return s
+		}
+	}
+	s.ThrowSite, s.ok = loop.vm.ErrorSite(errVal)
+	return s
+}
+
+// report writes node's report of a fatal exception to stderr (ReportFatalException): the line its
+// message points at with a caret under the place, then the error as util.inspect shows it (a
+// primitive as itself, with node's --trace-uncaught hint), then the node version. For a value that
+// is not a native error, the line goes out at once (AppendExceptionLine), with no blank line after.
+func (loop *EventLoop) report(errVal js.Value, site fatalSite) {
 	var b strings.Builder
 	text := loop.formatFatal(errVal)
-	if errVal.IsObject() {
-		if frames, ok := loop.vm.ErrorFrames(errVal); ok {
-			b.WriteString(sourceContext(frames, loop.readSource))
+	var src string
+	if site.ok {
+		src = errorSource(site.ThrowSite)
+	}
+	switch {
+	case errVal.IsObject() && loop.vm.IsNativeError(errVal):
+		if src != "" {
+			b.WriteString(src + "\n")
 		}
-		b.WriteString(text)
-		b.WriteString("\n")
-	} else {
+		b.WriteString(text + "\n")
+	case errVal.IsObject():
+		if src != "" {
+			b.WriteString("\n" + src)
+		}
+		b.WriteString(text + "\n")
+	default:
+		if src != "" {
+			b.WriteString("\n" + src)
+		}
 		b.WriteString(text)
 		b.WriteString("\n(Use `node --trace-uncaught ...` to show where the exception was thrown)\n")
 	}
@@ -1238,85 +1272,27 @@ func textMode(s string) string {
 	return s
 }
 
-// readSource reads a frame's file on the runtime's host (docs/57).
-func (loop *EventLoop) readSource(path string) ([]byte, error) {
-	st := nodehost.Of(loop.vm)
-	p, err := st.Abs(path)
-	if err != nil {
-		return nil, err
+// errorSource is node's GetErrorSource for site: "file:line\n<the line>\n", a script with no name
+// named "<anonymous_script>", then the caret line, which goes under the place by its count in UTF-16
+// units with a tab where the line's byte at that index is one, and which node leaves out when the
+// place is past the line's end in bytes.
+func errorSource(s js.ThrowSite) string {
+	file := s.Script
+	if file == "" {
+		file = "<anonymous_script>"
 	}
-	f, err := st.Host.FS.Open(p)
-	if err != nil {
-		return nil, err
+	var b strings.Builder
+	b.WriteString(file + ":" + strconv.Itoa(s.Line) + "\n" + s.Text + "\n")
+	if s.Start < 0 || s.Start+1 > len(s.Text) {
+		return b.String()
 	}
-	defer f.Close()
-	return io.ReadAll(f)
-}
-
-// sourceContext is node's GetErrorSource for the first frame of frames ("\n    at f (file:1:2)"):
-// "file:line\n<the line>\n<caret under the column>\n\n", or "" when read cannot read the file.
-func sourceContext(frames string, read func(string) ([]byte, error)) string {
-	line := strings.TrimPrefix(frames, "\n")
-	if i := strings.IndexByte(line, '\n'); i >= 0 {
-		line = line[:i]
-	}
-	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "at "))
-	if strings.HasSuffix(line, ")") {
-		if i := strings.LastIndex(line, " ("); i >= 0 {
-			line = line[i+2 : len(line)-1]
-		}
-	}
-	var file string
-	var ln, col int
-	// file:line:col, where the file may itself contain colons (a Windows drive).
-	j := strings.LastIndexByte(line, ':')
-	if j < 0 {
-		return ""
-	}
-	k := strings.LastIndexByte(line[:j], ':')
-	if k < 0 {
-		return ""
-	}
-	if _, err := fmt.Sscanf(line[k+1:j]+" "+line[j+1:], "%d %d", &ln, &col); err != nil || ln < 1 || col < 1 {
-		return ""
-	}
-	file = line[:k]
-	path := file
-	if strings.HasPrefix(file, "file://") { // an ES module's frame names its URL, as the header does
-		u, ok := whatwgurl.Parse(file, nil)
-		if !ok {
-			return ""
-		}
-		if path, _, ok = whatwgurl.FileURLToPath(u, runtime.GOOS == "windows"); !ok {
-			return ""
-		}
-	}
-	src, err := read(path)
-	if err != nil {
-		return ""
-	}
-	lines := strings.Split(string(src), "\n")
-	if ln > len(lines) {
-		return ""
-	}
-	text := strings.TrimSuffix(lines[ln-1], "\r")
-	// The caret goes under the column, counted in UTF-16 units; tabs stay tabs so it lines up.
-	var pad strings.Builder
-	n := 0
-	for _, r := range text {
-		if n >= col-1 {
-			break
-		}
-		if r == '\t' {
-			pad.WriteByte('\t')
+	for i := 0; i < s.Start && s.Text[i] != 0; i++ {
+		if s.Text[i] == '\t' {
+			b.WriteByte('\t')
 		} else {
-			pad.WriteByte(' ')
-		}
-		if r > 0xffff {
-			n += 2
-		} else {
-			n++
+			b.WriteByte(' ')
 		}
 	}
-	return fmt.Sprintf("%s:%d\n%s\n%s^\n\n", file, ln, text, pad.String())
+	b.WriteString("^\n")
+	return b.String()
 }
