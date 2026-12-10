@@ -92,9 +92,10 @@ func requireStack(t *testing.T, files map[string]string, native, maps bool) (str
 
 // With source maps enabled, a module's stack frames are mapped through the source map its
 // sourceMappingURL names: a file next to the module, read through the Registry's loader, or an inline
-// data: URL. The map's sources resolve against the module's path.
+// data: URL. The map's sources resolve against the module's path. The module's own code is a function
+// called on module.exports, which V8 names "Object.<anonymous>".
 func TestSourceMapStackFrames(t *testing.T) {
-	want := "Error: boom\n    at f (dir/m.ts:10:5)\n    at dir/m.ts:20:1"
+	want := "Error: boom\n    at f (dir/m.ts:10:5)\n    at Object.<anonymous> (dir/m.ts:20:1)"
 	for _, native := range []bool{false, true} {
 		stack, asked := requireStack(t, map[string]string{
 			"dir/m.js":     smModule + "//# sourceMappingURL=m.js.map",
@@ -124,7 +125,7 @@ func TestModuleFramesWithoutSourceMap(t *testing.T) {
 		"throw new Error(\"x\")\n//# sourceMappingURL=missing.js.map",
 	} {
 		stack, _ := requireStack(t, map[string]string{"dir/m.js": src}, false, true)
-		if want := "Error: x\n    at " + filepath.FromSlash("dir/m.js") + ":1:7"; !strings.HasPrefix(stack, want) {
+		if want := "Error: x\n    at Object.<anonymous> (" + filepath.FromSlash("dir/m.js") + ":1:7)"; !strings.HasPrefix(stack, want) {
 			t.Errorf("%q: got %q, want prefix %q", src, stack, want)
 		}
 	}
