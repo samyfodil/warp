@@ -86,23 +86,8 @@ func (m *writableMod) construct(c js.FunctionCall) (js.Value, error) {
 	} else if !ok {
 		return r.New(m.ctor, options)
 	}
-	events, err := this.Get("_events")
-	if err != nil {
+	if err := m.u.presetEvents(this, m.u.k.writableEvents); err != nil {
 		return js.Value{}, err
-	}
-	if events.IsNullish() {
-		o, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		for _, n := range []string{"close", "error", "prefinish", "finish", "drain"} {
-			if err := o.Set(n, js.Value{}); err != nil {
-				return js.Value{}, err
-			}
-		}
-		if err := this.Set("_events", o); err != nil {
-			return js.Value{}, err
-		}
 	}
 	st, err := r.NewObjectWithPrototype(m.stateProto)
 	if err != nil {
@@ -111,7 +96,7 @@ func (m *writableMod) construct(c js.FunctionCall) (js.Value, error) {
 	if err := m.initState(st, options, this, r.Bool(false)); err != nil {
 		return js.Value{}, err
 	}
-	if err := this.Set("_writableState", st); err != nil {
+	if err := this.SetProp(m.u.k.writableState, st); err != nil {
 		return js.Value{}, err
 	}
 	if options.ToBoolean() {
@@ -138,7 +123,7 @@ func (m *writableMod) construct(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 	}
-	if _, err := m.streamCtor.Call(this, options); err != nil {
+	if _, err := m.u.stream.call(m.streamCtor, this, options); err != nil {
 		return js.Value{}, err
 	}
 	ctor, err := this.Get("_construct")

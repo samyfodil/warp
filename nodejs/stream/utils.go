@@ -20,6 +20,9 @@ type utils struct {
 	k                                                                streamKeys
 	ee                                                               events.Emitter
 	loop                                                             *eventloop.EventLoop
+	// stream is legacy.js's Stream and its Go body, which the stream constructors call as
+	// Stream.call(this, options).
+	stream hostFn
 }
 
 // nextTick is process.nextTick(fn, ...args).
@@ -34,7 +37,25 @@ func (u *utils) nextTick(fn js.Value, args ...js.Value) error {
 type streamKeys struct {
 	readableState, writableState, read, push, uRead, uWrite, uTransform js.PropKey
 	chunk, encoding, callback                                           js.PropKey
-	buffer, utf8                                                        js.PropKey
+	buffer, utf8, events, on                                            js.PropKey
+	// readableEvents, writableEvents and duplexEvents are the events a Readable's, a Writable's and a
+	// Duplex's _events literal names (presetEvents).
+	readableEvents, writableEvents, duplexEvents []js.PropKey
+}
+
+// presetEvents is a stream constructor's this._events ??= { name: undefined, ... } for the events
+// keys names, the literal made at once.
+func (u *utils) presetEvents(this js.Value, keys []js.PropKey) error {
+	events, err := this.GetProp(u.k.events)
+	if err != nil || !events.IsNullish() {
+		return err
+	}
+	var undefs [8]js.Value
+	o, err := u.r.NewObjectWith(js.Value{}, keys, undefs[:len(keys)])
+	if err != nil {
+		return err
+	}
+	return this.SetProp(u.k.events, o)
 }
 
 // hostFn is a host function and its Go body. A Go caller holding a function that is still h calls
@@ -100,11 +121,27 @@ func utilsOf(r *js.Runtime) (*utils, error) {
 			{&u.k.readableState, "_readableState"}, {&u.k.writableState, "_writableState"}, {&u.k.read, "read"},
 			{&u.k.push, "push"}, {&u.k.uRead, "_read"}, {&u.k.uWrite, "_write"}, {&u.k.uTransform, "_transform"},
 			{&u.k.chunk, "chunk"}, {&u.k.encoding, "encoding"}, {&u.k.callback, "callback"},
-			{&u.k.buffer, "buffer"}, {&u.k.utf8, "utf8"},
+			{&u.k.buffer, "buffer"}, {&u.k.utf8, "utf8"}, {&u.k.events, "_events"}, {&u.k.on, "on"},
 		} {
 			var err error
 			if *k.dst, err = r.PropKey(k.name); err != nil {
 				return err
+			}
+		}
+		for _, p := range []struct {
+			dst   *[]js.PropKey
+			names []string
+		}{
+			{&u.k.readableEvents, []string{"close", "error", "data", "end", "readable"}},
+			{&u.k.writableEvents, []string{"close", "error", "prefinish", "finish", "drain"}},
+			{&u.k.duplexEvents, []string{"close", "error", "prefinish", "finish", "drain", "data", "end", "readable"}},
+		} {
+			for _, n := range p.names {
+				k, err := r.PropKey(n)
+				if err != nil {
+					return err
+				}
+				*p.dst = append(*p.dst, k)
 			}
 		}
 		symbolFor, err := goutil.Global(r, "Symbol", "for")

@@ -35,9 +35,10 @@ type readableMod struct {
 	valueSyms                                             [4]js.Value
 	f                                                     *fromMod
 
-	// readFn, pushFn: Readable.prototype.read and push; underRead: a _read with a Go body (Transform's);
-	// eeOnFn..eeRemoveAllFn: EventEmitter.prototype's on, removeListener, removeAllListeners.
-	readFn, pushFn, underRead         hostFn
+	// readFn, pushFn, onFn: Readable.prototype.read, push and on; underRead: a _read with a Go body
+	// (Transform's); eeOnFn..eeRemoveAllFn: EventEmitter.prototype's on, removeListener,
+	// removeAllListeners.
+	readFn, pushFn, onFn, underRead   hostFn
 	eeOnFn, eeRemoveFn, eeRemoveAllFn hostFn
 
 	constructDone, disposeDone, wrapDestroy *js.FunctionTemplate
@@ -111,7 +112,7 @@ func (m *readableMod) construct(c js.FunctionCall) (js.Value, error) {
 	} else if !ok {
 		return r.New(m.ctor, options)
 	}
-	if err := m.presetEvents(this, "close", "error", "data", "end", "readable"); err != nil {
+	if err := m.u.presetEvents(this, m.u.k.readableEvents); err != nil {
 		return js.Value{}, err
 	}
 	st, err := r.NewObjectWithPrototype(m.stateProto)
@@ -121,7 +122,7 @@ func (m *readableMod) construct(c js.FunctionCall) (js.Value, error) {
 	if err := m.initState(st, options, r.Bool(false)); err != nil {
 		return js.Value{}, err
 	}
-	if err := this.Set("_readableState", st); err != nil {
+	if err := this.SetProp(m.u.k.readableState, st); err != nil {
 		return js.Value{}, err
 	}
 	if options.ToBoolean() {
@@ -146,28 +147,10 @@ func (m *readableMod) construct(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 	}
-	if _, err := m.streamCtor.Call(this, options); err != nil {
+	if _, err := m.u.stream.call(m.streamCtor, this, options); err != nil {
 		return js.Value{}, err
 	}
 	return js.Value{}, m.constructIfAny(this)
-}
-
-// presetEvents is this._events ??= { name: undefined, ... }.
-func (m *readableMod) presetEvents(this js.Value, names ...string) error {
-	events, err := this.Get("_events")
-	if err != nil || !events.IsNullish() {
-		return err
-	}
-	o, err := m.r.NewObject()
-	if err != nil {
-		return err
-	}
-	for _, n := range names {
-		if err := o.Set(n, js.Value{}); err != nil {
-			return err
-		}
-	}
-	return this.Set("_events", o)
 }
 
 // constructIfAny runs this._construct when there is one, then the state's kOnConstructed.

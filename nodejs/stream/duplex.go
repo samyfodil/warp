@@ -53,7 +53,7 @@ func (m *duplexMod) construct(c js.FunctionCall) (js.Value, error) {
 // init is Duplex.call(this, options).
 func (m *duplexMod) init(this, options js.Value) error {
 	r := m.r
-	if err := m.rm.presetEvents(this, "close", "error", "prefinish", "finish", "drain", "data", "end", "readable"); err != nil {
+	if err := m.u.presetEvents(this, m.u.k.duplexEvents); err != nil {
 		return err
 	}
 	rst, err := r.NewObjectWithPrototype(m.rm.stateProto)
@@ -63,7 +63,7 @@ func (m *duplexMod) init(this, options js.Value) error {
 	if err := m.rm.initState(rst, options, r.Bool(true)); err != nil {
 		return err
 	}
-	if err := this.Set("_readableState", rst); err != nil {
+	if err := this.SetProp(m.u.k.readableState, rst); err != nil {
 		return err
 	}
 	wst, err := r.NewObjectWithPrototype(m.wm.stateProto)
@@ -73,7 +73,7 @@ func (m *duplexMod) init(this, options js.Value) error {
 	if err := m.wm.initState(wst, options, this, r.Bool(true)); err != nil {
 		return err
 	}
-	if err := this.Set("_writableState", wst); err != nil {
+	if err := this.SetProp(m.u.k.writableState, wst); err != nil {
 		return err
 	}
 	allowHalfOpen := true
@@ -84,7 +84,7 @@ func (m *duplexMod) init(this, options js.Value) error {
 			return err
 		}
 		allowHalfOpen = !(aho.IsBool() && !aho.ToBoolean())
-		if err := this.Set("allowHalfOpen", r.Bool(allowHalfOpen)); err != nil {
+		if err := this.SetValue("allowHalfOpen", r.Bool(allowHalfOpen)); err != nil {
 			return err
 		}
 		readable, err := get("readable")
@@ -128,10 +128,10 @@ func (m *duplexMod) init(this, options js.Value) error {
 				return err
 			}
 		}
-	} else if err := this.Set("allowHalfOpen", r.Bool(true)); err != nil {
+	} else if err := this.SetValue("allowHalfOpen", r.Bool(true)); err != nil {
 		return err
 	}
-	if _, err := m.rm.streamCtor.Call(this, options); err != nil {
+	if _, err := m.u.stream.call(m.rm.streamCtor, this, options); err != nil {
 		return err
 	}
 	ctor, err := this.Get("_construct")
@@ -275,7 +275,7 @@ func (m *duplexMod) transformInit(this, options js.Value) error {
 			}
 		}
 	}
-	_, err = m.wm.invoke(this, "on", m.str("prefinish"), m.prefinish)
+	_, err = m.rm.onFn.invoke(this, m.str("prefinish"), m.prefinish)
 	return err
 }
 

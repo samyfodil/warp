@@ -278,7 +278,7 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		return nil, err
 	}
 	m := &readableMod{r: r, u: u, d: d, hwm: hwmOf(r)}
-	m.readFn.k, m.pushFn.k, m.underRead.k = u.k.read, u.k.push, u.k.uRead
+	m.readFn.k, m.pushFn.k, m.onFn.k, m.underRead.k = u.k.read, u.k.push, u.k.on, u.k.uRead
 	get := func(mod string, path ...string) (js.Value, error) {
 		v, err := builtin.Require(r, mod)
 		if err != nil {
@@ -547,6 +547,7 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		case "push":
 			m.pushFn.v, m.pushFn.fn = fn.Keep(), x.fn
 		case "on":
+			m.onFn.v, m.onFn.fn = fn.Keep(), x.fn
 			err = proto.Set("addListener", fn)
 		case "removeListener":
 			err = proto.Set("off", fn)

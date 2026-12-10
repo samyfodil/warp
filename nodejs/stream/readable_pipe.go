@@ -458,7 +458,10 @@ func (m *readableMod) unpipe(c js.FunctionCall) (js.Value, error) {
 	return this, m.emit(dest, "unpipe", this, info)
 }
 
-func isEvent(ev js.Value, name string) bool { return ev.IsString() && ev.String() == name }
+// isEvent reports whether ev is the string name, compared in the arena with no Go string made.
+func (m *readableMod) isEvent(ev js.Value, name string) bool {
+	return ev.IsString() && ev.StrictEquals(m.str(name))
+}
 
 func (m *readableMod) on(c js.FunctionCall) (js.Value, error) {
 	this, ev := c.This, c.Argument(0)
@@ -471,7 +474,7 @@ func (m *readableMod) on(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	switch {
-	case isEvent(ev, "data"):
+	case m.isEvent(ev, "data"):
 		v.on(rDataListening)
 		n, err := m.invoke(this, "listenerCount", m.str("readable"))
 		if err != nil {
@@ -485,7 +488,7 @@ func (m *readableMod) on(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-	case isEvent(ev, "readable"):
+	case m.isEvent(ev, "readable"):
 		if !v.has(rEndEmitted | rReadableListening) {
 			v.setBits(v.bits()&^(rFlowing|rEmittedReadable) | rReadableListening | rNeedReadable | rHasFlowing)
 			if v.length() != 0 {
@@ -512,9 +515,9 @@ func (m *readableMod) removeListener(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	switch {
-	case isEvent(ev, "readable"):
+	case m.isEvent(ev, "readable"):
 		err = m.nextTick(m.updateListeningNT, this)
-	case isEvent(ev, "data"):
+	case m.isEvent(ev, "data"):
 		n, err := m.invoke(this, "listenerCount", m.str("data"))
 		if err != nil {
 			return js.Value{}, err
@@ -531,7 +534,7 @@ func (m *readableMod) removeAllListeners(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if ev := c.Argument(0); ev.IsUndefined() || isEvent(ev, "readable") {
+	if ev := c.Argument(0); ev.IsUndefined() || m.isEvent(ev, "readable") {
 		err = m.nextTick(m.updateListeningNT, c.This)
 	}
 	return res, err

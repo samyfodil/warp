@@ -2,6 +2,7 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -303,7 +304,7 @@ func (l *legacy) eventNames(c js.FunctionCall) (js.Value, error) {
 }
 
 func loadLegacy(r *js.Runtime, module js.Value) error {
-	events, err := require.Require(r, "events")
+	eeCtor, err := require.Require(r, "events")
 	if err != nil {
 		return err
 	}
@@ -311,14 +312,18 @@ func loadLegacy(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	l := &legacy{r: r, u: u, ee: events.Keep()}
-	stream, err := r.NewScopedConstructor("Stream", func(c js.FunctionCall) (js.Value, error) {
-		_, err := l.ee.Call(c.This, c.Argument(0))
+	l := &legacy{r: r, u: u, ee: eeCtor.Keep()}
+	ee := hostFn{v: l.ee}
+	ee.fn, _ = events.Method(r, l.ee)
+	body := func(c js.FunctionCall) (js.Value, error) {
+		_, err := ee.call(l.ee, c.This, c.Argument(0))
 		return js.Value{}, err
-	})
+	}
+	stream, err := r.NewScopedConstructor("Stream", body)
 	if err != nil {
 		return err
 	}
+	u.stream = hostFn{v: stream.Keep(), fn: body}
 	one, err := r.ToValue(1)
 	if err != nil {
 		return err
