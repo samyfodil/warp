@@ -1,6 +1,12 @@
 package runtime
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
 
 // A call whose callee is not callable, or a new whose callee is not a constructor, names the callee as
 // V8's CallPrinter prints it; a builtin that cannot call its callback names the value by type. Each row
@@ -103,6 +109,31 @@ r.slice(0, 4).join('|') + ' ' + r.every((m, i) => m === r[i % 2])`
 		}
 		if len(vm.callees) != 2 {
 			t.Errorf("[%s]: %d call sites kept, want 2", tr.name, len(vm.callees))
+		}
+	}
+}
+
+// TestCompileFunctionCallee: a TypeError in the body of a CompileFunction function (a CommonJS
+// module's) names its callee as the source has it, as in any other function.
+//
+// Ablate: drop the CompileFunction fallback of siteSource ("undefined is not a function").
+func TestCompileFunctionCallee(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		v := New(mem.New(1<<24, 1<<18), boolOpt(native)...)
+		if err := v.InstallBuiltins(); err != nil {
+			t.Fatalf("InstallBuiltins: %v", err)
+		}
+		fn, _, err := v.CompileFunction(0, "const s = 'x';\ns.foo();", ScriptOrigin{Name: "m.js"}, []string{"exports"}, nil)
+		if err != nil {
+			t.Fatalf("CompileFunction: %v", err)
+		}
+		_, err = v.Call(fn, value.Undefined, nil)
+		var te *ThrownError
+		if !errors.As(err, &te) {
+			t.Fatalf("native=%v: no throw: %v", native, err)
+		}
+		if got, _ := v.toStringErr(te.Value); got != "TypeError: s.foo is not a function" {
+			t.Errorf("native=%v: %s", native, got)
 		}
 	}
 }

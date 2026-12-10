@@ -160,6 +160,10 @@ func (vm *VM) siteSource(s errSite) (text string, top, module bool, off int, ok 
 	}
 	start, found := sourceStart(art.Source, f.SourceText, off)
 	if !found {
+		// A CompileFunction body, whose function's text is V8's "function (params) {\n<source>\n}".
+		if i := strings.Index(f.SourceText, art.Source); i >= 0 {
+			return f.SourceText, false, false, off + i, true
+		}
 		return "", false, false, 0, false
 	}
 	return f.SourceText, false, false, off - start, true
