@@ -718,28 +718,37 @@ func (loop *EventLoop) WithDefaultTrigger(id float64, fn func() error) error {
 // As the outermost scope, it reports an exception the call or the checkpoint throws while still in
 // the scope (with w's async ids, as node's message listener sees them), and returns errUncaught.
 func (loop *EventLoop) MakeCallback(w *AsyncWrap, recv, fn js.Value, args ...js.Value) (js.Value, error) {
-	return loop.makeCallback(w, false, false, recv, fn, args)
+	return loop.makeCallback(w, false, false, recv, fn, nil, args)
+}
+
+// MakeCallbackDirect is MakeCallback for a function fn whose Go body is body: the scope runs body
+// itself, as a call of fn would, unless the async_hooks trampoline needs fn to call.
+func (loop *EventLoop) MakeCallbackDirect(w *AsyncWrap, recv, fn js.Value, body js.Func, args ...js.Value) (js.Value, error) {
+	return loop.makeCallback(w, false, false, recv, fn, body, args)
 }
 
 // MakeCallbackCaught is MakeCallback under a native TryCatch that is not verbose (JSStream's): an
 // exception comes back as it is, after the scope closed, for the caller to report.
 func (loop *EventLoop) MakeCallbackCaught(w *AsyncWrap, recv, fn js.Value, args ...js.Value) (js.Value, error) {
-	return loop.makeCallback(w, false, true, recv, fn, args)
+	return loop.makeCallback(w, false, true, recv, fn, nil, args)
 }
 
 // CallInScope is fn in w's callback scope without the task queues (InternalCallbackScope with
 // kSkipTaskQueues, around a call node's C++ makes itself): the frame, ids and hooks, no checkpoint.
 func (loop *EventLoop) CallInScope(w *AsyncWrap, recv, fn js.Value, args ...js.Value) (js.Value, error) {
-	return loop.makeCallback(w, true, false, recv, fn, args)
+	return loop.makeCallback(w, true, false, recv, fn, nil, args)
 }
 
 // makeCallback is InternalCallbackScope around fn's call, in a handle scope: the Values it makes on
 // the way, the hooks' arguments and the async context's, die with it, and only the result escapes.
-func (loop *EventLoop) makeCallback(w *AsyncWrap, skipTicks, caught bool, recv, fn js.Value, args []js.Value) (js.Value, error) {
-	return loop.vm.EscapableHandleScope(func() (js.Value, error) { return loop.callbackScope(w, skipTicks, caught, recv, fn, args) })
+// body, when there is one, is fn's Go body.
+func (loop *EventLoop) makeCallback(w *AsyncWrap, skipTicks, caught bool, recv, fn js.Value, body js.Func, args []js.Value) (js.Value, error) {
+	return loop.vm.EscapableHandleScope(func() (js.Value, error) {
+		return loop.callbackScope(w, skipTicks, caught, recv, fn, body, args)
+	})
 }
 
-func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv, fn js.Value, args []js.Value) (js.Value, error) {
+func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv, fn js.Value, body js.Func, args []js.Value) (js.Value, error) {
 	r := loop.vm
 	h, err := loop.hooks()
 	if err != nil {
@@ -775,6 +784,8 @@ func (loop *EventLoop) callbackScope(w *AsyncWrap, skipTicks, caught bool, recv,
 			return js.Value{}, err
 		}
 		ret, err = h.trampoline.Call(recv, append([]js.Value{id, w.Object(), fn}, args...)...)
+	} else if body != nil {
+		ret, err = body(js.FunctionCall{This: recv, Arguments: args})
 	} else {
 		ret, err = fn.Call(recv, args...)
 	}

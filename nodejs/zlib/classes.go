@@ -153,15 +153,16 @@ func (m *zmod) zlibBase() (ctor js.Value, err error) {
 // flush is ZlibBase.prototype.flush(kind, callback).
 func (m *zmod) flush(c js.FunctionCall) (js.Value, error) {
 	this, kind, callback := c.This, c.Argument(0), c.Argument(1)
+	k := &m.k
 	if kind.IsFunction() || kind.IsUndefined() && !callback.ToBoolean() {
 		callback = kind
-		full, err := m.get(this, "_defaultFullFlushFlag")
+		full, err := m.prop(this, k.defaultFullFlushFlag)
 		if err != nil {
 			return js.Value{}, err
 		}
 		kind = full
 	}
-	finished, err := m.get(this, "writableFinished")
+	finished, err := m.prop(this, k.writableFinished)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -171,13 +172,13 @@ func (m *zmod) flush(c js.FunctionCall) (js.Value, error) {
 		}
 		return js.Value{}, nil
 	}
-	ended, err := m.get(this, "writableEnded")
+	ended, err := m.prop(this, k.writableEnded)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if ended.ToBoolean() {
 		if callback.ToBoolean() {
-			_, err = m.invoke(this, "once", m.str("end"), callback)
+			_, err = m.invokeProp(this, k.once, m.str("end"), callback)
 		}
 		return js.Value{}, err
 	}
@@ -185,14 +186,15 @@ func (m *zmod) flush(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = m.invoke(this, "write", chunk, m.str(""), callback)
+	_, err = m.invokeProp(this, k.write, chunk, m.empty, callback)
 	return js.Value{}, err
 }
 
 // transformChunk is ZlibBase.prototype._transform(chunk, encoding, cb).
 func (m *zmod) transformChunk(c js.FunctionCall) (js.Value, error) {
 	this, chunk := c.This, c.Argument(0)
-	flag, err := m.numberOf(this, "_defaultFlushFlag")
+	k := &m.k
+	flag, err := m.numberProp(this, k.defaultFlushFlag)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -201,21 +203,21 @@ func (m *zmod) transformChunk(c js.FunctionCall) (js.Value, error) {
 	} else if carried.IsNumber() {
 		flag, _ = carried.ToNumber()
 	}
-	ended, err := m.get(this, "writableEnded")
+	ended, err := m.prop(this, k.writableEnded)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if ended.ToBoolean() {
-		length, err := m.numberOf(this, "writableLength")
+		length, err := m.numberProp(this, k.writableLength)
 		if err != nil {
 			return js.Value{}, err
 		}
-		size, err := m.numberOf(chunk, "byteLength")
+		size, err := m.numberProp(chunk, k.byteLength)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if length == size {
-			finish, err := m.numberOf(this, "_finishFlushFlag")
+			finish, err := m.numberProp(this, k.finishFlushFlag)
 			if err != nil {
 				return js.Value{}, err
 			}

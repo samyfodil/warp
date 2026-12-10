@@ -33,6 +33,46 @@ type zmod struct {
 	maxLength                        float64
 	paramsAfterFlush, resumeRead     *js.FunctionTemplate
 	collectError                     *js.FunctionTemplate
+	empty                            js.Value
+	k                                keys
+}
+
+// keys is the names a write reads and writes on the stream and its handle, interned once.
+type keys struct {
+	handle, chunkSize, outOffset, outBuffer, writeState, bytesWritten, destroyed js.PropKey
+	defaultFlushFlag, finishFlushFlag, defaultFullFlushFlag                      js.PropKey
+	writableEnded, writableFinished, writableLength, byteLength                  js.PropKey
+	buffer, cb, availOutBefore, availInBefore, inOff, flushFlag                  js.PropKey
+	write, push, slice, once, read                                               js.PropKey
+}
+
+func (m *zmod) makeKeys() error {
+	k := &m.k
+	for _, p := range []struct {
+		dst  *js.PropKey
+		name string
+	}{
+		{&k.handle, "_handle"}, {&k.chunkSize, "_chunkSize"}, {&k.outOffset, "_outOffset"},
+		{&k.outBuffer, "_outBuffer"}, {&k.writeState, "_writeState"}, {&k.bytesWritten, "bytesWritten"},
+		{&k.destroyed, "destroyed"}, {&k.defaultFlushFlag, "_defaultFlushFlag"},
+		{&k.finishFlushFlag, "_finishFlushFlag"}, {&k.defaultFullFlushFlag, "_defaultFullFlushFlag"},
+		{&k.writableEnded, "writableEnded"}, {&k.writableFinished, "writableFinished"},
+		{&k.writableLength, "writableLength"}, {&k.byteLength, "byteLength"}, {&k.buffer, "buffer"},
+		{&k.cb, "cb"}, {&k.availOutBefore, "availOutBefore"}, {&k.availInBefore, "availInBefore"},
+		{&k.inOff, "inOff"}, {&k.flushFlag, "flushFlag"}, {&k.write, "write"}, {&k.push, "push"},
+		{&k.slice, "slice"}, {&k.once, "once"}, {&k.read, "_read"},
+	} {
+		var err error
+		if *p.dst, err = m.r.PropKey(p.name); err != nil {
+			return err
+		}
+	}
+	empty, err := m.r.ToValue("")
+	if err != nil {
+		return err
+	}
+	m.empty = empty.Keep()
+	return nil
 }
 
 func zlibOf(r *js.Runtime) (*zmod, error) {
@@ -127,6 +167,49 @@ func (m *zmod) numberOf(o js.Value, key string) (float64, error) {
 		return 0, err
 	}
 	return v.ToNumber()
+}
+
+// prop is get for a name interned as k.
+func (m *zmod) prop(o js.Value, k js.PropKey) (js.Value, error) {
+	if o.IsNullish() {
+		return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", o.String(), k.Name())
+	}
+	return o.GetProp(k)
+}
+
+// numberProp is numberOf for a name interned as k.
+func (m *zmod) numberProp(o js.Value, k js.PropKey) (float64, error) {
+	v, err := m.prop(o, k)
+	if err != nil {
+		return 0, err
+	}
+	return v.ToNumber()
+}
+
+// invokeProp is invoke for a name interned as k.
+func (m *zmod) invokeProp(o js.Value, k js.PropKey, args ...js.Value) (js.Value, error) {
+	f, err := m.prop(o, k)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.call(f, k.Name(), o, args...)
+}
+
+// handleWrite is handle.write(...args): the binding's own write, when the handle still has it, runs
+// directly.
+func (m *zmod) handleWrite(handle js.Value, args ...js.Value) error {
+	f, err := m.prop(handle, m.k.write)
+	if err != nil {
+		return err
+	}
+	if d, ok := m.r.HostData(handle); ok {
+		if s, ok := d.(*stream); ok && f.StrictEquals(s.cls.write) {
+			_, err := s.write(js.FunctionCall{This: handle, Arguments: args}, true)
+			return err
+		}
+	}
+	_, err = m.call(f, "write", handle, args...)
+	return err
 }
 
 func (m *zmod) isType(name string, v js.Value) (bool, error) {
@@ -265,6 +348,9 @@ func newZlib(r *js.Runtime) (*zmod, error) {
 			return nil, err
 		}
 		*s.dst = sym.Keep()
+	}
+	if err := m.makeKeys(); err != nil {
+		return nil, err
 	}
 	if err := m.makeFunctions(); err != nil {
 		return nil, err
@@ -537,44 +623,45 @@ func (m *zmod) closeEngine(engine js.Value) error {
 }
 
 func (m *zmod) processChunk(self, chunk js.Value, flushFlag float64, cb js.Value) error {
-	handle, err := m.get(self, "_handle")
+	k := &m.k
+	handle, err := m.prop(self, k.handle)
 	if err != nil {
 		return err
 	}
 	if !handle.ToBoolean() {
 		return m.nextTick(cb)
 	}
-	chunkSize, err := m.numberOf(self, "_chunkSize")
+	chunkSize, err := m.numberProp(self, k.chunkSize)
 	if err != nil {
 		return err
 	}
-	outOffset, err := m.numberOf(self, "_outOffset")
+	outOffset, err := m.numberProp(self, k.outOffset)
 	if err != nil {
 		return err
 	}
-	availIn, err := m.numberOf(chunk, "byteLength")
+	availIn, err := m.numberProp(chunk, k.byteLength)
 	if err != nil {
 		return err
 	}
 	availOut := chunkSize - outOffset
-	flag := m.num(flushFlag)
+	flag, zero := m.num(flushFlag), m.num(0)
+	availOutV, availInV := m.num(availOut), m.num(availIn)
 	for _, p := range []struct {
-		name string
-		v    js.Value
+		k js.PropKey
+		v js.Value
 	}{
-		{"buffer", chunk}, {"cb", cb}, {"availOutBefore", m.num(availOut)}, {"availInBefore", m.num(availIn)},
-		{"inOff", m.num(0)}, {"flushFlag", flag},
+		{k.buffer, chunk}, {k.cb, cb}, {k.availOutBefore, availOutV}, {k.availInBefore, availInV},
+		{k.inOff, zero}, {k.flushFlag, flag},
 	} {
-		if err := handle.SetValue(p.name, p.v); err != nil {
+		if err := handle.SetProp(p.k, p.v); err != nil {
 			return err
 		}
 	}
-	outBuffer, err := m.get(self, "_outBuffer")
+	outBuffer, err := m.prop(self, k.outBuffer)
 	if err != nil {
 		return err
 	}
-	_, err = m.invoke(handle, "write", flag, chunk, m.num(0), m.num(availIn), outBuffer, m.num(outOffset), m.num(availOut))
-	return err
+	return m.handleWrite(handle, flag, chunk, zero, availInV, outBuffer, m.num(outOffset), availOutV)
 }
 
 func writeState(state js.Value, r *js.Runtime) (availOut, availIn float64) {
@@ -704,107 +791,107 @@ func (m *zmod) concat(buffers []js.Value, nread float64) (js.Value, error) {
 
 // processCallback runs with the handle as this when an asynchronous write finishes.
 func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
-	r := m.r
+	r, k := m.r, &m.k
 	handle := c.This
 	self, err := m.getKey(handle, m.ownerSym)
 	if err != nil {
 		return js.Value{}, err
 	}
-	finish := func() (js.Value, error) { return m.invoke(handle, "cb") }
-	state, err := m.get(self, "_writeState")
+	finish := func() (js.Value, error) { return m.invokeProp(handle, k.cb) }
+	state, err := m.prop(self, k.writeState)
 	if err != nil {
 		return js.Value{}, err
 	}
-	destroyed, err := m.get(self, "destroyed")
+	destroyed, err := m.prop(self, k.destroyed)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if destroyed.ToBoolean() {
-		if err := handle.SetValue("buffer", m.null()); err != nil {
+		if err := handle.SetProp(k.buffer, m.null()); err != nil {
 			return js.Value{}, err
 		}
 		return finish()
 	}
 	availOutAfter, availInAfter := writeState(state, r)
-	availInBefore, err := m.numberOf(handle, "availInBefore")
+	availInBefore, err := m.numberProp(handle, k.availInBefore)
 	if err != nil {
 		return js.Value{}, err
 	}
 	inDelta := availInBefore - availInAfter
-	written, err := m.numberOf(self, "bytesWritten")
+	written, err := m.numberProp(self, k.bytesWritten)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := self.SetValue("bytesWritten", m.num(written+inDelta)); err != nil {
+	if err := self.SetProp(k.bytesWritten, m.num(written+inDelta)); err != nil {
 		return js.Value{}, err
 	}
-	availOutBefore, err := m.numberOf(handle, "availOutBefore")
+	availOutBefore, err := m.numberProp(handle, k.availOutBefore)
 	if err != nil {
 		return js.Value{}, err
 	}
-	outOffset, err := m.numberOf(self, "_outOffset")
+	outOffset, err := m.numberProp(self, k.outOffset)
 	if err != nil {
 		return js.Value{}, err
 	}
 	streamBufferIsFull := false
 	if have := availOutBefore - availOutAfter; have > 0 {
-		outBuffer, err := m.get(self, "_outBuffer")
+		outBuffer, err := m.prop(self, k.outBuffer)
 		if err != nil {
 			return js.Value{}, err
 		}
-		out, err := m.invoke(outBuffer, "slice", m.num(outOffset), m.num(outOffset+have))
+		out, err := m.invokeProp(outBuffer, k.slice, m.num(outOffset), m.num(outOffset+have))
 		if err != nil {
 			return js.Value{}, err
 		}
 		outOffset += have
-		if err := self.SetValue("_outOffset", m.num(outOffset)); err != nil {
+		if err := self.SetProp(k.outOffset, m.num(outOffset)); err != nil {
 			return js.Value{}, err
 		}
-		pushed, err := m.invoke(self, "push", out)
+		pushed, err := m.invokeProp(self, k.push, out)
 		if err != nil {
 			return js.Value{}, err
 		}
 		streamBufferIsFull = !pushed.ToBoolean()
 	}
-	if destroyed, err = m.get(self, "destroyed"); err != nil {
+	if destroyed, err = m.prop(self, k.destroyed); err != nil {
 		return js.Value{}, err
 	} else if destroyed.ToBoolean() {
 		return finish()
 	}
-	chunkSize, err := m.numberOf(self, "_chunkSize")
+	chunkSize, err := m.numberProp(self, k.chunkSize)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if availOutAfter == 0 || outOffset >= chunkSize {
-		if err := handle.SetValue("availOutBefore", m.num(chunkSize)); err != nil {
+		if err := handle.SetProp(k.availOutBefore, m.num(chunkSize)); err != nil {
 			return js.Value{}, err
 		}
-		if err := self.SetValue("_outOffset", m.num(0)); err != nil {
+		if err := self.SetProp(k.outOffset, m.num(0)); err != nil {
 			return js.Value{}, err
 		}
 		buf, err := m.newBuffer("allocUnsafe", m.num(chunkSize))
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := self.SetValue("_outBuffer", buf); err != nil {
+		if err := self.SetProp(k.outBuffer, buf); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if availOutAfter == 0 {
-		inOff, err := m.numberOf(handle, "inOff")
+		inOff, err := m.numberProp(handle, k.inOff)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := handle.SetValue("inOff", m.num(inOff+inDelta)); err != nil {
+		if err := handle.SetProp(k.inOff, m.num(inOff+inDelta)); err != nil {
 			return js.Value{}, err
 		}
-		if err := handle.SetValue("availInBefore", m.num(availInAfter)); err != nil {
+		if err := handle.SetProp(k.availInBefore, m.num(availInAfter)); err != nil {
 			return js.Value{}, err
 		}
 		if !streamBufferIsFull {
 			return js.Value{}, m.writeAgain(self, handle)
 		}
-		oldRead, err := m.get(self, "_read")
+		oldRead, err := m.prop(self, k.read)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -816,14 +903,14 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return js.Value{}, self.SetValue("_read", resume)
+		return js.Value{}, self.SetProp(k.read, resume)
 	}
 	if availInAfter > 0 {
-		if _, err := m.invoke(self, "push", m.null()); err != nil {
+		if _, err := m.invokeProp(self, k.push, m.null()); err != nil {
 			return js.Value{}, err
 		}
 	}
-	if err := handle.SetValue("buffer", m.null()); err != nil {
+	if err := handle.SetProp(k.buffer, m.null()); err != nil {
 		return js.Value{}, err
 	}
 	return finish()
@@ -831,20 +918,20 @@ func (m *zmod) processCallback(c js.FunctionCall) (js.Value, error) {
 
 // writeAgain steps the write again over what the last step left, with the whole output buffer.
 func (m *zmod) writeAgain(self, handle js.Value) error {
+	k := &m.k
 	args := make([]js.Value, 0, 7)
 	for _, p := range []struct {
-		o    js.Value
-		name string
-	}{{handle, "flushFlag"}, {handle, "buffer"}, {handle, "inOff"}, {handle, "availInBefore"},
-		{self, "_outBuffer"}, {self, "_outOffset"}, {self, "_chunkSize"}} {
-		v, err := p.o.Get(p.name)
+		o js.Value
+		k js.PropKey
+	}{{handle, k.flushFlag}, {handle, k.buffer}, {handle, k.inOff}, {handle, k.availInBefore},
+		{self, k.outBuffer}, {self, k.outOffset}, {self, k.chunkSize}} {
+		v, err := p.o.GetProp(p.k)
 		if err != nil {
 			return err
 		}
 		args = append(args, v)
 	}
-	_, err := m.invoke(handle, "write", args...)
-	return err
+	return m.handleWrite(handle, args...)
 }
 
 // resumeRead_ is the _read a full output side leaves in place of the stream's: it restores the

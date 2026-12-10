@@ -1,0 +1,2 @@
+replaced write called 2 inflates back true
+before, callback in the stream, after, before, after

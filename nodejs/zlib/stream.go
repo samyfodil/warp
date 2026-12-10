@@ -37,10 +37,18 @@ type stream struct {
 	wrap        *eventloop.AsyncWrap
 	handle      *eventloop.Handle
 	ctx         context
+	cls         *streamCls
+	writeBody   js.Func // the write callback's Go body, when it is the module's processCallback
 	initDone    bool
 	writing     bool
 	pendingDone bool
 	closed      bool
+}
+
+// streamCls is what a handle class's streams share: its write, which the module's calls of a
+// handle's write make directly while the handle still has it.
+type streamCls struct {
+	write js.Value
 }
 
 // streamClass is a handle class over contexts newCtx makes from the constructor's arguments; its
@@ -48,6 +56,7 @@ type stream struct {
 // scoped: the state they keep is the object's private elements.
 func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (context, error),
 	initFn func(s *stream, call js.FunctionCall) (js.Value, error), params js.Func) (js.Value, error) {
+	cls := &streamCls{}
 	ctor, err := r.NewScopedConstructor(name, func(call js.FunctionCall) (js.Value, error) {
 		ctx, err := newCtx(call)
 		if err != nil {
@@ -57,7 +66,7 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 		if loop == nil {
 			return js.Value{}, nerrors.Throw(r.NewError("Error", "zlib needs an event loop"))
 		}
-		s := &stream{r: r, loop: loop, ctx: ctx, handle: loop.NewHandle()}
+		s := &stream{r: r, loop: loop, ctx: ctx, cls: cls, handle: loop.NewHandle()}
 		s.handle.Unref()
 		if s.wrap, err = loop.NewAsyncWrap(call.This, eventloop.Provider("ZLIB")); err != nil {
 			return js.Value{}, err
@@ -106,6 +115,11 @@ func streamClass(r *js.Runtime, name string, newCtx func(call js.FunctionCall) (
 			return js.Value{}, err
 		}
 	}
+	write, err := proto.Get("write")
+	if err != nil {
+		return js.Value{}, err
+	}
+	cls.write = write.Keep()
 	if err := goutil.ConstructorLast(proto, ctor); err != nil {
 		return js.Value{}, err
 	}
@@ -129,6 +143,10 @@ func (s *stream) initStream(writeResult, writeCB js.Value) error {
 	}
 	if err := obj.SetPrivate(writeCBKey, writeCB); err != nil {
 		return err
+	}
+	s.writeBody = nil
+	if m, ok := s.r.Data(zlibKey{}).(*zmod); ok && writeCB.StrictEquals(m.processCB) {
+		s.writeBody = m.processCallback
 	}
 	s.initDone = true
 	return nil
@@ -259,7 +277,7 @@ func (s *stream) completeWrite(r *js.Runtime, fill func(ob []byte)) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.loop.MakeCallback(s.wrap, obj, cb)
+		_, err = s.loop.MakeCallbackDirect(s.wrap, obj, cb, s.writeBody)
 		if s.pendingDone {
 			s.close()
 		}

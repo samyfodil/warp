@@ -18,6 +18,10 @@ func TestZlibInFlight(t *testing.T) { nodetest.Check(t, "testdata/inflight.js", 
 // write returns, node's bytes, flushed or not, and their inflation.
 func TestSteppedWrites(t *testing.T) { nodetest.Check(t, "testdata/stepped_writes.js", nil) }
 
+// The module's direct calls of a handle's write and of its write callback: a write the program put
+// on the handle is called, and async_hooks' before and after hooks still bracket the callback.
+func TestDirectCalls(t *testing.T) { nodetest.Check(t, "testdata/direct_calls.js", nil) }
+
 // CompressionStream and DecompressionStream: zlib streams behind web stream pairs.
 func TestCompressionStreams(t *testing.T) { nodetest.Check(t, "testdata/compression.js", nil) }
 
