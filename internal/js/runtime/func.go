@@ -670,11 +670,8 @@ func hostThrowTypeError(vm *VM, _ value.Value, _ []value.Value) (value.Value, er
 // Gated on useNative, not on loweredDepth alone: the EMULATOR also bumps loweredDepth but never
 // publishes HdrCurrent, so its value would be stale there.
 func (vm *VM) findActiveFrame(fnVal value.Value) (mem.Ref, bool) {
-	target := vm.readU32(vm.objInternal(fnVal.Ref()), value.FuncTargetOff)
 	if frame, fn, ok := vm.activeChainHead(); ok {
-		if f, found := vm.walkActiveChain(frame, fn, target); found {
-			return f, true
-		}
+		return vm.walkActiveChain(frame, fn, fnVal)
 	}
 	return 0, false
 }
@@ -696,10 +693,16 @@ func (vm *VM) activeChainHead() (mem.Ref, uint32, bool) {
 	return vm.activeFrame, vm.activeFunc, true
 }
 
-func (vm *VM) walkActiveChain(frame mem.Ref, fn, target uint32) (mem.Ref, bool) {
+// walkActiveChain is findActiveFrame's walk from (frame, fn). Closures of one function share its code
+// (target), so an activation is fnVal's only when its running-function slot holds fnVal: every
+// activation of a sloppy function, the only kind with a legacy caller and arguments, writes it.
+func (vm *VM) walkActiveChain(frame mem.Ref, fn uint32, fnVal value.Value) (mem.Ref, bool) {
+	target := vm.readU32(vm.objInternal(fnVal.Ref()), value.FuncTargetOff)
 	for frame != 0 {
 		if fn == target {
-			return frame, true
+			if running := vm.readFuncObj(frame, vm.protoRef(fn).NumRegs); running.IsFunction() && running.Ref() == fnVal.Ref() {
+				return frame, true
+			}
 		}
 		caller, retFunc := vm.legacyCallRecord(frame, fn)
 		if retFunc == shared.SentinelFunc {

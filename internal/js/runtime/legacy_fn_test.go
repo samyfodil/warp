@@ -120,6 +120,40 @@ func TestLegacyCallerLive(t *testing.T) {
 	}
 }
 
+// Two closures of one function share its code but not their activations: while one runs, the other
+// has no caller, named or not, called directly, by apply, from a getter or a builtin's callback,
+// nested in each other, and once the calls are hot. node's answers.
+func TestLegacyCallerClosureIdentity(t *testing.T) {
+	const src = `(() => {
+  const out = [];
+  const name = (f) => f === null ? 'null' : (f.name || 'anon');
+  for (const mk of [() => function inner(x, k) { return k(x); }, () => function (x, k) { return k(x); }]) {
+    const f1 = mk(), f2 = mk();
+    const rec = (tag) => () => { out.push(tag + ':' + name(f1.caller) + ',' + name(f2.caller)); return 0; };
+    function direct() { return f1(1, rec('direct')); }
+    function viaApply() { return f1.apply(null, [1, rec('apply')]); }
+    function viaGetter() { const o = {}; Object.defineProperty(o, 'x', { get() { return f1(1, rec('getter')); } }); return o.x; }
+    function viaMap() { return [1].map((v) => f1(v, rec('map'))); }
+    function nested() { return f1(1, () => f2(2, rec('nested'))); }
+    for (const run of [direct, viaApply, viaGetter, viaMap, nested]) run();
+    const before = out.length;
+    for (let i = 0; i < 300; i++) { direct(); nested(); }
+    out.push('hot:' + out.slice(-2).join('/'));
+    out.splice(before, out.length - before - 1);
+  }
+  return out.join(' ');
+})()`
+	const want = `direct:direct,null apply:viaApply,null getter:get,null map:anon,null nested:nested,anon hot:direct:direct,null/nested:nested,anon ` +
+		`direct:direct,null apply:viaApply,null getter:get,null map:anon,null nested:nested,anon hot:direct:direct,null/nested:nested,anon`
+	bc, nat := runStringTiers(t, src)
+	if bc != want {
+		t.Errorf("bytecode:\n got %s\nwant %s", bc, want)
+	}
+	if nat != want {
+		t.Errorf("native:\n got %s\nwant %s", nat, want)
+	}
+}
+
 // A proxy whose get trap disagrees with a read-only, non-configurable data property of its target
 // names both values in V8's words.
 func TestProxyGetInvariantMessage(t *testing.T) {
