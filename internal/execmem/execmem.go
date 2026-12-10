@@ -37,6 +37,7 @@ type chunk struct {
 	holes   []span // free, by offset
 	live    int
 	carried uintptr // where the chunk's copy of the carried code runs (Carry), 0 when it has none
+	huge    int     // on Linux, where the spans asked to be huge pages end (collapseBefore)
 }
 
 var arena struct {
