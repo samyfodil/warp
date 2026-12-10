@@ -23,3 +23,8 @@ Error: Unhandled error. ('str') Error: Unhandled error. (undefined)
 Error: Unhandled error. ('x')
 inherited error listener
 true
+on:a,prepend:b,a:1,b 0 0
+own remove:c:function,c this=true args=0,own remove:c:function,c2 1+2+3 0
+own call this=true n=0,own apply false 2 v
+global call 1,global apply 1,global apply 1,e:7,global apply 0,global call 0,e0,global bind 1,f
+TypeError: this.on is not a function

@@ -79,8 +79,15 @@ func Method(r *js.Runtime, f js.Value) (js.Func, bool) {
 	return nil, false
 }
 
+// addMethod records f, the method of EventEmitter.prototype named name, with its Go body fn.
+func (m *mod) addMethod(name string, f js.Value, fn js.Func) {
+	pm := &protoMethod{f.Keep(), fn}
+	m.methods = append(m.methods, pm)
+	m.byName[name] = pm
+}
+
 func Require(r *js.Runtime, module js.Value) error {
-	m := &mod{r: r, defaultMaxListeners: js.Value{}}
+	m := &mod{r: r, defaultMaxListeners: js.Value{}, byName: map[string]*protoMethod{}}
 	var err error
 	if m.emitKey, err = r.PropKey("emit"); err != nil {
 		return err
@@ -299,6 +306,11 @@ func Require(r *js.Runtime, module js.Value) error {
 				return err
 			}
 			m.fnCall = call.Keep()
+			apply, err := f.GetProp(m.k.apply)
+			if err != nil {
+				return err
+			}
+			m.fnApply = apply.Keep()
 		}
 	}
 
@@ -324,7 +336,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		if pm.name == "emit" {
 			m.emit = f
 		}
-		m.methods = append(m.methods, protoMethod{f.Keep(), pm.fn})
+		m.addMethod(pm.name, f, pm.fn)
 		if err := m.proto.Set(pm.name, f); err != nil {
 			return err
 		}
@@ -336,6 +348,8 @@ func Require(r *js.Runtime, module js.Value) error {
 	if err := m.proto.Set("on", addListener); err != nil {
 		return err
 	}
+	m.on = m.byName["addListener"]
+	m.byName["on"] = m.on
 	for _, pm := range []method{
 		{"prependListener", 2, func(call js.FunctionCall) (js.Value, error) {
 			return m.addListener(call.This, call.Argument(0), call.Argument(1), true)
@@ -349,7 +363,7 @@ func Require(r *js.Runtime, module js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if _, err := m.call(call.This, "on", call.Argument(0), wrapped); err != nil {
+			if _, err := m.invoke(call.This, m.k.on, "this.on", m.on, call.Argument(0), wrapped); err != nil {
 				return js.Value{}, err
 			}
 			return call.This, nil
@@ -363,7 +377,7 @@ func Require(r *js.Runtime, module js.Value) error {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if _, err := m.call(call.This, "prependListener", call.Argument(0), wrapped); err != nil {
+			if _, err := m.invoke(call.This, m.k.prependListener, "this.prependListener", m.prependListener, call.Argument(0), wrapped); err != nil {
 				return js.Value{}, err
 			}
 			return call.This, nil
@@ -374,7 +388,7 @@ func Require(r *js.Runtime, module js.Value) error {
 		if err != nil {
 			return err
 		}
-		m.methods = append(m.methods, protoMethod{f.Keep(), pm.fn})
+		m.addMethod(pm.name, f, pm.fn)
 		if err := m.proto.Set(pm.name, f); err != nil {
 			return err
 		}
@@ -386,6 +400,8 @@ func Require(r *js.Runtime, module js.Value) error {
 	if err := m.proto.Set("off", removeListener); err != nil {
 		return err
 	}
+	m.prependListener, m.removeList = m.byName["prependListener"], m.byName["removeListener"]
+	m.byName["off"] = m.removeList
 	for _, pm := range []method{
 		{"removeAllListeners", 1, m.removeAllListenersImpl},
 		{"listeners", 1, func(call js.FunctionCall) (js.Value, error) { return m.listeners(call.This, call.Argument(0), true) }},

@@ -35,21 +35,29 @@ type mod struct {
 	eventEmitterAsyncResource js.Value
 	// closures are the shared host functions events.once and events.on bind per call.
 	closures map[string]js.Value
-	// methods are EventEmitter.prototype's host methods with their Go bodies (Method); ctorFn is
-	// EventEmitter's.
-	methods []protoMethod
-	ctorFn  js.Func
-	emitKey js.PropKey
+	// methods are EventEmitter.prototype's host methods with their Go bodies (Method), byName them by
+	// the names they are found under; ctorFn is EventEmitter's. on, prependListener and removeListener
+	// are the ones once and onceWrapper call.
+	methods                         []*protoMethod
+	byName                          map[string]*protoMethod
+	on, prependListener, removeList *protoMethod
+	ctorFn                          js.Func
+	emitKey                         js.PropKey
 	// keys are the property keys get and set read and write, by name.
 	keys map[string]js.PropKey
 	// k are the keys of the hot paths, which read them with no lookup by name.
 	k struct {
 		events, eventsCount, listener, newListener, removeListener, error, init, call, prototype js.PropKey
+		apply, bind, fired, target, typ, wrapFn, on, prependListener                             js.PropKey
 	}
-	// initFn is EventEmitter.init and fnCall Function.prototype.call, as the module made and found
-	// them: the constructor runs init's Go body while EventEmitter.init.call is still the two.
-	initFn, fnCall js.Value
-	null           js.Value
+	// initFn is EventEmitter.init and fnCall and fnApply Function.prototype.call and apply, as the
+	// module made and found them: the constructor runs init's Go body while EventEmitter.init.call is
+	// still the two.
+	initFn, fnCall, fnApply js.Value
+	null                    js.Value
+	// argumentsOf is a strict function returning its arguments object, made when onceWrapper first
+	// passes its arguments to a listener's own apply.
+	argumentsOf js.Value
 }
 
 // makeKeys makes m.k.
@@ -59,7 +67,9 @@ func (m *mod) makeKeys() error {
 		name string
 	}{{&m.k.events, "_events"}, {&m.k.eventsCount, "_eventsCount"}, {&m.k.listener, "listener"},
 		{&m.k.newListener, "newListener"}, {&m.k.removeListener, "removeListener"}, {&m.k.error, "error"},
-		{&m.k.init, "init"}, {&m.k.call, "call"}, {&m.k.prototype, "prototype"}} {
+		{&m.k.init, "init"}, {&m.k.call, "call"}, {&m.k.prototype, "prototype"}, {&m.k.apply, "apply"},
+		{&m.k.bind, "bind"}, {&m.k.fired, "fired"}, {&m.k.target, "target"}, {&m.k.typ, "type"},
+		{&m.k.wrapFn, "wrapFn"}, {&m.k.on, "on"}, {&m.k.prependListener, "prependListener"}} {
 		k, err := m.r.PropKey(kn.name)
 		if err != nil {
 			return err
@@ -134,8 +144,35 @@ func (m *mod) call(o js.Value, name string, args ...js.Value) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
+	return m.callFn(f, o, name, m.byName[name], args...)
+}
+
+// invoke is call through a key of m.k; name is the method's expression in node's code, as its
+// TypeError names it, and want the method of EventEmitter.prototype it is when no one replaced it.
+func (m *mod) invoke(o js.Value, k js.PropKey, name string, want *protoMethod, args ...js.Value) (js.Value, error) {
+	f, err := m.getk(o, k)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.callFn(f, o, name, want, args...)
+}
+
+// callFn is f.call(o, ...args) for the method f read from o as name. When f is want, a method of
+// EventEmitter as the module made it, its Go body runs, and Function.prototype.call as the module
+// found it calls o, with no JS call in between.
+func (m *mod) callFn(f, o js.Value, name string, want *protoMethod, args ...js.Value) (js.Value, error) {
 	if !f.IsFunction() {
 		return js.Value{}, m.r.ThrowTypeError("%s is not a function", name)
+	}
+	if want != nil && f.StrictEquals(want.v) {
+		return want.fn(js.FunctionCall{This: o, Arguments: args})
+	}
+	if o.IsFunction() && f.StrictEquals(m.fnCall) {
+		var this js.Value
+		if len(args) > 0 {
+			this, args = args[0], args[1:]
+		}
+		return o.Call(this, args...)
 	}
 	return f.Call(o, args...)
 }
@@ -361,25 +398,48 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 	if handler.IsUndefined() {
 		return r.Bool(false), nil
 	}
+	// args is the rest array node's emit passes to every listener's apply and to addCatch.
 	var argsArr js.Value
-	result := func(res js.Value) error {
-		if res.IsNullish() {
-			return nil
-		}
+	array := func() (js.Value, error) {
 		if argsArr.IsUndefined() {
 			var err error
 			if argsArr, err = r.NewArray(args...); err != nil {
-				return err
+				return js.Value{}, err
 			}
 		}
-		return m.addCatch(this, res, typ, argsArr)
+		return argsArr, nil
+	}
+	// apply is l.apply(this, args), named name in its TypeError: Function.prototype.apply as the
+	// module found it calls l with no array made.
+	apply := func(l js.Value, name string) error {
+		f, err := m.getk(l, m.k.apply)
+		if err != nil {
+			return err
+		}
+		var res js.Value
+		switch {
+		case !f.IsFunction():
+			return r.ThrowTypeError("%s.apply is not a function", name)
+		case l.IsFunction() && f.StrictEquals(m.fnApply):
+			res, err = l.Call(this, args...)
+		default:
+			a, aerr := array()
+			if aerr != nil {
+				return aerr
+			}
+			res, err = f.Call(l, this, a)
+		}
+		if err != nil || res.IsNullish() {
+			return err
+		}
+		a, err := array()
+		if err != nil {
+			return err
+		}
+		return m.addCatch(this, res, typ, a)
 	}
 	if handler.IsFunction() {
-		res, err := handler.Call(this, args...)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := result(res); err != nil {
+		if err := apply(handler, "handler"); err != nil {
 			return js.Value{}, err
 		}
 		return r.Bool(true), nil
@@ -390,14 +450,7 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, l := range listeners {
-		if !l.IsFunction() {
-			return js.Value{}, r.ThrowTypeError("listeners[i].apply is not a function")
-		}
-		res, err := l.Call(this, args...)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if err := result(res); err != nil {
+		if err := apply(l, "listeners[i]"); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -717,68 +770,85 @@ func (m *mod) checkLeak(target, typ, existing js.Value) error {
 // onceWrapperImpl is node's onceWrapper, bound to its state.
 func (m *mod) onceWrapperImpl(call js.FunctionCall) (js.Value, error) {
 	state := call.This
-	fired, err := m.get(state, "fired")
+	fired, err := m.getk(state, m.k.fired)
 	if err != nil || fired.ToBoolean() {
 		return js.Value{}, err
 	}
-	target, err := m.get(state, "target")
+	target, err := m.getk(state, m.k.target)
 	if err != nil {
 		return js.Value{}, err
 	}
-	typ, err := m.get(state, "type")
+	remove, err := m.getk(target, m.k.removeListener)
 	if err != nil {
 		return js.Value{}, err
 	}
-	wrapFn, err := m.get(state, "wrapFn")
+	typ, err := m.getk(state, m.k.typ)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := m.call(target, "removeListener", typ, wrapFn); err != nil {
+	wrapFn, err := m.getk(state, m.k.wrapFn)
+	if err != nil {
 		return js.Value{}, err
 	}
-	if err := m.set(state, "fired", m.val(true)); err != nil {
+	if _, err := m.callFn(remove, target, "this.target.removeListener", m.removeList, typ, wrapFn); err != nil {
 		return js.Value{}, err
 	}
-	listener, err := m.get(state, "listener")
+	if err := m.setk(state, m.k.fired, m.r.Bool(true)); err != nil {
+		return js.Value{}, err
+	}
+	listener, err := m.getk(state, m.k.listener)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if len(call.Arguments) == 0 {
-		return m.call(listener, "call", target)
+		f, err := m.getk(listener, m.k.call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if target, err = m.getk(state, m.k.target); err != nil {
+			return js.Value{}, err
+		}
+		return m.callFn(f, listener, "this.listener.call", nil, target)
 	}
-	args, err := m.r.NewArray(call.Arguments...)
+	f, err := m.getk(listener, m.k.apply)
 	if err != nil {
 		return js.Value{}, err
 	}
-	return m.call(listener, "apply", target, args)
+	if target, err = m.getk(state, m.k.target); err != nil {
+		return js.Value{}, err
+	}
+	if listener.IsFunction() && f.IsFunction() && f.StrictEquals(m.fnApply) {
+		return listener.Call(target, call.Arguments...)
+	}
+	if m.argumentsOf.IsUndefined() {
+		if m.argumentsOf, err = m.r.CompileFunction(js.Value{}, "'use strict'; return arguments", js.ScriptOrigin{Name: "node:events"}, nil, nil); err != nil {
+			return js.Value{}, err
+		}
+		m.argumentsOf = m.argumentsOf.Keep()
+	}
+	args, err := m.argumentsOf.Call(js.Value{}, call.Arguments...)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.callFn(f, listener, "this.listener.apply", nil, target, args)
 }
 
 // onceWrap is node's _onceWrap: onceWrapper bound to its state, carrying the listener.
 func (m *mod) onceWrap(target, typ, listener js.Value) (js.Value, error) {
-	state, err := m.r.NewObject()
+	keys := [5]js.PropKey{m.k.fired, m.k.wrapFn, m.k.target, m.k.typ, m.k.listener}
+	vals := [5]js.Value{m.r.Bool(false), {}, target, typ, listener}
+	state, err := m.r.NewObjectWith(js.Value{}, keys[:], vals[:])
 	if err != nil {
 		return js.Value{}, err
 	}
-	for _, kv := range []struct {
-		k string
-		v js.Value
-	}{{"fired", m.val(false)}, {"wrapFn", js.Value{}}, {"target", target}, {"type", typ}, {"listener", listener}} {
-		if err := state.SetValue(kv.k, kv.v); err != nil {
-			return js.Value{}, err
-		}
-	}
-	bind, err := m.onceWrapper.Get("bind")
+	wrapped, err := m.invoke(m.onceWrapper, m.k.bind, "onceWrapper.bind", nil, state)
 	if err != nil {
 		return js.Value{}, err
 	}
-	wrapped, err := bind.Call(m.onceWrapper, state)
-	if err != nil {
+	if err := m.setk(wrapped, m.k.listener, listener); err != nil {
 		return js.Value{}, err
 	}
-	if err := wrapped.SetValue("listener", listener); err != nil {
-		return js.Value{}, err
-	}
-	return wrapped, state.SetValue("wrapFn", wrapped)
+	return wrapped, m.setk(state, m.k.wrapFn, wrapped)
 }
 
 // removeListenerImpl is EventEmitter.prototype.removeListener.

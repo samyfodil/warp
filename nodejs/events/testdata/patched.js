@@ -84,3 +84,52 @@ m._events = { error: undefined };
 print(t(() => m.emit('error', 'x')));
 m._events = Object.create({ error: () => print('inherited error listener') });
 print(t(() => m.emit('error', 'y')));
+
+// once through what it calls: a subclass's on and prependListener, an own removeListener, a
+// listener's own call and apply, and Function.prototype's call, apply and bind replaced.
+const log = [];
+class Sub extends EE {
+  on(n, f) { log.push('on:' + n); return super.on(n, f); }
+  prependListener(n, f) { log.push('prepend:' + n); return super.prependListener(n, f); }
+}
+const s = new Sub();
+s.once('a', (x) => log.push('a:' + x));
+s.prependOnceListener('b', () => log.push('b'));
+s.emit('a', 1); s.emit('a', 2); s.emit('b'); s.emit('b');
+print(log.join(), s.listenerCount('a'), s.listenerCount('b'));
+
+log.length = 0;
+const o = new EE();
+o.removeListener = function (n, f) { log.push('own remove:' + n + ':' + (typeof f.listener)); return EE.prototype.removeListener.call(this, n, f); };
+o.once('c', function () { log.push('c this=' + (this === o) + ' args=' + arguments.length); });
+o.emit('c'); o.emit('c');
+o.once('c', function (...a) { log.push('c2 ' + a.join('+')); });
+o.emit('c', 1, 2, 3);
+print(log.join(), o.listenerCount('c'));
+
+log.length = 0;
+const p = new EE();
+const l0 = function () { log.push('l0 ran'); };
+l0.call = function (thisArg, ...a) { log.push('own call this=' + (thisArg === p) + ' n=' + a.length); };
+l0.apply = function (thisArg, a) { log.push('own apply ' + Array.isArray(a) + ' ' + a.length + ' ' + a[0]); };
+p.once('d', l0); p.emit('d');
+p.once('d', l0); p.emit('d', 'v', 'w');
+print(log.join());
+
+log.length = 0;
+const { call, apply, bind } = Function.prototype;
+Function.prototype.apply = function (thisArg, a) { log.push('global apply ' + a.length); return Reflect.apply(this, thisArg, a); };
+Function.prototype.call = function (thisArg, ...a) { log.push('global call ' + a.length); return Reflect.apply(this, thisArg, a); };
+const q = new EE();
+q.once('e', (x) => log.push('e:' + x));
+q.emit('e', 7);
+q.once('e', () => log.push('e0'));
+q.emit('e');
+Function.prototype.apply = apply;
+Function.prototype.call = call;
+Function.prototype.bind = function (...a) { log.push('global bind ' + a.length); return Reflect.apply(bind, this, a); };
+q.once('f', () => log.push('f'));
+q.emit('f');
+Function.prototype.bind = bind;
+print(log.join());
+print(t(() => { const z = new EE(); z.on = 5; return z.once('g', () => {}); }));
