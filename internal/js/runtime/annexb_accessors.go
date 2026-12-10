@@ -86,7 +86,11 @@ func (vm *VM) annexbLookupAccessor(this, p value.Value, isGetter bool) (value.Va
 			cur = proto
 			continue
 		}
-		if eCell, eOff, flags, found := vm.ownEntry(ref, keyRef); found {
+		eCell, eOff, flags, found := vm.ownEntry(ref, keyRef)
+		switch {
+		case found && vm.legacyEntry(eCell, eOff, flags):
+			// V8 passes over a sloppy function's caller or arguments, an AccessorInfo, to the next level.
+		case found:
 			if flags&value.PropAccessor == 0 {
 				return value.Undefined, nil
 			}
@@ -98,8 +102,7 @@ func (vm *VM) annexbLookupAccessor(this, p value.Value, isGetter bool) (value.Va
 				return vm.accessorGetter(acc), nil
 			}
 			return vm.accessorSetter(acc), nil
-		}
-		if !isSym && vm.hasOwnProp(ref, name) {
+		case !isSym && vm.hasOwnProp(ref, name):
 			return value.Undefined, nil
 		}
 		if np := vm.readU32(ref, value.ObjProtoOff); np != 0 {

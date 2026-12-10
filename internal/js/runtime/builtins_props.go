@@ -205,7 +205,8 @@ func (vm *VM) validateRedefine(objRef, keyRef uint32, d descFields) error {
 	if !descIsData && !descIsAccessor {
 		return nil // a generic descriptor (only enumerable/configurable) — already checked above
 	}
-	curIsData := curFlags&value.PropAccessor == 0
+	legacy := vm.legacyEntry(eCell, eOff, curFlags) // reads as non-writable data
+	curIsData := curFlags&value.PropAccessor == 0 || legacy
 	if descIsData != curIsData {
 		return reject() // changing data <-> accessor on a non-configurable property
 	}
@@ -214,8 +215,18 @@ func (vm *VM) validateRedefine(objRef, keyRef uint32, d descFields) error {
 			if d.hasWritable && d.writable {
 				return reject()
 			}
-			if d.hasValue && !vm.sameValue(d.value, vm.entryValue(eCell, eOff)) {
-				return reject()
+			if d.hasValue {
+				cur := vm.entryValue(eCell, eOff)
+				if legacy {
+					v, err := vm.legacyValue(objRef, eCell, eOff)
+					if err != nil {
+						return err
+					}
+					cur = v
+				}
+				if !vm.sameValue(d.value, cur) {
+					return reject()
+				}
 			}
 		}
 		return nil

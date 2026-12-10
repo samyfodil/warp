@@ -614,6 +614,11 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 	if _, isStrIdx := vm.boxedStringIndexValue(objRef, keyRef); isStrIdx {
 		return true, nil
 	}
+	// A sloppy function's caller or arguments is non-configurable, non-writable data to a define: one
+	// validateRedefine let through changes nothing.
+	if eCell, eOff, flags, found := vm.ownEntry(objRef, keyRef); found && vm.legacyEntry(eCell, eOff, flags) {
+		return true, nil
+	}
 	// A new property on a non-extensible object is rejected.
 	if _, _, _, found := vm.ownEntry(objRef, keyRef); !found && !vm.isExtensible(objRef) {
 		return false, nil

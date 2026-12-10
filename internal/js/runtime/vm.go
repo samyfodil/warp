@@ -436,9 +436,12 @@ type VM struct {
 	stackFix      stackFix
 	// The interned keys of the realm's legacyCallerAcc / legacyArgumentsAcc, the two shared pinned accessor
 	// cells every non-strict ordinary function of the realm points its own caller/arguments entries at.
-	// Redefining fn.caller installs a fresh cell on that function only, so sharing is invisible to JS.
+	// The entries are non-configurable and read as data properties (isLegacyAcc), so no redefine
+	// replaces a cell and sharing is invisible to JS.
 	legacyCallerKey    uint32
 	legacyArgumentsKey uint32
+	// legacyAccs are every realm's legacyCallerAcc and legacyArgumentsAcc.
+	legacyAccs []uint32
 
 	notCtorKey   uint32         // interned private key marking a function as non-constructable (combinator element fns)
 	notCtorBox   uint32         // the pinned box (true) every notCtorKey marker shares

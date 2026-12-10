@@ -130,11 +130,15 @@ func (vm *VM) proxyGet(targetRef, handlerRef, keyRef uint32, receiver value.Valu
 	// Invariant: a non-configurable non-writable data prop must report SameValue; a non-configurable
 	// accessor with no getter must report undefined.
 	if eCell, eOff, flags, found := vm.ownEntry(targetRef, keyRef); found && flags&value.PropConfigurable == 0 {
-		if flags&value.PropAccessor == 0 {
-			if flags&value.PropWritable == 0 && !vm.sameValue(res, vm.entryValue(eCell, eOff)) {
-				return value.Undefined, vm.throwType("'get' on proxy: property '" + vm.keyName(keyRef) + "' is a read-only and non-configurable data property on the proxy target but the proxy did not return its actual value")
-			}
-		} else if !vm.accessorGetter(vm.entryPayload(eCell, eOff)).IsFunction() && res != value.Undefined {
+		cur, readOnly, err := vm.readOnlyData(targetRef, eCell, eOff, flags)
+		if err != nil {
+			return value.Undefined, err
+		}
+		switch {
+		case readOnly && !vm.sameValue(res, cur):
+			return value.Undefined, vm.throwType("'get' on proxy: property '" + vm.keyName(keyRef) + "' is a read-only and non-configurable data property on the proxy target but the proxy did not return its actual value (expected '" +
+				vm.NoSideEffectsToString(cur) + "' but got '" + vm.NoSideEffectsToString(res) + "')")
+		case !readOnly && flags&value.PropAccessor != 0 && !vm.accessorGetter(vm.entryPayload(eCell, eOff)).IsFunction() && res != value.Undefined:
 			return value.Undefined, vm.throwType("'get' on proxy: property '" + vm.keyName(keyRef) + "' is a non-configurable accessor property on the proxy target and does not have a getter function")
 		}
 	}
@@ -165,15 +169,31 @@ func (vm *VM) proxySet(targetRef, handlerRef, keyRef uint32, v, receiver value.V
 	// Invariant: a truish trap can't disagree with a non-configurable non-writable data prop, nor
 	// claim success on a non-configurable accessor that has no setter.
 	if eCell, eOff, flags, found := vm.ownEntry(targetRef, keyRef); found && flags&value.PropConfigurable == 0 {
-		if flags&value.PropAccessor == 0 {
-			if flags&value.PropWritable == 0 && !vm.sameValue(v, vm.entryValue(eCell, eOff)) {
-				return false, vm.throwType("'set' on proxy: trap returned truish for property '" + vm.keyName(keyRef) + "' which exists in the proxy target as a non-configurable and non-writable data property with a different value")
-			}
-		} else if !vm.accessorSetter(vm.entryPayload(eCell, eOff)).IsFunction() {
+		cur, readOnly, err := vm.readOnlyData(targetRef, eCell, eOff, flags)
+		if err != nil {
+			return false, err
+		}
+		switch {
+		case readOnly && !vm.sameValue(v, cur):
+			return false, vm.throwType("'set' on proxy: trap returned truish for property '" + vm.keyName(keyRef) + "' which exists in the proxy target as a non-configurable and non-writable data property with a different value")
+		case !readOnly && flags&value.PropAccessor != 0 && !vm.accessorSetter(vm.entryPayload(eCell, eOff)).IsFunction():
 			return false, vm.throwType("'set' on proxy: trap returned truish for property '" + vm.keyName(keyRef) + "' which exists in the proxy target as a non-configurable accessor property without a setter")
 		}
 	}
 	return true, nil
+}
+
+// readOnlyData is the value of holder's own entry at (eCell, eOff) when the entry reads as a
+// non-writable data property, a legacy caller or arguments included (legacyEntry).
+func (vm *VM) readOnlyData(holder, eCell uint32, eOff int, flags uint32) (value.Value, bool, error) {
+	switch {
+	case vm.legacyEntry(eCell, eOff, flags):
+		v, err := vm.legacyValue(holder, eCell, eOff)
+		return v, true, err
+	case flags&(value.PropAccessor|value.PropWritable) == 0:
+		return vm.entryValue(eCell, eOff), true, nil
+	}
+	return value.Undefined, false, nil
 }
 
 func (vm *VM) proxyHas(targetRef, handlerRef, keyRef uint32) (bool, error) {
@@ -453,6 +473,13 @@ func (vm *VM) targetOwnDescriptor(objRef, keyRef uint32) (value.Value, error) {
 	eCell, eOff, flags, found := vm.ownEntry(objRef, keyRef)
 	if !found {
 		return value.Undefined, nil
+	}
+	if vm.legacyEntry(eCell, eOff, flags) {
+		v, err := vm.legacyValue(objRef, eCell, eOff)
+		if err != nil {
+			return value.Undefined, err
+		}
+		return vm.makeDescriptor(v, 0)
 	}
 	if flags&value.PropAccessor != 0 {
 		acc := vm.entryPayload(eCell, eOff)

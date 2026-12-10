@@ -37,6 +37,7 @@ var realmSharedVMFields = map[string]string{
 	"objToStringHosts": "the host ids of EVERY realm's %Object.prototype.toString%",
 	"errToStringHosts": "the host ids of EVERY realm's %Error.prototype.toString%",
 	"lazyGetters":      "the host ids of EVERY realm's lazy data getter and setter targets",
+	"legacyAccs":       "EVERY realm's legacy caller and arguments cells: a function of any realm reads as V8's",
 	"privateSyms":      "the embedder's private symbols, keys in every realm",
 	"privateSymLo":     "the embedder's private symbols, keys in every realm",
 	"privateSymHi":     "the embedder's private symbols, keys in every realm",
@@ -137,9 +138,8 @@ func TestCreateRealmLeavesTheCallerRealmIntact(t *testing.T) {
 
 // TestCallerRealmIntrinsicsAfterCreateRealm: identities the main realm answers about its own
 // intrinsics (%Iterator%, %Array.prototype.values%, %WrapForValidIteratorPrototype%, %Object%,
-// Temporal constructors/prototypes) must hold once a second realm is built, and the new realm's
-// sloppy functions must not share the main realm's caller/arguments accessor cells, whose setter is
-// the main realm's %ThrowTypeError%.
+// Temporal constructors/prototypes) must hold once a second realm is built, and each realm's sloppy
+// functions own a caller that reads as V8's data property, over that realm's accessor cell.
 func TestCallerRealmIntrinsicsAfterCreateRealm(t *testing.T) {
 	cases := []struct{ name, src string }{
 		{"Iterator.prototype.constructor", `Iterator.prototype.constructor === Iterator`},
@@ -148,7 +148,7 @@ func TestCallerRealmIntrinsicsAfterCreateRealm(t *testing.T) {
 		{"new Object(primitive)", `new Object(5) instanceof Number`},
 		{"Temporal.Duration.from", `Object.getPrototypeOf(Temporal.Duration.from("PT1S")) === Temporal.Duration.prototype`},
 		{"Temporal.PlainDate.from", `Temporal.PlainDate.from("2020-01-02") instanceof Temporal.PlainDate`},
-		{"sloppy caller accessor setter", `Object.getOwnPropertyDescriptor(function () {}, "caller").set === Object.getOwnPropertyDescriptor(Function.prototype, "caller").get`},
+		{"sloppy caller data property", `JSON.stringify(Object.getOwnPropertyDescriptor(function () {}, "caller")) === '{"value":null,"writable":false,"enumerable":false,"configurable":false}'`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

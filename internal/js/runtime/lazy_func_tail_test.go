@@ -69,10 +69,10 @@ func TestLazyFuncTail(t *testing.T) {
 		// capacity: a,b,c,d,e,f spill 3 to the direct block and the rest to a TagPropExt cell. Every
 		// value must read back regardless of which block it lives in.
 		{"spill_user_props", `(function(){ var f=function(){}; f.a=1;f.b=2;f.c=3;f.d=4;f.e=5;f.g=6; return f.a+f.b+f.c+f.d+f.e+f.g })()`, 21},
-		// Own-key order is spec-visible: a lazily-materialized .prototype takes its BIRTH position
-		// (index 2, right after length+name) BEFORE any user prop added while lazy — matching V8 —
-		// and user props keep insertion order across the direct→ext block boundary.
-		{"spill_order", `(function(){ var f=function(){}; f.a=1;f.b=2;f.c=3;f.d=4;f.e=5; var n=Object.getOwnPropertyNames(f); var ok = n[0]==="length" && n[1]==="name" && n[2]==="prototype" && n.indexOf("prototype")<n.indexOf("a") && n.indexOf("a")<n.indexOf("b") && n.indexOf("b")<n.indexOf("c") && n.indexOf("c")<n.indexOf("d") && n.indexOf("d")<n.indexOf("e"); return ok ? 1 : -1 })()`, 1},
+		// Own-key order is spec-visible: a lazily-materialized tail takes its BIRTH position (right
+		// after length+name; sloppy: arguments, caller, prototype) BEFORE any user prop added while
+		// lazy — matching V8 — and user props keep insertion order across the direct→ext block boundary.
+		{"spill_order", `(function(){ var f=function(){}; f.a=1;f.b=2;f.c=3;f.d=4;f.e=5; var n=Object.getOwnPropertyNames(f); var ok = n[0]==="length" && n[1]==="name" && n[2]==="arguments" && n[3]==="caller" && n[4]==="prototype" && n.indexOf("prototype")<n.indexOf("a") && n.indexOf("a")<n.indexOf("b") && n.indexOf("b")<n.indexOf("c") && n.indexOf("c")<n.indexOf("d") && n.indexOf("d")<n.indexOf("e"); return ok ? 1 : -1 })()`, 1},
 		// .prototype keeps index 2 even when materialized AFTER user props were added. A STRICT
 		// function has no own caller/arguments, so the order is exactly V8's [length,name,prototype,a,b].
 		{"prototype_index_after_userprops", `(function(){ "use strict"; var f=function(){}; f.a=1;f.b=2; f.prototype; var n=Object.getOwnPropertyNames(f); return n.indexOf("prototype")===2 && n.indexOf("a")===3 && n.indexOf("b")===4 ? 1 : -1 })()`, 1},

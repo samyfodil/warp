@@ -695,7 +695,7 @@ func (vm *VM) invokeSetter(accessorCell uint32, recv, v value.Value) error {
 // accessor is a failed [[Set]] (false → a strict-mode TypeError).
 func (vm *VM) invokeSetterResult(accessorCell uint32, recv, v value.Value) (bool, error) {
 	setter := vm.accessorSetter(accessorCell)
-	if !setter.IsFunction() {
+	if !setter.IsFunction() || vm.isLegacyAcc(accessorCell) { // a legacy caller/arguments is read-only data
 		return false, nil
 	}
 	_, err := vm.call1(setter, recv, v)

@@ -330,6 +330,14 @@ func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 		vm.writeU32(cell, value.FuncFlagsOff, vm.readU32(cell, value.FuncFlagsOff)|value.FuncFlagLazyTail)
 		return fnVal, nil
 	}
+	// A non-strict ORDINARY function (not strict / generator / async / arrow / method / class ctor) gets
+	// its own legacy arguments and caller, shadowing the Function.prototype poison, before .prototype.
+	// (Ordinary functions take the lazy-tail path above; this remains for any non-lazy caller.)
+	if !meta.Strict && !meta.IsGenerator && !meta.IsAsync && !meta.NoPrototype && !meta.IsClassCtor {
+		if err := vm.installLegacyFunctionAccessors(obj.Ref()); err != nil {
+			return value.Undefined, err
+		}
+	}
 	// A function (other than async) then gets a .prototype object — writable, non-enumerable,
 	// non-configurable. Its [[Prototype]] is %Object.prototype% for an ordinary function, or the matching
 	// %…Prototype% for a generator / async-generator (which carry NO .constructor).
@@ -357,19 +365,11 @@ func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 			}
 		}
 	}
-	// A non-strict ORDINARY function (not strict / generator / async / arrow / method / class ctor) gets
-	// its own legacy caller/arguments accessors, shadowing the Function.prototype poison. (Ordinary
-	// functions take the lazy-tail path above; this remains for any non-lazy caller.)
-	if !meta.Strict && !meta.IsGenerator && !meta.IsAsync && !meta.NoPrototype && !meta.IsClassCtor {
-		if err := vm.installLegacyFunctionAccessors(obj.Ref()); err != nil {
-			return value.Undefined, err
-		}
-	}
 	return fnVal, nil
 }
 
 // materializeFuncTail builds the deferred own-property tail of an ordinary function whose
-// FuncFlagLazyTail bit is set: [prototype (+ its .constructor), caller, arguments] in spec order,
+// FuncFlagLazyTail bit is set: [(arguments, caller,) prototype (+ its .constructor)] in V8's order,
 // exactly as newFunction's eager arm would have. The flag is cleared FIRST so the defineOwnProp /
 // appendSlot calls below (which re-enter ownEntry) do not recurse back here. Best-effort: an alloc
 // failure is terminal (OOM), so a returned error is swallowed by the property paths that have no
@@ -387,6 +387,11 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 
 	meta := vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
 	fnVal := value.NewFunction(objRef)
+	if !meta.Strict { // sloppy ordinary: the legacy arguments and caller come before .prototype
+		if err := vm.installLegacyFunctionAccessors(objRef); err != nil {
+			return err
+		}
+	}
 	proto, err := vm.newObject()
 	if err != nil {
 		return err
@@ -409,16 +414,11 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
 		return err
 	}
-	if !meta.Strict { // sloppy ordinary: the legacy caller/arguments own accessors come after .prototype
-		if err := vm.installLegacyFunctionAccessors(objRef); err != nil {
-			return err
-		}
-	}
-	// The tail [prototype (+caller, arguments)] was just APPENDED after any own props the user added
+	// The tail [(arguments, caller,) prototype] was just APPENDED after any own props the user added
 	// while the tail was lazy. But its birth position is right after [length, name] — spec
 	// [[OwnPropertyKeys]] order fixes .prototype at function-definition time, so `f.a=1; f.prototype`
-	// must enumerate [length,name,prototype,a], not [length,name,a,prototype] (V8-identical for a
-	// strict function). Rotate the [2,count) window LEFT by userCount so the tail leads: a pure
+	// must enumerate [length,name,prototype,a] (sloppy: [length,name,arguments,caller,prototype,a]),
+	// as V8 does. Rotate the [2,count) window LEFT by userCount so the tail leads: a pure
 	// in-place value permutation over already-allocated slots — no allocation, so no GC window and the
 	// object roots every entry throughout (unlike a snapshot-truncate-reappend, which would orphan the
 	// user props mid-rebuild). Skipped entirely when no user props were added (the common `new f` /
@@ -508,8 +508,8 @@ func (vm *VM) maybeMaterializeFuncMeta(objRef uint32) {
 }
 
 // forEachDeferredKey calls fn with each own key the function objRef defers, in the order it would make
-// them: its length and name (FuncFlagLazyMeta), then its prototype and, sloppy, the legacy caller and
-// arguments (FuncFlagLazyTail).
+// them: its length and name (FuncFlagLazyMeta), then, sloppy, the legacy arguments and caller, and its
+// prototype (FuncFlagLazyTail).
 func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
 	cell := vm.lazyFuncCell(objRef, value.FuncFlagLazyMeta|value.FuncFlagLazyTail)
 	if cell == 0 {
@@ -523,14 +523,14 @@ func (vm *VM) forEachDeferredKey(objRef uint32, fn func(keyRef uint32)) {
 	if flags&value.FuncFlagLazyTail == 0 {
 		return
 	}
-	fn(vm.protoKeyRef())
 	if !vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict && vm.legacyCallerGet.IsFunction() {
 		if vm.tailKeyArgs == 0 {
 			vm.tailKeys()
 		}
-		fn(vm.tailKeyCaller)
 		fn(vm.tailKeyArgs)
+		fn(vm.tailKeyCaller)
 	}
+	fn(vm.protoKeyRef())
 }
 
 // lazyFuncCell is the FuncCell of objRef if it is a function with any of flags set, else 0.
@@ -652,19 +652,6 @@ func hostThrowTypeError(vm *VM, _ value.Value, _ []value.Value) (value.Value, er
 	return value.Undefined, vm.throwType("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
 }
 
-// funcStrictJS reports whether fnVal is a JS function and, if so, whether it is strict. A host built-in
-// or a non-function returns isJS=false (they keep the %ThrowTypeError% poison for .caller/.arguments).
-func (vm *VM) funcStrictJS(fnVal value.Value) (strict, isJS bool) {
-	if !fnVal.IsFunction() {
-		return false, false
-	}
-	cell := vm.objInternal(fnVal.Ref())
-	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
-		return false, false
-	}
-	return vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).Strict, true
-}
-
 // findActiveFrame walks the active frame chain and returns the topmost frame whose running function
 // is fnVal, or ok=false if fnVal is not currently executing. Used by the legacy .caller/.arguments
 // getters.
@@ -753,13 +740,13 @@ func (vm *VM) legacyCallRecord(frame mem.Ref, fn uint32) (mem.Ref, uint32) {
 	return caller, retFunc
 }
 
-// hostLegacyCaller is get Function.prototype.caller: a strict JS function, a host built-in, or a
-// non-function receiver keeps the %ThrowTypeError% poison (throws). A NON-strict function returns the
-// function that called its currently-executing activation, or null (not executing, no caller, or a strict
-// caller — which is hidden, not thrown).
+// hostLegacyCaller is the getter of a sloppy function's own caller (legacyHolder: the function owning
+// the property this reads through): the function that called its currently-executing activation, or
+// null (not executing, no caller, or a strict caller — which is hidden, not thrown).
 func hostLegacyCaller(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	if strict, isJS := vm.funcStrictJS(this); !isJS || strict {
-		return hostThrowTypeError(vm, this, nil)
+	this, ok := vm.legacyHolder(this, vm.legacyCallerKey)
+	if !ok {
+		return value.Null, nil
 	}
 	frame, ok := vm.findActiveFrame(this)
 	if !ok {
@@ -782,11 +769,12 @@ func hostLegacyCaller(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 	return value.Null, nil
 }
 
-// hostLegacyArguments is get Function.prototype.arguments: same poison rule; a non-strict function returns
-// its currently-executing activation's arguments object if one was materialized, else null.
+// hostLegacyArguments is the getter of a sloppy function's own arguments (legacyHolder): its
+// currently-executing activation's arguments object if one was materialized, else null.
 func hostLegacyArguments(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	if strict, isJS := vm.funcStrictJS(this); !isJS || strict {
-		return hostThrowTypeError(vm, this, nil)
+	this, ok := vm.legacyHolder(this, vm.legacyArgumentsKey)
+	if !ok {
+		return value.Null, nil
 	}
 	frame, ok := vm.findActiveFrame(this)
 	if !ok {
@@ -866,10 +854,48 @@ func (vm *VM) installThrowTypeError(funcProto value.Value) error {
 	return vm.ensureLegacyAccessors()
 }
 
-// installLegacyFunctionAccessors gives a non-strict ORDINARY function its own caller/arguments accessors
-// (get = the legacy getter, set = %ThrowTypeError%), shadowing the Function.prototype poison so
-// `fn.caller` returns the caller / arguments instead of throwing. Not for strict/generator/async/arrow/
-// method functions (they keep the inherited poison — the restricted-properties tests require no own prop).
+// isLegacyAcc reports whether the accessor cell acc is a realm's legacy caller or arguments cell.
+func (vm *VM) isLegacyAcc(acc uint32) bool { return slices.Contains(vm.legacyAccs, acc) }
+
+// legacyEntry reports whether the own entry at (eCell, eOff) of flags is a sloppy function's legacy
+// caller or arguments: V8's AccessorInfo, which reads as a non-writable, non-enumerable,
+// non-configurable data property.
+func (vm *VM) legacyEntry(eCell uint32, eOff int, flags uint32) bool {
+	return flags&value.PropAccessor != 0 && vm.isLegacyAcc(vm.entryPayload(eCell, eOff))
+}
+
+// legacyValue is the value the legacy entry at (eCell, eOff) of holder reads as.
+func (vm *VM) legacyValue(holder, eCell uint32, eOff int) (value.Value, error) {
+	return vm.Call(vm.accessorGetter(vm.entryPayload(eCell, eOff)), vm.refValue(holder), nil)
+}
+
+// legacyHolder is the function whose legacy keyRef a read through receiver reports: the first object of
+// receiver's chain owning keyRef, when that entry is a legacy one. V8 calls an AccessorInfo with its
+// holder, so an object inheriting from a sloppy function reads that function's caller.
+func (vm *VM) legacyHolder(receiver value.Value, keyRef uint32) (value.Value, bool) {
+	if !receiver.IsObjectLike() {
+		return value.Undefined, false
+	}
+	for ref := receiver.Ref(); ref != 0; ref = vm.readU32(ref, value.ObjProtoOff) {
+		if _, _, ok := vm.proxyParts(ref); ok {
+			return value.Undefined, false
+		}
+		if eCell, eOff, flags, found := vm.ownEntry(ref, keyRef); found {
+			if vm.legacyEntry(eCell, eOff, flags) {
+				return vm.refValue(ref), true
+			}
+			return value.Undefined, false
+		}
+	}
+	return value.Undefined, false
+}
+
+// installLegacyFunctionAccessors gives a non-strict ORDINARY function its own arguments and caller,
+// shadowing the Function.prototype poison so `fn.caller` returns the caller / arguments instead of
+// throwing. Each is an accessor entry over the realm's shared cell (get = the legacy getter) that
+// reads as V8's: a non-writable, non-enumerable, non-configurable data property (isLegacyAcc). Not for
+// strict/generator/async/arrow/method functions (they keep the inherited poison — the
+// restricted-properties tests require no own prop).
 func (vm *VM) installLegacyFunctionAccessors(fnObj uint32) error {
 	if !vm.legacyCallerGet.IsFunction() {
 		return nil // %ThrowTypeError% not installed yet (early bootstrap; a fresh realm's field is zero)
@@ -877,10 +903,11 @@ func (vm *VM) installLegacyFunctionAccessors(fnObj uint32) error {
 	if err := vm.ensureLegacyAccessors(); err != nil {
 		return err
 	}
-	// The function object is freshly built (only length/name/prototype defined), so both keys are
-	// absent: append entries pointing at the shared cells directly — no lookup, no per-function cell.
+	// The function object is freshly built (only length/name defined), so both keys are absent:
+	// append entries pointing at the shared cells directly — no lookup, no per-function cell. V8's
+	// sloppy function map has them, arguments then caller, as non-configurable AccessorInfos.
 	for _, a := range [2]struct{ key, acc uint32 }{
-		{vm.legacyCallerKey, vm.legacyCallerAcc}, {vm.legacyArgumentsKey, vm.legacyArgumentsAcc},
+		{vm.legacyArgumentsKey, vm.legacyArgumentsAcc}, {vm.legacyCallerKey, vm.legacyCallerAcc},
 	} {
 		count := vm.readU32(fnObj, value.ObjCountOff)
 		cellRef, eOff, err := vm.appendSlot(fnObj, count)
@@ -889,7 +916,7 @@ func (vm *VM) installLegacyFunctionAccessors(fnObj uint32) error {
 		}
 		vm.writeU32(cellRef, eOff+value.PropNameOff, a.key)
 		vm.writeCellValue(cellRef, eOff+value.PropValueOff, value.Value{Kind: 0, Payload: uint64(a.acc)})
-		vm.writeU32(cellRef, eOff+value.PropFlagsOff, value.PropConfigurable|value.PropAccessor)
+		vm.writeU32(cellRef, eOff+value.PropFlagsOff, value.PropAccessor)
 		vm.writeU32(fnObj, value.ObjCountOff, count+1)
 		if err := vm.objHashAfterAppend(fnObj, a.key, cellRef, eOff, count+1); err != nil {
 			return err
@@ -925,6 +952,7 @@ func (vm *VM) ensureLegacyAccessors() error {
 		vm.mem.Pin(mem.Ref(callerAcc))
 		vm.mem.Pin(mem.Ref(argsAcc))
 		vm.legacyCallerAcc, vm.legacyArgumentsAcc = callerAcc, argsAcc
+		vm.legacyAccs = append(vm.legacyAccs, callerAcc, argsAcc)
 		vm.legacyCallerKey, vm.legacyArgumentsKey = callerKey, argsKey
 		// Publish both shared cells in the machine-visible header (together — the lowered sloppy
 		// function birth guards ONE and reads both). Until they exist the words are 0 and the inline
