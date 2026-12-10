@@ -324,7 +324,6 @@ func (self *_parser) parseLeftHandSideExpression() ast.Expr {
 func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 	allowIn := self.scope.allowIn
 	self.scope.allowIn = true
-	defer func() { self.scope.allowIn = allowIn }()
 
 	var left ast.Expr
 	if self.token == token.NEW {
@@ -346,6 +345,7 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 			if optionalChain {
 				self.error(self.idx, "Invalid template literal on optional chain")
 				self.nextStatement()
+				self.scope.allowIn = allowIn
 				return &ast.InvalidExpr{}
 			}
 			left = self.parseTaggedTemplateLiteral(left)
@@ -362,11 +362,13 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 				self.error(self.idx, "Invalid template literal on optional chain")
 				self.next()
 				self.nextStatement()
+				self.scope.allowIn = allowIn
 				return &ast.InvalidExpr{}
 			default:
 				left = self.parseDotMember(left, true)
 			}
 		default:
+			self.scope.allowIn = allowIn
 			if optionalChain {
 				return &ast.OptChainExpr{Expr: left}
 			}
@@ -576,8 +578,6 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 	}
 
 	self.scope.allowIn = true
-	defer func() { self.scope.allowIn = allowIn }()
-
 	for {
 		switch self.token {
 		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
@@ -592,6 +592,7 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
 		case token.IN:
 			if !allowIn {
+				self.scope.allowIn = allowIn
 				return left
 			}
 			tkn := self.token
@@ -599,6 +600,7 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 			right := self.parseShiftExpression()
 			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
 		default:
+			self.scope.allowIn = allowIn
 			return left
 		}
 	}
@@ -721,19 +723,20 @@ func (self *_parser) parseArrowFunction(start file.Idx, async bool, params []ast
 }
 
 func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast.Expr {
-	if async != self.scope.allowAwait {
-		self.scope.allowAwait = async
-		defer func() { self.scope.allowAwait = !async }()
-	}
+	allowAwait := self.scope.allowAwait
+	self.scope.allowAwait = async
 	self.tokenToBindingId()
 	if self.token != token.IDENTIFIER {
 		self.errorUnexpectedToken(self.token)
 		self.next()
+		self.scope.allowAwait = allowAwait
 		return &ast.InvalidExpr{}
 	}
 	name := self.parsedLiteral.String()
 	self.next()
-	return self.parseArrowFunction(start, async, []ast.Param{{Name: name}}, "")
+	fn := self.parseArrowFunction(start, async, []ast.Param{{Name: name}}, "")
+	self.scope.allowAwait = allowAwait
+	return fn
 }
 
 // parseAssignmentExpression parses an AssignmentExpression. Ambiguous `(...)`, `[...]` and `{...}` are
@@ -804,7 +807,7 @@ func (self *_parser) parseAssignmentExpression() ast.Expr {
 	case token.ARROW:
 		var params []ast.Param
 		var restName string
-		ok := false
+		ok, awaits := false, false
 		if id, isID := left.(*ast.Ident); isID {
 			params, ok = []ast.Param{{Name: id.Name}}, true
 		} else if parenthesis {
@@ -813,9 +816,10 @@ func (self *_parser) parseAssignmentExpression() ast.Expr {
 			ok = true
 		} else if async {
 			if _, isCall := left.(*ast.CallExpr); isCall {
+				// An async arrow's parameters and body may await: the scope allows it until the arrow ends.
+				// Not a defer: this function's many returns would make every call of it pay one.
 				if !self.scope.allowAwait {
-					self.scope.allowAwait = true
-					defer func() { self.scope.allowAwait = false }()
+					self.scope.allowAwait, awaits = true, true
 				}
 				self.restore(&state)
 				self.next() // skip "async"
@@ -827,7 +831,11 @@ func (self *_parser) parseAssignmentExpression() ast.Expr {
 			self.error(self.idx, "Malformed arrow function parameter list")
 			return &ast.InvalidExpr{}
 		}
-		return self.parseArrowFunction(start, async, params, restName)
+		fn := self.parseArrowFunction(start, async, params, restName)
+		if awaits {
+			self.scope.allowAwait = false
+		}
+		return fn
 	}
 
 	if operator != 0 {
@@ -1061,14 +1069,8 @@ func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 // parseMethodDefinition parses a method/accessor/generator/async body: `(params) { ... }`.
 func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, generator, async bool) *ast.FuncLit {
 	idx1 := self.idx
-	if generator != self.scope.allowYield {
-		self.scope.allowYield = generator
-		defer func() { self.scope.allowYield = !generator }()
-	}
-	if async != self.scope.allowAwait {
-		self.scope.allowAwait = async
-		defer func() { self.scope.allowAwait = !async }()
-	}
+	allowAwait, allowYield := self.scope.allowAwait, self.scope.allowYield
+	self.scope.allowAwait, self.scope.allowYield = async, generator
 	params, restName := self.parseFunctionParameterList()
 	switch kind {
 	case "get":
@@ -1081,6 +1083,7 @@ func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, gener
 		}
 	}
 	body, end := self.parseFunctionBody(async, async, generator)
+	self.scope.allowAwait, self.scope.allowYield = allowAwait, allowYield
 	return &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end)}
 }
 

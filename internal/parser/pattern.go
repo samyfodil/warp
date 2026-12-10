@@ -35,16 +35,17 @@ const (
 func (self *_parser) parsePattern(mode patternMode) ast.Pat {
 	allowIn := self.scope.allowIn
 	self.scope.allowIn = true
-	defer func() { self.scope.allowIn = allowIn }()
-
+	var p ast.Pat
 	switch self.token {
 	case token.LEFT_BRACKET:
-		return self.parseArrayOrMemberPattern(mode)
+		p = self.parseArrayOrMemberPattern(mode)
 	case token.LEFT_BRACE:
-		return self.parseObjectOrMemberPattern(mode)
+		p = self.parseObjectOrMemberPattern(mode)
 	default:
-		return self.parsePatternLeaf(mode)
+		p = self.parsePatternLeaf(mode)
 	}
+	self.scope.allowIn = allowIn
+	return p
 }
 
 // parseArrayOrMemberPattern disambiguates a leading `[` in assignmentPattern mode: a nested array PATTERN

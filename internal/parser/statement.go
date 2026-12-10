@@ -213,10 +213,8 @@ func (self *_parser) parseTryStatement() ast.Stmt {
 // (a pattern) already carry.
 func (self *_parser) parseFunctionParameterList() (params []ast.Param, restName string) {
 	lparen := self.expect(token.LEFT_PARENTHESIS)
-	if !self.scope.inFuncParams {
-		self.scope.inFuncParams = true
-		defer func() { self.scope.inFuncParams = false }()
-	}
+	inFuncParams := self.scope.inFuncParams
+	self.scope.inFuncParams = true
 	for self.token != token.RIGHT_PARENTHESIS && self.token != token.EOF {
 		if self.token == token.ELLIPSIS {
 			self.next()
@@ -245,6 +243,7 @@ func (self *_parser) parseFunctionParameterList() (params []ast.Param, restName 
 		}
 	}
 	self.expect(token.RIGHT_PARENTHESIS)
+	self.scope.inFuncParams = inFuncParams
 	return
 }
 
@@ -284,15 +283,10 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) ast.
 		self.next()
 	}
 
+	// An expression's name is in its own scope, a declaration's in the scope around.
+	allowAwait, allowYield := self.scope.allowAwait, self.scope.allowYield
 	if !declaration {
-		if async != self.scope.allowAwait {
-			self.scope.allowAwait = async
-			defer func() { self.scope.allowAwait = !async }()
-		}
-		if generator != self.scope.allowYield {
-			self.scope.allowYield = generator
-			defer func() { self.scope.allowYield = !generator }()
-		}
+		self.scope.allowAwait, self.scope.allowYield = async, generator
 	}
 
 	self.tokenToBindingId()
@@ -304,19 +298,13 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) ast.
 	}
 
 	if declaration {
-		if async != self.scope.allowAwait {
-			self.scope.allowAwait = async
-			defer func() { self.scope.allowAwait = !async }()
-		}
-		if generator != self.scope.allowYield {
-			self.scope.allowYield = generator
-			defer func() { self.scope.allowYield = !generator }()
-		}
+		self.scope.allowAwait, self.scope.allowYield = async, generator
 	}
 
 	params, restName := self.parseFunctionParameterList()
 	body, end := self.parseFunctionBody(async, async, self.scope.allowYield)
 	source := self.slice(start, end)
+	self.scope.allowAwait, self.scope.allowYield = allowAwait, allowYield
 	if declaration {
 		return &ast.FuncDecl{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source}
 	}
@@ -331,8 +319,9 @@ func (self *_parser) parseFunctionBody(async, allowAwait, allowYield bool) ([]as
 	self.scope.inAsync = async
 	self.scope.allowAwait = allowAwait
 	self.scope.allowYield = allowYield
-	defer self.closeScope()
-	return self.parseBlockStatement()
+	body, end := self.parseBlockStatement()
+	self.closeScope()
+	return body, end
 }
 
 // parseClassFieldInitializer parses the `= …` of a FieldDefinition — its own function boundary:
@@ -342,10 +331,9 @@ func (self *_parser) parseFunctionBody(async, allowAwait, allowYield bool) ([]as
 func (self *_parser) parseClassFieldInitializer() ast.Expr {
 	inAsync, allowAwait, allowYield := self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield
 	self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = false, false, false
-	defer func() {
-		self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = inAsync, allowAwait, allowYield
-	}()
-	return self.parseAssignmentExpression()
+	init := self.parseAssignmentExpression()
+	self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = inAsync, allowAwait, allowYield
+	return init
 }
 
 // parseArrowFunctionBody parses an arrow function's body: a block, or `=> expr` lowered to
@@ -360,11 +348,9 @@ func (self *_parser) parseArrowFunctionBody(async bool) ([]ast.Stmt, file.Idx) {
 	self.scope.inAsync = async
 	self.scope.allowAwait = async
 	self.scope.allowYield = false
-	defer func() {
-		self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = inAsync, allowAwait, allowYield
-	}()
 	vIdx := self.idx
 	v := self.parseAssignmentExpression()
+	self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = inAsync, allowAwait, allowYield
 	// prevEnd, NOT self.idx: parseAssignmentExpression has already advanced past the body expression,
 	// so self.idx is the START of the following token and the slice would swallow the trivia between
 	// them. `x => 0/* after */` must stringify as `x => 0` — Function.prototype.toString is specified
