@@ -1,5 +1,5 @@
-github.com/samyfodil/wazy v0.8.2 h1:/mh1Qff4xRimI/gDXi7kzdrnCXJ8SueXnfvHVJ+yY5w=
-github.com/samyfodil/wazy v0.8.2/go.mod h1:jpXcoooWi9CQPnN1fzwt/A0w3AMRn/s6PQDunF55SIM=
+github.com/samyfodil/wazy v0.9.1 h1:I5RzK2NENTn3UF4qm6rEcbzh8VrQ7yRR2uAgl/n5ow4=
+github.com/samyfodil/wazy v0.9.1/go.mod h1:jpXcoooWi9CQPnN1fzwt/A0w3AMRn/s6PQDunF55SIM=
 golang.org/x/arch v0.32.0 h1:NjGf8/xGf5JgAJ4dw4NtME5R1L7xatagqAg95T3LgII=
 golang.org/x/arch v0.32.0/go.mod h1:KcJSod3cqT2dKcjBxqTyGfbumNikqU9p5tHJinPJnuY=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=

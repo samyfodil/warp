@@ -325,7 +325,7 @@ func (r *Registry) ComponentOptions() ([]component.Option, error) {
 		}
 		for _, f := range in.Funcs {
 			if f.AsyncImpl != nil {
-				opts = append(opts, component.WithAsyncImportCustom(in.Name, f.Name, asyncImport(f.AsyncImpl), f.Sig.Desc, f.Sig.Types.Resolver()))
+				opts = append(opts, asyncImport(in.Name, f))
 				continue
 			}
 			opts = append(opts, component.WithImportCustom(in.Name, f.Name, component.HostFunc(f.Impl), f.Sig.Desc, f.Sig.Types.Resolver()))
@@ -334,27 +334,69 @@ func (r *Registry) ComponentOptions() ([]component.Option, error) {
 	return opts, nil
 }
 
-// asyncImport serves an AsyncFunc to a guest that lowers it async. A done after f returned completes
-// the call only under Instance.CallAsync, and its error, which wazy cannot fail the call with then,
-// leaves the call unresolved; an error before f returns traps the call.
-func asyncImport(f AsyncFunc) component.AsyncHostFunc {
-	return func(ctx context.Context, args []Value, call *component.AsyncCall) error {
-		early := make(chan error, 1)
-		f(ctx, args, func(res []Value, err error) {
-			if err == nil {
-				call.Resolve(res)
-				return
-			}
-			select {
-			case early <- err:
-			default:
-			}
-		})
-		select {
-		case err := <-early:
-			return err
-		default:
-			return nil
+// asyncImport serves an AsyncFunc to a guest, which may lower it async or sync and call it under
+// Instance.Call or CallAsync.
+func asyncImport(iface string, f *Function) component.Option {
+	desc, types := f.Sig.Desc, f.Sig.Types.Resolver()
+	return component.WithInstanceOptions(func() []component.Option {
+		var inst *component.Instance
+		return []component.Option{
+			component.WithInstanceHook(func(i *component.Instance) { inst = i }),
+			component.WithAsyncImportCustom(iface, f.Name, func(ctx context.Context, args []Value, call *component.AsyncCall) error {
+				c := &asyncCall{name: f.Name, call: call}
+				f.AsyncImpl(ctx, args, c.done)
+				return c.returned(inst)
+			}, desc, types),
 		}
+	})
+}
+
+// asyncCall is one guest call of an AsyncFunc. A done before the AsyncFunc returned completes it
+// at once. Otherwise the call holds the instance (Instance.Hold), and done, from any goroutine,
+// posts the completion to the instance's scheduler. An error traps the call either way.
+type asyncCall struct {
+	name    string
+	call    *component.AsyncCall
+	mu      sync.Mutex
+	settled bool
+	err     error
+	post    func(func() error)
+}
+
+func (c *asyncCall) done(res []Value, err error) {
+	c.mu.Lock()
+	if c.settled {
+		c.mu.Unlock()
+		panic(fmt.Sprintf("hostmod: %s: done called twice", c.name))
 	}
+	c.settled = true
+	post := c.post
+	if post == nil {
+		// Under mu: the call stays the AsyncFunc's until Resolve hands wazy the results.
+		defer c.mu.Unlock()
+		if err != nil {
+			c.err = err
+		} else {
+			c.call.Resolve(res)
+		}
+		return
+	}
+	c.mu.Unlock()
+	post(func() error {
+		if err != nil {
+			return err
+		}
+		c.call.Resolve(res)
+		return nil
+	})
+}
+
+// returned is what the call returns once the AsyncFunc did, taking a hold for a done still to come.
+func (c *asyncCall) returned(inst *component.Instance) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.settled {
+		c.post = inst.Hold()
+	}
+	return c.err
 }
