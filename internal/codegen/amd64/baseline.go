@@ -334,9 +334,9 @@ func counting(constDisp, counterDisp, weight uint32) BaselineCheck {
 // leaving the flags of the result.
 func (a *asm) countDown(constDisp, counterDisp, weight uint32) {
 	a.emit(0x8B, 0x82) // mov eax, [rdx+constDisp]
-	a.u32(constDisp)
+	a.disp(constDisp)
 	a.emit(0x83, 0xAC, 0x06) // sub dword [rsi+rax+counterDisp], weight
-	a.u32(counterDisp)
+	a.dispSIB(counterDisp)
 	a.emit(byte(weight))
 }
 
@@ -457,6 +457,25 @@ func (a *asm) u32(v uint32) { a.buf = binary.LittleEndian.AppendUint32(a.buf, v)
 
 func (a *asm) u64(v uint64) { a.buf = binary.LittleEndian.AppendUint64(a.buf, v) }
 
+// disp emits the displacement d of the ModRM byte just emitted, one that addresses [base+disp32]
+// (mod 10): one byte (mod 01) when d fits in a signed byte.
+func (a *asm) disp(d uint32) { a.dispOf(len(a.buf)-1, d) }
+
+// dispSIB is disp for a ModRM byte and the SIB byte after it.
+func (a *asm) dispSIB(d uint32) { a.dispOf(len(a.buf)-2, d) }
+
+func (a *asm) dispOf(modrm int, d uint32) {
+	if a.buf[modrm]>>6 != 2 {
+		panic("amd64: a displacement for a ModRM byte without a 32-bit one")
+	}
+	if v := int32(d); v >= -128 && v < 128 {
+		a.buf[modrm] ^= 0xC0 // mod 10 to mod 01
+		a.emit(byte(v))
+		return
+	}
+	a.u32(d)
+}
+
 func (a *asm) label() int { return len(a.buf) }
 
 // jLongCond emits a Jcc rel32 (0F cc) and returns its rel32's offset.
@@ -489,7 +508,7 @@ func (b *TemplateBuf) CallEntry(at int, params, numRegs uint16, frameSlots uint3
 	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch3]: the record's word1
 	a.u32(mem.HdrScratch3)
 	a.emit(0x4D, 0x89, 0x9A) // mov [r10+meta+8], r11
-	a.u32(meta + 8)
+	a.disp(meta + 8)
 	a.emit(0x4C, 0x8B, 0x9E) // mov r11, [rsi+HdrScratch0]
 	a.u32(mem.HdrScratch0)
 	a.emit(0x49, 0xC1, 0xE3, 0x20) // shl r11, 32
@@ -569,9 +588,9 @@ func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 	a.emit(0x4C, 0x8D, 0x54, sibRAX, mem.FrameHeaderSize) // lea r10, [rsi+rax+frameHeaderSize]
 	for i := range uint32(params) {
 		a.emit(0x42, 0x0F, 0x10, 0x84, 0x07) // movups xmm0, [rdi+r8+argument i]
-		a.u32(32 + 16*i)
+		a.dispSIB(32 + 16*i)
 		a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+parameter i], xmm0
-		a.u32(16 * i)
+		a.disp(16 * i)
 	}
 	if argc && params > 0 {
 		// Every parameter was copied, those past the arguments from the new frame's own slots, which
@@ -604,7 +623,7 @@ func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 	}
 	if len(zero) > 16 && len(zero) == int(numRegs)-int(params) {
 		a.emit(0x4D, 0x8D, 0x9A) // lea r11, [r10+the first]
-		a.u32(16 * zero[0])
+		a.disp(16 * zero[0])
 		a.emit(0xB9) // mov ecx, the slots
 		a.u32(uint32(len(zero)))
 		loop := a.label()
@@ -615,17 +634,17 @@ func (a *asm) frame(params, numRegs uint16, frameSlots uint32, argc bool) {
 	} else {
 		for _, s := range zero {
 			a.emit(0x41, 0x0F, 0x11, 0x82) // movups [r10+slot], xmm0
-			a.u32(16 * s)
+			a.disp(16 * s)
 		}
 	}
 	a.emit(0x4C, 0x8B, 0x5E, mem.HdrCurrent) // mov r11, [rsi+HdrCurrent]: the record's word0
 	a.emit(0x4D, 0x89, 0x9A)                 // mov [r10+meta], r11
-	a.u32(meta)
+	a.disp(meta)
 	a.emit(0x41, 0x0F, 0x11, 0x92) // movups [r10+meta+16], xmm2: this
-	a.u32(meta + 16)
+	a.disp(meta + 16)
 	a.emit(0x42, 0x0F, 0x10, 0x44, 0x07, 0x10) // movups xmm0, [rdi+r8+16]: the function
 	a.emit(0x41, 0x0F, 0x11, 0x82)             // movups [r10+meta+32], xmm0
-	a.u32(meta + 32)
+	a.disp(meta + 32)
 }
 
 // enter enters a call entry's callee, R11 its flat id<<32: HdrCurrent its frame and id, the window

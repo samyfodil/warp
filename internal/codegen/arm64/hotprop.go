@@ -103,6 +103,16 @@ func logImm32(mask uint32) uint32 {
 	return (32-tz)%32<<16 | (n-1)<<10
 }
 
+// logImm64 is the N, immr and imms fields of a 64-bit logical immediate that is one run of ones.
+func logImm64(mask uint64) uint32 {
+	tz := uint32(bits.TrailingZeros64(mask))
+	n := uint32(bits.OnesCount64(mask))
+	if mask>>tz != 1<<n-1 {
+		panic("arm64: not one run of ones")
+	}
+	return 1<<22 | (64-tz)%64<<16 | (n-1)<<10
+}
+
 // TruthyVec is Truthy of the tagged value Q x holds.
 func (h *HotAsm) TruthyVec(g, x int) int {
 	h.vecKind(x)

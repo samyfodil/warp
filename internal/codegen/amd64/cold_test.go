@@ -4,13 +4,11 @@ package amd64
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
-	"github.com/samyfodil/warp/internal/value"
 	"golang.org/x/arch/x86/x86asm"
 )
 
@@ -60,9 +58,7 @@ func TestColdParts(t *testing.T) {
 		}
 	}
 	for _, op := range []bytecode.Op{bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpJumpIfStrictEq, bytecode.OpJumpIfStrictNeq} {
-		for _, kc := range []Const{{Kind: value.KindUndefined}, {Kind: value.KindNull}, {Kind: value.KindBool, Payload: 1},
-			{Kind: value.KindNumber}, {Kind: value.KindNumber, Payload: math.Float64bits(3)},
-			{Kind: value.KindNumber, Payload: math.Float64bits(math.NaN())}} {
+		for _, kc := range constEqKinds {
 			check(fmt.Sprintf("%v with %v", op, kc), op, func() (Template, bool) { return b.ConstEq(op, 1, 2, 3, 2, kc) })
 		}
 	}

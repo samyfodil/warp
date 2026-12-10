@@ -92,8 +92,8 @@ func (t *tmpl) pyKeyText(s *pySlow) (unequal []int) {
 	t.a.patchBUncond(t.a.bUncond(), words)
 	t.a.patchBCond(tail, len(t.a.buf))
 	bytes := len(t.a.buf)
-	t.a.cmpXImm(11, 0)
-	eq := t.a.bCond(condEQ)
+	eq := len(t.a.buf)
+	t.a.emit32(cbzX(11))
 	t.a.emit32(0x38401400 | 14<<5 | 17)    // ldrb w17, [x14], #1
 	t.a.emit32(0x38401400 | 16<<5 | 7)     // ldrb w7, [x16], #1
 	t.a.emit32(0xEB00001F | 7<<16 | 17<<5) // cmp x17, x7

@@ -463,8 +463,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			for _, off := range []uint32{mem.CellHeaderSize + value.ObjInternalOff, mem.CellHeaderSize + value.FuncUpvalsOff} {
 				t.a.addX(9, 9, regArena)
 				t.a.ldrW(9, 9, off)
-				t.a.cmpXImm(9, 0)
-				slow = append(slow, t.a.bCond(condEQ))
+				slow = append(slow, len(t.a.buf))
+				t.a.emit32(0x34000000 | 9) // cbz w9
 			}
 			t.a.addX(9, 9, regArena)
 			t.a.ldrW(9, 9, d)
@@ -548,8 +548,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		var slow []int
 		t.ctxRef(b, &slow)
 		t.a.ldrW(9, 9, mem.CellHeaderSize+value.CtxParentOff)
-		t.a.cmpXImm(9, 0)
-		slow = append(slow, t.a.bCond(condEQ))
+		slow = append(slow, len(t.a.buf))
+		t.a.emit32(0x34000000 | 9) // cbz w9
 		t.ctxResult(a)
 		t.patchAll(slow)
 		t.handoff()
@@ -563,8 +563,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		for _, off := range []uint32{mem.CellHeaderSize + value.ObjInternalOff, mem.CellHeaderSize + value.FuncUpvalsOff} {
 			t.a.addX(9, 9, regArena)
 			t.a.ldrW(9, 9, off)
-			t.a.cmpXImm(9, 0)
-			slow = append(slow, t.a.bCond(condEQ))
+			slow = append(slow, len(t.a.buf))
+			t.a.emit32(0x34000000 | 9) // cbz w9
 		}
 		t.ctxResult(a)
 		t.patchAll(slow)
@@ -1142,43 +1142,52 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 		t.shapeRead(a, c, nameIC)
 	} else {
 		t.a.ldrW(11, 10, mem.CellHeaderSize+value.ObjInternalOff)
-		t.a.cmpXImm(11, 0)
-		slow = append(slow, t.a.bCond(condNE))
+		slow = append(slow, len(t.a.buf))
+		t.a.emit32(0x35000000 | 11) // cbnz w11
 	}
-	ic := uint32(mem.CellHeaderSize)
 	if e := t.siteIC(); e != 0 {
-		t.a.movImm64(12, uint64(e))
+		t.a.movImm64(12, uint64(e)+mem.CellHeaderSize)
+		t.a.ldrRegW(12, regArena, 12) // ldr w12, [x1, x12]
 	} else {
+		ic := uint32(mem.CellHeaderSize) + uint32(c)*value.ICEntrySize
 		t.ldrConstRef(12, nameIC)
-		ic += uint32(c) * value.ICEntrySize
+		t.a.addX(12, 12, regArena)
+		if ic/4 <= 0xFFF {
+			t.a.ldrW(12, 12, ic)
+		} else {
+			t.a.movImm64(14, uint64(ic))
+			t.a.ldrRegW(12, 12, 14)
+		}
 	}
-	t.a.addX(12, 12, regArena)
-	if ic/4 <= 0xFFF {
-		t.a.ldrW(12, 12, ic)
-	} else {
-		t.a.movImm64(14, uint64(ic))
-		t.a.ldrRegW(12, 12, 14)
+	// The entry's offset is the index times 24, three times it shifted by three.
+	if value.PropEntrySize != 3<<3 {
+		panic("arm64: a property entry is not 24 bytes")
 	}
-	t.a.movz(14, value.PropEntrySize, 0)
-	t.a.emit32(0x9B000000 | 14<<16 | 31<<10 | 12<<5 | 16) // mul x16, x12, x14: the entry's offset
-	t.a.ldrW(15, 10, 4)                                   // the cell's size
-	t.a.emit32(0xD1000000 | entries<<10 | 15<<5 | 15)     // sub x15, x15, entries: the direct block's
-	t.a.emit32(0xEB0F021F)                                // cmp x16, x15
-	slow = append(slow, t.a.bCond(condHS))
-	t.a.addX(13, 16, 10) // the entry
-	t.a.ldrW(14, 13, entries+value.PropNameOff)
+	t.a.emit32(0x8B000400 | 12<<16 | 12<<5 | 16)      // add x16, x12, x12, lsl #1
+	t.a.ldrW(15, 10, 4)                               // the cell's size
+	t.a.emit32(0xD1000000 | entries<<10 | 15<<5 | 15) // sub x15, x15, entries: the direct block's
+	t.a.emit32(0xEB000C1F | 16<<16 | 15<<5)           // cmp x15, x16, lsl #3
+	slow = append(slow, t.a.bCond(condLS))
+	t.a.emit32(0x8B000C00 | 16<<16 | 10<<5 | 13) // add x13, x10, x16, lsl #3: the entry
+	// The name and the flags in one word.
+	if value.PropFlagsOff != value.PropNameOff+4 || (entries+value.PropNameOff)%8 != 0 {
+		panic("arm64: a property's name and flags are not one word")
+	}
+	t.a.ldrX(14, 13, entries+value.PropNameOff)
 	t.ldrConstRef(15, uint32(c))
 	t.a.emit32(0x6B0F01DF) // cmp w14, w15
 	slow = append(slow, t.a.bCond(condNE))
-	t.a.ldrW(14, 13, entries+value.PropFlagsOff)
-	t.a.movz(15, value.PropAccessor|value.PropPrivate|value.PropDeleted, 0)
-	t.a.emit32(0x6A0F01DF) // tst w14, w15
+	t.a.emit32(0xF200001F | logImm64(uint64(value.PropAccessor|value.PropPrivate|value.PropDeleted)<<32) | 14<<5) // tst x14, flags<<32
 	slow = append(slow, t.a.bCond(condNE))
 	t.ldpFwd(13, entries+value.PropValueOff) // the value, through the forward registers (fwdTail ends the template)
-	for _, k := range []uint32{value.KindBox, value.KindMissing} {
-		t.a.cmpXImm(regFwdKind, k)
-		slow = append(slow, t.a.bCond(condEQ))
+	// A box or the hole, kinds one bit apart: with the bit set, either is a box.
+	const bit = value.KindBox ^ value.KindMissing
+	if bit&(bit-1) != 0 || value.KindMissing|bit != value.KindBox {
+		panic("arm64: KindBox and KindMissing are not one bit apart")
 	}
+	t.a.emit32(0xB2000000 | logImm64(bit) | regFwdKind<<5 | 14) // orr x14, x5, #bit
+	t.a.cmpXImm(14, value.KindBox)
+	slow = append(slow, t.a.bCond(condEQ))
 	t.stpFwd(t.slot(a))
 	t.fwdOut = true
 	t.edge(EdgeToNext)

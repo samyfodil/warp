@@ -83,7 +83,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x48, 0xB8) // mov rax, the Number's bits
 		t.a.u64(math.Float64bits(float64(int16(b))))
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 	case bytecode.OpLoadTDZ, bytecode.OpLoadHole: // the TDZ sentinel is the hole
 		t.storeKind(slot(a), value.KindMissing)
 		t.storeImm(slot(a)+payloadOff, 0)
@@ -105,21 +105,21 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// typeof is a function of the kind alone (value.TypeofNameForKind): R[a] is the interned name
 		// at R[b]'s kind in the typeof table (TagTypeofTable), whose TypeofSlots cover every kind.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.markedKind(b, value.KindUndefined)
 		t.a.emit(0x83, 0xE0, value.TypeofSlots-1) // and eax, TypeofSlots-1
 		t.a.emit(0x8B, 0x8A)                      // mov ecx, [rdx+d]: the typeof table's ref
-		t.a.u32(u.TypeofTable*slotSize + payloadOff)
+		t.a.disp(u.TypeofTable*slotSize + payloadOff)
 		t.a.emit(0x48, 0x8D, 0x0C, 0x81) // lea rcx, [rcx+rax*4]
 		t.a.emit(0x8B, 0x8C, 0x0E)       // mov ecx, [rsi+rcx+CellHeaderSize]
-		t.a.u32(mem.CellHeaderSize)
+		t.a.dispSIB(mem.CellHeaderSize)
 		t.storeKind(slot(a), value.KindString)
 		t.a.emit(0x48, 0x89, 0x8F) // mov [rdi+d+8], rcx
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 	case bytecode.OpNullishTest:
 		// R[a] = whether R[b]'s kind is one of mask c's.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		if value.UndetectableMatters(uint64(c)) {
 			t.markedKind(b, value.KindBitUndetectable)
 		}
@@ -130,32 +130,36 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x0F, 0xB6, 0xC0) // movzx eax, al
 		t.storeKind(slot(a), value.KindBool)
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 		t.fwdBool = true
 	case bytecode.OpIntrinsicIs:
 		// R[a] = whether R[b] is the function slot c of the intrinsic ref table names (none for a zero slot).
 		t.a.emit(0x8B, 0x8A) // mov ecx, [rdx+d]: the table's ref
-		t.a.u32(u.PushTable*slotSize + payloadOff)
+		t.a.disp(u.PushTable*slotSize + payloadOff)
 		t.a.emit(0x8B, 0x8C, 0x0E) // mov ecx, [rsi+rcx+d]: slot c
-		t.a.u32(mem.CellHeaderSize + 4*uint32(c))
+		t.a.dispSIB(mem.CellHeaderSize + 4*uint32(c))
 		t.a.emit(0x31, 0xC0)       // xor eax, eax
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+kind], KindFunction
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(value.KindFunction)
-		t.a.emit(0x75, 13)   // jne past the setcc
+		other := t.a.label()
+		t.a.emit(0x75, 0)    // jne past the setcc
 		t.a.emit(0x85, 0xC9) // test ecx, ecx
-		t.a.emit(0x74, 9)    // jz past the setcc
+		none := t.a.label()
+		t.a.emit(0x74, 0)    // jz past the setcc
 		t.a.emit(0x3B, 0x8F) // cmp ecx, [rdi+d+8]: its ref
-		t.a.u32(slot(b) + payloadOff)
+		t.a.disp(slot(b) + payloadOff)
 		t.a.emit(0x0F, 0x94, 0xC0) // sete al
+		t.a.patchRel8(other, t.a.label())
+		t.a.patchRel8(none, t.a.label())
 		t.storeKind(slot(a), value.KindBool)
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 		t.fwdBool = true
 	case bytecode.OpCheckCoercible:
 		// undefined and null are adjacent kinds: one unsigned compare of the kind less undefined's.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(a))
+		t.a.disp(slot(a))
 		t.a.emit(0x48, 0x83, 0xE8, value.KindUndefined) // sub rax, KindUndefined
 		t.a.emit(0x48, 0x83, 0xF8, value.KindNull-value.KindUndefined)
 		t.a.emit(0x77, jitcore.HandoffLen) // ja past the handoff
@@ -164,7 +168,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// A String is its own ToString; a Number, undefined, null or a Boolean goes through the kernel,
 		// which answers in out slot 0.
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b], KindString
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(value.KindString)
 		t.a.emit(0x75, 0) // jne the kernel
 		other := len(t.a.buf)
@@ -180,7 +184,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpToPropertyKey:
 		// Only an object or a function, adjacent kinds, runs code to become a key.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x48, 0x83, 0xE8, value.KindObject) // sub rax, KindObject
 		t.a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject)
 		t.a.emit(0x77, jitcore.HandoffLen) // ja past the handoff
@@ -189,7 +193,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpToNum:
 		// A Number is its own ToNumber.
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+kind], KindNumber
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(value.KindNumber)
 		t.a.emit(0x74, jitcore.HandoffLen) // je past the handoff
 		t.handoff()
@@ -197,7 +201,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpToNumeric:
 		// A Number or a BigInt is its own ToNumeric.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x48, 0x85, 0xC0)                   // test rax, rax (KindNumber)
 		t.a.emit(0x74, 6+jitcore.HandoffLen)         // je past the compare and the handoff
 		t.a.emit(0x48, 0x83, 0xF8, value.KindBigInt) // cmp rax, KindBigInt
@@ -207,11 +211,11 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpNeg:
 		// A Number's negation inline (NaN past it, to be canonical); anything else hands off.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 		slow := t.a.jLongCond(0x85)
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b payload]
-		t.a.u32(slot(b) + payloadOff)
+		t.a.disp(slot(b) + payloadOff)
 		t.a.emit(0x48, 0x0F, 0xBA, 0xF8, 63)   // btc rax, 63: the sign
 		t.a.emit(0x66, 0x48, 0x0F, 0x6E, 0xC0) // movq xmm0, rax
 		t.numberResult(a, slow)
@@ -219,11 +223,11 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpInc: // ++ (selector 4) or -- (5)
 		// A Number's ± 1 inline; anything else through the kernel.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 		slow := t.a.jLongCond(0x85)
 		t.a.emit(0xF2, 0x0F, 0x10, 0x87) // movsd xmm0, [rdi+b payload]
-		t.a.u32(slot(b) + payloadOff)
+		t.a.disp(slot(b) + payloadOff)
 		t.a.emit(0x48, 0xB8) // mov rax, 1.0
 		t.a.u64(math.Float64bits(1))
 		t.a.emit(0x66, 0x48, 0x0F, 0x6E, 0xC8)   // movq xmm1, rax
@@ -255,11 +259,11 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandArrayPlainLen, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpForOfFastGuard:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandForOfGuard, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpForOfFastClose:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandForOfClose, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpGetIterator:
 		// A sync iterator (c bit 0 clear) of an array; with bit 1 its next, cached into a+1.
@@ -268,7 +272,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandGetIter, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpIterNext:
 		// A sync for-of's step (d 1: its result's test and done read follow), a built-in iterator's in
@@ -278,15 +282,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.a.emit(0x44, 0x8B, 0xA2) // mov r12d, [rdx+d]: the scratch result's mirror cell's ref
-		t.a.u32(u.IterScratch*slotSize + payloadOff)
+		t.a.disp(u.IterScratch*slotSize + payloadOff)
 		t.call(jitcore.HandIterNext, jitcore.Ops(a, b, c, 0))
 		t.outSlotTo(a)
 	case bytecode.OpIterResultCheck:
 		// An object or a function, adjacent kinds, passes; anything else is the bytecode tier's TypeError.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(a))
+		t.a.disp(slot(a))
 		t.a.emit(0x48, 0x83, 0xE8, value.KindObject) // sub rax, KindObject
 		t.a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject)
 		t.a.emit(0x76, jitcore.HandoffLen) // jbe past the handoff
@@ -300,14 +304,14 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		if bytecode.ArrayMethodSpecies(c) {
 			// map's and filter's species too (selector 1), read at the slice row of the fold table cell, its ref in X2.
 			t.a.emit(0x8B, 0x82) // mov eax, [rdx+d]: the fold table cell's ref
-			t.a.u32(u.FoldTable*slotSize + payloadOff)
+			t.a.disp(u.FoldTable*slotSize + payloadOff)
 			t.a.emit(0x05) // add eax, the row's first slot
 			t.a.u32(uint32(4 * bytecode.FoldRefSlot(bytecode.FoldArraySlice, 0)))
 			t.a.emit(0x66, 0x0F, 0x6E, 0xD0) // movd xmm2, eax
 			sel = 1
 		}
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandArrayMethodGuard, jitcore.Ops(a, b, uint16(4*value.ArrayMethodSlot(int(c), 0)), sel))
 	case bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte:
 		// Two Numbers compared inline; anything else through the kernel, which takes b > c as c < b.
@@ -317,7 +321,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x0F, 0xB6, 0xC0)    // movzx eax, al
 		t.storeKind(slot(a), value.KindBool)
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+a payload], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 		t.fwdBool = true
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
@@ -351,23 +355,23 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.a.emit(0x83, 0xF0, 0x01) // xor eax, 1: the Boolean the instruction before left in EAX
 			t.storeKind(slot(a), value.KindBool)
 			t.a.emit(0x48, 0x89, 0x87) // mov [rdi+a payload], rax
-			t.a.u32(slot(a) + payloadOff)
+			t.a.disp(slot(a) + payloadOff)
 			t.fwdBool = true
 			break
 		}
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b kind], KindBool
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(value.KindBool)
 		other := t.a.jLongCond(0x85)
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b payload]
-		t.a.u32(slot(b) + payloadOff)
+		t.a.disp(slot(b) + payloadOff)
 		t.a.emit(0x83, 0xF0, 0x01) // xor eax, 1
 		t.a.emit(0xE9)             // jmp rel32: the store
 		store := t.a.label()
 		t.a.u32(0)
 		t.a.patchRel32At(other, t.a.label())
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		truthy, falsy, slow := t.truthKinds(b)
 		t.patchAll(truthy)
 		t.a.emit(0x31, 0xC0) // xor eax, eax
@@ -381,7 +385,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchRel32At(toStore, t.a.label())
 		t.storeKind(slot(a), value.KindBool)
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+a payload], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 		t.fwdBool = true
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
@@ -391,9 +395,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpEq, bytecode.OpNeq:
 		// Operands of one kind are of one type, which == compares as === does; any other pair hands off.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x48, 0x3B, 0x87) // cmp rax, [rdi+c kind]
-		t.a.u32(slot(c))
+		t.a.disp(slot(c))
 		t.a.emit(0x74, jitcore.HandoffLen) // je past the handoff
 		t.handoff()
 		t.call(jitcore.HandStrictEq, jitcore.Ops(a, b, c, uint8(op-bytecode.OpEq)))
@@ -415,7 +419,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchRel32At(store, t.a.label())
 		t.storeKind(slot(a), value.KindBool)
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+payload], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 		t.fwdBool = true
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
@@ -450,11 +454,11 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// The box's value, unless the binding is still in its TDZ (C bit 1 says it never is); anything
 		// else through the kernel.
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b kind], KindBox
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(value.KindBox)
 		slow := []int{t.a.jLongCond(0x85)}
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+b payload]
-		t.a.u32(slot(b) + payloadOff)
+		t.a.disp(slot(b) + payloadOff)
 		t.boxValueOf(a, c&2 == 0, &slow)
 		t.coldFrom(slow)
 		t.call(jitcore.HandGetBox, jitcore.Ops(a, b, 0, 0))
@@ -463,16 +467,16 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// A store the collector's barrier needs nothing for (barrierFree) inline; anything else through
 		// the kernel.
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+a kind], KindBox
-		t.a.u32(slot(a))
+		t.a.disp(slot(a))
 		t.a.emit(value.KindBox)
 		slow := []int{t.a.jLongCond(0x85)}
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+a payload]
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 		t.barrierFree(b, &slow)
 		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x0F, 0x11, 0x84, 0x06) // movups [rsi+rax+body], xmm0
-		t.a.u32(mem.CellHeaderSize)
+		t.a.dispSIB(mem.CellHeaderSize)
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
 		t.coldFrom(slow)
@@ -483,7 +487,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		if d != 0 {
 			slow := t.keptUpvals(d - 1)
 			t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+box b]
-			t.a.u32(uint32(mem.CellHeaderSize) + 4*uint32(b))
+			t.a.dispSIB(uint32(mem.CellHeaderSize) + 4*uint32(b))
 			t.boxValueOf(a, c&1 == 0, &slow)
 			t.coldFrom(slow)
 			t.call(jitcore.HandGetUpval, jitcore.Ops(a, fnObj, b, 0))
@@ -491,35 +495,35 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+fn kind], KindFunction
-		t.a.u32(slot(fnObj))
+		t.a.disp(slot(fnObj))
 		t.a.emit(value.KindFunction)
 		slow := []int{t.a.jLongCond(0x85)}
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+fn payload]
-		t.a.u32(slot(fnObj) + payloadOff)
+		t.a.disp(slot(fnObj) + payloadOff)
 		// A closure a template bore (birth) keeps its FuncCell and upvalue array right after it: each
 		// is checked where it should be, so the three loads go out at once, not one after another.
 		var general []int
 		for _, w := range [2][2]uint32{{mem.CellHeaderSize + value.ObjInternalOff, birthObjTotal},
 			{birthObjTotal + mem.CellHeaderSize + value.FuncUpvalsOff, birthObjTotal + birthCellTotal}} {
 			t.a.emit(0x8D, 0x88) // lea ecx, [rax+where it should be]
-			t.a.u32(w[1])
+			t.a.disp(w[1])
 			t.a.emit(0x3B, 0x8C, 0x06) // cmp ecx, [rsi+rax+the ref's field]
-			t.a.u32(w[0])
+			t.a.dispSIB(w[0])
 			general = append(general, t.a.jLongCond(0x85))
 		}
 		t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+the array's box b]
-		t.a.u32(birthObjTotal + birthCellTotal + uint32(mem.CellHeaderSize) + 4*uint32(b))
+		t.a.dispSIB(birthObjTotal + birthCellTotal + uint32(mem.CellHeaderSize) + 4*uint32(b))
 		box := t.a.label()
 		t.boxValueOf(a, c&1 == 0, &slow)
 		t.patchAll(general)
 		for _, off := range []uint32{mem.CellHeaderSize + value.ObjInternalOff, mem.CellHeaderSize + value.FuncUpvalsOff} {
 			t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+off]
-			t.a.u32(off)
+			t.a.dispSIB(off)
 			t.a.emit(0x85, 0xC0) // test eax, eax
 			slow = append(slow, t.a.jLongCond(0x84))
 		}
 		t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+box b]
-		t.a.u32(uint32(mem.CellHeaderSize) + 4*uint32(b))
+		t.a.dispSIB(uint32(mem.CellHeaderSize) + 4*uint32(b))
 		t.a.emit(0xE9) // jmp the box's read
 		t.a.u32(uint32(int32(box - (t.a.label() + 4))))
 		t.coldFrom(slow)
@@ -534,7 +538,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		if d != 0 {
 			slow = append(slow, t.keptUpvals(d-1)...)
 			t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+box a]
-			t.a.u32(uint32(mem.CellHeaderSize) + 4*uint32(a))
+			t.a.dispSIB(uint32(mem.CellHeaderSize) + 4*uint32(a))
 			t.barrierFree(b, &slow)
 			t.storeBoxLive(b, c&1 == 0, &slow)
 			t.patchAll(slow)
@@ -542,21 +546,21 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+fn kind], KindFunction
-		t.a.u32(slot(fnObj))
+		t.a.disp(slot(fnObj))
 		t.a.emit(value.KindFunction)
 		slow = append(slow, t.a.jLongCond(0x85))
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+fn payload]
-		t.a.u32(slot(fnObj) + payloadOff)
+		t.a.disp(slot(fnObj) + payloadOff)
 		for _, w := range [2][2]uint32{{mem.CellHeaderSize + value.ObjInternalOff, birthObjTotal},
 			{birthObjTotal + mem.CellHeaderSize + value.FuncUpvalsOff, birthObjTotal + birthCellTotal}} {
 			t.a.emit(0x8D, 0x88) // lea ecx, [rax+where it should be]
-			t.a.u32(w[1])
+			t.a.disp(w[1])
 			t.a.emit(0x3B, 0x8C, 0x06) // cmp ecx, [rsi+rax+the ref's field]
-			t.a.u32(w[0])
+			t.a.dispSIB(w[0])
 			slow = append(slow, t.a.jLongCond(0x85))
 		}
 		t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+the array's box a]
-		t.a.u32(birthObjTotal + birthCellTotal + uint32(mem.CellHeaderSize) + 4*uint32(a))
+		t.a.dispSIB(birthObjTotal + birthCellTotal + uint32(mem.CellHeaderSize) + 4*uint32(a))
 		t.barrierFree(b, &slow)
 		t.storeBoxLive(b, c&1 == 0, &slow)
 		t.patchAll(slow)
@@ -565,21 +569,21 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// The running closure's upvalue array, its ref the payload of a Number; 0 when it has none.
 		t.a.emit(0x31, 0xC0)       // xor eax, eax
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+fn kind], KindFunction
-		t.a.u32(slot(fnObj))
+		t.a.disp(slot(fnObj))
 		t.a.emit(value.KindFunction)
 		none := []int{t.a.jLongCond(0x85)}
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+fn payload]
-		t.a.u32(slot(fnObj) + payloadOff)
+		t.a.disp(slot(fnObj) + payloadOff)
 		t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+the function's cell]
-		t.a.u32(mem.CellHeaderSize + value.ObjInternalOff)
+		t.a.dispSIB(mem.CellHeaderSize + value.ObjInternalOff)
 		t.a.emit(0x85, 0xC0) // test eax, eax
 		none = append(none, t.a.jLongCond(0x84))
 		t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+the cell's upvalue array]
-		t.a.u32(mem.CellHeaderSize + value.FuncUpvalsOff)
+		t.a.dispSIB(mem.CellHeaderSize + value.FuncUpvalsOff)
 		t.patchAll(none)
 		t.storeKind(slot(a), value.KindNumber)
 		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+a payload], rax
-		t.a.u32(slot(a) + payloadOff)
+		t.a.disp(slot(a) + payloadOff)
 	case bytecode.OpBoxLocal:
 		t.call(jitcore.HandBoxLocal, jitcore.Ops(a, 0, 0, 0))
 	case bytecode.OpBoxLocals:
@@ -589,13 +593,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		off := uint32(mem.CellHeaderSize) + uint32(value.CtxSlotOff(c))
 		slow := t.ctxRef(b)
 		t.a.emit(0x48, 0x83, 0xBC, 0x06) // cmp qword [rsi+rax+off], KindMissing
-		t.a.u32(off)
+		t.a.dispSIB(off)
 		t.a.emit(value.KindMissing)
 		slow = append(slow, t.a.jLongCond(0x84))
 		t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+off]
-		t.a.u32(off)
+		t.a.dispSIB(off)
 		t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-		t.a.u32(slot(a))
+		t.a.disp(slot(a))
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
 		t.coldFrom(slow)
@@ -610,7 +614,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// The parent of the context in R[b]; the outermost context's (undefined) hands off.
 		slow := t.ctxRef(b)
 		t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+parent]
-		t.a.u32(mem.CellHeaderSize + value.CtxParentOff)
+		t.a.dispSIB(mem.CellHeaderSize + value.CtxParentOff)
 		t.a.emit(0x85, 0xC0) // test eax, eax
 		slow = append(slow, t.a.jLongCond(0x84))
 		t.ctxResult(a)
@@ -619,14 +623,14 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpLoadClosureCtx:
 		// The running closure's context, through its function cell; none hands off.
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+fn kind], KindFunction
-		t.a.u32(slot(fnObj))
+		t.a.disp(slot(fnObj))
 		t.a.emit(value.KindFunction)
 		slow := []int{t.a.jLongCond(0x85)}
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+fn payload]
-		t.a.u32(slot(fnObj) + payloadOff)
+		t.a.disp(slot(fnObj) + payloadOff)
 		for _, off := range []uint32{mem.CellHeaderSize + value.ObjInternalOff, mem.CellHeaderSize + value.FuncUpvalsOff} {
 			t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+off]
-			t.a.u32(off)
+			t.a.dispSIB(off)
 			t.a.emit(0x85, 0xC0) // test eax, eax
 			slow = append(slow, t.a.jLongCond(0x84))
 		}
@@ -663,7 +667,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// A for-in key still a property of its object is `key in obj`, unless a proxy on the object's
 		// chain makes it the trap-aware visit's (selector 1, arm64's template).
 		t.a.emit(0x44, 0x8B, 0xAA) // mov r13d, [rdx+d]: the function-meta cell's ref, its tail key names
-		t.a.u32(u.FnMeta*slotSize + payloadOff)
+		t.a.disp(u.FnMeta*slotSize + payloadOff)
 		sel := uint8(0)
 		if op == bytecode.OpForInAlive {
 			sel = 1
@@ -754,19 +758,19 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandSetProp, jitcore.PropOps(a, b, c, d))
 	case bytecode.OpGetGlobal, bytecode.OpGetGlobalLex:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the global box cache cell's ref
-		t.a.u32(u.GlobalCache*slotSize + payloadOff)
+		t.a.disp(u.GlobalCache*slotSize + payloadOff)
 		// The kernel's read inline: an entry of the live generation names the binding's box; a stale
 		// entry and the TDZ sentinel go on to the kernel.
 		entry := mem.CellHeaderSize + value.GCacheEntriesOff + 8*uint32(b)
 		t.a.emit(0x42, 0x8B, 0x84, 0x06) // mov eax, [rsi+r8+the entry's generation]
-		t.a.u32(entry + 4)
+		t.a.dispSIB(entry + 4)
 		t.a.emit(0x25) // and eax, GCacheDataMask: an accessor entry keeps its bit and misses
 		t.a.u32(value.GCacheDataMask)
 		t.a.emit(0x42, 0x3B, 0x84, 0x06) // cmp eax, [rsi+r8+the live generation]
-		t.a.u32(mem.CellHeaderSize + value.GCacheGenOff)
+		t.a.dispSIB(mem.CellHeaderSize + value.GCacheGenOff)
 		slow := []int{t.a.jLongCond(0x85)}
 		t.a.emit(0x42, 0x8B, 0x84, 0x06) // mov eax, [rsi+r8+the entry's box]
-		t.a.u32(entry)
+		t.a.dispSIB(entry)
 		t.boxValue(a, &slow)
 		t.coldFrom(slow)
 		// An accessor's getter returns to the landing.
@@ -774,7 +778,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.fwdTail(a)
 	case bytecode.OpStrCall:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the global box cache cell's ref
-		t.a.u32(u.GlobalCache*slotSize + payloadOff)
+		t.a.disp(u.GlobalCache*slotSize + payloadOff)
 		t.call(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpSetGlobal, bytecode.OpSetGlobalLex:
 		// An assignment (c 1); a define or a hoist hands off.
@@ -783,12 +787,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the global box cache cell's ref
-		t.a.u32(u.GlobalCache*slotSize + payloadOff)
+		t.a.disp(u.GlobalCache*slotSize + payloadOff)
 		t.call(jitcore.HandSetGlobal, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpJumpIfNotNullish:
 		// undefined and null are adjacent kinds: one unsigned compare of the kind less undefined's.
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0x48, 0x83, 0xE8, value.KindUndefined) // sub rax, KindUndefined
 		t.a.emit(0x48, 0x83, 0xF8, value.KindNull-value.KindUndefined)
 		t.jumpIf(0x87) // ja
@@ -800,16 +804,16 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			// A derived constructor's (the linker's word): an object is the result, undefined gives
 			// the bound this; any other value and an unbound this hand off (derivedReturn throws).
 			t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+a kind]
-			t.a.u32(slot(a))
+			t.a.disp(slot(a))
 			t.a.emit(0x48, 0x83, 0xE8, value.KindObject)                    // sub rax, KindObject
 			t.a.emit(0x48, 0x83, 0xF8, value.KindFunction-value.KindObject) // an object or a function, adjacent kinds
 			obj := t.a.jLongCond(0x86)                                      // jbe the object's return
 			t.a.emit(0x48, 0x83, 0xBF)                                      // cmp qword [rdi+a kind], KindUndefined
-			t.a.u32(slot(a))
+			t.a.disp(slot(a))
 			t.a.emit(value.KindUndefined)
 			slow := []int{t.a.jLongCond(0x85)}
 			t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+this kind], KindMissing
-			t.a.u32(slot(this))
+			t.a.disp(slot(this))
 			t.a.emit(value.KindMissing)
 			slow = append(slow, t.a.jLongCond(0x84))
 			t.copy16(0x87, slot(this), 0)
@@ -832,7 +836,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// generator running the frame (its sentinel record's low word) is GenRunning. An entry segment
 		// run to park here hands off.
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+record]
-		t.a.u32(uint32(numRegs) * slotSize)
+		t.a.disp(uint32(numRegs) * slotSize)
 		t.a.emit(0x85, 0xC0, 0x74, 5+2)                                                                // test eax, eax; jz the handoff
 		t.a.emit(0x83, 0x7C, 0x06, byte(mem.CellHeaderSize+value.GenStateOff), byte(value.GenRunning)) // cmp dword [rsi+rax+state], GenRunning
 		t.a.emit(0x74, jitcore.HandoffLen)                                                             // je past the handoff
@@ -843,7 +847,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// ParkExit to the driver; an await of an async function's first segment the call kernel
 		// entered (the record's word1, its charge frame) ends the call (jitcore.HandAsyncEnd).
 		t.a.emit(0x8B, 0x87) // mov eax, [rdi+record]
-		t.a.u32(uint32(numRegs) * slotSize)
+		t.a.disp(uint32(numRegs) * slotSize)
 		t.a.emit(0x85, 0xC0, 0x74, 0) // test eax, eax; jz the handoff
 		none := len(t.a.buf)
 		t.a.emit(0xC7, 0x44, 0x06, byte(mem.CellHeaderSize+value.GenPcOff)) // mov dword [rsi+rax+pc], resume
@@ -856,13 +860,13 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.u64(0)
 		t.a.emit(0x89, 0x4C, 0x06, byte(mem.CellHeaderSize+value.GenNativeOff)) // mov [rsi+rax+native], ecx
 		t.a.emit(0xF3, 0x0F, 0x6F, 0x87)                                        // movdqu xmm0, [rdi+b]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x46, byte(mem.HdrScratch2)) // movdqu [rsi+HdrScratch2], xmm0
 		t.a.emit(0xB8)                                          // mov eax, the park's exit code
 		t.a.u32(uint32(ParkExit(c&1 != 0)))
 		if c&1 != 0 {
 			t.a.emit(0x4C, 0x8B, 0x97) // mov r10, [rdi+record+8]
-			t.a.u32(uint32(numRegs)*slotSize + 8)
+			t.a.disp(uint32(numRegs)*slotSize + 8)
 			t.a.emit(0x4D, 0x85, 0xD2) // test r10, r10
 			plain := t.a.label()
 			t.a.emit(0x74, 0) // jz the ret
@@ -884,11 +888,11 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			break
 		}
 		t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+kind], KindBool
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		t.a.emit(value.KindBool)
 		other := t.a.jLongCond(0x85) // jne: another kind
 		t.a.emit(0x48, 0x83, 0xBF)   // cmp qword [rdi+payload], 0
-		t.a.u32(slot(b) + payloadOff)
+		t.a.disp(slot(b) + payloadOff)
 		t.a.emit(0)
 		t.jumpIf(cc)
 		t.a.emit(0xE9) // jmp rel32: the next instruction
@@ -897,7 +901,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// call either.
 		t.coldFrom([]int{other})
 		t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-		t.a.u32(slot(b))
+		t.a.disp(slot(b))
 		truthy, falsy, slow := t.truthKinds(b)
 		t.patchAll(truthy)
 		t.a.emit(0xE9) // jmp rel32
@@ -919,19 +923,19 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.jumpIf(cc)
 	case bytecode.OpAppendSpread:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandAppendSpread, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpIterStep:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandIterStep, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpIterClose:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandIterClose, jitcore.Ops(a, b, c, 0))
 	case bytecode.OpForOfMapGuard:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandMapFor, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpMapIterNext:
 		t.call(jitcore.HandMapFor, jitcore.Ops(a, b, c, 1))
@@ -939,7 +943,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandMapFor, jitcore.Ops(a, b, c, 2))
 	case bytecode.OpIterToArray:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the for-of table cell's ref
-		t.a.u32(u.ForOfTable*slotSize + payloadOff)
+		t.a.disp(u.ForOfTable*slotSize + payloadOff)
 		t.call(jitcore.HandIterToArray, jitcore.Ops(a, b, c, 0))
 	default:
 		if !t.py(op, a, b, c) {
@@ -956,9 +960,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 // jumps to the kernel.
 func (t *tmpl) strictEq(b, c uint16) (differ int, slow []int) {
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-	t.a.u32(slot(b))
+	t.a.disp(slot(b))
 	t.a.emit(0x48, 0x8B, 0x8F) // mov rcx, [rdi+c kind]
-	t.a.u32(slot(c))
+	t.a.disp(slot(c))
 	t.a.emit(0x48, 0x39, 0xC8) // cmp rax, rcx
 	differ = t.a.jLongCond(0x85)
 	t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
@@ -970,18 +974,18 @@ func (t *tmpl) strictEq(b, c uint16) (differ int, slow []int) {
 	t.a.emit(0x49, 0x0F, 0xA3, 0xC0) // bt r8, rax
 	slow = append(slow, t.a.jLongCond(0x83))
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b payload]
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	t.a.emit(0x48, 0x3B, 0x87) // cmp rax, [rdi+c payload]
-	t.a.u32(slot(c) + payloadOff)
+	t.a.disp(slot(c) + payloadOff)
 	t.a.emit(0x0F, 0x94, 0xC0) // sete al
 	t.a.emit(0xE9)             // jmp rel32: past the Numbers
 	done := t.a.label()
 	t.a.u32(0)
 	t.a.patchRel32At(number, t.a.label())
 	t.a.emit(0xF2, 0x0F, 0x10, 0x87) // movsd xmm0, [rdi+b payload]
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	t.a.emit(0x66, 0x0F, 0x2E, 0x87) // ucomisd xmm0, [rdi+c payload]
-	t.a.u32(slot(c) + payloadOff)
+	t.a.disp(slot(c) + payloadOff)
 	t.a.emit(0x0F, 0x94, 0xC0) // sete al
 	t.a.emit(0x0F, 0x9B, 0xC1) // setnp cl: unordered is unequal
 	t.a.emit(0x20, 0xC8)       // and al, cl
@@ -1013,14 +1017,16 @@ func (t *tmpl) truthKinds(b uint16) (truthy, falsy []int, slow int) {
 	falsy = append(falsy, t.a.jLongCond(0x86))                      // jbe
 	t.a.emit(0x48, 0x8D, 0x48, byte(0x100-value.KindObject))        // lea rcx, [rax-KindObject]
 	t.a.emit(0x48, 0x83, 0xF9, value.KindFunction-value.KindObject) // cmp rcx, function less object
-	t.a.emit(0x77, 23)                                              // ja past the object's test
+	past := t.a.label()
+	t.a.emit(0x77, 0) // ja past the object's test
 	t.markTest(b)
 	truthy = append(truthy, t.a.jLongCond(0x84)) // jz
 	falsy = append(falsy, t.a.jLongCond(0x85))   // jnz: an undetectable object
-	t.a.emit(0x48, 0x85, 0xC0)                   // test rax, rax: a Number
+	t.a.patchRel8(past, t.a.label())
+	t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 	slow = t.a.jLongCond(0x85)
 	t.a.emit(0xF2, 0x0F, 0x10, 0x87) // movsd xmm0, [rdi+b payload]
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	t.a.emit(0x66, 0x0F, 0x57, 0xC9)           // xorpd xmm1, xmm1
 	t.a.emit(0x66, 0x0F, 0x2E, 0xC1)           // ucomisd xmm0, xmm1
 	falsy = append(falsy, t.a.jLongCond(0x84)) // je: ±0, and NaN, whose unordered result sets ZF too
@@ -1030,7 +1036,7 @@ func (t *tmpl) truthKinds(b uint16) (truthy, falsy []int, slow int) {
 // markTest sets ZF clear when slot b's object or function is undetectable (docs/81). It uses ECX.
 func (t *tmpl) markTest(b uint16) {
 	t.a.emit(0x8B, 0x8F) // mov ecx, [rdi+b payload]
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	t.a.emit(0xF6, 0x44, 0x0E, value.ObjUndetectableByteOff, value.ObjUndetectableAux) // test byte [rsi+rcx+mark], mark
 }
 
@@ -1039,11 +1045,15 @@ func (t *tmpl) markTest(b uint16) {
 func (t *tmpl) markedKind(b uint16, k byte) {
 	t.a.emit(0x48, 0x8D, 0x48, byte(0x100-value.KindObject))        // lea rcx, [rax-KindObject]
 	t.a.emit(0x48, 0x83, 0xF9, value.KindFunction-value.KindObject) // cmp rcx, function less object
-	t.a.emit(0x77, 18)                                              // ja past
+	other := t.a.label()
+	t.a.emit(0x77, 0) // ja past
 	t.markTest(b)
-	t.a.emit(0x74, 5) // jz past
+	plain := t.a.label()
+	t.a.emit(0x74, 0) // jz past
 	t.a.emit(0xB8)    // mov eax, k
 	t.a.u32(uint32(k))
+	t.a.patchRel8(other, t.a.label())
+	t.a.patchRel8(plain, t.a.label())
 }
 
 // boxValue copies the value of the box whose ref is in EAX to slot a and goes on to the next
@@ -1054,14 +1064,14 @@ func (t *tmpl) boxValue(a uint16, slow *[]int) { t.boxValueOf(a, true, slow) }
 func (t *tmpl) boxValueOf(a uint16, hole bool, slow *[]int) {
 	if hole {
 		t.a.emit(0x48, 0x83, 0xBC, 0x06) // cmp qword [rsi+rax+body], KindMissing
-		t.a.u32(mem.CellHeaderSize)
+		t.a.dispSIB(mem.CellHeaderSize)
 		t.a.emit(value.KindMissing)
 		*slow = append(*slow, t.a.jLongCond(0x84))
 	}
 	t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+body]
-	t.a.u32(mem.CellHeaderSize)
+	t.a.dispSIB(mem.CellHeaderSize)
 	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-	t.a.u32(slot(a))
+	t.a.disp(slot(a))
 	t.fwdOut = true
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1071,7 +1081,7 @@ func (t *tmpl) boxValueOf(a uint16, hole bool, slow *[]int) {
 // kept (0) takes.
 func (t *tmpl) keptUpvals(r uint16) []int {
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+r payload]
-	t.a.u32(slot(r) + payloadOff)
+	t.a.disp(slot(r) + payloadOff)
 	t.a.emit(0x85, 0xC0) // test eax, eax
 	return []int{t.a.jLongCond(0x84)}
 }
@@ -1081,7 +1091,7 @@ func (t *tmpl) keptUpvals(r uint16) []int {
 // It uses rcx.
 func (t *tmpl) barrierFree(b uint16, slow *[]int) {
 	t.a.emit(0x48, 0x8B, 0x8F) // mov rcx, [rdi+b kind]
-	t.a.u32(slot(b))
+	t.a.disp(slot(b))
 	t.a.emit(0x48, 0x83, 0xF9, value.KindNull) // cmp rcx, KindNull: the kinds past it hold refs
 	ref := t.a.jLongCond(0x87)
 	t.a.emit(0x48, 0x83, 0xF9, value.KindString) // cmp rcx, KindString
@@ -1101,14 +1111,14 @@ func (t *tmpl) barrierFree(b uint16, slow *[]int) {
 func (t *tmpl) storeBoxLive(b uint16, hole bool, slow *[]int) {
 	if hole {
 		t.a.emit(0x48, 0x83, 0xBC, 0x06) // cmp qword [rsi+rax+body], KindMissing
-		t.a.u32(mem.CellHeaderSize)
+		t.a.dispSIB(mem.CellHeaderSize)
 		t.a.emit(value.KindMissing)
 		*slow = append(*slow, t.a.jLongCond(0x84))
 	}
 	t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+b]
-	t.a.u32(slot(b))
+	t.a.disp(slot(b))
 	t.a.emit(0x0F, 0x11, 0x84, 0x06) // movups [rsi+rax+body], xmm0
-	t.a.u32(mem.CellHeaderSize)
+	t.a.dispSIB(mem.CellHeaderSize)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 }
@@ -1121,29 +1131,34 @@ func (t *tmpl) storeBoxLive(b uint16, hole bool, slow *[]int) {
 func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	const entries = mem.CellHeaderSize + value.ObjEntriesOff
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b kind], KindObject
-	t.a.u32(slot(b))
+	t.a.disp(slot(b))
 	t.a.emit(value.KindObject)
 	slow := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+b payload]: the receiver
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	if t.shapes {
 		t.shapeRead(a, c, nameIC)
 	}
 	t.a.emit(0x83, 0xBC, 0x06) // cmp dword [rsi+rax+internal], 0
-	t.a.u32(mem.CellHeaderSize + value.ObjInternalOff)
+	t.a.dispSIB(mem.CellHeaderSize + value.ObjInternalOff)
 	t.a.emit(0)
 	slow = append(slow, t.a.jLongCond(0x85))
-	ic := uint32(mem.CellHeaderSize)
-	if e := t.siteIC(); e != 0 {
-		t.a.emit(0xB9) // mov ecx, the site's inline cache entry
-		t.a.u32(e)
+	if e := t.siteIC(); e != 0 && e < 1<<31-mem.CellHeaderSize {
+		t.a.emit(0x8B, 0x8E) // mov ecx, [rsi+the site's inline cache entry]: the cached index
+		t.a.u32(e + mem.CellHeaderSize)
 	} else {
-		t.a.emit(0x8B, 0x8A) // mov ecx, [rdx+nameIC payload]: the per-name cell
-		t.a.u32(nameIC*slotSize + payloadOff)
-		ic += uint32(c) * value.ICEntrySize
+		ic := uint32(mem.CellHeaderSize)
+		if e != 0 {
+			t.a.emit(0xB9) // mov ecx, the site's inline cache entry
+			t.a.u32(e)
+		} else {
+			t.a.emit(0x8B, 0x8A) // mov ecx, [rdx+nameIC payload]: the per-name cell
+			t.a.disp(nameIC*slotSize + payloadOff)
+			ic += uint32(c) * value.ICEntrySize
+		}
+		t.a.emit(0x8B, 0x8C, 0x0E) // mov ecx, [rsi+rcx+ic]: the cached index
+		t.a.dispSIB(ic)
 	}
-	t.a.emit(0x8B, 0x8C, 0x0E) // mov ecx, [rsi+rcx+ic]: the cached index
-	t.a.u32(ic)
 	t.a.emit(0x8D, 0x0C, 0x49) // lea ecx, [rcx+rcx*2]
 	t.a.emit(0x8D, 0x0C, 0xCD) // lea ecx, [rcx*8+entries]: the entry's offset in the cell
 	t.a.u32(entries)
@@ -1151,24 +1166,28 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	slow = append(slow, t.a.jLongCond(0x83))
 	t.a.emit(0x48, 0x8D, 0x44, 0x08, byte(256-entries)) // lea rax, [rax+rcx-entries]: the entry, from the arena
 	t.a.emit(0x8B, 0x8A)                                // mov ecx, [rdx+c payload]: the key
-	t.a.u32(uint32(c)*slotSize + payloadOff)
+	t.a.disp(uint32(c)*slotSize + payloadOff)
 	t.a.emit(0x39, 0x8C, 0x06) // cmp [rsi+rax+name], ecx
-	t.a.u32(entries + value.PropNameOff)
+	t.a.dispSIB(entries + value.PropNameOff)
 	slow = append(slow, t.a.jLongCond(0x85))
-	t.a.emit(0xF7, 0x84, 0x06) // test dword [rsi+rax+flags], accessor|private|deleted
-	t.a.u32(entries + value.PropFlagsOff)
-	t.a.u32(value.PropAccessor | value.PropPrivate | value.PropDeleted)
+	t.a.emit(0xF6, 0x84, 0x06) // test byte [rsi+rax+flags], accessor|private|deleted
+	t.a.dispSIB(entries + value.PropFlagsOff)
+	t.a.emit(byte(value.PropAccessor | value.PropPrivate | value.PropDeleted))
 	slow = append(slow, t.a.jLongCond(0x85))
-	for _, k := range []byte{value.KindBox, value.KindMissing} {
-		t.a.emit(0x48, 0x83, 0xBC, 0x06) // cmp qword [rsi+rax+value kind], k
-		t.a.u32(entries + value.PropValueOff)
-		t.a.emit(k)
-		slow = append(slow, t.a.jLongCond(0x84))
+	// A box or the hole, kinds one bit apart: with the bit set, either is a box.
+	const bit = value.KindBox ^ value.KindMissing
+	if bit&(bit-1) != 0 || value.KindMissing|bit != value.KindBox {
+		panic("amd64: KindBox and KindMissing are not one bit apart")
 	}
+	t.a.emit(0x48, 0x8B, 0x8C, 0x06) // mov rcx, [rsi+rax+value kind]
+	t.a.dispSIB(entries + value.PropValueOff)
+	t.a.emit(0x48, 0x83, 0xC9, bit)           // or rcx, bit
+	t.a.emit(0x48, 0x83, 0xF9, value.KindBox) // cmp rcx, KindBox
+	slow = append(slow, t.a.jLongCond(0x84))
 	t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+value]
-	t.a.u32(entries + value.PropValueOff)
+	t.a.dispSIB(entries + value.PropValueOff)
 	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
-	t.a.u32(slot(a))
+	t.a.disp(slot(a))
 	t.fwdOut = true
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
@@ -1182,14 +1201,14 @@ var fpArith = [4]byte{0x58, 0x5C, 0x59, 0x5E}
 // the rel32 of the jump taken when either does not.
 func (t *tmpl) numbers(b, c uint16) int {
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-	t.a.u32(slot(b))
+	t.a.disp(slot(b))
 	t.a.emit(0x48, 0x0B, 0x87) // or rax, [rdi+c kind]: kind Number is 0
-	t.a.u32(slot(c))
+	t.a.disp(slot(c))
 	slow := t.a.jLongCond(0x85)
 	t.a.emit(0xF2, 0x0F, 0x10, 0x87) // movsd xmm0, [rdi+b payload]
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	t.a.emit(0xF2, 0x0F, 0x10, 0x8F) // movsd xmm1, [rdi+c payload]
-	t.a.u32(slot(c) + payloadOff)
+	t.a.disp(slot(c) + payloadOff)
 	return slow
 }
 
@@ -1215,14 +1234,14 @@ var bitOps = [6][2]byte{{0x21, 0xC8}, {0x09, 0xC8}, {0x31, 0xC8}, {0xD3, 0xE0}, 
 // and for the integer indefinite (NaN, ±Infinity, past the range).
 func (t *tmpl) int32s(b, c uint16) []int {
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b kind]
-	t.a.u32(slot(b))
+	t.a.disp(slot(b))
 	t.a.emit(0x48, 0x0B, 0x87) // or rax, [rdi+c kind]: kind Number is 0
-	t.a.u32(slot(c))
+	t.a.disp(slot(c))
 	slow := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0xF2, 0x48, 0x0F, 0x2C, 0x87) // cvttsd2si rax, [rdi+b payload]
-	t.a.u32(slot(b) + payloadOff)
+	t.a.disp(slot(b) + payloadOff)
 	t.a.emit(0xF2, 0x48, 0x0F, 0x2C, 0x8F) // cvttsd2si rcx, [rdi+c payload]
-	t.a.u32(slot(c) + payloadOff)
+	t.a.disp(slot(c) + payloadOff)
 	t.a.emit(0x49, 0xB8) // mov r8, the integer indefinite
 	t.a.u64(1 << 63)
 	for _, r := range []byte{0xC0, 0xC1} {
@@ -1243,7 +1262,7 @@ func (t *tmpl) int32Result(a uint16, unsigned bool, slow []int) {
 	}
 	t.storeKind(slot(a), value.KindNumber)
 	t.a.emit(0xF2, 0x0F, 0x11, 0x87) // movsd [rdi+a payload], xmm0
-	t.a.u32(slot(a) + payloadOff)
+	t.a.disp(slot(a) + payloadOff)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	t.coldFrom(slow)
@@ -1256,7 +1275,7 @@ func (t *tmpl) numberResult(a uint16, notNumber int) {
 	nan := t.a.jLongCond(0x8A)       // jp
 	t.storeKind(slot(a), value.KindNumber)
 	t.a.emit(0xF2, 0x0F, 0x11, 0x87) // movsd [rdi+a payload], xmm0
-	t.a.u32(slot(a) + payloadOff)
+	t.a.disp(slot(a) + payloadOff)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	t.coldFrom([]int{notNumber, nan})
@@ -1266,11 +1285,11 @@ func (t *tmpl) numberResult(a uint16, notNumber int) {
 // path for when it holds none.
 func (t *tmpl) ctxRef(r uint16) []int {
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+r kind], KindContext
-	t.a.u32(slot(r))
+	t.a.disp(slot(r))
 	t.a.emit(value.KindContext)
 	slow := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+r payload]
-	t.a.u32(slot(r) + payloadOff)
+	t.a.disp(slot(r) + payloadOff)
 	return slow
 }
 
@@ -1278,7 +1297,7 @@ func (t *tmpl) ctxRef(r uint16) []int {
 func (t *tmpl) ctxResult(a uint16) {
 	t.storeKind(slot(a), value.KindContext)
 	t.a.emit(0x48, 0x89, 0x87) // mov [rdi+a payload], rax
-	t.a.u32(slot(a) + payloadOff)
+	t.a.disp(slot(a) + payloadOff)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 }
@@ -1392,7 +1411,7 @@ func (t *tmpl) jumpIf(cc byte) {
 // handoffIfKind hands the instruction off when the slot at s holds kind.
 func (t *tmpl) handoffIfKind(s uint32, kind uint8) {
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+s], kind
-	t.a.u32(s)
+	t.a.disp(s)
 	t.a.emit(kind)
 	t.a.emit(0x75, jitcore.HandoffLen) // jne past the handoff
 	t.handoff()
@@ -1409,7 +1428,7 @@ func HandoffTemplate() Template {
 // handoffUnlessKind hands the instruction off unless the slot at s holds kind.
 func (t *tmpl) handoffUnlessKind(s uint32, kind uint8) {
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+s], kind
-	t.a.u32(s)
+	t.a.disp(s)
 	t.a.emit(kind)
 	t.a.emit(0x74, jitcore.HandoffLen) // je past the handoff
 	t.handoff()
@@ -1439,14 +1458,14 @@ func (t *tmpl) returned() {
 // copy16 copies the 16-byte slot at [base+from] (0x87 RDI, 0x82 RDX) to the window slot at to.
 func (t *tmpl) copy16(base byte, from, to uint32) {
 	t.a.emit(0xF3, 0x0F, 0x6F, base) // movdqu xmm0, [base+from]
-	t.a.u32(from)
+	t.a.disp(from)
 	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+to], xmm0
-	t.a.u32(to)
+	t.a.disp(to)
 }
 
 func (t *tmpl) storeImm(disp uint32, imm uint32) {
 	t.a.emit(0x48, 0xC7, 0x87) // mov qword [rdi+disp], imm32
-	t.a.u32(disp)
+	t.a.disp(disp)
 	t.a.u32(imm)
 }
 
@@ -1469,16 +1488,21 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 	// the miss path, which the call kernel takes with R12 the cache.
 	fn := slot(base + 1)
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+fn], KindFunction
-	t.a.u32(fn)
+	t.a.disp(fn)
 	t.a.emit(value.KindFunction)
 	miss := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+fn+8]: its ref
-	t.a.u32(fn + 8)
+	t.a.disp(fn + 8)
 	t.a.emit(0x8B, 0x44, 0x06, mem.CellHeaderSize+value.ObjFlagsOff) // mov eax, [rsi+rax+flags]
 	t.a.emit(0xC1, 0xE8, value.ObjFuncIDShift)                       // shr eax, the id's shift: the id plus one
-	t.a.emit(0xB9)                                                   // mov ecx, the cache
-	t.a.u32(t.callSite)
-	t.a.emit(0x3B, 0x04, 0x0E) // cmp eax, [rsi+rcx]
+	if t.callSite < 1<<31 {
+		t.a.emit(0x3B, 0x86) // cmp eax, [rsi+the cache]
+		t.a.u32(t.callSite)
+	} else {
+		t.a.emit(0xB9) // mov ecx, the cache
+		t.a.u32(t.callSite)
+		t.a.emit(0x3B, 0x04, 0x0E) // cmp eax, [rsi+rcx]
+	}
 	miss = append(miss, t.a.jLongCond(0x85))
 	t.a.emit(0xC1, 0xE0, mem.FnTabEntryShift)                        // shl eax, FnTabEntryShift
 	t.a.emit(0x03, 0x46, mem.HdrFnTable)                             // add eax, [rsi+HdrFnTable]
@@ -1499,10 +1523,23 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 
 // outSlotTo copies the out slot (mem.OutSlot(0)), where a call's result comes back, to slot dst.
 func (t *tmpl) outSlotTo(dst uint16) {
+	t.outSlotLoad()
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+dst], xmm0
+	t.a.disp(slot(dst))
+}
+
+// landingOutSlotTo is outSlotTo in its 18 bytes whatever dst, for a getter's landing, which the kernel
+// finds by its size (jitcore.GetterLanding).
+func (t *tmpl) landingOutSlotTo(dst uint16) {
+	t.outSlotLoad()
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+dst], xmm0
+	t.a.u32(slot(dst))
+}
+
+// outSlotLoad loads the out slot into XMM0, through RCX.
+func (t *tmpl) outSlotLoad() {
 	t.a.emit(0x48, 0x8B, 0x4E, byte(mem.HdrStackSP))                  // mov rcx, [rsi+HdrStackSP]
 	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
-	t.a.emit(0xF3, 0x0F, 0x7F, 0x87)                                  // movdqu [rdi+dst], xmm0
-	t.a.u32(slot(dst))
 }
 
 // construct constructs the function in slot base+1 with the argc slots after it, its result into slot
@@ -1512,7 +1549,11 @@ func (t *tmpl) outSlotTo(dst uint16) {
 // the executor returned.
 func (t *tmpl) construct(dst, base, argc uint16) {
 	ok := t.enter(jitcore.HandConstruct, jitcore.Ops(dst, base, argc, 0))
-	t.copy16(0x87, slot(base), slot(dst))
+	// The landing, which the kernel finds by its size: the copy in its 16 bytes whatever the slots.
+	t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+base]
+	t.a.u32(slot(base))
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+dst], xmm0
+	t.a.u32(slot(dst))
 	t.a.emit(0xEB, 0) // jmp past the construct
 	landed := len(t.a.buf)
 	t.handoff()
@@ -1526,7 +1567,7 @@ func (t *tmpl) construct(dst, base, argc uint16) {
 	instance := len(t.a.buf)
 	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
 	t.a.emit(0xF3, 0x0F, 0x7F, 0x87)                                  // movdqu [rdi+dst], xmm0
-	t.a.u32(slot(dst))
+	t.a.disp(slot(dst))
 	t.a.emit(0xEB, 0) // jmp past it
 	end := len(t.a.buf)
 	t.a.buf[instance-1] = byte(end - instance)
@@ -1546,7 +1587,7 @@ func (t *tmpl) superBind(a, this uint16) {
 	keep := len(t.a.buf)
 	t.a.emit(0xF3, 0x0F, 0x6F, 0x44, 0x0E, byte(mem.FrameHeaderSize)) // movdqu xmm0, [rsi+rcx+frameHeaderSize]
 	t.a.emit(0xF3, 0x0F, 0x7F, 0x87)                                  // movdqu [rdi+a], xmm0
-	t.a.u32(slot(a))
+	t.a.disp(slot(a))
 	t.a.buf[keep-1] = byte(len(t.a.buf) - keep)
 	t.copy16(0x87, slot(a), slot(this))
 }
@@ -1568,7 +1609,7 @@ func (t *tmpl) call(k jitcore.HandKernel, ops uint64) {
 // result from the out slot into slot dst.
 func (t *tmpl) callLanding(k jitcore.HandKernel, ops uint64, dst uint16) {
 	ok := t.enter(k, ops)
-	t.outSlotTo(dst)
+	t.landingOutSlotTo(dst)
 	t.a.emit(0xEB, jitcore.HandoffLen) // jmp past the handoff
 	t.handoff()
 	t.a.patchRel32At(ok, len(t.a.buf))
@@ -1594,9 +1635,9 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 		return ok
 	}
 	t.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+HdrJitCore]
-	t.a.u32(uint32(mem.HdrJitCore))
+	t.a.disp(uint32(mem.HdrJitCore))
 	t.a.emit(0xFF, 0xA0) // jmp [rax+8*index]
-	t.a.u32(uint32(8 * jitcore.HandIndex(k)))
+	t.a.disp(uint32(8 * jitcore.HandIndex(k)))
 	return ok
 }
 
@@ -1688,9 +1729,9 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 	if b.Context != 0 {
 		// RAX: the birth. The FuncCell keeps the context.
 		t.a.emit(0x8B, 0x8F) // mov ecx, [rdi+ctx payload]
-		t.a.u32(slot(b.Context-1) + payloadOff)
+		t.a.disp(slot(b.Context-1) + payloadOff)
 		t.a.emit(0x89, 0x8C, 0x06) // mov [rsi+rax+the FuncCell's upvalues], ecx
-		t.a.u32(birthObjTotal + mem.CellHeaderSize + value.FuncUpvalsOff)
+		t.a.dispSIB(birthObjTotal + mem.CellHeaderSize + value.FuncUpvalsOff)
 	}
 	if len(b.Captures) == 0 {
 		t.t.Code = t.a.buf
@@ -1701,11 +1742,11 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 	t.a.emit(0x48, 0xB9) // mov rcx, the array's header: its box count in Aux
 	t.a.u64(uint64(value.TagUpvals) | uint64(len(b.Captures))<<16 | uint64(upTotal)<<32)
 	t.a.emit(0x48, 0x89, 0x8C, 0x06) // mov [rsi+rax+up], rcx
-	t.a.u32(up)
+	t.a.dispSIB(up)
 	t.a.emit(0x8D, 0x88) // lea ecx, [rax+up]
-	t.a.u32(up)
+	t.a.disp(up)
 	t.a.emit(0x89, 0x8C, 0x06) // mov [rsi+rax+the FuncCell's upvalues], ecx
-	t.a.u32(birthObjTotal + mem.CellHeaderSize + value.FuncUpvalsOff)
+	t.a.dispSIB(birthObjTotal + mem.CellHeaderSize + value.FuncUpvalsOff)
 	box := up + upTotal
 	parent := false
 	for i, c := range b.Captures {
@@ -1715,28 +1756,28 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 			t.a.emit(0x48, 0xB9) // mov rcx, the box's header
 			t.a.u64(uint64(value.TagValueBox) | uint64(birthBoxTotal)<<32)
 			t.a.emit(0x48, 0x89, 0x8C, 0x06) // mov [rsi+rax+box], rcx
-			t.a.u32(box)
+			t.a.dispSIB(box)
 			t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+index]
-			t.a.u32(slot(c.Index))
+			t.a.disp(slot(c.Index))
 			t.a.emit(0xF3, 0x0F, 0x7F, 0x84, 0x06) // movdqu [rsi+rax+box+8], xmm0
-			t.a.u32(box + mem.CellHeaderSize)
+			t.a.dispSIB(box + mem.CellHeaderSize)
 			t.a.emit(0x8D, 0x88) // lea ecx, [rax+box]
-			t.a.u32(box)
+			t.a.disp(box)
 			box += birthBoxTotal
 		case c.FromParentLocal:
 			t.a.emit(0x8B, 0x8F) // mov ecx, [rdi+index+8]: the box in the register
-			t.a.u32(slot(c.Index) + payloadOff)
+			t.a.disp(slot(c.Index) + payloadOff)
 		default:
 			if !parent {
 				// The running function's upvalue array: its object, its FuncCell, the array.
 				t.a.emit(0x44, 0x8B, 0x87) // mov r8d, [rdi+fnObj+8]
-				t.a.u32(slot(b.FnObj) + payloadOff)
+				t.a.disp(slot(b.FnObj) + payloadOff)
 				t.a.emit(0x46, 0x8B, 0x44, 0x06, byte(mem.CellHeaderSize+value.ObjInternalOff)) // mov r8d, [rsi+r8+internal]
 				t.a.emit(0x46, 0x8B, 0x44, 0x06, byte(mem.CellHeaderSize+value.FuncUpvalsOff))  // mov r8d, [rsi+r8+upvals]
 				parent = true
 			}
 			t.a.emit(0x42, 0x8B, 0x8C, 0x06) // mov ecx, [rsi+r8+8+4*index]
-			t.a.u32(mem.CellHeaderSize + 4*uint32(c.Index))
+			t.a.dispSIB(mem.CellHeaderSize + 4*uint32(c.Index))
 		}
 		if i%2 == 0 && i == len(b.Captures)-1 {
 			// The last of an odd count: as a word, which zeroes the padding slot the collector reads.
@@ -1786,11 +1827,11 @@ func (t *tmpl) patchCases(i int) {
 // switchChain is EmitSwitch into t, which is empty.
 func (t *tmpl) switchChain(disc, temp uint16, values []int16) (Template, bool) {
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+disc kind]
-	t.a.u32(slot(disc))
+	t.a.disp(slot(disc))
 	t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 	t.caseBranch(t.a.jLongCond(0x85), -1)
 	t.a.emit(0xF2, 0x0F, 0x10, 0x87) // movsd xmm0, [rdi+disc payload]
-	t.a.u32(slot(disc) + payloadOff)
+	t.a.disp(slot(disc) + payloadOff)
 	t.a.emit(0xF2, 0x0F, 0x2C, 0xC0)      // cvttsd2si eax, xmm0
 	t.a.emit(0x0F, 0x57, 0xC9)            // xorps xmm1, xmm1
 	t.a.emit(0xF2, 0x0F, 0x2A, 0xC8)      // cvtsi2sd xmm1, eax
@@ -1800,10 +1841,10 @@ func (t *tmpl) switchChain(disc, temp uint16, values []int16) (Template, bool) {
 	// From here EAX is disc's value, and the equal case's value when there is one.
 	t.storeKind(slot(temp), value.KindNumber)
 	t.a.emit(0xF2, 0x0F, 0x11, 0x8F) // movsd [rdi+temp payload], xmm1
-	t.a.u32(slot(temp) + payloadOff)
+	t.a.disp(slot(temp) + payloadOff)
 	if lo, hi, ok := switchSpan(values); ok {
 		t.a.emit(0x8D, 0x88) // lea ecx, [rax-lo]
-		t.a.u32(uint32(-lo))
+		t.a.disp(uint32(-lo))
 		t.a.emit(0x81, 0xF9) // cmp ecx, hi-lo
 		t.a.u32(uint32(hi - lo))
 		t.caseBranch(t.a.jLongCond(0x87), -1) // ja: past the table
@@ -1831,7 +1872,7 @@ func (t *tmpl) switchChain(disc, temp uint16, values []int16) (Template, bool) {
 	t.a.emit(0x48, 0xB8) // mov rax, the last value's bits
 	t.a.u64(math.Float64bits(float64(values[len(values)-1])))
 	t.a.emit(0x48, 0x89, 0x87) // mov [rdi+temp payload], rax
-	t.a.u32(slot(temp) + payloadOff)
+	t.a.disp(slot(temp) + payloadOff)
 	t.a.emit(0xE9)
 	t.edge(EdgeToNext)
 	for i := range values {

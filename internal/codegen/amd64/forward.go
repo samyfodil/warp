@@ -67,7 +67,7 @@ func (b *TemplateBuf) Forwards() (value, boolean bool, reload int) {
 func (t *tmpl) copyFwd(base byte, from, to uint32, in bool) {
 	if in {
 		t.a.emit(0xF3, 0x0F, 0x7F, 0x87) // movdqu [rdi+to], xmm0
-		t.a.u32(to)
+		t.a.disp(to)
 	} else {
 		t.copy16(base, from, to)
 	}
@@ -86,9 +86,9 @@ func (t *tmpl) fwdTail(a uint16) {
 	// Two loads, not a MOVDQU: a kernel or a step has just stored the slot's words one by one, and a
 	// load spanning two stores waits for them to retire instead of taking their data.
 	t.a.emit(0xF3, 0x0F, 0x7E, 0x87) // movq xmm0, [rdi+a kind]
-	t.a.u32(slot(a))
+	t.a.disp(slot(a))
 	t.a.emit(0x0F, 0x16, 0x87) // movhps xmm0, [rdi+a payload]
-	t.a.u32(slot(a) + payloadOff)
+	t.a.disp(slot(a) + payloadOff)
 }
 
 // FwdReload is code that loads slot r into XMM0, or a Boolean's payload into EAX with isBool, as the
@@ -115,5 +115,5 @@ func (t *tmpl) boolTail(a uint16) {
 	}
 	t.reload = len(t.a.buf)
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+a payload]
-	t.a.u32(slot(a) + payloadOff)
+	t.a.disp(slot(a) + payloadOff)
 }

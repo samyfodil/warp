@@ -29,8 +29,8 @@ func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, s *pySlow) {
 	t.a.emit32(0x6B11017F) // cmp w11, w17
 	s.conds = append(s.conds, t.a.bCond(condHS))
 	t.a.ldrX(15, regArena, mem.HdrPrefixLimit)
-	t.a.cmpXImm(15, 0)
-	s.conds = append(s.conds, t.a.bCond(condEQ))
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(cbzX(15))
 	for i, total := range totals {
 		if h, ok := pyFreeHead(total); ok {
 			t.a.ldrW(regs[i], 16, h)

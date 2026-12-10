@@ -392,9 +392,15 @@ func (t *tmpl) pyBothInt() (notInt []int) {
 // equal.
 func (t *tmpl) pySmall(s *pySlow) {
 	t.a.emit32(0xCA000000 | 13<<16 | 1<<10 | 13<<5 | 14) // eor x14, x13, x13, lsl #1
-	t.a.cmpXImm(14, 0)
-	s.conds = append(s.conds, t.a.bCond(condMI))
+	s.tbs = append(s.tbs, len(t.a.buf))
+	t.a.emit32(tbnzSign(14))
 }
+
+// tbnzSign is TBNZ X r, #63: a branch taken when X r is negative.
+func tbnzSign(r byte) uint32 { return 0x37000000 | 1<<31 | 31<<19 | uint32(r) }
+
+// cbzX is CBZ X r.
+func cbzX(r byte) uint32 { return 0xB4000000 | uint32(r) }
 
 // pyToDouble loads the number of kind X kind and payload X payload into D d: a float's bits, or an
 // int as float(int) converts it; any other kind joins slow.
@@ -598,10 +604,10 @@ func (t *tmpl) pyStrEq(s *pySlow) (notStr []int) {
 	t.a.movz(13, 1, 0)
 	t.a.emit32(0xEB00001F | 12<<16 | 11<<5) // cmp x11, x12
 	equal := []int{t.a.bCond(condEQ)}
-	t.a.cmpXImm(11, 0)
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	t.a.cmpXImm(12, 0)
-	s.conds = append(s.conds, t.a.bCond(condEQ))
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(cbzX(11))
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(cbzX(12))
 	t.a.addX(11, regArena, 11)
 	t.a.addX(12, regArena, 12)
 	t.a.ldrW(9, 11, mem.CellHeaderSize)
@@ -621,8 +627,8 @@ func (t *tmpl) pyStrEq(s *pySlow) (notStr []int) {
 	t.a.patchBUncond(t.a.bUncond(), words)
 	t.a.patchBCond(tail, len(t.a.buf))
 	byteLoop := len(t.a.buf)
-	t.a.cmpXImm(9, 0)
-	equal = append(equal, t.a.bCond(condEQ))
+	equal = append(equal, len(t.a.buf))
+	t.a.emit32(cbzX(9))
 	t.a.emit32(0x38401400 | 11<<5 | 14)     // ldrb w14, [x11], #1
 	t.a.emit32(0x38401400 | 12<<5 | 15)     // ldrb w15, [x12], #1
 	t.a.emit32(0xEB00001F | 15<<16 | 14<<5) // cmp x14, x15
@@ -777,18 +783,18 @@ func (t *tmpl) pyContainsStr(a, b, c uint16) {
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	t.a.cmpXImm(10, value.KindString)
 	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.cmpXImm(11, 0)
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	t.a.cmpXImm(12, 0)
-	s.conds = append(s.conds, t.a.bCond(condEQ))
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(cbzX(11))
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(cbzX(12))
 	t.a.addX(11, regArena, 11)
 	t.a.addX(12, regArena, 12)
 	t.a.ldrW(9, 11, mem.CellHeaderSize)
 	t.a.ldrW(10, 12, mem.CellHeaderSize)
 	t.a.emit32(0x91000000 | (mem.CellHeaderSize+mem.StringHeaderSize)<<10 | 11<<5 | 11) // add x11, x11, #bytes
 	t.a.emit32(0x91000000 | (mem.CellHeaderSize+mem.StringHeaderSize)<<10 | 12<<5 | 12) // add x12, x12, #bytes
-	t.a.cmpXImm(9, 0)
-	empty := t.a.bCond(condEQ)
+	empty := len(t.a.buf)
+	t.a.emit32(cbzX(9))
 	// X10 counts the offsets past the one X12 is at where the needle still fits.
 	t.a.emit32(0xEB000000 | 9<<16 | 10<<5 | 10) // subs x10, x10, x9
 	missing := []int{t.a.bCond(condLO)}
@@ -840,8 +846,8 @@ func (t *tmpl) pyTruth(b uint16, s *pySlow, held bool) (intLike, falsy []int) {
 	// A str is true when it has bytes (its length in X11); the null ref reads as "" (ReadString).
 	t.a.cmpXImm(9, value.KindString)
 	notStr := t.a.bCond(condNE)
-	t.a.cmpXImm(11, 0)
-	falsy = append(falsy, t.a.bCond(condEQ))
+	falsy = append(falsy, len(t.a.buf))
+	t.a.emit32(cbzX(11))
 	t.a.addX(14, regArena, 11)
 	t.a.ldrW(11, 14, mem.CellHeaderSize)
 	intLike = append(intLike, t.a.bCond(condAL))
@@ -1791,8 +1797,8 @@ func (t *tmpl) pyBits(op bytecode.Op, a, b, c uint16) {
 	case bytecode.OpPyXor:
 		t.a.emit32(0xCA000000 | 12<<16 | 11<<5 | 13) // eor x13, x11, x12
 	case bytecode.OpPyRShift:
-		t.a.cmpXImm(12, 0)
-		s.conds = append(s.conds, t.a.bCond(condMI))
+		s.tbs = append(s.tbs, len(t.a.buf))
+		t.a.emit32(tbnzSign(12))
 		t.a.movz(14, 63, 0)
 		t.a.cmpXImm(12, 63)
 		t.a.emit32(0x9A800000 | 14<<16 | 0xB<<12 | 12<<5 | 14) // csel x14, x12, x14, lt
