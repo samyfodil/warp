@@ -97,6 +97,19 @@ func patchSite(code []byte, at int, off uint32) { amd64.PatchSite(code, at, off)
 // patchEdge points the rel32 at code[at:] to code[target:].
 func patchEdge(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }
 
+// nextJmp is a jump to the next instruction, its rel32 at nextJmpEdge: a template's last code when
+// it ends its fast path, and what ends its cold part in the island.
+var nextJmp = [...]byte{0xE9, 0, 0, 0, 0}
+
+const nextJmpEdge = 1
+
+// patchCold points the rel32 at code[at:], of a jump to a template's cold part, to code[target:]; a
+// rel32 reaches any.
+func patchCold(code []byte, at, target int) bool {
+	amd64.PatchRel32(code, at, target)
+	return true
+}
+
 // patchEntryJump overwrites the first five bytes of code with a JMP rel32 to code[target:].
 func patchEntryJump(code []byte, target int) {
 	code[0] = 0xE9

@@ -101,6 +101,22 @@ func patchEdge(code []byte, at, target int) {
 	binary.LittleEndian.PutUint32(code[at:], 0x14000000|uint32((target-at)/4)&0x03FFFFFF)
 }
 
+// nextJmp is a branch to the next instruction, patched at nextJmpEdge: a template's last code when it
+// ends its fast path, and what ends its cold part in the island.
+var nextJmp = [...]byte{0, 0, 0, 0x14}
+
+const nextJmpEdge = 0
+
+// patchCold points the B.cond, CBZ or CBNZ at code[at:], a branch to a template's cold part, to
+// code[target:], false when that is past its 19-bit reach.
+func patchCold(code []byte, at, target int) bool {
+	if d := target - at; d >= 1<<20 || d < -1<<20 {
+		return false
+	}
+	arm64.PatchCbnz(code, at, target) // the three keep their offset alike
+	return true
+}
+
 // patchSkip overwrites the instruction at code[at:] with a B to code[target:].
 func patchSkip(code []byte, at, target int) { patchEdge(code, at, target) }
 

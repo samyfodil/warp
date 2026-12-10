@@ -216,7 +216,8 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 	}
 	p := &m.art.Funcs[idx-int(m.fnBase)]
 	f := &shared.Fn{Code: cf, NumRegs: l.NumRegs, Metas: uint16(l.FrameSlots) - l.NumRegs,
-		NeedsNewTarget: l.NeedsNewTarget, Offsets: l.Offsets, Slots: frameSlots(p), Sites: sites, CallSites: calls,
+		NeedsNewTarget: l.NeedsNewTarget, Offsets: l.Offsets, ColdOffs: l.ColdOffs, ColdPCs: l.ColdPCs, Slots: frameSlots(p),
+		Sites: sites, CallSites: calls,
 		Plain:  !p.IsClassCtor && !p.IsGenerator && !p.IsAsync && !p.UsesArguments && !p.HasRest,
 		Strict: p.Strict, Params: p.NumParams}
 	vm.nat.Install(idx, f)

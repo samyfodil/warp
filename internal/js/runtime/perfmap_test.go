@@ -5,6 +5,7 @@ package runtime
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,7 +15,8 @@ import (
 
 // TestPerfMap: a VM WithPerfMap names each function's baseline code in /tmp/perf-PID.map, its
 // address and size those of the installed code, its line that of its first instruction, writes its op
-// mix to /tmp/perf-PID.ops and its instructions' code offsets to /tmp/perf-PID.pcs.
+// mix to /tmp/perf-PID.ops and its instructions' code offsets, and their cold parts', to
+// /tmp/perf-PID.pcs.
 func TestPerfMap(t *testing.T) {
 	skipWithoutTmp(t)
 	src := "function hotPerfMapFn(n) {\n  return n + 1;\n}\nasync function hotPerfMapAsync() { return 1 }\nhotPerfMapAsync(); hotPerfMapFn(41)"
@@ -48,11 +50,11 @@ func TestPerfMap(t *testing.T) {
 	if want := f[len(f)-1] + " b "; !strings.Contains(string(ops), want) || !strings.Contains(string(ops), "ADD:1") {
 		t.Fatalf("no op mix %q in:\n%s", want, ops)
 	}
-	checkPerfMapPCs(t, f[0], f[1], f[len(f)-1], "-", "ADD")
+	checkPerfMapPCs(t, f[0], f[1], f[len(f)-1], "-", "ADD", "ADD")
 	for l := range strings.SplitSeq(string(m), "\n") {
 		if strings.Contains(l, "js:b:hotPerfMapAsync test.js:4 #") {
 			f = strings.Fields(l)
-			checkPerfMapPCs(t, f[0], f[1], f[len(f)-1], "async", "RETURN")
+			checkPerfMapPCs(t, f[0], f[1], f[len(f)-1], "async", "RETURN", "")
 			return
 		}
 	}
@@ -69,8 +71,10 @@ func skipWithoutTmp(t *testing.T) {
 }
 
 // checkPerfMapPCs checks /tmp/perf-PID.pcs has the line of the code at addr of size bytes, function
-// #idx's, with kinds: its ranges ascending within the code, op among them, and the baseline code's end.
-func checkPerfMapPCs(t *testing.T, addr, size, idx, kinds, op string) {
+// #idx's, with kinds: its ranges ascending within the code, op among them, and the baseline code's end;
+// then, after "cold", its instructions' cold parts ascending within the code, each named by its
+// instruction and op, with one of op cold (none: "").
+func checkPerfMapPCs(t *testing.T, addr, size, idx, kinds, op, cold string) {
 	t.Helper()
 	pcs, err := os.ReadFile(fmt.Sprintf("/tmp/perf-%d.pcs", os.Getpid()))
 	if err != nil {
@@ -86,8 +90,12 @@ func checkPerfMapPCs(t *testing.T, addr, size, idx, kinds, op string) {
 		t.Fatalf("no line %s %s %s b %s in:\n%s", addr, size, idx, kinds, pcs)
 	}
 	n, _ := strconv.ParseUint(size, 16, 64)
+	instrs, parts := f[5:], []string(nil)
+	if i := slices.Index(instrs, "cold"); i >= 0 {
+		instrs, parts = instrs[:i], instrs[i+1:]
+	}
 	last, sawOp, sawEnd := int64(-1), false, false
-	for i, r := range f[5:] {
+	for i, r := range instrs {
 		p := strings.Split(r, ":")
 		off, err := strconv.ParseInt(p[0], 16, 64)
 		if len(p) != 3 || err != nil || off < last || off > int64(n) {
@@ -96,12 +104,27 @@ func checkPerfMapPCs(t *testing.T, addr, size, idx, kinds, op string) {
 		last = off
 		sawOp = sawOp || p[2] == op
 		if p[1] == "-1" {
-			sawEnd = p[2] == "END" && i == len(f)-6
+			sawEnd = p[2] == "END" && i == len(instrs)-1
 		} else if p[1] != strconv.Itoa(i) {
 			t.Fatalf("range %q is not instruction %d's", r, i)
 		}
 	}
 	if !sawOp || !sawEnd {
 		t.Fatalf("no %s or no end in %v", op, f)
+	}
+	last, sawCold := -1, cold == ""
+	for _, r := range parts {
+		p := strings.Split(r, ":")
+		off, err := strconv.ParseInt(p[0], 16, 64)
+		pc, perr := strconv.Atoi(p[1])
+		if len(p) != 3 || err != nil || perr != nil || off <= last || off >= int64(n) || pc < 0 || pc >= len(instrs)-1 ||
+			!strings.HasSuffix(instrs[pc], ":"+p[2]) {
+			t.Fatalf("cold part %q after offset %d in %v", r, last, f)
+		}
+		last = off
+		sawCold = sawCold || p[2] == cold
+	}
+	if !sawCold {
+		t.Fatalf("no cold part of %s in %v", cold, f)
 	}
 }

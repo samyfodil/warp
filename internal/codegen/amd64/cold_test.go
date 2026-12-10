@@ -1,0 +1,146 @@
+//go:build amd64
+
+package amd64
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/jitcore"
+	"github.com/samyfodil/warp/internal/value"
+	"golang.org/x/arch/x86/x86asm"
+)
+
+// TestColdParts: the linker places a template's cold part (TemplateBuf.Cold) apart from the rest of its
+// code, which is sound only when the code before the part ends in an unconditional jump and reaches
+// it through the rel32 jumps Cold names alone, all to its start; when the part holds the template's
+// exits and its forwarded result's reload; and when nothing in the part reaches back before it. Every
+// op's templates, with and without shapes, reading their operands from the forward registers or not
+// and forwarding their result or not, and the comparisons with a constant, are decoded and checked.
+func TestColdParts(t *testing.T) {
+	u := jitcore.Unit{NameIC: 5, GlobalCache: 6, FnMeta: 7, ForOfTable: 8, IterScratch: 9, TypeofTable: 10, FoldTable: 11,
+		PushTable: 12, WideConsts: 200}
+	var b TemplateBuf
+	split := map[bytecode.Op]bool{}
+	check := func(name string, op bytecode.Op, emit func() (Template, bool)) {
+		b.DropKernels(0)
+		b.KernelsAt(0)
+		tp, ok := emit()
+		cold, refs := b.Cold()
+		if !ok || cold == 0 {
+			return
+		}
+		split[op] = true
+		_, _, reload := b.Forwards()
+		if err := checkCold(tp, cold, refs, reload, b.Kernels()); err != nil {
+			t.Errorf("%s: %v\n% x", name, err, tp.Code)
+		}
+	}
+	for _, shapes := range []bool{false, true} {
+		b.SetShapes(shapes)
+		for op := range bytecode.Op(bytecode.NumOps) {
+			for _, o := range [][4]uint16{{1, 2, 3, 0}, {1, 2, 3, 1}, {1, 2, 1, 0}, {1, 2, 2, 0}, {1, 2, 0, 3}} {
+				for _, f := range []struct {
+					in           uint8
+					isBool, tail bool
+				}{{0, false, false}, {0, false, true}, {ForwardIn(op), false, false}, {ForwardIn(op), false, true},
+					{ForwardBoolIn(op), true, false}, {ForwardBoolIn(op), true, true}} {
+					name := fmt.Sprintf("%v %v shapes %v in %d bool %v tail %v", op, o, shapes, f.in, f.isBool, f.tail)
+					check(name, op, func() (Template, bool) {
+						if f.in == 0 && !f.tail {
+							return b.Template(op, o[0], o[1], o[2], o[3], 20, u)
+						}
+						return b.ForwardTemplate(op, o[0], o[1], o[2], o[3], 20, u, f.in, f.isBool, f.tail)
+					})
+				}
+			}
+		}
+	}
+	for _, op := range []bytecode.Op{bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpJumpIfStrictEq, bytecode.OpJumpIfStrictNeq} {
+		for _, kc := range []Const{{Kind: value.KindUndefined}, {Kind: value.KindNull}, {Kind: value.KindBool, Payload: 1},
+			{Kind: value.KindNumber}, {Kind: value.KindNumber, Payload: math.Float64bits(3)},
+			{Kind: value.KindNumber, Payload: math.Float64bits(math.NaN())}} {
+			check(fmt.Sprintf("%v with %v", op, kc), op, func() (Template, bool) { return b.ConstEq(op, 1, 2, 3, 2, kc) })
+		}
+	}
+	for _, op := range []bytecode.Op{bytecode.OpGetProp, bytecode.OpGetGlobal, bytecode.OpGetBox, bytecode.OpGetUpval,
+		bytecode.OpSetBox, bytecode.OpGetCtx, bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpJumpIfStrictEq,
+		bytecode.OpJumpIfStrictNeq, bytecode.OpJumpIfTrue, bytecode.OpJumpIfFalse, bytecode.OpAdd, bytecode.OpInc,
+		bytecode.OpNeg, bytecode.OpBitAnd, bytecode.OpBitNot} {
+		if !split[op] {
+			t.Errorf("%v: no cold part", op)
+		}
+	}
+}
+
+func checkCold(tp Template, cold int, refs []int, reload int, kernels []KernelRef) error {
+	if tp.Resume != 0 || len(tp.HostCalls) != 0 {
+		return fmt.Errorf("a template that resumes a call is linked whole")
+	}
+	for _, x := range tp.Exits {
+		if x < cold {
+			return fmt.Errorf("exit %d before the cold part %d", x, cold)
+		}
+	}
+	if reload != 0 && reload < cold {
+		return fmt.Errorf("reload %d before the cold part %d", reload, cold)
+	}
+	// The rel32s the linker patches, whose jumps go out of the template.
+	out := map[int]bool{}
+	for _, e := range tp.Edges {
+		out[e.Off] = true
+	}
+	for _, k := range kernels {
+		out[int(k.At)] = true
+	}
+	seen := map[int]bool{}
+	ends := false
+	for at := 0; at < len(tp.Code); {
+		in, err := x86asm.Decode(tp.Code[at:], 64)
+		if err != nil {
+			return fmt.Errorf("decode at %d: %v", at, err)
+		}
+		next := at + in.Len
+		if at < cold && next > cold {
+			return fmt.Errorf("the cold part %d starts inside the instruction at %d", cold, at)
+		}
+		if next == cold {
+			ends = in.Op == x86asm.JMP || in.Op == x86asm.RET
+		}
+		if site := at + in.PCRelOff; in.PCRel != 0 && !out[site] {
+			var disp int
+			for _, a := range in.Args {
+				switch a := a.(type) {
+				case x86asm.Rel:
+					disp = int(a)
+				case x86asm.Mem:
+					if a.Base == x86asm.RIP {
+						disp = int(a.Disp)
+					}
+				}
+			}
+			switch target := next + disp; {
+			case at < cold && target >= cold:
+				if !slices.Contains(refs, site) || target != cold || in.PCRel != 4 {
+					return fmt.Errorf("%v at %d reaches %d in the cold part but not as a jump Cold names", in, at, target)
+				}
+				seen[site] = true
+			case at >= cold && target < cold:
+				return fmt.Errorf("%v at %d in the cold part reaches back to %d", in, at, target)
+			}
+		}
+		at = next
+	}
+	if !ends {
+		return fmt.Errorf("the code before the cold part %d does not end in a jump", cold)
+	}
+	for _, r := range refs {
+		if !seen[r] {
+			return fmt.Errorf("Cold names %d, no jump to the part", r)
+		}
+	}
+	return nil
+}

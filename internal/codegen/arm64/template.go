@@ -375,7 +375,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchBUncond(store, len(t.a.buf))
 		t.boolResult(a)
 		t.edge(EdgeToNext)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandStrictEq, jitcore.Ops(a, b, c, uint8(op-bytecode.OpStrictEq)))
 		t.fwdTail(a)
 	case bytecode.OpJumpIfStrictEq, bytecode.OpJumpIfStrictNeq:
@@ -397,7 +397,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		} else {
 			t.edge(EdgeToNext)
 		}
-		t.patchAll(slow)
+		t.coldFrom(slow) // a different kind, as warm as the same one, stays
 		t.call(jitcore.HandStrictEq, jitcore.Ops(0, b, c, 2))
 		cb := uint32(0xB4000000) // cbz x9: unequal
 		if neq {
@@ -413,7 +413,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		slow = append(slow, t.a.bCond(condNE))
 		t.ldrWAt(9, regWindow, t.slot(b)+payloadOff)
 		t.boxValueOf(a, c&2 == 0, &slow)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandGetBox, jitcore.Ops(a, b, 0, 0))
 		t.fwdTail(a)
 	case bytecode.OpSetBox:
@@ -429,7 +429,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit32(0x3DC00000 | t.slot(b)/16<<10 | regWindow<<5)       // ldr q0, [x0, b]
 		t.a.emit32(0x3C800000 | uint32(mem.CellHeaderSize)<<12 | 9<<5) // stur q0, [x9, body]
 		t.edge(EdgeToNext)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandSetBox, jitcore.Ops(a, b, 0, 0))
 	case bytecode.OpGetUpval:
 		// Upvalue b's box, through the array OpLoadUpvals keeps in slot d-1 or else the running
@@ -470,7 +470,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.a.ldrW(9, 9, d)
 			t.a.patchBUncond(t.a.bUncond(), box)
 		}
-		t.patchAll(slow)
+		t.coldFrom(slow) // none without a fast path: no cold part
 		t.call(jitcore.HandGetUpval, jitcore.Ops(a, fnObj, b, 0))
 		t.fwdTail(a)
 	case bytecode.OpSetUpval:
@@ -534,7 +534,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.a.emit32(0x3DC00000 | off/16<<10 | 9<<5)               // ldr q0, [x9, off]
 			t.a.emit32(0x3D800000 | t.slot(a)/16<<10 | regWindow<<5) // str q0, [x0, a]
 			t.edge(EdgeToNext)
-			t.patchAll(slow)
+			t.coldFrom(slow)
 		}
 		t.handoff()
 	case bytecode.OpSetCtx:
@@ -705,7 +705,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		slow = append(slow, t.a.bCond(condNE))
 		t.a.ldrW(9, 13, entry)
 		t.boxValue(a, &slow)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		// An accessor's getter returns to the landing.
 		t.callLanding(jitcore.HandGetGlobal, jitcore.Ops(a, b, 0, 0), a)
 		t.fwdTail(a)
@@ -808,7 +808,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchCbz(none, len(t.a.buf))
 		t.handoff()
 	case bytecode.OpJumpIfTrue, bytecode.OpJumpIfFalse:
-		// A Boolean, the usual condition, is tested inline; any other value through the kernel.
+		// A Boolean, the usual condition, is tested inline; any other value in the cold part.
 		cb := uint32(0xB4000000) // cbz: falsy
 		if op == bytecode.OpJumpIfFalse {
 			cb = 0xB5000000 // cbnz: truthy
@@ -828,8 +828,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.jumpUnless(cb)
 		}
 		t.edge(EdgeToNext)
-		t.a.patchBCond(other, len(t.a.buf))
-		// undefined, null, an object, a function and a Number need no call either.
+		// Another kind, in the cold part: undefined, null, an object, a function and a Number need no
+		// call either.
+		t.coldFrom([]int{other})
 		truthy, falsy, slow := t.truthKinds(b, kind)
 		t.patchAll(truthy)
 		if op == bytecode.OpJumpIfTrue {
@@ -911,6 +912,10 @@ type tmpl struct {
 	// every link.
 	fwdOut, fwdBool bool
 	reload          int
+	// cold, when it is not 0, is where the template's cold part starts, the code only its slow paths
+	// run, and coldRefs the B.conds that jump to it, its only way in (coldFrom, TemplateBuf.Cold).
+	cold     int
+	coldRefs []int
 	// deaths is the temporaries a Python template lets go of after its instruction (PyTemplate), and
 	// pyLoose those of them it counts one fewer (pyDeathsCheck).
 	deaths, pyLoose []uint16
@@ -1177,7 +1182,7 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32) {
 	t.stpFwd(t.slot(a))
 	t.fwdOut = true
 	t.edge(EdgeToNext)
-	t.patchAll(slow)
+	t.coldFrom(slow) // the kernel's call
 }
 
 // shapeRead is the read of a plain receiver, X10 its cell's address, W11 its shape: when that is one
@@ -1317,8 +1322,7 @@ func (t *tmpl) int32Result(a uint16, unsigned bool, number int, slow []int) {
 	t.strX(31, t.slot(a))                                                // kind Number is 0
 	t.a.emit32(0xFD000000 | (t.slot(a)+payloadOff)/8<<10 | regWindow<<5) // str d0, [x0, a payload]
 	t.edge(EdgeToNext)
-	t.a.patchCbz(number, len(t.a.buf))
-	t.patchAll(slow)
+	t.coldFrom(append(slow, number)) // a CBZ keeps its offset as a B.cond does
 }
 
 // numberResult stores D0 into slot a as a Number and goes on to the next instruction; a NaN goes past
@@ -1329,8 +1333,7 @@ func (t *tmpl) numberResult(a uint16, notNumber int) {
 	t.strX(31, t.slot(a))                                                // kind Number is 0
 	t.a.emit32(0xFD000000 | (t.slot(a)+payloadOff)/8<<10 | regWindow<<5) // str d0, [x0, a payload]
 	t.edge(EdgeToNext)
-	t.a.patchCbz(notNumber, len(t.a.buf))
-	t.a.patchBCond(nan, len(t.a.buf))
+	t.coldFrom([]int{notNumber, nan}) // a CBNZ keeps its offset as a B.cond does
 }
 
 // ctxRef leaves in X9 the address of the context R[r] holds, branching to slow when it holds none.
@@ -1354,6 +1357,14 @@ func (t *tmpl) patchAll(sites []int) {
 	for _, at := range sites {
 		t.a.patchBCond(at, len(t.a.buf))
 	}
+}
+
+// coldFrom starts the template's cold part here, the B.conds at slow its only way in, and points them
+// to it (TemplateBuf.Cold). The code before it must end in an unconditional branch and reach nothing
+// past it but through slow; nothing in the part may branch back before it.
+func (t *tmpl) coldFrom(slow []int) {
+	t.cold, t.coldRefs = len(t.a.buf), append(t.coldRefs[:0], slow...)
+	t.patchAll(slow)
 }
 
 // cset is CSET X r, NE when neq else EQ: the flags of a comparison as a Boolean payload.
@@ -1928,8 +1939,15 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0
+	b.t.cold, b.t.coldRefs = 0, b.t.coldRefs[:0]
 	return &b.t
 }
+
+// Cold is where the last template's cold part starts, 0 when it has none, and the B.conds that jump
+// to it: the linker may place the part, the code from there to the template's end, apart from the
+// rest, out of the way of the code the instructions run (docs/84). The code before the part ends in
+// an unconditional branch, so nothing falls into it; the part's end goes on to the next instruction.
+func (b *TemplateBuf) Cold() (int, []int) { return b.t.cold, b.t.coldRefs }
 
 // SetIndirect has b's templates enter kernels through the kernel table (on) or by a B their
 // placement sets (off, the default).

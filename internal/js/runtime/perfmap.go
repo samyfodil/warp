@@ -137,8 +137,9 @@ func (vm *VM) perfMapNote(idx int, f *shared.Fn, addr uint64, size int, tier str
 // of proto, whose bytecode is body: "addr size #idx tier kinds", kinds those of async, gen, margs
 // (mapped arguments) and eval (an eval body) the function is, joined by commas, or "-"; then
 // "off:pc:OP" for each instruction pc, the code from off on being pc's until the next instruction's;
-// the baseline code's end as "off:-1:END"; and, after "t2", the second tier's bodies' ranges the same
-// way, from Tier2Body. Addresses, sizes and offsets are hex. It returns b.
+// the baseline code's end as "off:-1:END"; after "cold", the instructions' cold parts the same way
+// (Fn.ColdOffs), each up to the next pair's offset in either list; and, after "t2", the second tier's
+// bodies' ranges the same way, from Tier2Body. Addresses, sizes and offsets are hex. It returns b.
 func (p *perfMap) perfMapPCs(b []byte, idx int, f *shared.Fn, addr uint64, size int, tier string, proto *bytecode.FuncProto, body []byte) []byte {
 	b = strconv.AppendUint(b, addr, 16)
 	b = append(b, ' ')
@@ -183,6 +184,14 @@ func (p *perfMap) perfMapPCs(b []byte, idx int, f *shared.Fn, addr uint64, size 
 			pair(off, -1, "END")
 		} else {
 			pair(off, int32(pc), op(int32(pc)))
+		}
+	}
+	if len(f.ColdOffs) > 0 {
+		b = append(b, " cold"...)
+		for i, off := range f.ColdOffs {
+			if pc := f.ColdPCs[i]; pc >= 0 {
+				pair(off, pc, op(pc))
+			}
 		}
 	}
 	if t := f.Tier2; t != nil {

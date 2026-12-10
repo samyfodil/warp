@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -159,8 +160,9 @@ func TestTemplateGolden(t *testing.T) {
 }
 
 // TestLinkEveryOp: a program using a spread of ops links in every function, with every handoff's
-// resume the next instruction's code, or the reload at the end of its own when the next instruction
-// reads its result in the forward registers, and every instruction's offset in order.
+// resume the next instruction's code, or the reload at the end of its own, or of its cold part, when
+// the next instruction reads its result in the forward registers, and every instruction's offset in
+// order.
 func TestLinkEveryOp(t *testing.T) {
 	for _, src := range []string{
 		`function f(a, b) { let s = 0; for (let i = 0; i < a; i++) { s += b[i] | 0; } return s; } f(3, [1, 2, 3])`,
@@ -174,7 +176,8 @@ func TestLinkEveryOp(t *testing.T) {
 				t.Fatalf("function %d: %v", fi, err)
 			}
 			for _, h := range l.Handoffs {
-				if next := l.Offsets[h.SourcePC+1]; h.NextOff != next && (h.NextOff <= l.Offsets[h.SourcePC] || h.NextOff >= next) {
+				next := l.Offsets[h.SourcePC+1]
+				if h.NextOff != next && (h.NextOff <= l.Offsets[h.SourcePC] || h.NextOff >= next) && coldPC(l, h.NextOff) != int32(h.SourcePC) {
 					t.Fatalf("function %d: the handoff of instruction %d resumes at %d, not %d", fi, h.SourcePC, h.NextOff, l.Offsets[h.SourcePC+1])
 				}
 			}
@@ -185,6 +188,15 @@ func TestLinkEveryOp(t *testing.T) {
 			}
 		}
 	}
+}
+
+// coldPC is the instruction whose cold part holds offset off of l's code, -1 for none.
+func coldPC(l *Linked, off int32) int32 {
+	i, _ := slices.BinarySearch(l.ColdOffs, off+1)
+	if i == 0 {
+		return -1
+	}
+	return l.ColdPCs[i-1]
 }
 
 // TestLinkForwards: a property read whose result the next one reads in the forward registers ends

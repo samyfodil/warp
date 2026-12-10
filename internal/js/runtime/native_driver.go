@@ -1029,6 +1029,12 @@ func (vm *VM) nativePCAt(idx, off int) int {
 		}
 		return int(t.PCs[i-1])
 	}
+	if c := f.ColdOffs; len(c) > 0 && int32(off) >= c[0] {
+		i, _ := slices.BinarySearch(c, int32(off)+1)
+		if pc := f.ColdPCs[i-1]; pc >= 0 {
+			return int(pc) // a cold part, in an island
+		}
+	}
 	i, _ := slices.BinarySearch(f.Offsets, int32(off)+1)
 	return i - 1
 }

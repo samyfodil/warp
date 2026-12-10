@@ -173,7 +173,7 @@ func (b *TemplateBuf) ConstEq(op bytecode.Op, a, x, y, v uint16, kc Const) (Temp
 		if neq {
 			cc = 0x84 // jz: unequal
 		}
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandStrictEq, jitcore.Ops(0, x, y, 2))
 		t.a.emit(0x85, 0xC0) // test eax, eax
 		t.jumpIf(cc)
@@ -186,7 +186,7 @@ func (b *TemplateBuf) ConstEq(op bytecode.Op, a, x, y, v uint16, kc Const) (Temp
 		t.a.u32(slot(a) + payloadOff)
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandStrictEq, jitcore.Ops(a, x, y, uint8(op-bytecode.OpStrictEq)))
 	}
 	t.t.Code = t.a.buf

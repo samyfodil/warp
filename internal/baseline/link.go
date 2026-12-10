@@ -29,6 +29,11 @@ type Linked struct {
 	// Offsets is each instruction's code, by instruction index, and the code's end: where an
 	// instruction the bytecode tier runs continues the function.
 	Offsets []int32
+	// ColdOffs is where each cold part of the instructions' code starts, ascending, the code only
+	// their slow paths run, gathered in islands between instructions and after the rest
+	// (Linker.placeIsland); ColdPCs is each one's instruction, -1 where an island ends. A part ends
+	// where the next starts.
+	ColdOffs, ColdPCs []int32
 	// RetStub and IntrStub are the offsets of the return and interrupt stubs.
 	RetStub, IntrStub int32
 	// CallEntry is the offset of the function's call entry (codegen's CallEntry), 0 if it has none.
@@ -126,6 +131,161 @@ type Linker struct {
 	kslot uint16
 	// py is a LangPy link's state (LinkPy).
 	py pyLink
+	// isl is the cold parts of the templates of the function being linked (linkSplit), and unsplit
+	// links every template whole: its island out of a branch's reach.
+	isl     island
+	unsplit bool
+}
+
+// An island is the cold parts of a function's templates (TemplateBuf.Cold), the code only their slow
+// paths run, out of the way of the code its instructions run: placed between instructions, behind a
+// jump over it, once islandSpan of their code or of its own has gathered, and after the rest of the
+// code (placeIsland). What it holds is counted from its start: fixes, handoffs, the kernel jumps in it
+// (indexes of TemplateBuf.Kernels), and each part's start and instruction; jumps is the branches to it
+// from the rest. since is where the code stood when the last island was placed, and placed every part
+// placed so far and each island's end (Linked.ColdOffs, ColdPCs).
+type island struct {
+	code     []byte
+	fixes    []fix
+	handoffs []islandHandoff
+	kernels  []int
+	offs     []int32
+	pcs      []int32
+	jumps    []coldJump
+	since    int
+	placed   struct{ offs, pcs []int32 }
+}
+
+// islandSpan is the most code the instructions run between islands, and the most an island gathers
+// before it is placed: a slow path stays a few pages at most from its fast path, and in a branch's
+// reach (arm64's B.cond: 1 MiB).
+const islandSpan = 4 << 10
+
+// due reports whether the island is to be placed where the code ends at end.
+func (in *island) due(end int) bool {
+	return len(in.code) > 0 && (end-in.since >= islandSpan || len(in.code) >= islandSpan)
+}
+
+// An islandHandoff is a handoff in the island, continuing in it at NextOff with reload.
+type islandHandoff struct {
+	Handoff
+	reload bool
+}
+
+// A coldJump is the branch at at, in the code before the island, to its offset to.
+type coldJump struct{ at, to int32 }
+
+// reset empties the island, which the code of a link starts at since.
+func (in *island) reset(since int) {
+	in.code, in.fixes, in.handoffs, in.kernels = in.code[:0], in.fixes[:0], in.handoffs[:0], in.kernels[:0]
+	in.offs, in.pcs, in.jumps = in.offs[:0], in.pcs[:0], in.jumps[:0]
+	in.since, in.placed.offs, in.placed.pcs = since, in.placed.offs[:0], in.placed.pcs[:0]
+}
+
+// coldPart is where template t of a split link, reloading a forwarded result at reload, starts its
+// cold part (TemplateBuf.Cold), 0 to link it whole: a template that marks none, has an exit before it
+// or reloads there, or resumes a call.
+func (k *Linker) coldPart(t *template, reload int) int {
+	cold, _ := k.tb.Cold()
+	if cold == 0 || t.Resume != 0 || len(t.HostCalls) != 0 || reload != 0 && reload < cold {
+		return 0
+	}
+	for _, x := range t.Exits {
+		if x < cold {
+			return 0
+		}
+	}
+	return cold
+}
+
+// linkSplit links template t of instruction pc, op, whose cold part starts at cold (coldPart): its
+// code before that at the end of l's, falling into the next instruction's, and its cold part in the
+// island, going on to the next instruction from its end. Its kernel jumps are from mark on.
+func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold, reload, mark int) {
+	in, base, cb := &k.isl, len(l.Code), len(k.isl.code)
+	hot := t.Code[:cold]
+	for _, e := range t.Edges {
+		switch {
+		case e.Off >= cold:
+			in.fixes = append(in.fixes, fix{at: int32(cb + e.Off - cold), kind: e.Kind, pc: int32(pc)})
+		case e.Kind == edgeToNext && e.Off == cold-len(nextJmp)+nextJmpEdge:
+			hot = hot[:cold-len(nextJmp)]
+		default:
+			k.fixes = append(k.fixes, fix{at: int32(base + e.Off), kind: e.Kind, pc: int32(pc)})
+		}
+	}
+	l.Code = append(l.Code, hot...)
+	_, refs := k.tb.Cold()
+	for _, r := range refs {
+		in.jumps = append(in.jumps, coldJump{at: int32(base + r), to: int32(cb)})
+	}
+	in.offs, in.pcs = append(in.offs, int32(cb)), append(in.pcs, int32(pc))
+	in.code = append(in.code, t.Code[cold:]...)
+	in.fixes = append(in.fixes, fix{at: int32(len(in.code) + nextJmpEdge), kind: edgeToNext, pc: int32(pc)})
+	in.code = append(in.code, nextJmp[:]...)
+	for _, x := range t.Exits {
+		h := islandHandoff{Handoff: Handoff{At: cb + x - cold, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x),
+			Return: slices.Contains(t.Returns, x)}}
+		h.Call = !h.Owed && op == bytecode.OpCall
+		if reload > 0 {
+			h.NextOff, h.reload = int32(cb+reload-cold), true
+		}
+		in.handoffs = append(in.handoffs, h)
+	}
+	kernels := k.tb.Kernels()
+	for i := mark; i < len(kernels); i++ {
+		if at := int(kernels[i].At) - base; at >= cold {
+			kernels[i].At = int32(cb + at - cold)
+			in.kernels = append(in.kernels, i)
+		}
+	}
+}
+
+// placeIsland places the island at the end of l's code and empties it, false when a branch to it is
+// out of reach.
+func (k *Linker) placeIsland(l *Linked) bool {
+	in := &k.isl
+	if len(in.code) == 0 {
+		return true
+	}
+	at := int32(len(l.Code))
+	for _, j := range in.jumps {
+		if !patchCold(l.Code, int(j.at), int(at+j.to)) {
+			return false
+		}
+	}
+	l.Code = append(l.Code, in.code...)
+	for _, f := range in.fixes {
+		f.at += at
+		k.fixes = append(k.fixes, f)
+	}
+	for _, h := range in.handoffs {
+		h.At += int(at)
+		if h.reload {
+			h.NextOff += at
+		}
+		k.handoffs = append(k.handoffs, h.Handoff)
+	}
+	kernels := k.tb.Kernels()
+	for _, i := range in.kernels {
+		kernels[i].At += at
+	}
+	for i, off := range in.offs {
+		in.placed.offs, in.placed.pcs = append(in.placed.offs, at+off), append(in.placed.pcs, in.pcs[i])
+	}
+	in.placed.offs, in.placed.pcs = append(in.placed.offs, int32(len(l.Code))), append(in.placed.pcs, -1)
+	in.code, in.fixes, in.handoffs, in.kernels = in.code[:0], in.fixes[:0], in.handoffs[:0], in.kernels[:0]
+	in.offs, in.pcs, in.jumps = in.offs[:0], in.pcs[:0], in.jumps[:0]
+	in.since = len(l.Code)
+	return true
+}
+
+// linkUnsplit is link with every template's code whole, for a function whose island a branch could
+// not reach.
+func (k *Linker) linkUnsplit(art *bytecode.Artifact, fi, self int, prefix *Linked, plain bool) (*Linked, error) {
+	k.unsplit = true
+	defer func() { k.unsplit = false }()
+	return k.link(art, fi, self, prefix, plain)
 }
 
 // instrAt is the function Linker.instrTemplate links instructions of: function fi of art, function
@@ -299,6 +459,10 @@ func (k *Linker) Trim() {
 	k.strs = trim(k.strs)
 	k.jumps = trim(k.jumps)
 	k.loads = trim(k.loads)
+	in := &k.isl
+	in.code, in.fixes, in.handoffs, in.kernels = trim(in.code), trim(in.fixes), trim(in.handoffs), trim(in.kernels)
+	in.offs, in.pcs, in.jumps = trim(in.offs), trim(in.pcs), trim(in.jumps)
+	in.placed.offs, in.placed.pcs = trim(in.placed.offs), trim(in.placed.pcs)
 }
 
 // reserveFrom is the instructions from which a link reserves its code and handoffs up front.
@@ -349,8 +513,12 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	}
 	k.handoffs, k.fixes, k.intrs, k.fwdIns, k.counts = k.handoffs[:0], k.fixes[:0], k.intrs[:0], k.fwdIns[:0], k.counts[:0]
 	k.tb.DropKernels(0)
+	k.isl.reset(len(l.Code))
 	k.targetsMade = false
 	py := art.Lang == bytecode.LangPy
+	// Templates' cold parts go to islands in a baseline link, not a tier-2 one or a recording body
+	// (which other code jumps into at its baseline offsets alone) nor Python's.
+	split := prefix == nil && k.hot == nil && k.recording == 0 && !py && !k.unsplit
 	var covered []bool
 	if !py {
 		covered = k.coveredInstrs(body)
@@ -379,6 +547,14 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	fwd, fwdReg := uint8(0), uint16(0)
 	chainEnd, strEnd := 0, 0
 	for pc := range n {
+		if split && pc >= chainEnd && pc >= strEnd && k.isl.due(len(l.Code)) {
+			// The island goes here, the code before it jumping over it to this instruction's.
+			k.fixes = append(k.fixes, fix{at: int32(len(l.Code) + nextJmpEdge), kind: edgeToNext, pc: int32(pc - 1)})
+			l.Code = append(l.Code, nextJmp[:]...)
+			if !k.placeIsland(l) {
+				return k.linkUnsplit(art, fi, self, prefix, plain)
+			}
+		}
 		off[pc] = int32(len(l.Code))
 		if pc < chainEnd {
 			continue // inside a switch chain, whose code is all at its first instruction
@@ -431,6 +607,12 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 				fwd = fwdOf(value, boolean)
 			}
 		}
+		if split && rotated < 0 && t == &k.t {
+			if cold := k.coldPart(t, reload); cold > 0 {
+				k.linkSplit(l, t, pc, op, cold, reload, mark)
+				continue
+			}
+		}
 		base := len(l.Code)
 		l.Code = append(l.Code, t.Code...)
 		if t.Resume > 0 && k.counting {
@@ -462,14 +644,6 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	}
 	off[n] = int32(len(l.Code))
 	l.Offsets = off
-	for i := range k.handoffs {
-		h := &k.handoffs[i]
-		if h.NextOff == 0 {
-			h.NextOff = off[h.SourcePC+1]
-		}
-		patchHandoff(l.Code, h.At, h.SourcePC, h.NextOff, h.Call, h.Owed, h.Return)
-	}
-	l.Handoffs = k.handoffs
 	l.FwdIns, l.Counts = k.fwdIns, k.counts
 	stubs, retStub, intrStub := k.tb.Stubs(fn.NumRegs, fn.IsAsync && !fn.IsGenerator && !py)
 	stubBase := int32(len(l.Code))
@@ -493,6 +667,20 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			}
 		}
 	}
+	if !k.placeIsland(l) {
+		return k.linkUnsplit(art, fi, self, prefix, plain)
+	}
+	if p := &k.isl.placed; len(p.offs) > 0 {
+		l.ColdOffs, l.ColdPCs = slices.Clone(p.offs), slices.Clone(p.pcs)
+	}
+	for i := range k.handoffs {
+		h := &k.handoffs[i]
+		if h.NextOff == 0 {
+			h.NextOff = off[h.SourcePC+1]
+		}
+		patchHandoff(l.Code, h.At, h.SourcePC, h.NextOff, h.Call, h.Owed, h.Return)
+	}
+	l.Handoffs = k.handoffs
 	k.code = l.Code
 	if n >= reserveFrom {
 		k.linked.instrs += n

@@ -158,7 +158,7 @@ func (b *TemplateBuf) ConstEq(op bytecode.Op, a, x, y, v uint16, kc Const) (Temp
 		} else {
 			t.edge(EdgeToNext)
 		}
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandStrictEq, jitcore.Ops(0, x, y, 2))
 		cb := uint32(0xB4000000) // cbz x9: unequal
 		if neq {
@@ -171,7 +171,7 @@ func (b *TemplateBuf) ConstEq(op bytecode.Op, a, x, y, v uint16, kc Const) (Temp
 		t.storeKind(t.slot(a), value.KindBool)
 		t.strX(13, t.slot(a)+payloadOff)
 		t.edge(EdgeToNext)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandStrictEq, jitcore.Ops(a, x, y, uint8(op-bytecode.OpStrictEq)))
 	}
 	if t.far {

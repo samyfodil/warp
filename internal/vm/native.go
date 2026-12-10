@@ -35,6 +35,9 @@ type Fn struct {
 	Metas          uint16
 	NeedsNewTarget bool
 	Offsets        []int32
+	// ColdOffs and ColdPCs are the cold parts of the instructions' code, in islands apart from the rest
+	// (baseline.Linked): where each starts, ascending, and its instruction, -1 where an island ends.
+	ColdOffs, ColdPCs []int32
 	// Slots is the frame as the bytecode tier lays it out, the window and metadata the collector walks
 	// while a step runs in the frame.
 	Slots uint32
