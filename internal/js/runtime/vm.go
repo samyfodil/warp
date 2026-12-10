@@ -59,6 +59,7 @@ type ThrownError struct {
 	// exhaustion sets it to mem.ErrStackOverflow: JS sees a catchable RangeError while errors.Is still
 	// finds the condition through Unwrap.
 	Cause error
+	sited bool // its throw site is recorded (noteThrow)
 }
 
 func (e *ThrownError) Error() string { return "uncaught exception" }
@@ -162,6 +163,9 @@ type VM struct {
 	evalMod map[evalModKey]int
 	// callees memoizes the callee text of the call sites a TypeError was thrown at (calleetext.go).
 	callees map[calleeKey]calleeText
+	// throwSites are the sites of the throws no catch has taken (throwsite.go), ordered by throwSeq.
+	throwSites [throwSiteRing]throwSite
+	throwSeq   uint64
 
 	// importResolver maps a (referrer, specifier, attrs) request to a runnable module artifact and a
 	// stable resolvedPath, used as the dedup key (moduleByPath) and as the referrer for nested imports.
@@ -2918,6 +2922,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			return false
 		}
 		throwIP := (pc - bytecode.InstrSize - entry) / bytecode.InstrSize // pc is already past the thrower
+		vm.noteThrow(te, vm.fnRef(vm.curMid, uint32(curFunc)), int32(throwIP))
 		if vm.stackFix.obj != 0 {
 			vm.applyStackFix(te.Value, frame, throwIP) // an error captured here, before its position was known
 		}

@@ -2415,6 +2415,31 @@ func (r *Runtime) SetPrepareStackTrace(fn Value) {
 	r.vm.SetPrepareStackTrace(r.own(fn))
 }
 
+// A ThrowSite is a line of a script and a place on it: its script's name ("" for a script with no
+// name: eval code, a Function's body, a JSON text), its line as a stack trace numbers it, its text,
+// and the place in the text in UTF-16 code units from 0.
+type ThrowSite = jsruntime.ThrowSite
+
+// ThrowSite is where v was thrown, while no catch has taken that throw (V8's message location of a
+// throw): the throw statement, the instruction that raised it, the call of the builtin that threw
+// it, or the place in the text JSON.parse rejected. A throw that goes on through a builtin or out of
+// a finally keeps its site.
+func (r *Runtime) ThrowSite(v Value) (ThrowSite, bool) {
+	if r.faultErr != nil {
+		return ThrowSite{}, false
+	}
+	return r.vm.ThrowSite(r.own(v))
+}
+
+// ErrorSite is where a report of the error v points when no throw of it is known, a rejection's:
+// the first frame of its stack trace that has a script (V8's ComputeLocationFromSimpleStackTrace).
+func (r *Runtime) ErrorSite(v Value) (ThrowSite, bool) {
+	if r.faultErr != nil {
+		return ThrowSite{}, false
+	}
+	return r.vm.ErrorSite(r.own(v))
+}
+
 // ErrorFrames returns the frames the Error v recorded when it was created, rendered the way its
 // "stack" renders them after the header line ("\n    at f (file.js:1:2)" per frame). ok is false
 // when v is not an Error. A host building its own header (Node's "TypeError [CODE]: message") puts

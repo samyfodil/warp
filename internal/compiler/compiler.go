@@ -2896,7 +2896,7 @@ func (fc *funcCompiler) compileTryFinally(n *ast.TryStmt) {
 	fc.loadConst(one, value.Number(1))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
 	jNotThrow := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
-	fc.e.Emit(bytecode.OpThrow, valReg, 0, 0)
+	fc.e.Emit(bytecode.OpThrow, valReg, 1, 0) // a rethrow: the throw keeps its site
 	fc.e.PatchTarget(jNotThrow, fc.here())
 	fc.loadConst(one, value.Number(2))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
@@ -3654,7 +3654,9 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 	case *ast.ThrowStmt:
 		mark := fc.top
 		rv := fc.compileExpr(n.Value)
+		restore := fc.markPoint(n.Pos) // the throw's site is the statement's
 		fc.e.Emit(bytecode.OpThrow, rv, 0, 0)
+		restore()
 		fc.popTo(mark)
 
 	case *ast.ReturnStmt:
@@ -5925,7 +5927,7 @@ func (fc *funcCompiler) emitReraise(kindReg uint16) {
 	fc.loadConst(one, value.Number(1))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)
 	jNotThrow := fc.e.Emit(bytecode.OpJumpIfFalse, 0, t, 0)
-	fc.e.Emit(bytecode.OpThrow, kindReg+1, 0, 0)
+	fc.e.Emit(bytecode.OpThrow, kindReg+1, 1, 0) // a rethrow: the throw keeps its site
 	fc.e.PatchTarget(jNotThrow, fc.here())
 	fc.loadConst(one, value.Number(2))
 	fc.e.Emit(bytecode.OpStrictEq, t, kindReg, one)

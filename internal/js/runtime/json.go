@@ -1121,7 +1121,7 @@ func hostJSONParse(vm *VM, _ value.Value, args []value.Value) (value.Value, erro
 		return value.Undefined, err
 	}
 	reviver := arg(args, 1)
-	p := &jsonParser{vm: vm, s: text, records: reviver.IsFunction()}
+	p := &jsonParser{vm: vm, s: text, src: arg(args, 0), records: reviver.IsFunction()}
 	recBase, kidBase := len(vm.jsonRecs), len(vm.jsonKids)
 	defer func() {
 		vm.jsonRecs, vm.jsonKids = vm.jsonRecs[:recBase], vm.jsonKids[:kidBase]
@@ -1366,6 +1366,7 @@ func (w *jsonWalk) parsedValueIs(kind uint8, src string, val value.Value) bool {
 type jsonParser struct {
 	vm  *VM
 	s   string
+	src value.Value // s as a string value, when it was one
 	pos int
 	// records builds the parse record tree on vm.jsonRecs, which only a reviver's
 	// json-parse-with-source context reads; the common no-reviver JSON.parse makes none.
@@ -1404,11 +1405,23 @@ func (p *jsonParser) close(kind uint8, kids int) {
 	vm.jsonKids = append(vm.jsonKids[:kids], jsonRec{kind: kind, first: uint32(first), n: uint32(len(vm.jsonRecs) - first)})
 }
 
+// errf is the SyntaxError msg, thrown at the cursor of the text as V8 throws it: at that place in a
+// script of the text (JsonParser::ReportUnexpectedToken's MessageLocation).
 func (p *jsonParser) errf(msg string) error {
 	if p.err != nil {
 		return p.err
 	}
-	return &ThrownError{Value: mustError(p.vm, "SyntaxError", msg)}
+	v := mustError(p.vm, "SyntaxError", msg)
+	src := p.src
+	if !src.IsString() {
+		if s, err := p.vm.AllocString(p.s); err == nil {
+			src = s
+		}
+	}
+	if src.IsString() {
+		p.vm.noteTextThrow(v, src, p.pos)
+	}
+	return &ThrownError{Value: v}
 }
 
 // The parse errors are V8's (JsonParser::ReportUnexpectedToken): positions count UTF-16 code units
@@ -2120,7 +2133,7 @@ func hostJSONRawJSON(vm *VM, _ value.Value, args []value.Value) (value.Value, er
 		return value.Undefined, err
 	}
 	// One primitive JSON value, with no white space around it (V8's ParseRawJson).
-	p := &jsonParser{vm: vm, s: jsonString}
+	p := &jsonParser{vm: vm, s: jsonString, src: arg(args, 0)}
 	if jsonString == "" {
 		return value.Undefined, p.errf("Invalid value for JSON.rawJSON")
 	}

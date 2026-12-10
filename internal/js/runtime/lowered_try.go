@@ -131,6 +131,7 @@ func (vm *VM) loweredLocalCatch(err error, termFrame, frame mem.Ref, fnIdx int, 
 		vm.setReg(frame, kindReg+1, te.Value)
 	} else {
 		vm.setReg(frame, uint16(reg), te.Value)
+		vm.caughtThrow(te.Value)
 	}
 	return frame, int(hFunc), int(vm.nativeFn(int(hFunc)).Offsets[catchPC/bytecode.InstrSize]), true, nil
 }

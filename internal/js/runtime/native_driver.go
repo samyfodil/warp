@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"unsafe"
@@ -817,6 +818,10 @@ func (vm *VM) nativeReturn(retFrame mem.Ref, retFnIdx int, ret value.Value) (mem
 // code made (asyncBoundaryOf) is a segment of its own, over the handlers above its floor: a throw
 // nothing there catches rejects the call's promise, and its caller resumes (asyncCatch).
 func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase uint32, pc int) (mem.Ref, int, int, error) {
+	var te *ThrownError
+	if errors.As(e, &te) {
+		vm.noteThrow(te, uint32(funcIdx), int32(pc))
+	}
 	h, hi, acct := vm.asyncBoundaryOf(termFrame, frame, funcIdx)
 	segTerm, segBase := termFrame, hbase
 	if acct != 0 {

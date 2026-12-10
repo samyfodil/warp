@@ -454,11 +454,13 @@ func (vm *VM) stepFrame(genCell uint32, resumeVal value.Value, mode uint8) (valu
 		// body can be parked inside for-of fast paths, whose elided iterators the throw closes as it
 		// leaves them; callerCallIP of the resume point is the await.
 		ip := vm.callerCallIP(uint32(target), uint32(pc))
+		te := &ThrownError{Value: resumeVal}
+		vm.noteNewThrow(te, uint32(target), int32(ip)) // V8 throws it anew at the suspend point
 		if nf, nfn, npc, _, _, ok := vm.catchThrow(resumeVal, frame, target, 0, ip); ok {
 			v, err = vm.genRun(nf, nfn, npc)
 		} else {
 			vm.closeFastForOfOnThrow(frame, uint32(target), ip, -1, resumeVal)
-			err = &ThrownError{Value: resumeVal} // uncaught — the frame throws out
+			err = te // uncaught — the frame throws out
 		}
 	case mode == resumeReturn:
 		// Inject a return completion at the suspend point: run any covering finally, else just complete.

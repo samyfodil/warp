@@ -176,6 +176,7 @@ func (vm *VM) catchThrow(thrownVal value.Value, frame mem.Ref, fn int, handlerBa
 		vm.setReg(frame, kindReg+1, thrownVal)
 	} else {
 		vm.setReg(frame, uint16(reg), thrownVal)
+		vm.caughtThrow(thrownVal)
 	}
 	return frame, int(hFunc), pc, entry, end, true
 }
