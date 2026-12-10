@@ -80,7 +80,8 @@ func (vm *VM) baselineOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value
 		bytecode.OpArrayMethodGuard, bytecode.OpIntrinsicIs, bytecode.OpFuncIs, bytecode.OpToPropertyKey,
 		bytecode.OpIterNext, bytecode.OpIterStep, bytecode.OpGetIterator, bytecode.OpIterClose, bytecode.OpForOfFastClose,
 		bytecode.OpSpread, bytecode.OpAppendSpread, bytecode.OpAppendElem, bytecode.OpEnumKeys, bytecode.OpForInAlive,
-		bytecode.OpNewArrayRes, bytecode.OpDefineIndex, bytecode.OpArrayCreate, bytecode.OpSetHome, bytecode.OpConstruct:
+		bytecode.OpNewArrayRes, bytecode.OpDefineIndex, bytecode.OpArrayCreate, bytecode.OpSetHome, bytecode.OpConstruct,
+		bytecode.OpDeleteIndex, bytecode.OpDeleteProp:
 		if err := vm.stepDirect(frame, idx, fn, op, a, b, c, ip); err != nil {
 			return 0, value.Undefined, err
 		}
@@ -363,6 +364,10 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 		return vm.opGetIndex(frame, a, b, c)
 	case bytecode.OpSetIndex:
 		return vm.opSetIndex(frame, a, b, c, fn.Strict)
+	case bytecode.OpDeleteIndex:
+		return vm.opDeleteIndex(frame, a, b, c, fn.Strict)
+	case bytecode.OpDeleteProp:
+		return vm.opDeleteProp(frame, a, b, c, fn.Strict)
 	case bytecode.OpStrictEq:
 		vm.setReg(frame, a, value.Bool(vm.strictEquals(vm.getReg(frame, b), vm.getReg(frame, c))))
 	case bytecode.OpStrictNeq:

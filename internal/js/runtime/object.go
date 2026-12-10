@@ -302,6 +302,9 @@ func (vm *VM) propKeyOf(k value.Value) (uint32, error) {
 		if ref, ok := vm.smallIntStrRef(p.Number()); ok {
 			return ref, nil
 		}
+		if idx, ok := canonicalIndexNumber(p.Number()); ok {
+			return vm.indexKey(idx)
+		}
 		var buf [32]byte
 		return vm.internPropKey(string(value.AppendNumber(buf[:0], p.Number())))
 	}
@@ -1437,7 +1440,8 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 	vm.heap.RemoveEntry(objRef, tCell, tOff, targetFlags)
 	// Mapped Arguments [[Delete]]: removing a mapped index breaks its alias to the parameter binding
 	// (the shared box survives on the parameter; the index is gone). Drop it from the [[ParameterMap]].
-	if !vm.isSymbolKey(keyRef) {
+	// An object with no internal cell is no Arguments object: its key's text is not read.
+	if vm.objInternal(objRef) != 0 && !vm.isSymbolKey(keyRef) {
 		if idx, ok := canonicalIndexString(vm.keyIndexName(keyRef)); ok {
 			vm.argUnmap(objRef, idx)
 		}

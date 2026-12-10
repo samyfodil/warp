@@ -1186,6 +1186,14 @@ func (vm *VM) getIndexValue(o, k value.Value) (value.Value, error) {
 	if keyRef, name, ok := vm.internedHasKey(k); ok && name == "" {
 		return vm.readMember(o, objRef, keyRef)
 	}
+	// Any other index reads by its interned key: readMember answers an exotic level's own index too.
+	if idx, ok := canonicalNumberKey(k); ok {
+		keyRef, err := vm.indexKey(idx)
+		if err != nil {
+			return value.Undefined, err
+		}
+		return vm.readMember(o, objRef, keyRef)
+	}
 	return vm.getMember(objRef, vm.toString(k))
 }
 
@@ -1283,6 +1291,11 @@ func (vm *VM) setIndexValue(o, k, v value.Value, strict bool) error {
 		okSet, err = vm.setPropResult(objRef, k.Ref(), v)
 	} else if keyRef, _, ok := vm.internedHasKey(k); ok {
 		okSet, err = vm.setMemberRefResult(objRef, keyRef, v)
+	} else if idx, ok := canonicalNumberKey(k); ok {
+		var keyRef uint32
+		if keyRef, err = vm.indexKey(idx); err == nil {
+			okSet, err = vm.setMemberRefResult(objRef, keyRef, v)
+		}
 	} else {
 		okSet, err = vm.setMemberResult(objRef, vm.toString(k), v)
 	}
@@ -1305,6 +1318,14 @@ func (vm *VM) strictSetIndexFail(strict bool, o, k value.Value) error {
 		return err
 	}
 	return vm.strictSetFail(strict, o, keyRef)
+}
+
+// canonicalNumberKey is canonicalIndexNumber for a key that may be no number.
+func canonicalNumberKey(k value.Value) (uint32, bool) {
+	if !k.IsNumber() {
+		return 0, false
+	}
+	return canonicalIndexNumber(k.Number())
 }
 
 // canonicalIndexNumber returns the array index for a number key: a non-negative integer in [0, MaxArrayIndex].
