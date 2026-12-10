@@ -74,8 +74,10 @@ func (loop *EventLoop) formatError(er js.Value) (string, error) {
 	var stack string
 	if s, err := er.Get("stack"); err != nil {
 		return "", err
+	} else if s.ToBoolean() && s.IsString() {
+		stack = s.String()
 	} else if s.ToBoolean() {
-		if stack, err = jsString(s); err != nil {
+		if stack, err = inspectDepth(r, s, 5); err != nil { // getStackString's formatValue of a stack not a string
 			return "", err
 		}
 	} else {
@@ -217,13 +219,16 @@ func (loop *EventLoop) formatError(er js.Value) (string, error) {
 	return stack + " {\n  " + strings.Join(output, ",\n  ") + "\n}", nil
 }
 
-// inspectDepth is util.inspect(v, { depth }).
+// inspectDepth is util.inspect(v, { depth, customInspect: false }), as afterInspector inspects.
 func inspectDepth(r *js.Runtime, v js.Value, depth int) (string, error) {
 	opts, err := r.NewObject()
 	if err != nil {
 		return "", err
 	}
 	if err := opts.Set("depth", depth); err != nil {
+		return "", err
+	}
+	if err := opts.Set("customInspect", false); err != nil {
 		return "", err
 	}
 	return nerrors.Inspect(r, v, opts)
