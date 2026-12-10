@@ -23,6 +23,7 @@ func reserve(capBytes uintptr) []byte {
 	if err != nil {
 		return nil
 	}
+	adviseHuge(b)
 	return b
 }
 
