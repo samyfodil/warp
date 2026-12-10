@@ -1,0 +1,7 @@
+small, 20 flushed writes first tick,data,cb calls 20 inflates back true length 227
+small, 20 writes first tick,data,cb calls 20 inflates back true as gzipSync true
+big, one write first tick,data,cb calls 1 inflates back true as gzipSync true
+big, one flushed write first tick,data,cb calls 1 inflates back true length 274
+small then big then small first tick,data,cb calls 3 inflates back true as gzipSync true
+gunzip in 40 writes first tick,cb,data calls 40 bytes back true
+raw level 9, 7 flushed writes first tick,cb,data length 382 inflates back true

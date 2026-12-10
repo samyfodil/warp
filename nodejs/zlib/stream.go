@@ -195,52 +195,76 @@ func (s *stream) write(call js.FunctionCall, async bool) (js.Value, error) {
 	if err := call.This.SetPrivate(outBufKey, outBuf); err != nil { // the completion's, as node's JS keeps _outBuffer
 		return js.Value{}, err
 	}
+	s.handle.Ref()
+	s.wrap.ClearWeak()
+	s.ctx.setFlush(int(flush))
+	if len(in) <= inlineWork && outLen <= 4*inlineWork {
+		// The step runs here, in place, and its callback comes from the loop as the pool's would.
+		s.ctx.setBuffers(in, ob[outOff:outOff+outLen])
+		s.ctx.work()
+		s.handle.Post(func(r *js.Runtime) error { return s.completeWrite(r, nil) })
+		return js.Value{}, nil
+	}
 	inCopy, out := ioBuf(len(in)), ioBuf(outLen)
 	copy(inCopy, in)
 	s.ctx.setBuffers(inCopy, out)
-	s.ctx.setFlush(int(flush))
-	s.handle.Ref()
-	s.wrap.ClearWeak()
 	s.loop.QueueWork(func() {
 		s.ctx.work()
 		s.handle.Post(func(r *js.Runtime) error {
-			// The callback may start the next write, which keeps the object strong in its turn.
-			defer func() {
-				if !s.writing {
-					s.wrap.MakeWeak()
-				}
-			}()
 			defer releaseIOBuf(inCopy)
 			defer releaseIOBuf(out)
-			s.handle.Unref()
-			s.writing = false
-			return r.HandleScope(func() error {
-				obj := s.wrap.Object()
-				outBuf, err := obj.GetPrivate(outBufKey)
-				if err != nil {
-					return err
-				}
-				if ob, ok := r.Bytes(outBuf); ok && outOff+outLen <= len(ob) {
+			return s.completeWrite(r, func(ob []byte) {
+				if outOff+outLen <= len(ob) {
 					_, left := s.ctx.remaining()
 					copy(ob[outOff:], out[:outLen-left])
 				}
-				if ok, err := s.checkError(); !ok || err != nil {
-					return err
-				}
-				s.updateWriteResult()
-				cb, err := obj.GetPrivate(writeCBKey)
-				if err != nil {
-					return err
-				}
-				_, err = s.loop.MakeCallback(s.wrap, obj, cb)
-				if s.pendingDone {
-					s.close()
-				}
-				return err
 			})
 		})
 	})
 	return js.Value{}, nil
+}
+
+// inlineWork bounds an asynchronous write the loop steps itself: up to this much input, with up to
+// four times as much room for output (an inflate's work grows with what it writes), the step costs
+// less than its round trip through the thread pool, which a compressed response pays for each flush.
+const inlineWork = 16 << 10
+
+// completeWrite is an asynchronous write's completion, on the loop: fill, when the step wrote into
+// buffers of its own, copies its output into the write's output buffer; then the write callback runs.
+func (s *stream) completeWrite(r *js.Runtime, fill func(ob []byte)) error {
+	// The callback may start the next write, which keeps the object strong in its turn.
+	defer func() {
+		if !s.writing {
+			s.wrap.MakeWeak()
+		}
+	}()
+	s.handle.Unref()
+	s.writing = false
+	return r.HandleScope(func() error {
+		obj := s.wrap.Object()
+		if fill != nil {
+			outBuf, err := obj.GetPrivate(outBufKey)
+			if err != nil {
+				return err
+			}
+			if ob, ok := r.Bytes(outBuf); ok {
+				fill(ob)
+			}
+		}
+		if ok, err := s.checkError(); !ok || err != nil {
+			return err
+		}
+		s.updateWriteResult()
+		cb, err := obj.GetPrivate(writeCBKey)
+		if err != nil {
+			return err
+		}
+		_, err = s.loop.MakeCallback(s.wrap, obj, cb)
+		if s.pendingDone {
+			s.close()
+		}
+		return err
+	})
 }
 
 // updateWriteResult is [availOut, availIn] after the step.

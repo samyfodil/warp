@@ -14,6 +14,10 @@ func TestZlib(t *testing.T) { nodetest.Check(t, "testdata/zlib.js", nil) }
 // Many streams' asynchronous writes in flight while the collector runs.
 func TestZlibInFlight(t *testing.T) { nodetest.Check(t, "testdata/inflight.js", nil) }
 
+// Asynchronous writes the loop steps itself and ones it hands to the thread pool: callbacks after
+// write returns, node's bytes, flushed or not, and their inflation.
+func TestSteppedWrites(t *testing.T) { nodetest.Check(t, "testdata/stepped_writes.js", nil) }
+
 // CompressionStream and DecompressionStream: zlib streams behind web stream pairs.
 func TestCompressionStreams(t *testing.T) { nodetest.Check(t, "testdata/compression.js", nil) }
 
