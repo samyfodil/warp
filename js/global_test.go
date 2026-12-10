@@ -57,7 +57,7 @@ func TestGlobal(t *testing.T) {
 		t.Fatal("a Reset Global still reports an object")
 	}
 
-	before := len(r.hostData)
+	before := r.hostDataLive()
 	for i := 0; i < 200; i++ {
 		d := &selfRef{}
 		o, err := r.NewHostObject(Value{}, d)
@@ -71,7 +71,7 @@ func TestGlobal(t *testing.T) {
 	}
 	churn()
 	churn()
-	if after := len(r.hostData); after > before+20 {
+	if after := r.hostDataLive(); after > before+20 {
 		t.Fatalf("%d host objects whose data holds a weak Global of themselves are still alive", after-before)
 	}
 }

@@ -66,8 +66,7 @@ type Runtime struct {
 	vm             *jsruntime.VM
 	memBytes       int // WithMemoryLimit's cap
 
-	hostReg  value.Value // the FinalizationRegistry that drops a collected object's host data
-	privKeys []privKey   // each Private's interned key and entry index hint, by its id (privateKey)
+	privKeys []privKey // each Private's interned key and entry index hint, by its id (privateKey)
 
 	freeSlots []int
 	nextSlot  int
@@ -95,8 +94,7 @@ type Runtime struct {
 	rawBuf    []value.Value // rawArgs' stack
 
 	data     map[any]any
-	hostData map[uint64]any
-	nextHost uint64
+	hostData []any // SetHostData's data, by the object's engine slot
 	closed   bool
 	// newWasmMemory is the embedder's WebAssembly.Memory over a shared buffer (SetWasmMemoryMaker).
 	newWasmMemory func(buffer Value, maximumPages int32, memory64 bool) (Value, error)
@@ -351,7 +349,6 @@ func New(opts ...Option) (*Runtime, error) {
 		vm:       v,
 		memBytes: c.memBytes,
 		data:     map[any]any{},
-		hostData: map[uint64]any{},
 		wake:     make(chan struct{}, 1),
 	}
 	for k, v := range c.data {
@@ -366,21 +363,6 @@ func New(opts ...Option) (*Runtime, error) {
 	}
 	v.SetGCPrologue(r.releasePins)
 	v.SetFastPanic(r.fastPanicked)
-	// The registry that drops an object's Go data once the object is collected (SetHostData).
-	release, err := v.DefineHostFunc(func(_ *jsruntime.VM, _ value.Value, args []value.Value) (value.Value, error) {
-		if len(args) > 0 && args[0].IsNumber() {
-			delete(r.hostData, uint64(args[0].Number()))
-		}
-		return value.Undefined, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	if r.hostReg, err = v.NewFinalizationRegistry(release); err != nil {
-		return nil, r.convertErr(err)
-	}
-	v.SetHostRoot(r.nextSlot, r.hostReg) // a slot no pin takes back: the registry lives as long as r
-	r.nextSlot++
 	r.manualJobs = c.manualJobs
 	r.native = !c.interpOnly
 	r.memCap = c.memBytes
@@ -729,6 +711,7 @@ func (r *Runtime) collectPressured() {
 // otherwise fill the arena with cells only dead Values hold. Past 3/4 of the cap any pin made since
 // runs it (V8's near-heap-limit handling): a few dropped results can hold most of the arena.
 func (r *Runtime) releasePins() {
+	r.dropDeadHostData() // first: the pins of a dropped data go with the Go collection below
 	if live := r.nextSlot - len(r.freeSlots); live > r.pinsAtGoGC+pinGCStep && (r.MemoryUsed() >= r.memCap/2 || live > 2*r.pinsAtGoGC && live > pinGCFloor) ||
 		live > r.pinsAtGoGC && r.MemoryUsed() >= r.memCap/4*3 {
 		r.goGC()
@@ -2797,10 +2780,11 @@ func (r *Runtime) SetData(key, v any) {
 func (r *Runtime) Data(key any) any { return r.data[key] }
 
 // SetHostData attaches Go data to the object obj, brand-checkably: HostData(obj) returns it, and
-// nothing else answers to it, an object inheriting from obj included. The Go side is dropped once obj
-// is collected: obj is registered with a FinalizationRegistry whose cleanup job (run by the job drain
-// that follows a Go→JS call, or RunJobs) deletes the entry. data must not hold a Value that reaches
-// obj, since a held Value is a root and obj would then never be collected.
+// nothing else answers to it, an object inheriting from obj included; nil data is none. The Go side
+// is dropped once obj is collected: obj's data has an engine slot (VM.NewHostDataSlot) that the
+// collection finding obj dead frees, as V8 frees an embedder's object from a weak handle's callback,
+// with no JS run and no wait for a job. data must not hold a Value that reaches obj, since a held
+// Value is a root and obj would then never be collected.
 func (r *Runtime) SetHostData(obj Value, data any) error {
 	if r.faultErr != nil {
 		return r.faultErr
@@ -2809,27 +2793,38 @@ func (r *Runtime) SetHostData(obj Value, data any) error {
 	if err != nil {
 		return err
 	}
-	r.nextHost++
-	id := r.nextHost
-	r.hostData[id] = data
 	if !o.IsObjectLike() {
-		delete(r.hostData, id)
 		return r.ThrowTypeError("SetHostData: not an object")
 	}
-	k, err := r.privateKey(hostDataKey)
+	k, err := r.privSlot(hostDataKey)
 	if err != nil {
-		delete(r.hostData, id)
 		return r.engineErr(err)
 	}
-	if err := r.vm.SetPrivate(o, k, value.Number(float64(id))); err != nil {
-		delete(r.hostData, id)
+	if s, ok := r.vm.GetPrivateAt(o, k.ref, &k.at); ok && s.IsNumber() {
+		r.hostData[int(s.Number())] = data
+		return nil
+	}
+	r.dropDeadHostData()
+	s := r.vm.NewHostDataSlot(o)
+	if err := r.vm.SetPrivate(o, k.ref, value.Number(float64(s))); err != nil {
+		r.vm.ReleaseHostDataSlot(s)
 		return r.convertErr(err)
 	}
-	if err := r.vm.FinalizationRegistryRegister(r.hostReg, o, value.Number(float64(id))); err != nil {
-		delete(r.hostData, id)
-		return r.convertErr(err)
+	for int(s) >= len(r.hostData) {
+		r.hostData = append(r.hostData, nil)
 	}
+	r.hostData[s] = data
 	return nil
+}
+
+// dropDeadHostData drops the Go data of the objects collections found dead.
+func (r *Runtime) dropDeadHostData() {
+	for _, s := range r.vm.DeadHostData() {
+		if int(s) < len(r.hostData) {
+			r.hostData[s] = nil
+		}
+	}
+	r.vm.FreeDeadHostData()
 }
 
 // HostData returns the Go data SetHostData attached to v itself.
@@ -2844,12 +2839,12 @@ func (r *Runtime) HostData(v Value) (any, bool) {
 	if err != nil {
 		return nil, false
 	}
-	id, ok := r.vm.GetPrivateAt(v.val(), k.ref, &k.at)
-	if !ok || !id.IsNumber() {
+	s, ok := r.vm.GetPrivateAt(v.val(), k.ref, &k.at)
+	if !ok || !s.IsNumber() || int(s.Number()) >= len(r.hostData) {
 		return nil, false
 	}
-	d, ok := r.hostData[uint64(id.Number())]
-	return d, ok
+	d := r.hostData[int(s.Number())]
+	return d, d != nil
 }
 
 // NewHostObject returns a new object with the given prototype carrying data (see SetHostData). It

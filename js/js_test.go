@@ -2,6 +2,7 @@ package js
 
 import (
 	"errors"
+	"fmt"
 	"math/big"
 	"strings"
 	"testing"
@@ -15,6 +16,18 @@ func newRT(t *testing.T, opts ...Option) *Runtime {
 	}
 	t.Cleanup(r.Close)
 	return r
+}
+
+// hostDataLive is how many objects hold SetHostData's data, the dead ones' data dropped first.
+func (r *Runtime) hostDataLive() int {
+	r.dropDeadHostData()
+	n := 0
+	for _, d := range r.hostData {
+		if d != nil {
+			n++
+		}
+	}
+	return n
 }
 
 // tGet, tGetKey, tInt and tNum are Get, GetKey, ToInteger and ToNumber failing t on an error.
@@ -419,9 +432,8 @@ func TestBytesBigIntSymbols(t *testing.T) {
 	}
 }
 
-// Go data attached to an object is dropped once the object is collected: SetHostData registers the
-// object with the engine's FinalizationRegistry, and the cleanup job the collection queues (run by
-// the drain after the next Go→JS call) deletes the entry.
+// Go data attached to an object is dropped once the object is collected: the collection that finds
+// the object dead frees its engine slot, and the Runtime drops the data.
 func TestHostDataReleasedWithTheObject(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		opts := []Option{WithMemoryLimit(16 << 20)}
@@ -437,8 +449,8 @@ func TestHostDataReleasedWithTheObject(t *testing.T) {
 		if _, err := r.RunString(`var kept = new Blob(); for (let i = 0; i < 1999; i++) new Blob()`); err != nil {
 			t.Fatal(err)
 		}
-		if len(r.hostData) != n {
-			t.Fatalf("native=%v: %d host data entries, want %d", native, len(r.hostData), n)
+		if live := r.hostDataLive(); live != n {
+			t.Fatalf("native=%v: %d host data entries, want %d", native, live, n)
 		}
 		// Every object passed through a host function as a pinned Value: let Go drop those pins.
 		r.goGC()                 // the pins Go dropped are found dead
@@ -447,12 +459,47 @@ func TestHostDataReleasedWithTheObject(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if left := len(r.hostData); left > n/2 {
+		if left := r.hostDataLive(); left > n/2 {
 			t.Fatalf("native=%v: %d of %d host data entries survived their objects", native, left, n)
 		}
 		if _, ok := r.HostData(r.tGet(t, "kept")); !ok {
 			t.Fatalf("native=%v: a live object lost its host data", native)
 		}
-		t.Logf("native=%v: %d of %d entries left", native, len(r.hostData), n)
+		t.Logf("native=%v: %d of %d entries left", native, r.hostDataLive(), n)
+	}
+}
+
+// Host objects made and dropped in one synchronous run free their data as the collections find
+// them dead, with no job run in between: the slots are reused, the memory stays bounded, and every
+// object kept still answers with its own data.
+func TestHostDataReleasedWithinARun(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		opts := []Option{WithMemoryLimit(16 << 20)}
+		if !native {
+			opts = append(opts, WithInterpreterOnly())
+		}
+		r := newRT(t, opts...)
+		type blob struct{ n int }
+		r.Set("Blob", must(t)(r.NewLentConstructor("Blob", func(c FunctionCall) (Value, error) {
+			n, err := c.Argument(0).ToInteger()
+			if err != nil {
+				return Value{}, err
+			}
+			return Value{}, r.SetHostData(c.This, &blob{int(n)})
+		})))
+		const n = 400000
+		if _, err := r.RunString(`var kept = []; for (let i = 0; i < 400000; i++) { const b = new Blob(i); if (i % 1000 === 0) kept.push(b); }`); err != nil {
+			t.Fatalf("native=%v: %v", native, err)
+		}
+		if slots := len(r.hostData); slots > n/4 {
+			t.Fatalf("native=%v: %d data slots for %d objects made and dropped", native, slots, n)
+		}
+		kept := r.tGet(t, "kept")
+		for i := 0; i < n/1000; i++ {
+			d, ok := r.HostData(kept.tGet(t, fmt.Sprint(i)))
+			if b, isBlob := d.(*blob); !ok || !isBlob || b.n != i*1000 {
+				t.Fatalf("native=%v: kept object %d has data %v, %v", native, i*1000, d, ok)
+			}
+		}
 	}
 }

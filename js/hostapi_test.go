@@ -188,8 +188,8 @@ func TestHostObjectsReleasedInOneCall(t *testing.T) {
 		}
 		r.ReduceMemory()
 	}
-	if len(r.hostData) > 100 {
-		t.Fatalf("%d host data entries left of %d", len(r.hostData), n)
+	if left := r.hostDataLive(); left > 100 {
+		t.Fatalf("%d host data entries left of %d", left, n)
 	}
 }
 
@@ -380,8 +380,8 @@ func TestKeptValueDoesNotKeepBatchMates(t *testing.T) {
 		}
 		r.ReduceMemory()
 	}
-	if len(r.hostData) > n/10 {
-		t.Fatalf("%d host data entries left of %d", len(r.hostData), n)
+	if left := r.hostDataLive(); left > n/10 {
+		t.Fatalf("%d host data entries left of %d", left, n)
 	}
 	if live := r.nextSlot - len(r.freeSlots); live > n/10 {
 		t.Fatalf("%d pins live of %d objects' kept Values", live, n)

@@ -751,6 +751,9 @@ type VM struct {
 	// weakHostRoots are the embedder's weak references (V8's Global made weak): not roots; the weak
 	// pass clears one whose object died (weakhost.go).
 	weakHostRoots []value.Value
+	// hostDataRefs are the objects with embedder data, by slot (0 for a free slot); not roots: the weak
+	// pass moves the slot of one that died to hostDataDead, which the embedder takes (weakhost.go).
+	hostDataRefs, hostDataDead, hostDataFree []uint32
 	// privateSyms are the private symbols (privatesym.go), rooted for the VM's lifetime, and
 	// privateSymLo..privateSymHi the range of their refs.
 	privateSyms                []value.Value
