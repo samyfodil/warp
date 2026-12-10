@@ -146,38 +146,44 @@ func (s *state) stringWrite(this, str, offsetV, lengthV js.Value, e encoding) (j
 }
 
 // checkedWrite is asciiWrite, latin1Write and utf8Write: the offset and length checked against the
-// buffer, then the binding's write.
+// buffer's byteLength, read where node's wrappers read it, then the binding's write.
 func (s *state) checkedWrite(call js.FunctionCall, e encoding) (js.Value, error) {
 	r := s.r
 	this := call.This
-	bl, err := goGet(r, this, "byteLength")
-	if err != nil {
-		return js.Value{}, err
-	}
-	byteLen, err := bl.ToNumber()
-	if err != nil {
-		return js.Value{}, err
-	}
 	offsetV := call.Argument(1)
 	if offsetV.IsUndefined() {
 		offsetV = s.num(0)
 	}
-	lengthV := call.Argument(2)
 	off, err := offsetV.ToNumber()
 	if err != nil {
 		return js.Value{}, err
 	}
+	lengthV := call.Argument(2)
 	if lengthV.IsUndefined() {
-		lengthV = s.num(byteLen - off)
+		bl, err := s.viewNum(this, "byteLength")
+		if err != nil {
+			return js.Value{}, err
+		}
+		lengthV = s.num(bl - off)
 	}
-	if off < 0 || off > byteLen {
+	if off < 0 {
+		return js.Value{}, outOfBounds(r, "offset")
+	}
+	if bl, err := s.viewNum(this, "byteLength"); err != nil {
+		return js.Value{}, err
+	} else if off > bl {
 		return js.Value{}, outOfBounds(r, "offset")
 	}
 	l, err := lengthV.ToNumber()
 	if err != nil {
 		return js.Value{}, err
 	}
-	if l < 0 || l > byteLen-off {
+	if l < 0 {
+		return js.Value{}, outOfBounds(r, "length")
+	}
+	if bl, err := s.viewNum(this, "byteLength"); err != nil {
+		return js.Value{}, err
+	} else if l > bl-off {
 		return js.Value{}, outOfBounds(r, "length")
 	}
 	return s.stringWrite(this, call.Argument(0), offsetV, lengthV, e)
@@ -319,7 +325,6 @@ func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 	if !target.IsArrayBufferView() {
 		return js.Value{}, errors.ArgType(r, "target", []string{"Buffer", "Uint8Array"}, target)
 	}
-	sourceLen := float64(len(s.bytes(source)))
 	param := func(v js.Value, def float64) (float64, error) {
 		if v.IsUndefined() {
 			return def, nil
@@ -340,42 +345,99 @@ func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 	if targetStart < 0 {
 		return js.Value{}, errors.OutOfRange(r, "targetStart", ">= 0", s.num(targetStart), false)
 	}
-	sourceStart, err := param(call.Argument(2), 0)
+	// The views' byteLengths are read where copyImpl and _copyActual read them, through [[Get]].
+	byteLength := func(v js.Value) (js.Value, float64, error) {
+		x, err := goGet(r, v, "byteLength")
+		if err != nil {
+			return js.Value{}, 0, err
+		}
+		n, err := x.ToNumber()
+		return x, n, err
+	}
+	sourceStart := 0.0
+	if v := call.Argument(2); !v.IsUndefined() {
+		if sourceStart, err = param(v, 0); err != nil {
+			return js.Value{}, err
+		}
+		bad := sourceStart < 0
+		if !bad {
+			_, bl, err := byteLength(source)
+			if err != nil {
+				return js.Value{}, err
+			}
+			bad = sourceStart > bl
+		}
+		if bad {
+			blv, _, err := byteLength(source)
+			if err != nil {
+				return js.Value{}, err
+			}
+			bs, err := blv.ToString()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, errors.OutOfRange(r, "sourceStart", ">= 0 && <= "+bs, s.num(sourceStart), false)
+		}
+	}
+	var sourceEnd float64
+	if v := call.Argument(3); v.IsUndefined() {
+		if _, sourceEnd, err = byteLength(source); err != nil {
+			return js.Value{}, err
+		}
+	} else {
+		if sourceEnd, err = param(v, 0); err != nil {
+			return js.Value{}, err
+		}
+		if sourceEnd < 0 {
+			return js.Value{}, errors.OutOfRange(r, "sourceEnd", ">= 0", s.num(sourceEnd), false)
+		}
+	}
+	_, targetLen, err := byteLength(target)
 	if err != nil {
 		return js.Value{}, err
 	}
-	if sourceStart < 0 || sourceStart > sourceLen {
-		return js.Value{}, errors.OutOfRange(r, "sourceStart", ">= 0 && <= "+strconv.Itoa(int(sourceLen)), s.num(sourceStart), false)
-	}
-	sourceEnd, err := param(call.Argument(3), sourceLen)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if sourceEnd < 0 {
-		return js.Value{}, errors.OutOfRange(r, "sourceEnd", ">= 0", s.num(sourceEnd), false)
-	}
-	targetLen := float64(len(s.bytes(target)))
 	if targetStart >= targetLen || sourceStart >= sourceEnd {
 		return r.ToValue(0)
 	}
-	return r.ToValue(s.copyActual(source, target, int(targetStart), int(sourceStart), int(sourceEnd)))
+	nb, err := s.copyActual(source, target, targetStart, sourceStart, sourceEnd)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return s.num(nb), nil
 }
 
-// copyActual is _copyActual: as many bytes as the target takes.
-func (s *state) copyActual(source, target js.Value, targetStart, sourceStart, sourceEnd int) int {
-	src, dst := s.bytes(source), s.bytes(target)
-	if sourceEnd-sourceStart > len(dst)-targetStart {
-		sourceEnd = sourceStart + len(dst) - targetStart
+// copyActual is lib/buffer.js's _copyActual: sourceEnd clamped to the target's byteLength past
+// targetStart and the count to the source's past sourceStart, each byteLength read through [[Get]]
+// where node reads it; the count it returns. _copy moves that many bytes, and past either view's
+// own bytes there is nothing to move.
+func (s *state) copyActual(source, target js.Value, targetStart, sourceStart, sourceEnd float64) (float64, error) {
+	tbl, err := s.viewNum(target, "byteLength")
+	if err != nil {
+		return 0, err
+	}
+	if sourceEnd-sourceStart > tbl-targetStart {
+		if tbl, err = s.viewNum(target, "byteLength"); err != nil {
+			return 0, err
+		}
+		sourceEnd = sourceStart + tbl - targetStart
 	}
 	nb := sourceEnd - sourceStart
-	if l := len(src) - sourceStart; nb > l {
+	sbl, err := s.viewNum(source, "byteLength")
+	if err != nil {
+		return 0, err
+	}
+	if l := sbl - sourceStart; nb > l {
 		nb = l
 	}
 	if nb <= 0 {
-		return 0
+		return 0, nil
 	}
-	copy(dst[targetStart:targetStart+nb], src[sourceStart:sourceStart+nb])
-	return nb
+	src, dst := s.bytes(source), s.bytes(target)
+	ts, ss := clampIndex(targetStart), clampIndex(sourceStart)
+	if n := min(clampIndex(nb), len(dst)-ts, len(src)-ss); n > 0 && ts >= 0 && ss >= 0 {
+		copy(dst[ts:ts+n], src[ss:ss+n])
+	}
+	return nb, nil
 }
 
 // toStringMethod is buf.toString([encoding[, start[, end]]]).
@@ -428,6 +490,30 @@ func (s *state) toStringMethod(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, errors.UnknownEncoding(r, enc)
 	}
 	return s.callSlice(this, encMethodName(e)+"Slice", s.num(start), s.num(end))
+}
+
+// viewNum is v[name] as lib/buffer.js reads a view's length or byteLength, a [[Get]] a replaced
+// getter answers, as a number.
+func (s *state) viewNum(v js.Value, name string) (float64, error) {
+	x, err := goGet(s.r, v, name)
+	if err != nil {
+		return 0, err
+	}
+	return x.ToNumber()
+}
+
+// clampIndex is n as an int index: NaN is 0, and the rest is truncated into ±(kMaxLength+1), so a
+// replaced getter's answer never overflows; the caller's bounds checks refuse what the bytes lack.
+func clampIndex(n float64) int {
+	switch {
+	case n != n:
+		return 0
+	case n > kMaxLength:
+		return kMaxLength + 1
+	case n < -kMaxLength:
+		return -kMaxLength - 1
+	}
+	return int(n)
 }
 
 func (s *state) lengthOf(v js.Value) js.Value {
@@ -643,8 +729,8 @@ func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 	if len(call.Arguments) == 1 {
 		return r.ToValue(compareBytes(s.bytes(call.This), s.bytes(target)))
 	}
-	tl := float64(len(s.bytes(target)))
-	sl := float64(len(s.bytes(call.This)))
+	// offset is the argument v, its default def, validated against [0, max]; the receiver's lengths
+	// are read where lib/buffer.js reads them, the max of a given end and the default of a missing one.
 	offset := func(v js.Value, name string, def, max float64) (float64, error) {
 		if v.IsUndefined() {
 			return def, nil
@@ -658,11 +744,19 @@ func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	tl, err := s.viewNum(target, "length")
+	if err != nil {
+		return js.Value{}, err
+	}
 	targetEnd, err := offset(call.Argument(2), "targetEnd", tl, tl)
 	if err != nil {
 		return js.Value{}, err
 	}
 	sourceStart, err := offset(call.Argument(3), "sourceStart", 0, kMaxLength)
+	if err != nil {
+		return js.Value{}, err
+	}
+	sl, err := s.viewNum(call.This, "length")
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -679,16 +773,16 @@ func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 	if targetStart >= targetEnd {
 		return r.ToValue(1)
 	}
-	// compareOffset (CompareOffset in node_buffer.cc).
-	if sourceStart > sl {
+	// compareOffset (CompareOffset in node_buffer.cc), over the views' own bytes.
+	src, dst := s.bytes(call.This), s.bytes(target)
+	if sourceStart > float64(len(src)) {
 		return js.Value{}, errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, `The value of "sourceStart" is out of range.`))
 	}
-	if targetStart > tl {
+	if targetStart > float64(len(dst)) {
 		return js.Value{}, errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, `The value of "targetStart" is out of range.`))
 	}
-	src, dst := s.bytes(call.This), s.bytes(target)
-	ss, se, ts, te := int(sourceStart), int(sourceEnd), int(targetStart), int(targetEnd)
-	toCmp := min(se-ss, te-ts, len(src)-ss)
+	ss, se, ts, te := int(sourceStart), clampIndex(sourceEnd), int(targetStart), clampIndex(targetEnd)
+	toCmp := min(se-ss, te-ts, len(src)-ss, len(dst)-ts)
 	val := 0
 	if toCmp > 0 {
 		val = compareBytes(src[ss:ss+toCmp], dst[ts:ts+toCmp])
@@ -883,20 +977,23 @@ func indexOfNumber(hay []byte, needle byte, offset int64, forward bool) int64 {
 // fillImpl is _fill: a number, a buffer, or a string in an encoding, over [offset, end).
 func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, error) {
 	r := s.r
-	length := len(s.bytes(buf))
 	isNumber := false
 	var num float64
 	var str string
 	e := encUTF8
 	switch {
 	case value.IsString():
+		var err error
 		if offsetV.IsUndefined() || offsetV.IsString() {
 			encV = offsetV
 			offsetV = s.num(0)
-			endV = s.num(float64(length))
+			endV, err = goGet(r, buf, "length")
 		} else if endV.IsString() {
 			encV = endV
-			endV = s.num(float64(length))
+			endV, err = goGet(r, buf, "length")
+		}
+		if err != nil {
+			return js.Value{}, err
 		}
 		var ok bool
 		if e, ok = normalizeEncoding(encV); !ok {
@@ -920,7 +1017,7 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, er
 		}
 		num = n
 	}
-	start, end, done, err := s.fillRange(offsetV, endV, length)
+	start, end, done, err := s.fillRange(buf, offsetV, endV)
 	if err != nil || done {
 		return buf, err
 	}
@@ -956,19 +1053,25 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, er
 	return buf, nil
 }
 
-// fillRange checks [offset, end) as _fill does; done when it is empty.
-func (s *state) fillRange(offsetV, endV js.Value, length int) (start, end int, done bool, err error) {
+// fillRange checks [offset, end) of buf as _fill does, buf.length read where it reads it; done when
+// the range is empty.
+func (s *state) fillRange(buf, offsetV, endV js.Value) (start, end int, done bool, err error) {
 	r := s.r
 	if offsetV.IsUndefined() {
-		return 0, length, false, nil
+		e, err := s.viewNum(buf, "length")
+		return 0, clampIndex(e), false, err
 	}
 	if err := errors.ValidateIntegerIn(r, offsetV, "offset", 0, kMaxLength); err != nil {
 		return 0, 0, false, err
 	}
 	o, _ := offsetV.ToNumber()
-	e := float64(length)
+	length, err := s.viewNum(buf, "length")
+	if err != nil {
+		return 0, 0, false, err
+	}
+	e := length
 	if !endV.IsUndefined() {
-		if err := errors.ValidateIntegerIn(r, endV, "end", 0, float64(length)); err != nil {
+		if err := errors.ValidateIntegerIn(r, endV, "end", 0, length); err != nil {
 			return 0, 0, false, err
 		}
 		e, _ = endV.ToNumber()
@@ -976,7 +1079,7 @@ func (s *state) fillRange(offsetV, endV js.Value, length int) (start, end int, d
 	if o >= e {
 		return 0, 0, true, nil
 	}
-	return int(o), int(e), false, nil
+	return int(o), clampIndex(e), false, nil
 }
 
 // writeMethod is buf.write(string[, offset[, length]][, encoding]).
@@ -984,16 +1087,39 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	this := call.This
 	str, offsetV, lengthV, encV := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
-	length := float64(len(s.bytes(this)))
+	// Each read is lib/buffer.js's this.length, a [[Get]] a replaced getter answers.
+	thisLength := func() (js.Value, float64, error) {
+		lv, err := goGet(r, this, "length")
+		if err != nil {
+			return js.Value{}, 0, err
+		}
+		n, err := lv.ToNumber()
+		return lv, n, err
+	}
 	if offsetV.IsUndefined() {
-		return s.callWrite(this, "utf8Write", str, s.num(0), s.num(length))
+		lv, _, err := thisLength()
+		if err != nil {
+			return js.Value{}, err
+		}
+		return s.callWrite(this, "utf8Write", str, s.num(0), lv)
 	}
 	if lengthV.IsUndefined() && offsetV.IsString() {
+		lv, _, err := thisLength()
+		if err != nil {
+			return js.Value{}, err
+		}
 		encV = offsetV
-		lengthV = s.num(length)
+		lengthV = lv
 		offsetV = s.num(0)
 	} else {
+		_, length, err := thisLength()
+		if err != nil {
+			return js.Value{}, err
+		}
 		if err := errors.ValidateIntegerIn(r, offsetV, "offset", 0, length); err != nil {
+			return js.Value{}, err
+		}
+		if _, length, err = thisLength(); err != nil {
 			return js.Value{}, err
 		}
 		off, _ := offsetV.ToNumber()
@@ -1005,6 +1131,9 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 			encV = lengthV
 			lengthV = s.num(remaining)
 		default:
+			if _, length, err = thisLength(); err != nil {
+				return js.Value{}, err
+			}
 			if err := errors.ValidateIntegerIn(r, lengthV, "length", 0, length); err != nil {
 				return js.Value{}, err
 			}
@@ -1039,25 +1168,55 @@ func (s *state) callWrite(this js.Value, method string, str, offset, length js.V
 }
 
 // toJSON is buf.toJSON(): { type: 'Buffer', data: [...bytes] }.
+// this.length is read as lib/buffer.js reads it: to test, to size new Array and to bound each step;
+// an index past the view's bytes reads undefined.
 func (s *state) toJSON(call js.FunctionCall) (js.Value, error) {
 	r := s.r
-	b := s.bytes(call.This)
-	data := make([]any, len(b))
-	for i, c := range b {
-		data[i] = int(c)
-	}
-	o, err := r.NewObject()
+	this := call.This
+	n, err := s.viewNum(this, "length")
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := o.Set("type", "Buffer"); err != nil {
-		return js.Value{}, err
+	var data js.Value
+	if !(n > 0) {
+		if data, err = r.NewArray(); err != nil {
+			return js.Value{}, err
+		}
+	} else {
+		// new Array(this.length).
+		lv, err := goGet(r, this, "length")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if lv.IsNumber() {
+			l, _ := lv.ToNumber()
+			data, err = r.NewArrayLength(l)
+		} else {
+			data, err = r.NewArray(lv)
+		}
+		if err != nil {
+			return js.Value{}, err
+		}
+		for i := 0; ; i++ {
+			l, err := s.viewNum(this, "length")
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !(float64(i) < l) {
+				break
+			}
+			var x js.Value
+			if b := s.bytes(this); i < len(b) {
+				x = r.Number(float64(b[i]))
+			}
+			if err := data.SetIndex(int64(i), x); err != nil {
+				return js.Value{}, err
+			}
+		}
 	}
-	arr, err := r.ToValue(data)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return o, o.Set("data", arr)
+	keys := [2]js.PropKey{s.kType, s.kData}
+	vals := [2]js.Value{s.typeName, data}
+	return r.NewObjectWith(js.Value{}, keys[:], vals[:])
 }
 
 // adjustOffset is lib/buffer.js's adjustOffset.
@@ -1119,17 +1278,53 @@ func (s *state) subarray(call js.FunctionCall) (js.Value, error) {
 	return s.newFast(ab, s.num(off+start), s.num(newLength))
 }
 
-// swap is swap16/32/64: each group of size bytes reversed in place.
+// swap is swap16/32/64: each group of size bytes reversed in place. this.length is read once, as
+// lib/buffer.js reads it: a short buffer is swapped by index up to it, a long one by the binding over
+// the view's own bytes.
 func (s *state) swap(this js.Value, size int) (js.Value, error) {
 	r := s.r
-	b := s.bytes(this)
-	if len(b)%size != 0 {
+	n, err := s.viewNum(this, "length")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if math.Mod(n, float64(size)) != 0 {
 		return js.Value{}, errors.Coded(r, "RangeError", "ERR_INVALID_BUFFER_SIZE", "Buffer size must be a multiple of "+strconv.Itoa(size*8)+"-bits")
 	}
-	for i := 0; i < len(b); i += size {
+	b := s.bytes(this)
+	limit := 192.0
+	if size == 2 {
+		limit = 128
+	}
+	if n < limit {
+		for i := 0; float64(i) < n; i += size {
+			for a, z := i, i+size-1; a < z; a, z = a+1, z-1 {
+				swapAt(b, a, z)
+			}
+		}
+		return this, nil
+	}
+	for i := 0; i+size <= len(b); i += size {
 		for a, z := i, i+size-1; a < z; a, z = a+1, z-1 {
 			b[a], b[z] = b[z], b[a]
 		}
 	}
 	return this, nil
+}
+
+// swapAt is lib/buffer.js's swap(b, n, m) on a Uint8Array's bytes: an index past them reads
+// undefined, which writes as 0, and takes no write.
+func swapAt(b []byte, n, m int) {
+	var x, y byte
+	if n < len(b) {
+		x = b[n]
+	}
+	if m < len(b) {
+		y = b[m]
+	}
+	if n < len(b) {
+		b[n] = y
+	}
+	if m < len(b) {
+		b[m] = x
+	}
 }

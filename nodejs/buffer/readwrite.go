@@ -16,7 +16,7 @@ import (
 
 // boundsError is node's boundsError: a non-integer is "an integer" out of range, a buffer too short
 // for the read is ERR_BUFFER_OUT_OF_BOUNDS, anything else is out of range of [0 or 1, length].
-func (s *state) boundsError(value js.Value, length int, typ string) error {
+func (s *state) boundsError(value js.Value, length float64, typ string) error {
 	r := s.r
 	n, _ := value.ToNumber()
 	if !value.IsNumber() || math.Floor(n) != n {
@@ -38,7 +38,7 @@ func (s *state) boundsError(value js.Value, length int, typ string) error {
 	} else {
 		low = "1"
 	}
-	return errors.OutOfRange(r, name, ">= "+low+" and <= "+strconv.Itoa(length), value, false)
+	return errors.OutOfRange(r, name, ">= "+low+" and <= "+s.num(length).String(), value, false)
 }
 
 // at checks offset for size bytes as node does (validateNumber, then buf[offset] and
@@ -60,7 +60,12 @@ func (s *state) atExact(this, offsetV js.Value, size int) ([]byte, int, error) {
 	b := s.bytes(this)
 	n, _ := offsetV.ToNumber()
 	if !isInteger(n) || n < 0 || n+float64(size) > float64(len(b)) {
-		return nil, 0, s.boundsError(offsetV, len(b)-size, "")
+		// lib/internal/buffer.js's boundsError(offset, this.length - size), this.length a [[Get]].
+		l, err := s.viewNum(this, "length")
+		if err != nil {
+			return nil, 0, err
+		}
+		return nil, 0, s.boundsError(offsetV, l-float64(size), "")
 	}
 	return b, int(n), nil
 }

@@ -472,7 +472,11 @@ func (s *state) alloc(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return s.fillImpl(b, fill, s.num(0), s.num(float64(size)), enc)
+		end, err := goGet(s.r, b, "length")
+		if err != nil {
+			return js.Value{}, err
+		}
+		return s.fillImpl(b, fill, s.num(0), end, enc)
 	}
 	return s.newFast(sizeV)
 }
@@ -537,48 +541,106 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 	if err := errors.ValidateArray(r, list, "list", 0); err != nil {
 		return js.Value{}, err
 	}
-	items, err := r.Iterate(list)
+	// The loops read list.length on every step and list[i] and its length as lib/buffer.js does.
+	n, err := list.Get("length")
 	if err != nil {
 		return js.Value{}, err
 	}
-	if len(items) == 0 {
+	if f, _ := n.ToNumber(); n.IsNumber() && f == 0 {
 		return s.newFast()
 	}
-	length := 0
+	more := func(i int) (bool, error) {
+		n, err := list.Get("length")
+		if err != nil {
+			return false, err
+		}
+		l, err := n.ToNumber()
+		return float64(i) < l, err
+	}
+	itemLength := func(i int) (js.Value, error) {
+		it, err := list.GetIndex(int64(i))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if it.IsNullish() {
+			return js.Value{}, r.ThrowTypeError("Cannot read properties of %s (reading 'length')", it.String())
+		}
+		return it.Get("length")
+	}
+	var length float64
 	if lengthV.IsUndefined() {
-		for _, it := range items {
-			l, err := goGet(r, it, "length")
-			if err != nil {
-				return js.Value{}, err
-			}
-			if l.ToBoolean() {
-				n, err := l.ToNumber()
+		for i := 0; ; i++ {
+			if ok, err := more(i); err != nil || !ok {
 				if err != nil {
 					return js.Value{}, err
 				}
-				length += int(n)
+				break
 			}
+			l, err := itemLength(i)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !l.ToBoolean() {
+				continue
+			}
+			if l, err = itemLength(i); err != nil {
+				return js.Value{}, err
+			}
+			x, err := l.ToNumber()
+			if err != nil {
+				return js.Value{}, err
+			}
+			length += x
 		}
 	} else {
 		if err := errors.ValidateIntegerIn(r, lengthV, "length", 0, kMaxLength); err != nil {
 			return js.Value{}, err
 		}
-		n, _ := lengthV.ToNumber()
-		length = int(n)
+		length, _ = lengthV.ToNumber()
 	}
-	out, err := s.allocate(length)
+	size, err := s.validateSize(s.num(length))
 	if err != nil {
 		return js.Value{}, err
 	}
-	pos := 0
-	for i, it := range items {
-		if !s.isUint8Array(it) {
+	out, err := s.allocate(size)
+	if err != nil {
+		return js.Value{}, err
+	}
+	var pos float64
+	for i := 0; ; i++ {
+		if ok, err := more(i); err != nil || !ok {
+			if err != nil {
+				return js.Value{}, err
+			}
+			break
+		}
+		buf, err := list.GetIndex(int64(i))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !s.isUint8Array(buf) {
+			it, err := list.GetIndex(int64(i))
+			if err != nil {
+				return js.Value{}, err
+			}
 			return js.Value{}, errors.ArgType(r, "list["+strconv.Itoa(i)+"]", []string{"Buffer", "Uint8Array"}, it)
 		}
-		pos += copy(s.bytes(out)[pos:], s.bytes(it))
+		end, err := s.viewNum(buf, "length")
+		if err != nil {
+			return js.Value{}, err
+		}
+		nb, err := s.copyActual(buf, out, pos, 0, end)
+		if err != nil {
+			return js.Value{}, err
+		}
+		pos += nb
 	}
+	// %TypedArray%.prototype.fill(0, pos, length) on the new buffer's own bytes.
 	if pos < length {
-		clear(s.bytes(out)[pos:length])
+		b := s.bytes(out)
+		if from, to := clampIndex(pos), min(clampIndex(length), len(b)); from < to {
+			clear(b[from:to])
+		}
 	}
 	return out, nil
 }
@@ -623,13 +685,9 @@ func (s *state) byteLengthFn(c js.RawCall) (js.Raw, error) {
 	return js.NumberRaw(float64(byteLength(v, e))), nil
 }
 
-// goGet is v[name] for any value.
+// goGet is v[name] for any value, undefined for undefined and null.
 func goGet(r *js.Runtime, v js.Value, name string) (js.Value, error) {
-	key, err := r.ToValue(name)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return v.GetKey(key)
+	return v.Get(name)
 }
 
 // toUint32 is ToUint32.

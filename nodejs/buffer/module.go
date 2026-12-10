@@ -51,6 +51,9 @@ type state struct {
 	inspectMaxBytes float64
 	warned          bool
 	checks          int
+
+	kType, kData js.PropKey // toJSON's result keys
+	typeName     js.Value   // 'Buffer'
 }
 
 func stateOf(r *js.Runtime) (*state, error) {
@@ -67,13 +70,7 @@ func stateOf(r *js.Runtime) (*state, error) {
 	return s, nil
 }
 
-func (s *state) num(n float64) js.Value {
-	v, err := s.r.ToValue(n)
-	if err != nil {
-		return js.Value{}
-	}
-	return v
-}
+func (s *state) num(n float64) js.Value { return s.r.Number(n) }
 
 // newFast is new FastBuffer(...args).
 func (s *state) newFast(args ...js.Value) (js.Value, error) {
@@ -224,6 +221,17 @@ func Require(r *js.Runtime, module js.Value) error {
 	if s.uint8Array, err = r.Get("Uint8Array"); err != nil {
 		return err
 	}
+	if s.kType, err = r.PropKey("type"); err != nil {
+		return err
+	}
+	if s.kData, err = r.PropKey("data"); err != nil {
+		return err
+	}
+	name, err := r.ToValue("Buffer")
+	if err != nil {
+		return err
+	}
+	s.typeName = name.Keep()
 	if s.uint8Proto, err = s.uint8Array.Get("prototype"); err != nil {
 		return err
 	}

@@ -20,3 +20,9 @@ func TestReadWriteAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/readwr
 
 // The module's exports.
 func TestModuleAgainstNode(t *testing.T) { nodetest.Check(t, "testdata/module.js", nil) }
+
+// Methods read the receiver's length, buffer and byteOffset through [[Get]]: a shadowing property or
+// a replaced %TypedArray%.prototype getter answers, not the view's slots.
+func TestShadowedViewGettersAgainstNode(t *testing.T) {
+	nodetest.Check(t, "testdata/shadowed.js", nil)
+}
