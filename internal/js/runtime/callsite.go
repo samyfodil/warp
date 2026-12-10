@@ -10,28 +10,28 @@ import (
 )
 
 // V8's stack trace API (v8.dev/docs/stack-trace-api). An error keeps the frames it was made on (its
-// trace: a flat function id and an instruction per frame) and its stack is formatted the first time
-// it is read: by the host's prepareStackTrace callback when one is installed (node's is), else by
-// Error.prepareStackTrace when that is a function, each given a CallSite per frame, else V8's
-// default text. The result is kept: a later read returns it unchanged.
+// trace: per frame, a flat function id, an instruction, flags, the receiver and the function object)
+// and its stack is formatted the first time it is read: by the host's prepareStackTrace callback when
+// one is installed (node's is), else by Error.prepareStackTrace when that is a function, each given a
+// CallSite per frame, else V8's default text. The result is kept: a later read returns it unchanged.
 //
-// A CallSite answers from its function and position. The receiver and the function object a frame
-// ran with are not kept (a compiled frame's are not readable at capture), so getThis and getFunction
-// answer undefined, as V8 does for a strict function, and getTypeName and getMethodName null; a
-// CallSite's text is the default stack's line for its frame.
+// A CallSite answers as V8's CallSiteInfo does; its text is the default stack's line for its frame.
 
 const (
 	errorStackKey    = "\x00error.stack"    // an error's formatted stack
 	capturedTraceKey = "\x00captured.trace" // the trace Error.captureStackTrace took for its target
 	capturedStackKey = "\x00captured.stack" // and that target's stack once read or set
-	callSiteKey      = "\x00CallSite"       // a CallSite's frame: [flat function id, instruction]
+	callSiteKey      = "\x00CallSite"       // a CallSite's frame, as a trace of one
 )
 
-// newTrace is frames as a trace: an array of [fn0, ip0, fn1, ip1, ...].
+// traceFrameValues is how many values a trace keeps per frame.
+const traceFrameValues = 5
+
+// newTrace is frames as a trace: an array of [fn, ip, flags, receiver, function] per frame.
 func (vm *VM) newTrace(frames []traceFrame) (value.Value, error) {
-	vals := make([]value.Value, 0, 2*len(frames))
+	vals := make([]value.Value, 0, traceFrameValues*len(frames))
 	for _, f := range frames {
-		vals = append(vals, value.Number(float64(f.fn)), value.Number(float64(f.ip)))
+		vals = append(vals, value.Number(float64(f.fn)), value.Number(float64(f.ip)), value.Number(float64(f.flags)), f.recv, f.fnObj)
 	}
 	return vm.newArrayFromValues(vals)
 }
@@ -60,9 +60,10 @@ func (vm *VM) traceFrames(trace value.Value) []traceFrame {
 		return nil
 	}
 	vals := vm.arrayToValues(trace)
-	frames := make([]traceFrame, 0, len(vals)/2)
-	for i := 0; i+1 < len(vals); i += 2 {
-		frames = append(frames, traceFrame{fn: uint32(vals[i].Number()), ip: int32(vals[i+1].Number())})
+	frames := make([]traceFrame, 0, len(vals)/traceFrameValues)
+	for i := 0; i+traceFrameValues <= len(vals); i += traceFrameValues {
+		frames = append(frames, traceFrame{fn: uint32(vals[i].Number()), ip: int32(vals[i+1].Number()),
+			flags: uint32(vals[i+2].Number()), recv: vals[i+3], fnObj: vals[i+4]})
 	}
 	return frames
 }
@@ -243,89 +244,101 @@ func optNum(n int) value.Value {
 	return value.Number(float64(n))
 }
 
-var callSiteMethods = map[string]func(vm *VM, f traceFrame) (value.Value, error){
-	"getThis":       func(*VM, traceFrame) (value.Value, error) { return value.Undefined, nil },
-	"getFunction":   func(*VM, traceFrame) (value.Value, error) { return value.Undefined, nil },
-	"getTypeName":   func(*VM, traceFrame) (value.Value, error) { return value.Null, nil },
-	"getMethodName": func(*VM, traceFrame) (value.Value, error) { return value.Null, nil },
-	"getFunctionName": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, idx := vm.frameProto(f)
-		if m.evalSite != "" {
-			return vm.allocStr("eval") // V8 names every frame of eval-made code so
-		}
-		if idx == 0 {
-			return value.Null, nil
-		}
-		return vm.optStr(m.art.Funcs[idx].Name)
-	},
-	"getFileName": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, _ := vm.frameProto(f)
-		if anonymousUnit(m.resourceName()) {
-			return value.Undefined, nil
-		}
-		return vm.allocStr(vm.frameInfo(f).ScriptName)
-	},
-	"getScriptNameOrSourceURL": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, _ := vm.frameProto(f)
-		if anonymousUnit(m.resourceName()) {
-			return value.Undefined, nil
-		}
-		return vm.allocStr(vm.frameInfo(f).ScriptName)
-	},
-	// getScriptHash is the SHA-256 of the script's source, as the host gave it.
-	"getScriptHash": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, _ := vm.frameProto(f)
-		sum := sha256.Sum256([]byte(m.art.Source))
-		return vm.allocStr(hex.EncodeToString(sum[:]))
-	},
-	"getLineNumber": func(vm *VM, f traceFrame) (value.Value, error) {
-		return optNum(vm.frameInfo(f).Line), nil
-	},
-	"getColumnNumber": func(vm *VM, f traceFrame) (value.Value, error) {
-		return optNum(vm.frameInfo(f).Column), nil
-	},
-	"getPosition": func(vm *VM, f traceFrame) (value.Value, error) {
-		off, ok := vm.framePos(f)
-		if !ok {
-			return value.Number(0), nil
-		}
-		m, _ := vm.frameProto(f)
-		return value.Number(float64(utf16Len(m.art.Source[:off]))), nil
-	},
-	"getEnclosingLineNumber": func(vm *VM, f traceFrame) (value.Value, error) {
-		line, _ := vm.enclosingPos(f)
-		return optNum(line), nil
-	},
-	"getEnclosingColumnNumber": func(vm *VM, f traceFrame) (value.Value, error) {
-		_, col := vm.enclosingPos(f)
-		return optNum(col), nil
-	},
-	"getEvalOrigin": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, _ := vm.frameProto(f)
-		if m.evalSite == "" {
-			return value.Undefined, nil
-		}
-		return vm.allocStr(m.evalSite)
-	},
-	"isToplevel": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, idx := vm.frameProto(f)
-		return value.Bool(!m.art.Funcs[idx].IsClassCtor), nil
-	},
-	"isEval": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, _ := vm.frameProto(f)
-		return value.Bool(m.evalSite != ""), nil
-	},
-	"isNative": func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
-	"isConstructor": func(vm *VM, f traceFrame) (value.Value, error) {
-		m, idx := vm.frameProto(f)
-		return value.Bool(m.art.Funcs[idx].IsClassCtor), nil
-	},
-	"isAsync":         func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
-	"isPromiseAll":    func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
-	"getPromiseIndex": func(*VM, traceFrame) (value.Value, error) { return value.Null, nil },
-	"toString": func(vm *VM, f traceFrame) (value.Value, error) {
-		return vm.allocStr(vm.renderFrame(f))
-	},
+// callSiteMethods is set in init: formatting a stack makes CallSites, which reach back to it.
+var callSiteMethods map[string]func(vm *VM, f traceFrame) (value.Value, error)
+
+func init() { callSiteMethods = callSiteMethodTable() }
+
+func callSiteMethodTable() map[string]func(vm *VM, f traceFrame) (value.Value, error) {
+	return map[string]func(vm *VM, f traceFrame) (value.Value, error){
+		// A strict frame, and every frame below one, keeps its receiver and function to itself.
+		"getThis": func(_ *VM, f traceFrame) (value.Value, error) {
+			if f.flags&frameStrict != 0 {
+				return value.Undefined, nil
+			}
+			return f.recv, nil
+		},
+		"getFunction": func(vm *VM, f traceFrame) (value.Value, error) {
+			if f.flags&frameStrict != 0 || f.fn&hostFrameBit != 0 || vm.fnRefIdx(f.fn) == 0 {
+				return value.Undefined, nil
+			}
+			return f.fnObj, nil
+		},
+		"getTypeName": func(vm *VM, f traceFrame) (value.Value, error) {
+			return vm.optStr(vm.frameTypeName(f))
+		},
+		"getMethodName": func(vm *VM, f traceFrame) (value.Value, error) {
+			return vm.optStr(vm.frameMethodName(f))
+		},
+		"getFunctionName": func(vm *VM, f traceFrame) (value.Value, error) {
+			return vm.optStr(vm.frameFunctionName(f))
+		},
+		"getFileName": func(vm *VM, f traceFrame) (value.Value, error) {
+			m, _ := vm.frameProto(f)
+			if anonymousUnit(m.resourceName()) {
+				return value.Undefined, nil
+			}
+			return vm.allocStr(vm.frameInfo(f).ScriptName)
+		},
+		"getScriptNameOrSourceURL": func(vm *VM, f traceFrame) (value.Value, error) {
+			m, _ := vm.frameProto(f)
+			if anonymousUnit(m.resourceName()) {
+				return value.Undefined, nil
+			}
+			return vm.allocStr(vm.frameInfo(f).ScriptName)
+		},
+		// getScriptHash is the SHA-256 of the script's source, as the host gave it.
+		"getScriptHash": func(vm *VM, f traceFrame) (value.Value, error) {
+			m, _ := vm.frameProto(f)
+			sum := sha256.Sum256([]byte(m.art.Source))
+			return vm.allocStr(hex.EncodeToString(sum[:]))
+		},
+		"getLineNumber": func(vm *VM, f traceFrame) (value.Value, error) {
+			return optNum(vm.frameInfo(f).Line), nil
+		},
+		"getColumnNumber": func(vm *VM, f traceFrame) (value.Value, error) {
+			return optNum(vm.frameInfo(f).Column), nil
+		},
+		"getPosition": func(vm *VM, f traceFrame) (value.Value, error) {
+			off, ok := vm.framePos(f)
+			if !ok {
+				return value.Number(0), nil
+			}
+			m, _ := vm.frameProto(f)
+			return value.Number(float64(utf16Len(m.art.Source[:off]))), nil
+		},
+		"getEnclosingLineNumber": func(vm *VM, f traceFrame) (value.Value, error) {
+			line, _ := vm.enclosingPos(f)
+			return optNum(line), nil
+		},
+		"getEnclosingColumnNumber": func(vm *VM, f traceFrame) (value.Value, error) {
+			_, col := vm.enclosingPos(f)
+			return optNum(col), nil
+		},
+		"getEvalOrigin": func(vm *VM, f traceFrame) (value.Value, error) {
+			m, _ := vm.frameProto(f)
+			if m.evalSite == "" {
+				return value.Undefined, nil
+			}
+			return vm.allocStr(m.evalSite)
+		},
+		"isToplevel": func(vm *VM, f traceFrame) (value.Value, error) {
+			return value.Bool(vm.frameToplevel(f)), nil
+		},
+		"isEval": func(vm *VM, f traceFrame) (value.Value, error) {
+			return value.Bool(vm.frameEval(f)), nil
+		},
+		"isNative": func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
+		"isConstructor": func(_ *VM, f traceFrame) (value.Value, error) {
+			return value.Bool(f.flags&frameConstruct != 0), nil
+		},
+		"isAsync":         func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
+		"isPromiseAll":    func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
+		"getPromiseIndex": func(*VM, traceFrame) (value.Value, error) { return value.Null, nil },
+		"toString": func(vm *VM, f traceFrame) (value.Value, error) {
+			return vm.allocStr(vm.renderFrame(f))
+		},
+	}
 }
 
 // framePos is frame f's byte offset in its unit's source.

@@ -75,17 +75,16 @@ func TestSuspendedAsyncFrameKeepsItsEnvChain(t *testing.T) {
 }
 
 // TestSuspendedGeneratorKeepsItsFunctionObject: markGeneratorFrame must mark the funcObj (NumRegs+2)
-// and new.target (NumRegs+3) metadata slots for every frame frameSlots allocates them for
-// (`needsFuncObj || UsesNewTarget || !Strict`, needsFuncObj = `UsesSuper || hasUpvalues || SelfName != ""`),
-// not only `fn.UsesSuper`. For closure shapes the parked slot is the only reference to the function
-// object, its upvalue array and their boxes; a collection while parked sweeps them (the generator
-// reads back "undefined", the async spelling panics in currentUpvals).
+// metadata slot, which every frame has, not only `fn.UsesSuper`'s. For closure shapes the parked slot
+// is the only reference to the function object, its upvalue array and their boxes; a collection while
+// parked sweeps them (the generator reads back "undefined", the async spelling panics in
+// currentUpvals).
 //
 // Not every row proves the bug: `upval_str` and `selfname` pass without the fix (a swept cell is not
 // reused; selfname reads funcObj from an ordinary local register). Only `upval_obj` and `upval_write`,
 // reached through a cell the churn recycles, observe the sweep. Node is the oracle.
 //
-// Ablate: narrow markGeneratorFrame's `hasFuncObjSlots(fn)` gate back to `fn.UsesSuper` (object.go);
+// Ablate: gate markGeneratorFrame's funcObj mark on `fn.UsesSuper` (object.go);
 // `upval_obj` and `upval_write` fail with "undefined".
 func TestSuspendedGeneratorKeepsItsFunctionObject(t *testing.T) {
 	// Under mem.SetGCStress every safepoint takes a full mark-sweep, so this needs a small fraction of
@@ -175,7 +174,7 @@ func runReadingGlobal(t *testing.T, src, name string) string {
 
 // evalStrGCStress runs src with mem.SetGCStress on, so every safe point takes a full mark-sweep and a
 // parked frame is collected over many times rather than "probably once".
-func evalStrGCStress(t *testing.T, src string) string {
+func evalStrGCStress(t *testing.T, src string, opts ...Option) string {
 	t.Helper()
 	prog, err := parser.Parse("test.js", src)
 	if err != nil {
@@ -186,7 +185,7 @@ func evalStrGCStress(t *testing.T, src string) string {
 		t.Fatalf("compile: %v", err)
 	}
 	m := mem.New(1<<24, 1<<17)
-	v := New(m)
+	v := New(m, opts...)
 	if err := v.LoadProgram(art); err != nil {
 		t.Fatalf("load: %v", err)
 	}

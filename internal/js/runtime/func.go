@@ -363,6 +363,9 @@ func (vm *VM) newFunction(kind, target uint32) (value.Value, error) {
 			if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
 				return value.Undefined, err
 			}
+			if err := vm.setPrivateSlot(proto.Ref(), initialCtorKey, fnVal); err != nil {
+				return value.Undefined, err
+			}
 		}
 	}
 	return fnVal, nil
@@ -412,6 +415,9 @@ func (vm *VM) materializeFuncTail(objRef, cell uint32) error {
 		return err
 	}
 	if err := vm.defineOwnProp(proto.Ref(), vm.ctorKeyRef(), fnVal, value.PropWritable|value.PropConfigurable); err != nil {
+		return err
+	}
+	if err := vm.setPrivateSlot(proto.Ref(), initialCtorKey, fnVal); err != nil {
 		return err
 	}
 	// The tail [(arguments, caller,) prototype] was just APPENDED after any own props the user added
@@ -2317,9 +2323,7 @@ func (vm *VM) bindArgsAndDispatch(fn value.Value, target uint32, callee *bytecod
 		return value.Undefined, berr
 	}
 	vm.writeThis(f, callee.NumRegs, boundThis)
-	if storesFuncObj(callee) {
-		vm.writeFuncObj(f, callee.NumRegs, fn) // super resolution + legacy .caller
-	}
+	vm.writeFuncObj(f, callee.NumRegs, fn)
 	if callee.UsesSuper || callee.UsesNewTarget {
 		vm.writeNewTarget(f, callee.NumRegs, value.Undefined) // a plain call has no new.target
 	}
@@ -2353,6 +2357,9 @@ func (vm *VM) runNativeCallee(fn value.Value, target uint32, callee *bytecode.Fu
 		}()
 	} else {
 		defer vm.mem.PopFrame(f)
+	}
+	if newTarget != value.Undefined {
+		defer vm.dropCtorRoots(vm.pushCtorRoot(f))
 	}
 	if err := vm.bindNativeCalleeArgs(f, fn, callee, args, argFrame, argBase, argc); err != nil {
 		return value.Undefined, err
@@ -2726,6 +2733,7 @@ func (vm *VM) runBaselineDerived(ctor value.Value, target uint32, callee *byteco
 		return value.Undefined, value.Missing(0), err
 	}
 	defer vm.mem.PopFrame(f)
+	defer vm.dropCtorRoots(vm.pushCtorRoot(f))
 	if err := vm.bindNativeCalleeArgs(f, ctor, callee, args, 0, 0, len(args)); err != nil {
 		return value.Undefined, value.Missing(0), err
 	}
@@ -2861,56 +2869,35 @@ func (vm *VM) throwStackOverflow(err error) error {
 }
 
 // frameSlots is the number of slots a callee frame needs: its register window plus the metadata
-// slots. Every frame has the call record (NumRegs) and `this` (NumRegs+1); hasFuncObjSlots adds the
-// running function value (NumRegs+2) and new.target (NumRegs+3) so super() / super.x / new.target /
-// upvalues / a named self-reference resolve without closures, and hasEnvSlots adds lexEnv (NumRegs+4)
-// and varEnv (NumRegs+5). The metadata-slot OFFSETS are fixed; only how many of them are allocated
-// varies — and only ops in such functions read them. Both predicates are named functions because the
-// GC's by-hand walk of a suspended heap frame has to ask the same questions (see hasFuncObjSlots).
+// slots. Every frame has the call record (NumRegs), `this` (NumRegs+1) and the running function
+// (NumRegs+2), which super() / super.x / upvalues / a named self-reference resolve through, a legacy
+// Function.prototype.caller walks back by, and a stack trace names its frame by; hasNewTargetSlot adds
+// new.target (NumRegs+3), and hasEnvSlots adds lexEnv (NumRegs+4) and varEnv (NumRegs+5). The
+// metadata-slot OFFSETS are fixed; only how many of them are allocated varies — and only ops in such
+// functions read them. Both predicates are named functions because the GC's by-hand walk of a
+// suspended heap frame has to ask the same questions (see hasNewTargetSlot).
 func frameSlots(callee *bytecode.FuncProto) uint32 {
 	return uint32(callee.NumRegs) + uint32(callee.JSMetaSlots())
 }
 
-// hasFuncObjSlots reports whether a callee's frame has the funcObj (NumRegs+2) and new.target
-// (NumRegs+3) metadata slots ALLOCATED. A non-strict function reserves the running-function slot even
-// when its own body never reads it, so its callee's legacy Function.prototype.caller getter can walk
-// back to it (func.go's hostLegacyCaller).
+// hasNewTargetSlot reports whether a callee's frame has the new.target (NumRegs+3) metadata slot
+// ALLOCATED.
 //
-// This is the ALLOCATION predicate, and it is deliberately WIDER than the WRITE predicates
-// (storesFuncObj for +2, UsesSuper||UsesNewTarget for +3). It is a named function rather than an
-// expression because it has two consumers that must never disagree: this sizing, and
-// markGeneratorFrame's by-hand walk of a suspended heap frame (object.go). They DID disagree — the
-// walker gated on the much narrower UsesSuper — so a parked generator/async frame that HAD the slots
-// left its funcObj unmarked and a collection swept the function object out from under it. Marking a
-// slot that was allocated but never written is free and safe: mem.Alloc zeroes the body and Kind 0 is
-// KindNumber, which markOne treats as a non-ref no-op. Marking one that was NEVER ALLOCATED is not —
-// it decodes the next cell's header as a tagged Value and can forge a ref out of it — so the marker
-// must use exactly THIS predicate, never a wider one.
-func hasFuncObjSlots(callee *bytecode.FuncProto) bool { return callee.HasFuncObjSlots() }
+// This is the ALLOCATION predicate, and it is deliberately WIDER than the WRITE predicate
+// (UsesSuper||UsesNewTarget). It is a named function rather than an expression because it has two
+// consumers that must never disagree: this sizing, and markGeneratorFrame's by-hand walk of a
+// suspended heap frame (object.go). Marking a slot that was allocated but never written is free and
+// safe: mem.Alloc zeroes the body and Kind 0 is KindNumber, which markOne treats as a non-ref no-op.
+// Marking one that was NEVER ALLOCATED is not — it decodes the next cell's header as a tagged Value
+// and can forge a ref out of it — so the marker must use exactly THIS predicate, never a wider one.
+func hasNewTargetSlot(callee *bytecode.FuncProto) bool { return callee.HasNewTargetSlot() }
 
 // hasEnvSlots reports whether a callee's frame has the lexEnv (NumRegs+4) / varEnv (NumRegs+5)
 // metadata slots allocated — the direct-eval environment-record subsystem.
 func hasEnvSlots(callee *bytecode.FuncProto) bool { return callee.HasEnvSlots() }
 
-// storesFuncObj reports whether a callee's frame keeps its running function object in the NumRegs+2 slot
-// (for super/upvalues/named-self, OR — legacy .caller — any non-strict function).
-func storesFuncObj(callee *bytecode.FuncProto) bool { return needsFuncObj(callee) || !callee.Strict }
-
-// hasUpvalues reports whether a function is a closure (captures free variables), through an upvalue
-// array or a context.
-func hasUpvalues(callee *bytecode.FuncProto) bool {
-	return len(callee.Upvalues) > 0 || callee.UsesContext
-}
-
-// needsFuncObj reports whether a function needs the running-function metadata slot filled: a class
-// member resolving super, a closure reaching its upvalue array (OpGetUpval), or a named function
-// expression binding its own name (OpLoadFuncObj).
-func needsFuncObj(callee *bytecode.FuncProto) bool {
-	return callee.UsesSuper || hasUpvalues(callee) || callee.SelfName() != ""
-}
-
-// The running function value occupies metadata slot NumRegs+2 (UsesSuper functions only): super()
-// reads its [[Prototype]] as the super-constructor and its FuncCell [[HomeObject]] for super.x.
+// The running function value occupies metadata slot NumRegs+2 of every frame: super() reads its
+// [[Prototype]] as the super-constructor and its FuncCell [[HomeObject]] for super.x.
 func (vm *VM) writeFuncObj(frame mem.Ref, numRegs uint16, fn value.Value) {
 	vm.mem.WriteSlot(frame+regBase+mem.Ref(numRegs+2)*mem.SlotSize, fn.Pair())
 }

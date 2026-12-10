@@ -15,6 +15,9 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
+// dynamicFunctionSource is the source name of the unit CreateDynamicFunction compiles.
+const dynamicFunctionSource = "<Function>"
+
 // createDynamicFunction implements CreateDynamicFunction for a given kind. prefix is the leading
 // keywords ("function", "function*", "async function", "async function*").
 //
@@ -51,7 +54,7 @@ func (vm *VM) createDynamicFunction(this value.Value, args []value.Value, prefix
 	src := "(" + prefix + " anonymous(" + params + "\n) {\n" + body + "\n})"
 	e, ok := evalCacheGet(evalCacheKey{src: src, disabled: vm.disabled})
 	if !ok {
-		prog, perr := parser.Parse("<Function>", src, vm.ParseOptions()...)
+		prog, perr := parser.Parse(dynamicFunctionSource, src, vm.ParseOptions()...)
 		if perr != nil {
 			return vm.throwSyntaxError(perr.Error()) // a bad params/body is a SyntaxError
 		}

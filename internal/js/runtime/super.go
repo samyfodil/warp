@@ -365,9 +365,7 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 		vm.setReg(f, callee.RestReg, rv)
 	}
 	vm.writeThis(f, callee.NumRegs, thisVal)
-	if storesFuncObj(callee) {
-		vm.writeFuncObj(f, callee.NumRegs, ctor) // running ctor: super / upvalues / self-name / legacy .caller
-	}
+	vm.writeFuncObj(f, callee.NumRegs, ctor)
 	if callee.UsesSuper || callee.UsesNewTarget {
 		vm.writeNewTarget(f, callee.NumRegs, newTarget) // the constructor `new` invoked (threaded through super())
 	}
@@ -376,9 +374,12 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 		return value.Undefined, e
 	}
 	vm.writeCallRecord(f, callee.NumRegs, 0, 0, 0, 0)
+	roots := vm.pushCtorRoot(f)
+	defer vm.dropCtorRoots(roots) // a panic past dispatch
 
 	handlerBase := vm.handlerSP()
 	res, rerr := vm.dispatch(f, int(target), int(callee.Entry), handlerBase)
+	vm.dropCtorRoots(roots)
 	// A base ctor cannot rebind `this`, and its frame may no longer hold it where readThis looks: an
 	// OSR entry re-pushes the frame in the native geometry, whose registers cover the bytecode `this`
 	// slot. A derived ctor (a class ctor, never OSR-entered) reads what super() bound.

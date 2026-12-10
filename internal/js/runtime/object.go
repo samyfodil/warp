@@ -1487,22 +1487,19 @@ func (vm *VM) markGeneratorFrame(genCell uint32) {
 		vm.markReachable(vm.getReg(frame, r))
 	}
 	vm.markReachable(vm.readThis(frame, fn.NumRegs))
-	// The funcObj / new.target metadata slots (NumRegs+2 / +3), gated on the SAME predicate that
-	// allocated them (hasFuncObjSlots, not fn.UsesSuper). Nothing else reaches a generator's function
-	// object: the generator cell holds GenFuncOff, a packed (module, index) FuncProto ref, not the
-	// OBJECT, and a generator function's .prototype carries no .constructor back-pointer (func.go), so
-	// once the enclosing frame is popped the parked slot is the only reference. hostLegacyCaller also
-	// reads a callee's caller frame's funcObj and only checks IsFunction(), so a swept-and-reused cell
-	// would yield a wild function value. A slot allocated but never written reads back as the zeroed
-	// Kind 0 (KindNumber), which markOne ignores.
-	if hasFuncObjSlots(fn) {
-		vm.markReachable(vm.readFuncObj(frame, fn.NumRegs))
-		// new.target (+3) is marked only where something WRITES it: suspendFrame writes Undefined there for
-		// UsesSuper/UsesNewTarget (a generator/async fn is never `new`-invoked), and a lowered entry never
-		// does. This keeps the walk correct if a suspendable ever carries a real new.target.
-		if fn.UsesSuper || fn.UsesNewTarget {
-			vm.markReachable(vm.readNewTarget(frame, fn.NumRegs))
-		}
+	// The running function (NumRegs+2), which every frame keeps. Nothing else reaches a generator's
+	// function object: the generator cell holds GenFuncOff, a packed (module, index) FuncProto ref, not
+	// the OBJECT, and a generator function's .prototype carries no .constructor back-pointer (func.go),
+	// so once the enclosing frame is popped the parked slot is the only reference. hostLegacyCaller and
+	// a stack trace read a frame's funcObj and only check IsFunction(), so a swept-and-reused cell would
+	// yield a wild function value.
+	vm.markReachable(vm.readFuncObj(frame, fn.NumRegs))
+	// new.target (+3), gated on the SAME predicate that allocated it (hasNewTargetSlot), and marked only
+	// where something WRITES it: suspendFrame writes Undefined there for UsesSuper/UsesNewTarget (a
+	// generator/async fn is never `new`-invoked), and a lowered entry never does. This keeps the walk
+	// correct if a suspendable ever carries a real new.target.
+	if hasNewTargetSlot(fn) && (fn.UsesSuper || fn.UsesNewTarget) {
+		vm.markReachable(vm.readNewTarget(frame, fn.NumRegs))
 	}
 	// The lexEnv / varEnv metadata slots (NumRegs+4 / +5), for an env-participating generator. A STACK
 	// frame gets these from mem.WalkFrames (frameSlots(callee) = NumRegs+6), but this walk is by hand: the

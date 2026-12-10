@@ -65,9 +65,7 @@ func (vm *VM) suspendFrame(fnVal value.Value, args []value.Value, this value.Val
 		return 0, berr
 	}
 	vm.writeThis(frame, callee.NumRegs, boundThis)
-	if storesFuncObj(callee) || baseSlots > 0 { // baseline code reads the running function from its slot
-		vm.writeFuncObj(frame, callee.NumRegs, fnVal)
-	}
+	vm.writeFuncObj(frame, callee.NumRegs, fnVal)
 	if callee.UsesSuper || callee.UsesNewTarget {
 		vm.writeNewTarget(frame, callee.NumRegs, value.Undefined) // a generator/async fn is never `new`-invoked
 	}

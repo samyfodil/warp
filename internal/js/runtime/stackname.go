@@ -1,0 +1,424 @@
+package runtime
+
+import (
+	"strings"
+
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/parser"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// How V8 names a stack frame (call-site-info.cc): the function's debug name, the type of the receiver
+// and the property the function was called through, and SerializeJSStackFrame's line made of them:
+// "Type.fn [as method] (where)", "new Fn (where)", "fn (where)" or just "where".
+
+// jsFuncProto is the FuncProto of function object ref when it is a JavaScript function, else nil.
+func (vm *VM) jsFuncProto(ref uint32) *bytecode.FuncProto {
+	cell := vm.objInternal(ref)
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
+		return nil
+	}
+	return vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
+}
+
+// sharedName is V8's SharedFunctionInfo::DebugName of flat function fn: its name as compiled, empty for
+// the function `new Function` makes, which V8 marks to print as anonymous, and V8's name for a class's
+// instance field initializer.
+func (vm *VM) sharedName(fn uint32) string {
+	m := vm.modules[vm.fnRefMid(fn)]
+	if m.art.SourceName == dynamicFunctionSource && fn-m.fnBase == 1 {
+		return ""
+	}
+	if name := vm.protoRef(fn).Name; name != fieldInitName {
+		return name
+	}
+	return "<instance_members_initializer>"
+}
+
+// fieldInitName is the compiled name of a class's instance field initializer.
+const fieldInitName = "<field-init>"
+
+// isFieldInitializer reports whether function object fn is a class's instance field initializer.
+func (vm *VM) isFieldInitializer(fn uint32) bool {
+	p := vm.jsFuncProto(fn)
+	return p != nil && p.Name == fieldInitName
+}
+
+// debugName is V8's JSFunction::GetDebugName of function object ref: a "name" a script redefined to
+// a string, else the compiled name; a builtin's own "name".
+func (vm *VM) debugName(ref uint32) string {
+	cell := vm.objInternal(ref)
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS {
+		return vm.functionName(ref)
+	}
+	fn := vm.readU32(cell, value.FuncTargetOff)
+	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagLazyMeta != 0 {
+		return vm.sharedName(fn)
+	}
+	if n, ok := vm.dataProperty(ref, "name"); ok && n.IsString() {
+		if s := vm.strContentBE(n.Ref()); s != vm.protoRef(fn).Name {
+			return s
+		}
+	}
+	return vm.sharedName(fn)
+}
+
+// isEval reports whether m is code eval or new Function made (V8's CallSiteInfo::IsEval).
+func (m *module) isEval() bool { return m.evalSite != "" || m.art.SourceName == "<eval>" }
+
+// frameEval reports whether frame f runs code eval or new Function made.
+func (vm *VM) frameEval(f traceFrame) bool {
+	m, _ := vm.frameProto(f)
+	return m.isEval()
+}
+
+// frameFunctionName is V8's CallSiteInfo::GetFunctionName: the debug name of the frame's function,
+// "eval" for an unnamed one eval made, "" (null) for any other unnamed one.
+func (vm *VM) frameFunctionName(f traceFrame) string {
+	var name string
+	switch {
+	case f.fn&hostFrameBit != 0:
+		m, idx := vm.frameProto(f)
+		name = m.art.Funcs[idx].Name
+	case f.fnObj.IsFunction():
+		name = vm.debugName(f.fnObj.Ref())
+	case vm.fnRefIdx(f.fn) != 0:
+		name = vm.sharedName(f.fn)
+	}
+	if name == "" && vm.frameEval(f) {
+		return "eval"
+	}
+	return name
+}
+
+// isGlobalObject reports whether ref is a realm's global object.
+func (vm *VM) isGlobalObject(ref uint32) bool {
+	return ref == vm.globalObj || vm.realmsByGlobal[ref] != nil
+}
+
+// frameToplevel is V8's CallSiteInfo::IsToplevel: the receiver is the global object, null or undefined.
+func (vm *VM) frameToplevel(f traceFrame) bool {
+	return f.recv == value.Undefined || f.recv == value.Null || f.recv.IsObjectLike() && vm.isGlobalObject(f.recv.Ref())
+}
+
+// frameMethodCall is V8's CallSiteInfo::IsMethodCall.
+func (vm *VM) frameMethodCall(f traceFrame) bool {
+	return f.fn&hostFrameBit == 0 && !vm.frameToplevel(f) && f.flags&frameConstruct == 0
+}
+
+// receiverChain is where a lookup on receiver v starts: v itself, or for a primitive, the prototype
+// its wrapper would have, with own false since a wrapper's own properties hold no function.
+func (vm *VM) receiverChain(v value.Value) (ref uint32, own bool) {
+	if v.IsObjectLike() {
+		return v.Ref(), true
+	}
+	return vm.primitiveProto(v), false
+}
+
+// isProxyObject reports whether ref is a proxy.
+func (vm *VM) isProxyObject(ref uint32) bool {
+	cell := vm.objInternal(ref)
+	return cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagProxy
+}
+
+// frameTypeName is V8's CallSiteInfo::GetTypeName: for a method call, "Proxy" for a proxy receiver,
+// else the receiver's constructor name (JSReceiver::GetConstructorName); "" (null) otherwise.
+func (vm *VM) frameTypeName(f traceFrame) string {
+	if !vm.frameMethodCall(f) {
+		return ""
+	}
+	if f.recv.IsObjectLike() && vm.isProxyObject(f.recv.Ref()) {
+		return "Proxy"
+	}
+	return vm.constructorName(f.recv)
+}
+
+// initialCtorKey keeps, on the prototype object the engine made for a function, that function: what
+// V8 reads from the hidden class of an object `new F` made (its map's constructor), which names the
+// object in a stack trace even once a script redefined the prototype's "constructor" (node's
+// Module.prototype has an accessor there).
+const initialCtorKey = "\x00initial.constructor"
+
+// constructorName is V8's JSReceiver::GetConstructorName of ToObject(v): the function whose
+// prototype v was made with, then the first string own @@toStringTag on its prototype chain, or the
+// debug name (neither empty nor "Object") of a function own "constructor" of an object past v on that
+// chain, else v's class name.
+//
+// Objects keep no hidden class here, so the first step reads the record initialCtorKey leaves on v's
+// prototype: an instance of a function whose prototype a script replaced is named by the chain.
+func (vm *VM) constructorName(v value.Value) string {
+	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
+		if p := vm.readU32(v.Ref(), value.ObjProtoOff); p != 0 {
+			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok && c.IsFunction() {
+				if name := vm.sharedNameOf(c.Ref()); name != "" && name != "Object" {
+					return name
+				}
+			}
+		}
+	}
+	ref, own := vm.receiverChain(v)
+	tag, ctor := vm.symToStringTag, vm.mustKey("constructor")
+	for depth := 0; ref != 0 && depth < 64; depth++ {
+		if tag != 0 {
+			if cell, off, flags, found := vm.ownEntry(ref, tag); found && flags&value.PropAccessor == 0 {
+				if t := vm.entryValue(cell, off); t.IsString() {
+					return vm.strContentBE(t.Ref())
+				}
+			}
+		}
+		if !own {
+			if cell, off, flags, found := vm.ownEntry(ref, ctor); found && flags&value.PropAccessor == 0 {
+				if c := vm.entryValue(cell, off); c.IsFunction() {
+					if p := vm.jsFuncProto(c.Ref()); p != nil || vm.isPlainFunction(c.Ref()) {
+						if name := vm.sharedNameOf(c.Ref()); name != "" && name != "Object" {
+							return name
+						}
+					}
+				}
+			}
+		}
+		if vm.isProxyObject(ref) {
+			break
+		}
+		own = false
+		ref = vm.readU32(ref, value.ObjProtoOff)
+	}
+	if !v.IsObjectLike() {
+		return primitiveClassName(v)
+	}
+	return vm.className(v.Ref())
+}
+
+// isPlainFunction reports whether function object ref is a JSFunction to V8: a JavaScript function
+// or a builtin, not a bound function or a proxy.
+func (vm *VM) isPlainFunction(ref uint32) bool {
+	cell := vm.objInternal(ref)
+	return cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell
+}
+
+// sharedNameOf is V8's SharedFunctionInfo::DebugName of function object ref: the compiled name of a
+// JavaScript function, a builtin's name.
+func (vm *VM) sharedNameOf(ref uint32) string {
+	cell := vm.objInternal(ref)
+	if cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell && vm.readU32(cell, value.FuncKindOff) == value.FuncKindJS {
+		return vm.sharedName(vm.readU32(cell, value.FuncTargetOff))
+	}
+	return vm.functionName(ref)
+}
+
+// primitiveClassName is the class name of a primitive's wrapper.
+func primitiveClassName(v value.Value) string {
+	switch {
+	case v.IsString():
+		return "String"
+	case v.IsNumber():
+		return "Number"
+	case v.IsBool():
+		return "Boolean"
+	case v.IsSymbol():
+		return "Symbol"
+	case v.IsBigInt():
+		return "BigInt"
+	}
+	return "Object"
+}
+
+// className is V8's JSReceiver::class_name: builtinTag, and what it leaves to "Object" that V8 names.
+func (vm *VM) className(ref uint32) string {
+	if cell := vm.objInternal(ref); cell != 0 {
+		switch vm.mem.Cell(mem.Ref(cell)).Tag {
+		case value.TagFuncCell, value.TagBound, value.TagWrappedFunc:
+			return "Function"
+		}
+	}
+	if vm.isGlobalObject(ref) {
+		return "global"
+	}
+	return vm.builtinTag(ref)
+}
+
+// frameMethodName is V8's CallSiteInfo::GetMethodName: the property of the receiver the frame's
+// function was reached through. The function's compiled name ("get "/"set " dropped) when the
+// receiver's chain holds the function under it, else the one enumerable string key on that chain
+// that holds it; "" (null) for none, several, or no receiver.
+func (vm *VM) frameMethodName(f traceFrame) string {
+	if f.recv == value.Undefined || f.recv == value.Null || !f.fnObj.IsFunction() {
+		return ""
+	}
+	fn := f.fnObj.Ref()
+	if vm.isFieldInitializer(fn) {
+		return "" // a class's field initializer is no method
+	}
+	name := vm.sharedNameOf(fn)
+	if after, ok := strings.CutPrefix(name, "get "); ok {
+		name = after
+	} else if after, ok := strings.CutPrefix(name, "set "); ok {
+		name = after
+	}
+	if name != "" {
+		if found, ok := vm.methodAt(f.recv, name, fn); ok {
+			if found {
+				return name
+			}
+		}
+	}
+	return vm.inferMethodName(f.recv, fn)
+}
+
+// methodAt looks key up on receiver v's chain (stopping at a proxy, as V8's lookup does for a name it
+// cannot answer without a trap): found when the property it finds holds fn as its value, getter or
+// setter. ok is false when key cannot be a property name.
+func (vm *VM) methodAt(v value.Value, key string, fn uint32) (found, ok bool) {
+	k, err := vm.internPropKey(key)
+	if err != nil {
+		return false, false
+	}
+	ref, _ := vm.receiverChain(v)
+	for depth := 0; ref != 0 && depth < 64; depth++ {
+		if vm.isProxyObject(ref) {
+			return false, true
+		}
+		if cell, off, flags, hit := vm.ownEntry(ref, k); hit {
+			return vm.entryHolds(cell, off, flags, fn), true
+		}
+		if idx, isIdx := canonicalIndexString(key); isIdx {
+			if el, has := vm.ownElement(ref, idx); has {
+				return el.IsFunction() && el.Ref() == fn, true
+			}
+		}
+		ref = vm.readU32(ref, value.ObjProtoOff)
+	}
+	return false, true
+}
+
+// ownElement is objRef's own dense array element idx, ok false for a hole or none (a sparse array's
+// tail and a plain object's index keys are named entries).
+func (vm *VM) ownElement(objRef, idx uint32) (value.Value, bool) {
+	elems := vm.arrayElements(objRef)
+	if elems == 0 {
+		return value.Undefined, false
+	}
+	v := vm.elemAt(elems, idx)
+	return v, v != value.Undefined
+}
+
+// entryHolds reports whether a property entry holds fn: as its data value, or its getter or setter.
+func (vm *VM) entryHolds(cell uint32, off int, flags, fn uint32) bool {
+	if vm.legacyEntry(cell, off, flags) {
+		return false
+	}
+	if flags&value.PropAccessor == 0 {
+		v := vm.entryValue(cell, off)
+		return v.IsFunction() && v.Ref() == fn
+	}
+	acc := vm.entryPayload(cell, off)
+	g, s := vm.accessorGetter(acc), vm.accessorSetter(acc)
+	if vm.isLazyDataGetter(g) {
+		return false
+	}
+	return g.IsFunction() && g.Ref() == fn || s.IsFunction() && s.Ref() == fn
+}
+
+// inferMethodName is V8's InferMethodName: the enumerable string key, on receiver v's chain up to a
+// proxy, whose property holds fn; "" when none does or two different keys do.
+func (vm *VM) inferMethodName(v value.Value, fn uint32) string {
+	ref, _ := vm.receiverChain(v)
+	name, ambiguous := uint32(0), false
+	for depth := 0; ref != 0 && depth < 64 && !ambiguous; depth++ {
+		if vm.isProxyObject(ref) {
+			break
+		}
+		vm.forEachEntry(ref, func(cell uint32, off int, key uint32) bool {
+			flags := vm.readU32(cell, off+value.PropFlagsOff)
+			if !isOwnProperty(flags) || flags&value.PropEnumerable == 0 || vm.isSymbolKey(key) || !vm.entryHolds(cell, off, flags, fn) {
+				return true
+			}
+			if _, isIdx := canonicalIndexString(vm.mem.ViewString(key)); isIdx {
+				return true // an element, which V8 keeps apart from the named properties it searches
+			}
+			if name != 0 && name != key {
+				ambiguous = true
+				return false
+			}
+			name = key
+			return true
+		})
+		ref = vm.readU32(ref, value.ObjProtoOff)
+	}
+	if ambiguous || name == 0 {
+		return ""
+	}
+	return vm.strContentBE(name)
+}
+
+// isIdentifierName is V8's String::IsIdentifier.
+func isIdentifierName(s string) bool {
+	return !strings.ContainsRune(s, '\\') && parser.IsIdentifier(s)
+}
+
+// endsWithMethodName is V8's StringEndsWithMethodName: subject is method, or ends with "." or " "
+// and method.
+func endsWithMethodName(subject, method string) bool {
+	if subject == method {
+		return true
+	}
+	if !strings.HasSuffix(subject, method) || len(subject) == len(method) {
+		return false
+	}
+	c := subject[len(subject)-len(method)-1]
+	return c == '.' || c == ' '
+}
+
+// frameName is the part of V8's SerializeJSStackFrame line ahead of the location: "" when the line is
+// the location alone.
+func (vm *VM) frameName(f traceFrame) string {
+	fname := vm.frameFunctionName(f)
+	switch {
+	case vm.frameMethodCall(f):
+		return vm.methodCallName(f, fname)
+	case f.flags&frameConstruct != 0:
+		if fname == "" {
+			fname = "<anonymous>"
+		}
+		return "new " + fname
+	}
+	return fname
+}
+
+// methodCallName is V8's AppendMethodCall.
+func (vm *VM) methodCallName(f traceFrame, fname string) string {
+	typeName := vm.frameTypeName(f)
+	method := vm.frameMethodName(f)
+	if f.recv.IsFunction() {
+		if p := vm.jsFuncProto(f.recv.Ref()); p != nil && p.IsClassCtor {
+			if n := vm.debugName(f.recv.Ref()); n != "" {
+				typeName = n
+			}
+		}
+	}
+	var b strings.Builder
+	if fname != "" {
+		if typeName != "" && isIdentifierName(fname) && fname != typeName {
+			b.WriteString(typeName)
+			b.WriteByte('.')
+		}
+		b.WriteString(fname)
+		if method != "" && !endsWithMethodName(fname, method) {
+			b.WriteString(" [as ")
+			b.WriteString(method)
+			b.WriteByte(']')
+		}
+		return b.String()
+	}
+	if typeName != "" {
+		b.WriteString(typeName)
+		b.WriteByte('.')
+	}
+	if method != "" {
+		b.WriteString(method)
+	} else {
+		b.WriteString("<anonymous>")
+	}
+	return b.String()
+}

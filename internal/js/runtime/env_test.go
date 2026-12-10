@@ -262,10 +262,10 @@ func TestInstallFrameEnvAndGC(t *testing.T) {
 	if got, want := frameSlots(proto), uint32(2+6); got != want {
 		t.Fatalf("frameSlots(env-participating) = %d, want %d", got, want)
 	}
-	// A STRICT EnvNone function keeps the original +2 sizing (inert). A non-strict function reserves +4
-	// (the running-function slot for legacy Function.prototype.caller).
-	if got := frameSlots(&bytecode.FuncProto{NumRegs: 2, Strict: true}); got != 2+2 {
-		t.Fatalf("frameSlots(strict EnvNone) = %d, want 4 (must be unchanged/inert)", got)
+	// A STRICT EnvNone function reserves +3: the call record, this and the running function, which
+	// every frame keeps. A non-strict function reserves +4 (new.target too).
+	if got := frameSlots(&bytecode.FuncProto{NumRegs: 2, Strict: true}); got != 2+3 {
+		t.Fatalf("frameSlots(strict EnvNone) = %d, want 5 (no env slots)", got)
 	}
 	if got := frameSlots(&bytecode.FuncProto{NumRegs: 2}); got != 2+4 {
 		t.Fatalf("frameSlots(non-strict EnvNone) = %d, want 6 (running-fn slot for .caller)", got)

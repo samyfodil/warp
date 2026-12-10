@@ -651,10 +651,7 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	l.Code = append(l.Code, stubs...)
 	// A call entry for a callee the call kernel enters with its parameters alone in its frame: no
 	// arguments object, rest parameter, generator or async function, nor new.target.
-	reserve := max(fn.JSMetaSlots(), 3)
-	if fn.UsesNewTarget || fn.UsesSuper {
-		reserve = max(reserve, 4)
-	}
+	reserve := fn.JSMetaSlots()
 	if !py && !fn.UsesArguments && !fn.HasRest && !fn.IsGenerator && !fn.IsAsync && !fn.IsClassCtor && !fn.UsesNewTarget && !fn.UsesSuper {
 		at := len(l.Code)
 		if entry := k.tb.CallEntry(at, fn.NumParams, fn.NumRegs, uint32(fn.NumRegs)+uint32(reserve)); entry != nil {

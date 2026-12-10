@@ -2241,22 +2241,23 @@ func (f *FuncProto) PrivateNames() []PrivateName {
 // (NumRegs+4, +5): f takes part in direct eval's environment records.
 func (f *FuncProto) HasEnvSlots() bool { return f.EnvRole != EnvNone || f.TopLevelEval }
 
-// HasFuncObjSlots reports whether a JavaScript frame of f allocates the running function and
-// new.target metadata slots (NumRegs+2, +3). The offsets are fixed, so the environments imply them.
-func (f *FuncProto) HasFuncObjSlots() bool {
+// HasNewTargetSlot reports whether a JavaScript frame of f allocates the new.target metadata slot
+// (NumRegs+3). The offsets are fixed, so the environments imply it.
+func (f *FuncProto) HasNewTargetSlot() bool {
 	return f.UsesSuper || len(f.Upvalues) > 0 || f.UsesContext || f.SelfName() != "" || f.UsesNewTarget || !f.Strict || f.HasEnvSlots()
 }
 
 // JSMetaSlots is how many metadata slots a JavaScript frame of f keeps past its registers: the call
-// record and `this`, and what HasFuncObjSlots and HasEnvSlots add.
+// record, `this` and the running function, as every frame has, and what HasNewTargetSlot and
+// HasEnvSlots add.
 func (f *FuncProto) JSMetaSlots() uint16 {
 	switch {
 	case f.HasEnvSlots():
 		return 6
-	case f.HasFuncObjSlots():
+	case f.HasNewTargetSlot():
 		return 4
 	}
-	return 2
+	return 3
 }
 
 // PosEntry is one row of FuncProto.Positions: IP is an instruction index relative to the function's

@@ -427,6 +427,9 @@ type VM struct {
 	// entry per vm.dispatch on the Go stack; callCtx has the rest. emuFunc names the function the
 	// emulator is running. stackFix is a capture whose top instruction dispatch's catch must fill in.
 	stackSegs []stackSeg
+	// ctorRoots are the frames Go constructed a JavaScript function in (construct), oldest first: a
+	// frame whose caller is JavaScript says so by its call instruction.
+	ctorRoots []mem.Ref
 	// hostFrames are the pushed host frames, oldest first (PushHostFrame); hostFrameMods the unit
 	// each stands for, hostFrameIdx their index by script and name.
 	hostFrames    []hostFrame
@@ -3380,9 +3383,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 					return value.Undefined, berr
 				}
 				vm.writeThis(f, callee.NumRegs, boundThis)
-				if storesFuncObj(callee) {
-					vm.writeFuncObj(f, callee.NumRegs, fnVal) // running fn: super resolution + legacy .caller
-				}
+				vm.writeFuncObj(f, callee.NumRegs, fnVal)
 				if callee.UsesSuper || callee.UsesNewTarget {
 					vm.writeNewTarget(f, callee.NumRegs, value.Undefined) // a plain call has no new.target
 				}

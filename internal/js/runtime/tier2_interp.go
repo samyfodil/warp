@@ -321,9 +321,7 @@ func (h *tier2Host) Resume(fn *tier2.Fn, pc int, regs []value.Value, this, fnObj
 		vm.setReg(f, uint16(r), v)
 	}
 	vm.writeThis(f, p.NumRegs, this)
-	if storesFuncObj(p) {
-		vm.writeFuncObj(f, p.NumRegs, fnObj)
-	}
+	vm.writeFuncObj(f, p.NumRegs, fnObj)
 	vm.writeCallRecord(f, p.NumRegs, h.frame, h.ref, 0, 0)
 	base := vm.handlerSP()
 	res, rerr := vm.dispatch(f, int(fn.Ref), int(p.Entry)+pc*bytecode.InstrSize, base)

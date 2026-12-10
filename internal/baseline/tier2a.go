@@ -86,7 +86,7 @@ func (k *Linker) hotSite(f *SiteFeedback, op bytecode.Op) (HotSite, bool) {
 			fn.IsClassCtor || fn.EnvRole != bytecode.EnvNone {
 			return s, false
 		}
-		slots := uint32(fn.NumRegs) + uint32(max(fn.JSMetaSlots(), 3))
+		slots := uint32(fn.NumRegs) + uint32(fn.JSMetaSlots())
 		zero := slots
 		if fn.JSMetaSlots() <= 3 {
 			zero = uint32(fn.NumRegs) // the call writes the three metadata slots
