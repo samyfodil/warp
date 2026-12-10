@@ -7,7 +7,7 @@ require (
 	github.com/cloudflare/circl v1.6.5
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible
 	github.com/samyfodil/warp v0.0.0
-	github.com/samyfodil/wazy v0.8.2
+	github.com/samyfodil/wazy v0.9.1
 	go.uber.org/goleak v1.3.0
 	golang.org/x/crypto v0.54.0
 	golang.org/x/net v0.56.0
