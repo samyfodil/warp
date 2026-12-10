@@ -80,21 +80,24 @@ func timersBinding(r *js.Runtime) (js.Value, error) {
 			return js.Value{}, nil
 		}},
 		{name: "getLibuvNow", raw: func(js.RawCall) (js.Raw, error) { return js.NumberRaw(loop.getNow()), nil }},
-		{name: "scheduleTimer", f: func(call js.FunctionCall) (js.Value, error) {
-			ms, err := call.Argument(0).ToInteger()
+		{name: "scheduleTimer", raw: func(c js.RawCall) (js.Raw, error) {
+			ms, err := c.ToNumber(c.Arg(0))
 			if err != nil {
-				return js.Value{}, err
+				return js.Raw{}, err
 			}
-			loop.scheduleTimer(float64(ms))
-			return js.Value{}, nil
+			if math.IsNaN(ms) {
+				ms = 0
+			}
+			loop.scheduleTimer(max(min(math.Trunc(ms), math.MaxInt64), math.MinInt64)) // IntegerValue
+			return js.Raw{}, nil
 		}},
-		{name: "toggleTimerRef", f: func(call js.FunctionCall) (js.Value, error) {
-			loop.timer.refed = call.Argument(0).ToBoolean()
-			return js.Value{}, nil
+		{name: "toggleTimerRef", raw: func(c js.RawCall) (js.Raw, error) {
+			loop.timer.refed = c.ToBoolean(c.Arg(0))
+			return js.Raw{}, nil
 		}},
-		{name: "toggleImmediateRef", f: func(call js.FunctionCall) (js.Value, error) {
-			loop.immediateIdle = call.Argument(0).ToBoolean()
-			return js.Value{}, nil
+		{name: "toggleImmediateRef", raw: func(c js.RawCall) (js.Raw, error) {
+			loop.immediateIdle = c.ToBoolean(c.Arg(0))
+			return js.Raw{}, nil
 		}},
 	}
 	for _, f := range fns {

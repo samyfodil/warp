@@ -1,0 +1,5 @@
+unref immediate ran
+ref timer false false
+ref immediate ran
+re-ref timer fired
+exit before the unref timer: true
