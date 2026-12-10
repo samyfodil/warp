@@ -5,8 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/samyfodil/warp/js"
 )
 
 // TestMain runs main when the test binary is re-executed as the CLI (WARP_TEST_MAIN=1), so a test
@@ -159,5 +164,43 @@ func TestNodeRecursionDepth(t *testing.T) {
 	}
 	if got, code := warp(t, "node", file); code != 0 || got != "9000\n" {
 		t.Fatalf("warp node deep.js: exit %d, printed %q", code, got)
+	}
+}
+
+// TestJitStatsTier2: -jitstats with a second tier prints what the tier did after the handoff census,
+// a hot function compiled and installed, in node mode and on a script (which has no console: -print
+// shows its completion value); without a second tier, or without -jitstats, it prints no such line.
+//
+// Ablate: drop printTier2's call from runNode's deferred census; the node runs print no tier-2 line.
+func TestJitStatsTier2(t *testing.T) {
+	if !js.NativeSupported() {
+		t.Skip("no machine code on this platform")
+	}
+	file := filepath.Join(t.TempDir(), "hot.js")
+	src := "function f(o){ return o.a + o.b }\nlet s = 0; const o = { a: 1, b: 2 };\nfunction run(){ for (let i = 0; i < 300; i++) s += f(o) }\nfor (let j = 0; j < 300; j++) run();\nconsole.log(s);\ns;\n"
+	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`warp: tier 2: \d+ warm, \d+ hot, (\d+) installed`)
+	for _, args := range [][]string{
+		{"-node", "-tier", "aot", "-tier2", "b", "-jitstats", file},
+		{"-tier", "aot", "-tier2", "b", "-jitstats", "-print", file},
+		{"-node", "-tier", "aot", "-jitstats", file},
+		{"-node", "-tier", "aot", "-tier2", "b", file},
+	} {
+		out, stderr, code := warpIn(t, ".", "", nil, args...)
+		if code != 0 || strings.TrimSpace(out) != "270000" {
+			t.Fatalf("%v: exit %d, printed %q, stderr %s", args, code, out, stderr)
+		}
+		m := line.FindStringSubmatch(stderr)
+		want := slices.Contains(args, "-tier2") && slices.Contains(args, "-jitstats")
+		if (m != nil) != want {
+			t.Errorf("%v: tier-2 line %q, want one: %v", args, m, want)
+		}
+		if m != nil {
+			if n, _ := strconv.Atoi(m[1]); n == 0 {
+				t.Errorf("%v: no function installed: %s", args, m[0])
+			}
+		}
 	}
 }

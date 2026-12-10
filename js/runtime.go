@@ -232,6 +232,13 @@ func (r *Runtime) HandoffCensus() map[string]int { return r.vm.HandoffCensus() }
 // code. Off by default. "relink" links the baseline code again, a check of the machinery.
 func WithTier2(name string) Option { return func(c *config) { c.tier2 = name } }
 
+// Tier2Stats counts what the second tier did: functions that got warm, went hot, got their tier-2
+// code or kept their baseline code, and calls and loops moved onto tier-2 code.
+type Tier2Stats = jsruntime.Tier2Stats
+
+// Tier2Stats reports what the second tier did; ok is false when the runtime runs none (WithTier2).
+func (r *Runtime) Tier2Stats() (s Tier2Stats, ok bool) { return r.vm.Tier2Stats() }
+
 // WithShapes gives plain objects hidden classes (docs/45), which property sites test with one
 // compare. Off by default.
 func WithShapes() Option { return func(c *config) { c.shapes = true } }

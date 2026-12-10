@@ -304,7 +304,12 @@ func runArtifact(art *bytecode.Artifact, doPrint bool, memMiB int, opts []jsrunt
 	}
 	// The command line is the embedder that lets a program reach the system.
 	v := jsruntime.New(mem.New(memMiB<<20, 1<<17), append([]jsruntime.Option{jsruntime.WithHost(hostos.Real())}, opts...)...)
-	defer func() { printCensus(v.HandoffCensus()) }()
+	defer func() {
+		printCensus(v.HandoffCensus())
+		if s, ok := v.Tier2Stats(); ok && v.HandoffCensus() != nil {
+			printTier2(s)
+		}
+	}()
 	if err := v.LoadProgram(art); err != nil {
 		return exitUsage, err
 	}
@@ -342,6 +347,12 @@ func printCensus(census map[string]int) {
 	for _, k := range keys {
 		fmt.Fprintf(os.Stderr, "%12d  %s\n", census[k], k)
 	}
+}
+
+// printTier2 prints what the second tier did (-jitstats with -tier2) on stderr.
+func printTier2(s jsruntime.Tier2Stats) {
+	fmt.Fprintf(os.Stderr, "warp: tier 2: %d warm, %d hot, %d installed, %d declined (%d panics), %d reverted; %d entries, %d OSR\n",
+		s.Recording, s.Queued, s.Installed, s.Declined, s.Panics, s.Reverted, s.Entries, s.OSR)
 }
 
 // describe renders a thrown value the way a host would report it: "Name: message" for an Error, and

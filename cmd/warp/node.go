@@ -56,6 +56,9 @@ func runNode(file string, args []string, memMiB int, opts []js.Option) (int, err
 	defer func() {
 		if rt != nil {
 			printCensus(rt.HandoffCensus())
+			if s, ok := rt.Tier2Stats(); ok && rt.HandoffCensus() != nil {
+				printTier2(s)
+			}
 		}
 	}()
 	runErr := loop.Run(func(vm *js.Runtime) {
