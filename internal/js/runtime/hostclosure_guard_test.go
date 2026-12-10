@@ -112,7 +112,6 @@ var hostClosureCaptures = map[string]string{
 	"runtime/typedarray.go:taGuard:inner":                "the wrapped builtin, a named HostFunc",
 	"js/convert.go:hostFunc:f":                           "the embedder's typed Go function a fnN wrapper adapts, no JS state",
 	"js/convert.go:hostFunc:r":                           "the *Runtime (Go)",
-	"js/runtime.go:New:r":                                "the *Runtime (Go)",
 	"js/runtime.go:hostFunc:r":                           "the *Runtime (Go)",
 	"js/runtime.go:hostFunc:fn":                          "the embedder's Func: js.Values it captures hold pins, which root them",
 	"js/runtime.go:localHostFunc:r":                      "the *Runtime (Go)",
