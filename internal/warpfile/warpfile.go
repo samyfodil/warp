@@ -49,7 +49,6 @@ import (
 	"fmt"
 	"hash/crc32"
 	"math"
-	"reflect"
 	"sort"
 	"sync"
 
@@ -97,7 +96,7 @@ const (
 	secFuncs     uint16 = 3
 	secStrings   uint16 = 6 // string-literal pool; optional (absent when empty)
 	secBigInts   uint16 = 7 // BigInt-literal pool (decimal/literal strings); optional
-	secMeta      uint16 = 8 // every other Artifact field, structurally encoded (reflect.go)
+	secMeta      uint16 = 8 // every other Artifact field, structurally encoded (codec.go)
 	// secFingerprint is a u64: bytecode.BuildFingerprint of the build that wrote the file. Mandatory since
 	// Version 4, and checked before any other section is decoded.
 	secFingerprint uint16 = 9
@@ -284,12 +283,12 @@ func encodeFuncSection(funcs []bytecode.FuncProto, source string) []byte {
 		}
 		stored[i] = f
 	}
-	out := encodeValue(nil, reflect.ValueOf(stored))
+	out := encodeFuncs(nil, &stored)
 	for i, ref := range refs {
 		out = binary.AppendUvarint(out, ref)
 		switch {
 		case ref == 1:
-			out = encodeValue(out, reflect.ValueOf(wraps[i]))
+			out = encodeWrap(out, &wraps[i])
 		case ref != 0:
 			out = binary.AppendUvarint(out, uint64(len(funcs[i].SourceText)))
 		}
@@ -301,7 +300,7 @@ func encodeFuncSection(funcs []bytecode.FuncProto, source string) []byte {
 func encodeMetaSection(art *bytecode.Artifact) []byte {
 	m := *art
 	m.Code, m.Constants, m.WideConstants, m.Funcs, m.Strings, m.BigInts = nil, nil, nil, nil, nil, nil
-	return encodeValue(nil, reflect.ValueOf(&m).Elem())
+	return encodeMeta(nil, &m)
 }
 
 // DecodeCode parses a .warp blob back into an Artifact. It validates in the
@@ -619,7 +618,7 @@ func decodeConstSection(payload []byte) ([]value.Value, error) {
 func decodeFuncSection(payload []byte) ([]bytecode.FuncProto, []sourceRef, error) {
 	var funcs []bytecode.FuncProto
 	r := &valueReader{b: payload}
-	if err := r.decode(reflect.ValueOf(&funcs).Elem()); err != nil {
+	if err := r.decodeFuncs(&funcs); err != nil {
 		return nil, nil, err
 	}
 	refs := make([]sourceRef, len(funcs))
@@ -630,7 +629,7 @@ func decodeFuncSection(payload []byte) ([]bytecode.FuncProto, []sourceRef, error
 		}
 		switch {
 		case ref == 1:
-			if err := r.decode(reflect.ValueOf(&refs[i].wrap).Elem()); err != nil {
+			if err := r.decodeWrap(&refs[i].wrap); err != nil {
 				return nil, nil, err
 			}
 		case ref != 0:
@@ -687,7 +686,7 @@ func resolveSourceText(funcs []bytecode.FuncProto, refs []sourceRef, source stri
 func decodeMetaSection(payload []byte, art *bytecode.Artifact) error {
 	m := *art
 	r := &valueReader{b: payload}
-	if err := r.decode(reflect.ValueOf(&m).Elem()); err != nil {
+	if err := r.decodeMeta(&m); err != nil {
 		return err
 	}
 	if len(r.b) != 0 {

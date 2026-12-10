@@ -89,6 +89,16 @@ func TestArtifactRoundTrip(t *testing.T) {
 	}
 }
 
+// TestCodecMatchesTypeWalk: on compiled programs, the generated codec writes and reads exactly what the
+// walk over the stored types does (warpfile.CheckCodec).
+func TestCodecMatchesTypeWalk(t *testing.T) {
+	for name, a := range roundTripArtifacts(t) {
+		if err := warpfile.CheckCodec(a); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // TestDecodeHardened flips every byte and truncates at every length: decoding returns an error or an
 // artifact, never panics.
 func TestDecodeHardened(t *testing.T) {
