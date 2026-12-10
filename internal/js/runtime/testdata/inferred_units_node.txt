@@ -1,0 +1,11 @@
+named-eval-upper -> Foo.o.a.b
+named-eval-lower -> o.a.c
+decl-upper -> Decl.o.a.d
+class-ctor -> Cls.o.a.e
+class-upper-method -> M.o.a.f
+obj-upper-method -> Meth.o.a.g
+member-assigned-upper -> o.a.h
+arrow-upper-cjs -> Arrow.o.a.i
+field -> x
+static-field -> y
+new-leftover -> none

@@ -18,7 +18,7 @@ func (vm *VM) SetUnitCache(c UnitCache) { vm.unitCache = c }
 func unitSpec(k evalCacheKey) unitcache.Spec {
 	var o unitcache.Options
 	o.Str(k.params).Num(uint64(k.lineOffset)).Num(uint64(k.columnOffset)).Num(uint64(k.extensions)).Num(uint64(k.disabled)).
-		Bool(k.deletable).Bool(k.wrapped)
+		Bool(k.deletable).Bool(k.wrapped).Bool(k.eager)
 	return unitcache.Spec{Lang: bytecode.LangJS, Name: k.name, Source: k.src, Options: o.Bytes()}
 }
 

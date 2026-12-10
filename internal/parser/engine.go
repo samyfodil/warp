@@ -16,9 +16,16 @@ const (
 	Module Mode = 1 << iota // Parse as an ES module (allow import/export; top-level await)
 )
 
+// The bools before str fill its alignment padding, and the fields only the name inferrer uses go
+// last: the scanner's and parser's fields keep offsets below 128, which x86 encodes in one byte.
 type _parser struct {
-	noUsing    bool // WithoutUsing: `using` and `await using` declare nothing
-	scannedAny bool // a token was taken: past the start of the input, where --> may open a comment
+	noUsing  bool // WithoutUsing: `using` and `await using` declare nothing
+	eagerAll bool // EagerCompile: no function keeps an inferred name
+	// infer runs the name inferrer (fni.go), in a parse for names (InferNames).
+	infer bool
+	// eval marks the parse of eval code, strictEval eval code a strict caller runs.
+	eval, strictEval bool
+	scannedAny       bool // a token was taken: past the start of the input, where --> may open a comment
 	// lineBreakSeen is set while a scan has crossed a line terminator before its token, where -->
 	// opens a comment.
 	lineBreakSeen bool
@@ -70,6 +77,15 @@ type _parser struct {
 	sawPrivate bool
 
 	file *file.File
+
+	// The function-name inferrer's (fni.go), from fniStart to fniEnd, which puts what it makes of
+	// each function in named. fniTop is the innermost frame that sees the current position, or a
+	// scratch frame where none does (or in a replay), and fniMore lists the others that see it, here
+	// rather than in fniState so that its operations stay cheap.
+	named   Names
+	fniTop  *fniFrame
+	fniMore []*fniFrame
+	*fniState
 }
 
 func _newParser(filename, src string, base int) *_parser {

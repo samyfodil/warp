@@ -34,13 +34,27 @@ func (self *_parser) parseSource() (*ast.Program, error) {
 		self.scope.allowAwait = true
 		self.scope.inAsync = true
 	}
+	self.fniStart(!self.isModule && !self.strictEval)
+	defer self.fniEnd()
 	self.next()
 	program := self.parseProgram()
 	if err := self.errors.Err(); err != nil {
 		return nil, err
 	}
-	program.Source = &ast.SourceInfo{Name: self.file.Name(), Text: self.str}
+	program.Source = &ast.SourceInfo{Name: self.file.Name(), Text: self.str, Parse: self.spec()}
 	return program, nil
+}
+
+// spec is how this parse reads its text.
+func (self *_parser) spec() ast.ParseSpec {
+	s := ast.ParseSpec{NoUsing: self.noUsing, Eager: self.eagerAll}
+	switch {
+	case self.isModule:
+		s.Kind = ast.SourceModule
+	case self.eval:
+		s.Kind, s.StrictEval = ast.SourceEval, self.strictEval
+	}
+	return s
 }
 
 // Parse parses src (UTF-8 JavaScript) under the given filename (used only for error labelling)
@@ -97,6 +111,7 @@ func ParseEval(filename, src string, callerStrict bool, opts ...Option) (prog *a
 	}()
 	p := newParser(filename, src)
 	apply(p, opts)
+	p.eval, p.strictEval = true, callerStrict
 	program, err := p.parseSource()
 	if err != nil {
 		return nil, err
@@ -367,8 +382,64 @@ func dupNamedGroups(pattern string) error {
 	return nil
 }
 
-// Option changes what a parse accepts.
+// Option changes what a parse accepts or what it records.
 type Option func(*_parser)
+
+// EagerCompile parses as V8 does for ScriptCompiler::kEagerCompile, which compiles every function at
+// once: none keeps the name V8's FuncNameInferrer gives it (InferNames finds none).
+func EagerCompile() Option { return func(p *_parser) { p.eagerAll = true } }
+
+// FuncName is what V8's FuncNameInferrer makes of a function or a class: the name it gives it
+// (Inferred, none unless Set), and whether V8 compiles the function with the code around it (Eager),
+// which then gives it no name of its own, and names its body's functions as that code's.
+type FuncName struct {
+	ast.Inferred
+	Eager bool
+}
+
+// Names is what V8's FuncNameInferrer makes of each function and class of a text, by the offset in
+// the text of its source text (InferNames).
+type Names map[int]FuncName
+
+// At is what the inferrer makes of the function or class whose source text src is, a slice of text.
+func (n Names) At(text, src string) (FuncName, bool) {
+	off, ok := ast.TextOffset(text, src)
+	if !ok {
+		return FuncName{}, false
+	}
+	f, ok := n[off]
+	return f, ok
+}
+
+// InferNames parses text again, read as spec says (ast.SourceInfo.Parse of its first parse), with V8's
+// name inferrer, and returns what that makes of each function and class.
+func InferNames(text string, spec ast.ParseSpec) (Names, error) {
+	named := make(Names)
+	if spec.Eager {
+		return named, nil
+	}
+	opts := []Option{withNames(named)}
+	if spec.NoUsing {
+		opts = append(opts, WithoutUsing())
+	}
+	var err error
+	switch spec.Kind {
+	case ast.SourceModule:
+		_, err = ParseModule("", text, opts...)
+	case ast.SourceEval:
+		_, err = ParseEval("", text, spec.StrictEval, opts...)
+	case ast.SourceWrapped:
+		_, err = ParseWrapped("", text, spec.Params, spec.Extensions, opts...)
+	default:
+		_, err = Parse("", text, opts...)
+	}
+	return named, err
+}
+
+// withNames runs the name inferrer, which puts what it makes of each function in named (fniEnd).
+func withNames(named Names) Option {
+	return func(p *_parser) { p.infer, p.named = true, named }
+}
 
 // WithoutUsing parses as an engine without explicit resource management does: `using` and
 // `await using` are not declarations, so `using x = y` is a syntax error.

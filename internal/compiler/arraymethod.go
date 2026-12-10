@@ -622,7 +622,7 @@ func (fc *funcCompiler) namedSpliceable(arg ast.Expr) (*spliceInfo, uint16) {
 			return nil, 0 // the body reads a local of some activation: only that activation's closure matches it
 		}
 	}
-	return &spliceInfo{fn: fl, params: params, nested: nested, iifes: iifes, name: id.Name}, uint16(d.idx)
+	return &spliceInfo{fn: fl, params: params, nested: nested, iifes: iifes, name: id.Name, proto: int(d.idx) + 1}, uint16(d.idx)
 }
 
 // compileArrayMethodNamedSplice finishes compileArrayMethodCall for a declared-function callback. On the

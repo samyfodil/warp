@@ -387,6 +387,10 @@ type compiler struct {
 	nextArgsForbidden bool
 	nextSelfName      string // the next compileFunc is a named function expression that self-binds this name
 	nextSource        string // the next compileFunc's [[SourceText]] (Function.prototype.toString)
+	// unitLink is the unit the code compiling now is in (bytecode.FuncProto.UnitUp), or the one around
+	// unitSplice, a spliced body's when it is in one (unitUp).
+	unitLink   int32
+	unitSplice *splicedUnit
 	// strict is the lexically-enclosing strict mode while compiling: set for the program / a function
 	// body when it (or an outer scope) has a "use strict" directive, so a nested function inherits it.
 	strict bool
@@ -491,6 +495,7 @@ type funcEntry struct {
 	strict            bool                   // compiled in strict mode (a "use strict" directive here or in an enclosing scope)
 	upvals            []bytecode.UpvalSource // this function's captured free variables (→ FuncProto.Upvalues)
 	selfName          string                 // a named function expression's own name, self-bound at entry (→ FuncProto.SelfName)
+	unitUp            int32                  // the unit it compiled in (→ FuncProto.UnitUp)
 	source            string                 // the function's exact source text (→ FuncProto.SourceText)
 	envRole           uint8                  // direct-eval Environment Record participation (→ FuncProto.EnvRole)
 	envShapeIdx       uint32                 // index into Artifact.EnvShapes for this function's top scope (env-mode only)
@@ -542,6 +547,9 @@ func (c *compiler) run(p *ast.Program) (err error) {
 	c.funcs = make([]funcEntry, 0, 1+int(c.captureIdx.funcs)+int(c.captureIdx.funcs)/8)
 	if p.Source != nil {
 		c.art.SourceName, c.art.Source = p.Source.Name, p.Source.Text // what FuncProto.Positions index
+		s := p.Source.Parse
+		c.art.Parse = bytecode.ParseSpec{Kind: uint8(s.Kind), StrictEval: s.StrictEval, NoUsing: s.NoUsing, Eager: s.Eager,
+			Params: s.Params, Extensions: int32(s.Extensions)}
 	}
 	if c.wide {
 		c.internTypeNames()
@@ -1398,6 +1406,7 @@ func (c *compiler) layout() {
 			Strict:             f.strict,
 			Upvalues:           f.upvals,
 			SourceText:         f.source,
+			UnitUp:             f.unitUp,
 			EnvRole:            f.envRole,
 			EnvShapeIdx:        f.envShapeIdx,
 			SuperPropOK:        f.superPropOK,
@@ -1467,12 +1476,13 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 	c.nextSuperPropOK, c.nextSuperCallOK, c.nextArgsForbidden = false, false, false                                                                                         // consume — nested functions reset these
 	c.nextGenerator = false
 	fc.fieldInits, c.nextFieldInits = c.nextFieldInits, false
+	unitUp := c.unitUp()
 	// Strict mode is inherited from the enclosing scope and turned on by this body's own directive; it
 	// stays in effect (c.strict) while the body — including nested functions — compiles, then restores.
 	fc.strict = c.strict || hasUseStrict(body)
-	savedStrict, savedFC := c.strict, c.curFC
-	c.strict, c.curFC = fc.strict, fc
-	defer func() { c.strict, c.curFC = savedStrict, savedFC }()
+	savedStrict, savedFC, savedUnit, savedSplice := c.strict, c.curFC, c.unitLink, c.unitSplice
+	c.strict, c.curFC, c.unitLink, c.unitSplice = fc.strict, fc, int32(idx)+1, nil
+	defer func() { c.strict, c.curFC, c.unitLink, c.unitSplice = savedStrict, savedFC, savedUnit, savedSplice }()
 	// Each fixed parameter takes exactly one ABI slot the caller fills (so NumParams == #fixed params).
 	// A simple name binds that slot directly; a destructured parameter's slot is anonymous and is
 	// destructured at entry; a default is applied at entry when the slot is undefined. The entry code
@@ -2175,6 +2185,7 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		strict:       fc.strict,
 		upvals:       upvalSources(fc.upvals),
 		selfName:     selfName,
+		unitUp:       unitUp,
 		source:       source,
 		positions:    fc.positions,
 		inlines:      fc.inlineRuns,

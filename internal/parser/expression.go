@@ -24,7 +24,9 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 	switch self.token {
 	case token.IDENTIFIER:
 		self.next()
-		return &ast.Ident{Name: parsedLiteral.String()}
+		name := parsedLiteral.String()
+		self.fniPush(name, fniVariable)
+		return &ast.Ident{Name: name}
 	case token.NULL:
 		self.next()
 		return &ast.NullLit{}
@@ -92,7 +94,9 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 
 	if self.isBindingId(self.token) {
 		self.next()
-		return &ast.Ident{Name: parsedLiteral.String()}
+		name := parsedLiteral.String()
+		self.fniPush(name, fniVariable)
+		return &ast.Ident{Name: name}
 	}
 
 	self.errorUnexpectedToken(self.token)
@@ -113,14 +117,17 @@ func (self *_parser) parseSuperProperty() ast.Expr {
 			return &ast.InvalidExpr{}
 		}
 		name, _ := self.parseIdentifierName()
+		self.fniPush(name, fniLiteral)
 		return &ast.SuperMemberExpr{Key: name}
 	case token.LEFT_BRACKET:
 		self.next()
 		ke := self.parseExpression()
 		self.expect(token.RIGHT_BRACKET)
+		self.fniPushKey(ke)
 		return &ast.SuperMemberExpr{KeyExpr: ke, Computed: true}
 	case token.LEFT_PARENTHESIS:
 		args := self.parseArgumentList()
+		self.fniRemoveLast()
 		return &ast.SuperCallExpr{Args: args, Pos: ast.Pos(idx)}
 	default:
 		self.error(idx, "'super' keyword unexpected here")
@@ -134,13 +141,17 @@ func (self *_parser) parseSuperProperty() ast.Expr {
 func (self *_parser) parseParenthesisedExpression() ast.Expr {
 	opening := self.idx
 	self.expect(token.LEFT_PARENTHESIS)
+	self.fniParen()
 	var list []ast.Expr
 	if self.token != token.RIGHT_PARENTHESIS {
 		for {
 			if self.token == token.ELLIPSIS {
 				self.errorUnexpectedToken(token.ELLIPSIS)
 				self.next()
-				self.parseAssignmentExpression()
+				// V8 parses an arrow's rest parameter as a binding: its name stays pushed.
+				if rest, ok := self.parseAssignmentExpression().(*ast.Ident); ok {
+					self.fniPush(rest.Name, fniVariable)
+				}
 				list = append(list, &ast.InvalidExpr{})
 			} else {
 				list = append(list, self.parseAssignmentExpression())
@@ -153,8 +164,10 @@ func (self *_parser) parseParenthesisedExpression() ast.Expr {
 				self.errorUnexpectedToken(token.RIGHT_PARENTHESIS)
 				break
 			}
+			self.fniCommaFunction()
 		}
 	}
+	self.fniParenEnd()
 	self.expect(token.RIGHT_PARENTHESIS)
 	if len(list) == 1 && len(self.errors) == 0 {
 		return list[0]
@@ -225,7 +238,12 @@ func (self *_parser) parseCallExpression(left ast.Expr, optional bool) ast.Expr 
 	if callableToken(self.prevToken) {
 		pos = ast.Pos(self.prevIdx)
 	}
-	args := self.parseArgumentList()
+	var args []ast.Expr
+	if self.infer {
+		args = self.fniArguments(left, optional)
+	} else {
+		args = self.parseArgumentList()
+	}
 	return &ast.CallExpr{Callee: left, Args: args, Optional: optional, Pos: pos}
 }
 
@@ -237,9 +255,10 @@ func callableToken(tkn token.Token) bool {
 func (self *_parser) parseDotMember(left ast.Expr, optional bool) ast.Expr {
 	self.next() // consume `.` or `?.`
 	if self.token == token.PRIVATE_IDENTIFIER {
-		name := strings.TrimPrefix(self.parsedLiteral.String(), "#")
+		hashed := self.parsedLiteral.String()
 		self.next()
-		return &ast.PrivateMemberExpr{Obj: left, Name: name, Optional: optional}
+		self.fniPush(hashed, fniLiteral)
+		return &ast.PrivateMemberExpr{Obj: left, Name: strings.TrimPrefix(hashed, "#"), Optional: optional}
 	}
 	if !token.IsId(self.token) {
 		self.expect(token.IDENTIFIER)
@@ -248,13 +267,19 @@ func (self *_parser) parseDotMember(left ast.Expr, optional bool) ast.Expr {
 	}
 	keyIdx := self.idx
 	name, _ := self.parseIdentifierName()
+	self.fniPush(name, fniLiteral)
 	return &ast.MemberExpr{Obj: left, Key: name, Optional: optional, Pos: ast.Pos(keyIdx)}
 }
 
-func (self *_parser) parseBracketMember(left ast.Expr, optional bool) ast.Expr {
+// parseBracketMember parses `[key]` on left. named pushes the key on the name inferrer's stack, as V8
+// does in a member expression before its first call or `?.`.
+func (self *_parser) parseBracketMember(left ast.Expr, optional, named bool) ast.Expr {
 	bracketIdx := self.expect(token.LEFT_BRACKET)
 	member := self.parseExpression()
 	self.expect(token.RIGHT_BRACKET)
+	if named {
+		self.fniPushKey(member)
+	}
 	return &ast.MemberExpr{Obj: left, KeyExpr: member, Computed: true, Optional: optional, Pos: ast.Pos(bracketIdx)}
 }
 
@@ -310,7 +335,7 @@ func (self *_parser) parseLeftHandSideExpression() ast.Expr {
 		case token.PERIOD:
 			left = self.parseDotMember(left, false)
 		case token.LEFT_BRACKET:
-			left = self.parseBracketMember(left, false)
+			left = self.parseBracketMember(left, false, true)
 		case token.BACKTICK:
 			left = self.parseTaggedTemplateLiteral(left)
 		default:
@@ -332,15 +357,18 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 		left = self.parsePrimaryExpression()
 	}
 
+	// called marks the chain past its first call or `?.`, where V8 names no `[key]`.
+	_, called := left.(*ast.SuperCallExpr)
 	optionalChain := false
 	for {
 		switch self.token {
 		case token.PERIOD:
 			left = self.parseDotMember(left, false)
 		case token.LEFT_BRACKET:
-			left = self.parseBracketMember(left, false)
+			left = self.parseBracketMember(left, false, !called)
 		case token.LEFT_PARENTHESIS:
 			left = self.parseCallExpression(left, false)
+			called = true
 		case token.BACKTICK:
 			if optionalChain {
 				self.error(self.idx, "Invalid template literal on optional chain")
@@ -350,11 +378,11 @@ func (self *_parser) parseLeftHandSideExpressionAllowCall() ast.Expr {
 			}
 			left = self.parseTaggedTemplateLiteral(left)
 		case token.QUESTION_DOT:
-			optionalChain = true
+			optionalChain, called = true, true
 			switch self.peek() {
 			case token.LEFT_BRACKET:
 				self.next()
-				left = self.parseBracketMember(left, true)
+				left = self.parseBracketMember(left, true, false)
 			case token.LEFT_PARENTHESIS:
 				self.next()
 				left = self.parseCallExpression(left, true)
@@ -470,6 +498,9 @@ func (self *_parser) parseUnaryExpression() ast.Expr {
 	case token.DELETE, token.VOID, token.TYPEOF:
 		tkn := self.token
 		self.next()
+		if tkn == token.NOT {
+			self.fniNot()
+		}
 		operand := self.parseUnaryExpression()
 		if tkn == token.DELETE {
 			if pm, isPriv := operand.(*ast.PrivateMemberExpr); isPriv {
@@ -716,10 +747,15 @@ func (self *_parser) parseConditionalExpression() ast.Expr {
 	return left
 }
 
+// parseArrowFunction parses an arrow's `=> body`, its parameters parsed in the name inferrer's open
+// body (fniEnter).
 func (self *_parser) parseArrowFunction(start file.Idx, async bool, params []ast.Param, restName string) ast.Expr {
 	self.expect(token.ARROW)
+	self.fniArrowBody(self.token == token.LEFT_BRACE)
 	body, end := self.parseArrowFunctionBody(async)
-	return &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, Body: body, IsAsync: async, Source: self.slice(start, end)}
+	fl := &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, Body: body, IsAsync: async, Source: self.slice(start, end)}
+	self.fniLeaveFunc(fl, true)
+	return fl
 }
 
 func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast.Expr {
@@ -734,6 +770,7 @@ func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast
 	}
 	name := self.parsedLiteral.String()
 	self.next()
+	self.fniEnter(fniArrow, false, 0)
 	fn := self.parseArrowFunction(start, async, []ast.Param{{Name: name}}, "")
 	self.scope.allowAwait = allowAwait
 	return fn
@@ -741,9 +778,20 @@ func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast
 
 // parseAssignmentExpression parses an AssignmentExpression. Ambiguous `(...)`, `[...]` and `{...}` are
 // parsed as expressions first, then restore()d and reparsed as parameters or a pattern when `=>` or `=`
-// follows; restore() also drops tentative errors (see pattern.go).
-func (self *_parser) parseAssignmentExpression() ast.Expr {
+// follows; restore() also drops tentative errors (see pattern.go). The name inferrer, when it runs,
+// opens a State around it, as V8 does.
+func (self *_parser) parseAssignmentExpression() ast.Expr { return self.parseAssignment(self.infer) }
+
+// parseAssignment parses an AssignmentExpression, in a State of the name inferrer's when inState.
+func (self *_parser) parseAssignment(inState bool) ast.Expr {
+	if self.token == token.YIELD && self.scope.allowYield {
+		return self.parseYieldExpression()
+	}
+	if inState {
+		return self.parseAssignmentInState()
+	}
 	start := self.idx
+	iife := self.fniIIFE(start) // an arrow here V8 guesses runs at once
 	parenthesis := false
 	async := false
 	var state parserState
@@ -805,31 +853,43 @@ func (self *_parser) parseAssignmentExpression() ast.Expr {
 	case token.COALESCE_ASSIGN:
 		operator = token.COALESCE
 	case token.ARROW:
+		// V8 pushes no name for an arrow's single parameter, nor for `async` before its parameters,
+		// but keeps the name of a rest parameter in parentheses.
+		if !parenthesis {
+			self.fniReset()
+		}
+		kind := fniArrow
+		if iife && !async {
+			kind = fniEagerArrow
+		}
 		var params []ast.Param
 		var restName string
-		ok, awaits := false, false
+		ok, reparse, awaits := false, false, false
 		if id, isID := left.(*ast.Ident); isID {
 			params, ok = []ast.Param{{Name: id.Name}}, true
-		} else if parenthesis {
-			self.restore(&state)
-			params, restName = self.parseFunctionParameterList()
-			ok = true
-		} else if async {
-			if _, isCall := left.(*ast.CallExpr); isCall {
+		} else if parenthesis || async {
+			if _, isCall := left.(*ast.CallExpr); parenthesis || isCall {
 				// An async arrow's parameters and body may await: the scope allows it until the arrow ends.
-				// Not a defer: this function's many returns would make every call of it pay one.
-				if !self.scope.allowAwait {
+				// Not a defer: parseAssignment's many returns would make every call of it pay one.
+				if async && !self.scope.allowAwait {
 					self.scope.allowAwait, awaits = true, true
 				}
 				self.restore(&state)
-				self.next() // skip "async"
-				params, restName = self.parseFunctionParameterList()
-				ok = true
+				if async {
+					self.next() // skip "async"
+				}
+				ok, reparse = true, true
 			}
 		}
 		if !ok {
 			self.error(self.idx, "Malformed arrow function parameter list")
 			return &ast.InvalidExpr{}
+		}
+		self.fniEnter(kind, false, 0)
+		if reparse {
+			self.fniArrowParams()
+			params, restName = self.parseFunctionParameterList()
+			self.fniArrowParamsEnd()
 		}
 		fn := self.parseArrowFunction(start, async, params, restName)
 		if awaits {
@@ -845,27 +905,31 @@ func (self *_parser) parseAssignmentExpression() ast.Expr {
 		if operator == token.ASSIGN {
 			switch l := left.(type) {
 			case *ast.Ident:
-				return &ast.AssignExpr{Name: l.Name, Value: self.parseAssignmentExpression(), LHSParen: parenthesis}
+				val := self.parseAssignedValue()
+				return &ast.AssignExpr{Name: l.Name, Value: val, LHSParen: parenthesis}
 			case *ast.MemberExpr:
-				val := self.parseAssignmentExpression()
+				val := self.parseAssignedValue()
 				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
 			case *ast.SuperMemberExpr:
-				val := self.parseAssignmentExpression()
+				val := self.parseAssignedValue()
 				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
 			case *ast.PrivateMemberExpr:
-				val := self.parseAssignmentExpression()
+				val := self.parseAssignedValue()
 				return &ast.PrivateMemberAssign{Obj: l.Obj, Name: l.Name, Value: val}
 			case *ast.CallExpr:
 				if !l.Optional {
-					return callTarget(l, errAssignTarget, self.parseAssignmentExpression())
+					val := self.parseAssignedValue()
+					return callTarget(l, errAssignTarget, val)
 				}
 			case *ast.ArrayLit, *ast.ObjectLit:
 				if !parenthesis {
 					self.restore(&state)
+					self.fniReplay()
 					target := self.parsePattern(assignmentPattern)
+					self.fniEndReplay()
 					eq := self.expect(token.ASSIGN)
 					arraySite(target, eq)
-					val := self.parseAssignmentExpression()
+					val := self.parseAssignedValue()
 					return &ast.DestructureAssign{Target: target, Value: val, Pos: ast.Pos(eq)}
 				}
 			}
@@ -878,6 +942,7 @@ func (self *_parser) parseAssignmentExpression() ast.Expr {
 		op := operator.String()
 		logical := operator == token.LOGICAL_AND || operator == token.LOGICAL_OR || operator == token.COALESCE
 		rhs := self.parseAssignmentExpression()
+		self.fniCompound(rhs, logical)
 		switch l := left.(type) {
 		case *ast.Ident:
 			if logical {
@@ -935,9 +1000,18 @@ func (self *_parser) parseExpression() ast.Expr {
 	exprs := []ast.Expr{left}
 	for self.token == token.COMMA {
 		self.next()
+		self.fniCommaFunction()
 		exprs = append(exprs, self.parseAssignmentExpression())
 	}
 	return &ast.SeqExpr{Exprs: exprs}
+}
+
+// fniCommaFunction is V8 passing the hint that a function is likely called on to the next function in
+// a comma list (`!function () {}(), function () {}()`).
+func (self *_parser) fniCommaFunction() {
+	if self.infer && self.token == token.FUNCTION && self.fniPrev {
+		self.fniNext = true
+	}
 }
 
 // objKey is one PropertyName — an object-literal property, class element, or object-pattern
@@ -1008,18 +1082,22 @@ func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 	}
 	{
 		if generator {
-			fl := self.parseMethodDefinition(keyStart, "", true, false)
+			self.fniPushProp(k)
+			fl := self.parseMethodDefinition(keyStart, "", true, false, k.computed)
 			fl.IsMethod = true
 			return keyedProperty(k, "", fl), true
 		}
 		switch {
 		case self.token == token.LEFT_PARENTHESIS:
-			fl := self.parseMethodDefinition(keyStart, "", false, false)
+			self.fniPushProp(k)
+			fl := self.parseMethodDefinition(keyStart, "", false, false, k.computed)
 			fl.IsMethod = true
 			return keyedProperty(k, "", fl), true
 		case self.token == token.COMMA || self.token == token.RIGHT_BRACE || self.token == token.ASSIGN:
 			if self.isBindingId(k.tkn) {
 				name := k.parsedLiteral.String()
+				self.fniPushProp(k)
+				self.fniPush(name, fniVariable)
 				var val ast.Expr = &ast.Ident{Name: name}
 				if self.token == token.ASSIGN {
 					// CoverInitializedName: a SyntaxError as a plain value, valid only when this whole
@@ -1053,11 +1131,13 @@ func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 			if k2.private {
 				self.error(keyStart, "Unexpected private name")
 			}
-			fl := self.parseMethodDefinition(keyStart, kind, gen, async)
+			self.fniPushProp(k2)
+			fl := self.parseMethodDefinition(keyStart, kind, gen, async, k2.computed)
 			fl.IsMethod = true
 			return keyedProperty(k2, kind, fl), true
 		}
 	}
+	self.fniPushProp(k)
 	self.expect(token.COLON)
 	v := self.parseAssignmentExpression()
 	p := keyedProperty(k, "", v)
@@ -1066,8 +1146,10 @@ func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 	return p, true
 }
 
-// parseMethodDefinition parses a method/accessor/generator/async body: `(params) { ... }`.
-func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, generator, async bool) *ast.FuncLit {
+// parseMethodDefinition parses a method/accessor/generator/async body: `(params) { ... }`. V8 infers the
+// name of a method with a computed key.
+func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, generator, async, computed bool) *ast.FuncLit {
+	self.fniEnter(fniFunction, false, 0)
 	idx1 := self.idx
 	allowAwait, allowYield := self.scope.allowAwait, self.scope.allowYield
 	self.scope.allowAwait, self.scope.allowYield = async, generator
@@ -1084,7 +1166,9 @@ func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, gener
 	}
 	body, end := self.parseFunctionBody(async, async, generator)
 	self.scope.allowAwait, self.scope.allowYield = allowAwait, allowYield
-	return &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end)}
+	fl := &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end)}
+	self.fniLeaveFunc(fl, computed)
+	return fl
 }
 
 func (self *_parser) parseObjectLiteral() ast.Expr {
@@ -1093,7 +1177,10 @@ func (self *_parser) parseObjectLiteral() ast.Expr {
 	proto := false
 	for self.token != token.RIGHT_BRACE && self.token != token.EOF {
 		start := self.idx
+		self.fniOpen()
 		p, ok := self.parseObjectProperty()
+		self.fniInfer()
+		self.fniClose()
 		if ok {
 			if p.ProtoSetter {
 				if proto {

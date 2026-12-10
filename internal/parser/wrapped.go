@@ -34,6 +34,9 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 	defer p.closeScope()
 	p.openScope()
 	p.scope.inFunction = true
+	p.fniStart(false)
+	defer p.fniEnd()
+	p.fniBlock()
 	p.next()
 	var body []ast.Stmt
 	for p.token != token.EOF {
@@ -60,7 +63,8 @@ func ParseWrapped(filename, src string, params []string, extensions int, opts ..
 	if err := checkEarlyErrors(program.Body, p.sawSuper, p.sawPrivate); err != nil {
 		return nil, err
 	}
-	program.Source = &ast.SourceInfo{Name: p.file.Name(), Text: src}
+	program.Source = &ast.SourceInfo{Name: p.file.Name(), Text: src, Parse: ast.ParseSpec{Kind: ast.SourceWrapped,
+		NoUsing: p.noUsing, Eager: p.eagerAll, Params: params, Extensions: extensions}}
 	return program, nil
 }
 

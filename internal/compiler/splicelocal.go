@@ -110,6 +110,9 @@ type spliceInfo struct {
 	// name is the function's name when fn carries none: a declaration's, a binding's (NamedEvaluation).
 	// A stack trace shows the spliced body's frame by it (inlineRun).
 	name string
+	// proto is 1 + the FuncProto index of the compiled function whose body this is, when it is spliced
+	// away from where it stands (a closure of another function, an inlined callee); 0 otherwise.
+	proto int
 }
 
 // frameName is the name a stack trace shows the spliced function's frame by.
@@ -118,6 +121,51 @@ func (si *spliceInfo) frameName() string {
 		return si.fn.Name
 	}
 	return si.name
+}
+
+// spliceUnit makes the unit the spliced body compiles in (bytecode.FuncProto.UnitUp): the function's
+// own, when the compiler compiled it too, else one of its own, which Artifact.SpliceUnits records
+// once a function compiles inside it (compiler.unitUp).
+func (fc *funcCompiler) spliceUnit(si *spliceInfo) {
+	c := fc.c
+	if si.proto > 0 {
+		c.unitLink, c.unitSplice = int32(si.proto), nil
+		return
+	}
+	c.unitSplice = &splicedUnit{si: si, up: c.unitLink, outer: c.unitSplice}
+}
+
+// splicedUnit is a spliced body's unit, not yet recorded (link 0): up is the unit around it, unless
+// that is another such, outer.
+type splicedUnit struct {
+	si    *spliceInfo
+	up    int32
+	outer *splicedUnit
+	link  int32
+}
+
+// unitUp is the unit the code compiling now is in, recording the spliced bodies' units it is in.
+func (c *compiler) unitUp() int32 {
+	if c.unitSplice != nil {
+		c.unitLink, c.unitSplice = c.spliceLink(c.unitSplice), nil
+	}
+	return c.unitLink
+}
+
+func (c *compiler) spliceLink(u *splicedUnit) int32 {
+	if u.link == 0 {
+		up := u.up
+		if u.outer != nil {
+			up = c.spliceLink(u.outer)
+		}
+		at := int32(-1)
+		if off, ok := ast.TextOffset(c.art.Source, u.si.fn.Source); ok {
+			at = int32(off)
+		}
+		c.art.SpliceUnits = append(c.art.SpliceUnits, bytecode.SpliceUnit{Name: u.si.frameName(), At: at, Up: up})
+		u.link = -int32(len(c.art.SpliceUnits))
+	}
+	return u.link
 }
 
 // spliceReturn is the active return-redirect context for a spliced body currently being compiled:
@@ -1769,6 +1817,8 @@ func (fc *funcCompiler) spliceBodyOpts(si *spliceInfo, resultSlot, argBase uint1
 	// pushLoop/popLoop break/continue handling) compile as in un-spliced code, because compileStmt leaves the
 	// temp stack balanced after every statement.
 	fc.markArrayReserves(si.fn.Body)
+	savedUnit, savedSplice := fc.c.unitLink, fc.c.unitSplice
+	fc.spliceUnit(si)
 	fc.inlineRun(bytecode.NoArrayMethod, true, si.frameName(), func() {
 		for _, s := range si.fn.Body {
 			mark := fc.top
@@ -1776,6 +1826,7 @@ func (fc *funcCompiler) spliceBodyOpts(si *spliceInfo, resultSlot, argBase uint1
 			fc.popTo(mark)
 		}
 	})
+	fc.c.unitLink, fc.c.unitSplice = savedUnit, savedSplice
 	closeTop()
 	fc.inlineLex = prevLex
 	for _, j := range fc.spliceRet.jumps {

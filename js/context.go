@@ -381,6 +381,10 @@ type ScriptOrigin struct {
 	// CompileCache keeps the unit of a named script or of CompileFunction and reads it back: the
 	// runtime's (WithCompileCache) when nil.
 	CompileCache *CompileCache
+	// EagerCompile compiles as V8's ScriptCompiler::kEagerCompile does, which compiles every function
+	// at once: a stack frame of a function shows no name V8's inferrer would give it (`o.f = function
+	// () {}` shows as "o.f" without it, the way node's own modules, compiled eagerly, never do).
+	EagerCompile bool
 }
 
 // RunScriptFrom runs src as a global Script from origin, in the context named by global, or in the
@@ -427,7 +431,8 @@ func (r *Runtime) compileIn(global Value, origin ScriptOrigin, what string, run 
 		}
 		g = gv.Ref()
 	}
-	o := jsruntime.ScriptOrigin{Name: origin.Name, LineOffset: origin.LineOffset, ColumnOffset: origin.ColumnOffset}
+	o := jsruntime.ScriptOrigin{Name: origin.Name, LineOffset: origin.LineOffset, ColumnOffset: origin.ColumnOffset,
+		EagerCompile: origin.EagerCompile}
 	if origin.CompileCache != nil {
 		o.Store = origin.CompileCache.d
 	}

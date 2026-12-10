@@ -2139,6 +2139,10 @@ type FuncProto struct {
 	// Empty for the top-level <main>. A .warp stores it as a reference into Artifact.Source when it is
 	// a slice of it.
 	SourceText string
+	// UnitUp is the unit the function was compiled in: 0 the program, i > 0 the function Funcs[i-1],
+	// i < 0 the spliced body Artifact.SpliceUnits[-i-1]. A stack trace names an unnamed function
+	// after the unit's name, as V8's FuncNameInferrer does (Artifact.Parse).
+	UnitUp int32
 	// Positions is the function's pc→source-position side table, for stack traces only: PosEntry rows
 	// ascending by IP, each saying the instructions from IP up to the next row were compiled from
 	// source position Pos (a 1-based byte offset into Artifact.Source), kept as EncodePositions writes
@@ -2525,6 +2529,25 @@ type ConcatSite struct {
 	SegConsts []uint16
 }
 
+// ParseSpec is how a program's source was parsed (ast.ParseSpec): Kind is an ast.SourceKind.
+type ParseSpec struct {
+	Kind       uint8
+	StrictEval bool
+	NoUsing    bool
+	Eager      bool
+	Params     []string
+	Extensions int32
+}
+
+// SpliceUnit is a spliced body's unit (Artifact.SpliceUnits): the name of the function it is, its
+// source text's offset in Artifact.Source (-1 for none), and the unit it was spliced into
+// (FuncProto.UnitUp).
+type SpliceUnit struct {
+	Name string
+	At   int32
+	Up   int32
+}
+
 type Artifact struct {
 	Lang      Lang
 	Code      []byte
@@ -2538,6 +2561,12 @@ type Artifact struct {
 	// (FuncProto.Positions are offsets into Source) and the functions' [[SourceText]].
 	SourceName string
 	Source     string
+	// Parse is how Source was parsed, which a stack trace repeats to name the unnamed functions it
+	// shows (V8's FuncNameInferrer: parser.InferNames).
+	Parse ParseSpec
+	// SpliceUnits are the bodies the compiler spliced in from functions it compiled nowhere else: the
+	// units of the functions compiled inside them (FuncProto.UnitUp).
+	SpliceUnits []SpliceUnit
 	// MentionsTypedArrays: the string pool names a TypedArray, ArrayBuffer or DataView constructor. It
 	// gates the lowering's typed-array read arm, which every index-read site would otherwise carry.
 	MentionsTypedArrays bool

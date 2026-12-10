@@ -14,7 +14,9 @@ func (self *_parser) parseBlockStatement() ([]ast.Stmt, file.Idx) {
 	self.expect(token.LEFT_BRACE)
 	outerInCase := self.inCaseClause
 	self.inCaseClause = false
+	self.fniBlock()
 	body := self.parseStatementList()
+	self.fniBlockEnd()
 	self.inCaseClause = outerInCase
 	closeBrace := self.expect(token.RIGHT_BRACE)
 	return body, closeBrace + 1
@@ -182,7 +184,10 @@ func (self *_parser) parseTryStatement() ast.Stmt {
 		t.HasCatch = true
 		if self.token == token.LEFT_PARENTHESIS {
 			self.next()
+			// V8 pushes no name for a catch parameter; a pattern's live in States of their own.
+			self.fniOpen()
 			pat := self.parsePattern(bindingPattern)
+			self.fniClose()
 			if id, ok := pat.(*ast.IdentPat); ok {
 				t.CatchParam = id.Name
 			} else {
@@ -215,10 +220,13 @@ func (self *_parser) parseFunctionParameterList() (params []ast.Param, restName 
 	lparen := self.expect(token.LEFT_PARENTHESIS)
 	inFuncParams := self.scope.inFuncParams
 	self.scope.inFuncParams = true
+	// V8 opens a State around each parameter, and names no function by the parameter it defaults.
 	for self.token != token.RIGHT_PARENTHESIS && self.token != token.EOF {
+		self.fniOpen()
 		if self.token == token.ELLIPSIS {
 			self.next()
 			pat := self.parsePattern(bindingPattern)
+			self.fniClose()
 			if id, ok := pat.(*ast.IdentPat); ok {
 				restName = id.Name
 			} else {
@@ -233,6 +241,7 @@ func (self *_parser) parseFunctionParameterList() (params []ast.Param, restName 
 			self.next()
 			def = self.parseAssignmentExpression()
 		}
+		self.fniClose()
 		if id, ok := pat.(*ast.IdentPat); ok {
 			params = append(params, ast.Param{Name: id.Name, Default: def})
 		} else {
@@ -301,14 +310,29 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) ast.
 		self.scope.allowAwait, self.scope.allowYield = async, generator
 	}
 
+	// V8 compiles a function it guesses runs at once with the code around it. Around a declaration it
+	// opens a State with the declaration's name, which the body of a function it parses there sees.
+	kind := fniFunction
+	if self.fniEagerHint() {
+		kind = fniEagerFunction
+	}
+	if declaration {
+		self.fniOpen()
+		self.fniPushEnclosing(name)
+	}
+	self.fniEnter(kind, !declaration, 0)
 	params, restName := self.parseFunctionParameterList()
 	body, end := self.parseFunctionBody(async, async, self.scope.allowYield)
 	source := self.slice(start, end)
 	self.scope.allowAwait, self.scope.allowYield = allowAwait, allowYield
 	if declaration {
+		self.fniLeave()
+		self.fniClose()
 		return &ast.FuncDecl{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source}
 	}
-	return &ast.FuncLit{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source}
+	fl := &ast.FuncLit{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source}
+	self.fniLeaveFunc(fl, name == "")
+	return fl
 }
 
 // parseFunctionBody parses `{ StatementList }` under the given async/await/yield scope, returning
@@ -327,11 +351,14 @@ func (self *_parser) parseFunctionBody(async, allowAwait, allowYield bool) ([]as
 // parseClassFieldInitializer parses the `= …` of a FieldDefinition — its own function boundary:
 // [Yield]/[Await] are dropped unconditionally (ClassFieldDefinitionEvaluation makes it a synthetic
 // non-async, non-generator method body), and it's an AssignmentExpression, not an Expression (a
-// comma does not continue it — class elements are separated by `;`/ASI).
-func (self *_parser) parseClassFieldInitializer() ast.Expr {
+// comma does not continue it — class elements are separated by `;`/ASI). initFrame is the class body's
+// name-inferrer frame, whose parse names the initializer's functions.
+func (self *_parser) parseClassFieldInitializer(initFrame int) ast.Expr {
 	inAsync, allowAwait, allowYield := self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield
 	self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = false, false, false
+	self.fniEnter(fniInitializer, false, initFrame)
 	init := self.parseAssignmentExpression()
+	self.fniLeave()
 	self.scope.inAsync, self.scope.allowAwait, self.scope.allowYield = inAsync, allowAwait, allowYield
 	return init
 }
@@ -474,14 +501,22 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 	var fields chunkedList[ast.ClassField]
 	var methods chunkedList[ast.ClassMethod]
 
+	// The class's scope holds its heritage and body; V8 opens a State around the heritage and around each
+	// member but a static block, and names the member's functions at its end.
+	self.fniBlock()
 	if self.token != token.LEFT_BRACE {
 		self.expect(token.EXTENDS)
+		self.fniOpen()
 		ce.Super = self.parseLeftHandSideExpressionAllowCall()
+		self.fniClose()
 	}
 
 	self.expect(token.LEFT_BRACE)
+	initFrame := self.fniEnterClass()
+	member := false
 
 	for i := 0; self.token != token.RIGHT_BRACE && self.token != token.EOF; i++ {
+		member = self.fniEndMember(member)
 		if self.token == token.SEMICOLON {
 			self.next()
 			i--
@@ -502,13 +537,16 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 					if len(elDecorators) > 0 {
 						self.error(elemStart, "A static initialization block may not be decorated")
 					}
+					self.fniEnter(fniInitializer, false, initFrame)
 					block, _ := self.parseFunctionBody(false, true, false)
+					self.fniLeave()
 					fields.append(ast.ClassField{Static: true, Block: block})
 					continue
 				}
 				static = true
 			}
 		}
+		member = self.fniMember()
 
 		// methodBodyStart excludes decorators/`static` from a method's own [[SourceText]], which
 		// Function.prototype.toString returns; elemStart's broader span is used for error positions.
@@ -544,9 +582,14 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			self.next()
 		}
 
+		prefixed := self.idx != methodBodyStart || static
 		k := self.parseObjectPropertyKey()
 		if !k.computed && !k.ok {
 			continue
+		}
+		// V8 pushes no name for a member named `static`, unless something came before the name.
+		if prefixed || k.tkn != token.STATIC {
+			self.fniPushProp(k)
 		}
 		computed := k.computed
 		private := k.private
@@ -588,6 +631,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			// the wrong scope.
 			savedAllowAwait, savedAllowYield := self.scope.allowAwait, self.scope.allowYield
 			self.scope.allowAwait, self.scope.allowYield = async, generator
+			self.fniEnter(fniFunction, false, 0)
 			params, restName := self.parseFunctionParameterList()
 			self.scope.allowAwait, self.scope.allowYield = savedAllowAwait, savedAllowYield
 			switch kind {
@@ -601,6 +645,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 				}
 			}
 			body, bodyEnd := self.parseFunctionBody(async, async, generator)
+			self.fniLeave()
 			methodSource := self.slice(methodBodyStart, bodyEnd)
 
 			var methodDecs []ast.Expr
@@ -629,6 +674,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			var keyExpr ast.Expr
 			if computed {
 				keyExpr = k.keyExpr
+				self.fniMakeClass(methodSource)
 			}
 			methods.append(ast.ClassMethod{
 				Name: keyName, KeyExpr: keyExpr, Computed: computed, Static: static,
@@ -658,7 +704,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			var init ast.Expr
 			if self.token == token.ASSIGN {
 				self.next()
-				init = self.parseClassFieldInitializer()
+				init = self.parseClassFieldInitializer(initFrame)
 			}
 			if !self.implicitSemicolon && self.token != token.SEMICOLON && self.token != token.RIGHT_BRACE {
 				self.errorUnexpectedToken(self.token)
@@ -697,7 +743,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 		}
 		if self.token == token.ASSIGN {
 			self.next()
-			field.Init = self.parseClassFieldInitializer()
+			field.Init = self.parseClassFieldInitializer(initFrame)
 		}
 		if !self.implicitSemicolon && self.token != token.SEMICOLON && self.token != token.RIGHT_BRACE {
 			self.errorUnexpectedToken(self.token)
@@ -706,8 +752,12 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 		fields.append(field)
 	}
 
+	self.fniEndMember(member)
+	self.fniLeaveClass(initFrame)
 	closeBrace := self.expect(token.RIGHT_BRACE)
 	ce.Source = self.slice(classIdx, closeBrace+1)
+	self.fniMakeClass(ce.Source)
+	self.fniBlockEnd()
 	ce.Fields, ce.Methods = fields.finish(), methods.finish()
 	if err := checkClassErrors(ce); err != nil {
 		self.error(classIdx, "%s", err.Error())
@@ -765,7 +815,8 @@ func (self *_parser) parseSwitchStatement() ast.Stmt {
 
 	inSwitch := self.scope.inSwitch
 	self.scope.inSwitch = true
-	defer func() { self.scope.inSwitch = inSwitch }()
+	self.fniBlock()
+	defer func() { self.scope.inSwitch = inSwitch; self.fniBlockEnd() }()
 
 	haveDefault := false
 	var cases []ast.SwitchCase
@@ -846,6 +897,7 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 	var callHead ast.Expr          // a call as the target: the throw that begins the body
 	var annexBInit *ast.AssignExpr // `for (var x = init in o)`'s x = init
 	var eachIdx file.Idx           // where the loop's target begins
+	lexical := false
 
 	if self.token != token.SEMICOLON {
 		allowIn := self.scope.allowIn
@@ -865,6 +917,10 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 		} else if tok == token.AWAIT && self.scope.allowAwait && self.awaitUsingFollows() {
 			usingHead, usingAwait = true, true
 			self.next()
+		}
+		// A lexical declaration gives the loop a scope of its own, to its body's end.
+		if lexical = usingHead || tok == token.LET || tok == token.CONST; lexical {
+			self.fniBlock()
 		}
 
 		if usingHead {
@@ -892,6 +948,7 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 			declIdx := self.idx
 			self.next()
 			eachIdx = self.idx
+			self.fniOpen()
 			first := self.parsePattern(bindingPattern)
 			var firstInit ast.Expr
 			var firstInitPos file.Idx
@@ -899,7 +956,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 				self.next()
 				firstInitPos = self.idx
 				firstInit = self.parseAssignmentExpression()
+				self.fniDeclarator(first, firstInit)
 			}
+			self.fniClose()
 			if self.token == token.IN {
 				self.next()
 				forIn = true
@@ -929,6 +988,7 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 				bindings := []ast.Binding{{Target: first, Init: firstInit, InitPos: ast.Pos(firstInitPos)}}
 				for self.token == token.COMMA {
 					self.next()
+					self.fniOpen()
 					t := self.parsePattern(bindingPattern)
 					var init ast.Expr
 					var initPos file.Idx
@@ -937,7 +997,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 						initPos = self.idx
 						arraySite(t, initPos)
 						init = self.parseAssignmentExpression()
+						self.fniDeclarator(t, init)
 					}
+					self.fniClose()
 					bindings = append(bindings, ast.Binding{Target: t, Init: init, InitPos: ast.Pos(initPos)})
 				}
 				self.ensurePatternInit(bindings)
@@ -962,7 +1024,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 				switch e.(type) {
 				case *ast.ArrayLit, *ast.ObjectLit:
 					self.restore(headState)
+					self.fniReplay()
 					pat = self.parsePattern(assignmentPattern)
+					self.fniEndReplay()
 					if self.token == token.IN {
 						self.next()
 					} else if self.token == token.IDENTIFIER && self.literal == "of" {
@@ -979,6 +1043,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 					} else {
 						self.error(forIdx, "Invalid left-hand side in for-in or for-of")
 						self.nextStatement()
+						if lexical {
+							self.fniBlockEnd()
+						}
 						return &ast.InvalidStmt{}
 					}
 				}
@@ -993,6 +1060,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 		src := self.parseExpression()
 		self.expect(token.RIGHT_PARENTHESIS)
 		body := self.parseIterationStatement()
+		if lexical {
+			self.fniBlockEnd()
+		}
 		bodyStmt := withCallHead(callHead, self.bodyStmt(forIdx, body, loopBody))
 		if annexBInit != nil {
 			src = &ast.SeqExpr{Exprs: []ast.Expr{annexBInit, src}}
@@ -1004,6 +1074,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 		src := self.parseAssignmentExpression()
 		self.expect(token.RIGHT_PARENTHESIS)
 		body := self.parseIterationStatement()
+		if lexical {
+			self.fniBlockEnd()
+		}
 		bodyStmt := withCallHead(callHead, self.bodyStmt(forIdx, body, loopBody))
 		return &ast.ForOfStmt{Kind: kind, Name: name, Pat: pat, Source: src, Body: bodyStmt, Await: forAwait, Pos: ast.Pos(forIdx), SourcePos: self.v8Pos(src, srcIdx),
 			EachPos: ast.Pos(eachIdx)}
@@ -1023,6 +1096,9 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 	}
 	self.expect(token.RIGHT_PARENTHESIS)
 	body := self.parseIterationStatement()
+	if lexical {
+		self.fniBlockEnd()
+	}
 	return &ast.ForStmt{Init: initStmt, Test: test, Update: update, Body: self.bodyStmt(forIdx, body, loopBody), Pos: ast.Pos(forIdx)}
 }
 
@@ -1042,6 +1118,7 @@ func (self *_parser) ensurePatternInit(list []ast.Binding) {
 func (self *_parser) parseBindingList() []ast.Binding {
 	var list []ast.Binding
 	for {
+		self.fniOpen()
 		target := self.parsePattern(bindingPattern)
 		var init ast.Expr
 		var initPos file.Idx
@@ -1050,7 +1127,9 @@ func (self *_parser) parseBindingList() []ast.Binding {
 			initPos = self.idx
 			arraySite(target, initPos)
 			init = self.parseAssignmentExpression()
+			self.fniDeclarator(target, init)
 		}
+		self.fniClose()
 		list = append(list, ast.Binding{Target: target, Init: init, InitPos: ast.Pos(initPos)})
 		if self.token != token.COMMA {
 			break
@@ -1214,12 +1293,30 @@ func (self *_parser) parseIfStatement() ast.Stmt {
 
 func (self *_parser) parseSourceElements() []ast.Stmt {
 	var body []ast.Stmt
+	prologue := self.eval && self.infer
 	for self.token != token.EOF {
 		self.scope.allowLet = true
 		self.topLevel = true
 		body = append(body, self.parseStatement())
+		if prologue {
+			// V8 preparses no arrow at the top level of eval code a Use Strict Directive makes strict.
+			if hasUseStrict(body) {
+				self.fniScript, prologue = false, false
+			} else {
+				prologue = isDirective(body[len(body)-1])
+			}
+		}
 	}
 	return body
+}
+
+func isDirective(s ast.Stmt) bool {
+	es, ok := s.(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	_, ok = es.X.(*ast.StringLit)
+	return ok
 }
 
 func (self *_parser) parseProgram() *ast.Program {

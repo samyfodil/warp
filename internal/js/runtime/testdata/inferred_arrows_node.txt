@@ -1,0 +1,10 @@
+arrow-ret-arr -> @
+arrow-const -> f
+concise-arr -> @
+upper-arrow-const -> K5.h
+nested-arrows -> j
+block-arrow -> m
+paren-arrow -> o.k9.n
+comma-arrow -> p
+arg-arrow -> q
+default-arrow -> r

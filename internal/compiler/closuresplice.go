@@ -185,7 +185,7 @@ func (fc *funcCompiler) closureSpliceable(name string) *closurePlan {
 			return nil // L resolved it as a global; here it would hit a local
 		}
 	}
-	return &closurePlan{si: &spliceInfo{fn: fl, params: params, name: name}, idx: uint16(idx), ups: ups}
+	return &closurePlan{si: &spliceInfo{fn: fl, params: params, name: name, proto: idx + 1}, idx: uint16(idx), ups: ups}
 }
 
 // closureBet guesses the function the local `name` holds at a call: a function declared at this

@@ -3,6 +3,7 @@ package runtime
 import (
 	"strings"
 
+	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/parser"
@@ -22,18 +23,70 @@ func (vm *VM) jsFuncProto(ref uint32) *bytecode.FuncProto {
 	return vm.protoRef(vm.readU32(cell, value.FuncTargetOff))
 }
 
-// sharedName is V8's SharedFunctionInfo::DebugName of flat function fn: its name as compiled, empty for
-// the function `new Function` makes, which V8 marks to print as anonymous, and V8's name for a class's
-// instance field initializer.
+// sharedName is V8's SharedFunctionInfo::DebugName of flat function fn: its name as compiled, else the
+// name V8's inferrer gave it; empty for the function `new Function` makes, which V8 marks to print as
+// anonymous, and V8's name for a class's instance field initializer.
 func (vm *VM) sharedName(fn uint32) string {
 	m := vm.modules[vm.fnRefMid(fn)]
 	if m.art.SourceName == dynamicFunctionSource && fn-m.fnBase == 1 {
 		return ""
 	}
-	if name := vm.protoRef(fn).Name; name != fieldInitName {
-		return name
+	p := vm.protoRef(fn)
+	switch p.Name {
+	case "":
+		return m.inferredName(fn - m.fnBase)
+	case fieldInitName:
+		return "<instance_members_initializer>"
 	}
-	return "<instance_members_initializer>"
+	return p.Name
+}
+
+// inferredName is the name V8's FuncNameInferrer gives the module's unnamed function i (`o.a.b =
+// function () {}` is "o.a.b"), after the name of the unit it was compiled in. The names come from a
+// parse of the source again (parser.InferNames), made on the first that a stack trace shows. V8 keeps
+// one only for a function it compiles later (SharedFunctionInfo::CreateAndSetUncompiledData), so a
+// function it compiles with the code around it has none.
+func (m *module) inferredName(i uint32) string {
+	if m.art.Parse.Eager {
+		return ""
+	}
+	if m.names == nil {
+		s := m.art.Parse
+		names, err := parser.InferNames(m.art.Source, ast.ParseSpec{Kind: ast.SourceKind(s.Kind), StrictEval: s.StrictEval,
+			NoUsing: s.NoUsing, Eager: s.Eager, Params: s.Params, Extensions: int(s.Extensions)})
+		if err != nil || names == nil {
+			names = parser.Names{}
+		}
+		m.names = names
+	}
+	p := &m.art.Funcs[i]
+	n, ok := m.names.At(m.art.Source, p.SourceText)
+	if !ok || n.Eager {
+		return ""
+	}
+	return n.Inferred.Of(m.unitName(p.UnitUp))
+}
+
+// unitName is the name of unit up (bytecode.FuncProto.UnitUp) as V8 compiles it: a function's own,
+// unless V8 compiles that function with the code around it, whose unit's it then is; empty for the
+// program.
+func (m *module) unitName(up int32) string {
+	for up != 0 {
+		if up > 0 {
+			p := &m.art.Funcs[up-1]
+			if n, ok := m.names.At(m.art.Source, p.SourceText); !ok || !n.Eager {
+				return p.Name
+			}
+			up = p.UnitUp
+			continue
+		}
+		s := &m.art.SpliceUnits[-up-1]
+		if n, ok := m.names[int(s.At)]; !ok || !n.Eager {
+			return s.Name
+		}
+		up = s.Up
+	}
+	return ""
 }
 
 // fieldInitName is the compiled name of a class's instance field initializer.

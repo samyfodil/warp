@@ -66,6 +66,7 @@ type evalCacheKey struct {
 	extensions int
 	// disabled are the features the parse was without, which decide what it accepts.
 	disabled Feature
+	eager    bool // ScriptOrigin.EagerCompile
 }
 
 // evalUnit registers a compiled unit in the live VM and runs its <main> against the global scope —
@@ -171,6 +172,7 @@ type unitOrigin struct {
 	extensions int
 	// store keeps the unit, when it is a named script's or CompileFunction's: the VM's when nil.
 	store UnitCache
+	eager bool // ScriptOrigin.EagerCompile
 }
 
 func (vm *VM) setOrigin(mid int, o unitOrigin) {
@@ -216,7 +218,7 @@ func (vm *VM) evalSource(source string, deletable bool) (value.Value, error) {
 func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOrigin) (value.Value, error) {
 	key := evalCacheKey{src: source, deletable: deletable, name: name, lineOffset: origin.lineOffset,
 		columnOffset: origin.columnOffset, wrapped: origin.wrapped, params: strings.Join(origin.params, ","),
-		extensions: origin.extensions, disabled: vm.disabled}
+		extensions: origin.extensions, disabled: vm.disabled, eager: origin.eager}
 	e, ok := evalCacheGet(key)
 	store := origin.store
 	if store == nil {
@@ -239,10 +241,14 @@ func (vm *VM) evalSourceNamed(name, source string, deletable bool, origin unitOr
 		}
 		var prog *ast.Program
 		var perr error
+		opts := vm.ParseOptions()
+		if origin.eager {
+			opts = append(opts, parser.EagerCompile())
+		}
 		if origin.wrapped {
-			prog, perr = parser.ParseWrapped(parseName, source, origin.params, origin.extensions, vm.ParseOptions()...)
+			prog, perr = parser.ParseWrapped(parseName, source, origin.params, origin.extensions, opts...)
 		} else {
-			prog, perr = parser.Parse(parseName, source, vm.ParseOptions()...)
+			prog, perr = parser.Parse(parseName, source, opts...)
 		}
 		if perr != nil {
 			return vm.throwSyntaxError(perr.Error())
@@ -909,10 +915,13 @@ type ScriptOrigin struct {
 	// Store is where the unit is kept and read back (V8's CachedData of the compile): the VM's
 	// store (SetUnitCache) when nil.
 	Store UnitCache
+	// EagerCompile compiles as V8's ScriptCompiler::kEagerCompile does (parser.EagerCompile).
+	EagerCompile bool
 }
 
 func (o ScriptOrigin) unit() unitOrigin {
-	return unitOrigin{hostDefined: o.HostDefined, lineOffset: o.LineOffset, columnOffset: o.ColumnOffset, store: o.Store}
+	return unitOrigin{hostDefined: o.HostDefined, lineOffset: o.LineOffset, columnOffset: o.ColumnOffset, store: o.Store,
+		eager: o.EagerCompile}
 }
 
 // inRealm runs f with the realm whose global is globalRef current, the current realm when globalRef

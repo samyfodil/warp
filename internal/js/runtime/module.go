@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/value"
 )
 
@@ -39,6 +40,9 @@ type module struct {
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.
 	resource string
+	// names is what V8's FuncNameInferrer makes of art's functions (inferredName): nil until a stack
+	// trace shows an unnamed one.
+	names parser.Names
 	// litPlans caches, per function, the object-literal template sites SvcNewObjectLit builds and
 	// copies from (bytecode.LitTemplatePlans). Filled on a function's first literal miss.
 	litPlans map[uint32][]bytecode.LitPlan

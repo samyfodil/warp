@@ -63,7 +63,10 @@ func (self *_parser) parseArrayOrMemberPattern(mode patternMode) ast.Pat {
 	e := self.parseLeftHandSideExpressionAllowCall()
 	if _, ok := e.(*ast.ArrayLit); ok {
 		self.restore(state)
-		return self.parseArrayPattern(mode)
+		self.fniReplay()
+		p := self.parseArrayPattern(mode)
+		self.fniEndReplay()
+		return p
 	}
 	if p, ok := exprAsAssignPatLeaf(e); ok {
 		return p
@@ -83,7 +86,10 @@ func (self *_parser) parseObjectOrMemberPattern(mode patternMode) ast.Pat {
 	e := self.parseLeftHandSideExpressionAllowCall()
 	if _, ok := e.(*ast.ObjectLit); ok {
 		self.restore(state)
-		return self.parseObjectPattern(mode)
+		self.fniReplay()
+		p := self.parseObjectPattern(mode)
+		self.fniEndReplay()
+		return p
 	}
 	if p, ok := exprAsAssignPatLeaf(e); ok {
 		return p
@@ -124,6 +130,7 @@ func (self *_parser) parseBindingIdentifierLeaf() ast.Pat {
 	}
 	name := self.parsedLiteral.String()
 	self.next()
+	self.fniPush(name, fniVariable)
 	return &ast.IdentPat{Name: name}
 }
 
@@ -146,14 +153,20 @@ func exprAsAssignPatLeaf(e ast.Expr) (ast.Pat, bool) {
 }
 
 // parsePatternElementValue parses one array-element or keyed-property VALUE: a target pattern,
-// optionally followed by `= default`.
+// optionally followed by `= default`. V8 parses a binding pattern as the array or object literal it
+// looks like (the name inferrer's operations follow that), where this is an assignment expression.
 func (self *_parser) parsePatternElementValue(mode patternMode) (ast.Pat, ast.Expr) {
+	self.fniOpen()
 	target := self.parsePattern(mode)
 	if self.token != token.ASSIGN {
+		self.fniClose()
 		return target, nil
 	}
 	self.next()
-	return target, self.parseAssignmentExpression()
+	def := self.parseAssignmentExpression()
+	self.fniInferValue(def)
+	self.fniClose()
+	return target, def
 }
 
 // parseArrayPattern parses `[ elem, elem, ...rest ]`. Elision holes (`[a,,b]`) become a zero-value
@@ -209,7 +222,9 @@ func (self *_parser) parsePatternElement(mode patternMode) ast.PatEl {
 }
 
 func (self *_parser) parseArrayRestTarget(mode patternMode) (string, ast.Pat) {
+	self.fniOpen()
 	p := self.parsePattern(mode)
+	self.fniClose()
 	if id, ok := p.(*ast.IdentPat); ok {
 		return id.Name, nil
 	}
@@ -225,16 +240,23 @@ func (self *_parser) parseObjectPattern(mode patternMode) ast.Pat {
 	var rest string
 	var restPat ast.Pat
 	for self.token != token.RIGHT_BRACE && self.token != token.EOF {
+		self.fniOpen()
 		if self.token == token.ELLIPSIS {
 			self.next()
 			if len(props) == 0 {
 				pos = ast.Pos(self.idx)
 			}
+			self.fniOpen()
 			rest, restPat = self.parseObjectRestTarget(mode)
+			self.fniClose()
+			self.fniInfer()
+			self.fniClose()
 			break
 		}
 		keyIdx := self.idx
 		prop, valueIdx := self.parseObjectPatternProperty(mode)
+		self.fniInfer()
+		self.fniClose()
 		if len(props) == 0 && !prop.Computed {
 			pos = ast.Pos(valueIdx)
 			if prop.Default != nil {
@@ -295,6 +317,7 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 		if !ok {
 			self.errorUnexpectedToken(tkn)
 		}
+		self.fniPush(key, fniLiteral)
 		valueIdx := self.idx
 		target, def := self.parsePatternElementValue(mode)
 		return ast.ObjPatProp{
@@ -308,6 +331,8 @@ func (self *_parser) parseObjectPatternProperty(mode patternMode) (ast.ObjPatPro
 		self.errorUnexpectedToken(tkn)
 	}
 	name := parsedLiteral.String()
+	self.fniPush(name, fniLiteral)
+	self.fniPush(name, fniVariable)
 	prop := ast.ObjPatProp{Key: name, Value: &ast.IdentPat{Name: name}}
 	if self.token == token.ASSIGN {
 		self.next()

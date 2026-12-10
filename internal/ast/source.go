@@ -1,5 +1,17 @@
 package ast
 
+import "unsafe"
+
+// TextOffset is the offset in text of s, a slice of it: the key parser.InferNames gives a function by
+// its source text. It reports false for a string that is not one.
+func TextOffset(text, s string) (int, bool) {
+	if s == "" {
+		return 0, false
+	}
+	off := int(uintptr(unsafe.Pointer(unsafe.StringData(s))) - uintptr(unsafe.Pointer(unsafe.StringData(text))))
+	return off, off >= 0 && off+len(s) <= len(text)
+}
+
 // Pos is a source position: the parser's 1-based byte offset into the program text (file.Idx), with
 // 0 meaning unknown. Only the nodes a stack frame can be suspended at, or an error can be raised by,
 // carry one; the compiler turns them into each function's pc→position side table
@@ -14,4 +26,28 @@ type Pos int32
 type SourceInfo struct {
 	Name string
 	Text string
+	// Parse is how the parser read Text, which a parse of it again (parser.InferNames) repeats.
+	Parse ParseSpec
 }
+
+// ParseSpec is how a program was parsed: as a classic script, a module, eval code (StrictEval: run by
+// a strict caller) or the body of a function of Params (with Extensions, see parser.ParseWrapped);
+// without explicit resource management (NoUsing); as V8's eager compile does, which leaves every
+// function without the name V8's inferrer gives it (Eager).
+type ParseSpec struct {
+	Kind       SourceKind
+	StrictEval bool
+	NoUsing    bool
+	Eager      bool
+	Params     []string
+	Extensions int
+}
+
+type SourceKind uint8
+
+const (
+	SourceScript SourceKind = iota
+	SourceModule
+	SourceEval
+	SourceWrapped
+)

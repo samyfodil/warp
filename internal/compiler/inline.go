@@ -365,7 +365,7 @@ func (fc *funcCompiler) inlineCandidate(idx int, isMember bool) (inlineCand, boo
 			return inlineCand{}, false
 		}
 	}
-	return inlineCand{si: &spliceInfo{fn: fl, params: params, name: fe.name}, idx: uint16(idx), ups: ups, bets: bets, objThis: objThis,
+	return inlineCand{si: &spliceInfo{fn: fl, params: params, name: fe.name, proto: idx + 1}, idx: uint16(idx), ups: ups, bets: bets, objThis: objThis,
 		instrs: instrs, lex: lex}, true
 }
 
