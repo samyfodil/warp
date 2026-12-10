@@ -1387,7 +1387,7 @@ func (p *jsonParser) parse() (value.Value, error) {
 	}
 	p.ws()
 	if p.pos != len(p.s) {
-		return value.Undefined, p.errf("Unexpected non-whitespace character after JSON")
+		return value.Undefined, p.failAt("Unexpected non-whitespace character after JSON")
 	}
 	return v, nil
 }
@@ -1409,6 +1409,82 @@ func (p *jsonParser) errf(msg string) error {
 		return p.err
 	}
 	return &ThrownError{Value: mustError(p.vm, "SyntaxError", msg)}
+}
+
+// The parse errors are V8's (JsonParser::ReportUnexpectedToken): positions count UTF-16 code units
+// from the start of the text, lines break at \n, \r and \r\n, and a column counts from 1.
+
+// failAt is the error msg names, at the cursor.
+func (p *jsonParser) failAt(msg string) error {
+	if p.err != nil {
+		return p.err
+	}
+	s := p.s[:min(p.pos, len(p.s))]
+	line, lineStart := 1, 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\r':
+			if i+1 < len(s) && s[i+1] == '\n' {
+				i++
+			}
+			line, lineStart = line+1, i+1
+		case '\n':
+			line, lineStart = line+1, i+1
+		}
+	}
+	return p.errf(msg + " at position " + strconv.Itoa(utf16Length(s)) + " (line " + strconv.Itoa(line) + " column " +
+		strconv.Itoa(1+utf16Length(s[lineStart:])) + ")")
+}
+
+// unexpected is the error for the character at the cursor, which no JSON may have there: the end of
+// the text, a number, a string, or any other character, which the message quotes with up to
+// jsonErrorContext code units of the text on each side of it (all of a short text).
+func (p *jsonParser) unexpected() error {
+	if p.pos >= len(p.s) {
+		return p.errf("Unexpected end of JSON input")
+	}
+	switch c := p.s[p.pos]; {
+	case c == '-' || c >= '0' && c <= '9':
+		return p.failAt("Unexpected number in JSON")
+	case c == '"':
+		return p.failAt("Unexpected string in JSON")
+	}
+	switch p.s {
+	case "[object Object]", "undefined", "Infinity", "NaN": // what String() makes of a common wrong argument
+		return p.errf(`"` + p.s + `" is not valid JSON`)
+	}
+	hi, _, _ := wtf8.PointUnits(p.s, p.pos)
+	head := "Unexpected token '" + wtf8.Encode([]uint16{hi}) + "', "
+	n, pos := utf16Length(p.s), utf16Length(p.s[:p.pos])
+	switch {
+	case n < 2*jsonErrorContext+1:
+		return p.errf(head + `"` + p.s + `" is not valid JSON`)
+	case pos < jsonErrorContext:
+		return p.errf(head + `"` + unitSlice(p.s, 0, pos+jsonErrorContext) + `"... is not valid JSON`)
+	case pos < n-jsonErrorContext:
+		return p.errf(head + `..."` + unitSlice(p.s, pos-jsonErrorContext, pos+jsonErrorContext) + `"... is not valid JSON`)
+	}
+	return p.errf(head + `..."` + unitSlice(p.s, pos-jsonErrorContext, n) + `" is not valid JSON`)
+}
+
+const jsonErrorContext = 10
+
+// unitSlice is code units from up to to of the WTF-8 text s; a surrogate pair either end cuts leaves
+// its half.
+func unitSlice(s string, from, to int) string {
+	u, off := wtf8.Seek(s, 0, 0, from)
+	it := wtf8.NewUnits(s, off)
+	var units []uint16
+	for ; u < to; u++ {
+		c, ok := it.Next()
+		if !ok {
+			break
+		}
+		if u >= from {
+			units = append(units, c)
+		}
+	}
+	return wtf8.Encode(units)
 }
 
 // ws skips JSON whitespace (space, tab, LF, CR only). Small enough to inline: a byte past ' ' is
@@ -1453,7 +1529,7 @@ func (p *jsonParser) value() (value.Value, error) {
 		return value.Undefined, err
 	}
 	if p.pos >= len(p.s) {
-		return value.Undefined, p.errf("Unexpected end of JSON input")
+		return value.Undefined, p.unexpected()
 	}
 	c := p.s[p.pos]
 	switch {
@@ -1483,22 +1559,45 @@ func (p *jsonParser) value() (value.Value, error) {
 			return value.Undefined, err
 		}
 		v, kind = nv, jsonRecNumber
-	case strings.HasPrefix(p.s[p.pos:], "true"):
-		p.pos += 4
+	case c == 't':
+		if err := p.literal("true"); err != nil {
+			return value.Undefined, err
+		}
 		v = value.True
-	case strings.HasPrefix(p.s[p.pos:], "false"):
-		p.pos += 5
+	case c == 'f':
+		if err := p.literal("false"); err != nil {
+			return value.Undefined, err
+		}
 		v = value.False
-	case strings.HasPrefix(p.s[p.pos:], "null"):
-		p.pos += 4
+	case c == 'n':
+		if err := p.literal("null"); err != nil {
+			return value.Undefined, err
+		}
 		v = value.Null
 	default:
-		return value.Undefined, p.errf("Unexpected token in JSON")
+		return value.Undefined, p.unexpected()
 	}
 	if p.records {
 		p.vm.jsonKids = append(p.vm.jsonKids, jsonRec{kind: kind, start: uint32(start), end: uint32(p.pos)})
 	}
 	return v, nil
+}
+
+// literal steps over lit, which the text has at the cursor or fails at the first character it differs.
+func (p *jsonParser) literal(lit string) error {
+	if strings.HasPrefix(p.s[p.pos:], lit) {
+		p.pos += len(lit)
+		return nil
+	}
+	return p.badLiteral(lit)
+}
+
+func (p *jsonParser) badLiteral(lit string) error {
+	p.pos++
+	for i := 1; i < len(lit) && p.pos < len(p.s) && p.s[p.pos] == lit[i]; i++ {
+		p.pos++
+	}
+	return p.unexpected()
 }
 
 func (p *jsonParser) object() (value.Value, error) {
@@ -1514,10 +1613,11 @@ func (p *jsonParser) object() (value.Value, error) {
 		p.close(jsonRecObject, kids)
 		return obj, nil
 	}
+	noKey := "Expected property name or '}' in JSON"
 	for {
 		p.ws()
 		if p.pos >= len(p.s) || p.s[p.pos] != '"' {
-			return value.Undefined, p.errf("Expected property name or '}' in JSON")
+			return value.Undefined, p.failAt(noKey)
 		}
 		key, err := p.string()
 		if err != nil {
@@ -1529,7 +1629,7 @@ func (p *jsonParser) object() (value.Value, error) {
 		}
 		p.ws()
 		if p.pos >= len(p.s) || p.s[p.pos] != ':' {
-			return value.Undefined, p.errf("Expected ':' after property name in JSON")
+			return value.Undefined, p.failAt("Expected ':' after property name in JSON")
 		}
 		p.pos++
 		p.ws()
@@ -1547,17 +1647,18 @@ func (p *jsonParser) object() (value.Value, error) {
 		}
 		p.ws()
 		if p.pos >= len(p.s) {
-			return value.Undefined, p.errf("Unexpected end of JSON input")
+			return value.Undefined, p.failAt("Expected ',' or '}' after property value in JSON")
 		}
 		switch p.s[p.pos] {
 		case ',':
 			p.pos++
+			noKey = "Expected double-quoted property name in JSON"
 		case '}':
 			p.pos++
 			p.close(jsonRecObject, kids)
 			return obj, nil
 		default:
-			return value.Undefined, p.errf("Expected ',' or '}' after property value in JSON")
+			return value.Undefined, p.failAt("Expected ',' or '}' after property value in JSON")
 		}
 	}
 }
@@ -1585,7 +1686,7 @@ func (p *jsonParser) array() (value.Value, error) {
 		p.vm.valStack = append(p.vm.valStack, v)
 		p.ws()
 		if p.pos >= len(p.s) {
-			return value.Undefined, p.errf("Unexpected end of JSON input")
+			return value.Undefined, p.failAt("Expected ',' or ']' after array element in JSON")
 		}
 		switch p.s[p.pos] {
 		case ',':
@@ -1604,7 +1705,7 @@ func (p *jsonParser) array() (value.Value, error) {
 			p.close(jsonRecArray, kids)
 			return arr, nil
 		default:
-			return value.Undefined, p.errf("Expected ',' or ']' after array element in JSON")
+			return value.Undefined, p.failAt("Expected ',' or ']' after array element in JSON")
 		}
 	}
 }
@@ -1619,6 +1720,9 @@ func (p *jsonParser) number() (value.Value, error) {
 	// int part: a single 0, or a non-zero digit followed by digits.
 	if p.pos < len(p.s) && p.s[p.pos] == '0' {
 		p.pos++
+		if p.atDigit() {
+			return value.Undefined, p.unexpected()
+		}
 	} else if p.pos < len(p.s) && p.s[p.pos] >= '1' && p.s[p.pos] <= '9' {
 		p.digits()
 		if p.atDigit() {
@@ -1627,14 +1731,14 @@ func (p *jsonParser) number() (value.Value, error) {
 			}
 		}
 	} else {
-		return value.Undefined, p.errf("Unexpected token in JSON")
+		return value.Undefined, p.failAt("No number after minus sign in JSON")
 	}
 	intEnd := p.pos
 	// fraction
 	if p.pos < len(p.s) && p.s[p.pos] == '.' {
 		p.pos++
 		if !p.atDigit() {
-			return value.Undefined, p.errf("Unexpected token in JSON")
+			return value.Undefined, p.failAt("Unterminated fractional number in JSON")
 		}
 		p.digits()
 		if p.atDigit() {
@@ -1651,7 +1755,7 @@ func (p *jsonParser) number() (value.Value, error) {
 			p.pos++
 		}
 		if !p.atDigit() {
-			return value.Undefined, p.errf("Unexpected token in JSON")
+			return value.Undefined, p.failAt("Exponent part is missing a number in JSON")
 		}
 		p.digits()
 		if p.atDigit() {
@@ -1831,7 +1935,7 @@ plain:
 			next = p.pos + pollBlock
 		}
 		if p.pos >= len(p.s) {
-			return "", p.errf("Unterminated string in JSON")
+			return "", p.failAt("Unterminated string in JSON")
 		}
 		c := p.s[p.pos]
 		switch {
@@ -1842,7 +1946,7 @@ plain:
 		case c == '\\':
 			p.pos++
 			if p.pos >= len(p.s) {
-				return "", p.errf("Unterminated string in JSON")
+				return "", p.unexpected()
 			}
 			switch p.s[p.pos] {
 			case '"':
@@ -1888,11 +1992,14 @@ plain:
 				}
 				continue
 			default:
-				return "", p.errf("Invalid escape in JSON string")
+				if p.s[p.pos] > 0xC3 { // past Latin-1
+					return "", p.unexpected()
+				}
+				return "", p.failAt("Bad escaped character in JSON")
 			}
 			p.pos++
 		case c < 0x20:
-			return "", p.errf("Bad control character in JSON string")
+			return "", p.failAt("Bad control character in string literal in JSON")
 		default:
 			b = append(b, c)
 			p.pos++
@@ -1903,15 +2010,24 @@ plain:
 // hex4 reads the four hex digits of a \uXXXX escape. On entry p.pos sits ON the 'u' (the digits are
 // at p.pos+1..p.pos+4); on return it sits just past the fourth digit.
 func (p *jsonParser) hex4() (uint32, error) {
-	if p.pos+5 > len(p.s) {
-		return 0, p.errf("Invalid \\u escape in JSON string")
+	var v uint32
+	for range 4 {
+		p.pos++
+		if p.pos >= len(p.s) {
+			return 0, p.failAt("Bad Unicode escape in JSON")
+		}
+		c := uint32(p.s[p.pos])
+		switch lower := c | 0x20; {
+		case c >= '0' && c <= '9':
+			v = v<<4 | (c - '0')
+		case lower >= 'a' && lower <= 'f':
+			v = v<<4 | (lower - 'a' + 10)
+		default:
+			return 0, p.failAt("Bad Unicode escape in JSON")
+		}
 	}
-	v, err := strconv.ParseUint(p.s[p.pos+1:p.pos+5], 16, 32)
-	if err != nil {
-		return 0, p.errf("Invalid \\u escape in JSON string")
-	}
-	p.pos += 5
-	return uint32(v), nil
+	p.pos++
+	return v, nil
 }
 
 // ── JSON.rawJSON / JSON.isRawJSON (json-parse-with-source) ─────────────────────────
@@ -1951,19 +2067,19 @@ func hostJSONRawJSON(vm *VM, _ value.Value, args []value.Value) (value.Value, er
 	if err != nil {
 		return value.Undefined, err
 	}
-	if jsonString == "" {
-		return value.Undefined, vm.throwSyntax("JSON.rawJSON text must not be empty")
-	}
-	if isJSONWhitespace(jsonString[0]) || isJSONWhitespace(jsonString[len(jsonString)-1]) {
-		return value.Undefined, vm.throwSyntax("JSON.rawJSON text must not begin or end with whitespace")
-	}
+	// One primitive JSON value, with no white space around it (V8's ParseRawJson).
 	p := &jsonParser{vm: vm, s: jsonString}
-	parsed, perr := p.parse()
-	if perr != nil {
-		return value.Undefined, perr // ParseJSON SyntaxError
+	if jsonString == "" {
+		return value.Undefined, p.errf("Invalid value for JSON.rawJSON")
 	}
-	if parsed.IsObjectLike() { // only a primitive JSON value (Number/String/Boolean/Null) is permitted
-		return value.Undefined, vm.throwSyntax("JSON.rawJSON text must be a primitive value")
+	if c := jsonString[0]; c == '{' || c == '[' {
+		return value.Undefined, p.unexpected()
+	}
+	if _, err := p.value(); err != nil {
+		return value.Undefined, err
+	}
+	if p.pos != len(jsonString) {
+		return value.Undefined, p.errf("Invalid value for JSON.rawJSON")
 	}
 	obj, err := vm.newObject()
 	if err != nil {
@@ -2005,8 +2121,4 @@ func hostJSONIsRawJSON(vm *VM, _ value.Value, args []value.Value) (value.Value, 
 	}
 	_, ok := vm.privateEntry(v.Ref(), mk)
 	return value.Bool(ok), nil
-}
-
-func isJSONWhitespace(c byte) bool {
-	return c == '\t' || c == '\n' || c == '\r' || c == ' '
 }
