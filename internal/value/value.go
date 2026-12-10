@@ -1761,6 +1761,9 @@ const (
 	FuncFlagSelfThis       uint32 = 2 // bit 1: this host ctor creates its own `this` (OrdinaryCreateFromConstructor
 	// after argument validation) — construct() must NOT pre-create it, so a throwing newTarget.prototype
 	// getter runs only at the ctor's spec-correct step (DataView/Promise: after the offset / executor check).
+	// FuncFlagBuiltinFrame (host functions only, bit 10): an engine builtin whose activation a stack trace
+	// shows, as V8 shows a native builtin's frame ("at Array.map (<anonymous>)").
+	FuncFlagBuiltinFrame uint32 = 1024
 )
 
 // ── bound-function heap layout ─────────────────────────────────────────────────────

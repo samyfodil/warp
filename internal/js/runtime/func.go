@@ -101,6 +101,10 @@ func (vm *VM) defineHost(fn HostFunc, fast FastHostFunc) (value.Value, error) {
 		return f, err
 	}
 	vm.hostOwner[id] = vm.objInternal(f.Ref())
+	vm.hostFnObj[id] = f.Ref()
+	if vm.installingBuiltins > 0 {
+		vm.setHostFlag(f, value.FuncFlagBuiltinFrame)
+	}
 	vm.hostYoung = append(vm.hostYoung, id)
 	return f, nil
 }
@@ -110,19 +114,20 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 	if n := len(vm.hostFree); n > 0 {
 		id := vm.hostFree[n-1]
 		vm.hostFree = vm.hostFree[:n-1]
-		vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id] = fn, nil, hostTraitOf(fn), 0
+		vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = fn, nil, hostTraitOf(fn), 0, 0
 		return id
 	}
 	vm.hostFuncs = append(vm.hostFuncs, fn)
 	vm.hostFast = append(vm.hostFast, nil)
 	vm.hostTraits = append(vm.hostTraits, hostTraitOf(fn))
 	vm.hostOwner = append(vm.hostOwner, 0)
+	vm.hostFnObj = append(vm.hostFnObj, 0)
 	return uint32(len(vm.hostFuncs) - 1)
 }
 
 // releaseHostID frees host-table entry id, whose function no cell carries.
 func (vm *VM) releaseHostID(id uint32) {
-	vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id] = nil, nil, hostTraitNone, 0
+	vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = nil, nil, hostTraitNone, 0, 0
 	vm.hostFree = append(vm.hostFree, id)
 }
 
@@ -172,6 +177,7 @@ func (vm *VM) TruncateHostFuncs(n int) {
 	clear(vm.hostFuncs[n:])
 	clear(vm.hostFast[n:])
 	vm.hostFuncs, vm.hostFast, vm.hostTraits, vm.hostOwner = vm.hostFuncs[:n], vm.hostFast[:n], vm.hostTraits[:n], vm.hostOwner[:n]
+	vm.hostFnObj = vm.hostFnObj[:n]
 	appended := func(id uint32) bool { return id >= uint32(n) }
 	vm.hostFree = slices.DeleteFunc(vm.hostFree, appended)
 	vm.hostYoung = slices.DeleteFunc(vm.hostYoung, appended)
@@ -1925,8 +1931,8 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	// The arguments are the caller's operand region itself (regWindow), which the caller's frame
 	// keeps alive and nothing writes until the call returns. Convention: a host builtin neither
 	// writes nor retains its args slice (everything durable is copied into mem cells already).
-	savedCell := vm.hostCell
-	vm.hostCell = cell
+	savedCell, savedAct := vm.hostCell, vm.hostAct
+	vm.hostCell, vm.hostAct = cell, vm.hostActOf(cell, this, vm.hostNewTarget.IsObjectLike())
 	var ph value.Value
 	var pa int
 	if vm.profiling {
@@ -1936,7 +1942,7 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	if vm.profiling {
 		vm.profLeaveHost(ph, pa)
 	}
-	vm.hostCell = savedCell
+	vm.hostCell, vm.hostAct = savedCell, savedAct
 	vm.hostNewTarget = savedNT
 	if swapped {
 		vm.restoreCallerRealm(savedRealm)
@@ -2146,8 +2152,8 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
 		savedRealm, swapped := vm.calleeRealmSwitch(fn)
 		savedNT := vm.takeNewTarget()
-		savedCell := vm.hostCell
-		vm.hostCell = cell
+		savedCell, savedAct := vm.hostCell, vm.hostAct
+		vm.hostCell, vm.hostAct = cell, vm.hostActOf(cell, this, vm.hostNewTarget.IsObjectLike())
 		var ph value.Value
 		var pa int
 		if vm.profiling {
@@ -2157,7 +2163,7 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		if vm.profiling {
 			vm.profLeaveHost(ph, pa)
 		}
-		vm.hostCell = savedCell
+		vm.hostCell, vm.hostAct = savedCell, savedAct
 		vm.hostNewTarget = savedNT
 		if swapped {
 			vm.restoreCallerRealm(savedRealm)
@@ -2468,6 +2474,7 @@ func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byt
 	if vm.profiling {
 		vm.profEnter()
 	}
+	jsEntry, builtinEntries := vm.enterJS(f)
 	entry := uint64(uint32(f)) | uint64(target)<<32
 	vm.mem.WriteUint64(mem.HdrCurrent, entry)
 	savedMid, rid := vm.curMid, vm.realmID
@@ -2510,6 +2517,7 @@ func (vm *VM) enterNative(f mem.Ref, target uint32, cf *load.CompiledFn, w []byt
 	} else {
 		res, err = vm.driveNativeSegment(f, f, int(target), hbase, 0, true, code, out)
 	}
+	vm.leaveJS(jsEntry, builtinEntries)
 	if vm.curMid != savedMid {
 		vm.useModule(savedMid)
 	}
@@ -2601,6 +2609,7 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 		return value.Undefined, vm.throwStackOverflow(mem.ErrStackOverflow)
 	}
 	*sp = top
+	jsEntry, builtinEntries := vm.enterJS(mem.Ref(f))
 	*(*[2]uint32)(unsafe.Add(base, stage)) = [2]uint32{uint32(stage), uint32(slots)}
 	ops := stage + mem.FrameHeaderSize
 	*(*[2]value.Value)(unsafe.Add(base, ops)) = [2]value.Value{{}, fn}
@@ -2632,10 +2641,12 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 	if vm.run.out.set || code != 0 || *(*uint64)(unsafe.Add(base, mem.HdrCurrent)) != f|uint64(target)<<32 ||
 		*(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID {
 		res, err := vm.enterAtCallEntrySlow(mem.Ref(f), target, hbase, code, savedMid, rid)
+		vm.leaveJS(jsEntry, builtinEntries)
 		vm.mem.WriteUint64(mem.HdrStackSP, stage)
 		vm.setHandlerSP(hbase)
 		return res, err
 	}
+	vm.leaveJS(jsEntry, builtinEntries)
 	res := *(*value.Value)(unsafe.Add(base, f+regBase))
 	if vm.curMid != savedMid {
 		vm.useModule(savedMid)

@@ -171,12 +171,12 @@ func (vm *VM) siteOnTop(s errSite) errSite {
 	if !s.top {
 		return s
 	}
-	frames, _ := vm.captureTrace(1, 0, false)
-	if len(frames) == 0 || frames[0].ip < 0 {
+	f, ok := vm.topScriptFrame()
+	if !ok || f.ip < 0 {
 		return errSite{}
 	}
-	m, idx := vm.frameProto(frames[0])
-	return errSite{art: m.art, idx: idx, ip: int(frames[0].ip), spread: s.spread}
+	m, idx := vm.frameProto(f)
+	return errSite{art: m.art, idx: idx, ip: int(f.ip), spread: s.spread}
 }
 
 // sourceStart is where text, a function's source, occurs in src around offset off.

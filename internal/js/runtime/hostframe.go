@@ -18,6 +18,11 @@ type hostFrame struct {
 // PushHostFrame pushes a host frame named name in script; PopHostFrame pops it.
 func (vm *VM) PushHostFrame(name, script string) {
 	vm.flushHost()
+	vm.hostFrames = append(vm.hostFrames, hostFrame{fn: hostFrameBit | vm.hostFrameModule(name, script), level: len(vm.stackSegs)})
+}
+
+// hostFrameModule is the vm.hostFrameMods index of the unit whose function 1 is name in script.
+func (vm *VM) hostFrameModule(name, script string) uint32 {
 	key := script + "\x00" + name
 	i, ok := vm.hostFrameIdx[key]
 	if !ok {
@@ -29,7 +34,7 @@ func (vm *VM) PushHostFrame(name, script string) {
 		}
 		vm.hostFrameIdx[key] = i
 	}
-	vm.hostFrames = append(vm.hostFrames, hostFrame{fn: hostFrameBit | i, level: len(vm.stackSegs)})
+	return i
 }
 
 // PopHostFrame pops the newest host frame.

@@ -94,21 +94,23 @@ func (fc *funcCompiler) compileArrayMethodCall(n *ast.CallExpr, m *ast.MemberExp
 	}
 	jSlow := fc.e.Emit(bytecode.OpJumpIfFalse, 0, g, 0)
 
-	fc.emitCallableCheck(fn+1, m.Key)
-	switch id {
-	case bytecode.ArrayMethodForEach:
-		fc.emitArrayForEach(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodReduce:
-		fc.emitArrayReduce(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodMap:
-		fc.emitArrayMap(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodFind, bytecode.ArrayMethodFindIndex:
-		fc.emitArrayFind(g, len(n.Args) == 2, id == bytecode.ArrayMethodFindIndex)
-	case bytecode.ArrayMethodFilter:
-		fc.emitArrayFilter(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodSome, bytecode.ArrayMethodEvery:
-		fc.emitArraySomeEvery(g, len(n.Args) == 2, id == bytecode.ArrayMethodEvery)
-	}
+	fc.inlineRun(id, false, "", func() {
+		fc.emitCallableCheck(fn+1, m.Key)
+		switch id {
+		case bytecode.ArrayMethodForEach:
+			fc.emitArrayForEach(g, len(n.Args) == 2)
+		case bytecode.ArrayMethodReduce:
+			fc.emitArrayReduce(g, len(n.Args) == 2)
+		case bytecode.ArrayMethodMap:
+			fc.emitArrayMap(g, len(n.Args) == 2)
+		case bytecode.ArrayMethodFind, bytecode.ArrayMethodFindIndex:
+			fc.emitArrayFind(g, len(n.Args) == 2, id == bytecode.ArrayMethodFindIndex)
+		case bytecode.ArrayMethodFilter:
+			fc.emitArrayFilter(g, len(n.Args) == 2)
+		case bytecode.ArrayMethodSome, bytecode.ArrayMethodEvery:
+			fc.emitArraySomeEvery(g, len(n.Args) == 2, id == bytecode.ArrayMethodEvery)
+		}
+	})
 	jEnd := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 
 	fc.e.PatchTarget(jSlow, fc.here())
@@ -391,14 +393,16 @@ func (fc *funcCompiler) compileArrayMethodSpliced(n *ast.CallExpr, m *ast.Member
 	if len(n.Args) == 2 {
 		fc.compileExpr(n.Args[1]) // g+4: thisArg (unused by a spliced body) / initialValue
 	}
-	switch id {
-	case bytecode.ArrayMethodForEach:
-		fc.emitArrayForEachSpliced(g, si)
-	case bytecode.ArrayMethodReduce:
-		fc.emitArrayReduceSpliced(g, len(n.Args) == 2, si)
-	case bytecode.ArrayMethodMap:
-		fc.emitArrayMapSpliced(g, si)
-	}
+	fc.inlineRun(id, false, "", func() {
+		switch id {
+		case bytecode.ArrayMethodForEach:
+			fc.emitArrayForEachSpliced(g, si)
+		case bytecode.ArrayMethodReduce:
+			fc.emitArrayReduceSpliced(g, len(n.Args) == 2, si)
+		case bytecode.ArrayMethodMap:
+			fc.emitArrayMapSpliced(g, si)
+		}
+	})
 	fc.popTo(g + 1)
 	jEnd := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 
@@ -618,7 +622,7 @@ func (fc *funcCompiler) namedSpliceable(arg ast.Expr) (*spliceInfo, uint16) {
 			return nil, 0 // the body reads a local of some activation: only that activation's closure matches it
 		}
 	}
-	return &spliceInfo{fn: fl, params: params, nested: nested, iifes: iifes}, uint16(d.idx)
+	return &spliceInfo{fn: fl, params: params, nested: nested, iifes: iifes, name: id.Name}, uint16(d.idx)
 }
 
 // compileArrayMethodNamedSplice finishes compileArrayMethodCall for a declared-function callback. On the
@@ -637,27 +641,31 @@ func (fc *funcCompiler) compileArrayMethodNamedSplice(n *ast.CallExpr, m *ast.Me
 	fc.e.Emit(bytecode.OpFuncIs, same, cb, fnIdx)
 	jCalled := fc.e.Emit(bytecode.OpJumpIfFalse, 0, same, 0)
 	fc.popTo(argTop)
-	switch id {
-	case bytecode.ArrayMethodForEach:
-		fc.emitArrayForEachSpliced(g, si)
-	case bytecode.ArrayMethodReduce:
-		fc.emitArrayReduceSpliced(g, len(n.Args) == 2, si)
-	case bytecode.ArrayMethodMap:
-		fc.emitArrayMapSpliced(g, si)
-	}
+	fc.inlineRun(id, false, "", func() {
+		switch id {
+		case bytecode.ArrayMethodForEach:
+			fc.emitArrayForEachSpliced(g, si)
+		case bytecode.ArrayMethodReduce:
+			fc.emitArrayReduceSpliced(g, len(n.Args) == 2, si)
+		case bytecode.ArrayMethodMap:
+			fc.emitArrayMapSpliced(g, si)
+		}
+	})
 	fc.popTo(argTop)
 	jEnd1 := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 
 	fc.e.PatchTarget(jCalled, fc.here())
-	fc.emitCallableCheck(cb, m.Key)
-	switch id {
-	case bytecode.ArrayMethodForEach:
-		fc.emitArrayForEach(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodReduce:
-		fc.emitArrayReduce(g, len(n.Args) == 2)
-	case bytecode.ArrayMethodMap:
-		fc.emitArrayMap(g, len(n.Args) == 2)
-	}
+	fc.inlineRun(id, false, "", func() {
+		fc.emitCallableCheck(cb, m.Key)
+		switch id {
+		case bytecode.ArrayMethodForEach:
+			fc.emitArrayForEach(g, len(n.Args) == 2)
+		case bytecode.ArrayMethodReduce:
+			fc.emitArrayReduce(g, len(n.Args) == 2)
+		case bytecode.ArrayMethodMap:
+			fc.emitArrayMap(g, len(n.Args) == 2)
+		}
+	})
 	fc.popTo(g + 1)
 	jEnd2 := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 

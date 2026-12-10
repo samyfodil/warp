@@ -114,6 +114,9 @@ type SuperMemberPat struct {
 type PatEl struct {
 	Pat     Pat
 	Default Expr
+	// Pos is where the element begins, V8's position of the iterator step that feeds it; 0 for an
+	// elision.
+	Pos Pos
 }
 
 // ArrayPat destructures an array: `[Elems..., ...Rest]`. Rest is the simple identifier rest name
@@ -333,6 +336,8 @@ type ForOfStmt struct {
 	Pos    Pos
 	// SourcePos is Source's position, as a TypeError about a non-iterable Source points to it.
 	SourcePos Pos
+	// EachPos is where the target begins: V8's position of each step's next() call.
+	EachPos Pos
 }
 
 // ForInStmt is `for (Kind Name in Source) Body` (iterates enumerable keys).

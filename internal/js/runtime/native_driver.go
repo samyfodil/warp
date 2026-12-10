@@ -642,6 +642,7 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		return base, false
 	}
 	p.set, p.how, p.frame, p.idx, p.ip, p.cell, p.mid, p.realm, p.sp = true, pendLazy, mem.Ref(uint32(cur)), int(funcIdx), load.HandoffPC(code), cell, mid, len(vm.realmSaves), sp
+	p.this, p.ctor = this, construct
 	vm.idxMemoOK = false
 	*(*uint64)(unsafe.Add(base, mem.HdrIdxFreeProto)) = 0
 	saves := len(vm.hostSaves)
@@ -661,7 +662,7 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		base = vm.goCallFlushed(saves)
 	} else {
 		if p.how == pendLazyAwake {
-			vm.hostFrameMark, vm.hostCell = p.markOld, p.cellOld
+			vm.hostFrameMark, vm.hostCell, vm.hostAct = p.markOld, p.cellOld, p.actOld
 			vm.mem.WriteUint64(mem.HdrStackSP, p.sp)
 		}
 		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
@@ -728,7 +729,7 @@ func (vm *VM) goCallFlushed(n int) unsafe.Pointer {
 	s := vm.hostSaves[n]
 	vm.endHost(n)
 	vm.realmSaveRelease(s.realmMark)
-	vm.hostFrameMark, vm.hostCell = s.markOld, s.cellOld
+	vm.hostFrameMark, vm.hostCell, vm.hostAct = s.markOld, s.cellOld, s.actOld
 	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = s.sp
 	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = s.cur

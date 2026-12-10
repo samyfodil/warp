@@ -859,6 +859,7 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 	var pat ast.Pat
 	var callHead ast.Expr          // a call as the target: the throw that begins the body
 	var annexBInit *ast.AssignExpr // `for (var x = init in o)`'s x = init
+	var eachIdx file.Idx           // where the loop's target begins
 
 	if self.token != token.SEMICOLON {
 		allowIn := self.scope.allowIn
@@ -904,6 +905,7 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 		} else if tok == token.VAR || tok == token.LET || tok == token.CONST {
 			declIdx := self.idx
 			self.next()
+			eachIdx = self.idx
 			first := self.parsePattern(bindingPattern)
 			var firstInit ast.Expr
 			var firstInitPos file.Idx
@@ -961,6 +963,7 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 			}
 			headState := self.mark(nil)
 			headIdx := self.idx
+			eachIdx = headIdx
 			e := self.parseExpression()
 			if self.token == token.IN {
 				self.next()
@@ -1016,7 +1019,8 @@ func (self *_parser) parseForOrForInStatement() ast.Stmt {
 		self.expect(token.RIGHT_PARENTHESIS)
 		body := self.parseIterationStatement()
 		bodyStmt := withCallHead(callHead, self.bodyStmt(forIdx, body, loopBody))
-		return &ast.ForOfStmt{Kind: kind, Name: name, Pat: pat, Source: src, Body: bodyStmt, Await: forAwait, Pos: ast.Pos(forIdx), SourcePos: self.v8Pos(src, srcIdx)}
+		return &ast.ForOfStmt{Kind: kind, Name: name, Pat: pat, Source: src, Body: bodyStmt, Await: forAwait, Pos: ast.Pos(forIdx), SourcePos: self.v8Pos(src, srcIdx),
+			EachPos: ast.Pos(eachIdx)}
 	}
 	if forAwait {
 		self.error(forIdx, "for await must be used with for-of")

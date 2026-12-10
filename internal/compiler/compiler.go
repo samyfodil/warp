@@ -500,6 +500,7 @@ type funcEntry struct {
 	argsForbidden     bool                   // this is a field initializer: `arguments` in a direct eval here is a SyntaxError (→ FuncProto.ArgumentsForbidden)
 	privateNames      []bytecode.PrivateName // enclosing class private env an eval-owner here sees (→ FuncProto.PrivateNames)
 	positions         []bytecode.PosEntry    // pc→source-position side table (→ FuncProto.Positions)
+	inlines           []bytecode.InlineRun   // calls inlined, for stack traces (→ FuncProto.Inlines)
 	topLevelEval      bool                   // program <main> directly owns a top-level eval (→ FuncProto.TopLevelEval)
 	bodyVarShapeIdx   uint32                 // split-param env-mode fn: the body var environment shape (→ FuncProto.BodyVarShapeIdx)
 }
@@ -1206,7 +1207,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[0] = funcEntry{name: "<main>", numParams: 0, numRegs: fc.maxReg, code: fc.e.Code(), strict: c.strict, isAsync: tla, envRole: fc.envRole, envShapeIdx: evalLexShapeIdx, topLevelEval: fc.topLevelEval,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden, privateNames: mainPrivateNames,
-		positions: fc.positions}
+		positions: fc.positions, inlines: fc.inlineRuns}
 	c.layout()
 	if c.evalEnv {
 		// A direct-eval unit's var/function names are instantiated in the CALLER's var env by the VM, not
@@ -1407,8 +1408,9 @@ func (c *compiler) layout() {
 			TopLevelEval:       f.topLevelEval,
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
-		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil {
-			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName, PrivateNames: f.privateNames}
+		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil {
+			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName,
+				PrivateNames: f.privateNames, Inlines: f.inlines}
 		}
 	}
 	c.art.Code = code
@@ -2175,6 +2177,7 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		selfName:     selfName,
 		source:       source,
 		positions:    fc.positions,
+		inlines:      fc.inlineRuns,
 	}
 	c.recordClosureInfo(idx, fc)
 	c.recordInlineSource(idx, fc, srcParams, srcRest, body, selfName)
@@ -2441,8 +2444,8 @@ func (fc *funcCompiler) compileNullishTest(operand ast.Expr, mask uint16, negate
 // named "String" and, only if that is still %String% AND x is not a Symbol, folds to
 // ToString(x).length (no call, no alloc); otherwise it runs the real call and reads `.length`. C is
 // the "String" name const (a global-resolution index). The op reads x before writing dst, so folding
-// the result onto x's temp (dst==xreg) is safe; top==xreg+1.
-func (fc *funcCompiler) compileStrCallLength(arg ast.Expr) uint16 {
+// the result onto x's temp (dst==xreg) is safe; top==xreg+1. pos is the call's.
+func (fc *funcCompiler) compileStrCallLength(arg ast.Expr, pos ast.Pos) uint16 {
 	var xreg uint16
 	if arg == nil {
 		xreg = fc.pushTemp()
@@ -2450,7 +2453,9 @@ func (fc *funcCompiler) compileStrCallLength(arg ast.Expr) uint16 {
 	} else {
 		xreg = fc.compileExpr(arg)
 	}
-	fc.e.Emit(bytecode.OpStrCallLen, xreg, xreg, fc.c.propNameConst("String"))
+	fc.inlineRunAt(uint32(pos), bytecode.NoArrayMethod, false, bytecode.InlineString, func() {
+		fc.e.Emit(bytecode.OpStrCallLen, xreg, xreg, fc.c.propNameConst("String"))
+	})
 	fc.popTo(xreg + 1)
 	return xreg
 }
@@ -2471,7 +2476,9 @@ func (fc *funcCompiler) compileStrCall(arg ast.Expr) uint16 {
 	} else {
 		xreg = fc.compileExpr(arg)
 	}
-	fc.e.Emit(bytecode.OpStrCall, xreg, xreg, fc.c.propNameConst("String"))
+	fc.inlineRun(bytecode.NoArrayMethod, false, bytecode.InlineString, func() {
+		fc.e.Emit(bytecode.OpStrCall, xreg, xreg, fc.c.propNameConst("String"))
+	})
 	fc.popTo(xreg + 1)
 	return xreg
 }
@@ -2486,7 +2493,9 @@ func (fc *funcCompiler) compileStrCall(arg ast.Expr) uint16 {
 // onto x's temp (dst==xreg) is safe; top==xreg+1. Mirrors compileStrCall.
 func (fc *funcCompiler) compileNumCall(arg ast.Expr) uint16 {
 	xreg := fc.compileExpr(arg)
-	fc.e.Emit(bytecode.OpNumCall, xreg, xreg, fc.c.propNameConst("Number"))
+	fc.inlineRun(bytecode.NoArrayMethod, false, bytecode.InlineNumber, func() {
+		fc.e.Emit(bytecode.OpNumCall, xreg, xreg, fc.c.propNameConst("Number"))
+	})
 	fc.popTo(xreg + 1)
 	return xreg
 }
@@ -4046,11 +4055,16 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 					fc.popTo(rx + 1)
 				}
 			} else {
-				lenReg := fc.pushTemp()
-				fc.e.Emit(bytecode.OpGetProp, lenReg, rsrc, fc.c.propNameConst("length")) // LIVE re-read of length each iteration
-				jFastExit = fc.e.Emit(bytecode.OpJumpIfNotLt, 0, iReg, lenReg)            // if !(i < len) exit
-				rx = fc.pushTemp()
-				fc.e.Emit(bytecode.OpGetIndex, rx, rsrc, iReg) // x source = src[i], full [[Get]] semantics (holes→proto)
+				// The length and element reads are the elided ArrayIterator's next(), which a trace shows.
+				restoreEach := fc.markPoint(n.EachPos)
+				fc.inlineRunAt(uint32(n.EachPos), bytecode.NoArrayMethod, false, bytecode.InlineArrayIterNext, func() {
+					lenReg := fc.pushTemp()
+					fc.e.Emit(bytecode.OpGetProp, lenReg, rsrc, fc.c.propNameConst("length")) // LIVE re-read of length each iteration
+					jFastExit = fc.e.Emit(bytecode.OpJumpIfNotLt, 0, iReg, lenReg)            // if !(i < len) exit
+					rx = fc.pushTemp()
+					fc.e.Emit(bytecode.OpGetIndex, rx, rsrc, iReg) // x source = src[i], full [[Get]] semantics (holes→proto)
+				})
+				restoreEach()
 			}
 			// The throw-close region starts HERE: the length and element reads above are the iterator's
 			// next() work, and a throw from next() is not closed; the binding and body below are.
@@ -4202,11 +4216,13 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 			fc.loadConst(prologReg, value.False) // re-enter the prologue each step
 		}
 		result := fc.pushTemp()
+		restoreEach := fc.markPoint(n.EachPos)
 		fc.e.Emit(bytecode.OpIterNext, result, iter, nextReg) // call the cached next() (no argument)
 		if !n.Await {
 			// The step's Object test apart, so that machine code's step can be next()'s call itself.
 			fc.e.Emit(bytecode.OpIterResultCheck, result, 0, 0)
 		}
+		restoreEach()
 		if n.Await { // rec = await iter.next() — unwraps an async iterator's promise (no-op for a sync one)
 			awaited := fc.pushTemp()
 			fc.e.Emit(bytecode.OpYield, awaited, result, 1)
@@ -4825,6 +4841,10 @@ type funcCompiler struct {
 	mapHint map[string]bool
 	// positions is this function's pc→source-position side table (FuncProto.Positions; markPos).
 	positions []bytecode.PosEntry
+	// inlineRuns are the calls this function inlined (FuncProto.Inlines; inlinerun.go), and callPos the
+	// source position of the call expression compiling.
+	inlineRuns []bytecode.InlineRun
+	callPos    uint32
 
 	// argsLenOnly: every reference to `arguments` in this function is `arguments.length`
 	// (argumentsLengthOnly), so ArgumentsReg holds the COUNT as a Number rather than an object and
@@ -7387,7 +7407,9 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 			if isMemberTargetPat(el.Pat) {
 				ref := fc.evalMemberTargetRef(el.Pat)
 				val := fc.pushTemp()
+				restoreEl := fc.markPoint(el.Pos)
 				fc.e.Emit(bytecode.OpIterStep, val, iter, done)
+				restoreEl()
 				fc.applyDefault(val, el.Default, "")
 				fc.storeAssignTargetRef(ref, val)
 				fc.popTo(elMark)
@@ -7405,7 +7427,9 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 				envRef, envRouted = fc.envLeafRef(identTarget.Name) // before the step, as withLeafRef
 			}
 			val := fc.pushTemp()
+			restoreEl := fc.markPoint(el.Pos)
 			fc.e.Emit(bytecode.OpIterStep, val, iter, done) // val = next value (or undefined if done); updates done
+			restoreEl()
 			if el.Pat == nil {
 				fc.popTo(elMark) // elision: the step advanced the iterator; nothing to bind
 				continue
@@ -7533,9 +7557,14 @@ func (fc *funcCompiler) bindArrayPatFast(p *ast.ArrayPat, src uint16, decl bool)
 		}
 		fc.e.Emit(bytecode.OpLoadSmallInt, k, uint16(i), 0)
 		n := fc.pushTemp()
-		fc.e.Emit(bytecode.OpGetProp, n, src, fc.c.propNameConst("length"))
-		jExh := fc.e.Emit(bytecode.OpJumpIfNotLt, 0, k, n)
-		fc.e.Emit(bytecode.OpGetIndex, val, src, k)
+		var jExh int
+		restoreEl := fc.markPoint(el.Pos)
+		fc.inlineRunAt(uint32(el.Pos), bytecode.NoArrayMethod, false, bytecode.InlineArrayIterNext, func() {
+			fc.e.Emit(bytecode.OpGetProp, n, src, fc.c.propNameConst("length"))
+			jExh = fc.e.Emit(bytecode.OpJumpIfNotLt, 0, k, n)
+			fc.e.Emit(bytecode.OpGetIndex, val, src, k)
+		})
+		restoreEl()
 		jBind := fc.e.Emit(bytecode.OpJump, 0, 0, 0)
 		fc.e.PatchTarget(jExh, fc.here())
 		fc.e.Emit(bytecode.OpLoadSmallInt, done, 1, 0)
@@ -7934,11 +7963,18 @@ func (fc *funcCompiler) compileExpr(e ast.Expr) uint16 {
 // operands; the end mark is what a frame suspended IN this expression reports, so it goes on the
 // instruction that does the work: the last call-shaped instruction for a call (its arguments, compiled
 // in between, have their own marks), else the last instruction emitted. Emission itself is untouched.
+// An inlined call's body keeps its own marks, which its frame in a stack trace reports (inlineRun): an
+// end mark that would cover them is left out.
 func (fc *funcCompiler) compileExprAt(e ast.Expr, pos ast.Pos, call bool) uint16 {
 	start := fc.e.Len()
 	fc.markPos(start, pos)
 	entry := fc.top
+	savedCall, runs := fc.callPos, len(fc.inlineRuns)
+	if call {
+		fc.callPos = uint32(pos)
+	}
 	r := fc.compileExprNode(e)
+	fc.callPos = savedCall
 	if exprLayoutCheck != nil {
 		exprLayoutCheck(e, entry, r, fc.top)
 	}
@@ -7954,6 +7990,11 @@ func (fc *funcCompiler) compileExprAt(e ast.Expr, pos ast.Pos, call bool) uint16
 				at = ip
 				break
 			}
+		}
+	}
+	for _, run := range fc.inlineRuns[runs:] {
+		if run.Spliced && at < int(run.End) {
+			return r
 		}
 	}
 	fc.markPos(at, pos)
@@ -8447,7 +8488,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				if id, ok := call.Callee.(*ast.Ident); ok && id.Name == "String" &&
 					fc.envRole != bytecode.EnvResolved && fc.resolveVar("String").kind == varGlobal {
 					if _, spread := call.Args[0].(*ast.SpreadExpr); !spread {
-						return fc.compileStrCallLength(call.Args[0])
+						return fc.compileStrCallLength(call.Args[0], call.Pos)
 					}
 				}
 			}

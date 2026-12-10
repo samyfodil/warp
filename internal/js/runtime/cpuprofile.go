@@ -182,6 +182,9 @@ func (vm *VM) profSample(top *traceFrame, topRef mem.Ref, host bool) {
 	}
 	frames := p.frames[:0]
 	emit := func(f traceFrame) bool {
+		if f.flags&(frameBuiltin|frameInlined) != 0 {
+			return true // a profile names script frames, and the running host function (profHost) as its leaf
+		}
 		frames = append(frames, f)
 		return len(frames) < profMaxDepth
 	}

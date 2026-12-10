@@ -97,6 +97,7 @@ type realmFields struct {
 	stringCtorRef, numberCtorRef                                    uint32
 	arrayMapRef, arrayReduceRef, arrayCtorFold, arraySpeciesGetter  uint32
 	arrayMethodFns                                                  [bytecode.NumArrayMethods]uint32
+	generatorMethods                                                [3]uint32 // %GeneratorPrototype%'s next, throw, return, by resume mode
 
 	// The fold / guard IDENTITY TABLES: what a fold compares a callee or a receiver's holder against
 	// before it runs a builtin's body inline. They are this realm's builtins only: an inline body runs
@@ -743,6 +744,9 @@ func (vm *VM) markRealm(r *realmFields) {
 		vm.markObjRef(ref)
 	}
 	for _, ref := range r.arrayMethodFns {
+		vm.markObjRef(ref)
+	}
+	for _, ref := range r.generatorMethods {
 		vm.markObjRef(ref)
 	}
 	// The identity tables are ROOTS, not caches: a fold proves `callee === table[i]` by comparing refs,

@@ -102,14 +102,18 @@ type pendingHost struct {
 	frame mem.Ref
 	idx   int
 	ip    uint32
-	// A lazy call's (pendLazy) own: the callee's function cell, module, realm saves and stack top, and the frame mark
-	// and function cell it replaces once its activation is made (activateHost).
+	// A lazy call's (pendLazy) own: the callee's function cell, receiver, module, realm saves and stack top,
+	// whether it constructs, and the frame mark, function cell and call it replaces once its activation is
+	// made (activateHost).
 	cell    uint32
+	this    value.Value
+	ctor    bool
 	mid     int
 	realm   int
 	sp      uint64
 	markOld uintptr
 	cellOld uint32
+	actOld  hostAct
 }
 
 // pendHow is what made a pending host call, and so what flushing it makes of its activation.
@@ -137,6 +141,7 @@ type hostSave struct {
 	mid, realmMark int
 	markOld        uintptr
 	cellOld        uint32
+	actOld         hostAct
 }
 
 // flushHost makes the pending host call's bookkeeping, if one is pending (makeHost).
@@ -152,8 +157,9 @@ func (vm *VM) flushHost() {
 // follows it) makes it first.
 func (vm *VM) activateHost() {
 	if p := &vm.pendHost; p.set && p.how == pendLazy {
-		p.how, p.markOld, p.cellOld = pendLazyAwake, vm.hostFrameMark, vm.hostCell
+		p.how, p.markOld, p.cellOld, p.actOld = pendLazyAwake, vm.hostFrameMark, vm.hostCell, vm.hostAct
 		vm.hostFrameMark, vm.hostCell = uintptr(p.sp)-vm.mem.StackBase(), p.cell
+		vm.hostAct = vm.hostActOf(p.cell, p.this, p.ctor)
 	}
 }
 
@@ -187,7 +193,7 @@ func (vm *VM) makeHost() {
 	}
 	if lazy {
 		s.sp, s.cur, s.mid, s.realmMark, s.markOld = p.sp, uint64(frame)|uint64(idx)<<32, p.mid, p.realm, p.markOld
-		s.cellOld = p.cellOld
+		s.cellOld, s.actOld = p.cellOld, p.actOld
 	}
 	if !parked {
 		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(frame), idx, int32(ip)), true
@@ -419,11 +425,17 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			if ok {
 				construct = vm.constructsAt(cfn, cip)
 			}
-			if !emit(vm.traceFrameOf(frame, fn, ip, construct)) {
+			if !vm.emitInlined(vm.traceFrameOf(frame, fn, ip, construct), emit) {
 				return false
 			}
-			if !ok {
-				return true // the segment's Go-entered root
+			if g, found := vm.genStepFrame(frame); found && !emit(g) {
+				return false
+			}
+			if !ok { // the segment's Go-entered root
+				if b, found := vm.enteringBuiltin(frame); found {
+					return emit(b)
+				}
+				return true
 			}
 			frame, fn, ip, native = caller, cfn, cip, cnative
 		}
@@ -432,6 +444,12 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 
 	if topRef != 0 && !chain(topRef, top.fn, top.ip, true) {
 		return openTop
+	}
+	if topRef == 0 && vm.directBuiltin() {
+		first = false
+		if !emit(vm.directBuiltinFrame()) {
+			return openTop
+		}
 	}
 	exits := vm.parkedExits()
 	segs := vm.stackSegs
@@ -580,12 +598,10 @@ type StackFrame struct {
 // frameInfo is what a trace shows of frame f, its function named as V8's StackFrame::GetFunctionName
 // names it.
 func (vm *VM) frameInfo(f traceFrame) StackFrame {
-	m, idx := vm.frameProto(f)
-	art := m.art
-	proto := &art.Funcs[idx]
+	m, _ := vm.frameProto(f)
 	sf := StackFrame{FunctionName: vm.frameFunctionName(f), ScriptName: scriptDisplayName(m.resourceName())}
-	if f.ip >= 0 && art.Source != "" {
-		if pos, ok := proto.PosAt(int(f.ip)); ok {
+	if f.ip >= 0 && m.art.Source != "" {
+		if pos, ok := vm.frameSourcePos(f); ok {
 			sf.Line, sf.Column = m.lineCol(int(pos) - 1)
 		}
 	}
@@ -618,11 +634,17 @@ func (vm *VM) renderFrame(f traceFrame) string {
 // CurrentStack is the current call stack, innermost first, at most limit frames of it (V8's
 // StackTrace::CurrentStackTrace).
 func (vm *VM) CurrentStack(limit int) []StackFrame {
-	frames, _ := vm.captureTrace(limit, 0, false)
-	out := make([]StackFrame, len(frames))
-	for i, f := range frames {
-		out[i] = vm.frameInfo(f)
-	}
+	var out []StackFrame
+	vm.walkStack(func(f traceFrame) bool {
+		if f.flags&frameBuiltin != 0 || f.fn&hostFrameBit == 0 && !vm.frameVisible(f.fn) {
+			return true // V8's detailed traces show no builtin
+		}
+		if len(out) >= limit {
+			return false
+		}
+		out = append(out, vm.frameInfo(f))
+		return true
+	})
 	return out
 }
 
@@ -765,8 +787,45 @@ func (vm *VM) applyStackFix(thrown value.Value, frame mem.Ref, ip int) {
 		return
 	}
 	if trace, _, ok := vm.privateSlot(fix.obj, errorDataKey); ok && trace.IsObjectLike() {
+		if frames := vm.traceFrames(trace); len(frames) > 0 && frames[0].fn&hostFrameBit == 0 &&
+			len(inlineRunsAt(vm.protoRef(frames[0].fn), int32(ip))) > 0 {
+			vm.inlineStackFix(thrown, frames, int32(ip))
+			return
+		}
 		vm.defineIndexValue(trace, value.Number(1), value.Number(float64(ip))) // frame 0's instruction; a number allocates nothing
 	}
+}
+
+// inlineStackFix is applyStackFix for a top frame that turned out to run inlined calls: its trace
+// becomes frames with the frames of those calls above the top one, a builtin's poisoning those under
+// it, as captureTrace would have made it.
+func (vm *VM) inlineStackFix(thrown value.Value, frames []traceFrame, ip int32) {
+	top := frames[0]
+	top.ip = ip
+	var out []traceFrame
+	vm.emitInlined(top, func(f traceFrame) bool {
+		out = append(out, f)
+		return true
+	})
+	var strict uint32
+	for i := range out {
+		if out[i].fn&hostFrameBit != 0 {
+			strict = frameStrict
+		}
+		out[i].flags |= strict | top.flags&frameStrict
+	}
+	for _, f := range frames[1:] {
+		f.flags |= strict
+		out = append(out, f)
+	}
+	if limit, ok := vm.stackTraceLimit(); ok && len(out) > limit {
+		out = out[:limit]
+	}
+	locals := vm.PushHostLocal(thrown)
+	if trace, err := vm.newTrace(out); err == nil {
+		vm.setPrivateSlot(thrown.Ref(), errorDataKey, trace)
+	}
+	vm.TruncateHostLocals(locals)
 }
 
 // errorStackOf is `get Error.prototype.stack` for an object with [[ErrorData]]: undefined when it

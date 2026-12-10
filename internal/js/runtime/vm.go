@@ -332,14 +332,19 @@ type VM struct {
 	// the collector frees the entries whose cells it swept (reclaimHostFuncs) into hostFree, and
 	// hostYoung lists the entries made since the last collection, hostOld those it kept, which only
 	// a full collection checks. hostFast is, per entry, its fast variant (DefineFastHostFunc), nil
-	// for most.
+	// for most. hostFnObj is, per entry, the function object made for it, which names a builtin's
+	// frame in a stack trace (builtinframe.go).
 	hostFuncs  []HostFunc
 	hostFast   []FastHostFunc
 	hostTraits []uint8
 	hostOwner  []uint32
+	hostFnObj  []uint32
 	hostFree   []uint32
 	hostYoung  []uint32
 	hostOld    []uint32
+	// installingBuiltins > 0 while installBuiltins runs: the host functions it makes are the engine's
+	// builtins (FuncFlagBuiltinFrame).
+	installingBuiltins int
 
 	// goCallee names the VM in its arena's header, for the host calls machine code makes in place
 	// (jitcore's handGoCall); goCallLeft is what such a call leaves its exit, goCallErr the throw.
@@ -775,9 +780,16 @@ type callCtx struct {
 	callIP      int32
 	dispFrame   mem.Ref
 	// hostCell is the function cell of the host builtin the host-call sites invoke last: a builtin
-	// whose state lives in its own cell (NewSlotAccessor's) reads it at entry.
+	// whose state lives in its own cell (NewSlotAccessor's) reads it at entry. hostAct is the rest of
+	// that call a stack trace shows of a builtin (builtinframe.go).
 	hostCell uint32
-	dispPC   int
+	hostAct  hostAct
+	// jsEntry names the innermost entry from Go into JS, out of the jsEntries made; builtinEntries are
+	// the ones builtins made themselves (enterJS).
+	jsEntry, jsEntries uint64
+	builtinEntries     []builtinEntry
+	genSteps           []genStep
+	dispPC             int
 	// activeLowered is loweredDepth when the dispatch owning activeFrame began: a native activation is the
 	// innermost one only while loweredDepth exceeds it (activeChainHead). A bytecode callee of a native
 	// caller runs in a dispatch nested inside the native driver, where HdrCurrent still names the caller.
@@ -2862,10 +2874,12 @@ func (vm *VM) dispatchSteps(frame mem.Ref, funcRef, pc int, handlerBase uint32, 
 		vm.profEnter()
 	}
 	vm.pushStackSeg(savedActiveFrame, savedActiveFunc)
+	jsEntry, builtinEntries := vm.enterJS(frame)
 	defer func() {
 		vm.curMid, vm.art, vm.constsRef, vm.numConsts, vm.icRef = savedMid, savedArt, savedConsts, savedNum, savedIC
 		vm.activeFrame, vm.activeFunc = savedActiveFrame, savedActiveFunc // restore the caller's active frame
 		vm.activeLowered = savedActiveLowered
+		vm.leaveJS(jsEntry, builtinEntries)
 		vm.popStackSeg()
 		vm.realmSaveRelease(realmMark)
 	}()

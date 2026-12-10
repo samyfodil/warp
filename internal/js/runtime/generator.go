@@ -504,7 +504,10 @@ func (vm *VM) genStepped(genCell uint32, v value.Value, kind uint8, err error, c
 // dispatch does: on its baseline code when it has some this frame can hold (docs/68), else on the
 // bytecode tier.
 func (vm *VM) genRun(frame mem.Ref, fn, pc int) (value.Value, error) {
-	if v, ran, err := vm.genRunBaseline(frame, fn, pc); ran {
+	jsEntry, builtinEntries := vm.enterJS(frame)
+	v, ran, err := vm.genRunBaseline(frame, fn, pc)
+	vm.leaveJS(jsEntry, builtinEntries)
+	if ran {
 		return v, err
 	}
 	return vm.dispatch(frame, fn, pc, 0)
@@ -606,7 +609,9 @@ func (vm *VM) resumeGeneratorReturn(gen value.Value, genCell uint32, retVal valu
 func (vm *VM) stepSync(gen value.Value, genCell uint32, val value.Value, mode uint8) (value.Value, bool, error) {
 	mark := vm.holdRoots(gen)
 	vm.hostLifted++
+	vm.genSteps = append(vm.genSteps, genStep{frame: mem.Ref(vm.readU32(genCell, value.GenFrameOff)), gen: gen, mode: mode})
 	v, kind, err := vm.stepFrame(genCell, val, mode)
+	vm.genSteps = vm.genSteps[:len(vm.genSteps)-1]
 	vm.hostLifted--
 	vm.releaseRoots(mark)
 	return v, kind != suspendYield, err

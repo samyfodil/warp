@@ -78,6 +78,14 @@ func (vm *VM) frameEval(f traceFrame) bool {
 func (vm *VM) frameFunctionName(f traceFrame) string {
 	var name string
 	switch {
+	case f.flags&frameBuiltin != 0:
+		if f.fnObj.IsFunction() {
+			name = vm.debugName(f.fnObj.Ref())
+		}
+	case f.flags&frameInlined != 0:
+		if r, ok := vm.inlinedRun(f); ok {
+			name = r.Callee
+		}
 	case f.fn&hostFrameBit != 0:
 		m, idx := vm.frameProto(f)
 		name = m.art.Funcs[idx].Name
@@ -99,12 +107,15 @@ func (vm *VM) isGlobalObject(ref uint32) bool {
 
 // frameToplevel is V8's CallSiteInfo::IsToplevel: the receiver is the global object, null or undefined.
 func (vm *VM) frameToplevel(f traceFrame) bool {
+	if inlineRecvName(f.flags) != "" {
+		return false
+	}
 	return f.recv == value.Undefined || f.recv == value.Null || f.recv.IsObjectLike() && vm.isGlobalObject(f.recv.Ref())
 }
 
 // frameMethodCall is V8's CallSiteInfo::IsMethodCall.
 func (vm *VM) frameMethodCall(f traceFrame) bool {
-	return f.fn&hostFrameBit == 0 && !vm.frameToplevel(f) && f.flags&frameConstruct == 0
+	return (f.fn&hostFrameBit == 0 || f.flags&frameBuiltin != 0) && !vm.frameToplevel(f) && f.flags&frameConstruct == 0
 }
 
 // receiverChain is where a lookup on receiver v starts: v itself, or for a primitive, the prototype
@@ -128,6 +139,9 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 	if !vm.frameMethodCall(f) {
 		return ""
 	}
+	if name := inlineRecvName(f.flags); name != "" {
+		return name
+	}
 	if f.recv.IsObjectLike() && vm.isProxyObject(f.recv.Ref()) {
 		return "Proxy"
 	}
@@ -146,9 +160,15 @@ const initialCtorKey = "\x00initial.constructor"
 // chain, else v's class name.
 //
 // Objects keep no hidden class here, so the first step reads the record initialCtorKey leaves on v's
-// prototype: an instance of a function whose prototype a script replaced is named by the chain.
+// prototype: an instance of a function whose prototype a script replaced is named by the chain. A
+// generator object is its generator function's, whatever its prototype.
 func (vm *VM) constructorName(v value.Value) string {
 	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
+		if c := vm.objInternal(v.Ref()); c != 0 && vm.mem.Cell(mem.Ref(c)).Tag == value.TagGenerator {
+			if name := vm.sharedName(vm.readU32(c, value.GenFuncOff)); name != "" && name != "Object" {
+				return name
+			}
+		}
 		if p := vm.readU32(v.Ref(), value.ObjProtoOff); p != 0 {
 			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok && c.IsFunction() {
 				if name := vm.sharedNameOf(c.Ref()); name != "" && name != "Object" {
@@ -243,6 +263,9 @@ func (vm *VM) className(ref uint32) string {
 // receiver's chain holds the function under it, else the one enumerable string key on that chain
 // that holds it; "" (null) for none, several, or no receiver.
 func (vm *VM) frameMethodName(f traceFrame) string {
+	if inlineRecvName(f.flags) != "" && f.fnObj.IsFunction() {
+		return vm.debugName(f.fnObj.Ref())
+	}
 	if f.recv == value.Undefined || f.recv == value.Null || !f.fnObj.IsFunction() {
 		return ""
 	}

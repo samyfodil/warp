@@ -202,8 +202,9 @@ func (self *_parser) parseArrayPattern(mode patternMode) ast.Pat {
 }
 
 func (self *_parser) parsePatternElement(mode patternMode) ast.PatEl {
+	idx := self.idx
 	target, def := self.parsePatternElementValue(mode)
-	return ast.PatEl{Pat: target, Default: def}
+	return ast.PatEl{Pat: target, Default: def, Pos: ast.Pos(idx)}
 }
 
 func (self *_parser) parseArrayRestTarget(mode patternMode) (string, ast.Pat) {

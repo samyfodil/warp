@@ -107,6 +107,17 @@ type spliceInfo struct {
 	// splice where they stand when fn's body is inlined (compileSplicedCall registers them), instead of
 	// being a nested function that makes fn unspliceable.
 	iifes map[*ast.FuncLit]*spliceInfo
+	// name is the function's name when fn carries none: a declaration's, a binding's (NamedEvaluation).
+	// A stack trace shows the spliced body's frame by it (inlineRun).
+	name string
+}
+
+// frameName is the name a stack trace shows the spliced function's frame by.
+func (si *spliceInfo) frameName() string {
+	if si.fn.Name != "" {
+		return si.fn.Name
+	}
+	return si.name
 }
 
 // spliceReturn is the active return-redirect context for a spliced body currently being compiled:
@@ -245,7 +256,7 @@ func (fc *funcCompiler) markSpliceLocals(body []ast.Stmt, paramNames []string, c
 			fc.spliceFuncs = map[*ast.FuncLit]bool{}
 			marked = map[*ast.FuncLit]bool{}
 		}
-		fc.spliceLocals[name] = &spliceInfo{fn: fn, params: params, nested: nested, iifes: iifes}
+		fc.spliceLocals[name] = &spliceInfo{fn: fn, params: params, nested: nested, iifes: iifes, name: name}
 		fc.spliceFuncs[fn] = true
 		marked[fn] = true
 		for _, s := range usedSinks {
@@ -1758,11 +1769,13 @@ func (fc *funcCompiler) spliceBodyOpts(si *spliceInfo, resultSlot, argBase uint1
 	// pushLoop/popLoop break/continue handling) compile as in un-spliced code, because compileStmt leaves the
 	// temp stack balanced after every statement.
 	fc.markArrayReserves(si.fn.Body)
-	for _, s := range si.fn.Body {
-		mark := fc.top
-		fc.compileStmt(s)
-		fc.popTo(mark)
-	}
+	fc.inlineRun(bytecode.NoArrayMethod, true, si.frameName(), func() {
+		for _, s := range si.fn.Body {
+			mark := fc.top
+			fc.compileStmt(s)
+			fc.popTo(mark)
+		}
+	})
 	closeTop()
 	fc.inlineLex = prevLex
 	for _, j := range fc.spliceRet.jumps {

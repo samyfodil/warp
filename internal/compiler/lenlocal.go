@@ -151,7 +151,7 @@ func (fc *funcCompiler) compileLengthOf(p ast.Expr) uint16 {
 		fc.emitLoadNumber(r, float64(len(e.Value)))
 		return r
 	case *ast.CallExpr: // String(x) — one non-spread argument (foldableLengthProducer rejects the rest)
-		return fc.compileStrCallLength(e.Args[0])
+		return fc.compileStrCallLength(e.Args[0], e.Pos)
 	}
 	// Unreachable: the caller only calls this for a marked binding whose init passed
 	// foldableLengthProducer. Fail loudly rather than silently miscompile.

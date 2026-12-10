@@ -365,7 +365,8 @@ func (fc *funcCompiler) inlineCandidate(idx int, isMember bool) (inlineCand, boo
 			return inlineCand{}, false
 		}
 	}
-	return inlineCand{si: &spliceInfo{fn: fl, params: params}, idx: uint16(idx), ups: ups, bets: bets, objThis: objThis, instrs: instrs, lex: lex}, true
+	return inlineCand{si: &spliceInfo{fn: fl, params: params, name: fe.name}, idx: uint16(idx), ups: ups, bets: bets, objThis: objThis,
+		instrs: instrs, lex: lex}, true
 }
 
 // inlineVarDeclOK admits a declaration in an inlined body: a `var` as the splices take it, or a

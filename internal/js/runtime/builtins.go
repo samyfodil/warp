@@ -128,7 +128,13 @@ func (vm *VM) InstallBuiltins() error {
 	if vm.objectProto != 0 {
 		return nil
 	}
-	return vm.installBuiltins()
+	vm.installingBuiltins++
+	err := vm.installBuiltins()
+	vm.installingBuiltins--
+	if err != nil {
+		return err
+	}
+	return vm.hideBuiltinFrames()
 }
 
 func (vm *VM) installBuiltins() error {
@@ -749,6 +755,11 @@ func (vm *VM) installWrappers() error {
 	}
 	if err := vm.setMethodLengths(genProto.Ref(), map[string]int{"next": 1, "return": 1, "throw": 1}); err != nil {
 		return err
+	}
+	for mode, name := range [...]string{resumeNext: "next", resumeThrow: "throw", resumeReturn: "return"} {
+		if fn, ok := vm.ownDataValue(genProto.Ref(), name); ok && fn.IsFunction() {
+			vm.generatorMethods[mode] = fn.Ref()
+		}
 	}
 
 	// %ArrayIteratorPrototype%: the iterator GetIterator(array) returns inherits .next from it (for-of

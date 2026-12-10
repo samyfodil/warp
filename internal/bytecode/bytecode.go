@@ -2203,6 +2203,8 @@ type FuncRare struct {
 	// resolve `this.#x` to the same private element. Only set on env-resolved (eval-owner) functions
 	// lexically inside a class; nil otherwise.
 	PrivateNames []PrivateName
+	// Inlines are the calls the compiler inlined into this function, for stack traces only.
+	Inlines []InlineRun
 }
 
 // FastForOf is f's for-of fast-path regions (FuncRare.FastForOf).
@@ -2211,6 +2213,39 @@ func (f *FuncProto) FastForOf() []FastForOfRegion {
 		return nil
 	}
 	return f.Rare.FastForOf
+}
+
+// InlineRun is the instructions [Start, End) a function runs in place of a call it inlined, made at
+// source position Pos (a PosEntry.Pos): an Array.prototype method's loop (Method, an ArrayMethod id),
+// the global builtin named Callee called as a function (a fold of String(x)), or, Spliced, the body of
+// the function named Callee. Runs nest, as the calls do: a stack trace at an instruction shows a frame
+// for each run holding it, innermost first -- the callee's, or the builtin's (V8's "at Array.map
+// (<anonymous>)") -- above the function's own, each frame at the position of the call the next run in
+// makes.
+type InlineRun struct {
+	Start, End uint32
+	Pos        uint32
+	Method     uint16 // NoArrayMethod for a spliced call
+	Spliced    bool
+	Callee     string
+}
+
+// NoArrayMethod is the InlineRun.Method of a run that is no Array.prototype method's.
+const NoArrayMethod = NumArrayMethods
+
+// The builtins an InlineRun's Callee names when it is neither an Array method nor spliced.
+const (
+	InlineString        = "String"
+	InlineNumber        = "Number"
+	InlineArrayIterNext = "%ArrayIteratorPrototype%.next" // a for-of step over an array, the iterator elided
+)
+
+// Inlines is f's inlined calls (FuncRare.Inlines).
+func (f *FuncProto) Inlines() []InlineRun {
+	if f.Rare == nil {
+		return nil
+	}
+	return f.Rare.Inlines
 }
 
 // MappedParamSlots is f's mapped parameter registers (FuncRare.MappedParamSlots).

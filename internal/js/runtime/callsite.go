@@ -343,11 +343,11 @@ func callSiteMethodTable() map[string]func(vm *VM, f traceFrame) (value.Value, e
 
 // framePos is frame f's byte offset in its unit's source.
 func (vm *VM) framePos(f traceFrame) (int, bool) {
-	m, idx := vm.frameProto(f)
+	m, _ := vm.frameProto(f)
 	if f.ip < 0 || m.art.Source == "" {
 		return 0, false
 	}
-	pos, ok := m.art.Funcs[idx].PosAt(int(f.ip))
+	pos, ok := vm.frameSourcePos(f)
 	if !ok || int(pos) < 1 || int(pos)-1 > len(m.art.Source) {
 		return 0, false
 	}
@@ -385,16 +385,16 @@ func (vm *VM) enclosingPos(f traceFrame) (line, col int) {
 
 // evalSiteOf is V8's eval origin for code the running frame evaluates: "eval at name (where)".
 func (vm *VM) evalSiteOf() string {
-	frames, _ := vm.captureTrace(1, 0, false)
-	if len(frames) == 0 {
+	f, ok := vm.topScriptFrame()
+	if !ok {
 		return ""
 	}
-	sf := vm.frameInfo(frames[0])
+	sf := vm.frameInfo(f)
 	name := sf.FunctionName
 	if name == "" {
 		name = "<anonymous>"
 	}
-	return "eval at " + name + " (" + vm.frameLocation(frames[0], sf) + ")"
+	return "eval at " + name + " (" + vm.frameLocation(f, sf) + ")"
 }
 
 // frameLocation is where frame f is, as a stack line shows it: "file:line:col", an eval's origin
