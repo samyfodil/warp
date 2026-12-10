@@ -1,0 +1,5 @@
+eager-ident-arrow -> o.e.o.f
+eager-paren-arrow -> o.g.o.h
+eager-rest-arrow -> o.i.o.j
+eager-rest-this -> o.k.r.l
+eager-ident-this -> o.m.n

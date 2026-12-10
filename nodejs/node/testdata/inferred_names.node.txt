@@ -1,0 +1,24 @@
+exports -> exports.f
+ctor-this -> Foo.cb
+proto -> Foo.bar
+lazy-method -> Object.h
+new-stmt -> none
+pife -> o.p.o.m
+pife-call -> o.q.o.n
+bang -> o.r.o.k
+arrow-iife-in-fn -> o.s.o.j
+arrow-in-fn -> o.i
+array-elem -> Array.arr
+str-key -> o.two words
+num-key -> o.<computed>
+nested-lit -> z
+assign-elem -> lazyAssign
+anon-class -> o.cls.m
+anon-class-ctor -> new o.Ctor
+static-ret -> @
+class-ctor-this -> M.fn
+push-arg -> Array.<anonymous>
+gen -> o.gen
+or-assign -> o.u
+chain -> o.v.o.w
+var-iife-ret -> @

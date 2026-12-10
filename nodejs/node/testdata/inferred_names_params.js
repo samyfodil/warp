@@ -1,0 +1,15 @@
+const out = [];
+const top = (e) => { const l = e.stack.split('\n')[1].trim().slice(3); const i = l.lastIndexOf(' ('); return i < 0 ? '@' : l.slice(0, i); };
+const t = (label, f) => { try { f(); out.push(label + ' -> none'); } catch (e) { out.push(label + ' -> ' + top(e)); } };
+const o = {};
+o.e = (x => { o.f = [function () { throw new Error('x'); }][0]; })();
+t('eager-ident-arrow', () => { const f = o.f; f(); });
+o.g = ((x) => { o.h = [function () { throw new Error('x'); }][0]; })();
+t('eager-paren-arrow', () => { const f = o.h; f(); });
+o.i = ((...r) => { o.j = [function () { throw new Error('x'); }][0]; })();
+t('eager-rest-arrow', () => { const f = o.j; f(); });
+o.k = ((...r) => { this.l = [function () { throw new Error('x'); }][0]; })();
+t('eager-rest-this', () => { const f = this.l; f(); });
+o.m = (x => { this.n = [function () { throw new Error('x'); }][0]; })();
+t('eager-ident-this', () => { const f = this.n; f(); });
+console.log(out.join('\n'));

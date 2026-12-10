@@ -161,7 +161,7 @@ func get(r *js.Runtime) (_ *state, err error) {
 	if err != nil {
 		return nil, err
 	}
-	install, err := r.CompileFunction(js.Value{}, source("internal/per_context/primordials"), js.ScriptOrigin{Name: "node:internal/per_context/primordials"},
+	install, err := r.CompileFunction(js.Value{}, source("internal/per_context/primordials"), builtinOrigin("internal/per_context/primordials"),
 		[]string{"exports", "primordials"}, nil)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func get(r *js.Runtime) (_ *state, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.realm, err = r.CompileFunction(js.Value{}, source("internal/bootstrap/realm"), js.ScriptOrigin{Name: "node:internal/bootstrap/realm"},
+	if s.realm, err = r.CompileFunction(js.Value{}, source("internal/bootstrap/realm"), builtinOrigin("internal/bootstrap/realm"),
 		[]string{"process", "getLinkedBinding", "getInternalBinding", "primordials"}, nil); err != nil {
 		return nil, err
 	}
@@ -293,6 +293,12 @@ func builtinIDs() []string {
 // builtinParams are a builtin module's parameters.
 var builtinParams = []string{"exports", "require", "module", "process", "internalBinding", "primordials"}
 
+// builtinOrigin is the origin of builtin module id. Node compiles its own modules eagerly (the code
+// cache it ships is made with ScriptCompiler::kEagerCompile), so their frames show no inferred names.
+func builtinOrigin(id string) js.ScriptOrigin {
+	return js.ScriptOrigin{Name: "node:" + id, EagerCompile: true}
+}
+
 // compileFunction is BuiltinLoader::LookupAndCompile: the function that runs builtin module id,
 // taking (exports, require, module, process, internalBinding, primordials). A core module written
 // in Go is the one require gives, so it has one instance whichever loader asks.
@@ -301,7 +307,7 @@ func compileFunction(r *js.Runtime, id string) (js.Value, error) {
 	src, ok := sources[id]
 	mu.RUnlock()
 	if ok {
-		return r.CompileFunction(js.Value{}, src, js.ScriptOrigin{Name: "node:" + id}, builtinParams, nil)
+		return r.CompileFunction(js.Value{}, src, builtinOrigin(id), builtinParams, nil)
 	}
 	mu.RLock()
 	load, internal := internals[id]
@@ -380,7 +386,7 @@ func RunMainModule(r *js.Runtime) error {
 	if err != nil {
 		return err
 	}
-	fn, err := r.CompileFunction(js.Value{}, source("internal/main/run_main_module"), js.ScriptOrigin{Name: "node:internal/main/run_main_module"},
+	fn, err := r.CompileFunction(js.Value{}, source("internal/main/run_main_module"), builtinOrigin("internal/main/run_main_module"),
 		[]string{"process", "require", "internalBinding", "primordials"}, nil)
 	if err != nil {
 		return err

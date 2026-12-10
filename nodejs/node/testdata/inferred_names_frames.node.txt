@@ -1,0 +1,33 @@
+iife-ret-leftover -> Object.b1
+arrow-iife-ret-leftover -> Object.c1
+lazy-iife-ret-leftover -> Object.d1
+arrow-iife-ret-leftover-in-arrow -> Object.e1
+concise-arrow -> o.f1
+block-arrow-top -> o.g2
+async-arrow -> o.h2
+async-iife -> o.i1.o.i2
+new-function-expr -> o.j1
+arrow-in-call-args -> o.l1
+paren-assign -> o.m1
+comma-pass-on -> o.p1
+new-function-ret -> eval (eval at <anonymous>
+eval-ret -> eval (eval at <anonymous>
+eval-arr -> o.ev3 (eval at <anonymous>
+upper-inner-arrow -> o.q1
+upper-eager-arrow -> Outer.o.q2.o.q3
+upper-returned -> o.q4
+static-field-upper -> St.o.r1
+inst-field-upper -> Inst.o.r2
+method-arrow -> o.r3
+static-block -> o.r4
+nested-pife -> o.s2.o.s3
+map-ret -> Object.t1
+lit-method-inner -> o.u2
+ret-lit -> g
+iife-ret-lit -> o.w1.h
+upper-ret-arr -> Array.<anonymous>
+upper-var-arr -> Cap2.x
+upper-this-arr -> Cap3.y
+lit-upper-ret -> @
+lit-upper-concise -> @
+lit-upper-iife-concise -> @

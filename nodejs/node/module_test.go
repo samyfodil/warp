@@ -12,6 +12,22 @@ func TestStackTrace(t *testing.T) { nodetest.Check(t, "testdata/stacktrace.js", 
 
 func TestReplacedErrorGlobals(t *testing.T) { nodetest.Check(t, "testdata/replaced_errors.js", nil) }
 
+// An unnamed function's frame shows the name V8's FuncNameInferrer gave it: what it was assigned or
+// passed to, as the parse that compiled it saw them, after the name of the function V8 compiled that
+// code as when that starts with an uppercase letter; none for a function V8 compiles eagerly, which
+// all of node's own are.
+//
+// Ablate: return "" from Inferred.Of (every case but internal fails); drop the EagerCompile of
+// builtinOrigin (internal fails); drop the Eager check of a function in module.inferredName (edges
+// fails at paren-fn).
+func TestInferredNames(t *testing.T) {
+	for _, c := range []string{"inferred_names.js", "inferred_names_units.js", "inferred_names_units_esm.mjs", "inferred_names_edges.js",
+		"inferred_names_frames.js", "inferred_names_arrows.js", "inferred_names_params.js", "inferred_names_leftover.js",
+		"inferred_names_internal.js"} {
+		t.Run(c, func(t *testing.T) { nodetest.Check(t, "testdata/"+c, nil) })
+	}
+}
+
 func TestV17Errors(t *testing.T) { nodetest.Check(t, "testdata/v17_errors.js", nil) }
 
 func TestV17JSONStrings(t *testing.T) { nodetest.Check(t, "testdata/v17_json_strings.js", nil) }
