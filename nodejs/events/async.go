@@ -869,7 +869,7 @@ func (m *mod) closeHandler(state js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		f, err := m.arrayClone(entry)
+		f, err := m.arrayClone(entry, nil)
 		if err != nil {
 			return js.Value{}, err
 		}

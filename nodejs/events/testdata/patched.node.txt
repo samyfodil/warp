@@ -1,0 +1,25 @@
+object  0 null
+1 undefined 0 [object Object] x 1
+undefined
+TypeError: Cannot read properties of null (reading 'call')
+1  0
+1 
+x ran
+false [object Object] true 1
+TypeError: Cannot read properties of null (reading 'x') TypeError: Cannot read properties of null (reading 'x') TypeError: Cannot read properties of null (reading 'x')
+4 number
+3 
+1  null
+TypeError: listeners[i].apply is not a function 3
+w 1
+true 1
+false true
+ 0
+1 false
+q,q,r removeListener 1
+q,q,r  0
+false Error: plain
+Error: Unhandled error. ('str') Error: Unhandled error. (undefined)
+Error: Unhandled error. ('x')
+inherited error listener
+true

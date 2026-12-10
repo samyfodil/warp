@@ -20,3 +20,7 @@ func TestAsync(t *testing.T) { nodetest.Check(t, "testdata/async.js", nil) }
 // watermarks, close events and signals, captureRejections, addAbortListener and the unhandled
 // 'error' paths.
 func TestShape(t *testing.T) { nodetest.Check(t, "testdata/shape.js", nil) }
+
+// Through what a program can replace: EventEmitter.init and its call, _events and _eventsCount set by
+// hand, listener arrays edited from outside, and 'error' as a String object.
+func TestPatched(t *testing.T) { nodetest.Check(t, "testdata/patched.js", nil) }

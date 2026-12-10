@@ -35,11 +35,54 @@ type mod struct {
 	eventEmitterAsyncResource js.Value
 	// closures are the shared host functions events.once and events.on bind per call.
 	closures map[string]js.Value
-	// methods are EventEmitter.prototype's host methods with their Go bodies (Method).
+	// methods are EventEmitter.prototype's host methods with their Go bodies (Method); ctorFn is
+	// EventEmitter's.
 	methods []protoMethod
+	ctorFn  js.Func
 	emitKey js.PropKey
 	// keys are the property keys get and set read and write, by name.
 	keys map[string]js.PropKey
+	// k are the keys of the hot paths, which read them with no lookup by name.
+	k struct {
+		events, eventsCount, listener, newListener, removeListener, error, init, call, prototype js.PropKey
+	}
+	// initFn is EventEmitter.init and fnCall Function.prototype.call, as the module made and found
+	// them: the constructor runs init's Go body while EventEmitter.init.call is still the two.
+	initFn, fnCall js.Value
+	null           js.Value
+}
+
+// makeKeys makes m.k.
+func (m *mod) makeKeys() error {
+	for _, kn := range []struct {
+		k    *js.PropKey
+		name string
+	}{{&m.k.events, "_events"}, {&m.k.eventsCount, "_eventsCount"}, {&m.k.listener, "listener"},
+		{&m.k.newListener, "newListener"}, {&m.k.removeListener, "removeListener"}, {&m.k.error, "error"},
+		{&m.k.init, "init"}, {&m.k.call, "call"}, {&m.k.prototype, "prototype"}} {
+		k, err := m.r.PropKey(kn.name)
+		if err != nil {
+			return err
+		}
+		*kn.k = k
+	}
+	return nil
+}
+
+// getk is get through a key of m.k.
+func (m *mod) getk(o js.Value, k js.PropKey) (js.Value, error) {
+	if o.IsNullish() {
+		return js.Value{}, m.r.ThrowTypeError("Cannot read properties of %s (reading '%s')", o.String(), k.Name())
+	}
+	return o.GetProp(k)
+}
+
+// setk is set through a key of m.k.
+func (m *mod) setk(o js.Value, k js.PropKey, v js.Value) error {
+	if !o.IsObject() {
+		return goutil.Set(m.r, o, k.Value(), v)
+	}
+	return o.SetProp(k, v)
 }
 
 func (m *mod) val(x any) js.Value {
@@ -82,11 +125,7 @@ func (m *mod) key(s string) js.PropKey {
 }
 
 func (m *mod) newEvents() (js.Value, error) {
-	o, err := m.r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	return o, o.SetPrototype(m.val(nil))
+	return m.r.NewObjectWithPrototype(m.null)
 }
 
 // call calls o[name](args...), the method looked up on o as node's code does.
@@ -123,7 +162,7 @@ func (m *mod) codes(name string) (js.Value, error) {
 // init is EventEmitter.init.
 func (m *mod) init(this, opts js.Value) error {
 	r := m.r
-	events, err := m.get(this, "_events")
+	events, err := m.getk(this, m.k.events)
 	if err != nil {
 		return err
 	}
@@ -133,7 +172,7 @@ func (m *mod) init(this, opts js.Value) error {
 		if err != nil {
 			return err
 		}
-		pe, err := m.get(proto, "_events")
+		pe, err := m.getk(proto, m.k.events)
 		if err != nil {
 			return err
 		}
@@ -144,16 +183,16 @@ func (m *mod) init(this, opts js.Value) error {
 		if err != nil {
 			return err
 		}
-		if err := m.set(this, "_events", e); err != nil {
+		if err := m.setk(this, m.k.events, e); err != nil {
 			return err
 		}
-		if err := m.set(this, "_eventsCount", m.val(0)); err != nil {
+		if err := m.setk(this, m.k.eventsCount, r.Number(0)); err != nil {
 			return err
 		}
-		if err := goutil.Set(r, this, m.kShapeMode, m.val(false)); err != nil {
+		if err := goutil.Set(r, this, m.kShapeMode, r.Bool(false)); err != nil {
 			return err
 		}
-	} else if err := goutil.Set(r, this, m.kShapeMode, m.val(true)); err != nil {
+	} else if err := goutil.Set(r, this, m.kShapeMode, r.Bool(true)); err != nil {
 		return err
 	}
 	ml, err := m.get(this, "_maxListeners")
@@ -183,9 +222,9 @@ func (m *mod) init(this, opts js.Value) error {
 		if err != nil {
 			return err
 		}
-		return goutil.Set(r, this, m.kCapture, m.val(third.ToBoolean()))
+		return goutil.Set(r, this, m.kCapture, r.Bool(third.ToBoolean()))
 	}
-	proto, err := m.ctor.Get("prototype")
+	proto, err := m.ctor.GetProp(m.k.prototype)
 	if err != nil {
 		return err
 	}
@@ -276,6 +315,9 @@ func (m *mod) emitUnhandledRejectionOrErr(call js.FunctionCall) (js.Value, error
 
 func isErrorType(v js.Value) bool { return v.IsString() && v.String() == "error" }
 
+// isError is isErrorType through the interned "error".
+func (m *mod) isError(v js.Value) bool { return v.IsString() && v.StrictEquals(m.k.error.Value()) }
+
 // emitImpl is EventEmitter.prototype.emit.
 func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 	r := m.r
@@ -284,8 +326,8 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 	if len(call.Arguments) > 1 {
 		args = call.Arguments[1:]
 	}
-	doError := isErrorType(typ)
-	events, err := m.get(this, "_events")
+	doError := m.isError(typ)
+	events, err := m.getk(this, m.k.events)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -300,14 +342,14 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 					return js.Value{}, err
 				}
 			}
-			listener, err := m.get(events, "error")
+			listener, err := m.getk(events, m.k.error)
 			if err != nil {
 				return js.Value{}, err
 			}
 			doError = listener.IsUndefined()
 		}
 	} else if !doError {
-		return m.val(false), nil
+		return r.Bool(false), nil
 	}
 	if doError {
 		return js.Value{}, m.unhandledError(this, args)
@@ -317,7 +359,7 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if handler.IsUndefined() {
-		return m.val(false), nil
+		return r.Bool(false), nil
 	}
 	var argsArr js.Value
 	result := func(res js.Value) error {
@@ -340,9 +382,10 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		if err := result(res); err != nil {
 			return js.Value{}, err
 		}
-		return m.val(true), nil
+		return r.Bool(true), nil
 	}
-	listeners, err := m.arrayClone(handler)
+	var buf [4]js.Value
+	listeners, err := m.arrayClone(handler, buf[:0])
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -358,7 +401,7 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	return m.val(true), nil
+	return r.Bool(true), nil
 }
 
 // unhandledError throws an 'error' event no listener took: the Error itself (its stack enhanced for
@@ -507,16 +550,17 @@ func (m *mod) enhanceStackTraceImpl(call js.FunctionCall) (js.Value, error) {
 	return r.ToValue(s + sep + joined.String())
 }
 
-// arrayClone is node's: a copy of a listener array's elements.
-func (m *mod) arrayClone(arr js.Value) ([]js.Value, error) {
-	lv, err := m.get(arr, "length")
+// arrayClone is node's: a copy of a listener array's elements, appended to out.
+func (m *mod) arrayClone(arr js.Value, out []js.Value) ([]js.Value, error) {
+	if arr.IsNullish() {
+		return nil, m.r.ThrowTypeError("Cannot read properties of %s (reading 'length')", arr.String())
+	}
+	n, err := arr.Length()
 	if err != nil {
 		return nil, err
 	}
-	n, _ := lv.ToNumber()
-	out := make([]js.Value, 0, int(n))
-	for i := 0; i < int(n); i++ {
-		v, err := arr.Get(strconv.Itoa(i))
+	for i := int64(0); i < n; i++ {
+		v, err := arr.GetIndex(i)
 		if err != nil {
 			return nil, err
 		}
@@ -531,7 +575,7 @@ func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Valu
 	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
 		return js.Value{}, err
 	}
-	events, err := m.get(target, "_events")
+	events, err := m.getk(target, m.k.events)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -540,29 +584,29 @@ func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Valu
 		if events, err = m.newEvents(); err != nil {
 			return js.Value{}, err
 		}
-		if err := m.set(target, "_events", events); err != nil {
+		if err := m.setk(target, m.k.events, events); err != nil {
 			return js.Value{}, err
 		}
-		if err := m.set(target, "_eventsCount", m.val(0)); err != nil {
+		if err := m.setk(target, m.k.eventsCount, r.Number(0)); err != nil {
 			return js.Value{}, err
 		}
 	} else {
-		nl, err := m.get(events, "newListener")
+		nl, err := m.getk(events, m.k.newListener)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !nl.IsUndefined() {
-			inner, err := m.get(listener, "listener")
+			inner, err := m.getk(listener, m.k.listener)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if inner.IsNullish() {
 				inner = listener
 			}
-			if _, err := m.call(target, "emit", m.val("newListener"), typ, inner); err != nil {
+			if _, err := m.call(target, "emit", m.k.newListener.Value(), typ, inner); err != nil {
 				return js.Value{}, err
 			}
-			if events, err = m.get(target, "_events"); err != nil {
+			if events, err = m.getk(target, m.k.events); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -574,7 +618,7 @@ func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Valu
 		if err := goutil.Set(r, events, typ, listener); err != nil {
 			return js.Value{}, err
 		}
-		count, err := m.get(target, "_eventsCount")
+		count, err := m.getk(target, m.k.eventsCount)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -582,7 +626,7 @@ func (m *mod) addListener(target, typ, listener js.Value, prepend bool) (js.Valu
 		if err != nil {
 			return js.Value{}, err
 		}
-		return target, m.set(target, "_eventsCount", m.val(n+1))
+		return target, m.setk(target, m.k.eventsCount, r.Number(n+1))
 	}
 	if existing.IsFunction() {
 		pair := []js.Value{existing, listener}
@@ -744,7 +788,7 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 	if err := errors.ValidateFunction(r, listener, "listener"); err != nil {
 		return js.Value{}, err
 	}
-	events, err := m.get(this, "_events")
+	events, err := m.getk(this, m.k.events)
 	if err != nil || events.IsUndefined() {
 		return this, err
 	}
@@ -752,12 +796,12 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 	if err != nil || list.IsUndefined() {
 		return this, err
 	}
-	inner, err := m.get(list, "listener")
+	inner, err := m.getk(list, m.k.listener)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if list.StrictEquals(listener) || inner.StrictEquals(listener) {
-		count, err := m.get(this, "_eventsCount")
+		count, err := m.getk(this, m.k.eventsCount)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -765,46 +809,41 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := m.set(this, "_eventsCount", m.val(n-1)); err != nil {
+		if err := m.setk(this, m.k.eventsCount, r.Number(n-1)); err != nil {
 			return js.Value{}, err
 		}
 		shape, err := this.GetKey(m.kShapeMode)
 		if err != nil {
 			return js.Value{}, err
 		}
-		after, err := m.get(this, "_eventsCount")
+		if shape.ToBoolean() {
+			return this, goutil.Set(r, events, typ, js.Value{})
+		}
+		after, err := m.getk(this, m.k.eventsCount)
 		if err != nil {
 			return js.Value{}, err
 		}
-		switch {
-		case shape.ToBoolean():
-			if err := goutil.Set(r, events, typ, js.Value{}); err != nil {
-				return js.Value{}, err
-			}
-		case after.IsNumber() && after.String() == "0":
+		if a, _ := after.ToNumber(); after.IsNumber() && a == 0 {
 			e, err := m.newEvents()
 			if err != nil {
 				return js.Value{}, err
 			}
-			if err := m.set(this, "_events", e); err != nil {
-				return js.Value{}, err
+			return this, m.setk(this, m.k.events, e)
+		}
+		if err := m.deleteKey(events, typ); err != nil {
+			return js.Value{}, err
+		}
+		rl, err := m.getk(events, m.k.removeListener)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if rl.ToBoolean() {
+			shown := inner
+			if !shown.ToBoolean() {
+				shown = listener
 			}
-		default:
-			if err := m.deleteKey(events, typ); err != nil {
+			if _, err := m.call(this, "emit", m.k.removeListener.Value(), typ, shown); err != nil {
 				return js.Value{}, err
-			}
-			rl, err := m.get(events, "removeListener")
-			if err != nil {
-				return js.Value{}, err
-			}
-			if rl.ToBoolean() {
-				shown := inner
-				if !shown.ToBoolean() {
-					shown = listener
-				}
-				if _, err := m.call(this, "emit", m.val("removeListener"), typ, shown); err != nil {
-					return js.Value{}, err
-				}
 			}
 		}
 		return this, nil
@@ -812,7 +851,7 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 	if list.IsFunction() {
 		return this, nil
 	}
-	items, err := m.arrayClone(list)
+	items, err := m.arrayClone(list, nil)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -822,7 +861,7 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 			position = i
 			break
 		}
-		l, err := goutil.Get(r, items[i], m.val("listener"))
+		l, err := m.getk(items[i], m.k.listener)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -841,12 +880,12 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 	} else if err := m.spliceOne(list, position); err != nil {
 		return js.Value{}, err
 	}
-	lv, err := m.get(list, "length")
+	n, err := list.Length()
 	if err != nil {
 		return js.Value{}, err
 	}
-	if n, _ := lv.ToNumber(); n == 1 {
-		first, err := list.Get("0")
+	if n == 1 {
+		first, err := list.GetIndex(0)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -854,12 +893,12 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	rl, err := m.get(events, "removeListener")
+	rl, err := m.getk(events, m.k.removeListener)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !rl.IsUndefined() {
-		if _, err := m.call(this, "emit", m.val("removeListener"), typ, listener); err != nil {
+		if _, err := m.call(this, "emit", m.k.removeListener.Value(), typ, listener); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -868,17 +907,16 @@ func (m *mod) removeListenerImpl(call js.FunctionCall) (js.Value, error) {
 
 // spliceOne is internal/util's: list[index] removed, the rest moved down, the length one less.
 func (m *mod) spliceOne(list js.Value, index int) error {
-	lv, err := m.get(list, "length")
+	n, err := list.Length()
 	if err != nil {
 		return err
 	}
-	n, _ := lv.ToNumber()
-	for i := index; i+1 < int(n); i++ {
-		next, err := list.Get(strconv.Itoa(i + 1))
+	for i := int64(index); i+1 < n; i++ {
+		next, err := list.GetIndex(i + 1)
 		if err != nil {
 			return err
 		}
-		if err := list.Set(strconv.Itoa(i), next); err != nil {
+		if err := list.SetIndex(i, next); err != nil {
 			return err
 		}
 	}
@@ -886,13 +924,9 @@ func (m *mod) spliceOne(list js.Value, index int) error {
 	return err
 }
 
+// deleteKey is node's delete o[key], in its strict mode.
 func (m *mod) deleteKey(o, key js.Value) error {
-	reflect, err := m.r.Get("Reflect")
-	if err != nil {
-		return err
-	}
-	_, err = m.call(reflect, "deleteProperty", o, key)
-	return err
+	return o.DeleteKey(key)
 }
 
 // removeAllListenersImpl is EventEmitter.prototype.removeAllListeners.
@@ -955,7 +989,7 @@ func (m *mod) removeAllListenersImpl(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		keys, err := m.arrayClone(keysV)
+		keys, err := m.arrayClone(keysV, nil)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -1042,7 +1076,7 @@ func (m *mod) listeners(target, typ js.Value, unwrap bool) (js.Value, error) {
 		}
 		return r.NewArray(l)
 	}
-	items, err := m.arrayClone(ev)
+	items, err := m.arrayClone(ev, nil)
 	if err != nil {
 		return js.Value{}, err
 	}

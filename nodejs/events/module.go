@@ -62,10 +62,14 @@ func (e *Emitter) Emit(emitter js.Value, args ...js.Value) (js.Value, error) {
 	return f.Call(emitter, args...)
 }
 
-// Method is the Go body of f when f is one of EventEmitter.prototype's methods, for a Go caller that
-// holds f and calls it with no JS call in between.
+// Method is the Go body of f when f is EventEmitter or one of EventEmitter.prototype's methods, for
+// a Go caller that holds f and calls it with no JS call in between (EventEmitter's body is
+// EventEmitter.call(this, opts), not new EventEmitter).
 func Method(r *js.Runtime, f js.Value) (js.Func, bool) {
 	if m, ok := r.Data(modKey{}).(*mod); ok {
+		if f.StrictEquals(m.ctor) {
+			return m.ctorFn, true
+		}
 		for _, pm := range m.methods {
 			if f.StrictEquals(pm.v) {
 				return pm.fn, true
@@ -79,6 +83,12 @@ func Require(r *js.Runtime, module js.Value) error {
 	m := &mod{r: r, defaultMaxListeners: js.Value{}}
 	var err error
 	if m.emitKey, err = r.PropKey("emit"); err != nil {
+		return err
+	}
+	if err := m.makeKeys(); err != nil {
+		return err
+	}
+	if m.null, err = r.ToValue(nil); err != nil {
 		return err
 	}
 	r.SetData(modKey{}, m)
@@ -111,14 +121,25 @@ func Require(r *js.Runtime, module js.Value) error {
 		}
 	}
 
-	if m.ctor, err = r.NewScopedConstructor("EventEmitter", func(call js.FunctionCall) (js.Value, error) {
-		init, err := m.ctor.Get("init")
+	m.ctorFn = func(call js.FunctionCall) (js.Value, error) {
+		init, err := m.ctor.GetProp(m.k.init)
 		if err != nil {
 			return js.Value{}, err
 		}
-		_, err = m.call(init, "call", call.This, call.Argument(0))
+		f, err := m.getk(init, m.k.call)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if !f.IsFunction() {
+			return js.Value{}, m.r.ThrowTypeError("call is not a function")
+		}
+		if init.StrictEquals(m.initFn) && f.StrictEquals(m.fnCall) {
+			return js.Value{}, m.init(call.This, call.Argument(0))
+		}
+		_, err = f.Call(init, call.This, call.Argument(0))
 		return js.Value{}, err
-	}); err != nil {
+	}
+	if m.ctor, err = r.NewScopedConstructor("EventEmitter", m.ctorFn); err != nil {
 		return err
 	}
 	if err := m.ctor.DefineDataProperty("length", m.val(1), false, false, true); err != nil {
@@ -270,6 +291,14 @@ func Require(r *js.Runtime, module js.Value) error {
 		}
 		if err := ctor.Set(s.name, f); err != nil {
 			return err
+		}
+		if s.name == "init" {
+			m.initFn = f.Keep()
+			call, err := f.GetProp(m.k.call)
+			if err != nil {
+				return err
+			}
+			m.fnCall = call.Keep()
 		}
 	}
 
