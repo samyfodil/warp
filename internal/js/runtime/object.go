@@ -629,6 +629,13 @@ func (vm *VM) readMember(recv value.Value, objRef, keyRef uint32) (value.Value, 
 		// read INHERITED from a typed array, e.g. Object.create(t)[0].
 		if exotic {
 			if ta := vm.typedArrayParts(o); ta != 0 && !vm.isSymbolKey(keyRef) {
+				// The receiver's length, byteLength, byteOffset or buffer, while the getter protector
+				// proves the walk ends at the intrinsic getter: its body, with no call.
+				if o == objRef && recv.IsObjectLike() && recv.Ref() == objRef {
+					if f := vm.taIntrinsicGetter(o, keyRef); f != nil {
+						return f(vm, recv, nil)
+					}
+				}
 				if numIdx, ok := canonicalNumericIndex(vm.keyIndexName(keyRef)); ok {
 					if !vm.validIntegerIndex(ta, numIdx) {
 						return value.Undefined, nil

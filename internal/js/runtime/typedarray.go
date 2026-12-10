@@ -2588,6 +2588,58 @@ func (vm *VM) taGetterKey(keyRef uint32) bool {
 		keyRef == vm.taGetterKeys[1] || keyRef == vm.taGetterKeys[2])
 }
 
+// taOwnGetter is taIntrinsicGetter for a [[Get]] whose receiver is objRef itself, nil when objRef is
+// no typed array.
+func (vm *VM) taOwnGetter(objRef, keyRef uint32) HostFunc {
+	if !vm.taGetterKey(keyRef) || vm.typedArrayParts(objRef) == 0 {
+		return nil
+	}
+	return vm.taIntrinsicGetter(objRef, keyRef)
+}
+
+// taIntrinsicGetter is the %TypedArray%.prototype getter a [[Get]] of keyRef on the typed array
+// objRef provably calls, by the getter protector (value.ObjTALengthShadowed) as the native reads
+// check it: objRef unshadowed, its prototype an unshadowed kind prototype, and the kind prototypes
+// above it ending at an unshadowed %TypedArray%.prototype. nil when keyRef is no getter key or the
+// lookup could end elsewhere. The getter is its Go body: a Go caller entering the kernel through core
+// would pay more than the read.
+func (vm *VM) taIntrinsicGetter(objRef, keyRef uint32) HostFunc {
+	var f HostFunc
+	switch {
+	case keyRef == 0:
+		return nil
+	case keyRef == vm.lengthKey:
+		f = hostTAlength
+	case keyRef == vm.taGetterKeys[0]:
+		f = hostTAbyteLength
+	case keyRef == vm.taGetterKeys[1]:
+		f = hostTAbyteOffset
+	case keyRef == vm.taGetterKeys[2]:
+		f = hostTAbuffer
+	default:
+		return nil
+	}
+	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjTALengthShadowed != 0 {
+		return nil
+	}
+	p := vm.readU32(objRef, value.ObjProtoOff)
+	if p == 0 || vm.readU32(p, value.ObjFlagsOff)&(value.ObjTAKindProto|value.ObjTALengthShadowed) != value.ObjTAKindProto {
+		return nil
+	}
+	for {
+		if p = vm.readU32(p, value.ObjProtoOff); p == 0 {
+			return nil
+		}
+		switch vm.readU32(p, value.ObjFlagsOff) & (value.ObjTAProto | value.ObjTAKindProto | value.ObjTALengthShadowed) {
+		case value.ObjTAKindProto:
+		case value.ObjTAProto:
+			return f
+		default:
+			return nil
+		}
+	}
+}
+
 // noteTALength records that one of objRef's own getter keys (taGetterKey) appeared, changed or went
 // away (or, for a kind prototype, that it was reparented): a typed array or typed-array prototype so
 // touched is shadowed for the native getter reads (value.ObjTALengthShadowed). Everything else is

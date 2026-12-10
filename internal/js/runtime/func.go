@@ -1724,6 +1724,9 @@ func (vm *VM) GetProperty(obj value.Value, name string) (value.Value, error) {
 	if e.plain {
 		return vm.GetPropertyCached(obj, e.key, &e.ic)
 	}
+	if f := vm.taOwnGetter(obj.Ref(), e.key); f != nil {
+		return f(vm, obj, nil)
+	}
 	return vm.getMember(obj.Ref(), name)
 }
 
