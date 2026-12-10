@@ -88,6 +88,42 @@ func (vm *VM) ObjectCreate(proto value.Value) (value.Value, error) {
 	return hostObjectCreate(vm, value.Undefined, []value.Value{proto})
 }
 
+// ObjectNewWith is V8's Object::New(isolate, prototype_or_null, names, values, length): an object of
+// proto (an object or null, undefined for the current realm's %Object.prototype%) born with room for
+// len(keys) properties, keys[i] holding vals[i] as an enumerable, configurable and writable data
+// property, a key given twice its last value. A plain key (isPlainKey) is appended in place; any
+// other is defined as CreateDataProperty defines it.
+func (vm *VM) ObjectNewWith(proto value.Value, keys, vals []value.Value) (value.Value, error) {
+	p := vm.objectProto
+	if proto.IsObjectLike() {
+		p = proto.Ref()
+	} else if proto != value.Undefined {
+		p = 0
+	}
+	obj, err := vm.newObjectCap(len(keys))
+	if err != nil {
+		return value.Undefined, err
+	}
+	ref := obj.Ref()
+	vm.writeU32(ref, value.ObjProtoOff, p)
+	for i, k := range keys {
+		if vm.isPlainKey(k) && !slices.Contains(keys[:i], k) {
+			if err := vm.appendProp(ref, k.Ref(), vals[i], value.DefaultDataAttrs); err != nil {
+				return value.Undefined, err
+			}
+			continue
+		}
+		keyRef, name, err := vm.propKeyArg(k)
+		if err != nil {
+			return value.Undefined, err
+		}
+		if _, err := vm.createDataProperty(ref, keyRef, name, vals[i]); err != nil {
+			return value.Undefined, err
+		}
+	}
+	return obj, nil
+}
+
 // PropertyDescriptor is a property descriptor (V8's PropertyDescriptor): the Has fields say which
 // of the others it carries.
 type PropertyDescriptor struct {

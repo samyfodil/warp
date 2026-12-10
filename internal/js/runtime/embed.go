@@ -557,6 +557,14 @@ func (vm *VM) NewArrayFromValues(vals []value.Value) (value.Value, error) {
 	return vm.arrayFromValues(vals)
 }
 
+// NewArrayLength is new %Array%(n) for a number n: an array of length n with no elements, a short
+// one born with its holes backed as the constructor makes it; a RangeError unless n is an array
+// length.
+func (vm *VM) NewArrayLength(n float64) (value.Value, error) {
+	args := [1]value.Value{value.Number(n)}
+	return vm.arrayCtorBody(args[:])
+}
+
 // CreateDataProperty defines obj[name] = v as an own enumerable, writable, configurable data property
 // (the spec's CreateDataProperty): unlike SetProperty it never runs an inherited setter.
 func (vm *VM) CreateDataProperty(obj value.Value, name string, v value.Value) error {

@@ -2336,6 +2336,15 @@ func (r *Runtime) NewArray(items ...Value) (Value, error) {
 	return r.alloc(func() (Value, error) { return r.wrapErr(r.newArrayRaw(raw)) })
 }
 
+// NewArrayLength is new Array(n) for a number n (V8's Array::New(isolate, length)): an array of
+// length n with no elements, room made for a short one; a RangeError unless n is an array length.
+func (r *Runtime) NewArrayLength(n float64) (Value, error) {
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	return r.alloc(func() (Value, error) { return r.wrapErr(r.vm.NewArrayLength(n)) })
+}
+
 func (r *Runtime) newArrayRaw(items []value.Value) (value.Value, error) {
 	return r.vm.NewArrayFromValues(items)
 }

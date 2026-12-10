@@ -223,6 +223,9 @@ func (v Value) StrictEquals(o Value) bool {
 		return v.v.Number() == o.v.Number()
 	}
 	if v.IsString() && o.IsString() {
+		if v.r == o.r {
+			return v.r.vm.StrictEquals(v.val(), o.val())
+		}
 		return v.String() == o.String()
 	}
 	if v.IsBigInt() && o.IsBigInt() {
@@ -709,6 +712,22 @@ func (v Value) Delete(key string) error {
 	k, err := v.r.str(key)
 	if err != nil {
 		return v.r.convertErr(err)
+	}
+	return v.r.opErr(func() error { return v.r.vm.ObjectDelete(v.val(), k) })
+}
+
+// DeleteKey is Delete for a key that is a value: strict-mode delete v[key], a string, symbol or
+// other value made a property key.
+func (v Value) DeleteKey(key Value) error {
+	if v.r != nil && v.r.faultErr != nil {
+		return v.r.faultErr
+	}
+	if v.r == nil {
+		return ErrZeroValue
+	}
+	k, err := v.r.raw(key)
+	if err != nil {
+		return err
 	}
 	return v.r.opErr(func() error { return v.r.vm.ObjectDelete(v.val(), k) })
 }
