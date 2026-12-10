@@ -1931,8 +1931,8 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	// The arguments are the caller's operand region itself (regWindow), which the caller's frame
 	// keeps alive and nothing writes until the call returns. Convention: a host builtin neither
 	// writes nor retains its args slice (everything durable is copied into mem cells already).
-	savedCell, savedAct := vm.hostCell, vm.hostAct
-	vm.hostCell, vm.hostAct = cell, vm.hostActOf(cell, this, vm.hostNewTarget.IsObjectLike())
+	savedCell, acts := vm.hostCell, vm.pushHostAct(cell, this, vm.hostNewTarget.IsObjectLike())
+	vm.hostCell = cell
 	var ph value.Value
 	var pa int
 	if vm.profiling {
@@ -1942,7 +1942,7 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	if vm.profiling {
 		vm.profLeaveHost(ph, pa)
 	}
-	vm.hostCell, vm.hostAct = savedCell, savedAct
+	vm.hostCell, vm.hostActs = savedCell, vm.hostActs[:acts]
 	vm.hostNewTarget = savedNT
 	if swapped {
 		vm.restoreCallerRealm(savedRealm)
@@ -2152,8 +2152,8 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
 		savedRealm, swapped := vm.calleeRealmSwitch(fn)
 		savedNT := vm.takeNewTarget()
-		savedCell, savedAct := vm.hostCell, vm.hostAct
-		vm.hostCell, vm.hostAct = cell, vm.hostActOf(cell, this, vm.hostNewTarget.IsObjectLike())
+		savedCell, acts := vm.hostCell, vm.pushHostAct(cell, this, vm.hostNewTarget.IsObjectLike())
+		vm.hostCell = cell
 		var ph value.Value
 		var pa int
 		if vm.profiling {
@@ -2163,7 +2163,7 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		if vm.profiling {
 			vm.profLeaveHost(ph, pa)
 		}
-		vm.hostCell, vm.hostAct = savedCell, savedAct
+		vm.hostCell, vm.hostActs = savedCell, vm.hostActs[:acts]
 		vm.hostNewTarget = savedNT
 		if swapped {
 			vm.restoreCallerRealm(savedRealm)

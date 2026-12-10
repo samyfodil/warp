@@ -784,10 +784,10 @@ type callCtx struct {
 	callIP      int32
 	dispFrame   mem.Ref
 	// hostCell is the function cell of the host builtin the host-call sites invoke last: a builtin
-	// whose state lives in its own cell (NewSlotAccessor's) reads it at entry. hostAct is the rest of
-	// that call a stack trace shows of a builtin (builtinframe.go).
+	// whose state lives in its own cell (NewSlotAccessor's) reads it at entry. hostActs are the calls
+	// of builtins with a frame running, innermost last (builtinframe.go).
 	hostCell uint32
-	hostAct  hostAct
+	hostActs []hostAct
 	// jsEntry names the innermost entry from Go into JS, out of the jsEntries made; builtinEntries are
 	// the ones builtins made themselves (enterJS).
 	jsEntry, jsEntries uint64

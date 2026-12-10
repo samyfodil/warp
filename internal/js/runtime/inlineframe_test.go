@@ -11,8 +11,8 @@ import "testing"
 // the builtin that called it on top. The want is node's output.
 //
 // Ablate: return emit(f) at the top of emitInlined (the inlined-call lines fail); return false from
-// genStepFrame (the generator lines fail); have hostActOf return hostAct{this, entry, ctor}, with no
-// cell, for a builtin without a frame (from-gen and map-Error fail).
+// genStepFrame (the generator lines fail); have pushHostAct push the call of a builtin without a frame
+// too (map-cb, filter and the other lines that make an Error show "new Error" on top).
 func TestInlinedFrames(t *testing.T) {
 	const src = `(() => {
   const out = [];

@@ -663,7 +663,7 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		base = vm.goCallFlushed(saves)
 	} else {
 		if p.how == pendLazyAwake {
-			vm.hostFrameMark, vm.hostCell, vm.hostAct = p.markOld, p.cellOld, p.actOld
+			vm.hostFrameMark, vm.hostCell, vm.hostActs = p.markOld, p.cellOld, vm.hostActs[:p.actsOld]
 			vm.mem.WriteUint64(mem.HdrStackSP, p.sp)
 		}
 		base = unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
@@ -730,7 +730,7 @@ func (vm *VM) goCallFlushed(n int) unsafe.Pointer {
 	s := vm.hostSaves[n]
 	vm.endHost(n)
 	vm.realmSaveRelease(s.realmMark)
-	vm.hostFrameMark, vm.hostCell, vm.hostAct = s.markOld, s.cellOld, s.actOld
+	vm.hostFrameMark, vm.hostCell, vm.hostActs = s.markOld, s.cellOld, vm.hostActs[:s.actsOld]
 	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = s.sp
 	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = s.cur

@@ -103,8 +103,8 @@ type pendingHost struct {
 	idx   int
 	ip    uint32
 	// A lazy call's (pendLazy) own: the callee's function cell, receiver, module, realm saves and stack top,
-	// whether it constructs, and the frame mark, function cell and call it replaces once its activation is
-	// made (activateHost).
+	// whether it constructs, and the frame mark, function cell and builtin calls (hostActs) it replaces
+	// once its activation is made (activateHost).
 	cell    uint32
 	this    value.Value
 	ctor    bool
@@ -113,7 +113,7 @@ type pendingHost struct {
 	sp      uint64
 	markOld uintptr
 	cellOld uint32
-	actOld  hostAct
+	actsOld int
 }
 
 // pendHow is what made a pending host call, and so what flushing it makes of its activation.
@@ -141,7 +141,7 @@ type hostSave struct {
 	mid, realmMark int
 	markOld        uintptr
 	cellOld        uint32
-	actOld         hostAct
+	actsOld        int
 }
 
 // flushHost makes the pending host call's bookkeeping, if one is pending (makeHost).
@@ -157,9 +157,8 @@ func (vm *VM) flushHost() {
 // follows it) makes it first.
 func (vm *VM) activateHost() {
 	if p := &vm.pendHost; p.set && p.how == pendLazy {
-		p.how, p.markOld, p.cellOld, p.actOld = pendLazyAwake, vm.hostFrameMark, vm.hostCell, vm.hostAct
+		p.how, p.markOld, p.cellOld, p.actsOld = pendLazyAwake, vm.hostFrameMark, vm.hostCell, vm.pushHostAct(p.cell, p.this, p.ctor)
 		vm.hostFrameMark, vm.hostCell = uintptr(p.sp)-vm.mem.StackBase(), p.cell
-		vm.hostAct = vm.hostActOf(p.cell, p.this, p.ctor)
 	}
 }
 
@@ -193,7 +192,7 @@ func (vm *VM) makeHost() {
 	}
 	if lazy {
 		s.sp, s.cur, s.mid, s.realmMark, s.markOld = p.sp, uint64(frame)|uint64(idx)<<32, p.mid, p.realm, p.markOld
-		s.cellOld, s.actOld = p.cellOld, p.actOld
+		s.cellOld, s.actsOld = p.cellOld, p.actsOld
 	}
 	if !parked {
 		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(frame), idx, int32(ip)), true

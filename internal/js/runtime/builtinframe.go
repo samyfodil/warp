@@ -8,7 +8,7 @@ import (
 // Builtin frames. V8 shows a native builtin on the stack as a frame of its own: "at Array.map
 // (<anonymous>)" between a callback and the code that called map, "at JSON.parse (<anonymous>)" on top
 // of an error the builtin throws. A builtin runs as Go here, so a trace finds it in the host-call
-// bookkeeping: the innermost host activation (hostCell, hostAct) when the trace is taken, and the
+// bookkeeping: the innermost call of a builtin with a frame (hostActs) when the trace is taken, and the
 // activation that entered JS for the root frame of a run of JS frames (builtinEntries). Either counts
 // only when the builtin made that entry or that error itself, with no entry into JS since it began
 // (jsEntry). The builtins are the host functions installBuiltins makes, less those V8 shows no frame
@@ -18,8 +18,8 @@ import (
 // whose function and receiver are the builtin's.
 const frameBuiltin uint32 = 1 << 2
 
-// hostAct is what a stack trace shows of the innermost call of a builtin with a frame: its function
-// cell, receiver, whether it is a [[Construct]], and the entry into JS it runs in (vm.jsEntry).
+// hostAct is what a stack trace shows of a running call of a builtin with a frame: its function cell,
+// receiver, whether it is a [[Construct]], and the entry into JS it runs in (vm.jsEntry).
 type hostAct struct {
 	cell  uint32
 	this  value.Value
@@ -27,15 +27,16 @@ type hostAct struct {
 	ctor  bool
 }
 
-// hostActOf is the hostAct a host call of cell with receiver this makes: its own for a builtin with a
-// frame, else the enclosing call's, as a builtin V8 shows no frame for runs in its caller's place
-// (Array.from's step of a generator through next shows Array.from under the generator's step). cell
-// is a host function's.
-func (vm *VM) hostActOf(cell uint32, this value.Value, ctor bool) hostAct {
-	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame == 0 {
-		return vm.hostAct
+// pushHostAct notes a host call of cell with receiver this in vm.hostActs when cell is a builtin with
+// a frame; a builtin V8 shows no frame for runs in its caller's place (Array.from's step of a
+// generator through next shows Array.from under the generator's step). It returns the length the
+// call's return truncates vm.hostActs to.
+func (vm *VM) pushHostAct(cell uint32, this value.Value, ctor bool) int {
+	n := len(vm.hostActs)
+	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
+		vm.hostActs = append(vm.hostActs, hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor})
 	}
-	return hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor}
+	return n
 }
 
 // builtinEntry is a builtin's own entry into JS: the frame it entered, and its call.
@@ -50,7 +51,7 @@ type builtinEntry struct {
 func (vm *VM) enterJS(frame mem.Ref) (entry uint64, n int) {
 	entry, n = vm.jsEntry, len(vm.builtinEntries)
 	if vm.directBuiltin() {
-		vm.builtinEntries = append(vm.builtinEntries, builtinEntry{frame: frame, act: vm.hostAct})
+		vm.builtinEntries = append(vm.builtinEntries, builtinEntry{frame: frame, act: vm.hostActs[len(vm.hostActs)-1]})
 	}
 	vm.jsEntries++
 	vm.jsEntry = vm.jsEntries
@@ -66,12 +67,13 @@ func (vm *VM) leaveJS(entry uint64, n int) {
 // directBuiltin reports whether the innermost builtin with a frame of its own runs with no JS entered
 // since it began.
 func (vm *VM) directBuiltin() bool {
-	return vm.hostCallDepth > 0 && vm.hostAct.cell != 0 && vm.hostAct.entry == vm.jsEntry
+	n := len(vm.hostActs)
+	return vm.hostCallDepth > 0 && n > 0 && vm.hostActs[n-1].entry == vm.jsEntry
 }
 
 // directBuiltinFrame is the frame of the innermost builtin when directBuiltin.
 func (vm *VM) directBuiltinFrame() traceFrame {
-	return vm.builtinTraceFrame(vm.hostAct)
+	return vm.builtinTraceFrame(vm.hostActs[len(vm.hostActs)-1])
 }
 
 // enteringBuiltin is the frame of the builtin whose entry into JS ran root frame, if one did.

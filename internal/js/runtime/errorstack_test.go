@@ -95,10 +95,11 @@ func TestErrorStackTrace(t *testing.T) {
 		{"reference_error",
 			"function f(){ undefinedName + 1 }\nvar r; try { f() } catch (e) { r = e.stack } r",
 			"ReferenceError: undefinedName is not defined\n    at f (test.js:1:15)\n    at test.js:2:14"},
-		// A builtin (Array.prototype.map) calling back into JS: the walk crosses the Go boundary.
+		// A builtin (Array.prototype.map) calling back into JS: the walk crosses the Go boundary, and
+		// shows the builtin's own frame as V8 does.
 		{"builtin_callback",
 			"function cb(x) { throw new Error(\"cb\") }\nfunction run() { [1].map(cb) }\nvar r; try { run() } catch (e) { r = e.stack } r",
-			"Error: cb\n    at cb (test.js:1:24)\n    at run (test.js:2:22)\n    at test.js:3:14"},
+			"Error: cb\n    at cb (test.js:1:24)\n    at Array.map (<anonymous>)\n    at run (test.js:2:22)\n    at test.js:3:14"},
 		// Direct eval's code is its own unit: "eval" with V8's eval origin, then the calling frames.
 		{"direct_eval",
 			"function f() { return eval(\"new Error('e')\") }\nf().stack",
