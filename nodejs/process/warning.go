@@ -413,11 +413,7 @@ func (w *warnings) writeOut(message string) error {
 
 // goGet is v[name] for any value, a primitive's through its wrapper's prototype.
 func goGet(r *js.Runtime, v js.Value, name string) (js.Value, error) {
-	key, err := r.ToValue(name)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return v.GetKey(key)
+	return v.Get(name)
 }
 
 // install adds onWarning as process's 'warning' listener, as node's pre-execution does unless

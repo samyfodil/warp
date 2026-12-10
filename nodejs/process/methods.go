@@ -439,11 +439,11 @@ func (p *proc) hrtime(call js.FunctionCall) (js.Value, error) {
 		if l, _ := n.ToNumber(); l != 2 {
 			return js.Value{}, errors.OutOfRange(r, "time", "2", n, false)
 		}
-		prevSec, err := goGet(r, t, "0")
+		prevSec, err := t.GetIndex(0)
 		if err != nil {
 			return js.Value{}, err
 		}
-		prevNsec, err := goGet(r, t, "1")
+		prevNsec, err := t.GetIndex(1)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -462,7 +462,7 @@ func (p *proc) hrtime(call js.FunctionCall) (js.Value, error) {
 			nsec += 1e9
 		}
 	}
-	return r.ToValue([]any{sec, nsec})
+	return r.NewArray(r.Number(sec), r.Number(nsec))
 }
 
 const (
