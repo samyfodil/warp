@@ -17,7 +17,7 @@ type method struct {
 // fn is one of node's function expressions or declarations: constructible, with a prototype. It is
 // scoped: the emitter's state is in its JS objects, and what the module keeps in Go it keeps.
 func (m *mod) fn(name string, length int, f js.Func) (js.Value, error) {
-	return goutil.ScopedFunction(m.r, name, length, f)
+	return goutil.LentFunction(m.r, name, length, f)
 }
 
 type modKey struct{}

@@ -77,6 +77,15 @@ func ScopedFunction(r *js.Runtime, name string, length int, fn js.Func) (js.Valu
 	return asFunction(r, f, length)
 }
 
+// LentFunction is Function for a lent host function (js.Runtime.NewLentFunction).
+func LentFunction(r *js.Runtime, name string, length int, fn js.Func) (js.Value, error) {
+	f, err := r.NewLentFunction(name, fn)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return asFunction(r, f, length)
+}
+
 // asFunction gives the host function f its length and a prototype, as Function makes it.
 func asFunction(r *js.Runtime, f js.Value, length int) (js.Value, error) {
 	l, err := r.ToValue(length)
