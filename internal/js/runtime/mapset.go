@@ -9,6 +9,7 @@ package runtime
 
 import (
 	"math"
+	"math/bits"
 	"sort"
 	"strconv"
 
@@ -564,36 +565,84 @@ func (vm *VM) collectionForEach(this value.Value, tag uint8, method string, cb, 
 // Map protocol is the intrinsic one (%Map.prototype%[@@iterator] and %MapIteratorPrototype%.next,
 // which the Map for-of latch watches). Iterating such a source and calling the intrinsic set on each
 // entry is then the copy, with no code to run in between. Non-invoking.
+//
+// The walk past src is the chain cache's when it holds where @@iterator is first found from src's
+// prototype (chainHolder): a level it records answers @@iterator from its entries alone, as the
+// ordinary levels here do. A walk that finds %Map.prototype%'s records it.
 func (vm *VM) mapCopyEligible(src value.Value) bool {
 	mapProto := vm.forOfMethodRefs[value.ForOfMapProtoID]
 	if mapProto == 0 || vm.forOfMapProtoPatched || vm.mapTableOf(src) == 0 {
 		return false
 	}
-	for o := src.Ref(); o != mapProto; o = vm.readU32(o, value.ObjProtoOff) {
-		if o == 0 || (o != src.Ref() && vm.objInternal(o) != 0) {
+	if _, _, _, own := vm.ownEntry(src.Ref(), vm.symIterator); own {
+		return false
+	}
+	start := vm.readU32(src.Ref(), value.ObjProtoOff)
+	if start == mapProto {
+		return true
+	}
+	if holder, ok := vm.chainHolder(start, vm.symIterator); ok {
+		return holder == mapProto
+	}
+	for o := start; o != mapProto; o = vm.readU32(o, value.ObjProtoOff) {
+		if o == 0 || vm.objInternal(o) != 0 {
 			return false
 		}
 		if _, _, _, own := vm.ownEntry(o, vm.symIterator); own {
 			return false
 		}
 	}
+	if cell, off, _, own := vm.ownEntry(mapProto, vm.symIterator); own {
+		vm.chainFill(start, mapProto, vm.symIterator, cell, off)
+	}
 	return true
 }
 
 // mapCopyEntries sets each of src's live entries, in order, on the Map dstRef (collectionFill's copy).
+// Into the empty table the constructor made, that is one table of room for them all, each key linked
+// with no lookup, since a Map's keys are distinct.
 func (vm *VM) mapCopyEntries(dstRef uint32, src value.Value) error {
 	table := vm.mapTableOf(src)
-	g := vm.geometry(table)
-	used := vm.readU32(g.Ref, value.HTUsedOff)
-	for i := range used {
-		k := vm.htKey(g.Ref, g.DataBase, g.Stride, i)
+	size := vm.readU32(table, value.HTSizeOff)
+	if size == 0 {
+		return nil
+	}
+	dst := vm.objInternal(dstRef)
+	if vm.readU32(dst, value.HTUsedOff) != 0 {
+		g := vm.geometry(table)
+		for i := range vm.readU32(g.Ref, value.HTUsedOff) {
+			k := vm.htKey(g.Ref, g.DataBase, g.Stride, i)
+			if k.IsMissing() {
+				continue
+			}
+			if err := vm.htInsert(dstRef, k, vm.htValue(g.Ref, g.DataBase, g.Stride, i)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if room := max(htInitCap, uint32(1)<<bits.Len32(size-1)); room > vm.geometry(dst).DataCap {
+		grown, err := vm.newHashTable(value.TagMapTable, room, room, mapStride)
+		if err != nil {
+			return err
+		}
+		vm.setObjInternal(dstRef, grown)
+		dst = grown
+	}
+	g, s := vm.geometry(dst), vm.geometry(table)
+	n := uint32(0)
+	for i := range vm.readU32(table, value.HTUsedOff) {
+		k := vm.htKey(s.Ref, s.DataBase, s.Stride, i)
 		if k.IsMissing() {
 			continue
 		}
-		if err := vm.htInsert(dstRef, k, vm.htValue(g.Ref, g.DataBase, g.Stride, i)); err != nil {
-			return err
-		}
+		vm.htSetKey(g.Ref, g.DataBase, g.Stride, n, k)
+		vm.htSetValue(g.Ref, g.DataBase, g.Stride, n, vm.htValue(s.Ref, s.DataBase, s.Stride, i))
+		vm.heap.HtLink(g, n, vm.hashValue(k))
+		n++
 	}
+	vm.writeU32(g.Ref, value.HTUsedOff, n)
+	vm.writeU32(g.Ref, value.HTSizeOff, n)
 	return nil
 }
 
@@ -669,7 +718,12 @@ func (vm *VM) collectionFill(this, iterable value.Value, isMap bool) error {
 	if isMap {
 		adderName = "set"
 	}
-	adder, err := vm.getMember(this.Ref(), adderName)
+	key, err := vm.internPropKey(adderName)
+	if err != nil {
+		return err
+	}
+	// this is the ordinary object the constructor just made, whose entries and prototypes answer.
+	adder, err := vm.readMember(this, this.Ref(), key)
 	if err != nil {
 		return err
 	}

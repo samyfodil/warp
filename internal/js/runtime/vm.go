@@ -463,6 +463,8 @@ type VM struct {
 	valueKey     uint32 // cached interned "value" ref (iterator protocol)
 	nextKey      uint32 // cached interned "next" ref (iterator protocol)
 	returnKey    uint32 // cached interned "return" ref (IteratorClose's GetMethod)
+	setKey       uint32 // cached interned "set" ref (the Map constructor's adder)
+	addKey       uint32 // cached interned "add" ref (the Set constructor's adder)
 	lastIndexKey uint32 // cached interned "lastIndex" ref (the RegExp fast paths, regexp_fast.go)
 	reIndexKey   uint32 // cached interned "index" / "input" / "groups" refs (buildMatchResultPlain)
 	reInputKey   uint32

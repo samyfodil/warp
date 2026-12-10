@@ -53,6 +53,26 @@ func (vm *VM) chainProbe(recv value.Value, start, key uint32) (v value.Value, ok
 	return v, true, nil
 }
 
+// chainHolder is the object the chain cache holds key first found on from start, 0 for none: ok false
+// when it holds nothing current for them or the holder's entry is no longer key's.
+func (vm *VM) chainHolder(start, key uint32) (holder uint32, ok bool) {
+	e := vm.chainSlot(start, key)
+	if e.start != start || e.key != key || e.epoch != vm.chainEpoch || vm.anyDeferredNs {
+		return 0, false
+	}
+	if e.holder == 0 {
+		return 0, true
+	}
+	if e.idx >= vm.readU32(e.holder, value.ObjCountOff) {
+		return 0, false
+	}
+	cell, off := vm.heap.EntryAt(e.holder, e.idx)
+	if vm.readU32(cell, off+value.PropNameOff) != key || vm.readU32(cell, off+value.PropFlagsOff)&(value.PropDeleted|value.PropPrivate) != 0 {
+		return 0, false
+	}
+	return e.holder, true
+}
+
 // chainAbsent reports whether the chain cache holds key absent from the whole chain from start on.
 func (vm *VM) chainAbsent(start, key uint32) bool {
 	if start == 0 || vm.anyDeferredNs {

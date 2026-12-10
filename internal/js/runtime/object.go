@@ -241,6 +241,10 @@ func (vm *VM) cachedKey(name string) *uint32 {
 		return &vm.ctorKey
 	case "callee":
 		return &vm.calleeKey
+	case "set":
+		return &vm.setKey
+	case "add":
+		return &vm.addKey
 	case arrayIterArrayKey:
 		return &vm.iterSlotKeys[0]
 	case arrayIterIndexKey:
