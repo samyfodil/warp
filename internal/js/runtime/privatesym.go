@@ -24,12 +24,10 @@ func (vm *VM) NewPrivateSymbol(desc string) (value.Value, error) {
 		return value.Undefined, err
 	}
 	vm.mem.Cell(mem.Ref(sym.Ref())).Aux |= value.SymPrivateAux
-	vm.privateSyms = append(vm.privateSyms, sym)
-	if vm.privateSymRefs == nil {
-		vm.privateSymRefs = map[uint32]bool{}
+	if len(vm.privateSyms) == 0 {
 		vm.privateSymLo, vm.privateSymHi = sym.Ref(), sym.Ref()
 	}
-	vm.privateSymRefs[sym.Ref()] = true
+	vm.privateSyms = append(vm.privateSyms, sym)
 	vm.privateSymLo, vm.privateSymHi = min(vm.privateSymLo, sym.Ref()), max(vm.privateSymHi, sym.Ref())
 	return sym, nil
 }
@@ -38,10 +36,15 @@ func (vm *VM) isPrivateSymbol(k value.Value) bool {
 	return k.IsSymbol() && vm.isPrivateSymRef(k.Ref())
 }
 
-// isPrivateSymRef reports whether a property key ref is a private symbol's. The range check keeps it
-// to two compares for every other key.
+// isPrivateSymRef reports whether a property key ref is a private symbol's: a symbol cell whose Aux
+// has SymPrivateAux, as the kernels test it. The range check keeps it to two compares for a key made
+// before the first private symbol or after the last.
 func (vm *VM) isPrivateSymRef(ref uint32) bool {
-	return ref >= vm.privateSymLo && ref <= vm.privateSymHi && vm.privateSymRefs[ref]
+	if ref < vm.privateSymLo || ref > vm.privateSymHi || ref == 0 {
+		return false
+	}
+	c := vm.mem.Cell(mem.Ref(ref))
+	return c.Tag == value.TagSymbol && c.Aux&value.SymPrivateAux != 0
 }
 
 func (vm *VM) privateSymGet(o, k value.Value) value.Value {

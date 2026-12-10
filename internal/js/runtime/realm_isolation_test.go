@@ -38,7 +38,6 @@ var realmSharedVMFields = map[string]string{
 	"errToStringHosts": "the host ids of EVERY realm's %Error.prototype.toString%",
 	"lazyGetters":      "the host ids of EVERY realm's lazy data getter and setter targets",
 	"privateSyms":      "the embedder's private symbols, keys in every realm",
-	"privateSymRefs":   "the embedder's private symbols, keys in every realm",
 	"privateSymLo":     "the embedder's private symbols, keys in every realm",
 	"privateSymHi":     "the embedder's private symbols, keys in every realm",
 	"forOfAnchors":     "every realm's for-of latch anchors: a latch must see writes to any realm's protos",

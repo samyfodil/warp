@@ -744,9 +744,8 @@ type VM struct {
 	// pass clears one whose object died (weakhost.go).
 	weakHostRoots []value.Value
 	// privateSyms are the private symbols (privatesym.go), rooted for the VM's lifetime, and
-	// privateSymRefs their refs.
+	// privateSymLo..privateSymHi the range of their refs.
 	privateSyms                []value.Value
-	privateSymRefs             map[uint32]bool
 	privateSymLo, privateSymHi uint32
 }
 
