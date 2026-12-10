@@ -1414,32 +1414,64 @@ func (p *jsonParser) errf(msg string) error {
 // The parse errors are V8's (JsonParser::ReportUnexpectedToken): positions count UTF-16 code units
 // from the start of the text, lines break at \n, \r and \r\n, and a column counts from 1.
 
-// failAt is the error msg names, at the cursor.
+// failAt is the error msg names, at the cursor. Its position and line take a scan of the text before
+// the cursor, which polls as the parse's own scans do.
 func (p *jsonParser) failAt(msg string) error {
 	if p.err != nil {
 		return p.err
 	}
 	s := p.s[:min(p.pos, len(p.s))]
-	line, lineStart := 1, 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '\r':
+	units, line, lineUnits := 0, 1, 0
+	for i, next := 0, pollBlock; i < len(s); i++ {
+		if i >= next {
+			if err := p.vm.pollBy(pollBlock); err != nil {
+				return err
+			}
+			next += pollBlock
+		}
+		switch c := s[i]; {
+		case c == '\r':
+			units++
 			if i+1 < len(s) && s[i+1] == '\n' {
 				i++
+				units++
 			}
-			line, lineStart = line+1, i+1
-		case '\n':
-			line, lineStart = line+1, i+1
+			line, lineUnits = line+1, units
+		case c == '\n':
+			units++
+			line, lineUnits = line+1, units
+		case c >= 0xF0:
+			units += 2
+		case c < 0x80 || c >= 0xC0:
+			units++
 		}
 	}
-	return p.errf(msg + " at position " + strconv.Itoa(utf16Length(s)) + " (line " + strconv.Itoa(line) + " column " +
-		strconv.Itoa(1+utf16Length(s[lineStart:])) + ")")
+	return p.errf(msg + " at position " + strconv.Itoa(units) + " (line " + strconv.Itoa(line) + " column " +
+		strconv.Itoa(1+units-lineUnits) + ")")
+}
+
+// units is the number of UTF-16 code units in the text from byte from to byte to, polling before each
+// pollBlock bytes past the first.
+func (p *jsonParser) units(from, to int) (int, error) {
+	n := 0
+	for lo := from; lo < to; lo += pollBlock {
+		if lo > from {
+			if err := p.vm.pollBy(pollBlock); err != nil {
+				return 0, err
+			}
+		}
+		n += utf16Length(p.s[lo:min(lo+pollBlock, to)])
+	}
+	return n, nil
 }
 
 // unexpected is the error for the character at the cursor, which no JSON may have there: the end of
 // the text, a number, a string, or any other character, which the message quotes with up to
 // jsonErrorContext code units of the text on each side of it (all of a short text).
 func (p *jsonParser) unexpected() error {
+	if p.err != nil {
+		return p.err
+	}
 	if p.pos >= len(p.s) {
 		return p.errf("Unexpected end of JSON input")
 	}
@@ -1455,16 +1487,36 @@ func (p *jsonParser) unexpected() error {
 	}
 	hi, _, _ := wtf8.PointUnits(p.s, p.pos)
 	head := "Unexpected token '" + wtf8.Encode([]uint16{hi}) + "', "
-	n, pos := utf16Length(p.s), utf16Length(p.s[:p.pos])
+	pos, err := p.units(0, p.pos)
+	if err != nil {
+		return err
+	}
+	rest, err := p.units(p.pos, len(p.s))
+	if err != nil {
+		return err
+	}
+	n := pos + rest
 	switch {
 	case n < 2*jsonErrorContext+1:
 		return p.errf(head + `"` + p.s + `" is not valid JSON`)
 	case pos < jsonErrorContext:
-		return p.errf(head + `"` + unitSlice(p.s, 0, pos+jsonErrorContext) + `"... is not valid JSON`)
+		return p.errf(head + `"` + p.around(pos, 0, pos+jsonErrorContext) + `"... is not valid JSON`)
 	case pos < n-jsonErrorContext:
-		return p.errf(head + `..."` + unitSlice(p.s, pos-jsonErrorContext, pos+jsonErrorContext) + `"... is not valid JSON`)
+		return p.errf(head + `..."` + p.around(pos, pos-jsonErrorContext, pos+jsonErrorContext) + `"... is not valid JSON`)
 	}
-	return p.errf(head + `..."` + unitSlice(p.s, pos-jsonErrorContext, n) + `" is not valid JSON`)
+	return p.errf(head + `..."` + p.around(pos, pos-jsonErrorContext, n) + `" is not valid JSON`)
+}
+
+// around is the text's code units from up to to, within jsonErrorContext units of the cursor (code unit
+// pos): read from the bytes around the cursor rather than seeked from the start of the text. A code unit
+// takes at most 3 bytes.
+func (p *jsonParser) around(pos, from, to int) string {
+	lo := max(0, p.pos-3*jsonErrorContext)
+	for lo > 0 && p.s[lo]&0xC0 == 0x80 {
+		lo--
+	}
+	base := pos - utf16Length(p.s[lo:p.pos])
+	return unitSlice(p.s[lo:], from-base, to-base)
 }
 
 const jsonErrorContext = 10
