@@ -1132,7 +1132,7 @@ TEXT ·handGetProp(SB), NOSPLIT|NOFRAME, $0-0
 	CMP  $const_hkKindObject, R14
 	BEQ  object
 	CMP  $const_hkKindFunction, R14
-	BEQ  receiver
+	BEQ  fnrecv
 	CMP  $const_hkKindString, R14
 	BEQ  string
 	CBZ  R14, primitive
@@ -1291,6 +1291,34 @@ oentry:
 	MOVWU (R10), R5
 	CMP  R12, R5
 	BNE  receiver
+	MOVWU 4(R10), R5
+	TST  $(const_hkPropAccessor|const_hkPropHidden), R5
+	BEQ  data
+	B    receiver
+fnrecv:
+	// A function's own entries are a plain object's, in a cell its size gives the direct block of,
+	// while its internal cell is a function's (a callable proxy's is not): the inline cache's first
+	// index, which no template probed, then the second.
+	MOVWU 8(R11), R4
+	ADD  R4, R1, R3
+	MOVWU const_hkObjInt(R3), R5
+	ADD  R5, R1, R5
+	MOVBU (R5), R5
+	CMP  $const_hkTagFuncCell, R5
+	BNE  receiver
+	ADD  R15, R1, R14
+	MOVWU const_hkBody(R14), R5
+	MOVD $const_hkPropEntry, R6
+	MUL  R6, R5, R13
+	MOVWU const_hkCellSize(R3), R6
+	SUB  $const_hkEntriesStart, R6, R6
+	CMP  R6, R13
+	BHS  ownidx
+	ADD  R3, R13, R10
+	ADD  $const_hkEntriesStart, R10, R10
+	MOVWU (R10), R5
+	CMP  R12, R5
+	BNE  ownidx
 	MOVWU 4(R10), R5
 	TST  $(const_hkPropAccessor|const_hkPropHidden), R5
 	BEQ  data
@@ -1648,8 +1676,14 @@ found:
 	BNE  getter
 	LSR  $48, R9, R13
 	TBNZ $2, R13, data
+	// A plain receiver's or a function's (handGetProp's fnrecv).
 	MOVWU const_hkObjInt(R3), R13
-	CBNZ R13, data
+	CBZ  R13, ownfill
+	ADD  R13, R1, R13
+	MOVBU (R13), R13
+	CMP  $const_hkTagFuncCell, R13
+	BNE  data
+ownfill:
 	// In the direct block when its offset is below the cell's size.
 	SUB  R3, R10, R13
 	MOVWU const_hkCellSize(R3), R14
@@ -3186,8 +3220,14 @@ kentry:
 	B    kwalk
 kprobe:
 	ADD  R4, R1, R3
+	// A plain receiver's or a function's (handGetProp's fnrecv).
 	MOVWU const_hkObjInt(R3), R13
-	CBNZ R13, kwalk
+	CBZ  R13, kplain
+	ADD  R13, R1, R13
+	MOVBU (R13), R13
+	CMP  $const_hkTagFuncCell, R13
+	BNE  kwalk
+kplain:
 	// Each own index's entry, in the direct block while its offset is below the block's size (the
 	// cell's size past the entries' start: a plain cell's capacity is its own).
 	MOVWU const_hkCellSize(R3), R14

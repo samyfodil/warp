@@ -1143,7 +1143,7 @@ TEXT ·handGetProp(SB), NOSPLIT|NOFRAME, $0-0
 	CMPQ AX, $const_hkKindObject
 	JEQ  object
 	CMPQ AX, $const_hkKindFunction
-	JEQ  receiver
+	JEQ  fnrecv
 	CMPQ AX, $const_hkKindString
 	JEQ  string
 	TESTQ AX, AX
@@ -1302,8 +1302,29 @@ oentry:
 	JNE  walk
 	LEAQ const_hkPropValue(AX), R10
 	JMP  data
-receiver:
+fnrecv:
+	// A function's own entries are a plain object's, in a cell its size gives the direct block of,
+	// while its internal cell is a function's (a callable proxy's is not): the inline cache's first
+	// index, which no template probed, then the second.
 	MOVL 8(DI)(R9*1), R12
+	MOVL const_hkObjInt(SI)(R12*1), AX
+	MOVBLZX (SI)(AX*1), AX
+	CMPL AX, $const_hkTagFuncCell
+	JNE  walk
+	MOVQ R8, R10
+	MOVL const_hkBody(SI)(R10*1), AX
+	IMUL3Q $const_hkPropEntry, AX, AX
+	MOVL const_hkCellSize(SI)(R12*1), CX
+	SUBQ $const_hkEntriesStart, CX
+	CMPQ AX, CX
+	JCC  ownidx
+	ADDQ R12, AX
+	CMPL const_hkEntName(SI)(AX*1), BX
+	JNE  ownidx
+	TESTL $(const_hkPropAccessor|const_hkPropHidden), const_hkEntFlags(SI)(AX*1)
+	JNE  walk
+	LEAQ const_hkEntValue(AX), R10
+	JMP  data
 walk:
 	XORL R13, R13
 	JMP  ·handPropWalk(SB)
@@ -1678,8 +1699,14 @@ found:
 	MOVQ X1, CX
 	BTQ  $50, CX
 	JCS  value
-	CMPL const_hkObjInt(SI)(R12*1), $0
+	// A plain receiver's or a function's (handGetProp's fnrecv).
+	MOVL const_hkObjInt(SI)(R12*1), CX
+	TESTL CX, CX
+	JEQ  ownfill
+	MOVBLZX (SI)(CX*1), CX
+	CMPL CX, $const_hkTagFuncCell
 	JNE  value
+ownfill:
 	// In the direct block when its offset is below the cell's size.
 	MOVQ AX, CX
 	SUBQ R12, CX
@@ -3302,8 +3329,14 @@ kentry:
 	MOVQ $0, 48(R13)
 	JMP  kwalk
 kprobe:
-	CMPL const_hkObjInt(SI)(R12*1), $0
+	// A plain receiver's or a function's (handGetProp's fnrecv).
+	MOVL const_hkObjInt(SI)(R12*1), AX
+	TESTL AX, AX
+	JEQ  kplain
+	MOVBLZX (SI)(AX*1), AX
+	CMPL AX, $const_hkTagFuncCell
 	JNE  kwalk
+kplain:
 	// Each own index's entry, in the direct block while its offset is below the block's size (the
 	// cell's size past the entries' start: a plain cell's capacity is its own).
 	MOVL const_hkCellSize(SI)(R12*1), R13
