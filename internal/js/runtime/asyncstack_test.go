@@ -21,6 +21,27 @@ import (
 // (forAwait's column is the iterable's).
 func TestAsyncFrames(t *testing.T) { checkNodeFixture(t, "async_frames") }
 
+// TestAsyncModuleFrames: the async frames of a trace taken under a module's top-level await end at the
+// module's frame, though the module's evaluation is what an import() awaits, as V8's do. The want is
+// node 26's output for the same graph.
+//
+// Ablate: have asyncModule return false (each trace goes on to the entry's arrow).
+func TestAsyncModuleFrames(t *testing.T) {
+	const entry = `(async () => { await import('a'); })()`
+	files := map[string]string{"a": `const lines = [];
+async function f() { await null; return new Error('x').stack; }
+lines.push(await f());
+await null;
+lines.push(new Error('top').stack);
+globalThis.__out = lines.map((s) => s.split('\n').slice(1).map((l) => l.trim()).join(' | ')).join('\n');`}
+	const want = "at f (a:2:41) | at async a:3:12\nat a:5:12"
+	for _, tier := range moduleTiers {
+		if got := runModuleGraphOut(t, entry, files, tier.opts...); got != want {
+			t.Errorf("%s: got\n%s\nwant\n%s", tier.name, got, want)
+		}
+	}
+}
+
 // checkNodeFixture runs testdata/name.js on both tiers, with GC stress and without, and checks the
 // lines it leaves in its global out against node's (testdata/name_node.txt). opts are added to each
 // VM's.

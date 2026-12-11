@@ -44,7 +44,7 @@ func (vm *VM) captureAsync(emit func(traceFrame) bool) {
 	var prom uint32
 	switch vm.readU32(job, value.ReactKindOff) {
 	case value.ReactAsync:
-		if gen := vm.readU32(job, value.ReactGenOff); gen != 0 && vm.readU32(gen, value.GenStateOff) == value.GenRunning {
+		if gen := vm.readU32(job, value.ReactGenOff); gen != 0 && vm.readU32(gen, value.GenStateOff) == value.GenRunning && !vm.asyncModule(gen) {
 			prom = vm.readU32(job, value.ReactDerivedOff)
 		}
 	case value.ReactAsyncGen:
@@ -82,6 +82,9 @@ func (vm *VM) asyncStep(r uint32) (f traceFrame, ok bool, next uint32) {
 		gen := vm.readU32(r, value.ReactGenOff)
 		if gen == 0 {
 			return f, false, 0
+		}
+		if vm.asyncModule(gen) {
+			return vm.asyncFrame(gen), true, 0
 		}
 		return vm.asyncFrame(gen), true, vm.readU32(r, value.ReactDerivedOff)
 	case value.ReactAsyncGen:
@@ -124,6 +127,13 @@ func (vm *VM) asyncStep(r uint32) (f traceFrame, ok bool, next uint32) {
 		return f, false, 0
 	}
 	return f, false, vm.readU32(r, value.ReactDerivedOff)
+}
+
+// asyncModule reports whether gen runs a module body with top-level await. V8 settles such a module's
+// evaluation through CallAsyncModuleFulfilled and CallAsyncModuleRejected, a reaction that leads to no
+// promise, so an async trace ends at the module's frame, whatever awaits the evaluation.
+func (vm *VM) asyncModule(gen uint32) bool {
+	return vm.fnRefIdx(vm.readU32(gen, value.GenFuncOff)) == 0
 }
 
 // asyncFrame is the frame of the parked async function or async generator gen, at the await or
