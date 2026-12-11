@@ -8167,14 +8167,19 @@ func exprPos(e ast.Expr) (ast.Pos, bool) {
 }
 
 // isCallShaped reports whether op transfers control to other code a frame can then be suspended in
-// (a call, a construct, a super call, a direct eval, or a fold that may run a callback).
+// (a call, a construct, a super call, a direct eval, or a fold that may run a callback or make the
+// call it stands for, compileNsMethod1's and compileNsMethod2's among them).
 func isCallShaped(op bytecode.Op) bool {
 	switch op {
 	case bytecode.OpCall, bytecode.OpCallSpread, bytecode.OpConstruct, bytecode.OpConstructSpread,
 		bytecode.OpSuperCall, bytecode.OpSuperCallSpread, bytecode.OpSuperCallT,
 		bytecode.OpDirectEval, bytecode.OpDirectEvalSpread,
 		bytecode.OpStrCall, bytecode.OpStrCallLen, bytecode.OpNumCall, bytecode.OpMapReduce, bytecode.OpBuiltinFold,
-		bytecode.OpRegExpLitTest, bytecode.OpRegExpLitExec, bytecode.OpRegExpLitSplit:
+		bytecode.OpRegExpLitTest, bytecode.OpRegExpLitExec, bytecode.OpRegExpLitSplit,
+		bytecode.OpArrayPush, bytecode.OpStrCharCodeAt,
+		bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc, bytecode.OpMathAbs, bytecode.OpMathSqrt,
+		bytecode.OpMathRound, bytecode.OpMathMax, bytecode.OpMathMin,
+		bytecode.OpIsArray, bytecode.OpIsInteger, bytecode.OpIsFinite, bytecode.OpIsNaN:
 		return true
 	}
 	return false
