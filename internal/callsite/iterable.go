@@ -5,11 +5,12 @@ import (
 	"github.com/samyfodil/warp/internal/parser"
 )
 
-// Hint is which of V8's messages a non-iterable source gets.
+// Hint is which of V8's messages the site gets.
 type Hint uint8
 
 const (
 	NotFound        Hint = iota // V8 names the value by type: "object is not iterable (cannot read property Symbol(Symbol.iterator))"
+	Plain                       // the failure's own message: "o.f is not a function"
 	NotIterable                 // "x is not iterable"
 	CallNotIterable             // "f is not a function or its return value is not iterable"
 	NotAsync                    // "x is not async iterable"
@@ -61,7 +62,8 @@ func Iterable(text string, top, module bool, off int, site Site) (string, Hint) 
 					hint, found = SpreadCall, true
 				}
 			case *ast.YieldExpr:
-				if site == GetIterator && n.Delegate && n.Pos == pos {
+				if site == GetIterator && n.Delegate && n.ArgPos == pos {
+					name, hint = yieldStar(n, stack)
 					found = true
 				}
 			case *ast.ArrayPat:

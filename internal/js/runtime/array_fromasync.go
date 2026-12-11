@@ -15,7 +15,6 @@ import (
 // fulfill-continuation phases (state "phase")
 const (
 	faAfterNext         = iota // resumed after `await iterator.next()`
-	faAfterSyncValue           // resumed after awaiting a sync iterator's yielded value
 	faAfterMap                 // resumed after awaiting the mapfn result
 	faAfterArrayLikeGet        // resumed after awaiting an array-like element
 	faAfterClose               // resumed after awaiting the closing return() — reject with the pending error
@@ -128,11 +127,21 @@ func (vm *VM) fromAsyncInitIterator(st, C, items value.Value, ctor bool, method 
 		return err
 	}
 	if !iter.IsObjectLike() {
-		return vm.throwType("Array.fromAsync: iterator is not an object")
+		return vm.iteratorMethodResultError(false) // V8 says Symbol.iterator for both methods here
 	}
 	nextM, err := vm.getMemberRef(iter.Ref(), vm.nextKeyRef())
 	if err != nil {
 		return err
+	}
+	if !isAsync {
+		// CreateAsyncFromSyncIterator: the adapter awaits each value, and closes the source when one
+		// rejects.
+		if iter, err = vm.createAsyncFromSyncIterator(iter, nextM); err != nil {
+			return err
+		}
+		if nextM, err = vm.getMemberRef(iter.Ref(), vm.nextKeyRef()); err != nil {
+			return err
+		}
 	}
 	A, err := vm.faNewResult(C, ctor, false, 0) // iterator path: Construct(C) with no args
 	if err != nil {
@@ -142,7 +151,6 @@ func (vm *VM) fromAsyncInitIterator(st, C, items value.Value, ctor bool, method 
 	vm.faSet(sr, "mode", value.Number(faModeIter))
 	vm.faSet(sr, "iter", iter)
 	vm.faSet(sr, "next", nextM)
-	vm.faSet(sr, "isAsync", value.Bool(isAsync))
 	vm.faSet(sr, "A", A)
 	return vm.fromAsyncStep(st)
 }
@@ -194,7 +202,7 @@ func hostFromAsyncFulfill(vm *VM, _ value.Value, args []value.Value) (value.Valu
 	switch int(vm.faNum(st, "phase")) {
 	case faAfterNext:
 		return value.Undefined, vm.fromAsyncAfterNext(st, v)
-	case faAfterSyncValue, faAfterArrayLikeGet:
+	case faAfterArrayLikeGet:
 		return value.Undefined, vm.fromAsyncProcessValue(st, v)
 	case faAfterMap:
 		return value.Undefined, vm.fromAsyncDefineAndAdvance(st, v)
@@ -218,11 +226,11 @@ func hostFromAsyncReject(vm *VM, _ value.Value, args []value.Value) (value.Value
 }
 
 // fromAsyncAfterNext handles a resolved iterator result: validate it, finish on done, else take the
-// value (awaiting it for a sync iterator — CreateAsyncFromSyncIterator semantics — and closing the
-// iterator if that await rejects).
+// value (a sync source's adapter has awaited it already).
 func (vm *VM) fromAsyncAfterNext(st, result value.Value) error {
 	if !result.IsObjectLike() {
-		return vm.faRejectVal(st, mustError(vm, "TypeError", "Array.fromAsync: iterator result is not an object"))
+		// V8 names the builtin where the result belongs in this message.
+		return vm.faRejectVal(st, mustError(vm, "TypeError", "Iterator result Array.fromAsync is not an object"))
 	}
 	doneV, err := vm.getMemberRef(result.Ref(), vm.doneKeyRef())
 	if err != nil {
@@ -235,10 +243,7 @@ func (vm *VM) fromAsyncAfterNext(st, result value.Value) error {
 	if err != nil {
 		return vm.faRejectErr(st, err)
 	}
-	if vm.faBool(st, "isAsync") {
-		return vm.fromAsyncProcessValue(st, v) // an async iterator's value is already resolved
-	}
-	return vm.fromAsyncAwait(st, v, faAfterSyncValue, faRejectClose) // sync value: await, close on rejection
+	return vm.fromAsyncProcessValue(st, v)
 }
 
 // fromAsyncProcessValue applies the mapfn (with an await) when mapping, else defines the value.

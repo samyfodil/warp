@@ -53,7 +53,7 @@ func (vm *VM) installLocale(intlObj value.Value) error {
 	if err := vm.defineOwnProp(fn.Ref(), protoKey, proto, 0); err != nil { // .prototype flags 0
 		return err
 	}
-	if err := vm.setHidden(proto, "constructor", fn); err != nil {
+	if err := vm.setProtoCtor(proto, fn); err != nil {
 		return err
 	}
 	if err := vm.setToStringTag(proto.Ref(), "Intl.Locale"); err != nil {

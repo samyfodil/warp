@@ -626,7 +626,7 @@ func (vm *VM) installAbstractModuleSource() error {
 	if err := vm.defineOwnProp(ctor.Ref(), protoKey, proto, 0); err != nil {
 		return err
 	}
-	if err := vm.setHidden(proto, "constructor", ctor); err != nil {
+	if err := vm.setProtoCtor(proto, ctor); err != nil {
 		return err
 	}
 	if vm.symToStringTag != 0 {

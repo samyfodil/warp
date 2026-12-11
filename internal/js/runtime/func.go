@@ -128,6 +128,7 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 // releaseHostID frees host-table entry id, whose function no cell carries.
 func (vm *VM) releaseHostID(id uint32) {
 	vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = nil, nil, hostTraitNone, 0, 0
+	delete(vm.hostStackNames, id)
 	vm.hostFree = append(vm.hostFree, id)
 }
 

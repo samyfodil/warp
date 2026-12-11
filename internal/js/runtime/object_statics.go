@@ -296,7 +296,7 @@ func hostObjectFromEntries(vm *VM, _ value.Value, args []value.Value) (value.Val
 			return obj, nil
 		}
 		if !entry.IsObjectLike() {
-			return value.Undefined, vm.closeOnAbrupt(iter, vm.throwType("Object.fromEntries entry is not an object"))
+			return value.Undefined, vm.closeOnAbrupt(iter, vm.entryError(entry))
 		}
 		k, err := vm.getMember(entry.Ref(), "0")
 		if err != nil {

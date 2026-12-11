@@ -87,7 +87,7 @@ func (vm *VM) installTemporalCtor(ns value.Value, name string, kind int, proto v
 	if err := vm.defineOwnProp(fn.Ref(), protoKey, proto, 0); err != nil { // .prototype: flags 0
 		return value.Undefined, err
 	}
-	if err := vm.setHidden(proto, "constructor", fn); err != nil {
+	if err := vm.setProtoCtor(proto, fn); err != nil {
 		return value.Undefined, err
 	}
 	if statics != nil {

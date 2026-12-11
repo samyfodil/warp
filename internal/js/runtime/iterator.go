@@ -130,9 +130,30 @@ func (vm *VM) iterateViaSymbol(src value.Value, base uint32, s errSite) (value.V
 		return value.Undefined, cerr
 	}
 	if !it.IsObjectLike() {
-		return value.Undefined, vm.throwType("[Symbol.iterator]() did not return an object")
+		return value.Undefined, vm.iteratorMethodResultError(false)
 	}
 	return it, nil
+}
+
+// iteratorMethodResultError is V8's TypeError for a [Symbol.iterator]() (or, async, a
+// [Symbol.asyncIterator]()) that returned something other than an object.
+func (vm *VM) iteratorMethodResultError(async bool) error {
+	if async {
+		return vm.throwType("Result of the Symbol.asyncIterator method is not an object")
+	}
+	return vm.throwType("Result of the Symbol.iterator method is not an object")
+}
+
+// iterResultError is V8's TypeError for an iterator step (next, return or throw) whose result, res,
+// is not an object.
+func (vm *VM) iterResultError(res value.Value) error {
+	return vm.throwType("Iterator result " + vm.NoSideEffectsToString(res) + " is not an object")
+}
+
+// entryError is V8's TypeError for v, a value an iterator gave a Map, a WeakMap or
+// Object.fromEntries, not being an object.
+func (vm *VM) entryError(v value.Value) error {
+	return vm.throwType("Iterator value " + vm.NoSideEffectsToString(v) + " is not an entry object")
 }
 
 // getAsyncIterator gets the async iterator for `for await (x of src)`: src[Symbol.asyncIterator]()
@@ -164,7 +185,7 @@ func (vm *VM) getAsyncIteratorAt(src value.Value, s errSite) (value.Value, error
 				return value.Undefined, cerr
 			}
 			if !it.IsObjectLike() {
-				return value.Undefined, vm.throwType("Result of the Symbol.asyncIterator method is not an object")
+				return value.Undefined, vm.iteratorMethodResultError(true)
 			}
 			return it, nil
 		}
@@ -355,9 +376,11 @@ func (vm *VM) asyncFromSyncStep(this value.Value, method string, args []value.Va
 			if closeErr := vm.iterClose(syncIter); closeErr != nil {
 				return rej(closeErr)
 			}
-			return rej(vm.throwType("The iterator does not provide a 'throw' method"))
+			return rej(vm.throwType("The iterator does not provide a 'throw' method."))
 		}
-		// next: a nullish next falls through to Call, which throws "not a function".
+	}
+	if !fn.IsFunction() {
+		return rej(vm.notCallableNextError(fn, errSite{}))
 	}
 
 	var callArgs []value.Value
@@ -369,7 +392,7 @@ func (vm *VM) asyncFromSyncStep(this value.Value, method string, args []value.Va
 		return rej(cerr)
 	}
 	if !result.IsObjectLike() {
-		return rej(vm.throwType("iterator " + method + "() did not return an object"))
+		return rej(vm.iterResultError(result))
 	}
 	return vm.asyncFromSyncContinuation(result, resolve, reject, resultProm, syncIter, method != "return", rej)
 }
@@ -405,21 +428,32 @@ func (vm *VM) asyncFromSyncCachedNext(this value.Value) (value.Value, bool) {
 // the Promise combinators — so a `get next` accessor runs exactly once per iteration; `yield*` is
 // the only place that forwards a value, and it has its own opcode.
 func (vm *VM) iterNextCached(iter, next value.Value) (value.Value, error) {
+	return vm.iterNextAt(iter, next, errSite{})
+}
+
+// iterNextAt is iterNextCached for the step at s, which a next that is not callable is reported at.
+func (vm *VM) iterNextAt(iter, next value.Value, s errSite) (value.Value, error) {
+	res, err := vm.iterCallNext(iter, next, s)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if !res.IsObjectLike() { // the result of next() must be an Object
+		return value.Undefined, vm.iterResultError(res)
+	}
+	return res, nil
+}
+
+// iterCallNext is IteratorNext's call of next with no test of what it returns: a for-of's step, whose
+// OpIterResultCheck follows (after the await, in a for await).
+func (vm *VM) iterCallNext(iter, next value.Value, s errSite) (value.Value, error) {
 	if !next.IsFunction() { // IteratorNext: ? Call(nextMethod, ...) throws if it is not callable
-		return value.Undefined, vm.throwType("iterator.next is not a function")
+		return value.Undefined, vm.notCallableNextError(next, s)
 	}
 	// IteratorNext(iteratorRecord) with no `value` is `? Call(nextMethod, iterator)` — NO argument.
 	// Passing an explicit undefined is observable: it makes arguments.length 1 and suppresses a
 	// `next(v = …)` default. Only `yield*` forwards a value, and that has its own opcode
 	// (OpYieldStarResume), so every user of this helper is the no-value form.
-	res, err := vm.Call(next, iter, nil)
-	if err != nil {
-		return value.Undefined, err
-	}
-	if !res.IsObjectLike() { // the result of next() must be an Object
-		return value.Undefined, vm.throwType("iterator result is not an object")
-	}
-	return res, nil
+	return vm.Call(next, iter, nil)
 }
 
 // builtinIterStep is IteratorStepValue for an iterator whose cached next is an intrinsic built-in
@@ -688,13 +722,18 @@ func (vm *VM) forOfAnchorOfArrayProto(proto uint32) *forOfAnchor {
 // [[NextMethod]] and reads the result, reporting done so the caller stops stepping. Used by
 // OpIterStep, whose `next` operand is the iterator register's neighbour (see OpGetIterator C&2).
 func (vm *VM) iterBindStep(iter, next value.Value, done bool) (val value.Value, nowDone bool, err error) {
+	return vm.iterBindStepAt(iter, next, done, errSite{})
+}
+
+// iterBindStepAt is iterBindStep for the step at s (see iterNextAt).
+func (vm *VM) iterBindStepAt(iter, next value.Value, done bool, s errSite) (val value.Value, nowDone bool, err error) {
 	if done {
 		return value.Undefined, true, nil
 	}
 	if v, done, ok := vm.builtinIterStep(iter, next); ok {
 		return v, done, nil
 	}
-	res, err := vm.iterNextCached(iter, next)
+	res, err := vm.iterNextAt(iter, next, s)
 	if err != nil {
 		return value.Undefined, true, err
 	}
@@ -719,7 +758,7 @@ func (vm *VM) iterBindStep(iter, next value.Value, done bool) (val value.Value, 
 // Array.prototype must not intercept the drain (with [[Set]] it silently swallowed every value from
 // the poisoned index on, truncating the rest array). Each step runs next(), JS that can collect, while
 // the array is only in a Go local: it is held in closeRoots, with the iterator record, for the drain.
-func (vm *VM) iterToArray(iter, next value.Value, done bool) (value.Value, error) {
+func (vm *VM) iterToArray(iter, next value.Value, done bool, s errSite) (value.Value, error) {
 	arr, err := vm.newArray(0)
 	if err != nil {
 		return value.Undefined, err
@@ -729,7 +768,7 @@ func (vm *VM) iterToArray(iter, next value.Value, done bool) (value.Value, error
 		if err := vm.poll(); err != nil {
 			return value.Undefined, err
 		}
-		v, d, serr := vm.iterBindStep(iter, next, false)
+		v, d, serr := vm.iterBindStepAt(iter, next, false, s)
 		if serr != nil {
 			return value.Undefined, serr
 		}
@@ -800,14 +839,14 @@ func (vm *VM) iterClose(iter value.Value) error {
 		return nil // GetMethod: a nullish return() → nothing to close
 	}
 	if !ret.IsFunction() {
-		return vm.throwType("iterator return() is not a function") // GetMethod: present but not callable
+		return vm.notCallableNextError(ret, errSite{}) // GetMethod: present but not callable
 	}
 	res, err := vm.Call(ret, iter, nil)
 	if err != nil {
 		return err
 	}
 	if !res.IsObjectLike() {
-		return vm.throwType("iterator return() did not return an object")
+		return vm.iterResultError(res)
 	}
 	return nil
 }
@@ -829,7 +868,7 @@ func (vm *VM) asyncCloseCall(iter value.Value) (result value.Value, skip bool, e
 		return value.Undefined, true, nil // GetMethod: a nullish return() → nothing to close
 	}
 	if !ret.IsFunction() {
-		return value.Undefined, false, vm.throwType("iterator return() is not a function")
+		return value.Undefined, false, vm.notCallableNextError(ret, errSite{})
 	}
 	res, cerr := vm.Call(ret, iter, nil)
 	if cerr != nil {

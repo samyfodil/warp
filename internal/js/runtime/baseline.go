@@ -235,13 +235,13 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 				return nil
 			}
 		}
-		res, err := vm.iterNextCached(vm.getReg(frame, b), vm.getReg(frame, c))
+		res, err := vm.iterCallNext(vm.getReg(frame, b), vm.getReg(frame, c), vm.siteOf(idx, ip))
 		if err != nil {
 			return err
 		}
 		vm.setReg(frame, a, res)
 	case bytecode.OpIterStep:
-		val, done, err := vm.iterBindStep(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.toBoolean(vm.getReg(frame, c)))
+		val, done, err := vm.iterBindStepAt(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.toBoolean(vm.getReg(frame, c)), vm.siteOf(idx, ip))
 		if err != nil {
 			vm.setReg(frame, c, value.Bool(true)) // [[Done]] = true on a step throw, so a wrapping IteratorClose skips the dead iterator
 			return err

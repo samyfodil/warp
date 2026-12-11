@@ -663,7 +663,7 @@ func (vm *VM) collectionFillArray(dstRef uint32, src value.Value, isMap bool) er
 		k, mv := v, value.Undefined
 		if isMap {
 			if !v.IsObjectLike() {
-				return vm.throwType("Iterator value is not an entry object")
+				return vm.entryError(v)
 			}
 			if k, err = vm.entryPart(v, 0); err != nil {
 				return err
@@ -754,7 +754,7 @@ func (vm *VM) collectionFill(this, iterable value.Value, isMap bool) error {
 		var cerr error
 		if isMap {
 			if !v.IsObjectLike() {
-				cerr = vm.throwType("Iterator value is not an entry object")
+				cerr = vm.entryError(v)
 			} else {
 				k, kerr := vm.getMember(v.Ref(), "0")
 				if kerr != nil {

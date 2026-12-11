@@ -1541,9 +1541,6 @@ func (vm *VM) iteratorToList(iter value.Value) ([]value.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !res.IsObjectLike() {
-			return nil, vm.throwType("iterator result is not an object")
-		}
 		done, err := vm.getMemberRef(res.Ref(), vm.doneKeyRef())
 		if err != nil {
 			return nil, err
@@ -2399,7 +2396,7 @@ func (vm *VM) installTypedArrays() error {
 	if err := vm.defineOwnProp(taCtor.Ref(), protoKey, taProto, 0); err != nil {
 		return err
 	}
-	if err := vm.setHidden(taProto, "constructor", taCtor); err != nil {
+	if err := vm.setProtoCtor(taProto, taCtor); err != nil {
 		return err
 	}
 	if err := vm.defineMethods(taProto, map[string]HostFunc{
@@ -2522,7 +2519,7 @@ func (vm *VM) installTypedArrays() error {
 		if err := vm.defineOwnProp(ctor.Ref(), protoKey, proto, 0); err != nil {
 			return err
 		}
-		if err := vm.setHidden(proto, "constructor", ctor); err != nil {
+		if err := vm.setProtoCtor(proto, ctor); err != nil {
 			return err
 		}
 		bpe := value.Number(float64(c.width))

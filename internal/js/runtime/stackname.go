@@ -132,6 +132,9 @@ func (vm *VM) frameFunctionName(f traceFrame) string {
 	var name string
 	switch {
 	case f.flags&frameBuiltin != 0:
+		if n, ok := vm.builtinStackName(f); ok {
+			return n
+		}
 		if f.fnObj.IsFunction() {
 			name = vm.debugName(f.fnObj.Ref())
 		}
@@ -166,8 +169,12 @@ func (vm *VM) frameToplevel(f traceFrame) bool {
 	return f.recv == value.Undefined || f.recv == value.Null || f.recv.IsObjectLike() && vm.isGlobalObject(f.recv.Ref())
 }
 
-// frameMethodCall is V8's CallSiteInfo::IsMethodCall.
+// frameMethodCall is V8's CallSiteInfo::IsMethodCall. A builtin V8 gives a name for stack traces
+// shows that name alone, as a frame that is none.
 func (vm *VM) frameMethodCall(f traceFrame) bool {
+	if _, named := vm.builtinStackName(f); named {
+		return false
+	}
 	return (f.fn&hostFrameBit == 0 || f.flags&frameBuiltin != 0) && !vm.frameToplevel(f) && f.flags&frameConstruct == 0
 }
 
@@ -221,6 +228,9 @@ func (vm *VM) constructorName(v value.Value) string {
 			if name := vm.sharedName(vm.readU32(c, value.GenFuncOff)); name != "" && name != "Object" {
 				return name
 			}
+		}
+		if vm.hasPrivateSlot(v.Ref(), iterHelperUnderlyingKey) || vm.hasPrivateSlot(v.Ref(), iterWrapUnderlyingKey) {
+			return "Iterator" // V8 makes an iterator helper and Iterator.from's wrapper with %Iterator% as their constructor
 		}
 		if p := vm.readU32(v.Ref(), value.ObjProtoOff); p != 0 {
 			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok && c.IsFunction() {
@@ -308,7 +318,15 @@ func (vm *VM) className(ref uint32) string {
 	if vm.isGlobalObject(ref) {
 		return "global"
 	}
+	if vm.hasPrivateSlot(ref, asyncFromSyncIterKey) {
+		return "Async-from-Sync Iterator"
+	}
 	return vm.builtinTag(ref)
+}
+
+func (vm *VM) hasPrivateSlot(ref uint32, key string) bool {
+	_, _, ok := vm.privateSlot(ref, key)
+	return ok
 }
 
 // frameMethodName is V8's CallSiteInfo::GetMethodName: the property of the receiver the frame's

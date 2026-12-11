@@ -72,14 +72,15 @@ func (vm *VM) getKeysIterator(rec setRecord) (keysIterator, error) {
 		return keysIterator{}, err
 	}
 	if !iter.IsObjectLike() {
-		return keysIterator{}, vm.throwType("Set method argument keys() did not return an object")
+		return keysIterator{}, vm.throwType("Result of the keys method is not an object")
 	}
 	next, err := vm.getMemberRef(iter.Ref(), vm.nextKeyRef())
 	if err != nil {
 		return keysIterator{}, err
 	}
 	if !next.IsFunction() {
-		return keysIterator{}, vm.throwType("Set method argument keys iterator has no next method")
+		// V8 reports the property name as the value that is not callable.
+		return keysIterator{}, vm.throwType(`string "next" is not a function`)
 	}
 	return keysIterator{iter: iter, next: next}, nil
 }
@@ -108,7 +109,7 @@ func (vm *VM) iterateKeys(it keysIterator, fn func(v value.Value) (stop bool, er
 			return cerr
 		}
 		if !res.IsObjectLike() {
-			return vm.throwType("iterator result is not an object")
+			return vm.iterResultError(res)
 		}
 		done, derr := vm.getMemberRef(res.Ref(), vm.doneKeyRef())
 		if derr != nil {

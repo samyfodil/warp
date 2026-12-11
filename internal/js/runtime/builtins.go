@@ -41,6 +41,16 @@ func (vm *VM) setHidden(obj value.Value, name string, v value.Value) error {
 	return vm.defineOwnProp(obj.Ref(), kr, v, value.PropWritable|value.PropConfigurable)
 }
 
+// setProtoCtor makes built-in constructor ctor the "constructor" of its prototype proto, and the
+// function its instances are named by (initialCtorKey), as V8's initial map names them: an
+// Intl.ListFormat is a ListFormat, whatever its @@toStringTag says.
+func (vm *VM) setProtoCtor(proto, ctor value.Value) error {
+	if err := vm.setHidden(proto, "constructor", ctor); err != nil {
+		return err
+	}
+	return vm.setPrivateSlot(proto.Ref(), initialCtorKey, ctor)
+}
+
 // defineMethods binds each host function as a non-enumerable property of obj (built-in methods
 // are non-enumerable).
 func (vm *VM) defineMethods(obj value.Value, methods map[string]HostFunc) error {
@@ -113,7 +123,7 @@ func (vm *VM) installCtor(name string, proto value.Value, ctor HostFunc, statics
 	if err := vm.defineOwnProp(fn.Ref(), protoKey, proto, 0); err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.setHidden(proto, "constructor", fn); err != nil {
+	if err := vm.setProtoCtor(proto, fn); err != nil {
 		return value.Undefined, err
 	}
 	if err := vm.defineMethods(fn, statics); err != nil {
@@ -137,7 +147,10 @@ func (vm *VM) InstallBuiltins() error {
 	if err := vm.hideBuiltinFrames(); err != nil {
 		return err
 	}
-	return vm.markExitFrameBuiltins()
+	if err := vm.markExitFrameBuiltins(); err != nil {
+		return err
+	}
+	return vm.nameStackBuiltins()
 }
 
 func (vm *VM) installBuiltins() error {
@@ -2458,7 +2471,7 @@ func hostAggregateErrorCtor(vm *VM, this value.Value, args []value.Value) (value
 	if err != nil {
 		return value.Undefined, err
 	}
-	arr, err := vm.iterToArray(iter, next, false)
+	arr, err := vm.iterToArray(iter, next, false, errSite{})
 	if err != nil {
 		return value.Undefined, err
 	}

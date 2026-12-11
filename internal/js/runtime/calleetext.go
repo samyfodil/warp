@@ -30,12 +30,43 @@ func (vm *VM) siteAt(idx, pc, entry int) errSite {
 // the source has it ("o.f is not a function"), or by its type and value where the call cannot be
 // found.
 func (vm *VM) notCallableError(v value.Value, s errSite) error {
-	return vm.typeErr(vm.calleeOrDefault(v, s, callsite.Call) + " is not a function")
+	return vm.calledNonCallable(v, s, callsite.Call)
 }
 
-// notConstructorError is notCallableError for a new whose callee is not a constructor.
+// notCallableNextError is the TypeError of stepping an iterator whose next method, v, is not
+// callable, at s (the zero errSite for a builtin).
+func (vm *VM) notCallableNextError(v value.Value, s errSite) error {
+	return vm.calledNonCallable(v, s, callsite.Next)
+}
+
+// calledNonCallable is V8's kCalledNonCallable for v at s: what CallPrinter finds there may be the
+// call, or the iteration (a spread, a for-of, a yield*) the call feeds or the step belongs to, which
+// turns the message into one about iterating.
+func (vm *VM) calledNonCallable(v value.Value, s errSite, kind callsite.Kind) error {
+	name, hint := vm.calleeAt(s, kind)
+	switch hint {
+	case callsite.NotFound:
+		return vm.typeErr(vm.defaultCallSite(v) + " is not a function")
+	case callsite.NotIterable:
+		return vm.typeErr(name + " is not iterable")
+	case callsite.CallNotIterable:
+		return vm.typeErr(name + " is not a function or its return value is not iterable")
+	case callsite.NotAsync:
+		return vm.typeErr(name + " is not async iterable")
+	case callsite.CallNotAsync:
+		return vm.typeErr(name + " is not a function or its return value is not async iterable")
+	}
+	return vm.typeErr(name + " is not a function")
+}
+
+// notConstructorError is notCallableError for a new whose callee is not a constructor. V8 keeps this
+// message whatever iteration CallPrinter finds the new in.
 func (vm *VM) notConstructorError(v value.Value, s errSite) error {
-	return vm.typeErr(vm.calleeOrDefault(v, s, callsite.Construct) + " is not a constructor")
+	name, hint := vm.calleeAt(s, callsite.Construct)
+	if hint == callsite.NotFound {
+		name = vm.defaultCallSite(v)
+	}
+	return vm.typeErr(name + " is not a constructor")
 }
 
 // calleeKey is a call site whose callee a TypeError names, and calleeText what it is named there.
@@ -46,36 +77,33 @@ type calleeKey struct {
 }
 
 type calleeText struct {
-	name  string
-	found bool
+	name string
+	hint callsite.Hint
 }
 
 // maxCallees bounds the call sites whose callee text is kept, as code made by eval can have any
 // number of them.
 const maxCallees = 4096
 
-func (vm *VM) calleeOrDefault(v value.Value, s errSite, kind callsite.Kind) string {
+func (vm *VM) calleeAt(s errSite, kind callsite.Kind) (string, callsite.Hint) {
 	// Finding the callee re-parses the code around the call: a script that throws there in a loop
 	// would pay for it at every throw.
 	s = vm.siteOnTop(s)
 	if s.art == nil {
-		return vm.defaultCallSite(v)
+		return "", callsite.NotFound
 	}
 	k := calleeKey{s.art, s.idx, s.ip, kind}
 	t, seen := vm.callees[k]
 	if !seen {
 		if text, top, module, off, ok := vm.siteSource(s); ok {
-			t.name, t.found = callsite.Callee(text, top, module, off, kind)
+			t.name, t.hint = callsite.Callee(text, top, module, off, kind)
 		}
 		if vm.callees == nil || len(vm.callees) >= maxCallees {
 			vm.callees = make(map[calleeKey]calleeText)
 		}
 		vm.callees[k] = t
 	}
-	if t.found {
-		return t.name
-	}
-	return vm.defaultCallSite(v)
+	return t.name, t.hint
 }
 
 // notIterableError is the TypeError of iterating v, which has no callable @@iterator, at s.

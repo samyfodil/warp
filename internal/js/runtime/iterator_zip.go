@@ -324,7 +324,7 @@ func (vm *VM) zipCloseLive(iters []value.Value, live []bool, pending error) erro
 			continue
 		}
 		if pending == nil && !res.IsObjectLike() {
-			pending = vm.throwType("iterator return result is not an object")
+			pending = vm.iterResultError(res)
 		}
 	}
 	return pending

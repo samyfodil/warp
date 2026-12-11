@@ -27,6 +27,7 @@ var realmSharedVMFields = map[string]string{
 	"hostYoung":        "the hostFuncs entries the collector checks, appended with it",
 	"hostOld":          "the hostFuncs entries a collection kept, which a full one checks again",
 	"hostFree":         "the hostFuncs entries the collector freed, reused by every realm's builtins",
+	"hostStackNames":   "hostFuncs' per-entry stack-trace names: every realm's builtins add theirs, a freed entry drops its own",
 	"promiseWatches":   "every realm's promise protector: CreateRealm's installPromise appends its own",
 	"reWatches":        "every realm's regexp protector: CreateRealm's installRegExpGuardTable appends its own",
 	"speciesWatches":   "every realm's Uint8Array species protector: CreateRealm's installNativeBuiltins appends its own",

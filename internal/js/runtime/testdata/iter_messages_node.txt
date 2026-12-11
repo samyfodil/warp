@@ -1,0 +1,170 @@
+forOf: TypeError: number 1 is not a function | at forOf 33:31
+forOfCall: TypeError: number 1 is not a function | at forOfCall 34:35
+forOfLet: TypeError: number 1 is not a function | at forOfLet 35:35
+spreadId: TypeError: x is not iterable | at spreadId 36:34
+spreadMember: TypeError: box.x is not iterable | at spreadMember 37:42
+spreadCall: TypeError: mk is not a function or its return value is not iterable | at spreadCall 38:36
+spreadMethod: TypeError: box.mk is not a function or its return value is not iterable | at spreadMethod 39:42
+spreadMid: TypeError: x is not iterable | at spreadMid 40:38
+spreadNested: TypeError: x is not iterable | at spreadNested 41:39
+callSpread: TypeError: Math.max is not a function | at callSpread 42:37
+callSpreadFirst: TypeError: number 1 is not a function | at callSpreadFirst 43:49
+callSpreadTwo: TypeError: number 1 is not a function | at callSpreadTwo 44:55
+methodSpread: TypeError: o.m is not a function | at methodSpread 45:36
+localSpread: TypeError: f is not a function | at localSpread 46:56
+newSpread: TypeError: F is not a function | at newSpread 47:31
+newSpreadMember: TypeError: q.F is not a function | at newSpreadMember 48:54
+superSpread: TypeError: super is not a function | at new C 49:62 < at superSpread 49:86
+destr: TypeError: number 1 is not a function | at destr 50:27
+destrAssign: TypeError: number 1 is not a function | at destrAssign 51:34
+destrParam: TypeError: number 1 is not a function | at <anon>:52:28 < at destrParam 52:37
+destrNested: TypeError: number 1 is not a function | at destrNested 53:33
+destrForOf: TypeError: number 1 is not a function | at destrForOf 54:37
+ysId: TypeError: number 1 is not a function | at g 55:35 < at g.next < at ysId 55:51
+ysParen: TypeError: number 1 is not a function | at g 56:38 < at g.next < at ysParen 56:56
+ysCall: TypeError: yield* (intermediate value) is not iterable | at g 57:44 < at g.next < at ysCall 57:56
+ysMember: TypeError: yield* (intermediate value) is not iterable | at g 58:50 < at g.next < at ysMember 58:59
+ysMethod: TypeError: yield* (intermediate value) is not iterable | at g 59:50 < at g.next < at ysMethod 59:62
+nextUndef: TypeError: undefined is not a function | at nextUndef 60:35
+nextStr: TypeError: string "abc" is not a function | at nextStr 61:33
+nextNull: TypeError: object null is not a function | at nextNull 62:34
+nextObj: TypeError: object is not a function | at nextObj 63:33
+nextSym: TypeError: symbol is not a function | at nextSym 64:33
+nextBig: TypeError: bigint is not a function | at nextBig 65:33
+nextTrue: TypeError: boolean true is not a function | at nextTrue 66:34
+nextArr: TypeError: object is not a function | at nextArr 67:33
+arrayFrom: TypeError: number 1 is not a function | at Function.from < at arrayFrom 68:37
+mapCtor: TypeError: number 1 is not a function | at new Map < at mapCtor 69:29
+weakSetCtor: TypeError: number 1 is not a function | at new WeakSet < at weakSetCtor 70:33
+typedFrom: TypeError: number 1 is not a function | at Function.from < at typedFrom 71:42
+fromEntries: TypeError: number 1 is not a function | at Function.fromEntries < at fromEntries 72:40
+iterFromNext: TypeError: number 1 is not a function | at Iterator.next < at iterFromNext 73:61
+iterForOf: TypeError: Result of the Symbol.iterator method is not an object | at iterForOf 74:40
+iterUndef: TypeError: Result of the Symbol.iterator method is not an object | at iterUndef 75:40
+iterSpread: TypeError: Result of the Symbol.iterator method is not an object | at iterSpread 76:36
+iterCallSpread: TypeError: Result of the Symbol.iterator method is not an object | at iterCallSpread 77:41
+iterDestr: TypeError: Result of the Symbol.iterator method is not an object | at iterDestr 78:36
+iterYieldStar: TypeError: Result of the Symbol.iterator method is not an object | at g 79:51 < at g.next < at iterYieldStar 79:70
+iterArrayFrom: TypeError: Result of the Symbol.iterator method is not an object | at Function.from < at iterArrayFrom 80:41
+iterMapCtor: TypeError: Result of the Symbol.iterator method is not an object | at new Map < at iterMapCtor 81:33
+iterFrom: TypeError: #<Object> is not iterable | at Function.from < at iterFrom 82:39
+iterFromClass: TypeError: #<Q> is not iterable | at Function.from < at iterFromClass 83:90
+resForOf: TypeError: Iterator result 1 is not an object | at resForOf 84:34
+resSpread: TypeError: Iterator result 1 is not an object | at resSpread 85:35
+resCallSpread: TypeError: Iterator result 1 is not an object | at resCallSpread 86:40
+resDestr: TypeError: Iterator result 1 is not an object | at resDestr 87:30
+resYieldStar: TypeError: Iterator result 1 is not an object | at g 88:50 < at g.next < at resYieldStar 88:68
+resArrayFrom: TypeError: Iterator result 1 is not an object | at Function.from < at resArrayFrom 89:40
+resSetCtor: TypeError: Iterator result 1 is not an object | at new Set < at resSetCtor 90:32
+resUndef: TypeError: Iterator result undefined is not an object | at resUndef 91:34
+resNull: TypeError: Iterator result null is not an object | at resNull 92:33
+resStr: TypeError: Iterator result abc is not an object | at resStr 93:32
+resSym: TypeError: Iterator result Symbol(q) is not an object | at resSym 94:32
+resBig: TypeError: Iterator result 10 is not an object | at resBig 95:32
+resNeg0: TypeError: Iterator result 0 is not an object | at resNeg0 96:33
+resFloat: TypeError: Iterator result 1.5 is not an object | at resFloat 97:34
+retBreak: TypeError: Iterator result 1 is not an object | at retBreak 98:54
+retDestr: TypeError: Iterator result 1 is not an object | at retDestr 99:30
+retThrow: Error: inner | at retThrow 100:60
+forAwaitNext: TypeError: number 1 is not a function | at forAwaitNext 108:50
+forAwaitIter: TypeError: Result of the Symbol.asyncIterator method is not an object | at forAwaitIter 109:55
+forAwaitRes: TypeError: Iterator result 1 is not an object | at forAwaitRes 110:49 < at async main 137:13
+forAwaitSyncNext: TypeError: number 1 is not a function | at Async-from-Sync Iterator.next < at forAwaitSyncNext 111:54
+forAwaitSyncIter: TypeError: Result of the Symbol.iterator method is not an object | at forAwaitSyncIter 112:59
+forAwaitSyncRes: TypeError: Iterator result 1 is not an object | at Async-from-Sync Iterator.next < at forAwaitSyncRes 113:53
+asyncYsNext: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at g 114:61 < at g.next < at asyncYsNext 114:87
+asyncYsIter: TypeError: Result of the Symbol.asyncIterator method is not an object | at g 115:61 < at g.next < at asyncYsIter 115:87
+asyncYsRes: TypeError: Iterator result 1 is not an object | at g 116:53 < at async asyncYsRes 116:75 < at async main 137:13
+asyncYsSync: TypeError: number 1 is not a function | at Async-from-Sync Iterator.next < at g 117:54 < at g.next < at asyncYsSync 117:76
+promiseAll: TypeError: number 1 is not a function | at Function.all < at promiseAll 118:45
+promiseAllIter: TypeError: Result of the Symbol.iterator method is not an object | at Function.all < at promiseAllIter 119:49
+promiseAllRes: TypeError: Iterator result 1 is not an object | at Function.all < at promiseAllRes 120:48
+fromAsyncNext: TypeError: number 1 is not a function | at Function.fromAsync < at fromAsyncNext 121:46
+fromAsyncIter: TypeError: Result of the Symbol.iterator method is not an object | at Function.fromAsync < at fromAsyncIter 122:46
+fromAsyncRes: TypeError: Iterator result Array.fromAsync is not an object | 
+fromAsyncSyncRes: TypeError: Iterator result 1 is not an object | at Async-from-Sync Iterator.next < at Function.fromAsync < at fromAsyncSyncRes 124:49
+forOf: TypeError: number 1 is not a function | at forOf 33:31
+forOfCall: TypeError: number 1 is not a function | at forOfCall 34:35
+forOfLet: TypeError: number 1 is not a function | at forOfLet 35:35
+spreadId: TypeError: x is not iterable | at spreadId 36:34
+spreadMember: TypeError: box.x is not iterable | at spreadMember 37:42
+spreadCall: TypeError: mk is not a function or its return value is not iterable | at spreadCall 38:36
+spreadMethod: TypeError: box.mk is not a function or its return value is not iterable | at spreadMethod 39:42
+spreadMid: TypeError: x is not iterable | at spreadMid 40:38
+spreadNested: TypeError: x is not iterable | at spreadNested 41:39
+callSpread: TypeError: Math.max is not a function | at callSpread 42:37
+callSpreadFirst: TypeError: number 1 is not a function | at callSpreadFirst 43:49
+callSpreadTwo: TypeError: number 1 is not a function | at callSpreadTwo 44:55
+methodSpread: TypeError: o.m is not a function | at methodSpread 45:36
+localSpread: TypeError: f is not a function | at localSpread 46:56
+newSpread: TypeError: F is not a function | at newSpread 47:31
+newSpreadMember: TypeError: q.F is not a function | at newSpreadMember 48:54
+superSpread: TypeError: super is not a function | at new C 49:62 < at superSpread 49:86
+destr: TypeError: number 1 is not a function | at destr 50:27
+destrAssign: TypeError: number 1 is not a function | at destrAssign 51:34
+destrParam: TypeError: number 1 is not a function | at <anon>:52:28 < at destrParam 52:37
+destrNested: TypeError: number 1 is not a function | at destrNested 53:33
+destrForOf: TypeError: number 1 is not a function | at destrForOf 54:37
+ysId: TypeError: number 1 is not a function | at g 55:35 < at g.next < at ysId 55:51
+ysParen: TypeError: number 1 is not a function | at g 56:38 < at g.next < at ysParen 56:56
+ysCall: TypeError: yield* (intermediate value) is not iterable | at g 57:44 < at g.next < at ysCall 57:56
+ysMember: TypeError: yield* (intermediate value) is not iterable | at g 58:50 < at g.next < at ysMember 58:59
+ysMethod: TypeError: yield* (intermediate value) is not iterable | at g 59:50 < at g.next < at ysMethod 59:62
+nextUndef: TypeError: undefined is not a function | at nextUndef 60:35
+nextStr: TypeError: string "abc" is not a function | at nextStr 61:33
+nextNull: TypeError: object null is not a function | at nextNull 62:34
+nextObj: TypeError: object is not a function | at nextObj 63:33
+nextSym: TypeError: symbol is not a function | at nextSym 64:33
+nextBig: TypeError: bigint is not a function | at nextBig 65:33
+nextTrue: TypeError: boolean true is not a function | at nextTrue 66:34
+nextArr: TypeError: object is not a function | at nextArr 67:33
+arrayFrom: TypeError: number 1 is not a function | at Function.from < at arrayFrom 68:37
+mapCtor: TypeError: number 1 is not a function | at new Map < at mapCtor 69:29
+weakSetCtor: TypeError: number 1 is not a function | at new WeakSet < at weakSetCtor 70:33
+typedFrom: TypeError: number 1 is not a function | at Function.from < at typedFrom 71:42
+fromEntries: TypeError: number 1 is not a function | at Function.fromEntries < at fromEntries 72:40
+iterFromNext: TypeError: number 1 is not a function | at Iterator.next < at iterFromNext 73:61
+iterForOf: TypeError: Result of the Symbol.iterator method is not an object | at iterForOf 74:40
+iterUndef: TypeError: Result of the Symbol.iterator method is not an object | at iterUndef 75:40
+iterSpread: TypeError: Result of the Symbol.iterator method is not an object | at iterSpread 76:36
+iterCallSpread: TypeError: Result of the Symbol.iterator method is not an object | at iterCallSpread 77:41
+iterDestr: TypeError: Result of the Symbol.iterator method is not an object | at iterDestr 78:36
+iterYieldStar: TypeError: Result of the Symbol.iterator method is not an object | at g 79:51 < at g.next < at iterYieldStar 79:70
+iterArrayFrom: TypeError: Result of the Symbol.iterator method is not an object | at Function.from < at iterArrayFrom 80:41
+iterMapCtor: TypeError: Result of the Symbol.iterator method is not an object | at new Map < at iterMapCtor 81:33
+iterFrom: TypeError: #<Object> is not iterable | at Function.from < at iterFrom 82:39
+iterFromClass: TypeError: #<Q> is not iterable | at Function.from < at iterFromClass 83:90
+resForOf: TypeError: Iterator result 1 is not an object | at resForOf 84:34
+resSpread: TypeError: Iterator result 1 is not an object | at resSpread 85:35
+resCallSpread: TypeError: Iterator result 1 is not an object | at resCallSpread 86:40
+resDestr: TypeError: Iterator result 1 is not an object | at resDestr 87:30
+resYieldStar: TypeError: Iterator result 1 is not an object | at g 88:50 < at g.next < at resYieldStar 88:68
+resArrayFrom: TypeError: Iterator result 1 is not an object | at Function.from < at resArrayFrom 89:40
+resSetCtor: TypeError: Iterator result 1 is not an object | at new Set < at resSetCtor 90:32
+resUndef: TypeError: Iterator result undefined is not an object | at resUndef 91:34
+resNull: TypeError: Iterator result null is not an object | at resNull 92:33
+resStr: TypeError: Iterator result abc is not an object | at resStr 93:32
+resSym: TypeError: Iterator result Symbol(q) is not an object | at resSym 94:32
+resBig: TypeError: Iterator result 10 is not an object | at resBig 95:32
+resNeg0: TypeError: Iterator result 0 is not an object | at resNeg0 96:33
+resFloat: TypeError: Iterator result 1.5 is not an object | at resFloat 97:34
+retBreak: TypeError: Iterator result 1 is not an object | at retBreak 98:54
+retDestr: TypeError: Iterator result 1 is not an object | at retDestr 99:30
+retThrow: Error: inner | at retThrow 100:60
+forAwaitNext: TypeError: number 1 is not a function | at forAwaitNext 108:50
+forAwaitIter: TypeError: Result of the Symbol.asyncIterator method is not an object | at forAwaitIter 109:55
+forAwaitRes: TypeError: Iterator result 1 is not an object | at forAwaitRes 110:49 < at async main 137:13
+forAwaitSyncNext: TypeError: number 1 is not a function | at Async-from-Sync Iterator.next < at forAwaitSyncNext 111:54
+forAwaitSyncIter: TypeError: Result of the Symbol.iterator method is not an object | at forAwaitSyncIter 112:59
+forAwaitSyncRes: TypeError: Iterator result 1 is not an object | at Async-from-Sync Iterator.next < at forAwaitSyncRes 113:53
+asyncYsNext: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at g 114:61 < at g.next < at asyncYsNext 114:87
+asyncYsIter: TypeError: Result of the Symbol.asyncIterator method is not an object | at g 115:61 < at g.next < at asyncYsIter 115:87
+asyncYsRes: TypeError: Iterator result 1 is not an object | at g 116:53 < at async asyncYsRes 116:75 < at async main 137:13
+asyncYsSync: TypeError: number 1 is not a function | at Async-from-Sync Iterator.next < at g 117:54 < at g.next < at asyncYsSync 117:76
+promiseAll: TypeError: number 1 is not a function | at Function.all < at promiseAll 118:45
+promiseAllIter: TypeError: Result of the Symbol.iterator method is not an object | at Function.all < at promiseAllIter 119:49
+promiseAllRes: TypeError: Iterator result 1 is not an object | at Function.all < at promiseAllRes 120:48
+fromAsyncNext: TypeError: number 1 is not a function | at Function.fromAsync < at fromAsyncNext 121:46
+fromAsyncIter: TypeError: Result of the Symbol.iterator method is not an object | at Function.fromAsync < at fromAsyncIter 122:46
+fromAsyncRes: TypeError: Iterator result Array.fromAsync is not an object | 
+fromAsyncSyncRes: TypeError: Iterator result 1 is not an object | at Async-from-Sync Iterator.next < at Function.fromAsync < at fromAsyncSyncRes 124:49

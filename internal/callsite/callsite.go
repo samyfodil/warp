@@ -19,26 +19,105 @@ type Kind uint8
 const (
 	Call      Kind = iota // the callee of a call (or tagged template) is not callable
 	Construct             // the callee of a new is not a constructor
+	Next                  // the next method of an iterator a spread, for-of, destructuring or yield* steps
 )
 
 const intermediate = "(intermediate value)"
 
-// Callee returns what V8 prints for the callee of the call (or new) at off, a byte offset into
-// text: the source of one function, or of a unit's top-level code when top is set (parsed as a
-// module when module is). ok is false when no such call is found there.
-func Callee(text string, top, module bool, off int, kind Kind) (string, bool) {
+// Callee returns what V8's CallPrinter prints for a failure of kind at off, a byte offset into text
+// (the source of one function, or of a unit's top-level code when top is set, parsed as a module when
+// module is), and which message it gets. V8 looks for every kind of site at once, in the order it
+// visits the tree: the yield* whose operand is at off, the spread, for-of or array destructuring
+// whose iterated value is, and the call (or new) that is. NotFound when there is none.
+func Callee(text string, top, module bool, off int, kind Kind) (string, Hint) {
 	for _, w := range wrappers(top) {
 		prog, err := parser.ParseSyntax("callsite", w.prefix+text+w.suffix, top && module)
 		if err != nil {
 			continue
 		}
-		f := finder{pos: ast.Pos(off + len(w.prefix) + 1), kind: kind}
-		f.VisitNode(prog)
-		if f.found != nil {
-			return render(f.found), true
+		pos := ast.Pos(off + len(w.prefix) + 1)
+		name, hint := "", NotFound
+		walk(prog, func(n any, stack []any) bool {
+			name, hint = siteAt(n, stack, pos, kind)
+			return hint != NotFound
+		})
+		if hint != NotFound {
+			return name, hint
 		}
 	}
-	return "", false
+	return "", NotFound
+}
+
+// siteAt is what V8 prints when it visits n, under stack, for a failure of kind at pos.
+func siteAt(n any, stack []any, pos ast.Pos, kind Kind) (string, Hint) {
+	switch n := n.(type) {
+	case *ast.YieldExpr:
+		if n.Delegate && n.ArgPos == pos {
+			return yieldStar(n, stack)
+		}
+	case *ast.ArrayLit:
+		for _, el := range n.Elems {
+			if sp, ok := el.(*ast.SpreadExpr); ok && sp.Pos == pos {
+				return iterated(sp.X, false)
+			}
+		}
+	case *ast.ForOfStmt:
+		if n.SourcePos == pos {
+			return iterated(n.Source, n.Await)
+		}
+	case *ast.VarDecl:
+		for _, b := range n.Bindings {
+			if destructured(b.Target, b.Init, pos) {
+				return iterated(b.Init, false)
+			}
+		}
+	case *ast.DestructureAssign:
+		if destructured(n.Target, n.Value, pos) {
+			return iterated(n.Value, false)
+		}
+	case *ast.CallExpr:
+		if kind != Construct && n.Pos == pos {
+			return render(n.Callee), Plain
+		}
+	case *ast.TaggedTemplateExpr:
+		if kind != Construct && n.Pos == pos {
+			return render(n.Tag), Plain
+		}
+	case *ast.NewExpr:
+		if kind != Call && n.Pos == pos {
+			return render(n.Callee), Plain
+		}
+	case *ast.SuperCallExpr:
+		if kind == Next && n.Pos == pos {
+			return "super", Plain
+		}
+	}
+	return "", NotFound
+}
+
+// destructured reports whether an array pattern takes v, a call at pos, apart, the one way a failure
+// at a call's position finds the destructuring: V8 checks the value's position, which no other value
+// a call can fail in shares.
+func destructured(target ast.Pat, v ast.Expr, pos ast.Pos) bool {
+	if _, ok := target.(*ast.ArrayPat); !ok {
+		return false
+	}
+	at, ok := callPos(v)
+	return ok && at == pos
+}
+
+func callPos(e ast.Expr) (ast.Pos, bool) {
+	switch n := e.(type) {
+	case *ast.CallExpr:
+		return n.Pos, true
+	case *ast.NewExpr:
+		return n.Pos, true
+	case *ast.TaggedTemplateExpr:
+		return n.Pos, true
+	case *ast.OptChainExpr:
+		return callPos(n.Expr)
+	}
+	return 0, false
 }
 
 type wrapper struct{ prefix, suffix string }
@@ -51,41 +130,6 @@ func wrappers(top bool) []wrapper {
 	}
 	return []wrapper{{"(", ")"}, {"({", "})"}, {"(class {", "})"}}
 }
-
-// finder walks the tree for the call or new at pos and keeps its callee.
-type finder struct {
-	pos   ast.Pos
-	kind  Kind
-	found ast.Expr
-}
-
-func (f *finder) VisitNode(child any) {
-	if f.found != nil {
-		return
-	}
-	switch n := child.(type) {
-	case *ast.CallExpr:
-		if f.kind == Call && n.Pos == f.pos {
-			f.found = n.Callee
-			return
-		}
-	case *ast.TaggedTemplateExpr:
-		if f.kind == Call && n.Pos == f.pos {
-			f.found = n.Tag
-			return
-		}
-	case *ast.NewExpr:
-		if f.kind == Construct && n.Pos == f.pos {
-			f.found = n.Callee
-			return
-		}
-	}
-	if n, ok := child.(interface{ WalkChildren(ast.Visitor) }); ok {
-		n.WalkChildren(f)
-	}
-}
-
-func (f *finder) VisitString(string) {}
 
 // render is V8's Find(node, print=true) once the call is found: the node as it prints, or
 // "(intermediate value)" for one that prints nothing.

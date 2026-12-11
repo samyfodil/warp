@@ -85,7 +85,7 @@ func (vm *VM) installDateTimeFormat(intlObj value.Value) error {
 	if err := vm.defineOwnProp(fn.Ref(), protoKey, proto, 0); err != nil {
 		return err
 	}
-	if err := vm.setHidden(proto, "constructor", fn); err != nil {
+	if err := vm.setProtoCtor(proto, fn); err != nil {
 		return err
 	}
 	if err := vm.setToStringTag(proto.Ref(), "Intl.DateTimeFormat"); err != nil {

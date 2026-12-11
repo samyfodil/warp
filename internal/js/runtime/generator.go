@@ -525,64 +525,69 @@ const genYieldStarBit uint32 = 1 << 31
 // status): status 0 = a normal inner result (a promise in an async generator) to await/inspect; status 1
 // = "return with no inner return method" → innerResult is the pass-through value the outer generator
 // should return. A missing `throw` method closes the iterator and throws a TypeError (spec yield* step).
-func (vm *VM) yieldStarResume(iter, cachedNext, v, modeV value.Value) (value.Value, int, error) {
+// s is the yield*, where a method that is not callable fails. In an async generator the result is
+// checked once it is awaited (the compiler's OpIterResultCheck), as the spec awaits it first.
+func (vm *VM) yieldStarResume(iter, cachedNext, v, modeV value.Value, s errSite, async bool) (value.Value, int, error) {
+	var fn value.Value
 	switch uint8(vm.toNumber(modeV)) {
 	case resumeThrow:
-		key, err := vm.internPropKey("throw")
+		m, err := vm.yieldStarMethod(iter, "throw", s)
 		if err != nil {
 			return value.Undefined, 0, err
 		}
-		throwFn, err := vm.getMethod(iter, key)
-		if err != nil {
-			return value.Undefined, 0, err
-		}
-		if throwFn == value.Undefined {
+		if m == value.Undefined {
 			if cerr := vm.iterClose(iter); cerr != nil { // close the iterator, then report the protocol violation
 				return value.Undefined, 0, cerr
 			}
-			return value.Undefined, 0, vm.throwType("The iterator does not provide a 'throw' method")
+			return value.Undefined, 0, vm.throwType("The iterator does not provide a 'throw' method.")
 		}
-		res, cerr := vm.call1(throwFn, iter, v)
-		if cerr != nil {
-			return value.Undefined, 0, cerr
-		}
-		if !res.IsObjectLike() { // yield* step: the inner throw() result must be an Object (a promise in async)
-			return value.Undefined, 0, vm.throwType("iterator result is not an object")
-		}
-		return res, 0, nil
+		fn = m
 	case resumeReturn:
-		key, err := vm.internPropKey("return")
+		m, err := vm.yieldStarMethod(iter, "return", s)
 		if err != nil {
 			return value.Undefined, 0, err
 		}
-		returnFn, err := vm.getMethod(iter, key)
-		if err != nil {
-			return value.Undefined, 0, err
-		}
-		if returnFn == value.Undefined {
+		if m == value.Undefined {
 			return v, 1, nil // no inner return() → the outer generator returns the forwarded value
 		}
-		res, cerr := vm.call1(returnFn, iter, v)
-		if cerr != nil {
-			return value.Undefined, 0, cerr
-		}
-		if !res.IsObjectLike() { // yield* step: the inner return() result must be an Object (a promise in async)
-			return value.Undefined, 0, vm.throwType("iterator result is not an object")
-		}
-		return res, 0, nil
+		fn = m
 	default: // resumeNext — call the cached [[NextMethod]] (fetched once by GetIterator; not re-read here)
 		if !cachedNext.IsFunction() {
-			return value.Undefined, 0, vm.throwType("iterator.next is not a function")
+			return value.Undefined, 0, vm.notCallableNextError(cachedNext, s)
 		}
-		res, err := vm.call1(cachedNext, iter, v)
-		if err != nil {
-			return value.Undefined, 0, err
-		}
-		if !res.IsObjectLike() { // IteratorNext: the result of next() must be an Object
-			return value.Undefined, 0, vm.throwType("iterator result is not an object")
-		}
-		return res, 0, nil
+		fn = cachedNext
 	}
+	res, err := vm.call1(fn, iter, v)
+	if err != nil {
+		return value.Undefined, 0, err
+	}
+	if !async && !res.IsObjectLike() {
+		return value.Undefined, 0, vm.iterResultError(res)
+	}
+	return res, 0, nil
+}
+
+// yieldStarMethod is GetMethod(iter, name) for a yield* step at s: undefined when iter has none, and
+// V8's message about the yield* when it is not callable.
+func (vm *VM) yieldStarMethod(iter value.Value, name string, s errSite) (value.Value, error) {
+	key, err := vm.internPropKey(name)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if !iter.IsObjectLike() {
+		return value.Undefined, nil
+	}
+	m, err := vm.readMember(iter, iter.Ref(), key)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if m == value.Undefined || m == value.Null {
+		return value.Undefined, nil
+	}
+	if !m.IsFunction() {
+		return value.Undefined, vm.notCallableNextError(m, s)
+	}
+	return m, nil
 }
 
 // resumeGenerator drives a SYNC generator one .next() step: it reports done unless the body yielded

@@ -635,7 +635,7 @@ func hostTAfrom(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 				return value.Undefined, cerr
 			}
 			if !it.IsObjectLike() {
-				return value.Undefined, vm.throwType("[Symbol.iterator]() did not return an object")
+				return value.Undefined, vm.iteratorMethodResultError(false)
 			}
 			vals, verr = vm.iteratorToList(it)
 		} else {

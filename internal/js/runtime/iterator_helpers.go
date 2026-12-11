@@ -717,7 +717,7 @@ func hostIterHelperNext(vm *VM, this value.Value, _ []value.Value) (value.Value,
 				return closeInner(cerr)
 			}
 			if !it.IsObjectLike() {
-				return closeInner(vm.throwType("[Symbol.iterator]() did not return an object"))
+				return closeInner(vm.iteratorMethodResultError(false))
 			}
 			itNext, nerr := vm.getMemberRef(it.Ref(), vm.nextKeyRef())
 			if nerr != nil {
@@ -785,8 +785,8 @@ func (vm *VM) getIteratorFlattenable(o value.Value, allowStringPrimitive bool) (
 		if cerr != nil {
 			return value.Undefined, value.Undefined, cerr
 		}
-		if !res.IsObjectLike() {
-			return value.Undefined, value.Undefined, vm.throwType("[Symbol.iterator]() did not return an object")
+		if !res.IsObjectLike() { // V8 names the iterable, not what its method returned
+			return value.Undefined, value.Undefined, vm.throwType(vm.NoSideEffectsToString(o) + " is not iterable")
 		}
 		it = res
 	} // else: no @@iterator — use o itself as the iterator (via its .next).
@@ -1128,14 +1128,14 @@ func (vm *VM) stepWith(iter, next value.Value) (val value.Value, done bool, err 
 		return value.Undefined, false, err
 	}
 	if !next.IsFunction() {
-		return value.Undefined, false, vm.throwType("iterator.next is not a function")
+		return value.Undefined, false, vm.notCallableNextError(next, errSite{})
 	}
 	res, err := vm.Call(next, iter, nil)
 	if err != nil {
 		return value.Undefined, false, err
 	}
 	if !res.IsObjectLike() {
-		return value.Undefined, false, vm.throwType("iterator result is not an object")
+		return value.Undefined, false, vm.iterResultError(res)
 	}
 	d, err := vm.getMemberRef(res.Ref(), vm.doneKeyRef())
 	if err != nil {

@@ -108,6 +108,56 @@ func (vm *VM) markExitFrameBuiltins() error {
 	return nil
 }
 
+// v8StackNames are the builtins V8 names the frame of by Builtins::NameForStackTrace, by path: the
+// frame shows that name alone, whatever the receiver.
+func v8StackNames() map[string]string {
+	names := map[string]string{
+		"String.prototype.indexOf":           "String.indexOf",
+		"String.prototype.toLowerCase":       "String.toLowerCase",
+		"String.prototype.toLocaleLowerCase": "String.toLocaleLowerCase",
+	}
+	for _, t := range dvTypes {
+		for _, verb := range []string{"get", "set"} {
+			path := "DataView.prototype." + verb + t.name
+			names[path] = path
+		}
+	}
+	return names
+}
+
+// nameStackBuiltins notes the names v8StackNames gives builtins, by their host-table entries.
+func (vm *VM) nameStackBuiltins() error {
+	for path, name := range v8StackNames() {
+		fn, err := vm.builtinAt(path)
+		if err != nil {
+			return err
+		}
+		if !fn.IsFunction() {
+			continue
+		}
+		if cell := vm.objInternal(fn.Ref()); vm.builtinFrameCell(cell) {
+			if vm.hostStackNames == nil {
+				vm.hostStackNames = map[uint32]string{}
+			}
+			vm.hostStackNames[vm.readU32(cell, value.FuncTargetOff)] = name
+		}
+	}
+	return nil
+}
+
+// builtinStackName is the name v8StackNames gives the function of builtin frame f.
+func (vm *VM) builtinStackName(f traceFrame) (string, bool) {
+	if f.flags&frameBuiltin == 0 || !f.fnObj.IsFunction() || len(vm.hostStackNames) == 0 {
+		return "", false
+	}
+	cell := vm.objInternal(f.fnObj.Ref())
+	if !vm.builtinFrameCell(cell) {
+		return "", false
+	}
+	name, ok := vm.hostStackNames[vm.readU32(cell, value.FuncTargetOff)]
+	return name, ok
+}
+
 // builtinAt is the function at path as v8ExitFrameBuiltins names it, undefined when there is none.
 func (vm *VM) builtinAt(path string) (value.Value, error) {
 	half, rest, accessor := strings.Cut(path, " ")

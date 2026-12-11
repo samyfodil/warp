@@ -344,6 +344,9 @@ type VM struct {
 	hostFree   []uint32
 	hostYoung  []uint32
 	hostOld    []uint32
+	// hostStackNames are the names V8's Builtins::NameForStackTrace gives some builtins' frames, by
+	// host-table entry (nameStackBuiltins).
+	hostStackNames map[uint32]string
 	// installingBuiltins > 0 while installBuiltins runs: the host functions it makes are the engine's
 	// builtins (FuncFlagBuiltinFrame).
 	installingBuiltins int
@@ -4385,7 +4388,8 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// iterator R[B] using its cached [[NextMethod]] R[B+1] (for resumeNext; throw/return are fetched on
 			// demand). Write the inner result to R[A] and a status to R[A+1] (0 = normal result, 1 =
 			// return-with-no-inner-method: R[A] is the pass-through value to return).
-			res, status, yerr := vm.yieldStarResume(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.getReg(frame, c), vm.getReg(frame, c+1))
+			res, status, yerr := vm.yieldStarResume(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.getReg(frame, c), vm.getReg(frame, c+1),
+				vm.siteAt(curFunc, pc, entry), vm.art.Funcs[curFunc].IsAsync)
 			if yerr != nil {
 				if catch(yerr) {
 					continue
@@ -4477,7 +4481,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			}
 		case bytecode.OpIterNext:
 			// c is the cached [[NextMethod]] register (the for-of path caches it at GetIterator).
-			res, ierr := vm.iterNextCached(vm.getReg(frame, b), vm.getReg(frame, c))
+			res, ierr := vm.iterCallNext(vm.getReg(frame, b), vm.getReg(frame, c), vm.siteAt(curFunc, pc, entry))
 			if ierr != nil {
 				if catch(ierr) {
 					continue
@@ -4497,7 +4501,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpIterStep:
 			// B is the iterator; the Iterator Record's [[NextMethod]] rides at B+1 (OpGetIterator C&2 put it there),
 			// so a `get next` accessor runs once per pattern, not once per element.
-			val, done, ierr := vm.iterBindStep(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.toBoolean(vm.getReg(frame, c)))
+			val, done, ierr := vm.iterBindStepAt(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.toBoolean(vm.getReg(frame, c)), vm.siteAt(curFunc, pc, entry))
 			if ierr != nil {
 				vm.setReg(frame, c, value.Bool(true)) // [[Done]] = true on a step throw, so a wrapping IteratorClose skips the dead iterator
 				if catch(ierr) {
@@ -4508,7 +4512,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			vm.setReg(frame, a, val)
 			vm.setReg(frame, c, value.Bool(done))
 		case bytecode.OpIterToArray:
-			arr, ierr := vm.iterToArray(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.toBoolean(vm.getReg(frame, c)))
+			arr, ierr := vm.iterToArray(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.toBoolean(vm.getReg(frame, c)), vm.siteAt(curFunc, pc, entry))
 			if ierr != nil {
 				vm.setReg(frame, c, value.Bool(true)) // [[Done]] = true on a drain throw too (OpIterStep's rule)
 				if catch(ierr) {
@@ -4548,8 +4552,8 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// AsyncIteratorClose step 6, after the Await of step 3.d: a non-Object innerResult is a TypeError. On a
 			// throw completion the compiler wraps this in a discard handler, so step 4 still wins; `catch` here is
 			// that handler.
-			if !vm.getReg(frame, a).IsObjectLike() {
-				ierr := vm.throwType("iterator return() did not return an object")
+			if r := vm.getReg(frame, a); !r.IsObjectLike() {
+				ierr := vm.iterResultError(r)
 				if catch(ierr) {
 					continue
 				}
@@ -4560,8 +4564,8 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// 7.b: the SETTLED step result must be an Object. The pre-await test the step itself runs only saw the
 			// promise. A throw here is a step failure, not a body completion, so it propagates with `?` and no
 			// IteratorClose, which the for-await close handler's prologue flag already arranges.
-			if !vm.getReg(frame, a).IsObjectLike() {
-				ierr := vm.throwType("iterator result is not an object")
+			if r := vm.getReg(frame, a); !r.IsObjectLike() {
+				ierr := vm.iterResultError(r)
 				if catch(ierr) {
 					continue
 				}

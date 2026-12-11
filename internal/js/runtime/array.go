@@ -177,7 +177,7 @@ func (vm *VM) opAppendSpread(dst, src value.Value, s errSite) error {
 		if err := vm.poll(); err != nil {
 			return err
 		}
-		val, done, err := vm.iterBindStep(iter, next, false) // a built-in iterator's step builds no result
+		val, done, err := vm.iterBindStepAt(iter, next, false, s) // a built-in iterator's step builds no result
 		if err != nil || done {
 			return err
 		}

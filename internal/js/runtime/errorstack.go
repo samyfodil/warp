@@ -434,10 +434,7 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 				return false
 			}
 			if !ok { // the segment's Go-entered root
-				if b, found := vm.enteringBuiltin(frame); found {
-					return emit(b)
-				}
-				return true
+				return vm.emitEnteringBuiltins(frame, emit)
 			}
 			frame, fn, ip, native = caller, cfn, cip, cnative
 		}
@@ -447,11 +444,8 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 	if topRef != 0 && !chain(topRef, top.fn, top.ip, true) {
 		return openTop
 	}
-	if topRef == 0 && vm.directBuiltin() {
-		first = false
-		if !emit(vm.directBuiltinFrame()) {
-			return openTop
-		}
+	if topRef == 0 && !vm.emitDirectBuiltins(func(f traceFrame) bool { first = false; return emit(f) }) {
+		return openTop
 	}
 	exits := vm.parkedExits()
 	segs := vm.stackSegs
