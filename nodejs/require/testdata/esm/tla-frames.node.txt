@@ -1,0 +1,20 @@
+Error: static
+    at k (S:2:44)
+    at async S:3:8
+Error: x
+    at f (F:7:41)
+    at async F:8:12
+Error: y
+    at g (F:9:40)
+    at async F:10:7
+Error: z
+    at h (F:11:44)
+    at async Promise.all (index 0)
+    at async F:12:12
+Error: dynamic
+    at D:2:7
+Error: w
+    at F:13:82
+    at async F:13:12
+Error: top
+    at F:15:12

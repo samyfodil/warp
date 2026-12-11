@@ -23,6 +23,10 @@ func TestRequireESM(t *testing.T)  { nodetest.Check(t, "testdata/esm/require-esm
 func TestESMCycle(t *testing.T)    { nodetest.Check(t, "testdata/esm/cycle.mjs", nil) }
 func TestESMTopLevel(t *testing.T) { nodetest.Check(t, "testdata/esm/tla.mjs", nil) }
 
+// The async frames of a trace taken under top-level await end at the module's frame, never in the
+// loader awaiting the module's evaluation or in an importer.
+func TestESMTopLevelFrames(t *testing.T) { nodetest.Check(t, "testdata/esm/tla-frames.mjs", nil) }
+
 // Module syntax detection: .js files no package.json types are ES modules by their syntax, imported
 // or required, with node's warning (once per package.json) on stderr.
 func TestESMDetect(t *testing.T) { nodetest.CheckProcess(t, "testdata/esm/typeless.mjs", false) }
