@@ -18,6 +18,10 @@ class Sub extends EventEmitter {}
 const s = new Sub();
 s.on('x', function () { at('emit sub'); });
 s.emit('x');
+const holder = {};
+e.on('builtin', Error.captureStackTrace);
+(function viaBuiltin() { e.emit('builtin', holder); })();
+print('emit builtin', internal(holder.stack), holder.stack.includes('at viaBuiltin'));
 e.on('boom', () => { throw new Error('listener'); });
 try {
   e.emit('boom');

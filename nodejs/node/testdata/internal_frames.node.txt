@@ -2,6 +2,7 @@ emit one at EventEmitter.emit (node:events:507:28)
 emit each 1 at EventEmitter.emit (node:events:519:35)
 emit each 2 at EventEmitter.emit (node:events:519:35)
 emit sub at Sub.emit (node:events:507:28)
+emit builtin at EventEmitter.emit (node:events:507:28) true
 emit throw at EventEmitter.emit (node:events:507:28)
 tick 0 at process.processTicksAndRejections (node:internal/process/task_queues:85:11)
 tick 1 at process.processTicksAndRejections (node:internal/process/task_queues:89:21)
