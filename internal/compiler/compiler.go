@@ -8758,6 +8758,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			return arr
 		}
 		base := fc.top
+		fc.stmtTaken() // V8 creates the literal before its elements
 		for _, el := range n.Elems {
 			if el == nil { // an elision — a true hole (read as undefined, skipped by HasProperty/enumeration)
 				rh := fc.pushTemp()

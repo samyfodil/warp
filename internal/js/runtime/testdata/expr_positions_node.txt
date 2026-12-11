@@ -36,41 +36,46 @@ multiLineTmpl: at Object.toString 16:71 < at multiLineTmpl 61:7
 tmplToString: at Object.toString 65:65 < at tmplToString 65:46
 tmplCall: at f 66:39 < at tmplCall 66:75
 tmplValueOf: at [Symbol.toPrimitive] 67:76 < at tmplValueOf 67:45
-tagged: at tag 68:38 < at tagged 69:31
-taggedMulti: at tag 68:38 < at taggedMulti 71:13
-taggedArrow: at Object.valueOf 16:33 < at <anon>:74:53 < at taggedArrow 74:57
-objVar: at Object.toString 16:71 < at objVar 75:74
-objLitVar: at Object.toString 16:71 < at objLitVar 76:70
-objLitTail: at Object.toString 16:71 < at objLitTail 77:85
-objMethod: at Object.toString 78:61 < at objMethod 78:42
-objAsyncMethod: at Object.toString 79:81 < at objAsyncMethod 79:62
-objArrow: at Object.toString 80:72 < at objArrow 80:94
-objFnExpr: at Object.toString 81:72 < at objFnExpr 81:93
-objGetter: at Object.toString 82:84 < at objGetter 82:65
-objConstAfter: at objConstAfter 83:101
-objComputed: at objComputed 84:85
-objSpread: at Object.toString 85:66 < at objSpread 85:47
-objClass: at Object.toString 86:73 < at objClass 86:54
-parenStmt: at Object.valueOf 16:33 < at parenStmt 87:49
-cond: at Object.valueOf 16:33 < at cond 88:56
-ifCmp: at Object.valueOf 16:33 < at ifCmp 89:34
-whileCmp: at Object.valueOf 16:33 < at whileCmp 90:62
-forCmp: at Object.valueOf 16:33 < at forCmp 91:47
-concatCall: at Object.toString 16:71 < at String.concat < at concatCall 92:42
-stringCall: at Object.toString 16:71 < at String < at stringCall 93:38
-newM: at M.set 94:41 < at new Map < at new M 94:1 < at newM 95:25
-newM2: at M2.set 96:73 < at new Map < at new M2 96:42 < at newM2 97:26
-newS: at S.add 98:38 < at new Set < at new S 98:1 < at newS 99:25
-newK: at K.set 100:51 < at new Map < at new K 100:13 < at newK 101:25
-newF: at new F 103:58 < at newF 104:26
-newMArgs: at M.set 94:41 < at new Map < at new M 94:1 < at newMArgs 107:5
-spreadFinal: at get value 111:101 < at spreadFinal 114:32
-spreadNonFinal: at get value 111:101 < at spreadNonFinal 115:43
-spreadTwo: at get value 111:101 < at spreadTwo 116:43
-spreadNew: at get value 111:101 < at spreadNew 117:30
-spreadNewNonFinal: at get value 111:101 < at spreadNewNonFinal 118:51
-spreadSuper: at get value 111:101 < at new C0 119:94 < at spreadSuper 119:125
-spreadMethod: at get value 111:101 < at spreadMethod 120:57
+tmplArray: at Object.toString 16:71 < at tmplArray 68:43
+tmplArrayTail: at Object.toString 16:71 < at tmplArrayTail 69:64
+tmplParen: at Object.toString 16:71 < at tmplParen 70:45
+tmplNullish: at Object.toString 16:71 < at tmplNullish 71:66
+tmplCond: at Object.toString 16:71 < at tmplCond 72:65
+tagged: at tag 73:38 < at tagged 74:31
+taggedMulti: at tag 73:38 < at taggedMulti 76:13
+taggedArrow: at Object.valueOf 16:33 < at <anon>:79:53 < at taggedArrow 79:57
+objVar: at Object.toString 16:71 < at objVar 80:74
+objLitVar: at Object.toString 16:71 < at objLitVar 81:70
+objLitTail: at Object.toString 16:71 < at objLitTail 82:85
+objMethod: at Object.toString 83:61 < at objMethod 83:42
+objAsyncMethod: at Object.toString 84:81 < at objAsyncMethod 84:62
+objArrow: at Object.toString 85:72 < at objArrow 85:94
+objFnExpr: at Object.toString 86:72 < at objFnExpr 86:93
+objGetter: at Object.toString 87:84 < at objGetter 87:65
+objConstAfter: at objConstAfter 88:101
+objComputed: at objComputed 89:85
+objSpread: at Object.toString 90:66 < at objSpread 90:47
+objClass: at Object.toString 91:73 < at objClass 91:54
+parenStmt: at Object.valueOf 16:33 < at parenStmt 92:49
+cond: at Object.valueOf 16:33 < at cond 93:56
+ifCmp: at Object.valueOf 16:33 < at ifCmp 94:34
+whileCmp: at Object.valueOf 16:33 < at whileCmp 95:62
+forCmp: at Object.valueOf 16:33 < at forCmp 96:47
+concatCall: at Object.toString 16:71 < at String.concat < at concatCall 97:42
+stringCall: at Object.toString 16:71 < at String < at stringCall 98:38
+newM: at M.set 99:41 < at new Map < at new M 99:1 < at newM 100:25
+newM2: at M2.set 101:73 < at new Map < at new M2 101:42 < at newM2 102:26
+newS: at S.add 103:38 < at new Set < at new S 103:1 < at newS 104:25
+newK: at K.set 105:51 < at new Map < at new K 105:13 < at newK 106:25
+newF: at new F 108:58 < at newF 109:26
+newMArgs: at M.set 99:41 < at new Map < at new M 99:1 < at newMArgs 112:5
+spreadFinal: at get value 116:101 < at spreadFinal 119:32
+spreadNonFinal: at get value 116:101 < at spreadNonFinal 120:43
+spreadTwo: at get value 116:101 < at spreadTwo 121:43
+spreadNew: at get value 116:101 < at spreadNew 122:30
+spreadNewNonFinal: at get value 116:101 < at spreadNewNonFinal 123:51
+spreadSuper: at get value 116:101 < at new C0 124:94 < at spreadSuper 124:125
+spreadMethod: at get value 116:101 < at spreadMethod 125:57
 add: at Object.valueOf 16:33 < at add 18:33
 addStr: at Object.valueOf 16:33 < at addStr 19:53
 sub: at Object.valueOf 16:33 < at sub 20:33
@@ -109,38 +114,43 @@ multiLineTmpl: at Object.toString 16:71 < at multiLineTmpl 61:7
 tmplToString: at Object.toString 65:65 < at tmplToString 65:46
 tmplCall: at f 66:39 < at tmplCall 66:75
 tmplValueOf: at [Symbol.toPrimitive] 67:76 < at tmplValueOf 67:45
-tagged: at tag 68:38 < at tagged 69:31
-taggedMulti: at tag 68:38 < at taggedMulti 71:13
-taggedArrow: at Object.valueOf 16:33 < at <anon>:74:53 < at taggedArrow 74:57
-objVar: at Object.toString 16:71 < at objVar 75:74
-objLitVar: at Object.toString 16:71 < at objLitVar 76:70
-objLitTail: at Object.toString 16:71 < at objLitTail 77:85
-objMethod: at Object.toString 78:61 < at objMethod 78:42
-objAsyncMethod: at Object.toString 79:81 < at objAsyncMethod 79:62
-objArrow: at Object.toString 80:72 < at objArrow 80:94
-objFnExpr: at Object.toString 81:72 < at objFnExpr 81:93
-objGetter: at Object.toString 82:84 < at objGetter 82:65
-objConstAfter: at objConstAfter 83:101
-objComputed: at objComputed 84:85
-objSpread: at Object.toString 85:66 < at objSpread 85:47
-objClass: at Object.toString 86:73 < at objClass 86:54
-parenStmt: at Object.valueOf 16:33 < at parenStmt 87:49
-cond: at Object.valueOf 16:33 < at cond 88:56
-ifCmp: at Object.valueOf 16:33 < at ifCmp 89:34
-whileCmp: at Object.valueOf 16:33 < at whileCmp 90:62
-forCmp: at Object.valueOf 16:33 < at forCmp 91:47
-concatCall: at Object.toString 16:71 < at String.concat < at concatCall 92:42
-stringCall: at Object.toString 16:71 < at String < at stringCall 93:38
-newM: at M.set 94:41 < at new Map < at new M 94:1 < at newM 95:25
-newM2: at M2.set 96:73 < at new Map < at new M2 96:42 < at newM2 97:26
-newS: at S.add 98:38 < at new Set < at new S 98:1 < at newS 99:25
-newK: at K.set 100:51 < at new Map < at new K 100:13 < at newK 101:25
-newF: at new F 103:58 < at newF 104:26
-newMArgs: at M.set 94:41 < at new Map < at new M 94:1 < at newMArgs 107:5
-spreadFinal: at get value 111:101 < at spreadFinal 114:32
-spreadNonFinal: at get value 111:101 < at spreadNonFinal 115:43
-spreadTwo: at get value 111:101 < at spreadTwo 116:43
-spreadNew: at get value 111:101 < at spreadNew 117:30
-spreadNewNonFinal: at get value 111:101 < at spreadNewNonFinal 118:51
-spreadSuper: at get value 111:101 < at new C0 119:94 < at spreadSuper 119:125
-spreadMethod: at get value 111:101 < at spreadMethod 120:57
+tmplArray: at Object.toString 16:71 < at tmplArray 68:43
+tmplArrayTail: at Object.toString 16:71 < at tmplArrayTail 69:64
+tmplParen: at Object.toString 16:71 < at tmplParen 70:45
+tmplNullish: at Object.toString 16:71 < at tmplNullish 71:66
+tmplCond: at Object.toString 16:71 < at tmplCond 72:65
+tagged: at tag 73:38 < at tagged 74:31
+taggedMulti: at tag 73:38 < at taggedMulti 76:13
+taggedArrow: at Object.valueOf 16:33 < at <anon>:79:53 < at taggedArrow 79:57
+objVar: at Object.toString 16:71 < at objVar 80:74
+objLitVar: at Object.toString 16:71 < at objLitVar 81:70
+objLitTail: at Object.toString 16:71 < at objLitTail 82:85
+objMethod: at Object.toString 83:61 < at objMethod 83:42
+objAsyncMethod: at Object.toString 84:81 < at objAsyncMethod 84:62
+objArrow: at Object.toString 85:72 < at objArrow 85:94
+objFnExpr: at Object.toString 86:72 < at objFnExpr 86:93
+objGetter: at Object.toString 87:84 < at objGetter 87:65
+objConstAfter: at objConstAfter 88:101
+objComputed: at objComputed 89:85
+objSpread: at Object.toString 90:66 < at objSpread 90:47
+objClass: at Object.toString 91:73 < at objClass 91:54
+parenStmt: at Object.valueOf 16:33 < at parenStmt 92:49
+cond: at Object.valueOf 16:33 < at cond 93:56
+ifCmp: at Object.valueOf 16:33 < at ifCmp 94:34
+whileCmp: at Object.valueOf 16:33 < at whileCmp 95:62
+forCmp: at Object.valueOf 16:33 < at forCmp 96:47
+concatCall: at Object.toString 16:71 < at String.concat < at concatCall 97:42
+stringCall: at Object.toString 16:71 < at String < at stringCall 98:38
+newM: at M.set 99:41 < at new Map < at new M 99:1 < at newM 100:25
+newM2: at M2.set 101:73 < at new Map < at new M2 101:42 < at newM2 102:26
+newS: at S.add 103:38 < at new Set < at new S 103:1 < at newS 104:25
+newK: at K.set 105:51 < at new Map < at new K 105:13 < at newK 106:25
+newF: at new F 108:58 < at newF 109:26
+newMArgs: at M.set 99:41 < at new Map < at new M 99:1 < at newMArgs 112:5
+spreadFinal: at get value 116:101 < at spreadFinal 119:32
+spreadNonFinal: at get value 116:101 < at spreadNonFinal 120:43
+spreadTwo: at get value 116:101 < at spreadTwo 121:43
+spreadNew: at get value 116:101 < at spreadNew 122:30
+spreadNewNonFinal: at get value 116:101 < at spreadNewNonFinal 123:51
+spreadSuper: at get value 116:101 < at new C0 124:94 < at spreadSuper 124:125
+spreadMethod: at get value 116:101 < at spreadMethod 125:57

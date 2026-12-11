@@ -65,6 +65,11 @@ function multiLineTmpl() {
 function tmplToString() { try { return `x${{ toString() { throw new Error('tc'); } }}y`; } catch (e) { return e.stack; } }
 function tmplCall() { const f = () => new Error('call').stack; return `x${f()}y`; }
 function tmplValueOf() { try { return `x${{ [Symbol.toPrimitive]() { throw new Error('tp'); } }}`; } catch (e) { return e.stack; } }
+function tmplArray() { try { return `${[  bad]}`; } catch (e) { return e.stack; } }
+function tmplArrayTail() { try { const o = bad; return `a${[1, o]}b`; } catch (e) { return e.stack; } }
+function tmplParen() { try { const o = bad; return `${(  o)}`; } catch (e) { return e.stack; } }
+function tmplNullish() { try { const o = bad; return `${o.x ??   o}`; } catch (e) { return e.stack; } }
+function tmplCond() { try { const o = bad; return `${o.x ? 1 :  o}`; } catch (e) { return e.stack; } }
 function tag(strs, ...vals) { return new Error('t').stack; }
 function tagged() { return tag`a${1}b`; }
 function taggedMulti() {
@@ -121,7 +126,8 @@ function spreadMethod() { const o = { m() {} }; try { o.m(...iterVal); } catch (
 function driver(f) { return f(); }
 const cases = [add, addStr, sub, lt, eq, neq, neg, plus, bitNot, pow, shl, inc, preInc, nested, nestedLeft, multiLine,
   instOf, inOp, addAssign, compoundSpaced, compoundMember, compoundParen, compoundExpr, namedSet, keyedSet, key, keySet,
-  tmplVar, tmplAfterCall, tmplMember, tmplTwo, tmplConstLast, tmplLen, tmplLenSeg, multiLineTmpl, tmplToString, tmplCall, tmplValueOf, tagged,
+  tmplVar, tmplAfterCall, tmplMember, tmplTwo, tmplConstLast, tmplLen, tmplLenSeg, multiLineTmpl, tmplToString, tmplCall, tmplValueOf,
+  tmplArray, tmplArrayTail, tmplParen, tmplNullish, tmplCond, tagged,
   taggedMulti, taggedArrow, objVar, objLitVar, objLitTail, objMethod, objAsyncMethod, objArrow, objFnExpr, objGetter,
   objConstAfter, objComputed, objSpread, objClass, parenStmt, cond, ifCmp, whileCmp, forCmp, concatCall, stringCall,
   newM, newM2, newS, newK, newF, newMArgs, spreadFinal, spreadNonFinal, spreadTwo, spreadNew, spreadNewNonFinal,
