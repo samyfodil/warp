@@ -16,6 +16,25 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
+// collectForRoom runs a full collection for a kernel the arena had no room for, as V8 collects and
+// retries a failed allocation, when the kernel's builtin is the only host call holding collection
+// off. A kernel at state 0 runs again from its beginning and holds nothing but its operands, which
+// are roots for the collection. Without it a large cell failed whenever the garbage that could make
+// room had not yet reached the collection's trigger.
+func (vm *VM) collectForRoom(operands []value.Value) bool {
+	if vm.hostCallDepth != vm.hostLifted+1 || vm.gcHold != 0 {
+		return false
+	}
+	held := len(vm.closeRoots)
+	vm.closeRoots = append(vm.closeRoots, operands...)
+	full := vm.gcFull
+	vm.gcFull = true
+	vm.collect()
+	vm.gcFull = full
+	vm.closeRoots = vm.closeRoots[:held]
+	return true
+}
+
 // core is a jitcore builtin's host function on an architecture jitcore has machine code for (docs/80):
 // it runs kernel k on this and args and answers what the machine code answers. It throws what the
 // machine code raises, and runs it again once it has made the room or converted the operand the
@@ -111,7 +130,11 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			return value.Undefined, &ThrownError{Value: mustError(vm, rs.Exc, msg)}
 		case coreout.OutRoom:
 			var err error
-			if room, err = vm.mem.RoomAgain(uintptr(vm.mem.ReadUint64(mem.HdrCoreArgs)), start, room); err != nil {
+			room, err = vm.mem.RoomAgain(uintptr(vm.mem.ReadUint64(mem.HdrCoreArgs)), start, room)
+			if err != nil && state == 0 && vm.collectForRoom(region) {
+				err = vm.mem.Room(room)
+			}
+			if err != nil {
 				return value.Undefined, err
 			}
 		case coreout.OutPoll:

@@ -577,9 +577,9 @@ func (m *Memory) setTrigger(liveBefore, liveAfter uintptr, minor bool) {
 	// So a FUTILE collection buys headroom: the next pressure-triggered collect waits until the heap
 	// has grown by cap/16 beyond what this sweep left live.
 	//
-	// The back-off keys on futility, not on how much is live: nothing in the VM collects-and-retries
-	// when Alloc fails (mem is JS-agnostic and cannot find the roots), so the watermark doubles as the
-	// safety net. A large live set that still churns keeps collecting; only a sweep that reclaimed
+	// The back-off keys on futility, not on how much is live: the VM collects-and-retries only a
+	// kernel's request for room, never a failed Alloc (mem is JS-agnostic and cannot find the roots),
+	// so the watermark doubles as the safety net. A large live set that still churns keeps collecting; only a sweep that reclaimed
 	// almost nothing, where collecting again cannot help, backs off.
 	freed := uintptr(0)
 	if liveBefore > liveAfter {
