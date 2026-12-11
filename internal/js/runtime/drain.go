@@ -94,8 +94,8 @@ func (vm *VM) drainJobs(arena []byte, st *jitcore.DrainState) uint64 {
 // job at its head is one machine code does not run. A job machine code hands back part-done is
 // finished here, as runReaction would finish it.
 func (vm *VM) drainNative() (bool, error) {
-	prevCtx := vm.ContinuationData()
-	defer vm.SetContinuationData(prevCtx)
+	prevCtx, prevJob := vm.ContinuationData(), vm.curJob
+	defer vm.leaveDrain(prevCtx, prevJob)
 	if s := vm.handlerStack(); vm.holdHandlers() {
 		defer vm.mem.Unpin(mem.Ref(s))
 	}
@@ -107,6 +107,7 @@ func (vm *VM) drainNative() (bool, error) {
 	st := vm.drainState()
 	defer vm.putDrainState()
 	for {
+		vm.curJob = jobInNative
 		arena := vm.mem.Bytes()
 		load.NoteGoroutine(arena)
 		st.Then, st.ThenKey = vm.protectedThen(), uint64(vm.thenKey)
@@ -122,12 +123,19 @@ func (vm *VM) drainNative() (bool, error) {
 		case jitcore.DrainSkipped:
 			return false, nil
 		}
+		vm.curJob = uint32(r)
 		err := vm.finishDrained(uint32(r), st, r>>32 == jitcore.DrainExited)
 		vm.clearKeptObjects()
 		if err != nil || !vm.drainUnwatched() {
 			return vm.jobHead() == 0, err
 		}
 	}
+}
+
+// leaveDrain is drainNative's exit: the continuation data and the running job are the caller's again.
+func (vm *VM) leaveDrain(prevCtx value.Value, prevJob uint32) {
+	vm.SetContinuationData(prevCtx)
+	vm.curJob = prevJob
 }
 
 // finishDrained finishes the job react that DrainJobs took off the queue and handed back: an exited

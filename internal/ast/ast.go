@@ -302,6 +302,7 @@ type FuncLit struct {
 // AwaitExpr is `await Arg` inside an async function.
 type AwaitExpr struct {
 	Arg Expr
+	Pos Pos // the await keyword's, where a frame parked on it is
 }
 
 // YieldExpr is `yield Arg` (Delegate=false) or `yield* Arg` (Delegate=true). Arg is nil

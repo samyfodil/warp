@@ -198,6 +198,12 @@ const (
 	hostTraitMapSet
 	hostTraitSetAdd
 	hostTraitPromiseResolve
+	// A promise's resolving functions and the combinators' element functions, which an async stack
+	// trace follows (asyncStep).
+	hostTraitResolveCapability
+	hostTraitRejectCapability
+	hostTraitAggElement
+	hostTraitAnyElement
 )
 
 // returnThisFns are the builtins whose answer is their receiver.
@@ -228,6 +234,14 @@ func hostTraitOf(fn HostFunc) uint8 {
 		return hostTraitSetAdd
 	case reflect.ValueOf(hostPromiseResolveStatic).Pointer():
 		return hostTraitPromiseResolve
+	case reflect.ValueOf(hostResolveCapability).Pointer():
+		return hostTraitResolveCapability
+	case reflect.ValueOf(hostRejectCapability).Pointer():
+		return hostTraitRejectCapability
+	case reflect.ValueOf(hostAggElement).Pointer():
+		return hostTraitAggElement
+	case reflect.ValueOf(hostAnyElement).Pointer():
+		return hostTraitAnyElement
 	}
 	return hostTraitNone
 }

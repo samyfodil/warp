@@ -4238,7 +4238,9 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		restoreEach()
 		if n.Await { // rec = await iter.next() — unwraps an async iterator's promise (no-op for a sync one)
 			awaited := fc.pushTemp()
+			restoreAwait := fc.markPoint(n.EachPos) // where V8 puts the frame parked on it
 			fc.e.Emit(bytecode.OpYield, awaited, result, 1)
+			restoreAwait()
 			// Step 7.c re-tests the SETTLED value. OpIterNext already ran the same test, but on what
 			// next() returned — a promise, which is an Object — so `next: async () => 5` sailed through
 			// it. Reading done/value off the primitive 5 then gave undefined, undefined is falsy, and the
@@ -9253,9 +9255,11 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// await e (in an async function): suspend exactly like `yield e` (OpYield parks the heap
 		// frame). The driver (vm.advanceAsync) wraps e in a promise and resumes here with the
 		// fulfillment value; a rejection with no surrounding try rejects the async result promise.
-		dst := fc.pushTemp()                     // receives the awaited (fulfillment) value
-		src := fc.compileExpr(n.Arg)             // the awaited operand → dst+1
+		dst := fc.pushTemp()         // receives the awaited (fulfillment) value
+		src := fc.compileExpr(n.Arg) // the awaited operand → dst+1
+		restore := fc.markPoint(n.Pos)
 		fc.e.Emit(bytecode.OpYield, dst, src, 1) // C=1 marks this suspend as `await` (vs `yield`)
+		restore()
 		fc.popTo(dst + 1)
 		return dst
 

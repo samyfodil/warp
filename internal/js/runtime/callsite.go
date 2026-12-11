@@ -332,9 +332,18 @@ func callSiteMethodTable() map[string]func(vm *VM, f traceFrame) (value.Value, e
 		"isConstructor": func(_ *VM, f traceFrame) (value.Value, error) {
 			return value.Bool(f.flags&frameConstruct != 0), nil
 		},
-		"isAsync":         func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
-		"isPromiseAll":    func(*VM, traceFrame) (value.Value, error) { return value.False, nil },
-		"getPromiseIndex": func(*VM, traceFrame) (value.Value, error) { return value.Null, nil },
+		"isAsync": func(_ *VM, f traceFrame) (value.Value, error) {
+			return value.Bool(f.flags&frameAsync != 0), nil
+		},
+		"isPromiseAll": func(vm *VM, f traceFrame) (value.Value, error) {
+			return value.Bool(vm.combinatorName(f) == "all"), nil
+		},
+		"getPromiseIndex": func(vm *VM, f traceFrame) (value.Value, error) {
+			if vm.combinatorName(f) == "" {
+				return value.Null, nil
+			}
+			return value.Number(float64(f.ip)), nil
+		},
 		"toString": func(vm *VM, f traceFrame) (value.Value, error) {
 			return vm.allocStr(vm.renderFrame(f))
 		},

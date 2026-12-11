@@ -522,7 +522,7 @@ func (self *_parser) parseUnaryExpression() ast.Expr {
 				self.error(idx, "Illegal await-expression in formal parameters of async function")
 			}
 			operand := self.parseUnaryExpression()
-			return &ast.AwaitExpr{Arg: operand}
+			return &ast.AwaitExpr{Arg: operand, Pos: ast.Pos(idx)}
 		}
 	}
 	return self.parseUpdateExpression()

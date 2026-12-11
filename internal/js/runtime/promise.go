@@ -475,9 +475,10 @@ func (vm *VM) runReaction(react uint32) error {
 	// derived/result promise, its async frame) for the duration; see the liveReacts field comment for
 	// the failure this prevents.
 	vm.liveReacts = append(vm.liveReacts, react)
-	prevCtx := vm.ContinuationData()
+	prevCtx, prevJob := vm.ContinuationData(), vm.curJob
 	vm.SetContinuationData(vm.readCellValue(react, value.ReactCtxOff))
-	defer vm.leaveReaction(prevCtx)
+	vm.curJob = react
+	defer vm.leaveReaction(prevCtx, prevJob)
 	if vm.promiseHooksOn {
 		var hooked value.Value
 		switch vm.readU32(react, value.ReactKindOff) {
@@ -494,11 +495,12 @@ func (vm *VM) runReaction(react uint32) error {
 	return vm.reactionJob(react)
 }
 
-// leaveReaction is runReaction's exit: the record is no longer rooted, and the continuation data is
-// the caller's again.
-func (vm *VM) leaveReaction(prevCtx value.Value) {
+// leaveReaction is runReaction's exit: the record is no longer rooted, and the continuation data and
+// the running job are the caller's again.
+func (vm *VM) leaveReaction(prevCtx value.Value, prevJob uint32) {
 	vm.liveReacts = vm.liveReacts[:len(vm.liveReacts)-1]
 	vm.SetContinuationData(prevCtx)
+	vm.curJob = prevJob
 }
 
 // reactionJob is runReaction's job proper. It holds the job's many returns and runReaction the

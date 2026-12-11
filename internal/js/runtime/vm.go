@@ -620,6 +620,9 @@ type VM struct {
 	liveReacts    []uint32
 	livePromCells []uint32
 	drains        []*jitcore.DrainState
+	// curJob is the reaction record of the job running (currentJob), jobInNative while machine code
+	// drains the queue.
+	curJob uint32
 
 	// drainStates holds a DrainState for each depth of native drains (drainState), drainDepth the
 	// depth in use: a drain reuses its depth's state instead of making one, which drains keeps.

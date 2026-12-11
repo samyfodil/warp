@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -545,12 +546,14 @@ func (vm *VM) ownDataValue(objRef uint32, name string) (value.Value, bool) {
 // constructorOpt, skipTo the function object) every frame up to and including the innermost
 // activation of that function is dropped first — all of them when it is not on the stack, as in V8.
 //
+// The running job's async frames follow the stack's (captureAsync), while there is room.
+//
 // openTop is walkStack's open top frame, and only when that frame is frames[0].
 func (vm *VM) captureTrace(limit int, skipTo uint32, hasSkip bool) (frames []traceFrame, openTop mem.Ref) {
 	skipping := hasSkip
 	walked, topKept := 0, false
 	var strict uint32
-	openTop = vm.walkStack(func(f traceFrame) bool {
+	emit := func(f traceFrame) bool {
 		walked++
 		if skipping {
 			if f.fnObj.IsFunction() && f.fnObj.Ref() == skipTo {
@@ -571,7 +574,11 @@ func (vm *VM) captureTrace(limit int, skipTo uint32, hasSkip bool) (frames []tra
 		f.flags |= strict
 		frames = append(frames, f)
 		return true
-	})
+	}
+	openTop = vm.walkStack(emit)
+	if len(frames) < limit {
+		vm.captureAsync(emit)
+	}
 	if skipping {
 		frames = nil
 	}
@@ -619,15 +626,23 @@ func (vm *VM) renderFrames(frames []traceFrame) string {
 }
 
 // renderFrame is one frame of a stack as V8's SerializeJSStackFrame writes it: "name (file:line:col)",
-// or "file:line:col" for top-level and anonymous code; an eval's origin leads its location.
+// or "file:line:col" for top-level and anonymous code; an eval's origin leads its location. An async
+// frame's line starts "async ", and a promise combinator's is "async Promise.all (index 1)".
 func (vm *VM) renderFrame(f traceFrame) string {
+	var prefix string
+	if f.flags&frameAsync != 0 {
+		prefix = "async "
+		if c := vm.combinatorName(f); c != "" {
+			return prefix + "Promise." + c + " (index " + strconv.Itoa(int(f.ip)) + ")"
+		}
+	}
 	sf := vm.frameInfo(f)
 	loc := vm.frameLocation(f, sf)
 	name := vm.frameName(f)
 	if name == "" {
-		return loc
+		return prefix + loc
 	}
-	return name + " (" + loc + ")"
+	return prefix + name + " (" + loc + ")"
 }
 
 // CurrentStack is the current call stack, innermost first, at most limit frames of it (V8's

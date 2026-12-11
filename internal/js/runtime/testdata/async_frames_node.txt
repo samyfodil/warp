@@ -1,0 +1,107 @@
+chain:
+at c (:6:40)
+at async b (:7:22)
+at async a (:8:22)
+at async main (:50:11)
+sync-throw:
+at syncC (:9:32)
+at syncB (:10:32)
+at main (:50:17)
+all:
+at slow (:11:59)
+at async Promise.all (index 1)
+at async all (:12:24)
+at async main (:50:11)
+allSettled:
+at slow (:11:59)
+at async Promise.allSettled (index 0)
+at async allSettled (:13:41)
+at async main (:50:11)
+any:
+at slow (:11:59)
+at async Promise.any (index 0)
+at async any (:14:24)
+at async main (:50:11)
+race:
+at c (:6:40)
+at async race (:15:25)
+at async main (:50:11)
+inAll:
+at c (:6:40)
+at async :16:63
+at async Promise.all (index 1)
+at async inAll (:16:26)
+at async main (:50:11)
+then:
+at :17:75
+at async thenHandler (:17:32)
+at async main (:50:11)
+thenable:
+at c (:6:40)
+at async thenable (:18:29)
+at async main (:50:11)
+syncThen:
+at c (:6:40)
+caught:
+at c (:6:40)
+at async caught (:21:33)
+at async main (:50:11)
+rethrowNew:
+at rethrowNew (:22:64)
+at async main (:50:11)
+method:
+at c (:6:40)
+at async K.m (:24:23)
+at async main (:50:11)
+static:
+at c (:6:40)
+at async K.s (:24:55)
+at async main (:50:11)
+super:
+at c (:6:40)
+at async D.m (:24:23)
+at async D.m (:25:33)
+at async main (:50:11)
+obj:
+at c (:6:40)
+at async Object.m (:26:25)
+at async main (:50:11)
+objArrow:
+at c (:6:40)
+at async Object.f (:26:56)
+at async main (:50:11)
+arrow:
+at c (:6:40)
+at async arrow (:27:29)
+at async main (:50:11)
+anon:
+at c (:6:40)
+at async :49:35
+at async main (:50:11)
+forAwait:
+at c (:6:40)
+at async g (:28:23)
+at async forAwait (:29:46)
+at async main (:50:11)
+genNext:
+at g2 (:30:42)
+at async genNext (:31:28)
+at async main (:50:11)
+deep:
+at deep (:32:59)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+at async deep (:32:77)
+created:
+at created (:23:47)
+at async main (:52:19)
+captured:
+at async capturedSkip (:35:43)
+at async main (:53:34)
+sites: false,false,,sites,40 true,true,0,all, true,false,,sitesAll,42 true,false,,main,54
