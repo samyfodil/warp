@@ -678,65 +678,25 @@ func hostThrowTypeError(vm *VM, _ value.Value, _ []value.Value) (value.Value, er
 	return value.Undefined, vm.throwType("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
 }
 
-// findActiveFrame walks the active frame chain and returns the topmost frame whose running function
-// is fnVal, or ok=false if fnVal is not currently executing. Used by the legacy .caller/.arguments
-// getters.
-//
-// The chain has TWO possible heads. vm.activeFrame is bytecode-dispatch bookkeeping, updated at each
-// dispatch frame transition; the NATIVE driver never touches it (doing so would put a write on every
-// call transition of the hot path for a legacy web-compat feature). What the native side does
-// maintain — in machine code, for free — is HdrCurrent, the same {frame, funcIdx} pair. So when a
-// lowered activation is on the stack, seed the walk from there instead.
-//
-// Without this a natively-running function is simply invisible to the walk, and .caller returns
-// null. That reads as "no caller", but `fn.caller === undefined` is FALSE for null, so the standard
-// legacy-feature-detection idiom (`arguments.callee.caller === undefined ? ... : caller(...)`) takes
-// the wrong branch and calls null.
-//
-// Gated on useNative, not on loweredDepth alone: the EMULATOR also bumps loweredDepth but never
-// publishes HdrCurrent, so its value would be stale there.
-func (vm *VM) findActiveFrame(fnVal value.Value) (mem.Ref, bool) {
-	if frame, fn, ok := vm.activeChainHead(); ok {
-		return vm.walkActiveChain(frame, fn, fnVal)
-	}
-	return 0, false
+// activationOf reports whether walked frame f is an activation of function object fn. Closures of one
+// function share its code, so it is the function object the activation runs with that tells them
+// apart: every activation of a sloppy function, the only kind with a legacy caller and arguments,
+// has one.
+func activationOf(f traceFrame, fn value.Value) bool {
+	return f.fn&hostFrameBit == 0 && f.fnObj.IsFunction() && f.fnObj.Ref() == fn.Ref()
 }
 
-// activeChainHead picks the head of the active frame chain: the native driver's HdrCurrent when a
-// lowered activation is running, else the bytecode dispatcher's activeFrame.
-func (vm *VM) activeChainHead() (mem.Ref, uint32, bool) {
-	vm.flushHost()
-	if vm.useNative && vm.loweredDepth > vm.activeLowered {
-		if cur := vm.mem.ReadUint64(mem.HdrCurrent); cur != 0 {
-			// HdrCurrent's high word is the FLAT function id, which is exactly the ref a function
-			// value's target holds — so the walk compares them directly.
-			return mem.Ref(uint32(cur)), uint32(cur >> 32), true
+// activationFrame is the frame of the innermost activation of function object fn on the stack, 0 when
+// it is not running or runs in another's frame (inlined).
+func (vm *VM) activationFrame(fn value.Value) (frame mem.Ref) {
+	vm.walkStack(func(f traceFrame) bool {
+		if activationOf(f, fn) {
+			frame = f.frame
+			return false
 		}
-	}
-	if vm.activeFrame == 0 {
-		return 0, 0, false
-	}
-	return vm.activeFrame, vm.activeFunc, true
-}
-
-// walkActiveChain is findActiveFrame's walk from (frame, fn). Closures of one function share its code
-// (target), so an activation is fnVal's only when its running-function slot holds fnVal: every
-// activation of a sloppy function, the only kind with a legacy caller and arguments, writes it.
-func (vm *VM) walkActiveChain(frame mem.Ref, fn uint32, fnVal value.Value) (mem.Ref, bool) {
-	target := vm.readU32(vm.objInternal(fnVal.Ref()), value.FuncTargetOff)
-	for frame != 0 {
-		if fn == target {
-			if running := vm.readFuncObj(frame, vm.protoRef(fn).NumRegs); running.IsFunction() && running.Ref() == fnVal.Ref() {
-				return frame, true
-			}
-		}
-		caller, retFunc := vm.legacyCallRecord(frame, fn)
-		if retFunc == shared.SentinelFunc {
-			return 0, false // a Go-entered native frame: the chain ends at the host boundary
-		}
-		frame, fn = caller, retFunc
-	}
-	return 0, false
+		return true
+	})
+	return frame
 }
 
 // nativeActivation reports whether frame is a lowered activation, whose registers live in visa
@@ -757,45 +717,35 @@ func (vm *VM) nativeActivation(frame mem.Ref) bool {
 	return found || !ok
 }
 
-// legacyCallRecord is the (caller frame, caller function) pair of fn's activation at frame, for the
-// legacy caller walk. A native activation that a bytecode frame called in-loop (callNativeInLoop) is
-// a Go-entered root, so its record holds the sentinel; its caller is the bytecode frame that made
-// the call, which vm.inLoopNative remembers for the innermost such call.
-func (vm *VM) legacyCallRecord(frame mem.Ref, fn uint32) (mem.Ref, uint32) {
-	caller, retFunc, _, _ := vm.bytecodeCallRecord(frame, fn)
-	if retFunc == shared.SentinelFunc && frame != 0 && frame == vm.inLoopNative.root {
-		return vm.inLoopNative.caller, vm.inLoopNative.fn
-	}
-	return caller, retFunc
-}
-
 // hostLegacyCaller is the getter of a sloppy function's own caller (legacyHolder: the function owning
-// the property this reads through): the function that called its currently-executing activation, or
-// null (not executing, no caller, or a strict caller — which is hidden, not thrown).
+// the property this reads through), found as V8's FindCaller finds it. Below the function's innermost
+// activation, it is the first frame that is not top-level code, past the builtins V8 runs as C++ or
+// with no frame (FuncFlagExitFrame). It is null when there is none, or when that frame's function is
+// strict: a builtin's is, and a host frame stands for the host's strict library code.
 func hostLegacyCaller(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	this, ok := vm.legacyHolder(this, vm.legacyCallerKey)
 	if !ok {
 		return value.Null, nil
 	}
-	frame, ok := vm.findActiveFrame(this)
-	if !ok {
-		return value.Null, nil
-	}
-	target := vm.readU32(vm.objInternal(this.Ref()), value.FuncTargetOff)
-	callerFrame, callerFunc := vm.legacyCallRecord(frame, target)
-	if callerFrame == 0 || callerFunc == shared.SentinelFunc {
-		return value.Null, nil // called from the top level / a host boundary — no caller
-	}
-	callerMeta := vm.protoRef(callerFunc)
-	if callerMeta.Strict {
-		return value.Null, nil // a strict caller is hidden
-	}
-	// A native caller keeps its funcObj where a bytecode one does. Validate the read: the slot must
-	// hold a function — junk yields null, never a wild value.
-	if callerFn := vm.readFuncObj(callerFrame, callerMeta.NumRegs); callerFn.IsFunction() {
-		return callerFn, nil
-	}
-	return value.Null, nil
+	caller, found := value.Null, false
+	vm.walkStack(func(f traceFrame) bool {
+		switch {
+		case !found:
+			found = activationOf(f, this)
+			return true
+		case f.flags&frameBuiltin != 0:
+			return f.fnObj.IsFunction() && vm.readU32(vm.objInternal(f.fnObj.Ref()), value.FuncFlagsOff)&value.FuncFlagExitFrame != 0
+		case f.fn&hostFrameBit != 0:
+			return false
+		case vm.fnRefIdx(f.fn) == 0:
+			return true
+		}
+		if !vm.protoRef(f.fn).Strict && f.fnObj.IsFunction() {
+			caller = f.fnObj
+		}
+		return false
+	})
+	return caller, nil
 }
 
 // hostLegacyArguments is the getter of a sloppy function's own arguments (legacyHolder): its
@@ -805,8 +755,8 @@ func hostLegacyArguments(vm *VM, this value.Value, _ []value.Value) (value.Value
 	if !ok {
 		return value.Null, nil
 	}
-	frame, ok := vm.findActiveFrame(this)
-	if !ok {
+	frame := vm.activationFrame(this)
+	if frame == 0 {
 		return value.Null, nil
 	}
 	target := vm.readU32(vm.objInternal(this.Ref()), value.FuncTargetOff)
@@ -819,7 +769,6 @@ func hostLegacyArguments(vm *VM, this value.Value, _ []value.Value) (value.Value
 	// ArgumentsReg's slot holds whatever was last spilled — stale the moment the body reassigns the
 	// `arguments` binding. Reading it would hand out a since-replaced object (or, with the kind word
 	// and payload word going stale independently, a forged value). A native activation reports null.
-	// .caller is unaffected: it reads the call RECORD, which the native driver does maintain.
 	if vm.nativeActivation(frame) {
 		return value.Null, nil
 	}
@@ -2290,7 +2239,7 @@ func (vm *VM) bindArgsAndDispatch(fn value.Value, target uint32, callee *bytecod
 	// A callee with baseline code runs it, so a callback a Go builtin invokes runs compiled.
 	if vm.useNative {
 		if cf, ok := vm.callCf(int(target)); ok {
-			return vm.runNativeCallee(fn, target, callee, this, value.Undefined, args, argFrame, 0, argc, cf, false)
+			return vm.runNativeCallee(fn, target, callee, this, value.Undefined, args, argFrame, 0, argc, cf)
 		}
 	}
 	f, err := vm.pushFrame(frameSlots(callee))
@@ -2361,23 +2310,14 @@ func (vm *VM) bindArgsAndDispatch(fn value.Value, target uint32, callee *bytecod
 // runNativeCallee runs callee target on its baseline code from Go: it builds the frame, binds the
 // parameters from a Go slice or a mem-stack arg frame (argBase is the first argument's register within
 // argFrame), and drives it to its return. A plain [[Call]] passes an undefined newTarget.
-func (vm *VM) runNativeCallee(fn value.Value, target uint32, callee *bytecode.FuncProto, this value.Value, newTarget value.Value, args []value.Value, argFrame mem.Ref, argBase uint16, argc int, cf *load.CompiledFn, inLoop bool) (value.Value, error) {
+func (vm *VM) runNativeCallee(fn value.Value, target uint32, callee *bytecode.FuncProto, this value.Value, newTarget value.Value, args []value.Value, argFrame mem.Ref, argBase uint16, argc int, cf *load.CompiledFn) (value.Value, error) {
 	vm.flushHost()
 	nf := vm.nativeFn(int(target))
 	f, err := vm.pushFrame(cf.FrameSlots())
 	if err != nil {
 		return value.Undefined, err
 	}
-	if inLoop {
-		saved := vm.inLoopNative
-		vm.inLoopNative = inLoopCall{root: f, caller: argFrame, fn: vm.activeFunc}
-		defer func() {
-			vm.inLoopNative = saved
-			vm.mem.PopFrame(f)
-		}()
-	} else {
-		defer vm.mem.PopFrame(f)
-	}
+	defer vm.mem.PopFrame(f)
 	if newTarget != value.Undefined {
 		defer vm.dropCtorRoots(vm.pushCtorRoot(f))
 	}
@@ -2811,7 +2751,7 @@ func (vm *VM) callNativeInLoop(fn value.Value, target uint32, callee *bytecode.F
 	}
 	// `this` is R[base] and the arguments are R[base+2..base+2+argc) — read in place out of the
 	// caller's window, so an ordinary call allocates no Go slice (only a `arguments`/rest callee does).
-	return vm.runNativeCallee(fn, target, callee, vm.getReg(frame, base), value.Undefined, nil, frame, base+2, int(argc), cf, true)
+	return vm.runNativeCallee(fn, target, callee, vm.getReg(frame, base), value.Undefined, nil, frame, base+2, int(argc), cf)
 }
 
 // A JS call record occupies the one extra window slot just past a callee's registers (register

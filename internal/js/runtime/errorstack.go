@@ -61,13 +61,15 @@ type stackSeg struct {
 
 // traceFrame is one reported frame: a flat function id and the bytecode instruction the frame is at
 // (-1 when unknown), the receiver and the function object it ran with (undefined when it has none),
-// and its frame flags.
+// and its frame flags. A walk also gives the activation's frame (0 for one with none of its own); a
+// kept trace does not keep it.
 type traceFrame struct {
 	fn    uint32
 	ip    int32
 	recv  value.Value
 	fnObj value.Value
 	flags uint32
+	frame mem.Ref
 }
 
 const (
@@ -133,7 +135,7 @@ type hostSave struct {
 	activeFrame, callIPFrame, dispFrame mem.Ref
 	activeFunc                          uint32
 	callIP                              int32
-	activeLowered, dispPC               int
+	dispPC                              int
 	exit                                uint32
 	pushed                              bool
 	segs, deopts                        int
@@ -189,7 +191,7 @@ func (vm *VM) makeHost() {
 		l.flushed, l.saves = true, len(vm.hostSaves)
 	}
 	s := hostSave{activeFrame: vm.activeFrame, callIPFrame: vm.callIPFrame, dispFrame: vm.dispFrame, activeFunc: vm.activeFunc,
-		callIP: vm.callIP, activeLowered: vm.activeLowered, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames),
+		callIP: vm.callIP, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames),
 	}
 	if lazy {
 		s.sp, s.cur, s.mid, s.realmMark, s.markOld = p.sp, uint64(frame)|uint64(idx)<<32, p.mid, p.realm, p.markOld
@@ -203,7 +205,7 @@ func (vm *VM) makeHost() {
 	vm.deoptFrames = append(vm.deoptFrames, deoptFrame{frame: frame, slots: vm.nat.Fns[idx].Slots})
 	vm.hostSaves = append(vm.hostSaves, s)
 	vm.dispFrame = 0
-	vm.activeFrame, vm.activeFunc, vm.activeLowered = frame, uint32(idx), vm.loweredDepth
+	vm.activeFrame, vm.activeFunc = frame, uint32(idx)
 	vm.callIPFrame, vm.callIP = frame, int32(ip)
 }
 
@@ -213,7 +215,7 @@ func (vm *VM) endHost(n int) {
 	s := vm.hostSaves[n]
 	vm.hostSaves = vm.hostSaves[:n]
 	vm.activeFrame, vm.callIPFrame, vm.dispFrame, vm.activeFunc = s.activeFrame, s.callIPFrame, s.dispFrame, s.activeFunc
-	vm.callIP, vm.activeLowered, vm.dispPC = s.callIP, s.activeLowered, s.dispPC
+	vm.callIP, vm.dispPC = s.callIP, s.dispPC
 	vm.stackSegs = vm.stackSegs[:min(s.segs, len(vm.stackSegs))]
 	vm.deoptFrames = vm.deoptFrames[:min(s.deopts, len(vm.deoptFrames))]
 	if s.pushed {
@@ -381,7 +383,7 @@ func (vm *VM) constructsAt(fn uint32, ip int32) bool {
 // receiver, which a sloppy callee takes as the global object.
 func (vm *VM) traceFrameOf(frame mem.Ref, fn uint32, ip int32, construct bool) traceFrame {
 	p := vm.protoRef(fn)
-	f := traceFrame{fn: fn, ip: ip, recv: vm.readThis(frame, p.NumRegs), fnObj: vm.readFuncObj(frame, p.NumRegs)}
+	f := traceFrame{fn: fn, ip: ip, recv: vm.readThis(frame, p.NumRegs), fnObj: vm.readFuncObj(frame, p.NumRegs), frame: frame}
 	if !f.fnObj.IsFunction() || vm.fnRefIdx(fn) == 0 {
 		f.fnObj = value.Undefined
 	}

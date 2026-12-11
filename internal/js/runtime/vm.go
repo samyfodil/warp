@@ -206,8 +206,6 @@ type VM struct {
 	// derivedBaselineRuns counts derived constructors construct ran on baseline code
 	// (runBaselineDerived); test signal.
 	derivedBaselineRuns uint64
-	// inLoopNative is the innermost native call a bytecode frame made in-loop (legacyCallRecord).
-	inLoopNative inLoopCall
 
 	useNative bool           // set by WithNative: functions run baseline code
 	shapes    bool           // set by WithShapes: plain objects take hidden classes (docs/45)
@@ -797,10 +795,6 @@ type callCtx struct {
 	builtinEntries     []builtinEntry
 	genSteps           []genStep
 	dispPC             int
-	// activeLowered is loweredDepth when the dispatch owning activeFrame began: a native activation is the
-	// innermost one only while loweredDepth exceeds it (activeChainHead). A bytecode callee of a native
-	// caller runs in a dispatch nested inside the native driver, where HdrCurrent still names the caller.
-	activeLowered int
 	// hostCallDepth > 0 means a host (Go) builtin is on the stack. GC is suppressed there: a host function
 	// may hold a freshly allocated cell in a Go local, which is not a markable root.
 	hostCallDepth int
@@ -2867,7 +2861,7 @@ func (vm *VM) dispatchSteps(frame mem.Ref, funcRef, pc int, handlerBase uint32, 
 	// re-entry, a generator step) restores it on return, then switch to funcRef's module.
 	vm.flushHost()
 	savedMid, savedArt, savedConsts, savedNum, savedIC := vm.curMid, vm.art, vm.constsRef, vm.numConsts, vm.icRef
-	savedActiveFrame, savedActiveFunc, savedActiveLowered := vm.activeFrame, vm.activeFunc, vm.activeLowered
+	savedActiveFrame, savedActiveFunc := vm.activeFrame, vm.activeFunc
 	// A throw this invocation does not catch returns straight to Go, skipping every OpReturn that would
 	// have popped a cross-realm activation, so the realm is unwound at the same boundary as the module and
 	// active frame. The watermark is 0 in every program that never built a second realm. Callers that also
@@ -2885,7 +2879,6 @@ func (vm *VM) dispatchSteps(frame mem.Ref, funcRef, pc int, handlerBase uint32, 
 	defer func() {
 		vm.curMid, vm.art, vm.constsRef, vm.numConsts, vm.icRef = savedMid, savedArt, savedConsts, savedNum, savedIC
 		vm.activeFrame, vm.activeFunc = savedActiveFrame, savedActiveFunc // restore the caller's active frame
-		vm.activeLowered = savedActiveLowered
 		vm.leaveJS(jsEntry, builtinEntries)
 		vm.popStackSeg()
 		vm.realmSaveRelease(realmMark)
@@ -2901,7 +2894,6 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 	curFunc := int(vm.fnRefIdx(uint32(funcRef)))
 	vm.activeFrame, vm.activeFunc = frame, uint32(funcRef) // this dispatch's frame is now the active one
 	vm.dispFrame, vm.dispPC = frame, -1
-	vm.activeLowered = vm.loweredDepth
 	if FuncEntryHook != nil && step == nil {
 		// A bytecode-tier activation begins here: dispatch is the only bytecode loop, so every one starts
 		// either at this entry or at the inline OpCall arm below.
@@ -5285,13 +5277,6 @@ func (vm *VM) poisonOutArea() {
 	for off := mem.Ref(0); off < mem.OutReserve; off += 8 {
 		vm.mem.WriteUint64(sp+off, 0xA5A5A5A5A5A5A5A5)
 	}
-}
-
-// inLoopCall names a native root frame that callNativeInLoop pushed and the bytecode frame and
-// function that called it.
-type inLoopCall struct {
-	root, caller mem.Ref
-	fn           uint32
 }
 
 // ZZYieldExitHook (test-only) is called at every loop yield exit.

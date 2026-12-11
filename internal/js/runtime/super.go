@@ -320,7 +320,7 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 	}
 	if vm.useNative && !callee.DerivedCtor && !thisVal.IsMissing() {
 		if cf, ok := vm.callCf(int(target)); ok {
-			res, rerr := vm.runNativeCallee(ctor, target, callee, thisVal, newTarget, args, 0, 0, len(args), cf, false)
+			res, rerr := vm.runNativeCallee(ctor, target, callee, thisVal, newTarget, args, 0, 0, len(args), cf)
 			if rerr != nil {
 				return value.Undefined, rerr
 			}

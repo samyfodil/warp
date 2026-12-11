@@ -446,28 +446,27 @@ func (vm *VM) baselineStep(frame mem.Ref, idx int, at int) (uint32, value.Value,
 
 // stepState is what beginStep changed and endStep restores.
 type stepState struct {
-	frame              mem.Ref
-	fn                 uint32
-	sp                 uint64
-	lowered, realmMark int
+	frame     mem.Ref
+	fn        uint32
+	sp        uint64
+	realmMark int
 }
 
 // beginStep sets up a direct step of instruction ip of flat function idx in frame: the frame active
 // and walked as a bytecode frame.
 func (vm *VM) beginStep(frame mem.Ref, idx int, ip uint32) stepState {
-	s := stepState{frame: vm.activeFrame, sp: vm.mem.ReadUint64(mem.HdrStackSP), fn: vm.activeFunc,
-		lowered: vm.activeLowered, realmMark: len(vm.realmSaves)}
+	s := stepState{frame: vm.activeFrame, sp: vm.mem.ReadUint64(mem.HdrStackSP), fn: vm.activeFunc, realmMark: len(vm.realmSaves)}
 	vm.flushHost()
 	vm.deoptFrames = append(vm.deoptFrames, deoptFrame{frame: frame, slots: vm.nat.Fns[idx].Slots})
 	vm.pushStackSeg(vm.activeFrame, vm.activeFunc)
-	vm.activeFrame, vm.activeFunc, vm.activeLowered = frame, uint32(idx), vm.loweredDepth
+	vm.activeFrame, vm.activeFunc = frame, uint32(idx)
 	vm.callIPFrame, vm.callIP = frame, int32(ip)
 	return s
 }
 
 // endStep ends a direct step, the stack top restored past the calls a throw leaves.
 func (vm *VM) endStep(s stepState) {
-	vm.activeFrame, vm.activeFunc, vm.activeLowered = s.frame, s.fn, s.lowered
+	vm.activeFrame, vm.activeFunc = s.frame, s.fn
 	vm.popStackSeg()
 	vm.realmSaveRelease(s.realmMark)
 	vm.deoptFrames = vm.deoptFrames[:len(vm.deoptFrames)-1]

@@ -154,6 +154,17 @@ func TestLegacyCallerClosureIdentity(t *testing.T) {
 	}
 }
 
+// TestFnCaller: f.caller is the function of the first frame below f's innermost activation that is
+// not top-level code, across new, super(), Reflect.construct, bound functions, getters, coercions,
+// proxy traps and the builtins V8 runs as C++ or with no frame; any other builtin V8 runs as a
+// strict JS function, which hides the caller. The want is node's output (node
+// testdata/fn_caller.js).
+//
+// Ablate: stop at every builtin frame (viaJSON, jsonParse, jsonReplacer, toJSON and
+// definePropertyDesc go null); pass every builtin frame (map, sort and the other JS builtins' callers
+// show); take top-level code as a caller (viaEvalTop goes null).
+func TestFnCaller(t *testing.T) { checkNodeFixture(t, "fn_caller") }
+
 // A proxy whose get trap disagrees with a read-only, non-configurable data property of its target
 // names both values in V8's words.
 func TestProxyGetInvariantMessage(t *testing.T) {

@@ -19,12 +19,16 @@ import (
 // end the walk at a ReactAsyncGen (forAwait fails); take the frame's ip as the resume's (every async
 // line moves); leave the compiler's await unmarked (its column is the operand's) and for-await's
 // (forAwait's column is the iterable's).
-func TestAsyncFrames(t *testing.T) {
-	src, err := os.ReadFile("testdata/async_frames.js")
+func TestAsyncFrames(t *testing.T) { checkNodeFixture(t, "async_frames") }
+
+// checkNodeFixture runs testdata/name.js on both tiers, with GC stress and without, and checks the
+// lines it leaves in its global out against node's (testdata/name_node.txt).
+func checkNodeFixture(t *testing.T, name string) {
+	src, err := os.ReadFile("testdata/" + name + ".js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := os.ReadFile("testdata/async_frames_node.txt")
+	want, err := os.ReadFile("testdata/" + name + "_node.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

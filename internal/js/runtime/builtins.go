@@ -134,7 +134,10 @@ func (vm *VM) InstallBuiltins() error {
 	if err != nil {
 		return err
 	}
-	return vm.hideBuiltinFrames()
+	if err := vm.hideBuiltinFrames(); err != nil {
+		return err
+	}
+	return vm.markExitFrameBuiltins()
 }
 
 func (vm *VM) installBuiltins() error {

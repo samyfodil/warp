@@ -1764,6 +1764,10 @@ const (
 	// FuncFlagBuiltinFrame (host functions only, bit 10): an engine builtin whose activation a stack trace
 	// shows, as V8 shows a native builtin's frame ("at Array.map (<anonymous>)").
 	FuncFlagBuiltinFrame uint32 = 1024
+	// FuncFlagExitFrame (host functions only, bit 11): a builtin V8 runs as C++ or with no frame of its
+	// own, which a legacy caller walk looks through to the JS frame below. V8 runs every other builtin
+	// with a frame as a JS function, a strict one.
+	FuncFlagExitFrame uint32 = 2048
 )
 
 // ── bound-function heap layout ─────────────────────────────────────────────────────
