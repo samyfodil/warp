@@ -652,6 +652,39 @@ func TestSetNativeDataProperty(t *testing.T) {
 	}
 }
 
+// A lazy or native data property's callbacks run inside the operation that reads or writes the
+// property: what they call in JS leaves the jobs the script queued before it for after the script, as
+// a host function's calls do.
+func TestDataPropertyCallbackJobs(t *testing.T) {
+	r := newRT(t)
+	o := must(t)(r.NewObject())
+	inc := must(t)(r.RunString(`(x => x + 1)`))
+	call := func() (Value, error) { return inc.Call(Value{}, must(t)(r.ToValue(1))) }
+	if err := o.SetLazyDataProperty("lazy", call, true); err != nil {
+		t.Fatal(err)
+	}
+	set := func(v Value) error {
+		_, err := inc.Call(Value{}, v)
+		return err
+	}
+	if err := o.SetNativeDataProperty("native", call, set, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("o", o); err != nil {
+		t.Fatal(err)
+	}
+	must(t)(r.RunString(`globalThis.out = [];
+		Promise.resolve().then(() => out.push("job 1"));
+		out.push(o.lazy);
+		Promise.resolve().then(() => out.push("job 2"));
+		out.push(o.native);
+		o.native = 5;
+		out.push("end");`))
+	if got, want := must(t)(r.RunString(`out.join()`)).String(), "2,2,end,job 1,job 2"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 // OwnPropertyNames filters own keys by V8's PropertyFilter bits, skips indices on request, and asks a
 // proxy's traps.
 func TestOwnPropertyNames(t *testing.T) {
