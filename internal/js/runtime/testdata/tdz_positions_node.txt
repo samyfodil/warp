@@ -1,0 +1,104 @@
+readRet: ReferenceError: Cannot access 'v' before initialization | at readRet 21:28
+readAdd: ReferenceError: Cannot access 'v' before initialization | at readAdd 22:41
+readComma: ReferenceError: Cannot access 'v' before initialization | at readComma 23:45
+readSelf: ReferenceError: Cannot access 'x' before initialization | at readSelf 24:37
+readDefault: ReferenceError: Cannot access 'b' before initialization | at readDefault 25:45
+readTypeof: ReferenceError: Cannot access 'v' before initialization | at readTypeof 26:31
+readClosure: ReferenceError: Cannot access 'v' before initialization | at g 27:63 < at readClosure 27:32
+readClosureMul: ReferenceError: Cannot access 'v' before initialization | at g 28:66 < at readClosureMul 28:35
+readClosureStore: ReferenceError: Cannot access 'v' before initialization | at g 29:90 < at readClosureStore 29:37
+readClosureArg: ReferenceError: Cannot access 'v' before initialization | at g 30:75 < at readClosureArg 30:35
+readHeritage: ReferenceError: Cannot access 'C' before initialization | at readHeritage 31:50
+writeLocal: ReferenceError: Cannot access 'v' before initialization | at <anon>:32:63 < at writeLocal 32:77
+writeClosure: ReferenceError: Cannot access 'v' before initialization | at f 33:63 < at writeClosure 33:33
+writeCompound: ReferenceError: Cannot access 'v' before initialization | at writeCompound 34:34
+writeUpdate: ReferenceError: Cannot access 'v' before initialization | at writeUpdate 35:32
+writeConst: TypeError: Assignment to constant variable. | at writeConst 36:47
+writeConstClosure: TypeError: Assignment to constant variable. | at <anon>:37:63 < at writeConstClosure 37:70
+thisStore: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 38:60 < at thisStore 38:91
+thisAdd: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 39:68 < at thisAdd 39:101
+thisArg: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 40:58 < at thisArg 40:90
+thisArrow: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at f 41:78 < at new D 41:84 < at thisArrow 41:108
+thisTry: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 42:64 < at thisTry 42:94
+thisTemplate: Error: t | at Object.toString 43:58 < at Object.m 43:93 < at thisTemplate 43:128
+retBare: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 44:66 < at retBare 44:76
+retUndef: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 45:77 < at retUndef 45:87
+retAfterCall: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 46:78 < at retAfterCall 46:88
+retInIf: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 47:84 < at retInIf 47:94
+retPrimitive: TypeError: Derived constructors may only return object or undefined | at retPrimitive 48:83
+retFinallySuper: true
+retArrowThis: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 50:93 < at retArrowThis 50:103
+fallEmpty: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 51:55 < at fallEmpty 51:70
+fallParams: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 52:57 < at fallParams 52:73
+fallCall: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 53:59 < at fallCall 53:76
+fallDecl: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 54:69 < at fallDecl 54:82
+fallIf: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 55:57 < at fallIf 55:83
+superTwice: ReferenceError: Super constructor may only be called once | at new D 56:70 < at superTwice 56:89
+superTwiceArrow: ReferenceError: Super constructor may only be called once | at f 57:82 < at new D 57:96 < at superTwiceArrow 57:111
+declConst: Error: t | at Object.toString 18:38 < at declConst 58:40
+declSecond: Error: t | at Object.toString 18:38 < at declSecond 59:46
+declVar: Error: t | at Object.toString 18:38 < at declVar 60:36
+declFor: Error: t | at Object.toString 18:38 < at declFor 61:41
+superNull: TypeError: Super constructor null of D is not a constructor | at new D 62:60 < at superNull 62:111
+superObj: TypeError: Super constructor #<Object> of D is not a constructor | at new D 63:59 < at superObj 63:108
+superAnon: TypeError: Super constructor null of anonymous class is not a constructor | at new D 64:69 < at superAnon 64:125
+superDefault: TypeError: Super constructor max of D is not a constructor | at new D 65:27 < at superDefault 65:90
+superArrow: TypeError: Super constructor null of anonymous class is not a constructor | at <anon>:66:68 < at new D 66:76 < at superArrow 66:122
+heritageNum: TypeError: Class extends value 1 is not a constructor or null | at heritageNum 67:21
+heritageProto: TypeError: Class extends value does not have valid prototype property 1 | at heritageProto 68:83
+writeTDZConst: ReferenceError: Cannot access 'c' before initialization | at writeTDZConst 69:36
+writeTDZConstClosure: ReferenceError: Cannot access 'c' before initialization | at f 70:77 < at writeTDZConstClosure 70:41
+superProp: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 71:60 < at superProp 71:88
+superPropArrow: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at f 72:89 < at new D 72:92 < at superPropArrow 72:116
+readRet: ReferenceError: Cannot access 'v' before initialization | at readRet 21:28
+readAdd: ReferenceError: Cannot access 'v' before initialization | at readAdd 22:41
+readComma: ReferenceError: Cannot access 'v' before initialization | at readComma 23:45
+readSelf: ReferenceError: Cannot access 'x' before initialization | at readSelf 24:37
+readDefault: ReferenceError: Cannot access 'b' before initialization | at readDefault 25:45
+readTypeof: ReferenceError: Cannot access 'v' before initialization | at readTypeof 26:31
+readClosure: ReferenceError: Cannot access 'v' before initialization | at g 27:63 < at readClosure 27:32
+readClosureMul: ReferenceError: Cannot access 'v' before initialization | at g 28:66 < at readClosureMul 28:35
+readClosureStore: ReferenceError: Cannot access 'v' before initialization | at g 29:90 < at readClosureStore 29:37
+readClosureArg: ReferenceError: Cannot access 'v' before initialization | at g 30:75 < at readClosureArg 30:35
+readHeritage: ReferenceError: Cannot access 'C' before initialization | at readHeritage 31:50
+writeLocal: ReferenceError: Cannot access 'v' before initialization | at <anon>:32:63 < at writeLocal 32:77
+writeClosure: ReferenceError: Cannot access 'v' before initialization | at f 33:63 < at writeClosure 33:33
+writeCompound: ReferenceError: Cannot access 'v' before initialization | at writeCompound 34:34
+writeUpdate: ReferenceError: Cannot access 'v' before initialization | at writeUpdate 35:32
+writeConst: TypeError: Assignment to constant variable. | at writeConst 36:47
+writeConstClosure: TypeError: Assignment to constant variable. | at <anon>:37:63 < at writeConstClosure 37:70
+thisStore: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 38:60 < at thisStore 38:91
+thisAdd: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 39:68 < at thisAdd 39:101
+thisArg: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 40:58 < at thisArg 40:90
+thisArrow: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at f 41:78 < at new D 41:84 < at thisArrow 41:108
+thisTry: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 42:64 < at thisTry 42:94
+thisTemplate: Error: t | at Object.toString 43:58 < at Object.m 43:93 < at thisTemplate 43:128
+retBare: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 44:66 < at retBare 44:76
+retUndef: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 45:77 < at retUndef 45:87
+retAfterCall: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 46:78 < at retAfterCall 46:88
+retInIf: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 47:84 < at retInIf 47:94
+retPrimitive: TypeError: Derived constructors may only return object or undefined | at retPrimitive 48:83
+retFinallySuper: true
+retArrowThis: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 50:93 < at retArrowThis 50:103
+fallEmpty: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 51:55 < at fallEmpty 51:70
+fallParams: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 52:57 < at fallParams 52:73
+fallCall: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 53:59 < at fallCall 53:76
+fallDecl: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 54:69 < at fallDecl 54:82
+fallIf: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 55:57 < at fallIf 55:83
+superTwice: ReferenceError: Super constructor may only be called once | at new D 56:70 < at superTwice 56:89
+superTwiceArrow: ReferenceError: Super constructor may only be called once | at f 57:82 < at new D 57:96 < at superTwiceArrow 57:111
+declConst: Error: t | at Object.toString 18:38 < at declConst 58:40
+declSecond: Error: t | at Object.toString 18:38 < at declSecond 59:46
+declVar: Error: t | at Object.toString 18:38 < at declVar 60:36
+declFor: Error: t | at Object.toString 18:38 < at declFor 61:41
+superNull: TypeError: Super constructor null of D is not a constructor | at new D 62:60 < at superNull 62:111
+superObj: TypeError: Super constructor #<Object> of D is not a constructor | at new D 63:59 < at superObj 63:108
+superAnon: TypeError: Super constructor null of anonymous class is not a constructor | at new D 64:69 < at superAnon 64:125
+superDefault: TypeError: Super constructor max of D is not a constructor | at new D 65:27 < at superDefault 65:90
+superArrow: TypeError: Super constructor null of anonymous class is not a constructor | at <anon>:66:68 < at new D 66:76 < at superArrow 66:122
+heritageNum: TypeError: Class extends value 1 is not a constructor or null | at heritageNum 67:21
+heritageProto: TypeError: Class extends value does not have valid prototype property 1 | at heritageProto 68:83
+writeTDZConst: ReferenceError: Cannot access 'c' before initialization | at writeTDZConst 69:36
+writeTDZConstClosure: ReferenceError: Cannot access 'c' before initialization | at f 70:77 < at writeTDZConstClosure 70:41
+superProp: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at new D 71:60 < at superProp 71:88
+superPropArrow: ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor | at f 72:89 < at new D 72:92 < at superPropArrow 72:116

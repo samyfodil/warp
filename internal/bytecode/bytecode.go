@@ -2175,6 +2175,39 @@ type FuncRare struct {
 	PrivateNames []PrivateName
 	// Inlines are the calls the compiler inlined into this function, for stack traces only.
 	Inlines []InlineRun
+	// HoleNames names the binding each instruction that can find a let, const or class binding in its
+	// dead zone (an OpGetBox, OpGetUpval or OpSetUpval) reads or writes, for the ReferenceError it then
+	// throws, as V8's ThrowReferenceErrorIfHole carries the name: rows of an instruction index and the
+	// name's constant index, kept as EncodePositions writes them. The name "this" is a derived
+	// constructor's `this` before super().
+	HoleNames []byte
+	// ThisUpval is 1 + the upvalue an arrow's super references find `this` in: the box of the
+	// enclosing function's that it captures, as the arrow's own frame holds the receiver it was
+	// called with. 0 for an arrow with no super reference, and for any other function.
+	ThisUpval uint16
+}
+
+// HoleName is the constant index of the name FuncRare.HoleNames gives the instruction at ip.
+func (f *FuncProto) HoleName(ip int) (uint16, bool) {
+	if f.Rare == nil {
+		return 0, false
+	}
+	var at uint32
+	var k int64
+	for b := f.Rare.HoleNames; len(b) > 0; {
+		dip, dk, rest, whole := posRow(b)
+		if !whole {
+			break
+		}
+		if at += uint32(dip); int(at) > ip {
+			break
+		}
+		if k += dk; int(at) == ip {
+			return uint16(k), true
+		}
+		b = rest
+	}
+	return 0, false
 }
 
 // FastForOf is f's for-of fast-path regions (FuncRare.FastForOf).

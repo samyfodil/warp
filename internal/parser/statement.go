@@ -321,6 +321,7 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) ast.
 		self.fniPushEnclosing(name)
 	}
 	self.fniEnter(kind, !declaration, 0)
+	paramsAt := ast.Pos(self.idx)
 	params, restName := self.parseFunctionParameterList()
 	body, end := self.parseFunctionBody(async, async, self.scope.allowYield)
 	source := self.slice(start, end)
@@ -328,9 +329,11 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) ast.
 	if declaration {
 		self.fniLeave()
 		self.fniClose()
-		return &ast.FuncDecl{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source}
+		return &ast.FuncDecl{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source,
+			StartPos: paramsAt}
 	}
-	fl := &ast.FuncLit{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source}
+	fl := &ast.FuncLit{Name: name, Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: source,
+		StartPos: paramsAt}
 	self.fniLeaveFunc(fl, name == "")
 	return fl
 }
@@ -384,7 +387,7 @@ func (self *_parser) parseArrowFunctionBody(async bool) ([]ast.Stmt, file.Idx) {
 	// to return the exact source text, so a leaked trailing comment is an observable spec violation
 	// (test262 built-ins/Function/prototype/toString/{arrow,async-arrow}-function.js). A block body is
 	// unaffected: its `}` ends it, and parseBlockStatement returns closeBrace+1 directly.
-	return []ast.Stmt{&ast.ReturnStmt{Value: v, Pos: ast.Pos(vIdx)}}, self.prevEnd
+	return []ast.Stmt{&ast.ReturnStmt{Value: v, Pos: self.v8Pos(v, vIdx)}}, self.prevEnd
 }
 
 // parseDecoratorMemberExpression parses an IdentifierReference followed by zero or more
@@ -496,7 +499,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 		self.expect(token.IDENTIFIER)
 	}
 
-	ce := &ast.ClassExpr{Name: name, Decorators: decorators}
+	ce := &ast.ClassExpr{Name: name, Decorators: decorators, Pos: ast.Pos(classIdx)}
 	// Accumulated in chunks, see chunklist.go; flattened into ce.Fields/ce.Methods once, before checkClassErrors.
 	var fields chunkedList[ast.ClassField]
 	var methods chunkedList[ast.ClassMethod]
@@ -632,6 +635,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 			savedAllowAwait, savedAllowYield := self.scope.allowAwait, self.scope.allowYield
 			self.scope.allowAwait, self.scope.allowYield = async, generator
 			self.fniEnter(fniFunction, false, 0)
+			paramsAt := self.idx
 			params, restName := self.parseFunctionParameterList()
 			self.scope.allowAwait, self.scope.allowYield = savedAllowAwait, savedAllowYield
 			switch kind {
@@ -669,6 +673,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 					self.errorUnsupported(elemStart, "decorated constructor is not supported")
 				}
 				ce.HasCtor, ce.CtorParams, ce.CtorRest, ce.CtorBody = true, params, restName, body
+				ce.CtorPos, ce.CtorEnd = ast.Pos(paramsAt), ast.Pos(bodyEnd-1)
 				continue
 			}
 			var keyExpr ast.Expr
@@ -680,7 +685,7 @@ func (self *_parser) parseClass(declaration bool, decorators []ast.Expr) ast.Nod
 				Name: keyName, KeyExpr: keyExpr, Computed: computed, Static: static,
 				Params: params, Rest: restName, Body: body, Kind: kind,
 				IsGenerator: generator, IsAsync: async, Private: private, Decorators: methodDecs,
-				Source: methodSource, Elem: i,
+				Source: methodSource, Elem: i, StartPos: ast.Pos(paramsAt),
 			})
 			continue
 		}

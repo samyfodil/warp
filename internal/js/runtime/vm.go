@@ -3596,7 +3596,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpGetBox:
 			bv := vm.readBox(vm.getReg(frame, b).Ref())
 			if bv.IsMissing() { // a let/const captured before its initializer ran: TDZ
-				terr := vm.throwRef("Cannot access a lexical binding before initialization")
+				terr := vm.holeError(vm.siteAt(curFunc, pc, entry))
 				if catch(terr) {
 					continue
 				}
@@ -3608,7 +3608,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpGetUpval:
 			uv := vm.readBox(vm.upvalBoxAt(vm.currentUpvals(frame, vm.art.Funcs[curFunc].NumRegs), b))
 			if uv.IsMissing() { // a let/const captured by a nested function before initialization: TDZ
-				terr := vm.throwRef("Cannot access a lexical binding before initialization")
+				terr := vm.holeError(vm.siteAt(curFunc, pc, entry))
 				if catch(terr) {
 					continue
 				}
@@ -3618,7 +3618,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpSetUpval:
 			box := vm.upvalBoxAt(vm.currentUpvals(frame, vm.art.Funcs[curFunc].NumRegs), a)
 			if vm.readBox(box).IsMissing() { // assigning a captured let/const before its initialization: TDZ
-				terr := vm.throwRef("Cannot access a lexical binding before initialization")
+				terr := vm.holeError(vm.siteAt(curFunc, pc, entry))
 				if catch(terr) {
 					continue
 				}
@@ -3646,7 +3646,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpGetCtx:
 			cv := vm.heap.ReadContextSlot(vm.getReg(frame, b).Ref(), c)
 			if cv.IsMissing() { // a captured let/const read before its initializer ran: TDZ
-				terr := vm.throwRef("Cannot access a lexical binding before initialization")
+				terr := vm.holeError(vm.siteAt(curFunc, pc, entry))
 				if catch(terr) {
 					continue
 				}
@@ -3673,7 +3673,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpLoadThis:
 			this := vm.readThis(frame, vm.art.Funcs[curFunc].NumRegs)
 			if this.IsMissing() { // a derived constructor's `this` before super() ran: TDZ
-				terr := vm.throwRef("must call super constructor before accessing 'this'")
+				terr := vm.throwRef(superNotCalled)
 				if catch(terr) {
 					continue
 				}
@@ -4155,7 +4155,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// super(args) from inside an arrow: ctor funcObj R[B], shared `this` box R[B+1], new.target
 			// R[B+2], args array R[B+3]. Constructs the super-constructor and binds the captured `this`.
 			vm.pubCall(frame, pc, entry)
-			serr := vm.superCallThruBox(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.getReg(frame, b+2), vm.arrayToValues(vm.getReg(frame, b+3)))
+			serr := vm.superCallThruBox(vm.getReg(frame, b), vm.getReg(frame, b+1), vm.getReg(frame, b+2), vm.arrayToValues(vm.getReg(frame, b+3)), vm.art.Funcs[curFunc].Name)
 			vm.callIPFrame = 0
 			if serr != nil {
 				if catch(serr) {
@@ -4171,7 +4171,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			if c == 1 {
 				k = superComputedKey(vm.getReg(frame, b))
 			}
-			val, serr := vm.superGet(frame, vm.art.Funcs[curFunc].NumRegs, k)
+			val, serr := vm.superGet(frame, &vm.art.Funcs[curFunc], k)
 			if serr != nil {
 				if catch(serr) {
 					continue
@@ -4184,7 +4184,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			if c == 1 {
 				k = superComputedKey(vm.getReg(frame, a))
 			}
-			if serr := vm.superSet(frame, vm.art.Funcs[curFunc].NumRegs, k, vm.getReg(frame, b), vm.art.Funcs[curFunc].Strict); serr != nil {
+			if serr := vm.superSet(frame, &vm.art.Funcs[curFunc], k, vm.getReg(frame, b), vm.art.Funcs[curFunc].Strict); serr != nil {
 				if catch(serr) {
 					continue
 				}
@@ -4193,7 +4193,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 		case bytecode.OpSuperBase:
 			// The super Reference's [[Base]], captured ONCE so a compound assignment / update uses the same one
 			// for its GetValue and its PutValue.
-			bv, berr := vm.superBaseValue(frame, vm.art.Funcs[curFunc].NumRegs)
+			bv, berr := vm.superBaseValue(frame, &vm.art.Funcs[curFunc])
 			if berr != nil {
 				if catch(berr) {
 					continue
@@ -4202,7 +4202,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			}
 			vm.setReg(frame, a, bv)
 		case bytecode.OpSuperGetB:
-			val, serr := vm.superGetFrom(frame, vm.art.Funcs[curFunc].NumRegs, vm.getReg(frame, b), vm.getReg(frame, c))
+			val, serr := vm.superGetFrom(frame, &vm.art.Funcs[curFunc], vm.getReg(frame, b), vm.getReg(frame, c))
 			if serr != nil {
 				if catch(serr) {
 					continue
@@ -4211,7 +4211,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			}
 			vm.setReg(frame, a, val)
 		case bytecode.OpSuperSetB:
-			if serr := vm.superSetFrom(frame, vm.art.Funcs[curFunc].NumRegs, vm.getReg(frame, a), vm.getReg(frame, b),
+			if serr := vm.superSetFrom(frame, &vm.art.Funcs[curFunc], vm.getReg(frame, a), vm.getReg(frame, b),
 				vm.getReg(frame, c), vm.art.Funcs[curFunc].Strict); serr != nil {
 				if catch(serr) {
 					continue

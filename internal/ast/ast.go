@@ -187,6 +187,8 @@ type AssignExpr struct {
 	// Reference once (AssignmentExpression step 1); the written-out form creates two, which a
 	// `with` object environment observes as two HasProperty calls instead of one. Nil for `x = y`.
 	CompoundRead *Ident
+	// Pos is the '=' of `x = y`, where V8 puts the store; 0 for a compound or synthesized one.
+	Pos Pos
 }
 
 // CompoundMemberAssign is a compound or logical assignment to a member target: `o.k += v`,
@@ -277,6 +279,7 @@ type FuncDecl struct {
 	IsGenerator bool
 	IsAsync     bool
 	Source      string // the declaration's exact source text (Function.prototype.toString's [[SourceText]])
+	StartPos    Pos    // V8's start_position: the '(' of the parameters
 }
 
 // ReturnStmt is `return Value` (Value is nil for a bare `return`).
@@ -298,6 +301,7 @@ type FuncLit struct {
 	IsAsync     bool
 	IsMethod    bool   // object-literal method shorthand (`{ m() {} }`): forbids duplicate params
 	Source      string // the function's exact source text (Function.prototype.toString's [[SourceText]])
+	StartPos    Pos    // V8's start_position: the '(' of the parameters, an arrow's first token
 }
 
 // AwaitExpr is `await Arg` inside an async function.
@@ -543,6 +547,7 @@ type ClassMethod struct {
 	Private     bool   // `#m() {}` — a private method
 	Source      string // exact source slice from the key (incl. `get`/`set`/`#`) to body end (Function.prototype.toString [[SourceText]])
 	Elem        int    // the element's index in the class body, the order computed keys are evaluated in
+	StartPos    Pos    // V8's start_position: the '(' of the parameters
 	// Decorators are the method's `@expr` list in source order, applied last-listed first at
 	// class-definition time; a non-undefined return replaces the method. Only a public,
 	// non-computed, non-accessor method is supported; the compiler bails on other combinations.
@@ -561,8 +566,13 @@ type ClassExpr struct {
 	CtorParams []Param
 	CtorRest   string
 	CtorBody   []Stmt
-	Methods    []ClassMethod
-	Fields     []ClassField
+	// CtorPos is the '(' of an explicit constructor's parameters and CtorEnd the '}' closing its
+	// body, V8's positions for the constructor and for its explicit returns; 0 without one.
+	CtorPos, CtorEnd Pos
+	// Pos is the class keyword, V8's position for an implicit constructor.
+	Pos     Pos
+	Methods []ClassMethod
+	Fields  []ClassField
 	// Decorators are the class's own `@expr` list, evaluated in the enclosing scope before the
 	// class runs and applied last-listed first after static initialization. A non-undefined return
 	// replaces the outer value; the inner self-reference binding keeps the original constructor.
@@ -582,6 +592,8 @@ type SuperMemberExpr struct {
 	Key      string
 	KeyExpr  Expr
 	Computed bool
+	// Pos is V8's position of the property: the name's, or the '[' of a computed one.
+	Pos Pos
 }
 
 // SuperMemberAssign is `super.Key = Value` / `super[KeyExpr] = Value`: the [[Set]] uses the home

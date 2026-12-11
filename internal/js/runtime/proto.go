@@ -41,7 +41,7 @@ func (vm *VM) opSetProto(obj, ctor value.Value) error {
 		return nil
 	}
 	if !proto.IsObjectLike() {
-		return vm.throwType("Class extends value does not have a valid prototype property")
+		return vm.throwType("Class extends value does not have valid prototype property " + vm.NoSideEffectsToString(proto))
 	}
 	vm.writeU32(obj.Ref(), value.ObjProtoOff, proto.Ref())
 	vm.shapeDemote(obj.Ref())
@@ -53,7 +53,7 @@ func (vm *VM) opSetProto(obj, ctor value.Value) error {
 // non-constructor never observes a .prototype get.
 func (vm *VM) checkSuperCtor(sc value.Value) error {
 	if sc.Kind != value.KindNull && !vm.isConstructor(sc) {
-		return vm.throwType("Class extends value is not a constructor or null")
+		return vm.throwType("Class extends value " + vm.NoSideEffectsToString(sc) + " is not a constructor or null")
 	}
 	return nil
 }

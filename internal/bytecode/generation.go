@@ -14,7 +14,7 @@ import "sync"
 // engine's TestBytecodeGolden catches the first by compiling a fixed corpus, and fails until this
 // moves; only the person making the change can see the second. A change to how warpfile encodes an
 // artifact bumps warpfile.Version instead, and the test accepts either.
-const Generation = 32
+const Generation = 33
 
 var (
 	buildFPOnce sync.Once

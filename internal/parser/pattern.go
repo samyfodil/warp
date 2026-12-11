@@ -357,6 +357,8 @@ func (self *_parser) v8Pos(e ast.Expr, start file.Idx) ast.Pos {
 		if n.Pos != 0 {
 			return n.Pos
 		}
+	case *ast.SuperMemberExpr:
+		return n.Pos
 	case *ast.CallExpr:
 		return n.Pos
 	case *ast.NewExpr:

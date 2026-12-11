@@ -895,10 +895,9 @@ func TestRunNativeUpvalTransitive(t *testing.T) {
 }
 
 // TestRunNativeUpvalTDZ: a closure reading/writing a captured let BEFORE its initializer runs must
-// throw the same ReferenceError (type AND message) on every tier — the lowered TDZ diamond's throw
-// arm reuses SvcGetBox, which throws the bytecode tier's exact error. The outer function uses
-// try/catch (not lowerable), so it runs bytecode while the closure body runs native/emulated —
-// a cross-tier throw through the deopt call boundary.
+// throw the same ReferenceError (type AND message, naming the binding) on every tier. The outer
+// function uses try/catch (not lowerable), so it runs bytecode while the closure body runs
+// native/emulated — a cross-tier throw through the deopt call boundary.
 func TestRunNativeUpvalTDZ(t *testing.T) {
 	// keepAlive: force f to escape so the closure-splice pass leaves it a real closure — x must stay a
 	// boxed upvalue for the TDZ throw (SvcGetBox) to fire with the original message.
@@ -906,7 +905,7 @@ func TestRunNativeUpvalTDZ(t *testing.T) {
 		{"read", `(function(){ var f = function(){ return x }; var keepAlive = f; var r = ""; try { f() } catch (e) { r = (e instanceof ReferenceError) ? e.message : "wrong type" } let x = 1; return r })()`},
 		{"write", `(function(){ var f = function(){ x = 2 }; var keepAlive = f; var r = ""; try { f() } catch (e) { r = (e instanceof ReferenceError) ? e.message : "wrong type" } let x = 1; return r })()`},
 	}
-	const wantMsg = "Cannot access a lexical binding before initialization"
+	const wantMsg = "Cannot access 'x' before initialization"
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := compileProgram(t, tc.src)

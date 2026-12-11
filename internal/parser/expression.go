@@ -116,15 +116,17 @@ func (self *_parser) parseSuperProperty() ast.Expr {
 			self.nextStatement()
 			return &ast.InvalidExpr{}
 		}
+		keyIdx := self.idx
 		name, _ := self.parseIdentifierName()
 		self.fniPush(name, fniLiteral)
-		return &ast.SuperMemberExpr{Key: name}
+		return &ast.SuperMemberExpr{Key: name, Pos: ast.Pos(keyIdx)}
 	case token.LEFT_BRACKET:
+		bracketIdx := self.idx
 		self.next()
 		ke := self.parseExpression()
 		self.expect(token.RIGHT_BRACKET)
 		self.fniPushKey(ke)
-		return &ast.SuperMemberExpr{KeyExpr: ke, Computed: true}
+		return &ast.SuperMemberExpr{KeyExpr: ke, Computed: true, Pos: ast.Pos(bracketIdx)}
 	case token.LEFT_PARENTHESIS:
 		args := self.parseArgumentList()
 		self.fniRemoveLast()
@@ -748,7 +750,8 @@ func (self *_parser) parseArrowFunction(start file.Idx, async bool, params []ast
 	self.expect(token.ARROW)
 	self.fniArrowBody(self.token == token.LEFT_BRACE)
 	body, end := self.parseArrowFunctionBody(async)
-	fl := &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, Body: body, IsAsync: async, Source: self.slice(start, end)}
+	fl := &ast.FuncLit{IsArrow: true, Params: params, Rest: restName, Body: body, IsAsync: async, Source: self.slice(start, end),
+		StartPos: ast.Pos(start)}
 	self.fniLeaveFunc(fl, true)
 	return fl
 }
@@ -901,7 +904,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 			switch l := left.(type) {
 			case *ast.Ident:
 				val := self.parseAssignedValue()
-				return &ast.AssignExpr{Name: l.Name, Value: val, LHSParen: parenthesis}
+				return &ast.AssignExpr{Name: l.Name, Value: val, LHSParen: parenthesis, Pos: ast.Pos(idx)}
 			case *ast.MemberExpr:
 				val := self.parseAssignedValue()
 				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, Pos: ast.Pos(idx)}
@@ -1175,7 +1178,8 @@ func (self *_parser) parseMethodDefinition(keyStart file.Idx, kind string, gener
 	}
 	body, end := self.parseFunctionBody(async, async, generator)
 	self.scope.allowAwait, self.scope.allowYield = allowAwait, allowYield
-	fl := &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end)}
+	fl := &ast.FuncLit{Params: params, Rest: restName, Body: body, IsGenerator: generator, IsAsync: async, Source: self.slice(keyStart, end),
+		StartPos: ast.Pos(idx1)}
 	self.fniLeaveFunc(fl, computed)
 	return fl
 }

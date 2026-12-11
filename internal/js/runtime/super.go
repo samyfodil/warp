@@ -22,6 +22,48 @@ func (vm *VM) throwRef(msg string) error {
 	return &ThrownError{Value: mustError(vm, "ReferenceError", msg)}
 }
 
+// V8's errors for a derived constructor's `this` before super() runs, and for a second super().
+const (
+	superNotCalled     = "Must call super constructor in derived class before accessing 'this' or returning from derived constructor"
+	superAlreadyCalled = "Super constructor may only be called once"
+)
+
+// notSuperConstructor is V8's TypeError for a super() whose super constructor, the running
+// constructor's [[Prototype]] proto (0 for null), cannot construct: it names that function as compiled,
+// or another object as NoSideEffectsToString does, and the running function fn as compiled.
+func (vm *VM) notSuperConstructor(proto uint32, fn string) error {
+	var name string
+	if proto != 0 {
+		if vm.isPlainFunction(proto) {
+			name = vm.functionName(proto)
+		} else {
+			name = vm.NoSideEffectsToString(vm.refValue(proto))
+		}
+	}
+	if name == "" {
+		name = "null"
+	}
+	if fn == "" {
+		return vm.throwType("Super constructor " + name + " of anonymous class is not a constructor")
+	}
+	return vm.throwType("Super constructor " + name + " of " + fn + " is not a constructor")
+}
+
+// holeError is the ReferenceError of the instruction at s finding the binding it reads or writes in its
+// dead zone, naming it as V8 does (FuncProto.HoleName); the binding "this" is a derived constructor's.
+func (vm *VM) holeError(s errSite) error {
+	name := "a lexical binding"
+	if k, ok := s.art.Funcs[s.idx].HoleName(s.ip); ok {
+		if n, ok := vm.propName(k); ok {
+			if n == "this" {
+				return vm.throwRef(superNotCalled)
+			}
+			name = "'" + n + "'"
+		}
+	}
+	return vm.throwRef("Cannot access " + name + " before initialization")
+}
+
 // ordinaryCreateFromConstructor allocates the instance for a base construction: a fresh object whose
 // [[Prototype]] is newTarget.prototype (the most-derived prototype), or the default object prototype
 // when newTarget has no object .prototype.
@@ -419,10 +461,10 @@ func (vm *VM) derivedResult(res, this value.Value) (value.Value, error) {
 		return res, nil
 	}
 	if res.Kind != value.KindUndefined {
-		return value.Undefined, vm.throwType("derived constructor may only return an object or undefined")
+		return value.Undefined, vm.throwType("Derived constructors may only return object or undefined")
 	}
 	if this.IsMissing() {
-		return value.Undefined, vm.throwRef("must call super constructor before returning from derived constructor")
+		return value.Undefined, vm.throwRef(superNotCalled)
 	}
 	return this, nil
 }
@@ -432,20 +474,20 @@ func (vm *VM) derivedResult(res, this value.Value) (value.Value, error) {
 // super-constructor (its [[Prototype]]) and the class's field-init; thisBox is the shared `this` binding
 // (BindThisValue writes it). Spec order: construct FIRST (so a second super() still runs the
 // super-constructor), THEN BindThisValue — which throws if `this` is already bound.
-func (vm *VM) superCallThruBox(ctorFunc, thisBox, newTarget value.Value, args []value.Value) error {
+func (vm *VM) superCallThruBox(ctorFunc, thisBox, newTarget value.Value, args []value.Value, fn string) error {
 	superCtorRef := uint32(0)
 	if ctorFunc.IsObjectLike() {
 		superCtorRef = vm.readU32(ctorFunc.Ref(), value.ObjProtoOff)
 	}
-	if superCtorRef == 0 {
-		return vm.throwType("super constructor is not a constructor")
+	if superCtorRef == 0 || !vm.isConstructor(vm.refValue(superCtorRef)) {
+		return vm.notSuperConstructor(superCtorRef, fn)
 	}
 	obj, err := vm.construct(value.NewFunction(superCtorRef), args, newTarget)
 	if err != nil {
 		return err
 	}
 	if !vm.readBox(thisBox.Ref()).IsMissing() { // BindThisValue: `this` already bound → super() twice
-		return vm.throwRef("super constructor may only be called once")
+		return vm.throwRef(superAlreadyCalled)
 	}
 	vm.writeBox(thisBox.Ref(), obj) // bind the shared `this`
 	return vm.runFieldInit(ctorFunc, obj)
@@ -489,8 +531,12 @@ func (vm *VM) superCall(frame mem.Ref, numRegs uint16, args []value.Value) error
 	if funcObj.IsObjectLike() {
 		superCtorRef = vm.readU32(funcObj.Ref(), value.ObjProtoOff)
 	}
-	if superCtorRef == 0 {
-		return vm.throwType("super constructor is not a constructor")
+	if superCtorRef == 0 || !vm.isConstructor(vm.refValue(superCtorRef)) {
+		var fn string
+		if funcObj.IsObjectLike() {
+			fn = vm.functionName(funcObj.Ref())
+		}
+		return vm.notSuperConstructor(superCtorRef, fn)
 	}
 	funcTarget := vm.readU32(vm.objInternal(funcObj.Ref()), value.FuncTargetOff) // packed (module, index)
 	callee := vm.protoRef(funcTarget)
@@ -508,7 +554,7 @@ func (vm *VM) superCall(frame mem.Ref, numRegs uint16, args []value.Value) error
 		return err
 	}
 	if !vm.readThis(bindFrame, bindProto.NumRegs).IsMissing() {
-		return vm.throwRef("super constructor may only be called once")
+		return vm.throwRef(superAlreadyCalled)
 	}
 	vm.writeThis(bindFrame, bindProto.NumRegs, obj) // BindThisValue (step 8)
 	if bindFrame != frame {
@@ -613,19 +659,35 @@ func (vm *VM) nullSuperKeyError(key value.Value, set bool) error {
 // needs — that coercion is step 3.c of GetValue/PutValue, which run only once the reference (and so
 // its [[Base]]) is complete. A user `toString` on the key may therefore re-point the home object's
 // prototype, and the already-captured base must win. sp == 0 means the super base is null/undefined.
-func (vm *VM) superRefBase(frame mem.Ref, numRegs uint16) (value.Value, uint32, error) {
-	this := vm.readThis(frame, numRegs)
+func (vm *VM) superRefBase(frame mem.Ref, fn *bytecode.FuncProto) (value.Value, uint32, error) {
+	this := vm.superThis(frame, fn)
 	if this.IsMissing() {
-		return value.Undefined, 0, vm.throwRef("Must call super constructor in derived class before accessing 'super' or 'this'")
+		return value.Undefined, 0, vm.throwRef(superNotCalled)
 	}
-	return this, vm.superProto(frame, numRegs), nil
+	return this, vm.superProto(frame, fn.NumRegs), nil
+}
+
+// superThis is GetThisBinding for a super reference in fn, running in frame: the `this` of the
+// function GetThisEnvironment finds, which a derived constructor keeps in the box it shares with its
+// arrows (FuncProto.DerivedThisBoxReg) and an arrow reads from that box or its enclosing function's
+// (FuncRare.ThisUpval), its own frame holding the receiver it was called with.
+func (vm *VM) superThis(frame mem.Ref, fn *bytecode.FuncProto) value.Value {
+	if fn.DerivedThisBoxReg != 0 {
+		if box := vm.getReg(frame, fn.DerivedThisBoxReg-1); box.IsBox() {
+			return vm.readBox(box.Ref())
+		}
+	}
+	if fn.Rare != nil && fn.Rare.ThisUpval != 0 {
+		return vm.readBox(vm.upvalBoxAt(vm.currentUpvals(frame, fn.NumRegs), fn.Rare.ThisUpval-1))
+	}
+	return vm.readThis(frame, fn.NumRegs)
 }
 
 // superGet is the runtime of `super.name` (a read): look up name starting at the super prototype with
 // `this` as the accessor receiver, so an inherited getter runs with the current `this` and a method
 // read yields the function (which a following call then invokes with the current `this`).
-func (vm *VM) superGet(frame mem.Ref, numRegs uint16, k superKeyOperand) (value.Value, error) {
-	this, sp, err := vm.superRefBase(frame, numRegs)
+func (vm *VM) superGet(frame mem.Ref, fn *bytecode.FuncProto, k superKeyOperand) (value.Value, error) {
+	this, sp, err := vm.superRefBase(frame, fn)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -644,8 +706,8 @@ func (vm *VM) superGet(frame mem.Ref, numRegs uint16, k superKeyOperand) (value.
 
 // superSet is the runtime of `super.name = v`: an inherited setter on the super prototype fires with
 // the current `this`; otherwise the value is written as an own data property of `this`.
-func (vm *VM) superSet(frame mem.Ref, numRegs uint16, k superKeyOperand, v value.Value, strict bool) error {
-	this, sp, err := vm.superRefBase(frame, numRegs)
+func (vm *VM) superSet(frame mem.Ref, fn *bytecode.FuncProto, k superKeyOperand, v value.Value, strict bool) error {
+	this, sp, err := vm.superRefBase(frame, fn)
 	if err != nil {
 		return err
 	}
@@ -683,8 +745,8 @@ func (vm *VM) superPut(this value.Value, sp, keyRef uint32, v value.Value, stric
 // into a register is what lets ONE Reference serve both the GetValue and the PutValue of a compound
 // assignment or an update expression, whose "Let lref be ? Evaluation of LeftHandSideExpression"
 // runs exactly once.
-func (vm *VM) superBaseValue(frame mem.Ref, numRegs uint16) (value.Value, error) {
-	_, sp, err := vm.superRefBase(frame, numRegs)
+func (vm *VM) superBaseValue(frame mem.Ref, fn *bytecode.FuncProto) (value.Value, error) {
+	_, sp, err := vm.superRefBase(frame, fn)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -697,8 +759,8 @@ func (vm *VM) superBaseValue(frame mem.Ref, numRegs uint16) (value.Value, error)
 // superGetFrom is OpSuperGetB: GetValue over a super reference whose [[Base]] was captured earlier.
 // ToObject(base) (step 3.a) precedes the key coercion (step 3.c); the key here was already coerced
 // once by the caller, so its ToPropertyKey is the identity and runs no user code.
-func (vm *VM) superGetFrom(frame mem.Ref, numRegs uint16, base, key value.Value) (value.Value, error) {
-	this, _, err := vm.superRefBase(frame, numRegs)
+func (vm *VM) superGetFrom(frame mem.Ref, fn *bytecode.FuncProto, base, key value.Value) (value.Value, error) {
+	this, _, err := vm.superRefBase(frame, fn)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -715,8 +777,8 @@ func (vm *VM) superGetFrom(frame mem.Ref, numRegs uint16, base, key value.Value)
 // superSetFrom is OpSuperSetB: PutValue over a super reference whose [[Base]] was captured earlier —
 // the write half of `super.x op= v` / `super[e]++`, over the same base and the same already-coerced
 // key the read used.
-func (vm *VM) superSetFrom(frame mem.Ref, numRegs uint16, base, key, v value.Value, strict bool) error {
-	this, _, err := vm.superRefBase(frame, numRegs)
+func (vm *VM) superSetFrom(frame mem.Ref, fn *bytecode.FuncProto, base, key, v value.Value, strict bool) error {
+	this, _, err := vm.superRefBase(frame, fn)
 	if err != nil {
 		return err
 	}

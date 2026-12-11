@@ -387,6 +387,12 @@ type compiler struct {
 	nextArgsForbidden bool
 	nextSelfName      string // the next compileFunc is a named function expression that self-binds this name
 	nextSource        string // the next compileFunc's [[SourceText]] (Function.prototype.toString)
+	// nextCtor is the next compileFunc's ast.ClassExpr CtorPos and CtorEnd, when it is a derived class's
+	// explicit constructor (funcCompiler.ctorPos).
+	nextCtor [2]ast.Pos
+	// nextEntry is the next compileFunc's V8 start_position, where a throw before any instruction
+	// with a position of its own points.
+	nextEntry ast.Pos
 	// unitLink is the unit the code compiling now is in (bytecode.FuncProto.UnitUp), or the one around
 	// unitSplice, a spliced body's when it is in one (unitUp).
 	unitLink   int32
@@ -505,6 +511,8 @@ type funcEntry struct {
 	argsForbidden     bool                   // this is a field initializer: `arguments` in a direct eval here is a SyntaxError (→ FuncProto.ArgumentsForbidden)
 	privateNames      []bytecode.PrivateName // enclosing class private env an eval-owner here sees (→ FuncProto.PrivateNames)
 	positions         []bytecode.PosEntry    // pc→source-position side table (→ FuncProto.Positions)
+	holes             []bytecode.PosEntry    // the names dead-zone checks report (→ FuncProto.HoleNames)
+	thisUpval         uint16                 // 1 + the upvalue an arrow's super references read `this` from (→ FuncRare.ThisUpval)
 	inlines           []bytecode.InlineRun   // calls inlined, for stack traces (→ FuncProto.Inlines)
 	topLevelEval      bool                   // program <main> directly owns a top-level eval (→ FuncProto.TopLevelEval)
 	bodyVarShapeIdx   uint32                 // split-param env-mode fn: the body var environment shape (→ FuncProto.BodyVarShapeIdx)
@@ -1216,7 +1224,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[0] = funcEntry{name: "<main>", numParams: 0, numRegs: fc.maxReg, code: fc.e.Code(), strict: c.strict, isAsync: tla, envRole: fc.envRole, envShapeIdx: evalLexShapeIdx, topLevelEval: fc.topLevelEval,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden, privateNames: mainPrivateNames,
-		positions: fc.positions, inlines: fc.inlineRuns}
+		positions: fc.positions, holes: fc.holes, inlines: fc.inlineRuns}
 	c.layout()
 	if c.evalEnv {
 		// A direct-eval unit's var/function names are instantiated in the CALLER's var env by the VM, not
@@ -1418,9 +1426,10 @@ func (c *compiler) layout() {
 			TopLevelEval:       f.topLevelEval,
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
-		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil {
+		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil ||
+			f.holes != nil || f.thisUpval != 0 {
 			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName,
-				PrivateNames: f.privateNames, Inlines: f.inlines}
+				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: bytecode.EncodePositions(f.holes), ThisUpval: f.thisUpval}
 		}
 	}
 	c.art.Code = code
@@ -1477,6 +1486,9 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 	c.nextSuperPropOK, c.nextSuperCallOK, c.nextArgsForbidden = false, false, false                                                                                         // consume — nested functions reset these
 	c.nextGenerator = false
 	fc.fieldInits, c.nextFieldInits = c.nextFieldInits, false
+	fc.ctorPos, c.nextCtor = c.nextCtor, [2]ast.Pos{}
+	fc.markPos(0, c.nextEntry)
+	c.nextEntry = 0
 	unitUp := c.unitUp()
 	// Strict mode is inherited from the enclosing scope and turned on by this body's own directive; it
 	// stays in effect (c.strict) while the body — including nested functions — compiles, then restores.
@@ -2135,6 +2147,10 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		fc.e.Emit(bytecode.OpGenStart, 0, 0, 0)
 	}
 	fc.compileBody(body) // wraps the body in a using-disposal scope when it declares using resources
+	if fc.ctorPos[0] != 0 {
+		// Falling off a derived constructor's end returns `this`, which V8 checks at no position of its own.
+		fc.popTo(fc.compileExpr(&ast.ThisExpr{}))
+	}
 	// Implicit `return undefined` for fall-off-the-end (and a body with no return at all).
 	r := fc.pushTemp()
 	fc.e.Emit(bytecode.OpLoadUndef, r, 0, 0)
@@ -2190,6 +2206,8 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		unitUp:       unitUp,
 		source:       source,
 		positions:    fc.positions,
+		holes:        fc.holes,
+		thisUpval:    fc.thisUpval,
 		inlines:      fc.inlineRuns,
 	}
 	c.recordClosureInfo(idx, fc)
@@ -3003,6 +3021,7 @@ func funcCapturesAny(upvals []bytecode.UpvalSource, regs map[uint16]bool) bool {
 func (c *compiler) compileHoistedFuncBody(n *ast.FuncDecl) int {
 	c.nextEnvRole = c.envRoles[n] // direct-eval Environment Record role (EnvNone if absent)
 	c.nextSource = n.Source       // [[SourceText]] for Function.prototype.toString
+	c.nextEntry = n.StartPos
 	// An anonymous `export default function(){}` binds the synthetic local "*default*" but its .name
 	// is "default" (NamedEvaluation): name the function "default", store to the "*default*" binding.
 	fnName := n.Name
@@ -3488,10 +3507,7 @@ func (c *compiler) collectDecls(body []ast.Stmt, fc *funcCompiler, funcsGlobal b
 // stack as it found it (so a caller tracking a completion value across statements is
 // undisturbed).
 func (fc *funcCompiler) compileStmt(s ast.Stmt) {
-	if p := stmtPos(s); p > 0 {
-		fc.markPos(fc.e.Len(), p) // Len, not here(): here() bails on a size no jump needs yet
-		fc.stmtAt = fc.e.Len() + 1
-	}
+	fc.statementPos(stmtPos(s))
 	switch n := s.(type) {
 	case *ast.WithStmt:
 		// with (obj) body — obj lives in a stable register for the body's duration; bare identifiers
@@ -3536,6 +3552,11 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 
 	case *ast.VarDecl:
 		for _, b := range n.Bindings {
+			if b.Init != nil {
+				// V8 makes each declarator with an initializer a statement of its own, at the initializer
+				// (Parser::InitializeVariables); the declaration has no position.
+				fc.statementPos(b.InitPos)
+			}
 			ip, isIdent := b.Target.(*ast.IdentPat)
 			if isIdent && b.Init != nil {
 				fc.noteMapWrite(ip.Name, b.Init)
@@ -3742,7 +3763,7 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		if ff := fc.fastForOf; ff != nil {
 			h0 := fc.here()
 			fc.e.Emit(bytecode.OpForOfFastClose, ff.src, ff.idx, 0)
-			fc.e.Emit(bytecode.OpReturn, rv, 0, 0)
+			fc.emitReturn(rv)
 			ff.holes = append(ff.holes, [2]uint32{uint32(h0), uint32(fc.here())}) // closed: see fastForOfCtx.holes
 		} else {
 			fc.emitReturnCrossing(rv, len(fc.handlerStack)-1)
@@ -4871,6 +4892,15 @@ type funcCompiler struct {
 	mapHint map[string]bool
 	// positions is this function's pc→source-position side table (FuncProto.Positions; markPos).
 	positions []bytecode.PosEntry
+	// holes names the binding of each instruction that can find one in its dead zone, Pos holding the
+	// name's constant (FuncRare.HoleNames; noteHole).
+	holes []bytecode.PosEntry
+	// thisUpval is 1 + the upvalue an arrow's super references read `this` from (superThis).
+	thisUpval uint16
+	// ctorPos is, in a derived class's explicit constructor, the '(' of its parameters and the '}'
+	// closing its body, where V8 puts its entry and the check that a `return` comes after super();
+	// zero elsewhere (emitReturn).
+	ctorPos [2]ast.Pos
 	// pending is an expression position not yet given to an instruction (pendPos), and the first
 	// instruction it may go to (pendAt); see expressionPos.
 	pendPos ast.Pos
@@ -5258,6 +5288,31 @@ func (fc *funcCompiler) emitUpval(dst uint16, name string) {
 // to nested arrows (which capture it lexically). It is boxed like any captured local and the arrow
 // reads it as an upvalue. Never a real identifier, so it cannot collide with user code.
 const thisBinding = "\x00this"
+
+// noteSuperThis records, in an arrow, the upvalue holding the `this` its super references use: the
+// enclosing function's, as GetThisEnvironment finds it (FuncRare.ThisUpval).
+func (fc *funcCompiler) noteSuperThis() {
+	if fc.isArrow {
+		if ref := fc.resolveVar(thisBinding); ref.kind == varUpval {
+			fc.thisUpval = ref.idx + 1
+		}
+	}
+}
+
+// superThis is a super reference's GetThisBinding: `this` in a new temp, from the box an arrow
+// captures, checked for a derived constructor's before super().
+func (fc *funcCompiler) superThis() uint16 {
+	fc.noteSuperThis()
+	return fc.compileExpr(&ast.ThisExpr{})
+}
+
+// thisHole is noteHole for the read of thisBinding just emitted: in a derived constructor, or an arrow
+// in one, it holds the hole until super() runs, and the read then throws V8's error for `this`.
+func (fc *funcCompiler) thisHole() {
+	if fc.superCallOK {
+		fc.noteHole("this")
+	}
+}
 
 // newTargetBinding is the synthetic, unforgeable local a non-arrow function uses to expose its
 // new.target to nested arrows (new.target is lexical: an arrow's resolves to the nearest enclosing
@@ -5930,8 +5985,25 @@ func (fc *funcCompiler) emitReturnCrossing(rv uint16, from int) {
 			fc.popTo(mark)
 		}
 	}
-	fc.e.Emit(bytecode.OpReturn, rv, 0, 0)
+	fc.emitReturn(rv)
 	fc.envBlockDepth = savedEnvDepth
+}
+
+// emitReturn returns rv from the function. A derived class's constructor first checks, as V8 does at
+// the '}' closing its body, that a return of undefined, which returns `this`, comes after super().
+func (fc *funcCompiler) emitReturn(rv uint16) {
+	if end := fc.ctorPos[1]; end != 0 {
+		mark := fc.top
+		u := fc.pushTemp()
+		fc.e.Emit(bytecode.OpLoadUndef, u, 0, 0)
+		j := fc.e.Emit(bytecode.OpJumpIfStrictNeq, 0, rv, u)
+		restore := fc.markPoint(end)
+		fc.compileExpr(&ast.ThisExpr{})
+		restore()
+		fc.e.PatchTarget(j, fc.here())
+		fc.popTo(mark)
+	}
+	fc.e.Emit(bytecode.OpReturn, rv, 0, 0)
 }
 
 // emitFinArms emits the shared finally body's dispatch tail: one guarded arm per crossing site, each
@@ -6777,6 +6849,13 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	// class and the `/^class/` sniff every DI container uses answers true.
 	fc.c.nextSource = ce.Source
 	fc.c.nextFieldInits = fieldInitsInBody
+	if derived && ce.HasCtor {
+		fc.c.nextCtor = [2]ast.Pos{ce.CtorPos, ce.CtorEnd}
+	}
+	fc.c.nextEntry = ce.Pos
+	if ce.HasCtor {
+		fc.c.nextEntry = ce.CtorPos
+	}
 	cidx := fc.c.compileFunc(className, ctorParams, ce.CtorRest, ctorBody)
 	fc.c.funcs[cidx].derivedCtor = derived
 	fc.c.funcs[cidx].classCtor = true
@@ -6931,6 +7010,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		fc.c.nextSuperPropOK = true                                            // a method/accessor allows super.x (it has a [[HomeObject]]); super() is not a method context
 		fc.c.nextEnvRole = fc.c.envRoles[classMemberKey{ce, memberMethod, mi}] // direct-eval role (EnvNone if absent)
 		fc.c.nextSource = m.Source                                             // [[SourceText]] for Function.prototype.toString
+		fc.c.nextEntry = m.StartPos
 		var midx int
 		switch {
 		case m.IsAsync && m.IsGenerator:
@@ -7867,6 +7947,7 @@ func (fc *funcCompiler) compileFuncLit(n *ast.FuncLit, name string) uint16 {
 	fc.c.nextIsArrow = n.IsArrow        // consumed by compileFunc → fc.isArrow (lexical `this`)
 	fc.c.nextEnvRole = fc.c.envRoles[n] // direct-eval Environment Record role (EnvNone if absent)
 	fc.c.nextSource = n.Source          // [[SourceText]] for Function.prototype.toString
+	fc.c.nextEntry = n.StartPos         // V8's start_position
 	if n.IsMethod {                     // object-method shorthand `{ m(){} }` has no own .prototype (caller sets it for accessors)
 		fc.c.nextNoPrototype = true
 		fc.c.nextSuperPropOK = true // a concise method has a [[HomeObject]] → super.x is legal (incl. in a direct eval)
@@ -7912,15 +7993,14 @@ func (fc *funcCompiler) compileFuncLit(n *ast.FuncLit, name string) uint16 {
 func (fc *funcCompiler) compileSuperRef(computed bool, key string, keyExpr ast.Expr) (rkey, rbase uint16) {
 	if !computed {
 		// A static name is already a property key, so there is no coercion to order against.
+		fc.noteSuperThis()
 		rkey = fc.pushTemp()
 		fc.loadName(rkey, key)
 		rbase = fc.pushTemp()
 		fc.e.Emit(bytecode.OpSuperBase, rbase, 0, 0)
 		return rkey, rbase
 	}
-	tcheck := fc.pushTemp()
-	fc.e.Emit(bytecode.OpLoadThis, tcheck, 0, 0) // GetThisBinding, before the key expression
-	fc.popTo(tcheck)
+	fc.popTo(fc.superThis()) // GetThisBinding, before the key expression
 	rkey = fc.compileExpr(keyExpr)
 	rbase = fc.pushTemp()
 	fc.e.Emit(bytecode.OpSuperBase, rbase, 0, 0)
@@ -7998,17 +8078,14 @@ func (fc *funcCompiler) compileExpr(e ast.Expr) uint16 {
 }
 
 // compileExprAt is compileExpr for an expression that carries a source position, recording it in the
-// function's position table (markPos) on both sides of the code it emits. The start mark covers the
-// operands; the end mark is what a frame suspended IN this expression reports, so it goes on the
-// instruction that does the work: the last call-shaped instruction for a call (its arguments, compiled
-// in between, have their own marks), else the last instruction emitted. Emission itself is untouched.
+// function's position table (markPos) on the instruction that does the work, which is what a frame
+// suspended IN this expression reports: the last call-shaped instruction for a call (its arguments,
+// compiled in between, have their own marks), else the last instruction emitted. As in V8, an operand
+// instruction with no position of its own reports the one before it. Emission itself is untouched.
 // An inlined call's body keeps its own marks, which its frame in a stack trace reports (inlineRun): an
 // end mark that would cover them is left out.
 func (fc *funcCompiler) compileExprAt(e ast.Expr, pos ast.Pos, call bool) uint16 {
 	start := fc.e.Len()
-	if fc.stmtAt != start+1 { // a statement's position, which the first instruction takes, wins (expressionPos)
-		fc.markPos(start, pos)
-	}
 	entry := fc.top
 	savedCall, runs := fc.callPos, len(fc.inlineRuns)
 	if call {
@@ -8080,8 +8157,6 @@ func stmtPos(s ast.Stmt) ast.Pos {
 	switch n := s.(type) {
 	case *ast.ExprStmt:
 		return n.Pos
-	case *ast.VarDecl:
-		return n.Pos
 	case *ast.ReturnStmt:
 		return n.Pos
 	case *ast.ThrowStmt:
@@ -8102,6 +8177,15 @@ func stmtPos(s ast.Stmt) ast.Pos {
 		return n.Pos
 	}
 	return 0
+}
+
+// statementPos is V8's SetStatementPosition: the next instruction emitted takes pos, whatever it is,
+// and the expression positions set before it does are dropped (expressionPos).
+func (fc *funcCompiler) statementPos(pos ast.Pos) {
+	if pos > 0 {
+		fc.markPos(fc.e.Len(), pos) // Len, not here(): here() bails on a size no jump needs yet
+		fc.stmtAt = fc.e.Len() + 1
+	}
 }
 
 // markPos records in the position table that the instructions from ip on were compiled from source
@@ -8172,7 +8256,7 @@ func (fc *funcCompiler) takePending(end int) {
 	fc.pendPos = 0
 	code := fc.e.Code()
 	for ip := fc.pendAt; ip < end; ip++ {
-		if !effectFree(bytecode.Op(code[ip*bytecode.InstrSize])) {
+		if !fc.effectFree(ip, bytecode.Op(code[ip*bytecode.InstrSize])) {
 			fc.putPos(ip, pos)
 			return
 		}
@@ -8257,6 +8341,27 @@ func v8Literal(e ast.Expr) bool {
 	return false
 }
 
+// smiFirstOperand reports a commutative operation whose left operand is a Smi literal and right one is
+// not, which V8 compiles as the right operand's evaluation and an operation taking the literal as an
+// immediate (BinaryOperation::IsSmiLiteralOperation): the right operand runs first.
+func smiFirstOperand(n *ast.BinaryExpr) bool {
+	switch n.Op {
+	case "*", "&", "|", "^":
+		return v8SmiLiteral(n.Left) && !v8SmiLiteral(n.Right)
+	}
+	return false
+}
+
+// v8SmiLiteral reports whether V8's parser makes e a Smi literal: a number literal, with the unary
+// operators it folds, whose value is a 32-bit integer and not -0.
+func v8SmiLiteral(e ast.Expr) bool {
+	if !v8NumberLiteral(e) {
+		return false
+	}
+	v, ok := foldNumber(e, nil)
+	return ok && v == math.Trunc(v) && v >= math.MinInt32 && v <= math.MaxInt32 && (v != 0 || !math.Signbit(v))
+}
+
 func v8NumberLiteral(e ast.Expr) bool {
 	switch n := e.(type) {
 	case *ast.NumberLit:
@@ -8285,15 +8390,22 @@ func (fc *funcCompiler) flushPending() {
 }
 
 // effectFree reports the instructions V8's counterparts of which take no expression position
-// (Bytecodes::IsWithoutExternalSideEffects): constant and register loads, moves and plain branches.
-func effectFree(op bytecode.Op) bool {
+// (Bytecodes::IsWithoutExternalSideEffects): constant and register loads, moves and plain branches. A
+// load that checks for the hole is V8's load followed by a ThrowReferenceErrorIfHole or
+// ThrowSuperNotCalledIfHole, which does take one: a box or upvalue read noteHole named, and `this` in a
+// derived constructor.
+func (fc *funcCompiler) effectFree(ip int, op bytecode.Op) bool {
 	switch op {
+	case bytecode.OpGetBox, bytecode.OpGetUpval:
+		return !fc.holeAt(ip)
+	case bytecode.OpLoadThis:
+		return !fc.superCallOK
 	case bytecode.OpNop, bytecode.OpLoadConst, bytecode.OpLoadWideConst, bytecode.OpLoadUndef, bytecode.OpLoadHole,
-		bytecode.OpLoadSmallInt, bytecode.OpLoadTDZ, bytecode.OpMov, bytecode.OpLoadThis, bytecode.OpLoadNewTarget,
+		bytecode.OpLoadSmallInt, bytecode.OpLoadTDZ, bytecode.OpMov, bytecode.OpLoadNewTarget,
 		bytecode.OpLoadFuncObj, bytecode.OpLoadUpvalBox, bytecode.OpLoadUpvals, bytecode.OpLoadClosureCtx,
-		bytecode.OpCopyCtx, bytecode.OpCtxParent, bytecode.OpGetBox, bytecode.OpGetUpval, bytecode.OpGetCtx,
-		bytecode.OpBoxLocal, bytecode.OpBoxLocals, bytecode.OpNullishTest,
-		bytecode.OpJump, bytecode.OpJumpIfTrue, bytecode.OpJumpIfFalse, bytecode.OpJumpIfNotNullish:
+		bytecode.OpCopyCtx, bytecode.OpCtxParent, bytecode.OpGetCtx, bytecode.OpBoxLocal, bytecode.OpBoxLocals,
+		bytecode.OpNullishTest, bytecode.OpJump, bytecode.OpJumpIfTrue, bytecode.OpJumpIfFalse,
+		bytecode.OpJumpIfNotNullish:
 		return true
 	}
 	return false
@@ -9048,8 +9160,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if sm, ok := n.Callee.(*ast.SuperMemberExpr); ok {
 			// super.m(args) / super[e](args): this = the current `this`, fn = the method looked up from
 			// the super prototype (home.[[Prototype]]).
-			this := fc.pushTemp() // base
-			fc.e.Emit(bytecode.OpLoadThis, this, 0, 0)
+			fc.superThis()      // base
 			fn := fc.pushTemp() // base+1
 			if sm.Computed {
 				rk := fc.compileExpr(sm.KeyExpr) // base+2
@@ -9277,18 +9388,17 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 	case *ast.SuperMemberExpr:
 		// super.x / super[e] read: look up the key from the super prototype with this = current `this`.
 		r := fc.pushTemp()
+		fc.expressionPos(n.Pos)
 		if n.Computed {
 			// MakeSuperPropertyReference does GetThisBinding() BEFORE evaluating the key — a derived
-			// ctor's `this` in the TDZ throws ReferenceError before `super[expr]`'s key runs. OpLoadThis
-			// throws on an unbound `this`; same readThis source as OpSuperGet, so they stay consistent.
-			tcheck := fc.pushTemp()
-			fc.e.Emit(bytecode.OpLoadThis, tcheck, 0, 0)
-			fc.popTo(tcheck)
+			// ctor's `this` in the TDZ throws ReferenceError before `super[expr]`'s key runs.
+			fc.popTo(fc.superThis())
 			rk := fc.compileExpr(n.KeyExpr)
 			fc.e.Emit(bytecode.OpSuperGet, r, rk, 1)
 			fc.popTo(r + 1) // drop the key temp; result stays in r
 			return r
 		}
+		fc.noteSuperThis()
 		fc.e.Emit(bytecode.OpSuperGet, r, fc.c.propNameConst(n.Key), 0)
 		return r
 
@@ -9297,9 +9407,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// as an own property of `this`. The expression evaluates to v.
 		if n.Computed {
 			// GetThisBinding() precedes the key evaluation (TDZ check before `super[expr] = v` runs).
-			tcheck := fc.pushTemp()
-			fc.e.Emit(bytecode.OpLoadThis, tcheck, 0, 0)
-			fc.popTo(tcheck)
+			fc.popTo(fc.superThis())
 			rk := fc.compileExpr(n.KeyExpr) // base — the key register
 			rv := fc.compileExpr(n.Value)   // base+1
 			fc.e.Emit(bytecode.OpSuperSet, rk, rv, 1)
@@ -9307,6 +9415,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.popTo(rk + 1)
 			return rk
 		}
+		fc.noteSuperThis()
 		rv := fc.compileExpr(n.Value)
 		fc.e.Emit(bytecode.OpSuperSet, fc.c.propNameConst(n.Key), rv, 0)
 		return rv
@@ -9549,10 +9658,12 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if fc.isArrow {
 			if ref := fc.resolveVar(thisBinding); ref.kind == varUpval {
 				fc.e.Emit(bytecode.OpGetUpval, r, ref.idx, 0)
+				fc.thisHole()
 				return r
 			}
 		} else if slot, ok := fc.locals[thisBinding]; ok {
 			fc.e.Emit(bytecode.OpGetBox, r, slot, 0) // box-all boxed the synthetic this local
+			fc.thisHole()
 			return r
 		}
 		fc.e.Emit(bytecode.OpLoadThis, r, 0, 0)
@@ -9795,8 +9906,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				// step 2 is GetThisBinding, so a derived constructor's `this` still in its TDZ throws
 				// BEFORE the computed key expression runs at step 3 — `delete super[(super(), 0)]` must
 				// never reach that inner super().
-				tcheck := fc.pushTemp()
-				fc.e.Emit(bytecode.OpLoadThis, tcheck, 0, 0)
+				tcheck := fc.superThis()
 				fc.popTo(tcheck)
 				if x.Computed {
 					fc.compileExpr(x.KeyExpr)
@@ -9933,7 +10043,11 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// right always may (nothing runs between it and the op). The result lands in the lowest
 		// temp an operand pushed — or a fresh one when both forwarded — preserving top==dst+1.
 		mark := fc.top
+		stmt := fc.stmtAt == fc.e.Len()+1 && smiFirstOperand(n)
 		ra := fc.compileBinOperand(n.Left, n.Right)
+		if stmt {
+			fc.stmtAt = fc.e.Len() + 1 // V8 has no literal to load: a statement position is still pending
+		}
 		rb := fc.compileBinOperand(n.Right, nil)
 		dst := mark
 		if fc.top == mark {
@@ -10051,6 +10165,7 @@ func (fc *funcCompiler) compileAssign(n *ast.AssignExpr, discard bool) uint16 {
 		return base
 	}
 	rv := fc.compileNamedExpr(n.Value, nameHint) // x = function(){} → x.name === "x"
+	fc.expressionPos(n.Pos)
 	fc.emitWriteTDZCheck(n.Name)
 	if fc.isConstBinding(n.Name) {
 		fc.emitThrowConstAssign() // assignment to a const binding is a TypeError (rv already evaluated)

@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -150,6 +151,33 @@ func (fc *funcCompiler) emitParamTDZThrow(dst uint16, name string) {
 	fc.e.Emit(bytecode.OpCheckTDZ, dst, fc.c.propNameConst(name), 0)
 }
 
+// noteHole names the binding the instruction just emitted reads or writes, for the ReferenceError it
+// throws on finding it in its dead zone (FuncRare.HoleNames). Called where V8 checks for the hole: on a
+// let, const or class binding of an enclosing function, or of this one not proven initialized here.
+func (fc *funcCompiler) noteHole(name string) {
+	fc.holes = append(fc.holes, bytecode.PosEntry{IP: uint32(fc.e.Len() - 1), Pos: uint32(fc.c.propNameConst(name))})
+}
+
+// holeAt reports whether the instruction at ip can throw for a binding in its dead zone (noteHole).
+func (fc *funcCompiler) holeAt(ip int) bool {
+	_, found := slices.BinarySearchFunc(fc.holes, uint32(ip), func(e bytecode.PosEntry, ip uint32) int { return cmp.Compare(e.IP, ip) })
+	return found
+}
+
+// boxHole is noteHole for a read of boxed local name in slot.
+func (fc *funcCompiler) boxHole(name string, slot uint16) {
+	if fc.lexical[name] && !fc.tdzInit[slot] {
+		fc.noteHole(name)
+	}
+}
+
+// upvalHole is noteHole for a read or write of upvalue name.
+func (fc *funcCompiler) upvalHole(name string) {
+	if fc.bindingIsLexical(name) {
+		fc.noteHole(name)
+	}
+}
+
 func (fc *funcCompiler) emitLoadVar(dst uint16, name string) {
 	if fc.paramTDZ[name] {
 		// parameter-scope TDZ: an initializer references a parameter binding that isn't initialized yet
@@ -175,8 +203,10 @@ func (fc *funcCompiler) emitLoadVar(dst uint16, name string) {
 		}
 	case varBoxed:
 		fc.e.Emit(bytecode.OpGetBox, dst, ref.idx, fc.boxAliasC(ref.idx)|fc.boxSure(name, ref.idx)<<1)
+		fc.boxHole(name, ref.idx)
 	case varUpval:
 		fc.e.Emit(bytecode.OpGetUpval, dst, ref.idx, fc.upvalSure(name))
+		fc.upvalHole(name)
 	default:
 		// A script-level let/const/class read goes to the global lexical record (OpGetGlobalLex);
 		// everything else to the global object (OpGetGlobal).
@@ -210,8 +240,10 @@ func (fc *funcCompiler) emitLoadVarTypeof(dst uint16, name string) {
 		}
 	case varBoxed:
 		fc.e.Emit(bytecode.OpGetBox, dst, ref.idx, fc.boxAliasC(ref.idx)|fc.boxSure(name, ref.idx)<<1)
+		fc.boxHole(name, ref.idx)
 	case varUpval:
 		fc.e.Emit(bytecode.OpGetUpval, dst, ref.idx, fc.upvalSure(name))
+		fc.upvalHole(name)
 	default:
 		if fc.isGlobalLexical(name) {
 			fc.e.Emit(bytecode.OpGetGlobalLex, dst, fc.c.propNameConst(name), 0) // a TDZ lexical still throws
@@ -330,6 +362,7 @@ func (fc *funcCompiler) emitStoreVar(name string, src uint16) bool {
 		fc.e.Emit(bytecode.OpSetBox, ref.idx, src, fc.boxAliasC(ref.idx))
 	case varUpval:
 		fc.e.Emit(bytecode.OpSetUpval, ref.idx, src, fc.upvalSure(name))
+		fc.upvalHole(name)
 	default:
 		return false
 	}

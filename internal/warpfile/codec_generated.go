@@ -922,6 +922,8 @@ func encBytecodeFuncRare(out []byte, v *bytecode.FuncRare) []byte {
 	out = appendString(out, v.SelfName)
 	out = encSliceBytecodePrivateName(out, &v.PrivateNames)
 	out = encSliceBytecodeInlineRun(out, &v.Inlines)
+	out = encSliceUint8(out, &v.HoleNames)
+	out = binary.AppendUvarint(out, uint64(v.ThisUpval))
 	return out
 }
 
@@ -939,6 +941,12 @@ func (r *valueReader) decBytecodeFuncRare(v *bytecode.FuncRare) error {
 		return err
 	}
 	if err := r.decSliceBytecodeInlineRun(&v.Inlines); err != nil {
+		return err
+	}
+	if err := r.decSliceUint8(&v.HoleNames); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.ThisUpval); err != nil {
 		return err
 	}
 	return nil

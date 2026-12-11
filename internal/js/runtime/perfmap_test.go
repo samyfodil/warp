@@ -14,7 +14,8 @@ import (
 )
 
 // TestPerfMap: a VM WithPerfMap names each function's baseline code in /tmp/perf-PID.map, its
-// address and size those of the installed code, its line that of its first instruction, writes its op
+// address and size those of the installed code, its line that of its first source position (its
+// entry, V8's start_position: the '(' of its parameters), writes its op
 // mix to /tmp/perf-PID.ops and its instructions' code offsets, and their cold parts', to
 // /tmp/perf-PID.pcs.
 func TestPerfMap(t *testing.T) {
@@ -29,7 +30,7 @@ func TestPerfMap(t *testing.T) {
 	}
 	var line string
 	for l := range strings.SplitSeq(string(m), "\n") {
-		if strings.Contains(l, "js:b:hotPerfMapFn test.js:2 #") {
+		if strings.Contains(l, "js:b:hotPerfMapFn test.js:1 #") {
 			line = l
 		}
 	}
