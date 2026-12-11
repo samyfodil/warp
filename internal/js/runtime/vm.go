@@ -3167,10 +3167,6 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				return value.Undefined, rerr
 			}
 			vm.setReg(frame, a, ns)
-		case bytecode.OpAwaitModuleDeps:
-			if err := vm.settleModuleDeps(vm.curMid); err != nil {
-				return value.Undefined, err // drainMicrotasks fault only; a rejection settles inside its own reaction
-			}
 		case bytecode.OpModuleDepPending:
 			vm.setReg(frame, a, vm.moduleDepPending(vm.curMid))
 		case bytecode.OpReexportStar:
@@ -4306,14 +4302,6 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				return value.Undefined, err
 			}
 			vm.setReg(frame, a, value.Bool(vm.hasPrivateMethod(obj, keyRef)))
-		case bytecode.OpMarkPrivate:
-			keyRef, ok := vm.regKeyRef(frame, b)
-			if !ok {
-				return value.Undefined, badNameIndex(b)
-			}
-			if obj := vm.getReg(frame, a); obj.IsObjectLike() {
-				vm.markPrivate(obj.Ref(), keyRef)
-			}
 		case bytecode.OpSetPrivateMethod:
 			keyRef, ok := vm.regKeyRef(frame, b)
 			if !ok {
@@ -4338,8 +4326,8 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				return value.Undefined, badNameIndex(b)
 			}
 			if obj := vm.getReg(frame, a); obj.IsObjectLike() {
-				// Not defineAccessorHalf+markPrivate: the ordinary half-merge looks the key up through ownEntry,
-				// which is blind to private entries, so the setter half would not see the getter half this op already
+				// Not defineAccessorHalf: the ordinary half-merge looks the key up through ownEntry, which is
+				// blind to private entries, so the setter half would not see the getter half this op already
 				// flagged private (see definePrivateAccessorHalf).
 				if err := vm.definePrivateAccessorHalf(obj.Ref(), keyRef, vm.getReg(frame, c), op == bytecode.OpDefinePrivateGetter); err != nil {
 					return value.Undefined, err
@@ -4367,12 +4355,6 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 					return value.Undefined, err
 				}
 			}
-		case bytecode.OpRestArray:
-			rv, rerr := vm.restElements(vm.getReg(frame, b), uint32(c))
-			if rerr != nil {
-				return value.Undefined, rerr
-			}
-			vm.setReg(frame, a, rv)
 		case bytecode.OpYield:
 			// Suspend the running generator: record the resume pc (already advanced past this op) and the
 			// register the resume value will land in, then exit the loop with the yielded value. The frame is the
@@ -4622,26 +4604,6 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				return value.Undefined, err
 			}
 			vm.setReg(frame, a, res)
-		case bytecode.OpIterInit:
-			// for-of start: array-only (general iterables await the iterator protocol). A non-array source is a
-			// TypeError ("not iterable"); an array passes through to be walked by index.
-			src := vm.getReg(frame, b)
-			arrCell := uint32(0)
-			if src.IsObjectLike() {
-				arrCell, _ = vm.arrayInternal(src.Ref()) // an array in either dense or sparse-dictionary mode
-			}
-			if arrCell == 0 {
-				thrown, terr := vm.typeError("value is not iterable (for-of supports arrays only; general iterables are not yet supported)")
-				if terr != nil {
-					return value.Undefined, terr
-				}
-				te := &ThrownError{Value: thrown}
-				if catch(te) {
-					continue
-				}
-				return value.Undefined, te
-			}
-			vm.setReg(frame, a, src)
 		case bytecode.OpSpread:
 			// C != 0: R[C-1] is an array of keys to exclude (object rest's excludedNames); 0: none.
 			var excluded []value.Value
@@ -4840,12 +4802,6 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 				if err := vm.setFuncName(fn.Ref(), name); err != nil {
 					return value.Undefined, err
 				}
-			}
-		case bytecode.OpCtorResult:
-			if ret := vm.getReg(frame, b); ret.IsObjectLike() {
-				vm.setReg(frame, a, ret) // a constructor that returned an object overrides the instance
-			} else {
-				vm.setReg(frame, a, vm.getReg(frame, c))
 			}
 		case bytecode.OpNeg:
 			if v := vm.getReg(frame, b); v.IsNumber() { // inline the number fast path: skip the toNumeric call

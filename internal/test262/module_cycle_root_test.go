@@ -10,7 +10,8 @@ import (
 // finishes itself. Spec routes a strongly connected component through one [[CycleRoot]], whose
 // [[TopLevelCapability]] is what settles, so importing a cycle LEAF must wait for the cycle ROOT too.
 // Waiting only on the member actually imported let the importer run between the root's start and its
-// end. Ablate by having settleModuleDeps test the dependency alone instead of vm.cycleGroup(dep).
+// end. Ablate by having pendingAsyncDependencies join the dependency alone instead of
+// vm.cycleGroup(dep).
 func TestAsyncCycleWaitsForWholeCycle(t *testing.T) {
 	root := corpusRoot(t)
 	dir := t.TempDir()

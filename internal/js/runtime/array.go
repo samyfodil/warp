@@ -629,30 +629,6 @@ func setFlag(flags, bit uint32, present, on bool) uint32 {
 	return flags &^ bit
 }
 
-// restElements builds a fresh array of src's dense elements from index start onward (`[a, ...r]`, OpRestArray); a
-// non-array or short source yields an empty array.
-func (vm *VM) restElements(src value.Value, start uint32) (value.Value, error) {
-	var n, srcElems uint32
-	if src.IsObjectLike() {
-		if e := vm.arrayElements(src.Ref()); e != 0 {
-			if length := vm.readU32(e, value.ElemLengthOff); length > start {
-				n, srcElems = length-start, e
-			}
-		}
-	}
-	arr, err := vm.newArray(n)
-	if err != nil {
-		return value.Undefined, err
-	}
-	if n > 0 {
-		dst := vm.arrayElements(arr.Ref())
-		for i := uint32(0); i < n; i++ {
-			vm.setElemAt(dst, i, vm.elemAt(srcElems, start+i))
-		}
-	}
-	return arr, nil
-}
-
 // setArrayElem stores v at array index idx, growing the elements cell when idx is past capacity and extending length
 // (filling the gap with holes) when idx is at or past it.
 func (vm *VM) setArrayElem(objRef, elemsRef, idx uint32, v value.Value) (bool, error) {

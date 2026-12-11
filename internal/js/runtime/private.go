@@ -283,32 +283,6 @@ func (vm *VM) hasPrivateMethod(obj value.Value, keyRef uint32) bool {
 	return found
 }
 
-// markPrivate flips an own property to a private element: set PropPrivate, clear PropEnumerable. It
-// finalizes a private accessor installed via the ordinary OpDefineGetter/Setter ops.
-//
-// Currently unreachable: its only dispatch site is bytecode.OpMarkPrivate, which no compiler emits
-// Private accessors are
-// installed by definePrivateAccessorHalf, which flags the entry itself. Kept because the opcode is
-// still defined and the append-only opcode table cannot drop it; delete both together or not at all.
-func (vm *VM) markPrivate(objRef, keyRef uint32) {
-	vm.forEachEntry(objRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
-		if nameRef == keyRef {
-			flags := vm.readU32(cellRef, eOff+value.PropFlagsOff)
-			if flags&value.PropAccessor == 0 { // uphold the boxed-private invariant (see privateEntry)
-				if raw := vm.entryRaw(cellRef, eOff); !raw.IsBox() {
-					if box, err := vm.allocBox(raw); err == nil {
-						vm.writeCellValue(cellRef, eOff+value.PropValueOff, value.NewBox(box))
-					}
-				}
-			}
-			vm.writeU32(cellRef, eOff+value.PropFlagsOff, (flags|value.PropPrivate)&^value.PropEnumerable)
-			vm.heap.ShapeReattr(objRef, cellRef, eOff)
-			return false
-		}
-		return true
-	})
-}
-
 // definePrivateAccessorHalf installs the getter (isGetter) or setter half of a STATIC private
 // accessor (`class C { static get #x(){} static set #x(v){} }`) on objRef, preserving the other half
 // when the element is already there. It is defineAccessorHalf's private twin and exists because the

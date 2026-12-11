@@ -132,9 +132,7 @@ const (
 	// .prototype (the `new` operator); OpInstanceof walks the prototype chain.
 	OpSetProto   Op = 52 // A=obj B=ctor          R[A].[[Prototype]] = R[B].prototype
 	OpInstanceof Op = 53 // A=dst B=obj C=ctor     R[A] = R[B] instanceof R[C]
-	// OpCtorResult selects a constructor call's result: the value the constructor returned
-	// (R[B]) if it is an object, else the freshly allocated instance (R[C]) — the `new` rule.
-	OpCtorResult Op = 54 // A=dst B=ret C=obj      R[A] = isObject(R[B]) ? R[B] : R[C]
+	// 54 is retired (a constructor's result select); not reused.
 	// Property deletion (the `delete` operator). Both yield a boolean: with no property
 	// descriptors every own property is configurable, so a delete of an existing or absent
 	// property succeeds (true); a nullish base is a TypeError. OpDeleteProp's name is a
@@ -163,10 +161,7 @@ const (
 	OpAppendElem   Op = 62 // A=arr B=src    R[A].push(R[B])
 	OpAppendSpread Op = 63 // A=arr B=src    append array R[B]'s elements to R[A] (TypeError if not an array)
 	OpCallSpread   Op = 64 // A=dst B=base   R[A] = R[B+1](this=R[B], args = elements of array R[B+2])
-	// OpIterInit begins a for-of over R[B]: array-only, so it copies an ARRAY through to R[A] and
-	// throws a TypeError on anything else. The compiler then walks the array by index (re-reading
-	// length each step, matching array iterator semantics).
-	OpIterInit Op = 65 // A=dst B=src    R[A] = R[B] if it is an array, else throw TypeError
+	// 65 is retired (an array-only for-of start); not reused.
 	// Non-enumerable property finalize (the class-member install). A class method/accessor is put
 	// in place with the ordinary define op (OpSetProp / OpDefineGetter / ...), which creates it
 	// enumerable like an object-literal member; OpClearEnum then clears the [[Enumerable]] bit of
@@ -199,10 +194,7 @@ const (
 	OpGetPrivate Op = 76 // A=dst B=obj C=name   R[A] = R[B].#Strings[C]  (TypeError if absent)
 	OpSetPrivate Op = 77 // A=obj B=name C=val   R[A].#Strings[B] = R[C]  (TypeError if absent)
 	OpHasPrivate Op = 78 // A=dst B=obj C=name   R[A] = #Strings[C] in R[B]
-	// OpRestArray collects the tail of an array into a fresh array — the `[a, ...r]` destructuring
-	// rest element. C is the start index (the count of fixed elements before the rest); R[B] is the
-	// source array (the array-destructuring path has already verified it is one via OpIterInit).
-	OpRestArray Op = 79 // A=dst B=src C=start  R[A] = [R[B][C], R[B][C+1], …]
+	// 79 is retired (an array-only destructuring rest); not reused.
 	// OpYield suspends the running heap frame: it hands R[B] to the driver and, on resume, writes the
 	// resume value into R[A] before continuing. C distinguishes the two suspensions that share this op:
 	// C=0 is `yield` (resumed by .next(v); v lands in R[A]); C=1 is `await` (the driver resumes from the
@@ -222,10 +214,8 @@ const (
 	// member); OpHasPrivateMethod is the `#m in obj` brand test.
 	OpGetPrivateMethod Op = 83 // A=dst B=obj C=name   R[A] = R[B].#Strings[C] method (TypeError if absent)
 	OpHasPrivateMethod Op = 84 // A=dst B=obj C=name   R[A] = #Strings[C] (method) in R[B]
-	// Private accessors (`get #x` / `set #x`). Installed like a public accessor (OpDefineGetter/Setter
-	// under the private key) then OpMarkPrivate flips the entry to PropPrivate (and non-enumerable).
-	// A read goes through OpGetPrivateMethod (now accessor-aware); a write is OpSetPrivateMethod.
-	OpMarkPrivate      Op = 85 // A=obj B=name        mark own R[A][Strings[B]] PropPrivate, non-enumerable
+	// Private accessors (`get #x` / `set #x`): a read goes through OpGetPrivateMethod (accessor-aware);
+	// a write is OpSetPrivateMethod. 85 is retired (a private-accessor mark); not reused.
 	OpSetPrivateMethod Op = 86 // A=obj B=name C=val   R[A].#Strings[B] = R[C] via the private setter
 	// OpIn is the `in` operator: R[A] = ToPropertyKey(R[B]) is an own-or-inherited property of R[C].
 	// A non-object right-hand side is a TypeError.
@@ -238,10 +228,10 @@ const (
 	// Destructuring support. OpCheckCoercible is RequireObjectCoercible at the head of an object
 	// binding/assignment pattern — `{} = null` / `{...x} = undefined` must throw even with no property
 	// accessed (a non-empty pattern would throw incidentally on the first OpGetProp, an empty one would
-	// not). The iterator-driven array-pattern ops replace the old array-only OpIterInit: OpIterStep
-	// performs one IteratorBindingInitialization step (respecting/maintaining a done flag in R[C], so an
-	// exhausted iterator yields undefined without another next() call); OpIterToArray drains the rest of
-	// the iterator into a fresh array (the `[a, ...r]` tail); OpIterClose performs a (non-abrupt)
+	// not). The iterator-driven array-pattern ops: OpIterStep performs one
+	// IteratorBindingInitialization step (respecting/maintaining a done flag in R[C], so an exhausted
+	// iterator yields undefined without another next() call); OpIterToArray drains the rest of the
+	// iterator into a fresh array (the `[a, ...r]` tail); OpIterClose performs a (non-abrupt)
 	// IteratorClose — calling iter.return() when the iterator was not exhausted.
 	OpCheckCoercible Op = 89 // A=val            throw TypeError if R[A] is null/undefined
 	OpIterStep       Op = 90 // A=dst B=iter C=doneReg   R[A] = next value (or undefined if done); updates R[C]
@@ -895,26 +885,7 @@ const (
 	// not itself count as an access. Bytecode tier only (not lowerable), like OpImport.
 	OpImportDefer Op = 195 // A=dst B=specReg C=optsReg   R[A] = import.defer(ToString(R[B]), R[C]) promise
 
-	// OpAwaitModuleDeps runs once per module <main>, right after the import-linking prologue (every
-	// `import` and `export … from` in source order has been REQUIRED — evaluation started, never
-	// blocked on — see PhaseEvaluationTrigger) and before function-declaration hoisting. It blocks
-	// (drains) until every ASYNC (top-level-await) dependency that prologue just started has fully
-	// settled — never while WALKING that prologue (so an async dependency can never stall a later
-	// sibling's turn — module-code/top-level-await/async-module-does-not-block-sibling-modules.js),
-	// but always before this module's OWN function-hoisting/body runs, which is what
-	// PendingAsyncDependencies propagation (16.2.1.5.3.1 step 14) means in spec terms: a module that
-	// merely depends on an async one — with no literal `await` of its own — still doesn't execute its
-	// own code until that dependency resolves (module-code/top-level-await/module-import-resolution.js:
-	// a synchronous root reading a bound name off an async dependency's settled export; dfs-invariant.js:
-	// a synchronous root whose imports are all side-effect-only, so nothing local even READS the
-	// dependency's value, and it must still wait). No operands: it always settles vm.curMid's own
-	// [[RequestedModules]] (evaluation-phase only). Bytecode tier only (not lowerable) — see
-	// vm.settleModuleDeps.
-	//
-	// Superseded by OpModuleDepPending: the compiler no longer emits this opcode (its blocking drain
-	// ran a dependency's driving code nested inside the waiter's Go stack, giving the wrong
-	// AsyncModuleExecutionFulfilled order). The number and dispatch case stay (append-only).
-	OpAwaitModuleDeps Op = 196
+	// 196 is retired (a blocking module-dependency drain, superseded by OpModuleDepPending); not reused.
 
 	// OpModuleDepPending writes into R[A] the evaluation promise of the FIRST still-pending async
 	// dependency of the running module (vm.curMid) — walking its [[RequestedModules]] in source order,
@@ -930,7 +901,7 @@ const (
 	//
 	// so a module whose dependency is still suspended past a top-level await parks as a real, separately
 	// resumable continuation (a ReactAsync reaction on the dependency's evaluation promise) instead of
-	// blocking the microtask queue inside OpAwaitModuleDeps's drain. Modules awaiting the same
+	// draining the microtask queue nested in the waiter's Go stack. Modules awaiting the same
 	// dependency resume in the order they suspended — which equals discovery order, the observable core
 	// of the spec's [[AsyncEvaluationOrder]] sorting (AsyncModuleExecutionFulfilled steps 9-12;
 	// module-code/top-level-await/unobservable-global-async-evaluation-count-reset.js is the probe).
@@ -1466,7 +1437,6 @@ var ops = map[Op]opInfo{
 	OpSpread:              {"SPREAD", formAB},
 	OpSetProto:            {"SETPROTO", formAB},
 	OpInstanceof:          {"INSTANCEOF", formABC},
-	OpCtorResult:          {"CTORRESULT", formABC},
 	OpDeleteProp:          {"DELETEPROP", formGetProp}, // rA, rB, gC (C = name string index)
 	OpDeleteIndex:         {"DELETEINDEX", formABC},
 	OpEnumKeys:            {"ENUMKEYS", formAB},
@@ -1477,7 +1447,6 @@ var ops = map[Op]opInfo{
 	OpAppendElem:          {"APPENDELEM", formAB},
 	OpAppendSpread:        {"APPENDSPREAD", formAB},
 	OpCallSpread:          {"CALLSPREAD", formAB},
-	OpIterInit:            {"ITERINIT", formAB},
 	OpClearEnum:           {"CLEARENUM", formClearEnum},
 	OpClearEnumIndex:      {"CLEARENUMINDEX", formAB},
 	OpConstruct:           {"CONSTRUCT", formCall},
@@ -1491,13 +1460,11 @@ var ops = map[Op]opInfo{
 	OpGetPrivate:          {"GETPRIVATE", formGetProp}, // rA, rB, kC (C = name string index)
 	OpSetPrivate:          {"SETPRIVATE", formSetProp}, // rA, kB, rC (B = name string index)
 	OpHasPrivate:          {"HASPRIVATE", formGetProp}, // rA, rB, kC (C = name string index)
-	OpRestArray:           {"RESTARRAY", formABC},      // rA, rB, #C (C = start index)
 	OpYield:               {"YIELD", formAB},           // rA (resume dst), rB (yielded value)
 	OpGetIterator:         {"GETITERATOR", formAB},
 	OpIterNext:            {"ITERNEXT", formABC},
 	OpGetPrivateMethod:    {"GETPRIVATEMETHOD", formGetProp}, // rA, rB, kC (C = name string index)
 	OpHasPrivateMethod:    {"HASPRIVATEMETHOD", formGetProp}, // rA, rB, kC (C = name string index)
-	OpMarkPrivate:         {"MARKPRIVATE", formClearEnum},    // rA, kB (B = name string index)
 	OpSetPrivateMethod:    {"SETPRIVATEMETHOD", formSetProp}, // rA, kB, rC (B = name string index)
 	OpIn:                  {"IN", formABC},
 	OpCheckCoercible:      {"CHECKCOERCIBLE", formA},
@@ -1517,7 +1484,6 @@ var ops = map[Op]opInfo{
 	OpImport:              {"IMPORT", formAB},
 	OpImportSource:        {"IMPORTSOURCE", formAB},
 	OpImportDefer:         {"IMPORTDEFER", formAB},
-	OpAwaitModuleDeps:     {"AWAITMODDEPS", formNone},
 	OpModuleDepPending:    {"MODDEPPEND", formA},
 	OpLoadTDZ:             {"LOADTDZ", formA},
 	OpCheckTDZ:            {"CHECKTDZ", formClearEnum},      // rA, kB (B = name string index)
@@ -2922,7 +2888,7 @@ func Disassemble(a *Artifact) string {
 // instruction (numeric constants already read fine as kN).
 func (a *Artifact) nameComment(op Op, opa, opb, opc uint16) string {
 	switch op {
-	case OpLoadConst, OpSetProp, OpClearEnum, OpSuperGet, OpAddPrivate, OpSetPrivate, OpMarkPrivate, OpSetPrivateMethod, OpDefineMethod, OpCheckTDZ:
+	case OpLoadConst, OpSetProp, OpClearEnum, OpSuperGet, OpAddPrivate, OpSetPrivate, OpSetPrivateMethod, OpDefineMethod, OpCheckTDZ:
 		return a.constStringComment(opb) // constant index in operand B
 	case OpGetProp, OpGetPrivate, OpHasPrivate, OpGetPrivateMethod, OpHasPrivateMethod:
 		return a.constStringComment(opc) // constant index in operand C

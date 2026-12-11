@@ -403,7 +403,8 @@ func (vm *VM) resolveModuleMid(referrer, specifier string, linkRoot bool, attrs 
 // makes is a LIVE reference (OpAliasImport shares the exporting module's binding BOX, a namespace
 // import binds the namespace OBJECT), never a snapshot taken here. Every module-level binding is
 // boxed and published to its Module Environment Record in <main>'s first prologue step. What has to
-// wait is this IMPORTING module's own subsequent code: OpAwaitModuleDeps is where that wait happens.
+// wait is this IMPORTING module's own subsequent code: its OpModuleDepPending loop is where that wait
+// happens.
 func (vm *VM) resolveModuleTrigger(specifier string, attrs bytecode.ImportAttrs) (value.Value, error) {
 	res, mid, err := vm.resolveModuleMid(vm.currentReferrer(), specifier, false, attrs)
 	if err != nil {
@@ -502,39 +503,6 @@ func (vm *VM) pendingAsyncDependencies(mid int) []int {
 		}
 	}
 	return out
-}
-
-// settleModuleDeps implements OpAwaitModuleDeps for module mid: block (drain) until every ASYNC
-// (top-level-await) module directly requested by mid (PhaseEvaluation requests only; `import
-// source`/`import defer` dependencies are never evaluated) has settled. Walking Requested again is a
-// cache hit through the same import resolver, not a re-parse.
-func (vm *VM) settleModuleDeps(mid int) error {
-	m := vm.modules[mid]
-	if m.art.ModuleRecord == nil {
-		return nil
-	}
-	pending := func() bool {
-		for _, depMid := range vm.settleDeps(mid) {
-			// A dependency inside a cycle is not done when IT is done — spec routes the whole strongly
-			// connected component through one [[CycleRoot]], whose [[TopLevelCapability]] is what settles,
-			// so waiting on the member we happen to import lets a sibling of that member still be running.
-			// (pending-async-dep-from-cycle: importing a cycle LEAF that finishes before its cycle root.)
-			for _, cm := range vm.cycleGroup(depMid) {
-				dm := vm.modules[cm]
-				if dm.status != modEvaluated || !dm.art.Funcs[0].IsAsync {
-					continue
-				}
-				if cell := vm.promiseCellOf(dm.evalPromise); cell != 0 && vm.readU32(cell, value.PromStateOff) == value.PromisePending {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	if !pending() {
-		return nil
-	}
-	return vm.drainMicrotasks()
 }
 
 // settleDeps is the set a module's dep-await loop has to join: its evaluation-phase requests

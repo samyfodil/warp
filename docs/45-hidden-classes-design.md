@@ -121,7 +121,7 @@ H1-H4 (the hash index) are increment 0's.
 | append funnel `objHashAfterAppend` (appendPropAt, appendPropBox, defineAccessor, private elements, the function tail), `heap.AppendProp` | `heap.ShapeAppended`: the transition, the root for a first entry, or demote |
 | `heap.RemoveEntry` shift | last-added: parent (D4); otherwise demote |
 | `RemoveEntry` tombstone and straggler paths, `CompactEntries` | demote |
-| attribute change of an existing entry: defineAccessor and defineOwnProp found, clearOwnEnum, markPrivate, definePrivateAccessorHalf | `heap.ShapeReattr`: the last-added entry re-takes its edge from the parent, others demote |
+| attribute change of an existing entry: defineAccessor and defineOwnProp found, clearOwnEnum, definePrivateAccessorHalf | `heap.ShapeReattr`: the last-added entry re-takes its edge from the parent, others demote |
 | seal, freeze, swapEntries | demote |
 | `heap.SetInternal`, `vm.setObjInternal` | demote on change |
 | prototype writes on possibly-shaped objects: ordinarySetProto, proto.go, the intrinsics re-parented at install | demote |

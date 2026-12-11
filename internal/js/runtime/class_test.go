@@ -52,7 +52,7 @@ func TestRunClassNumeric(t *testing.T) {
 		{"setter", `class C { set x(v) { this.stored = v * 2; } } var c = new C(); c.x = 4; c.stored`, 8},
 		{"getter+setter pair", `class C { get x() { return this._x; } set x(v) { this._x = v + 1; } } var c = new C(); c.x = 10; c.x`, 11},
 
-		// Constructor return-override (OpCtorResult): returning an object replaces the instance.
+		// Constructor return-override: returning an object replaces the instance.
 		{"ctor returns object", `class C { constructor() { return { v: 99 }; } } new C().v`, 99},
 
 		// Class expressions.

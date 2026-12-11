@@ -303,7 +303,6 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 		bytecode.OpToPropertyKey, bytecode.OpInc, bytecode.OpGetBox, bytecode.OpEnumKeys,
 		bytecode.OpNewCtx, bytecode.OpGetCtx, // C is a slot count / slot index
 		bytecode.OpCopyCtx, bytecode.OpCtxParent,
-		bytecode.OpIterInit,
 		bytecode.OpForOfFastGuard,   // A=dst B=src; reads src, writes the eligibility bool
 		bytecode.OpForOfMapGuard,    // A=dst B=src
 		bytecode.OpArrayMethodGuard, // A=dst B=recv; C is a method id, not a register
@@ -319,7 +318,7 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
 		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq,
 		bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte,
-		bytecode.OpInstanceof, bytecode.OpIn, bytecode.OpArrayHas, bytecode.OpArrayNumGet, bytecode.OpGetIndex, bytecode.OpCtorResult,
+		bytecode.OpInstanceof, bytecode.OpIn, bytecode.OpArrayHas, bytecode.OpArrayNumGet, bytecode.OpGetIndex,
 		bytecode.OpAddStrLength,                      // R[A] = length-of(R[B] + R[C])
 		bytecode.OpGetPrivate, bytecode.OpHasPrivate, // C is the key REGISTER (per-evaluation keys)
 		bytecode.OpGetPrivateMethod, bytecode.OpHasPrivateMethod,
@@ -470,9 +469,6 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 			read(b + i)
 		}
 		write(a)
-	case bytecode.OpRestArray:
-		read(b)
-		write(a)
 	case bytecode.OpForInAlive: // A = the visit flag, B the key, C the object
 		read(b)
 		read(c)
@@ -482,10 +478,9 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 	// missing opcode would refuse the function. Model a write only when the op writes the register
 	// on EVERY non-throwing completion. A conditional write is no kill, and a throw needs no care:
 	// the exceptional edges join the handler's liveness into the whole block.
-	case bytecode.OpGenStart, bytecode.OpAwaitModuleDeps:
-		// No register operands. GenStart parks the frame (the body resumes on the bytecode tier and
-		// reads its slots, which the fall-through edge to the body carries); AwaitModuleDeps settles
-		// the running module's dependencies.
+	case bytecode.OpGenStart:
+		// No register operands. It parks the frame (the body resumes on the bytecode tier and reads its
+		// slots, which the fall-through edge to the body carries).
 	case bytecode.OpLoadNewTarget, bytecode.OpSuperBase, bytecode.OpTemplateObject, // B is a template site index
 		bytecode.OpDeleteGlobal,     // B is a name constant
 		bytecode.OpModuleDepPending, // reads the running module's state only
@@ -549,8 +544,7 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 			read(a)
 		}
 		read(b)
-	case bytecode.OpMarkPrivate, // B is the per-evaluation private key REGISTER
-		bytecode.OpReexportStar: // A, B the two namespaces
+	case bytecode.OpReexportStar: // A, B the two namespaces
 		read(a)
 		read(b)
 	case bytecode.OpAliasImport:

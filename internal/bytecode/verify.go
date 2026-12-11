@@ -92,7 +92,7 @@ var opOperands = []struct {
 	line string
 	ops  []Op
 }{
-	{"", []Op{OpNop, OpPopHandler, OpGenStart, OpAwaitModuleDeps, OpEnvPublish, OpExitParamScope, OpPopBlockEnv}},
+	{"", []Op{OpNop, OpPopHandler, OpGenStart, OpEnvPublish, OpExitParamScope, OpPopBlockEnv}},
 	{"tA", []Op{OpJump}},
 	{"nA", []Op{OpThrowTypeError, OpThrowReferenceError}},
 	{"kB wA", []Op{OpLoadConst}},
@@ -113,9 +113,8 @@ var opOperands = []struct {
 	{"wA TB", []Op{OpTemplateObject}},
 	{"wA SB", []Op{OpConcatTemplate}},
 	{"wA rB", []Op{OpMov, OpNeg, OpNot, OpBitNot, OpToNum, OpTypeof, OpToNumeric, OpToString, OpToStringLength,
-		OpToObject, OpToPropertyKey, OpGetBox, OpEnumKeys, OpCopyCtx, OpCtxParent, OpIterInit,
-		OpForOfFastGuard, OpForOfMapGuard, OpArrayPlainLen, OpArrayLen, OpArrayCreate, OpRestArray,
-		OpSuperCallSpread}},
+		OpToObject, OpToPropertyKey, OpGetBox, OpEnumKeys, OpCopyCtx, OpCtxParent,
+		OpForOfFastGuard, OpForOfMapGuard, OpArrayPlainLen, OpArrayLen, OpArrayCreate, OpSuperCallSpread}},
 	{"wA rB iC", []Op{OpInc, OpNewCtx, OpGetCtx, OpNullishTest, OpDisposeMethod, OpRequireModule, OpYield,
 		OpClosureUpvalBox, OpGetIterator}},
 	{"wA rB nC", []Op{OpStrCallLen, OpStrCall, OpNumCall, OpNsRawGet, OpGetProp, OpDeleteProp, OpAliasImport}},
@@ -124,7 +123,7 @@ var opOperands = []struct {
 	{"wA rB fC", []Op{OpFuncIs}},
 	{"wA rB rC", []Op{OpAdd, OpSub, OpMul, OpDiv, OpMod, OpPow, OpBitAnd, OpBitOr, OpBitXor, OpShl, OpShr, OpUShr,
 		OpEq, OpNeq, OpStrictEq, OpStrictNeq, OpLt, OpLte, OpGt, OpGte, OpInstanceof, OpIn, OpArrayHas,
-		OpArrayNumGet, OpGetIndex, OpCtorResult, OpAddStrLength, OpGetPrivate, OpHasPrivate,
+		OpArrayNumGet, OpGetIndex, OpAddStrLength, OpGetPrivate, OpHasPrivate,
 		OpGetPrivateMethod, OpHasPrivateMethod, OpMapIterNext, OpDeleteIndex, OpIterNext, OpForInAlive,
 		OpImport, OpImportSource, OpImportDefer, OpSuperGetB, OpWithHas, OpWithGet}},
 	{"wA wA+1 rB rC", []Op{OpMapEntryKV}},
@@ -134,7 +133,7 @@ var opOperands = []struct {
 	{"rA rB rC", []Op{OpSetIndex, OpDefineIndex, OpDefineGetterIndex, OpDefineSetterIndex, OpSetPrivate,
 		OpAddPrivate, OpSetPrivateMethod, OpDefinePrivateGetter, OpDefinePrivateSetter, OpSuperSetB, OpWithSet}},
 	{"rA rB", []Op{OpClearEnumIndex, OpSetProto, OpSetProtoObj, OpSetHome, OpSetFnName, OpSetBox, OpAppendElem,
-		OpAppendSpread, OpSpread, OpForOfFastClose, OpMarkPrivate, OpReexportStar}},
+		OpAppendSpread, OpSpread, OpForOfFastClose, OpReexportStar}},
 	{"rA rB iC", []Op{OpSetCtx, OpIterClose}},
 	{"rA", []Op{OpReturn, OpCheckCoercible, OpFinishNamespace, OpInheritHome, OpCheckSuperCtor, OpAsyncCloseCheck,
 		OpIterResultCheck, OpPushWithEnv, OpRestoreLexEnv}},

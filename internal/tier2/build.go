@@ -1053,7 +1053,7 @@ func exactWrites(op bytecode.Op) bool {
 		bytecode.OpNeq, bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte, bytecode.OpNewObject,
 		bytecode.OpGetProp, bytecode.OpSetProp, bytecode.OpCall, bytecode.OpMakeFunc, bytecode.OpLoadThis,
 		bytecode.OpNewArray, bytecode.OpGetIndex, bytecode.OpSetIndex, bytecode.OpSpread, bytecode.OpInstanceof,
-		bytecode.OpCtorResult, bytecode.OpDeleteProp, bytecode.OpDeleteIndex, bytecode.OpIn,
+		bytecode.OpDeleteProp, bytecode.OpDeleteIndex, bytecode.OpIn,
 		bytecode.OpCheckCoercible, bytecode.OpBoxLocal, bytecode.OpGetBox, bytecode.OpSetBox, bytecode.OpMakeClosure,
 		bytecode.OpGetUpval, bytecode.OpSetUpval, bytecode.OpLoadFuncObj, bytecode.OpLoadTDZ, bytecode.OpCheckTDZ,
 		bytecode.OpConcatTemplate, bytecode.OpTypeofIs, bytecode.OpConstruct, bytecode.OpAppendElem,

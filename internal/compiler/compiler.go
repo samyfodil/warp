@@ -4685,8 +4685,8 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		// PhaseEvaluationTrigger: this REQUIRES "mod" (starts its evaluation) without waiting for an async
 		// dependency to settle — safe even when this declaration DOES bind a name, because every bind
 		// below is a LIVE box alias (OpAliasImport) or the namespace object itself, never a value
-		// snapshot; OpAwaitModuleDeps (emitted once, after every import/re-export in this prologue) is
-		// what actually waits, before this module's own body can read any of those boxes. See its doc.
+		// snapshot; the OpModuleDepPending loop after this prologue is what actually waits, before this
+		// module's own body can read any of those boxes. See its doc.
 		fc.e.Emit(bytecode.OpRequireModule, ns, ns, bytecode.PhaseEvaluationTrigger)
 		if n.Namespace != "" { // import * as ns from "mod"
 			if !fc.emitStoreVar(n.Namespace, ns) { // a module's import binds a <main> local; else a global lexical

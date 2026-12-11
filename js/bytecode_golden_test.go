@@ -194,13 +194,10 @@ func TestBytecodeDeterministic(t *testing.T) {
 	}
 }
 
-// retiredOp reports the opcodes no compiler path emits any more. Each keeps its number and its VM case,
-// so no snippet can reach it. The closure context ops are listed until the compiler emits them
-// (docs/72 increment 2).
+// retiredOp reports the opcodes no compiler path emits yet: the closure context ops, until the
+// compiler emits them (docs/72 increment 2).
 func retiredOp(op bytecode.Op) bool {
 	switch op {
-	case bytecode.OpAwaitModuleDeps, bytecode.OpCtorResult, bytecode.OpIterInit, bytecode.OpMarkPrivate, bytecode.OpRestArray:
-		return true
 	case bytecode.OpNewCtx, bytecode.OpCopyCtx, bytecode.OpCtxParent, bytecode.OpLoadClosureCtx, bytecode.OpGetCtx,
 		bytecode.OpSetCtx:
 		return true
