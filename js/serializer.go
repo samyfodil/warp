@@ -123,6 +123,8 @@ type ValueSerializerDelegate interface {
 	ThrowDataCloneError(s *ValueSerializer, message string) error
 	// HasCustomHostObject says IsHostObject decides which objects are host objects; otherwise an
 	// object a host made (NewHostObject, SetHostData) is one, as V8 takes one with embedder fields.
+	// IsHostObject is asked about error objects too, as a host may make its own kinds of exception
+	// errors with Reflect.construct(Error, ...).
 	HasCustomHostObject() bool
 	IsHostObject(s *ValueSerializer, object Value) (bool, error)
 	WriteHostObject(s *ValueSerializer, object Value) error
@@ -467,6 +469,15 @@ func (s *ValueSerializer) writeReceiver(o Value) error {
 	case "TypedArray", "DataView":
 		return s.writeView(o)
 	case "ErrorData":
+		if s.d.HasCustomHostObject() {
+			host, err := s.d.IsHostObject(s, o)
+			if err != nil {
+				return err
+			}
+			if host {
+				return s.writeHostObject(o)
+			}
+		}
 		return s.writeError(o)
 	}
 	if r.IsSharedArrayBuffer(o) {
