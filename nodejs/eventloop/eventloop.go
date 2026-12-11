@@ -1094,7 +1094,8 @@ func (loop *EventLoop) checkpoint() error {
 			continue
 		}
 		var more bool
-		err := loop.vm.InFrame("processTicksAndRejections", "node:internal/process/task_queues", func() (err error) {
+		site := loop.vm.FrameSite("processTicksAndRejections", "node:internal/process/task_queues", 0, 0)
+		err := loop.vm.InFrame(site, js.Value{}, func() (err error) {
 			more, err = loop.processPromiseRejections()
 			return err
 		})

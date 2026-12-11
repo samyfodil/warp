@@ -243,6 +243,9 @@ func (vm *VM) markRootSet() {
 			vm.markReachable(v)
 		}
 	}
+	for _, h := range vm.hostFrames {
+		vm.markReachable(h.this)
+	}
 	vm.markThrowSites() // compared by identity: a freed cell could come back as another value
 	for _, v := range vm.privateSyms {
 		vm.markReachable(v)

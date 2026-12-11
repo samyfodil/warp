@@ -40,6 +40,8 @@ type module struct {
 	// resource name), which its frames report: stored code keeps the name it was compiled under, and
 	// runs under another. Empty when that is the compiled name.
 	resource string
+	// hostLine and hostColumn are where a host frame unit's frames are (hostFrameUnit), 0 for none.
+	hostLine, hostColumn int
 	// names is what V8's FuncNameInferrer makes of art's functions (inferredName): nil until a stack
 	// trace shows an unnamed one.
 	names parser.Names

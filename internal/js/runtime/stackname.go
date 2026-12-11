@@ -175,7 +175,7 @@ func (vm *VM) frameMethodCall(f traceFrame) bool {
 	if _, named := vm.builtinStackName(f); named {
 		return false
 	}
-	return (f.fn&hostFrameBit == 0 || f.flags&frameBuiltin != 0) && !vm.frameToplevel(f) && f.flags&frameConstruct == 0
+	return (f.fn&hostFrameBit == 0 || f.flags&(frameBuiltin|frameHostCall) != 0) && !vm.frameToplevel(f) && f.flags&frameConstruct == 0
 }
 
 // receiverChain is where a lookup on receiver v starts: v itself, or for a primitive, the prototype

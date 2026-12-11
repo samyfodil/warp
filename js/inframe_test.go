@@ -34,8 +34,9 @@ func TestInFrame(t *testing.T) {
 		return v.String()
 	}
 
+	outer, middle := r.FrameSite("outer", "node:internal/x", 0, 0), r.FrameSite("middle", "node:internal/y", 0, 0)
 	var alone Value
-	if err := r.InFrame("outer", "node:internal/x", func() error {
+	if err := r.InFrame(outer, Value{}, func() error {
 		e, err := r.NewError("Error", "go")
 		alone = e
 		return err
@@ -47,8 +48,8 @@ func TestInFrame(t *testing.T) {
 	}
 
 	var stack, sites string
-	if err := r.InFrame("outer", "node:internal/x", func() error {
-		return r.InFrame("middle", "node:internal/y", func() error {
+	if err := r.InFrame(outer, Value{}, func() error {
+		return r.InFrame(middle, Value{}, func() error {
 			stack, sites = call("inner"), call("sites")
 			return nil
 		})
@@ -66,5 +67,85 @@ func TestInFrame(t *testing.T) {
 
 	if s := call("inner"); strings.Contains(s, "outer") || strings.Contains(s, "middle") {
 		t.Errorf("host frames outlived InFrame:\n%s", s)
+	}
+}
+
+// A host frame at a positioned site shows that position and, for a receiver that is not top-level,
+// the receiver's type, as V8 shows a method call's frame; RunCallbacksAt moves it to the site for each
+// call's count of arguments.
+func TestInFrameSite(t *testing.T) {
+	r := newRT(t)
+	if _, err := r.RunString(`
+		class Emitter {}
+		var em = new Emitter();
+		var q = [];
+		var seen = [];
+		var where = () => new Error().stack.split('\n').filter((l) => l.includes('node:')).map((l) => l.trim()).join(' | ');
+		function cb() { seen.push(arguments.length + ' ' + where()); }`); err != nil {
+		t.Fatal(err)
+	}
+	g, err := r.GlobalObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(name string) Value {
+		v, err := g.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	emit := r.FrameSite("emit", "node:events", 507, 28)
+	var stack string
+	if err := r.InFrame(emit, get("em"), func() error {
+		v, err := get("where").Call(Value{})
+		stack = v.String()
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "at Emitter.emit (node:events:507:28)"; stack != want {
+		t.Errorf("emit frame = %q, want %q", stack, want)
+	}
+
+	q, cb := get("q"), get("cb")
+	one, err := r.ToValue("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]Value{nil, {one}, {one, one, one}} {
+		if err := r.QueueCallback(q, cb, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proc, err := r.NewObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticks := []FrameSite{
+		r.FrameSite("processTicksAndRejections", "node:internal/process/task_queues", 85, 11),
+		r.FrameSite("processTicksAndRejections", "node:internal/process/task_queues", 89, 21),
+		r.FrameSite("processTicksAndRejections", "node:internal/process/task_queues", 93, 22),
+	}
+	if err := r.InFrame(ticks[0], proc, func() error { return r.RunCallbacksAt(q, ticks) }); err != nil {
+		t.Fatal(err)
+	}
+	seen, err := get("seen").Get("join")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sep, err := r.ToValue("\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := seen.Call(get("seen"), sep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "0 at Object.processTicksAndRejections (node:internal/process/task_queues:85:11)\n" +
+		"1 at Object.processTicksAndRejections (node:internal/process/task_queues:89:21)\n" +
+		"3 at Object.processTicksAndRejections (node:internal/process/task_queues:93:22)"
+	if got.String() != want {
+		t.Errorf("callbacks saw\n%s\nwant\n%s", got.String(), want)
 	}
 }

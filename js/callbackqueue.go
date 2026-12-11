@@ -47,12 +47,21 @@ func (r *Runtime) CallbacksQueued(queue Value) bool { return r.vm.CallbacksQueue
 // RunCallbacks makes the calls queue holds, in order, the ones they queue included, each under the
 // continuation-preserved data it was queued under, and leaves queue empty. A call that throws leaves
 // the calls after it queued, and its exception is the error.
-func (r *Runtime) RunCallbacks(queue Value) error {
+func (r *Runtime) RunCallbacks(queue Value) error { return r.RunCallbacksAt(queue, nil) }
+
+// RunCallbacksAt is RunCallbacks inside an InFrame frame that moves to sites[n] for each call with n
+// arguments, the last site for any more: node's processTicksAndRejections calls a tick's callback
+// from another line for each count of arguments up to four.
+func (r *Runtime) RunCallbacksAt(queue Value, sites []FrameSite) error {
 	q, err := r.raw(queue)
 	if err != nil {
 		return err
 	}
-	_, err = r.op(func() (value.Value, error) { return value.Undefined, r.vm.RunCallbacks(q) })
+	var site func(int) uint32
+	if len(sites) > 0 {
+		site = func(n int) uint32 { return sites[min(n, len(sites)-1)].id }
+	}
+	_, err = r.op(func() (value.Value, error) { return value.Undefined, r.vm.RunCallbacks(q, site) })
 	return err
 }
 

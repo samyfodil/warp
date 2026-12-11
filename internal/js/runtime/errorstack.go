@@ -467,7 +467,7 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			for i := len(vm.hostFrames) - 1; i >= 0; i-- {
 				if h := vm.hostFrames[i]; h.level == hostLevel {
 					first = false
-					if !emit(traceFrame{fn: h.fn, ip: -1, recv: value.Undefined, fnObj: value.Undefined}) {
+					if !emit(traceFrame{fn: h.fn, ip: -1, recv: h.this, fnObj: value.Undefined, flags: frameHostCall}) {
 						return openTop
 					}
 				}
@@ -629,7 +629,9 @@ type StackFrame struct {
 func (vm *VM) frameInfo(f traceFrame) StackFrame {
 	m, _ := vm.frameProto(f)
 	sf := StackFrame{FunctionName: vm.frameFunctionName(f), ScriptName: scriptDisplayName(m.resourceName())}
-	if f.ip >= 0 && m.art.Source != "" {
+	if m.hostLine != 0 {
+		sf.Line, sf.Column = m.hostLine, m.hostColumn
+	} else if f.ip >= 0 && m.art.Source != "" {
 		if pos, ok := vm.frameSourcePos(f); ok {
 			sf.Line, sf.Column = m.lineCol(int(pos) - 1)
 		}

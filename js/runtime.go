@@ -2473,18 +2473,37 @@ func (r *Runtime) CurrentStack(limit int) []StackFrame {
 	return r.vm.CurrentStack(limit)
 }
 
-// InFrame runs fn as the host's own JS function name of script would run: stack traces taken while
-// it runs show "at name (script)" above the JS frames below it and below the JS frames fn enters.
-// It is for host code that implements a function of the host's library, so that what JS sees of the
-// stack is what that function written in JS would have shown.
-func (r *Runtime) InFrame(name, script string, fn func() error) error {
+// FrameSite is a call a function of the host's own JS library makes, a frame InFrame shows.
+type FrameSite struct{ id uint32 }
+
+// FrameSite is the site of the call function name of script makes at line and column (1-based; 0 for
+// a frame that shows no position): node's emit calling its listener is ("emit", "node:events", 507,
+// 28).
+func (r *Runtime) FrameSite(name, script string, line, column int) FrameSite {
+	return FrameSite{r.vm.HostSite(name, script, line, column)}
+}
+
+// InFrame runs fn as the host's own JS function would run at site with receiver this (the zero Value
+// for none): stack traces taken while it runs show "at Type.name (script:line:column)" above the JS
+// frames below it and below the JS frames fn enters, the receiver's type naming a method call as V8
+// names one. It is for host code that implements a function of the host's library, so that what JS
+// sees of the stack is what that function written in JS would have shown. The function is strict, as
+// a library's JS is: the stack trace API shows the receiver and function of no frame from it down.
+func (r *Runtime) InFrame(site FrameSite, this Value, fn func() error) error {
 	if r.faultErr != nil {
 		return r.faultErr
 	}
-	r.vm.PushHostFrame(name, script)
+	recv, err := r.raw(this)
+	if err != nil {
+		return err
+	}
+	r.vm.PushHostFrame(site.id, recv)
 	defer r.vm.PopHostFrame()
 	return fn()
 }
+
+// MoveFrame moves the innermost InFrame frame to site, another call its function makes.
+func (r *Runtime) MoveFrame(site FrameSite) { r.vm.MoveHostFrame(site.id) }
 
 // PromiseState is a promise's [[PromiseState]].
 type PromiseState int

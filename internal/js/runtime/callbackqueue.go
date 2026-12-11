@@ -29,8 +29,9 @@ func (vm *VM) CallbacksQueued(queue value.Value) bool {
 
 // RunCallbacks makes the calls queue holds, in order, the ones they queue included, each under its
 // data with the continuation-preserved data current before restored after it, and leaves queue
-// empty. A call that throws leaves the calls after it queued and returns the error.
-func (vm *VM) RunCallbacks(queue value.Value) error {
+// empty. A call that throws leaves the calls after it queued and returns the error. When site is not
+// nil, the newest host frame moves to site(n) for a call with n arguments (MoveHostFrame).
+func (vm *VM) RunCallbacks(queue value.Value, site func(argc int) uint32) error {
 	prior := vm.ContinuationData()
 	argv := vm.callbackArgs[:0]
 	vm.callbackArgs = nil // a nested RunCallbacks starts its own
@@ -57,6 +58,9 @@ func (vm *VM) RunCallbacks(queue value.Value) error {
 			}
 		}
 		vm.SetContinuationData(vm.elemAt(elems, i+2))
+		if site != nil && len(vm.hostFrames) > 0 {
+			vm.MoveHostFrame(site(len(argv)))
+		}
 		_, err := vm.Call(fn, value.Undefined, argv)
 		vm.SetContinuationData(prior)
 		if err != nil {

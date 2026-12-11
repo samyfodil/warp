@@ -143,7 +143,7 @@ func TestCallbackQueueNative(t *testing.T) {
 			t.Fatal(err)
 		}
 		drain, err := v.DefineHostFunc(func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-			return value.Undefined, vm.RunCallbacks(arg(args, 0))
+			return value.Undefined, vm.RunCallbacks(arg(args, 0), nil)
 		})
 		if err != nil {
 			t.Fatal(err)

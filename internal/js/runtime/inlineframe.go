@@ -25,7 +25,7 @@ const (
 	frameArrayRecv uint32 = 1 << 5
 	// frameArrayIterRecv marks the frame of an elided ArrayIterator's next: its receiver was never made.
 	frameArrayIterRecv uint32 = 1 << 6
-	inlineRunShift            = 8
+	inlineRunShift            = 9 // above frameHostCall
 )
 
 // inlineRecvName is the type name of the receiver an inlined builtin frame keeps none of.
