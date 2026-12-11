@@ -4,6 +4,7 @@
 package parser
 
 import (
+	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/parser/file"
 	"github.com/samyfodil/warp/internal/parser/token"
 	"github.com/samyfodil/warp/internal/parser/unistring"
@@ -86,6 +87,44 @@ type _parser struct {
 	fniTop  *fniFrame
 	fniMore []*fniFrame
 	*fniState
+
+	idents   slab[ast.Ident]
+	binaries slab[ast.BinaryExpr]
+	unaries  slab[ast.UnaryExpr]
+}
+
+// slab hands out the elements of chunks it allocates slabChunk at a time, for the small nodes a parse
+// makes most of: one allocation for a chunk costs less than one for each. A chunk lives as long as any
+// node in it, and a tree is dropped whole once it is compiled.
+type slab[T any] []T
+
+const slabChunk = 128
+
+func (s *slab[T]) new() *T {
+	if len(*s) == 0 {
+		*s = make([]T, slabChunk)
+	}
+	p := &(*s)[0]
+	*s = (*s)[1:]
+	return p
+}
+
+func (self *_parser) ident(name string, pos ast.Pos) *ast.Ident {
+	n := self.idents.new()
+	n.Name, n.Pos = name, pos
+	return n
+}
+
+func (self *_parser) binary(op string, left, right ast.Expr, pos ast.Pos) *ast.BinaryExpr {
+	n := self.binaries.new()
+	n.Op, n.Left, n.Right, n.Pos = op, left, right, pos
+	return n
+}
+
+func (self *_parser) unary(op string, x ast.Expr, pos ast.Pos) *ast.UnaryExpr {
+	n := self.unaries.new()
+	n.Op, n.X, n.Pos = op, x, pos
+	return n
 }
 
 func _newParser(filename, src string, base int) *_parser {

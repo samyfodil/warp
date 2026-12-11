@@ -26,7 +26,7 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 		self.next()
 		name := parsedLiteral.String()
 		self.fniPush(name, fniVariable)
-		return &ast.Ident{Name: name, Pos: ast.Pos(idx)}
+		return self.ident(name, ast.Pos(idx))
 	case token.NULL:
 		self.next()
 		return &ast.NullLit{}
@@ -96,7 +96,7 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 		self.next()
 		name := parsedLiteral.String()
 		self.fniPush(name, fniVariable)
-		return &ast.Ident{Name: name, Pos: ast.Pos(idx)}
+		return self.ident(name, ast.Pos(idx))
 	}
 
 	self.errorUnexpectedToken(self.token)
@@ -510,7 +510,7 @@ func (self *_parser) parseUnaryExpression() ast.Expr {
 				return &ast.InvalidExpr{}
 			}
 		}
-		return &ast.UnaryExpr{Op: tkn.String(), X: operand, Pos: ast.Pos(opIdx)}
+		return self.unary(tkn.String(), operand, ast.Pos(opIdx))
 	case token.AWAIT:
 		if self.scope.allowAwait {
 			idx := self.idx
@@ -543,7 +543,7 @@ func (self *_parser) parseExponentiationExpression() ast.Expr {
 			opIdx := self.idx
 			self.next()
 			right := self.parseExponentiationExpression()
-			left = &ast.BinaryExpr{Op: token.EXPONENT.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
+			left = self.binary(token.EXPONENT.String(), left, right, ast.Pos(opIdx))
 			if self.token != token.EXPONENT {
 				break
 			}
@@ -577,7 +577,7 @@ func (self *_parser) climbBinary(left ast.Expr, minPrec int) ast.Expr {
 		tkn, opIdx := self.token, self.idx
 		self.next()
 		right := self.climbBinary(self.parseExponentiationExpression(), prec+1)
-		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
+		left = self.binary(tkn.String(), left, right, ast.Pos(opIdx))
 	}
 }
 
@@ -617,7 +617,7 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 			tkn, opIdx := self.token, self.idx
 			self.next()
 			right := self.parseShiftExpression()
-			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
+			left = self.binary(tkn.String(), left, right, ast.Pos(opIdx))
 		case token.IN:
 			if !allowIn {
 				self.scope.allowIn = allowIn
@@ -626,7 +626,7 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 			tkn, opIdx := self.token, self.idx
 			self.next()
 			right := self.parseShiftExpression()
-			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
+			left = self.binary(tkn.String(), left, right, ast.Pos(opIdx))
 		default:
 			self.scope.allowIn = allowIn
 			return left
@@ -660,7 +660,7 @@ func (self *_parser) climbEqualityBitwise(left ast.Expr, minPrec int) ast.Expr {
 		tkn, opIdx := self.token, self.idx
 		self.next()
 		right := self.climbEqualityBitwise(self.parseRelationalExpression(), prec+1)
-		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
+		left = self.binary(tkn.String(), left, right, ast.Pos(opIdx))
 	}
 }
 
@@ -674,7 +674,7 @@ func (self *_parser) parseLogicalAndExpression() ast.Expr {
 	for self.token == token.LOGICAL_AND {
 		self.next()
 		right := self.parseBitwiseOrExpression()
-		left = &ast.BinaryExpr{Op: token.LOGICAL_AND.String(), Left: left, Right: right}
+		left = self.binary(token.LOGICAL_AND.String(), left, right, 0)
 	}
 	return left
 }
@@ -695,7 +695,7 @@ func (self *_parser) parseLogicalOrExpression() ast.Expr {
 			case token.LOGICAL_OR:
 				self.next()
 				right := self.parseLogicalAndExpression()
-				left = &ast.BinaryExpr{Op: token.LOGICAL_OR.String(), Left: left, Right: right}
+				left = self.binary(token.LOGICAL_OR.String(), left, right, 0)
 			case token.COALESCE:
 				idx = self.idx
 				goto mixed
@@ -714,7 +714,7 @@ func (self *_parser) parseLogicalOrExpression() ast.Expr {
 				if !parenthesis && isLogicalAndExpr(right) {
 					goto mixed
 				}
-				left = &ast.BinaryExpr{Op: token.COALESCE.String(), Left: left, Right: right}
+				left = self.binary(token.COALESCE.String(), left, right, 0)
 			case token.LOGICAL_OR:
 				idx = self.idx
 				goto mixed
@@ -944,11 +944,10 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 		switch l := left.(type) {
 		case *ast.Ident:
 			if logical {
-				return &ast.BinaryExpr{Op: op, Left: &ast.Ident{Name: l.Name},
-					Right: &ast.AssignExpr{Name: l.Name, Value: rhs, LHSParen: parenthesis}}
+				return self.binary(op, self.ident(l.Name, 0), &ast.AssignExpr{Name: l.Name, Value: rhs, LHSParen: parenthesis}, 0)
 			}
-			read := &ast.Ident{Name: l.Name}
-			return &ast.AssignExpr{Name: l.Name, CompoundRead: read, Value: &ast.BinaryExpr{Op: op, Left: read, Right: rhs}}
+			read := self.ident(l.Name, 0)
+			return &ast.AssignExpr{Name: l.Name, CompoundRead: read, Value: self.binary(op, read, rhs, 0)}
 		case *ast.MemberExpr:
 			return &ast.CompoundMemberAssign{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, Pos: ast.Pos(idx)}
 		case *ast.SuperMemberExpr:
@@ -1108,7 +1107,7 @@ func (self *_parser) parseObjectPropertyAt(keyStart file.Idx) (ast.Property, boo
 				name := k.parsedLiteral.String()
 				self.fniPushProp(k)
 				self.fniPush(name, fniVariable)
-				var val ast.Expr = &ast.Ident{Name: name, Pos: ast.Pos(keyStart)}
+				var val ast.Expr = self.ident(name, ast.Pos(keyStart))
 				if self.token == token.ASSIGN {
 					// CoverInitializedName: a SyntaxError as a plain value, valid only when this whole
 					// literal is reinterpreted as an assignment pattern (parseAssignmentExpression's
@@ -1252,7 +1251,7 @@ type templatePart struct {
 // which shares the scanning loop via parseTemplateLiteralParts instead of calling this.
 func (self *_parser) parseTemplateLiteral() ast.Expr {
 	parts, subs := self.parseTemplateLiteralParts(false)
-	return desugarTemplate(parts, subs)
+	return self.desugarTemplate(parts, subs)
 }
 
 // parseTemplateLiteralParts scans a template literal's segments and substitutions, shared by the
@@ -1299,16 +1298,16 @@ func (self *_parser) parseTaggedTemplateLiteral(tag ast.Expr) ast.Expr {
 }
 
 // desugarTemplate lowers an untagged template into string concatenation: "a" + x + "b".
-func desugarTemplate(parts []templatePart, subs []ast.Expr) ast.Expr {
+func (self *_parser) desugarTemplate(parts []templatePart, subs []ast.Expr) ast.Expr {
 	var result ast.Expr = &ast.StringLit{Value: toUTF16(parts[0].parsed)}
 	for i, e := range subs {
-		result = &ast.BinaryExpr{Op: "+", Left: result, Right: &ast.UnaryExpr{Op: ast.TemplateToStringOp, X: e}}
-		result = &ast.BinaryExpr{Op: "+", Left: result, Right: &ast.StringLit{Value: toUTF16(parts[i+1].parsed)}}
+		result = self.binary("+", result, self.unary(ast.TemplateToStringOp, e, 0), 0)
+		result = self.binary("+", result, &ast.StringLit{Value: toUTF16(parts[i+1].parsed)}, 0)
 	}
 	if len(subs) == 0 {
 		return result
 	}
-	return &ast.UnaryExpr{Op: ast.TemplateConcatOp, X: result}
+	return self.unary(ast.TemplateConcatOp, result, 0)
 }
 
 // errAssignTarget is V8's ReferenceError for an assignment to a call.
