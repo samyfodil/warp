@@ -1,0 +1,141 @@
+plain: at plain 28:27
+call: at call 29:26
+viaF: at F 22:23 < at viaF 30:26
+viaG: at G 23:23 < at viaG 31:26
+subclass: at subclass 32:30
+subclassCtor: at subclassCtor 33:34
+subclass2: at subclass2 34:31
+viaMakeE: at makeE 24:27 < at viaMakeE 35:30
+viaMakeE2: at makeE2 25:28 < at viaMakeE2 36:31
+inner: at new EIn 20:69 < at inner 37:27
+superInArrow: at superInArrow 38:34
+reflectNT: 
+reflectNTfn: 
+reflectE1: at reflectE1 41:39
+ntBound: at ntBound 42:37
+ntProxy: at ntProxy 43:37
+ntSelf: 
+typeErr: at typeErr 45:29
+typeErrSub: at typeErrSub 46:61
+aggregate: at aggregate 47:31
+aggSub: at aggSub 48:62
+inMap: at Array.map < at inMap 49:31
+inMapNew: at mk 26:24 < at Array.map < at inMapNew 50:34
+viaCall: at viaCall 51:35
+viaApply: at viaApply 52:38
+toStringMsg: at Object.toString 53:62 < at new Error < at toStringMsg 53:33
+toStringMsgE1: at Object.toString 54:61 < at new Error < at new E1 18:43 < at toStringMsgE1 54:35
+causeGetter: at get cause 55:68 < at new Error < at causeGetter 55:33
+typeErrMsg: at Object.toString 56:65 < at new TypeError < at typeErrMsg 56:32
+typeErrCall: at Object.toString 57:62 < at TypeError < at typeErrCall 57:33
+aggIter: at [Symbol.iterator] 58:77 < at AggregateError.next < at new AggregateError < at aggIter 58:29
+aggMsg: at Object.toString 59:70 < at new AggregateError < at aggMsg 59:28
+limitInToString: at limitInToString 62:13
+limitZeroInToString: 
+captureFn: at captureFn 72:91
+captureNone: at captureNone 73:46
+captureCtor: at captureCtor 74:84
+capBound: at capBound 75:43
+capProxy: at capProxy 76:43
+capBuiltin: 
+capObj: at capObj 78:41
+capArrow: at capArrow 79:112
+capInMap: at cb 80:74 < at Array.map < at capInMap 80:34
+capInMapSkip: at Array.map < at capInMapSkip 81:38
+throwNew: at throwNew 82:35
+throwSub: at throwSub 83:35
+plain: at plain 28:27
+call: at call 29:26
+viaF: at F 22:23 < at viaF 30:26
+viaG: at G 23:23 < at viaG 31:26
+subclass: at subclass 32:30
+subclassCtor: at subclassCtor 33:34
+subclass2: at subclass2 34:31
+viaMakeE: at makeE 24:27 < at viaMakeE 35:30
+viaMakeE2: at makeE2 25:28 < at viaMakeE2 36:31
+inner: at new EIn 20:69 < at inner 37:27
+superInArrow: at superInArrow 38:34
+reflectNT: 
+reflectNTfn: 
+reflectE1: at reflectE1 41:39
+ntBound: at ntBound 42:37
+ntProxy: at ntProxy 43:37
+ntSelf: 
+typeErr: at typeErr 45:29
+typeErrSub: at typeErrSub 46:61
+aggregate: at aggregate 47:31
+aggSub: at aggSub 48:62
+inMap: at Array.map < at inMap 49:31
+inMapNew: at mk 26:24 < at Array.map < at inMapNew 50:34
+viaCall: at viaCall 51:35
+viaApply: at viaApply 52:38
+toStringMsg: at Object.toString 53:62 < at new Error < at toStringMsg 53:33
+toStringMsgE1: at Object.toString 54:61 < at new Error < at new E1 18:43 < at toStringMsgE1 54:35
+causeGetter: at get cause 55:68 < at new Error < at causeGetter 55:33
+typeErrMsg: at Object.toString 56:65 < at new TypeError < at typeErrMsg 56:32
+typeErrCall: at Object.toString 57:62 < at TypeError < at typeErrCall 57:33
+aggIter: at [Symbol.iterator] 58:77 < at AggregateError.next < at new AggregateError < at aggIter 58:29
+aggMsg: at Object.toString 59:70 < at new AggregateError < at aggMsg 59:28
+limitInToString: at limitInToString 62:13
+limitZeroInToString: 
+captureFn: at captureFn 72:91
+captureNone: at captureNone 73:46
+captureCtor: at captureCtor 74:84
+capBound: at capBound 75:43
+capProxy: at capProxy 76:43
+capBuiltin: 
+capObj: at capObj 78:41
+capArrow: at capArrow 79:112
+capInMap: at cb 80:74 < at Array.map < at capInMap 80:34
+capInMapSkip: at Array.map < at capInMapSkip 81:38
+throwNew: at throwNew 82:35
+throwSub: at throwSub 83:35
+plain: at plain 28:27
+call: at call 29:26
+viaF: at F 22:23 < at viaF 30:26
+viaG: at G 23:23 < at viaG 31:26
+subclass: at subclass 32:30
+subclassCtor: at subclassCtor 33:34
+subclass2: at subclass2 34:31
+viaMakeE: at makeE 24:27 < at viaMakeE 35:30
+viaMakeE2: at makeE2 25:28 < at viaMakeE2 36:31
+inner: at new EIn 20:69 < at inner 37:27
+superInArrow: at superInArrow 38:34
+reflectNT: 
+reflectNTfn: 
+reflectE1: at reflectE1 41:39
+ntBound: at ntBound 42:37
+ntProxy: at ntProxy 43:37
+ntSelf: 
+typeErr: at typeErr 45:29
+typeErrSub: at typeErrSub 46:61
+aggregate: at aggregate 47:31
+aggSub: at aggSub 48:62
+inMap: at Array.map < at inMap 49:31
+inMapNew: at mk 26:24 < at Array.map < at inMapNew 50:34
+viaCall: at viaCall 51:35
+viaApply: at viaApply 52:38
+toStringMsg: at Object.toString 53:62 < at new Error < at toStringMsg 53:33
+toStringMsgE1: at Object.toString 54:61 < at new Error < at new E1 18:43 < at toStringMsgE1 54:35
+causeGetter: at get cause 55:68 < at new Error < at causeGetter 55:33
+typeErrMsg: at Object.toString 56:65 < at new TypeError < at typeErrMsg 56:32
+typeErrCall: at Object.toString 57:62 < at TypeError < at typeErrCall 57:33
+aggIter: at [Symbol.iterator] 58:77 < at AggregateError.next < at new AggregateError < at aggIter 58:29
+aggMsg: at Object.toString 59:70 < at new AggregateError < at aggMsg 59:28
+limitInToString: at limitInToString 62:13
+limitZeroInToString: 
+captureFn: at captureFn 72:91
+captureNone: at captureNone 73:46
+captureCtor: at captureCtor 74:84
+capBound: at capBound 75:43
+capProxy: at capProxy 76:43
+capBuiltin: 
+capObj: at capObj 78:41
+capArrow: at capArrow 79:112
+capInMap: at cb 80:74 < at Array.map < at capInMap 80:34
+capInMapSkip: at Array.map < at capInMapSkip 81:38
+throwNew: at throwNew 82:35
+throwSub: at throwSub 83:35
+callerViaError: at callerViaError
+callerViaTypeError: at callerViaTypeError
+callerViaAggregate: at null

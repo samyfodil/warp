@@ -169,7 +169,7 @@ func (vm *VM) ConstructError(kind string, message, options value.Value) (value.V
 	if vm.errProtos[kind] == 0 {
 		return value.Undefined, vm.throwType("no error named " + kind)
 	}
-	return vm.errorCtorBody(kind, value.Undefined, []value.Value{message, options})
+	return vm.errorCtorBody(kind, value.Undefined, []value.Value{message, options}, traceSkip{})
 }
 
 // SetFormattedStack is V8's ErrorUtils::SetFormattedStack: the error's stack reads as stack.

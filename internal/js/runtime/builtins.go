@@ -1382,7 +1382,7 @@ func (vm *VM) defineGlobalFuncs(fns map[string]HostFunc) error {
 func (vm *VM) installError(name string, parentProto uint32, displayName string) (uint32, error) {
 	kind := name
 	return vm.installErrorCtor(name, parentProto, displayName, func(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-		return vm.errorCtorBody(kind, this, args)
+		return vm.errorCtorBody(kind, this, args, vm.skipThrough(vm.hostNewTarget))
 	})
 }
 
@@ -1948,13 +1948,14 @@ func (vm *VM) errorCreateO(kind string, this value.Value) (value.Value, error) {
 
 // errorCtorBody is the shared [[Construct]]/[[Call]] body for Error and the NativeErrors: it builds
 // O per errorCreateO and sets O.message (the .name is inherited from the prototype) — `new
-// TypeError(m)` and a bare `TypeError(m)` alike.
-func (vm *VM) errorCtorBody(kind string, this value.Value, args []value.Value) (value.Value, error) {
+// TypeError(m)` and a bare `TypeError(m)` alike. Its stack is captured last, past the frames skip
+// drops.
+func (vm *VM) errorCtorBody(kind string, this value.Value, args []value.Value, skip traceSkip) (value.Value, error) {
 	this, err := vm.errorCreateO(kind, this)
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.markErrorData(this); err != nil { // O has its [[ErrorData]] from its creation
+	if err := vm.addErrorData(this); err != nil { // O has its [[ErrorData]] from its creation
 		return value.Undefined, err
 	}
 	if a := arg(args, 0); a != value.Undefined {
@@ -1973,7 +1974,10 @@ func (vm *VM) errorCtorBody(kind string, this value.Value, args []value.Value) (
 			return value.Undefined, err
 		}
 	}
-	return this, vm.installErrorCause(this, arg(args, 1))
+	if err := vm.installErrorCause(this, arg(args, 1)); err != nil {
+		return value.Undefined, err
+	}
+	return this, vm.captureErrorData(this, skip)
 }
 
 // errorDataKey marks an object as having an [[ErrorData]] internal slot (an Error instance) — what
@@ -1984,6 +1988,31 @@ const errorDataKey = "\x00ErrorData"
 // markErrorData tags an error instance with the [[ErrorData]] marker, capturing the stack it is
 // being created on. A no-op on a non-object.
 func (vm *VM) markErrorData(this value.Value) error {
+	if err := vm.addErrorData(this); err != nil {
+		return err
+	}
+	return vm.captureErrorData(this, traceSkip{})
+}
+
+// captureErrorData captures the stack of the error this, which addErrorData made one, past the
+// frames skip drops. An Error constructor captures last, as V8's ErrorUtils::Construct does: a
+// stackTraceLimit its message's toString sets applies, and that toString's errors do not take
+// the throw-site fix (stackFix) from it.
+func (vm *VM) captureErrorData(this value.Value, skip traceSkip) error {
+	if !this.IsObjectLike() {
+		return nil
+	}
+	data, err := vm.errorStackData(this.Ref(), skip)
+	if err != nil {
+		return err
+	}
+	return vm.setPrivateSlot(this.Ref(), errorDataKey, data)
+}
+
+// addErrorData gives the object this its [[ErrorData]] slot, with no stack until captureErrorData,
+// and, when there is no Error.prototype.stack, its own stack accessor, the error's first property.
+// A no-op on a non-object.
+func (vm *VM) addErrorData(this value.Value) error {
 	if !this.IsObjectLike() {
 		return nil
 	}
@@ -1991,11 +2020,7 @@ func (vm *VM) markErrorData(this value.Value) error {
 	if err != nil {
 		return err
 	}
-	data, err := vm.errorStackData(this.Ref())
-	if err != nil {
-		return err
-	}
-	if err := vm.addPrivate(this.Ref(), k, data); err != nil {
+	if err := vm.addPrivate(this.Ref(), k, value.True); err != nil {
 		return err
 	}
 	if vm.featureOn(FeatureErrorStackAccessor) {
@@ -2351,11 +2376,12 @@ func (vm *VM) installErrorCause(this, options value.Value) error {
 // .suppressed), plus .message when a message argument is given. The .name "SuppressedError" is inherited
 // from the prototype.
 func hostSuppressedErrorCtor(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	skip := vm.skipThrough(vm.hostNewTarget)
 	this, err := vm.errorCreateO("SuppressedError", this) // 20.5.8.1.1 steps 1-2; the receiver is not O
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.markErrorData(this); err != nil {
+	if err := vm.addErrorData(this); err != nil {
 		return value.Undefined, err
 	}
 	if msg := arg(args, 2); msg != value.Undefined {
@@ -2377,7 +2403,7 @@ func hostSuppressedErrorCtor(vm *VM, this value.Value, args []value.Value) (valu
 	if err := vm.defineOwnProp(this.Ref(), vm.mustKey("suppressed"), arg(args, 1), value.PropWritable|value.PropConfigurable); err != nil {
 		return value.Undefined, err
 	}
-	return this, nil
+	return this, vm.captureErrorData(this, skip)
 }
 
 // hostAggregateErrorCtor implements `new AggregateError(errors, message, options)`: it sets the
@@ -2385,11 +2411,12 @@ func hostSuppressedErrorCtor(vm *VM, this value.Value, args []value.Value) (valu
 // own non-enumerable .errors array. Order matches the spec — message and cause are installed before
 // the errors iterable is consumed.
 func hostAggregateErrorCtor(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	skip := vm.skipThrough(vm.hostNewTarget)
 	this, err := vm.errorCreateO("AggregateError", this) // 20.5.7.1.1 steps 1-2; the receiver is not O
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.markErrorData(this); err != nil {
+	if err := vm.addErrorData(this); err != nil {
 		return value.Undefined, err
 	}
 	if msg := arg(args, 1); msg != value.Undefined {
@@ -2423,6 +2450,9 @@ func hostAggregateErrorCtor(vm *VM, this value.Value, args []value.Value) (value
 				return value.Undefined, err
 			}
 		}
+	}
+	if err := vm.captureErrorData(this, skip); err != nil { // V8 captures before it reads the errors
+		return value.Undefined, err
 	}
 	iter, next, err := vm.getIteratorRecord(arg(args, 0))
 	if err != nil {

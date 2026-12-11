@@ -544,21 +544,44 @@ func (vm *VM) ownDataValue(objRef uint32, name string) (value.Value, bool) {
 	return vm.entryValue(cell, off), true
 }
 
-// captureTrace collects up to limit reportable frames. With hasSkip (captureStackTrace's
-// constructorOpt, skipTo the function object) every frame up to and including the innermost
-// activation of that function is dropped first — all of them when it is not on the stack, as in V8.
+// traceSkip is the frames a capture drops before it keeps any, as V8's FrameSkipMode: none, the
+// first (first), or every frame up to and including the innermost activation of the function to,
+// all of them when it has none.
+type traceSkip struct {
+	to    uint32
+	first bool
+}
+
+// skipThrough is the skip V8 makes for caller (captureStackTrace's constructorOpt, an Error
+// constructor's new.target): through caller's frame when caller is a function of its own (not bound,
+// not a proxy), else the first frame, the builtin's own.
+func (vm *VM) skipThrough(caller value.Value) traceSkip {
+	if caller.IsFunction() {
+		if cell := vm.objInternal(caller.Ref()); cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell {
+			return traceSkip{to: caller.Ref()}
+		}
+	}
+	return traceSkip{first: true}
+}
+
+// captureTrace collects up to limit reportable frames, past those skip drops (which count hidden
+// frames too, as in V8).
 //
 // The running job's async frames follow the stack's (captureAsync), while there is room.
 //
 // openTop is walkStack's open top frame, and only when that frame is frames[0].
-func (vm *VM) captureTrace(limit int, skipTo uint32, hasSkip bool) (frames []traceFrame, openTop mem.Ref) {
-	skipping := hasSkip
+func (vm *VM) captureTrace(limit int, skip traceSkip) (frames []traceFrame, openTop mem.Ref) {
+	skipping, skipFirst := skip.to != 0, skip.first
 	walked, topKept := 0, false
 	var strict uint32
 	emit := func(f traceFrame) bool {
 		walked++
+		if skipFirst {
+			skipFirst = false
+			return true
+		}
 		if skipping {
-			if f.fnObj.IsFunction() && f.fnObj.Ref() == skipTo {
+			if f.fnObj.IsFunction() && f.fnObj.Ref() == skip.to {
 				skipping = false
 			}
 			return true
@@ -775,7 +798,7 @@ func (m *module) u16Offset(src string, off int) int {
 
 // errorStackData is the [[ErrorData]] value for a new error: the trace of the stack it is made on
 // (callsite.go), or True when Error.stackTraceLimit says to capture none.
-func (vm *VM) errorStackData(obj uint32) (value.Value, error) {
+func (vm *VM) errorStackData(obj uint32, skip traceSkip) (value.Value, error) {
 	// A newer capture supersedes a pending fix: the older error is not the one about to be thrown, and
 	// once collected its ref may be this error's.
 	vm.stackFix = stackFix{}
@@ -783,7 +806,7 @@ func (vm *VM) errorStackData(obj uint32) (value.Value, error) {
 	if !ok {
 		return value.True, nil
 	}
-	frames, openTop := vm.captureTrace(limit, 0, false)
+	frames, openTop := vm.captureTrace(limit, skip)
 	trace, err := vm.newTrace(frames)
 	if err != nil {
 		return value.Undefined, err
@@ -853,18 +876,15 @@ func (vm *VM) errorStackOf(this value.Value, data value.Value) (value.Value, err
 	return vm.errorStack(this, data, errorStackKey)
 }
 
-// captureTraceFor is Error.captureStackTrace's trace: the frames below constructorOpt, none when
+// captureTraceFor is Error.captureStackTrace's trace: the frames below constructorOpt (all of them
+// when it is a function that is not running), else below captureStackTrace's own; none when
 // Error.stackTraceLimit is not a Number.
 func (vm *VM) captureTraceFor(ctorOpt value.Value) (value.Value, error) {
 	limit, ok := vm.stackTraceLimit()
 	if !ok {
 		return vm.newTrace(nil)
 	}
-	var skip uint32
-	if ctorOpt.IsFunction() {
-		skip = ctorOpt.Ref() // a function with no frame (a builtin, a bound function) skips everything
-	}
-	frames, _ := vm.captureTrace(limit, skip, skip != 0)
+	frames, _ := vm.captureTrace(limit, vm.skipThrough(ctorOpt))
 	return vm.newTrace(frames)
 }
 

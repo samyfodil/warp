@@ -109,9 +109,10 @@ func TestErrorStackTrace(t *testing.T) {
 			"function f(){ hostThrow() }\nfunction g(){ try { f() } catch (e) { return e.stack } }\ng()",
 			"TypeError: from host\n    at f (test.js:1:15)\n    at g (test.js:2:21)\n    at test.js:3:1"},
 		// The header is formatted when .stack is read, so a name set after super() shows (as in V8).
+		// The trace skips through new.target's frame, so `new MyErr` is not in it.
 		{"subclass_name_after_super",
 			"class MyErr extends Error { constructor(m) { super(m); this.name = 'MyErr' } }\nfunction mk() { return new MyErr('m') }\nmk().stack",
-			"MyErr: m\n    at new MyErr (test.js:1:46)\n    at mk (test.js:2:24)\n    at test.js:3:1"},
+			"MyErr: m\n    at mk (test.js:2:24)\n    at test.js:3:1"},
 		// The stack is where the error was CREATED, not where it was thrown or read.
 		{"created_not_thrown",
 			"function mk(){ return new Error('a') }\nfunction t(){ throw mk() }\nvar r; try { t() } catch (e) { r = e.stack } r",
