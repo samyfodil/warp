@@ -54,7 +54,7 @@ func (vm *VM) groupBy(items, callbackfn value.Value, asProperty bool) ([]groupEn
 			return nil, vm.closeOnAbrupt(iter, err)
 		}
 		if asProperty {
-			kr, kerr := vm.propKeyOf(key) // ToPropertyKey (observable: ToPrimitive then intern)
+			kr, kerr := vm.propKeyOfInline(key) // ToPropertyKey (observable: ToPrimitive then intern)
 			if kerr != nil {
 				return nil, vm.closeOnAbrupt(iter, kerr)
 			}

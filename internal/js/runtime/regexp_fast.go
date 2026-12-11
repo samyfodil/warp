@@ -288,7 +288,7 @@ func (vm *VM) reGetLastIndex(rx value.Value) (value.Value, error) {
 // generic path, which also raises the TypeError for a non-writable one.
 func (vm *VM) reSetLastIndex(rx, v value.Value) error {
 	if vm.reOwnLastIndex(rx) && vm.readU32(rx.Ref(), value.ObjEntriesOff+value.PropFlagsOff)&value.PropWritable != 0 {
-		vm.setEntryValue(rx.Ref(), value.ObjEntriesOff, v)
+		vm.setEntryValue(rx.Ref(), rx.Ref(), value.ObjEntriesOff, v)
 		return nil
 	}
 	return vm.setRegExpLastIndex(rx, v)
@@ -542,7 +542,11 @@ func (vm *VM) reFastReplaceFnSpans(rx value.Value, cell uint32, sub *reSubject, 
 		if err != nil {
 			return value.Undefined, true, err
 		}
-		rs, err := vm.toStringErr(res)
+		toString := vm.toStringErr // V8 replaces through a non-global regexp in C++
+		if global {
+			toString = vm.toStringInline
+		}
+		rs, err := toString(res)
 		if err != nil {
 			return value.Undefined, true, err
 		}

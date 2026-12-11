@@ -350,7 +350,7 @@ func hostRegExpCtor(vm *VM, this value.Value, args []value.Value) (value.Value, 
 		source = vm.strContentBE(vm.readU32(cell, value.ReSourceOff))
 		if flagsArg == value.Undefined {
 			flags = regExpFlagsString(vm.readU32(cell, value.ReFlagsOff))
-		} else if flags, err = vm.toStringErr(flagsArg); err != nil {
+		} else if flags, err = vm.toStringInline(flagsArg); err != nil {
 			return value.Undefined, err
 		}
 	} else if patternIsRegExp { // regexp-like (truthy @@match, no internal slot): read source/flags props
@@ -369,23 +369,23 @@ func hostRegExpCtor(vm *VM, this value.Value, args []value.Value) (value.Value, 
 			}
 		}
 		if sv != value.Undefined {
-			if source, e = vm.toStringErr(sv); e != nil {
+			if source, e = vm.toStringInline(sv); e != nil {
 				return value.Undefined, e
 			}
 		}
 		if fa != value.Undefined {
-			if flags, e = vm.toStringErr(fa); e != nil {
+			if flags, e = vm.toStringInline(fa); e != nil {
 				return value.Undefined, e
 			}
 		}
 	} else {
 		if pattern != value.Undefined {
-			if source, err = vm.toStringErr(pattern); err != nil {
+			if source, err = vm.toStringInline(pattern); err != nil {
 				return value.Undefined, err
 			}
 		}
 		if flagsArg != value.Undefined {
-			if flags, err = vm.toStringErr(flagsArg); err != nil {
+			if flags, err = vm.toStringInline(flagsArg); err != nil {
 				return value.Undefined, err
 			}
 		}
@@ -639,7 +639,7 @@ func (vm *VM) reDecode(units []uint16, s string) ([]uint16, error) {
 
 // reSubjectText is ToString(v) for a subject, a String's bytes copied out with reCopy.
 func (vm *VM) reSubjectText(v value.Value) (string, error) {
-	p, err := vm.toPrimitiveErr(v, hintString)
+	p, err := vm.toPrimitiveInline(v, hintString)
 	if err != nil {
 		return "", err
 	}
@@ -1269,8 +1269,8 @@ func (vm *VM) regExpExecCall(rx, exec value.Value, sub *reSubject) (value.Value,
 
 // regExpAllMatches runs exec repeatedly (resetting lastIndex first when global) and returns each match
 // result array. A non-global regex yields at most one; a global match of "" advances lastIndex by one
-// to make progress.
-func (vm *VM) regExpAllMatches(rx value.Value, sub *reSubject, global, fullUnicode bool) ([]reResult, error) {
+// to make progress. inline converts a match as @@match does, in Torque (arraytostring.go).
+func (vm *VM) regExpAllMatches(rx value.Value, sub *reSubject, global, fullUnicode, inline bool) ([]reResult, error) {
 	if global {
 		if err := vm.reSetLastIndex(rx, value.Number(0)); err != nil {
 			return nil, err
@@ -1300,7 +1300,11 @@ func (vm *VM) regExpAllMatches(rx value.Value, sub *reSubject, global, fullUnico
 			if err != nil {
 				return nil, err
 			}
-			ms, err := vm.toStringErr(m0)
+			toString := vm.toStringErr
+			if inline {
+				toString = vm.toStringInline
+			}
+			ms, err := toString(m0)
 			if err != nil {
 				return nil, err
 			}
@@ -1344,7 +1348,7 @@ func hostRegExpMatch(vm *VM, this value.Value, args []value.Value) (value.Value,
 			return value.Undefined, err
 		}
 	} else {
-		flags, ferr := vm.regExpFlagsOf(this)
+		flags, ferr := vm.regExpFlagsOf(this, true)
 		if ferr != nil {
 			return value.Undefined, ferr
 		}
@@ -1352,7 +1356,7 @@ func hostRegExpMatch(vm *VM, this value.Value, args []value.Value) (value.Value,
 			return vm.regExpExec(this, sub)
 		}
 		fullUnicode := strings.ContainsRune(flags, 'u') || strings.ContainsRune(flags, 'v')
-		if results, err = vm.regExpAllMatches(this, sub, true, fullUnicode); err != nil {
+		if results, err = vm.regExpAllMatches(this, sub, true, fullUnicode, true); err != nil {
 			return value.Undefined, err
 		}
 	}
@@ -1455,7 +1459,12 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 			return value.Undefined, err
 		}
 	case !functional:
-		rs, rerr := vm.toStringErr(repl)
+		// V8 converts it inline on its fast path, a pristine regexp's, and in C++ on the other.
+		toString := vm.toStringErr
+		if _, ok := vm.rePristineCheck(this, reNeedReplace); ok {
+			toString = vm.toStringInline
+		}
+		rs, rerr := toString(repl)
 		if rerr != nil {
 			return value.Undefined, rerr
 		}
@@ -1463,11 +1472,16 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 	}
 	// Past every coercion that can run user code (ToString(S), ToString(replaceValue)), so the
 	// pristine proof below still holds when the matches are taken. A replacer function runs only
-	// after all of them, as the spec's result list does.
+	// after all of them, as the spec's result list does. A replacer's results convert inline only for
+	// a pristine global regexp: V8 replaces through a non-global one in C++.
 	var results []reResult
 	fastDone := false
+	toString := vm.toStringErr
 	if cell, ok := vm.rePristine(this, reNeedReplace); ok {
 		global := vm.readU32(cell, value.ReFlagsOff)&value.ReGlobal != 0
+		if global {
+			toString = vm.toStringInline
+		}
 		if prog, perr := vm.regExpProg(cell); perr == nil && prog.GroupCount() == 1 {
 			var v value.Value
 			var done bool
@@ -1486,13 +1500,13 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 		}
 	}
 	if !fastDone {
-		flags, ferr := vm.regExpFlagsOf(this)
+		flags, ferr := vm.regExpFlagsOf(this, false)
 		if ferr != nil {
 			return value.Undefined, ferr
 		}
 		global := strings.ContainsRune(flags, 'g')
 		fullUnicode := strings.ContainsRune(flags, 'u') || strings.ContainsRune(flags, 'v')
-		if results, err = vm.regExpAllMatches(this, sub, global, fullUnicode); err != nil {
+		if results, err = vm.regExpAllMatches(this, sub, global, fullUnicode, false); err != nil {
 			return value.Undefined, err
 		}
 	}
@@ -1540,7 +1554,7 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 			if cerr != nil {
 				return value.Undefined, cerr
 			}
-			rs, serr := vm.toStringErr(res)
+			rs, serr := toString(res)
 			if serr != nil {
 				return value.Undefined, serr
 			}
@@ -1775,10 +1789,14 @@ func (vm *VM) isRegExp(v value.Value) (bool, error) {
 
 // regExpFlagsOf is ToString(Get(rx, "flags")): reads the (possibly user-overridden) flags accessor, the
 // way @@split/@@matchAll derive newFlags / global / fullUnicode rather than reading internal bits.
-func (vm *VM) regExpFlagsOf(rx value.Value) (string, error) {
+// inline is the conversion of a method V8 writes in Torque (@@match, @@matchAll; arraytostring.go).
+func (vm *VM) regExpFlagsOf(rx value.Value, inline bool) (string, error) {
 	fv, err := vm.getMember(rx.Ref(), "flags")
 	if err != nil {
 		return "", err
+	}
+	if inline {
+		return vm.toStringInline(fv)
 	}
 	return vm.toStringErr(fv)
 }
@@ -1819,7 +1837,7 @@ func hostRegExpSplit(vm *VM, this value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
-	flags, err := vm.regExpFlagsOf(rx)
+	flags, err := vm.regExpFlagsOf(rx, false)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2146,7 +2164,7 @@ func regExpStringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.
 	if err != nil {
 		return value.Undefined, err
 	}
-	m0Str, err := vm.toStringErr(m0) // ToString(? Get(result, "0")) — a throwing toString propagates
+	m0Str, err := vm.toStringInline(m0) // ToString(? Get(result, "0")) — a throwing toString propagates
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2184,7 +2202,7 @@ func hostRegExpMatchAll(vm *VM, this value.Value, args []value.Value) (value.Val
 	if err != nil {
 		return value.Undefined, err
 	}
-	flags, err := vm.regExpFlagsOf(this)
+	flags, err := vm.regExpFlagsOf(this, true)
 	if err != nil {
 		return value.Undefined, err
 	}

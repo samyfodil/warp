@@ -1,0 +1,91 @@
+concat hidden Object.toString 2:34 | 17:22 | t 6:9
+concat-r hidden Object.toString 2:34 | 18:25 | t 6:9
+template hidden Object.toString 2:34 | 19:25 | t 6:9
+String hidden Object.toString 2:34 | String (<anonymous>) | 20:19
+new String hidden Object.toString 2:34 | new String (<anonymous>) | 21:23
+eq hidden Object.toString 2:34 | 22:19 | t 6:9
+neq hidden Object.toString 2:34 | 23:20 | t 6:9
+lt VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+plus VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+key-get hidden Object.toString 2:34 | 26:24 | t 6:9
+key-get-string hidden Object.toString 2:34 | 27:32 | t 6:9
+key-set VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+key-delete VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+key-in VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+key-inc hidden Object.toString 2:34 | 31:38 | t 6:9
+objlit-key hidden Object.toString 2:34 | 32:27 | t 6:9
+class-key hidden Object.toString 2:34 | 33:31 | t 6:9
+destructure-key hidden Object.toString 2:34 | 34:39 | t 6:9
+join hidden Object.toString 2:34 | Array.join (<anonymous>) | 35:23
+join-sep hidden Object.toString 2:34 | Array.join (<anonymous>) | 36:28
+toString-nested VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+explicit-toString VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+sort hidden Object.toString 2:34 | Array.sort (<anonymous>) | 39:28
+holey hidden Object.toString 2:34 | 40:21 | t 6:9
+sparse hidden Object.toString 2:34 | 41:63 | t 6:9
+frozen hidden Object.toString 2:34 | 42:22 | t 6:9
+accessor-index hidden Object.toString 2:34 | 43:110 | t 6:9
+subclass hidden Object.toString 2:34 | S.join (<anonymous>) | S.toString (<anonymous>)
+arraylike VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+proxy hidden Object.toString 2:34 | Proxy.join (<anonymous>) | Proxy.toString (<anonymous>)
+own-prop VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+own-symbol VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+len-set hidden Object.toString 2:34 | 49:63 | t 6:9
+parseFloat hidden
+parseInt VISIBLE
+encodeURI VISIBLE
+Symbol VISIBLE
+Error VISIBLE
+JSON.parse VISIBLE
+Function VISIBLE
+Date VISIBLE
+RegExp hidden
+RegExp-flags hidden
+re.exec hidden
+re.test hidden
+re@@split hidden
+re@@replace-str hidden
+re@@replace-fn VISIBLE
+re@@replace-fn-g hidden
+re@@replace-fn-cap-g hidden
+re@@match-flags hidden
+re@@split-flags VISIBLE
+includes hidden
+indexOf hidden
+lastIndexOf VISIBLE
+startsWith hidden
+concat-method hidden
+padStart hidden
+split hidden
+replace hidden
+replace-value hidden
+replaceAll hidden
+replace-fn hidden
+match hidden
+search hidden
+localeCompare VISIBLE
+normalize VISIBLE
+anchor hidden
+this-at hidden
+this-trim hidden
+this-toLowerCase hidden
+this-toUpperCase VISIBLE
+this-lastIndexOf VISIBLE
+this-repeat hidden
+this-iterator hidden
+String.raw VISIBLE
+Reflect.get hidden
+Reflect.has VISIBLE
+getOwnPropertyDescriptor hidden
+defineProperty VISIBLE
+hasOwnProperty VISIBLE
+groupBy hidden
+fromEntries VISIBLE
+ta-join hidden
+Collator.compare VISIBLE
+O.p index hidden Object.toString 2:34 | 105:25 | t 6:9
+A.p index hidden Object.toString 2:34 | 107:25 | t 6:9
+A.p length hidden Object.toString 2:34 | 109:26 | t 6:9
+join reassigned VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+template after VISIBLE Object.toString 2:34 | Array.join (<anonymous>) | Array.toString (<anonymous>)
+includes after VISIBLE

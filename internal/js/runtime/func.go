@@ -1815,7 +1815,7 @@ func (vm *VM) setOwnCached(objRef, keyRef uint32, v value.Value, idx *uint32) bo
 	if !ok || vm.readU32(objRef, eOff+value.PropFlagsOff)&value.PropWritable == 0 {
 		return false
 	}
-	vm.setEntryValue(objRef, eOff, v)
+	vm.setEntryValue(objRef, objRef, eOff, v)
 	return true
 }
 

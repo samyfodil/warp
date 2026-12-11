@@ -166,9 +166,9 @@ func (vm *VM) toStringValue(v value.Value) (value.Value, error) {
 	return vm.AllocString(vm.toString(p))
 }
 
-// toStringLength computes ToString(v).length (UTF-16 units, as an f64) without keeping the string, with the same observable side effects as toStringValue. Backs OpToStringLength and SvcToStringLength.
+// toStringLength computes ToString(v).length (UTF-16 units, as an f64) without keeping the string, with the same observable side effects as toStringValueInline. Backs OpToStringLength and SvcToStringLength.
 func (vm *VM) toStringLength(v value.Value) (float64, error) {
-	sv, err := vm.toStringValue(v)
+	sv, err := vm.toStringValueInline(v)
 	if err != nil {
 		return 0, err
 	}
@@ -242,7 +242,7 @@ func (vm *VM) strCall(x value.Value, nameConst uint16) (value.Value, error) {
 		return value.Undefined, err
 	}
 	if vm.stringCtorRef != 0 && strFn.IsFunction() && strFn.Ref() == vm.stringCtorRef && !x.IsSymbol() {
-		return vm.toStringValue(x)
+		return vm.toStringValueInline(x)
 	}
 	return vm.call1(strFn, value.Undefined, x)
 }

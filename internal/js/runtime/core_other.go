@@ -687,7 +687,7 @@ func stringPad(vm *VM, this value.Value, args []value.Value, atStart bool, metho
 	}
 	fill := " "
 	if a := arg(args, 1); a != value.Undefined {
-		fs, ferr := vm.toStringErr(a)
+		fs, ferr := vm.toStringInline(a)
 		if ferr != nil {
 			return value.Undefined, ferr
 		}
@@ -916,7 +916,7 @@ func stringPrototypeIndexOfGo(vm *VM, this value.Value, args []value.Value) (val
 	if err != nil {
 		return value.Undefined, err
 	}
-	needleStr, err := vm.stringArgView(arg(args, 0))
+	needleStr, err := vm.stringArgViewInline(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -985,7 +985,7 @@ func (vm *VM) stringSearchArg(method string, v value.Value) (string, error) {
 	if err := vm.rejectRegExp(method, v); err != nil {
 		return "", err
 	}
-	return vm.toStringErr(v)
+	return vm.toStringInline(v)
 }
 
 // stringPrototypeIsWellFormedGo is String.prototype.isWellFormed(): true iff the string contains no lone
@@ -1148,7 +1148,7 @@ func stringPrototypeConcatGo(vm *VM, this value.Value, args []value.Value) (valu
 	var b strings.Builder
 	b.WriteString(s)
 	for _, a := range args {
-		as, err := vm.toStringErr(a) // ? ToString(next) — propagates a throwing toString/valueOf
+		as, err := vm.toStringInline(a) // ? ToString(next) — propagates a throwing toString/valueOf
 		if err != nil {
 			return value.Undefined, err
 		}
@@ -1230,7 +1230,7 @@ func stringPrototypeSplitGo(vm *VM, this value.Value, args []value.Value) (value
 		lim = int64(value.ToUint32(n))
 	}
 	sep := arg(args, 0)
-	rStr, err := vm.stringArgView(sep) // R = ? ToString(separator) — spec step 7, before the lim/undefined short-circuits
+	rStr, err := vm.stringArgViewInline(sep) // R = ? ToString(separator) — spec step 7, before the lim/undefined short-circuits
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1300,13 +1300,13 @@ func (vm *VM) computeReplacement(units, matched []uint16, pos int, replacement v
 		if err != nil {
 			return nil, err
 		}
-		s, err := vm.toStringErr(res)
+		s, err := vm.toStringInline(res)
 		if err != nil {
 			return nil, err
 		}
 		return wtf8.Decode(s), nil
 	}
-	replStr, err := vm.toStringErr(replacement) // ToString(replaceValue) — propagates a throwing toString/valueOf
+	replStr, err := vm.toStringInline(replacement) // ToString(replaceValue) — propagates a throwing toString/valueOf
 	if err != nil {
 		return nil, err
 	}
@@ -1361,7 +1361,7 @@ func stringPrototypeReplaceGo(vm *VM, this value.Value, args []value.Value) (val
 	if err != nil {
 		return value.Undefined, err
 	}
-	searchStr, err := vm.toStringErr(arg(args, 0))
+	searchStr, err := vm.toStringInline(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1371,7 +1371,7 @@ func stringPrototypeReplaceGo(vm *VM, this value.Value, args []value.Value) (val
 	funcReplace := replaceVal.IsFunction()
 	var replStr string
 	if !funcReplace {
-		rs, rerr := vm.toStringErr(replaceVal)
+		rs, rerr := vm.toStringInline(replaceVal)
 		if rerr != nil {
 			return value.Undefined, rerr
 		}
@@ -1468,7 +1468,7 @@ func stringPrototypeReplaceAllGo(vm *VM, this value.Value, args []value.Value) (
 	if err != nil {
 		return value.Undefined, err
 	}
-	searchStr, err := vm.toStringErr(arg(args, 0))
+	searchStr, err := vm.toStringInline(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1477,7 +1477,7 @@ func stringPrototypeReplaceAllGo(vm *VM, this value.Value, args []value.Value) (
 	funcReplace := repl.IsFunction()
 	var replStr string
 	if !funcReplace {
-		rs, rerr := vm.toStringErr(repl)
+		rs, rerr := vm.toStringInline(repl)
 		if rerr != nil {
 			return value.Undefined, rerr
 		}
@@ -1819,7 +1819,7 @@ func numberParseIntGo(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 // prefix that is a valid decimal literal (or [+-]Infinity) and return its Number value; no valid
 // prefix → NaN. Trailing characters after the number are ignored.
 func numberParseFloatGo(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	str, err := vm.toStringErr(arg(args, 0))
+	str, err := vm.toStringInline(arg(args, 0))
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1859,7 +1859,7 @@ func (vm *VM) createHTML(this value.Value, method, tag, attribute string, args [
 	b.WriteByte('<')
 	b.WriteString(tag)
 	if attribute != "" {
-		v, verr := vm.toStringErr(arg(args, 0))
+		v, verr := vm.toStringInline(arg(args, 0))
 		if verr != nil {
 			return value.Undefined, verr
 		}

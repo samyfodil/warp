@@ -170,8 +170,12 @@ func (vm *VM) entryValue(cellRef uint32, eOff int) value.Value {
 // [[Set]] fast path, opSetProp's per-name IC hit, defineOwnProp/defineOwnDesc's value-descriptor
 // case, and Reflect.set's createDataOnReceiver all route through it — so it is where a write landing
 // on the two for-of fast-path probe addresses (%Array.prototype%[@@iterator],
-// %ArrayIteratorPrototype%.next) is caught; see value.ObjForOfProtoPatched.
-func (vm *VM) setEntryValue(cellRef uint32, eOff int, v value.Value) {
+// %ArrayIteratorPrototype%.next) is caught; see value.ObjForOfProtoPatched. objRef owns the entry; a
+// watched one's named write trips its realm's array ToString cell (arraytostring.go).
+func (vm *VM) setEntryValue(objRef, cellRef uint32, eOff int, v value.Value) {
+	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjWatched != 0 {
+		vm.noteArrayChainKey(objRef, vm.readU32(cellRef, eOff+value.PropNameOff))
+	}
 	if a := cellRef + uint32(eOff); a != 0 &&
 		(a == vm.forOfMethodRefs[value.ForOfAPIterProbeID] || a == vm.forOfMethodRefs[value.ForOfIterNextProbeID]) {
 		vm.markForOfProtoPatched()
@@ -376,6 +380,7 @@ func (vm *VM) defineAccessor(objRef, keyRef uint32, getter, setter value.Value, 
 		if vm.forOfIterSelfWatched(objRef) {
 			vm.markIterSelfPatched() // and what a collection iterator's GetIterator reads
 		}
+		vm.noteArrayChainKey(objRef, keyRef)
 	}
 	flags = (flags &^ value.PropWritable) | value.PropAccessor
 	fCell, fOff, _, found := vm.ownEntry(objRef, keyRef) // hash-indexed objects probe O(1)
@@ -746,7 +751,7 @@ func (vm *VM) setPropResult(objRef, keyRef uint32, v value.Value) (bool, error) 
 		if flags&value.PropWritable == 0 {
 			return false, nil // a non-writable data property: the assignment is ignored (sloppy)
 		}
-		vm.setEntryValue(eCell, eOff, v)
+		vm.setEntryValue(objRef, eCell, eOff, v)
 		return true, nil
 	}
 	// Not own: an inherited accessor setter fires; an inherited non-writable data property blocks the
@@ -908,7 +913,7 @@ func (vm *VM) createDataOnReceiver(keyRef uint32, v, receiver value.Value) (bool
 		if flags&value.PropAccessor != 0 || flags&value.PropWritable == 0 {
 			return false, nil
 		}
-		vm.setEntryValue(eCell, eOff, v) // valueDesc = {[[Value]]: V}: an existing writable data prop keeps its attrs
+		vm.setEntryValue(rref, eCell, eOff, v) // valueDesc = {[[Value]]: V}: an existing writable data prop keeps its attrs
 		return true, nil
 	}
 	// CreateDataProperty(Receiver, P, V) via [[DefineOwnProperty]] — array-exotic (an index updates
@@ -1007,11 +1012,14 @@ func (vm *VM) defineOwnProp(objRef, keyRef uint32, v value.Value, flags uint32) 
 			}
 			vm.writeCellValue(fCell, fOff+value.PropValueOff, v)
 		} else {
-			vm.setEntryValue(fCell, fOff, v)
+			vm.setEntryValue(objRef, fCell, fOff, v)
 		}
 		vm.writeU32(fCell, fOff+value.PropFlagsOff, flags)
 		vm.heap.ShapeReattr(objRef, fCell, fOff)
 		vm.notePromiseObject(objRef)
+		if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjWatched != 0 {
+			vm.noteArrayChainKey(objRef, keyRef) // an accessor made data, or new attributes
+		}
 		if flags != oldFlags && (objRef == vm.globalObj || objRef == vm.globalLexicalObj || vm.watchedForGlobals(objRef)) {
 			// A repurpose (data↔accessor, writable flip — incl. the const-init flip on the lexical
 			// record) changes what a cached free-global box hit would mean — invalidate. A pure
@@ -1439,6 +1447,7 @@ func (vm *VM) deleteProp(objRef, keyRef uint32) bool {
 		if vm.forOfIterSelfWatched(objRef) {
 			vm.markIterSelfPatched() // and what a collection iterator's GetIterator reads
 		}
+		vm.noteArrayChainKey(objRef, keyRef)
 	}
 	vm.notePromiseObject(objRef)
 	vm.heap.RemoveEntry(objRef, tCell, tOff, targetFlags)
@@ -2064,7 +2073,7 @@ func (vm *VM) opSetProp(frame mem.Ref, a, b, c uint16, strict bool) error {
 			flags := vm.readU32(objRef, eOff+value.PropFlagsOff)
 			if flags&(value.PropAccessor|value.PropDeleted) == 0 && flags&value.PropWritable != 0 &&
 				vm.readU32(objRef, value.ObjFlagsOff)&value.ObjModuleNamespace == 0 {
-				vm.setEntryValue(objRef, eOff, vm.getReg(frame, c)) // inline (or through a scope object's shared box)
+				vm.setEntryValue(objRef, objRef, eOff, vm.getReg(frame, c)) // inline (or through a scope object's shared box)
 				return nil
 			}
 		}

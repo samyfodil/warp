@@ -23,12 +23,12 @@ func hostRegExpCompile(vm *VM, this value.Value, args []value.Value) (value.Valu
 	} else {
 		var err error
 		if pattern != value.Undefined {
-			if source, err = vm.toStringErr(pattern); err != nil {
+			if source, err = vm.toStringInline(pattern); err != nil {
 				return value.Undefined, err
 			}
 		}
 		if flagsArg != value.Undefined {
-			if flags, err = vm.toStringErr(flagsArg); err != nil {
+			if flags, err = vm.toStringInline(flagsArg); err != nil {
 				return value.Undefined, err
 			}
 		}

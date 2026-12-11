@@ -1078,6 +1078,13 @@ func (vm *VM) getIndexValue(o, k value.Value) (value.Value, error) {
 		return vm.privateSymGet(o, k), nil
 	}
 	if !o.IsObjectLike() {
+		if k.IsObjectLike() {
+			p, err := vm.toPrimitiveInline(k, hintString)
+			if err != nil {
+				return value.Undefined, err
+			}
+			k = p
+		}
 		if k.IsSymbol() {
 			v := value.Undefined
 			if proto := vm.primitiveProto(o); proto != 0 {
@@ -1112,7 +1119,7 @@ func (vm *VM) getIndexValue(o, k value.Value) (value.Value, error) {
 	}
 	objRef := o.Ref()
 	if k.IsObjectLike() {
-		p, err := vm.toPrimitiveErr(k, hintString)
+		p, err := vm.toPrimitiveInline(k, hintString)
 		if err != nil {
 			return value.Undefined, err
 		}

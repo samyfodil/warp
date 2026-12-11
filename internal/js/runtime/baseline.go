@@ -349,7 +349,7 @@ func (vm *VM) directOp(frame mem.Ref, idx int, fn *bytecode.FuncProto, op byteco
 	case bytecode.OpToPropertyKey:
 		k := vm.getReg(frame, b)
 		if k.IsObjectLike() {
-			p, err := vm.toPrimitiveErr(k, hintString)
+			p, err := vm.toPrimitiveInline(k, hintString)
 			if err != nil {
 				return err
 			}

@@ -591,7 +591,7 @@ func (vm *VM) builtinIterNextScratch(iter, next value.Value) (value.Value, bool)
 		return value.Undefined, false
 	}
 	res, err := vm.scratchIterResult(v)
-	vm.setEntryValue(vm.iterScratch, value.ObjEntriesOff+value.PropEntrySize, value.Bool(done))
+	vm.setEntryValue(vm.iterScratch, vm.iterScratch, value.ObjEntriesOff+value.PropEntrySize, value.Bool(done))
 	return res, err == nil
 }
 
@@ -645,7 +645,7 @@ func (vm *VM) scratchIterResult(v value.Value) (value.Value, error) {
 	}
 	// entry 0 is "value": overwrite its inline box words in place (the entries are plain data
 	// appended by iterResult, never shared boxes).
-	vm.setEntryValue(vm.iterScratch, value.ObjEntriesOff, v)
+	vm.setEntryValue(vm.iterScratch, vm.iterScratch, value.ObjEntriesOff, v)
 	return value.NewObject(vm.iterScratch), nil
 }
 
@@ -1063,7 +1063,7 @@ func hostStringValues(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 	if this == value.Null || this == value.Undefined {
 		return value.Undefined, vm.throwType("String.prototype[Symbol.iterator] called on null or undefined")
 	}
-	s, err := vm.toStringErr(this)
+	s, err := vm.toStringInline(this)
 	if err != nil {
 		return value.Undefined, err
 	}

@@ -49,6 +49,9 @@ func (vm *VM) objHashAfterAppend(objRef, keyRef, cellRef uint32, eOff int, newCo
 	if keyRef == vm.symIterator && keyRef != 0 && vm.forOfIterSelfWatched(objRef) {
 		vm.markIterSelfPatched()
 	}
+	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjWatched != 0 {
+		vm.noteArrayChainKey(objRef, keyRef)
+	}
 	if vm.taGetterKey(keyRef) {
 		vm.noteTALength(objRef)
 	}

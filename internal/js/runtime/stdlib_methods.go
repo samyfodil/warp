@@ -158,7 +158,7 @@ func hostArrayJoin(vm *VM, this value.Value, args []value.Value) (value.Value, e
 	}
 	sep := ","
 	if a := arg(args, 0); a != value.Undefined {
-		s, err := vm.toStringErr(a) // ToString(separator) ONCE, before the loop — a throwing toString propagates
+		s, err := vm.toStringInline(a) // ToString(separator) ONCE, before the loop — a throwing toString propagates
 		if err != nil {
 			return value.Undefined, err
 		}
@@ -201,7 +201,7 @@ func (vm *VM) arrayJoin(objRef uint32, length int64, sep string) (value.Value, e
 		case el.IsNumber():
 			vm.byteStack = value.AppendNumber(vm.byteStack, el.Number())
 		default:
-			s, err := vm.toStringErr(el)
+			s, err := vm.toStringInline(el)
 			if err != nil {
 				return value.Undefined, err
 			}
@@ -1144,7 +1144,7 @@ func hostStringCtor(vm *VM, this value.Value, args []value.Value) (value.Value, 
 		if a := arg(args, 0); a.IsSymbol() && !vm.hostNewTarget.IsFunction() {
 			s = vm.toString(a)
 		} else {
-			cs, err := vm.toStringErr(a)
+			cs, err := vm.toStringInline(a)
 			if err != nil {
 				return value.Undefined, err
 			}
@@ -3339,7 +3339,7 @@ func (vm *VM) sortValues(vals []value.Value, cmp value.Value) error {
 		}
 		keyed[i].val = v
 		if v != value.Undefined {
-			s, err := vm.toStringErr(v) // the default comparator compares ToString(x) lexicographically
+			s, err := vm.toStringInline(v) // the default comparator compares ToString(x) lexicographically
 			if err != nil {
 				return err
 			}

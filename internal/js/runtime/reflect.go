@@ -65,7 +65,7 @@ func hostReflectGet(vm *VM, _ value.Value, args []value.Value) (value.Value, err
 	}
 	keyRef, ok := vm.stringKeyRef(arg(args, 1))
 	if !ok {
-		if keyRef, err = vm.propKeyOf(arg(args, 1)); err != nil {
+		if keyRef, err = vm.propKeyOfInline(arg(args, 1)); err != nil {
 			return value.Undefined, err
 		}
 	}

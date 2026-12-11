@@ -359,7 +359,7 @@ func hostGetOwnPropertyDescriptor(vm *VM, _ value.Value, args []value.Value) (va
 	if err != nil {
 		return value.Undefined, err
 	}
-	keyRef, err := vm.propKeyOf(arg(args, 1))
+	keyRef, err := vm.propKeyOfInline(arg(args, 1))
 	if err != nil {
 		return value.Undefined, err
 	}

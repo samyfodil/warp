@@ -1954,6 +1954,9 @@ func (vm *VM) bumpChainEpoch() {
 // noteProtoChange is told that the existing object objRef is getting a new [[Prototype]]: a chain link
 // some arm recorded retires the arms, and one a forwarded global read rests on the global box caches.
 func (vm *VM) noteProtoChange(objRef uint32) {
+	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjWatched != 0 {
+		vm.noteArrayChainObject(objRef)
+	}
 	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjAppendProto != 0 {
 		vm.bumpChainEpoch()
 		if vm.globalWatch[objRef] {
@@ -2285,14 +2288,14 @@ func (vm *VM) abstractEquals(a, b value.Value) (bool, error) {
 	// Object vs primitive: ToPrimitive the object and recompare. Two objects of the same kind already
 	// returned ref-equality above; a different-kind object pair is never equal and falls to the NaN compare.
 	if a.IsObjectLike() && !b.IsObjectLike() {
-		p, err := vm.toPrimitiveErr(a, hintDefault)
+		p, err := vm.toPrimitiveInline(a, hintDefault)
 		if err != nil {
 			return false, err
 		}
 		return vm.abstractEquals(p, b)
 	}
 	if b.IsObjectLike() && !a.IsObjectLike() {
-		p, err := vm.toPrimitiveErr(b, hintDefault)
+		p, err := vm.toPrimitiveInline(b, hintDefault)
 		if err != nil {
 			return false, err
 		}
@@ -2536,11 +2539,11 @@ func (vm *VM) jsAdd(l, r value.Value) (value.Value, error) {
 	if l.IsNumber() && r.IsNumber() { // fast path: numeric addition, no ToPrimitive
 		return value.Number(l.Number() + r.Number()), nil
 	}
-	lhs, err := vm.toPrimitiveErr(l, hintDefault)
+	lhs, err := vm.toPrimitiveInline(l, hintDefault)
 	if err != nil {
 		return value.Undefined, err
 	}
-	rhs, err := vm.toPrimitiveErr(r, hintDefault)
+	rhs, err := vm.toPrimitiveInline(r, hintDefault)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -4420,7 +4423,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			}
 			vm.setReg(frame, a, o)
 		case bytecode.OpToString:
-			s, serr := vm.toStringValue(vm.getReg(frame, b))
+			s, serr := vm.toStringValueInline(vm.getReg(frame, b))
 			if serr != nil {
 				if catch(serr) {
 					continue
@@ -4782,7 +4785,7 @@ func (vm *VM) dispatchLoop(frame mem.Ref, funcRef, pc int, handlerBase uint32, s
 			// subsequent get+set on the same key (compound/update assignment) does not coerce it twice.
 			k := vm.getReg(frame, b)
 			if k.IsObjectLike() {
-				p, perr := vm.toPrimitiveErr(k, hintString)
+				p, perr := vm.toPrimitiveInline(k, hintString)
 				if perr != nil {
 					if catch(perr) {
 						continue

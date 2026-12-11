@@ -251,7 +251,13 @@ func (vm *VM) coerce(c coreout.Coerce, method string, v value.Value) (value.Valu
 		}
 		fallthrough
 	case coreout.CoerceString:
-		s, err := vm.toStringValue(v)
+		var s value.Value
+		var err error
+		if fullStringCoercion(method) {
+			s, err = vm.toStringValue(v)
+		} else {
+			s, err = vm.toStringValueInline(v)
+		}
 		if err != nil {
 			return value.Undefined, err
 		}
@@ -268,6 +274,17 @@ func (vm *VM) coerce(c coreout.Coerce, method string, v value.Value) (value.Valu
 		return value.NewString(flat), nil
 	}
 	return value.Undefined, vm.throwType("no coercion")
+}
+
+// fullStringCoercion reports whether the core builtin method is one V8 writes in C++, whose string
+// conversions run an Array's toString and join as calls; the rest convert inline (arraytostring.go).
+func fullStringCoercion(method string) bool {
+	switch method {
+	case "lastIndexOf", "localeCompare", "normalize", "toUpperCase", "toLocaleUpperCase", "parseInt", "escape",
+		"unescape", "encodeURI", "encodeURIComponent", "decodeURI", "decodeURIComponent", "raw":
+		return true
+	}
+	return false
 }
 
 // coreCall makes callback c on x and y for a kernel whose operands are region. collect is what a
@@ -294,7 +311,11 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 		}
 		return vm.localeCompare(a, b, arg(region[2:], 1), arg(region[2:], 2))
 	case coreout.CallLocaleUpper, coreout.CallLocaleLower:
-		s, err := vm.toStringErr(x)
+		toString := vm.toStringErr
+		if c == coreout.CallLocaleLower {
+			toString = vm.toStringInline
+		}
+		s, err := toString(x)
 		if err != nil {
 			return value.Undefined, err
 		}
@@ -339,7 +360,7 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 			return x, nil
 		}
 		for i := range n {
-			seg, err := vm.coerce(coreout.CoerceString, "", vm.elemAt(elems, i))
+			seg, err := vm.coerce(coreout.CoerceString, "raw", vm.elemAt(elems, i))
 			if err != nil {
 				return value.Undefined, err
 			}
@@ -363,7 +384,7 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 		if err != nil {
 			return value.Undefined, err
 		}
-		if seg, err = vm.coerce(coreout.CoerceString, "", seg); err != nil {
+		if seg, err = vm.coerce(coreout.CoerceString, "raw", seg); err != nil {
 			return value.Undefined, err
 		}
 		return vm.collectString(collect, seg)

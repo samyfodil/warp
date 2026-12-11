@@ -20,13 +20,15 @@ import "github.com/samyfodil/warp/internal/value"
 
 // forOfAnchor is one realm's latch anchors: the prototypes whose change revokes that realm's for-of
 // fast paths, and the two entry ADDRESSES (cellRef+entryOff) each protocol's latch watches. The
-// Map half is zero when that realm's Map block did not arm.
+// Map half is zero when that realm's Map block did not arm. arrayChainPatched is the realm's array
+// ToString cell (arraytostring.go).
 type forOfAnchor struct {
 	arrayProto, arrayIterProto, iteratorProto, objectProto uint32
 	mapProto, mapIterProto                                 uint32
 	setProto, setIterProto                                 uint32
 	arrayProbes, mapProbes                                 [2]uint32
 	setProbes                                              [3]uint32
+	arrayChainPatched                                      bool
 }
 
 // addForOfAnchor records the running realm's anchors once its for-of table is complete, and brings
@@ -43,6 +45,7 @@ func (vm *VM) addForOfAnchor() {
 		setProbes:   vm.forOfSetProbes,
 	})
 	an := &vm.forOfAnchors[len(vm.forOfAnchors)-1]
+	vm.setObjFlag(vm.objectProto, value.ObjWatched) // %Array.prototype% already is; the array ToString cell watches both
 	for _, a := range [...]uint32{an.arrayProbes[0], an.arrayProbes[1], an.mapProbes[0], an.mapProbes[1],
 		an.setProbes[0], an.setProbes[1], an.setProbes[2]} {
 		vm.watchEntry(a)

@@ -13,12 +13,16 @@ import (
 // coerceThisString is RequireObjectCoercible(this) + ToString(this): the generic receiver handling
 // shared by every String.prototype method EXCEPT toString/valueOf (which require an actual String via
 // thisStringValue). null/undefined throw TypeError; any other value is coerced (which may run a user
-// toString/valueOf/@@toPrimitive and throw).
+// toString/valueOf/@@toPrimitive and throw). The conversion is inline but for the methods V8 writes in
+// C++ (fullStringCoercion).
 func (vm *VM) coerceThisString(this value.Value, method string) (string, error) {
 	if this == value.Undefined || this == value.Null {
 		return "", wrapTypeError(vm, "String.prototype."+method+" called on null or undefined")
 	}
-	return vm.toStringErr(this)
+	if fullStringCoercion(method) {
+		return vm.toStringErr(this)
+	}
+	return vm.toStringInline(this)
 }
 
 // stringUnits is coerceThisString decoded to UTF-16 code units.
@@ -178,6 +182,14 @@ func (vm *VM) stringArgView(v value.Value) (string, error) {
 	return vm.toStringErr(v)
 }
 
+// stringArgViewInline is stringArgView converting inline (arraytostring.go).
+func (vm *VM) stringArgViewInline(v value.Value) (string, error) {
+	if v.IsString() {
+		return vm.stringArgView(v)
+	}
+	return vm.toStringInline(v)
+}
+
 // localeCompare is CompareStrings(Construct(%Collator%, « locales, options »), a, b).
 func (vm *VM) localeCompare(a, b string, locales, options value.Value) (value.Value, error) {
 	if !vm.collatorCtor.IsFunction() { // realm without Intl: code point order
@@ -226,7 +238,7 @@ func (vm *VM) requireGlobal(sv value.Value) error {
 	if flags == value.Undefined || flags == value.Null {
 		return vm.throwType("replaceAll: RegExp flags is not object-coercible")
 	}
-	flagsStr, err := vm.toStringErr(flags)
+	flagsStr, err := vm.toStringInline(flags)
 	if err != nil {
 		return err
 	}
@@ -242,7 +254,7 @@ func (vm *VM) requireGlobal(sv value.Value) error {
 func (vm *VM) regExpFromArg(a value.Value, flags string) (value.Value, error) {
 	source := ""
 	if a != value.Undefined {
-		s, err := vm.toStringErr(a)
+		s, err := vm.toStringInline(a)
 		if err != nil {
 			return value.Undefined, err
 		}
@@ -313,7 +325,7 @@ func hostStringMatchAll(vm *VM, this value.Value, args []value.Value) (value.Val
 			if flags == value.Undefined || flags == value.Null {
 				return value.Undefined, vm.throwType("String.prototype.matchAll: RegExp flags is not object-coercible")
 			}
-			flagsStr, serr := vm.toStringErr(flags)
+			flagsStr, serr := vm.toStringInline(flags)
 			if serr != nil {
 				return value.Undefined, serr
 			}

@@ -1274,7 +1274,7 @@ func (vm *VM) reviveWrite(objRef, keyRef uint32, idx int64, v value.Value) bool 
 		flags&value.DefaultDataAttrs != value.DefaultDataAttrs {
 		return false
 	}
-	vm.setEntryValue(cell, off, v)
+	vm.setEntryValue(objRef, cell, off, v)
 	return true
 }
 

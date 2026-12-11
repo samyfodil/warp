@@ -42,8 +42,9 @@ func TestDeoptedContinuationIsWalkedAsBytecode(t *testing.T) {
 			try { [].reduce(function(x,y){return x+y}) } catch(e){ r=e.constructor.name } r+"|"+[1,2].join("-")`,
 			"TypeError|1-2"},
 		// The same window, entered through the RangeError the host-activation charge raises.
-		// 1,200 levels overflows the 64KB budget this test uses long before it is slow to build.
-		{"overflow_continuation_keeps_its_values", `var a=[7]; for(var i=0;i<1200;i++) a=[a]; var r="no";
+		// 2,400 levels overflows the 64KB budget this test uses (one charged inline join a level) long
+		// before it is slow to build.
+		{"overflow_continuation_keeps_its_values", `var a=[7]; for(var i=0;i<2400;i++) a=[a]; var r="no";
 			try { String(a) } catch(e){ r=e.constructor.name } r+"|"+[1,2].join("-")`,
 			"RangeError|1-2"},
 		// CONTROL — same continuation shape, nothing thrown, so no deopt: it passes either way and a
