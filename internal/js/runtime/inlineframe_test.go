@@ -2,6 +2,15 @@ package runtime
 
 import "testing"
 
+// TestInlinedCalls: a call the compiler inlined with its frame kept (bytecode.InlineRun.Framed) is a
+// frame of its own to the CallSite API, to Error.captureStackTrace, and to the legacy caller and
+// arguments of what its body calls, sloppy or strict, against node (node testdata/inlined_calls.js).
+// The method, getter and trace lines are calls the compiler does not inline, for comparison.
+//
+// Ablate: skip the r.Framed block in emitInlined (call's getFunction fails, caller and callerGetter go
+// false, arguments null, capture finds no frame).
+func TestInlinedCalls(t *testing.T) { checkNodeFixture(t, "inlined_calls") }
+
 // TestInlinedFrames: a trace shows the frames of calls that never ran as calls, as V8's do: an
 // Array.prototype method the compiler ran in place ("at Array.map (<anonymous>)" between the callback
 // and its caller, the caller at the position of its call), a spliced callback's frame, String(x) and

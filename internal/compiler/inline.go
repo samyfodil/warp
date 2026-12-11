@@ -51,11 +51,9 @@ import (
 // nested function or class, a let/const/catch binding, a for-in/for-of, a switch or a labeled
 // statement, a tagged template, a private name, a regexp literal, or an object/array literal the
 // callee's own scalar replacement would delete (the SRA trade, funcdecl_splice.go's
-// literalSpliceRefused); a body that mentions `caller` or `arguments`; and a
-// body that makes a call unless both it and the caller are strict. That last one is the legacy
-// Function.prototype.caller: a sloppy function a real call reaches from the inlined body would see the
-// CALLER's function as its caller, where the real call shows the callee -- or, for a strict callee,
-// null -- and both are exact only when nothing sloppy is involved.
+// literalSpliceRefused); and a body that mentions `caller` or `arguments`. The call frame
+// [this, fn, args...] stays in place under the body (a Framed bytecode.InlineRun), so the activation
+// is still one to the legacy caller and arguments of what the body calls, and to the CallSite API.
 //
 // A `return` inside a try of the body crosses the try's handlers (running a finally) to the join
 // point, which is a break target (spliceBodyOpts); exceptions thrown by the body propagate to the
@@ -333,9 +331,6 @@ func (fc *funcCompiler) inlineCandidate(idx int, isMember bool) (inlineCand, boo
 	if info.strict != fc.strict && sc.strictSens {
 		return inlineCand{}, false
 	}
-	if sc.hasCall && !(info.strict && fc.strict) {
-		return inlineCand{}, false
-	}
 	names := map[string]bool{}
 	collectSpliceBodyNames(fl.Body, names)
 	sorted := make([]string, 0, len(names))
@@ -519,7 +514,6 @@ func inlineParams(fl *ast.FuncLit) ([]string, bool) {
 type inlineScan struct {
 	ok         bool
 	usesThis   bool
-	hasCall    bool
 	strictSens bool // a write through a member, to a name the body does not bind, or a delete
 	legacy     bool // mentions `caller` or `arguments`
 	own        map[string]bool
@@ -597,13 +591,10 @@ func (v *inlineScan) VisitNode(n any) {
 	case *ast.ThisExpr:
 		v.usesThis = true
 	case *ast.CallExpr:
-		v.hasCall = true
 		if id, ok := t.Callee.(*ast.Ident); ok && id.Name == "eval" {
 			v.ok = false
 			return
 		}
-	case *ast.NewExpr:
-		v.hasCall = true
 	case *ast.AssignExpr:
 		if !v.own[t.Name] {
 			v.strictSens = true

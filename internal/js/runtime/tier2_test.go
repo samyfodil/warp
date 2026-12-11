@@ -236,6 +236,7 @@ func init() { baseline.RegisterTier2("zzcapture", tier2Captured) }
 func TestTier2Feedback(t *testing.T) {
 	defer SetTier2ForTest("", 0)()
 	defer SetTier2ThresholdsForTest(20, 400)()
+	defer compiler.SetInlineForTest(false)() // the loop's call would run f's body in place: f stays a function of its own
 	src := `function g(v) { return v + 1; }
 		function f(o) { o.z = o.x; return g(o.y) + o.z + (o.a - o.w); }
 		let t = 0; for (let i = 0; i < 300000; i++) { const o = {a: 1, x: i, y: 2, w: i & 1 ? NaN : 0.5}; t += f(o) || 0; } String(t)`

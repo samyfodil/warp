@@ -1,0 +1,15 @@
+call true,true,inl,true
+names null|null|plainInl once null|null|plainInl
+getter true,true,viaGetter,true
+method true,true,m,Object,m
+proto true,true,Pt.where,Pt,where
+frame at Object.traceM < at run
+caller true
+callerGetter true
+strictCaller null
+arguments 2:3,x
+capture at run
+local function,local,true
+top true
+top true
+top true
