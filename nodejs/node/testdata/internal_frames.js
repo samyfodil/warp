@@ -59,3 +59,6 @@ setTimeout(function t3() {
     Promise.reject(new Error('r'));
   });
 }, 1);
+// All three timers are due when the loop first looks: one started a millisecond after the first is
+// not due in the same pass, in node too, and its tick would not run between timers.
+for (const until = Date.now() + 5; Date.now() < until;);
