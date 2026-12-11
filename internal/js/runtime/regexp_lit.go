@@ -194,7 +194,11 @@ func (vm *VM) execRegExpFresh(cell uint32, sub *reSubject, existsOnly bool) (val
 // false: anything else, which the caller searches the ordinary way. arg was just flattened and
 // classified (armStringFold), and nothing here allocates, so the view stays valid.
 func (vm *VM) reLitContains(e reLitEntry, arg value.Value) (hit, ok bool) {
-	if !e.lits || e.bits&value.ReSticky != 0 || !arg.IsString() {
+	if e.bits&value.ReSticky != 0 || !arg.IsString() {
+		return false, false
+	}
+	prog, err := vm.regExpProg(e.cell)
+	if err != nil || !prog.IsLiteralSet() {
 		return false, false
 	}
 	ref := arg.Ref()
@@ -205,10 +209,6 @@ func (vm *VM) reLitContains(e reLitEntry, arg value.Value) (hit, ok bool) {
 		ref = vm.readU32(ref, value.ConsLeftOff)
 	}
 	if vm.mem.Cell(mem.Ref(ref)).Aux&value.StrAsciiMask != value.StrAsciiYes {
-		return false, false
-	}
-	prog, err := vm.regExpProg(e.cell)
-	if err != nil {
 		return false, false
 	}
 	hit, ok, err = prog.ContainsASCII(vm.mem.ViewString(mem.Ref(ref)), vm.mem.InterruptFlag())

@@ -887,7 +887,6 @@ func (vm *VM) reFastExec(rx value.Value) bool {
 // reLitEntry is a regexp literal's memo: its flag bits, matcher slot and shared, pinned TagRegExp cell.
 type reLitEntry struct {
 	bits, slot, cell uint32
-	lits             bool // the program is a pure literal set (regexp2.Regexp.IsLiteralSet)
 }
 
 // reLitMemoN is the size of reLitLookup's direct-mapped memo (a power of two).
@@ -933,9 +932,6 @@ func (vm *VM) reLitLookup(srcRef, flagsRef uint32) (reLitEntry, error) {
 		return reLitEntry{}, err
 	}
 	e := reLitEntry{bits: bits, slot: slot}
-	if slot != 0 {
-		e.lits = vm.reProgs[slot-1].IsLiteralSet()
-	}
 	if slot != 0 && len(vm.reLitCache) < reProgMax {
 		// The cell is SHARED by every object this literal creates: nothing writes a TagRegExp
 		// cell after RegExpInitialize fills it (there is no RegExp.prototype.compile), so its
