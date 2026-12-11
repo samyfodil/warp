@@ -241,7 +241,7 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 	}
 	// SameValue(resolution, promise): resolving a promise with itself is a TypeError (self-resolution).
 	if v.IsObjectLike() && v.Ref() == vm.readU32(promCell, value.PromObjOff) {
-		selfErr, err := vm.typeError("Chaining cycle detected for promise")
+		selfErr, err := vm.typeError("Chaining cycle detected for promise " + vm.NoSideEffectsToString(v))
 		if err != nil {
 			return err
 		}
@@ -408,7 +408,11 @@ func (vm *VM) promiseResolveValue(v value.Value) (uint32, error) {
 		return 0, err
 	}
 	// resolve (not fulfill) so a generic thenable operand of `await` is adopted, per PromiseResolve.
-	if err := vm.resolvePromise(cell, v); err != nil {
+	// Reading its then runs JS, which may collect, and only this call holds the promise.
+	vm.livePromCells = append(vm.livePromCells, cell)
+	err = vm.resolvePromise(cell, v)
+	vm.livePromCells = vm.livePromCells[:len(vm.livePromCells)-1]
+	if err != nil {
 		return 0, err
 	}
 	return cell, nil
@@ -718,16 +722,25 @@ func (vm *VM) asyncStepped(genCell, resultProm uint32, v value.Value, kind uint8
 // awaitOperand is the park of the async frame genCell at `await v`: it resumes, through react or a
 // new reaction, when PromiseResolve(v) settles.
 func (vm *VM) awaitOperand(genCell, resultProm uint32, v value.Value, react uint32) error {
-	// PromiseResolve can run JS (a constructor getter) that collects, and until a reaction names the
-	// frame only this call may hold it (the first await's, makeAsync's).
+	// PromiseResolve can run JS (a constructor or then getter) and newReaction allocates; either may
+	// collect, and until the reaction hangs on the awaited promise only this call may hold the frame
+	// (the first await's, makeAsync's) and the promise PromiseResolve made.
 	vm.genRoots = append(vm.genRoots, genCell)
-	awaited, err := vm.promiseResolveValue(v)
+	err := vm.parkAwait(genCell, resultProm, v, react)
 	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	return err
+}
+
+func (vm *VM) parkAwait(genCell, resultProm uint32, v value.Value, react uint32) error {
+	awaited, err := vm.promiseResolveValue(v)
 	if err != nil {
 		return err
 	}
 	if react == 0 {
-		if react, err = vm.newReaction(value.ReactAsync, awaited, resultProm, genCell, value.Undefined, value.Undefined); err != nil {
+		vm.livePromCells = append(vm.livePromCells, awaited)
+		react, err = vm.newReaction(value.ReactAsync, awaited, resultProm, genCell, value.Undefined, value.Undefined)
+		vm.livePromCells = vm.livePromCells[:len(vm.livePromCells)-1]
+		if err != nil {
 			return err
 		}
 	} else {
@@ -988,7 +1001,7 @@ func (vm *VM) newRejectedPromise(reason value.Value) (value.Value, error) {
 // non-constructor C, or a C that never hands back callable functions, is a TypeError.
 func (vm *VM) newPromiseCapability(C value.Value) (*promiseCapability, error) {
 	if !vm.isConstructor(C) {
-		return nil, vm.throwType("Promise combinator must be called on a constructor")
+		return nil, vm.notConstructor(C)
 	}
 	if vm.promiseCtor.IsFunction() && C.Ref() == vm.promiseCtor.Ref() {
 		prom, _, err := vm.newPromise()
@@ -1017,7 +1030,7 @@ func (vm *VM) newPromiseCapability(C value.Value) (*promiseCapability, error) {
 	resolve, _ := vm.getMember(state.Ref(), "resolve")
 	reject, _ := vm.getMember(state.Ref(), "reject")
 	if !resolve.IsFunction() || !reject.IsFunction() {
-		return nil, vm.throwType("Promise resolve/reject capability is not callable")
+		return nil, vm.throwType("Promise resolve or reject function is not callable")
 	}
 	return &promiseCapability{prom, resolve, reject}, nil
 }
@@ -1032,7 +1045,7 @@ func hostCapabilityExecutor(vm *VM, _ value.Value, args []value.Value) (value.Va
 	r, _ := vm.getMember(state.Ref(), "resolve")
 	j, _ := vm.getMember(state.Ref(), "reject")
 	if r != value.Undefined || j != value.Undefined {
-		return value.Undefined, vm.throwType("Promise capability executor already invoked")
+		return value.Undefined, vm.throwType("Promise executor has already been invoked with non-undefined arguments")
 	}
 	if err := vm.setMember(state.Ref(), "resolve", arg(args, 1)); err != nil {
 		return value.Undefined, err
@@ -1047,7 +1060,7 @@ func (vm *VM) getPromiseResolve(C value.Value) (value.Value, error) {
 		return value.Undefined, err
 	}
 	if !r.IsFunction() {
-		return value.Undefined, vm.throwType("Promise.resolve is not callable")
+		return value.Undefined, vm.throwType("resolve is not a function")
 	}
 	return r, nil
 }
@@ -1060,15 +1073,16 @@ func (vm *VM) resolveAndThenVia(C, promiseResolve, v, onF, onR value.Value) erro
 	if err != nil {
 		return err
 	}
-	if !p.IsObjectLike() {
-		return vm.throwType("Promise.resolve did not return an object")
+	thenKey, err := vm.internPropKey("then")
+	if err != nil {
+		return err
 	}
-	then, err := vm.getMember(p.Ref(), "then")
+	then, err := vm.getMemberValue(p, thenKey) // GetV: a primitive's then is its wrapper's
 	if err != nil {
 		return err
 	}
 	if !then.IsFunction() {
-		return vm.throwType("then is not a function")
+		return vm.notCallableError(then, errSite{})
 	}
 	_, err = vm.call2(then, p, onF, onR)
 	return err
@@ -1079,7 +1093,10 @@ func (vm *VM) resolveAndThenVia(C, promiseResolve, v, onF, onR value.Value) erro
 // completion after the iterator opens — IteratorClose it; an abrupt is then routed to the capability's
 // reject (IfAbruptRejectPromise). NewPromiseCapability / GetPromiseResolve / GetIterator errors before
 // the loop reject the capability too, except a non-constructor C, which throws synchronously.
-func (vm *VM) performCombinator(C, iterable value.Value, loop func(cap *promiseCapability, promiseResolve, iter, next value.Value) error) (value.Value, error) {
+func (vm *VM) performCombinator(method string, C, iterable value.Value, loop func(cap *promiseCapability, promiseResolve, iter, next value.Value) error) (value.Value, error) {
+	if !C.IsObjectLike() {
+		return value.Undefined, vm.throwType(method + " called on non-object")
+	}
 	cap, err := vm.newPromiseCapability(C)
 	if err != nil {
 		return value.Undefined, err // NewPromiseCapability is a `?` — it throws, there is no promise to reject
@@ -1099,7 +1116,7 @@ func (vm *VM) performCombinator(C, iterable value.Value, loop func(cap *promiseC
 	}()
 	if abrupt != nil {
 		if te, ok := abrupt.(*ThrownError); ok {
-			_, _ = vm.call1(cap.reject, value.Undefined, te.Value)
+			vm.call1(cap.reject, value.Undefined, te.Value)
 			return cap.promise, nil
 		}
 		return value.Undefined, abrupt
@@ -1110,6 +1127,9 @@ func (vm *VM) performCombinator(C, iterable value.Value, loop func(cap *promiseC
 // hostPromiseWithResolvers is Promise.withResolvers(): returns { promise, resolve, reject } for a
 // fresh capability of the `this` constructor.
 func hostPromiseWithResolvers(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	if !this.IsObjectLike() {
+		return value.Undefined, vm.throwType("Promise.withResolvers called on non-object")
+	}
 	cap, err := vm.newPromiseCapability(this)
 	if err != nil {
 		return value.Undefined, err
@@ -1132,6 +1152,9 @@ func hostPromiseWithResolvers(vm *VM, this value.Value, _ []value.Value) (value.
 // hostPromiseTry is Promise.try(callbackfn, ...args): calls callbackfn synchronously; its normal
 // return resolves, a thrown value rejects, the new capability's promise.
 func hostPromiseTry(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	if !this.IsObjectLike() {
+		return value.Undefined, vm.throwType("Promise.try called on non-object")
+	}
 	cap, err := vm.newPromiseCapability(this)
 	if err != nil {
 		return value.Undefined, err
@@ -1146,7 +1169,7 @@ func hostPromiseTry(vm *VM, this value.Value, args []value.Value) (value.Value, 
 		if !ok {
 			return value.Undefined, callErr // a non-JS engine error (OOM/deadline) propagates
 		}
-		_, _ = vm.call1(cap.reject, value.Undefined, te.Value)
+		vm.call1(cap.reject, value.Undefined, te.Value)
 		return cap.promise, nil
 	}
 	if _, e := vm.call1(cap.resolve, value.Undefined, res); e != nil {
@@ -1160,14 +1183,14 @@ func hostPromiseTry(vm *VM, this value.Value, args []value.Value) (value.Value, 
 // promise.
 func hostPromiseCtor(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !vm.hostNewTarget.IsFunction() { // called as a plain function (NewTarget undefined), incl. Promise.call(obj,…)
-		return value.Undefined, vm.throwType("Promise constructor requires new")
+		return value.Undefined, vm.throwType("Promise constructor cannot be invoked without 'new'")
 	}
 	executor := arg(args, 0)
 	if !executor.IsFunction() {
 		// IfAbruptRejectPromise order: the executor callability check (step 2) precedes
 		// OrdinaryCreateFromConstructor (step 3), so a throwing newTarget.prototype getter is NOT
 		// observed when the executor is not callable — hence this ctor self-creates `this` (below).
-		return value.Undefined, vm.throwType("Promise resolver is not a function")
+		return value.Undefined, vm.throwType("Promise resolver " + vm.NoSideEffectsToString(executor) + " is not a function")
 	}
 	if err := vm.promiseCtorKernel(); err != nil {
 		return value.Undefined, err
@@ -1230,7 +1253,7 @@ func hostRejectCapability(vm *VM, _ value.Value, args []value.Value) (value.Valu
 func hostPromiseThen(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	promCell := vm.promiseCellOf(this)
 	if promCell == 0 {
-		return value.Undefined, vm.throwType("Promise.prototype.then called on a non-Promise")
+		return value.Undefined, vm.incompatibleReceiver("Promise.prototype.then", this)
 	}
 	C, err := vm.speciesConstructor(this, vm.promiseCtor)
 	if err != nil {
@@ -1290,7 +1313,7 @@ func hostPromiseCatch(vm *VM, this value.Value, args []value.Value) (value.Value
 // only then propagates the original value/reason. A non-callable onFinally is passed straight through.
 func hostPromiseFinally(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Promise.prototype.finally called on a non-object")
+		return value.Undefined, vm.throwType("Promise.prototype.finally called on non-object")
 	}
 	if err := vm.promiseFinallyKernel(); err != nil {
 		return value.Undefined, err
@@ -1369,7 +1392,7 @@ func hostFinallyValue(vm *VM, _ value.Value, a []value.Value) (value.Value, erro
 // returns ? PromiseResolve(C, v).
 func hostPromiseResolveStatic(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Promise.resolve called on a non-object")
+		return value.Undefined, vm.throwType("PromiseResolve called on non-object")
 	}
 	if err := vm.promiseResolveKernel(); err != nil {
 		return value.Undefined, err
@@ -1419,7 +1442,7 @@ func (vm *VM) isPromiseCtor(C value.Value) bool {
 // non-constructor throws), reject it with r, and return its promise.
 func hostPromiseRejectStatic(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Promise.reject called on a non-object")
+		return value.Undefined, vm.throwType("PromiseReject called on non-object")
 	}
 	if vm.isPromiseCtor(this) {
 		prom, cell, err := vm.newPromise()
@@ -1466,7 +1489,11 @@ func hostPromiseAllSettled(vm *VM, this value.Value, args []value.Value) (value.
 // runCombinator drives Promise.all (settled=false) / Promise.allSettled (settled=true) over the
 // constructor C (= this), via NewPromiseCapability(C) and its resolve.
 func (vm *VM) runCombinator(C, iterable value.Value, settled bool) (value.Value, error) {
-	return vm.performCombinator(C, iterable, func(cap *promiseCapability, promiseResolve, iter, next value.Value) error {
+	method := "Promise.all"
+	if settled {
+		method = "Promise.allSettled"
+	}
+	return vm.performCombinator(method, C, iterable, func(cap *promiseCapability, promiseResolve, iter, next value.Value) error {
 		return vm.aggregateElements(cap, C, promiseResolve, iter, next, settled)
 	})
 }
@@ -1580,7 +1607,7 @@ func (vm *VM) aggregateElements(cap *promiseCapability, C, promiseResolve, iter,
 			return err
 		}
 		if terr := vm.resolveAndThenVia(C, promiseResolve, v, onF, onR); terr != nil {
-			_ = vm.iterClose(iter) // resolve/then abrupt: close the still-open iterator (original error wins)
+			vm.iterClose(iter) // resolve/then abrupt: close the still-open iterator (original error wins)
 			return terr
 		}
 		idx++
@@ -1601,12 +1628,18 @@ func (vm *VM) aggregateElements(cap *promiseCapability, C, promiseResolve, iter,
 // (NewPromiseCapability / GetPromiseResolve / per-element resolve handlers sharing a remaining count) but
 // iterates [[OwnPropertyKeys]] instead of an iterator and builds a keyed object instead of an array.
 func hostPromiseAllKeyed(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	if !this.IsObjectLike() {
+		return value.Undefined, vm.throwType("Promise.allKeyed called on non-object")
+	}
 	return vm.runKeyedCombinator(this, arg(args, 0), false)
 }
 
 // hostPromiseAllSettledKeyed is Promise.allSettledKeyed(promises): like allKeyed, but each key maps to a
 // settled record {status, value|reason} (so a rejected input never rejects the result).
 func hostPromiseAllSettledKeyed(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	if !this.IsObjectLike() {
+		return value.Undefined, vm.throwType("Promise.allSettledKeyed called on non-object")
+	}
 	return vm.runKeyedCombinator(this, arg(args, 0), true)
 }
 
@@ -1624,7 +1657,7 @@ func (vm *VM) runKeyedCombinator(this, promises value.Value, settled bool) (valu
 	}()
 	if abrupt != nil {
 		if te, ok := abrupt.(*ThrownError); ok {
-			_, _ = vm.call1(cap.reject, value.Undefined, te.Value)
+			vm.call1(cap.reject, value.Undefined, te.Value)
 			return cap.promise, nil
 		}
 		return value.Undefined, abrupt
@@ -1933,7 +1966,7 @@ func (vm *VM) settledRecord(status, key string, v value.Value) (value.Value, err
 }
 
 func hostPromiseRace(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.performCombinator(this, arg(args, 0), func(cap *promiseCapability, promiseResolve, iter, next value.Value) error {
+	return vm.performCombinator("Promise.race", this, arg(args, 0), func(cap *promiseCapability, promiseResolve, iter, next value.Value) error {
 		for {
 			if err := vm.poll(); err != nil {
 				return err
@@ -1946,7 +1979,7 @@ func hostPromiseRace(vm *VM, this value.Value, args []value.Value) (value.Value,
 				return nil
 			}
 			if terr := vm.resolveAndThenVia(this, promiseResolve, v, cap.resolve, cap.reject); terr != nil {
-				_ = vm.iterClose(iter)
+				vm.iterClose(iter)
 				return terr
 			}
 		}
@@ -1956,7 +1989,7 @@ func hostPromiseRace(vm *VM, this value.Value, args []value.Value) (value.Value,
 // hostPromiseAny is Promise.any: the result fulfils with the first input to fulfil, and rejects with
 // an AggregateError of every rejection reason only once ALL inputs have rejected.
 func hostPromiseAny(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.performCombinator(this, arg(args, 0), func(cap *promiseCapability, promiseResolve, iter, next value.Value) error {
+	return vm.performCombinator("Promise.any", this, arg(args, 0), func(cap *promiseCapability, promiseResolve, iter, next value.Value) error {
 		return vm.aggregateAny(cap, this, promiseResolve, iter, next)
 	})
 }
@@ -2009,7 +2042,7 @@ func (vm *VM) aggregateAny(cap *promiseCapability, C, promiseResolve, iter, next
 			return err
 		}
 		if terr := vm.resolveAndThenVia(C, promiseResolve, v, cap.resolve, onR); terr != nil {
-			_ = vm.iterClose(iter)
+			vm.iterClose(iter)
 			return terr
 		}
 		idx++

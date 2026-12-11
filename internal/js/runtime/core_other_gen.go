@@ -920,22 +920,6 @@ func iteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (
 	return iteratorPrototypeIteratorGo(vm, this, args)
 }
 
-func arrayIteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return arrayIteratorPrototypeIteratorGo(vm, this, args)
-}
-
-func stringIteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return stringIteratorPrototypeIteratorGo(vm, this, args)
-}
-
-func regExpStringIteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return regExpStringIteratorPrototypeIteratorGo(vm, this, args)
-}
-
-func generatorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return generatorPrototypeIteratorGo(vm, this, args)
-}
-
 func asyncIteratorPrototypeAsyncIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return asyncIteratorPrototypeAsyncIteratorGo(vm, this, args)
 }
@@ -1180,16 +1164,16 @@ func symbolKeyForFn(vm *VM, this value.Value, args []value.Value) (value.Value, 
 	return symbolKeyForGo(vm, this, args)
 }
 
+func symbolPrototypeToPrimitiveFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return symbolPrototypeToPrimitiveGo(vm, this, args)
+}
+
 func symbolPrototypeToStringFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return symbolPrototypeToStringGo(vm, this, args)
 }
 
 func symbolPrototypeValueOfFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return symbolPrototypeValueOfGo(vm, this, args)
-}
-
-func symbolPrototypeToPrimitiveFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return symbolPrototypeToPrimitiveGo(vm, this, args)
 }
 
 func functionPrototypeSetCallerFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {

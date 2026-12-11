@@ -28,6 +28,9 @@ const (
 	aoExchange
 )
 
+var atomicOpNames = [...]string{aoAdd: "Atomics.add", aoSub: "Atomics.sub", aoAnd: "Atomics.and", aoOr: "Atomics.or",
+	aoXor: "Atomics.xor", aoExchange: "Atomics.exchange"}
+
 // toIntegerOrInfinity implements ToIntegerOrInfinity on an already-ToNumber'd value: NaN→0, ±∞ kept,
 // else truncate toward zero. (Atomics value coercion is ToIntegerOrInfinity, unlike a typed-array store.)
 func toIntegerOrInfinity(f float64) float64 {
@@ -59,24 +62,26 @@ func atomicIntegerKind(kind uint32) bool {
 // waitable restricts it to Int32Array / BigInt64Array (Atomics.wait/notify). write is ValidateTypedArray's
 // accessMode: ~write~ additionally refuses an immutable backing buffer, and does so BEFORE the index and
 // value coercions so no user valueOf runs on a doomed call.
-func (vm *VM) validateAtomicTA(v value.Value, waitable, write bool) (taCell, kind uint32, err error) {
+func (vm *VM) validateAtomicTA(v value.Value, method string, waitable, write bool) (taCell, kind uint32, err error) {
+	notInteger := func() error {
+		if waitable {
+			return vm.throwType(vm.NoSideEffectsToString(v) + " is not an int32 or BigInt64 typed array.")
+		}
+		return vm.throwType(vm.NoSideEffectsToString(v) + " is not an integer typed array.")
+	}
 	if !v.IsObjectLike() || vm.typedArrayParts(v.Ref()) == 0 {
-		return 0, 0, vm.throwType("Atomics operation called on a non-TypedArray")
+		return 0, 0, notInteger()
 	}
 	taCell = vm.typedArrayParts(v.Ref())
 	if vm.taOutOfBounds(taCell) {
-		return 0, 0, vm.throwType("Atomics operation on a detached or out-of-bounds TypedArray")
+		return 0, 0, vm.detachedOperation(method)
 	}
 	if write && vm.taImmutable(taCell) {
 		return 0, 0, vm.throwType("Atomics operation on a TypedArray backed by an immutable ArrayBuffer")
 	}
 	kind = vm.readU32(taCell, value.TAKindOff)
-	if waitable {
-		if kind != value.TAInt32 && kind != value.TABigInt64 {
-			return 0, 0, vm.throwType("Atomics.wait/notify requires an Int32Array or BigInt64Array")
-		}
-	} else if !atomicIntegerKind(kind) {
-		return 0, 0, vm.throwType("Atomics operation requires an integer TypedArray")
+	if waitable && kind != value.TAInt32 && kind != value.TABigInt64 || !waitable && !atomicIntegerKind(kind) {
+		return 0, 0, notInteger()
 	}
 	return taCell, kind, nil
 }
@@ -96,12 +101,12 @@ func (vm *VM) atomicIndex(ta uint32, indexArg value.Value) (uint32, error) {
 }
 
 // revalidateAtomic re-checks bounds after a value conversion that may have detached/resized the buffer.
-func (vm *VM) revalidateAtomic(ta, idx uint32) error {
+func (vm *VM) revalidateAtomic(ta, idx uint32, method string) error {
 	if vm.taOutOfBounds(ta) {
-		return vm.throwType("Atomics operation on a detached or out-of-bounds TypedArray")
+		return vm.detachedOperation(method)
 	}
 	if idx >= vm.taLength(ta) {
-		return vm.throwRange("Atomics index is out of range")
+		return vm.throwRange("Invalid atomic access index")
 	}
 	return nil
 }
@@ -314,7 +319,8 @@ func hostAtomicsExchange(vm *VM, _ value.Value, args []value.Value) (value.Value
 
 // atomicsRMW is a read-modify-write operation (add/sub/and/or/xor/exchange) over args.
 func (vm *VM) atomicsRMW(op atomicOp, args []value.Value) (value.Value, error) {
-	ta, kind, err := vm.validateAtomicTA(arg(args, 0), false, true)
+	method := atomicOpNames[op]
+	ta, kind, err := vm.validateAtomicTA(arg(args, 0), method, false, true)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -327,7 +333,7 @@ func (vm *VM) atomicsRMW(op atomicOp, args []value.Value) (value.Value, error) {
 		if err != nil {
 			return value.Undefined, err
 		}
-		if err := vm.revalidateAtomic(ta, idx); err != nil {
+		if err := vm.revalidateAtomic(ta, idx, method); err != nil {
 			return value.Undefined, err
 		}
 		return vm.atomicRMWBig(ta, idx, kind, op, bigIntLow64(vm.bigIntOf(bv)))
@@ -336,7 +342,7 @@ func (vm *VM) atomicsRMW(op atomicOp, args []value.Value) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.revalidateAtomic(ta, idx); err != nil {
+	if err := vm.revalidateAtomic(ta, idx, method); err != nil {
 		return value.Undefined, err
 	}
 	return vm.atomicRMWInt(ta, idx, kind, op, toIntegerOrInfinity(f)), nil
@@ -345,7 +351,7 @@ func (vm *VM) atomicsRMW(op atomicOp, args []value.Value) (value.Value, error) {
 // hostAtomicsLoad reads the element with seq-cst ordering (typedArrayGet's plain read would be a race
 // against another agent's Atomics.store on a shared buffer).
 func hostAtomicsLoad(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	ta, kind, err := vm.validateAtomicTA(arg(args, 0), false, false)
+	ta, kind, err := vm.validateAtomicTA(arg(args, 0), "Atomics.load", false, false)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -359,7 +365,8 @@ func hostAtomicsLoad(vm *VM, _ value.Value, args []value.Value) (value.Value, er
 // hostAtomicsStore stores value at index and returns the CONVERTED value (the integer/bigint, not the
 // wrapped read-back): Atomics.store(new Int8Array(1), 0, 256) stores 0 but returns 256.
 func hostAtomicsStore(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	ta, kind, err := vm.validateAtomicTA(arg(args, 0), false, true)
+	const method = "Atomics.store"
+	ta, kind, err := vm.validateAtomicTA(arg(args, 0), method, false, true)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -372,7 +379,7 @@ func hostAtomicsStore(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 		if err != nil {
 			return value.Undefined, err
 		}
-		if err := vm.revalidateAtomic(ta, idx); err != nil {
+		if err := vm.revalidateAtomic(ta, idx, method); err != nil {
 			return value.Undefined, err
 		}
 		vm.atomicRefAt(ta, idx, 8).storeBits(bigIntLow64(vm.bigIntOf(bv)))
@@ -383,7 +390,7 @@ func hostAtomicsStore(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 		return value.Undefined, err
 	}
 	iof := toIntegerOrInfinity(f)
-	if err := vm.revalidateAtomic(ta, idx); err != nil {
+	if err := vm.revalidateAtomic(ta, idx, method); err != nil {
 		return value.Undefined, err
 	}
 	vm.atomicRefAt(ta, idx, taCodecs[kind].width).storeBits(taEncode(kind, iof))
@@ -391,7 +398,8 @@ func hostAtomicsStore(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 }
 
 func hostAtomicsCompareExchange(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	ta, kind, err := vm.validateAtomicTA(arg(args, 0), false, true)
+	const method = "Atomics.compareExchange"
+	ta, kind, err := vm.validateAtomicTA(arg(args, 0), method, false, true)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -409,7 +417,7 @@ func hostAtomicsCompareExchange(vm *VM, _ value.Value, args []value.Value) (valu
 		if err != nil {
 			return value.Undefined, err
 		}
-		if err := vm.revalidateAtomic(ta, idx); err != nil {
+		if err := vm.revalidateAtomic(ta, idx, method); err != nil {
 			return value.Undefined, err
 		}
 		oldBits := vm.atomicRefAt(ta, idx, 8).compareExchange(bigIntLow64(vm.bigIntOf(ev)), bigIntLow64(vm.bigIntOf(rv)))
@@ -423,7 +431,7 @@ func hostAtomicsCompareExchange(vm *VM, _ value.Value, args []value.Value) (valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.revalidateAtomic(ta, idx); err != nil {
+	if err := vm.revalidateAtomic(ta, idx, method); err != nil {
 		return value.Undefined, err
 	}
 	oldBits := vm.atomicRefAt(ta, idx, width).compareExchange(
@@ -465,7 +473,7 @@ func (vm *VM) doWait(args []value.Value, async bool) (value.Value, error) {
 	if async {
 		name = "Atomics.waitAsync"
 	}
-	ta, kind, err := vm.validateAtomicTA(arg(args, 0), true, false)
+	ta, kind, err := vm.validateAtomicTA(arg(args, 0), name, true, false)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -598,7 +606,7 @@ func hostAtomicsWaitAsync(vm *VM, _ value.Value, args []value.Value) (value.Valu
 // defaults to +∞ (wake them all) and is clamped at 0, so a negative or NaN count wakes nobody. A
 // non-shared buffer has no waiter list at all and returns 0 without throwing.
 func hostAtomicsNotify(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	ta, kind, err := vm.validateAtomicTA(arg(args, 0), true, false)
+	ta, kind, err := vm.validateAtomicTA(arg(args, 0), "Atomics.notify", true, false)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -645,7 +653,7 @@ func hostAtomicsPause(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 		// Must be an integral Number: Infinity is NOT integral (Trunc(Inf)==Inf slips the equality check),
 		// so guard non-finite explicitly. No coercion — a non-Number or non-integer throws TypeError.
 		if !a.IsNumber() || math.IsNaN(n) || math.IsInf(n, 0) || n != math.Trunc(n) {
-			return value.Undefined, vm.throwType("Atomics.pause argument must be an integer")
+			return value.Undefined, vm.throwType("Atomics.pause argument must be undefined or an integer")
 		}
 	}
 	return value.Undefined, nil

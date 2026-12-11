@@ -21,7 +21,7 @@ func typedArrayCopyWithin(b *kbuild.B) {
 	for i := range 3 {
 		numericArgOrWhole(b, i, which)
 	}
-	t := taValidateWrite(b, which, "TypedArray.prototype.copyWithin")
+	t := taValidateWrite(b, which, "copyWithin")
 	n := t.length.Get()
 	to := relativeArg(b, 0, n, b.Const(0))
 	from := relativeArg(b, 1, n, b.Const(0))
@@ -34,16 +34,11 @@ func typedArrayCopyWithin(b *kbuild.B) {
 	b.Answer(this.Kind, this.Payload)
 }
 
-// thisUint8ArrayView is the in-bounds view of this Uint8Array, method naming it in the TypeErrors;
-// one over a shared buffer is all of builtin which in Go.
-func thisUint8ArrayView(b *kbuild.B, which uint64, method, name string) *taView {
-	p := b.Recv()
-	ta := internalCell(b, p.Kind, p.Payload, value.TagTypedArray)
-	b.If(b.Or2(b.Zero(ta), b.Ne(b.Load32(ta, cellBody+value.TAKindOff), b.Const(uint64(value.TAUint8)))), func() {
-		b.Raise("TypeError", method+" called on a non-Uint8Array")
-	})
-	t := typedArrayView(b, ta, which)
-	b.If(b.NonZero(t.oob.Get()), func() { b.Raise("TypeError", name+" called on a detached or out-of-bounds Uint8Array") })
+// thisUint8ArrayView is the in-bounds view of this Uint8Array, Uint8Array.prototype method naming it
+// in the TypeErrors; one over a shared buffer is all of builtin which in Go.
+func thisUint8ArrayView(b *kbuild.B, which uint64, method string) *taView {
+	t := u8Receiver(b, which, method, false)
+	b.If(b.NonZero(t.oob.Get()), func() { u8Detached(b, method) })
 	return t
 }
 
@@ -51,7 +46,7 @@ func thisUint8ArrayView(b *kbuild.B, which uint64, method, name string) *taView 
 func uint8ArrayToHex(b *kbuild.B) {
 	which := uint64(coreout.WholeUint8ArrayToHex)
 	wholeAnswer(b)
-	t := thisUint8ArrayView(b, which, "Uint8Array.prototype.toHex", "toHex")
+	t := thisUint8ArrayView(b, which, "toHex")
 	n := t.length.Get()
 	b.If(b.GtU(b.Shl(n, 1), b.Const(value.MaxStringLength)), func() { whole(b, which) })
 	b.Poll()
@@ -100,7 +95,7 @@ func uint8ArrayToBase64(b *kbuild.B) {
 	wholeAnswer(b)
 	t := u8Receiver(b, which, "toBase64", false)
 	url, omit, _ := u8Options(b, 0, false)
-	b.If(b.NonZero(t.oob.Get()), func() { b.Raise("TypeError", "toBase64 called on a detached or out-of-bounds Uint8Array") })
+	b.If(b.NonZero(t.oob.Get()), func() { u8Detached(b, "toBase64") })
 	n := t.length.Get()
 	full := b.DivU(n, b.Const(3))
 	rest := b.Sub(n, b.Mul(full, b.Const(3)))

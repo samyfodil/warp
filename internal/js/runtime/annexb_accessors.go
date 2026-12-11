@@ -33,7 +33,7 @@ func (vm *VM) annexbDefineAccessor(this, p, fn value.Value, isGetter bool) (valu
 		label = "__defineGetter__"
 	}
 	if !fn.IsFunction() {
-		return value.Undefined, vm.throwType("Object.prototype." + label + ": argument is not callable")
+		return value.Undefined, vm.throwType("Object.prototype." + label + ": Expecting function")
 	}
 	keyRef, name, err := vm.propKeyArg(p)
 	if err != nil {
@@ -131,7 +131,7 @@ func hostProtoGet(vm *VM, this value.Value, _ []value.Value) (value.Value, error
 
 func hostProtoSet(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if this == value.Undefined || this == value.Null {
-		return value.Undefined, vm.throwType("Object.prototype.__proto__ called on null or undefined")
+		return value.Undefined, vm.throwType("set Object.prototype.__proto__ called on null or undefined")
 	}
 	proto := arg(args, 0)
 	if proto != value.Null && !proto.IsObjectLike() {

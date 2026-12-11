@@ -3,7 +3,7 @@ package runtime
 import "testing"
 
 // `in` on a non-object throws V8's TypeError, naming the key and the base without running JS (an
-// object key's toString is not called). Each row is node 23.11's message.
+// object key's toString is not called). Each row is node 26's message.
 func TestInOperatorMessage(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`'name' in 1`, "Cannot use 'name' in 1"},
@@ -36,6 +36,7 @@ func TestInOperatorMessage(t *testing.T) {
 		{`new (class extends Array {}) in 1`, "Cannot use '[object Array]' in 1"},
 		{`'a\'b' in 1`, "Cannot use 'a'b' in 1"},
 		{`1e21 in 1`, "Cannot use '1e+21' in 1"},
+		{`(function long() { /* aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa */ }) in 1`, "Cannot use 'function long() { /* aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...<omitted>... }' in 1"},
 	}
 	for _, c := range cases {
 		got := runBuiltinsStr(t, `var r; try { `+c.src+` } catch (e) { r = e.constructor.name + ": " + e.message } r`)

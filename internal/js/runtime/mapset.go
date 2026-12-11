@@ -406,7 +406,7 @@ func (vm *VM) tableOf(this value.Value, wantTag uint8, method string) (objRef, t
 			return this.Ref(), cell, nil
 		}
 	}
-	return 0, 0, vm.throwType(method + " called on incompatible receiver")
+	return 0, 0, vm.incompatibleReceiver(method, this)
 }
 
 // ── Map host methods ────────────────────────────────────────────────────────────
@@ -837,7 +837,7 @@ func setIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.Value, er
 // iterates, and the target of a [[Map]] slot is always a Map.
 func (vm *VM) collectionIteratorNext(this value.Value, isMap bool, brand string) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType(brand + ".prototype.next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver(brand+".prototype.next", this)
 	}
 	keys := vm.collIterKeysOf(isMap)
 	if keys == nil {
@@ -847,7 +847,7 @@ func (vm *VM) collectionIteratorNext(this value.Value, isMap bool, brand string)
 	iBox, ok2 := vm.privateEntryAt(this.Ref(), keys.index, &keys.at[1])
 	kBox, ok3 := vm.privateEntryAt(this.Ref(), keys.kind, &keys.at[2])
 	if !ok1 || !ok2 || !ok3 { // `this` lacks THIS brand's internal slots → TypeError
-		return value.Undefined, vm.throwType("next called on an object without " + brand + " internal slots")
+		return value.Undefined, vm.incompatibleReceiver(brand+".prototype.next", this)
 	}
 	target := vm.readBox(tBox)
 	kind := uint32(vm.readBox(kBox).Number())

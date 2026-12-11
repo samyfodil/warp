@@ -22,7 +22,7 @@ var taMaxDigits = [value.TAKindCount]int{3, 3, 3, 5, 5, 10, 10, 16, 16, 16, 20, 
 func typedArrayJoin(b *kbuild.B) {
 	which := uint64(coreout.WholeTypedArrayJoin)
 	wholeAnswer(b)
-	t := taValidate(b, which, taAnyMethod)
+	t := taValidate(b, which, "join")
 	sep := b.Var(b.Const(0))
 	b.If(b.NonZero(b.Argc()), func() {
 		a := b.Arg(0)

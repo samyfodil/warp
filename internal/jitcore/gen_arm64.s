@@ -568,638 +568,640 @@ TEXT ·genEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 2240(R3)
 	MOVD $·genSymbolKeyFor(SB), R4
 	MOVD R4, 2248(R3)
-	MOVD $·genSymbolToString(SB), R4
+	MOVD $·genSymbolToPrimitive(SB), R4
 	MOVD R4, 2256(R3)
-	MOVD $·genSymbolValueOf(SB), R4
+	MOVD $·genSymbolToString(SB), R4
 	MOVD R4, 2264(R3)
-	MOVD $·genThrowTypeError(SB), R4
+	MOVD $·genSymbolValueOf(SB), R4
 	MOVD R4, 2272(R3)
-	MOVD $·genTypedArrayAt(SB), R4
+	MOVD $·genThrowTypeError(SB), R4
 	MOVD R4, 2280(R3)
-	MOVD $·genTypedArrayBuffer(SB), R4
+	MOVD $·genTypedArrayAt(SB), R4
 	MOVD R4, 2288(R3)
-	MOVD $·genTypedArrayByteLength(SB), R4
+	MOVD $·genTypedArrayBuffer(SB), R4
 	MOVD R4, 2296(R3)
-	MOVD $·genTypedArrayByteOffset(SB), R4
+	MOVD $·genTypedArrayByteLength(SB), R4
 	MOVD R4, 2304(R3)
-	MOVD $·genTypedArrayCopyWithin(SB), R4
+	MOVD $·genTypedArrayByteOffset(SB), R4
 	MOVD R4, 2312(R3)
-	MOVD $·genTypedArrayEntries(SB), R4
+	MOVD $·genTypedArrayCopyWithin(SB), R4
 	MOVD R4, 2320(R3)
-	MOVD $·genTypedArrayEvery(SB), R4
+	MOVD $·genTypedArrayEntries(SB), R4
 	MOVD R4, 2328(R3)
-	MOVD $·genTypedArrayFill(SB), R4
+	MOVD $·genTypedArrayEvery(SB), R4
 	MOVD R4, 2336(R3)
-	MOVD $·genTypedArrayFilter(SB), R4
+	MOVD $·genTypedArrayFill(SB), R4
 	MOVD R4, 2344(R3)
-	MOVD $·genTypedArrayFind(SB), R4
+	MOVD $·genTypedArrayFilter(SB), R4
 	MOVD R4, 2352(R3)
-	MOVD $·genTypedArrayFindIndex(SB), R4
+	MOVD $·genTypedArrayFind(SB), R4
 	MOVD R4, 2360(R3)
-	MOVD $·genTypedArrayFindLast(SB), R4
+	MOVD $·genTypedArrayFindIndex(SB), R4
 	MOVD R4, 2368(R3)
-	MOVD $·genTypedArrayFindLastIndex(SB), R4
+	MOVD $·genTypedArrayFindLast(SB), R4
 	MOVD R4, 2376(R3)
-	MOVD $·genTypedArrayForEach(SB), R4
+	MOVD $·genTypedArrayFindLastIndex(SB), R4
 	MOVD R4, 2384(R3)
-	MOVD $·genTypedArrayIncludes(SB), R4
+	MOVD $·genTypedArrayForEach(SB), R4
 	MOVD R4, 2392(R3)
-	MOVD $·genTypedArrayIndexOf(SB), R4
+	MOVD $·genTypedArrayIncludes(SB), R4
 	MOVD R4, 2400(R3)
-	MOVD $·genTypedArrayJoin(SB), R4
+	MOVD $·genTypedArrayIndexOf(SB), R4
 	MOVD R4, 2408(R3)
-	MOVD $·genTypedArrayKeys(SB), R4
+	MOVD $·genTypedArrayJoin(SB), R4
 	MOVD R4, 2416(R3)
-	MOVD $·genTypedArrayLastIndexOf(SB), R4
+	MOVD $·genTypedArrayKeys(SB), R4
 	MOVD R4, 2424(R3)
-	MOVD $·genTypedArrayLength(SB), R4
+	MOVD $·genTypedArrayLastIndexOf(SB), R4
 	MOVD R4, 2432(R3)
-	MOVD $·genTypedArrayMap(SB), R4
+	MOVD $·genTypedArrayLength(SB), R4
 	MOVD R4, 2440(R3)
-	MOVD $·genTypedArrayOf(SB), R4
+	MOVD $·genTypedArrayMap(SB), R4
 	MOVD R4, 2448(R3)
-	MOVD $·genTypedArrayReduce(SB), R4
+	MOVD $·genTypedArrayOf(SB), R4
 	MOVD R4, 2456(R3)
-	MOVD $·genTypedArrayReduceRight(SB), R4
+	MOVD $·genTypedArrayReduce(SB), R4
 	MOVD R4, 2464(R3)
-	MOVD $·genTypedArrayReverse(SB), R4
+	MOVD $·genTypedArrayReduceRight(SB), R4
 	MOVD R4, 2472(R3)
-	MOVD $·genTypedArraySet(SB), R4
+	MOVD $·genTypedArrayReverse(SB), R4
 	MOVD R4, 2480(R3)
-	MOVD $·genTypedArraySlice(SB), R4
+	MOVD $·genTypedArraySet(SB), R4
 	MOVD R4, 2488(R3)
-	MOVD $·genTypedArraySome(SB), R4
+	MOVD $·genTypedArraySlice(SB), R4
 	MOVD R4, 2496(R3)
-	MOVD $·genTypedArraySort(SB), R4
+	MOVD $·genTypedArraySome(SB), R4
 	MOVD R4, 2504(R3)
-	MOVD $·genTypedArraySubarray(SB), R4
+	MOVD $·genTypedArraySort(SB), R4
 	MOVD R4, 2512(R3)
-	MOVD $·genTypedArrayToReversed(SB), R4
+	MOVD $·genTypedArraySubarray(SB), R4
 	MOVD R4, 2520(R3)
-	MOVD $·genTypedArrayToSorted(SB), R4
+	MOVD $·genTypedArrayToReversed(SB), R4
 	MOVD R4, 2528(R3)
-	MOVD $·genTypedArrayToStringTag(SB), R4
+	MOVD $·genTypedArrayToSorted(SB), R4
 	MOVD R4, 2536(R3)
-	MOVD $·genTypedArrayValues(SB), R4
+	MOVD $·genTypedArrayToStringTag(SB), R4
 	MOVD R4, 2544(R3)
-	MOVD $·genTypedArrayWith(SB), R4
+	MOVD $·genTypedArrayValues(SB), R4
 	MOVD R4, 2552(R3)
-	MOVD $·genUint16ArrayNew(SB), R4
+	MOVD $·genTypedArrayWith(SB), R4
 	MOVD R4, 2560(R3)
-	MOVD $·genUint32ArrayNew(SB), R4
+	MOVD $·genUint16ArrayNew(SB), R4
 	MOVD R4, 2568(R3)
-	MOVD $·genUint8ArrayFromBase64(SB), R4
+	MOVD $·genUint32ArrayNew(SB), R4
 	MOVD R4, 2576(R3)
-	MOVD $·genUint8ArrayFromHex(SB), R4
+	MOVD $·genUint8ArrayFromBase64(SB), R4
 	MOVD R4, 2584(R3)
-	MOVD $·genUint8ArrayNew(SB), R4
+	MOVD $·genUint8ArrayFromHex(SB), R4
 	MOVD R4, 2592(R3)
-	MOVD $·genUint8ArraySetFromBase64(SB), R4
+	MOVD $·genUint8ArrayNew(SB), R4
 	MOVD R4, 2600(R3)
-	MOVD $·genUint8ArraySetFromHex(SB), R4
+	MOVD $·genUint8ArraySetFromBase64(SB), R4
 	MOVD R4, 2608(R3)
-	MOVD $·genUint8ArrayToBase64(SB), R4
+	MOVD $·genUint8ArraySetFromHex(SB), R4
 	MOVD R4, 2616(R3)
-	MOVD $·genUint8ArrayToHex(SB), R4
+	MOVD $·genUint8ArrayToBase64(SB), R4
 	MOVD R4, 2624(R3)
-	MOVD $·genUint8ClampedArrayNew(SB), R4
+	MOVD $·genUint8ArrayToHex(SB), R4
 	MOVD R4, 2632(R3)
-	MOVD $·genWeakMapDelete(SB), R4
+	MOVD $·genUint8ClampedArrayNew(SB), R4
 	MOVD R4, 2640(R3)
-	MOVD $·genWeakMapGet(SB), R4
+	MOVD $·genWeakMapDelete(SB), R4
 	MOVD R4, 2648(R3)
-	MOVD $·genWeakMapGetOrInsert(SB), R4
+	MOVD $·genWeakMapGet(SB), R4
 	MOVD R4, 2656(R3)
-	MOVD $·genWeakMapHas(SB), R4
+	MOVD $·genWeakMapGetOrInsert(SB), R4
 	MOVD R4, 2664(R3)
-	MOVD $·genWeakMapSet(SB), R4
+	MOVD $·genWeakMapHas(SB), R4
 	MOVD R4, 2672(R3)
-	MOVD $·genWeakSetAdd(SB), R4
+	MOVD $·genWeakMapSet(SB), R4
 	MOVD R4, 2680(R3)
-	MOVD $·genWeakSetDelete(SB), R4
+	MOVD $·genWeakSetAdd(SB), R4
 	MOVD R4, 2688(R3)
-	MOVD $·genWeakSetHas(SB), R4
+	MOVD $·genWeakSetDelete(SB), R4
 	MOVD R4, 2696(R3)
-	MOVD $·genPyAbs(SB), R4
+	MOVD $·genWeakSetHas(SB), R4
 	MOVD R4, 2704(R3)
-	MOVD $·genPyAll(SB), R4
+	MOVD $·genPyAbs(SB), R4
 	MOVD R4, 2712(R3)
-	MOVD $·genPyAny(SB), R4
+	MOVD $·genPyAll(SB), R4
 	MOVD R4, 2720(R3)
-	MOVD $·genPyAttrAppend(SB), R4
+	MOVD $·genPyAny(SB), R4
 	MOVD R4, 2728(R3)
-	MOVD $·genPyBin(SB), R4
+	MOVD $·genPyAttrAppend(SB), R4
 	MOVD R4, 2736(R3)
-	MOVD $·genPyBuildDict(SB), R4
+	MOVD $·genPyBin(SB), R4
 	MOVD R4, 2744(R3)
-	MOVD $·genPyBuildSet(SB), R4
+	MOVD $·genPyBuildDict(SB), R4
 	MOVD R4, 2752(R3)
-	MOVD $·genPyByteArrayAppend(SB), R4
+	MOVD $·genPyBuildSet(SB), R4
 	MOVD R4, 2760(R3)
-	MOVD $·genPyByteArrayClear(SB), R4
+	MOVD $·genPyByteArrayAppend(SB), R4
 	MOVD R4, 2768(R3)
-	MOVD $·genPyByteArrayCopy(SB), R4
+	MOVD $·genPyByteArrayClear(SB), R4
 	MOVD R4, 2776(R3)
-	MOVD $·genPyByteArrayExtend(SB), R4
+	MOVD $·genPyByteArrayCopy(SB), R4
 	MOVD R4, 2784(R3)
-	MOVD $·genPyByteArrayInsert(SB), R4
+	MOVD $·genPyByteArrayExtend(SB), R4
 	MOVD R4, 2792(R3)
-	MOVD $·genPyByteArrayPop(SB), R4
+	MOVD $·genPyByteArrayInsert(SB), R4
 	MOVD R4, 2800(R3)
-	MOVD $·genPyByteArrayRemove(SB), R4
+	MOVD $·genPyByteArrayPop(SB), R4
 	MOVD R4, 2808(R3)
-	MOVD $·genPyByteArrayReverse(SB), R4
+	MOVD $·genPyByteArrayRemove(SB), R4
 	MOVD R4, 2816(R3)
-	MOVD $·genPyBytesCapitalize(SB), R4
+	MOVD $·genPyByteArrayReverse(SB), R4
 	MOVD R4, 2824(R3)
-	MOVD $·genPyBytesCenter(SB), R4
+	MOVD $·genPyBytesCapitalize(SB), R4
 	MOVD R4, 2832(R3)
-	MOVD $·genPyBytesCount(SB), R4
+	MOVD $·genPyBytesCenter(SB), R4
 	MOVD R4, 2840(R3)
-	MOVD $·genPyBytesDecode(SB), R4
+	MOVD $·genPyBytesCount(SB), R4
 	MOVD R4, 2848(R3)
-	MOVD $·genPyBytesEndsWith(SB), R4
+	MOVD $·genPyBytesDecode(SB), R4
 	MOVD R4, 2856(R3)
-	MOVD $·genPyBytesExpandTabs(SB), R4
+	MOVD $·genPyBytesEndsWith(SB), R4
 	MOVD R4, 2864(R3)
-	MOVD $·genPyBytesFind(SB), R4
+	MOVD $·genPyBytesExpandTabs(SB), R4
 	MOVD R4, 2872(R3)
-	MOVD $·genPyBytesHex(SB), R4
+	MOVD $·genPyBytesFind(SB), R4
 	MOVD R4, 2880(R3)
-	MOVD $·genPyBytesIndex(SB), R4
+	MOVD $·genPyBytesHex(SB), R4
 	MOVD R4, 2888(R3)
-	MOVD $·genPyBytesIsASCII(SB), R4
+	MOVD $·genPyBytesIndex(SB), R4
 	MOVD R4, 2896(R3)
-	MOVD $·genPyBytesIsAlnum(SB), R4
+	MOVD $·genPyBytesIsASCII(SB), R4
 	MOVD R4, 2904(R3)
-	MOVD $·genPyBytesIsAlpha(SB), R4
+	MOVD $·genPyBytesIsAlnum(SB), R4
 	MOVD R4, 2912(R3)
-	MOVD $·genPyBytesIsDigit(SB), R4
+	MOVD $·genPyBytesIsAlpha(SB), R4
 	MOVD R4, 2920(R3)
-	MOVD $·genPyBytesIsLower(SB), R4
+	MOVD $·genPyBytesIsDigit(SB), R4
 	MOVD R4, 2928(R3)
-	MOVD $·genPyBytesIsSpace(SB), R4
+	MOVD $·genPyBytesIsLower(SB), R4
 	MOVD R4, 2936(R3)
-	MOVD $·genPyBytesIsTitle(SB), R4
+	MOVD $·genPyBytesIsSpace(SB), R4
 	MOVD R4, 2944(R3)
-	MOVD $·genPyBytesIsUpper(SB), R4
+	MOVD $·genPyBytesIsTitle(SB), R4
 	MOVD R4, 2952(R3)
-	MOVD $·genPyBytesJoin(SB), R4
+	MOVD $·genPyBytesIsUpper(SB), R4
 	MOVD R4, 2960(R3)
-	MOVD $·genPyBytesLJust(SB), R4
+	MOVD $·genPyBytesJoin(SB), R4
 	MOVD R4, 2968(R3)
-	MOVD $·genPyBytesLStrip(SB), R4
+	MOVD $·genPyBytesLJust(SB), R4
 	MOVD R4, 2976(R3)
-	MOVD $·genPyBytesLower(SB), R4
+	MOVD $·genPyBytesLStrip(SB), R4
 	MOVD R4, 2984(R3)
-	MOVD $·genPyBytesPartition(SB), R4
+	MOVD $·genPyBytesLower(SB), R4
 	MOVD R4, 2992(R3)
-	MOVD $·genPyBytesRFind(SB), R4
+	MOVD $·genPyBytesPartition(SB), R4
 	MOVD R4, 3000(R3)
-	MOVD $·genPyBytesRIndex(SB), R4
+	MOVD $·genPyBytesRFind(SB), R4
 	MOVD R4, 3008(R3)
-	MOVD $·genPyBytesRJust(SB), R4
+	MOVD $·genPyBytesRIndex(SB), R4
 	MOVD R4, 3016(R3)
-	MOVD $·genPyBytesRPartition(SB), R4
+	MOVD $·genPyBytesRJust(SB), R4
 	MOVD R4, 3024(R3)
-	MOVD $·genPyBytesRSplit(SB), R4
+	MOVD $·genPyBytesRPartition(SB), R4
 	MOVD R4, 3032(R3)
-	MOVD $·genPyBytesRStrip(SB), R4
+	MOVD $·genPyBytesRSplit(SB), R4
 	MOVD R4, 3040(R3)
-	MOVD $·genPyBytesRemovePrefix(SB), R4
+	MOVD $·genPyBytesRStrip(SB), R4
 	MOVD R4, 3048(R3)
-	MOVD $·genPyBytesRemoveSuffix(SB), R4
+	MOVD $·genPyBytesRemovePrefix(SB), R4
 	MOVD R4, 3056(R3)
-	MOVD $·genPyBytesReplace(SB), R4
+	MOVD $·genPyBytesRemoveSuffix(SB), R4
 	MOVD R4, 3064(R3)
-	MOVD $·genPyBytesSplit(SB), R4
+	MOVD $·genPyBytesReplace(SB), R4
 	MOVD R4, 3072(R3)
-	MOVD $·genPyBytesSplitLines(SB), R4
+	MOVD $·genPyBytesSplit(SB), R4
 	MOVD R4, 3080(R3)
-	MOVD $·genPyBytesStartsWith(SB), R4
+	MOVD $·genPyBytesSplitLines(SB), R4
 	MOVD R4, 3088(R3)
-	MOVD $·genPyBytesStrip(SB), R4
+	MOVD $·genPyBytesStartsWith(SB), R4
 	MOVD R4, 3096(R3)
-	MOVD $·genPyBytesSwapcase(SB), R4
+	MOVD $·genPyBytesStrip(SB), R4
 	MOVD R4, 3104(R3)
-	MOVD $·genPyBytesTitle(SB), R4
+	MOVD $·genPyBytesSwapcase(SB), R4
 	MOVD R4, 3112(R3)
-	MOVD $·genPyBytesTranslate(SB), R4
+	MOVD $·genPyBytesTitle(SB), R4
 	MOVD R4, 3120(R3)
-	MOVD $·genPyBytesUpper(SB), R4
+	MOVD $·genPyBytesTranslate(SB), R4
 	MOVD R4, 3128(R3)
-	MOVD $·genPyBytesZFill(SB), R4
+	MOVD $·genPyBytesUpper(SB), R4
 	MOVD R4, 3136(R3)
-	MOVD $·genPyCallable(SB), R4
+	MOVD $·genPyBytesZFill(SB), R4
 	MOVD R4, 3144(R3)
-	MOVD $·genPyChain(SB), R4
+	MOVD $·genPyCallable(SB), R4
 	MOVD R4, 3152(R3)
-	MOVD $·genPyChr(SB), R4
+	MOVD $·genPyChain(SB), R4
 	MOVD R4, 3160(R3)
-	MOVD $·genPyContextVarGet(SB), R4
+	MOVD $·genPyChr(SB), R4
 	MOVD R4, 3168(R3)
-	MOVD $·genPyDequeAppend(SB), R4
+	MOVD $·genPyContextVarGet(SB), R4
 	MOVD R4, 3176(R3)
-	MOVD $·genPyDequeAppendLeft(SB), R4
+	MOVD $·genPyDequeAppend(SB), R4
 	MOVD R4, 3184(R3)
-	MOVD $·genPyDequePop(SB), R4
+	MOVD $·genPyDequeAppendLeft(SB), R4
 	MOVD R4, 3192(R3)
-	MOVD $·genPyDequePopLeft(SB), R4
+	MOVD $·genPyDequePop(SB), R4
 	MOVD R4, 3200(R3)
-	MOVD $·genPyDictClear(SB), R4
+	MOVD $·genPyDequePopLeft(SB), R4
 	MOVD R4, 3208(R3)
-	MOVD $·genPyDictCopy(SB), R4
+	MOVD $·genPyDictClear(SB), R4
 	MOVD R4, 3216(R3)
-	MOVD $·genPyDictGet(SB), R4
+	MOVD $·genPyDictCopy(SB), R4
 	MOVD R4, 3224(R3)
-	MOVD $·genPyDictHas(SB), R4
+	MOVD $·genPyDictGet(SB), R4
 	MOVD R4, 3232(R3)
-	MOVD $·genPyDictItems(SB), R4
+	MOVD $·genPyDictHas(SB), R4
 	MOVD R4, 3240(R3)
-	MOVD $·genPyDictKeys(SB), R4
+	MOVD $·genPyDictItems(SB), R4
 	MOVD R4, 3248(R3)
-	MOVD $·genPyDictMerge(SB), R4
+	MOVD $·genPyDictKeys(SB), R4
 	MOVD R4, 3256(R3)
-	MOVD $·genPyDictPop(SB), R4
+	MOVD $·genPyDictMerge(SB), R4
 	MOVD R4, 3264(R3)
-	MOVD $·genPyDictPopItem(SB), R4
+	MOVD $·genPyDictPop(SB), R4
 	MOVD R4, 3272(R3)
-	MOVD $·genPyDictSetdefault(SB), R4
+	MOVD $·genPyDictPopItem(SB), R4
 	MOVD R4, 3280(R3)
-	MOVD $·genPyDictStore(SB), R4
+	MOVD $·genPyDictSetdefault(SB), R4
 	MOVD R4, 3288(R3)
-	MOVD $·genPyDictSubscr(SB), R4
+	MOVD $·genPyDictStore(SB), R4
 	MOVD R4, 3296(R3)
-	MOVD $·genPyDictUpdate(SB), R4
+	MOVD $·genPyDictSubscr(SB), R4
 	MOVD R4, 3304(R3)
-	MOVD $·genPyDictValues(SB), R4
+	MOVD $·genPyDictUpdate(SB), R4
 	MOVD R4, 3312(R3)
-	MOVD $·genPyDivmod(SB), R4
+	MOVD $·genPyDictValues(SB), R4
 	MOVD R4, 3320(R3)
-	MOVD $·genPyDrop(SB), R4
+	MOVD $·genPyDivmod(SB), R4
 	MOVD R4, 3328(R3)
-	MOVD $·genPyEnumerate(SB), R4
+	MOVD $·genPyDrop(SB), R4
 	MOVD R4, 3336(R3)
-	MOVD $·genPyExcMatch(SB), R4
+	MOVD $·genPyEnumerate(SB), R4
 	MOVD R4, 3344(R3)
-	MOVD $·genPyFloatAsIntegerRatio(SB), R4
+	MOVD $·genPyExcMatch(SB), R4
 	MOVD R4, 3352(R3)
-	MOVD $·genPyFloatConjugate(SB), R4
+	MOVD $·genPyFloatAsIntegerRatio(SB), R4
 	MOVD R4, 3360(R3)
-	MOVD $·genPyFloatHex(SB), R4
+	MOVD $·genPyFloatConjugate(SB), R4
 	MOVD R4, 3368(R3)
-	MOVD $·genPyFloatIsInteger(SB), R4
+	MOVD $·genPyFloatHex(SB), R4
 	MOVD R4, 3376(R3)
-	MOVD $·genPyFloatceil(SB), R4
+	MOVD $·genPyFloatIsInteger(SB), R4
 	MOVD R4, 3384(R3)
-	MOVD $·genPyFloatfloor(SB), R4
+	MOVD $·genPyFloatceil(SB), R4
 	MOVD R4, 3392(R3)
-	MOVD $·genPyFloattrunc(SB), R4
+	MOVD $·genPyFloatfloor(SB), R4
 	MOVD R4, 3400(R3)
-	MOVD $·genPyGetIdent(SB), R4
+	MOVD $·genPyFloattrunc(SB), R4
 	MOVD R4, 3408(R3)
-	MOVD $·genPyGetSlice(SB), R4
+	MOVD $·genPyGetIdent(SB), R4
 	MOVD R4, 3416(R3)
-	MOVD $·genPyGetattr(SB), R4
+	MOVD $·genPyGetSlice(SB), R4
 	MOVD R4, 3424(R3)
-	MOVD $·genPyHasattr(SB), R4
+	MOVD $·genPyGetattr(SB), R4
 	MOVD R4, 3432(R3)
-	MOVD $·genPyHex(SB), R4
+	MOVD $·genPyHasattr(SB), R4
 	MOVD R4, 3440(R3)
-	MOVD $·genPyId(SB), R4
+	MOVD $·genPyHex(SB), R4
 	MOVD R4, 3448(R3)
-	MOVD $·genPyInt(SB), R4
+	MOVD $·genPyId(SB), R4
 	MOVD R4, 3456(R3)
-	MOVD $·genPyIntAsIntegerRatio(SB), R4
+	MOVD $·genPyInt(SB), R4
 	MOVD R4, 3464(R3)
-	MOVD $·genPyIntBitCount(SB), R4
+	MOVD $·genPyIntAsIntegerRatio(SB), R4
 	MOVD R4, 3472(R3)
-	MOVD $·genPyIntBitLength(SB), R4
+	MOVD $·genPyIntBitCount(SB), R4
 	MOVD R4, 3480(R3)
-	MOVD $·genPyIntConjugate(SB), R4
+	MOVD $·genPyIntBitLength(SB), R4
 	MOVD R4, 3488(R3)
-	MOVD $·genPyIntIsInteger(SB), R4
+	MOVD $·genPyIntConjugate(SB), R4
 	MOVD R4, 3496(R3)
-	MOVD $·genPyIntToBytes(SB), R4
+	MOVD $·genPyIntIsInteger(SB), R4
 	MOVD R4, 3504(R3)
-	MOVD $·genPyIntceil(SB), R4
+	MOVD $·genPyIntToBytes(SB), R4
 	MOVD R4, 3512(R3)
-	MOVD $·genPyIntfloor(SB), R4
+	MOVD $·genPyIntceil(SB), R4
 	MOVD R4, 3520(R3)
-	MOVD $·genPyInttrunc(SB), R4
+	MOVD $·genPyIntfloor(SB), R4
 	MOVD R4, 3528(R3)
-	MOVD $·genPyIsInstance(SB), R4
+	MOVD $·genPyInttrunc(SB), R4
 	MOVD R4, 3536(R3)
-	MOVD $·genPyIsSubclass(SB), R4
+	MOVD $·genPyIsInstance(SB), R4
 	MOVD R4, 3544(R3)
-	MOVD $·genPyIter(SB), R4
+	MOVD $·genPyIsSubclass(SB), R4
 	MOVD R4, 3552(R3)
-	MOVD $·genPyIterNext(SB), R4
+	MOVD $·genPyIter(SB), R4
 	MOVD R4, 3560(R3)
-	MOVD $·genPyLen(SB), R4
+	MOVD $·genPyIterNext(SB), R4
 	MOVD R4, 3568(R3)
-	MOVD $·genPyListAppend(SB), R4
+	MOVD $·genPyLen(SB), R4
 	MOVD R4, 3576(R3)
-	MOVD $·genPyListClear(SB), R4
+	MOVD $·genPyListAppend(SB), R4
 	MOVD R4, 3584(R3)
-	MOVD $·genPyListCopy(SB), R4
+	MOVD $·genPyListClear(SB), R4
 	MOVD R4, 3592(R3)
-	MOVD $·genPyListCount(SB), R4
+	MOVD $·genPyListCopy(SB), R4
 	MOVD R4, 3600(R3)
-	MOVD $·genPyListExtend(SB), R4
+	MOVD $·genPyListCount(SB), R4
 	MOVD R4, 3608(R3)
-	MOVD $·genPyListIndex(SB), R4
+	MOVD $·genPyListExtend(SB), R4
 	MOVD R4, 3616(R3)
-	MOVD $·genPyListInsert(SB), R4
+	MOVD $·genPyListIndex(SB), R4
 	MOVD R4, 3624(R3)
-	MOVD $·genPyListPop(SB), R4
+	MOVD $·genPyListInsert(SB), R4
 	MOVD R4, 3632(R3)
-	MOVD $·genPyListRemove(SB), R4
+	MOVD $·genPyListPop(SB), R4
 	MOVD R4, 3640(R3)
-	MOVD $·genPyListReverse(SB), R4
+	MOVD $·genPyListRemove(SB), R4
 	MOVD R4, 3648(R3)
-	MOVD $·genPyListSort(SB), R4
+	MOVD $·genPyListReverse(SB), R4
 	MOVD R4, 3656(R3)
-	MOVD $·genPyListSortKw(SB), R4
+	MOVD $·genPyListSort(SB), R4
 	MOVD R4, 3664(R3)
-	MOVD $·genPyMathComb(SB), R4
+	MOVD $·genPyListSortKw(SB), R4
 	MOVD R4, 3672(R3)
-	MOVD $·genPyMathDist(SB), R4
+	MOVD $·genPyMathComb(SB), R4
 	MOVD R4, 3680(R3)
-	MOVD $·genPyMathFactorial(SB), R4
+	MOVD $·genPyMathDist(SB), R4
 	MOVD R4, 3688(R3)
-	MOVD $·genPyMathFsum(SB), R4
+	MOVD $·genPyMathFactorial(SB), R4
 	MOVD R4, 3696(R3)
-	MOVD $·genPyMathGcd(SB), R4
+	MOVD $·genPyMathFsum(SB), R4
 	MOVD R4, 3704(R3)
-	MOVD $·genPyMathIscloseKw(SB), R4
+	MOVD $·genPyMathGcd(SB), R4
 	MOVD R4, 3712(R3)
-	MOVD $·genPyMathIsqrt(SB), R4
+	MOVD $·genPyMathIscloseKw(SB), R4
 	MOVD R4, 3720(R3)
-	MOVD $·genPyMathLcm(SB), R4
+	MOVD $·genPyMathIsqrt(SB), R4
 	MOVD R4, 3728(R3)
-	MOVD $·genPyMathNextafterKw(SB), R4
+	MOVD $·genPyMathLcm(SB), R4
 	MOVD R4, 3736(R3)
-	MOVD $·genPyMathPerm(SB), R4
+	MOVD $·genPyMathNextafterKw(SB), R4
 	MOVD R4, 3744(R3)
-	MOVD $·genPyMathProd(SB), R4
+	MOVD $·genPyMathPerm(SB), R4
 	MOVD R4, 3752(R3)
-	MOVD $·genPyMathProdKw(SB), R4
+	MOVD $·genPyMathProd(SB), R4
 	MOVD R4, 3760(R3)
-	MOVD $·genPyMathSumprod(SB), R4
+	MOVD $·genPyMathProdKw(SB), R4
 	MOVD R4, 3768(R3)
-	MOVD $·genPyMathacos(SB), R4
+	MOVD $·genPyMathSumprod(SB), R4
 	MOVD R4, 3776(R3)
-	MOVD $·genPyMathacosh(SB), R4
+	MOVD $·genPyMathacos(SB), R4
 	MOVD R4, 3784(R3)
-	MOVD $·genPyMathasin(SB), R4
+	MOVD $·genPyMathacosh(SB), R4
 	MOVD R4, 3792(R3)
-	MOVD $·genPyMathasinh(SB), R4
+	MOVD $·genPyMathasin(SB), R4
 	MOVD R4, 3800(R3)
-	MOVD $·genPyMathatan(SB), R4
+	MOVD $·genPyMathasinh(SB), R4
 	MOVD R4, 3808(R3)
-	MOVD $·genPyMathatan2(SB), R4
+	MOVD $·genPyMathatan(SB), R4
 	MOVD R4, 3816(R3)
-	MOVD $·genPyMathatanh(SB), R4
+	MOVD $·genPyMathatan2(SB), R4
 	MOVD R4, 3824(R3)
-	MOVD $·genPyMathcbrt(SB), R4
+	MOVD $·genPyMathatanh(SB), R4
 	MOVD R4, 3832(R3)
-	MOVD $·genPyMathceil(SB), R4
+	MOVD $·genPyMathcbrt(SB), R4
 	MOVD R4, 3840(R3)
-	MOVD $·genPyMathcopysign(SB), R4
+	MOVD $·genPyMathceil(SB), R4
 	MOVD R4, 3848(R3)
-	MOVD $·genPyMathcos(SB), R4
+	MOVD $·genPyMathcopysign(SB), R4
 	MOVD R4, 3856(R3)
-	MOVD $·genPyMathcosh(SB), R4
+	MOVD $·genPyMathcos(SB), R4
 	MOVD R4, 3864(R3)
-	MOVD $·genPyMathdegrees(SB), R4
+	MOVD $·genPyMathcosh(SB), R4
 	MOVD R4, 3872(R3)
-	MOVD $·genPyMatherf(SB), R4
+	MOVD $·genPyMathdegrees(SB), R4
 	MOVD R4, 3880(R3)
-	MOVD $·genPyMatherfc(SB), R4
+	MOVD $·genPyMatherf(SB), R4
 	MOVD R4, 3888(R3)
-	MOVD $·genPyMathexp(SB), R4
+	MOVD $·genPyMatherfc(SB), R4
 	MOVD R4, 3896(R3)
-	MOVD $·genPyMathexp2(SB), R4
+	MOVD $·genPyMathexp(SB), R4
 	MOVD R4, 3904(R3)
-	MOVD $·genPyMathexpm1(SB), R4
+	MOVD $·genPyMathexp2(SB), R4
 	MOVD R4, 3912(R3)
-	MOVD $·genPyMathfabs(SB), R4
+	MOVD $·genPyMathexpm1(SB), R4
 	MOVD R4, 3920(R3)
-	MOVD $·genPyMathfloor(SB), R4
+	MOVD $·genPyMathfabs(SB), R4
 	MOVD R4, 3928(R3)
-	MOVD $·genPyMathfmod(SB), R4
+	MOVD $·genPyMathfloor(SB), R4
 	MOVD R4, 3936(R3)
-	MOVD $·genPyMathfrexp(SB), R4
+	MOVD $·genPyMathfmod(SB), R4
 	MOVD R4, 3944(R3)
-	MOVD $·genPyMathgamma(SB), R4
+	MOVD $·genPyMathfrexp(SB), R4
 	MOVD R4, 3952(R3)
-	MOVD $·genPyMathhypot(SB), R4
+	MOVD $·genPyMathgamma(SB), R4
 	MOVD R4, 3960(R3)
-	MOVD $·genPyMathisclose(SB), R4
+	MOVD $·genPyMathhypot(SB), R4
 	MOVD R4, 3968(R3)
-	MOVD $·genPyMathisfinite(SB), R4
+	MOVD $·genPyMathisclose(SB), R4
 	MOVD R4, 3976(R3)
-	MOVD $·genPyMathisinf(SB), R4
+	MOVD $·genPyMathisfinite(SB), R4
 	MOVD R4, 3984(R3)
-	MOVD $·genPyMathisnan(SB), R4
+	MOVD $·genPyMathisinf(SB), R4
 	MOVD R4, 3992(R3)
-	MOVD $·genPyMathldexp(SB), R4
+	MOVD $·genPyMathisnan(SB), R4
 	MOVD R4, 4000(R3)
-	MOVD $·genPyMathlgamma(SB), R4
+	MOVD $·genPyMathldexp(SB), R4
 	MOVD R4, 4008(R3)
-	MOVD $·genPyMathlog(SB), R4
+	MOVD $·genPyMathlgamma(SB), R4
 	MOVD R4, 4016(R3)
-	MOVD $·genPyMathlog10(SB), R4
+	MOVD $·genPyMathlog(SB), R4
 	MOVD R4, 4024(R3)
-	MOVD $·genPyMathlog1p(SB), R4
+	MOVD $·genPyMathlog10(SB), R4
 	MOVD R4, 4032(R3)
-	MOVD $·genPyMathlog2(SB), R4
+	MOVD $·genPyMathlog1p(SB), R4
 	MOVD R4, 4040(R3)
-	MOVD $·genPyMathmodf(SB), R4
+	MOVD $·genPyMathlog2(SB), R4
 	MOVD R4, 4048(R3)
-	MOVD $·genPyMathnextafter(SB), R4
+	MOVD $·genPyMathmodf(SB), R4
 	MOVD R4, 4056(R3)
-	MOVD $·genPyMathpow(SB), R4
+	MOVD $·genPyMathnextafter(SB), R4
 	MOVD R4, 4064(R3)
-	MOVD $·genPyMathradians(SB), R4
+	MOVD $·genPyMathpow(SB), R4
 	MOVD R4, 4072(R3)
-	MOVD $·genPyMathremainder(SB), R4
+	MOVD $·genPyMathradians(SB), R4
 	MOVD R4, 4080(R3)
-	MOVD $·genPyMathsin(SB), R4
+	MOVD $·genPyMathremainder(SB), R4
 	MOVD R4, 4088(R3)
-	MOVD $·genPyMathsinh(SB), R4
+	MOVD $·genPyMathsin(SB), R4
 	MOVD R4, 4096(R3)
-	MOVD $·genPyMathsqrt(SB), R4
+	MOVD $·genPyMathsinh(SB), R4
 	MOVD R4, 4104(R3)
-	MOVD $·genPyMathtan(SB), R4
+	MOVD $·genPyMathsqrt(SB), R4
 	MOVD R4, 4112(R3)
-	MOVD $·genPyMathtanh(SB), R4
+	MOVD $·genPyMathtan(SB), R4
 	MOVD R4, 4120(R3)
-	MOVD $·genPyMathtrunc(SB), R4
+	MOVD $·genPyMathtanh(SB), R4
 	MOVD R4, 4128(R3)
-	MOVD $·genPyMathulp(SB), R4
+	MOVD $·genPyMathtrunc(SB), R4
 	MOVD R4, 4136(R3)
-	MOVD $·genPyMax(SB), R4
+	MOVD $·genPyMathulp(SB), R4
 	MOVD R4, 4144(R3)
-	MOVD $·genPyMin(SB), R4
+	MOVD $·genPyMax(SB), R4
 	MOVD R4, 4152(R3)
-	MOVD $·genPyObjectGetattribute(SB), R4
+	MOVD $·genPyMin(SB), R4
 	MOVD R4, 4160(R3)
-	MOVD $·genPyObjectNew(SB), R4
+	MOVD $·genPyObjectGetattribute(SB), R4
 	MOVD R4, 4168(R3)
-	MOVD $·genPyOct(SB), R4
+	MOVD $·genPyObjectNew(SB), R4
 	MOVD R4, 4176(R3)
-	MOVD $·genPyOpAdd(SB), R4
+	MOVD $·genPyOct(SB), R4
 	MOVD R4, 4184(R3)
-	MOVD $·genPyOpMod(SB), R4
+	MOVD $·genPyOpAdd(SB), R4
 	MOVD R4, 4192(R3)
-	MOVD $·genPyOperatorEq(SB), R4
+	MOVD $·genPyOpMod(SB), R4
 	MOVD R4, 4200(R3)
-	MOVD $·genPyOperatorGe(SB), R4
+	MOVD $·genPyOperatorEq(SB), R4
 	MOVD R4, 4208(R3)
-	MOVD $·genPyOperatorGetItem(SB), R4
+	MOVD $·genPyOperatorGe(SB), R4
 	MOVD R4, 4216(R3)
-	MOVD $·genPyOperatorGt(SB), R4
+	MOVD $·genPyOperatorGetItem(SB), R4
 	MOVD R4, 4224(R3)
-	MOVD $·genPyOperatorLe(SB), R4
+	MOVD $·genPyOperatorGt(SB), R4
 	MOVD R4, 4232(R3)
-	MOVD $·genPyOperatorLt(SB), R4
+	MOVD $·genPyOperatorLe(SB), R4
 	MOVD R4, 4240(R3)
-	MOVD $·genPyOperatorNe(SB), R4
+	MOVD $·genPyOperatorLt(SB), R4
 	MOVD R4, 4248(R3)
-	MOVD $·genPyOperatorNot(SB), R4
+	MOVD $·genPyOperatorNe(SB), R4
 	MOVD R4, 4256(R3)
-	MOVD $·genPyOperatorTruth(SB), R4
+	MOVD $·genPyOperatorNot(SB), R4
 	MOVD R4, 4264(R3)
-	MOVD $·genPyOrd(SB), R4
+	MOVD $·genPyOperatorTruth(SB), R4
 	MOVD R4, 4272(R3)
-	MOVD $·genPyPow(SB), R4
+	MOVD $·genPyOrd(SB), R4
 	MOVD R4, 4280(R3)
-	MOVD $·genPyRange(SB), R4
+	MOVD $·genPyPow(SB), R4
 	MOVD R4, 4288(R3)
-	MOVD $·genPyReversed(SB), R4
+	MOVD $·genPyRange(SB), R4
 	MOVD R4, 4296(R3)
-	MOVD $·genPyRound(SB), R4
+	MOVD $·genPyReversed(SB), R4
 	MOVD R4, 4304(R3)
-	MOVD $·genPySet(SB), R4
+	MOVD $·genPyRound(SB), R4
 	MOVD R4, 4312(R3)
-	MOVD $·genPySetAdd(SB), R4
+	MOVD $·genPySet(SB), R4
 	MOVD R4, 4320(R3)
-	MOVD $·genPySetClear(SB), R4
+	MOVD $·genPySetAdd(SB), R4
 	MOVD R4, 4328(R3)
-	MOVD $·genPySetDiscard(SB), R4
+	MOVD $·genPySetClear(SB), R4
 	MOVD R4, 4336(R3)
-	MOVD $·genPySetHas(SB), R4
+	MOVD $·genPySetDiscard(SB), R4
 	MOVD R4, 4344(R3)
-	MOVD $·genPySetIsDisjoint(SB), R4
+	MOVD $·genPySetHas(SB), R4
 	MOVD R4, 4352(R3)
-	MOVD $·genPySetIsSubset(SB), R4
+	MOVD $·genPySetIsDisjoint(SB), R4
 	MOVD R4, 4360(R3)
-	MOVD $·genPySetIsSuperset(SB), R4
+	MOVD $·genPySetIsSubset(SB), R4
 	MOVD R4, 4368(R3)
-	MOVD $·genPySetRemove(SB), R4
+	MOVD $·genPySetIsSuperset(SB), R4
 	MOVD R4, 4376(R3)
-	MOVD $·genPySorted(SB), R4
+	MOVD $·genPySetRemove(SB), R4
 	MOVD R4, 4384(R3)
-	MOVD $·genPySortedKw(SB), R4
+	MOVD $·genPySorted(SB), R4
 	MOVD R4, 4392(R3)
-	MOVD $·genPyStr(SB), R4
+	MOVD $·genPySortedKw(SB), R4
 	MOVD R4, 4400(R3)
-	MOVD $·genPyStrCapitalize(SB), R4
+	MOVD $·genPyStr(SB), R4
 	MOVD R4, 4408(R3)
-	MOVD $·genPyStrCasefold(SB), R4
+	MOVD $·genPyStrCapitalize(SB), R4
 	MOVD R4, 4416(R3)
-	MOVD $·genPyStrCenter(SB), R4
+	MOVD $·genPyStrCasefold(SB), R4
 	MOVD R4, 4424(R3)
-	MOVD $·genPyStrCount(SB), R4
+	MOVD $·genPyStrCenter(SB), R4
 	MOVD R4, 4432(R3)
-	MOVD $·genPyStrEncode(SB), R4
+	MOVD $·genPyStrCount(SB), R4
 	MOVD R4, 4440(R3)
-	MOVD $·genPyStrEndswith(SB), R4
+	MOVD $·genPyStrEncode(SB), R4
 	MOVD R4, 4448(R3)
-	MOVD $·genPyStrFind(SB), R4
+	MOVD $·genPyStrEndswith(SB), R4
 	MOVD R4, 4456(R3)
-	MOVD $·genPyStrIndex(SB), R4
+	MOVD $·genPyStrFind(SB), R4
 	MOVD R4, 4464(R3)
-	MOVD $·genPyStrIsalnum(SB), R4
+	MOVD $·genPyStrIndex(SB), R4
 	MOVD R4, 4472(R3)
-	MOVD $·genPyStrIsalpha(SB), R4
+	MOVD $·genPyStrIsalnum(SB), R4
 	MOVD R4, 4480(R3)
-	MOVD $·genPyStrIsascii(SB), R4
+	MOVD $·genPyStrIsalpha(SB), R4
 	MOVD R4, 4488(R3)
-	MOVD $·genPyStrIsdecimal(SB), R4
+	MOVD $·genPyStrIsascii(SB), R4
 	MOVD R4, 4496(R3)
-	MOVD $·genPyStrIsdigit(SB), R4
+	MOVD $·genPyStrIsdecimal(SB), R4
 	MOVD R4, 4504(R3)
-	MOVD $·genPyStrIsidentifier(SB), R4
+	MOVD $·genPyStrIsdigit(SB), R4
 	MOVD R4, 4512(R3)
-	MOVD $·genPyStrIslower(SB), R4
+	MOVD $·genPyStrIsidentifier(SB), R4
 	MOVD R4, 4520(R3)
-	MOVD $·genPyStrIsnumeric(SB), R4
+	MOVD $·genPyStrIslower(SB), R4
 	MOVD R4, 4528(R3)
-	MOVD $·genPyStrIsprintable(SB), R4
+	MOVD $·genPyStrIsnumeric(SB), R4
 	MOVD R4, 4536(R3)
-	MOVD $·genPyStrIsspace(SB), R4
+	MOVD $·genPyStrIsprintable(SB), R4
 	MOVD R4, 4544(R3)
-	MOVD $·genPyStrIstitle(SB), R4
+	MOVD $·genPyStrIsspace(SB), R4
 	MOVD R4, 4552(R3)
-	MOVD $·genPyStrIsupper(SB), R4
+	MOVD $·genPyStrIstitle(SB), R4
 	MOVD R4, 4560(R3)
-	MOVD $·genPyStrJoin(SB), R4
+	MOVD $·genPyStrIsupper(SB), R4
 	MOVD R4, 4568(R3)
-	MOVD $·genPyStrLStrip(SB), R4
+	MOVD $·genPyStrJoin(SB), R4
 	MOVD R4, 4576(R3)
-	MOVD $·genPyStrLjust(SB), R4
+	MOVD $·genPyStrLStrip(SB), R4
 	MOVD R4, 4584(R3)
-	MOVD $·genPyStrLower(SB), R4
+	MOVD $·genPyStrLjust(SB), R4
 	MOVD R4, 4592(R3)
-	MOVD $·genPyStrPartition(SB), R4
+	MOVD $·genPyStrLower(SB), R4
 	MOVD R4, 4600(R3)
-	MOVD $·genPyStrRFind(SB), R4
+	MOVD $·genPyStrPartition(SB), R4
 	MOVD R4, 4608(R3)
-	MOVD $·genPyStrRIndex(SB), R4
+	MOVD $·genPyStrRFind(SB), R4
 	MOVD R4, 4616(R3)
-	MOVD $·genPyStrRPartition(SB), R4
+	MOVD $·genPyStrRIndex(SB), R4
 	MOVD R4, 4624(R3)
-	MOVD $·genPyStrRSplit(SB), R4
+	MOVD $·genPyStrRPartition(SB), R4
 	MOVD R4, 4632(R3)
-	MOVD $·genPyStrRStrip(SB), R4
+	MOVD $·genPyStrRSplit(SB), R4
 	MOVD R4, 4640(R3)
-	MOVD $·genPyStrRemoveprefix(SB), R4
+	MOVD $·genPyStrRStrip(SB), R4
 	MOVD R4, 4648(R3)
-	MOVD $·genPyStrRemovesuffix(SB), R4
+	MOVD $·genPyStrRemoveprefix(SB), R4
 	MOVD R4, 4656(R3)
-	MOVD $·genPyStrReplace(SB), R4
+	MOVD $·genPyStrRemovesuffix(SB), R4
 	MOVD R4, 4664(R3)
-	MOVD $·genPyStrRjust(SB), R4
+	MOVD $·genPyStrReplace(SB), R4
 	MOVD R4, 4672(R3)
-	MOVD $·genPyStrSplit(SB), R4
+	MOVD $·genPyStrRjust(SB), R4
 	MOVD R4, 4680(R3)
-	MOVD $·genPyStrStartswith(SB), R4
+	MOVD $·genPyStrSplit(SB), R4
 	MOVD R4, 4688(R3)
-	MOVD $·genPyStrStrip(SB), R4
+	MOVD $·genPyStrStartswith(SB), R4
 	MOVD R4, 4696(R3)
-	MOVD $·genPyStrSubscr(SB), R4
+	MOVD $·genPyStrStrip(SB), R4
 	MOVD R4, 4704(R3)
-	MOVD $·genPyStrSwapcase(SB), R4
+	MOVD $·genPyStrSubscr(SB), R4
 	MOVD R4, 4712(R3)
-	MOVD $·genPyStrTitle(SB), R4
+	MOVD $·genPyStrSwapcase(SB), R4
 	MOVD R4, 4720(R3)
-	MOVD $·genPyStrUpper(SB), R4
+	MOVD $·genPyStrTitle(SB), R4
 	MOVD R4, 4728(R3)
-	MOVD $·genPyStrZfill(SB), R4
+	MOVD $·genPyStrUpper(SB), R4
 	MOVD R4, 4736(R3)
-	MOVD $·genPySum(SB), R4
+	MOVD $·genPyStrZfill(SB), R4
 	MOVD R4, 4744(R3)
-	MOVD $·genPyTruth(SB), R4
+	MOVD $·genPySum(SB), R4
 	MOVD R4, 4752(R3)
-	MOVD $·genPyTupleCount(SB), R4
+	MOVD $·genPyTruth(SB), R4
 	MOVD R4, 4760(R3)
-	MOVD $·genPyTupleIndex(SB), R4
+	MOVD $·genPyTupleCount(SB), R4
 	MOVD R4, 4768(R3)
-	MOVD $·genPyType(SB), R4
+	MOVD $·genPyTupleIndex(SB), R4
 	MOVD R4, 4776(R3)
+	MOVD $·genPyType(SB), R4
+	MOVD R4, 4784(R3)
 	RET
 
 // ArrayAt: 1060 bytes.
@@ -1470,7 +1472,7 @@ TEXT ·genArrayAt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferByteLength: 240 bytes.
+// ArrayBufferByteLength: 244 bytes.
 TEXT ·genArrayBufferByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -1528,12 +1530,13 @@ TEXT ·genArrayBufferByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferDetached: 200 bytes.
+// ArrayBufferDetached: 204 bytes.
 TEXT ·genArrayBufferDetached(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -1581,12 +1584,13 @@ TEXT ·genArrayBufferDetached(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferImmutable: 200 bytes.
+// ArrayBufferImmutable: 204 bytes.
 TEXT ·genArrayBufferImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -1634,6 +1638,7 @@ TEXT ·genArrayBufferImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -1692,7 +1697,7 @@ TEXT ·genArrayBufferIsView(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005c4
 	WORD $0xd61f0220
 
-// ArrayBufferMaxByteLength: 288 bytes.
+// ArrayBufferMaxByteLength: 292 bytes.
 TEXT ·genArrayBufferMaxByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -1762,12 +1767,13 @@ TEXT ·genArrayBufferMaxByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferResizable: 200 bytes.
+// ArrayBufferResizable: 204 bytes.
 TEXT ·genArrayBufferResizable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -1815,12 +1821,13 @@ TEXT ·genArrayBufferResizable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferResize: 928 bytes.
+// ArrayBufferResize: 932 bytes.
 TEXT ·genArrayBufferResize(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -2050,12 +2057,13 @@ TEXT ·genArrayBufferResize(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005df
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferSlice: 1952 bytes.
+// ArrayBufferSlice: 1956 bytes.
 TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -2541,12 +2549,13 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferSliceToImmutable: 1592 bytes.
+// ArrayBufferSliceToImmutable: 1596 bytes.
 TEXT ·genArrayBufferSliceToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -2942,12 +2951,13 @@ TEXT ·genArrayBufferSliceToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferTransfer: 1456 bytes.
+// ArrayBufferTransfer: 1460 bytes.
 TEXT ·genArrayBufferTransfer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -3309,12 +3319,13 @@ TEXT ·genArrayBufferTransfer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferTransferToFixedLength: 1240 bytes.
+// ArrayBufferTransferToFixedLength: 1244 bytes.
 TEXT ·genArrayBufferTransferToFixedLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -3622,12 +3633,13 @@ TEXT ·genArrayBufferTransferToFixedLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayBufferTransferToImmutable: 1240 bytes.
+// ArrayBufferTransferToImmutable: 1244 bytes.
 TEXT ·genArrayBufferTransferToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -3935,6 +3947,7 @@ TEXT ·genArrayBufferTransferToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -16402,7 +16415,7 @@ TEXT ·genArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsAdd: 3064 bytes.
+// AtomicsAdd: 3088 bytes.
 TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -16464,12 +16477,9 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4005884
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -16488,7 +16498,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40054c5
+	WORD $0xb4005505
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -16569,11 +16579,11 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5004a0a
+	WORD $0xb5004a4a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb50048ea
+	WORD $0xb500492a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -17151,6 +17161,13 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -17161,6 +17178,8 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -17171,7 +17190,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsAnd: 3064 bytes.
+// AtomicsAnd: 3088 bytes.
 TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -17233,12 +17252,9 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4005884
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -17257,7 +17273,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40054c5
+	WORD $0xb4005505
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -17338,11 +17354,11 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5004a0a
+	WORD $0xb5004a4a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb50048ea
+	WORD $0xb500492a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -17920,6 +17936,13 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -17930,6 +17953,8 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -17940,7 +17965,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsCompareExchange: 3944 bytes.
+// AtomicsCompareExchange: 3972 bytes.
 TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd29
 	WORD $0xd29fffef
@@ -18005,17 +18030,15 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000089
-	WORD $0xf9401064
-	WORD $0xf9401465
-	WORD $0x14000003
-	WORD $0xd2800005
-	WORD $0xd2800064
-	WORD $0xf100189f
-	WORD $0x54000060
-	WORD $0xf1001c9f
-	WORD $0x540001a1
-	WORD $0x2a0503e4
+	WORD $0xb40073c9
+	WORD $0xf940106c
+	WORD $0xf100199f
+	WORD $0x54000080
+	WORD $0xf940106c
+	WORD $0xf1001d9f
+	WORD $0x540001c1
+	WORD $0xf940146c
+	WORD $0x2a0c03e4
 	WORD $0x8b04002e
 	WORD $0xb94019c4
 	WORD $0x38646825
@@ -18028,7 +18051,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xaa0403e5
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb4007005
+	WORD $0xb4007045
 	WORD $0x8b05002e
 	WORD $0xb94015c4
 	WORD $0xb94009cc
@@ -18122,12 +18145,12 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd2800026
-	WORD $0xb50063a6
+	WORD $0xb50063e6
 	WORD $0x9e66000c
 	WORD $0x8b0c002e
 	WORD $0xb9400dc6
 	WORD $0x927d00c6
-	WORD $0xb5006266
+	WORD $0xb50062a6
 	WORD $0xf100049f
 	WORD $0x540000e9
 	WORD $0xf1000c9f
@@ -18910,6 +18933,13 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd280002f
+	WORD $0xf2c0002f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
 	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -18920,6 +18950,8 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd280002f
 	WORD $0xf2c0002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -18929,7 +18961,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsExchange: 3032 bytes.
+// AtomicsExchange: 3056 bytes.
 TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -18991,12 +19023,9 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4005784
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -19015,7 +19044,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40053c5
+	WORD $0xb4005405
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -19096,11 +19125,11 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb500490a
+	WORD $0xb500494a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb50047ea
+	WORD $0xb500482a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -19670,6 +19699,13 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -19680,6 +19716,8 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -19851,7 +19889,7 @@ TEXT ·genAtomicsIsLockFree(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005df
 	WORD $0xd61f0220
 
-// AtomicsLoad: 2108 bytes.
+// AtomicsLoad: 2132 bytes.
 TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -19913,12 +19951,9 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4003aa4
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -19937,7 +19972,7 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40036e5
+	WORD $0xb4003725
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -20018,7 +20053,7 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5002c2a
+	WORD $0xb5002c6a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -20366,11 +20401,20 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -20381,7 +20425,7 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsOr: 3064 bytes.
+// AtomicsOr: 3088 bytes.
 TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -20443,12 +20487,9 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4005884
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -20467,7 +20508,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40054c5
+	WORD $0xb4005505
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -20548,11 +20589,11 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5004a0a
+	WORD $0xb5004a4a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb50048ea
+	WORD $0xb500492a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -21130,6 +21171,13 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -21140,6 +21188,8 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -21243,7 +21293,7 @@ TEXT ·genAtomicsPause(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsStore: 2192 bytes.
+// AtomicsStore: 2216 bytes.
 TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -21305,12 +21355,9 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4003d44
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -21329,7 +21376,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb4003985
+	WORD $0xb40039c5
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -21410,11 +21457,11 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5002eca
+	WORD $0xb5002f0a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb5002daa
+	WORD $0xb5002dea
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -21774,6 +21821,13 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -21784,6 +21838,8 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -21794,7 +21850,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsSub: 3064 bytes.
+// AtomicsSub: 3088 bytes.
 TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -21856,12 +21912,9 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4005884
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -21880,7 +21933,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40054c5
+	WORD $0xb4005505
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -21961,11 +22014,11 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5004a0a
+	WORD $0xb5004a4a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb50048ea
+	WORD $0xb500492a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -22543,6 +22596,13 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -22553,6 +22613,8 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -22563,7 +22625,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// AtomicsXor: 3064 bytes.
+// AtomicsXor: 3088 bytes.
 TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -22625,12 +22687,9 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb4000084
+	WORD $0xb4005884
 	WORD $0xf9401065
 	WORD $0xf9401466
-	WORD $0x14000003
-	WORD $0xd2800006
-	WORD $0xd2800065
 	WORD $0xf10018bf
 	WORD $0x54000060
 	WORD $0xf1001cbf
@@ -22649,7 +22708,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb40054c5
+	WORD $0xb4005505
 	WORD $0x8b05002e
 	WORD $0xb94015c6
 	WORD $0xb94009c7
@@ -22730,11 +22789,11 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd280002a
-	WORD $0xb5004a0a
+	WORD $0xb5004a4a
 	WORD $0x8b08002e
 	WORD $0xb9400dca
 	WORD $0x927d014a
-	WORD $0xb50048ea
+	WORD $0xb500492a
 	WORD $0xf10004df
 	WORD $0x540000e9
 	WORD $0xf1000cdf
@@ -23312,6 +23371,13 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xf2c00024
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xd2800024
 	WORD $0xf2c00064
 	WORD $0xf9008024
@@ -23322,6 +23388,8 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900842f
 	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
@@ -28760,7 +28828,7 @@ TEXT ·genBooleanValueOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewBuffer: 200 bytes.
+// DataViewBuffer: 204 bytes.
 TEXT ·genDataViewBuffer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -28808,12 +28876,13 @@ TEXT ·genDataViewBuffer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewByteLength: 528 bytes.
+// DataViewByteLength: 532 bytes.
 TEXT ·genDataViewByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -28943,12 +29012,13 @@ TEXT ·genDataViewByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewByteOffset: 524 bytes.
+// DataViewByteOffset: 528 bytes.
 TEXT ·genDataViewByteOffset(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -29077,12 +29147,13 @@ TEXT ·genDataViewByteOffset(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetBigInt64: 1548 bytes.
+// DataViewGetBigInt64: 1552 bytes.
 TEXT ·genDataViewGetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -29301,7 +29372,7 @@ TEXT ·genDataViewGetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29453,7 +29524,7 @@ TEXT ·genDataViewGetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29467,12 +29538,13 @@ TEXT ·genDataViewGetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetBigUint64: 1516 bytes.
+// DataViewGetBigUint64: 1520 bytes.
 TEXT ·genDataViewGetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -29691,7 +29763,7 @@ TEXT ·genDataViewGetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29835,7 +29907,7 @@ TEXT ·genDataViewGetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29849,12 +29921,13 @@ TEXT ·genDataViewGetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetFloat16: 1188 bytes.
+// DataViewGetFloat16: 1192 bytes.
 TEXT ·genDataViewGetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -30073,7 +30146,7 @@ TEXT ·genDataViewGetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30135,7 +30208,7 @@ TEXT ·genDataViewGetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30149,12 +30222,13 @@ TEXT ·genDataViewGetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetFloat32: 1220 bytes.
+// DataViewGetFloat32: 1224 bytes.
 TEXT ·genDataViewGetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -30373,7 +30447,7 @@ TEXT ·genDataViewGetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30443,7 +30517,7 @@ TEXT ·genDataViewGetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30457,12 +30531,13 @@ TEXT ·genDataViewGetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetFloat64: 1180 bytes.
+// DataViewGetFloat64: 1184 bytes.
 TEXT ·genDataViewGetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -30681,7 +30756,7 @@ TEXT ·genDataViewGetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30741,7 +30816,7 @@ TEXT ·genDataViewGetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30755,12 +30830,13 @@ TEXT ·genDataViewGetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetInt16: 1100 bytes.
+// DataViewGetInt16: 1104 bytes.
 TEXT ·genDataViewGetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -30979,7 +31055,7 @@ TEXT ·genDataViewGetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31019,7 +31095,7 @@ TEXT ·genDataViewGetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31033,12 +31109,13 @@ TEXT ·genDataViewGetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetInt32: 1124 bytes.
+// DataViewGetInt32: 1128 bytes.
 TEXT ·genDataViewGetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -31257,7 +31334,7 @@ TEXT ·genDataViewGetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31303,7 +31380,7 @@ TEXT ·genDataViewGetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31317,12 +31394,13 @@ TEXT ·genDataViewGetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetInt8: 804 bytes.
+// DataViewGetInt8: 808 bytes.
 TEXT ·genDataViewGetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -31472,7 +31550,7 @@ TEXT ·genDataViewGetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb070105
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31507,7 +31585,7 @@ TEXT ·genDataViewGetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31521,12 +31599,13 @@ TEXT ·genDataViewGetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetUint16: 1092 bytes.
+// DataViewGetUint16: 1096 bytes.
 TEXT ·genDataViewGetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -31745,7 +31824,7 @@ TEXT ·genDataViewGetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31783,7 +31862,7 @@ TEXT ·genDataViewGetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31797,12 +31876,13 @@ TEXT ·genDataViewGetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetUint32: 1116 bytes.
+// DataViewGetUint32: 1120 bytes.
 TEXT ·genDataViewGetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -32021,7 +32101,7 @@ TEXT ·genDataViewGetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400e5
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32065,7 +32145,7 @@ TEXT ·genDataViewGetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32079,12 +32159,13 @@ TEXT ·genDataViewGetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewGetUint8: 796 bytes.
+// DataViewGetUint8: 800 bytes.
 TEXT ·genDataViewGetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -32234,7 +32315,7 @@ TEXT ·genDataViewGetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb070105
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32267,7 +32348,7 @@ TEXT ·genDataViewGetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00064
+	WORD $0xf2c00044
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32281,12 +32362,13 @@ TEXT ·genDataViewGetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetBigInt64: 1448 bytes.
+// DataViewSetBigInt64: 1452 bytes.
 TEXT ·genDataViewSetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd26
 	WORD $0xd29fffef
@@ -32546,7 +32628,7 @@ TEXT ·genDataViewSetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0500cb
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32608,7 +32690,7 @@ TEXT ·genDataViewSetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32646,12 +32728,13 @@ TEXT ·genDataViewSetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetBigUint64: 1448 bytes.
+// DataViewSetBigUint64: 1452 bytes.
 TEXT ·genDataViewSetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd26
 	WORD $0xd29fffef
@@ -32911,7 +32994,7 @@ TEXT ·genDataViewSetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0500cb
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32973,7 +33056,7 @@ TEXT ·genDataViewSetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -33011,12 +33094,13 @@ TEXT ·genDataViewSetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetFloat16: 2232 bytes.
+// DataViewSetFloat16: 2236 bytes.
 TEXT ·genDataViewSetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd25
 	WORD $0xd29fffef
@@ -33515,7 +33599,7 @@ TEXT ·genDataViewSetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400aa
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -33553,7 +33637,7 @@ TEXT ·genDataViewSetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -33572,12 +33656,13 @@ TEXT ·genDataViewSetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetFloat32: 2072 bytes.
+// DataViewSetFloat32: 2076 bytes.
 TEXT ·genDataViewSetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd25
 	WORD $0xd29fffef
@@ -34028,7 +34113,7 @@ TEXT ·genDataViewSetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb05010a
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34074,7 +34159,7 @@ TEXT ·genDataViewSetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34093,12 +34178,13 @@ TEXT ·genDataViewSetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetFloat64: 1340 bytes.
+// DataViewSetFloat64: 1344 bytes.
 TEXT ·genDataViewSetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd25
 	WORD $0xd29fffef
@@ -34350,7 +34436,7 @@ TEXT ·genDataViewSetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb05010b
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34412,7 +34498,7 @@ TEXT ·genDataViewSetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34431,12 +34517,13 @@ TEXT ·genDataViewSetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetInt16: 1440 bytes.
+// DataViewSetInt16: 1444 bytes.
 TEXT ·genDataViewSetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -34737,7 +34824,7 @@ TEXT ·genDataViewSetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400ea
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34775,7 +34862,7 @@ TEXT ·genDataViewSetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34794,12 +34881,13 @@ TEXT ·genDataViewSetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetInt32: 1480 bytes.
+// DataViewSetInt32: 1484 bytes.
 TEXT ·genDataViewSetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd25
 	WORD $0xd29fffef
@@ -35102,7 +35190,7 @@ TEXT ·genDataViewSetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb05010a
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35148,7 +35236,7 @@ TEXT ·genDataViewSetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35167,12 +35255,13 @@ TEXT ·genDataViewSetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetInt8: 1080 bytes.
+// DataViewSetInt8: 1084 bytes.
 TEXT ·genDataViewSetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -35389,7 +35478,7 @@ TEXT ·genDataViewSetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb070125
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00084
+	WORD $0xf2c00064
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35421,7 +35510,7 @@ TEXT ·genDataViewSetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00084
+	WORD $0xf2c00064
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35440,12 +35529,13 @@ TEXT ·genDataViewSetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetUint16: 1440 bytes.
+// DataViewSetUint16: 1444 bytes.
 TEXT ·genDataViewSetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -35746,7 +35836,7 @@ TEXT ·genDataViewSetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb0400ea
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35784,7 +35874,7 @@ TEXT ·genDataViewSetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35803,12 +35893,13 @@ TEXT ·genDataViewSetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetUint32: 1480 bytes.
+// DataViewSetUint32: 1484 bytes.
 TEXT ·genDataViewSetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd25
 	WORD $0xd29fffef
@@ -36111,7 +36202,7 @@ TEXT ·genDataViewSetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb05010a
 	WORD $0x14000009
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36157,7 +36248,7 @@ TEXT ·genDataViewSetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36176,12 +36267,13 @@ TEXT ·genDataViewSetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DataViewSetUint8: 1080 bytes.
+// DataViewSetUint8: 1084 bytes.
 TEXT ·genDataViewSetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -36398,7 +36490,7 @@ TEXT ·genDataViewSetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xcb070125
 	WORD $0x1400000a
 	WORD $0xd2800024
-	WORD $0xf2c00084
+	WORD $0xf2c00064
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36430,7 +36522,7 @@ TEXT ·genDataViewSetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
-	WORD $0xf2c00084
+	WORD $0xf2c00064
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36449,6 +36541,7 @@ TEXT ·genDataViewSetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -37252,7 +37345,7 @@ TEXT ·genDateGetUTCSeconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetTime: 688 bytes.
+// DateSetTime: 692 bytes.
 TEXT ·genDateSetTime(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -37422,12 +37515,13 @@ TEXT ·genDateSetTime(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCDate: 1864 bytes.
+// DateSetUTCDate: 1868 bytes.
 TEXT ·genDateSetUTCDate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -37891,12 +37985,13 @@ TEXT ·genDateSetUTCDate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCFullYear: 2284 bytes.
+// DateSetUTCFullYear: 2288 bytes.
 TEXT ·genDateSetUTCFullYear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -38465,12 +38560,13 @@ TEXT ·genDateSetUTCFullYear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c6
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCHours: 2556 bytes.
+// DateSetUTCHours: 2560 bytes.
 TEXT ·genDateSetUTCHours(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -39107,12 +39203,13 @@ TEXT ·genDateSetUTCHours(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCMilliseconds: 1756 bytes.
+// DateSetUTCMilliseconds: 1760 bytes.
 TEXT ·genDateSetUTCMilliseconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -39549,12 +39646,13 @@ TEXT ·genDateSetUTCMilliseconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCMinutes: 2276 bytes.
+// DateSetUTCMinutes: 2280 bytes.
 TEXT ·genDateSetUTCMinutes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -40121,12 +40219,13 @@ TEXT ·genDateSetUTCMinutes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCMonth: 2180 bytes.
+// DateSetUTCMonth: 2184 bytes.
 TEXT ·genDateSetUTCMonth(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -40669,12 +40768,13 @@ TEXT ·genDateSetUTCMonth(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateSetUTCSeconds: 2020 bytes.
+// DateSetUTCSeconds: 2024 bytes.
 TEXT ·genDateSetUTCSeconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -41177,12 +41277,13 @@ TEXT ·genDateSetUTCSeconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateToISOString: 1596 bytes.
+// DateToISOString: 1600 bytes.
 TEXT ·genDateToISOString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -41579,12 +41680,13 @@ TEXT ·genDateToISOString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// DateToUTCString: 2272 bytes.
+// DateToUTCString: 2276 bytes.
 TEXT ·genDateToUTCString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -42150,6 +42252,7 @@ TEXT ·genDateToUTCString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -43444,7 +43547,7 @@ TEXT ·genErrorIsError(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005df
 	WORD $0xd61f0220
 
-// ErrorPrototypeToString: 3948 bytes.
+// ErrorPrototypeToString: 3952 bytes.
 TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -44429,6 +44532,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd1006084
 	WORD $0x910004c6
 	WORD $0x17fffd11
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -60510,7 +60614,7 @@ TEXT ·genJSONStringifyString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// MapClear: 272 bytes.
+// MapClear: 280 bytes.
 TEXT ·genMapClear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -60525,7 +60629,7 @@ TEXT ·genMapClear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400064
 	WORD $0xf9400465
 	WORD $0xf100189f
-	WORD $0x54000661
+	WORD $0x54000681
 	WORD $0x8b05002e
 	WORD $0xb94019c4
 	WORD $0x38646825
@@ -60572,16 +60676,18 @@ TEXT ·genMapClear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x910080c6
 	WORD $0xd10004e7
 	WORD $0x17ffffe2
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// MapDelete: 1336 bytes.
+// MapDelete: 1344 bytes.
 TEXT ·genMapDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -60597,7 +60703,7 @@ TEXT ·genMapDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x54002781
+	WORD $0x540027a1
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -60909,16 +61015,18 @@ TEXT ·genMapDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffd2
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// MapGet: 1296 bytes.
+// MapGet: 1304 bytes.
 TEXT ·genMapGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -60934,7 +61042,7 @@ TEXT ·genMapGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x54002641
+	WORD $0x54002661
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -61236,16 +61344,18 @@ TEXT ·genMapGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffdc
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// MapGetOrInsert: 1864 bytes.
+// MapGetOrInsert: 1872 bytes.
 TEXT ·genMapGetOrInsert(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -61260,7 +61370,7 @@ TEXT ·genMapGetOrInsert(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940b824
 	WORD $0xf940006c
 	WORD $0xf100199f
-	WORD $0x54003821
+	WORD $0x54003841
 	WORD $0xf940046c
 	WORD $0x8b0c002e
 	WORD $0xb94019c9
@@ -61705,16 +61815,18 @@ TEXT ·genMapGetOrInsert(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b0400c4
 	WORD $0xb8646824
 	WORD $0x17ffff7a
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// MapHas: 1284 bytes.
+// MapHas: 1292 bytes.
 TEXT ·genMapHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -61730,7 +61842,7 @@ TEXT ·genMapHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x540025e1
+	WORD $0x54002601
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -62029,10 +62141,12 @@ TEXT ·genMapHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffdf
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -63099,7 +63213,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// MapSet: 2036 bytes.
+// MapSet: 2044 bytes.
 TEXT ·genMapSet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -63114,7 +63228,7 @@ TEXT ·genMapSet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940b824
 	WORD $0xf940006c
 	WORD $0xf100199f
-	WORD $0x54003d81
+	WORD $0x54003da1
 	WORD $0xf940046c
 	WORD $0x8b0c002e
 	WORD $0xb94019c9
@@ -63602,10 +63716,12 @@ TEXT ·genMapSet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b0400c4
 	WORD $0xb8646824
 	WORD $0x17ffff4f
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -146762,7 +146878,7 @@ TEXT ·genReturnThis(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005c5
 	WORD $0xd61f0220
 
-// SetAdd: 1752 bytes.
+// SetAdd: 1760 bytes.
 TEXT ·genSetAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -146777,7 +146893,7 @@ TEXT ·genSetAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940b824
 	WORD $0xf940006c
 	WORD $0xf100199f
-	WORD $0x540034a1
+	WORD $0x540034c1
 	WORD $0xf940046c
 	WORD $0x8b0c002e
 	WORD $0xb94019c9
@@ -147194,16 +147310,18 @@ TEXT ·genSetAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b0400c4
 	WORD $0xb8646824
 	WORD $0x17ffff81
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// SetClear: 260 bytes.
+// SetClear: 268 bytes.
 TEXT ·genSetClear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -147218,7 +147336,7 @@ TEXT ·genSetClear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400064
 	WORD $0xf9400465
 	WORD $0xf100189f
-	WORD $0x54000601
+	WORD $0x54000621
 	WORD $0x8b05002e
 	WORD $0xb94019c4
 	WORD $0x38646825
@@ -147262,16 +147380,18 @@ TEXT ·genSetClear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x910040c6
 	WORD $0xd10004e7
 	WORD $0x17ffffe5
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// SetDelete: 1324 bytes.
+// SetDelete: 1332 bytes.
 TEXT ·genSetDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -147287,7 +147407,7 @@ TEXT ·genSetDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x54002721
+	WORD $0x54002741
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -147596,16 +147716,18 @@ TEXT ·genSetDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffd5
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// SetHas: 1284 bytes.
+// SetHas: 1292 bytes.
 TEXT ·genSetHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -147621,7 +147743,7 @@ TEXT ·genSetHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x540025e1
+	WORD $0x54002601
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -147920,10 +148042,12 @@ TEXT ·genSetHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffdf
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -148979,7 +149103,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// SharedArrayBufferGrowable: 200 bytes.
+// SharedArrayBufferGrowable: 204 bytes.
 TEXT ·genSharedArrayBufferGrowable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -149027,12 +149151,13 @@ TEXT ·genSharedArrayBufferGrowable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// SharedArrayBufferMaxByteLength: 376 bytes.
+// SharedArrayBufferMaxByteLength: 380 bytes.
 TEXT ·genSharedArrayBufferMaxByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -149124,6 +149249,7 @@ TEXT ·genSharedArrayBufferMaxByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -207203,6 +207329,64 @@ TEXT ·genSymbolKeyFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005c4
 	WORD $0xd61f0220
 
+// SymbolToPrimitive: 220 bytes.
+TEXT ·genSymbolToPrimitive(SB), NOSPLIT|NOFRAME, $0-0
+	WORD $0xd360bd24
+	WORD $0xd29fffe5
+	WORD $0xeb05009f
+	WORD $0x540000e1
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffe5
+	WORD $0xf2bfffe5
+	WORD $0xeb05009f
+	WORD $0x54000021
+	WORD $0xf9400064
+	WORD $0xf9400465
+	WORD $0xf100249f
+	WORD $0x54000061
+	WORD $0xaa0503e6
+	WORD $0x14000002
+	WORD $0xd2800006
+	WORD $0xf100189f
+	WORD $0x54000060
+	WORD $0xf1001c9f
+	WORD $0x540001c1
+	WORD $0xd29fffe4
+	WORD $0xf2bfffe4
+	WORD $0x2a0503e4
+	WORD $0x8b04002e
+	WORD $0xb94019c4
+	WORD $0x38646825
+	WORD $0xb40000a4
+	WORD $0xf10020bf
+	WORD $0x54000080
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xb4000104
+	WORD $0x8b04002e
+	WORD $0xf94005c5
+	WORD $0xf10024bf
+	WORD $0x54000081
+	WORD $0x8b04002e
+	WORD $0xf94009c4
+	WORD $0xaa0403e6
+	WORD $0xb4000106
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd280012f
+	WORD $0xf90001cf
+	WORD $0xf90005c6
+	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+
 // SymbolToString: 628 bytes.
 TEXT ·genSymbolToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
@@ -207438,7 +207622,7 @@ TEXT ·genThrowTypeError(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayAt: 2440 bytes.
+// TypedArrayAt: 2444 bytes.
 TEXT ·genTypedArrayAt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -208046,12 +208230,13 @@ TEXT ·genTypedArrayAt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayBuffer: 176 bytes.
+// TypedArrayBuffer: 180 bytes.
 TEXT ·genTypedArrayBuffer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -208093,12 +208278,13 @@ TEXT ·genTypedArrayBuffer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001cf
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayByteLength: 544 bytes.
+// TypedArrayByteLength: 548 bytes.
 TEXT ·genTypedArrayByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -208232,12 +208418,13 @@ TEXT ·genTypedArrayByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayByteOffset: 576 bytes.
+// TypedArrayByteOffset: 580 bytes.
 TEXT ·genTypedArrayByteOffset(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -208379,6 +208566,7 @@ TEXT ·genTypedArrayByteOffset(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -218065,7 +218253,7 @@ TEXT ·genTypedArrayIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayJoin: 16380 bytes.
+// TypedArrayJoin: 16384 bytes.
 TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -222158,6 +222346,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -223333,7 +223522,7 @@ TEXT ·genTypedArrayLastIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayLength: 540 bytes.
+// TypedArrayLength: 544 bytes.
 TEXT ·genTypedArrayLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -223466,6 +223655,7 @@ TEXT ·genTypedArrayLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001df
 	WORD $0xf90005c4
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -233681,7 +233871,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c0002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233705,7 +233895,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArraySlice: 2352 bytes.
+// TypedArraySlice: 2356 bytes.
 TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd25
 	WORD $0xd29fffef
@@ -234291,6 +234481,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -234761,7 +234952,7 @@ TEXT ·genTypedArraySome(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArraySort: 34588 bytes.
+// TypedArraySort: 34592 bytes.
 TEXT ·genTypedArraySort(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -243406,12 +243597,13 @@ TEXT ·genTypedArraySort(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArraySubarray: 2240 bytes.
+// TypedArraySubarray: 2244 bytes.
 TEXT ·genTypedArraySubarray(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -243969,12 +244161,13 @@ TEXT ·genTypedArraySubarray(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayToReversed: 1560 bytes.
+// TypedArrayToReversed: 1564 bytes.
 TEXT ·genTypedArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -244362,12 +244555,13 @@ TEXT ·genTypedArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// TypedArrayToSorted: 31384 bytes.
+// TypedArrayToSorted: 31388 bytes.
 TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -252211,6 +252405,7 @@ TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -258256,7 +258451,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// Uint8ArrayFromBase64: 5916 bytes.
+// Uint8ArrayFromBase64: 6052 bytes.
 TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -258340,13 +258535,13 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90001c4
 	WORD $0xf90005c5
 	WORD $0xd61f0220
-	WORD $0xb400ae25
+	WORD $0xb400b265
 	WORD $0xf940106c
 	WORD $0xf100099f
-	WORD $0x5400ad41
+	WORD $0x5400b181
 	WORD $0xf940106c
 	WORD $0xf100099f
-	WORD $0x5400abe1
+	WORD $0x5400b021
 	WORD $0xf940146c
 	WORD $0x2a0c03e4
 	WORD $0x38646826
@@ -258369,12 +258564,12 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b04002e
 	WORD $0x394009c6
 	WORD $0x924004c6
-	WORD $0xb400a806
+	WORD $0xb400ac46
 	WORD $0x8b04002e
 	WORD $0x394009c6
 	WORD $0x924004c6
 	WORD $0xf10004df
-	WORD $0x5400a4a1
+	WORD $0x5400a8e1
 	WORD $0x91004086
 	WORD $0x8b04002e
 	WORD $0xb94009c4
@@ -258429,9 +258624,9 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9240010c
 	WORD $0xf900c42c
 	WORD $0xd342fd05
-	WORD $0x924004aa
+	WORD $0x924004a9
 	WORD $0xb940a025
-	WORD $0xb5009d05
+	WORD $0xb500a145
 	WORD $0xf940c42c
 	WORD $0xd37ff985
 	WORD $0x9100acab
@@ -258446,17 +258641,17 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280000c
 	WORD $0x9e670181
 	WORD $0xd2800008
-	WORD $0xd2800009
+	WORD $0xd280000a
 	WORD $0xd2800007
 	WORD $0xb940a02c
 	WORD $0x9e670182
 	WORD $0x9e66004c
-	WORD $0xb500392c
+	WORD $0xb500396c
 	WORD $0x9e6700a6
 	WORD $0xd280000c
 	WORD $0x9e670185
 	WORD $0x910010e5
-	WORD $0x91000d2c
+	WORD $0x91000d4c
 	WORD $0x9e670182
 	WORD $0xb50016a8
 	WORD $0xeb0400bf
@@ -258638,7 +258833,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e66004c
 	WORD $0xaa050185
 	WORD $0xf10100bf
-	WORD $0x540020e3
+	WORD $0x54002123
 	WORD $0xeb0400ff
 	WORD $0x540002e2
 	WORD $0x92403ce5
@@ -258666,21 +258861,21 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xeb0400ff
 	WORD $0x54000521
 	WORD $0xb4000488
-	WORD $0xf100095f
+	WORD $0xf100093f
 	WORD $0x54000061
 	WORD $0xd2800007
 	WORD $0x14000002
 	WORD $0xd2800027
-	WORD $0xf100055f
+	WORD $0xf100053f
 	WORD $0x54000081
-	WORD $0xd2800025
+	WORD $0xd2800045
 	WORD $0xd2800007
 	WORD $0x14000002
 	WORD $0xd2800005
-	WORD $0xb500028a
+	WORD $0xb5000289
 	WORD $0xf100051f
 	WORD $0x54000081
-	WORD $0xd2800025
+	WORD $0xd2800045
 	WORD $0xd2800007
 	WORD $0x1400000f
 	WORD $0x9e66002c
@@ -258689,31 +258884,31 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x1400000b
 	WORD $0xf100111f
 	WORD $0x54000041
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0xf1000d1f
 	WORD $0x54000041
-	WORD $0x91000929
+	WORD $0x9100094a
 	WORD $0xf100091f
 	WORD $0x54000061
-	WORD $0x91000528
-	WORD $0xaa0803e9
+	WORD $0x91000548
+	WORD $0xaa0803ea
 	WORD $0xaa0703ed
 	WORD $0xaa0503e7
 	WORD $0xaa0d03e5
 	WORD $0x14000003
 	WORD $0xd2800007
 	WORD $0xd2800025
-	WORD $0xb5001585
-	WORD $0x140000ab
+	WORD $0xb50015c5
+	WORD $0x140000ad
 	WORD $0x8b0700c5
 	WORD $0x38656825
 	WORD $0x910004e7
 	WORD $0xf100f4bf
-	WORD $0x54000cc1
+	WORD $0x54000d01
 	WORD $0xf100091f
 	WORD $0x54000062
 	WORD $0xd2800027
-	WORD $0x140000a2
+	WORD $0x140000a4
 	WORD $0xeb0400ff
 	WORD $0x540002e2
 	WORD $0x92403ce5
@@ -258739,14 +258934,16 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x910004e7
 	WORD $0x17ffffe9
 	WORD $0xf100091f
-	WORD $0x54000521
+	WORD $0x54000561
 	WORD $0xeb0400ff
-	WORD $0x54000101
-	WORD $0xf100095f
-	WORD $0x54000060
+	WORD $0x54000141
+	WORD $0xb5000069
 	WORD $0xd2800025
 	WORD $0x14000002
 	WORD $0xd2800005
+	WORD $0xf100053f
+	WORD $0x54000041
+	WORD $0xd2800045
 	WORD $0xaa0503e7
 	WORD $0x1400007f
 	WORD $0x8b0700c5
@@ -258790,10 +258987,10 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x54000061
 	WORD $0x9e66006c
 	WORD $0x92400d85
-	WORD $0xf100055f
+	WORD $0xf100053f
 	WORD $0x54000081
 	WORD $0xb4000065
-	WORD $0xd2800027
+	WORD $0xd2800067
 	WORD $0x14000051
 	WORD $0x9e66002c
 	WORD $0xb400006c
@@ -258801,14 +258998,14 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x1400004d
 	WORD $0xf100111f
 	WORD $0x54000041
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0xf1000d1f
 	WORD $0x54000041
-	WORD $0x91000929
+	WORD $0x9100094a
 	WORD $0xf100091f
 	WORD $0x54000061
-	WORD $0x91000525
-	WORD $0xaa0503e9
+	WORD $0x91000545
+	WORD $0xaa0503ea
 	WORD $0xd2800007
 	WORD $0x14000041
 	WORD $0xd10104ac
@@ -258852,7 +259049,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800027
 	WORD $0x14000019
 	WORD $0xd2e0040e
-	WORD $0xcb0901c5
+	WORD $0xcb0a01c5
 	WORD $0xb4000125
 	WORD $0xf10004bf
 	WORD $0x54000061
@@ -258876,38 +259073,38 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xb40000ac
 	WORD $0xd2800007
 	WORD $0xaa0703e5
-	WORD $0x9e670120
+	WORD $0x9e670140
 	WORD $0x14000026
 	WORD $0xf10010bf
 	WORD $0x54000041
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0xf1000cbf
 	WORD $0x54000041
-	WORD $0x91000929
+	WORD $0x9100094a
 	WORD $0xf10008bf
 	WORD $0x54000061
-	WORD $0x91000525
-	WORD $0xaa0503e9
+	WORD $0x91000545
+	WORD $0xaa0503ea
 	WORD $0xaa0703e5
 	WORD $0xd2800008
-	WORD $0x9e670122
-	WORD $0xd2800009
+	WORD $0x9e670142
+	WORD $0xd280000a
 	WORD $0x14000006
 	WORD $0xaa0503e8
 	WORD $0x9e6600c5
-	WORD $0xaa0903ed
-	WORD $0x9e660049
+	WORD $0xaa0a03ed
+	WORD $0x9e66004a
 	WORD $0x9e6701a2
-	WORD $0x9e670123
-	WORD $0x9e660049
-	WORD $0x17fffe3c
-	WORD $0x91000d29
+	WORD $0x9e670143
+	WORD $0x9e66004a
+	WORD $0x17fffe3a
+	WORD $0x91000d4a
 	WORD $0x910010e7
 	WORD $0x9e6600ac
 	WORD $0x91000585
 	WORD $0x9e6700e6
 	WORD $0x9e6700a5
-	WORD $0x17fffe3c
+	WORD $0x17fffe3a
 	WORD $0xd28000ef
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -258915,7 +259112,12 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800005
 	WORD $0xd280000c
 	WORD $0x9e670180
-	WORD $0xb5005fe5
+	WORD $0xf10004bf
+	WORD $0x540063c0
+	WORD $0xf10008bf
+	WORD $0x540062e0
+	WORD $0xf1000cbf
+	WORD $0x54006200
 	WORD $0xb940e025
 	WORD $0xd2800087
 	WORD $0x9101a0e7
@@ -258925,11 +259127,11 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e670182
 	WORD $0x9e66000c
 	WORD $0xd280002f
-	WORD $0x9b0f7d89
+	WORD $0x9b0f7d8a
 	WORD $0xd2a0020f
-	WORD $0xeb0f013f
+	WORD $0xeb0f015f
 	WORD $0x540003c9
-	WORD $0xd37ef544
+	WORD $0xd37ef524
 	WORD $0xf940c42c
 	WORD $0xaa040184
 	WORD $0x9e66000f
@@ -258958,7 +259160,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0x91006d25
+	WORD $0x91006d45
 	WORD $0x927df0ab
 	WORD $0x91024167
 	WORD $0xf9402c25
@@ -258967,7 +259169,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e670181
 	WORD $0x9e66002d
 	WORD $0xeb0d011f
-	WORD $0x540058c8
+	WORD $0x54005ae8
 	WORD $0x8b0700a7
 	WORD $0xf9002c27
 	WORD $0x9100e0a8
@@ -259012,8 +259214,8 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b0101ce
 	WORD $0xf90001df
 	WORD $0x8b08002e
-	WORD $0xf90005c9
-	WORD $0xb90011c9
+	WORD $0xf90005ca
+	WORD $0xb90011ca
 	WORD $0xf940cc2c
 	WORD $0xd280004f
 	WORD $0xf2c0070f
@@ -259071,17 +259273,17 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280000c
 	WORD $0x9e670183
 	WORD $0xd2800008
-	WORD $0xd2800009
+	WORD $0xd280000a
 	WORD $0xd2800007
 	WORD $0xb940a02c
 	WORD $0x9e670184
 	WORD $0x9e66008c
-	WORD $0xb50048cc
+	WORD $0xb500490c
 	WORD $0xf900c425
 	WORD $0xd280000c
 	WORD $0x9e670186
 	WORD $0x910010e5
-	WORD $0x91000d2c
+	WORD $0x91000d4c
 	WORD $0x9e670184
 	WORD $0xb5001728
 	WORD $0xeb0400bf
@@ -259267,7 +259469,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940c82d
 	WORD $0xaa0d00a5
 	WORD $0xf10100bf
-	WORD $0x54002b83
+	WORD $0x54002bc3
 	WORD $0xeb0400ff
 	WORD $0x540002e2
 	WORD $0x92403ce5
@@ -259295,21 +259497,21 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xeb0400ff
 	WORD $0x54000841
 	WORD $0xb40007a8
-	WORD $0xf100095f
+	WORD $0xf100093f
 	WORD $0x54000061
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800025
-	WORD $0xf100055f
+	WORD $0xf100053f
 	WORD $0x54000081
-	WORD $0xd2800024
+	WORD $0xd2800044
 	WORD $0xd2800005
 	WORD $0x14000002
 	WORD $0xd2800004
-	WORD $0xb50005aa
+	WORD $0xb50005a9
 	WORD $0xf100051f
 	WORD $0x54000081
-	WORD $0xd2800024
+	WORD $0xd2800044
 	WORD $0xd2800005
 	WORD $0x14000028
 	WORD $0x9e66006c
@@ -259320,36 +259522,36 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x540001e1
 	WORD $0x9e66000c
 	WORD $0xd350fd86
-	WORD $0x8b090167
+	WORD $0x8b0a0167
 	WORD $0x38276826
 	WORD $0x9e66000c
 	WORD $0xd348fd86
-	WORD $0x8b090167
+	WORD $0x8b0a0167
 	WORD $0x8b07002e
 	WORD $0x390005c6
-	WORD $0x8b090166
+	WORD $0x8b0a0166
 	WORD $0x9e66000d
 	WORD $0x8b06002e
 	WORD $0x390009cd
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0xf1000d1f
 	WORD $0x54000181
 	WORD $0x9e66000c
 	WORD $0xd34afd86
-	WORD $0x8b090167
+	WORD $0x8b0a0167
 	WORD $0x38276826
 	WORD $0x9e66000c
 	WORD $0xd342fd86
-	WORD $0x8b090167
+	WORD $0x8b0a0167
 	WORD $0x8b07002e
 	WORD $0x390005c6
-	WORD $0x91000926
-	WORD $0xaa0603e9
+	WORD $0x91000946
+	WORD $0xaa0603ea
 	WORD $0xf100091f
 	WORD $0x540000a1
 	WORD $0x9e66000c
 	WORD $0xd344fd86
-	WORD $0x8b090167
+	WORD $0x8b0a0167
 	WORD $0x38276826
 	WORD $0xaa0503ed
 	WORD $0xaa0403e5
@@ -259357,17 +259559,17 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800005
 	WORD $0xd2800024
-	WORD $0xb50018c4
-	WORD $0x140000c5
+	WORD $0xb5001904
+	WORD $0x140000c7
 	WORD $0x8b0700c5
 	WORD $0x38656825
 	WORD $0x910004e7
 	WORD $0xf100f4bf
-	WORD $0x54000fe1
+	WORD $0x54001021
 	WORD $0xf100091f
 	WORD $0x54000062
 	WORD $0xd2800025
-	WORD $0x140000bc
+	WORD $0x140000be
 	WORD $0xeb0400ff
 	WORD $0x540002e2
 	WORD $0x92403ce5
@@ -259393,14 +259595,16 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x910004e7
 	WORD $0x17ffffe9
 	WORD $0xf100091f
-	WORD $0x54000521
+	WORD $0x54000561
 	WORD $0xeb0400ff
-	WORD $0x54000101
-	WORD $0xf100095f
-	WORD $0x54000060
+	WORD $0x54000141
+	WORD $0xb5000069
 	WORD $0xd2800024
 	WORD $0x14000002
 	WORD $0xd2800004
+	WORD $0xf100053f
+	WORD $0x54000041
+	WORD $0xd2800044
 	WORD $0xaa0403e5
 	WORD $0x14000099
 	WORD $0x8b0700c5
@@ -259444,10 +259648,10 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x54000061
 	WORD $0x9e66000c
 	WORD $0x92400d84
-	WORD $0xf100055f
+	WORD $0xf100053f
 	WORD $0x54000081
 	WORD $0xb4000064
-	WORD $0xd2800025
+	WORD $0xd2800065
 	WORD $0x1400006b
 	WORD $0x9e66006c
 	WORD $0xb400006c
@@ -259457,36 +259661,36 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x540001e1
 	WORD $0x9e66000c
 	WORD $0xd350fd84
-	WORD $0x8b090165
+	WORD $0x8b0a0165
 	WORD $0x38256824
 	WORD $0x9e66000c
 	WORD $0xd348fd84
-	WORD $0x8b090165
+	WORD $0x8b0a0165
 	WORD $0x8b05002e
 	WORD $0x390005c4
-	WORD $0x8b090164
+	WORD $0x8b0a0164
 	WORD $0x9e66000d
 	WORD $0x8b04002e
 	WORD $0x390009cd
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0xf1000d1f
 	WORD $0x54000181
 	WORD $0x9e66000c
 	WORD $0xd34afd84
-	WORD $0x8b090165
+	WORD $0x8b0a0165
 	WORD $0x38256824
 	WORD $0x9e66000c
 	WORD $0xd342fd84
-	WORD $0x8b090165
+	WORD $0x8b0a0165
 	WORD $0x8b05002e
 	WORD $0x390005c4
-	WORD $0x91000924
-	WORD $0xaa0403e9
+	WORD $0x91000944
+	WORD $0xaa0403ea
 	WORD $0xf100091f
 	WORD $0x540000a1
 	WORD $0x9e66000c
 	WORD $0xd344fd84
-	WORD $0x8b090165
+	WORD $0x8b0a0165
 	WORD $0x38256824
 	WORD $0xd2800005
 	WORD $0x14000042
@@ -259532,7 +259736,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800025
 	WORD $0x14000019
 	WORD $0xd2e0040e
-	WORD $0xcb0901c5
+	WORD $0xcb0a01c5
 	WORD $0xb4000125
 	WORD $0xf10004bf
 	WORD $0x54000061
@@ -259561,61 +259765,61 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x54000261
 	WORD $0x9e66000c
 	WORD $0xd350fd88
-	WORD $0x8b09016c
+	WORD $0x8b0a016c
 	WORD $0x9e670184
 	WORD $0x9e66008c
 	WORD $0x382c6828
 	WORD $0x9e66000c
 	WORD $0xd348fd88
-	WORD $0x8b09016c
+	WORD $0x8b0a016c
 	WORD $0x9e670184
 	WORD $0x9e66008c
 	WORD $0x8b0c002e
 	WORD $0x390005c8
-	WORD $0x8b090168
+	WORD $0x8b0a0168
 	WORD $0x9e66000d
 	WORD $0x8b08002e
 	WORD $0x390009cd
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0xf1000cbf
 	WORD $0x540001e1
 	WORD $0x9e66000c
 	WORD $0xd34afd88
-	WORD $0x8b09016c
+	WORD $0x8b0a016c
 	WORD $0x9e670184
 	WORD $0x9e66008c
 	WORD $0x382c6828
 	WORD $0x9e66000c
 	WORD $0xd342fd88
-	WORD $0x8b09016c
+	WORD $0x8b0a016c
 	WORD $0x9e670184
 	WORD $0x9e66008c
 	WORD $0x8b0c002e
 	WORD $0x390005c8
-	WORD $0x91000929
+	WORD $0x9100094a
 	WORD $0xf10008bf
 	WORD $0x540000e1
 	WORD $0x9e66000c
 	WORD $0xd344fd85
-	WORD $0x8b090168
+	WORD $0x8b0a0168
 	WORD $0x38286825
-	WORD $0x91000525
-	WORD $0xaa0503e9
+	WORD $0x91000545
+	WORD $0xaa0503ea
 	WORD $0xaa0703e5
 	WORD $0xd2800008
-	WORD $0x9e670120
-	WORD $0xd2800009
+	WORD $0x9e670140
+	WORD $0xd280000a
 	WORD $0x14000006
 	WORD $0xaa0503e8
 	WORD $0xf940c425
-	WORD $0xaa0903ed
-	WORD $0x9e660009
+	WORD $0xaa0a03ed
+	WORD $0x9e66000a
 	WORD $0x9e6701a0
 	WORD $0x9e66000d
-	WORD $0x9e670120
-	WORD $0xaa0d03e9
-	WORD $0x17fffde3
-	WORD $0x8b090165
+	WORD $0x9e670140
+	WORD $0xaa0d03ea
+	WORD $0x17fffde1
+	WORD $0x8b0a0165
 	WORD $0xf940c02c
 	WORD $0xd37ef58c
 	WORD $0xf900c02c
@@ -259651,19 +259855,24 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e66008d
 	WORD $0x8b05002e
 	WORD $0x390009cd
-	WORD $0x91000d29
+	WORD $0x91000d4a
 	WORD $0x910010e7
 	WORD $0x9e6600cc
 	WORD $0x91000585
 	WORD $0xf900c427
 	WORD $0x9e6700a6
-	WORD $0x17fffdbf
+	WORD $0x17fffdbd
 	WORD $0xd28000ef
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800004
-	WORD $0xb5000124
+	WORD $0xf100049f
+	WORD $0x540002e0
+	WORD $0xf100089f
+	WORD $0x54000200
+	WORD $0xf1000c9f
+	WORD $0x54000120
 	WORD $0xf940cc2d
 	WORD $0xf940042e
 	WORD $0x8b0101ce
@@ -259673,12 +259882,32 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf90005cd
 	WORD $0xd61f0220
 	WORD $0xd280002f
+	WORD $0xf2c0006f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c0004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
 	WORD $0xf2c0002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xf9008427
 	WORD $0xd280004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c0006f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c0004f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -262035,7 +262264,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// Uint8ArraySetFromBase64: 4120 bytes.
+// Uint8ArraySetFromBase64: 4216 bytes.
 TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -262119,11 +262348,11 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800004
 	WORD $0x14000002
 	WORD $0xd2800004
+	WORD $0xb40078e4
 	WORD $0x8b04002e
 	WORD $0xb94015c5
-	WORD $0xb40075c4
 	WORD $0xf10004bf
-	WORD $0x54007581
+	WORD $0x540077c1
 	WORD $0x8b04002e
 	WORD $0xb94015c5
 	WORD $0xb94009c7
@@ -262215,17 +262444,17 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x927d0084
 	WORD $0xb40000c4
 	WORD $0xd280002f
-	WORD $0xf2c0002f
+	WORD $0xf2c0004f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
-	WORD $0xb40068e8
+	WORD $0xb4006b28
 	WORD $0xf940106c
 	WORD $0xf100099f
-	WORD $0x540067e1
+	WORD $0x54006a21
 	WORD $0xf940106c
 	WORD $0xf100099f
-	WORD $0x54006681
+	WORD $0x540068c1
 	WORD $0xf940146c
 	WORD $0x2a0c03e4
 	WORD $0x38646825
@@ -262248,12 +262477,12 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b04002e
 	WORD $0x394009c5
 	WORD $0x924004a5
-	WORD $0xb40062a5
+	WORD $0xb40064e5
 	WORD $0x8b04002e
 	WORD $0x394009c5
 	WORD $0x924004a5
 	WORD $0xf10004bf
-	WORD $0x54005f41
+	WORD $0x54006181
 	WORD $0x91004089
 	WORD $0x8b04002e
 	WORD $0xb94009c5
@@ -262315,9 +262544,9 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd342fd88
 	WORD $0x9240050c
 	WORD $0x9e670180
-	WORD $0xb50056eb
+	WORD $0xb500592b
 	WORD $0xb940a028
-	WORD $0xb5005628
+	WORD $0xb5005868
 	WORD $0x910050c6
 	WORD $0x9b1f7d48
 	WORD $0x8b0800e7
@@ -262330,7 +262559,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9100bc8c
 	WORD $0x9e670182
 	WORD $0x9e6600cc
-	WORD $0xb40049cc
+	WORD $0xb4004a2c
 	WORD $0xd2800004
 	WORD $0xd280000b
 	WORD $0xd280000c
@@ -262341,7 +262570,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xb940a02c
 	WORD $0x9e670183
 	WORD $0x9e66006c
-	WORD $0xb50047ec
+	WORD $0xb500484c
 	WORD $0x9e670083
 	WORD $0xd280000c
 	WORD $0xf900c02c
@@ -262532,7 +262761,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940cc2d
 	WORD $0xaa0d0084
 	WORD $0xf101009f
-	WORD $0x54002ac3
+	WORD $0x54002b23
 	WORD $0xeb0500df
 	WORD $0x540002e2
 	WORD $0x92403cc4
@@ -262569,7 +262798,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e66000c
 	WORD $0xf100059f
 	WORD $0x54000081
-	WORD $0xd2800024
+	WORD $0xd2800044
 	WORD $0xd2800006
 	WORD $0x14000002
 	WORD $0xd2800004
@@ -262577,7 +262806,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xb50005ec
 	WORD $0xf100051f
 	WORD $0x54000081
-	WORD $0xd2800024
+	WORD $0xd2800044
 	WORD $0xd2800006
 	WORD $0x1400002a
 	WORD $0x9e66008c
@@ -262629,17 +262858,17 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800024
 	WORD $0xb5000044
 	WORD $0x9e660065
-	WORD $0x140000c6
+	WORD $0x140000c9
 	WORD $0x8b060124
 	WORD $0x38646824
 	WORD $0x910004c6
 	WORD $0xf100f49f
-	WORD $0x54001001
+	WORD $0x54001061
 	WORD $0xf100091f
 	WORD $0x54000082
 	WORD $0xd2800026
 	WORD $0x9e660065
-	WORD $0x140000bc
+	WORD $0x140000bf
 	WORD $0xeb0500df
 	WORD $0x540002e2
 	WORD $0x92403cc4
@@ -262665,15 +262894,18 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x910004c6
 	WORD $0x17ffffe9
 	WORD $0xf100091f
-	WORD $0x54000581
+	WORD $0x540005e1
 	WORD $0xeb0500df
-	WORD $0x54000141
+	WORD $0x540001a1
 	WORD $0x9e66000c
-	WORD $0xf100099f
-	WORD $0x54000060
+	WORD $0xb500006c
 	WORD $0xd2800024
 	WORD $0x14000002
 	WORD $0xd2800004
+	WORD $0x9e66000c
+	WORD $0xf100059f
+	WORD $0x54000041
+	WORD $0xd2800044
 	WORD $0xaa0403e6
 	WORD $0x9e660065
 	WORD $0x14000097
@@ -262722,7 +262954,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf100059f
 	WORD $0x540000a1
 	WORD $0xb4000084
-	WORD $0xd2800026
+	WORD $0xd2800066
 	WORD $0x9e660065
 	WORD $0x14000067
 	WORD $0x9e66008c
@@ -262873,7 +263105,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xaa0403e8
 	WORD $0x9e660064
-	WORD $0x17fffde9
+	WORD $0x17fffde6
 	WORD $0x8b070144
 	WORD $0xf940c82c
 	WORD $0xd37ef58c
@@ -262915,7 +263147,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91000584
 	WORD $0x9e6700c3
 	WORD $0xf900c024
-	WORD $0x17fffdc6
+	WORD $0x17fffdc3
 	WORD $0xd28000ef
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -262923,7 +263155,12 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800004
 	WORD $0xd2800007
 	WORD $0xd2800005
-	WORD $0xb50009c4
+	WORD $0xf100049f
+	WORD $0x54000b80
+	WORD $0xf100089f
+	WORD $0x54000aa0
+	WORD $0xf1000c9f
+	WORD $0x540009c0
 	WORD $0x9e66000f
 	WORD $0x9e6200a0
 	WORD $0x9e660008
@@ -263002,7 +263239,17 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c000ef
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c000cf
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c000af
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -263011,7 +263258,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0006f
+	WORD $0xf2c0008f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -263054,21 +263301,27 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0004f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0004f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c0002f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// Uint8ArraySetFromHex: 1900 bytes.
+// Uint8ArraySetFromHex: 1924 bytes.
 TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -263152,9 +263405,9 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800004
 	WORD $0x14000002
 	WORD $0xd2800004
+	WORD $0xb4003144
 	WORD $0x8b04002e
 	WORD $0xb94015c5
-	WORD $0xb4003064
 	WORD $0xf10004bf
 	WORD $0x54003021
 	WORD $0x8b04002e
@@ -263245,7 +263498,7 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x927d0084
 	WORD $0xb40000c4
 	WORD $0xd280002f
-	WORD $0xf2c0002f
+	WORD $0xf2c0004f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -263480,7 +263733,7 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0008f
+	WORD $0xf2c000af
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -263489,7 +263742,7 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0006f
+	WORD $0xf2c0008f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -263532,21 +263785,27 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0004f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0004f
+	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xd280002f
+	WORD $0xf2c0002f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// Uint8ArrayToBase64: 2068 bytes.
+// Uint8ArrayToBase64: 2092 bytes.
 TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -263600,9 +263859,9 @@ TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800004
 	WORD $0x14000002
 	WORD $0xd2800004
+	WORD $0xb4003a44
 	WORD $0x8b04002e
 	WORD $0xb94015c5
-	WORD $0xb4003964
 	WORD $0xf10004bf
 	WORD $0x54003921
 	WORD $0x8b04002e
@@ -263696,7 +263955,7 @@ TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x927d0084
 	WORD $0xb40000c4
 	WORD $0xd280002f
-	WORD $0xf2c0002f
+	WORD $0xf2c0004f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264052,21 +264311,27 @@ TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
+	WORD $0xf2c0008f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002f
 	WORD $0xf2c0006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd280002f
-	WORD $0xf2c0004f
+	WORD $0xf2c0002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// Uint8ArrayToHex: 940 bytes.
+// Uint8ArrayToHex: 1008 bytes.
 TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -264117,11 +264382,11 @@ TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800004
 	WORD $0x14000002
 	WORD $0xd2800004
+	WORD $0xb40018c4
 	WORD $0x8b04002e
 	WORD $0xb94015c5
-	WORD $0xb4001684
 	WORD $0xf10004bf
-	WORD $0x54001641
+	WORD $0x540017a1
 	WORD $0x8b04002e
 	WORD $0xb94015c5
 	WORD $0xb94009c6
@@ -264202,6 +264467,17 @@ TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x14000003
 	WORD $0xd2800004
 	WORD $0xd2800025
+	WORD $0xb4000167
+	WORD $0x1400000a
+	WORD $0x8b07002e
+	WORD $0xb9400dc9
+	WORD $0x927d0129
+	WORD $0xb40000c9
+	WORD $0xd2800024
+	WORD $0xf2c00044
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
 	WORD $0xb5000b85
 	WORD $0xd37ff885
 	WORD $0xd29ffd09
@@ -264295,10 +264571,16 @@ TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0xd2800024
+	WORD $0xf2c00064
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd2800024
 	WORD $0xf2c00024
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
@@ -266185,7 +266467,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakMapDelete: 1392 bytes.
+// WeakMapDelete: 1400 bytes.
 TEXT ·genWeakMapDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -266201,7 +266483,7 @@ TEXT ·genWeakMapDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x54002941
+	WORD $0x54002961
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -266527,16 +266809,18 @@ TEXT ·genWeakMapDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffd2
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakMapGet: 1352 bytes.
+// WeakMapGet: 1360 bytes.
 TEXT ·genWeakMapGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -266552,7 +266836,7 @@ TEXT ·genWeakMapGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x54002801
+	WORD $0x54002821
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -266868,16 +267152,18 @@ TEXT ·genWeakMapGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffdc
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakMapGetOrInsert: 1956 bytes.
+// WeakMapGetOrInsert: 1964 bytes.
 TEXT ·genWeakMapGetOrInsert(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -266892,7 +267178,7 @@ TEXT ·genWeakMapGetOrInsert(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940b824
 	WORD $0xf940006c
 	WORD $0xf100199f
-	WORD $0x54003b01
+	WORD $0x54003b21
 	WORD $0xf940046c
 	WORD $0x8b0c002e
 	WORD $0xb94019c9
@@ -267360,16 +267646,18 @@ TEXT ·genWeakMapGetOrInsert(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakMapHas: 1340 bytes.
+// WeakMapHas: 1348 bytes.
 TEXT ·genWeakMapHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -267385,7 +267673,7 @@ TEXT ·genWeakMapHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x540027a1
+	WORD $0x540027c1
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -267698,16 +267986,18 @@ TEXT ·genWeakMapHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffdf
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakMapSet: 2128 bytes.
+// WeakMapSet: 2136 bytes.
 TEXT ·genWeakMapSet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -267722,7 +268012,7 @@ TEXT ·genWeakMapSet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940b824
 	WORD $0xf940006c
 	WORD $0xf100199f
-	WORD $0x54004061
+	WORD $0x54004081
 	WORD $0xf940046c
 	WORD $0x8b0c002e
 	WORD $0xb94019c9
@@ -268233,16 +268523,18 @@ TEXT ·genWeakMapSet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakSetAdd: 1844 bytes.
+// WeakSetAdd: 1852 bytes.
 TEXT ·genWeakSetAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -268257,7 +268549,7 @@ TEXT ·genWeakSetAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940b824
 	WORD $0xf940006c
 	WORD $0xf100199f
-	WORD $0x54003781
+	WORD $0x540037a1
 	WORD $0xf940046c
 	WORD $0x8b0c002e
 	WORD $0xb94019c9
@@ -268697,16 +268989,18 @@ TEXT ·genWeakSetAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakSetDelete: 1380 bytes.
+// WeakSetDelete: 1388 bytes.
 TEXT ·genWeakSetDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -268722,7 +269016,7 @@ TEXT ·genWeakSetDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x540028e1
+	WORD $0x54002901
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -269045,16 +269339,18 @@ TEXT ·genWeakSetDelete(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffd5
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// WeakSetHas: 1340 bytes.
+// WeakSetHas: 1348 bytes.
 TEXT ·genWeakSetHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffe5
@@ -269070,7 +269366,7 @@ TEXT ·genWeakSetHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9400065
 	WORD $0xf9400466
 	WORD $0xf10018bf
-	WORD $0x540027a1
+	WORD $0x540027c1
 	WORD $0x8b06002e
 	WORD $0xb94019c5
 	WORD $0x38656826
@@ -269383,10 +269679,12 @@ TEXT ·genWeakSetHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x8b060146
 	WORD $0xb8666826
 	WORD $0x17ffffdf
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xf900843f
 	WORD $0xd280002f
 	WORD $0xf900802f
 	WORD $0x91001231

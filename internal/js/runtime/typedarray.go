@@ -945,7 +945,7 @@ func hostArrayBufferResize(vm *VM, this value.Value, args []value.Value) (value.
 		return value.Undefined, err
 	}
 	if vm.readU32(ab, value.ABFlagsOff)&value.ABDetached != 0 { // user code in ToIndex may have detached it
-		return value.Undefined, vm.throwType("Cannot resize a detached ArrayBuffer")
+		return value.Undefined, vm.detachedBuffer("ArrayBuffer.prototype.resize")
 	}
 	if n > int64(vm.readU32(ab, value.ABMaxByteLenOff)) {
 		return value.Undefined, vm.throwRange("ArrayBuffer.prototype.resize: Invalid length parameter")
@@ -980,7 +980,14 @@ func hostArrayBufferTransferToImmutable(vm *VM, this value.Value, args []value.V
 // (and maxByteLength); transferToFixedLength() always produces a fixed-length buffer; toImmutable produces
 // a fixed-length immutable buffer (and rejects an already-immutable source).
 func (vm *VM) arrayBufferTransfer(this, newLenArg value.Value, preserveResizability, toImmutable bool) (value.Value, error) {
-	ab, err := vm.thisArrayBuffer(this, "ArrayBuffer.prototype.transfer")
+	method := "ArrayBuffer.prototype.transfer"
+	switch {
+	case toImmutable:
+		method = "ArrayBuffer.prototype.transferToImmutable"
+	case !preserveResizability:
+		method = "ArrayBuffer.prototype.transferToFixedLength"
+	}
+	ab, err := vm.thisArrayBuffer(this, method)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1000,7 +1007,7 @@ func (vm *VM) arrayBufferTransfer(this, newLenArg value.Value, preserveResizabil
 		}
 	}
 	if vm.readU32(ab, value.ABFlagsOff)&value.ABDetached != 0 { // ToIndex may have detached it
-		return value.Undefined, vm.throwType("Cannot transfer a detached ArrayBuffer")
+		return value.Undefined, vm.detachedBuffer(method)
 	}
 	if vm.readU32(ab, value.ABFlagsOff)&value.ABImmutable != 0 {
 		return value.Undefined, vm.throwType("Cannot transfer an immutable ArrayBuffer")
@@ -1046,7 +1053,7 @@ func (vm *VM) thisArrayBuffer(this value.Value, method string) (uint32, error) {
 			return ab, nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a non-ArrayBuffer")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 // thisSharedArrayBuffer brand-checks the receiver as a SharedArrayBuffer (SharedArrayBuffer.prototype
@@ -1057,7 +1064,7 @@ func (vm *VM) thisSharedArrayBuffer(this value.Value, method string) (uint32, er
 			return ab, nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a non-SharedArrayBuffer")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 // DetachArrayBuffer implements DetachArrayBuffer(buf), exported so the test262 harness can back
@@ -1105,7 +1112,7 @@ func (vm *VM) arrayBufferSlice(this value.Value, args []value.Value, toImmutable
 		return value.Undefined, err
 	}
 	if vm.readU32(ab, value.ABFlagsOff)&value.ABDetached != 0 {
-		return value.Undefined, vm.throwType("Cannot slice a detached ArrayBuffer")
+		return value.Undefined, vm.detachedBuffer(method)
 	}
 	length := int64(vm.abByteLen(ab))
 	first, err := vm.relativeIndex(arg(args, 0), length, 0)
@@ -1122,7 +1129,7 @@ func (vm *VM) arrayBufferSlice(this value.Value, args []value.Value, toImmutable
 	}
 	// ToIndex coercion in relativeIndex may have run user code that detached the source.
 	if vm.readU32(vm.arrayBufferParts(this.Ref()), value.ABFlagsOff)&value.ABDetached != 0 {
-		return value.Undefined, vm.throwType("Cannot slice a detached ArrayBuffer")
+		return value.Undefined, vm.detachedBuffer(method)
 	}
 	out := value.Undefined
 	if toImmutable {
@@ -1177,7 +1184,7 @@ func (vm *VM) arrayBufferSlice(this value.Value, args []value.Value, toImmutable
 		}
 		// Construct may have run user code that detached the source.
 		if vm.readU32(vm.arrayBufferParts(this.Ref()), value.ABFlagsOff)&value.ABDetached != 0 {
-			return value.Undefined, vm.throwType("Cannot slice a detached ArrayBuffer")
+			return value.Undefined, vm.detachedBuffer(method)
 		}
 		out = nb
 	}
@@ -1399,7 +1406,7 @@ func (vm *VM) taFromTypedArray(this value.Value, kind, srcTA uint32) error {
 	// fixed-length view over a resizable buffer that has since shrunk below its extent — is a TypeError.
 	// Its TypedArrayLength is not merely 0; the copy must not happen at all.
 	if vm.taOutOfBounds(srcTA) {
-		return vm.throwType("Cannot perform Construct on a detached or out-of-bounds ArrayBuffer")
+		return vm.detachedOperation("Construct")
 	}
 	n := vm.taLength(srcTA)
 	buf, err := vm.newArrayBuffer(n * taCodecs[kind].width)
@@ -1606,25 +1613,59 @@ func hostTypedArrayAbstractCtor(vm *VM, _ value.Value, _ []value.Value) (value.V
 	return value.Undefined, vm.throwType("Abstract class TypedArray not directly constructable")
 }
 
-func (vm *VM) thisTypedArray(this value.Value, method string) (uint32, error) {
+// thisTypedArray brand-checks the receiver of %TypedArray%.prototype method name ("at", "get length").
+func (vm *VM) thisTypedArray(this value.Value, name string) (uint32, error) {
 	if this.IsObjectLike() {
 		if ta := vm.typedArrayParts(this.Ref()); ta != 0 {
 			return ta, nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a non-TypedArray")
+	return 0, vm.notTypedArrayError(name, this)
+}
+
+// notTypedArrayError is what V8 throws for %TypedArray%.prototype method name on a receiver that is no
+// typed array: kIncompatibleMethodReceiver from its C++ and Torque methods, kNotTypedArray from the
+// others.
+func (vm *VM) notTypedArrayError(name string, this value.Value) error {
+	switch name {
+	case "get buffer":
+		return vm.incompatibleReceiver("get %TypedArray%.prototype.buffer", this)
+	case "get byteLength", "get byteOffset", "get length":
+		return vm.incompatibleReceiver("get TypedArray.prototype."+strings.TrimPrefix(name, "get "), this)
+	case "at", "join", "slice", "sort", "subarray", "toLocaleString", "toReversed", "toSorted":
+		return vm.incompatibleReceiver("%TypedArray%.prototype."+name, this)
+	}
+	return vm.throwType("this is not a typed array.")
+}
+
+// detachedOperation is V8's TypeError for method on a view whose buffer is detached, or that a shrink
+// took out of bounds.
+func (vm *VM) detachedOperation(method string) error {
+	return vm.throwType("Cannot perform " + method + " on a detached or out-of-bounds ArrayBuffer")
+}
+
+// detachedBuffer is V8's kDetachedOperation, its older text: ArrayBuffer methods, the DataView and
+// typed array constructors, and two %TypedArray%.prototype methods still say it.
+func (vm *VM) detachedBuffer(method string) error {
+	return vm.throwType("Cannot perform " + method + " on a detached ArrayBuffer")
 }
 
 // validateTypedArray is ValidateTypedArray(O): O must be a TypedArray whose backing buffer is neither
 // detached nor (for a resizable buffer that shrank) out of bounds — otherwise a TypeError. The entry
-// check almost every %TypedArray%.prototype method performs before touching elements.
-func (vm *VM) validateTypedArray(this value.Value, method string) (uint32, error) {
-	ta, err := vm.thisTypedArray(this, method)
+// check almost every %TypedArray%.prototype method (name) performs before touching elements.
+func (vm *VM) validateTypedArray(this value.Value, name string) (uint32, error) {
+	ta, err := vm.thisTypedArray(this, name)
 	if err != nil {
 		return 0, err
 	}
 	if vm.taOutOfBounds(ta) {
-		return 0, vm.throwType(method + " called on a detached or out-of-bounds TypedArray")
+		switch name {
+		case "findLastIndex":
+			name = "findIndexLast" // sic, V8's
+		case "keys", "reduce":
+			return 0, vm.detachedBuffer("%TypedArray%.prototype." + name)
+		}
+		return 0, vm.detachedOperation("%TypedArray%.prototype." + name)
 	}
 	return ta, nil
 }
@@ -1639,13 +1680,13 @@ func (vm *VM) taImmutable(taCell uint32) bool {
 // validateTypedArrayWrite is ValidateTypedArray(O, order, ~write~): step 4 throws on an immutable
 // buffer. The mutating methods (copyWithin/fill/reverse/sort) use it so the refusal precedes every
 // argument coercion.
-func (vm *VM) validateTypedArrayWrite(this value.Value, method string) (uint32, error) {
-	ta, err := vm.validateTypedArray(this, method)
+func (vm *VM) validateTypedArrayWrite(this value.Value, name string) (uint32, error) {
+	ta, err := vm.validateTypedArray(this, name)
 	if err != nil {
 		return 0, err
 	}
 	if vm.taImmutable(ta) {
-		return 0, vm.throwType(method + " called on a TypedArray backed by an immutable ArrayBuffer")
+		return 0, vm.throwType("%TypedArray%.prototype." + name + " called on a TypedArray backed by an immutable ArrayBuffer")
 	}
 	return ta, nil
 }
@@ -1653,7 +1694,7 @@ func (vm *VM) validateTypedArrayWrite(this value.Value, method string) (uint32, 
 // hostTypedArrayToLocaleString is %TypedArray%.prototype.toLocaleString: it Invokes "toLocaleString"
 // on every non-null element (the generic Array path only invokes on objects).
 func hostTypedArrayToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArray(this, "%TypedArray%.prototype.toLocaleString")
+	ta, err := vm.validateTypedArray(this, "toLocaleString")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1704,24 +1745,22 @@ func (vm *VM) invokeToLocaleString(el value.Value, keyRef uint32, callArgs ...va
 	return vm.Call(fn, el, callArgs)
 }
 
-// taGuard wraps a generic Array.prototype method reused on %TypedArray%.prototype so it runs
-// ValidateTypedArray first (the generic logic would see length 0 and silently no-op).
 // hostTAValues, hostTAKeys and hostTAEntries are %TypedArray%.prototype.values, keys and entries:
 // ValidateTypedArray, then the Array iterator.
 func hostTAValues(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.taIterator(this, arrayIterValues)
+	return vm.taIterator(this, arrayIterValues, "values")
 }
 
 func hostTAKeys(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.taIterator(this, arrayIterKeys)
+	return vm.taIterator(this, arrayIterKeys, "keys")
 }
 
 func hostTAEntries(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.taIterator(this, arrayIterEntries)
+	return vm.taIterator(this, arrayIterEntries, "entries")
 }
 
-func (vm *VM) taIterator(this value.Value, kind int) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+func (vm *VM) taIterator(this value.Value, kind int, name string) (value.Value, error) {
+	prev, err := vm.taEnter(this, name)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1730,24 +1769,12 @@ func (vm *VM) taIterator(this value.Value, kind int) (value.Value, error) {
 	return r, err
 }
 
-func taGuard(inner HostFunc) HostFunc {
-	return func(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-		prev, err := vm.taEnter(this)
-		if err != nil {
-			return value.Undefined, err
-		}
-		r, err := inner(vm, this, args)
-		vm.taMethodThis = prev
-		return r, err
-	}
-}
-
 // taEnter is ValidateTypedArray(this) — a non-TypedArray receiver, or a detached/out-of-bounds buffer,
 // is a TypeError before any argument coercion — and marks this as the receiver of a
 // %TypedArray%.prototype invocation, so the shared iteration methods visit every captured index (see
 // iterHas). The caller restores taMethodThis to prev when the method returns.
-func (vm *VM) taEnter(this value.Value) (prev uint32, err error) {
-	if _, err := vm.validateTypedArray(this, "%TypedArray%.prototype method"); err != nil {
+func (vm *VM) taEnter(this value.Value, name string) (prev uint32, err error) {
+	if _, err := vm.validateTypedArray(this, name); err != nil {
 		return 0, err
 	}
 	prev = vm.taMethodThis
@@ -1755,8 +1782,13 @@ func (vm *VM) taEnter(this value.Value) (prev uint32, err error) {
 	return prev, nil
 }
 
+// The %TypedArray%.prototype methods that are the Array methods run on a typed array receiver:
+// ValidateTypedArray first, as the generic logic would see length 0 and silently no-op. Each calls
+// the Array method directly, so that a whole call from machine code (core.go) passes its arguments
+// without them escaping.
+
 func hostTAjoin(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "join")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1766,7 +1798,7 @@ func hostTAjoin(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 }
 
 func hostTAat(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "at")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1776,7 +1808,7 @@ func hostTAat(vm *VM, this value.Value, args []value.Value) (value.Value, error)
 }
 
 func hostTAincludes(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "includes")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1786,7 +1818,7 @@ func hostTAincludes(vm *VM, this value.Value, args []value.Value) (value.Value, 
 }
 
 func hostTAindexOf(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "indexOf")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1796,7 +1828,7 @@ func hostTAindexOf(vm *VM, this value.Value, args []value.Value) (value.Value, e
 }
 
 func hostTAlastIndexOf(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "lastIndexOf")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1806,7 +1838,7 @@ func hostTAlastIndexOf(vm *VM, this value.Value, args []value.Value) (value.Valu
 }
 
 func hostTAbuffer(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ta, err := vm.thisTypedArray(this, "get TypedArray.prototype.buffer")
+	ta, err := vm.thisTypedArray(this, "get buffer")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1814,7 +1846,7 @@ func hostTAbuffer(vm *VM, this value.Value, _ []value.Value) (value.Value, error
 }
 
 func hostTAbyteLength(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ta, err := vm.thisTypedArray(this, "get TypedArray.prototype.byteLength")
+	ta, err := vm.thisTypedArray(this, "get byteLength")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1825,7 +1857,7 @@ func hostTAbyteLength(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 }
 
 func hostTAbyteOffset(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ta, err := vm.thisTypedArray(this, "get TypedArray.prototype.byteOffset")
+	ta, err := vm.thisTypedArray(this, "get byteOffset")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1836,7 +1868,7 @@ func hostTAbyteOffset(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 }
 
 func hostTAlength(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ta, err := vm.thisTypedArray(this, "get TypedArray.prototype.length")
+	ta, err := vm.thisTypedArray(this, "get length")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1858,7 +1890,7 @@ func hostTAtoStringTag(vm *VM, this value.Value, _ []value.Value) (value.Value, 
 }
 
 func hostTAset(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArrayWrite(this, "TypedArray.prototype.set")
+	ta, err := vm.validateTypedArrayWrite(this, "set")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1874,7 +1906,7 @@ func hostTAset(vm *VM, this value.Value, args []value.Value) (value.Value, error
 	if src.IsObjectLike() {
 		if srcTA := vm.typedArrayParts(src.Ref()); srcTA != 0 {
 			if vm.taOutOfBounds(srcTA) {
-				return value.Undefined, vm.throwType("TypedArray.prototype.set source is detached or out of bounds")
+				return value.Undefined, vm.detachedOperation("%TypedArray%.prototype.set")
 			}
 			srcLen := int64(vm.taLength(srcTA))
 			if offset+srcLen > taLen {
@@ -1976,7 +2008,7 @@ func hostTAset(vm *VM, this value.Value, args []value.Value) (value.Value, error
 // TypedArraySpeciesCreate.
 func hostTAsubarray(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	vm.armKinds()
-	ta, err := vm.thisTypedArray(this, "TypedArray.prototype.subarray")
+	ta, err := vm.thisTypedArray(this, "subarray")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2028,8 +2060,8 @@ func hostTAsubarray(vm *VM, this value.Value, args []value.Value) (value.Value, 
 	if err != nil {
 		return value.Undefined, err
 	}
-	if vm.typedArrayParts(result.Ref()) == 0 {
-		return value.Undefined, vm.throwType("species constructor did not return a TypedArray")
+	if err := vm.validateSpeciesResult(result, 0, false, "%TypedArray%.prototype.subarray"); err != nil {
+		return value.Undefined, err
 	}
 	return result, nil
 }
@@ -2037,7 +2069,7 @@ func hostTAsubarray(vm *VM, this value.Value, args []value.Value) (value.Value, 
 // hostTAslice copies [begin, end) into a brand-new same-kind typed array (fresh buffer).
 func hostTAslice(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	vm.armKinds()
-	ta, err := vm.validateTypedArray(this, "TypedArray.prototype.slice")
+	ta, err := vm.validateTypedArray(this, "slice")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2054,7 +2086,7 @@ func hostTAslice(vm *VM, this value.Value, args []value.Value) (value.Value, err
 	if newLen < 0 {
 		newLen = 0
 	}
-	out, err := vm.typedArraySpeciesCreate(this, newLen, true) // may run user code (a species constructor)
+	out, err := vm.typedArraySpeciesCreate(this, newLen, true, "%TypedArray%.prototype.slice") // may run user code (a species constructor)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2161,7 +2193,7 @@ func (vm *VM) coerceTAElement(taCell uint32, v value.Value) (value.Value, error)
 }
 
 func hostTAfill(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArrayWrite(this, "TypedArray.prototype.fill")
+	ta, err := vm.validateTypedArrayWrite(this, "fill")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2203,7 +2235,7 @@ func hostTAfill(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 }
 
 func hostTAreverse(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArrayWrite(this, "TypedArray.prototype.reverse")
+	ta, err := vm.validateTypedArrayWrite(this, "reverse")
 	if err != nil {
 		return value.Undefined, err
 	}

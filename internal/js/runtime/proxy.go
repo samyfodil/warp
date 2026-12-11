@@ -920,7 +920,7 @@ func (vm *VM) ordinarySetProto(objRef uint32, proto value.Value) (bool, error) {
 	case proto == value.Null:
 		newProto = 0
 	default:
-		return false, vm.throwType("Object prototype may only be an Object or null")
+		return false, vm.protoNotObject(proto)
 	}
 	if newProto == vm.readU32(objRef, value.ObjProtoOff) {
 		return true, nil // SameValue → no-op success

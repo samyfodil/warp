@@ -52,7 +52,13 @@ func (vm *VM) thisTimeValue(this value.Value, method string) (float64, uint32, e
 			return vm.dateValue(cell), cell, nil
 		}
 	}
-	return 0, 0, vm.throwType(method + " called on a non-Date")
+	// V8's getters (valueOf among them, not Annex B's getYear) say kNotDateObject, its other methods
+	// kIncompatibleMethodReceiver.
+	name := strings.TrimPrefix(method, "Date.prototype.")
+	if strings.HasPrefix(name, "get") && name != "getYear" || name == "valueOf" {
+		return 0, 0, vm.throwType("this is not a Date object.")
+	}
+	return 0, 0, vm.incompatibleReceiver("Date.prototype."+name, this)
 }
 
 // ── spec time arithmetic (float64, to match overflow/NaN exactly) ────────────────────
@@ -658,7 +664,7 @@ func hostDateToJSON(vm *VM, this value.Value, _ []value.Value) (value.Value, err
 		return value.Undefined, err
 	}
 	if !fn.IsFunction() {
-		return value.Undefined, vm.throwType("toISOString is not callable")
+		return value.Undefined, vm.throwType("toISOString is not a function")
 	}
 	return vm.Call(fn, o, nil)
 }
@@ -692,7 +698,7 @@ func hostDateToTemporalInstant(vm *VM, this value.Value, _ []value.Value) (value
 // "number" -> number ordering, anything else -> TypeError.
 func hostDateToPrimitive(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Date.prototype[Symbol.toPrimitive] called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("Date.prototype [ @@toPrimitive ]", this)
 	}
 	// The hint must be the primitive string "string"/"number"/"default" — a String object or any other
 	// value (compared by identity, not coerced) is invalid.
@@ -706,7 +712,7 @@ func hostDateToPrimitive(vm *VM, this value.Value, args []value.Value) (value.Va
 	case "number":
 		return vm.ordinaryToPrimitive(this, "number")
 	default:
-		return value.Undefined, vm.throwType("invalid hint for Symbol.toPrimitive")
+		return value.Undefined, vm.throwType("Invalid hint: " + vm.NoSideEffectsToString(arg(args, 0)))
 	}
 }
 

@@ -3,11 +3,12 @@ package runtime
 import "github.com/samyfodil/warp/internal/value"
 
 // The callback-taking %TypedArray%.prototype methods that are the Array methods run on a typed array
-// receiver: ValidateTypedArray first, then the shared iteration. Each is a function of its own so that
-// a whole call from machine code (core.go) calls it directly.
+// receiver: ValidateTypedArray first, then the shared iteration. Each is a function of its own that
+// calls the Array method directly, so that a whole call from machine code (core.go) passes its
+// arguments without them escaping.
 
 func hostTAforEach(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "forEach")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -17,7 +18,7 @@ func hostTAforEach(vm *VM, this value.Value, args []value.Value) (value.Value, e
 }
 
 func hostTAsome(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "some")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -27,7 +28,7 @@ func hostTAsome(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 }
 
 func hostTAevery(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "every")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -37,7 +38,7 @@ func hostTAevery(vm *VM, this value.Value, args []value.Value) (value.Value, err
 }
 
 func hostTAfind(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "find")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -47,7 +48,7 @@ func hostTAfind(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 }
 
 func hostTAfindIndex(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "findIndex")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -57,7 +58,7 @@ func hostTAfindIndex(vm *VM, this value.Value, args []value.Value) (value.Value,
 }
 
 func hostTAfindLast(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "findLast")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -67,7 +68,7 @@ func hostTAfindLast(vm *VM, this value.Value, args []value.Value) (value.Value, 
 }
 
 func hostTAfindLastIndex(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "findLastIndex")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -77,7 +78,7 @@ func hostTAfindLastIndex(vm *VM, this value.Value, args []value.Value) (value.Va
 }
 
 func hostTAreduce(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "reduce")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -87,7 +88,7 @@ func hostTAreduce(vm *VM, this value.Value, args []value.Value) (value.Value, er
 }
 
 func hostTAreduceRight(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	prev, err := vm.taEnter(this)
+	prev, err := vm.taEnter(this, "reduceRight")
 	if err != nil {
 		return value.Undefined, err
 	}

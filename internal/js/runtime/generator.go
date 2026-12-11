@@ -397,7 +397,7 @@ func (vm *VM) stepFrame(genCell uint32, resumeVal value.Value, mode uint8) (valu
 		}
 		return value.Undefined, suspendNone, nil
 	case value.GenRunning:
-		return value.Undefined, suspendNone, vm.throwType("generator is already running")
+		return value.Undefined, suspendNone, vm.throwType("Generator is already running")
 	}
 	frame := mem.Ref(vm.readU32(genCell, value.GenFrameOff))
 	target := int(vm.readU32(genCell, value.GenFuncOff))
@@ -630,7 +630,7 @@ func (vm *VM) stepSync(gen value.Value, genCell uint32, val value.Value, mode ui
 // The tag alone is NOT the brand: an async generator reuses the same suspended frame cell
 // (asyncgen.go), so GeneratorValidate's RequireInternalSlot(generator, [[GeneratorState]]) has to be
 // spelled out. asyncGenCellOf makes the mirror-image check.
-func (vm *VM) genCellOf(this value.Value) (uint32, error) {
+func (vm *VM) genCellOf(this value.Value, method string) (uint32, error) {
 	if this.IsObjectLike() {
 		if c := vm.objInternal(this.Ref()); c != 0 && vm.mem.Cell(mem.Ref(c)).Tag == value.TagGenerator {
 			fn := vm.protoRef(vm.readU32(c, value.GenFuncOff)) // GenFuncOff is a packed (module, index) ref
@@ -639,7 +639,7 @@ func (vm *VM) genCellOf(this value.Value) (uint32, error) {
 			}
 		}
 	}
-	return 0, vm.throwType("Generator.prototype method called on a non-generator")
+	return 0, vm.incompatibleReceiver("[Generator].prototype."+method, this)
 }
 
 // genResultObject is the iterator-result a generator's .next()/.throw()/.return() returns: normally
@@ -660,7 +660,7 @@ func (vm *VM) iterResult(v value.Value, done bool) (value.Value, error) {
 }
 
 func hostGeneratorNext(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	genCell, err := vm.genCellOf(this)
+	genCell, err := vm.genCellOf(this, "next")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -675,7 +675,7 @@ func hostGeneratorNext(vm *VM, this value.Value, args []value.Value) (value.Valu
 // finally covering it runs first (and may override the completion — e.g. a finally that yields keeps
 // the generator going); with no finally the generator completes reporting { value: v, done: true }.
 func hostGeneratorReturn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	genCell, err := vm.genCellOf(this)
+	genCell, err := vm.genCellOf(this, "return")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -690,7 +690,7 @@ func hostGeneratorReturn(vm *VM, this value.Value, args []value.Value) (value.Va
 // yield catches it and the generator resumes (its next yield/return is the result); otherwise the
 // exception propagates out, completing the generator and rethrowing to the caller.
 func hostGeneratorThrow(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	genCell, err := vm.genCellOf(this)
+	genCell, err := vm.genCellOf(this, "throw")
 	if err != nil {
 		return value.Undefined, err
 	}

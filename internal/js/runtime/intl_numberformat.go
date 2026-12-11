@@ -397,7 +397,7 @@ func (vm *VM) thisNF(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.NumberFormat")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 // thisNFUnwrapped is UnwrapNumberFormat followed by RequireInternalSlot — the receiver handling of
@@ -407,6 +407,15 @@ func (vm *VM) thisNFUnwrapped(this value.Value, method string) (value.Value, uin
 	o, err := vm.unwrapIntlLegacy(this, vm.numberFormatCtor, nfBrand)
 	if err != nil {
 		return value.Undefined, 0, err
+	}
+	if this.IsObjectLike() {
+		if o.IsObjectLike() {
+			if _, ok := vm.getSlot(o.Ref(), nfBrand); ok {
+				return o, o.Ref(), nil
+			}
+		}
+		// V8's UnwrapNumberFormat refuses an object, and names no receiver
+		return value.Undefined, 0, vm.incompatibleReceiver("UnwrapNumberFormat", value.Undefined)
 	}
 	ref, err := vm.thisNF(o, method)
 	return o, ref, err

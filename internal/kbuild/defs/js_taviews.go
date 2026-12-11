@@ -40,7 +40,7 @@ func allocTAView(b *kbuild.B, k, proto, ab, off, length, tracking kbuild.V) kbui
 // buffer are the Go builtin's.
 func typedArraySubarray(b *kbuild.B) {
 	which := uint64(coreout.WholeTypedArraySubarray)
-	const method = "TypedArray.prototype.subarray"
+	const method = "subarray"
 	wholeAnswer(b)
 	numericArgOrWhole(b, 0, which)
 	numericArgOrWhole(b, 1, which)

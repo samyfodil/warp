@@ -37,7 +37,7 @@ func thisSharedArrayBuffer(b *kbuild.B, method string) kbuild.V {
 	p := b.Recv()
 	ab := internalCell(b, p.Kind, p.Payload, value.TagArrayBuffer)
 	b.If(b.Or2(b.Zero(ab), b.Zero(b.And(b.Load32(ab, cellBody+value.ABFlagsOff), b.Const(uint64(value.ABShared))))), func() {
-		b.Raise("TypeError", method+" called on a non-SharedArrayBuffer")
+		incompatibleReceiver(b, method)
 	})
 	return ab
 }

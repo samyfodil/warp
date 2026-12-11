@@ -2,8 +2,8 @@ package runtime
 
 import "testing"
 
-// ToObject on null or undefined, and Reflect.apply on a value that is no function, throw V8's
-// TypeError. Each row is node 23.11's message.
+// ToObject on null or undefined, and Reflect.apply, Function.prototype.apply and call on a value that
+// is no function, throw V8's TypeError. Each row is node 26.0's message.
 func TestToObjectAndApplyMessage(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`Object.keys(null)`, "TypeError: Cannot convert undefined or null to object"},
@@ -13,7 +13,7 @@ func TestToObjectAndApplyMessage(t *testing.T) {
 		{`Object.getOwnPropertyNames(null)`, "TypeError: Cannot convert undefined or null to object"},
 		{`Reflect.apply(1)`, "TypeError: Function.prototype.apply was called on 1, which is a number and not a function"},
 		{`Reflect.apply(null)`, "TypeError: Function.prototype.apply was called on null, which is null and not a function"},
-		{`Reflect.apply(undefined)`, "TypeError: Function.prototype.apply was called on undefined, which is a undefined and not a function"},
+		{`Reflect.apply(undefined)`, "TypeError: Function.prototype.apply was called on undefined, which is undefined and not a function"},
 		{`Reflect.apply({})`, "TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function"},
 		{`Reflect.apply("s")`, "TypeError: Function.prototype.apply was called on s, which is a string and not a function"},
 		{`Reflect.apply(Symbol("q"))`, "TypeError: Function.prototype.apply was called on Symbol(q), which is a symbol and not a function"},
@@ -21,6 +21,9 @@ func TestToObjectAndApplyMessage(t *testing.T) {
 		{`Reflect.apply([1, 2])`, "TypeError: Function.prototype.apply was called on [object Array], which is an object and not a function"},
 		{`Reflect.apply(true)`, "TypeError: Function.prototype.apply was called on true, which is a boolean and not a function"},
 		{`Reflect.apply(new Proxy({}, {}))`, "TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function"},
+		{`Function.prototype.apply.call({})`, "TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function"},
+		{`var f = Function.prototype.call; f.call(1)`, "TypeError: Function.prototype.call was called on 1, which is a number and not a function"},
+		{`Function.prototype.call.call(undefined)`, "TypeError: Function.prototype.call was called on undefined, which is undefined and not a function"},
 	}
 	for _, c := range cases {
 		for _, tr := range stackTiers {

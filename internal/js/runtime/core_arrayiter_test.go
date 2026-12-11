@@ -35,8 +35,8 @@ func TestCoreArrayIterators(t *testing.T) {
 			for (var f of [() => u.values(), () => Uint8Array.prototype.values.call([1]), () => Uint8Array.prototype.entries.call(Object.create(Uint8Array.prototype))])
 				try { f() } catch (e) { r.push(e.constructor.name + ': ' + e.message) }
 			r.join('|')`,
-			"TypeError: %TypedArray%.prototype method called on a detached or out-of-bounds TypedArray|TypeError: %TypedArray%.prototype method called on a non-TypedArray|" +
-				"TypeError: %TypedArray%.prototype method called on a non-TypedArray", tv, false},
+			"TypeError: Cannot perform %TypedArray%.prototype.values on a detached or out-of-bounds ArrayBuffer|TypeError: this is not a typed array.|" +
+				"TypeError: this is not a typed array.", tv, false},
 		{`[...new Uint8Array(new SharedArrayBuffer(2)).values()].join()`, "0,0", tv, true},
 	})
 }

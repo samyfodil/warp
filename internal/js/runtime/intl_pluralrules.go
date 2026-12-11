@@ -200,7 +200,7 @@ func (vm *VM) thisPR(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.PluralRules")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 func hostPluralRulesCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {

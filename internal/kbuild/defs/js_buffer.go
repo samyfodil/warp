@@ -33,8 +33,10 @@ func init() {
 			}})
 	}
 	kbuild.Register(kbuild.Def{Name: "ArrayBufferIsView", Core: true, JS: []kbuild.Binding{{Holder: "ArrayBuffer", Name: "isView"}}, Build: arrayBufferIsView})
-	kbuild.Register(kbuild.Def{Name: "SymbolValueOf", Core: true, JS: []kbuild.Binding{{Holder: "Symbol.prototype", Name: "valueOf"}, {Holder: "Symbol.prototype", Name: "@@toPrimitive"}},
-		Build: func(b *kbuild.B) { b.AnswerKind(value.KindSymbol, thisSymbol(b, "valueOf")) }})
+	kbuild.Register(kbuild.Def{Name: "SymbolValueOf", Core: true, JS: []kbuild.Binding{{Holder: "Symbol.prototype", Name: "valueOf"}},
+		Build: func(b *kbuild.B) { b.AnswerKind(value.KindSymbol, thisSymbol(b, "Symbol.prototype.valueOf")) }})
+	kbuild.Register(kbuild.Def{Name: "SymbolToPrimitive", Core: true, JS: []kbuild.Binding{{Holder: "Symbol.prototype", Name: "@@toPrimitive"}},
+		Build: func(b *kbuild.B) { b.AnswerKind(value.KindSymbol, thisSymbol(b, "Symbol.prototype [ @@toPrimitive ]")) }})
 	kbuild.Register(kbuild.Def{Name: "SymbolDescription", Core: true, JS: []kbuild.Binding{{Holder: "Symbol.prototype", Name: "get description"}},
 		Build: symbolDescription})
 	kbuild.Register(kbuild.Def{Name: "SymbolToString", Core: true, JS: []kbuild.Binding{{Holder: "Symbol.prototype", Name: "toString"}}, Build: symbolToString})
@@ -56,9 +58,14 @@ func thisArrayBuffer(b *kbuild.B, method string) kbuild.V {
 	p := b.Recv()
 	ab := internalCell(b, p.Kind, p.Payload, value.TagArrayBuffer)
 	b.If(b.Or2(b.Zero(ab), b.NonZero(b.And(b.Load32(ab, cellBody+value.ABFlagsOff), b.Const(uint64(value.ABShared))))), func() {
-		b.Raise("TypeError", method+" called on a non-ArrayBuffer")
+		incompatibleReceiver(b, method)
 	})
 	return ab
+}
+
+// incompatibleReceiver raises V8's TypeError for a method called on a receiver it has no use for.
+func incompatibleReceiver(b *kbuild.B, method string) {
+	b.Raise("TypeError", "Method "+method+" called on incompatible receiver %r", b.Const(0))
 }
 
 func abFlag(b *kbuild.B, flags kbuild.V, bit uint32) {
@@ -99,13 +106,13 @@ func thisSymbol(b *kbuild.B, method string) kbuild.V {
 	b.If(b.NonZero(box), func() {
 		b.If(b.Eq(b.Load64(box, cellBody), b.Const(value.KindSymbol)), func() { s.Set(b.Load64(box, cellBody+8)) })
 	})
-	b.If(b.Zero(s.Get()), func() { b.Raise("TypeError", "Symbol.prototype."+method+" requires that 'this' be a Symbol") })
+	b.If(b.Zero(s.Get()), func() { b.Raise("TypeError", method+" requires that 'this' be a Symbol") })
 	return s.Get()
 }
 
 // symbolDescription is get Symbol.prototype.description: the description string, or undefined.
 func symbolDescription(b *kbuild.B) {
-	d := b.Load32(b.And(thisSymbol(b, "description"), b.Const(0xffffffff)), cellBody+value.SymDescOff)
+	d := b.Load32(b.And(thisSymbol(b, "Symbol.prototype.description"), b.Const(0xffffffff)), cellBody+value.SymDescOff)
 	b.If(b.Zero(d), func() { b.AnswerKind(value.KindUndefined, b.Const(0)) })
 	b.AnswerKind(value.KindString, d)
 }
@@ -113,7 +120,7 @@ func symbolDescription(b *kbuild.B) {
 // symbolToString is SymbolDescriptiveString: "Symbol(", the description (none for undefined), ")".
 // A rope description is made flat first (CallFlatten).
 func symbolToString(b *kbuild.B) {
-	d := b.Var(b.Load32(b.And(thisSymbol(b, "toString"), b.Const(0xffffffff)), cellBody+value.SymDescOff))
+	d := b.Var(b.Load32(b.And(thisSymbol(b, "Symbol.prototype.toString"), b.Const(0xffffffff)), cellBody+value.SymDescOff))
 	b.If(b.And2(b.NonZero(d.Get()), b.Eq(b.Load8(d.Get(), 0), b.Const(uint64(value.TagConsString)))), func() {
 		b.If(b.NonZero(b.Load32(d.Get(), consRight)), func() {
 			b.Callback(coreout.CallFlatten, b.Const(1), b.Const(0), kbuild.Pair{Kind: b.Const(value.KindString), Payload: d.Get()}, arrUndefined(b))

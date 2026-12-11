@@ -916,7 +916,7 @@ func (vm *VM) newArrayIterator(arr value.Value, kind int) (value.Value, error) {
 // or { value: undefined, done: true } once the cursor reaches the (re-read) length.
 func arrayIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Array Iterator.next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("Array Iterator.prototype.next", this)
 	}
 	ak := vm.mustKey(arrayIterArrayKey)
 	ik := vm.mustKey(arrayIterIndexKey)
@@ -925,7 +925,7 @@ func arrayIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.Value, 
 	if !ok || !ok2 {
 		// The receiver lacks the [[IteratedArrayLike]]/[[ArrayLikeNextIndex]] slots — it is not a genuine
 		// Array Iterator (e.g. Object.create(%ArrayIteratorPrototype%)). Spec: throw a TypeError.
-		return value.Undefined, vm.throwType("Array Iterator.next called on an incompatible receiver")
+		return value.Undefined, vm.incompatibleReceiver("Array Iterator.prototype.next", this)
 	}
 	arr := vm.readBox(arrBox)
 	idx := uint32(vm.readBox(idxBox).Number())
@@ -1023,14 +1023,14 @@ func (vm *VM) newStringIterator(str value.Value) (value.Value, error) {
 // whole string.
 func stringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("String Iterator.next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("String Iterator.prototype.next", this)
 	}
 	sk := vm.mustKey(stringIterStringKey)
 	ik := vm.mustKey(stringIterIndexKey)
 	strBox, ok := vm.privateEntry(this.Ref(), sk)
 	idxBox, ok2 := vm.privateEntry(this.Ref(), ik)
 	if !ok || !ok2 { // `this` lacks the String Iterator internal slots (own, not inherited) → TypeError
-		return value.Undefined, vm.throwType("next called on an object without String Iterator internal slots")
+		return value.Undefined, vm.incompatibleReceiver("String Iterator.prototype.next", this)
 	}
 	flat, err := vm.flattenStr(vm.readBox(strBox).Ref())
 	if err != nil {

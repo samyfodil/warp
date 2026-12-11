@@ -53,7 +53,7 @@ func hostDataViewCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 	}
 	ab := vm.arrayBufferParts(bufV.Ref())
 	if vm.readU32(ab, value.ABFlagsOff)&value.ABDetached != 0 {
-		return value.Undefined, vm.throwType("Cannot construct a DataView on a detached buffer")
+		return value.Undefined, vm.detachedBuffer("DataView constructor")
 	}
 	bufLen := int64(vm.abByteLen(ab))
 	if offset > bufLen {
@@ -82,7 +82,7 @@ func hostDataViewCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 	}
 	// Re-check detached: the prototype getter may have detached the buffer since the checks above.
 	if vm.readU32(ab, value.ABFlagsOff)&value.ABDetached != 0 {
-		return value.Undefined, vm.throwType("Cannot construct a DataView on a detached buffer")
+		return value.Undefined, vm.detachedBuffer("DataView constructor")
 	}
 	// Re-validate offset/length against the CURRENT length: the prototype getter may have resized the
 	// buffer (spec steps 12-14 re-read ArrayBufferByteLength and re-check offset, and offset+viewLen for
@@ -136,7 +136,7 @@ func (vm *VM) thisDataView(this value.Value, method string) (uint32, error) {
 			return dv, nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a non-DataView")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 func hostDVbuffer(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
@@ -154,7 +154,7 @@ func hostDVbyteLength(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 	}
 	viewLen, oob := vm.dvByteLength(dv)
 	if oob {
-		return value.Undefined, vm.throwType("Cannot perform get DataView.prototype.byteLength on a detached or out-of-bounds ArrayBuffer")
+		return value.Undefined, vm.detachedOperation("get DataView.prototype.byteLength")
 	}
 	return value.Number(float64(viewLen)), nil
 }
@@ -165,7 +165,7 @@ func hostDVbyteOffset(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 		return value.Undefined, err
 	}
 	if _, oob := vm.dvByteLength(dv); oob {
-		return value.Undefined, vm.throwType("Cannot perform get DataView.prototype.byteOffset on a detached or out-of-bounds ArrayBuffer")
+		return value.Undefined, vm.detachedOperation("get DataView.prototype.byteOffset")
 	}
 	return value.Number(float64(vm.readU32(dv, value.DVOffsetOff))), nil
 }
@@ -181,11 +181,11 @@ func (vm *VM) getViewValue(dv uint32, requestIndex int64, kind uint32, littleEnd
 	width := taCodecs[kind].width
 	ab, detached := vm.dvBufferCell(dv)
 	if detached {
-		return value.Undefined, vm.throwType("Cannot perform DataView read on a detached buffer")
+		return value.Undefined, vm.detachedOperation(dvMethod(kind, false))
 	}
 	viewLen, oob := vm.dvByteLength(dv)
 	if oob {
-		return value.Undefined, vm.throwType("DataView is out of bounds")
+		return value.Undefined, vm.detachedOperation(dvMethod(kind, false))
 	}
 	if requestIndex+int64(width) > int64(viewLen) {
 		return value.Undefined, vm.throwRange("Offset is outside the bounds of the DataView")
@@ -214,11 +214,11 @@ func (vm *VM) setViewValue(dv uint32, requestIndex int64, kind uint32, littleEnd
 	}
 	ab, detached := vm.dvBufferCell(dv)
 	if detached {
-		return vm.throwType("Cannot perform DataView write on a detached buffer")
+		return vm.detachedOperation(dvMethod(kind, true))
 	}
 	viewLen, oob := vm.dvByteLength(dv)
 	if oob {
-		return vm.throwType("DataView is out of bounds")
+		return vm.detachedOperation(dvMethod(kind, true))
 	}
 	if requestIndex+int64(width) > int64(viewLen) {
 		return vm.throwRange("Offset is outside the bounds of the DataView")

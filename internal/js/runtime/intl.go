@@ -152,7 +152,7 @@ func hostIntlSupportedValuesOf(vm *VM, _ value.Value, args []value.Value) (value
 	case "unit":
 		list = intlUnits
 	default:
-		return value.Undefined, vm.throwRange("invalid key for Intl.supportedValuesOf: " + key)
+		return value.Undefined, vm.throwRange("Invalid key : " + key)
 	}
 	vals := make([]value.Value, len(list))
 	for i, s := range list {

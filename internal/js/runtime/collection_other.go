@@ -96,7 +96,7 @@ func weakMapPrototypeSetGo(vm *VM, this value.Value, args []value.Value) (value.
 	}
 	key := arg(args, 0)
 	if !vm.canBeHeldWeakly(key) {
-		return value.Undefined, vm.throwType("Invalid value used as WeakMap key")
+		return value.Undefined, vm.throwType("Invalid value used as weak map key")
 	}
 	return this, vm.htInsert(objRef, key, arg(args, 1))
 }
@@ -149,7 +149,7 @@ func weakSetPrototypeAddGo(vm *VM, this value.Value, args []value.Value) (value.
 	}
 	v := arg(args, 0)
 	if !vm.canBeHeldWeakly(v) {
-		return value.Undefined, vm.throwType("Invalid value used in WeakSet")
+		return value.Undefined, vm.throwType("Invalid value used in weak set")
 	}
 	return this, vm.htInsert(objRef, v, value.Undefined)
 }

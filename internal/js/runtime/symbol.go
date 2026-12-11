@@ -112,21 +112,25 @@ func (vm *VM) thisSymbolValue(this value.Value, method string) (value.Value, err
 			return prim, nil
 		}
 	}
-	return value.Undefined, vm.throwType("Symbol.prototype." + method + " requires that 'this' be a Symbol")
+	return value.Undefined, vm.notGeneric(method, "Symbol")
 }
 
 func hostSymbolToString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	sym, err := vm.thisSymbolValue(this, "toString")
+	sym, err := vm.thisSymbolValue(this, "Symbol.prototype.toString")
 	if err != nil {
 		return value.Undefined, err
 	}
 	return vm.AllocString(vm.symbolString(sym))
 }
 
-// hostSymbolValueOf is Symbol.prototype.valueOf() and Symbol.prototype[Symbol.toPrimitive](hint):
-// both return the symbol primitive value of `this`.
+// hostSymbolValueOf is Symbol.prototype.valueOf() and hostSymbolToPrimitive
+// Symbol.prototype[Symbol.toPrimitive](hint): both return the symbol primitive value of `this`.
 func hostSymbolValueOf(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.thisSymbolValue(this, "valueOf")
+	return vm.thisSymbolValue(this, "Symbol.prototype.valueOf")
+}
+
+func hostSymbolToPrimitive(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	return vm.thisSymbolValue(this, "Symbol.prototype [ @@toPrimitive ]")
 }
 
 // hostGetOwnPropertySymbols implements Object.getOwnPropertySymbols: the own symbol-keyed properties.
@@ -167,9 +171,6 @@ func hostGetOwnPropertySymbols(vm *VM, _ value.Value, args []value.Value) (value
 // arrayIterFrom is the shared body of Array.prototype.values/keys/entries: ? ToObject(this), then the
 // kind-appropriate array iterator over it.
 func (vm *VM) arrayIterFrom(this value.Value, kind int) (value.Value, error) {
-	if this == value.Null || this == value.Undefined {
-		return value.Undefined, vm.throwType("Array.prototype method called on null or undefined")
-	}
 	o, err := vm.toObject(this)
 	if err != nil {
 		return value.Undefined, err
@@ -192,7 +193,7 @@ func hostArrayEntries(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 	return vm.arrayIterFrom(this, arrayIterEntries)
 }
 
-// hostReturnThis is Generator.prototype[@@iterator] / ArrayIterator[@@iterator]: an iterator is its
+// hostReturnThis is %Iterator.prototype%[@@iterator] (and the @@species getters): an iterator is its
 // own iterable.
 func hostReturnThis(_ *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	return this, nil
@@ -437,10 +438,8 @@ func (vm *VM) installSymbol() error {
 			}
 		}
 	}
+	// The iterator prototypes inherit [Symbol.iterator] from %Iterator.prototype%.
 	if vm.arrayIterProto != 0 {
-		if err := vm.installSymbolMethod(vm.refValue(vm.arrayIterProto), vm.symIterator, "[Symbol.iterator]", arrayIteratorPrototypeIteratorFn, 0); err != nil {
-			return err
-		}
 		if err := vm.setToStringTag(vm.arrayIterProto, "Array Iterator"); err != nil {
 			return err
 		}
@@ -450,21 +449,8 @@ func (vm *VM) installSymbol() error {
 			return err
 		}
 	}
-	if vm.stringIterProto != 0 {
-		if err := vm.installSymbolMethod(vm.refValue(vm.stringIterProto), vm.symIterator, "[Symbol.iterator]", stringIteratorPrototypeIteratorFn, 0); err != nil {
-			return err
-		}
-	}
 	if vm.regexpStringIterProto != 0 {
-		if err := vm.installSymbolMethod(vm.refValue(vm.regexpStringIterProto), vm.symIterator, "[Symbol.iterator]", regExpStringIteratorPrototypeIteratorFn, 0); err != nil {
-			return err
-		}
 		if err := vm.setToStringTag(vm.regexpStringIterProto, "RegExp String Iterator"); err != nil {
-			return err
-		}
-	}
-	if vm.generatorProto != 0 {
-		if err := vm.installSymbolMethod(vm.refValue(vm.generatorProto), vm.symIterator, "[Symbol.iterator]", generatorPrototypeIteratorFn, 0); err != nil {
 			return err
 		}
 	}

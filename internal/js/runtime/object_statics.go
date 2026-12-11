@@ -274,7 +274,7 @@ func hostObjectAssign(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 func hostObjectFromEntries(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	items := arg(args, 0)
 	if items == value.Undefined || items == value.Null {
-		return value.Undefined, vm.throwType("Object.fromEntries called on null or undefined")
+		return value.Undefined, vm.throwType("undefined is not iterable") // sic: V8 says undefined for null too
 	}
 	obj, err := vm.newObject()
 	if err != nil {

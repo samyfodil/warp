@@ -197,7 +197,7 @@ func hostReflectSetPrototypeOf(vm *VM, _ value.Value, args []value.Value) (value
 	}
 	if proto := arg(args, 1); proto != value.Null && !proto.IsObjectLike() {
 		// proto-type validation precedes [[SetPrototypeOf]] and is a hard throw (not a false result)
-		return value.Undefined, vm.throwType("Reflect.setPrototypeOf called with an invalid prototype (object or null expected)")
+		return value.Undefined, vm.protoNotObject(proto)
 	}
 	if t, h, ok := vm.proxyParts(ref); ok {
 		b, perr := vm.proxySetProto(t, h, arg(args, 1))
@@ -241,7 +241,7 @@ func hostReflectPreventExtensions(vm *VM, _ value.Value, args []value.Value) (va
 func hostReflectApply(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	fn := arg(args, 0)
 	if !fn.IsFunction() {
-		return value.Undefined, vm.applyNonFunction(fn)
+		return value.Undefined, vm.forwardNonFunction("Function.prototype.apply", fn)
 	}
 	list, err := vm.createListFromArrayLike(arg(args, 2))
 	if err != nil {
@@ -250,10 +250,16 @@ func hostReflectApply(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 	return vm.forwardCall(fn, arg(args, 1), list)
 }
 
-// applyNonFunction is V8's TypeError for applying fn, which is no function.
-func (vm *VM) applyNonFunction(fn value.Value) error {
-	kind := "null"
-	if fn != value.Null {
+// forwardNonFunction is V8's TypeError for forwarding builtin method (Function.prototype.call or
+// apply) asked to call fn, which is no function.
+func (vm *VM) forwardNonFunction(method string, fn value.Value) error {
+	var kind string
+	switch fn {
+	case value.Undefined:
+		kind = "undefined"
+	case value.Null:
+		kind = "null"
+	default:
 		kind = vm.typeName(fn)
 		if kind == value.TypeNameObject {
 			kind = "an " + kind
@@ -261,19 +267,24 @@ func (vm *VM) applyNonFunction(fn value.Value) error {
 			kind = "a " + kind
 		}
 	}
-	return vm.typeErr("Function.prototype.apply was called on " + vm.NoSideEffectsToString(fn) + ", which is " + kind + " and not a function")
+	return vm.typeErr(method + " was called on " + vm.NoSideEffectsToString(fn) + ", which is " + kind + " and not a function")
+}
+
+// notConstructor is V8's kNotConstructor for v.
+func (vm *VM) notConstructor(v value.Value) error {
+	return vm.throwType(vm.NoSideEffectsToString(v) + " is not a constructor")
 }
 
 func hostReflectConstruct(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	fn := arg(args, 0)
 	if !vm.isConstructor(fn) {
-		return value.Undefined, vm.throwType("Reflect.construct target is not a constructor")
+		return value.Undefined, vm.notConstructor(fn)
 	}
 	newTarget := fn
 	if len(args) >= 3 {
 		newTarget = args[2]
 		if !vm.isConstructor(newTarget) {
-			return value.Undefined, vm.throwType("Reflect.construct newTarget is not a constructor")
+			return value.Undefined, vm.notConstructor(newTarget)
 		}
 	}
 	list, err := vm.createListFromArrayLike(arg(args, 1))

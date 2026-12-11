@@ -95,10 +95,7 @@ func taOwnData(b *kbuild.B, obj kbuild.V) kbuild.V {
 func typedArrayCallback(b *kbuild.B, m tacbMethod) {
 	b.If(b.NotC(b.InGo()), b.Decline)
 	wholeAnswer(b)
-	method := taAnyMethod
-	if m.kind == tacbMap || m.kind == tacbFilter {
-		method = "TypedArray.prototype." + m.name
-	}
+	method := m.name
 	reverse := m.kind == tacbFindLast || m.kind == tacbFindLastIndex || m.kind == tacbReduceRight
 	st := b.Resume()
 	if m.kind == tacbFilter {
@@ -127,7 +124,7 @@ func typedArrayCallback(b *kbuild.B, m tacbMethod) {
 	}
 
 	b.If(b.Zero(st), func() {
-		b.If(b.NonZero(t.oob.Get()), func() { b.Raise("TypeError", method+" called on a detached or out-of-bounds TypedArray") })
+		b.If(b.NonZero(t.oob.Get()), func() { taDetached(b, method) })
 		ok := b.Var(b.Const(0))
 		b.If(b.GtU(b.Argc(), b.Const(0)), func() {
 			b.If(b.Eq(b.Arg(0).Kind, b.Const(value.KindFunction)), func() { ok.Set(b.Const(1)) })

@@ -24,7 +24,7 @@ import (
 func hostRegExpEscape(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	s := arg(args, 0)
 	if s.Kind != value.KindString {
-		return value.Undefined, wrapTypeError(vm, "RegExp.escape: argument is not a string")
+		return value.Undefined, wrapTypeError(vm, notInputString)
 	}
 	str, err := vm.toStringErr(s)
 	if err != nil {
@@ -724,7 +724,7 @@ func (vm *VM) execRegExpMatch(reObj value.Value, sub *reSubject, existsOnly bool
 func (vm *VM) execRegExpCore(reObj value.Value, sub *reSubject, existsOnly bool, spans *[]int) (m *regexp2.Match, hit bool, in *reInput, bits uint32, err error) {
 	cell, ok := vm.regExpInternal(reObj)
 	if !ok {
-		return nil, false, nil, 0, vm.throwType("RegExp.prototype.exec called on a non-RegExp")
+		return nil, false, nil, 0, vm.incompatibleReceiver("RegExp.prototype.exec", reObj)
 	}
 	bits = vm.readU32(cell, value.ReFlagsOff)
 	prog, cerr := vm.regExpProg(cell)
@@ -939,7 +939,7 @@ func (vm *VM) buildMatchResult(m *regexp2.Match, sub *reSubject, in *reInput, ha
 func hostRegExpExec(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	cell, ok := vm.regExpInternal(this)
 	if !ok {
-		return value.Undefined, vm.throwType("RegExp.prototype.exec called on a non-RegExp")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.exec", this)
 	}
 	if v, ok, err := vm.reSimpleExec(this, arg(args, 0), cell); ok || err != nil {
 		return v, err
@@ -954,11 +954,14 @@ func hostRegExpExec(vm *VM, this value.Value, args []value.Value) (value.Value, 
 }
 
 func hostRegExpTest(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	if _, ok := vm.regExpInternal(this); !ok {
-		return value.Undefined, vm.throwType("RegExp.prototype.test called on a non-RegExp")
+	if !this.IsObjectLike() {
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.test", this)
 	}
-	if hit, ok, err := vm.reSimpleTest(this, arg(args, 0)); ok || err != nil {
-		return value.Bool(hit), err
+	// Any object will do: RegExpExec calls its exec, and only an intrinsic exec needs a RegExp.
+	if _, ok := vm.regExpInternal(this); ok {
+		if hit, ok, err := vm.reSimpleTest(this, arg(args, 0)); ok || err != nil {
+			return value.Bool(hit), err
+		}
 	}
 	sub, err := vm.reSubjectOfMode(arg(args, 0), true)
 	if err != nil {
@@ -978,26 +981,25 @@ func hostRegExpTest(vm *VM, this value.Value, args []value.Value) (value.Value, 
 // (where the flag getters return undefined per spec). vm.regexpProto is the ACTIVE realm's — correct
 // here because calleeRealmSwitch (func.go) already put this getter's OWN realm active for the
 // duration of the call, per spec 10.3.1 (a built-in [[Call]] runs under F.[[Realm]], not the caller's).
-func (vm *VM) regExpFlagBits(this value.Value, method string) (bits uint32, isProto bool, err error) {
+func (vm *VM) regExpFlagBits(this value.Value, flag string) (bits uint32, isProto bool, err error) {
 	if cell, ok := vm.regExpInternal(this); ok {
 		return vm.readU32(cell, value.ReFlagsOff), false, nil
 	}
 	if this.IsObjectLike() && this.Ref() == vm.regexpProto {
 		return 0, true, nil
 	}
-	return 0, false, vm.throwType(method + " called on a non-RegExp")
+	return 0, false, vm.throwType("RegExp.prototype." + flag + " getter called on non-RegExp object")
 }
 
 // regExpFlags are RegExp.prototype's flag getters, in the order of their whole ids
 // (coreout.WholeRegExpFlag), and regExpFlagFns theirs.
 var regExpFlags = [...]struct {
-	name, method string
-	bit          uint32
+	name string
+	bit  uint32
 }{
-	{"global", "get global", value.ReGlobal}, {"ignoreCase", "get ignoreCase", value.ReIgnoreCase},
-	{"multiline", "get multiline", value.ReMultiline}, {"dotAll", "get dotAll", value.ReDotAll},
-	{"unicode", "get unicode", value.ReUnicode}, {"sticky", "get sticky", value.ReSticky},
-	{"hasIndices", "get hasIndices", value.ReHasIndices}, {"unicodeSets", "get unicodeSets", value.ReUnicodeSets},
+	{"global", value.ReGlobal}, {"ignoreCase", value.ReIgnoreCase}, {"multiline", value.ReMultiline},
+	{"dotAll", value.ReDotAll}, {"unicode", value.ReUnicode}, {"sticky", value.ReSticky},
+	{"hasIndices", value.ReHasIndices}, {"unicodeSets", value.ReUnicodeSets},
 }
 
 var regExpFlagFns [len(regExpFlags)]HostFunc
@@ -1011,7 +1013,7 @@ func init() {
 // regExpFlag is the getter of regExpFlags[i] of this.
 func (vm *VM) regExpFlag(this value.Value, i uint64) (value.Value, error) {
 	f := &regExpFlags[i]
-	bits, isProto, err := vm.regExpFlagBits(this, f.method)
+	bits, isProto, err := vm.regExpFlagBits(this, f.name)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1029,7 +1031,7 @@ func hostRegExpFlags(vm *VM, this value.Value, _ []value.Value) (value.Value, er
 	// Spec GetFlags: ToBoolean(Get(R, <flag>)) for each flag IN ORDER, so the individual flag getters
 	// (or a user object's getters) fire and an abrupt completion propagates — not a read of internal bits.
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype.flags getter called on a non-object")
+		return value.Undefined, vm.throwType("RegExp.prototype.flags getter called on non-object " + vm.NoSideEffectsToString(this))
 	}
 	var b strings.Builder
 	for _, f := range []struct {
@@ -1071,7 +1073,7 @@ func hostRegExpSource(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 	if this.IsObjectLike() && this.Ref() == vm.regexpProto {
 		return vm.AllocString("(?:)")
 	}
-	return value.Undefined, vm.throwType("RegExp.prototype.source getter called on a non-RegExp")
+	return value.Undefined, vm.throwType("RegExp.prototype.source getter called on non-RegExp object")
 }
 
 // escapeRegExpSource implements EscapeRegExpPattern: empty -> "(?:)" and `/` plus line terminators are
@@ -1121,7 +1123,7 @@ func escapeRegExpRun(b *strings.Builder, s string, i, hi int) int {
 
 func hostRegExpToString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype.toString called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.toString", this)
 	}
 	src, err := vm.getMember(this.Ref(), "source")
 	if err != nil {
@@ -1323,7 +1325,7 @@ func (vm *VM) regExpAllMatches(rx value.Value, sub *reSubject, global, fullUnico
 
 func hostRegExpMatch(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.match] called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.@@match", this)
 	}
 	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
@@ -1387,7 +1389,7 @@ func hostRegExpMatch(vm *VM, this value.Value, args []value.Value) (value.Value,
 
 func hostRegExpSearch(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.search] called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.@@search", this)
 	}
 	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {
@@ -1430,7 +1432,7 @@ func hostRegExpSearch(vm *VM, this value.Value, args []value.Value) (value.Value
 
 func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.replace] called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.@@replace", this)
 	}
 	if v, ok, err := vm.reSimpleReplace(this, arg(args, 0), arg(args, 1)); ok || err != nil {
 		return v, err
@@ -1729,7 +1731,7 @@ func (vm *VM) speciesConstructor(o, defaultCtor value.Value) (value.Value, error
 		return defaultCtor, nil
 	}
 	if !c.IsObjectLike() {
-		return value.Undefined, vm.throwType("constructor property is not an object")
+		return value.Undefined, vm.throwType(ctorNotObject)
 	}
 	s := value.Undefined
 	if vm.symSpecies != 0 {
@@ -1743,8 +1745,14 @@ func (vm *VM) speciesConstructor(o, defaultCtor value.Value) (value.Value, error
 	if vm.isConstructor(s) {
 		return s, nil
 	}
-	return value.Undefined, vm.throwType("Symbol.species is not a constructor")
+	return value.Undefined, vm.throwType(speciesNotCtor)
 }
+
+// V8's messages for a constructor property SpeciesConstructor and ArraySpeciesCreate cannot use.
+const (
+	ctorNotObject  = "The .constructor property is not an object"
+	speciesNotCtor = "object.constructor[Symbol.species] is not a constructor"
+)
 
 // isRegExp implements IsRegExp(argument): an object whose @@match is present-and-truthy, or (absent
 // @@match) one carrying a [[RegExpMatcher]] internal slot. Reading @@match is an observable Get.
@@ -1788,7 +1796,7 @@ func (vm *VM) regexpCtorValue() value.Value {
 
 func hostRegExpSplit(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.split] called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.@@split", this)
 	}
 	rx := this
 	s, err := vm.reSubjectText(arg(args, 0))
@@ -2099,14 +2107,15 @@ func (vm *VM) newRegExpStringIterator(matcher, s value.Value, global, fullUnicod
 // result, and (when global) advance over an empty match. Goes done at the first null match or, when
 // non-global, after the first result.
 func regExpStringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	const method = "%RegExpStringIterator%.prototype.next"
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp String Iterator.next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver(method, this)
 	}
 	doneBox, okd := vm.privateEntry(this.Ref(), vm.mustKey(reStrIterDoneKey))
 	rxBox, okr := vm.privateEntry(this.Ref(), vm.mustKey(reStrIterRegexpKey))
 	strBox, oks := vm.privateEntry(this.Ref(), vm.mustKey(reStrIterStringKey))
 	if !okd || !okr || !oks { // brand check: `this` must have the RegExp-String-Iterator internal slots
-		return value.Undefined, vm.throwType("RegExp String Iterator.next called on an object without the required internal slots")
+		return value.Undefined, vm.incompatibleReceiver(method, this)
 	}
 	if vm.readBox(doneBox).Number() != 0 {
 		return vm.iterResult(value.Undefined, true)
@@ -2165,7 +2174,7 @@ func regExpStringIteratorNext(vm *VM, this value.Value, _ []value.Value) (value.
 // disturb this regex's lastIndex), seed its lastIndex from this, and return a RegExpStringIterator.
 func hostRegExpMatchAll(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("RegExp.prototype[Symbol.matchAll] called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("RegExp.prototype.@@matchAll", this)
 	}
 	s, err := vm.reSubjectText(arg(args, 0))
 	if err != nil {

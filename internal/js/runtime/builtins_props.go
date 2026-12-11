@@ -12,6 +12,18 @@ func (vm *VM) throwType(msg string) error {
 	return &ThrownError{Value: mustError(vm, "TypeError", msg)}
 }
 
+// incompatibleReceiver is V8's kIncompatibleMethodReceiver, a builtin's brand check failing on recv:
+// method is the name V8 gives it there ("Map.prototype.get", "get DataView.prototype.buffer").
+func (vm *VM) incompatibleReceiver(method string, recv value.Value) error {
+	return vm.throwType("Method " + method + " called on incompatible receiver " + vm.NoSideEffectsToString(recv))
+}
+
+// notGeneric is V8's kNotGeneric, a primitive wrapper's method on another receiver: "<method>
+// requires that 'this' be a <kind>".
+func (vm *VM) notGeneric(method, kind string) error {
+	return vm.throwType(method + " requires that 'this' be a " + kind)
+}
+
 // descGet reads property name off a descriptor object, following the prototype chain (the spec
 // uses HasProperty/Get), returning whether it is present and its value.
 func (vm *VM) descGet(desc value.Value, name string) (bool, value.Value) {
@@ -392,12 +404,17 @@ func hostGetOwnPropertyNames(vm *VM, _ value.Value, args []value.Value) (value.V
 	return vm.keyRefArray(vm.refStack[base:])
 }
 
+// protoNotObject is V8's kProtoObjectOrNull for a prototype v that is neither an object nor null.
+func (vm *VM) protoNotObject(v value.Value) error {
+	return vm.throwType("Object prototype may only be an Object or null: " + vm.NoSideEffectsToString(v))
+}
+
 // hostObjectCreate implements Object.create(proto[, props]): a fresh object whose [[Prototype]]
 // is proto (an object or null), with optional own properties from a Properties object.
 func hostObjectCreate(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	proto := arg(args, 0)
 	if !proto.IsObjectLike() && proto != value.Null {
-		return value.Undefined, vm.throwType("Object prototype may only be an Object or null")
+		return value.Undefined, vm.protoNotObject(proto)
 	}
 	obj, err := vm.newObject()
 	if err != nil {
@@ -430,7 +447,7 @@ func hostSetPrototypeOf(vm *VM, _ value.Value, args []value.Value) (value.Value,
 	}
 	proto := arg(args, 1)
 	if proto != value.Null && !proto.IsObjectLike() {
-		return value.Undefined, vm.throwType("Object prototype may only be an Object or null")
+		return value.Undefined, vm.protoNotObject(proto)
 	}
 	// [[SetPrototypeOf]] (proxy-aware via setProtoResult → ordinarySetProto, which enforces the
 	// immutable %Object.prototype%, non-extensible, and cycle rejections). Object.setPrototypeOf throws

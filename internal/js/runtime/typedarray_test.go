@@ -290,7 +290,7 @@ func TestTypedArraySearchReadsElements(t *testing.T) {
 	}
 	args := []value.Value{value.Number(9)}
 	if n := testing.AllocsPerRun(20, func() {
-		r, err := taGuard(hostArrayIndexOf)(v, a, args)
+		r, err := hostTAindexOf(v, a, args)
 		if err != nil || r != value.Number(-1) {
 			t.Fatalf("indexOf(9) = %v, %v", r, err)
 		}

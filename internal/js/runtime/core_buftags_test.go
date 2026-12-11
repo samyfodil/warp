@@ -28,13 +28,13 @@ func TestCoreBufferTags(t *testing.T) {
 		{`var p = SharedArrayBuffer.prototype, r = [];
 			for (var n of ['growable', 'maxByteLength']) for (var v of [new ArrayBuffer(1), {}, 1, Object.create(p)])
 				try { Object.getOwnPropertyDescriptor(p, n).get.call(v); r.push('ok') } catch (e) { r.push(e.constructor.name + ':' + e.message) }
-			r.join('|')`, "TypeError:get SharedArrayBuffer.prototype.growable called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.growable called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.growable called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.growable called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.maxByteLength called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.maxByteLength called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.maxByteLength called on a non-SharedArrayBuffer|" +
-			"TypeError:get SharedArrayBuffer.prototype.maxByteLength called on a non-SharedArrayBuffer", mx, false},
+			r.join('|')`, "TypeError:Method get SharedArrayBuffer.prototype.growable called on incompatible receiver #<ArrayBuffer>|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.growable called on incompatible receiver #<Object>|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.growable called on incompatible receiver 1|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.growable called on incompatible receiver #<SharedArrayBuffer>|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.maxByteLength called on incompatible receiver #<ArrayBuffer>|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.maxByteLength called on incompatible receiver #<Object>|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.maxByteLength called on incompatible receiver 1|" +
+			"TypeError:Method get SharedArrayBuffer.prototype.maxByteLength called on incompatible receiver #<SharedArrayBuffer>", mx, false},
 	})
 }

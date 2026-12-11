@@ -93,7 +93,7 @@ func (vm *VM) iteratorZip(iterables, options value.Value) (value.Value, error) {
 		if done {
 			break
 		}
-		it, n, ferr := vm.getIteratorFlattenable(v, false)
+		it, n, ferr := vm.getIteratorFlattenable(v, false, "")
 		if ferr != nil {
 			// IfAbruptCloseIterators(iter, « inputIter » + iters): the gathered iters close in reverse,
 			// then the input iterator last (zipCloseList closes its list back-to-front).
@@ -392,7 +392,7 @@ func (vm *VM) iteratorZipKeyed(iterables, options value.Value) (value.Value, err
 		if val == value.Undefined { // undefined-valued properties are skipped (not gathered, not keyed)
 			continue
 		}
-		it, n, ferr := vm.getIteratorFlattenable(val, false)
+		it, n, ferr := vm.getIteratorFlattenable(val, false, "")
 		if ferr != nil {
 			return value.Undefined, vm.zipCloseList(iters, ferr)
 		}

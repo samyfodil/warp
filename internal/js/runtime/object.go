@@ -2820,19 +2820,20 @@ func (vm *VM) nullishNameError(base value.Value, name string, set bool) error {
 	return vm.typeErr("Cannot read properties of " + nullishName(base) + " (reading '" + name + "')")
 }
 
-// nullishKeyError is nullishNameError for a computed key: a primitive key is named as ToString
-// renders it (a symbol as Symbol(desc)), an object key is not converted (its toString does not run),
-// and reading Symbol.iterator says the base is not iterable.
+// nullishKeyError is nullishNameError for a computed key, named as V8's NoSideEffectsToMaybeString
+// renders it (a symbol as Symbol(desc); an object key's toString does not run, and one it has no
+// string for is left out); reading Symbol.iterator says the base is not iterable.
 func (vm *VM) nullishKeyError(base, key value.Value, set bool) error {
-	switch {
-	case !set && key.IsSymbol() && key.Ref() == vm.symIterator:
+	if !set && key.IsSymbol() && key.Ref() == vm.symIterator {
 		return vm.typeErr(nullishName(base) + " is not iterable (cannot read property Symbol(Symbol.iterator))")
-	case key.IsObjectLike() && set:
-		return vm.typeErr("Cannot set properties of " + nullishName(base))
-	case key.IsObjectLike():
-		return vm.typeErr("Cannot read properties of " + nullishName(base))
 	}
-	return vm.nullishNameError(base, vm.toString(key), set)
+	if name, ok := vm.noSideEffectsToMaybeString(key); ok {
+		return vm.nullishNameError(base, name, set)
+	}
+	if set {
+		return vm.typeErr("Cannot set properties of " + nullishName(base))
+	}
+	return vm.typeErr("Cannot read properties of " + nullishName(base))
 }
 
 // typeErr returns the error throwing a new TypeError(msg).

@@ -295,10 +295,10 @@ func (vm *VM) WellKnownSymbol(name string) (sym value.Value, ok bool, err error)
 // Construct is Reflect.construct(ctor, args, newTarget).
 func (vm *VM) Construct(ctor value.Value, args []value.Value, newTarget value.Value) (value.Value, error) {
 	if !vm.isConstructor(ctor) {
-		return value.Undefined, vm.throwType("Reflect.construct target is not a constructor")
+		return value.Undefined, vm.notConstructor(ctor)
 	}
 	if !vm.isConstructor(newTarget) {
-		return value.Undefined, vm.throwType("Reflect.construct newTarget is not a constructor")
+		return value.Undefined, vm.notConstructor(newTarget)
 	}
 	return vm.construct(ctor, args, newTarget)
 }

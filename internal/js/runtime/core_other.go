@@ -161,7 +161,7 @@ func arrayBufferIsViewGo(vm *VM, _ value.Value, args []value.Value) (value.Value
 }
 
 func symbolPrototypeGetDescriptionGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	sym, err := vm.thisSymbolValue(this, "description")
+	sym, err := vm.thisSymbolValue(this, "Symbol.prototype.description")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -172,7 +172,7 @@ func symbolPrototypeGetDescriptionGo(vm *VM, this value.Value, _ []value.Value) 
 }
 
 func symbolPrototypeValueOfGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.thisSymbolValue(this, "valueOf")
+	return vm.thisSymbolValue(this, "Symbol.prototype.valueOf")
 }
 
 var (
@@ -490,11 +490,11 @@ func stringPrototypeTrimGo(vm *VM, this value.Value, _ []value.Value) (value.Val
 }
 
 func stringPrototypeTrimStartGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.trimString(this, "trimStart", true, false)
+	return vm.trimString(this, "trimLeft", true, false) // sic: V8 names the Annex B alias
 }
 
 func stringPrototypeTrimEndGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	return vm.trimString(this, "trimEnd", false, true)
+	return vm.trimString(this, "trimRight", false, true) // sic: V8 names the Annex B alias
 }
 
 func stringPrototypeRepeatGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -1056,7 +1056,7 @@ func stringPrototypeToWellFormedGo(vm *VM, this value.Value, _ []value.Value) (v
 func stringPrototypeToStringGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	s, ok := vm.thisStringValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "String.prototype.toString is not generic")
+		return value.Undefined, vm.notGeneric("String.prototype.toString", "String")
 	}
 	return s, nil
 }
@@ -1577,7 +1577,7 @@ func objectIsGo(vm *VM, _ value.Value, args []value.Value) (value.Value, error) 
 func booleanPrototypeToStringGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	b, ok := vm.thisBoolValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Boolean.prototype.toString is not generic")
+		return value.Undefined, vm.notGeneric("Boolean.prototype.toString", "Boolean")
 	}
 	if b {
 		return vm.AllocString("true")
@@ -1588,7 +1588,7 @@ func booleanPrototypeToStringGo(vm *VM, this value.Value, _ []value.Value) (valu
 func booleanPrototypeValueOfGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	b, ok := vm.thisBoolValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Boolean.prototype.valueOf is not generic")
+		return value.Undefined, vm.notGeneric("Boolean.prototype.valueOf", "Boolean")
 	}
 	return value.Bool(b), nil
 }
@@ -1640,7 +1640,7 @@ func datePrototypeGetUTCMillisecondsGo(vm *VM, this value.Value, args []value.Va
 func numberPrototypeToStringGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	n, ok := vm.thisNumberValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Number.prototype.toString is not generic")
+		return value.Undefined, vm.notGeneric("Number.prototype.toString", "Number")
 	}
 	radix := 10
 	if a := arg(args, 0); a != value.Undefined {
@@ -1669,7 +1669,7 @@ func numberPrototypeToStringGo(vm *VM, this value.Value, args []value.Value) (va
 func numberPrototypeValueOfGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	n, ok := vm.thisNumberValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Number.prototype.valueOf is not generic")
+		return value.Undefined, vm.notGeneric("Number.prototype.valueOf", "Number")
 	}
 	return value.Number(n), nil
 }
@@ -1679,7 +1679,7 @@ func numberPrototypeValueOfGo(vm *VM, this value.Value, _ []value.Value) (value.
 func numberPrototypeToFixedGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	x, ok := vm.thisNumberValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Number.prototype.toFixed is not generic")
+		return value.Undefined, vm.notGeneric("Number.prototype.toFixed", "Number")
 	}
 	d, err := vm.toNumberErr(arg(args, 0))
 	if err != nil {
@@ -1704,7 +1704,7 @@ func numberPrototypeToFixedGo(vm *VM, this value.Value, args []value.Value) (val
 func numberPrototypeToExponentialGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	x, ok := vm.thisNumberValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Number.prototype.toExponential is not generic")
+		return value.Undefined, vm.notGeneric("Number.prototype.toExponential", "Number")
 	}
 	a := arg(args, 0)
 	d, err := vm.toNumberErr(a)
@@ -1743,7 +1743,7 @@ func numberPrototypeToExponentialGo(vm *VM, this value.Value, args []value.Value
 func numberPrototypeToPrecisionGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	x, ok := vm.thisNumberValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Number.prototype.toPrecision is not generic")
+		return value.Undefined, vm.notGeneric("Number.prototype.toPrecision", "Number")
 	}
 	a := arg(args, 0)
 	if a == value.Undefined {
@@ -2209,149 +2209,145 @@ var (
 )
 
 var (
-	typedArrayPrototypeGetLengthGo          = hostTAlength
-	typedArrayPrototypeGetByteLengthGo      = hostTAbyteLength
-	typedArrayPrototypeGetByteOffsetGo      = hostTAbyteOffset
-	typedArrayPrototypeGetBufferGo          = hostTAbuffer
-	typedArrayPrototypeAtGo                 = hostTAat
-	typedArrayPrototypeIncludesGo           = hostTAincludes
-	typedArrayPrototypeIndexOfGo            = hostTAindexOf
-	typedArrayPrototypeLastIndexOfGo        = hostTAlastIndexOf
-	typedArrayPrototypeFillGo               = hostTAfill
-	typedArrayPrototypeReverseGo            = hostTAreverse
-	bigIntAsIntNGo                          = hostBigIntAsIntN
-	bigIntAsUintNGo                         = hostBigIntAsUintN
-	typedArrayPrototypeSetGo                = hostTAset
-	typedArrayPrototypeCopyWithinGo         = hostTAcopyWithin
-	uint8ArrayPrototypeToHexGo              = hostU8ToHex
-	uint8ArrayPrototypeToBase64Go           = hostU8ToBase64
-	uint8ArrayFromHexGo                     = hostU8FromHex
-	uint8ArrayFromBase64Go                  = hostU8FromBase64
-	uint8ArrayPrototypeSetFromHexGo         = hostU8SetFromHex
-	uint8ArrayPrototypeSetFromBase64Go      = hostU8SetFromBase64
-	atomicsLoadGo                           = hostAtomicsLoad
-	atomicsStoreGo                          = hostAtomicsStore
-	atomicsAddGo                            = hostAtomicsAdd
-	atomicsSubGo                            = hostAtomicsSub
-	atomicsAndGo                            = hostAtomicsAnd
-	atomicsOrGo                             = hostAtomicsOr
-	atomicsXorGo                            = hostAtomicsXor
-	atomicsExchangeGo                       = hostAtomicsExchange
-	atomicsCompareExchangeGo                = hostAtomicsCompareExchange
-	atomicsIsLockFreeGo                     = hostAtomicsIsLockFree
-	typedArrayPrototypeJoinGo               = hostTAjoin
-	symbolPrototypeToPrimitiveGo            = hostSymbolValueOf
-	typedArrayPrototypeSliceGo              = hostTAslice
-	typedArrayPrototypeToReversedGo         = hostTAtoReversed
-	typedArrayPrototypeWithGo               = hostTAwith
-	typedArrayPrototypeSubarrayGo           = hostTAsubarray
-	typedArrayOfGo                          = hostTAof
-	int8ArrayGo                             = taConcreteCtor(value.TAInt8)
-	uint8ArrayGo                            = taConcreteCtor(value.TAUint8)
-	uint8ClampedArrayGo                     = taConcreteCtor(value.TAUint8Clamped)
-	int16ArrayGo                            = taConcreteCtor(value.TAInt16)
-	uint16ArrayGo                           = taConcreteCtor(value.TAUint16)
-	int32ArrayGo                            = taConcreteCtor(value.TAInt32)
-	uint32ArrayGo                           = taConcreteCtor(value.TAUint32)
-	float32ArrayGo                          = taConcreteCtor(value.TAFloat32)
-	float64ArrayGo                          = taConcreteCtor(value.TAFloat64)
-	float16ArrayGo                          = taConcreteCtor(value.TAFloat16)
-	bigInt64ArrayGo                         = taConcreteCtor(value.TABigInt64)
-	bigUint64ArrayGo                        = taConcreteCtor(value.TABigUint64)
-	typedArrayPrototypeMapGo                = hostTAmap
-	typedArrayPrototypeFilterGo             = hostTAfilter
-	typedArrayPrototypeForEachGo            = hostTAforEach
-	typedArrayPrototypeSomeGo               = hostTAsome
-	typedArrayPrototypeEveryGo              = hostTAevery
-	typedArrayPrototypeFindGo               = hostTAfind
-	typedArrayPrototypeFindIndexGo          = hostTAfindIndex
-	typedArrayPrototypeFindLastGo           = hostTAfindLast
-	typedArrayPrototypeFindLastIndexGo      = hostTAfindLastIndex
-	typedArrayPrototypeReduceGo             = hostTAreduce
-	typedArrayPrototypeReduceRightGo        = hostTAreduceRight
-	dataViewPrototypeGetBufferGo            = hostDVbuffer
-	dataViewPrototypeGetByteLengthGo        = hostDVbyteLength
-	dataViewPrototypeGetByteOffsetGo        = hostDVbyteOffset
-	mathF16roundGo                          = math1(func(f float64) float64 { return float16ToFloat64(float64ToFloat16(f)) })
-	dateUTCGo                               = hostDateUTC
-	objectGetOwnPropertyDescriptorGo        = hostGetOwnPropertyDescriptor
-	reflectGetOwnPropertyDescriptorGo       = hostReflectGetOwnPropertyDescriptor
-	objectIsExtensibleGo                    = hostObjectIsExtensible
-	reflectIsExtensibleGo                   = hostReflectIsExtensible
-	objectIsSealedGo                        = hostObjectIsSealed
-	objectIsFrozenGo                        = hostObjectIsFrozen
-	reflectGetPrototypeOfGo                 = hostReflectGetPrototypeOf
-	objectPrototypeValueOfGo                = hostObjValueOf
-	objectPrototypeIsPrototypeOfGo          = hostIsPrototypeOf
-	objectPrototypePropertyIsEnumerableGo   = hostPropertyIsEnumerable
-	objectPrototypeLookupGetterGo           = hostLookupGetter
-	objectPrototypeLookupSetterGo           = hostLookupSetter
-	errorIsErrorGo                          = hostErrorIsError
-	functionPrototypeSetCallerGo            = hostThrowTypeError
-	reflectHasGo                            = hostReflectHas
-	reflectGetGo                            = hostReflectGet
-	objectPrototypeGetProtoGo               = hostProtoGet
-	functionPrototypeHasInstanceGo          = hostFunctionHasInstance
-	objectPrototypeToStringGo               = hostObjToString
-	errorPrototypeToStringGo                = hostErrorToString
-	objectValuesGo                          = hostObjectValues
-	objectEntriesGo                         = hostObjectEntries
-	objectPreventExtensionsGo               = hostObjectPreventExtensions
-	objectSealGo                            = hostObjectSeal
-	objectFreezeGo                          = hostObjectFreeze
-	objectGetOwnPropertyNamesGo             = hostGetOwnPropertyNames
-	objectGetOwnPropertySymbolsGo           = hostGetOwnPropertySymbols
-	reflectOwnKeysGo                        = hostReflectOwnKeys
-	reflectPreventExtensionsGo              = hostReflectPreventExtensions
-	symbolForGo                             = hostSymbolFor
-	symbolKeyForGo                          = hostSymbolKeyFor
-	functionPrototypeBindGo                 = hostFuncBind
-	arrayGetSpeciesGo                       = hostReturnThis
-	mapGetSpeciesGo                         = hostReturnThis
-	setGetSpeciesGo                         = hostReturnThis
-	promiseGetSpeciesGo                     = hostReturnThis
-	regExpGetSpeciesGo                      = hostReturnThis
-	arrayBufferGetSpeciesGo                 = hostReturnThis
-	sharedArrayBufferGetSpeciesGo           = hostReturnThis
-	typedArrayGetSpeciesGo                  = hostReturnThis
-	iteratorPrototypeIteratorGo             = hostReturnThis
-	arrayIteratorPrototypeIteratorGo        = hostReturnThis
-	stringIteratorPrototypeIteratorGo       = hostReturnThis
-	regExpStringIteratorPrototypeIteratorGo = hostReturnThis
-	generatorPrototypeIteratorGo            = hostReturnThis
-	asyncIteratorPrototypeAsyncIteratorGo   = hostReturnThis
-	arrayIteratorPrototypeNextGo            = arrayIteratorNext
-	arrayPrototypeValuesGo                  = hostArrayValues
-	arrayPrototypeKeysGo                    = hostArrayKeys
-	arrayPrototypeEntriesGo                 = hostArrayEntries
-	typedArrayPrototypeValuesGo             = hostTAValues
-	typedArrayPrototypeKeysGo               = hostTAKeys
-	typedArrayPrototypeEntriesGo            = hostTAEntries
-	mapIteratorPrototypeNextGo              = mapIteratorNext
-	setIteratorPrototypeNextGo              = setIteratorNext
-	stringPrototypeIteratorGo               = hostStringValues
-	stringIteratorPrototypeNextGo           = stringIteratorNext
-	typedArrayPrototypeGetToStringTagGo     = hostTAtoStringTag
-	regExpPrototypeGetGlobalGo              = regExpFlagGetter(0)
-	regExpPrototypeGetIgnoreCaseGo          = regExpFlagGetter(1)
-	regExpPrototypeGetMultilineGo           = regExpFlagGetter(2)
-	regExpPrototypeGetDotAllGo              = regExpFlagGetter(3)
-	regExpPrototypeGetUnicodeGo             = regExpFlagGetter(4)
-	regExpPrototypeGetStickyGo              = regExpFlagGetter(5)
-	regExpPrototypeGetHasIndicesGo          = regExpFlagGetter(6)
-	regExpPrototypeGetUnicodeSetsGo         = regExpFlagGetter(7)
-	regExpPrototypeGetSourceGo              = hostRegExpSource
-	atomicsPauseGo                          = hostAtomicsPause
-	datePrototypeSetTimeGo                  = hostDateSetTime
-	datePrototypeSetUTCMillisecondsGo       = dateSetter("Date.prototype.setUTCMilliseconds", false, 3)
-	datePrototypeSetUTCSecondsGo            = dateSetter("Date.prototype.setUTCSeconds", false, 2)
-	datePrototypeSetUTCMinutesGo            = dateSetter("Date.prototype.setUTCMinutes", false, 1)
-	datePrototypeSetUTCHoursGo              = dateSetter("Date.prototype.setUTCHours", false, 0)
-	datePrototypeSetUTCDateGo               = dateSetter("Date.prototype.setUTCDate", true, 2)
-	datePrototypeSetUTCMonthGo              = dateSetter("Date.prototype.setUTCMonth", true, 1)
-	datePrototypeSetUTCFullYearGo           = dateSetter("Date.prototype.setUTCFullYear", true, 0)
-	datePrototypeToISOStringGo              = hostDateToISOString
-	datePrototypeToUTCStringGo              = dateStringFn("toUTCString", func(_ *VM, t float64) string { return dateToUTCString(t) })
+	typedArrayPrototypeGetLengthGo        = hostTAlength
+	typedArrayPrototypeGetByteLengthGo    = hostTAbyteLength
+	typedArrayPrototypeGetByteOffsetGo    = hostTAbyteOffset
+	typedArrayPrototypeGetBufferGo        = hostTAbuffer
+	typedArrayPrototypeAtGo               = hostTAat
+	typedArrayPrototypeIncludesGo         = hostTAincludes
+	typedArrayPrototypeIndexOfGo          = hostTAindexOf
+	typedArrayPrototypeLastIndexOfGo      = hostTAlastIndexOf
+	typedArrayPrototypeFillGo             = hostTAfill
+	typedArrayPrototypeReverseGo          = hostTAreverse
+	bigIntAsIntNGo                        = hostBigIntAsIntN
+	bigIntAsUintNGo                       = hostBigIntAsUintN
+	typedArrayPrototypeSetGo              = hostTAset
+	typedArrayPrototypeCopyWithinGo       = hostTAcopyWithin
+	uint8ArrayPrototypeToHexGo            = hostU8ToHex
+	uint8ArrayPrototypeToBase64Go         = hostU8ToBase64
+	uint8ArrayFromHexGo                   = hostU8FromHex
+	uint8ArrayFromBase64Go                = hostU8FromBase64
+	uint8ArrayPrototypeSetFromHexGo       = hostU8SetFromHex
+	uint8ArrayPrototypeSetFromBase64Go    = hostU8SetFromBase64
+	atomicsLoadGo                         = hostAtomicsLoad
+	atomicsStoreGo                        = hostAtomicsStore
+	atomicsAddGo                          = hostAtomicsAdd
+	atomicsSubGo                          = hostAtomicsSub
+	atomicsAndGo                          = hostAtomicsAnd
+	atomicsOrGo                           = hostAtomicsOr
+	atomicsXorGo                          = hostAtomicsXor
+	atomicsExchangeGo                     = hostAtomicsExchange
+	atomicsCompareExchangeGo              = hostAtomicsCompareExchange
+	atomicsIsLockFreeGo                   = hostAtomicsIsLockFree
+	typedArrayPrototypeJoinGo             = hostTAjoin
+	symbolPrototypeToPrimitiveGo          = hostSymbolToPrimitive
+	typedArrayPrototypeSliceGo            = hostTAslice
+	typedArrayPrototypeToReversedGo       = hostTAtoReversed
+	typedArrayPrototypeWithGo             = hostTAwith
+	typedArrayPrototypeSubarrayGo         = hostTAsubarray
+	typedArrayOfGo                        = hostTAof
+	int8ArrayGo                           = taConcreteCtor(value.TAInt8)
+	uint8ArrayGo                          = taConcreteCtor(value.TAUint8)
+	uint8ClampedArrayGo                   = taConcreteCtor(value.TAUint8Clamped)
+	int16ArrayGo                          = taConcreteCtor(value.TAInt16)
+	uint16ArrayGo                         = taConcreteCtor(value.TAUint16)
+	int32ArrayGo                          = taConcreteCtor(value.TAInt32)
+	uint32ArrayGo                         = taConcreteCtor(value.TAUint32)
+	float32ArrayGo                        = taConcreteCtor(value.TAFloat32)
+	float64ArrayGo                        = taConcreteCtor(value.TAFloat64)
+	float16ArrayGo                        = taConcreteCtor(value.TAFloat16)
+	bigInt64ArrayGo                       = taConcreteCtor(value.TABigInt64)
+	bigUint64ArrayGo                      = taConcreteCtor(value.TABigUint64)
+	typedArrayPrototypeMapGo              = hostTAmap
+	typedArrayPrototypeFilterGo           = hostTAfilter
+	typedArrayPrototypeForEachGo          = hostTAforEach
+	typedArrayPrototypeSomeGo             = hostTAsome
+	typedArrayPrototypeEveryGo            = hostTAevery
+	typedArrayPrototypeFindGo             = hostTAfind
+	typedArrayPrototypeFindIndexGo        = hostTAfindIndex
+	typedArrayPrototypeFindLastGo         = hostTAfindLast
+	typedArrayPrototypeFindLastIndexGo    = hostTAfindLastIndex
+	typedArrayPrototypeReduceGo           = hostTAreduce
+	typedArrayPrototypeReduceRightGo      = hostTAreduceRight
+	dataViewPrototypeGetBufferGo          = hostDVbuffer
+	dataViewPrototypeGetByteLengthGo      = hostDVbyteLength
+	dataViewPrototypeGetByteOffsetGo      = hostDVbyteOffset
+	mathF16roundGo                        = math1(func(f float64) float64 { return float16ToFloat64(float64ToFloat16(f)) })
+	dateUTCGo                             = hostDateUTC
+	objectGetOwnPropertyDescriptorGo      = hostGetOwnPropertyDescriptor
+	reflectGetOwnPropertyDescriptorGo     = hostReflectGetOwnPropertyDescriptor
+	objectIsExtensibleGo                  = hostObjectIsExtensible
+	reflectIsExtensibleGo                 = hostReflectIsExtensible
+	objectIsSealedGo                      = hostObjectIsSealed
+	objectIsFrozenGo                      = hostObjectIsFrozen
+	reflectGetPrototypeOfGo               = hostReflectGetPrototypeOf
+	objectPrototypeValueOfGo              = hostObjValueOf
+	objectPrototypeIsPrototypeOfGo        = hostIsPrototypeOf
+	objectPrototypePropertyIsEnumerableGo = hostPropertyIsEnumerable
+	objectPrototypeLookupGetterGo         = hostLookupGetter
+	objectPrototypeLookupSetterGo         = hostLookupSetter
+	errorIsErrorGo                        = hostErrorIsError
+	functionPrototypeSetCallerGo          = hostThrowTypeError
+	reflectHasGo                          = hostReflectHas
+	reflectGetGo                          = hostReflectGet
+	objectPrototypeGetProtoGo             = hostProtoGet
+	functionPrototypeHasInstanceGo        = hostFunctionHasInstance
+	objectPrototypeToStringGo             = hostObjToString
+	errorPrototypeToStringGo              = hostErrorToString
+	objectValuesGo                        = hostObjectValues
+	objectEntriesGo                       = hostObjectEntries
+	objectPreventExtensionsGo             = hostObjectPreventExtensions
+	objectSealGo                          = hostObjectSeal
+	objectFreezeGo                        = hostObjectFreeze
+	objectGetOwnPropertyNamesGo           = hostGetOwnPropertyNames
+	objectGetOwnPropertySymbolsGo         = hostGetOwnPropertySymbols
+	reflectOwnKeysGo                      = hostReflectOwnKeys
+	reflectPreventExtensionsGo            = hostReflectPreventExtensions
+	symbolForGo                           = hostSymbolFor
+	symbolKeyForGo                        = hostSymbolKeyFor
+	functionPrototypeBindGo               = hostFuncBind
+	arrayGetSpeciesGo                     = hostReturnThis
+	mapGetSpeciesGo                       = hostReturnThis
+	setGetSpeciesGo                       = hostReturnThis
+	promiseGetSpeciesGo                   = hostReturnThis
+	regExpGetSpeciesGo                    = hostReturnThis
+	arrayBufferGetSpeciesGo               = hostReturnThis
+	sharedArrayBufferGetSpeciesGo         = hostReturnThis
+	typedArrayGetSpeciesGo                = hostReturnThis
+	iteratorPrototypeIteratorGo           = hostReturnThis
+	asyncIteratorPrototypeAsyncIteratorGo = hostReturnThis
+	arrayIteratorPrototypeNextGo          = arrayIteratorNext
+	arrayPrototypeValuesGo                = hostArrayValues
+	arrayPrototypeKeysGo                  = hostArrayKeys
+	arrayPrototypeEntriesGo               = hostArrayEntries
+	typedArrayPrototypeValuesGo           = hostTAValues
+	typedArrayPrototypeKeysGo             = hostTAKeys
+	typedArrayPrototypeEntriesGo          = hostTAEntries
+	mapIteratorPrototypeNextGo            = mapIteratorNext
+	setIteratorPrototypeNextGo            = setIteratorNext
+	stringPrototypeIteratorGo             = hostStringValues
+	stringIteratorPrototypeNextGo         = stringIteratorNext
+	typedArrayPrototypeGetToStringTagGo   = hostTAtoStringTag
+	regExpPrototypeGetGlobalGo            = regExpFlagGetter(0)
+	regExpPrototypeGetIgnoreCaseGo        = regExpFlagGetter(1)
+	regExpPrototypeGetMultilineGo         = regExpFlagGetter(2)
+	regExpPrototypeGetDotAllGo            = regExpFlagGetter(3)
+	regExpPrototypeGetUnicodeGo           = regExpFlagGetter(4)
+	regExpPrototypeGetStickyGo            = regExpFlagGetter(5)
+	regExpPrototypeGetHasIndicesGo        = regExpFlagGetter(6)
+	regExpPrototypeGetUnicodeSetsGo       = regExpFlagGetter(7)
+	regExpPrototypeGetSourceGo            = hostRegExpSource
+	atomicsPauseGo                        = hostAtomicsPause
+	datePrototypeSetTimeGo                = hostDateSetTime
+	datePrototypeSetUTCMillisecondsGo     = dateSetter("Date.prototype.setUTCMilliseconds", false, 3)
+	datePrototypeSetUTCSecondsGo          = dateSetter("Date.prototype.setUTCSeconds", false, 2)
+	datePrototypeSetUTCMinutesGo          = dateSetter("Date.prototype.setUTCMinutes", false, 1)
+	datePrototypeSetUTCHoursGo            = dateSetter("Date.prototype.setUTCHours", false, 0)
+	datePrototypeSetUTCDateGo             = dateSetter("Date.prototype.setUTCDate", true, 2)
+	datePrototypeSetUTCMonthGo            = dateSetter("Date.prototype.setUTCMonth", true, 1)
+	datePrototypeSetUTCFullYearGo         = dateSetter("Date.prototype.setUTCFullYear", true, 0)
+	datePrototypeToISOStringGo            = hostDateToISOString
+	datePrototypeToUTCStringGo            = dateStringFn("toUTCString", func(_ *VM, t float64) string { return dateToUTCString(t) })
 )
 
 var (

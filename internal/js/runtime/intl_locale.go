@@ -138,7 +138,7 @@ func (vm *VM) thisLocale(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.Locale")
+	return 0, vm.incompatibleReceiver(strings.TrimPrefix(method, "get "), this) // V8 names a getter without "get"
 }
 
 func localeStringGetter(slot, method string) HostFunc {

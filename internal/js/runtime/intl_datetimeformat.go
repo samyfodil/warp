@@ -120,7 +120,7 @@ func (vm *VM) thisDTF(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.DateTimeFormat")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 // thisDTFUnwrapped is UnwrapDateTimeFormat followed by RequireInternalSlot — the receiver handling of
@@ -129,6 +129,9 @@ func (vm *VM) thisDTFUnwrapped(this value.Value, method string) (value.Value, ui
 	o, err := vm.unwrapIntlLegacy(this, vm.dateTimeFormatCtor, dtfBrand)
 	if err != nil {
 		return value.Undefined, 0, err
+	}
+	if this.IsObjectLike() { // V8's UnwrapDateTimeFormat refuses an object
+		method = "UnwrapDateTimeFormat"
 	}
 	ref, err := vm.thisDTF(o, method)
 	return o, ref, err

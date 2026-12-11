@@ -127,7 +127,7 @@ func (vm *VM) thisSegmenter(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.Segmenter")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 // thisSegments is RequireInternalSlot(this, [[SegmentsSegmenter]]); it answers with the Segments
@@ -139,7 +139,7 @@ func (vm *VM) thisSegments(this value.Value, method string) (segmenter value.Val
 			return sv, wtf8.Decode(vm.strContentBE(s.Ref())), s, nil
 		}
 	}
-	return value.Undefined, nil, value.Undefined, vm.throwType(method + " called on a value that is not a Segments object")
+	return value.Undefined, nil, value.Undefined, vm.incompatibleReceiver(method, this)
 }
 
 func hostSegmenterCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
@@ -245,7 +245,7 @@ func hostSegmenterSegment(vm *VM, this value.Value, args []value.Value) (value.V
 // own cursor — two loops over one Segments object, or a containing() in the middle of a loop, must not
 // share state.
 func hostSegmentsIterator(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	segmenter, _, str, err := vm.thisSegments(this, "%SegmentsPrototype%[Symbol.iterator]")
+	segmenter, _, str, err := vm.thisSegments(this, "%SegmentIsPrototype%[@@iterator]") // sic: V8's name
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -269,12 +269,13 @@ func hostSegmentsIterator(vm *VM, this value.Value, _ []value.Value) (value.Valu
 }
 
 func hostSegmentIterNext(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	const method = "%SegmentIterator.prototype%.next"
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("%SegmentIteratorPrototype%.next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver(method, this)
 	}
 	segmenter, ok := vm.getSlot(this.Ref(), segiSegmenter)
 	if !ok {
-		return value.Undefined, vm.throwType("next called on an object without Segment Iterator internal slots")
+		return value.Undefined, vm.incompatibleReceiver(method, this)
 	}
 	strv, _ := vm.getSlot(this.Ref(), segiString)
 	// The cursor is advanced THROUGH ITS BOX. addPrivate appends a fresh element every call and
@@ -286,7 +287,7 @@ func hostSegmentIterNext(vm *VM, this value.Value, _ []value.Value) (value.Value
 	}
 	idxBox, ok := vm.privateEntry(this.Ref(), idxKey)
 	if !ok {
-		return value.Undefined, vm.throwType("next called on an object without Segment Iterator internal slots")
+		return value.Undefined, vm.incompatibleReceiver(method, this)
 	}
 	units := wtf8.Decode(vm.strContentBE(strv.Ref()))
 	start := int(vm.readBox(idxBox).Number())
@@ -303,7 +304,7 @@ func hostSegmentIterNext(vm *VM, this value.Value, _ []value.Value) (value.Value
 }
 
 func hostSegmentsContaining(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	segmenter, units, strv, err := vm.thisSegments(this, "%SegmentsPrototype%.containing")
+	segmenter, units, strv, err := vm.thisSegments(this, "%Segments.prototype%.containing")
 	if err != nil {
 		return value.Undefined, err
 	}

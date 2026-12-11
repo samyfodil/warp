@@ -14,6 +14,7 @@ import (
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
+	"github.com/samyfodil/warp/internal/wtf8"
 )
 
 // Error stack traces (V8's `err.stack`).
@@ -882,55 +883,14 @@ func (vm *VM) captureTraceFor(ctorOpt value.Value) (value.Value, error) {
 	return vm.newTrace(frames)
 }
 
-// NoSideEffectsToString is V8's Object::NoSideEffectsToString: a string for v that runs no JS. A
-// primitive is its ToString (a Symbol its descriptive string); a proxy stands for its target; a
-// function is its source text, or V8's native rendering; an error, or an object whose toString is
-// Error.prototype.toString, is "Name: message" from data properties; an object whose toString is
-// Object.prototype.toString is "#<Ctor>" by its constructor's name; anything else is
-// "[object Tag]", by its data @@toStringTag or its builtin tag.
+// NoSideEffectsToString is V8's Object::NoSideEffectsToString: a string for v that runs no JS, the
+// one noSideEffectsToMaybeString makes, else "[object Tag]" by v's data @@toStringTag or its builtin
+// tag.
 func (vm *VM) NoSideEffectsToString(v value.Value) string {
-	if !v.IsObjectLike() {
-		return vm.toString(v)
-	}
-	ref := v.Ref()
-	for depth := 0; depth < 64; depth++ {
-		cell := vm.objInternal(ref)
-		if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagProxy {
-			break
-		}
-		ref = vm.readU32(cell, value.ProxyTargetOff)
-	}
-	if s, ok := vm.functionText(ref); ok {
+	if s, ok := vm.noSideEffectsToMaybeString(v); ok {
 		return s
 	}
-	dataString := func(name string) (string, bool) {
-		if x, ok := vm.dataProperty(ref, name); ok && x.IsString() {
-			return vm.strContentBE(x.Ref()), true
-		}
-		return "", false
-	}
-	toString, _ := vm.dataProperty(ref, "toString")
-	if vm.hasErrorData(ref) || vm.isRecordedHost(toString, vm.errToStringHosts) {
-		name, ok := dataString("name")
-		if !ok {
-			name = "Error"
-		}
-		msg, _ := dataString("message")
-		switch {
-		case msg == "":
-			return name
-		case name == "":
-			return msg
-		}
-		return name + ": " + msg
-	}
-	if vm.isRecordedHost(toString, vm.objToStringHosts) {
-		if c, ok := vm.dataProperty(ref, "constructor"); ok && c.IsFunction() {
-			if s := vm.functionName(c.Ref()); s != "" {
-				return "#<" + s + ">"
-			}
-		}
-	}
+	ref := v.Ref()
 	tag := vm.builtinTag(ref)
 	if vm.symToStringTag != 0 {
 		for r, depth := ref, 0; r != 0 && depth < 64; depth++ {
@@ -944,6 +904,71 @@ func (vm *VM) NoSideEffectsToString(v value.Value) string {
 		}
 	}
 	return "[object " + tag + "]"
+}
+
+// noSideEffectsToMaybeString is V8's Object::NoSideEffectsToMaybeString: a primitive is its ToString
+// (a Symbol its descriptive string); a proxy is NoSideEffectsToString of its target; a function is
+// its source text, or V8's native rendering, shortened past 128 units; an error (to V8, anything with
+// a captured stack, so Error.captureStackTrace's targets too), or an object whose toString is
+// Error.prototype.toString, is "Name: message" from data properties; an object whose toString is
+// Object.prototype.toString is "#<Ctor>" by its constructor's name. Any other object has none.
+func (vm *VM) noSideEffectsToMaybeString(v value.Value) (string, bool) {
+	if !v.IsObjectLike() {
+		return vm.toString(v), true
+	}
+	ref := v.Ref()
+	if cell := vm.objInternal(ref); cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagProxy {
+		for depth := 0; depth < 64; depth++ {
+			cell := vm.objInternal(ref)
+			if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagProxy {
+				break
+			}
+			ref = vm.readU32(cell, value.ProxyTargetOff)
+		}
+		return vm.NoSideEffectsToString(value.NewObject(ref)), true
+	}
+	if s, ok := vm.functionText(ref); ok {
+		return omitLong(s), true
+	}
+	dataString := func(name string) (string, bool) {
+		if x, ok := vm.dataProperty(ref, name); ok && x.IsString() {
+			return vm.strContentBE(x.Ref()), true
+		}
+		return "", false
+	}
+	toString, _ := vm.dataProperty(ref, "toString")
+	if vm.hasErrorData(ref) || vm.hasCapturedTrace(ref) || vm.isRecordedHost(toString, vm.errToStringHosts) {
+		name, _ := dataString("name")
+		msg, _ := dataString("message")
+		switch {
+		case msg == "":
+			return name, true
+		case name == "":
+			return msg, true
+		}
+		return name + ": " + msg, true
+	}
+	if vm.isRecordedHost(toString, vm.objToStringHosts) {
+		if c, ok := vm.dataProperty(ref, "constructor"); ok && c.IsFunction() {
+			if s := vm.functionName(c.Ref()); s != "" {
+				return "#<" + s + ">", true
+			}
+		}
+	}
+	return "", false
+}
+
+// omitLong is a function's text as V8 puts it in a message: past 128 UTF-16 units, its first 111,
+// "...<omitted>..." and its last 2.
+func omitLong(s string) string {
+	if len(s) <= 128 { // a string has at least as many bytes as UTF-16 units
+		return s
+	}
+	u := wtf8.Decode(s)
+	if len(u) <= 128 {
+		return s
+	}
+	return wtf8.Encode(u[:111]) + "...<omitted>..." + wtf8.Encode(u[len(u)-2:])
 }
 
 // dataProperty is V8's JSReceiver::GetDataProperty: the value of the data property name found on

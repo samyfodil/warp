@@ -143,7 +143,7 @@ func (vm *VM) thisRTF(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.RelativeTimeFormat")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 func hostRTFCtor(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {

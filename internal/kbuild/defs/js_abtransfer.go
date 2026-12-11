@@ -72,7 +72,14 @@ func arrayBufferResize(b *kbuild.B) {
 func arrayBufferTransfer(b *kbuild.B, which uint64, keep, immutable bool) {
 	wholeAnswer(b)
 	numericArgOrWhole(b, 0, which)
-	ab := thisArrayBuffer(b, "ArrayBuffer.prototype.transfer")
+	method := "ArrayBuffer.prototype.transfer"
+	switch {
+	case immutable:
+		method = "ArrayBuffer.prototype.transferToImmutable"
+	case !keep:
+		method = "ArrayBuffer.prototype.transferToFixedLength"
+	}
+	ab := thisArrayBuffer(b, method)
 	flags := b.Load32(ab, cellBody+value.ABFlagsOff)
 	b.If(b.NonZero(b.And(flags, b.Const(abAwkward))), func() { whole(b, which) })
 	old := b.Load32(ab, cellBody+value.ABByteLenOff)

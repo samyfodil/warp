@@ -61,7 +61,7 @@ func (vm *VM) fromAsyncStart(cap *promiseCapability, C, items, mapfn, thisArg va
 func (vm *VM) fromAsyncBody(cap *promiseCapability, C, items, mapfn, thisArg value.Value) error {
 	mapping := mapfn != value.Undefined
 	if mapping && !mapfn.IsFunction() {
-		return vm.throwType("Array.fromAsync: mapfn is not a function")
+		return vm.throwType(vm.NoSideEffectsToString(mapfn) + " is not a function")
 	}
 	st, err := vm.newObject()
 	if err != nil {
@@ -369,8 +369,12 @@ func (vm *VM) faNewResult(C value.Value, ctor, withLen bool, n int64) (value.Val
 // undefined; a present non-callable method throws. A primitive items is boxed so its inherited
 // symbol-keyed members resolve.
 func (vm *VM) faGetMethod(items value.Value, symRef uint32) (value.Value, error) {
+	key := "Symbol.iterator"
+	if symRef == vm.symAsyncIterator {
+		key = "Symbol.asyncIterator"
+	}
 	if items == value.Undefined || items == value.Null {
-		return value.Undefined, vm.throwType("Array.fromAsync: items is " + nullishName(items))
+		return value.Undefined, vm.nullishNameError(items, "Symbol("+key+")", false)
 	}
 	o, err := vm.toObject(items)
 	if err != nil {
@@ -384,13 +388,13 @@ func (vm *VM) faGetMethod(items value.Value, symRef uint32) (value.Value, error)
 		return value.Undefined, nil
 	}
 	if !m.IsFunction() {
-		return value.Undefined, vm.throwType("Array.fromAsync: iterator method is not callable")
+		return value.Undefined, vm.throwType("Array.fromAsync requires that the property of the first argument, items[" + key + "], when exists, be a function")
 	}
 	return m, nil
 }
 
 // state-object accessors (the state is a plain JS object; see the file header)
-func (vm *VM) faSet(stRef uint32, key string, v value.Value) { _ = vm.setMember(stRef, key, v) }
+func (vm *VM) faSet(stRef uint32, key string, v value.Value) { vm.setMember(stRef, key, v) }
 func (vm *VM) faGet(st value.Value, key string) value.Value {
 	v, _ := vm.getMember(st.Ref(), key)
 	return v

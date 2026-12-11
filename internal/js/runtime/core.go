@@ -117,13 +117,13 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			for i := range a {
 				a[i] = vm.mem.ReadUint64(mem.HdrCoreArgs + mem.Ref(8*i))
 			}
-			// %r prints a Number operand as ToString does, %t names the operand's type.
+			// %r prints an operand as V8's messages do (NoSideEffectsToString), %t names its type.
 			msg := rs.Format(a, func(verb byte, i int) string {
 				if i > 0 {
 					i++
 				}
-				if v := region[i]; verb == 'r' && v.Kind == value.KindNumber {
-					return value.NumberToString(v.Number())
+				if verb == 'r' {
+					return vm.NoSideEffectsToString(region[i])
 				}
 				return vm.typeName(region[i])
 			}, func(kind, payload uint64) string { return vm.typeName(value.Value{Kind: kind, Payload: payload}) })
@@ -198,8 +198,8 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 	}
 }
 
-// coerce is v converted by c, as a kernel asks for it: method names the String method whose receiver
-// is converted.
+// coerce is v converted by c, as a kernel asks for it: method names the String or Array method whose
+// receiver is converted.
 func (vm *VM) coerce(c coreout.Coerce, method string, v value.Value) (value.Value, error) {
 	switch c {
 	case coreout.CoerceNumber:
@@ -219,21 +219,34 @@ func (vm *VM) coerce(c coreout.Coerce, method string, v value.Value) (value.Valu
 	case coreout.CoerceBigInt:
 		return vm.toBigIntElement(v)
 	case coreout.CoerceObject:
+		if v == value.Undefined || v == value.Null {
+			switch method { // the Array builtins V8 has name themselves; the rest say ToObject's message
+			case "concat", "every", "filter", "find", "findIndex", "findLast", "findLastIndex", "forEach",
+				"indexOf", "map", "reduce", "reduceRight", "some":
+				return value.Undefined, vm.throwType("Array.prototype." + method + " called on null or undefined")
+			}
+		}
 		return vm.toObject(v)
 	case coreout.CoerceThisStringValue:
 		s, ok := vm.thisStringValue(v)
 		if !ok {
-			return value.Undefined, wrapTypeError(vm, "String.prototype.toString is not generic")
+			return value.Undefined, vm.notGeneric("String.prototype."+method, "String")
 		}
 		return vm.coerce(coreout.CoerceString, method, s)
 	case coreout.CoerceThisNumberValue:
 		n, ok := vm.thisNumberValue(v)
 		if !ok {
-			return value.Undefined, wrapTypeError(vm, "Number.prototype."+method+" is not generic")
+			return value.Undefined, vm.notGeneric("Number.prototype."+method, "Number")
 		}
 		return value.Number(n), nil
 	case coreout.CoerceThisString:
 		if v == value.Undefined || v == value.Null {
+			switch method { // sic: V8 names these two by their Annex B aliases
+			case "trimStart":
+				method = "trimLeft"
+			case "trimEnd":
+				method = "trimRight"
+			}
 			return value.Undefined, wrapTypeError(vm, "String.prototype."+method+" called on null or undefined")
 		}
 		fallthrough

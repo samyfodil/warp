@@ -1,0 +1,825 @@
+== p7
+call undef -> TypeError: Function.prototype.call was called on undefined, which is undefined and not a function
+apply undef -> TypeError: Function.prototype.apply was called on undefined, which is undefined and not a function
+fpapply undef -> TypeError: Function.prototype.apply was called on undefined, which is undefined and not a function
+bind undef -> TypeError: Bind must be called on a function
+construct undef -> TypeError: undefined is not a constructor
+construct nt undef -> TypeError: undefined is not a constructor
+create undef -> TypeError: Object prototype may only be an Object or null: undefined
+setProto undef -> TypeError: Object prototype may only be an Object or null: undefined
+__proto__ set undef -> false
+Reflect.setProto undef -> TypeError: Object prototype may only be an Object or null: undefined
+groupBy cb undef -> TypeError: undefined is not a function
+mgroupBy cb undef -> TypeError: undefined is not a function
+defineGetter undef -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString undef -> TypeError: Object.prototype.toLocaleString called on null or undefined
+ta from this undef -> TypeError: undefined is not a constructor
+captureStackTrace undef -> TypeError: invalid_argument
+fromEntries undef -> TypeError: undefined is not iterable
+dispose undef -> TypeError: Cannot read properties of undefined (reading 'return')
+supportedValuesOf undef -> RangeError: Invalid key : undefined
+nf resolved undef -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver undefined
+dtf resolved undef -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver undefined
+nf format undef -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver undefined
+re test undef -> TypeError: Method RegExp.prototype.test called on incompatible receiver undefined
+re exec undef -> TypeError: Method RegExp.prototype.exec called on incompatible receiver undefined
+call null -> TypeError: Function.prototype.call was called on null, which is null and not a function
+apply null -> TypeError: Function.prototype.apply was called on null, which is null and not a function
+fpapply null -> TypeError: Function.prototype.apply was called on null, which is null and not a function
+bind null -> TypeError: Bind must be called on a function
+construct null -> TypeError: null is not a constructor
+construct nt null -> TypeError: null is not a constructor
+create null -> TypeError: Cannot convert object to primitive value
+setProto null -> TypeError: Cannot convert object to primitive value
+__proto__ set null -> true
+Reflect.setProto null -> true
+groupBy cb null -> TypeError: null is not a function
+mgroupBy cb null -> TypeError: null is not a function
+defineGetter null -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString null -> TypeError: Object.prototype.toLocaleString called on null or undefined
+ta from this null -> TypeError: null is not a constructor
+captureStackTrace null -> TypeError: invalid_argument
+fromEntries null -> TypeError: undefined is not iterable
+dispose null -> TypeError: Cannot read properties of null (reading 'return')
+supportedValuesOf null -> RangeError: Invalid key : null
+nf resolved null -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver null
+dtf resolved null -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver null
+nf format null -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver null
+re test null -> TypeError: Method RegExp.prototype.test called on incompatible receiver null
+re exec null -> TypeError: Method RegExp.prototype.exec called on incompatible receiver null
+call num -> TypeError: Function.prototype.call was called on 1, which is a number and not a function
+apply num -> TypeError: Function.prototype.apply was called on 1, which is a number and not a function
+fpapply num -> TypeError: Function.prototype.apply was called on 1, which is a number and not a function
+bind num -> TypeError: Bind must be called on a function
+construct num -> TypeError: 1 is not a constructor
+construct nt num -> TypeError: 1 is not a constructor
+create num -> TypeError: Object prototype may only be an Object or null: 1
+setProto num -> TypeError: Object prototype may only be an Object or null: 1
+__proto__ set num -> false
+Reflect.setProto num -> TypeError: Object prototype may only be an Object or null: 1
+groupBy cb num -> TypeError: 1 is not a function
+mgroupBy cb num -> TypeError: 1 is not a function
+defineGetter num -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString num -> 1
+ta from this num -> TypeError: 1 is not a constructor
+captureStackTrace num -> TypeError: invalid_argument
+fromEntries num -> TypeError: number 1 is not iterable (cannot read property Symbol(Symbol.iterator))
+dispose num -> undefined
+supportedValuesOf num -> RangeError: Invalid key : 1
+nf resolved num -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver 1
+dtf resolved num -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver 1
+nf format num -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver 1
+re test num -> TypeError: Method RegExp.prototype.test called on incompatible receiver 1
+re exec num -> TypeError: Method RegExp.prototype.exec called on incompatible receiver 1
+call str -> TypeError: Function.prototype.call was called on s, which is a string and not a function
+apply str -> TypeError: Function.prototype.apply was called on s, which is a string and not a function
+fpapply str -> TypeError: Function.prototype.apply was called on s, which is a string and not a function
+bind str -> TypeError: Bind must be called on a function
+construct str -> TypeError: s is not a constructor
+construct nt str -> TypeError: s is not a constructor
+create str -> TypeError: Object prototype may only be an Object or null: s
+setProto str -> TypeError: Object prototype may only be an Object or null: s
+__proto__ set str -> false
+Reflect.setProto str -> TypeError: Object prototype may only be an Object or null: s
+groupBy cb str -> TypeError: s is not a function
+mgroupBy cb str -> TypeError: s is not a function
+defineGetter str -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString str -> s
+ta from this str -> TypeError: s is not a constructor
+captureStackTrace str -> TypeError: invalid_argument
+fromEntries str -> TypeError: Iterator value s is not an entry object
+dispose str -> undefined
+supportedValuesOf str -> RangeError: Invalid key : s
+nf resolved str -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver s
+dtf resolved str -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver s
+nf format str -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver s
+re test str -> TypeError: Method RegExp.prototype.test called on incompatible receiver s
+re exec str -> TypeError: Method RegExp.prototype.exec called on incompatible receiver s
+call bool -> TypeError: Function.prototype.call was called on true, which is a boolean and not a function
+apply bool -> TypeError: Function.prototype.apply was called on true, which is a boolean and not a function
+fpapply bool -> TypeError: Function.prototype.apply was called on true, which is a boolean and not a function
+bind bool -> TypeError: Bind must be called on a function
+construct bool -> TypeError: true is not a constructor
+construct nt bool -> TypeError: true is not a constructor
+create bool -> TypeError: Object prototype may only be an Object or null: true
+setProto bool -> TypeError: Object prototype may only be an Object or null: true
+__proto__ set bool -> false
+Reflect.setProto bool -> TypeError: Object prototype may only be an Object or null: true
+groupBy cb bool -> TypeError: true is not a function
+mgroupBy cb bool -> TypeError: true is not a function
+defineGetter bool -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString bool -> true
+ta from this bool -> TypeError: true is not a constructor
+captureStackTrace bool -> TypeError: invalid_argument
+fromEntries bool -> TypeError: boolean true is not iterable (cannot read property Symbol(Symbol.iterator))
+dispose bool -> undefined
+supportedValuesOf bool -> RangeError: Invalid key : true
+nf resolved bool -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver true
+dtf resolved bool -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver true
+nf format bool -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver true
+re test bool -> TypeError: Method RegExp.prototype.test called on incompatible receiver true
+re exec bool -> TypeError: Method RegExp.prototype.exec called on incompatible receiver true
+call sym -> TypeError: Function.prototype.call was called on Symbol(q), which is a symbol and not a function
+apply sym -> TypeError: Function.prototype.apply was called on Symbol(q), which is a symbol and not a function
+fpapply sym -> TypeError: Function.prototype.apply was called on Symbol(q), which is a symbol and not a function
+bind sym -> TypeError: Bind must be called on a function
+construct sym -> TypeError: Symbol(q) is not a constructor
+construct nt sym -> TypeError: Symbol(q) is not a constructor
+create sym -> TypeError: Object prototype may only be an Object or null: Symbol(q)
+setProto sym -> TypeError: Object prototype may only be an Object or null: Symbol(q)
+__proto__ set sym -> false
+Reflect.setProto sym -> TypeError: Object prototype may only be an Object or null: Symbol(q)
+groupBy cb sym -> TypeError: Symbol(q) is not a function
+mgroupBy cb sym -> TypeError: Symbol(q) is not a function
+defineGetter sym -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString sym -> Symbol(q)
+ta from this sym -> TypeError: Symbol(q) is not a constructor
+captureStackTrace sym -> TypeError: invalid_argument
+fromEntries sym -> TypeError: symbol is not iterable (cannot read property Symbol(Symbol.iterator))
+dispose sym -> undefined
+supportedValuesOf sym -> TypeError: Cannot convert a Symbol value to a string
+nf resolved sym -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver Symbol(q)
+dtf resolved sym -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver Symbol(q)
+nf format sym -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver Symbol(q)
+re test sym -> TypeError: Method RegExp.prototype.test called on incompatible receiver Symbol(q)
+re exec sym -> TypeError: Method RegExp.prototype.exec called on incompatible receiver Symbol(q)
+call big -> TypeError: Function.prototype.call was called on 1, which is a bigint and not a function
+apply big -> TypeError: Function.prototype.apply was called on 1, which is a bigint and not a function
+fpapply big -> TypeError: Function.prototype.apply was called on 1, which is a bigint and not a function
+bind big -> TypeError: Bind must be called on a function
+construct big -> TypeError: 1 is not a constructor
+construct nt big -> TypeError: 1 is not a constructor
+create big -> TypeError: Object prototype may only be an Object or null: 1
+setProto big -> TypeError: Object prototype may only be an Object or null: 1
+__proto__ set big -> false
+Reflect.setProto big -> TypeError: Object prototype may only be an Object or null: 1
+groupBy cb big -> TypeError: 1 is not a function
+mgroupBy cb big -> TypeError: 1 is not a function
+defineGetter big -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString big -> 1
+ta from this big -> TypeError: 1 is not a constructor
+captureStackTrace big -> TypeError: invalid_argument
+fromEntries big -> TypeError: bigint is not iterable (cannot read property Symbol(Symbol.iterator))
+dispose big -> undefined
+supportedValuesOf big -> RangeError: Invalid key : 1
+nf resolved big -> TypeError: Method Intl.NumberFormat.prototype.resolvedOptions called on incompatible receiver 1
+dtf resolved big -> TypeError: Method Intl.DateTimeFormat.prototype.resolvedOptions called on incompatible receiver 1
+nf format big -> TypeError: Method get Intl.NumberFormat.prototype.format called on incompatible receiver 1
+re test big -> TypeError: Method RegExp.prototype.test called on incompatible receiver 1
+re exec big -> TypeError: Method RegExp.prototype.exec called on incompatible receiver 1
+call obj -> TypeError: Function.prototype.call was called on #<Object>, which is an object and not a function
+apply obj -> TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+fpapply obj -> TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+bind obj -> TypeError: Bind must be called on a function
+construct obj -> TypeError: #<Object> is not a constructor
+construct nt obj -> TypeError: #<Object> is not a constructor
+create obj -> [object Object]
+setProto obj -> [object Object]
+__proto__ set obj -> true
+Reflect.setProto obj -> true
+groupBy cb obj -> TypeError: #<Object> is not a function
+mgroupBy cb obj -> TypeError: #<Object> is not a function
+defineGetter obj -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString obj -> [object Object]
+ta from this obj -> TypeError: #<Object> is not a constructor
+captureStackTrace obj -> undefined
+fromEntries obj -> TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))
+dispose obj -> undefined
+supportedValuesOf obj -> RangeError: Invalid key : [object Object]
+nf resolved obj -> TypeError: Method UnwrapNumberFormat called on incompatible receiver undefined
+dtf resolved obj -> TypeError: Method UnwrapDateTimeFormat called on incompatible receiver 
+nf format obj -> TypeError: Method UnwrapNumberFormat called on incompatible receiver undefined
+re test obj -> TypeError: Method RegExp.prototype.exec called on incompatible receiver 
+re exec obj -> TypeError: Method RegExp.prototype.exec called on incompatible receiver 
+call arr -> TypeError: Function.prototype.call was called on [object Array], which is an object and not a function
+apply arr -> TypeError: Function.prototype.apply was called on [object Array], which is an object and not a function
+fpapply arr -> TypeError: Function.prototype.apply was called on [object Array], which is an object and not a function
+bind arr -> TypeError: Bind must be called on a function
+construct arr -> TypeError: [object Array] is not a constructor
+construct nt arr -> TypeError: [object Array] is not a constructor
+create arr -> 1
+setProto arr -> 1
+__proto__ set arr -> true
+Reflect.setProto arr -> true
+groupBy cb arr -> TypeError: [object Array] is not a function
+mgroupBy cb arr -> TypeError: [object Array] is not a function
+defineGetter arr -> TypeError: Object.prototype.__defineGetter__: Expecting function
+toLocaleString arr -> 1
+ta from this arr -> TypeError: [object Array] is not a constructor
+captureStackTrace arr -> undefined
+fromEntries arr -> TypeError: Iterator value 1 is not an entry object
+dispose arr -> undefined
+supportedValuesOf arr -> RangeError: Invalid key : 1
+nf resolved arr -> TypeError: Method UnwrapNumberFormat called on incompatible receiver undefined
+dtf resolved arr -> TypeError: Method UnwrapDateTimeFormat called on incompatible receiver 
+nf format arr -> TypeError: Method UnwrapNumberFormat called on incompatible receiver undefined
+re test arr -> TypeError: Method RegExp.prototype.exec called on incompatible receiver 
+re exec arr -> TypeError: Method RegExp.prototype.exec called on incompatible receiver 
+call fn -> undefined
+apply fn -> undefined
+fpapply fn -> undefined
+bind fn -> function () { [native code] }
+construct fn -> [object Object]
+construct nt fn -> [object Object]
+create fn -> TypeError: Function.prototype.toString requires that 'this' be a Function
+setProto fn -> TypeError: Function.prototype.toString requires that 'this' be a Function
+__proto__ set fn -> true
+Reflect.setProto fn -> true
+groupBy cb fn -> TypeError: Cannot convert object to primitive value
+mgroupBy cb fn -> [object Map]
+defineGetter fn -> undefined
+toLocaleString fn -> function g() {}
+ta from this fn -> TypeError: Method %TypedArray%.from called on incompatible receiver #<g>
+captureStackTrace fn -> undefined
+fromEntries fn -> TypeError: function is not iterable (cannot read property Symbol(Symbol.iterator))
+dispose fn -> undefined
+supportedValuesOf fn -> RangeError: Invalid key : function g() {}
+nf resolved fn -> TypeError: Method UnwrapNumberFormat called on incompatible receiver undefined
+dtf resolved fn -> TypeError: Method UnwrapDateTimeFormat called on incompatible receiver function g() {}
+nf format fn -> TypeError: Method UnwrapNumberFormat called on incompatible receiver undefined
+re test fn -> TypeError: Method RegExp.prototype.exec called on incompatible receiver function g() {}
+re exec fn -> TypeError: Method RegExp.prototype.exec called on incompatible receiver function g() {}
+species Array map -> TypeError: Method %TypedArray%.prototype.map called on incompatible receiver [object Array]
+species obj map -> TypeError: Method %TypedArray%.prototype.map called on incompatible receiver #<Object>
+species Array filter -> TypeError: Method %TypedArray%.prototype.filter called on incompatible receiver [object Array]
+species obj filter -> TypeError: Method %TypedArray%.prototype.filter called on incompatible receiver #<Object>
+species Array slice -> TypeError: Method %TypedArray%.prototype.slice called on incompatible receiver [object Array]
+species obj slice -> TypeError: Method %TypedArray%.prototype.slice called on incompatible receiver #<Object>
+species Array subarray -> TypeError: Method %TypedArray%.prototype.subarray called on incompatible receiver [object Array]
+species obj subarray -> TypeError: Method %TypedArray%.prototype.subarray called on incompatible receiver #<Object>
+species short map -> TypeError: Derived TypedArray constructor created an array which was too small
+species short slice -> TypeError: Derived TypedArray constructor created an array which was too small
+Iterator() -> TypeError: Constructor Iterator requires 'new'
+new Iterator() -> TypeError: Abstract class Iterator not directly constructable
+== p8
+species detached map -> TypeError: Cannot perform %TypedArray%.prototype.map on a detached or out-of-bounds ArrayBuffer
+species detached filter -> TypeError: Cannot perform %TypedArray%.prototype.filter on a detached or out-of-bounds ArrayBuffer
+species detached slice -> TypeError: Cannot perform %TypedArray%.prototype.slice on a detached or out-of-bounds ArrayBuffer
+species detached subarray -> TypeError: Cannot perform %TypedArray%.prototype.subarray on a detached or out-of-bounds ArrayBuffer
+from short -> TypeError: Derived TypedArray constructor created an array which was too small
+of short -> TypeError: Derived TypedArray constructor created an array which was too small
+from det -> TypeError: Cannot perform %TypedArray%.from on a detached or out-of-bounds ArrayBuffer
+of det -> TypeError: Cannot perform %TypedArray%.of on a detached or out-of-bounds ArrayBuffer
+from obj -> TypeError: Method %TypedArray%.from called on incompatible receiver #<Object>
+of obj -> TypeError: Method %TypedArray%.of called on incompatible receiver #<Object>
+reduce empty -> TypeError: Reduce of a done iterator with no initial value
+gen running -> TypeError: Generator is already running
+helper running -> TypeError: Generator is already running
+groupBy null -> TypeError: Object.groupBy called on null or undefined
+mgroupBy undef -> TypeError: Map.groupBy called on null or undefined
+== from
+from mapfn 1 -> TypeError: number 1 is not a function
+from mapfn {} -> TypeError: object is not a function
+from null -> TypeError: object null is not iterable (cannot read property Symbol(Symbol.iterator))
+ta from mapfn 1 -> TypeError: number 1 is not a function
+ta from null -> TypeError: object null is not iterable (cannot read property Symbol(Symbol.iterator))
+ta from this 1 -> TypeError: 1 is not a constructor
+ta of this 1 -> TypeError: 1 is not a constructor
+from this 1 -> 1
+concat {} -> TypeError: #<Object> is not iterable
+concat sym -> TypeError: Iterator.concat called on non-object
+from undef -> TypeError: Iterator.from called on non-object
+from sym -> TypeError: Iterator.from called on non-object
+flatMap ret null -> TypeError: Iterator.prototype.flatMap called on non-object
+flatMap ret bad -> TypeError: '1' returned for property 'Symbol(Symbol.iterator)' of object '#<Object>' is not a function
+flatMap ret ret1 -> TypeError: #<Object> is not iterable
+== getmethod
+Array.from -> TypeError: %Array%.from requires that the property of the first argument, items[Symbol.iterator], when exists, be a function
+Array.from str -> TypeError: %Array%.from requires that the property of the first argument, items[Symbol.iterator], when exists, be a function
+Uint8Array.from -> TypeError: %TypedArray%.from requires that the property of the first argument, items[Symbol.iterator], when exists, be a function
+Iterator.from -> TypeError: '1' returned for property 'Symbol(Symbol.iterator)' of object '#<Object>' is not a function
+Iterator.from class -> TypeError: '2' returned for property 'Symbol(Symbol.iterator)' of object '#<Q>' is not a function
+spread -> TypeError: bad is not iterable
+new Map -> TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))
+Object.groupBy -> TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))
+== iterh
+flatMap 1 -> TypeError: Iterator.prototype.flatMap is not a function
+flatMap undef -> TypeError: Iterator.prototype.flatMap is not a function
+flatMap ok inner 1 -> TypeError: Iterator.prototype.flatMap called on non-object
+flatMap inner str -> TypeError: Iterator.prototype.flatMap called on non-object
+map 1 -> TypeError: number 1 is not a function
+map str -> TypeError: string "x" is not a function
+map obj -> TypeError: object is not a function
+filter sym -> TypeError: symbol is not a function
+forEach null -> TypeError: object null is not a function
+reduce 1 -> TypeError: number 1 is not a function
+reduce done -> TypeError: Reduce of a done iterator with no initial value
+find 1n -> TypeError: bigint is not a function
+take -1 -> RangeError: -1 must be positive
+take str -> RangeError: x must be positive
+take obj -> RangeError: #<Object> must be positive
+take -0.5 -> [object Iterator Helper]
+drop -Inf -> RangeError: -Infinity must be positive
+drop undef -> RangeError: undefined must be positive
+setter 1 -> TypeError: set Iterator.prototype[Symbol.toStringTag] called on non-object
+setter proto -> TypeError: Cannot assign to read only property 'Symbol(Symbol.toStringTag)' of object '[object Object]'
+ctor setter 1 -> TypeError: set Iterator.prototype.constructor called on non-object
+from iter 1 -> TypeError: '1' returned for property 'Symbol(Symbol.iterator)' of object '#<Object>' is not a function
+from iter ret 1 -> TypeError: #<Object> is not iterable
+from str -> a
+from next 1 -> TypeError: number 1 is not a function
+concat 1 -> TypeError: Iterator.concat called on non-object
+concat iter 1 -> TypeError: '1' returned for property 'Symbol(Symbol.iterator)' of object '#<Object>' is not a function
+concat str -> TypeError: Iterator.concat called on non-object
+concat next -> TypeError: 1 is not iterable
+new Iterator -> TypeError: Abstract class Iterator not directly constructable
+Iterator() -> TypeError: Constructor Iterator requires 'new'
+helper next twice -> TypeError: Generator is already running
+gen running -> TypeError: Generator is already running
+== species
+arr ctor 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+arr species 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+arr species {} -> TypeError: object.constructor[Symbol.species] is not a constructor
+ta ctor 1 -> TypeError: The .constructor property is not an object
+ta species 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+ta species Array -> TypeError: Method %TypedArray%.prototype.map called on incompatible receiver [object Array]
+ab ctor 1 -> TypeError: The .constructor property is not an object
+ab species 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+re ctor 1 -> TypeError: The .constructor property is not an object
+re species 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+re matchAll species 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+prom ctor 1 -> TypeError: The .constructor property is not an object
+prom species 1 -> TypeError: object.constructor[Symbol.species] is not a constructor
+prom finally ctor 1 -> TypeError: The .constructor property is not an object
+== u8
+toBase64 i8 -> TypeError: Method Uint8Array.prototype.toBase64 called on incompatible receiver undefined
+toBase64 det -> TypeError: Cannot perform Uint8Array.prototype.toBase64 on a detached or out-of-bounds ArrayBuffer
+toBase64 oob -> TypeError: Cannot perform Uint8Array.prototype.toBase64 on a detached or out-of-bounds ArrayBuffer
+toBase64 opts 1 -> TypeError: invalid_argument
+toBase64 alphabet -> TypeError: invalid option x
+toBase64 alphabet 1 -> TypeError: invalid option 1
+toBase64 omit -> AAA
+toHex i8 -> TypeError: Method Uint8Array.prototype.toHex called on incompatible receiver undefined
+toHex det -> TypeError: Cannot perform Uint8Array.prototype.toHex on a detached or out-of-bounds ArrayBuffer
+toHex oob -> TypeError: Cannot perform Uint8Array.prototype.toHex on a detached or out-of-bounds ArrayBuffer
+toHex opts 1 -> 0000
+toHex alphabet -> 0000
+toHex alphabet 1 -> 0000
+toHex omit -> 0000
+setFromBase64 1 -> TypeError: Method Uint8Array.prototype.setFromBase64 called on incompatible receiver 1
+setFromBase64 i8 -> TypeError: Method Uint8Array.prototype.setFromBase64 called on incompatible receiver undefined
+setFromBase64 det -> TypeError: Cannot perform Uint8Array.prototype.setFromBase64 on a detached or out-of-bounds ArrayBuffer
+setFromBase64 oob -> TypeError: Cannot perform Uint8Array.prototype.setFromBase64 on a detached or out-of-bounds ArrayBuffer
+setFromBase64 num -> TypeError: input argument must be a string
+setFromBase64 none -> TypeError: input argument must be a string
+setFromBase64 bad -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+setFromBase64 odd -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+setFromBase64 opts -> TypeError: invalid_argument
+setFromBase64 lastChunk -> TypeError: invalid option x
+setFromHex 1 -> TypeError: Method Uint8Array.prototype.setFromHex called on incompatible receiver 1
+setFromHex i8 -> TypeError: Method Uint8Array.prototype.setFromHex called on incompatible receiver undefined
+setFromHex det -> TypeError: Cannot perform Uint8Array.prototype.setFromHex on a detached or out-of-bounds ArrayBuffer
+setFromHex oob -> TypeError: Cannot perform Uint8Array.prototype.setFromHex on a detached or out-of-bounds ArrayBuffer
+setFromHex num -> TypeError: input argument must be a string
+setFromHex none -> TypeError: input argument must be a string
+setFromHex bad -> SyntaxError: Input string must contain hex characters in even length
+setFromHex odd -> SyntaxError: Input string must contain hex characters in even length
+setFromHex opts -> {"read":2,"written":1}
+setFromHex lastChunk -> {"read":2,"written":1}
+fromBase64 1 -> TypeError: input argument must be a string
+fromBase64 none -> TypeError: input argument must be a string
+fromBase64 bad -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+fromBase64 odd -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+fromBase64 strict -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+fromBase64 opts -> TypeError: invalid_argument
+fromBase64 alpha -> TypeError: invalid option z
+fromHex 1 -> TypeError: input argument must be a string
+fromHex none -> TypeError: input argument must be a string
+fromHex bad -> SyntaxError: Input string must contain hex characters in even length
+fromHex odd -> SyntaxError: Input string must contain hex characters in even length
+fromHex strict -> {"0":170}
+fromHex opts -> {"0":170}
+fromHex alpha -> {"0":170}
+escape 1 -> TypeError: input argument must be a string
+escape none -> TypeError: input argument must be a string
+pause 1.5 -> TypeError: Atomics.pause argument must be undefined or an integer
+pause s -> TypeError: Atomics.pause argument must be undefined or an integer
+pause inf -> TypeError: Atomics.pause argument must be undefined or an integer
+call 1 -> TypeError: Function.prototype.call was called on 1, which is a number and not a function
+apply {} -> TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function
+bind 1 -> TypeError: Bind must be called on a function
+toString 1 -> TypeError: Function.prototype.toString requires that 'this' be a Function
+it every -> TypeError: string "x" is not a function
+it every next -> TypeError: string "x" is not a function
+it every nf -> TypeError: string "x" is not a function
+it map 1 -> TypeError: Iterator.prototype.map called on non-object
+it take -> RangeError: -1 must be positive
+it take nan -> RangeError: NaN must be positive
+it drop -> RangeError: x must be positive
+it reduce -> TypeError: Reduce of a done iterator with no initial value
+it from 1 -> TypeError: Iterator.from called on non-object
+it concat -> TypeError: Iterator.concat called on non-object
+it dispose -> TypeError: Cannot read properties of undefined (reading 'return')
+== b64
+loose "a" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+loose set "a" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+loose "ab" -> [105]
+loose set "ab" -> [{"read":2,"written":1},[105]]
+loose "abc" -> [105,183]
+loose set "abc" -> [{"read":0,"written":0},[0]]
+loose "abcd" -> [105,183,29]
+loose set "abcd" -> [{"read":0,"written":0},[0]]
+loose "ab=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "ab=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "ab==" -> [105]
+loose set "ab==" -> [{"read":4,"written":1},[105]]
+loose "abc=" -> [105,183]
+loose set "abc=" -> [{"read":0,"written":0},[0]]
+loose "ab=c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "ab=c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "a===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "a===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "====" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "====" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "ab==c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "ab==c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "abcd=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "abcd=" -> [{"read":0,"written":0},[0]]
+loose "abcd==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "abcd==" -> [{"read":0,"written":0},[0]]
+loose "ab!d" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "ab!d" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "AB==" -> [0]
+loose set "AB==" -> [{"read":4,"written":1},[0]]
+loose "AQ==" -> [1]
+loose set "AQ==" -> [{"read":4,"written":1},[1]]
+loose "AR==" -> [1]
+loose set "AR==" -> [{"read":4,"written":1},[1]]
+loose "ARR=" -> [1,20]
+loose set "ARR=" -> [{"read":0,"written":0},[0]]
+loose "ARE=" -> [1,17]
+loose set "ARE=" -> [{"read":0,"written":0},[0]]
+loose "AQ" -> [1]
+loose set "AQ" -> [{"read":2,"written":1},[1]]
+loose "AR" -> [1]
+loose set "AR" -> [{"read":2,"written":1},[1]]
+loose "ab cd" -> [105,183,29]
+loose set "ab cd" -> [{"read":0,"written":0},[0]]
+loose "ab\tcd" -> [105,183,29]
+loose set "ab\tcd" -> [{"read":0,"written":0},[0]]
+loose " ab " -> [105]
+loose set " ab " -> [{"read":4,"written":1},[105]]
+loose "ab = =" -> [105]
+loose set "ab = =" -> [{"read":6,"written":1},[105]]
+loose "ab=\n=" -> [105]
+loose set "ab=\n=" -> [{"read":5,"written":1},[105]]
+loose "abc==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "abc==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "ab===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "ab===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "-_" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "-_" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose "+/" -> [251]
+loose set "+/" -> [{"read":2,"written":1},[251]]
+loose "abÿcd" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+loose set "abÿcd" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "a" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "a" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "ab" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "ab" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "abc" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "abc" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "abcd" -> [105,183,29]
+strict set "abcd" -> [{"read":0,"written":0},[0]]
+strict "ab=" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "ab=" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "ab==" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict set "ab==" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict "abc=" -> [105,183]
+strict set "abc=" -> [{"read":0,"written":0},[0]]
+strict "ab=c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "ab=c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "a===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "a===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "====" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "====" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "ab==c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "ab==c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "abcd=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "abcd=" -> [{"read":0,"written":0},[0]]
+strict "abcd==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "abcd==" -> [{"read":0,"written":0},[0]]
+strict "ab!d" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "ab!d" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "AB==" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict set "AB==" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict "AQ==" -> [1]
+strict set "AQ==" -> [{"read":4,"written":1},[1]]
+strict "AR==" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict set "AR==" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict "ARR=" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict set "ARR=" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict "ARE=" -> [1,17]
+strict set "ARE=" -> [{"read":0,"written":0},[0]]
+strict "AQ" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "AQ" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "AR" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "AR" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "ab cd" -> [105,183,29]
+strict set "ab cd" -> [{"read":0,"written":0},[0]]
+strict "ab\tcd" -> [105,183,29]
+strict set "ab\tcd" -> [{"read":0,"written":0},[0]]
+strict " ab " -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set " ab " -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "ab = =" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict set "ab = =" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict "ab=\n=" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict set "ab=\n=" -> SyntaxError: The base64 input terminates with non-zero padding bits.
+strict "abc==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "abc==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "ab===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "ab===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "-_" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "-_" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict "+/" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict set "+/" -> SyntaxError: The base64 input terminates with a single character, excluding padding (=).
+strict "abÿcd" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+strict set "abÿcd" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "a" -> []
+stop-before-partial set "a" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab" -> []
+stop-before-partial set "ab" -> [{"read":0,"written":0},[0]]
+stop-before-partial "abc" -> []
+stop-before-partial set "abc" -> [{"read":0,"written":0},[0]]
+stop-before-partial "abcd" -> [105,183,29]
+stop-before-partial set "abcd" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab=" -> []
+stop-before-partial set "ab=" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab==" -> [105]
+stop-before-partial set "ab==" -> [{"read":4,"written":1},[105]]
+stop-before-partial "abc=" -> [105,183]
+stop-before-partial set "abc=" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab=c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "ab=c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "a===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "a===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "====" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "====" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "ab==c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "ab==c" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "abcd=" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "abcd=" -> [{"read":0,"written":0},[0]]
+stop-before-partial "abcd==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "abcd==" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab!d" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "ab!d" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "AB==" -> [0]
+stop-before-partial set "AB==" -> [{"read":4,"written":1},[0]]
+stop-before-partial "AQ==" -> [1]
+stop-before-partial set "AQ==" -> [{"read":4,"written":1},[1]]
+stop-before-partial "AR==" -> [1]
+stop-before-partial set "AR==" -> [{"read":4,"written":1},[1]]
+stop-before-partial "ARR=" -> [1,20]
+stop-before-partial set "ARR=" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ARE=" -> [1,17]
+stop-before-partial set "ARE=" -> [{"read":0,"written":0},[0]]
+stop-before-partial "AQ" -> []
+stop-before-partial set "AQ" -> [{"read":0,"written":0},[0]]
+stop-before-partial "AR" -> []
+stop-before-partial set "AR" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab cd" -> [105,183,29]
+stop-before-partial set "ab cd" -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab\tcd" -> [105,183,29]
+stop-before-partial set "ab\tcd" -> [{"read":0,"written":0},[0]]
+stop-before-partial " ab " -> []
+stop-before-partial set " ab " -> [{"read":0,"written":0},[0]]
+stop-before-partial "ab = =" -> [105]
+stop-before-partial set "ab = =" -> [{"read":6,"written":1},[105]]
+stop-before-partial "ab=\n=" -> [105]
+stop-before-partial set "ab=\n=" -> [{"read":5,"written":1},[105]]
+stop-before-partial "abc==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "abc==" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "ab===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "ab===" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "-_" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "-_" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial "+/" -> []
+stop-before-partial set "+/" -> [{"read":0,"written":0},[0]]
+stop-before-partial "abÿcd" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+stop-before-partial set "abÿcd" -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+url + -> SyntaxError: Found a character that cannot be part of a valid base64 string.
+url - -> [251]
+hex "a" -> SyntaxError: Input string must contain hex characters in even length
+sethex "a" -> SyntaxError: Input string must contain hex characters in even length
+hex "zz" -> SyntaxError: Input string must contain hex characters in even length
+sethex "zz" -> SyntaxError: Input string must contain hex characters in even length
+hex "a!" -> SyntaxError: Input string must contain hex characters in even length
+sethex "a!" -> SyntaxError: Input string must contain hex characters in even length
+hex "0g" -> SyntaxError: Input string must contain hex characters in even length
+sethex "0g" -> SyntaxError: Input string must contain hex characters in even length
+hex "ÿÿ" -> SyntaxError: Input string must contain hex characters in even length
+sethex "ÿÿ" -> SyntaxError: Input string must contain hex characters in even length
+hex "00 " -> SyntaxError: Input string must contain hex characters in even length
+sethex "00 " -> SyntaxError: Input string must contain hex characters in even length
+== opt
+alpha 1 -> TypeError: invalid option 1
+lch 1 -> TypeError: invalid option 1
+alpha x -> TypeError: invalid option x
+lch x -> TypeError: invalid option x
+alpha null -> TypeError: invalid option null
+lch null -> TypeError: invalid option null
+alpha true -> TypeError: invalid option true
+lch true -> TypeError: invalid option true
+alpha sym -> TypeError: invalid option Symbol(s)
+lch sym -> TypeError: invalid option Symbol(s)
+alpha [object Object] -> TypeError: invalid option #<Object>
+lch [object Object] -> TypeError: invalid option #<Object>
+alpha  -> TypeError: invalid option [object Array]
+lch  -> TypeError: invalid option [object Array]
+alpha 1 -> TypeError: invalid option 1
+lch 1 -> TypeError: invalid option 1
+alpha fn -> TypeError: invalid option () => 0
+lch fn -> TypeError: invalid option () => 0
+alpha base64 -> TypeError: invalid option [object String]
+lch base64 -> TypeError: invalid option [object String]
+opts 1 -> TypeError: invalid_argument
+opts x -> TypeError: invalid_argument
+opts null -> TypeError: invalid_argument
+opts true -> TypeError: invalid_argument
+opts sym -> TypeError: invalid_argument
+opts 1 -> TypeError: invalid_argument
+opts fn -> "AAA="
+== kraise
+Atomics.add f64 -> TypeError: [object Float64Array] is not an integer typed array.
+Atomics.load f64 -> TypeError: [object Float64Array] is not an integer typed array.
+Atomics.notify f64 -> TypeError: [object Float64Array] is not an int32 or BigInt64 typed array.
+Atomics.wait f64 -> TypeError: [object Float64Array] is not an int32 or BigInt64 typed array.
+Atomics.add u8c -> TypeError: [object Uint8ClampedArray] is not an integer typed array.
+Atomics.load u8c -> TypeError: [object Uint8ClampedArray] is not an integer typed array.
+Atomics.notify u8c -> TypeError: [object Uint8ClampedArray] is not an int32 or BigInt64 typed array.
+Atomics.wait u8c -> TypeError: [object Uint8ClampedArray] is not an int32 or BigInt64 typed array.
+Atomics.add obj -> TypeError: #<Object> is not an integer typed array.
+Atomics.load obj -> TypeError: #<Object> is not an integer typed array.
+Atomics.notify obj -> TypeError: #<Object> is not an int32 or BigInt64 typed array.
+Atomics.wait obj -> TypeError: #<Object> is not an int32 or BigInt64 typed array.
+Atomics.add num -> TypeError: 1 is not an integer typed array.
+Atomics.load num -> TypeError: 1 is not an integer typed array.
+Atomics.notify num -> TypeError: 1 is not an int32 or BigInt64 typed array.
+Atomics.wait num -> TypeError: 1 is not an int32 or BigInt64 typed array.
+Atomics.add str -> TypeError: ab is not an integer typed array.
+Atomics.load str -> TypeError: ab is not an integer typed array.
+Atomics.notify str -> TypeError: ab is not an int32 or BigInt64 typed array.
+Atomics.wait str -> TypeError: ab is not an int32 or BigInt64 typed array.
+Atomics.add arr -> TypeError: [object Array] is not an integer typed array.
+Atomics.load arr -> TypeError: [object Array] is not an integer typed array.
+Atomics.notify arr -> TypeError: [object Array] is not an int32 or BigInt64 typed array.
+Atomics.wait arr -> TypeError: [object Array] is not an int32 or BigInt64 typed array.
+Atomics.notify i16 -> TypeError: [object Int16Array] is not an int32 or BigInt64 typed array.
+Atomics.add detached -> TypeError: Cannot perform Atomics.add on a detached or out-of-bounds ArrayBuffer
+Atomics.load detached -> TypeError: Cannot perform Atomics.load on a detached or out-of-bounds ArrayBuffer
+Atomics.store detached -> TypeError: Cannot perform Atomics.store on a detached or out-of-bounds ArrayBuffer
+Atomics.add oob -> TypeError: Cannot perform Atomics.add on a detached or out-of-bounds ArrayBuffer
+Atomics.load range -> RangeError: Invalid atomic access index
+Atomics.pause -> TypeError: Atomics.pause argument must be undefined or an integer
+Atomics.pause str -> TypeError: Atomics.pause argument must be undefined or an integer
+u8 toBase64 i8 -> TypeError: v.toBase64 is not a function
+u8 toBase64 1 -> TypeError: Method Uint8Array.prototype.toBase64 called on incompatible receiver 1
+u8 toBase64 detached -> TypeError: invalid_argument
+u8 toBase64 oob -> TypeError: invalid_argument
+u8 toHex i8 -> TypeError: v.toHex is not a function
+u8 toHex 1 -> TypeError: Method Uint8Array.prototype.toHex called on incompatible receiver 1
+u8 toHex detached -> TypeError: Cannot perform Uint8Array.prototype.toHex on a detached or out-of-bounds ArrayBuffer
+u8 toHex oob -> TypeError: Cannot perform Uint8Array.prototype.toHex on a detached or out-of-bounds ArrayBuffer
+u8 setFromBase64 i8 -> TypeError: v.setFromBase64 is not a function
+u8 setFromBase64 1 -> TypeError: Method Uint8Array.prototype.setFromBase64 called on incompatible receiver 1
+u8 setFromBase64 detached -> TypeError: Cannot perform Uint8Array.prototype.setFromBase64 on a detached or out-of-bounds ArrayBuffer
+u8 setFromBase64 oob -> TypeError: Cannot perform Uint8Array.prototype.setFromBase64 on a detached or out-of-bounds ArrayBuffer
+u8 setFromHex i8 -> TypeError: v.setFromHex is not a function
+u8 setFromHex 1 -> TypeError: Method Uint8Array.prototype.setFromHex called on incompatible receiver 1
+u8 setFromHex detached -> TypeError: Cannot perform Uint8Array.prototype.setFromHex on a detached or out-of-bounds ArrayBuffer
+u8 setFromHex oob -> TypeError: Cannot perform Uint8Array.prototype.setFromHex on a detached or out-of-bounds ArrayBuffer
+dv get oob -> TypeError: Cannot perform DataView.prototype.getInt8 on a detached or out-of-bounds ArrayBuffer
+dv set oob -> TypeError: Cannot perform DataView.prototype.setInt8 on a detached or out-of-bounds ArrayBuffer
+dv byteLength oob -> TypeError: Cannot perform get DataView.prototype.byteLength on a detached or out-of-bounds ArrayBuffer
+dv byteOffset oob -> TypeError: Cannot perform get DataView.prototype.byteOffset on a detached or out-of-bounds ArrayBuffer
+dv get range -> RangeError: Offset is outside the bounds of the DataView
+dv set range -> RangeError: Offset is outside the bounds of the DataView
+dv get detached -> TypeError: Cannot perform DataView.prototype.getInt32 on a detached or out-of-bounds ArrayBuffer
+dv set detached -> TypeError: Cannot perform DataView.prototype.setInt32 on a detached or out-of-bounds ArrayBuffer
+ta detached ctor -> TypeError: Cannot perform Construct on a detached or out-of-bounds ArrayBuffer
+ta oob ctor -> TypeError: Cannot perform Construct on a detached or out-of-bounds ArrayBuffer
+Error.prototype.toString 1 -> TypeError: Method Error.prototype.toString called on incompatible receiver 1
+Error.prototype.toString str -> TypeError: Method Error.prototype.toString called on incompatible receiver ab
+Map.prototype.get sym -> TypeError: Method Map.prototype.get called on incompatible receiver Symbol(s)
+Map.prototype.get map -> TypeError: Method Map.prototype.get called on incompatible receiver #<Set>
+Set.prototype.has fn -> TypeError: Method Set.prototype.has called on incompatible receiver function foo() {}
+Set.prototype.has arr -> TypeError: Method Set.prototype.has called on incompatible receiver [object Array]
+WeakMap.prototype.get null -> TypeError: Method WeakMap.prototype.get called on incompatible receiver null
+Date getTime null -> TypeError: this is not a Date object.
+Date toString cls -> TypeError: Method Date.prototype.toString called on incompatible receiver class A {}
+Date setTime big -> TypeError: Method Date.prototype.setTime called on incompatible receiver 10
+AB byteLength sab -> TypeError: Method get ArrayBuffer.prototype.byteLength called on incompatible receiver #<SharedArrayBuffer>
+SAB byteLength ab -> TypeError: Method get SharedArrayBuffer.prototype.byteLength called on incompatible receiver #<ArrayBuffer>
+AB slice ta -> TypeError: Method ArrayBuffer.prototype.slice called on incompatible receiver [object Uint8Array]
+DV getInt8 ta -> TypeError: Method DataView.prototype.getInt8 called on incompatible receiver [object Uint8Array]
+Symbol toPrimitive 1 -> TypeError: Symbol.prototype [ @@toPrimitive ] requires that 'this' be a Symbol
+Symbol description 1 -> TypeError: Symbol.prototype.description requires that 'this' be a Symbol
+BigInt toString 1 -> TypeError: BigInt.prototype.toString requires that 'this' be a BigInt
+String fromCodePoint -> RangeError: Invalid code point -1
+String fromCodePoint 1.5 -> RangeError: Invalid code point 1.5
+String fromCodePoint inf -> RangeError: Invalid code point Infinity
+String fromCodePoint big -> RangeError: Invalid code point 1114112
+== detach
+Symbol(Symbol.iterator) -> TypeError: Cannot perform %TypedArray%.prototype.values on a detached or out-of-bounds ArrayBuffer
+Symbol(Symbol.toStringTag) -> ok string
+at -> TypeError: Cannot perform %TypedArray%.prototype.at on a detached or out-of-bounds ArrayBuffer
+buffer -> ok object
+byteLength -> ok number
+byteOffset -> ok number
+copyWithin -> TypeError: Cannot perform %TypedArray%.prototype.copyWithin on a detached or out-of-bounds ArrayBuffer
+entries -> TypeError: Cannot perform %TypedArray%.prototype.entries on a detached or out-of-bounds ArrayBuffer
+every -> TypeError: Cannot perform %TypedArray%.prototype.every on a detached or out-of-bounds ArrayBuffer
+fill -> TypeError: Cannot perform %TypedArray%.prototype.fill on a detached or out-of-bounds ArrayBuffer
+filter -> TypeError: Cannot perform %TypedArray%.prototype.filter on a detached or out-of-bounds ArrayBuffer
+find -> TypeError: Cannot perform %TypedArray%.prototype.find on a detached or out-of-bounds ArrayBuffer
+findIndex -> TypeError: Cannot perform %TypedArray%.prototype.findIndex on a detached or out-of-bounds ArrayBuffer
+findLast -> TypeError: Cannot perform %TypedArray%.prototype.findLast on a detached or out-of-bounds ArrayBuffer
+findLastIndex -> TypeError: Cannot perform %TypedArray%.prototype.findIndexLast on a detached or out-of-bounds ArrayBuffer
+forEach -> TypeError: Cannot perform %TypedArray%.prototype.forEach on a detached or out-of-bounds ArrayBuffer
+includes -> TypeError: Cannot perform %TypedArray%.prototype.includes on a detached or out-of-bounds ArrayBuffer
+indexOf -> TypeError: Cannot perform %TypedArray%.prototype.indexOf on a detached or out-of-bounds ArrayBuffer
+join -> TypeError: Cannot perform %TypedArray%.prototype.join on a detached or out-of-bounds ArrayBuffer
+keys -> TypeError: Cannot perform %TypedArray%.prototype.keys on a detached ArrayBuffer
+lastIndexOf -> TypeError: Cannot perform %TypedArray%.prototype.lastIndexOf on a detached or out-of-bounds ArrayBuffer
+length -> ok number
+map -> TypeError: Cannot perform %TypedArray%.prototype.map on a detached or out-of-bounds ArrayBuffer
+reduce -> TypeError: Cannot perform %TypedArray%.prototype.reduce on a detached ArrayBuffer
+reduceRight -> TypeError: Cannot perform %TypedArray%.prototype.reduceRight on a detached or out-of-bounds ArrayBuffer
+reverse -> TypeError: Cannot perform %TypedArray%.prototype.reverse on a detached or out-of-bounds ArrayBuffer
+set -> TypeError: Cannot perform %TypedArray%.prototype.set on a detached or out-of-bounds ArrayBuffer
+slice -> TypeError: Cannot perform %TypedArray%.prototype.slice on a detached or out-of-bounds ArrayBuffer
+some -> TypeError: Cannot perform %TypedArray%.prototype.some on a detached or out-of-bounds ArrayBuffer
+sort -> TypeError: Cannot perform %TypedArray%.prototype.sort on a detached or out-of-bounds ArrayBuffer
+subarray -> TypeError: Cannot perform Construct on a detached ArrayBuffer
+toLocaleString -> TypeError: Cannot perform %TypedArray%.prototype.toLocaleString on a detached or out-of-bounds ArrayBuffer
+toReversed -> TypeError: Cannot perform %TypedArray%.prototype.toReversed on a detached or out-of-bounds ArrayBuffer
+toSorted -> TypeError: Cannot perform %TypedArray%.prototype.toSorted on a detached or out-of-bounds ArrayBuffer
+toString -> TypeError: Cannot perform %TypedArray%.prototype.join on a detached or out-of-bounds ArrayBuffer
+values -> TypeError: Cannot perform %TypedArray%.prototype.values on a detached or out-of-bounds ArrayBuffer
+with -> TypeError: Cannot perform %TypedArray%.prototype.with on a detached or out-of-bounds ArrayBuffer
+dv.getInt8 -> TypeError: Cannot perform DataView.prototype.getInt8 on a detached or out-of-bounds ArrayBuffer
+dv.setInt8 -> TypeError: Cannot convert a BigInt value to a number
+dv.getFloat64 -> TypeError: Cannot perform DataView.prototype.getFloat64 on a detached or out-of-bounds ArrayBuffer
+dv.setBigInt64 -> TypeError: Cannot perform DataView.prototype.setBigInt64 on a detached or out-of-bounds ArrayBuffer
+dv.byteLength -> TypeError: Cannot perform get DataView.prototype.byteLength on a detached or out-of-bounds ArrayBuffer
+dv.byteOffset -> TypeError: Cannot perform get DataView.prototype.byteOffset on a detached or out-of-bounds ArrayBuffer
+dv.buffer -> ok
+ab.slice -> TypeError: Cannot perform ArrayBuffer.prototype.slice on a detached ArrayBuffer
+ab.resize -> TypeError: Cannot perform ArrayBuffer.prototype.resize on a detached ArrayBuffer
+ab.transfer -> TypeError: Cannot perform ArrayBuffer.prototype.transfer on a detached ArrayBuffer
+ab.transferToFixedLength -> TypeError: Cannot perform ArrayBuffer.prototype.transferToFixedLength on a detached ArrayBuffer
+ab.newTA -> TypeError: Cannot perform Construct on a detached ArrayBuffer
+ab.newDV -> TypeError: Cannot perform DataView constructor on a detached ArrayBuffer
+ab.byteLength -> ok
+oob.at -> TypeError: Cannot perform %TypedArray%.prototype.at on a detached or out-of-bounds ArrayBuffer
+oob.join -> TypeError: Cannot perform %TypedArray%.prototype.join on a detached or out-of-bounds ArrayBuffer
+oob.fill -> TypeError: Cannot perform %TypedArray%.prototype.fill on a detached or out-of-bounds ArrayBuffer
+oob.forEach -> TypeError: Cannot perform %TypedArray%.prototype.forEach on a detached or out-of-bounds ArrayBuffer
+oob.slice -> TypeError: Cannot perform %TypedArray%.prototype.slice on a detached or out-of-bounds ArrayBuffer
+oob.subarray -> RangeError: Invalid typed array length: 0
+oob.set -> TypeError: Cannot perform %TypedArray%.prototype.set on a detached or out-of-bounds ArrayBuffer
+oob.sort -> TypeError: Cannot perform %TypedArray%.prototype.sort on a detached or out-of-bounds ArrayBuffer
+oob.values -> TypeError: Cannot perform %TypedArray%.prototype.values on a detached or out-of-bounds ArrayBuffer
+oob.length -> TypeError: Method get TypedArray.prototype.length called on incompatible receiver [object Object]
+== prom
+ctor no new -> TypeError: Promise constructor cannot be invoked without 'new'
+ctor 1 -> TypeError: Promise resolver 1 is not a function
+ctor {} -> TypeError: Promise resolver #<Object> is not a function
+ctor undef -> TypeError: Promise resolver undefined is not a function
+exec twice -> TypeError: Promise executor has already been invoked with non-undefined arguments
+exec half -> TypeError: Promise executor has already been invoked with non-undefined arguments
+cap 1 -> TypeError: Promise resolve or reject function is not callable
+cap res -> TypeError: Promise resolve or reject function is not callable
+cap none -> TypeError: Promise resolve or reject function is not callable
+finally {} -> TypeError: undefined is not a function
+catch 1 -> TypeError: undefined is not a function
+species -> TypeError: object.constructor[Symbol.species] is not a constructor
+species2 -> TypeError: The .constructor property is not an object
+withResolvers {} -> TypeError: #<Object> is not a constructor
+fromAsync null => TypeError: Cannot read properties of null (reading 'Symbol(Symbol.asyncIterator)')
+fromAsync undef => TypeError: Cannot read properties of undefined (reading 'Symbol(Symbol.asyncIterator)')
+fromAsync mapfn 1 => TypeError: 1 is not a function
+fromAsync mapfn {} => TypeError: #<Object> is not a function
+Array.fromAsync => TypeError: Array.fromAsync requires that the property of the first argument, items[Symbol.iterator], when exists, be a function
+Array.fromAsync async => TypeError: Array.fromAsync requires that the property of the first argument, items[Symbol.asyncIterator], when exists, be a function
+Promise.all => TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))
+all resolve 1 => TypeError: resolve is not a function
+race resolve 1 => TypeError: resolve is not a function
+all resolve->1 => TypeError: undefined is not a function
+all then 1 => TypeError: number 1 is not a function
+all 1 => TypeError: number 1 is not iterable (cannot read property Symbol(Symbol.iterator))
+all undef => TypeError: undefined is not iterable (cannot read property Symbol(Symbol.iterator))
+allSettled 1 => TypeError: number 1 is not iterable (cannot read property Symbol(Symbol.iterator))
+any 1 => TypeError: number 1 is not iterable (cannot read property Symbol(Symbol.iterator))
+any [] => AggregateError: All promises were rejected
+race 1 => TypeError: number 1 is not iterable (cannot read property Symbol(Symbol.iterator))
+try 1 => TypeError: number 1 is not a function
+then thenable self => TypeError: Chaining cycle detected for promise #<Promise>
+await thenable throws => Error: x
+async iter from sync => ok

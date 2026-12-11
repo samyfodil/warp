@@ -12,10 +12,9 @@ func init() {
 	for _, h := range []string{"Array", "Map", "Set", "Promise", "RegExp", "ArrayBuffer", "SharedArrayBuffer", "%TypedArray%"} {
 		species = append(species, kbuild.Binding{Holder: h, Name: "get @@species"})
 	}
-	for _, h := range []string{"Iterator.prototype", "%ArrayIteratorPrototype%", "%StringIteratorPrototype%", "%RegExpStringIteratorPrototype%", "%GeneratorPrototype%"} {
-		species = append(species, kbuild.Binding{Holder: h, Name: "@@iterator"})
-	}
-	kbuild.Register(kbuild.Def{Name: "ReturnThis", Core: true, JS: append(species, kbuild.Binding{Holder: "%AsyncIteratorPrototype%", Name: "@@asyncIterator"}),
+	species = append(species, kbuild.Binding{Holder: "Iterator.prototype", Name: "@@iterator"},
+		kbuild.Binding{Holder: "%AsyncIteratorPrototype%", Name: "@@asyncIterator"})
+	kbuild.Register(kbuild.Def{Name: "ReturnThis", Core: true, JS: species,
 		Build: func(b *kbuild.B) {
 			t := b.Recv()
 			b.Answer(t.Kind, t.Payload)

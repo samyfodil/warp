@@ -196,7 +196,7 @@ func thisDataView(b *kbuild.B, method string) kbuild.V {
 	p := b.Recv()
 	dv := b.Var(b.Const(0))
 	b.If(isObjectKind(b, p.Kind), func() { dv.Set(internalCell(b, p.Kind, p.Payload, value.TagDataView)) })
-	b.If(b.Zero(dv.Get()), func() { b.Raise("TypeError", method+" called on a non-DataView") })
+	b.If(b.Zero(dv.Get()), func() { incompatibleReceiver(b, method) })
 	return dv.Get()
 }
 
@@ -316,21 +316,16 @@ func dataViewAccess(b *kbuild.B, name string, kind uint32, width int, set bool) 
 	if width > 1 {
 		little = jsTruthy(b, endianArg)
 	}
-	verb := "read"
-	if set {
-		verb = "write"
-	}
-	b.If(b.NonZero(b.And(flags, b.Const(uint64(value.ABDetached)))), func() {
-		b.Raise("TypeError", "Cannot perform DataView "+verb+" on a detached buffer")
-	})
+	oob := func() { b.Raise("TypeError", "Cannot perform "+method+" on a detached or out-of-bounds ArrayBuffer") }
+	b.If(b.NonZero(b.And(flags, b.Const(uint64(value.ABDetached)))), oob)
 	off := b.Load32(dv, cellBody+value.DVOffsetOff)
 	bufLen := b.Load32(ab, cellBody+value.ABByteLenOff)
 	viewLen := b.Var(b.Load32(dv, cellBody+value.DVLengthOff))
 	b.IfElse(b.NonZero(b.And(b.Load32(dv, cellBody+value.DVFlagsOff), b.Const(uint64(value.DVLengthTracking)))), func() {
-		b.If(b.GtU(off, bufLen), func() { b.Raise("TypeError", "DataView is out of bounds") })
+		b.If(b.GtU(off, bufLen), oob)
 		viewLen.Set(b.Sub(bufLen, off))
 	}, func() {
-		b.If(b.GtU(b.Add(off, viewLen.Get()), bufLen), func() { b.Raise("TypeError", "DataView is out of bounds") })
+		b.If(b.GtU(b.Add(off, viewLen.Get()), bufLen), oob)
 	})
 	b.If(b.GtU(b.Add(idx, b.Const(uint64(width))), viewLen.Get()), func() { b.Raise("RangeError", "Offset is outside the bounds of the DataView") })
 	at := b.Add(b.Add(ab, b.Const(cellBody+value.ABDataOff)), b.Add(off, idx))

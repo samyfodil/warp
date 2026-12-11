@@ -19,7 +19,7 @@ func errorToString(b *kbuild.B) {
 	other := func() { whole(b, uint64(coreout.WholeErrorPrototypeToString)) }
 	wholeAnswer(b)
 	this := b.Recv()
-	b.If(b.NotC(isObjectKind(b, this.Kind)), func() { b.Raise("TypeError", "Error.prototype.toString called on a non-object") })
+	b.If(b.NotC(isObjectKind(b, this.Kind)), func() { incompatibleReceiver(b, "Error.prototype.toString") })
 	obj := objRef(b, this.Payload)
 	nv := chainGet(b, obj, b.Load32(b.Const(0), mem.HdrNameKey), other)
 	name := b.Var(b.Const(0))

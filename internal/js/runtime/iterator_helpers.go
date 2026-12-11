@@ -240,7 +240,7 @@ func (vm *VM) installIteratorHelpers() error {
 // (GetMethod, so undefined/null is a no-op) — and return undefined.
 func hostIterDispose(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if this == value.Undefined || this == value.Null {
-		return value.Undefined, vm.throwType("Iterator.prototype[Symbol.dispose] called on null or undefined")
+		return value.Undefined, vm.nullishNameError(this, "return", false)
 	}
 	ret, err := vm.getMemberValue(this, vm.mustKey("return"))
 	if err != nil {
@@ -342,6 +342,9 @@ func hostAsyncIterDispose(vm *VM, this value.Value, _ []value.Value) (value.Valu
 }
 
 func hostIteratorCtor(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	if err := vm.requireNewTarget("Iterator"); err != nil {
+		return value.Undefined, err
+	}
 	if !this.IsObjectLike() || vm.readU32(this.Ref(), value.ObjProtoOff) == vm.iteratorProto {
 		return value.Undefined, vm.throwType("Abstract class Iterator not directly constructable")
 	}
@@ -359,20 +362,20 @@ func hostIterConstructorGet(vm *VM, _ value.Value, _ []value.Value) (value.Value
 // hostIterToStringTagSet / hostIterConstructorSet are SetterThatIgnoresPrototypeProperties over
 // %Iterator.prototype% (the "home" object) for @@toStringTag and "constructor" respectively.
 func hostIterToStringTagSet(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return value.Undefined, vm.setterIgnoringPrototype(this, vm.symToStringTag, arg(args, 0))
+	return value.Undefined, vm.setterIgnoringPrototype(this, vm.symToStringTag, arg(args, 0), "set Iterator.prototype[Symbol.toStringTag]")
 }
 
 func hostIterConstructorSet(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return value.Undefined, vm.setterIgnoringPrototype(this, vm.mustKey("constructor"), arg(args, 0))
+	return value.Undefined, vm.setterIgnoringPrototype(this, vm.mustKey("constructor"), arg(args, 0), "set Iterator.prototype.constructor")
 }
 
 // setterIgnoringPrototype is SetterThatIgnoresPrototypeProperties(this, %Iterator.prototype%, key, v):
 // a write on a non-object or on the home object itself throws (emulating a non-writable data property
 // on the prototype in strict mode); otherwise it CreateDataProperty's the key when this lacks its own,
-// else Set's it.
-func (vm *VM) setterIgnoringPrototype(this value.Value, keyRef uint32, v value.Value) error {
+// else Set's it. method names the setter in the TypeError.
+func (vm *VM) setterIgnoringPrototype(this value.Value, keyRef uint32, v value.Value, method string) error {
 	if !this.IsObjectLike() {
-		return vm.throwType("Iterator.prototype setter called on a non-object")
+		return vm.throwType(method + " called on non-object")
 	}
 	if this.Ref() == vm.iteratorProto {
 		return vm.readOnlyError(this, keyRef)
@@ -388,7 +391,7 @@ func (vm *VM) setterIgnoringPrototype(this value.Value, keyRef uint32, v value.V
 // ONCE (a `get next` accessor runs exactly here). Returns the cached next method.
 func (vm *VM) getIteratorDirect(this value.Value, what string) (next value.Value, err error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType(what + " called on a non-object")
+		return value.Undefined, vm.throwType(what + " called on non-object")
 	}
 	return vm.getMemberRef(this.Ref(), vm.nextKeyRef())
 }
@@ -399,11 +402,14 @@ func (vm *VM) getIteratorDirect(this value.Value, what string) (next value.Value
 // matters: validation happens before `.next` is read.
 func (vm *VM) getIteratorDirectClose(this, cb value.Value, what string) (next value.Value, err error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType(what + " called on a non-object")
+		return value.Undefined, vm.throwType(what + " called on non-object")
 	}
 	if !cb.IsFunction() {
-		_ = vm.iterClose(this) // close completion discarded; the TypeError wins (spec IteratorClose)
-		return value.Undefined, vm.throwType(what + " callback is not a function")
+		vm.iterClose(this) // close completion discarded; the TypeError wins (spec IteratorClose)
+		if what == "Iterator.prototype.flatMap" {
+			return value.Undefined, vm.throwType(what + " is not a function") // sic: V8 names the method
+		}
+		return value.Undefined, vm.notCallableError(cb, errSite{})
 	}
 	return vm.getMemberRef(this.Ref(), vm.nextKeyRef())
 }
@@ -477,17 +483,17 @@ func hostIterDrop(vm *VM, this value.Value, args []value.Value) (value.Value, er
 
 func (vm *VM) iterTakeDrop(this value.Value, args []value.Value, kind int, what string) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType(what + " called on a non-object")
+		return value.Undefined, vm.throwType(what + " called on non-object")
 	}
 	n, err := vm.toNumberErr(arg(args, 0)) // ToNumber + validation precede GetIteratorDirect (current spec order)
 	if err != nil {
-		_ = vm.iterClose(this) // IfAbruptCloseIterator: a throwing ToNumber (e.g. valueOf) still closes O
+		vm.iterClose(this) // IfAbruptCloseIterator: a throwing ToNumber (e.g. valueOf) still closes O
 		return value.Undefined, err
 	}
 	limit, ok := integerLimit(n)
 	if !ok {
-		_ = vm.iterClose(this)
-		return value.Undefined, vm.throwRange(what + " limit must be a non-negative integer or Infinity")
+		vm.iterClose(this)
+		return value.Undefined, vm.throwRange(vm.NoSideEffectsToString(arg(args, 0)) + " must be positive")
 	}
 	next, err := vm.getIteratorDirect(this, what)
 	if err != nil {
@@ -515,18 +521,18 @@ func integerLimit(n float64) (float64, bool) {
 // hostIterHelperNext is %IteratorHelperPrototype%.next — the lazy engine, dispatching on the kind slot.
 func hostIterHelperNext(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Iterator Helper.next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("Iterator Helper.prototype.next", this)
 	}
 	doneBox, ok := vm.privateEntry(this.Ref(), vm.mustKey(iterHelperDoneKey))
 	if !ok {
-		return value.Undefined, vm.throwType("Iterator Helper.next called on an incompatible object")
+		return value.Undefined, vm.incompatibleReceiver("Iterator Helper.prototype.next", this)
 	}
 	// Re-entrancy guard FIRST (GeneratorValidate: the "executing" check precedes the "completed" check):
 	// calling next() while a step is already executing — e.g. a map callback, or an underlying return()
 	// run during a .return() close, that calls the helper's own next — throws like a running generator.
 	if runBox, ok := vm.privateEntry(this.Ref(), vm.mustKey(iterHelperRunningKey)); ok {
 		if vm.toBoolean(vm.readBox(runBox)) {
-			return value.Undefined, vm.throwType("Iterator Helper is already running")
+			return value.Undefined, vm.throwType("Generator is already running")
 		}
 		vm.writeBox(runBox, value.True)
 		defer vm.writeBox(runBox, value.False)
@@ -550,7 +556,7 @@ func hostIterHelperNext(vm *VM, this value.Value, _ []value.Value) (value.Value,
 	// closeAbrupt marks this helper done, closes the underlying iterator, then returns err.
 	closeAbrupt := func(err error) (value.Value, error) {
 		vm.writeBox(doneBox, value.True)
-		_ = vm.iterClose(und)
+		vm.iterClose(und)
 		return value.Undefined, err
 	}
 
@@ -662,7 +668,7 @@ func hostIterHelperNext(vm *VM, this value.Value, _ []value.Value) (value.Value,
 			if cerr != nil {
 				return closeAbrupt(cerr)
 			}
-			it, itNext, ferr := vm.getIteratorFlattenable(mapped, false)
+			it, itNext, ferr := vm.getIteratorFlattenable(mapped, false, "Iterator.prototype.flatMap")
 			if ferr != nil {
 				return closeAbrupt(ferr)
 			}
@@ -679,7 +685,7 @@ func hostIterHelperNext(vm *VM, this value.Value, _ []value.Value) (value.Value,
 		closeInner := func(err error) (value.Value, error) {
 			vm.writeBox(doneBox, value.True)
 			if inner := vm.readBox(innerBox); inner.IsObjectLike() {
-				_ = vm.iterClose(inner)
+				vm.iterClose(inner)
 			}
 			return value.Undefined, err
 		}
@@ -717,7 +723,7 @@ func hostIterHelperNext(vm *VM, this value.Value, _ []value.Value) (value.Value,
 				return closeInner(cerr)
 			}
 			if !it.IsObjectLike() {
-				return closeInner(vm.iteratorMethodResultError(false))
+				return closeInner(vm.throwType(vm.NoSideEffectsToString(it) + " is not iterable"))
 			}
 			itNext, nerr := vm.getMemberRef(it.Ref(), vm.nextKeyRef())
 			if nerr != nil {
@@ -744,7 +750,7 @@ func hostIteratorConcat(vm *VM, _ value.Value, args []value.Value) (value.Value,
 	}
 	for _, item := range args {
 		if !item.IsObjectLike() {
-			return value.Undefined, vm.throwType("Iterator.concat argument is not an object")
+			return value.Undefined, vm.throwType("Iterator.concat called on non-object")
 		}
 		if vm.symIterator == 0 {
 			return value.Undefined, vm.throwType("Symbol.iterator unavailable")
@@ -753,8 +759,11 @@ func hostIteratorConcat(vm *VM, _ value.Value, args []value.Value) (value.Value,
 		if merr != nil {
 			return value.Undefined, merr
 		}
+		if m == value.Undefined || m == value.Null {
+			return value.Undefined, vm.throwType(vm.NoSideEffectsToString(item) + " is not iterable")
+		}
 		if !m.IsFunction() {
-			return value.Undefined, vm.throwType("Iterator.concat argument is not iterable")
+			return value.Undefined, vm.propertyNotFunction(m, item)
 		}
 		if aerr := vm.listAppendFast(sources, item); aerr != nil {
 			return value.Undefined, aerr
@@ -771,11 +780,15 @@ func hostIteratorConcat(vm *VM, _ value.Value, args []value.Value) (value.Value,
 // with true (iterate-string-primitives — Iterator.from) a primitive String is allowed and every other
 // primitive throws. @@iterator is read via GetMethod (a present-but-non-callable value throws,
 // nullish/absent → the object itself is the iterator), then GetIteratorDirect caches the next method.
-func (vm *VM) getIteratorFlattenable(o value.Value, allowStringPrimitive bool) (iter, next value.Value, err error) {
+// A primitive refused is a TypeError of builtin what ("" for V8's not-iterable one).
+func (vm *VM) getIteratorFlattenable(o value.Value, allowStringPrimitive bool, what string) (iter, next value.Value, err error) {
 	if !o.IsObjectLike() && !(allowStringPrimitive && o.IsString()) {
+		if what != "" {
+			return value.Undefined, value.Undefined, vm.throwType(what + " called on non-object")
+		}
 		return value.Undefined, value.Undefined, vm.notIterableError(o, errSite{})
 	}
-	method, err := vm.iteratorMethod(o)
+	method, err := vm.iteratorMethod(o, "")
 	if err != nil {
 		return value.Undefined, value.Undefined, err
 	}
@@ -799,8 +812,10 @@ func (vm *VM) getIteratorFlattenable(o value.Value, allowStringPrimitive bool) (
 
 // iteratorMethod is GetMethod(o, @@iterator) with primitive support: a String primitive resolves the
 // method through String.prototype (so a `get [Symbol.iterator]` accessor sees the primitive as its
-// receiver). Returns undefined when the method is absent/nullish, throws when it is non-callable.
-func (vm *VM) iteratorMethod(o value.Value) (value.Value, error) {
+// receiver). Returns undefined when the method is absent/nullish, throws when it is non-callable: the
+// TypeError of builtin method that reads it from its first argument, or with no method V8's
+// kPropertyNotFunction.
+func (vm *VM) iteratorMethod(o value.Value, method string) (value.Value, error) {
 	if vm.symIterator == 0 {
 		return value.Undefined, nil
 	}
@@ -810,6 +825,8 @@ func (vm *VM) iteratorMethod(o value.Value) (value.Value, error) {
 		m, err = vm.readMember(o, o.Ref(), vm.symIterator)
 	} else if proto := vm.primitiveProto(o); proto != 0 {
 		m, err = vm.readMember(o, proto, vm.symIterator)
+	} else if o == value.Undefined || o == value.Null {
+		return value.Undefined, vm.notIterableError(o, errSite{}) // GetV's ToObject
 	} else {
 		return value.Undefined, nil
 	}
@@ -820,20 +837,29 @@ func (vm *VM) iteratorMethod(o value.Value) (value.Value, error) {
 		return value.Undefined, nil
 	}
 	if !m.IsFunction() {
-		return value.Undefined, vm.throwType("[Symbol.iterator] is not a function")
+		if method != "" {
+			return value.Undefined, vm.throwType(method + " requires that the property of the first argument, items[Symbol.iterator], when exists, be a function")
+		}
+		return value.Undefined, vm.propertyNotFunction(m, o)
 	}
 	return m, nil
+}
+
+// propertyNotFunction is V8's TypeError for an @@iterator method m of o that is not callable.
+func (vm *VM) propertyNotFunction(m, o value.Value) error {
+	return vm.throwType("'" + vm.NoSideEffectsToString(m) + "' returned for property 'Symbol(Symbol.iterator)' of object '" +
+		vm.NoSideEffectsToString(o) + "' is not a function")
 }
 
 // hostIterHelperReturn is %IteratorHelperPrototype%.return: mark done and close the underlying (and
 // the flatMap inner) iterator, then report { value: undefined, done: true }.
 func hostIterHelperReturn(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Iterator Helper.return called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("Iterator Helper.prototype.return", this)
 	}
 	doneBox, ok := vm.privateEntry(this.Ref(), vm.mustKey(iterHelperDoneKey))
 	if !ok {
-		return value.Undefined, vm.throwType("Iterator Helper.return called on an incompatible object")
+		return value.Undefined, vm.incompatibleReceiver("Iterator Helper.prototype.return", this)
 	}
 	// Generator "executing" guard, but ONLY when the generator has actually started (suspended-yield):
 	// resuming a suspended-yield generator runs the close as "executing", so a re-entrant next()/return()
@@ -843,7 +869,7 @@ func hostIterHelperReturn(vm *VM, this value.Value, _ []value.Value) (value.Valu
 	// executing) is unconditional; only SETTING the guard during the close is gated on started.
 	runBox, hasRun := vm.privateEntry(this.Ref(), vm.mustKey(iterHelperRunningKey))
 	if hasRun && vm.toBoolean(vm.readBox(runBox)) {
-		return value.Undefined, vm.throwType("Iterator Helper is already running")
+		return value.Undefined, vm.throwType("Generator is already running")
 	}
 	started := false
 	if startBox, ok := vm.privateEntry(this.Ref(), vm.mustKey(iterHelperStartedKey)); ok {
@@ -911,14 +937,14 @@ func hostIterReduce(vm *VM, this value.Value, args []value.Value) (value.Value, 
 		}
 		r, cerr := vm.call3(reducer, value.Undefined, acc, v, value.Number(idx))
 		if cerr != nil {
-			_ = vm.iterClose(this)
+			vm.iterClose(this)
 			return value.Undefined, cerr
 		}
 		acc = r
 		idx++
 	}
 	if !hasAcc {
-		return value.Undefined, vm.throwType("Reduce of empty iterator with no initial value")
+		return value.Undefined, vm.throwType("Reduce of a done iterator with no initial value")
 	}
 	return acc, nil
 }
@@ -963,7 +989,7 @@ func hostIterForEach(vm *VM, this value.Value, args []value.Value) (value.Value,
 			break
 		}
 		if _, cerr := vm.call2(fn, value.Undefined, v, value.Number(idx)); cerr != nil {
-			_ = vm.iterClose(this)
+			vm.iterClose(this)
 			return value.Undefined, cerr
 		}
 		idx++
@@ -1008,7 +1034,7 @@ func (vm *VM) iterPredicate(this value.Value, args []value.Value, what string, m
 		}
 		r, cerr := vm.call2(fn, value.Undefined, v, value.Number(idx))
 		if cerr != nil {
-			_ = vm.iterClose(this)
+			vm.iterClose(this)
 			return value.Undefined, cerr
 		}
 		// A predicate that decides the result closes the underlying iterator with a NORMAL completion,
@@ -1054,7 +1080,7 @@ func (vm *VM) iterPredicate(this value.Value, args []value.Value, what string, m
 // %Iterator.prototype% it is returned as is, otherwise it is wrapped in a fresh
 // %WrapForValidIteratorPrototype% object delegating next/return to the cached underlying methods.
 func hostIteratorFrom(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
-	iter, next, err := vm.getIteratorFlattenable(arg(args, 0), true)
+	iter, next, err := vm.getIteratorFlattenable(arg(args, 0), true, "Iterator.from")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1089,23 +1115,23 @@ func (vm *VM) inheritsIteratorProto(ref uint32) bool {
 
 func hostIterWrapNext(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Iterator wrapper next called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("%WrapForValidIteratorPrototype%.next", this)
 	}
 	undBox, ok := vm.privateEntry(this.Ref(), vm.mustKey(iterWrapUnderlyingKey))
 	nextBox, ok2 := vm.privateEntry(this.Ref(), vm.mustKey(iterWrapNextKey))
 	if !ok || !ok2 {
-		return value.Undefined, vm.throwType("Iterator wrapper next called on an incompatible object")
+		return value.Undefined, vm.incompatibleReceiver("%WrapForValidIteratorPrototype%.next", this)
 	}
 	return vm.Call(vm.readBox(nextBox), vm.readBox(undBox), nil)
 }
 
 func hostIterWrapReturn(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() {
-		return value.Undefined, vm.throwType("Iterator wrapper return called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("%WrapForValidIteratorPrototype%.return", this)
 	}
 	box, ok := vm.privateEntry(this.Ref(), vm.mustKey(iterWrapUnderlyingKey))
 	if !ok { // RequireInternalSlot(O, [[Iterated]])
-		return value.Undefined, vm.throwType("Iterator wrapper return called on an incompatible object")
+		return value.Undefined, vm.incompatibleReceiver("%WrapForValidIteratorPrototype%.return", this)
 	}
 	iter := vm.readBox(box)
 	// GetMethod(iterator, "return"); a nullish/absent return() yields { undefined, true }, otherwise

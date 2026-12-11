@@ -17,7 +17,8 @@ import (
 
 // typedArraySpeciesCreate (TypedArraySpeciesCreate): a new typed array of `length` elements, built via
 // the exemplar's SpeciesConstructor — its constructor[@@species], defaulting to the exemplar's own kind.
-func (vm *VM) typedArraySpeciesCreate(exemplar value.Value, length int64, write bool) (value.Value, error) {
+// method names the builtin in a refused result's TypeError.
+func (vm *VM) typedArraySpeciesCreate(exemplar value.Value, length int64, write bool, method string) (value.Value, error) {
 	kind := vm.readU32(vm.typedArrayParts(exemplar.Ref()), value.TAKindOff)
 	c, isDefault, err := vm.typedArraySpeciesCtor(exemplar)
 	if err != nil {
@@ -30,7 +31,7 @@ func (vm *VM) typedArraySpeciesCreate(exemplar value.Value, length int64, write 
 	if err != nil {
 		return value.Undefined, err
 	}
-	if err := vm.validateSpeciesResult(result, length, write); err != nil {
+	if err := vm.validateSpeciesResult(result, length, write, method); err != nil {
 		return value.Undefined, err
 	}
 	return result, nil
@@ -50,7 +51,7 @@ func (vm *VM) typedArraySpeciesCtor(exemplar value.Value) (c value.Value, isDefa
 	case c == value.Undefined:
 		c = defaultCtor
 	case !c.IsObjectLike():
-		return value.Undefined, false, vm.throwType("constructor property is not an object")
+		return value.Undefined, false, vm.throwType(ctorNotObject)
 	default:
 		s, serr := vm.readMember(c, c.Ref(), vm.symSpecies)
 		if serr != nil {
@@ -66,7 +67,7 @@ func (vm *VM) typedArraySpeciesCtor(exemplar value.Value) (c value.Value, isDefa
 		return defaultCtor, true, nil
 	}
 	if !c.IsFunction() {
-		return value.Undefined, false, vm.throwType("Symbol.species is not a constructor")
+		return value.Undefined, false, vm.throwType(speciesNotCtor)
 	}
 	return c, false, nil
 }
@@ -76,27 +77,31 @@ func (vm *VM) typedArraySpeciesCtor(exemplar value.Value) (c value.Value, isDefa
 // write is TypedArrayCreateFromConstructor's accessMode: the result of a call that will then STORE into
 // the new array (map/filter/slice, %TypedArray%.from/of) is validated in ~write~ mode, so a destination
 // backed by an immutable buffer is a TypeError at construction — not a silent no-op at the first store.
-// subarray creates a VIEW it never writes, so it validates in the default ~read~ mode.
-func (vm *VM) validateSpeciesResult(result value.Value, minLength int64, write bool) error {
-	res := vm.typedArrayParts(result.Ref())
+// subarray creates a VIEW it never writes, so it validates in the default ~read~ mode. The TypeErrors
+// are V8's for builtin method.
+func (vm *VM) validateSpeciesResult(result value.Value, minLength int64, write bool, method string) error {
+	res := uint32(0)
+	if result.IsObjectLike() {
+		res = vm.typedArrayParts(result.Ref())
+	}
 	if res == 0 {
-		return vm.throwType("species constructor did not return a TypedArray")
+		return vm.incompatibleReceiver(method, result)
 	}
 	if vm.taDetached(res) {
-		return vm.throwType("species constructor returned a detached TypedArray")
+		return vm.detachedOperation(method)
 	}
 	if write && vm.taImmutable(res) {
 		return vm.throwType("species constructor returned a TypedArray backed by an immutable ArrayBuffer")
 	}
 	if int64(vm.taLength(res)) < minLength {
-		return vm.throwType("species constructor returned a TypedArray that is too small")
+		return vm.throwType("Derived TypedArray constructor created an array which was too small")
 	}
 	return nil
 }
 
 func hostTAmap(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	vm.armKinds()
-	ta, err := vm.validateTypedArray(this, "TypedArray.prototype.map")
+	ta, err := vm.validateTypedArray(this, "map")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -105,7 +110,7 @@ func hostTAmap(vm *VM, this value.Value, args []value.Value) (value.Value, error
 		return value.Undefined, vm.throwType(vm.NoSideEffectsToString(cb) + " is not a function")
 	}
 	n := vm.taLength(ta)
-	out, err := vm.typedArraySpeciesCreate(this, int64(n), true)
+	out, err := vm.typedArraySpeciesCreate(this, int64(n), true, "%TypedArray%.prototype.map")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -131,7 +136,7 @@ func hostTAmap(vm *VM, this value.Value, args []value.Value) (value.Value, error
 
 func hostTAfilter(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	vm.armKinds()
-	ta, err := vm.validateTypedArray(this, "TypedArray.prototype.filter")
+	ta, err := vm.validateTypedArray(this, "filter")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -164,7 +169,7 @@ func (vm *VM) taFilterFrom(this value.Value, ta uint32, cb, thisArg value.Value,
 		}
 	}
 	total := int(held) + len(kept)
-	out, err := vm.typedArraySpeciesCreate(this, int64(total), true)
+	out, err := vm.typedArraySpeciesCreate(this, int64(total), true, "%TypedArray%.prototype.filter")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -359,7 +364,7 @@ func (vm *VM) sortedTAValues(ta uint32, cmp value.Value) ([]value.Value, error) 
 }
 
 func hostTAsort(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArrayWrite(this, "TypedArray.prototype.sort")
+	ta, err := vm.validateTypedArrayWrite(this, "sort")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -396,7 +401,7 @@ func hostTAsort(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 }
 
 func hostTAtoSorted(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArray(this, "TypedArray.prototype.toSorted")
+	ta, err := vm.validateTypedArray(this, "toSorted")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -439,7 +444,7 @@ func hostTAtoSorted(vm *VM, this value.Value, args []value.Value) (value.Value, 
 }
 
 func hostTAcopyWithin(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArrayWrite(this, "TypedArray.prototype.copyWithin")
+	ta, err := vm.validateTypedArrayWrite(this, "copyWithin")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -491,7 +496,7 @@ func hostTAcopyWithin(vm *VM, this value.Value, args []value.Value) (value.Value
 }
 
 func hostTAtoReversed(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArray(this, "TypedArray.prototype.toReversed")
+	ta, err := vm.validateTypedArray(this, "toReversed")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -519,7 +524,7 @@ func hostTAtoReversed(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 }
 
 func hostTAwith(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	ta, err := vm.validateTypedArray(this, "TypedArray.prototype.with")
+	ta, err := vm.validateTypedArray(this, "with")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -580,23 +585,23 @@ func hostTAwith(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 // result. Ignores the iterator-with-mapFn interleave subtlety (collects then maps).
 func hostTAfrom(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !vm.isConstructor(this) {
-		return value.Undefined, vm.throwType("TypedArray.from must be called on a constructor")
+		return value.Undefined, vm.notConstructor(this)
 	}
 	source := arg(args, 0)
 	mapFn := arg(args, 1)
 	thisArg := arg(args, 2)
 	hasMap := mapFn != value.Undefined
 	if hasMap && !mapFn.IsFunction() {
-		return value.Undefined, vm.throwType("TypedArray.from: mapping function is not callable")
+		return value.Undefined, vm.notCallableError(mapFn, errSite{})
 	}
 	if source == value.Undefined || source == value.Null {
-		return value.Undefined, vm.throwType("TypedArray.from: source is " + nullishName(source))
+		return value.Undefined, vm.notIterableError(source, errSite{})
 	}
 	// Step 5: usingIterator = ? GetMethod(source, %Symbol.iterator%) — fetched ONCE and reused by
 	// step 6.a's GetIteratorFromMethod (re-reading would run an accessor twice). iteratorMethod IS
 	// GetMethod, and its 7.3.11 step 3 is the point: a PRESENT, non-nullish, non-callable @@iterator is a TypeError;
 	// a callability test inline would fall through to the array-like branch.
-	usingIterator, err := vm.iteratorMethod(source)
+	usingIterator, err := vm.iteratorMethod(source, "%TypedArray%.from")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -609,7 +614,7 @@ func hostTAfrom(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 		if cerr != nil {
 			return value.Undefined, 0, cerr
 		}
-		if verr := vm.validateSpeciesResult(out, n, true); verr != nil {
+		if verr := vm.validateSpeciesResult(out, n, true, "%TypedArray%.from"); verr != nil {
 			return value.Undefined, 0, verr
 		}
 		return out, vm.typedArrayParts(out.Ref()), nil
@@ -692,13 +697,13 @@ func hostTAfrom(vm *VM, this value.Value, args []value.Value) (value.Value, erro
 // hostTAof is %TypedArray%.of(...items): `this` is the constructor used to build the result.
 func hostTAof(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !vm.isConstructor(this) {
-		return value.Undefined, vm.throwType("TypedArray.of must be called on a constructor")
+		return value.Undefined, vm.notConstructor(this)
 	}
 	out, err := vm.construct(this, []value.Value{value.Number(float64(len(args)))}, this)
 	if err != nil {
 		return value.Undefined, err
 	}
-	if verr := vm.validateSpeciesResult(out, int64(len(args)), true); verr != nil { // TypedArrayCreate: result length >= len
+	if verr := vm.validateSpeciesResult(out, int64(len(args)), true, "%TypedArray%.of"); verr != nil { // TypedArrayCreate: result length >= len
 		return value.Undefined, verr
 	}
 	dst := vm.typedArrayParts(out.Ref())

@@ -29,8 +29,8 @@ var collections = []struct {
 }{
 	{collection{"Map.prototype", value.TagMapTable, uint64(value.HTMapStride), false, ""}, []string{"get", "has", "set", "delete", "clear", "getOrInsert"}},
 	{collection{"Set.prototype", value.TagSetTable, uint64(value.HTSetStride), false, ""}, []string{"has", "add", "delete", "clear"}},
-	{collection{"WeakMap.prototype", value.TagWeakMapTable, uint64(value.HTMapStride), true, "Invalid value used as WeakMap key"}, []string{"get", "has", "set", "delete", "getOrInsert"}},
-	{collection{"WeakSet.prototype", value.TagWeakSetTable, uint64(value.HTSetStride), true, "Invalid value used in WeakSet"}, []string{"add", "has", "delete"}},
+	{collection{"WeakMap.prototype", value.TagWeakMapTable, uint64(value.HTMapStride), true, "Invalid value used as weak map key"}, []string{"get", "has", "set", "delete", "getOrInsert"}},
+	{collection{"WeakSet.prototype", value.TagWeakSetTable, uint64(value.HTSetStride), true, "Invalid value used in weak set"}, []string{"add", "has", "delete"}},
 }
 
 const (
@@ -148,7 +148,7 @@ func (c collection) absent(b *kbuild.B, method string) {
 
 // brand is the receiver's table, TypeError for a receiver that has none of this collection's tag.
 func (c collection) brand(b *kbuild.B, this kbuild.Pair, method string) kbuild.V {
-	bad := func() { b.Raise("TypeError", c.holder+"."+method+" called on incompatible receiver") }
+	bad := func() { incompatibleReceiver(b, c.holder+"."+method) }
 	b.If(b.Ne(this.Kind, b.Const(value.KindObject)), bad)
 	t := b.Load32(this.Payload, objCell) // 0 for none: the null zone's tag is no collection's
 	b.If(b.Ne(b.Load8(t, 0), b.Const(uint64(c.tag))), bad)

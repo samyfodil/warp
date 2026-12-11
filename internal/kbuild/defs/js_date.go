@@ -42,7 +42,7 @@ func thisDateCell(b *kbuild.B, method string) kbuild.V {
 		c := b.Load32(b.And(p.Payload, b.Const(0xffffffff)), objCell)
 		b.If(b.And2(b.NonZero(c), b.Eq(b.Load8(c, 0), b.Const(uint64(value.TagDate)))), func() { cell.Set(c) })
 	})
-	b.If(b.Zero(cell.Get()), func() { b.Raise("TypeError", method+" called on a non-Date") })
+	b.If(b.Zero(cell.Get()), func() { incompatibleReceiver(b, method) })
 	return cell.Get()
 }
 
@@ -307,7 +307,7 @@ func dateName3(b *kbuild.B, at kbuild.V, off int32, i kbuild.V, names string) {
 // dateToUTCString is toUTCString() (and toGMTString, the same function): "Www, DD Mmm YYYY HH:mm:ss
 // GMT", the year at least four digits and its sign when negative; an invalid date "Invalid Date".
 func dateToUTCString(b *kbuild.B) {
-	cell := thisDateCell(b, "toUTCString")
+	cell := thisDateCell(b, "Date.prototype.toUTCString")
 	t := b.Load64(cell, cellBody+value.DateValueOff)
 	b.If(jsIsNaN(b, t), func() { answerLiteral(b, "Invalid Date") })
 	days, f := dateFields(b, t)

@@ -16,10 +16,14 @@ type groupEntry struct {
 
 func (vm *VM) groupBy(items, callbackfn value.Value, asProperty bool) ([]groupEntry, error) {
 	if items == value.Undefined || items == value.Null {
-		return nil, vm.throwType("groupBy called on null or undefined")
+		method := "Map.groupBy"
+		if asProperty {
+			method = "Object.groupBy"
+		}
+		return nil, vm.throwType(method + " called on null or undefined")
 	}
 	if !callbackfn.IsFunction() {
-		return nil, vm.throwType("groupBy callbackfn is not a function")
+		return nil, vm.throwType(vm.NoSideEffectsToString(callbackfn) + " is not a function")
 	}
 	iter, nextM, err := vm.getIteratorRecord(items)
 	if err != nil {

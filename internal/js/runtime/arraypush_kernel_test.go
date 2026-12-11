@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -43,14 +44,7 @@ func TestArrayPushKernel(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			want := runToOut(t, c.src, false)
-			n := 0
-			ZZBaselineStepHook = func(op bytecode.Op) {
-				if op == bytecode.OpArrayPush {
-					n++
-				}
-			}
-			got := runToOut(t, c.src, true)
-			ZZBaselineStepHook = nil
+			got, n := nativeHandoffs(t, c.src, bytecode.OpArrayPush)
 			if got != want {
 				t.Fatalf("native %q\nbytecode %q", got, want)
 			}
@@ -63,14 +57,7 @@ func TestArrayPushKernel(t *testing.T) {
 	src := `var out = ""; function f(n) { const a = [], d = [0.5], o = []; for (let i = 0; i < n; i++) { a[a.length] = i; d[d.length] = i + 0.5; o[o.length] = {i}; }
 		const s = []; s.length = 2; s[s.length] = 1; return [a.join(), d.join(), o.length, s.length, 0 in s].join("/"); } for (let n = 0; n < 12; n++) out += f(n) + ";";`
 	want := runToOut(t, src, false)
-	n := 0
-	ZZBaselineStepHook = func(op bytecode.Op) {
-		if op == bytecode.OpSetIndex {
-			n++
-		}
-	}
-	got := runToOut(t, src, true)
-	ZZBaselineStepHook = nil
+	got, n := nativeHandoffs(t, src, bytecode.OpSetIndex)
 	if got != want || n > 12 {
 		t.Fatalf("native %q\nbytecode %q\n%d index stores handed off", got, want, n)
 	}
@@ -95,4 +82,25 @@ func TestArrayPushKernel(t *testing.T) {
 			t.Fatalf("%s: format %d, want holey", name, v.elemFmt(elems))
 		}
 	}
+}
+
+// nativeHandoffs runs src in machine code, as runToOut does, and counts the instructions of op it
+// handed to the bytecode tier, less a kernel's request for room: the pacing exit that lets Go
+// collect, which lands on whichever allocation finds the buffer full (Python's roomHandoff). The
+// request is taken off the header, so a later handoff does not read it again.
+func nativeHandoffs(t *testing.T, src string, op bytecode.Op) (string, int) {
+	t.Helper()
+	v := New(mem.New(1<<24, 1<<18), WithNative())
+	n := 0
+	ZZBaselineStepHook = func(o bytecode.Op) {
+		if w := v.mem.ReadUint64(mem.HdrCoreOut); coreout.Out(uint32(w)) == coreout.OutRoom {
+			v.mem.WriteUint64(mem.HdrCoreOut, 0)
+			return
+		}
+		if o == op {
+			n++
+		}
+	}
+	defer func() { ZZBaselineStepHook = nil }()
+	return runOutOn(t, v, src), n
 }

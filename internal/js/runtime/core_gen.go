@@ -923,22 +923,6 @@ func iteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (
 	return vm.core(jitcore.GenReturnThis, this, args)
 }
 
-func arrayIteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.core(jitcore.GenReturnThis, this, args)
-}
-
-func stringIteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.core(jitcore.GenReturnThis, this, args)
-}
-
-func regExpStringIteratorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.core(jitcore.GenReturnThis, this, args)
-}
-
-func generatorPrototypeIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.core(jitcore.GenReturnThis, this, args)
-}
-
 func asyncIteratorPrototypeAsyncIteratorFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenReturnThis, this, args)
 }
@@ -1183,15 +1167,15 @@ func symbolKeyForFn(vm *VM, this value.Value, args []value.Value) (value.Value, 
 	return vm.core(jitcore.GenSymbolKeyFor, this, args)
 }
 
+func symbolPrototypeToPrimitiveFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return vm.core(jitcore.GenSymbolToPrimitive, this, args)
+}
+
 func symbolPrototypeToStringFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenSymbolToString, this, args)
 }
 
 func symbolPrototypeValueOfFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return vm.core(jitcore.GenSymbolValueOf, this, args)
-}
-
-func symbolPrototypeToPrimitiveFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenSymbolValueOf, this, args)
 }
 

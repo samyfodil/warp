@@ -21,7 +21,12 @@ func boolOpt(native bool) []Option {
 // runToOut runs program src, drains its jobs, and renders globalThis.out.
 func runToOut(t *testing.T, src string, native bool) string {
 	t.Helper()
-	v := New(mem.New(1<<24, 1<<18), boolOpt(native)...)
+	return runOutOn(t, New(mem.New(1<<24, 1<<18), boolOpt(native)...), src)
+}
+
+// runOutOn is runToOut on VM v.
+func runOutOn(t *testing.T, v *VM, src string) string {
+	t.Helper()
 	if err := v.LoadProgram(compileProgram(t, src)); err != nil {
 		t.Fatal(err)
 	}

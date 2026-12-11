@@ -94,7 +94,7 @@ func hostArrayPop(vm *VM, this value.Value, _ []value.Value) (value.Value, error
 
 func hostArrayIndexOf(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	zzBuiltinEntered("Array.prototype.indexOf") // fold-row instrument (internal/js/runtime/builtinfold.go); nil in production
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "indexOf")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -406,6 +406,9 @@ func (vm *VM) concatItem(out, item value.Value, n int64) (int64, error) {
 }
 
 func hostArrayConcat(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	if this == value.Undefined || this == value.Null {
+		return value.Undefined, vm.throwType("Array.prototype.concat called on null or undefined")
+	}
 	o, err := vm.toObject(this)
 	if err != nil {
 		return value.Undefined, err
@@ -480,6 +483,15 @@ const maxSafeInteger = 1<<53 - 1
 // boxed into its wrapper so inherited indexed/length properties resolve) and its length: a real array's
 // dense length, else ToLength(Get(O, "length")). objRef is the ToObject result; the callback methods
 // pass refValue(objRef) as the callback's array argument so it is the wrapper, not the raw primitive.
+// seqLenOf is seqLen for the Array.prototype methods whose V8 builtin names itself when this is
+// null or undefined; the others say ToObject's message.
+func (vm *VM) seqLenOf(this value.Value, method string) (objRef uint32, length int64, err error) {
+	if this == value.Undefined || this == value.Null {
+		return 0, 0, vm.throwType("Array.prototype." + method + " called on null or undefined")
+	}
+	return vm.seqLen(this)
+}
+
 func (vm *VM) seqLen(this value.Value) (objRef uint32, length int64, err error) {
 	o, oerr := vm.toObject(this)
 	if oerr != nil {
@@ -923,7 +935,7 @@ func (vm *VM) arraySpeciesCreate(original value.Value, length int64) (value.Valu
 		return vm.newArrayLen(length)
 	}
 	if !c.IsFunction() {
-		return value.Undefined, vm.throwType("Symbol.species is not a constructor")
+		return value.Undefined, vm.throwType(speciesNotCtor)
 	}
 	// Construct(%Array%, «length») IS ArrayCreate(length), so shortcutting it is sound, but only when
 	// the species is the %Array% INTRINSIC by identity: Array.prototype.constructor is a writable data
@@ -1157,7 +1169,7 @@ func hostStringCtor(vm *VM, this value.Value, args []value.Value) (value.Value, 
 func hostNumberToLocaleString(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	n, ok := vm.thisNumberValue(this)
 	if !ok {
-		return value.Undefined, wrapTypeError(vm, "Number.prototype.toLocaleString is not generic")
+		return value.Undefined, vm.notGeneric("Number.prototype.toLocaleString", "Number")
 	}
 	if !vm.numberFormatCtor.IsFunction() { // realm without Intl: fall back to ToString(x)
 		return vm.AllocString(vm.toString(value.Number(n)))
@@ -1946,9 +1958,7 @@ func hostMathSumPrecise(vm *VM, _ value.Value, args []value.Value) (value.Value,
 
 func hostFuncCall(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsFunction() {
-		// V8 reports it at the caller's call, as a call of what it calls: `f.call.call(1)` says
-		// "f.call.call is not a function".
-		return value.Undefined, vm.notCallableError(this, errSite{top: true})
+		return value.Undefined, vm.forwardNonFunction("Function.prototype.call", this)
 	}
 	var rest []value.Value
 	if len(args) > 1 {
@@ -1959,7 +1969,7 @@ func hostFuncCall(vm *VM, this value.Value, args []value.Value) (value.Value, er
 
 func hostFuncApply(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	if !this.IsFunction() {
-		return value.Undefined, vm.notCallableError(this, errSite{top: true})
+		return value.Undefined, vm.forwardNonFunction("Function.prototype.apply", this)
 	}
 	argArray := arg(args, 1)
 	if argArray == value.Undefined || argArray == value.Null {
@@ -2235,9 +2245,9 @@ func hostArrayFrom(vm *VM, this value.Value, args []value.Value) (value.Value, e
 	thisArg := arg(args, 2)
 	hasMap := mapFn != value.Undefined
 	if hasMap && !mapFn.IsFunction() {
-		return value.Undefined, vm.throwType("Array.from: mapping function is not callable")
+		return value.Undefined, vm.notCallableError(mapFn, errSite{})
 	}
-	itMethod, err := vm.iteratorMethod(items) // GetMethod(items, @@iterator): primitive-aware, throws if non-callable
+	itMethod, err := vm.iteratorMethod(items, "%Array%.from") // GetMethod(items, @@iterator): primitive-aware, throws if non-callable
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2327,7 +2337,7 @@ func hostArrayOf(vm *VM, this value.Value, args []value.Value) (value.Value, err
 }
 
 func hostArrayForEach(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "forEach")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2354,7 +2364,7 @@ func hostArrayForEach(vm *VM, this value.Value, args []value.Value) (value.Value
 }
 
 func hostArrayMap(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "map")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2389,7 +2399,7 @@ func hostArrayMap(vm *VM, this value.Value, args []value.Value) (value.Value, er
 }
 
 func hostArrayFilter(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "filter")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2428,7 +2438,7 @@ func hostArrayFilter(vm *VM, this value.Value, args []value.Value) (value.Value,
 }
 
 func hostArraySome(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "some")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2459,7 +2469,7 @@ func hostArraySome(vm *VM, this value.Value, args []value.Value) (value.Value, e
 }
 
 func hostArrayEvery(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "every")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2490,7 +2500,7 @@ func hostArrayEvery(vm *VM, this value.Value, args []value.Value) (value.Value, 
 }
 
 func hostArrayFind(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "find")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2514,7 +2524,7 @@ func hostArrayFind(vm *VM, this value.Value, args []value.Value) (value.Value, e
 }
 
 func hostArrayFindIndex(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "findIndex")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2538,7 +2548,7 @@ func hostArrayFindIndex(vm *VM, this value.Value, args []value.Value) (value.Val
 }
 
 func hostArrayReduce(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "reduce")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2588,7 +2598,7 @@ func hostArrayReduce(vm *VM, this value.Value, args []value.Value) (value.Value,
 }
 
 func hostArrayReduceRight(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "reduceRight")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2762,7 +2772,7 @@ func hostArrayAt(vm *VM, this value.Value, args []value.Value) (value.Value, err
 }
 
 func hostArrayFindLast(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "findLast")
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -2790,7 +2800,7 @@ func hostArrayFindLast(vm *VM, this value.Value, args []value.Value) (value.Valu
 }
 
 func hostArrayFindLastIndex(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	objRef, length, err := vm.seqLen(this)
+	objRef, length, err := vm.seqLenOf(this, "findLastIndex")
 	if err != nil {
 		return value.Undefined, err
 	}

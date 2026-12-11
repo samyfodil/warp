@@ -571,6 +571,8 @@ func genSymbolFor()
 
 func genSymbolKeyFor()
 
+func genSymbolToPrimitive()
+
 func genSymbolToString()
 
 func genSymbolValueOf()

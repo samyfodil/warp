@@ -2,6 +2,7 @@ package defs
 
 import (
 	"math"
+	"strings"
 
 	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/kbuild"
@@ -36,12 +37,12 @@ func init() {
 		kbuild.Register(kbuild.Def{Name: g.name, Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: "get " + g.prop}},
 			Build: func(b *kbuild.B) {
 				wholeAnswer(b)
-				g.get(b, typedArrayView(b, thisTypedArray(b, "get TypedArray.prototype."+g.prop), g.which))
+				g.get(b, typedArrayView(b, thisTypedArray(b, "get "+g.prop), g.which))
 			}})
 	}
 	kbuild.Register(kbuild.Def{Name: "TypedArrayBuffer", Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: "get buffer"}},
 		Build: func(b *kbuild.B) {
-			ta := thisTypedArray(b, "get TypedArray.prototype.buffer")
+			ta := thisTypedArray(b, "get buffer")
 			b.AnswerKind(value.KindObject, b.Load32(ta, cellBody+value.TABufferOff))
 		}})
 	kbuild.Register(kbuild.Def{Name: "TypedArrayAt", Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: "at"}}, Build: typedArrayAt})
@@ -56,11 +57,23 @@ func init() {
 		Build: func(b *kbuild.B) { typedArraySearch(b, taLastIndexOf) }})
 }
 
-// thisTypedArray is the cell of this typed array; anything else is a TypeError naming method.
-func thisTypedArray(b *kbuild.B, method string) kbuild.V {
+// thisTypedArray is the cell of this typed array; anything else is V8's TypeError for
+// %TypedArray%.prototype method name ("at", "get length"), as the runtime's notTypedArrayError has it.
+func thisTypedArray(b *kbuild.B, name string) kbuild.V {
 	p := b.Recv()
 	ta := internalCell(b, p.Kind, p.Payload, value.TagTypedArray)
-	b.If(b.Zero(ta), func() { b.Raise("TypeError", method+" called on a non-TypedArray") })
+	b.If(b.Zero(ta), func() {
+		switch name {
+		case "get buffer":
+			incompatibleReceiver(b, "get %TypedArray%.prototype.buffer")
+		case "get byteLength", "get byteOffset", "get length":
+			incompatibleReceiver(b, "get TypedArray.prototype."+strings.TrimPrefix(name, "get "))
+		case "at", "join", "slice", "sort", "subarray", "toLocaleString", "toReversed", "toSorted":
+			incompatibleReceiver(b, "%TypedArray%.prototype."+name)
+		default:
+			b.Raise("TypeError", "this is not a typed array.")
+		}
+	})
 	return ta
 }
 
@@ -109,25 +122,35 @@ func taWidth(b *kbuild.B, k kbuild.V) kbuild.V {
 	return w.Get()
 }
 
-// taValidate is ValidateTypedArray over this: a typed array in bounds, else a TypeError naming method.
-func taValidate(b *kbuild.B, which uint64, method string) *taView {
-	t := typedArrayView(b, thisTypedArray(b, method), which)
-	b.If(b.NonZero(t.oob.Get()), func() {
-		b.Raise("TypeError", method+" called on a detached or out-of-bounds TypedArray")
-	})
+// taValidate is ValidateTypedArray over this: a typed array in bounds, else a TypeError for
+// %TypedArray%.prototype method name.
+func taValidate(b *kbuild.B, which uint64, name string) *taView {
+	t := typedArrayView(b, thisTypedArray(b, name), which)
+	b.If(b.NonZero(t.oob.Get()), func() { taDetached(b, name) })
 	return t
+}
+
+// taDetached raises V8's TypeError for %TypedArray%.prototype method name on a view that is detached
+// or out of bounds.
+func taDetached(b *kbuild.B, name string) {
+	switch name {
+	case "findLastIndex":
+		name = "findIndexLast" // sic, V8's
+	case "keys", "reduce":
+		b.Raise("TypeError", "Cannot perform %%TypedArray%%.prototype."+name+" on a detached ArrayBuffer") // V8's older text
+		return
+	}
+	b.Raise("TypeError", "Cannot perform %%TypedArray%%.prototype."+name+" on a detached or out-of-bounds ArrayBuffer")
 }
 
 // taValidateWrite is taValidate for a method that writes: a view of an immutable buffer is a TypeError.
-func taValidateWrite(b *kbuild.B, which uint64, method string) *taView {
-	t := taValidate(b, which, method)
+func taValidateWrite(b *kbuild.B, which uint64, name string) *taView {
+	t := taValidate(b, which, name)
 	b.If(b.NonZero(b.And(b.Load32(t.ab, cellBody+value.ABFlagsOff), b.Const(uint64(value.ABImmutable)))), func() {
-		b.Raise("TypeError", method+" called on a TypedArray backed by an immutable ArrayBuffer")
+		b.Raise("TypeError", "%%TypedArray%%.prototype."+name+" called on a TypedArray backed by an immutable ArrayBuffer")
 	})
 	return t
 }
-
-const taAnyMethod = "%TypedArray%.prototype method"
 
 // taLoad is the element of width bytes at address at, little-endian.
 func taLoad(b *kbuild.B, at kbuild.V, width int) kbuild.V {
@@ -187,7 +210,7 @@ func numericArgOrWhole(b *kbuild.B, i int, which uint64) {
 func typedArrayAt(b *kbuild.B) {
 	wholeAnswer(b)
 	numericArgOrWhole(b, 0, coreout.WholeTypedArrayAt)
-	t := taValidate(b, coreout.WholeTypedArrayAt, taAnyMethod)
+	t := taValidate(b, coreout.WholeTypedArrayAt, "at")
 	n := t.length.Get()
 	k := b.Var(jsIntArg(b, 0, b.Const(0)))
 	b.If(b.Lt(k.Get(), b.Const(0)), func() { k.Set(b.Add(k.Get(), n)) })
@@ -217,7 +240,7 @@ func typedArraySearch(b *kbuild.B, op int) {
 	}
 	wholeAnswer(b)
 	numericArgOrWhole(b, 1, which)
-	t := taValidate(b, which, taAnyMethod)
+	t := taValidate(b, which, []string{"includes", "indexOf", "lastIndexOf"}[op])
 	n := t.length.Get()
 	b.If(b.Zero(n), notFound)
 	k := b.Var(b.Const(0))
@@ -346,7 +369,7 @@ func taEncode(b *kbuild.B, kind uint32, x kbuild.V) kbuild.V {
 // from start up to end, each relative to the length; it answers the receiver. A value or index that
 // would run code to convert, or that does not convert to the element type, is the Go builtin's.
 func typedArrayFill(b *kbuild.B) {
-	const method = "TypedArray.prototype.fill"
+	const method = "fill"
 	wholeAnswer(b)
 	numericArgOrWhole(b, 1, coreout.WholeTypedArrayFill)
 	numericArgOrWhole(b, 2, coreout.WholeTypedArrayFill)
@@ -396,7 +419,7 @@ func typedArrayFill(b *kbuild.B) {
 // typedArrayReverse is reverse(): the elements in reverse order, in place; it answers the receiver.
 func typedArrayReverse(b *kbuild.B) {
 	wholeAnswer(b)
-	t := taValidateWrite(b, coreout.WholeTypedArrayReverse, "TypedArray.prototype.reverse")
+	t := taValidateWrite(b, coreout.WholeTypedArrayReverse, "reverse")
 	n := t.length.Get()
 	from := pollFrom(b, b.ShrU(n, 1))
 	for kind := range value.TAKindCount {
@@ -470,7 +493,7 @@ func moveBytes(b *kbuild.B, dst, src, n kbuild.V) {
 // Numbers or one of Numbers for BigInts, and a source of another element type over the same buffer
 // are the Go builtin's.
 func typedArraySet(b *kbuild.B) {
-	const method = "TypedArray.prototype.set"
+	const method = "set"
 	which := uint64(coreout.WholeTypedArraySet)
 	wholeAnswer(b)
 	numericArgOrWhole(b, 1, which)
@@ -482,7 +505,7 @@ func typedArraySet(b *kbuild.B) {
 	sta := internalCell(b, src.Kind, src.Payload, value.TagTypedArray)
 	b.If(b.Zero(sta), func() { whole(b, which) })
 	s := typedArrayView(b, sta, which)
-	b.If(b.NonZero(s.oob.Get()), func() { b.Raise("TypeError", method+" source is detached or out of bounds") })
+	b.If(b.NonZero(s.oob.Get()), func() { taDetached(b, method) })
 	n := s.length.Get()
 	b.If(b.GtU(b.Add(off, n), t.length.Get()), func() { b.Raise("RangeError", "offset is out of bounds") })
 	big := b.Const(uint64(value.TABigInt64))

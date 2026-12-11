@@ -1674,6 +1674,9 @@ func hostIsPrototypeOf(vm *VM, this value.Value, args []value.Value) (value.Valu
 // "toString") (boxing a primitive through its wrapper prototype, so a subclass override runs with this=O)
 // then call it. Overridden by Number/Array/typed-array/Date/Temporal/Intl prototypes; this is the base.
 func hostObjToLocaleString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	if this == value.Undefined || this == value.Null {
+		return value.Undefined, vm.throwType("Object.prototype.toLocaleString called on null or undefined")
+	}
 	var fn value.Value
 	var err error
 	if this.IsObjectLike() {
@@ -2057,6 +2060,16 @@ func (vm *VM) hasErrorData(objRef uint32) bool {
 	return ok
 }
 
+// hasCapturedTrace reports whether Error.captureStackTrace has stored a trace on the object.
+func (vm *VM) hasCapturedTrace(objRef uint32) bool {
+	k, err := vm.internPropKey(capturedTraceKey)
+	if err != nil {
+		return false
+	}
+	_, ok := vm.privateEntry(objRef, k)
+	return ok
+}
+
 // hostErrorIsError is Error.isError(arg): whether arg has an [[ErrorData]] internal slot.
 func hostErrorIsError(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	v := arg(args, 0)
@@ -2077,7 +2090,7 @@ func hostErrorIsError(vm *VM, _ value.Value, args []value.Value) (value.Value, e
 func hostErrorCaptureStackTrace(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
 	target := arg(args, 0)
 	if !target.IsObjectLike() { // step 1: a non-Object target is a TypeError on both oracles
-		return value.Undefined, vm.throwType("Error.captureStackTrace called on a non-object")
+		return value.Undefined, vm.throwType("invalid_argument") // sic: V8's
 	}
 	trace, err := vm.captureTraceFor(arg(args, 1))
 	if err != nil {
@@ -2482,17 +2495,15 @@ func hostAggregateErrorCtor(vm *VM, this value.Value, args []value.Value) (value
 }
 
 // newAggregateError builds an AggregateError directly from an already-built errors array — the
-// Promise.any rejection path, where there is no JS `new`. The .message is the inherited "".
+// Promise.any rejection path, where there is no JS `new`. It is an error, with V8's message.
 func (vm *VM) newAggregateError(errors value.Value) (value.Value, error) {
-	proto, ok := vm.errProtos["AggregateError"]
-	if !ok || proto == 0 {
+	if proto, ok := vm.errProtos["AggregateError"]; !ok || proto == 0 {
 		return errors, nil // builtins not installed (shouldn't happen on the runner path)
 	}
-	obj, err := vm.newObject()
+	obj, err := vm.newError("AggregateError", "All promises were rejected")
 	if err != nil {
 		return value.Undefined, err
 	}
-	vm.writeU32(obj.Ref(), value.ObjProtoOff, proto)
 	if err := vm.defineOwnProp(obj.Ref(), vm.mustKey("errors"), errors, value.PropWritable|value.PropConfigurable); err != nil {
 		return value.Undefined, err
 	}

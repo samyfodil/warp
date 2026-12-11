@@ -1,6 +1,9 @@
 package runtime
 
-import "github.com/samyfodil/warp/internal/parser"
+import (
+	"github.com/samyfodil/warp/internal/parser"
+	"github.com/samyfodil/warp/internal/value"
+)
 
 // Feature is a language feature a VM can be made without, as V8 leaves one out behind its flag: a
 // host that must behave as an engine of an older version (node, on its V8) turns off what that
@@ -192,7 +195,14 @@ func (vm *VM) localeInfoGetters() error {
 			return err
 		}
 		vm.deleteProp(proto, keyRef)
-		if err := vm.installGetter(proto, g.name, g.fn); err != nil {
+		fn, brand := g.fn, "Intl.Locale.prototype."+g.name
+		getter := func(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+			if _, err := vm.thisLocale(this, brand); err != nil {
+				return value.Undefined, err
+			}
+			return fn(vm, this, args)
+		}
+		if err := vm.installGetter(proto, g.name, getter); err != nil {
 			return err
 		}
 	}

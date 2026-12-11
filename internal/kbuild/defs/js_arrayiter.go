@@ -20,7 +20,7 @@ func init() {
 		kbuild.Register(kbuild.Def{Name: "Array" + m.name, Core: true, JS: []kbuild.Binding{{Holder: "Array.prototype", Name: m.method}},
 			Build: func(b *kbuild.B) { arrayIterator(b, m.kind, m.array) }})
 		kbuild.Register(kbuild.Def{Name: "TypedArray" + m.name, Core: true, JS: []kbuild.Binding{{Holder: taHolder, Name: m.method}},
-			Build: func(b *kbuild.B) { typedArrayIterator(b, m.kind, m.ta) }})
+			Build: func(b *kbuild.B) { typedArrayIterator(b, m.kind, m.ta, m.method) }})
 	}
 }
 
@@ -35,9 +35,9 @@ func arrayIterator(b *kbuild.B, kind int, which uint64) {
 
 // typedArrayIterator is %TypedArray%.prototype.values, keys or entries: ValidateTypedArray(this),
 // then CreateArrayIterator(this, kind).
-func typedArrayIterator(b *kbuild.B, kind int, which uint64) {
+func typedArrayIterator(b *kbuild.B, kind int, which uint64, name string) {
 	wholeAnswer(b)
-	taValidate(b, which, taAnyMethod)
+	taValidate(b, which, name)
 	b.AnswerKind(value.KindObject, newArrayIterator(b, b.Recv(), kind))
 }
 

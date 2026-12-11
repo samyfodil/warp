@@ -109,7 +109,7 @@ func (vm *VM) thisDF(this value.Value, method string) (uint32, error) {
 			return this.Ref(), nil
 		}
 	}
-	return 0, vm.throwType(method + " called on a value that is not an Intl.DurationFormat")
+	return 0, vm.incompatibleReceiver(method, this)
 }
 
 // ── constructor ──────────────────────────────────────────────────────────────────────

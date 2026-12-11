@@ -42,8 +42,8 @@ func base64Sextet(b *kbuild.B, c, plus, slash kbuild.V) kbuild.V {
 }
 
 // decodeBase64 is the specification's FromBase64 over the n ASCII bytes at src, at most max bytes
-// of them decoded, written at dst when write: how many bytes it consumed and wrote, and whether it
-// ended on a SyntaxError, which leaves the bytes before it written. A chunk that does not fit is read
+// of them decoded, written at dst when write: how many bytes it consumed and wrote, and the reason
+// (b64BadChar...) it ended on a SyntaxError, which leaves the bytes before it written. A chunk that does not fit is read
 // to its end, which must be valid, and left.
 func decodeBase64(b *kbuild.B, src, n, dst, max, url, mode kbuild.V, write bool) (read, out, bad kbuild.V) {
 	i, rd, o, w, cnt, bd, ovf := b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0))
@@ -103,9 +103,9 @@ func decodeBase64(b *kbuild.B, src, n, dst, max, url, mode kbuild.V, write bool)
 				fin := b.Var(b.Const(1))
 				b.If(b.NonZero(cnt.Get()), func() {
 					b.If(b.Eq(mode, b.Const(lastChunkStopBeforePartial)), func() { fin.Set(b.Const(0)) })
-					b.If(b.Eq(mode, b.Const(lastChunkStrict)), func() { fin.Set(b.Const(0)); bd.Set(b.Const(1)) })
+					b.If(b.Eq(mode, b.Const(lastChunkStrict)), func() { fin.Set(b.Const(0)); bd.Set(b.Const(b64Single)) })
 					b.If(b.Eq(mode, b.Const(lastChunkLoose)), func() {
-						b.IfElse(b.Eq(cnt.Get(), b.Const(1)), func() { fin.Set(b.Const(0)); bd.Set(b.Const(1)) }, func() {
+						b.IfElse(b.Eq(cnt.Get(), b.Const(1)), func() { fin.Set(b.Const(0)); bd.Set(b.Const(b64Single)) }, func() {
 							b.IfElse(b.NonZero(ovf.Get()), func() { fin.Set(b.Const(0)) }, func() { emit(cnt.Get()) })
 						})
 					})
@@ -116,29 +116,30 @@ func decodeBase64(b *kbuild.B, src, n, dst, max, url, mode kbuild.V, write bool)
 			c := b.Load8(b.Add(src, i.Get()), 0)
 			i.Set(b.Add(i.Get(), b.Const(1)))
 			b.IfElse(b.Eq(c, b.Const('=')), func() {
-				b.If(b.LtU(cnt.Get(), b.Const(2)), func() { bd.Set(b.Const(1)); l.Break() })
+				b.If(b.LtU(cnt.Get(), b.Const(2)), func() { bd.Set(b.Const(b64BadChar)); l.Break() })
 				skip()
 				b.If(b.Eq(cnt.Get(), b.Const(2)), func() {
 					b.If(b.Eq(i.Get(), n), func() {
-						b.If(b.Ne(mode, b.Const(lastChunkStopBeforePartial)), func() { bd.Set(b.Const(1)) })
+						b.If(b.Eq(mode, b.Const(lastChunkLoose)), func() { bd.Set(b.Const(b64BadChar)) })
+						b.If(b.Eq(mode, b.Const(lastChunkStrict)), func() { bd.Set(b.Const(b64Single)) })
 						l.Break()
 					})
 					b.IfElse(b.Eq(b.Load8(b.Add(src, i.Get()), 0), b.Const('=')), func() {
 						i.Set(b.Add(i.Get(), b.Const(1)))
 						skip()
-					}, func() { bd.Set(b.Const(1)); l.Break() })
+					}, func() { bd.Set(b.Const(b64BadChar)); l.Break() })
 				})
-				b.If(b.LtU(i.Get(), n), func() { bd.Set(b.Const(1)); l.Break() })
+				b.If(b.LtU(i.Get(), n), func() { bd.Set(b.Const(b64BadChar)); l.Break() })
 				extra := b.Var(b.And(w.Get(), b.Const(3)))
 				b.If(b.Eq(cnt.Get(), b.Const(2)), func() { extra.Set(b.And(w.Get(), b.Const(15))) })
-				b.If(b.And2(b.Eq(mode, b.Const(lastChunkStrict)), b.NonZero(extra.Get())), func() { bd.Set(b.Const(1)); l.Break() })
+				b.If(b.And2(b.Eq(mode, b.Const(lastChunkStrict)), b.NonZero(extra.Get())), func() { bd.Set(b.Const(b64PadBits)); l.Break() })
 				b.If(b.NonZero(ovf.Get()), l.Break)
 				emit(cnt.Get())
 				rd.Set(n)
 				l.Break()
 			}, func() {
 				v := base64Sextet(b, c, plus, slash)
-				b.If(b.Eq(v, b.Const(255)), func() { bd.Set(b.Const(1)); l.Break() })
+				b.If(b.Eq(v, b.Const(255)), func() { bd.Set(b.Const(b64BadChar)); l.Break() })
 				room := b.Sub(max, o.Get())
 				b.If(b.Or2(b.Zero(room), b.And2(b.Eq(room, b.Const(1)), b.Eq(cnt.Get(), b.Const(2))), b.And2(b.Eq(room, b.Const(2)), b.Eq(cnt.Get(), b.Const(3)))), func() { ovf.Set(b.Const(1)) })
 				w.Set(b.Or(b.Shl(w.Get(), 6), v))
@@ -200,8 +201,10 @@ func decodeHex(b *kbuild.B, src, n, dst, max kbuild.V, write bool) (read, out, b
 func u8Receiver(b *kbuild.B, which uint64, method string, write bool) *taView {
 	p := b.Recv()
 	ta := internalCell(b, p.Kind, p.Payload, value.TagTypedArray)
-	b.If(b.Or2(b.Zero(ta), b.Ne(b.Load32(ta, cellBody+value.TAKindOff), b.Const(uint64(value.TAUint8)))), func() {
-		b.Raise("TypeError", "Uint8Array.prototype."+method+" called on a non-Uint8Array")
+	b.If(b.Zero(ta), func() { incompatibleReceiver(b, "Uint8Array.prototype."+method) })
+	b.If(b.Ne(b.Load32(ta, cellBody+value.TAKindOff), b.Const(uint64(value.TAUint8))), func() {
+		// sic: V8 prints a typed array of another kind as undefined
+		b.Raise("TypeError", "Method Uint8Array.prototype."+method+" called on incompatible receiver undefined")
 	})
 	t := typedArrayView(b, ta, which)
 	b.If(b.And2(b.NonZero(t.ab), b.NonZero(b.Const(btoi(write)))), func() {
@@ -212,12 +215,42 @@ func u8Receiver(b *kbuild.B, which uint64, method string, write bool) *taView {
 	return t
 }
 
-// u8String is the ASCII bytes of argument 0, a string, and their count; no string is a TypeError
-// with msg, and a string of other characters is all of builtin which in Go.
-func u8String(b *kbuild.B, which uint64, msg string) (src, n kbuild.V) {
-	b.If(b.Zero(b.Argc()), func() { b.Raise("TypeError", msg) })
+// u8Detached raises V8's TypeError for Uint8Array.prototype method on a view its buffer no longer holds.
+func u8Detached(b *kbuild.B, method string) {
+	b.Raise("TypeError", "Cannot perform Uint8Array.prototype."+method+" on a detached or out-of-bounds ArrayBuffer")
+}
+
+// The reasons decodeBase64 and decodeHex end on a SyntaxError, and V8's messages for them.
+const (
+	b64BadChar = 1 + iota
+	b64Single
+	b64PadBits
+)
+
+var u8DecodeMessages = [...]string{
+	b64BadChar: "Found a character that cannot be part of a valid base64 string.",
+	b64Single:  "The base64 input terminates with a single character, excluding padding (=).",
+	b64PadBits: "The base64 input terminates with non-zero padding bits.",
+}
+
+// raiseDecodeError raises the SyntaxError for the reason bad, if any.
+func raiseDecodeError(b *kbuild.B, bad kbuild.V, base64 bool) {
+	if !base64 {
+		b.If(b.NonZero(bad), func() { b.Raise("SyntaxError", "Input string must contain hex characters in even length") })
+		return
+	}
+	for code := b64BadChar; code <= b64PadBits; code++ {
+		b.If(b.Eq(bad, b.Const(uint64(code))), func() { b.Raise("SyntaxError", u8DecodeMessages[code]) })
+	}
+}
+
+// u8String is the ASCII bytes of argument 0, a string, and their count; no string is a TypeError,
+// and a string of other characters is all of builtin which in Go.
+func u8String(b *kbuild.B, which uint64) (src, n kbuild.V) {
+	notString := func() { b.Raise("TypeError", "input argument must be a string") }
+	b.If(b.Zero(b.Argc()), notString)
 	p := b.Arg(0)
-	b.If(b.Ne(p.Kind, b.Const(value.KindString)), func() { b.Raise("TypeError", msg) })
+	b.If(b.Ne(p.Kind, b.Const(value.KindString)), notString)
 	s := jsStrCell(b, p, func() { b.JSCoerceArg(b.Const(0), coreout.CoerceString) })
 	b.If(b.NotC(isASCII(b, s)), func() { whole(b, which) })
 	return b.Add(s, b.Const(strBytes)), b.Load32(s, cellBody)
@@ -250,18 +283,18 @@ func u8Options(b *kbuild.B, i int, decode bool) (url, omit, lastChunk kbuild.V) 
 // bytes the string decodes to, as many as fit, written at the start of this Uint8Array before a
 // SyntaxError is raised or the {read, written} object is made.
 func u8SetFrom(b *kbuild.B, base64 bool) {
-	name, which, msg := "setFromHex", uint64(coreout.WholeUint8ArraySetFromHex), "invalid hex string"
+	name, which := "setFromHex", uint64(coreout.WholeUint8ArraySetFromHex)
 	if base64 {
-		name, which, msg = "setFromBase64", uint64(coreout.WholeUint8ArraySetFromBase64), "invalid base64 string"
+		name, which = "setFromBase64", uint64(coreout.WholeUint8ArraySetFromBase64)
 	}
 	wholeAnswer(b)
 	t := u8Receiver(b, which, name, true)
-	src, n := u8String(b, which, name+" requires a string")
+	src, n := u8String(b, which)
 	url, lastChunk := b.Const(0), b.Const(lastChunkLoose)
 	if base64 {
 		url, _, lastChunk = u8Options(b, 1, true)
 	}
-	b.If(b.NonZero(t.oob.Get()), func() { b.Raise("TypeError", name+" called on a detached or out-of-bounds Uint8Array") })
+	b.If(b.NonZero(t.oob.Get()), func() { u8Detached(b, name) })
 	b.Poll()
 	dst := taElemAt(b, t, b.Const(0))
 	var read, out, bad kbuild.V
@@ -270,7 +303,7 @@ func u8SetFrom(b *kbuild.B, base64 bool) {
 	} else {
 		read, out, bad = decodeHex(b, src, n, dst, t.length.Get(), true)
 	}
-	b.If(b.NonZero(bad), func() { b.Raise("SyntaxError", msg) })
+	raiseDecodeError(b, bad, base64)
 	num := func(x kbuild.V) kbuild.Pair { return kbuild.Pair{Kind: b.Const(value.KindNumber), Payload: b.I2F(x)} }
 	b.AnswerKind(value.KindObject, newResult(b, value.ResultReadWritten, num(read), num(out)))
 }
@@ -283,16 +316,16 @@ const u8Decoded = 4
 // new Uint8Array of the bytes the string decodes to, for base64 counted in a first pass that writes
 // nothing; more than taNewMax bytes Go makes, from the options already read.
 func u8From(b *kbuild.B, base64 bool) {
-	name, which, msg := "fromHex", uint64(coreout.WholeUint8ArrayFromHex), "invalid hex string"
+	which := uint64(coreout.WholeUint8ArrayFromHex)
 	if base64 {
-		name, which, msg = "fromBase64", uint64(coreout.WholeUint8ArrayFromBase64), "invalid base64 string"
+		which = uint64(coreout.WholeUint8ArrayFromBase64)
 	}
 	wholeAnswer(b)
 	b.If(b.Eq(b.Resume(), b.Const(u8Decoded)), func() {
 		a := b.CallAnswer()
 		b.Answer(a.Kind, a.Payload)
 	})
-	src, n := u8String(b, which, "Uint8Array."+name+" requires a string")
+	src, n := u8String(b, which)
 	url, lastChunk := b.Const(0), b.Const(lastChunkLoose)
 	big := func() { whole(b, which) }
 	if base64 {
@@ -312,7 +345,7 @@ func u8From(b *kbuild.B, base64 bool) {
 		} else {
 			_, out, bad = decodeHex(b, src, n, dst, max, write)
 		}
-		b.If(b.NonZero(bad), func() { b.Raise("SyntaxError", msg) })
+		raiseDecodeError(b, bad, base64)
 		count.Set(out)
 	}
 	if base64 {

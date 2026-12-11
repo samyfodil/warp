@@ -213,8 +213,7 @@ var returnThisFns []HostFunc
 func init() {
 	returnThisFns = []HostFunc{arrayGetSpeciesFn, mapGetSpeciesFn, setGetSpeciesFn, promiseGetSpeciesFn, regExpGetSpeciesFn,
 		arrayBufferGetSpeciesFn, sharedArrayBufferGetSpeciesFn, typedArrayGetSpeciesFn, iteratorPrototypeIteratorFn,
-		arrayIteratorPrototypeIteratorFn, stringIteratorPrototypeIteratorFn, regExpStringIteratorPrototypeIteratorFn,
-		generatorPrototypeIteratorFn, asyncIteratorPrototypeAsyncIteratorFn}
+		asyncIteratorPrototypeAsyncIteratorFn}
 }
 
 func hostTraitOf(fn HostFunc) uint8 {
@@ -652,24 +651,19 @@ func (vm *VM) defineFuncMeta(objRef uint32, name string, length float64) error {
 
 // setFuncName installs a function's .name: a non-writable, non-enumerable, configurable own property
 // (the attributes every built-in / user function's name carries).
-// hostFuncToString is Function.prototype.toString(): a user JS function returns its exact source text
-// ([[SourceText]]); a built-in / bound / source-less function returns a NativeFunction representation
-// `function name() { [native code] }`. A non-function receiver is a TypeError.
+// hostFuncToString is Function.prototype.toString(): V8's Function::ToString (functionText) — a user JS
+// function's exact source text ([[SourceText]]), a builtin's `function name() { [native code] }` by the
+// name it was made with, and for a bound function or a callable proxy `function () { [native code] }`.
+// A non-function receiver is a TypeError.
 func hostFuncToString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsFunction() {
 		return value.Undefined, vm.throwType("Function.prototype.toString requires that 'this' be a Function")
 	}
-	cell := vm.objInternal(this.Ref())
-	if cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagFuncCell && vm.readU32(cell, value.FuncKindOff) == value.FuncKindJS {
-		if fp := vm.protoRef(vm.readU32(cell, value.FuncTargetOff)); fp.SourceText != "" {
-			return vm.AllocString(fp.SourceText)
-		}
+	s, ok := vm.functionText(this.Ref())
+	if !ok {
+		s = "function () { [native code] }"
 	}
-	name := ""
-	if n, _ := vm.getMember(this.Ref(), "name"); n.IsString() {
-		name = vm.strContentBE(n.Ref())
-	}
-	return vm.AllocString("function " + name + "() { [native code] }")
+	return vm.AllocString(s)
 }
 
 // hostThrowTypeError is %ThrowTypeError%: it unconditionally throws a TypeError. It backs the

@@ -21,7 +21,7 @@ func hostWeakRefCtor(vm *VM, this value.Value, args []value.Value) (value.Value,
 	}
 	target := arg(args, 0)
 	if !vm.canBeHeldWeakly(target) {
-		return value.Undefined, vm.throwType("WeakRef: target must be an object or a non-registered symbol")
+		return value.Undefined, vm.throwType("WeakRef: invalid target")
 	}
 	k, err := vm.internPropKey(weakRefTargetSlot)
 	if err != nil {
@@ -48,7 +48,7 @@ func hostWeakRefCtor(vm *VM, this value.Value, args []value.Value) (value.Value,
 func hostWeakRefDeref(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	c, ok := vm.weakRefCell(this)
 	if !ok {
-		return value.Undefined, vm.throwType("WeakRef.prototype.deref called on an object without [[WeakRefTarget]]")
+		return value.Undefined, vm.incompatibleReceiver("WeakRef.prototype.deref", this)
 	}
 	target := vm.readCellValue(c, finRegRec(0)+value.FRTargetOff)
 	if target != value.Undefined {
@@ -121,7 +121,12 @@ func (vm *VM) finRegCell(this value.Value, method string) (uint32, error) {
 			}
 		}
 	}
-	return 0, vm.throwType("FinalizationRegistry.prototype." + method + " called on incompatible receiver")
+	return 0, vm.incompatibleReceiver("FinalizationRegistry.prototype."+method, this)
+}
+
+// invalidUnregisterToken is V8's kInvalidWeakRefsUnregisterToken.
+func (vm *VM) invalidUnregisterToken(token value.Value) error {
+	return vm.throwType("Invalid unregisterToken ('" + vm.NoSideEffectsToString(token) + "')")
 }
 
 func hostFinRegRegister(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
@@ -131,13 +136,13 @@ func hostFinRegRegister(vm *VM, this value.Value, args []value.Value) (value.Val
 	}
 	target, heldValue, token := arg(args, 0), arg(args, 1), arg(args, 2)
 	if !vm.canBeHeldWeakly(target) {
-		return value.Undefined, vm.throwType("FinalizationRegistry.register: target must be an object or a non-registered symbol")
+		return value.Undefined, vm.throwType("FinalizationRegistry.prototype.register: invalid target")
 	}
 	if vm.sameValue(target, heldValue) {
-		return value.Undefined, vm.throwType("FinalizationRegistry.register: target and held value must not be the same")
+		return value.Undefined, vm.throwType("FinalizationRegistry.prototype.register: target and holdings must not be same")
 	}
 	if token != value.Undefined && !vm.canBeHeldWeakly(token) {
-		return value.Undefined, vm.throwType("FinalizationRegistry.register: unregister token must be an object or a non-registered symbol")
+		return value.Undefined, vm.invalidUnregisterToken(token)
 	}
 	n := vm.readU32(c, value.FRCountOff)
 	if n == vm.readU32(c, value.FRCapOff) {
@@ -201,7 +206,7 @@ func hostFinRegUnregister(vm *VM, this value.Value, args []value.Value) (value.V
 	}
 	token := arg(args, 0)
 	if !vm.canBeHeldWeakly(token) {
-		return value.Undefined, vm.throwType("FinalizationRegistry.unregister: token must be an object or a non-registered symbol")
+		return value.Undefined, vm.invalidUnregisterToken(token)
 	}
 	removed := false
 	for i := vm.finRegDueAt; i < len(vm.finRegDue); i++ { // collected, its cleanup queued: it never runs

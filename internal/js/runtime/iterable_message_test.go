@@ -4,7 +4,7 @@ import "testing"
 
 // Iterating a non-iterable, destructuring null or undefined, and calling call/apply/bind on a
 // non-function throw V8's TypeErrors: the source named as V8's CallPrinter prints it where V8 finds
-// it, by type where it does not. Each row is node 23.11's message.
+// it, by type where it does not. Each row is node 26's message.
 func TestIterableMessage(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`var o = { a: {} }; o.a.b.c`, "TypeError: Cannot read properties of undefined (reading 'c')"},
@@ -88,19 +88,19 @@ func TestIterableMessage(t *testing.T) {
 		{`var u; const { "x": a } = u;`, "TypeError: Cannot destructure property 'x' of 'u' as it is undefined."},
 		{`var u; const { 1.5: a } = u;`, "TypeError: Cannot destructure property '1.5' of 'u' as it is undefined."},
 		{`var u; const { 10n: a } = u;`, "TypeError: Cannot destructure property '10' of 'u' as it is undefined."},
-		{`Function.prototype.call.call(1)`, "TypeError: Function.prototype.call.call is not a function"},
-		{`Function.prototype.call.call({})`, "TypeError: Function.prototype.call.call is not a function"},
-		{`Function.prototype.apply.call(1)`, "TypeError: Function.prototype.apply.call is not a function"},
-		{`Function.prototype.apply.call({})`, "TypeError: Function.prototype.apply.call is not a function"},
-		{`Function.prototype.apply.call('s')`, "TypeError: Function.prototype.apply.call is not a function"},
-		{`Function.prototype.apply.call(null)`, "TypeError: Function.prototype.apply.call is not a function"},
-		{`Function.prototype.apply.call(undefined)`, "TypeError: Function.prototype.apply.call is not a function"},
-		{`Function.prototype.apply.call(Symbol('q'))`, "TypeError: Function.prototype.apply.call is not a function"},
+		{`Function.prototype.call.call(1)`, "TypeError: Function.prototype.call was called on 1, which is a number and not a function"},
+		{`Function.prototype.call.call({})`, "TypeError: Function.prototype.call was called on #<Object>, which is an object and not a function"},
+		{`Function.prototype.apply.call(1)`, "TypeError: Function.prototype.apply was called on 1, which is a number and not a function"},
+		{`Function.prototype.apply.call({})`, "TypeError: Function.prototype.apply was called on #<Object>, which is an object and not a function"},
+		{`Function.prototype.apply.call('s')`, "TypeError: Function.prototype.apply was called on s, which is a string and not a function"},
+		{`Function.prototype.apply.call(null)`, "TypeError: Function.prototype.apply was called on null, which is null and not a function"},
+		{`Function.prototype.apply.call(undefined)`, "TypeError: Function.prototype.apply was called on undefined, which is undefined and not a function"},
+		{`Function.prototype.apply.call(Symbol('q'))`, "TypeError: Function.prototype.apply was called on Symbol(q), which is a symbol and not a function"},
 		{`Function.prototype.bind.call(1)`, "TypeError: Bind must be called on a function"},
 		{`Function.prototype.bind.call({})`, "TypeError: Bind must be called on a function"},
 		{`Function.prototype.toString.call({})`, "TypeError: Function.prototype.toString requires that 'this' be a Function"},
 		{`Function.prototype.toString.call(1)`, "TypeError: Function.prototype.toString requires that 'this' be a Function"},
-		{`Reflect.apply(Function.prototype.call, 1, [])`, "TypeError: Reflect.apply is not a function"},
+		{`Reflect.apply(Function.prototype.call, 1, [])`, "TypeError: Function.prototype.call was called on 1, which is a number and not a function"},
 		{`(function () {}).apply(null, 5)`, "TypeError: CreateListFromArrayLike called on non-object"},
 		{`(function () {}).apply(null, 'str')`, "TypeError: CreateListFromArrayLike called on non-object"},
 	}

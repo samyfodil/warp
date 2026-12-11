@@ -53,7 +53,7 @@ func hostWeakMapGetOrInsert(vm *VM, this value.Value, args []value.Value) (value
 	}
 	key := arg(args, 0)
 	if !vm.canBeHeldWeakly(key) {
-		return value.Undefined, vm.throwType("Invalid value used as WeakMap key")
+		return value.Undefined, vm.throwType("Invalid value used as weak map key")
 	}
 	g := vm.geometry(table)
 	if i := vm.htFind(g, key); i != value.HTEmpty {
@@ -72,7 +72,7 @@ func hostWeakMapGetOrInsertComputed(vm *VM, this value.Value, args []value.Value
 	}
 	key := arg(args, 0)
 	if !vm.canBeHeldWeakly(key) {
-		return value.Undefined, vm.throwType("Invalid value used as WeakMap key")
+		return value.Undefined, vm.throwType("Invalid value used as weak map key")
 	}
 	cb := arg(args, 1)
 	if !cb.IsFunction() {

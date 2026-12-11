@@ -38,7 +38,7 @@ func atomicsPause(b *kbuild.B) {
 	a := b.Arg(0)
 	b.If(b.Or2(b.Eq(a.Kind, b.Const(value.KindUndefined)), b.Eq(a.Kind, b.Const(value.KindSmi))), undefined)
 	b.If(b.And2(b.Eq(a.Kind, b.Const(value.KindNumber)), numberIsInteger(b, a.Payload)), undefined)
-	b.Raise("TypeError", "Atomics.pause argument must be an integer")
+	b.Raise("TypeError", "Atomics.pause argument must be undefined or an integer")
 }
 
 // jsIntegerOrInfinity is ToIntegerOrInfinity of the Number bits x: truncated, a NaN and -0 both 0.
@@ -63,17 +63,15 @@ func atomicsOp(b *kbuild.B, op int) {
 	}
 	wholeAnswer(b)
 	numericArgOrWhole(b, 1, which)
-	p := b.Var(b.Const(value.KindUndefined))
-	pay := b.Var(b.Const(0))
-	b.If(b.NonZero(b.Argc()), func() {
-		a := b.Arg(0)
-		p.Set(a.Kind)
-		pay.Set(a.Payload)
-	})
-	ta := internalCell(b, p.Get(), pay.Get(), value.TagTypedArray)
-	b.If(b.Zero(ta), func() { b.Raise("TypeError", "Atomics operation called on a non-TypedArray") })
+	b.If(b.Zero(b.Argc()), func() { b.Raise("TypeError", "undefined is not an integer typed array.") })
+	a := b.Arg(0)
+	ta := internalCell(b, a.Kind, a.Payload, value.TagTypedArray)
+	notInteger := func() { b.Raise("TypeError", "%r is not an integer typed array.", b.Const(1)) }
+	b.If(b.Zero(ta), notInteger)
 	t := typedArrayView(b, ta, which)
-	b.If(b.NonZero(t.oob.Get()), func() { b.Raise("TypeError", "Atomics operation on a detached or out-of-bounds TypedArray") })
+	b.If(b.NonZero(t.oob.Get()), func() {
+		b.Raise("TypeError", "Cannot perform Atomics."+atomicNames[op]+" on a detached or out-of-bounds ArrayBuffer")
+	})
 	if op != atomicLoad {
 		b.If(b.NonZero(b.And(b.Load32(t.ab, cellBody+value.ABFlagsOff), b.Const(uint64(value.ABImmutable)))), func() {
 			b.Raise("TypeError", "Atomics operation on a TypedArray backed by an immutable ArrayBuffer")
@@ -82,7 +80,7 @@ func atomicsOp(b *kbuild.B, op int) {
 	k := t.kind
 	integer := b.Or2(b.LeU(k, b.Const(uint64(value.TAUint8))), b.And2(b.GeU(k, b.Const(uint64(value.TAInt16))), b.LeU(k, b.Const(uint64(value.TAUint32)))),
 		b.GeU(k, b.Const(uint64(value.TABigInt64))))
-	b.If(b.NotC(integer), func() { b.Raise("TypeError", "Atomics operation requires an integer TypedArray") })
+	b.If(b.NotC(integer), notInteger)
 	idx := jsIntArg(b, 1, b.Const(0))
 	b.If(b.Or2(b.Lt(idx, b.Const(0)), b.Gt(idx, b.Const(1<<53-1)), b.Ge(idx, t.length.Get())), func() {
 		b.Raise("RangeError", "Invalid atomic access index")

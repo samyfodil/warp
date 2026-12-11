@@ -38,7 +38,7 @@ func init() {
 		{"DateGetUTCMilliseconds", "getUTCMilliseconds", dateMillis},
 	} {
 		kbuild.Register(kbuild.Def{Name: d.name, Core: true, JS: []kbuild.Binding{{Holder: "Date.prototype", Name: d.fn}},
-			Build: func(b *kbuild.B) { dateGet(b, d.fn, d.field) }})
+			Build: func(b *kbuild.B) { dateGet(b, d.field) }})
 	}
 	kbuild.Register(kbuild.Def{Name: "BooleanToString", Core: true, JS: []kbuild.Binding{{Holder: "Boolean.prototype", Name: "toString"}},
 		Build: booleanToString})
@@ -57,19 +57,14 @@ const (
 // dateGet is getTime and valueOf (the time value) and the UTC getters: the field of the proleptic
 // Gregorian date and time of the time value, NaN for an invalid date. A receiver that is no Date is
 // a TypeError.
-func dateGet(b *kbuild.B, method string, field dateField) {
+func dateGet(b *kbuild.B, field dateField) {
 	p := b.Recv()
 	cell := b.Var(b.Const(0))
 	b.If(isObjectKind(b, p.Kind), func() {
 		c := b.Load32(b.And(p.Payload, b.Const(0xffffffff)), objCell)
 		b.If(b.And2(b.NonZero(c), b.Eq(b.Load8(c, 0), b.Const(uint64(value.TagDate)))), func() { cell.Set(c) })
 	})
-	b.If(b.Zero(cell.Get()), func() {
-		if field == dateTime {
-			b.Raise("TypeError", "Date.prototype.getTime called on a non-Date")
-		}
-		b.Raise("TypeError", method+" called on a non-Date")
-	})
+	b.If(b.Zero(cell.Get()), func() { b.Raise("TypeError", "this is not a Date object.") })
 	t := b.Load64(cell.Get(), cellBody+value.DateValueOff)
 	b.If(jsIsNaN(b, t), func() { jsAnswerNumber(b, b.Const(jsNaN)) })
 	if field == dateTime {
@@ -138,7 +133,9 @@ func thisBoolean(b *kbuild.B, method string) kbuild.V {
 			b.If(b.Eq(b.Load64(box, cellBody), b.Const(value.KindBool)), func() { v.Set(b.Load64(box, cellBody+8)) })
 		})
 	})
-	b.If(b.Eq(v.Get(), b.Const(2)), func() { b.Raise("TypeError", "Boolean.prototype."+method+" is not generic") })
+	b.If(b.Eq(v.Get(), b.Const(2)), func() {
+		b.Raise("TypeError", "Boolean.prototype."+method+" requires that 'this' be a Boolean")
+	})
 	r := b.Var(b.Const(0))
 	b.If(b.NonZero(v.Get()), func() { r.Set(b.Const(1)) })
 	return r.Get()

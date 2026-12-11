@@ -21,8 +21,9 @@ func TestCoreGetOrInsert(t *testing.T) {
 			for (var f of [() => w.getOrInsert(1, 2), () => w.getOrInsert(Symbol.for('x')), () => w.getOrInsert(), () => Map.prototype.getOrInsert.call(new Set(), 1),
 				() => Map.prototype.getOrInsert.call(w, {}), () => WeakMap.prototype.getOrInsert.call(new Map(), {})])
 				try { f(); r.push('ok') } catch (e) { r.push(e.constructor.name + ':' + e.message) }
-			r.join('|')`, "TypeError:Invalid value used as WeakMap key|TypeError:Invalid value used as WeakMap key|TypeError:Invalid value used as WeakMap key|" +
-			"TypeError:Map.prototype.getOrInsert called on incompatible receiver|TypeError:Map.prototype.getOrInsert called on incompatible receiver|" +
-			"TypeError:WeakMap.prototype.getOrInsert called on incompatible receiver", 0, false},
+			r.join('|')`, "TypeError:Invalid value used as weak map key|TypeError:Invalid value used as weak map key|TypeError:Invalid value used as weak map key|" +
+			"TypeError:Method Map.prototype.getOrInsert called on incompatible receiver #<Set>|" +
+			"TypeError:Method Map.prototype.getOrInsert called on incompatible receiver #<WeakMap>|" +
+			"TypeError:Method WeakMap.prototype.getOrInsert called on incompatible receiver #<Map>", 0, false},
 	})
 }

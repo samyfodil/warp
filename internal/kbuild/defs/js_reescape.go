@@ -64,7 +64,7 @@ func reEscapeBytes(b *kbuild.B, k, w kbuild.V) kbuild.V {
 // regExpEscape is RegExp.escape(S): S with each code point reEscapeKind escapes escaped. A string
 // that needs no escape is itself; any other argument is a TypeError.
 func regExpEscape(b *kbuild.B) {
-	notString := func() { b.Raise("TypeError", "RegExp.escape: argument is not a string") }
+	notString := func() { b.Raise("TypeError", "input argument must be a string") }
 	b.If(b.Zero(b.Argc()), notString)
 	b.If(b.Ne(b.Arg(0).Kind, b.Const(value.KindString)), notString)
 	s := jsStrCell(b, b.Arg(0), func() { b.JSCoerceArg(b.Const(0), coreout.CoerceString) })
