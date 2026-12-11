@@ -16,7 +16,12 @@ const toStringValues = `var vals = [0, -0, 1, -1, 7, 10, 100, 123456789, 2147483
 	1.7976931348623157e308, 5e-324, 2.2250738585072014e-308, 1e-6, 1e-7, 0.000001234, 1.5, -2.5, 0.1, 0.5,
 	0.30000000000000004, 100.25, 4.35, 1 / 3, 2 / 3, NaN, Infinity, -Infinity, 1e21 + 1, 0.1 + 0.7, 3.14159];
 	for (var i = 0; i < 100; i++) vals.push(i * 0.37, i * i * i * 1234.5, Math.pow(2, i - 50), Math.pow(10, i - 50), -i / 3, i * 1e15 + 0.5);
-	var prims = [undefined, null, true, false];`
+	` + toStringPrims
+
+// toStringPrims is the JavaScript source of an array of the primitives that are no Number or String.
+// The cases over them alone leave toStringValues out: its additions make Numbers, which hand off
+// where the allocation buffer fills, and where that falls moves with every allocation the realm makes.
+const toStringPrims = `var prims = [undefined, null, true, false];`
 
 // TestToStringKernel: ToString of a Number, undefined, null or a Boolean (a template literal's
 // substitution) and a string joined with one on its left are made in machine code and agree with the
@@ -32,14 +37,14 @@ func TestToStringKernel(t *testing.T) {
 	}{
 		{"template numbers", toStringValues + `function f(x) { return "<" + ` + "`${x}`" + `+ ">"; }
 			var r = []; for (var k = 0; k < 3; k++) for (var i = 0; i < vals.length; i++) r.push(f(vals[i])); r.join("")`, 4, 4},
-		{"template primitives", toStringValues + `function f(x) { return ` + "`a${x}b${x}c`" + `; }
+		{"template primitives", toStringPrims + `function f(x) { return ` + "`a${x}b${x}c`" + `; }
 			var r = []; for (var k = 0; k < 20; k++) for (var i = 0; i < prims.length; i++) r.push(f(prims[i])); r.join("|")`, 0, 0},
 		{"template strings", `function f(x) { return ` + "`[${x}]`" + `; } var r = ""; for (var i = 0; i < 30; i++) r = f("s" + i) + f(""); r`, 0, 0},
 		{"concat numbers", toStringValues + `function g(s, x) { return s + x; }
 			var ss = ["", "a", "abc", "abcdefghij".repeat(40)], r = [];
 			for (var k = 0; k < 1; k++) for (var j = 0; j < ss.length; j++) for (var i = 0; i < vals.length; i++) r.push(g(ss[j], vals[i]));
 			r.join("")`, 4, 4},
-		{"concat primitives", toStringValues + `function g(s, x) { return s + x; }
+		{"concat primitives", toStringPrims + `function g(s, x) { return s + x; }
 			var ss = ["", "x", "y".repeat(300)], r = [];
 			for (var k = 0; k < 20; k++) for (var j = 0; j < ss.length; j++) for (var i = 0; i < prims.length; i++) r.push(g(ss[j], prims[i]));
 			r.join("|")`, 0, 0},
