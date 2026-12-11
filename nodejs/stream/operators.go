@@ -944,7 +944,7 @@ func (m *opsMod) flatDelegate(g js.Value, c completion) error {
 		if waits {
 			return nil
 		}
-		return m.flatCloseErr(g, m.r.ThrowTypeError("The iterator does not provide a 'throw' method"))
+		return m.flatCloseErr(g, m.r.ThrowTypeError("The iterator does not provide a 'throw' method."))
 	}
 	ret, ok, err := a.iterMethod(g, fgInner, "return")
 	if err != nil {
@@ -988,7 +988,7 @@ func (m *opsMod) flatStep(g js.Value, phase int, ok bool, v js.Value) error {
 		if c := a.closed(normal(js.Value{}), ok, v); c.kind == compThrow {
 			return m.flatClose(g, c)
 		}
-		return m.flatCloseErr(g, m.r.ThrowTypeError("The iterator does not provide a 'throw' method"))
+		return m.flatCloseErr(g, m.r.ThrowTypeError("The iterator does not provide a 'throw' method."))
 	}
 	if !ok {
 		return m.flatClose(g, throwing(v))

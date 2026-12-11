@@ -820,7 +820,7 @@ func (a *asyncMachines) afsThrow(it js.Value, args []js.Value) (js.Value, error)
 				return p, a.rejectWith(p, r.ThrowTypeError("Iterator result %s is not an object", res.String()))
 			}
 		}
-		return p, a.rejectWith(p, r.ThrowTypeError("The iterator does not provide a 'throw' method"))
+		return p, a.rejectWith(p, r.ThrowTypeError("The iterator does not provide a 'throw' method."))
 	}
 	if !th.IsFunction() {
 		return p, a.rejectWith(p, r.ThrowTypeError("%s is not a function", callSiteName(th)))
