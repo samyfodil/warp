@@ -1203,16 +1203,12 @@ func (vm *VM) readGlobalForTypeofRef(keyRef uint32) (value.Value, error) {
 	if e, target := vm.globalInterceptor(); e != nil {
 		return vm.icReadGlobal(e, target, keyRef, true)
 	}
-	if vm.hasPropertyLazyRef(vm.globalObj, keyRef) {
-		// Read through [[Get]] so a global accessor binding runs its getter (receiver = the global object).
-		v, rerr := vm.readMember(value.NewObject(vm.globalObj), vm.globalObj, keyRef)
-		if rerr != nil {
-			return value.Undefined, rerr
-		}
-		if v.IsMissing() {
-			return value.Undefined, vm.throwRef("Cannot access '" + vm.strContentBE(keyRef) + "' before initialization")
-		}
-		return v, nil
+	has, err := vm.globalHasRef(vm.globalObj, keyRef)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if has {
+		return vm.readBoundGlobal(vm.globalObj, keyRef)
 	}
 	return value.Undefined, nil // unresolvable: typeof yields "undefined"
 }
@@ -1230,12 +1226,18 @@ func (vm *VM) putGlobalOn(obj uint32, name string, v value.Value, strict bool) e
 
 // putGlobalOnRef is putGlobalOn with the key already interned.
 func (vm *VM) putGlobalOnRef(obj, keyRef uint32, v value.Value, strict bool) error {
-	if strict && !vm.hasPropertyLazyRef(obj, keyRef) {
-		thrown, err := vm.referenceError(vm.strContentBE(keyRef))
+	if strict {
+		has, err := vm.globalHasRef(obj, keyRef)
 		if err != nil {
 			return err
 		}
-		return &ThrownError{Value: thrown}
+		if !has {
+			thrown, err := vm.referenceError(vm.strContentBE(keyRef))
+			if err != nil {
+				return err
+			}
+			return &ThrownError{Value: thrown}
+		}
 	}
 	if cur, bound := vm.getProp(obj, keyRef); bound && cur.IsMissing() {
 		// Assignment to a script-level let/const before its declaration ran (TDZ): the binding exists as the
@@ -1324,13 +1326,23 @@ func (vm *VM) readGlobalFrom(obj uint32, name string) (value.Value, error) {
 
 // readGlobalFromRef is readGlobalFrom with the key already interned.
 func (vm *VM) readGlobalFromRef(obj, keyRef uint32) (value.Value, error) {
-	if !vm.hasPropertyLazyRef(obj, keyRef) { // GetBindingValue: an absent binding is a ReferenceError
+	has, err := vm.globalHasRef(obj, keyRef)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if !has { // GetBindingValue: an absent binding is a ReferenceError
 		thrown, terr := vm.referenceError(vm.strContentBE(keyRef))
 		if terr != nil {
 			return value.Undefined, terr
 		}
 		return value.Undefined, &ThrownError{Value: thrown}
 	}
+	return vm.readBoundGlobal(obj, keyRef)
+}
+
+// readBoundGlobal is GetBindingValue of a binding HasBinding found on obj (the global object or the
+// global lexical record).
+func (vm *VM) readBoundGlobal(obj, keyRef uint32) (value.Value, error) {
 	// Read through readMember so an accessor binding on the global object runs its getter.
 	v, rerr := vm.readMember(value.NewObject(obj), obj, keyRef)
 	if rerr != nil {
