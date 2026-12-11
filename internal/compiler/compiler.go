@@ -6670,6 +6670,9 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	// Like the computed-field-key note below, this runs after every METHOD decorator would
 	// (methods and fields are separate AST lists, and this pass also precedes the methods loop) — an
 	// ordering only observable for a side-effecting decorator EXPRESSION; no test exercises it.
+	// boxed names the other synthetic boxed locals below, the decorated fields' composer lists and the
+	// instance private methods' values, which the class drops with its key region like the keys.
+	var boxed []string
 	fieldComposerList := map[int]string{}
 	for i, f := range ce.Fields {
 		if len(f.Decorators) == 0 {
@@ -6682,6 +6685,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		local := fmt.Sprintf("\x00fdec\x00%d", i)
 		fc.locals[local] = listReg
 		fieldComposerList[i] = local
+		boxed = append(boxed, local)
 
 		decBase := fc.evalDecoratorList(f.Decorators)
 		n := len(f.Decorators)
@@ -6782,6 +6786,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 			fc.captured[slot] = true
 			fc.e.Emit(bytecode.OpBoxLocal, slot, 0, 0)
 			fc.locals[name] = slot
+			boxed = append(boxed, name)
 		}
 		var installs []ast.Stmt
 		for _, name := range instPrivOrder {
@@ -7050,7 +7055,7 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		delete(fc.captured, nameSlot)
 	}
 	var result uint16
-	if bindClassName || len(privNames) > 0 || len(fieldKeySlot) > 0 || fieldInitsInBody {
+	if bindClassName || len(privNames) > 0 || len(fieldKeySlot) > 0 || fieldInitsInBody || len(boxed) > 0 {
 		// Collapse the class value onto the first temp of the key region and drop the rest, reclaiming the
 		// slots (the per-evaluation private keys, computed field keys, and the class-name binding were all
 		// already captured into the member closures at their OpMakeClosure / read by the now-emitted key
@@ -7070,6 +7075,10 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 		if fieldInitsInBody {
 			delete(fc.locals, fieldInitLocal)
 			delete(fc.captured, fieldInitSlot)
+		}
+		for _, name := range boxed {
+			delete(fc.captured, fc.locals[name])
+			delete(fc.locals, name)
 		}
 		result = keyBase
 	} else {
