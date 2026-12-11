@@ -173,6 +173,8 @@ type VM struct {
 	// fold attrs into resolvedPath itself. nil means dynamic import is unsupported. moduleByPath is reset
 	// on reload.
 	importResolver func(referrerPath, specifier string, attrs bytecode.ImportAttrs) (*bytecode.Artifact, string, error)
+	// classCallHook gives the error a class constructor called without new throws (SetClassCallHook).
+	classCallHook func(class value.Value) error
 	// importMetaHook is the host's HostGetImportMetaProperties/HostFinalizeImportMeta (SetImportMetaHook).
 	importMetaHook func(path string, meta value.Value) error
 	// syntheticHook evaluates a Synthetic module record (SetSyntheticModuleHook).

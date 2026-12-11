@@ -2043,6 +2043,14 @@ func classCtorCallMsg(name string) string {
 // 10.3.1 applies to built-ins (calleeRealmSwitch). Free when no second realm exists.
 func (vm *VM) classCtorCallError(fn value.Value, name string) error {
 	saved, swapped := vm.calleeRealmSwitch(fn)
+	if vm.classCallHook != nil {
+		if err := vm.classCallHook(fn); err != nil {
+			if swapped {
+				vm.restoreCallerRealm(saved)
+			}
+			return err
+		}
+	}
 	thrown, err := vm.typeError(classCtorCallMsg(name))
 	if swapped {
 		vm.restoreCallerRealm(saved)

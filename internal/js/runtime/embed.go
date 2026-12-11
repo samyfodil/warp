@@ -26,6 +26,10 @@ func (vm *VM) RunJobs() error {
 	return err
 }
 
+// SetClassCallHook installs fn (nil: none), asked for the error a class constructor called without
+// new throws, in the class's realm; a nil error leaves the TypeError the spec gives.
+func (vm *VM) SetClassCallHook(fn func(class value.Value) error) { vm.classCallHook = fn }
+
 // SetPromiseHooks installs the embedder's promise hooks (V8's Context::SetPromiseHooks); a
 // non-function leaves that hook off.
 func (vm *VM) SetPromiseHooks(init, before, after, resolve value.Value) {
