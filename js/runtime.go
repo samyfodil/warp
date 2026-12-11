@@ -100,8 +100,9 @@ type Runtime struct {
 	newWasmMemory func(buffer Value, maximumPages int32, memory64 bool) (Value, error)
 
 	postMu sync.Mutex
-	posted []func() // Post, run on the VM goroutine
+	posted []func() error // Post, run on the VM goroutine
 	wake   chan struct{}
+	postTo func(func() error) // WithPost
 
 	manualJobs bool // WithManualJobs: leave() does not drain the job queue
 	native     bool // not WithInterpreterOnly
@@ -150,6 +151,7 @@ type config struct {
 	gen        bool   // WithGenerational
 	inc        bool   // WithIncrementalMarking
 	manualJobs bool
+	postTo     func(func() error)
 	timeout    time.Duration
 	host       *hostos.Host
 	hostmods   *hostmod.Registry
@@ -262,6 +264,11 @@ var ZZEagerCollection bool
 // nextTick queue ahead of promise jobs) needs the drain as a step of its own.
 func WithManualJobs() Option { return func(c *config) { c.manualJobs = true } }
 
+// WithPost hands each function Post queues to post, for an event loop that runs them itself, on the
+// Runtime's goroutine and outside any call into JS, and reports their errors. RunJobs and Await then
+// run none.
+func WithPost(post func(fn func() error)) Option { return func(c *config) { c.postTo = post } }
+
 // WithTimeout bounds every outermost call from Go into JS (RunScript, Call, a module evaluation, the
 // promise jobs drained after it, and each drain RunJobs makes) to d of wall-clock time. A call that runs past it fails with an
 // error matching ErrTimeout, which JS cannot catch. SetTimeout changes it later.
@@ -364,6 +371,7 @@ func New(opts ...Option) (*Runtime, error) {
 	v.SetGCPrologue(r.releasePins)
 	v.SetFastPanic(r.fastPanicked)
 	r.manualJobs = c.manualJobs
+	r.postTo = c.postTo
 	r.native = !c.interpOnly
 	r.memCap = c.memBytes
 	r.timeout = c.timeout
@@ -399,6 +407,9 @@ func (r *Runtime) Native() bool { return r.native && NativeSupported() }
 func (r *Runtime) Close() {
 	if !r.closed {
 		r.closed = true
+		if r.hostmods != nil {
+			r.hostmods.close()
+		}
 		r.vm.Close()
 		r.FlushCompileCache()
 	}
@@ -1455,8 +1466,8 @@ func (r *Runtime) RunJobs() error {
 				return err
 			}
 		}
-		if !r.runPosted() {
-			return nil
+		if ran, err := r.runPosted(); !ran || err != nil {
+			return err
 		}
 	}
 }

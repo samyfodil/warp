@@ -140,3 +140,40 @@ func TestRegistryRules(t *testing.T) {
 		t.Fatalf("interface %+v, %v", in, err)
 	}
 }
+
+func TestImplementAsync(t *testing.T) {
+	reg := New()
+	if err := reg.DefineSource("later.wit", `package acme:later@1.0.0;
+interface later {
+  resource box;
+  twice: async func(v: u32) -> u32;
+  now: func() -> u32;
+  open: async func() -> box;
+  peek: async func(b: borrow<box>) -> u32;
+  boxes: async func() -> list<option<box>>;
+}`); err != nil {
+		t.Fatal(err)
+	}
+	const iface = "acme:later/later@1.0.0"
+	async := func(context.Context, []Value, func([]Value, error)) {}
+	for _, fn := range []string{"now", "open", "peek", "boxes"} {
+		if err := reg.ImplementAsync(iface, fn, async); err == nil {
+			t.Errorf("ImplementAsync(%s) succeeded", fn)
+		}
+		if err := reg.Implement(iface, fn, func(context.Context, []Value) ([]Value, error) { return nil, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := reg.ImplementAsync(iface, "twice", async); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := reg.ComponentOptions()
+	if err != nil || len(opts) != 6 {
+		t.Fatalf("ComponentOptions: %d options, %v; want the resource's tag and 5 functions", len(opts), err)
+	}
+	boom := errors.New("boom")
+	trap := asyncImport(func(_ context.Context, _ []Value, done func([]Value, error)) { done(nil, boom) })
+	if err := trap(context.Background(), nil, nil); err != boom {
+		t.Fatalf("an error before the AsyncFunc returned: %v, want it to trap", err)
+	}
+}

@@ -203,7 +203,7 @@ func NewEventLoop(opts ...Option) (*EventLoop, error) {
 	// node's call-stack budget (see StackBytes) first, so that an embedder's own WithStackLimit wins.
 	engineOpts := append([]js.Option{js.WithStackLimit(StackBytes)}, loop.engineOpts...)
 	loop.marks[milestoneV8Start] = float64(nodehost.Hrtime())
-	vm, err := js.New(append(engineOpts, js.WithManualJobs())...)
+	vm, err := js.New(append(engineOpts, js.WithManualJobs(), js.WithPost(loop.post))...)
 	if err != nil {
 		return nil, err
 	}
@@ -707,6 +707,15 @@ func (loop *EventLoop) runPendingClears() {
 	loop.pendingLock.Unlock()
 }
 
+// post runs a function the Runtime posts (js.WithPost) as an I/O callback: an async host call's
+// completion. A terminated loop keeps it for its next run, as the Runtime keeps the call.
+func (loop *EventLoop) post(fn func() error) {
+	loop.pendingLock.Lock()
+	loop.pending = append(loop.pending, pollJob{fn: fn, io: true})
+	loop.pendingLock.Unlock()
+	loop.wakeup()
+}
+
 func (loop *EventLoop) takePending() []pollJob {
 	loop.pendingLock.Lock()
 	jobs := loop.pending
@@ -734,9 +743,9 @@ func (loop *EventLoop) setStopped() {
 	loop.stopCond.Broadcast()
 }
 
-// refs is what keeps the loop alive: refed timers and immediates, requests in flight.
+// refs is what keeps the loop alive: refed timers and immediates, requests and host calls in flight.
 func (loop *EventLoop) refs() int {
-	n := loop.pendingAsync + loop.handleRefs + len(loop.closing)
+	n := loop.pendingAsync + loop.handleRefs + len(loop.closing) + loop.vm.PendingHostCalls()
 	for _, t := range loop.uvTimers {
 		if t.refed {
 			n++
