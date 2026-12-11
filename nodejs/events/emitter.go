@@ -55,9 +55,7 @@ type mod struct {
 	// still the two.
 	initFn, fnCall, fnApply js.Value
 	null                    js.Value
-	// emitOne and emitEach are where node's emit calls a listener (lib/events.js): its one
-	// function, and each of an array of them.
-	emitOne, emitEach js.FrameSite
+	sites                   eventSites
 	// argumentsOf is a strict function returning its arguments object, made when onceWrapper first
 	// passes its arguments to a listener's own apply.
 	argumentsOf js.Value
@@ -284,31 +282,65 @@ func (m *mod) maxListeners(that js.Value) (js.Value, error) {
 	return m.ctor.Get("defaultMaxListeners")
 }
 
+// eventSites are where node's emit, addCatch, addCatch's rejection handler and
+// emitUnhandledRejectionOrErr (lib/events.js) make the calls and property accesses warp's Go makes
+// for them, which a trace taken there shows.
+type eventSites struct {
+	// emit: calling its one listener, or each of an array of them, and handing addCatch what it
+	// returned.
+	emitOne, emitEach, catchOne, catchEach js.FrameSite
+	// addCatch: that[kCapture], promise.then, then.call(...), that.emit('error', err).
+	capture, then, thenCall, thenError js.FrameSite
+	// The rejection handler: process.nextTick(...).
+	rejected js.FrameSite
+	// emitUnhandledRejectionOrErr: typeof ee[kRejection], then ee[kRejection](...) read and called;
+	// or ee[kCapture] saved, set false, ee.emit('error', err), and ee[kCapture] restored.
+	rejectionType, rejectionGet, rejectionCall, captureGet, captureOff, rejectionError, captureBack js.FrameSite
+}
+
+func newEventSites(r *js.Runtime) eventSites {
+	site := func(fn string, line, column int) js.FrameSite { return r.FrameSite(fn, "node:events", line, column) }
+	const eu = "emitUnhandledRejectionOrErr"
+	return eventSites{
+		emitOne: site("emit", 507, 28), emitEach: site("emit", 519, 35), catchOne: site("emit", 513, 7), catchEach: site("emit", 527, 9),
+		capture: site("addCatch", 355, 12), then: site("addCatch", 362, 26), thenCall: site("addCatch", 365, 12), thenError: site("addCatch", 372, 10),
+		rejected:      site("", 368, 17),
+		rejectionType: site(eu, 377, 16), rejectionGet: site(eu, 378, 7), rejectionCall: site(eu, 378, 19),
+		captureGet: site(eu, 382, 20), captureOff: site(eu, 389, 20), rejectionError: site(eu, 390, 10), captureBack: site(eu, 392, 20),
+	}
+}
+
 // addCatch is node's: a promise a listener returned, its rejection emitted, when captureRejections.
 func (m *mod) addCatch(that, promise, typ js.Value, args js.Value) error {
-	capture, err := that.GetKey(m.kCapture)
-	if err != nil {
-		return err
-	}
-	if !capture.ToBoolean() {
-		return nil
-	}
-	then, err := goutil.Get(m.r, promise, m.val("then"))
-	if err == nil && then.IsFunction() {
-		handler, berr := m.r.Bind(m.catchRejection, 1, that, typ, args)
-		if berr != nil {
-			return berr
-		}
-		_, err = then.Call(promise, js.Value{}, handler)
-	}
-	if err != nil {
-		ex, ok := err.(*js.Exception)
-		if !ok {
+	r, s := m.r, &m.sites
+	return r.InFrame(s.capture, js.Value{}, func() error {
+		capture, err := that.GetKey(m.kCapture)
+		if err != nil {
 			return err
 		}
-		_, err = m.call(that, "emit", m.val("error"), ex.Value())
-	}
-	return err
+		if !capture.ToBoolean() {
+			return nil
+		}
+		r.MoveFrame(s.then)
+		then, err := goutil.Get(r, promise, m.val("then"))
+		if err == nil && then.IsFunction() {
+			handler, berr := r.Bind(m.catchRejection, 1, that, typ, args)
+			if berr != nil {
+				return berr
+			}
+			r.MoveFrame(s.thenCall)
+			_, err = then.Call(promise, js.Value{}, handler)
+		}
+		if err != nil {
+			ex, ok := err.(*js.Exception)
+			if !ok {
+				return err
+			}
+			r.MoveFrame(s.thenError)
+			_, err = m.call(that, "emit", m.val("error"), ex.Value())
+		}
+		return err
+	})
 }
 
 // rejected is the rejection handler addCatch hands then: process.nextTick(emitUnhandledRejectionOrErr,
@@ -319,38 +351,54 @@ func (m *mod) rejected(call js.FunctionCall) (js.Value, error) {
 	if perr != nil {
 		return js.Value{}, perr
 	}
-	_, perr = m.call(process, "nextTick", m.emitRejection, that, err, typ, args)
-	return js.Value{}, perr
+	return js.Value{}, m.r.InFrame(m.sites.rejected, js.Value{}, func() error {
+		_, err := m.call(process, "nextTick", m.emitRejection, that, err, typ, args)
+		return err
+	})
 }
 
 // emitUnhandledRejectionOrErr is node's.
 func (m *mod) emitUnhandledRejectionOrErr(call js.FunctionCall) (js.Value, error) {
-	r := m.r
+	r, s := m.r, &m.sites
 	ee, er, typ, args := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
-	handler, err := goutil.Get(r, ee, m.kRejection)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if handler.IsFunction() {
-		list, err := r.Iterate(args)
+	return js.Value{}, r.InFrame(s.rejectionType, js.Value{}, func() error {
+		handler, err := goutil.Get(r, ee, m.kRejection)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
-		_, err = handler.Call(ee, append([]js.Value{er, typ}, list...)...)
-		return js.Value{}, err
-	}
-	prev, err := ee.GetKey(m.kCapture)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if err := goutil.Set(r, ee, m.kCapture, m.val(false)); err != nil {
-		return js.Value{}, err
-	}
-	_, emitErr := m.call(ee, "emit", m.val("error"), er)
-	if err := goutil.Set(r, ee, m.kCapture, prev); err != nil && emitErr == nil {
-		emitErr = err
-	}
-	return js.Value{}, emitErr
+		if handler.IsFunction() {
+			r.MoveFrame(s.rejectionGet)
+			if handler, err = goutil.Get(r, ee, m.kRejection); err != nil {
+				return err
+			}
+			list, err := r.Iterate(args)
+			if err != nil {
+				return err
+			}
+			r.MoveFrame(s.rejectionCall)
+			if !handler.IsFunction() {
+				return r.ThrowTypeError("ee[kRejection] is not a function")
+			}
+			_, err = handler.Call(ee, append([]js.Value{er, typ}, list...)...)
+			return err
+		}
+		r.MoveFrame(s.captureGet)
+		prev, err := ee.GetKey(m.kCapture)
+		if err != nil {
+			return err
+		}
+		r.MoveFrame(s.captureOff)
+		if err := goutil.Set(r, ee, m.kCapture, m.val(false)); err != nil {
+			return err
+		}
+		r.MoveFrame(s.rejectionError)
+		_, emitErr := m.call(ee, "emit", m.val("error"), er)
+		r.MoveFrame(s.captureBack)
+		if err := goutil.Set(r, ee, m.kCapture, prev); err != nil && emitErr == nil {
+			emitErr = err
+		}
+		return emitErr
+	})
 }
 
 func isErrorType(v js.Value) bool { return v.IsString() && v.String() == "error" }
@@ -412,15 +460,15 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		}
 		return argsArr, nil
 	}
-	// apply is l.apply(this, args) at site, named name in its TypeError: Function.prototype.apply as
-	// the module found it calls l with no array made.
-	apply := func(l js.Value, name string, site js.FrameSite) error {
-		var res js.Value
-		err := r.InFrame(site, this, func() error {
+	// apply is l.apply(this, args) at site, named name in its TypeError, and addCatch of what it
+	// returns at catchSite: Function.prototype.apply as the module found it calls l with no array made.
+	apply := func(l js.Value, name string, site, catchSite js.FrameSite) error {
+		return r.InFrame(site, this, func() error {
 			f, err := m.getk(l, m.k.apply)
 			if err != nil {
 				return err
 			}
+			var res js.Value
 			switch {
 			case !f.IsFunction():
 				return r.ThrowTypeError("%s.apply is not a function", name)
@@ -433,19 +481,19 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 				}
 				res, err = f.Call(l, this, a)
 			}
-			return err
+			if err != nil || res.IsNullish() {
+				return err
+			}
+			a, err := array()
+			if err != nil {
+				return err
+			}
+			r.MoveFrame(catchSite)
+			return m.addCatch(this, res, typ, a)
 		})
-		if err != nil || res.IsNullish() {
-			return err
-		}
-		a, err := array()
-		if err != nil {
-			return err
-		}
-		return m.addCatch(this, res, typ, a)
 	}
 	if handler.IsFunction() {
-		if err := apply(handler, "handler", m.emitOne); err != nil {
+		if err := apply(handler, "handler", m.sites.emitOne, m.sites.catchOne); err != nil {
 			return js.Value{}, err
 		}
 		return r.Bool(true), nil
@@ -456,7 +504,7 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, l := range listeners {
-		if err := apply(l, "listeners[i]", m.emitEach); err != nil {
+		if err := apply(l, "listeners[i]", m.sites.emitEach, m.sites.catchEach); err != nil {
 			return js.Value{}, err
 		}
 	}

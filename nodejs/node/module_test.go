@@ -19,6 +19,14 @@ func TestReplacedErrorGlobals(t *testing.T) { nodetest.Check(t, "testdata/replac
 // the ticks (every tick shows 85:11); call processTimers on undefined (process. goes from its frames).
 func TestInternalFrames(t *testing.T) { nodetest.Check(t, "testdata/internal_frames.js", nil) }
 
+// With captureRejections, addCatch, its rejection handler and emitUnhandledRejectionOrErr run in
+// node's frames too, at each property access and call that runs user code, and the rejection method
+// is read twice, as node reads it.
+//
+// Ablate: skip MoveFrame(s.thenCall) in addCatch (then call and then each show 362:26); read
+// kRejection once (the second rejection getter line goes).
+func TestCaptureRejectionFrames(t *testing.T) { nodetest.Check(t, "testdata/capture_frames.js", nil) }
+
 // An unnamed function's frame shows the name V8's FuncNameInferrer gave it: what it was assigned or
 // passed to, as the parse that compiled it saw them, after the name of the function V8 compiled that
 // code as when that starts with an uppercase letter; none for a function V8 compiles eagerly, which

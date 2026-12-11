@@ -313,7 +313,7 @@ func Require(r *js.Runtime, module js.Value) error {
 			m.fnApply = apply.Keep()
 		}
 	}
-	m.emitOne, m.emitEach = r.FrameSite("emit", "node:events", 507, 28), r.FrameSite("emit", "node:events", 519, 35)
+	m.sites = newEventSites(r)
 
 	protoMethods := []method{
 		{"setMaxListeners", 1, func(call js.FunctionCall) (js.Value, error) {
