@@ -1,0 +1,116 @@
+// RegExp's legacy static properties as V8 has them (RegExp.$1, lastMatch, input, ...): the record of
+// the realm's last successful match, read through accessors on the RegExp constructor.
+const out = [];
+const show = (tag) => out.push(tag + ' ' + JSON.stringify([RegExp.lastMatch, RegExp.leftContext, RegExp.rightContext, RegExp.$1, RegExp.input]));
+const reset = () => /(q)/.exec('q');
+
+out.push('initial [' + [RegExp.input, RegExp.lastMatch, RegExp.$1, RegExp.lastParen, RegExp.leftContext].join('|') + ']');
+out.push(Object.getOwnPropertyNames(RegExp).filter((k) => k !== 'escape').join(','));
+const desc = (k) => Object.getOwnPropertyDescriptor(RegExp, k);
+for (const k of ['input', '$_', 'lastMatch', '$&', 'lastParen', '$+', 'leftContext', '$`', 'rightContext', "$'", '$1', '$9']) {
+  const d = desc(k);
+  out.push(k + ' ' + [typeof d.get, typeof d.set, d.enumerable, d.configurable, d.get.name, d.get.length, d.set.name, d.set.length].join('/'));
+}
+out.push('distinct ' + (desc('input').get === desc('$_').get) + ' ' + (desc('$1').set === desc('$2').set) + ' ' + (desc('lastMatch').set === desc('$1').set));
+
+/x/.exec('nope'); out.push('after fail [' + RegExp.input + ']');
+/(b)(c)?/.exec('abcd');
+out.push([RegExp.input, RegExp.$_, RegExp.lastMatch, RegExp['$&'], RegExp.lastParen, RegExp['$+'], RegExp.leftContext, RegExp['$`'], RegExp.rightContext, RegExp["$'"], RegExp.$1, RegExp.$2, RegExp.$3].map(String).join('|'));
+'xyz'.replace(/y/, 'Q');
+out.push([RegExp.input, RegExp.lastMatch, RegExp.$1].join('|'));
+RegExp.input = { toString() { return 'set'; } };
+out.push(RegExp.input + '|' + RegExp.$_);
+RegExp.$1 = 'nope'; out.push(String(RegExp.$1));
+class R extends RegExp {}
+new R('(q)').exec('q'); out.push('subclass ' + RegExp.$1 + ' ' + R.$1 + ' ' + Object.getOwnPropertyNames(R).join(','));
+/(a)|(b)/.exec('zb'); out.push([RegExp.$1, RegExp.$2, RegExp.lastParen, RegExp.leftContext, RegExp.rightContext].map((s) => JSON.stringify(s)).join(' '));
+'a1b2c3'.replace(/(\d)/g, 'X'); out.push('g-replace ' + [RegExp.lastMatch, RegExp.$1, RegExp.leftContext, RegExp.rightContext].join('|'));
+'a,b,c'.split(/(,)/); out.push('split ' + [RegExp.lastMatch, RegExp.leftContext, RegExp.rightContext, RegExp.input].join('|'));
+/(\w+)/.test('hello world'); out.push('test ' + RegExp.$1);
+'xyz'.search(/(y)/); out.push('search ' + RegExp.$1 + RegExp.leftContext);
+[...'a1b2'.matchAll(/(\d)/g)]; out.push('matchAll ' + RegExp.$1);
+'q9'.match(/(\d)/g); out.push('match-g ' + RegExp.$1 + ' ' + RegExp.lastMatch);
+/(é)(😀)/u.exec('xé😀y'); out.push('unicode ' + [RegExp.$1, RegExp.$2, RegExp.leftContext, RegExp.rightContext, RegExp.lastMatch.length].join('|'));
+/(?<n>z)/.exec('az'); out.push('named ' + RegExp.$1);
+const lre = /(o)/g; lre.lastIndex = 5; lre.exec('foo boo'); out.push('lastIndex ' + RegExp.leftContext);
+RegExp.input = 12; out.push('set ' + typeof RegExp.input + ' ' + RegExp.input + ' ' + RegExp.lastMatch + ' ' + RegExp.leftContext);
+/(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)/.exec('abcdefghij'); out.push('ten ' + RegExp.$9 + RegExp.lastParen);
+const r2 = /(k)/; r2.exec('k'); r2.compile('(m)'); out.push('compiled ' + RegExp.$1);
+RegExp.prototype.exec.call(/(p)/, 'p'); out.push('call ' + RegExp.$1);
+const sub = new (class extends RegExp { exec(s) { return super.exec(s); } })('(s)'); sub.test('s'); out.push('subclass exec ' + RegExp.$1);
+'(t)'.replace('(t)', 'u'); out.push('string pattern ' + RegExp.$1);
+
+reset(); 'ab'.split(/$/); show('split-end');
+reset(); 'ab'.split(/x*/); show('split-empty');
+reset(); 'a,b'.split(/,|(?:)/); show('split-empty-after');
+reset(); 'é,b'.split(/,|(?:)/); show('split-empty-after-nonascii');
+reset(); ''.split(/(x*)/); show('split-emptystr');
+reset(); ''.split(/x*/); show('split-emptystr-nocap');
+reset(); ''.split(/y/); show('split-emptystr-miss');
+reset(); 'a,b,c'.split(/,/, 1); show('split-limit');
+reset(); 'a,b,c'.split(/(,)/, 2); show('split-limit-cap');
+reset(); 'a,b'.split(/(,)/, 0); show('split-limit0');
+reset(); 'é,b,c'.split(/(,)/); show('split-nonascii');
+reset(); 'é,b,c'.split(/,/); show('split-nonascii-nocap');
+reset(); 'a,b,c'.split(/,/); show('split-ascii-nocap');
+reset(); 'a1b2'.replace(/(\d)/g, (m, d) => { out.push('cb ' + d + ' ' + RegExp.$1 + ' ' + RegExp.lastMatch); return d; }); show('replace-fn-g');
+reset(); 'a1b2'.replace(/(\d)/, (m, d) => { out.push('cb1 ' + RegExp.$1); return d; }); show('replace-fn');
+reset(); 'a1b2'.replace(/\d/g, () => { out.push('cbspan ' + RegExp.lastMatch + RegExp.leftContext); return ''; }); show('replace-fn-spans');
+reset(); 'a1b2'.replace(/\d/g, 'X'); show('replace-str-g');
+reset(); 'a1b2'.replace(/\d/, 'X'); show('replace-str');
+reset(); 'a1b2'.replace(/(\d)/g, '[$1]'); show('replace-tmpl');
+reset(); 'é1b2'.replace(/\d/g, 'X'); show('replace-nonascii');
+reset(); 'a1b2'.replaceAll(/\d/g, 'X'); show('replaceAll');
+reset(); /\d/y.test('a1'); show('sticky-miss');
+reset(); /b/y.test('b'); show('sticky-lit');
+reset(); /(b)/y.exec('ab'); show('sticky-lit-miss');
+reset(); const st = /(\d)/y; st.lastIndex = 1; st.test('a1'); show('sticky-hit');
+reset(); const g = /(\d)/g; g.exec('a1b2'); g.exec('a1b2'); show('global-exec2');
+reset(); /b/.test('abc'); show('lit-test');
+reset(); /b|c/.test('abc'); show('lit-set-test');
+reset(); /é/.test('aéb'); show('lit-nonascii');
+reset(); /B/i.test('abc'); show('lit-icase');
+reset(); 'xaby'.match(/a(b)/); show('match');
+reset(); 'xaby'.match(/a(b)/g); show('match-g');
+reset(); 'ab'.search(/$/); show('search-end');
+reset(); for (const m of 'a1b2c3'.matchAll(/(\d)/g)) { if (m[0] === '2') break; } show('matchAll-break');
+reset(); 'a😀b'.replace(/(?:)/gu, '-'); show('empty-u');
+reset(); 'a😀b'.replace(/(?:)/g, '-'); show('empty-nonu');
+reset(); /(😀)(b)/u.exec('a😀b'); show('astral-u');
+reset(); const fake = /(x)/; fake.exec = () => null; 'x'.replace(fake, 'y'); show('fake-exec');
+reset(); const own = /(x)/; own.exec = function (s) { return RegExp.prototype.exec.call(this, s); }; 'axb'.replace(own, 'y'); show('own-exec');
+for (let i = 0; i < 300; i++) /(\d+)/.test('x' + i);
+show('loop-test');
+for (let i = 0; i < 300; i++) ('k' + i.toString(36)).replace(/(\w)$/, '$1');
+show('loop-replace');
+for (let i = 0; i < 300; i++) /lit/.test('a lit ' + i);
+show('loop-lit');
+for (let i = 0; i < 300; i++) /(l)it/.exec('a lit ' + i);
+show('loop-exec');
+RegExp.input = 'zz'; reset(); out.push('input after match ' + RegExp.input);
+RegExp.$_ = { toString() { return 'obj'; } }; out.push('input obj ' + RegExp.input + ' ' + RegExp.$_ + ' ' + RegExp.lastMatch);
+try { RegExp.input = Symbol(); } catch (e) { out.push('symbol ' + e.constructor.name); }
+RegExp.input = undefined; out.push('input undefined ' + RegExp.input + ' ' + typeof RegExp.input);
+const get1 = desc('$1').get;
+const setIn = desc('input').set;
+out.push('receiver ' + get1.call(undefined) + ' ' + get1.call(42) + ' ' + setIn.call(7, 'rc') + ' ' + RegExp.input);
+(function () { 'use strict'; RegExp.$1 = 'x'; out.push('strict set ' + RegExp.$1); })();
+try { new get1(); } catch (e) { out.push('new getter ' + e.constructor.name); }
+out.push('getter ' + ('prototype' in get1) + ' ' + (Object.getPrototypeOf(get1) === Function.prototype));
+reset(); /(?<=a)(b)/.exec('ab'); show('lookbehind');
+/(a)(b)?/.exec('a'); out.push('lastParen unmatched ' + JSON.stringify(RegExp.lastParen) + ' ' + JSON.stringify(RegExp['$+']));
+/(a)|(b)/.exec('a'); out.push('lastParen alt ' + JSON.stringify(RegExp.lastParen));
+/a/.exec('a'); out.push('lastParen none ' + JSON.stringify(RegExp.lastParen));
+/(B)/i.exec('abc'); show('icase');
+/^(c)/m.exec('ab\nc'); show('multiline');
+/(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)/.exec('abcdefghijk'); out.push('eleven ' + RegExp.$9 + RegExp.lastParen + RegExp['$&']);
+reset(); /(x)/.exec({ toString() { return 'yxz'; } }); show('object subject');
+reset(); /(1)/.exec(212); show('number subject');
+reset(); try { 'abc'.replace(/(b)/, () => { throw new Error('t'); }); } catch { } show('replace-throw');
+reset(); /(?<n>w)/.exec('aw'); show('named');
+reset(); /(w)/d.exec('aw'); show('indices');
+const big = 'x'.repeat(100000) + 'Y';
+/(Y)/.exec(big); out.push('big ' + RegExp.$1 + ' ' + RegExp.leftContext.length);
+reset(); const cons = 'ab' + String(Math.random() > 2) + 'cd'; /lse/.test(cons); show('cons subject');
+delete RegExp.$1; out.push('deleted ' + RegExp.$1 + ' ' + Object.getOwnPropertyNames(RegExp).includes('$1'));
+if (typeof process === 'object') console.log(out.join('\n'));

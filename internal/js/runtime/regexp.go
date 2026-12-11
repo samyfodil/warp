@@ -772,6 +772,9 @@ func (vm *VM) execRegExpCore(reObj value.Value, sub *reSubject, existsOnly bool,
 		} else {
 			hit, rerr = prog.MatchSubject(&in.subj, startRune)
 		}
+		if hit {
+			vm.reMatched(prog, bits, sub, lastIndex, false)
+		}
 		return nil, hit, in, bits, vm.reErr(rerr)
 	}
 	if spans != nil && bits&value.ReHasIndices == 0 && !prog.NamedGroups() {
@@ -788,6 +791,7 @@ func (vm *VM) execRegExpCore(reObj value.Value, sub *reSubject, existsOnly bool,
 			return resetAndFail()
 		}
 		*spans = sp
+		vm.reMatched(prog, bits, sub, lastIndex, sticky)
 		if global || sticky {
 			if err := vm.reSetLastIndex(reObj, value.Number(float64(in.unit(sp[0]+sp[1])))); err != nil {
 				return nil, false, nil, 0, err
@@ -802,6 +806,7 @@ func (vm *VM) execRegExpCore(reObj value.Value, sub *reSubject, existsOnly bool,
 	if m == nil {
 		return resetAndFail()
 	}
+	vm.reMatched(prog, bits, sub, lastIndex, sticky)
 	if global || sticky {
 		if err := vm.reSetLastIndex(reObj, value.Number(float64(in.unit(m.Index+m.Length)))); err != nil {
 			return nil, false, nil, 0, err
@@ -1989,6 +1994,9 @@ func (vm *VM) installRegExp() error {
 		return err
 	}
 	if err := vm.installSpecies(ctor, regExpGetSpeciesFn); err != nil { // RegExp[@@species] returns the receiver
+		return err
+	}
+	if err := vm.installRegExpLegacy(ctor); err != nil {
 		return err
 	}
 	if err := vm.defineMethods(ctor, map[string]HostFunc{"escape": regExpEscapeFn}); err != nil {

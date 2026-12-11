@@ -100,6 +100,7 @@ var hostClosureCaptures = map[string]string{
 	"runtime/import.go:deferModuleLoad:load":             "a VM method value",
 	"runtime/import.go:deferModuleLoad:promCell":         "a promise cell, but rooted: the kickoff promise is settled with it, so the queued reaction reaches it",
 	"runtime/regexp.go:regExpFlagGetter:i":               "a flag index, not a ref",
+	"runtime/regexp_legacy.go:reLegacyGetter:part":       "a func(*reLegacyMatch) string; callers pass literals capturing at most a group index",
 	"runtime/stdlib_methods.go:math1:f":                  "a func(float64) float64",
 	"runtime/temporal_partials.go:ymGetter:f":            "a calGetter; callers pass named funcs",
 	"runtime/temporal_partials.go:mdGetter:f":            "a calGetter; callers pass named funcs",

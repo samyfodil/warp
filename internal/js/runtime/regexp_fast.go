@@ -402,6 +402,7 @@ func (vm *VM) reFastScan(rx value.Value, cell uint32, sub *reSubject, global, sp
 			}
 			return true, nil
 		}
+		vm.reMatched(prog, bits, sub, start, true)
 		if sticky {
 			if err := vm.reSetLastIndex(rx, value.Number(float64(end))); err != nil {
 				return true, err
@@ -412,7 +413,7 @@ func (vm *VM) reFastScan(rx value.Value, cell uint32, sub *reSubject, global, sp
 	}
 	// Global: lastIndex := 0, then exec until null. Each exec starts at the previous match's end
 	// (advanced one code point / unit past an empty match) and the null exec resets lastIndex to 0.
-	li := 0
+	li, last := 0, -1
 	intr := vm.mem.InterruptFlag()
 	for li <= size {
 		if atomic.LoadUint32(intr) != 0 {
@@ -426,10 +427,13 @@ func (vm *VM) reFastScan(rx value.Value, cell uint32, sub *reSubject, global, sp
 			break
 		}
 		each(m, start, end)
-		li = end
+		last, li = start, end
 		if end == start {
 			li = advanceStringIndex(sub.units, li, unicode)
 		}
+	}
+	if last >= 0 {
+		vm.reMatched(prog, bits, sub, last, true)
 	}
 	return true, vm.reSetLastIndex(rx, value.Number(0))
 }
@@ -588,6 +592,12 @@ func (vm *VM) reFastSplit(cell uint32, sub *reSubject, limArg value.Value) (valu
 	if err != nil {
 		return value.Undefined, err
 	}
+	last := -1 // the start of the last match the spec loop's execs find
+	defer func() {
+		if last >= 0 {
+			vm.reMatched(prog, bits, sub, last, true)
+		}
+	}()
 	// The elements are gathered first and the array is built once (reArrayOf): CreateDataProperty
 	// of ascending indices on a fresh array nothing else can reach is unobservable.
 	// vals reuses one VM-owned buffer: nothing between here and reArrayOf runs user code (the limit
@@ -603,7 +613,7 @@ func (vm *VM) reFastSplit(cell uint32, sub *reSubject, limArg value.Value) (valu
 	// pieces' extents are gathered, and reArrayOfPieces builds the strings and the array in a few
 	// allocations at the end. Nothing between here and there can observe the order.
 	if groups := prog.GroupCount(); groups == 1 && len(sub.bytes) == len(units) && reResultOneCell {
-		return vm.reFastSplitPieces(prog, sub, in, lim)
+		return vm.reFastSplitPieces(prog, bits, sub, in, lim)
 	}
 	addUnits := func(from, to int) (bool, error) {
 		sv, e := vm.AllocString(sub.substring(from, to))
@@ -619,6 +629,7 @@ func (vm *VM) reFastSplit(cell uint32, sub *reSubject, limArg value.Value) (valu
 			return value.Undefined, err
 		}
 		if k >= 0 {
+			last = 0
 			return vm.newArrayLen(0)
 		}
 		if _, err := addUnits(0, 0); err != nil {
@@ -658,6 +669,7 @@ func (vm *VM) reFastSplit(cell uint32, sub *reSubject, limArg value.Value) (valu
 		if start >= size { // the spec loop stops before trying q = size
 			break
 		}
+		last = start
 		e := min(in.unit(mi+ml), size)
 		if e == p { // an empty match at p: the spec advances q past it
 			q = advanceStringIndex(units, start, unicode)
@@ -691,12 +703,16 @@ func (vm *VM) reFastSplit(cell uint32, sub *reSubject, limArg value.Value) (valu
 
 // reFastSplitPieces is reFastSplit for an all-ASCII subject and a separator with no captures (lim > 0):
 // the same spec loop, gathering each piece's extent, then reArrayOfPieces.
-func (vm *VM) reFastSplitPieces(prog *regexp2.Regexp, sub *reSubject, in *reInput, lim int64) (value.Value, error) {
+func (vm *VM) reFastSplitPieces(prog *regexp2.Regexp, bits uint32, sub *reSubject, in *reInput, lim int64) (value.Value, error) {
 	size := len(sub.units)
 	pieces := vm.rePieces[:0]
+	last := -1
 	defer func() {
 		if cap(pieces) <= 2*reValsKeep {
 			vm.rePieces = pieces[:0]
+		}
+		if last >= 0 {
+			vm.reMatched(prog, bits, sub, last, true)
 		}
 	}()
 	if size == 0 {
@@ -705,6 +721,7 @@ func (vm *VM) reFastSplitPieces(prog *regexp2.Regexp, sub *reSubject, in *reInpu
 			return value.Undefined, err
 		}
 		if k >= 0 {
+			last = 0
 			return vm.newArrayLen(0)
 		}
 		return vm.reArrayOfPieces(sub.bytes, append(pieces, 0, 0))
@@ -722,6 +739,7 @@ func (vm *VM) reFastSplitPieces(prog *regexp2.Regexp, sub *reSubject, in *reInpu
 		if mi < 0 || mi >= size { // the spec loop stops before trying q = size
 			break
 		}
+		last = mi
 		e := min(mi+ml, size)
 		if e == p { // an empty match at p: the spec advances q past it (one unit: no surrogates in ASCII)
 			q = mi + 1
@@ -887,7 +905,6 @@ func (vm *VM) reFastExec(rx value.Value) bool {
 // reLitEntry is a regexp literal's memo: its flag bits, matcher slot and shared, pinned TagRegExp cell.
 type reLitEntry struct {
 	bits, slot, cell uint32
-	lits             bool // the program is a pure literal set (regexp2.Regexp.IsLiteralSet)
 }
 
 // reLitMemoN is the size of reLitLookup's direct-mapped memo (a power of two).
@@ -933,9 +950,6 @@ func (vm *VM) reLitLookup(srcRef, flagsRef uint32) (reLitEntry, error) {
 		return reLitEntry{}, err
 	}
 	e := reLitEntry{bits: bits, slot: slot}
-	if slot != 0 {
-		e.lits = vm.reProgs[slot-1].IsLiteralSet()
-	}
 	if slot != 0 && len(vm.reLitCache) < reProgMax {
 		// The cell is SHARED by every object this literal creates: nothing writes a TagRegExp
 		// cell after RegExpInitialize fills it (there is no RegExp.prototype.compile), so its

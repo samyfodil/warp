@@ -25,10 +25,7 @@ package runtime
 // exec), so it is built then -- exactly the object the literal would have evaluated to, its creation
 // as unobservable now as it would have been earlier -- and the spec path runs on it.
 
-import (
-	"github.com/samyfodil/warp/internal/mem"
-	"github.com/samyfodil/warp/internal/value"
-)
+import "github.com/samyfodil/warp/internal/value"
 
 // ZZRegExpLitHook reports every regExpLitCall: which method, and whether it ran without building the
 // RegExp object. Probe seam, nil in production: tests use it to prove the fused path is taken (and
@@ -160,6 +157,9 @@ func (vm *VM) execRegExpFresh(cell uint32, sub *reSubject, existsOnly bool) (val
 		if err := vm.reErr(rerr); err != nil {
 			return value.Undefined, err
 		}
+		if hit {
+			vm.reMatched(prog, bits, sub, 0, sticky)
+		}
 		return value.Bool(hit), nil
 	}
 	if bits&value.ReHasIndices == 0 && !prog.NamedGroups() {
@@ -176,6 +176,7 @@ func (vm *VM) execRegExpFresh(cell uint32, sub *reSubject, existsOnly bool) (val
 			return value.Null, nil
 		}
 		vm.reSpans = sp
+		vm.reMatched(prog, bits, sub, 0, sticky)
 		return vm.buildMatchResultSpans(sp, sub, in)
 	}
 	m, rerr := prog.FindSubject(&in.subj, 0, sticky)
@@ -185,132 +186,8 @@ func (vm *VM) execRegExpFresh(cell uint32, sub *reSubject, existsOnly bool) (val
 	if m == nil {
 		return value.Null, nil
 	}
+	vm.reMatched(prog, bits, sub, 0, sticky)
 	return vm.buildMatchResult(m, sub, in, bits&value.ReHasIndices != 0)
-}
-
-// reLitContains is test() of a non-sticky pure-literal pattern on a String argument whose flat form is
-// all ASCII: whether one of the literals occurs in its bytes, read in place (no Go copy, no Subject
-// decoding). ok
-// false: anything else, which the caller searches the ordinary way. arg was just flattened and
-// classified (armStringFold), and nothing here allocates, so the view stays valid.
-func (vm *VM) reLitContains(e reLitEntry, arg value.Value) (hit, ok bool) {
-	if !e.lits || e.bits&value.ReSticky != 0 || !arg.IsString() {
-		return false, false
-	}
-	ref := arg.Ref()
-	if vm.isCons(ref) {
-		if vm.readU32(ref, value.ConsRightOff) != value.ConsFlattened {
-			return false, false
-		}
-		ref = vm.readU32(ref, value.ConsLeftOff)
-	}
-	if vm.mem.Cell(mem.Ref(ref)).Aux&value.StrAsciiMask != value.StrAsciiYes {
-		return false, false
-	}
-	prog, err := vm.regExpProg(e.cell)
-	if err != nil {
-		return false, false
-	}
-	hit, ok, err = prog.ContainsASCII(vm.mem.ViewString(mem.Ref(ref)), vm.mem.InterruptFlag())
-	return hit, ok && err == nil // stopped: the full path's search stops too, and throws
-}
-
-// regExpLitQuickTest is regExpLitCall(false, ...) for the case that can run no JS and throw nothing:
-// the argument is already a String (ToString is the identity), the literal is in the memo (validated,
-// with its shared cell) and exec is the intrinsic. ok false: the caller takes the full path. The native
-// driver tries it BEFORE registering the exit -- the registration exists for a collector or a throw
-// inside the exit, and neither can happen here: no safe point is reached and nothing can fail.
-func (vm *VM) regExpLitQuickTest(srcRef, flagsRef uint32, arg value.Value) (value.Value, bool) {
-	if !arg.IsString() || vm.reGroupsKey == 0 {
-		return value.Undefined, false
-	}
-	mi := (srcRef*0x9E3779B1 ^ flagsRef) >> 29 & (reLitMemoN - 1)
-	m := &vm.reLitMemo[mi]
-	if m.src != srcRef || m.flags != flagsRef || m.e.cell == 0 || !vm.reLitExecPristine() {
-		return value.Undefined, false
-	}
-	vm.hostCallDepth++
-	armStringFold(vm, arg) // the inline arm's witness (see the note above regExpLitSlow)
-	if hit, ok := vm.reLitContains(m.e, arg); ok {
-		vm.hostCallDepth--
-		if ZZRegExpLitHook != nil {
-			ZZRegExpLitHook(false, true)
-		}
-		if ZZRegExpQuickHook != nil {
-			ZZRegExpQuickHook(false)
-		}
-		return value.Bool(hit), true
-	}
-	sub, err := vm.reSubjectOfMode(arg, true)
-	if err != nil { // unreachable for a String; take the full path, which raises it properly
-		vm.hostCallDepth--
-		return value.Undefined, false
-	}
-	res, err := vm.execRegExpFresh(m.e.cell, sub, true)
-	vm.reSubjDone(sub)
-	vm.hostCallDepth--
-	if err != nil {
-		return value.Undefined, false
-	}
-	if ZZRegExpLitHook != nil {
-		ZZRegExpLitHook(false, true)
-	}
-	if ZZRegExpQuickHook != nil {
-		ZZRegExpQuickHook(false)
-	}
-	return res, true
-}
-
-// regExpLitQuickExec is regExpLitCall(true, ...) for the case that can run no JS: the argument is
-// already a String and the literal is in the memo. exec reads no property of R and calls nothing (it
-// IS RegExpBuiltinExec), so what is left is the match and the result array. ok false: the caller
-// takes the full path -- also when the result could not be allocated, which leaves nothing behind (a
-// failed allocation is all-or-nothing, and the match itself writes nothing observable), so the full
-// path, with the exit registered, raises it. Like regExpLitQuickTest, the native driver runs it before
-// registering the exit: no collection can run inside (hostCallDepth) and nothing it does can throw.
-func (vm *VM) regExpLitQuickExec(srcRef, flagsRef uint32, arg value.Value) (value.Value, bool) {
-	if !arg.IsString() || vm.reGroupsKey == 0 || !reQuickExec {
-		return value.Undefined, false
-	}
-	mi := (srcRef*0x9E3779B1 ^ flagsRef) >> 29 & (reLitMemoN - 1)
-	m := &vm.reLitMemo[mi]
-	if m.src != srcRef || m.flags != flagsRef || m.e.cell == 0 {
-		return value.Undefined, false
-	}
-	vm.hostCallDepth++
-	sub, err := vm.reSubjectOfMode(arg, true)
-	if err != nil { // unreachable for a String; take the full path, which raises it properly
-		vm.hostCallDepth--
-		return value.Undefined, false
-	}
-	res, err := vm.execRegExpFresh(m.e.cell, sub, false)
-	vm.reSubjDone(sub)
-	vm.hostCallDepth--
-	if err != nil {
-		return value.Undefined, false
-	}
-	if ZZRegExpLitHook != nil {
-		ZZRegExpLitHook(true, true)
-	}
-	if ZZRegExpQuickHook != nil {
-		ZZRegExpQuickHook(true)
-	}
-	return res, true
-}
-
-// ZZRegExpQuickHook reports each test or exec the native driver answered without registering the
-// exit (regExpLitQuickTest / regExpLitQuickExec). Probe seam, nil in production.
-var ZZRegExpQuickHook func(exec bool)
-
-// reQuickExec gates regExpLitQuickExec (SetRegExpQuickExecForTest).
-var reQuickExec = true
-
-// SetRegExpQuickExecForTest toggles the native driver's unregistered exec path; off, every exec exit
-// is registered and runs regExpLitCall.
-func SetRegExpQuickExecForTest(on bool) (restore func()) {
-	old := reQuickExec
-	reQuickExec = on
-	return func() { reQuickExec = old }
 }
 
 // `s.split(/re/)` (OpRegExpLitSplit) runs on the arm where the method guard proved, at the GET's
@@ -371,37 +248,4 @@ func (vm *VM) regExpLitSplit(srcRef, flagsRef uint32, recv value.Value) (value.V
 		return value.Undefined, err
 	}
 	return stringPrototypeSplitFn(vm, recv, []value.Value{sep})
-}
-
-// regExpLitQuickSplit is regExpLitSplit for the case that runs no JS: the receiver is a String, the
-// literal is in the memo and split on it is pristine. ok false: the caller takes the registered path
-// (also when the result could not be allocated; see regExpLitQuickExec).
-func (vm *VM) regExpLitQuickSplit(srcRef, flagsRef uint32, recv value.Value) (value.Value, bool) {
-	if !recv.IsString() || vm.reGroupsKey == 0 || !reQuickExec {
-		return value.Undefined, false
-	}
-	mi := (srcRef*0x9E3779B1 ^ flagsRef) >> 29 & (reLitMemoN - 1)
-	m := &vm.reLitMemo[mi]
-	if m.src != srcRef || m.flags != flagsRef || m.e.cell == 0 || !vm.reLitSplitPristine() {
-		return value.Undefined, false
-	}
-	vm.hostCallDepth++
-	sub, err := vm.reSubjectOf(recv)
-	if err != nil {
-		vm.hostCallDepth--
-		return value.Undefined, false
-	}
-	res, err := vm.reFastSplit(m.e.cell, sub, value.Undefined)
-	vm.reSubjDone(sub)
-	vm.hostCallDepth--
-	if err != nil {
-		return value.Undefined, false
-	}
-	if ZZRegExpSplitHook != nil {
-		ZZRegExpSplitHook(true)
-	}
-	if ZZRegExpQuickHook != nil {
-		ZZRegExpQuickHook(true)
-	}
-	return res, true
 }

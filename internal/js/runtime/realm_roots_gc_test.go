@@ -74,6 +74,11 @@ func TestEveryRealmFieldIsRooted(t *testing.T) {
 		t.Fatal(err)
 	}
 	rf := v.realmsByGlobal[g.Ref()]
+	subject, err := v.AllocString("the parked realm's last regexp subject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rf.reLast.val = subject
 	v.markRoots()
 	defer v.mem.Sweep()
 	unmarked := func(ref uint32) bool {
@@ -110,8 +115,13 @@ func TestEveryRealmFieldIsRooted(t *testing.T) {
 				t.Errorf("realmFields.%s (ref %d) is neither pinned nor marked", name, r)
 			}
 			return
+		case f.Type() == reflect.TypeOf(&reLastMatch{}):
+			if !f.IsNil() {
+				check(name+".val", f.Elem().FieldByName("val")) // the rest is Go memory
+			}
+			return
 		case f.Type() == valType:
-			if val := (value.Value{Kind: f.Field(0).Uint(), Payload: f.Field(1).Uint()}); val.IsObjectLike() {
+			if val := (value.Value{Kind: f.Field(0).Uint(), Payload: f.Field(1).Uint()}); val.IsObjectLike() || val.IsString() {
 				ref = val.Ref()
 			}
 		case f.Kind() == reflect.Uint32:

@@ -124,6 +124,7 @@ func (vm *VM) reSimpleExec(rx, subj value.Value, cell uint32) (value.Value, bool
 	if err != nil || !hit {
 		return value.Null, err == nil, err
 	}
+	vm.reMatchedString(prog, vm.readU32(cell, value.ReFlagsOff), subj, 0, false)
 	if vm.readU32(cell, value.ReFlagsOff)&value.ReHasIndices != 0 || prog.NamedGroups() || prog.GroupCount() > reResultOneCellMax ||
 		vm.arrayProto == 0 || !reResultOneCell || vm.reInternKeys() == 0 {
 		return value.Undefined, false, nil
@@ -181,6 +182,9 @@ func (vm *VM) reSimpleTest(rx, subj value.Value) (hit, ok bool, err error) {
 		return false, false, err
 	}
 	hit, err = vm.reASCIIMatch(cell, prog, sp, flat, s)
+	if hit {
+		vm.reMatchedString(prog, vm.readU32(cell, value.ReFlagsOff), subj, 0, false)
+	}
 	return hit, true, err
 }
 
@@ -270,6 +274,9 @@ func (vm *VM) reSimpleReplace(rx, subj, repl value.Value) (value.Value, bool, er
 	}
 	if cap(spans) <= 1024 {
 		vm.reScanSpans = spans
+	}
+	if n := len(spans); n > 0 {
+		vm.reMatchedString(prog, vm.readU32(cell, value.ReFlagsOff), subj, spans[n-2], true)
 	}
 	if global {
 		if err := vm.reSetLastIndex(rx, value.Number(0)); err != nil {

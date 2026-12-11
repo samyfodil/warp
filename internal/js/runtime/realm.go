@@ -127,6 +127,12 @@ type realmFields struct {
 	// of the realm (or the VM) that markRoots or markRealm marks. Made with the realm's first module or
 	// its creation (ensureRealmProtoMirror), and never replaced.
 	realmProtoMirrorRef uint32
+
+	// reLast is the realm's last regexp match, which RegExp's legacy static properties read
+	// (regexp_legacy.go). A realm switch copies these fields and never copies them back, so the
+	// record is shared through the pointer. Its subject String, when it holds one, is marked with the
+	// realm.
+	reLast *reLastMatch
 }
 
 func (vm *VM) saveRealm() realmFields { return vm.realmFields }
@@ -771,6 +777,9 @@ func (vm *VM) markRealm(r *realmFields) {
 		r.legacyCallerGet, r.legacyArgumentsGet,
 	} {
 		vm.markReachable(v)
+	}
+	if r.reLast != nil {
+		vm.markReachable(r.reLast.val)
 	}
 	for _, v := range r.boundHosts {
 		vm.markReachable(v)

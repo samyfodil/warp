@@ -1,0 +1,108 @@
+initial [||||]
+length,name,prototype,input,$_,lastMatch,$&,lastParen,$+,leftContext,$`,rightContext,$',$1,$2,$3,$4,$5,$6,$7,$8,$9
+input function/function/false/true/get input/0/set input/1
+$_ function/function/false/true/get $_/0/set $_/1
+lastMatch function/function/false/true/get lastMatch/0/set lastMatch/1
+$& function/function/false/true/get $&/0/set $&/1
+lastParen function/function/false/true/get lastParen/0/set lastParen/1
+$+ function/function/false/true/get $+/0/set $+/1
+leftContext function/function/false/true/get leftContext/0/set leftContext/1
+$` function/function/false/true/get $`/0/set $`/1
+rightContext function/function/false/true/get rightContext/0/set rightContext/1
+$' function/function/false/true/get $'/0/set $'/1
+$1 function/function/false/true/get $1/0/set $1/1
+$9 function/function/false/true/get $9/0/set $9/1
+distinct false false false
+after fail []
+abcd|abcd|bc|bc|c|c|a|a|d|d|b|c|
+xyz|y|
+set|set
+
+subclass q q length,name,prototype
+"" "b" "b" "z" ""
+g-replace 3|3|a1b2c|
+split ,|a,b|c|a,b,c
+test hello
+search yx
+matchAll 2
+match-g 9 9
+unicode é|😀|x|y|3
+named z
+lastIndex foo b
+set string 12 o foo b
+ten ij
+compiled k
+call p
+subclass exec s
+string pattern s
+split-end ["q","","","q","q"]
+split-empty ["","a","b","","ab"]
+split-empty-after ["","a,","b","","a,b"]
+split-empty-after-nonascii ["","é,","b","","é,b"]
+split-emptystr ["","","","",""]
+split-emptystr-nocap ["","","","",""]
+split-emptystr-miss ["q","","","q","q"]
+split-limit [",","a","b,c","","a,b,c"]
+split-limit-cap [",","a","b,c",",","a,b,c"]
+split-limit0 ["q","","","q","q"]
+split-nonascii [",","é,b","c",",","é,b,c"]
+split-nonascii-nocap [",","é,b","c","","é,b,c"]
+split-ascii-nocap [",","a,b","c","","a,b,c"]
+cb 1 2 2
+cb 2 2 2
+replace-fn-g ["2","a1b","","2","a1b2"]
+cb1 1
+replace-fn ["1","a","b2","1","a1b2"]
+cbspan 2a1b
+cbspan 2a1b
+replace-fn-spans ["2","a1b","","","a1b2"]
+replace-str-g ["2","a1b","","","a1b2"]
+replace-str ["1","a","b2","","a1b2"]
+replace-tmpl ["2","a1b","","2","a1b2"]
+replace-nonascii ["2","é1b","","","é1b2"]
+replaceAll ["2","a1b","","","a1b2"]
+sticky-miss ["q","","","q","q"]
+sticky-lit ["b","","","","b"]
+sticky-lit-miss ["q","","","q","q"]
+sticky-hit ["1","a","","1","a1"]
+global-exec2 ["2","a1b","","2","a1b2"]
+lit-test ["b","a","c","","abc"]
+lit-set-test ["b","a","c","","abc"]
+lit-nonascii ["é","a","b","","aéb"]
+lit-icase ["b","a","c","","abc"]
+match ["ab","x","y","b","xaby"]
+match-g ["ab","x","y","b","xaby"]
+search-end ["","ab","","","ab"]
+matchAll-break ["2","a1b","c3","2","a1b2c3"]
+empty-u ["","a😀b","","","a😀b"]
+empty-nonu ["","a😀b","","","a😀b"]
+astral-u ["😀b","a","","😀","a😀b"]
+fake-exec ["q","","","q","q"]
+own-exec ["x","a","b","x","axb"]
+loop-test ["299","x","","299","x299"]
+loop-replace ["b","k8","","b","k8b"]
+loop-lit ["lit","a "," 299","","a lit 299"]
+loop-exec ["lit","a "," 299","l","a lit 299"]
+input after match q
+input obj obj obj q
+symbol TypeError
+input undefined undefined string
+receiver q q undefined rc
+strict set q
+new getter TypeError
+getter false true
+lookbehind ["b","a","","b","ab"]
+lastParen unmatched "" ""
+lastParen alt ""
+lastParen none ""
+icase ["b","a","c","b","abc"]
+multiline ["c","ab\n","","c","ab\nc"]
+eleven ikabcdefghijk
+object subject ["x","y","z","x","yxz"]
+number subject ["1","2","2","1","212"]
+replace-throw ["b","a","c","b","abc"]
+named ["w","a","","w","aw"]
+indices ["w","a","","w","aw"]
+big Y 100000
+cons subject ["lse","abfa","cd","","abfalsecd"]
+deleted undefined false
