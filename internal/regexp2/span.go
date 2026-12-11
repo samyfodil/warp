@@ -116,35 +116,8 @@ func (re *Regexp) litFind(s *Subject, at int, anchored bool) (int, int) {
 // indexLit is indexASCII of re's one ASCII literal.
 func (re *Regexp) indexLit(t string, i int) int { return indexASCII(t, re.litASCII, i) }
 
-// IsLiteralSet reports whether re is a pure-literal pattern (a fixed case-sensitive string or an
-// alternation of such strings), which ContainsASCII answers.
-func (re *Regexp) IsLiteralSet() bool { return re.lits != nil }
-
 // Simple is re's byte-scan form (syntax.Simple) for an all-ASCII subject, or nil.
 func (re *Regexp) Simple() *syntax.Simple { return re.simple }
-
-// ContainsASCII reports, for a pure-literal pattern (re.lits), whether one of its strings occurs in
-// the all-ASCII string s -- an unanchored search's whole answer for such a pattern, with no Subject
-// decoding. ok false when re is not such a pattern. It polls interrupt as a search does, and fails
-// with ErrInterrupted once it is raised.
-func (re *Regexp) ContainsASCII(s string, interrupt *uint32) (found, ok bool, err error) {
-	if re.lits == nil {
-		return false, false, nil
-	}
-	sub := Subject{ASCII: s, IsASCII: true, Interrupt: interrupt}
-	var k int
-	switch {
-	case re.litSet != nil:
-		k = re.litSet.index(&sub, 0) // the ASCII scans verify each candidate in full
-	case re.litASCII == "": // a non-ASCII rune cannot occur in an all-ASCII subject
-		return false, true, nil
-	case len(re.litASCII) == 1:
-		k = sub.indexByte(s, 0, re.litASCII[0])
-	default:
-		k = sub.indexBlocks(s, 0, len(re.litASCII), re.indexLit)
-	}
-	return k >= 0, true, sub.done(nil)
-}
 
 // litMatch is runSubject for a pure-literal pattern: quickHit (quick) or a Match with group 0 only.
 func (re *Regexp) litMatch(quick bool, textstart int, s *Subject, anchored bool) (*Match, error) {

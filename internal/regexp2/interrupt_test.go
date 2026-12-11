@@ -83,12 +83,6 @@ func TestScansPollTheInterrupt(t *testing.T) {
 					t.Errorf("%s: the subject is left stopped", s.name)
 				}
 			}
-			if re.IsLiteralSet() && c.subject == ascii {
-				raised := uint32(1)
-				if _, ok, err := re.ContainsASCII(c.subject, &raised); !ok || !errors.Is(err, ErrInterrupted) {
-					t.Errorf("ContainsASCII: ok %v, err = %v, want ErrInterrupted", ok, err)
-				}
-			}
 		})
 	}
 }

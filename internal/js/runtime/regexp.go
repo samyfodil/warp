@@ -222,9 +222,7 @@ type reInitKey struct{ source, flags string }
 type reInitEntry struct{ bits, slot uint32 }
 
 // regExpParse is RegExpInitialize's validation and compilation as a pure function of the source and
-// flags strings: the flag bits and the compiled matcher, or the SyntaxError message. It is shared by
-// regExpValidate and by the lowering's inline matcher for a literal (regExpInlineTestDFA), so the two
-// cannot disagree about which literals are valid.
+// flags strings: the flag bits and the compiled matcher, or the SyntaxError message.
 func regExpParse(source, flags string) (bits uint32, prog *regexp2.Regexp, msg string) {
 	bits, ferr := parseRegExpFlags(flags)
 	if ferr != nil {

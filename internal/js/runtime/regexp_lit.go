@@ -52,9 +52,6 @@ func (vm *VM) regExpLitCall(exec bool, srcRef, flagsRef uint32, arg value.Value)
 	if e.cell == 0 { // the memo is full: no shared cell to match against, so the ordinary object
 		return vm.regExpLitSlow(exec, srcRef, flagsRef, arg)
 	}
-	if !exec {
-		armStringFold(vm, arg) // the inline arm's witness (see the note above regExpLitSlow)
-	}
 	sub, err := vm.reSubjectOf(arg) // step 3: ToString(S), which may run user code
 	if err != nil {
 		return value.Undefined, err
@@ -98,13 +95,6 @@ func (vm *VM) reLitExecPristine() bool {
 	}
 	return ok
 }
-
-// The lowering's inline matcher for an anchored literal's test() (internal/compile/lower_regexplit.go)
-// reads the subject's bytes only from a FLAT cell carrying the StrAsciiYes witness, and refuses to this
-// exit otherwise. Nothing on the exit path sets that witness, so the test paths flatten and classify a
-// String argument first (armStringFold) and the next test of the same string takes the inline arm.
-// ToString is the identity for a String, so nothing observable is reordered; a flatten failure is
-// dropped (reSubjectOf reports it).
 
 // regExpLitSlow is the ordinary evaluation: build the literal's object and run the intrinsic on it.
 func (vm *VM) regExpLitSlow(exec bool, srcRef, flagsRef uint32, arg value.Value) (value.Value, error) {

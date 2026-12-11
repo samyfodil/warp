@@ -123,7 +123,6 @@ func TestRegExpFastPaths(t *testing.T) {
 		{"test lastIndex g", "(function(){ var r=/o/g; return [r.test(\"foo\"), r.lastIndex, r.test(\"foo\"), r.lastIndex, r.test(\"foo\"), r.lastIndex].join(); })()", "true,2,true,3,false,0", reFastMust, 0},
 		{"exec result shape", "(function(){ var m=/(\\w+)@(\\w+)?\\.com/.exec(\"x jo@.com\"); return JSON.stringify([Object.keys(m), m.index, m.input, m.groups, m[2]===undefined]); })()", "[[\"0\",\"1\",\"2\",\"index\",\"input\",\"groups\"],2,\"x jo@.com\",null,true]", reFastAny, 0},
 		{"exec in loop", "(function(){ var n=0; for (var i=0;i<50;i++){ var m=/(\\d+)-(\\d+)/.exec(\"x\"+i+\"-\"+(2*i)); n+=m[1].length+m[2].length+m.index; } return String(n); })()", "235", reFastAny, 0},
-		// One subject is not ASCII: the inline matcher (lower_regexplit.go) takes the other three.
 		{"test literal in loop", "(function(){ var p=[\"555-1234\",\"555\\u00e91234\",\"555-12345\",\"123-4567\"], n=0; for (var i=0;i<40;i++){ if (/^\\d{3}-\\d{4}$/.test(p[i&3])) n++; if (/cat|dog|bird/.test(p[i&3]+\"bird\")) n+=10; } return String(n); })()", "420", reFastMust, 0},
 		{"literal objects are fresh", "(function(){ var a=[]; for (var i=0;i<3;i++){ var r=/x/g; a.push(r); r.lastIndex=i+1; } return [a[0]===a[1], a[0].lastIndex, a[2].lastIndex, a[1].source, a[1].flags].join(); })()", "false,1,3,x,g", reFastAny, 0},
 		{"split big", "(function(){ return String(\"word \".repeat(3000).split(/ /).length); })()", "3001", reFastMust, 0},
