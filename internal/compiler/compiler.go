@@ -62,13 +62,26 @@ func newCompiler() *compiler {
 // instruction names.
 func compileWith(p *ast.Program, mk func() *compiler) (*compiler, error) {
 	c := mk()
+	c.sizeTables(p)
 	err := c.run(p)
 	if errors.Is(err, errNarrowFull) {
 		c = mk()
 		c.wide = true
+		c.sizeTables(p)
 		err = c.run(p)
 	}
 	return c, err
+}
+
+// sizeTables sizes the string and constant tables for p's source, which holds one of each in about
+// every hundred bytes, so that they are not grown and rehashed a step at a time.
+func (c *compiler) sizeTables(p *ast.Program) {
+	if p.Source == nil {
+		return
+	}
+	n := len(p.Source.Text) / 128
+	c.strs = make(map[string]uint32, n)
+	c.consts = make(map[value.Value]uint16, n)
 }
 
 // CompileEvalCode compiles INDIRECT (global) eval code: like Compile, but its top-level let/const/class
@@ -357,6 +370,9 @@ type compiler struct {
 	wide       bool
 	wideConsts map[value.Value]uint32
 	funcs      []funcEntry
+	// rowsFree are the position and hole tables of finished functions, emptied for the next ones to fill
+	// (encodeRows).
+	rowsFree [][]bytecode.PosEntry
 	// classCounter assigns each class declaration a unique id, used to mangle its private names so
 	// two classes' `#x` never collide. privScopes is the stack of enclosing classes' private scopes
 	// (each maps a private name to its mangled name-constant index); a `#x` reference resolves
@@ -510,8 +526,8 @@ type funcEntry struct {
 	newTargetOK       bool                   // static context: new.target legal in a direct eval here (→ FuncProto.NewTargetOK)
 	argsForbidden     bool                   // this is a field initializer: `arguments` in a direct eval here is a SyntaxError (→ FuncProto.ArgumentsForbidden)
 	privateNames      []bytecode.PrivateName // enclosing class private env an eval-owner here sees (→ FuncProto.PrivateNames)
-	positions         []bytecode.PosEntry    // pc→source-position side table (→ FuncProto.Positions)
-	holes             []bytecode.PosEntry    // the names dead-zone checks report (→ FuncProto.HoleNames)
+	positions         []byte                 // pc→source-position side table, encoded (→ FuncProto.Positions)
+	holes             []byte                 // the names dead-zone checks report, encoded (→ FuncProto.HoleNames)
 	thisUpval         uint16                 // 1 + the upvalue an arrow's super references read `this` from (→ FuncRare.ThisUpval)
 	inlines           []bytecode.InlineRun   // calls inlined, for stack traces (→ FuncProto.Inlines)
 	topLevelEval      bool                   // program <main> directly owns a top-level eval (→ FuncProto.TopLevelEval)
@@ -1224,7 +1240,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[0] = funcEntry{name: "<main>", numParams: 0, numRegs: fc.maxReg, code: fc.e.Code(), strict: c.strict, isAsync: tla, envRole: fc.envRole, envShapeIdx: evalLexShapeIdx, topLevelEval: fc.topLevelEval,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden, privateNames: mainPrivateNames,
-		positions: fc.positions, holes: fc.holes, inlines: fc.inlineRuns}
+		positions: c.encodeRows(fc.positions), holes: c.encodeRows(fc.holes), inlines: fc.inlineRuns}
 	c.layout()
 	if c.evalEnv {
 		// A direct-eval unit's var/function names are instantiated in the CALLER's var env by the VM, not
@@ -1422,14 +1438,14 @@ func (c *compiler) layout() {
 			SuperCallOK:        f.superCallOK,
 			NewTargetOK:        f.newTargetOK,
 			ArgumentsForbidden: f.argsForbidden,
-			Positions:          bytecode.EncodePositions(f.positions),
+			Positions:          f.positions,
 			TopLevelEval:       f.topLevelEval,
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
 		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil ||
 			f.holes != nil || f.thisUpval != 0 {
 			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName,
-				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: bytecode.EncodePositions(f.holes), ThisUpval: f.thisUpval}
+				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, ThisUpval: f.thisUpval}
 		}
 	}
 	c.art.Code = code
@@ -2205,8 +2221,8 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		selfName:     selfName,
 		unitUp:       unitUp,
 		source:       source,
-		positions:    fc.positions,
-		holes:        fc.holes,
+		positions:    c.encodeRows(fc.positions),
+		holes:        c.encodeRows(fc.holes),
 		thisUpval:    fc.thisUpval,
 		inlines:      fc.inlineRuns,
 	}
@@ -8204,9 +8220,33 @@ func (fc *funcCompiler) markPos(ip int, pos ast.Pos) {
 	fc.putPos(ip, pos)
 }
 
+// rows is an empty table a finished function left (encodeRows), or nil.
+func (c *compiler) rows() []bytecode.PosEntry {
+	n := len(c.rowsFree)
+	if n == 0 {
+		return nil
+	}
+	t := c.rowsFree[n-1]
+	c.rowsFree = c.rowsFree[:n-1]
+	return t
+}
+
+// encodeRows encodes a finished function's position or hole table and keeps the table for the next
+// function to fill.
+func (c *compiler) encodeRows(t []bytecode.PosEntry) []byte {
+	b := bytecode.EncodePositions(t)
+	if cap(t) > 0 {
+		c.rowsFree = append(c.rowsFree, t[:0])
+	}
+	return b
+}
+
 // putPos is markPos without the pending position.
 func (fc *funcCompiler) putPos(ip int, pos ast.Pos) {
 	t := fc.positions
+	if cap(t) == 0 {
+		t = fc.c.rows()
+	}
 	for len(t) > 0 && int(t[len(t)-1].IP) > ip {
 		t = t[:len(t)-1]
 	}

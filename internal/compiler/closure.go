@@ -155,6 +155,9 @@ func (fc *funcCompiler) emitParamTDZThrow(dst uint16, name string) {
 // throws on finding it in its dead zone (FuncRare.HoleNames). Called where V8 checks for the hole: on a
 // let, const or class binding of an enclosing function, or of this one not proven initialized here.
 func (fc *funcCompiler) noteHole(name string) {
+	if cap(fc.holes) == 0 {
+		fc.holes = fc.c.rows()
+	}
 	fc.holes = append(fc.holes, bytecode.PosEntry{IP: uint32(fc.e.Len() - 1), Pos: uint32(fc.c.propNameConst(name))})
 }
 

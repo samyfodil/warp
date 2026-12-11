@@ -22,6 +22,7 @@ package bytecode
 import (
 	"encoding/binary"
 	"fmt"
+	"math/bits"
 	"strings"
 
 	"github.com/samyfodil/warp/internal/value"
@@ -2310,17 +2311,35 @@ type PosEntry struct {
 // Pos less the last's, zigzagged, both as varints, the way V8 packs its source position tables: a
 // row is a byte or two of each rather than eight, and the table is made at its exact size.
 func EncodePositions(rows []PosEntry) []byte {
-	var scratch []byte
-	var ip, pos uint32
-	for _, r := range rows {
-		scratch = binary.AppendUvarint(scratch, uint64(r.IP-ip))
-		scratch = binary.AppendVarint(scratch, int64(r.Pos)-int64(pos))
-		ip, pos = r.IP, r.Pos
-	}
-	if scratch == nil {
+	if len(rows) == 0 {
 		return nil
 	}
-	return append([]byte(nil), scratch...)
+	n := 0
+	var ip, pos uint32
+	for _, r := range rows {
+		n += uvarintLen(uint64(r.IP-ip)) + uvarintLen(zigzag(int64(r.Pos)-int64(pos)))
+		ip, pos = r.IP, r.Pos
+	}
+	b := make([]byte, 0, n)
+	ip, pos = 0, 0
+	for _, r := range rows {
+		b = binary.AppendUvarint(b, uint64(r.IP-ip))
+		b = binary.AppendVarint(b, int64(r.Pos)-int64(pos))
+		ip, pos = r.IP, r.Pos
+	}
+	return b
+}
+
+// uvarintLen is the length of x as binary.AppendUvarint writes it.
+func uvarintLen(x uint64) int { return (bits.Len64(x|1) + 6) / 7 }
+
+// zigzag is x as binary.AppendVarint maps it before writing it as a uvarint.
+func zigzag(x int64) uint64 {
+	ux := uint64(x) << 1
+	if x < 0 {
+		ux = ^ux
+	}
+	return ux
 }
 
 // PosAt returns the source position the instruction at ip was compiled from: the last row at or
