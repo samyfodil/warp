@@ -1566,13 +1566,15 @@ func (fc *funcCompiler) spliceBodyWith(si *spliceInfo, resultSlot, argBase uint1
 }
 
 // spliceOpts are the general inliner's additions to a splice (inline.go): the register the body's
-// `this` reads, the FuncProto each extra (upvalue) binding is known to hold, and -- by being non-nil
-// -- that the body's returns may cross handlers of its own, so they go to a join point that is a
-// break target.
+// `this` reads, the FuncProto each extra (upvalue) binding is known to hold, the call's argument
+// count, and -- by being non-nil -- that the body's returns may cross handlers of its own, so they go
+// to a join point that is a break target, and that the call frame [this, fn, args...] stays below
+// argBase while the body runs (a Framed run).
 type spliceOpts struct {
 	thisReg *uint16
 	bets    map[string]int32
 	lex     []string // the body's let/const names (inline.go's inlineLexicals)
+	argc    int
 }
 
 // spliceBodyOpts is spliceBodyWith with the inliner's options (nil for every other splice).
@@ -1819,7 +1821,11 @@ func (fc *funcCompiler) spliceBodyOpts(si *spliceInfo, resultSlot, argBase uint1
 	fc.markArrayReserves(si.fn.Body)
 	savedUnit, savedSplice := fc.c.unitLink, fc.c.unitSplice
 	fc.spliceUnit(si)
-	fc.inlineRun(bytecode.NoArrayMethod, true, si.frameName(), func() {
+	run := bytecode.InlineRun{Pos: fc.callPos, Method: bytecode.NoArrayMethod, Spliced: true, Callee: si.frameName()}
+	if opts != nil {
+		run.Framed, run.Base, run.Argc = true, argBase-2, uint16(opts.argc)
+	}
+	fc.recordInlineRun(run, func() {
 		for _, s := range si.fn.Body {
 			mark := fc.top
 			fc.compileStmt(s)

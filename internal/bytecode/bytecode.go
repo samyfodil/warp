@@ -2186,6 +2186,10 @@ type FuncRare struct {
 	// enclosing function's that it captures, as the arrow's own frame holds the receiver it was
 	// called with. 0 for an arrow with no super reference, and for any other function.
 	ThisUpval uint16
+	// CapturedParams are the formal positions of a simple parameter list that a nested function or
+	// class names, spliced or not: V8 keeps those parameters in a context, so a frame's own slot keeps
+	// the value passed (a sloppy function's legacy arguments show it).
+	CapturedParams []uint16
 }
 
 // HoleName is the constant index of the name FuncRare.HoleNames gives the instruction at ip.
@@ -2225,13 +2229,18 @@ func (f *FuncProto) FastForOf() []FastForOfRegion {
 // the function named Callee. Runs nest, as the calls do: a stack trace at an instruction shows a frame
 // for each run holding it, innermost first -- the callee's, or the builtin's (V8's "at Array.map
 // (<anonymous>)") -- above the function's own, each frame at the position of the call the next run in
-// makes.
+// makes. A Framed run is a call the inliner spliced with its call frame kept: the callee's this,
+// function object and Argc arguments stay in registers Base, Base+1 and Base+2 on while its body runs
+// (the parameters, which the body writes in place, among them), so the activation can be read as a
+// frame's (its function, its legacy arguments).
 type InlineRun struct {
 	Start, End uint32
 	Pos        uint32
 	Method     uint16 // NoArrayMethod for a spliced call
 	Spliced    bool
 	Callee     string
+	Framed     bool
+	Base, Argc uint16
 }
 
 // NoArrayMethod is the InlineRun.Method of a run that is no Array.prototype method's.
@@ -2258,6 +2267,14 @@ func (f *FuncProto) MappedParamSlots() []uint16 {
 		return nil
 	}
 	return f.Rare.MappedParamSlots
+}
+
+// CapturedParams is f's captured formal positions (FuncRare.CapturedParams).
+func (f *FuncProto) CapturedParams() []uint16 {
+	if f.Rare == nil {
+		return nil
+	}
+	return f.Rare.CapturedParams
 }
 
 // SelfName is f's own name as a named function expression (FuncRare.SelfName).

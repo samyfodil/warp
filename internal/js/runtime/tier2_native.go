@@ -486,7 +486,8 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 		body.PCOffs, body.PCs = append(body.PCOffs, r.Off), append(body.PCs, r.PC)
 	}
 	f := &shared.Fn{Code: cf, NumRegs: b.NumRegs, Metas: b.Metas, NeedsNewTarget: b.NeedsNewTarget, Offsets: b.Offsets,
-		ColdOffs: b.ColdOffs, ColdPCs: b.ColdPCs, Slots: b.Slots, Tier2: body, Plain: b.Plain, Strict: b.Strict, Params: b.Params}
+		ColdOffs: b.ColdOffs, ColdPCs: b.ColdPCs, Slots: b.Slots, Tier2: body, Plain: b.Plain, Strict: b.Strict, Legacy: b.Legacy,
+		Params: b.Params}
 	vm.nat.Install(idx, f)
 	vm.fillNativeTabEntry(idx)
 	tier := "t2"
@@ -528,7 +529,7 @@ func (vm *VM) tier2Revert(idx int) bool {
 	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs}
 	f = &shared.Fn{Code: cf, NumRegs: f.NumRegs, Metas: f.Metas, NeedsNewTarget: f.NeedsNewTarget,
 		Offsets: f.Offsets, ColdOffs: f.ColdOffs, ColdPCs: f.ColdPCs, Slots: f.Slots, Tier2: body, Plain: f.Plain, Strict: f.Strict,
-		Params: f.Params}
+		Legacy: f.Legacy, Params: f.Params}
 	vm.nat.Install(idx, f)
 	vm.fillNativeTabEntry(idx)
 	if vm.perfMapHost != nil {

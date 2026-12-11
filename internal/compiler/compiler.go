@@ -529,6 +529,7 @@ type funcEntry struct {
 	positions         []byte                 // pc→source-position side table, encoded (→ FuncProto.Positions)
 	holes             []byte                 // the names dead-zone checks report, encoded (→ FuncProto.HoleNames)
 	thisUpval         uint16                 // 1 + the upvalue an arrow's super references read `this` from (→ FuncRare.ThisUpval)
+	capturedParams    []uint16               // formal positions a nested function or class names (→ FuncRare.CapturedParams)
 	inlines           []bytecode.InlineRun   // calls inlined, for stack traces (→ FuncProto.Inlines)
 	topLevelEval      bool                   // program <main> directly owns a top-level eval (→ FuncProto.TopLevelEval)
 	bodyVarShapeIdx   uint32                 // split-param env-mode fn: the body var environment shape (→ FuncProto.BodyVarShapeIdx)
@@ -1443,9 +1444,10 @@ func (c *compiler) layout() {
 			BodyVarShapeIdx:    f.bodyVarShapeIdx,
 		}
 		if f.fastForOf != nil || f.mappedParamSlots != nil || f.selfName != "" || f.privateNames != nil || f.inlines != nil ||
-			f.holes != nil || f.thisUpval != 0 {
+			f.holes != nil || f.thisUpval != 0 || f.capturedParams != nil {
 			funcs[i].Rare = &bytecode.FuncRare{FastForOf: f.fastForOf, MappedParamSlots: f.mappedParamSlots, SelfName: f.selfName,
-				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, ThisUpval: f.thisUpval}
+				PrivateNames: f.privateNames, Inlines: f.inlines, HoleNames: f.holes, ThisUpval: f.thisUpval,
+				CapturedParams: f.capturedParams}
 		}
 	}
 	c.art.Code = code
@@ -1794,6 +1796,14 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 	// capturedNames stays nil = box-all; otherwise only collected names box.
 	hasNested, capNames := c.nestedCaptureNames(params, body)
 	allCaps := capNames // before any splice hides a spliced closure's reads
+	var capturedParams []uint16
+	if simpleParams && hasNested && allCaps != nil {
+		for i, p := range params {
+			if allCaps.has(p.Name) {
+				capturedParams = append(capturedParams, uint16(i))
+			}
+		}
+	}
 	// Direct-call closure splice (splicelocal.go): mark each `const c = <FuncLit>` whose only references are
 	// direct calls `c(...)`. Runs BEFORE the capture set is finalized so a marked FuncLit's subtree can be
 	// hidden from the capture pre-pass — a local used only by the (now-inlined) closure then stays unboxed.
@@ -2215,16 +2225,17 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 		noPrototype: noPrototype,
 		envRole:     fc.envRole, envShapeIdx: envShapeIdx, bodyVarShapeIdx: bodyVarShapeIdx,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden,
-		privateNames: privateNames,
-		strict:       fc.strict,
-		upvals:       upvalSources(fc.upvals),
-		selfName:     selfName,
-		unitUp:       unitUp,
-		source:       source,
-		positions:    c.encodeRows(fc.positions),
-		holes:        c.encodeRows(fc.holes),
-		thisUpval:    fc.thisUpval,
-		inlines:      fc.inlineRuns,
+		privateNames:   privateNames,
+		strict:         fc.strict,
+		upvals:         upvalSources(fc.upvals),
+		selfName:       selfName,
+		unitUp:         unitUp,
+		source:         source,
+		positions:      c.encodeRows(fc.positions),
+		holes:          c.encodeRows(fc.holes),
+		thisUpval:      fc.thisUpval,
+		capturedParams: capturedParams,
+		inlines:        fc.inlineRuns,
 	}
 	c.recordClosureInfo(idx, fc)
 	c.recordInlineSource(idx, fc, srcParams, srcRest, body, selfName)

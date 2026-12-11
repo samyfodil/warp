@@ -65,12 +65,13 @@ type stackSeg struct {
 // and its frame flags. A walk also gives the activation's frame (0 for one with none of its own); a
 // kept trace does not keep it.
 type traceFrame struct {
-	fn    uint32
-	ip    int32
-	recv  value.Value
-	fnObj value.Value
-	flags uint32
-	frame mem.Ref
+	fn     uint32
+	ip     int32
+	recv   value.Value
+	fnObj  value.Value
+	flags  uint32
+	frame  mem.Ref
+	native bool // frame runs machine code (frameCaller)
 }
 
 const (
@@ -428,7 +429,9 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 			if ok {
 				construct = vm.constructsAt(cfn, cip)
 			}
-			if !vm.emitInlined(vm.traceFrameOf(frame, fn, ip, construct), emit) {
+			t := vm.traceFrameOf(frame, fn, ip, construct)
+			t.native = native
+			if !vm.emitInlined(t, emit) {
 				return false
 			}
 			if g, found := vm.genStepFrame(frame); found && !emit(g) {

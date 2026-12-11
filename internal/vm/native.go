@@ -51,9 +51,10 @@ type Fn struct {
 	CallSites uint32
 	// Plain marks a function a call from Go may enter straight into its code: no class constructor,
 	// generator, async body, arguments object or rest parameter. Strict and Params are what that entry
-	// binds this and the arguments by.
-	Plain, Strict bool
-	Params        uint16
+	// binds this and the arguments by, and Legacy, a sloppy ordinary function, that it records the
+	// arguments for the function's legacy arguments to read.
+	Plain, Strict, Legacy bool
+	Params                uint16
 }
 
 // A Tier2Body is where a function's newest body is in its code, which starts with its baseline code at

@@ -676,7 +676,7 @@ func (fc *funcCompiler) compileInlinedCall(n *ast.CallExpr, p *inlinePlan) uint1
 		fc.inlineStack = append(fc.inlineStack, int(cd.idx))
 		fc.inlinedInstrs += cd.instrs
 		fc.closureSpliceDepth++ // the closure splice's bets scan THIS function's body, not the callee's
-		fc.spliceBodyOpts(cd.si, res, base+2, bound, extras, &spliceOpts{thisReg: &thisReg, bets: cd.bets, lex: cd.lex})
+		fc.spliceBodyOpts(cd.si, res, base+2, bound, extras, &spliceOpts{thisReg: &thisReg, bets: cd.bets, lex: cd.lex, argc: nargs})
 		fc.closureSpliceDepth--
 		fc.inlineStack = fc.inlineStack[:len(fc.inlineStack)-1]
 		fc.e.Emit(bytecode.OpMov, base, res, 0)

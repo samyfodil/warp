@@ -219,7 +219,7 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 		NeedsNewTarget: l.NeedsNewTarget, Offsets: l.Offsets, ColdOffs: l.ColdOffs, ColdPCs: l.ColdPCs, Slots: frameSlots(p),
 		Sites: sites, CallSites: calls,
 		Plain:  !p.IsClassCtor && !p.IsGenerator && !p.IsAsync && !p.UsesArguments && !p.HasRest,
-		Strict: p.Strict, Params: p.NumParams}
+		Strict: p.Strict, Legacy: hasLegacyAccessors(p), Params: p.NumParams}
 	vm.nat.Install(idx, f)
 	// A unit registered since the table was last published left it short of this function: a return
 	// into one resolves through its entry there.

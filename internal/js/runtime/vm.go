@@ -758,6 +758,9 @@ type VM struct {
 	// hostLocals are the local Values of the embedder's scoped host calls running (the js package's
 	// HandleScope), a stack each call truncates on return: roots of every collection.
 	hostLocals []value.Value
+	// entryArgs are the arguments calls from Go passed the sloppy functions they run (legacyargs.go),
+	// a stack each call truncates when its frame is popped: roots of every collection.
+	entryArgs []entryArgs
 	// boundArgs is the reused stack the arguments a call gathers live on (callBound's, regArgs'), a
 	// window per call.
 	boundArgs []value.Value

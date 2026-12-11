@@ -924,6 +924,7 @@ func encBytecodeFuncRare(out []byte, v *bytecode.FuncRare) []byte {
 	out = encSliceBytecodeInlineRun(out, &v.Inlines)
 	out = encSliceUint8(out, &v.HoleNames)
 	out = binary.AppendUvarint(out, uint64(v.ThisUpval))
+	out = encSliceUint16(out, &v.CapturedParams)
 	return out
 }
 
@@ -947,6 +948,9 @@ func (r *valueReader) decBytecodeFuncRare(v *bytecode.FuncRare) error {
 		return err
 	}
 	if err := readUint(r, &v.ThisUpval); err != nil {
+		return err
+	}
+	if err := r.decSliceUint16(&v.CapturedParams); err != nil {
 		return err
 	}
 	return nil
@@ -1635,6 +1639,9 @@ func encBytecodeInlineRun(out []byte, v *bytecode.InlineRun) []byte {
 	out = binary.AppendUvarint(out, uint64(v.Method))
 	out = appendBool(out, v.Spliced)
 	out = appendString(out, v.Callee)
+	out = appendBool(out, v.Framed)
+	out = binary.AppendUvarint(out, uint64(v.Base))
+	out = binary.AppendUvarint(out, uint64(v.Argc))
 	return out
 }
 
@@ -1655,6 +1662,15 @@ func (r *valueReader) decBytecodeInlineRun(v *bytecode.InlineRun) error {
 		return err
 	}
 	if err := readString(r, &v.Callee); err != nil {
+		return err
+	}
+	if err := readBool(r, &v.Framed); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.Base); err != nil {
+		return err
+	}
+	if err := readUint(r, &v.Argc); err != nil {
 		return err
 	}
 	return nil

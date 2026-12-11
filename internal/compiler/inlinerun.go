@@ -11,10 +11,15 @@ func (fc *funcCompiler) inlineRun(method uint16, spliced bool, callee string, em
 
 // inlineRunAt is inlineRun for a call made at source position pos.
 func (fc *funcCompiler) inlineRunAt(pos uint32, method uint16, spliced bool, callee string, emit func()) {
+	fc.recordInlineRun(bytecode.InlineRun{Pos: pos, Method: method, Spliced: spliced, Callee: callee}, emit)
+}
+
+// recordInlineRun records run, the code emit emits, when it emits any.
+func (fc *funcCompiler) recordInlineRun(run bytecode.InlineRun, emit func()) {
 	start := fc.e.Len()
 	emit()
 	if end := fc.e.Len(); end > start {
-		fc.inlineRuns = append(fc.inlineRuns, bytecode.InlineRun{Start: uint32(start), End: uint32(end), Pos: pos,
-			Method: method, Spliced: spliced, Callee: callee})
+		run.Start, run.End = uint32(start), uint32(end)
+		fc.inlineRuns = append(fc.inlineRuns, run)
 	}
 }

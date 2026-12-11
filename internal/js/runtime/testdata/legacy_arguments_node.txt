@@ -1,0 +1,52 @@
+direct 3[9,2,3] false true [object Arguments] 0,1,2,length,callee true {"writable":true,"enumerable":false,"configurable":true}
+direct0 0[] false true [object Arguments] length,callee true {"writable":true,"enumerable":false,"configurable":true}
+direct1 1[9] false true [object Arguments] 0,length,callee true {"writable":true,"enumerable":false,"configurable":true}
+fresh null
+fresh 2[1,2]
+mapped 2[1,2] 8
+mappedAlias 1
+captured 1[1]5
+capturedSet 1[1]6
+evalIn 2[1,2]
+defaults 3[undefined,2,3]
+destr 2[obj,2]
+rest 3[1,2,3]
+dup 3[1,9,3]
+many 2[1,2]45
+call 2[c,2]
+call0 0[]
+apply 3[c,4,5]
+applyArgs 2[c,7]
+applyNone 0[]
+reflect 1[c]
+bound 3[c,b2,x]
+bound2 3[c,b2,b3]
+spread 3[c,2,3]
+spreadMix 4[c,1,2,3]
+new 2[n,2]
+newSpread 3[n,4,5]
+construct 1[n]
+super 3[1,2,3]
+superSpread 2[4,5]
+map 3[cb,0,arr]
+forEach 3[11,0,arr]
+sort 2[1,2]
+from 2[cb,0]
+replace a3[b,1,ab]
+reviver ["3[0,1,obj]"]
+getter 0[]
+setter 1[1]
+toString 0[]
+toPrimitive 1[string]
+proxy 3[obj,k,obj]
+next 0[]
+recursive 1[0]
+nested 2[1,y]1[2]
+closures 1[1] null
+inactive null
+strict TypeError
+arrow TypeError
+gen TypeError
+method TypeError
+hot 3[9,obj,49]
+hot2 2[50,z]

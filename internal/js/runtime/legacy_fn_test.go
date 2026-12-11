@@ -165,6 +165,19 @@ func TestLegacyCallerClosureIdentity(t *testing.T) {
 // show); take top-level code as a caller (viaEvalTop goes null).
 func TestFnCaller(t *testing.T) { checkNodeFixture(t, "fn_caller") }
 
+// TestLegacyArguments: f.arguments is a fresh unmapped arguments object of f's innermost activation on
+// every read, null while f does not run: the arguments the call passed, through call, apply,
+// Reflect.apply, bound functions, spread, new, super(), the builtins' callbacks, accessors and an
+// inlined call, each formal parameter V8 keeps in the frame showing its current value. The want is
+// node's output (node testdata/legacy_arguments.js).
+//
+// Ablate: skip the current values (direct, dup, call and apply show what was passed); take the
+// parameters for the arguments (direct shows 2 of 3, direct0 2 of none, mapped and fresh lose their
+// extra); drop the inlined run's frame (hot goes null); drop callIn's entry record (apply, bound2,
+// spreadMix, from and replace show only the parameter on the native tier); ignore CapturedParams
+// (captured and capturedSet show the spliced closure's write).
+func TestLegacyArguments(t *testing.T) { checkNodeFixture(t, "legacy_arguments") }
+
 // A proxy whose get trap disagrees with a read-only, non-configurable data property of its target
 // names both values in V8's words.
 func TestProxyGetInvariantMessage(t *testing.T) {

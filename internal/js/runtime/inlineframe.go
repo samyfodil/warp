@@ -76,8 +76,14 @@ func (vm *VM) emitInlined(f traceFrame, emit func(traceFrame) bool) bool {
 		var v traceFrame
 		switch {
 		case r.Spliced:
-			v = traceFrame{fn: f.fn, ip: f.ip, recv: value.Undefined, fnObj: value.Undefined, flags: frameInlined | uint32(i)<<inlineRunShift}
-			if !vm.protoRef(f.fn).Strict {
+			v = traceFrame{fn: f.fn, ip: f.ip, recv: value.Undefined, fnObj: value.Undefined, flags: frameInlined | uint32(i)<<inlineRunShift, frame: f.frame}
+			if r.Framed {
+				v.recv = vm.getReg(f.frame, r.Base)
+				if fo := vm.getReg(f.frame, r.Base+1); fo.IsFunction() {
+					v.fnObj = fo
+				}
+			}
+			if !vm.protoRef(f.fn).Strict && (v.recv == value.Undefined || v.recv == value.Null) {
 				v.recv = value.NewObject(vm.globalObj) // a sloppy callee's undefined receiver
 			}
 		case r.Method < bytecode.NumArrayMethods:

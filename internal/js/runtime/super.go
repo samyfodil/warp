@@ -418,9 +418,14 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 	vm.writeCallRecord(f, callee.NumRegs, 0, 0, 0, 0)
 	roots := vm.pushCtorRoot(f)
 	defer vm.dropCtorRoots(roots) // a panic past dispatch
+	mark := len(vm.entryArgs)
+	if hasLegacyAccessors(callee) {
+		vm.noteEntryArgs(f, args, 0, 0, len(args))
+	}
 
 	handlerBase := vm.handlerSP()
 	res, rerr := vm.dispatch(f, int(target), int(callee.Entry), handlerBase)
+	vm.dropEntryArgs(mark)
 	vm.dropCtorRoots(roots)
 	// A base ctor cannot rebind `this`, and its frame may no longer hold it where readThis looks: an
 	// OSR entry re-pushes the frame in the native geometry, whose registers cover the bytecode `this`

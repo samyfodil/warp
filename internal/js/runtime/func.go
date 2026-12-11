@@ -676,40 +676,9 @@ func hostThrowTypeError(vm *VM, _ value.Value, _ []value.Value) (value.Value, er
 // activationOf reports whether walked frame f is an activation of function object fn. Closures of one
 // function share its code, so it is the function object the activation runs with that tells them
 // apart: every activation of a sloppy function, the only kind with a legacy caller and arguments,
-// has one.
+// has one, a call the compiler inlined with its frame kept too.
 func activationOf(f traceFrame, fn value.Value) bool {
 	return f.fn&hostFrameBit == 0 && f.fnObj.IsFunction() && f.fnObj.Ref() == fn.Ref()
-}
-
-// activationFrame is the frame of the innermost activation of function object fn on the stack, 0 when
-// it is not running or runs in another's frame (inlined).
-func (vm *VM) activationFrame(fn value.Value) (frame mem.Ref) {
-	vm.walkStack(func(f traceFrame) bool {
-		if activationOf(f, fn) {
-			frame = f.frame
-			return false
-		}
-		return true
-	})
-	return frame
-}
-
-// nativeActivation reports whether frame is a lowered activation, whose registers live in visa
-// registers and reach its window slots only at spill points: a frame the parked-exit registry
-// attributes and that is not running a deopted continuation, or any frame when the registry cannot
-// attribute every lowered one.
-func (vm *VM) nativeActivation(frame mem.Ref) bool {
-	if !vm.useNative {
-		return false
-	}
-	if _, deopt := vm.deoptSlots(frame); deopt {
-		return false
-	}
-	found := false
-	_, ok := vm.nat.ParkedFrames(vm.nat.ExitStack, nil, func(f uint32, _ shared.ParkedFrame) {
-		found = found || f == uint32(frame)
-	})
-	return found || !ok
 }
 
 // hostLegacyCaller is the getter of a sloppy function's own caller (legacyHolder: the function owning
@@ -743,34 +712,14 @@ func hostLegacyCaller(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 	return caller, nil
 }
 
-// hostLegacyArguments is the getter of a sloppy function's own arguments (legacyHolder): its
-// currently-executing activation's arguments object if one was materialized, else null.
+// hostLegacyArguments is the getter of a sloppy function's own arguments (legacyHolder,
+// legacyArguments).
 func hostLegacyArguments(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	this, ok := vm.legacyHolder(this, vm.legacyArgumentsKey)
 	if !ok {
 		return value.Null, nil
 	}
-	frame := vm.activationFrame(this)
-	if frame == 0 {
-		return value.Null, nil
-	}
-	target := vm.readU32(vm.objInternal(this.Ref()), value.FuncTargetOff)
-	meta := vm.protoRef(target)
-	if !meta.UsesArguments {
-		return value.Null, nil // no arguments object exists for this activation
-	}
-	// Unlike .caller, this reads a bytecode REGISTER, not a metadata slot. A LOWERED activation
-	// keeps its registers in visa registers and writes a window slot only at spill points, so
-	// ArgumentsReg's slot holds whatever was last spilled — stale the moment the body reassigns the
-	// `arguments` binding. Reading it would hand out a since-replaced object (or, with the kind word
-	// and payload word going stale independently, a forged value). A native activation reports null.
-	if vm.nativeActivation(frame) {
-		return value.Null, nil
-	}
-	if argv := vm.getReg(frame, meta.ArgumentsReg); argv.IsObjectLike() {
-		return argv, nil
-	}
-	return value.Null, nil
+	return vm.legacyArguments(this)
 }
 
 // installThrowTypeError builds the per-realm %ThrowTypeError% function (frozen: non-extensible, with
@@ -2242,6 +2191,9 @@ func (vm *VM) bindArgsAndDispatch(fn value.Value, target uint32, callee *bytecod
 		return value.Undefined, err
 	}
 	defer vm.mem.PopFrame(f)
+	if hasLegacyAccessors(callee) {
+		defer vm.dropEntryArgs(vm.noteEntryArgs(f, args, argFrame, 0, argc))
+	}
 	navail := uint16(argc)
 	if argFrame == 0 {
 		navail = uint16(len(args))
@@ -2313,6 +2265,9 @@ func (vm *VM) runNativeCallee(fn value.Value, target uint32, callee *bytecode.Fu
 		return value.Undefined, err
 	}
 	defer vm.mem.PopFrame(f)
+	if hasLegacyAccessors(callee) {
+		defer vm.dropEntryArgs(vm.noteEntryArgs(f, args, argFrame, argBase, argc))
+	}
 	if newTarget != value.Undefined {
 		defer vm.dropCtorRoots(vm.pushCtorRoot(f))
 	}
@@ -2406,8 +2361,13 @@ func (vm *VM) callNativePlain(fn value.Value, target uint32, nf *shared.Fn, this
 	if nf.NeedsNewTarget {
 		*windowSlot(w, r+3) = value.Undefined.Pair()
 	}
+	mark := len(vm.entryArgs)
+	if nf.Legacy {
+		vm.noteEntryArgs(f, args, argFrame, 0, argc)
+	}
 	hbase := vm.handlerSP()
 	res, err := vm.enterNative(f, target, cf, w, hbase)
+	vm.dropEntryArgs(mark)
 	vm.mem.PopFrame(f)
 	vm.setHandlerSP(hbase)
 	return res, err
@@ -2558,6 +2518,10 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 		return value.Undefined, vm.throwStackOverflow(mem.ErrStackOverflow)
 	}
 	*sp = top
+	mark := len(vm.entryArgs)
+	if nf.Legacy {
+		vm.noteEntryArgs(mem.Ref(f), nil, mem.Ref(stage), 2, n)
+	}
 	jsEntry, builtinEntries := vm.enterJS(mem.Ref(f))
 	*(*[2]uint32)(unsafe.Add(base, stage)) = [2]uint32{uint32(stage), uint32(slots)}
 	ops := stage + mem.FrameHeaderSize
@@ -2590,11 +2554,13 @@ func (vm *VM) callIn(fn value.Value, target uint32, nf *shared.Fn, this value.Va
 	if vm.run.out.set || code != 0 || *(*uint64)(unsafe.Add(base, mem.HdrCurrent)) != f|uint64(target)<<32 ||
 		*(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID {
 		res, err := vm.enterAtCallEntrySlow(mem.Ref(f), target, hbase, code, savedMid, rid)
+		vm.dropEntryArgs(mark)
 		vm.leaveJS(jsEntry, builtinEntries)
 		vm.mem.WriteUint64(mem.HdrStackSP, stage)
 		vm.setHandlerSP(hbase)
 		return res, err
 	}
+	vm.dropEntryArgs(mark)
 	vm.leaveJS(jsEntry, builtinEntries)
 	res := *(*value.Value)(unsafe.Add(base, f+regBase))
 	if vm.curMid != savedMid {
