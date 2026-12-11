@@ -13,3 +13,5 @@ local function,local,true
 top true
 top true
 top true
+strictOuter sloppyIn:function:object strictOuter:undefined:undefined null:undefined:undefined
+sloppyOuter strictIn:undefined:undefined sloppyOuter:undefined:undefined null:undefined:undefined

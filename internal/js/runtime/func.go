@@ -704,7 +704,7 @@ func hostLegacyCaller(vm *VM, this value.Value, _ []value.Value) (value.Value, e
 		case f.flags&frameInlined == 0 && vm.fnRefIdx(f.fn) == 0:
 			return true
 		}
-		if f.fnObj.IsFunction() && !vm.protoRef(vm.readU32(vm.objInternal(f.fnObj.Ref()), value.FuncTargetOff)).Strict {
+		if f.fnObj.IsFunction() && !vm.funcStrict(f.fnObj) {
 			caller = f.fnObj
 		}
 		return false

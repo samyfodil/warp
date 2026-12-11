@@ -591,7 +591,7 @@ func (vm *VM) captureTrace(limit int, skip traceSkip) (frames []traceFrame, open
 			return false
 		}
 		topKept = topKept || walked == 1
-		if f.fn&hostFrameBit != 0 || vm.protoRef(f.fn).Strict { // a host frame stands for strict library code
+		if vm.frameFnStrict(f) {
 			strict = frameStrict
 		}
 		f.flags |= strict
@@ -846,10 +846,10 @@ func (vm *VM) inlineStackFix(thrown value.Value, frames []traceFrame, ip int32) 
 	})
 	var strict uint32
 	for i := range out {
-		if out[i].fn&hostFrameBit != 0 {
+		if vm.frameFnStrict(out[i]) {
 			strict = frameStrict
 		}
-		out[i].flags |= strict | top.flags&frameStrict
+		out[i].flags = out[i].flags&^frameStrict | strict
 	}
 	for _, f := range frames[1:] {
 		f.flags |= strict

@@ -8,7 +8,8 @@ import "testing"
 // The method, getter and trace lines are calls the compiler does not inline, for comparison.
 //
 // Ablate: skip the r.Framed block in emitInlined (call's getFunction fails, caller and callerGetter go
-// false, arguments null, capture finds no frame).
+// false, arguments null, capture finds no frame); give an inlined frame the strictness of the function
+// it runs in, in frameFnStrict (strictOuter's sloppy callee hides its function and receiver).
 func TestInlinedCalls(t *testing.T) { checkNodeFixture(t, "inlined_calls") }
 
 // TestInlinedFrames: a trace shows the frames of calls that never ran as calls, as V8's do: an

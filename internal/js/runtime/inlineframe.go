@@ -77,15 +77,13 @@ func (vm *VM) emitInlined(f traceFrame, emit func(traceFrame) bool) bool {
 		switch {
 		case r.Spliced:
 			v = traceFrame{fn: f.fn, ip: f.ip, recv: value.Undefined, fnObj: value.Undefined, flags: frameInlined | uint32(i)<<inlineRunShift, frame: f.frame}
-			strict := vm.protoRef(f.fn).Strict
 			if r.Framed {
 				v.recv = vm.getReg(f.frame, r.Base)
 				if fo := vm.getReg(f.frame, r.Base+1); fo.IsFunction() {
 					v.fnObj = fo
-					strict = vm.protoRef(vm.readU32(vm.objInternal(fo.Ref()), value.FuncTargetOff)).Strict
 				}
 			}
-			if !strict && (v.recv == value.Undefined || v.recv == value.Null) {
+			if !vm.frameFnStrict(v) && (v.recv == value.Undefined || v.recv == value.Null) {
 				v.recv = value.NewObject(vm.globalObj) // a sloppy callee's undefined receiver
 			}
 		case r.Method < bytecode.NumArrayMethods:
@@ -107,6 +105,23 @@ func (vm *VM) emitInlined(f traceFrame, emit func(traceFrame) bool) bool {
 	}
 	f.flags |= frameInlineCall
 	return emit(f)
+}
+
+// frameFnStrict reports whether the function of frame f is strict: a host frame's library code is,
+// and an inlined call's is its callee's, not that of the function it runs in.
+func (vm *VM) frameFnStrict(f traceFrame) bool {
+	switch {
+	case f.fn&hostFrameBit != 0:
+		return true
+	case f.flags&frameInlined != 0 && f.fnObj.IsFunction():
+		return vm.funcStrict(f.fnObj)
+	}
+	return vm.protoRef(f.fn).Strict
+}
+
+// funcStrict reports whether plain function fn's code is strict.
+func (vm *VM) funcStrict(fn value.Value) bool {
+	return vm.protoRef(vm.readU32(vm.objInternal(fn.Ref()), value.FuncTargetOff)).Strict
 }
 
 // globalIs reports whether global name holds function ref, as a fold of a call to it found it when it

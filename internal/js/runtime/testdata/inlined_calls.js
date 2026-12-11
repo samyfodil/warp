@@ -36,6 +36,11 @@ function strictInl(a) { 'use strict'; return who(); }
 function argsInl(a) { a = 3; return argsPeek(); }
 function argsPeek() { const A = argsInl.arguments; return A === null ? 'null' : A.length + ':' + Array.prototype.join.call(A, ','); }
 function capInl(a) { const o = {}; Error.captureStackTrace(o, capInl); return o.stack; }
+function sloppyIn(a) { return sites(); }
+function strictOuter() { 'use strict'; let cs; for (let i = 0; i < 3; i++) cs = sloppyIn(i); return cs; }
+function strictIn(a) { 'use strict'; return sites(); }
+function sloppyOuter() { let cs; for (let i = 0; i < 3; i++) cs = strictIn(i); return cs; }
+const kinds = (cs) => cs.slice(1, 4).map((c) => c.getFunctionName() + ':' + typeof c.getFunction() + ':' + typeof c.getThis()).join(' ');
 
 function run() {
   let cs, s, c, r;
@@ -68,5 +73,7 @@ function run() {
 }
 run();
 for (let i = 0; i < 3; i++) out.push('top ' + (viaCall(i) === viaCall));
+out.push('strictOuter ' + kinds(strictOuter()));
+out.push('sloppyOuter ' + kinds(sloppyOuter()));
 
 if (typeof process === 'object') console.log(out.join('\n'));
