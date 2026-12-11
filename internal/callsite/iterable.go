@@ -28,7 +28,8 @@ const (
 
 // Iterable returns how V8 names the non-iterable source of the iteration site at off, a byte offset
 // into text (see Callee), and which message it gets.
-func Iterable(text string, top, module bool, off int, site Site) (string, Hint) {
+func Iterable(text string, top, module, strict bool, off int, site Site) (string, Hint) {
+	p := printer{strict: strict}
 	for _, w := range wrappers(top) {
 		src := w.prefix + text + w.suffix
 		prog, err := parser.ParseSyntax("callsite", src, top && module)
@@ -43,13 +44,13 @@ func Iterable(text string, top, module bool, off int, site Site) (string, Hint) 
 			switch n := n.(type) {
 			case *ast.ForOfStmt:
 				if site == GetIterator && n.SourcePos == pos {
-					name, hint = iterated(n.Source, n.Await)
+					name, hint = p.iterated(n.Source, n.Await)
 					found = true
 				}
 			case *ast.ArrayLit:
 				for _, el := range n.Elems {
 					if sp, ok := el.(*ast.SpreadExpr); ok && site == Spread && sp.Pos == pos {
-						name, hint = iterated(sp.X, false)
+						name, hint = p.iterated(sp.X, false)
 						found = true
 					}
 				}
@@ -63,7 +64,7 @@ func Iterable(text string, top, module bool, off int, site Site) (string, Hint) 
 				}
 			case *ast.YieldExpr:
 				if site == GetIterator && n.Delegate && n.ArgPos == pos {
-					name, hint = yieldStar(n, stack)
+					name, hint = p.yieldStar(n, stack)
 					found = true
 				}
 			case *ast.ArrayPat:
@@ -72,7 +73,7 @@ func Iterable(text string, top, module bool, off int, site Site) (string, Hint) 
 					at = n.Pos
 				}
 				if site == GetIterator && at == pos {
-					name, hint = arrayPatSource(n, stack, src)
+					name, hint = p.arrayPatSource(n, stack, src)
 					found = true
 				}
 			}
@@ -87,16 +88,16 @@ func Iterable(text string, top, module bool, off int, site Site) (string, Hint) 
 
 // iterated is how V8 names an iterated expression: a call by its callee, with the message saying the
 // call may have returned the non-iterable.
-func iterated(e ast.Expr, async bool) (string, Hint) {
+func (p printer) iterated(e ast.Expr, async bool) (string, Hint) {
 	switch n := e.(type) {
 	case *ast.CallExpr:
-		return render(n.Callee), pick(async, CallNotAsync, CallNotIterable)
+		return p.render(n.Callee), pick(async, CallNotAsync, CallNotIterable)
 	case *ast.NewExpr:
-		return render(n.Callee), pick(async, CallNotAsync, CallNotIterable)
+		return p.render(n.Callee), pick(async, CallNotAsync, CallNotIterable)
 	case *ast.OptChainExpr:
-		return iterated(n.Expr, async)
+		return p.iterated(n.Expr, async)
 	}
-	return render(e), pick(async, NotAsync, NotIterable)
+	return p.render(e), pick(async, NotAsync, NotIterable)
 }
 
 func pick(async bool, a, s Hint) Hint {
@@ -110,25 +111,25 @@ func pick(async bool, a, s Hint) Hint {
 // initializer of a declaration when the initializer's own position is where it begins (not inside
 // parentheses or after its object), and the internal for-of value of a declaration head; every
 // other pattern gets the message without a name.
-func arrayPatSource(p *ast.ArrayPat, stack []any, src string) (string, Hint) {
+func (p printer) arrayPatSource(pat *ast.ArrayPat, stack []any, src string) (string, Hint) {
 	if len(stack) == 0 {
 		return "", NotFound
 	}
 	switch parent := stack[len(stack)-1].(type) {
 	case *ast.VarDecl:
 		for _, b := range parent.Bindings {
-			if b.Target == ast.Pat(p) && b.Init != nil && startsAt(b.Init, b.InitPos, src) {
-				return iterated(b.Init, false)
+			if b.Target == ast.Pat(pat) && b.Init != nil && startsAt(b.Init, b.InitPos, src) {
+				return p.iterated(b.Init, false)
 			}
 		}
 	case *ast.UsingDecl:
 		for _, b := range parent.Bindings {
-			if b.Target == ast.Pat(p) && b.Init != nil && startsAt(b.Init, b.InitPos, src) {
-				return iterated(b.Init, false)
+			if b.Target == ast.Pat(pat) && b.Init != nil && startsAt(b.Init, b.InitPos, src) {
+				return p.iterated(b.Init, false)
 			}
 		}
 	case *ast.ForOfStmt:
-		if parent.Pat == ast.Pat(p) && parent.Kind != "" {
+		if parent.Pat == ast.Pat(pat) && parent.Kind != "" {
 			return ".for", NotIterable
 		}
 	}

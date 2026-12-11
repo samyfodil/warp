@@ -10,10 +10,9 @@ import (
 // yieldStar is what V8's CallPrinter prints once it finds y, the yield* whose operand is where the
 // failure is, under stack (outermost first): "yield* " and the operand as "(intermediate value)".
 // That find is the one that does not end the printing, so V8 goes on to print what each node around
-// y prints after the part holding it, up to the generator, and, in an async generator, the three
-// statements its parser wraps the body in: the return after it, the catch block and the finally
-// block. The source is then not iterable, or not async iterable in an async generator.
-func yieldStar(y *ast.YieldExpr, stack []any) (string, Hint) {
+// y prints after the part holding it, up to the generator. The source is then not iterable, or not
+// async iterable in an async generator.
+func (p printer) yieldStar(y *ast.YieldExpr, stack []any) (string, Hint) {
 	async := false
 	for i := len(stack) - 1; i >= 0; i-- {
 		if _, a, ok := generatorBody(stack[i], childAt(stack, i, y)); ok {
@@ -37,7 +36,7 @@ func yieldStar(y *ast.YieldExpr, stack []any) (string, Hint) {
 				seen := false
 				for _, s := range subs {
 					if seen {
-						b.WriteString(render(s))
+						b.WriteString(p.render(s))
 					}
 					seen = seen || s == u.X
 				}
@@ -45,11 +44,10 @@ func yieldStar(y *ast.YieldExpr, stack []any) (string, Hint) {
 				continue
 			}
 		}
-		b.WriteString(after(parent, child, stack[:i]))
+		b.WriteString(p.after(parent, child, stack[:i]))
 		child = parent
 	}
 	if async {
-		b.WriteString(strings.Repeat(intermediate, 3))
 		return b.String(), NotAsync
 	}
 	return b.String(), NotIterable
@@ -113,7 +111,7 @@ func substitutionsOf(e ast.Expr, subs []ast.Expr) []ast.Expr {
 // after is what V8 prints of parent after child, the part of it it found the yield* in, as it visits
 // the rest with the yield* found: a node it finds without printing is one "(intermediate value)", and
 // one it finds to print prints itself. above is parent's ancestors.
-func after(parent, child any, above []any) string {
+func (p printer) after(parent, child any, above []any) string {
 	switch n := parent.(type) {
 	case *ast.BlockStmt:
 		return following(n.Body, child)
@@ -161,7 +159,7 @@ func after(parent, child any, above []any) string {
 		case any(n.Body):
 			return ""
 		}
-		return render(n.Source) + intermediate
+		return p.render(n.Source) + intermediate
 	case *ast.WithStmt:
 		if child == any(n.Obj) {
 			return intermediate
@@ -197,9 +195,9 @@ func after(parent, child any, above []any) string {
 		}
 		return b.String()
 	case *ast.VarDecl:
-		return declRest(n.Bindings, child, n.Kind == "var")
+		return p.declRest(n.Bindings, child, n.Kind == "var")
 	case *ast.UsingDecl:
-		return declRest(n.Bindings, child, false)
+		return p.declRest(n.Bindings, child, false)
 	case *ast.ClassExpr:
 		if child == any(n.Super) {
 			return times(len(n.Methods) + len(n.Fields))
@@ -211,7 +209,7 @@ func after(parent, child any, above []any) string {
 			}
 		}
 		if child == any(n.Left) {
-			return " " + n.Op + " " + render(n.Right) + ")"
+			return " " + n.Op + " " + p.render(n.Right) + ")"
 		}
 		return ")"
 	case *ast.UnaryExpr:
@@ -236,7 +234,7 @@ func after(parent, child any, above []any) string {
 		return times(argsAfter(n.Exprs, child))
 	case *ast.MemberExpr:
 		if child == any(n.Obj) {
-			return memberRest(n.Key, n.KeyExpr, n.Computed, n.Optional)
+			return p.memberRest(n.Key, n.KeyExpr, n.Computed, n.Optional)
 		}
 		return "]"
 	case *ast.PrivateMemberExpr:
@@ -251,9 +249,7 @@ func after(parent, child any, above []any) string {
 			if seen {
 				b.WriteString(",")
 				if el != nil {
-					b.WriteString(render(el))
-				} else {
-					b.WriteString(intermediate) // a hole is V8's the-hole literal, which prints nothing
+					b.WriteString(p.render(el)) // a hole is V8's the-hole literal, which prints nothing
 				}
 			}
 			seen = seen || (el != nil && el == child)
@@ -275,15 +271,15 @@ func after(parent, child any, above []any) string {
 		seen := false
 		for _, x := range n.Exprs {
 			if seen {
-				b.WriteString(" , " + render(x))
+				b.WriteString(" , " + p.render(x))
 			}
 			seen = seen || x == child
 		}
 		return b.String() + ")"
 	case *ast.MemberAssignExpr:
-		return storeRest(child, n.Obj, n.KeyExpr, n.Key, n.Computed)
+		return p.storeRest(child, n.Obj, n.KeyExpr, n.Key, n.Computed)
 	case *ast.CompoundMemberAssign:
-		return storeRest(child, n.Obj, n.KeyExpr, n.Key, n.Computed)
+		return p.storeRest(child, n.Obj, n.KeyExpr, n.Key, n.Computed)
 	case *ast.PrivateMemberAssign:
 		if child == any(n.Obj) {
 			return "[#" + n.Name + "]" + intermediate
@@ -294,10 +290,10 @@ func after(parent, child any, above []any) string {
 
 // storeRest is what V8 prints of a store to a property after child: the rest of the property, and its
 // value, found without printing.
-func storeRest(child any, obj, keyExpr ast.Expr, key string, computed bool) string {
+func (p printer) storeRest(child any, obj, keyExpr ast.Expr, key string, computed bool) string {
 	switch child {
 	case any(obj):
-		return memberRest(key, keyExpr, computed, false) + intermediate
+		return p.memberRest(key, keyExpr, computed, false) + intermediate
 	case any(keyExpr):
 		return "]" + intermediate
 	}
@@ -305,7 +301,7 @@ func storeRest(child any, obj, keyExpr ast.Expr, key string, computed bool) stri
 }
 
 // memberRest is a property access as V8 prints it after its object.
-func memberRest(key string, keyExpr ast.Expr, computed, optional bool) string {
+func (p printer) memberRest(key string, keyExpr ast.Expr, computed, optional bool) string {
 	if !computed {
 		return dot(optional) + key
 	}
@@ -313,15 +309,15 @@ func memberRest(key string, keyExpr ast.Expr, computed, optional bool) string {
 		return dot(optional) + wtf8.Encode(s.Value)
 	}
 	if optional {
-		return "?.[" + render(keyExpr) + "]"
+		return "?.[" + p.render(keyExpr) + "]"
 	}
-	return "[" + render(keyExpr) + "]"
+	return "[" + p.render(keyExpr) + "]"
 }
 
 // declRest is what V8 prints of a declaration after the binding holding child: an array pattern's
 // value, which it finds to print, and a statement for each binding after it that initializes
 // anything (a var with no initializer does not).
-func declRest(bindings []ast.Binding, child any, isVar bool) string {
+func (p printer) declRest(bindings []ast.Binding, child any, isVar bool) string {
 	var b strings.Builder
 	seen := false
 	for _, bd := range bindings {
@@ -337,7 +333,7 @@ func declRest(bindings []ast.Binding, child any, isVar bool) string {
 		case bd.Target != nil && child == any(bd.Target):
 			seen = true
 			if _, ok := bd.Target.(*ast.ArrayPat); ok && bd.Init != nil {
-				b.WriteString(render(bd.Init))
+				b.WriteString(p.render(bd.Init))
 			} else if bd.Init != nil {
 				b.WriteString(intermediate)
 			}

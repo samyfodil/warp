@@ -6,7 +6,7 @@ import "testing"
 // type, the property the function was called through, "new" for a [[Construct]], "eval" for eval
 // code), and a CallSite answers as V8's CallSiteInfo does, a strict frame and every frame below it
 // keeping its receiver and function to itself. A frame a generator's body calls from reaches the
-// generator's frame. The want is node's output.
+// generator's frame. The want is node 26's output.
 func TestStackFrameNames(t *testing.T) {
 	const src = `(() => {
   const out = [];
@@ -101,7 +101,7 @@ below-strict:,,lowerSloppy,true,false,false,u,u,lowerSloppy
 ctor:,,F,false,true,false,R,F,new F
 class-ctor:,,K,false,true,false,u,u,new K
 class-m:C2,m,m,false,false,false,u,u,C2.m
-static:Function,s,s,false,false,false,u,u,C2.s
+static:C2,s,s,false,false,false,u,u,C2.s
 getter:Object,x,get x,false,false,false,R,F,get x
 box5:Number,,boxed,false,false,false,object,F,Number.boxed
 boxstr:String,,boxed,false,false,false,object,F,String.boxed
@@ -124,7 +124,7 @@ tag-accessor:T.m
 tag-data:Tg.tm
 null-proto:Object.nm
 array:Array.af
-fn-recv:Function.hf [as f]
+fn-recv:holder.hf [as f]
 ambiguous:Object.named
 as:Object.named2 [as x]`
 	bc, nat := runStringTiers(t, src)

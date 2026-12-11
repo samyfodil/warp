@@ -10,7 +10,7 @@ import (
 
 // A call whose callee is not callable, or a new whose callee is not a constructor, names the callee as
 // V8's CallPrinter prints it; a builtin that cannot call its callback names the value by type. Each row
-// is node 23.11's message.
+// is node 26's message.
 func TestCalleeMessage(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`var o = {}; o.f()`, "TypeError: o.f is not a function"},
@@ -136,4 +136,12 @@ func TestCompileFunctionCallee(t *testing.T) {
 			t.Errorf("native=%v: %s", native, got)
 		}
 	}
+}
+
+// TestCalleeFuncBodies checks how a function literal in a callee prints, one "(intermediate value)"
+// per statement of the body V8's parser makes of it, against node 26: a generator's initial yield, the
+// initialization block of parameters that are not simple, and the one block the rest of the body
+// becomes when its var scope declares a name, in sloppy and in strict code.
+func TestCalleeFuncBodies(t *testing.T) {
+	checkNodeFixture(t, "callee_func_bodies")
 }

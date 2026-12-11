@@ -1288,6 +1288,9 @@ func patternNames(p ast.Pat) []string {
 	return names
 }
 
+// PatternNames is the BoundNames of binding pattern p, in order.
+func PatternNames(p ast.Pat) []string { return patternNames(p) }
+
 // appendPatternNames is patternNames' direct recursive walk, without a func value, so no closure is
 // allocated per call.
 func appendPatternNames(p ast.Pat, names *[]string) {

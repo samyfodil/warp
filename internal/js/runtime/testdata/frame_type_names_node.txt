@@ -1,0 +1,59 @@
+userFnStatic: F.thrower [as m] < <loc>
+classStatic: A.m < <loc>
+subclassStatic: B.m < <loc>
+anonFnStatic: Function.thrower [as m] < <loc>
+boundStatic: Function.thrower [as m] < <loc>
+arrowStatic: arrow.thrower [as m] < <loc>
+renamedStatic: Renamed.thrower [as m] < <loc>
+numNameStatic: H.thrower [as m] < <loc>
+inferredFnStatic: o2.fn.thrower [as m] < <loc>
+deletedNameStatic: Function.thrower [as m] < <loc>
+getterNameStatic: E.thrower [as m] < <loc>
+classMethodName: S.m < <loc>
+classFieldName: Field.m < <loc>
+sameName: Same.thrower [as Same] < <loc>
+prefixName: Pre.PreM [as m] < <loc>
+asyncFnStatic: AF.thrower [as m] < <loc>
+genFnStatic: GF.thrower [as m] < <loc>
+arrayFromCb: <loc> < Array.from
+arrayFromCall: <loc> < F.from
+arrayFromCallObj: <loc> < Object.from
+objectKeys: Object.ownKeys < Object.keys
+jsonParse: Array.<anonymous> < JSON.parse
+mathMax: Object.valueOf < Math.max
+mathOnFn: Object.valueOf < thrower.max
+mapGroupBy: <loc> < Map.groupBy
+stringRaw: get raw < String.raw
+symbolFor: Object.toString < Symbol.for
+promiseResolve: new F2 < F2.resolve
+dateUTC: Object.valueOf < Date.UTC
+numberParse: Object.toString < Number.parseFloat
+objectAssign: get a < Object.assign
+arrayProtoMap: <loc> < Array.map
+objMethod: Object.thrower [as m] < <loc>
+genNext: gen < gen.next
+genSymNext: [Symbol.iterator] < [Symbol.iterator].next
+genMethodNext: Object.named < named.next
+genAnonNext: <loc> < Generator.next
+genClassNext: GC.g < g.next
+aggIter: [Symbol.iterator] < [Symbol.iterator].next
+arrayFromGen: [Symbol.iterator] < [Symbol.iterator].next
+spreadGen: [Symbol.iterator] < [Symbol.iterator].next
+genRenamed: zz < zz.next
+genDeleted: <loc> < Generator.next
+genNumName: gnum < gnum.next
+genComputed: Object.dyn < dyn.next
+genInferred: holder.gen < holder.gen.next
+genProtoSwap: gp < gp.next
+genObjMethod: gr.thrower [as m] < <loc>
+newRenamed: Q.thrower [as m] < <loc>
+ctorPropRenamed: P.thrower [as m] < <loc>
+newDeleted: DD.thrower [as m] < <loc>
+newInferred: h2.K.thrower [as m] < <loc>
+classRenamed: CR.thrower [as m] < <loc>
+getTypeName classStatic: A|m|m < null|null|null
+getTypeName userFnStatic: F|thrower|m < null|null|null
+getTypeName arrayFrom: null|null|null < Array|from|from
+getTypeName genNext: null|gen|gen < gen|next|next
+getTypeName newRenamed: Q|thrower|m < null|null|null
+asyncGen: ag < ag.next

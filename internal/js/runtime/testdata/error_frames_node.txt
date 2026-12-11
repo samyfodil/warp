@@ -28,7 +28,7 @@ toStringMsgE1: at Object.toString 54:61 < at new Error < at new E1 18:43 < at to
 causeGetter: at get cause 55:68 < at new Error < at causeGetter 55:33
 typeErrMsg: at Object.toString 56:65 < at new TypeError < at typeErrMsg 56:32
 typeErrCall: at Object.toString 57:62 < at TypeError < at typeErrCall 57:33
-aggIter: at [Symbol.iterator] 58:77 < at AggregateError.next < at new AggregateError < at aggIter 58:29
+aggIter: at [Symbol.iterator] 58:77 < at [Symbol.iterator].next < at new AggregateError < at aggIter 58:29
 aggMsg: at Object.toString 59:70 < at new AggregateError < at aggMsg 59:28
 limitInToString: at limitInToString 62:13
 limitZeroInToString: 
@@ -74,7 +74,7 @@ toStringMsgE1: at Object.toString 54:61 < at new Error < at new E1 18:43 < at to
 causeGetter: at get cause 55:68 < at new Error < at causeGetter 55:33
 typeErrMsg: at Object.toString 56:65 < at new TypeError < at typeErrMsg 56:32
 typeErrCall: at Object.toString 57:62 < at TypeError < at typeErrCall 57:33
-aggIter: at [Symbol.iterator] 58:77 < at AggregateError.next < at new AggregateError < at aggIter 58:29
+aggIter: at [Symbol.iterator] 58:77 < at [Symbol.iterator].next < at new AggregateError < at aggIter 58:29
 aggMsg: at Object.toString 59:70 < at new AggregateError < at aggMsg 59:28
 limitInToString: at limitInToString 62:13
 limitZeroInToString: 
@@ -120,7 +120,7 @@ toStringMsgE1: at Object.toString 54:61 < at new Error < at new E1 18:43 < at to
 causeGetter: at get cause 55:68 < at new Error < at causeGetter 55:33
 typeErrMsg: at Object.toString 56:65 < at new TypeError < at typeErrMsg 56:32
 typeErrCall: at Object.toString 57:62 < at TypeError < at typeErrCall 57:33
-aggIter: at [Symbol.iterator] 58:77 < at AggregateError.next < at new AggregateError < at aggIter 58:29
+aggIter: at [Symbol.iterator] 58:77 < at [Symbol.iterator].next < at new AggregateError < at aggIter 58:29
 aggMsg: at Object.toString 59:70 < at new AggregateError < at aggMsg 59:28
 limitInToString: at limitInToString 62:13
 limitZeroInToString: 

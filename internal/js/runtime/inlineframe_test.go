@@ -8,7 +8,7 @@ import "testing"
 // Number(x) folded to their conversions, the ArrayIterator a for-of or a destructuring over an array
 // never made, and a generator's step ("at gen.next (<anonymous>)") however it was resumed, with the
 // builtin that resumed it through next under it. A builtin V8 shows no frame for (Error, next) leaves
-// the builtin that called it on top. The want is node's output.
+// the builtin that called it on top. The want is node 26's output.
 //
 // Ablate: return emit(f) at the top of emitInlined (the inlined-call lines fail); return false from
 // genStepFrame (the generator lines fail); have pushHostAct push the call of a builtin without a frame
@@ -62,7 +62,7 @@ Number -> Object.valueOf 17:48 | Number (<anonymous>) | 17:21
 forof-gen -> gen 6:27 | gen.next (<anonymous>) | 18:37
 spread-gen -> gen 6:27 | gen.next (<anonymous>) | 19:29
 next-gen -> gen 6:27 | gen.next (<anonymous>) | 20:46
-from-gen -> gen 6:27 | gen.next (<anonymous>) | Function.from (<anonymous>)
+from-gen -> gen 6:27 | gen.next (<anonymous>) | Array.from (<anonymous>)
 destr-gen -> gen 6:27 | gen.next (<anonymous>) | 22:33
 forof-getter -> Array.get 23:88 | Array Iterator.next (<anonymous>) | 23:122
 destr-getter -> Array.get 24:88 | Array Iterator.next (<anonymous>) | 24:118

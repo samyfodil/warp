@@ -21,7 +21,8 @@ type Destructuring struct {
 
 // Destructure returns what V8 says about the object pattern at off, a byte offset into text (see
 // Callee), destructuring null or undefined. ok is false when no pattern is found there.
-func Destructure(text string, top, module bool, off int) (Destructuring, bool) {
+func Destructure(text string, top, module, strict bool, off int) (Destructuring, bool) {
+	p := printer{strict: strict}
 	for _, w := range wrappers(top) {
 		prog, err := parser.ParseSyntax("callsite", w.prefix+text+w.suffix, top && module)
 		if err != nil {
@@ -31,8 +32,8 @@ func Destructure(text string, top, module bool, off int) (Destructuring, bool) {
 		var d Destructuring
 		found := false
 		walk(prog, func(n any, stack []any) bool {
-			if p, ok := n.(*ast.ObjectPat); ok && p.Pos == pos {
-				d, found = destructuring(p, stack), true
+			if pat, ok := n.(*ast.ObjectPat); ok && pat.Pos == pos {
+				d, found = p.destructuring(pat, stack), true
 			}
 			return found
 		})
@@ -49,16 +50,16 @@ func Destructure(text string, top, module bool, off int) (Destructuring, bool) {
 // (a declaration, an assignment, a parameter, a for-in/of declaration head, a catch parameter) and
 // the failure at that target or at the target of its first property; a first property with a
 // default fails as a plain read.
-func destructuring(p *ast.ObjectPat, stack []any) Destructuring {
-	whole := (len(p.Props) == 0 && p.Rest == "" && p.RestPat == nil) || (len(p.Props) > 0 && p.Props[0].Computed)
+func (p printer) destructuring(pat *ast.ObjectPat, stack []any) Destructuring {
+	whole := (len(pat.Props) == 0 && pat.Rest == "" && pat.RestPat == nil) || (len(pat.Props) > 0 && pat.Props[0].Computed)
 	var d Destructuring
-	if len(p.Props) > 0 && !p.Props[0].Computed {
-		d.Key, d.HasKey = p.Props[0].Key, true
-		if p.Props[0].Default != nil {
+	if len(pat.Props) > 0 && !pat.Props[0].Computed {
+		d.Key, d.HasKey = pat.Props[0].Key, true
+		if pat.Props[0].Default != nil {
 			return d
 		}
 	}
-	if src, ok := assignedTo(p, stack); ok {
+	if src, ok := p.assignedTo(pat, stack); ok {
 		d.Found, d.Source = true, src
 		return d
 	}
@@ -67,10 +68,10 @@ func destructuring(p *ast.ObjectPat, stack []any) Destructuring {
 		// the parent is assigned to: V8 names the parent's key and source.
 		if parent, ok := stack[len(stack)-1].(*ast.ObjectPat); ok {
 			for _, prop := range parent.Props {
-				if prop.Value != ast.Pat(p) {
+				if prop.Value != ast.Pat(pat) {
 					continue
 				}
-				if src, ok := assignedTo(parent, stack[:len(stack)-1]); ok {
+				if src, ok := p.assignedTo(parent, stack[:len(stack)-1]); ok {
 					d = Destructuring{Found: true, Source: src}
 					if !prop.Computed {
 						d.Key, d.HasKey = prop.Key, true
@@ -87,60 +88,60 @@ func destructuring(p *ast.ObjectPat, stack []any) Destructuring {
 // the value assigned: the initializer or right-hand side, nothing for a parameter (the value's
 // default call site is used), its default for a defaulted one, ".for" in a for-in/of declaration
 // head and ".catch" for a catch parameter.
-func assignedTo(p ast.Pat, stack []any) (string, bool) {
+func (p printer) assignedTo(pat ast.Pat, stack []any) (string, bool) {
 	if len(stack) == 0 {
 		return "", false
 	}
 	switch parent := stack[len(stack)-1].(type) {
 	case *ast.VarDecl:
-		return fromBindings(p, parent.Bindings)
+		return p.fromBindings(pat, parent.Bindings)
 	case *ast.UsingDecl:
-		return fromBindings(p, parent.Bindings)
+		return p.fromBindings(pat, parent.Bindings)
 	case *ast.DestructureAssign:
-		if parent.Target == p {
-			return render(parent.Value), true
+		if parent.Target == pat {
+			return p.render(parent.Value), true
 		}
 	case *ast.FuncLit:
-		return fromParams(p, parent.Params)
+		return fromParams(pat, parent.Params)
 	case *ast.FuncDecl:
-		return fromParams(p, parent.Params)
+		return fromParams(pat, parent.Params)
 	case *ast.ClassExpr:
-		if s, ok := fromParams(p, parent.CtorParams); ok {
+		if s, ok := fromParams(pat, parent.CtorParams); ok {
 			return s, true
 		}
 		for _, m := range parent.Methods {
-			if s, ok := fromParams(p, m.Params); ok {
+			if s, ok := fromParams(pat, m.Params); ok {
 				return s, true
 			}
 		}
 	case *ast.ForOfStmt:
-		if parent.Pat == p && parent.Kind != "" {
+		if parent.Pat == pat && parent.Kind != "" {
 			return ".for", true
 		}
 	case *ast.ForInStmt:
-		if parent.Pat == p && parent.Kind != "" {
+		if parent.Pat == pat && parent.Kind != "" {
 			return ".for", true
 		}
 	case *ast.TryStmt:
-		if parent.CatchPat == p {
+		if parent.CatchPat == pat {
 			return ".catch", true
 		}
 	}
 	return "", false
 }
 
-func fromBindings(p ast.Pat, bindings []ast.Binding) (string, bool) {
+func (p printer) fromBindings(pat ast.Pat, bindings []ast.Binding) (string, bool) {
 	for _, b := range bindings {
-		if b.Target == p && b.Init != nil {
-			return render(b.Init), true
+		if b.Target == pat && b.Init != nil {
+			return p.render(b.Init), true
 		}
 	}
 	return "", false
 }
 
-func fromParams(p ast.Pat, params []ast.Param) (string, bool) {
+func fromParams(pat ast.Pat, params []ast.Param) (string, bool) {
 	for _, prm := range params {
-		if prm.Pat != p {
+		if prm.Pat != pat {
 			continue
 		}
 		if prm.Default != nil {

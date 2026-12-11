@@ -25,7 +25,7 @@ inCall: TypeError: yield* (intermediate value)(intermediate value)(intermediate 
 inCallee: TypeError: yield* (intermediate value) is not iterable | at <anon>:38:36
 inNew: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:39:46
 inArr: TypeError: yield* (intermediate value),five,o.x] is not iterable | at <anon>:40:33
-inArrHole: TypeError: yield* (intermediate value),(intermediate value),five] is not iterable | at <anon>:41:37
+inArrHole: TypeError: yield* (intermediate value),,five] is not iterable | at <anon>:41:37
 inObj: TypeError: yield* (intermediate value)(intermediate value)} is not iterable | at <anon>:42:38
 inMember: TypeError: yield* (intermediate value).x is not iterable | at <anon>:43:36
 inIndex: TypeError: yield* (intermediate value)] is not iterable | at <anon>:44:36
@@ -53,16 +53,16 @@ inReturn: TypeError: yield* (intermediate value) is not iterable | at <anon>:65:
 inThrow: TypeError: yield* (intermediate value) is not iterable | at <anon>:66:40
 inYield: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:67:40
 nextNotFn: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:68:36
-agen: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:69:37
-agen2: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:70:38
+agen: TypeError: yield* (intermediate value) is not async iterable | at <anon>:69:37
+agen2: TypeError: yield* (intermediate value)(intermediate value) is not async iterable | at <anon>:70:38
 agenLit: TypeError: undefined is not a function | at <anon>:71:33
-agenNx: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:72:39
+agenNx: TypeError: yield* (intermediate value) is not async iterable | at <anon>:72:39
 agenSyncNx: TypeError: number 1 is not a function | at Async-from-Sync Iterator.next (<anonymous>)
-agenCall: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:74:45
-agenIf: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:75:51
+agenCall: TypeError: yield* (intermediate value) is not async iterable | at <anon>:74:45
+agenIf: TypeError: yield* (intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:75:51
 classGen: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:78:19
 classStatic: TypeError: yield* (intermediate value) is not iterable | at <anon>:79:35
-classAsync: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:80:26
+classAsync: TypeError: yield* (intermediate value) is not async iterable | at <anon>:80:26
 objMethod: TypeError: yield* (intermediate value)(intermediate value)(intermediate value) is not iterable | at <anon>:82:32
 lit: TypeError: number 5 is not iterable (cannot read property Symbol(Symbol.iterator)) | at <anon>:14:23
 id: TypeError: number 5 is not iterable (cannot read property Symbol(Symbol.iterator)) | at <anon>:15:22
@@ -91,7 +91,7 @@ inCall: TypeError: yield* (intermediate value)(intermediate value)(intermediate 
 inCallee: TypeError: yield* (intermediate value) is not iterable | at <anon>:38:36
 inNew: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:39:46
 inArr: TypeError: yield* (intermediate value),five,o.x] is not iterable | at <anon>:40:33
-inArrHole: TypeError: yield* (intermediate value),(intermediate value),five] is not iterable | at <anon>:41:37
+inArrHole: TypeError: yield* (intermediate value),,five] is not iterable | at <anon>:41:37
 inObj: TypeError: yield* (intermediate value)(intermediate value)} is not iterable | at <anon>:42:38
 inMember: TypeError: yield* (intermediate value).x is not iterable | at <anon>:43:36
 inIndex: TypeError: yield* (intermediate value)] is not iterable | at <anon>:44:36
@@ -119,14 +119,14 @@ inReturn: TypeError: yield* (intermediate value) is not iterable | at <anon>:65:
 inThrow: TypeError: yield* (intermediate value) is not iterable | at <anon>:66:40
 inYield: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:67:40
 nextNotFn: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:68:36
-agen: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:69:37
-agen2: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:70:38
+agen: TypeError: yield* (intermediate value) is not async iterable | at <anon>:69:37
+agen2: TypeError: yield* (intermediate value)(intermediate value) is not async iterable | at <anon>:70:38
 agenLit: TypeError: undefined is not a function | at <anon>:71:33
-agenNx: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:72:39
+agenNx: TypeError: yield* (intermediate value) is not async iterable | at <anon>:72:39
 agenSyncNx: TypeError: number 1 is not a function | at Async-from-Sync Iterator.next (<anonymous>)
-agenCall: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:74:45
-agenIf: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:75:51
+agenCall: TypeError: yield* (intermediate value) is not async iterable | at <anon>:74:45
+agenIf: TypeError: yield* (intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:75:51
 classGen: TypeError: yield* (intermediate value)(intermediate value) is not iterable | at <anon>:78:19
 classStatic: TypeError: yield* (intermediate value) is not iterable | at <anon>:79:35
-classAsync: TypeError: yield* (intermediate value)(intermediate value)(intermediate value)(intermediate value) is not async iterable | at <anon>:80:26
+classAsync: TypeError: yield* (intermediate value) is not async iterable | at <anon>:80:26
 objMethod: TypeError: yield* (intermediate value)(intermediate value)(intermediate value) is not iterable | at <anon>:82:32

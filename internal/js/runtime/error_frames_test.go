@@ -4,7 +4,7 @@ import "testing"
 
 // TestErrorCtorFrames checks the frames, with positions, of errors the Error constructors make and of
 // Error.captureStackTrace, and the constructor frames a trace taken inside one shows, against node.
-// It runs without Error.prototype.stack, as node 23 does: each error owns its stack accessor, so an
+// It runs without Error.prototype.stack, as node 26 does: each error owns its stack accessor, so an
 // error whose new.target is a plain function has a stack too.
 //
 // Ablations (each fails it):

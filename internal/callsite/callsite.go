@@ -5,6 +5,7 @@
 package callsite
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/samyfodil/warp/internal/ast"
@@ -24,12 +25,18 @@ const (
 
 const intermediate = "(intermediate value)"
 
+// printer is V8's CallPrinter over the code of one function, strict when that code is strict mode
+// code.
+type printer struct{ strict bool }
+
 // Callee returns what V8's CallPrinter prints for a failure of kind at off, a byte offset into text
 // (the source of one function, or of a unit's top-level code when top is set, parsed as a module when
-// module is), and which message it gets. V8 looks for every kind of site at once, in the order it
-// visits the tree: the yield* whose operand is at off, the spread, for-of or array destructuring
-// whose iterated value is, and the call (or new) that is. NotFound when there is none.
-func Callee(text string, top, module bool, off int, kind Kind) (string, Hint) {
+// module is; strict when it is strict mode code), and which message it gets. V8 looks for every kind
+// of site at once, in the order it visits the tree: the yield* whose operand is at off, the spread,
+// for-of or array destructuring whose iterated value is, and the call (or new) that is. NotFound when
+// there is none.
+func Callee(text string, top, module, strict bool, off int, kind Kind) (string, Hint) {
+	p := printer{strict: strict}
 	for _, w := range wrappers(top) {
 		prog, err := parser.ParseSyntax("callsite", w.prefix+text+w.suffix, top && module)
 		if err != nil {
@@ -38,7 +45,7 @@ func Callee(text string, top, module bool, off int, kind Kind) (string, Hint) {
 		pos := ast.Pos(off + len(w.prefix) + 1)
 		name, hint := "", NotFound
 		walk(prog, func(n any, stack []any) bool {
-			name, hint = siteAt(n, stack, pos, kind)
+			name, hint = p.siteAt(n, stack, pos, kind)
 			return hint != NotFound
 		})
 		if hint != NotFound {
@@ -49,43 +56,43 @@ func Callee(text string, top, module bool, off int, kind Kind) (string, Hint) {
 }
 
 // siteAt is what V8 prints when it visits n, under stack, for a failure of kind at pos.
-func siteAt(n any, stack []any, pos ast.Pos, kind Kind) (string, Hint) {
+func (p printer) siteAt(n any, stack []any, pos ast.Pos, kind Kind) (string, Hint) {
 	switch n := n.(type) {
 	case *ast.YieldExpr:
 		if n.Delegate && n.ArgPos == pos {
-			return yieldStar(n, stack)
+			return p.yieldStar(n, stack)
 		}
 	case *ast.ArrayLit:
 		for _, el := range n.Elems {
 			if sp, ok := el.(*ast.SpreadExpr); ok && sp.Pos == pos {
-				return iterated(sp.X, false)
+				return p.iterated(sp.X, false)
 			}
 		}
 	case *ast.ForOfStmt:
 		if n.SourcePos == pos {
-			return iterated(n.Source, n.Await)
+			return p.iterated(n.Source, n.Await)
 		}
 	case *ast.VarDecl:
 		for _, b := range n.Bindings {
 			if destructured(b.Target, b.Init, pos) {
-				return iterated(b.Init, false)
+				return p.iterated(b.Init, false)
 			}
 		}
 	case *ast.DestructureAssign:
 		if destructured(n.Target, n.Value, pos) {
-			return iterated(n.Value, false)
+			return p.iterated(n.Value, false)
 		}
 	case *ast.CallExpr:
 		if kind != Construct && n.Pos == pos {
-			return render(n.Callee), Plain
+			return p.render(n.Callee), Plain
 		}
 	case *ast.TaggedTemplateExpr:
 		if kind != Construct && n.Pos == pos {
-			return render(n.Tag), Plain
+			return p.render(n.Tag), Plain
 		}
 	case *ast.NewExpr:
 		if kind != Call && n.Pos == pos {
-			return render(n.Callee), Plain
+			return p.render(n.Callee), Plain
 		}
 	case *ast.SuperCallExpr:
 		if kind == Next && n.Pos == pos {
@@ -133,8 +140,8 @@ func wrappers(top bool) []wrapper {
 
 // render is V8's Find(node, print=true) once the call is found: the node as it prints, or
 // "(intermediate value)" for one that prints nothing.
-func render(e ast.Expr) string {
-	if s := visit(e); s != "" {
+func (p printer) render(e ast.Expr) string {
+	if s := p.visit(e); s != "" {
 		return s
 	}
 	return intermediate
@@ -144,7 +151,7 @@ func render(e ast.Expr) string {
 // and nothing for most other expressions. Where V8 visits children without printing them (a
 // function's body statements, an object literal's values, a conditional's parts) each prints
 // "(intermediate value)".
-func visit(e ast.Expr) string {
+func (p printer) visit(e ast.Expr) string {
 	switch n := e.(type) {
 	case *ast.Ident:
 		return n.Name
@@ -167,16 +174,16 @@ func visit(e ast.Expr) string {
 		parts := make([]string, len(n.Elems))
 		for i, el := range n.Elems {
 			if el != nil {
-				parts[i] = render(el)
+				parts[i] = p.render(el)
 			}
 		}
 		return "[" + strings.Join(parts, ",") + "]"
 	case *ast.ObjectLit:
 		return "{" + strings.Repeat(intermediate, len(n.Props)) + "}"
 	case *ast.SpreadExpr:
-		return "(..." + render(n.X) + ")"
+		return "(..." + p.render(n.X) + ")"
 	case *ast.FuncLit:
-		return strings.Repeat(intermediate, bodyLen(n))
+		return strings.Repeat(intermediate, p.bodyLen(n))
 	case *ast.ClassExpr:
 		count := len(n.Methods) + len(n.Fields)
 		if n.Super != nil {
@@ -189,46 +196,46 @@ func visit(e ast.Expr) string {
 	case *ast.CondExpr, *ast.AwaitExpr, *ast.YieldExpr:
 		return strings.Repeat(intermediate, partsOf(n))
 	case *ast.OptChainExpr:
-		return visit(n.Expr)
+		return p.visit(n.Expr)
 	case *ast.MemberExpr:
-		return member(n.Obj, n.Key, n.KeyExpr, n.Computed, n.Optional)
+		return p.member(n.Obj, n.Key, n.KeyExpr, n.Computed, n.Optional)
 	case *ast.SuperMemberExpr:
-		return member(nil, n.Key, n.KeyExpr, n.Computed, false)
+		return p.member(nil, n.Key, n.KeyExpr, n.Computed, false)
 	case *ast.PrivateMemberExpr:
 		dot := "["
 		if n.Optional {
 			dot = "?.["
 		}
-		return render(n.Obj) + dot + "#" + n.Name + "]"
+		return p.render(n.Obj) + dot + "#" + n.Name + "]"
 	case *ast.CallExpr:
-		return render(n.Callee) + "(...)"
+		return p.render(n.Callee) + "(...)"
 	case *ast.TaggedTemplateExpr:
-		return render(n.Tag) + "(...)"
+		return p.render(n.Tag) + "(...)"
 	case *ast.NewExpr:
 		return intermediate
 	case *ast.SeqExpr:
 		parts := make([]string, len(n.Exprs))
 		for i, x := range n.Exprs {
-			parts[i] = render(x)
+			parts[i] = p.render(x)
 		}
 		return "(" + strings.Join(parts, " , ") + ")"
 	case *ast.BinaryExpr:
-		return "(" + render(n.Left) + " " + n.Op + " " + render(n.Right) + ")"
+		return "(" + p.render(n.Left) + " " + n.Op + " " + p.render(n.Right) + ")"
 	case *ast.UnaryExpr:
 		switch n.Op {
 		case ast.TemplateConcatOp:
-			return substitutions(n.X)
+			return p.substitutions(n.X)
 		case "typeof", "void", "delete":
-			return "(" + n.Op + " " + render(n.X) + ")"
+			return "(" + n.Op + " " + p.render(n.X) + ")"
 		}
-		return "(" + n.Op + render(n.X) + ")"
+		return "(" + n.Op + p.render(n.X) + ")"
 	case *ast.UpdateExpr:
 		var target string
 		switch {
 		case n.Target != nil:
-			target = render(n.Target)
+			target = p.render(n.Target)
 		case n.PrivTarget != nil:
-			target = render(n.PrivTarget)
+			target = p.render(n.PrivTarget)
 		default:
 			target = n.Name
 		}
@@ -239,28 +246,28 @@ func visit(e ast.Expr) string {
 	case *ast.AssignExpr:
 		return n.Name
 	case *ast.MemberAssignExpr:
-		return member(n.Obj, n.Key, n.KeyExpr, n.Computed, false)
+		return p.member(n.Obj, n.Key, n.KeyExpr, n.Computed, false)
 	case *ast.CompoundMemberAssign:
-		return member(n.Obj, n.Key, n.KeyExpr, n.Computed, false)
+		return p.member(n.Obj, n.Key, n.KeyExpr, n.Computed, false)
 	case *ast.PrivateMemberAssign:
-		return render(n.Obj) + "[#" + n.Name + "]"
+		return p.render(n.Obj) + "[#" + n.Name + "]"
 	case *ast.SuperMemberAssign:
-		return member(nil, n.Key, n.KeyExpr, n.Computed, false)
+		return p.member(nil, n.Key, n.KeyExpr, n.Computed, false)
 	case *ast.SuperMemberCompound:
-		return member(nil, n.Key, n.KeyExpr, n.Computed, false)
+		return p.member(nil, n.Key, n.KeyExpr, n.Computed, false)
 	}
 	return ""
 }
 
 // substitutions prints a template literal as V8 does: its substitutions, one after another, and none
 // of its literal text. e is the `+` chain the parser desugars the template into.
-func substitutions(e ast.Expr) string {
+func (p printer) substitutions(e ast.Expr) string {
 	switch n := e.(type) {
 	case *ast.BinaryExpr:
-		return substitutions(n.Left) + substitutions(n.Right)
+		return p.substitutions(n.Left) + p.substitutions(n.Right)
 	case *ast.UnaryExpr:
 		if n.Op == ast.TemplateToStringOp {
-			return render(n.X)
+			return p.render(n.X)
 		}
 	}
 	return ""
@@ -268,10 +275,10 @@ func substitutions(e ast.Expr) string {
 
 // member prints a property access: a string key after a dot, anything else in brackets. A nil obj is
 // super, which prints nothing of its own.
-func member(obj ast.Expr, key string, keyExpr ast.Expr, computed, optional bool) string {
+func (p printer) member(obj ast.Expr, key string, keyExpr ast.Expr, computed, optional bool) string {
 	base := intermediate
 	if obj != nil {
-		base = render(obj)
+		base = p.render(obj)
 	}
 	if !computed {
 		return base + dot(optional) + key
@@ -283,7 +290,7 @@ func member(obj ast.Expr, key string, keyExpr ast.Expr, computed, optional bool)
 	if optional {
 		open = "?.["
 	}
-	return base + open + render(keyExpr) + "]"
+	return base + open + p.render(keyExpr) + "]"
 }
 
 func dot(optional bool) string {
@@ -293,9 +300,130 @@ func dot(optional bool) string {
 	return "."
 }
 
-// bodyLen is the number of statements V8 visits in a function's body: a concise arrow body is one
-// return statement.
-func bodyLen(f *ast.FuncLit) int { return len(f.Body) }
+// bodyLen is the number of statements V8's parser makes of a function's body: its own, but for empty
+// statements and function declarations, after a generator's initial yield (a concise arrow body is one
+// return statement). Parameters that are not simple put their initialization block first, and then the
+// rest is one block when the body's var scope declares anything (V8's Scope::FinalizeBlockScope keeps
+// that scope).
+func (p printer) bodyLen(f *ast.FuncLit) int {
+	n := count(f.Body)
+	if f.IsGenerator {
+		n++
+	}
+	if simpleParams(f.Params, f.Rest) {
+		return n
+	}
+	if p.declaresVars(f) {
+		return 2
+	}
+	return 1 + n
+}
+
+func simpleParams(params []ast.Param, rest string) bool {
+	if rest != "" {
+		return false
+	}
+	for _, prm := range params {
+		if prm.Pat != nil || prm.Default != nil || prm.Rest {
+			return false
+		}
+	}
+	return true
+}
+
+// declaresVars reports whether the var scope of f's body, with parameters that are not simple,
+// declares a name: a declaration of its own, a var anywhere in it but nested functions, and in sloppy
+// code a function in a nested block that Annex B hoists or a direct eval, which may declare any.
+func (p printer) declaresVars(f *ast.FuncLit) bool {
+	for _, s := range f.Body {
+		switch s.(type) {
+		case *ast.VarDecl, *ast.UsingDecl, *ast.FuncDecl, *ast.ClassDecl:
+			return true
+		}
+	}
+	v := &varScan{sloppy: !p.strict, params: map[string]bool{}}
+	for _, prm := range f.Params {
+		v.params[prm.Name] = true
+	}
+	for _, s := range f.Body {
+		v.VisitNode(s)
+	}
+	return v.found
+}
+
+// varScan looks through a function's body for what declares a name in its var scope.
+type varScan struct {
+	sloppy bool
+	params map[string]bool
+	// lexical holds the names the blocks around the node being visited declare lexically, which a
+	// function declaration in a block nested deeper may not be hoisted over.
+	lexical []string
+	found   bool
+}
+
+func (v *varScan) VisitNode(child any) {
+	if v.found {
+		return
+	}
+	switch n := child.(type) {
+	case *ast.VarDecl:
+		if n.Kind == "var" {
+			v.found = true
+			return
+		}
+	case *ast.ForInStmt:
+		if n.Kind == "var" {
+			v.found = true
+			return
+		}
+	case *ast.ForOfStmt:
+		if n.Kind == "var" {
+			v.found = true
+			return
+		}
+	case *ast.FuncDecl:
+		v.found = v.sloppy && !v.params[n.Name] && !slices.Contains(v.lexical, n.Name)
+		return
+	case *ast.FuncLit, *ast.ClassExpr: // a class's own scope takes an eval in its heritage or keys
+		return
+	case *ast.CallExpr:
+		if id, ok := n.Callee.(*ast.Ident); ok && id.Name == "eval" && v.sloppy {
+			v.found = true
+			return
+		}
+	case *ast.BlockStmt:
+		outer := len(v.lexical)
+		v.lexical = append(v.lexical, lexicalNames(n.Body)...)
+		for _, s := range n.Body {
+			v.VisitNode(s)
+		}
+		v.lexical = v.lexical[:outer]
+		return
+	}
+	if n, ok := child.(interface{ WalkChildren(ast.Visitor) }); ok {
+		n.WalkChildren(v)
+	}
+}
+
+func (v *varScan) VisitString(string) {}
+
+// lexicalNames are the names a block's own let, const and class declarations bind.
+func lexicalNames(list []ast.Stmt) []string {
+	var names []string
+	for _, s := range list {
+		switch n := s.(type) {
+		case *ast.VarDecl:
+			if n.Kind != "var" {
+				for _, b := range n.Bindings {
+					names = append(names, parser.PatternNames(b.Target)...)
+				}
+			}
+		case *ast.ClassDecl:
+			names = append(names, n.Name)
+		}
+	}
+	return names
+}
 
 // partsOf is how many child expressions V8 visits without printing them.
 func partsOf(e ast.Expr) int {

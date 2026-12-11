@@ -193,14 +193,20 @@ func (vm *VM) isProxyObject(ref uint32) bool {
 	return cell != 0 && vm.mem.Cell(mem.Ref(cell)).Tag == value.TagProxy
 }
 
-// frameTypeName is V8's CallSiteInfo::GetTypeName: for a method call, "Proxy" for a proxy receiver,
-// else the receiver's constructor name (JSReceiver::GetConstructorName); "" (null) otherwise.
+// frameTypeName is V8's CallSiteInfo::GetTypeName: for a method call, the debug name of a function
+// receiver when it has one, "Proxy" for a proxy receiver, else the receiver's constructor name
+// (JSReceiver::GetConstructorName); "" (null) otherwise.
 func (vm *VM) frameTypeName(f traceFrame) string {
 	if !vm.frameMethodCall(f) {
 		return ""
 	}
 	if name := inlineRecvName(f.flags); name != "" {
 		return name
+	}
+	if f.recv.IsFunction() && vm.isPlainFunction(f.recv.Ref()) {
+		if name := vm.debugName(f.recv.Ref()); name != "" {
+			return name
+		}
 	}
 	if f.recv.IsObjectLike() && vm.isProxyObject(f.recv.Ref()) {
 		return "Proxy"
@@ -214,10 +220,10 @@ func (vm *VM) frameTypeName(f traceFrame) string {
 // Module.prototype has an accessor there).
 const initialCtorKey = "\x00initial.constructor"
 
-// constructorName is V8's JSReceiver::GetConstructorName of ToObject(v): the function whose
-// prototype v was made with, then the first string own @@toStringTag on its prototype chain, or the
-// debug name (neither empty nor "Object") of a function own "constructor" of an object past v on that
-// chain, else v's class name.
+// constructorName is V8's JSReceiver::GetConstructorName of ToObject(v): the debug name of the
+// function whose prototype v was made with, then the first string own @@toStringTag on its prototype
+// chain, or the compiled name of a function own "constructor" of an object past v on that chain (each
+// name neither empty nor "Object"), else v's class name.
 //
 // Objects keep no hidden class here, so the first step reads the record initialCtorKey leaves on v's
 // prototype: an instance of a function whose prototype a script replaced is named by the chain. A
@@ -225,7 +231,7 @@ const initialCtorKey = "\x00initial.constructor"
 func (vm *VM) constructorName(v value.Value) string {
 	if v.IsObjectLike() && !vm.isProxyObject(v.Ref()) {
 		if c := vm.objInternal(v.Ref()); c != 0 && vm.mem.Cell(mem.Ref(c)).Tag == value.TagGenerator {
-			if name := vm.sharedName(vm.readU32(c, value.GenFuncOff)); name != "" && name != "Object" {
+			if name := vm.generatorDebugName(c); name != "" && name != "Object" {
 				return name
 			}
 		}
@@ -234,7 +240,7 @@ func (vm *VM) constructorName(v value.Value) string {
 		}
 		if p := vm.readU32(v.Ref(), value.ObjProtoOff); p != 0 {
 			if c, _, ok := vm.privateSlot(p, initialCtorKey); ok && c.IsFunction() {
-				if name := vm.sharedNameOf(c.Ref()); name != "" && name != "Object" {
+				if name := vm.debugName(c.Ref()); name != "" && name != "Object" {
 					return name
 				}
 			}
@@ -271,6 +277,18 @@ func (vm *VM) constructorName(v value.Value) string {
 		return primitiveClassName(v)
 	}
 	return vm.className(v.Ref())
+}
+
+// generatorDebugName is the debug name of the function that made generator cell c, read from the
+// function object its frame keeps.
+func (vm *VM) generatorDebugName(c uint32) string {
+	fn := vm.readU32(c, value.GenFuncOff)
+	if frame := vm.readU32(c, value.GenFrameOff); frame != 0 {
+		if fo := vm.readFuncObj(mem.Ref(frame), vm.protoRef(fn).NumRegs); fo.IsFunction() {
+			return vm.debugName(fo.Ref())
+		}
+	}
+	return vm.sharedName(fn)
 }
 
 // isPlainFunction reports whether function object ref is a JSFunction to V8: a JavaScript function
@@ -484,13 +502,6 @@ func (vm *VM) frameName(f traceFrame) string {
 func (vm *VM) methodCallName(f traceFrame, fname string) string {
 	typeName := vm.frameTypeName(f)
 	method := vm.frameMethodName(f)
-	if f.recv.IsFunction() {
-		if p := vm.jsFuncProto(f.recv.Ref()); p != nil && p.IsClassCtor {
-			if n := vm.debugName(f.recv.Ref()); n != "" {
-				typeName = n
-			}
-		}
-	}
 	var b strings.Builder
 	if fname != "" {
 		if typeName != "" && isIdentifierName(fname) && fname != typeName {

@@ -95,8 +95,8 @@ func (vm *VM) calleeAt(s errSite, kind callsite.Kind) (string, callsite.Hint) {
 	k := calleeKey{s.art, s.idx, s.ip, kind}
 	t, seen := vm.callees[k]
 	if !seen {
-		if text, top, module, off, ok := vm.siteSource(s); ok {
-			t.name, t.hint = callsite.Callee(text, top, module, off, kind)
+		if st, ok := vm.siteSource(s); ok {
+			t.name, t.hint = callsite.Callee(st.text, st.top, st.module, st.strict, st.off, kind)
 		}
 		if vm.callees == nil || len(vm.callees) >= maxCallees {
 			vm.callees = make(map[calleeKey]calleeText)
@@ -109,12 +109,12 @@ func (vm *VM) calleeAt(s errSite, kind callsite.Kind) (string, callsite.Hint) {
 // notIterableError is the TypeError of iterating v, which has no callable @@iterator, at s.
 func (vm *VM) notIterableError(v value.Value, s errSite) error {
 	name, hint := "", callsite.NotFound
-	if text, top, module, off, ok := vm.siteSource(s); ok {
+	if st, ok := vm.siteSource(s); ok {
 		site := callsite.GetIterator
 		if s.spread {
 			site = callsite.Spread
 		}
-		name, hint = callsite.Iterable(text, top, module, off, site)
+		name, hint = callsite.Iterable(st.text, st.top, st.module, st.strict, st.off, site)
 	}
 	switch hint {
 	case callsite.NotIterable:
@@ -135,8 +135,8 @@ func (vm *VM) notIterableError(v value.Value, s errSite) error {
 // @@asyncIterator or else the @@iterator v has, is not callable: a for await names v as V8 does, and
 // V8's yield* calls m.
 func (vm *VM) notAsyncIterableError(v value.Value, s errSite, m value.Value) error {
-	if text, top, module, off, ok := vm.siteSource(s); ok {
-		switch name, hint := callsite.Iterable(text, top, module, off, callsite.GetIterator); hint {
+	if st, ok := vm.siteSource(s); ok {
+		switch name, hint := callsite.Iterable(st.text, st.top, st.module, st.strict, st.off, callsite.GetIterator); hint {
 		case callsite.NotAsync:
 			return vm.typeErr(name + " is not async iterable")
 		case callsite.CallNotAsync:
@@ -149,8 +149,8 @@ func (vm *VM) notAsyncIterableError(v value.Value, s errSite, m value.Value) err
 // destructureError is the TypeError of an object pattern at s destructuring v, null or undefined.
 func (vm *VM) destructureError(v value.Value, s errSite) error {
 	var d callsite.Destructuring
-	if text, top, module, off, ok := vm.siteSource(s); ok {
-		d, _ = callsite.Destructure(text, top, module, off)
+	if st, ok := vm.siteSource(s); ok {
+		d, _ = callsite.Destructure(st.text, st.top, st.module, st.strict, st.off)
 	}
 	what := nullishName(v)
 	if !d.Found {
@@ -171,30 +171,39 @@ func (vm *VM) destructureError(v value.Value, s errSite) error {
 
 // siteSource locates s in the source: the text to re-parse (the function's own, or its unit's for
 // top-level code) and the offset of the instruction's position in it. ok is false without a source.
-func (vm *VM) siteSource(s errSite) (text string, top, module bool, off int, ok bool) {
+func (vm *VM) siteSource(s errSite) (codeAt, bool) {
 	s = vm.siteOnTop(s)
 	art := s.art
 	if art == nil || art.Source == "" || s.idx < 0 || s.idx >= len(art.Funcs) || s.ip < 0 {
-		return "", false, false, 0, false
+		return codeAt{}, false
 	}
 	f := &art.Funcs[s.idx]
 	pos, found := f.PosAt(s.ip)
 	if !found || pos < 1 || int(pos)-1 > len(art.Source) {
-		return "", false, false, 0, false
+		return codeAt{}, false
 	}
-	off = int(pos) - 1
+	off := int(pos) - 1
 	if s.idx == 0 {
-		return art.Source, true, art.ModuleRecord != nil, off, true
+		return codeAt{text: art.Source, top: true, module: art.ModuleRecord != nil, strict: f.Strict, off: off}, true
 	}
 	start, found := sourceStart(art.Source, f.SourceText, off)
 	if !found {
 		// A CompileFunction body, whose function's text is V8's "function (params) {\n<source>\n}".
 		if i := strings.Index(f.SourceText, art.Source); i >= 0 {
-			return f.SourceText, false, false, off + i, true
+			return codeAt{text: f.SourceText, strict: f.Strict, off: off + i}, true
 		}
-		return "", false, false, 0, false
+		return codeAt{}, false
 	}
-	return f.SourceText, false, false, off - start, true
+	return codeAt{text: f.SourceText, strict: f.Strict, off: off - start}, true
+}
+
+// codeAt is the code a site is in as callsite reads it: the text of its function, or of its unit's
+// top-level code when top (a module's when module), whether that is strict mode code, and the offset
+// of the site's position in it.
+type codeAt struct {
+	text                string
+	top, module, strict bool
+	off                 int
 }
 
 // siteOnTop is s with the running frame's instruction in place of top, or no instruction if there is
