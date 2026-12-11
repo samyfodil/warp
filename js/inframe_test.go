@@ -7,6 +7,9 @@ import (
 
 // A host frame shows in a trace above the JS frames that were running when InFrame began and below
 // the JS frames entered inside it; a CallSite answers its name and script.
+//
+// Ablate: leave out the pending host call's segment from PushHostFrame's level (the host function's
+// frame goes under its caller).
 func TestInFrame(t *testing.T) {
 	r := newRT(t)
 	if _, err := r.RunString(`
@@ -67,6 +70,30 @@ func TestInFrame(t *testing.T) {
 
 	if s := call("inner"); strings.Contains(s, "outer") || strings.Contains(s, "middle") {
 		t.Errorf("host frames outlived InFrame:\n%s", s)
+	}
+
+	// A host function JS calls: its frame sits above its JS caller also when nothing in it calls
+	// into JS before the trace is taken.
+	host, err := r.NewFunction("host", func(FunctionCall) (Value, error) {
+		var e Value
+		err := r.InFrame(outer, Value{}, func() (err error) {
+			e, err = r.NewError("Error", "go")
+			return err
+		})
+		return e, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Set("host", host); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.RunString(`function caller() { return host().stack; } caller()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(v.String(), "\n"); len(lines) < 3 || lines[1] != "    at outer (node:internal/x)" || !strings.HasPrefix(lines[2], "    at caller (") {
+		t.Errorf("stack of an error made in a host function's frame =\n%s", v.String())
 	}
 }
 
