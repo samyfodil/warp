@@ -26,7 +26,7 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 		self.next()
 		name := parsedLiteral.String()
 		self.fniPush(name, fniVariable)
-		return &ast.Ident{Name: name}
+		return &ast.Ident{Name: name, Pos: ast.Pos(idx)}
 	case token.NULL:
 		self.next()
 		return &ast.NullLit{}
@@ -96,7 +96,7 @@ func (self *_parser) parsePrimaryExpression() ast.Expr {
 		self.next()
 		name := parsedLiteral.String()
 		self.fniPush(name, fniVariable)
-		return &ast.Ident{Name: name}
+		return &ast.Ident{Name: name, Pos: ast.Pos(idx)}
 	}
 
 	self.errorUnexpectedToken(self.token)
@@ -496,20 +496,19 @@ func (self *_parser) parseUnaryExpression() ast.Expr {
 	case token.PLUS, token.MINUS, token.NOT, token.BITWISE_NOT:
 		fallthrough
 	case token.DELETE, token.VOID, token.TYPEOF:
-		tkn := self.token
+		tkn, opIdx := self.token, self.idx
 		self.next()
 		if tkn == token.NOT {
 			self.fniNot()
 		}
 		operand := self.parseUnaryExpression()
 		if tkn == token.DELETE {
-			if pm, isPriv := operand.(*ast.PrivateMemberExpr); isPriv {
+			if _, isPriv := operand.(*ast.PrivateMemberExpr); isPriv {
 				self.error(self.idx, "Delete of a private member is not allowed")
-				_ = pm
 				return &ast.InvalidExpr{}
 			}
 		}
-		return &ast.UnaryExpr{Op: tkn.String(), X: operand}
+		return &ast.UnaryExpr{Op: tkn.String(), X: operand, Pos: ast.Pos(opIdx)}
 	case token.AWAIT:
 		if self.scope.allowAwait {
 			idx := self.idx
@@ -539,9 +538,10 @@ func (self *_parser) parseExponentiationExpression() ast.Expr {
 			}
 		}
 		for {
+			opIdx := self.idx
 			self.next()
 			right := self.parseExponentiationExpression()
-			left = &ast.BinaryExpr{Op: token.EXPONENT.String(), Left: left, Right: right}
+			left = &ast.BinaryExpr{Op: token.EXPONENT.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
 			if self.token != token.EXPONENT {
 				break
 			}
@@ -572,10 +572,10 @@ func (self *_parser) climbBinary(left ast.Expr, minPrec int) ast.Expr {
 		if !ok || prec < minPrec {
 			return left
 		}
-		tkn := self.token
+		tkn, opIdx := self.token, self.idx
 		self.next()
 		right := self.climbBinary(self.parseExponentiationExpression(), prec+1)
-		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
 	}
 }
 
@@ -611,25 +611,20 @@ func (self *_parser) parseRelationalExpression() ast.Expr {
 	self.scope.allowIn = true
 	for {
 		switch self.token {
-		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
-			tkn := self.token
+		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL, token.INSTANCEOF:
+			tkn, opIdx := self.token, self.idx
 			self.next()
 			right := self.parseShiftExpression()
-			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
-		case token.INSTANCEOF:
-			tkn := self.token
-			self.next()
-			right := self.parseShiftExpression()
-			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
 		case token.IN:
 			if !allowIn {
 				self.scope.allowIn = allowIn
 				return left
 			}
-			tkn := self.token
+			tkn, opIdx := self.token, self.idx
 			self.next()
 			right := self.parseShiftExpression()
-			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+			left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
 		default:
 			self.scope.allowIn = allowIn
 			return left
@@ -660,10 +655,10 @@ func (self *_parser) climbEqualityBitwise(left ast.Expr, minPrec int) ast.Expr {
 		if !ok || prec < minPrec {
 			return left
 		}
-		tkn := self.token
+		tkn, opIdx := self.token, self.idx
 		self.next()
 		right := self.climbEqualityBitwise(self.parseRelationalExpression(), prec+1)
-		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right}
+		left = &ast.BinaryExpr{Op: tkn.String(), Left: left, Right: right, Pos: ast.Pos(opIdx)}
 	}
 }
 
@@ -909,7 +904,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 				return &ast.AssignExpr{Name: l.Name, Value: val, LHSParen: parenthesis}
 			case *ast.MemberExpr:
 				val := self.parseAssignedValue()
-				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
+				return &ast.MemberAssignExpr{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val, Pos: ast.Pos(idx)}
 			case *ast.SuperMemberExpr:
 				val := self.parseAssignedValue()
 				return &ast.SuperMemberAssign{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Value: val}
@@ -952,7 +947,7 @@ func (self *_parser) parseAssignment(inState bool) ast.Expr {
 			read := &ast.Ident{Name: l.Name}
 			return &ast.AssignExpr{Name: l.Name, CompoundRead: read, Value: &ast.BinaryExpr{Op: op, Left: read, Right: rhs}}
 		case *ast.MemberExpr:
-			return &ast.CompoundMemberAssign{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs}
+			return &ast.CompoundMemberAssign{Obj: l.Obj, Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs, Pos: ast.Pos(idx)}
 		case *ast.SuperMemberExpr:
 			return &ast.SuperMemberCompound{Key: l.Key, KeyExpr: l.KeyExpr, Computed: l.Computed, Op: op, Logical: logical, Value: rhs}
 		case *ast.PrivateMemberExpr:
@@ -1061,9 +1056,21 @@ func keyedProperty(k objKey, kind string, value ast.Expr) ast.Property {
 func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 	if self.token == token.ELLIPSIS {
 		self.next()
-		return ast.Property{Spread: true, Value: self.parseAssignmentExpression()}, true
+		start := self.idx
+		v := self.parseAssignmentExpression()
+		return ast.Property{Spread: true, Value: v, ValuePos: self.v8Pos(v, start)}, true
 	}
 	keyStart := self.idx
+	p, ok := self.parseObjectPropertyAt(keyStart)
+	if ok && p.ValuePos == 0 {
+		p.ValuePos = ast.Pos(keyStart)
+	}
+	return p, ok
+}
+
+// parseObjectPropertyAt is parseObjectProperty for an entry other than a spread, starting at keyStart.
+// It sets ValuePos only for the colon form: every other value is at the property's start.
+func (self *_parser) parseObjectPropertyAt(keyStart file.Idx) (ast.Property, bool) {
 	generator := false
 	if self.token == token.MULTIPLY {
 		generator = true
@@ -1098,7 +1105,7 @@ func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 				name := k.parsedLiteral.String()
 				self.fniPushProp(k)
 				self.fniPush(name, fniVariable)
-				var val ast.Expr = &ast.Ident{Name: name}
+				var val ast.Expr = &ast.Ident{Name: name, Pos: ast.Pos(keyStart)}
 				if self.token == token.ASSIGN {
 					// CoverInitializedName: a SyntaxError as a plain value, valid only when this whole
 					// literal is reinterpreted as an assignment pattern (parseAssignmentExpression's
@@ -1139,8 +1146,10 @@ func (self *_parser) parseObjectProperty() (ast.Property, bool) {
 	}
 	self.fniPushProp(k)
 	self.expect(token.COLON)
+	start := self.idx
 	v := self.parseAssignmentExpression()
 	p := keyedProperty(k, "", v)
+	p.ValuePos = self.v8Pos(v, start)
 	// Only the colon form sets [[Prototype]]; a method named __proto__ is an own property.
 	p.ProtoSetter = !k.computed && k.key == "__proto__"
 	return p, true

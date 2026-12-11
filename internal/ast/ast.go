@@ -201,6 +201,7 @@ type CompoundMemberAssign struct {
 	Op       string
 	Logical  bool
 	Value    Expr
+	Pos      Pos // the operator's: where the store reports
 }
 
 // DestructureAssign is a destructuring assignment to existing bindings: `[a, b] = v` or
@@ -367,8 +368,9 @@ type CallExpr struct {
 
 // UnaryExpr is a prefix unary operation: "-", "+", "!", "typeof", or "void".
 type UnaryExpr struct {
-	Op string
-	X  Expr
+	Op  string
+	X   Expr
+	Pos Pos // the operator's
 }
 
 // TemplateToStringOp is a sentinel UnaryExpr.Op meaning "ToString(X) with the string hint", wrapping
@@ -469,6 +471,9 @@ type Property struct {
 	Kind        string // "" for a data property, "get" or "set" for an accessor
 	Spread      bool   // `...Value`: copy Value's own enumerable properties into the object
 	ProtoSetter bool   // the `__proto__: value` colon form — sets [[Prototype]], not an own property
+	// ValuePos is the value's position, V8's for it (a method's is the property's start); 0 for one
+	// the parser wrote.
+	ValuePos Pos
 	// KeyLegacyOctal marks a non-computed numeric key written as a LegacyOctalIntegerLiteral
 	// (`{017: 1}`) or NonOctalDecimalIntegerLiteral (`{08: 1}`): a strict-mode Syntax Error
 	// (12.9.3.1). Key holds only the canonical string, so the spelling is recorded here.
@@ -520,6 +525,7 @@ type MemberAssignExpr struct {
 	// Define makes this a DefineField (CreateDataPropertyOrThrow) instead of [[Set]], for a public
 	// class field: inherited setters and non-writable shadowed properties are bypassed.
 	Define bool
+	Pos    Pos // the '=''s: where the store reports
 }
 
 // ClassMethod is one method of a class (prototype or static).
@@ -854,6 +860,7 @@ type NullLit struct{}
 // Ident is an identifier reference.
 type Ident struct {
 	Name string
+	Pos  Pos // where it is read; 0 for one the parser wrote
 }
 
 // BinaryExpr is a binary operation. Op is the operator text ("+", "-", "*", ...).
@@ -861,6 +868,7 @@ type BinaryExpr struct {
 	Op    string
 	Left  Expr
 	Right Expr
+	Pos   Pos // the operator's; 0 for one the parser wrote (a template's joins, a compound assignment's)
 }
 
 func (*Program) aNode()              {}

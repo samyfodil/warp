@@ -1,0 +1,146 @@
+add: at Object.valueOf 16:33 < at add 18:33
+addStr: at Object.valueOf 16:33 < at addStr 19:53
+sub: at Object.valueOf 16:33 < at sub 20:33
+lt: at Object.valueOf 16:33 < at lt 21:34
+eq: at Object.valueOf 16:33 < at eq 22:34
+neq: at Object.valueOf 16:33 < at neq 23:36
+neg: at Object.valueOf 16:33 < at neg 24:31
+plus: at Object.valueOf 16:33 < at plus 25:32
+bitNot: at Object.valueOf 16:33 < at bitNot 26:34
+pow: at Object.valueOf 16:33 < at pow 27:34
+shl: at Object.valueOf 16:33 < at shl 28:33
+inc: at Object.valueOf 16:33 < at inc 29:37
+preInc: at Object.valueOf 16:33 < at preInc 30:40
+nested: at Object.valueOf 16:33 < at nested 31:40
+nestedLeft: at Object.valueOf 16:33 < at nestedLeft 32:42
+multiLine: at Object.valueOf 16:33 < at multiLine 36:7
+instOf: at [Symbol.hasInstance] 40:82 < at instOf 40:38
+inOp: at Object.toString 16:71 < at inOp 41:37
+addAssign: at Object.valueOf 16:33 < at addAssign 42:46
+compoundSpaced: at Object.valueOf 16:33 < at compoundSpaced 43:57
+compoundMember: at Object.valueOf 16:33 < at compoundMember 44:65
+compoundParen: at Object.valueOf 16:33 < at compoundParen 45:53
+compoundExpr: at Object.valueOf 16:33 < at compoundExpr 46:51
+namedSet: at set x 17:35 < at namedSet 47:40
+keyedSet: at set x 17:35 < at keyedSet 48:43
+key: at Object.toString 16:71 < at key 49:46
+keySet: at Object.toString 16:71 < at keySet 50:49
+tmplVar: at Object.toString 16:71 < at tmplVar 51:54
+tmplAfterCall: at Object.toString 16:71 < at tmplAfterCall 52:73
+tmplMember: at Object.toString 16:71 < at tmplMember 53:66
+tmplTwo: at Object.toString 16:71 < at tmplTwo 54:44
+tmplConstLast: at Object.toString 16:71 < at tmplConstLast 55:49
+tmplLen: at Object.toString 16:71 < at tmplLen 56:43
+tmplLenSeg: at Object.toString 16:71 < at tmplLenSeg 57:57
+multiLineTmpl: at Object.toString 16:71 < at multiLineTmpl 61:7
+tmplToString: at Object.toString 65:65 < at tmplToString 65:46
+tmplCall: at f 66:39 < at tmplCall 66:75
+tmplValueOf: at [Symbol.toPrimitive] 67:76 < at tmplValueOf 67:45
+tagged: at tag 68:38 < at tagged 69:31
+taggedMulti: at tag 68:38 < at taggedMulti 71:13
+taggedArrow: at Object.valueOf 16:33 < at <anon>:74:53 < at taggedArrow 74:57
+objVar: at Object.toString 16:71 < at objVar 75:74
+objLitVar: at Object.toString 16:71 < at objLitVar 76:70
+objLitTail: at Object.toString 16:71 < at objLitTail 77:85
+objMethod: at Object.toString 78:61 < at objMethod 78:42
+objAsyncMethod: at Object.toString 79:81 < at objAsyncMethod 79:62
+objArrow: at Object.toString 80:72 < at objArrow 80:94
+objFnExpr: at Object.toString 81:72 < at objFnExpr 81:93
+objGetter: at Object.toString 82:84 < at objGetter 82:65
+objConstAfter: at objConstAfter 83:101
+objComputed: at objComputed 84:85
+objSpread: at Object.toString 85:66 < at objSpread 85:47
+objClass: at Object.toString 86:73 < at objClass 86:54
+parenStmt: at Object.valueOf 16:33 < at parenStmt 87:49
+cond: at Object.valueOf 16:33 < at cond 88:56
+ifCmp: at Object.valueOf 16:33 < at ifCmp 89:34
+whileCmp: at Object.valueOf 16:33 < at whileCmp 90:62
+forCmp: at Object.valueOf 16:33 < at forCmp 91:47
+concatCall: at Object.toString 16:71 < at String.concat < at concatCall 92:42
+stringCall: at Object.toString 16:71 < at String < at stringCall 93:38
+newM: at M.set 94:41 < at new Map < at new M 94:1 < at newM 95:25
+newM2: at M2.set 96:73 < at new Map < at new M2 96:42 < at newM2 97:26
+newS: at S.add 98:38 < at new Set < at new S 98:1 < at newS 99:25
+newK: at K.set 100:51 < at new Map < at new K 100:13 < at newK 101:25
+newF: at new F 103:58 < at newF 104:26
+newMArgs: at M.set 94:41 < at new Map < at new M 94:1 < at newMArgs 107:5
+spreadFinal: at get value 111:101 < at spreadFinal 114:32
+spreadNonFinal: at get value 111:101 < at spreadNonFinal 115:43
+spreadTwo: at get value 111:101 < at spreadTwo 116:43
+spreadNew: at get value 111:101 < at spreadNew 117:30
+spreadNewNonFinal: at get value 111:101 < at spreadNewNonFinal 118:51
+spreadSuper: at get value 111:101 < at new C0 119:94 < at spreadSuper 119:125
+spreadMethod: at get value 111:101 < at spreadMethod 120:57
+add: at Object.valueOf 16:33 < at add 18:33
+addStr: at Object.valueOf 16:33 < at addStr 19:53
+sub: at Object.valueOf 16:33 < at sub 20:33
+lt: at Object.valueOf 16:33 < at lt 21:34
+eq: at Object.valueOf 16:33 < at eq 22:34
+neq: at Object.valueOf 16:33 < at neq 23:36
+neg: at Object.valueOf 16:33 < at neg 24:31
+plus: at Object.valueOf 16:33 < at plus 25:32
+bitNot: at Object.valueOf 16:33 < at bitNot 26:34
+pow: at Object.valueOf 16:33 < at pow 27:34
+shl: at Object.valueOf 16:33 < at shl 28:33
+inc: at Object.valueOf 16:33 < at inc 29:37
+preInc: at Object.valueOf 16:33 < at preInc 30:40
+nested: at Object.valueOf 16:33 < at nested 31:40
+nestedLeft: at Object.valueOf 16:33 < at nestedLeft 32:42
+multiLine: at Object.valueOf 16:33 < at multiLine 36:7
+instOf: at [Symbol.hasInstance] 40:82 < at instOf 40:38
+inOp: at Object.toString 16:71 < at inOp 41:37
+addAssign: at Object.valueOf 16:33 < at addAssign 42:46
+compoundSpaced: at Object.valueOf 16:33 < at compoundSpaced 43:57
+compoundMember: at Object.valueOf 16:33 < at compoundMember 44:65
+compoundParen: at Object.valueOf 16:33 < at compoundParen 45:53
+compoundExpr: at Object.valueOf 16:33 < at compoundExpr 46:51
+namedSet: at set x 17:35 < at namedSet 47:40
+keyedSet: at set x 17:35 < at keyedSet 48:43
+key: at Object.toString 16:71 < at key 49:46
+keySet: at Object.toString 16:71 < at keySet 50:49
+tmplVar: at Object.toString 16:71 < at tmplVar 51:54
+tmplAfterCall: at Object.toString 16:71 < at tmplAfterCall 52:73
+tmplMember: at Object.toString 16:71 < at tmplMember 53:66
+tmplTwo: at Object.toString 16:71 < at tmplTwo 54:44
+tmplConstLast: at Object.toString 16:71 < at tmplConstLast 55:49
+tmplLen: at Object.toString 16:71 < at tmplLen 56:43
+tmplLenSeg: at Object.toString 16:71 < at tmplLenSeg 57:57
+multiLineTmpl: at Object.toString 16:71 < at multiLineTmpl 61:7
+tmplToString: at Object.toString 65:65 < at tmplToString 65:46
+tmplCall: at f 66:39 < at tmplCall 66:75
+tmplValueOf: at [Symbol.toPrimitive] 67:76 < at tmplValueOf 67:45
+tagged: at tag 68:38 < at tagged 69:31
+taggedMulti: at tag 68:38 < at taggedMulti 71:13
+taggedArrow: at Object.valueOf 16:33 < at <anon>:74:53 < at taggedArrow 74:57
+objVar: at Object.toString 16:71 < at objVar 75:74
+objLitVar: at Object.toString 16:71 < at objLitVar 76:70
+objLitTail: at Object.toString 16:71 < at objLitTail 77:85
+objMethod: at Object.toString 78:61 < at objMethod 78:42
+objAsyncMethod: at Object.toString 79:81 < at objAsyncMethod 79:62
+objArrow: at Object.toString 80:72 < at objArrow 80:94
+objFnExpr: at Object.toString 81:72 < at objFnExpr 81:93
+objGetter: at Object.toString 82:84 < at objGetter 82:65
+objConstAfter: at objConstAfter 83:101
+objComputed: at objComputed 84:85
+objSpread: at Object.toString 85:66 < at objSpread 85:47
+objClass: at Object.toString 86:73 < at objClass 86:54
+parenStmt: at Object.valueOf 16:33 < at parenStmt 87:49
+cond: at Object.valueOf 16:33 < at cond 88:56
+ifCmp: at Object.valueOf 16:33 < at ifCmp 89:34
+whileCmp: at Object.valueOf 16:33 < at whileCmp 90:62
+forCmp: at Object.valueOf 16:33 < at forCmp 91:47
+concatCall: at Object.toString 16:71 < at String.concat < at concatCall 92:42
+stringCall: at Object.toString 16:71 < at String < at stringCall 93:38
+newM: at M.set 94:41 < at new Map < at new M 94:1 < at newM 95:25
+newM2: at M2.set 96:73 < at new Map < at new M2 96:42 < at newM2 97:26
+newS: at S.add 98:38 < at new Set < at new S 98:1 < at newS 99:25
+newK: at K.set 100:51 < at new Map < at new K 100:13 < at newK 101:25
+newF: at new F 103:58 < at newF 104:26
+newMArgs: at M.set 94:41 < at new Map < at new M 94:1 < at newMArgs 107:5
+spreadFinal: at get value 111:101 < at spreadFinal 114:32
+spreadNonFinal: at get value 111:101 < at spreadNonFinal 115:43
+spreadTwo: at get value 111:101 < at spreadTwo 116:43
+spreadNew: at get value 111:101 < at spreadNew 117:30
+spreadNewNonFinal: at get value 111:101 < at spreadNewNonFinal 118:51
+spreadSuper: at get value 111:101 < at new C0 119:94 < at spreadSuper 119:125
+spreadMethod: at get value 111:101 < at spreadMethod 120:57

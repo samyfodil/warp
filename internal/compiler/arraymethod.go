@@ -712,6 +712,7 @@ func (fc *funcCompiler) compileTrailingSpreadCall(n *ast.CallExpr, base uint16) 
 		fc.compileExpr(a) // base+2 …
 	}
 	src := fc.compileExpr(n.Args[nfix].(*ast.SpreadExpr).X) // base+2+nfix: also element 0's slot
+	fc.markPos(fc.e.Len(), n.Pos)                           // V8 iterates the spread in the call, at its position
 	g := fc.pushTemp()
 	fc.e.Emit(bytecode.OpForOfFastGuard, g, src, 0)
 	jGeneral := fc.e.Emit(bytecode.OpJumpIfFalse, 0, g, 0)

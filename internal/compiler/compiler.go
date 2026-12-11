@@ -1212,6 +1212,7 @@ func (c *compiler) compileProgram(p *ast.Program) {
 	if c.evalEnv {
 		mainPrivateNames = c.visiblePrivateNames()
 	}
+	fc.flushPending()
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[0] = funcEntry{name: "<main>", numParams: 0, numRegs: fc.maxReg, code: fc.e.Code(), strict: c.strict, isAsync: tla, envRole: fc.envRole, envShapeIdx: evalLexShapeIdx, topLevelEval: fc.topLevelEval,
 		superPropOK: fc.superPropOK, superCallOK: fc.superCallOK, newTargetOK: fc.newTargetOK, argsForbidden: fc.argsForbidden, privateNames: mainPrivateNames,
@@ -2168,6 +2169,7 @@ func (c *compiler) compileFunc(name string, params []ast.Param, rest string, bod
 	fc.dropUnusedEnvSaves() // retract the speculative handler lexEnv saves if nothing ever moved the chain
 	fc.retractTDZLoads()
 	fc.keepUpvals()
+	fc.flushPending()
 	bytecode.Optimize(fc.e.Code(), nil)
 	c.funcs[idx] = funcEntry{
 		name: name, numParams: numParams, argCount: argCount, numRegs: fc.maxReg, code: fc.e.Code(),
@@ -2271,7 +2273,10 @@ func (fc *funcCompiler) compileTemplateConcat(chain ast.Expr) uint16 {
 		fc.c.bail("too many template literals")
 	}
 	base := fc.top
-	for _, sub := range subExprs { // each is a UnaryExpr{TemplateToStringOp}: compiles to a string
+	for i, sub := range subExprs { // each is a UnaryExpr{TemplateToStringOp}: compiles to a string
+		if len(segs[i]) > 0 {
+			fc.stmtTaken() // V8 loads the segment before the substitution
+		}
 		fc.compileExpr(sub) // → R[base], R[base+1], … (each leaves one temp on top)
 	}
 	// A=dst=base (folds the result over the first substitution), B=siteIdx, C=base (subs start). The op
@@ -2296,8 +2301,15 @@ func (fc *funcCompiler) compileTemplateLength(chain ast.Expr) uint16 {
 		segLen += len(s) // s is []uint16 (UTF-16 code units) → len is its .length contribution
 	}
 	acc := fc.pushTemp()
+	stmt := fc.stmtAt == fc.e.Len()+1
 	fc.emitLoadNumber(acc, float64(segLen))
-	for _, sub := range subExprs {
+	if stmt {
+		fc.stmtAt = fc.e.Len() + 1 // V8 has no sum to load: a statement position is still pending
+	}
+	for i, sub := range subExprs {
+		if len(segs[i]) > 0 {
+			fc.stmtTaken() // V8 loads the segment before the substitution
+		}
 		raw := sub.(*ast.UnaryExpr).X // unwrap the ToString wrapper → the RAW substitution value
 		rraw := fc.compileExpr(raw)   // evaluate sub's side effects HERE, in source order
 		rlen := fc.pushTemp()         // ToString(raw)'s side effects run at this OpToStringLength
@@ -3476,7 +3488,10 @@ func (c *compiler) collectDecls(body []ast.Stmt, fc *funcCompiler, funcsGlobal b
 // stack as it found it (so a caller tracking a completion value across statements is
 // undisturbed).
 func (fc *funcCompiler) compileStmt(s ast.Stmt) {
-	fc.markPos(fc.e.Len(), stmtPos(s)) // Len, not here(): here() bails on a size no jump needs yet
+	if p := stmtPos(s); p > 0 {
+		fc.markPos(fc.e.Len(), p) // Len, not here(): here() bails on a size no jump needs yet
+		fc.stmtAt = fc.e.Len() + 1
+	}
 	switch n := s.(type) {
 	case *ast.WithStmt:
 		// with (obj) body — obj lives in a stable register for the body's duration; bare identifiers
@@ -4856,6 +4871,13 @@ type funcCompiler struct {
 	mapHint map[string]bool
 	// positions is this function's pc→source-position side table (FuncProto.Positions; markPos).
 	positions []bytecode.PosEntry
+	// pending is an expression position not yet given to an instruction (pendPos), and the first
+	// instruction it may go to (pendAt); see expressionPos.
+	pendPos ast.Pos
+	pendAt  int
+	// stmtAt is 1 + the instruction a statement's position was marked on, while that instruction is not
+	// yet emitted; 0 otherwise. See expressionPos.
+	stmtAt int
 	// inlineRuns are the calls this function inlined (FuncProto.Inlines; inlinerun.go), and callPos the
 	// source position of the call expression compiling.
 	inlineRuns []bytecode.InlineRun
@@ -6741,8 +6763,10 @@ func (fc *funcCompiler) compileClass(ce *ast.ClassExpr, nameHint string) uint16 
 	case ce.HasCtor:
 		ctorParams, ctorBody = ce.CtorParams, ce.CtorBody
 	case derived:
-		ctorBody = []ast.Stmt{&ast.ExprStmt{X: &ast.SuperCallExpr{
-			Args: []ast.Expr{&ast.SpreadExpr{X: &ast.Ident{Name: "arguments"}}},
+		// V8's default constructor, its super call included, is at the class's position.
+		pos := fc.literalPos(ce)
+		ctorBody = []ast.Stmt{&ast.ExprStmt{Pos: pos, X: &ast.SuperCallExpr{
+			Args: []ast.Expr{&ast.SpreadExpr{X: &ast.Ident{Name: "arguments"}}}, Pos: pos,
 		}}}
 	}
 	// A constructor allows super.x (it has a [[HomeObject]]); a DERIVED constructor also allows super().
@@ -7982,7 +8006,9 @@ func (fc *funcCompiler) compileExpr(e ast.Expr) uint16 {
 // end mark that would cover them is left out.
 func (fc *funcCompiler) compileExprAt(e ast.Expr, pos ast.Pos, call bool) uint16 {
 	start := fc.e.Len()
-	fc.markPos(start, pos)
+	if fc.stmtAt != start+1 { // a statement's position, which the first instruction takes, wins (expressionPos)
+		fc.markPos(start, pos)
+	}
 	entry := fc.top
 	savedCall, runs := fc.callPos, len(fc.inlineRuns)
 	if call {
@@ -8088,6 +8114,14 @@ func (fc *funcCompiler) markPos(ip int, pos ast.Pos) {
 	if pos <= 0 {
 		return
 	}
+	if fc.pendPos != 0 && fc.pendAt <= ip {
+		fc.takePending(ip)
+	}
+	fc.putPos(ip, pos)
+}
+
+// putPos is markPos without the pending position.
+func (fc *funcCompiler) putPos(ip int, pos ast.Pos) {
 	t := fc.positions
 	for len(t) > 0 && int(t[len(t)-1].IP) > ip {
 		t = t[:len(t)-1]
@@ -8100,6 +8134,169 @@ func (fc *funcCompiler) markPos(ip int, pos ast.Pos) {
 		t = append(t, bytecode.PosEntry{IP: uint32(ip), Pos: uint32(pos)})
 	}
 	fc.positions = t
+}
+
+// expressionPos is V8's SetExpressionPosition: pos goes to the next instruction that can have an effect
+// (one not in effectFree), unless another position comes first. Loads and moves do not take it, so a
+// conversion with no position of its own (a template's ToString, a compound assignment's operation)
+// reports its operand's, and a pending position nothing takes is dropped. A statement's position, which
+// the first instruction after it takes whatever it is, wins over the expression positions set before
+// that: they are dropped.
+func (fc *funcCompiler) expressionPos(pos ast.Pos) {
+	if pos <= 0 || fc.stmtAt == fc.e.Len()+1 {
+		return
+	}
+	if fc.pendPos != 0 {
+		fc.takePending(fc.e.Len())
+	}
+	fc.pendPos, fc.pendAt = pos, fc.e.Len()
+}
+
+// readPos is expressionPos for a variable read. V8 emits a load for every read, which takes a pending
+// statement position, so the positions after it count even where the read here emits nothing.
+func (fc *funcCompiler) readPos(pos ast.Pos) {
+	fc.expressionPos(pos)
+	fc.stmtTaken()
+}
+
+// stmtTaken is where V8 emits an instruction (a load) that this compiler folds into another: it takes
+// a pending statement position all the same.
+func (fc *funcCompiler) stmtTaken() {
+	fc.stmtAt = 0
+}
+
+// takePending gives the pending position to the first instruction in [pendAt, end) that can have an
+// effect, if any, and clears it.
+func (fc *funcCompiler) takePending(end int) {
+	pos := fc.pendPos
+	fc.pendPos = 0
+	code := fc.e.Code()
+	for ip := fc.pendAt; ip < end; ip++ {
+		if !effectFree(bytecode.Op(code[ip*bytecode.InstrSize])) {
+			fc.putPos(ip, pos)
+			return
+		}
+	}
+}
+
+// literalPos is the position V8 gives a function or class literal (its FunctionLiteral or ClassLiteral
+// position): where its source text starts, a method's at its name. 0 for anything else.
+func (fc *funcCompiler) literalPos(e ast.Expr) ast.Pos {
+	var src string
+	switch n := e.(type) {
+	case *ast.FuncLit:
+		src = n.Source
+	case *ast.ClassExpr:
+		src = n.Source
+	default:
+		return 0
+	}
+	if off, ok := ast.TextOffset(fc.c.art.Source, src); ok {
+		return ast.Pos(off + 1)
+	}
+	return 0
+}
+
+// propValuePos gives an object literal's property value its position, as V8 does: each value from the
+// first computed key or spread on (dynamic), and before that each data value not in the literal's
+// boilerplate (compileTimeValue). `__proto__: null` has none.
+func (fc *funcCompiler) propValuePos(p ast.Property, dynamic bool) {
+	if p.ProtoSetter {
+		if _, ok := p.Value.(*ast.NullLit); ok {
+			return
+		}
+	} else if !dynamic && (p.Kind != "" || compileTimeValue(p.Value)) {
+		return
+	}
+	pos := fc.literalPos(p.Value)
+	if pos == 0 {
+		pos = p.ValuePos
+	}
+	fc.expressionPos(pos)
+}
+
+// compileTimeValue reports whether V8 builds e into an object literal's boilerplate instead of
+// computing it (Expression::IsCompileTimeValue): a literal, or an array or object literal of them only.
+func compileTimeValue(e ast.Expr) bool {
+	switch n := e.(type) {
+	case *ast.ArrayLit:
+		for _, el := range n.Elems {
+			if el != nil && !compileTimeValue(el) {
+				return false
+			}
+		}
+		return true
+	case *ast.ObjectLit:
+		for _, p := range n.Props {
+			if _, null := p.Value.(*ast.NullLit); p.ProtoSetter && null {
+				continue
+			}
+			if p.ProtoSetter || p.Computed || p.Spread || p.Kind != "" || !compileTimeValue(p.Value) {
+				return false
+			}
+		}
+		return true
+	}
+	return v8Literal(e)
+}
+
+// v8Literal reports whether V8's parser makes e a Literal: a number, string, boolean, null or BigInt,
+// with the unary operators it folds (! of a literal; + - ~ of a number).
+func v8Literal(e ast.Expr) bool {
+	switch n := e.(type) {
+	case *ast.NumberLit, *ast.StringLit, *ast.BoolLit, *ast.NullLit, *ast.BigIntLit:
+		return true
+	case *ast.UnaryExpr:
+		switch n.Op {
+		case "!":
+			return v8Literal(n.X)
+		case "+", "-", "~":
+			return v8NumberLiteral(n.X)
+		}
+	}
+	return false
+}
+
+func v8NumberLiteral(e ast.Expr) bool {
+	switch n := e.(type) {
+	case *ast.NumberLit:
+		return true
+	case *ast.UnaryExpr:
+		return (n.Op == "+" || n.Op == "-" || n.Op == "~") && v8NumberLiteral(n.X)
+	}
+	return false
+}
+
+// spreadArgPos is where a call's spread argument sp is iterated, as in V8: in the call, at callPos,
+// when sp is the only spread and the last argument (CallWithSpread); else at sp's own position, as V8
+// builds an array of the arguments.
+func spreadArgPos(args []ast.Expr, sp *ast.SpreadExpr, callPos ast.Pos) ast.Pos {
+	if trailingOnlySpread(args) {
+		return callPos
+	}
+	return sp.Pos
+}
+
+// flushPending gives a pending position its instruction at the end of the function's code.
+func (fc *funcCompiler) flushPending() {
+	if fc.pendPos != 0 {
+		fc.takePending(fc.e.Len())
+	}
+}
+
+// effectFree reports the instructions V8's counterparts of which take no expression position
+// (Bytecodes::IsWithoutExternalSideEffects): constant and register loads, moves and plain branches.
+func effectFree(op bytecode.Op) bool {
+	switch op {
+	case bytecode.OpNop, bytecode.OpLoadConst, bytecode.OpLoadWideConst, bytecode.OpLoadUndef, bytecode.OpLoadHole,
+		bytecode.OpLoadSmallInt, bytecode.OpLoadTDZ, bytecode.OpMov, bytecode.OpLoadThis, bytecode.OpLoadNewTarget,
+		bytecode.OpLoadFuncObj, bytecode.OpLoadUpvalBox, bytecode.OpLoadUpvals, bytecode.OpLoadClosureCtx,
+		bytecode.OpCopyCtx, bytecode.OpCtxParent, bytecode.OpGetBox, bytecode.OpGetUpval, bytecode.OpGetCtx,
+		bytecode.OpBoxLocal, bytecode.OpBoxLocals, bytecode.OpNullishTest,
+		bytecode.OpJump, bytecode.OpJumpIfTrue, bytecode.OpJumpIfFalse, bytecode.OpJumpIfNotNullish:
+		return true
+	}
+	return false
 }
 
 // markPoint gives the next instruction emitted the source position pos, the place a TypeError it
@@ -8215,6 +8412,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// global object, so its name rides the constant pool as a StringConst exactly like a
 		// property name — the constant index is the operand, and the runtime resolves it to a
 		// heap-string ref (which the native global scan loads via OpStrConst).
+		fc.readPos(n.Pos)
 		if v, isConst := fc.constIdent[n.Name]; isConst {
 			// Inside a constant-trip unroll this name denotes a literal, so emit the literal — through
 			// emitLoadNumber, i.e. BYTE-FOR-BYTE what `case *ast.NumberLit` above emits. That identity
@@ -8265,14 +8463,17 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		// with a spread, whose count is unknown), which sizes the object's cell.
 		r := fc.pushTemp()
 		fc.e.Emit(bytecode.OpNewObject, r, litPropCount(n.Props), 0)
+		dynamic := false
 		for _, p := range n.Props {
 			mark := fc.top
+			dynamic = dynamic || p.Computed || p.Spread
 			switch {
 			case p.ProtoSetter:
 				// `__proto__: value` (the colon DATA form): set the object's [[Prototype]] directly — an
 				// Object value sets it, null sets it to null, any other value is ignored — WITHOUT creating
 				// a property and WITHOUT going through %Object.prototype%'s __proto__ setter (which may be
 				// poisoned/deleted). Not Named-Evaluated (it is not a property definition).
+				fc.propValuePos(p, dynamic)
 				rv := fc.compileExpr(p.Value)
 				fc.e.Emit(bytecode.OpSetProtoObj, r, rv, 0)
 			case p.Kind == "get" || p.Kind == "set":
@@ -8285,6 +8486,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 					fc.e.Emit(bytecode.OpToPropertyKey, rkey, rkey, 0) // ToPropertyKey ONCE (for the name + install)
 					fc.c.nextNoPrototype = true                        // a getter/setter has no own .prototype
 					fc.c.nextSuperPropOK = true                        // ... and a [[HomeObject]] → super.x is legal in it
+					fc.propValuePos(p, dynamic)
 					rf := fc.compileExpr(p.Value)
 					fc.e.Emit(bytecode.OpSetHome, rf, r, 0)               // accessor's [[HomeObject]] = the object literal (super.x)
 					op, prefix := bytecode.OpDefineGetterIndex, uint16(1) // "get "
@@ -8302,6 +8504,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 					op = bytecode.OpDefineSetter
 				}
 				var rfReg uint16
+				fc.propValuePos(p, dynamic)
 				if fn, ok := p.Value.(*ast.FuncLit); ok {
 					fc.c.nextNoPrototype = true // a getter/setter has no own .prototype
 					fc.c.nextSuperPropOK = true // ... and a [[HomeObject]] → super.x is legal in it
@@ -8313,6 +8516,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				fc.e.Emit(op, r, fc.c.propNameConst(p.Key), rfReg)
 			case p.Spread:
 				// { ...src }: copy src's own properties into r at runtime.
+				fc.propValuePos(p, dynamic)
 				rsrc := fc.compileExpr(p.Value)
 				fc.e.Emit(bytecode.OpSpread, r, rsrc, 0)
 			case p.Computed:
@@ -8321,6 +8525,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				// Named-Evaluation .name (anonymous values) and the install.
 				rkey := fc.compileExpr(p.KeyExpr)
 				fc.e.Emit(bytecode.OpToPropertyKey, rkey, rkey, 0)
+				fc.propValuePos(p, dynamic)
 				rv := fc.compileExpr(p.Value)
 				if fn, ok := p.Value.(*ast.FuncLit); ok && fn.IsMethod {
 					fc.e.Emit(bytecode.OpSetHome, rv, r, 0) // a concise method's [[HomeObject]] = the object literal
@@ -8336,6 +8541,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				// via CreateDataProperty, so it does not set the prototype.
 				rkey := fc.pushTemp()
 				fc.loadName(rkey, p.Key)
+				fc.propValuePos(p, dynamic)
 				rv := fc.compileNamedExpr(p.Value, p.Key)
 				fc.e.Emit(bytecode.OpDefineIndex, r, rkey, rv)
 			default:
@@ -8343,6 +8549,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 				// CreateDataProperty (OpDefineProp, NOT [[Set]]/OpSetProp) — PropertyDefinitionEvaluation, so
 				// an inherited read-only or accessor "k" on the prototype neither blocks the definition nor
 				// fires a setter. Same operands as OpSetProp; on a fresh object the native path is identical.
+				fc.propValuePos(p, dynamic)
 				rv, ok := fc.forwardableSlot(p.Value) // a plain local value is read in place
 				if !ok {
 					rv = fc.compileNamedExpr(p.Value, p.Key) // { m: function(){} } → m.name === "m"
@@ -8571,6 +8778,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpGetProp, rcur, robj, fc.c.propNameConst(n.Key))
 		}
 		store := func(src uint16) {
+			fc.expressionPos(n.Pos)
 			if n.Computed {
 				fc.e.Emit(bytecode.OpSetIndex, robj, rkey, src)
 			} else {
@@ -8951,7 +9159,9 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			for _, arg := range n.Args {
 				if sp, ok := arg.(*ast.SpreadExpr); ok {
 					rsrc := fc.compileExpr(sp.X)
+					restore := fc.markPoint(spreadArgPos(n.Args, sp, n.Pos))
 					fc.e.Emit(bytecode.OpAppendSpread, argsArr, rsrc, 0)
+					restore()
 				} else {
 					ra := fc.compileExpr(arg)
 					fc.e.Emit(bytecode.OpAppendElem, argsArr, ra, 0)
@@ -9016,7 +9226,10 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpNewArray, arr, arr, 0)
 			for _, arg := range n.Args {
 				if sp, ok := arg.(*ast.SpreadExpr); ok {
-					fc.e.Emit(bytecode.OpAppendSpread, arr, fc.compileExpr(sp.X), 0)
+					rsrc := fc.compileExpr(sp.X)
+					restore := fc.markPoint(spreadArgPos(n.Args, sp, n.Pos))
+					fc.e.Emit(bytecode.OpAppendSpread, arr, rsrc, 0)
+					restore()
 				} else {
 					fc.e.Emit(bytecode.OpAppendElem, arr, fc.compileExpr(arg), 0)
 				}
@@ -9384,7 +9597,10 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.e.Emit(bytecode.OpNewArray, argsArr, argsArr, 0)
 			for _, arg := range n.Args {
 				if sp, ok := arg.(*ast.SpreadExpr); ok {
-					fc.e.Emit(bytecode.OpAppendSpread, argsArr, fc.compileExpr(sp.X), 0)
+					rsrc := fc.compileExpr(sp.X)
+					restore := fc.markPoint(spreadArgPos(n.Args, sp, n.Pos))
+					fc.e.Emit(bytecode.OpAppendSpread, argsArr, rsrc, 0)
+					restore()
 				} else {
 					fc.e.Emit(bytecode.OpAppendElem, argsArr, fc.compileExpr(arg), 0)
 				}
@@ -9631,9 +9847,15 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			fc.loadConst(r, value.Bool(t))
 			return r
 		}
+		// V8 gives + - ~ their operator's position (VisitUnaryOperation); typeof, !, void and delete none.
+		opPos := ast.Pos(0)
+		if n.Op == "+" || n.Op == "-" || n.Op == "~" {
+			opPos = n.Pos
+		}
 		if op, ok := unaryOp(n.Op); ok && op != bytecode.OpTypeof {
 			if s, ok := fc.forwardableSlot(n.X); ok {
 				r := fc.pushTemp()
+				fc.expressionPos(opPos)
 				fc.e.Emit(op, r, s, 0)
 				return r
 			}
@@ -9653,6 +9875,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 			// resolve `typeof x` to a constant name; the VM path uses its own cache.
 			fc.c.internTypeNames()
 		}
+		fc.expressionPos(opPos)
 		fc.e.Emit(op, r, r, 0)
 		return r
 
@@ -9716,6 +9939,7 @@ func (fc *funcCompiler) compileExprNode(e ast.Expr) uint16 {
 		if fc.top == mark {
 			dst = fc.pushTemp()
 		}
+		fc.expressionPos(n.Pos)
 		fc.e.Emit(op, dst, ra, rb)
 		fc.popTo(dst + 1) // drop any second operand temp; the result stays in dst
 		return dst
@@ -9890,6 +10114,7 @@ func (fc *funcCompiler) compileMemberAssign(n *ast.MemberAssignExpr, discard boo
 		fc.notePropFunc(n.Key, n.Value)
 		rkey = fc.c.propNameConst(n.Key)
 	}
+	fc.expressionPos(n.Pos)
 	fc.e.Emit(op, robj, rkey, rv)
 	if discard {
 		fc.popTo(base)
@@ -9936,6 +10161,7 @@ func (fc *funcCompiler) forwardableSlot(e ast.Expr) (uint16, bool) {
 	if !ok || fc.captured[slot] {
 		return 0, false
 	}
+	fc.readPos(id.Pos)
 	if fc.lexical[id.Name] && fc.inTDZ(slot) { // proven-initialized slots (a for-in/for-of loop var in its body) skip the redundant dead-zone check
 		fc.e.Emit(bytecode.OpCheckTDZ, slot, fc.c.propNameConst(id.Name), 0)
 	}
@@ -10074,6 +10300,7 @@ func (fc *funcCompiler) emitBranch(cond ast.Expr, popBase uint16, onTrue bool, j
 		if fused {
 			ra := fc.compileBinOperand(n.Left, n.Right) // plain local slots read in place (no Mov)
 			rb := fc.compileBinOperand(n.Right, nil)
+			fc.expressionPos(n.Pos)
 			jumps = append(jumps, fc.e.Emit(op, 0, ra, rb))
 			fc.popTo(popBase)
 			return jumps
