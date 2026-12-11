@@ -316,6 +316,7 @@ type YieldExpr struct {
 	Arg      Expr
 	Delegate bool
 	Pos      Pos
+	ArgPos   Pos // a yield*'s: V8's position of Arg, where its iteration fails
 }
 
 // RegExpLit is a regular-expression literal `/Pattern/Flags`.
@@ -412,10 +413,16 @@ type ForStmt struct {
 }
 
 // BreakStmt is `break` or `break label`. Label is "" when unlabeled.
-type BreakStmt struct{ Label string }
+type BreakStmt struct {
+	Label string
+	Pos   Pos
+}
 
 // ContinueStmt is `continue` or `continue label`. Label is "" when unlabeled.
-type ContinueStmt struct{ Label string }
+type ContinueStmt struct {
+	Label string
+	Pos   Pos
+}
 
 // LabeledStmt is `Label: Body`. A labeled loop can be targeted by `continue Label`; any
 // labeled statement can be exited by `break Label`.

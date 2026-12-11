@@ -979,11 +979,15 @@ func (self *_parser) parseYieldExpression() ast.Expr {
 	}
 	if !self.implicitSemicolon && self.token != token.SEMICOLON && self.token != token.RIGHT_BRACE && self.token != token.EOF {
 		state := self.mark(nil)
+		argIdx := self.idx
 		arg := self.parseAssignmentExpression()
 		if _, bad := arg.(*ast.InvalidExpr); bad {
 			self.restore(state)
 		} else {
 			y.Arg = arg
+			if y.Delegate {
+				y.ArgPos = self.v8Pos(arg, argIdx)
+			}
 		}
 	}
 	return y

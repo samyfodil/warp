@@ -2752,9 +2752,10 @@ func (fc *funcCompiler) compileYieldStar(n *ast.YieldExpr) uint16 {
 
 	rsrc := fc.compileExpr(n.Arg) // base — also the yield* expression's result register
 	iter := fc.pushTemp()
-	restore := fc.markPoint(n.Pos)
+	// V8 gives the iteration no position of its own: getting the iterator and calling its methods
+	// fail at the operand's, so a call or a member access is where CallPrinter finds the yield*
+	// (YieldExpr.ArgPos), and anything else is at the statement.
 	fc.e.Emit(bytecode.OpGetIterator, iter, rsrc, getC)
-	restore()
 	// GetIterator caches [[NextMethod]] (fetched ONCE here): every inner step reuses it (a `next` getter
 	// must not re-run). throw/return are still fetched on demand. MUST be iter+1 (OpYieldStarResume reads it).
 	nextM := fc.pushTemp()
@@ -2781,6 +2782,8 @@ func (fc *funcCompiler) compileYieldStar(n *ast.YieldExpr) uint16 {
 	fc.e.PatchTarget(jNormal, fc.here())
 
 	if fc.asyncGen { // res = await inner result (an async iterator's next/throw/return returns a promise)
+		// V8 awaits at the yield*, and the result check after the await fails there.
+		fc.markPos(fc.e.Len(), n.Pos)
 		fc.e.Emit(bytecode.OpYield, res, res, 1)
 		// One instruction covers all three resumption arms because one OpYield does: yieldStarResume
 		// returns status 0 for next/throw/return alike, and each arm's spec text pairs the Await with the
@@ -4290,14 +4293,13 @@ func (fc *funcCompiler) compileStmt(s ast.Stmt) {
 		restoreEach()
 		if n.Await { // rec = await iter.next() — unwraps an async iterator's promise (no-op for a sync one)
 			awaited := fc.pushTemp()
-			restoreAwait := fc.markPoint(n.EachPos) // where V8 puts the frame parked on it
+			restoreAwait := fc.markPoint(n.EachPos) // where V8 puts the frame parked on it, and fails the test
 			fc.e.Emit(bytecode.OpYield, awaited, result, 1)
-			restoreAwait()
-			// Step 7.c re-tests the SETTLED value. OpIterNext already ran the same test, but on what
-			// next() returned — a promise, which is an Object — so `next: async () => 5` sailed through
-			// it. Reading done/value off the primitive 5 then gave undefined, undefined is falsy, and the
-			// loop re-entered next() forever until mem hit its cap and killed the VM (no catchable error).
+			// Step 7.c tests the SETTLED value, and only it: next() returning a non-object fails after
+			// the await, with the frame resumed. Without the test, `next: async () => 5` read
+			// done/value off the primitive 5 as undefined and re-entered next() forever.
 			fc.e.Emit(bytecode.OpIterResultCheck, awaited, 0, 0)
+			restoreAwait()
 			result = awaited
 		}
 		rdone := fc.pushTemp()
@@ -7542,9 +7544,8 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 			if isMemberTargetPat(el.Pat) {
 				ref := fc.evalMemberTargetRef(el.Pat)
 				val := fc.pushTemp()
-				restoreEl := fc.markPoint(el.Pos)
+				fc.markPos(fc.e.Len(), el.Pos)
 				fc.e.Emit(bytecode.OpIterStep, val, iter, done)
-				restoreEl()
 				fc.applyDefault(val, el.Default, "")
 				fc.storeAssignTargetRef(ref, val)
 				fc.popTo(elMark)
@@ -7562,9 +7563,10 @@ func (fc *funcCompiler) bindPattern(pat ast.Pat, src uint16, decl bool) {
 				envRef, envRouted = fc.envLeafRef(identTarget.Name) // before the step, as withLeafRef
 			}
 			val := fc.pushTemp()
-			restoreEl := fc.markPoint(el.Pos)
+			// V8 steps at the element and leaves the position there: what follows, the close too, fails
+			// at the last element stepped.
+			fc.markPos(fc.e.Len(), el.Pos)
 			fc.e.Emit(bytecode.OpIterStep, val, iter, done) // val = next value (or undefined if done); updates done
-			restoreEl()
 			if el.Pat == nil {
 				fc.popTo(elMark) // elision: the step advanced the iterator; nothing to bind
 				continue
@@ -8190,6 +8192,10 @@ func stmtPos(s ast.Stmt) ast.Pos {
 	case *ast.ForInStmt:
 		return n.Pos
 	case *ast.SwitchStmt:
+		return n.Pos
+	case *ast.BreakStmt:
+		return n.Pos
+	case *ast.ContinueStmt:
 		return n.Pos
 	}
 	return 0

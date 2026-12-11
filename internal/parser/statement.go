@@ -1343,7 +1343,7 @@ func (self *_parser) parseBreakStatement() ast.Stmt {
 			self.nextStatement()
 			return &ast.InvalidStmt{}
 		}
-		return &ast.BreakStmt{}
+		return &ast.BreakStmt{Pos: ast.Pos(idx)}
 	}
 
 	self.tokenToBindingId()
@@ -1354,7 +1354,7 @@ func (self *_parser) parseBreakStatement() ast.Stmt {
 			return &ast.InvalidStmt{}
 		}
 		self.semicolon()
-		return &ast.BreakStmt{Label: name}
+		return &ast.BreakStmt{Label: name, Pos: ast.Pos(idx)}
 	}
 
 	self.expect(token.IDENTIFIER)
@@ -1378,7 +1378,7 @@ func (self *_parser) parseContinueStatement() ast.Stmt {
 			self.nextStatement()
 			return &ast.InvalidStmt{}
 		}
-		return &ast.ContinueStmt{}
+		return &ast.ContinueStmt{Pos: ast.Pos(idx)}
 	}
 
 	self.tokenToBindingId()
@@ -1394,7 +1394,7 @@ func (self *_parser) parseContinueStatement() ast.Stmt {
 			return &ast.InvalidStmt{}
 		}
 		self.semicolon()
-		return &ast.ContinueStmt{Label: name}
+		return &ast.ContinueStmt{Label: name, Pos: ast.Pos(idx)}
 	}
 
 	self.expect(token.IDENTIFIER)

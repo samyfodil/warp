@@ -346,8 +346,8 @@ const (
 	// same test as the pre-await one every step already runs (vm.iterStep / OpYieldStarResume): those
 	// see what next() RETURNED, and an async next() returns a promise — an Object — so a settled
 	// primitive reaches `.done`/`.value` unvalidated, reads undefined off it, and the loop spins.
-	// A sync for-of's step is followed by one too: its OpIterNext tests what next() returned as well,
-	// but machine code's step is the call of next() alone, which this test completes.
+	// A sync for-of's step is followed by one too: OpIterNext is the call of next() alone, which this
+	// test completes.
 	OpIterResultCheck Op = 201 // A=awaited   TypeError unless R[A] is an Object
 
 	// UnassignedOp is the top of the opcode space, kept permanently free: no `ops` entry, no VM
