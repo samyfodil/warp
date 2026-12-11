@@ -12,6 +12,13 @@ func TestStackTrace(t *testing.T) { nodetest.Check(t, "testdata/stacktrace.js", 
 
 func TestReplacedErrorGlobals(t *testing.T) { nodetest.Check(t, "testdata/replaced_errors.js", nil) }
 
+// The library functions warp writes in Go show node's frames for them, at node's positions and with
+// their receivers: emit, processTicksAndRejections, runNextTicks, and the timers' JS called on process.
+//
+// Ablate: run emit's listener outside its InFrame (the emit lines lose their frame); RunCallbacks for
+// the ticks (every tick shows 85:11); call processTimers on undefined (process. goes from its frames).
+func TestInternalFrames(t *testing.T) { nodetest.Check(t, "testdata/internal_frames.js", nil) }
+
 // An unnamed function's frame shows the name V8's FuncNameInferrer gave it: what it was assigned or
 // passed to, as the parse that compiled it saw them, after the name of the function V8 compiled that
 // code as when that starts with an uppercase letter; none for a function V8 compiles eagerly, which

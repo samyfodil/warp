@@ -79,8 +79,7 @@ const {
   NumberIsNaN,
   NumberMIN_SAFE_INTEGER,
   ReflectApply,
-  Symbol,
-  SymbolFor,
+  Symbol, SymbolFor,
 } = primordials;
 
 const binding = internalBinding('timers');
@@ -118,10 +117,7 @@ const {
 const L = require('internal/linkedlist');
 const PriorityQueue = require('internal/priority_queue');
 
-// warp: util.inspect loads when a Timeout or Immediate is first inspected, not with the timers
-// (node has it in its startup snapshot); inspect.custom is the registered symbol it is.
-let inspect;
-const kInspectCustom = SymbolFor('nodejs.util.inspect.custom');
+let inspect; const kInspectCustom = SymbolFor('nodejs.util.inspect.custom'); // warp: util.inspect loads on a first inspection (node has it in its startup snapshot); the edits here keep node's lines, which traces show
 let debug = require('internal/util/debuglog').debuglog('timer', (fn) => {
   debug = fn;
 });
@@ -227,8 +223,7 @@ class Timeout {
 
   // Make sure the linked list only shows the minimal necessary information.
   [kInspectCustom](_, options) {
-    inspect ??= require('internal/util/inspect').inspect;
-    return inspect(this, {
+    return (inspect ??= require('internal/util/inspect').inspect)(this, {
       ...options,
       // Only inspect one level.
       depth: 0,
@@ -281,8 +276,7 @@ class TimersList {
 
   // Make sure the linked list only shows the minimal necessary information.
   [kInspectCustom](_, options) {
-    inspect ??= require('internal/util/inspect').inspect;
-    return inspect(this, {
+    return (inspect ??= require('internal/util/inspect').inspect)(this, {
       ...options,
       // Only inspect one level.
       depth: 0,

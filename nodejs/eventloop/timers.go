@@ -128,7 +128,7 @@ func (loop *EventLoop) installTimers() error {
 		return err
 	}
 	runNextTicks, err := vm.NewScopedFunction("runNextTicks", func(js.FunctionCall) (js.Value, error) {
-		return js.Value{}, loop.checkpoint()
+		return js.Value{}, loop.runNextTicks()
 	})
 	if err != nil {
 		return err
@@ -256,7 +256,8 @@ func (loop *EventLoop) runTimers() {
 }
 
 // runTimerHandle is the timer handle's callback, Environment::RunTimers: it calls
-// processTimers(now) until it returns without an exception, each one uncaught in its callback scope,
+// process.processTimers(now) (process the receiver, as node's C++ passes it, which a trace shows)
+// until it returns without an exception, each one uncaught in its callback scope,
 // and its result restarts the handle (the next expiry, which RunTimers takes as a whole number of
 // milliseconds, negative when no timer left is refed) or leaves it stopped (0). The scope closes
 // after that, and its close is a checkpoint.
@@ -270,13 +271,13 @@ func (loop *EventLoop) runTimerHandle() {
 		return
 	}
 	loop.HandleError(loop.CallbackScope(func() error {
-		next, err := loop.processTimers.Call(js.Value{}, now)
+		next, err := loop.processTimers.Call(loop.process, now)
 		for err != nil {
 			loop.uncaught(err) // TryCatchScope's verbose report, inside the scope
 			if loop.stopping() {
 				return nil
 			}
-			next, err = loop.processTimers.Call(js.Value{}, now)
+			next, err = loop.processTimers.Call(loop.process, now)
 		}
 		expiry, err := next.ToNumber()
 		if err != nil {
@@ -316,7 +317,7 @@ func (loop *EventLoop) runCheck() {
 	}
 	for {
 		loop.HandleError(loop.CallbackScope(func() error {
-			_, err := loop.processImmediate.Call(js.Value{})
+			_, err := loop.processImmediate.Call(loop.process)
 			return err
 		}))
 		if loop.info(loop.immediateInfo, kHasOutstanding) == 0 || loop.stopping() {

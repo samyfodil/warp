@@ -55,6 +55,9 @@ type mod struct {
 	// still the two.
 	initFn, fnCall, fnApply js.Value
 	null                    js.Value
+	// emitOne and emitEach are where node's emit calls a listener (lib/events.js): its one
+	// function, and each of an array of them.
+	emitOne, emitEach js.FrameSite
 	// argumentsOf is a strict function returning its arguments object, made when onceWrapper first
 	// passes its arguments to a listener's own apply.
 	argumentsOf js.Value
@@ -409,26 +412,29 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		}
 		return argsArr, nil
 	}
-	// apply is l.apply(this, args), named name in its TypeError: Function.prototype.apply as the
-	// module found it calls l with no array made.
-	apply := func(l js.Value, name string) error {
-		f, err := m.getk(l, m.k.apply)
-		if err != nil {
-			return err
-		}
+	// apply is l.apply(this, args) at site, named name in its TypeError: Function.prototype.apply as
+	// the module found it calls l with no array made.
+	apply := func(l js.Value, name string, site js.FrameSite) error {
 		var res js.Value
-		switch {
-		case !f.IsFunction():
-			return r.ThrowTypeError("%s.apply is not a function", name)
-		case l.IsFunction() && f.StrictEquals(m.fnApply):
-			res, err = l.Call(this, args...)
-		default:
-			a, aerr := array()
-			if aerr != nil {
-				return aerr
+		err := r.InFrame(site, this, func() error {
+			f, err := m.getk(l, m.k.apply)
+			if err != nil {
+				return err
 			}
-			res, err = f.Call(l, this, a)
-		}
+			switch {
+			case !f.IsFunction():
+				return r.ThrowTypeError("%s.apply is not a function", name)
+			case l.IsFunction() && f.StrictEquals(m.fnApply):
+				res, err = l.Call(this, args...)
+			default:
+				a, aerr := array()
+				if aerr != nil {
+					return aerr
+				}
+				res, err = f.Call(l, this, a)
+			}
+			return err
+		})
 		if err != nil || res.IsNullish() {
 			return err
 		}
@@ -439,7 +445,7 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		return m.addCatch(this, res, typ, a)
 	}
 	if handler.IsFunction() {
-		if err := apply(handler, "handler"); err != nil {
+		if err := apply(handler, "handler", m.emitOne); err != nil {
 			return js.Value{}, err
 		}
 		return r.Bool(true), nil
@@ -450,7 +456,7 @@ func (m *mod) emitImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, l := range listeners {
-		if err := apply(l, "listeners[i]"); err != nil {
+		if err := apply(l, "listeners[i]", m.emitEach); err != nil {
 			return js.Value{}, err
 		}
 	}

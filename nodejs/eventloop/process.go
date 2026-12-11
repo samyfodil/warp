@@ -81,6 +81,13 @@ func (loop *EventLoop) installNextTick() error {
 		return err
 	}
 	loop.ticks = ticks.Keep()
+	const taskQueues = "node:internal/process/task_queues"
+	site := func(line, column int) js.FrameSite {
+		return vm.FrameSite("processTicksAndRejections", taskQueues, line, column)
+	}
+	loop.tickSites = []js.FrameSite{site(85, 11), site(89, 21), site(90, 21), site(91, 21), site(92, 21), site(93, 22)}
+	loop.microtaskSite, loop.rejectionSite = site(105, 5), site(106, 32)
+	loop.nextTicksSites = [2]js.FrameSite{vm.FrameSite("runNextTicks", taskQueues, 65, 5), vm.FrameSite("runNextTicks", taskQueues, 69, 3)}
 	nextTick, err := vm.NewLentConstructor("nextTick", func(call js.FunctionCall) (js.Value, error) {
 		cb := call.Argument(0)
 		if err := nerrors.ValidateFunction(vm, cb, "callback"); err != nil {

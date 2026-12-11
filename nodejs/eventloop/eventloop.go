@@ -141,6 +141,12 @@ type EventLoop struct {
 	// The nextTick queue (a js callback queue) and process.nextTick, whose native builtin queues on
 	// it while the process is not exiting.
 	ticks, nextTick js.Value
+	// The calls processTicksAndRejections makes (lib/internal/process/task_queues.js): a tick's
+	// callback, by its count of arguments up to four and then any more; runMicrotasks;
+	// processPromiseRejections. And runNextTicks's: runMicrotasks, processTicksAndRejections.
+	tickSites                    []js.FrameSite
+	microtaskSite, rejectionSite js.FrameSite
+	nextTicksSites               [2]js.FrameSite
 	// queueMicrotask, whose native builtin queues a callable job (installQueueMicrotask).
 	queueMicrotask js.Value
 	errorToString  js.Value // %Error.prototype.toString%, for the fatal report
@@ -1071,7 +1077,15 @@ func (loop *EventLoop) deliverRejections() error {
 // checkpoint is what node runs when a callback scope closes (InternalCallbackScope::Close, and
 // runNextTicks between two timers or immediates): the microtasks when no tick is queued, and then,
 // when there are ticks or rejections to report, processTicksAndRejections.
-func (loop *EventLoop) checkpoint() error {
+func (loop *EventLoop) checkpoint() error { return loop.checkpointIn(false) }
+
+// runNextTicks is the checkpoint as JS calls it, in a frame of node's runNextTicks.
+func (loop *EventLoop) runNextTicks() error {
+	return loop.vm.InFrame(loop.nextTicksSites[0], js.Value{}, func() error { return loop.checkpointIn(true) })
+}
+
+// checkpointIn is checkpoint, inRunNextTicks when the newest host frame is runNextTicks's.
+func (loop *EventLoop) checkpointIn(inRunNextTicks bool) error {
 	if err := loop.deliverRejections(); err != nil {
 		return err
 	}
@@ -1083,31 +1097,35 @@ func (loop *EventLoop) checkpoint() error {
 	if !loop.vm.CallbacksQueued(loop.ticks) && !loop.hasRejectionToWarn {
 		return nil
 	}
-	for {
-		if err := loop.vm.RunCallbacks(loop.ticks); err != nil {
-			return err
-		}
-		if err := loop.runMicrotasks(); err != nil {
-			return err
-		}
-		if loop.vm.CallbacksQueued(loop.ticks) {
-			continue
-		}
-		var more bool
-		site := loop.vm.FrameSite("processTicksAndRejections", "node:internal/process/task_queues", 0, 0)
-		err := loop.vm.InFrame(site, js.Value{}, func() (err error) {
-			more, err = loop.processPromiseRejections()
-			return err
-		})
-		if err != nil {
-			return err
-		}
-		if !more {
-			break
-		}
+	this := loop.process // node's C++ calls processTicksAndRejections on process, runNextTicks plainly
+	if inRunNextTicks {
+		loop.vm.MoveFrame(loop.nextTicksSites[1])
+		this = js.Value{}
 	}
-	loop.hasRejectionToWarn = false
-	return nil
+	return loop.vm.InFrame(loop.tickSites[0], this, func() error {
+		for {
+			if err := loop.vm.RunCallbacksAt(loop.ticks, loop.tickSites); err != nil {
+				return err
+			}
+			loop.vm.MoveFrame(loop.microtaskSite)
+			if err := loop.runMicrotasks(); err != nil {
+				return err
+			}
+			if loop.vm.CallbacksQueued(loop.ticks) {
+				continue
+			}
+			loop.vm.MoveFrame(loop.rejectionSite)
+			more, err := loop.processPromiseRejections()
+			if err != nil {
+				return err
+			}
+			if !more {
+				break
+			}
+		}
+		loop.hasRejectionToWarn = false
+		return nil
+	})
 }
 
 // ── uncaught exceptions ──────────────────────────────────────────────────────────────────────────
