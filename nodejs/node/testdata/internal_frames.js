@@ -42,15 +42,16 @@ setTimeout(function t1() {
 setTimeout(function t2() {
   process.nextTick(() => at('tick between timers'));
 }, 1);
+// The immediates are queued by the last timer, after which they run, and the last of them leaves the
+// rejection: a top-level setImmediate races the timers.
 setTimeout(function t3() {
   e.emit('one');
+  setImmediate(() => {
+    at('immediate');
+    process.nextTick(() => at('tick between immediates'));
+  });
+  setImmediate(() => {
+    process.on('unhandledRejection', () => at('unhandled rejection'));
+    Promise.reject(new Error('r'));
+  });
 }, 1);
-setImmediate(() => {
-  at('immediate');
-  process.nextTick(() => at('tick between immediates'));
-});
-setImmediate(() => {});
-setTimeout(() => {
-  process.on('unhandledRejection', () => at('unhandled rejection'));
-  Promise.reject(new Error('r'));
-}, 5);
