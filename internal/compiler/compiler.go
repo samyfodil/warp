@@ -1010,6 +1010,17 @@ func (c *compiler) compileProgram(p *ast.Program) {
 		fc.captured[ntReg] = true
 		fc.e.Emit(bytecode.OpBoxLocal, ntReg, 0, 0)
 	}
+	// Indirect eval code keeps its top-level let/const/class, and in strict code its var and function
+	// names too, as <main> locals rather than globals. One a nested function captures is boxed here, as
+	// compileFunc's prologue boxes a function's captured locals; the box keeps the TDZ sentinel.
+	if c.evalCode && progNested {
+		for _, b := range fc.funcScopeBindings() {
+			if !fc.captured[b.slot] && fc.nameBoxed(b.name) {
+				fc.captured[b.slot] = true
+				fc.e.Emit(bytecode.OpBoxLocal, b.slot, 0, 0)
+			}
+		}
+	}
 
 	// A direct eval's top-level let/const/class are eval-scoped lexicals (boxed function-scope locals here).
 	// Box them and publish them into the eval's lexical Environment Record (a fresh declarative env the VM
