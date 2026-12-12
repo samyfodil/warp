@@ -24,6 +24,7 @@ type HostFunc func(args []Value, kwn []string, kwv []Value) (Value, error)
 
 type hostFunc struct {
 	fn   HostFunc
+	body any   // what SetHostBody gave it
 	self Value // the tuple the builtin is bound to: (slot, name, module)
 }
 
@@ -82,6 +83,59 @@ func (r *Runtime) hostFn(base unsafe.Pointer, callee Value) HostFunc {
 		return r.hostFuncs[slot].fn
 	}
 	return nil
+}
+
+// hostOf is hostFn's host function record, nil for a callee that is none.
+func (r *Runtime) hostOf(base unsafe.Pointer, callee Value) *hostFunc {
+	if callee.Kind != model.KMeth {
+		return nil
+	}
+	rec := unsafe.Add(base, uintptr(uint32(callee.Payload))+mem.CellHeaderSize+value.ElemSlotsOff)
+	self := *(*Value)(unsafe.Add(rec, 2*mem.SlotSize))
+	if *(*Value)(unsafe.Add(rec, mem.SlotSize)) != hostCallee() || self.Kind != model.KTuple {
+		return nil
+	}
+	if slot := *(*uint64)(unsafe.Add(base, uintptr(uint32(self.Payload))+mem.CellHeaderSize+value.ElemSlotsOff+8)); slot < uint64(len(r.hostFuncs)) {
+		return &r.hostFuncs[slot]
+	}
+	return nil
+}
+
+// SetHostBody gives host function f, which NewHostFunc made, a body for the embedding: what it calls
+// in place of a call of f through the runtime (HostBody).
+func (r *Runtime) SetHostBody(f Value, body any) {
+	if h := r.hostOf(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())), f); h != nil {
+		h.body = body
+	}
+}
+
+// HostBody is the body SetHostBody gave callee, nil when callee is no host function or has none. A
+// call of callee the embedding makes itself is bracketed by EnterHostCall and EndHostCall, as the
+// runtime's call of a host function is, CPython's vectorcall of a builtin's C function.
+func (r *Runtime) HostBody(callee Value) any {
+	if h := r.hostOf(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())), callee); h != nil && h.fn != nil {
+		return h.body
+	}
+	return nil
+}
+
+// EnterHostCall is what a call of a host function does before its body: the interrupt and thread
+// switch checks, and the mark EndHostCall lets go of the body's roots to.
+func (r *Runtime) EnterHostCall() (mark int, err error) {
+	if r.m.InterruptRequested() {
+		return 0, ErrInterrupted
+	}
+	if err := r.switchPoint(); err != nil {
+		return 0, err
+	}
+	return len(r.roots), nil
+}
+
+// EndHostCall lets go of what the body of a host call held past mark.
+func (r *Runtime) EndHostCall(mark int) {
+	if len(r.roots) != mark {
+		r.dropRoots(mark)
+	}
 }
 
 // hostFuncOf is the bound host function m is, ok false for any other value.
