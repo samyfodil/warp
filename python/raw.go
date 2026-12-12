@@ -201,7 +201,7 @@ func (rt *Runtime) newRawFunc(name string, mod pyrt.Value, fn RawFunc) (pyrt.Val
 	if name == "" {
 		name = "<go function>"
 	}
-	return rt.r.NewHostFunc(name, mod, func(args []pyrt.Value, kwn []string, kwv []pyrt.Value) (pyrt.Value, error) {
+	f, err := rt.r.NewHostFunc(name, mod, func(args []pyrt.Value, kwn []string, kwv []pyrt.Value) (pyrt.Value, error) {
 		c := RawCall{rt: rt, args: args}
 		if len(kwn) > 0 {
 			c.kw = &rawKeywords{kwn, kwv}
@@ -212,4 +212,8 @@ func (rt *Runtime) newRawFunc(name string, mod pyrt.Value, fn RawFunc) (pyrt.Val
 		}
 		return out.val(), nil
 	})
+	if err == nil {
+		rt.r.SetHostBody(f, fn)
+	}
+	return f, err
 }

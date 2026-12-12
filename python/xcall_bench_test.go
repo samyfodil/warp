@@ -176,3 +176,73 @@ func BenchmarkXPyToGoRaw(b *testing.B) {
 	}
 	xpyRun(b, rt, xpyLoop)
 }
+
+// BenchmarkXGoToGo is BenchmarkXGoToPy with add a Go function (NewFunc).
+func BenchmarkXGoToGo(b *testing.B) {
+	rt := xpyRT(b)
+	add, err := rt.NewFunc("add", func(args []Value, kw map[string]Value) (Value, error) {
+		x, err := args[0].Int64()
+		if err != nil {
+			return Value{}, err
+		}
+		y, err := args[1].Int64()
+		if err != nil {
+			return Value{}, err
+		}
+		return rt.Int(x + y)
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	x, err := rt.Int(6)
+	if err != nil {
+		b.Fatal(err)
+	}
+	y, err := rt.Int(7)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		for range 1000 {
+			if _, err := add.Call(x, y); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+}
+
+// BenchmarkXGoToGoRaw is BenchmarkXGoToGo with add a RawFunc.
+func BenchmarkXGoToGoRaw(b *testing.B) {
+	rt := xpyRT(b)
+	add, err := rt.NewRawFunc("add", func(c RawCall) (Raw, error) {
+		x, err := c.Int64(c.Arg(0))
+		if err != nil {
+			return Raw{}, err
+		}
+		y, err := c.Int64(c.Arg(1))
+		if err != nil {
+			return Raw{}, err
+		}
+		return c.Int(x + y)
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	x, err := rt.Int(6)
+	if err != nil {
+		b.Fatal(err)
+	}
+	y, err := rt.Int(7)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		for range 1000 {
+			if _, err := add.Call(x, y); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+}

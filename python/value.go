@@ -141,6 +141,12 @@ func (v Value) CallKw(args []any, kwargs map[string]any) (Value, error) {
 		if p := rt.r.EntryArgs(v.v, len(args)); p != nil && rt.putAny(p, args) {
 			return rt.entered(v.v, len(args))
 		}
+		if body := rt.r.HostBody(v.v); body != nil && len(args) <= 8 {
+			var buf [8]Value
+			if in, ok := rt.anyValues(buf[:0], args); ok {
+				return rt.callDirect(body, in)
+			}
+		}
 		if st := rt.r.CallStage(len(args)); st != nil {
 			for i, a := range args {
 				pa, err := rt.toPy(a)
@@ -202,7 +208,95 @@ func (v Value) Call(args ...Value) (Value, error) {
 		}
 		return rt.wrap(out), nil
 	}
+	if body := rt.r.HostBody(v.v); body != nil && rt.own(args) {
+		return rt.callDirect(body, args)
+	}
 	return rt.callValues(v.v, args)
+}
+
+// anyValues appends args to dst as Values when each is a Value of rt's, None or an immediate, which
+// converts with no allocation; ok is false otherwise.
+func (rt *Runtime) anyValues(dst []Value, args []any) ([]Value, bool) {
+	for _, a := range args {
+		if v, isValue := a.(Value); isValue {
+			if v.rt != rt && v.rt != nil {
+				return nil, false
+			}
+			dst = append(dst, v)
+			continue
+		}
+		pa, ok := immediate(a)
+		if !ok {
+			return nil, false
+		}
+		dst = append(dst, Value{rt: rt, v: pa})
+	}
+	return dst, true
+}
+
+// own reports whether each of args is rt's or None.
+func (rt *Runtime) own(args []Value) bool {
+	for i := range args {
+		if args[i].rt != rt && args[i].rt != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// callDirect is Call of a Go function of rt's (NewFunc, NewRawFunc) whose body is body: what the
+// runtime's call of it does around the body (EnterHostCall, EndHostCall), with the body run here and
+// the arguments handed over as they are, not made the runtime's values and Values again.
+func (rt *Runtime) callDirect(body any, args []Value) (Value, error) {
+	mark, err := rt.r.EnterHostCall()
+	if err != nil {
+		return Value{}, rt.convertErr(err)
+	}
+	var out Value
+	switch fn := body.(type) {
+	case Func:
+		base := len(rt.args)
+		rt.args = append(rt.args, args...)
+		in := rt.args[base:len(rt.args):len(rt.args)]
+		for i := range in {
+			if in[i].rt == nil {
+				in[i] = Value{rt: rt, v: pyrt.None}
+			}
+		}
+		out, err = fn(in, nil)
+		clear(rt.args[base:])
+		rt.args = rt.args[:base]
+		if err != nil {
+			out, err = Value{}, rt.convertErr(rt.raise(err))
+		} else if out.rt == nil {
+			out = Value{rt: rt, v: pyrt.None}
+		} else if out.rt != rt {
+			out, err = Value{}, errOtherRuntime
+		}
+	case RawFunc:
+		st := rt.r.CallStage(len(args))
+		staged := st != nil
+		if !staged {
+			st = make([]pyrt.Value, len(args))
+		}
+		for i := range args {
+			st[i] = args[i].v
+			if args[i].rt == nil {
+				st[i] = pyrt.None
+			}
+		}
+		x, ferr := fn(RawCall{rt: rt, args: st})
+		if staged {
+			rt.r.DropStage(len(args))
+		}
+		if ferr != nil {
+			err = rt.convertErr(rt.raise(ferr))
+		} else {
+			out = rt.wrap(x.val())
+		}
+	}
+	rt.r.EndHostCall(mark)
+	return out, err
 }
 
 // entered is Call's call in machine code, for CallKw, with the n arguments EntryArgs had written.
@@ -615,10 +709,13 @@ func (rt *Runtime) valueOf(v Value) (pyrt.Value, error) {
 		return pyrt.None, nil
 	}
 	if v.rt != rt {
-		return pyrt.Value{}, errors.New("python: a Value of another runtime")
+		return pyrt.Value{}, errOtherRuntime
 	}
 	return v.v, nil
 }
+
+// errOtherRuntime is valueOf's error for a Value of another runtime.
+var errOtherRuntime = errors.New("python: a Value of another runtime")
 
 // errGoFunc is toPy's error for a Go function.
 var errGoFunc = errors.New("python: a Go function is converted by NewFunc, not here")
@@ -742,7 +839,7 @@ func (rt *Runtime) newFunc(name string, mod pyrt.Value, fn Func) (pyrt.Value, er
 	if name == "" {
 		name = "<go function>"
 	}
-	return rt.r.NewHostFunc(name, mod, func(args []pyrt.Value, kwn []string, kwv []pyrt.Value) (pyrt.Value, error) {
+	f, err := rt.r.NewHostFunc(name, mod, func(args []pyrt.Value, kwn []string, kwv []pyrt.Value) (pyrt.Value, error) {
 		base, n := len(rt.args), len(args)
 		if cap(rt.args)-base < n {
 			rt.args = slices.Grow(rt.args, n)
@@ -773,6 +870,10 @@ func (rt *Runtime) newFunc(name string, mod pyrt.Value, fn Func) (pyrt.Value, er
 		}
 		return rt.valueOf(out)
 	})
+	if err == nil {
+		rt.r.SetHostBody(f, fn)
+	}
+	return f, err
 }
 
 // raise is the runtime error a Go function's error raises.
