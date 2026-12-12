@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// events runs the parser over the chunks and records what it called back, as llhttp's own test
+// callbacks runs the parser over the chunks and records what it called back, as llhttp's own test
 // fixtures record them.
-func events(typ uint8, lenient uint16, chunks ...[]byte) string {
+func callbacks(typ uint8, lenient uint16, chunks ...[]byte) string {
 	var log []string
 	var p parser
 	st := &settings{
@@ -94,7 +94,7 @@ func TestLLHTTP(t *testing.T) {
 			chunks = append(chunks, unescape(c))
 		}
 		want := strings.Join(f[k+1:], "\t")
-		if got := events(uint8(typ), uint16(lenient), chunks...); got != want {
+		if got := callbacks(uint8(typ), uint16(lenient), chunks...); got != want {
 			t.Errorf("case %d %q:\n got %s\nwant %s", n+1, f[2:k], got, want)
 		}
 	}

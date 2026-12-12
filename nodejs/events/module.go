@@ -62,6 +62,16 @@ func (e *Emitter) Emit(emitter js.Value, args ...js.Value) (js.Value, error) {
 	return f.Call(emitter, args...)
 }
 
+// InstanceSymbols are the symbol keys of the own properties EventEmitter.call(this) gives an emitter,
+// in the order it adds them: kShapeMode, then kCapture. ok is false before the module loads.
+func InstanceSymbols(r *js.Runtime) (shapeMode, capture js.Value, ok bool) {
+	m, ok := r.Data(modKey{}).(*mod)
+	if !ok {
+		return js.Value{}, js.Value{}, false
+	}
+	return m.kShapeMode, m.kCapture, true
+}
+
 // Method is the Go body of f when f is EventEmitter or one of EventEmitter.prototype's methods, for
 // a Go caller that holds f and calls it with no JS call in between (EventEmitter's body is
 // EventEmitter.call(this, opts), not new EventEmitter).

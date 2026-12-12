@@ -91,6 +91,8 @@ type httpParser struct {
 	conns                *connectionsList
 	current              []byte
 	stream               streambase.Base
+	common               *commonMod // _http_common, once loaded
+	list                 []js.Value // headers' scratch
 }
 
 type connectionsList struct {
@@ -120,7 +122,32 @@ func (c *connectionsList) sorted(set map[*httpParser]bool) []*httpParser {
 }
 
 func (h *httpParser) cb(index int) (js.Value, error) {
-	return h.wrap.Object().Get(itoa(index))
+	return h.wrap.Object().GetIndex(int64(index))
+}
+
+// body is cb's Go body when cb is the callback _http_common set at index, nil otherwise: the call
+// then runs it with no JavaScript call in between.
+func (h *httpParser) body(index int, cb js.Value) js.Func {
+	if h.common == nil {
+		if h.common = commonOf(h.r); h.common == nil {
+			return nil
+		}
+	}
+	var f goutil.HostFn
+	switch index {
+	case kOnHeaders:
+		f = h.common.onHeaders
+	case kOnHeadersComplete:
+		f = h.common.onHeadersComplete
+	case kOnBody:
+		f = h.common.onBody
+	case kOnMessageComplete:
+		f = h.common.onMessageComplete
+	}
+	if f.Fn != nil && cb.StrictEquals(f.V) {
+		return f.Fn
+	}
+	return nil
 }
 
 func (h *httpParser) trackHeader(n int) int {
@@ -210,12 +237,36 @@ func (h *httpParser) onHeaderValue(b []byte) int {
 	return 0
 }
 
+// headers is the array [field, value, ...] of the headers so far (CreateHeaders), a known field
+// name spelled as usual taken from _http_incoming's own strings.
 func (h *httpParser) headers() (js.Value, error) {
-	list := make([]any, 0, h.numValues*2)
-	for i := 0; i < h.numValues; i++ {
-		list = append(list, h.fields[i].str(), h.values[i].trimmed())
+	r := h.r
+	if h.common == nil {
+		h.common = commonOf(r)
 	}
-	return h.r.ToValue(list)
+	list := h.list[:0]
+	for i := 0; i < h.numValues; i++ {
+		var f js.Value
+		known := false
+		if h.common != nil {
+			f, known = h.common.in.knownField(h.fields[i].b)
+		}
+		var err error
+		if !known {
+			if f, err = r.ToValue(h.fields[i].str()); err != nil {
+				return js.Value{}, err
+			}
+		}
+		v, err := r.ToValue(h.values[i].trimmed())
+		if err != nil {
+			return js.Value{}, err
+		}
+		list = append(list, f, v)
+	}
+	arr, err := r.NewArray(list...)
+	clear(list)
+	h.list = list[:0]
+	return arr, err
 }
 
 // flush hands the headers so far to kOnHeaders(headers, url): more than 32, or trailers.
@@ -234,7 +285,7 @@ func (h *httpParser) flush() {
 		h.gotException, h.jsErr = true, err
 		return
 	}
-	if _, err := h.loop.MakeCallback(h.wrap, h.wrap.Object(), cb, hv, uv); err != nil {
+	if _, err := h.loop.MakeCallbackDirect(h.wrap, h.wrap.Object(), cb, h.body(kOnHeaders, cb), hv, uv); err != nil {
 		h.gotException, h.jsErr = true, err
 	}
 	h.url.reset()
@@ -268,26 +319,20 @@ func (h *httpParser) onHeadersComplete() int {
 		}
 	}
 	h.numFields, h.numValues = 0, 0
-	set := func(i int, v any) {
-		if err == nil {
-			args[i], err = r.ToValue(v)
-		}
-	}
 	if h.p.typ == typeRequest {
-		set(3, int(h.p.method))
+		args[3] = r.Number(float64(h.p.method))
 	}
 	if h.p.typ == typeResponse {
-		set(5, int(h.p.statusCode))
-		set(6, h.status.str())
+		args[5] = r.Number(float64(h.p.statusCode))
+		if args[6], err = r.ToValue(h.status.str()); err != nil {
+			return h.fail(err)
+		}
 	}
-	set(0, int(h.p.httpMajor))
-	set(1, int(h.p.httpMinor))
-	set(8, h.p.shouldKeepAlive())
-	set(7, h.p.upgrade != 0)
-	if err != nil {
-		return h.fail(err)
-	}
-	ret, err := h.loop.CallInScope(h.wrap, h.wrap.Object(), cb, args...)
+	args[0] = r.Number(float64(h.p.httpMajor))
+	args[1] = r.Number(float64(h.p.httpMinor))
+	args[8] = r.Bool(h.p.shouldKeepAlive())
+	args[7] = r.Bool(h.p.upgrade != 0)
+	ret, err := h.loop.CallInScopeDirect(h.wrap, h.wrap.Object(), cb, h.body(kOnHeadersComplete, cb), args...)
 	if err != nil {
 		return h.fail(err)
 	}
@@ -313,7 +358,7 @@ func (h *httpParser) onBody(b []byte) int {
 	if err != nil {
 		return h.fail(err)
 	}
-	if _, err := h.loop.MakeCallback(h.wrap, h.wrap.Object(), cb, buf); err != nil {
+	if _, err := h.loop.MakeCallbackDirect(h.wrap, h.wrap.Object(), cb, h.body(kOnBody, cb), buf); err != nil {
 		h.gotException, h.jsErr = true, err
 		h.p.reason = "HPE_JS_EXCEPTION:JS Exception"
 		return hpeUser
@@ -340,7 +385,7 @@ func (h *httpParser) onMessageComplete() int {
 	if !cb.IsFunction() {
 		return 0
 	}
-	if _, err := h.loop.CallInScope(h.wrap, h.wrap.Object(), cb); err != nil {
+	if _, err := h.loop.CallInScopeDirect(h.wrap, h.wrap.Object(), cb, h.body(kOnMessageComplete, cb)); err != nil {
 		return h.fail(err)
 	}
 	return 0
@@ -537,36 +582,39 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return nil
 	}
-	fns := map[string]js.Func{
-		"close": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+	fns := []struct {
+		name string
+		fn   js.Func
+	}{
+		{"close", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			if h.conns != nil {
 				delete(h.conns.all, h)
 				delete(h.conns.active, h)
 			}
 			h.wrap.MakeWeak()
 			return js.Value{}, nil
-		}),
-		"free": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"free", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, h.loop.EmitDestroy(h.wrap.ID)
-		}),
-		"remove": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"remove", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			if h.conns != nil {
 				delete(h.conns.all, h)
 				delete(h.conns.active, h)
 			}
 			return js.Value{}, nil
-		}),
-		"execute": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"execute", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			data, ok := r.Bytes(call.Argument(0))
 			if !ok {
 				return js.Value{}, nerrors.Throw(r.NewError("TypeError", "execute: not a buffer"))
 			}
 			return h.execute(append([]byte(nil), data...))
-		}),
-		"finish": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"finish", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			return h.execute(nil)
-		}),
-		"initialize": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"initialize", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			typ, err := call.Argument(0).ToInteger()
 			if err != nil {
 				return js.Value{}, err
@@ -608,16 +656,16 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 				conns.active[h] = true
 			}
 			return js.Value{}, nil
-		}),
-		"pause": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"pause", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			h.p.pause()
 			return js.Value{}, nil
-		}),
-		"resume": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"resume", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			h.p.resume()
 			return js.Value{}, nil
-		}),
-		"consume": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"consume", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			st, ok := streambase.BaseOf(r, call.Argument(0))
 			if !ok {
 				return js.Value{}, nerrors.Throw(r.NewError("TypeError", "consume: not a stream"))
@@ -625,31 +673,34 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 			h.stream = st
 			st.Core().Listener = h.onStreamRead
 			return js.Value{}, nil
-		}),
-		"unconsume": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"unconsume", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			if h.stream != nil {
 				h.stream.Core().Listener = nil
 				h.stream = nil
 			}
 			return js.Value{}, nil
-		}),
-		"getCurrentBuffer": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"getCurrentBuffer", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			return buffer.WrapBytes(r, append([]byte(nil), h.current...))
-		}),
-		"duration": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"duration", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			if h.lastMessageStart == 0 {
 				return r.ToValue(0)
 			}
 			return r.ToValue(float64(nodehost.Hrtime()-h.lastMessageStart) / 1e6)
-		}),
-		"headersCompleted": method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
+		})},
+		{"headersCompleted", method(func(h *httpParser, call js.FunctionCall) (js.Value, error) {
 			return r.ToValue(h.headersCompleted)
-		}),
+		})},
 	}
-	for name, f := range fns {
-		if err := goutil.SetScopedFunc(r, proto, name, f); err != nil {
+	for _, f := range fns {
+		if err := goutil.SetScopedFunc(r, proto, f.name, f.fn); err != nil {
 			return js.Value{}, err
 		}
+	}
+	if err := goutil.ConstructorLast(proto, ctor); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("HTTPParser", ctor); err != nil {
 		return js.Value{}, err
@@ -671,15 +722,18 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 		}
 		return r.ToValue(out)
 	}
-	cfns := map[string]js.Func{
-		"all": func(call js.FunctionCall) (js.Value, error) {
+	cfns := []struct {
+		name string
+		fn   js.Func
+	}{
+		{"all", func(call js.FunctionCall) (js.Value, error) {
 			c := listOf(call.This)
 			if c == nil {
 				return r.ToValue([]any{})
 			}
 			return objects(c.sorted(c.all))
-		},
-		"idle": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"idle", func(call js.FunctionCall) (js.Value, error) {
 			c := listOf(call.This)
 			if c == nil {
 				return r.ToValue([]any{})
@@ -691,17 +745,17 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 				}
 			}
 			return objects(idle)
-		},
-		"active": func(call js.FunctionCall) (js.Value, error) {
+		}},
+		{"active", func(call js.FunctionCall) (js.Value, error) {
 			c := listOf(call.This)
 			if c == nil {
 				return r.ToValue([]any{})
 			}
 			return objects(c.sorted(c.active))
-		},
+		}},
 		// expired is ConnectionsList::Expired: the active connections past the headers timeout
 		// (headers not complete) or the request timeout, removed from the active set.
-		"expired": func(call js.FunctionCall) (js.Value, error) {
+		{"expired", func(call js.FunctionCall) (js.Value, error) {
 			c := listOf(call.This)
 			if c == nil {
 				return r.ToValue([]any{})
@@ -742,12 +796,15 @@ func parserBinding(r *js.Runtime) (js.Value, error) {
 				}
 			}
 			return objects(out)
-		},
+		}},
 	}
-	for name, f := range cfns {
-		if err := goutil.SetScopedFunc(r, cproto, name, f); err != nil {
+	for _, f := range cfns {
+		if err := goutil.SetScopedFunc(r, cproto, f.name, f.fn); err != nil {
 			return js.Value{}, err
 		}
+	}
+	if err := goutil.ConstructorLast(cproto, connCtor); err != nil {
+		return js.Value{}, err
 	}
 	if err := o.Set("ConnectionsList", connCtor); err != nil {
 		return js.Value{}, err

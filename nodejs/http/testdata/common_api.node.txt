@@ -1,0 +1,88 @@
+_http_common _checkInvalidHeaderChar fn checkInvalidHeaderChar/1 true true true
+_http_common _checkIsHttpToken fn checkIsHttpToken/1 true true true
+_http_common chunkExpression (?:^|\W)chunked(?:$|\W) i true true true
+_http_common continueExpression (?:^|\W)100-continue(?:$|\W) i true true true
+_http_common CRLF 
+ true true true
+_http_common freeParser fn freeParser/3 true true true
+_http_common methods ["DELETE","GET","HEAD","POST","PUT","CONNECT","OPTIONS","TRACE","COPY","LOCK","MKCOL","MOVE","PROPFIND","PROPPATCH","SEARCH","UNLOCK","BIND","REBIND","UNBIND","ACL","REPORT","MKACTIVITY","CHECKOUT","MERGE","M-SEARCH","NOTIFY","SUBSCRIBE","UNSUBSCRIBE","PATCH","PURGE","MKCALENDAR","LINK","UNLINK","SOURCE","QUERY"] true true true
+_http_common parsers {"name":"parsers","max":1000,"list":[]} true true true
+_http_common kIncomingMessage IncomingMessage true true true
+_http_common HTTPParser fn HTTPParser/0 true true true
+_http_common isLenient fn isLenient/0 true true true
+_http_common prepareError fn prepareError/3 true true true
+_http_incoming IncomingMessage fn IncomingMessage/1 true true true
+_http_incoming readStart fn readStart/1 true true true
+_http_incoming readStop fn readStop/1 true true true
+methods 35 false true
+check "Content-Type" ok true ok false
+check "x" ok true ok false
+check "" ok false ok false
+check "a b" ok false ok false
+check "a:b" ok false ok false
+check "é" ok false ok false
+check "^_`|~!#$%&'*+.-09azAZ" ok true ok false
+check "Ā" ok false ok true
+check "a\tb" ok false ok false
+check "a" ok false ok true
+check "okÿ" ok false ok false
+check "okĀ" ok false ok true
+check "\ud800" ok false ok true
+check "😀" ok false ok true
+check "a\r\nb" ok false ok true
+check "a\u0000b" ok false ok true
+check 42 ok true ok false
+check undefined ok true ok false
+check null ok true ok false
+check true ok true ok false
+check {} ok true ok false
+check ["a","b"] ok false ok false
+check 1.5 ok true ok false
+check symbol TypeError: Cannot convert a Symbol value to a string TypeError: Cannot convert a Symbol value to a string
+parsers FreeList parsers 1000 0 fn parsersCb/0
+parser proto close,free,remove,execute,finish,initialize,pause,resume,consume,unconsume,getCurrentBuffer,duration,headersCompleted,constructor
+parser true 0,1,2,3,4,5,6,_headers,_url,socket,incoming,outgoing,maxHeaderPairs,_consumed,onIncoming,joinDuplicateHeaders 2000 true parserOnHeaders parserOnHeadersComplete parserOnBody parserOnMessageComplete null null null
+freed 1 true null null 0 null
+free nothing ok undefined ok undefined
+prepareError Parse Error: Bad thing cur
+prepareError 2 undefined raw
+isLenient false false
+incoming true TypeError: Cannot read properties of undefined (reading '_readableState')
+own _events,_readableState,_maxListeners,socket,httpVersionMajor,httpVersionMinor,httpVersion,complete,rawHeaders,rawTrailers,joinDuplicateHeaders,aborted,upgrade,url,method,statusCode,statusMessage,client,_consuming,_dumped
+fields undefined undefined true null false 65536 true
+with socket 7 true true
+read start stop 1 1
+subclass true true true
+add Host ok undefined
+add host ok undefined
+add HOST ok undefined
+add ETag ok undefined
+add Etag ok undefined
+add Accept ok undefined
+add ACCEPT ok undefined
+add Cookie ok undefined
+add cookie ok undefined
+add Set-Cookie ok undefined
+add SET-COOKIE ok undefined
+add X-Custom ok undefined
+add x-custom ok undefined
+add Ünï ok undefined
+add ÜNÏ ok undefined
+add Date ok undefined
+add date ok undefined
+add Content-Length ok undefined
+add content-length ok undefined
+dest {"host":"a","etag":"1","accept":"x, y","cookie":"c1; c2","set-cookie":["s1","s2"],"x-custom":"p, q","ünï":"u, v","date":{},"content-length":"5"}
+joined {"host":"a, b","authorization":"x, y"}
+odd fields TypeError: field.toLowerCase is not a function TypeError: Cannot read properties of null (reading 'length') TypeError: Cannot read properties of undefined (reading 'length') ok undefined ok undefined TypeError: field.toLowerCase is not a function TypeError: field.toLowerCase is not a function
+odd dest TypeError: Cannot read properties of null (reading 'host') ok undefined TypeError: dest.set-cookie.push is not a function ok undefined ok undefined
+distinct {"host":["a","b"],"x-a":["1","2"],"ünï":["u"]} TypeError: field.toLowerCase is not a function TypeError: Cannot read properties of null (reading 'toLowerCase') TypeError: Cannot read properties of null (reading 'x') ok undefined
+lines ["Host","a","X","1","X","2","Set-Cookie","c"] {"host":"a","x":"1, 2"} {"host":["a"],"x":["1","2"]}
+lines again ["Y","3"] {"host":"a","x":"1, 2","y":"3"}
+trailers ["T","1","T","2"] {"t":"1, 2"} {"t":["1","2"]}
+trailers again {"t":"1, 2","t2":"x"}
+empty lines ["T2","x"]
+override {"A!":"1"}
+getter on null TypeError: Cannot read properties of null (reading 'Symbol(kHeaders)') TypeError: Cannot read properties of undefined (reading 'socket')
+setTimeout no socket TypeError: Cannot read properties of undefined (reading 'setTimeout')
+dump true 0 true

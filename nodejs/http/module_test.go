@@ -22,3 +22,10 @@ func TestIncomingAPI(t *testing.T) { nodetest.Check(t, "testdata/incoming_api.js
 // ServerResponse and OutgoingMessage: the prototypes, the header API and its errors, writeHead's
 // forms, and the bytes each kind of response puts on the wire.
 func TestOutgoingAPI(t *testing.T) { nodetest.Check(t, "testdata/outgoing_api.js", nil) }
+
+// _http_common and _http_incoming as modules: exports, the header checks, the parser pool and
+// freeParser, an IncomingMessage made by hand, and the header lines' rules on odd values.
+func TestCommonAPI(t *testing.T) { nodetest.Check(t, "testdata/common_api.js", nil) }
+
+// The http and events frames node's stack traces show under a request's handlers.
+func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }

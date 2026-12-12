@@ -739,6 +739,11 @@ func (loop *EventLoop) CallInScope(w *AsyncWrap, recv, fn js.Value, args ...js.V
 	return loop.makeCallback(w, true, false, recv, fn, nil, args)
 }
 
+// CallInScopeDirect is CallInScope for a function fn whose Go body is body, as MakeCallbackDirect.
+func (loop *EventLoop) CallInScopeDirect(w *AsyncWrap, recv, fn js.Value, body js.Func, args ...js.Value) (js.Value, error) {
+	return loop.makeCallback(w, true, false, recv, fn, body, args)
+}
+
 // makeCallback is InternalCallbackScope around fn's call, in a handle scope: the Values it makes on
 // the way, the hooks' arguments and the async context's, die with it, and only the result escapes.
 // body, when there is one, is fn's Go body.

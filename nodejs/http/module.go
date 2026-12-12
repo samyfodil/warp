@@ -1,8 +1,8 @@
 // Package http is Node.js's "http" core module and the "_http_*" modules it is made of: servers,
-// clients, agents, incoming and outgoing messages. They are node v23.11.1's own lib/http.js,
-// lib/_http_*.js, lib/internal/http.js and lib/internal/freelist.js (lib/), run by the builtin
-// loader, over internalBinding('http_parser') (binding.go), whose parser (parser.go) behaves as node's
-// llhttp.
+// clients, agents, incoming and outgoing messages, over internalBinding('http_parser') (binding.go),
+// whose parser (parser.go) behaves as node's llhttp. _http_common (common.go) and _http_incoming
+// (incoming.go) are written in Go (docs/85); the rest are still node v23.11.1's own lib/http.js,
+// lib/_http_*.js, lib/internal/http.js and lib/internal/freelist.js (lib/), run by the builtin loader.
 package http
 
 import (
