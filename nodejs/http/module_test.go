@@ -33,3 +33,12 @@ func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
 // _http_outgoing's frames: the errors its methods and validators throw, and the frames around the
 // calls it makes of sockets, listeners and a message's own methods.
 func TestOutgoingFrames(t *testing.T) { nodetest.Check(t, "testdata/outgoing_frames.js", nil) }
+
+// ClientRequest: the class, the constructor's option checks and the fields it leaves, the request
+// line and Host header, and exchanges over loopback: keep-alive reuse, 1xx, HEAD and 304, abort and
+// destroy, timeouts, upgrade and CONNECT, createConnection and errors.
+func TestClientAPI(t *testing.T) { nodetest.Check(t, "testdata/client_api.js", nil) }
+
+// _http_client's frames: the errors the constructor and the request's methods throw, and the frames
+// around the calls it makes of sockets, parsers and listeners.
+func TestClientFrames(t *testing.T) { nodetest.Check(t, "testdata/client_frames.js", nil) }
