@@ -56,3 +56,18 @@ docs/84's, unchanged:
   for the next steps: the headers view build, _dump, the parser's allocation, destroy.
 - The Go functions that call into JavaScript run in node's frames (js.Runtime.InFrame), so a
   listener or callback sees node's stack trace (http and stream testdata/frames.js).
+- Step 2 is on main (12-12): OutgoingMessage, its prototype, validateHeaderName,
+  validateHeaderValue and parseUniqueHeadersOption are Go (nodejs/http/outgoing*.go); the header
+  block is built in a Go buffer. `OutgoingMessage.call(this)` from `new ServerResponse` gives the
+  receiver its 39 fields, EventEmitter's first, in one pass (ObjectTemplate.Configure, docs/81
+  section 5) before `Stream.call(this)` sets EventEmitter's, rather than 38 assignments. Runtime
+  pieces it added: js.Runtime.Concat and UTF8Length, ForOfAt, OwnPropertyNames reading an
+  ordinary object's entry flags instead of building a descriptor per key, and the template's
+  Configure. Cost on .12: a ServerResponse's construction 62K instructions in JavaScript, 55K in
+  Go (mb.js); the plain server +5.2% instructions per request (1.200M to 1.263M), +4.4% cycles;
+  Next +2% instructions (within its noise). Mac (arm64, Next, 3 rounds): instructions +0.7%,
+  cycles -0.4%. What is left is the per-operation cost of Go reading node's state through the API:
+  end() and _writeRaw read the socket's `destroyed` and `writable` accessors and call its cork,
+  uncork and write methods, each a lookup up the prototype chain and a call, where the JIT's inline
+  caches made them nearly free. A two-entry PropKey hint was tried and cost 2% on the plain server
+  (a second probe on every miss); it is not in.
