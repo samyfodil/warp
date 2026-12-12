@@ -11,27 +11,25 @@ import (
 // serverMod is node's net.Server (lib/net.js, docs/84 step 4) in Go: the class, listen and its
 // handle, and onconnection, which a server handle's accept calls directly (conn.go). Like the
 // Socket, its state stays in the server's own properties. net.js keeps createServer and connect,
-// and takes Server, normalizeArgs and checkBindError from internal/net/server.
+// and takes Server and createServerHandle from internal/net/server.
 type serverMod struct {
 	s *socketMod
 	r *js.Runtime
 
-	ctor, proto, eeCtor, eeProto, captureRejection, asyncDispose            js.Value
-	errAlreadyListen, errNotRunning, exceptionWithHostPort, uvExceptionHP   js.Value
-	validatePort, getDefaultHighWaterMark, promisify, kEmptyObject, assert  js.Value
-	normalizedArgs, isIP, isIPv6, convertIpv6, socketChannel, listenChannel js.Value
-	cluster, dns                                                            js.Value
-	isWindows                                                               bool
+	ctor, proto, eeCtor, eeProto, captureRejection, asyncDispose           js.Value
+	errAlreadyListen, errNotRunning, exceptionWithHostPort, uvExceptionHP  js.Value
+	validatePort, getDefaultHighWaterMark, promisify, kEmptyObject, assert js.Value
+	isIP, isIPv6, convertIpv6, socketChannel, listenChannel, cluster, dns  js.Value
+	isWindows                                                              bool
 
-	setupListenHandle, createServerHandle, normalizeArgs, checkBindError js.Value
-	emitErrorNT, emitListeningNT                                         js.Value
-	onconnection                                                         goutil.HostFn
+	setupListenHandle, createServerHandle, emitErrorNT, emitListeningNT js.Value
+	onconnection                                                        goutil.HostFn
 
 	closeNotRunning, onAborted, workerExit, oncount, onWorkerClose, lookupDone *js.FunctionTemplate
 	onPrimary                                                                  *js.FunctionTemplate
 
-	uvEINVAL, uvEADDRINUSE, tcpIPv6Only, tcpReusePort, pipeReadable, pipeWritable float64
-	k                                                                             serverKeys
+	tcpIPv6Only, tcpReusePort, pipeReadable, pipeWritable float64
+	k                                                     serverKeys
 }
 
 type serverKeys struct {
@@ -78,7 +76,6 @@ func loadServer(r *js.Runtime, module js.Value) error {
 		v    js.Value
 	}{
 		{"Server", m.ctor}, {"createServerHandle", m.createServerHandle},
-		{"normalizeArgs", m.normalizeArgs}, {"checkBindError", m.checkBindError},
 	} {
 		if err := exports.Set(e.name, e.v); err != nil {
 			return err
@@ -104,7 +101,6 @@ func (m *serverMod) lookups() error {
 		{"internal/util", "promisify", &m.promisify},
 		{"internal/util", "kEmptyObject", &m.kEmptyObject},
 		{"internal/assert", "", &m.assert},
-		{"internal/net", "normalizedArgsSymbol", &m.normalizedArgs},
 		{"internal/net", "isIP", &m.isIP},
 		{"internal/net", "isIPv6", &m.isIPv6},
 	} {
@@ -180,9 +176,6 @@ func (m *serverMod) lookups() error {
 			return err
 		}
 	}
-	einval, _ := builtin.UVErrno("EINVAL")
-	eaddrinuse, _ := builtin.UVErrno("EADDRINUSE")
-	m.uvEINVAL, m.uvEADDRINUSE = float64(einval), float64(eaddrinuse)
 	return m.keys()
 }
 
@@ -233,10 +226,6 @@ func (m *serverMod) functions() error {
 		{&m.setupListenHandle, "setupListenHandle", 6, m.setupListenHandleJS},
 		{&m.createServerHandle, "createServerHandle", 5, func(c js.FunctionCall) (js.Value, error) {
 			return m.newServerHandle(c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3), c.Argument(4))
-		}},
-		{&m.normalizeArgs, "normalizeArgs", 1, m.normalizeArgsJS},
-		{&m.checkBindError, "checkBindError", 3, func(c js.FunctionCall) (js.Value, error) {
-			return m.bindError(c.Argument(0), c.Argument(1), c.Argument(2))
 		}},
 		{&m.emitErrorNT, "emitErrorNT", 2, func(c js.FunctionCall) (js.Value, error) {
 			_, err := invoke(c.Argument(0), m.s.k.emit, m.s.str("error"), c.Argument(1))
@@ -359,30 +348,6 @@ func invokeNamed(o js.Value, name string, args ...js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return f.Call(o, args...)
-}
-
-// nextTick is process.nextTick(fn, ...args), the function read when called, as node's code does.
-func (m *serverMod) nextTick(fn js.Value, args ...js.Value) error {
-	tick, err := m.s.process.GetProp(m.s.k.nextTick)
-	if err != nil {
-		return err
-	}
-	_, err = tick.Call(m.s.process, append([]js.Value{fn}, args...)...)
-	return err
-}
-
-// scopedNextTick is defaultTriggerAsyncIdScope(self[async_id_symbol], process.nextTick, fn, ...args).
-func (m *serverMod) scopedNextTick(self, fn js.Value, args ...js.Value) error {
-	id, err := self.GetKey(m.s.asyncID)
-	if err != nil {
-		return err
-	}
-	tick, err := m.s.process.GetProp(m.s.k.nextTick)
-	if err != nil {
-		return err
-	}
-	_, err = m.s.defaultTriggerAsyncIDScope.Call(js.Value{}, append([]js.Value{id, tick, fn}, args...)...)
-	return err
 }
 
 // hasSubscribers is channel.hasSubscribers.
@@ -544,127 +509,4 @@ func (m *serverMod) construct(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	return js.Value{}, this.SetProp(s.k.blockList, bl)
-}
-
-// toNumber is net.js's toNumber: Number(x) when >= 0, else false.
-func (m *serverMod) toNumber(x js.Value) (js.Value, error) {
-	f, err := x.ToNumber()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if f >= 0 {
-		return m.r.Number(f), nil
-	}
-	return m.s.fls, nil
-}
-
-// isPipeName is net.js's isPipeName: a string that is not a non-negative number.
-func (m *serverMod) isPipeName(v js.Value) (bool, error) {
-	if !v.IsString() {
-		return false, nil
-	}
-	n, err := m.toNumber(v)
-	return n.StrictEquals(m.s.fls), err
-}
-
-// normalize is node's normalizeArgs: [options, cb] (cb a function or null).
-func (m *serverMod) normalize(args []js.Value) (options, cb js.Value, err error) {
-	r := m.r
-	if len(args) == 0 {
-		options, err = r.NewObject()
-		return options, m.s.null, err
-	}
-	arg0 := args[0]
-	if arg0.IsObject() && !arg0.IsFunction() {
-		options = arg0
-	} else {
-		if options, err = r.NewObject(); err != nil {
-			return
-		}
-		var pipe bool
-		if pipe, err = m.isPipeName(arg0); err != nil {
-			return
-		}
-		if pipe {
-			err = options.SetProp(m.k.path, arg0)
-		} else if err = options.SetProp(m.s.k.port, arg0); err == nil && len(args) > 1 && args[1].IsString() {
-			err = options.SetProp(m.k.host, args[1])
-		}
-		if err != nil {
-			return
-		}
-	}
-	cb = args[len(args)-1]
-	if !cb.IsFunction() {
-		cb = m.s.null
-	}
-	return options, cb, nil
-}
-
-func (m *serverMod) normalizeArgsJS(c js.FunctionCall) (js.Value, error) {
-	a := c.Argument(0)
-	n, err := a.Length()
-	if err != nil {
-		return js.Value{}, err
-	}
-	args := make([]js.Value, n)
-	for i := range args {
-		if args[i], err = a.GetIndex(int64(i)); err != nil {
-			return js.Value{}, err
-		}
-	}
-	options, cb, err := m.normalize(args)
-	if err != nil {
-		return js.Value{}, err
-	}
-	arr, err := m.r.NewArray(options, cb)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return arr, arr.SetKeyValue(m.normalizedArgs, m.r.Bool(true))
-}
-
-// bindError is net.js's checkBindError: a bind that took another port than port is EADDRINUSE.
-func (m *serverMod) bindError(errv, port, handle js.Value) (js.Value, error) {
-	r, s := m.r, m.s
-	if !isZero(errv) {
-		return errv, nil
-	}
-	if p, err := port.ToNumber(); err != nil || !(p > 0) {
-		return errv, err
-	}
-	gsn, err := handle.GetProp(s.k.getsockname)
-	if err != nil || !gsn.ToBoolean() {
-		return errv, err
-	}
-	out, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	if errv, err = gsn.Call(handle, out); err != nil {
-		return js.Value{}, err
-	}
-	if !isZero(errv) {
-		return errv, nil
-	}
-	got, err := out.GetProp(s.k.port)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if !port.StrictEquals(got) {
-		if s.dbg.On() {
-			gs, _ := got.ToString()
-			ps, _ := port.ToString()
-			if err := s.dbg.Log(s.str("checkBindError, bound to " + gs + " instead of " + ps)); err != nil {
-				return js.Value{}, err
-			}
-		}
-		return r.Number(m.uvEADDRINUSE), nil
-	}
-	return errv, nil
-}
-
-func isZero(v js.Value) bool {
-	f, err := v.ToNumber()
-	return err == nil && v.IsNumber() && f == 0
 }

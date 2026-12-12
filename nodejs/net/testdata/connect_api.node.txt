@@ -1,0 +1,109 @@
+connect "" 0 true true 
+ref "" 0 true true 
+unref "" 0 true true 
+_handle "get" 0 false false "set"
+Symbol(kReinitializeHandle) "reinitializeHandle" 1 true true 
+fn getDefaultAutoSelectFamily 0
+fn setDefaultAutoSelectFamily 1
+fn getDefaultAutoSelectFamilyAttemptTimeout 0
+fn setDefaultAutoSelectFamilyAttemptTimeout 1
+defaults true 250
+set family TypeError ERR_INVALID_ARG_TYPE The "value" argument must be of type boolean. Received type string ('x') ok undefined false
+set timeout RangeError ERR_OUT_OF_RANGE The value of "value" is out of range. It must be >= 1 && <= 2147483647. Received 0 TypeError ERR_INVALID_ARG_TYPE The "value" argument must be of type number. Received type string ('x') ok undefined 10 ok undefined 300
+check {} TypeError ERR_MISSING_ARGS The "options" or "port" or "path" argument must be specified false object
+check {"path":null} TypeError ERR_MISSING_ARGS The "options" or "port" or "path" argument must be specified false object
+check {"port":true} TypeError ERR_INVALID_ARG_TYPE The "options.port" property must be one of type number or string. Received type boolean (true) true object
+check {"port":70000} RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received type number (70000). true object
+check {"port":-1} RangeError ERR_SOCKET_BAD_PORT Port should be >= 0 and < 65536. Received type number (-1). true object
+check {"port":1,"host":1} TypeError ERR_INVALID_ARG_TYPE The "options.host" property must be of type string. Received type number (1) true object
+check {"port":1,"localAddress":"x"} TypeError ERR_INVALID_IP_ADDRESS Invalid IP address: x true object
+check {"port":1,"localPort":"x"} TypeError ERR_INVALID_ARG_TYPE The "options.localPort" property must be of type number. Received type string ('x') true object
+check {"port":1,"autoSelectFamily":1} TypeError ERR_INVALID_ARG_TYPE The "options.autoSelectFamily" property must be of type boolean. Received type number (1) true object
+check {"port":1,"autoSelectFamilyAttemptTimeout":0} RangeError ERR_OUT_OF_RANGE The value of "options.autoSelectFamilyAttemptTimeout" is out of range. It must be >= 1 && <= 2147483647. Received 0 true object
+check {"port":1,"host":"h","lookup":1} TypeError ERR_INVALID_ARG_TYPE The "options.lookup" property must be of type function. Received type number (1) true object
+check {"path":1} TypeError ERR_INVALID_ARG_TYPE The "options.path" property must be of type string. Received type number (1) true object
+ip connectionAttempt 127.0.0.1 PORT 4
+ip connect 
+ip ready 
+ip end undefined false false 127.0.0.1 
+lookup called h1 {"hints":"ADDRCONFIG"} function
+lookup ok lookup null 127.0.0.1 4 h1
+lookup ok connectionAttempt 127.0.0.1 PORT 4
+lookup ok connect 
+lookup ok ready 
+lookup ok end undefined false false 127.0.0.1 
+lookup called h1 {"family":4,"hints":0} function
+lookup family lookup null 127.0.0.1 4 h1
+lookup family connectionAttempt 127.0.0.1 PORT 4
+lookup family connect 
+lookup family ready 
+lookup family end undefined false false 127.0.0.1 
+lookup called h1 {"family":6,"hints":"V4MAPPED"} function
+lookup family6 lookup Error undefined undefined undefined undefined six undefined undefined h1
+lookup family6 end Error undefined undefined undefined undefined six false true  
+lookup called h2 {"hints":"ADDRCONFIG"} function
+lookup err lookup Error undefined undefined undefined undefined nope undefined undefined h2
+lookup err end Error undefined undefined undefined undefined nope false true  
+lookup called h3 {"hints":"ADDRCONFIG"} function
+lookup bad ip lookup null x 4 h3
+lookup bad ip end TypeError ERR_INVALID_IP_ADDRESS undefined undefined undefined Invalid IP address: x false true  
+lookup called h3 {"hints":"ADDRCONFIG"} function
+lookup not string lookup null 1 4 h3
+lookup not string end TypeError ERR_INVALID_IP_ADDRESS undefined undefined undefined Invalid IP address: 1 false true  
+lookup called h4 {"hints":"ADDRCONFIG"} function
+lookup bad family lookup null 127.0.0.1 5 h4
+lookup bad family end RangeError ERR_INVALID_ADDRESS_FAMILY undefined undefined number Invalid address family: 5 h4:PORT false true  
+lookup called h5 {"hints":"ADDRCONFIG","all":true} function
+auto one lookup null 127.0.0.1 4 h5
+auto one lookup null 127.0.0.1 4 h5
+auto one connectionAttempt 127.0.0.1 PORT 4
+auto one connect 
+auto one ready 
+auto one end undefined false false 127.0.0.1 
+lookup called h6 {"hints":"ADDRCONFIG","all":true} function
+auto two lookup null 127.0.0.2 4 h6
+auto two lookup null 127.0.0.1 4 h6
+auto two connectionAttempt 127.0.0.2 PORT 4
+auto two connectionAttemptFailed 127.0.0.2 PORT 4 Error ECONNREFUSED connect 127.0.0.2 number connect ECONNREFUSED 127.0.0.2:PORT
+auto two connectionAttempt 127.0.0.1 PORT 4
+auto two connect 
+auto two ready 
+auto two end undefined false false 127.0.0.1 127.0.0.2:PORT,127.0.0.1:PORT
+lookup called h7 {"hints":"ADDRCONFIG","all":true} function
+auto all fail lookup null 127.0.0.2 4 h7
+auto all fail lookup null 127.0.0.3 4 h7
+auto all fail connectionAttempt 127.0.0.2 PORT 4
+auto all fail connectionAttemptFailed 127.0.0.2 PORT 4 Error ECONNREFUSED connect 127.0.0.2 number connect ECONNREFUSED 127.0.0.2:PORT
+auto all fail connectionAttempt 127.0.0.3 PORT 4
+auto all fail connectionAttemptFailed 127.0.0.3 PORT 4 Error ECONNREFUSED connect 127.0.0.3 number connect ECONNREFUSED 127.0.0.3:PORT
+auto all fail end AggregateError ECONNREFUSED undefined undefined undefined  false true  127.0.0.2:PORT,127.0.0.3:PORT
+lookup called h8 {"hints":"ADDRCONFIG","all":true} function
+auto err lookup Error undefined undefined undefined undefined multi undefined undefined h8
+auto err end Error undefined undefined undefined undefined multi false true  
+lookup called h9 {"hints":"ADDRCONFIG","all":true} function
+auto invalid lookup null x 4 h9
+auto invalid lookup null y 4 h9
+auto invalid end TypeError ERR_INVALID_IP_ADDRESS undefined undefined undefined Invalid IP address: x false true  
+lookup called h9 {"hints":"ADDRCONFIG","all":true} function
+auto bad family lookup null 127.0.0.1 7 h9
+auto bad family end RangeError ERR_INVALID_ADDRESS_FAMILY undefined undefined number Invalid address family: 7 h9:PORT false true  
+lookup called h10 {"hints":"ADDRCONFIG"} function
+auto local lookup null 127.0.0.1 4 h10
+auto local connectionAttempt 127.0.0.1 PORT 4
+auto local connect 
+auto local ready 
+auto local end undefined false false 127.0.0.1 
+local busy end Error EADDRINUSE bind 127.0.0.1 number bind EADDRINUSE 127.0.0.1:PORT false true  
+local port end Error EADDRINUSE bind 0.0.0.0 number bind EADDRINUSE 0.0.0.0:PORT false true  
+refused connectionAttempt 127.0.0.1 PORT 4
+refused connectionAttemptFailed 127.0.0.1 PORT 4 Error ECONNREFUSED connect 127.0.0.1 number connect ECONNREFUSED 127.0.0.1:PORT
+refused Error ECONNREFUSED connect 127.0.0.1 number connect ECONNREFUSED 127.0.0.1:PORT true true
+blocked connectionAttempt 127.0.0.1 PORT 4
+blocked end Error ERR_IP_BLOCKED undefined undefined undefined IP(127.0.0.1) is blocked by net.BlockList false true  
+pipe missing ENOENT connect missing.sock
+ref before true true 2 ,
+write reset true true
+timeout 1234
+cb true
+connect again true true
+done

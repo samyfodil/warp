@@ -49,7 +49,12 @@ many times per operation is. So:
    the cluster paths, and onconnection, which a listening handle's accept calls directly (conn.go)
    unless JS replaced it. net.js keeps createServer and connect, and takes Server, normalizeArgs,
    checkBindError and createServerHandle from Go. Done.
-5. connect: lookup, internalConnect, family autoselection, abort signals.
+5. connect in Go (connect.go, part of internal/net/socket): Socket.prototype.connect, ref, unref,
+   the _handle accessor and kReinitializeHandle, the lookup, the bind and connect under it, family
+   autoselection over several addresses with its attempt timer, afterConnect, and the
+   autoselection defaults. normalizeArgs and checkBindError move with it, for connect and listen.
+   A connect's completion reaches afterConnect directly (conn.go) unless JS replaced it. net.js
+   keeps createConnection and createServer. Done.
 6. The module itself; net.js deleted.
 7. tty's ReadStream/WriteStream and child stdio as node's Sockets; stream_handle.js and stdio.js
    deleted.

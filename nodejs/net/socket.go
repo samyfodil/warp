@@ -44,6 +44,7 @@ type socketMod struct {
 
 	uvENOTCONN float64
 	k          socketKeys
+	cn         connectState
 	null, fls  js.Value
 }
 
@@ -74,7 +75,13 @@ func loadSocket(r *js.Runtime, module js.Value) error {
 	if err := m.lookups(); err != nil {
 		return err
 	}
+	if err := m.connectLookups(); err != nil {
+		return err
+	}
 	if err := m.functions(); err != nil {
+		return err
+	}
+	if err := m.connectFunctions(); err != nil {
 		return err
 	}
 	if err := m.class(); err != nil {
@@ -93,6 +100,11 @@ func loadSocket(r *js.Runtime, module js.Value) error {
 		{"getNewAsyncId", m.getNewAsyncID}, {"emitCloseNT", m.emitCloseNT},
 		{"kSetNoDelay", m.kSetNoDelay}, {"kSetKeepAlive", m.kSetKeepAlive},
 		{"kSetKeepAliveInitialDelay", m.kSetKeepAliveInitialDelay},
+		{"normalizeArgs", m.cn.normalizeArgs}, {"checkBindError", m.cn.checkBindError},
+		{"getDefaultAutoSelectFamily", m.cn.getDefaultFamily},
+		{"setDefaultAutoSelectFamily", m.cn.setDefaultFamily},
+		{"getDefaultAutoSelectFamilyAttemptTimeout", m.cn.getDefaultAttemptTimeout},
+		{"setDefaultAutoSelectFamilyAttemptTimeout", m.cn.setDefaultAttemptTimeout},
 	} {
 		if err := exports.Set(e.name, e.v); err != nil {
 			return err
@@ -404,6 +416,10 @@ func (m *socketMod) class() error {
 		method{"_write", "", 3, m.writeJS, nil},
 		getter{"_bytesDispatched", "_bytesDispatched", m.bytesDispatchedGet, true, false},
 		getter{"bytesWritten", "bytesWritten", m.bytesWrittenGet, true, false},
+		method{"connect", "", 0, m.connectJS, nil},
+		method{m.cn.kReinitializeHandle, "reinitializeHandle", 1, m.reinitializeHandleJS, nil},
+		method{"ref", "", 0, m.refJS, nil},
+		method{"unref", "", 0, m.unrefJS, nil},
 	} {
 		switch p := p.(type) {
 		case method:
@@ -417,7 +433,18 @@ func (m *socketMod) class() error {
 			return err
 		}
 	}
-	return nil
+	get, err := r.NewLentMethod("get", 0, func(c js.FunctionCall) (js.Value, error) { return m.handle(c.This) })
+	if err != nil {
+		return err
+	}
+	set, err := r.NewLentMethod("set", 1, func(c js.FunctionCall) (js.Value, error) {
+		v := c.Argument(0)
+		return v, m.setHandle(c.This, v)
+	})
+	if err != nil {
+		return err
+	}
+	return proto.DefineAccessorProperty("_handle", get, set, false, false)
 }
 
 // splitPath is "a.b" as its names.

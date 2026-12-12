@@ -511,15 +511,13 @@ func (t *conn) finishConnect() error {
 		return err
 	}
 	if cb.IsFunction() {
-		sv, err := t.R.ToValue(status)
-		if err != nil {
-			return err
+		sv, ok := t.R.Number(float64(status)), t.R.Bool(status == 0)
+		if fn := connectFn(t.R, cb); fn != nil {
+			_, err = t.Loop.MakeCallbackDirect(cr.wrap, cr.obj, cb, fn, sv, t.Object(), cr.obj, ok, ok)
+		} else {
+			_, err = t.Loop.MakeCallback(cr.wrap, cr.obj, cb, sv, t.Object(), cr.obj, ok, ok)
 		}
-		ok, err := t.R.ToValue(status == 0)
 		if err != nil {
-			return err
-		}
-		if _, err := t.Loop.MakeCallback(cr.wrap, cr.obj, cb, sv, t.Object(), cr.obj, ok, ok); err != nil {
 			return err
 		}
 	}

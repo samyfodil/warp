@@ -48,6 +48,16 @@ func TestServerAPI(t *testing.T) {
 	nodetest.Check(t, "testdata/server_api.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
 }
 
+// net's connect: Socket.prototype.connect's entries and checks, a custom lookup and its results, an
+// IP host, localAddress and localPort, the attempt events, refused, blocked and pipe connects, family
+// autoselection over several addresses, the autoselection defaults, ref/unref before a handle, and
+// the timeout option.
+//
+// Ablate: drop the autoselecting lookup's dedupe ("auto one" tries its one address twice).
+func TestConnectAPI(t *testing.T) {
+	nodetest.Check(t, "testdata/connect_api.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
+}
+
 // Closed connections are collected once JS drops them: their wrappers hold themselves only weakly.
 func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil) }
 

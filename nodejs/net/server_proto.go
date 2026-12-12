@@ -15,7 +15,7 @@ import (
 // listenJS is node's Server.prototype.listen(...args).
 func (m *serverMod) listenJS(c js.FunctionCall) (js.Value, error) {
 	r, s, this, args := m.r, m.s, c.This, c.Arguments
-	options, cb, err := m.normalize(args)
+	options, cb, err := s.normalize(args)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -39,12 +39,12 @@ func (m *serverMod) listenJS(c js.FunctionCall) (js.Value, error) {
 	if len(args) > 2 {
 		a2 = args[2]
 	}
-	backlogFromArgs, err := m.toNumber(a1)
+	backlogFromArgs, err := s.toNumber(a1)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !backlogFromArgs.ToBoolean() {
-		if backlogFromArgs, err = m.toNumber(a2); err != nil {
+		if backlogFromArgs, err = s.toNumber(a2); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -170,7 +170,7 @@ func (m *serverMod) listenJS(c js.FunctionCall) (js.Value, error) {
 	}
 	pipe := false
 	if path.ToBoolean() {
-		if pipe, err = m.isPipeName(path); err != nil {
+		if pipe, err = s.isPipeName(path); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -388,7 +388,7 @@ func (m *serverMod) onPrimaryJS(c js.FunctionCall) (js.Value, error) {
 		_, err := invoke(handle, s.k.close)
 		return js.Value{}, err
 	}
-	if errv, err = m.bindError(errv, port, handle); err != nil {
+	if errv, err = s.bindError(errv, port, handle); err != nil {
 		return js.Value{}, err
 	}
 	if errv.ToBoolean() {
@@ -583,7 +583,7 @@ func (m *serverMod) setupListenHandleJS(c js.FunctionCall) (js.Value, error) {
 			if err := m.publishListen(m.k.error, m.k.server, this, m.k.error, e); err != nil {
 				return js.Value{}, err
 			}
-			return js.Value{}, m.nextTick(m.emitErrorNT, this, e)
+			return js.Value{}, m.s.tick(m.emitErrorNT, this, e)
 		}
 		if err := this.SetProp(m.k.uHandle, rval); err != nil {
 			return js.Value{}, err
@@ -630,7 +630,7 @@ func (m *serverMod) setupListenHandleJS(c js.FunctionCall) (js.Value, error) {
 		if err := m.publishListen(m.k.error, m.k.server, this, m.k.error, ex); err != nil {
 			return js.Value{}, err
 		}
-		return js.Value{}, m.scopedNextTick(this, m.emitErrorNT, this, ex)
+		return js.Value{}, m.s.scopedTick(this, m.emitErrorNT, this, ex)
 	}
 	if err := m.publishListen(m.k.asyncEnd, m.k.server, this); err != nil {
 		return js.Value{}, err
@@ -651,7 +651,7 @@ func (m *serverMod) setupListenHandleJS(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	return js.Value{}, m.scopedNextTick(this, m.emitListeningNT, this)
+	return js.Value{}, m.s.scopedTick(this, m.emitListeningNT, this)
 }
 
 // publishListen is netServerListen[sub].publish({...}) when the tracing channel has subscribers.
@@ -690,7 +690,7 @@ func (m *serverMod) newServerHandle(address, port, addressType, fd, flags js.Val
 			if err := s.debug(s.str("listen invalid fd=%d:"), fd, msg); err != nil {
 				return js.Value{}, err
 			}
-			return r.Number(m.uvEINVAL), nil
+			return r.Number(s.cn.uvEINVAL), nil
 		}
 		handle = h
 		if code, err = invoke(handle, s.k.open, fd); err != nil {
@@ -834,7 +834,7 @@ func (m *serverMod) addAbortSignalOption(self, options js.Value) error {
 		return err
 	}
 	if aborted.ToBoolean() {
-		return m.nextTick(onAborted)
+		return m.s.tick(onAborted)
 	}
 	disposable, err := s.addAbortListener.Call(js.Value{}, signal, onAborted)
 	if err != nil {
@@ -1159,7 +1159,7 @@ func (m *serverMod) getConnectionsJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return this, m.scopedNextTick(this, cb, m.s.null, n)
+		return this, m.s.scopedTick(this, cb, m.s.null, n)
 	}
 	workers, err := this.GetProp(m.k.workers)
 	if err != nil {
@@ -1215,7 +1215,7 @@ func (m *serverMod) oncountJS(c js.FunctionCall) (js.Value, error) {
 		if err := state.SetIndex(2, r.Number(-1)); err != nil {
 			return js.Value{}, err
 		}
-		return js.Value{}, m.scopedNextTick(self, cb, errv, js.Value{})
+		return js.Value{}, m.s.scopedTick(self, cb, errv, js.Value{})
 	}
 	if total, err = goutil.Add(r, total, count); err != nil {
 		return js.Value{}, err
@@ -1232,7 +1232,7 @@ func (m *serverMod) oncountJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if n == 0 {
-		return js.Value{}, m.scopedNextTick(self, cb, m.s.null, total)
+		return js.Value{}, m.s.scopedTick(self, cb, m.s.null, total)
 	}
 	return js.Value{}, nil
 }
@@ -1417,7 +1417,7 @@ func (m *serverMod) emitCloseIfDrainedJS(c js.FunctionCall) (js.Value, error) {
 	if h.ToBoolean() || n.ToBoolean() {
 		return js.Value{}, s.debug(s.str("SERVER handle? %j   connections? %d"), m.r.Bool(h.ToBoolean()), n)
 	}
-	return js.Value{}, m.scopedNextTick(this, s.emitCloseNT, this)
+	return js.Value{}, m.s.scopedTick(this, s.emitCloseNT, this)
 }
 
 func (m *serverMod) captureRejectionJS(c js.FunctionCall) (js.Value, error) {
