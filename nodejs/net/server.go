@@ -394,7 +394,7 @@ func (m *serverMod) construct(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if err := goutil.CopyDataProperties(copied, options); err != nil {
+		if err := copied.CopyDataProperties(options); err != nil {
 			return js.Value{}, err
 		}
 		options = copied

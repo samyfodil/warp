@@ -339,7 +339,7 @@ func (m *serverMod) listenInCluster(server, address, port, addressType, backlog,
 		}
 	}
 	if options.IsObject() {
-		if err := goutil.CopyDataProperties(query, options); err != nil {
+		if err := query.CopyDataProperties(options); err != nil {
 			return err
 		}
 	}
@@ -543,7 +543,7 @@ func (m *serverMod) isIPv6LinkLocal(ip js.Value) (bool, error) {
 func (m *serverMod) setupListenHandleJS(c js.FunctionCall) (js.Value, error) {
 	r, s, this := m.r, m.s, c.This
 	address, port, addressType, backlog, fd, flags := c.Argument(0), c.Argument(1), c.Argument(2), c.Argument(3), c.Argument(4), c.Argument(5)
-	if err := s.debug(s.str("setupListenHandle"), address, port, addressType, backlog, fd); err != nil {
+	if err := s.debug("setupListenHandle", address, port, addressType, backlog, fd); err != nil {
 		return js.Value{}, err
 	}
 	h, err := this.GetProp(m.k.uHandle)
@@ -551,11 +551,11 @@ func (m *serverMod) setupListenHandleJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if h.ToBoolean() {
-		if err := s.debug(s.str("setupListenHandle: have a handle already")); err != nil {
+		if err := s.debug("setupListenHandle: have a handle already"); err != nil {
 			return js.Value{}, err
 		}
 	} else {
-		if err := s.debug(s.str("setupListenHandle: create a handle")); err != nil {
+		if err := s.debug("setupListenHandle: create a handle"); err != nil {
 			return js.Value{}, err
 		}
 		var rval js.Value
@@ -687,7 +687,7 @@ func (m *serverMod) newServerHandle(address, port, addressType, fd, flags js.Val
 			if merr != nil {
 				return js.Value{}, merr
 			}
-			if err := s.debug(s.str("listen invalid fd=%d:"), fd, msg); err != nil {
+			if err := s.debug("listen invalid fd=%d:", fd, msg); err != nil {
 				return js.Value{}, err
 			}
 			return r.Number(s.cn.uvEINVAL), nil
@@ -725,7 +725,7 @@ func (m *serverMod) newServerHandle(address, port, addressType, fd, flags js.Val
 		if !what.ToBoolean() {
 			what = s.str("any")
 		}
-		if err := s.debug(s.str("bind to"), what); err != nil {
+		if err := s.debug("bind to", what); err != nil {
 			return js.Value{}, err
 		}
 		var err error
@@ -904,7 +904,7 @@ func (m *serverMod) onconnectionJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := s.debug(s.str("onconnection")); err != nil {
+	if err := s.debug("onconnection"); err != nil {
 		return js.Value{}, err
 	}
 	errv, client := c.Argument(0), c.Argument(1)
@@ -1403,7 +1403,7 @@ func (m *serverMod) asyncDisposeJS(c js.FunctionCall) (js.Value, error) {
 
 func (m *serverMod) emitCloseIfDrainedJS(c js.FunctionCall) (js.Value, error) {
 	s, this := m.s, c.This
-	if err := s.debug(s.str("SERVER _emitCloseIfDrained")); err != nil {
+	if err := s.debug("SERVER _emitCloseIfDrained"); err != nil {
 		return js.Value{}, err
 	}
 	h, err := this.GetProp(m.k.uHandle)
@@ -1415,7 +1415,7 @@ func (m *serverMod) emitCloseIfDrainedJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if h.ToBoolean() || n.ToBoolean() {
-		return js.Value{}, s.debug(s.str("SERVER handle? %j   connections? %d"), m.r.Bool(h.ToBoolean()), n)
+		return js.Value{}, s.debug("SERVER handle? %j   connections? %d", m.r.Bool(h.ToBoolean()), n)
 	}
 	return js.Value{}, m.s.scopedTick(this, s.emitCloseNT, this)
 }

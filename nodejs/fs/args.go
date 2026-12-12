@@ -10,7 +10,6 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
-	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // Argument handling: node's lib/internal/fs/utils.js.
@@ -320,7 +319,7 @@ func (a *api) spread(srcs ...js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for _, src := range srcs {
-		if err := goutil.CopyDataProperties(target, src); err != nil {
+		if err := target.CopyDataProperties(src); err != nil {
 			return js.Value{}, err
 		}
 	}

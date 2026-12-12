@@ -3,7 +3,6 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
-	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -382,7 +381,7 @@ func (m *readableMod) from(ctor, iterable, opts js.Value) (js.Value, error) {
 		if err := o.DefineDataProperty("objectMode", r.Bool(true), true, true, true); err != nil {
 			return js.Value{}, err
 		}
-		if err := goutil.CopyDataProperties(o, opts); err != nil {
+		if err := o.CopyDataProperties(opts); err != nil {
 			return js.Value{}, err
 		}
 		data, err := r.NewArray(iterable)
@@ -439,7 +438,7 @@ func (m *readableMod) from(ctor, iterable, opts js.Value) (js.Value, error) {
 	if err := o.DefineDataProperty("highWaterMark", m.num(1), true, true, true); err != nil {
 		return js.Value{}, err
 	}
-	if err := goutil.CopyDataProperties(o, opts); err != nil {
+	if err := o.CopyDataProperties(opts); err != nil {
 		return js.Value{}, err
 	}
 	readable, err := r.New(ctor, o)

@@ -51,9 +51,12 @@ type readableMod struct {
 
 func (m *readableMod) str(s string) js.Value { return m.u.name(s) }
 
-// debug is readable.js's debug(msg, ...args), a line on NODE_DEBUG=stream. Callers test m.dbg.On()
-// first, so a section that is off builds no arguments.
+// debug is readable.js's debug(msg, ...args), a line on NODE_DEBUG=stream; a section that is off
+// costs a test. A call site whose arguments cost something tests m.dbg.On() first.
 func (m *readableMod) debug(msg string, args ...js.Value) error {
+	if !m.dbg.On() {
+		return nil
+	}
 	return m.dbg.Log(append([]js.Value{m.str(msg)}, args...)...)
 }
 

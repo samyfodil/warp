@@ -497,11 +497,13 @@ func (m *socketMod) throw(ctor js.Value, args ...js.Value) error {
 	return m.r.Throw(e)
 }
 
-func (m *socketMod) debug(args ...js.Value) error {
+// debug is net.js's debug(msg, ...args), a line on NODE_DEBUG=net; a section that is off costs a
+// test.
+func (m *socketMod) debug(msg string, args ...js.Value) error {
 	if !m.dbg.On() {
 		return nil
 	}
-	return m.dbg.Log(args...)
+	return m.dbg.Log(append([]js.Value{m.str(msg)}, args...)...)
 }
 
 // instanceOf is OrdinaryHasInstance for the constructor whose prototype is proto.
@@ -605,7 +607,7 @@ func (m *socketMod) init(this, options js.Value) error {
 		if err := opts.SetProp(m.k.fd, options); err != nil {
 			return err
 		}
-	} else if err := goutil.CopyDataProperties(opts, options); err != nil {
+	} else if err := opts.CopyDataProperties(options); err != nil {
 		return err
 	}
 	options = opts
@@ -1169,7 +1171,7 @@ func (m *socketMod) closeHandle(self js.Value, isException, isCleanupPending boo
 
 func (m *socketMod) closedJS(c js.FunctionCall) (js.Value, error) {
 	vars := c.Data
-	if err := m.debug(m.str("emit close")); err != nil {
+	if err := m.debug("emit close"); err != nil {
 		return js.Value{}, err
 	}
 	self, err := vars.GetIndex(0)
@@ -1206,7 +1208,7 @@ func (m *socketMod) dropHandle(self js.Value) error {
 }
 
 func (m *socketMod) emitCloseNTJS(c js.FunctionCall) (js.Value, error) {
-	if err := m.debug(m.str("SERVER: emit close")); err != nil {
+	if err := m.debug("SERVER: emit close"); err != nil {
 		return js.Value{}, err
 	}
 	_, err := invoke(c.Argument(0), m.k.emit, m.str("close"))

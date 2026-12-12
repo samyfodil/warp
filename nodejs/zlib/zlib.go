@@ -540,7 +540,7 @@ func (m *zmod) base(this, opts js.Value, mode int, handle js.Value, flush, finis
 			if err != nil {
 				return err
 			}
-			if err := goutil.CopyDataProperties(copied, opts); err != nil {
+			if err := copied.CopyDataProperties(opts); err != nil {
 				return err
 			}
 			if err := copied.Set("encoding", nil); err != nil {
@@ -562,7 +562,7 @@ func (m *zmod) base(this, opts js.Value, mode int, handle js.Value, flush, finis
 	if err := transformOpts.Set("autoDestroy", true); err != nil {
 		return err
 	}
-	if err := goutil.CopyDataProperties(transformOpts, opts); err != nil {
+	if err := transformOpts.CopyDataProperties(opts); err != nil {
 		return err
 	}
 	if _, err := m.transform.Call(this, transformOpts); err != nil {

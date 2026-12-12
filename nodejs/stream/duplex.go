@@ -2,7 +2,6 @@ package stream
 
 import (
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -226,7 +225,7 @@ func (m *duplexMod) transformInit(this, options js.Value) error {
 			if err != nil {
 				return err
 			}
-			if err := goutil.CopyDataProperties(o, options); err != nil {
+			if err := o.CopyDataProperties(options); err != nil {
 				return err
 			}
 			whwm, err := options.Get("writableHighWaterMark")

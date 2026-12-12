@@ -37,7 +37,7 @@ func (m *socketMod) finalJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if connecting {
-		if err := m.debug(m.str("_final: not yet connected")); err != nil {
+		if err := m.debug("_final: not yet connected"); err != nil {
 			return js.Value{}, err
 		}
 		vars, err := r.NewArray(this, cb)
@@ -57,7 +57,7 @@ func (m *socketMod) finalJS(c js.FunctionCall) (js.Value, error) {
 	if !h.ToBoolean() {
 		return cb.Call(js.Value{})
 	}
-	if err := m.debug(m.str("_final: not ended, call shutdown()")); err != nil {
+	if err := m.debug("_final: not ended, call shutdown()"); err != nil {
 		return js.Value{}, err
 	}
 	req, err := r.New(m.shutdownWrap)
@@ -132,7 +132,7 @@ func (m *socketMod) onTimeoutJS(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := m.debug(m.str("_onTimeout")); err != nil {
+	if err := m.debug("_onTimeout"); err != nil {
 		return js.Value{}, err
 	}
 	_, err = invoke(this, m.k.emit, m.str("timeout"))
@@ -291,7 +291,7 @@ func (m *socketMod) updateTimerGet(c js.FunctionCall) (js.Value, error) {
 
 // tryReadStart is node's tryReadStart(socket).
 func (m *socketMod) tryReadStart(socket js.Value) error {
-	if err := m.debug(m.str("Socket._handle.readStart")); err != nil {
+	if err := m.debug("Socket._handle.readStart"); err != nil {
 		return err
 	}
 	h, err := m.handle(socket)
@@ -342,7 +342,7 @@ func (m *socketMod) readUnderJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if connecting || !h.ToBoolean() {
-		if err := m.debug(m.str("_read wait for connection")); err != nil {
+		if err := m.debug("_read wait for connection"); err != nil {
 			return js.Value{}, err
 		}
 		vars, err := r.NewArray(this, n)
@@ -418,7 +418,7 @@ func (m *socketMod) resetAndDestroyJS(c js.FunctionCall) (js.Value, error) {
 		_, err := m.reset.Invoke(this)
 		return this, err
 	}
-	if err := m.debug(m.str("reset wait for connection")); err != nil {
+	if err := m.debug("reset wait for connection"); err != nil {
 		return js.Value{}, err
 	}
 	fn, err := m.resetOnConnect.New(this)
@@ -574,7 +574,7 @@ func (m *socketMod) destroySoonJS(c js.FunctionCall) (js.Value, error) {
 // comes when it has closed), and tell the server one connection fewer.
 func (m *socketMod) destroyJS(c js.FunctionCall) (js.Value, error) {
 	r, this, exception, cb := m.r, c.This, c.Argument(0), c.Argument(1)
-	if err := m.debug(m.str("destroy")); err != nil {
+	if err := m.debug("destroy"); err != nil {
 		return js.Value{}, err
 	}
 	if err := this.SetProp(m.k.connecting, m.fls); err != nil {
@@ -592,7 +592,7 @@ func (m *socketMod) destroyJS(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	if err := m.debug(m.str("close")); err != nil {
+	if err := m.debug("close"); err != nil {
 		return js.Value{}, err
 	}
 	h, err := m.handle(this)
@@ -704,7 +704,7 @@ func (m *socketMod) destroyJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil || !server.ToBoolean() {
 		return js.Value{}, err
 	}
-	if err := m.debug(m.str("has server")); err != nil {
+	if err := m.debug("has server"); err != nil {
 		return js.Value{}, err
 	}
 	if server, err = this.GetProp(m.k.uServer); err != nil {
@@ -735,7 +735,7 @@ func (m *socketMod) destroyJS(c js.FunctionCall) (js.Value, error) {
 }
 
 func (m *socketMod) resetClosedJS(c js.FunctionCall) (js.Value, error) {
-	if err := m.debug(m.str("emit close")); err != nil {
+	if err := m.debug("emit close"); err != nil {
 		return js.Value{}, err
 	}
 	self, err := c.Data.GetIndex(0)
@@ -763,7 +763,7 @@ func (m *socketMod) closeLaterJS(c js.FunctionCall) (js.Value, error) {
 }
 
 func (m *socketMod) resetJS(c js.FunctionCall) (js.Value, error) {
-	if err := m.debug(m.str("reset connection")); err != nil {
+	if err := m.debug("reset connection"); err != nil {
 		return js.Value{}, err
 	}
 	if err := c.This.SetProp(m.k.resetAndClosing, m.r.Bool(true)); err != nil {

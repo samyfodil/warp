@@ -3,7 +3,6 @@ package stream
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/events"
-	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
@@ -215,7 +214,7 @@ func (m *readableMod) wrapStatic(src, options js.Value) (js.Value, error) {
 	if err := opts.DefineDataProperty("objectMode", om, true, true, true); err != nil {
 		return js.Value{}, err
 	}
-	if err := goutil.CopyDataProperties(opts, options); err != nil {
+	if err := opts.CopyDataProperties(options); err != nil {
 		return js.Value{}, err
 	}
 	data, err := r.NewArray(src)

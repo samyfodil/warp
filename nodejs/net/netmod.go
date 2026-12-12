@@ -173,7 +173,7 @@ func (m *netMod) connectJS(c js.FunctionCall) (js.Value, error) {
 	if err := normalized.SetKeyValue(s.cn.normalizedArgs, r.Bool(true)); err != nil {
 		return js.Value{}, err
 	}
-	if err := s.debug(s.str("createConnection"), normalized); err != nil {
+	if err := s.debug("createConnection", normalized); err != nil {
 		return js.Value{}, err
 	}
 	socket, err := r.New(s.ctor, options)

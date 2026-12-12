@@ -478,7 +478,7 @@ func (m *socketMod) connectJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	pipe := path.ToBoolean()
-	if err := m.debug(m.str("pipe"), r.Bool(pipe), path); err != nil {
+	if err := m.debug("pipe", r.Bool(pipe), path); err != nil {
 		return js.Value{}, err
 	}
 	if h, err := m.handle(this); err != nil {
@@ -662,10 +662,10 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 			return err
 		}
 	}
-	if err := m.debug(m.str("connect: find host"), host); err != nil {
+	if err := m.debug("connect: find host", host); err != nil {
 		return err
 	}
-	if err := m.debug(m.str("connect: dns options"), dnsopts); err != nil {
+	if err := m.debug("connect: dns options", dnsopts); err != nil {
 		return err
 	}
 	if err := self.SetProp(m.k.host, host); err != nil {
@@ -681,7 +681,7 @@ func (m *socketMod) lookupAndConnect(self, options js.Value) error {
 		}
 	}
 	if !v46 && !localAddress.ToBoolean() && autoSelect.ToBoolean() {
-		if err := m.debug(m.str("connect: autodetecting")); err != nil {
+		if err := m.debug("connect: autodetecting"); err != nil {
 			return err
 		}
 		if err := dnsopts.SetProp(cn.k.all, r.Bool(true)); err != nil {
@@ -937,7 +937,7 @@ func (m *socketMod) emitMultipleJS(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 	if len(toAttempt) == 1 {
-		if err := m.debug(m.str("connect/multiple: only one address found, switching back to single connection")); err != nil {
+		if err := m.debug("connect/multiple: only one address found, switching back to single connection"); err != nil {
 			return js.Value{}, err
 		}
 		ip, err := toAttempt[0].GetProp(m.k.address)
@@ -964,7 +964,7 @@ func (m *socketMod) emitMultipleJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := m.debug(m.str("connect/multiple: will try the following addresses"), list); err != nil {
+	if err := m.debug("connect/multiple: will try the following addresses", list); err != nil {
 		return js.Value{}, err
 	}
 	errs, err := r.NewArray()
@@ -1094,7 +1094,7 @@ func (m *socketMod) internalConnectGo(self, address, port, addressType, localAdd
 		if localAddress, code, err = m.bindLocal(self, localAddress, localPort, addressType, flags); err != nil {
 			return err
 		}
-		if err := m.debug(m.str("connect: binding to localAddress: %s and localPort: %d (addressType: %d)"),
+		if err := m.debug("connect: binding to localAddress: %s and localPort: %d (addressType: %d)",
 			localAddress, localPort, addressType); err != nil {
 			return err
 		}
@@ -1114,7 +1114,7 @@ func (m *socketMod) internalConnectGo(self, address, port, addressType, localAdd
 			return err
 		}
 	}
-	if err := m.debug(m.str("connect: attempting to connect to %s:%d (addressType: %d)"), address, port, addressType); err != nil {
+	if err := m.debug("connect: attempting to connect to %s:%d (addressType: %d)", address, port, addressType); err != nil {
 		return err
 	}
 	if _, err := invoke(self, m.k.emit, m.str("connectionAttempt"), address, port, addressType); err != nil {
@@ -1337,7 +1337,7 @@ func (m *socketMod) internalConnectMultipleGo(context js.Value, canceled bool) e
 		if localAddress, code, err = m.bindLocal(self, js.Value{}, localPort, addressType, flags); err != nil {
 			return err
 		}
-		if err := m.debug(m.str("connect/multiple: binding to localAddress: %s and localPort: %d (addressType: %d)"),
+		if err := m.debug("connect/multiple: binding to localAddress: %s and localPort: %d (addressType: %d)",
 			localAddress, localPort, addressType); err != nil {
 			return err
 		}
@@ -1374,7 +1374,7 @@ func (m *socketMod) internalConnectMultipleGo(context js.Value, canceled bool) e
 		}
 		return m.internalConnectMultipleGo(context, false)
 	}
-	if err := m.debug(m.str("connect/multiple: attempting to connect to %s:%d (addressType: %d)"), address, port, addressType); err != nil {
+	if err := m.debug("connect/multiple: attempting to connect to %s:%d (addressType: %d)", address, port, addressType); err != nil {
 		return err
 	}
 	if _, err := invoke(self, m.k.emit, m.str("connectionAttempt"), address, port, addressType); err != nil {
@@ -1443,7 +1443,7 @@ func (m *socketMod) internalConnectMultipleGo(context js.Value, canceled bool) e
 	if err != nil {
 		return err
 	}
-	if err := m.debug(m.str("connect/multiple: setting the attempt timeout to %d ms"), timeout); err != nil {
+	if err := m.debug("connect/multiple: setting the attempt timeout to %d ms", timeout); err != nil {
 		return err
 	}
 	if h, err = m.handle(self); err != nil {
@@ -1534,7 +1534,7 @@ func (m *socketMod) afterConnectMultipleJS(c js.FunctionCall) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := m.debug(m.str("connect/multiple: connection attempt to %s:%s completed with status %s"), address, port, status); err != nil {
+	if err := m.debug("connect/multiple: connection attempt to %s:%s completed with status %s", address, port, status); err != nil {
 		return js.Value{}, err
 	}
 	t, err := context.GetKey(m.kTimeout)
@@ -1557,7 +1557,7 @@ func (m *socketMod) afterConnectMultipleJS(c js.FunctionCall) (js.Value, error) 
 		if n, err := now.ToNumber(); err != nil {
 			return js.Value{}, err
 		} else if cur != n-1 {
-			if err := m.debug(m.str("connect/multiple: ignoring successful but timedout connection to %s:%s"),
+			if err := m.debug("connect/multiple: ignoring successful but timedout connection to %s:%s",
 				address, port); err != nil {
 				return js.Value{}, err
 			}
@@ -1612,7 +1612,7 @@ func (m *socketMod) multipleTimeoutJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := m.debug(m.str("connect/multiple: connection to %s:%s timed out"), address, port); err != nil {
+	if err := m.debug("connect/multiple: connection to %s:%s timed out", address, port); err != nil {
 		return js.Value{}, err
 	}
 	self, err := context.GetProp(cn.k.socket)
@@ -1663,7 +1663,7 @@ func (m *socketMod) afterConnect(status, handle, req, readable, writable js.Valu
 	if d, err := self.GetProp(m.k.destroyed); err != nil || d.ToBoolean() {
 		return err
 	}
-	if err := m.debug(m.str("afterConnect")); err != nil {
+	if err := m.debug("afterConnect"); err != nil {
 		return err
 	}
 	on, err := self.GetProp(m.k.connecting)
