@@ -1,0 +1,90 @@
+exports kHighWaterMark,kUniqueHeaders,parseUniqueHeadersOption,validateHeaderName,validateHeaderValue,OutgoingMessage
+validateHeaderName "wrappedFn" 0 length,name,prototype,withoutStackTrace function "" 2
+validateHeaderValue "wrappedFn" 0 length,name,prototype,withoutStackTrace function "" 2
+parseUniqueHeadersOption "parseUniqueHeadersOption" 1 length,name,prototype undefined undefined undefined
+symbols Symbol(kHighWaterMark) Symbol(kUniqueHeaders)
+unique a,b-c null null
+validateHeaderName TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | user | user | user | user
+validateHeaderName label TypeError ERR_INVALID_HTTP_TOKEN Label must be a valid HTTP token [""] | user | user | user | user
+validateHeaderValue TypeError ERR_HTTP_INVALID_HEADER_VALUE Invalid value "undefined" for header "x" | user | user | user | user
+validateHeaderValue char TypeError ERR_INVALID_CHAR Invalid character in header content ["x"] | user | user | user | user
+withoutStackTrace TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | 
+validators ok ok ,
+setHeader name TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | at OutgoingMessage.setHeader (node:_http_outgoing:701:3) | user | user | user
+setHeader value TypeError ERR_HTTP_INVALID_HEADER_VALUE Invalid value "undefined" for header "X" | at OutgoingMessage.setHeader (node:_http_outgoing:702:3) | user | user | user
+setHeader char TypeError ERR_INVALID_CHAR Invalid character in header content ["X"] | at OutgoingMessage.setHeader (node:_http_outgoing:702:3) | user | user | user
+appendHeader name TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | at OutgoingMessage.appendHeader (node:_http_outgoing:757:3) | user | user | user
+appendHeader value TypeError ERR_HTTP_INVALID_HEADER_VALUE Invalid value "undefined" for header "X" | at OutgoingMessage.appendHeader (node:_http_outgoing:758:3) | user | user | user
+getHeader TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) | at OutgoingMessage.getHeader (node:_http_outgoing:785:3) | user | user | user
+hasHeader TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) | at OutgoingMessage.hasHeader (node:_http_outgoing:838:3) | user | user | user
+removeHeader TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) | at OutgoingMessage.removeHeader (node:_http_outgoing:845:3) | user | user | user
+setHeaders TypeError ERR_INVALID_ARG_TYPE The "headers" argument must be an instance of Headers or Map. Received type string ('s') | at OutgoingMessage.setHeaders (node:_http_outgoing:724:11) | user | user | user
+setHeaders null entry TypeError undefined Cannot destructure property '0' of '.for' as it is null. | at OutgoingMessage.setHeaders (node:_http_outgoing:735:19) | user | user | user
+iterator return at OutgoingMessage.setHeaders (node:_http_outgoing:735:3)
+setHeaders bad name TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | at OutgoingMessage.setHeader (node:_http_outgoing:701:3) | at OutgoingMessage.setHeaders (node:_http_outgoing:744:10) | user | user
+setHeaders iterator at OutgoingMessage.setHeaders (node:_http_outgoing:735:38)
+setHeaders next at OutgoingMessage.setHeaders (node:_http_outgoing:735:33)
+setHeaders next at OutgoingMessage.setHeaders (node:_http_outgoing:735:33)
+setHeaders map {"x-a":"1","x-m":"m"}
+_implicitHeader Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented | at OutgoingMessage._implicitHeader (node:_http_outgoing:875:9) | user | user | user
+write Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented | at OutgoingMessage._implicitHeader (node:_http_outgoing:875:9) | at write_ (node:_http_outgoing:989:9) | at OutgoingMessage.write (node:_http_outgoing:904:15) | user
+end Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented | at OutgoingMessage._implicitHeader (node:_http_outgoing:875:9) | at write_ (node:_http_outgoing:989:9) | at OutgoingMessage.end (node:_http_outgoing:1106:5) | user
+write null TypeError ERR_STREAM_NULL_VALUES May not write null values to stream | at write_ (node:_http_outgoing:947:11) | at OutgoingMessage.write (node:_http_outgoing:904:15) | user | user
+write number TypeError ERR_INVALID_ARG_TYPE The "chunk" argument must be of type string or an instance of Buffer or Uint8Array. Received type number (1) | at write_ (node:_http_outgoing:949:11) | at OutgoingMessage.write (node:_http_outgoing:904:15) | user | user
+addTrailers name TypeError ERR_INVALID_HTTP_TOKEN Trailer name must be a valid HTTP token ["bad name"] | at OutgoingMessage.addTrailers (node:_http_outgoing:1050:5) | user | user | user
+addTrailers char TypeError ERR_INVALID_CHAR Invalid character in trailer content ["X"] | at OutgoingMessage.addTrailers (node:_http_outgoing:1072:15) | user | user | user
+addTrailers each char TypeError ERR_INVALID_CHAR Invalid character in trailer content ["X"] | at OutgoingMessage.addTrailers (node:_http_outgoing:1061:17) | user | user | user
+addTrailers null TypeError undefined Cannot convert undefined or null to object | user | at OutgoingMessage.addTrailers (node:_http_outgoing:1036:16) | user | user
+_headers getter at OutgoingMessage.<anonymous> (node:_http_outgoing:217:17)
+_headers ok {}
+strict hasHeader transfer-encoding at strictContentLength (node:_http_outgoing:938:10) | at write_ (node:_http_outgoing:975:7) | at OutgoingMessage.write (node:_http_outgoing:904:15)
+strict write Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented | at OutgoingMessage._implicitHeader (node:_http_outgoing:875:9) | at write_ (node:_http_outgoing:989:9) | at OutgoingMessage.write (node:_http_outgoing:904:15) | user
+strict hasHeader transfer-encoding at strictContentLength (node:_http_outgoing:938:10) | at OutgoingMessage.end (node:_http_outgoing:1128:7)
+strict end Error ERR_HTTP_CONTENT_LENGTH_MISMATCH Response body's content-length of 2 byte(s) does not match the content-length of 3 byte(s) set in header | at OutgoingMessage.end (node:_http_outgoing:1129:11) | user | user | user
+socket listener "socketSetTimeoutOnConnect" 1
+socket listener "socketDestroyOnConnect" 1
+socket cork at OutgoingMessage.set (node:_http_outgoing:252:12)
+socket setTimeout 5 at OutgoingMessage.socketSetTimeoutOnConnect (node:_http_outgoing:365:14) | at Object.onceWrapper (node:events:622:26) | at OutgoingMessage.emit (node:events:519:35)
+socket destroy d at OutgoingMessage.socketDestroyOnConnect (node:_http_outgoing:389:14) | at Object.onceWrapper (node:events:622:26) | at OutgoingMessage.emit (node:events:519:35)
+socket uncork at OutgoingMessage.set (node:_http_outgoing:253:22)
+socket swapped null
+uncork assert Error ERR_INTERNAL_ASSERTION This is caused by either a bug in Node.js or incorrect usage of Node.js internals. | user | user | at assert (node:internal/assert:11:11) | at OutgoingMessage.uncork (node:_http_outgoing:335:3)
+uncorked [["2","latin1","object"],["\r\n",null,"object"],["ab","latin1","object"],["\r\n",null,"function"]] 7 0 0
+uncork callback "" 1
+chunk cb E at node:_http_outgoing:349:7
+uncork no callbacks TypeError undefined Cannot read properties of undefined (reading 'length') | at OutgoingMessage.uncork (node:_http_outgoing:347:40) | user | user | user
+rejection rej at OutgoingMessage.<computed> (node:_http_outgoing:1251:8)
+pipe Error ERR_STREAM_CANNOT_PIPE Cannot pipe, not readable | at OutgoingMessage.pipe (node:_http_outgoing:1246:22) | user | user | user
+net cork at write_ (node:_http_outgoing:1004:16) | at ServerResponse.write (node:_http_outgoing:904:15) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1016:11) | at ServerResponse.write (node:_http_outgoing:904:15) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1017:11) | at ServerResponse.write (node:_http_outgoing:904:15) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1018:11) | at ServerResponse.write (node:_http_outgoing:904:15) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1019:17) | at ServerResponse.write (node:_http_outgoing:904:15) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net cork at ServerResponse.end (node:_http_outgoing:1103:21) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1016:11) | at ServerResponse.end (node:_http_outgoing:1106:5) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1017:11) | at ServerResponse.end (node:_http_outgoing:1106:5) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1018:11) | at ServerResponse.end (node:_http_outgoing:1106:5) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1019:17) | at ServerResponse.end (node:_http_outgoing:1106:5) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at ServerResponse.end (node:_http_outgoing:1135:10) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net uncork at ServerResponse.end (node:_http_outgoing:1145:19) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net uncork at OutgoingMessage.uncork (node:_http_outgoing:325:19) | at ServerResponse.end (node:_http_outgoing:1148:8) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+prefinish at ServerResponse.emit (node:events:507:28) | at ServerResponse._finish (node:_http_outgoing:1169:8) | at ServerResponse._finish (node:_http_server:250:37) | at ServerResponse.end (node:_http_outgoing:1158:10) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net uncork at connectionCorkNT (node:_http_outgoing:1031:8)
+finish at ServerResponse.emit (node:events:519:35) | at onFinish (node:_http_outgoing:1081:10)
+end cb at Object.onceWrapper (node:events:621:28) | at ServerResponse.emit (node:events:519:35) | at onFinish (node:_http_outgoing:1081:10)
+end again ERR_STREAM_ALREADY_FINISHED at ServerResponse.end (node:_http_outgoing:1112:9) | at Object.onceWrapper (node:events:621:28) | at ServerResponse.emit (node:events:519:35) | at onFinish (node:_http_outgoing:1081:10)
+late cb ERR_STREAM_WRITE_AFTER_END at emitErrorNt (node:_http_outgoing:925:3) | at write_ (node:_http_outgoing:955:11) | at ServerResponse.write (node:_http_outgoing:904:15) | user | at Object.onceWrapper (node:events:621:28)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at ServerResponse.flushHeaders (node:_http_outgoing:1241:8) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net cork at ServerResponse.end (node:_http_outgoing:1103:21) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1022:15) | at ServerResponse.end (node:_http_outgoing:1106:5) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at ServerResponse.end (node:_http_outgoing:1137:10) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net uncork at ServerResponse.end (node:_http_outgoing:1145:19) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net uncork at OutgoingMessage.uncork (node:_http_outgoing:325:19) | at ServerResponse.end (node:_http_outgoing:1148:8) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net cork at ServerResponse.end (node:_http_outgoing:1103:21) | at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+net write at ServerResponse._writeRaw (node:_http_outgoing:443:17) | at ServerResponse._send (node:_http_outgoing:420:15) | at write_ (node:_http_outgoing:1022:15) | at ServerResponse.end (node:_http_outgoing:1106:5)
+strict mismatch Error ERR_HTTP_CONTENT_LENGTH_MISMATCH Response body's content-length of 3 byte(s) does not match the content-length of 5 byte(s) set in header | at ServerResponse.end (node:_http_outgoing:1129:11) | user | user | user
+header "HTTP/1.1 200 OK\r\nX-A: 1\r\nX-A: 2\r\nContent-Disposition: attachment; filename=\"é\"\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n"
+writeHead bad Error ERR_HTTP_HEADERS_SENT Cannot write headers after they are sent to the client | at ServerResponse.writeHead (node:_http_server:351:11) | user | user | user
+writeHead bad name TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | at processHeader (node:_http_outgoing:592:5) | at ServerResponse._storeHeader (node:_http_outgoing:491:11) | at ServerResponse.writeHead (node:_http_server:436:8) | user
+writeHead bad value TypeError ERR_INVALID_CHAR Invalid character in header content ["X"] | at storeHeader (node:_http_outgoing:627:5) | at processHeader (node:_http_outgoing:622:3) | at ServerResponse._storeHeader (node:_http_outgoing:477:11) | at ServerResponse.writeHead (node:_http_server:436:8)
+writeHead bad array value TypeError ERR_INVALID_CHAR Invalid character in header content ["X"] | at storeHeader (node:_http_outgoing:627:5) | at processHeader (node:_http_outgoing:617:9) | at ServerResponse._storeHeader (node:_http_outgoing:491:11) | at ServerResponse.writeHead (node:_http_server:436:8)

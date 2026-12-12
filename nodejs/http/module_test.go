@@ -29,3 +29,7 @@ func TestCommonAPI(t *testing.T) { nodetest.Check(t, "testdata/common_api.js", n
 
 // The http and events frames node's stack traces show under a request's handlers.
 func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
+
+// _http_outgoing's frames: the errors its methods and validators throw, and the frames around the
+// calls it makes of sockets, listeners and a message's own methods.
+func TestOutgoingFrames(t *testing.T) { nodetest.Check(t, "testdata/outgoing_frames.js", nil) }

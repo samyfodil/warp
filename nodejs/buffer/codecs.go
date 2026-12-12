@@ -22,6 +22,17 @@ func StringCodecByName(name string) StringCodec {
 	return codec{e}
 }
 
+// ByteLength is Buffer.byteLength(s, enc) for a string s and an encoding name enc other than "utf8"
+// and "ascii", which node counts before naming the encoding: the bytes s takes in enc, its UTF-8's
+// when enc names no encoding.
+func ByteLength(s, enc string) int {
+	e, ok := getEncoding(enc)
+	if !ok {
+		e = encUTF8
+	}
+	return byteLength(s, e)
+}
+
 func (c codec) Decode(s string) []byte { return c.DecodeAppend(s, nil) }
 
 func (c codec) DecodeAppend(s string, b []byte) []byte {

@@ -98,6 +98,11 @@ func defaultBytesHWM() float64 {
 	return 64 * 1024
 }
 
+// DefaultHighWaterMark is getDefaultHighWaterMark(objectMode).
+func DefaultHighWaterMark(r *js.Runtime, objectMode bool) float64 {
+	return hwmOf(r).defaultFor(objectMode)
+}
+
 // hwmOf is r's default high water marks.
 func hwmOf(r *js.Runtime) *highWaterMarks {
 	if h, ok := r.Data(hwmKey{}).(*highWaterMarks); ok {
