@@ -77,12 +77,15 @@ func (f Fields) SetNumber(i int, x float64) {
 // A PropKey is a property name interned once (Runtime.PropKey): Value.GetProp and SetProp read and
 // write it as Get and Set do the name, with no hashing of the name, and through an inline cache of
 // where the name was last found as an own data property, as a property access in JS code has. The
-// interned string lives while the PropKey does.
-type PropKey struct {
-	name  string
-	key   Value
-	plain bool
-	ic    *uint32
+// interned string lives while the PropKey does. A PropKey is one word, so a call passes it in a
+// register.
+type PropKey struct{ k *propKey }
+
+type propKey struct {
+	name string
+	key  Value
+	ref  uint32 // the interned name's ref, for a plain key (jsruntime.PlainPropKey); 0 otherwise
+	ic   uint32
 }
 
 // PropKey is name as a PropKey.
@@ -91,24 +94,38 @@ func (r *Runtime) PropKey(name string) (PropKey, error) {
 	if err != nil {
 		return PropKey{}, err
 	}
-	return PropKey{name: name, key: k.Keep(), plain: jsruntime.PlainPropKey(name), ic: new(uint32)}, nil
+	p := &propKey{name: name, key: k.Keep()}
+	if jsruntime.PlainPropKey(name) {
+		p.ref = p.key.v.Ref()
+	}
+	return PropKey{p}, nil
 }
 
 // Name is the key's name.
-func (k PropKey) Name() string { return k.name }
+func (k PropKey) Name() string {
+	if k.k == nil {
+		return ""
+	}
+	return k.k.name
+}
 
 // Value is the key as the interned string.
-func (k PropKey) Value() Value { return k.key }
+func (k PropKey) Value() Value {
+	if k.k == nil {
+		return Value{}
+	}
+	return k.k.key
+}
 
 // GetProp is v.Get(k.Name()).
 func (v Value) GetProp(k PropKey) (Value, error) {
 	if v.r != nil && v.r.faultErr != nil {
 		return Value{}, v.r.faultErr
 	}
-	if k.plain && v.IsObject() {
-		return v.r.wrapErr(v.r.vm.GetPropertyCached(v.val(), k.key.val().Ref(), k.ic))
+	if p := k.k; p != nil && p.ref != 0 && v.IsObject() {
+		return v.r.wrapErr(v.r.vm.GetPropertyCached(v.val(), p.ref, &p.ic))
 	}
-	return v.Get(k.name)
+	return v.Get(k.Name())
 }
 
 // SetProp is v.SetKey(k, x): strict-mode v[k] = x.
@@ -116,12 +133,13 @@ func (v Value) SetProp(k PropKey, x Value) error {
 	if v.r != nil && v.r.faultErr != nil {
 		return v.r.faultErr
 	}
-	if !k.plain || !v.IsObject() {
-		return v.SetKey(k.key, x)
+	p := k.k
+	if p == nil || p.ref == 0 || !v.IsObject() {
+		return v.SetKey(k.Value(), x)
 	}
 	raw, err := v.r.raw(x)
 	if err != nil {
 		return err
 	}
-	return v.r.convertErr(v.r.vm.SetPropertyCached(v.val(), k.key.val().Ref(), raw, k.ic))
+	return v.r.convertErr(v.r.vm.SetPropertyCached(v.val(), p.ref, raw, &p.ic))
 }

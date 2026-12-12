@@ -1590,7 +1590,13 @@ func (r *Runtime) PromiseRejections() ([]PromiseRejection, error) {
 
 // Call calls fn with the given this and arguments.
 func (r *Runtime) Call(fn, this Value, args ...Value) (Value, error) {
-	if this.r == nil && r.plainOuter() && fn.r == r && (fn.p == nil || fn.p.local <= 0) && fn.v.IsFunction() {
+	if r.depth > 0 {
+		if fn.r == r && r.vm.MaybeHostFunction(fn.v) {
+			if d := r.directOf(fn, this); d != nil {
+				return r.callDirect(d, fn, this, args)
+			}
+		}
+	} else if this.r == nil && r.plainOuter() && fn.r == r && (fn.p == nil || fn.p.local <= 0) && fn.v.IsFunction() {
 		if st := r.vm.CallStage(len(args)); st != nil && r.stage(st, args) {
 			return r.callTop(fn.v, len(args))
 		}
@@ -1994,7 +2000,84 @@ func (r *Runtime) NewFunction(name string, fn Func) (Value, error) {
 // returns, with no pin and no allocation. A Value the body keeps for later, in Go state or a Go
 // closure, it makes a pinned Value with Keep. The Arguments slice too is valid only during the call.
 func (r *Runtime) NewScopedFunction(name string, fn Func) (Value, error) {
-	return r.newHostFunction(name, r.scopedHostFunc(fn, false))
+	return r.newDirectFunction(name, r.scopedHostFunc(fn, false), &direct{fn: fn, kind: scopedBody})
+}
+
+// A direct is the body of a scoped or lent host function, which a call from Go runs itself
+// (callDirect).
+type direct struct {
+	fn   Func
+	kind body
+}
+
+// newDirectFunction makes h the host function name, with d its body for a call from Go.
+func (r *Runtime) newDirectFunction(name string, h jsruntime.HostFunc, d *direct) (Value, error) {
+	f, err := r.newHostFunction(name, h)
+	if err == nil {
+		r.vm.SetHostBody(f.v, d)
+	}
+	return f, err
+}
+
+// directOf is the body of fn, a function of r, when a call of it with this from the body of a host
+// call runs it itself (callDirect): fn is a scoped or lent host function, nil otherwise.
+func (r *Runtime) directOf(fn, this Value) *direct {
+	if !r.faultOn || r.faultErr != nil || this.r != r && this.r != nil || ZZStrictLocals {
+		return nil
+	}
+	d, _ := r.vm.HostBody(fn.val()).(*direct)
+	return d
+}
+
+// callDirect is Call of the scoped or lent host function fn, whose body is d, from the body of a host
+// call: what a call of fn does around its body (VM.EnterHostCall) with the body run here, the
+// receiver and the arguments handed over as they are, not made the engine's values and Values again.
+func (r *Runtime) callDirect(d *direct, fn, this Value, args []Value) (Value, error) {
+	for i := range args {
+		if args[i].r != r && args[i].r != nil {
+			return r.callAny(fn, this, args)
+		}
+	}
+	if this.r == nil {
+		this = Value{r: r, v: value.Undefined}
+	}
+	t := this.val()
+	entry := r.enterJS()
+	var hc jsruntime.HostCall
+	if err := r.vm.EnterHostCall(&hc, fn.v, t); err != nil {
+		r.leaveJS(entry)
+		return Value{}, r.convertErr(err)
+	}
+	locals, argTop, frames := r.vm.HostLocalCount(), len(r.args), len(r.bodies)
+	for _, a := range args {
+		if a.r == nil {
+			a = Value{r: r, v: value.Undefined}
+		}
+		r.args = append(r.args, a)
+	}
+	r.bodies = append(r.bodies, d.kind)
+	r.depth++
+	out, ferr := d.fn(FunctionCall{This: this, Arguments: r.args[argTop:len(r.args):len(r.args)]})
+	r.depth--
+	var res value.Value
+	if ferr == nil {
+		res, ferr = r.raw(out)
+	}
+	if ferr != nil {
+		ferr = r.toThrow(ferr) // while the body's locals, which a throw's value may be, are live
+	}
+	r.bodies = r.bodies[:frames]
+	r.args = r.args[:argTop]
+	r.vm.TruncateHostLocals(locals)
+	r.vm.EndHostCall(&hc)
+	r.leaveJS(entry)
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	if ferr != nil {
+		return Value{}, r.convertErr(ferr)
+	}
+	return r.wrap(res)
 }
 
 // newHostFunction makes a function named name for a host function in the VM's form.
@@ -2042,7 +2125,7 @@ func (r *Runtime) NewScopedMethod(name string, length int, fn Func) (Value, erro
 // each use that a local was not kept past its call; the rule is the same (Keep what Go keeps), and
 // under ZZStrictLocals a lent function is a scoped one, so the tests still catch a kept Value.
 func (r *Runtime) NewLentFunction(name string, fn Func) (Value, error) {
-	return r.newHostFunction(name, r.lentHostFunc(fn, false))
+	return r.newDirectFunction(name, r.lentHostFunc(fn, false), &direct{fn: fn, kind: lentBody})
 }
 
 // NewLentMethod is NewScopedMethod in lent mode (NewLentFunction).

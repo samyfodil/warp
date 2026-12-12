@@ -51,7 +51,7 @@ func (r *Runtime) NewObjectWith(proto Value, keys []PropKey, values []Value) (Va
 		var kb, vb [8]value.Value
 		ks, vs := kb[:0], vb[:0]
 		for i, k := range keys {
-			kr, err := r.raw(k.key)
+			kr, err := r.raw(k.Value())
 			if err != nil {
 				return Value{}, err
 			}

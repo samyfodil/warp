@@ -183,14 +183,14 @@ func (c RawCall) collectIfPressed() {
 // Get is o[k], as Value.GetProp.
 func (c RawCall) Get(o Raw, k PropKey) (Raw, error) {
 	r, v := c.r, o.val()
-	if k.plain && v.IsObjectLike() {
-		res, err := r.vm.GetPropertyCached(v, k.key.val().Ref(), k.ic)
+	if p := k.k; p != nil && p.ref != 0 && v.IsObjectLike() {
+		res, err := r.vm.GetPropertyCached(v, p.ref, &p.ic)
 		if err != nil {
 			return Raw{}, r.convertErr(err)
 		}
 		return c.local(res), nil
 	}
-	res, err := Value{r: r, v: v}.Get(k.name)
+	res, err := Value{r: r, v: v}.Get(k.Name())
 	if err != nil {
 		return Raw{}, err
 	}
@@ -200,10 +200,10 @@ func (c RawCall) Get(o Raw, k PropKey) (Raw, error) {
 // Set is o[k] = x in strict mode, as Value.SetProp.
 func (c RawCall) Set(o Raw, k PropKey, x Raw) error {
 	r, v := c.r, o.val()
-	if k.plain && v.IsObjectLike() {
-		return r.convertErr(r.vm.SetPropertyCached(v, k.key.val().Ref(), x.val(), k.ic))
+	if p := k.k; p != nil && p.ref != 0 && v.IsObjectLike() {
+		return r.convertErr(r.vm.SetPropertyCached(v, p.ref, x.val(), &p.ic))
 	}
-	return Value{r: r, v: v}.SetKeyValue(k.key, Value{r: r, v: x.val()})
+	return Value{r: r, v: v}.SetKeyValue(k.Value(), Value{r: r, v: x.val()})
 }
 
 // Private is o's private value for p, and whether it has one.
