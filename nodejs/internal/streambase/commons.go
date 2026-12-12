@@ -1,0 +1,783 @@
+package streambase
+
+import (
+	"encoding/binary"
+
+	"github.com/samyfodil/warp/js"
+	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
+)
+
+// commons is node's lib/internal/stream_base_commons.js (docs/84): what a JS stream over a stream
+// handle does with the handle's reads (onStreamRead, the handle's onread) and writes (writeGeneric,
+// writevGeneric), and the stream's setTimeout. A handle that is a Base with LibuvStreamWrap's own
+// write methods is written with no call through JS, and streambase hands a read to onStreamRead's
+// Go body directly.
+type commons struct {
+	r   *js.Runtime
+	s   *state
+	dbg *builtin.Debug
+
+	ownerSymbol, kHandle, kUpdateTimer, kAfterAsyncWrite, kMaybeDestroy js.Value
+	kSession, kBoundSession, kBuffer, kBufferCb, kBufferGen, kTimeout   js.Value
+	writeWrap, errnoException, bufferFrom, buffer, fastBuffer           js.Value
+	isUint8Array, setUnrefTimeout, getTimerDuration, clearTimeout       js.Value
+	validateFunction, null, fls                                         js.Value
+
+	writeGeneric, writevGeneric, onStreamRead, onWriteComplete, setStreamTimeout js.Value
+
+	encNames []encName
+	writes   [nWrites]writeMethod
+	k        commonsKeys
+
+	// pending is the read streambase hands onStreamRead's Go body (EmitToJS).
+	pending pendingRead
+}
+
+type pendingRead struct {
+	set   bool
+	nread int
+	data  []byte
+}
+
+type commonsKeys struct {
+	handle, oncomplete, async, bytes, buffer, callback, error, destroyed   js.PropKey
+	push, read, on, reading, readStop, readableState, endEmitted, timeout  js.PropKey
+	onTimeout, bind, once, removeListener, destroy, chunk, encoding, allBs js.PropKey
+	length, writev, chunks                                                 js.PropKey
+}
+
+// The handle's write methods, by what they write.
+const (
+	wBuffer = iota
+	wLatin1
+	wUtf8
+	wAscii
+	wUcs2
+	nWrites
+)
+
+type writeMethod struct {
+	k    js.PropKey
+	orig js.Value // LibuvStreamWrap.prototype's, whose body Go runs directly
+	enc  string   // writeData's encoding
+}
+
+// An encName is an encoding name handleWriteReq knows, and the method that writes it.
+type encName struct {
+	name  js.Value
+	write int
+}
+
+type commonsKey struct{}
+
+func init() {
+	builtin.RegisterInternal("internal/stream_base_commons", loadCommons)
+}
+
+// commonsOf is the Runtime's commons once internal/stream_base_commons has loaded, or nil.
+func commonsOf(r *js.Runtime) *commons {
+	c, _ := r.Data(commonsKey{}).(*commons)
+	return c
+}
+
+func loadCommons(r *js.Runtime, module js.Value) error {
+	s, err := getState(r)
+	if err != nil {
+		return err
+	}
+	c := &commons{r: r, s: s, dbg: builtin.Debuglog(r, "stream")}
+	if err := c.init(); err != nil {
+		return err
+	}
+	exports, err := r.NewObject()
+	if err != nil {
+		return err
+	}
+	for _, e := range []struct {
+		name string
+		v    js.Value
+	}{
+		{"writevGeneric", c.writevGeneric},
+		{"writeGeneric", c.writeGeneric},
+		{"onStreamRead", c.onStreamRead},
+		{"kAfterAsyncWrite", c.kAfterAsyncWrite},
+		{"kMaybeDestroy", c.kMaybeDestroy},
+		{"kUpdateTimer", c.kUpdateTimer},
+		{"kHandle", c.kHandle},
+		{"kSession", c.kSession},
+		{"setStreamTimeout", c.setStreamTimeout},
+		{"kBuffer", c.kBuffer},
+		{"kBufferCb", c.kBufferCb},
+		{"kBufferGen", c.kBufferGen},
+	} {
+		if err := exports.Set(e.name, e.v); err != nil {
+			return err
+		}
+	}
+	r.SetData(commonsKey{}, c)
+	return module.Set("exports", exports)
+}
+
+func (c *commons) init() error {
+	r := c.r
+	for _, s := range []struct {
+		dst  *js.Value
+		desc string
+	}{
+		{&c.kMaybeDestroy, "kMaybeDestroy"}, {&c.kUpdateTimer, "kUpdateTimer"},
+		{&c.kAfterAsyncWrite, "kAfterAsyncWrite"}, {&c.kHandle, "kHandle"},
+		{&c.kBoundSession, "kBoundSession"}, {&c.kSession, "kSession"},
+		{&c.kBuffer, "kBuffer"}, {&c.kBufferGen, "kBufferGen"}, {&c.kBufferCb, "kBufferCb"},
+	} {
+		sym, err := r.NewSymbol(s.desc)
+		if err != nil {
+			return err
+		}
+		*s.dst = sym.Keep()
+	}
+	for _, x := range []struct {
+		module, path string
+		dst          *js.Value
+	}{
+		{"internal/errors", "ErrnoException", &c.errnoException},
+		{"buffer", "Buffer", &c.buffer},
+		{"internal/buffer", "FastBuffer", &c.fastBuffer},
+		{"internal/async_hooks", "symbols.owner_symbol", &c.ownerSymbol},
+		{"internal/timers", "kTimeout", &c.kTimeout},
+		{"internal/timers", "setUnrefTimeout", &c.setUnrefTimeout},
+		{"internal/timers", "getTimerDuration", &c.getTimerDuration},
+		{"internal/util/types", "isUint8Array", &c.isUint8Array},
+		{"timers", "clearTimeout", &c.clearTimeout},
+		{"internal/validators", "validateFunction", &c.validateFunction},
+	} {
+		v, err := builtin.Require(r, x.module)
+		if err != nil {
+			return err
+		}
+		for _, name := range splitPath(x.path) {
+			if v, err = v.Get(name); err != nil {
+				return err
+			}
+		}
+		*x.dst = v.Keep()
+	}
+	from, err := c.buffer.Get("from")
+	if err != nil {
+		return err
+	}
+	c.bufferFrom = from.Keep()
+	if c.writeWrap, err = c.s.binding.Get("WriteWrap"); err != nil {
+		return err
+	}
+	c.writeWrap = c.writeWrap.Keep()
+	if c.null, err = r.ToValue(nil); err != nil {
+		return err
+	}
+	c.fls = r.Bool(false)
+	for _, k := range []struct {
+		dst  *js.PropKey
+		name string
+	}{
+		{&c.k.handle, "handle"}, {&c.k.oncomplete, "oncomplete"}, {&c.k.async, "async"},
+		{&c.k.bytes, "bytes"}, {&c.k.buffer, "buffer"}, {&c.k.callback, "callback"},
+		{&c.k.error, "error"}, {&c.k.destroyed, "destroyed"}, {&c.k.push, "push"},
+		{&c.k.read, "read"}, {&c.k.on, "on"}, {&c.k.reading, "reading"},
+		{&c.k.readStop, "readStop"}, {&c.k.readableState, "_readableState"},
+		{&c.k.endEmitted, "endEmitted"}, {&c.k.timeout, "timeout"},
+		{&c.k.onTimeout, "_onTimeout"}, {&c.k.bind, "bind"}, {&c.k.once, "once"},
+		{&c.k.removeListener, "removeListener"}, {&c.k.destroy, "destroy"},
+		{&c.k.chunk, "chunk"}, {&c.k.encoding, "encoding"}, {&c.k.allBs, "allBuffers"},
+		{&c.k.length, "length"}, {&c.k.writev, "writev"}, {&c.k.chunks, "_chunks"},
+	} {
+		if *k.dst, err = r.PropKey(k.name); err != nil {
+			return err
+		}
+	}
+	for i, w := range []struct{ name, enc string }{
+		wBuffer: {"writeBuffer", "buffer"}, wLatin1: {"writeLatin1String", "latin1"},
+		wUtf8: {"writeUtf8String", "utf8"}, wAscii: {"writeAsciiString", "latin1"},
+		wUcs2: {"writeUcs2String", "utf16le"},
+	} {
+		k, err := r.PropKey(w.name)
+		if err != nil {
+			return err
+		}
+		orig, err := c.s.streamProto.GetProp(k)
+		if err != nil {
+			return err
+		}
+		c.writes[i] = writeMethod{k: k, orig: orig.Keep(), enc: w.enc}
+	}
+	for _, e := range []struct {
+		name  string
+		write int
+	}{
+		{"buffer", wBuffer}, {"latin1", wLatin1}, {"binary", wLatin1}, {"utf8", wUtf8}, {"utf-8", wUtf8},
+		{"ascii", wAscii}, {"ucs2", wUcs2}, {"ucs-2", wUcs2}, {"utf16le", wUcs2}, {"utf-16le", wUcs2},
+	} {
+		name, err := r.Key(e.name)
+		if err != nil {
+			return err
+		}
+		c.encNames = append(c.encNames, encName{name: name.Keep(), write: e.write})
+	}
+	for _, f := range []struct {
+		dst    *js.Value
+		name   string
+		length int
+		fn     js.Func
+	}{
+		{&c.writeGeneric, "writeGeneric", 4, c.writeGenericJS},
+		{&c.writevGeneric, "writevGeneric", 3, c.writevGenericJS},
+		{&c.onStreamRead, "onStreamRead", 1, c.onStreamReadJS},
+		{&c.onWriteComplete, "onWriteComplete", 1, c.onWriteCompleteJS},
+		{&c.setStreamTimeout, "setStreamTimeout", 2, c.setStreamTimeoutJS},
+	} {
+		v, err := r.NewLentMethod(f.name, f.length, f.fn)
+		if err != nil {
+			return err
+		}
+		*f.dst = v.Keep()
+	}
+	return nil
+}
+
+// splitPath is "a.b" as its names.
+func splitPath(p string) []string {
+	var out []string
+	for i := 0; ; {
+		j := i
+		for j < len(p) && p[j] != '.' {
+			j++
+		}
+		out = append(out, p[i:j])
+		if j == len(p) {
+			return out
+		}
+		i = j + 1
+	}
+}
+
+func (s *state) getState(r *js.Runtime, field int) int32 {
+	if b, ok := r.Bytes(s.streamBaseState); ok && len(b) >= 4*(field+1) {
+		return int32(binary.NativeEndian.Uint32(b[4*field:]))
+	}
+	return 0
+}
+
+// errno is new ErrnoException(code, syscall, original).
+func (c *commons) errno(code js.Value, syscall string, original js.Value) (js.Value, error) {
+	return c.r.New(c.errnoException, code, c.str(syscall), original)
+}
+
+// isZero is v === 0.
+func isZero(v js.Value) bool {
+	if !v.IsNumber() {
+		return false
+	}
+	n, err := v.ToNumber()
+	return err == nil && n == 0
+}
+
+// invoke is o[k](...args).
+func invoke(o js.Value, k js.PropKey, args ...js.Value) (js.Value, error) {
+	f, err := o.GetProp(k)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return f.Call(o, args...)
+}
+
+// createWriteWrap is node's createWriteWrap: the request object a write hands its handle.
+func (c *commons) createWriteWrap(handle, cb js.Value) (js.Value, error) {
+	req, err := c.r.New(c.writeWrap)
+	if err != nil {
+		return js.Value{}, err
+	}
+	for _, p := range []struct {
+		k js.PropKey
+		v js.Value
+	}{
+		{c.k.handle, handle}, {c.k.oncomplete, c.onWriteComplete}, {c.k.async, c.fls},
+		{c.k.bytes, c.r.Number(0)}, {c.k.buffer, c.null}, {c.k.callback, cb},
+	} {
+		if err := req.SetProp(p.k, p.v); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return req, nil
+}
+
+// handleWrite is handle[method](req, data): Go's Write on the handle's Base when the method is
+// LibuvStreamWrap's own, else the handle's method as JS would call it.
+func (c *commons) handleWrite(handle js.Value, w int, req, data js.Value) (js.Value, error) {
+	m := &c.writes[w]
+	f, err := handle.GetProp(m.k)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if f.StrictEquals(m.orig) {
+		if st, ok := BaseOf(c.r, handle); ok {
+			n, err := st.Write(req, writeData(c.r, data, m.enc))
+			return c.r.Number(float64(n)), err
+		}
+	}
+	return f.Call(handle, req, data)
+}
+
+// handleWriteReq is node's handleWriteReq.
+func (c *commons) handleWriteReq(req, handle, data, encoding js.Value) (js.Value, error) {
+	w := -1
+	for _, e := range c.encNames {
+		if encoding.StrictEquals(e.name) {
+			w = e.write
+			break
+		}
+	}
+	if w < 0 {
+		b, err := c.bufferFrom.Call(c.buffer, data, encoding)
+		if err != nil {
+			return js.Value{}, err
+		}
+		data, w = b, wBuffer
+	}
+	ret, err := c.handleWrite(handle, w, req, data)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if w == wBuffer && c.s.getState(c.r, kLastWriteWasAsync) != 0 {
+		if err := req.SetProp(c.k.buffer, data); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return ret, nil
+}
+
+// afterWriteDispatched is node's afterWriteDispatched.
+func (c *commons) afterWriteDispatched(req, code, cb js.Value) error {
+	r := c.r
+	async := c.s.getState(r, kLastWriteWasAsync) != 0
+	if err := req.SetProp(c.k.bytes, r.Number(float64(c.s.getState(r, kBytesWritten)))); err != nil {
+		return err
+	}
+	if err := req.SetProp(c.k.async, r.Bool(async)); err != nil {
+		return err
+	}
+	if !isZero(code) {
+		original, err := req.GetProp(c.k.error)
+		if err != nil {
+			return err
+		}
+		e, err := c.errno(code, "write", original)
+		if err != nil {
+			return err
+		}
+		_, err = cb.Call(js.Value{}, e)
+		return err
+	}
+	if async {
+		return nil
+	}
+	callback, err := req.GetProp(c.k.callback)
+	if err != nil || !callback.IsFunction() {
+		return err
+	}
+	_, err = callback.Call(req)
+	return err
+}
+
+func (c *commons) writeGenericJS(call js.FunctionCall) (js.Value, error) {
+	self, data, encoding, cb := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+	handle, err := self.GetKey(c.kHandle)
+	if err != nil {
+		return js.Value{}, err
+	}
+	req, err := c.createWriteWrap(handle, cb)
+	if err != nil {
+		return js.Value{}, err
+	}
+	code, err := c.handleWriteReq(req, handle, data, encoding)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return req, c.afterWriteDispatched(req, code, cb)
+}
+
+func (c *commons) writevGenericJS(call js.FunctionCall) (js.Value, error) {
+	r := c.r
+	self, data, cb := call.Argument(0), call.Argument(1), call.Argument(2)
+	handle, err := self.GetKey(c.kHandle)
+	if err != nil {
+		return js.Value{}, err
+	}
+	req, err := c.createWriteWrap(handle, cb)
+	if err != nil {
+		return js.Value{}, err
+	}
+	allBuffers, err := data.GetProp(c.k.allBs)
+	if err != nil {
+		return js.Value{}, err
+	}
+	n, err := data.Length()
+	if err != nil {
+		return js.Value{}, err
+	}
+	chunks := data
+	if allBuffers.ToBoolean() {
+		for i := int64(0); i < n; i++ {
+			entry, err := data.GetIndex(i)
+			if err != nil {
+				return js.Value{}, err
+			}
+			chunk, err := entry.GetProp(c.k.chunk)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := data.SetIndex(i, chunk); err != nil {
+				return js.Value{}, err
+			}
+		}
+	} else {
+		if chunks, err = r.NewArrayLength(float64(2 * n)); err != nil {
+			return js.Value{}, err
+		}
+		for i := int64(0); i < n; i++ {
+			entry, err := data.GetIndex(i)
+			if err != nil {
+				return js.Value{}, err
+			}
+			chunk, err := entry.GetProp(c.k.chunk)
+			if err != nil {
+				return js.Value{}, err
+			}
+			encoding, err := entry.GetProp(c.k.encoding)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if err := chunks.SetIndex(2*i, chunk); err != nil {
+				return js.Value{}, err
+			}
+			if err := chunks.SetIndex(2*i+1, encoding); err != nil {
+				return js.Value{}, err
+			}
+		}
+	}
+	code, err := invoke(handle, c.k.writev, req, chunks, allBuffers)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if isZero(code) {
+		if err := req.SetProp(c.k.chunks, chunks); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return req, c.afterWriteDispatched(req, code, cb)
+}
+
+// onWriteCompleteJS is node's onWriteComplete(status), this the write request.
+func (c *commons) onWriteCompleteJS(call js.FunctionCall) (js.Value, error) {
+	req, status := call.This, call.Argument(0)
+	if c.dbg.On() {
+		e, err := req.GetProp(c.k.error)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := c.dbg.Log(c.str("onWriteComplete"), status, e); err != nil {
+			return js.Value{}, err
+		}
+	}
+	handle, err := req.GetProp(c.k.handle)
+	if err != nil {
+		return js.Value{}, err
+	}
+	stream, err := handle.GetKey(c.ownerSymbol)
+	if err != nil {
+		return js.Value{}, err
+	}
+	callback := func(arg js.Value) (js.Value, error) {
+		cb, err := req.GetProp(c.k.callback)
+		if err != nil || !cb.IsFunction() {
+			return js.Value{}, err
+		}
+		_, err = cb.Call(req, arg)
+		return js.Value{}, err
+	}
+	if s, _ := status.ToNumber(); s < 0 {
+		original, err := req.GetProp(c.k.error)
+		if err != nil {
+			return js.Value{}, err
+		}
+		e, err := c.errno(status, "write", original)
+		if err != nil {
+			return js.Value{}, err
+		}
+		cb, err := req.GetProp(c.k.callback)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if cb.IsFunction() {
+			return cb.Call(req, e)
+		}
+		return invoke(stream, c.k.destroy, e)
+	}
+	destroyed, err := stream.GetProp(c.k.destroyed)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if destroyed.ToBoolean() {
+		return callback(c.null)
+	}
+	if err := c.updateTimer(stream); err != nil {
+		return js.Value{}, err
+	}
+	after, err := stream.GetKey(c.kAfterAsyncWrite)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := after.Call(stream, req); err != nil {
+		return js.Value{}, err
+	}
+	return callback(c.null)
+}
+
+// updateTimer is stream[kUpdateTimer]().
+func (c *commons) updateTimer(stream js.Value) error {
+	f, err := stream.GetKey(c.kUpdateTimer)
+	if err != nil {
+		return err
+	}
+	_, err = f.Call(stream)
+	return err
+}
+
+func (c *commons) str(s string) js.Value {
+	v, err := c.r.Key(s)
+	if err != nil {
+		v, _ = c.r.ToValue(s)
+	}
+	return v
+}
+
+// onStreamReadJS is node's onStreamRead(arrayBuffer), this the handle: the read's size (or its
+// error, or the end) is streamBaseState's kReadBytesOrError, its bytes the arrayBuffer from
+// kArrayBufferOffset; streambase's own reads come with both in pending.
+func (c *commons) onStreamReadJS(call js.FunctionCall) (js.Value, error) {
+	r, handle := c.r, call.This
+	nread := int(c.s.getState(r, kReadBytesOrError))
+	var data []byte
+	direct := c.pending.set
+	if direct {
+		nread, data = c.pending.nread, c.pending.data
+		c.pending = pendingRead{}
+	}
+	stream, err := handle.GetKey(c.ownerSymbol)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := c.updateTimer(stream); err != nil {
+		return js.Value{}, err
+	}
+	destroyed := func() (bool, error) {
+		d, err := stream.GetProp(c.k.destroyed)
+		return d.ToBoolean(), err
+	}
+	// A read on a destroyed stream falls to the error path below, as in node.
+	gone := false
+	if nread > 0 {
+		if gone, err = destroyed(); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if nread > 0 && !gone {
+		var ret js.Value
+		var result bool
+		userBuf, err := stream.GetKey(c.kBuffer)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if userBuf.ToBoolean() {
+			cb, err := stream.GetKey(c.kBufferCb)
+			if err != nil {
+				return js.Value{}, err
+			}
+			res, err := cb.Call(stream, r.Number(float64(nread)), userBuf)
+			if err != nil {
+				return js.Value{}, err
+			}
+			result = !(res.IsBool() && !res.ToBoolean())
+			bufGen, err := stream.GetKey(c.kBufferGen)
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !bufGen.IsNull() {
+				next, err := bufGen.Call(js.Value{})
+				if err != nil {
+					return js.Value{}, err
+				}
+				is, err := c.isUint8Array.Call(js.Value{}, next)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if is.ToBoolean() {
+					if err := stream.SetKeyValue(c.kBuffer, next); err != nil {
+						return js.Value{}, err
+					}
+					ret = next
+				}
+			}
+		} else {
+			var buf js.Value
+			if direct {
+				buf, err = buffer.New(r, data)
+			} else {
+				offset := c.s.getState(r, kArrayBufferOffset)
+				buf, err = r.New(c.fastBuffer, call.Argument(0), r.Number(float64(offset)), r.Number(float64(nread)))
+			}
+			if err != nil {
+				return js.Value{}, err
+			}
+			res, err := invoke(stream, c.k.push, buf)
+			if err != nil {
+				return js.Value{}, err
+			}
+			result = res.ToBoolean()
+		}
+		if !result {
+			if err := handle.SetProp(c.k.reading, c.fls); err != nil {
+				return js.Value{}, err
+			}
+			gone, err := destroyed()
+			if err != nil {
+				return js.Value{}, err
+			}
+			if !gone {
+				code, err := invoke(handle, c.k.readStop)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if code.ToBoolean() {
+					e, err := c.errno(code, "read", js.Value{})
+					if err != nil {
+						return js.Value{}, err
+					}
+					if _, err := invoke(stream, c.k.destroy, e); err != nil {
+						return js.Value{}, err
+					}
+				}
+			}
+		}
+		return ret, nil
+	}
+	if nread == 0 {
+		return js.Value{}, nil
+	}
+	if nread != uvErr("EOF") {
+		e, err := c.errno(r.Number(float64(nread)), "read", js.Value{})
+		if err != nil {
+			return js.Value{}, err
+		}
+		_, err = invoke(stream, c.k.destroy, e)
+		return js.Value{}, err
+	}
+	rs, err := stream.GetProp(c.k.readableState)
+	if err != nil {
+		return js.Value{}, err
+	}
+	endEmitted, err := rs.GetProp(c.k.endEmitted)
+	if err != nil {
+		return js.Value{}, err
+	}
+	maybeDestroy, err := stream.GetKey(c.kMaybeDestroy)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if endEmitted.ToBoolean() {
+		if maybeDestroy.ToBoolean() {
+			_, err = maybeDestroy.Call(stream)
+		}
+		return js.Value{}, err
+	}
+	if maybeDestroy.ToBoolean() {
+		if _, err := invoke(stream, c.k.on, c.str("end"), maybeDestroy); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if _, err := invoke(stream, c.k.push, c.null); err != nil {
+		return js.Value{}, err
+	}
+	_, err = invoke(stream, c.k.read, r.Number(0))
+	return js.Value{}, err
+}
+
+// setStreamTimeoutJS is node's setStreamTimeout(msecs, callback), this the stream.
+func (c *commons) setStreamTimeoutJS(call js.FunctionCall) (js.Value, error) {
+	this := call.This
+	msecs, callback := call.Argument(0), call.Argument(1)
+	destroyed, err := this.GetProp(c.k.destroyed)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if destroyed.ToBoolean() {
+		return this, nil
+	}
+	if err := this.SetProp(c.k.timeout, msecs); err != nil {
+		return js.Value{}, err
+	}
+	if msecs, err = c.getTimerDuration.Call(js.Value{}, msecs, c.str("msecs")); err != nil {
+		return js.Value{}, err
+	}
+	timer, err := this.GetKey(c.kTimeout)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if _, err := c.clearTimeout.Call(js.Value{}, timer); err != nil {
+		return js.Value{}, err
+	}
+	if n, _ := msecs.ToNumber(); n == 0 {
+		if !callback.IsUndefined() {
+			if _, err := c.validateFunction.Call(js.Value{}, callback, c.str("callback")); err != nil {
+				return js.Value{}, err
+			}
+			if _, err := invoke(this, c.k.removeListener, c.str("timeout"), callback); err != nil {
+				return js.Value{}, err
+			}
+		}
+		return this, nil
+	}
+	onTimeout, err := this.GetProp(c.k.onTimeout)
+	if err != nil {
+		return js.Value{}, err
+	}
+	bound, err := invoke(onTimeout, c.k.bind, this)
+	if err != nil {
+		return js.Value{}, err
+	}
+	t, err := c.setUnrefTimeout.Call(js.Value{}, bound, msecs)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if err := this.SetKeyValue(c.kTimeout, t); err != nil {
+		return js.Value{}, err
+	}
+	for _, k := range []js.Value{c.kSession, c.kBoundSession} {
+		s, err := this.GetKey(k)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if s.ToBoolean() {
+			if err := c.updateTimer(s); err != nil {
+				return js.Value{}, err
+			}
+		}
+	}
+	if !callback.IsUndefined() {
+		if _, err := c.validateFunction.Call(js.Value{}, callback, c.str("callback")); err != nil {
+			return js.Value{}, err
+		}
+		if _, err := invoke(this, c.k.once, c.str("timeout"), callback); err != nil {
+			return js.Value{}, err
+		}
+	}
+	return this, nil
+}

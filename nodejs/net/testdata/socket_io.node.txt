@@ -1,0 +1,35 @@
+cb utf8 
+cb utf-8 
+cb latin1 
+cb binary 
+cb ascii 
+cb ucs2 
+cb utf16le 
+cb hex 
+cb base64 
+cb buffer 
+cb uint8array 
+encodings 616263c3a9ffff6869ac20ac20ff0068690102030405
+pending 6
+writev buffers cb
+writev mixed cb
+writev abcdef
+refused cb EPIPE
+refused error EPIPE write -32
+onread 0123|4567|89 10
+onread fn abcdefgh true
+server end true writeOnly
+client end
+half-open server end true writeOnly
+half-open got bye
+setTimeout returns true 20
+timeout cb
+timeout event
+timeout off 0 1
+setTimeout throws ERR_INVALID_ARG_TYPE
+setTimeout throws ERR_OUT_OF_RANGE
+setTimeout throws ERR_INVALID_ARG_TYPE
+write at end 
+ended true
+late write EPIPE
+late server got at end

@@ -13,6 +13,13 @@ import (
 // an address in use, a timeout, destroy, a lookup of localhost, and the socket options.
 func TestTCP(t *testing.T) { nodetest.Check(t, "testdata/tcp.js", nil) }
 
+// A socket's reads and writes (internal/stream_base_commons): every write encoding, writev, a write
+// the handle refuses, the onread option, EOF with and without half-open, setTimeout, and writes after
+// the other side's end.
+//
+// Ablate: drop the callback afterWriteDispatched calls for a write done at once (the cb lines go).
+func TestSocketIO(t *testing.T) { nodetest.Check(t, "testdata/socket_io.js", nil) }
+
 // Closed connections are collected once JS drops them: their wrappers hold themselves only weakly.
 func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil) }
 

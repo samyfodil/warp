@@ -398,6 +398,15 @@ func (st *Common) EmitToJS(nread int, data []byte) error {
 	if !onread.IsFunction() {
 		return nil
 	}
+	if c := commonsOf(st.R); c != nil && onread.StrictEquals(c.onStreamRead) && !st.userBuf.IsObject() {
+		s.setState(st.R, kReadBytesOrError, int32(nread))
+		s.setState(st.R, kArrayBufferOffset, 0)
+		prev := c.pending
+		c.pending = pendingRead{set: true, nread: nread, data: data}
+		_, err = st.Loop.MakeCallbackDirect(st.Wrap, st.Object(), onread, c.onStreamReadJS)
+		c.pending = prev
+		return err
+	}
 	var ab js.Value
 	if data != nil {
 		if st.userBuf.IsObject() {
@@ -600,7 +609,11 @@ func (st *Common) complete(req *request, status int) error {
 	if err != nil {
 		return err
 	}
-	_, err = st.Loop.MakeCallback(req.wrap, obj, oncomplete, sv, st.Object(), js.Value{})
+	if c := commonsOf(st.R); c != nil && oncomplete.StrictEquals(c.onWriteComplete) {
+		_, err = st.Loop.MakeCallbackDirect(req.wrap, obj, oncomplete, c.onWriteCompleteJS, sv, st.Object(), js.Value{})
+	} else {
+		_, err = st.Loop.MakeCallback(req.wrap, obj, oncomplete, sv, st.Object(), js.Value{})
+	}
 	if err := st.Loop.EmitDestroy(req.wrap.ID); err != nil {
 		return err
 	}
