@@ -2,7 +2,13 @@
 
 package runtime
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
+)
 
 // TestReadMemberChainCache: the bytecode tier's [[Get]] (readMember) answers reads past the receiver
 // from the chain cache, and a link that gains the name or a new prototype, a holder entry deleted or
@@ -41,5 +47,44 @@ func TestReadMemberChainCache(t *testing.T) {
 				t.Fatalf("got %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// TestChainCacheTwoWay: two pairs (start, key) of one set both stay cached, and a third displaces the
+// older of them: in a direct-mapped cache two hot lookups that hashed alike evicted each other on
+// every request.
+func TestChainCacheTwoWay(t *testing.T) {
+	vm := New(mem.New(4<<20, 1<<16))
+	ov, err := vm.newObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := ov.Ref()
+	vm.writeU32(start, value.ObjProtoOff, 0)
+	var keys []uint32
+	var set *[2]chainEntry
+	for i := 0; len(keys) < 3; i++ {
+		k, err := vm.internPropKey(fmt.Sprintf("k%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := vm.chainSet(start, k); set == nil || s == set {
+			set = s
+			keys = append(keys, k)
+		}
+	}
+	for _, k := range keys[:2] {
+		vm.chainFill(start, 0, k, 0, 0)
+	}
+	for i, k := range keys[:2] {
+		if !vm.chainAbsent(start, k) {
+			t.Errorf("pair %d of a set of two is not cached", i)
+		}
+	}
+	vm.chainFill(start, 0, keys[2], 0, 0)
+	for i, want := range []bool{false, true, true} {
+		if got := vm.chainAbsent(start, keys[i]); got != want {
+			t.Errorf("after a third pair of the set: pair %d cached %v, want %v", i, got, want)
+		}
 	}
 }

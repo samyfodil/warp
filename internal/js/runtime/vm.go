@@ -393,7 +393,7 @@ type VM struct {
 	keyedICRef uint32
 	forOfEpoch uint32 // see bumpForOfEpoch; never reset, so a value never repeats across realms
 	chainEpoch uint32 // see bumpChainEpoch
-	chainCache [1 << chainCacheBits]chainEntry
+	chainCache [1 << chainCacheBits][2]chainEntry
 	names      [1 << nameCacheBits]nameEntry
 	keys       [1 << keyCacheBits]keyEntry
 	// iterScratchMirrorRef is a VM-wide 1-word pinned cell mirroring vm.iterScratch's ref (the for-of
