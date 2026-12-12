@@ -6,6 +6,7 @@ import "github.com/samyfodil/warp/internal/value"
 // hash-indexed object tombstones it (compacting when half its slots are dead), a small one shifts
 // the later entries down to keep the order.
 func (h *Heap) RemoveEntry(objRef, tCell uint32, tOff int, targetFlags uint32) {
+	h.removals++
 	if hashRef := h.HashRef(objRef); hashRef != 0 {
 		// Indexed object: TOMBSTONE in place — O(1) instead of an O(count) shift + full index
 		// rebuild per delete. The name stays (the lowered scans' content compare must still

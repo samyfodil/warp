@@ -17,9 +17,10 @@ const nameCacheBits = 9
 // it since: the entry holds while its key's text is the name's, and an interned key lives as long as
 // the heap. plain is PlainPropKey's answer for the name, ic its inline cache (GetPropertyCached).
 type nameEntry struct {
-	at      uintptr
-	key, ic uint32
-	plain   bool
+	at    uintptr
+	key   uint32
+	ic    PropCache
+	plain bool
 }
 
 // cachedName is name's entry in the name cache, filled on a miss.
@@ -42,7 +43,10 @@ func (vm *VM) cachedName(name string) (*nameEntry, error) {
 const keyCacheBits = 8
 
 // A keyEntry is the key cache's entry for a plain key, with the key's inline cache.
-type keyEntry struct{ key, ic uint32 }
+type keyEntry struct {
+	key uint32
+	ic  PropCache
+}
 
 // isPlainKey reports whether k is a key an object reads as an ordinary property: an interned string
 // that is not "length" nor a canonical numeric string (PlainPropKey; interning marks it), or a

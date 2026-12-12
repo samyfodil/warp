@@ -44,7 +44,16 @@ type Heap struct {
 	// index, valid while appendMemoGen is the arena's sweep generation. Scratch, not state.
 	appendMemoObj, appendMemoRef, appendMemoIdx uint32
 	appendMemoGen                               uint64
+
+	// removals counts RemoveEntry's calls: with an object's entry count, it tells that the object has
+	// gained no name since a lookup found none (Removals).
+	removals uint32
 }
+
+// Removals is how many own property entries have been removed from any object. An object's names
+// change only by an append, which raises its entry count, or by a removal, which raises this, so an
+// object with the count it had while this was unchanged has no name it had not then.
+func (h *Heap) Removals() uint32 { return h.removals }
 
 // ForgetAppendTail drops the append-tail memo: an object's entry cursor moved backward.
 func (h *Heap) ForgetAppendTail() { h.appendMemoObj = 0 }

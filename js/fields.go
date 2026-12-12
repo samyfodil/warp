@@ -85,7 +85,7 @@ type propKey struct {
 	name string
 	key  Value
 	ref  uint32 // the interned name's ref, for a plain key (jsruntime.PlainPropKey); 0 otherwise
-	ic   uint32
+	ic   jsruntime.PropCache
 }
 
 // PropKey is name as a PropKey.

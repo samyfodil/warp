@@ -123,6 +123,72 @@ func TestGetProp(t *testing.T) {
 
 // A PropKey's cache of where it found the name never answers for another object, a deleted or
 // redefined property, a frozen one or a setter; SetProp is a strict-mode write.
+// A PropKey remembers the last receiver that had no own property by it; the property appearing on
+// that receiver in any way is seen at once, whether or not the receiver's entry count changed.
+func TestPropKeyAbsentCache(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	k, err := r.PropKey("x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := must(t)(r.RunString(`globalThis.v = (() => {
+		const proto = { x: "proto", set y(w) { this.got = w; } };
+		const big = Object.create(proto);
+		for (let i = 0; i < 40; i++) big["p" + i] = i;
+		return { proto, small: Object.create(proto, { a: { value: 1, configurable: true, writable: true }, b: { value: 2 } }),
+			other: Object.create(proto, { a: { value: 1 }, b: { value: 2 } }), big };
+	})()`))
+	read := func(name string) string { return must(t)(must(t)(v.Get(name)).GetProp(k)).String() }
+	run := func(src string) {
+		t.Helper()
+		if _, err := r.RunString(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range []struct{ src, obj, want string }{
+		{"", "small", "proto"},
+		{"", "other", "proto"},
+		{"", "small", "proto"},
+		{`v.small.x = "own"`, "small", "own"},
+		{`delete v.small.x`, "small", "proto"},
+		{`delete v.small.a; v.small.x = "same count"`, "small", "same count"},
+		{`delete v.small.x; v.small.a = 1`, "small", "proto"},
+		{`Object.defineProperty(v.small, "x", { get() { return "defined"; }, configurable: true })`, "small", "defined"},
+		{`delete v.small.x`, "small", "proto"},
+		{"", "big", "proto"},
+		{`delete v.big.p0; v.big.x = "tombstone"`, "big", "tombstone"},
+		{`delete v.big.x; for (let i = 1; i < 30; i++) delete v.big["p" + i]`, "big", "proto"},
+		{`v.big.x = "compacted"`, "big", "compacted"},
+		{`v.proto.x = "proto 2"`, "other", "proto 2"},
+		{`Object.setPrototypeOf(v.other, { x: "new proto" })`, "other", "new proto"},
+	} {
+		run(step.src)
+		if got := read(step.obj); got != step.want {
+			t.Fatalf("after %q: v.%s.x is %q, want %q", step.src, step.obj, got, step.want)
+		}
+	}
+	ky, err := r.PropKey("y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	small := must(t)(v.Get("small"))
+	for i, want := range []string{"1 false", "2 false"} {
+		if err := small.SetProp(ky, must(t)(r.ToValue(i+1))); err != nil {
+			t.Fatal(err)
+		}
+		if got := must(t)(r.RunString(`v.small.got + " " + Object.hasOwn(v.small, "y")`)).String(); got != want {
+			t.Fatalf("a write through the inherited setter: %s", got)
+		}
+	}
+	run(`delete v.small.a; Object.defineProperty(v.small, "y", { value: 0, writable: true, enumerable: true, configurable: true })`)
+	if err := small.SetProp(ky, must(t)(r.ToValue(3))); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`v.small.got + " " + v.small.y`)).String(); got != "2 3" {
+		t.Fatalf("a write after the receiver gained the property at the same count: %s", got)
+	}
+}
+
 func TestPropKeyCache(t *testing.T) {
 	r := newRT(t, WithMemoryLimit(8<<20))
 	k, err := r.PropKey("x")

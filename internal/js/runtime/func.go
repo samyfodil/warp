@@ -1701,12 +1701,35 @@ func (vm *VM) GetPropertyRef(obj value.Value, keyRef uint32) (value.Value, error
 	return vm.readMember(obj, objRef, keyRef)
 }
 
-// GetPropertyCached is GetPropertyRef with a host's one-word cache, *idx, of where keyRef was found
-// last: the entry slot (entrySlot) of an own data property of a plain object, re-validated on every
-// read as opGetProp's per-name inline cache is, so a stale or foreign slot only misses. A miss looks
-// the name up once: an own find refills the cache, and a name the object does not own is answered
-// by the prototype chain cache when it can be.
-func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, idx *uint32) (value.Value, error) {
+// A PropCache is a host's inline cache of one property key (GetPropertyCached, SetPropertyCached),
+// re-validated on every use as opGetProp's per-name cache is, so a stale entry only misses: the entry
+// slot (entrySlot) the key was last found at as an own data property, and the last receiver found
+// to have no own property by it, with what proves it still has none (absentFor).
+type PropCache struct {
+	idx                                             uint32
+	absentObj, absentCount, absentEpoch, absentGone uint32
+}
+
+// absentFor is whether objRef is known to have no own property by c's key: it is the receiver c
+// found none on, and it has gained no name since. A name comes only with an append, which raises the
+// entry count, or back after a removal, which heap.Removals counts; a sweep that could free the
+// object and give its ref to another bumps the chain epoch.
+func (vm *VM) absentFor(c *PropCache, objRef uint32) bool {
+	return c.absentObj == objRef && c.absentEpoch == vm.chainEpoch && c.absentGone == vm.heap.Removals() &&
+		c.absentCount == vm.readU32(objRef, value.ObjCountOff)
+}
+
+// noteAbsent records in c that objRef has no own property by c's key.
+func (vm *VM) noteAbsent(c *PropCache, objRef uint32) {
+	c.absentObj, c.absentEpoch, c.absentGone = objRef, vm.chainEpoch, vm.heap.Removals()
+	c.absentCount = vm.readU32(objRef, value.ObjCountOff)
+}
+
+// GetPropertyCached is GetPropertyRef with a host's cache c of keyRef: an own data property of a
+// plain object at c's slot is read with no lookup, and so is the prototype chain of a receiver c
+// knows has no own property by it. A miss looks the name up once and refills c; a name the object
+// does not own is answered by the prototype chain cache when it can be.
+func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, c *PropCache) (value.Value, error) {
 	if !obj.IsObjectLike() || vm.anyDeferredNs {
 		return vm.GetPropertyRef(obj, keyRef)
 	}
@@ -1714,24 +1737,30 @@ func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, idx *uint32) (va
 	if vm.objInternal(objRef) != 0 {
 		return vm.GetPropertyRef(obj, keyRef)
 	}
-	if cell, eOff, ok := vm.slotEntry(objRef, *idx); ok {
+	if cell, eOff, ok := vm.slotEntry(objRef, c.idx); ok {
 		if v, ok := vm.cachedData(cell, eOff, keyRef); ok {
 			return v, nil
 		}
 	}
-	if cell, eOff, flags, found := vm.ownEntry(objRef, keyRef); found {
-		if flags&(value.PropAccessor|value.PropDeleted) == 0 {
-			*idx = vm.entrySlot(objRef, cell, eOff)
-			if v := vm.entryValue(cell, eOff); !v.IsMissing() {
-				return v, nil
+	if !vm.absentFor(c, objRef) {
+		cell, eOff, flags, found := vm.ownEntry(objRef, keyRef)
+		if found {
+			if flags&(value.PropAccessor|value.PropDeleted) == 0 {
+				c.idx = vm.entrySlot(objRef, cell, eOff)
+				if v := vm.entryValue(cell, eOff); !v.IsMissing() {
+					return v, nil
+				}
 			}
+			return vm.readMember(obj, objRef, keyRef)
 		}
-	} else if p := vm.readU32(objRef, value.ObjProtoOff); p != 0 {
-		if v, ok, err := vm.chainProbe(obj, p, keyRef); ok {
-			return v, err
-		}
-	} else {
+		vm.noteAbsent(c, objRef)
+	}
+	p := vm.readU32(objRef, value.ObjProtoOff)
+	if p == 0 {
 		return value.Undefined, nil
+	}
+	if v, ok, err := vm.chainProbe(obj, p, keyRef); ok {
+		return v, err
 	}
 	return vm.readMember(obj, objRef, keyRef)
 }
@@ -1744,9 +1773,9 @@ func (vm *VM) SetPropertyRef(obj value.Value, keyRef uint32, v value.Value) erro
 
 // SetPropertyCached is SetPropertyRef with the cache GetPropertyCached keeps: a hit on an own
 // writable data property is the whole [[Set]], as opSetProp's inline cache hit is.
-func (vm *VM) SetPropertyCached(obj value.Value, keyRef uint32, v value.Value, idx *uint32) error {
+func (vm *VM) SetPropertyCached(obj value.Value, keyRef uint32, v value.Value, c *PropCache) error {
 	if obj.IsObjectLike() {
-		switch vm.setOwnCached(obj.Ref(), keyRef, v, idx) {
+		switch vm.setOwnCached(obj.Ref(), keyRef, v, c) {
 		case ownSetDone:
 			return nil
 		case ownSetAbsent:
@@ -1770,24 +1799,28 @@ const (
 )
 
 // setOwnCached writes v to objRef's own writable data property keyRef when objRef is an ordinary
-// object, with *idx caching where the property is: then the write is the whole [[Set]], in either
-// mode. A key objRef has no own property by is ownSetAbsent, so [[Set]] goes on from the prototype
-// (setInherited) without looking for it again.
-func (vm *VM) setOwnCached(objRef, keyRef uint32, v value.Value, idx *uint32) ownSet {
+// object, with c caching where the property is: then the write is the whole [[Set]], in either mode. A
+// key objRef has no own property by, which c may know without a lookup, is ownSetAbsent, so [[Set]]
+// goes on from the prototype (setInherited) without looking for it again.
+func (vm *VM) setOwnCached(objRef, keyRef uint32, v value.Value, c *PropCache) ownSet {
 	if vm.objInternal(objRef) != 0 || vm.readU32(objRef, value.ObjFlagsOff)&value.ObjModuleNamespace != 0 {
 		return ownSetNone
 	}
-	cell, eOff, ok := vm.ownDataAt(objRef, keyRef, *idx)
+	cell, eOff, ok := vm.ownDataAt(objRef, keyRef, c.idx)
 	if !ok {
+		if vm.absentFor(c, objRef) {
+			return ownSetAbsent
+		}
 		var flags uint32
 		var found bool
 		if cell, eOff, flags, found = vm.ownEntry(objRef, keyRef); !found {
+			vm.noteAbsent(c, objRef)
 			return ownSetAbsent
 		}
 		if flags&(value.PropAccessor|value.PropDeleted) != 0 {
 			return ownSetNone
 		}
-		*idx = vm.entrySlot(objRef, cell, eOff)
+		c.idx = vm.entrySlot(objRef, cell, eOff)
 	}
 	if vm.readU32(cell, eOff+value.PropFlagsOff)&value.PropWritable == 0 {
 		return ownSetNone
