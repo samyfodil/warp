@@ -44,3 +44,15 @@ docs/84's, unchanged:
 3. ServerResponse and Server (_http_server) in Go.
 4. ClientRequest (_http_client) and Agent (_http_agent) in Go.
 5. The module (http.js, internal/http.js, freelist) in Go; lib/ deleted.
+
+## Progress
+
+- Steps 0 and 1 are on main (022bd7867, 12-12). An IncomingMessage clones an ObjectTemplate
+  boilerplate (js: Template::Set, docs/81 section 5) rather than defining its 26 properties, and
+  readMember's chain cache keeps two pairs a set (two receivers' lookups of one key no longer evict
+  each other). The template took 26K instructions off a plain-server request (1.222M to 1.196M on
+  .12). Against main: Mac (arm64, Next, 4 rounds)
+  instructions +0.5%, cycles -0.5%; .12 (amd64) Next +1.0% instructions, plain server +2.1%. Left
+  for the next steps: the headers view build, _dump, the parser's allocation, destroy.
+- The Go functions that call into JavaScript run in node's frames (js.Runtime.InFrame), so a
+  listener or callback sees node's stack trace (http and stream testdata/frames.js).
