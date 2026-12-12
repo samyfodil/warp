@@ -355,6 +355,14 @@ func (vm *VM) releaseRoots(mark int) { vm.closeRoots = vm.closeRoots[:mark] }
 
 // ForOf is for (const x of v) fn(x): an error from fn closes the iterator and is returned.
 func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
+	return vm.ForOfMoving(v, 0, 0, 0, fn)
+}
+
+// ForOfMoving is ForOf run by a host function: its newest host frame moves to site atIter to get the
+// iterator, to atNext for each step and to atClose to close it, as V8 shows a for-of loop's parts at
+// their own positions. A zero site leaves the frame where it is.
+func (vm *VM) ForOfMoving(v value.Value, atIter, atNext, atClose uint32, fn func(value.Value) error) error {
+	vm.moveHostFrameTo(atIter)
 	iter, next, err := vm.getIteratorRecord(v)
 	if err != nil {
 		return err
@@ -364,14 +372,23 @@ func (vm *VM) ForOf(v value.Value, fn func(value.Value) error) error {
 		if err := vm.poll(); err != nil {
 			return err
 		}
+		vm.moveHostFrameTo(atNext)
 		x, done, err := vm.iterBindStep(iter, next, false)
 		if err != nil || done {
 			return err
 		}
 		if err := fn(x); err != nil {
+			vm.moveHostFrameTo(atClose)
 			vm.iterCloseThrowCompletion(iter)
 			return err
 		}
+	}
+}
+
+// moveHostFrameTo is MoveHostFrame for a site that is not zero.
+func (vm *VM) moveHostFrameTo(site uint32) {
+	if site != 0 {
+		vm.MoveHostFrame(site)
 	}
 }
 
@@ -444,6 +461,9 @@ func (vm *VM) OwnPropertyNames(o value.Value, filter PropertyFilter, skipIndices
 	if !o.IsObjectLike() {
 		return nil, vm.throwType("OwnPropertyNames on a primitive")
 	}
+	if keys, ok := vm.ordinaryOwnNames(o.Ref(), filter, skipIndices); ok {
+		return keys, nil
+	}
 	keys, err := vm.allOwnKeys(o.Ref())
 	if err != nil {
 		return nil, err
@@ -480,6 +500,50 @@ func (vm *VM) OwnPropertyNames(o value.Value, filter PropertyFilter, skipIndices
 		out = append(out, k)
 	}
 	return out, nil
+}
+
+// ordinaryOwnNames is OwnPropertyNames of an ordinary object (no internal cell, no namespace), whose
+// [[GetOwnProperty]] is its entries: filter reads each entry's attributes, as V8's key accumulator
+// reads property details, with no descriptor made and no lazy data property's getter run. ok is false
+// for any other object, for an index key the order would sort first, and for a legacy entry.
+func (vm *VM) ordinaryOwnNames(ref uint32, filter PropertyFilter, skipIndices bool) (keys []value.Value, ok bool) {
+	if vm.objInternal(ref) != 0 || vm.isNamespace(ref) {
+		return nil, false
+	}
+	ok = true
+	var syms []value.Value
+	vm.forEachEntry(ref, func(cell uint32, eOff int, name uint32) bool {
+		flags := vm.readU32(cell, eOff+value.PropFlagsOff)
+		if !isOwnProperty(flags) {
+			return true
+		}
+		if vm.legacyEntry(cell, eOff, flags) {
+			ok = false
+			return false
+		}
+		sym := vm.isSymbolKey(name)
+		if !sym && isIndexName(vm.mem.ViewString(name)) {
+			ok = skipIndices
+			return ok
+		}
+		switch {
+		case sym && filter&SkipSymbols != 0, !sym && filter&SkipStrings != 0,
+			filter&OnlyWritable != 0 && flags&(value.PropAccessor|value.PropWritable) == 0,
+			filter&OnlyEnumerable != 0 && flags&value.PropEnumerable == 0,
+			filter&OnlyConfigurable != 0 && flags&value.PropConfigurable == 0:
+			return true
+		}
+		if sym {
+			syms = append(syms, value.NewSymbol(name))
+		} else {
+			keys = append(keys, value.NewString(name))
+		}
+		return true
+	})
+	if !ok {
+		return nil, false
+	}
+	return append(keys, syms...), true
 }
 
 // isIndexName reports whether name is an array index: the canonical string of an integer below 2^32-1.

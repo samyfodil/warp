@@ -685,6 +685,27 @@ func TestOwnPropertyNames(t *testing.T) {
 			t.Errorf("filter %d skip %v: got %s, want %s", c.f, c.skip, got, c.want)
 		}
 	}
+	// An ordinary object answers from its entries' attributes: the same keys, its symbols after its
+	// strings whatever order they came in.
+	p := must(t)(r.RunString(`const p = { w: 1 }; p[s] = 2; p[5] = 0;
+		Object.defineProperty(p, "ro", { value: 1, enumerable: true }); Object.defineProperty(p, "hidden", { value: 1, writable: true, configurable: true });
+		Object.defineProperty(p, "acc", { get() {}, enumerable: true }); p["4294967295"] = 3; p`))
+	for _, c := range []struct {
+		f    PropertyFilter
+		skip bool
+		want string
+	}{
+		{0, false, "5,w,ro,hidden,acc,4294967295,Symbol(s)"},
+		{0, true, "w,ro,hidden,acc,4294967295,Symbol(s)"},
+		{OnlyEnumerable, true, "w,ro,acc,4294967295,Symbol(s)"},
+		{OnlyEnumerable | SkipSymbols, true, "w,ro,acc,4294967295"},
+		{OnlyWritable | SkipSymbols, true, "w,hidden,acc,4294967295"},
+		{OnlyConfigurable | SkipStrings, true, "Symbol(s)"},
+	} {
+		if got := names(p, c.f, c.skip); got != c.want {
+			t.Errorf("ordinary: filter %d skip %v: got %s, want %s", c.f, c.skip, got, c.want)
+		}
+	}
 	px := must(t)(r.RunString(`globalThis.log = []; new Proxy({ a: 1, b: 2 }, { ownKeys(t) { log.push("ownKeys"); return Reflect.ownKeys(t) },
 		getOwnPropertyDescriptor(t, k) { log.push("gopd " + k); return Reflect.getOwnPropertyDescriptor(t, k) } })`))
 	if got := names(px, OnlyEnumerable, true); got != "a,b" {

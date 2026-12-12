@@ -2880,6 +2880,32 @@ func (r *Runtime) ForOf(v Value, fn func(item Value) error) error {
 	})
 }
 
+// ForOfSites are a for-of loop's positions in a host function: where it gets the iterator, where it
+// steps it, and where it closes it.
+type ForOfSites struct{ Iterator, Next, Close FrameSite }
+
+// ForOfAt is ForOf in an InFrame frame: the frame moves to at's sites as the loop gets its iterator,
+// steps it and closes it, as V8 shows each part of a for-of at its own position. fn may move the
+// frame to the calls it makes; the next step moves it back.
+func (r *Runtime) ForOfAt(v Value, at ForOfSites, fn func(item Value) error) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	x, err := r.raw(v)
+	if err != nil {
+		return err
+	}
+	return r.opErr(func() error {
+		return r.vm.ForOfMoving(x, at.Iterator.id, at.Next.id, at.Close.id, func(item value.Value) error {
+			v, err := r.wrap(item)
+			if err != nil {
+				return err
+			}
+			return fn(v)
+		})
+	})
+}
+
 // arrayItems reads the elements of a plain array the helpers built; reading one runs no JS.
 func (r *Runtime) arrayItems(arr value.Value) ([]Value, error) {
 	n, err := r.vm.GetProperty(arr, "length")

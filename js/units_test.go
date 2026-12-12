@@ -2,6 +2,7 @@ package js
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -33,5 +34,50 @@ func TestStringUnitsRoundTrip(t *testing.T) {
 	}
 	if n, err := (Value{}).AppendUnits(nil); n != nil || err != nil {
 		t.Fatalf("a zero Value appended %v, %v", n, err)
+	}
+}
+
+// Concat joins two strings as + does, a short pair into a flat copy and a long one lazily, lone
+// surrogates meeting across the join included; anything but two strings is a TypeError.
+// UTF8Length counts a lone surrogate as U+FFFD's three bytes.
+func TestConcatAndUTF8Length(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("x", 100)
+	for _, c := range []struct{ a, b string }{{"HTTP/1.1 200 OK\r\n", "body"}, {"", ""}, {long, "é" + long}} {
+		a, b := must(t)(r.ToValue(c.a)), must(t)(r.ToValue(c.b))
+		v, err := r.Concat(a, b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.String(); got != c.a+c.b {
+			t.Errorf("Concat(%q, %q) = %q", c.a, c.b, got)
+		}
+		n, err := r.UTF8Length(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n != len(c.a+c.b) {
+			t.Errorf("UTF8Length(%q) = %d, want %d", c.a+c.b, n, len(c.a+c.b))
+		}
+	}
+	hi, lo := must(t)(r.RunString(`"a\uD83D"`)), must(t)(r.RunString(`"\uDE00b"`))
+	pair := must(t)(r.Concat(hi, lo))
+	if err := r.Set("pair", pair); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`pair === "a\u{1F600}b" && pair.length === 4`)); !got.ToBoolean() {
+		t.Error("a lone high and a lone low surrogate joined do not make the pair")
+	}
+	if n, err := r.UTF8Length(hi); err != nil || n != 4 {
+		t.Errorf("UTF8Length of a lone high surrogate after a = %d, want 4", n)
+	}
+	if n, err := r.UTF8Length(r.Number(12)); err != nil || n != 0 {
+		t.Errorf("UTF8Length(12) = %d, want 0", n)
+	}
+	if _, err := r.Concat(hi, r.Number(1)); err == nil || !strings.Contains(err.Error(), "number is not a string") {
+		t.Errorf("Concat(string, 1) = %v, want a TypeError", err)
 	}
 }

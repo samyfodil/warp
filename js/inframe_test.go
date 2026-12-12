@@ -195,3 +195,63 @@ func TestInFrameSite(t *testing.T) {
 		t.Errorf("callbacks saw\n%s\nwant\n%s", got.String(), want)
 	}
 }
+
+// ForOfAt moves the host frame to the loop's positions: the iterable's [Symbol.iterator] runs at the
+// iterator's site, each next at the step's, and return, when the body throws, at the close's.
+func TestForOfAt(t *testing.T) {
+	r := newRT(t)
+	v, err := r.RunString(`
+		var seen = [];
+		var where = () => new Error().stack.split('\n').filter((l) => l.includes('node:')).map((l) => l.trim()).join(' | ');
+		({
+			[Symbol.iterator]() {
+				seen.push('iterator ' + where());
+				let i = 0;
+				return {
+					next: () => { seen.push('next ' + where()); return { done: i > 1, value: i++ }; },
+					return: () => { seen.push('return ' + where()); return {}; },
+				};
+			},
+		})`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := func(col int) FrameSite { return r.FrameSite("loop", "node:x", 7, col) }
+	at := ForOfSites{Iterator: site(30), Next: site(20), Close: site(3)}
+	body := site(9)
+	var items []string
+	err = r.InFrame(at.Iterator, Value{}, func() error {
+		return r.ForOfAt(v, at, func(item Value) error {
+			items = append(items, item.String())
+			r.MoveFrame(body)
+			if len(items) == 2 {
+				return r.ThrowTypeError("stop")
+			}
+			return nil
+		})
+	})
+	if err == nil || !strings.Contains(err.Error(), "stop") {
+		t.Fatalf("ForOfAt = %v, want the body's error", err)
+	}
+	g, err := r.GlobalObject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := g.Get("seen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := r.Iterate(seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range all {
+		got = append(got, s.String())
+	}
+	want := []string{"iterator at loop (node:x:7:30)", "next at loop (node:x:7:20)", "next at loop (node:x:7:20)",
+		"return at loop (node:x:7:3)"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") || strings.Join(items, ",") != "0,1" {
+		t.Errorf("ForOfAt saw\n%s\nitems %v, want\n%s", strings.Join(got, "\n"), items, strings.Join(want, "\n"))
+	}
+}

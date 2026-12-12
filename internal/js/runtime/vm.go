@@ -2587,6 +2587,15 @@ func (vm *VM) jsAdd(l, r value.Value) (value.Value, error) {
 	return value.Number(ln + rn), nil
 }
 
+// ConcatStrings is the string a + b for two strings a and b, as the + operator makes it.
+func (vm *VM) ConcatStrings(a, b value.Value) (value.Value, error) {
+	ref, err := vm.concatStrRefs(a.Ref(), b.Ref())
+	if err != nil {
+		return value.Undefined, err
+	}
+	return value.NewString(ref), nil
+}
+
 // concatStrRefs joins two string refs (each flat or cons) into one result ref. Small results stay flat
 // (a cons node + later flatten would cost more than one copy); large results become an O(1) cons, so
 // repeated concatenation is O(n) overall instead of O(n^2). Shared by jsAdd and SvcConcatStr.
