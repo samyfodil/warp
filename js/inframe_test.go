@@ -134,6 +134,25 @@ func TestInFrameSite(t *testing.T) {
 	if want := "at Emitter.emit (node:events:507:28)"; stack != want {
 		t.Errorf("emit frame = %q, want %q", stack, want)
 	}
+	final := r.MethodFrameSite("final", "_final", "node:internal/streams/transform", 128, 10)
+	for _, c := range []struct {
+		this Value
+		want string
+	}{
+		{get("em"), "at Emitter.final [as _final] (node:internal/streams/transform:128:10)"},
+		{Value{}, "at final (node:internal/streams/transform:128:10)"},
+	} {
+		if err := r.InFrame(final, c.this, func() error {
+			v, err := get("where").Call(Value{})
+			stack = v.String()
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if stack != c.want {
+			t.Errorf("method frame = %q, want %q", stack, c.want)
+		}
+	}
 
 	q, cb := get("q"), get("cb")
 	one, err := r.ToValue("a")

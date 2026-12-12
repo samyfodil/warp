@@ -352,6 +352,11 @@ func (vm *VM) hasPrivateSlot(ref uint32, key string) bool {
 // receiver's chain holds the function under it, else the one enumerable string key on that chain
 // that holds it; "" (null) for none, several, or no receiver.
 func (vm *VM) frameMethodName(f traceFrame) string {
+	if f.fn&hostFrameBit != 0 && f.recv != value.Undefined && f.recv != value.Null {
+		if m, _ := vm.frameProto(f); m.hostMethod != "" {
+			return m.hostMethod
+		}
+	}
 	if inlineRecvName(f.flags) != "" && f.fnObj.IsFunction() {
 		return vm.debugName(f.fnObj.Ref())
 	}

@@ -30,7 +30,13 @@ type hostFrame struct {
 // HostSite is the site of a call function name of script makes at line and column (1-based; 0 for a
 // frame that shows no position), for PushHostFrame.
 func (vm *VM) HostSite(name, script string, line, column int) uint32 {
-	return hostFrameBit | vm.hostFrameUnit(name, script, line, column)
+	return hostFrameBit | vm.hostFrameUnit(name, "", script, line, column)
+}
+
+// HostMethodSite is HostSite for a function installed as method: its method calls show as
+// "Type.name [as method]".
+func (vm *VM) HostMethodSite(name, method, script string, line, column int) uint32 {
+	return hostFrameBit | vm.hostFrameUnit(name, method, script, line, column)
 }
 
 // PushHostFrame pushes a frame of the host function at site (HostSite) with receiver this;
@@ -53,13 +59,16 @@ func (vm *VM) PopHostFrame() { vm.hostFrames = vm.hostFrames[:len(vm.hostFrames)
 
 // hostFrameModule is the vm.hostFrameMods index of the unit whose function 1 is name in script.
 func (vm *VM) hostFrameModule(name, script string) uint32 {
-	return vm.hostFrameUnit(name, script, 0, 0)
+	return vm.hostFrameUnit(name, "", script, 0, 0)
 }
 
-// hostFrameUnit is the vm.hostFrameMods index of the unit whose function 1 is name in script, its
-// frames at line and column.
-func (vm *VM) hostFrameUnit(name, script string, line, column int) uint32 {
+// hostFrameUnit is the vm.hostFrameMods index of the unit whose function 1 is name in script,
+// installed as method ("" for its name), its frames at line and column.
+func (vm *VM) hostFrameUnit(name, method, script string, line, column int) uint32 {
 	key := script + "\x00" + name
+	if method != "" {
+		key += "\x00as " + method
+	}
 	if line != 0 {
 		key += "\x00" + strconv.Itoa(line) + ":" + strconv.Itoa(column)
 	}
@@ -67,7 +76,7 @@ func (vm *VM) hostFrameUnit(name, script string, line, column int) uint32 {
 	if !ok {
 		i = uint32(len(vm.hostFrameMods))
 		vm.hostFrameMods = append(vm.hostFrameMods, &module{art: &bytecode.Artifact{SourceName: script,
-			Funcs: []bytecode.FuncProto{{}, {Name: name}}}, hostLine: line, hostColumn: column})
+			Funcs: []bytecode.FuncProto{{}, {Name: name}}}, hostLine: line, hostColumn: column, hostMethod: method})
 		if vm.hostFrameIdx == nil {
 			vm.hostFrameIdx = map[string]uint32{}
 		}

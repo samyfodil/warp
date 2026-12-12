@@ -2566,6 +2566,13 @@ func (r *Runtime) FrameSite(name, script string, line, column int) FrameSite {
 	return FrameSite{r.vm.HostSite(name, script, line, column)}
 }
 
+// MethodFrameSite is FrameSite for a function installed as the method key method, not under its
+// name: a method call of it shows as "Type.name [as method]", as V8 shows node's Transform.prototype
+// ._final, the function final.
+func (r *Runtime) MethodFrameSite(name, method, script string, line, column int) FrameSite {
+	return FrameSite{r.vm.HostMethodSite(name, method, script, line, column)}
+}
+
 // InFrame runs fn as the host's own JS function would run at site with receiver this (the zero Value
 // for none): stack traces taken while it runs show "at Type.name (script:line:column)" above the JS
 // frames below it and below the JS frames fn enters, the receiver's type naming a method call as V8
