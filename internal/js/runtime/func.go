@@ -115,6 +115,7 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 		id := vm.hostFree[n-1]
 		vm.hostFree = vm.hostFree[:n-1]
 		vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = fn, nil, hostTraitOf(fn), 0, 0
+		vm.hostBody[id] = nil
 		return id
 	}
 	vm.hostFuncs = append(vm.hostFuncs, fn)
@@ -122,12 +123,14 @@ func (vm *VM) newHostID(fn HostFunc) uint32 {
 	vm.hostTraits = append(vm.hostTraits, hostTraitOf(fn))
 	vm.hostOwner = append(vm.hostOwner, 0)
 	vm.hostFnObj = append(vm.hostFnObj, 0)
+	vm.hostBody = append(vm.hostBody, nil)
 	return uint32(len(vm.hostFuncs) - 1)
 }
 
 // releaseHostID frees host-table entry id, whose function no cell carries.
 func (vm *VM) releaseHostID(id uint32) {
 	vm.hostFuncs[id], vm.hostFast[id], vm.hostTraits[id], vm.hostOwner[id], vm.hostFnObj[id] = nil, nil, hostTraitNone, 0, 0
+	vm.hostBody[id] = nil
 	delete(vm.hostStackNames, id)
 	vm.hostFree = append(vm.hostFree, id)
 }
@@ -178,7 +181,8 @@ func (vm *VM) TruncateHostFuncs(n int) {
 	clear(vm.hostFuncs[n:])
 	clear(vm.hostFast[n:])
 	vm.hostFuncs, vm.hostFast, vm.hostTraits, vm.hostOwner = vm.hostFuncs[:n], vm.hostFast[:n], vm.hostTraits[:n], vm.hostOwner[:n]
-	vm.hostFnObj = vm.hostFnObj[:n]
+	clear(vm.hostBody[n:])
+	vm.hostFnObj, vm.hostBody = vm.hostFnObj[:n], vm.hostBody[:n]
 	appended := func(id uint32) bool { return id >= uint32(n) }
 	vm.hostFree = slices.DeleteFunc(vm.hostFree, appended)
 	vm.hostYoung = slices.DeleteFunc(vm.hostYoung, appended)
@@ -1710,11 +1714,12 @@ func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, idx *uint32) (va
 	if vm.objInternal(objRef) != 0 {
 		return vm.GetPropertyRef(obj, keyRef)
 	}
-	if cell, eOff, ok := vm.ownDataAt(objRef, keyRef, *idx); ok {
-		if v := vm.entryValue(cell, eOff); !v.IsMissing() {
+	if cell, eOff, ok := vm.slotEntry(objRef, *idx); ok {
+		if v, ok := vm.cachedData(cell, eOff, keyRef); ok {
 			return v, nil
 		}
-	} else if cell, eOff, flags, found := vm.ownEntry(objRef, keyRef); found {
+	}
+	if cell, eOff, flags, found := vm.ownEntry(objRef, keyRef); found {
 		if flags&(value.PropAccessor|value.PropDeleted) == 0 {
 			*idx = vm.entrySlot(objRef, cell, eOff)
 			if v := vm.entryValue(cell, eOff); !v.IsMissing() {
@@ -1789,6 +1794,21 @@ func (vm *VM) setOwnCached(objRef, keyRef uint32, v value.Value, idx *uint32) ow
 	}
 	vm.setEntryValue(objRef, cell, eOff, v)
 	return ownSetDone
+}
+
+// cachedData is the value of the entry at eOff in cell when it is a present data property named
+// keyRef: a host's property cache hit, its name, flags and value read past one bounds check.
+func (vm *VM) cachedData(cell uint32, eOff int, keyRef uint32) (value.Value, bool) {
+	e := vm.mem.Bytes()[int(cell)+mem.CellHeaderSize+eOff:][:value.PropEntrySize]
+	if *(*uint32)(unsafe.Pointer(&e[value.PropNameOff])) != keyRef ||
+		*(*uint32)(unsafe.Pointer(&e[value.PropFlagsOff]))&(value.PropAccessor|value.PropDeleted) != 0 {
+		return value.Value{}, false
+	}
+	v := value.FromPair(*(*[2]uint64)(unsafe.Pointer(&e[value.PropValueOff])))
+	if v.IsBox() {
+		v = vm.heap.ReadBox(v.Ref())
+	}
+	return v, !v.IsMissing()
 }
 
 // ownDataAt is where objRef's entry at slot idx (entrySlot) is when it is a data property named
@@ -2027,6 +2047,97 @@ func (vm *VM) leaveHostActivation(ha hostActivation) {
 	}
 }
 
+// A HostCall is a host function's activation while its body runs (enterHost): what a call of the
+// function does around the body, for leaveHost to undo.
+type HostCall struct {
+	nt      value.Value
+	realm   *realmFields
+	ha      hostActivation
+	depth   int
+	acts    int
+	cell    uint32
+	swapped bool
+}
+
+// enterHost begins, in hc, the activation of the host function fn, function cell cell, called with
+// this. It is the other half of the host-activation charge (see enterHostActivation): the seam a
+// builtin's own re-entry into JS uses, and the one the native/emulator tiers reach a builtin
+// through, so a host→host recursion that never touches a JS frame is bounded here.
+func (vm *VM) enterHost(hc *HostCall, fn value.Value, cell uint32, this value.Value) error {
+	ha, err := vm.enterHostActivation()
+	if err != nil {
+		return err
+	}
+	hc.ha, hc.depth, hc.cell = ha, vm.hostCallDepth, vm.hostCell
+	vm.hostCallDepth++ // suppress GC while this host builtin runs (its Go locals aren't roots)
+	hc.realm, hc.swapped = vm.calleeRealmSwitch(fn)
+	hc.nt = vm.takeNewTarget()
+	hc.acts = vm.pushHostAct(cell, this, vm.hostNewTarget.IsObjectLike())
+	vm.hostCell = cell
+	return nil
+}
+
+// leaveHost ends the activation enterHost began.
+func (vm *VM) leaveHost(hc *HostCall) {
+	vm.hostCell, vm.hostActs = hc.cell, vm.hostActs[:hc.acts]
+	vm.hostNewTarget = hc.nt
+	if hc.swapped {
+		vm.restoreCallerRealm(hc.realm)
+	}
+	vm.hostCallDepth = hc.depth
+	vm.leaveHostActivation(hc.ha)
+}
+
+// hostID is the host-table entry of the host function fn, ok false for any other value. A
+// JavaScript function's own flags name its code (value.ObjFuncIDShift), which answers for it at once.
+func (vm *VM) hostID(fn value.Value) (uint32, bool) {
+	if !fn.IsFunction() || vm.readU32(uint32(fn.Payload), value.ObjFlagsOff)>>value.ObjFuncIDShift != 0 {
+		return 0, false
+	}
+	cell := vm.objInternal(uint32(fn.Payload))
+	if vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindHost {
+		return 0, false
+	}
+	id := vm.readU32(cell, value.FuncTargetOff)
+	return id, id < uint32(len(vm.hostFuncs))
+}
+
+// SetHostBody keeps body with the host function fn, the embedder's own form of what a call of it
+// runs, as V8 keeps an API function's callback in its template: HostBody gives it back while the
+// function lives.
+func (vm *VM) SetHostBody(fn value.Value, body any) {
+	if id, ok := vm.hostID(fn); ok {
+		vm.hostBody[id] = body
+	}
+}
+
+// MaybeHostFunction is false for a value that is no host function, a JavaScript function answered
+// by its own flags (value.ObjFuncIDShift): the test a caller makes before HostBody.
+func (vm *VM) MaybeHostFunction(fn value.Value) bool {
+	return fn.IsFunction() && vm.readU32(uint32(fn.Payload), value.ObjFlagsOff)>>value.ObjFuncIDShift == 0
+}
+
+// HostBody is what SetHostBody kept with fn when a call of fn runs its host function (it has no
+// trait) and no CPU profile is taken, which records host calls, nil otherwise: a Go caller holding it
+// may run it itself, between EnterHostCall and EndHostCall, in place of Call.
+func (vm *VM) HostBody(fn value.Value) any {
+	if id, ok := vm.hostID(fn); ok && vm.hostTraits[id] == hostTraitNone && !vm.profiling {
+		return vm.hostBody[id]
+	}
+	return nil
+}
+
+// EnterHostCall begins, in hc, a call of the host function fn (HostBody) with this whose body the Go
+// caller runs itself, as Call does around the body; EndHostCall ends it.
+func (vm *VM) EnterHostCall(hc *HostCall, fn, this value.Value) error {
+	vm.dropIdxMemo()
+	vm.deoptCallerFrame, vm.deoptCallerFunc = 0, 0
+	return vm.enterHost(hc, fn, vm.objInternal(uint32(fn.Payload)), this)
+}
+
+// EndHostCall ends the call EnterHostCall began.
+func (vm *VM) EndHostCall(hc *HostCall) { vm.leaveHost(hc) }
+
 // Call invokes a function value from Go — the host→JS re-entrancy seam Function.prototype.call/
 // apply/bind, the Array iteration methods, and assert.throws build on. It binds `this` and args,
 // runs fn to completion on a nested dispatch, and returns its result; a throw fn does not catch
@@ -2109,19 +2220,10 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		if vm.hostTraits[target] == hostTraitReturnThis {
 			return this, nil
 		}
-		// The other half of the host-activation charge (see enterHostActivation): this is the seam a
-		// builtin's own re-entry into JS uses, and the one the native/emulator tiers reach a builtin
-		// through, so a host→host recursion that never touches a JS frame is bounded here.
-		ha, ferr := vm.enterHostActivation()
-		if ferr != nil {
+		var hc HostCall
+		if ferr := vm.enterHost(&hc, fn, cell, this); ferr != nil {
 			return value.Undefined, ferr
 		}
-		depth := vm.hostCallDepth
-		vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
-		savedRealm, swapped := vm.calleeRealmSwitch(fn)
-		savedNT := vm.takeNewTarget()
-		savedCell, acts := vm.hostCell, vm.pushHostAct(cell, this, vm.hostNewTarget.IsObjectLike())
-		vm.hostCell = cell
 		var ph value.Value
 		var pa int
 		if vm.profiling {
@@ -2131,13 +2233,7 @@ func (vm *VM) callSlow(fn, this value.Value, args []value.Value) (value.Value, e
 		if vm.profiling {
 			vm.profLeaveHost(ph, pa)
 		}
-		vm.hostCell, vm.hostActs = savedCell, vm.hostActs[:acts]
-		vm.hostNewTarget = savedNT
-		if swapped {
-			vm.restoreCallerRealm(savedRealm)
-		}
-		vm.hostCallDepth = depth
-		vm.leaveHostActivation(ha)
+		vm.leaveHost(&hc)
 		return r, e
 	}
 

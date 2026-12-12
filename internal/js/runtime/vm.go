@@ -335,12 +335,14 @@ type VM struct {
 	// hostYoung lists the entries made since the last collection, hostOld those it kept, which only
 	// a full collection checks. hostFast is, per entry, its fast variant (DefineFastHostFunc), nil
 	// for most. hostFnObj is, per entry, the function object made for it, which names a builtin's
-	// frame in a stack trace (builtinframe.go).
+	// frame in a stack trace (builtinframe.go). hostBody is, per entry, the embedder's form of its body
+	// (SetHostBody), nil for most.
 	hostFuncs  []HostFunc
 	hostFast   []FastHostFunc
 	hostTraits []uint8
 	hostOwner  []uint32
 	hostFnObj  []uint32
+	hostBody   []any
 	hostFree   []uint32
 	hostYoung  []uint32
 	hostOld    []uint32

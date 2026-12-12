@@ -23,6 +23,7 @@ var realmSharedVMFields = map[string]string{
 	"hostTraits":       "hostFuncs' per-entry traits, appended with it",
 	"hostOwner":        "hostFuncs' per-entry function cells, appended with it",
 	"hostFnObj":        "hostFuncs' per-entry function objects, appended with it",
+	"hostBody":         "hostFuncs' per-entry embedder bodies (SetHostBody), appended with it",
 	"hostFast":         "hostFuncs' per-entry fast variants, appended with it",
 	"hostYoung":        "the hostFuncs entries the collector checks, appended with it",
 	"hostOld":          "the hostFuncs entries a collection kept, which a full one checks again",
