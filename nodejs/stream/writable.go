@@ -28,6 +28,7 @@ type writableMod struct {
 	underWrite hostFn
 
 	onwriteT, finalDone, writevDone, disposeDone, constructDone *js.FunctionTemplate
+	fr                                                          writableFrames
 }
 
 func (m *writableMod) str(s string) js.Value { return m.u.name(s) }
@@ -190,7 +191,15 @@ func (m *writableMod) ordinaryHasInstance(f, o js.Value) (bool, error) {
 }
 
 // writeChunk is node's _write: true or false, or the error it called back with.
-func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value, error) {
+func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (ret js.Value, err error) {
+	err = m.r.InFrame(m.fr.writeOrBuffer, js.Value{}, func() (err error) {
+		ret, err = m.writeChunkIn(stream, chunk, encoding, cb)
+		return err
+	})
+	return ret, err
+}
+
+func (m *writableMod) writeChunkIn(stream, chunk, encoding, cb js.Value) (js.Value, error) {
 	r := m.r
 	v, err := m.state(stream)
 	if err != nil {
@@ -200,6 +209,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 		cb = m.nop
 	}
 	if chunk.IsNull() {
+		r.MoveFrame(m.fr.nullValues)
 		return js.Value{}, m.throw(m.errNullValues)
 	}
 	if !v.has(kObjectMode) {
@@ -209,6 +219,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 			if ok, err := m.isEncoding(encoding); err != nil {
 				return js.Value{}, err
 			} else if !ok {
+				r.MoveFrame(m.fr.unknownEncoding)
 				return js.Value{}, m.throw(m.errUnknownEncoding, encoding)
 			}
 		}
@@ -239,6 +250,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 				if err != nil {
 					return js.Value{}, err
 				}
+				r.MoveFrame(m.fr.invalidChunk)
 				return js.Value{}, m.throw(m.errInvalidArgType, m.str("chunk"), types, chunk)
 			}
 			encoding = m.u.k.buffer.Value()
@@ -247,8 +259,10 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 	var e js.Value
 	switch {
 	case v.has(wEnding):
+		r.MoveFrame(m.fr.afterEnd)
 		e, err = m.newErr(m.errWriteAfterEnd)
 	case v.has(kDestroyed):
+		r.MoveFrame(m.fr.destroyed)
 		e, err = m.newErr(m.errDestroyed, m.str("write"))
 	}
 	if err != nil {
@@ -258,6 +272,7 @@ func (m *writableMod) writeChunk(stream, chunk, encoding, cb js.Value) (js.Value
 		if err := m.nextTick(cb, e); err != nil {
 			return js.Value{}, err
 		}
+		r.MoveFrame(m.fr.writeError)
 		return e, m.d.errorOrDestroy(stream, e, true)
 	}
 	v.add(wfPendingcb, 1)
@@ -285,8 +300,12 @@ func (m *writableMod) write(c js.RawCall) (js.Raw, error) {
 	if encoding.IsFunction() {
 		cb, encoding = encoding, m.u.null()
 	}
-	ret, err := m.writeChunk(c.Lend(c.This()), chunk, encoding, cb)
-	if err != nil {
+	this := c.Lend(c.This())
+	var ret js.Value
+	if err := m.r.InFrame(m.fr.write, this, func() (err error) {
+		ret, err = m.writeChunk(this, chunk, encoding, cb)
+		return err
+	}); err != nil {
 		return js.Raw{}, err
 	}
 	return js.BoolRaw(ret.IsBool() && ret.ToBoolean()), nil
@@ -313,7 +332,7 @@ func (m *writableMod) uncork(c js.FunctionCall) (js.Value, error) {
 			v.off(wCorked)
 		}
 		if !v.has(wWriting) {
-			return js.Value{}, m.clearBuffer(c.This, v)
+			return js.Value{}, m.r.InFrame(m.fr.uncork, c.This, func() error { return m.clearBuffer(c.This, v) })
 		}
 	}
 	return js.Value{}, nil
@@ -381,7 +400,10 @@ func (m *writableMod) writeOrBuffer(stream js.Value, v ws, chunk, encoding, cb j
 			}
 		}
 		v.on(wWriting | wSync | wExpectWriteCb)
-		if _, err := m.underWrite.invoke(stream, chunk, encoding, v.field(wfOnwrite)); err != nil {
+		if err := m.r.InFrame(m.fr.underWrite, js.Value{}, func() error {
+			_, err := m.underWrite.invoke(stream, chunk, encoding, v.field(wfOnwrite))
+			return err
+		}); err != nil {
 			return false, err
 		}
 		v.off(wSync)
@@ -411,17 +433,28 @@ func (m *writableMod) doWrite(stream js.Value, v ws, writev bool, n float64, chu
 	}
 	v.on(wWriting | wSync | wExpectWriteCb)
 	onwrite := v.field(wfOnwrite)
+	r := m.r
 	var err error
 	switch {
 	case v.has(kDestroyed):
-		var e js.Value
-		if e, err = m.newErr(m.errDestroyed, m.str("write")); err == nil {
-			err = m.call(onwrite, e)
-		}
+		err = r.InFrame(m.fr.doWriteDestroyed, js.Value{}, func() error {
+			e, err := m.newErr(m.errDestroyed, m.str("write"))
+			if err != nil {
+				return err
+			}
+			r.MoveFrame(m.fr.doWriteError)
+			return m.call(onwrite, e)
+		})
 	case writev:
-		_, err = m.invoke(stream, "_writev", chunk, onwrite)
+		err = r.InFrame(m.fr.doWritev, js.Value{}, func() error {
+			_, err := m.invoke(stream, "_writev", chunk, onwrite)
+			return err
+		})
 	default:
-		_, err = m.underWrite.invoke(stream, chunk, encoding, onwrite)
+		err = r.InFrame(m.fr.doWrite, js.Value{}, func() error {
+			_, err := m.underWrite.invoke(stream, chunk, encoding, onwrite)
+			return err
+		})
 	}
 	if err != nil {
 		return err
@@ -432,144 +465,171 @@ func (m *writableMod) doWrite(stream js.Value, v ws, writev bool, n float64, chu
 
 func (m *writableMod) onwriteError(stream js.Value, v ws, er, cb js.Value) error {
 	v.add(wfPendingcb, -1)
-	if err := m.call(cb, er); err != nil {
-		return err
-	}
-	if err := m.errorBuffer(v); err != nil {
-		return err
-	}
-	return m.d.errorOrDestroy(stream, er, false)
+	return m.r.InFrame(m.fr.writeErrorCb, js.Value{}, func() error {
+		if err := m.call(cb, er); err != nil {
+			return err
+		}
+		m.r.MoveFrame(m.fr.writeErrorBuffer)
+		if err := m.errorBuffer(v); err != nil {
+			return err
+		}
+		m.r.MoveFrame(m.fr.writeErrorDestroy)
+		return m.d.errorOrDestroy(stream, er, false)
+	})
 }
 
 // onwrite is node's onwrite, bound to the stream.
 func (m *writableMod) onwrite(c js.FunctionCall) (js.Value, error) {
-	stream, er := c.Data, c.Argument(0)
+	return js.Value{}, m.r.InFrame(m.fr.onwriteAfter, js.Value{}, func() error { return m.onwriteIn(c.Data, c.Argument(0)) })
+}
+
+func (m *writableMod) onwriteIn(stream, er js.Value) error {
+	r := m.r
 	v, err := m.state(stream)
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
 	if !v.has(wExpectWriteCb) {
+		r.MoveFrame(m.fr.onwriteMultipleNew)
 		e, err := m.newErr(m.errMultipleCallback)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
-		return js.Value{}, m.d.errorOrDestroy(stream, e, false)
+		r.MoveFrame(m.fr.onwriteMultiple)
+		return m.d.errorOrDestroy(stream, e, false)
 	}
 	sync := v.has(wSync)
 	cb := v.writecb()
 	if err := v.setWritecb(m.u.null()); err != nil {
-		return js.Value{}, err
+		return err
 	}
 	v.off(wWriting | wExpectWriteCb)
 	v.add(wfLength, -v.num(wfWritelen))
 	v.setNum(wfWritelen, 0)
 	if er.ToBoolean() {
 		if _, err := er.Get("stack"); err != nil {
-			return js.Value{}, err
+			return err
 		}
 		if !v.has(kErrored) {
 			if err := v.setErrored(er); err != nil {
-				return js.Value{}, err
+				return err
 			}
 		}
 		rst, err := stream.GetProp(m.u.k.readableState)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
 		if rst.ToBoolean() {
 			errored, err := m.u.stateGet(rst, "errored")
 			if err != nil {
-				return js.Value{}, err
+				return err
 			}
 			if !errored.ToBoolean() {
 				if err := m.u.stateSet(rst, "errored", er); err != nil {
-					return js.Value{}, err
+					return err
 				}
 			}
 		}
 		if sync {
-			return js.Value{}, m.nextTick(m.onwriteErrorNT, stream, v.s, er, cb)
+			return m.nextTick(m.onwriteErrorNT, stream, v.s, er, cb)
 		}
-		return js.Value{}, m.onwriteError(stream, v, er, cb)
+		r.MoveFrame(m.fr.onwriteError)
+		return m.onwriteError(stream, v, er, cb)
 	}
 	if v.has(wBuffered) {
+		r.MoveFrame(m.fr.onwriteClear)
 		if err := m.clearBuffer(stream, v); err != nil {
-			return js.Value{}, err
+			return err
 		}
 	}
 	if !sync {
-		return js.Value{}, m.afterWrite(stream, v, 1, cb)
+		r.MoveFrame(m.fr.onwriteAfter)
+		return m.afterWrite(stream, v, 1, cb)
 	}
 	needDrain := v.has(wNeedDrain) && v.num(wfLength) == 0
 	// node writes (state[kState] & kDestroyed !== 0), which is the objectMode bit.
 	needTick := needDrain || v.has(kObjectMode) || !cb.StrictEquals(m.nop)
+	finish := m.fr.onwriteFinish
 	switch {
 	case cb.StrictEquals(m.nop):
 		if !v.has(wAfterWritePending) && needTick {
-			if err := m.nextTick(m.afterWriteNT, stream, v.s, m.r.Number(1), cb); err != nil {
-				return js.Value{}, err
+			if err := m.nextTick(m.afterWriteNT, stream, v.s, r.Number(1), cb); err != nil {
+				return err
 			}
 			v.on(wAfterWritePending)
-			return js.Value{}, nil
+			return nil
 		}
+		finish = m.fr.onwriteFinishNop
 	case v.has(wAfterWriteTickInfo) && at0(v.field(wfTick), 0).StrictEquals(cb):
 		info := v.field(wfTick)
 		n, _ := at0(info, 1).ToNumber()
-		return js.Value{}, info.SetIndex(1, m.r.Number(n+1))
+		return info.SetIndex(1, r.Number(n+1))
 	case needTick:
-		info, err := m.r.NewArray(cb, m.r.Number(1))
+		// node's { count, cb, stream, state }, the tick's one argument.
+		info, err := r.NewArray(cb, r.Number(1), stream, v.s)
 		if err != nil {
-			return js.Value{}, err
+			return err
 		}
 		if err := v.setField(wfTick, info); err != nil {
-			return js.Value{}, err
+			return err
 		}
-		if err := m.nextTick(m.afterWriteTickNT, stream, v.s, info); err != nil {
-			return js.Value{}, err
+		if err := m.nextTick(m.afterWriteTickNT, info); err != nil {
+			return err
 		}
 		v.on(wAfterWritePending | wAfterWriteTickInfo)
-		return js.Value{}, nil
+		return nil
 	}
 	v.add(wfPendingcb, -1)
 	if v.has(wEnding) {
-		return js.Value{}, m.finishMaybe(stream, v, true)
+		r.MoveFrame(finish)
+		return m.finishMaybe(stream, v, true)
 	}
-	return js.Value{}, nil
+	return nil
 }
 
-// afterWriteTick runs a tick's coalesced callbacks; info is its [cb, count].
+// afterWriteTick runs a tick's coalesced callbacks; info is its [cb, count, stream, state].
 func (m *writableMod) afterWriteTick(stream js.Value, v ws, info js.Value) error {
 	count, _ := at0(info, 1).ToNumber()
 	v.off(wAfterWriteTickInfo)
 	if err := v.setField(wfTick, m.u.null()); err != nil {
 		return err
 	}
-	return m.afterWrite(stream, v, count, at0(info, 0))
+	return m.r.InFrame(m.fr.afterWriteTick, js.Value{}, func() error { return m.afterWrite(stream, v, count, at0(info, 0)) })
 }
 
 func (m *writableMod) afterWrite(stream js.Value, v ws, count float64, cb js.Value) error {
 	v.off(wAfterWritePending)
-	if v.mask(wEnding|wNeedDrain|kDestroyed) == wNeedDrain && v.num(wfLength) == 0 {
-		v.off(wNeedDrain)
-		if err := m.emit(stream, "drain"); err != nil {
-			return err
+	needDrain := v.mask(wEnding|wNeedDrain|kDestroyed) == wNeedDrain && v.num(wfLength) == 0
+	if !needDrain && count <= 0 && !v.has(kDestroyed|wEnding) {
+		return nil
+	}
+	r := m.r
+	return r.InFrame(m.fr.afterDrain, js.Value{}, func() error {
+		if needDrain {
+			v.off(wNeedDrain)
+			if err := m.emit(stream, "drain"); err != nil {
+				return err
+			}
 		}
-	}
-	for ; count > 0; count-- {
-		v.add(wfPendingcb, -1)
-		if err := m.call(cb, m.u.null()); err != nil {
-			return err
+		r.MoveFrame(m.fr.afterCb)
+		for ; count > 0; count-- {
+			v.add(wfPendingcb, -1)
+			if err := m.call(cb, m.u.null()); err != nil {
+				return err
+			}
 		}
-	}
-	if v.has(kDestroyed) {
-		if err := m.errorBuffer(v); err != nil {
-			return err
+		if v.has(kDestroyed) {
+			r.MoveFrame(m.fr.afterErrorBuffer)
+			if err := m.errorBuffer(v); err != nil {
+				return err
+			}
 		}
-	}
-	if v.has(wEnding) {
-		return m.finishMaybe(stream, v, true)
-	}
-	return nil
+		if v.has(wEnding) {
+			r.MoveFrame(m.fr.afterFinish)
+			return m.finishMaybe(stream, v, true)
+		}
+		return nil
+	})
 }
 
 // orDestroyed is state.errored ?? new ERR_STREAM_DESTROYED(what).
@@ -584,6 +644,10 @@ func (m *writableMod) errorBuffer(v ws) error {
 	if v.has(wWriting) {
 		return nil
 	}
+	return m.r.InFrame(m.fr.errorBufferCb, js.Value{}, func() error { return m.errorBufferIn(v) })
+}
+
+func (m *writableMod) errorBufferIn(v ws) error {
 	if v.has(wBuffered) {
 		buf := v.field(wfBuffered)
 		for n := int64(v.num(wfBufferedIndex)) * 3; ; n += 3 {
@@ -611,6 +675,7 @@ func (m *writableMod) errorBuffer(v ws) error {
 			}
 		}
 	}
+	m.r.MoveFrame(m.fr.errorBufferFinished)
 	e, err := m.orDestroyed(v, "end")
 	if err != nil {
 		return err
@@ -661,7 +726,9 @@ func (m *writableMod) clearBuffer(stream js.Value, v ws) error {
 		if err := chunks.Set("allBuffers", r.Bool(v.has(wAllBuffers))); err != nil {
 			return err
 		}
-		if err := m.doWrite(stream, v, true, v.num(wfLength), chunks, m.str(""), callback); err != nil {
+		if err := r.InFrame(m.fr.clearWritev, js.Value{}, func() error {
+			return m.doWrite(stream, v, true, v.num(wfLength), chunks, m.str(""), callback)
+		}); err != nil {
 			return err
 		}
 		if err := v.resetBuffer(); err != nil {
@@ -682,7 +749,9 @@ func (m *writableMod) clearBuffer(stream js.Value, v ws) error {
 					return err
 				}
 			}
-			if err := m.doWrite(stream, v, false, n, chunk, encoding, cb); err != nil {
+			if err := r.InFrame(m.fr.clearWrite, js.Value{}, func() error {
+				return m.doWrite(stream, v, false, n, chunk, encoding, cb)
+			}); err != nil {
 				return err
 			}
 			if l, err = buffered.Length(); err != nil {
@@ -716,7 +785,9 @@ func (m *writableMod) defaultWrite(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !writev.ToBoolean() {
-		return js.Value{}, m.throw(m.errMethodNotImplemented, m.str("_write()"))
+		return js.Value{}, m.r.InFrame(m.fr.defaultWrite, c.This, func() error {
+			return m.throw(m.errMethodNotImplemented, m.str("_write()"))
+		})
 	}
 	o, err := m.r.NewObject()
 	if err != nil {
@@ -732,8 +803,10 @@ func (m *writableMod) defaultWrite(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = m.invoke(c.This, "_writev", arr, c.Argument(2))
-	return js.Value{}, err
+	return js.Value{}, m.r.InFrame(m.fr.defaultWritev, c.This, func() error {
+		_, err := m.invoke(c.This, "_writev", arr, c.Argument(2))
+		return err
+	})
 }
 
 func (m *writableMod) end(c js.FunctionCall) (js.Value, error) {
@@ -749,35 +822,10 @@ func (m *writableMod) end(c js.FunctionCall) (js.Value, error) {
 		cb, encoding = encoding, m.u.null()
 	}
 	var e js.Value
-	if !chunk.IsNullish() {
-		ret, err := m.writeChunk(this, chunk, encoding, js.Value{})
-		if err != nil {
-			return js.Value{}, err
-		}
-		if ret.IsObject() {
-			e = ret
-		}
-	}
-	if v.has(wCorked) {
-		v.setNum(wfCorked, 1)
-		if _, err := m.invoke(this, "uncork"); err != nil {
-			return js.Value{}, err
-		}
-	}
-	switch {
-	case e.IsObject():
-	case !v.has(wEnding | kErrored):
-		v.on(wEnding)
-		if err := m.finishMaybe(this, v, true); err != nil {
-			return js.Value{}, err
-		}
-		v.on(wEnded)
-	case v.has(wFinished):
-		e, err = m.newErr(m.errAlreadyFinished, m.str("end"))
-	case v.has(kDestroyed):
-		e, err = m.newErr(m.errDestroyed, m.str("end"))
-	}
-	if err != nil {
+	if err := m.r.InFrame(m.fr.endWrite, this, func() (err error) {
+		e, err = m.endIn(this, v, chunk, encoding)
+		return err
+	}); err != nil {
 		return js.Value{}, err
 	}
 	if !cb.IsFunction() {
@@ -806,31 +854,77 @@ func (m *writableMod) end(c js.FunctionCall) (js.Value, error) {
 	return this, err
 }
 
+// endIn is Writable.prototype.end from its write of chunk to its error, if any.
+func (m *writableMod) endIn(this js.Value, v ws, chunk, encoding js.Value) (e js.Value, err error) {
+	r := m.r
+	if !chunk.IsNullish() {
+		ret, err := m.writeChunk(this, chunk, encoding, js.Value{})
+		if err != nil {
+			return js.Value{}, err
+		}
+		if ret.IsObject() {
+			e = ret
+		}
+	}
+	if v.has(wCorked) {
+		v.setNum(wfCorked, 1)
+		r.MoveFrame(m.fr.endUncork)
+		if _, err := m.invoke(this, "uncork"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	switch {
+	case e.IsObject():
+	case !v.has(wEnding | kErrored):
+		v.on(wEnding)
+		r.MoveFrame(m.fr.endFinish)
+		if err := m.finishMaybe(this, v, true); err != nil {
+			return js.Value{}, err
+		}
+		v.on(wEnded)
+	case v.has(wFinished):
+		r.MoveFrame(m.fr.endFinished)
+		e, err = m.newErr(m.errAlreadyFinished, m.str("end"))
+	case v.has(kDestroyed):
+		r.MoveFrame(m.fr.endDestroyed)
+		e, err = m.newErr(m.errDestroyed, m.str("end"))
+	}
+	return e, err
+}
+
 func (m *writableMod) needFinish(v ws) bool {
 	return v.mask(wEnding|kDestroyed|kConstructed|wFinished|wWriting|kErrorEmitted|kCloseEmitted|kErrored|wBuffered) ==
 		wEnding|kConstructed && v.num(wfLength) == 0
 }
 
 func (m *writableMod) onFinish(stream js.Value, v ws, er js.Value) error {
+	r := m.r
 	if v.has(wPrefinished) {
-		if er.IsNullish() {
-			var err error
-			if er, err = m.newErr(m.errMultipleCallback); err != nil {
-				return err
+		return r.InFrame(m.fr.onFinishMultiple, js.Value{}, func() error {
+			if er.IsNullish() {
+				r.MoveFrame(m.fr.onFinishMultipleNew)
+				var err error
+				if er, err = m.newErr(m.errMultipleCallback); err != nil {
+					return err
+				}
+				r.MoveFrame(m.fr.onFinishMultiple)
 			}
-		}
-		return m.d.errorOrDestroy(stream, er, false)
+			return m.d.errorOrDestroy(stream, er, false)
+		})
 	}
 	v.add(wfPendingcb, -1)
 	if er.ToBoolean() {
-		if err := m.callFinishedCallbacks(v, er); err != nil {
-			return err
-		}
-		return m.d.errorOrDestroy(stream, er, v.has(wSync))
+		return r.InFrame(m.fr.onFinishCallbacks, js.Value{}, func() error {
+			if err := m.callFinishedCallbacks(v, er); err != nil {
+				return err
+			}
+			r.MoveFrame(m.fr.onFinishError)
+			return m.d.errorOrDestroy(stream, er, v.has(wSync))
+		})
 	}
 	if m.needFinish(v) {
 		v.on(wPrefinished)
-		if err := m.emit(stream, "prefinish"); err != nil {
+		if err := r.InFrame(m.fr.onFinishEmit, js.Value{}, func() error { return m.emit(stream, "prefinish") }); err != nil {
 			return err
 		}
 		v.add(wfPendingcb, 1)
@@ -849,7 +943,7 @@ func (m *writableMod) prefinish(stream js.Value, v ws) error {
 	}
 	if !final.IsFunction() || v.has(kDestroyed) {
 		v.on(wFinalCalled | wPrefinished)
-		return m.emit(stream, "prefinish")
+		return m.r.InFrame(m.fr.prefinishEmit, js.Value{}, func() error { return m.emit(stream, "prefinish") })
 	}
 	v.on(wFinalCalled | wSync)
 	v.add(wfPendingcb, 1)
@@ -861,14 +955,16 @@ func (m *writableMod) prefinish(stream js.Value, v ws) error {
 	if err != nil {
 		return err
 	}
-	if _, err := final.Call(stream, done); err != nil {
+	if err := m.r.InFrame(m.fr.final, js.Value{}, func() error {
+		_, err := final.Call(stream, done)
 		ex, ok := err.(*js.Exception)
 		if !ok {
 			return err
 		}
-		if err := m.onFinish(stream, v, ex.Value()); err != nil {
-			return err
-		}
+		m.r.MoveFrame(m.fr.finalError)
+		return m.onFinish(stream, v, ex.Value())
+	}); err != nil {
+		return err
 	}
 	v.off(wSync)
 	return nil
@@ -878,7 +974,7 @@ func (m *writableMod) finishMaybe(stream js.Value, v ws, sync bool) error {
 	if !m.needFinish(v) {
 		return nil
 	}
-	if err := m.prefinish(stream, v); err != nil {
+	if err := m.r.InFrame(m.fr.prefinish, js.Value{}, func() error { return m.prefinish(stream, v) }); err != nil {
 		return err
 	}
 	if v.num(wfPendingcb) != 0 {
@@ -890,7 +986,7 @@ func (m *writableMod) finishMaybe(stream js.Value, v ws, sync bool) error {
 	}
 	if m.needFinish(v) {
 		v.add(wfPendingcb, 1)
-		return m.finish(stream, v)
+		return m.r.InFrame(m.fr.finishNow, js.Value{}, func() error { return m.finish(stream, v) })
 	}
 	return nil
 }
@@ -898,9 +994,14 @@ func (m *writableMod) finishMaybe(stream js.Value, v ws, sync bool) error {
 func (m *writableMod) finish(stream js.Value, v ws) error {
 	v.add(wfPendingcb, -1)
 	v.on(wFinished)
+	return m.r.InFrame(m.fr.finishCalls, js.Value{}, func() error { return m.finishIn(stream, v) })
+}
+
+func (m *writableMod) finishIn(stream js.Value, v ws) error {
 	if err := m.callFinishedCallbacks(v, m.u.null()); err != nil {
 		return err
 	}
+	m.r.MoveFrame(m.fr.finishEmit)
 	if err := m.emit(stream, "finish"); err != nil {
 		return err
 	}
@@ -933,6 +1034,7 @@ func (m *writableMod) finish(stream js.Value, v ws) error {
 		}
 	}
 	if auto {
+		m.r.MoveFrame(m.fr.finishDestroy)
 		_, err = m.invoke(stream, "destroy")
 	}
 	return err
@@ -951,12 +1053,14 @@ func (m *writableMod) callFinishedCallbacks(v ws, e js.Value) error {
 	if err != nil {
 		return err
 	}
-	for i := int64(0); i < n; i++ {
-		if err := m.call(at0(list, int(i)), e); err != nil {
-			return err
+	return m.r.InFrame(m.fr.callFinished, js.Value{}, func() error {
+		for i := int64(0); i < n; i++ {
+			if err := m.call(at0(list, int(i)), e); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func (m *writableMod) destroy(c js.FunctionCall) (js.Value, error) {

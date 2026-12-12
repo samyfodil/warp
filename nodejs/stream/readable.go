@@ -47,6 +47,7 @@ type readableMod struct {
 	pipeDrain                               *js.FunctionTemplate
 	wrapT                                   []wrapListener
 	iterListener, iterEOS                   *js.FunctionTemplate
+	fr                                      readableFrames
 }
 
 func (m *readableMod) str(s string) js.Value { return m.u.name(s) }
@@ -201,9 +202,15 @@ func (m *readableMod) push(c js.FunctionCall) (js.Value, error) {
 	}
 	var ok bool
 	if v.has(kObjectMode) {
-		ok, err = m.pushObject(c.This, v, c.Argument(0), c.Argument(1))
+		err = m.r.InFrame(m.fr.pushObject, c.This, func() (err error) {
+			ok, err = m.pushObject(c.This, v, c.Argument(0), c.Argument(1))
+			return err
+		})
 	} else {
-		ok, err = m.pushBytes(c.This, v, c.Argument(0), c.Argument(1))
+		err = m.r.InFrame(m.fr.push, c.This, func() (err error) {
+			ok, err = m.pushBytes(c.This, v, c.Argument(0), c.Argument(1))
+			return err
+		})
 	}
 	return m.r.Bool(ok), err
 }
@@ -219,63 +226,112 @@ func (m *readableMod) unshift(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	var ok bool
+	if v.has(kObjectMode) {
+		err = m.r.InFrame(m.fr.unshiftObject, stream, func() (err error) {
+			ok, err = m.unshiftObject(stream, v, chunk)
+			return err
+		})
+	} else {
+		err = m.r.InFrame(m.fr.unshift, stream, func() (err error) {
+			ok, err = m.unshiftBytes(stream, v, chunk, encoding)
+			return err
+		})
+	}
+	return m.r.Bool(ok), err
+}
+
+// unshiftBytes is readableAddChunkUnshiftByteMode.
+func (m *readableMod) unshiftBytes(stream js.Value, v rs, chunk, encoding js.Value) (ok bool, err error) {
+	err = m.r.InFrame(m.fr.unshiftBytesValue, js.Value{}, func() (err error) {
+		ok, err = m.unshiftBytesIn(stream, v, chunk, encoding)
+		return err
+	})
+	return ok, err
+}
+
+func (m *readableMod) unshiftBytesIn(stream js.Value, v rs, chunk, encoding js.Value) (bool, error) {
 	if chunk.IsNull() {
 		v.off(rReading)
-		return m.r.Bool(false), m.onEofChunk(stream, v)
+		m.r.MoveFrame(m.fr.unshiftBytesEOF)
+		return false, m.onEofChunk(stream, v)
 	}
-	if !v.has(kObjectMode) {
-		switch {
-		case chunk.IsString():
-			if !encoding.ToBoolean() {
-				encoding = v.defaultEncoding()
-			}
-			if cur := v.held(rEncoding, rfEncoding); !cur.StrictEquals(encoding) {
-				b, err := m.bufferFrom.Call(m.buffer, chunk, encoding)
-				if err != nil {
-					return js.Value{}, err
-				}
-				chunk = b
-				if cur.ToBoolean() {
-					if chunk, err = m.invoke(b, "toString", cur); err != nil {
-						return js.Value{}, err
-					}
-				}
-			}
-		case chunk.IsArrayBufferView():
-			if chunk, err = m.toBuffer(chunk); err != nil {
-				return js.Value{}, err
-			}
-		case !chunk.IsUndefined():
-			ok, err := m.r.InstanceOf(chunk, m.buffer)
+	var err error
+	switch {
+	case chunk.IsString():
+		if !encoding.ToBoolean() {
+			encoding = v.defaultEncoding()
+		}
+		if cur := v.held(rEncoding, rfEncoding); !cur.StrictEquals(encoding) {
+			b, err := m.bufferFrom.Call(m.buffer, chunk, encoding)
 			if err != nil {
-				return js.Value{}, err
+				return false, err
 			}
-			if !ok {
-				return m.r.Bool(false), m.invalidChunk(stream, chunk)
+			chunk = b
+			if cur.ToBoolean() {
+				if chunk, err = m.invoke(b, "toString", cur); err != nil {
+					return false, err
+				}
 			}
 		}
-		if !chunk.ToBoolean() {
-			return m.r.Bool(m.canPushMore(v)), nil
+	case chunk.IsArrayBufferView():
+		if chunk, err = m.toBuffer(chunk); err != nil {
+			return false, err
 		}
-		if n, err := chunkLen(chunk); err != nil {
-			return js.Value{}, err
-		} else if !(n > 0) {
-			return m.r.Bool(m.canPushMore(v)), nil
+	case !chunk.IsUndefined():
+		ok, err := m.r.InstanceOf(chunk, m.buffer)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			m.r.MoveFrame(m.fr.unshiftBytesInvalid)
+			return false, m.invalidChunk(stream, chunk)
 		}
 	}
+	if !chunk.ToBoolean() {
+		return m.canPushMore(v), nil
+	}
+	if n, err := chunkLen(chunk); err != nil {
+		return false, err
+	} else if !(n > 0) {
+		return m.canPushMore(v), nil
+	}
+	return m.unshiftValue(stream, v, chunk)
+}
+
+// unshiftObject is readableAddChunkUnshiftObjectMode.
+func (m *readableMod) unshiftObject(stream js.Value, v rs, chunk js.Value) (ok bool, err error) {
+	err = m.r.InFrame(m.fr.unshiftObjectValue, js.Value{}, func() (err error) {
+		if chunk.IsNull() {
+			v.off(rReading)
+			m.r.MoveFrame(m.fr.unshiftObjectEOF)
+			return m.onEofChunk(stream, v)
+		}
+		ok, err = m.unshiftValue(stream, v, chunk)
+		return err
+	})
+	return ok, err
+}
+
+// unshiftValue is readableAddChunkUnshiftValue.
+func (m *readableMod) unshiftValue(stream js.Value, v rs, chunk js.Value) (bool, error) {
 	switch {
 	case v.has(rEndEmitted):
-		if err := m.errorOrDestroy(stream, m.errUnshiftAfterEnd); err != nil {
-			return js.Value{}, err
+		if err := m.r.InFrame(m.fr.unshiftValueAfterEnd, js.Value{}, func() error {
+			return m.errorOrDestroy(stream, m.errUnshiftAfterEnd)
+		}); err != nil {
+			return false, err
 		}
 	case v.has(kDestroyed | kErrored):
-		return m.r.Bool(false), nil
+		return false, nil
 	default:
-		if err := m.addChunk(stream, v, chunk, true); err != nil {
-			return js.Value{}, err
+		if err := m.r.InFrame(m.fr.unshiftValue, js.Value{}, func() error {
+			return m.addChunk(stream, v, chunk, true)
+		}); err != nil {
+			return false, err
 		}
 	}
-	return m.r.Bool(m.canPushMore(v)), nil
+	return m.canPushMore(v), nil
 }
 
 func (m *readableMod) invalidChunk(stream, chunk js.Value) error {
@@ -304,9 +360,20 @@ func (m *readableMod) isBuffer(chunk js.Value) (bool, error) {
 	return m.r.InstanceOf(chunk, m.buffer)
 }
 
-func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value) (bool, error) {
+// pushBytes is readableAddChunkPushByteMode.
+func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value) (ok bool, err error) {
+	err = m.r.InFrame(m.fr.pushBytesAdd, js.Value{}, func() (err error) {
+		ok, err = m.pushBytesIn(stream, v, chunk, encoding)
+		return err
+	})
+	return ok, err
+}
+
+func (m *readableMod) pushBytesIn(stream js.Value, v rs, chunk, encoding js.Value) (bool, error) {
+	r := m.r
 	if chunk.IsNull() {
 		v.off(rReading)
+		r.MoveFrame(m.fr.pushBytesEOF)
 		return false, m.onEofChunk(stream, v)
 	}
 	var err error
@@ -327,11 +394,12 @@ func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value)
 		}
 		encoding = m.str("")
 	case !chunk.IsUndefined():
-		ok, err := m.r.InstanceOf(chunk, m.buffer)
+		ok, err := r.InstanceOf(chunk, m.buffer)
 		if err != nil {
 			return false, err
 		}
 		if !ok {
+			r.MoveFrame(m.fr.pushBytesInvalid)
 			return false, m.invalidChunk(stream, chunk)
 		}
 		encoding = m.str("")
@@ -352,6 +420,7 @@ func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value)
 		return m.canPushMore(v), nil
 	}
 	if v.has(rEnded) {
+		r.MoveFrame(m.fr.pushBytesAfterEOF)
 		return false, m.errorOrDestroy(stream, m.errPushAfterEOF)
 	}
 	if v.has(kDestroyed | kErrored) {
@@ -359,6 +428,7 @@ func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value)
 	}
 	v.off(rReading)
 	if v.has(rDecoder) && !encoding.ToBoolean() {
+		r.MoveFrame(m.fr.pushBytesDecode)
 		if chunk, err = m.invoke(v.field(rfDecoder), "write", chunk); err != nil {
 			return false, err
 		}
@@ -370,6 +440,7 @@ func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value)
 			}
 			return m.canPushMore(v), nil
 		}
+		r.MoveFrame(m.fr.pushBytesAdd)
 	}
 	if err := m.addChunk(stream, v, chunk, false); err != nil {
 		return false, err
@@ -377,12 +448,24 @@ func (m *readableMod) pushBytes(stream js.Value, v rs, chunk, encoding js.Value)
 	return m.canPushMore(v), nil
 }
 
-func (m *readableMod) pushObject(stream js.Value, v rs, chunk, encoding js.Value) (bool, error) {
+// pushObject is readableAddChunkPushObjectMode.
+func (m *readableMod) pushObject(stream js.Value, v rs, chunk, encoding js.Value) (ok bool, err error) {
+	err = m.r.InFrame(m.fr.pushObjectAdd, js.Value{}, func() (err error) {
+		ok, err = m.pushObjectIn(stream, v, chunk, encoding)
+		return err
+	})
+	return ok, err
+}
+
+func (m *readableMod) pushObjectIn(stream js.Value, v rs, chunk, encoding js.Value) (bool, error) {
+	r := m.r
 	if chunk.IsNull() {
 		v.off(rReading)
+		r.MoveFrame(m.fr.pushObjectEOF)
 		return false, m.onEofChunk(stream, v)
 	}
 	if v.has(rEnded) {
+		r.MoveFrame(m.fr.pushObjectAfterEOF)
 		return false, m.errorOrDestroy(stream, m.errPushAfterEOF)
 	}
 	if v.has(kDestroyed | kErrored) {
@@ -390,10 +473,12 @@ func (m *readableMod) pushObject(stream js.Value, v rs, chunk, encoding js.Value
 	}
 	v.off(rReading)
 	if v.has(rDecoder) && !encoding.ToBoolean() {
+		r.MoveFrame(m.fr.pushObjectDecode)
 		var err error
 		if chunk, err = m.invoke(v.field(rfDecoder), "write", chunk); err != nil {
 			return false, err
 		}
+		r.MoveFrame(m.fr.pushObjectAdd)
 	}
 	if err := m.addChunk(stream, v, chunk, false); err != nil {
 		return false, err
@@ -420,7 +505,7 @@ func (m *readableMod) addChunk(stream js.Value, v rs, chunk js.Value, front bool
 			return err
 		}
 		v.on(rDataEmitted)
-		if err := m.emit(stream, "data", chunk); err != nil {
+		if err := m.r.InFrame(m.fr.addChunk, js.Value{}, func() error { return m.emit(stream, "data", chunk) }); err != nil {
 			return err
 		}
 	} else {
@@ -467,7 +552,11 @@ func (m *readableMod) onEofChunk(stream js.Value, v rs) error {
 		return nil
 	}
 	if v.has(rDecoder) {
-		chunk, err := m.invoke(v.field(rfDecoder), "end")
+		var chunk js.Value
+		err := m.r.InFrame(m.fr.eofDecode, js.Value{}, func() (err error) {
+			chunk, err = m.invoke(v.field(rfDecoder), "end")
+			return err
+		})
 		if err != nil {
 			return err
 		}
@@ -492,7 +581,7 @@ func (m *readableMod) onEofChunk(stream js.Value, v rs) error {
 		return m.emitReadable(stream)
 	}
 	v.setBits(v.bits()&^rNeedReadable | rEmittedReadable)
-	return m.emitReadableNow(stream)
+	return m.r.InFrame(m.fr.eofReadable, js.Value{}, func() error { return m.emitReadableNow(stream) })
 }
 
 func (m *readableMod) emitReadable(stream js.Value) error {
@@ -529,16 +618,19 @@ func (m *readableMod) emitReadableNow(stream js.Value) error {
 			return err
 		}
 	}
-	if !v.has(kDestroyed|kErrored) && (v.length() != 0 || v.has(rEnded)) {
-		if err := m.emit(stream, "readable"); err != nil {
-			return err
+	return m.r.InFrame(m.fr.emitReadable, js.Value{}, func() error {
+		if !v.has(kDestroyed|kErrored) && (v.length() != 0 || v.has(rEnded)) {
+			if err := m.emit(stream, "readable"); err != nil {
+				return err
+			}
+			v.off(rEmittedReadable)
 		}
-		v.off(rEmittedReadable)
-	}
-	if !v.has(rFlowing|rEnded) && v.length() <= v.hwm() {
-		v.on(rNeedReadable)
-	}
-	return m.flow(stream)
+		if !v.has(rFlowing|rEnded) && v.length() <= v.hwm() {
+			v.on(rNeedReadable)
+		}
+		m.r.MoveFrame(m.fr.emitReadableFlow)
+		return m.flow(stream)
+	})
 }
 
 func (m *readableMod) maybeReadMore(stream js.Value, v rs) error {
@@ -549,7 +641,12 @@ func (m *readableMod) maybeReadMore(stream js.Value, v rs) error {
 	return nil
 }
 
+// maybeReadMoreNow is node's maybeReadMore_.
 func (m *readableMod) maybeReadMoreNow(stream js.Value, v rs) error {
+	return m.r.InFrame(m.fr.maybeReadMore, js.Value{}, func() error { return m.maybeReadMoreIn(stream, v) })
+}
+
+func (m *readableMod) maybeReadMoreIn(stream js.Value, v rs) error {
 	for !v.has(rReading|rEnded) && (v.length() < v.hwm() || v.has(rFlowing) && v.length() == 0) {
 		l := v.length()
 		if m.dbg.On() {
@@ -721,14 +818,16 @@ func (m *readableMod) read(c js.FunctionCall) (js.Value, error) {
 		if v.length() == 0 {
 			v.on(rNeedReadable)
 		}
-		if _, err := m.underRead.invoke(this, m.num(v.hwm())); err != nil {
+		if err := m.r.InFrame(m.fr.read, this, func() error {
+			_, err := m.underRead.invoke(this, m.num(v.hwm()))
 			ex, ok := err.(*js.Exception)
 			if !ok {
-				return js.Value{}, err
+				return err
 			}
-			if err := m.d.errorOrDestroy(this, ex.Value(), false); err != nil {
-				return js.Value{}, err
-			}
+			m.r.MoveFrame(m.fr.readError)
+			return m.d.errorOrDestroy(this, ex.Value(), false)
+		}); err != nil {
+			return js.Value{}, err
 		}
 		v.off(rSync)
 		if !v.has(rReading) {
@@ -764,7 +863,7 @@ func (m *readableMod) read(c js.FunctionCall) (js.Value, error) {
 	}
 	if !ret.IsNull() && !v.has(kErrorEmitted|kCloseEmitted) {
 		v.on(rDataEmitted)
-		if err := m.emit(this, "data", ret); err != nil {
+		if err := m.r.InFrame(m.fr.readData, this, func() error { return m.emit(this, "data", ret) }); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -995,7 +1094,7 @@ func (m *readableMod) endReadableNow(st, stream js.Value) error {
 		return nil
 	}
 	v.on(rEndEmitted)
-	if err := m.emit(stream, "end"); err != nil {
+	if err := m.r.InFrame(m.fr.endEmit, js.Value{}, func() error { return m.emit(stream, "end") }); err != nil {
 		return err
 	}
 	writable, err := stream.Get("writable")
@@ -1037,7 +1136,10 @@ func (m *readableMod) endReadableNow(st, stream js.Value) error {
 		}
 	}
 	if auto {
-		_, err = m.invoke(stream, "destroy")
+		err = m.r.InFrame(m.fr.endDestroy, js.Value{}, func() error {
+			_, err := m.invoke(stream, "destroy")
+			return err
+		})
 	}
 	return err
 }
@@ -1052,8 +1154,10 @@ func (m *readableMod) endWritableNow(stream js.Value) error {
 			return err
 		}
 	}
-	_, err := m.invoke(stream, "end")
-	return err
+	return m.r.InFrame(m.fr.endWritable, js.Value{}, func() error {
+		_, err := m.invoke(stream, "end")
+		return err
+	})
 }
 
 func (m *readableMod) flow(stream js.Value) error {
@@ -1066,16 +1170,21 @@ func (m *readableMod) flow(stream js.Value) error {
 			return err
 		}
 	}
-	for v.has(rFlowing) {
-		x, err := m.readFn.invoke(stream)
-		if err != nil {
-			return err
-		}
-		if x.IsNull() {
-			break
-		}
+	if !v.has(rFlowing) {
+		return nil
 	}
-	return nil
+	return m.r.InFrame(m.fr.flow, js.Value{}, func() error {
+		for v.has(rFlowing) {
+			x, err := m.readFn.invoke(stream)
+			if err != nil {
+				return err
+			}
+			if x.IsNull() {
+				break
+			}
+		}
+		return nil
+	})
 }
 
 func (m *readableMod) setEncoding(c js.FunctionCall) (js.Value, error) {

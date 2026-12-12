@@ -189,7 +189,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &writableMod{r: r, u: u, d: d, hwm: hwmOf(r)}
+	m := &writableMod{r: r, u: u, d: d, hwm: hwmOf(r), fr: newWritableFrames(r)}
 	m.underWrite.k = u.k.uWrite
 	get := func(mod string, path ...string) (js.Value, error) {
 		v, err := builtin.Require(r, mod)
@@ -262,7 +262,8 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			return m.afterWrite(c.Argument(0), newWS(m, c.Argument(1)), num(c.Argument(2)), c.Argument(3))
 		}},
 		{&m.afterWriteTickNT, func(c js.FunctionCall) error {
-			return m.afterWriteTick(c.Argument(0), newWS(m, c.Argument(1)), c.Argument(2))
+			info := c.Argument(0)
+			return m.afterWriteTick(at0(info, 2), newWS(m, at0(info, 3)), info)
 		}},
 		{&m.onwriteErrorNT, func(c js.FunctionCall) error {
 			return m.onwriteError(c.Argument(0), newWS(m, c.Argument(1)), c.Argument(2), c.Argument(3))
@@ -271,7 +272,7 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 		{&m.finishMaybeNT, func(c js.FunctionCall) error {
 			v := newWS(m, c.Argument(1))
 			if m.needFinish(v) {
-				return m.finish(c.Argument(0), v)
+				return m.r.InFrame(m.fr.finishTick, js.Value{}, func() error { return m.finish(c.Argument(0), v) })
 			}
 			v.add(wfPendingcb, -1)
 			return nil
@@ -301,7 +302,9 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			return m.invokeKey(st, m.u.symbol("kOnConstructed"), stream)
 		}},
 		{&m.finalDone, "", 1, func(c js.FunctionCall) (js.Value, error) {
-			return js.Value{}, m.onFinish(at0(c.Data, 0), newWS(m, at0(c.Data, 1)), c.Argument(0))
+			return js.Value{}, m.r.InFrame(m.fr.finalDone, js.Value{}, func() error {
+				return m.onFinish(at0(c.Data, 0), newWS(m, at0(c.Data, 1)), c.Argument(0))
+			})
 		}},
 		{&m.writevDone, "", 1, func(c js.FunctionCall) (js.Value, error) {
 			buffered := at0(c.Data, 0)
@@ -310,12 +313,14 @@ func newWritable(r *js.Runtime) (*writableMod, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			for i := from*3 + 2; i < n; i += 3 {
-				if err := m.call(at0(buffered, int(i)), c.Argument(0)); err != nil {
-					return js.Value{}, err
+			return js.Value{}, m.r.InFrame(m.fr.writevCb, js.Value{}, func() error {
+				for i := from*3 + 2; i < n; i += 3 {
+					if err := m.call(at0(buffered, int(i)), c.Argument(0)); err != nil {
+						return err
+					}
 				}
-			}
-			return js.Value{}, nil
+				return nil
+			})
 		}},
 		{&m.disposeDone, "", 1, func(c js.FunctionCall) (js.Value, error) {
 			p, e := at0(c.Data, 0), c.Argument(0)

@@ -20,6 +20,7 @@ type eosModule struct {
 	// args]); finished's executor (data: [stream, opts, autoCleanup]) and eos callback (data:
 	// [resolve, reject, cleanup, autoCleanup])
 	abort, webAbort, webSettled, webLater, executor, settle *js.FunctionTemplate
+	fr                                                      eosFrames
 }
 
 // One eos call's listeners share this array as their closure data.
@@ -101,21 +102,7 @@ func (e eosCall) call(force bool, args ...js.Value) error {
 	if err := e.set(fCalled, true); err != nil {
 		return err
 	}
-	if disposable, err := at(e.state, eDisposable); err != nil {
-		return err
-	} else if disposable.IsObject() {
-		dispose, err := e.m.r.Symbol("dispose")
-		if err != nil {
-			return err
-		}
-		f, err := disposable.GetKey(dispose)
-		if err != nil {
-			return err
-		}
-		if _, err := f.Call(disposable); err != nil {
-			return err
-		}
-	}
+	r, fr := e.m.r, &e.m.fr
 	stream, err := at(e.state, eStream)
 	if err != nil {
 		return err
@@ -124,8 +111,37 @@ func (e eosCall) call(force bool, args ...js.Value) error {
 	if err != nil {
 		return err
 	}
-	_, err = cb.Call(stream, args...)
-	return err
+	callback := func() error {
+		return r.InFrame(fr.once, stream, func() error {
+			_, err := cb.Call(stream, args...)
+			return err
+		})
+	}
+	disposable, err := at(e.state, eDisposable)
+	if err != nil || !disposable.IsObject() {
+		if err != nil {
+			return err
+		}
+		return callback()
+	}
+	// the signal's once wrapper around the callback's: dispose, then the callback
+	return r.InFrame(fr.once, stream, func() error {
+		return r.InFrame(fr.signalDispose, stream, func() error {
+			dispose, err := r.Symbol("dispose")
+			if err != nil {
+				return err
+			}
+			f, err := disposable.GetKey(dispose)
+			if err != nil {
+				return err
+			}
+			if _, err := f.Call(disposable); err != nil {
+				return err
+			}
+			r.MoveFrame(fr.signalApply)
+			return callback()
+		})
+	})
 }
 
 // finishedSide is onfinish (side "writable", the writable side's bit fWritableFinished) and onend
@@ -162,12 +178,17 @@ func (e eosCall) finishedSide(done, other, otherDone int64, otherSide string) er
 	return nil
 }
 
-func (e eosCall) onfinish() error {
-	return e.finishedSide(fWritableFinished, fReadable, fReadableFinished, "readable")
+// onfinish and the other listeners run in their frame, with receiver this.
+func (e eosCall) onfinish(this js.Value) error {
+	return e.m.r.InFrame(e.m.fr.onfinish, this, func() error {
+		return e.finishedSide(fWritableFinished, fReadable, fReadableFinished, "readable")
+	})
 }
 
-func (e eosCall) onend() error {
-	return e.finishedSide(fReadableFinished, fWritable, fWritableFinished, "writable")
+func (e eosCall) onend(this js.Value) error {
+	return e.m.r.InFrame(e.m.fr.onend, this, func() error {
+		return e.finishedSide(fReadableFinished, fWritable, fWritableFinished, "writable")
+	})
 }
 
 // errored is isWritableErrored(stream) || isReadableErrored(stream) when it is an error, not a boolean.
@@ -183,10 +204,15 @@ func (e eosCall) errored(stream js.Value) (js.Value, bool, error) {
 	return v, v.ToBoolean() && !v.IsBool(), err
 }
 
-func (e eosCall) onclose() error {
+func (e eosCall) onclose(this js.Value) error {
 	if err := e.set(fClosed, true); err != nil {
 		return err
 	}
+	return e.m.r.InFrame(e.m.fr.onclose, this, e.oncloseIn)
+}
+
+func (e eosCall) oncloseIn() error {
+	r, fr := e.m.r, &e.m.fr
 	stream, err := at(e.state, eStream)
 	if err != nil {
 		return err
@@ -195,6 +221,7 @@ func (e eosCall) onclose() error {
 		if err != nil {
 			return err
 		}
+		r.MoveFrame(fr.oncloseErrored)
 		return e.call(false, v)
 	}
 	b := e.flags()
@@ -209,16 +236,23 @@ func (e eosCall) onclose() error {
 		return err
 	}
 	if prematureRead || prematureWrite {
-		pc, err := e.m.r.New(e.m.prematureClose)
+		newSite, callSite := fr.oncloseReadNew, fr.oncloseRead
+		if prematureWrite {
+			newSite, callSite = fr.oncloseWriteNew, fr.oncloseWrite
+		}
+		r.MoveFrame(newSite)
+		pc, err := r.New(e.m.prematureClose)
 		if err != nil {
 			return err
 		}
+		r.MoveFrame(callSite)
 		return e.call(false, pc)
 	}
+	r.MoveFrame(fr.onclose)
 	return e.call(false)
 }
 
-func (e eosCall) onclosed() error {
+func (e eosCall) onclosed(this js.Value) error {
 	if err := e.set(fClosed, true); err != nil {
 		return err
 	}
@@ -226,13 +260,16 @@ func (e eosCall) onclosed() error {
 	if err != nil {
 		return err
 	}
-	if v, ok, err := e.errored(stream); err != nil || ok {
-		if err != nil {
-			return err
+	return e.m.r.InFrame(e.m.fr.onclosed, this, func() error {
+		if v, ok, err := e.errored(stream); err != nil || ok {
+			if err != nil {
+				return err
+			}
+			e.m.r.MoveFrame(e.m.fr.onclosedErrored)
+			return e.call(false, v)
 		}
-		return e.call(false, v)
-	}
-	return e.call(false)
+		return e.call(false)
+	})
 }
 
 var eosRemovals = []struct {
@@ -244,7 +281,7 @@ var eosRemovals = []struct {
 	{"error", eOnerror}, {"close", eOnclose},
 }
 
-func (e eosCall) cleanup() error {
+func (e eosCall) cleanup(this js.Value) error {
 	if err := e.set(fDead, true); err != nil {
 		return err
 	}
@@ -253,56 +290,64 @@ func (e eosCall) cleanup() error {
 	if err != nil {
 		return err
 	}
-	remove := func(o js.Value, event string, slot int) error {
+	remove := func(o js.Value, event string, slot int, site js.FrameSite) error {
 		f, err := at(e.state, slot)
 		if err != nil {
 			return err
 		}
+		m.r.MoveFrame(site)
 		_, err = m.invoke(o, "removeListener", m.str(event), f)
 		return err
 	}
-	for _, x := range eosRemovals[:4] {
-		if err := remove(stream, x.event, x.slot); err != nil {
+	return m.r.InFrame(m.fr.cleanup[0], this, func() error {
+		for i, x := range eosRemovals[:4] {
+			if err := remove(stream, x.event, x.slot, m.fr.cleanup[i]); err != nil {
+				return err
+			}
+		}
+		req, err := stream.Get("req")
+		if err != nil {
 			return err
 		}
-	}
-	req, err := stream.Get("req")
-	if err != nil {
-		return err
-	}
-	if req.ToBoolean() {
-		if err := remove(req, "finish", eOnfinish); err != nil {
-			return err
+		if req.ToBoolean() {
+			if err := remove(req, "finish", eOnfinish, m.fr.cleanupReq); err != nil {
+				return err
+			}
 		}
-	}
-	for _, x := range eosRemovals[4:] {
-		if err := remove(stream, x.event, x.slot); err != nil {
-			return err
+		for i, x := range eosRemovals[4:] {
+			if err := remove(stream, x.event, x.slot, m.fr.cleanup[4+i]); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
-}
-
-func (e eosCall) abort() error {
-	wasDead := e.flag(fDead)
-	if err := e.cleanup(); err != nil {
-		return err
-	}
-	if wasDead {
 		return nil
-	}
-	signal, err := at(e.state, eSignal)
-	if err != nil {
-		return err
-	}
-	ae, err := e.m.newAbortError(signal)
-	if err != nil {
-		return err
-	}
-	return e.call(true, ae)
+	})
 }
 
-func (e eosCall) onrequest() error {
+func (e eosCall) abort(this js.Value) error {
+	r, fr := e.m.r, &e.m.fr
+	wasDead := e.flag(fDead)
+	return r.InFrame(fr.abortCleanup, this, func() error {
+		if err := e.cleanup(js.Value{}); err != nil {
+			return err
+		}
+		if wasDead {
+			return nil
+		}
+		signal, err := at(e.state, eSignal)
+		if err != nil {
+			return err
+		}
+		r.MoveFrame(fr.abortNew)
+		ae, err := e.m.newAbortError(signal)
+		if err != nil {
+			return err
+		}
+		r.MoveFrame(fr.abortCall)
+		return e.call(true, ae)
+	})
+}
+
+func (e eosCall) onrequest(this js.Value) error {
 	stream, err := at(e.state, eStream)
 	if err != nil {
 		return err
@@ -315,11 +360,13 @@ func (e eosCall) onrequest() error {
 	if err != nil {
 		return err
 	}
-	_, err = e.m.invoke(req, "on", e.m.str("finish"), onfinish)
-	return err
+	return e.m.r.InFrame(e.m.fr.request, this, func() error {
+		_, err := e.m.invoke(req, "on", e.m.str("finish"), onfinish)
+		return err
+	})
 }
 
-func (e eosCall) onlegacyfinish() error {
+func (e eosCall) onlegacyfinish(this js.Value) error {
 	stream, err := at(e.state, eStream)
 	if err != nil {
 		return err
@@ -328,7 +375,7 @@ func (e eosCall) onlegacyfinish() error {
 	if err != nil || writable.ToBoolean() {
 		return err
 	}
-	return e.onfinish()
+	return e.m.r.InFrame(e.m.fr.legacy, this, func() error { return e.onfinish(js.Value{}) })
 }
 
 // newAbortError is new AbortError(undefined, { cause: signal.reason }).
@@ -500,9 +547,11 @@ func (m *eosModule) eos(stream, options, callback js.Value, two bool) (js.Value,
 		v, _ := at(e.state, slot)
 		return v
 	}
-	on := func(o js.Value, event string, slot int) error {
-		_, err := m.invoke(o, "on", m.str(event), fn(slot))
-		return err
+	on := func(o js.Value, event string, slot int, site js.FrameSite) error {
+		return m.r.InFrame(site, js.Value{}, func() error {
+			_, err := m.invoke(o, "on", m.str(event), fn(slot))
+			return err
+		})
 	}
 	willEmitClose := flags&fWillEmitClose != 0
 
@@ -515,11 +564,11 @@ func (m *eosModule) eos(stream, options, callback js.Value, two bool) (js.Value,
 		return js.Value{}, err
 	}
 	if setHeader.ToBoolean() && abort.IsFunction() {
-		if err := on(stream, "complete", eOnfinish); err != nil {
+		if err := on(stream, "complete", eOnfinish, m.fr.onComplete); err != nil {
 			return js.Value{}, err
 		}
 		if !willEmitClose {
-			if err := on(stream, "abort", eOnclose); err != nil {
+			if err := on(stream, "abort", eOnclose, m.fr.onAbort); err != nil {
 				return js.Value{}, err
 			}
 		}
@@ -528,17 +577,17 @@ func (m *eosModule) eos(stream, options, callback js.Value, two bool) (js.Value,
 			return js.Value{}, err
 		}
 		if req.ToBoolean() {
-			if err := e.onrequest(); err != nil {
+			if err := m.r.InFrame(m.fr.onRequestNow, js.Value{}, func() error { return e.onrequest(js.Value{}) }); err != nil {
 				return js.Value{}, err
 			}
-		} else if err := on(stream, "request", eOnrequest); err != nil {
+		} else if err := on(stream, "request", eOnrequest, m.fr.onRequest); err != nil {
 			return js.Value{}, err
 		}
 	} else if writable && !wState.ToBoolean() {
-		if err := on(stream, "end", eOnlegacyfinish); err != nil {
+		if err := on(stream, "end", eOnlegacyfinish, m.fr.onLegacyEnd); err != nil {
 			return js.Value{}, err
 		}
-		if err := on(stream, "close", eOnlegacyfinish); err != nil {
+		if err := on(stream, "close", eOnlegacyfinish, m.fr.onLegacyClose); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -547,14 +596,14 @@ func (m *eosModule) eos(stream, options, callback js.Value, two bool) (js.Value,
 		return js.Value{}, err
 	}
 	if !willEmitClose && aborted.IsBool() {
-		if err := on(stream, "aborted", eOnclose); err != nil {
+		if err := on(stream, "aborted", eOnclose, m.fr.onAborted); err != nil {
 			return js.Value{}, err
 		}
 	}
-	if err := on(stream, "end", eOnend); err != nil {
+	if err := on(stream, "end", eOnend, m.fr.onEnd); err != nil {
 		return js.Value{}, err
 	}
-	if err := on(stream, "finish", eOnfinish); err != nil {
+	if err := on(stream, "finish", eOnfinish, m.fr.onFinish); err != nil {
 		return js.Value{}, err
 	}
 	errOpt, err := options.Get("error")
@@ -562,11 +611,11 @@ func (m *eosModule) eos(stream, options, callback js.Value, two bool) (js.Value,
 		return js.Value{}, err
 	}
 	if !(errOpt.IsBool() && !errOpt.ToBoolean()) {
-		if err := on(stream, "error", eOnerror); err != nil {
+		if err := on(stream, "error", eOnerror, m.fr.onError); err != nil {
 			return js.Value{}, err
 		}
 	}
-	if err := on(stream, "close", eOnclose); err != nil {
+	if err := on(stream, "close", eOnclose, m.fr.onClose); err != nil {
 		return js.Value{}, err
 	}
 
@@ -713,11 +762,14 @@ func (m *eosModule) webAbortCall(c js.FunctionCall) error {
 	if err != nil {
 		return err
 	}
-	ae, err := m.newAbortError(signal)
-	if err != nil {
-		return err
-	}
-	return e.call(true, ae)
+	return m.r.InFrame(m.fr.webAbortNew, c.This, func() error {
+		ae, err := m.newAbortError(signal)
+		if err != nil {
+			return err
+		}
+		m.r.MoveFrame(m.fr.webAbort)
+		return e.call(true, ae)
+	})
 }
 
 // webSettledCall is eosWeb's reaction to the closed promise: the callback, on the next tick.
@@ -760,7 +812,7 @@ func (m *eosModule) webLaterCall(c js.FunctionCall) error {
 			return err
 		}
 	}
-	return eosCall{m: m, state: state}.call(true, vals...)
+	return m.r.InFrame(m.fr.webLater, js.Value{}, func() error { return eosCall{m: m, state: state}.call(true, vals...) })
 }
 
 // finished is node's finished(stream, opts): a promise of eos.
@@ -829,10 +881,14 @@ func (m *eosModule) executorCall(c js.FunctionCall) error {
 }
 
 func (m *eosModule) settleCall(c js.FunctionCall) error {
-	if auto, err := at(c.Data, 3); err != nil {
+	return m.r.InFrame(m.fr.settleCleanup, c.This, func() error { return m.settled(c.Data, c.Argument(0)) })
+}
+
+func (m *eosModule) settled(data, e js.Value) error {
+	if auto, err := at(data, 3); err != nil {
 		return err
 	} else if auto.ToBoolean() {
-		cleanup, err := at(c.Data, 2)
+		cleanup, err := at(data, 2)
 		if err != nil {
 			return err
 		}
@@ -840,26 +896,28 @@ func (m *eosModule) settleCall(c js.FunctionCall) error {
 			return err
 		}
 	}
-	if e := c.Argument(0); e.ToBoolean() {
-		reject, err := at(c.Data, 1)
+	if e.ToBoolean() {
+		reject, err := at(data, 1)
 		if err != nil {
 			return err
 		}
+		m.r.MoveFrame(m.fr.settleReject)
 		_, err = reject.Call(js.Value{}, e)
 		return err
 	}
-	resolve, err := at(c.Data, 0)
+	resolve, err := at(data, 0)
 	if err != nil {
 		return err
 	}
+	m.r.MoveFrame(m.fr.settleResolve)
 	_, err = resolve.Call(js.Value{})
 	return err
 }
 
 // templates makes the module's function templates.
 func (m *eosModule) templates() error {
-	state := func(fn func(e eosCall) error) func(c js.FunctionCall) error {
-		return func(c js.FunctionCall) error { return fn(eosCall{m: m, state: c.Data}) }
+	state := func(fn func(e eosCall, this js.Value) error) func(c js.FunctionCall) error {
+		return func(c js.FunctionCall) error { return fn(eosCall{m: m, state: c.Data}, c.This) }
 	}
 	for _, t := range []struct {
 		dst    **js.FunctionTemplate
@@ -870,7 +928,9 @@ func (m *eosModule) templates() error {
 		{&m.listeners[eOnfinish], "onfinish", 0, state(eosCall.onfinish)},
 		{&m.listeners[eOnend], "onend", 0, state(eosCall.onend)},
 		{&m.listeners[eOnerror], "onerror", 1, func(c js.FunctionCall) error {
-			return eosCall{m: m, state: c.Data}.call(false, c.Argument(0))
+			return m.r.InFrame(m.fr.onerror, c.This, func() error {
+				return eosCall{m: m, state: c.Data}.call(false, c.Argument(0))
+			})
 		}},
 		{&m.listeners[eOnclose], "onclose", 0, state(eosCall.onclose)},
 		{&m.listeners[eOnclosed], "onclosed", 0, state(eosCall.onclosed)},
@@ -901,7 +961,7 @@ func loadEOS(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	m := &eosModule{r: r, u: u}
+	m := &eosModule{r: r, u: u, fr: newEOSFrames(r)}
 	if err := m.templates(); err != nil {
 		return err
 	}

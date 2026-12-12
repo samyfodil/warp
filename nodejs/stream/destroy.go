@@ -31,6 +31,7 @@ type destroyMod struct {
 	emitErrorCloseNT, emitCloseNT, emitErrorNT, constructNT, emitCloseLegacy, emitErrorCloseLegacy js.Value
 	// per-call functions: data [err, cb]; [self, cb, called]; [stream, called]; [onConstruct]
 	deferred, onDestroyT, onConstructT, constructDone *js.FunctionTemplate
+	fr                                                destroyFrames
 }
 
 func (d *destroyMod) str(s string) js.Value { return d.u.name(s) }
@@ -150,7 +151,10 @@ func (d *destroyMod) destroy(c js.FunctionCall) (js.Value, error) {
 	}
 	if wd || rd {
 		if cb.IsFunction() {
-			if _, e := cb.Call(js.Value{}); e != nil {
+			if e := d.r.InFrame(d.fr.destroyedCb, this, func() error {
+				_, e := cb.Call(js.Value{})
+				return e
+			}); e != nil {
 				return js.Value{}, e
 			}
 		}
@@ -178,12 +182,12 @@ func (d *destroyMod) destroy(c js.FunctionCall) (js.Value, error) {
 		if e != nil {
 			return js.Value{}, e
 		}
-		if _, e := d.invoke(this, "once", d.kDestroy, later); e != nil {
-			return js.Value{}, e
-		}
-		return this, nil
+		return this, d.r.InFrame(d.fr.destroyOnce, this, func() error {
+			_, e := d.invoke(this, "once", d.kDestroy, later)
+			return e
+		})
 	}
-	return this, d.doDestroy(this, err, cb)
+	return this, d.r.InFrame(d.fr.destroyNow, this, func() error { return d.doDestroy(this, err, cb) })
 }
 
 // doDestroy is node's _destroy(self, err, cb): self._destroy(err || null, onDestroy).
@@ -201,15 +205,16 @@ func (d *destroyMod) doDestroy(self, err, cb js.Value) error {
 			return e
 		}
 	}
-	if _, e := d.invoke(self, "_destroy", err, onDestroy); e != nil {
+	return d.r.InFrame(d.fr.underDestroy, js.Value{}, func() error {
+		_, e := d.invoke(self, "_destroy", err, onDestroy)
 		var ex *js.Exception
 		if !stderrors.As(e, &ex) {
 			return e
 		}
+		d.r.MoveFrame(d.fr.underThrew)
 		_, e = onDestroy.Call(js.Value{}, ex.Value())
 		return e
-	}
-	return nil
+	})
 }
 
 func (d *destroyMod) onDestroy(self, err, cb js.Value) error {
@@ -227,7 +232,10 @@ func (d *destroyMod) onDestroy(self, err, cb js.Value) error {
 		return e
 	}
 	if cb.IsFunction() {
-		if _, e := cb.Call(js.Value{}, err); e != nil {
+		if e := d.r.InFrame(d.fr.onDestroyCb, js.Value{}, func() error {
+			_, e := cb.Call(js.Value{}, err)
+			return e
+		}); e != nil {
 			return e
 		}
 	}
@@ -257,7 +265,10 @@ func (d *destroyMod) doEmitClose(self js.Value) error {
 		return e
 	}
 	if wc || rc {
-		_, e = d.u.ee.Emit(self, d.str("close"))
+		e = d.r.InFrame(d.fr.emitClose, js.Value{}, func() error {
+			_, e := d.u.ee.Emit(self, d.str("close"))
+			return e
+		})
 	}
 	return e
 }
@@ -281,8 +292,10 @@ func (d *destroyMod) doEmitError(self, err js.Value) error {
 	if e := d.update(r, kErrorEmitted, 0); e != nil {
 		return e
 	}
-	_, e = d.u.ee.Emit(self, d.str("error"), err)
-	return e
+	return d.r.InFrame(d.fr.emitError, js.Value{}, func() error {
+		_, e := d.u.ee.Emit(self, d.str("error"), err)
+		return e
+	})
 }
 
 func (d *destroyMod) undestroy(c js.FunctionCall) (js.Value, error) {
@@ -379,8 +392,10 @@ func (d *destroyMod) errorOrDestroy(stream, err js.Value, sync bool) error {
 		return e
 	}
 	if ra || wa {
-		_, e = d.invoke(stream, "destroy", err)
-		return e
+		return d.r.InFrame(d.fr.autoDestroy, js.Value{}, func() error {
+			_, e := d.invoke(stream, "destroy", err)
+			return e
+		})
 	}
 	if !err.ToBoolean() {
 		return nil
@@ -403,7 +418,7 @@ func (d *destroyMod) errorOrDestroy(stream, err js.Value, sync bool) error {
 	if sync {
 		return d.nextTick(d.emitErrorNT, stream, err)
 	}
-	return d.doEmitError(stream, err)
+	return d.r.InFrame(d.fr.emitErrorNow, js.Value{}, func() error { return d.doEmitError(stream, err) })
 }
 
 func (d *destroyMod) construct(stream, cb js.Value) error {
@@ -421,11 +436,16 @@ func (d *destroyMod) construct(stream, cb js.Value) error {
 	if e := d.update(w, 0, kConstructed); e != nil {
 		return e
 	}
-	if _, e := d.invoke(stream, "once", d.kConstruct, cb); e != nil {
+	var n js.Value
+	if e := d.r.InFrame(d.fr.constructOnce, js.Value{}, func() error {
+		if _, e := d.invoke(stream, "once", d.kConstruct, cb); e != nil {
+			return e
+		}
+		d.r.MoveFrame(d.fr.constructCount)
+		var e error
+		n, e = d.invoke(stream, "listenerCount", d.kConstruct)
 		return e
-	}
-	n, e := d.invoke(stream, "listenerCount", d.kConstruct)
-	if e != nil {
+	}); e != nil {
 		return e
 	}
 	if f, _ := n.ToNumber(); f > 1 {
@@ -448,7 +468,7 @@ func (d *destroyMod) deferredDestroy(c js.FunctionCall) (js.Value, error) {
 	if e != nil {
 		return js.Value{}, e
 	}
-	return js.Value{}, d.doDestroy(c.This, agg, cb)
+	return js.Value{}, d.r.InFrame(d.fr.deferred, c.This, func() error { return d.doDestroy(c.This, agg, cb) })
 }
 
 // onDestroyCall is _destroy's onDestroy callback; calls after the first do nothing.
@@ -479,12 +499,16 @@ func (d *destroyMod) onConstruct(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, e
 	}
 	if !ok {
-		if err.IsNullish() {
-			if err, e = d.r.New(d.multipleCall); e != nil {
-				return js.Value{}, e
+		return js.Value{}, d.r.InFrame(d.fr.constructMultiple, js.Value{}, func() error {
+			if err.IsNullish() {
+				d.r.MoveFrame(d.fr.constructMultipleNew)
+				if err, e = d.r.New(d.multipleCall); e != nil {
+					return e
+				}
+				d.r.MoveFrame(d.fr.constructMultiple)
 			}
-		}
-		return js.Value{}, d.errorOrDestroy(stream, err, false)
+			return d.errorOrDestroy(stream, err, false)
+		})
 	}
 	r, w, e := d.states(stream)
 	if e != nil {
@@ -506,11 +530,17 @@ func (d *destroyMod) onConstruct(c js.FunctionCall) (js.Value, error) {
 	}
 	switch {
 	case destroyed.ToBoolean():
-		_, e = d.u.ee.Emit(stream, d.kDestroy, err)
+		e = d.r.InFrame(d.fr.constructDestroy, js.Value{}, func() error {
+			_, e := d.u.ee.Emit(stream, d.kDestroy, err)
+			return e
+		})
 	case err.ToBoolean():
-		e = d.errorOrDestroy(stream, err, true)
+		e = d.r.InFrame(d.fr.constructError, js.Value{}, func() error { return d.errorOrDestroy(stream, err, true) })
 	default:
-		_, e = d.u.ee.Emit(stream, d.kConstruct)
+		e = d.r.InFrame(d.fr.constructEmit, js.Value{}, func() error {
+			_, e := d.u.ee.Emit(stream, d.kConstruct)
+			return e
+		})
 	}
 	return js.Value{}, e
 }
@@ -532,7 +562,10 @@ func (d *destroyMod) doConstructNT(stream js.Value) error {
 	if e != nil {
 		return e
 	}
-	if _, e := d.invoke(stream, "_construct", done); e != nil {
+	if e := d.r.InFrame(d.fr.underConstruct, js.Value{}, func() error {
+		_, e := d.invoke(stream, "_construct", done)
+		return e
+	}); e != nil {
 		var ex *js.Exception
 		if !stderrors.As(e, &ex) {
 			return e
@@ -599,37 +632,46 @@ func (d *destroyMod) destroyer(stream, err js.Value) error {
 			return e
 		}
 	}
-	switch {
-	case serverRequest:
-		if e := stream.Set("socket", nil); e != nil {
+	r := d.r
+	if e := r.InFrame(d.fr.destroyerReq, js.Value{}, func() error {
+		switch {
+		case serverRequest:
+			if e := stream.Set("socket", nil); e != nil {
+				return e
+			}
+			_, e := d.invoke(stream, "destroy", err)
+			return e
+		case isReq:
+			r.MoveFrame(d.fr.destroyerAbort)
+			_, e := d.invoke(stream, "abort")
+			return e
+		case reqIsReq:
+			r.MoveFrame(d.fr.destroyerReqAbort)
+			_, e := d.invoke(req, "abort")
 			return e
 		}
-		_, e = d.invoke(stream, "destroy", err)
-	case isReq:
-		_, e = d.invoke(stream, "abort")
-	case reqIsReq:
-		_, e = d.invoke(req, "abort")
-	default:
-		destroy, e2 := stream.Get("destroy")
-		if e2 != nil {
-			return e2
+		destroy, e := stream.Get("destroy")
+		if e != nil {
+			return e
 		}
-		closeFn, e2 := stream.Get("close")
-		if e2 != nil {
-			return e2
+		if destroy.IsFunction() {
+			r.MoveFrame(d.fr.destroyerDestroy)
+			_, e := destroy.Call(stream, err)
+			return e
 		}
+		closeFn, e := stream.Get("close")
 		switch {
-		case destroy.IsFunction():
-			_, e = destroy.Call(stream, err)
+		case e != nil:
+			return e
 		case closeFn.IsFunction():
-			_, e = closeFn.Call(stream)
+			r.MoveFrame(d.fr.destroyerClose)
+			_, e := closeFn.Call(stream)
+			return e
 		case err.ToBoolean():
-			e = d.nextTick(d.emitErrorCloseLegacy, stream, err)
-		default:
-			e = d.nextTick(d.emitCloseLegacy, stream)
+			return d.nextTick(d.emitErrorCloseLegacy, stream, err)
 		}
-	}
-	if e != nil {
+		return d.nextTick(d.emitCloseLegacy, stream)
+	}); e != nil {
 		return e
 	}
 	destroyed, e := stream.Get("destroyed")
@@ -667,7 +709,7 @@ func newDestroy(r *js.Runtime) (*destroyMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &destroyMod{r: r, u: u, kState: u.symbol("kState")}
+	d := &destroyMod{r: r, u: u, kState: u.symbol("kState"), fr: newDestroyFrames(r)}
 	for _, s := range []struct {
 		dst  *js.Value
 		name string
@@ -722,20 +764,28 @@ func newDestroy(r *js.Runtime) (*destroyMod, error) {
 		fn  func(c js.FunctionCall) error
 	}{
 		{&d.emitErrorCloseNT, func(c js.FunctionCall) error {
-			if e := d.doEmitError(c.Argument(0), c.Argument(1)); e != nil {
-				return e
-			}
-			return d.doEmitClose(c.Argument(0))
+			return r.InFrame(d.fr.errorClose, js.Value{}, func() error {
+				if e := d.doEmitError(c.Argument(0), c.Argument(1)); e != nil {
+					return e
+				}
+				r.MoveFrame(d.fr.errorCloseClose)
+				return d.doEmitClose(c.Argument(0))
+			})
 		}},
 		{&d.emitCloseNT, func(c js.FunctionCall) error { return d.doEmitClose(c.Argument(0)) }},
 		{&d.emitErrorNT, func(c js.FunctionCall) error { return d.doEmitError(c.Argument(0), c.Argument(1)) }},
 		{&d.constructNT, func(c js.FunctionCall) error { return d.doConstructNT(c.Argument(0)) }},
 		{&d.emitCloseLegacy, func(c js.FunctionCall) error {
-			_, e := d.u.ee.Emit(c.Argument(0), d.str("close"))
-			return e
+			return r.InFrame(d.fr.legacyClose, js.Value{}, func() error {
+				_, e := d.u.ee.Emit(c.Argument(0), d.str("close"))
+				return e
+			})
 		}},
 		{&d.emitErrorCloseLegacy, func(c js.FunctionCall) error {
-			if _, e := d.u.ee.Emit(c.Argument(0), d.str("error"), c.Argument(1)); e != nil {
+			if e := r.InFrame(d.fr.legacyError, js.Value{}, func() error {
+				_, e := d.u.ee.Emit(c.Argument(0), d.str("error"), c.Argument(1))
+				return e
+			}); e != nil {
 				return e
 			}
 			return d.nextTick(d.emitCloseLegacy, c.Argument(0))

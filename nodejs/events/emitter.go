@@ -282,10 +282,12 @@ func (m *mod) maxListeners(that js.Value) (js.Value, error) {
 	return m.ctor.Get("defaultMaxListeners")
 }
 
-// eventSites are where node's emit, addCatch, addCatch's rejection handler and
-// emitUnhandledRejectionOrErr (lib/events.js) make the calls and property accesses warp's Go makes
-// for them, which a trace taken there shows.
+// eventSites are where node's emit, addCatch, addCatch's rejection handler,
+// emitUnhandledRejectionOrErr and onceWrapper (lib/events.js) make the calls and property accesses
+// warp's Go makes for them, which a trace taken there shows.
 type eventSites struct {
+	// onceWrapper: this.target.removeListener(...), this.listener.call(...) or .apply(...).
+	onceRemove, onceCall, onceApply js.FrameSite
 	// emit: calling its one listener, or each of an array of them, and handing addCatch what it
 	// returned.
 	emitOne, emitEach, catchOne, catchEach js.FrameSite
@@ -307,6 +309,7 @@ func newEventSites(r *js.Runtime) eventSites {
 		rejected:      site("", 368, 17),
 		rejectionType: site(eu, 377, 16), rejectionGet: site(eu, 378, 7), rejectionCall: site(eu, 378, 19),
 		captureGet: site(eu, 382, 20), captureOff: site(eu, 389, 20), rejectionError: site(eu, 390, 10), captureBack: site(eu, 392, 20),
+		onceRemove: site("onceWrapper", 618, 17), onceCall: site("onceWrapper", 621, 28), onceApply: site("onceWrapper", 622, 26),
 	}
 }
 
@@ -828,6 +831,15 @@ func (m *mod) onceWrapperImpl(call js.FunctionCall) (js.Value, error) {
 	if err != nil || fired.ToBoolean() {
 		return js.Value{}, err
 	}
+	var out js.Value
+	err = m.r.InFrame(m.sites.onceRemove, state, func() (err error) {
+		out, err = m.onceWrapperIn(call, state)
+		return err
+	})
+	return out, err
+}
+
+func (m *mod) onceWrapperIn(call js.FunctionCall, state js.Value) (js.Value, error) {
 	target, err := m.getk(state, m.k.target)
 	if err != nil {
 		return js.Value{}, err
@@ -855,6 +867,7 @@ func (m *mod) onceWrapperImpl(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if len(call.Arguments) == 0 {
+		m.r.MoveFrame(m.sites.onceCall)
 		f, err := m.getk(listener, m.k.call)
 		if err != nil {
 			return js.Value{}, err
@@ -864,6 +877,7 @@ func (m *mod) onceWrapperImpl(call js.FunctionCall) (js.Value, error) {
 		}
 		return m.callFn(f, listener, "this.listener.call", nil, target)
 	}
+	m.r.MoveFrame(m.sites.onceApply)
 	f, err := m.getk(listener, m.k.apply)
 	if err != nil {
 		return js.Value{}, err

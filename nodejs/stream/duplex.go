@@ -20,6 +20,7 @@ type duplexMod struct {
 	passTransform                             js.Value
 
 	constructDone, transformDone, flushDone *js.FunctionTemplate
+	fr                                      transformFrames
 }
 
 func (m *duplexMod) str(s string) js.Value { return m.u.name(s) }
@@ -278,8 +279,14 @@ func (m *duplexMod) transformInit(this, options js.Value) error {
 	return err
 }
 
-// finalFlush is transform.js's final: _flush, then push(null), then cb.
-func (m *duplexMod) finalFlush(this, cb js.Value) error {
+// finalFlush is transform.js's final: _flush, then push(null), then cb. asFinal is its running as
+// _final, rather than from prefinish.
+func (m *duplexMod) finalFlush(this, cb js.Value, asFinal bool) error {
+	r, fr := m.r, &m.fr
+	flushSite, pushSite, cbSite := fr.final, fr.finalPush, fr.finalCb
+	if asFinal {
+		flushSite, pushSite, cbSite = fr.asFinal, fr.asFinalPush, fr.asFinalCb
+	}
 	flush, err := this.Get("_flush")
 	if err != nil {
 		return err
@@ -290,7 +297,7 @@ func (m *duplexMod) finalFlush(this, cb js.Value) error {
 			return err
 		}
 		if !destroyed.ToBoolean() {
-			data, err := m.r.NewArray(this, cb)
+			data, err := r.NewArray(this, cb)
 			if err != nil {
 				return err
 			}
@@ -298,41 +305,56 @@ func (m *duplexMod) finalFlush(this, cb js.Value) error {
 			if err != nil {
 				return err
 			}
-			_, err = flush.Call(this, done)
-			return err
+			return r.InFrame(flushSite, this, func() error {
+				_, err := flush.Call(this, done)
+				return err
+			})
 		}
 	}
-	if _, err := m.rm.pushFn.invoke(this, m.u.null()); err != nil {
-		return err
-	}
-	if cb.ToBoolean() {
+	return r.InFrame(pushSite, this, func() error {
+		if _, err := m.rm.pushFn.invoke(this, m.u.null()); err != nil {
+			return err
+		}
+		if !cb.ToBoolean() {
+			return nil
+		}
+		r.MoveFrame(cbSite)
 		return m.wm.call(cb)
-	}
-	return nil
+	})
 }
 
 func (m *duplexMod) flushed(c js.FunctionCall) (js.Value, error) {
-	this, cb := at0(c.Data, 0), at0(c.Data, 1)
-	er, data := c.Argument(0), c.Argument(1)
+	return js.Value{}, m.r.InFrame(m.fr.flushedPushEnd, js.Value{}, func() error {
+		return m.flushedIn(at0(c.Data, 0), at0(c.Data, 1), c.Argument(0), c.Argument(1))
+	})
+}
+
+func (m *duplexMod) flushedIn(this, cb, er, data js.Value) error {
+	r := m.r
 	if er.ToBoolean() {
 		if cb.ToBoolean() {
-			return js.Value{}, m.wm.call(cb, er)
+			r.MoveFrame(m.fr.flushedCb)
+			return m.wm.call(cb, er)
 		}
+		r.MoveFrame(m.fr.flushedDestroy)
 		_, err := m.wm.invoke(this, "destroy", er)
-		return js.Value{}, err
+		return err
 	}
 	if !data.IsNullish() {
+		r.MoveFrame(m.fr.flushedPushData)
 		if _, err := m.rm.pushFn.invoke(this, data); err != nil {
-			return js.Value{}, err
+			return err
 		}
 	}
+	r.MoveFrame(m.fr.flushedPushEnd)
 	if _, err := m.rm.pushFn.invoke(this, m.u.null()); err != nil {
-		return js.Value{}, err
+		return err
 	}
-	if cb.ToBoolean() {
-		return js.Value{}, m.wm.call(cb)
+	if !cb.ToBoolean() {
+		return nil
 	}
-	return js.Value{}, nil
+	r.MoveFrame(m.fr.flushedDone)
+	return m.wm.call(cb)
 }
 
 // transformWrite is Transform.prototype._write.
@@ -355,7 +377,11 @@ func (m *duplexMod) transformWrite(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if transform.StrictEquals(m.passTransform) {
-		return js.Value{}, m.afterTransform(this, callback, rst, wst, length, js.Value{}, chunk)
+		return js.Value{}, r.InFrame(m.fr.transform, this, func() error {
+			return r.InFrame(m.fr.pass, this, func() error {
+				return m.afterTransform(this, callback, rst, wst, length, js.Value{}, chunk)
+			})
+		})
 	}
 	data, err := r.NewArray(this, callback, rst, wst, length)
 	if err != nil {
@@ -365,8 +391,10 @@ func (m *duplexMod) transformWrite(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = transform.Call(this, chunk, c.Argument(1), done)
-	return js.Value{}, err
+	return js.Value{}, r.InFrame(m.fr.transform, this, func() error {
+		_, err := transform.Call(this, chunk, c.Argument(1), done)
+		return err
+	})
 }
 
 // transformed is the callback transformWrite hands _transform.
@@ -375,13 +403,22 @@ func (m *duplexMod) transformed(c js.FunctionCall) (js.Value, error) {
 		c.Argument(0), c.Argument(1))
 }
 
-// afterTransform is the body of the callback _transform gets: callback is _write's, rst and wst
-// the states and length the readable length when _write was called.
+// afterTransform is the callback _transform gets: callback is _write's, rst and wst the states and
+// length the readable length when _write was called.
 func (m *duplexMod) afterTransform(this, callback, rst, wst, length, er, val js.Value) error {
+	return m.r.InFrame(m.fr.cbDone, js.Value{}, func() error {
+		return m.afterTransformIn(this, callback, rst, wst, length, er, val)
+	})
+}
+
+func (m *duplexMod) afterTransformIn(this, callback, rst, wst, length, er, val js.Value) error {
+	r := m.r
 	if er.ToBoolean() {
+		r.MoveFrame(m.fr.cbError)
 		return m.wm.callback(this, wst, callback, er)
 	}
 	if !val.IsNullish() {
+		r.MoveFrame(m.fr.cbPush)
 		if _, err := m.rm.pushFn.invoke(this, val); err != nil {
 			return err
 		}
@@ -395,6 +432,7 @@ func (m *duplexMod) afterTransform(this, callback, rst, wst, length, er, val js.
 	}
 	now := get(rst, "length")
 	if get(wst, "ended").ToBoolean() || now.StrictEquals(length) || lessThan(now, get(rst, "highWaterMark")) {
+		r.MoveFrame(m.fr.cbDone)
 		return m.wm.callback(this, wst, callback)
 	}
 	return this.SetKey(m.kCallback, callback)
@@ -422,7 +460,7 @@ func (m *duplexMod) transformRead(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, m.wm.callback(c.This, wst, cb)
+	return js.Value{}, m.r.InFrame(m.fr.read, c.This, func() error { return m.wm.callback(c.This, wst, cb) })
 }
 
 func (m *duplexMod) passThroughConstruct(c js.FunctionCall) (js.Value, error) {
@@ -469,7 +507,8 @@ func newDuplex(r *js.Runtime) (*duplexMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &duplexMod{r: r, u: u, d: d, rm: r.Data(readableKey{}).(*readableMod), wm: r.Data(writableKey{}).(*writableMod)}
+	m := &duplexMod{r: r, u: u, d: d, rm: r.Data(readableKey{}).(*readableMod), wm: r.Data(writableKey{}).(*writableMod),
+		fr: newTransformFrames(r)}
 	prim, err := builtin.Primordials(r)
 	if err != nil {
 		return nil, err
@@ -655,7 +694,7 @@ func (m *duplexMod) transformSetup() error {
 		return err
 	}
 	final, err := r.NewLentMethod("final", 1, func(c js.FunctionCall) (js.Value, error) {
-		return js.Value{}, m.finalFlush(c.This, c.Argument(0))
+		return js.Value{}, m.finalFlush(c.This, c.Argument(0), true)
 	})
 	if err != nil {
 		return err
@@ -665,7 +704,7 @@ func (m *duplexMod) transformSetup() error {
 		if err != nil || f.StrictEquals(m.final) {
 			return js.Value{}, err
 		}
-		return js.Value{}, m.finalFlush(c.This, js.Value{})
+		return js.Value{}, r.InFrame(m.fr.prefinish, c.This, func() error { return m.finalFlush(c.This, js.Value{}, false) })
 	})
 	if err != nil {
 		return err
@@ -679,8 +718,10 @@ func (m *duplexMod) transformSetup() error {
 		length int
 		fn     js.Func
 	}{
-		{"_transform", 3, func(js.FunctionCall) (js.Value, error) {
-			return js.Value{}, m.wm.throw(m.wm.errMethodNotImplemented, m.str("_transform()"))
+		{"_transform", 3, func(c js.FunctionCall) (js.Value, error) {
+			return js.Value{}, r.InFrame(m.fr.notImplemented, c.This, func() error {
+				return m.wm.throw(m.wm.errMethodNotImplemented, m.str("_transform()"))
+			})
 		}},
 		{"_write", 3, m.transformWrite},
 		{"_read", 0, m.transformRead},

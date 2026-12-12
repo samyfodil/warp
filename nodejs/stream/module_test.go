@@ -11,6 +11,7 @@ import (
 // Flowing and paused modes, read(n), setEncoding across split characters, object mode,
 // highWaterMark backpressure, unshift, Readable.from, async iteration, destroy and errors.
 func TestReadable(t *testing.T) { nodetest.Check(t, "testdata/readable.js", nil) }
+func TestFrames(t *testing.T)   { nodetest.Check(t, "testdata/frames.js", nil) }
 
 // With NODE_DEBUG=stream, readable's debug lines, at node's places and in node's order.
 //

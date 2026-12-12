@@ -110,6 +110,8 @@ task('sync afterWrite coalescing', (done) => {
   w.on('drain', () => order.push('drain'));
   w.write('a', cb); w.write('b', cb); w.write('c', cb);
   print('info', JSON.stringify(w._writableState.afterWriteTickInfo && w._writableState.afterWriteTickInfo.count));
+  const info = w._writableState.afterWriteTickInfo;
+  print('info keys', Object.keys(info).join(' '), info.cb === cb, info.stream === w, info.state === w._writableState);
   w.write('d', () => order.push('other'));
   process.nextTick(() => {
     print('coalesced', order.join(' '), w._writableState.pendingcb);

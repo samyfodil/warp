@@ -61,6 +61,7 @@ second false true 1
 after first cb w:ab w:cd 2
 drained w:ab w:cd drain cb2 0 false
 info 3
+info keys count cb stream state true true true
 coalesced cb cb cb other 0
 nop writes cb cb cb other 0
 ending true false true true

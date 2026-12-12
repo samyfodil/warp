@@ -374,15 +374,15 @@ func (m *writableMod) stateAccessors(proto js.Value) error {
 					v.off(wAfterWriteTickInfo)
 					return v.setField(wfTick, x)
 				}
-				cb, err := x.Get("cb")
-				if err != nil {
-					return err
+				var fields [4]js.Value
+				for i, name := range []string{"cb", "count", "stream", "state"} {
+					f, err := x.Get(name)
+					if err != nil {
+						return err
+					}
+					fields[i] = f
 				}
-				count, err := x.Get("count")
-				if err != nil {
-					return err
-				}
-				info, err := m.r.NewArray(cb, count)
+				info, err := m.r.NewArray(fields[:]...)
 				if err != nil {
 					return err
 				}
@@ -490,7 +490,8 @@ func (m *writableMod) stateAccessors(proto js.Value) error {
 	return proto.SetKey(m.u.symbol("kOnConstructed"), onConstructed)
 }
 
-// tickInfo is node's afterWriteTickInfo object, made from the pending tick's [cb, count].
+// tickInfo is node's afterWriteTickInfo object, made from the pending tick's [cb, count, stream,
+// state].
 func (m *writableMod) tickInfo(v ws) (js.Value, error) {
 	info := v.field(wfTick)
 	o, err := m.r.NewObject()
@@ -500,7 +501,7 @@ func (m *writableMod) tickInfo(v ws) (js.Value, error) {
 	for _, p := range []struct {
 		name string
 		v    js.Value
-	}{{"count", at0(info, 1)}, {"cb", at0(info, 0)}, {"state", v.s}} {
+	}{{"count", at0(info, 1)}, {"cb", at0(info, 0)}, {"stream", at0(info, 2)}, {"state", at0(info, 3)}} {
 		if err := o.Set(p.name, p.v); err != nil {
 			return js.Value{}, err
 		}

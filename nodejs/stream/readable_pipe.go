@@ -34,9 +34,10 @@ func (m *readableMod) pipeTemplates() error {
 	for _, x := range []struct {
 		slot int
 		name string
+		site js.FrameSite // its frame at its first call that reaches JS; none for unpipe, which makes its own
 		fn   func(c js.FunctionCall, state, src, dest js.Value) error
 	}{
-		{rpOnunpipe, "onunpipe", func(c js.FunctionCall, state, src, _ js.Value) error {
+		{rpOnunpipe, "onunpipe", m.fr.onunpipe, func(c js.FunctionCall, state, src, _ js.Value) error {
 			if m.dbg.On() {
 				if err := m.debug("onunpipe"); err != nil {
 					return err
@@ -55,7 +56,7 @@ func (m *readableMod) pipeTemplates() error {
 			}
 			return m.pipeCleanup(state, src)
 		}},
-		{rpOnend, "onend", func(_ js.FunctionCall, _, _, dest js.Value) error {
+		{rpOnend, "onend", m.fr.onend, func(_ js.FunctionCall, _, _, dest js.Value) error {
 			if m.dbg.On() {
 				if err := m.debug("onend"); err != nil {
 					return err
@@ -64,10 +65,10 @@ func (m *readableMod) pipeTemplates() error {
 			_, err := m.invoke(dest, "end")
 			return err
 		}},
-		{rpUnpipe, "unpipe", func(_ js.FunctionCall, _, src, dest js.Value) error {
-			return m.pipeUnpipe(src, dest)
+		{rpUnpipe, "unpipe", js.FrameSite{}, func(c js.FunctionCall, _, src, dest js.Value) error {
+			return m.pipeUnpipe(c.This, src, dest)
 		}},
-		{rpOndata, "ondata", func(c js.FunctionCall, state, src, dest js.Value) error {
+		{rpOndata, "ondata", m.fr.ondata, func(c js.FunctionCall, state, src, dest js.Value) error {
 			if m.dbg.On() {
 				if err := m.debug("ondata"); err != nil {
 					return err
@@ -85,16 +86,17 @@ func (m *readableMod) pipeTemplates() error {
 			if !ret.IsBool() || ret.ToBoolean() {
 				return nil
 			}
+			r.MoveFrame(m.fr.ondataPause)
 			return m.pipePause(state, src, dest)
 		}},
-		{rpOnerror, "onerror", func(c js.FunctionCall, state, src, dest js.Value) error {
+		{rpOnerror, "onerror", m.fr.onerrorUnpipe, func(c js.FunctionCall, state, src, dest js.Value) error {
 			er := c.Argument(0)
 			if m.dbg.On() {
 				if err := m.debug("onerror", er); err != nil {
 					return err
 				}
 			}
-			if err := m.pipeUnpipe(src, dest); err != nil {
+			if err := m.pipeUnpipe(js.Value{}, src, dest); err != nil {
 				return err
 			}
 			if _, err := m.invoke(dest, "removeListener", m.str("error"), at0(state, rpOnerror)); err != nil {
@@ -122,18 +124,20 @@ func (m *readableMod) pipeTemplates() error {
 					return err
 				}
 				if !emitted.ToBoolean() {
+					r.MoveFrame(m.fr.onerrorDestroy)
 					return m.d.errorOrDestroy(dest, er, false)
 				}
 			}
+			r.MoveFrame(m.fr.onerrorEmit)
 			return m.emit(dest, "error", er)
 		}},
-		{rpOnclose, "onclose", func(_ js.FunctionCall, state, src, dest js.Value) error {
+		{rpOnclose, "onclose", m.fr.onclose, func(_ js.FunctionCall, state, src, dest js.Value) error {
 			if _, err := m.invoke(dest, "removeListener", m.str("finish"), at0(state, rpOnfinish)); err != nil {
 				return err
 			}
-			return m.pipeUnpipe(src, dest)
+			return m.pipeUnpipe(js.Value{}, src, dest)
 		}},
-		{rpOnfinish, "onfinish", func(_ js.FunctionCall, state, src, dest js.Value) error {
+		{rpOnfinish, "onfinish", m.fr.onfinish, func(_ js.FunctionCall, state, src, dest js.Value) error {
 			if m.dbg.On() {
 				if err := m.debug("onfinish"); err != nil {
 					return err
@@ -142,12 +146,17 @@ func (m *readableMod) pipeTemplates() error {
 			if _, err := m.invoke(dest, "removeListener", m.str("close"), at0(state, rpOnclose)); err != nil {
 				return err
 			}
-			return m.pipeUnpipe(src, dest)
+			return m.pipeUnpipe(js.Value{}, src, dest)
 		}},
 	} {
-		fn := x.fn
+		site, fn := x.site, x.fn
 		t, err := r.NewFunctionTemplate(x.name, 0, func(c js.FunctionCall) (js.Value, error) {
-			return js.Value{}, fn(c, c.Data, at0(c.Data, rpSrc), at0(c.Data, rpDest))
+			state := c.Data
+			src, dest := at0(state, rpSrc), at0(state, rpDest)
+			if site == (js.FrameSite{}) {
+				return js.Value{}, fn(c, state, src, dest)
+			}
+			return js.Value{}, r.InFrame(site, c.This, func() error { return fn(c, state, src, dest) })
 		})
 		if err != nil {
 			return err
@@ -156,7 +165,7 @@ func (m *readableMod) pipeTemplates() error {
 	}
 	var err error
 	m.pipeDrain, err = r.NewFunctionTemplate("pipeOnDrainFunctionResult", 0, func(c js.FunctionCall) (js.Value, error) {
-		return js.Value{}, m.pipeOnDrain(at0(c.Data, 0), at0(c.Data, 1))
+		return js.Value{}, r.InFrame(m.fr.drainResume, c.This, func() error { return m.pipeOnDrain(at0(c.Data, 0), at0(c.Data, 1)) })
 	})
 	return err
 }
@@ -167,15 +176,17 @@ func at0(state js.Value, i int) js.Value {
 	return x
 }
 
-// pipeUnpipe is pipe's unpipe(): src.unpipe(dest).
-func (m *readableMod) pipeUnpipe(src, dest js.Value) error {
+// pipeUnpipe is pipe's unpipe(): src.unpipe(dest), called on this.
+func (m *readableMod) pipeUnpipe(this, src, dest js.Value) error {
 	if m.dbg.On() {
 		if err := m.debug("unpipe"); err != nil {
 			return err
 		}
 	}
-	_, err := m.invoke(src, "unpipe", dest)
-	return err
+	return m.r.InFrame(m.fr.unpipe, this, func() error {
+		_, err := m.invoke(src, "unpipe", dest)
+		return err
+	})
 }
 
 func (m *readableMod) pipeCleanup(state, src js.Value) error {
@@ -279,7 +290,10 @@ func (m *readableMod) pipePause(state, src, dest js.Value) error {
 				}
 			}
 		}
-		if _, err := m.invoke(src, "pause"); err != nil {
+		if err := m.r.InFrame(m.fr.pipePause, js.Value{}, func() error {
+			_, err := m.invoke(src, "pause")
+			return err
+		}); err != nil {
 			return err
 		}
 	}
@@ -457,24 +471,30 @@ func (m *readableMod) pipe(c js.FunctionCall) (js.Value, error) {
 	if _, err := m.invoke(dest, "once", m.str("finish"), at0(state, rpOnfinish)); err != nil {
 		return js.Value{}, err
 	}
-	if err := m.emit(dest, "pipe", src); err != nil {
-		return js.Value{}, err
-	}
-	need, err := dest.Get("writableNeedDrain")
-	if err != nil {
-		return js.Value{}, err
-	}
-	if need.IsBool() && need.ToBoolean() {
-		err = m.pipePause(state, src, dest)
-	} else if !v.has(rFlowing) {
+	return dest, m.r.InFrame(m.fr.pipeEmit, src, func() error {
+		if err := m.emit(dest, "pipe", src); err != nil {
+			return err
+		}
+		need, err := dest.Get("writableNeedDrain")
+		if err != nil {
+			return err
+		}
+		if need.IsBool() && need.ToBoolean() {
+			m.r.MoveFrame(m.fr.pipePauseNow)
+			return m.pipePause(state, src, dest)
+		}
+		if v.has(rFlowing) {
+			return nil
+		}
 		if m.dbg.On() {
 			if err := m.debug("pipe resume"); err != nil {
-				return js.Value{}, err
+				return err
 			}
 		}
+		m.r.MoveFrame(m.fr.pipeResume)
 		_, err = m.invoke(src, "resume")
-	}
-	return dest, err
+		return err
+	})
 }
 
 func (m *readableMod) unpipe(c js.FunctionCall) (js.Value, error) {
@@ -504,22 +524,25 @@ func (m *readableMod) unpipe(c js.FunctionCall) (js.Value, error) {
 		if err := v.setField(rfPipes, empty); err != nil {
 			return js.Value{}, err
 		}
-		if _, err := m.invoke(this, "pause"); err != nil {
-			return js.Value{}, err
-		}
-		for i := int64(0); i < n; i++ {
-			info, err := r.NewObject()
-			if err != nil {
-				return js.Value{}, err
+		return this, r.InFrame(m.fr.unpipeAllPause, this, func() error {
+			if _, err := m.invoke(this, "pause"); err != nil {
+				return err
 			}
-			if err := info.Set("hasUnpiped", r.Bool(false)); err != nil {
-				return js.Value{}, err
+			r.MoveFrame(m.fr.unpipeAllEmit)
+			for i := int64(0); i < n; i++ {
+				info, err := r.NewObject()
+				if err != nil {
+					return err
+				}
+				if err := info.Set("hasUnpiped", r.Bool(false)); err != nil {
+					return err
+				}
+				if err := m.emit(at0(pipes, int(i)), "unpipe", this, info); err != nil {
+					return err
+				}
 			}
-			if err := m.emit(at0(pipes, int(i)), "unpipe", this, info); err != nil {
-				return js.Value{}, err
-			}
-		}
-		return this, nil
+			return nil
+		})
 	}
 	index := int64(-1)
 	for i := int64(0); i < n; i++ {
@@ -534,12 +557,16 @@ func (m *readableMod) unpipe(c js.FunctionCall) (js.Value, error) {
 	if _, err := m.invoke(pipes, "splice", m.num(float64(index)), m.num(1)); err != nil {
 		return js.Value{}, err
 	}
-	if n == 1 {
-		if _, err := m.invoke(this, "pause"); err != nil {
-			return js.Value{}, err
+	return this, r.InFrame(m.fr.unpipeEmit, this, func() error {
+		if n == 1 {
+			r.MoveFrame(m.fr.unpipePause)
+			if _, err := m.invoke(this, "pause"); err != nil {
+				return err
+			}
+			r.MoveFrame(m.fr.unpipeEmit)
 		}
-	}
-	return this, m.emit(dest, "unpipe", this, info)
+		return m.emit(dest, "unpipe", this, info)
+	})
 }
 
 // isEvent reports whether ev is the string name, compared in the arena with no Go string made.
@@ -647,7 +674,10 @@ func (m *readableMod) updateReadableListening(self js.Value) error {
 	case v.mask(rHasPaused|rPaused|rResumeScheduled) == rHasPaused|rResumeScheduled:
 		v.on(rHasFlowing | rFlowing)
 	case v.has(rDataListening):
-		_, err = m.invoke(self, "resume")
+		err = m.r.InFrame(m.fr.updateResume, js.Value{}, func() error {
+			_, err := m.invoke(self, "resume")
+			return err
+		})
 	case !v.has(rReadableListening):
 		v.off(rHasFlowing | rFlowing)
 	}
@@ -691,23 +721,28 @@ func (m *readableMod) resumeNow(stream js.Value, v rs) error {
 			return err
 		}
 	}
-	if !v.has(rReading) {
-		if _, err := m.readFn.invoke(stream, m.num(0)); err != nil {
+	return m.r.InFrame(m.fr.resumeRead, js.Value{}, func() error {
+		if !v.has(rReading) {
+			if _, err := m.readFn.invoke(stream, m.num(0)); err != nil {
+				return err
+			}
+		}
+		v.off(rResumeScheduled)
+		m.r.MoveFrame(m.fr.resumeEmit)
+		if err := m.emit(stream, "resume"); err != nil {
 			return err
 		}
-	}
-	v.off(rResumeScheduled)
-	if err := m.emit(stream, "resume"); err != nil {
-		return err
-	}
-	if err := m.flow(stream); err != nil {
-		return err
-	}
-	if v.mask(rFlowing|rReading) == rFlowing {
-		_, err := m.readFn.invoke(stream, m.num(0))
-		return err
-	}
-	return nil
+		m.r.MoveFrame(m.fr.resumeFlow)
+		if err := m.flow(stream); err != nil {
+			return err
+		}
+		if v.mask(rFlowing|rReading) == rFlowing {
+			m.r.MoveFrame(m.fr.resumeReadMore)
+			_, err := m.readFn.invoke(stream, m.num(0))
+			return err
+		}
+		return nil
+	})
 }
 
 func (m *readableMod) pause(c js.FunctionCall) (js.Value, error) {
@@ -728,7 +763,7 @@ func (m *readableMod) pause(c js.FunctionCall) (js.Value, error) {
 			}
 		}
 		v.setBits(v.bits()&^rFlowing | rHasFlowing)
-		if err := m.emit(this, "pause"); err != nil {
+		if err := m.r.InFrame(m.fr.pause, this, func() error { return m.emit(this, "pause") }); err != nil {
 			return js.Value{}, err
 		}
 	}

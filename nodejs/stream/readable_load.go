@@ -276,7 +276,7 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &readableMod{r: r, u: u, d: d, hwm: hwmOf(r), dbg: builtin.Debuglog(r, "stream")}
+	m := &readableMod{r: r, u: u, d: d, hwm: hwmOf(r), dbg: builtin.Debuglog(r, "stream"), fr: newReadableFrames(r)}
 	m.readFn.k, m.pushFn.k, m.onFn.k, m.underRead.k = u.k.read, u.k.push, u.k.on, u.k.uRead
 	get := func(mod string, path ...string) (js.Value, error) {
 		v, err := builtin.Require(r, mod)
@@ -361,8 +361,10 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 					return err
 				}
 			}
-			_, err := m.readFn.invoke(c.Argument(0), m.num(0))
-			return err
+			return m.r.InFrame(m.fr.nReading, js.Value{}, func() error {
+				_, err := m.readFn.invoke(c.Argument(0), m.num(0))
+				return err
+			})
 		}},
 		{&m.updateListeningNT, func(c js.FunctionCall) error { return m.updateReadableListening(c.Argument(0)) }},
 		{&m.endReadableNT, func(c js.FunctionCall) error { return m.endReadableNow(c.Argument(0), c.Argument(1)) }},
