@@ -757,6 +757,9 @@ type VM struct {
 	// hostRoots are values the embedder holds (the js package's pinned Values), by slot: roots of every
 	// collection until cleared.
 	hostRoots []value.Value
+	// objTemplates are the boilerplates of the embedder's object templates (TemplateBoilerplate): roots
+	// of every collection until released (ReleaseTemplateBoilerplate).
+	objTemplates []uint32
 	// hostLocals are the local Values of the embedder's scoped host calls running (the js package's
 	// HandleScope), a stack each call truncates on return: roots of every collection.
 	hostLocals []value.Value

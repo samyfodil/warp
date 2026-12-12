@@ -73,3 +73,21 @@ Loose `==` and `!=` have no machine-code path; they run `abstractEquals` on ever
 A kind test whose mask answers an object, a function and an undetectable object alike (`typeof x ===
 "number"`, `x === null`) reads no byte. The others pay one byte load, on a line the object's next use
 reads anyway.
+
+## 5. Properties: Template::Set and a boilerplate
+
+`t.Set(name, value)` is V8's `Template::Set`: every instance gets an own data property `name` (a
+string or symbol) holding `value` (a primitive, as V8 requires), enumerable, configurable and
+writable, in the order of the calls; integer keys come first in own-key order, as in any object.
+`t.NewInstanceWith(proto, values...)` is `NewInstance` with those properties holding `values`
+instead, one per `Set` in its order. An embedder that would make an object and then set its
+properties one at a time (node's constructors in Go, docs/85) gets it born with them.
+
+V8 caches a template's first instance and clones it. A template with properties and no hooks does
+the same here: its first instance makes a boilerplate (`vm.TemplateBoilerplate`), an object holding
+the properties in one exact-fit cell, the cell a template object literal (`newObjectLit`) is born
+in; each instance is one allocation and a copy of its body (`vm.BoilerplateInstance`), the values
+written over it, the shape kept when the prototype is the boilerplate's. The boilerplate is a root
+(`vm.objTemplates`) until a later `Set` releases it. A template takes at most 31 properties: an
+object of 32 keeps a hash index, which no copy may share. A template with hooks adds the properties
+to each instance before an interceptor sees it.

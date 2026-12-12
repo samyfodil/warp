@@ -1,6 +1,10 @@
 package runtime
 
 import (
+	"fmt"
+	"slices"
+
+	"github.com/samyfodil/warp/internal/heap"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -136,12 +140,16 @@ func (vm *VM) NewInterceptedObject(named, indexed Interceptor, proto value.Value
 // NewTemplateInstance makes an instance of a V8 object template (docs/81): callable through call, a
 // host function's template (NewHostInstance), when call is one, else an ordinary object; intercepted
 // by named and indexed when either is set (NewInterceptedObject); with the [[IsHTMLDDA]] slot when
-// undetectable. Its prototype is proto, an object or null. A callable instance has no own length or
-// name, and call's Go function gets it as its HostData; call must stay alive while the instance can
-// be called, as NewHostInstance's proto must.
-func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, undetectable bool, proto value.Value) (value.Value, error) {
+// undetectable. Its prototype is proto, an object or null. Its own data properties are names holding
+// vals (Template::Set), made before any interceptor sees the object. A callable instance has no own
+// length or name, and call's Go function gets it as its HostData; call must stay alive while the
+// instance can be called, as NewHostInstance's proto must.
+func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, undetectable bool, proto value.Value, names, vals []value.Value) (value.Value, error) {
+	keys, err := vm.templateKeys(names)
+	if err != nil {
+		return value.Undefined, err
+	}
 	var obj value.Value
-	var err error
 	if call.IsFunction() {
 		// Its data is the instance, written once that is made.
 		if obj, err = vm.NewHostInstance(call, call); err != nil {
@@ -161,6 +169,11 @@ func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, 
 	if _, err := vm.ordinarySetProto(obj.Ref(), proto); err != nil {
 		return value.Undefined, err
 	}
+	for i, k := range keys {
+		if err := vm.appendProp(obj.Ref(), k, vals[i], value.DefaultDataAttrs); err != nil {
+			return value.Undefined, err
+		}
+	}
 	target := obj
 	if named != nil || indexed != nil {
 		if obj, err = vm.intercept(target, named, indexed); err != nil {
@@ -176,6 +189,112 @@ func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, 
 		vm.mem.Cell(mem.Ref(obj.Ref())).Aux |= value.ObjUndetectableAux
 	}
 	return obj, nil
+}
+
+// templateKeys are the property keys of an object template's names, strings and symbols, an
+// embedder's error when one is private or comes twice.
+func (vm *VM) templateKeys(names []value.Value) ([]uint32, error) {
+	keys := make([]uint32, len(names))
+	for i, k := range names {
+		keyRef, _, err := vm.propKeyArg(k)
+		if err != nil {
+			return nil, err
+		}
+		if vm.isPrivateSymRef(keyRef) || slices.Contains(keys[:i], keyRef) {
+			return nil, fmt.Errorf("vm: object template name %d is private or given twice", i)
+		}
+		keys[i] = keyRef
+	}
+	return keys, nil
+}
+
+// TemplateBoilerplate is the boilerplate V8 clones for the instances of an object template with no
+// hooks whose own data properties are names holding vals (Template::Set): an object of proto, an
+// object or null, with those properties in order in one cell holding a direct entry for each, the
+// cell a template object literal of those keys is born in. BoilerplateInstance copies it. It is a
+// root of every collection until ReleaseTemplateBoilerplate. It takes fewer than
+// heap.PropHashThreshold names (an object of that many keeps a hash index, which no copy may share)
+// and no value that is an object, which every copy would share.
+func (vm *VM) TemplateBoilerplate(proto value.Value, names, vals []value.Value) (uint32, error) {
+	if len(names) >= heap.PropHashThreshold {
+		return 0, fmt.Errorf("vm: an object template of %d names (at most %d)", len(names), heap.PropHashThreshold-1)
+	}
+	p, err := vm.templateProto(proto)
+	if err != nil {
+		return 0, err
+	}
+	keys, err := vm.templateKeys(names)
+	if err != nil {
+		return 0, err
+	}
+	direct := max(len(keys), value.DirectProps)
+	obj, err := vm.mem.Alloc(value.TagObject, value.PlainBodySize(direct))
+	if err != nil {
+		return 0, err
+	}
+	vm.mem.Cell(obj).Aux = uint16(direct-value.DirectProps) << value.ObjCapExtraAuxShift
+	ref := uint32(obj)
+	vm.writeU32(ref, value.ObjProtoOff, p)
+	for i, k := range keys {
+		if vals[i].IsObjectLike() {
+			return 0, fmt.Errorf("vm: object template value %d is an object", i)
+		}
+		if err := vm.appendProp(ref, k, vals[i], value.DefaultDataAttrs); err != nil {
+			return 0, err
+		}
+	}
+	vm.objTemplates = append(vm.objTemplates, ref)
+	return ref, nil
+}
+
+// ReleaseTemplateBoilerplate lets the collector have bp (TemplateBoilerplate), which makes no more
+// instances.
+func (vm *VM) ReleaseTemplateBoilerplate(bp uint32) {
+	if i := slices.Index(vm.objTemplates, bp); i >= 0 {
+		vm.objTemplates = slices.Delete(vm.objTemplates, i, i+1)
+	}
+}
+
+// BoilerplateInstance is a fresh object copied from bp (TemplateBoilerplate) with prototype proto,
+// an object or null, its properties holding vals, one per name in order, when vals is not nil.
+func (vm *VM) BoilerplateInstance(bp uint32, proto value.Value, vals []value.Value) (value.Value, error) {
+	p, err := vm.templateProto(proto)
+	if err != nil {
+		return value.Undefined, err
+	}
+	c := vm.mem.Cell(mem.Ref(bp))
+	size, aux := c.Size, c.Aux
+	obj, err := vm.mem.Alloc(value.TagObject, size-mem.CellHeaderSize)
+	if err != nil {
+		return value.Undefined, err
+	}
+	// The bodies are fetched after the allocation, which may grow the backing.
+	vm.mem.Cell(obj).Aux = aux
+	copy(vm.mem.Body(obj), vm.mem.Body(mem.Ref(bp)))
+	ref := uint32(obj)
+	if vm.readU32(ref, value.ObjProtoOff) != p {
+		// The boilerplate's shape is one of its own prototype's.
+		vm.writeU32(ref, value.ObjProtoOff, p)
+		vm.writeU32(ref, value.ObjShapeOff, 0)
+	}
+	if vm.readU32(ref, value.ObjFlagsOff)&value.ObjHasIndexedEntry != 0 {
+		vm.dropIdxMemo() // as the append of an index key does (objHashAfterAppend)
+	}
+	for i, v := range vals {
+		vm.heap.WriteCellValue(ref, value.ObjEntriesOff+i*value.PropEntrySize+value.PropValueOff, v)
+	}
+	return value.NewObject(ref), nil
+}
+
+// templateProto is the prototype ref of a template instance's proto, an object or null.
+func (vm *VM) templateProto(proto value.Value) (uint32, error) {
+	switch {
+	case proto.IsObjectLike():
+		return proto.Ref(), nil
+	case proto == value.Null:
+		return 0, nil
+	}
+	return 0, vm.protoNotObject(proto)
 }
 
 // intercept makes the intercepted object over target, an ordinary object or function.

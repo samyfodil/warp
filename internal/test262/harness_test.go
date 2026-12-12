@@ -233,7 +233,7 @@ func newIsHTMLDDA(v *jsruntime.VM) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
-	return v.NewTemplateInstance(nil, nil, call, true, proto)
+	return v.NewTemplateInstance(nil, nil, call, true, proto, nil, nil)
 }
 
 func argAt(args []value.Value, i int) value.Value {

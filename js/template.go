@@ -1,6 +1,9 @@
 package js
 
 import (
+	"errors"
+	"fmt"
+
 	jsruntime "github.com/samyfodil/warp/internal/js/runtime"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -45,16 +48,48 @@ func (t *FunctionTemplate) New(data Value) (Value, error) {
 
 // An ObjectTemplate makes objects with the hooks of V8's ObjectTemplate (docs/81): named and indexed
 // interceptors (SetHandler), a call handler (SetCallAsFunctionHandler) and the [[IsHTMLDDA]] slot
-// (MarkAsUndetectable), the hooks a browser builds document.all from.
+// (MarkAsUndetectable), the hooks a browser builds document.all from; and with its own data
+// properties (Set). An instance of a template with properties and no hooks is born whole, by one copy
+// of a boilerplate object, as V8 clones a template's cached instance and an object literal is born.
 type ObjectTemplate struct {
 	r              *Runtime
 	named, indexed Interceptor
 	call           *FunctionTemplate
 	undetectable   bool
+	names, values  []Value // Set's, in its order
+	boilerplate    uint32  // the instances' boilerplate (TemplateBoilerplate), made by the first one
 }
+
+// maxTemplateProps is the most properties Set gives a template's instances: one less than the keys
+// at which an object keeps a hash index, which no copy of a boilerplate may share.
+const maxTemplateProps = 31
 
 // NewObjectTemplate makes a template for ordinary objects.
 func (r *Runtime) NewObjectTemplate() *ObjectTemplate { return &ObjectTemplate{r: r} }
+
+// Set is V8's Template::Set(name, value): every instance gets an own data property name, a string or
+// symbol, holding value, enumerable, configurable and writable, in the order of the calls. value is a
+// primitive, as V8 requires: an object would be one object every instance shared. A name given
+// twice, or more than 31 names, is an error.
+func (t *ObjectTemplate) Set(name, value Value) error {
+	if value.IsObject() {
+		return &EngineError{errors.New("ObjectTemplate.Set: the value is an object")}
+	}
+	if len(t.names) == maxTemplateProps {
+		return &EngineError{fmt.Errorf("ObjectTemplate.Set: more than %d properties", maxTemplateProps)}
+	}
+	for _, n := range t.names {
+		if n.StrictEquals(name) {
+			return &EngineError{fmt.Errorf("ObjectTemplate.Set: %s set twice", name.String())}
+		}
+	}
+	if t.boilerplate != 0 {
+		t.r.vm.ReleaseTemplateBoilerplate(t.boilerplate)
+		t.boilerplate = 0
+	}
+	t.names, t.values = append(t.names, name.Keep()), append(t.values, value.Keep())
+	return nil
+}
 
 // SetHandler makes instances intercept their string and symbol keys through named and their
 // array-index keys through indexed, either nil to intercept none, as NewInterceptedObject does.
@@ -76,7 +111,20 @@ func (t *ObjectTemplate) SetCallAsFunctionHandler(fn Func) error {
 func (t *ObjectTemplate) MarkAsUndetectable() { t.undetectable = true }
 
 // NewInstance makes an object of t whose prototype is proto, an object or null.
-func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) {
+func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) { return t.newInstance(proto, nil) }
+
+// NewInstanceWith is NewInstance with the properties Set gave t's instances holding values instead,
+// one per Set call in its order: the object NewInstance and setting each of them would make, born
+// with them.
+func (t *ObjectTemplate) NewInstanceWith(proto Value, values ...Value) (Value, error) {
+	if len(values) != len(t.names) {
+		return Value{}, &EngineError{fmt.Errorf("NewInstanceWith: %d values for %d properties", len(values), len(t.names))}
+	}
+	return t.newInstance(proto, values)
+}
+
+// newInstance is NewInstanceWith, or NewInstance when values is nil.
+func (t *ObjectTemplate) newInstance(proto Value, values []Value) (Value, error) {
 	r := t.r
 	if r.faultErr != nil {
 		return Value{}, r.faultErr
@@ -84,6 +132,21 @@ func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) {
 	p, err := r.raw(proto)
 	if err != nil {
 		return Value{}, err
+	}
+	if len(t.names) > 0 && t.named == nil && t.indexed == nil && t.call == nil && !t.undetectable {
+		if t.boilerplate == 0 {
+			if err := t.makeBoilerplate(p); err != nil {
+				return Value{}, err
+			}
+		}
+		return r.alloc(func() (Value, error) {
+			vs, top, err := r.rawArgs(values)
+			if err != nil {
+				return Value{}, err
+			}
+			defer r.popRaw(top)
+			return r.wrapErr(r.vm.BoilerplateInstance(t.boilerplate, p, vs))
+		})
 	}
 	var call value.Value
 	if t.call != nil {
@@ -99,6 +162,36 @@ func (t *ObjectTemplate) NewInstance(proto Value) (Value, error) {
 		i = &interceptorAdapter{r: r, ic: t.indexed}
 	}
 	return r.alloc(func() (Value, error) {
-		return r.wrapErr(r.vm.NewTemplateInstance(n, i, call, t.undetectable, p))
+		if values == nil {
+			values = t.values
+		}
+		names, err := r.rawSlice(t.names)
+		if err != nil {
+			return Value{}, err
+		}
+		vs, err := r.rawSlice(values)
+		if err != nil {
+			return Value{}, err
+		}
+		return r.wrapErr(r.vm.NewTemplateInstance(n, i, call, t.undetectable, p, names, vs))
 	})
+}
+
+// makeBoilerplate makes the boilerplate of t's instances, of prototype p.
+func (t *ObjectTemplate) makeBoilerplate(p value.Value) error {
+	r := t.r
+	names, err := r.rawSlice(t.names)
+	if err != nil {
+		return err
+	}
+	values, err := r.rawSlice(t.values)
+	if err != nil {
+		return err
+	}
+	_, err = r.op(func() (value.Value, error) {
+		var err error
+		t.boilerplate, err = r.vm.TemplateBoilerplate(p, names, values)
+		return value.Undefined, err
+	})
+	return err
 }

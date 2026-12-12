@@ -232,6 +232,9 @@ func (vm *VM) markRootSet() {
 	for _, ref := range vm.templateCache {
 		vm.markObjRef(ref)
 	}
+	for _, ref := range vm.objTemplates {
+		vm.markObjRef(ref)
+	}
 	for _, v := range vm.hostRoots {
 		vm.markReachable(v)
 	}

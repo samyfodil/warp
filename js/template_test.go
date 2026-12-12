@@ -1,6 +1,11 @@
 package js
 
-import "testing"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"testing"
+)
 
 func templateRT(t *testing.T, opts []Option, name string, fn Func) *Runtime {
 	t.Helper()
@@ -130,5 +135,140 @@ func BenchmarkFunctionTemplateNew(b *testing.B) {
 	b.ResetTimer()
 	if _, err := fn.Call(Value{}, n); err != nil {
 		b.Fatal(err)
+	}
+}
+
+// A template's properties (Set) are each instance's own, in Set's order with integer keys first,
+// holding Set's values or NewInstanceWith's, enumerable, configurable and writable, on the prototype
+// asked for; each instance changes alone; the boilerplate outlives the collections between
+// instances; a Set after an instance reaches the next; an instance of a template with hooks gets
+// them too; and an object value, a name set twice, a 32nd name, a count of values not the
+// template's, or a prototype neither object nor null is an error.
+func TestObjectTemplateSet(t *testing.T) {
+	r, err := New(WithMemoryLimit(16 << 20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	str := func(s string) Value { return must(t)(r.ToValue(s)) }
+	sym := must(t)(r.NewSymbol("s")).Keep()
+	names := []Value{str("a"), str("b"), str("1"), sym, str("length")}
+	for i := range 12 {
+		names = append(names, str(fmt.Sprintf("c%d", i)))
+	}
+	vals := func(base int) []Value {
+		vs := make([]Value, len(names))
+		for i := range vs {
+			vs[i] = r.Number(float64(base + i))
+		}
+		return vs
+	}
+	tmpl := r.NewObjectTemplate()
+	for i, n := range names {
+		if err := tmpl.Set(n, vals(0)[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proto := must(t)(r.RunString(`({ inherited: 'yes' })`)).Keep()
+	null := must(t)(r.ToValue(nil))
+	check := must(t)(r.RunString(`(o, other, proto, sym) => {
+		const d = Object.getOwnPropertyDescriptor(o, 'length');
+		const before = [JSON.stringify(Reflect.ownKeys(o).map(String)), JSON.stringify(Object.values(o)), o[sym],
+			d.writable && d.enumerable && d.configurable,
+			Object.getPrototypeOf(o) === proto, Object.getPrototypeOf(o) === Object.prototype, o.inherited];
+		for (let i = 0; i < 40; i++) o['k' + i] = i;
+		delete o.b;
+		o.b = 'again';
+		o.a++;
+		o[sym] = 'sym';
+		return [...before, Object.keys(o).length, o.a, o.b, o.k39, o[1], o[sym], JSON.stringify(Object.values(other))].join(' ');
+	}`)).Keep()
+	churn := must(t)(r.RunString(`n => { let a; for (let i = 0; i < n; i++) a = [i, {i}]; return a.length }`)).Keep()
+	collections := 0
+	r.OnGC(func(start bool) {
+		if start {
+			collections++
+		}
+	})
+	keys := `["1","a","b","length","c0","c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11","Symbol(s)"]`
+	values := func(base int) string {
+		vs := []string{strconv.Itoa(base + 2), strconv.Itoa(base), strconv.Itoa(base + 1)}
+		for i := 4; i < len(names); i++ {
+			vs = append(vs, strconv.Itoa(base+i))
+		}
+		return "[" + strings.Join(vs, ",") + "]"
+	}
+	for _, c := range []struct {
+		name  string
+		proto Value
+		want  string
+	}{
+		{"null", null, "true false false "},
+		{"object", proto, "true true false yes"},
+	} {
+		o := must(t)(tmpl.NewInstanceWith(c.proto, vals(10)...))
+		if _, err := r.Call(churn, Value{}, must(t)(r.ToValue(300000))); err != nil {
+			t.Fatal(err)
+		}
+		other := must(t)(tmpl.NewInstance(c.proto))
+		got := must(t)(check.Call(Value{}, o, other, proto, sym)).String()
+		want := fmt.Sprintf("%s %s 13 %s 56 11 again 39 12 sym %s", keys, values(10), c.want, values(0))
+		if got != want {
+			t.Errorf("%s:\ngot  %s\nwant %s", c.name, got, want)
+		}
+	}
+	if collections == 0 {
+		t.Error("no collection between a template's instances")
+	}
+
+	hooked := r.NewObjectTemplate()
+	hooked.MarkAsUndetectable()
+	if err := hooked.Set(str("x"), r.Number(1)); err != nil {
+		t.Fatal(err)
+	}
+	describe := must(t)(r.RunString(`o => [typeof o, o.x, JSON.stringify(Object.keys(o)), o.inherited].join(' ')`)).Keep()
+	for _, c := range []struct {
+		values []Value
+		want   string
+	}{{nil, "undefined 1 [\"x\"] yes"}, {[]Value{r.Number(7)}, "undefined 7 [\"x\"] yes"}} {
+		var o Value
+		if c.values == nil {
+			o = must(t)(hooked.NewInstance(proto))
+		} else {
+			o = must(t)(hooked.NewInstanceWith(proto, c.values...))
+		}
+		if got := must(t)(describe.Call(Value{}, o)).String(); got != c.want {
+			t.Errorf("hooked: got %s, want %s", got, c.want)
+		}
+	}
+
+	grown := r.NewObjectTemplate()
+	keysOf := must(t)(r.RunString(`o => JSON.stringify(o)`)).Keep()
+	for i, want := range []string{`{"x":1}`, `{"x":1,"y":2}`} {
+		if err := grown.Set(str([]string{"x", "y"}[i]), r.Number(float64(i+1))); err != nil {
+			t.Fatal(err)
+		}
+		if got := must(t)(keysOf.Call(Value{}, must(t)(grown.NewInstance(proto)))).String(); got != want {
+			t.Errorf("a Set after an instance: got %s, want %s", got, want)
+		}
+	}
+
+	if err := r.NewObjectTemplate().Set(str("o"), proto); err == nil {
+		t.Error("an object value: no error")
+	}
+	if err := tmpl.Set(str("a"), r.Number(1)); err == nil {
+		t.Error("a name set twice: no error")
+	}
+	many := r.NewObjectTemplate()
+	for i := range 32 {
+		if err := many.Set(str(fmt.Sprintf("m%d", i)), r.Number(0)); (err == nil) != (i < 31) {
+			t.Errorf("name %d: error %v", i, err)
+		}
+	}
+	if _, err := tmpl.NewInstanceWith(proto, vals(0)[:2]...); err == nil {
+		t.Error("2 values for a template of 17 properties: no error")
+	}
+	if _, err := tmpl.NewInstance(Value{}); err == nil {
+		t.Error("an undefined prototype: no error")
 	}
 }
