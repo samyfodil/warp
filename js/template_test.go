@@ -142,8 +142,9 @@ func BenchmarkFunctionTemplateNew(b *testing.B) {
 // holding Set's values or NewInstanceWith's, enumerable, configurable and writable, on the prototype
 // asked for; each instance changes alone; the boilerplate outlives the collections between
 // instances; a Set after an instance reaches the next; an instance of a template with hooks gets
-// them too; and an object value, a name set twice, a 32nd name, a count of values not the
-// template's, or a prototype neither object nor null is an error.
+// them too; a template of more than 31 properties, past the boilerplate's limit, makes instances
+// that hold them all; and an object value, a name set twice, a count of values not the template's,
+// or a prototype neither object nor null is an error.
 func TestObjectTemplateSet(t *testing.T) {
 	r, err := New(WithMemoryLimit(16 << 20))
 	if err != nil {
@@ -260,15 +261,100 @@ func TestObjectTemplateSet(t *testing.T) {
 		t.Error("a name set twice: no error")
 	}
 	many := r.NewObjectTemplate()
-	for i := range 32 {
-		if err := many.Set(str(fmt.Sprintf("m%d", i)), r.Number(0)); (err == nil) != (i < 31) {
-			t.Errorf("name %d: error %v", i, err)
+	for i := range 40 {
+		if err := many.Set(str(fmt.Sprintf("m%d", i)), r.Number(float64(i))); err != nil {
+			t.Fatal(err)
 		}
+	}
+	readMany := must(t)(r.RunString(`o => { o.extra = 1; return [Object.keys(o).length, Object.keys(o)[39], o.m35, o.extra, o.inherited].join(' ') }`))
+	if got := must(t)(readMany.Call(Value{}, must(t)(many.NewInstance(proto)))).String(); got != "41 m39 35 1 yes" {
+		t.Errorf("40 properties: got %s", got)
 	}
 	if _, err := tmpl.NewInstanceWith(proto, vals(0)[:2]...); err == nil {
 		t.Error("2 values for a template of 17 properties: no error")
 	}
 	if _, err := tmpl.NewInstance(Value{}); err == nil {
 		t.Error("an undefined prototype: no error")
+	}
+}
+
+// Configure gives a receiver JavaScript made the template's properties as assignments would, past
+// the hash index's 32 keys too, symbols among them, a name its chain holds as a writable data property
+// among them, and an array index and "return" (names an append reports) in another; and leaves
+// untouched, reporting false, a receiver with an own property, a non-extensible one, an array, and
+// one whose chain holds a name as a setter or read-only.
+func TestObjectTemplateConfigure(t *testing.T) {
+	r := newRT(t)
+	sym := must(t)(r.NewSymbol("s")).Keep()
+	tmpl := r.NewObjectTemplate()
+	var names []Value
+	for i := range 40 {
+		n := must(t)(r.ToValue(fmt.Sprintf("p%d", i)))
+		if i == 20 {
+			n = sym
+		}
+		names = append(names, n)
+		if err := tmpl.Set(n, r.Number(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	vals := make([]Value, len(names))
+	for i := range vals {
+		vals[i] = r.Number(float64(i))
+	}
+	fresh := must(t)(r.RunString(`globalThis.sym = null; function F() {} F.prototype.m = function () { return 'm' }; F.prototype.p3 = 'inherited'; new F()`))
+	if err := must(t)(r.GlobalObject()).Set("sym", sym); err != nil {
+		t.Fatal(err)
+	}
+	ok, err := tmpl.Configure(fresh, vals...)
+	if err != nil || !ok {
+		t.Fatalf("fresh: %v %v", ok, err)
+	}
+	read := must(t)(r.RunString(`o => { o.after = 1; o.p39++;
+		const d = Object.getOwnPropertyDescriptor(o, 'p5');
+		return [Object.keys(o).length, Object.keys(o).slice(0, 3).join(), Object.keys(o).at(-1), o.p0, o.p31, o.p39, o[sym],
+			Object.getOwnPropertySymbols(o).length, d.writable && d.enumerable && d.configurable, o.m(), o.after,
+			o instanceof F, Object.hasOwn(o, 'p3'), F.prototype.p3].join(' ') }`))
+	if got, want := must(t)(read.Call(Value{}, fresh)).String(), "40 p0,p1,p2 after 0 31 40 20 1 true m 1 true true inherited"; got != want {
+		t.Errorf("fresh: got %s, want %s", got, want)
+	}
+	for _, c := range []struct{ name, src string }{
+		{"own property", `({ x: 1 })`},
+		{"non-extensible", `Object.preventExtensions({})`},
+		{"array", `[]`},
+		{"setter on the chain", `globalThis.seen = []; Object.create({ set p7(v) { seen.push(v) } })`},
+		{"read-only on the chain", `Object.create(Object.defineProperty({}, "p9", { value: 1 }))`},
+	} {
+		o := must(t)(r.RunString(c.src))
+		before := must(t)(r.RunString(`o => JSON.stringify(Reflect.ownKeys(o).map(String))`))
+		was := must(t)(before.Call(Value{}, o)).String()
+		ok, err := tmpl.Configure(o, vals...)
+		if err != nil || ok {
+			t.Errorf("%s: %v %v", c.name, ok, err)
+		}
+		if now := must(t)(before.Call(Value{}, o)).String(); now != was {
+			t.Errorf("%s: keys %s, were %s", c.name, now, was)
+		}
+	}
+	if got := must(t)(r.RunString(`seen.length`)).String(); got != "0" {
+		t.Errorf("a refused Configure called a setter: %s", got)
+	}
+	if _, err := tmpl.Configure(fresh, vals[:3]...); err == nil {
+		t.Error("3 values for 40 properties: no error")
+	}
+
+	watched := r.NewObjectTemplate()
+	for _, n := range []string{"z", "7", "return"} {
+		if err := watched.Set(must(t)(r.ToValue(n)), r.Number(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o := must(t)(r.RunString(`({ __proto__: { inherited: 1 } }) `))
+	if ok, err := watched.Configure(o, r.Number(1), r.Number(2), r.Number(3)); err != nil || !ok {
+		t.Fatalf("an index and return: %v %v", ok, err)
+	}
+	keysOf := must(t)(r.RunString(`o => JSON.stringify(Object.entries(o))`))
+	if got, want := must(t)(keysOf.Call(Value{}, o)).String(), `[["7",2],["z",1],["return",3]]`; got != want {
+		t.Errorf("an index and return: got %s, want %s", got, want)
 	}
 }

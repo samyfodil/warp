@@ -286,6 +286,107 @@ func (vm *VM) BoilerplateInstance(bp uint32, proto value.Value, vals []value.Val
 	return value.NewObject(ref), nil
 }
 
+// InstanceKeys are an object template's names as the keys ConfigureInstance gives an object
+// (TemplateKeys).
+type InstanceKeys struct {
+	refs []uint32
+	// plain: no key is one an append reports (objHashAfterAppend's "return", @@iterator, a typed
+	// array getter's name, an array index), so ConfigureInstance appends them all at once.
+	plain bool
+}
+
+// TemplateKeys is names as the keys of an object template: each a string or a symbol, none private
+// and none given twice.
+func (vm *VM) TemplateKeys(names []value.Value) (*InstanceKeys, error) {
+	refs, err := vm.templateKeys(names)
+	if err != nil {
+		return nil, err
+	}
+	ik := &InstanceKeys{refs: refs, plain: true}
+	for _, k := range refs {
+		if k == vm.returnKey || k == vm.symIterator || vm.taGetterKey(k) {
+			ik.plain = false
+		} else if !vm.isSymbolKey(k) {
+			if _, ok := canonicalIndexString(vm.keyIndexName(k)); ok {
+				ik.plain = false
+			}
+		}
+	}
+	return ik, nil
+}
+
+// ConfigureInstance gives obj, an ordinary extensible object with no own properties, the data
+// properties keys[i] = vals[i] (enumerable, configurable and writable) in order, as V8 configures an
+// API constructor's receiver from its instance template (ApiNatives::ConfigureInstance). It is the
+// [[Set]] of each: ok is false, with nothing done, for any other obj and when obj's prototype chain
+// has a key as an accessor or a read-only property, where an assignment is no definition.
+func (vm *VM) ConfigureInstance(obj value.Value, keys *InstanceKeys, vals []value.Value) (ok bool, err error) {
+	if !obj.IsObjectLike() || vm.anyDeferredNs {
+		return false, nil
+	}
+	ref := obj.Ref()
+	const refuse = value.ObjModuleNamespace | value.ObjNonExtensible | value.ObjBoxedProps | value.ObjWatched
+	if vm.objInternal(ref) != 0 || vm.readU32(ref, value.ObjFlagsOff)&refuse != 0 ||
+		vm.readU32(ref, value.ObjCountOff) != 0 || vm.heap.HashRef(ref) != 0 || ref == vm.globalLexicalObj {
+		return false, nil
+	}
+	proto := vm.readU32(ref, value.ObjProtoOff)
+	for _, k := range keys.refs {
+		if !vm.assignDefines(proto, k) {
+			return false, nil
+		}
+	}
+	if !keys.plain {
+		for i, k := range keys.refs {
+			if err := vm.appendPropAt(ref, k, vals[i], value.DefaultDataAttrs, uint32(i)); err != nil {
+				return true, err
+			}
+		}
+		return true, nil
+	}
+	return true, vm.appendAll(ref, keys.refs, vals)
+}
+
+// appendAll is appendPropAt of each of keys in turn on objRef, which has no entries and none of the
+// marks an append reports to, of keys no append reports: the entries and the shape, then the hash
+// index once for them all.
+func (vm *VM) appendAll(objRef uint32, keys []uint32, vals []value.Value) error {
+	var cell uint32
+	var eOff int
+	for i, k := range keys {
+		var err error
+		if cell, eOff, err = vm.heap.WriteEntry(objRef, uint32(i), k, vals[i], value.DefaultDataAttrs); err != nil {
+			return err
+		}
+		n := uint32(i) + 1
+		vm.heap.ShapeAppended(objRef, k, cell, eOff, n, vm.appendRoot(objRef, n))
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	return vm.heap.IndexAppended(objRef, keys[len(keys)-1], cell, eOff, uint32(len(keys)))
+}
+
+// assignDefines reports whether assigning key to an extensible ordinary object whose prototype is
+// start, and which has no own property key, defines it there (setInherited's append): the first
+// object of the chain with an own property key holds it as a writable data property, or none does,
+// each object up to there an ordinary one. The chain cache answers a key no object has.
+func (vm *VM) assignDefines(start, key uint32) bool {
+	if start == 0 || vm.chainAbsent(start, key) {
+		return true
+	}
+	for p := start; p != 0; p = vm.readU32(p, value.ObjProtoOff) {
+		if vm.objInternal(p) != 0 || vm.isNamespace(p) {
+			return false
+		}
+		if _, _, flags, found := vm.ownEntry(p, key); found {
+			return flags&value.PropAccessor == 0 && flags&value.PropWritable != 0
+		}
+	}
+	vm.chainFill(start, 0, key, 0, 0)
+	return true
+}
+
 // templateProto is the prototype ref of a template instance's proto, an object or null.
 func (vm *VM) templateProto(proto value.Value) (uint32, error) {
 	switch {

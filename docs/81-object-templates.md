@@ -88,6 +88,17 @@ the same here: its first instance makes a boilerplate (`vm.TemplateBoilerplate`)
 the properties in one exact-fit cell, the cell a template object literal (`newObjectLit`) is born
 in; each instance is one allocation and a copy of its body (`vm.BoilerplateInstance`), the values
 written over it, the shape kept when the prototype is the boilerplate's. The boilerplate is a root
-(`vm.objTemplates`) until a later `Set` releases it. A template takes at most 31 properties: an
-object of 32 keeps a hash index, which no copy may share. A template with hooks adds the properties
-to each instance before an interceptor sees it.
+(`vm.objTemplates`) until a later `Set` releases it. Only a template of at most 31 properties has
+one: an object of 32 keeps a hash index, which no copy may share, so a larger template's instances
+gain theirs one at a time. A template with hooks adds the properties to each instance before an
+interceptor sees it.
+
+`t.Configure(obj, values...)` gives an object that already exists the template's properties, as V8
+configures an API constructor's receiver from its instance template (`ApiNatives::ConfigureInstance`):
+node's `OutgoingMessage.call(this)` from `new ServerResponse`, whose receiver JavaScript made. It is
+the assignment of each property in turn, done as appends (`vm.ConfigureInstance`) with no lookup on
+the receiver: it has no own property yet, and a name its chain holds as a writable data property
+(node's `EventEmitter.prototype._events`) or not at all is one an assignment defines on it; the chain
+cache answers the names no object of the chain has, so the chain is walked once per name. Any other
+receiver, or a name the chain holds as an accessor or a read-only property, where an assignment is
+no definition, is refused with nothing done, and the caller assigns them one at a time.

@@ -56,12 +56,13 @@ type ObjectTemplate struct {
 	named, indexed Interceptor
 	call           *FunctionTemplate
 	undetectable   bool
-	names, values  []Value // Set's, in its order
-	boilerplate    uint32  // the instances' boilerplate (TemplateBoilerplate), made by the first one
+	names, values  []Value                 // Set's, in its order
+	boilerplate    uint32                  // the instances' boilerplate (TemplateBoilerplate), made by the first one
+	keys           *jsruntime.InstanceKeys // the names as keys (TemplateKeys), made by the first Configure
 }
 
-// maxTemplateProps is the most properties Set gives a template's instances: one less than the keys
-// at which an object keeps a hash index, which no copy of a boilerplate may share.
+// maxTemplateProps is the most properties of a template whose instances are copies of a boilerplate:
+// one less than the keys at which an object keeps a hash index, which no copy may share.
 const maxTemplateProps = 31
 
 // NewObjectTemplate makes a template for ordinary objects.
@@ -69,14 +70,11 @@ func (r *Runtime) NewObjectTemplate() *ObjectTemplate { return &ObjectTemplate{r
 
 // Set is V8's Template::Set(name, value): every instance gets an own data property name, a string or
 // symbol, holding value, enumerable, configurable and writable, in the order of the calls. value is a
-// primitive, as V8 requires: an object would be one object every instance shared. A name given
-// twice, or more than 31 names, is an error.
+// primitive, as V8 requires: an object would be one object every instance shared. A name given twice
+// is an error.
 func (t *ObjectTemplate) Set(name, value Value) error {
 	if value.IsObject() {
 		return &EngineError{errors.New("ObjectTemplate.Set: the value is an object")}
-	}
-	if len(t.names) == maxTemplateProps {
-		return &EngineError{fmt.Errorf("ObjectTemplate.Set: more than %d properties", maxTemplateProps)}
 	}
 	for _, n := range t.names {
 		if n.StrictEquals(name) {
@@ -88,6 +86,7 @@ func (t *ObjectTemplate) Set(name, value Value) error {
 		t.boilerplate = 0
 	}
 	t.names, t.values = append(t.names, name.Keep()), append(t.values, value.Keep())
+	t.keys = nil
 	return nil
 }
 
@@ -133,7 +132,7 @@ func (t *ObjectTemplate) newInstance(proto Value, values []Value) (Value, error)
 	if err != nil {
 		return Value{}, err
 	}
-	if len(t.names) > 0 && t.named == nil && t.indexed == nil && t.call == nil && !t.undetectable {
+	if len(t.names) > 0 && len(t.names) <= maxTemplateProps && !t.hooked() {
 		if t.boilerplate == 0 {
 			if err := t.makeBoilerplate(p); err != nil {
 				return Value{}, err
@@ -175,6 +174,55 @@ func (t *ObjectTemplate) newInstance(proto Value, values []Value) (Value, error)
 		}
 		return r.wrapErr(r.vm.NewTemplateInstance(n, i, call, t.undetectable, p, names, vs))
 	})
+}
+
+// hooked reports whether t's instances have any of the hooks: interceptors, a call handler,
+// [[IsHTMLDDA]].
+func (t *ObjectTemplate) hooked() bool {
+	return t.named != nil || t.indexed != nil || t.call != nil || t.undetectable
+}
+
+// Configure gives obj the properties Set gave t's instances, holding values instead (one per Set call,
+// in its order), as V8 configures an API constructor's receiver from its instance template: obj, an
+// ordinary extensible object with no own property yet, ends as if each were assigned to it in turn.
+// ok is false, obj untouched, for any other obj, for a template with hooks, and when obj's prototype
+// chain holds one of the names as an accessor or a read-only property, where assigning is no defining.
+func (t *ObjectTemplate) Configure(obj Value, values ...Value) (ok bool, err error) {
+	r := t.r
+	if r.faultErr != nil {
+		return false, r.faultErr
+	}
+	if len(values) != len(t.names) {
+		return false, &EngineError{fmt.Errorf("Configure: %d values for %d properties", len(values), len(t.names))}
+	}
+	if t.hooked() || !obj.IsObject() {
+		return false, nil
+	}
+	_, err = r.alloc(func() (Value, error) {
+		o, err := r.raw(obj)
+		if err != nil {
+			return Value{}, err
+		}
+		vs, top, err := r.rawArgs(values)
+		if err != nil {
+			return Value{}, err
+		}
+		defer r.popRaw(top)
+		return r.op(func() (value.Value, error) {
+			if t.keys == nil {
+				names, err := r.rawSlice(t.names)
+				if err != nil {
+					return value.Undefined, err
+				}
+				if t.keys, err = r.vm.TemplateKeys(names); err != nil {
+					return value.Undefined, err
+				}
+			}
+			ok, err = r.vm.ConfigureInstance(o, t.keys, vs)
+			return value.Undefined, err
+		})
+	})
+	return ok, err
 }
 
 // makeBoilerplate makes the boilerplate of t's instances, of prototype p.
