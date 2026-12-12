@@ -33,3 +33,11 @@ func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
 // _http_outgoing's frames: the errors its methods and validators throw, and the frames around the
 // calls it makes of sockets, listeners and a message's own methods.
 func TestOutgoingFrames(t *testing.T) { nodetest.Check(t, "testdata/outgoing_frames.js", nil) }
+
+// _http_agent's exports, options, getName and pool: addRequest, queued and reused sockets, the
+// keep-alive hint, close, agentRemove, destroy and keylog, driven with stand-in requests and sockets.
+func TestAgentAPI(t *testing.T) { nodetest.Check(t, "testdata/agent_api.js", nil) }
+
+// _http_agent's frames: the errors Agent throws, and the frames around the calls it makes of requests,
+// sockets, handles, listeners and its own methods.
+func TestAgentFrames(t *testing.T) { nodetest.Check(t, "testdata/agent_frames.js", nil) }
