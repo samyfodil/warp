@@ -344,18 +344,23 @@ func (vm *VM) ConfigureInstance(obj value.Value, keys *InstanceKeys, vals []valu
 		}
 		return true, nil
 	}
-	return true, vm.appendAll(ref, keys.refs, vals)
+	return true, vm.appendAll(ref, keys.refs, vals, nil)
 }
 
 // appendAll is appendPropAt of each of keys in turn on objRef, which has no entries and none of the
 // marks an append reports to, of keys no append reports: the entries and the shape, then the hash
-// index once for them all.
-func (vm *VM) appendAll(objRef uint32, keys []uint32, vals []value.Value) error {
+// index once for them all. Entry i has the attributes flags[i], a writable, enumerable and
+// configurable data property's for nil flags.
+func (vm *VM) appendAll(objRef uint32, keys []uint32, vals []value.Value, flags []uint32) error {
 	var cell uint32
 	var eOff int
 	for i, k := range keys {
+		f := uint32(value.DefaultDataAttrs)
+		if flags != nil {
+			f = flags[i]
+		}
 		var err error
-		if cell, eOff, err = vm.heap.WriteEntry(objRef, uint32(i), k, vals[i], value.DefaultDataAttrs); err != nil {
+		if cell, eOff, err = vm.heap.WriteEntry(objRef, uint32(i), k, vals[i], f); err != nil {
 			return err
 		}
 		n := uint32(i) + 1

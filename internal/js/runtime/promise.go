@@ -1799,12 +1799,13 @@ func (vm *VM) newAnonBoundFn(target value.Value, boundArgs []value.Value) (value
 }
 
 // newAnonBoundFnLen is newAnonBoundFn with an explicit length (e.g. 2 for the GetCapabilitiesExecutor).
+// The function is new, so its three entries (length, name and the marker, a private entry: its
+// internal cell is a 24-byte TagBound, whose FuncFlagsOff would be the next cell's header word) are
+// appended in one pass, as the bind kernel writes its two: no cache can hold the function yet, so none
+// is told of them.
 func (vm *VM) newAnonBoundFnLen(target value.Value, boundArgs []value.Value, length int) (value.Value, error) {
 	fn, err := vm.newBoundFunction(target, value.Undefined, boundArgs)
 	if err != nil {
-		return value.Undefined, err
-	}
-	if err := vm.setFuncLength(fn.Ref(), float64(length)); err != nil {
 		return value.Undefined, err
 	}
 	empty := value.NewString(vm.anonName)
@@ -1813,15 +1814,16 @@ func (vm *VM) newAnonBoundFnLen(target value.Value, boundArgs []value.Value, len
 			return value.Undefined, err
 		}
 	}
-	if err := vm.defineOwnProp(fn.Ref(), vm.nameKeyRef(), empty, value.PropConfigurable); err != nil {
-		return value.Undefined, err
+	if vm.notCtorKey == 0 { // builtins not installed (bare VM): no non-constructor marker
+		if err := vm.setFuncLength(fn.Ref(), float64(length)); err != nil {
+			return value.Undefined, err
+		}
+		return fn, vm.defineOwnProp(fn.Ref(), vm.nameKeyRef(), empty, value.PropConfigurable)
 	}
-	if vm.notCtorKey == 0 { // builtins not installed (bare VM): skip the non-constructor marker
-		return fn, nil
-	}
-	// The private entry is the whole marker: fn's internal cell is a 24-byte TagBound, so FuncFlagsOff
-	// there is the next cell's header word.
-	return fn, vm.addPrivateBox(fn.Ref(), vm.notCtorKey, vm.notCtorBox)
+	keys := [...]uint32{vm.lengthKeyRef(), vm.nameKeyRef(), vm.notCtorKey}
+	vals := [...]value.Value{value.Number(float64(length)), empty, value.NewBox(vm.notCtorBox)}
+	flags := [...]uint32{value.PropConfigurable, value.PropConfigurable, value.PropPrivate | value.PropWritable}
+	return fn, vm.appendAll(fn.Ref(), keys[:], vals[:], flags[:])
 }
 
 // newAlreadyCalled builds the shared guard record an element function flips on first call: a value
