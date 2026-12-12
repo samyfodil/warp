@@ -824,3 +824,49 @@ func TestBindNested(t *testing.T) {
 		t.Fatalf("nested bound calls: %q", got)
 	}
 }
+
+// CopyDataProperties copies what { ...source } copies, from every kind of source: own enumerable
+// string and symbol keys in order, getters read, an own __proto__ kept as a key, a string's
+// characters, holes skipped, a proxy's traps, nothing from a primitive or a nullish value. No
+// setter on the target's prototypes runs.
+func TestCopyDataProperties(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	v := must(t)(r.RunString(`({
+		sources: [
+			Object.defineProperties({ a: 1, ["__proto__"]: 2, [Symbol.for("s")]: 3, 7: "seven" }, {
+				hidden: { value: 4, enumerable: false },
+				g: { get() { return "got"; }, enumerable: true },
+			}),
+			"hi", null, undefined, 42,
+			new Proxy({ p: 1, q: 2 }, { ownKeys: () => ["q", "p"], get: (t, k) => "trap " + String(k) }),
+			[5, , 6],
+		],
+		spread: (s) => ({ ...s }),
+		guarded: () => Object.create({ set a(v) { throw new Error("a setter ran"); } }),
+		shape: (o) => Reflect.ownKeys(o).map((k) => {
+			const d = Object.getOwnPropertyDescriptor(o, k);
+			return String(k) + "=" + String(d.value) + (d.writable && d.enumerable && d.configurable ? "" : "!");
+		}).join(),
+	})`))
+	sources, spread := must(t)(v.Get("sources")), must(t)(v.Get("spread"))
+	guarded, shape := must(t)(v.Get("guarded")), must(t)(v.Get("shape"))
+	n, err := sources.Length()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		src := must(t)(sources.GetIndex(i))
+		target := must(t)(guarded.Call(Value{}))
+		if err := target.CopyDataProperties(src); err != nil {
+			t.Fatalf("source %d: %v", i, err)
+		}
+		got := must(t)(shape.Call(Value{}, target)).String()
+		want := must(t)(shape.Call(Value{}, must(t)(spread.Call(Value{}, src)))).String()
+		if got != want {
+			t.Fatalf("source %d: copied %q, spread %q", i, got, want)
+		}
+	}
+	if err := must(t)(r.ToValue(1)).CopyDataProperties(must(t)(sources.GetIndex(0))); err == nil {
+		t.Fatal("a primitive target")
+	}
+}

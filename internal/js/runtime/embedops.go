@@ -170,6 +170,15 @@ type PropertyDescriptor struct {
 	HasValue, HasWritable, HasGet, HasSet, HasEnumerable, HasConfigurable bool
 }
 
+// CopyDataProperties is the abstract operation CopyDataProperties(target, source, « »), what
+// `{ ...source }` runs (opSpread), for an embedder.
+func (vm *VM) CopyDataProperties(target, source value.Value) error {
+	if !target.IsObjectLike() {
+		return vm.throwType("CopyDataProperties called on non-object")
+	}
+	return vm.opSpread(target, source, nil)
+}
+
 // DefineOwnProperty is Object.defineProperty(o, key, desc) (V8's Object::DefineProperty): a define
 // that fails throws V8's TypeError for why.
 func (vm *VM) DefineOwnProperty(o, key value.Value, d PropertyDescriptor) error {

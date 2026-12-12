@@ -786,6 +786,24 @@ func (v Value) DefineDataProperty(key any, val Value, writable, enumerable, conf
 	})
 }
 
+// CopyDataProperties copies source's own enumerable properties onto v as data properties, as
+// `{ ...source }` does (CopyDataProperties): getters on source run, setters on v's prototypes do
+// not. A string source gives its characters; any other primitive, and a nullish one, nothing.
+func (v Value) CopyDataProperties(source Value) error {
+	if v.r != nil && v.r.faultErr != nil {
+		return v.r.faultErr
+	}
+	if v.r == nil {
+		return ErrZeroValue
+	}
+	r := v.r
+	src, err := r.raw(source)
+	if err != nil {
+		return err
+	}
+	return r.opErr(func() error { return r.vm.CopyDataProperties(v.val(), src) })
+}
+
 // DefineAccessorProperty is Object.defineProperty(v, key, {get, set, enumerable, configurable}); an
 // undefined getter or setter is left out.
 func (v Value) DefineAccessorProperty(key any, getter, setter Value, enumerable, configurable bool) error {
