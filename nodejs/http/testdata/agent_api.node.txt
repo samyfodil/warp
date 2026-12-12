@@ -1,0 +1,147 @@
+exports Agent,globalAgent true true
+Agent Agent 1 length,name,prototype,defaultMaxSockets Infinity
+proto constructor,createConnection,getName,addRequest,createSocket,removeSocket,keepSocketAlive,reuseSocket,destroy
+  constructor function Agent 1 true false true
+  createConnection function connect 0 true true true
+  getName function getName 0 true true true
+  addRequest function addRequest 4 true true true
+  createSocket function createSocket 3 true true true
+  removeSocket function removeSocket 2 true true true
+  keepSocketAlive function keepSocketAlive 1 true true true
+  reuseSocket function reuseSocket 2 true true true
+  destroy function destroy 0 true true true
+chain true true true
+keys _events,_eventsCount,_maxListeners,defaultPort,protocol,options,requests,sockets,freeSockets,keepAliveMsecs,keepAlive,maxSockets,maxFreeSockets,scheduling,maxTotalSockets,totalSocketCount | shapeMode,kCapture
+values 80 http: false 1000 Infinity 256 lifo Infinity 0 {"noDelay":true,"path":null}
+options proto null null null null
+events free,newListener 1 1 true maybeEnableKeylog
+inspect Agent {   _events: [Object: null prototype],   _eventsCount: 2,   _maxListeners: undefined,   defaultPort: 80,   protocol: 'http:',   options: [Object: null prototype],   requests: [Object: null prototype] {},   sockets: [Object: null prototype] {},   freeSockets: [Object: null prototype] {},   keepAliveMsecs: 1000,   keepAlive: false,   maxSockets: Infinity,   maxFreeSockets: 256,   scheduling: 'lifo',   maxTotalSockets: Infinity,   totalSocketCount: 0,   [Symbol(shapeMode)]: false,   [Symbol(kCapture)]: false }
+plain call true false
+custom true 50 2 1 fifo 5 {"keepAlive":true,"keepAliveMsecs":50,"maxSockets":2,"maxFreeSockets":1,"scheduling":"fifo","maxTotalSockets":5,"timeout":100,"noDelay":false,"foo":1,"path":null}
+scheduling TypeError ERR_INVALID_ARG_VALUE The argument 'scheduling' must be one of: 'fifo', 'lifo'. Received 'x'
+maxTotalSockets 0 RangeError ERR_OUT_OF_RANGE The value of "maxTotalSockets" is out of range. It must be >= 1. Received 0
+maxTotalSockets str TypeError ERR_INVALID_ARG_TYPE The "maxTotalSockets" argument must be of type number. Received type string ('x')
+maxTotalSockets inf ok Infinity
+zero options ok Infinity
+global true lifo 5000 keepAlive,scheduling,timeout,noDelay,path
+subclass true 3 _events,_eventsCount,_maxListeners,defaultPort,protocol,options,requests,sockets,freeSockets,keepAliveMsecs,keepAlive,maxSockets,maxFreeSockets,scheduling,maxTotalSockets,totalSocketCount Sub
+https true https: 443 4 _events,_eventsCount,_maxListeners,defaultPort,protocol,options,requests,sockets,freeSockets,keepAliveMsecs,keepAlive,maxSockets,maxFreeSockets,scheduling,maxTotalSockets,totalSocketCount,maxCachedSessions,_sessionCache
+getName localhost:: localhost:: localhost::
+getName null TypeError undefined Cannot read properties of null (reading 'host')
+getName full h:80:l:4:/s
+getName family6 h:::6 h:: h::
+getName types 1:8:obj localhost::
+getName https h:1::::::::::::::::::::: localhost::::::::::::::::::::::
+first create(h:80 h:80: keepAlive=true delay=70 enc=null sn="abc") r1.onSocket(s1,undefined)
+  sockets{h:80:=1} free{} requests{} total=1 1 -
+ listeners free,close,timeout,agentRemove 1
+queued -
+  sockets{h:80:=1} free{} requests{h:80:=1} total=1 requestOptions,requestAsyncResource object
+  sockets{h:80:=1} free{} requests{h:80:=2} total=1
+hand over 1 r2.onSocket(s1,undefined)
+  sockets{h:80:=1} free{} requests{h:80:=1} total=1 requestOptions,requestAsyncResource
+hand over 2 r3.onSocket(ctx3)
+  sockets{h:80:=1} free{} requests{} total=1 requestOptions,requestAsyncResource
+kept s1.setKeepAlive(true,70) s1.unref s1.setTimeout(900)
+  sockets{} free{h:80:=1} requests{} total=1 null 1 3
+reused s1.ref r4.onSocket(s1,undefined)
+  sockets{h:80:=1} free{} requests{} total=1 true 0
+closed -
+  sockets{} free{} requests{} total=0
+ double close sockets{} free{} requests{} total=-1
+three create(x:1 x:1: keepAlive=true delay=1000 enc=null sn="x") r5.onSocket(s2,undefined) create(x:1 x:1: keepAlive=true delay=1000 enc=null sn="x") r6.onSocket(s3,undefined) create(x:1 x:1: keepAlive=true delay=1000 enc=null sn="x") r7.onSocket(s4,undefined)
+  sockets{x:1:=3} free{} requests{} total=3
+free three s2.setKeepAlive(true,1000) s2.unref s2.setTimeout(0) s3.destroy s4.destroy
+  sockets{x:1:=2} free{x:1:=1} requests{} total=3 2
+fifo reuse s2.ref r8.onSocket(s2,undefined)
+  sockets{x:1:=3} free{} requests{} total=3
+skip destroyed create(x:1 x:1: keepAlive=true delay=1000 enc=null sn="x") r9.onSocket(s5,undefined)
+  sockets{x:1:=4} free{} requests{} total=4
+destroy s3.destroy s4.destroy s2.destroy s5.destroy
+lifo two create(l:2 l:2: keepAlive=true delay=1000 enc=null sn="l") r10.onSocket(s6,undefined) create(l:2 l:2: keepAlive=true delay=1000 enc=null sn="l") r11.onSocket(s7,undefined)
+lifo free s6.setKeepAlive(true,1000) s6.unref s6.setTimeout(0) s7.setKeepAlive(true,1000) s7.unref s7.setTimeout(0)
+lifo reuse s7.ref r12.onSocket(s7,undefined)
+ lifo picks true true
+free timeout s6.destroy
+busy timeout -
+  sockets{l:2:=1} free{l:2:=1} requests{} total=2
+hint 1 new create(k:3 k:3: keepAlive=true delay=1000 enc=null sn="k") r13.onSocket(s8,undefined)
+hint 1 s8.setKeepAlive(true,1000) s8.unref s8.setTimeout(0) s8.destroy
+  sockets{k:3:=1} free{} requests{} total=1 0
+hint 2 new create(k:3 k:3: keepAlive=true delay=1000 enc=null sn="k") r14.onSocket(s9,undefined)
+hint 2 s9.setKeepAlive(true,1000) s9.unref s9.setTimeout(0)
+  sockets{k:3:=1} free{k:3:=1} requests{} total=2 0
+hint 0 new s9.ref r15.onSocket(s9,undefined)
+hint 0 s9.setKeepAlive(true,1000) s9.unref s9.destroy
+  sockets{k:3:=2} free{} requests{} total=2 0
+hint junk new create(k:3 k:3: keepAlive=true delay=1000 enc=null sn="k") r16.onSocket(s10,undefined)
+hint junk s10.setKeepAlive(true,1000) s10.unref s10.setTimeout(0)
+  sockets{k:3:=2} free{k:3:=1} requests{} total=3 0
+hint max new s10.ref r17.onSocket(s10,undefined)
+hint max s10.setKeepAlive(true,1000) s10.unref
+  sockets{k:3:=2} free{k:3:=1} requests{} total=3 0
+hint huge new s10.ref r18.onSocket(s10,undefined)
+hint huge s10.setKeepAlive(true,1000) s10.unref
+  sockets{k:3:=2} free{k:3:=1} requests{} total=3 0
+hint no new s10.ref r19.onSocket(s10,undefined)
+hint no s10.setKeepAlive(true,1000) s10.unref
+  sockets{k:3:=2} free{k:3:=1} requests{} total=3 0
+timeout agent new create(k:4 k:4: keepAlive=true delay=1000 enc=null sn="k") r20.onSocket(s11,undefined)
+timeout agent s11.setKeepAlive(true,1000) s11.unref s11.setTimeout(1000)
+  sockets{} free{k:4:=1} requests{} total=1 1000
+nokeep new create(n:5 n:5: keepAlive=false delay=undefined enc=null sn="n") r21.onSocket(s12,undefined)
+nokeep s12.destroy
+not writable s12.destroy
+no msg new create(n:6 n:6: keepAlive=true delay=1000 enc=null sn="n") r22.onSocket(s13,undefined)
+no message s13.destroy
+no keep alive s13.destroy
+free no socket TypeError undefined Cannot read properties of undefined (reading 'writable')
+two origins create(a:1 a:1: keepAlive=true delay=1000 enc=null sn="a") r23.onSocket(s14,undefined) create(b:2 b:2: keepAlive=true delay=1000 enc=null sn="b") r24.onSocket(s15,undefined)
+  sockets{a:1:=1,b:2:=1} free{} requests{} total=2
+origin freed -
+  sockets{b:2:=1} free{} requests{} total=1
+  sockets{b:2:=1,c:3:=1} free{} requests{} total=2
+agentRemove create(c:3 c:3: keepAlive=true delay=1000 enc=null sn="c") r25.onSocket(s16,undefined)
+  sockets{c:3:=1} free{} requests{} total=1 
+total create(a:1 a:1: keepAlive=undefined delay=undefined enc=null sn="a") r26.onSocket(s17,undefined)
+  sockets{a:1:=1,b:2:=0} free{} requests{b:2:=1} total=1
+total close create(b:2 b:2: keepAlive=undefined delay=undefined enc=null sn="b") r27.onSocket(s18,undefined)
+  sockets{b:2:=1} free{} requests{} total=1
+create error create(e:1 e:1: keepAlive=undefined delay=undefined enc=null sn="e") r28.onSocket(undefined,boom)
+  sockets{e:1:=0} free{} requests{} total=0
+async create create(e:2 e:2: keepAlive=undefined delay=undefined enc=null sn="e")
+  sockets{e:2:=0} free{} requests{} total=0
+async created r29.onSocket(s20,undefined)
+  sockets{e:2:=1} free{} requests{} total=1
+legacy create(legacy:8080 legacy:8080:1.2.3.4 keepAlive=undefined delay=undefined enc=null sn="legacy") r30.onSocket(s21,undefined)
+  sockets{legacy:8080:1.2.3.4=1} free{} requests{} total=1 legacy:8080:1.2.3.4
+socketPath create(undefined:undefined localhost:::/tmp/x keepAlive=undefined delay=undefined enc=null sn=undefined) r31.onSocket(s22,undefined)
+  sockets{legacy:8080:1.2.3.4=1,localhost:::/tmp/x=1} free{} requests{} total=2
+ servername plain create(snplain:1 snplain:1: keepAlive=undefined delay=undefined enc=null sn="abc") r32.onSocket(s23,undefined)
+ servername port create(snport:1 snport:1: keepAlive=undefined delay=undefined enc=null sn="abc") r33.onSocket(s24,undefined)
+ servername v6 create(snv6:1 snv6:1: keepAlive=undefined delay=undefined enc=null sn="") r34.onSocket(s25,undefined)
+ servername v6 open create(snv6 open:1 snv6 open:1: keepAlive=undefined delay=undefined enc=null sn="[::1") r35.onSocket(s26,undefined)
+ servername ip create(snip:1 snip:1: keepAlive=undefined delay=undefined enc=null sn="") r36.onSocket(s27,undefined)
+ servername empty create(snempty:1 snempty:1: keepAlive=undefined delay=undefined enc=null sn="snempty") r37.onSocket(s28,undefined)
+ servername v6 only create(snv6 only:1 snv6 only:1: keepAlive=undefined delay=undefined enc=null sn="") r38.onSocket(s29,undefined)
+host number TypeError ERR_INVALID_ARG_TYPE The "options.headers.host" property must be of type string. Received type number (1)
+given servername ok undefined
+  create(x:7 x:7: keepAlive=undefined delay=undefined enc=null sn="given") r40.onSocket(s30,undefined)
+empty servername ok undefined
+  create(x:8 x:8: keepAlive=undefined delay=undefined enc=null sn="") r41.onSocket(s31,undefined)
+ keylog listeners 0 shapeMode,kCapture,onkeylog
+ socket keylog 1
+  agent keylog line
+keylog late TypeError undefined sockets[i].on is not a function
+  0 shapeMode,kCapture,onkeylog 0
+ keylog installed 1
+destroy setup create(kl:1 kl:1: keepAlive=undefined delay=undefined enc=null sn="kl") r42.onSocket(s32,undefined) create(kl:2 kl:2: keepAlive=undefined delay=undefined enc=null sn="kl") r43.onSocket(s33,undefined) create(kl:3 kl:3: keepAlive=undefined delay=undefined enc=null sn="kl") r44.onSocket(s34,undefined) create(d:1 d:1: keepAlive=true delay=1000 enc=null sn="d") r45.onSocket(s35,undefined) create(d:2 d:2: keepAlive=true delay=1000 enc=null sn="d") r46.onSocket(s36,undefined) s35.setKeepAlive(true,1000) s35.unref s35.setTimeout(0)
+destroy all s35.destroy s36.destroy
+  sockets{d:2:=1} free{d:1:=1} requests{} total=2
+removeSocket bad TypeError undefined Cannot read properties of undefined (reading 'writable')
+keepSocketAlive bad TypeError undefined Cannot read properties of undefined (reading 'setKeepAlive')
+reuseSocket bad TypeError undefined Cannot set properties of undefined (setting 'reusedSocket')
+addRequest bad TypeError undefined Cannot read properties of undefined (reading 'getHeader')
+createSocket bad TypeError undefined cb is not a function
+bad create(x:undefined x:: keepAlive=true delay=1000 enc=null sn="x")
+total counts 0
