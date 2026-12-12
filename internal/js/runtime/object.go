@@ -754,10 +754,14 @@ func (vm *VM) setPropResult(objRef, keyRef uint32, v value.Value) (bool, error) 
 		vm.setEntryValue(objRef, eCell, eOff, v)
 		return true, nil
 	}
-	// Not own: an inherited accessor setter fires; an inherited non-writable data property blocks the
-	// write; otherwise the value shadows into a fresh own data property. A key the chain cache holds
-	// absent from the receiver's prototype on needs no walk, and a walk that finds it nowhere records
-	// that.
+	return vm.setInherited(objRef, keyRef, v)
+}
+
+// setInherited is setPropResult for a keyRef objRef (an ordinary object) has no own property by: an
+// inherited accessor setter fires; an inherited non-writable data property blocks the write;
+// otherwise the value shadows into a fresh own data property. A key the chain cache holds absent
+// from the receiver's prototype on needs no walk, and a walk that finds it nowhere records that.
+func (vm *VM) setInherited(objRef, keyRef uint32, v value.Value) (bool, error) {
 	proto := vm.readU32(objRef, value.ObjProtoOff)
 	if !vm.chainAbsent(proto, keyRef) {
 		p := proto

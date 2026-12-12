@@ -1,6 +1,9 @@
 package js
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // Fields reads and writes what GetInternalField and SetInternalField do, found once.
 func TestFieldsHandle(t *testing.T) {
@@ -133,6 +136,9 @@ func TestPropKeyCache(t *testing.T) {
 		frozen: Object.freeze({ x: 6 }),
 		setter: { log: [], set x(v) { this.log.push(v); }, get x() { return "getter"; } },
 		inherited: Object.create({ x: 7 }),
+		big: (() => { const o = {}; for (let i = 0; i < 9; i++) o["p" + i] = i; o.x = 16; return o; })(),
+		inheritedSetter: Object.create({ set x(v) { this.got = v; } }),
+		inheritedFrozen: Object.create(Object.freeze({ x: 18 })),
 	})`))
 	obj := func(name string) Value { return must(t)(v.Get(name)) }
 	read := func(o Value) string { return must(t)(o.GetProp(k)).String() }
@@ -190,6 +196,26 @@ func TestPropKeyCache(t *testing.T) {
 	}
 	if got := must(t)(r.RunString(`Object.getPrototypeOf(v.inherited).x`)).String(); got != "7" {
 		t.Fatalf("the prototype's x became %s", got)
+	}
+	big := obj("big")
+	for _, n := range []int{17, 19} {
+		if err := big.SetProp(k, must(t)(r.ToValue(n))); err != nil || read(big) != fmt.Sprint(n) {
+			t.Fatalf("a write to a property past the direct entries: %v %s", err, read(big))
+		}
+	}
+	if got := must(t)(r.RunString(`Object.keys(v.big).join() + " " + v.big.p8`)).String(); got != "p0,p1,p2,p3,p4,p5,p6,p7,p8,x 8" {
+		t.Fatalf("after writes past the direct entries: %s", got)
+	}
+	is := obj("inheritedSetter")
+	if err := is.SetProp(k, must(t)(r.ToValue(20))); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`Object.hasOwn(v.inheritedSetter, "x") + " " + v.inheritedSetter.got`)).String(); got != "false 20" {
+		t.Fatalf("an inherited setter: %s", got)
+	}
+	ifr := obj("inheritedFrozen")
+	if err := ifr.SetProp(k, must(t)(r.ToValue(21))); err == nil || read(ifr) != "18" {
+		t.Fatalf("a strict write over an inherited read-only property: %v %s", err, read(ifr))
 	}
 }
 
