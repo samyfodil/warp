@@ -643,8 +643,8 @@ func (st *Stream) Shutdown(req js.Value) (int, error) {
 	st.shutdown = &request{wrap: w, untrack: st.Loop.TrackRequestWrap(w)}
 	st.Activate()
 	if len(st.writes) == 0 {
-		// libuv shuts down from the poll phase, never inside the call.
-		st.Handle.Post(func(*js.Runtime) error {
+		// uv_shutdown feeds the watcher: the shutdown is the pending phase's, never inside the call.
+		st.Handle.Feed(func(*js.Runtime) error {
 			if st.shutdown == nil || len(st.writes) > 0 {
 				return nil
 			}
@@ -665,7 +665,7 @@ func (st *Stream) ShutdownGo(done func(status int) error) {
 	st.shutdown = &request{done: done}
 	st.Activate()
 	if len(st.writes) == 0 {
-		st.Handle.Post(func(*js.Runtime) error {
+		st.Handle.Feed(func(*js.Runtime) error {
 			if st.shutdown == nil || len(st.writes) > 0 {
 				return nil
 			}

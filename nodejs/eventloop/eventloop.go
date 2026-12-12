@@ -93,6 +93,7 @@ type EventLoop struct {
 	nativeImmediates []func() error
 	io               *poller        // the descriptors IOWatchers wait on (io.go)
 	closing          []func() error // close callbacks, run in the closing phase (uv__run_closing_handles)
+	feeds            []func() error // libuv's pending queue (uv__io_feed), run by runFeeds
 	async            *asyncHooks    // Environment::AsyncHooks, made with internalBinding('async_wrap')
 	collected        js.Value       // the FinalizationRegistry behind OnCollect, and its register
 	collectRegister  js.Value
@@ -461,6 +462,30 @@ func (h *Handle) Post(fn func(*js.Runtime) error) bool {
 	return true
 }
 
+// Feed runs fn on the loop in its pending phase, as libuv's uv__io_feed queues a watcher's
+// callback (uv_shutdown with nothing left to write): after the poll phase's callbacks and before
+// the check phase, or at the start of the next iteration; a checkpoint follows it. It must be called
+// on the loop.
+func (h *Handle) Feed(fn func(*js.Runtime) error) {
+	loop := h.loop
+	loop.feeds = append(loop.feeds, func() error {
+		return loop.inFrame(h.frame, func() error { return fn(loop.vm) })
+	})
+}
+
+// runFeeds is uv__run_pending: the callbacks fed so far, each a callback of its own.
+func (loop *EventLoop) runFeeds() {
+	cbs := loop.feeds
+	loop.feeds = nil
+	for k, fn := range cbs {
+		if loop.stopping() {
+			loop.feeds = append(cbs[k:], loop.feeds...)
+			return
+		}
+		loop.afterCallback(fn(), true)
+	}
+}
+
 // PostCallback is Post with fn in a callback scope (CallbackScope), as a native completion that
 // calls into JS itself is in node.
 func (h *Handle) PostCallback(fn func(*js.Runtime) error) bool {
@@ -742,7 +767,7 @@ func (loop *EventLoop) setStopped() {
 
 // refs is what keeps the loop alive: refed timers and immediates, requests in flight.
 func (loop *EventLoop) refs() int {
-	n := loop.pendingAsync + loop.handleRefs + len(loop.closing)
+	n := loop.pendingAsync + loop.handleRefs + len(loop.closing) + len(loop.feeds)
 	for _, t := range loop.uvTimers {
 		if t.refed {
 			n++
@@ -770,7 +795,8 @@ func (loop *EventLoop) updateTime() time.Duration {
 	return since
 }
 
-// run is uv_run(UV_RUN_DEFAULT): timers, then (poll, check, timers) while the loop is alive.
+// run is uv_run(UV_RUN_DEFAULT): timers, then (pending, poll, check, closing, timers) while the
+// loop is alive.
 func (loop *EventLoop) run(inBackground bool) {
 	if inBackground {
 		loop.background++
@@ -787,6 +813,10 @@ func (loop *EventLoop) run(inBackground bool) {
 	loop.updateTime()
 	loop.runTimers()
 	for loop.alive() && !loop.stopping() {
+		loop.runFeeds()
+		if loop.stopping() {
+			return
+		}
 		loop.loopCount++
 		loop.poll()
 		if loop.stopping() {
@@ -884,12 +914,16 @@ func (loop *EventLoop) poll() {
 	}
 	loop.updateTime() // uv__io_poll updates the loop time once the wait returns
 	loop.events += int64(loop.runPending(false))
+	// uv_run runs what the poll phase fed (write and shutdown callbacks) up to eight times.
+	for i := 0; i < 8 && len(loop.feeds) > 0 && !loop.stopping(); i++ {
+		loop.runFeeds()
+	}
 }
 
 // pollTimeout is uv__backend_timeout: no wait when an immediate is due or the loop is stopping,
 // until the next timer's expiry when there is one, else until something arrives (negative).
 func (loop *EventLoop) pollTimeout() (time.Duration, bool) {
-	if loop.stopping() || loop.immediateIdle || len(loop.closing) > 0 || !loop.alive() {
+	if loop.stopping() || loop.immediateIdle || len(loop.closing) > 0 || len(loop.feeds) > 0 || !loop.alive() {
 		return 0, false
 	}
 	next := loop.nextTimer()
