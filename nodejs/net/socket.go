@@ -701,9 +701,17 @@ func (m *socketMod) init(this, options js.Value) error {
 	if err != nil || !bl.ToBoolean() {
 		return err
 	}
+	if err := m.checkBlockList(bl); err != nil {
+		return err
+	}
+	return this.SetProp(m.k.blockList, bl)
+}
+
+// checkBlockList throws unless bl is a net.BlockList (options.blockList).
+func (m *socketMod) checkBlockList(bl js.Value) error {
 	if !m.isBlockList.IsFunction() {
 		// net.js loads BlockList when it is first wanted.
-		blocklist, err := builtin.Require(r, "internal/blocklist")
+		blocklist, err := builtin.Require(m.r, "internal/blocklist")
 		if err != nil {
 			return err
 		}
@@ -721,7 +729,7 @@ func (m *socketMod) init(this, options js.Value) error {
 	} else if !is.ToBoolean() {
 		return m.throw(m.errInvalidArgType, m.str("options.blockList"), m.str("net.BlockList"), bl)
 	}
-	return this.SetProp(m.k.blockList, bl)
+	return nil
 }
 
 // checkOptions is the constructor's checks of options: object modes refused, keepAliveInitialDelay

@@ -39,6 +39,15 @@ func TestSocketDebug(t *testing.T) {
 	nodetest.Check(t, "testdata/socket_debug.js", nil)
 }
 
+// net.Server's surface: the prototype, the constructor's own properties and option checks, listen's
+// forms and errors, close, getConnections, the options accepted sockets get, maxConnections and
+// blockList drops, abort signals, Symbol.asyncDispose and captureRejections.
+//
+// Ablate: give the 'drop' event's data object a prototype (it prints [object Object], not null).
+func TestServerAPI(t *testing.T) {
+	nodetest.Check(t, "testdata/server_api.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
+}
+
 // Closed connections are collected once JS drops them: their wrappers hold themselves only weakly.
 func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil) }
 

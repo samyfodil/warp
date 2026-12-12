@@ -374,16 +374,25 @@ func (t *conn) fdClose(fd int) {
 	}
 }
 
+// onConnection calls the handle's onconnection; net's own (internal/net/server) is called in Go.
 func (t *conn) onConnection(status int, client js.Value) error {
-	cb, err := t.Object().Get("onconnection")
+	srv, _ := t.R.Data(serverKey{}).(*serverMod)
+	var cb js.Value
+	var err error
+	if srv != nil {
+		cb, err = t.Object().GetProp(srv.k.onconnection)
+	} else {
+		cb, err = t.Object().Get("onconnection")
+	}
 	if err != nil {
 		return err
 	}
 	if !cb.IsFunction() {
 		return nil
 	}
-	sv, err := t.R.ToValue(status)
-	if err != nil {
+	sv := t.R.Number(float64(status))
+	if srv != nil && cb.StrictEquals(srv.onconnection.V) {
+		_, err = t.Loop.MakeCallbackDirect(t.Wrap, t.Object(), cb, srv.onconnection.Fn, sv, client)
 		return err
 	}
 	_, err = t.Loop.MakeCallback(t.Wrap, t.Object(), cb, sv, client)

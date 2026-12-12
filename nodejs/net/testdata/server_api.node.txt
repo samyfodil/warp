@@ -1,0 +1,74 @@
+constructor fn "Server" 2 false true true 
+_listen2 fn "setupListenHandle" 6 true true true 
+listen fn "" 0 true true true 
+listening get "get" 0 true true undefined 
+address fn "" 0 true true true 
+getConnections fn "" 1 true true true 
+close fn "" 1 true true true 
+_emitCloseIfDrained fn "" 0 true true true 
+_setupWorker fn "" 1 true true true 
+ref fn "" 0 true true true 
+unref fn "" 0 true true true 
+Symbol(Symbol.asyncDispose) fn "" 0 true true true 
+Symbol(nodejs.rejection) fn "" 3 true true true 
+ctor Server 2 true true length,name,prototype
+helpers createServerHandle 5 normalizeArgs 1 createServer 2
+own _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=false pauseOnConnect=false noDelay=false keepAlive=false keepAliveInitialDelay=0 highWaterMark=65536 Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1
+call true 1 true
+both 1
+opts {"allowHalfOpen":"y","pauseOnConnect":1,"noDelay":1,"keepAlive":"x","keepAliveInitialDelay":2500,"highWaterMark":10} ok undefined _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=y pauseOnConnect=true noDelay=true keepAlive=true keepAliveInitialDelay=2 highWaterMark=10 Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1 {"allowHalfOpen":"y","pauseOnConnect":1,"noDelay":1,"keepAlive":"x","keepAliveInitialDelay":2500,"highWaterMark":10}
+opts {"keepAliveInitialDelay":-1} ok undefined _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=false pauseOnConnect=false noDelay=false keepAlive=false keepAliveInitialDelay=0 highWaterMark=65536 Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1 {"keepAliveInitialDelay":-1}
+opts {"highWaterMark":-1} ok undefined _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=false pauseOnConnect=false noDelay=false keepAlive=false keepAliveInitialDelay=0 highWaterMark=65536 Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1 {"highWaterMark":-1}
+opts {"keepAliveInitialDelay":"x"} TypeError ERR_INVALID_ARG_TYPE The "options.keepAliveInitialDelay" property must be of type number. Received type string ('x')  {"keepAliveInitialDelay":"x"}
+opts {"highWaterMark":"1"} TypeError ERR_INVALID_ARG_TYPE The "options.highWaterMark" property must be of type number. Received type string ('1')  {"highWaterMark":"1"}
+opts {"blockList":{}} TypeError ERR_INVALID_ARG_TYPE The "options.blockList" property must be an net.BlockList. Received an instance of Object  {"blockList":{}}
+opts {"blockList":{}} ok undefined _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=false pauseOnConnect=false noDelay=false keepAlive=false keepAliveInitialDelay=0 highWaterMark=65536 blockList=object Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1 {"blockList":{}}
+opts null ok undefined _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=false pauseOnConnect=false noDelay=false keepAlive=false keepAliveInitialDelay=0 highWaterMark=65536 Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1 null
+opts undefined ok undefined _events=object _eventsCount=0 _maxListeners=undefined _connections=0 _handle=null _usingWorkers=false _workers=object _unref=false _listeningId=1 allowHalfOpen=false pauseOnConnect=false noDelay=false keepAlive=false keepAliveInitialDelay=0 highWaterMark=65536 Symbol(shapeMode)=false Symbol(kCapture)=false Symbol(async_id_symbol)=-1 undefined
+bad "x" TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type string ('x')
+bad 1 TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (1)
+bad true TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type boolean (true)
+normalize [{},null] [{"port":80,"host":"h"},null] [{"path":"/p"},null] [{"port":"80"},null] [{"port":1},null] true Symbol(normalizedArgs)
+before false null undefined
+port host true 127.0.0.1 IPv4 number 4:127.0.0.1:PORT object true
+again Error ERR_SERVER_ALREADY_LISTEN Listen method has been called more than once without closing.
+closed false null null
+form [{"port":0,"host":"127.0.0.1"}] 127.0.0.1 IPv4 number
+form [{"port":0,"host":"localhost"}] 127.0.0.1 IPv4 number
+form ["0","127.0.0.1",5] 127.0.0.1 IPv4 number
+form [0,"127.0.0.1",5] 127.0.0.1 IPv4 number
+form [{"port":0,"host":"127.0.0.1","backlog":3,"exclusive":true}] 127.0.0.1 IPv4 number
+form [{"port":0,"host":"127.0.0.1","ipv6Only":false}] 127.0.0.1 IPv4 number
+pipe true true true
+pipe modes 777
+listen err [-1] RangeError ERR_SOCKET_BAD_PORT options.port should be >= 0 and < 65536. Received type number (-1). false
+listen err [65536] RangeError ERR_SOCKET_BAD_PORT options.port should be >= 0 and < 65536. Received type number (65536). false
+listen err [{}] TypeError ERR_INVALID_ARG_VALUE The argument 'options' must have the property "port" or "path". Received {} false
+listen err [{"host":"h"}] TypeError ERR_INVALID_ARG_VALUE The argument 'options' must have the property "port" or "path". Received { host: 'h' } false
+listen err [{"port":true}] TypeError ERR_INVALID_ARG_VALUE The argument 'options' is invalid. Received { port: true } false
+listen err [{"port":{}}] TypeError ERR_INVALID_ARG_VALUE The argument 'options' is invalid. Received { port: {} } false
+listen err [{"path":"\u0000abstract","readableAll":true}] TypeError ERR_INVALID_ARG_VALUE The argument 'options' can not set readableAll or writableAllt to true when path is abstract unix socket. Received { path: '\x00abstract', readableAll: true } false
+listen err [{"path":1}] TypeError ERR_INVALID_ARG_VALUE The argument 'options' is invalid. Received { path: 1 } false
+in use EADDRINUSE listen 127.0.0.1 true false
+handle true true
+close not running ERR_SERVER_NOT_RUNNING Server is not running.
+close again ok object
+getConnections returns true
+getConnections null 0
+getConnections no cb TypeError ERR_INVALID_ARG_TYPE The "callback" argument must be of type function. Received undefined
+ref unref true true true false
+accepted true true false 1024 1024 true true 3 true true 1
+count 1
+after close 0
+maxConnections 127.0.0.1 IPv4 127.0.0.1 IPv4 number number null 0
+blockList 0 0
+aborted close false
+pre-aborted listening false
+pre-aborted close
+bad signal TypeError ERR_INVALID_ARG_TYPE The "options.signal" property must be an instance of AbortSignal. Received type string ('x')
+dispose idle undefined
+dispose true undefined false
+sock error rejected
+captureRejections 0
+server error direct
+done

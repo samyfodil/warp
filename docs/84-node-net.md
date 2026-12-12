@@ -45,7 +45,10 @@ many times per operation is. So:
 3. Socket in Go (constructor, methods, getters, the read and write paths); net.js keeps Server and
    connect and takes Socket from Go (internal/net/socket). Done. A request's completion reaches a Go
    oncomplete (onWriteComplete, afterShutdown) directly (streambase.DirectOncomplete).
-4. Server in Go.
+4. Server in Go (internal/net/server): the class, listen and its handle, close, getConnections,
+   the cluster paths, and onconnection, which a listening handle's accept calls directly (conn.go)
+   unless JS replaced it. net.js keeps createServer and connect, and takes Server, normalizeArgs,
+   checkBindError and createServerHandle from Go. Done.
 5. connect: lookup, internalConnect, family autoselection, abort signals.
 6. The module itself; net.js deleted.
 7. tty's ReadStream/WriteStream and child stdio as node's Sockets; stream_handle.js and stdio.js
