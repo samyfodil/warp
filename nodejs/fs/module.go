@@ -19,12 +19,14 @@ package fs
 
 import (
 	"embed"
+	"io"
 	iofs "io/fs"
 	"path/filepath"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventloop"
 	_ "github.com/samyfodil/warp/nodejs/events" // FileHandle extends EventEmitter
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
@@ -49,6 +51,12 @@ type apiKey struct{}
 type binding struct {
 	r  *js.Runtime
 	st *nodehost.State // the host, the descriptors and the working directory
+	// redirect is where the embedder took fd 1 and 2 (eventloop.Redirect), nil for one it did not.
+	redirect [3]io.Writer
+}
+
+func newBinding(r *js.Runtime) *binding {
+	return &binding{r: r, st: nodehost.Of(r), redirect: [3]io.Writer{nil, eventloop.Redirect(r, 1), eventloop.Redirect(r, 2)}}
 }
 
 // An op is one binding function. prep runs on the JS goroutine: it reads the call's arguments
@@ -87,7 +95,7 @@ func (b *binding) toJS(res any) (js.Value, error) {
 }
 
 func Require(r *js.Runtime, module js.Value) error {
-	a := &api{r: r, b: &binding{r: r, st: nodehost.Of(r)}}
+	a := &api{r: r, b: newBinding(r)}
 	return a.build(module)
 }
 
@@ -142,7 +150,7 @@ func fsBinding(r *js.Runtime) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	b := &binding{r: r, st: nodehost.Of(r)}
+	b := newBinding(r)
 	err = goutil.SetScopedFunc(r, o, "writeBuffer", func(call js.FunctionCall) (js.Value, error) {
 		fd, err := call.Argument(0).ToInteger()
 		if err != nil {

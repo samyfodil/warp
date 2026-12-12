@@ -306,6 +306,28 @@ func (loop *EventLoop) Stdout() io.Writer { return loop.stdout }
 // Stderr is the writer WithStderr set.
 func (loop *EventLoop) Stderr() io.Writer { return loop.stderr }
 
+// Redirect is where the embedder took fd 1 or 2 (WithStdout, WithStderr), nil for an fd it did not
+// take: what the program writes to the fd goes there, which is no descriptor of the process's.
+func Redirect(r *js.Runtime, fd int) io.Writer {
+	loop := Get(r)
+	if loop == nil {
+		return nil
+	}
+	var w io.Writer
+	switch fd {
+	case 1:
+		w = loop.stdout
+	case 2:
+		w = loop.stderr
+	default:
+		return nil
+	}
+	if f, ok := w.(*os.File); ok && (f == os.Stdout || f == os.Stderr) {
+		return nil
+	}
+	return w
+}
+
 // ExitCode is the exit code node would exit with now: process.exitCode, or what process.exit() or a
 // fatal exception set (1 for the latter unless an 'exit' listener changed process.exitCode), 0 when
 // nothing did.

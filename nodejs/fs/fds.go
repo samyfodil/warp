@@ -49,6 +49,9 @@ func (b *binding) readFD(fd int, p []byte, pos int64) (int, error) {
 // O_APPEND descriptor is the OS's pwrite(2), which appends on Linux and writes at pos on macOS; a
 // host file without a descriptor appends.
 func (b *binding) writeFD(fd int, p []byte, pos int64) (int, error) {
+	if w := b.redirected(fd); w != nil {
+		return w.Write(p)
+	}
 	d, err := b.st.Get(fd)
 	if err != nil {
 		return 0, err
@@ -67,7 +70,19 @@ func (b *binding) writeFD(fd int, p []byte, pos int64) (int, error) {
 	return d.File.Write(p)
 }
 
+// redirected is where the embedder took fd 1 or 2, nil otherwise: a write to it goes there.
+func (b *binding) redirected(fd int) io.Writer {
+	if fd == 1 || fd == 2 {
+		return b.redirect[fd]
+	}
+	return nil
+}
+
 func (b *binding) writeAllFD(fd int, p []byte) error {
+	if w := b.redirected(fd); w != nil {
+		_, err := w.Write(p)
+		return err
+	}
 	d, err := b.st.Get(fd)
 	if err != nil {
 		return err
