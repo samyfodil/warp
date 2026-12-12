@@ -151,6 +151,19 @@ type state struct {
 	asyncProto      js.Value // AsyncWrap.prototype
 	handleProto     js.Value // HandleWrap.prototype
 	binding         js.Value
+	// directs are the request oncomplete functions whose Go bodies a completion calls directly.
+	directs []goutil.HostFn
+}
+
+// DirectOncomplete has a request's completion call h's Go body directly when the request's
+// oncomplete is still h.V (stream_base_commons' onWriteComplete, net's afterShutdown).
+func DirectOncomplete(r *js.Runtime, h goutil.HostFn) error {
+	s, err := getState(r)
+	if err != nil {
+		return err
+	}
+	s.directs = append(s.directs, h)
+	return nil
 }
 
 type stateKey struct{}
@@ -635,11 +648,16 @@ func (st *Common) complete(req *request, status int) error {
 	if err != nil {
 		return err
 	}
-	if c := commonsOf(st.R); c != nil && oncomplete.StrictEquals(c.onWriteComplete) {
-		_, err = st.Loop.MakeCallbackDirect(req.wrap, obj, oncomplete, c.onWriteCompleteJS, sv, st.Object(), js.Value{})
-	} else {
-		_, err = st.Loop.MakeCallback(req.wrap, obj, oncomplete, sv, st.Object(), js.Value{})
+	var body js.Func
+	if s, _ := getState(st.R); s != nil {
+		for _, h := range s.directs {
+			if oncomplete.StrictEquals(h.V) {
+				body = h.Fn
+				break
+			}
+		}
 	}
+	_, err = st.Loop.MakeCallbackDirect(req.wrap, obj, oncomplete, body, sv, st.Object(), js.Value{})
 	if err := st.Loop.EmitDestroy(req.wrap.ID); err != nil {
 		return err
 	}

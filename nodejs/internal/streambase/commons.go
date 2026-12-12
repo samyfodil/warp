@@ -2,9 +2,11 @@ package streambase
 
 import (
 	"encoding/binary"
+	"errors"
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
+	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -32,6 +34,8 @@ type commons struct {
 
 	// pending is the read streambase hands onStreamRead's Go body (EmitToJS).
 	pending pendingRead
+
+	pub Commons
 }
 
 type pendingRead struct {
@@ -81,6 +85,38 @@ func commonsOf(r *js.Runtime) *commons {
 	return c
 }
 
+// Commons is internal/stream_base_commons for Go code (net's Socket): its symbols and functions,
+// and its writes as Go calls.
+type Commons struct {
+	KHandle, KUpdateTimer, KAfterAsyncWrite, KBuffer, KBufferCb, KBufferGen js.Value
+	OnStreamRead, SetStreamTimeout                                          js.Value
+	c                                                                       *commons
+}
+
+// CommonsOf is the Runtime's Commons, loading internal/stream_base_commons if it has not loaded.
+func CommonsOf(r *js.Runtime) (*Commons, error) {
+	c := commonsOf(r)
+	if c == nil {
+		if _, err := builtin.Require(r, "internal/stream_base_commons"); err != nil {
+			return nil, err
+		}
+		if c = commonsOf(r); c == nil {
+			return nil, errors.New("streambase: internal/stream_base_commons did not load")
+		}
+	}
+	return &c.pub, nil
+}
+
+// WriteGeneric is writeGeneric(self, data, encoding, cb).
+func (x *Commons) WriteGeneric(self, data, encoding, cb js.Value) (Written, error) {
+	return x.c.writeGenericGo(self, data, encoding, cb)
+}
+
+// WritevGeneric is writevGeneric(self, data, cb).
+func (x *Commons) WritevGeneric(self, data, cb js.Value) (Written, error) {
+	return x.c.writevGenericGo(self, data, cb)
+}
+
 func loadCommons(r *js.Runtime, module js.Value) error {
 	s, err := getState(r)
 	if err != nil {
@@ -88,6 +124,9 @@ func loadCommons(r *js.Runtime, module js.Value) error {
 	}
 	c := &commons{r: r, s: s, dbg: builtin.Debuglog(r, "stream")}
 	if err := c.init(); err != nil {
+		return err
+	}
+	if err := DirectOncomplete(r, goutil.HostFn{V: c.onWriteComplete, Fn: c.onWriteCompleteJS}); err != nil {
 		return err
 	}
 	exports, err := r.NewObject()
@@ -114,6 +153,11 @@ func loadCommons(r *js.Runtime, module js.Value) error {
 		if err := exports.Set(e.name, e.v); err != nil {
 			return err
 		}
+	}
+	c.pub = Commons{
+		KHandle: c.kHandle, KUpdateTimer: c.kUpdateTimer, KAfterAsyncWrite: c.kAfterAsyncWrite,
+		KBuffer: c.kBuffer, KBufferCb: c.kBufferCb, KBufferGen: c.kBufferGen,
+		OnStreamRead: c.onStreamRead, SetStreamTimeout: c.setStreamTimeout, c: c,
 	}
 	r.SetData(commonsKey{}, c)
 	return module.Set("exports", exports)
@@ -355,124 +399,141 @@ func (c *commons) handleWriteReq(req, handle, data, encoding js.Value) (js.Value
 }
 
 // afterWriteDispatched is node's afterWriteDispatched.
-func (c *commons) afterWriteDispatched(req, code, cb js.Value) error {
+func (c *commons) afterWriteDispatched(req, code, cb js.Value) (Written, error) {
 	r := c.r
-	async := c.s.getState(r, kLastWriteWasAsync) != 0
-	if err := req.SetProp(c.k.bytes, r.Number(float64(c.s.getState(r, kBytesWritten)))); err != nil {
-		return err
+	w := Written{Req: req, Async: c.s.getState(r, kLastWriteWasAsync) != 0, Bytes: c.s.getState(r, kBytesWritten)}
+	if err := req.SetProp(c.k.bytes, r.Number(float64(w.Bytes))); err != nil {
+		return w, err
 	}
-	if err := req.SetProp(c.k.async, r.Bool(async)); err != nil {
-		return err
+	if err := req.SetProp(c.k.async, r.Bool(w.Async)); err != nil {
+		return w, err
 	}
 	if !isZero(code) {
 		original, err := req.GetProp(c.k.error)
 		if err != nil {
-			return err
+			return w, err
 		}
 		e, err := c.errno(code, "write", original)
 		if err != nil {
-			return err
+			return w, err
 		}
 		_, err = cb.Call(js.Value{}, e)
-		return err
+		return w, err
 	}
-	if async {
-		return nil
+	if w.Async {
+		return w, nil
 	}
 	callback, err := req.GetProp(c.k.callback)
 	if err != nil || !callback.IsFunction() {
-		return err
+		return w, err
 	}
 	_, err = callback.Call(req)
-	return err
+	return w, err
+}
+
+// Written is the request a write made, with its async and bytes as afterWriteDispatched set them.
+type Written struct {
+	Req   js.Value
+	Async bool
+	Bytes int32
 }
 
 func (c *commons) writeGenericJS(call js.FunctionCall) (js.Value, error) {
-	self, data, encoding, cb := call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3)
+	w, err := c.writeGenericGo(call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3))
+	return w.Req, err
+}
+
+// writeGenericGo is node's writeGeneric(self, data, encoding, cb).
+func (c *commons) writeGenericGo(self, data, encoding, cb js.Value) (Written, error) {
 	handle, err := self.GetKey(c.kHandle)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	req, err := c.createWriteWrap(handle, cb)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	code, err := c.handleWriteReq(req, handle, data, encoding)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
-	return req, c.afterWriteDispatched(req, code, cb)
+	return c.afterWriteDispatched(req, code, cb)
 }
 
 func (c *commons) writevGenericJS(call js.FunctionCall) (js.Value, error) {
+	w, err := c.writevGenericGo(call.Argument(0), call.Argument(1), call.Argument(2))
+	return w.Req, err
+}
+
+// writevGenericGo is node's writevGeneric(self, data, cb).
+func (c *commons) writevGenericGo(self, data, cb js.Value) (Written, error) {
 	r := c.r
-	self, data, cb := call.Argument(0), call.Argument(1), call.Argument(2)
 	handle, err := self.GetKey(c.kHandle)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	req, err := c.createWriteWrap(handle, cb)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	allBuffers, err := data.GetProp(c.k.allBs)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	n, err := data.Length()
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	chunks := data
 	if allBuffers.ToBoolean() {
 		for i := int64(0); i < n; i++ {
 			entry, err := data.GetIndex(i)
 			if err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 			chunk, err := entry.GetProp(c.k.chunk)
 			if err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 			if err := data.SetIndex(i, chunk); err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 		}
 	} else {
 		if chunks, err = r.NewArrayLength(float64(2 * n)); err != nil {
-			return js.Value{}, err
+			return Written{}, err
 		}
 		for i := int64(0); i < n; i++ {
 			entry, err := data.GetIndex(i)
 			if err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 			chunk, err := entry.GetProp(c.k.chunk)
 			if err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 			encoding, err := entry.GetProp(c.k.encoding)
 			if err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 			if err := chunks.SetIndex(2*i, chunk); err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 			if err := chunks.SetIndex(2*i+1, encoding); err != nil {
-				return js.Value{}, err
+				return Written{}, err
 			}
 		}
 	}
 	code, err := invoke(handle, c.k.writev, req, chunks, allBuffers)
 	if err != nil {
-		return js.Value{}, err
+		return Written{}, err
 	}
 	if isZero(code) {
 		if err := req.SetProp(c.k.chunks, chunks); err != nil {
-			return js.Value{}, err
+			return Written{}, err
 		}
 	}
-	return req, c.afterWriteDispatched(req, code, cb)
+	return c.afterWriteDispatched(req, code, cb)
 }
 
 // onWriteCompleteJS is node's onWriteComplete(status), this the write request.
