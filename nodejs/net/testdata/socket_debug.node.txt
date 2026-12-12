@@ -1,0 +1,17 @@
+listen | setupListenHandle 127.0.0.1 0 4 false undefined / setupListenHandle: create a handle / bind to 127.0.0.1
+connect | createConnection [
+  { port: PORT, host: '127.0.0.1' },
+  null,
+  [Symbol(normalizedArgs)]: true
+] / pipe false undefined
+connected | connect: attempting to connect to 127.0.0.1:PORT (addressType: 4) / onconnection / _read - n 65536 isConnecting? false hasHandle? true / Socket._handle.readStart / afterConnect / _read - n 65536 isConnecting? false hasHandle? true / Socket._handle.readStart
+echo | _read - n 65536 isConnecting? false hasHandle? true / _read - n 65536 isConnecting? false hasHandle? true
+timeout | _onTimeout
+closed | _final: not ended, call shutdown() / afterShutdown destroyed=false / _final: not ended, call shutdown() / afterShutdown destroyed=false / destroy / close / close handle / has server / SERVER _emitCloseIfDrained / SERVER handle? true   connections? 0 / emit close / destroy / close / close handle / emit close
+destroy | createConnection [
+  { port: PORT, host: '127.0.0.1' },
+  null,
+  [Symbol(normalizedArgs)]: true
+] / pipe false undefined / connect: attempting to connect to 127.0.0.1:PORT (addressType: 4) / onconnection / _read - n 65536 isConnecting? false hasHandle? true / Socket._handle.readStart / afterConnect / _read - n 65536 isConnecting? false hasHandle? true / Socket._handle.readStart / destroy / close / close handle / emit close / _final: not ended, call shutdown() / afterShutdown destroyed=false / destroy / close / close handle / has server / SERVER _emitCloseIfDrained / SERVER handle? true   connections? 0 / emit close
+reset fresh | destroy / close / SERVER: emit close
+server close | SERVER _emitCloseIfDrained / SERVER: emit close

@@ -37,11 +37,14 @@ many times per operation is. So:
 
 ## Steps (each: narrow tests + fixtures recorded from node 23.11.1, Next smoke, Mac A/B)
 
-1. builtin.Debuglog; the stream package's debug lines.
+1. builtin.Debuglog; the stream package's debug lines. Done.
 2. internal/stream_base_commons in Go (internal/streambase), for its JS users (tls, heap_utils) and
-   for Go.
+   for Go. Done. Its fixture found two gaps under it, fixed on their own: a stream's shutdown ran a
+   loop iteration late (libuv runs it from the pending queue, before the check phase), and reads
+   into net's onread buffer took more than the buffer holds.
 3. Socket in Go (constructor, methods, getters, the read and write paths); net.js keeps Server and
-   connect and takes Socket from Go.
+   connect and takes Socket from Go (internal/net/socket). Done. A request's completion reaches a Go
+   oncomplete (onWriteComplete, afterShutdown) directly (streambase.DirectOncomplete).
 4. Server in Go.
 5. connect: lookup, internalConnect, family autoselection, abort signals.
 6. The module itself; net.js deleted.

@@ -20,6 +20,25 @@ func TestTCP(t *testing.T) { nodetest.Check(t, "testdata/tcp.js", nil) }
 // Ablate: drop the callback afterWriteDispatched calls for a write done at once (the cb lines go).
 func TestSocketIO(t *testing.T) { nodetest.Check(t, "testdata/socket_io.js", nil) }
 
+// net.Socket (Go, internal/net/socket): the prototype's keys, names, lengths and descriptors, the
+// constructor's own properties and option checks, and the state getters through connecting, open,
+// half-closed and closed; end and writes while connecting, destroySoon, resetAndDestroy, destroy, a
+// refused connect and abort signals.
+//
+// Ablate: drop bufferSize's handle check (the fresh socket's bufferSize becomes 0, not undefined).
+func TestSocketAPI(t *testing.T) {
+	nodetest.Check(t, "testdata/socket_api.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
+}
+
+// With NODE_DEBUG=net, the debug lines of a socket's life (connect, reads, timeout, end, destroy),
+// the Socket's among the Server's, in node's order.
+//
+// Ablate: drop _final's "call shutdown()" line (the closed and destroy lines lose it).
+func TestSocketDebug(t *testing.T) {
+	t.Setenv("NODE_DEBUG", "net")
+	nodetest.Check(t, "testdata/socket_debug.js", nil)
+}
+
 // Closed connections are collected once JS drops them: their wrappers hold themselves only weakly.
 func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil) }
 

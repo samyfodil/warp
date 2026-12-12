@@ -1,0 +1,104 @@
+constructor fn "Socket" 1 false true true 
+_unrefTimer fn "_unrefTimer" 0 true true true 
+_final fn "" 1 true true true 
+setTimeout fn "setStreamTimeout" 2 true true true 
+_onTimeout fn "" 0 true true true 
+setNoDelay fn "" 1 true true true 
+setKeepAlive fn "" 2 true true true 
+address fn "" 0 true true true 
+_connecting get "get" 0 false false undefined 
+pending get "get" 0 false true undefined 
+readyState get "get" 0 false false undefined 
+bufferSize get "get" 0 false false undefined 
+_read fn "" 1 true true true 
+end fn "" 3 true true true 
+resetAndDestroy fn "" 0 true true true 
+pause fn "" 0 true true true 
+resume fn "" 0 true true true 
+read fn "" 1 true true true 
+destroySoon fn "" 0 true true true 
+_destroy fn "" 2 true true true 
+_reset fn "" 0 true true true 
+_getpeername fn "" 0 true true true 
+bytesRead get "bytesRead" 0 true false undefined 
+remoteAddress get "remoteAddress" 0 true false undefined 
+remoteFamily get "remoteFamily" 0 true false undefined 
+remotePort get "remotePort" 0 true false undefined 
+_getsockname fn "" 0 true true true 
+localAddress get "localAddress" 0 true false undefined 
+localPort get "localPort" 0 true false undefined 
+localFamily get "localFamily" 0 true false undefined 
+_writeGeneric fn "" 4 true true true 
+_writev fn "" 2 true true true 
+_write fn "" 3 true true true 
+_bytesDispatched get "_bytesDispatched" 0 true false undefined 
+bytesWritten get "bytesWritten" 0 true false undefined 
+connect fn "" 0 true true true 
+ref fn "" 0 true true true 
+unref fn "" 0 true true true 
+_handle get "get" 0 false false undefined set
+Symbol(kUpdateTimer) get "get" 0 false false undefined 
+Symbol(kAfterAsyncWrite) fn "" 0 true true true 
+Symbol(kReinitializeHandle) fn "reinitializeHandle" 1 true true true 
+ctor Socket 1 true true true length,name,prototype
+own connecting,_hadError,_parent,_host,_closeAfterHandlingError,_events,_readableState,_writableState,allowHalfOpen,_maxListeners,_eventsCount,_sockname,_pendingData,_pendingEncoding,server,_server
+own syms async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+fresh open true false false undefined 0 0 null {} undefined undefined undefined undefined false true true null null null "" 1
+set before connect true true true async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=true kSetKeepAlive=true kSetKeepAliveInitialDelay=3 kBytesRead=0 kBytesWritten=0
+set falsy true true async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+call true true async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=true kSetKeepAlive=true kSetKeepAliveInitialDelay=2 kBytesRead=0 kBytesWritten=0
+opts {"objectMode":true} TypeError ERR_INVALID_ARG_VALUE The property 'options.objectMode' is not supported. Received true {"objectMode":true} 
+opts {"readableObjectMode":1} TypeError ERR_INVALID_ARG_VALUE The property 'options.readableObjectMode' is not supported. Received 1 {"readableObjectMode":1} 
+opts {"writableObjectMode":true} TypeError ERR_INVALID_ARG_VALUE The property 'options.writableObjectMode' is not supported. Received true {"writableObjectMode":true} 
+opts {"objectMode":false,"readableObjectMode":0} ok {"objectMode":false,"readableObjectMode":0} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts {"keepAliveInitialDelay":"x"} TypeError ERR_INVALID_ARG_TYPE The "options.keepAliveInitialDelay" property must be of type number. Received type string ('x') {"keepAliveInitialDelay":"x"} 
+opts {"keepAliveInitialDelay":-5} ok {"keepAliveInitialDelay":0} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts {"keepAliveInitialDelay":null} ok {"keepAliveInitialDelay":null} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts {"blockList":{}} TypeError ERR_INVALID_ARG_TYPE The "options.blockList" property must be an net.BlockList. Received an instance of Object {"blockList":{}} 
+opts {"blockList":{}} ok {"blockList":{}} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts {"signal":"x"} TypeError ERR_INVALID_ARG_TYPE The "signal" argument must be an instance of AbortSignal. Received type string ('x') {"signal":"x"} 
+opts {"onread":{"buffer":1}} ok {"onread":{"buffer":1}} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts {"readable":false} ok {"readable":false} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts {"pauseOnCreate":true} ok {"pauseOnCreate":true} async_id_symbol=-1 kHandle=null lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=false kSetKeepAlive=false kSetKeepAliveInitialDelay=0 kBytesRead=0 kBytesWritten=0
+opts number RangeError ERR_OUT_OF_RANGE The value of "fd" is out of range. It must be an integer. Received NaN
+fd file TypeError ERR_INVALID_FD_TYPE Unsupported fd type: FILE
+fd number TypeError ERR_INVALID_FD_TYPE Unsupported fd type: FILE
+reset fresh ok
+reset fresh error ERR_SOCKET_CLOSED Socket is closed
+reset fresh close undefined closed true
+before open true false
+connecting opening true true true undefined {} object
+early write true 5 5 5 "early" utf8
+second write 9 9 string utf8
+connected open false false 127.0.0.1 IPv4 true number 127.0.0.1 IPv4 address,family,port null 0
+peer true true 1 open 127.0.0.1 true true
+set after connect true true async_id_symbol=id kHandle=object lastWriteQueueSize=0 timeout=null kBuffer=null kBufferCb=null kBufferGen=null shapeMode=true kCapture=false kSetNoDelay=true kSetKeepAlive=true kSetKeepAliveInitialDelay=1 kBytesRead=0 kBytesWritten=0
+client data hello 5 9
+timeout open false
+ended readOnly false true 12 0
+finish readOnly
+end closed
+close false closed true null 5 12 127.0.0.1 true undefined {}
+server | end "early+bufbye" writeOnly / close false closed 12 5
+write after close false
+write cb EPIPE
+quick end opening true true
+quick | end "quick" writeOnly / close false closed 5 0
+destroySoon readOnly false false
+soon | end "soon" writeOnly / close false closed 4 0
+reset true true
+reset close false closed
+reset | error ECONNRESET / close true closed 0 0
+destroyed true closed true false
+destroy error boom
+destroy close true
+destroy | end "" writeOnly / close false closed 0 0
+refused error ECONNREFUSED connect 127.0.0.1 true
+refused write cb ERR_SOCKET_CLOSED_BEFORE_CONNECTION
+refused close true closed true false
+abort error AbortError ABORT_ERR
+abort close true true
+aborted error AbortError ABORT_ERR
+aborted close undefined true
+abort | 
+done
