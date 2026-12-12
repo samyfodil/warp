@@ -1,0 +1,135 @@
+OutgoingMessage constructor fn "OutgoingMessage" 1 false true true 
+OutgoingMessage errored get "get" 0 false false undefined 
+OutgoingMessage closed get "get" 0 false false undefined 
+OutgoingMessage writableFinished get "get" 0 false false undefined 
+OutgoingMessage writableObjectMode get "get" 0 false false undefined 
+OutgoingMessage writableLength get "get" 0 false false undefined 
+OutgoingMessage writableHighWaterMark get "get" 0 false false undefined 
+OutgoingMessage writableCorked get "get" 0 false false undefined 
+OutgoingMessage _headers get "deprecated" 0 false false undefined set
+OutgoingMessage connection get "get" 0 false false undefined set
+OutgoingMessage socket get "get" 0 false false undefined set
+OutgoingMessage _headerNames get "deprecated" 0 false false undefined set
+OutgoingMessage _renderHeaders fn "_renderHeaders" 0 true true true 
+OutgoingMessage cork fn "" 0 true true true 
+OutgoingMessage uncork fn "" 0 true true true 
+OutgoingMessage setTimeout fn "setTimeout" 2 true true true 
+OutgoingMessage destroy fn "destroy" 1 true true true 
+OutgoingMessage _send fn "_send" 4 true true true 
+OutgoingMessage _writeRaw fn "_writeRaw" 4 true true true 
+OutgoingMessage _storeHeader fn "_storeHeader" 2 true true true 
+OutgoingMessage setHeader fn "setHeader" 2 true true true 
+OutgoingMessage setHeaders fn "setHeaders" 1 true true true 
+OutgoingMessage appendHeader fn "appendHeader" 2 true true true 
+OutgoingMessage getHeader fn "getHeader" 1 true true true 
+OutgoingMessage getHeaderNames fn "getHeaderNames" 0 true true true 
+OutgoingMessage getRawHeaderNames fn "getRawHeaderNames" 0 true true true 
+OutgoingMessage getHeaders fn "getHeaders" 0 true true true 
+OutgoingMessage hasHeader fn "hasHeader" 1 true true true 
+OutgoingMessage removeHeader fn "removeHeader" 1 true true true 
+OutgoingMessage _implicitHeader fn "_implicitHeader" 0 true true true 
+OutgoingMessage headersSent get "get" 0 true true undefined 
+OutgoingMessage writableEnded get "get" 0 false false undefined 
+OutgoingMessage writableNeedDrain get "get" 0 false false undefined 
+OutgoingMessage write fn "write" 3 true true true 
+OutgoingMessage addTrailers fn "addTrailers" 1 true true true 
+OutgoingMessage end fn "end" 3 true true true 
+OutgoingMessage _finish fn "_finish" 0 true true true 
+OutgoingMessage _flush fn "_flush" 0 true true true 
+OutgoingMessage _flushOutput fn "_flushOutput" 1 true true true 
+OutgoingMessage flushHeaders fn "flushHeaders" 0 true true true 
+OutgoingMessage pipe fn "pipe" 0 true true true 
+OutgoingMessage Symbol(nodejs.rejection) fn "" 2 true true true 
+ctor OutgoingMessage 1 length,name,prototype
+ServerResponse constructor fn "ServerResponse" 2 false true true 
+ServerResponse _finish fn "_finish" 0 true true true 
+ServerResponse statusCode number undefined undefined true true true 
+ServerResponse statusMessage undefined undefined undefined true true true 
+ServerResponse assignSocket fn "assignSocket" 1 true true true 
+ServerResponse detachSocket fn "detachSocket" 1 true true true 
+ServerResponse writeContinue fn "writeContinue" 1 true true true 
+ServerResponse writeProcessing fn "writeProcessing" 1 true true true 
+ServerResponse writeEarlyHints fn "writeEarlyHints" 2 true true true 
+ServerResponse _implicitHeader fn "_implicitHeader" 0 true true true 
+ServerResponse writeHead fn "writeHead" 3 true true true 
+ServerResponse writeHeader fn "writeHead" 3 true true true 
+ctor ServerResponse 2 length,name,prototype
+chain true true
+own _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue,_maxRequestsPerSocket
+own syms shapeMode=false kCapture=false kBytesWritten=0 kNeedDrain=false corked=0 kChunkedBuffer=[] kChunkedLength=0 kSocket=object kOutHeaders=null errored=null kHighWaterMark=65536 kRejectNonStandardBodyWrites=false kUniqueHeaders=null
+fresh 200 undefined false true false false false 0 65536 0 false false false false null true false false true true true true null false
+set ok object ok object ok object ok object
+get 42 ["a","b"] undefined true false
+getHeaders null {"x-num":42,"x-arr":["a","b"],"set-cookie":["c=1","d=2"],"x-lower":"l"}
+names ["x-num","x-arr","set-cookie","x-lower"] ["X-Num","X-Arr","Set-Cookie","x-lower"]
+append ok object ok object ["l","m"] ["p","q"]
+removed false ["x-arr","set-cookie","x-lower","x-new"]
+setHeaders {"x-arr":["a","b"],"set-cookie":["e=5"],"x-lower":["l","m"],"x-new":["p","q"],"x-from-headers":"1","x-from-map":"m","x-num-map":7}
+errors TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token [""] TypeError ERR_HTTP_INVALID_HEADER_VALUE Invalid value "undefined" for header "X" TypeError ERR_INVALID_CHAR Invalid character in header content ["X"] TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) TypeError ERR_INVALID_ARG_TYPE The "name" argument must be of type string. Received type number (1) TypeError ERR_INVALID_ARG_TYPE The "headers" argument must be an instance of Headers or Map. Received type string ('s') TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] ok object
+_headers {"x-arr":["a","b"],"set-cookie":["e=5"],"x-lower":["l","m"],"x-new":["p","q"],"x-from-headers":"1","x-from-map":"m","x-num-map":7,"x":"okÿ"} {"x-arr":"X-Arr","set-cookie":"set-cookie","x-lower":"x-lower","x-new":"X-New","x-from-headers":"x-from-headers","x-from-map":"X-From-Map","x-num-map":"X-Num-Map","x":"X"}
+after writeHead 201 Made true "HTTP/1.1 201 Made\r\nX-Arr: a\r\nX-Arr: b\r\nset-cookie: e=5\r\nx-lower: l\r\nx-lower: m\r\nX-New: p\r\nX-New: q\r\nx-from-headers: 1\r\nX-From-Map: m\r\nX-Num-Map: 7\r\nX: okÿ\r\nX-Head: h\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n"
+sent errors Error ERR_HTTP_HEADERS_SENT Cannot set headers after they are sent to the client Error ERR_HTTP_HEADERS_SENT Cannot remove headers after they are sent to the client Error ERR_HTTP_HEADERS_SENT Cannot write headers after they are sent to the client Error ERR_HTTP_HEADERS_SENT Cannot append headers after they are sent to the client
+headers api "HTTP/1.1 201 Made\r\nX-Arr: a\r\nX-Arr: b\r\nset-cookie: e=5\r\nx-lower: l\r\nx-lower: m\r\nX-New: p\r\nX-New: q\r\nx-from-headers: 1\r\nX-From-Map: m\r\nX-Num-Map: 7\r\nX: okÿ\r\nX-Head: h\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+writeHead obj result ok object 200 "OK"
+writeHead obj "HTTP/1.1 200 OK\r\nX-Pre: p\r\nContent-Type: text/plain\r\nX-Multi: 1\r\nX-Multi: 2\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\n\r\n"
+writeHead reason result ok object 404 "Gone Fishing"
+writeHead reason "HTTP/1.1 404 Gone Fishing\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\n\r\n"
+writeHead pairs result TypeError ERR_INVALID_ARG_VALUE The argument 'headers' is invalid. Received [ [ 'A', '1' ], [ 'B', '2' ], [ 'A', '3' ] ] 200 "OK"
+writeHead pairs "HTTP/1.1 200 OK\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbody"
+writeHead flat result ok object 200 "OK"
+writeHead flat "HTTP/1.1 200 OK\r\nX-Pre: p\r\nA: 1\r\nA: 3\r\nB: 2\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\n\r\n"
+writeHead odd flat result TypeError ERR_INVALID_ARG_VALUE The argument 'headers' is invalid. Received [ 'A', '1', 'B' ] 200 "OK"
+writeHead odd flat "HTTP/1.1 200 OK\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbody"
+writeHead bad code result RangeError ERR_HTTP_INVALID_STATUS_CODE Invalid status code: 99 200 undefined
+writeHead bad code "HTTP/1.1 200 OK\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbody"
+writeHead big code result RangeError ERR_HTTP_INVALID_STATUS_CODE Invalid status code: 1000 200 undefined
+writeHead big code "HTTP/1.1 200 OK\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbody"
+writeHead float code result ok object 200 "OK"
+writeHead float code "HTTP/1.1 200 OK\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\n\r\n"
+writeHead bad reason result TypeError ERR_INVALID_CHAR Invalid character in statusMessage 200 "bad\nreason"
+writeHead bad reason "HTTP/1.1 200 OK\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbody"
+writeHead unknown code result ok object 599 "unknown"
+writeHead unknown code "HTTP/1.1 599 unknown\r\nX-Pre: p\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\n\r\n"
+write true true true true 127
+ended true true true
+write cb
+end cb true
+chunked "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\none,\r\n4\r\ntwo,\r\n1\r\n3\r\n0\r\nX-Trailer: done\r\n\r\n"
+trailers ok undefined TypeError ERR_INVALID_HTTP_TOKEN Trailer name must be a valid HTTP token ["bad name"] TypeError ERR_INVALID_CHAR Invalid character in trailer content ["X-T"]
+trailer without chunked "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nDate: DATE\r\nConnection: close\r\n\r\nok"
+content-length "HTTP/1.1 200 OK\r\nContent-Length: 6\r\nDate: DATE\r\nConnection: close\r\n\r\nabcdef"
+end only "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 8\r\n\r\nbuffered"
+latin1 end "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\ncafé"
+utf8 length "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 9\r\n\r\ncafÃ© â"
+head write true false
+head "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\n\r\n"
+204 write ok true false
+204 "HTTP/1.1 204 No Content\r\nDate: DATE\r\nConnection: close\r\n\r\n"
+304 "HTTP/1.1 304 Not Modified\r\nETag: \"e\"\r\nDate: DATE\r\nConnection: close\r\n\r\n"
+http 1.0 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\n\r\nab"
+http 1.0 keep-alive "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\n\r\nka"
+ka true false
+keep-alive "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nContent-Length: 4\r\n\r\nka11"
+connection close set "HTTP/1.1 200 OK\r\nConnection: close\r\nDate: DATE\r\nContent-Length: 7\r\n\r\nclosing"
+no date "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+date set "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+processing cb
+hints cb
+informational "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 102 Processing\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload, </b.js>; rel=preload\r\nx-hint: h\r\n\r\nHTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 11\r\n\r\nafter hints"
+flushed true "HTTP/1.1 200 OK\r\nX-F: f\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n"
+flushHeaders "HTTP/1.1 200 OK\r\nX-F: f\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nlater\r\n0\r\n\r\n"
+strict ok true
+strict end Error ERR_HTTP_CONTENT_LENGTH_MISMATCH Response body's content-length of 10 byte(s) does not match the content-length of 3 byte(s) set in header
+strict length ""
+end twice ok object
+events prefinish, finish, end cb, write cb ERR_STREAM_WRITE_AFTER_END, error ERR_STREAM_WRITE_AFTER_END, close
+after end "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 4\r\n\r\ndone"
+corked 1 110
+uncorked 0
+cork "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n1\r\nb\r\n0\r\n\r\n"
+destroyed true false true
+destroy ""
+statusMessage set "HTTP/1.1 418 Short And Stout\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+outgoing own _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData
+outgoing syms shapeMode=false kCapture=false kBytesWritten=0 kNeedDrain=false corked=0 kChunkedBuffer=[] kChunkedLength=0 kSocket=null kOutHeaders=null errored=null kHighWaterMark=65536 kRejectNonStandardBodyWrites=false
+outgoing {"a":"1"} false Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented Error ERR_STREAM_CANNOT_PIPE Cannot pipe, not readable

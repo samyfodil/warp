@@ -1,0 +1,48 @@
+constructor fn "IncomingMessage" 1 false true true 
+connection get "get" 0 false false undefined set
+headers get "get" 0 false false undefined set
+headersDistinct get "get" 0 false false undefined set
+trailers get "get" 0 false false undefined set
+trailersDistinct get "get" 0 false false undefined set
+setTimeout fn "setTimeout" 2 true true true 
+_read fn "_read" 1 true true true 
+_destroy fn "_destroy" 2 true true true 
+_addHeaderLines fn "_addHeaderLines" 2 true true true 
+_addHeaderLine fn "_addHeaderLine" 3 true true true 
+_addHeaderLineDistinct fn "_addHeaderLineDistinct" 3 true true true 
+_dump fn "_dump" 0 true true true 
+ctor IncomingMessage 1 true true length,name,prototype
+own _events,_readableState,_maxListeners,socket,httpVersionMajor,httpVersionMinor,httpVersion,complete,rawHeaders,rawTrailers,joinDuplicateHeaders,aborted,upgrade,url,method,statusCode,statusMessage,client,_consuming,_dumped
+own syms shapeMode=true kCapture=false kHeaders=object kHeadersCount=40 kTrailers=null kTrailersCount=0
+line GET /a/b?x=1&y=%20 1.1 1 1 false false false true null null true true false false 65536 null
+raw ["Host","one","Host","two","X-Dup","1","x-dup","2","Set-Cookie","a=1","set-cookie","b=2","Cookie","c=1","Cookie","d=2","Accept","text/html","Accept","text/plain","Content-Type","a","Content-Type","b","Authorization","x","Authorization","y","X-MiXeD-Case","v","X-Empty","","X-Spaces","padded","User-Agent","ua","Content-Length","5","Connection","close"] []
+headers {"host":"one","x-dup":"1, 2","set-cookie":["a=1","b=2"],"cookie":"c=1; d=2","accept":"text/html, text/plain","content-type":"a","authorization":"x","x-mixed-case":"v","x-empty":"","x-spaces":"padded","user-agent":"ua","content-length":"5","connection":"close"}
+distinct {"host":["one","two"],"x-dup":["1","2"],"set-cookie":["a=1","b=2"],"cookie":["c=1","d=2"],"accept":["text/html","text/plain"],"content-type":["a","b"],"authorization":["x","y"],"x-mixed-case":["v"],"x-empty":[""],"x-spaces":["padded"],"user-agent":["ua"],"content-length":["5"],"connection":["close"]}
+own syms after shapeMode=true kCapture=false kHeaders=object kHeadersCount=40 kTrailers=null kTrailersCount=0 kHeadersDistinct=object
+trailers {} {}
+headers set {"replaced":"yes"} false
+connection set conn conn
+data "hello"
+end true true
+response 1 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok"
+chunked "hello world" true
+trailers ["X-T","1","x-t","2","Set-Cookie","t"] {"x-t":"1, 2","set-cookie":["t"]} {"x-t":["1","2"],"set-cookie":["t"]}
+own syms trailers shapeMode=true kCapture=false kHeaders=object kHeadersCount=8 kTrailers=object kTrailersCount=6 kTrailersDistinct=object
+response 2 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+method HEAD /h 1.0 m false
+response HEAD /h HTTP/1.0 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\n\r\n"
+method OPTIONS * 1.1 m false
+response OPTIONS * HTTP/1.1 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+method DELETE http://ex.com/p?q 1.1 m false
+response DELETE http://ex.com/p?q HTTP/1.1 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+method PATCH /p 1.1 m false
+response PATCH /p HTTP/1.1 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+method PURGE /x 1.1 m false
+response PURGE /x HTTP/1.1 "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+dumped false null 0
+finish true true 0
+close true true 0
+response dump "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 5\r\n\r\nearly"
+limited ["Host","a","Host","b","X","1","X","2","Connection","close"] {"host":"a, b","x":"1"} true
+limited response "HTTP/1.1 200 OK\r\nDate: DATE\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+aborting data 3, aborted, res close false, error ECONNRESET aborted, close true false true

@@ -14,3 +14,11 @@ func TestHTTP(t *testing.T) { nodetest.Check(t, "testdata/http.js", nil) }
 
 // A server's finished requests are collected: sockets, parsers, messages and the gzip streams.
 func TestHTTPCollected(t *testing.T) { nodetest.Check(t, "testdata/httpgc.js", nil) }
+
+// IncomingMessage on a server: the prototype, a request's own properties, the header views and
+// node's joining rules, the limits, a chunked body's trailers, an unread body dumped, an abort.
+func TestIncomingAPI(t *testing.T) { nodetest.Check(t, "testdata/incoming_api.js", nil) }
+
+// ServerResponse and OutgoingMessage: the prototypes, the header API and its errors, writeHead's
+// forms, and the bytes each kind of response puts on the wire.
+func TestOutgoingAPI(t *testing.T) { nodetest.Check(t, "testdata/outgoing_api.js", nil) }
