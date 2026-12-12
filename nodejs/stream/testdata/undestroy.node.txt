@@ -1,0 +1,37 @@
+readable error r boom
+readable destroyed r constructed=true closed=true closeEmitted=true destroyed=true errored=Error(r boom) errorEmitted=true reading=true ended=false endEmitted=false objectMode=false emitClose=true autoDestroy=true sync=false length=2
+readable destroyed w undefined
+readable destroyed stream true false undefined false undefined undefined true Error(r boom)
+readable undestroyed r constructed=true closed=false closeEmitted=false destroyed=false errored=null errorEmitted=false reading=false ended=false endEmitted=false objectMode=false emitClose=true autoDestroy=true sync=false length=2
+readable undestroyed w undefined
+readable undestroyed stream false true undefined false undefined undefined false null
+readable data bc
+readable data x
+readable end
+writable destroyed r undefined
+writable destroyed w constructed=true destroyed=true closed=true closeEmitted=true errored=null errorEmitted=false finalCalled=true prefinished=true ended=true ending=true finished=true writable=undefined objectMode=false emitClose=true autoDestroy=true length=0
+writable destroyed stream true undefined false undefined true true true null
+writable undestroyed r undefined
+writable undestroyed w constructed=true destroyed=false closed=false closeEmitted=false errored=null errorEmitted=false finalCalled=false prefinished=false ended=false ending=false finished=false writable=undefined objectMode=false emitClose=true autoDestroy=true length=0
+writable undestroyed stream false undefined true undefined false false false null
+writable again a,b,c
+writable ended again r undefined
+writable ended again w constructed=true destroyed=false closed=false closeEmitted=false errored=null errorEmitted=false finalCalled=true prefinished=true ended=true ending=true finished=true writable=undefined objectMode=false emitClose=true autoDestroy=true length=0
+writable ended again stream false undefined false undefined true true false null
+a error a boom
+readable false r constructed=true closed=false closeEmitted=false destroyed=false errored=null errorEmitted=false reading=false ended=true endEmitted=true objectMode=false emitClose=true autoDestroy=true sync=true length=0
+readable false w constructed=true destroyed=false closed=false closeEmitted=false errored=null errorEmitted=false finalCalled=false prefinished=false ended=false ending=false finished=false writable=undefined objectMode=false emitClose=true autoDestroy=true length=0
+readable false stream false false true true false false false null
+writable false r constructed=true closed=false closeEmitted=false destroyed=false errored=null errorEmitted=false reading=false ended=false endEmitted=false objectMode=false emitClose=true autoDestroy=true sync=true length=0
+writable false w constructed=true destroyed=false closed=false closeEmitted=false errored=null errorEmitted=false finalCalled=false prefinished=false ended=true ending=true finished=true writable=false objectMode=false emitClose=true autoDestroy=true length=0
+writable false stream false true false false true true false null
+fresh r constructed=true closed=false closeEmitted=false destroyed=false errored=null errorEmitted=false reading=false ended=false endEmitted=false objectMode=false emitClose=true autoDestroy=true sync=true length=0
+fresh w constructed=true destroyed=false closed=false closeEmitted=false errored=null errorEmitted=false finalCalled=false prefinished=false ended=false ending=false finished=false writable=undefined objectMode=false emitClose=true autoDestroy=true length=0
+fresh stream false true true false false false false null
+twice r constructed=true closed=false closeEmitted=false destroyed=false errored=null errorEmitted=false reading=false ended=false endEmitted=false objectMode=false emitClose=true autoDestroy=true sync=true length=0
+twice w constructed=true destroyed=false closed=false closeEmitted=false errored=null errorEmitted=false finalCalled=false prefinished=false ended=false ending=false finished=false writable=undefined objectMode=false emitClose=true autoDestroy=true length=0
+twice stream false true true false false false false null
+plain {"_readableState":{"readable":false,"closed":false,"extra":1,"constructed":true,"closeEmitted":false,"destroyed":false,"errored":null,"errorEmitted":false,"reading":false,"ended":true,"endEmitted":true},"_writableState":{"writable":false,"destroyed":false,"constructed":true,"closed":false,"closeEmitted":false,"errored":null,"errorEmitted":false,"finalCalled":false,"prefinished":false,"ended":true,"ending":true,"finished":true}}
+half {"_readableState":null,"_writableState":{"writable":true,"constructed":true,"destroyed":false,"closed":false,"closeEmitted":false,"errored":null,"errorEmitted":false,"finalCalled":false,"prefinished":false,"ended":false,"ending":false,"finished":false}}
+same function true true
+all done

@@ -302,17 +302,35 @@ func (d *destroyMod) undestroy(c js.FunctionCall) (js.Value, error) {
 		v, e := s.Get(side)
 		return v.IsBool() && !v.ToBoolean(), e
 	}
+	// A state made here takes the writes as its accessors do, in its bits; errored = null clears the
+	// bit that says it holds one.
+	reset := func(s js.Value, gone bool, clear, ended int64) {
+		b, _ := stateBits(s)
+		b = b&^(clear|ended) | kConstructed
+		if gone {
+			b |= ended
+		}
+		setStateBits(s, b)
+	}
+	const cleared = kClosed | kCloseEmitted | kDestroyed | kErrored | kErrorEmitted
 	if r.ToBoolean() {
 		gone, e := sideFalse(r, "readable")
 		if e != nil {
 			return js.Value{}, e
 		}
-		if e := set(r, "constructed", true, "closed", false, "closeEmitted", false, "destroyed", false, "errored", nil,
-			"errorEmitted", false, "reading", false, "ended", gone, "endEmitted", gone); e != nil {
+		if _, ok := stateBits(r); ok {
+			reset(r, gone, cleared|rReading, rEnded|rEndEmitted)
+		} else if e := set(r, "constructed", true, "closed", false, "closeEmitted", false, "destroyed", false,
+			"errored", nil, "errorEmitted", false, "reading", false, "ended", gone, "endEmitted", gone); e != nil {
 			return js.Value{}, e
 		}
 	}
 	if w.ToBoolean() {
+		if b, ok := stateBits(w); ok {
+			reset(w, b&(wHasWritable|wWritable) == wHasWritable, cleared|wFinalCalled|wPrefinished,
+				wEnded|wEnding|wFinished)
+			return js.Value{}, nil
+		}
 		gone, e := sideFalse(w, "writable")
 		if e != nil {
 			return js.Value{}, e

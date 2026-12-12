@@ -24,6 +24,12 @@ func TestReadableState(t *testing.T) { nodetest.Check(t, "testdata/readable_stat
 func TestWritableState(t *testing.T) { nodetest.Check(t, "testdata/writable_state.js", nil) }
 func TestDuplexState(t *testing.T)   { nodetest.Check(t, "testdata/duplex_state.js", nil) }
 
+// _undestroy on readable, writable and one-sided duplex streams, before and after a destroy, and on
+// plain-object states.
+//
+// Ablate: leave reading set when undestroy resets a readable state (the undestroyed readable reads).
+func TestUndestroy(t *testing.T) { nodetest.Check(t, "testdata/undestroy.js", nil) }
+
 // write/end/finish, drain, cork/writev, decodeStrings, object mode, final/construct, write after
 // end, _write errors, destroy, and the writable* properties.
 func TestWritable(t *testing.T) { nodetest.Check(t, "testdata/writable.js", nil) }
