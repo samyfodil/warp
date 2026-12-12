@@ -119,7 +119,8 @@ async function run() {
   }, { server: { allowHalfOpen: true } });
 
   // setTimeout: fires once idle, its callback a 'timeout' listener; 0 turns it off; a bad callback
-  // and a bad duration throw.
+  // and a bad duration throw. A bad callback throws after its timer is armed, as node's does: the
+  // last setTimeout(0) clears it, or a slow close sees a second 'timeout'.
   await pair((c, s) => {
     s.resume();
     s.on('end', () => s.end());
@@ -131,6 +132,7 @@ async function run() {
       for (const [ms, cb] of [[10, 'nope'], [-1, undefined], ['x', undefined]]) {
         try { c.setTimeout(ms, cb); } catch (e) { log('setTimeout throws', e.code); }
       }
+      c.setTimeout(0);
       c.end();
     });
   });
