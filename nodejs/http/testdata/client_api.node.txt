@@ -1,0 +1,101 @@
+class ClientRequest 3 true true
+prototype _finish,_implicitHeader,abort,destroy,onSocket,_deferToConnect,setTimeout,setNoDelay,setSocketKeepAlive,clearTimeout
+  _finish _finish 0 true
+  _implicitHeader _implicitHeader 0 true
+  abort abort 0 true
+  destroy destroy 1 true
+  onSocket onSocket 2 true
+  _deferToConnect _deferToConnect 2 true
+  setTimeout setTimeout 2 true
+  setNoDelay setNoDelay 1 true
+  setSocketKeepAlive setSocketKeepAlive 2 true
+  clearTimeout clearTimeout 1 true
+agent TypeError ERR_INVALID_ARG_TYPE The "options.agent" property must be one of Agent-like Object, undefined, or false. Received an instance of Object
+path TypeError ERR_UNESCAPED_CHARACTERS Request path contains unescaped characters
+protocol TypeError ERR_INVALID_PROTOCOL Protocol "https:" not supported. Expected "http:"
+method type TypeError ERR_INVALID_ARG_TYPE The "options.method" property must be of type string. Received type number (1)
+method token TypeError ERR_INVALID_HTTP_TOKEN Method must be a valid HTTP token ["GE T"]
+hostname TypeError ERR_INVALID_ARG_TYPE The "options.hostname" property must be of type string or one of undefined or null. Received type number (1)
+host TypeError ERR_INVALID_ARG_TYPE The "options.host" property must be of type string or one of undefined or null. Received an instance of Object
+maxHeaderSize RangeError ERR_OUT_OF_RANGE The value of "maxHeaderSize" is out of range. It must be >= 0 && <= 9007199254740991. Received -1
+insecureHTTPParser TypeError ERR_INVALID_ARG_TYPE The "options.insecureHTTPParser" property must be of type boolean. Received type number (1)
+joinDuplicateHeaders TypeError ERR_INVALID_ARG_TYPE The "options.joinDuplicateHeaders" property must be of type boolean. Received type string ('x')
+timeout TypeError ERR_INVALID_ARG_TYPE The "timeout" argument must be of type number. Received type string ('x')
+url TypeError ERR_INVALID_URL Invalid URL
+expect sent ok 6
+keys _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,agent,socketPath,method,maxHeaderSize,insecureHTTPParser,joinDuplicateHeaders,path,_ended,res,aborted,timeoutCb,upgradeOrConnect,parser,maxHeadersCount,reusedSocket,host,protocol
+symbols shapeMode,kCapture,kBytesWritten,kNeedDrain,corked,kChunkedBuffer,kChunkedLength,kSocket,kOutHeaders,errored,kHighWaterMark,kRejectNonStandardBodyWrites,kUniqueHeaders,kError
+fields POST /p?q=1 localhost http: undefined false null null null false false true true false undefined undefined undefined undefined undefined false null false false false
+keys timeout _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,agent,socketPath,timeout,method,maxHeaderSize,insecureHTTPParser,joinDuplicateHeaders,path,_ended,res,aborted,timeoutCb,upgradeOrConnect,parser,maxHeadersCount,reusedSocket,host,protocol
+fields timeout 1500 /x 100 true true true true true undefined
+plain "localhost:80" undefined {"host":"localhost:80"} null
+port "example.com:8080" undefined {"host":"example.com:8080"} null
+default port "example.com" undefined {"host":"example.com"} null
+ipv6 "[::1]:81" undefined {"host":"[::1]:81"} null
+ipv6 bracket "[::1]:81" undefined {"host":"[::1]:81"} null
+hostname "h.example:80" undefined {"host":"h.example:80"} null
+no host header undefined undefined {} null
+no default headers undefined undefined {} null
+auth "localhost:80" "Basic dXNlcjpwYXNz" {"host":"localhost:80","authorization":"Basic dXNlcjpwYXNz"} null
+header host "custom" undefined {"host":"custom"} null
+headers "x:80" undefined {"x-a":"b","x-c":["d","e"],"host":"x:80"} null
+array headers undefined undefined {} GET / HTTP/1.1
+expect "x:80" undefined {"expect":"100-continue","host":"x:80"} POST /e HTTP/1.1
+unique "x:80" undefined {"x-u":["1","2"],"host":"x:80"} null
+url string GET /a/b?c=d example.com {"host":"example.com:81","authorization":"Basic dXNlcjpwdw=="}
+URL object PUT /x example.org {"host":"example.org:80"}
+cb 1 undefined
+chunked default false true
+agent keepAlive false true true
+agent infinite true false true
+agent finite false true true
+agent false true false true false
+GET socket|finish|response 200|end "hello GET  close" v true true false false true true true
+GET keys _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,agent,socketPath,method,maxHeaderSize,insecureHTTPParser,joinDuplicateHeaders,path,_ended,res,aborted,timeoutCb,upgradeOrConnect,parser,maxHeadersCount,reusedSocket,host,protocol
+POST socket|finish|response 200|end "hello POST body close"
+HEAD socket|finish|response 200|end "" true
+304 socket|finish|response 304|end true
+info socket|finish|information 102|information 103|response 200|end "after info"
+trailers socket|finish|response 200|end {"x-t":"1"}
+continue socket|finish|continue|information 100|response 200|end "continued"
+404 socket|finish|response 404|end "none"
+no reader closed true false
+keepalive false:true:socket|finish|response 200|close|end / true:true:socket|finish|response 200|close|end / true:true:socket|finish|response 200|close|end
+same socket true true 1
+queued hello GET  keep-alive | hello POST second keep-alive true
+abort socket|finish|abort|error socket hang up|close true true
+destroy returns req true
+destroy socket|finish|error boom
+destroy twice true
+destroy plain socket|finish|error socket hang up|close
+destroy before socket true null
+signal socket|finish|error The operation was aborted
+hang up socket|finish|error socket hang up
+res aborted
+res error aborted ECONNRESET
+response cut socket|finish|response 200|close
+timeout fired 30
+timeout option socket|finish|timeout|error socket hang up|close
+setTimeout returns true
+setTimeout cb
+setTimeout socket|finish|timeout|error socket hang up|close
+timeout cleared 0
+socket timeout events undefined
+socket options socket|finish|response 200|end
+setTimeout after end true
+upgrade 101 head true true
+upgrade close true
+upgrade data echo ping
+connect 200 tunnel true
+connect data echo hello
+upgrade unhandled closes true
+createConnection socket|finish|response 200|end "hello GET  close"
+createConnection cb socket|finish|response 200|end
+createConnection error error no conn
+createConnection throws error thrown
+refused socket|error connect ECONNREFUSED 127.0.0.1:1
+socketPath socket|error connect ENOENT /nonexistent/sock
+bad response socket|finish|error Parse Error: Expected HTTP/
+double response socket|finish|response 200|end "x"
+server saw 26 GET /hello,POST /hello,HEAD /head,GET /304
+done
