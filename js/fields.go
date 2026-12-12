@@ -123,7 +123,11 @@ func (v Value) GetProp(k PropKey) (Value, error) {
 		return Value{}, v.r.faultErr
 	}
 	if p := k.k; p != nil && p.ref != 0 && v.IsObject() {
-		return v.r.wrapErr(v.r.vm.GetPropertyCached(v.val(), p.ref, &p.ic))
+		res, err := v.r.vm.GetPropertyCached(v.val(), p.ref, &p.ic)
+		if err != nil {
+			return Value{}, v.r.convertErr(err)
+		}
+		return v.r.value(res), nil
 	}
 	return v.Get(k.Name())
 }

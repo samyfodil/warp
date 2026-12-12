@@ -482,13 +482,13 @@ const splitBatchAfter = 2
 
 const pinBatch = 32
 
-func needsPin(v value.Value) bool {
-	switch v.Kind {
-	case value.KindNumber, value.KindSmi, value.KindBool, value.KindUndefined, value.KindNull:
-		return false
-	}
-	return true
-}
+// unpinned is the kinds of value that reference nothing on the heap, which a Value holds with no root.
+const unpinned = 1<<value.KindNumber | 1<<value.KindSmi | 1<<value.KindBool | 1<<value.KindUndefined | 1<<value.KindNull
+
+func needsPin(v value.Value) bool { return unpinned>>v.Kind&1 == 0 }
+
+// plain is the kinds of value a Value holds as they are: a Smi becomes the Number it stands for.
+const plain = unpinned &^ (1 << value.KindSmi)
 
 // keepAlive keeps what roots v reachable to Go up to here: a raw value taken from v and held across
 // JS, which may collect, stays rooted.
@@ -497,21 +497,26 @@ func (v Value) keepAlive() { runtime.KeepAlive(v.p) }
 // wrap turns a raw engine value into a Value, rooting it when it references the heap: in a scoped
 // host function's body it becomes one of the call's locals, elsewhere it is pinned, one of the VM's
 // host roots until Go drops the Value.
-func (r *Runtime) wrap(v value.Value) (Value, error) { return r.value(v), nil }
+func (r *Runtime) wrap(v value.Value) (Value, error) {
+	if plain>>v.Kind&1 != 0 {
+		return Value{r: r, v: v}, nil
+	}
+	return r.valueSlow(v), nil
+}
 
 // value is wrap of v, which cannot fail.
 func (r *Runtime) value(v value.Value) Value {
-	if v.IsSmi() {
-		v = v.SmiToNumber()
-	}
-	if !needsPin(v) {
+	if plain>>v.Kind&1 != 0 {
 		return Value{r: r, v: v}
 	}
-	return r.wrapHeap(v)
+	return r.valueSlow(v)
 }
 
-// wrapHeap is wrap of a value that references the heap.
-func (r *Runtime) wrapHeap(v value.Value) Value {
+// valueSlow is value of a Smi or of a value that references the heap.
+func (r *Runtime) valueSlow(v value.Value) Value {
+	if !needsPin(v) {
+		return Value{r: r, v: v.SmiToNumber()}
+	}
 	if n := len(r.bodies); n > 0 {
 		switch r.bodies[n-1] {
 		case scopedBody, handleScope:
@@ -1936,22 +1941,22 @@ func (r *Runtime) localHostFunc(fn Func, withNewTarget bool, kind body) jsruntim
 // localOf is v as a local of the innermost host call, whose body is kind (lent or scoped): a direct
 // call, where a method value picked once would be an indirect one per value.
 func (r *Runtime) localOf(kind body, v value.Value) Value {
-	if kind == lentBody {
-		return r.lent(v)
-	}
-	return r.scoped(v)
-}
-
-// lent is v lent to the innermost lent host call when it references the heap.
-func (r *Runtime) lent(v value.Value) Value {
-	if v.IsSmi() {
-		v = v.SmiToNumber()
-	}
-	if !needsPin(v) {
+	if plain>>v.Kind&1 != 0 {
 		return Value{r: r, v: v}
 	}
-	r.vm.PushHostLocal(v)
-	return Value{r: r, v: v, p: lentRec}
+	return r.localSlow(kind, v)
+}
+
+// localSlow is localOf of a Smi or of a value that references the heap.
+func (r *Runtime) localSlow(kind body, v value.Value) Value {
+	if !needsPin(v) {
+		return Value{r: r, v: v.SmiToNumber()}
+	}
+	if kind == lentBody {
+		r.vm.PushHostLocal(v)
+		return Value{r: r, v: v, p: lentRec}
+	}
+	return r.local(v)
 }
 
 // scoped is v as a local of the innermost scoped host call when it references the heap.
