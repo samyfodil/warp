@@ -1,0 +1,15 @@
+push unshift | push x / unshift y
+read | read undefined / need readable false / length less than watermark true / do read / read 0 / need readable true / length less than watermark true / reading, ended or constructing false
+eof | push null / onEofChunk / emitReadable_ / flow
+after eof | 
+end | resume / resume false / read 0 / endReadable / flow / read undefined / endReadable / read 0 / endReadable / endReadableNT / endReadableNT / endReadableNT
+on readable | on readable / readable nexttick read 0 / read 0 / need readable true / length less than watermark true / do read
+readable push | push z / emitReadable / emitReadable false / emitReadable_ / flow / maybeReadMore read 0 / read 0 / need readable true / length less than watermark true / do read
+resume pause | resume / call pause / pause / call pause / resume false / read 0 / need readable false / length less than watermark true / do read / flow
+pipe | pipe count=1 opts=undefined / resume / push a / push b / resume false / read 0 / need readable false / length less than watermark true / do read / flow / read undefined / need readable true / length less than watermark true / reading, ended or constructing false / ondata / dest.write false / false write response, pause 0 / call pause / pause / pipeOnDrain 1 / resume / resume true / flow / read undefined / need readable true / length less than watermark true / reading, ended or constructing false / ondata / dest.write false / false write response, pause 0 / call pause / pause
+pipe end | push null / onEofChunk / emitReadable_ / flow / pipeOnDrain 1 / resume / resume false / read 0 / endReadable / flow / read undefined / endReadable / read 0 / endReadable / endReadableNT / onend / endReadableNT / endReadableNT / onfinish / unpipe / call pause / pause / onunpipe / cleanup
+two pipes | pipe count=1 opts=undefined / resume / pipe count=2 opts=undefined / push p / resume false / read 0 / need readable false / length less than watermark true / do read / flow / read undefined / need readable true / length less than watermark true / reading, ended or constructing false / ondata / dest.write false / false write response, pause 0 / call pause / pause / ondata / dest.write false / false write response, pause 1 / call pause / pipeOnDrain 2 / pipeOnDrain 1 / resume / resume true / flow / read undefined / need readable true / length less than watermark true / reading, ended or constructing false
+unpipe | onunpipe / cleanup
+dest error | pipe count=1 opts=undefined / resume / onerror [Error: dest] / unpipe / call pause / pause / onunpipe / cleanup / resume false / read 0 / need readable false / length less than watermark true / do read / flow
+dest finish | pipe count=1 opts={"end":false} / resume / resume false / read 0 / need readable false / length less than watermark true / do read / flow / read undefined / need readable true / length less than watermark true / reading, ended or constructing false / onfinish / unpipe / call pause / pause / onunpipe / cleanup
+got ab

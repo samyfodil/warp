@@ -15,6 +15,7 @@ type readableMod struct {
 	u   *utils
 	d   *destroyMod
 	hwm *highWaterMarks
+	dbg *builtin.Debug
 
 	ctor, proto, stateCtor, stateProto                    js.Value
 	streamCtor, prependListener                           js.Value
@@ -49,6 +50,12 @@ type readableMod struct {
 }
 
 func (m *readableMod) str(s string) js.Value { return m.u.name(s) }
+
+// debug is readable.js's debug(msg, ...args), a line on NODE_DEBUG=stream. Callers test m.dbg.On()
+// first, so a section that is off builds no arguments.
+func (m *readableMod) debug(msg string, args ...js.Value) error {
+	return m.dbg.Log(append([]js.Value{m.str(msg)}, args...)...)
+}
 
 func (m *readableMod) invoke(o js.Value, method string, args ...js.Value) (js.Value, error) {
 	f, err := o.Get(method)
@@ -180,6 +187,11 @@ func (m *readableMod) onConstructed(c js.FunctionCall) (js.Value, error) {
 }
 
 func (m *readableMod) push(c js.FunctionCall) (js.Value, error) {
+	if m.dbg.On() {
+		if err := m.debug("push", c.Argument(0)); err != nil {
+			return js.Value{}, err
+		}
+	}
 	v, err := m.state(c.This)
 	if err != nil {
 		return js.Value{}, err
@@ -195,6 +207,11 @@ func (m *readableMod) push(c js.FunctionCall) (js.Value, error) {
 
 func (m *readableMod) unshift(c js.FunctionCall) (js.Value, error) {
 	stream, chunk, encoding := c.This, c.Argument(0), c.Argument(1)
+	if m.dbg.On() {
+		if err := m.debug("unshift", chunk); err != nil {
+			return js.Value{}, err
+		}
+	}
 	v, err := m.state(stream)
 	if err != nil {
 		return js.Value{}, err
@@ -438,6 +455,11 @@ func (m *readableMod) addChunk(stream js.Value, v rs, chunk js.Value, front bool
 }
 
 func (m *readableMod) onEofChunk(stream js.Value, v rs) error {
+	if m.dbg.On() {
+		if err := m.debug("onEofChunk"); err != nil {
+			return err
+		}
+	}
 	if v.has(rEnded) {
 		return nil
 	}
@@ -475,8 +497,18 @@ func (m *readableMod) emitReadable(stream js.Value) error {
 	if err != nil {
 		return err
 	}
+	if m.dbg.On() {
+		if err := m.debug("emitReadable"); err != nil {
+			return err
+		}
+	}
 	v.off(rNeedReadable)
 	if !v.has(rEmittedReadable) {
+		if m.dbg.On() {
+			if err := m.debug("emitReadable", m.r.Bool(v.has(rFlowing))); err != nil {
+				return err
+			}
+		}
 		v.on(rEmittedReadable)
 		return m.nextTick(m.emitReadableNT, stream)
 	}
@@ -488,6 +520,11 @@ func (m *readableMod) emitReadableNow(stream js.Value) error {
 	v, err := m.state(stream)
 	if err != nil {
 		return err
+	}
+	if m.dbg.On() {
+		if err := m.debug("emitReadable_"); err != nil {
+			return err
+		}
 	}
 	if !v.has(kDestroyed|kErrored) && (v.length() != 0 || v.has(rEnded)) {
 		if err := m.emit(stream, "readable"); err != nil {
@@ -512,6 +549,11 @@ func (m *readableMod) maybeReadMore(stream js.Value, v rs) error {
 func (m *readableMod) maybeReadMoreNow(stream js.Value, v rs) error {
 	for !v.has(rReading|rEnded) && (v.length() < v.hwm() || v.has(rFlowing) && v.length() == 0) {
 		l := v.length()
+		if m.dbg.On() {
+			if err := m.debug("maybeReadMore read 0"); err != nil {
+				return err
+			}
+		}
 		if _, err := m.readFn.invoke(stream, m.num(0)); err != nil {
 			return err
 		}
@@ -593,6 +635,11 @@ func (m *readableMod) readN(x js.Value) (float64, error) {
 
 func (m *readableMod) read(c js.FunctionCall) (js.Value, error) {
 	this := c.This
+	if m.dbg.On() {
+		if err := m.debug("read", c.Argument(0)); err != nil {
+			return js.Value{}, err
+		}
+	}
 	n, err := m.readN(c.Argument(0))
 	if err != nil {
 		return js.Value{}, err
@@ -618,6 +665,11 @@ func (m *readableMod) read(c js.FunctionCall) (js.Value, error) {
 			full = v.length() >= v.hwm()
 		}
 		if full || v.has(rEnded) {
+			if m.dbg.On() {
+				if err := m.debug("read: emitReadable"); err != nil {
+					return js.Value{}, err
+				}
+			}
 			if v.length() == 0 && v.has(rEnded) {
 				err = m.endReadable(this)
 			} else {
@@ -636,12 +688,32 @@ func (m *readableMod) read(c js.FunctionCall) (js.Value, error) {
 		return m.u.null(), nil
 	}
 	doRead := v.has(rNeedReadable)
+	if m.dbg.On() {
+		if err := m.debug("need readable", m.r.Bool(doRead)); err != nil {
+			return js.Value{}, err
+		}
+	}
 	if v.length() == 0 || v.length()-n < v.hwm() {
 		doRead = true
+		if m.dbg.On() {
+			if err := m.debug("length less than watermark", m.r.Bool(doRead)); err != nil {
+				return js.Value{}, err
+			}
+		}
 	}
 	if v.mask(rReading|rEnded|kDestroyed|kErrored|kConstructed) != kConstructed {
 		doRead = false
+		if m.dbg.On() {
+			if err := m.debug("reading, ended or constructing", m.r.Bool(doRead)); err != nil {
+				return js.Value{}, err
+			}
+		}
 	} else if doRead {
+		if m.dbg.On() {
+			if err := m.debug("do read"); err != nil {
+				return js.Value{}, err
+			}
+		}
 		v.on(rReading | rSync)
 		if v.length() == 0 {
 			v.on(rNeedReadable)
@@ -897,6 +969,11 @@ func (m *readableMod) endReadable(stream js.Value) error {
 	if err != nil {
 		return err
 	}
+	if m.dbg.On() {
+		if err := m.debug("endReadable"); err != nil {
+			return err
+		}
+	}
 	if !v.has(rEndEmitted) {
 		v.on(rEnded)
 		return m.nextTick(m.endReadableNT, v.s, stream)
@@ -905,6 +982,11 @@ func (m *readableMod) endReadable(stream js.Value) error {
 }
 
 func (m *readableMod) endReadableNow(st, stream js.Value) error {
+	if m.dbg.On() {
+		if err := m.debug("endReadableNT"); err != nil {
+			return err
+		}
+	}
 	v := newRS(m, st)
 	if v.has(kErrored|kCloseEmitted|rEndEmitted) || v.length() != 0 {
 		return nil
@@ -975,6 +1057,11 @@ func (m *readableMod) flow(stream js.Value) error {
 	v, err := m.state(stream)
 	if err != nil {
 		return err
+	}
+	if m.dbg.On() {
+		if err := m.debug("flow"); err != nil {
+			return err
+		}
 	}
 	for v.has(rFlowing) {
 		x, err := m.readFn.invoke(stream)

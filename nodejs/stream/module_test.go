@@ -12,6 +12,14 @@ import (
 // highWaterMark backpressure, unshift, Readable.from, async iteration, destroy and errors.
 func TestReadable(t *testing.T) { nodetest.Check(t, "testdata/readable.js", nil) }
 
+// With NODE_DEBUG=stream, readable's debug lines, at node's places and in node's order.
+//
+// Ablate: drop the "need readable" line from read (the read lines lose it).
+func TestDebuglog(t *testing.T) {
+	t.Setenv("NODE_DEBUG", "stream")
+	nodetest.Check(t, "testdata/debuglog.js", nil)
+}
+
 func TestReadableState(t *testing.T) { nodetest.Check(t, "testdata/readable_state.js", nil) }
 func TestWritableState(t *testing.T) { nodetest.Check(t, "testdata/writable_state.js", nil) }
 func TestDuplexState(t *testing.T)   { nodetest.Check(t, "testdata/duplex_state.js", nil) }

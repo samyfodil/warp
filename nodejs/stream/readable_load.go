@@ -277,7 +277,7 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &readableMod{r: r, u: u, d: d, hwm: hwmOf(r)}
+	m := &readableMod{r: r, u: u, d: d, hwm: hwmOf(r), dbg: builtin.Debuglog(r, "stream")}
 	m.readFn.k, m.pushFn.k, m.onFn.k, m.underRead.k = u.k.read, u.k.push, u.k.on, u.k.uRead
 	get := func(mod string, path ...string) (js.Value, error) {
 		v, err := builtin.Require(r, mod)
@@ -357,6 +357,11 @@ func newReadable(r *js.Runtime) (*readableMod, error) {
 		{&m.maybeReadMoreNT, func(c js.FunctionCall) error { return m.maybeReadMoreNow(c.Argument(0), newRS(m, c.Argument(1))) }},
 		{&m.resumeNT, func(c js.FunctionCall) error { return m.resumeNow(c.Argument(0), newRS(m, c.Argument(1))) }},
 		{&m.nReadingNT, func(c js.FunctionCall) error {
+			if m.dbg.On() {
+				if err := m.debug("readable nexttick read 0"); err != nil {
+					return err
+				}
+			}
 			_, err := m.readFn.invoke(c.Argument(0), m.num(0))
 			return err
 		}},
