@@ -1,0 +1,54 @@
+_createServerHandle value "createServerHandle" 5 true true true 
+_normalizeArgs value "normalizeArgs" 1 true true true 
+_setSimultaneousAccepts value "_setSimultaneousAccepts" 0 true true true 
+BlockList get "get BlockList" 0 true true undefined 
+SocketAddress get "get SocketAddress" 0 true true undefined 
+connect value "connect" 0 true true true 
+createConnection value "connect" 0 true true true 
+createServer value "createServer" 2 true true true 
+isIP value "isIP" 1 true true true 
+isIPv4 value "isIPv4" 1 true true true 
+isIPv6 value "isIPv6" 1 true true true 
+Server value "Server" 2 true true true 
+Socket value "Socket" 1 true true true 
+Stream value "Socket" 1 true true true 
+getDefaultAutoSelectFamily value "getDefaultAutoSelectFamily" 0 true true true 
+setDefaultAutoSelectFamily value "setDefaultAutoSelectFamily" 1 true true true 
+getDefaultAutoSelectFamilyAttemptTimeout value "getDefaultAutoSelectFamilyAttemptTimeout" 0 true true true 
+setDefaultAutoSelectFamilyAttemptTimeout value "setDefaultAutoSelectFamilyAttemptTimeout" 1 true true true 
+same true true true true BlockList SocketAddress true
+isIP 4 6 0 true true
+normalize [] 2 {} object Symbol(normalizedArgs)
+normalize [80] 2 {"port":80} object Symbol(normalizedArgs)
+normalize ["80"] 2 {"port":"80"} object Symbol(normalizedArgs)
+normalize ["/tmp/x"] 2 {"path":"/tmp/x"} object Symbol(normalizedArgs)
+normalize [80,"h"] 2 {"port":80,"host":"h"} object Symbol(normalizedArgs)
+normalize [80,"h",null] 2 {"port":80,"host":"h"} function Symbol(normalizedArgs)
+normalize [{"port":1},null] 2 {"port":1} function Symbol(normalizedArgs)
+normalize [null] 2 {} function Symbol(normalizedArgs)
+normalize [80,null] 2 {"port":80} function Symbol(normalizedArgs)
+normalize [-1] 2 {"port":-1} object Symbol(normalizedArgs)
+normalize [{"path":"p"}] 2 {"path":"p"} object Symbol(normalizedArgs)
+normalize [null] 2 {"port":null} object Symbol(normalizedArgs)
+createServerHandle object TCP
+createServerHandle bad -22
+simultaneous undefined undefined
+createServer 0 true 0 false false
+createServer 1 true 1 false false
+createServer 1 true 0 true false
+createServer 2 true 1 false true
+channel true false
+connect none TypeError ERR_MISSING_ARGS The "options" or "port" or "path" argument must be specified
+warning DeprecationWarning DEP0121 net._setSimultaneousAccepts() is deprecated and will be removed.
+channel true false
+form 0 true true undefined
+channel true false
+form 1 true true 1234
+channel true false
+form 2 true true undefined
+cb this true
+data 0 hi
+data 1 hi
+data 2 hi
+path ENOENT connect true
+done

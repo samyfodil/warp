@@ -1,11 +1,12 @@
 // Package net is Node.js's "net", "dgram", "dns", "dns/promises" and "cluster" core modules: TCP
-// servers and sockets, UDP sockets, name lookup and resolution, and the cluster primary. They are
-// node v23.11.1's own lib/net.js, lib/dgram.js, lib/dns.js, lib/dns/promises.js, lib/cluster.js
-// and the internals they use (lib/), run by the builtin loader, over bindings written here in Go
-// on the host's sockets and resolver: tcp_wrap (tcp.go) and udp_wrap (udp.go) on the handles of
-// nodejs/internal/streambase, cares_wrap (cares.go: getaddrinfo and getnameinfo; resolver.go:
-// ChannelWrap, a DNS client over the host's sockets), and block_list (blocklist.go: SocketAddress
-// and BlockList).
+// servers and sockets, UDP sockets, name lookup and resolution, and the cluster primary. "net" is
+// Go (docs/84): the module (netmod.go), net.Socket with its connect (socket.go, connect.go) and
+// net.Server (server.go). The others are node v23.11.1's own lib/dgram.js, lib/dns.js,
+// lib/dns/promises.js, lib/cluster.js and the internals they use (lib/), run by the builtin
+// loader. All of them stand on bindings written here in Go on the host's sockets and resolver:
+// tcp_wrap (tcp.go) and udp_wrap (udp.go) on the handles of nodejs/internal/streambase, cares_wrap
+// (cares.go: getaddrinfo and getnameinfo; resolver.go: ChannelWrap, a DNS client over the host's
+// sockets), and block_list (blocklist.go: SocketAddress and BlockList).
 package net
 
 import (

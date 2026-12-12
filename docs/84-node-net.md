@@ -55,7 +55,9 @@ many times per operation is. So:
    autoselection defaults. normalizeArgs and checkBindError move with it, for connect and listen.
    A connect's completion reaches afterConnect directly (conn.go) unless JS replaced it. net.js
    keeps createConnection and createServer. Done.
-6. The module itself; net.js deleted.
+6. The module itself in Go (netmod.go): createServer, connect/createConnection with the
+   net.client.socket channel, _setSimultaneousAccepts and the exports in node's order, with the
+   lazy BlockList and SocketAddress getters. net.js deleted. Done.
 7. tty's ReadStream/WriteStream and child stdio as node's Sockets; stream_handle.js and stdio.js
    deleted.
 

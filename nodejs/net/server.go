@@ -10,8 +10,8 @@ import (
 
 // serverMod is node's net.Server (lib/net.js, docs/84 step 4) in Go: the class, listen and its
 // handle, and onconnection, which a server handle's accept calls directly (conn.go). Like the
-// Socket, its state stays in the server's own properties. net.js keeps createServer and connect,
-// and takes Server and createServerHandle from internal/net/server.
+// Socket, its state stays in the server's own properties. The "net" module (netmod.go) takes Server
+// and createServerHandle from internal/net/server.
 type serverMod struct {
 	s *socketMod
 	r *js.Runtime

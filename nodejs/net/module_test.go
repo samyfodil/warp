@@ -58,6 +58,15 @@ func TestConnectAPI(t *testing.T) {
 	nodetest.Check(t, "testdata/connect_api.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
 }
 
+// The "net" module (Go, netmod.go): its exports with their descriptors, names and lengths, the lazy
+// BlockList and SocketAddress, _normalizeArgs, _createServerHandle, _setSimultaneousAccepts's one
+// warning, createServer's forms, and connect's, with the net.client.socket channel.
+//
+// Ablate: warn on every _setSimultaneousAccepts (the DEP0121 warning comes twice).
+func TestNetModule(t *testing.T) {
+	nodetest.Check(t, "testdata/net_module.js", func(vm *js.Runtime) error { return vm.Set("TMP", t.TempDir()) })
+}
+
 // Closed connections are collected once JS drops them: their wrappers hold themselves only weakly.
 func TestTCPCollected(t *testing.T) { nodetest.Check(t, "testdata/tcpgc.js", nil) }
 

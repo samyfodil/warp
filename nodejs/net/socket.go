@@ -13,8 +13,8 @@ import (
 
 // socketMod is node's net.Socket (lib/net.js, docs/84): the class and what it does with its handle,
 // in Go. Its state stays where node keeps it, in the socket's own properties, reached by PropKeys;
-// its writes and reads are Go calls into internal/stream_base_commons and the handle. net.js keeps
-// the socket's connect and the Server, and takes the rest from internal/net/socket.
+// its writes and reads are Go calls into internal/stream_base_commons and the handle. Its connect is
+// connect.go; the "net" module (netmod.go) takes it from internal/net/socket.
 type socketMod struct {
 	r    *js.Runtime
 	loop *eventloop.EventLoop
@@ -737,7 +737,7 @@ func (m *socketMod) init(this, options js.Value) error {
 // checkBlockList throws unless bl is a net.BlockList (options.blockList).
 func (m *socketMod) checkBlockList(bl js.Value) error {
 	if !m.isBlockList.IsFunction() {
-		// net.js loads BlockList when it is first wanted.
+		// node's net loads BlockList when it is first wanted.
 		blocklist, err := builtin.Require(m.r, "internal/blocklist")
 		if err != nil {
 			return err
