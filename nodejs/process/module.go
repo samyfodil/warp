@@ -1,6 +1,7 @@
 // Package process is Node.js's "process" core module, the process object as node builds it
 // (object.go): its members in node's order, process.env over the host's environment (env.go),
-// emitWarning (warning.go), and the stdio and process_methods bindings node's lib reads (here).
+// emitWarning (warning.go), process.stdin, stdout and stderr (stdio.go), and the process_methods
+// binding node's lib reads (here).
 package process
 
 import (
@@ -13,13 +14,11 @@ import (
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/errors"
 	"github.com/samyfodil/warp/nodejs/eventloop"
 	_ "github.com/samyfodil/warp/nodejs/fs" // stdin on a file is an fs.ReadStream
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
-	"github.com/samyfodil/warp/nodejs/internal/streamwrap"
 	"github.com/samyfodil/warp/nodejs/require"
 	_ "github.com/samyfodil/warp/nodejs/stream"
 	_ "github.com/samyfodil/warp/nodejs/util"
@@ -75,15 +74,6 @@ func Enable(runtime *js.Runtime) error {
 	return goutil.ExposeGetterAndSetter(runtime, g, "process", p)
 }
 
-// stdoutOf is where the process writes fd 1: the loop's stdout (eventloop.WithStdout), else
-// os.Stdout.
-func stdoutOf(r *js.Runtime) io.Writer {
-	if loop := eventloop.Get(r); loop != nil {
-		return loop.Stdout()
-	}
-	return os.Stdout
-}
-
 // stderrOf is where the process writes fd 2: the loop's stderr (eventloop.WithStderr), else
 // os.Stderr.
 func stderrOf(r *js.Runtime) io.Writer {
@@ -93,133 +83,8 @@ func stderrOf(r *js.Runtime) io.Writer {
 	return os.Stderr
 }
 
-// fdFile is the program's descriptor fd (nodejs/internal/host): the standard streams, or a file it
-// opened through the host; EBADF for any other number.
-func fdFile(r *js.Runtime, fd int) (hostos.File, error) {
-	d, err := nodehost.Of(r).Get(fd)
-	if err != nil {
-		return nil, err
-	}
-	return d.File, nil
-}
-
-// stdioBinding is internalBinding('stdio'), what lib/internal/process/stdio.js and tty.js need:
-// writeFd(fd, chunk) writes a Buffer or string synchronously, as node's stdio writes are on files
-// and terminals (fd 1 the loop's stdout, fd 2 its stderr); openReader(fd) is a read handle
-// over the fd, read by Go through the event loop (streamwrap.NewReadHandle).
-func stdioBinding(r *js.Runtime) (js.Value, error) {
-	o, err := r.NewObject()
-	if err != nil {
-		return js.Value{}, err
-	}
-	shut := map[int]bool{}
-	for _, e := range []struct {
-		name string
-		f    js.Func
-	}{
-		// redirected(fd) is whether the embedder took fd 1 or 2 (eventloop.WithStdout, WithStderr):
-		// what a stream there writes to is no descriptor of the process's.
-		{"redirected", func(call js.FunctionCall) (js.Value, error) {
-			fd, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			var w io.Writer
-			switch fd {
-			case 1:
-				w = stdoutOf(r)
-			case 2:
-				w = stderrOf(r)
-			default:
-				return r.ToValue(false)
-			}
-			f, ok := w.(*os.File)
-			return r.ToValue(!ok || f != os.Stdout && f != os.Stderr)
-		}},
-		{"writeFd", func(call js.FunctionCall) (js.Value, error) {
-			fdn, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			fd, chunk := int(fdn), call.Argument(1)
-			var data []byte
-			if chunk.IsString() {
-				data = []byte(chunk.String())
-			} else if b, ok := r.Bytes(chunk); ok {
-				data = append([]byte(nil), b...)
-			}
-			var w io.Writer
-			switch fd {
-			case 1:
-				w = stdoutOf(r)
-			case 2:
-				w = stderrOf(r)
-			default:
-				f, err := fdFile(r, fd)
-				if err != nil {
-					return js.Value{}, err
-				}
-				w = f
-			}
-			_, err = w.Write(data)
-			return js.Value{}, err
-		}},
-		// shutdown(fd, cb) completes a terminal stdio stream's end() as libuv's shutdown request does
-		// on node's TTY handles: cb runs in the poll phase of a later turn of the loop. On Unix the handle
-		// does not keep the process alive, so cb does not run at all if nothing else keeps the loop
-		// running. On Windows the request keeps the loop alive, and a stream shut down already
-		// finishes at once (UV_ENOTCONN).
-		{"shutdown", func(call js.FunctionCall) (js.Value, error) {
-			fd, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			loop := eventloop.Get(r)
-			cb := call.Argument(1)
-			if loop == nil || isWindows && shut[int(fd)] {
-				return r.Call(cb, js.Value{})
-			}
-			h := loop.NewHandle()
-			if isWindows {
-				shut[int(fd)] = true
-			} else {
-				h.Close()
-			}
-			h.Post(func(r *js.Runtime) error {
-				h.Close()
-				return loop.CallbackScope(func() error { // ShutdownWrap's MakeCallback
-					_, err := r.Call(cb, js.Value{})
-					return err
-				})
-			})
-			return js.Value{}, nil
-		}},
-		{"openReader", func(call js.FunctionCall) (js.Value, error) {
-			if eventloop.Get(r) == nil {
-				return js.Value{}, errors.Throw(errors.NewError(r, js.Value{}, "ERR_METHOD_NOT_IMPLEMENTED",
-					"reading a stdio stream needs an event loop (nodejs/eventloop)"))
-			}
-			fd, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			f, err := fdFile(r, int(fd))
-			if err != nil {
-				return js.Value{}, err
-			}
-			return streamwrap.NewReadHandle(r, f, nil)
-		}},
-	} {
-		if err := goutil.SetFunc(r, o, e.name, e.f); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return o, nil
-}
-
 func init() {
 	require.RegisterCoreModule(ModuleName, Require)
-	builtin.RegisterBinding("stdio", stdioBinding)
 	builtin.RegisterBinding("process_methods", methodsBinding)
 }
 

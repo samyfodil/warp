@@ -137,57 +137,6 @@ func init() {
 	})
 	RegisterBinding("string_decoder", stringDecoderBinding)
 	RegisterBinding("event_symbols", EventSymbols)
-
-	// internalBinding('tty_wrap'): the terminal queries tty.js makes of an fd.
-	RegisterBinding("tty_wrap", func(r *js.Runtime) (js.Value, error) {
-		o, err := r.NewObject()
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "isTTY", func(call js.FunctionCall) (js.Value, error) {
-			fd, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			return r.ToValue(isTerminal(r, int(fd)))
-		})
-		if err != nil {
-			return js.Value{}, err
-		}
-		// getWindowSize(fd, [cols, rows]) fills the array and returns 0, or returns the error code.
-		err = goutil.SetFunc(r, o, "getWindowSize", func(call js.FunctionCall) (js.Value, error) {
-			fd, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			cols, rows, err := windowSize(r, int(fd))
-			if err != nil {
-				return r.ToValue(errCode(err))
-			}
-			size := call.Argument(1)
-			if err := size.Set("0", cols); err != nil {
-				return js.Value{}, err
-			}
-			if err := size.Set("1", rows); err != nil {
-				return js.Value{}, err
-			}
-			return r.ToValue(0)
-		})
-		if err != nil {
-			return js.Value{}, err
-		}
-		err = goutil.SetFunc(r, o, "setRawMode", func(call js.FunctionCall) (js.Value, error) {
-			fd, err := call.Argument(0).ToInteger()
-			if err != nil {
-				return js.Value{}, err
-			}
-			if err := setRawMode(r, int(fd), call.Argument(1).ToBoolean()); err != nil {
-				return r.ToValue(errCode(err))
-			}
-			return r.ToValue(0)
-		})
-		return o, err
-	})
 }
 
 type eventSymbolsKey struct{}

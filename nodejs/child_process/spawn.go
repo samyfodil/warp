@@ -2,6 +2,7 @@ package child_process
 
 import (
 	"errors"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -16,7 +17,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	nodehost "github.com/samyfodil/warp/nodejs/internal/host"
-	"github.com/samyfodil/warp/nodejs/internal/streamwrap"
+	"github.com/samyfodil/warp/nodejs/internal/streambase"
 )
 
 // spawnOptions is what uv_spawn takes, read from the options object lib/child_process.js
@@ -140,6 +141,21 @@ func envValue(env []string, name string) (string, bool) {
 	}
 	return val, ok
 }
+
+// pipeStream is the stream of stdio entry e's Pipe handle, false for an entry without one.
+func pipeStream(r *js.Runtime, e stdioEntry) (*streambase.Stream, bool) {
+	if !e.handle.IsObject() {
+		return nil, false
+	}
+	return streambase.Of(r, e.handle)
+}
+
+// endedPipe is the parent's end of a pipe whose child never ran: a read ends at once and a write
+// fails EPIPE.
+type endedPipe struct{}
+
+func (endedPipe) Read([]byte) (int, error)  { return 0, io.EOF }
+func (endedPipe) Write([]byte) (int, error) { return 0, syscall.EPIPE }
 
 // childPipe is one pipe to a child: the end the parent keeps, and whether the child reads it.
 type childPipe struct {
@@ -324,6 +340,17 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				}
 				c, pipes, err := start(nodehost.Of(r), so)
 				if err != nil {
+					// libuv opens the stdio streams even when the exec failed (node expects them):
+					// the parent's ends of pipes whose other end closed.
+					for i, e := range so.stdio {
+						if st, ok := pipeStream(r, e); ok {
+							if i == 0 {
+								st.OpenFile(-1, nil, endedPipe{}, nil)
+							} else {
+								st.OpenFile(-1, endedPipe{}, nil, nil)
+							}
+						}
+					}
 					return r.ToValue(uvErrno(err))
 				}
 				cmd = c
@@ -331,22 +358,19 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 					return js.Value{}, err
 				}
 				for _, p := range pipes {
-					ph := so.stdio[p.index].handle
-					if !ph.IsObject() {
+					st, ok := pipeStream(r, so.stdio[p.index])
+					if !ok {
 						p.parent.Close()
 						continue
 					}
-					var parent js.Value
+					fd := -1
+					if d, err := hostDesc(p.parent); err == nil {
+						fd = int(d)
+					}
 					if p.childReads {
-						parent, err = streamwrap.NewWriteHandle(r, p.parent)
+						st.OpenFile(fd, nil, p.parent, p.parent)
 					} else {
-						parent, err = streamwrap.NewReadHandle(r, p.parent, p.parent)
-					}
-					if err != nil {
-						return js.Value{}, err
-					}
-					if err := ph.Set("parent", parent); err != nil {
-						return js.Value{}, err
+						st.OpenFile(fd, p.parent, nil, p.parent)
 					}
 				}
 				handle = loop.NewHandle()

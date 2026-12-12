@@ -29,6 +29,8 @@ func init() {
 	builtin.RegisterBinding("cares_wrap", caresBinding)
 	builtin.RegisterBinding("udp_wrap", udpBinding)
 	builtin.RegisterBinding("pipe_wrap", pipeBinding)
+	builtin.RegisterBinding("tty_wrap", ttyBinding)
+	builtin.CoreModule("tty", "tty")
 	builtin.RegisterBinding("block_list", blockListBinding)
 	builtin.CoreModule("dgram", "dgram")
 	builtin.CoreModule("cluster", "cluster")

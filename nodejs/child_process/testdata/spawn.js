@@ -28,6 +28,25 @@ task('spawn echo', (done) => {
         child.stderr instanceof Readable, child.stdio.length, child.stdio[1] === child.stdout);
 });
 
+// The stdio streams are net.Sockets over Pipe handles: the parent writes one and reads the others.
+task('pipe sockets', (done) => {
+  const net = require('net');
+  const child = cp.spawn('sh', ['-c', 'read x; echo "got $x"; echo "err $x" >&2']);
+  const shape = (s) => [s instanceof net.Socket, s._handle?.constructor.name, s.readable, s.writable,
+                        s.allowHalfOpen, s.connecting, s.pending, typeof s._handle?.fd].join(',');
+  print('pipe sockets', shape(child.stdin), shape(child.stdout), shape(child.stderr));
+  let out = '', err = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { err += d; });
+  child.stdin.on('finish', () => print('stdin finish', child.stdin.writableFinished));
+  child.on('close', (code) => {
+    print('pipe sockets close', JSON.stringify(out), JSON.stringify(err), code, child.stdin.destroyed, child.stdout.destroyed,
+          child.stdout._handle, child.stdout.bytesRead, child.stdin.bytesWritten);
+    done();
+  });
+  child.stdin.end('hi\n');
+});
+
 task('stdin to stdout', (done) => {
   const child = cp.spawn('sh', ['-c', 'tr a-z A-Z; echo err >&2; exit 3']);
   let out = '', err = '';

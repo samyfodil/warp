@@ -1,0 +1,16 @@
+exit 0
+typed line
+isatty true true true true true true false false false
+classes true true true true TTY TTY tty 1 2 0
+size 80 24 [80,24] 8 true true
+state true true false 65536 0 true false 0
+handles function function number number
+plain write
+to stderr
+console.error 2
+raw true
+cooked false
+bad fd ERR_INVALID_FD
+write cb
+data "typed line\n"
+exit 0

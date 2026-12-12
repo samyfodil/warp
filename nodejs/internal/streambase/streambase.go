@@ -111,6 +111,8 @@ type Stream struct {
 	fd      int
 	fdio    hostos.StreamIO
 	watcher *eventloop.IOWatcher
+	file    *fileIO // the host file a file stream reads and writes (OpenFile), nil for a descriptor's
+	fileFd  int
 
 	reading    bool
 	eof        bool
@@ -220,15 +222,26 @@ func (s *state) setState(r *js.Runtime, field int, v int32) {
 // handle keeps the loop alive until it closes or JS unrefs it, as a libuv handle does once active;
 // a handle that does nothing yet is not active, so New leaves it unreferenced until Activate.
 func New(r *js.Runtime, obj js.Value, provider int) (*Stream, error) {
-	loop := eventloop.Get(r)
-	if loop == nil {
-		return nil, nerrors.Throw(r.NewError("Error", "a stream handle needs an event loop"))
-	}
 	fdio, ok := r.Host().Proc.(hostos.StreamIO)
 	if !ok {
 		return nil, nerrors.Throw(r.NewError("Error", "the host has no descriptor I/O"))
 	}
-	st := &Stream{Common: Common{Loop: loop, R: r}, fd: -1, fdio: fdio}
+	return newStream(r, obj, provider, fdio)
+}
+
+// NewFile is New for a stream whose bytes are a file of the host's (OpenFile), on a host with or
+// without descriptor I/O.
+func NewFile(r *js.Runtime, obj js.Value, provider int) (*Stream, error) {
+	fdio, _ := r.Host().Proc.(hostos.StreamIO)
+	return newStream(r, obj, provider, fdio)
+}
+
+func newStream(r *js.Runtime, obj js.Value, provider int, fdio hostos.StreamIO) (*Stream, error) {
+	loop := eventloop.Get(r)
+	if loop == nil {
+		return nil, nerrors.Throw(r.NewError("Error", "a stream handle needs an event loop"))
+	}
+	st := &Stream{Common: Common{Loop: loop, R: r}, fd: -1, fdio: fdio, fileFd: -1}
 	st.Handle = loop.NewHandle()
 	st.Handle.Unref()
 	st.refWanted = true
@@ -267,8 +280,16 @@ func BaseOf(r *js.Runtime, v js.Value) (Base, bool) {
 // Fd is the descriptor, -1 before Open.
 func (st *Stream) Fd() int { return st.fd }
 
-// FD is the descriptor, StreamBase's fd.
-func (st *Stream) FD() int { return st.fd }
+// FD is StreamBase's fd: the descriptor, or a file stream's fd (OpenFile).
+func (st *Stream) FD() int {
+	if st.file != nil {
+		return st.fileFd
+	}
+	return st.fd
+}
+
+// open reports that the stream has its descriptor or its file.
+func (st *Stream) open() bool { return st.fd >= 0 || st.file != nil }
 
 // Open gives the stream its descriptor, which must be non-blocking.
 func (st *Stream) Open(fd int) {
@@ -310,7 +331,7 @@ func (st *Stream) syncRef() {
 
 // Arm re-arms the watcher for what the stream and its class wait for.
 func (st *Stream) Arm() error {
-	if st.watcher == nil || st.closing {
+	if st.watcher == nil && st.file == nil || st.closing {
 		return nil
 	}
 	var ev int16
@@ -319,6 +340,10 @@ func (st *Stream) Arm() error {
 	}
 	if len(st.writes) > 0 || (st.Hooks.WantWrite != nil && st.Hooks.WantWrite()) {
 		ev |= eventloop.PollOut
+	}
+	if st.file != nil {
+		st.file.watch(ev)
+		return nil
 	}
 	if ev == 0 {
 		st.watcher.Stop()
@@ -379,7 +404,13 @@ func (st *Stream) read() error {
 			}
 			buf = buf[:min(user, len(buf))]
 		}
-		n, err := st.fdio.Read(st.fd, buf)
+		var n int
+		var err error
+		if st.file != nil {
+			n, err = st.file.read(buf)
+		} else {
+			n, err = st.fdio.Read(st.fd, buf)
+		}
 		switch {
 		case n > 0:
 			st.BytesRead += int64(n)
@@ -464,8 +495,11 @@ func (st *Common) userBufLen() (int, bool) {
 
 // ReadStart starts reading (uv_read_start).
 func (st *Stream) ReadStart() int {
-	if st.fd < 0 {
+	if !st.open() {
 		return uvErr("EBADF")
+	}
+	if st.file != nil && st.file.rd == nil {
+		return uvErr("ENOTCONN") // a handle libuv did not find readable
 	}
 	st.reading = true
 	st.Activate()
@@ -494,10 +528,10 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 		return 0, err
 	}
 	s.setState(st.R, kBytesWritten, int32(len(data)))
-	if st.fd < 0 {
+	if !st.open() {
 		return uvErr("EBADF"), nil
 	}
-	if st.unwritable {
+	if st.unwritable || st.file != nil && st.file.wr == nil {
 		return uvErr("EPIPE"), nil
 	}
 	n := 0
@@ -526,9 +560,9 @@ func (st *Stream) Write(req js.Value, data []byte) (int, error) {
 // WriteGo writes data for Go (a stream layered on this one): done gets the status once the
 // descriptor took it all, later, from the loop.
 func (st *Stream) WriteGo(data []byte, done func(status int) error) error {
-	if st.fd < 0 || st.closing || st.unwritable {
+	if !st.open() || st.closing || st.unwritable {
 		code := uvErr("EBADF")
-		if st.unwritable && st.fd >= 0 && !st.closing {
+		if st.unwritable && st.open() && !st.closing {
 			code = uvErr("EPIPE")
 		}
 		st.Handle.Post(func(*js.Runtime) error { return done(code) })
@@ -568,6 +602,13 @@ func (st *Stream) queued() (int, error) {
 }
 
 func (st *Stream) tryWrite(data []byte) (int, error) {
+	if st.file != nil {
+		n, err := st.file.write(data)
+		if hostos.WouldBlock(err) {
+			err = nil
+		}
+		return n, err
+	}
 	total := 0
 	for total < len(data) {
 		n, err := st.fdio.Write(st.fd, data[total:])
@@ -675,7 +716,7 @@ func (st *Stream) updateWriteQueueSize() error {
 // Shutdown is uv_shutdown: once the queued writes are done, the write side shuts, and
 // req.oncomplete(status) runs.
 func (st *Stream) Shutdown(req js.Value) (int, error) {
-	if st.fd < 0 || st.unwritable {
+	if !st.open() || st.unwritable {
 		return uvErr("ENOTCONN"), nil
 	}
 	st.unwritable = true
@@ -700,7 +741,7 @@ func (st *Stream) Shutdown(req js.Value) (int, error) {
 
 // ShutdownGo is Shutdown for Go (a stream layered on this one): done gets the status.
 func (st *Stream) ShutdownGo(done func(status int) error) {
-	if st.fd < 0 || st.unwritable {
+	if !st.open() || st.unwritable {
 		code := uvErr("ENOTCONN")
 		st.Handle.Post(func(*js.Runtime) error { return done(code) })
 		return
@@ -722,7 +763,11 @@ func (st *Stream) doShutdown() error {
 	req := st.shutdown
 	st.shutdown = nil
 	status := 0
-	if net := st.R.Host().Net; net == nil {
+	if st.file != nil {
+		if err := st.file.shutdown(); err != nil {
+			status = uvCode(err)
+		}
+	} else if net := st.R.Host().Net; net == nil {
 		status = uvErr("ENOSYS")
 	} else if err := net.Shutdown(st.fd, shutWR); err != nil {
 		status = uvCode(err)
@@ -744,6 +789,11 @@ func (st *Stream) Close(cb js.Value) error {
 	}
 	if st.Hooks.Closed != nil {
 		st.Hooks.Closed()
+	}
+	if st.file != nil {
+		if err := st.file.close(); err != nil {
+			return err
+		}
 	}
 	if st.fd >= 0 {
 		if err := st.fdio.Close(st.fd); err != nil {
@@ -1138,6 +1188,12 @@ func AddStreamBaseMethods(r *js.Runtime, proto js.Value) error {
 			st, err := stream(call.This)
 			if err != nil {
 				return js.Value{}, err
+			}
+			if s, ok := st.(*Stream); ok && s.file != nil {
+				s.file.mu.Lock()
+				s.file.blocking = call.Argument(0).ToBoolean()
+				s.file.mu.Unlock()
+				return r.ToValue(0)
 			}
 			if err := setBlocking(r, st.FD(), call.Argument(0).ToBoolean()); err != nil {
 				return r.ToValue(uvCode(err))

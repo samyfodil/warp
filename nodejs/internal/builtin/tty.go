@@ -28,14 +28,14 @@ func hostTTY(r *js.Runtime, fd int) (hostos.TTY, int, bool) {
 	return t, h, ok
 }
 
-// isTerminal reports whether descriptor fd is a terminal (isatty).
-func isTerminal(r *js.Runtime, fd int) bool {
+// IsTerminal reports whether descriptor fd is a terminal (isatty).
+func IsTerminal(r *js.Runtime, fd int) bool {
 	t, h, ok := hostTTY(r, fd)
 	return ok && t.IsTerminal(h)
 }
 
-// windowSize is the terminal's [columns, rows] (uv_tty_get_winsize).
-func windowSize(r *js.Runtime, fd int) (int, int, error) {
+// WindowSize is the terminal's [columns, rows] (uv_tty_get_winsize).
+func WindowSize(r *js.Runtime, fd int) (int, int, error) {
 	t, h, ok := hostTTY(r, fd)
 	if !ok {
 		return 0, 0, syscall.EBADF
@@ -43,13 +43,19 @@ func windowSize(r *js.Runtime, fd int) (int, int, error) {
 	return t.WindowSize(h)
 }
 
-// setRawMode is uv_tty_set_mode: raw, or back to the mode the terminal had before.
-func setRawMode(r *js.Runtime, fd int, raw bool) error {
+// SetRawMode is uv_tty_set_mode: raw, or back to the mode the terminal had before.
+func SetRawMode(r *js.Runtime, fd int, raw bool) error {
 	t, h, ok := hostTTY(r, fd)
 	if !ok {
 		return syscall.EBADF
 	}
 	return t.SetRawMode(h, raw)
+}
+
+// HandleType is internal/util's guessHandleType(fd): "TCP", "TTY", "UDP", "FILE", "PIPE" or
+// "UNKNOWN".
+func HandleType(r *js.Runtime, fd int) string {
+	return [...]string{"TCP", "TTY", "UDP", "FILE", "PIPE", "UNKNOWN"}[guessHandleType(r, fd)]
 }
 
 // guessHandleType is uv_guess_handle: what kind of handle descriptor fd is, from its host file's
@@ -72,7 +78,7 @@ func guessHandleType(r *js.Runtime, fd int) int {
 	case m.IsRegular():
 		return handleFile
 	case m&fs.ModeCharDevice != 0:
-		if isTerminal(r, fd) {
+		if IsTerminal(r, fd) {
 			return handleTTY
 		}
 		return handleFile // character devices like /dev/null

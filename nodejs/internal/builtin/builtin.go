@@ -54,7 +54,6 @@ func init() {
 	require.RegisterCoreModule("constants", requireConstants)
 	CoreModule("assert", "assert")
 	CoreModule("assert/strict", "assert/strict")
-	CoreModule("tty", "tty")
 }
 
 // Register adds the source of the module id (node's name for it: "stream",

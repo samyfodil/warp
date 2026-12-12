@@ -4,9 +4,9 @@
 // ChildProcess (spawn, kill, ref / unref, the exit / close bookkeeping, flushStdio), getValidStdio,
 // stdioStringToArray and spawnSync, as node has them. What differs is underneath: the process is
 // the Go process_wrap binding (os/exec, waited on through the event loop), and a 'pipe' stdio
-// entry is a Go pipe whose parent end becomes a PipeStream (internal/stream_handle) where node
-// makes a net.Socket. Not ported: IPC channels ('ipc' stdio, and so fork() and send()), and
-// passing net handles or dgram sockets as stdio, which need net / dgram.
+// entry's Pipe handle carries the parent's end of a pipe of the host's, read and written by Go.
+// Not ported: IPC channels ('ipc' stdio, and so fork() and send()), and passing net handles or
+// dgram sockets as stdio.
 
 const {
   ArrayIsArray,
@@ -34,8 +34,8 @@ const {
   validateString,
 } = require('internal/validators');
 const EventEmitter = require('events');
+const net = require('net');
 const inspect = require('internal/util/inspect').inspect;
-const { PipeStream } = require('internal/stream_handle');
 
 const { Process } = internalBinding('process_wrap');
 const { Pipe, constants: PipeConstants } = internalBinding('pipe_wrap');
@@ -145,19 +145,8 @@ function flushStdio(subprocess) {
 }
 
 
-// createSocket is node's net.Socket({ handle, readable }) over a child's pipe: the parent reads a
-// child's output pipe and writes its input pipe.
 function createSocket(pipe, readable) {
-  if (pipe === null || pipe.parent === undefined) {
-    // No pipe was made (the spawn failed): node's socket on the unopened pipe fails its first read
-    // and closes, which is what lets the child's 'close' follow its 'error'.
-    const socket = new PipeStream({ readHandle: null, writeHandle: null });
-    process.nextTick(() => socket.destroy());
-    return socket;
-  }
-  return readable ?
-    new PipeStream({ readHandle: pipe.parent, writeHandle: null }) :
-    new PipeStream({ readHandle: null, writeHandle: pipe.parent });
+  return net.Socket({ handle: pipe, readable });
 }
 
 

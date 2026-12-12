@@ -1,5 +1,8 @@
 streams true true true 3 true
 echo "hello world\n" spawn exit:0:null close:0:null number true 0 null false echo ["echo","hello","world"]
+pipe sockets true,Pipe,false,true,false,false,false,number true,Pipe,true,true,false,false,false,number true,Pipe,true,true,false,false,false,number
+stdin finish true
+pipe sockets close "got hi\n" "err hi\n" 0 true true null 7 3
 tr "FIRST SECOND\n" "err\n" 3
 big 46890 2000 0
 kill returns true

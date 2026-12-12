@@ -4,9 +4,9 @@
 // spawn half of lib/internal/child_process.js (lib/), run by the builtin loader, over the
 // process_wrap and spawn_sync bindings node's C++ provides, written here in Go on the host's
 // Spawner (hostos): a spawned child is waited on by a goroutine and its exit delivered through the
-// event loop, and its pipes are read and written by Go (streamwrap.NewReadHandle /
-// NewWriteHandle), each the parent end of a pipe_wrap Pipe (nodejs/net) the JS made for the stdio
-// entry.
+// event loop, and the parent's end of each of its pipes is the stream of the pipe_wrap Pipe
+// (nodejs/net) the JS made for the stdio entry, read and written by Go (streambase.OpenFile), under
+// node's net.Socket.
 //
 // Not ported: IPC channels (stdio 'ipc', fork(), subprocess.send()), which throw
 // ERR_METHOD_NOT_IMPLEMENTED; net handles as stdio.

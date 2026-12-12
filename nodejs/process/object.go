@@ -250,6 +250,7 @@ type proc struct {
 
 	title     string
 	debugPort int
+	stdio     stdio
 }
 
 func (p *proc) build() error {
@@ -704,18 +705,16 @@ func (p *proc) mainThread(b *builder) {
 	b.method("_debugEnd", "_debugEnd", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	b.method("_startProfilerIdleNotifier", "", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
 	b.method("_stopProfilerIdleNotifier", "", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil })
-	for _, s := range []struct{ name, getter string }{{"stdout", "getStdout"}, {"stdin", "getStdin"}, {"stderr", "getStderr"}} {
-		get := b.scopedFn(s.getter, 0, func(js.FunctionCall) (js.Value, error) {
-			stdio, err := builtin.Require(r, "internal/process/stdio")
-			if err != nil {
-				return js.Value{}, err
-			}
-			f, err := stdio.Get(s.getter)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return r.Call(f, stdio)
-		})
+	p.stdio.p = p
+	for _, s := range []struct {
+		name, getter string
+		get          func() (js.Value, error)
+	}{
+		{"stdout", "getStdout", func() (js.Value, error) { return p.stdio.output(1, &p.stdio.stdout) }},
+		{"stdin", "getStdin", p.stdio.getStdin},
+		{"stderr", "getStderr", func() (js.Value, error) { return p.stdio.output(2, &p.stdio.stderr) }},
+	} {
+		get := b.scopedFn(s.getter, 0, func(js.FunctionCall) (js.Value, error) { return s.get() })
 		if b.err == nil {
 			b.err = p.o.DefineAccessorProperty(s.name, get, js.Value{}, true, true)
 		}
