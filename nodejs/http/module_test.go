@@ -41,3 +41,12 @@ func TestAgentAPI(t *testing.T) { nodetest.Check(t, "testdata/agent_api.js", nil
 // _http_agent's frames: the errors Agent throws, and the frames around the calls it makes of requests,
 // sockets, handles, listeners and its own methods.
 func TestAgentFrames(t *testing.T) { nodetest.Check(t, "testdata/agent_frames.js", nil) }
+
+// ClientRequest: the class, the constructor's option checks and the fields it leaves, the request
+// line and Host header, and exchanges over loopback: keep-alive reuse, 1xx, HEAD and 304, abort and
+// destroy, timeouts, upgrade and CONNECT, createConnection and errors.
+func TestClientAPI(t *testing.T) { nodetest.Check(t, "testdata/client_api.js", nil) }
+
+// _http_client's frames: the errors the constructor and the request's methods throw, and the frames
+// around the calls it makes of sockets, parsers and listeners.
+func TestClientFrames(t *testing.T) { nodetest.Check(t, "testdata/client_frames.js", nil) }
