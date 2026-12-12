@@ -521,9 +521,9 @@ func (h *Heap) WriteEntry(objRef, count, keyRef uint32, v value.Value, flags uin
 	if err != nil {
 		return 0, 0, err
 	}
-	h.WriteU32(cellRef, eOff+value.PropNameOff, keyRef)
 	h.WriteCellValue(cellRef, eOff+value.PropValueOff, v)
-	h.WriteU32(cellRef, eOff+value.PropFlagsOff, flags)
+	h.Mem.WriteU32(mem.Ref(cellRef), eOff+value.PropNameOff, keyRef)
+	h.Mem.WriteU32(mem.Ref(cellRef), eOff+value.PropFlagsOff, flags)
 	h.WriteU32(objRef, value.ObjCountOff, count+1)
 	return cellRef, eOff, nil
 }
