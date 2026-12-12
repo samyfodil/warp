@@ -352,12 +352,20 @@ func (st *Stream) events(revents int16) error {
 }
 
 // read is uv__read: up to 32 reads while the buffer fills and JS keeps reading, each delivered to
-// onread; the end and errors stop reading.
+// onread; the end and errors stop reading. With the user's buffer (useUserBuffer) a read takes no
+// more than it holds, as libuv's alloc callback gives the read that buffer.
 func (st *Stream) read() error {
 	bp := readBufs.Get().(*[readSize]byte)
 	defer readBufs.Put(bp)
-	buf := bp[:]
 	for count := 0; count < 32 && st.reading && !st.closing; count++ {
+		buf := bp[:]
+		if user, ok := st.userBufLen(); ok {
+			if user == 0 {
+				code, _ := builtin.UVErrno("ENOBUFS")
+				return st.EmitRead(code, nil)
+			}
+			buf = buf[:min(user, len(buf))]
+		}
 		n, err := st.fdio.Read(st.fd, buf)
 		switch {
 		case n > 0:
@@ -419,8 +427,26 @@ func (st *Common) EmitToJS(nread int, data []byte) error {
 	}
 	s.setState(st.R, kReadBytesOrError, int32(nread))
 	s.setState(st.R, kArrayBufferOffset, 0)
-	_, err = st.Loop.MakeCallback(st.Wrap, st.Object(), onread, ab)
-	return err
+	ret, err := st.Loop.MakeCallback(st.Wrap, st.Object(), onread, ab)
+	if err != nil {
+		return err
+	}
+	// CustomBufferJSListener: what onread returns is the buffer the next read goes into.
+	if st.userBuf.IsObject() && !ret.IsUndefined() {
+		if _, ok := st.R.Bytes(ret); ok {
+			st.userBuf = ret.Keep()
+		}
+	}
+	return nil
+}
+
+// userBufLen is the length of the user's read buffer, when reads go into one.
+func (st *Common) userBufLen() (int, bool) {
+	if st.Listener != nil || !st.userBuf.IsObject() {
+		return 0, false
+	}
+	b, ok := st.R.Bytes(st.userBuf)
+	return len(b), ok
 }
 
 // ReadStart starts reading (uv_read_start).
