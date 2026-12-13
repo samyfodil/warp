@@ -1,0 +1,6 @@
+data a
+uncaught boom
+data b
+data c
+end
+closed

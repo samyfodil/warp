@@ -358,10 +358,22 @@ func (st *Stream) onEvents(revents int16) error {
 	return st.R.HandleScope(func() error { return st.events(revents) })
 }
 
+// events runs the descriptor's events, then re-arms its watcher whatever they did: a JS callback that
+// threw has its exception go to the loop (uncaughtException) as libuv's callers do, and the stream
+// keeps watching its descriptor, as libuv's does.
 func (st *Stream) events(revents int16) error {
 	if st.closing {
 		return nil
 	}
+	err := st.run(revents)
+	if aerr := st.Arm(); err == nil {
+		err = aerr
+	}
+	return err
+}
+
+// run handles revents: the writes it lets go out, then the reads.
+func (st *Stream) run(revents int16) error {
 	in := revents&(eventloop.PollIn|eventloop.PollHup|eventloop.PollErr) != 0
 	out := revents&(eventloop.PollOut|eventloop.PollHup|eventloop.PollErr) != 0
 	if out {
@@ -381,12 +393,10 @@ func (st *Stream) events(revents int16) error {
 				return err
 			}
 		} else if st.reading {
-			if err := st.read(); err != nil {
-				return err
-			}
+			return st.read()
 		}
 	}
-	return st.Arm()
+	return nil
 }
 
 // read is uv__read: up to 32 reads while the buffer fills and JS keeps reading, each delivered to
