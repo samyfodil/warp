@@ -821,15 +821,19 @@ func (m *outgoingMod) messageTemplate() error {
 // order. A receiver new made (new ServerResponse's) is given them all at once from the template,
 // EventEmitter's in their places before Stream.call(this) sets them.
 func (m *outgoingMod) init(this, options js.Value) error {
-	values, err := m.fieldValues(options)
+	var buf [nMessageFields]js.Value
+	values, err := m.fieldValues(buf[:0], options)
 	if err != nil {
 		return err
 	}
 	return m.configure(this, m.message, m.fields, values, false)
 }
 
-// fieldValues are the values of messageFields OutgoingMessage(options) gives.
-func (m *outgoingMod) fieldValues(options js.Value) ([]js.Value, error) {
+// nMessageFields is len(messageFields()).
+const nMessageFields = 39
+
+// fieldValues appends to dst the values of messageFields OutgoingMessage(options) gives.
+func (m *outgoingMod) fieldValues(dst []js.Value, options js.Value) ([]js.Value, error) {
 	r := m.r
 	outputData, err := r.NewArray()
 	if err != nil {
@@ -854,7 +858,7 @@ func (m *outgoingMod) fieldValues(options js.Value) ([]js.Value, error) {
 	if reject.IsNullish() {
 		reject = r.Bool(false)
 	}
-	return m.values(make([]js.Value, 0, 44), outputData, chunked, hwm, reject), nil
+	return m.values(dst, outputData, chunked, hwm, reject), nil
 }
 
 // values appends to dst messageFields' values for a message made with the given arrays and options.

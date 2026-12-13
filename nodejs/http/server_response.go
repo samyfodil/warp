@@ -219,7 +219,8 @@ func (s *serverMod) constructJS(c js.FunctionCall) (js.Value, error) {
 	this, req, options := c.This, c.Argument(0), c.Argument(1)
 	isNew := !c.NewTarget.IsUndefined()
 	err := s.in(ctorSite(ssCtorOutgoing, isNew), this, func() error {
-		values, err := s.om.fieldValues(options)
+		var buf [nMessageFields + 3]js.Value
+		values, err := s.om.fieldValues(buf[:0], options)
 		if err != nil {
 			return err
 		}
