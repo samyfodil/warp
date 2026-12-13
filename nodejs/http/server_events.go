@@ -51,10 +51,14 @@ func (s *serverMod) socketOnTimeoutJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if server.IsNullish() {
-		return js.Value{}, throwRead(r, server, "emit")
-	}
-	v, err := s.emit(ssTimeoutServer, this, server, s.str.timeout, this)
+	var v js.Value
+	err = s.in(ssTimeoutServer, this, func() (err error) {
+		if server.IsNullish() {
+			return throwRead(r, server, "emit")
+		}
+		v, err = s.ee.Emit(server, s.str.timeout, this)
+		return err
+	})
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -275,13 +279,13 @@ func (s *serverMod) socketOnErrorWith(socket, e js.Value) (js.Value, error) {
 			return err
 		}
 		s.r.MoveFrame(s.fr[ssErrCount])
-		n, err := invoke(r, socket, s.k.listenerCount, s.str.error, s.nop)
+		n, err := invoke(r, socket, s.k.listenerCount, s.str.error, s.noop)
 		if err != nil {
 			return err
 		}
 		if isNumber(n, 0) {
 			s.r.MoveFrame(s.fr[ssErrNoop])
-			if _, err := invoke(r, socket, s.om.k.on, s.str.error, s.nop); err != nil {
+			if _, err := invoke(r, socket, s.om.k.on, s.str.error, s.noop); err != nil {
 				return err
 			}
 		}
@@ -463,12 +467,11 @@ func (s *serverMod) upgrade(server, socket, parser, state, req, ret, d js.Value)
 		event = s.str.connect
 	}
 	if !isString(event, "upgrade") {
-		r.MoveFrame(s.fr[ssUpgradeCount])
-		n, err := invoke(r, server, s.k.listenerCount, event)
+		listened, err := s.listened(ssUpgradeCount, server, event)
 		if err != nil {
 			return err
 		}
-		if !(n.IsNumber() && func() bool { f, _ := n.ToNumber(); return f > 0 }()) {
+		if !listened {
 			r.MoveFrame(s.fr[ssUpgradeDestroy])
 			_, err := invoke(r, socket, s.om.k.destroy)
 			return err
@@ -594,5 +597,5 @@ func (s *serverMod) updateOutgoingDataJS(c js.FunctionCall) (js.Value, error) {
 	if err := state.SetInternalFieldNumber(stOutgoingData, counter(state, stOutgoingData)+delta); err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, s.socketOnDrain(state)
+	return js.Value{}, s.r.InFrame(s.fr[ssUpdateDrain], js.Value{}, func() error { return s.socketOnDrain(state) })
 }

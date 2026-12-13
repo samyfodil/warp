@@ -83,10 +83,10 @@ docs/84's, unchanged:
   `new ServerResponse` in JavaScript. Hooks that need to see node's order (a subscriber to
   'http.server.response.created', an observer of 'http', tracing, a subclass of ServerResponse) get
   the constructor's own sequence. The diagnostics channels' `hasSubscribers` is a prototype
-  comparison unless Channel.prototype's getter is replaced, and the http observers' count is read
-  where internal/perf/observe reads it. Frames: every call that may run JavaScript or throw is in the
-  frame node's function has at node's position (server_sites.go; testdata/server_frames.js is the
-  recording).
+  comparison for a channel with no subscriber (a getter replaced on Channel.prototype is not
+  consulted), and the http observers' count is read where internal/perf/observe reads it. Frames:
+  every call that may run JavaScript or throw is in the frame node's function has at node's position
+  (server_sites.go; testdata/server_frames.js and server_edges.js are the recordings).
   Cost on .12 (plain server, 3 rounds): 1.266M instructions per request on main and 1.272M here
   (+0.5%), 2.065M cycles and 1.925M (-6.8%), 7% more requests per second; Next (4000 requests, 3
   rounds) 26.19M and 26.16M instructions, -1.1% cycles. Each Go-API operation costs 200-900

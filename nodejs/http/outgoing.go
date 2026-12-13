@@ -32,6 +32,7 @@ type outgoingMod struct {
 	send, writeRaw, flushOutput, setHeader, uncork, hasHeader, finish goutil.HostFn
 	appendHeader, removeHeader, storeFn, flush                        goutil.HostFn
 	message                                                           *js.ObjectTemplate // a message as the constructor leaves it
+	fields                                                            []messageField     // message's keys (messageFields)
 
 	e       outgoingErrors
 	k       outgoingKeys
@@ -781,10 +782,10 @@ func (m *outgoingMod) messageFields() []messageField {
 // Indexes in messageFields of the keys a ServerResponse changes.
 const (
 	fieldShouldKeepAlive = 11
+	fieldUseChunked      = 14
 	fieldSendDate        = 15
 	fieldHasBody         = 22
 	fieldKeepAliveTO     = 34
-	fieldUseChunked      = 14
 	fieldOnPendingData   = 35
 )
 
@@ -806,8 +807,9 @@ func (m *outgoingMod) messageTemplate() error {
 	if _, _, ok := events.InstanceSymbols(m.r); !ok {
 		return errors.New("http: _http_outgoing loaded before events")
 	}
+	m.fields = m.messageFields()
 	var err error
-	m.message, err = m.newTemplate(m.messageFields())
+	m.message, err = m.newTemplate(m.fields)
 	return err
 }
 
@@ -819,7 +821,7 @@ func (m *outgoingMod) init(this, options js.Value) error {
 	if err != nil {
 		return err
 	}
-	return m.configure(this, m.message, m.messageFields(), values, false)
+	return m.configure(this, m.message, m.fields, values, false)
 }
 
 // fieldValues are the values of messageFields OutgoingMessage(options) gives.
@@ -848,7 +850,7 @@ func (m *outgoingMod) fieldValues(options js.Value) ([]js.Value, error) {
 	if reject.IsNullish() {
 		reject = r.Bool(false)
 	}
-	return m.values(make([]js.Value, 0, 39), outputData, chunked, hwm, reject), nil
+	return m.values(make([]js.Value, 0, 44), outputData, chunked, hwm, reject), nil
 }
 
 // values appends to dst messageFields' values for a message made with the given arrays and options.

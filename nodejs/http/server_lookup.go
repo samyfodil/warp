@@ -109,17 +109,12 @@ func (s *serverMod) lookups() error {
 		}
 		*c.dst = ch.Keep()
 	}
-	for _, g := range []struct {
-		dst  *js.Value
-		path []string
-	}{{&s.process, []string{"process"}}, {&s.errorCtor, []string{"Error"}}} {
-		v, err := goutil.Global(r, g.path...)
-		if err != nil {
-			return err
-		}
-		*g.dst = v.Keep()
+	errorCtor, err := goutil.Global(r, "Error")
+	if err != nil {
+		return err
 	}
-	s.nop, s.kUniqueHeaders = s.om.nop, s.om.kUniqueHeaders
+	s.errorCtor = errorCtor.Keep()
+	s.kUniqueHeaders = s.om.kUniqueHeaders
 	s.kState = js.NewPrivate("http.server.state")
 	_, s.kCapture, _ = events.InstanceSymbols(r)
 	ee, err := builtin.Require(r, "events")
@@ -163,7 +158,7 @@ func (s *serverMod) strings() error {
 		dst *js.Value
 		s   string
 	}{
-		{&st.aborted, "aborted"}, {&st.ascii, "ascii"}, {&st.boundCheck, "bound checkConnections"},
+		{&st.aborted, "aborted"}, {&st.ascii, "ascii"},
 		{&st.checkContinue, "checkContinue"}, {&st.checkExpectation, "checkExpectation"},
 		{&st.clientError, "clientError"}, {&st.close, "close"}, {&st.closeValue, "close"},
 		{&st.connect, "connect"}, {&st.connection, "connection"}, {&st.connectionHeader, "Connection"},

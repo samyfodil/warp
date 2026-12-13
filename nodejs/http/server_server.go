@@ -21,7 +21,7 @@ func (s *serverMod) serverClass() error {
 	if err != nil {
 		return err
 	}
-	s.serverCtor, s.serverProto = ctor.Keep(), proto.Keep()
+	s.serverCtor = ctor.Keep()
 	if err := proto.SetPrototype(s.netServerProto); err != nil {
 		return err
 	}
@@ -66,7 +66,19 @@ func (s *serverMod) serverJS(c js.FunctionCall) (js.Value, error) {
 	if is, err := r.InstanceOf(this, s.serverCtor); err != nil {
 		return js.Value{}, err
 	} else if !is {
-		return r.New(s.serverCtor, c.Arguments...)
+		var server js.Value
+		err := s.in(ssServerCall, this, func() (err error) {
+			server, err = r.New(s.serverCtor, options, listener)
+			return err
+		})
+		return server, err
+	}
+	// The frame is `new Server` for a construct, and Server for Server.call(this) on a server.
+	site := func(construct ssite) ssite {
+		if c.NewTarget.IsUndefined() {
+			return construct + (ssCallOptions - ssServerOptions)
+		}
+		return construct
 	}
 	switch {
 	case options.IsFunction():
@@ -74,11 +86,11 @@ func (s *serverMod) serverJS(c js.FunctionCall) (js.Value, error) {
 	case options.IsNullish():
 		options = s.kEmptyObject
 	default:
-		if _, err := s.callFn(ssServerOptions, this, s.validateObject, options, s.str.options); err != nil {
+		if _, err := s.callFn(site(ssServerOptions), this, s.validateObject, options, s.str.options); err != nil {
 			return js.Value{}, err
 		}
 	}
-	if err := s.in(ssServerStore, this, func() error { return s.storeOptions(this, options) }); err != nil {
+	if err := s.in(site(ssServerStore), this, func() error { return s.storeOptions(this, options) }); err != nil {
 		return js.Value{}, err
 	}
 	noDelay, err := options.Get("noDelay")
@@ -101,7 +113,7 @@ func (s *serverMod) serverJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	err = s.in(ssServerNet, this, func() error {
+	err = s.in(site(ssServerNet), this, func() error {
 		_, err := s.netServer.Call(this, netOptions)
 		return err
 	})
@@ -109,17 +121,17 @@ func (s *serverMod) serverJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if listener.ToBoolean() {
-		if _, err := s.call(ssServerRequest, this, this, s.om.k.on, s.str.request, listener); err != nil {
+		if _, err := s.call(site(ssServerRequest), this, this, s.om.k.on, s.str.request, listener); err != nil {
 			return js.Value{}, err
 		}
 	}
 	if err := this.SetProp(s.k.httpAllowHalfOpen, r.Bool(false)); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := s.call(ssServerConnection, this, this, s.om.k.on, s.str.connection, s.connListener); err != nil {
+	if _, err := s.call(site(ssServerConnection), this, this, s.om.k.on, s.str.connection, s.connListener); err != nil {
 		return js.Value{}, err
 	}
-	if _, err := s.call(ssServerListening, this, this, s.om.k.on, s.str.listening, s.setupTracking); err != nil {
+	if _, err := s.call(site(ssServerListening), this, this, s.om.k.on, s.str.listening, s.setupTracking); err != nil {
 		return js.Value{}, err
 	}
 	for _, p := range []struct {
@@ -134,7 +146,7 @@ func (s *serverMod) serverJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	parsed, err := s.callFn(ssServerUnique, this, s.om.parseUnique, unique)
+	parsed, err := s.callFn(site(ssServerUnique), this, s.om.parseUnique, unique)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -536,15 +548,16 @@ func (s *serverMod) rejectionJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	n, err := getStrict(r, names, s.k.length)
-	if err != nil {
-		return js.Value{}, err
-	}
-	count, err := number(n)
-	if err != nil {
-		return js.Value{}, err
-	}
-	for i := int64(0); i < int64(count); i++ {
+	for i := int64(0); ; i++ {
+		n, err := getStrict(r, names, s.k.length)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if more, err := s.om.less(r.Number(float64(i)), n); err != nil {
+			return js.Value{}, err
+		} else if !more {
+			break
+		}
 		name, err := names.GetIndex(i)
 		if err != nil {
 			return js.Value{}, err

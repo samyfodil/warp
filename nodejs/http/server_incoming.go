@@ -37,16 +37,9 @@ func (s *serverMod) parserOnIncoming(state, req, keepAlive js.Value) (js.Value, 
 		}
 		up := isString(method, "CONNECT")
 		if !up {
-			r.MoveFrame(s.fr[ssIncUpgradeCount])
-			n, err := invoke(r, server, s.k.listenerCount, s.str.upgrade)
-			if err != nil {
+			if up, err = s.listened(ssIncUpgradeCount, server, s.str.upgrade); err != nil {
 				return js.Value{}, err
 			}
-			f, err := n.ToNumber()
-			if err != nil {
-				return js.Value{}, err
-			}
-			up = n.IsNumber() && f > 0
 		}
 		if err := req.SetProp(s.k.upgrade, r.Bool(up)); err != nil {
 			return js.Value{}, err
@@ -262,12 +255,11 @@ func (s *serverMod) http11(server, socket, state, req, res js.Value) (bool, erro
 		if err := res.SetProp(s.k.expectContinue, r.Bool(true)); err != nil {
 			return false, err
 		}
-		r.MoveFrame(s.fr[ssIncCount])
-		n, err := invoke(r, server, s.k.listenerCount, s.str.checkContinue)
+		listened, err := s.listened(ssIncCount, server, s.str.checkContinue)
 		if err != nil {
 			return false, err
 		}
-		if f, _ := n.ToNumber(); n.IsNumber() && f > 0 {
+		if listened {
 			r.MoveFrame(s.fr[ssIncCheckContinue])
 			_, err := s.ee.Emit(server, s.str.checkContinue, req, res)
 			return true, err
@@ -280,12 +272,11 @@ func (s *serverMod) http11(server, socket, state, req, res js.Value) (bool, erro
 		_, err = s.ee.Emit(server, s.str.request, req, res)
 		return true, err
 	}
-	r.MoveFrame(s.fr[ssIncCountExp])
-	n, err := invoke(r, server, s.k.listenerCount, s.str.checkExpectation)
+	listened, err := s.listened(ssIncCountExp, server, s.str.checkExpectation)
 	if err != nil {
 		return false, err
 	}
-	if f, _ := n.ToNumber(); n.IsNumber() && f > 0 {
+	if listened {
 		r.MoveFrame(s.fr[ssIncCheckExpectation])
 		_, err := s.ee.Emit(server, s.str.checkExpectation, req, res)
 		return true, err
@@ -305,23 +296,11 @@ func (s *serverMod) http11(server, socket, state, req, res js.Value) (bool, erro
 // field in place.
 func (s *serverMod) newResponse(server, state, req, keepAlive, hwm js.Value) (js.Value, error) {
 	r := s.r
-	reject, err := server.GetProp(s.k.rejectNonStandard)
-	if err != nil {
-		return js.Value{}, err
-	}
 	ctor, err := server.GetKey(s.kServerResponse)
 	if err != nil {
 		return js.Value{}, err
 	}
-	timeout, err := server.GetProp(s.k.keepAliveTimeout)
-	if err != nil {
-		return js.Value{}, err
-	}
-	maxRequests, err := server.GetProp(s.k.maxRequestsPerSocket)
-	if err != nil {
-		return js.Value{}, err
-	}
-	unique, err := server.GetKey(s.kUniqueHeaders)
+	reject, err := server.GetProp(s.k.rejectNonStandard)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -335,7 +314,7 @@ func (s *serverMod) newResponse(server, state, req, keepAlive, hwm js.Value) (js
 		own = proto.StrictEquals(s.proto)
 	}
 	if own {
-		if res, ok, err := s.born(req, hwm, reject, keepAlive, timeout, maxRequests, unique, pending); ok || err != nil {
+		if res, ok, err := s.born(server, req, hwm, reject, keepAlive, pending); ok || err != nil {
 			return res, err
 		}
 	}
@@ -348,14 +327,28 @@ func (s *serverMod) newResponse(server, state, req, keepAlive, hwm js.Value) (js
 	if res, err = r.New(ctor, req, options); err != nil {
 		return js.Value{}, err
 	}
-	for _, p := range []struct {
-		k js.PropKey
-		v js.Value
-	}{{s.om.k.keepAliveTimeout, timeout}, {s.om.k.maxRequestsPerSocket, maxRequests},
-		{s.om.k.onPendingData, pending}, {s.om.k.shouldKeepAlive, keepAlive}} {
-		if err := setProp(r, res, p.k, p.v); err != nil {
-			return js.Value{}, err
+	serverProp := func(k, from js.PropKey) error {
+		v, err := server.GetProp(from)
+		if err != nil {
+			return err
 		}
+		return setProp(r, res, k, v)
+	}
+	if err := serverProp(s.om.k.keepAliveTimeout, s.k.keepAliveTimeout); err != nil {
+		return js.Value{}, err
+	}
+	if err := serverProp(s.om.k.maxRequestsPerSocket, s.k.maxRequestsPerSocket); err != nil {
+		return js.Value{}, err
+	}
+	if err := setProp(r, res, s.om.k.onPendingData, pending); err != nil {
+		return js.Value{}, err
+	}
+	if err := setProp(r, res, s.om.k.shouldKeepAlive, keepAlive); err != nil {
+		return js.Value{}, err
+	}
+	unique, err := server.GetKey(s.kUniqueHeaders)
+	if err != nil {
+		return js.Value{}, err
 	}
 	return res, setKey(r, res, s.kUniqueHeaders, unique)
 }
@@ -365,7 +358,7 @@ func (s *serverMod) newResponse(server, state, req, keepAlive, hwm js.Value) (js
 // to observe: an observer of the 'http' performance entries, the trace, a subscriber to
 // 'http.server.response.created' see the fields node adds after the constructor added later, and
 // get ok false.
-func (s *serverMod) born(req, hwm, reject, keepAlive, timeout, maxRequests, unique, pending js.Value) (js.Value, bool, error) {
+func (s *serverMod) born(server, req, hwm, reject, keepAlive, pending js.Value) (js.Value, bool, error) {
 	r := s.r
 	subs, err := s.subscribed(s.responseCreated)
 	if err != nil || subs {
@@ -377,6 +370,18 @@ func (s *serverMod) born(req, hwm, reject, keepAlive, timeout, maxRequests, uniq
 	}
 	on, err := s.isTraceEnabled.Call(js.Value{})
 	if err != nil || on.ToBoolean() {
+		return js.Value{}, false, err
+	}
+	timeout, err := server.GetProp(s.k.keepAliveTimeout)
+	if err != nil {
+		return js.Value{}, false, err
+	}
+	maxRequests, err := server.GetProp(s.k.maxRequestsPerSocket)
+	if err != nil {
+		return js.Value{}, false, err
+	}
+	unique, err := server.GetKey(s.kUniqueHeaders)
+	if err != nil {
 		return js.Value{}, false, err
 	}
 	method, err := getStrict(r, req, s.k.method)
@@ -434,10 +439,11 @@ func (s *serverMod) clearIncomingJS(c js.FunctionCall) (js.Value, error) {
 	if !req.ToBoolean() {
 		req = c.This
 	}
-	return js.Value{}, s.clearIncoming(req)
+	return js.Value{}, s.clearIncoming(c.This, req)
 }
 
-func (s *serverMod) clearIncoming(req js.Value) error {
+// clearIncoming is clearIncoming(req) called with this as its receiver.
+func (s *serverMod) clearIncoming(this, req js.Value) error {
 	r := s.r
 	socket, err := getStrict(r, req, s.cm.k.socket)
 	if err != nil || socket.IsNullish() {
@@ -458,7 +464,7 @@ func (s *serverMod) clearIncoming(req js.Value) error {
 	if ended.ToBoolean() {
 		return parser.SetProp(s.cm.k.incoming, s.om.null)
 	}
-	_, err = s.call(ssClearEnd, req, req, s.om.k.on, s.str.end, s.clearIncomingFn)
+	_, err = s.call(ssClearEnd, this, req, s.om.k.on, s.str.end, s.clearIncomingFn)
 	return err
 }
 
@@ -467,7 +473,11 @@ func (s *serverMod) clearIncoming(req js.Value) error {
 func (s *serverMod) resOnFinishJS(c js.FunctionCall) (js.Value, error) {
 	var a [5]js.Value
 	for i := range a {
-		a[i], _ = c.Data.GetIndex(int64(i))
+		v, err := c.Data.GetIndex(int64(i))
+		if err != nil {
+			return js.Value{}, err
+		}
+		a[i] = v
 	}
 	return js.Value{}, s.r.InFrame(s.fr[ssFinishPublish], js.Value{}, func() error {
 		return s.resOnFinish(a[0], a[1], a[2], a[3], a[4])
@@ -535,7 +545,7 @@ func (s *serverMod) resOnFinish(req, res, socket, state, server js.Value) error 
 		return err
 	}
 	r.MoveFrame(s.fr[ssFinishClear])
-	if err := s.clearIncoming(req); err != nil {
+	if err := s.clearIncoming(js.Value{}, req); err != nil {
 		return err
 	}
 	r.MoveFrame(s.fr[ssFinishTick])

@@ -227,7 +227,13 @@ func (s *serverMod) writeEarlyHintsJS(c js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	link, err := hints.GetProp(s.k.link)
-	if err != nil || link.IsNullish() {
+	if err != nil || link.IsNull() {
+		return js.Value{}, err
+	}
+	if link, err = hints.GetProp(s.k.link); err != nil || link.IsUndefined() {
+		return js.Value{}, err
+	}
+	if link, err = hints.GetProp(s.k.link); err != nil {
 		return js.Value{}, err
 	}
 	link, err = s.callFn(ssHintsLink, this, s.validateLinkHeaderValue, link)
@@ -295,7 +301,15 @@ func (s *serverMod) writeHeadJS(c js.FunctionCall) (js.Value, error) {
 	if header.ToBoolean() {
 		return js.Value{}, s.throw(ssHeadSent, this, s.errHeadersSent, s.str.write)
 	}
-	code, err := statusCode.ToInt32()
+	var code int32
+	if statusCode.IsNumber() {
+		code, err = statusCode.ToInt32()
+	} else {
+		err = s.in(ssHeadCodeInt, this, func() (err error) {
+			code, err = statusCode.ToInt32()
+			return err
+		})
+	}
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -378,14 +392,20 @@ func (s *serverMod) writeHeadJS(c js.FunctionCall) (js.Value, error) {
 	return this, err
 }
 
-// statusLine is `HTTP/1.1 ${code} ${message}\r\n`.
+// statusLine is `HTTP/1.1 ${code} ${message}\r\n`: the message is made a string by ToString, as a
+// template's substitution is.
 func (s *serverMod) statusLine(code int32, message js.Value) (js.Value, error) {
 	b := append(make([]byte, 0, 48), "HTTP/1.1 "...)
 	b = s.om.appendNumber(b, float64(code))
 	b = append(b, ' ')
-	b, err := s.om.appendPlus(b, message)
-	if err != nil {
-		return js.Value{}, err
+	if message.IsString() {
+		b = append(b, message.String()...)
+	} else {
+		text, err := message.ToString()
+		if err != nil {
+			return js.Value{}, err
+		}
+		b = append(b, text...)
 	}
 	return s.r.ToValue(string(append(b, "\r\n"...)))
 }
@@ -402,6 +422,7 @@ func (s *serverMod) progressive(this, obj js.Value) error {
 		if n%2 != 0 {
 			return s.throw(ssHeadArgs, this, s.om.e.argValue, s.str.headers, obj)
 		}
+		// obj.length is read on each step, as a removeHeader or appendHeader of this may change obj.
 		for i := int64(0); i < n; i += 2 {
 			key, err := obj.GetIndex(i)
 			if err != nil {
@@ -413,8 +434,16 @@ func (s *serverMod) progressive(this, obj js.Value) error {
 			}); err != nil {
 				return err
 			}
+			if n, err = obj.Length(); err != nil {
+				return err
+			}
 		}
-		for i := int64(0); i < n; i += 2 {
+		for i := int64(0); ; i += 2 {
+			if n, err = obj.Length(); err != nil {
+				return err
+			} else if i >= n {
+				return nil
+			}
 			key, err := obj.GetIndex(i)
 			if err != nil {
 				return err
@@ -433,7 +462,6 @@ func (s *serverMod) progressive(this, obj js.Value) error {
 				return err
 			}
 		}
-		return nil
 	}
 	if !obj.ToBoolean() {
 		return nil

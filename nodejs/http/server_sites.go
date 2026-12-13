@@ -11,10 +11,12 @@ const (
 	ssCtorTrace
 	ssCtorPublish
 	ssCtorMethod
+	ssCtorOutgoing
 	ssNewObserve
 	ssNewTrace
 	ssNewPublish
 	ssNewMethod
+	ssNewOutgoing
 	ssFinishStop
 	ssFinishHeaders
 	ssFinishCall
@@ -61,6 +63,7 @@ const (
 	ssTrackUnref
 	ssPreCloseIdle
 	ssPreClear
+	ssServerCall
 	ssServerOptions
 	ssServerStore
 	ssServerNet
@@ -68,6 +71,13 @@ const (
 	ssServerConnection
 	ssServerListening
 	ssServerUnique
+	ssCallOptions
+	ssCallStore
+	ssCallNet
+	ssCallRequest
+	ssCallConnection
+	ssCallListening
+	ssCallUnique
 	ssCloseServer
 	ssCloseApply
 	ssDisposePromisify
@@ -193,16 +203,26 @@ const (
 	ssUnconsume
 	ssUnconsumePause
 	ssUnconsumeResume
-	ssWrapCall
-	ssWrapUnconsume
+	ssWrapOn
+	ssWrapOnUnconsume
+	ssWrapAdd
+	ssWrapAddUnconsume
+	ssWrapPrepend
+	ssWrapPrependUnconsume
 	ssAssignRead
 	ssDetachRead
 	ssHeadRead
+	ssHeadCodeInt
 	ssRejectSent
-	sscOncreateTick
-	sscNTTick
 	nSSites
 )
+
+// methodSites are the sites of functions a socket holds under another key: V8 shows a call of one as
+// "Socket.name [as key]".
+var methodSites = map[ssite]string{
+	ssWrapOn: "on", ssWrapOnUnconsume: "on", ssWrapAdd: "addListener", ssWrapAddUnconsume: "addListener",
+	ssWrapPrepend: "prependListener", ssWrapPrependUnconsume: "prependListener", ssSetEncoding: "setEncoding",
+}
 
 // serverSites are the sites' functions and positions in node v23.11.1's lib/_http_server.js. A name
 // with a dot is V8's inferred name of a function assigned to a prototype, shown as it is.
@@ -214,10 +234,12 @@ var serverSites = [nSSites]struct {
 	ssCtorTrace:            {"ServerResponse", 226, 5},
 	ssCtorPublish:          {"ServerResponse", 229, 30},
 	ssCtorMethod:           {"ServerResponse", 199, 11},
+	ssCtorOutgoing:         {"ServerResponse", 197, 19},
 	ssNewObserve:           {"new ServerResponse", 212, 5},
 	ssNewTrace:             {"new ServerResponse", 226, 5},
 	ssNewPublish:           {"new ServerResponse", 229, 30},
 	ssNewMethod:            {"new ServerResponse", 199, 11},
+	ssNewOutgoing:          {"new ServerResponse", 197, 19},
 	ssFinishStop:           {"_finish", 240, 5},
 	ssFinishHeaders:        {"_finish", 245, 65},
 	ssFinishCall:           {"_finish", 250, 37},
@@ -264,6 +286,7 @@ var serverSites = [nSSites]struct {
 	ssTrackUnref:           {"setupConnectionsTracking", 527, 80},
 	ssPreCloseIdle:         {"httpServerPreClose", 531, 10},
 	ssPreClear:             {"httpServerPreClose", 532, 3},
+	ssServerCall:           {"Server", 536, 41},
 	ssServerOptions:        {"new Server", 544, 5},
 	ssServerStore:          {"new Server", 547, 20},
 	ssServerNet:            {"new Server", 548, 14},
@@ -271,6 +294,13 @@ var serverSites = [nSSites]struct {
 	ssServerConnection:     {"new Server", 564, 8},
 	ssServerListening:      {"new Server", 565, 8},
 	ssServerUnique:         {"new Server", 571, 26},
+	ssCallOptions:          {"Server", 544, 5},
+	ssCallStore:            {"Server", 547, 20},
+	ssCallNet:              {"Server", 548, 14},
+	ssCallRequest:          {"Server", 556, 10},
+	ssCallConnection:       {"Server", 564, 8},
+	ssCallListening:        {"Server", 565, 8},
+	ssCallUnique:           {"Server", 571, 26},
 	ssCloseServer:          {"Server.close", 577, 3},
 	ssCloseApply:           {"Server.close", 578, 3},
 	ssDisposePromisify:     {"Server.<computed>", 583, 10},
@@ -396,12 +426,15 @@ var serverSites = [nSSites]struct {
 	ssUnconsume:            {"unconsume", 1195, 14},
 	ssUnconsumePause:       {"unconsume", 1197, 12},
 	ssUnconsumeResume:      {"unconsume", 1198, 12},
-	ssWrapCall:             {"socketListenerWrap", 1204, 54},
-	ssWrapUnconsume:        {"socketListenerWrap", 1214, 7},
+	ssWrapOn:               {"socketListenerWrap", 1204, 54},
+	ssWrapOnUnconsume:      {"socketListenerWrap", 1214, 7},
+	ssWrapAdd:              {"socketListenerWrap", 1204, 54},
+	ssWrapAddUnconsume:     {"socketListenerWrap", 1214, 7},
+	ssWrapPrepend:          {"socketListenerWrap", 1204, 54},
+	ssWrapPrependUnconsume: {"socketListenerWrap", 1214, 7},
 	ssAssignRead:           {"assignSocket", 289, 14},
 	ssDetachRead:           {"detachSocket", 300, 17},
 	ssHeadRead:             {"writeHead", 350, 12},
+	ssHeadCodeInt:          {"writeHead", 356, 3},
 	ssRejectSent:           {"Server.<computed>", 625, 16},
-	sscOncreateTick:        {"", 364, 0},
-	sscNTTick:              {"onSocketNT", 920, 0},
 }
