@@ -861,6 +861,12 @@ func TestCopyDataProperties(t *testing.T) {
 			"hi", null, undefined, 42,
 			new Proxy({ p: 1, q: 2 }, { ownKeys: () => ["q", "p"], get: (t, k) => "trap " + String(k) }),
 			[5, , 6],
+			{ a: 1, b: { c: 2 }, ["__proto__"]: 3, d: "x" },
+			Object.defineProperty({ x: 1, y: 2 }, "z", { value: 3, enumerable: false }),
+			new (class { #p = 1; q = 2; r = 3; })(),
+			Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["k" + i, i])),
+			Object.freeze({ f: 1, g: 2 }),
+			{ m: 1, 3: "three", n: 2 },
 		],
 		spread: (s) => ({ ...s }),
 		guarded: () => Object.create({ set a(v) { throw new Error("a setter ran"); } }),
@@ -889,5 +895,21 @@ func TestCopyDataProperties(t *testing.T) {
 	}
 	if err := must(t)(r.ToValue(1)).CopyDataProperties(must(t)(sources.GetIndex(0))); err == nil {
 		t.Fatal("a primitive target")
+	}
+	// A target that has some of the keys gets their values and full attributes; a frozen one gets
+	// nothing, and the copy does not throw.
+	have := must(t)(r.RunString(`Object.defineProperty({ a: 0 }, "b", { value: 0, configurable: true })`))
+	frozen := must(t)(r.RunString(`Object.freeze({ z: 0 })`))
+	src := must(t)(r.RunString(`({ a: 1, b: 2, c: 3 })`))
+	for _, target := range []Value{have, frozen} {
+		if err := target.CopyDataProperties(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := must(t)(shape.Call(Value{}, have)).String(); got != "a=1,b=2,c=3" {
+		t.Fatalf("a target with keys: %q", got)
+	}
+	if got := must(t)(shape.Call(Value{}, frozen)).String(); got != "z=0!" {
+		t.Fatalf("a frozen target: %q", got)
 	}
 }

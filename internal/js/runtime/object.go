@@ -2540,6 +2540,56 @@ func (vm *VM) forInOwnLevel(objRef, keyRef uint32, name string) (yield, decided 
 	return false, false
 }
 
+// spreadData is opSpread with no key excluded of an ordinary object srcRef whose own properties are
+// all data properties under string keys that are not array indices, into an ordinary object dstRef
+// other than it. No getter or trap can run, so nothing changes srcRef mid-copy: its keys need no
+// snapshot and each value is read where it lies. It reports false, having copied nothing, for any
+// other pair.
+func (vm *VM) spreadData(dstRef, srcRef uint32) (bool, error) {
+	if dstRef == srcRef || vm.objInternal(srcRef) != 0 || vm.objInternal(dstRef) != 0 ||
+		vm.readU32(srcRef, value.ObjFlagsOff)&(value.ObjBoxedProps|value.ObjModuleNamespace) != 0 {
+		return false, nil
+	}
+	plain := true
+	vm.forEachEntry(srcRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
+		flags := vm.readU32(cellRef, eOff+value.PropFlagsOff)
+		if flags&value.PropPrivate != 0 {
+			return true
+		}
+		if flags&value.PropAccessor != 0 || vm.isSymbolKey(nameRef) || vm.entryValue(cellRef, eOff).IsMissing() {
+			plain = false
+		} else if name := vm.keyIndexName(nameRef); name != "" {
+			_, isIndex := canonicalIndexString(name)
+			plain = !isIndex
+		}
+		return plain
+	})
+	if !plain {
+		return false, nil
+	}
+	if err := vm.poll(); err != nil {
+		return true, err
+	}
+	// A key dstRef lacks, when it may gain keys, is the append CreateDataProperty ends in.
+	add := vm.isExtensible(dstRef) && !vm.isNamespace(dstRef)
+	var err error
+	vm.forEachEntry(srcRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
+		if vm.readU32(cellRef, eOff+value.PropFlagsOff)&(value.PropEnumerable|value.PropPrivate) != value.PropEnumerable {
+			return true
+		}
+		v := vm.entryValue(cellRef, eOff)
+		if add {
+			if _, _, _, found := vm.ownEntry(dstRef, nameRef); !found {
+				err = vm.appendProp(dstRef, nameRef, v, value.DefaultDataAttrs)
+				return err == nil
+			}
+		}
+		_, err = vm.createDataProperty(dstRef, nameRef, vm.keyIndexName(nameRef), v)
+		return err == nil
+	})
+	return true, err
+}
+
 // opSpread copies src's own enumerable properties into the object dst — CopyDataProperties, used by
 // object spread `{ ...src }` and object rest `{ ...r }`. Getters are invoked (the result is a DATA
 // property on dst, not a copied accessor). A string source contributes its indexed code units (To
@@ -2598,6 +2648,11 @@ func (vm *VM) opSpread(dst, src value.Value, excluded []value.Value) error {
 		return nil // number / boolean / symbol / null / undefined: nothing to copy
 	}
 	srcRef := src.Ref()
+	if exclRefs == nil {
+		if done, err := vm.spreadData(dstRef, srcRef); done || err != nil {
+			return err
+		}
+	}
 	// A Proxy source follows the spec CopyDataProperties exactly: [[OwnPropertyKeys]] in the ownKeys
 	// trap's returned order (NOT reordered integer-first), then per key [[GetOwnProperty]] (skip
 	// absent / non-enumerable, never calling [[Get]] for them) then [[Get]] → CreateDataProperty.
