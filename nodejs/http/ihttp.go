@@ -179,11 +179,17 @@ func (m *ihttpMod) nextTraceIDJS(js.FunctionCall) (js.Value, error) {
 	return m.r.Number(m.traceEventID), nil
 }
 
-func (m *ihttpMod) enabledJS(js.FunctionCall) (js.Value, error) {
+// traceEnabled is isTraceHTTPEnabled(): whether node.http's trace category is on.
+func (m *ihttpMod) traceEnabled() (bool, error) {
 	v, err := m.enabled.GetIndex(0)
 	if err != nil {
-		return js.Value{}, err
+		return false, err
 	}
 	n, err := v.ToNumber()
-	return m.r.Bool(n > 0), err
+	return n > 0, err
+}
+
+func (m *ihttpMod) enabledJS(js.FunctionCall) (js.Value, error) {
+	on, err := m.traceEnabled()
+	return m.r.Bool(on), err
 }

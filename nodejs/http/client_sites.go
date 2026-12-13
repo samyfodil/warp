@@ -52,7 +52,6 @@ const (
 	cFinishObserver
 	cFinishPerf
 	cFinishStart
-	cFinishTrace
 	cFinishTraceID
 	cFinishTraceBegin
 	cImplicitSent
@@ -105,7 +104,6 @@ const (
 	cIncObserver
 	cIncStopPerf
 	cIncFinish
-	cIncTraceOn
 	cIncTraceEnd
 	cIncOnEnd
 	cIncOnFinish
@@ -229,7 +227,6 @@ var clientSites = [nCSites]struct {
 	cFinishObserver:       {"_finish", 394, 7},
 	cFinishPerf:           {"_finish", 395, 5},
 	cFinishStart:          {"_finish", 408, 33},
-	cFinishTrace:          {"_finish", 412, 7},
 	cFinishTraceID:        {"_finish", 413, 26},
 	cFinishTraceBegin:     {"_finish", 414, 5},
 	cImplicitSent:         {"_implicitHeader", 420, 11},
@@ -282,7 +279,6 @@ var clientSites = [nCSites]struct {
 	cIncObserver:          {"parserOnIncomingClient", 682, 40},
 	cIncStopPerf:          {"parserOnIncomingClient", 683, 5},
 	cIncFinish:            {"parserOnIncomingClient", 694, 35},
-	cIncTraceOn:           {"parserOnIncomingClient", 699, 7},
 	cIncTraceEnd:          {"parserOnIncomingClient", 700, 5},
 	cIncOnEnd:             {"parserOnIncomingClient", 709, 7},
 	cIncOnFinish:          {"parserOnIncomingClient", 710, 7},

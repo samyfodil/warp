@@ -338,11 +338,11 @@ func (s *serverMod) created(this, req js.Value, isNew bool) error {
 			return err
 		}
 	}
-	on, err := s.isTraceEnabled.Call(js.Value{})
+	on, err := s.om.ih.traceEnabled()
 	if err != nil {
 		return err
 	}
-	if on.ToBoolean() {
+	if on {
 		id, err := s.nextTraceID.Call(js.Value{})
 		if err != nil {
 			return err
