@@ -108,6 +108,66 @@ func TestValueSerializer(t *testing.T) {
 	}
 }
 
+// errorDelegate takes the errors named HostError for host objects, written as their message.
+type errorDelegate struct {
+	SerializerDelegateDefaults
+	DeserializerDelegateDefaults
+	asked int
+}
+
+func (*errorDelegate) HasCustomHostObject() bool { return true }
+
+func (d *errorDelegate) IsHostObject(s *ValueSerializer, o Value) (bool, error) {
+	d.asked++
+	name, err := o.Get("name")
+	return err == nil && name.String() == "HostError", err
+}
+
+func (d *errorDelegate) WriteHostObject(s *ValueSerializer, o Value) error {
+	m, err := o.Get("message")
+	if err != nil {
+		return err
+	}
+	return s.WriteValue(m)
+}
+
+func (d *errorDelegate) ReadHostObject(vd *ValueDeserializer) (Value, error) {
+	m, err := vd.ReadValue()
+	if err != nil {
+		return Value{}, err
+	}
+	return vd.Runtime().ToValue("host: " + m.String())
+}
+
+// TestValueSerializerHostErrors: a delegate with a custom host object check is asked about error
+// objects too, and those it takes are its host objects; the others are written as errors.
+func TestValueSerializerHostErrors(t *testing.T) {
+	r := newRT(t)
+	v := must(t)(r.RunString(`class HostError extends Error { get name() { return 'HostError'; } }
+		[new HostError('a'), new RangeError('b'), { e: new HostError('c') }]`))
+	d := &errorDelegate{}
+	s := r.NewValueSerializer(d)
+	s.WriteHeader()
+	if err := s.WriteValue(v); err != nil {
+		t.Fatal(err)
+	}
+	vd := r.NewValueDeserializer(s.Release(), d)
+	if err := vd.ReadHeader(); err != nil {
+		t.Fatal(err)
+	}
+	back := must(t)(vd.ReadValue())
+	if err := r.Set("back", back); err != nil {
+		t.Fatal(err)
+	}
+	got := must(t)(r.RunString(`[back[0], back[1] instanceof RangeError && back[1].message, back[2].e].join()`))
+	if got.String() != "host: a,b,host: c" {
+		t.Errorf("got %q", got.String())
+	}
+	if d.asked != 4 {
+		t.Errorf("the delegate was asked about %d objects, want 4: the errors and the object", d.asked)
+	}
+}
+
 // wasmData stands for an embedder's WebAssembly object.
 type wasmData struct{ module bool }
 
