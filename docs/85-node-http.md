@@ -114,3 +114,10 @@ docs/84's, unchanged:
   (HandObjSpread), and a socket's `writable` and `destroyed` accessors cost 2.5K each from Go. What
   is left to cut is those two: a fast spread for plain objects behind js.Value.CopyDataProperties,
   and Go-side reads of a stream's destroyed and writable state.
+- Step 4, part 1 review (12-12): fixed `freeLen >= this.maxFreeSockets` for a maxFreeSockets that is
+  no number (false in JavaScript, so the socket is kept), removeSocket's two debug lines, createSocket's
+  once wrapper (length 0, its node:internal/util frame, no result of the callback on success), the
+  callee V8 names in "req.onSocket is not a function" and the like, and the frames of getName(null),
+  reuseSocket without a request and freeSocketErrorListener without an error. agent_debug.js records
+  the NODE_DEBUG=http lines. Cost after it, instructions per request on .12, main against the branch:
+  client with keepAlive 1.61M to 1.70M, without 2.91M to 3.04M, plain server and Next flat.

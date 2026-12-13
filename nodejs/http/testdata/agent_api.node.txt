@@ -144,4 +144,18 @@ reuseSocket bad TypeError undefined Cannot set properties of undefined (setting 
 addRequest bad TypeError undefined Cannot read properties of undefined (reading 'getHeader')
 createSocket bad TypeError undefined cb is not a function
 bad create(x:undefined x:: keepAlive=true delay=1000 enc=null sn="x")
+no onSocket TypeError undefined req.onSocket is not a function
+no getHeader TypeError undefined req.getHeader is not a function
+no createConnection TypeError undefined this.createConnection is not a function
+no getName TypeError undefined this.getName is not a function
+socket without on TypeError undefined s.on is not a function
+keepSocketAlive plain TypeError undefined socket.setKeepAlive is not a function
+destroy plain TypeError undefined setName[n].destroy is not a function
+not functions create(m:1 m:1: keepAlive=undefined delay=undefined enc=null sn="m") create(m:4 m:4: keepAlive=undefined delay=undefined enc=null sn="m")
+ oncreate true 0 undefined undefined
+ oncreate error 43 undefined
+oncreate create(o:1 o:1: keepAlive=undefined delay=undefined enc=null sn="o") create(o:2 o:2: keepAlive=undefined delay=undefined enc=null sn="o")
+  sockets{o:1:=1} free{} requests{} total=1 sockets{} free{} requests{} total=0
+maxFreeSockets undefined create(nf:1 nf:1: keepAlive=true delay=1000 enc=null sn="nf") r53.onSocket(s42,undefined) s42.setKeepAlive(true,1000) s42.unref s42.setTimeout(0)
+  sockets{} free{nf:1:=1} requests{} total=1
 total counts 0

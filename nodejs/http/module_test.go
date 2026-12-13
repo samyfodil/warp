@@ -42,6 +42,12 @@ func TestAgentAPI(t *testing.T) { nodetest.Check(t, "testdata/agent_api.js", nil
 // sockets, handles, listeners and its own methods.
 func TestAgentFrames(t *testing.T) { nodetest.Check(t, "testdata/agent_frames.js", nil) }
 
+// With NODE_DEBUG=http, an agent's debug lines through its pool's life, in node's order.
+func TestAgentDebug(t *testing.T) {
+	t.Setenv("NODE_DEBUG", "http")
+	nodetest.Check(t, "testdata/agent_debug.js", nil)
+}
+
 // ClientRequest: the class, the constructor's option checks and the fields it leaves, the request
 // line and Host header, and exchanges over loopback: keep-alive reuse, 1xx, HEAD and 304, abort and
 // destroy, timeouts, upgrade and CONNECT, createConnection and errors.

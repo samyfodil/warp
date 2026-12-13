@@ -262,7 +262,7 @@ func (s *serverMod) before11(req js.Value) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	old, err := s.om.less(major, one)
+	old, err := lessThan(s.r, major, one)
 	if err != nil || old {
 		return old, err
 	}
@@ -270,7 +270,7 @@ func (s *serverMod) before11(req js.Value) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return s.om.less(minor, one)
+	return lessThan(s.r, minor, one)
 }
 
 // chunkedTE is chunkExpression.test(req.headers.te).
