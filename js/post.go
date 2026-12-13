@@ -8,8 +8,18 @@ import (
 
 // Post queues fn to run on the Runtime's goroutine, during RunJobs or Await. It is safe to call from
 // any goroutine, and is the way a host goroutine hands a result back (it typically resolves a promise
-// from NewPromise). With nothing draining the queue, fn waits.
+// from NewPromise). With nothing draining the queue, fn waits. WithPost hands fn to an event loop
+// instead.
 func (r *Runtime) Post(fn func()) {
+	r.post(func() error { fn(); return nil })
+}
+
+// post is Post for fn whose error RunJobs or Await returns.
+func (r *Runtime) post(fn func() error) {
+	if r.postTo != nil {
+		r.postTo(fn)
+		return
+	}
 	r.postMu.Lock()
 	r.posted = append(r.posted, fn)
 	r.postMu.Unlock()
@@ -19,15 +29,20 @@ func (r *Runtime) Post(fn func()) {
 	}
 }
 
-func (r *Runtime) runPosted() bool {
+func (r *Runtime) runPosted() (bool, error) {
 	r.postMu.Lock()
 	q := r.posted
 	r.posted = nil
 	r.postMu.Unlock()
-	for _, fn := range q {
-		fn()
+	for i, fn := range q {
+		if err := fn(); err != nil {
+			r.postMu.Lock()
+			r.posted = append(q[i+1:], r.posted...)
+			r.postMu.Unlock()
+			return true, err
+		}
 	}
-	return len(q) > 0
+	return len(q) > 0, nil
 }
 
 // Await runs posted functions and promise jobs until the promise p settles or deadline passes. It

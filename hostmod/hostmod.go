@@ -49,6 +49,11 @@ type (
 // Func implements one WIT function: the arguments in parameter order, the result (none, or one).
 type Func func(ctx context.Context, args []Value) ([]Value, error)
 
+// AsyncFunc implements one WIT async function without holding its caller: it returns at once and
+// calls done once, from any goroutine, with what a Func returns, even before it returns itself.
+// ctx is cancelled when the runtime that called it closes.
+type AsyncFunc func(ctx context.Context, args []Value, done func(results []Value, err error))
+
 // Drop releases a resource representation the host minted, once the last handle to it is dropped.
 type Drop func(ctx context.Context, rep uint32) error
 
@@ -85,6 +90,8 @@ type Function struct {
 	WIT  *wit.Func
 	Sig  *wit.Signature
 	Impl Func
+	// AsyncImpl implements an async function instead of Impl (ImplementAsync).
+	AsyncImpl AsyncFunc
 }
 
 // Resource is one resource an interface declares, with the tag its handles are minted under.
@@ -152,23 +159,59 @@ func (r *Registry) Define(pkg *wit.Package) error {
 func (r *Registry) Implement(iface, name string, impl Func) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	in, f, err := r.implementable(iface, name, impl == nil)
+	if err != nil {
+		return err
+	}
+	f.Impl, f.AsyncImpl = impl, nil
+	in.provided = true
+	return nil
+}
+
+// ImplementAsync sets the AsyncFunc implementing function name of interface iface, which WIT must
+// declare async, and which may not take or return a resource yet.
+func (r *Registry) ImplementAsync(iface, name string, impl AsyncFunc) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	in, f, err := r.implementable(iface, name, impl == nil)
+	if err != nil {
+		return err
+	}
+	sig, err := f.WIT.Signature(r.tags)
+	if err != nil {
+		return err
+	}
+	if !sig.Desc.Async {
+		return fmt.Errorf("hostmod: %s#%s is not an async function", iface, name)
+	}
+	types := sig.Types.Resolver()
+	for t := uint32(0); types(t) != nil; t++ {
+		switch types(t).(type) {
+		case component.OwnDesc, component.BorrowDesc:
+			return fmt.Errorf("hostmod: %s#%s: an AsyncFunc with resources is not supported yet", iface, name)
+		}
+	}
+	f.Impl, f.AsyncImpl = nil, impl
+	in.provided = true
+	return nil
+}
+
+func (r *Registry) implementable(iface, name string, nilImpl bool) (*Interface, *Function, error) {
 	if r.frozen {
-		return ErrFrozen
+		return nil, nil, ErrFrozen
 	}
 	in, ok := r.ifaces[iface]
 	if !ok {
-		return fmt.Errorf("hostmod: no interface %s", iface)
+		return nil, nil, fmt.Errorf("hostmod: no interface %s", iface)
 	}
 	i := slices.IndexFunc(in.Funcs, func(f *Function) bool { return f.Name == name })
 	if i < 0 {
-		return fmt.Errorf("hostmod: interface %s has no function %s", iface, name)
+		return nil, nil, fmt.Errorf("hostmod: interface %s has no function %s", iface, name)
 	}
-	if impl == nil {
-		return fmt.Errorf("hostmod: %s#%s: nil implementation", iface, name)
+	if nilImpl {
+		return nil, nil, fmt.Errorf("hostmod: %s#%s: nil implementation", iface, name)
 	}
-	in.Funcs[i].Impl = impl
-	in.provided = true
-	return nil
+	return in, in.Funcs[i], nil
 }
 
 // ImplementResource sets what releases a representation of resource name of interface iface (nil:
@@ -210,7 +253,7 @@ func (r *Registry) Freeze() error {
 				return err
 			}
 			f.Sig = sig
-			if in.provided && f.Impl == nil {
+			if in.provided && f.Impl == nil && f.AsyncImpl == nil {
 				missing = append(missing, name+"#"+f.Name)
 			}
 		}
@@ -281,8 +324,37 @@ func (r *Registry) ComponentOptions() ([]component.Option, error) {
 			}
 		}
 		for _, f := range in.Funcs {
+			if f.AsyncImpl != nil {
+				opts = append(opts, component.WithAsyncImportCustom(in.Name, f.Name, asyncImport(f.AsyncImpl), f.Sig.Desc, f.Sig.Types.Resolver()))
+				continue
+			}
 			opts = append(opts, component.WithImportCustom(in.Name, f.Name, component.HostFunc(f.Impl), f.Sig.Desc, f.Sig.Types.Resolver()))
 		}
 	}
 	return opts, nil
+}
+
+// asyncImport serves an AsyncFunc to a guest that lowers it async. A done after f returned completes
+// the call only under Instance.CallAsync, and its error, which wazy cannot fail the call with then,
+// leaves the call unresolved; an error before f returns traps the call.
+func asyncImport(f AsyncFunc) component.AsyncHostFunc {
+	return func(ctx context.Context, args []Value, call *component.AsyncCall) error {
+		early := make(chan error, 1)
+		f(ctx, args, func(res []Value, err error) {
+			if err == nil {
+				call.Resolve(res)
+				return
+			}
+			select {
+			case early <- err:
+			default:
+			}
+		})
+		select {
+		case err := <-early:
+			return err
+		default:
+			return nil
+		}
+	}
 }
