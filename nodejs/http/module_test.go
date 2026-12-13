@@ -73,3 +73,7 @@ func TestClientDetails(t *testing.T) { nodetest.Check(t, "testdata/client_detail
 // lib/http.js: the module's keys and accessors, createServer, request, get and setMaxIdleHTTPParsers
 // with the frames of their own, METHODS, maxHeaderSize and globalAgent.
 func TestHTTPModule(t *testing.T) { nodetest.Check(t, "testdata/http_module.js", nil) }
+
+// internal/freelist's FreeList, through _http_common's pool: the class, a list's fields, alloc and
+// free in node's order of reads and calls, and their frames, the server's and the client's included.
+func TestFreeList(t *testing.T) { nodetest.Check(t, "testdata/freelist.js", nil) }

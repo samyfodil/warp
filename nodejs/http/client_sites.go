@@ -52,7 +52,6 @@ const (
 	cFinishObserver
 	cFinishPerf
 	cFinishStart
-	cFinishTrace
 	cFinishTraceID
 	cFinishTraceBegin
 	cImplicitSent
@@ -105,7 +104,6 @@ const (
 	cIncObserver
 	cIncStopPerf
 	cIncFinish
-	cIncTraceOn
 	cIncTraceEnd
 	cIncOnEnd
 	cIncOnFinish
@@ -173,6 +171,12 @@ const (
 	cDeferNow
 	cNTDestroyNow
 	cNTFinishedCb
+	cCloseFree
+	cErrorFree
+	cEndFree
+	cDataFree
+	cUpFree
+	cDoneFree
 	nCSites
 )
 
@@ -229,7 +233,6 @@ var clientSites = [nCSites]struct {
 	cFinishObserver:       {"_finish", 394, 7},
 	cFinishPerf:           {"_finish", 395, 5},
 	cFinishStart:          {"_finish", 408, 33},
-	cFinishTrace:          {"_finish", 412, 7},
 	cFinishTraceID:        {"_finish", 413, 26},
 	cFinishTraceBegin:     {"_finish", 414, 5},
 	cImplicitSent:         {"_implicitHeader", 420, 11},
@@ -282,7 +285,6 @@ var clientSites = [nCSites]struct {
 	cIncObserver:          {"parserOnIncomingClient", 682, 40},
 	cIncStopPerf:          {"parserOnIncomingClient", 683, 5},
 	cIncFinish:            {"parserOnIncomingClient", 694, 35},
-	cIncTraceOn:           {"parserOnIncomingClient", 699, 7},
 	cIncTraceEnd:          {"parserOnIncomingClient", 700, 5},
 	cIncOnEnd:             {"parserOnIncomingClient", 709, 7},
 	cIncOnFinish:          {"parserOnIncomingClient", 710, 7},
@@ -350,4 +352,10 @@ var clientSites = [nCSites]struct {
 	cDeferNow:             {"_deferToConnect", 949, 5},
 	cNTDestroyNow:         {"onSocketNT", 918, 5},
 	cNTFinishedCb:         {"", 912, 11},
+	cCloseFree:            {"socketCloseListener", 505, 5},
+	cErrorFree:            {"socketErrorListener", 524, 5},
+	cEndFree:              {"socketOnEnd", 546, 5},
+	cDataFree:             {"socketOnData", 562, 5},
+	cUpFree:               {"socketOnData", 582, 5},
+	cDoneFree:             {"socketOnData", 616, 5},
 }

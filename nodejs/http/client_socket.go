@@ -110,10 +110,12 @@ func (c *clientMod) setHadError(req js.Value) error {
 	return setProp(c.r, sock, c.o.k.hadError, c.r.Bool(true))
 }
 
-// freeParser is freeParser(parser, req, socket).
-func (c *clientMod) freeParser(parser, req, socket js.Value) error {
-	_, err := c.c.freeParserJS(js.FunctionCall{Arguments: []js.Value{parser, req, socket}})
-	return err
+// freeParser is freeParser(parser, req, socket), called at site by a listener of socket.
+func (c *clientMod) freeParser(site csite, parser, req, socket js.Value) error {
+	return c.r.InFrame(c.fr[site], socket, func() error {
+		_, err := c.c.freeParserJS(js.FunctionCall{Arguments: []js.Value{parser, req, socket}})
+		return err
+	})
 }
 
 // parserFinish is parser.finish().
@@ -222,7 +224,7 @@ func (c *clientMod) socketCloseListenerJS(call js.FunctionCall) (js.Value, error
 		if err := c.parserFinish(parser); err != nil {
 			return js.Value{}, err
 		}
-		err = c.freeParser(parser, req, socket)
+		err = c.freeParser(cCloseFree, parser, req, socket)
 	}
 	return js.Value{}, err
 }
@@ -263,7 +265,7 @@ func (c *clientMod) socketErrorListenerJS(call js.FunctionCall) (js.Value, error
 		if err := c.parserFinish(parser); err != nil {
 			return js.Value{}, err
 		}
-		if err := c.freeParser(parser, req, socket); err != nil {
+		if err := c.freeParser(cErrorFree, parser, req, socket); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -314,7 +316,7 @@ func (c *clientMod) socketOnEndJS(call js.FunctionCall) (js.Value, error) {
 		if err := c.parserFinish(parser); err != nil {
 			return js.Value{}, err
 		}
-		if err := c.freeParser(parser, req, socket); err != nil {
+		if err := c.freeParser(cEndFree, parser, req, socket); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -364,7 +366,7 @@ func (c *clientMod) socketOnDataJS(call js.FunctionCall) (js.Value, error) {
 		if err := c.debug(func() ([]js.Value, error) { return []js.Value{mustKey(r, "parse error"), ret}, nil }); err != nil {
 			return js.Value{}, err
 		}
-		if err := c.freeParser(parser, req, socket); err != nil {
+		if err := c.freeParser(cDataFree, parser, req, socket); err != nil {
 			return js.Value{}, err
 		}
 		if err := c.removeListener(cDataRemoveData, socket, socket, c.str.data, c.socketOnData); err != nil {
@@ -418,7 +420,7 @@ func (c *clientMod) socketOnDataJS(call js.FunctionCall) (js.Value, error) {
 	if err := c.removeListener(cDoneRemoveDrain, socket, socket, c.str.drain, c.ondrain); err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, c.freeParser(parser, req, socket)
+	return js.Value{}, c.freeParser(cDoneFree, parser, req, socket)
 }
 
 // upgraded is socketOnData's branch for an upgrade (status 101) or a CONNECT: the socket handed to
@@ -459,7 +461,7 @@ func (c *clientMod) upgraded(socket, req, parser, d, bytesParsed js.Value) error
 	if err := c.parserFinish(parser); err != nil {
 		return err
 	}
-	if err := c.freeParser(parser, req, socket); err != nil {
+	if err := c.freeParser(cUpFree, parser, req, socket); err != nil {
 		return err
 	}
 	length, err := d.GetProp(c.k.length)
@@ -728,11 +730,7 @@ func (c *clientMod) responseStats(parser, req, res js.Value) error {
 	if err != nil || !id.IsNumber() {
 		return err
 	}
-	var on js.Value
-	if err := r.InFrame(c.fr[cIncTraceOn], parser, func() (err error) {
-		on, err = c.isTraceEnabled.Call(js.Value{})
-		return err
-	}); err != nil || !on.ToBoolean() {
+	if on, err := c.o.ih.traceEnabled(); err != nil || !on {
 		return err
 	}
 	path, err := req.GetProp(k.path)

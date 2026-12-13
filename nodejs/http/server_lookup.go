@@ -35,7 +35,6 @@ func (s *serverMod) lookups() error {
 		{"internal/validators", "validateObject", &s.validateObject},
 		{"timers", "setInterval", &s.setInterval},
 		{"timers", "clearInterval", &s.clearInterval},
-		{"internal/http", "isTraceHTTPEnabled", &s.isTraceEnabled},
 		{"internal/http", "traceBegin", &s.traceBegin},
 		{"internal/http", "traceEnd", &s.traceEnd},
 		{"internal/http", "getNextTraceEventId", &s.nextTraceID},

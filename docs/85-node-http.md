@@ -1,7 +1,8 @@
 # 85. node's http in Go
 
-Status: steps 0-5 done (12-12): no node JavaScript is left in nodejs/http (lib/ is deleted). Follows docs/84 (net in Go), under the decision that warp's node API is
-Go behind the host interface (11-07). node v23.11.1 stays the oracle.
+Status: steps 0-5 done (12-12, reviewed 12-13): no node JavaScript is left in nodejs/http (lib/ is
+deleted). Follows docs/84 (net in Go), under the decision that warp's node API is Go behind the host
+interface (11-07). node v23.11.1 stays the oracle.
 
 ## Why
 
@@ -162,3 +163,15 @@ docs/84's, unchanged:
   bytes on both. The client side is still slower than the JavaScript it replaced (docs above: an
   agent's addRequest and a socket's accessor reads); the cuts left are a fast spread for plain
   objects behind CopyDataProperties and Go-side reads of a stream's destroyed and writable state.
+- Review of steps 3-5 (12-13). The merge had moved ClientRequest onto the server branch's
+  fieldValues, which put a request's field values on the heap again (two slices per request); they
+  are on a stack buffer again. The server and client called isTraceHTTPEnabled through JS twice
+  per request each; they read the flag in Go. Frames and reads made to match node, each recorded
+  in testdata/freelist.js (new) or http_module.js: FreeList's constructor, alloc and free run in
+  their frames and read this.list twice as node does; createServer / request / get show "new"
+  frames under new; setMaxIdleHTTPParsers' store and the globalAgent accessors have their frames;
+  utcDate's refresh runs in cache() / utcDate() under _storeHeader's site (seen by a patched
+  Date.prototype.toUTCString); freeParser's parsers.free call and the client's six freeParser
+  calls have theirs. .12 against main (warp-g5): plain server (3 rounds) 1.265M to 1.282M
+  instructions per request (+1.3%), 2.077M to 2.000M cycles (-3.7%); Next (2 rounds) 26.31M to
+  26.13M instructions (-0.7%), cycles flat (50.6M to 50.9M), `/` 200 with 4172 bytes on both.

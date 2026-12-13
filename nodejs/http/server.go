@@ -26,7 +26,7 @@ type serverMod struct {
 	connResetException, errSocketAssigned, errHeadersSent, errStatusCode, errRequestTimeout                    js.Value
 	errSocketEncoding, errOutOfRange, connectionsList, parserRequest                                           js.Value
 	validateInteger, validateBoolean, validateLinkHeaderValue, validateObject                                  js.Value
-	setInterval, clearInterval, isTraceEnabled, traceBegin, traceEnd, nextTraceID                              js.Value
+	setInterval, clearInterval, traceBegin, traceEnd, nextTraceID                                              js.Value
 	scopeID, getOrSetAsyncID, startPerf, stopPerf                                                              js.Value
 	requestStart, responseCreated, responseFinish, kIncomingMessage, kUniqueHeaders, inactiveChannel, kCapture js.Value
 	observerCounts                                                                                             js.Value

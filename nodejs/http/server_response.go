@@ -219,7 +219,8 @@ func (s *serverMod) constructJS(c js.FunctionCall) (js.Value, error) {
 	this, req, options := c.This, c.Argument(0), c.Argument(1)
 	isNew := !c.NewTarget.IsUndefined()
 	err := s.in(ctorSite(ssCtorOutgoing, isNew), this, func() error {
-		values, err := s.om.fieldValues(options)
+		var buf [nMessageFields + 3]js.Value
+		values, err := s.om.fieldValues(buf[:0], options)
 		if err != nil {
 			return err
 		}
@@ -337,11 +338,11 @@ func (s *serverMod) created(this, req js.Value, isNew bool) error {
 			return err
 		}
 	}
-	on, err := s.isTraceEnabled.Call(js.Value{})
+	on, err := s.om.ih.traceEnabled()
 	if err != nil {
 		return err
 	}
-	if on.ToBoolean() {
+	if on {
 		id, err := s.nextTraceID.Call(js.Value{})
 		if err != nil {
 			return err

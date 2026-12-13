@@ -88,11 +88,7 @@ func (c *clientMod) finishJS(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	var on js.Value
-	if err := r.InFrame(c.fr[cFinishTrace], this, func() (err error) {
-		on, err = c.isTraceEnabled.Call(js.Value{})
-		return err
-	}); err != nil || !on.ToBoolean() {
+	if on, err := c.o.ih.traceEnabled(); err != nil || !on {
 		return js.Value{}, err
 	}
 	var id js.Value

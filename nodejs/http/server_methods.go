@@ -34,8 +34,7 @@ func (s *serverMod) finishJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	on, err := s.isTraceEnabled.Call(js.Value{})
-	if err != nil || !on.ToBoolean() {
+	if on, err := s.om.ih.traceEnabled(); err != nil || !on {
 		return js.Value{}, err
 	}
 	id, err := this.GetProp(s.k.traceEventID)

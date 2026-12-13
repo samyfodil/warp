@@ -221,7 +221,8 @@ func (c *clientMod) templates() error {
 // agent, socketPath and timeout (when withTimeout), and, when late, lateFields with host and
 // protocol, the validated ones set once known.
 func (c *clientMod) initRequest(this, agent, socketPath, timeout, host, protocol js.Value, withTimeout, late bool) error {
-	values, err := c.o.fieldValues(js.Value{})
+	var buf [nMessageFields + 3 + nLateFields]js.Value
+	values, err := c.o.fieldValues(buf[:0], js.Value{})
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
@@ -14,9 +13,26 @@ type httpMod struct {
 	r                                             *js.Runtime
 	server, client, agentExports, parsers, undici js.Value
 	maxHeaderSize, validateInteger, maxName       js.Value
-	createServerSite, requestSite, getRequest     js.FrameSite
-	getEnd, setMax                                js.FrameSite
+	fr                                            [2][nHSites]js.FrameSite // [1]: the function run by new
+	setMax, setMaxStore, agentGet, agentSet       js.FrameSite
 	globalAgent, parsersMax, endKey               js.PropKey
+}
+
+// The calls createServer, request and get make, at node's positions.
+const (
+	hsCreateServer = iota
+	hsRequest
+	hsGetRequest
+	hsGetEnd
+	nHSites
+)
+
+var httpSites = [nHSites]struct {
+	name         string
+	line, column int
+}{
+	hsCreateServer: {"createServer", 63, 10}, hsRequest: {"request", 102, 10}, hsGetRequest: {"get", 113, 15},
+	hsGetEnd: {"get", 114, 7},
 }
 
 func init() {
@@ -25,11 +41,14 @@ func init() {
 
 func loadHTTP(r *js.Runtime, module js.Value) error {
 	m := &httpMod{r: r}
-	m.createServerSite = r.FrameSite("createServer", "node:http", 63, 10)
-	m.requestSite = r.FrameSite("request", "node:http", 102, 10)
-	m.getRequest = r.FrameSite("get", "node:http", 113, 15)
-	m.getEnd = r.FrameSite("get", "node:http", 114, 7)
+	for i, s := range httpSites {
+		m.fr[0][i] = r.FrameSite(s.name, "node:http", s.line, s.column)
+		m.fr[1][i] = r.FrameSite("new "+s.name, "node:http", s.line, s.column)
+	}
 	m.setMax = r.FrameSite("setMaxIdleHTTPParsers", "node:http", 142, 5)
+	m.setMaxStore = r.FrameSite("setMaxIdleHTTPParsers", "node:http", 143, 17)
+	m.agentGet = r.MethodFrameSite("get", "globalAgent", "node:http", 166, 22)
+	m.agentSet = r.MethodFrameSite("set", "globalAgent", "node:http", 169, 27)
 	var err error
 	for _, k := range []struct {
 		dst  *js.PropKey
@@ -105,7 +124,7 @@ func loadHTTP(r *js.Runtime, module js.Value) error {
 		length int
 		fn     js.Func
 	}{{"createServer", 2, m.createServer}} {
-		fn, err := goutil.LentFunction(r, f.name, f.length, f.fn)
+		fn, err := m.function(f.name, f.length, f.fn)
 		if err != nil {
 			return err
 		}
@@ -132,7 +151,7 @@ func loadHTTP(r *js.Runtime, module js.Value) error {
 		if f.method {
 			fn, err = r.NewLentMethod(f.name, f.length, f.fn)
 		} else {
-			fn, err = goutil.LentFunction(r, f.name, f.length, f.fn)
+			fn, err = m.function(f.name, f.length, f.fn)
 		}
 		if err != nil {
 			return err
@@ -226,12 +245,18 @@ func (m *httpMod) maxHeaderSizeJS(js.FunctionCall) (js.Value, error) {
 	return m.maxHeaderSize, nil
 }
 
-func (m *httpMod) globalAgentJS(js.FunctionCall) (js.Value, error) {
-	return m.agentExports.GetProp(m.globalAgent)
+func (m *httpMod) globalAgentJS(c js.FunctionCall) (v js.Value, err error) {
+	err = m.r.InFrame(m.agentGet, c.This, func() (err error) {
+		v, err = m.agentExports.GetProp(m.globalAgent)
+		return err
+	})
+	return v, err
 }
 
 func (m *httpMod) setGlobalAgent(c js.FunctionCall) (js.Value, error) {
-	return js.Value{}, m.agentExports.SetProp(m.globalAgent, c.Argument(0))
+	return js.Value{}, m.r.InFrame(m.agentSet, c.This, func() error {
+		return m.agentExports.SetProp(m.globalAgent, c.Argument(0))
+	})
 }
 
 // undiciGetter is the getter of one of the classes lib/http.js takes from undici, loaded once.
@@ -248,37 +273,58 @@ func (m *httpMod) undiciGetter(name string) js.Func {
 	}
 }
 
+// function makes one of http.js's own functions: a constructor, as a function declaration is, whose
+// body knows whether new runs it.
+func (m *httpMod) function(name string, length int, fn js.Func) (js.Value, error) {
+	f, err := m.r.NewLentConstructor(name, fn)
+	if err != nil {
+		return js.Value{}, err
+	}
+	return f, f.DefineDataProperty("length", m.r.Number(float64(length)), false, false, true)
+}
+
+// site is the site s of the function c runs, under new or not.
+func (m *httpMod) site(s int, c js.FunctionCall) js.FrameSite {
+	if c.NewTarget.IsUndefined() {
+		return m.fr[0][s]
+	}
+	return m.fr[1][s]
+}
+
 // createServer is createServer(opts, requestListener): new Server(opts, requestListener).
 func (m *httpMod) createServer(c js.FunctionCall) (ret js.Value, err error) {
-	err = m.r.InFrame(m.createServerSite, c.This, func() (err error) {
+	err = m.r.InFrame(m.site(hsCreateServer, c), c.This, func() (err error) {
 		ret, err = m.r.New(m.server, c.Argument(0), c.Argument(1))
 		return err
 	})
 	return ret, err
 }
 
-// newRequest is new ClientRequest(url, options, cb) at node's request.
-func (m *httpMod) newRequest(this js.Value, c js.FunctionCall) (ret js.Value, err error) {
-	err = m.r.InFrame(m.requestSite, this, func() (err error) {
+// newRequest is new ClientRequest(url, options, cb) at node's request, site.
+func (m *httpMod) newRequest(site js.FrameSite, this js.Value, c js.FunctionCall) (ret js.Value, err error) {
+	err = m.r.InFrame(site, this, func() (err error) {
 		ret, err = m.r.New(m.client, c.Argument(0), c.Argument(1), c.Argument(2))
 		return err
 	})
 	return ret, err
 }
 
-func (m *httpMod) request(c js.FunctionCall) (js.Value, error) { return m.newRequest(c.This, c) }
+func (m *httpMod) request(c js.FunctionCall) (js.Value, error) {
+	return m.newRequest(m.site(hsRequest, c), c.This, c)
+}
 
 // get is get(url, options, cb): a request, ended.
 func (m *httpMod) get(c js.FunctionCall) (req js.Value, err error) {
-	err = m.r.InFrame(m.getRequest, c.This, func() (err error) {
-		req, err = m.newRequest(js.Value{}, c)
-		return err
-	})
-	if err != nil {
-		return js.Value{}, err
-	}
-	err = m.r.InFrame(m.getEnd, c.This, func() error {
-		_, err := invoke(m.r, req, m.endKey)
+	err = m.r.InFrame(m.site(hsGetRequest, c), c.This, func() (err error) {
+		if req, err = m.newRequest(m.fr[0][hsRequest], js.Value{}, c); err != nil {
+			return err
+		}
+		m.r.MoveFrame(m.site(hsGetEnd, c))
+		end, err := req.GetProp(m.endKey)
+		if err != nil {
+			return err
+		}
+		_, err = callMethod(m.r, end, req, "req.end")
 		return err
 	})
 	return req, err
@@ -286,12 +332,11 @@ func (m *httpMod) get(c js.FunctionCall) (req js.Value, err error) {
 
 // setMaxIdleHTTPParsers is setMaxIdleHTTPParsers(max): the parsers' pool's size.
 func (m *httpMod) setMaxIdleHTTPParsers(c js.FunctionCall) (js.Value, error) {
-	err := m.r.InFrame(m.setMax, c.This, func() error {
-		_, err := m.validateInteger.Call(js.Value{}, c.Argument(0), m.maxName, m.r.Number(1))
-		return err
+	return js.Value{}, m.r.InFrame(m.setMax, c.This, func() error {
+		if _, err := m.validateInteger.Call(js.Value{}, c.Argument(0), m.maxName, m.r.Number(1)); err != nil {
+			return err
+		}
+		m.r.MoveFrame(m.setMaxStore)
+		return setProp(m.r, m.parsers, m.parsersMax, c.Argument(0))
 	})
-	if err != nil {
-		return js.Value{}, err
-	}
-	return js.Value{}, setProp(m.r, m.parsers, m.parsersMax, c.Argument(0))
 }

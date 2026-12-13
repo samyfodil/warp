@@ -20,7 +20,7 @@ type clientMod struct {
 	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor    js.Value
 	urlCtor, urlToHTTPOptions, getTimerDuration, addAbortSignal, finished, once       js.Value
 	validateInteger, validateBoolean, objectAssign, reflectApply, defaultTriggerScope js.Value
-	hasObserver, startPerf, stopPerf, isTraceEnabled, traceBegin, traceEnd, nextTrace js.Value
+	hasObserver, startPerf, stopPerf, traceBegin, traceEnd, nextTrace                 js.Value
 	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket             js.Value
 	created, start, errCh, finish                                                     js.Value // diagnostics channels
 	resourceProto                                                                     js.Value
@@ -178,7 +178,7 @@ func (c *clientMod) lookups() error {
 		{&c.validateBoolean, validators, []string{"validateBoolean"}},
 		{&c.hasObserver, perf, []string{"hasObserver"}}, {&c.startPerf, perf, []string{"startPerf"}},
 		{&c.stopPerf, perf, []string{"stopPerf"}},
-		{&c.isTraceEnabled, ihttp, []string{"isTraceHTTPEnabled"}}, {&c.traceBegin, ihttp, []string{"traceBegin"}},
+		{&c.traceBegin, ihttp, []string{"traceBegin"}},
 		{&c.traceEnd, ihttp, []string{"traceEnd"}}, {&c.nextTrace, ihttp, []string{"getNextTraceEventId"}},
 		{&c.kOutHeaders, ihttp, []string{"kOutHeaders"}},
 		{&c.defaultTriggerScope, hooks, []string{"defaultTriggerAsyncIdScope"}},

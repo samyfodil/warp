@@ -368,8 +368,7 @@ func (s *serverMod) born(server, req, hwm, reject, keepAlive, pending js.Value) 
 	if err != nil || obs {
 		return js.Value{}, false, err
 	}
-	on, err := s.isTraceEnabled.Call(js.Value{})
-	if err != nil || on.ToBoolean() {
+	if on, err := s.om.ih.traceEnabled(); err != nil || on {
 		return js.Value{}, false, err
 	}
 	timeout, err := server.GetProp(s.k.keepAliveTimeout)
