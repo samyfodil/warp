@@ -896,3 +896,56 @@ func (p *pipeStream) goAway() {
 	p.gone, p.ended, p.readable = true, true, false
 	p.notify()
 }
+
+// PipeChmod is uv_pipe_chmod: everyone may read (readable) and write (writable) the pipe of server
+// fd, an entry for the world in the DACL its instances share.
+func (winNet) PipeChmod(fd int, readable, writable bool) error {
+	pipes.Lock()
+	defer pipes.Unlock()
+	p := pipes.byFd[fd]
+	if p == nil || p.server == nil {
+		return syscall.EBADF
+	}
+	var h windows.Handle
+	switch s := p.server; {
+	case len(s.pending) > 0:
+		h = s.pending[0].h
+	case len(s.connected) > 0:
+		h = s.connected[0]
+	default:
+		return syscall.EBADF
+	}
+	everyone, err := windows.CreateWellKnownSid(windows.WinWorldSid)
+	if err != nil {
+		return err
+	}
+	sd, err := windows.GetSecurityInfo(h, windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return err
+	}
+	old, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	access := windows.ACCESS_MASK(windows.SYNCHRONIZE)
+	if readable {
+		access |= windows.GENERIC_READ | windows.FILE_WRITE_ATTRIBUTES
+	}
+	if writable {
+		access |= windows.GENERIC_WRITE | windows.FILE_READ_ATTRIBUTES
+	}
+	dacl, err := windows.ACLFromEntries([]windows.EXPLICIT_ACCESS{{
+		AccessPermissions: access,
+		AccessMode:        windows.SET_ACCESS,
+		Inheritance:       windows.NO_INHERITANCE,
+		Trustee: windows.TRUSTEE{
+			TrusteeForm:  windows.TRUSTEE_IS_SID,
+			TrusteeType:  windows.TRUSTEE_IS_WELL_KNOWN_GROUP,
+			TrusteeValue: windows.TrusteeValueFromSID(everyone),
+		},
+	}}, old)
+	if err != nil {
+		return err
+	}
+	return windows.SetSecurityInfo(h, windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+}

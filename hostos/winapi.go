@@ -233,6 +233,8 @@ type PipeStreams interface {
 	PipeOpen(h uintptr) (int, error)
 	// PipeSetBlocking makes a write on the pipe complete before the call returns.
 	PipeSetBlocking(fd int, blocking bool) error
+	// PipeChmod lets everyone read (readable) and write (writable) the pipe of server fd.
+	PipeChmod(fd int, readable, writable bool) error
 }
 
 // SocketPoller is a Windows host's readiness of its sockets, waited on all at once as Linux's epoll
