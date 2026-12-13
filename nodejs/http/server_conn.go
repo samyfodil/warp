@@ -200,7 +200,7 @@ func (s *serverMod) setupConnection(server, socket js.Value) error {
 		return err
 	}
 	r.MoveFrame(s.fr[ssConnAlloc])
-	parser, err := invoke(r, cm.parsers, s.k.alloc)
+	parser, err := cm.fl.alloc.Invoke(cm.parsers)
 	if err != nil {
 		return err
 	}

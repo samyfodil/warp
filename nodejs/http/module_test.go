@@ -69,3 +69,7 @@ func TestClientFrames(t *testing.T) { nodetest.Check(t, "testdata/client_frames.
 // result and frames, the stream a destroyed request waits on, and the frames of 'prefinish' and of
 // a destroyed request's 'error' and 'close'.
 func TestClientDetails(t *testing.T) { nodetest.Check(t, "testdata/client_details.js", nil) }
+
+// lib/http.js: the module's keys and accessors, createServer, request, get and setMaxIdleHTTPParsers
+// with the frames of their own, METHODS, maxHeaderSize and globalAgent.
+func TestHTTPModule(t *testing.T) { nodetest.Check(t, "testdata/http_module.js", nil) }

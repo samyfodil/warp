@@ -16,6 +16,7 @@ type commonMod struct {
 	in *incomingMod
 
 	parserCtor, methods, allMethods, parsers, kIncomingMessage, setImmediate, process js.Value
+	fl                                                                                *freeListMod
 	closeParserInstance, insecure, null, fls, empty, v10, v11, crlf                   js.Value
 	onHeaders, onHeadersComplete, onBody, onMessageComplete                           goutil.HostFn
 	methodNames                                                                       []js.Value
@@ -187,6 +188,9 @@ func (c *commonMod) functions() error {
 	}
 	c.closeParserInstance = v.Keep()
 	freeList, err := builtin.Require(r, "internal/freelist")
+	if err == nil {
+		c.fl, err = freeListOf(r)
+	}
 	if err != nil {
 		return err
 	}
@@ -336,7 +340,7 @@ func (c *commonMod) freeParserJS(call js.FunctionCall) (js.Value, error) {
 		if _, err := invoke(c.r, parser, c.k.remove); err != nil {
 			return js.Value{}, err
 		}
-		freed, err := invoke(c.r, c.parsers, c.k.free, parser)
+		freed, err := c.fl.free.Invoke(c.parsers, parser)
 		if err != nil {
 			return js.Value{}, err
 		}

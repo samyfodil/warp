@@ -1,0 +1,49 @@
+_connectionListener,METHODS,STATUS_CODES,Agent,ClientRequest,IncomingMessage,OutgoingMessage,Server,ServerResponse,createServer,validateHeaderName,validateHeaderValue,get,request,setMaxIdleHTTPParsers,maxHeaderSize,globalAgent,WebSocket,CloseEvent,MessageEvent
+_connectionListener function connectionListener/1   true true true
+METHODS object   true true true
+STATUS_CODES object   true true true
+Agent function Agent/1   true true true
+ClientRequest function ClientRequest/3   true true true
+IncomingMessage function IncomingMessage/1   true true true
+OutgoingMessage function OutgoingMessage/1   true true true
+Server function Server/2   true true true
+ServerResponse function ServerResponse/2   true true true
+createServer function createServer/2   true true true
+validateHeaderName function wrappedFn/0   true true true
+validateHeaderValue function wrappedFn/0   true true true
+get function get/3   true true true
+request function request/3   true true true
+setMaxIdleHTTPParsers function setMaxIdleHTTPParsers/1   true true true
+maxHeaderSize undefined get  true true undefined
+globalAgent undefined get set true true undefined
+WebSocket undefined get  true true undefined
+CloseEvent undefined get  true true undefined
+MessageEvent undefined get  true true undefined
+maxHeaderSize get 0 undefined undefined
+globalAgent get 0 set 1
+WebSocket get 0 undefined undefined
+CloseEvent get 0 undefined undefined
+MessageEvent get 0 undefined undefined
+ACL,BIND,CHECKOUT,CONNECT,COPY,DELETE,GET,HEAD,LINK,LOCK,M-SEARCH,MERGE,MKACTIVITY,MKCALENDAR,MKCOL,MOVE,NOTIFY,OPTIONS,PATCH,POST,PROPFIND,PROPPATCH,PURGE,PUT,QUERY,REBIND,REPORT,SEARCH,SOURCE,SUBSCRIBE,TRACE,UNBIND,UNLINK,UNLOCK,UNSUBSCRIBE
+false true true
+16384 true true 5000
+true true
+createServer 2 object 3 3 1 undefined
+true 1234 1
+createServer opts TypeError ERR_INVALID_ARG_TYPE The "keepAliveTimeout" argument must be of type number. Received type string ('x') | Server.storeHTTPOptions (node:_http_server:480:5) | new Server (node:_http_server:547:20) | Object.createServer (node:http:63:10)
+createServer listener TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be of type function. Received type number (5) | new Server (node:_http_server:556:10) | Object.createServer (node:http:63:10)
+createServer frames ok [object Object]
+createServer detached TypeError ERR_INVALID_ARG_TYPE The "maxHeaderSize" argument must be of type number. Received type string ('x') | Server.storeHTTPOptions (node:_http_server:450:5) | new Server (node:_http_server:547:20) | createServer (node:http:63:10)
+request opts TypeError ERR_INVALID_ARG_TYPE The "options.method" property must be of type string. Received type number (5) | new ClientRequest (node:_http_client:223:11) | Object.request (node:http:102:10)
+request path TypeError ERR_UNESCAPED_CHARACTERS Request path contains unescaped characters | new ClientRequest (node:_http_client:185:13) | Object.request (node:http:102:10)
+request detached TypeError ERR_INVALID_PROTOCOL Protocol "ftp:" not supported. Expected "http:" | new ClientRequest (node:_http_client:190:11) | request (node:http:102:10)
+get opts TypeError ERR_INVALID_ARG_TYPE The "options.method" property must be of type string. Received type number (5) | new ClientRequest (node:_http_client:223:11) | request (node:http:102:10) | Object.get (node:http:113:15)
+get detached TypeError ERR_INVALID_PROTOCOL Protocol "ftp:" not supported. Expected "http:" | new ClientRequest (node:_http_client:190:11) | request (node:http:102:10) | get (node:http:113:15)
+get url TypeError ERR_INVALID_URL Invalid URL | new ClientRequest (node:_http_client:142:30) | request (node:http:102:10) | Object.get (node:http:113:15)
+parsers 0 RangeError ERR_OUT_OF_RANGE The value of "max" is out of range. It must be >= 1 && <= 9007199254740991. Received 0 | Object.setMaxIdleHTTPParsers (node:http:142:5)
+parsers str TypeError ERR_INVALID_ARG_TYPE The "max" argument must be of type number. Received type string ('x') | Object.setMaxIdleHTTPParsers (node:http:142:5)
+parsers ok ok undefined
+2000 parsers name,ctor,max,list function FreeList
+get returns true true GET
+get 200 ok true GET
+request 200 POST

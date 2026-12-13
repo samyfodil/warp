@@ -968,7 +968,7 @@ func (c *clientMod) tickOnSocket(req, socket js.Value) error {
 	r, k := c.r, &c.k
 	var parser js.Value
 	err := c.r.InFrame(c.fr[cTickAlloc], js.Value{}, func() (err error) {
-		parser, err = invoke(r, c.c.parsers, k.alloc)
+		parser, err = c.c.fl.alloc.Invoke(c.c.parsers)
 		return err
 	})
 	if err != nil {

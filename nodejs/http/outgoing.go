@@ -18,13 +18,14 @@ import (
 type outgoingMod struct {
 	r    *js.Runtime
 	loop *eventloop.EventLoop
+	ih   *ihttpMod
 	dbg  *builtin.Debug
 	ee   events.Emitter
 
 	ctor, proto, stream, process, nop, crlf, null, empty, latin1, objectProto       js.Value
 	kCorked, kSocket, kChunkedBuffer, kChunkedLength, kUniqueHeaders, kBytesWritten js.Value
 	kErrored, kHighWaterMark, kReject, kOutHeaders, kNeedDrain, asyncID, rejection  js.Value
-	utcDate, captureStackTrace, objectKeys, objectValues, safeSet, bufferFrom       js.Value
+	captureStackTrace, objectKeys, objectValues, safeSet, bufferFrom                js.Value
 	validateName, validateValue, parseUnique                                        js.Value
 	emitErrorNT, onFinish, runCallbacks, corkNT, timeoutOnConnect, destroyOnConnect js.Value
 	str                                                                             outgoingStrings
@@ -349,6 +350,9 @@ func (m *outgoingMod) lookups() error {
 	if err != nil {
 		return err
 	}
+	if m.ih, err = ihttpOf(r); err != nil {
+		return err
+	}
 	hooks, err := builtin.Require(r, "internal/async_hooks")
 	if err != nil {
 		return err
@@ -366,7 +370,7 @@ func (m *outgoingMod) lookups() error {
 		o    js.Value
 		path []string
 	}{
-		{&m.utcDate, ihttp, []string{"utcDate"}}, {&m.kOutHeaders, ihttp, []string{"kOutHeaders"}},
+		{&m.kOutHeaders, ihttp, []string{"kOutHeaders"}},
 		{&m.kNeedDrain, ihttp, []string{"kNeedDrain"}}, {&m.asyncID, symbols, []string{"async_id_symbol"}},
 		{&m.rejection, ev, []string{"captureRejectionSymbol"}},
 		{&m.captureStackTrace, prim, []string{"ErrorCaptureStackTrace"}},

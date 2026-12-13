@@ -517,7 +517,7 @@ func (m *outgoingMod) storeHeader(this, firstLine, headers js.Value) error {
 		return err
 	}
 	if sendDate.ToBoolean() && !st.date {
-		d, err := m.utcDate.Call(js.Value{})
+		d, err := m.ih.utcDate()
 		if err != nil {
 			return err
 		}
