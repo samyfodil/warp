@@ -385,7 +385,7 @@ func (m *outgoingMod) writeRawJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	below, err := m.less(size, hwm)
+	below, err := lessThan(m.r, size, hwm)
 	return r.Bool(below), err
 }
 
@@ -478,7 +478,7 @@ func (m *outgoingMod) writeChunk(msg, chunk, encoding, callback js.Value, fromEn
 			}
 			bad := !sum.StrictEquals(cl)
 			if !fromEnd {
-				if bad, err = m.less(cl, sum); err != nil {
+				if bad, err = lessThan(m.r, cl, sum); err != nil {
 					return js.Value{}, err
 				}
 			}
@@ -601,7 +601,7 @@ func (m *outgoingMod) writeChunk(msg, chunk, encoding, callback js.Value, fromEn
 			if err != nil {
 				return js.Value{}, err
 			}
-			below, err := m.less(cl, hwm)
+			below, err := lessThan(m.r, cl, hwm)
 			if err != nil {
 				return js.Value{}, err
 			}

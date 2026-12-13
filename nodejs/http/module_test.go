@@ -41,3 +41,17 @@ func TestServerFrames(t *testing.T) { nodetest.Check(t, "testdata/server_frames.
 // _http_server's edges: the frames of the socket methods a connection overrides and of the response's
 // pending data and 'finish', node's comparisons and conversions, and the fields of server-made responses.
 func TestServerEdges(t *testing.T) { nodetest.Check(t, "testdata/server_edges.js", nil) }
+
+// _http_agent's exports, options, getName and pool: addRequest, queued and reused sockets, the
+// keep-alive hint, close, agentRemove, destroy and keylog, driven with stand-in requests and sockets.
+func TestAgentAPI(t *testing.T) { nodetest.Check(t, "testdata/agent_api.js", nil) }
+
+// _http_agent's frames: the errors Agent throws, and the frames around the calls it makes of requests,
+// sockets, handles, listeners and its own methods.
+func TestAgentFrames(t *testing.T) { nodetest.Check(t, "testdata/agent_frames.js", nil) }
+
+// With NODE_DEBUG=http, an agent's debug lines through its pool's life, in node's order.
+func TestAgentDebug(t *testing.T) {
+	t.Setenv("NODE_DEBUG", "http")
+	nodetest.Check(t, "testdata/agent_debug.js", nil)
+}

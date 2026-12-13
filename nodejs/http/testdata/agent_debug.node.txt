@@ -1,0 +1,55 @@
+new socket | call onSocket 0 0 / createConnection h:1: [Object: null prototype] {
+  host: 'h',
+  port: 1,
+  keepAlive: true,
+  maxSockets: 1,
+  noDelay: true,
+  path: null,
+  servername: 'h',
+  _agentKey: 'h:1:'
+} / sockets h:1: 1 1
+queued | wait for socket
+hand over | CLIENT socket onFree / agent.on(free) h:1:
+kept | CLIENT socket onFree / agent.on(free) h:1: / removeSocket h:1: writable: true
+reused | have free socket
+closed with a request waiting | wait for socket / CLIENT socket onClose / removeSocket h:1: writable: true / removeSocket, have a request, make a socket / createConnection h:1: [Object: null prototype] {
+  host: 'h',
+  port: 1,
+  keepAlive: true,
+  maxSockets: 1,
+  noDelay: true,
+  path: null,
+  servername: 'h',
+  _agentKey: 'h:1:',
+  encoding: null,
+  keepAliveInitialDelay: 1000
+} / sockets h:1: 1 1 / CLIENT socket onFree / agent.on(free) h:1:
+kept again | CLIENT socket onFree / agent.on(free) h:1: / removeSocket h:1: writable: true
+free timeout | CLIENT socket onTimeout
+free socket error | SOCKET ERROR on FREE socket: gone STACK / CLIENT socket onRemove / removeSocket h:1: writable: false
+total reached | call onSocket 0 0 / createConnection x:1: [Object: null prototype] {
+  host: 'x',
+  port: 1,
+  maxTotalSockets: 1,
+  noDelay: true,
+  path: null,
+  servername: 'x',
+  _agentKey: 'x:1:'
+} / sockets x:1: 1 1 / wait for socket
+closed with another origin waiting | CLIENT socket onClose / removeSocket x:1: writable: true / removeSocket, have a request with different origin, make a socket / createConnection y:2: [Object: null prototype] {
+  host: 'y',
+  port: 2,
+  maxTotalSockets: 1,
+  noDelay: true,
+  path: null,
+  servername: 'y',
+  _agentKey: 'y:2:'
+} / sockets y:2: 1 1 / CLIENT socket onFree / agent.on(free) y:2:
+agentRemove | call onSocket 0 0 / createConnection r:3: [Object: null prototype] {
+  host: 'r',
+  port: 3,
+  noDelay: true,
+  path: null,
+  servername: 'r',
+  _agentKey: 'r:3:'
+} / sockets r:3: 1 1 / CLIENT socket onRemove / removeSocket r:3: writable: true

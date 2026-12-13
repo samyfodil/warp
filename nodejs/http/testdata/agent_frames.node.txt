@@ -1,0 +1,109 @@
+scheduling TypeError ERR_INVALID_ARG_VALUE The argument 'scheduling' must be one of: 'fifo', 'lifo'. Received 'x' | new Agent (node:_http_agent:108:3)
+maxTotalSockets RangeError ERR_OUT_OF_RANGE The value of "maxTotalSockets" is out of range. It must be >= 1. Received 0 | new Agent (node:_http_agent:111:5)
+options getter Error undefined opt | new Agent (node:_http_agent:90:40)
+subclass scheduling TypeError ERR_INVALID_ARG_VALUE The argument 'scheduling' must be one of: 'fifo', 'lifo'. Received 'y' | new Agent (node:_http_agent:108:3)
+call scheduling TypeError ERR_INVALID_ARG_VALUE The argument 'scheduling' must be one of: 'fifo', 'lifo'. Received 'z' | Agent (node:_http_agent:108:3)
+plain call TypeError ERR_INVALID_ARG_VALUE The argument 'scheduling' must be one of: 'fifo', 'lifo'. Received 'w' | new Agent (node:_http_agent:108:3) | Object.Agent (node:_http_agent:83:12)
+listeners
+  newListener zz
+addRequest new socket
+  r1.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  createConnection: Agent.createSocket (node:_http_agent:324:26) | Agent.addRequest (node:_http_agent:276:10)
+  r1.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:280:9 | node:_http_agent:317:5 | node:internal/util:545:20 | Agent.createSocket (node:_http_agent:326:5) | Agent.addRequest (node:_http_agent:276:10)
+addRequest queued
+  r2.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  r3.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+free hand over
+  handle.getProviderType: asyncResetHandle (node:_http_agent:539:47) | node:_http_agent:137:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  handle.asyncReset: asyncResetHandle (node:_http_agent:539:12) | node:_http_agent:137:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  handle.getAsyncId: asyncResetHandle (node:_http_agent:540:38) | node:_http_agent:137:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  r2.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:138:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+free hand over async scope
+  handle.getProviderType: asyncResetHandle (node:_http_agent:539:47) | node:_http_agent:137:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  handle.asyncReset: asyncResetHandle (node:_http_agent:539:12) | node:_http_agent:137:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  handle.getAsyncId: asyncResetHandle (node:_http_agent:540:38) | node:_http_agent:137:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  r3.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:138:11 | Agent.<anonymous> (node:_http_agent:136:21) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+free kept
+  s1.setKeepAlive: Agent.keepSocketAlive (node:_http_agent:469:10) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s1.unref: Agent.keepSocketAlive (node:_http_agent:470:10) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s1.setTimeout: Agent.keepSocketAlive (node:_http_agent:498:12) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+reuse free socket
+  r4.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  handle.getProviderType: asyncResetHandle (node:_http_agent:539:47) | Agent.addRequest (node:_http_agent:268:5)
+  handle.asyncReset: asyncResetHandle (node:_http_agent:539:12) | Agent.addRequest (node:_http_agent:268:5)
+  handle.getAsyncId: asyncResetHandle (node:_http_agent:540:38) | Agent.addRequest (node:_http_agent:268:5)
+  s1.ref: Agent.reuseSocket (node:_http_agent:508:10) | Agent.addRequest (node:_http_agent:269:10)
+  r4.onSocket: setRequestSocket (node:_http_agent:526:7) | Agent.addRequest (node:_http_agent:270:5)
+close
+async create
+  r5.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  createConnection: Agent.createSocket (node:_http_agent:324:26) | Agent.addRequest (node:_http_agent:276:10)
+create error
+  r6.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  createConnection: Agent.createSocket (node:_http_agent:324:26) | Agent.addRequest (node:_http_agent:276:10)
+  r6.onSocket: node:_http_agent:278:13 | node:_http_agent:311:14 | node:internal/util:545:20 | Agent.createSocket (node:_http_agent:324:26) | Agent.addRequest (node:_http_agent:276:10)
+overridden new
+  r7.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  getName: Agent.addRequest (node:_http_agent:248:21)
+  createSocket: Agent.addRequest (node:_http_agent:276:10)
+  getName: Agent.createSocket (node:_http_agent:303:21) | Agent.addRequest (node:_http_agent:276:10)
+  r7.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:280:9 | node:_http_agent:317:5 | node:internal/util:545:20 | Agent.createSocket (node:_http_agent:326:5) | Agent.addRequest (node:_http_agent:276:10)
+overridden free
+  getName: Agent.<anonymous> (node:_http_agent:117:23) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  keepSocketAlive: Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s3.setKeepAlive: Agent.keepSocketAlive (node:_http_agent:469:10) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s3.unref: Agent.keepSocketAlive (node:_http_agent:470:10) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s3.setTimeout: Agent.keepSocketAlive (node:_http_agent:498:12) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  removeSocket: Agent.<anonymous> (node:_http_agent:175:10) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  getName: Agent.removeSocket (node:_http_agent:411:21) | Agent.<anonymous> (node:_http_agent:175:10) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+overridden reuse
+  r8.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  getName: Agent.addRequest (node:_http_agent:248:21)
+  reuseSocket: Agent.addRequest (node:_http_agent:269:10)
+  s3.ref: Agent.reuseSocket (node:_http_agent:508:10) | Agent.addRequest (node:_http_agent:269:10)
+  r8.onSocket: setRequestSocket (node:_http_agent:526:7) | Agent.addRequest (node:_http_agent:270:5)
+overridden free again
+  getName: Agent.<anonymous> (node:_http_agent:117:23) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  keepSocketAlive: Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s3.setKeepAlive: Agent.keepSocketAlive (node:_http_agent:469:10) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s3.unref: Agent.keepSocketAlive (node:_http_agent:470:10) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  s3.setTimeout: Agent.keepSocketAlive (node:_http_agent:498:12) | Agent.<anonymous> (node:_http_agent:167:15) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  removeSocket: Agent.<anonymous> (node:_http_agent:175:10) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+  getName: Agent.removeSocket (node:_http_agent:411:21) | Agent.<anonymous> (node:_http_agent:175:10) | Agent.emit (node:events:507:28) | Sock.onFree (node:_http_agent:365:11) | Sock.emit (node:events:507:28)
+free socket error
+  s3.destroy: Sock.freeSocketErrorListener (node:_http_agent:77:10) | Object.onceWrapper (node:events:622:26) | Sock.emit (node:events:507:28)
+  removeSocket: Sock.onRemove (node:_http_agent:397:11) | Sock.emit (node:events:507:28) | Sock.freeSocketErrorListener (node:_http_agent:78:10) | Object.onceWrapper (node:events:622:26) | Sock.emit (node:events:507:28)
+  getName: Agent.removeSocket (node:_http_agent:411:21) | Sock.onRemove (node:_http_agent:397:11) | Sock.emit (node:events:507:28) | Sock.freeSocketErrorListener (node:_http_agent:78:10) | Object.onceWrapper (node:events:622:26) | Sock.emit (node:events:507:28)
+overridden close
+removeSocket makes a socket for a queued request
+  r9.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  getName: Agent.addRequest (node:_http_agent:248:21)
+  createSocket: Agent.addRequest (node:_http_agent:276:10)
+  getName: Agent.createSocket (node:_http_agent:303:21) | Agent.addRequest (node:_http_agent:276:10)
+  r9.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:280:9 | node:_http_agent:317:5 | node:internal/util:545:20 | Agent.createSocket (node:_http_agent:326:5) | Agent.addRequest (node:_http_agent:276:10)
+  r10.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  getName: Agent.addRequest (node:_http_agent:248:21)
+  createSocket: Agent.addRequest (node:_http_agent:276:10)
+  getName: Agent.createSocket (node:_http_agent:303:21) | Agent.addRequest (node:_http_agent:276:10)
+  r10.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:280:9 | node:_http_agent:317:5 | node:internal/util:545:20 | Agent.createSocket (node:_http_agent:326:5) | Agent.addRequest (node:_http_agent:276:10)
+  removeSocket: Sock.onClose (node:_http_agent:375:11) | Sock.emit (node:events:507:28)
+  getName: Agent.removeSocket (node:_http_agent:411:21) | Sock.onClose (node:_http_agent:375:11) | Sock.emit (node:events:507:28)
+destroy
+  removeSocket: Sock.onRemove (node:_http_agent:397:11) | Sock.emit (node:events:507:28)
+  getName: Agent.removeSocket (node:_http_agent:411:21) | Sock.onRemove (node:_http_agent:397:11) | Sock.emit (node:events:507:28)
+  s5.destroy: Agent.destroy (node:_http_agent:519:20)
+legacy bad header TypeError ERR_INVALID_ARG_TYPE The "options.headers.host" property must be of type string. Received type number (5) | calculateServerName (node:_http_agent:338:5) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+bad socket free TypeError undefined Cannot read properties of undefined (reading 'writable') | Agent.<anonymous> (node:_http_agent:125:17) | Agent.emit (node:events:507:28)
+keylog
+  r11.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  getName: Agent.<anonymous> (node:_http_agent:117:23) | Agent.emit (node:events:507:28)
+  r12.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  r12.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:280:9 | node:_http_agent:317:5 | node:internal/util:545:20 | Agent.createSocket (node:_http_agent:326:5) | Agent.addRequest (node:_http_agent:276:10)
+  keylog listener: Agent.emit (node:events:507:28) | Sock.onkeylog (node:_http_agent:193:13) | Sock.emit (node:events:507:28)
+keylog late TypeError sockets[i].on is not a function | Agent.maybeEnableKeylog (node:_http_agent:198:18)
+getName null TypeError undefined Cannot read properties of null (reading 'host') | Agent.getName (node:_http_agent:209:22)
+reuseSocket no request TypeError undefined Cannot set properties of undefined (setting 'reusedSocket') | Agent.reuseSocket (node:_http_agent:507:20)
+free socket error without error TypeError undefined Cannot read properties of undefined (reading 'message') | Sock.freeSocketErrorListener (node:_http_agent:76:45) | Object.onceWrapper (node:events:621:28) | Sock.emit (node:events:507:28)
+oncreate with a receiver
+  r21.getHeader: calculateServerName (node:_http_agent:336:26) | normalizeServerName (node:_http_agent:331:26) | Agent.addRequest (node:_http_agent:246:3)
+  r21.onSocket: setRequestSocket (node:_http_agent:526:7) | node:_http_agent:280:9 | Sock.<anonymous> (node:_http_agent:317:5) | Sock.<anonymous> (node:internal/util:545:20) | Agent.createSocket (node:_http_agent:324:26) | Agent.addRequest (node:_http_agent:276:10)

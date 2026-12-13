@@ -94,3 +94,31 @@ docs/84's, unchanged:
   operations: the first port was +8% (1.36M); a template of 44 fields instantiated whole cost 86K
   (its keys made again each time; Configure keeps them), `Stream.call(this)` 20K, a
   `hasSubscribers` getter read 2K each, and the nine functions bound per connection 17K.
+
+- Step 4, part 1 (12-12, branch h85-agent): _http_agent is Go (nodejs/http/agent.go): Agent, its prototype,
+  defaultMaxSockets and globalAgent. An agent's requests, sockets and freeSockets stay own properties,
+  as ClientRequest (still JavaScript) and https's Agent read and write them; the 'free' listener,
+  installListeners' four listeners, the keylog listener and the callbacks node makes per call are
+  function templates (js.FunctionTemplate) carrying their state in the arena. A socket's methods,
+  getName, reuseSocket, removeSocket, createSocket and keepSocketAlive are called through the
+  property, as node does, or as Go bodies while the prototype's method is still there. Fixtures
+  recorded from node: agent_api.js (options, getName, the pool driven with stand-in requests and
+  sockets) and agent_frames.js (node's frames at every call). Known gap: the frames EventEmitter's
+  own Go addListener leaves out (`_addListener`, `addListener` under a 'newListener' listener) are
+  not Agent's. Cost on .12, instructions: plain server 1.254M to 1.264M per request (noise), Next
+  26.32M to 26.15M, and an http client doing sequential http.get against a local server in the same
+  process (the agent's own work only) +6% with keepAlive (1.61M to 1.71M per request) and +4.5%
+  without (2.89M to 3.02M). The agent's operations cost 3 to 5 times their JavaScript: addRequest
+  reusing a free socket is 14K instructions in JavaScript and 74K in Go, the 'free' listener 43K and
+  90K. A third of addRequest is `{ ...options, ...this.options }`: CopyDataProperties through the Go
+  API takes the generic opSpread path (1.2K per property) where the JIT has a spread kernel
+  (HandObjSpread), and a socket's `writable` and `destroyed` accessors cost 2.5K each from Go. What
+  is left to cut is those two: a fast spread for plain objects behind js.Value.CopyDataProperties,
+  and Go-side reads of a stream's destroyed and writable state.
+- Step 4, part 1 review (12-12): fixed `freeLen >= this.maxFreeSockets` for a maxFreeSockets that is
+  no number (false in JavaScript, so the socket is kept), removeSocket's two debug lines, createSocket's
+  once wrapper (length 0, its node:internal/util frame, no result of the callback on success), the
+  callee V8 names in "req.onSocket is not a function" and the like, and the frames of getName(null),
+  reuseSocket without a request and freeSocketErrorListener without an error. agent_debug.js records
+  the NODE_DEBUG=http lines. Cost after it, instructions per request on .12, main against the branch:
+  client with keepAlive 1.61M to 1.70M, without 2.91M to 3.04M, plain server and Next flat.
