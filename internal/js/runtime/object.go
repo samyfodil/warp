@@ -2567,15 +2567,15 @@ func (vm *VM) spreadData(dstRef, srcRef uint32) (bool, error) {
 	if !plain {
 		return false, nil
 	}
-	if err := vm.poll(); err != nil {
-		return true, err
-	}
 	// A key dstRef lacks, when it may gain keys, is the append CreateDataProperty ends in.
 	add := vm.isExtensible(dstRef) && !vm.isNamespace(dstRef)
 	var err error
 	vm.forEachEntry(srcRef, func(cellRef uint32, eOff int, nameRef uint32) bool {
 		if vm.readU32(cellRef, eOff+value.PropFlagsOff)&(value.PropEnumerable|value.PropPrivate) != value.PropEnumerable {
 			return true
+		}
+		if err = vm.poll(); err != nil {
+			return false
 		}
 		v := vm.entryValue(cellRef, eOff)
 		if add {
