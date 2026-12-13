@@ -395,3 +395,14 @@ func (vm *VM) rejectRegExp(method string, v value.Value) error {
 	}
 	return nil
 }
+
+// fullStringCoercion reports whether the core builtin method is one V8 writes in C++, whose string
+// conversions run an Array's toString and join as calls; the rest convert inline (arraytostring.go).
+func fullStringCoercion(method string) bool {
+	switch method {
+	case "lastIndexOf", "localeCompare", "normalize", "toUpperCase", "toLocaleUpperCase", "parseInt", "escape",
+		"unescape", "encodeURI", "encodeURIComponent", "decodeURI", "decodeURIComponent", "raw":
+		return true
+	}
+	return false
+}

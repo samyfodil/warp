@@ -2534,7 +2534,7 @@ func (vm *VM) newSuppressedError(disposeErr, suppressed value.Value) (value.Valu
 // hostErrorToString renders an error as "name" or "name: message".
 func hostErrorToString(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
 	if !this.IsObjectLike() { // 1. If Type(O) is not Object, throw a TypeError.
-		return value.Undefined, vm.throwType("Error.prototype.toString called on a non-object")
+		return value.Undefined, vm.incompatibleReceiver("Error.prototype.toString", this)
 	}
 	nameV, err := vm.getMember(this.Ref(), "name") // Get(O,"name") — walks the chain, runs getters
 	if err != nil {

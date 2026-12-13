@@ -1061,8 +1061,12 @@ func stringPrototypeToStringGo(vm *VM, this value.Value, _ []value.Value) (value
 	return s, nil
 }
 
-func stringPrototypeValueOfGo(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	return stringPrototypeToStringGo(vm, this, args)
+func stringPrototypeValueOfGo(vm *VM, this value.Value, _ []value.Value) (value.Value, error) {
+	s, ok := vm.thisStringValue(this)
+	if !ok {
+		return value.Undefined, vm.notGeneric("String.prototype.valueOf", "String")
+	}
+	return s, nil
 }
 
 // toUpperCase/toLowerCase use the Unicode DEFAULT (locale-independent) full case mapping, including

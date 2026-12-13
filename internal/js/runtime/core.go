@@ -276,17 +276,6 @@ func (vm *VM) coerce(c coreout.Coerce, method string, v value.Value) (value.Valu
 	return value.Undefined, vm.throwType("no coercion")
 }
 
-// fullStringCoercion reports whether the core builtin method is one V8 writes in C++, whose string
-// conversions run an Array's toString and join as calls; the rest convert inline (arraytostring.go).
-func fullStringCoercion(method string) bool {
-	switch method {
-	case "lastIndexOf", "localeCompare", "normalize", "toUpperCase", "toLocaleUpperCase", "parseInt", "escape",
-		"unescape", "encodeURI", "encodeURIComponent", "decodeURI", "decodeURIComponent", "raw":
-		return true
-	}
-	return false
-}
-
 // coreCall makes callback c on x and y for a kernel whose operands are region. collect is what a
 // CallCollect has collected.
 func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, collect *value.Value) (value.Value, error) {
