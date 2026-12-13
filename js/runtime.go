@@ -2585,6 +2585,22 @@ func (r *Runtime) CurrentStack(limit int) []StackFrame {
 	return r.vm.CurrentStack(limit)
 }
 
+// FunctionSource is where a JS function is defined: the name of the script whose source defines
+// it, the function's name as its stack frames show it, and the offset in that source, in UTF-16
+// code units, of where V8 starts the function: its parameter list's opening parenthesis, or for an
+// arrow function of one bare parameter, that parameter.
+type FunctionSource = jsruntime.FunctionSource
+
+// FunctionSource is where function fn is defined, a bound function's target's for one (V8's
+// Function::GetScriptOrigin, GetDebugName and GetScriptStartPosition). ok is false for a value that
+// is not a function a script defined, such as a host function.
+func (r *Runtime) FunctionSource(fn Value) (FunctionSource, bool) {
+	if r.faultErr != nil {
+		return FunctionSource{}, false
+	}
+	return r.vm.FunctionSource(r.own(fn))
+}
+
 // FrameSite is a call a function of the host's own JS library makes, a frame InFrame shows.
 type FrameSite struct{ id uint32 }
 
