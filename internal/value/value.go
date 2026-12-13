@@ -1521,6 +1521,10 @@ const (
 	// "undefined", == to null and undefined. Set once, by an embedder's object template.
 	ObjUndetectableAux     = 1
 	ObjUndetectableByteOff = 2
+	// ObjCodeLikeAux, in the same byte, marks a code-like object (V8's ObjectTemplate::SetCodeLike,
+	// the TC39 dynamic code brand checks): eval compiles it as the code generation callback says
+	// rather than return it. Set once, by an object template.
+	ObjCodeLikeAux = 2
 
 	// Object-level flags (the u32 at ObjFlagsOff). Stored with INVERTED polarity vs the per-property
 	// PropFlags below: a freshly Alloc-zeroed object body reads as extensible, so default-zero is the

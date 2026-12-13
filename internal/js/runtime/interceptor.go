@@ -140,11 +140,11 @@ func (vm *VM) NewInterceptedObject(named, indexed Interceptor, proto value.Value
 // NewTemplateInstance makes an instance of a V8 object template (docs/81): callable through call, a
 // host function's template (NewHostInstance), when call is one, else an ordinary object; intercepted
 // by named and indexed when either is set (NewInterceptedObject); with the [[IsHTMLDDA]] slot when
-// undetectable. Its prototype is proto, an object or null. Its own data properties are names holding
-// vals (Template::Set), made before any interceptor sees the object. A callable instance has no own
-// length or name, and call's Go function gets it as its HostData; call must stay alive while the
-// instance can be called, as NewHostInstance's proto must.
-func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, undetectable bool, proto value.Value, names, vals []value.Value) (value.Value, error) {
+// undetectable; code-like (ObjCodeLikeAux) when codeLike. Its prototype is proto, an object or null.
+// Its own data properties are names holding vals (Template::Set), made before any interceptor sees
+// the object. A callable instance has no own length or name, and call's Go function gets it as its
+// HostData; call must stay alive while the instance can be called, as NewHostInstance's proto must.
+func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, undetectable, codeLike bool, proto value.Value, names, vals []value.Value) (value.Value, error) {
 	keys, err := vm.templateKeys(names)
 	if err != nil {
 		return value.Undefined, err
@@ -187,6 +187,9 @@ func (vm *VM) NewTemplateInstance(named, indexed Interceptor, call value.Value, 
 	}
 	if undetectable {
 		vm.mem.Cell(mem.Ref(obj.Ref())).Aux |= value.ObjUndetectableAux
+	}
+	if codeLike {
+		vm.mem.Cell(mem.Ref(obj.Ref())).Aux |= value.ObjCodeLikeAux
 	}
 	return obj, nil
 }
