@@ -116,7 +116,7 @@ func (s *serverMod) listened(site ssite, emitter, event js.Value) (bool, error) 
 	if err != nil {
 		return false, err
 	}
-	return s.om.less(s.r.Number(0), n)
+	return lessThan(s.r, s.r.Number(0), n)
 }
 
 // object is { k0: v0, k1: v1, ... }, kv alternating a name and a value.
@@ -276,7 +276,7 @@ func (s *serverMod) before11(req js.Value) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	old, err := s.om.less(major, one)
+	old, err := lessThan(s.r, major, one)
 	if err != nil || old {
 		return old, err
 	}
@@ -284,7 +284,7 @@ func (s *serverMod) before11(req js.Value) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return s.om.less(minor, one)
+	return lessThan(s.r, minor, one)
 }
 
 // chunkedTE is chunkExpression.test(req.headers.te).

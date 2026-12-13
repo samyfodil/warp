@@ -553,7 +553,7 @@ func (s *serverMod) rejectionJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if more, err := s.om.less(r.Number(float64(i)), n); err != nil {
+		if more, err := lessThan(s.r, r.Number(float64(i)), n); err != nil {
 			return js.Value{}, err
 		} else if !more {
 			break
