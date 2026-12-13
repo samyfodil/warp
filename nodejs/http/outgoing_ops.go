@@ -185,31 +185,44 @@ func (m *outgoingMod) toStr(v js.Value) (js.Value, error) {
 	return m.r.ToValue(s)
 }
 
-// less is a < b.
-func (m *outgoingMod) less(a, b js.Value) (bool, error) {
+// lessThan is a < b.
+func lessThan(r *js.Runtime, a, b js.Value) (bool, error) {
+	less, _, err := compare(r, a, b)
+	return less, err
+}
+
+// atLeast is a >= b, false when a or b is NaN.
+func atLeast(r *js.Runtime, a, b js.Value) (bool, error) {
+	less, unordered, err := compare(r, a, b)
+	return !less && !unordered, err
+}
+
+// compare is JS's IsLessThan(a, b): whether a < b, and whether a and b are unordered (a NaN), when
+// every relational operator is false.
+func compare(r *js.Runtime, a, b js.Value) (less, unordered bool, err error) {
 	if !a.IsNumber() || !b.IsNumber() {
-		pa, err := m.r.ToPrimitive(a)
+		pa, err := r.ToPrimitive(a)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
-		pb, err := m.r.ToPrimitive(b)
+		pb, err := r.ToPrimitive(b)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		if pa.IsString() && pb.IsString() {
-			return lessUnits(pa.String(), pb.String()), nil
+			return lessUnits(pa.String(), pb.String()), false, nil
 		}
 		a, b = pa, pb
 	}
 	x, err := a.ToNumber()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	y, err := b.ToNumber()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	return x < y, nil
+	return x < y, math.IsNaN(x) || math.IsNaN(y), nil
 }
 
 // lessUnits compares two strings by their UTF-16 code units, as JS's < does.

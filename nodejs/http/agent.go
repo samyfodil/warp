@@ -19,21 +19,22 @@ type agentMod struct {
 	dbg *builtin.Debug
 	ee  events.Emitter
 
-	ctor, proto, net, eventEmitter, null, emptyObject, asyncResource, reusedProto, typeError js.Value
-	kOnKeylog, kRequestOptions, kRequestAsyncResource, asyncID                               js.Value
-	validateOneOf, validateNumber, validateString, schedulings                               js.Value
-	freeErrorListener, maybeKeylog                                                           js.Value
-	str                                                                                      agentStrings
+	ctor, proto, net, eventEmitter, null, emptyObject, asyncResource, reusedProto js.Value
+	kOnKeylog, kRequestOptions, kRequestAsyncResource, asyncID                    js.Value
+	validateOneOf, validateNumber, validateString, schedulings                    js.Value
+	freeErrorListener, maybeKeylog                                                js.Value
+	str                                                                           agentStrings
 
 	freeT, keylogT, oncreateT, addCbT, removeCbT, scopeT, onFreeT, onCloseT, onTimeoutT, onRemoveT *js.FunctionTemplate
 
 	getName, reuseSocket, createSocket, removeSocket, keepSocketAlive goutil.HostFn
 	eeInit                                                            js.Func
-	template                                                          *js.ObjectTemplate
+	template, reusedT                                                 *js.ObjectTemplate
 	fields                                                            []js.PropKey
 
-	k  agentKeys
-	fr [2 * nASiteCount]js.FrameSite // the sites, then the same for a constructor called by new
+	k    agentKeys
+	fr   [2 * nASiteCount]js.FrameSite // the sites, then the same for a constructor called by new
+	once js.FrameSite                  // internal/util's once wrapper calling createSocket's oncreate
 }
 
 type agentStrings struct {
@@ -80,11 +81,14 @@ const (
 	asNormCalc
 	asFreeWritable
 	asRemoveWritable
+	asFreeMessage
+	asFreeStack
 	asFreeDestroy
 	asFreeEmit
 	asKeylogRemove
 	asKeylogOn
 	asKeylogEmit
+	asNameHost
 	asAddName
 	asAddReuse
 	asAddReset
@@ -115,7 +119,6 @@ const (
 	asFreeOnce
 	asResetAsync
 	asResetProvider
-	asResetNew
 	asResetID
 	asSetReqOnSocket
 	asSetReqTimeout
@@ -140,6 +143,7 @@ const (
 	asKeepUnref
 	asKeepTimeout
 	asReuseRemove
+	asReuseSet
 	asReuseRef
 	asDestroyDestroy
 	nASiteCount
@@ -155,10 +159,11 @@ var agentSites = [nASiteCount]struct {
 	asAddSpread: {"addRequest", 241, 35}, asAddSpread2: {"addRequest", 241, 47}, asCreateSpread: {"createSocket", 297, 35},
 	asCreateSpread2: {"createSocket", 297, 47}, asAddNorm: {"addRequest", 246, 3}, asCreateNorm: {"createSocket", 301, 3},
 	asNormCalc: {"normalizeServerName", 331, 26}, asFreeWritable: {"", 125, 17}, asRemoveWritable: {"removeSocket", 412, 46},
+	asFreeMessage: {"freeSocketErrorListener", 76, 45}, asFreeStack: {"freeSocketErrorListener", 76, 58},
 	asFreeDestroy: {"freeSocketErrorListener", 77, 10}, asFreeEmit: {"freeSocketErrorListener", 78, 10},
 	asKeylogRemove: {"maybeEnableKeylog", 189, 10}, asKeylogOn: {"maybeEnableKeylog", 198, 18},
-	asKeylogEmit: {"onkeylog", 193, 13},
-	asAddName:    {"addRequest", 248, 21}, asAddReset: {"addRequest", 268, 5}, asAddReuse: {"addRequest", 269, 10}, asAddSetReq: {"addRequest", 270, 5},
+	asKeylogEmit: {"onkeylog", 193, 13}, asNameHost: {"getName", 209, 22},
+	asAddName: {"addRequest", 248, 21}, asAddReset: {"addRequest", 268, 5}, asAddReuse: {"addRequest", 269, 10}, asAddSetReq: {"addRequest", 270, 5},
 	asAddCreate: {"addRequest", 276, 10}, asAddAsyncRes: {"addRequest", 290, 34},
 	asAddCbOnSocket: {"", 278, 13}, asAddCbSetReq: {"", 280, 9},
 	asServerHeader: {"calculateServerName", 336, 26}, asServerValidate: {"calculateServerName", 338, 5},
@@ -171,7 +176,7 @@ var agentSites = [nASiteCount]struct {
 	asFreeDestroyK: {"", 154, 14}, asFreeKeep: {"", 167, 15}, asFreeDestroyL: {"", 168, 14},
 	asFreeRemove: {"", 175, 10}, asFreeOnce: {"", 177, 12},
 	asResetAsync: {"asyncResetHandle", 539, 12}, asResetProvider: {"asyncResetHandle", 539, 47},
-	asResetNew: {"asyncResetHandle", 539, 23}, asResetID: {"asyncResetHandle", 540, 38},
+	asResetID:        {"asyncResetHandle", 540, 38},
 	asSetReqOnSocket: {"setRequestSocket", 526, 7}, asSetReqTimeout: {"setRequestSocket", 531, 10},
 	asInstFree: {"installListeners", 367, 5}, asInstClose: {"installListeners", 377, 5},
 	asInstTimeout: {"installListeners", 389, 5}, asInstRemove: {"installListeners", 403, 5},
@@ -184,12 +189,33 @@ var agentSites = [nASiteCount]struct {
 	asRemoveCbOnSocket: {"", 460, 13}, asRemoveCbEmit: {"", 462, 16},
 	asKeepKeep: {"keepSocketAlive", 469, 10}, asKeepUnref: {"keepSocketAlive", 470, 10},
 	asKeepTimeout: {"keepSocketAlive", 498, 12},
-	asReuseRemove: {"reuseSocket", 506, 10}, asReuseRef: {"reuseSocket", 508, 10},
+	asReuseRemove: {"reuseSocket", 506, 10}, asReuseSet: {"reuseSocket", 507, 20}, asReuseRef: {"reuseSocket", 508, 10},
 	asDestroyDestroy: {"destroy", 519, 20},
 }
 
+// agentCallees are the callees of the sites' calls as node's source writes them, which V8's TypeError
+// for one that is no function names.
+var agentCallees = [nASiteCount]string{
+	asOn: "this.on", asOnNL: "this.on", asFreeDestroy: "socket.destroy", asFreeEmit: "socket.emit",
+	asKeylogRemove: "this.removeListener", asAddName: "this.getName", asAddReuse: "this.reuseSocket",
+	asAddCreate: "this.createSocket", asAddCbOnSocket: "req.onSocket", asServerHeader: "req.getHeader",
+	asServerIsIP: "net.isIP", asCreateName: "this.getName", asCreateConn: "this.createConnection",
+	asFreeName: "this.getName", asFreeDestroyW: "socket.destroy", asFreeScope: "reqAsyncRes.runInAsyncScope",
+	asFreeDestroyK: "socket.destroy", asFreeKeep: "this.keepSocketAlive", asFreeDestroyL: "socket.destroy",
+	asFreeRemove: "this.removeSocket", asFreeOnce: "socket.once", asResetAsync: "handle.asyncReset",
+	asResetProvider: "handle.getProviderType", asResetID: "handle.getAsyncId", asSetReqOnSocket: "req.onSocket",
+	asSetReqTimeout: "socket.setTimeout", asInstFree: "s.on", asInstClose: "s.on", asInstTimeout: "s.on",
+	asInstRemove: "s.on", asInstKeylog: "s.on", asOnCloseRemove: "agent.removeSocket",
+	asOnTimeoutDestroy: "s.destroy", asOnRemoveRemove: "agent.removeSocket", asOnRemoveClose: "s.removeListener",
+	asOnRemoveFree: "s.removeListener", asOnRemoveTimeout: "s.removeListener", asOnRemoveAgent: "s.removeListener",
+	asRemoveName: "this.getName", asRemoveCreate: "this.createSocket", asRemoveCbOnSocket: "req.onSocket",
+	asRemoveCbEmit: "socket.emit", asKeepKeep: "socket.setKeepAlive", asKeepUnref: "socket.unref",
+	asKeepTimeout: "socket.setTimeout", asReuseRemove: "socket.removeListener", asReuseRef: "socket.ref",
+	asDestroyDestroy: "setName[n].destroy",
+}
+
 func loadAgent(r *js.Runtime, module js.Value) error {
-	m := &agentMod{r: r, dbg: builtin.Debuglog(r, "http"), ee: events.Of(r)}
+	m := &agentMod{r: r, dbg: builtin.Debuglog(r, "http"), once: r.FrameSite("", "node:internal/util", 545, 20)}
 	for i, s := range agentSites {
 		m.fr[i] = r.FrameSite(s.name, "node:_http_agent", s.line, s.column)
 		name := s.name
@@ -281,10 +307,6 @@ func (m *agentMod) lookups() error {
 		}
 		*g.dst = v.Keep()
 	}
-	if m.typeError, err = goutil.Global(r, "TypeError"); err != nil {
-		return err
-	}
-	m.typeError = m.typeError.Keep()
 	if m.null, err = r.ToValue(nil); err != nil {
 		return err
 	}
@@ -367,7 +389,7 @@ func (m *agentMod) templates() error {
 		fn     js.Func
 	}{
 		{&m.freeT, "", 2, m.onFreeJS}, {&m.keylogT, "onkeylog", 1, m.onkeylogJS},
-		{&m.oncreateT, "", 2, m.oncreateJS}, {&m.addCbT, "", 2, m.addCbJS},
+		{&m.oncreateT, "", 0, m.oncreateJS}, {&m.addCbT, "", 2, m.addCbJS},
 		{&m.removeCbT, "", 2, m.removeCbJS}, {&m.scopeT, "", 0, m.scopeJS},
 		{&m.onFreeT, "onFree", 0, m.onSocketFreeJS}, {&m.onCloseT, "onClose", 1, m.onCloseJS},
 		{&m.onTimeoutT, "onTimeout", 0, m.onTimeoutJS}, {&m.onRemoveT, "onRemove", 0, m.onRemoveJS},
@@ -400,6 +422,12 @@ func (m *agentMod) templates() error {
 		return err
 	}
 	m.reusedProto = m.reusedProto.Keep()
+	m.reusedT = r.NewObjectTemplate()
+	for _, k := range []js.PropKey{m.k.type_, m.k.handle_} {
+		if err := m.reusedT.Set(k.Value(), js.Value{}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -508,8 +536,12 @@ func (m *agentMod) in(s asite, this js.Value, fn func() error) error {
 
 // call is o[k](...args) at site s.
 func (m *agentMod) call(s asite, this, o js.Value, k js.PropKey, args ...js.Value) (ret js.Value, err error) {
-	err = m.in(s, this, func() (err error) {
-		ret, err = invoke(m.r, o, k, args...)
+	err = m.in(s, this, func() error {
+		f, err := getStrict(m.r, o, k)
+		if err != nil {
+			return err
+		}
+		ret, err = callMethod(m.r, f, o, agentCallees[s%nASiteCount], args...)
 		return err
 	})
 	return ret, err
@@ -536,7 +568,7 @@ func (m *agentMod) callOwn(s asite, this js.Value, h goutil.HostFn, o js.Value, 
 			ret, err = h.Fn(js.FunctionCall{This: o, Arguments: args})
 			return err
 		}
-		ret, err = callMethod(m.r, f, o, h.K.Name(), args...)
+		ret, err = callMethod(m.r, f, o, agentCallees[s], args...)
 		return err
 	})
 	return ret, err
@@ -567,33 +599,6 @@ func (m *agentMod) log(args ...any) error {
 		}
 	}
 	return m.dbg.Log(vs...)
-}
-
-// lessThan is a < b.
-func lessThan(r *js.Runtime, a, b js.Value) (bool, error) {
-	if !a.IsNumber() || !b.IsNumber() {
-		pa, err := r.ToPrimitive(a)
-		if err != nil {
-			return false, err
-		}
-		pb, err := r.ToPrimitive(b)
-		if err != nil {
-			return false, err
-		}
-		if pa.IsString() && pb.IsString() {
-			return lessUnits(pa.String(), pb.String()), nil
-		}
-		a, b = pa, pb
-	}
-	x, err := a.ToNumber()
-	if err != nil {
-		return false, err
-	}
-	y, err := b.ToNumber()
-	if err != nil {
-		return false, err
-	}
-	return x < y, nil
 }
 
 // orDefault is o[k] || def.
@@ -773,7 +778,10 @@ func (m *agentMod) getNameJS(c js.FunctionCall) (js.Value, error) {
 	if options.IsUndefined() {
 		options = m.emptyObject
 	}
-	host, err := getStrict(r, options, k.host)
+	if options.IsNullish() {
+		return m.read(asNameHost, c.This, options, k.host)
+	}
+	host, err := options.GetProp(k.host)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -815,9 +823,10 @@ func (m *agentMod) getNameJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if isNumber(family, 4) || isNumber(family, 6) {
-		b.WriteByte(':')
-		b.WriteString(strconv.Itoa(int(map[bool]int{true: 4, false: 6}[isNumber(family, 4)])))
+	if isNumber(family, 4) {
+		b.WriteString(":4")
+	} else if isNumber(family, 6) {
+		b.WriteString(":6")
 	}
 	path, err := getStrict(r, options, k.socketPath)
 	if err != nil {
@@ -970,8 +979,10 @@ func (m *agentMod) addRequestJS(c js.FunctionCall) (js.Value, error) {
 		}
 	}
 	if less {
-		if err := m.log("call onSocket", sockLen, r.Number(float64(freeLen))); err != nil {
-			return js.Value{}, err
+		if m.dbg.On() {
+			if err := m.log("call onSocket", sockLen, r.Number(float64(freeLen))); err != nil {
+				return js.Value{}, err
+			}
 		}
 		data, err := r.NewArray(this, req)
 		if err != nil {
@@ -1202,8 +1213,10 @@ func (m *agentMod) createSocketJS(c js.FunctionCall) (js.Value, error) {
 	if err := options.SetProp(k.agentKey, name); err != nil {
 		return js.Value{}, err
 	}
-	if err := m.log("createConnection", name, options); err != nil {
-		return js.Value{}, err
+	if m.dbg.On() {
+		if err := m.log("createConnection", name, options); err != nil {
+			return js.Value{}, err
+		}
 	}
 	if err := options.SetProp(k.encoding, m.null); err != nil {
 		return js.Value{}, err
@@ -1242,17 +1255,26 @@ func (m *agentMod) createSocketJS(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, err
 }
 
-// oncreateJS is the once((err, s) => ...) of createSocket: data is [agent, name, options, cb, called].
-func (m *agentMod) oncreateJS(c js.FunctionCall) (js.Value, error) {
-	r, k := m.r, &m.k
-	data := c.Data
-	called, err := data.GetIndex(4)
+// oncreateJS is internal/util's once wrapper around createSocket's (err, s) => ...: data is [agent,
+// name, options, cb, called].
+func (m *agentMod) oncreateJS(c js.FunctionCall) (ret js.Value, err error) {
+	called, err := c.Data.GetIndex(4)
 	if err != nil || called.ToBoolean() {
 		return js.Value{}, err
 	}
-	if err := data.SetIndex(4, r.Bool(true)); err != nil {
+	if err := c.Data.SetIndex(4, m.r.Bool(true)); err != nil {
 		return js.Value{}, err
 	}
+	err = m.r.InFrame(m.once, c.This, func() (err error) {
+		ret, err = m.oncreate(c.This, c.Data, c.Argument(0), c.Argument(1))
+		return err
+	})
+	return ret, err
+}
+
+// oncreate is createSocket's (err, s) => ..., called with receiver this.
+func (m *agentMod) oncreate(this, data, failure, s js.Value) (js.Value, error) {
+	r, k := m.r, &m.k
 	agent, err := data.GetIndex(0)
 	if err != nil {
 		return js.Value{}, err
@@ -1269,40 +1291,40 @@ func (m *agentMod) oncreateJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	failure, s := c.Argument(0), c.Argument(1)
 	if failure.ToBoolean() {
-		return m.callNamed(asOncreateErr, js.Value{}, "cb", cb, failure)
+		return m.callNamed(asOncreateErr, this, "cb", cb, failure)
 	}
-	if e := m.ensure(agent, k.sockets, name); e != nil {
-		return js.Value{}, e
+	if err := m.ensure(agent, k.sockets, name); err != nil {
+		return js.Value{}, err
 	}
-	if e := m.groupPush(agent, k.sockets, name, s); e != nil {
-		return js.Value{}, e
+	if err := m.groupPush(agent, k.sockets, name, s); err != nil {
+		return js.Value{}, err
 	}
-	if e := m.addCount(agent, 1); e != nil {
-		return js.Value{}, e
+	if err := m.addCount(agent, 1); err != nil {
+		return js.Value{}, err
 	}
 	if m.dbg.On() {
-		arr, e := m.group(agent, k.sockets, name)
-		if e != nil {
-			return js.Value{}, e
+		arr, err := m.group(agent, k.sockets, name)
+		if err != nil {
+			return js.Value{}, err
 		}
-		n, e := getStrict(r, arr, k.length)
-		if e != nil {
-			return js.Value{}, e
+		n, err := getStrict(r, arr, k.length)
+		if err != nil {
+			return js.Value{}, err
 		}
-		total, e := getStrict(r, agent, k.totalSocketCount)
-		if e != nil {
-			return js.Value{}, e
+		total, err := getStrict(r, agent, k.totalSocketCount)
+		if err != nil {
+			return js.Value{}, err
 		}
-		if e := m.log("sockets", name, n, total); e != nil {
-			return js.Value{}, e
+		if err := m.log("sockets", name, n, total); err != nil {
+			return js.Value{}, err
 		}
 	}
-	if e := m.in(asOncreateInstall, js.Value{}, func() error { return m.installListeners(agent, s, options) }); e != nil {
-		return js.Value{}, e
+	if err := m.in(asOncreateInstall, this, func() error { return m.installListeners(agent, s, options) }); err != nil {
+		return js.Value{}, err
 	}
-	return m.callNamed(asOncreateCb, js.Value{}, "cb", cb, m.null, s)
+	_, err = m.callNamed(asOncreateCb, this, "cb", cb, m.null, s)
+	return js.Value{}, err
 }
 
 // addCount is this.totalSocketCount += d.
@@ -1401,7 +1423,7 @@ func (m *agentMod) resetHandle(socket js.Value) error {
 		return err
 	}
 	var res js.Value
-	if res, err = r.NewObjectWith(m.reusedProto, []js.PropKey{k.type_, k.handle_}, []js.Value{typ, handle}); err != nil {
+	if res, err = m.reusedT.NewInstanceWith(m.reusedProto, typ, handle); err != nil {
 		return err
 	}
 	if _, err = m.call(asResetAsync, js.Value{}, handle, k.asyncReset, res); err != nil {
@@ -1620,8 +1642,10 @@ func (m *agentMod) onFreeJS(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := m.log("agent.on(free)", name); err != nil {
-		return js.Value{}, err
+	if m.dbg.On() {
+		if err := m.log("agent.on(free)", name); err != nil {
+			return js.Value{}, err
+		}
 	}
 	writable, err := m.read(asFreeWritable, agent, socket, k.writable)
 	if err != nil {
@@ -1758,10 +1782,8 @@ func (m *agentMod) overLimit(agent, socket, count js.Value, freeLen int64) (bool
 	if err != nil {
 		return false, err
 	}
-	if less, err := lessThan(r, r.Number(float64(freeLen)), maxFree); err != nil {
-		return false, err
-	} else if !less {
-		return true, nil
+	if full, err := atLeast(r, r.Number(float64(freeLen)), maxFree); err != nil || full {
+		return full, err
 	}
 	alive, err := m.callOwn(asFreeKeep, agent, m.keepSocketAlive, agent, socket)
 	return !alive.ToBoolean(), err
@@ -1830,24 +1852,23 @@ func (m *agentMod) scopeJS(c js.FunctionCall) (js.Value, error) {
 }
 
 func (m *agentMod) freeSocketErrorListenerJS(c js.FunctionCall) (js.Value, error) {
-	r, k, socket := m.r, &m.k, c.This
-	err := c.Argument(0)
-	message, e := getStrict(r, err, k.message)
-	if e != nil {
-		return js.Value{}, e
+	k, socket, e := &m.k, c.This, c.Argument(0)
+	message, err := m.read(asFreeMessage, socket, e, k.message)
+	if err != nil {
+		return js.Value{}, err
 	}
-	stack, e := getStrict(r, err, k.stack)
-	if e != nil {
-		return js.Value{}, e
+	stack, err := m.read(asFreeStack, socket, e, k.stack)
+	if err != nil {
+		return js.Value{}, err
 	}
-	if e := m.log("SOCKET ERROR on FREE socket:", message, stack); e != nil {
-		return js.Value{}, e
+	if err := m.log("SOCKET ERROR on FREE socket:", message, stack); err != nil {
+		return js.Value{}, err
 	}
-	if _, e := m.call(asFreeDestroy, socket, socket, k.destroy); e != nil {
-		return js.Value{}, e
+	if _, err := m.call(asFreeDestroy, socket, socket, k.destroy); err != nil {
+		return js.Value{}, err
 	}
-	_, e = m.call(asFreeEmit, socket, socket, k.emit, m.str.agentRemove)
-	return js.Value{}, e
+	_, err = m.call(asFreeEmit, socket, socket, k.emit, m.str.agentRemove)
+	return js.Value{}, err
 }
 
 func (m *agentMod) maybeEnableKeylogJS(c js.FunctionCall) (js.Value, error) {
@@ -1977,6 +1998,9 @@ func (m *agentMod) nextRequest(this, name, options js.Value) (js.Value, js.Value
 			return none, none, err
 		}
 		if n.ToBoolean() {
+			if err := m.log("removeSocket, have a request, make a socket"); err != nil {
+				return none, none, err
+			}
 			list, err := m.group(this, k.requests, name)
 			if err != nil {
 				return none, none, err
@@ -2006,6 +2030,9 @@ func (m *agentMod) nextRequest(this, name, options js.Value) (js.Value, js.Value
 			if n.ToBoolean() {
 				break
 			}
+		}
+		if err := m.log("removeSocket, have a request with different origin, make a socket"); err != nil {
+			return none, none, err
 		}
 		list, err := m.group(this, k.requests, prop)
 		if err != nil {
@@ -2205,7 +2232,10 @@ func (m *agentMod) reuseSocketJS(c js.FunctionCall) (js.Value, error) {
 	if _, err := m.call(asReuseRemove, this, socket, k.removeListener, m.str.errorEvent, m.freeErrorListener); err != nil {
 		return js.Value{}, err
 	}
-	if err := setProp(r, req, k.reusedSocket, r.Bool(true)); err != nil {
+	if req.IsNullish() {
+		return js.Value{}, m.in(asReuseSet, this, func() error { return setProp(r, req, k.reusedSocket, r.Bool(true)) })
+	}
+	if err := req.SetProp(k.reusedSocket, r.Bool(true)); err != nil {
 		return js.Value{}, err
 	}
 	_, err := m.call(asReuseRef, this, socket, k.ref)
@@ -2267,22 +2297,10 @@ func (m *agentMod) callNamed(s asite, this js.Value, name string, fn js.Value, a
 	return ret, err
 }
 
-// read is o[k] at site s; the TypeError for a nullish o is made there, so that it shows the site.
+// read is o[k] at site s.
 func (m *agentMod) read(s asite, this, o js.Value, k js.PropKey) (v js.Value, err error) {
-	err = m.in(s, this, func() error {
-		if o.IsNullish() {
-			msg, err := m.r.ToValue("Cannot read properties of " + nullishName(o) + " (reading '" + k.Name() + "')")
-			if err != nil {
-				return err
-			}
-			e, err := m.r.New(m.typeError, msg)
-			if err != nil {
-				return err
-			}
-			return m.r.Throw(e)
-		}
-		var err error
-		v, err = o.GetProp(k)
+	err = m.in(s, this, func() (err error) {
+		v, err = getStrict(m.r, o, k)
 		return err
 	})
 	return v, err

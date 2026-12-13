@@ -6,7 +6,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 
 process.noDeprecation = true;
 
-const keep = (l) => l.includes('node:_http_agent') || l.includes('node:events');
+const keep = (l) => l.includes('node:_http_agent') || l.includes('node:events') || l.includes('node:internal/util:');
 const where = (l) => l.trim().replace(/^at /, '').replace(/ \(node:/, ' (node:');
 const frames = () => new Error().stack.split('\n').slice(1).filter(keep).map(where).join(' | ');
 const log = [];
@@ -172,3 +172,26 @@ try {
   print('keylog late', e.name, e.message, '|',
     e.stack.split('\n').slice(1).filter((l) => l.includes('node:_http_agent')).map(where).join(' | '));
 }
+
+// errors of bad arguments to the methods, in the method's frame
+err('getName null', () => a.getName(null));
+err('reuseSocket no request', () => a.reuseSocket(new Sock(99), undefined));
+{
+  const g = new http.Agent({ keepAlive: true });
+  g.createConnection = () => new Sock(++n);
+  g.addRequest(req(20), { host: 'g', port: 1 });
+  const gs = g.sockets['g:1:'][0];
+  gs._httpMessage = { shouldKeepAlive: true };
+  gs.emit('free');
+  log.splice(0);
+  err('free socket error without error', () => gs.emit('error'));
+}
+
+// internal/util's once wrapper is oncreate's frame, its receiver the arrow's
+const h = new http.Agent();
+h.createConnection = (options, cb) => {
+  const s = new Sock(++n);
+  cb.call(s, null, s);
+};
+h.addRequest(req(21), { host: 'o', port: 1 });
+flush('oncreate with a receiver');

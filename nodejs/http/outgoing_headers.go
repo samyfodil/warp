@@ -840,10 +840,10 @@ func (m *outgoingMod) matchHeader(self js.Value, st *headerState, field, value j
 		if err != nil {
 			return err
 		}
-		if lt, err := m.less(n, r.Number(4)); err != nil || lt {
+		if lt, err := lessThan(m.r, n, r.Number(4)); err != nil || lt {
 			return err
 		}
-		if gt, err := m.less(r.Number(17), n); err != nil || gt {
+		if gt, err := lessThan(m.r, r.Number(17), n); err != nil || gt {
 			return err
 		}
 		l, err := m.lower(field)

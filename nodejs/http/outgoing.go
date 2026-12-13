@@ -939,7 +939,7 @@ func (m *outgoingMod) socketSetJS(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if less, err := m.less(m.r.Number(float64(n)), corked); err != nil || !less {
+		if less, err := lessThan(m.r, m.r.Number(float64(n)), corked); err != nil || !less {
 			if err != nil {
 				return js.Value{}, err
 			}

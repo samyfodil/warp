@@ -376,5 +376,53 @@ function next() {
   err('addRequest bad', () => ag5.addRequest(undefined, { host: 'x' }));
   err('createSocket bad', () => ag5.createSocket(makeReq(), { host: 'x' }));
   flush('bad');
+
+  // the TypeError of a call of what is no function names the callee as node's source writes it
+  err('no onSocket', () => agentWith({}).addRequest({ getHeader() {} }, { host: 'm', port: 1 }));
+  err('no getHeader', () => agentWith({}).addRequest({}, { host: 'm', port: 2 }));
+  err('no createConnection', () => {
+    const ag = new Agent();
+    ag.createConnection = 1;
+    ag.addRequest(makeReq(), { host: 'm', port: 3 });
+  });
+  err('no getName', () => {
+    const ag = new Agent();
+    ag.getName = null;
+    ag.addRequest(makeReq(), {});
+  });
+  err('socket without on', () => agentWith({}, () => ({})).addRequest(makeReq(), { host: 'm', port: 4 }));
+  err('keepSocketAlive plain', () => new Agent().keepSocketAlive({}));
+  err('destroy plain', () => {
+    const ag = new Agent();
+    ag.sockets.x = [{}];
+    ag.destroy();
+  });
+  flush('not functions');
+
+  // oncreate is internal/util's once wrapper: no length, its first call's result is the callback's
+  {
+    const ag = agentWith({}, (options, cb) => {
+      print(' oncreate', cb.name === '', cb.length, cb(null, new FakeSocket()), cb(null, new FakeSocket()));
+    });
+    ag.createSocket(makeReq(), { host: 'o', port: 1 }, () => 42);
+    const ag2 = agentWith({}, (options, cb) => {
+      print(' oncreate error', cb(new Error('e')), cb(new Error('again')));
+    });
+    ag2.createSocket(makeReq(), { host: 'o', port: 2 }, () => 43);
+    flush('oncreate');
+    print(' ', state(ag), state(ag2));
+  }
+
+  // freeLen >= maxFreeSockets is false for a maxFreeSockets that is no number: the socket is kept
+  {
+    const ag = agentWith({ keepAlive: true });
+    ag.maxFreeSockets = undefined;
+    ag.addRequest(makeReq(), { host: 'nf', port: 1 });
+    const s = ag.sockets['nf:1:'][0];
+    s._httpMessage = { shouldKeepAlive: true };
+    s.emit('free');
+    flush('maxFreeSockets undefined');
+    print(' ', state(ag));
+  }
   print('total counts', http.globalAgent.totalSocketCount);
 }
