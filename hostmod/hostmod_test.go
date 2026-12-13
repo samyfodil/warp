@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/samyfodil/wazy"
 	"github.com/samyfodil/wazy/component"
@@ -171,9 +172,129 @@ interface later {
 	if err != nil || len(opts) != 6 {
 		t.Fatalf("ComponentOptions: %d options, %v; want the resource's tag and 5 functions", len(opts), err)
 	}
+}
+
+// testdata/async_import.wat calls acme:later/later@1.0.0#twice lowered sync from a sync lift
+// (run-sync) and from a callback lift (run-sync-lower), and lowered async (run-async).
+//
+//go:embed testdata/async_import.wasm
+var asyncImportWasm []byte
+
+func asyncGuest(t *testing.T, twice AsyncFunc) *component.Instance {
+	t.Helper()
+	reg := New()
+	if err := reg.DefineSource("later.wit", "package acme:later@1.0.0;\ninterface later {\n  twice: async func(v: u32) -> u32;\n}"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.ImplementAsync("acme:later/later@1.0.0", "twice", twice); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := reg.ComponentOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	r := wazy.NewRuntime(ctx)
+	t.Cleanup(func() { r.Close(ctx) })
+	inst, err := component.Instantiate(ctx, r, asyncImportWasm, opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { inst.Close(ctx) })
+	return inst
+}
+
+func doubled(args []Value) []Value { return []Value{2 * args[0].(uint32)} }
+
+// TestAsyncFuncGuest runs an AsyncFunc for a WebAssembly guest, lowered either way and called
+// either way: done completes the call before or after the AsyncFunc returned, from any goroutine,
+// and its error traps the call.
+func TestAsyncFuncGuest(t *testing.T) {
 	boom := errors.New("boom")
-	trap := asyncImport(func(_ context.Context, _ []Value, done func([]Value, error)) { done(nil, boom) })
-	if err := trap(context.Background(), nil, nil); err != boom {
-		t.Fatalf("an error before the AsyncFunc returned: %v, want it to trap", err)
+	ways := map[string]struct {
+		twice AsyncFunc
+		err   error
+	}{
+		"at once": {twice: func(_ context.Context, args []Value, done func([]Value, error)) {
+			done(doubled(args), nil)
+		}},
+		"before returning, from another goroutine": {twice: func(_ context.Context, args []Value, done func([]Value, error)) {
+			finished := make(chan struct{})
+			go func() {
+				done(doubled(args), nil)
+				close(finished)
+			}()
+			<-finished
+		}},
+		"after returning": {twice: func(_ context.Context, args []Value, done func([]Value, error)) {
+			time.AfterFunc(10*time.Millisecond, func() { done(doubled(args), nil) })
+		}},
+		"an error at once": {twice: func(_ context.Context, _ []Value, done func([]Value, error)) {
+			done(nil, boom)
+		}, err: boom},
+		"an error after returning": {twice: func(_ context.Context, _ []Value, done func([]Value, error)) {
+			time.AfterFunc(10*time.Millisecond, func() { done(nil, boom) })
+		}, err: boom},
+	}
+	type caller func(ctx context.Context, inst *component.Instance, export string) ([]Value, error)
+	calls := []struct {
+		name    string
+		call    caller
+		exports []string
+	}{
+		{"Call", func(ctx context.Context, inst *component.Instance, export string) ([]Value, error) {
+			return inst.Call(ctx, export, uint32(21))
+		}, []string{"run-sync", "run-sync-lower", "run-async"}},
+		// CallAsync takes an async lift.
+		{"CallAsync", func(ctx context.Context, inst *component.Instance, export string) ([]Value, error) {
+			p, err := inst.CallAsync(ctx, export, uint32(21))
+			if err != nil {
+				return nil, err
+			}
+			return p.Await(ctx)
+		}, []string{"run-sync-lower", "run-async"}},
+	}
+	for how, way := range ways {
+		for _, c := range calls {
+			for _, export := range c.exports {
+				t.Run(how+"/"+c.name+"/"+export, func(t *testing.T) {
+					inst := asyncGuest(t, way.twice)
+					ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+					defer cancel()
+					res, err := c.call(ctx, inst, export)
+					if way.err != nil {
+						if err == nil || !strings.Contains(err.Error(), way.err.Error()) {
+							t.Fatalf("%s = %v, %v; want it to trap with %v", export, res, err, way.err)
+						}
+						return
+					}
+					if err != nil || len(res) != 1 || res[0] != uint32(42) {
+						t.Fatalf("%s = %v, %v; want [42]", export, res, err)
+					}
+					if err := inst.Drive(ctx, func() bool { return false }); err == nil || !strings.Contains(err.Error(), "deadlock") {
+						t.Fatalf("Drive after the call = %v, want a deadlock: the call let go of its hold", err)
+					}
+				})
+			}
+		}
+	}
+}
+
+// A second done panics, as in JavaScript, also after the AsyncFunc returned.
+func TestAsyncFuncGuestDoneTwice(t *testing.T) {
+	second := make(chan any, 1)
+	inst := asyncGuest(t, func(_ context.Context, args []Value, done func([]Value, error)) {
+		time.AfterFunc(10*time.Millisecond, func() {
+			done(doubled(args), nil)
+			defer func() { second <- recover() }()
+			done(doubled(args), nil)
+		})
+	})
+	res, err := inst.Call(context.Background(), "run-async", uint32(21))
+	if err != nil || res[0] != uint32(42) {
+		t.Fatalf("run-async = %v, %v; want [42]", res, err)
+	}
+	if <-second == nil {
+		t.Fatal("a second done did not panic")
 	}
 }
