@@ -171,6 +171,12 @@ const (
 	cDeferNow
 	cNTDestroyNow
 	cNTFinishedCb
+	cCloseFree
+	cErrorFree
+	cEndFree
+	cDataFree
+	cUpFree
+	cDoneFree
 	nCSites
 )
 
@@ -346,4 +352,10 @@ var clientSites = [nCSites]struct {
 	cDeferNow:             {"_deferToConnect", 949, 5},
 	cNTDestroyNow:         {"onSocketNT", 918, 5},
 	cNTFinishedCb:         {"", 912, 11},
+	cCloseFree:            {"socketCloseListener", 505, 5},
+	cErrorFree:            {"socketErrorListener", 524, 5},
+	cEndFree:              {"socketOnEnd", 546, 5},
+	cDataFree:             {"socketOnData", 562, 5},
+	cUpFree:               {"socketOnData", 582, 5},
+	cDoneFree:             {"socketOnData", 616, 5},
 }

@@ -44,6 +44,37 @@ parsers 0 RangeError ERR_OUT_OF_RANGE The value of "max" is out of range. It mus
 parsers str TypeError ERR_INVALID_ARG_TYPE The "max" argument must be of type number. Received type string ('x') | Object.setMaxIdleHTTPParsers (node:http:142:5)
 parsers ok ok undefined
 2000 parsers name,ctor,max,list function FreeList
+parsers.max set 7 Object.setMaxIdleHTTPParsers (node:http:143:17)
+globalAgent get Object.get [as globalAgent] (node:http:166:22)
+true
+globalAgent set x Object.set [as globalAgent] (node:http:169:27)
+name,ctor,max,list Agent,globalAgent true
+new createServer TypeError ERR_INVALID_ARG_TYPE The "keepAliveTimeout" argument must be of type number. Received type string ('x') | Server.storeHTTPOptions (node:_http_server:480:5) | new Server (node:_http_server:547:20) | new createServer (node:http:63:10)
+true
+{
+  _connectionListener: [Function: connectionListener],
+  METHODS: [Array],
+  STATUS_CODES: [Object],
+  Agent: [Function],
+  ClientRequest: [Function: ClientRequest],
+  IncomingMessage: [Function: IncomingMessage],
+  OutgoingMessage: [Function: OutgoingMessage],
+  Server: [Function: Server],
+  ServerResponse: [Function: ServerResponse],
+  createServer: [Function: createServer],
+  validateHeaderName: [Function],
+  validateHeaderValue: [Function],
+  get: [Function: get],
+  request: [Function: request],
+  setMaxIdleHTTPParsers: [Function: setMaxIdleHTTPParsers],
+  maxHeaderSize: [Getter],
+  globalAgent: [Getter/Setter],
+  WebSocket: [Getter],
+  CloseEvent: [Getter],
+  MessageEvent: [Getter]
+}
 get returns true true GET
+toUTCString cache (node:internal/http:24:16) | utcDate (node:internal/http:18:18) | ServerResponse._storeHeader (node:_http_outgoing:501:26) | write_ (node:_http_outgoing:989:9) | ServerResponse.end (node:_http_outgoing:1106:5)
+getMilliseconds cache (node:internal/http:25:40) | utcDate (node:internal/http:18:18) | ServerResponse._storeHeader (node:_http_outgoing:501:26) | write_ (node:_http_outgoing:989:9) | ServerResponse.end (node:_http_outgoing:1106:5)
 get 200 ok true GET
 request 200 POST

@@ -17,6 +17,8 @@ type ihttpMod struct {
 	begin, end, category      js.Value
 	traceEventID              float64
 	toUTCString, getMillis    js.PropKey
+	frUTCDate, frToUTC        js.FrameSite
+	frMillis, frTimeout       js.FrameSite
 }
 
 type ihttpKey struct{}
@@ -39,6 +41,10 @@ func ihttpOf(r *js.Runtime) (*ihttpMod, error) {
 
 func loadIHTTP(r *js.Runtime, module js.Value) error {
 	m := &ihttpMod{r: r}
+	m.frUTCDate = r.FrameSite("utcDate", "node:internal/http", 18, 18)
+	m.frToUTC = r.FrameSite("cache", "node:internal/http", 24, 16)
+	m.frMillis = r.FrameSite("cache", "node:internal/http", 25, 40)
+	m.frTimeout = r.FrameSite("cache", "node:internal/http", 25, 3)
 	timers, err := builtin.Require(r, "internal/timers")
 	if err != nil {
 		return err
@@ -138,30 +144,52 @@ func loadIHTTP(r *js.Runtime, module js.Value) error {
 	return module.Set("exports", exports)
 }
 
+// cached is the Date header's value while the cache holds one.
+func (m *ihttpMod) cached() (js.Value, bool) { return m.cache, m.cache.ToBoolean() }
+
 // utcDate is node's utcDate(): the Date header's value, made once a second.
 func (m *ihttpMod) utcDate() (js.Value, error) {
-	if m.cache.Runtime() != nil {
+	if m.cache.ToBoolean() {
 		return m.cache, nil
 	}
+	err := m.r.InFrame(m.frUTCDate, js.Value{}, func() error {
+		return m.r.InFrame(m.frToUTC, js.Value{}, m.fill)
+	})
+	return m.cache, err
+}
+
+// fill is node's cache(): the value, and the timer that drops it when the second ends.
+func (m *ihttpMod) fill() error {
 	d, err := m.r.New(m.dateCtor)
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
-	s, err := invoke(m.r, d, m.toUTCString)
+	s, err := m.callOn(d, m.toUTCString, "d.toUTCString")
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
 	m.cache = s.Keep()
-	ms, err := invoke(m.r, d, m.getMillis)
+	m.r.MoveFrame(m.frMillis)
+	ms, err := m.callOn(d, m.getMillis, "d.getMilliseconds")
 	if err != nil {
-		return js.Value{}, err
+		return err
 	}
 	n, err := ms.ToNumber()
 	if err != nil {
+		return err
+	}
+	m.r.MoveFrame(m.frTimeout)
+	_, err = m.setUnrefTimeout.Call(js.Value{}, m.resetCache, m.r.Number(1000-n))
+	return err
+}
+
+// callOn is d.k(), name the call's text in the TypeError for a d.k that is not a function.
+func (m *ihttpMod) callOn(d js.Value, k js.PropKey, name string) (js.Value, error) {
+	f, err := d.GetProp(k)
+	if err != nil {
 		return js.Value{}, err
 	}
-	_, err = m.setUnrefTimeout.Call(js.Value{}, m.resetCache, m.r.Number(1000-n))
-	return m.cache, err
+	return callMethod(m.r, f, d, name)
 }
 
 func (m *ihttpMod) utcDateJS(js.FunctionCall) (js.Value, error) { return m.utcDate() }

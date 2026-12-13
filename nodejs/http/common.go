@@ -30,7 +30,7 @@ type commonMod struct {
 // commonSites are the calls of _http_common's functions that may run JavaScript, at node's
 // positions, so that stack traces under them show node's frames.
 type commonSites struct {
-	newMessage, addLines, onIncoming, push, trailers, end, readStart js.FrameSite
+	newMessage, addLines, onIncoming, push, trailers, end, readStart, free js.FrameSite
 }
 
 type commonKeys struct {
@@ -155,7 +155,7 @@ func (c *commonMod) lookups() error {
 		newMessage: site("parserOnHeadersComplete", 91, 38), addLines: site("parserOnHeadersComplete", 106, 12),
 		onIncoming: site("parserOnHeadersComplete", 117, 17), push: site("parserOnBody", 129, 24),
 		trailers: site("parserOnMessageComplete", 144, 14), end: site("parserOnMessageComplete", 150, 12),
-		readStart: site("parserOnMessageComplete", 154, 3),
+		readStart: site("parserOnMessageComplete", 154, 3), free: site("freeParser", 186, 17),
 	}
 	return c.functions()
 }
@@ -340,7 +340,11 @@ func (c *commonMod) freeParserJS(call js.FunctionCall) (js.Value, error) {
 		if _, err := invoke(c.r, parser, c.k.remove); err != nil {
 			return js.Value{}, err
 		}
-		freed, err := c.fl.free.Invoke(c.parsers, parser)
+		var freed js.Value
+		err = c.r.InFrame(c.sites.free, js.Value{}, func() (err error) {
+			freed, err = c.fl.free.Invoke(c.parsers, parser)
+			return err
+		})
 		if err != nil {
 			return js.Value{}, err
 		}

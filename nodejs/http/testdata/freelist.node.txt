@@ -1,0 +1,52 @@
+FreeList 3 function length,name,prototype constructor,alloc,free true
+alloc alloc 0 true false true undefined
+free free 1 true false true undefined
+call TypeError Class constructor FreeList cannot be invoked without 'new' | 
+new alloc TypeError FreeList.prototype.alloc is not a constructor | 
+FreeList {
+  name: 'parsers',
+  ctor: [Function: parsersCb],
+  max: 1000,
+  list: []
+} name,ctor,max,list parsersCb true
+FreeList { name: undefined, ctor: undefined, max: undefined, list: [] } FreeList { name: 'n', ctor: null, max: 3, list: [] }
+FreeList { name: 'test', ctor: [Function: u_ctor], max: 2, list: [] } name,ctor,max,list
+alloc ctor 1+2 true
+free true true false x,y
+alloc pooled y x 0 q
+FreeList { name: 'test', ctor: [Function: u_ctor], max: 2, list: [] }
+sub set name s new FreeList (node:internal/freelist:9:15) | new u_Sub
+sub u_Sub { ctor: [Function: Object], max: 1, list: [] } ctor,max,list true
+alloc null TypeError Cannot read properties of null (reading 'list') | alloc (node:internal/freelist:16:17)
+alloc undefined TypeError Cannot read properties of undefined (reading 'list') | alloc (node:internal/freelist:16:17)
+alloc number TypeError Cannot read properties of undefined (reading 'length') | Number.alloc (node:internal/freelist:16:22)
+alloc no list TypeError Cannot read properties of undefined (reading 'length') | Object.alloc (node:internal/freelist:16:22)
+alloc pop not fn TypeError this.list.pop is not a function | Object.alloc (node:internal/freelist:17:17)
+alloc pop throws Error pop | Object.u_pop [as pop] | Object.alloc (node:internal/freelist:17:17)
+alloc ctor number TypeError Function.prototype.apply was called on 5, which is a number and not a function | FreeList.alloc (node:internal/freelist:18:7)
+alloc ctor class TypeError Class constructor u_K cannot be invoked without 'new' | FreeList.alloc (node:internal/freelist:18:7)
+alloc ctor throws Error boom | FreeList.u_throw [as ctor] | FreeList.alloc (node:internal/freelist:18:7)
+free null TypeError Cannot read properties of null (reading 'list') | free (node:internal/freelist:22:14)
+free no list TypeError Cannot read properties of undefined (reading 'length') | Object.free (node:internal/freelist:22:19)
+free push not fn TypeError this.list.push is not a function | Object.free (node:internal/freelist:23:17)
+free push throws Error push | Object.u_push [as push] | Object.free (node:internal/freelist:23:17)
+free full ok false
+free strings ok true
+spy alloc popped
+spy alloc empty made
+spy free true
+alloc list Object.alloc (node:internal/freelist:16:17)
+alloc valueOf Object.alloc (node:internal/freelist:16:29)
+alloc list Object.alloc (node:internal/freelist:17:12)
+alloc pop Object.alloc (node:internal/freelist:17:17)
+alloc empty list Object.alloc (node:internal/freelist:16:17)
+alloc empty ctor Object.alloc (node:internal/freelist:18:25)
+free list Object.free (node:internal/freelist:22:14)
+free max Object.free (node:internal/freelist:22:33)
+free valueOf Object.free (node:internal/freelist:22:26)
+free list Object.free (node:internal/freelist:23:12)
+free push v Object.free (node:internal/freelist:23:17)
+pool ctor 0 FreeList.u_pool [as ctor] | FreeList.alloc (node:internal/freelist:18:7) | connectionListenerInternal (node:_http_server:680:26) | Server.connectionListener (node:_http_server:661:3)
+pool ctor 0 FreeList.u_pool [as ctor] | FreeList.alloc (node:internal/freelist:18:7) | tickOnSocket (node:_http_client:822:26) | onSocketNT (node:_http_client:920:5)
+pool push FreeList.free (node:internal/freelist:23:17) | freeParser (node:_http_common:186:17) | Socket.socketOnData (node:_http_client:616:5)
+pool push FreeList.free (node:internal/freelist:23:17) | freeParser (node:_http_common:186:17) | socketOnClose (node:_http_server:802:3)

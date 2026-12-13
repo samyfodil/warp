@@ -517,9 +517,14 @@ func (m *outgoingMod) storeHeader(this, firstLine, headers js.Value) error {
 		return err
 	}
 	if sendDate.ToBoolean() && !st.date {
-		d, err := m.ih.utcDate()
-		if err != nil {
-			return err
+		d, ok := m.ih.cached()
+		if !ok {
+			if err := m.in(oStoreDate, this, func() (err error) {
+				d, err = m.ih.utcDate()
+				return err
+			}); err != nil {
+				return err
+			}
 		}
 		st.buf = append(st.buf, "Date: "...)
 		if st.buf, err = m.appendPlus(st.buf, d); err != nil {

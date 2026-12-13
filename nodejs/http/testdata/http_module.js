@@ -2,6 +2,7 @@
 // METHODS, maxHeaderSize and globalAgent, and the frames http.js's own functions leave in the errors
 // and callbacks that pass through them.
 const http = require('http');
+const util = require('util');
 const { Agent } = http;
 
 process.noDeprecation = true;
@@ -61,6 +62,43 @@ err('parsers ok', () => http.setMaxIdleHTTPParsers(2000));
 const parsers = require('_http_common').parsers;
 print(parsers.max, parsers.name, Object.keys(parsers).join(), typeof parsers.alloc, parsers.constructor.name);
 http.setMaxIdleHTTPParsers(1000);
+
+const trace = () => new Error().stack.split('\n').slice(1).filter(keep).map(where).join(' | ');
+Object.defineProperty(parsers, 'max', {
+  configurable: true, enumerable: true, get() { return 1000; },
+  set(v) { print('parsers.max set', v, trace()); },
+});
+http.setMaxIdleHTTPParsers(7);
+Object.defineProperty(parsers, 'max', { value: 1000, writable: true, enumerable: true, configurable: true });
+const agentMod = require('_http_agent');
+const global = agentMod.globalAgent;
+Object.defineProperty(agentMod, 'globalAgent', {
+  configurable: true, enumerable: true,
+  get() { print('globalAgent get', trace()); return global; },
+  set(v) { print('globalAgent set', v, trace()); },
+});
+print(http.globalAgent === global);
+http.globalAgent = 'x';
+Object.defineProperty(agentMod, 'globalAgent', { value: global, writable: true, enumerable: true, configurable: true });
+print(Object.keys(parsers).join(), Object.keys(agentMod).join(), http.globalAgent === global);
+err('new createServer', () => new http.createServer({ keepAliveTimeout: 'x' }));
+print(new http.createServer() instanceof http.Server);
+print(util.inspect(http, { depth: 0 }));
+
+// The Date header's cache (internal/http's utcDate and cache), made for the first response.
+const dateFrames = () => new Error().stack.split('\n').slice(1)
+  .filter((l) => l.includes('node:internal/http:') || l.includes('node:_http_outgoing:')).map(where).join(' | ');
+const { toUTCString, getMilliseconds } = Date.prototype;
+Date.prototype.toUTCString = function() {
+  print('toUTCString', dateFrames());
+  Date.prototype.toUTCString = toUTCString;
+  return toUTCString.call(this);
+};
+Date.prototype.getMilliseconds = function() {
+  print('getMilliseconds', dateFrames());
+  Date.prototype.getMilliseconds = getMilliseconds;
+  return getMilliseconds.call(this);
+};
 
 const server = http.createServer((req, res) => {
   res.end('ok');
