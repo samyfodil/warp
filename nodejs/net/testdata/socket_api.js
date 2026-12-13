@@ -133,14 +133,17 @@ async function main() {
   await tick();
 
   // end() while connecting (the final waits for 'connect'), and destroySoon.
+  // Each waits for the server's end of its connection too: the client's events can come before the
+  // server accepts, when _connections is still 0.
   const e = net.connect(port, '127.0.0.1');
+  const accepted = once(server, 'connection');
   e.end('quick');
   print('quick end', e.readyState, e.pending, e.writableEnded);
-  await once(e, 'close');
+  await Promise.all([once(e, 'close'), accepted]);
   await wait(() => server._connections === 0);
   flush('quick');
   const g = net.connect(port, '127.0.0.1');
-  await once(g, 'connect');
+  await Promise.all([once(g, 'connect'), once(server, 'connection')]);
   g.write('soon');
   g.destroySoon();
   print('destroySoon', g.readyState, g.writable, g.destroyed);
@@ -159,7 +162,7 @@ async function main() {
 
   // destroy(err) and destroy() on an open socket.
   const i = net.connect(port, '127.0.0.1');
-  await once(i, 'connect');
+  await Promise.all([once(i, 'connect'), once(server, 'connection')]);
   i.on('error', (x) => print('destroy error', x.message));
   i.destroy(new Error('boom'));
   print('destroyed', i.destroyed, i.readyState, i._handle === null, i.connecting);

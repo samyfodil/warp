@@ -81,6 +81,12 @@ async function main() {
   const srv = net.createServer((c) => c.end());
   await listen(srv, 0, '127.0.0.1');
   PORT = srv.address().port;
+  // A port no one listens on, for connects that are refused.
+  const closed = net.createServer();
+  await listen(closed, 0, '127.0.0.1');
+  const closedPort = closed.address().port;
+  closed.close();
+  await once(closed, 'close');
 
   await run('ip', { host: '127.0.0.1' });
   await run('lookup ok', { host: 'h1', lookup: lookup(null, '127.0.0.1', 4), autoSelectFamily: false });
@@ -93,9 +99,9 @@ async function main() {
   await run('auto one', { host: 'h5', autoSelectFamily: true,
     lookup: lookup(null, [{ address: '127.0.0.1', family: 4 }, { address: '127.0.0.1', family: 4 }]) });
   await run('auto two', { host: 'h6', autoSelectFamily: true,
-    lookup: lookup(null, [{ address: '127.0.0.2', family: 4 }, { address: '127.0.0.1', family: 4 }]) });
-  await run('auto all fail', { host: 'h7', autoSelectFamily: true,
-    lookup: lookup(null, [{ address: '127.0.0.2', family: 4 }, { address: '127.0.0.3', family: 4 }]) });
+    lookup: lookup(null, [{ address: '::1', family: 6 }, { address: '127.0.0.1', family: 4 }]) });
+  await run('auto all fail', { host: 'h7', port: closedPort, autoSelectFamily: true,
+    lookup: lookup(null, [{ address: '127.0.0.1', family: 4 }, { address: '::1', family: 6 }]) });
   await run('auto err', { host: 'h8', autoSelectFamily: true, lookup: lookup(new Error('multi')) });
   await run('auto invalid', { host: 'h9', autoSelectFamily: true,
     lookup: lookup(null, [{ address: 'x', family: 4 }, { address: 'y', family: 4 }]) });
@@ -110,11 +116,6 @@ async function main() {
   await run('local port', { host: '127.0.0.1', localPort: busy.address().port });
   busy.close();
 
-  const closed = net.createServer();
-  await listen(closed, 0, '127.0.0.1');
-  const closedPort = closed.address().port;
-  closed.close();
-  await once(closed, 'close');
   {
     const s = net.connect(closedPort, '127.0.0.1');
     events(s, 'refused');

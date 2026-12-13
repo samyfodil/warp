@@ -447,6 +447,9 @@ func (t *conn) dial(r *js.Runtime, req js.Value, family int, sa hostos.Sockaddr,
 		t.Handle.Post(func(*js.Runtime) error { return t.finishConnect() })
 		return r.ToValue(0)
 	}
+	if t.kind == kindTCP {
+		fastLoopbackFail(t.net, t.Fd(), sa)
+	}
 	if armBeforeConnect {
 		if err := t.Arm(); err != nil {
 			t.connecting = nil
@@ -524,7 +527,12 @@ func (t *conn) finishConnect() error {
 	return t.Loop.EmitDestroy(cr.wrap.ID)
 }
 
+// sockName is uv_tcp_getsockname or uv_tcp_getpeername, which report a bind's delayed error first:
+// node's checkBindError takes it for the bind's (a Windows socket whose bind failed has no name).
 func (t *conn) sockName(r *js.Runtime, out js.Value, get func(int) (hostos.Sockaddr, error)) (js.Value, error) {
+	if t.delayedErr != 0 {
+		return r.ToValue(t.delayedErr)
+	}
 	if t.Fd() < 0 {
 		return r.ToValue(streambase.UVErr("EBADF"))
 	}

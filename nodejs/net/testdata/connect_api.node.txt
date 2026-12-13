@@ -61,22 +61,22 @@ auto one connect
 auto one ready 
 auto one end undefined false false 127.0.0.1 
 lookup called h6 {"hints":"ADDRCONFIG","all":true} function
-auto two lookup null 127.0.0.2 4 h6
+auto two lookup null ::1 6 h6
 auto two lookup null 127.0.0.1 4 h6
-auto two connectionAttempt 127.0.0.2 PORT 4
-auto two connectionAttemptFailed 127.0.0.2 PORT 4 Error ECONNREFUSED connect 127.0.0.2 number connect ECONNREFUSED 127.0.0.2:PORT
+auto two connectionAttempt ::1 PORT 6
+auto two connectionAttemptFailed ::1 PORT 6 Error ECONNREFUSED connect ::1 number connect ECONNREFUSED ::1:PORT
 auto two connectionAttempt 127.0.0.1 PORT 4
 auto two connect 
 auto two ready 
-auto two end undefined false false 127.0.0.1 127.0.0.2:PORT,127.0.0.1:PORT
+auto two end undefined false false 127.0.0.1 ::1:PORT,127.0.0.1:PORT
 lookup called h7 {"hints":"ADDRCONFIG","all":true} function
-auto all fail lookup null 127.0.0.2 4 h7
-auto all fail lookup null 127.0.0.3 4 h7
-auto all fail connectionAttempt 127.0.0.2 PORT 4
-auto all fail connectionAttemptFailed 127.0.0.2 PORT 4 Error ECONNREFUSED connect 127.0.0.2 number connect ECONNREFUSED 127.0.0.2:PORT
-auto all fail connectionAttempt 127.0.0.3 PORT 4
-auto all fail connectionAttemptFailed 127.0.0.3 PORT 4 Error ECONNREFUSED connect 127.0.0.3 number connect ECONNREFUSED 127.0.0.3:PORT
-auto all fail end AggregateError ECONNREFUSED undefined undefined undefined  false true  127.0.0.2:PORT,127.0.0.3:PORT
+auto all fail lookup null 127.0.0.1 4 h7
+auto all fail lookup null ::1 6 h7
+auto all fail connectionAttempt 127.0.0.1 PORT 4
+auto all fail connectionAttemptFailed 127.0.0.1 PORT 4 Error ECONNREFUSED connect 127.0.0.1 number connect ECONNREFUSED 127.0.0.1:PORT
+auto all fail connectionAttempt ::1 PORT 6
+auto all fail connectionAttemptFailed ::1 PORT 6 Error ECONNREFUSED connect ::1 number connect ECONNREFUSED ::1:PORT
+auto all fail end AggregateError ECONNREFUSED undefined undefined undefined  false true  127.0.0.1:PORT,::1:PORT
 lookup called h8 {"hints":"ADDRCONFIG","all":true} function
 auto err lookup Error undefined undefined undefined undefined multi undefined undefined h8
 auto err end Error undefined undefined undefined undefined multi false true  

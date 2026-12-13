@@ -77,17 +77,22 @@ async function main() {
     [{ port: 0, host: '127.0.0.1', ipv6Only: false }]]) {
     const t = new net.Server();
     await listen(t, ...a);
-    print('form', JSON.stringify(a), addr(t));
+    // localhost is 127.0.0.1 or ::1, as the host's resolver orders them.
+    const at = addr(t);
+    print('form', JSON.stringify(a), a[0].host === 'localhost' ? at.replace(/^(127\.0\.0\.1 IPv4|::1 IPv6) /, 'loopback ') : at);
     await close(t);
   }
-  const pipe = path.join(TMP, 'srv.sock');
+  // On Windows a pipe is a named pipe, its name no file.
+  const win = process.platform === 'win32';
+  const pipeName = (n) => win ? path.join('\\\\?\\pipe', TMP, n) : path.join(TMP, n);
+  const pipe = pipeName('srv.sock');
   const u = new net.Server();
   await listen(u, pipe);
   print('pipe', addr(u) === pipe, u._pipeName === pipe, u._connectionKey === `-1:${pipe}:-1`);
   await close(u);
   const v = new net.Server();
-  await listen(v, { path: path.join(TMP, 'srv2.sock'), readableAll: true, writableAll: true });
-  print('pipe modes', (fs.statSync(path.join(TMP, 'srv2.sock')).mode & 0o777).toString(8));
+  await listen(v, { path: pipeName('srv2.sock'), readableAll: true, writableAll: true });
+  print('pipe modes', win ? '-' : (fs.statSync(pipeName('srv2.sock')).mode & 0o777).toString(8));
   await close(v);
   for (const a of [[-1], [65536], [{}], [{ host: 'h' }], [{ port: true }], [{ port: {} }],
     [{ path: '\0abstract', readableAll: true }], [{ path: 1 }]]) {

@@ -3,6 +3,8 @@
 package net
 
 import (
+	"io/fs"
+
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 )
@@ -28,6 +30,22 @@ func (t *conn) listenPipe(backlog int) error {
 func (t *conn) acceptFd() (int, error) {
 	fd, _, err := t.net.Accept(t.Fd(), false)
 	return fd, err
+}
+
+// chmodPipe makes the bound path readable and/or writable by everyone.
+func (t *conn) chmodPipe(host *hostos.Host, readable, writable bool) error {
+	fi, err := host.FS.Stat(t.pipeName)
+	if err != nil {
+		return err
+	}
+	perm := fi.Mode().Perm()
+	if readable {
+		perm |= 0o444
+	}
+	if writable {
+		perm |= 0o222
+	}
+	return host.FS.Chmod(t.pipeName, fi.Mode()&^fs.ModePerm|perm)
 }
 
 // connectPipe connects at once only on Windows.

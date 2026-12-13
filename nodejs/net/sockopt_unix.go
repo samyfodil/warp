@@ -94,3 +94,6 @@ func setNonblock(r *js.Runtime, fd int) error {
 
 // unspecAddr is the address uv__udp_disconnect connects to: AF_UNSPEC.
 func unspecAddr() hostos.Sockaddr { return &hostos.SockaddrRaw{Family: afUnspec} }
+
+// fastLoopbackFail: a refused loopback connect fails at once here.
+func fastLoopbackFail(hostos.Net, int, hostos.Sockaddr) {}

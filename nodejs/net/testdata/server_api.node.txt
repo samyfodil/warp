@@ -34,7 +34,7 @@ port host true 127.0.0.1 IPv4 number 4:127.0.0.1:PORT object true
 again Error ERR_SERVER_ALREADY_LISTEN Listen method has been called more than once without closing.
 closed false null null
 form [{"port":0,"host":"127.0.0.1"}] 127.0.0.1 IPv4 number
-form [{"port":0,"host":"localhost"}] 127.0.0.1 IPv4 number
+form [{"port":0,"host":"localhost"}] loopback number
 form ["0","127.0.0.1",5] 127.0.0.1 IPv4 number
 form [0,"127.0.0.1",5] 127.0.0.1 IPv4 number
 form [{"port":0,"host":"127.0.0.1","backlog":3,"exclusive":true}] 127.0.0.1 IPv4 number

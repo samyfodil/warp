@@ -21,6 +21,15 @@ func (t *conn) pipeStreams() (hostos.PipeStreams, error) {
 	return ps, nil
 }
 
+// chmodPipe lets everyone read and/or write the pipe: its name is no file to chmod.
+func (t *conn) chmodPipe(_ *hostos.Host, readable, writable bool) error {
+	ps, err := t.pipeStreams()
+	if err != nil {
+		return err
+	}
+	return ps.PipeChmod(t.Fd(), readable, writable)
+}
+
 func (t *conn) bindPipe(name string) error {
 	ps, err := t.pipeStreams()
 	if err != nil {

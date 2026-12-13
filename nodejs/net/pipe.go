@@ -1,8 +1,6 @@
 package net
 
 import (
-	"io/fs"
-
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
 	nerrors "github.com/samyfodil/warp/nodejs/errors"
@@ -118,7 +116,7 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 		"connect": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			return t.dial(r, call.Argument(0), afUnix, &hostos.SockaddrUnix{Name: call.Argument(1).String()}, "PIPECONNECTWRAP")
 		}),
-		// fchmod is uv_pipe_chmod: the bound path made readable and/or writable by everyone.
+		// fchmod is uv_pipe_chmod: the pipe made readable and/or writable by everyone.
 		"fchmod": method(func(t *conn, call js.FunctionCall) (js.Value, error) {
 			mode, err := call.Argument(0).ToInteger()
 			if err != nil {
@@ -127,18 +125,7 @@ func pipeBinding(r *js.Runtime) (js.Value, error) {
 			if t.pipeName == "" || mode&^(uvReadable|uvWritable) != 0 || mode == 0 {
 				return r.ToValue(streambase.UVErr("EINVAL"))
 			}
-			fi, err := host.FS.Stat(t.pipeName)
-			if err != nil {
-				return r.ToValue(streambase.UVCode(err))
-			}
-			perm := fi.Mode().Perm()
-			if mode&uvReadable != 0 {
-				perm |= 0o444
-			}
-			if mode&uvWritable != 0 {
-				perm |= 0o222
-			}
-			return r.ToValue(errCode(host.FS.Chmod(t.pipeName, fi.Mode()&^fs.ModePerm|perm)))
+			return r.ToValue(errCode(t.chmodPipe(host, mode&uvReadable != 0, mode&uvWritable != 0)))
 		}),
 	}
 	for name, f := range fns {

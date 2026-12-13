@@ -184,3 +184,30 @@ func setSourceMembership6(n hostos.Net, fd int, group, source [16]byte, index in
 	}
 	return n.Setsockopt(fd, windows.IPPROTO_IPV6, opt, b, 0)
 }
+
+// sioTCPInitialRTO is SIO_TCP_INITIAL_RTO, _WSAIOW(IOC_VENDOR, 17).
+const sioTCPInitialRTO = 0x98000011
+
+// fastLoopbackFail is libuv's SIO_TCP_INITIAL_RTO on a TCP connect to a loopback address, as Go's
+// dialer sets it too: no SYN retransmission, so a refused port fails at once, not after two
+// seconds. Its TCP_INITIAL_RTO_PARAMETERS: the default round trip (0xffff), and
+// TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS (0xfe). A failure is ignored, as libuv ignores it.
+func fastLoopbackFail(n hostos.Net, fd int, sa hostos.Sockaddr) {
+	ws, ok := n.(hostos.WinSockets)
+	if !ok {
+		return
+	}
+	switch a := sa.(type) {
+	case *hostos.SockaddrInet4:
+		if a.Addr[0] != 127 {
+			return
+		}
+	case *hostos.SockaddrInet6:
+		if a.Addr != [16]byte{15: 1} {
+			return
+		}
+	default:
+		return
+	}
+	ws.SocketIoctl(fd, sioTCPInitialRTO, []byte{0xff, 0xff, 0xfe, 0})
+}
