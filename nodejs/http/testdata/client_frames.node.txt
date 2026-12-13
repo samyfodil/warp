@@ -1,0 +1,59 @@
+agent TypeError ERR_INVALID_ARG_TYPE The "options.agent" property must be one of Agent-like Object, undefined, or false. Received an instance of Object | at new ClientRequest (node:_http_client:170:11) | user | user | user | user
+path TypeError ERR_UNESCAPED_CHARACTERS Request path contains unescaped characters | at new ClientRequest (node:_http_client:185:13) | user | user | user | user
+protocol TypeError ERR_INVALID_PROTOCOL Protocol "https:" not supported. Expected "http:" | at new ClientRequest (node:_http_client:190:11) | user | user | user | user
+method type TypeError ERR_INVALID_ARG_TYPE The "options.method" property must be of type string. Received type number (1) | at new ClientRequest (node:_http_client:223:11) | user | user | user | user
+method token TypeError ERR_INVALID_HTTP_TOKEN Method must be a valid HTTP token ["GE T"] | at new ClientRequest (node:_http_client:228:13) | user | user | user | user
+hostname TypeError ERR_INVALID_ARG_TYPE The "options.hostname" property must be of type string or one of undefined or null. Received type number (1) | at validateHost (node:_http_client:123:11) | at new ClientRequest (node:_http_client:199:41) | user | user | user
+host TypeError ERR_INVALID_ARG_TYPE The "options.host" property must be of type string or one of undefined or null. Received an instance of Object | at validateHost (node:_http_client:123:11) | at new ClientRequest (node:_http_client:200:41) | user | user | user
+maxHeaderSize RangeError ERR_OUT_OF_RANGE The value of "maxHeaderSize" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at new ClientRequest (node:_http_client:237:5) | user | user | user | user
+insecureHTTPParser TypeError ERR_INVALID_ARG_TYPE The "options.insecureHTTPParser" property must be of type boolean. Received type number (1) | at new ClientRequest (node:_http_client:242:5) | user | user | user | user
+joinDuplicateHeaders TypeError ERR_INVALID_ARG_TYPE The "options.joinDuplicateHeaders" property must be of type boolean. Received type string ('x') | at new ClientRequest (node:_http_client:248:5) | user | user | user | user
+timeout TypeError ERR_INVALID_ARG_TYPE The "timeout" argument must be of type number. Received type string ('x') | user | at new ClientRequest (node:_http_client:213:20) | user | user | user
+url TypeError ERR_INVALID_URL Invalid URL | user | at new ClientRequest (node:_http_client:142:30) | user | user | user
+header name TypeError ERR_INVALID_HTTP_TOKEN Header name must be a valid HTTP token ["bad name"] | at ClientRequest.setHeader (node:_http_outgoing:701:3) | at new ClientRequest (node:_http_client:302:14) | user | user | user
+header value TypeError ERR_HTTP_INVALID_HEADER_VALUE Invalid value "undefined" for header "x" | at ClientRequest.setHeader (node:_http_outgoing:702:3) | at new ClientRequest (node:_http_client:302:14) | user | user | user
+timeout getter at new ClientRequest (node:_http_client:156:15)
+options getter ok [object Object]
+expect ok 79
+implicit Error ERR_HTTP_HEADERS_SENT Cannot render headers after they are sent to the client | at ClientRequest._implicitHeader (node:_http_client:420:11) | user | user | user | user
+addRequest at new ClientRequest (node:_http_client:347:16)
+agent addRequest Error undefined stop | user | at new ClientRequest (node:_http_client:347:16) | user | user | user
+createConnection at new ClientRequest (node:_http_client:371:32)
+createConnection ok [object Object]
+createConnection error thrown at ClientRequest.emit (node:events:519:35) | at emitErrorEvent (node:_http_client:104:11) | at node:_http_client:364:34
+socket listener at Object.onceWrapper (node:events:622:26) | at ClientRequest.emit (node:events:507:28) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+timeout at ClientRequest.emit (node:events:507:28) | at Socket.emitRequestTimeout (node:_http_client:863:9) | at Object.onceWrapper (node:events:621:28) | at Socket.emit (node:events:507:28)
+socket at ClientRequest.emit (node:events:507:28) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+finish at ClientRequest.emit (node:events:507:28) | at onFinish (node:_http_outgoing:1081:10)
+response at ClientRequest.emit (node:events:507:28) | at HTTPParser.parserOnIncomingClient [as onIncoming] (node:_http_client:716:27) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17) | at Socket.socketOnData (node:_http_client:558:22) | at Socket.emit (node:events:507:28)
+data at IncomingMessage.emit (node:events:507:28)
+end at IncomingMessage.emit (node:events:519:35)
+close at ClientRequest.emit (node:events:507:28) | at Socket.socketCloseListener (node:_http_client:481:9) | at Socket.emit (node:events:519:35)
+socket at ClientRequest.emit (node:events:507:28) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+finish at ClientRequest.emit (node:events:507:28) | at onFinish (node:_http_outgoing:1081:10)
+information at ClientRequest.emit (node:events:507:28) | at HTTPParser.parserOnIncomingClient [as onIncoming] (node:_http_client:662:9) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+close at ClientRequest.emit (node:events:507:28) | at Socket.socketCloseListener (node:_http_client:481:9) | at Socket.emit (node:events:519:35)
+socket at ClientRequest.emit (node:events:507:28) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+finish at ClientRequest.emit (node:events:507:28) | at onFinish (node:_http_outgoing:1081:10)
+error socket hang up at ClientRequest.emit (node:events:507:28) | at emitErrorEvent (node:_http_client:104:11) | at Socket.socketOnEnd (node:_http_client:542:5)
+close at ClientRequest.emit (node:events:507:28) | at Socket.socketCloseListener (node:_http_client:494:9) | at Socket.emit (node:events:519:35)
+socket at ClientRequest.emit (node:events:519:35) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+finish at ClientRequest.emit (node:events:507:28) | at onFinish (node:_http_outgoing:1081:10)
+socket setTimeout 10 at setSocketTimeout (node:_http_client:977:10) | at ClientRequest.setTimeout (node:_http_client:963:5)
+timeout listener at Socket.emit (node:events:519:35)
+error socket hang up at ClientRequest.emit (node:events:507:28) | at emitErrorEvent (node:_http_client:104:11) | at Socket.socketCloseListener (node:_http_client:491:7)
+close at ClientRequest.emit (node:events:507:28) | at Socket.socketCloseListener (node:_http_client:494:9) | at Socket.emit (node:events:519:35)
+socket at ClientRequest.emit (node:events:519:35) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+finish at ClientRequest.emit (node:events:507:28) | at onFinish (node:_http_outgoing:1081:10)
+removeListener close at responseKeepAlive (node:_http_client:739:10) | at IncomingMessage.responseOnEnd (node:_http_client:792:5) | at IncomingMessage.emit (node:events:519:35)
+keepalive end at IncomingMessage.emit (node:events:519:35)
+close at ClientRequest.emit (node:events:507:28) | at emitFreeNT (node:_http_client:815:7)
+socket at ClientRequest.emit (node:events:519:35) | at tickOnSocket (node:_http_client:857:7) | at onSocketNT (node:_http_client:920:5)
+finish at ClientRequest.emit (node:events:507:28) | at onFinish (node:_http_outgoing:1081:10)
+removeListener close at responseKeepAlive (node:_http_client:739:10) | at IncomingMessage.responseOnEnd (node:_http_client:792:5) | at IncomingMessage.emit (node:events:519:35)
+keepalive end at IncomingMessage.emit (node:events:519:35)
+close at ClientRequest.emit (node:events:507:28) | at emitFreeNT (node:_http_client:815:7)
+upgrade at ClientRequest.emit (node:events:507:28) | at Socket.socketOnData (node:_http_client:598:11) | at Socket.emit (node:events:507:28)
+upgrade close at ClientRequest.emit (node:events:507:28) | at Socket.socketOnData (node:_http_client:601:11) | at Socket.emit (node:events:507:28)
+methods true,true,false,true
+done
