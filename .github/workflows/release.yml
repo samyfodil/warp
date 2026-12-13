@@ -2,13 +2,20 @@ name: Release
 
 # A tag v* builds warp for every JIT target, runs each binary on its own OS and arch, and drafts
 # a GitHub release with the archives and their checksums; publishing the draft is done by hand.
-# Pull requests run the same build and run, without the release. warp is pure Go
+# Pull requests run the same build and run, without the release. A manual run names a tag already
+# pushed and does what its push would, from the tag's source with this workflow: a tag stays where
+# it was pushed, as Go's checksum database fixes a version's contents. warp is pure Go
 # (CGO_ENABLED=0), so one Linux runner cross-compiles every archive.
 
 on:
   push:
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing v* tag to build and draft a release for"
+        required: true
 
 permissions:
   contents: read
@@ -19,6 +26,7 @@ concurrency:
 
 env:
   GO_VERSION: "1.27.x"
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
 defaults:
   run:
@@ -38,6 +46,8 @@ jobs:
       CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -46,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           version=${GITHUB_SHA::12}
-          [ "$GITHUB_REF_TYPE" = tag ] && version=$GITHUB_REF_NAME
+          [ -n "$TAG" ] && version=$TAG
           ext=""; [ "$GOOS" = windows ] && ext=.exe
           name="warp-${version}-${GOOS}-${GOARCH}"
           out="$PWD/dist/$name"
@@ -85,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           a=$(ls warp-*)
-          case $a in *.zip) unzip -q "$a" ;; *) tar xzf "$a" ;; esac
+          case $a in *.zip) powershell -NoProfile -Command "Expand-Archive -LiteralPath '$a' -DestinationPath ." ;; *) tar xzf "$a" ;; esac
           w=$(ls -d warp-*/)warp
           [ "${{ matrix.goos }}" = windows ] && w=$w.exe
           js=$("$w" -e '[1, 2, 3].map(x => x * 2).join(",")' | tr -d '\r')
@@ -94,7 +104,7 @@ jobs:
           [ "$js" = "2,4,6" ] && [ "$py" = '{"total": 45}' ]
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || inputs.tag
     needs: run
     runs-on: ubuntu-latest
     permissions:
@@ -110,4 +120,4 @@ jobs:
       - name: draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes --verify-tag
