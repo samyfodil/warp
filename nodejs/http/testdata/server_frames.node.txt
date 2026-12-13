@@ -1,0 +1,148 @@
+exports STATUS_CODES,Server,ServerResponse,setupConnectionsTracking,storeHTTPOptions,_connectionListener,kServerResponse,httpServerPreClose,kConnectionsCheckingInterval
+Server Server 2 constructor,close,closeAllConnections,closeIdleConnections,setTimeout
+ServerResponse ServerResponse 2 constructor,_finish,statusCode,statusMessage,assignSocket,detachSocket,writeContinue,writeProcessing,writeEarlyHints,_implicitHeader,writeHead,writeHeader
+close "" 0
+closeAllConnections "" 0
+closeIdleConnections "" 0
+setTimeout "setTimeout" 2
+_finish "_finish" 0
+assignSocket "assignSocket" 1
+detachSocket "detachSocket" 1
+writeContinue "writeContinue" 1
+writeProcessing "writeProcessing" 1
+writeEarlyHints "writeEarlyHints" 2
+_implicitHeader "_implicitHeader" 0
+writeHead "writeHead" 3
+writeHeader "writeHead" 3
+proto 200 undefined true true
+status codes 63 I'm a Teapot Bandwidth Limit Exceeded
+dispose function 
+server maxHeaderSize RangeError ERR_OUT_OF_RANGE The value of "maxHeaderSize" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at Server.storeHTTPOptions (node:_http_server:450:5) | at new Server (node:_http_server:547:20) | user | user
+server insecure TypeError ERR_INVALID_ARG_TYPE The "options.insecureHTTPParser" property must be of type boolean. Received type number (1) | at Server.storeHTTPOptions (node:_http_server:455:5) | at new Server (node:_http_server:547:20) | user | user
+server requestTimeout RangeError ERR_OUT_OF_RANGE The value of "requestTimeout" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at Server.storeHTTPOptions (node:_http_server:460:5) | at new Server (node:_http_server:547:20) | user | user
+server headersTimeout RangeError ERR_OUT_OF_RANGE The value of "headersTimeout" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at Server.storeHTTPOptions (node:_http_server:468:5) | at new Server (node:_http_server:547:20) | user | user
+server range RangeError ERR_OUT_OF_RANGE The value of "headersTimeout" is out of range. It must be <= requestTimeout. Received 10 | at Server.storeHTTPOptions (node:_http_server:475:11) | at new Server (node:_http_server:547:20) | user | user
+server keepAlive RangeError ERR_OUT_OF_RANGE The value of "keepAliveTimeout" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at Server.storeHTTPOptions (node:_http_server:480:5) | at new Server (node:_http_server:547:20) | user | user
+server interval RangeError ERR_OUT_OF_RANGE The value of "connectionsCheckingInterval" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at Server.storeHTTPOptions (node:_http_server:488:5) | at new Server (node:_http_server:547:20) | user | user
+server host TypeError ERR_INVALID_ARG_TYPE The "options.requireHostHeader" property must be of type boolean. Received type number (1) | at Server.storeHTTPOptions (node:_http_server:496:5) | at new Server (node:_http_server:547:20) | user | user
+server join TypeError ERR_INVALID_ARG_TYPE The "options.joinDuplicateHeaders" property must be of type boolean. Received type number (1) | at Server.storeHTTPOptions (node:_http_server:504:5) | at new Server (node:_http_server:547:20) | user | user
+server reject TypeError ERR_INVALID_ARG_TYPE The "options.rejectNonStandardBodyWrites" property must be of type boolean. Received type number (1) | at Server.storeHTTPOptions (node:_http_server:510:5) | at new Server (node:_http_server:547:20) | user | user
+server options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at new Server (node:_http_server:544:5) | user | user | user
+server own maxHeaderSize,insecureHTTPParser,requestTimeout,headersTimeout,keepAliveTimeout,connectionsCheckingInterval,requireHostHeader,joinDuplicateHeaders,rejectNonStandardBodyWrites,_events,_eventsCount,_maxListeners,_connections,_handle,_usingWorkers,_workers,_unref,_listeningId,allowHalfOpen,pauseOnConnect,noDelay,keepAlive,keepAliveInitialDelay,highWaterMark,httpAllowHalfOpen,timeout,maxHeadersCount,maxRequestsPerSocket
+server options 300000 60000 5000 30000 true false 0 null 0 false undefined undefined undefined
+server symbols Symbol(IncomingMessage),Symbol(ServerResponse),Symbol(shapeMode),Symbol(kCapture),Symbol(async_id_symbol),Symbol(kUniqueHeaders)
+createServer true true
+setTimeout true 5 0
+setTimeout cb 6 1
+close true
+closeAll undefined undefined
+response own _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue
+response symbols Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites)
+response fields true false false true 200 undefined true true
+HEAD false
+1.0 true false
+0.9 false false
+no req TypeError undefined Cannot read properties of undefined (reading 'method') | at new ServerResponse (node:_http_server:199:11) | user | user | user
+call ok 30
+writeHead code RangeError ERR_HTTP_INVALID_STATUS_CODE Invalid status code: 99 | at ServerResponse.writeHead (node:_http_server:358:11) | user | user | user
+writeHead code str RangeError ERR_HTTP_INVALID_STATUS_CODE Invalid status code: abc | at ServerResponse.writeHead (node:_http_server:358:11) | user | user | user
+writeHead big RangeError ERR_HTTP_INVALID_STATUS_CODE Invalid status code: 1000 | at ServerResponse.writeHead (node:_http_server:358:11) | user | user | user
+writeHead char TypeError ERR_INVALID_CHAR Invalid character in statusMessage | at ServerResponse.writeHead (node:_http_server:411:11) | user | user | user
+implicit Error ERR_METHOD_NOT_IMPLEMENTED The _implicitHeader() method is not implemented | at OutgoingMessage._implicitHeader (node:_http_outgoing:875:9) | user | user | user
+writeHead odd TypeError ERR_INVALID_ARG_VALUE The argument 'headers' is invalid. Received [ 'a' ] | at ServerResponse.writeHead (node:_http_server:378:15) | user | user | user
+writeHead args TypeError ERR_INVALID_ARG_VALUE The argument 'headers' is invalid. Received [ 'a', 'b', 'c' ] | at ServerResponse.writeHead (node:_http_server:378:15) | user | user | user
+writeHead ok ok 201 OK {"x-a":"1","x-b":"2"}
+writeHead array ok Custom HTTP/1.1 202 Custom|x-c: 3|x-d: 4|Date: D|Connection: keep-alive|Transfer-Encoding: chunked||
+writeHead status only ok Not Found HTTP/1.1 404 Not Found|Date: D|Connection: keep-alive|Transfer-Encoding: chunked||
+hasBody 100 false
+hasBody 102 false
+hasBody 204 false
+hasBody 304 false
+hasBody 199 false
+expect false
+writeHead weird ok HTTP/1.1 200 5
+writeEarlyHints object TypeError ERR_INVALID_ARG_TYPE The "hints" argument must be of type object. Received undefined | at ServerResponse.writeEarlyHints (node:_http_server:318:3) | user | user | user
+writeEarlyHints link TypeError ERR_INVALID_ARG_VALUE The argument 'hints' must be an array or string of format "</styles.css>; rel=preload; as=style". Received 5 | at ServerResponse.writeEarlyHints (node:_http_server:324:16) | user | user | user
+writeEarlyHints none ok undefined
+writeEarlyHints empty ok undefined
+assign no socket TypeError undefined Cannot read properties of undefined (reading '_httpMessage') | at ServerResponse.assignSocket (node:_http_server:289:14) | user | user | user
+detach no socket Error ERR_INTERNAL_ASSERTION This is caused by either a bug in Node.js or incorrect usage of Node.js internals. | user | user | at assert (node:internal/assert:11:11) | at ServerResponse.detachSocket (node:_http_server:300:3)
+listening 1
+connection at Server.emit (node:events:519:35)
+request at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1153:12) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+assign twice Error ERR_HTTP_SOCKET_ASSIGNED ServerResponse has an already assigned socket | at ServerResponse.assignSocket (node:_http_server:290:11) | user | user | user
+writeHead twice Error ERR_HTTP_HEADERS_SENT Cannot write headers after they are sent to the client | at ServerResponse.writeHead (node:_http_server:351:11) | user | user | user
+processing cb 
+hints cb 
+continue cb 
+finish at ServerResponse.emit (node:events:519:35) | at onFinish (node:_http_outgoing:1081:10)
+res close at ServerResponse.emit (node:events:507:28) | at emitCloseNT (node:_http_server:1033:10)
+plain HTTP/1.1 102 Processing||HTTP/1.1 103 Early Hints|Link: </a.css>; rel=preload|x-a: 1||HTTP/1.1 100 Continue||HTTP/1.1 200 OK|X-One: 1|Date: D|Connection: close|Transfer-Encoding: chunked||2|ok|0||
+connection at Server.emit (node:events:519:35)
+no host HTTP/1.1 400 Bad Request|Connection: close|Date: D|Transfer-Encoding: chunked||0||
+connection at Server.emit (node:events:519:35)
+http10 HTTP/1.1 200 OK|Date: D|Connection: close||x
+connection at Server.emit (node:events:519:35)
+checkContinue at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1138:18) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+expect HTTP/1.1 100 Continue||HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||c
+connection at Server.emit (node:events:519:35)
+checkExpectation at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1144:16) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+expectation HTTP/1.1 417 Expectation Failed|Date: D|Connection: close|Transfer-Encoding: chunked||0||
+connection at Server.emit (node:events:519:35)
+expect auto HTTP/1.1 100 Continue||HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||x
+connection at Server.emit (node:events:519:35)
+expectation auto HTTP/1.1 417 Expectation Failed|Date: D|Connection: close|Transfer-Encoding: chunked||0||
+connection at Server.emit (node:events:519:35)
+upgrade body at Server.emit (node:events:507:28) | at onParserExecuteCommon (node:_http_server:950:14) | at onParserExecute (node:_http_server:852:3)
+upgrade 
+connection at Server.emit (node:events:519:35)
+connect body at Server.emit (node:events:507:28) | at onParserExecuteCommon (node:_http_server:950:14) | at onParserExecute (node:_http_server:852:3)
+connect 
+connection at Server.emit (node:events:519:35)
+connect none 
+connection at Server.emit (node:events:519:35)
+upgrade none HTTP/1.1 200 OK|Date: D|Connection: keep-alive|Content-Length: 1||x
+connection at Server.emit (node:events:519:35)
+clientError HPE_PAUSED_H2_UPGRADE at Server.emit (node:events:507:28) | at Socket.socketOnError (node:_http_server:889:20) | at onParserExecuteCommon (node:_http_server:924:19) | at onParserExecute (node:_http_server:852:3)
+PRI 
+connection at Server.emit (node:events:519:35)
+clientError HPE_INVALID_METHOD at Server.emit (node:events:507:28) | at Socket.socketOnError (node:_http_server:889:20) | at onParserExecuteCommon (node:_http_server:924:19) | at onParserExecute (node:_http_server:852:3)
+bad 
+connection at Server.emit (node:events:519:35)
+clientError HPE_HEADER_OVERFLOW at Server.emit (node:events:507:28) | at Socket.socketOnError (node:_http_server:889:20) | at onParserExecuteCommon (node:_http_server:924:19) | at onParserExecute (node:_http_server:852:3)
+too large 
+connection at Server.emit (node:events:519:35)
+limit true
+dropRequest at Server.emit (node:events:507:28) | at parserOnIncoming (node:_http_server:1129:14) | at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)
+limit HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||xHTTP/1.1 503 Service Unavailable|Date: D|Connection: close|Transfer-Encoding: chunked||0||
+connection at Server.emit (node:events:519:35)
+res timeout at ServerResponse.emit (node:events:507:28) | at Socket.socketOnTimeout (node:_http_server:793:33) | at Socket.emit (node:events:507:28)
+server timeout at Server.emit (node:events:507:28) | at Socket.socketOnTimeout (node:_http_server:794:37) | at Socket.emit (node:events:507:28)
+timeout 
+connection at Server.emit (node:events:519:35)
+res timeout at ServerResponse.emit (node:events:507:28) | at Socket.socketOnTimeout (node:_http_server:793:33) | at Socket.emit (node:events:507:28)
+timeout destroy 
+connection at Server.emit (node:events:519:35)
+aborted at Req.emit (node:events:507:28) | at Req._destroy (node:_http_incoming:221:10) | at abortIncoming (node:_http_server:809:9) | at socketOnClose (node:_http_server:803:3) | at Socket.emit (node:events:519:35)
+abort close at ServerResponse.emit (node:events:507:28) | at emitCloseNT (node:_http_server:1033:10) | at Socket.onServerResponseClose (node:_http_server:284:5) | at Socket.emit (node:events:519:35)
+req close at Req.emit (node:events:507:28)
+connection at Server.emit (node:events:519:35)
+pipelined end at Req.emit (node:events:507:28)
+pipelined end at Req.emit (node:events:519:35)
+pipelined HTTP/1.1 200 OK|Date: D|Connection: keep-alive|Content-Length: 2||/1HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 2||/2
+connection at Server.emit (node:events:519:35)
+keepalive HTTP/1.1 200 OK|Date: D|Connection: keep-alive|Keep-Alive: timeout=0|Content-Length: 1||k
+connection at Server.emit (node:events:519:35)
+clientError ERR_HTTP_REQUEST_TIMEOUT at Server.emit (node:events:507:28) | at Socket.socketOnError (node:_http_server:889:20) | at onRequestTimeout (node:_http_server:842:17) | at Server.checkConnections (node:_http_server:655:7)
+slow headers 
+rej remove a at Server.<computed> (node:_http_server:629:15)
+rej remove b at Server.<computed> (node:_http_server:629:15)
+rej end Internal Server Error at Server.<computed> (node:_http_server:632:13)
+rej destroy at Server.<computed> (node:_http_server:634:13)
+rej destroy at Server.<computed> (node:_http_server:634:13)
+rej other function  2
+closed false
+server close at Server.emit (node:events:519:35)
+server close at Server.emit (node:events:507:28)
+extra close
+dispose err ERR_SERVER_NOT_RUNNING

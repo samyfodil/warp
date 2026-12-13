@@ -33,3 +33,7 @@ func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
 // _http_outgoing's frames: the errors its methods and validators throw, and the frames around the
 // calls it makes of sockets, listeners and a message's own methods.
 func TestOutgoingFrames(t *testing.T) { nodetest.Check(t, "testdata/outgoing_frames.js", nil) }
+
+// _http_server's frames: the errors the server's constructor and ServerResponse's methods throw, and
+// the frames around the listeners of the server's, the responses' and the sockets' events.
+func TestServerFrames(t *testing.T) { nodetest.Check(t, "testdata/server_frames.js", nil) }
