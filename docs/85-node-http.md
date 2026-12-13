@@ -1,6 +1,6 @@
 # 85. node's http in Go
 
-Status: in progress (12-12). Follows docs/84 (net in Go), under the decision that warp's node API is
+Status: steps 0-5 done (12-12): no node JavaScript is left in nodejs/http (lib/ is deleted). Follows docs/84 (net in Go), under the decision that warp's node API is
 Go behind the host interface (11-07). node v23.11.1 stays the oracle.
 
 ## Why
@@ -145,3 +145,20 @@ docs/84's, unchanged:
   26.2M instructions per request). Two net bugs found, not fixed here and present on main: a
   socket destroyed while it connects leaves its ConnectWrap active (the process then never
   exits), and an exception thrown by a 'data' listener stops the socket from being read again.
+- Step 5 (12-12): http.js, internal/http.js and internal/freelist.js are Go (nodejs/http/http.go,
+  ihttp.go, freelist.go) and nodejs/http/lib/ is deleted: the builtin loader loads no http JavaScript.
+  http's exports are in node's key order, createServer / request / get / setMaxIdleHTTPParsers run in
+  the frames node's functions have (node:http:63, 102, 113, 114, 142), METHODS is the sorted
+  parser method list, and maxHeaderSize, globalAgent (its setter writes _http_agent's export) and
+  WebSocket / CloseEvent / MessageEvent are the accessors node defines. internal/http keeps the Date
+  header's once-a-second cache in Go, and OutgoingMessage reads it without a JS call; the parsers'
+  FreeList is a class whose alloc and free the server and client call as Go bodies (goutil.HostFn).
+  testdata/http_module.js records the module's keys, descriptors, errors and frames from node.
+  WebSocket and its two events still need internal/deps/undici/undici, which warp has no module for
+  (as before this step).
+- Steps 3, 4 and 5 together (12-12, merged on h85-s5), .12, base main 8b2d14177: plain server (3
+  rounds) 1.263M to 1.281M instructions per request (+1.4%), 2.144M to 2.026M cycles (-5.5%); Next
+  (2 rounds) 26.16M to 26.13M instructions (flat), 52.4M to 51.1M cycles (-2.5%), `/` 200 with 4172
+  bytes on both. The client side is still slower than the JavaScript it replaced (docs above: an
+  agent's addRequest and a socket's accessor reads); the cuts left are a fast spread for plain
+  objects behind CopyDataProperties and Go-side reads of a stream's destroyed and writable state.
