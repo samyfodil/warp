@@ -645,8 +645,12 @@ func (vm *VM) icReadGlobal(e *interceptorEntry, target, keyRef uint32, typeofSof
 	if err != nil || hit {
 		return v, err
 	}
-	if typeofSoft && !vm.hasPropertyLazyRef(target, keyRef) {
-		return value.Undefined, nil
+	if typeofSoft {
+		has, err := vm.globalHasRef(target, keyRef)
+		if err != nil || !has {
+			return value.Undefined, err
+		}
+		return vm.readBoundGlobal(target, keyRef)
 	}
 	return vm.readGlobalFromRef(target, keyRef)
 }
@@ -661,7 +665,12 @@ func (vm *VM) icPutGlobal(e *interceptorEntry, target, keyRef uint32, v value.Va
 	if err != nil {
 		return err
 	}
-	found := queried || vm.hasPropertyLazyRef(target, keyRef)
+	found := queried
+	if !found {
+		if found, err = vm.globalHasRef(target, keyRef); err != nil {
+			return err
+		}
+	}
 	hit, err := e.named.Set(global, key, v, true, strict)
 	if err != nil || hit {
 		return err

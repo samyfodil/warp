@@ -139,6 +139,65 @@ func TestInterceptedObject(t *testing.T) {
 	}
 }
 
+// An intercepted object or a proxy in the global object's prototype chain answers for the names global
+// code resolves, as an ordinary object there does: HasBinding is the global object's [[HasProperty]],
+// which reaches the interceptor or the has trap, and the objects past them.
+func TestInterceptedObjectInGlobalChain(t *testing.T) {
+	for _, tier := range undetectableTiers {
+		t.Run(tier.name, func(t *testing.T) {
+			r := newRT(t, tier.opts...)
+			m := &mapInterceptor{r: r, vals: map[string]string{"A": "a"}, keys: []string{"A"}}
+			proto := must(t)(r.RunString(`({ inherited: 1 })`))
+			o, err := r.NewInterceptedObject(m, nil, proto)
+			if err != nil {
+				t.Fatal(err)
+			}
+			chain := must(t)(r.RunString(`o => { Object.setPrototypeOf(globalThis, Object.create(o)); }`))
+			if _, err := chain.Call(Value{}, o); err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range []struct{ src, want string }{
+				{`[typeof A, A, typeof inherited, inherited, typeof hasOwnProperty, typeof nowhere].join()`, "string,a,number,1,function,undefined"},
+				{`(function () { return A + inherited; })()`, "a1"},
+				{`try { nowhere } catch (e) { e.name }`, "ReferenceError"},
+				{`(() => { "use strict"; A = "own"; return A + " " + Object.hasOwn(globalThis, "A") + " " + m(); })()`, "own true a"},
+				{`(() => { "use strict"; try { nowhere = 1 } catch (e) { return e.name } })()`, "ReferenceError"},
+				{`B = "b"; Object.hasOwn(globalThis, "B") + " " + B`, "true b"},
+			} {
+				if err := r.Set("m", func(FunctionCall) (Value, error) { return r.ToValue(m.vals["A"]) }); err != nil {
+					t.Fatal(err)
+				}
+				v, err := r.RunString(c.src)
+				if err != nil {
+					t.Fatalf("%s: %v", c.src, err)
+				}
+				if got := v.String(); got != c.want {
+					t.Errorf("%s = %q, want %q", c.src, got, c.want)
+				}
+			}
+			r2 := newRT(t, tier.opts...)
+			for _, c := range []struct{ src, want string }{
+				{`const has = [], get = [];
+Object.setPrototypeOf(globalThis, new Proxy(Object.create(Object.prototype, { past: { value: 2 } }), {
+	has(t, k) { has.push(k); return k === "trapped" || Reflect.has(t, k); },
+	get(t, k, rcv) { get.push(k); return k === "trapped" ? 3 : Reflect.get(t, k, rcv); },
+}));
+[typeof trapped, trapped, typeof past, typeof hasOwnProperty, typeof nowhere].join()`, "number,3,number,function,undefined"},
+				{`[has.includes("trapped"), get.includes("trapped"), has.includes("nowhere"), get.includes("nowhere")].join()`, "true,true,true,false"},
+				{`try { nowhere } catch (e) { e.name }`, "ReferenceError"},
+			} {
+				v, err := r2.RunString(c.src)
+				if err != nil {
+					t.Fatalf("%s: %v", c.src, err)
+				}
+				if got := v.String(); got != c.want {
+					t.Errorf("%s = %q, want %q", c.src, got, c.want)
+				}
+			}
+		})
+	}
+}
+
 // An indexed interceptor answers the array-index keys, listed after the object's own indices; the
 // named interceptor's keys come after all the object's own keys, as V8's KeyAccumulator collects them.
 func TestInterceptedObjectIndexed(t *testing.T) {
