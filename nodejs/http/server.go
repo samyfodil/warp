@@ -3,7 +3,6 @@ package http
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
-	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
@@ -15,16 +14,15 @@ import (
 // connection's state is an object whose internal fields hold what node's `state` object and the
 // functions it binds to it do.
 type serverMod struct {
-	r    *js.Runtime
-	loop *eventloop.EventLoop
-	dbg  *builtin.Debug
-	ee   events.Emitter
-	om   *outgoingMod
-	cm   *commonMod
-	im   *incomingMod
+	r   *js.Runtime
+	dbg *builtin.Debug
+	ee  events.Emitter
+	om  *outgoingMod
+	cm  *commonMod
+	im  *incomingMod
 
 	// What the module uses of node's other modules.
-	netServer, netServerProto, netSocketProto, process, nop, kEmptyObject, promisify, errorCtor                js.Value
+	netServer, netServerProto, netSocketProto, kEmptyObject, promisify, errorCtor                              js.Value
 	connResetException, errSocketAssigned, errHeadersSent, errStatusCode, errRequestTimeout                    js.Value
 	errSocketEncoding, errOutOfRange, connectionsList, parserRequest                                           js.Value
 	validateInteger, validateBoolean, validateLinkHeaderValue, validateObject                                  js.Value
@@ -38,12 +36,12 @@ type serverMod struct {
 	// What the module makes: its symbols, its exports and functions.
 	kServerResponse, kServerResponseStatistics, kConnections, kConnectionsCheckingInterval js.Value
 	badRequest, requestTimeout, headerTooLarge, extensionsTooLarge                         js.Value // the canned responses
-	statusCodes, ctor, proto, serverCtor, serverProto, asyncProto                          js.Value
+	statusCodes, ctor, proto, serverCtor, asyncProto                                       js.Value
 	socketOnError, socketOnTimeout, onSocketResume, onSocketPause, onServerResponseClose   js.Value
 	emitCloseNTFn, clearIncomingFn, connListener, connInternal                             js.Value
 	fnData, fnEnd, fnClose, fnDrain, fnIncoming, fnExecute, fnParserTimeout                js.Value
 	kState                                                                                 js.Private
-	socketSetEncoding, setupTracking, storeOptionsFn, preCloseFn                           js.Value
+	socketSetEncoding, setupTracking, storeOptionsFn, preCloseFn, noop                     js.Value
 	listenerWrap                                                                           [3]js.Value // on, addListener, prependListener
 	assign, detach, writeHeadH, eeOn                                                       goutil.HostFn
 
@@ -59,7 +57,7 @@ type serverMod struct {
 }
 
 type serverStrings struct {
-	aborted, ascii, boundCheck, checkContinue, checkExpectation, clientError, close, closeValue, connect js.Value
+	aborted, ascii, checkContinue, checkExpectation, clientError, close, closeValue, connect             js.Value
 	connection, connectionHeader, continueLine, data, drain, dropRequest, end, error, finish, headers    js.Value
 	headersTimeoutName, hints, http, httpIncoming, httpRequest, insecureOpt, intervalName, joinOpt       js.Value
 	keepAliveTimeoutName, leRequestTimeout, listening, maxHeaderSize, options, pause, processingLine     js.Value
@@ -111,10 +109,13 @@ func loadServer(r *js.Runtime, module js.Value) error {
 	if err != nil {
 		return err
 	}
-	s := &serverMod{r: r, loop: eventloop.Get(r), dbg: builtin.Debuglog(r, "http"), ee: events.Of(r), om: om,
-		cm: commonOf(r), im: im}
+	s := &serverMod{r: r, dbg: builtin.Debuglog(r, "http"), ee: events.Of(r), om: om, cm: commonOf(r), im: im}
 	for i, d := range serverSites {
-		s.fr[i] = r.FrameSite(d.name, "node:_http_server", d.line, d.column)
+		if key, ok := methodSites[ssite(i)]; ok {
+			s.fr[i] = r.MethodFrameSite(d.name, key, "node:_http_server", d.line, d.column)
+		} else {
+			s.fr[i] = r.FrameSite(d.name, "node:_http_server", d.line, d.column)
+		}
 	}
 	if err := s.lookups(); err != nil {
 		return err

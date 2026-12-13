@@ -92,7 +92,7 @@ func (c *clientMod) ondrainJS(call js.FunctionCall) (js.Value, error) {
 	return c.emit(cDrainEmit, call.This, msg, c.str.drain)
 }
 
-// destroyed is the exception thrown by an op that is JS code the caller runs.
+// hadError is req.socket._hadError.
 func (c *clientMod) hadError(req js.Value) (bool, error) {
 	sock, err := c.socketOf(req)
 	if err != nil {
@@ -234,15 +234,15 @@ func (c *clientMod) socketErrorListenerJS(call js.FunctionCall) (js.Value, error
 	if err != nil {
 		return js.Value{}, err
 	}
+	msg, err := c.get(e, c.k.message)
+	if err != nil {
+		return js.Value{}, err
+	}
+	stack, err := c.get(e, c.k.stack)
+	if err != nil {
+		return js.Value{}, err
+	}
 	if c.dbg.On() {
-		msg, err := c.get(e, c.k.message)
-		if err != nil {
-			return js.Value{}, err
-		}
-		stack, err := c.get(e, c.k.stack)
-		if err != nil {
-			return js.Value{}, err
-		}
 		if err := c.dbg.Log(mustKey(c.r, "SOCKET ERROR:"), msg, stack); err != nil {
 			return js.Value{}, err
 		}
@@ -475,7 +475,7 @@ func (c *clientMod) upgraded(socket, req, parser, d, bytesParsed js.Value) error
 		return err
 	}
 	event := c.str.upgrade
-	if method.String() == "CONNECT" {
+	if method.IsString() && method.String() == "CONNECT" {
 		event = c.str.connect
 	}
 	n, err := c.call(cUpCount, socket, req, k.listenerCount, event)
@@ -968,7 +968,7 @@ func (c *clientMod) tickOnSocket(req, socket js.Value) error {
 	r, k := c.r, &c.k
 	var parser js.Value
 	err := c.r.InFrame(c.fr[cTickAlloc], js.Value{}, func() (err error) {
-		parser, err = invoke(r, c.c.parsers, k.alloc)
+		parser, err = c.c.fl.alloc.Invoke(c.c.parsers)
 		return err
 	})
 	if err != nil {
@@ -1111,7 +1111,7 @@ func (c *clientMod) listenSocketTimeout(req js.Value) error {
 		return err
 	}
 	on, err := c.r.NewLentMethod("", 1, func(call js.FunctionCall) (js.Value, error) {
-		_, err := c.call(cListenOnce2, js.Value{}, call.Argument(0), c.o.k.once, c.str.timeout, c.emitRequestTimeout)
+		_, err := c.call(cListenOnce2, call.This, call.Argument(0), c.o.k.once, c.str.timeout, c.emitRequestTimeout)
 		return js.Value{}, err
 	})
 	if err != nil {
@@ -1169,17 +1169,12 @@ func (c *clientMod) onSocketNTJS(call js.FunctionCall) (js.Value, error) {
 		return req.GetKey(c.kError)
 	}
 	if socket.ToBoolean() {
-		d, err := socket.GetProp(c.o.k.destroyed)
+		free, err := c.freeOnDestroy(req, socket, e)
 		if err != nil {
 			return js.Value{}, err
 		}
-		agent, err := req.GetProp(c.o.k.agent)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !e.ToBoolean() && agent.ToBoolean() && !d.ToBoolean() {
-			_, err := c.emit(cNTFree, js.Value{}, socket, c.str.free)
-			if err != nil {
+		if free {
+			if _, err := c.emit(cNTFree, js.Value{}, socket, c.str.free); err != nil {
 				return js.Value{}, err
 			}
 		} else {
@@ -1187,14 +1182,13 @@ func (c *clientMod) onSocketNTJS(call js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			var stream js.Value
-			if _, err := c.call(cNTDestroy, js.Value{}, socket, c.o.k.destroy, de); err != nil {
+			stream, err := c.call(cNTDestroy, js.Value{}, socket, c.o.k.destroy, de)
+			if err != nil {
 				return js.Value{}, err
 			}
-			stream = socket
 			cb, err := r.NewLentMethod("", 1, func(call js.FunctionCall) (js.Value, error) {
 				er := call.Argument(0)
-				if er.ToBoolean() {
+				if !er.IsNullish() {
 					code, err := er.GetProp(k.code)
 					if err != nil {
 						return js.Value{}, err
@@ -1206,7 +1200,7 @@ func (c *clientMod) onSocketNTJS(call js.FunctionCall) (js.Value, error) {
 				if !er.ToBoolean() {
 					er = e
 				}
-				return js.Value{}, closeReq(er)
+				return js.Value{}, c.r.InFrame(c.fr[cNTFinishedCb], call.This, func() error { return closeReq(er) })
 			})
 			if err != nil {
 				return js.Value{}, err
@@ -1219,5 +1213,19 @@ func (c *clientMod) onSocketNTJS(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	return js.Value{}, closeReq(de)
+	return js.Value{}, c.r.InFrame(c.fr[cNTDestroyNow], js.Value{}, func() error { return closeReq(de) })
+}
+
+// freeOnDestroy is onSocketNT's `!err && req.agent && !socket.destroyed`: a destroyed request's socket
+// that goes back to its agent unharmed.
+func (c *clientMod) freeOnDestroy(req, socket, e js.Value) (bool, error) {
+	if e.ToBoolean() {
+		return false, nil
+	}
+	agent, err := req.GetProp(c.o.k.agent)
+	if err != nil || !agent.ToBoolean() {
+		return false, err
+	}
+	d, err := socket.GetProp(c.o.k.destroyed)
+	return !d.ToBoolean(), err
 }

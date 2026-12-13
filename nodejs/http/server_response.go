@@ -96,9 +96,9 @@ func (s *serverMod) debug(format string, args ...js.Value) error {
 	return s.dbg.Log(append([]js.Value{s.im.str(format)}, args...)...)
 }
 
-// subscribed is channel.hasSubscribers. A channel that has never had a subscriber, or none for now,
-// has diagnostics_channel's Channel.prototype, whose getter answers false; it is not called for
-// one, which makes this a prototype comparison unless that getter is replaced.
+// subscribed is channel.hasSubscribers. A channel with no subscriber and no store has
+// diagnostics_channel's Channel.prototype, whose getter answers false; for one the getter is not
+// called, so a getter replaced on Channel.prototype is not consulted.
 func (s *serverMod) subscribed(ch js.Value) (bool, error) {
 	if p, err := ch.Prototype(); err != nil {
 		return false, err
@@ -107,6 +107,16 @@ func (s *serverMod) subscribed(ch js.Value) (bool, error) {
 	}
 	v, err := ch.GetProp(s.k.hasSubscribers)
 	return v.ToBoolean(), err
+}
+
+// listened is emitter.listenerCount(event) > 0 at site.
+func (s *serverMod) listened(site ssite, emitter, event js.Value) (bool, error) {
+	s.r.MoveFrame(s.fr[site])
+	n, err := invoke(s.r, emitter, s.k.listenerCount, event)
+	if err != nil {
+		return false, err
+	}
+	return lessThan(s.r, s.r.Number(0), n)
 }
 
 // object is { k0: v0, k1: v1, ... }, kv alternating a name and a value.
@@ -193,7 +203,7 @@ func (s *serverMod) responseClass() error {
 // _maxRequestsPerSocket and the unique headers' symbol it sets next.
 func (s *serverMod) responseTemplates() error {
 	own := []messageField{{k: s.k.req}, {k: s.k.sent100}, {k: s.k.expectContinue}}
-	s.fields = append(s.om.messageFields(), own...)
+	s.fields = append(append([]messageField(nil), s.om.fields...), own...)
 	var err error
 	if s.response, err = s.om.newTemplate(s.fields); err != nil {
 		return err
@@ -207,20 +217,24 @@ func (s *serverMod) responseTemplates() error {
 // constructJS is ServerResponse(req, options), as a constructor and as ServerResponse.call(this, ...).
 func (s *serverMod) constructJS(c js.FunctionCall) (js.Value, error) {
 	this, req, options := c.This, c.Argument(0), c.Argument(1)
-	values, err := s.om.fieldValues(options)
+	isNew := !c.NewTarget.IsUndefined()
+	err := s.in(ctorSite(ssCtorOutgoing, isNew), this, func() error {
+		values, err := s.om.fieldValues(options)
+		if err != nil {
+			return err
+		}
+		if err := s.emitterValues(values); err != nil {
+			return err
+		}
+		f, t := s.r.Bool(false), s.r.Bool(true)
+		values[fieldSendDate] = t
+		values = append(values, req, f, f)
+		return s.om.configure(this, s.response, s.fields, values, true)
+	})
 	if err != nil {
 		return js.Value{}, err
 	}
-	if err := s.emitterValues(values); err != nil {
-		return js.Value{}, err
-	}
-	f, t := s.r.Bool(false), s.r.Bool(true)
-	values[fieldSendDate] = t
-	values = append(values, req, f, f)
-	if err := s.om.configure(this, s.response, s.fields, values, true); err != nil {
-		return js.Value{}, err
-	}
-	return js.Value{}, s.initResponse(this, req, !c.NewTarget.IsUndefined())
+	return js.Value{}, s.initResponse(this, req, isNew)
 }
 
 // initResponse is what ServerResponse(req, options) does to this once OutgoingMessage has: its own

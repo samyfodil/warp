@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/stream"
 )
 
 // construct is ClientRequest(input, options, cb), as a constructor and as ClientRequest.call(this, ...).
@@ -168,93 +167,87 @@ func pathInvalid(s string) bool {
 	return false
 }
 
-// fields are a request's own keys in the order node's constructor leaves them past
-// OutgoingMessage's: a key is a name or a symbol.
-func (c *clientMod) fields(withTimeout bool) []messageField {
+// lateFields are the keys the constructor sets after its signal, from method to protocol: the five
+// it gives validated options, then the ones it gives defaults, then host and protocol.
+func (c *clientMod) lateFields() []js.PropKey {
 	k := &c.k
-	fs := c.o.messageFields()
-	add := func(p js.PropKey) {
-		fs = append(fs, messageField{k: p})
-	}
-	add(c.o.k.agent)
-	add(k.socketPath)
+	return []js.PropKey{k.method, k.maxHeaderSize, k.insecureHTTPParser, k.joinDuplicate, k.path,
+		k.ended, k.res, k.aborted, k.timeoutCb, k.upgradeOrConnect, k.parser, k.maxHeadersCount, k.reusedSocket,
+		k.host, k.protocol}
+}
+
+// nLateFields is len(lateFields()), nValidated how many of them the constructor sets from validated
+// options.
+const nLateFields, nValidated = 15, 5
+
+// appendLate appends the values of lateFields, the validated ones undefined until set.
+func (c *clientMod) appendLate(dst []js.Value, host, protocol js.Value) []js.Value {
+	var u js.Value
+	f, null := c.r.Bool(false), c.null
+	return append(dst, u, u, u, u, u, f, null, f, null, f, null, null, f, host, protocol)
+}
+
+// fields are a request's own keys in the order node's constructor leaves them: OutgoingMessage's,
+// agent, socketPath, timeout when given, then, late, lateFields.
+func (c *clientMod) fields(withTimeout, late bool) []messageField {
+	fs := append(c.o.fields[:len(c.o.fields):len(c.o.fields)], messageField{k: c.o.k.agent}, messageField{k: c.k.socketPath})
 	if withTimeout {
-		add(k.timeout)
+		fs = append(fs, messageField{k: c.k.timeout})
 	}
-	for _, p := range []js.PropKey{k.method, k.maxHeaderSize, k.insecureHTTPParser, k.joinDuplicate, k.path, k.ended,
-		k.res, k.aborted, k.timeoutCb, k.upgradeOrConnect, k.parser, k.maxHeadersCount, k.reusedSocket, k.host,
-		k.protocol} {
-		add(p)
+	if late {
+		for _, p := range c.lateFields() {
+			fs = append(fs, messageField{k: p})
+		}
 	}
 	return fs
 }
 
 func (c *clientMod) templates() error {
-	for _, t := range []struct {
-		dst         **js.ObjectTemplate
-		withTimeout bool
-	}{{&c.noTimeout, false}, {&c.withTimeout, true}} {
-		*t.dst = c.r.NewObjectTemplate()
-		for _, f := range c.fields(t.withTimeout) {
-			if err := (*t.dst).Set(f.value(), js.Value{}); err != nil {
+	for t := range 2 {
+		for l := range 2 {
+			var err error
+			c.requestFields[t][l] = c.fields(t == 1, l == 1)
+			if c.request[t][l], err = c.o.newTemplate(c.requestFields[t][l]); err != nil {
 				return err
 			}
 		}
 	}
-	c.resource = c.r.NewObjectTemplate()
-	for _, n := range []js.PropKey{c.k.typeKey, c.k.req} {
-		if err := c.resource.Set(n.Value(), js.Value{}); err != nil {
-			return err
-		}
-	}
-	return nil
+	var err error
+	c.resource, err = c.o.newTemplate([]messageField{{k: c.k.typeKey}, {k: c.k.req}})
+	return err
 }
 
-// initRequest is OutgoingMessage.call(this) and the fields ClientRequest's constructor gives next,
-// given as the request's agent, socketPath, timeout (when withTimeout), host and protocol, the
-// later ones set once known: this gets its keys at once from a template, in node's order, when it
-// is a new object.
-func (c *clientMod) initRequest(this, agent, socketPath, timeout, host, protocol js.Value, withTimeout bool) error {
-	r := c.r
-	o := c.o
-	outputData, err := r.NewArray()
+// initRequest is OutgoingMessage.call(this) and the fields ClientRequest's constructor gives next:
+// agent, socketPath and timeout (when withTimeout), and, when late, lateFields with host and
+// protocol, the validated ones set once known.
+func (c *clientMod) initRequest(this, agent, socketPath, timeout, host, protocol js.Value, withTimeout, late bool) error {
+	values, err := c.o.fieldValues(js.Value{})
 	if err != nil {
 		return err
 	}
-	chunked, err := r.NewArray()
-	if err != nil {
-		return err
-	}
-	var u js.Value
-	t, f, zero := r.Bool(true), r.Bool(false), r.Number(0)
-	hwm := r.Number(stream.DefaultHighWaterMark(r, false))
-	values := []js.Value{u, u, u, u, u,
-		outputData, zero, t, f, f, f, t, f, t, t, f, f, f, f, f, zero, o.null, t, o.empty, f, f, f, zero,
-		chunked, zero, f, o.null, o.null, o.null, zero, o.nop, o.null, hwm, f,
-		agent, socketPath}
+	values = append(values, agent, socketPath)
 	if withTimeout {
 		values = append(values, timeout)
 	}
-	values = append(values, u, u, u, u, u, f, o.null, f, o.null, f, o.null, o.null, f, host, protocol)
-	tmpl := c.noTimeout
+	if late {
+		values = c.appendLate(values, host, protocol)
+	}
+	t, l := 0, 0
 	if withTimeout {
-		tmpl = c.withTimeout
+		t = 1
 	}
-	ok, err := tmpl.Configure(this, values...)
-	if err != nil {
-		return err
+	if late {
+		l = 1
 	}
-	if _, err := o.stream.Call(this); err != nil || ok {
-		return err
-	}
-	for i, p := range c.fields(withTimeout)[eeFields:] {
-		v := values[eeFields+i]
-		if p.sym.Runtime() != nil {
-			err = setKey(r, this, p.sym, v)
-		} else {
-			err = setProp(r, this, p.k, v)
-		}
-		if err != nil {
+	return c.o.configure(this, c.request[t][l], c.requestFields[t][l], values, false)
+}
+
+// setLate sets the lateFields past the validated ones, for a request initRequest left without them.
+func (c *clientMod) setLate(this, host, protocol js.Value) error {
+	var buf [nLateFields]js.Value
+	values := c.appendLate(buf[:0], host, protocol)
+	for i, k := range c.lateFields()[nValidated:] {
+		if err := this.SetProp(k, values[nValidated+i]); err != nil {
 			return err
 		}
 	}
@@ -392,9 +385,11 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 		if err != nil {
 			return err
 		}
-		s, err := c.o.toStr(path)
-		if err != nil {
-			return err
+		s := path
+		if !path.IsSymbol() {
+			if s, err = c.o.toStr(path); err != nil {
+				return err
+			}
 		}
 		if pathInvalid(s.String()) {
 			if c.dbg.On() {
@@ -504,7 +499,13 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 			return err
 		}
 	}
-	if err := c.initRequest(this, agent, socketPath, timeout, host, protocol, withTimeout); err != nil {
+	signal, err := c.get(options, k.signal)
+	if err != nil {
+		return err
+	}
+	// A signal comes before the fields from method on: an aborted one destroys the request at once.
+	late := !signal.ToBoolean()
+	if err := c.initRequest(this, agent, socketPath, timeout, host, protocol, withTimeout, late); err != nil {
 		return err
 	}
 	for _, p := range []js.PropKey{c.o.k.removedConnection, c.o.k.removedContLen, c.o.k.removedTE} {
@@ -512,12 +513,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 			return err
 		}
 	}
-
-	signal, err := c.get(options, k.signal)
-	if err != nil {
-		return err
-	}
-	if signal.ToBoolean() {
+	if !late {
 		c.mv(cAbortSignal)
 		if _, err := c.addAbortSignal.Call(js.Value{}, signal, this); err != nil {
 			return err
@@ -613,6 +609,11 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 	}
 	if err := this.SetProp(c.o.k.useChunked, r.Bool(chunked)); err != nil {
 		return err
+	}
+	if !late {
+		if err := c.setLate(this, host, protocol); err != nil {
+			return err
+		}
 	}
 
 	if agent.ToBoolean() {
@@ -728,7 +729,7 @@ func (c *clientMod) setDefaultHeaders(this, options, host, port, defaultPort js.
 		if err != nil {
 			return err
 		}
-		c.mv(cSetHeader)
+		c.mv(cObjectKeys)
 		keys, err := c.o.objectKeys.Call(js.Value{}, hs)
 		if err != nil {
 			return err
@@ -763,10 +764,9 @@ func (c *clientMod) setDefaultHeaders(this, options, host, port, defaultPort js.
 			return err
 		}
 		if !h.ToBoolean() && setHost {
-			hostHeader := host.String()
-			if p := strings.IndexByte(hostHeader, ':'); p != -1 && strings.IndexByte(hostHeader[p+1:], ':') != -1 &&
-				hostHeader[0] != '[' {
-				hostHeader = "[" + hostHeader + "]"
+			hostHeader := host
+			if s := host.String(); strings.Count(s, ":") > 1 && s[0] != '[' {
+				hostHeader = mustKey(r, "["+s+"]")
 			}
 			if port.ToBoolean() {
 				num, err := port.ToNumber()
@@ -774,15 +774,17 @@ func (c *clientMod) setDefaultHeaders(this, options, host, port, defaultPort js.
 					return err
 				}
 				if !(defaultPort.IsNumber() && num == mustNumber(defaultPort)) {
-					ps, err := c.o.toStr(port)
+					suffix, err := c.o.add(c.str.colon, port)
 					if err != nil {
 						return err
 					}
-					hostHeader += ":" + ps.String()
+					if hostHeader, err = r.Concat(hostHeader, suffix); err != nil {
+						return err
+					}
 				}
 			}
 			c.mv(cSetHostHeader)
-			if _, err := c.o.callOwnHere(c.o.setHeader, this, c.str.hostHeader, mustKey(r, hostHeader)); err != nil {
+			if _, err := c.o.callOwnHere(c.o.setHeader, this, c.str.hostHeader, hostHeader); err != nil {
 				return err
 			}
 		}
@@ -946,15 +948,15 @@ func (c *clientMod) makeOncreate(this js.Value) (js.Value, error) {
 		e, socket := call.Argument(0), call.Argument(1)
 		if e.ToBoolean() {
 			e = e.Keep()
-			tick, err := r.NewLentMethod("", 0, func(js.FunctionCall) (js.Value, error) {
-				return js.Value{}, c.r.InFrame(c.fr[cOncreateTick], js.Value{}, func() error { return c.emitErrorEvent(this, e) })
+			tick, err := r.NewLentMethod("", 0, func(call js.FunctionCall) (js.Value, error) {
+				return js.Value{}, c.r.InFrame(c.fr[cOncreateTick], call.This, func() error { return c.emitErrorEvent(this, e) })
 			})
 			if err != nil {
 				return js.Value{}, err
 			}
 			return js.Value{}, c.o.nextTick(tick)
 		}
-		_, err := c.call(cOncreate, js.Value{}, this, c.k.onSocket, socket)
+		_, err := c.call(cOncreate, call.This, this, c.k.onSocket, socket)
 		return js.Value{}, err
 	})
 	if err != nil {

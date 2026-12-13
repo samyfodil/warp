@@ -26,7 +26,7 @@ func field(state js.Value, i int) js.Value {
 	return v
 }
 
-// number is internal field i of state, a number.
+// counter is internal field i of state, a number.
 func counter(state js.Value, i int) float64 {
 	n, _ := state.GetInternalFieldNumber(i)
 	return n
@@ -77,6 +77,7 @@ func (s *serverMod) functions() error {
 		{&s.setupTracking, "setupConnectionsTracking", 0, s.setupTrackingJS},
 		{&s.storeOptionsFn, "storeHTTPOptions", 1, s.storeOptionsJS},
 		{&s.preCloseFn, "httpServerPreClose", 1, s.preCloseJS},
+		{&s.noop, "noop", 0, func(js.FunctionCall) (js.Value, error) { return js.Value{}, nil }},
 	} {
 		v, err := r.NewLentMethod(f.name, f.length, f.fn)
 		if err != nil {
@@ -84,9 +85,15 @@ func (s *serverMod) functions() error {
 		}
 		*f.dst = v.Keep()
 	}
-	for i, key := range []js.PropKey{s.om.k.on, s.k.addListener, s.k.prependListener} {
-		fn := s.listenerWrapper(key)
-		v, err := r.NewLentMethod("socketListenerWrap", 2, fn)
+	for i, w := range []struct {
+		key             js.PropKey
+		call, unconsume ssite
+	}{
+		{s.om.k.on, ssWrapOn, ssWrapOnUnconsume},
+		{s.k.addListener, ssWrapAdd, ssWrapAddUnconsume},
+		{s.k.prependListener, ssWrapPrepend, ssWrapPrependUnconsume},
+	} {
+		v, err := r.NewLentMethod("socketListenerWrap", 2, s.listenerWrapper(w.key, w.call, w.unconsume))
 		if err != nil {
 			return err
 		}
@@ -193,7 +200,7 @@ func (s *serverMod) setupConnection(server, socket js.Value) error {
 		return err
 	}
 	r.MoveFrame(s.fr[ssConnAlloc])
-	parser, err := invoke(r, cm.parsers, s.k.alloc)
+	parser, err := cm.fl.alloc.Invoke(cm.parsers)
 	if err != nil {
 		return err
 	}
@@ -341,9 +348,10 @@ func (s *serverMod) socketSetEncodingJS(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, s.throw(ssSetEncoding, c.This, s.errSocketEncoding)
 }
 
-// listenerWrapper is generateSocketListenerWrap(name): the on, addListener or prependListener a
+// listenerWrapper is generateSocketListenerWrapper(name): the on, addListener or prependListener a
 // consumed socket has, which hands the socket's data back to the stream once it has a listener for it.
-func (s *serverMod) listenerWrapper(key js.PropKey) js.Func {
+// callSite and unconsumeSite are its calls, in the frame of the socket's method key.
+func (s *serverMod) listenerWrapper(key js.PropKey, callSite, unconsumeSite ssite) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
 		r, this, ev := s.r, c.This, c.Argument(0)
 		f, err := s.netSocketProto.GetProp(key)
@@ -351,7 +359,7 @@ func (s *serverMod) listenerWrapper(key js.PropKey) js.Func {
 			return js.Value{}, err
 		}
 		var res js.Value
-		err = s.in(ssWrapCall, js.Value{}, func() (err error) {
+		err = s.in(callSite, this, func() (err error) {
 			res, err = callMethod(r, f, this, "call", ev, c.Argument(1))
 			return err
 		})
@@ -375,7 +383,7 @@ func (s *serverMod) listenerWrapper(key js.PropKey) js.Func {
 			return res, nil
 		}
 		if isString(ev, "data") || isString(ev, "readable") {
-			if err := s.unconsume(parser, this); err != nil {
+			if err := s.in(unconsumeSite, this, func() error { return s.unconsume(parser, this) }); err != nil {
 				return js.Value{}, err
 			}
 		}

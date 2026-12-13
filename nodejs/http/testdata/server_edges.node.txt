@@ -1,0 +1,44 @@
+status line HTTP/1.1 200 T
+writeHead symbol TypeError undefined Cannot convert a Symbol value to a number | at ServerResponse.writeHead (node:_http_server:356:3)
+valueOf at ServerResponse.writeHead (node:_http_server:356:3)
+writeHead valueOf ok 201
+grow x-a,x-b,x-c ["x-b","2","x-c","3"]
+link reads 3
+Server call TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at new Server (node:_http_server:544:5) | at Object.Server (node:_http_server:536:41)
+Server call this TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at new Server (node:_http_server:544:5) | at Object.Server (node:_http_server:536:41)
+Server legacy TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at Legacy.Server (node:_http_server:544:5)
+Server legacy store RangeError ERR_OUT_OF_RANGE The value of "maxHeaderSize" is out of range. It must be >= 0 && <= 9007199254740991. Received -1 | at Legacy.storeHTTPOptions (node:_http_server:450:5) | at Legacy.Server (node:_http_server:547:20)
+legacy true 1 300000
+options read at new ServerResponse (node:_http_server:197:19)
+options read at ServerResponse (node:_http_server:197:19)
+born keys _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue,_maxRequestsPerSocket Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites),Symbol(kUniqueHeaders)
+born HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||x
+on bad ERR_INVALID_ARG_TYPE | at Socket.socketListenerWrap [as on] (node:_http_server:1204:54) | at parserOnIncoming (node:_http_server:1153:12)
+addListener bad ERR_INVALID_ARG_TYPE | at Socket.socketListenerWrap [as addListener] (node:_http_server:1204:54) | at parserOnIncoming (node:_http_server:1153:12)
+prependListener bad ERR_INVALID_ARG_TYPE | at Socket.socketListenerWrap [as prependListener] (node:_http_server:1204:54) | at parserOnIncoming (node:_http_server:1153:12)
+setEncoding Error ERR_HTTP_SOCKET_ENCODING Changing the socket encoding is not allowed per RFC7230 Section 3. | at Socket.socketSetEncoding [as setEncoding] (node:_http_server:763:9) | at parserOnIncoming (node:_http_server:1153:12)
+socket methods HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||x
+pending resume at socketOnDrain (node:_http_server:779:12) | at updateOutgoingData (node:_http_server:768:3) | at parserOnIncoming (node:_http_server:1153:12)
+clear clearIncoming at clearIncoming (node:_http_server:975:11) | at resOnFinish (node:_http_server:1004:3)
+pending HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||x
+rejection reads 2 500 false
+rejection HTTP/1.1 500 Internal Server Error|Date: D|Connection: close|Content-Length: 21||Internal Server Error
+created _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites)
+created handler _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue,_maxRequestsPerSocket Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites),Symbol(kUniqueHeaders)
+channel HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||x
+observed _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue,_maxRequestsPerSocket Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites),Symbol(ServerResponseStatistics),Symbol(kUniqueHeaders)
+observer HTTP/1.1 200 OK|x-a: 1|Date: D|Connection: close|Content-Length: 1||x
+entries HttpRequest http GET /o 200 OK x-a
+sub constructed true false
+sub fields true 1234 7 _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,req,_sent100,_expect_continue,_maxRequestsPerSocket Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites),Symbol(kUniqueHeaders)
+sub HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||s
+coerce checkContinue
+coerce continue HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||c
+coerce checkExpectation
+coerce expectation HTTP/1.1 200 OK|Date: D|Connection: close|Content-Length: 1||e
+coerce upgrade
+coerce upgrade 
+coerce connect
+coerce connect 
+clientError listeners noop undefined
+bad 

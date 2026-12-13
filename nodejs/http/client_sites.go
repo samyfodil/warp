@@ -168,6 +168,11 @@ const (
 	cClearTimeout
 	cOncreateTick
 	cNTTick
+	cFinishBase
+	cDeferApply
+	cDeferNow
+	cNTDestroyNow
+	cNTFinishedCb
 	nCSites
 )
 
@@ -340,4 +345,9 @@ var clientSites = [nCSites]struct {
 	cClearTimeout:         {"clearTimeout", 991, 8},
 	cOncreateTick:         {"", 364, 34},
 	cNTTick:               {"onSocketNT", 920, 5},
+	cFinishBase:           {"_finish", 393, 37},
+	cDeferApply:           {"callSocketMethod", 935, 7},
+	cDeferNow:             {"_deferToConnect", 949, 5},
+	cNTDestroyNow:         {"onSocketNT", 918, 5},
+	cNTFinishedCb:         {"", 912, 11},
 }

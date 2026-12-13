@@ -34,6 +34,14 @@ func TestFrames(t *testing.T) { nodetest.Check(t, "testdata/frames.js", nil) }
 // calls it makes of sockets, listeners and a message's own methods.
 func TestOutgoingFrames(t *testing.T) { nodetest.Check(t, "testdata/outgoing_frames.js", nil) }
 
+// _http_server's frames: the errors the server's constructor and ServerResponse's methods throw, and
+// the frames around the listeners of the server's, the responses' and the sockets' events.
+func TestServerFrames(t *testing.T) { nodetest.Check(t, "testdata/server_frames.js", nil) }
+
+// _http_server's edges: the frames of the socket methods a connection overrides and of the response's
+// pending data and 'finish', node's comparisons and conversions, and the fields of server-made responses.
+func TestServerEdges(t *testing.T) { nodetest.Check(t, "testdata/server_edges.js", nil) }
+
 // _http_agent's exports, options, getName and pool: addRequest, queued and reused sockets, the
 // keep-alive hint, close, agentRemove, destroy and keylog, driven with stand-in requests and sockets.
 func TestAgentAPI(t *testing.T) { nodetest.Check(t, "testdata/agent_api.js", nil) }
@@ -57,6 +65,11 @@ func TestClientAPI(t *testing.T) { nodetest.Check(t, "testdata/client_api.js", n
 // around the calls it makes of sockets, parsers and listeners.
 func TestClientFrames(t *testing.T) { nodetest.Check(t, "testdata/client_frames.js", nil) }
 
-// _http_server's frames: the errors the server's constructor and ServerResponse's methods throw, and
-// the frames around the listeners of the server's, the responses' and the sockets' events.
-func TestServerFrames(t *testing.T) { nodetest.Check(t, "testdata/server_frames.js", nil) }
+// ClientRequest details: the keys and listeners of a request with a signal, _deferToConnect's
+// result and frames, the stream a destroyed request waits on, and the frames of 'prefinish' and of
+// a destroyed request's 'error' and 'close'.
+func TestClientDetails(t *testing.T) { nodetest.Check(t, "testdata/client_details.js", nil) }
+
+// lib/http.js: the module's keys and accessors, createServer, request, get and setMaxIdleHTTPParsers
+// with the frames of their own, METHODS, maxHeaderSize and globalAgent.
+func TestHTTPModule(t *testing.T) { nodetest.Check(t, "testdata/http_module.js", nil) }

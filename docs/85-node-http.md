@@ -1,6 +1,6 @@
 # 85. node's http in Go
 
-Status: in progress (12-12). Follows docs/84 (net in Go), under the decision that warp's node API is
+Status: steps 0-5 done (12-12): no node JavaScript is left in nodejs/http (lib/ is deleted). Follows docs/84 (net in Go), under the decision that warp's node API is
 Go behind the host interface (11-07). node v23.11.1 stays the oracle.
 
 ## Why
@@ -83,10 +83,10 @@ docs/84's, unchanged:
   `new ServerResponse` in JavaScript. Hooks that need to see node's order (a subscriber to
   'http.server.response.created', an observer of 'http', tracing, a subclass of ServerResponse) get
   the constructor's own sequence. The diagnostics channels' `hasSubscribers` is a prototype
-  comparison unless Channel.prototype's getter is replaced, and the http observers' count is read
-  where internal/perf/observe reads it. Frames: every call that may run JavaScript or throw is in the
-  frame node's function has at node's position (server_sites.go; testdata/server_frames.js is the
-  recording).
+  comparison for a channel with no subscriber (a getter replaced on Channel.prototype is not
+  consulted), and the http observers' count is read where internal/perf/observe reads it. Frames:
+  every call that may run JavaScript or throw is in the frame node's function has at node's position
+  (server_sites.go; testdata/server_frames.js and server_edges.js are the recordings).
   Cost on .12 (plain server, 3 rounds): 1.266M instructions per request on main and 1.272M here
   (+0.5%), 2.065M cycles and 1.925M (-6.8%), 7% more requests per second; Next (4000 requests, 3
   rounds) 26.19M and 26.16M instructions, -1.1% cycles. Each Go-API operation costs 200-900
@@ -94,6 +94,7 @@ docs/84's, unchanged:
   operations: the first port was +8% (1.36M); a template of 44 fields instantiated whole cost 86K
   (its keys made again each time; Configure keeps them), `Stream.call(this)` 20K, a
   `hasSubscribers` getter read 2K each, and the nine functions bound per connection 17K.
+
 - Step 4, part 1 (12-12, branch h85-agent): _http_agent is Go (nodejs/http/agent.go): Agent, its prototype,
   defaultMaxSockets and globalAgent. An agent's requests, sockets and freeSockets stay own properties,
   as ClientRequest (still JavaScript) and https's Agent read and write them; the 'free' listener,
@@ -121,6 +122,7 @@ docs/84's, unchanged:
   reuseSocket without a request and freeSocketErrorListener without an error. agent_debug.js records
   the NODE_DEBUG=http lines. Cost after it, instructions per request on .12, main against the branch:
   client with keepAlive 1.61M to 1.70M, without 2.91M to 3.04M, plain server and Next flat.
+
 - Step 4, ClientRequest (_http_client) is Go (nodejs/http/client*.go, 12-12; _http_agent stays
   JavaScript and is read through its properties, as node reads it): the constructor with its option
   checks and errors, the URL/options merge, `_deferToConnect`, abort / destroy, onSocket and its
@@ -128,7 +130,11 @@ docs/84's, unchanged:
   socket listeners (data, end, error, close, drain, timeout), responseOnEnd / responseKeepAlive,
   upgrade and CONNECT. A request's fields come from an ObjectTemplate (OutgoingMessage's, then the
   client's, one template with and one without `timeout`, as node adds the key only when it is
-  given), the ones the constructor learns later set once. Cuts that made it no worse than the
+  given), the ones the constructor learns later set once. A request with a signal gets only the
+  fields before `method` from its template and the rest one by one after addAbortSignal, as node
+  has them: an aborted signal destroys the request there (its kError key comes before `method`),
+  and finished() adds an 'aborted' listener to a request whose `aborted` is already a boolean.
+  Cuts that made it no worse than the
   JavaScript: `req.socket` is read as `this[kSocket]` in Go rather than through OutgoingMessage's
   accessor (2.5K instructions each, a dozen a request); `hasSubscribers` is not asked of a channel
   that still has the inactive channel prototype (a constant getter); the several `on` or
@@ -139,3 +145,20 @@ docs/84's, unchanged:
   26.2M instructions per request). Two net bugs found, not fixed here and present on main: a
   socket destroyed while it connects leaves its ConnectWrap active (the process then never
   exits), and an exception thrown by a 'data' listener stops the socket from being read again.
+- Step 5 (12-12): http.js, internal/http.js and internal/freelist.js are Go (nodejs/http/http.go,
+  ihttp.go, freelist.go) and nodejs/http/lib/ is deleted: the builtin loader loads no http JavaScript.
+  http's exports are in node's key order, createServer / request / get / setMaxIdleHTTPParsers run in
+  the frames node's functions have (node:http:63, 102, 113, 114, 142), METHODS is the sorted
+  parser method list, and maxHeaderSize, globalAgent (its setter writes _http_agent's export) and
+  WebSocket / CloseEvent / MessageEvent are the accessors node defines. internal/http keeps the Date
+  header's once-a-second cache in Go, and OutgoingMessage reads it without a JS call; the parsers'
+  FreeList is a class whose alloc and free the server and client call as Go bodies (goutil.HostFn).
+  testdata/http_module.js records the module's keys, descriptors, errors and frames from node.
+  WebSocket and its two events still need internal/deps/undici/undici, which warp has no module for
+  (as before this step).
+- Steps 3, 4 and 5 together (12-12, merged on h85-s5), .12, base main 8b2d14177: plain server (3
+  rounds) 1.263M to 1.281M instructions per request (+1.4%), 2.144M to 2.026M cycles (-5.5%); Next
+  (2 rounds) 26.16M to 26.13M instructions (flat), 52.4M to 51.1M cycles (-2.5%), `/` 200 with 4172
+  bytes on both. The client side is still slower than the JavaScript it replaced (docs above: an
+  agent's addRequest and a socket's accessor reads); the cuts left are a fast spread for plain
+  objects behind CopyDataProperties and Go-side reads of a stream's destroyed and writable state.

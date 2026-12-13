@@ -1,0 +1,31 @@
+aborted signal keys _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,agent,socketPath,method,maxHeaderSize,insecureHTTPParser,joinDuplicateHeaders,path,_ended,res,aborted,timeoutCb,upgradeOrConnect,parser,maxHeadersCount,reusedSocket,host,protocol,Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites),Symbol(kError),Symbol(kUniqueHeaders)
+aborted signal events error
+signal keys _events,_eventsCount,_maxListeners,outputData,outputSize,writable,destroyed,_last,chunkedEncoding,shouldKeepAlive,maxRequestsOnConnectionReached,_defaultKeepAlive,useChunkedEncodingByDefault,sendDate,_removedConnection,_removedContLen,_removedTE,strictContentLength,_contentLength,_hasBody,_trailer,finished,_headerSent,_closed,_header,_keepAliveTimeout,_onPendingData,agent,socketPath,timeout,method,maxHeaderSize,insecureHTTPParser,joinDuplicateHeaders,path,_ended,res,aborted,timeoutCb,upgradeOrConnect,parser,maxHeadersCount,reusedSocket,host,protocol,Symbol(shapeMode),Symbol(kCapture),Symbol(kBytesWritten),Symbol(kNeedDrain),Symbol(corked),Symbol(kChunkedBuffer),Symbol(kChunkedLength),Symbol(kSocket),Symbol(kOutHeaders),Symbol(errored),Symbol(kHighWaterMark),Symbol(kRejectNonStandardBodyWrites),Symbol(kUniqueHeaders)
+signal events complete,abort,request,end,finish,error,close
+port object h.example:8080
+symbol path symbol
+symbol path TypeError ERR_UNESCAPED_CHARACTERS Request path contains unescaped characters
+ownKeys at new ClientRequest (node:_http_client:297:20)
+defer before socket undefined
+setNoDelay 1 at callSocketMethod (node:_http_client:935:7) | at ClientRequest.onSocket (node:_http_client:940:7) | at Object.onceWrapper (node:events:622:26) | at ClientRequest.emit (node:events:519:35)
+setNoDelay 2 at callSocketMethod (node:_http_client:935:7) | at onSocket (node:_http_client:940:7) | at ClientRequest._deferToConnect (node:_http_client:949:5) | at Object.onceWrapper (node:events:622:26)
+defer now undefined
+setKeepAlive true 5 at callSocketMethod (node:_http_client:935:7) | at onSocket (node:_http_client:940:7) | at ClientRequest._deferToConnect (node:_http_client:949:5) | at ClientRequest.setSocketKeepAlive (node:_http_client:987:12)
+setSocketKeepAlive undefined
+defer later undefined
+setNoDelay 3 at Socket.callSocketMethod (node:_http_client:935:7) | at Object.onceWrapper (node:events:621:28) | at Socket.emit (node:events:507:28) | at Object.onceWrapper (node:events:622:26)
+defer setNoDelay TypeError CreateListFromArrayLike called on non-object
+defer bytesRead TypeError Function.prototype.apply was called on 0, which is a number and not a function
+defer _pendingData TypeError Function.prototype.apply was called on null, which is null and not a function
+defer null undefined
+onSocket error boom at ClientRequest.emit (node:events:519:35) | at emitErrorEvent (node:_http_client:104:11) | at _destroy (node:_http_client:898:9) | at onSocketNT (node:_http_client:918:5)
+onSocket close at ClientRequest.emit (node:events:507:28) | at _destroy (node:_http_client:901:11) | at onSocketNT (node:_http_client:918:5)
+socket error undefined TypeError Cannot read properties of undefined (reading 'message')
+other closes
+destroyed error socket hang up at ClientRequest.emit (node:events:519:35) | at emitErrorEvent (node:_http_client:104:11) | at _destroy (node:_http_client:898:9) | at PassThrough.<anonymous> (node:_http_client:912:11)
+destroyed close at ClientRequest.emit (node:events:507:28) | at _destroy (node:_http_client:901:11) | at PassThrough.<anonymous> (node:_http_client:912:11) | at PassThrough.emit (node:events:507:28)
+prefinish at ClientRequest.emit (node:events:507:28) | at ClientRequest._finish (node:_http_outgoing:1169:8) | at ClientRequest._finish (node:_http_client:393:37) | at ClientRequest._flush (node:_http_outgoing:1201:12)
+socket setTimeout 1000 false at Socket.<anonymous> (node:_http_client:974:12) | at Object.onceWrapper (node:events:621:28) | at Socket.emit (node:events:519:35)
+server url /vo
+perf urls http://127.0.0.1/ts
+done
