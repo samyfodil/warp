@@ -61,7 +61,10 @@ func (c *clientMod) class() error {
 func (c *clientMod) finishJS(call js.FunctionCall) (js.Value, error) {
 	r, k := c.r, &c.k
 	this := call.This
-	if _, err := c.o.finishJS(js.FunctionCall{This: this}); err != nil {
+	if err := r.InFrame(c.fr[cFinishBase], this, func() error {
+		_, err := c.o.finishJS(js.FunctionCall{This: this})
+		return err
+	}); err != nil {
 		return js.Value{}, err
 	}
 	var observed js.Value
@@ -139,12 +142,16 @@ func (c *clientMod) startObserving(this js.Value) error {
 	} else if headers, err = r.NewObject(); err != nil {
 		return err
 	}
-	url, err := c.o.add(protocol, mustKey(r, "//"))
+	url, err := c.o.toStr(protocol)
 	if err != nil {
 		return err
 	}
-	for _, p := range []js.Value{host, path} {
-		if url, err = c.o.add(url, p); err != nil {
+	for _, p := range []js.Value{mustKey(r, "//"), host, path} {
+		s, err := c.o.toStr(p)
+		if err != nil {
+			return err
+		}
+		if url, err = r.Concat(url, s); err != nil {
 			return err
 		}
 	}
@@ -280,7 +287,7 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 	r := c.r
 	this, method, args := call.This, call.Argument(0), call.Argument(1)
 	this, method, args = this.Keep(), method.Keep(), args.Keep()
-	callSocketMethod, err := r.NewLentMethod("callSocketMethod", 0, func(js.FunctionCall) (js.Value, error) {
+	callSocketMethod, err := r.NewLentMethod("callSocketMethod", 0, func(call js.FunctionCall) (js.Value, error) {
 		if !method.ToBoolean() {
 			return js.Value{}, nil
 		}
@@ -292,17 +299,14 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		items, err := r.Iterate(args)
-		if err != nil {
-			return js.Value{}, err
-		}
-		return f.Call(socket, items...)
+		_, err = c.callIn(cDeferApply, call.This, c.reflectApply, f, socket, args)
+		return js.Value{}, err
 	})
 	if err != nil {
 		return js.Value{}, err
 	}
 	callSocketMethod = callSocketMethod.Keep()
-	onSocket, err := r.NewLentMethod("onSocket", 0, func(js.FunctionCall) (js.Value, error) {
+	onSocket, err := r.NewLentMethod("onSocket", 0, func(call js.FunctionCall) (js.Value, error) {
 		socket, err := c.socketOf(this)
 		if err != nil {
 			return js.Value{}, err
@@ -312,9 +316,11 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if w.ToBoolean() {
-			return c.callIn(cDeferCall, js.Value{}, callSocketMethod)
+			_, err = c.callIn(cDeferCall, call.This, callSocketMethod)
+		} else {
+			_, err = c.call(cDeferCallLater, call.This, socket, c.o.k.once, c.str.connect, callSocketMethod)
 		}
-		return c.call(cDeferCallLater, js.Value{}, socket, c.o.k.once, c.str.connect, callSocketMethod)
+		return js.Value{}, err
 	})
 	if err != nil {
 		return js.Value{}, err
@@ -324,9 +330,11 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	if !socket.ToBoolean() {
-		return c.call(cDeferOnce, js.Value{}, this, c.o.k.once, c.str.socket, onSocket)
+		_, err = c.call(cDeferOnce, this, this, c.o.k.once, c.str.socket, onSocket)
+	} else {
+		_, err = c.callIn(cDeferNow, this, onSocket)
 	}
-	return onSocket.Call(js.Value{})
+	return js.Value{}, err
 }
 
 // setTimeoutJS is setTimeout(msecs, callback): the request's and its socket's timeout.
@@ -360,7 +368,7 @@ func (c *clientMod) setTimeoutJS(call js.FunctionCall) (js.Value, error) {
 	}
 	msecs = msecs.Keep()
 	later, err := r.NewLentMethod("", 1, func(call js.FunctionCall) (js.Value, error) {
-		return js.Value{}, c.r.InFrame(c.fr[cSetSocketOnce], js.Value{}, func() error {
+		return js.Value{}, c.r.InFrame(c.fr[cSetSocketOnce], call.This, func() error {
 			return c.setSocketTimeout(call.Argument(0), msecs)
 		})
 	})
@@ -382,8 +390,8 @@ func (c *clientMod) setSocketTimeout(sock, msecs js.Value) error {
 		_, err := c.call(cSetSocketNow, js.Value{}, sock, c.o.k.setTimeout, msecs)
 		return err
 	}
-	f, err := c.r.NewLentConstructor("", func(js.FunctionCall) (js.Value, error) {
-		_, err := c.call(cSetSocketTimeout2, js.Value{}, sock, c.o.k.setTimeout, msecs)
+	f, err := c.r.NewLentConstructor("", func(call js.FunctionCall) (js.Value, error) {
+		_, err := c.call(cSetSocketTimeout2, call.This, sock, c.o.k.setTimeout, msecs)
 		return js.Value{}, err
 	})
 	if err != nil {

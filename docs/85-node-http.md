@@ -78,7 +78,11 @@ docs/84's, unchanged:
   socket listeners (data, end, error, close, drain, timeout), responseOnEnd / responseKeepAlive,
   upgrade and CONNECT. A request's fields come from an ObjectTemplate (OutgoingMessage's, then the
   client's, one template with and one without `timeout`, as node adds the key only when it is
-  given), the ones the constructor learns later set once. Cuts that made it no worse than the
+  given), the ones the constructor learns later set once. A request with a signal gets only the
+  fields before `method` from its template and the rest one by one after addAbortSignal, as node
+  has them: an aborted signal destroys the request there (its kError key comes before `method`),
+  and finished() adds an 'aborted' listener to a request whose `aborted` is already a boolean.
+  Cuts that made it no worse than the
   JavaScript: `req.socket` is read as `this[kSocket]` in Go rather than through OutgoingMessage's
   accessor (2.5K instructions each, a dozen a request); `hasSubscribers` is not asked of a channel
   that still has the inactive channel prototype (a constant getter); the several `on` or

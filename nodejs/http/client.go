@@ -19,7 +19,7 @@ type clientMod struct {
 
 	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor    js.Value
 	urlCtor, urlToHTTPOptions, getTimerDuration, addAbortSignal, finished, once       js.Value
-	validateInteger, validateBoolean, objectAssign, defaultTriggerScope               js.Value
+	validateInteger, validateBoolean, objectAssign, reflectApply, defaultTriggerScope js.Value
 	hasObserver, startPerf, stopPerf, isTraceEnabled, traceBegin, traceEnd, nextTrace js.Value
 	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket             js.Value
 	created, start, errCh, finish                                                     js.Value // diagnostics channels
@@ -38,7 +38,7 @@ type clientMod struct {
 	fr        [nCSites]js.FrameSite
 	asr       js.FrameSite
 
-	withTimeout, noTimeout              *js.ObjectTemplate // a request as the constructor leaves it
+	request                             [2][2]*js.ObjectTemplate // by timeout given, then late fields set
 	resource                            *js.ObjectTemplate
 	kLenientAll, kLenientNone, response js.Value
 }
@@ -47,7 +47,7 @@ type clientStrings struct {
 	timeout, socket, error, response, once, data, end, drain, close, free, connect, upgrade, agentRemove, base64 js.Value
 	cont, information, finishEv, abort, setTimeout, setNoDelay, setKeepAlive, http, resourceType, render         js.Value
 	host, hostHeader, authorization, expect, dflt, get, localhost, basic, aborted, hangup                        js.Value
-	trace, maxHeaderSizeName                                                                                     js.Value
+	trace, maxHeaderSizeName, colon                                                                              js.Value
 }
 
 type clientErrors struct {
@@ -182,6 +182,7 @@ func (c *clientMod) lookups() error {
 		{&c.kOutHeaders, ihttp, []string{"kOutHeaders"}},
 		{&c.defaultTriggerScope, hooks, []string{"defaultTriggerAsyncIdScope"}},
 		{&c.objectAssign, prim, []string{"ObjectAssign"}}, {&c.errorCtor, prim, []string{"Error"}},
+		{&c.reflectApply, prim, []string{"ReflectApply"}},
 		{&c.connReset, errs, []string{"ConnResetException"}},
 		{&c.e.argType, codes, []string{"ERR_INVALID_ARG_TYPE"}},
 		{&c.e.invalidProtocol, codes, []string{"ERR_INVALID_PROTOCOL"}},
@@ -197,18 +198,9 @@ func (c *clientMod) lookups() error {
 	if err != nil {
 		return err
 	}
-	name, err := r.NewSymbol("http.client")
-	if err != nil {
+	if c.inactive, err = get(dc, "Channel", "prototype"); err != nil {
 		return err
 	}
-	idle, err := channel.Call(dc, name)
-	if err != nil {
-		return err
-	}
-	if c.inactive, err = idle.Prototype(); err != nil {
-		return err
-	}
-	c.inactive = c.inactive.Keep()
 	for _, ch := range []struct {
 		dst  *js.Value
 		name string
@@ -273,7 +265,7 @@ func (c *clientMod) lookups() error {
 		{&st.get, "GET"}, {&st.localhost, "localhost"}, {&st.basic, "Basic "}, {&st.aborted, "aborted"},
 		{&st.hangup, "socket hang up"}, {&st.trace, "http.client.request"},
 		{&st.setTimeout, "setTimeout"}, {&st.setNoDelay, "setNoDelay"}, {&st.setKeepAlive, "setKeepAlive"},
-		{&st.maxHeaderSizeName, "maxHeaderSize"}, {&st.once, "once"},
+		{&st.maxHeaderSizeName, "maxHeaderSize"}, {&st.once, "once"}, {&st.colon, ":"},
 	} {
 		v, err := r.Key(s.s)
 		if err != nil {

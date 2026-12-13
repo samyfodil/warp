@@ -42,3 +42,8 @@ func TestClientAPI(t *testing.T) { nodetest.Check(t, "testdata/client_api.js", n
 // _http_client's frames: the errors the constructor and the request's methods throw, and the frames
 // around the calls it makes of sockets, parsers and listeners.
 func TestClientFrames(t *testing.T) { nodetest.Check(t, "testdata/client_frames.js", nil) }
+
+// ClientRequest details: the keys and listeners of a request with a signal, _deferToConnect's
+// result and frames, the stream a destroyed request waits on, and the frames of 'prefinish' and of
+// a destroyed request's 'error' and 'close'.
+func TestClientDetails(t *testing.T) { nodetest.Check(t, "testdata/client_details.js", nil) }

@@ -744,19 +744,29 @@ func (m *outgoingMod) construct(c js.FunctionCall) (js.Value, error) {
 // eeFields is how many of messageFields EventEmitter's constructor sets.
 const eeFields = 5
 
-// messageFields are a message's own keys in the order node's constructor leaves them: EventEmitter's
-// (_events, _eventsCount, _maxListeners, kShapeMode, kCapture), which Stream.call(this) sets, then
-// OutgoingMessage's own; a key is a name or, sym set, a symbol.
-func (m *outgoingMod) messageFields() []struct {
+// nMessageFields is len(messageFields()).
+const nMessageFields = 39
+
+// msgField is one of a message's own keys: the name k, or the symbol sym when that is set.
+type msgField struct {
 	k   js.PropKey
 	sym js.Value
-} {
+}
+
+func (f msgField) key() js.Value {
+	if f.sym.Runtime() != nil {
+		return f.sym
+	}
+	return f.k.Value()
+}
+
+// messageFields are a message's own keys in the order node's constructor leaves them: EventEmitter's
+// (_events, _eventsCount, _maxListeners, kShapeMode, kCapture), which Stream.call(this) sets, then
+// OutgoingMessage's own.
+func (m *outgoingMod) messageFields() []msgField {
 	shapeMode, capture, _ := events.InstanceSymbols(m.r)
 	k := &m.k
-	return []struct {
-		k   js.PropKey
-		sym js.Value
-	}{
+	return []msgField{
 		{k: k.events}, {k: k.eventsCount}, {k: k.maxListeners}, {sym: shapeMode}, {sym: capture},
 		{k: k.outputData}, {k: k.outputSize}, {k: k.writable}, {k: k.destroyed}, {k: k.last},
 		{k: k.chunkedEncoding}, {k: k.shouldKeepAlive}, {k: k.maxReached}, {k: k.defaultKeepAlive},
@@ -769,45 +779,58 @@ func (m *outgoingMod) messageFields() []struct {
 	}
 }
 
+// fieldTemplate is the template of an object with the fields' keys, in their order.
+func fieldTemplate(r *js.Runtime, fields []msgField) (*js.ObjectTemplate, error) {
+	t := r.NewObjectTemplate()
+	for _, f := range fields {
+		if err := t.Set(f.key(), js.Value{}); err != nil {
+			return nil, err
+		}
+	}
+	return t, nil
+}
+
 // messageTemplate makes the template of a message's fields (messageFields), every value undefined:
 // init gives each message its own.
 func (m *outgoingMod) messageTemplate() error {
 	if _, _, ok := events.InstanceSymbols(m.r); !ok {
 		return errors.New("http: _http_outgoing loaded before events")
 	}
-	m.message = m.r.NewObjectTemplate()
-	for _, f := range m.messageFields() {
-		name := f.sym
-		if name.Runtime() == nil {
-			name = f.k.Value()
-		}
-		if err := m.message.Set(name, js.Value{}); err != nil {
-			return err
-		}
-	}
-	return nil
+	var err error
+	m.message, err = fieldTemplate(m.r, m.messageFields())
+	return err
 }
 
 // init is the body of OutgoingMessage(options) on this: Stream.call(this), then node's fields in its
-// order. A receiver new made (new ServerResponse's) is given them all at once from the template,
-// EventEmitter's in their places before Stream.call(this) sets them.
+// order.
 func (m *outgoingMod) init(this, options js.Value) error {
-	r := m.r
-	outputData, err := r.NewArray()
+	var buf [nMessageFields]js.Value
+	values, err := m.appendMessageValues(buf[:0], options)
 	if err != nil {
 		return err
 	}
+	return m.setFields(this, m.message, m.messageFields, values)
+}
+
+// appendMessageValues appends to dst the values OutgoingMessage(options) gives messageFields, in
+// their order, EventEmitter's undefined.
+func (m *outgoingMod) appendMessageValues(dst []js.Value, options js.Value) ([]js.Value, error) {
+	r := m.r
+	outputData, err := r.NewArray()
+	if err != nil {
+		return nil, err
+	}
 	chunked, err := r.NewArray()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var hwm, reject js.Value
 	if !options.IsNullish() {
 		if hwm, err = options.GetProp(m.k.highWaterMark); err != nil {
-			return err
+			return nil, err
 		}
 		if reject, err = options.GetProp(m.k.rejectNonStandard); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if hwm.IsNullish() {
@@ -818,22 +841,27 @@ func (m *outgoingMod) init(this, options js.Value) error {
 	}
 	var u js.Value
 	t, f, zero := r.Bool(true), r.Bool(false), r.Number(0)
-	values := [...]js.Value{u, u, u, u, u,
+	return append(dst, u, u, u, u, u,
 		outputData, zero, t, f, f, f, t, f, t, t, f, f, f, f, f, zero, m.null, t, m.empty, f, f, f, zero,
-		chunked, zero, f, m.null, m.null, m.null, zero, m.nop, m.null, hwm, reject}
-	ok, err := m.message.Configure(this, values[:]...)
+		chunked, zero, f, m.null, m.null, m.null, zero, m.nop, m.null, hwm, reject), nil
+}
+
+// setFields gives this the values of fields, EventEmitter's set by Stream.call(this): at once from
+// tmpl, the template of fields, when this is a new object, else one by one.
+func (m *outgoingMod) setFields(this js.Value, tmpl *js.ObjectTemplate, fields func() []msgField, values []js.Value) error {
+	ok, err := tmpl.Configure(this, values...)
 	if err != nil {
 		return err
 	}
 	if _, err := m.stream.Call(this); err != nil || ok {
 		return err
 	}
-	for i, p := range m.messageFields()[eeFields:] {
+	for i, p := range fields()[eeFields:] {
 		v := values[eeFields+i]
 		if p.sym.Runtime() != nil {
-			err = setKey(r, this, p.sym, v)
+			err = setKey(m.r, this, p.sym, v)
 		} else {
-			err = setProp(r, this, p.k, v)
+			err = setProp(m.r, this, p.k, v)
 		}
 		if err != nil {
 			return err
