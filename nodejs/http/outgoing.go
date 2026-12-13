@@ -30,6 +30,7 @@ type outgoingMod struct {
 	str                                                                             outgoingStrings
 
 	send, writeRaw, flushOutput, setHeader, uncork, hasHeader, finish goutil.HostFn
+	appendHeader, removeHeader, storeFn, flush                        goutil.HostFn
 	message                                                           *js.ObjectTemplate // a message as the constructor leaves it
 
 	e       outgoingErrors
@@ -680,13 +681,13 @@ func (m *outgoingMod) class() error {
 		method{"_renderHeaders", 0, m.renderHeadersJS, nil}, method{"cork", 0, m.corkJS, nil},
 		method{"uncork", 0, m.uncorkJS, &m.uncork}, method{"setTimeout", 2, m.setTimeoutJS, nil},
 		method{"destroy", 1, m.destroyJS, nil}, method{"_send", 4, m.sendJS, &m.send},
-		method{"_writeRaw", 4, m.writeRawJS, &m.writeRaw}, method{"_storeHeader", 2, m.storeHeaderJS, nil},
+		method{"_writeRaw", 4, m.writeRawJS, &m.writeRaw}, method{"_storeHeader", 2, m.storeHeaderJS, &m.storeFn},
 		method{"setHeader", 2, m.setHeaderJS, &m.setHeader}, method{"setHeaders", 1, m.setHeadersJS, nil},
-		method{"appendHeader", 2, m.appendHeaderJS, nil}, method{"getHeader", 1, m.getHeaderJS, nil},
+		method{"appendHeader", 2, m.appendHeaderJS, &m.appendHeader}, method{"getHeader", 1, m.getHeaderJS, nil},
 		method{"getHeaderNames", 0, m.getHeaderNamesJS, nil},
 		method{"getRawHeaderNames", 0, m.getRawHeaderNamesJS, nil},
 		method{"getHeaders", 0, m.getHeadersJS, nil}, method{"hasHeader", 1, m.hasHeaderJS, &m.hasHeader},
-		method{"removeHeader", 1, m.removeHeaderJS, nil}, method{"_implicitHeader", 0, m.implicitHeaderJS, nil},
+		method{"removeHeader", 1, m.removeHeaderJS, &m.removeHeader}, method{"_implicitHeader", 0, m.implicitHeaderJS, nil},
 	); err != nil {
 		return err
 	}
@@ -700,7 +701,7 @@ func (m *outgoingMod) class() error {
 	if err := methods(
 		method{"write", 3, m.writeJS, nil}, method{"addTrailers", 1, m.addTrailersJS, nil},
 		method{"end", 3, m.endJS, nil}, method{"_finish", 0, m.finishJS, &m.finish},
-		method{"_flush", 0, m.flushJS, nil}, method{"_flushOutput", 1, m.flushOutputJS, &m.flushOutput},
+		method{"_flush", 0, m.flushJS, &m.flush}, method{"_flushOutput", 1, m.flushOutputJS, &m.flushOutput},
 		method{"flushHeaders", 0, m.flushHeadersJS, nil}, method{"pipe", 0, m.pipeJS, nil},
 	); err != nil {
 		return err
@@ -744,19 +745,27 @@ func (m *outgoingMod) construct(c js.FunctionCall) (js.Value, error) {
 // eeFields is how many of messageFields EventEmitter's constructor sets.
 const eeFields = 5
 
+// messageField is a key of a message: a name, or a symbol when sym is set.
+type messageField struct {
+	k   js.PropKey
+	sym js.Value
+}
+
+// value is the key as a name or symbol value.
+func (f messageField) value() js.Value {
+	if f.sym.Runtime() != nil {
+		return f.sym
+	}
+	return f.k.Value()
+}
+
 // messageFields are a message's own keys in the order node's constructor leaves them: EventEmitter's
 // (_events, _eventsCount, _maxListeners, kShapeMode, kCapture), which Stream.call(this) sets, then
 // OutgoingMessage's own; a key is a name or, sym set, a symbol.
-func (m *outgoingMod) messageFields() []struct {
-	k   js.PropKey
-	sym js.Value
-} {
+func (m *outgoingMod) messageFields() []messageField {
 	shapeMode, capture, _ := events.InstanceSymbols(m.r)
 	k := &m.k
-	return []struct {
-		k   js.PropKey
-		sym js.Value
-	}{
+	return []messageField{
 		{k: k.events}, {k: k.eventsCount}, {k: k.maxListeners}, {sym: shapeMode}, {sym: capture},
 		{k: k.outputData}, {k: k.outputSize}, {k: k.writable}, {k: k.destroyed}, {k: k.last},
 		{k: k.chunkedEncoding}, {k: k.shouldKeepAlive}, {k: k.maxReached}, {k: k.defaultKeepAlive},
@@ -769,45 +778,68 @@ func (m *outgoingMod) messageFields() []struct {
 	}
 }
 
-// messageTemplate makes the template of a message's fields (messageFields), every value undefined:
-// init gives each message its own.
+// Indexes in messageFields of the keys a ServerResponse changes.
+const (
+	fieldShouldKeepAlive = 11
+	fieldSendDate        = 15
+	fieldHasBody         = 22
+	fieldKeepAliveTO     = 34
+	fieldUseChunked      = 14
+	fieldOnPendingData   = 35
+)
+
+// newTemplate makes a template of fields, every value undefined, the keys of the objects a
+// constructor gives its receiver.
+func (m *outgoingMod) newTemplate(fields []messageField) (*js.ObjectTemplate, error) {
+	t := m.r.NewObjectTemplate()
+	for _, f := range fields {
+		if err := t.Set(f.value(), js.Value{}); err != nil {
+			return nil, err
+		}
+	}
+	return t, nil
+}
+
+// messageTemplate makes the template of a message's fields (messageFields): init gives each message
+// its own values.
 func (m *outgoingMod) messageTemplate() error {
 	if _, _, ok := events.InstanceSymbols(m.r); !ok {
 		return errors.New("http: _http_outgoing loaded before events")
 	}
-	m.message = m.r.NewObjectTemplate()
-	for _, f := range m.messageFields() {
-		name := f.sym
-		if name.Runtime() == nil {
-			name = f.k.Value()
-		}
-		if err := m.message.Set(name, js.Value{}); err != nil {
-			return err
-		}
-	}
-	return nil
+	var err error
+	m.message, err = m.newTemplate(m.messageFields())
+	return err
 }
 
 // init is the body of OutgoingMessage(options) on this: Stream.call(this), then node's fields in its
 // order. A receiver new made (new ServerResponse's) is given them all at once from the template,
 // EventEmitter's in their places before Stream.call(this) sets them.
 func (m *outgoingMod) init(this, options js.Value) error {
-	r := m.r
-	outputData, err := r.NewArray()
+	values, err := m.fieldValues(options)
 	if err != nil {
 		return err
 	}
+	return m.configure(this, m.message, m.messageFields(), values, false)
+}
+
+// fieldValues are the values of messageFields OutgoingMessage(options) gives.
+func (m *outgoingMod) fieldValues(options js.Value) ([]js.Value, error) {
+	r := m.r
+	outputData, err := r.NewArray()
+	if err != nil {
+		return nil, err
+	}
 	chunked, err := r.NewArray()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var hwm, reject js.Value
 	if !options.IsNullish() {
 		if hwm, err = options.GetProp(m.k.highWaterMark); err != nil {
-			return err
+			return nil, err
 		}
 		if reject, err = options.GetProp(m.k.rejectNonStandard); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if hwm.IsNullish() {
@@ -816,24 +848,37 @@ func (m *outgoingMod) init(this, options js.Value) error {
 	if reject.IsNullish() {
 		reject = r.Bool(false)
 	}
+	return m.values(make([]js.Value, 0, 39), outputData, chunked, hwm, reject), nil
+}
+
+// values appends to dst messageFields' values for a message made with the given arrays and options.
+func (m *outgoingMod) values(dst []js.Value, outputData, chunked, hwm, reject js.Value) []js.Value {
+	r := m.r
 	var u js.Value
 	t, f, zero := r.Bool(true), r.Bool(false), r.Number(0)
-	values := [...]js.Value{u, u, u, u, u,
+	return append(dst, u, u, u, u, u,
 		outputData, zero, t, f, f, f, t, f, t, t, f, f, f, f, f, zero, m.null, t, m.empty, f, f, f, zero,
-		chunked, zero, f, m.null, m.null, m.null, zero, m.nop, m.null, hwm, reject}
-	ok, err := m.message.Configure(this, values[:]...)
-	if err != nil {
+		chunked, zero, f, m.null, m.null, m.null, zero, m.nop, m.null, hwm, reject)
+}
+
+// configure gives this the fields of tmpl at once, EventEmitter's in their places before
+// Stream.call(this) sets them, or, when ee, holding what it sets (the receiver is new made and no
+// Stream.call(this) is needed once they are given); a receiver the template cannot configure gets
+// each in turn.
+func (m *outgoingMod) configure(this js.Value, tmpl *js.ObjectTemplate, fields []messageField, values []js.Value, ee bool) error {
+	ok, err := tmpl.Configure(this, values...)
+	if err != nil || (ok && ee) {
 		return err
 	}
 	if _, err := m.stream.Call(this); err != nil || ok {
 		return err
 	}
-	for i, p := range m.messageFields()[eeFields:] {
+	for i, p := range fields[eeFields:] {
 		v := values[eeFields+i]
 		if p.sym.Runtime() != nil {
-			err = setKey(r, this, p.sym, v)
+			err = setKey(m.r, this, p.sym, v)
 		} else {
-			err = setProp(r, this, p.k, v)
+			err = setProp(m.r, this, p.k, v)
 		}
 		if err != nil {
 			return err

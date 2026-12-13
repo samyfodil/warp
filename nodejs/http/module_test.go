@@ -50,3 +50,7 @@ func TestClientAPI(t *testing.T) { nodetest.Check(t, "testdata/client_api.js", n
 // _http_client's frames: the errors the constructor and the request's methods throw, and the frames
 // around the calls it makes of sockets, parsers and listeners.
 func TestClientFrames(t *testing.T) { nodetest.Check(t, "testdata/client_frames.js", nil) }
+
+// _http_server's frames: the errors the server's constructor and ServerResponse's methods throw, and
+// the frames around the listeners of the server's, the responses' and the sockets' events.
+func TestServerFrames(t *testing.T) { nodetest.Check(t, "testdata/server_frames.js", nil) }

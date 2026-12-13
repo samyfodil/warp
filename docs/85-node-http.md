@@ -71,6 +71,29 @@ docs/84's, unchanged:
   uncork and write methods, each a lookup up the prototype chain and a call, where the JIT's inline
   caches made them nearly free. A two-entry PropKey hint was tried and cost 2% on the plain server
   (a second probe on every miss); it is not in.
+- Step 3 (12-12): _http_server is Go (nodejs/http/server*.go): ServerResponse, Server, the connection
+  listener, the parser's and the socket's callbacks, STATUS_CODES; lib/_http_server.js is gone. A
+  connection's state is an object whose internal fields hold what node's `state` object holds, a
+  private value of its socket; the listeners and parser callbacks every connection shares are
+  single functions that find it from their receiver (the socket, or the parser through its socket),
+  where node binds nine functions per connection. A response parserOnIncoming makes is born from a
+  template of its 44 fields (the message's 39, ServerResponse's 3, `_maxRequestsPerSocket` and the
+  unique headers' symbol) by ObjectTemplate.Configure, with EventEmitter's four fields given in the
+  template rather than set by `Stream.call(this)` (20K instructions): 44K against 55K for
+  `new ServerResponse` in JavaScript. Hooks that need to see node's order (a subscriber to
+  'http.server.response.created', an observer of 'http', tracing, a subclass of ServerResponse) get
+  the constructor's own sequence. The diagnostics channels' `hasSubscribers` is a prototype
+  comparison unless Channel.prototype's getter is replaced, and the http observers' count is read
+  where internal/perf/observe reads it. Frames: every call that may run JavaScript or throw is in the
+  frame node's function has at node's position (server_sites.go; testdata/server_frames.js is the
+  recording).
+  Cost on .12 (plain server, 3 rounds): 1.266M instructions per request on main and 1.272M here
+  (+0.5%), 2.065M cycles and 1.925M (-6.8%), 7% more requests per second; Next (4000 requests, 3
+  rounds) 26.19M and 26.16M instructions, -1.1% cycles. Each Go-API operation costs 200-900
+  instructions where the JIT's inline caches cost 5-10, so the cuts were in the number of
+  operations: the first port was +8% (1.36M); a template of 44 fields instantiated whole cost 86K
+  (its keys made again each time; Configure keeps them), `Stream.call(this)` 20K, a
+  `hasSubscribers` getter read 2K each, and the nine functions bound per connection 17K.
 - Step 4, part 1 (12-12, branch h85-agent): _http_agent is Go (nodejs/http/agent.go): Agent, its prototype,
   defaultMaxSockets and globalAgent. An agent's requests, sockets and freeSockets stay own properties,
   as ClientRequest (still JavaScript) and https's Agent read and write them; the 'free' listener,

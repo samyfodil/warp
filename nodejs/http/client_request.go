@@ -166,17 +166,11 @@ func pathInvalid(s string) bool {
 
 // fields are a request's own keys in the order node's constructor leaves them past
 // OutgoingMessage's: a key is a name or a symbol.
-func (c *clientMod) fields(withTimeout bool) []struct {
-	k   js.PropKey
-	sym js.Value
-} {
+func (c *clientMod) fields(withTimeout bool) []messageField {
 	k := &c.k
 	fs := c.o.messageFields()
 	add := func(p js.PropKey) {
-		fs = append(fs, struct {
-			k   js.PropKey
-			sym js.Value
-		}{k: p})
+		fs = append(fs, messageField{k: p})
 	}
 	add(c.o.k.agent)
 	add(k.socketPath)
@@ -198,11 +192,7 @@ func (c *clientMod) templates() error {
 	}{{&c.noTimeout, false}, {&c.withTimeout, true}} {
 		*t.dst = c.r.NewObjectTemplate()
 		for _, f := range c.fields(t.withTimeout) {
-			name := f.sym
-			if name.Runtime() == nil {
-				name = f.k.Value()
-			}
-			if err := (*t.dst).Set(name, js.Value{}); err != nil {
+			if err := (*t.dst).Set(f.value(), js.Value{}); err != nil {
 				return err
 			}
 		}
