@@ -255,7 +255,7 @@ func (c *clientMod) destroyJS(call js.FunctionCall) (js.Value, error) {
 	if err := setKey(r, this, c.kError, e); err != nil {
 		return js.Value{}, err
 	}
-	socket, err := this.GetProp(c.o.k.socket)
+	socket, err := c.socketOf(this)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -284,7 +284,7 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 		if !method.ToBoolean() {
 			return js.Value{}, nil
 		}
-		socket, err := this.GetProp(c.o.k.socket)
+		socket, err := c.socketOf(this)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -303,7 +303,7 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 	}
 	callSocketMethod = callSocketMethod.Keep()
 	onSocket, err := r.NewLentMethod("onSocket", 0, func(js.FunctionCall) (js.Value, error) {
-		socket, err := getStrict(r, this, c.o.k.socket)
+		socket, err := c.socketOf(this)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -319,7 +319,7 @@ func (c *clientMod) deferToConnectJS(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	socket, err := this.GetProp(c.o.k.socket)
+	socket, err := c.socketOf(this)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -351,7 +351,7 @@ func (c *clientMod) setTimeoutJS(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	}
-	socket, err := this.GetProp(c.o.k.socket)
+	socket, err := c.socketOf(this)
 	if err != nil {
 		return js.Value{}, err
 	}

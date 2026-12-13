@@ -100,8 +100,12 @@ func (c *clientMod) debugf(msg string) error {
 	return c.dbg.Log(mustKey(c.r, msg))
 }
 
-// hasSubscribers is channel.hasSubscribers.
+// hasSubscribers is channel.hasSubscribers: false, without calling the getter, for a channel that still has
+// the prototype of one nobody subscribed to, whose getter is a constant.
 func (c *clientMod) hasSubscribers(channel js.Value) (bool, error) {
+	if p, err := channel.Prototype(); err == nil && p.StrictEquals(c.inactive) {
+		return false, nil
+	}
 	v, err := channel.GetProp(c.k.hasSubscribers)
 	return v.ToBoolean(), err
 }
@@ -280,11 +284,11 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 		}
 	} else {
 		c.mv(cIsURL)
-		is, err := c.isURL.Call(js.Value{}, input)
+		is, err := c.isURLLike(input)
 		if err != nil {
 			return err
 		}
-		if is.ToBoolean() {
+		if is {
 			c.mv(cURLOptionsOf)
 			if input, err = c.urlToHTTPOptions.Call(js.Value{}, input); err != nil {
 				return err
@@ -457,7 +461,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 			return err
 		}
 		if !host.ToBoolean() {
-			host = c.str.locahost
+			host = c.str.localhost
 		}
 	}
 	if err := optsWithoutSignal.SetProp(k.host, host); err != nil {
@@ -548,7 +552,7 @@ func (c *clientMod) build(this, input, options, cb js.Value) error {
 	}
 	if !maxHeaderSize.IsUndefined() {
 		c.mv(cMaxHeaderSize)
-		if _, err := c.validateInteger.Call(js.Value{}, maxHeaderSize, c.str.lifecycle, r.Number(0)); err != nil {
+		if _, err := c.validateInteger.Call(js.Value{}, maxHeaderSize, c.str.maxHeaderSizeName, r.Number(0)); err != nil {
 			return err
 		}
 	}
@@ -967,4 +971,43 @@ func (c *clientMod) throwAt(s csite, ctor js.Value, args ...js.Value) error {
 		return err
 	}
 	return c.r.Throw(e)
+}
+
+// socketOf is req.socket: OutgoingMessage's getter (this[kSocket]) is read in Go, as the getter does
+// it; a request class that replaced the getter is not asked.
+func (c *clientMod) socketOf(req js.Value) (js.Value, error) {
+	if req.IsNullish() {
+		return js.Value{}, throwRead(c.r, req, "socket")
+	}
+	return req.GetKey(c.kSocket)
+}
+
+// callFn is f.call(recv, ...args) in the frame of site s, for an f looked up once for several calls.
+func (c *clientMod) callFn(s csite, this, recv, f js.Value, k js.PropKey, args ...js.Value) (ret js.Value, err error) {
+	err = c.r.InFrame(c.fr[s], this, func() (err error) {
+		ret, err = callMethod(c.r, f, recv, k.Name(), args...)
+		return err
+	})
+	return ret, err
+}
+
+// isURLLike is internal/url's isURL, a URL-like object: href and protocol set, auth and path undefined.
+func (c *clientMod) isURLLike(v js.Value) (bool, error) {
+	if !v.IsObject() {
+		return false, nil
+	}
+	k := &c.k
+	for _, p := range []js.PropKey{k.href, k.protocol} {
+		x, err := v.GetProp(p)
+		if err != nil || !x.ToBoolean() {
+			return false, err
+		}
+	}
+	for _, p := range []js.PropKey{k.auth, k.path} {
+		x, err := v.GetProp(p)
+		if err != nil || !x.IsUndefined() {
+			return false, err
+		}
+	}
+	return true, nil
 }

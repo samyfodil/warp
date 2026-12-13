@@ -121,3 +121,21 @@ docs/84's, unchanged:
   reuseSocket without a request and freeSocketErrorListener without an error. agent_debug.js records
   the NODE_DEBUG=http lines. Cost after it, instructions per request on .12, main against the branch:
   client with keepAlive 1.61M to 1.70M, without 2.91M to 3.04M, plain server and Next flat.
+- Step 4, ClientRequest (_http_client) is Go (nodejs/http/client*.go, 12-12; _http_agent stays
+  JavaScript and is read through its properties, as node reads it): the constructor with its option
+  checks and errors, the URL/options merge, `_deferToConnect`, abort / destroy, onSocket and its
+  tick, the timeout methods, `_implicitHeader`, the parser's `onIncoming` for a response and the
+  socket listeners (data, end, error, close, drain, timeout), responseOnEnd / responseKeepAlive,
+  upgrade and CONNECT. A request's fields come from an ObjectTemplate (OutgoingMessage's, then the
+  client's, one template with and one without `timeout`, as node adds the key only when it is
+  given), the ones the constructor learns later set once. Cuts that made it no worse than the
+  JavaScript: `req.socket` is read as `this[kSocket]` in Go rather than through OutgoingMessage's
+  accessor (2.5K instructions each, a dozen a request); `hasSubscribers` is not asked of a channel
+  that still has the inactive channel prototype (a constant getter); the several `on` or
+  `removeListener` calls of one function look the method up once; `isURL` is a Go function.
+  Client process on .12 (hcli.js, sequential http.request to a plain server, 5000 requests,
+  base = main): keepAlive off 1.77M to 1.71M instructions per request (-3%, noisy), cycles -5%;
+  keepAlive on 1.012M to 1.023M (+1%), cycles -2%. Plain server and Next unchanged (1.26M and
+  26.2M instructions per request). Two net bugs found, not fixed here and present on main: a
+  socket destroyed while it connects leaves its ConnectWrap active (the process then never
+  exits), and an exception thrown by a 'data' listener stops the socket from being read again.

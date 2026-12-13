@@ -2,7 +2,6 @@ package http
 
 import (
 	"github.com/samyfodil/warp/js"
-	"github.com/samyfodil/warp/nodejs/eventloop"
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
@@ -12,21 +11,21 @@ import (
 // listeners it puts on its socket and response, in Go. A request's state stays in its own
 // properties, as node keeps it, on OutgoingMessage's fields.
 type clientMod struct {
-	r    *js.Runtime
-	o    *outgoingMod
-	c    *commonMod
-	loop *eventloop.EventLoop
-	dbg  *builtin.Debug
-	ee   events.Emitter
+	r   *js.Runtime
+	o   *outgoingMod
+	c   *commonMod
+	dbg *builtin.Debug
+	ee  events.Emitter
 
-	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor     js.Value
-	urlCtor, urlToHTTPOptions, isURL, getTimerDuration, addAbortSignal, finished, once js.Value
-	validateInteger, validateBoolean, objectAssign, defaultTriggerScope, bufferFrom    js.Value
-	hasObserver, startPerf, stopPerf, isTraceEnabled, traceBegin, traceEnd, nextTrace  js.Value
-	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket              js.Value
-	created, start, errCh, finish                                                      js.Value // diagnostics channels
-	resourceCtor, resourceProto                                                        js.Value
-	nop                                                                                js.Value
+	ctor, proto, agentMod, net, process, null, emptyObject, objectProto, errorCtor    js.Value
+	urlCtor, urlToHTTPOptions, getTimerDuration, addAbortSignal, finished, once       js.Value
+	validateInteger, validateBoolean, objectAssign, defaultTriggerScope               js.Value
+	hasObserver, startPerf, stopPerf, isTraceEnabled, traceBegin, traceEnd, nextTrace js.Value
+	connReset, kClientStats, kError, kOutHeaders, kUniqueHeaders, kSocket             js.Value
+	created, start, errCh, finish                                                     js.Value // diagnostics channels
+	resourceProto                                                                     js.Value
+	nop                                                                               js.Value
+	inactive                                                                          js.Value
 
 	socketCloseListener, socketErrorListener, socketOnEnd, socketOnData, ondrain, onIncoming js.Value
 	responseOnEnd, responseOnTimeout, requestOnFinish, emitRequestTimeout, emitFreeNT        js.Value
@@ -47,25 +46,25 @@ type clientMod struct {
 type clientStrings struct {
 	timeout, socket, error, response, once, data, end, drain, close, free, connect, upgrade, agentRemove, base64 js.Value
 	cont, information, finishEv, abort, setTimeout, setNoDelay, setKeepAlive, http, resourceType, render         js.Value
-	host, hostHeader, authorization, expect, crlfHTTP, sp, colon, dflt, get, locahost, basic, aborted, hangup    js.Value
-	connectM, hostLower, trace, slash, errorLower, setTimeoutName, http11, requestEv, lifecycle                  js.Value
+	host, hostHeader, authorization, expect, dflt, get, localhost, basic, aborted, hangup                        js.Value
+	trace, maxHeaderSizeName                                                                                     js.Value
 }
 
 type clientErrors struct {
-	argType, invalidProtocol, unescaped, invalidToken, headersSent, assertion js.Value
+	argType, invalidProtocol, unescaped, invalidToken, headersSent js.Value
 }
 
 type clientKeys struct {
-	method, path, host, protocol, res, req, aborted, timeoutCb, upgradeOrConnect, parser, maxHeadersCount         js.PropKey
-	reusedSocket, ended, socketPath, timeout, maxHeaderSize, insecureHTTPParser, joinDuplicate, hostname          js.PropKey
-	port, defaultPort, setHost, setDefaultHeaders, signal, auth, headers, uniqueHeaders, createConnection         js.PropKey
-	protocolOpt, defaultAgent, addRequest, keepAlive, maxSockets, options, constructor, globalAgent               js.PropKey
-	removeListener, listenerCount, hasSubscribers, publish, getAsyncID, handle, destroySoon, end, connecting      js.PropKey
-	setKeepAlive, setNoDelay, flush, dump, finish, execute, initialize, alloc, upgrade, complete, readable        js.PropKey
-	statusCode, statusMessage, httpVersion, httpVersionMajor, httpVersionMinor, rawHeaders, traceEventID          js.PropKey
-	storeHeader, onSocket, toString, from, hasObserver, code, message, length, parser2, readableFlowing           js.PropKey
-	writableK, setTimeoutK, getHeadersK, emitK, resumeK, shouldKeepAliveK                                         js.PropKey
-	pushK, destroyedK, errorKey, typeKey, requestKey, stack, slice, detail, response, urlK, nameK, deferToConnect js.PropKey
+	method, path, host, protocol, res, req, aborted, timeoutCb, upgradeOrConnect, parser, maxHeadersCount    js.PropKey
+	reusedSocket, ended, socketPath, timeout, maxHeaderSize, insecureHTTPParser, joinDuplicate, hostname     js.PropKey
+	port, defaultPort, setHost, setDefaultHeaders, signal, auth, headers, uniqueHeaders, createConnection    js.PropKey
+	defaultAgent, addRequest, keepAlive, maxSockets, options, constructor, globalAgent                       js.PropKey
+	removeListener, listenerCount, hasSubscribers, publish, getAsyncID, handle, destroySoon, end, connecting js.PropKey
+	setKeepAlive, setNoDelay, flush, dump, finish, execute, initialize, alloc, upgrade, complete, readable   js.PropKey
+	statusCode, statusMessage, httpVersion, httpVersionMajor, httpVersionMinor, rawHeaders, traceEventID     js.PropKey
+	storeHeader, onSocket, toString, from, hasObserver, code, message, length, readableFlowing               js.PropKey
+	writableK, setTimeoutK, getHeadersK, shouldKeepAliveK                                                    js.PropKey
+	pushK, errorKey, typeKey, requestKey, stack, slice, detail, response, urlK, nameK, deferToConnect, href  js.PropKey
 }
 
 type clientKey struct{}
@@ -87,7 +86,7 @@ func loadClient(r *js.Runtime, module js.Value) error {
 	if _, err := builtin.Require(r, "_http_common"); err != nil {
 		return err
 	}
-	c := &clientMod{r: r, o: o, c: commonOf(r), loop: eventloop.Get(r), dbg: builtin.Debuglog(r, "http"), ee: events.Of(r)}
+	c := &clientMod{r: r, o: o, c: commonOf(r), dbg: builtin.Debuglog(r, "http"), ee: events.Of(r)}
 	for i, s := range clientSites {
 		c.fr[i] = r.FrameSite(s.name, "node:_http_client", s.line, s.column)
 		if s.name == "parserOnIncomingClient" {
@@ -171,7 +170,7 @@ func (c *clientMod) lookups() error {
 		path []string
 	}{
 		{&c.urlCtor, url, []string{"URL"}}, {&c.urlToHTTPOptions, url, []string{"urlToHttpOptions"}},
-		{&c.isURL, url, []string{"isURL"}}, {&c.emptyObject, util, []string{"kEmptyObject"}},
+		{&c.emptyObject, util, []string{"kEmptyObject"}},
 		{&c.once, util, []string{"once"}}, {&c.getTimerDuration, timers, []string{"getTimerDuration"}},
 		{&c.addAbortSignal, strm, []string{"addAbortSignal"}}, {&c.finished, strm, []string{"finished"}},
 		{&c.validateInteger, validators, []string{"validateInteger"}},
@@ -198,6 +197,18 @@ func (c *clientMod) lookups() error {
 	if err != nil {
 		return err
 	}
+	name, err := r.NewSymbol("http.client")
+	if err != nil {
+		return err
+	}
+	idle, err := channel.Call(dc, name)
+	if err != nil {
+		return err
+	}
+	if c.inactive, err = idle.Prototype(); err != nil {
+		return err
+	}
+	c.inactive = c.inactive.Keep()
 	for _, ch := range []struct {
 		dst  *js.Value
 		name string
@@ -258,12 +269,11 @@ func (c *clientMod) lookups() error {
 		{&st.finishEv, "finish"}, {&st.abort, "abort"}, {&st.http, "http"},
 		{&st.resourceType, "HTTPINCOMINGMESSAGE"}, {&st.render, "render"}, {&st.hostHeader, "Host"},
 		{&st.host, "host"}, {&st.authorization, "Authorization"}, {&st.expect, "expect"},
-		{&st.crlfHTTP, " HTTP/1.1\r\n"}, {&st.sp, " "}, {&st.colon, ":"}, {&st.dflt, "/"},
-		{&st.get, "GET"}, {&st.locahost, "localhost"}, {&st.basic, "Basic "}, {&st.aborted, "aborted"},
-		{&st.hangup, "socket hang up"}, {&st.connectM, "CONNECT"}, {&st.trace, "http.client.request"},
-		{&st.errorLower, "error"}, {&st.http11, "HTTP/1.1"}, {&st.requestEv, "request"},
+		{&st.dflt, "/"},
+		{&st.get, "GET"}, {&st.localhost, "localhost"}, {&st.basic, "Basic "}, {&st.aborted, "aborted"},
+		{&st.hangup, "socket hang up"}, {&st.trace, "http.client.request"},
 		{&st.setTimeout, "setTimeout"}, {&st.setNoDelay, "setNoDelay"}, {&st.setKeepAlive, "setKeepAlive"},
-		{&st.lifecycle, "maxHeaderSize"}, {&st.once, "once"},
+		{&st.maxHeaderSizeName, "maxHeaderSize"}, {&st.once, "once"},
 	} {
 		v, err := r.Key(s.s)
 		if err != nil {
@@ -298,11 +308,11 @@ func (c *clientMod) lookups() error {
 		{&k.rawHeaders, "rawHeaders"}, {&k.traceEventID, "_traceEventId"}, {&k.storeHeader, "_storeHeader"},
 		{&k.onSocket, "onSocket"}, {&k.toString, "toString"}, {&k.from, "from"}, {&k.hasObserver, "hasObserver"},
 		{&k.code, "code"}, {&k.message, "message"}, {&k.length, "length"}, {&k.readableFlowing, "readableFlowing"},
-		{&k.setTimeoutK, "setTimeout"}, {&k.getHeadersK, "getHeaders"}, {&k.emitK, "emit"},
-		{&k.protocolOpt, "protocol"}, {&k.shouldKeepAliveK, "shouldKeepAlive"}, {&k.destroyedK, "destroyed"},
+		{&k.setTimeoutK, "setTimeout"}, {&k.getHeadersK, "getHeaders"},
+		{&k.shouldKeepAliveK, "shouldKeepAlive"},
 		{&k.writableK, "writable"}, {&k.pushK, "push"}, {&k.errorKey, "error"}, {&k.typeKey, "type"},
 		{&k.requestKey, "request"}, {&k.stack, "stack"}, {&k.slice, "slice"}, {&k.detail, "detail"},
-		{&k.response, "response"}, {&k.urlK, "url"}, {&k.nameK, "name"}, {&k.deferToConnect, "_deferToConnect"},
+		{&k.response, "response"}, {&k.urlK, "url"}, {&k.nameK, "name"}, {&k.deferToConnect, "_deferToConnect"}, {&k.href, "href"},
 	} {
 		var err error
 		if *p.dst, err = r.PropKey(p.name); err != nil {

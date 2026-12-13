@@ -50,7 +50,6 @@ func (c *clientMod) functions() error {
 	if err := ctor.DefineDataProperty("length", r.Number(2), false, false, true); err != nil {
 		return err
 	}
-	c.resourceCtor = ctor.Keep()
 	proto, err := ctor.Get("prototype")
 	if err != nil {
 		return err
@@ -95,7 +94,7 @@ func (c *clientMod) ondrainJS(call js.FunctionCall) (js.Value, error) {
 
 // destroyed is the exception thrown by an op that is JS code the caller runs.
 func (c *clientMod) hadError(req js.Value) (bool, error) {
-	sock, err := c.get(req, c.o.k.socket)
+	sock, err := c.socketOf(req)
 	if err != nil {
 		return false, err
 	}
@@ -104,7 +103,7 @@ func (c *clientMod) hadError(req js.Value) (bool, error) {
 }
 
 func (c *clientMod) setHadError(req js.Value) error {
-	sock, err := c.get(req, c.o.k.socket)
+	sock, err := c.socketOf(req)
 	if err != nil {
 		return err
 	}
@@ -725,15 +724,15 @@ func (c *clientMod) responseStats(parser, req, res js.Value) error {
 			return err
 		}
 	}
+	id, err := req.GetProp(k.traceEventID)
+	if err != nil || !id.IsNumber() {
+		return err
+	}
 	var on js.Value
 	if err := r.InFrame(c.fr[cIncTraceOn], parser, func() (err error) {
 		on, err = c.isTraceEnabled.Call(js.Value{})
 		return err
 	}); err != nil || !on.ToBoolean() {
-		return err
-	}
-	id, err := req.GetProp(k.traceEventID)
-	if err != nil || !id.IsNumber() {
 		return err
 	}
 	path, err := req.GetProp(k.path)
@@ -762,7 +761,7 @@ func (c *clientMod) responseStats(parser, req, res js.Value) error {
 // to the agent once the 'end' listeners have run.
 func (c *clientMod) responseKeepAlive(req js.Value) error {
 	r, k := c.r, &c.k
-	socket, err := c.get(req, c.o.k.socket)
+	socket, err := c.socketOf(req)
 	if err != nil {
 		return err
 	}
@@ -781,6 +780,10 @@ func (c *clientMod) responseKeepAlive(req js.Value) error {
 			return err
 		}
 	}
+	rm, err := getStrict(r, socket, k.removeListener)
+	if err != nil {
+		return err
+	}
 	for _, s := range []struct {
 		site  csite
 		event js.Value
@@ -789,7 +792,7 @@ func (c *clientMod) responseKeepAlive(req js.Value) error {
 		{cKeepRemoveClose, c.str.close, c.socketCloseListener}, {cKeepRemoveError, c.str.error, c.socketErrorListener},
 		{cKeepRemoveData, c.str.data, c.socketOnData}, {cKeepRemoveEnd, c.str.end, c.socketOnEnd},
 	} {
-		if err := c.removeListener(s.site, js.Value{}, socket, s.event, s.fn); err != nil {
+		if _, err := c.callFn(s.site, js.Value{}, socket, rm, k.removeListener, s.event, s.fn); err != nil {
 			return err
 		}
 	}
@@ -832,7 +835,7 @@ func (c *clientMod) responseOnEndJS(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	socket, err := c.get(req, c.o.k.socket)
+	socket, err := c.socketOf(req)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -943,15 +946,11 @@ func (c *clientMod) emitFreeNTJS(call js.FunctionCall) (js.Value, error) {
 	if _, err := c.emit(cFreeClose, js.Value{}, req, c.str.close); err != nil {
 		return js.Value{}, err
 	}
-	socket, err := req.GetProp(c.o.k.socket)
+	socket, err := c.socketOf(req)
 	if err != nil || !socket.ToBoolean() {
 		return js.Value{}, err
 	}
-	sock, err := req.GetProp(c.o.k.socket)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return c.emit(cFreeEmit, js.Value{}, sock, c.str.free)
+	return c.emit(cFreeEmit, js.Value{}, socket, c.str.free)
 }
 
 // emitRequestTimeoutJS is emitRequestTimeout, a socket's 'timeout' listener: the request's 'timeout'.
@@ -975,7 +974,7 @@ func (c *clientMod) tickOnSocket(req, socket js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := setProp(r, req, c.o.k.socket, socket); err != nil {
+	if _, err := c.o.socketSetJS(js.FunctionCall{This: req, Arguments: []js.Value{socket}}); err != nil {
 		return err
 	}
 	insecure, err := req.GetProp(k.insecureHTTPParser)
@@ -1044,6 +1043,10 @@ func (c *clientMod) tickOnSocket(req, socket js.Value) error {
 	if err := parser.SetProp(c.c.k.onIncoming, c.onIncoming); err != nil {
 		return err
 	}
+	on, err := getStrict(r, socket, c.o.k.on)
+	if err != nil {
+		return err
+	}
 	for _, l := range []struct {
 		site  csite
 		event js.Value
@@ -1053,7 +1056,7 @@ func (c *clientMod) tickOnSocket(req, socket js.Value) error {
 		{cTickOnEnd, c.str.end, c.socketOnEnd}, {cTickOnClose, c.str.close, c.socketCloseListener},
 		{cTickOnDrain, c.str.drain, c.ondrain},
 	} {
-		if _, err := c.call(l.site, js.Value{}, socket, c.o.k.on, l.event, l.fn); err != nil {
+		if _, err := c.callFn(l.site, js.Value{}, socket, on, c.o.k.on, l.event, l.fn); err != nil {
 			return err
 		}
 	}
@@ -1099,7 +1102,7 @@ func (c *clientMod) listenSocketTimeout(req js.Value) error {
 	if err := req.SetProp(c.k.timeoutCb, c.emitRequestTimeout); err != nil {
 		return err
 	}
-	socket, err := req.GetProp(c.o.k.socket)
+	socket, err := c.socketOf(req)
 	if err != nil {
 		return err
 	}
