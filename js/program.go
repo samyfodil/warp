@@ -69,6 +69,21 @@ func CompileModule(name, src string) (*Program, error) {
 // IsModule reports whether p was compiled as a Module (CompileModule), not a Script.
 func (p *Program) IsModule() bool { return p.art.ModuleRecord != nil }
 
+// Requests are the module requests of p, a Module, as Module.Requests lists a module record's: in
+// source order, each specifier once, with p's name as their Referrer. A Script has none. A host
+// reads them to fetch a module graph before it loads it.
+func (p *Program) Requests() []ModuleRequest {
+	mr := p.art.ModuleRecord
+	if mr == nil {
+		return nil
+	}
+	out := make([]ModuleRequest, len(mr.Requested))
+	for i, s := range mr.Requested {
+		out[i] = ModuleRequest{Referrer: p.name, Specifier: s, Attributes: mr.RequestAttrs[s]}
+	}
+	return out
+}
+
 // Source is the source text p was compiled from.
 func (p *Program) Source() string { return p.art.Source }
 
