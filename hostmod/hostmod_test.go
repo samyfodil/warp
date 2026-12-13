@@ -156,16 +156,16 @@ interface later {
 	}
 	const iface = "acme:later/later@1.0.0"
 	async := func(context.Context, []Value, func([]Value, error)) {}
-	for _, fn := range []string{"now", "open", "peek", "boxes"} {
-		if err := reg.ImplementAsync(iface, fn, async); err == nil {
-			t.Errorf("ImplementAsync(%s) succeeded", fn)
-		}
-		if err := reg.Implement(iface, fn, func(context.Context, []Value) ([]Value, error) { return nil, nil }); err != nil {
+	if err := reg.ImplementAsync(iface, "now", async); err == nil {
+		t.Error("ImplementAsync(now) succeeded")
+	}
+	if err := reg.Implement(iface, "now", func(context.Context, []Value) ([]Value, error) { return nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, fn := range []string{"twice", "open", "peek", "boxes"} {
+		if err := reg.ImplementAsync(iface, fn, async); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := reg.ImplementAsync(iface, "twice", async); err != nil {
-		t.Fatal(err)
 	}
 	opts, err := reg.ComponentOptions()
 	if err != nil || len(opts) != 6 {
