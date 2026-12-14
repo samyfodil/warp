@@ -28,6 +28,9 @@ type commons struct {
 
 	writeGeneric, writevGeneric, onStreamRead, onWriteComplete, setStreamTimeout js.Value
 
+	// writeReq is the properties createWriteWrap gives a WriteWrap, in node's order.
+	writeReq *js.ObjectTemplate
+
 	encNames []encName
 	writes   [nWrites]writeMethod
 	k        commonsKeys
@@ -238,6 +241,12 @@ func (c *commons) init() error {
 			return err
 		}
 	}
+	c.writeReq = r.NewObjectTemplate()
+	for _, k := range []js.PropKey{c.k.handle, c.k.oncomplete, c.k.async, c.k.bytes, c.k.buffer, c.k.callback} {
+		if err := c.writeReq.Set(k.Value(), js.Value{}); err != nil {
+			return err
+		}
+	}
 	for i, w := range []struct{ name, enc string }{
 		wBuffer: {"writeBuffer", "buffer"}, wLatin1: {"writeLatin1String", "latin1"},
 		wUtf8: {"writeUtf8String", "utf8"}, wAscii: {"writeAsciiString", "latin1"},
@@ -338,6 +347,11 @@ func (c *commons) createWriteWrap(handle, cb js.Value) (js.Value, error) {
 	req, err := c.r.New(c.writeWrap)
 	if err != nil {
 		return js.Value{}, err
+	}
+	if ok, err := c.writeReq.Configure(req, handle, c.onWriteComplete, c.fls, c.r.Number(0), c.null, cb); err != nil {
+		return js.Value{}, err
+	} else if ok {
+		return req, nil
 	}
 	for _, p := range []struct {
 		k js.PropKey

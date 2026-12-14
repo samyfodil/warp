@@ -43,7 +43,7 @@ type serverMod struct {
 	kState                                                                                 js.Private
 	socketSetEncoding, setupTracking, storeOptionsFn, preCloseFn, noop                     js.Value
 	listenerWrap                                                                           [3]js.Value // on, addListener, prependListener
-	assign, detach, writeHeadH, eeOn                                                       goutil.HostFn
+	assign, detach, writeHeadH, eeOn, sockOn                                               goutil.HostFn
 
 	// The functions bound to a connection or a response, as templates of functions with the state as
 	// their data, and the templates of the objects node makes.

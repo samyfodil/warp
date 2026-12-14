@@ -259,6 +259,21 @@ func readableOf(r *js.Runtime) (*readableMod, error) {
 	return m, nil
 }
 
+// Method is the Go body of f when f is Readable.prototype's on, push or read as this module made
+// it, for another module's Go to run directly while a stream's method is still f (docs/86).
+func Method(r *js.Runtime, f js.Value) (js.Func, bool) {
+	m, ok := r.Data(readableKey{}).(*readableMod)
+	if !ok {
+		return nil, false
+	}
+	for _, h := range [...]hostFn{m.onFn, m.pushFn, m.readFn} {
+		if h.fn != nil && f.StrictEquals(h.v) {
+			return h.fn, true
+		}
+	}
+	return nil, false
+}
+
 func loadReadable(r *js.Runtime, module js.Value) error {
 	m, err := readableOf(r)
 	if err != nil {

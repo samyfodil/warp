@@ -196,7 +196,7 @@ func (s *serverMod) setupConnection(server, socket js.Value) error {
 		}
 	}
 	r.MoveFrame(s.fr[ssConnOnTimeout])
-	if _, err := invoke(r, socket, s.om.k.on, s.str.timeout, s.socketOnTimeout); err != nil {
+	if _, err := s.om.callOwnHere(s.sockOn, socket, s.str.timeout, s.socketOnTimeout); err != nil {
 		return err
 	}
 	r.MoveFrame(s.fr[ssConnAlloc])
@@ -278,7 +278,7 @@ func (s *serverMod) setupConnection(server, socket js.Value) error {
 		{s.str.drain, s.fnDrain, ssConnOnDrain},
 	} {
 		r.MoveFrame(s.fr[l.site])
-		if _, err := invoke(r, socket, s.om.k.on, l.event, l.fn); err != nil {
+		if _, err := s.om.callOwnHere(s.sockOn, socket, l.event, l.fn); err != nil {
 			return err
 		}
 	}
@@ -291,7 +291,7 @@ func (s *serverMod) setupConnection(server, socket js.Value) error {
 		site  ssite
 	}{{s.str.resume, s.onSocketResume, ssConnOnResume}, {s.str.pause, s.onSocketPause, ssConnOnPause}} {
 		r.MoveFrame(s.fr[l.site])
-		if _, err := invoke(r, socket, s.om.k.on, l.event, l.fn); err != nil {
+		if _, err := s.om.callOwnHere(s.sockOn, socket, l.event, l.fn); err != nil {
 			return err
 		}
 	}

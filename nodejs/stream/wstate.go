@@ -180,18 +180,15 @@ func (v ws) entries(from int64, withCallback bool) (js.Value, error) {
 			}
 			continue
 		}
-		o, err := r.NewObject()
+		keys := [3]js.PropKey{v.m.u.k.chunk, v.m.u.k.encoding, v.m.u.k.callback}
+		vals := [3]js.Value{at0(buf, int(i)), at0(buf, int(i)+1)}
+		props := 2
+		if withCallback {
+			vals[2], props = at0(buf, int(i)+2), 3
+		}
+		o, err := r.NewObjectWith(js.Value{}, keys[:props], vals[:props])
 		if err != nil {
 			return js.Value{}, err
-		}
-		keys := []js.PropKey{v.m.u.k.chunk, v.m.u.k.encoding, v.m.u.k.callback}
-		if !withCallback {
-			keys = keys[:2]
-		}
-		for j, k := range keys {
-			if err := o.SetProp(k, at0(buf, int(i)+j)); err != nil {
-				return js.Value{}, err
-			}
 		}
 		if err := out.Push(o); err != nil {
 			return js.Value{}, err

@@ -7,6 +7,7 @@ import (
 	"github.com/samyfodil/warp/nodejs/events"
 	"github.com/samyfodil/warp/nodejs/goutil"
 	"github.com/samyfodil/warp/nodejs/internal/builtin"
+	"github.com/samyfodil/warp/nodejs/stream"
 )
 
 // lookups finds what the module uses of node's other modules, and makes its symbols, strings and
@@ -130,6 +131,16 @@ func (s *serverMod) lookups() error {
 	}
 	body, _ := events.Method(r, on)
 	s.eeOn = goutil.HostFn{V: on.Keep(), Fn: body, K: s.om.k.on}
+	readable, err := s.im.readable.Get("prototype")
+	if err != nil {
+		return err
+	}
+	if on, err = readable.GetProp(s.om.k.on); err != nil {
+		return err
+	}
+	if body, ok := stream.Method(r, on); ok {
+		s.sockOn = goutil.HostFn{V: on.Keep(), Fn: body, K: s.om.k.on}
+	}
 	for _, sym := range []struct {
 		dst  *js.Value
 		desc string
