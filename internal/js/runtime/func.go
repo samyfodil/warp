@@ -1726,15 +1726,15 @@ func (vm *VM) noteAbsent(c *PropCache, objRef uint32) {
 }
 
 // GetPropertyCached is GetPropertyRef with a host's cache c of keyRef: an own data property of a
-// plain object at c's slot is read with no lookup, and so is the prototype chain of a receiver c
-// knows has no own property by it. A miss looks the name up once and refills c; a name the object
-// does not own is answered by the prototype chain cache when it can be.
+// plain object, a function or an array at c's slot is read with no lookup, and so is the prototype
+// chain of a receiver c knows has no own property by it. A miss looks the name up once and refills
+// c; a name the object does not own is answered by the prototype chain cache when it can be.
 func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, c *PropCache) (value.Value, error) {
 	if !obj.IsObjectLike() || vm.anyDeferredNs {
 		return vm.GetPropertyRef(obj, keyRef)
 	}
 	objRef := obj.Ref()
-	if vm.objInternal(objRef) != 0 {
+	if in := vm.objInternal(objRef); in != 0 && !vm.entriesAnswer(in) {
 		return vm.GetPropertyRef(obj, keyRef)
 	}
 	if cell, eOff, ok := vm.slotEntry(objRef, c.idx); ok {
@@ -1763,6 +1763,17 @@ func (vm *VM) GetPropertyCached(obj value.Value, keyRef uint32, c *PropCache) (v
 		return v, err
 	}
 	return vm.readMember(obj, objRef, keyRef)
+}
+
+// entriesAnswer is whether an object with internal cell in has its own properties of the keys
+// PlainPropKey accepts only in its entries, as readMember reads a level of it: a function or an
+// array.
+func (vm *VM) entriesAnswer(in uint32) bool {
+	switch vm.mem.Cell(mem.Ref(in)).Tag {
+	case value.TagFuncCell, value.TagElements, value.TagArrayDict:
+		return true
+	}
+	return false
 }
 
 // SetPropertyRef is strict-mode obj[key] = v (ObjectSet) for a name already interned that

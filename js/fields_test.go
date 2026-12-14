@@ -189,6 +189,58 @@ func TestPropKeyAbsentCache(t *testing.T) {
 	}
 }
 
+// A function's and an array's own named properties are their entries alone: GetProp reads them,
+// and the prototype methods past them, through the PropKey's caches as a plain object's.
+func TestPropKeyFunctionArrayCache(t *testing.T) {
+	r := newRT(t, WithMemoryLimit(8<<20))
+	k, err := r.PropKey("m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RunString(`globalThis.v = {
+		f: function f() {}, g: () => 1, a: [1, 2], b: Object.assign([], { m: "own b" }),
+	}; Function.prototype.m = "fn proto"; Array.prototype.m = "arr proto"`); err != nil {
+		t.Fatal(err)
+	}
+	v := must(t)(r.Get("v"))
+	for _, step := range []struct{ src, obj, want string }{
+		{"", "f", "fn proto"},
+		{"", "g", "fn proto"},
+		{"", "a", "arr proto"},
+		{"", "b", "own b"},
+		{"", "a", "arr proto"},
+		{`v.f.m = "own f"`, "f", "own f"},
+		{"", "g", "fn proto"},
+		{`delete v.f.m`, "f", "fn proto"},
+		{`v.a.m = "own a"`, "a", "own a"},
+		{`delete v.a.m; v.a.push(3)`, "a", "arr proto"},
+		{`Object.defineProperty(v.a, "m", { get() { return "getter " + this.length; }, configurable: true })`, "a", "getter 3"},
+		{`delete v.a.m; Array.prototype.m = "arr proto 2"`, "a", "arr proto 2"},
+		{`Object.setPrototypeOf(v.g, { m: "new proto" })`, "g", "new proto"},
+		{`Object.defineProperty(v.f, "m", { value: "defined", configurable: true })`, "f", "defined"},
+		{`delete Function.prototype.m; delete v.f.m`, "f", "undefined"},
+	} {
+		if _, err := r.RunString(step.src); err != nil {
+			t.Fatal(err)
+		}
+		if got := must(t)(must(t)(v.Get(step.obj)).GetProp(k)).String(); got != step.want {
+			t.Fatalf("after %q: v.%s.m is %q, want %q", step.src, step.obj, got, step.want)
+		}
+	}
+	kp, err := r.PropKey("push")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := must(t)(v.Get("a"))
+	push := must(t)(a.GetProp(kp))
+	if _, err := push.Call(a, must(t)(r.ToValue(4))); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(t)(r.RunString(`v.a.join()`)).String(); got != "1,2,3,4" {
+		t.Fatalf("push read by GetProp and called: %s", got)
+	}
+}
+
 func TestPropKeyCache(t *testing.T) {
 	r := newRT(t, WithMemoryLimit(8<<20))
 	k, err := r.PropKey("x")
