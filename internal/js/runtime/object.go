@@ -169,37 +169,45 @@ func (vm *VM) entryValue(cellRef uint32, eOff int) value.Value {
 // This is the single choke point for an in-place VALUE overwrite of an existing entry — the ordinary
 // [[Set]] fast path, opSetProp's per-name IC hit, defineOwnProp/defineOwnDesc's value-descriptor
 // case, and Reflect.set's createDataOnReceiver all route through it — so it is where a write landing
-// on the two for-of fast-path probe addresses (%Array.prototype%[@@iterator],
-// %ArrayIteratorPrototype%.next) is caught; see value.ObjForOfProtoPatched. objRef owns the entry; a
-// watched one's named write trips its realm's array ToString cell (arraytostring.go).
+// on a latch's or protector's probe entry is caught (noteWatchedEntry). objRef owns the entry.
 func (vm *VM) setEntryValue(objRef, cellRef uint32, eOff int, v value.Value) {
 	if vm.readU32(objRef, value.ObjFlagsOff)&value.ObjWatched != 0 {
-		vm.noteArrayChainKey(objRef, vm.readU32(cellRef, eOff+value.PropNameOff))
-	}
-	if a := cellRef + uint32(eOff); a != 0 &&
-		(a == vm.forOfMethodRefs[value.ForOfAPIterProbeID] || a == vm.forOfMethodRefs[value.ForOfIterNextProbeID]) {
-		vm.markForOfProtoPatched()
-	}
-	if a := cellRef + uint32(eOff); a != 0 && (a == vm.forOfMapProbes[0] || a == vm.forOfMapProbes[1]) {
-		vm.markForOfMapProtoPatched() // %Map.prototype%[@@iterator] or %MapIteratorPrototype%.next
-	}
-	if a := cellRef + uint32(eOff); a != 0 && (a == vm.forOfSetProbes[0] || a == vm.forOfSetProbes[1]) {
-		vm.markForOfSetProtoPatched() // %Set.prototype%[@@iterator] or %SetIteratorPrototype%.next
-	}
-	if a := cellRef + uint32(eOff); a != 0 && a == vm.forOfSetProbes[2] {
-		vm.markIterSelfPatched() // %Iterator.prototype%[@@iterator]
-	}
-	if w, bit := entryWatchBit(cellRef + uint32(eOff)); vm.entryWatchBits[w]&bit != 0 {
-		if len(vm.forOfAnchors) > 1 { // a second realm exists: the same test against every realm's entries
-			vm.forOfAnchorWrite(cellRef + uint32(eOff))
-		}
-		vm.notePromiseEntry(cellRef + uint32(eOff))
+		vm.noteWatchedEntry(objRef, cellRef, eOff)
 	}
 	if cur := vm.entryRaw(cellRef, eOff); cur.IsBox() {
 		vm.writeBox(cur.Ref(), v)
 		return
 	}
 	vm.writeCellValue(cellRef, eOff+value.PropValueOff, v)
+}
+
+// noteWatchedEntry is setEntryValue's write to an entry of watched objRef: a named write trips its
+// realm's array ToString cell (arraytostring.go), and a write to the for-of fast paths' probes
+// (%Array.prototype%[@@iterator], %ArrayIteratorPrototype%.next, see value.ObjForOfProtoPatched, and
+// the Map, Set and Iterator ones) or to a promise, species or regexp protector's latches them. Every
+// probe is an entry of a watched object, so a write to any other object's entry is to none of them,
+// however many realms' probes the entry filter holds.
+func (vm *VM) noteWatchedEntry(objRef, cellRef uint32, eOff int) {
+	vm.noteArrayChainKey(objRef, vm.readU32(cellRef, eOff+value.PropNameOff))
+	a := cellRef + uint32(eOff)
+	if a == vm.forOfMethodRefs[value.ForOfAPIterProbeID] || a == vm.forOfMethodRefs[value.ForOfIterNextProbeID] {
+		vm.markForOfProtoPatched()
+	}
+	if a == vm.forOfMapProbes[0] || a == vm.forOfMapProbes[1] {
+		vm.markForOfMapProtoPatched()
+	}
+	if a == vm.forOfSetProbes[0] || a == vm.forOfSetProbes[1] {
+		vm.markForOfSetProtoPatched()
+	}
+	if a == vm.forOfSetProbes[2] {
+		vm.markIterSelfPatched()
+	}
+	if w, bit := entryWatchBit(a); vm.entryWatchBits[w]&bit != 0 {
+		if len(vm.forOfAnchors) > 1 { // a second realm exists: the same test against every realm's entries
+			vm.forOfAnchorWrite(a)
+		}
+		vm.notePromiseEntry(a)
+	}
 }
 
 // entryPayload and allocBox: heap.Heap.
