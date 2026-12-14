@@ -175,3 +175,10 @@ docs/84's, unchanged:
   calls have theirs. .12 against main (warp-g5): plain server (3 rounds) 1.265M to 1.282M
   instructions per request (+1.3%), 2.077M to 2.000M cycles (-3.7%); Next (2 rounds) 26.31M to
   26.13M instructions (-0.7%), cycles flat (50.6M to 50.9M), `/` 200 with 4172 bytes on both.
+- The two cuts step 4 named (12-13/14). Go's reads of a field-test getter (a stream's destroyed,
+  writable and the other flags, js.FastFieldTest) answer with no call where the kernel would
+  (b418ac302): the plain server and Next are flat on .12 (1.258M to 1.261M and 25.76M to 25.74M
+  instructions a request, noise), the reads being the client's. Go's CopyDataProperties runs the
+  spread kernel a literal's spread runs (aff6ee2f8): the client loop on .12, 3 rounds, 1.694M to
+  1.683M instructions a request with keepAlive (-0.6%) and 2.941M to 2.898M without (-1.5%),
+  every round lower. What is left of the gap is the count of API operations a request: docs/86.
