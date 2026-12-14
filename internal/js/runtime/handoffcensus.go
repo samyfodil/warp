@@ -116,6 +116,20 @@ func (vm *VM) censusKey(frame mem.Ref, idx int, ip uint32) string {
 		key += " " + vm.censusRecv(vm.getReg(frame, c)) + " [" + vm.censusRecv(vm.getReg(frame, b)) + "]"
 	case bytecode.OpToString:
 		key += " " + vm.censusKind(vm.getReg(frame, b))
+	case bytecode.OpThrow:
+		// What is thrown, and an error's name and message head: which code throws as control flow.
+		v := vm.getReg(frame, a)
+		key += fmt.Sprintf(" rethrow=%d %s", b, vm.censusRecv(v))
+		if v.IsObjectLike() {
+			for _, name := range []string{"name", "message"} {
+				if k, err := vm.internPropKey(name); err == nil {
+					if s, ok := vm.getProp(v.Ref(), k); ok && s.IsString() {
+						text := vm.strContentBE(s.Ref())
+						key += " " + strconv.Quote(text[:min(len(text), 40)])
+					}
+				}
+			}
+		}
 	case bytecode.OpDefineProp, bytecode.OpDefineGetter:
 		key += " " + vm.censusRecv(vm.getReg(frame, a)) + " ." + vm.censusName(b)
 	case bytecode.OpPushHandler:
