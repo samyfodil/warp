@@ -94,16 +94,19 @@ function listen() {
     if (a) udp.send(encode(a, a.big), rinfo.port, rinfo.address);
   });
   udp.bind(0, '127.0.0.1', () => {
+    // listen's callback is a 'listening' listener: a refused port's must not run at the next one's.
+    const listening = () => {
+      tcp.removeListener('error', retry);
+      run();
+    };
     const retry = (err) => {
       if (err.code !== 'EADDRINUSE' && err.code !== 'EACCES') throw err;
+      tcp.removeListener('listening', listening);
       udp.close();
       listen();
     };
     tcp.once('error', retry);
-    tcp.listen(udp.address().port, '127.0.0.1', () => {
-      tcp.removeListener('error', retry);
-      run();
-    });
+    tcp.listen(udp.address().port, '127.0.0.1', listening);
   });
 }
 listen();

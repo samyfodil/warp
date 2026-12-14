@@ -99,12 +99,12 @@ err('createConnection', () => quiet(new ClientRequest({
   await go({ path: '/' });
   handler = () => {};
   const t = await go({ path: '/' }, undefined, (req) => {
-    req.on('socket', (s) => setImmediate(() => {
+    req.on('socket', (s) => s.once('connect', () => setImmediate(() => {
       s.setTimeout = function (ms, cb) { print('socket setTimeout', ms, frames()); return net.Socket.prototype.setTimeout.call(this, ms, cb); };
       req.setTimeout(10);
       s.on('timeout', () => print('timeout listener', frames(1)));
       s.on('timeout', () => req.destroy());
-    }));
+    })));
   });
   const keepAgent = new http.Agent({ keepAlive: true });
   handler = (req, res) => res.end('ok');
