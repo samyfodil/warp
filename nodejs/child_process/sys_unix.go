@@ -47,3 +47,28 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 	}
 	return "", syscall.ENOENT
 }
+
+// stdioPair is the pipe libuv makes for a child's stdio (uv_socketpair): a Unix stream socket pair,
+// the parent's end non-blocking for the loop's poller and the child's blocking. ok is false on a
+// host without socket pairs or descriptor I/O, whose pipes are its files.
+func stdioPair(h *hostos.Host) (parent, child int, ok bool) {
+	fc, isFC := h.Proc.(hostos.FileControl)
+	sio, isIO := h.Proc.(hostos.StreamIO)
+	if h.Net == nil || !isFC || !isIO {
+		return -1, -1, false
+	}
+	fds, err := h.Net.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		return -1, -1, false
+	}
+	fl, err := fc.Fcntl(fds[1], syscall.F_GETFL, 0)
+	if err == nil {
+		_, err = fc.Fcntl(fds[1], syscall.F_SETFL, fl&^syscall.O_NONBLOCK)
+	}
+	if err != nil {
+		sio.Close(fds[0])
+		sio.Close(fds[1])
+		return -1, -1, false
+	}
+	return fds[0], fds[1], true
+}

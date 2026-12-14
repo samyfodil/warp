@@ -58,3 +58,6 @@ func lookPath(h *hostos.Host, file string, env []string, cwd string) (string, er
 	}
 	return "", syscall.ENOENT
 }
+
+// stdioPair: a child's pipes on Windows are the host's (hostos.Piper), read and written as files.
+func stdioPair(*hostos.Host) (parent, child int, ok bool) { return -1, -1, false }

@@ -160,8 +160,17 @@ func (endedPipe) Write([]byte) (int, error) { return 0, syscall.EPIPE }
 // childPipe is one pipe to a child: the end the parent keeps, and whether the child reads it.
 type childPipe struct {
 	index      int
-	parent     hostos.File
+	parent     hostos.File // the parent's end, nil for a socket pair's
+	fd         int         // the parent's end of a socket pair (stdioPair), when parent is nil
 	childReads bool
+}
+
+func (p childPipe) close(h *hostos.Host) {
+	if p.parent != nil {
+		p.parent.Close()
+	} else if sio, ok := h.Proc.(hostos.StreamIO); ok {
+		sio.Close(p.fd)
+	}
 }
 
 // child is a child process the host started.
@@ -200,8 +209,9 @@ func hostDesc(f hostos.File) (uintptr, error) {
 // start starts the child through the host (hostos.Spawner) with its stdio set up: a pipe per 'pipe'
 // entry (the child's end passed to it, the parent's returned), the null device for 'ignore', and
 // the program's descriptor for 'inherit' and a number. The child starts in the program's working
-// directory unless cwd names another.
-func start(st *nodehost.State, so spawnOptions) (*child, []childPipe, error) {
+// directory unless cwd names another. With sockets, a pipe is a socket pair where the host has
+// them, as libuv's are, whose parent's end the loop polls.
+func start(st *nodehost.State, so spawnOptions, sockets bool) (*child, []childPipe, error) {
 	h := st.Host
 	sp, ok := h.Proc.(hostos.Spawner)
 	if !ok {
@@ -229,12 +239,19 @@ func start(st *nodehost.State, so spawnOptions) (*child, []childPipe, error) {
 	files := make([]uintptr, n)
 	var pipes []childPipe
 	var childEnds []hostos.File
+	var childFds []int
+	closeChildFds := func() {
+		for _, fd := range childFds {
+			childPipe{fd: fd}.close(h)
+		}
+	}
 	closeAll := func() {
 		for _, f := range childEnds {
 			f.Close()
 		}
+		closeChildFds()
 		for _, p := range pipes {
-			p.parent.Close()
+			p.close(h)
 		}
 	}
 	for i := range files {
@@ -245,6 +262,14 @@ func start(st *nodehost.State, so spawnOptions) (*child, []childPipe, error) {
 		var f hostos.File
 		switch e.kind {
 		case "pipe", "overlapped":
+			if sockets {
+				if parent, childFd, ok := stdioPair(h); ok {
+					pipes = append(pipes, childPipe{index: i, fd: parent, childReads: i == 0})
+					childFds = append(childFds, childFd)
+					files[i] = uintptr(childFd)
+					continue
+				}
+			}
 			p, ok := h.Proc.(hostos.Piper)
 			if !ok {
 				closeAll()
@@ -296,6 +321,7 @@ func start(st *nodehost.State, so spawnOptions) (*child, []childPipe, error) {
 	for _, f := range childEnds {
 		f.Close()
 	}
+	closeChildFds()
 	return &child{pid: pid, h: h, sp: sp}, pipes, nil
 }
 
@@ -338,7 +364,8 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				if rd.err != nil {
 					return js.Value{}, rd.err
 				}
-				c, pipes, err := start(nodehost.Of(r), so)
+				host := nodehost.Of(r)
+				c, pipes, err := start(host, so, true)
 				if err != nil {
 					// libuv opens the stdio streams even when the exec failed (node expects them):
 					// the parent's ends of pipes whose other end closed.
@@ -360,7 +387,11 @@ func processWrap(r *js.Runtime) (js.Value, error) {
 				for _, p := range pipes {
 					st, ok := pipeStream(r, so.stdio[p.index])
 					if !ok {
-						p.parent.Close()
+						p.close(host.Host)
+						continue
+					}
+					if p.parent == nil {
+						st.Open(p.fd)
 						continue
 					}
 					fd := -1
@@ -521,7 +552,7 @@ func spawnSyncBinding(r *js.Runtime) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		cmd, pipes, err := start(nodehost.Of(r), so)
+		cmd, pipes, err := start(nodehost.Of(r), so, false)
 		if err != nil {
 			return res, setProps(res, prop{"error", uvErrno(err)}, prop{"status", nil}, prop{"signal", nil},
 				prop{"output", nil}, prop{"pid", 0})
