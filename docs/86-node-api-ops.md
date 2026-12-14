@@ -23,6 +23,16 @@ state lookups 40; Socket's construction 33 and the server's onconnection 19. Eac
 instructions (an own data property) to 2.5K (a getter called), where node's JIT'd JavaScript pays a
 few: the gap is the count of operations, not any one.
 
+Next (the same census, requests 1500 less 500 of `/`) makes 3,768 calls a request: http 860, stream
+618, zlib 475, events 446 and 171 through goutil, streambase 253, net 240, webstreams 200,
+diagnostics_channel 166, url 145. They follow the response's chunks: http's writeRawJS 120, zlib's
+reads of its own stream and handle per chunk about 400, the writev path about 210, the writable
+buffer about 170, TracingChannel's hasSubscribers 130 (five channels' getters, 13 times). At 300 to
+500 instructions each that is 1.1M to 1.9M of Next's 25.9M (4 to 7%), against 37% of the plain
+server's: this program closes much of the plain server's gap and a small part of Next's, whose gap is
+spread over the machine code, jitcore, the collector and the host functions' own Go (docs/85's
+12-09 profile).
+
 No single lookup is left to make faster (docs/85, 12-12: a two-way property hint cost 2%). The lever
 is fewer operations a request, by the means V8 gives an embedder, keeping what scripts see as node's.
 
