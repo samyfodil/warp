@@ -675,7 +675,7 @@ func (vm *VM) readMember(recv value.Value, objRef, keyRef uint32) (value.Value, 
 			if !getter.IsFunction() {
 				return value.Undefined, nil
 			}
-			return vm.Call(getter, recv, nil)
+			return vm.callGetter(getter, recv)
 		}
 		v := vm.entryValue(eCell, eOff)
 		if v.IsMissing() && vm.isNamespace(o) {

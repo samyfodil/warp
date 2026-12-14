@@ -5,7 +5,10 @@ import "testing"
 // TestFastFieldTest: getters with FastFieldTest answer as their Go functions do, on machine code (the
 // Go functions running for few of the hot reads) and on the bytecode tier: states of several bit
 // values, one changed after reads, an inherited state, an accessor one, one with no fields, one
-// holding a non-Number, a receiver with no state and primitives.
+// holding a non-Number, a receiver with no state and primitives. Go's reads (GetProp) answer with no
+// call of the Go functions.
+//
+// Ablate: callGetter calls every getter (vm.Call); Go's reads run the Go functions.
 func TestFastFieldTest(t *testing.T) {
 	for _, tier := range []struct {
 		name string
@@ -103,7 +106,7 @@ func TestFastFieldTest(t *testing.T) {
 			got, err := r.RunScript("f.js", `(function () {
 function W(b) { this.pad = 1; this._s = mk(b); this._t = mk(b % 3 ? b : b ^ 4); }
 W.prototype = P;
-const ws = []; for (let b = 0; b < 32; b++) ws.push(new W(b));
+const ws = globalThis.ws = []; for (let b = 0; b < 32; b++) ws.push(new W(b));
 const want = b => [(b & 4) === 4, (b & 3) === 0 && (b & 24) !== 8, (b & 4) === 4 && ((b % 3 ? b : b ^ 4) & 4) === 4];
 let bad = 0, n = 0;
 for (let i = 0; i < 4000; i++) {
@@ -138,6 +141,39 @@ return out.join();
 			}
 			if tier.name == "native" && calls > 300 {
 				t.Fatalf("the Go functions ran %d times: the fast path did not answer", calls)
+			}
+			// Go's reads answer as the kernel does, with no call of the Go functions.
+			ws, err := r.Get("ws")
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := calls
+			for _, name := range []string{"has4", "ok", "both4"} {
+				k, err := r.PropKey(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for b := int64(0); b < 32; b++ {
+					w, err := ws.GetIndex(b)
+					if err != nil {
+						t.Fatal(err)
+					}
+					v, err := w.GetProp(k)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t2 := b
+					if b%3 == 0 {
+						t2 = b ^ 4
+					}
+					want := map[string]bool{"has4": b&4 == 4, "ok": b&3 == 0 && b&24 != 8, "both4": b&4 == 4 && t2&4 == 4}[name]
+					if v.ToBoolean() != want {
+						t.Fatalf("Go read of %s on state %d: %v, want %v", name, b, v.ToBoolean(), want)
+					}
+				}
+			}
+			if calls != before {
+				t.Fatalf("Go's reads ran the Go functions %d times", calls-before)
 			}
 		})
 	}

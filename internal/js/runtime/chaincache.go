@@ -56,7 +56,7 @@ func (vm *VM) chainProbe(recv value.Value, start, key uint32) (v value.Value, ok
 		if !getter.IsFunction() {
 			return value.Undefined, true, nil
 		}
-		v, err := vm.Call(getter, recv, nil)
+		v, err := vm.callGetter(getter, recv)
 		return v, true, err
 	}
 	v = vm.entryValue(cell, off)
