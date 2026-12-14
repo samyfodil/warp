@@ -31,7 +31,7 @@ func (vm *VM) SetInternalFieldCount(v value.Value, n int) error {
 		return err
 	}
 	objRef := v.Ref()
-	if _, ok := vm.internalFields(objRef); ok {
+	if _, _, ok := vm.internalFields(objRef); ok {
 		return nil
 	}
 	ctx, err := vm.heap.AllocContext(0, uint16(n))
@@ -67,22 +67,42 @@ func (vm *VM) InternalFieldsKey() (value.Value, error) {
 // fieldsCacheSize is the number of vm.fieldsCache's entries, a power of two.
 const fieldsCacheSize = 128
 
-// internalFields is the context cell of objRef's internal fields: fieldsCache's, else looked for
-// first at internalAt, the entry index they were found at last.
-func (vm *VM) internalFields(objRef uint32) (uint32, bool) {
+// fieldsEntry is an object of fieldsCache, the context cell of its internal fields and their count.
+type fieldsEntry struct{ obj, ctx, n uint32 }
+
+// CachedInternalFields is InternalFieldsOf of the object objRef when the VM's cache of internal fields
+// holds it, ok false otherwise: a probe with no call in it, which a host's field access inlines before
+// it calls InternalFieldsOf.
+func (vm *VM) CachedInternalFields(objRef uint32) (uint32, int, bool) {
+	e := &vm.fieldsCache[(objRef>>3)&(fieldsCacheSize-1)]
+	if e.obj != objRef || objRef == 0 || vm.fieldsGen != vm.mem.SweepGen() {
+		return 0, 0, false
+	}
+	return e.ctx, int(e.n), true
+}
+
+// internalFields is the context cell of objRef's internal fields and their count: fieldsCache's,
+// else looked for first at internalAt, the entry index they were found at last.
+func (vm *VM) internalFields(objRef uint32) (uint32, int, bool) {
+	if ctx, n, ok := vm.CachedInternalFields(objRef); ok {
+		return ctx, n, true
+	}
+	return vm.internalFieldsMiss(objRef)
+}
+
+// internalFieldsMiss is internalFields of an object fieldsCache does not hold.
+func (vm *VM) internalFieldsMiss(objRef uint32) (uint32, int, bool) {
 	if g := vm.mem.SweepGen(); g != vm.fieldsGen {
-		vm.fieldsCache = [fieldsCacheSize]struct{ obj, ctx uint32 }{}
+		vm.fieldsCache = [fieldsCacheSize]fieldsEntry{}
 		vm.fieldsGen = g
 	}
-	e := &vm.fieldsCache[(objRef>>3)&(fieldsCacheSize-1)]
-	if e.obj == objRef && objRef != 0 {
-		return e.ctx, true
-	}
 	ctx, ok := vm.lookupInternalFields(objRef)
-	if ok {
-		e.obj, e.ctx = objRef, ctx
+	if !ok {
+		return 0, 0, false
 	}
-	return ctx, ok
+	n := uint32(vm.heap.ContextLen(ctx))
+	vm.fieldsCache[(objRef>>3)&(fieldsCacheSize-1)] = fieldsEntry{objRef, ctx, n}
+	return ctx, int(n), true
 }
 
 func (vm *VM) lookupInternalFields(objRef uint32) (uint32, bool) {
@@ -116,11 +136,8 @@ func (vm *VM) InternalFieldCount(v value.Value) int {
 	if !v.IsObjectLike() {
 		return 0
 	}
-	ctx, ok := vm.internalFields(v.Ref())
-	if !ok {
-		return 0
-	}
-	return int(vm.heap.ContextLen(ctx))
+	_, n, _ := vm.internalFields(v.Ref())
+	return n
 }
 
 // GetInternalField is v's internal field i; ok is false when v has no field i.
@@ -128,8 +145,8 @@ func (vm *VM) GetInternalField(v value.Value, i int) (value.Value, bool) {
 	if !v.IsObjectLike() {
 		return value.Undefined, false
 	}
-	ctx, ok := vm.internalFields(v.Ref())
-	if !ok || uint(i) >= uint(vm.heap.ContextLen(ctx)) {
+	ctx, n, ok := vm.internalFields(v.Ref())
+	if !ok || uint(i) >= uint(n) {
 		return value.Undefined, false
 	}
 	return vm.heap.ReadContextSlot(ctx, uint16(i)), true
@@ -138,7 +155,7 @@ func (vm *VM) GetInternalField(v value.Value, i int) (value.Value, bool) {
 // SetInternalField stores x in v's internal field i, a TypeError when v has no field i.
 func (vm *VM) SetInternalField(v value.Value, i int, x value.Value) error {
 	if v.IsObjectLike() {
-		if ctx, ok := vm.internalFields(v.Ref()); ok && uint(i) < uint(vm.heap.ContextLen(ctx)) {
+		if ctx, n, ok := vm.internalFields(v.Ref()); ok && uint(i) < uint(n) {
 			vm.heap.WriteContextSlot(ctx, uint16(i), x)
 			return nil
 		}
@@ -152,11 +169,8 @@ func (vm *VM) InternalFieldsOf(v value.Value) (uint32, int) {
 	if !v.IsObjectLike() {
 		return 0, 0
 	}
-	ctx, ok := vm.internalFields(v.Ref())
-	if !ok {
-		return 0, 0
-	}
-	return ctx, int(vm.heap.ContextLen(ctx))
+	ctx, n, _ := vm.internalFields(v.Ref())
+	return ctx, n
 }
 
 // ReadFieldAt is field i of the fields ctx InternalFieldsOf gave; i is below their count.

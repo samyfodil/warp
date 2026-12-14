@@ -109,9 +109,10 @@ type VM struct {
 	internalKey uint32
 	internalAt  uint32
 	// fieldsCache remembers the context cell of the objects whose internal fields were read last,
-	// direct-mapped by ref: an object keeps its fields' cell for life, and a sweep, which may free
-	// one and let its ref be reused, empties the cache (fieldsGen is the sweep it was filled after).
-	fieldsCache [fieldsCacheSize]struct{ obj, ctx uint32 }
+	// and their count, direct-mapped by ref: an object keeps its fields' cell for life, and a sweep,
+	// which may free one and let its ref be reused, empties the cache (fieldsGen is the sweep it was
+	// filled after).
+	fieldsCache [fieldsCacheSize]fieldsEntry
 	fieldsGen   uint64
 	// jsonFree holds recycled JSON.stringify state (json.go), and jsonActive the running stringifiers,
 	// whose held values are roots. jsonKeys are the interned "toJSON" and "" (0 until first used).
