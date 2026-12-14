@@ -108,6 +108,19 @@ func (vm *VM) censusKey(frame mem.Ref, idx int, ip uint32) string {
 		if op == bytecode.OpCall && strings.HasPrefix(key, "CALL js suspendable") {
 			key += vm.censusAsync(vm.getReg(frame, b+1))
 		}
+	case bytecode.OpSuperCall, bytecode.OpSuperCallSpread:
+		// The super-constructor, and what of the running constructor keeps its template from the kernel.
+		if f := vm.readFuncObj(frame, fn.NumRegs); f.IsObjectLike() {
+			if p := vm.readU32(f.Ref(), value.ObjProtoOff); p != 0 {
+				key += " " + vm.censusCallee(vm.refValue(p))
+			}
+		}
+		if fn.FieldInit != 0 {
+			key += " fields"
+		}
+		if fn.DerivedThisBoxReg != 0 {
+			key += " thisbox"
+		}
 	case bytecode.OpGetProp:
 		key += " " + vm.censusRecv(vm.getReg(frame, b)) + " ." + vm.censusName(c)
 	case bytecode.OpSetProp:
