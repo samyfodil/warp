@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/py/model"
 )
 
 // TestRCDeathTiming: an object dies when its last reference goes, as CPython's reference count frees
@@ -370,5 +373,42 @@ print(gc.collect())
 				t.Fatalf("output %q, want %q (CPython's)", out, tc.want)
 			}
 		})
+	}
+}
+
+// A count-zero exception the cycle collector kills as a group of its own (deaths kept it while an
+// in-flight error named it) drops its lazy traceback, as its death by count does: forced when its
+// frame returns, the traceback would otherwise be stored into the exception's reclaimed cell.
+//
+// Ablate: killGroup without zeroKinds; the entry still names the dead exception.
+func TestKilledExceptionDropsLazyTraceback(t *testing.T) {
+	r := allocsRuntime(t)
+	mark := len(r.roots)
+	exc, err := r.newExc(typeIDs["KeyError"], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.incRef(exc)
+	r.dropRoots(mark)
+	c := mem.Ref(exc.Payload)
+	w := r.m.CellPrefixWord(c)
+	if *w/rcOne != 1 {
+		t.Fatalf("count %d, want 1", *w/rcOne)
+	}
+	r.decRef(exc)
+	if *w >= rcOne || *w&rcZero == 0 {
+		t.Fatalf("prefix %#x: not queued at count zero", *w)
+	}
+	i := len(r.lazyTBs)
+	r.lazyTBs = append(r.lazyTBs, lazyTB{exc: c})
+	r.heap.WriteCellValue(uint32(c), leadOff(excTracebackF), Value{Kind: model.KInt, Payload: lazyTBMark | uint64(i)})
+
+	r.killGroup([]mem.Ref{c})
+
+	if *w&rcDead == 0 {
+		t.Fatalf("prefix %#x: the group did not die", *w)
+	}
+	if got := r.lazyTBs[i].exc; got != 0 {
+		t.Fatalf("lazy traceback %d still names exception %d, which died", i, got)
 	}
 }

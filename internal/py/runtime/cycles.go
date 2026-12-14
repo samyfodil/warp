@@ -302,6 +302,7 @@ func (r *Runtime) killGroup(g []mem.Ref) {
 	// A view among them releases its export first, as memory_dealloc does; a member is a view when
 	// the others hold it as one.
 	r.kindsWithin(g, gm.kinds)
+	r.zeroKinds(in, gm.kinds)
 	for c, k := range gm.kinds {
 		switch {
 		case !in[c]:
@@ -381,6 +382,28 @@ func (r *Runtime) kindsWithin(set []mem.Ref, kinds map[mem.Ref]uint64) {
 	}
 	for _, c := range set {
 		r.forChildrenV(c, note)
+	}
+}
+
+// zeroKinds adds the kinds of the members of in that no other member references: such a member has
+// a count of zero and waits in a zero table, whose entry is the value it dies as. Without its kind,
+// killGroup would skip its death (an exception's lazy traceback would outlive it).
+func (r *Runtime) zeroKinds(in map[mem.Ref]bool, kinds map[mem.Ref]uint64) {
+	note := func(vs []Value) {
+		for _, v := range vs {
+			if c, ok := counted(v); ok && in[c] {
+				if _, known := kinds[c]; !known {
+					kinds[c] = v.Kind
+				}
+			}
+		}
+	}
+	note(r.zero)
+	note(r.zeroOrphans)
+	for _, t := range r.threads {
+		if t != r.cur {
+			note(t.zero)
+		}
 	}
 }
 
