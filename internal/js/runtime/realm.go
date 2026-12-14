@@ -781,6 +781,7 @@ func (vm *VM) markRealm(r *realmFields) {
 	if r.reLast != nil {
 		vm.markReachable(r.reLast.val)
 	}
+	vm.markNativeMatch(r)
 	for _, v := range r.boundHosts {
 		vm.markReachable(v)
 	}

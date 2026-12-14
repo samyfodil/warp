@@ -2341,6 +2341,7 @@ var (
 	regExpPrototypeGetHasIndicesGo        = regExpFlagGetter(6)
 	regExpPrototypeGetUnicodeSetsGo       = regExpFlagGetter(7)
 	regExpPrototypeGetSourceGo            = hostRegExpSource
+	regExpPrototypeTestGo                 = hostRegExpTest
 	atomicsPauseGo                        = hostAtomicsPause
 	datePrototypeSetTimeGo                = hostDateSetTime
 	datePrototypeSetUTCMillisecondsGo     = dateSetter("Date.prototype.setUTCMilliseconds", false, 3)

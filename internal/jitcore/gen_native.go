@@ -445,6 +445,8 @@ func genRegExpSource()
 
 func genRegExpSticky()
 
+func genRegExpTest()
+
 func genRegExpUnicode()
 
 func genRegExpUnicodeSets()

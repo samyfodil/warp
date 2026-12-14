@@ -16,7 +16,9 @@ import (
 // grows or shrinks its array, a typed array, keys and entries iterators; a patched next, another
 // brand's next and a plain object as the iterator, whose JavaScript next is called (no arguments, the
 // iterator its this, a bound one too, a primitive result the following test's TypeError, a throw
-// propagating unclosed), a generator's handing off. The `want` is what node v26.0.0 prints.
+// propagating unclosed), a generator's handing off. The `want` is what node v26.0.0 prints. A step
+// counted may also be the one whose pair's bump finds the allocation buffer's refill batch used up
+// (labRefill's miss is Go's), wherever earlier allocations leave that edge.
 func TestIterNextKernel(t *testing.T) {
 	for _, c := range []struct {
 		name, src, want string
@@ -27,7 +29,7 @@ func TestIterNextKernel(t *testing.T) {
 			for (const [k, v] of m) { try { r += k + "=" + v + ","; } catch (e) {} }
 			for (const k of m.keys()) r += k; for (const v of m.values()) r += v; for (const x of s) r += "s" + x; for (const [a, b] of s.entries()) r += a + b;
 			let p = []; for (const e of m) p.push(e); r += "|" + p.length + (p.length > 1 && p[0] !== p[1]) + (p.length > 0 && Object.getPrototypeOf(p[0]) === Array.prototype && Array.isArray(p[0]));
-			return r; } for (let n = 0; n < 8; n++) out += f(n) + ";";`, "|0falsefalse;k0=0,k00s00|1falsetrue;k0=0,k00s00|1falsetrue;k0=0,k2=2,k0k202s0s408|2truetrue;k0=0,k2=2,k3=3,k0k2k3023s0s4s60812|3truetrue;k0=0,k2=2,k3=3,k4=4,k0k2k3k40234s0s4s6s8081216|4truetrue;k0=0,k2=2,k3=3,k4=4,k5=5,k0k2k3k4k502345s0s4s6s8s1008121620|5truetrue;k0=0,k2=2,k3=3,k4=4,k5=5,k6=6,k0k2k3k4k5k6023456s0s4s6s8s10s120812162024|6truetrue;", 1},
+			return r; } for (let n = 0; n < 8; n++) out += f(n) + ";";`, "|0falsefalse;k0=0,k00s00|1falsetrue;k0=0,k00s00|1falsetrue;k0=0,k2=2,k0k202s0s408|2truetrue;k0=0,k2=2,k3=3,k0k2k3023s0s4s60812|3truetrue;k0=0,k2=2,k3=3,k4=4,k0k2k3k40234s0s4s6s8081216|4truetrue;k0=0,k2=2,k3=3,k4=4,k5=5,k0k2k3k4k502345s0s4s6s8s1008121620|5truetrue;k0=0,k2=2,k3=3,k4=4,k5=5,k6=6,k0k2k3k4k5k6023456s0s4s6s8s10s120812162024|6truetrue;", 2},
 		{"mutation during the loop", `var out = ""; function f() { const m = new Map([[1, "a"], [2, "b"], [3, "c"]]); let r = "";
 			for (const [k, v] of m) { r += k + v; if (k === 1) { m.delete(2); m.set(4, "d"); } }
 			const s = new Set([1, 2, 3]); for (const x of s) { r += x; if (x === 2) s.clear(); }

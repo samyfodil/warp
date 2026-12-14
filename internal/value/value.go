@@ -393,6 +393,7 @@ const (
 	TagProbeTable            uint8 = 73 // an open-addressed hash set (see probe-table layout): CPython's set table, iterated in slot order; traced (66-72 are taken by the shape tags)
 	TagContext               uint8 = 75 // a closure context: { parent, nSlots, nSlots tagged Values } (see context layout); traced
 	TagReLitTable            uint8 = 76 // the VM's regexp literals by their pattern and flags constants (see regexp-literal table layout); pinned, untraced (every ref in it is pinned)
+	TagReScan                uint8 = 77 // a regexp matcher's byte-scan program (see RegExp byte-scan program layout); pinned, a leaf
 )
 
 // NamedOrdinaryCells has bit t set for each internal-cell tag t whose object is ordinary for a named
@@ -658,22 +659,40 @@ const (
 // RealmReLitSlot (0 until the first literal is cached). RealmCollSlot starts the realm's collection
 // copy blocks, CollFields words for Map and then for Set, RealmPrimStrSlot the interned strings
 // ToString gives undefined, null, false and true (PrimUndefined and the rest), and RealmCollArrSlot the
-// array words that follow them.
+// array words that follow them. A jitcore builtin's match of a regexp reads RealmReWatchSlot, nonzero
+// while the realm's regexp protector stands, and the interned "lastIndex" at RealmReLastIndexSlot, and
+// notes the match it makes at RealmReLastSlot, ReLastWords words (ReLast*).
 const (
-	RealmABProtoSlot    = RealmArgsIndexSlot + RealmArgsIndexKeys
-	RealmTAProtoSlot    = RealmABProtoSlot + 1
-	RealmTACtorSlot     = RealmTAProtoSlot + TAKindCount
-	RealmTypedArraySlot = RealmTACtorSlot + TAKindCount
-	RealmTASpeciesSlot  = RealmTypedArraySlot + 1
-	RealmABSpeciesSlot  = RealmTASpeciesSlot + 1
-	RealmIterProtoSlot  = RealmABSpeciesSlot + 1
-	RealmResultSlot     = RealmIterProtoSlot + RealmIterWords
-	RealmReProtoSlot    = RealmResultSlot + ResultLayouts*ResultStride
-	RealmReLitSlot      = RealmReProtoSlot + 1
-	RealmCollSlot       = RealmReLitSlot + 1
-	RealmPrimStrSlot    = RealmCollSlot + 2*CollFields
-	RealmCollArrSlot    = RealmPrimStrSlot + PrimStrs
-	RealmProtoCellSize  = (RealmCollArrSlot + CollArrFields) * 4
+	RealmABProtoSlot     = RealmArgsIndexSlot + RealmArgsIndexKeys
+	RealmTAProtoSlot     = RealmABProtoSlot + 1
+	RealmTACtorSlot      = RealmTAProtoSlot + TAKindCount
+	RealmTypedArraySlot  = RealmTACtorSlot + TAKindCount
+	RealmTASpeciesSlot   = RealmTypedArraySlot + 1
+	RealmABSpeciesSlot   = RealmTASpeciesSlot + 1
+	RealmIterProtoSlot   = RealmABSpeciesSlot + 1
+	RealmResultSlot      = RealmIterProtoSlot + RealmIterWords
+	RealmReProtoSlot     = RealmResultSlot + ResultLayouts*ResultStride
+	RealmReLitSlot       = RealmReProtoSlot + 1
+	RealmCollSlot        = RealmReLitSlot + 1
+	RealmPrimStrSlot     = RealmCollSlot + 2*CollFields
+	RealmCollArrSlot     = RealmPrimStrSlot + PrimStrs
+	RealmReWatchSlot     = RealmCollArrSlot + CollArrFields
+	RealmReLastIndexSlot = RealmReWatchSlot + 1
+	RealmReLastSlot      = RealmReLastIndexSlot + 1
+	RealmProtoCellSize   = (RealmReLastSlot + ReLastWords) * 4
+)
+
+// The words of the realm's last match a jitcore builtin made (RealmReLastSlot), which the legacy
+// RegExp properties read once Go has taken it over: the subject's flat string cell (0 when Go's record
+// is the newer), the matcher's slot (value.ReProgOff's), the flag bits, the UTF-16 unit the match
+// starts at or was searched for from, and whether it starts there.
+const (
+	ReLastSubj = iota
+	ReLastProg
+	ReLastBits
+	ReLastStart
+	ReLastAnchored
+	ReLastWords
 )
 
 // The words of the realm's primitive string block (RealmPrimStrSlot): the interned refs of "undefined",
@@ -851,10 +870,29 @@ const (
 // here). The compiled matcher lives in a process-global Go cache keyed by source+flags (derived data),
 // so the cell carries one outgoing ref (the source string) for the collector.
 const (
-	ReSourceOff = 0 // u32: interned source-pattern string ref
-	ReFlagsOff  = 4 // u32: flag bits (ReGlobal|ReIgnoreCase|…)
-	ReProgOff   = 8 // u32: 1 + index of the compiled matcher in the owning VM's table, 0 = none (NOT a ref)
-	ReBodySize  = 12
+	ReSourceOff = 0  // u32: interned source-pattern string ref
+	ReFlagsOff  = 4  // u32: flag bits (ReGlobal|ReIgnoreCase|…)
+	ReProgOff   = 8  // u32: 1 + index of the compiled matcher in the owning VM's table, 0 = none (NOT a ref)
+	ReScanOff   = 12 // u32: the matcher's byte-scan program (TagReScan, pinned, untraced), 0 = none known
+	ReBodySize  = 16
+)
+
+// RegExp byte-scan program (TagReScan): a pattern's syntax.Simple, which a jitcore builtin runs over an
+// all-ASCII subject. Its flags (ReScanLit and the anchors), the class run's bounds (ReScanUnbounded: no
+// upper one), the literal's length, the class over ASCII as one byte per code (nonzero: a member), and
+// the literal's bytes.
+const (
+	ReScanFlagsOff  = 0
+	ReScanMinOff    = 4
+	ReScanMaxOff    = 8
+	ReScanLenOff    = 12
+	ReScanClassOff  = 16
+	ReScanLitOff    = ReScanClassOff + 128
+	ReScanUnbounded = 1<<32 - 1
+
+	ReScanLit   = 1 // a literal, not a class run
+	ReScanBegin = 2 // anchored at the start of the subject
+	ReScanEnd   = 4 // anchored at the end
 )
 
 // RegExp flag bits ([[OriginalFlags]]), in the canonical `flags` getter order d,g,i,m,s,u,v,y.

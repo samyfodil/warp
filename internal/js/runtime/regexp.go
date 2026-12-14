@@ -206,9 +206,7 @@ func (vm *VM) regExpInitialize(objRef uint32, source, flags string) error {
 	if err != nil {
 		return err
 	}
-	vm.writeU32(uint32(cell), value.ReSourceOff, sv.Ref())
-	vm.writeU32(uint32(cell), value.ReFlagsOff, bits)
-	vm.writeU32(uint32(cell), value.ReProgOff, slot)
+	vm.fillRegExpCell(uint32(cell), sv.Ref(), bits, slot)
 	vm.setObjInternal(objRef, uint32(cell))
 	return vm.defineOwnProp(objRef, vm.mustKey("lastIndex"), value.Number(0), value.PropWritable)
 }
@@ -272,6 +270,7 @@ type reProgEntry struct {
 	prog   *regexp2.Regexp
 	source string
 	bits   uint32
+	scan   uint32 // the byte-scan program (value.TagReScan) once a cell needed it (reNoteScan)
 }
 
 // reProgSlot returns the ReProgOff value for the matcher of source with flag bits bits: 1 + its index

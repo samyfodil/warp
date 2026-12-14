@@ -157,22 +157,25 @@ type reWatch struct {
 	proto, ctor uint32
 	entries     [reGuardCount]uint32
 	tripped     bool
+	mirror      uint32 // the realm's protos cell, whose value.RealmReWatchSlot word is 1 while w holds
 }
 
 // watchRegExpGuards arms the running realm's regexp protector over its guard table.
 func (vm *VM) watchRegExpGuards() {
-	w := reWatch{proto: vm.regexpProto, ctor: vm.regexpIntrinsicCtor}
+	w := reWatch{proto: vm.regexpProto, ctor: vm.regexpIntrinsicCtor, mirror: vm.realmProtoMirrorRef}
 	vm.setObjFlag(w.proto, value.ObjWatched)
 	vm.setObjFlag(w.ctor, value.ObjWatched)
 	for id := range reGuardCount {
 		w.entries[id] = vm.reGuardRefs[id*reGuardSlotsPer]
 		vm.watchEntry(w.entries[id])
 	}
-	if i := vm.reWatchIndex(); i >= 0 {
-		vm.reWatches[i] = w
-		return
+	i := vm.reWatchIndex()
+	if i < 0 {
+		i = len(vm.reWatches)
+		vm.reWatches = append(vm.reWatches, w)
 	}
-	vm.reWatches = append(vm.reWatches, w)
+	vm.reWatches[i] = w
+	vm.reSetTripped(&vm.reWatches[i], false)
 }
 
 // reWatchIndex is the running realm's regexp protector's index in vm.reWatches, -1 for none.
@@ -189,7 +192,7 @@ func (vm *VM) reWatchIndex() int {
 func (vm *VM) noteRegExpEntry(a uint32) {
 	for i := range vm.reWatches {
 		if w := &vm.reWatches[i]; !w.tripped && slices.Contains(w.entries[:], a) {
-			w.tripped = true
+			vm.reSetTripped(w, true)
 		}
 	}
 }
@@ -198,7 +201,7 @@ func (vm *VM) noteRegExpEntry(a uint32) {
 func (vm *VM) noteRegExpObject(objRef uint32) {
 	for i := range vm.reWatches {
 		if w := &vm.reWatches[i]; objRef == w.proto || objRef == w.ctor {
-			w.tripped = true
+			vm.reSetTripped(w, true)
 		}
 	}
 }
@@ -214,8 +217,12 @@ func (vm *VM) reGuards(need uint32) bool {
 	if i < 0 {
 		return vm.reGuardsRead(need)
 	}
-	if w := &vm.reWatches[i]; !w.tripped || vm.reGuardsRead(1<<reGuardCount-1) {
-		w.tripped = false
+	w := &vm.reWatches[i]
+	if !w.tripped {
+		return true
+	}
+	if vm.reGuardsRead(1<<reGuardCount - 1) {
+		vm.reSetTripped(w, false)
 		return true
 	}
 	return vm.reGuardsRead(need)
@@ -956,16 +963,15 @@ func (vm *VM) reLitLookup(srcRef, flagsRef uint32) (reLitEntry, error) {
 	e := reLitEntry{bits: bits, slot: slot}
 	if slot != 0 && len(vm.reLitCache) < reProgMax {
 		// The cell is SHARED by every object this literal creates: nothing writes a TagRegExp
-		// cell after RegExpInitialize fills it (there is no RegExp.prototype.compile), so its
-		// [[OriginalSource]], [[OriginalFlags]] and matcher are the same for all of them. It is
+		// cell after RegExpInitialize fills it (there is no RegExp.prototype.compile) but its
+		// matcher's byte-scan program (reNoteScan), so its [[OriginalSource]], [[OriginalFlags]]
+		// and matcher are the same for all of them. It is
 		// pinned because the memo outlives any one of those objects.
 		c, aerr := vm.mem.Alloc(value.TagRegExp, value.ReBodySize)
 		if aerr != nil {
 			return reLitEntry{}, aerr
 		}
-		vm.writeU32(uint32(c), value.ReSourceOff, srcRef)
-		vm.writeU32(uint32(c), value.ReFlagsOff, bits)
-		vm.writeU32(uint32(c), value.ReProgOff, slot)
+		vm.fillRegExpCell(uint32(c), srcRef, bits, slot)
 		vm.mem.Pin(c)
 		e.cell = uint32(c)
 		if vm.reLitCache == nil {
@@ -1042,9 +1048,7 @@ func (vm *VM) reLitObject(srcRef uint32, e reLitEntry) (value.Value, error) {
 			return value.Undefined, err
 		}
 		cell = uint32(c)
-		vm.writeU32(cell, value.ReSourceOff, srcRef)
-		vm.writeU32(cell, value.ReFlagsOff, e.bits)
-		vm.writeU32(cell, value.ReProgOff, e.slot)
+		vm.fillRegExpCell(cell, srcRef, e.bits, e.slot)
 	}
 	vm.setObjInternal(obj.Ref(), cell)
 	vm.reAppendFresh(obj.Ref(), []uint32{vm.lastIndexKey}, []value.Value{value.Number(0)}, value.PropWritable)

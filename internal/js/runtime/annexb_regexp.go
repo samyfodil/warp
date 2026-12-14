@@ -45,9 +45,7 @@ func hostRegExpCompile(vm *VM, this value.Value, args []value.Value) (value.Valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	vm.writeU32(uint32(cell), value.ReSourceOff, sv.Ref())
-	vm.writeU32(uint32(cell), value.ReFlagsOff, bits)
-	vm.writeU32(uint32(cell), value.ReProgOff, slot)
+	vm.fillRegExpCell(uint32(cell), sv.Ref(), bits, slot)
 	vm.setObjInternal(this.Ref(), uint32(mem.Ref(cell)))
 	return this, vm.setRegExpLastIndex(this, value.Number(0))
 }

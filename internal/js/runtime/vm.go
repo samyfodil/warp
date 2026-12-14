@@ -1888,6 +1888,7 @@ func (vm *VM) publishRealmProtos() {
 	}
 	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReProtoSlot)*4, vm.regexpProto)
 	vm.mem.WriteU32(mem.Ref(vm.realmProtoMirrorRef), int(value.RealmReLitSlot)*4, vm.reLitTable)
+	vm.publishRegExpWords()
 	var coll [2 * value.CollFields]uint32
 	vm.collCopyBlock(coll[:value.CollFields], vm.forOfMethodRefs[value.ForOfMapProtoID], vm.mapIterProto, "set", hostTraitMapSet)
 	vm.collCopyBlock(coll[value.CollFields:], vm.forOfMethodRefs[value.ForOfSetProtoID], vm.setIterProto, "add", hostTraitSetAdd)

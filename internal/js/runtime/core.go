@@ -766,6 +766,8 @@ func (vm *VM) whole(which uint64, this value.Value, args []value.Value) (value.V
 		return hostArrayBufferSliceToImmutable(vm, this, args)
 	case coreout.WholeRegExpSource:
 		return hostRegExpSource(vm, this, args)
+	case coreout.WholeRegExpTest:
+		return hostRegExpTest(vm, this, args)
 	case coreout.WholeAtomics:
 		return hostAtomicsLoad(vm, this, args)
 	case coreout.WholeAtomics + 1:

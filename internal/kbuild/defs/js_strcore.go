@@ -1435,6 +1435,7 @@ func stringReplace(b *kbuild.B, all bool) {
 		sv := b.Arg(0)
 		b.If(isObjectKind(b, sv.Kind), func() {
 			b.If(b.Zero(b.Resume()), func() {
+				regExpReplace(b, sv, all)
 				b.Callback(coreout.CallAtSymbol, b.Const(replaceAtSymbol), b.Const(0), sv,
 					kbuild.Pair{Kind: b.Const(value.KindNumber), Payload: b.Const(uint64(sym))})
 			})
@@ -1468,7 +1469,7 @@ func stringReplace(b *kbuild.B, all bool) {
 				b.If(b.Eq(mc, b.Const(noMatch)), func() { answerThis(b) })
 				call(coreout.CallReplace, b.Const(replaceCalled), mc, b.Const(0))
 			})
-			buildReplace(b, nd.Get(), false, stringReplacer(b, func(kbuild.V) kbuild.V { return b.CallAnswer().Payload }))
+			buildReplace(b, needle(b, nd.Get()), false, stringReplacer(b, func(kbuild.V) kbuild.V { return b.CallAnswer().Payload }), nil)
 			return
 		}
 		st := b.Resume()
@@ -1481,13 +1482,13 @@ func stringReplace(b *kbuild.B, all bool) {
 			call(coreout.CallCollect, b.Add(b.Const(replaceCollect+1), k.Get()), mc, afterMatch(b, nd.Get(), mc, me))
 		})
 		b.If(b.LtU(st, b.Const(replaceCollect)), func() { answerThis(b) })
-		buildReplace(b, nd.Get(), true, stringReplacer(b, func(k kbuild.V) kbuild.V {
+		buildReplace(b, needle(b, nd.Get()), true, stringReplacer(b, func(k kbuild.V) kbuild.V {
 			chunk := elemPayload(b, b.CallAnswer().Payload, b.ShrU(k, 20))
 			return elemPayload(b, chunk, b.And(k, b.Const(collectChunk-1)))
-		}))
+		}), nil)
 	})
 	replaceASCII(b, nd.Get(), rep.Get(), all)
-	buildReplace(b, nd.Get(), all, replacer{
+	buildReplace(b, needle(b, nd.Get()), all, replacer{
 		bytes: func(_, mc, me kbuild.V) kbuild.V { return template(b, rep.Get(), nd.Get(), mc, me, nil, nil) },
 		units: func(_, umc, ume, n kbuild.V) kbuild.V {
 			return template(b, rep.Get(), nd.Get(), umc, ume, &templateUnits{n}, nil)
@@ -1497,7 +1498,7 @@ func stringReplace(b *kbuild.B, all bool) {
 			template(b, rep.Get(), nd.Get(), mc, me, nil, &templateOut{base, at})
 			return at.Get()
 		},
-	})
+	}, nil)
 }
 
 // replaceASCII answers a replace whose this string, search string and replacement are ASCII, the
@@ -1650,21 +1651,37 @@ func afterMatch(b *kbuild.B, nd, mc, me kbuild.V) kbuild.V {
 	return r.Get()
 }
 
-// eachMatch calls f with the number, start and end cursors of the first match of nd in this string,
-// or of each for all.
-func eachMatch(b *kbuild.B, nd kbuild.V, all bool, f func(k, mc, me kbuild.V)) {
+// A matcher finds what buildReplace replaces in this string: next, the cursors of the first match at
+// or after cursor from, noMatch when there is none; after, the cursor the search goes on from past the
+// match from mc to me.
+type matcher struct {
+	next  func(from kbuild.V) (mc, me kbuild.V)
+	after func(mc, me kbuild.V) kbuild.V
+}
+
+// needle is the matcher of the occurrences of string cell nd.
+func needle(b *kbuild.B, nd kbuild.V) matcher {
+	return matcher{
+		next:  func(from kbuild.V) (kbuild.V, kbuild.V) { return nextMatch(b, nd, from) },
+		after: func(mc, me kbuild.V) kbuild.V { return afterMatch(b, nd, mc, me) },
+	}
+}
+
+// eachMatch calls f with the number, start and end cursors of the first match of m in this string, or
+// of each for all.
+func eachMatch(b *kbuild.B, m matcher, all bool, f func(k, mc, me kbuild.V)) {
 	if !all {
-		mc, me := nextMatch(b, nd, b.Const(0))
+		mc, me := m.next(b.Const(0))
 		b.If(b.Ne(mc, b.Const(noMatch)), func() { f(b.Const(0), mc, me) })
 		return
 	}
 	from, k := b.Var(b.Const(0)), b.Var(b.Const(0))
 	b.Loop(func(l *kbuild.Loop) {
 		b.Poll()
-		mc, me := nextMatch(b, nd, from.Get())
+		mc, me := m.next(from.Get())
 		b.If(b.Eq(mc, b.Const(noMatch)), l.Break)
 		f(k.Get(), mc, me)
-		from.Set(afterMatch(b, nd, mc, me))
+		from.Set(m.after(mc, me))
 		k.Set(b.Add(k.Get(), b.Const(1)))
 	})
 }
@@ -1818,16 +1835,27 @@ func unitsIn(b *kbuild.B, s, from, to kbuild.V) kbuild.V {
 	return res.Get()
 }
 
-// buildReplace answers this string with its first match of nd (each, for all) replaced by r: this
+// buildReplace answers this string with its first match of m (each, for all) replaced by r: this
 // itself when there is none. Past the longest string's bytes the answer's units are counted, this
-// string walked once, and past its units it is a RangeError.
-func buildReplace(b *kbuild.B, nd kbuild.V, all bool, r replacer) {
+// string walked once, and past its units it is a RangeError. done, when not nil, runs once the matches
+// are known, before anything is answered: with whether there is one, and the start of the last.
+func buildReplace(b *kbuild.B, m matcher, all bool, r replacer, done func(found, last kbuild.V)) {
 	total, prev, found := b.Var(b.Const(0)), b.Var(b.Const(0)), b.Var(b.Const(0))
-	eachMatch(b, nd, all, func(k, mc, me kbuild.V) {
+	var last *kbuild.Var
+	if done != nil {
+		last = b.Var(b.Const(0))
+	}
+	eachMatch(b, m, all, func(k, mc, me kbuild.V) {
 		total.Set(b.Add(total.Get(), b.Add(rangeLen(b, prev.Get(), mc), r.bytes(k, mc, me))))
 		prev.Set(me)
 		found.Set(b.Const(1))
+		if done != nil {
+			last.Set(mc)
+		}
 	})
+	if done != nil {
+		done(found.Get(), last.Get())
+	}
 	b.If(b.Zero(found.Get()), func() { answerThis(b) })
 	total.Set(b.Add(total.Get(), rangeLen(b, prev.Get(), b.Shl(b.Load32(jsThisAgain(b), cellBody), 1))))
 	b.If(b.GtU(total.Get(), b.Const(value.MaxStringLength)), func() {
@@ -1839,7 +1867,7 @@ func buildReplace(b *kbuild.B, nd kbuild.V, all bool, r replacer) {
 			off.Set(o)
 			return b.Add(uoff.Get(), b.And(c, b.Const(1)))
 		}
-		eachMatch(b, nd, all, func(k, mc, me kbuild.V) {
+		eachMatch(b, m, all, func(k, mc, me kbuild.V) {
 			umc := at(mc)
 			ume := at(me)
 			units.Set(b.Add(units.Get(), b.Add(b.Sub(umc, before.Get()), r.units(k, umc, ume, n))))
@@ -1853,7 +1881,7 @@ func buildReplace(b *kbuild.B, nd kbuild.V, all bool, r replacer) {
 	base := b.Add(d, b.Const(strBytes))
 	p := b.Var(base)
 	prev.Set(b.Const(0))
-	eachMatch(b, nd, all, func(k, mc, me kbuild.V) {
+	eachMatch(b, m, all, func(k, mc, me kbuild.V) {
 		p.Set(putRange(b, base, p.Get(), prev.Get(), mc))
 		p.Set(r.put(base, p.Get(), k, mc, me))
 		prev.Set(me)

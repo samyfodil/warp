@@ -879,6 +879,10 @@ func regExpPrototypeGetStickyFn(vm *VM, this value.Value, args []value.Value) (v
 	return vm.core(jitcore.GenRegExpSticky, this, args)
 }
 
+func regExpPrototypeTestFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return vm.core(jitcore.GenRegExpTest, this, args)
+}
+
 func regExpPrototypeGetUnicodeFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return vm.core(jitcore.GenRegExpUnicode, this, args)
 }

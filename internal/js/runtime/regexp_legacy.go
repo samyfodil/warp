@@ -39,6 +39,7 @@ type reLegacyMatch struct {
 // reMatched notes a match of prog (flag bits) over sub, starting at UTF-16 unit start when anchored,
 // else found by a search from there.
 func (vm *VM) reMatched(prog *regexp2.Regexp, bits uint32, sub *reSubject, start int, anchored bool) {
+	vm.reDropNative()
 	if r := vm.reLast; r != nil {
 		*r = reLastMatch{prog: prog, text: sub.bytes, val: value.Undefined, bits: bits, start: start, anchored: anchored}
 	}
@@ -46,6 +47,7 @@ func (vm *VM) reMatched(prog *regexp2.Regexp, bits uint32, sub *reSubject, start
 
 // reMatchedString is reMatched for a subject held only as the String s.
 func (vm *VM) reMatchedString(prog *regexp2.Regexp, bits uint32, s value.Value, start int, anchored bool) {
+	vm.reDropNative()
 	if r := vm.reLast; r != nil {
 		*r = reLastMatch{prog: prog, val: s, bits: bits, start: start, anchored: anchored}
 	}
@@ -54,6 +56,7 @@ func (vm *VM) reMatchedString(prog *regexp2.Regexp, bits uint32, s value.Value, 
 // reLegacy is what the legacy properties read of the realm's last match, found again on the first
 // read after it; nil before any match.
 func (vm *VM) reLegacy() (*reLegacyMatch, error) {
+	vm.reTakeNative()
 	r := vm.reLast
 	if r == nil || r.prog == nil {
 		return nil, nil
@@ -121,6 +124,7 @@ func reLegacyGetter(part func(*reLegacyMatch) string) HostFunc {
 // hostRegExpInputGet is the getter of RegExp.input and RegExp.$_: what was set, else the last
 // match's subject.
 func hostRegExpInputGet(vm *VM, _ value.Value, _ []value.Value) (value.Value, error) {
+	vm.reTakeNative()
 	if r := vm.reLast; r != nil && r.inputSet {
 		return vm.AllocString(r.input)
 	}
@@ -142,6 +146,7 @@ func hostRegExpInputSet(vm *VM, _ value.Value, args []value.Value) (value.Value,
 	if err != nil {
 		return value.Undefined, err
 	}
+	vm.reTakeNative()
 	if r := vm.reLast; r != nil {
 		r.input, r.inputSet = s, true
 	}

@@ -223,6 +223,7 @@ var jsCoreOracle = map[[2]string][2]HostFunc{
 	{"RegExp.prototype", "get multiline"}:                {regExpPrototypeGetMultilineFn, regExpPrototypeGetMultilineGo},
 	{"RegExp.prototype", "get source"}:                   {regExpPrototypeGetSourceFn, regExpPrototypeGetSourceGo},
 	{"RegExp.prototype", "get sticky"}:                   {regExpPrototypeGetStickyFn, regExpPrototypeGetStickyGo},
+	{"RegExp.prototype", "test"}:                         {regExpPrototypeTestFn, regExpPrototypeTestGo},
 	{"RegExp.prototype", "get unicode"}:                  {regExpPrototypeGetUnicodeFn, regExpPrototypeGetUnicodeGo},
 	{"RegExp.prototype", "get unicodeSets"}:              {regExpPrototypeGetUnicodeSetsFn, regExpPrototypeGetUnicodeSetsGo},
 	{"Array", "get @@species"}:                           {arrayGetSpeciesFn, arrayGetSpeciesGo},

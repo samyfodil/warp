@@ -225,6 +225,7 @@ const (
 	GenRegExpMultiline
 	GenRegExpSource
 	GenRegExpSticky
+	GenRegExpTest
 	GenRegExpUnicode
 	GenRegExpUnicodeSets
 	GenReturnThis
@@ -617,7 +618,7 @@ const (
 // numJSKernels bounds the kernels a JavaScript function may name: the hand-written ones, then the
 // generated ones with JS bindings. A function cell's flags hold a native builtin's kernel plus one
 // (value.FuncFlagNativeShift).
-const numJSKernels = int(NumHand) + 339
+const numJSKernels = int(NumHand) + 340
 
 const _ = uint(1<<(32-hkNativeShift) - 1 - numJSKernels)
 
@@ -842,6 +843,7 @@ var GenBuiltins = []GenBuiltin{
 	{K: GenRegExpMultiline, Name: "RegExpMultiline", JS: []Binding{{"RegExp.prototype", "get multiline"}}, Py: nil, Core: true},
 	{K: GenRegExpSource, Name: "RegExpSource", JS: []Binding{{"RegExp.prototype", "get source"}}, Py: nil, Core: true},
 	{K: GenRegExpSticky, Name: "RegExpSticky", JS: []Binding{{"RegExp.prototype", "get sticky"}}, Py: nil, Core: true},
+	{K: GenRegExpTest, Name: "RegExpTest", JS: []Binding{{"RegExp.prototype", "test"}}, Py: nil, Core: true},
 	{K: GenRegExpUnicode, Name: "RegExpUnicode", JS: []Binding{{"RegExp.prototype", "get unicode"}}, Py: nil, Core: true},
 	{K: GenRegExpUnicodeSets, Name: "RegExpUnicodeSets", JS: []Binding{{"RegExp.prototype", "get unicodeSets"}}, Py: nil, Core: true},
 	{K: GenReturnThis, Name: "ReturnThis", JS: []Binding{{"Array", "get @@species"}, {"Map", "get @@species"}, {"Set", "get @@species"}, {"Promise", "get @@species"}, {"RegExp", "get @@species"}, {"ArrayBuffer", "get @@species"}, {"SharedArrayBuffer", "get @@species"}, {"%TypedArray%", "get @@species"}, {"Iterator.prototype", "@@iterator"}, {"%AsyncIteratorPrototype%", "@@asyncIterator"}}, Py: nil, Core: true},

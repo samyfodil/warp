@@ -286,6 +286,24 @@ subnormal result is rounded once); an exponent that is not an int of a word is G
 of `loghelper` adds `log(2) * e` rounded on its own: Go fuses `a*b + c` on arm64 unless the product is
 converted, and CPython's build on amd64 does not.
 
+### 2.5 Regexps over ASCII
+
+`RegExp.prototype.test` and `String.prototype.replace`/`replaceAll` with a regexp search value run a
+pattern that has a byte-scan form (`syntax.Simple`: an ASCII literal or a greedy run of one class,
+optionally anchored) over an all-ASCII subject in their kernels (`js_rescan.go`), under the proof
+`reSimpleTest` and `reSimpleReplace` make in Go, read from the arena (`regexp_scan.go`): the matcher's
+byte-scan program, a pinned `TagReScan` cell the RegExp cell names (`value.ReScanOff`, made when Go
+first runs the pattern that way and given to every cell of the matcher born after); the realm's regexp
+protector, mirrored in a word of its protos cell (`value.RealmReWatchSlot`); and the receiver's own
+shape, read directly (its prototype, its one own `lastIndex`, writable and not boxed, a Number where an
+exec reads it). replace takes a String replacement with no `$`; a global regexp leaves `lastIndex` at 0.
+The kernel notes the last match in the protos cell (`value.RealmReLastSlot`), which Go makes the realm's
+record (`reTakeNative`) before the legacy RegExp properties read or set it, and a match Go makes drops.
+Anything else is the Go builtin's: replace's `@@replace` callback; test is bound to its Go function
+(`hostRegExpTest`), the kernel only machine code's, so a compiled call's decline makes that call in
+place without running the kernel again (the Go entry's whole, `coreout.WholeRegExpTest`, is the
+oracle's).
+
 ## 3. Room
 
 `mem.Room(need)` is what a Go allocation of `need` bytes does to Go's allocator, done for the inline

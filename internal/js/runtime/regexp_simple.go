@@ -174,6 +174,9 @@ func (vm *VM) reSimpleTest(rx, subj value.Value) (hit, ok bool, err error) {
 	if prog == nil {
 		return false, false, nil
 	}
+	if err := vm.reNoteScan(cell, sp); err != nil {
+		return false, true, err
+	}
 	if _, ok := vm.reLastIndexNumber(rx); !ok {
 		return false, false, nil
 	}
@@ -207,6 +210,9 @@ func (vm *VM) reSimpleReplace(rx, subj, repl value.Value) (value.Value, bool, er
 	prog, sp := vm.reASCIIProg(cell, value.ReSticky)
 	if prog == nil {
 		return value.Undefined, false, nil
+	}
+	if err := vm.reNoteScan(cell, sp); err != nil {
+		return value.Undefined, true, err
 	}
 	global := vm.readU32(cell, value.ReFlagsOff)&value.ReGlobal != 0
 	if !global {

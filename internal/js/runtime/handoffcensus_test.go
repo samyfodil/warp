@@ -67,10 +67,11 @@ func TestHandoffCensusAsync(t *testing.T) {
 
 // TestHandoffCensusWhy: a host call GoCall does not make in place is counted with why, after " why:":
 // the construct of a host function that is no constructor hands off as "notctor". Reflect.apply's
-// call is named by the function it applies.
+// call is named by the function it applies (a test of a pattern with no byte scan, which the
+// kernel leaves to Go).
 func TestHandoffCensusWhy(t *testing.T) {
 	v := New(mem.New(1<<24, 1<<18), append(boolOpt(true), WithHandoffCensus())...)
-	if err := v.LoadProgram(compileProgram(t, `var re = /a/; for (let i = 0; i < 300; i++) { try { new JSON.parse("1") } catch (e) {} Reflect.apply(re.test, re, ["a"]) }`)); err != nil {
+	if err := v.LoadProgram(compileProgram(t, `var re = /(?=a)/; for (let i = 0; i < 300; i++) { try { new JSON.parse("1") } catch (e) {} Reflect.apply(re.test, re, ["a"]) }`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := v.InstallBuiltins(); err != nil {

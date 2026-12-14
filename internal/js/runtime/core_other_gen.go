@@ -876,6 +876,10 @@ func regExpPrototypeGetStickyFn(vm *VM, this value.Value, args []value.Value) (v
 	return regExpPrototypeGetStickyGo(vm, this, args)
 }
 
+func regExpPrototypeTestFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
+	return regExpPrototypeTestGo(vm, this, args)
+}
+
 func regExpPrototypeGetUnicodeFn(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
 	return regExpPrototypeGetUnicodeGo(vm, this, args)
 }
