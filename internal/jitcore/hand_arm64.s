@@ -2547,10 +2547,10 @@ apoison:
 	STP  (R10, R8), 24(R11)
 	B    frame
 bound:
-	// A bound function calls a JavaScript target with its bound this and its bound arguments before
-	// the call's (handCallJS); one of Function.prototype.call (uncurryThis) with no bound arguments
-	// calls its bound this with the first argument for this, as callBound does (handCallThis). R4:
-	// the bound cell, R13 its arguments' elements, R12 their count.
+	// A bound function calls its target with its bound this and its bound arguments before the call's
+	// (handCallJS, which makes a host target's call in Go in place); one of Function.prototype.call
+	// (uncurryThis) with no bound arguments calls its bound this with the first argument for this, as
+	// callBound does (handCallThis). R4: the bound cell, R13 its arguments' elements, R12 their count.
 	CMP  $const_hkTagBound, R7
 	BNE  handoff
 	MOVWU const_hkBoundArgs(R4), R5
@@ -2580,11 +2580,11 @@ bound:
 	BEQ  boundhost
 	B    ·handResolveFn(SB)
 boundhost:
-	CBNZ R12, handoff
+	CBNZ R12, boundjs
 	MOVWU const_hkFuncFlags(R6), R7
 	LSR  $const_hkNativeShift, R7, R7
 	CMP  $(const_hkHandFuncCall+1), R7
-	BNE  handoff
+	BNE  bjs
 	B    ·handCallThis(SB)
 boundjs:
 	CBZ  R12, bjs
@@ -7623,13 +7623,18 @@ host:
 kernel:
 	// Any other getter with a generated kernel (docs/76), which leaves the scratch words alone, runs it
 	// as a call of no arguments with this R[b], returning to handGetterKernelRet, the read's resume
-	// kept in mem.HdrScratch2; a global's getter hands off.
+	// kept in mem.HdrScratch2 and the operands of its call in place (GoCallGetter) in the others, for
+	// a decline; one with a hand kernel of no arm here is made in place; a global's getter hands off.
 	CBZ  R7, gocall
 	CMP  $const_hkNumHand, R7
-	BLS  handoff
+	BLS  gocall
 	TBNZ $const_hkOpsGlobal, R9, handoff
 	MOVD R17, const_hkScratch2(R1)
 	MOVWU R9, R9
+	SUB  R1, R4, R16
+	MOVD R16, const_hkScratch0(R1)
+	ORR  $(1<<const_hkGoCallGetterBit), R9, R16
+	MOVD R16, const_hkScratch1(R1)
 	LSR  $16, R9, R3
 	ADD  R3<<4, R0, R3
 	SUB  $1, R7, R7
@@ -9223,6 +9228,15 @@ handoff:
 	FMOVD (const_hkElemCellBase+off)(R4), F0; \
 	FCVTZSD F0, r
 
+// GETTERMISS makes in place the getter's call a field getter's read does not answer (GoCallGetter):
+// the getter's cell in hkScratch0, the read's operands in R9.
+#define GETTERMISS \
+	MOVWU R9, R9; \
+	ORR  $(1<<const_hkGoCallGetterBit), R9, R9; \
+	MOVD R9, const_hkScratch1(R1); \
+	MOVD const_hkGoCall(R1), R16; \
+	JMP  (R16)
+
 // SKIND hands off unless the value at slot is of kind k.
 #define SKIND(slot, k, t) \
 	MOVD (slot), t; \
@@ -9911,8 +9925,12 @@ TEXT ·handFieldGetter(SB), NOSPLIT|NOFRAME, $0-0
 // (bits & data[2]) == data[3] && (bits & data[4]) != data[5], bits the Number in the internal field
 // data[1] of the object that is the plain own property data[0] of R[b], an object whose first entry is
 // its internal fields (the private entry named data's key); with a second property named at data[7],
-// the test holds on that one's object too. Anything else hands off with nothing written.
+// the test holds on that one's object too. Anything else Go makes in place (GETTERMISS); a global's
+// read hands off.
 TEXT ·handFieldGet(SB), NOSPLIT|NOFRAME, $0-0
+	TBNZ $const_hkOpsGlobal, R9, global
+	SUB  R1, R4, R5
+	MOVD R5, const_hkScratch0(R1)
 	MOVWU const_hkFastData(R4), R13
 	CBZ  R13, handoff
 	ADD  R13, R1, R13
@@ -9928,7 +9946,6 @@ TEXT ·handFieldGet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkElemLength(R13), R5
 	CMP  $8, R5
 	BLO  handoff
-	TBNZ $const_hkOpsGlobal, R9, handoff
 	MOVD $0, R5
 	FMOVD R5, F2
 	MOVWU (const_hkElemCellBase+24)(R13), R4
@@ -9995,6 +10012,8 @@ answer:
 	STP  (R5, R3), (R10)
 	JMP  (R17)
 handoff:
+	GETTERMISS
+global:
 	HANDOFF
 
 // handFieldRead: the native builtin of a cached-field getter (js.FastFieldRead) called as a function,
@@ -10005,8 +10024,11 @@ TEXT ·handFieldRead(SB), NOSPLIT|NOFRAME, $0-0
 // handFieldReadGet: a property read's call of a cached-field getter (js.FastFieldRead), R4 the getter's
 // function cell, R9 the read's operands and R17 its return: R[a] is the internal field data[1] of R[b],
 // an object whose first entry is its internal fields (the private entry named data's key), once the
-// field is not undefined. Anything else hands off with nothing written.
+// field is not undefined. Anything else Go makes in place (GETTERMISS); a global's read hands off.
 TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
+	TBNZ $const_hkOpsGlobal, R9, global
+	SUB  R1, R4, R5
+	MOVD R5, const_hkScratch0(R1)
 	MOVWU const_hkFastData(R4), R13
 	CBZ  R13, handoff
 	ADD  R13, R1, R13
@@ -10022,7 +10044,6 @@ TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVWU const_hkElemLength(R13), R5
 	CMP  $5, R5
 	BLO  handoff
-	TBNZ $const_hkOpsGlobal, R9, handoff
 	LSR  $16, R9, R8
 	AND  $0xFFFF, R8, R8
 	ADD  R8<<4, R0, R8
@@ -10056,6 +10077,8 @@ TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
 	STP  (R5, R3), (R10)
 	JMP  (R17)
 handoff:
+	GETTERMISS
+global:
 	HANDOFF
 
 // handClosureUpvalBox: OpClosureUpvalBox, R[a] = the box of upvalue c of the JavaScript function in
@@ -16272,11 +16295,13 @@ handoff:
 	HANDOFF
 
 // handGetterKernelRet is where a getter's kernel that handGetterCall runs returns: its answer, in the
-// out slot, to the read's landing (GetterLanding); its decline, 4 bytes on, to the read's handoff.
+// out slot, to the read's landing (GetterLanding); its decline, 4 bytes on, made in place
+// (handGoCall, the getter's operands in the scratch words).
 TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 	B    answered
 	MOVD const_hkScratch2(R1), R17
-	HANDOFF
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
 answered:
 	MOVD const_hkScratch2(R1), R17
 	ADD  $const_hkGetterLanding, R17, R17

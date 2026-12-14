@@ -2613,10 +2613,10 @@ apoison:
 	MOVQ AX, 32(SI)(R10*1)
 	JMP  frame
 bound:
-	// A bound function calls a JavaScript target with its bound this and its bound arguments before
-	// the call's (handCallJS); one of Function.prototype.call (uncurryThis) with no bound arguments
-	// calls its bound this with the first argument for this, as callBound does (handCallThis). AX: the
-	// bound cell, R13 its arguments' elements, R12 their count.
+	// A bound function calls its target with its bound this and its bound arguments before the call's
+	// (handCallJS, which makes a host target's call in Go in place); one of Function.prototype.call
+	// (uncurryThis) with no bound arguments calls its bound this with the first argument for this, as
+	// callBound does (handCallThis). AX: the bound cell, R13 its arguments' elements, R12 their count.
 	CMPB (SI)(AX*1), $const_hkTagBound
 	JNE  handoff
 	MOVL const_hkBoundArgs(SI)(AX*1), R13
@@ -2641,11 +2641,11 @@ bound:
 	JMP  ·handResolveFn(SB)
 boundhost:
 	TESTQ R12, R12
-	JNE  handoff
+	JNE  boundjs
 	MOVL const_hkFuncFlags(SI)(R10*1), R10
 	SHRL $const_hkNativeShift, R10
 	CMPL R10, $(const_hkHandFuncCall+1)
-	JNE  handoff
+	JNE  bjs
 	MOVOU X2, X3
 	JMP  ·handCallThis(SB)
 boundjs:
@@ -7834,16 +7834,21 @@ host:
 kernel:
 	// Any other getter with a generated kernel (docs/76), which leaves the scratch words alone, runs it
 	// as a call of no arguments with this R[b], returning to handGetterKernelRet, the read's resume
-	// kept in mem.HdrScratch2; a global's getter hands off.
+	// kept in mem.HdrScratch2 and the operands of its call in place (GoCallGetter) in the others, for
+	// a decline; one with a hand kernel of no arm here is made in place; a global's getter hands off.
 	TESTL R10, R10
 	JEQ  gocall
 	CMPL R10, $const_hkNumHand
-	JLS  handoff
+	JLS  gocall
 	BTQ  $const_hkOpsGlobal, CX
 	JCS  handoff
 	MOVQ R11, const_hkScratch2(SI)
-	LEAQ ·handGetterKernelRet+const_hkHandoffLen(SB), R11
+	MOVQ AX, const_hkScratch0(SI)
 	MOVL CX, CX
+	MOVQ CX, R9
+	BTSQ $const_hkGoCallGetterBit, R9
+	MOVQ R9, const_hkScratch1(SI)
+	LEAQ ·handGetterKernelRet+const_hkHandoffLen(SB), R11
 	MOVL CX, R8
 	SHRL $16, R8
 	SHLL $4, R8
@@ -9441,6 +9446,15 @@ handoff:
 #define SDATA(off, r) \
 	CVTTSD2SQ (const_hkElemCellBase+off)(SI)(R9*1), r
 
+// GETTERMISS makes in place the getter's call a field getter's read does not answer (GoCallGetter):
+// the getter's cell in hkScratch0, the read's operands in X0.
+#define GETTERMISS \
+	MOVQ X0, CX; \
+	MOVL CX, CX; \
+	BTSQ $const_hkGoCallGetterBit, CX; \
+	MOVQ CX, const_hkScratch1(SI); \
+	JMP  ·handGoCall(SB)
+
 // PROPSCAN finds the own entry named by the string ref in BX among the first hkPrivScanMax entries of
 // the object whose ref is in R12, whose flags masked by mask are want, and reaches found with its
 // offset in R10; with none among them it goes to absent. It clobbers AX, CX, R8, R12 and R13.
@@ -10125,8 +10139,13 @@ TEXT ·handFieldGetter(SB), NOSPLIT|NOFRAME, $0-0
 // (bits & data[2]) == data[3] && (bits & data[4]) != data[5], bits the Number in the internal field
 // data[1] of the object that is the plain own property data[0] of R[b], an object whose first entry is
 // its internal fields (the private entry named data's key); with a second property named at data[7],
-// the test holds on that one's object too. Anything else hands off with nothing written.
+// the test holds on that one's object too. Anything else Go makes in place (GETTERMISS); a global's
+// read hands off.
 TEXT ·handFieldGet(SB), NOSPLIT|NOFRAME, $0-0
+	BTQ  $const_hkOpsGlobal, CX
+	JCS  global
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ CX, X0
 	MOVL const_hkFastData(SI)(AX*1), R9
 	TESTL R9, R9
 	JEQ  handoff
@@ -10139,9 +10158,6 @@ TEXT ·handFieldGet(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	CMPL const_hkElemLength(SI)(R9*1), $8
 	JCS  handoff
-	BTQ  $const_hkOpsGlobal, CX
-	JCS  handoff
-	MOVQ CX, X0
 	XORL AX, AX
 	MOVQ AX, X2
 	MOVL (const_hkElemCellBase+24)(SI)(R9*1), BX
@@ -10207,6 +10223,8 @@ answer:
 	MOVQ R13, 8(DI)(R10*1)
 	JMP  R11
 handoff:
+	GETTERMISS
+global:
 	HANDOFF
 
 // handFieldRead: the native builtin of a cached-field getter (js.FastFieldRead) called as a function,
@@ -10217,8 +10235,12 @@ TEXT ·handFieldRead(SB), NOSPLIT|NOFRAME, $0-0
 // handFieldReadGet: a property read's call of a cached-field getter (js.FastFieldRead), AX the getter's
 // function cell, CX the read's operands and R11 its return: R[a] is the internal field data[1] of R[b],
 // an object whose first entry is its internal fields (the private entry named data's key), once the
-// field is not undefined. Anything else hands off with nothing written.
+// field is not undefined. Anything else Go makes in place (GETTERMISS); a global's read hands off.
 TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
+	BTQ  $const_hkOpsGlobal, CX
+	JCS  global
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ CX, X0
 	MOVL const_hkFastData(SI)(AX*1), R9
 	TESTL R9, R9
 	JEQ  handoff
@@ -10231,9 +10253,6 @@ TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
 	JNE  handoff
 	CMPL const_hkElemLength(SI)(R9*1), $5
 	JCS  handoff
-	BTQ  $const_hkOpsGlobal, CX
-	JCS  handoff
-	MOVQ CX, X0
 	SHRQ $16, CX
 	ANDQ $0xFFFF, CX
 	SHLQ $4, CX
@@ -10265,6 +10284,8 @@ TEXT ·handFieldReadGet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVOU X1, (DI)(R10*1)
 	JMP  R11
 handoff:
+	GETTERMISS
+global:
 	HANDOFF
 
 // handClosureUpvalBox: OpClosureUpvalBox, R[a] = the box of upvalue c of the JavaScript function in
@@ -16315,10 +16336,12 @@ handoff:
 
 // handGetterKernelRet is where a getter's kernel that handGetterCall runs returns, HandoffLen bytes
 // in: its answer, in the out slot, to the read's landing (GetterLanding); its decline, at the start,
-// to the read's handoff. The decline's three instructions are HandoffLen bytes.
+// made in place (handGoCall, the getter's operands in the scratch words). The decline's two
+// instructions and the 2-byte nop are HandoffLen bytes.
 TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkScratch2(SI), R11
-	HANDOFF
+	JMP  ·handGoCall(SB)
+	BYTE $0x66; BYTE $0x90
 	MOVQ const_hkScratch2(SI), R11
 	ADDQ $const_hkGetterLanding, R11
 	JMP  R11
@@ -16336,6 +16359,12 @@ TEXT ·handNativeLand(SB), NOSPLIT|NOFRAME, $0-0
 // nativeLandKernel is handNativeLand's address.
 TEXT ·nativeLandKernel(SB), NOSPLIT, $0-8
 	MOVQ $·handNativeLand(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
+
+// getterKernelRetKernel is handGetterKernelRet's address.
+TEXT ·getterKernelRetKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handGetterKernelRet(SB), AX
 	MOVQ AX, ret+0(FP)
 	RET
 

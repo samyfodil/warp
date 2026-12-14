@@ -23,3 +23,6 @@ func handNativeLand()
 
 // nativeLandKernel is handNativeLand's address.
 func nativeLandKernel() *byte
+
+// getterKernelRetKernel is handGetterKernelRet's address.
+func getterKernelRetKernel() *byte

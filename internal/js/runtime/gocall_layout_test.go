@@ -12,7 +12,8 @@ import (
 // TestGoCallLayouts: machine code makes in place the construct of a host constructor with no kernel
 // of its own, the call of a host function with none that Function.prototype.call or apply or
 // Reflect.apply forwards to, from a list that does not fold the apply into a call (more than 4
-// elements, Reflect.apply of an arguments object), and the call of a host getter with none (the
+// elements, Reflect.apply of an arguments object), or that a bound function calls (with bound
+// arguments or none), and the call of a host getter with none or whose kernel declines (the
 // census counts them after "GOCALL "). Each agrees with the bytecode tier: a throw out of the call is
 // caught where the instruction stands, a callee may call back into JS, a constructor that makes its
 // own this returns it, a non-constructor's construct hands off and throws, a call from JS a host
@@ -45,6 +46,14 @@ func TestGoCallLayouts(t *testing.T) {
 			var r = []; for (var i = 0; i < 300; i++) r.push(g(i % 3 ? "1" : "{")); r.slice(0, 3).join("|") + r.length`, "CALL host call"},
 		{"forward throws", `var parse = JSON.parse, r = [];
 			for (var i = 0; i < 300; i++) { try { r.push(parse.call(JSON, i % 5 ? "1" : "{")) } catch (e) { r.push(e.name) } } r.join()`, "CALL host call"},
+		{"bound", `var parse = JSON.parse.bind(JSON), r = [];
+			for (var i = 0; i < 300; i++) r.push(parse("[" + i + "]")[0]); r.join()`, "CALL bound"},
+		{"bound arguments", `var r = []; for (var i = 0; i < 300; i++) { var parse = JSON.parse.bind(null, "[" + i + ", 2]");
+			r.push(parse(function (k, v) { return typeof v === "number" ? v * 3 : v }).join("-")) } r.join()`, "CALL bound"},
+		{"bound throws", `var parse = JSON.parse.bind(JSON), r = [];
+			function read(s) { return parse(s) }
+			for (var i = 0; i < 300; i++) { try { r.push(read(i % 5 ? "1" : "{")) } catch (e) { r.push(e.name + e.stack.split("\n").slice(1, 3).join("|")) } }
+			r.slice(0, 6).join()`, "CALL bound"},
 		{"kernel declines", `var r = []; for (var i = 0; i < 300; i++) r.push(("a/b" + i + "/").replace(/\/$/i, "")); r.join()`, "CALL host replace"},
 		{"kernel declines, calls back", `var r = []; for (var i = 0; i < 300; i++) r.push(("ab" + i).replace(/b(\d)/, function (m, d) { return d + m.length }));
 			r.join()`, "CALL host replace"},
@@ -55,6 +64,11 @@ func TestGoCallLayouts(t *testing.T) {
 		{"getter throws", `var n = 0, o = { get global() { if (n++ % 3 == 0) throw new RangeError("g"); return true } }, r = [];
 			Object.defineProperty(o, "flags", Object.getOwnPropertyDescriptor(RegExp.prototype, "flags"));
 			for (var i = 0; i < 300; i++) { try { r.push(o.flags) } catch (e) { r.push(e.name) } } r.join()`, "GETPROP"},
+		{"getter kernel declines", `var r = []; for (var i = 0; i < 300; i++) r.push(RegExp.prototype.source + i); r.slice(-2).join()`, "GETPROP"},
+		{"getter kernel declines, throws", `var o = Object.create(RegExp.prototype), r = [];
+			for (var i = 0; i < 300; i++) { try { r.push(o.source) } catch (e) { r.push(e.name) } } r.slice(-2).join()`, "GETPROP"},
+		{"getter kernel declines, detached", `var ab = new ArrayBuffer(8), dv = new DataView(ab, 2), r = []; ab.transfer();
+			for (var i = 0; i < 300; i++) { try { r.push(dv.byteLength) } catch (e) { r.push(e.name) } } r.slice(-2).join()`, "GETPROP"},
 		{"getter calls back", `var n = 0, o = { global: true, get sticky() { n++; return n % 2 == 0 } }, r = [];
 			Object.defineProperty(o, "flags", Object.getOwnPropertyDescriptor(RegExp.prototype, "flags"));
 			for (var i = 0; i < 300; i++) r.push(o.flags); r.join() + n`, "GETPROP"},

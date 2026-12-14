@@ -14,3 +14,12 @@ func TestNativeLandLayout(t *testing.T) {
 		t.Fatalf("handNativeLand % x: the answer does not start HandoffLen bytes in", land)
 	}
 }
+
+// TestGetterKernelRetLayout checks handGetterKernelRet's decline is HandoffLen bytes, so a getter
+// kernel's answer lands on the reload of the read's resume.
+func TestGetterKernelRetLayout(t *testing.T) {
+	land := unsafe.Slice(getterKernelRetKernel(), HandoffLen+4)
+	if !bytes.Equal(land[HandoffLen:], land[:4]) {
+		t.Fatalf("handGetterKernelRet % x: the answer does not start HandoffLen bytes in", land)
+	}
+}

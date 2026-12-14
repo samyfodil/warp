@@ -12,8 +12,9 @@ import (
 func TestGettersHot(t *testing.T) { nodetest.Check(t, "testdata/getters_hot.js", nil) }
 
 // TestGettersKernel: the URL getters answer in machine code from the fields a first read cached
-// (js.FastFieldRead): the 120,000 reads of testdata/getters_hot.js hand off for the first read after
-// each change and the reads of the warm-up.
+// (js.FastFieldRead), and the reads the fields do not answer (the first after each change, the
+// warm-up's) call the getter in place: of the 120,000 reads of testdata/getters_hot.js, a handful
+// at most hand off.
 func TestGettersKernel(t *testing.T) {
 	var vm *js.Runtime
 	res := nodetest.Exec(t, "testdata/getters_hot.js", func(r *js.Runtime) error { vm = r; return nil }, js.WithHandoffCensus())
@@ -27,7 +28,7 @@ func TestGettersKernel(t *testing.T) {
 			n += c
 		}
 	}
-	if n > 300 {
-		t.Fatalf("%d URL getter reads handed off, want at most 300", n)
+	if n > 5 {
+		t.Fatalf("%d URL getter reads handed off, want at most 5", n)
 	}
 }
