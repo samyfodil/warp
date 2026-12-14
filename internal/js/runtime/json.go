@@ -895,8 +895,19 @@ func surrogateUnit(s string) uint16 {
 }
 
 // asciiNoEscape reports whether s is entirely printable ASCII (0x20–0x7E) with no '"' or '\\' — i.e.
-// it needs no JSON escaping and can be emitted verbatim.
+// it needs no JSON escaping and can be emitted verbatim. Eight bytes at a time: a word has such a byte
+// when one has its top bit set, is below 0x20, or is zero after an XOR with '"' or '\\' (each test
+// exact for "some byte", the borrows it may spill reaching only bytes above one that has it).
 func asciiNoEscape(s string) bool {
+	const ones, tops = 0x0101010101010101, 0x8080808080808080
+	for len(s) >= 8 {
+		w := *(*uint64)(unsafe.Pointer(unsafe.StringData(s)))
+		q, bs := w^(ones*'"'), w^(ones*'\\')
+		if (w|(w-ones*0x20)&^w|(q-ones)&^q|(bs-ones)&^bs)&tops != 0 {
+			return false
+		}
+		s = s[8:]
+	}
 	for i := 0; i < len(s); i++ {
 		if c := s[i]; c < 0x20 || c >= 0x80 || c == '"' || c == '\\' {
 			return false
@@ -924,7 +935,15 @@ func (vm *VM) writeQuoteJSONRef(b *jsonBuf, ref uint32) error {
 	}
 	n := int(vm.readU32(flat, 0))
 	content := vm.mem.Body(flat)[mem.StringHeaderSize : mem.StringHeaderSize+n]
-	return writeQuoteJSON(b, unsafe.String(unsafe.SliceData(content), n), vm.pollBlockAt)
+	s := unsafe.String(unsafe.SliceData(content), n)
+	if n <= pollBlock && asciiNoEscape(s) {
+		// One block, nothing to escape: no poll and no escaping pass.
+		b.writeByte('"')
+		b.WriteString(s)
+		b.writeByte('"')
+		return nil
+	}
+	return writeQuoteJSON(b, s, vm.pollBlockAt)
 }
 
 func writeHex4(b *jsonBuf, u uint16) {

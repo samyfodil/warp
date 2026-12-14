@@ -92,3 +92,33 @@ func TestWriteQuoteJSONAllocs(t *testing.T) {
 		t.Fatalf("%v allocations per quote", n)
 	}
 }
+
+// TestASCIINoEscapeWords checks the word-at-a-time test against the byte one for every byte value at
+// every position of strings 1 to 24 bytes long, so each lands in a word and in the tail, beside
+// neighbours that sit at each boundary the word test compares against.
+func TestASCIINoEscapeWords(t *testing.T) {
+	ref := func(s []byte) bool {
+		for _, c := range s {
+			if c < 0x20 || c >= 0x80 || c == '"' || c == '\\' {
+				return false
+			}
+		}
+		return true
+	}
+	for _, fill := range []byte{'a', ' ', '~', '!', '#', '[', ']', 0x1f, 0x7f, 0x80, 0xff} {
+		for n := 1; n <= 24; n++ {
+			for p := range n {
+				for c := range 256 {
+					s := make([]byte, n)
+					for i := range s {
+						s[i] = fill
+					}
+					s[p] = byte(c)
+					if got, want := asciiNoEscape(string(s)), ref(s); got != want {
+						t.Fatalf("asciiNoEscape(%q) = %v, want %v", s, got, want)
+					}
+				}
+			}
+		}
+	}
+}
