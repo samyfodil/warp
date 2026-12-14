@@ -12070,47 +12070,66 @@ handoff:
 // with no subscribers, a forward: fn called with thisArg and the arguments from the fourth on, as
 // handCallJS calls. No subscribers is what the intrinsic getters answer, which these prove: the
 // receiver a plain object of exactly five entries, data entries named by the data's slots 1-5, its
-// prototype slot 7, whose hasSubscribers (the name in slot 6) is the accessor of getter slot 8; each
-// channel undefined, null or a plain object with no own hasSubscribers whose prototype is slot 9,
-// whose hasSubscribers is the accessor of getter slot 10 (an inactive channel's, which answers
-// false). Anything else hands off, as does a fn handCallJS would not enter.
+// prototype slot 7, whose hasSubscribers (the name in slot 6, found among its entries and extension
+// blocks) is the accessor of getter slot 8; each channel undefined, null or a plain object with no
+// own hasSubscribers whose prototype is slot 9, whose hasSubscribers is the accessor of getter slot
+// 10 (an inactive channel's, which answers false). Anything else hands off, as does a fn handCallJS
+// would not enter.
 TEXT ·handTraceSync(SB), NOSPLIT|NOFRAME, $0-0
 	LSR  $32, R9, R5
 	AND  $0xFFFF, R5, R5
 	CBZ  R5, handoff
 	FASTDATA(R4, 11, R6)
-	// R12: the name hasSubscribers; R10 a prototype, R5 the getter its entry must hold.
+	// R12: the name hasSubscribers. R6 a prototype's slot, the getter its entry must hold the next
+	// slot's. Its walk: R10 the block, R13 its entry, R11 the entries left, R7 the block's direct end
+	// and R15 its link to the next block.
 	MOVWU (const_hkElemSlots+6*16+8)(R4), R12
-	MOVWU (const_hkElemSlots+7*16+8)(R4), R10
-	MOVWU (const_hkElemSlots+8*16+8)(R4), R5
+	ADD  $(const_hkElemSlots+7*16+8), R4, R6
+proto:
+	MOVWU (R6), R10
 	ADD  R10, R1, R10
-	DIRECT(R10, R11, R14, R15)
+	MOVWU const_hkObjCount(R10), R11
+	CMP  $const_hkPrivScanMax, R11
+	BHI  handoff
+	MOVWU const_hkCellSize(R10), R14
+	ADD  $(const_hkEntriesStart+const_hkDirectProps*const_hkPropEntry), R10, R7
+	CMP  $const_hkObjTotal, R14
+	BEQ  cellend
+	ADD  $(const_hkEntriesStart+const_hkFnDirect*const_hkPropEntry), R10, R7
+	CMP  $const_hkFnObjTotal, R14
+	BEQ  cellend
+	ADD  R14, R10, R7
+cellend:
 	ADD  $const_hkEntriesStart, R10, R13
-tcscan:
+	MOVD $const_hkObjNext, R15
+entry:
 	CBZ  R11, handoff
+	ADD  $const_hkPropEntry, R13, R14
+	CMP  R7, R14
+	BHI  nextblock
 	MOVWU (R13), R14
 	CMP  R12, R14
-	BEQ  tcfound
+	BEQ  found
 	ADD  $const_hkPropEntry, R13, R13
 	SUB  $1, R11, R11
-	B    tcscan
-tcfound:
-	GETTERIS(R13, R5, R14, R15)
-	MOVWU (const_hkElemSlots+9*16+8)(R4), R10
-	MOVWU (const_hkElemSlots+10*16+8)(R4), R5
+	B    entry
+nextblock:
+	MOVWU (R10)(R15), R10
+	CBZ  R10, handoff
 	ADD  R10, R1, R10
-	DIRECT(R10, R11, R14, R15)
-	ADD  $const_hkEntriesStart, R10, R13
-chscan:
-	CBZ  R11, handoff
-	MOVWU (R13), R14
-	CMP  R12, R14
-	BEQ  chfound
-	ADD  $const_hkPropEntry, R13, R13
-	SUB  $1, R11, R11
-	B    chscan
-chfound:
+	ADD  $const_hkExtEntries, R10, R13
+	ADD  $(const_hkExtEntries+const_hkExtProps*const_hkPropEntry), R10, R7
+	MOVD $const_hkExtNext, R15
+	B    entry
+found:
+	MOVWU 16(R6), R5
 	GETTERIS(R13, R5, R14, R15)
+	ADD  $(const_hkElemSlots+9*16+8), R4, R14
+	CMP  R14, R6
+	BEQ  receiver
+	MOVD R14, R6
+	B    proto
+receiver:
 	// The receiver, R6.
 	MOVD (R3), R6
 	CMP  $const_hkKindObject, R6

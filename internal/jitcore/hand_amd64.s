@@ -12160,8 +12160,8 @@ handoff:
 	JNE  handoff
 
 // handTraceSync: TracingChannel.prototype.traceSync with no subscribers (js.FastTraceSync), a forward
-// to handCallJS: hand_arm64.s's handTraceSync. X1 keeps the operands and X0 the frame's
-// displacement while the checks use CX and R8.
+// to handCallJS: hand_arm64.s's handTraceSync. X1 keeps the operands, X0 the frame's displacement
+// and X2 the prototype's slot while the checks use CX and R8.
 TEXT ·handTraceSync(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ CX, R9
 	SHRQ $32, R9
@@ -12169,36 +12169,64 @@ TEXT ·handTraceSync(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 	MOVQ CX, X1
 	FASTDATA(AX, 11)
-	// BX: the name hasSubscribers; R10 a prototype, R9 the getter its entry must hold.
+	MOVQ R8, X0
+	// BX: the name hasSubscribers. Each prototype's walk: R10 the block, R13 its entry, R12 the
+	// entries left, CX the block's direct end and R9 its link to the next block.
 	MOVL (const_hkElemSlots+6*16+8)(SI)(AX*1), BX
-	MOVL (const_hkElemSlots+7*16+8)(SI)(AX*1), R10
-	MOVL (const_hkElemSlots+8*16+8)(SI)(AX*1), R9
-	DIRECT(R10, R12)
+	MOVQ $(const_hkElemSlots+7*16+8), R8
+	MOVQ R8, X2
+proto:
+	MOVQ X2, R8
+	ADDQ AX, R8
+	MOVL (SI)(R8*1), R10
+	MOVL const_hkObjCount(SI)(R10*1), R12
+	CMPQ R12, $const_hkPrivScanMax
+	JHI  handoff
+	MOVL const_hkCellSize(SI)(R10*1), R9
+	LEAQ (const_hkEntriesStart+const_hkDirectProps*const_hkPropEntry)(R10), CX
+	CMPL R9, $const_hkObjTotal
+	JEQ  cellend
+	LEAQ (const_hkEntriesStart+const_hkFnDirect*const_hkPropEntry)(R10), CX
+	CMPL R9, $const_hkFnObjTotal
+	JEQ  cellend
+	LEAQ (R10)(R9*1), CX
+cellend:
 	LEAQ const_hkEntriesStart(R10), R13
-tcscan:
+	MOVL $const_hkObjNext, R9
+entry:
 	TESTQ R12, R12
 	JEQ  handoff
+	LEAQ const_hkPropEntry(R13), R8
+	CMPQ R8, CX
+	JHI  nextblock
 	CMPL BX, (SI)(R13*1)
-	JEQ  tcfound
+	JEQ  found
 	ADDQ $const_hkPropEntry, R13
 	DECQ R12
-	JMP  tcscan
-tcfound:
-	GETTERIS(R13, R9)
-	MOVL (const_hkElemSlots+9*16+8)(SI)(AX*1), R10
-	MOVL (const_hkElemSlots+10*16+8)(SI)(AX*1), R9
-	DIRECT(R10, R12)
-	LEAQ const_hkEntriesStart(R10), R13
-chscan:
-	TESTQ R12, R12
+	JMP  entry
+nextblock:
+	LEAQ (R10)(R9*1), R8
+	MOVL (SI)(R8*1), R10
+	TESTL R10, R10
 	JEQ  handoff
-	CMPL BX, (SI)(R13*1)
-	JEQ  chfound
-	ADDQ $const_hkPropEntry, R13
-	DECQ R12
-	JMP  chscan
-chfound:
+	LEAQ const_hkExtEntries(R10), R13
+	LEAQ (const_hkExtEntries+const_hkExtProps*const_hkPropEntry)(R10), CX
+	MOVL $const_hkExtNext, R9
+	JMP  entry
+found:
+	// The getter the entry must hold is the next slot's.
+	MOVQ X2, R8
+	ADDQ AX, R8
+	MOVL 16(SI)(R8*1), R9
 	GETTERIS(R13, R9)
+	MOVQ X2, R8
+	CMPQ R8, $(const_hkElemSlots+9*16+8)
+	JEQ  receiver
+	MOVQ $(const_hkElemSlots+9*16+8), R8
+	MOVQ R8, X2
+	JMP  proto
+receiver:
+	MOVQ X0, R8
 	// The receiver, R10.
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
@@ -12211,7 +12239,6 @@ chfound:
 	CMPL R9, (const_hkElemSlots+7*16+8)(SI)(AX*1)
 	JNE  handoff
 	// Each channel: R13 its entry, R9 its name's slot, R12 the channels left.
-	MOVQ R8, X0
 	LEAQ const_hkEntriesStart(R10), R13
 	LEAQ (const_hkElemSlots+16+8)(AX), R9
 	MOVQ $5, R12

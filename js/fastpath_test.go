@@ -239,14 +239,18 @@ func TestFastEncode(t *testing.T) {
 
 // fastTraceSyncSetup builds what FastTraceSync reads, in script: an inactive and an active channel
 // prototype, a tracing channel prototype whose hasSubscribers getter asks the five channels, and mk,
-// a tracing channel of five inactive channels (or the channels given).
+// a tracing channel of five inactive channels (or the channels given). The prototypes have node's
+// methods, more than an object literal's cell holds.
 const fastTraceSyncSetup = `
 var names = ["start", "end", "asyncStart", "asyncEnd", "error"];
-var NeverP = {}; Object.defineProperty(NeverP, "hasSubscribers", {get: function () { return false; }, configurable: true});
+var NeverP = {constructor: 0, subscribe: 0, unsubscribe: 0, bindStore: 0, unbindStore: 0};
+Object.defineProperty(NeverP, "hasSubscribers", {get: function () { return false; }, configurable: true});
+NeverP.publish = 0; NeverP.runStores = 0;
 var ActiveP = {}; Object.defineProperty(ActiveP, "hasSubscribers", {get: function () { return true; }, configurable: true});
-var TCP = {}; Object.defineProperty(TCP, "hasSubscribers", {get: function () {
+var TCP = {constructor: 0}; Object.defineProperty(TCP, "hasSubscribers", {get: function () {
 	var v; for (var i = 0; i < 5; i++) { var c = this[names[i]]; v = c == null ? undefined : c.hasSubscribers; if (v) return v; } return v;
 }, configurable: true});
+TCP.subscribe = 0; TCP.unsubscribe = 0; TCP.tracePromise = 0; TCP.traceCallback = 0;
 function mkch() { var c = Object.create(NeverP); c._subscribers = undefined; c._stores = undefined; c.name = "x"; return c; }
 function mk(chs) { var t = Object.create(TCP); for (var i = 0; i < 5; i++) Object.defineProperty(t, names[i], {value: chs ? chs[i] : mkch()}); return t; }
 [TCP, Object.getOwnPropertyDescriptor(TCP, "hasSubscribers").get, NeverP, Object.getOwnPropertyDescriptor(NeverP, "hasSubscribers").get];
