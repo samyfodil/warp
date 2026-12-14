@@ -176,6 +176,9 @@ func (vm *VM) CopyDataProperties(target, source value.Value) error {
 	if !target.IsObjectLike() {
 		return vm.throwType("CopyDataProperties called on non-object")
 	}
+	if vm.spreadKernel(target, source) {
+		return nil
+	}
 	return vm.opSpread(target, source, nil)
 }
 

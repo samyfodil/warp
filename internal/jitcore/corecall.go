@@ -9,7 +9,7 @@ import (
 )
 
 //go:noescape
-func callCore(entry uintptr, arena *byte, region unsafe.Pointer, argc uint64) uint64
+func callCore(entry uintptr, arena *byte, region unsafe.Pointer, ops uint64) uint64
 
 func coreLanding()
 
@@ -18,5 +18,12 @@ func coreLanding()
 // pair at out slot 0 (arena + [arena+HdrStackSP] + FrameHeaderSize); Call reports whether the
 // builtin declined instead.
 func Call(k HandKernel, arena []byte, region []value.Value, argc int) (declined bool) {
-	return callCore(table[k], unsafe.SliceData(arena), unsafe.Pointer(unsafe.SliceData(region)), uint64(argc)) != 0
+	return callCore(table[k], unsafe.SliceData(arena), unsafe.Pointer(unsafe.SliceData(region)), uint64(argc)<<32) != 0
+}
+
+// CallSlots runs hand kernel k from Go as a template runs it, its slot operands ops (Ops) indexing
+// region as a template's index the frame; it reports whether k handed off. Only a kernel that
+// answers in its slots and calls nothing runs this way.
+func CallSlots(k HandKernel, arena []byte, region []value.Value, ops uint64) (handedOff bool) {
+	return callCore(table[k], unsafe.SliceData(arena), unsafe.Pointer(unsafe.SliceData(region)), ops) != 0
 }
