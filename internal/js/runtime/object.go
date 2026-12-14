@@ -257,6 +257,30 @@ func (vm *VM) cachedKey(name string) *uint32 {
 		return &vm.setKey
 	case "add":
 		return &vm.addKey
+	case "get":
+		return &vm.getKey
+	case "has":
+		return &vm.trapKeys[0]
+	case "deleteProperty":
+		return &vm.trapKeys[1]
+	case "ownKeys":
+		return &vm.trapKeys[2]
+	case "getOwnPropertyDescriptor":
+		return &vm.trapKeys[3]
+	case "defineProperty":
+		return &vm.trapKeys[4]
+	case "getPrototypeOf":
+		return &vm.trapKeys[5]
+	case "setPrototypeOf":
+		return &vm.trapKeys[6]
+	case "isExtensible":
+		return &vm.trapKeys[7]
+	case "preventExtensions":
+		return &vm.trapKeys[8]
+	case "apply":
+		return &vm.trapKeys[9]
+	case "construct":
+		return &vm.trapKeys[10]
 	case arrayIterArrayKey:
 		return &vm.iterSlotKeys[0]
 	case arrayIterIndexKey:

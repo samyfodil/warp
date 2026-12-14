@@ -474,14 +474,16 @@ type VM struct {
 	// GC root: it is non-empty only inside a host builtin, where hostCallDepth suppresses collection, and
 	// a deferred joinLeave pops every entry.
 	joinStack    []uint32
-	doneKey      uint32 // cached interned "done" ref (iterator protocol, see doneKeyRef)
-	valueKey     uint32 // cached interned "value" ref (iterator protocol)
-	nextKey      uint32 // cached interned "next" ref (iterator protocol)
-	returnKey    uint32 // cached interned "return" ref (IteratorClose's GetMethod)
-	setKey       uint32 // cached interned "set" ref (the Map constructor's adder)
-	addKey       uint32 // cached interned "add" ref (the Set constructor's adder)
-	lastIndexKey uint32 // cached interned "lastIndex" ref (the RegExp fast paths, regexp_fast.go)
-	reIndexKey   uint32 // cached interned "index" / "input" / "groups" refs (buildMatchResultPlain)
+	doneKey      uint32     // cached interned "done" ref (iterator protocol, see doneKeyRef)
+	valueKey     uint32     // cached interned "value" ref (iterator protocol)
+	nextKey      uint32     // cached interned "next" ref (iterator protocol)
+	returnKey    uint32     // cached interned "return" ref (IteratorClose's GetMethod)
+	setKey       uint32     // cached interned "set" ref (the Map constructor's adder)
+	addKey       uint32     // cached interned "add" ref (the Set constructor's adder)
+	trapKeys     [11]uint32 // cached interned proxy trap names but "get" and "set" (getTrap)
+	getKey       uint32     // cached interned "get" ref (the proxy and interceptor get trap)
+	lastIndexKey uint32     // cached interned "lastIndex" ref (the RegExp fast paths, regexp_fast.go)
+	reIndexKey   uint32     // cached interned "index" / "input" / "groups" refs (buildMatchResultPlain)
 	reInputKey   uint32
 	reGroupsKey  uint32
 	// collIterKeys are the Map and the Set iterator slot keys (collIterKeysOf); iterSlotKeys the
