@@ -1380,12 +1380,30 @@ level:
 	CMPL AX, $const_hkTagFuncCell
 	JEQ  function
 	CMPL AX, $const_hkTagProxy
-	JEQ  handoff
+	JEQ  proxy
 	CMPL AX, $const_hkTagPrimitive
 	JEQ  boxed
 	CMPL AX, $const_hkTagArguments
 	JEQ  numeric
 	JMP  entries
+proxy:
+	// A Proxy's or an intercepted object's [[Get]] is made in place (GoCallProxy), the receiver R[b],
+	// the level's ref and the key's in mem.HdrScratch2; an in operator's walk and a global's read hand
+	// off.
+	MOVQ X1, CX
+	BTQ  $const_hkOpsGlobal, CX
+	JCS  handoff
+	BTQ  $const_hkKeyHasBit, CX
+	JCS  handoff
+	MOVL BX, AX
+	SHLQ $32, AX
+	MOVL R12, R9
+	ORQ  R9, AX
+	MOVQ AX, const_hkScratch2(SI)
+	MOVL CX, CX
+	BTSQ $const_hkGoCallProxyBit, CX
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGoCall(SB)
 array:
 	MOVQ X1, CX
 	BTQ  $48, CX

@@ -37,16 +37,21 @@ func (vm *VM) countHandoff(frame mem.Ref, idx int, ip uint32) {
 
 // goCallRefusal is why GoCall made no call of the host function of cell, the first of the states its
 // slow way is for that holds.
-func (vm *VM) goCallRefusal(cell uint32, construct bool, sp uint64, depth int) string {
+func (vm *VM) goCallRefusal(cell uint32, construct bool) string {
 	switch {
 	case vm.hostFuncs[vm.readU32(cell, value.FuncTargetOff)] == nil:
 		return "nofunc"
 	case construct && !vm.hostConstructable(cell):
 		return "notctor"
+	}
+	return "realm"
+}
+
+// goHostRefusal is why goHost made no call, the stack top sp and depth host calls deep.
+func (vm *VM) goHostRefusal(sp uint64, depth int) string {
+	switch {
 	case vm.pendingNewTarget.Kind != value.KindUndefined:
 		return "newtarget"
-	case vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell):
-		return "realm"
 	case depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark:
 		return "frame"
 	}

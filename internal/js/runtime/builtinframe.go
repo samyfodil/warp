@@ -29,11 +29,12 @@ type hostAct struct {
 
 // pushHostAct notes a host call of cell with receiver this in vm.hostActs when cell is a builtin with
 // a frame; a builtin V8 shows no frame for runs in its caller's place (Array.from's step of a
-// generator through next shows Array.from under the generator's step). It returns the length the
-// call's return truncates vm.hostActs to.
+// generator through next shows Array.from under the generator's step), nor a call of no function (a
+// proxy's [[Get]] made in place, goProxyGet). It returns the length the call's return truncates
+// vm.hostActs to.
 func (vm *VM) pushHostAct(cell uint32, this value.Value, ctor bool) int {
 	n := len(vm.hostActs)
-	if vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
+	if cell != 0 && vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
 		vm.hostActs = append(vm.hostActs, hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor})
 	}
 	return n

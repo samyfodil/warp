@@ -959,6 +959,7 @@ const (
 	hkGoCallConstructBit = GoCallConstructBit
 	hkGoCallForwardBit   = GoCallForwardBit
 	hkGoCallGetterBit    = GoCallGetterBit
+	hkGoCallProxyBit     = GoCallProxyBit
 	hkGoCallLayouts      = GoCallLayouts >> 56
 	hkCtorCapShift       = value.FuncFlagCtorCapShift
 	hkNoAppendBit        = 4

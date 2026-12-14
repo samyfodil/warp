@@ -1382,12 +1382,28 @@ level:
 	CMP  $const_hkTagFuncCell, R13
 	BEQ  function
 	CMP  $const_hkTagProxy, R13
-	BEQ  handoff
+	BEQ  proxy
 	CMP  $const_hkTagPrimitive, R13
 	BEQ  boxed
 	CMP  $const_hkTagArguments, R13
 	BEQ  numeric
 	B    entries
+proxy:
+	// A Proxy's or an intercepted object's [[Get]] is made in place (GoCallProxy), the receiver R[b],
+	// the level's ref and the key's in mem.HdrScratch2; an in operator's walk and a global's read hand
+	// off.
+	TBNZ $const_hkOpsGlobal, R9, handoff
+	TBNZ $const_hkKeyHasBit, R9, handoff
+	MOVWU R12, R7
+	LSL  $32, R7, R7
+	MOVWU R4, R8
+	ORR  R8, R7, R7
+	MOVD R7, const_hkScratch2(R1)
+	MOVWU R9, R9
+	ORR  $(1<<const_hkGoCallProxyBit), R9, R9
+	MOVD R9, const_hkScratch1(R1)
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
 array:
 	LSR  $48, R9, R13
 	TBZ  $0, R13, numeric

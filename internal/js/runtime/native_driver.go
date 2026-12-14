@@ -540,13 +540,12 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
 }
 
 // goCall is GoCall's call. A function with a fast variant has it make a call, and its HostFunc where
-// it declines; a construct is the HostFunc's (goConstruct).
-//
-// A HostFunc's call is made as the exit's slow way (hostExit) would make it, in its caller's module,
-// for a call of the running realm whose step needs nothing else: no new.target staged, no collection
-// due, no bookkeeping pending, no host activation right above another (enterHostActivation's charge);
-// for any other it makes no call. Its bookkeeping waits until something reads it (pendingHost).
+// it declines (goHost); a construct is the HostFunc's (goConstruct). A read's [[Get]] of a Proxy or
+// an intercepted object is goProxyGet's.
 func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, bool) {
+	if ops&jitcore.GoCallProxy != 0 {
+		return vm.goProxyGet(base, code, ops)
+	}
 	cell := *(*uint32)(unsafe.Add(base, mem.HdrScratch0))
 	hostIdx := *(*uint32)(unsafe.Add(base, uintptr(cell)+mem.CellHeaderSize+value.FuncTargetOff))
 	if hostIdx >= uint32(len(vm.hostFuncs)) || *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set ||
@@ -631,17 +630,62 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		}
 	}
 	fn := vm.hostFuncs[hostIdx]
-	funcIdx, mid := uint32(cur>>32), vm.curMid
-	sp, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
-	if fn == nil || construct && !vm.hostConstructable(cell) || vm.pendingNewTarget.Kind != value.KindUndefined ||
-		vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) ||
-		depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark ||
-		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
+	if fn == nil || construct && !vm.hostConstructable(cell) || vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) {
 		if vm.census != nil {
-			vm.censusWhy = vm.goCallRefusal(cell, construct, sp, depth)
+			vm.censusWhy = vm.goCallRefusal(cell, construct)
 		}
 		return base, false
 	}
+	return vm.goHost(base, code, ops, cur, censusKey, fn, cell, this, args)
+}
+
+// goProxyGet is GoCall's [[Get]] for a read whose prototype walk reached a Proxy or an intercepted
+// object (jitcore.GoCallProxy), the level's ref and the key's in mem.HdrScratch2: that level's
+// [[Get]] with the receiver in slot b, as readMember's at the level. It is made as a host call of no
+// function (goHost): V8 shows no frame of its own for a trap's call, nor for an interceptor's.
+func (vm *VM) goProxyGet(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, bool) {
+	if *(*uint8)(unsafe.Add(base, mem.HdrRealmID)) != vm.realmID || vm.pendHost.set || vm.profiling || ZZBaselineStepHook != nil {
+		if vm.census != nil {
+			vm.censusWhy = "pending"
+		}
+		return base, false
+	}
+	cur := *(*uint64)(unsafe.Add(base, mem.HdrCurrent))
+	var censusKey string
+	if vm.census != nil {
+		censusKey = "GOCALL " + vm.censusKey(mem.Ref(uint32(cur)), int(cur>>32), load.HandoffPC(code))
+	}
+	parts := *(*uint64)(unsafe.Add(base, mem.HdrScratch2))
+	recv := *(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+uintptr(uint16(ops>>16))*mem.SlotSize))
+	n := len(vm.goArgs)
+	vm.goArgs = append(vm.goArgs, vm.refValue(uint32(parts)), vm.keyValue(uint32(parts>>32)))
+	return vm.goHost(base, code, ops, cur, censusKey, proxyLevelGet, 0, recv, vm.goArgs[n:len(vm.goArgs):len(vm.goArgs)])
+}
+
+// proxyLevelGet is the HostFunc goProxyGet makes: [[Get]] of the key args[1] on the Proxy or
+// intercepted object args[0], receiver recv.
+func proxyLevelGet(vm *VM, recv value.Value, args []value.Value) (value.Value, error) {
+	t, h, _ := vm.proxyParts(args[0].Ref())
+	return vm.proxyGet(t, h, args[1].Ref(), recv)
+}
+
+// goHost makes in place GoCall's call of fn, the host function of cell (0 for none), with this and
+// args, a construct's when ops says so. It is made as the exit's slow way (hostExit) would make it, in
+// its caller's module, where the step needs nothing else: no new.target staged, no collection due, no
+// host activation right above another (enterHostActivation's charge); for any other it makes no call.
+// Its bookkeeping waits until something reads it (pendingHost).
+func (vm *VM) goHost(base unsafe.Pointer, code, ops, cur uint64, censusKey string, fn HostFunc, cell uint32, this value.Value, args []value.Value) (unsafe.Pointer, bool) {
+	construct := ops&jitcore.GoCallConstruct != 0
+	funcIdx, mid := uint32(cur>>32), vm.curMid
+	sp, depth := *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), vm.hostCallDepth
+	if vm.pendingNewTarget.Kind != value.KindUndefined || depth != 0 && uintptr(sp)-vm.mem.StackBase() <= vm.hostFrameMark ||
+		depth == vm.hostLifted && *(*uint64)(unsafe.Add(base, mem.HdrHeapNext)) != vm.pressureSeen && vm.pressureAt(base) {
+		if vm.census != nil {
+			vm.censusWhy = vm.goHostRefusal(sp, depth)
+		}
+		return base, false
+	}
+	p := &vm.pendHost
 	p.set, p.how, p.frame, p.idx, p.ip, p.cell, p.mid, p.realm, p.sp = true, pendLazy, mem.Ref(uint32(cur)), int(funcIdx), load.HandoffPC(code), cell, mid, len(vm.realmSaves), sp
 	p.this, p.ctor = this, construct
 	vm.idxMemoOK = false
@@ -654,7 +698,8 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	var res value.Value
 	var err error
 	if construct {
-		res, err = vm.goConstruct(fn, *(*value.Value)(unsafe.Add(win, (b+1)*mem.SlotSize)), cell, args)
+		ctor := *(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+(uintptr(uint16(ops>>16))+1)*mem.SlotSize))
+		res, err = vm.goConstruct(fn, ctor, cell, args)
 	} else {
 		res, err = fn(vm, this, args)
 	}
@@ -684,16 +729,16 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 	goCallAnswer(base, ops, res)
 	if construct && !res.IsObjectLike() {
 		// The construct's code takes a primitive's instance from slot b.
-		*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+b*mem.SlotSize)) = res
+		*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+uintptr(uint16(ops>>16))*mem.SlotSize)) = res
 	}
 	return base, true
 }
 
-// goCallAnswer leaves the answer of a call GoCall made where the code reads it: a getter's in its
-// read's destination, slot a, any other's in the out slot.
+// goCallAnswer leaves the answer of a call GoCall made where the code reads it: a read's (a getter's,
+// a proxy's [[Get]]) in its destination, slot a, any other's in the out slot.
 func goCallAnswer(base unsafe.Pointer, ops uint64, res value.Value) {
 	at := uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))
-	if ops&jitcore.GoCallGetter != 0 {
+	if ops&(jitcore.GoCallGetter|jitcore.GoCallProxy) != 0 {
 		at = uintptr(uint32(*(*uint64)(unsafe.Add(base, mem.HdrCurrent)))) + uintptr(uint16(ops))*mem.SlotSize
 	}
 	*(*value.Value)(unsafe.Add(base, at+mem.FrameHeaderSize)) = res

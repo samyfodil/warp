@@ -158,19 +158,22 @@ func (vm *VM) flushHost() {
 
 // activateHost makes a lazy pending call's (pendLazy) host activation the innermost: its frame mark,
 // where the stack top stood when it was made, and its function cell replace the enclosing activation's,
-// which the call's return gives back. What sets either (enterHostActivation, then the host call that
-// follows it) makes it first.
+// which the call's return gives back; a call of no function (goProxyGet) keeps the enclosing cell. What
+// sets either (enterHostActivation, then the host call that follows it) makes it first.
 func (vm *VM) activateHost() {
 	if p := &vm.pendHost; p.set && p.how == pendLazy {
 		p.how, p.markOld, p.cellOld, p.actsOld = pendLazyAwake, vm.hostFrameMark, vm.hostCell, vm.pushHostAct(p.cell, p.this, p.ctor)
-		vm.hostFrameMark, vm.hostCell = uintptr(p.sp)-vm.mem.StackBase(), p.cell
+		vm.hostFrameMark = uintptr(p.sp) - vm.mem.StackBase()
+		if p.cell != 0 {
+			vm.hostCell = p.cell
+		}
 	}
 }
 
 // runningHostCell is the function cell of the host function running: a lazy pending call's own, until
 // its activation is made.
 func (vm *VM) runningHostCell() uint32 {
-	if p := &vm.pendHost; p.set && p.how == pendLazy {
+	if p := &vm.pendHost; p.set && p.how == pendLazy && p.cell != 0 {
 		return p.cell
 	}
 	return vm.hostCell
