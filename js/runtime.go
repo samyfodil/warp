@@ -40,6 +40,7 @@ import (
 	"math/big"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -565,8 +566,7 @@ func (v Value) val() value.Value {
 
 // checkLocal panics unless the local v is still on the local stack.
 func (r *Runtime) checkLocal(v Value) {
-	i := int(v.p.local) - 1
-	if i >= r.vm.HostLocalCount() || r.localRecs[i] != v.p || r.vm.HostLocal(i) != v.v {
+	if !r.liveLocal(v) {
 		panic(errLocalEscaped)
 	}
 }
@@ -858,10 +858,16 @@ func (r *Runtime) MemoryLimit() int { return r.memBytes }
 var ErrConfig = errors.New("js: invalid configuration")
 
 func (r *Runtime) raw(v Value) (value.Value, error) {
-	if v.r == r && (v.p == nil || v.p.local <= 0) {
+	if v.r == r && (v.p == nil || v.p.local <= 0 || r.liveLocal(v)) {
 		return v.v, nil
 	}
 	return r.rawSlow(v)
+}
+
+// liveLocal is whether the local v is still on the local stack.
+func (r *Runtime) liveLocal(v Value) bool {
+	i := int(v.p.local) - 1
+	return i < r.vm.HostLocalCount() && r.localRecs[i] == v.p && r.vm.HostLocal(i) == v.v
 }
 
 func (r *Runtime) rawSlow(v Value) (value.Value, error) {
@@ -1722,13 +1728,11 @@ func (r *Runtime) callAny(fn, this Value, args []Value) (Value, error) {
 		return res, err
 	}
 	for i, a := range args {
-		if a.r != r || a.p != nil && a.p.local > 0 {
-			if st[i], err = r.rawSlow(a); err != nil {
-				return Value{}, err
-			}
-			continue
+		if a.r == r && (a.p == nil || a.p.local <= 0) {
+			st[i] = a.v
+		} else if st[i], err = r.raw(a); err != nil {
+			return Value{}, err
 		}
-		st[i] = a.v
 	}
 	if r.depth == 0 || !r.faultOn {
 		return r.callOuter(f, t, nil, len(args))
@@ -1964,6 +1968,9 @@ func (r *Runtime) localHostFunc(fn Func, withNewTarget bool, kind body) jsruntim
 		if ferr != nil {
 			return value.Undefined, r.toThrow(ferr)
 		}
+		if out.r == nil {
+			return value.Undefined, nil
+		}
 		if res, ferr = r.raw(out); ferr != nil {
 			return value.Undefined, r.toThrow(ferr)
 		}
@@ -1986,29 +1993,38 @@ func (r *Runtime) localsOf(kind body, dst []Value, args []value.Value) []Value {
 		return dst
 	}
 	base := r.vm.PushHostLocals(args)
+	n := len(dst)
+	dst = slices.Grow(dst, len(args))[:n+len(args)]
+	out := dst[n:]
+	recs := lentRecs[:]
 	if kind != lentBody {
 		for len(r.localRecs) < base+len(args) {
 			r.localRecs = append(r.localRecs, &pin{local: int32(len(r.localRecs)) + 1})
 		}
-	}
-	for i, a := range args {
-		x := Value{r: r, v: a}
-		switch {
-		case plain>>a.Kind&1 != 0:
-		case !needsPin(a):
-			x.v = a.SmiToNumber()
-		case kind == lentBody:
-			x.p = lentRec
-		default:
-			if ZZStrictLocals {
+		if ZZStrictLocals {
+			for i := range args {
 				r.localRecs[base+i] = &pin{local: int32(base+i) + 1}
 			}
-			x.p = r.localRecs[base+i]
 		}
-		dst = append(dst, x)
+		recs = r.localRecs[base:]
+	} else if len(args) > len(recs) {
+		recs = slices.Repeat(recs[:1], len(args))
+	}
+	recs = recs[:len(args)]
+	for i, a := range args {
+		var p *pin
+		if needsPin(a) {
+			p = recs[i]
+		} else if a.Kind == value.KindSmi {
+			a = a.SmiToNumber()
+		}
+		out[i] = Value{r: r, v: a, p: p}
 	}
 	return dst
 }
+
+// lentRecs is lentRec once for each argument of a lent body's call of up to its length.
+var lentRecs = [...]*pin{lentRec, lentRec, lentRec, lentRec, lentRec, lentRec, lentRec, lentRec}
 
 // localSlow is localOf of a Smi or of a value that references the heap.
 func (r *Runtime) localSlow(kind body, v value.Value) Value {

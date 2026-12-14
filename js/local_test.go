@@ -128,7 +128,10 @@ func TestScopedFunctionLocalEscape(t *testing.T) {
 			must(t)(r.NewObject())
 			panic("boom")
 		}))
-		for name, f := range map[string]Value{"save": save, "use": use, "boom": boom} {
+		pass := must(t)(r.NewScopedFunction("pass", func(call FunctionCall) (Value, error) {
+			return call.Argument(0).Call(Value{}, leaked)
+		}))
+		for name, f := range map[string]Value{"save": save, "use": use, "boom": boom, "pass": pass} {
 			if err := r.Set(name, f); err != nil {
 				t.Fatal(err)
 			}
@@ -141,6 +144,9 @@ func TestScopedFunctionLocalEscape(t *testing.T) {
 		}
 		if _, err := r.RunString(`use({ other: 1 })`); !escapedErr(err) {
 			t.Fatalf("strict %v: a local whose index holds another value: %v", strict, err)
+		}
+		if _, err := r.RunString(`pass((x) => x)`); !escapedErr(err) {
+			t.Fatalf("strict %v: a local passed to a call after its own call: %v", strict, err)
 		}
 		_, err := r.RunString(`const same = { id: "b" + 2 }; save(same); use(same)`)
 		if strict && !escapedErr(err) {
