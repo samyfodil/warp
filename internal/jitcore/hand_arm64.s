@@ -2659,8 +2659,9 @@ xhandoff:
 	MOVB R7, const_hkRealm(R1)
 	B    handoff
 host:
-	// A host function whose flags name a builtin kernel: the kernel finishes the call. Any other Go
-	// makes in place (handGoCall), told the function cell and the operands.
+	// A host function whose flags name a builtin kernel: the kernel finishes the call. A generated
+	// one, which leaves the scratch words alone, returns to handNativeLand, the site's return kept in
+	// hkScratch2 and the function cell and the operands where handGoCall reads them.
 	CMP  $const_hkFuncKindHost, R7
 	BNE  handoff
 	MOVWU const_hkFuncFlags(R4), R16
@@ -2669,6 +2670,14 @@ host:
 	SUB  $1, R7, R7
 	MOVD const_hkJitCore(R1), R16
 	MOVD (R16)(R7<<3), R16
+	CMP  $const_hkNumHand, R7
+	BLO  hostkernel
+	SUB  R1, R4, R7
+	MOVD R7, const_hkScratch0(R1)
+	MOVD R9, const_hkScratch1(R1)
+	MOVD R17, const_hkScratch2(R1)
+	MOVD $·handNativeLand(SB), R17
+hostkernel:
 	JMP  (R16)
 hostexit:
 	SUB  R1, R4, R7
@@ -16255,6 +16264,17 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 answered:
 	MOVD const_hkScratch2(R1), R17
 	ADD  $const_hkGetterLanding, R17, R17
+	JMP  (R17)
+
+// handNativeLand is where a builtin kernel handCall runs returns: its answer to the site's return
+// (hkScratch2); its decline, 4 bytes on, made in place (handGoCall).
+TEXT ·handNativeLand(SB), NOSPLIT|NOFRAME, $0-0
+	B    answered
+	MOVD const_hkScratch2(R1), R17
+	MOVD const_hkGoCall(R1), R16
+	JMP  (R16)
+answered:
+	MOVD const_hkScratch2(R1), R17
 	JMP  (R17)
 
 // handSiteMiss: hand_amd64.s's, the miss path's address in R17.

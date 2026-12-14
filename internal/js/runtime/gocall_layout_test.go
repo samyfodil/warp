@@ -45,6 +45,12 @@ func TestGoCallLayouts(t *testing.T) {
 			var r = []; for (var i = 0; i < 300; i++) r.push(g(i % 3 ? "1" : "{")); r.slice(0, 3).join("|") + r.length`, "CALL host call"},
 		{"forward throws", `var parse = JSON.parse, r = [];
 			for (var i = 0; i < 300; i++) { try { r.push(parse.call(JSON, i % 5 ? "1" : "{")) } catch (e) { r.push(e.name) } } r.join()`, "CALL host call"},
+		{"kernel declines", `var r = []; for (var i = 0; i < 300; i++) r.push(("a/b" + i + "/").replace(/\/$/, "")); r.join()`, "CALL host replace"},
+		{"kernel declines, calls back", `var r = []; for (var i = 0; i < 300; i++) r.push(("ab" + i).replace(/b(\d)/, function (m, d) { return d + m.length }));
+			r.join()`, "CALL host replace"},
+		{"kernel declines, throws", `var n = 0, s = { [Symbol.replace](x, y) { if (n++ % 3 == 0) throw new RangeError("r" + n); return x + y } }, r = [];
+			for (var i = 0; i < 300; i++) { try { r.push("x".replace(s, i)) } catch (e) { r.push(e.name + e.message) } } r.join()`, "CALL host replace"},
+		{"kernel declines, stringify", `var r = []; for (var i = 0; i < 300; i++) r.push(JSON.stringify([i, "a" + i, { k: i }])); r.join()`, "CALL host stringify"},
 		{"getter", `var re = /a+b/gi, r = []; for (var i = 0; i < 300; i++) r.push(re.flags + i); r.join()`, "GETPROP"},
 		{"getter throws", `var n = 0, o = { get global() { if (n++ % 3 == 0) throw new RangeError("g"); return true } }, r = [];
 			Object.defineProperty(o, "flags", Object.getOwnPropertyDescriptor(RegExp.prototype, "flags"));

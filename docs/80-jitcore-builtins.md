@@ -38,12 +38,13 @@ A kernel path ends in one of:
 | callback | `b.Callback(coreout.CallEq, state, aux, x, y)` | makes the call (§2.1), runs again to resume |
 | table | `b.Table(t)` | makes the constant table t (a pinned cell, its address in a header word), runs again |
 | poll | `b.Poll()` | on an interrupt request ends the call with its error, else runs the kernel again as it ran it (poll before writing what a run sees) |
-| decline | `b.Decline` | compiled site: hands off to Go; Go entry: SystemError |
+| decline | `b.Decline` | compiled site: the call made in Go in place; Go entry: SystemError |
 
 Raise, room and coerce write an outcome word at `mem.HdrCoreOut` (`coreout.Out` in the low half, the
-operand in the high half) and argument words from `mem.HdrCoreArgs`, then decline. No back end changes:
-a compiled call site hands the decline to Go as any other, the builtin's Go entry runs the kernel itself
-(`jitcore.Call`, a trampoline that enters it with the kernel ABI and lands on a two-way stub), and acts
+operand in the high half) and argument words from `mem.HdrCoreArgs`, then decline. A compiled call
+site's handCall enters the kernel returning to `handNativeLand`, whose decline makes the call in place
+as any other host call's (`handGoCall`, no handoff); the builtin's Go entry runs the kernel itself
+(`jitcore.Call`, a trampoline that enters it with the kernel ABI and lands on a two-way stub) and acts
 on the outcome. Because the caller runs the kernel again after room and coerce, a path writes nothing
 before it raises, asks for room or asks for a coercion. The raise strings live in the generated
 `jitcore.GenBuiltins[i].Raises`, not in the machine code.

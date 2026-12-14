@@ -2742,14 +2742,22 @@ xhandoff:
 	MOVB R8, const_hkRealm(SI)
 	JMP  handoff
 host:
-	// A host function whose flags name a builtin kernel: the kernel finishes the call. Any other Go
-	// makes in place (handGoCall), told the function cell and the operands.
+	// A host function whose flags name a builtin kernel: the kernel finishes the call. A generated
+	// one, which leaves the scratch words alone, returns to handNativeLand, the site's return kept in
+	// hkScratch2 and the function cell and the operands where handGoCall reads them.
 	CMPL const_hkFuncKind(SI)(AX*1), $const_hkFuncKindHost
 	JNE  handoff
 	MOVL const_hkFuncFlags(SI)(AX*1), R9
 	SHRL $const_hkNativeShift, R9
 	TESTL R9, R9
 	JEQ  hostexit
+	CMPL R9, $const_hkNumHand
+	JLS  hostkernel
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ CX, const_hkScratch1(SI)
+	MOVQ R11, const_hkScratch2(SI)
+	LEAQ ·handNativeLand+const_hkHandoffLen(SB), R11
+hostkernel:
 	MOVL R9, AX
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ -8(R9)(AX*8), R9
@@ -16296,6 +16304,22 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkScratch2(SI), R11
 	ADDQ $const_hkGetterLanding, R11
 	JMP  R11
+
+// handNativeLand is where a builtin kernel handCall runs returns, HandoffLen bytes in: its answer to
+// the site's return (hkScratch2); its decline, at the start, made in place (handGoCall). The
+// decline's two instructions and the 2-byte nop are HandoffLen bytes.
+TEXT ·handNativeLand(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkScratch2(SI), R11
+	JMP  ·handGoCall(SB)
+	BYTE $0x66; BYTE $0x90
+	MOVQ const_hkScratch2(SI), R11
+	JMP  R11
+
+// nativeLandKernel is handNativeLand's address.
+TEXT ·nativeLandKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handNativeLand(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
 
 // handSiteMiss: the call-site entry (mem.FnTabSiteOff) of a function with none of its own, back to
 // the call site's miss path, whose address its jump left in R11.

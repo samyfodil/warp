@@ -18,3 +18,8 @@ const (
 	hkConstructLanding = ConstructLanding
 	hkHandoffLen       = HandoffLen
 )
+
+func handNativeLand()
+
+// nativeLandKernel is handNativeLand's address.
+func nativeLandKernel() *byte
