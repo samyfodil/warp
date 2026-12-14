@@ -33,6 +33,20 @@ func (vm *VM) newResult(l int, vals ...value.Value) (value.Value, error) {
 	if err != nil {
 		return value.Undefined, err
 	}
+	if s := vm.resultShapes[l]; s != 0 || !vm.shapes {
+		// The entries the appends would make, and the shape they would reach: the realm's for the
+		// layout (none without shapes), as a kernel makes the object (kbuild's newResult).
+		ref := obj.Ref()
+		for i, v := range vals {
+			off := value.ObjEntriesOff + i*value.PropEntrySize
+			vm.heap.WriteCellValue(ref, off+value.PropValueOff, v)
+			vm.writeU32(ref, off+value.PropNameOff, vm.resultKeys[l][i])
+			vm.writeU32(ref, off+value.PropFlagsOff, value.DefaultDataAttrs)
+		}
+		vm.writeU32(ref, value.ObjCountOff, uint32(len(vals)))
+		vm.writeU32(ref, value.ObjShapeOff, s)
+		return obj, nil
+	}
 	for i, v := range vals {
 		if err := vm.appendPropAt(obj.Ref(), vm.resultKeys[l][i], v, value.DefaultDataAttrs, uint32(i)); err != nil {
 			return value.Undefined, err

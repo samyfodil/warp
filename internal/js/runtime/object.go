@@ -259,6 +259,8 @@ func (vm *VM) cachedKey(name string) *uint32 {
 		return &vm.addKey
 	case "get":
 		return &vm.getKey
+	case "then":
+		return &vm.thenKey
 	case "has":
 		return &vm.trapKeys[0]
 	case "deleteProperty":

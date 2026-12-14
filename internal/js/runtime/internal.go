@@ -65,7 +65,7 @@ func (vm *VM) InternalFieldsKey() (value.Value, error) {
 }
 
 // fieldsCacheSize is the number of vm.fieldsCache's entries, a power of two.
-const fieldsCacheSize = 16
+const fieldsCacheSize = 128
 
 // internalFields is the context cell of objRef's internal fields: fieldsCache's, else looked for
 // first at internalAt, the entry index they were found at last.

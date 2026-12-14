@@ -854,6 +854,13 @@ func (vm *VM) PushHostLocal(v value.Value) int {
 	return len(vm.hostLocals) - 1
 }
 
+// PushHostLocals is PushHostLocal of each of vs, in one push: the index of the first.
+func (vm *VM) PushHostLocals(vs []value.Value) int {
+	n := len(vm.hostLocals)
+	vm.hostLocals = append(vm.hostLocals, vs...)
+	return n
+}
+
 // HostLocalCount is the depth of the local stack.
 func (vm *VM) HostLocalCount() int { return len(vm.hostLocals) }
 

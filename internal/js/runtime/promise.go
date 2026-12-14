@@ -232,6 +232,14 @@ func (vm *VM) rejectPromise(promCell uint32, reason value.Value) {
 	vm.settle(promCell, value.PromiseRejected, reason)
 }
 
+// getThen is Get(o, "then") of the object o.
+func (vm *VM) getThen(o value.Value) (value.Value, error) {
+	if vm.thenKey == 0 {
+		return vm.getMember(o.Ref(), "then")
+	}
+	return vm.readMember(o, o.Ref(), vm.thenKey)
+}
+
 // resolvePromise is the Promise [[Resolve]] operation: if v is itself a promise, promCell adopts its
 // eventual state (a passthrough reaction chains them); otherwise promCell fulfills with v. Generic
 // (non-Promise) thenable adoption goes through a deferred job. A no-op if promCell already settled.
@@ -251,7 +259,7 @@ func (vm *VM) resolvePromise(promCell uint32, v value.Value) error {
 	// An object resolution always reads `.then` (spec step 8) — even a native promise, whose `.then`
 	// may be overridden. A throwing getter rejects; a non-callable then fulfils with the object.
 	if v.IsObjectLike() {
-		then, terr := vm.getMember(v.Ref(), "then")
+		then, terr := vm.getThen(v)
 		if terr != nil {
 			if te, ok := terr.(*ThrownError); ok { // a throwing `then` getter rejects the promise
 				vm.rejectPromise(promCell, te.Value)
@@ -1332,7 +1340,7 @@ func hostPromiseFinally(vm *VM, this value.Value, args []value.Value) (value.Val
 			return value.Undefined, err
 		}
 	}
-	then, err := vm.getMember(this.Ref(), "then")
+	then, err := vm.getThen(this)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1372,7 +1380,7 @@ func (vm *VM) finallyChain(C, isCatch, captured, result value.Value) (value.Valu
 	if err != nil {
 		return value.Undefined, err
 	}
-	pthen, err := vm.getMember(p.Ref(), "then")
+	pthen, err := vm.getThen(p)
 	if err != nil {
 		return value.Undefined, err
 	}
@@ -1908,7 +1916,7 @@ func (vm *VM) aggThenNative(state value.Value, idx int, v, reject value.Value) (
 		if !vm.promiseCtorByData(v.Ref()) {
 			return false, nil
 		}
-		then, err := vm.getMember(v.Ref(), "then")
+		then, err := vm.getThen(v)
 		if err != nil || vm.hostTrait(then) != hostTraitPromiseThen {
 			return false, err
 		}
