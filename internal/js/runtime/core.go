@@ -472,21 +472,27 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 	case coreout.CallArrayFlatGeneric:
 		return vm.arrayFlatGeneric(region[0], int64(y.Kind), int64(y.Payload))
 	case coreout.CallArrayOf:
-		vals := make([]value.Value, y.Payload)
-		at := mem.Ref(x.Payload)
-		for i := range vals {
-			vals[i] = value.NewString(uint32(at))
-			at += mem.Ref(vm.mem.ReadUint64(at) >> 32)
-		}
-		n := len(vm.closeRoots)
-		vm.closeRoots = append(vm.closeRoots, vals...)
-		defer func() { vm.closeRoots = vm.closeRoots[:n] }()
-		return vm.reArrayOf(vals)
+		return vm.coreArrayOf(x, y)
 	case coreout.CallTableGrow:
 		_, err := vm.htGrow(x.Ref(), vm.objInternal(x.Ref()))
 		return value.Undefined, err
 	}
 	return value.Undefined, vm.throwType("no callback " + strconv.FormatUint(uint64(c), 10))
+}
+
+// coreArrayOf is CallArrayOf: the array of the y.Payload strings laid end to end from x.Payload. Its
+// defer is kept out of coreCall, whose every return would otherwise run deferreturn.
+func (vm *VM) coreArrayOf(x, y value.Value) (value.Value, error) {
+	vals := make([]value.Value, y.Payload)
+	at := mem.Ref(x.Payload)
+	for i := range vals {
+		vals[i] = value.NewString(uint32(at))
+		at += mem.Ref(vm.mem.ReadUint64(at) >> 32)
+	}
+	n := len(vm.closeRoots)
+	vm.closeRoots = append(vm.closeRoots, vals...)
+	defer func() { vm.closeRoots = vm.closeRoots[:n] }()
+	return vm.reArrayOf(vals)
 }
 
 // collectString appends string r to the chunked array *collect (made when it is not yet), a chunk

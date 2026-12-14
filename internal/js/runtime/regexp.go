@@ -1470,6 +1470,13 @@ func hostRegExpReplace(vm *VM, this value.Value, args []value.Value) (value.Valu
 	if v, ok, err := vm.reSimpleReplace(this, arg(args, 0), arg(args, 1)); ok || err != nil {
 		return v, err
 	}
+	return vm.regExpReplace(this, args)
+}
+
+// regExpReplace is @@replace past reSimpleReplace. The defer is here, not in hostRegExpReplace: a
+// function with more returns than open-coded defers allow runs deferreturn on every return, the
+// fast path's too.
+func (vm *VM) regExpReplace(this value.Value, args []value.Value) (value.Value, error) {
 	// A subject seen first here decodes into the scratch, which a replacer's nested match finds busy
 	// and leaves alone (reScratch).
 	sub, err := vm.reSubjectOfMode(arg(args, 0), true)
