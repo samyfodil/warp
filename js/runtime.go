@@ -525,7 +525,7 @@ func (r *Runtime) value(v value.Value) Value {
 
 // valueSlow is value of a Smi or of a value that references the heap.
 func (r *Runtime) valueSlow(v value.Value) Value {
-	if !needsPin(v) {
+	if v.Kind == value.KindSmi {
 		return Value{r: r, v: v.SmiToNumber()}
 	}
 	if n := len(r.bodies); n > 0 {

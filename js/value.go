@@ -394,23 +394,40 @@ func (v Value) InternalFieldCount() int {
 // GetInternalField is v's internal field i (V8's Object::GetInternalField): undefined when v has no
 // field i.
 func (v Value) GetInternalField(i int) (Value, error) {
-	if v.r != nil && v.r.faultErr != nil {
-		return Value{}, v.r.faultErr
-	}
-	if v.r == nil {
+	r := v.r
+	if r == nil {
 		return Value{}, nil
 	}
-	x, _ := v.r.vm.GetInternalField(v.val(), i)
-	return v.r.wrap(x)
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
+	o := v.val()
+	if o.IsObjectLike() {
+		if ctx, n, ok := r.vm.CachedInternalFields(o.Ref()); ok && uint(i) < uint(n) {
+			return r.wrap(r.vm.ReadFieldAt(ctx, i))
+		}
+	}
+	x, _ := r.vm.GetInternalField(o, i)
+	return r.wrap(x)
 }
 
 // GetInternalFieldNumber is v's internal field i as a number, false when v has no field i or it is not
 // a number: a host's counters and flags, read with no Value made.
 func (v Value) GetInternalFieldNumber(i int) (float64, bool) {
-	if v.r == nil || v.r.faultErr != nil {
+	r := v.r
+	if r == nil || r.faultErr != nil {
 		return 0, false
 	}
-	x, ok := v.r.vm.GetInternalField(v.val(), i)
+	o := v.val()
+	if o.IsObjectLike() {
+		if ctx, n, ok := r.vm.CachedInternalFields(o.Ref()); ok && uint(i) < uint(n) {
+			if x := r.vm.ReadFieldAt(ctx, i); x.IsNumber() {
+				return x.Number(), true
+			}
+			return 0, false
+		}
+	}
+	x, ok := r.vm.GetInternalField(o, i)
 	if !ok || !x.IsNumber() {
 		return 0, false
 	}
@@ -420,29 +437,45 @@ func (v Value) GetInternalFieldNumber(i int) (float64, bool) {
 // SetInternalField stores x in v's internal field i (V8's Object::SetInternalField), a TypeError when
 // v has no field i.
 func (v Value) SetInternalField(i int, x Value) error {
-	if v.r != nil && v.r.faultErr != nil {
-		return v.r.faultErr
-	}
-	if v.r == nil {
+	r := v.r
+	if r == nil {
 		return ErrZeroValue
 	}
-	raw, err := v.r.raw(x)
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	raw, err := r.raw(x)
 	if err != nil {
 		return err
 	}
-	return v.r.convertErr(v.r.vm.SetInternalField(v.val(), i, raw))
+	o := v.val()
+	if o.IsObjectLike() {
+		if ctx, n, ok := r.vm.CachedInternalFields(o.Ref()); ok && uint(i) < uint(n) {
+			r.vm.WriteFieldAt(ctx, i, raw)
+			return nil
+		}
+	}
+	return r.convertErr(r.vm.SetInternalField(o, i, raw))
 }
 
 // SetInternalFieldNumber stores the number f in v's internal field i with no Value made, the write
 // GetInternalFieldNumber reads: a host's counters and flags. A TypeError when v has no field i.
 func (v Value) SetInternalFieldNumber(i int, f float64) error {
-	if v.r != nil && v.r.faultErr != nil {
-		return v.r.faultErr
-	}
-	if v.r == nil {
+	r := v.r
+	if r == nil {
 		return ErrZeroValue
 	}
-	return v.r.convertErr(v.r.vm.SetInternalField(v.val(), i, value.Number(f)))
+	if r.faultErr != nil {
+		return r.faultErr
+	}
+	o := v.val()
+	if o.IsObjectLike() {
+		if ctx, n, ok := r.vm.CachedInternalFields(o.Ref()); ok && uint(i) < uint(n) {
+			r.vm.WriteFieldAt(ctx, i, value.Number(f))
+			return nil
+		}
+	}
+	return r.convertErr(r.vm.SetInternalField(o, i, value.Number(f)))
 }
 
 // ToString is ToString(v): an object's toString / valueOf / Symbol.toPrimitive run, and their throw,

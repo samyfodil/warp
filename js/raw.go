@@ -306,7 +306,13 @@ func (c RawCall) NewUint8Array(n int) (Raw, error) {
 
 // Fields is o's internal fields, as Value.Fields.
 func (c RawCall) Fields(o Raw) RawFields {
-	ctx, n := c.r.vm.InternalFieldsOf(o.val())
+	x := o.val()
+	if x.IsObjectLike() {
+		if ctx, n, ok := c.r.vm.CachedInternalFields(x.Ref()); ok {
+			return RawFields{c: c, ctx: ctx, n: n}
+		}
+	}
+	ctx, n := c.r.vm.InternalFieldsOf(x)
 	return RawFields{c: c, ctx: ctx, n: n}
 }
 

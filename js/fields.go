@@ -17,11 +17,18 @@ type Fields struct {
 
 // Fields is v's internal fields, Len 0 for a value with none.
 func (v Value) Fields() Fields {
-	if v.r == nil || v.r.faultErr != nil {
+	r := v.r
+	if r == nil || r.faultErr != nil {
 		return Fields{}
 	}
-	ctx, n := v.r.vm.InternalFieldsOf(v.val())
-	return Fields{r: v.r, ctx: ctx, n: n}
+	o := v.val()
+	if o.IsObjectLike() {
+		if ctx, n, ok := r.vm.CachedInternalFields(o.Ref()); ok {
+			return Fields{r: r, ctx: ctx, n: n}
+		}
+	}
+	ctx, n := r.vm.InternalFieldsOf(o)
+	return Fields{r: r, ctx: ctx, n: n}
 }
 
 // Len is how many fields there are.
