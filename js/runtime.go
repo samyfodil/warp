@@ -1955,9 +1955,7 @@ func (r *Runtime) localHostFunc(fn Func, withNewTarget bool, kind body) jsruntim
 		if withNewTarget {
 			call.NewTarget = r.localOf(kind, r.vm.HostNewTarget())
 		}
-		for _, a := range args {
-			r.args = append(r.args, r.localOf(kind, a))
-		}
+		r.args = r.localsOf(kind, r.args, args)
 		call.Arguments = r.args[argTop:len(r.args):len(r.args)]
 		if ZZStrictLocals {
 			call.Arguments = append([]Value(nil), call.Arguments...)
@@ -1980,6 +1978,36 @@ func (r *Runtime) localOf(kind body, v value.Value) Value {
 		return Value{r: r, v: v}
 	}
 	return r.localSlow(kind, v)
+}
+
+// localsOf appends to dst each of args as localOf makes it, the args on the local stack in one push.
+func (r *Runtime) localsOf(kind body, dst []Value, args []value.Value) []Value {
+	if len(args) == 0 {
+		return dst
+	}
+	base := r.vm.PushHostLocals(args)
+	if kind != lentBody {
+		for len(r.localRecs) < base+len(args) {
+			r.localRecs = append(r.localRecs, &pin{local: int32(len(r.localRecs)) + 1})
+		}
+	}
+	for i, a := range args {
+		x := Value{r: r, v: a}
+		switch {
+		case plain>>a.Kind&1 != 0:
+		case !needsPin(a):
+			x.v = a.SmiToNumber()
+		case kind == lentBody:
+			x.p = lentRec
+		default:
+			if ZZStrictLocals {
+				r.localRecs[base+i] = &pin{local: int32(base+i) + 1}
+			}
+			x.p = r.localRecs[base+i]
+		}
+		dst = append(dst, x)
+	}
+	return dst
 }
 
 // localSlow is localOf of a Smi or of a value that references the heap.
