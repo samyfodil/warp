@@ -114,11 +114,28 @@ func (r *Runtime) rawRead(st mem.Ref, n int) ([]byte, bool, error) {
 // bufRawWrite is _bufferedwriter_raw_write: raw.write(b), how much it took, and whether it would
 // have blocked (it returned None).
 func (r *Runtime) bufRawWrite(st mem.Ref, b []byte) (int, bool, error) {
-	chunk, err := r.newBytes(string(b))
+	raw := r.bufRaw(st)
+	m, err := r.getAttr(raw, "write")
 	if err != nil {
 		return 0, false, err
 	}
-	res, err := r.callMethod(r.bufRaw(st), "write", chunk)
+	var res Value
+	if m.Kind == model.KMeth && r.methFunc(m) == fileIOWrite && r.methSelf(m) == raw {
+		// FileIO's own write takes b as it is, as CPython's takes a memoryview of it: no copy of all
+		// that is left to write for each write.
+		var fst mem.Ref
+		if fst, err = r.fileIOState(raw, "write", true); err == nil {
+			if err = r.checkFioWritable(fst); err == nil {
+				res, err = r.fioWrite(fst, b)
+			}
+		}
+	} else {
+		var chunk Value
+		if chunk, err = r.newBytes(string(b)); err != nil {
+			return 0, false, err
+		}
+		res, err = r.call(m, []Value{chunk})
+	}
 	if err != nil {
 		if r.errIs(err, "BlockingIOError") {
 			return 0, false, raise("RuntimeError", "self.raw should implement RawIOBase: it should not raise BlockingIOError")

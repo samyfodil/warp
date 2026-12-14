@@ -183,6 +183,27 @@ func (r *Runtime) fioReadAll(d *pyFD) ([]byte, error) {
 	}
 }
 
+// fileIOWrite is FileIO.write, the method BufferedWriter writes through without a bytes object
+// (bufRawWrite).
+var fileIOWrite Value
+
+// fioWrite is FileIO.write(data) past its argument checks: the count written, None where the
+// descriptor is non-blocking and full.
+func (r *Runtime) fioWrite(st mem.Ref, data []byte) (Value, error) {
+	d, err := r.fioDesc(st)
+	if err != nil {
+		return Value{}, err
+	}
+	k, err := r.fdWrite(d, data)
+	if err == syscall.EAGAIN {
+		return None, nil
+	}
+	if err != nil {
+		return Value{}, err
+	}
+	return Int(int64(k)), nil
+}
+
 func init() {
 	ioNewDef("FileIO", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
@@ -490,19 +511,9 @@ func init() {
 		if err != nil {
 			return Value{}, err
 		}
-		d, err := r.fioDesc(st)
-		if err != nil {
-			return Value{}, err
-		}
-		k, err := r.fdWrite(d, data)
-		if err == syscall.EAGAIN {
-			return None, nil
-		}
-		if err != nil {
-			return Value{}, err
-		}
-		return Int(int64(k)), nil
+		return r.fioWrite(st, data)
 	})
+	fileIOWrite = Value{Kind: model.KBuiltin, Payload: uint64(ioMembers["FileIO"][len(ioMembers["FileIO"])-1].id)}
 	ioDef("FileIO", "seek", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("seek", args, 2, 3); err != nil {
 			return Value{}, err
