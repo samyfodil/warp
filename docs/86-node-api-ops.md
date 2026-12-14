@@ -70,3 +70,9 @@ of the plain server and the client loop on .12, 3 rounds; runtime additions in t
 4. A census again; the next sites by count.
 
 ## Progress
+
+- Steps 1 and 3, first sites (6aefc4f0a): the server's eight socket.on calls of a connection run
+  Readable's on as Go (stream.Method), createWriteWrap gives a WriteWrap its six properties with one
+  Configure, Writable's buffered entries are born whole (NewObjectWith). .12, 3 rounds against
+  b22e70fab: plain server -0.75% instructions a request (-0.7% cycles), client without keep-alive
+  -0.6% (-1.6% cycles), keep-alive client and Next flat.
