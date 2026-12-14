@@ -575,7 +575,7 @@ func (m *realm) pipeTo(source, dest js.Value, preventClose, preventAbort, preven
 	} else if err := m.react(slot(reader, sClosed), fnPipeSourceClosed, fnNone, state); err != nil {
 		return js.Value{}, err
 	}
-	if w := m.ws(dest); m.closeQueuedOrInFlight(dest) || w.state() == wsClosed {
+	if w := m.ws(dest); w.closeQueuedOrInFlight() || w.state() == wsClosed {
 		e := m.invalidState("Destination WritableStream is closed")
 		if !st.preventCancel() {
 			if err := m.pipeShutdownWithAction(state, pipeCancelSource, e); err != nil {
@@ -605,15 +605,20 @@ func (m *realm) pipeReadSteps(state js.Value, kind int, chunk js.Value) error {
 	if kind != reqChunk {
 		return nil
 	}
-	w, err := m.writerWrite(field(state, fWriter), chunk)
+	st := m.st(state)
+	writer := st.get(fWriter)
+	w, err := m.writerWrite(writer, chunk)
 	if err != nil {
 		return err
 	}
 	m.r.MarkPromiseHandled(w)
-	if err := setField(state, fCurrentWrite, w); err != nil {
+	if err := st.set(fCurrentWrite, w); err != nil {
 		return err
 	}
-	return m.pipeStep(state)
+	if st.shuttingDown() {
+		return nil
+	}
+	return m.react(field(writer, fReady), fnPipeReady, fnNone, state)
 }
 
 func (m *realm) pipeSourceErrored(state, e js.Value) error {
@@ -654,7 +659,7 @@ func (m *realm) pipeShutdownWithAction(state js.Value, action int, e js.Value) e
 		return err
 	}
 	dest := slot(state, sDest)
-	if w := m.ws(dest); w.state() == wsWritable && !m.closeQueuedOrInFlight(dest) {
+	if w := m.ws(dest); w.state() == wsWritable && !w.closeQueuedOrInFlight() {
 		return m.pipeWaitWrite(state)
 	}
 	return m.pipeRunAction(state)
@@ -672,7 +677,7 @@ func (m *realm) pipeShutdown(state js.Value, rejected bool, e js.Value) error {
 		return err
 	}
 	dest := slot(state, sDest)
-	if w := m.ws(dest); w.state() == wsWritable && !m.closeQueuedOrInFlight(dest) {
+	if w := m.ws(dest); w.state() == wsWritable && !w.closeQueuedOrInFlight() {
 		return m.pipeWaitWrite(state)
 	}
 	return m.pipeFinalize(state, st.rejected(), e)

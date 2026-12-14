@@ -174,6 +174,11 @@ func (w wsView) setAbortWasAlreadyErroring(on bool) { w.setBit(wsAbortWasAlready
 func (w wsView) closedRejected() bool               { return w.bit(wsClosedRejected) }
 func (m *realm) isWritableStream(v js.Value) bool   { return v.HasPrivate(sWSFlags) }
 
+// closeQueuedOrInFlight is WritableStreamCloseQueuedOrInFlight.
+func (w wsView) closeQueuedOrInFlight() bool {
+	return !w.get(fCloseRequest).IsUndefined() || !w.get(fInFlightClose).IsUndefined()
+}
+
 // wcView is a WritableStreamDefaultController's slots.
 type wcView struct{ view }
 
@@ -182,6 +187,9 @@ func (m *realm) wc(o js.Value) wcView { return wcView{m.view(o)} }
 func (c wcView) hwm() float64  { return c.num(fHWM) }
 func (c wcView) started() bool { return c.bit(wcStarted) }
 func (c wcView) setStarted()   { c.setBit(wcStarted, true) }
+
+// backpressure is WritableStreamDefaultControllerGetBackpressure: the desired size is not positive.
+func (c wcView) backpressure() bool { return c.hwm()-c.qTotal() <= 0 }
 
 // tsView is a TransformStream's slots.
 type tsView struct{ view }

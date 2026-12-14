@@ -106,7 +106,7 @@ func (m *realm) initTransform(stream, startPromise js.Value, wHWM float64, wSize
 	if err := setSlots(stream, slotVal{sReadable, readable}, slotVal{sWritable, writable}); err != nil {
 		return err
 	}
-	return m.tsSetBackpressure(stream, true)
+	return m.tsSetBackpressure(m.ts(stream), true)
 }
 
 // createWritable is CreateWritableStream; start's result is what the start algorithm returns, and
@@ -191,8 +191,8 @@ func (m *realm) tsClearAlgorithms(controller js.Value) error {
 	return setSlots(controller, slotVal{sTransform, js.Value{}}, slotVal{sFlush, js.Value{}}, slotVal{sCancel, js.Value{}})
 }
 
-func (m *realm) tsSetBackpressure(stream js.Value, bp bool) error {
-	if p := field(stream, fBackpressureChange); !p.IsUndefined() {
+func (m *realm) tsSetBackpressure(t tsView, bp bool) error {
+	if p := t.get(fBackpressureChange); !p.IsUndefined() {
 		if err := m.resolve(p, js.Value{}); err != nil {
 			return err
 		}
@@ -201,10 +201,9 @@ func (m *realm) tsSetBackpressure(stream js.Value, bp bool) error {
 	if err != nil {
 		return err
 	}
-	if err := setField(stream, fBackpressureChange, p); err != nil {
+	if err := t.set(fBackpressureChange, p); err != nil {
 		return err
 	}
-	t := m.ts(stream)
 	t.setBackpressure(bp)
 	t.setBackpressureSet()
 	return nil
@@ -228,20 +227,21 @@ func (m *realm) tsErrorWritableAndUnblockWrite(stream, e js.Value) error {
 }
 
 func (m *realm) tsUnblockWrite(stream js.Value) error {
-	if m.ts(stream).backpressure() {
-		return m.tsSetBackpressure(stream, false)
+	if t := m.ts(stream); t.backpressure() {
+		return m.tsSetBackpressure(t, false)
 	}
 	return nil
 }
 
 func (m *realm) tsEnqueue(controller, chunk js.Value) error {
 	stream := field(controller, fStream)
-	readable := field(stream, fReadable)
-	rc := field(readable, fController)
-	if !m.defaultCanCloseOrEnqueue(rc) {
+	t := m.ts(stream)
+	readable := t.get(fReadable)
+	c, s, ok := m.controlled(field(readable, fController))
+	if !ok {
 		return m.throwInvalidState("Unable to enqueue")
 	}
-	if err := m.defaultEnqueue(rc, chunk); err != nil {
+	if err := m.enqueueControlled(c, s, chunk); err != nil {
 		e, ok := thrown(err)
 		if !ok {
 			return err
@@ -251,8 +251,8 @@ func (m *realm) tsEnqueue(controller, chunk js.Value) error {
 		}
 		return m.r.Throw(slot(readable, sStoredError))
 	}
-	if c := m.dc(rc); !m.defaultShouldPull(c, c.flags()) != m.ts(stream).backpressure() {
-		return m.tsSetBackpressure(stream, true)
+	if !m.shouldPullIn(c, s, c.flags()) != t.backpressure() {
+		return m.tsSetBackpressure(t, true)
 	}
 	return nil
 }
@@ -266,26 +266,27 @@ func (m *realm) tsTerminate(controller js.Value) error {
 }
 
 func (m *realm) tsPerformTransform(controller, chunk js.Value) (js.Value, error) {
-	res, err := m.callAlgorithm(controller, field(controller, fAlgorithm), chunk, controller)
+	c := m.view(controller)
+	res, err := m.callAlgorithm(controller, c.get(fAlgorithm), chunk, controller)
 	if err != nil {
 		return js.Value{}, err
 	}
 	// The result's value is the transform's, where the spec's is undefined: only the writable's
 	// write steps react to it, and they do not read it.
-	return m.then(res, fnNone, fnTsTransformFailed, field(controller, fStream))
+	return m.then(res, fnNone, fnTsTransformFailed, c.get(fStream))
 }
 
 // tsSinkWrite is TransformStreamDefaultSinkWriteAlgorithm.
 func (m *realm) tsSinkWrite(stream, chunk js.Value) (js.Value, error) {
-	controller := field(stream, fController)
-	if m.ts(stream).backpressure() {
+	t := m.ts(stream)
+	if t.backpressure() {
 		p, err := m.newPromise()
 		if err != nil {
 			return js.Value{}, err
 		}
-		return p, m.react(field(stream, fBackpressureChange), fnTsWriteAfterBackpressure, fnRejectWith, p, stream, chunk)
+		return p, m.react(t.get(fBackpressureChange), fnTsWriteAfterBackpressure, fnRejectWith, p, stream, chunk)
 	}
-	return m.tsPerformTransform(controller, chunk)
+	return m.tsPerformTransform(t.get(fController), chunk)
 }
 
 // tsSinkClose is TransformStreamDefaultSinkCloseAlgorithm.
@@ -313,10 +314,11 @@ func (m *realm) tsSinkClose(stream js.Value) (js.Value, error) {
 
 // tsSourcePull is TransformStreamDefaultSourcePullAlgorithm.
 func (m *realm) tsSourcePull(stream js.Value) (js.Value, error) {
-	if err := m.tsSetBackpressure(stream, false); err != nil {
+	t := m.ts(stream)
+	if err := m.tsSetBackpressure(t, false); err != nil {
 		return js.Value{}, err
 	}
-	return field(stream, fBackpressureChange), nil
+	return t.get(fBackpressureChange), nil
 }
 
 func (m *realm) transformFns() map[string]js.Func {

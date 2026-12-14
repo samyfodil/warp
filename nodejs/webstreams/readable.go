@@ -627,7 +627,17 @@ func (m *realm) defaultShouldPull(c dcView, flags int) bool {
 	if flags&dcCloseRequested != 0 || flags&dcStarted == 0 {
 		return false
 	}
-	s := m.rs(c.get(fStream))
+	return m.streamWantsPull(c, m.rs(c.get(fStream)))
+}
+
+// shouldPullIn is defaultShouldPull of a controller whose stream's view is s.
+func (m *realm) shouldPullIn(c dcView, s rsView, flags int) bool {
+	return flags&(dcCloseRequested|dcStarted) == dcStarted && m.streamWantsPull(c, s)
+}
+
+// streamWantsPull is defaultShouldPull past the controller's flags: its stream s is readable, and a
+// read is pending or the desired size is positive.
+func (m *realm) streamWantsPull(c dcView, s rsView) bool {
 	if s.state() != stateReadable {
 		return false
 	}
@@ -647,6 +657,20 @@ func (m *realm) pullIfNeeded(c dcView) error {
 	if !m.defaultShouldPull(c, flags) {
 		return nil
 	}
+	return m.pull(c, flags)
+}
+
+// pullIfNeededIn is pullIfNeeded of a controller whose stream's view is s.
+func (m *realm) pullIfNeededIn(c dcView, s rsView) error {
+	flags := c.flags()
+	if !m.shouldPullIn(c, s, flags) {
+		return nil
+	}
+	return m.pull(c, flags)
+}
+
+// pull is pullIfNeeded's steps once the controller, whose flags are flags, should pull.
+func (m *realm) pull(c dcView, flags int) error {
 	if flags&dcPulling != 0 {
 		c.setFlags(flags | dcPullAgain)
 		return nil
@@ -711,7 +735,7 @@ func (m *realm) enqueueControlled(c dcView, s rsView, chunk js.Value) error {
 			return m.r.Throw(e)
 		}
 	}
-	return m.pullIfNeeded(c)
+	return m.pullIfNeededIn(c, s)
 }
 
 func (m *realm) defaultError(controller, e js.Value) error {
