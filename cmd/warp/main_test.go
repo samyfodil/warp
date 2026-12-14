@@ -170,6 +170,8 @@ func TestNodeRecursionDepth(t *testing.T) {
 // TestJitStatsTier2: -jitstats with a second tier prints what the tier did after the handoff census,
 // a hot function compiled and installed, in node mode and on a script (which has no console: -print
 // shows its completion value); without a second tier, or without -jitstats, it prints no such line.
+// The tier compiles on a goroutine of its own, so the script keeps calling f for a second: on a slow
+// machine a shorter run ends before f's code is installed.
 //
 // Ablate: drop printTier2's call from runNode's deferred census; the node runs print no tier-2 line.
 func TestJitStatsTier2(t *testing.T) {
@@ -177,7 +179,8 @@ func TestJitStatsTier2(t *testing.T) {
 		t.Skip("no machine code on this platform")
 	}
 	file := filepath.Join(t.TempDir(), "hot.js")
-	src := "function f(o){ return o.a + o.b }\nlet s = 0; const o = { a: 1, b: 2 };\nfunction run(){ for (let i = 0; i < 300; i++) s += f(o) }\nfor (let j = 0; j < 300; j++) run();\nconsole.log(s);\ns;\n"
+	src := "function f(o){ return o.a + o.b }\nlet s = 0; const o = { a: 1, b: 2 };\nfunction run(){ for (let i = 0; i < 300; i++) s += f(o) }\nfor (let j = 0; j < 300; j++) run();\n" +
+		"let t = 0; for (const end = Date.now() + 1000; Date.now() < end;) for (let i = 0; i < 1000; i++) t += f(o);\nconsole.log(s);\ns;\n"
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
