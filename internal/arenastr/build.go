@@ -2,6 +2,7 @@ package arenastr
 
 import (
 	"encoding/binary"
+	"unsafe"
 
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
@@ -175,12 +176,12 @@ func (b *Builder) Grow(n int) error {
 }
 
 // WriteString appends s, which may be a view of the arena.
-func (b *Builder) WriteString(s string) error { return write(b, s) }
+func (b *Builder) WriteString(s string) error { return b.write(s) }
 
 // Write appends p.
-func (b *Builder) Write(p []byte) error { return write(b, p) }
+func (b *Builder) Write(p []byte) error { return b.write(unsafe.String(unsafe.SliceData(p), len(p))) }
 
-func write[T string | []byte](b *Builder, s T) error {
+func (b *Builder) write(s string) error {
 	if err := b.Grow(len(s)); err != nil {
 		return err
 	}
