@@ -71,21 +71,26 @@ func (vm *VM) newPromiseFrom(parent value.Value) (value.Value, uint32, error) {
 	return obj, cell, err
 }
 
+// allocPromise births a pending promise's object and its TagPromise cell in one allocation, the
+// object unshaped and linked to the cell.
 func (vm *VM) allocPromise() (value.Value, uint32, error) {
-	obj, err := vm.newObjectSized(value.ExoObjBodySize)
+	tags := [2]uint8{value.TagObject, value.TagPromise}
+	totals := [2]uint32{mem.CellTotal(value.ExoObjBodySize), mem.CellTotal(value.PromBodySize)}
+	base, err := vm.mem.AllocCells(tags[:], totals[:])
 	if err != nil {
 		return value.Undefined, 0, err
 	}
-	cell, err := vm.mem.Alloc(value.TagPromise, value.PromBodySize)
-	if err != nil {
-		return value.Undefined, 0, err
+	obj, cell := uint32(base), uint32(base)+totals[0]+uint32(vm.mem.CellPrefix())
+	clear(vm.mem.Body(mem.Ref(obj)))
+	clear(vm.mem.Body(mem.Ref(cell)))
+	proto := vm.promiseProto
+	if proto == 0 {
+		proto = vm.objectProto
 	}
-	if vm.promiseProto != 0 {
-		vm.writeU32(obj.Ref(), value.ObjProtoOff, vm.promiseProto)
-	}
-	vm.writeU32(uint32(cell), value.PromObjOff, obj.Ref())
-	vm.setObjInternal(obj.Ref(), uint32(cell))
-	return obj, uint32(cell), nil
+	vm.writeU32(obj, value.ObjProtoOff, proto)
+	vm.writeU32(obj, value.ObjInternalOff, cell)
+	vm.writeU32(cell, value.PromObjOff, obj)
+	return value.NewObject(obj), cell, nil
 }
 
 // promiseCellOf resolves the TagPromise internal cell of a promise object, or 0 if v is not a promise.
