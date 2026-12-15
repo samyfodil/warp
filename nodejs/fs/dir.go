@@ -453,14 +453,14 @@ func (a *api) dirHandleRead(h *nativeDir, c js.FunctionCall) (js.Value, error) {
 	req, enc = req.Keep(), enc.Keep()
 	return js.Value{}, a.b.later(func() (any, error) { return read() }, func(res any, werr error) error {
 		if werr != nil {
-			return a.complete(req, wrap(werr, "readdir", ""))
+			return a.oncomplete(req, wrap(werr, "readdir", ""))
 		}
 		ents, _ := res.([]iofs.DirEntry)
 		v, err := a.direntList(ents, enc)
 		if err != nil {
 			return err
 		}
-		return a.complete(req, nil, v)
+		return a.oncomplete(req, nil, v)
 	})
 }
 
@@ -484,13 +484,13 @@ func (a *api) dirHandleClose(h *nativeDir, c js.FunctionCall) (js.Value, error) 
 		if werr != nil {
 			werr = wrap(werr, "closedir", "")
 		}
-		return a.complete(req, werr)
+		return a.oncomplete(req, werr)
 	})
 }
 
-// complete is a request's MakeCallback: req.oncomplete(err) on a failure, else
+// oncomplete is a request's MakeCallback: req.oncomplete(err) on a failure, else
 // req.oncomplete(null[, value]).
-func (a *api) complete(req js.Value, werr error, value ...js.Value) error {
+func (a *api) oncomplete(req js.Value, werr error, value ...js.Value) error {
 	oncomplete, err := req.Get("oncomplete")
 	if err != nil {
 		return err
@@ -1179,7 +1179,8 @@ func (a *api) dirEntriesFinally(g js.Value, c agen.Completion) error {
 // ── opendir ─────────────────────────────────────────────────────────────────────────────────────
 
 // opendirArgs is opendir's and opendirSync's path, validated, and options.
-func (a *api) opendirArgs(path, options js.Value) (js.Value, string, js.Value, error) {
+func (a *api) opendirArgs(path, options js.Value, pathAt, optionsAt fsite) (js.Value, string, js.Value, error) {
+	a.at(pathAt)
 	pv, err := a.toPathIfFileURL(path)
 	if err != nil {
 		return js.Value{}, "", js.Value{}, err
@@ -1188,6 +1189,7 @@ func (a *api) opendirArgs(path, options js.Value) (js.Value, string, js.Value, e
 	if err != nil {
 		return js.Value{}, "", js.Value{}, err
 	}
+	a.at(optionsAt)
 	o, err := a.getOptions(options, a.options("encoding", "utf8"))
 	return pv, p, o, err
 }
@@ -1201,10 +1203,11 @@ func (a *api) opendir(c js.FunctionCall) (js.Value, error) {
 	if err := errors.ValidateFunction(a.r, cb, "callback"); err != nil {
 		return js.Value{}, err
 	}
-	pv, p, o, err := a.opendirArgs(c.Argument(0), options)
+	pv, p, o, err := a.opendirArgs(c.Argument(0), options, sOpendirPath, sOpendirOptions)
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sOpendir)
 	cb, pv, o = cb.Keep(), pv.Keep(), o.Keep()
 	return js.Value{}, a.b.later(func() (any, error) {
 		h, err := a.b.openDir(p)
@@ -1215,7 +1218,7 @@ func (a *api) opendir(c js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return err
 			}
-			return call(cb, e)
+			return a.complete(viaOpendir.err, cb, e)
 		}
 		handle, err := a.newNativeDir(res.(*nativeDir))
 		if err != nil {
@@ -1225,16 +1228,17 @@ func (a *api) opendir(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return err
 		}
-		return call(cb, a.null(), d)
+		return a.complete(viaOpendir.ok, cb, a.null(), d)
 	})
 }
 
 // opendirSync is fs.opendirSync(path[, options]).
 func (a *api) opendirSync(c js.FunctionCall) (js.Value, error) {
-	pv, p, o, err := a.opendirArgs(c.Argument(0), c.Argument(1))
+	pv, p, o, err := a.opendirArgs(c.Argument(0), c.Argument(1), sOpendirSyncPath, sOpendirSyncOptions)
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sOpendirSync)
 	h, err := a.b.openDir(p)
 	if err != nil {
 		return js.Value{}, errors.Throw(jsError(a.r, wrap(err, "opendir", "")))
@@ -1249,7 +1253,9 @@ func (a *api) opendirSync(c js.FunctionCall) (js.Value, error) {
 // pOpendir is fs.promises.opendir: promisify(opendir), its callback after the arguments given.
 func (a *api) pOpendir(c js.FunctionCall) (js.Value, error) {
 	return a.promisified(func(cb js.Value) error {
-		_, err := a.opendir(js.FunctionCall{This: c.This, Arguments: append(append([]js.Value(nil), c.Arguments...), cb)})
-		return err
+		return a.in(sOpendirCallback, c.This, func() error {
+			_, err := a.opendir(js.FunctionCall{This: c.This, Arguments: append(append([]js.Value(nil), c.Arguments...), cb)})
+			return err
+		})
 	})
 }

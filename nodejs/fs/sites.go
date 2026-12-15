@@ -1,0 +1,1009 @@
+package fs
+
+// fsite is a call of node's fs lib that may throw or run JavaScript: Go makes it in the frame node's
+// function has there (frames.go).
+type fsite uint16
+
+// The scripts of fsSites.
+const (
+	mFS = iota
+	mUtils
+	mValidators
+	mPromises
+	mContext
+	mStreams
+	mDir
+	mRimraf
+	mUtil
+)
+
+var fsScripts = [...]string{
+	mFS:         "node:fs",
+	mUtils:      "node:internal/fs/utils",
+	mValidators: "node:internal/validators",
+	mPromises:   "node:internal/fs/promises",
+	mContext:    "node:internal/fs/read/context",
+	mStreams:    "node:internal/fs/streams",
+	mDir:        "node:internal/fs/dir",
+	mRimraf:     "node:internal/fs/rimraf",
+	mUtil:       "node:internal/util",
+}
+
+// fsSite is where a call is: the function making it in script, installed as method when that is
+// not its name, a construct frame when construct, at its line and column in node 23.11.1.
+type fsSite struct {
+	script       uint8
+	name, method string
+	line, column int
+	construct    bool
+}
+
+// fsSites are the sites the declarations below register, each an fsite; fsite 0 is none.
+var fsSites = []fsSite{{}}
+
+func site(script uint8, name string, line, column int) fsite {
+	return addSite(fsSite{script: script, name: name, line: line, column: column})
+}
+
+func methodSite(script uint8, name, method string, line, column int) fsite {
+	return addSite(fsSite{script: script, name: name, method: method, line: line, column: column})
+}
+
+func constructSite(script uint8, name string, line, column int) fsite {
+	return addSite(fsSite{script: script, name: name, line: line, column: column, construct: true})
+}
+
+func addSite(s fsSite) fsite {
+	fsSites = append(fsSites, s)
+	return fsite(len(fsSites) - 1)
+}
+
+// exportFrames are the frames fs's functions run in, each from the first of its calls. A function
+// moves its frame (api.at) only within its own.
+var exportFrames = map[string]fsite{
+	"access": sAccessPath, "accessSync": sAccessSyncPath,
+	"appendFile": sAppendFileCallback, "appendFileSync": sAppendFileSyncOptions,
+	"chmod": sChmodPath, "chmodSync": sChmodSyncPath,
+	"chown": sChownCallback, "chownSync": sChownSyncPath,
+	"close": sClose, "closeSync": sCloseSync,
+	"copyFile": sCopyFileSrc, "copyFileSync": sCopyFileSyncSrc,
+	"exists": sExistsCallback, "existsSync": sExistsSyncPath,
+	"fchmod": sFchmodMode, "fchmodSync": sFchmodSyncMode,
+	"fchown": sFchownUID, "fchownSync": sFchownSyncUID,
+	"fdatasync": sFdatasyncCallback, "fdatasyncSync": sFdatasyncSync,
+	"fstat": sFstatCallback, "fstatSync": sFstatSyncBigint,
+	"fsync": sFsyncCallback, "fsyncSync": sFsyncSync,
+	"ftruncate": sFtruncateLen, "ftruncateSync": sFtruncateSyncLen,
+	"futimes": sFutimesAtime, "futimesSync": sFutimesSyncAtime,
+	"lchmod": sLchmodCallback, "lchmodSync": sLchmodSyncOpen,
+	"lchown": sLchownCallback, "lchownSync": sLchownSyncPath,
+	"link": sLinkCallback, "linkSync": sLinkSyncTarget,
+	"lstat": sLstatCallback, "lstatSync": sLstatSyncPath,
+	"lutimes": sLutimesCallback, "lutimesSync": sLutimesSyncPath,
+	"mkdir": sMkdirMode, "mkdirSync": sMkdirSyncMode,
+	"mkdtemp": sMkdtempCallback, "mkdtempSync": sMkdtempSyncOptions,
+	"open": sOpenPath, "openSync": sOpenSyncPath,
+	"read": sReadFd, "readSync": sReadSyncFd,
+	"readdir": sReaddirCallback, "readdirSync": sReaddirSyncOptions,
+	"readFile": sReadFileCallback, "readFileSync": sReadFileSyncOptions,
+	"readlink": sReadlinkCallback, "readlinkSync": sReadlinkSyncOptions,
+	"readv": sReadvFd, "readvSync": sReadvSyncFd,
+	"realpath": sRealpathCallback, "realpathSync": sRealpathSyncOptions,
+	"rename": sRenameCallback, "renameSync": sRenameSyncPath,
+	"rm": sRmPath, "rmSync": sRmSyncOptions,
+	"rmdir": sRmdirCallback, "rmdirSync": sRmdirSyncPath,
+	"stat": sStatCallback, "statSync": sStatSyncPath,
+	"statfs": sStatfsCallback, "statfsSync": sStatfsSyncPath,
+	"symlink": sSymlinkCallback, "symlinkSync": sSymlinkSyncType,
+	"truncate": sTruncateLen, "truncateSync": sTruncateSyncOpen,
+	"unlink": sUnlinkCallback, "unlinkSync": sUnlinkSyncPath,
+	"utimes": sUtimesCallback, "utimesSync": sUtimesSyncPath,
+	"write": sWriteFd, "writeSync": sWriteSyncFd,
+	"writeFile": sWriteFileCallback, "writeFileSync": sWriteFileSyncOptions,
+	"writev": sWritevFd, "writevSync": sWritevSyncFd,
+	"createReadStream": sCreateReadStream, "createWriteStream": sCreateWriteStream,
+}
+
+// The streams of node:internal/fs/streams. A prototype method has the name V8 infers from its
+// assignment, "ReadStream._read"; a callback arrow none, its frame showing its position alone.
+var (
+	sCreateReadStream    = site(mFS, "createReadStream", 3161, 10)
+	sCreateWriteStream   = site(mFS, "createWriteStream", 3184, 10)
+	sFhCreateReadStream  = site(mPromises, "createReadStream", 358, 12)
+	sFhCreateWriteStream = site(mPromises, "createWriteStream", 376, 12)
+
+	sReadStreamCall       = site(mStreams, "ReadStream", 164, 12)
+	sReadStreamCopy       = constructSite(mStreams, "ReadStream", 167, 13)
+	sReadStreamOptions    = constructSite(mStreams, "ReadStream", 167, 24)
+	sReadStreamOpen       = constructSite(mStreams, "ReadStream", 178, 5)
+	sReadStreamURL        = constructSite(mStreams, "ReadStream", 181, 17)
+	sReadStreamPath       = constructSite(mStreams, "ReadStream", 185, 5)
+	sReadStreamFd         = constructSite(mStreams, "ReadStream", 187, 15)
+	sReadStreamImport     = constructSite(mStreams, "ReadStream", 187, 30)
+	sReadStreamRead       = constructSite(mStreams, "ReadStream", 193, 3)
+	sReadStreamClose      = constructSite(mStreams, "ReadStream", 196, 5)
+	sReadStreamStart      = constructSite(mStreams, "ReadStream", 206, 5)
+	sReadStreamEnd        = constructSite(mStreams, "ReadStream", 215, 5)
+	sReadStreamStartEnd   = constructSite(mStreams, "ReadStream", 218, 13)
+	sReadStreamReadable   = constructSite(mStreams, "ReadStream", 226, 3)
+	sWriteStreamCall      = site(mStreams, "WriteStream", 323, 12)
+	sWriteStreamCopy      = constructSite(mStreams, "WriteStream", 325, 13)
+	sWriteStreamOptions   = constructSite(mStreams, "WriteStream", 325, 24)
+	sWriteStreamOpen      = constructSite(mStreams, "WriteStream", 333, 5)
+	sWriteStreamURL       = constructSite(mStreams, "WriteStream", 336, 17)
+	sWriteStreamPath      = constructSite(mStreams, "WriteStream", 340, 5)
+	sWriteStreamFd        = constructSite(mStreams, "WriteStream", 342, 15)
+	sWriteStreamImport    = constructSite(mStreams, "WriteStream", 342, 30)
+	sWriteStreamNoWrite   = constructSite(mStreams, "WriteStream", 349, 11)
+	sWriteStreamWrite     = constructSite(mStreams, "WriteStream", 354, 5)
+	sWriteStreamWritev    = constructSite(mStreams, "WriteStream", 358, 5)
+	sWriteStreamClose     = constructSite(mStreams, "WriteStream", 362, 5)
+	sWriteStreamFlush     = constructSite(mStreams, "WriteStream", 369, 5)
+	sWriteStreamFsync     = constructSite(mStreams, "WriteStream", 370, 5)
+	sWriteStreamStart     = constructSite(mStreams, "WriteStream", 387, 5)
+	sWriteStreamWritable  = constructSite(mStreams, "WriteStream", 392, 3)
+	sWriteStreamEncoding  = constructSite(mStreams, "WriteStream", 395, 10)
+	sImportFdHandleFs     = site(mStreams, "importFd", 149, 13)
+	sImportFdOps          = site(mStreams, "importFd", 152, 19)
+	sImportFdRef          = site(mStreams, "importFd", 153, 20)
+	sImportFdOn           = site(mStreams, "importFd", 154, 16)
+	sImportFdType         = site(mStreams, "importFd", 158, 9)
+	sConstructDone        = site(mStreams, "_construct", 51, 5)
+	sConstructPatched     = site(mStreams, "_construct", 70, 12)
+	sConstructOpen        = site(mStreams, "_construct", 72, 17)
+	sOpenedFailed         = site(mStreams, "", 74, 9)
+	sOpenedDone           = site(mStreams, "", 77, 9)
+	sOpenedOpen           = site(mStreams, "", 78, 16)
+	sOpenedReady          = site(mStreams, "", 79, 16)
+	sPatchedEmitDone      = site(mStreams, "stream.emit", 61, 9)
+	sPatchedEmitOpen      = site(mStreams, "stream.emit", 62, 9)
+	sPatchedEmitFailed    = site(mStreams, "stream.emit", 65, 9)
+	sPatchedEmit          = site(mStreams, "stream.emit", 67, 9)
+	sFhOpsOpen            = site(mStreams, "open", 89, 13)
+	sFhOpsUnref           = site(mStreams, "close", 92, 13)
+	sFhOpsClose           = site(mStreams, "close", 93, 35)
+	sFhOpsClosed          = site(mStreams, "", 94, 34)
+	sFhOpsSync            = site(mStreams, "fsync", 97, 35)
+	sFhOpsSynced          = site(mStreams, "", 97, 49)
+	sFhOpsRead            = site(mStreams, "read", 100, 35)
+	sFhOpsReadOk          = site(mStreams, "", 101, 35)
+	sFhOpsReadErr         = site(mStreams, "", 102, 37)
+	sFhOpsWrite           = site(mStreams, "write", 105, 35)
+	sFhOpsWriteOk         = site(mStreams, "", 106, 35)
+	sFhOpsWriteErr        = site(mStreams, "", 107, 37)
+	sFhOpsWritev          = site(mStreams, "writev", 110, 35)
+	sFhOpsWritevOk        = site(mStreams, "", 111, 35)
+	sFhOpsWritevErr       = site(mStreams, "", 112, 37)
+	sCloseNoFd            = site(mStreams, "close", 119, 5)
+	sCloseFsync           = site(mStreams, "close", 121, 17)
+	sCloseClose           = site(mStreams, "close", 125, 5)
+	sFlushedClose         = site(mStreams, "", 122, 7)
+	sCloseFdClose         = site(mStreams, "_close", 130, 15)
+	sClosedCallback       = site(mStreams, "", 131, 5)
+	sReadEnded            = site(mStreams, "ReadStream._read", 254, 10)
+	sReadAlloc            = site(mStreams, "ReadStream._read", 258, 22)
+	sReadRead             = site(mStreams, "ReadStream._read", 262, 6)
+	sReadIoDone           = site(mStreams, "", 267, 14)
+	sReadFailed           = site(mStreams, "", 272, 9)
+	sReadShrink           = site(mStreams, "", 284, 30)
+	sReadCopy             = site(mStreams, "", 285, 15)
+	sReadPush             = site(mStreams, "", 289, 14)
+	sReadPushEnd          = site(mStreams, "", 291, 14)
+	sReadDestroyOnce      = site(mStreams, "ReadStream._destroy", 304, 10)
+	sReadDestroyed        = site(mStreams, "", 304, 32)
+	sReadDestroyClose     = site(mStreams, "ReadStream._destroy", 306, 5)
+	sReadCloseFinished    = site(mStreams, "ReadStream.close", 311, 33)
+	sReadCloseDestroy     = site(mStreams, "ReadStream.close", 312, 8)
+	sWriteAllWriteOp      = site(mStreams, "writeAll", 418, 13)
+	sWriteAllDestroyed    = site(mStreams, "", 426, 23)
+	sWriteAllFailed       = site(mStreams, "", 426, 14)
+	sWriteAllSystemError  = site(mStreams, "", 437, 10)
+	sWriteAllGaveUp       = site(mStreams, "", 437, 7)
+	sWriteAllRest         = site(mStreams, "", 439, 34)
+	sWriteAllAgain        = site(mStreams, "", 439, 16)
+	sWriteAllDone         = site(mStreams, "", 441, 7)
+	sWritevAllWriteOp     = site(mStreams, "writevAll", 447, 13)
+	sWritevAllDestroyed   = site(mStreams, "", 455, 23)
+	sWritevAllFailed      = site(mStreams, "", 455, 14)
+	sWritevAllSystemError = site(mStreams, "", 466, 10)
+	sWritevAllGaveUp      = site(mStreams, "", 466, 7)
+	sWritevAllConcat      = site(mStreams, "", 468, 36)
+	sWritevAllRest        = site(mStreams, "", 468, 52)
+	sWritevAllAgain       = site(mStreams, "", 468, 17)
+	sWritevAllDone        = site(mStreams, "", 470, 7)
+	sWriteWriteAll        = site(mStreams, "WriteStream._write", 477, 12)
+	sWroteDestroyed       = site(mStreams, "", 481, 7)
+	sWroteIoDone          = site(mStreams, "", 482, 19)
+	sWrote                = site(mStreams, "", 485, 5)
+	sWritevWriteAll       = site(mStreams, "WriteStream._writev", 505, 13)
+	sWrotevDestroyed      = site(mStreams, "", 509, 7)
+	sWrotevIoDone         = site(mStreams, "", 510, 19)
+	sWrotev               = site(mStreams, "", 513, 5)
+	sWriteDestroyOnce     = site(mStreams, "WriteStream._destroy", 528, 10)
+	sWriteDestroyed       = site(mStreams, "", 528, 32)
+	sWriteDestroyClose    = site(mStreams, "WriteStream._destroy", 530, 5)
+	sWriteCloseTick       = site(mStreams, "WriteStream.close", 537, 15)
+	sWriteCloseOn         = site(mStreams, "WriteStream.close", 540, 10)
+	sWriteCloseFinish     = site(mStreams, "WriteStream.close", 546, 10)
+	sWriteCloseEnd        = site(mStreams, "WriteStream.close", 551, 8)
+)
+
+// internal/fs/utils and internal/validators.
+var (
+	sStringToFlagsInt32 = site(mUtils, "stringToFlags", 608, 5)
+	sStringToFlags      = site(mUtils, "stringToFlags", 645, 9)
+	sGetOptions         = site(mUtils, "getOptions", 341, 11)
+	sGetOptionsEncoding = site(mUtils, "getOptions", 345, 5)
+	sGetOptionsSignal   = site(mUtils, "getOptions", 348, 5)
+	sAssertEncoding     = site(mUtils, "assertEncoding", 157, 11)
+	sToUnixTimestamp    = site(mUtils, "toUnixTimestamp", 677, 9)
+	sIsInt32            = site(mValidators, "isInt32", 45, 27)
+	sParseFileMode      = site(mValidators, "parseFileMode", 79, 3)
+)
+
+// fs.js's helpers.
+var (
+	sMakeCallback      = site(mFS, "makeCallback", 187, 3)
+	sMakeStatsCallback = site(mFS, "makeStatsCallback", 196, 3)
+	sTryStatSync       = site(mFS, "tryStatSync", 393, 25)
+	sTryStatSyncClose  = site(mFS, "tryStatSync", 395, 8)
+	sTryCreateBuffer   = site(mFS, "tryCreateBuffer", 405, 13)
+	sTryReadSync       = site(mFS, "tryReadSync", 419, 20)
+	sTryReadSyncClose  = site(mFS, "tryReadSync", 422, 32)
+)
+
+// fs.js's callback functions.
+var (
+	sCloseCallback = site(mFS, "close", 507, 16)
+	sClose         = site(mFS, "close", 511, 11)
+
+	sAccessPath     = site(mFS, "access", 229, 10)
+	sAccessCallback = site(mFS, "access", 230, 14)
+	sAccess         = site(mFS, "access", 234, 11)
+
+	sExistsCallback = site(mFS, "exists", 255, 3)
+	sExistsAccess   = site(mFS, "exists", 262, 8)
+	sExistsFalse    = site(mFS, "exists", 264, 12)
+
+	sCheckAborted         = site(mFS, "checkAborted", 343, 15)
+	sCheckAbortedCallback = site(mFS, "checkAborted", 344, 5)
+	sCheckAbortedError    = site(mFS, "checkAborted", 344, 14)
+
+	sReadFileCallback = site(mFS, "readFile", 366, 3)
+	sReadFileOptions  = site(mFS, "readFile", 367, 13)
+	sReadFileIsFd     = site(mFS, "readFile", 370, 22)
+	sReadFileAborted  = site(mFS, "readFile", 382, 7)
+	sReadFileFlags    = site(mFS, "readFile", 385, 23)
+	sReadFilePath     = site(mFS, "readFile", 389, 16)
+
+	sReadFd        = site(mFS, "read", 607, 8)
+	sReadOptions   = site(mFS, "read", 614, 7)
+	sReadParams    = site(mFS, "read", 632, 7)
+	sReadBuffer    = site(mFS, "read", 641, 3)
+	sReadCallback  = site(mFS, "read", 642, 3)
+	sReadOffset    = site(mFS, "read", 647, 5)
+	sReadLengthInt = site(mFS, "read", 650, 3)
+	sReadTick      = site(mFS, "read", 653, 20)
+	sReadEmpty     = site(mFS, "read", 659, 11)
+	sReadLength    = site(mFS, "read", 663, 3)
+	sReadPosition  = site(mFS, "read", 668, 5)
+	sRead          = site(mFS, "read", 679, 11)
+
+	sRmPath    = site(mFS, "rm", 1223, 10)
+	sRmOptions = site(mFS, "rm", 1225, 3)
+
+	sFstatCallback = site(mFS, "fstat", 1606, 14)
+	sFstatBigint   = site(mFS, "fstat", 1608, 41)
+	sFstat         = site(mFS, "fstat", 1610, 11)
+
+	sLstatCallback = site(mFS, "lstat", 1629, 14)
+	sLstatPath     = site(mFS, "lstat", 1630, 10)
+	sLstatBigint   = site(mFS, "lstat", 1637, 41)
+	sLstat         = site(mFS, "lstat", 1639, 11)
+
+	sStatCallback = site(mFS, "stat", 1657, 14)
+	sStatBigint   = site(mFS, "stat", 1659, 41)
+	sStat         = site(mFS, "stat", 1661, 11)
+	sStatPath     = site(mFS, "stat", 1661, 16)
+
+	sStatfsCallback = site(mFS, "statfs", 1669, 3)
+	sStatfsPath     = site(mFS, "statfs", 1670, 10)
+	sStatfsBigint   = site(mFS, "statfs", 1671, 41)
+	sStatfs         = site(mFS, "statfs", 1679, 11)
+
+	sWriteAllAborted       = site(mFS, "writeAll", 2288, 15)
+	sWriteAllAbortError    = site(mFS, "writeAll", 2289, 24)
+	sWriteAllAbortCallback = site(mFS, "writeAll", 2291, 7)
+	sWriteAllWrite         = site(mFS, "writeAll", 2300, 6)
+
+	sWriteFileCallback = site(mFS, "writeFile", 2357, 3)
+	sWriteFileOptions  = site(mFS, "writeFile", 2358, 13)
+	sWriteFileFlush    = site(mFS, "writeFile", 2367, 3)
+	sWriteFileData     = site(mFS, "writeFile", 2370, 5)
+	sWriteFileIsFd     = site(mFS, "writeFile", 2374, 7)
+	sWriteFileWriteAll = site(mFS, "writeFile", 2377, 5)
+	sWriteFileAborted  = site(mFS, "writeFile", 2381, 7)
+	sWriteFileOpen     = site(mFS, "writeFile", 2384, 6)
+
+	sAppendFileCallback = site(mFS, "appendFile", 2475, 3)
+	sAppendFileWrite    = site(mFS, "appendFile", 2485, 6)
+
+	sOpendirCallback    = site(mDir, "opendir", 286, 3)
+	sOpendirPath        = site(mDir, "opendir", 288, 10)
+	sOpendirOptions     = site(mDir, "opendir", 289, 13)
+	sOpendir            = site(mDir, "opendir", 304, 14)
+	sOpendirSyncPath    = site(mDir, "opendirSync", 312, 10)
+	sOpendirSyncOptions = site(mDir, "opendirSync", 313, 13)
+	sOpendirSync        = site(mDir, "opendirSync", 315, 29)
+
+	sReadvFd       = site(mFS, "readv", 763, 8)
+	sReadvBuffers  = site(mFS, "readv", 764, 3)
+	sReadvCallback = site(mFS, "readv", 766, 3)
+
+	sWritevFd       = site(mFS, "writev", 947, 8)
+	sWritevBuffers  = site(mFS, "writev", 948, 3)
+	sWritevCallback = site(mFS, "writev", 950, 3)
+
+	sTruncateWarn     = site(mFS, "truncate", 1037, 5)
+	sTruncateFd       = site(mFS, "truncate", 1038, 15)
+	sTruncateLen      = site(mFS, "truncate", 1047, 3)
+	sTruncateCallback = site(mFS, "truncate", 1049, 3)
+	sTruncateOpen     = site(mFS, "truncate", 1050, 6)
+
+	sFtruncateLen      = site(mFS, "ftruncate", 1098, 3)
+	sFtruncateCallback = site(mFS, "ftruncate", 1100, 14)
+	sFtruncate         = site(mFS, "ftruncate", 1104, 11)
+
+	sFdatasyncCallback = site(mFS, "fdatasync", 1261, 20)
+	sFdatasync         = site(mFS, "fdatasync", 1262, 11)
+	sFsyncCallback     = site(mFS, "fsync", 1285, 20)
+	sFsync             = site(mFS, "fsync", 1286, 11)
+
+	sWriteFd             = site(mFS, "write", 819, 8)
+	sWriteCallback       = site(mFS, "write", 824, 5)
+	sWriteOffset         = site(mFS, "write", 837, 7)
+	sWriteLength         = site(mFS, "write", 843, 5)
+	sWriteData           = site(mFS, "write", 851, 3)
+	sWriteEncoding       = site(mFS, "write", 864, 3)
+	sWriteStringCallback = site(mFS, "write", 866, 3)
+
+	sOpenPath     = site(mFS, "open", 535, 10)
+	sOpenMode     = site(mFS, "open", 544, 12)
+	sOpenFlags    = site(mFS, "open", 546, 23)
+	sOpenCallback = site(mFS, "open", 547, 14)
+
+	sReadlinkCallback = site(mFS, "readlink", 1766, 14)
+	sReadlinkOptions  = site(mFS, "readlink", 1767, 13)
+	sReadlink         = site(mFS, "readlink", 1770, 11)
+	sReadlinkPath     = site(mFS, "readlink", 1770, 20)
+
+	sRealpathCallback = site(mFS, "realpath", 2871, 5)
+	sRealpathOptions  = site(mFS, "realpath", 2873, 13)
+	sRealpathURL      = site(mFS, "realpath", 2874, 7)
+	sRealpathString   = site(mFS, "realpath", 2877, 5)
+	sRealpathPath     = site(mFS, "realpath", 2879, 3)
+
+	// realpath.native is an arrow function assigned to the property: no name of its own.
+	sRealpathNativeCallback  = methodSite(mFS, "", "native", 3010, 14)
+	sRealpathNativeCbOptions = methodSite(mFS, "", "native", 3011, 13)
+	sRealpathNativeCbPath    = methodSite(mFS, "", "native", 3012, 10)
+	sRealpathNativeCb        = methodSite(mFS, "", "native", 3015, 11)
+
+	sMkdtempCallback = site(mFS, "mkdtemp", 3029, 14)
+	sMkdtempOptions  = site(mFS, "mkdtemp", 3030, 13)
+	sMkdtempPrefix   = site(mFS, "mkdtemp", 3032, 12)
+	sMkdtempWarn     = site(mFS, "mkdtemp", 3033, 3)
+	sMkdtemp         = site(mFS, "mkdtemp", 3037, 11)
+
+	sRmdirCallback  = site(mFS, "rmdir", 1148, 14)
+	sRmdirPath      = site(mFS, "rmdir", 1149, 10)
+	sRmdirWarn      = site(mFS, "rmdir", 1152, 5)
+	sRmdirRmOptions = site(mFS, "rmdir", 1153, 5)
+	sRmdirOptions   = site(mFS, "rmdir", 1172, 5)
+
+	sMkdirMode      = site(mFS, "mkdir", 1315, 12)
+	sMkdirRecursive = site(mFS, "mkdir", 1319, 7)
+	sMkdirModeOpt   = site(mFS, "mkdir", 1322, 14)
+	sMkdirCallback  = site(mFS, "mkdir", 1325, 14)
+	sMkdirPath      = site(mFS, "mkdir", 1330, 5)
+
+	sReaddirCallback  = site(mFS, "readdir", 1525, 14)
+	sReaddirOptions   = site(mFS, "readdir", 1526, 13)
+	sReaddirPath      = site(mFS, "readdir", 1527, 10)
+	sReaddirRecursive = site(mFS, "readdir", 1529, 5)
+
+	sRenameCallback = site(mFS, "rename", 1003, 14)
+	sRename         = site(mFS, "rename", 1006, 11)
+	sRenamePath     = site(mFS, "rename", 1007, 5)
+	sRenameDest     = site(mFS, "rename", 1008, 5)
+
+	sLinkCallback = site(mFS, "link", 1907, 14)
+	sLinkTarget   = site(mFS, "link", 1909, 18)
+	sLinkPath     = site(mFS, "link", 1910, 13)
+	sLink         = site(mFS, "link", 1915, 11)
+
+	sUnlinkCallback = site(mFS, "unlink", 1942, 14)
+	sUnlink         = site(mFS, "unlink", 1945, 11)
+	sUnlinkPath     = site(mFS, "unlink", 1945, 18)
+
+	sSymlinkCallback = site(mFS, "symlink", 1795, 16)
+	sSymlinkType     = site(mFS, "symlink", 1798, 5)
+	sSymlinkTarget   = site(mFS, "symlink", 1815, 12)
+	sSymlinkPath     = site(mFS, "symlink", 1816, 10)
+
+	sFchmodMode     = site(mFS, "fchmod", 1965, 10)
+	sFchmodCallback = site(mFS, "fchmod", 1966, 14)
+	sFchmod         = site(mFS, "fchmod", 1975, 11)
+
+	sLchmodCallback = site(mFS, "lchmod", 2002, 3)
+	sLchmodMode     = site(mFS, "lchmod", 2003, 10)
+	sLchmodOpen     = site(mFS, "lchmod", 2004, 6)
+
+	sChmodPath     = site(mFS, "chmod", 2045, 10)
+	sChmodMode     = site(mFS, "chmod", 2046, 10)
+	sChmodCallback = site(mFS, "chmod", 2047, 14)
+	sChmod         = site(mFS, "chmod", 2051, 11)
+
+	sLchownCallback = site(mFS, "lchown", 2076, 14)
+	sLchownPath     = site(mFS, "lchown", 2077, 10)
+	sLchownUID      = site(mFS, "lchown", 2078, 3)
+	sLchownGID      = site(mFS, "lchown", 2079, 3)
+	sLchown         = site(mFS, "lchown", 2082, 11)
+
+	sFchownUID      = site(mFS, "fchown", 2108, 3)
+	sFchownGID      = site(mFS, "fchown", 2109, 3)
+	sFchownCallback = site(mFS, "fchown", 2110, 14)
+	sFchown         = site(mFS, "fchown", 2118, 11)
+
+	sChownCallback = site(mFS, "chown", 2148, 14)
+	sChownPath     = site(mFS, "chown", 2149, 10)
+	sChownUID      = site(mFS, "chown", 2150, 3)
+	sChownGID      = site(mFS, "chown", 2151, 3)
+	sChown         = site(mFS, "chown", 2155, 11)
+
+	sUtimesCallback = site(mFS, "utimes", 2183, 14)
+	sUtimesPath     = site(mFS, "utimes", 2184, 10)
+	sUtimes         = site(mFS, "utimes", 2188, 11)
+	sUtimesAtime    = site(mFS, "utimes", 2190, 5)
+	sUtimesMtime    = site(mFS, "utimes", 2191, 5)
+
+	sFutimesAtime    = site(mFS, "futimes", 2222, 11)
+	sFutimesMtime    = site(mFS, "futimes", 2223, 11)
+	sFutimesCallback = site(mFS, "futimes", 2224, 14)
+	sFutimes         = site(mFS, "futimes", 2228, 11)
+
+	sLutimesCallback = site(mFS, "lutimes", 2258, 14)
+	sLutimesPath     = site(mFS, "lutimes", 2259, 10)
+	sLutimes         = site(mFS, "lutimes", 2263, 11)
+	sLutimesAtime    = site(mFS, "lutimes", 2265, 5)
+	sLutimesMtime    = site(mFS, "lutimes", 2266, 5)
+
+	sAppendFileOptions = site(mFS, "appendFile", 2476, 13)
+	sAppendFileIsFd    = site(mFS, "appendFile", 2482, 24)
+
+	sCopyFileSrc      = site(mFS, "copyFile", 3069, 9)
+	sCopyFileDest     = site(mFS, "copyFile", 3070, 10)
+	sCopyFileCallback = site(mFS, "copyFile", 3071, 14)
+	sCopyFile         = site(mFS, "copyFile", 3075, 11)
+)
+
+// fs.js's sync functions, each at the calls it makes in its order.
+var (
+	sAccessSync     = site(mFS, "accessSync", 245, 11)
+	sAccessSyncPath = site(mFS, "accessSync", 245, 18)
+
+	sExistsSyncPath = site(mFS, "existsSync", 288, 12)
+	sExistsSync     = site(mFS, "existsSync", 293, 18)
+
+	sReadFileSyncOptions    = site(mFS, "readFileSync", 437, 13)
+	sReadFileSyncIsInt32    = site(mFS, "readFileSync", 440, 10)
+	sReadFileSyncPath       = site(mFS, "readFileSync", 441, 14)
+	sReadFileSyncUtf8       = site(mFS, "readFileSync", 443, 20)
+	sReadFileSyncFlags      = site(mFS, "readFileSync", 443, 39)
+	sReadFileSyncIsFd       = site(mFS, "readFileSync", 446, 20)
+	sReadFileSyncOpen       = site(mFS, "readFileSync", 447, 35)
+	sReadFileSyncStat       = site(mFS, "readFileSync", 449, 17)
+	sReadFileSyncBuffer     = site(mFS, "readFileSync", 458, 14)
+	sReadFileSyncReadSized  = site(mFS, "readFileSync", 465, 19)
+	sReadFileSyncReadChunks = site(mFS, "readFileSync", 473, 19)
+	sReadFileSyncClose      = site(mFS, "readFileSync", 482, 8)
+
+	sCloseSync = site(mFS, "closeSync", 520, 11)
+
+	sOpenSync      = site(mFS, "openSync", 563, 18)
+	sOpenSyncPath  = site(mFS, "openSync", 564, 5)
+	sOpenSyncFlags = site(mFS, "openSync", 565, 5)
+	sOpenSyncMode  = site(mFS, "openSync", 566, 5)
+
+	sReadSyncFd        = site(mFS, "readSync", 700, 8)
+	sReadSyncBuffer    = site(mFS, "readSync", 702, 3)
+	sReadSyncOptions   = site(mFS, "readSync", 707, 7)
+	sReadSyncOffset    = site(mFS, "readSync", 720, 5)
+	sReadSyncLengthInt = site(mFS, "readSync", 723, 3)
+	sReadSyncEmpty     = site(mFS, "readSync", 730, 11)
+	sReadSyncLength    = site(mFS, "readSync", 734, 3)
+	sReadSyncPosition  = site(mFS, "readSync", 739, 5)
+	sReadSync          = site(mFS, "readSync", 742, 18)
+
+	sReadvSyncFd      = site(mFS, "readvSync", 790, 8)
+	sReadvSyncBuffers = site(mFS, "readvSync", 791, 3)
+	sReadvSync        = site(mFS, "readvSync", 796, 18)
+
+	sWriteSyncFd       = site(mFS, "writeSync", 891, 8)
+	sWriteSyncOffset   = site(mFS, "writeSync", 909, 7)
+	sWriteSyncLength   = site(mFS, "writeSync", 913, 5)
+	sWriteSyncBuffer   = site(mFS, "writeSync", 914, 22)
+	sWriteSyncData     = site(mFS, "writeSync", 917, 5)
+	sWriteSyncEncoding = site(mFS, "writeSync", 918, 5)
+	sWriteSyncString   = site(mFS, "writeSync", 922, 22)
+	sWriteSync         = site(mFS, "writeSync", 925, 3)
+
+	sWritevSyncFd      = site(mFS, "writevSync", 981, 8)
+	sWritevSyncBuffers = site(mFS, "writevSync", 982, 3)
+	sWritevSync        = site(mFS, "writevSync", 991, 18)
+
+	sRenameSync     = site(mFS, "renameSync", 1022, 11)
+	sRenameSyncPath = site(mFS, "renameSync", 1023, 5)
+	sRenameSyncDest = site(mFS, "renameSync", 1024, 5)
+
+	sTruncateSyncWarn     = site(mFS, "truncateSync", 1071, 5)
+	sTruncateSyncFd       = site(mFS, "truncateSync", 1072, 15)
+	sTruncateSyncOpen     = site(mFS, "truncateSync", 1078, 17)
+	sTruncateSyncTruncate = site(mFS, "truncateSync", 1080, 8)
+	sTruncateSyncClose    = site(mFS, "truncateSync", 1082, 8)
+
+	sFtruncateSyncLen = site(mFS, "ftruncateSync", 1114, 3)
+	sFtruncateSync    = site(mFS, "ftruncateSync", 1115, 11)
+
+	sRmdirSyncPath      = site(mFS, "rmdirSync", 1190, 10)
+	sRmdirSyncWarn      = site(mFS, "rmdirSync", 1193, 5)
+	sRmdirSyncRmOptions = site(mFS, "rmdirSync", 1194, 15)
+	sRmdirSyncRm        = site(mFS, "rmdirSync", 1196, 22)
+	sRmdirSyncOptions   = site(mFS, "rmdirSync", 1199, 5)
+	sRmdirSync          = site(mFS, "rmdirSync", 1202, 11)
+
+	sRmSyncOptions = site(mFS, "rmSync", 1247, 16)
+	sRmSync        = site(mFS, "rmSync", 1248, 18)
+	sRmSyncPath    = site(mFS, "rmSync", 1248, 25)
+
+	sFdatasyncSync = site(mFS, "fdatasyncSync", 1273, 11)
+	sFsyncSync     = site(mFS, "fsyncSync", 1296, 11)
+
+	sMkdirSyncMode      = site(mFS, "mkdirSync", 1350, 12)
+	sMkdirSyncRecursive = site(mFS, "mkdirSync", 1354, 7)
+	sMkdirSyncModeOpt   = site(mFS, "mkdirSync", 1357, 14)
+	sMkdirSync          = site(mFS, "mkdirSync", 1361, 26)
+	sMkdirSyncPath      = site(mFS, "mkdirSync", 1362, 5)
+
+	sReaddirSyncOptions   = site(mFS, "readdirSync", 1571, 13)
+	sReaddirSyncPath      = site(mFS, "readdirSync", 1572, 10)
+	sReaddirSyncRecursive = site(mFS, "readdirSync", 1574, 5)
+	sReaddirSyncTree      = site(mFS, "readdirSync", 1578, 12)
+	sReaddirSync          = site(mFS, "readdirSync", 1581, 26)
+	// readdirSyncRecursive reading each directory with its inner function read.
+	sReaddirSyncTreeRead    = site(mFS, "readdirSyncRecursive", 1504, 5)
+	sReaddirSyncTreeReaddir = site(mFS, "read", 1486, 35)
+
+	sFstatSync        = site(mFS, "fstatSync", 1690, 25)
+	sFstatSyncBigint  = site(mFS, "fstatSync", 1690, 43)
+	sLstatSyncPath    = site(mFS, "lstatSync", 1708, 10)
+	sLstatSync        = site(mFS, "lstatSync", 1713, 25)
+	sLstatSyncBigint  = site(mFS, "lstatSync", 1715, 13)
+	sStatSync         = site(mFS, "statSync", 1737, 25)
+	sStatSyncPath     = site(mFS, "statSync", 1738, 5)
+	sStatSyncBigint   = site(mFS, "statSync", 1739, 13)
+	sStatfsSync       = site(mFS, "statfsSync", 1750, 25)
+	sStatfsSyncPath   = site(mFS, "statfsSync", 1750, 32)
+	sStatfsSyncBigint = site(mFS, "statfsSync", 1750, 64)
+
+	sReadlinkSyncOptions = site(mFS, "readlinkSync", 1781, 13)
+	sReadlinkSync        = site(mFS, "readlinkSync", 1782, 18)
+	sReadlinkSyncPath    = site(mFS, "readlinkSync", 1782, 27)
+
+	sSymlinkSyncType   = site(mFS, "symlinkSync", 1868, 3)
+	sSymlinkSyncStat   = site(mFS, "symlinkSync", 1871, 9)
+	sSymlinkSyncTarget = site(mFS, "symlinkSync", 1888, 12)
+	sSymlinkSyncPath   = site(mFS, "symlinkSync", 1889, 10)
+	sSymlinkSync       = site(mFS, "symlinkSync", 1891, 11)
+
+	sLinkSyncTarget = site(mFS, "linkSync", 1926, 18)
+	sLinkSyncPath   = site(mFS, "linkSync", 1927, 13)
+	sLinkSync       = site(mFS, "linkSync", 1929, 11)
+
+	sUnlinkSync     = site(mFS, "unlinkSync", 1954, 11)
+	sUnlinkSyncPath = site(mFS, "unlinkSync", 1954, 18)
+
+	sFchmodSync     = site(mFS, "fchmodSync", 1988, 11)
+	sFchmodSyncMode = site(mFS, "fchmodSync", 1990, 5)
+
+	sLchmodSyncOpen  = site(mFS, "lchmodSync", 2026, 17)
+	sLchmodSyncChmod = site(mFS, "lchmodSync", 2031, 8)
+	sLchmodSyncClose = site(mFS, "lchmodSync", 2033, 8)
+
+	sChmodSyncPath = site(mFS, "chmodSync", 2061, 10)
+	sChmodSyncMode = site(mFS, "chmodSync", 2062, 10)
+	sChmodSync     = site(mFS, "chmodSync", 2064, 11)
+
+	sLchownSyncPath = site(mFS, "lchownSync", 2093, 10)
+	sLchownSyncUID  = site(mFS, "lchownSync", 2094, 3)
+	sLchownSyncGID  = site(mFS, "lchownSync", 2095, 3)
+	sLchownSync     = site(mFS, "lchownSync", 2096, 11)
+
+	sFchownSyncUID = site(mFS, "fchownSync", 2129, 3)
+	sFchownSyncGID = site(mFS, "fchownSync", 2130, 3)
+	sFchownSync    = site(mFS, "fchownSync", 2135, 11)
+
+	sChownSyncPath = site(mFS, "chownSync", 2167, 10)
+	sChownSyncUID  = site(mFS, "chownSync", 2168, 3)
+	sChownSyncGID  = site(mFS, "chownSync", 2169, 3)
+	sChownSync     = site(mFS, "chownSync", 2170, 11)
+
+	sUtimesSync      = site(mFS, "utimesSync", 2205, 11)
+	sUtimesSyncPath  = site(mFS, "utimesSync", 2206, 5)
+	sUtimesSyncAtime = site(mFS, "utimesSync", 2207, 5)
+	sUtimesSyncMtime = site(mFS, "utimesSync", 2208, 5)
+
+	sFutimesSync      = site(mFS, "futimesSync", 2241, 11)
+	sFutimesSyncAtime = site(mFS, "futimesSync", 2243, 5)
+	sFutimesSyncMtime = site(mFS, "futimesSync", 2244, 5)
+
+	sLutimesSync      = site(mFS, "lutimesSync", 2280, 11)
+	sLutimesSyncPath  = site(mFS, "lutimesSync", 2281, 5)
+	sLutimesSyncAtime = site(mFS, "lutimesSync", 2282, 5)
+	sLutimesSyncMtime = site(mFS, "lutimesSync", 2283, 5)
+
+	sWriteFileSyncOptions = site(mFS, "writeFileSync", 2408, 13)
+	sWriteFileSyncFlush   = site(mFS, "writeFileSync", 2417, 3)
+	sWriteFileSyncIsInt32 = site(mFS, "writeFileSync", 2423, 10)
+	sWriteFileSyncPath    = site(mFS, "writeFileSync", 2424, 14)
+	sWriteFileSyncUtf8    = site(mFS, "writeFileSync", 2427, 20)
+	sWriteFileSyncFlags   = site(mFS, "writeFileSync", 2430, 7)
+	sWriteFileSyncMode    = site(mFS, "writeFileSync", 2431, 7)
+	sWriteFileSyncData    = site(mFS, "writeFileSync", 2436, 5)
+	sWriteFileSyncIsFd    = site(mFS, "writeFileSync", 2440, 20)
+	sWriteFileSyncOpen    = site(mFS, "writeFileSync", 2441, 35)
+	sWriteFileSyncWrite   = site(mFS, "writeFileSync", 2447, 26)
+	sWriteFileSyncFsync   = site(mFS, "writeFileSync", 2453, 10)
+	sWriteFileSyncClose   = site(mFS, "writeFileSync", 2456, 23)
+
+	sAppendFileSyncOptions = site(mFS, "appendFileSync", 2500, 13)
+	sAppendFileSyncIsFd    = site(mFS, "appendFileSync", 2506, 24)
+	sAppendFileSyncWrite   = site(mFS, "appendFileSync", 2509, 6)
+
+	sRealpathSyncOptions  = site(mFS, "realpathSync", 2713, 13)
+	sRealpathSyncURL      = site(mFS, "realpathSync", 2714, 7)
+	sRealpathSyncString   = site(mFS, "realpathSync", 2716, 5)
+	sRealpathSyncPath     = site(mFS, "realpathSync", 2718, 3)
+	sRealpathSyncRoot     = site(mFS, "realpathSync", 2746, 25)
+	sRealpathSyncLinkRoot = site(mFS, "realpathSync", 2830, 27)
+	sRealpathSyncLstat    = site(mFS, "realpathSync", 2788, 29)
+	sRealpathSyncStat     = site(mFS, "realpathSync", 2812, 17)
+	sRealpathSyncLink     = site(mFS, "realpathSync", 2813, 30)
+
+	// realpathSync.native is an arrow function assigned to the property: no name of its own.
+	sRealpathNativeOptions = methodSite(mFS, "", "native", 2849, 13)
+	sRealpathNative        = methodSite(mFS, "", "native", 2850, 18)
+	sRealpathNativePath    = methodSite(mFS, "", "native", 2851, 5)
+
+	sMkdtempSyncOptions = site(mFS, "mkdtempSync", 3047, 13)
+	sMkdtempSyncPrefix  = site(mFS, "mkdtempSync", 3049, 12)
+	sMkdtempSyncWarn    = site(mFS, "mkdtempSync", 3050, 3)
+	sMkdtempSync        = site(mFS, "mkdtempSync", 3051, 18)
+
+	sCopyFileSync     = site(mFS, "copyFileSync", 3087, 11)
+	sCopyFileSyncSrc  = site(mFS, "copyFileSync", 3088, 5)
+	sCopyFileSyncDest = site(mFS, "copyFileSync", 3089, 5)
+)
+
+// promisesFrames are the frames fs.promises' async functions run in up to their first await.
+var promisesFrames = map[string]fsite{
+	"access": sPAccessPath, "copyFile": sPCopyFileSrc, "open": sPOpenPath, "rename": sPRenameOld,
+	"rm": sPRmPath, "rmdir": sPRmdirPath, "mkdir": sPMkdirPath, "readdir": sPReaddirOptions,
+	"readlink": sPReadlinkOptions, "symlink": sPSymlinkType, "lstat": sPLstatPath, "stat": sPStatPath,
+	"statfs": sPStatfsBigint, "link": sPLinkExisting, "unlink": sPUnlinkPath, "chmod": sPChmodPath,
+	"lchmod": sPLchmodMissing, "lchown": sPLchownPath, "chown": sPChownPath, "utimes": sPUtimesPath,
+	"lutimes": sPLutimesPath, "realpath": sPRealpathOptions, "mkdtemp": sPMkdtempOptions,
+	"truncate": sPTruncateOpen, "writeFile": sPWriteFileOptions, "appendFile": sPAppendFileOptions,
+	"readFile": sPReadFileOptions,
+}
+
+// The calls and awaits of fs.promises' async functions: an await's site is its frame's in an async
+// trace.
+var (
+	sPAccess     = site(mPromises, "access", 601, 10)
+	sPAccessMode = site(mPromises, "access", 602, 13)
+	sPAccessPath = site(mPromises, "access", 602, 20)
+
+	sPCopyFile     = site(mPromises, "copyFile", 616, 10)
+	sPCopyFileMode = site(mPromises, "copyFile", 617, 13)
+	sPCopyFileSrc  = site(mPromises, "copyFile", 618, 7)
+	sPCopyFileDest = site(mPromises, "copyFile", 619, 7)
+
+	sPOpenPath  = site(mPromises, "open", 631, 10)
+	sPOpenFlags = site(mPromises, "open", 632, 23)
+	sPOpenMode  = site(mPromises, "open", 633, 10)
+	sPOpen      = site(mPromises, "open", 634, 25)
+
+	sPRenameOld = site(mPromises, "rename", 777, 13)
+	sPRenameNew = site(mPromises, "rename", 778, 13)
+	sPRename    = site(mPromises, "rename", 779, 10)
+
+	sPRmPath    = site(mPromises, "rm", 802, 10)
+	sPRmOptions = site(mPromises, "rm", 803, 19)
+
+	sPRmdirPath    = site(mPromises, "rmdir", 808, 10)
+	sPRmdirOptions = site(mPromises, "rmdir", 809, 13)
+	sPRmdirWarn    = site(mPromises, "rmdir", 812, 5)
+	sPRmdirStat    = site(mPromises, "rmdir", 813, 19)
+	sPRmdir        = site(mPromises, "rmdir", 819, 10)
+
+	sPMkdirRecursiveOpt = site(mPromises, "mkdir", 847, 5)
+	sPMkdirModeOpt      = site(mPromises, "mkdir", 848, 5)
+	sPMkdirPath         = site(mPromises, "mkdir", 850, 10)
+	sPMkdirRecursive    = site(mPromises, "mkdir", 851, 3)
+	sPMkdir             = site(mPromises, "mkdir", 853, 10)
+	sPMkdirMode         = site(mPromises, "mkdir", 856, 7)
+
+	sPReaddirTree         = site(mPromises, "readdirRecursive", 870, 7)
+	sPReaddirTreeSubTypes = site(mPromises, "readdirRecursive", 894, 13)
+	sPReaddirTreeSub      = site(mPromises, "readdirRecursive", 921, 13)
+	sPReaddirOptions      = site(mPromises, "readdir", 941, 13)
+	sPReaddirCopy         = site(mPromises, "readdir", 944, 13)
+	sPReaddirPath         = site(mPromises, "readdir", 946, 10)
+	sPReaddir             = site(mPromises, "readdir", 950, 18)
+
+	sPReadlinkOptions = site(mPromises, "readlink", 966, 13)
+	sPReadlinkPath    = site(mPromises, "readlink", 967, 10)
+	sPReadlink        = site(mPromises, "readlink", 968, 10)
+
+	sPSymlinkType   = site(mPromises, "symlink", 976, 3)
+	sPSymlinkTarget = site(mPromises, "symlink", 999, 12)
+	sPSymlinkPath   = site(mPromises, "symlink", 1000, 10)
+	sPSymlink       = site(mPromises, "symlink", 1001, 10)
+
+	sPLstat        = site(mPromises, "lstat", 1023, 18)
+	sPLstatPath    = site(mPromises, "lstat", 1024, 19)
+	sPLstatBigint  = site(mPromises, "lstat", 1024, 51)
+	sPStat         = site(mPromises, "stat", 1032, 18)
+	sPStatPath     = site(mPromises, "stat", 1033, 18)
+	sPStatBigint   = site(mPromises, "stat", 1033, 50)
+	sPStatfs       = site(mPromises, "statfs", 1041, 18)
+	sPStatfsBigint = site(mPromises, "statfs", 1042, 34)
+
+	sPLinkExisting = site(mPromises, "link", 1050, 18)
+	sPLinkNew      = site(mPromises, "link", 1051, 13)
+	sPLink         = site(mPromises, "link", 1052, 10)
+	sPUnlink       = site(mPromises, "unlink", 1060, 10)
+	sPUnlinkPath   = site(mPromises, "unlink", 1061, 20)
+
+	sPChmodPath     = site(mPromises, "chmod", 1077, 10)
+	sPChmodMode     = site(mPromises, "chmod", 1078, 10)
+	sPChmod         = site(mPromises, "chmod", 1079, 10)
+	sPLchmodMissing = site(mPromises, "lchmod", 1088, 11)
+
+	sPLchownPath = site(mPromises, "lchown", 1095, 10)
+	sPLchownUid  = site(mPromises, "lchown", 1096, 3)
+	sPLchownGid  = site(mPromises, "lchown", 1097, 3)
+	sPLchown     = site(mPromises, "lchown", 1098, 10)
+	sPChownPath  = site(mPromises, "chown", 1116, 10)
+	sPChownUid   = site(mPromises, "chown", 1117, 3)
+	sPChownGid   = site(mPromises, "chown", 1118, 3)
+	sPChown      = site(mPromises, "chown", 1119, 10)
+
+	sPUtimesPath   = site(mPromises, "utimes", 1127, 10)
+	sPUtimes       = site(mPromises, "utimes", 1128, 10)
+	sPUtimesAtime  = site(mPromises, "utimes", 1131, 7)
+	sPUtimesMtime  = site(mPromises, "utimes", 1132, 7)
+	sPLutimes      = site(mPromises, "lutimes", 1151, 10)
+	sPLutimesPath  = site(mPromises, "lutimes", 1153, 7)
+	sPLutimesAtime = site(mPromises, "lutimes", 1154, 7)
+	sPLutimesMtime = site(mPromises, "lutimes", 1155, 7)
+
+	sPLchmodOpen = site(mPromises, "lchmod", 1090, 20)
+	sPLchmod     = site(mPromises, "lchmod", 1090, 14)
+	sPLchmodBody = site(mPromises, "lchmod", 1091, 24)
+
+	sPTruncateOpen = site(mPromises, "truncate", 787, 20)
+	sPTruncate     = site(mPromises, "truncate", 787, 14)
+	sPTruncateBody = site(mPromises, "truncate", 788, 24)
+
+	sPWriteFileOptions  = site(mPromises, "writeFile", 1186, 13)
+	sPWriteFileFlush    = site(mPromises, "writeFile", 1195, 3)
+	sPWriteFileIterable = site(mPromises, "writeFile", 1197, 36)
+	sPWriteFileData     = site(mPromises, "writeFile", 1198, 5)
+	sPWriteFileFrom     = site(mPromises, "writeFile", 1199, 19)
+	sPWriteFileSignal   = site(mPromises, "writeFile", 1202, 3)
+	sPWriteFileHandle   = site(mPromises, "writeFile", 1204, 12)
+	sPWriteFileAborted  = site(mPromises, "writeFile", 1206, 3)
+	sPWriteFileOpen     = site(mPromises, "writeFile", 1208, 20)
+	sPWriteFile         = site(mPromises, "writeFile", 1208, 14)
+	sPWriteFileBody     = site(mPromises, "writeFile", 1209, 17)
+	sPAppendFileOptions = site(mPromises, "appendFile", 1223, 13)
+	sPAppendFileCopy    = site(mPromises, "appendFile", 1224, 13)
+	sPAppendFileWrite   = site(mPromises, "appendFile", 1226, 10)
+	sPReadFileOptions   = site(mPromises, "readFile", 1230, 13)
+	sPReadFileHandle    = site(mPromises, "readFile", 1234, 12)
+	sPReadFileAborted   = site(mPromises, "readFile", 1236, 3)
+	sPReadFileOpen      = site(mPromises, "readFile", 1238, 20)
+	sPReadFile          = site(mPromises, "readFile", 1238, 14)
+	sPReadFileBody      = site(mPromises, "readFile", 1239, 24)
+
+	sPCheckAborted = site(mPromises, "checkAborted", 469, 11)
+
+	sPWFHAborted      = site(mPromises, "writeFileHandle", 473, 3)
+	sPWFHIterable     = site(mPromises, "writeFileHandle", 474, 7)
+	sPWFHNext         = site(mPromises, "writeFileHandle", 475, 29)
+	sPWFHChunkAborted = site(mPromises, "writeFileHandle", 476, 7)
+	sPWFHFrom         = site(mPromises, "writeFileHandle", 478, 47)
+	sPWFHChunkWrote   = site(mPromises, "writeFileHandle", 482, 34)
+	sPWFHChunkWrite   = site(mPromises, "writeFileHandle", 482, 40)
+	sPWFHWroteAborted = site(mPromises, "writeFileHandle", 485, 9)
+	sPWFHViewAborted  = site(mPromises, "writeFileHandle", 494, 5)
+	sPWFHViewWrote    = site(mPromises, "writeFileHandle", 496, 7)
+	sPWFHViewWrite    = site(mPromises, "writeFileHandle", 496, 13)
+
+	sPRFHSignal      = site(mPromises, "readFileHandle", 508, 27)
+	sPRFHEncoding    = site(mPromises, "readFileHandle", 509, 29)
+	sPRFHDecoder     = site(mPromises, "readFileHandle", 510, 31)
+	sPRFHAborted     = site(mPromises, "readFileHandle", 512, 3)
+	sPRFHStat        = site(mPromises, "readFileHandle", 514, 22)
+	sPRFHStatAborted = site(mPromises, "readFileHandle", 520, 3)
+	sPRFHTooLarge    = site(mPromises, "readFileHandle", 533, 11)
+	sPRFHAlloc       = site(mPromises, "readFileHandle", 537, 23)
+	sPRFHNextAborted = site(mPromises, "readFileHandle", 544, 5)
+	sPRFHRead        = site(mPromises, "readFileHandle", 550, 24)
+	sPRFHLast        = site(mPromises, "readFileHandle", 565, 25)
+	sPRFHConcat      = site(mPromises, "readFileHandle", 571, 25)
+	sPRFHToString    = site(mPromises, "readFileHandle", 577, 23)
+	sPRFHEnd         = site(mPromises, "readFileHandle", 579, 25)
+	sPRFHPart        = site(mPromises, "readFileHandle", 583, 14)
+	sPRFHDecode      = site(mPromises, "readFileHandle", 586, 25)
+	sPRFHChunkAlloc  = site(mPromises, "readFileHandle", 593, 23)
+
+	sPFsCallRefs   = site(mPromises, "fsCall", 448, 16)
+	sPFsCallAssert = site(mPromises, "fsCall", 448, 3)
+	sPFsCallClosed = site(mPromises, "fsCall", 453, 17)
+	sPFsCallRef    = site(mPromises, "fsCall", 460, 5)
+	sPFsCallBody   = site(mPromises, "fsCall", 461, 18)
+	sPFsCall       = site(mPromises, "fsCall", 461, 12)
+	sPFsCallUnref  = site(mPromises, "fsCall", 463, 5)
+
+	// FileHandle's methods, each the fsCall of node's function of a handle
+	sFhAppendFile = site(mPromises, "appendFile", 181, 12)
+	sFhChmod      = site(mPromises, "chmod", 185, 12)
+	sFhChown      = site(mPromises, "chown", 189, 12)
+	sFhDatasync   = site(mPromises, "datasync", 193, 12)
+	sFhSync       = site(mPromises, "sync", 197, 12)
+	sFhRead       = site(mPromises, "read", 201, 12)
+	sFhReadv      = site(mPromises, "readv", 205, 12)
+	sFhReadFile   = site(mPromises, "readFile", 209, 12)
+	sFhStat       = site(mPromises, "stat", 220, 12)
+	sFhTruncate   = site(mPromises, "truncate", 224, 12)
+	sFhUtimes     = site(mPromises, "utimes", 228, 12)
+	sFhWrite      = site(mPromises, "write", 232, 12)
+	sFhWritev     = site(mPromises, "writev", 236, 12)
+	sFhWriteFile  = site(mPromises, "writeFile", 240, 12)
+
+	sPReadOptions  = site(mPromises, "read", 646, 7)
+	sPReadParams   = site(mPromises, "read", 649, 7)
+	sPReadBuffer   = site(mPromises, "read", 655, 5)
+	sPReadOffsets  = site(mPromises, "read", 661, 7)
+	sPReadOffset   = site(mPromises, "read", 670, 5)
+	sPReadEmpty    = site(mPromises, "read", 679, 11)
+	sPReadLength   = site(mPromises, "read", 683, 3)
+	sPReadPosition = site(mPromises, "read", 688, 5)
+	sPRead         = site(mPromises, "read", 691, 22)
+	sPReadvBuffers = site(mPromises, "readv", 701, 3)
+	sPReadv        = site(mPromises, "readv", 706, 22)
+
+	sPWriteEmpty    = site(mPromises, "write", 715, 15)
+	sPWriteParams   = site(mPromises, "write", 722, 7)
+	sPWriteOffset   = site(mPromises, "write", 731, 7)
+	sPWriteLength   = site(mPromises, "write", 737, 5)
+	sPWriteView     = site(mPromises, "write", 739, 8)
+	sPWriteString   = site(mPromises, "write", 748, 3)
+	sPWriteEncoding = site(mPromises, "write", 749, 3)
+	sPWriteStr      = site(mPromises, "write", 750, 25)
+	sPWritevBuffers = site(mPromises, "writev", 759, 3)
+	sPWritev        = site(mPromises, "writev", 768, 25)
+	sPFtruncateLen  = site(mPromises, "ftruncate", 792, 3)
+	sPFtruncate     = site(mPromises, "ftruncate", 794, 10)
+	sPFdatasync     = site(mPromises, "fdatasync", 827, 10)
+	sPFsync         = site(mPromises, "fsync", 835, 10)
+	sPFstat         = site(mPromises, "fstat", 1014, 18)
+	sPFstatBigint   = site(mPromises, "fstat", 1015, 38)
+	sPFchmodMode    = site(mPromises, "fchmod", 1068, 10)
+	sPFchmod        = site(mPromises, "fchmod", 1069, 10)
+	sPFchownUid     = site(mPromises, "fchown", 1106, 3)
+	sPFchownGid     = site(mPromises, "fchown", 1107, 3)
+	sPFchown        = site(mPromises, "fchown", 1108, 10)
+	sPFutimesAtime  = site(mPromises, "futimes", 1141, 11)
+	sPFutimesMtime  = site(mPromises, "futimes", 1142, 11)
+	sPFutimes       = site(mPromises, "futimes", 1143, 10)
+
+	sPRealpathOptions = site(mPromises, "realpath", 1164, 13)
+	sPRealpath        = site(mPromises, "realpath", 1165, 10)
+	sPRealpathPath    = site(mPromises, "realpath", 1166, 22)
+	sPMkdtempOptions  = site(mPromises, "mkdtemp", 1173, 13)
+	sPMkdtempPath     = site(mPromises, "mkdtemp", 1175, 12)
+	sPMkdtempWarn     = site(mPromises, "mkdtemp", 1176, 3)
+	sPMkdtemp         = site(mPromises, "mkdtemp", 1178, 10)
+)
+
+// The frames a callback runs under once its operation is done (frames.go cbFrames). The arrow
+// functions node's binding calls as an FSReqCallback's oncomplete have no name of their own; the
+// arrows they call, none at all.
+var (
+	sOncomplete          = methodSite(mFS, "", "oncomplete", 189, 23)
+	sMadeCallback        = site(mFS, "", 189, 23)
+	sStatsOncompleteErr  = methodSite(mFS, "", "oncomplete", 199, 21)
+	sStatsOncomplete     = methodSite(mFS, "", "oncomplete", 200, 5)
+	sStatfsOncompleteErr = methodSite(mFS, "", "oncomplete", 1674, 14)
+	sStatfsOncomplete    = methodSite(mFS, "", "oncomplete", 1677, 5)
+
+	sReadWrapper   = methodSite(mFS, "wrapper", "oncomplete", 673, 5)
+	sReadvWrapper  = methodSite(mFS, "wrapper", "oncomplete", 760, 5)
+	sWriteWrapper  = methodSite(mFS, "wrapper", "oncomplete", 816, 5)
+	sWritevWrapper = methodSite(mFS, "wrapper", "oncomplete", 944, 5)
+	sReadTickCall  = site(mFS, "tick", 654, 7)
+
+	sSuppressedCallback = site(mFS, "suppressedCallback", 258, 5)
+
+	sReadFileUserFd             = site(mFS, "tick", 377, 7)
+	sReadFileAfterOpenFstat     = site(mFS, "readFileAfterOpen", 309, 11)
+	sReadFileAfterOpen          = methodSite(mFS, "readFileAfterOpen", "oncomplete", 300, 13)
+	sReadFileTooLarge           = methodSite(mFS, "readFileAfterStat", "oncomplete", 324, 11)
+	sReadFileAfterStat          = methodSite(mFS, "readFileAfterStat", "oncomplete", 339, 11)
+	sReadFileContextAbort       = site(mContext, "read", 92, 9)
+	sReadFileAfterCloseErr      = methodSite(mContext, "readFileAfterClose", "oncomplete", 52, 12)
+	sReadFileAfterCloseEncode   = methodSite(mContext, "readFileAfterClose", "oncomplete", 63, 23)
+	sReadFileAfterCloseCaught   = methodSite(mContext, "readFileAfterClose", "oncomplete", 65, 12)
+	sReadFileAfterClose         = methodSite(mContext, "readFileAfterClose", "oncomplete", 68, 3)
+	sReadFileAfterCloseFdConcat = site(mContext, "readFileAfterClose", 56, 23)
+	sReadFileAfterCloseFdEncode = site(mContext, "readFileAfterClose", 63, 23)
+	sReadFileAfterCloseFdCaught = site(mContext, "readFileAfterClose", 65, 12)
+	sReadFileAfterCloseFd       = site(mContext, "readFileAfterClose", 68, 3)
+	sReadFileTick               = site(mContext, "tick", 115, 9)
+
+	sTruncateOpened = site(mFS, "", 1051, 20)
+	sTruncateClosed = site(mFS, "", 1055, 9)
+
+	sRmOptionsFailed  = site(mUtils, "", 830, 14)
+	sRmOptionsIsDir   = site(mUtils, "", 846, 14)
+	sRmChecked        = site(mFS, "", 1227, 14)
+	sRimrafCB         = site(mRimraf, "CB", 51, 5)
+	sRimrafGone       = site(mRimraf, "", 62, 16)
+	sRimrafUnlinked   = site(mRimraf, "", 82, 14)
+	sRimrafRemovedDir = site(mRimraf, "", 115, 5)
+
+	sReaddirTreeErr  = methodSite(mFS, "", "oncomplete", 1399, 9)
+	sReaddirTree     = methodSite(mFS, "", "oncomplete", 1417, 9)
+	sReaddirTypesErr = methodSite(mFS, "", "oncomplete", 1546, 9)
+	sReaddirTypes    = methodSite(mFS, "", "oncomplete", 1549, 7)
+	sGetDirents      = site(mUtils, "getDirents", 291, 7)
+	sOnce            = site(mUtil, "", 545, 20)
+
+	sWriteAllWriteFailed = site(mFS, "", 2303, 9)
+	sWriteAllWriteClosed = site(mFS, "", 2306, 11)
+	sWriteAllWritten     = site(mFS, "", 2312, 11)
+	sWriteAllSyncFailed  = site(mFS, "", 2320, 15)
+	sWriteAllSyncClosed  = site(mFS, "", 2323, 17)
+	sWriteAllSynced      = site(mFS, "", 2327, 13)
+	sWriteAllAbortClosed = site(mFS, "", 2294, 9)
+	sWriteFileOpenFailed = site(mFS, "", 2386, 7)
+	sWriteFileOpened     = site(mFS, "", 2390, 7)
+
+	sRealpathLoop            = site(mFS, "LOOP", 2913, 14)
+	sRealpathLoopFifo        = site(mFS, "LOOP", 2934, 16)
+	sRealpathRootFailed      = site(mFS, "", 2900, 23)
+	sRealpathRootChecked     = site(mFS, "", 2902, 7)
+	sRealpathGotStat         = site(mFS, "gotStat", 2943, 21)
+	sRealpathStatFailed      = site(mFS, "", 2964, 23)
+	sRealpathReadlinked      = site(mFS, "", 2968, 9)
+	sRealpathGotTarget       = site(mFS, "gotTarget", 2974, 21)
+	sRealpathLinkRootFailed  = site(mFS, "", 2988, 25)
+	sRealpathLinkRootChecked = site(mFS, "", 2990, 9)
+
+	sOpendirCallbackErr = methodSite(mDir, "opendirCallback", "oncomplete", 295, 7)
+	sOpendirCallbackOk  = methodSite(mDir, "opendirCallback", "oncomplete", 297, 7)
+)

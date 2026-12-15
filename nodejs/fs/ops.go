@@ -385,6 +385,181 @@ func (b *binding) symlinker() (hostos.Symlinker, error) {
 	return s, nil
 }
 
+// realpathEnd is where node's realpath in JS ended: the path, whether at a pipe or socket (LOOP's
+// return for one) rather than at the path's end, and the call of that last LOOP: a tick's, or that of
+// the lstat callback of a Windows root (rootFirst for the path's own, rootLink for a link's).
+type realpathEnd struct {
+	path string
+	fifo bool
+	root int
+}
+
+const (
+	rootFirst = iota + 1
+	rootLink
+)
+
+// rootMissing is realpath's failed lstat of a Windows root, the path's own (first) or a link's.
+type rootMissing struct {
+	error
+	first bool
+}
+
+func (e rootMissing) Unwrap() error { return e.error }
+
+// realpathWalk is node's realpathSync and realpath in JS, of absolute path p: each prefix lstat'ed
+// (and each Windows root), a link stat'ed and read once (by dev and ino, but on Windows) and the
+// path resolved again from its root through the link. A failure is that call's, of that prefix.
+func (b *binding) realpathWalk(p string) (realpathEnd, error) {
+	win := runtime.GOOS == "windows"
+	type linkID struct{ dev, ino int64 }
+	seen := map[linkID]string{}
+	known := map[string]bool{}
+	var end realpathEnd
+	var mode int64 // the last link's stat mode, node's statValues
+	current := splitRoot(p)
+	base, pos := current, len(current)
+	if win {
+		if _, err := b.statPath(base, true); err != nil {
+			return end, rootMissing{wrap(err, "lstat", base), true}
+		}
+		known[base] = true
+		end.root = rootFirst
+	}
+	for pos < len(p) {
+		previous := current
+		if i := nextPart(p, pos); i < 0 {
+			current += p[pos:]
+			base = previous + p[pos:]
+			pos = len(p)
+		} else {
+			current += p[pos : i+1]
+			base = previous + p[pos:i]
+			pos = i + 1
+		}
+		if known[base] {
+			if t := mode & sIFMT; t == sIFIFO || t == sIFSOCK {
+				end.fifo = true
+				break
+			}
+			end.root = 0
+			continue
+		}
+		st, err := b.statPath(base, true)
+		if err != nil {
+			return end, wrap(err, "lstat", base)
+		}
+		if st[1]&sIFMT != sIFLNK {
+			known[base] = true
+			end.root = 0
+			continue
+		}
+		id := linkID{st[0], st[7]}
+		target, ok := seen[id]
+		if win || !ok {
+			lst, err := b.statPath(base, false)
+			if err != nil {
+				return end, wrap(err, "stat", base)
+			}
+			mode = lst[1]
+			if target, err = b.readlinkPath(base); err != nil {
+				return end, wrap(err, "readlink", base)
+			}
+		}
+		if !win {
+			seen[id] = target
+		}
+		resolved, err := b.resolveLink(previous, target)
+		if err != nil {
+			return end, wrap(err, "lstat", base)
+		}
+		p = filepath.Join(resolved, p[pos:])
+		current = splitRoot(p)
+		base, pos = current, len(current)
+		end.root = 0
+		if win && !known[base] {
+			if _, err := b.statPath(base, true); err != nil {
+				return end, rootMissing{wrap(err, "lstat", base), false}
+			}
+			known[base] = true
+			end.root = rootLink
+		}
+	}
+	end.path = p
+	return end, nil
+}
+
+// splitRoot is node's splitRoot: p's root with the separators after it.
+func splitRoot(p string) string {
+	if runtime.GOOS != "windows" {
+		return p[:len(p)-len(strings.TrimLeft(p, "/"))]
+	}
+	i := 0
+	switch {
+	case len(p) >= 2 && p[1] == ':' && ('a' <= p[0]|0x20 && p[0]|0x20 <= 'z'):
+		i = 2
+	case len(p) >= 2 && isSep(p[0]) && isSep(p[1]):
+		// \\server\share: two separators, a name, a separator and a name
+		j := 2
+		for j < len(p) && !isSep(p[j]) {
+			j++
+		}
+		if j > 2 && j < len(p) {
+			k := j + 1
+			for k < len(p) && !isSep(p[k]) {
+				k++
+			}
+			if k > j+1 {
+				i = k
+			}
+		}
+	}
+	for i < len(p) && isSep(p[i]) {
+		i++
+	}
+	return p[:i]
+}
+
+func isSep(c byte) bool { return c == '/' || runtime.GOOS == "windows" && c == '\\' }
+
+// nextPart is node's nextPart: the index of the next separator in p from i, else -1.
+func nextPart(p string, i int) int {
+	for ; i < len(p); i++ {
+		if isSep(p[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// resolveLink is path.resolve(dir, target) for the absolute directory of a link: target needs the
+// working directory only when it names another drive with no root ("D:x").
+func (b *binding) resolveLink(dir, target string) (string, error) {
+	if filepath.IsAbs(target) {
+		return filepath.Clean(target), nil
+	}
+	if runtime.GOOS == "windows" {
+		switch vol := filepath.VolumeName(target); {
+		case vol != "" && !strings.EqualFold(vol, filepath.VolumeName(dir)):
+			return b.st.Abs(target)
+		case vol != "":
+			target = target[len(vol):]
+		case target != "" && isSep(target[0]):
+			return filepath.Clean(filepath.VolumeName(dir) + target), nil
+		}
+	}
+	return filepath.Join(dir, target), nil
+}
+
+// readlinkPath is readlink(2) of absolute path p.
+func (b *binding) readlinkPath(p string) (string, error) {
+	sl, err := b.symlinker()
+	if err != nil {
+		return "", err
+	}
+	return sl.Readlink(p)
+}
+
 // abs2 is two paths resolved against the working directory.
 func (b *binding) abs2(x, y string) (string, string, error) {
 	px, err := b.st.Abs(x)
@@ -677,12 +852,14 @@ var ops = map[string]op{
 				}
 				defer f.Close()
 			}
-			data, err := readAllFile(f, !utf8)
+			data, inSize, err := readAllFile(f, !utf8)
 			var ce *codedError
-			if errors.As(err, &ce) {
+			switch {
+			case errors.As(err, &ce):
 				return nil, err
-			}
-			if err != nil {
+			case inSize:
+				return nil, sizedReadError{wrap(err, "read", "")}
+			case err != nil:
 				return nil, wrap(err, "read", "")
 			}
 			return data, nil
@@ -693,8 +870,11 @@ var ops = map[string]op{
 		flags, mode, flush := hostFlags(int(call.num(2))), fileMode(call.num(3)), call.boolean(4)
 		return func() (any, error) {
 			if target.isFd {
-				if err := b.writeAllFD(target.fd, content); err != nil {
-					return nil, wrap(err, "write", "")
+				// writeFileSync writes while there is data left; writeFile writes it once, even empty
+				if async || len(content) > 0 {
+					if err := b.writeAllFD(target.fd, content); err != nil {
+						return nil, wrap(err, "write", "")
+					}
 				}
 				if flush {
 					return nil, wrap(b.fsyncFD(target.fd), "fsync", "")
@@ -764,7 +944,8 @@ var ops = map[string]op{
 		}
 	}},
 	// rm(path, recursive, force) is Node's rmSync: a missing path is an lstat ENOENT (ignored with
-	// force), a directory needs recursive (else ERR_FS_EISDIR), anything else is removed.
+	// force), a directory needs recursive (else ERR_FS_EISDIR), anything else is removed. Its result
+	// is what it removed (rmGone...).
 	"rm": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
 		path, recursive, force := call.str(0), call.boolean(1), call.boolean(2)
 		return func() (any, error) {
@@ -775,7 +956,7 @@ var ops = map[string]op{
 			fi, err := b.lstat(p)
 			if err != nil {
 				if force && errors.Is(err, iofs.ErrNotExist) {
-					return nil, nil
+					return rmGone, nil
 				}
 				return nil, wrap(err, "lstat", path)
 			}
@@ -784,9 +965,13 @@ var ops = map[string]op{
 					return nil, &systemError{code: "ERR_FS_EISDIR", ctx: []prop{{"code", "EISDIR"},
 						{"message", "is a directory"}, {"path", path}, {"syscall", "rm"}, {"errno", eisdir}}}
 				}
-				return nil, wrap(b.st.Host.RemoveAll(p), "rm", path)
+				// rimraf's order: rmdir, and the children only when that fails
+				if b.st.Host.FS.Remove(p) == nil {
+					return rmEmptyDir, nil
+				}
+				return rmTree, wrap(b.st.Host.RemoveAll(p), "rm", path)
 			}
-			return nil, wrap(b.st.Host.FS.Remove(p), "rm", path)
+			return rmFile, wrap(b.st.Host.FS.Remove(p), "rm", path)
 		}
 	}},
 	// rmdir(path, recursive): recursive rmdirLstat removes a directory's tree once lstat finds a
@@ -836,20 +1021,23 @@ var ops = map[string]op{
 		src, dest, mode := call.str(0), call.str(1), call.num(2)
 		return func() (any, error) { return nil, wrap2(b.copyFile(src, dest, mode), "copyfile", src, dest) }
 	}},
-	// realpath(path, native): the JS realpath reports the lstat of the prefix that failed; the
-	// native one reports realpath of the whole path.
+	// realpath(path, native): the native one is realpath(3) of the whole path, a string; the other
+	// is the walk of node's realpath in JS (realpathWalk).
 	"realpath": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
 		path, native := call.str(0), call.boolean(1)
 		return func() (any, error) {
 			abs, err := b.st.Abs(path)
+			if !native {
+				if err != nil {
+					return nil, wrap(err, "lstat", path)
+				}
+				return b.realpathWalk(abs)
+			}
 			if err == nil {
 				abs, err = b.st.Host.Realpath(abs)
 			}
 			if err != nil {
-				if native {
-					return nil, wrap(err, "realpath", path)
-				}
-				return nil, &fsError{err: err, syscall: "lstat", path: path, usePathErrors: true}
+				return nil, wrap(err, "realpath", path)
 			}
 			return abs, nil
 		}

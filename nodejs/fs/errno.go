@@ -3,7 +3,6 @@ package fs
 import (
 	"errors"
 	iofs "io/fs"
-	"os"
 	"slices"
 	"strconv"
 	"syscall"
@@ -66,11 +65,10 @@ var uvMessages = map[string]string{
 // given. An empty path is left out, as Node does for fd operations ("EBADF: bad file descriptor,
 // read").
 type fsError struct {
-	err           error
-	syscall       string
-	path, dest    string
-	usePathErrors bool   // take the path from err's *PathError (realpath reports the failing prefix)
-	msg           string // the message in place of uv_strerror's (UVException's msg)
+	err        error
+	syscall    string
+	path, dest string
+	msg        string // the message in place of uv_strerror's (UVException's msg)
 }
 
 func (e *fsError) Error() string { return e.syscall + ": " + e.err.Error() }
@@ -81,6 +79,11 @@ func wrap(err error, syscall, path string) error {
 	}
 	return &fsError{err: err, syscall: syscall, path: path}
 }
+
+// sizedReadError is a read readFile failed in reading a regular file's size, node's first read loop.
+type sizedReadError struct{ error }
+
+func (e sizedReadError) Unwrap() error { return e.error }
 
 // failedIn is whether err is a failure of one of syscalls.
 func failedIn(err error, syscalls ...string) bool {
@@ -148,12 +151,6 @@ func jsError(r *js.Runtime, err error) (js.Value, error) {
 	}
 	code, errno := uvCode(fe.err)
 	path := fe.path
-	if fe.usePathErrors {
-		var pe *os.PathError
-		if errors.As(fe.err, &pe) {
-			path = pe.Path
-		}
-	}
 	dest := nodehost.Of(r).ErrorPath(fe.dest)
 	if fe.syscall != "symlink" { // node namespaces a link's path, not its target
 		path = nodehost.Of(r).ErrorPath(path)

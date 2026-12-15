@@ -88,8 +88,13 @@ func (a *api) toPathIfFileURL(v js.Value) (js.Value, error) {
 	return f.Call(js.Value{}, v)
 }
 
-// validatedPath is getValidatedPath(fileURLOrPath, propName).
+// validatedPath is getValidatedPath(fileURLOrPath, propName), which hideStackFrames wraps.
 func (a *api) validatedPath(v js.Value, prop string) (string, error) {
+	s, err := a.checkPath(v, prop)
+	return s, a.hide(err)
+}
+
+func (a *api) checkPath(v js.Value, prop string) (string, error) {
 	path, err := a.toPathIfFileURL(v)
 	if err != nil {
 		return "", err
@@ -139,14 +144,16 @@ func (a *api) isFd(v js.Value) (bool, error) {
 		i, _ := v.ToInt32()
 		return f == float64(i), nil
 	}
-	n, err := a.r.ToNumeric(v)
-	if err != nil {
-		return false, err
-	}
-	if n.IsBigInt() {
-		return false, a.r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
-	}
-	return false, nil
+	return false, a.in(sIsInt32, js.Value{}, func() error {
+		n, err := a.r.ToNumeric(v)
+		if err != nil {
+			return err
+		}
+		if n.IsBigInt() {
+			return a.r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
+		}
+		return nil
+	})
 }
 
 // target is a path or, for a number that is a descriptor, the validated fd, as readFile and
@@ -166,8 +173,9 @@ func (a *api) target(v js.Value, prop string) (pathOrFd, error) {
 
 // int32Target is the path or fd of node's C++ fast paths for UTF-8, readFileUtf8 and writeFileUtf8:
 // an int32 is an fd as it stands (the read or write fails for one that is not open), anything else
-// a validated path.
-func (a *api) int32Target(v js.Value) (pathOrFd, error) {
+// a validated path; the caller checks with isInt32 at isInt32 and validates at validate.
+func (a *api) int32Target(v js.Value, isInt32, validate fsite) (pathOrFd, error) {
+	a.at(isInt32)
 	fd, err := a.isFd(v)
 	if err != nil {
 		return pathOrFd{}, err
@@ -176,6 +184,7 @@ func (a *api) int32Target(v js.Value) (pathOrFd, error) {
 		i, _ := v.ToInt32()
 		return pathOrFd{fd: int(i), isFd: true}, nil
 	}
+	a.at(validate)
 	p, err := a.validatedPath(v, "path")
 	return pathOrFd{path: p}, err
 }
@@ -204,7 +213,9 @@ func init() {
 // checks; a string that is no flag is always 'flags' in the error.
 func (a *api) stringToFlags(v js.Value, name string) (int, error) {
 	if v.IsNumber() {
-		if err := errors.ValidateInt32(a.r, v, name, math.MinInt32, math.MaxInt32); err != nil {
+		if err := a.in(sStringToFlagsInt32, js.Value{}, func() error {
+			return errors.ValidateInt32(a.r, v, name, math.MinInt32, math.MaxInt32)
+		}); err != nil {
 			return 0, err
 		}
 		n, _ := v.ToInt32()
@@ -218,7 +229,7 @@ func (a *api) stringToFlags(v js.Value, name string) (int, error) {
 			return f, nil
 		}
 	}
-	return 0, errors.ArgValue(a.r, "flags", v, "is invalid")
+	return 0, a.in(sStringToFlags, js.Value{}, func() error { return errors.ArgValue(a.r, "flags", v, "is invalid") })
 }
 
 func isOctal(s string) bool {
@@ -233,7 +244,8 @@ func isOctal(s string) bool {
 	return true
 }
 
-// parseFileMode is node's parseFileMode(value, name, def); hasDef false is no default.
+// parseFileMode is node's parseFileMode(value, name, def); hasDef false is no default. Its own throw
+// is a HideStackFramesError nothing recaptures: no frames.
 func (a *api) parseFileMode(v js.Value, name string, def int, hasDef bool) (int, error) {
 	if v.IsNullish() && hasDef {
 		v = a.val(def)
@@ -241,7 +253,7 @@ func (a *api) parseFileMode(v js.Value, name string, def int, hasDef bool) (int,
 	if v.IsString() {
 		s := v.String()
 		if !isOctal(s) {
-			return 0, errors.ArgValue(a.r, name, v, "must be a 32-bit unsigned integer or an octal string")
+			return 0, a.hiddenError("ERR_INVALID_ARG_VALUE", a.val(name), v, a.val("must be a 32-bit unsigned integer or an octal string"))
 		}
 		n, err := strconv.ParseUint(s, 8, 64)
 		f := float64(n)
@@ -250,7 +262,7 @@ func (a *api) parseFileMode(v js.Value, name string, def int, hasDef bool) (int,
 		}
 		v = a.val(f)
 	}
-	if err := errors.ValidateUint32(a.r, v, name, false); err != nil {
+	if err := a.in(sParseFileMode, js.Value{}, func() error { return errors.ValidateUint32(a.r, v, name, false) }); err != nil {
 		return 0, err
 	}
 	f, _ := v.ToNumber()
@@ -263,7 +275,9 @@ func (a *api) isEncoding(enc js.Value) bool {
 
 func (a *api) assertEncoding(enc js.Value) error {
 	if enc.ToBoolean() && !a.isEncoding(enc) {
-		return errors.ArgValue(a.r, "encoding", enc, "is invalid encoding")
+		return a.in(sAssertEncoding, js.Value{}, func() error {
+			return errors.ArgValue(a.r, "encoding", enc, "is invalid encoding")
+		})
 	}
 	return nil
 }
@@ -308,6 +322,10 @@ func (a *api) getOptions(options js.Value, def func() (js.Value, error)) (js.Val
 	if options.IsNullish() || options.IsFunction() {
 		return defaults()
 	}
+	return inV(a, sGetOptions, js.Value{}, func() (js.Value, error) { return a.checkOptions(options, defaults) })
+}
+
+func (a *api) checkOptions(options js.Value, defaults func() (js.Value, error)) (js.Value, error) {
 	if options.IsString() {
 		o, err := defaults()
 		if err != nil {
@@ -324,6 +342,7 @@ func (a *api) getOptions(options js.Value, def func() (js.Value, error)) (js.Val
 	} else if !options.IsObject() {
 		return js.Value{}, errors.ArgType(a.r, "options", []string{"string", "Object"}, options)
 	}
+	a.at(sGetOptionsEncoding)
 	enc, err := options.Get("encoding")
 	if err != nil {
 		return js.Value{}, err
@@ -333,6 +352,7 @@ func (a *api) getOptions(options js.Value, def func() (js.Value, error)) (js.Val
 			return js.Value{}, err
 		}
 	}
+	a.at(sGetOptionsSignal)
 	signal, err := options.Get("signal")
 	if err != nil {
 		return js.Value{}, err
@@ -381,27 +401,36 @@ func (a *api) abortError(signal js.Value) (js.Value, error) {
 // checkAborted is fs's checkAborted(signal, callback): when signal is aborted, callback gets an
 // AbortError, at once, and checkAborted says so.
 func (a *api) checkAborted(signal, cb js.Value) (bool, error) {
-	if ab, err := a.aborted(signal); err != nil || !ab {
-		return false, err
+	if signal.IsNullish() {
+		return false, nil
 	}
-	e, err := a.abortError(signal)
-	if err != nil {
-		return true, err
-	}
-	return true, call(cb, e)
+	return inV(a, sCheckAborted, js.Value{}, func() (bool, error) {
+		if ab, err := a.aborted(signal); err != nil || !ab {
+			return false, err
+		}
+		a.at(sCheckAbortedError)
+		e, err := a.abortError(signal)
+		if err != nil {
+			return true, err
+		}
+		a.at(sCheckAbortedCallback)
+		return true, call(cb, e)
+	})
 }
 
 // throwIfAborted is fs/promises' checkAborted(signal): when signal is aborted, it throws the
-// AbortError.
+// AbortError, made in its frame.
 func (a *api) throwIfAborted(signal js.Value) error {
 	if ab, err := a.aborted(signal); err != nil || !ab {
 		return err
 	}
-	e, err := a.abortError(signal)
-	if err != nil {
-		return err
-	}
-	return a.r.Throw(e)
+	return a.in(sPCheckAborted, js.Value{}, func() error {
+		e, err := a.abortError(signal)
+		if err != nil {
+			return err
+		}
+		return a.r.Throw(e)
+	})
 }
 
 // aggregateTwoErrors is internal/errors' aggregateTwoErrors(inner, outer): the one that is there,
@@ -492,7 +521,7 @@ func (a *api) validFileMode(mode js.Value, max int) (int, error) {
 		return 0, nil
 	}
 	if !mode.IsNumber() {
-		return 0, errors.Coded(a.r, "TypeError", "ERR_INVALID_ARG_TYPE", "mode must be int32 or null/undefined")
+		return 0, errors.Throw(errors.NewNativeError(a.r, "TypeError", "ERR_INVALID_ARG_TYPE", "mode must be int32 or null/undefined"))
 	}
 	f, _ := mode.ToNumber()
 	m := math.MinInt32
@@ -500,7 +529,7 @@ func (a *api) validFileMode(mode js.Value, max int) (int, error) {
 		m = int(int32(f))
 	}
 	if m < 0 || m > max {
-		return 0, errors.Coded(a.r, "RangeError", "ERR_OUT_OF_RANGE", "mode is out of range: >= 0 && <= "+strconv.Itoa(max))
+		return 0, errors.Throw(errors.NewNativeError(a.r, "RangeError", "ERR_OUT_OF_RANGE", "mode is out of range: >= 0 && <= "+strconv.Itoa(max)))
 	}
 	return m, nil
 }
@@ -610,7 +639,9 @@ func (a *api) toUnixTimestamp(t js.Value, name string) (float64, error) {
 		f, err := ms.ToNumber()
 		return f / 1000, err
 	}
-	return 0, errors.ArgType(a.r, name, []string{"Date", "Time in seconds"}, t)
+	return 0, a.in(sToUnixTimestamp, js.Value{}, func() error {
+		return errors.ArgType(a.r, name, []string{"Date", "Time in seconds"}, t)
+	})
 }
 
 // dateCtor is the primordial Date, which a program's own globalThis.Date does not replace.
@@ -684,3 +715,17 @@ func (a *api) toBuffer(data, enc js.Value) ([]byte, js.Value, error) {
 }
 
 func (a *api) validateFunction(cb js.Value) error { return errors.ValidateFunction(a.r, cb, "cb") }
+
+// makeCallback and makeStatsCallback are fs's checks of a callback the binding is to call, in their
+// own frames.
+func (a *api) makeCallback(cb js.Value) error {
+	return a.in(sMakeCallback, js.Value{}, func() error { return a.validateFunction(cb) })
+}
+
+func (a *api) makeStatsCallback(cb js.Value) error {
+	return a.in(sMakeStatsCallback, js.Value{}, func() error { return a.validateFunction(cb) })
+}
+
+// bindingFd is the binding's own check of an fd (GetValidatedFd), as close, fstat, fsync, fdatasync,
+// ftruncate, fchmod, fchown and futimes make it.
+func (a *api) bindingFd(v js.Value) (int, error) { return errors.NativeFd(a.r, v) }

@@ -75,13 +75,18 @@ func (a *api) function(name string, length int, fn js.Func) (js.Value, error) {
 }
 
 // setFuncs sets each export as a function of o made by mk; one without a function is there as
-// undefined.
-func (a *api) setFuncs(o js.Value, list []export, mk funcMaker) error {
+// undefined. One in frames runs in node's frame of the function, from the site it maps it to.
+func (a *api) setFuncs(o js.Value, list []export, mk funcMaker, frames map[string]fsite) error {
 	for _, e := range list {
 		var f js.Value
 		if e.fn != nil {
 			var err error
-			if f, err = mk(e.name, e.length, e.fn); err != nil {
+			if s, ok := frames[e.name]; ok {
+				f, err = a.framedFn(mk, e.name, e.length, s, e.fn)
+			} else {
+				f, err = mk(e.name, e.length, e.fn)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -249,7 +254,7 @@ func (a *api) internals() (js.Value, error) {
 			p, err := a.validatedPath(c.Argument(0), propName(c.Argument(1), "path"))
 			return a.val(p), err
 		}},
-	}, r.NewScopedMethod)
+	}, r.NewScopedMethod, nil)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -407,7 +412,7 @@ func (a *api) build(module js.Value) error {
 		return err
 	}
 	a.exports = exports.Keep()
-	if err := a.setFuncs(exports, a.exportList(), a.function); err != nil {
+	if err := a.setFuncs(exports, a.exportList(), a.function, exportFrames); err != nil {
 		return err
 	}
 	// realpathSync.native and realpath.native are arrow functions, assigned with no name
@@ -415,12 +420,13 @@ func (a *api) build(module js.Value) error {
 		host   string
 		length int
 		fn     js.Func
-	}{{"realpathSync", 2, a.realpathSyncNative}, {"realpath", 3, a.realpathNative}} {
+		site   fsite
+	}{{"realpathSync", 2, a.realpathSyncNative, sRealpathNativeOptions}, {"realpath", 3, a.realpathNative, sRealpathNativeCallback}} {
 		host, err := exports.Get(n.host)
 		if err != nil {
 			return err
 		}
-		f, err := r.NewScopedMethod("", n.length, n.fn)
+		f, err := a.framedFn(r.NewScopedMethod, "", n.length, n.site, n.fn)
 		if err != nil {
 			return err
 		}
@@ -433,7 +439,7 @@ func (a *api) build(module js.Value) error {
 	if err != nil {
 		return err
 	}
-	if err := a.setFuncs(promises, a.promisesList(), r.NewScopedMethod); err != nil {
+	if err := a.setFuncs(promises, a.promisesList(), r.NewScopedMethod, promisesFrames); err != nil {
 		return err
 	}
 	if err := a.installPromisesWatch(promises); err != nil {
@@ -525,7 +531,8 @@ func (a *api) exportTail(consts js.Value) error {
 	if err := exports.Set("Dir", a.dir.ctor); err != nil {
 		return err
 	}
-	if err := a.setFuncs(exports, []export{{"opendir", 3, a.opendir}, {"opendirSync", 2, a.opendirSync}}, a.function); err != nil {
+	opendirFrames := map[string]fsite{"opendir": sOpendirCallback, "opendirSync": sOpendirSyncPath}
+	if err := a.setFuncs(exports, []export{{"opendir", 3, a.opendir}, {"opendirSync", 2, a.opendirSync}}, a.function, opendirFrames); err != nil {
 		return err
 	}
 	for _, name := range []string{"F_OK", "R_OK", "W_OK", "X_OK"} {
@@ -563,6 +570,18 @@ func (b *binding) run(name string, args []js.Value, done func(res any, err error
 		return res, nil
 	}
 	return nil, b.later(work, done)
+}
+
+// runRaw runs binding op name on args in place: its result, or the Go error it failed with (fail),
+// for the caller to throw where node's call that failed is; err is what the arguments threw.
+func (b *binding) runRaw(name string, args []js.Value) (res any, fail, err error) {
+	call := &callArgs{FunctionCall: js.FunctionCall{Arguments: args}}
+	work := ops[name].prep(b, call, false)
+	if call.err != nil {
+		return nil, nil, call.err
+	}
+	res, fail = work()
+	return res, fail, nil
 }
 
 // later runs work off the loop and done with its outcome on the loop, in a callback scope as

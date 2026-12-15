@@ -115,21 +115,39 @@ func (b *binding) readAllFD(fd int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := readAllFile(d.File, false)
+	data, _, err := readAllFile(d.File, false)
 	return data, fdIOError(err)
 }
 
-// readAllFile reads f to its end: in one read of its size when it is a regular file, which with
-// limit must be at most kIoMaxLength bytes (node's ERR_FS_FILE_TOO_LARGE).
-func readAllFile(f hostos.File, limit bool) ([]byte, error) {
+// readAllFile reads f to its end, in one read of its size when it is a regular file. With sized it
+// reads as node's readFile in JS does: a regular file's size must be at most kIoMaxLength bytes
+// (ERR_FS_FILE_TOO_LARGE) and is all it reads. inSize is whether a read that failed was one of the
+// size's, node's first read loop.
+func readAllFile(f hostos.File, sized bool) (data []byte, inSize bool, err error) {
 	var size int64
 	if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
 		size = fi.Size()
 	}
-	if limit && size > kIoMaxLength {
-		return nil, fileTooLarge(size)
+	if !sized || size == 0 {
+		data, err = readAll(f.Read, size)
+		return data, false, err
 	}
-	return readAll(f.Read, size)
+	if size > kIoMaxLength {
+		return nil, false, fileTooLarge(size)
+	}
+	buf := make([]byte, size)
+	pos := 0
+	for pos < len(buf) {
+		n, err := f.Read(buf[pos:])
+		pos += n
+		if err == io.EOF || n == 0 && err == nil {
+			break
+		}
+		if err != nil {
+			return nil, true, err
+		}
+	}
+	return buf[:pos], false, nil
 }
 
 // statPath is stat (lstat false) or lstat of path: the host's statx where it has one (libuv's stat

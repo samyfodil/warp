@@ -1,6 +1,7 @@
 package fs
 
 import (
+	stderrors "errors"
 	"math"
 	"os"
 
@@ -41,40 +42,44 @@ func (a *api) promisesList() []export {
 		{"cp", 3, a.pCp},
 		{"glob", 2, nil}, // an async generator function, installPromisesGlob's
 		{"open", 3, func(c js.FunctionCall) (js.Value, error) {
-			return a.asyncFn(func() (js.Value, error) { return a.openHandle(c.Argument(0), c.Argument(1), c.Argument(2)) })
+			return a.asyncFn(func() (js.Value, error) {
+				return a.openHandle(c.Argument(0), c.Argument(1), c.Argument(2), c.This)
+			})
 		}},
 		{"opendir", 3, a.pOpendir},
-		{"rename", 2, a.pPaths("rename", "oldPath", "newPath")},
+		{"rename", 2, a.pPaths("rename", sPRename, pathAt{"oldPath", sPRenameOld}, pathAt{"newPath", sPRenameNew})},
 		{"truncate", 1, func(c js.FunctionCall) (js.Value, error) {
 			return a.asyncFn(func() (js.Value, error) {
-				return a.pathOp(c.Argument(0), a.val("r+"), js.Value{}, poTruncate, false, c.Argument(1))
+				return a.pathOp(c.Argument(0), a.val("r+"), js.Value{}, poTruncate, false, c.This, c.Argument(1))
 			})
 		}},
 		{"rm", 2, a.pRm},
 		{"rmdir", 2, a.pRmdir},
 		{"mkdir", 2, a.pMkdir},
 		{"readdir", 2, a.pReaddir},
-		{"readlink", 2, a.pEncoded("readlink", "oldPath")},
+		{"readlink", 2, a.pEncoded("readlink", "oldPath", pEncodedSites{sPReadlinkOptions, sPReadlinkPath, 0, sPReadlink})},
 		{"symlink", 3, a.pSymlink},
-		{"lstat", 1, a.pStat("lstat")},
-		{"stat", 1, a.pStat("stat")},
+		{"lstat", 1, a.pStat("lstat", pLstatAt)},
+		{"stat", 1, a.pStat("stat", pStatAt)},
 		{"statfs", 1, a.pStatfs},
-		{"link", 2, a.pPaths("link", "existingPath", "newPath")},
-		{"unlink", 1, a.pPaths("unlink", "path")},
+		{"link", 2, a.pPaths("link", sPLink, pathAt{"existingPath", sPLinkExisting}, pathAt{"newPath", sPLinkNew})},
+		{"unlink", 1, a.pPaths("unlink", sPUnlink, pathAt{"path", sPUnlinkPath})},
 		{"chmod", 2, a.pChmod},
 		{"lchmod", 2, a.pLchmod},
-		{"lchown", 3, a.pChown("lchown")},
-		{"chown", 3, a.pChown("chown")},
-		{"utimes", 3, a.pUtimes("utimes")},
-		{"lutimes", 3, a.pUtimes("lutimes")},
-		{"realpath", 2, a.pEncoded("realpath", "path", true)},
-		{"mkdtemp", 2, a.pEncoded("mkdtemp", "prefix")},
+		{"lchown", 3, a.pChown("lchown", pLchownAt)},
+		{"chown", 3, a.pChown("chown", pChownAt)},
+		{"utimes", 3, a.pUtimes("utimes", pUtimesAt)},
+		{"lutimes", 3, a.pUtimes("lutimes", pLutimesAt)},
+		{"realpath", 2, a.pEncoded("realpath", "path", pEncodedSites{sPRealpathOptions, sPRealpathPath, 0, sPRealpath}, true)},
+		{"mkdtemp", 2, a.pEncoded("mkdtemp", "prefix", pEncodedSites{sPMkdtempOptions, sPMkdtempPath, sPMkdtempWarn, sPMkdtemp})},
 		{"writeFile", 3, func(c js.FunctionCall) (js.Value, error) {
-			return a.asyncFn(func() (js.Value, error) { return a.promisesWriteFile(c.Argument(0), c.Argument(1), c.Argument(2)) })
+			return a.asyncFn(func() (js.Value, error) {
+				return a.promisesWriteFile(c.This, c.Argument(0), c.Argument(1), c.Argument(2))
+			})
 		}},
 		{"appendFile", 3, a.pAppendFile},
 		{"readFile", 2, func(c js.FunctionCall) (js.Value, error) {
-			return a.asyncFn(func() (js.Value, error) { return a.promisesReadFile(c.Argument(0), c.Argument(1)) })
+			return a.asyncFn(func() (js.Value, error) { return a.promisesReadFile(c.This, c.Argument(0), c.Argument(1)) })
 		}},
 		{"watch", 1, nil}, // an async generator function, installPromisesWatch's
 	}
@@ -82,78 +87,104 @@ func (a *api) promisesList() []export {
 
 func (a *api) pAccess(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(sPAccessPath)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPAccessMode)
 		m, err := a.validMode(c.Argument(1))
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("access", a.none, p, m)
+		return a.promised("access", awaitAt(sPAccess, c.This), a.none, p, m)
 	})
 }
 
 func (a *api) pCopyFile(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(sPCopyFileSrc)
 		src, err := a.validatedPath(c.Argument(0), "src")
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPCopyFileDest)
 		dest, err := a.validatedPath(c.Argument(1), "dest")
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPCopyFileMode)
 		m, err := a.copyMode(c.Argument(2))
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("copyFile", a.none, src, dest, m)
+		return a.promised("copyFile", awaitAt(sPCopyFile, c.This), a.none, src, dest, m)
 	})
 }
 
-// pPaths is a function of paths named props, the binding's op of them.
-func (a *api) pPaths(op string, props ...string) js.Func {
+// pathAt is a path argument named prop, checked at site.
+type pathAt struct {
+	prop string
+	site fsite
+}
+
+// pPaths is a function of paths, the binding's op of them, awaited at await.
+func (a *api) pPaths(op string, await fsite, paths ...pathAt) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
 		return a.asyncFn(func() (js.Value, error) {
-			args := make([]any, len(props))
-			for i, prop := range props {
-				p, err := a.validatedPath(c.Argument(i), prop)
+			args := make([]any, len(paths))
+			for i, pa := range paths {
+				a.at(pa.site)
+				p, err := a.validatedPath(c.Argument(i), pa.prop)
 				if err != nil {
 					return js.Value{}, err
 				}
 				args[i] = p
 			}
-			return a.promised(op, a.none, args...)
+			return a.promised(op, awaitAt(await, c.This), a.none, args...)
 		})
 	}
 }
 
 func (a *api) pRm(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(sPRmPath)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPRmOptions)
 		rec, force, err := a.rmdirOptions(c.Argument(1), true)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("rm", a.none, p, rec, force)
+		return a.promised("rm", awaited{}, a.none, p, rec, force)
 	})
 }
 
 func (a *api) pRmdir(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(sPRmdirPath)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
 		}
-		mode, err := a.rmdirMode(c.Argument(1), rmdirStat, false)
+		mode, err := a.rmdirMode(c.Argument(1), rmdirStat, false, &pRmdirAt)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("rmdir", a.none, p, mode)
+		chain := []awaited{awaitAt(sPStat, js.Value{}), awaitAt(sPRmdirStat, c.This), awaitAt(sPRmdir, c.This)}
+		return a.promisedVia("rmdir", chain, func(chain []awaited, werr error) []awaited {
+			switch {
+			case mode == rmdirPlain:
+				return chain[2:]
+			case failedIn(werr, "stat"):
+				return chain[:2]
+			case failedIn(werr, "rmdir"):
+				return chain[2:]
+			}
+			return nil
+		}, a.none, p, mode)
 	})
 }
 
@@ -167,6 +198,7 @@ func (a *api) pMkdir(c js.FunctionCall) (js.Value, error) {
 		case options.IsNumber() || options.IsString():
 			mode = options
 		case options.IsObject():
+			a.at(sPMkdirRecursiveOpt)
 			rec, err := options.Get("recursive")
 			if err != nil {
 				return js.Value{}, err
@@ -174,6 +206,7 @@ func (a *api) pMkdir(c js.FunctionCall) (js.Value, error) {
 			if !rec.IsUndefined() {
 				recursive = rec
 			}
+			a.at(sPMkdirModeOpt)
 			m, err := options.Get("mode")
 			if err != nil {
 				return js.Value{}, err
@@ -182,18 +215,21 @@ func (a *api) pMkdir(c js.FunctionCall) (js.Value, error) {
 				mode = m
 			}
 		}
+		a.at(sPMkdirPath)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPMkdirRecursive)
 		if err := errors.ValidateBoolean(a.r, recursive, "options.recursive"); err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPMkdirMode)
 		m, err := a.parseFileMode(mode, "mode", 0o777, true)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("mkdir", func(res any) (js.Value, error) {
+		return a.promised("mkdir", awaitAt(sPMkdir, c.This), func(res any) (js.Value, error) {
 			if res == nil {
 				return js.Value{}, nil
 			}
@@ -206,13 +242,16 @@ func (a *api) pMkdir(c js.FunctionCall) (js.Value, error) {
 // found and the last one found listed next.
 func (a *api) pReaddir(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(sPReaddirOptions)
 		o, err := a.getOptions(c.Argument(1), nil)
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPReaddirCopy)
 		if o, err = a.copyObject(o); err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPReaddirPath)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
@@ -226,25 +265,49 @@ func (a *api) pReaddir(c js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		o = o.Keep()
-		return a.promised("readdir", func(res any) (js.Value, error) { return a.readdirResult(res, o) },
+		chain := []awaited{awaitAt(sPReaddir, c.This)}
+		which := func(chain []awaited, werr error) []awaited { return chain }
+		if rec.ToBoolean() {
+			// readdirRecursive's first read, or one of a directory it found, with or without types
+			sub := sPReaddirTreeSub
+			if types.ToBoolean() {
+				sub = sPReaddirTreeSubTypes
+			}
+			chain = []awaited{awaitAt(sPReaddirTree, js.Value{}), awaitAt(sub, js.Value{})}
+			which = func(chain []awaited, werr error) []awaited {
+				var fe *fsError
+				if stderrors.As(werr, &fe) && fe.path != p {
+					return chain[1:]
+				}
+				return chain[:1]
+			}
+		}
+		return a.promisedVia("readdir", chain, which, func(res any) (js.Value, error) { return a.readdirResult(res, o) },
 			p, types.ToBoolean(), rec.ToBoolean(), true)
 	})
 }
 
+// pEncodedSites are the calls of realpath, readlink or mkdtemp: getOptions, getValidatedPath,
+// mkdtemp's warnOnNonPortableTemplate, and the await of the binding's promise.
+type pEncodedSites struct{ options, path, warn, await fsite }
+
 // pEncoded is realpath, readlink or mkdtemp: the options, the path named prop, and a string result
 // in options.encoding.
-func (a *api) pEncoded(op, prop string, extra ...any) js.Func {
+func (a *api) pEncoded(op, prop string, at pEncodedSites, extra ...any) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
 		return a.asyncFn(func() (js.Value, error) {
+			a.at(at.options)
 			o, err := a.getOptions(c.Argument(1), nil)
 			if err != nil {
 				return js.Value{}, err
 			}
+			a.at(at.path)
 			p, err := a.validatedPath(c.Argument(0), prop)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if op == "mkdtemp" {
+				a.at(at.warn)
 				if err := a.templateWarning(p); err != nil {
 					return js.Value{}, err
 				}
@@ -254,7 +317,7 @@ func (a *api) pEncoded(op, prop string, extra ...any) js.Func {
 				return js.Value{}, err
 			}
 			enc = enc.Keep()
-			return a.promised(op, func(res any) (js.Value, error) {
+			return a.promised(op, awaitAt(at.await, c.This), func(res any) (js.Value, error) {
 				s, _ := res.(string)
 				return a.encodeResult(s, enc)
 			}, append([]any{p}, extra...)...)
@@ -265,62 +328,81 @@ func (a *api) pEncoded(op, prop string, extra ...any) js.Func {
 func (a *api) pSymlink(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
 		typ := c.Argument(2)
+		a.at(sPSymlinkType)
 		if err := errors.ValidateOneOf(a.r, typ, "type", a.val("dir"), a.val("file"), a.val("junction"), a.null(), js.Value{}); err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPSymlinkTarget)
 		target, err := a.validatedPath(c.Argument(0), "target")
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPSymlinkPath)
 		p, err := a.path(c.Argument(1))
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("symlink", a.none, target, p, typ)
+		return a.promised("symlink", awaitAt(sPSymlink, c.This), a.none, target, p, typ)
 	})
 }
 
-func (a *api) pStat(op string) js.Func {
+// pStatSites are the calls of stat, lstat or statfs: getValidatedPath (none for statfs, whose
+// binding takes the path as it is), the read of options.bigint, and the await.
+type pStatSites struct{ path, bigint, await fsite }
+
+var (
+	pStatAt   = pStatSites{sPStatPath, sPStatBigint, sPStat}
+	pLstatAt  = pStatSites{sPLstatPath, sPLstatBigint, sPLstat}
+	pStatfsAt = pStatSites{sPStatfsBigint, sPStatfsBigint, sPStatfs}
+)
+
+func (a *api) pStat(op string, at pStatSites) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
 		return a.asyncFn(func() (js.Value, error) {
+			a.at(at.path)
 			p, err := a.path(c.Argument(0))
 			if err != nil {
 				return js.Value{}, err
 			}
+			a.at(at.bigint)
 			big, err := a.bigintOpt(c.Argument(1))
 			if err != nil {
 				return js.Value{}, err
 			}
-			return a.promised(op, func(res any) (js.Value, error) { return a.newStats(res.(statVals), big) }, p, true)
+			return a.promised(op, awaitAt(at.await, c.This), func(res any) (js.Value, error) { return a.newStats(res.(statVals), big) }, p, true)
 		})
 	}
 }
 
 func (a *api) pStatfs(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(pStatfsAt.path)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(pStatfsAt.bigint)
 		big, err := a.bigintOpt(c.Argument(1))
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("statfs", func(res any) (js.Value, error) { return a.newStatFs(res.([]float64), big) }, p)
+		return a.promised("statfs", awaitAt(pStatfsAt.await, c.This), func(res any) (js.Value, error) { return a.newStatFs(res.([]float64), big) }, p)
 	})
 }
 
 func (a *api) pChmod(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
+		a.at(sPChmodPath)
 		p, err := a.path(c.Argument(0))
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPChmodMode)
 		m, err := a.parseFileMode(c.Argument(1), "mode", 0, false)
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("chmod", a.none, p, m)
+		return a.promised("chmod", awaitAt(sPChmod, c.This), a.none, p, m)
 	})
 }
 
@@ -330,64 +412,81 @@ func (a *api) pLchmod(c js.FunctionCall) (js.Value, error) {
 	return a.asyncFn(func() (js.Value, error) {
 		sym, ok := oSymlink()
 		if !ok {
+			a.at(sPLchmodMissing)
 			return js.Value{}, errors.Coded(a.r, "Error", "ERR_METHOD_NOT_IMPLEMENTED", "The lchmod() method is not implemented")
 		}
-		return a.pathOp(c.Argument(0), a.val(os.O_WRONLY|sym), js.Value{}, poChmod, false, c.Argument(1))
+		return a.pathOp(c.Argument(0), a.val(os.O_WRONLY|sym), js.Value{}, poChmod, false, c.This, c.Argument(1))
 	})
 }
 
-func (a *api) pChown(op string) js.Func {
+// pChownSites are the calls of chown or lchown: getValidatedPath, the checks of uid and gid, and
+// the await.
+type pChownSites struct{ path, uid, gid, await fsite }
+
+var (
+	pChownAt  = pChownSites{sPChownPath, sPChownUid, sPChownGid, sPChown}
+	pLchownAt = pChownSites{sPLchownPath, sPLchownUid, sPLchownGid, sPLchown}
+)
+
+func (a *api) pChown(op string, at pChownSites) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
 		return a.asyncFn(func() (js.Value, error) {
+			a.at(at.path)
 			p, err := a.path(c.Argument(0))
 			if err != nil {
 				return js.Value{}, err
 			}
 			for i, name := range []string{"uid", "gid"} {
+				a.at([]fsite{at.uid, at.gid}[i])
 				if err := errors.ValidateIntegerIn(a.r, c.Argument(1+i), name, -1, kMaxUserId); err != nil {
 					return js.Value{}, err
 				}
 			}
-			return a.promised(op, a.none, p, c.Argument(1), c.Argument(2))
+			return a.promised(op, awaitAt(at.await, c.This), a.none, p, c.Argument(1), c.Argument(2))
 		})
 	}
 }
 
-func (a *api) pUtimes(op string) js.Func {
+// pUtimesSites are the calls of utimes or lutimes: getValidatedPath, toUnixTimestamp of atime and
+// of mtime, and the await.
+type pUtimesSites struct{ path, atime, mtime, await fsite }
+
+var (
+	pUtimesAt  = pUtimesSites{sPUtimesPath, sPUtimesAtime, sPUtimesMtime, sPUtimes}
+	pLutimesAt = pUtimesSites{sPLutimesPath, sPLutimesAtime, sPLutimesMtime, sPLutimes}
+)
+
+func (a *api) pUtimes(op string, at pUtimesSites) js.Func {
 	return func(c js.FunctionCall) (js.Value, error) {
 		return a.asyncFn(func() (js.Value, error) {
+			a.at(at.path)
 			p, err := a.path(c.Argument(0))
 			if err != nil {
 				return js.Value{}, err
 			}
-			at, err := a.toUnixTimestamp(c.Argument(1), "time")
+			a.at(at.atime)
+			atime, err := a.toUnixTimestamp(c.Argument(1), "time")
 			if err != nil {
 				return js.Value{}, err
 			}
-			mt, err := a.toUnixTimestamp(c.Argument(2), "time")
+			a.at(at.mtime)
+			mtime, err := a.toUnixTimestamp(c.Argument(2), "time")
 			if err != nil {
 				return js.Value{}, err
 			}
-			return a.promised(op, a.none, p, at, mt)
+			return a.promised(op, awaitAt(at.await, c.This), a.none, p, atime, mtime)
 		})
 	}
 }
 
-// openHandle is open(path, flags, mode)'s body: a promise of a FileHandle.
-func (a *api) openHandle(path, flags, mode js.Value) (js.Value, error) {
-	p, err := a.path(path)
+// openHandle is open(path, flags, mode)'s body, run in its frame with receiver this: a promise of a
+// FileHandle.
+func (a *api) openHandle(path, flags, mode, this js.Value) (js.Value, error) {
+	p, f, m, err := a.openChecks(path, flags, mode)
 	if err != nil {
 		return js.Value{}, err
 	}
-	f, err := a.stringToFlags(flags, "flags")
-	if err != nil {
-		return js.Value{}, err
-	}
-	m, err := a.parseFileMode(mode, "mode", 0o666, true)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return a.promised("open", func(res any) (js.Value, error) {
+	return a.promised("open", awaitAt(sPOpen, this), func(res any) (js.Value, error) {
 		native, err := a.newNativeHandle(res.(int))
 		if err != nil {
 			return js.Value{}, err
@@ -402,6 +501,7 @@ func (a *api) pAppendFile(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPAppendFileCopy)
 		if o, err = a.copyObject(o); err != nil {
 			return js.Value{}, err
 		}
@@ -414,13 +514,17 @@ func (a *api) pAppendFile(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 		}
-		return a.promisesWriteFile(c.Argument(0), c.Argument(1), o)
+		a.at(sPAppendFileWrite)
+		return inV(a, sPWriteFileOptions, js.Value{}, func() (js.Value, error) {
+			return a.promisesWriteFile(js.Value{}, c.Argument(0), c.Argument(1), o)
+		})
 	})
 }
 
-// promisesWriteFile is writeFile(path, data, options)'s body. A path and a view written without a
-// signal are the binding's writeFile.
-func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) {
+// promisesWriteFile is writeFile(path, data, options)'s body, run in its frame with receiver this.
+// A path and a view written without a signal are the binding's writeFile, which fails as node's
+// steps of it do.
+func (a *api) promisesWriteFile(this, path, data, options js.Value) (js.Value, error) {
 	r := a.r
 	o, err := a.getOptions(options, a.options("encoding", "utf8", "mode", 0o666, "flag", "w", "flush", false))
 	if err != nil {
@@ -440,15 +544,18 @@ func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) 
 	if flush.IsNullish() {
 		flush = a.val(false)
 	}
+	a.at(sPWriteFileFlush)
 	if err := errors.ValidateBoolean(r, flush, "options.flush"); err != nil {
 		return js.Value{}, err
 	}
 	if !data.IsArrayBufferView() {
+		a.at(sPWriteFileIterable)
 		iter, err := a.isCustomIterable(data)
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !iter {
+			a.at(sPWriteFileData)
 			if err := a.validateStringAfterView(data, "data"); err != nil {
 				return js.Value{}, err
 			}
@@ -459,6 +566,7 @@ func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) 
 			if !enc.ToBoolean() {
 				enc = a.val("utf8")
 			}
+			a.at(sPWriteFileFrom)
 			b, _, err := a.toBuffer(data, enc)
 			if err != nil {
 				return js.Value{}, err
@@ -472,6 +580,7 @@ func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) 
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sPWriteFileSignal)
 	if err := errors.ValidateAbortSignal(r, signal, "options.signal"); err != nil {
 		return js.Value{}, err
 	}
@@ -483,8 +592,10 @@ func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) 
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPWriteFileHandle)
 		return a.writeFileHandle(path, data, signal, enc)
 	}
+	a.at(sPWriteFileAborted)
 	if err := a.throwIfAborted(signal); err != nil {
 		return js.Value{}, err
 	}
@@ -493,15 +604,8 @@ func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) 
 		return js.Value{}, err
 	}
 	if signal.IsUndefined() && data.IsArrayBufferView() {
-		p, err := a.path(path)
-		if err != nil {
-			return js.Value{}, err
-		}
-		f, err := a.stringToFlags(flag, "flags")
-		if err != nil {
-			return js.Value{}, err
-		}
-		m, err := a.parseFileMode(mode, "mode", 0o666, true)
+		a.at(sPWriteFileOpen)
+		p, f, m, err := a.pOpenArgs(path, flag, mode)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -509,18 +613,62 @@ func (a *api) promisesWriteFile(path, data, options js.Value) (js.Value, error) 
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("writeFile", a.none, p, view, f, m, flush.ToBoolean())
+		// open's failure goes on to what awaits writeFile; the write's and the sync's end at
+		// handleFdClose's and handleFdSync's then
+		chain := []awaited{awaitAt(sPOpen, js.Value{}), awaitAt(sPWriteFile, this), awaitAt(sPWriteView, js.Value{}),
+			a.lastAwait(sPWFHViewWrote), awaitAt(sPFsync, js.Value{}), a.lastAwait(sPFsCall)}
+		return a.promisedVia("writeFile", chain, func(chain []awaited, werr error) []awaited {
+			switch {
+			case failedIn(werr, "open"):
+				return chain[:2]
+			case failedIn(werr, "write"):
+				return chain[2:4]
+			case failedIn(werr, "fsync"):
+				return chain[4:]
+			}
+			return nil
+		}, a.none, p, view, f, m, flush.ToBoolean())
 	}
 	enc, err := o.Get("encoding")
 	if err != nil {
 		return js.Value{}, err
 	}
-	return a.pathOp(path, flag, mode, poWrite, flush.ToBoolean(), data, signal, enc)
+	return a.pathOp(path, flag, mode, poWrite, flush.ToBoolean(), this, data, signal, enc)
 }
 
-// promisesReadFile is readFile(path, options)'s body. A path read without a signal is the binding's
-// readFile.
-func (a *api) promisesReadFile(path, options js.Value) (js.Value, error) {
+// pOpenArgs are the checks of fs/promises' open(path, flags, mode) called with no receiver, in its
+// frame.
+func (a *api) pOpenArgs(path, flags, mode js.Value) (p string, f, m int, err error) {
+	err = a.in(sPOpenPath, js.Value{}, func() (err error) {
+		p, f, m, err = a.openChecks(path, flags, mode)
+		return err
+	})
+	return p, f, m, err
+}
+
+// openChecks are open(path, flags, mode)'s checks, in its frame: the path, the flags and the mode.
+func (a *api) openChecks(path, flags, mode js.Value) (string, int, int, error) {
+	a.at(sPOpenPath)
+	p, err := a.path(path)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	a.at(sPOpenFlags)
+	f, err := a.stringToFlags(flags, "flags")
+	if err != nil {
+		return "", 0, 0, err
+	}
+	a.at(sPOpenMode)
+	m, err := a.parseFileMode(mode, "mode", 0o666, true)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	return p, f, m, nil
+}
+
+// promisesReadFile is readFile(path, options)'s body, run in its frame with receiver this. A path
+// read without a signal is the binding's readFile, which fails as node's steps of it do.
+func (a *api) promisesReadFile(this, path, options js.Value) (js.Value, error) {
 	o, err := a.getOptions(options, a.options("flag", "r"))
 	if err != nil {
 		return js.Value{}, err
@@ -536,12 +684,14 @@ func (a *api) promisesReadFile(path, options js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		a.at(sPReadFileHandle)
 		return a.readFileHandle(path, o)
 	}
 	signal, err := o.Get("signal")
 	if err != nil {
 		return js.Value{}, err
 	}
+	a.at(sPReadFileAborted)
 	if err := a.throwIfAborted(signal); err != nil {
 		return js.Value{}, err
 	}
@@ -556,18 +706,29 @@ func (a *api) promisesReadFile(path, options js.Value) (js.Value, error) {
 		}
 	}
 	if !whole {
-		return a.pathOp(path, flag, a.val(0o666), poRead, false, o)
+		return a.pathOp(path, flag, a.val(0o666), poRead, false, this, o)
 	}
-	p, err := a.path(path)
-	if err != nil {
-		return js.Value{}, err
-	}
-	f, err := a.stringToFlags(flag, "flags")
+	a.at(sPReadFileOpen)
+	p, f, _, err := a.pOpenArgs(path, flag, a.val(0o666))
 	if err != nil {
 		return js.Value{}, err
 	}
 	enc = enc.Keep()
-	return a.promised("readFile", func(res any) (js.Value, error) {
+	// open's failure goes on to what awaits readFile; readFileHandle's ends at handleFdClose's then
+	chain := []awaited{awaitAt(sPOpen, js.Value{}), awaitAt(sPReadFile, this), throwAt(sPRFHTooLarge, js.Value{}),
+		a.lastAwait(sPRFHRead)}
+	return a.promisedVia("readFile", chain, func(chain []awaited, werr error) []awaited {
+		var ce *codedError
+		switch {
+		case failedIn(werr, "open"):
+			return chain[:2]
+		case stderrors.As(werr, &ce):
+			return chain[2:3]
+		case failedIn(werr, "read"):
+			return chain[3:]
+		}
+		return nil
+	}, func(res any) (js.Value, error) {
 		buf, err := a.b.toJS(res)
 		if err != nil || !enc.ToBoolean() {
 			return buf, err
@@ -637,6 +798,26 @@ func (a *api) installMachines() error {
 		*f.dst = v.Keep()
 	}
 	s.bufferCtor = s.bufferCtor.Keep()
+	if s.handleErrorFromBinding, err = r.NewScopedFunction("handleErrorFromBinding", func(c js.FunctionCall) (js.Value, error) {
+		e := c.Argument(0)
+		if err := a.recapture(e); err != nil {
+			return js.Value{}, err
+		}
+		return js.Value{}, r.Throw(e)
+	}); err != nil {
+		return err
+	}
+	s.handleErrorFromBinding = s.handleErrorFromBinding.Keep()
+	if s.rejectWith, err = r.NewScopedMethod("", 2, func(c js.FunctionCall) (js.Value, error) {
+		return js.Value{}, r.RejectPromise(c.Argument(0), c.Argument(1))
+	}); err != nil {
+		return err
+	}
+	s.rejectWith = s.rejectWith.Keep()
+	if s.unawaited, err = r.NewPendingPromise(); err != nil {
+		return err
+	}
+	s.unawaited = s.unawaited.Keep()
 	return nil
 }
 
@@ -648,10 +829,11 @@ const (
 	poWrite
 )
 
-// A path machine's fields: the handle, the body and its arguments, the handle's close as
-// handleFdClose got it, and the body's completion.
+// A path machine's fields: the handle, the receiver of the function it stands for, the body and
+// its arguments, the handle's close as handleFdClose got it, and the body's completion.
 const (
 	poHandle = agen.MFields + iota
+	poThis
 	poBody
 	poArg0
 	poArg1
@@ -671,9 +853,21 @@ const (
 	poClosed
 )
 
-// pathOp is `const fd = await open(path, flags, mode)` and then handleFdClose of the body's
-// promise on fd (handleFdSync's of it when flush).
-func (a *api) pathOp(path, flags, mode js.Value, body int, flush bool, args ...js.Value) (js.Value, error) {
+// pathOpSites are where the function a path machine stands for calls open, awaits it, and calls its
+// body on the handle.
+type pathOpSites struct{ open, await, body fsite }
+
+var pathOpAt = [...]pathOpSites{
+	poTruncate: {sPTruncateOpen, sPTruncate, sPTruncateBody},
+	poChmod:    {sPLchmodOpen, sPLchmod, sPLchmodBody},
+	poRead:     {sPReadFileOpen, sPReadFile, sPReadFileBody},
+	poWrite:    {sPWriteFileOpen, sPWriteFile, sPWriteFileBody},
+}
+
+// pathOp is `const fd = await open(path, flags, mode)` of the function called with this that body
+// stands for, in its frame, and then handleFdClose of the body's promise on fd (handleFdSync's of it
+// when flush).
+func (a *api) pathOp(path, flags, mode js.Value, body int, flush bool, this js.Value, args ...js.Value) (js.Value, error) {
 	m := a.fh.m
 	st, err := m.Async(a.fh.kPathOp, poFields)
 	if err != nil {
@@ -690,13 +884,20 @@ func (a *api) pathOp(path, flags, mode js.Value, body int, flush bool, args ...j
 	if err := st.SetInternalField(poFlush, a.r.Bool(flush)); err != nil {
 		return js.Value{}, err
 	}
-	open, err := a.openHandle(path, flags, mode)
+	if err := st.SetInternalField(poThis, this); err != nil {
+		return js.Value{}, err
+	}
+	at := pathOpAt[body]
+	a.at(at.open)
+	open, err := inV(a, sPOpenPath, js.Value{}, func() (js.Value, error) {
+		return a.openHandle(path, flags, mode, js.Value{})
+	})
 	if err != nil {
 		if open, err = a.rejected(err); err != nil {
 			return js.Value{}, err
 		}
 	}
-	return agen.Field(st, agen.MPromise), m.Await(st, open, poOpened)
+	return agen.Field(st, agen.MPromise), m.AwaitAt(st, open, poOpened, a.site(at.await), this)
 }
 
 func (a *api) pathOpBody(st, h js.Value) (js.Value, error) {
@@ -722,7 +923,9 @@ func (a *api) pathOpStep(st js.Value, phase int, ok bool, v js.Value) error {
 		if err := st.SetInternalField(poHandle, v); err != nil {
 			return err
 		}
-		p, err := a.pathOpBody(st, v)
+		p, err := inV(a, pathOpAt[agen.IntField(st, poBody)].body, agen.Field(st, poThis), func() (js.Value, error) {
+			return a.pathOpBody(st, v)
+		})
 		if err != nil {
 			if p, err = a.rejected(err); err != nil {
 				return err
@@ -735,7 +938,7 @@ func (a *api) pathOpStep(st js.Value, phase int, ok bool, v js.Value) error {
 		if err := st.SetInternalField(poClose, closeFn); err != nil {
 			return err
 		}
-		return m.Await(st, p, poDone)
+		return m.AwaitAt(st, p, poDone, js.FrameSite{}, js.Value{})
 	case poDone:
 		if ok && agen.Field(st, poFlush).ToBoolean() {
 			if err := st.SetInternalField(poValue, v); err != nil {
@@ -807,7 +1010,7 @@ const (
 	rfRead
 )
 
-// readFileHandle is node's readFileHandle(filehandle, options).
+// readFileHandle is node's readFileHandle(filehandle, options), each step in its frame.
 func (a *api) readFileHandle(h, options js.Value) (js.Value, error) {
 	m := a.fh.m
 	st, err := m.Async(a.fh.kReadFH, rfFields)
@@ -815,10 +1018,20 @@ func (a *api) readFileHandle(h, options js.Value) (js.Value, error) {
 		return js.Value{}, err
 	}
 	p := agen.Field(st, agen.MPromise)
-	if err := a.readFHStart(st, h, options); err != nil {
+	if err := a.in(sPRFHSignal, js.Value{}, func() error { return a.readFHStart(st, h, options) }); err != nil {
 		return p, m.EndErr(st, err)
 	}
 	return p, nil
+}
+
+// readFHAwait is readFileHandle's await at s of the binding's promise of op on the handle's fd.
+func (a *api) readFHAwait(st js.Value, op string, s fsite, phase int, pick func(res any) (js.Value, error), args ...any) error {
+	at := awaited{site: s, promise: agen.Field(st, agen.MPromise)}
+	p, err := a.promised(op, at, pick, args...)
+	if err != nil {
+		return err
+	}
+	return a.fh.m.AwaitAt(st, p, phase, a.site(s), js.Value{})
 }
 
 func (a *api) readFHStart(st, h, options js.Value) error {
@@ -826,6 +1039,7 @@ func (a *api) readFHStart(st, h, options js.Value) error {
 	if err != nil {
 		return err
 	}
+	a.at(sPRFHEncoding)
 	enc, err := a.opt(options, "encoding")
 	if err != nil {
 		return err
@@ -840,6 +1054,7 @@ func (a *api) readFHStart(st, h, options js.Value) error {
 		}
 	}
 	if enc.ToBoolean() {
+		a.at(sPRFHDecoder)
 		dec, err := a.stringDecoder(enc)
 		if err != nil {
 			return err
@@ -848,9 +1063,11 @@ func (a *api) readFHStart(st, h, options js.Value) error {
 			return err
 		}
 	}
+	a.at(sPRFHAborted)
 	if err := a.throwIfAborted(signal); err != nil {
 		return err
 	}
+	a.at(sPRFHStat)
 	fdv, err := h.Get("fd")
 	if err != nil {
 		return err
@@ -859,17 +1076,13 @@ func (a *api) readFHStart(st, h, options js.Value) error {
 	if err != nil {
 		return err
 	}
-	p, err := a.promised("fstat", func(res any) (js.Value, error) {
+	return a.readFHAwait(st, "fstat", sPRFHStat, rfStat, func(res any) (js.Value, error) {
 		f := res.(statVals)
 		if uint32(f[1])&0o170000 != 0o100000 {
 			return a.val(0), nil
 		}
 		return a.val(f.num(8)), nil
 	}, fd)
-	if err != nil {
-		return err
-	}
-	return a.fh.m.Await(st, p, rfStat)
 }
 
 func (a *api) stringDecoder(enc js.Value) (js.Value, error) {
@@ -894,9 +1107,9 @@ func (a *api) readFHStep(st js.Value, phase int, ok bool, v js.Value) error {
 	}
 	var err error
 	if phase == rfStat {
-		err = a.readFHStat(st, v)
+		err = a.in(sPRFHStatAborted, js.Value{}, func() error { return a.readFHStat(st, v) })
 	} else {
-		err = a.readFHRead(st, v)
+		err = a.in(sPRFHRead, js.Value{}, func() error { return a.readFHRead(st, v) })
 	}
 	if err != nil {
 		return m.EndErr(st, err)
@@ -931,12 +1144,14 @@ func (a *api) readFHStat(st, sizeV js.Value) error {
 		length = kReadFileUnknownBufferLength
 	}
 	if size > kIoMaxLength {
+		a.at(sPRFHTooLarge)
 		e, err := a.errValue(fileTooLarge(int64(size)))
 		if err != nil {
 			return err
 		}
 		return a.r.Throw(e)
 	}
+	a.at(sPRFHAlloc)
 	buf, err := buffer.AllocUnsafeSlow(a.r, a.val(length))
 	if err != nil {
 		return err
@@ -954,6 +1169,7 @@ func (a *api) readFHStat(st, sizeV js.Value) error {
 }
 
 func (a *api) readFHNext(st js.Value) error {
+	a.at(sPRFHNextAborted)
 	if err := a.throwIfAborted(agen.Field(st, rfSignal)); err != nil {
 		return err
 	}
@@ -964,6 +1180,7 @@ func (a *api) readFHNext(st js.Value) error {
 			return err
 		}
 	}
+	a.at(sPRFHRead)
 	fdv, err := agen.Field(st, rfHandle).Get("fd")
 	if err != nil {
 		return err
@@ -972,11 +1189,7 @@ func (a *api) readFHNext(st js.Value) error {
 	if err != nil {
 		return err
 	}
-	p, err := a.promised("read", a.count, fd, agen.Field(st, rfBuffer), numField(st, rfOffset), length, -1)
-	if err != nil {
-		return err
-	}
-	return a.fh.m.Await(st, p, rfRead)
+	return a.readFHAwait(st, "read", sPRFHRead, rfRead, a.count, fd, agen.Field(st, rfBuffer), numField(st, rfOffset), length, -1)
 }
 
 func (a *api) push(arr, v js.Value) error {
@@ -1005,6 +1218,7 @@ func (a *api) readFHRead(st, nV js.Value) error {
 			check = total
 		}
 		if check != bufLen {
+			a.at(sPRFHLast)
 			if buf, err = a.invoke(buf, "subarray", a.val(0), a.val(check)); err != nil {
 				return err
 			}
@@ -1014,6 +1228,7 @@ func (a *api) readFHRead(st, nV js.Value) error {
 				if err := a.push(parts, buf); err != nil {
 					return err
 				}
+				a.at(sPRFHConcat)
 				all, err := a.fh.bufferConcat.Call(a.fh.bufferCtor, parts, a.val(total))
 				if err != nil {
 					return err
@@ -1023,12 +1238,14 @@ func (a *api) readFHRead(st, nV js.Value) error {
 			return m.End(st, agen.Normal(buf))
 		}
 		if single {
+			a.at(sPRFHToString)
 			s, err := a.invoke(buf, "toString", enc)
 			if err != nil {
 				return err
 			}
 			return m.End(st, agen.Normal(s))
 		}
+		a.at(sPRFHEnd)
 		s, err := a.invoke(agen.Field(st, rfDecoder), "end", buf)
 		if err != nil {
 			return err
@@ -1044,12 +1261,14 @@ func (a *api) readFHRead(st, nV js.Value) error {
 	}
 	read := buf
 	if n != bufLen {
+		a.at(sPRFHPart)
 		if read, err = a.invoke(buf, "subarray", a.val(0), a.val(n)); err != nil {
 			return err
 		}
 	}
 	switch {
 	case enc.ToBoolean():
+		a.at(sPRFHDecode)
 		s, err := a.invoke(agen.Field(st, rfDecoder), "write", read)
 		if err != nil {
 			return err
@@ -1065,6 +1284,7 @@ func (a *api) readFHRead(st, nV js.Value) error {
 		if err := a.push(parts, read); err != nil {
 			return err
 		}
+		a.at(sPRFHChunkAlloc)
 		next, err := buffer.AllocUnsafeSlow(a.r, a.val(kReadFileUnknownBufferLength))
 		if err != nil {
 			return err
@@ -1100,7 +1320,8 @@ const (
 	wfClosed
 )
 
-// writeFileHandle is node's writeFileHandle(filehandle, data, signal, encoding).
+// writeFileHandle is node's writeFileHandle(filehandle, data, signal, encoding), each step in its
+// frame.
 func (a *api) writeFileHandle(h, data, signal, encoding js.Value) (js.Value, error) {
 	m := a.fh.m
 	st, err := m.Async(a.fh.kWriteFH, wfFields)
@@ -1113,10 +1334,19 @@ func (a *api) writeFileHandle(h, data, signal, encoding js.Value) (js.Value, err
 			return js.Value{}, err
 		}
 	}
-	if err := a.writeFHStart(st, data); err != nil {
+	if err := a.in(sPWFHAborted, js.Value{}, func() error { return a.writeFHStart(st, data) }); err != nil {
 		return p, m.EndErr(st, err)
 	}
 	return p, nil
+}
+
+// writeFHNext is the for await's next chunk, awaited where node's for await awaits it.
+func (a *api) writeFHNext(st js.Value) error {
+	a.at(sPWFHNext)
+	if err := a.r.AsyncFrame(st, a.site(sPWFHNext), js.Value{}, agen.Field(st, agen.MPromise)); err != nil {
+		return err
+	}
+	return a.fh.m.IterNext(st, wfIter, js.Value{}, false, wfNext)
 }
 
 func (a *api) writeFHStart(st, data js.Value) error {
@@ -1124,15 +1354,17 @@ func (a *api) writeFHStart(st, data js.Value) error {
 	if err := a.throwIfAborted(agen.Field(st, wfSignal)); err != nil {
 		return err
 	}
+	a.at(sPWFHIterable)
 	iter, err := a.isCustomIterable(data)
 	if err != nil {
 		return err
 	}
 	if iter {
+		a.at(sPWFHNext)
 		if err := m.GetAsyncIterator(st, wfIter, data, false); err != nil {
 			return err
 		}
-		return m.IterNext(st, wfIter, js.Value{}, false, wfNext)
+		return a.writeFHNext(st)
 	}
 	n, err := a.byteLengthOpt(data)
 	if err != nil {
@@ -1149,10 +1381,12 @@ func (a *api) writeFHStart(st, data js.Value) error {
 
 // writeFHView is the view loop's write of up to kWriteFileMaxChunkSize bytes.
 func (a *api) writeFHView(st js.Value) error {
+	a.at(sPWFHViewAborted)
 	if err := a.throwIfAborted(agen.Field(st, wfSignal)); err != nil {
 		return err
 	}
 	remaining := numField(st, wfRemaining)
+	a.at(sPWFHViewWrite)
 	p, err := a.hWrite(agen.Field(st, wfHandle), []js.Value{agen.Field(st, wfData), agen.Field(st, wfOffset),
 		a.val(math.Min(kWriteFileMaxChunkSize, remaining))})
 	if err != nil {
@@ -1160,7 +1394,14 @@ func (a *api) writeFHView(st js.Value) error {
 			return err
 		}
 	}
-	return a.fh.m.Await(st, p, wfViewWrote)
+	return a.fh.m.AwaitAt(st, p, wfViewWrote, a.site(sPWFHViewWrote), js.Value{})
+}
+
+// writeFHResumed is where writeFileHandle resumes at phase.
+var writeFHResumed = [...]fsite{wfNext: sPWFHNext, wfWrote: sPWFHChunkWrote, wfViewWrote: sPWFHViewWrote, wfClosed: sPWFHNext}
+
+func (a *api) writeFHStep(st js.Value, phase int, ok bool, v js.Value) error {
+	return a.in(writeFHResumed[phase], js.Value{}, func() error { return a.writeFHResume(st, phase, ok, v) })
 }
 
 // bytesWritten is a write's { bytesWritten }.
@@ -1172,7 +1413,7 @@ func bytesWritten(res js.Value) (float64, error) {
 	return v.ToNumber()
 }
 
-func (a *api) writeFHStep(st js.Value, phase int, ok bool, v js.Value) error {
+func (a *api) writeFHResume(st js.Value, phase int, ok bool, v js.Value) error {
 	m := a.fh.m
 	var next bool
 	var err error
@@ -1224,7 +1465,7 @@ func (a *api) writeFHStep(st js.Value, phase int, ok bool, v js.Value) error {
 	if !next {
 		return nil
 	}
-	if err := m.IterNext(st, wfIter, js.Value{}, false, wfNext); err != nil {
+	if err := a.writeFHNext(st); err != nil {
 		return m.EndErr(st, err)
 	}
 	return nil
@@ -1233,6 +1474,7 @@ func (a *api) writeFHStep(st js.Value, phase int, ok bool, v js.Value) error {
 // writeFHChunk is the for await's body for chunk buf, up to its first write; next when there is
 // nothing to write.
 func (a *api) writeFHChunk(st, buf js.Value) (bool, error) {
+	a.at(sPWFHChunkAborted)
 	if err := a.throwIfAborted(agen.Field(st, wfSignal)); err != nil {
 		return false, err
 	}
@@ -1242,6 +1484,7 @@ func (a *api) writeFHChunk(st, buf js.Value) (bool, error) {
 		if !enc.ToBoolean() {
 			enc = a.val("utf8")
 		}
+		a.at(sPWFHFrom)
 		var err error
 		if toWrite, err = a.fh.bufferFrom.Call(a.fh.bufferCtor, buf, enc); err != nil {
 			return false, err
@@ -1272,6 +1515,7 @@ func (a *api) writeFHChunkWrite(st js.Value) (bool, error) {
 		return false, err
 	}
 	total, _ := bl.ToNumber()
+	a.at(sPWFHChunkWrite)
 	p, err := a.hWrite(agen.Field(st, wfHandle), []js.Value{toWrite, a.val(total - remaining),
 		a.val(math.Min(kWriteFileMaxChunkSize, remaining))})
 	if err != nil {
@@ -1279,7 +1523,7 @@ func (a *api) writeFHChunkWrite(st js.Value) (bool, error) {
 			return false, err
 		}
 	}
-	return false, a.fh.m.Await(st, p, wfWrote)
+	return false, a.fh.m.AwaitAt(st, p, wfWrote, a.site(sPWFHChunkWrote), js.Value{})
 }
 
 func (a *api) writeFHWrote(st, res js.Value) (bool, error) {
@@ -1290,6 +1534,7 @@ func (a *api) writeFHWrote(st, res js.Value) (bool, error) {
 	if err := st.SetInternalFieldNumber(wfRemaining, numField(st, wfRemaining)-n); err != nil {
 		return false, err
 	}
+	a.at(sPWFHWroteAborted)
 	if err := a.throwIfAborted(agen.Field(st, wfSignal)); err != nil {
 		return false, err
 	}

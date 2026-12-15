@@ -205,6 +205,25 @@ func TestCp(t *testing.T) { check(t, "testdata/cp.js") }
 // shape; the constants' keys; the stream accessors; the exported classes' prototypes.
 func TestExportsShape(t *testing.T) { check(t, "testdata/exports_shape.js") }
 
+// The node frames of the errors the sync, callback and promise functions throw or pass on, of a
+// callback and of a stream's events.
+func TestFrames(t *testing.T) { check(t, "testdata/frames.js") }
+
+// The node frames of what every sync function throws, from its checks, its binding's or one of the
+// calls a compound function makes; and of what the callback functions throw at once or pass at
+// once to their callback.
+func TestFramesSync(t *testing.T) { check(t, "testdata/frames_sync.js") }
+
+// The node frames each callback function's callback runs under, on success and on failure, and the
+// frames of the error it gets.
+func TestFramesCallback(t *testing.T) { check(t, "testdata/frames_callback.js") }
+
+// The node frames, sync and async, of what fs/promises' functions and FileHandle's methods reject
+// with: their checks, their binding's failures, and the steps of readFile and writeFile.
+func TestFramesPromises(t *testing.T) { check(t, "testdata/frames_promises.js") }
+
+func TestFramesStreams(t *testing.T) { check(t, "testdata/frames_streams.js") }
+
 // glob, globSync and promises.glob: patterns, exclude patterns and functions, withFileTypes,
 // symbolic links, cwd, node's own throws, and the generator protocol.
 func TestGlob(t *testing.T) { check(t, "testdata/glob.js") }
