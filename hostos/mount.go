@@ -141,6 +141,15 @@ func (m *mountFS) OpenFile(name string, flag int, perm fs.FileMode) (File, error
 	return &mountFile{m: m, name: name, rel: r, f: f}, nil
 }
 
+// OpenUV opens a file of the mount as OpenFile; a host file as libuv does.
+func (m *mountFS) OpenUV(name string, flag int, perm fs.FileMode) (File, error) {
+	if _, in := m.rel(name); !in {
+		f, err := OpenUV(m.base, name, flag, perm)
+		return f, m.hostErr(name, err)
+	}
+	return m.OpenFile(name, flag, perm)
+}
+
 // OpenCRT opens a file of the mount for reading only, as OpenFile; a host file as the host's C
 // runtime does.
 func (m *mountFS) OpenCRT(name string, oflag, pmode int) (File, error) {
