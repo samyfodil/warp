@@ -96,11 +96,16 @@ func (b *binding) readAllFD(fd int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return readAllFile(d.File)
+}
+
+// readAllFile reads f to its end: in one read of its size when it is a regular file.
+func readAllFile(f hostos.File) ([]byte, error) {
 	var size int64
-	if fi, err := d.File.Stat(); err == nil && fi.Mode().IsRegular() {
+	if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
 		size = fi.Size()
 	}
-	return readAll(d.File.Read, size)
+	return readAll(f.Read, size)
 }
 
 // statPath is stat (lstat false) or lstat of path: the host's statx where it has one (libuv's stat

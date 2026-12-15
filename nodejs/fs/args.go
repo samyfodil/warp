@@ -10,6 +10,7 @@ import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/buffer"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/internal/builtin"
 )
 
 // Argument handling: node's lib/internal/fs/utils.js.
@@ -129,23 +130,52 @@ func (a *api) validatedFd(v js.Value, prop string) (int, error) {
 
 func (a *api) fd(v js.Value) (int, error) { return a.validatedFd(v, "fd") }
 
-// isFd is (path >>> 0) === path.
-func isFd(v js.Value) bool {
-	if !v.IsNumber() {
-		return false
+// isFd is fs's isFd, validators' isInt32: v === (v | 0). The | converts v as JavaScript's does, so
+// a Symbol throws, a BigInt does not mix with the 0, and an object's valueOf runs.
+func (a *api) isFd(v js.Value) (bool, error) {
+	if v.IsNumber() {
+		f, _ := v.ToNumber()
+		i, _ := v.ToInt32()
+		return f == float64(i), nil
 	}
-	f, _ := v.ToNumber()
-	return f >= 0 && f <= math.MaxUint32 && f == math.Trunc(f)
+	n, err := a.r.ToNumeric(v)
+	if err != nil {
+		return false, err
+	}
+	if n.IsBigInt() {
+		return false, a.r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
+	}
+	return false, nil
 }
 
 // target is a path or, for a number that is a descriptor, the validated fd, as readFile and
 // writeFile take either.
 func (a *api) target(v js.Value, prop string) (pathOrFd, error) {
-	if isFd(v) {
+	fd, err := a.isFd(v)
+	if err != nil {
+		return pathOrFd{}, err
+	}
+	if fd {
 		fd, err := a.fd(v)
 		return pathOrFd{fd: fd, isFd: true}, err
 	}
 	p, err := a.validatedPath(v, prop)
+	return pathOrFd{path: p}, err
+}
+
+// int32Target is the path or fd of node's C++ fast paths for UTF-8, readFileUtf8 and writeFileUtf8:
+// an int32 is an fd as it stands (the read or write fails for one that is not open), anything else
+// a validated path.
+func (a *api) int32Target(v js.Value) (pathOrFd, error) {
+	fd, err := a.isFd(v)
+	if err != nil {
+		return pathOrFd{}, err
+	}
+	if fd {
+		i, _ := v.ToInt32()
+		return pathOrFd{fd: int(i), isFd: true}, nil
+	}
+	p, err := a.validatedPath(v, "path")
 	return pathOrFd{path: p}, err
 }
 
@@ -169,11 +199,15 @@ func init() {
 	}
 }
 
-// stringToFlags is node's stringToFlags(flags, name).
+// stringToFlags is node's stringToFlags(flags, name): name is a number's, which validateInt32
+// checks; a string that is no flag is always 'flags' in the error.
 func (a *api) stringToFlags(v js.Value, name string) (int, error) {
 	if v.IsNumber() {
-		n, err := v.ToInteger()
-		return int(n), err
+		if err := errors.ValidateInt32(a.r, v, name, math.MinInt32, math.MaxInt32); err != nil {
+			return 0, err
+		}
+		n, _ := v.ToInt32()
+		return int(n), nil
 	}
 	if v.IsNullish() {
 		return flagStrings["r"], nil
@@ -183,7 +217,7 @@ func (a *api) stringToFlags(v js.Value, name string) (int, error) {
 			return f, nil
 		}
 	}
-	return 0, errors.ArgValue(a.r, name, v, "is invalid")
+	return 0, errors.ArgValue(a.r, "flags", v, "is invalid")
 }
 
 func isOctal(s string) bool {
@@ -274,42 +308,84 @@ func (a *api) getOptions(options js.Value, def func() (js.Value, error)) (js.Val
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !signal.IsUndefined() {
-		aborted, err := a.opt(signal, "aborted")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if aborted.ToBoolean() {
-			reason, err := signal.Get("reason")
-			if err != nil {
-				return js.Value{}, err
-			}
-			return js.Value{}, a.abortError(reason)
-		}
+	if err := errors.ValidateAbortSignal(a.r, signal, "options.signal"); err != nil {
+		return js.Value{}, err
 	}
 	return options, nil
 }
 
-// abortError throws node's AbortError('The operation was aborted', { cause }).
-func (a *api) abortError(cause js.Value) error {
+// internalErrors is require('internal/errors')[name].
+func (a *api) internalErrors(name string) (js.Value, error) {
+	m, err := builtin.Require(a.r, "internal/errors")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return m.Get(name)
+}
+
+// aborted is signal?.aborted, as a boolean.
+func (a *api) aborted(signal js.Value) (bool, error) {
+	v, err := a.opt(signal, "aborted")
+	return v.ToBoolean(), err
+}
+
+// abortError is new AbortError(undefined, { cause: signal.reason }).
+func (a *api) abortError(signal js.Value) (js.Value, error) {
+	reason, err := signal.Get("reason")
+	if err != nil {
+		return js.Value{}, err
+	}
 	opts, err := a.r.NewObject()
 	if err != nil {
-		return err
+		return js.Value{}, err
 	}
-	if err := opts.Set("cause", cause); err != nil {
-		return err
+	if err := opts.Set("cause", reason); err != nil {
+		return js.Value{}, err
 	}
-	e, err := a.r.NewErrorWithOptions("Error", "The operation was aborted", opts)
+	ctor, err := a.internalErrors("AbortError")
 	if err != nil {
+		return js.Value{}, err
+	}
+	return a.r.New(ctor, js.Value{}, opts)
+}
+
+// checkAborted is fs's checkAborted(signal, callback): when signal is aborted, callback gets an
+// AbortError, at once, and checkAborted says so.
+func (a *api) checkAborted(signal, cb js.Value) (bool, error) {
+	if ab, err := a.aborted(signal); err != nil || !ab {
+		return false, err
+	}
+	e, err := a.abortError(signal)
+	if err != nil {
+		return true, err
+	}
+	return true, call(cb, e)
+}
+
+// throwIfAborted is fs/promises' checkAborted(signal): when signal is aborted, it throws the
+// AbortError.
+func (a *api) throwIfAborted(signal js.Value) error {
+	if ab, err := a.aborted(signal); err != nil || !ab {
 		return err
 	}
-	if err := e.Set("code", "ABORT_ERR"); err != nil {
-		return err
-	}
-	if err := e.Set("name", "AbortError"); err != nil {
+	e, err := a.abortError(signal)
+	if err != nil {
 		return err
 	}
 	return a.r.Throw(e)
+}
+
+// aggregateTwoErrors is internal/errors' aggregateTwoErrors(inner, outer): the one that is there,
+// or both in outer's AggregateError.
+func (a *api) aggregateTwoErrors(inner, outer js.Value) (js.Value, error) {
+	if !inner.ToBoolean() || !outer.ToBoolean() {
+		return or(inner, outer), nil
+	}
+	f, err := a.internalErrors("aggregateTwoErrors")
+	if err != nil {
+		return js.Value{}, err
+	}
+	return f.Call(js.Value{}, inner, outer)
 }
 
 // spread is { ...srcs[0], ...srcs[1], ... }.
@@ -515,6 +591,15 @@ func (a *api) dateCtor() (js.Value, error) {
 		return js.Value{}, err
 	}
 	return g.Get("Date")
+}
+
+// isUTF8Name is `encoding === 'utf8' || encoding === 'utf-8'`, the test of node's UTF-8 fast paths.
+func isUTF8Name(enc js.Value) bool {
+	if !enc.IsString() {
+		return false
+	}
+	s := enc.String()
+	return s == "utf8" || s == "utf-8"
 }
 
 func isUTF8(enc js.Value) bool {

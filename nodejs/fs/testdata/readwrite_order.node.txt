@@ -1,0 +1,73 @@
+readFileSync bad path, bad flag: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+readFileSync utf8 bad path, bad flag: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+readFileSync bad flag: TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+readFileSync flag 1.5: RangeError ERR_OUT_OF_RANGE: The value of "flags" is out of range. It must be an integer. Received 1.5
+readFileSync utf8 flag 2**31: RangeError ERR_OUT_OF_RANGE: The value of "flags" is out of range. It must be >= -2147483648 && <= 2147483647. Received 2147483648
+readFileSync flag O_RDONLY: "hello"
+readFileSync fd, bad flag: "hello"
+readFileSync utf8 fd, bad flag: TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+readFileSync bad fd: Error EBADF fstat: EBADF: bad file descriptor, fstat
+readFileSync utf8 bad fd: Error EBADF read: EBADF: bad file descriptor, read
+readFileSync aborted: "5"
+readFileSync signal 1: TypeError ERR_INVALID_ARG_TYPE: The "options.signal" property must be an instance of AbortSignal. Received type number (1)
+readFileSync signal null: TypeError ERR_INVALID_ARG_TYPE: The "options.signal" property must be an instance of AbortSignal. Received null
+readFileSync signal {aborted}: "5"
+writeFileSync bad path, bad flag, bad mode: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+writeFileSync bad flag, bad mode: TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+writeFileSync buffer bad flag, bad mode: TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+writeFileSync buffer bad path, bad flag: TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+writeFileSync -1, bad flag: RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+writeFileSync buffer -1, bad flag: RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+writeFileSync latin1 -1: RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+writeFileSync bad fd: Error EBADF write: EBADF: bad file descriptor, write
+writeFileSync buffer bad fd: Error EBADF write: EBADF: bad file descriptor, write
+writeFileSync bad data, bad path: TypeError ERR_INVALID_ARG_TYPE: The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (1)
+writeFileSync flush yes, bad flag: TypeError ERR_INVALID_ARG_TYPE: The "options.flush" property must be of type boolean. Received type string ('yes')
+writeFileSync aborted: ok
+writeFileSync flush: ok
+writeFileSync buffer flush: ok
+writeFileSync flush null: ok
+read back: "flushed3"
+writeFileSync buffer fd, bad flag, bad mode: ok
+appendFileSync fd, bad flag: ok
+read back: "flush<fd><append>"
+readFile bad path, bad flag: throws TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+readFile bad flag: throws TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+readFile: ok "flush<fd><append>"
+readFile aborted: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+readFile aborted, bad flag: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+readFile aborted, bad path: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+readFile signal 1: throws TypeError ERR_INVALID_ARG_TYPE: The "options.signal" property must be an instance of AbortSignal. Received type number (1)
+readFile signal {aborted}: AbortError ABORT_ERR: The operation was aborted (at once)
+readFile abort after: AbortError ABORT_ERR: The operation was aborted (cause AbortError: This operation was aborted)
+readFile missing, abort after: Error ENOENT open: ENOENT: no such file or directory, open '<tmp>/none'
+readFile flag 1.5: throws RangeError ERR_OUT_OF_RANGE: The value of "options.flag" is out of range. It must be an integer. Received 1.5
+readFile fd under a signal: ok "flush<fd><append>"
+readFile fd at its end: ok ""
+readFile fd, bad flag: ok "flush<fd><append>"
+writeFile bad path, bad flag, bad mode: throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+writeFile bad flag, bad mode: throws TypeError ERR_INVALID_ARG_VALUE: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'bad'
+writeFile bad flag: throws TypeError ERR_INVALID_ARG_VALUE: The argument 'flags' is invalid. Received 'bogus'
+writeFile bad data, bad path: throws TypeError ERR_INVALID_ARG_TYPE: The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (1)
+writeFile flush yes, bad data: throws TypeError ERR_INVALID_ARG_TYPE: The "options.flush" property must be of type boolean. Received type string ('yes')
+writeFile -1: throws RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+writeFile -1 aborted: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+writeFile bad fd: Error EBADF write: EBADF: bad file descriptor, write
+writeFile aborted, bad path: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+writeFile aborted, bad flag: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+exists after aborted: false
+writeFile flag 1.5: throws RangeError ERR_OUT_OF_RANGE: The value of "flags" is out of range. It must be an integer. Received 1.5
+writeFile abort after: AbortError ABORT_ERR: The operation was aborted (cause later)
+after abort: ""
+writeFile under a signal: ok
+under a signal: "data"
+writeFile under a signal, flush: ok
+flushed: "datamore"
+writeFile under a signal, missing dir: Error ENOENT open: ENOENT: no such file or directory, open '<tmp>/no/x'
+writeFile under a signal, bad mode: throws TypeError ERR_INVALID_ARG_VALUE: The argument 'mode' must be a 32-bit unsigned integer or an octal string. Received 'bad'
+writeFile fd, bad flag, bad mode: ok
+writeFile fd aborted: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+appendFile fd, bad flag: ok
+appendFile aborted: AbortError ABORT_ERR: The operation was aborted (cause why) (at once)
+appendFile flush yes: throws TypeError ERR_INVALID_ARG_TYPE: The "options.flush" property must be of type boolean. Received type string ('yes')
+final: "flush<fd><append><wfd><afd>"

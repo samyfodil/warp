@@ -1,0 +1,79 @@
+readFileSync(-1) RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+readFileSync(2**31) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+readFileSync(2**32-1) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+readFileSync(1.5) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+readFileSync(Symbol) TypeError: Cannot convert a Symbol value to a number
+readFileSync(1n) TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+readFileSync(obj) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+readFileSync(NaN) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+readFileSync(true) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+readFileSync utf8(-1) Error EBADF: EBADF: bad file descriptor, read
+readFileSync utf8(2**31) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+readFileSync utf8(2**32-1) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+readFileSync utf8(1.5) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+readFileSync utf8(Symbol) TypeError: Cannot convert a Symbol value to a number
+readFileSync utf8(1n) TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+readFileSync utf8(obj) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+readFileSync utf8(NaN) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+readFileSync utf8(true) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+writeFileSync(-1) Error EBADF: EBADF: bad file descriptor, write
+writeFileSync(2**31) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+writeFileSync(2**32-1) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+writeFileSync(1.5) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+writeFileSync(Symbol) TypeError: Cannot convert a Symbol value to a number
+writeFileSync(1n) TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+writeFileSync(obj) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+writeFileSync(NaN) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+writeFileSync(true) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+writeFileSync buffer(-1) RangeError ERR_OUT_OF_RANGE: The value of "fd" is out of range. It must be >= 0 && <= 2147483647. Received -1
+writeFileSync buffer(2**31) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+writeFileSync buffer(2**32-1) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+writeFileSync buffer(1.5) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+writeFileSync buffer(Symbol) TypeError: Cannot convert a Symbol value to a number
+writeFileSync buffer(1n) TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+writeFileSync buffer(obj) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+writeFileSync buffer(NaN) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+writeFileSync buffer(true) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+appendFileSync(-1) Error EBADF: EBADF: bad file descriptor, write
+appendFileSync(2**31) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+appendFileSync(2**32-1) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+appendFileSync(1.5) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+appendFileSync(Symbol) TypeError: Cannot convert a Symbol value to a number
+appendFileSync(1n) TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+  valueOf
+appendFileSync(obj) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+appendFileSync(NaN) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+appendFileSync(true) TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+readFile(2**31) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+readFile(2**32-1) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+readFile(1.5) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+readFile(Symbol) throws TypeError: Cannot convert a Symbol value to a number
+readFile(1n) throws TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+readFile(obj) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+readFile(NaN) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+readFile(true) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+writeFile(2**31) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+writeFile(2**32-1) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+writeFile(1.5) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+writeFile(Symbol) throws TypeError: Cannot convert a Symbol value to a number
+writeFile(1n) throws TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+writeFile(obj) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+writeFile(NaN) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+writeFile(true) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)
+appendFile(2**31) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (2147483648)
+appendFile(2**32-1) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (4294967295)
+appendFile(1.5) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (1.5)
+appendFile(Symbol) throws TypeError: Cannot convert a Symbol value to a number
+appendFile(1n) throws TypeError: Cannot mix BigInt and other types, use explicit conversions
+  valueOf
+  valueOf
+appendFile(obj) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received an instance of Object
+appendFile(NaN) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type number (NaN)
+appendFile(true) throws TypeError ERR_INVALID_ARG_TYPE: The "path" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)

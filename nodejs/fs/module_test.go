@@ -62,6 +62,15 @@ func TestAssignPatched(t *testing.T) { check(t, "testdata/assign_patched.js") }
 // Stats.birthtime is the creation time, which a chmod does not move, through every stat call.
 func TestBirthtime(t *testing.T) { check(t, "testdata/birthtime.js") }
 
+// readFile, writeFile and appendFile tell an fd from a path as node's isFd does, path === (path | 0),
+// with the |'s conversions and throws.
+func TestIsFd(t *testing.T) { check(t, "testdata/isfd.js") }
+
+// Which check of readFile's, writeFile's and appendFile's arguments comes first, form by form;
+// an fd's skipped flags and mode; the fsync of options.flush; AbortSignal's validation, the sync
+// forms ignoring it, and the callback forms' AbortError at once and after their open.
+func TestReadWriteOrder(t *testing.T) { check(t, "testdata/readwrite_order.js") }
+
 func newVM(t *testing.T, opts ...js.Option) *js.Runtime {
 	t.Helper()
 	vm, err := js.New(append([]js.Option{js.WithHost(hostos.Real())}, opts...)...)

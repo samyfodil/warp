@@ -111,12 +111,12 @@ func or(vs ...js.Value) js.Value {
 	return vs[len(vs)-1]
 }
 
-func (a *api) readFileFlags(options js.Value) (int, error) {
+func (a *api) readFileFlags(options js.Value, name string) (int, error) {
 	flag, err := options.Get("flag")
 	if err != nil {
 		return 0, err
 	}
-	return a.stringToFlags(flag, "flags")
+	return a.stringToFlags(flag, name)
 }
 
 // ── readFile / writeFile / appendFile ───────────────────────────────────────────────────────────
@@ -126,15 +126,29 @@ func (a *api) readFileSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	t, err := a.target(c.Argument(0), "path")
+	enc, err := options.Get("encoding")
 	if err != nil {
 		return js.Value{}, err
 	}
-	flags, err := a.readFileFlags(options)
+	// UTF-8 is node's readFileUtf8 (an int32 as the fd it is, the flags always); else an fd is
+	// validated and read with no flags, a path validated and then opened with options.flag.
+	utf8 := isUTF8Name(enc)
+	var t pathOrFd
+	if utf8 {
+		t, err = a.int32Target(c.Argument(0))
+	} else {
+		t, err = a.target(c.Argument(0), "path")
+	}
 	if err != nil {
 		return js.Value{}, err
 	}
-	res, err := a.run("readFile", nil, t.js(a), flags)
+	var flags int
+	if utf8 || !t.isFd {
+		if flags, err = a.readFileFlags(options, "flags"); err != nil {
+			return js.Value{}, err
+		}
+	}
+	res, err := a.run("readFile", nil, t.js(a), flags, utf8)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -142,13 +156,15 @@ func (a *api) readFileSync(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	enc, err := options.Get("encoding")
-	if err != nil {
+	if enc, err = options.Get("encoding"); err != nil {
 		return js.Value{}, err
 	}
 	return a.encodeData(buf, enc)
 }
 
+// readFile is node's: an fd is read from a tick (one out of range throws there), a path after the
+// signal, options.flag and the path are checked; an open or fstat failure is the callback's, and
+// then a signal aborted meanwhile.
 func (a *api) readFile(c js.FunctionCall) (js.Value, error) {
 	cb, err := a.maybeCallback(or(c.Argument(2), c.Argument(1)))
 	if err != nil {
@@ -158,82 +174,206 @@ func (a *api) readFile(c js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	t, err := a.target(c.Argument(0), "path")
+	enc, err := options.Get("encoding")
 	if err != nil {
 		return js.Value{}, err
 	}
-	flags, err := a.readFileFlags(options)
+	path := c.Argument(0)
+	isFd, err := a.isFd(path)
 	if err != nil {
 		return js.Value{}, err
 	}
-	cb, options = cb.Keep(), options.Keep()
-	_, err = a.run("readFile", a.then(cb, func(res any) ([]js.Value, error) {
-		buf, err := a.b.toJS(res)
-		if err != nil {
-			return nil, err
+	signal, err := options.Get("signal")
+	if err != nil {
+		return js.Value{}, err
+	}
+	var t pathOrFd
+	var flags int
+	if isFd {
+		fd, _ := path.ToInt32()
+		if fd < 0 {
+			tick, err := a.r.NewFunction("tick", func(js.FunctionCall) (js.Value, error) {
+				_, err := a.fd(a.val(fd))
+				return js.Value{}, err
+			})
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, a.nextTick(tick)
 		}
-		enc, err := options.Get("encoding")
+		t = pathOrFd{fd: int(fd), isFd: true}
+	} else {
+		if ab, err := a.checkAborted(signal, cb); err != nil || ab {
+			return js.Value{}, err
+		}
+		if flags, err = a.readFileFlags(options, "options.flag"); err != nil {
+			return js.Value{}, err
+		}
+		p, err := a.validatedPath(path, "path")
+		if err != nil {
+			return js.Value{}, err
+		}
+		t = pathOrFd{path: p}
+	}
+	cb, enc, signal = cb.Keep(), enc.Keep(), signal.Keep()
+	deliver := a.then(cb, func(res any) ([]js.Value, error) {
+		buf, err := a.b.toJS(res)
 		if err != nil {
 			return nil, err
 		}
 		data, err := a.encodeData(buf, enc)
 		return []js.Value{data}, err
-	}), t.js(a), flags)
+	})
+	read := func() error {
+		_, err := a.run("readFile", func(res any, werr error) error {
+			if !failedIn(werr, "open", "fstat") {
+				if ab, err := a.checkAborted(signal, cb); err != nil || ab {
+					return err
+				}
+			}
+			return deliver(res, werr)
+		}, t.js(a), flags, false)
+		return err
+	}
+	if !t.isFd || signal.IsNullish() {
+		return js.Value{}, read()
+	}
+	// An fd's position is the program's: node stats it and reads nothing once the signal is aborted.
+	_, err = a.run("fstat", func(_ any, werr error) error {
+		if werr != nil {
+			return deliver(nil, werr)
+		}
+		if ab, err := a.checkAborted(signal, cb); err != nil || ab {
+			return err
+		}
+		return read()
+	}, t.fd)
 	return js.Value{}, err
 }
 
 func (a *api) writeOptions(options js.Value, flag string) (js.Value, error) {
-	return a.getOptions(options, a.options("encoding", "utf8", "mode", 0o666, "flag", flag))
+	return a.getOptions(options, a.options("encoding", "utf8", "mode", 0o666, "flag", flag, "flush", false))
 }
 
-// writeArgsOf reads writeFile's options: the bytes, the flags and the mode.
-func (a *api) writeFileArgs(path, data, options js.Value) (pathOrFd, []byte, js.Value, int, int, error) {
+// flushOption is options.flush ?? false, validated.
+func (a *api) flushOption(options js.Value) (bool, error) {
+	flush, err := options.Get("flush")
+	if err != nil || flush.IsNullish() {
+		return false, err
+	}
+	return flush.ToBoolean(), errors.ValidateBoolean(a.r, flush, "options.flush")
+}
+
+// dataBuffer is the binding's data argument, node's `isArrayBufferView(data) ? data :
+// Buffer.from(data, options.encoding || 'utf8')` after validateStringAfterArrayBufferView.
+func (a *api) dataBuffer(data, options js.Value) (js.Value, error) {
+	if data.IsArrayBufferView() {
+		return data, nil
+	}
 	enc, err := options.Get("encoding")
 	if err != nil {
-		return pathOrFd{}, nil, js.Value{}, 0, 0, err
+		return js.Value{}, err
 	}
-	bytes, view, err := a.toBuffer(data, enc)
+	bytes, _, err := a.toBuffer(data, enc)
 	if err != nil {
-		return pathOrFd{}, nil, js.Value{}, 0, 0, err
-	}
-	t, err := a.target(path, "file")
-	if err != nil {
-		return pathOrFd{}, nil, js.Value{}, 0, 0, err
-	}
-	flag, err := options.Get("flag")
-	if err != nil {
-		return pathOrFd{}, nil, js.Value{}, 0, 0, err
-	}
-	flags, err := a.stringToFlags(or(flag, a.val("w")), "flags")
-	if err != nil {
-		return pathOrFd{}, nil, js.Value{}, 0, 0, err
-	}
-	modeV, err := options.Get("mode")
-	if err != nil {
-		return pathOrFd{}, nil, js.Value{}, 0, 0, err
-	}
-	mode, err := a.parseFileMode(modeV, "mode", 0o666, true)
-	return t, bytes, view, flags, mode, err
-}
-
-// dataArg is the binding's data argument: the caller's view, or a Buffer of the encoded string.
-func (a *api) dataArg(bytes []byte, view js.Value) (js.Value, error) {
-	if view.IsObject() {
-		return view, nil
+		return js.Value{}, err
 	}
 	return buffer.WrapBytes(a.r, bytes)
 }
 
+// openArgs are fs.open's and openSync's checks of the path, flags and mode, in their orders: open
+// parses the mode before the flags, openSync after.
+func (a *api) openArgs(path, flag, mode js.Value, async bool) (p string, flags, perm int, err error) {
+	if p, err = a.validatedPath(path, "path"); err != nil {
+		return
+	}
+	if async {
+		if perm, err = a.parseFileMode(mode, "mode", 0o666, true); err != nil {
+			return
+		}
+		flags, err = a.stringToFlags(flag, "flags")
+		return
+	}
+	if flags, err = a.stringToFlags(flag, "flags"); err != nil {
+		return
+	}
+	perm, err = a.parseFileMode(mode, "mode", 0o666, true)
+	return
+}
+
+// writeFileSyncWith is node's writeFileSync: a string in UTF-8 goes to its C++ fast path, which
+// takes an int32 as the fd it is and checks the flags and the mode whatever the target (and does
+// not flush); anything else is a buffer written to a validated fd, or to the path opened with
+// openSync's checks.
 func (a *api) writeFileSyncWith(path, data, options js.Value) error {
-	t, bytes, view, flags, mode, err := a.writeFileArgs(path, data, options)
+	flush, err := a.flushOption(options)
 	if err != nil {
 		return err
 	}
-	d, err := a.dataArg(bytes, view)
+	flag, err := options.Get("flag")
 	if err != nil {
 		return err
 	}
-	_, err = a.run("writeFile", nil, t.js(a), d, flags, mode)
+	flag = or(flag, a.val("w"))
+	var enc js.Value
+	if data.IsString() {
+		if enc, err = options.Get("encoding"); err != nil {
+			return err
+		}
+	}
+	if isUTF8Name(enc) {
+		t, err := a.int32Target(path)
+		if err != nil {
+			return err
+		}
+		flags, err := a.stringToFlags(flag, "flags")
+		if err != nil {
+			return err
+		}
+		mode, err := options.Get("mode")
+		if err != nil {
+			return err
+		}
+		perm, err := a.parseFileMode(mode, "mode", 0o666, true)
+		if err != nil {
+			return err
+		}
+		bytes, _, err := a.toBuffer(data, enc)
+		if err != nil {
+			return err
+		}
+		d, err := buffer.WrapBytes(a.r, bytes)
+		if err != nil {
+			return err
+		}
+		_, err = a.run("writeFile", nil, t.js(a), d, flags, perm, false)
+		return err
+	}
+	d, err := a.dataBuffer(data, options)
+	if err != nil {
+		return err
+	}
+	isFd, err := a.isFd(path)
+	if err != nil {
+		return err
+	}
+	if isFd {
+		fd, err := a.fd(path)
+		if err != nil {
+			return err
+		}
+		_, err = a.run("writeFile", nil, fd, d, 0, 0, flush)
+		return err
+	}
+	mode, err := options.Get("mode")
+	if err != nil {
+		return err
+	}
+	p, flags, perm, err := a.openArgs(path, flag, mode, false)
+	if err != nil {
+		return err
+	}
+	_, err = a.run("writeFile", nil, p, d, flags, perm, flush)
 	return err
 }
 
@@ -245,19 +385,111 @@ func (a *api) writeFileSync(c js.FunctionCall) (js.Value, error) {
 	return js.Value{}, a.writeFileSyncWith(c.Argument(0), c.Argument(1), options)
 }
 
+// writeFileWith is node's writeFile once cb is checked: to an fd, the signal is checked and then
+// the fd; to a path, the signal and then fs.open's checks. With a signal the path is opened first and
+// the signal checked again before the write, as node's writeAll does, so a write aborted meanwhile
+// leaves the file opened (created, truncated) and unwritten.
 func (a *api) writeFileWith(path, data, options, cb js.Value) error {
-	t, bytes, view, flags, mode, err := a.writeFileArgs(path, data, options)
+	flag, err := options.Get("flag")
 	if err != nil {
 		return err
 	}
-	if err := a.validateFunction(cb); err != nil {
-		return err
-	}
-	d, err := a.dataArg(bytes, view)
+	flag = or(flag, a.val("w"))
+	flush, err := a.flushOption(options)
 	if err != nil {
 		return err
 	}
-	_, err = a.run("writeFile", a.plain(cb.Keep()), t.js(a), d, flags, mode)
+	d, err := a.dataBuffer(data, options)
+	if err != nil {
+		return err
+	}
+	isFd, err := a.isFd(path)
+	if err != nil {
+		return err
+	}
+	signal, err := options.Get("signal")
+	if err != nil {
+		return err
+	}
+	if ab, err := a.checkAborted(signal, cb); err != nil || ab {
+		return err
+	}
+	if isFd {
+		fd, err := a.fd(path)
+		if err != nil {
+			return err
+		}
+		_, err = a.run("writeFile", a.plain(cb.Keep()), fd, d, 0, 0, flush)
+		return err
+	}
+	mode, err := options.Get("mode")
+	if err != nil {
+		return err
+	}
+	p, flags, perm, err := a.openArgs(path, flag, mode, true)
+	if err != nil {
+		return err
+	}
+	if signal.IsNullish() {
+		_, err = a.run("writeFile", a.plain(cb.Keep()), p, d, flags, perm, flush)
+		return err
+	}
+	return a.writeAborting(p, d.Keep(), flags, perm, flush, cb.Keep(), signal.Keep())
+}
+
+// writeAborting is writeFile to path under a signal: open, then (the signal not aborted) write and
+// close, the callback getting the first failure, aggregated with close's.
+func (a *api) writeAborting(path string, data js.Value, flags, perm int, flush bool, cb, signal js.Value) error {
+	closed := func(fd any, failure js.Value) error {
+		_, err := a.run("close", func(_ any, werr error) error {
+			var closeErr js.Value
+			if werr != nil {
+				var err error
+				if closeErr, err = a.errValue(werr); err != nil {
+					return err
+				}
+			}
+			e, err := a.aggregateTwoErrors(closeErr, failure)
+			if err != nil {
+				return err
+			}
+			if !e.ToBoolean() {
+				e = a.null()
+			}
+			return call(cb, e)
+		}, fd)
+		return err
+	}
+	_, err := a.run("open", func(fd any, werr error) error {
+		if werr != nil {
+			e, err := a.errValue(werr)
+			if err != nil {
+				return err
+			}
+			return call(cb, e)
+		}
+		if ab, err := a.aborted(signal); err != nil || ab {
+			if err != nil {
+				return err
+			}
+			e, err := a.abortError(signal)
+			if err != nil {
+				return err
+			}
+			return closed(fd, e)
+		}
+		_, err := a.run("writeFile", func(_ any, werr error) error {
+			var failure js.Value
+			if werr != nil {
+				var err error
+				if failure, err = a.errValue(werr); err != nil {
+					return err
+				}
+			}
+			return closed(fd, failure)
+		}, fd, data, 0, 0, flush)
+		return err
+	}, path, flags, perm)
 	return err
 }
 
@@ -285,7 +517,13 @@ func (a *api) appendOptions(path, options js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if !flag.ToBoolean() || isFd(path) {
+	force := !flag.ToBoolean()
+	if !force {
+		if force, err = a.isFd(path); err != nil {
+			return js.Value{}, err
+		}
+	}
+	if force {
 		if err := o.Set("flag", "a"); err != nil {
 			return js.Value{}, err
 		}

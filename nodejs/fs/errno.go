@@ -4,6 +4,7 @@ import (
 	"errors"
 	iofs "io/fs"
 	"os"
+	"slices"
 	"syscall"
 
 	"github.com/samyfodil/warp/js"
@@ -76,6 +77,12 @@ func wrap(err error, syscall, path string) error {
 		return nil
 	}
 	return &fsError{err: err, syscall: syscall, path: path}
+}
+
+// failedIn is whether err is a failure of one of syscalls.
+func failedIn(err error, syscalls ...string) bool {
+	var e *fsError
+	return errors.As(err, &e) && slices.Contains(syscalls, e.syscall)
 }
 
 func wrap2(err error, syscall, path, dest string) error {

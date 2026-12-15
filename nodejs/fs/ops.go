@@ -555,38 +555,47 @@ var ops = map[string]op{
 			return n, nil
 		}
 	}},
-	"readFile": {2, func(b *binding, call *callArgs, _ bool) func() (any, error) {
-		target, flags := call.pathOrFd(0), hostFlags(int(call.num(1)))
+	// readFile(pathOrFd, flags, utf8): utf8 is node's readFileUtf8, which reads an fd without the
+	// fstat its other readers start with, so a bad fd fails its read.
+	"readFile": {3, func(b *binding, call *callArgs, _ bool) func() (any, error) {
+		target, flags, utf8 := call.pathOrFd(0), hostFlags(int(call.num(1))), call.boolean(2)
 		return func() (any, error) {
+			var f hostos.File
 			if target.isFd {
-				data, err := b.readAllFD(target.fd)
+				d, err := b.st.Get(target.fd)
 				if err != nil {
-					return nil, wrap(err, "read", "")
+					if utf8 {
+						return nil, wrap(err, "read", "")
+					}
+					return nil, wrap(err, "fstat", "")
 				}
-				return data, nil
+				f = d.File
+			} else {
+				var err error
+				if f, err = b.openFile(target.path, flags, 0o666); err != nil {
+					return nil, wrap(err, "open", target.path)
+				}
+				defer f.Close()
 			}
-			f, err := b.openFile(target.path, flags, 0o666)
-			if err != nil {
-				return nil, wrap(err, "open", target.path)
-			}
-			defer f.Close()
-			var size int64
-			if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
-				size = fi.Size()
-			}
-			data, err := readAll(f.Read, size)
+			data, err := readAllFile(f)
 			if err != nil {
 				return nil, wrap(err, "read", "")
 			}
 			return data, nil
 		}
 	}},
-	"writeFile": {4, func(b *binding, call *callArgs, async bool) func() (any, error) {
+	"writeFile": {5, func(b *binding, call *callArgs, async bool) func() (any, error) {
 		target, content := call.pathOrFd(0), call.data(b, 1, async)
-		flags, mode := hostFlags(int(call.num(2))), fileMode(call.num(3))
+		flags, mode, flush := hostFlags(int(call.num(2))), fileMode(call.num(3)), call.boolean(4)
 		return func() (any, error) {
 			if target.isFd {
-				return nil, wrap(b.writeAllFD(target.fd, content), "write", "")
+				if err := b.writeAllFD(target.fd, content); err != nil {
+					return nil, wrap(err, "write", "")
+				}
+				if flush {
+					return nil, wrap(b.fsyncFD(target.fd), "fsync", "")
+				}
+				return nil, nil
 			}
 			f, err := b.openFile(target.path, flags, mode)
 			if err != nil {
@@ -595,6 +604,9 @@ var ops = map[string]op{
 			defer f.Close()
 			if _, err := f.Write(content); err != nil {
 				return nil, wrap(err, "write", "")
+			}
+			if flush {
+				return nil, wrap(f.Sync(), "fsync", "")
 			}
 			return nil, nil
 		}

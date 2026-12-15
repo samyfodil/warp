@@ -670,6 +670,13 @@ func (a *api) fhReadFile(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
+		signal, err := options.Get("signal")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := a.throwIfAborted(signal); err != nil {
+			return js.Value{}, err
+		}
 		options = options.Keep()
 		return a.promised("readFile", func(res any) (js.Value, error) {
 			buf, err := a.b.toJS(res)
@@ -681,7 +688,7 @@ func (a *api) fhReadFile(c js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 			return a.encodeData(buf, enc)
-		}, fd, 0)
+		}, fd, 0, false)
 	})
 }
 
@@ -691,15 +698,7 @@ func (a *api) fhWriteFile(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		enc, err := options.Get("encoding")
-		if err != nil {
-			return js.Value{}, err
-		}
-		bytes, view, err := a.toBuffer(c.Argument(0), enc)
-		if err != nil {
-			return js.Value{}, err
-		}
-		d, err := a.dataArg(bytes, view)
+		d, err := a.dataBuffer(c.Argument(0), options)
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -707,7 +706,14 @@ func (a *api) fhWriteFile(c js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return a.promised("writeFile", func(any) (js.Value, error) { return js.Value{}, nil }, fd, d, 0, 0)
+		signal, err := options.Get("signal")
+		if err != nil {
+			return js.Value{}, err
+		}
+		if err := a.throwIfAborted(signal); err != nil {
+			return js.Value{}, err
+		}
+		return a.promised("writeFile", func(any) (js.Value, error) { return js.Value{}, nil }, fd, d, 0, 0, false)
 	})
 }
 
