@@ -77,9 +77,9 @@ func addProps(r *js.Runtime, e js.Value, code string) error {
 }
 
 // FixStack rewrites the header of e's stack as Node's is for its coded errors, "TypeError [ERR_X]:
-// message": the same frames the error recorded when it was created, under the header this port's
-// toString renders from e's name, code and message. An error that recorded no frames is left as it
-// is.
+// message": the frames of its stack, as it recorded or Error.captureStackTrace last took them, under
+// the header this port's toString renders from e's name, code and message. An error that recorded no
+// frames is left as it is.
 func FixStack(r *js.Runtime, e js.Value) error {
 	frames, ok := r.ErrorFrames(e)
 	if !ok {

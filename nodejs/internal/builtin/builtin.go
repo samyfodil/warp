@@ -436,6 +436,7 @@ func init() {
 	buffer.Builtin.Require = Require
 	buffer.Builtin.OptionValue = OptionValue
 	buffer.Builtin.IsInsideNodeModules = IsInsideNodeModules
+	buffer.Builtin.Primordials = Primordials
 	goutil.ReflectApply = func(r *js.Runtime) (js.Value, error) {
 		s, err := get(r)
 		if err != nil {

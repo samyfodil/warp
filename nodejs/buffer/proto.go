@@ -16,27 +16,35 @@ import (
 func (s *state) addEncodingMethods() error {
 	p := s.proto
 	for _, e := range []encoding{encASCII, encBase64, encBase64URL, encLatin1, encHex, encUCS2, encUTF8} {
-		e := e
 		name := encMethodName(e) + "Slice"
-		fn, err := s.method(name, 0, func(call js.FunctionCall) (js.Value, error) { return s.sliceMethod(call, e) })
-		if err := s.assign(p, name, fn, err); err != nil {
+		fn, err := s.method(name, 0, func(call js.FunctionCall) (js.Value, error) {
+			return s.sliceMethod(call.This, call.Argument(0), call.Argument(1), e, nil)
+		})
+		if err != nil {
+			return err
+		}
+		s.slicers[e] = fn.Keep()
+		if err := p.Set(name, fn); err != nil {
 			return err
 		}
 	}
 	for _, e := range []encoding{encASCII, encBase64, encBase64URL, encLatin1, encHex, encUCS2, encUTF8} {
-		e := e
 		name := encMethodName(e) + "Write"
+		write := func(call js.FunctionCall) (js.Value, error) {
+			return s.writeWith(call.This, call.Argument(0), call.Argument(1), call.Argument(2), e, nil)
+		}
 		var fn js.Value
 		var err error
-		switch e {
-		case encASCII, encLatin1, encUTF8:
-			fn, err = s.jsFn("", 1, func(call js.FunctionCall) (js.Value, error) { return s.checkedWrite(call, e) })
-		default:
-			fn, err = s.method(name, 0, func(call js.FunctionCall) (js.Value, error) {
-				return s.stringWrite(call.This, call.Argument(0), call.Argument(1), call.Argument(2), e)
-			})
+		if wrappers[e] != nil {
+			fn, err = s.jsFn("", 1, write)
+		} else {
+			fn, err = s.method(name, 0, write)
 		}
-		if err := s.assign(p, name, fn, err); err != nil {
+		if err != nil {
+			return err
+		}
+		s.writers[e] = fn.Keep()
+		if err := p.Set(name, fn); err != nil {
 			return err
 		}
 	}
@@ -53,12 +61,13 @@ func encMethodName(e encoding) string {
 	return encNames[e]
 }
 
-// parseArrayIndex is node's ParseArrayIndex: def for undefined, else ToInteger, ok false when negative.
-func parseArrayIndex(v js.Value, def int) (int, bool, error) {
+// parseArrayIndex is node's ParseArrayIndex, called from the frames of chain: def for undefined,
+// else ToInteger, ok false when negative.
+func (s *state) parseArrayIndex(v js.Value, def int, this js.Value, chain []bsite) (int, bool, error) {
 	if v.IsUndefined() {
 		return def, true, nil
 	}
-	n, err := v.ToNumber()
+	n, err := s.toNumber(v, this, chain)
 	if err != nil {
 		return 0, false, err
 	}
@@ -79,63 +88,68 @@ func indexOutOfRange(r *js.Runtime) error {
 	return errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, "Index out of range"))
 }
 
-// sliceMethod is the binding's <encoding>Slice(start, end) (SLICE_START_END).
-func (s *state) sliceMethod(call js.FunctionCall, e encoding) (js.Value, error) {
+// sliceMethod is the binding's <encoding>Slice(start, end) (SLICE_START_END), called from the
+// frames of chain.
+func (s *state) sliceMethod(this, startV, endV js.Value, e encoding, chain []bsite) (js.Value, error) {
 	r := s.r
-	this := call.This
 	if !this.IsArrayBufferView() {
-		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", errors.ErrCodeInvalidArgType, "argument must be a buffer"))
+		err := errors.Throw(errors.NewNativeError(r, "TypeError", errors.ErrCodeInvalidArgType, "argument must be a buffer"))
+		return js.Value{}, s.thrown(err, this, chain...)
 	}
 	length := len(s.bytes(this))
-	start, ok, err := parseArrayIndex(call.Argument(0), 0)
+	start, ok, err := s.parseArrayIndex(startV, 0, this, chain)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !ok {
-		return js.Value{}, indexOutOfRange(r)
+		return js.Value{}, s.thrown(indexOutOfRange(r), this, chain...)
 	}
-	end, ok, err := parseArrayIndex(call.Argument(1), length)
+	end, ok, err := s.parseArrayIndex(endV, length, this, chain)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !ok {
-		return js.Value{}, indexOutOfRange(r)
+		return js.Value{}, s.thrown(indexOutOfRange(r), this, chain...)
 	}
 	if end < start {
 		end = start
 	}
 	if end > length {
-		return js.Value{}, indexOutOfRange(r)
+		return js.Value{}, s.thrown(indexOutOfRange(r), this, chain...)
 	}
 	return r.ToValue(slice(s.bytes(this)[start:end], e))
 }
 
-// stringWrite is the binding's StringWrite<encoding>(string, offset, length).
-func (s *state) stringWrite(this, str, offsetV, lengthV js.Value, e encoding) (js.Value, error) {
+// stringWrite is the binding's StringWrite<encoding>(string, offset, length), called from the
+// frames of chain.
+func (s *state) stringWrite(this, str, offsetV, lengthV js.Value, e encoding, chain []bsite) (js.Value, error) {
 	r := s.r
 	if !this.IsArrayBufferView() {
-		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", errors.ErrCodeInvalidArgType, "argument must be a buffer"))
+		err := errors.Throw(errors.NewNativeError(r, "TypeError", errors.ErrCodeInvalidArgType, "argument must be a buffer"))
+		return js.Value{}, s.thrown(err, this, chain...)
 	}
 	if !str.IsString() {
-		return js.Value{}, errors.Throw(errors.NewNativeError(r, "TypeError", errors.ErrCodeInvalidArgType, "argument must be a string"))
+		err := errors.Throw(errors.NewNativeError(r, "TypeError", errors.ErrCodeInvalidArgType, "argument must be a string"))
+		return js.Value{}, s.thrown(err, this, chain...)
 	}
 	total := len(s.bytes(this))
-	offset, ok, err := parseArrayIndex(offsetV, 0)
+	offset, ok, err := s.parseArrayIndex(offsetV, 0, this, chain)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !ok {
-		return js.Value{}, indexOutOfRange(r)
+		return js.Value{}, s.thrown(indexOutOfRange(r), this, chain...)
 	}
 	if offset > total {
-		return js.Value{}, outOfBounds(r, "offset")
+		err := errors.Throw(errors.NewNativeError(r, "RangeError", "ERR_BUFFER_OUT_OF_BOUNDS", `"offset" is outside of buffer bounds`))
+		return js.Value{}, s.thrown(err, this, chain...)
 	}
-	maxLength, ok, err := parseArrayIndex(lengthV, total-offset)
+	maxLength, ok, err := s.parseArrayIndex(lengthV, total-offset, this, chain)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if !ok {
-		return js.Value{}, indexOutOfRange(r)
+		return js.Value{}, s.thrown(indexOutOfRange(r), this, chain...)
 	}
 	maxLength = min(total-offset, maxLength)
 	if maxLength == 0 {
@@ -145,48 +159,71 @@ func (s *state) stringWrite(this, str, offsetV, lengthV js.Value, e encoding) (j
 	return r.ToValue(write(buf[offset:offset+maxLength], str.String(), e))
 }
 
-// checkedWrite is asciiWrite, latin1Write and utf8Write: the offset and length checked against the
-// buffer's byteLength, read where node's wrappers read it, then the binding's write.
-func (s *state) checkedWrite(call js.FunctionCall, e encoding) (js.Value, error) {
+// checkedWrite is the wrapper of asciiWrite, latin1Write and utf8Write, called from the frames of
+// chain: the offset and length checked against the buffer's byteLength, each converted where the
+// wrapper's default and checks convert it and byteLength read where they read it, then the
+// binding's write.
+func (s *state) checkedWrite(this, str, offsetV, lengthV js.Value, e encoding, chain []bsite) (js.Value, error) {
 	r := s.r
-	this := call.This
-	offsetV := call.Argument(1)
+	w := wrappers[e]
+	at := func(site bsite) []bsite { return append([]bsite{site}, chain...) }
+	byteLength := func() (float64, error) { return s.viewNum(this, "byteLength") }
 	if offsetV.IsUndefined() {
 		offsetV = s.num(0)
 	}
-	off, err := offsetV.ToNumber()
-	if err != nil {
-		return js.Value{}, err
-	}
-	lengthV := call.Argument(2)
 	if lengthV.IsUndefined() {
-		bl, err := s.viewNum(this, "byteLength")
+		bl, err := byteLength()
+		if err != nil {
+			return js.Value{}, err
+		}
+		off, err := s.subtrahend(offsetV, this, at(w.defLength))
 		if err != nil {
 			return js.Value{}, err
 		}
 		lengthV = s.num(bl - off)
 	}
-	if off < 0 {
-		return js.Value{}, outOfBounds(r, "offset")
-	}
-	if bl, err := s.viewNum(this, "byteLength"); err != nil {
-		return js.Value{}, err
-	} else if off > bl {
-		return js.Value{}, outOfBounds(r, "offset")
-	}
-	l, err := lengthV.ToNumber()
+	off, err := s.toCompare(offsetV, this, at(w.offsetLow))
 	if err != nil {
 		return js.Value{}, err
 	}
-	if l < 0 {
-		return js.Value{}, outOfBounds(r, "length")
+	if !(off < 0) {
+		bl, err := byteLength()
+		if err != nil {
+			return js.Value{}, err
+		}
+		if off, err = s.toCompare(offsetV, this, at(w.offsetHigh)); err != nil {
+			return js.Value{}, err
+		}
+		if !(off > bl) {
+			off = 0
+		}
 	}
-	if bl, err := s.viewNum(this, "byteLength"); err != nil {
+	if off != 0 {
+		return js.Value{}, s.thrown(outOfBounds(r, "offset"), this, at(w.offsetBounds)...)
+	}
+	l, err := s.toCompare(lengthV, this, at(w.lengthLow))
+	if err != nil {
 		return js.Value{}, err
-	} else if l > bl-off {
-		return js.Value{}, outOfBounds(r, "length")
 	}
-	return s.stringWrite(this, call.Argument(0), offsetV, lengthV, e)
+	bad := l < 0
+	if !bad {
+		bl, err := byteLength()
+		if err != nil {
+			return js.Value{}, err
+		}
+		o, err := s.subtrahend(offsetV, this, at(w.lengthSub))
+		if err != nil {
+			return js.Value{}, err
+		}
+		if l, err = s.toCompare(lengthV, this, at(w.lengthHigh)); err != nil {
+			return js.Value{}, err
+		}
+		bad = l > bl-o
+	}
+	if bad {
+		return js.Value{}, s.thrown(outOfBounds(r, "length"), this, at(w.lengthBounds)...)
+	}
+	return s.stringWrite(this, str, offsetV, lengthV, e, at(w.static))
 }
 
 func (s *state) installProto() error {
@@ -255,17 +292,26 @@ func (s *state) installProto() error {
 	rest := []m{
 		{"compare", 5, s.compareMethod},
 		{"indexOf", 3, func(call js.FunctionCall) (js.Value, error) {
-			return s.bidirectionalIndexOf(call.This, call.Argument(0), call.Argument(1), call.Argument(2), true)
+			return s.bidirectionalIndexOf(call.This, call.Argument(0), call.Argument(1), call.Argument(2), true, sIndexOf)
 		}},
 		{"lastIndexOf", 3, func(call js.FunctionCall) (js.Value, error) {
-			return s.bidirectionalIndexOf(call.This, call.Argument(0), call.Argument(1), call.Argument(2), false)
+			return s.bidirectionalIndexOf(call.This, call.Argument(0), call.Argument(1), call.Argument(2), false, sLastIndexOf)
 		}},
 		{"includes", 3, func(call js.FunctionCall) (js.Value, error) {
-			indexOf, err := goGet(r, call.This, "indexOf")
+			this := call.This
+			indexOf, err := goGet(r, this, "indexOf")
 			if err != nil {
 				return js.Value{}, err
 			}
-			v, err := r.Call(indexOf, call.This, call.Argument(0), call.Argument(1), call.Argument(2))
+			var v js.Value
+			if indexOf.SameAs(s.indexOf) {
+				v, err = s.bidirectionalIndexOf(this, call.Argument(0), call.Argument(1), call.Argument(2), true, sIndexOf, sIncludes)
+			} else {
+				err = s.in(sIncludes, this, func() (err error) {
+					v, err = r.Call(indexOf, this, call.Argument(0), call.Argument(1), call.Argument(2))
+					return err
+				})
+			}
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -273,25 +319,43 @@ func (s *state) installProto() error {
 			return r.ToValue(n != -1)
 		}},
 		{"fill", 4, func(call js.FunctionCall) (js.Value, error) {
-			return s.fillImpl(call.This, call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3))
+			return s.fillImpl(call.This, call.Argument(0), call.Argument(1), call.Argument(2), call.Argument(3), call.This, sFill)
 		}},
 		{"write", 4, s.writeMethod},
 		{"toJSON", 0, s.toJSON},
 		{"subarray", 2, s.subarray},
 		{"slice", 2, func(call js.FunctionCall) (js.Value, error) {
-			sub, err := goGet(r, call.This, "subarray")
+			this := call.This
+			sub, err := goGet(r, this, "subarray")
 			if err != nil {
 				return js.Value{}, err
 			}
-			return r.Call(sub, call.This, call.Argument(0), call.Argument(1))
+			if sub.SameAs(s.subarrayFn) {
+				return s.subarrayOf(this, call.Argument(0), call.Argument(1), sSlice)
+			}
+			var v js.Value
+			err = s.in(sSlice, this, func() (err error) {
+				v, err = r.Call(sub, this, call.Argument(0), call.Argument(1))
+				return err
+			})
+			return v, err
 		}},
-		{"swap16", 0, func(call js.FunctionCall) (js.Value, error) { return s.swap(call.This, 2) }},
-		{"swap32", 0, func(call js.FunctionCall) (js.Value, error) { return s.swap(call.This, 4) }},
-		{"swap64", 0, func(call js.FunctionCall) (js.Value, error) { return s.swap(call.This, 8) }},
+		{"swap16", 0, func(call js.FunctionCall) (js.Value, error) { return s.swap(call.This, 2, sSwap16) }},
+		{"swap32", 0, func(call js.FunctionCall) (js.Value, error) { return s.swap(call.This, 4, sSwap32) }},
+		{"swap64", 0, func(call js.FunctionCall) (js.Value, error) { return s.swap(call.This, 8, sSwap64) }},
 	}
 	for _, x := range rest {
 		fn, err := s.jsFn(x.name, x.length, x.f)
-		if err := s.assign(p, x.name, fn, err); err != nil {
+		if err != nil {
+			return err
+		}
+		switch x.name {
+		case "indexOf":
+			s.indexOf = fn.Keep()
+		case "subarray":
+			s.subarrayFn = fn.Keep()
+		}
+		if err := p.Set(x.name, fn); err != nil {
 			return err
 		}
 	}
@@ -319,17 +383,19 @@ func isInteger(n float64) bool { return !math.IsInf(n, 0) && math.Trunc(n) == n 
 func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	source, target := call.This, call.Argument(0)
+	this := source
 	if !source.IsArrayBufferView() {
-		return js.Value{}, errors.ArgType(r, "source", []string{"Buffer", "Uint8Array"}, source)
+		return js.Value{}, s.thrown(errors.ArgType(r, "source", []string{"Buffer", "Uint8Array"}, source), this, sCopySource, sCopy)
 	}
 	if !target.IsArrayBufferView() {
-		return js.Value{}, errors.ArgType(r, "target", []string{"Buffer", "Uint8Array"}, target)
+		return js.Value{}, s.thrown(errors.ArgType(r, "target", []string{"Buffer", "Uint8Array"}, target), this, sCopyTarget, sCopy)
 	}
-	param := func(v js.Value, def float64) (float64, error) {
+	// param is NumberIsInteger(v) ? v : toInteger(v, 0), toInteger called at site.
+	param := func(v js.Value, def float64, site bsite) (float64, error) {
 		if v.IsUndefined() {
 			return def, nil
 		}
-		n, err := v.ToNumber()
+		n, err := s.toNumber(v, this, []bsite{sToInteger, site, sCopy})
 		if err != nil {
 			return 0, err
 		}
@@ -338,12 +404,15 @@ func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 		}
 		return toInteger(n, 0), nil
 	}
-	targetStart, err := param(call.Argument(1), 0)
+	outOfRange := func(name, bound string, v float64, site bsite) error {
+		return s.thrown(errors.OutOfRange(r, name, bound, s.num(v), false), this, site, sCopy)
+	}
+	targetStart, err := param(call.Argument(1), 0, sCopyTargetStart)
 	if err != nil {
 		return js.Value{}, err
 	}
 	if targetStart < 0 {
-		return js.Value{}, errors.OutOfRange(r, "targetStart", ">= 0", s.num(targetStart), false)
+		return js.Value{}, outOfRange("targetStart", ">= 0", targetStart, sCopyTargetStartRange)
 	}
 	// The views' byteLengths are read where copyImpl and _copyActual read them, through [[Get]].
 	byteLength := func(v js.Value) (js.Value, float64, error) {
@@ -356,7 +425,7 @@ func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 	}
 	sourceStart := 0.0
 	if v := call.Argument(2); !v.IsUndefined() {
-		if sourceStart, err = param(v, 0); err != nil {
+		if sourceStart, err = param(v, 0, sCopySourceStart); err != nil {
 			return js.Value{}, err
 		}
 		bad := sourceStart < 0
@@ -376,7 +445,7 @@ func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 			if err != nil {
 				return js.Value{}, err
 			}
-			return js.Value{}, errors.OutOfRange(r, "sourceStart", ">= 0 && <= "+bs, s.num(sourceStart), false)
+			return js.Value{}, outOfRange("sourceStart", ">= 0 && <= "+bs, sourceStart, sCopySourceStartRange)
 		}
 	}
 	var sourceEnd float64
@@ -385,11 +454,11 @@ func (s *state) copyMethod(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 	} else {
-		if sourceEnd, err = param(v, 0); err != nil {
+		if sourceEnd, err = param(v, 0, sCopySourceEnd); err != nil {
 			return js.Value{}, err
 		}
 		if sourceEnd < 0 {
-			return js.Value{}, errors.OutOfRange(r, "sourceEnd", ">= 0", s.num(sourceEnd), false)
+			return js.Value{}, outOfRange("sourceEnd", ">= 0", sourceEnd, sCopySourceEndRange)
 		}
 	}
 	_, targetLen, err := byteLength(target)
@@ -445,7 +514,7 @@ func (s *state) toStringMethod(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	this := call.This
 	if len(call.Arguments) == 0 {
-		return s.callSlice(this, "utf8Slice", s.num(0), s.lengthOf(this))
+		return s.callSlice(this, encUTF8, s.num(0), s.lengthOf(this), sToStringAll)
 	}
 	lv, err := goGet(r, this, "length")
 	if err != nil {
@@ -453,43 +522,51 @@ func (s *state) toStringMethod(call js.FunctionCall) (js.Value, error) {
 	}
 	length, _ := lv.ToNumber()
 	enc, startV, endV := call.Argument(0), call.Argument(1), call.Argument(2)
+	// start <= 0, start >= len and MathTrunc(start) each convert it, as end > len and MathTrunc(end) do.
 	var start, end float64
-	switch {
-	case lessEq(startV, 0):
-		start = 0
-	case greaterEq(startV, length):
-		return r.ToValue("")
-	default:
-		n, err := startV.ToNumber()
-		if err != nil {
-			return js.Value{}, err
-		}
-		start = truncOr0(n)
+	x, err := s.toCompare(startV, this, []bsite{sToStringStart})
+	if err != nil {
+		return js.Value{}, err
 	}
-	if endV.IsUndefined() || greater(endV, length) {
-		end = length
-	} else {
-		n, err := endV.ToNumber()
-		if err != nil {
+	if !(x <= 0) {
+		if x, err = s.toCompare(startV, this, []bsite{sToStringStartLen}); err != nil {
 			return js.Value{}, err
 		}
-		end = truncOr0(n)
+		if x >= length {
+			return r.ToValue("")
+		}
+		if x, err = s.toNumber(startV, this, []bsite{sToStringStartTrunc}); err != nil {
+			return js.Value{}, err
+		}
+		start = truncOr0(x)
+	}
+	end = length
+	if !endV.IsUndefined() {
+		if x, err = s.toCompare(endV, this, []bsite{sToStringEnd}); err != nil {
+			return js.Value{}, err
+		}
+		if !(x > length) {
+			if x, err = s.toNumber(endV, this, []bsite{sToStringEndTrunc}); err != nil {
+				return js.Value{}, err
+			}
+			end = truncOr0(x)
+		}
 	}
 	if end <= start {
 		return r.ToValue("")
 	}
 	if enc.IsUndefined() {
-		return s.callSlice(this, "utf8Slice", s.num(start), s.num(end))
+		return s.callSlice(this, encUTF8, s.num(start), s.num(end), sToStringUTF8)
 	}
-	name, err := enc.ToString()
+	name, err := s.encodingName(enc, this, []bsite{sToStringEncoding})
 	if err != nil {
 		return js.Value{}, err
 	}
 	e, ok := getEncoding(name)
 	if !ok {
-		return js.Value{}, errors.UnknownEncoding(r, enc)
+		return js.Value{}, s.thrown(errors.UnknownEncoding(r, enc), this, sToStringUnknown)
 	}
-	return s.callSlice(this, encMethodName(e)+"Slice", s.num(start), s.num(end))
+	return s.callSlice(this, e, s.num(start), s.num(end), opsOf(name, e).slice, sToStringOps)
 }
 
 // viewNum is v[name] as lib/buffer.js reads a view's length or byteLength, a [[Get]] a replaced
@@ -524,29 +601,48 @@ func (s *state) lengthOf(v js.Value) js.Value {
 	return l
 }
 
-// callSlice is this[method](start, end), as lib/buffer.js calls the binding through the prototype.
-func (s *state) callSlice(this js.Value, method string, start, end js.Value) (js.Value, error) {
-	f, err := goGet(s.r, this, method)
+// callSlice is this.<e>Slice(start, end), as lib/buffer.js calls the binding through the
+// prototype, from the frames of chain: the binding's own slice is called as Go.
+func (s *state) callSlice(this js.Value, e encoding, start, end js.Value, chain ...bsite) (js.Value, error) {
+	f, err := goGet(s.r, this, encMethodName(e)+"Slice")
 	if err != nil {
 		return js.Value{}, err
 	}
-	return s.r.Call(f, this, start, end)
+	if f.SameAs(s.slicers[e]) {
+		return s.sliceMethod(this, start, end, e, chain)
+	}
+	var v js.Value
+	err = s.within(this, chain, func() (err error) {
+		v, err = s.r.Call(f, this, start, end)
+		return err
+	})
+	return v, err
 }
 
-// The comparisons JS makes between an argument and a number.
-func lessEq(v js.Value, n float64) bool {
-	x, err := v.ToNumber()
-	return err == nil && x <= n
+// callWrite is this.<e>Write(str, offset, length) as callSlice calls a slice.
+func (s *state) callWrite(this js.Value, e encoding, str, offset, length js.Value, chain ...bsite) (js.Value, error) {
+	f, err := goGet(s.r, this, encMethodName(e)+"Write")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if f.SameAs(s.writers[e]) {
+		return s.writeWith(this, str, offset, length, e, chain)
+	}
+	var v js.Value
+	err = s.within(this, chain, func() (err error) {
+		v, err = s.r.Call(f, this, str, offset, length)
+		return err
+	})
+	return v, err
 }
 
-func greaterEq(v js.Value, n float64) bool {
-	x, err := v.ToNumber()
-	return err == nil && x >= n
-}
-
-func greater(v js.Value, n float64) bool {
-	x, err := v.ToNumber()
-	return err == nil && x > n
+// writeWith is the write method of e: the wrapper of an ascii, latin1 or utf8 write, the binding's
+// write of the others.
+func (s *state) writeWith(this, str, offset, length js.Value, e encoding, chain []bsite) (js.Value, error) {
+	if wrappers[e] != nil {
+		return s.checkedWrite(this, str, offset, length, e, chain)
+	}
+	return s.stringWrite(this, str, offset, length, e, chain)
 }
 
 // truncOr0 is Math.trunc(n) || 0.
@@ -563,7 +659,7 @@ func (s *state) equals(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	other := call.Argument(0)
 	if !s.isUint8Array(other) {
-		return js.Value{}, errors.ArgType(r, "otherBuffer", []string{"Buffer", "Uint8Array"}, other)
+		return js.Value{}, s.thrown(errors.ArgType(r, "otherBuffer", []string{"Buffer", "Uint8Array"}, other), call.This, sEqualsOther)
 	}
 	if call.This.SameAs(other) {
 		return r.ToValue(true)
@@ -585,7 +681,7 @@ func (s *state) inspectMethod(call js.FunctionCall) (js.Value, error) {
 	max := s.inspectMaxBytes
 	actualMax := math.Min(max, length)
 	remaining := length - max
-	hexV, err := s.callSlice(this, "hexSlice", s.num(0), s.num(actualMax))
+	hexV, err := s.callSlice(this, encHex, s.num(0), s.num(actualMax))
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -722,25 +818,27 @@ func (s *state) inspectExtras(this, ctx js.Value) (string, error) {
 // compareMethod is buf.compare(target[, targetStart[, targetEnd[, sourceStart[, sourceEnd]]]]).
 func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 	r := s.r
+	this := call.This
 	target := call.Argument(0)
 	if !s.isUint8Array(target) {
-		return js.Value{}, errors.ArgType(r, "target", []string{"Buffer", "Uint8Array"}, target)
+		return js.Value{}, s.thrown(errors.ArgType(r, "target", []string{"Buffer", "Uint8Array"}, target), this, sCompareTarget)
 	}
 	if len(call.Arguments) == 1 {
-		return r.ToValue(compareBytes(s.bytes(call.This), s.bytes(target)))
+		return r.ToValue(compareBytes(s.bytes(this), s.bytes(target)))
 	}
-	// offset is the argument v, its default def, validated against [0, max]; the receiver's lengths
-	// are read where lib/buffer.js reads them, the max of a given end and the default of a missing one.
-	offset := func(v js.Value, name string, def, max float64) (float64, error) {
+	// offset is the argument v, its default def, validated against [0, max] by the validateOffset
+	// call at site; the receiver's lengths are read where lib/buffer.js reads them, the max of a
+	// given end and the default of a missing one.
+	offset := func(v js.Value, name string, def, max float64, site bsite) (float64, error) {
 		if v.IsUndefined() {
 			return def, nil
 		}
 		if err := errors.ValidateIntegerIn(r, v, name, 0, max); err != nil {
-			return 0, err
+			return 0, s.thrown(err, this, sValidateOffset, site)
 		}
 		return v.ToNumber()
 	}
-	targetStart, err := offset(call.Argument(1), "targetStart", 0, kMaxLength)
+	targetStart, err := offset(call.Argument(1), "targetStart", 0, kMaxLength, sCompareTargetStart)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -748,19 +846,19 @@ func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	targetEnd, err := offset(call.Argument(2), "targetEnd", tl, tl)
+	targetEnd, err := offset(call.Argument(2), "targetEnd", tl, tl, sCompareTargetEnd)
 	if err != nil {
 		return js.Value{}, err
 	}
-	sourceStart, err := offset(call.Argument(3), "sourceStart", 0, kMaxLength)
+	sourceStart, err := offset(call.Argument(3), "sourceStart", 0, kMaxLength, sCompareSourceStart)
 	if err != nil {
 		return js.Value{}, err
 	}
-	sl, err := s.viewNum(call.This, "length")
+	sl, err := s.viewNum(this, "length")
 	if err != nil {
 		return js.Value{}, err
 	}
-	sourceEnd, err := offset(call.Argument(4), "sourceEnd", sl, sl)
+	sourceEnd, err := offset(call.Argument(4), "sourceEnd", sl, sl, sCompareSourceEnd)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -774,12 +872,14 @@ func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 		return r.ToValue(1)
 	}
 	// compareOffset (CompareOffset in node_buffer.cc), over the views' own bytes.
-	src, dst := s.bytes(call.This), s.bytes(target)
+	src, dst := s.bytes(this), s.bytes(target)
 	if sourceStart > float64(len(src)) {
-		return js.Value{}, errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, `The value of "sourceStart" is out of range.`))
+		err := errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, `The value of "sourceStart" is out of range.`))
+		return js.Value{}, s.thrown(err, this, sCompareOffset)
 	}
 	if targetStart > float64(len(dst)) {
-		return js.Value{}, errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, `The value of "targetStart" is out of range.`))
+		err := errors.Throw(errors.NewNativeError(r, "RangeError", errors.ErrCodeOutOfRange, `The value of "targetStart" is out of range.`))
+		return js.Value{}, s.thrown(err, this, sCompareOffset)
 	}
 	ss, se, ts, te := int(sourceStart), clampIndex(sourceEnd), int(targetStart), clampIndex(targetEnd)
 	toCmp := min(se-ss, te-ts, len(src)-ss, len(dst)-ts)
@@ -800,23 +900,34 @@ func (s *state) compareMethod(call js.FunctionCall) (js.Value, error) {
 
 // bidirectionalIndexOf is indexOf (forward) and lastIndexOf over a number, a string in an encoding,
 // or a Uint8Array.
-func (s *state) bidirectionalIndexOf(buf, val, byteOffsetV, encV js.Value, forward bool) (js.Value, error) {
+// It is called from the frames of outer.
+func (s *state) bidirectionalIndexOf(buf, val, byteOffsetV, encV js.Value, forward bool, outer ...bsite) (js.Value, error) {
 	r := s.r
+	at := func(site bsite) []bsite { return append([]bsite{site}, outer...) }
 	if !buf.IsArrayBufferView() {
-		return js.Value{}, errors.ArgType(r, "buffer", []string{"Buffer", "TypedArray", "DataView"}, buf)
+		err := errors.ArgType(r, "buffer", []string{"Buffer", "TypedArray", "DataView"}, buf)
+		return js.Value{}, s.thrown(err, buf, at(sIndexOfBuffer)...)
 	}
 	if byteOffsetV.IsString() {
 		encV = byteOffsetV
 		byteOffsetV = js.Value{}
 	}
-	byteOffset, err := byteOffsetV.ToNumber()
+	// byteOffset > 0x7fffffff, byteOffset < -0x80000000 and +byteOffset each convert it.
+	byteOffset, err := s.toCompare(byteOffsetV, buf, at(sIndexOfAbove))
 	if err != nil {
 		return js.Value{}, err
 	}
 	if byteOffset > 0x7fffffff {
 		byteOffset = 0x7fffffff
-	} else if byteOffset < -0x80000000 {
-		byteOffset = -0x80000000
+	} else {
+		if byteOffset, err = s.toCompare(byteOffsetV, buf, at(sIndexOfBelow)); err != nil {
+			return js.Value{}, err
+		}
+		if byteOffset < -0x80000000 {
+			byteOffset = -0x80000000
+		} else if byteOffset, err = s.toNumber(byteOffsetV, buf, at(sIndexOfNumber)); err != nil {
+			return js.Value{}, err
+		}
 	}
 	if math.IsNaN(byteOffset) {
 		if forward {
@@ -845,7 +956,7 @@ func (s *state) bidirectionalIndexOf(buf, val, byteOffsetV, encV js.Value, forwa
 	e := encUTF8
 	known := true
 	if !encV.IsUndefined() {
-		name, err := encV.ToString()
+		name, err := s.encodingName(encV, buf, at(sIndexOfEncoding))
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -853,7 +964,7 @@ func (s *state) bidirectionalIndexOf(buf, val, byteOffsetV, encV js.Value, forwa
 	}
 	if val.IsString() {
 		if !known {
-			return js.Value{}, errors.UnknownEncoding(r, encV)
+			return js.Value{}, s.thrown(errors.UnknownEncoding(r, encV), buf, at(sIndexOfUnknown)...)
 		}
 		hay := s.bytes(buf)
 		if e == encUCS2 {
@@ -872,7 +983,8 @@ func (s *state) bidirectionalIndexOf(buf, val, byteOffsetV, encV js.Value, forwa
 		}
 		return r.ToValue(indexOfBytes(s.bytes(buf), s.bytes(val), offset, forward, e == encUCS2))
 	}
-	return js.Value{}, errors.ArgType(r, "value", []string{"number", "string", "Buffer", "Uint8Array"}, val)
+	err = errors.ArgType(r, "value", []string{"number", "string", "Buffer", "Uint8Array"}, val)
+	return js.Value{}, s.thrown(err, buf, at(sIndexOfValue)...)
 }
 
 // indexOfOffset is node's IndexOfOffset: where a search starts, -1 when none can match.
@@ -975,7 +1087,9 @@ func indexOfNumber(hay []byte, needle byte, offset int64, forward bool) int64 {
 }
 
 // fillImpl is _fill: a number, a buffer, or a string in an encoding, over [offset, end).
-func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, error) {
+// fillImpl is lib/buffer.js's _fill, called from outer with receiver this: a number written as it
+// is, any other value that is no string or view converted by the binding's fill.
+func (s *state) fillImpl(buf, value, offsetV, endV, encV, this js.Value, outer bsite) (js.Value, error) {
 	r := s.r
 	isNumber := false
 	var num float64
@@ -998,9 +1112,9 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, er
 		var ok bool
 		if e, ok = normalizeEncoding(encV); !ok {
 			if err := errors.ValidateString(r, encV, "encoding"); err != nil {
-				return js.Value{}, err
+				return js.Value{}, s.thrown(err, this, sFillEncodingType, outer)
 			}
-			return js.Value{}, errors.UnknownEncoding(r, encV)
+			return js.Value{}, s.thrown(errors.UnknownEncoding(r, encV), this, sFillUnknown, outer)
 		}
 		str = value.String()
 		if units := wtf8.Decode(str); len(units) == 0 {
@@ -1008,22 +1122,29 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, er
 		} else if len(units) == 1 && e == encUTF8 && units[0] < 128 || len(units) == 1 && e == encLatin1 {
 			isNumber, num = true, float64(units[0])
 		}
+	case value.IsNumber():
+		isNumber = true
+		num, _ = value.ToNumber()
 	case value.IsArrayBufferView():
 	default:
 		isNumber = true
-		n, err := value.ToNumber()
-		if err != nil {
-			return js.Value{}, err
-		}
-		num = n
 	}
-	start, end, done, err := s.fillRange(buf, offsetV, endV)
+	start, end, done, err := s.fillRange(buf, offsetV, endV, this, outer)
 	if err != nil || done {
 		return buf, err
 	}
 	b := s.bytes(buf)
 	if start > end || end > len(b) {
-		return js.Value{}, outOfBounds(r, "")
+		site := sFillBounds // the binding's
+		if value.IsNumber() || value.IsString() && isNumber {
+			site = sFillNumberBounds
+		}
+		return js.Value{}, s.thrown(outOfBounds(r, ""), this, site, outer)
+	}
+	if isNumber && !value.IsNumber() && !value.IsString() {
+		if num, err = s.toNumber(value, this, []bsite{sFillBinding, outer}); err != nil {
+			return js.Value{}, err
+		}
 	}
 	if isNumber {
 		v := byte(toUint32(num))
@@ -1044,7 +1165,7 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, er
 	}
 	if fillLen := end - start; n < fillLen {
 		if n == 0 {
-			return js.Value{}, errors.ArgValue(r, "value", value, "")
+			return js.Value{}, s.thrown(errors.ArgValue(r, "value", value, ""), this, sFillInvalid, outer)
 		}
 		for in := n; in < fillLen; {
 			in += copy(b[start+in:end], b[start:start+min(in, fillLen-in)])
@@ -1055,14 +1176,14 @@ func (s *state) fillImpl(buf, value, offsetV, endV, encV js.Value) (js.Value, er
 
 // fillRange checks [offset, end) of buf as _fill does, buf.length read where it reads it; done when
 // the range is empty.
-func (s *state) fillRange(buf, offsetV, endV js.Value) (start, end int, done bool, err error) {
+func (s *state) fillRange(buf, offsetV, endV, this js.Value, outer bsite) (start, end int, done bool, err error) {
 	r := s.r
 	if offsetV.IsUndefined() {
 		e, err := s.viewNum(buf, "length")
 		return 0, clampIndex(e), false, err
 	}
 	if err := errors.ValidateIntegerIn(r, offsetV, "offset", 0, kMaxLength); err != nil {
-		return 0, 0, false, err
+		return 0, 0, false, s.thrown(err, this, sValidateOffset, sFillOffset, outer)
 	}
 	o, _ := offsetV.ToNumber()
 	length, err := s.viewNum(buf, "length")
@@ -1072,7 +1193,7 @@ func (s *state) fillRange(buf, offsetV, endV js.Value) (start, end int, done boo
 	e := length
 	if !endV.IsUndefined() {
 		if err := errors.ValidateIntegerIn(r, endV, "end", 0, length); err != nil {
-			return 0, 0, false, err
+			return 0, 0, false, s.thrown(err, this, sValidateOffset, sFillEnd, outer)
 		}
 		e, _ = endV.ToNumber()
 	}
@@ -1101,7 +1222,7 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return s.callWrite(this, "utf8Write", str, s.num(0), lv)
+		return s.callWrite(this, encUTF8, str, s.num(0), lv, sWriteDefault)
 	}
 	if lengthV.IsUndefined() && offsetV.IsString() {
 		lv, _, err := thisLength()
@@ -1117,7 +1238,7 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 			return js.Value{}, err
 		}
 		if err := errors.ValidateIntegerIn(r, offsetV, "offset", 0, length); err != nil {
-			return js.Value{}, err
+			return js.Value{}, s.thrown(err, this, sValidateOffset, sWriteOffset)
 		}
 		if _, length, err = thisLength(); err != nil {
 			return js.Value{}, err
@@ -1135,7 +1256,7 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 				return js.Value{}, err
 			}
 			if err := errors.ValidateIntegerIn(r, lengthV, "length", 0, length); err != nil {
-				return js.Value{}, err
+				return js.Value{}, s.thrown(err, this, sValidateOffset, sWriteLength)
 			}
 			if l, _ := lengthV.ToNumber(); l > remaining {
 				lengthV = s.num(remaining)
@@ -1143,36 +1264,44 @@ func (s *state) writeMethod(call js.FunctionCall) (js.Value, error) {
 		}
 	}
 	if !encV.ToBoolean() || encV.IsString() && encV.String() == "utf8" {
-		return s.callWrite(this, "utf8Write", str, offsetV, lengthV)
+		return s.callWrite(this, encUTF8, str, offsetV, lengthV, sWriteUTF8)
 	}
 	if encV.IsString() && encV.String() == "ascii" {
-		return s.callWrite(this, "asciiWrite", str, offsetV, lengthV)
+		return s.callWrite(this, encASCII, str, offsetV, lengthV, sWriteASCII)
 	}
-	name, err := encV.ToString()
+	name, err := s.encodingName(encV, this, []bsite{sWriteEncoding})
 	if err != nil {
 		return js.Value{}, err
 	}
 	e, ok := getEncoding(name)
 	if !ok {
-		return js.Value{}, errors.UnknownEncoding(r, encV)
+		return js.Value{}, s.thrown(errors.UnknownEncoding(r, encV), this, sWriteUnknown)
 	}
-	return s.callWrite(this, encMethodName(e)+"Write", str, offsetV, lengthV)
-}
-
-func (s *state) callWrite(this js.Value, method string, str, offset, length js.Value) (js.Value, error) {
-	f, err := goGet(s.r, this, method)
-	if err != nil {
-		return js.Value{}, err
-	}
-	return s.r.Call(f, this, str, offset, length)
+	return s.callWrite(this, e, str, offsetV, lengthV, opsOf(name, e).write, sWriteOps)
 }
 
 // toJSON is buf.toJSON(): { type: 'Buffer', data: [...bytes] }.
 // this.length is read as lib/buffer.js reads it: to test, to size new Array and to bound each step;
 // an index past the view's bytes reads undefined.
 func (s *state) toJSON(call js.FunctionCall) (js.Value, error) {
-	r := s.r
 	this := call.This
+	if s.isUint8Array(this) {
+		return s.toJSONOf(this)
+	}
+	if this.IsNullish() {
+		err := s.r.ThrowTypeError("Cannot read properties of %s (reading 'length')", this.String())
+		return js.Value{}, s.thrown(err, this, sToJSON)
+	}
+	var v js.Value
+	err := s.in(sToJSON, this, func() (err error) {
+		v, err = s.toJSONOf(this)
+		return err
+	})
+	return v, err
+}
+
+func (s *state) toJSONOf(this js.Value) (js.Value, error) {
+	r := s.r
 	n, err := s.viewNum(this, "length")
 	if err != nil {
 		return js.Value{}, err
@@ -1219,9 +1348,9 @@ func (s *state) toJSON(call js.FunctionCall) (js.Value, error) {
 	return r.NewObjectWith(js.Value{}, keys[:], vals[:])
 }
 
-// adjustOffset is lib/buffer.js's adjustOffset.
-func adjustOffset(v js.Value, length float64) (float64, error) {
-	n, err := v.ToNumber()
+// adjustOffset is lib/buffer.js's adjustOffset, called from the frames of chain.
+func (s *state) adjustOffset(v js.Value, length float64, this js.Value, chain ...bsite) (float64, error) {
+	n, err := s.toNumber(v, this, append([]bsite{sAdjustOffset}, chain...))
 	if err != nil {
 		return 0, err
 	}
@@ -1245,20 +1374,24 @@ func adjustOffset(v js.Value, length float64) (float64, error) {
 
 // subarray is buf.subarray([start[, end]]): a FastBuffer over the same memory.
 func (s *state) subarray(call js.FunctionCall) (js.Value, error) {
+	return s.subarrayOf(call.This, call.Argument(0), call.Argument(1))
+}
+
+// subarrayOf is subarray called from the frames of outer.
+func (s *state) subarrayOf(this, startV, endV js.Value, outer ...bsite) (js.Value, error) {
 	r := s.r
-	this := call.This
 	lv, err := goGet(r, this, "length")
 	if err != nil {
 		return js.Value{}, err
 	}
 	srcLength, _ := lv.ToNumber()
-	start, err := adjustOffset(call.Argument(0), srcLength)
+	start, err := s.adjustOffset(startV, srcLength, this, append([]bsite{sSubarrayStart}, outer...)...)
 	if err != nil {
 		return js.Value{}, err
 	}
 	end := srcLength
-	if e := call.Argument(1); !e.IsUndefined() {
-		if end, err = adjustOffset(e, srcLength); err != nil {
+	if !endV.IsUndefined() {
+		if end, err = s.adjustOffset(endV, srcLength, this, append([]bsite{sSubarrayEnd}, outer...)...); err != nil {
 			return js.Value{}, err
 		}
 	}
@@ -1281,14 +1414,15 @@ func (s *state) subarray(call js.FunctionCall) (js.Value, error) {
 // swap is swap16/32/64: each group of size bytes reversed in place. this.length is read once, as
 // lib/buffer.js reads it: a short buffer is swapped by index up to it, a long one by the binding over
 // the view's own bytes.
-func (s *state) swap(this js.Value, size int) (js.Value, error) {
+func (s *state) swap(this js.Value, size int, site bsite) (js.Value, error) {
 	r := s.r
 	n, err := s.viewNum(this, "length")
 	if err != nil {
 		return js.Value{}, err
 	}
 	if math.Mod(n, float64(size)) != 0 {
-		return js.Value{}, errors.Coded(r, "RangeError", "ERR_INVALID_BUFFER_SIZE", "Buffer size must be a multiple of "+strconv.Itoa(size*8)+"-bits")
+		err := errors.Coded(r, "RangeError", "ERR_INVALID_BUFFER_SIZE", "Buffer size must be a multiple of "+strconv.Itoa(size*8)+"-bits")
+		return js.Value{}, s.thrown(err, this, site)
 	}
 	b := s.bytes(this)
 	limit := 192.0

@@ -18,12 +18,14 @@ import (
 const ModuleName = "buffer"
 
 // Builtin is what this package takes from node's builtin loader (internal/builtin), which imports it
-// and so sets these: private symbols, builtin modules, option values and the node_modules check.
+// and so sets these: private symbols, builtin modules, option values, the node_modules check and the
+// primordials.
 var Builtin struct {
 	PrivateSymbol       func(r *js.Runtime, name string) (js.Value, error)
 	Require             func(r *js.Runtime, id string) (js.Value, error)
 	OptionValue         func(name string) any
 	IsInsideNodeModules func(r *js.Runtime, limit int, def bool) bool
+	Primordials         func(r *js.Runtime) (js.Value, error)
 }
 
 // kMaxLength and kStringMaxLength are V8's limits on a typed array and a string, as node reports them.
@@ -51,6 +53,15 @@ type state struct {
 	inspectMaxBytes float64
 	warned          bool
 	checks          int
+
+	frames            []js.FrameSite       // each bsite's, made on first use
+	captureStackTrace js.Value             // primordials' ErrorCaptureStackTrace
+	ops               js.Value             // the receiver of the encoding ops' frames
+	writers           [encHex + 1]js.Value // the <encoding>Write methods
+	slicers           [encHex + 1]js.Value // the <encoding>Slice methods
+	objectValueOf     js.Value             // Object.prototype.valueOf
+	indexOf           js.Value             // Buffer.prototype.indexOf
+	subarrayFn        js.Value             // Buffer.prototype.subarray
 
 	kType, kData js.PropKey // toJSON's result keys
 	typeName     js.Value   // 'Buffer'
@@ -206,8 +217,7 @@ func (s *state) isAnyArrayBuffer(v js.Value) bool {
 	if !v.IsObject() || v.IsArrayBufferView() {
 		return false
 	}
-	_, ok := s.r.Bytes(v)
-	return ok
+	return s.r.InternalClass(v) == "ArrayBuffer" || s.r.IsSharedArrayBuffer(v)
 }
 
 // isBuffer is b instanceof Buffer.
@@ -418,7 +428,7 @@ func AllocUnsafeSlow(r *js.Runtime, size js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
-	if _, err := s.validateSize(size); err != nil {
+	if _, err := s.validateSize(size, s.buffer, sAllocSlowSize); err != nil {
 		return js.Value{}, err
 	}
 	return s.newFast(size)

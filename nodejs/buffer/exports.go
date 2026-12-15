@@ -17,7 +17,7 @@ import (
 func (s *state) installExports() error {
 	r, ex := s.r, s.exports
 	slow, err := s.jsFn("SlowBuffer", 1, func(call js.FunctionCall) (js.Value, error) {
-		if _, err := s.validateSize(call.Argument(0)); err != nil {
+		if _, err := s.validateSize(call.Argument(0), call.This, sSlowBufferSize); err != nil {
 			return js.Value{}, err
 		}
 		return s.newFast(call.Argument(0))
@@ -41,16 +41,18 @@ func (s *state) installExports() error {
 		f      js.Func
 	}{
 		{"transcode", 3, s.transcode},
-		{"isUtf8", 1, func(call js.FunctionCall) (js.Value, error) { return s.check(call.Argument(0), utf8.Valid) }},
+		{"isUtf8", 1, func(call js.FunctionCall) (js.Value, error) {
+			return s.check(call.This, call.Argument(0), utf8.Valid, sIsUtf8Input, sIsUtf8Binding)
+		}},
 		{"isAscii", 1, func(call js.FunctionCall) (js.Value, error) {
-			return s.check(call.Argument(0), func(b []byte) bool {
+			return s.check(call.This, call.Argument(0), func(b []byte) bool {
 				for _, c := range b {
 					if c >= 0x80 {
 						return false
 					}
 				}
 				return true
-			})
+			}, sIsAsciiInput, sIsAsciiBinding)
 		}},
 	}
 	if err := ex.Set("Buffer", s.buffer); err != nil {
@@ -126,13 +128,34 @@ func defineLazyExport(r *js.Runtime, exports js.Value, name string, get func(*js
 	return exports.SetLazyDataProperty(name, func() (js.Value, error) { return get(r) }, true)
 }
 
-// check is isUtf8 / isAscii over a TypedArray or ArrayBuffer.
-func (s *state) check(v js.Value, ok func([]byte) bool) (js.Value, error) {
+// check is isUtf8 / isAscii over a TypedArray or ArrayBuffer, a wrong type thrown at input and a
+// detached buffer by the binding's call at binding.
+func (s *state) check(this, v js.Value, ok func([]byte) bool, input, binding bsite) (js.Value, error) {
 	r := s.r
-	if !(v.IsArrayBufferView() && r.TypedArrayName(v) != "") && !s.isAnyArrayBuffer(v) {
-		return js.Value{}, errors.ArgType(r, "input", []string{"ArrayBuffer", "Buffer", "TypedArray"}, v)
+	buf := v
+	if v.IsArrayBufferView() && r.TypedArrayName(v) != "" {
+		buf, _ = r.ViewBuffer(v)
+	} else if !s.isAnyArrayBuffer(v) {
+		return js.Value{}, s.thrown(errors.ArgType(r, "input", []string{"ArrayBuffer", "Buffer", "TypedArray"}, v), this, input)
+	}
+	if r.WasDetached(buf) {
+		err := errors.Throw(errors.NewNativeError(r, "Error", "ERR_INVALID_STATE", "Cannot validate on a detached buffer"))
+		return js.Value{}, s.thrown(err, this, binding)
 	}
 	return r.ToValue(ok(s.bytes(v)))
+}
+
+// templateString is `${v}`, in the frames of chain when that can run the program's code or throw.
+func (s *state) templateString(v, this js.Value, chain ...bsite) (string, error) {
+	if !mayRun(v) {
+		return v.ToString()
+	}
+	var str string
+	err := s.within(this, chain, func() (err error) {
+		str, err = v.ToString()
+		return err
+	})
+	return str, err
 }
 
 // domException throws a DOMException named name.
@@ -160,10 +183,11 @@ func (s *state) domException(msg, name string) error {
 // btoa is the forgiving btoa: latin1 characters only, base64-encoded.
 func (s *state) btoa(call js.FunctionCall) (js.Value, error) {
 	r := s.r
+	this := call.This
 	if len(call.Arguments) == 0 {
-		return js.Value{}, errors.MissingArgs(r, "input")
+		return js.Value{}, s.thrown(errors.MissingArgs(r, "input"), this, sBtoaArgs)
 	}
-	str, err := call.Argument(0).ToString()
+	str, err := s.templateString(call.Argument(0), this, sBtoaInput)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -171,7 +195,7 @@ func (s *state) btoa(call js.FunctionCall) (js.Value, error) {
 	b := make([]byte, len(units))
 	for i, u := range units {
 		if u > 0xFF {
-			return js.Value{}, s.domException("Invalid character", "InvalidCharacterError")
+			return js.Value{}, s.thrown(s.domException("Invalid character", "InvalidCharacterError"), this, sBtoaInvalid)
 		}
 		b[i] = byte(u)
 	}
@@ -181,10 +205,11 @@ func (s *state) btoa(call js.FunctionCall) (js.Value, error) {
 // atob is the WHATWG forgiving-base64 decode, as a latin1 string.
 func (s *state) atob(call js.FunctionCall) (js.Value, error) {
 	r := s.r
+	this := call.This
 	if len(call.Arguments) == 0 {
-		return js.Value{}, errors.MissingArgs(r, "input")
+		return js.Value{}, s.thrown(errors.MissingArgs(r, "input"), this, sAtobArgs)
 	}
-	str, err := call.Argument(0).ToString()
+	str, err := s.templateString(call.Argument(0), this, sAtobInput)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -204,11 +229,12 @@ func (s *state) atob(call js.FunctionCall) (js.Value, error) {
 	}
 	for _, u := range data {
 		if !(u >= 'A' && u <= 'Z' || u >= 'a' && u <= 'z' || u >= '0' && u <= '9' || u == '+' || u == '/') {
-			return js.Value{}, s.domException("Invalid character", "InvalidCharacterError")
+			return js.Value{}, s.thrown(s.domException("Invalid character", "InvalidCharacterError"), this, sAtobInvalid)
 		}
 	}
 	if len(data)%4 == 1 {
-		return js.Value{}, s.domException("The string to be decoded is not correctly encoded.", "InvalidCharacterError")
+		err := s.domException("The string to be decoded is not correctly encoded.", "InvalidCharacterError")
+		return js.Value{}, s.thrown(err, this, sAtobRemainder)
 	}
 	raw := make([]byte, len(data))
 	for i, u := range data {
@@ -226,19 +252,24 @@ func (s *state) atob(call js.FunctionCall) (js.Value, error) {
 // node's ICU encodings and encoded in another; a character the target cannot hold becomes '?'.
 func (s *state) transcode(call js.FunctionCall) (js.Value, error) {
 	r := s.r
+	this := call.This
 	source, fromV, toV := call.Argument(0), call.Argument(1), call.Argument(2)
 	if !s.isUint8Array(source) {
-		return js.Value{}, errors.ArgType(r, "source", []string{"Buffer", "Uint8Array"}, source)
+		return js.Value{}, s.thrown(errors.ArgType(r, "source", []string{"Buffer", "Uint8Array"}, source), this, sTranscodeSource)
 	}
 	if len(s.bytes(source)) == 0 {
 		return s.newFast()
 	}
+	// The binding parses only a string encoding; any other value is its default, which transcode
+	// does not support.
 	norm := func(v js.Value) string {
 		if e, ok := normalizeEncoding(v); ok {
 			return encNames[e]
 		}
-		str, _ := v.ToString()
-		return str
+		if v.IsString() {
+			return v.String()
+		}
+		return ""
 	}
 	from, to := norm(fromV), norm(toV)
 	supported := map[string]bool{"ascii": true, "latin1": true, "ucs2": true, "utf16le": true, "utf8": true}
@@ -253,7 +284,7 @@ func (s *state) transcode(call js.FunctionCall) (js.Value, error) {
 		if err := ex.Set("errno", 1); err != nil {
 			return js.Value{}, err
 		}
-		return js.Value{}, r.Throw(ex)
+		return js.Value{}, s.thrown(r.Throw(ex), this, sGenericNodeError, sWrappedFn, sTranscodeError)
 	}
 	src := s.bytes(source)
 	var str string

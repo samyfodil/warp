@@ -6,6 +6,7 @@ import (
 
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/goutil"
 )
 
 // jsFn is a function as node's lib writes one: named, of a length, with a prototype, constructible.
@@ -103,6 +104,11 @@ func (s *state) installStatics() error {
 	if err := b.DefineAccessorProperty(species, get, js.Value{}, false, true); err != nil {
 		return err
 	}
+	valueOf, err := goutil.Global(r, "Object", "prototype", "valueOf")
+	if err != nil {
+		return err
+	}
+	s.objectValueOf = valueOf.Keep()
 	util, err := Builtin.Require(r, "internal/util")
 	if err != nil {
 		return err
@@ -120,67 +126,93 @@ func (s *state) installStatics() error {
 
 // from is Buffer.from(value[, encodingOrOffset[, length]]).
 func (s *state) from(call js.FunctionCall) (js.Value, error) {
-	return s.fromValue(call.Argument(0), call.Argument(1), call.Argument(2))
+	return s.fromValue(call.This, call.Argument(0), call.Argument(1), call.Argument(2))
 }
 
-func (s *state) fromValue(value, encodingOrOffset, length js.Value) (js.Value, error) {
-	r := s.r
+// fromValue is Buffer.from called with receiver this; an object runs in its frame.
+func (s *state) fromValue(this, value, encodingOrOffset, length js.Value) (js.Value, error) {
 	if value.IsString() {
-		return s.fromString(value.String(), encodingOrOffset)
+		return s.fromString(value.String(), encodingOrOffset, this, sFromString)
 	}
 	if value.IsObject() && !value.IsFunction() {
 		if s.isAnyArrayBuffer(value) {
-			return s.fromArrayBuffer(value, encodingOrOffset, length)
+			return s.fromArrayBuffer(value, encodingOrOffset, length, this)
 		}
-		valueOf, err := value.Get("valueOf")
+		var out js.Value
+		err := s.in(sFromValueOfGet, this, func() (err error) {
+			out, err = s.fromObjectValue(this, value, encodingOrOffset, length)
+			return err
+		})
+		return out, err
+	}
+	return js.Value{}, s.thrown(s.fromArgType(value), this, sFromThrow)
+}
+
+func (s *state) fromArgType(value js.Value) error {
+	return errors.ArgType(s.r, "first argument", []string{"string", "Buffer", "ArrayBuffer", "Array", "Array-like Object"}, value)
+}
+
+// fromObjectValue is Buffer.from of an object that is no ArrayBuffer, in from's frame: what its
+// valueOf gives when that is another string or object, an array-like or a serialized Buffer, or
+// the string its Symbol.toPrimitive gives.
+func (s *state) fromObjectValue(this, value, encodingOrOffset, length js.Value) (js.Value, error) {
+	r := s.r
+	valueOf, err := value.Get("valueOf")
+	if err != nil {
+		return js.Value{}, err
+	}
+	if valueOf.ToBoolean() && !valueOf.SameAs(s.objectValueOf) {
+		s.move(sFromValueOf)
+		v, err := r.Call(valueOf, value)
 		if err != nil {
 			return js.Value{}, err
 		}
-		if valueOf.ToBoolean() {
-			v, err := r.Call(valueOf, value)
-			if err != nil {
-				return js.Value{}, err
-			}
-			if !v.IsNullish() && !v.SameAs(value) && (v.IsString() || v.IsObject() && !v.IsFunction()) {
-				return s.fromValue(v, encodingOrOffset, length)
-			}
-		}
-		b, ok, err := s.fromObject(value)
-		if err != nil || ok {
-			return b, err
-		}
-		toPrim, err := r.Symbol("toPrimitive")
-		if err != nil {
-			return js.Value{}, err
-		}
-		tp, err := value.GetKey(toPrim)
-		if err != nil {
-			return js.Value{}, err
-		}
-		if tp.IsFunction() {
-			hint, err := r.ToValue("string")
-			if err != nil {
-				return js.Value{}, err
-			}
-			p, err := r.Call(tp, value, hint)
-			if err != nil {
-				return js.Value{}, err
-			}
-			if p.IsString() {
-				return s.fromString(p.String(), encodingOrOffset)
-			}
+		if !v.IsNullish() && !v.SameAs(value) && (v.IsString() || v.IsObject() && !v.IsFunction()) {
+			s.move(sFromAgain)
+			return s.fromValue(js.Value{}, v, encodingOrOffset, length)
 		}
 	}
-	return js.Value{}, errors.ArgType(r, "first argument", []string{"string", "Buffer", "ArrayBuffer", "Array", "Array-like Object"}, value)
+	s.move(sFromObject)
+	b, ok, err := s.fromObject(value)
+	if err != nil || ok {
+		return b, err
+	}
+	s.move(sFromToPrimGet)
+	toPrim, err := r.Symbol("toPrimitive")
+	if err != nil {
+		return js.Value{}, err
+	}
+	tp, err := value.GetKey(toPrim)
+	if err != nil {
+		return js.Value{}, err
+	}
+	if tp.IsFunction() {
+		s.move(sFromToPrim)
+		hint, err := r.ToValue("string")
+		if err != nil {
+			return js.Value{}, err
+		}
+		p, err := r.Call(tp, value, hint)
+		if err != nil {
+			return js.Value{}, err
+		}
+		if p.IsString() {
+			s.move(sFromPrimString)
+			return s.fromString(p.String(), encodingOrOffset, this)
+		}
+	}
+	s.move(sFromThrow)
+	return js.Value{}, s.fromArgType(value)
 }
 
 // fromString is lib/buffer.js's fromString: utf8 for an encoding that is falsy, utf8 or not a string.
-func (s *state) fromString(str string, encoding js.Value) (js.Value, error) {
+// It is called from the frames of chain.
+func (s *state) fromString(str string, encoding, this js.Value, chain ...bsite) (js.Value, error) {
 	e := encUTF8
 	if encoding.ToBoolean() && encoding.IsString() && encoding.String() != "utf8" {
 		var ok bool
 		if e, ok = getEncoding(encoding.String()); !ok {
-			return js.Value{}, errors.UnknownEncoding(s.r, encoding)
+			return js.Value{}, s.thrown(errors.UnknownEncoding(s.r, encoding), this, append([]bsite{sStringEncoding}, chain...)...)
 		}
 	}
 	if str == "" {
@@ -238,12 +270,13 @@ func (s *state) createFromString(str string, e encoding, length int) (js.Value, 
 	return b, nil
 }
 
-// fromArrayBuffer is a Buffer over obj's memory from byteOffset, length bytes or to its end.
-func (s *state) fromArrayBuffer(obj, byteOffsetV, lengthV js.Value) (js.Value, error) {
+// fromArrayBuffer is a Buffer over obj's memory from byteOffset, length bytes or to its end, called
+// by Buffer.from with receiver this.
+func (s *state) fromArrayBuffer(obj, byteOffsetV, lengthV, this js.Value) (js.Value, error) {
 	r := s.r
 	byteOffset := 0.0
 	if !byteOffsetV.IsUndefined() {
-		n, err := byteOffsetV.ToNumber()
+		n, err := s.toNumber(byteOffsetV, this, []bsite{sABOffset, sFromArrayBuffer})
 		if err != nil {
 			return js.Value{}, err
 		}
@@ -261,17 +294,17 @@ func (s *state) fromArrayBuffer(obj, byteOffsetV, lengthV js.Value) (js.Value, e
 	}
 	maxLength := total - byteOffset
 	if maxLength < 0 {
-		return js.Value{}, outOfBounds(r, "offset")
+		return js.Value{}, s.thrown(outOfBounds(r, "offset"), this, sABOffsetBounds, sFromArrayBuffer)
 	}
 	args := []js.Value{obj, s.num(byteOffset)}
 	if !lengthV.IsUndefined() {
-		length, err := lengthV.ToNumber()
+		length, err := s.toNumber(lengthV, this, []bsite{sABLength, sFromArrayBuffer})
 		if err != nil {
 			return js.Value{}, err
 		}
 		if length > 0 {
 			if length > maxLength {
-				return js.Value{}, outOfBounds(r, "length")
+				return js.Value{}, s.thrown(outOfBounds(r, "length"), this, sABLengthBounds, sFromArrayBuffer)
 			}
 		} else {
 			length = 0
@@ -290,51 +323,62 @@ func outOfBounds(r *js.Runtime, name string) error {
 	return errors.Coded(r, "RangeError", "ERR_BUFFER_OUT_OF_BOUNDS", msg)
 }
 
-// fromObject is an array-like, a typed array or { type: 'Buffer', data: [...] } as a Buffer; ok
-// false for anything else.
-func (s *state) fromObject(obj js.Value) (js.Value, bool, error) {
-	length, err := obj.Get("length")
-	if err != nil {
-		return js.Value{}, false, err
-	}
-	isAB := false
-	if length.IsUndefined() {
-		buf, err := obj.Get("buffer")
+// fromObject is an array-like, a typed array or { type: 'Buffer', data: [...] } as a Buffer, in its
+// frame; ok false for anything else.
+func (s *state) fromObject(obj js.Value) (b js.Value, ok bool, err error) {
+	err = s.in(sObjectLength, js.Value{}, func() error {
+		length, err := obj.Get("length")
 		if err != nil {
-			return js.Value{}, false, err
+			return err
 		}
-		isAB = s.isAnyArrayBuffer(buf)
-	}
-	if !length.IsUndefined() || isAB {
-		if !length.IsNumber() {
-			b, err := s.newFast()
-			return b, true, err
-		}
-		b, err := s.fromArrayLike(obj, length)
-		return b, true, err
-	}
-	typ, err := obj.Get("type")
-	if err != nil {
-		return js.Value{}, false, err
-	}
-	if typ.IsString() && typ.String() == "Buffer" {
-		data, err := obj.Get("data")
-		if err != nil {
-			return js.Value{}, false, err
-		}
-		if data.IsArray() {
-			l, err := data.Get("length")
+		isAB := false
+		if length.IsUndefined() {
+			s.move(sObjectBuffer)
+			buf, err := obj.Get("buffer")
 			if err != nil {
-				return js.Value{}, false, err
+				return err
 			}
-			b, err := s.fromArrayLike(data, l)
-			return b, true, err
+			isAB = s.isAnyArrayBuffer(buf)
 		}
-	}
-	return js.Value{}, false, nil
+		if !length.IsUndefined() || isAB {
+			ok = true
+			if !length.IsNumber() {
+				b, err = s.newFast()
+				return err
+			}
+			s.move(sObjectArrayLike)
+			b, err = s.fromArrayLike(obj, length)
+			return err
+		}
+		s.move(sObjectType)
+		typ, err := obj.Get("type")
+		if err != nil {
+			return err
+		}
+		if typ.IsString() && typ.String() == "Buffer" {
+			s.move(sObjectData)
+			data, err := obj.Get("data")
+			if err != nil {
+				return err
+			}
+			if data.IsArray() {
+				s.move(sObjectDataArray)
+				l, err := data.Get("length")
+				if err != nil {
+					return err
+				}
+				ok = true
+				b, err = s.fromArrayLike(data, l)
+				return err
+			}
+		}
+		return nil
+	})
+	return b, ok, err
 }
 
-// fromArrayLike copies obj's elements, converted as a Uint8Array converts them.
+// fromArrayLike copies obj's elements, converted as a Uint8Array converts them; one that is no
+// typed array is read in fromArrayLike's frame.
 func (s *state) fromArrayLike(obj, lengthV js.Value) (js.Value, error) {
 	n, err := lengthV.ToNumber()
 	if err != nil {
@@ -347,6 +391,7 @@ func (s *state) fromArrayLike(obj, lengthV js.Value) (js.Value, error) {
 	if err != nil {
 		return js.Value{}, err
 	}
+	typed := obj.IsArrayBufferView()
 	if n < float64(half) {
 		b, err := s.poolSlice(int(n))
 		if err != nil {
@@ -356,12 +401,26 @@ func (s *state) fromArrayLike(obj, lengthV js.Value) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		if _, err := s.r.Call(set, b, obj, s.num(0)); err != nil {
-			return js.Value{}, err
+		copyIn := func() error {
+			_, err := s.r.Call(set, b, obj, s.num(0))
+			return err
 		}
-		return b, nil
+		if typed {
+			err = copyIn()
+		} else {
+			err = s.in(sArrayLikeSet, js.Value{}, copyIn)
+		}
+		return b, err
 	}
-	return s.newFast(obj)
+	if typed {
+		return s.newFast(obj)
+	}
+	var b js.Value
+	err = s.within(js.Value{}, []bsite{sNewFastBuffer, sArrayLikeNew}, func() (err error) {
+		b, err = s.newFast(obj)
+		return err
+	})
+	return b, err
 }
 
 // copyBytesFrom is Buffer.copyBytesFrom(view[, offset[, length]]): a copy of a typed array's
@@ -370,7 +429,7 @@ func (s *state) copyBytesFrom(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	view, offsetV, lengthV := call.Argument(0), call.Argument(1), call.Argument(2)
 	if !view.IsArrayBufferView() || r.TypedArrayName(view) == "" {
-		return js.Value{}, errors.ArgType(r, "view", []string{"TypedArray"}, view)
+		return js.Value{}, s.thrown(errors.ArgType(r, "view", []string{"TypedArray"}, view), call.This, sCopyBytesView)
 	}
 	lv, err := view.Get("length")
 	if err != nil {
@@ -387,7 +446,7 @@ func (s *state) copyBytesFrom(call js.FunctionCall) (js.Value, error) {
 		offset := 0.0
 		if !offsetV.IsUndefined() {
 			if err := errors.ValidateIntegerIn(r, offsetV, "offset", 0, kMaxLength); err != nil {
-				return js.Value{}, err
+				return js.Value{}, s.thrown(err, call.This, sCopyBytesOffset)
 			}
 			offset, _ = offsetV.ToNumber()
 			if offset >= viewLength {
@@ -397,7 +456,7 @@ func (s *state) copyBytesFrom(call js.FunctionCall) (js.Value, error) {
 		end := viewLength
 		if !lengthV.IsUndefined() {
 			if err := errors.ValidateIntegerIn(r, lengthV, "length", 0, kMaxLength); err != nil {
-				return js.Value{}, err
+				return js.Value{}, s.thrown(err, call.This, sCopyBytesLength)
 			}
 			l, _ := lengthV.ToNumber()
 			end = offset + l
@@ -444,17 +503,24 @@ func (s *state) of(call js.FunctionCall) (js.Value, error) {
 		return js.Value{}, err
 	}
 	for k, item := range call.Arguments {
-		if err := b.Set(strconv.Itoa(k), item); err != nil {
+		set := func() error { return b.Set(strconv.Itoa(k), item) }
+		if mayRun(item) {
+			err = s.in(sOfItem, call.This, set)
+		} else {
+			err = set()
+		}
+		if err != nil {
 			return js.Value{}, err
 		}
 	}
 	return b, nil
 }
 
-func (s *state) validateSize(v js.Value) (int, error) {
+// validateSize is validateNumber(size, 'size', 0, kMaxLength), called at site with receiver this.
+func (s *state) validateSize(v, this js.Value, site bsite) (int, error) {
 	min, max := 0.0, float64(kMaxLength)
 	if err := errors.ValidateNumber(s.r, v, "size", &min, &max); err != nil {
-		return 0, err
+		return 0, s.thrown(err, this, site)
 	}
 	n, err := v.ToNumber()
 	return int(n), err
@@ -463,7 +529,7 @@ func (s *state) validateSize(v js.Value) (int, error) {
 // alloc is Buffer.alloc(size[, fill[, encoding]]).
 func (s *state) alloc(call js.FunctionCall) (js.Value, error) {
 	sizeV, fill, enc := call.Argument(0), call.Argument(1), call.Argument(2)
-	size, err := s.validateSize(sizeV)
+	size, err := s.validateSize(sizeV, call.This, sAllocSize)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -476,14 +542,14 @@ func (s *state) alloc(call js.FunctionCall) (js.Value, error) {
 		if err != nil {
 			return js.Value{}, err
 		}
-		return s.fillImpl(b, fill, s.num(0), end, enc)
+		return s.fillImpl(b, fill, s.num(0), end, enc, call.This, sAllocFill)
 	}
 	return s.newFast(sizeV)
 }
 
 // allocUnsafe is Buffer.allocUnsafe(size): from the pool when small.
 func (s *state) allocUnsafe(call js.FunctionCall) (js.Value, error) {
-	size, err := s.validateSize(call.Argument(0))
+	size, err := s.validateSize(call.Argument(0), call.This, sAllocUnsafeSize)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -492,7 +558,7 @@ func (s *state) allocUnsafe(call js.FunctionCall) (js.Value, error) {
 
 // allocUnsafeSlow is Buffer.allocUnsafeSlow(size): memory of its own.
 func (s *state) allocUnsafeSlow(call js.FunctionCall) (js.Value, error) {
-	if _, err := s.validateSize(call.Argument(0)); err != nil {
+	if _, err := s.validateSize(call.Argument(0), call.This, sAllocSlowSize); err != nil {
 		return js.Value{}, err
 	}
 	return s.newFast(call.Argument(0))
@@ -523,10 +589,10 @@ func (s *state) compare(call js.FunctionCall) (js.Value, error) {
 	r := s.r
 	a, b := call.Argument(0), call.Argument(1)
 	if !s.isUint8Array(a) {
-		return js.Value{}, errors.ArgType(r, "buf1", []string{"Buffer", "Uint8Array"}, a)
+		return js.Value{}, s.thrown(errors.ArgType(r, "buf1", []string{"Buffer", "Uint8Array"}, a), call.This, sCompareBuf1)
 	}
 	if !s.isUint8Array(b) {
-		return js.Value{}, errors.ArgType(r, "buf2", []string{"Buffer", "Uint8Array"}, b)
+		return js.Value{}, s.thrown(errors.ArgType(r, "buf2", []string{"Buffer", "Uint8Array"}, b), call.This, sCompareBuf2)
 	}
 	if a.SameAs(b) {
 		return r.ToValue(0)
@@ -537,11 +603,11 @@ func (s *state) compare(call js.FunctionCall) (js.Value, error) {
 // concat is Buffer.concat(list[, totalLength]).
 func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 	r := s.r
+	this := call.This
 	list, lengthV := call.Argument(0), call.Argument(1)
 	if err := errors.ValidateArray(r, list, "list", 0); err != nil {
-		return js.Value{}, err
+		return js.Value{}, s.thrown(err, this, sConcatList)
 	}
-	// The loops read list.length on every step and list[i] and its length as lib/buffer.js does.
 	n, err := list.Get("length")
 	if err != nil {
 		return js.Value{}, err
@@ -549,6 +615,18 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 	if f, _ := n.ToNumber(); n.IsNumber() && f == 0 {
 		return s.newFast()
 	}
+	var out js.Value
+	err = s.in(sConcatItem, this, func() (err error) {
+		out, err = s.concatList(this, list, lengthV)
+		return err
+	})
+	return out, err
+}
+
+// concatList is the rest of Buffer.concat, in its frame: the loops read list.length on every step
+// and list[i] and its length as lib/buffer.js does, and add up the lengths as its += does.
+func (s *state) concatList(this, list, lengthV js.Value) (js.Value, error) {
+	r := s.r
 	more := func(i int) (bool, error) {
 		n, err := list.Get("length")
 		if err != nil {
@@ -557,17 +635,21 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 		l, err := n.ToNumber()
 		return float64(i) < l, err
 	}
-	itemLength := func(i int) (js.Value, error) {
+	itemLength := func(i int, item, length bsite) (js.Value, error) {
+		s.move(item)
 		it, err := list.GetIndex(int64(i))
 		if err != nil {
 			return js.Value{}, err
 		}
+		s.move(length)
 		if it.IsNullish() {
 			return js.Value{}, r.ThrowTypeError("Cannot read properties of %s (reading 'length')", it.String())
 		}
 		return it.Get("length")
 	}
 	var length float64
+	sum := ""
+	isSum := false // length += a string made it one
 	if lengthV.IsUndefined() {
 		for i := 0; ; i++ {
 			if ok, err := more(i); err != nil || !ok {
@@ -576,15 +658,32 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 				}
 				break
 			}
-			l, err := itemLength(i)
+			l, err := itemLength(i, sConcatItem, sConcatItemLength)
 			if err != nil {
 				return js.Value{}, err
 			}
 			if !l.ToBoolean() {
 				continue
 			}
-			if l, err = itemLength(i); err != nil {
+			if l, err = itemLength(i, sConcatItemAgain, sConcatLengthAgain); err != nil {
 				return js.Value{}, err
+			}
+			if l, err = r.ToPrimitive(l); err != nil {
+				return js.Value{}, err
+			}
+			if isSum || l.IsString() {
+				x, err := l.ToString()
+				if err != nil {
+					return js.Value{}, err
+				}
+				if !isSum {
+					sum, isSum = s.num(length).String(), true
+				}
+				sum += x
+				continue
+			}
+			if l.IsBigInt() {
+				return js.Value{}, r.ThrowTypeError("Cannot mix BigInt and other types, use explicit conversions")
 			}
 			x, err := l.ToNumber()
 			if err != nil {
@@ -593,12 +692,21 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 			length += x
 		}
 	} else {
+		s.move(sConcatLength)
 		if err := errors.ValidateIntegerIn(r, lengthV, "length", 0, kMaxLength); err != nil {
-			return js.Value{}, err
+			return js.Value{}, s.thrown(err, this, sValidateOffset)
 		}
 		length, _ = lengthV.ToNumber()
 	}
-	size, err := s.validateSize(s.num(length))
+	s.move(sConcatAlloc)
+	sizeV := s.num(length)
+	if isSum {
+		var err error
+		if sizeV, err = r.ToValue(sum); err != nil {
+			return js.Value{}, err
+		}
+	}
+	size, err := s.validateSize(sizeV, s.buffer, sAllocUnsafeSize)
 	if err != nil {
 		return js.Value{}, err
 	}
@@ -614,17 +722,21 @@ func (s *state) concat(call js.FunctionCall) (js.Value, error) {
 			}
 			break
 		}
+		s.move(sConcatBuf)
 		buf, err := list.GetIndex(int64(i))
 		if err != nil {
 			return js.Value{}, err
 		}
 		if !s.isUint8Array(buf) {
+			s.move(sConcatNotBufItem)
 			it, err := list.GetIndex(int64(i))
 			if err != nil {
 				return js.Value{}, err
 			}
+			s.move(sConcatNotBuffer)
 			return js.Value{}, errors.ArgType(r, "list["+strconv.Itoa(i)+"]", []string{"Buffer", "Uint8Array"}, it)
 		}
+		s.move(sConcatBufLength)
 		end, err := s.viewNum(buf, "length")
 		if err != nil {
 			return js.Value{}, err
@@ -654,7 +766,8 @@ func (s *state) byteLengthFn(c js.RawCall) (js.Raw, error) {
 			n, err := v.Get("byteLength")
 			return n.Raw(), err
 		}
-		return js.Raw{}, errors.ArgType(s.r, "string", []string{"string", "Buffer", "ArrayBuffer"}, v)
+		err := errors.ArgType(s.r, "string", []string{"string", "Buffer", "ArrayBuffer"}, v)
+		return js.Raw{}, s.thrown(err, c.Lend(c.This()), sByteLengthString)
 	}
 	v, err := c.ToString(str)
 	if err != nil {
@@ -666,7 +779,12 @@ func (s *state) byteLengthFn(c js.RawCall) (js.Raw, error) {
 	if !c.ToBoolean(enc) {
 		return js.NumberRaw(float64(byteLength(v, encUTF8))), nil
 	}
-	name, err := c.ToString(enc)
+	var name string
+	if enc.IsString() {
+		name, err = c.ToString(enc)
+	} else {
+		name, err = s.encodingName(c.Lend(enc), c.Lend(c.This()), []bsite{sByteLengthEnc})
+	}
 	if err != nil {
 		return js.Raw{}, err
 	}
