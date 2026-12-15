@@ -3,8 +3,8 @@ package events
 import (
 	"github.com/samyfodil/warp/js"
 	"github.com/samyfodil/warp/nodejs/errors"
+	"github.com/samyfodil/warp/nodejs/eventtarget"
 	"github.com/samyfodil/warp/nodejs/goutil"
-	"github.com/samyfodil/warp/nodejs/internal/builtin"
 	"github.com/samyfodil/warp/nodejs/require"
 )
 
@@ -475,51 +475,56 @@ func Require(r *js.Runtime, module js.Value) error {
 	return module.Set("exports", ctor)
 }
 
-// setMaxListenersStatic is EventEmitter.setMaxListeners(n = defaultMaxListeners, ...eventTargets).
+// setMaxListenersStatic is EventEmitter.setMaxListeners(n = defaultMaxListeners, ...eventTargets),
+// in the frames node's function runs in.
 func (m *mod) setMaxListenersStatic(call js.FunctionCall) (js.Value, error) {
-	r := m.r
+	r, s := m.r, &m.sites
 	n := call.Argument(0)
 	if n.IsUndefined() {
 		n = m.defaultMaxListeners
 	}
-	zero := 0.0
-	if err := errors.ValidateNumber(r, n, "setMaxListeners", &zero, nil); err != nil {
-		return js.Value{}, err
-	}
-	if len(call.Arguments) <= 1 {
-		m.defaultMaxListeners = n.Keep()
-		return js.Value{}, nil
-	}
-	isEventTarget, err := m.internal("internal/event_target", "isEventTarget")
-	if err != nil {
-		return js.Value{}, err
-	}
-	for _, target := range call.Arguments[1:] {
-		is, err := isEventTarget.Call(js.Value{}, target)
-		if err != nil {
-			return js.Value{}, err
+	return js.Value{}, r.InFrame(s.maxValidate, call.This, func() error {
+		zero := 0.0
+		if err := errors.ValidateNumber(r, n, "setMaxListeners", &zero, nil); err != nil {
+			return err
 		}
-		if is.ToBoolean() {
-			if err := goutil.Set(r, target, m.kMaxEventTargetListeners, n); err != nil {
-				return js.Value{}, err
+		if len(call.Arguments) <= 1 {
+			m.defaultMaxListeners = n.Keep()
+			return nil
+		}
+		for _, target := range call.Arguments[1:] {
+			r.MoveFrame(s.maxIsTarget)
+			is, err := eventtarget.IsEventTarget(r, target)
+			if err != nil {
+				return err
 			}
-			if err := goutil.Set(r, target, m.kMaxEventTargetListenersWarned, m.val(false)); err != nil {
-				return js.Value{}, err
+			if is {
+				r.MoveFrame(s.maxStore)
+				if err := goutil.Set(r, target, m.kMaxEventTargetListeners, n); err != nil {
+					return err
+				}
+				r.MoveFrame(s.maxStoreWarned)
+				if err := goutil.Set(r, target, m.kMaxEventTargetListenersWarned, m.val(false)); err != nil {
+					return err
+				}
+				continue
 			}
-			continue
+			r.MoveFrame(s.maxGetSet)
+			set, err := goutil.Get(r, target, m.val("setMaxListeners"))
+			if err != nil {
+				return err
+			}
+			if !set.IsFunction() {
+				r.MoveFrame(s.maxThrow)
+				return errors.ArgType(r, "eventTargets", []string{"EventEmitter", "EventTarget"}, target)
+			}
+			r.MoveFrame(s.maxCallSet)
+			if _, err := set.Call(target, n); err != nil {
+				return err
+			}
 		}
-		set, err := goutil.Get(r, target, m.val("setMaxListeners"))
-		if err != nil {
-			return js.Value{}, err
-		}
-		if !set.IsFunction() {
-			return js.Value{}, errors.ArgType(r, "eventTargets", []string{"EventEmitter", "EventTarget"}, target)
-		}
-		if _, err := set.Call(target, n); err != nil {
-			return js.Value{}, err
-		}
-	}
-	return js.Value{}, nil
+		return nil
+	})
 }
 
 // getEventListeners is events.getEventListeners(emitterOrTarget, type).
@@ -533,63 +538,16 @@ func (m *mod) getEventListeners(call js.FunctionCall) (js.Value, error) {
 	if listeners.IsFunction() {
 		return listeners.Call(target, typ)
 	}
-	et, err := builtin.Require(r, "internal/event_target")
+	is, err := eventtarget.IsEventTarget(r, target)
 	if err != nil {
 		return js.Value{}, err
 	}
-	isEventTarget, err := et.Get("isEventTarget")
-	if err != nil {
-		return js.Value{}, err
-	}
-	is, err := isEventTarget.Call(js.Value{}, target)
-	if err != nil {
-		return js.Value{}, err
-	}
-	if !is.ToBoolean() {
+	if !is {
 		return js.Value{}, errors.ArgType(r, "emitter", []string{"EventEmitter", "EventTarget"}, target)
 	}
-	kEvents, err := et.Get("kEvents")
+	out, err := eventtarget.Listeners(r, target, typ)
 	if err != nil {
 		return js.Value{}, err
-	}
-	events, err := target.GetKey(kEvents)
-	if err != nil {
-		return js.Value{}, err
-	}
-	root, err := m.call(events, "get", typ)
-	if err != nil {
-		return js.Value{}, err
-	}
-	var out []js.Value
-	handler := js.Value{}
-	if !root.IsNullish() {
-		if handler, err = m.get(root, "next"); err != nil {
-			return js.Value{}, err
-		}
-	}
-	for !handler.IsNullish() {
-		listener, err := m.get(handler, "listener")
-		if err != nil {
-			return js.Value{}, err
-		}
-		if listener.IsUndefined() {
-			break
-		}
-		if !listener.IsNullish() {
-			deref, err := goutil.Get(r, listener, m.val("deref"))
-			if err != nil {
-				return js.Value{}, err
-			}
-			if deref.ToBoolean() {
-				if listener, err = m.call(listener, "deref"); err != nil {
-					return js.Value{}, err
-				}
-			}
-		}
-		out = append(out, listener)
-		if handler, err = m.get(handler, "next"); err != nil {
-			return js.Value{}, err
-		}
 	}
 	return r.NewArray(out...)
 }

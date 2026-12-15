@@ -19,6 +19,7 @@ import (
 	_ "github.com/samyfodil/warp/nodejs/child_process"
 	_ "github.com/samyfodil/warp/nodejs/encoding"
 	_ "github.com/samyfodil/warp/nodejs/events"
+	_ "github.com/samyfodil/warp/nodejs/eventtarget"
 	_ "github.com/samyfodil/warp/nodejs/fetch"
 	_ "github.com/samyfodil/warp/nodejs/fs"
 	_ "github.com/samyfodil/warp/nodejs/http"

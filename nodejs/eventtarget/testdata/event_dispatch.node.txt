@@ -1,0 +1,31 @@
+dispatch 1 true a a b:true:x this:true
+dispatch 2 true a b:true:x
+dispatch 3 true 
+mutation 1 l1 l3 l4
+mutation 2 m1 m2 late2
+mutation 3 only
+mutation 4 only late2
+stop s1 resist function
+stop 2 true p1:true p2 p2b:true true 0 null
+during true true 2 1 true true
+after true null 0 0
+prevented false true false d true
+initEvent j true true 1
+cancelBubble false
+cancelBubble true
+option reads once,capture,passive,signal,[kWeak],[kResistStopPropagation],[kIsNodeStyleListener]
+remove option reads capture
+errors dispatch true after errors
+signal signalled 0
+nested n0 n1 n2 n2
+on true true true
+emit true true false nl:7 add:7 once:7 nl:8 add:8
+names m 2 0 0
+off true 1 true 1
+removeAll true k true 
+emit to event listener event:CustomEvent:payload
+max undefined 2 10
+getEventListeners 4 3 0 1
+nullish listener 0
+uncaught Function.prototype.apply was called on 5, which is a number and not a function / handleEvent threw / rejected / thenable / thrown
+warnings MaxListenersExceededWarning: Possible EventTarget memory leak detected. 3 many listeners added to NodeEventTarget. MaxListeners is 2. Use events.setMaxListeners() to increase limit many 3 false / MaxListenersExceededWarning: Possible EventTarget memory leak detected. 2 w listeners added to EventTarget. MaxListeners is 1. Use events.setMaxListeners() to increase limit w 2 false / AddEventListenerArgumentTypeWarning: addEventListener called with undefined which has no effect. u undefined false / AddEventListenerArgumentTypeWarning: addEventListener called with null which has no effect. u undefined false

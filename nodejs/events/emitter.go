@@ -298,6 +298,9 @@ type eventSites struct {
 	// emitUnhandledRejectionOrErr: typeof ee[kRejection], then ee[kRejection](...) read and called;
 	// or ee[kCapture] saved, set false, ee.emit('error', err), and ee[kCapture] restored.
 	rejectionType, rejectionGet, rejectionCall, captureGet, captureOff, rejectionError, captureBack js.FrameSite
+	// EventEmitter.setMaxListeners: the validation, a target's test, its two stores, its own
+	// setMaxListeners read and called, and the type error.
+	maxValidate, maxIsTarget, maxStore, maxStoreWarned, maxGetSet, maxCallSet, maxThrow js.FrameSite
 }
 
 func newEventSites(r *js.Runtime) eventSites {
@@ -310,6 +313,10 @@ func newEventSites(r *js.Runtime) eventSites {
 		rejectionType: site(eu, 377, 16), rejectionGet: site(eu, 378, 7), rejectionCall: site(eu, 378, 19),
 		captureGet: site(eu, 382, 20), captureOff: site(eu, 389, 20), rejectionError: site(eu, 390, 10), captureBack: site(eu, 392, 20),
 		onceRemove: site("onceWrapper", 618, 17), onceCall: site("onceWrapper", 621, 28), onceApply: site("onceWrapper", 622, 26),
+		maxValidate: site("setMaxListeners", 304, 5), maxIsTarget: site("setMaxListeners", 313, 13),
+		maxStore: site("setMaxListeners", 314, 44), maxStoreWarned: site("setMaxListeners", 315, 50),
+		maxGetSet: site("setMaxListeners", 316, 34), maxCallSet: site("setMaxListeners", 317, 18),
+		maxThrow: site("setMaxListeners", 319, 17),
 	}
 }
 

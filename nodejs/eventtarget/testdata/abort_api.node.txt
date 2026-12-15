@@ -1,0 +1,26 @@
+AbortController length=0 --c | name=AbortController --c | prototype=object --- | [kMakeTransferable]=fn("[kMakeTransferable]",0,false) w-c
+AbortController.prototype constructor=fn("AbortController",0,true) w-c | signal=get:fn("get signal",0,false) set:undefined ec | abort=fn("abort",0,false) wec | [nodejs.util.inspect.custom]=fn("[nodejs.util.inspect.custom]",2,false) w-c | [Symbol.toStringTag]=AbortController --c
+AbortSignal length=0 --c | name=AbortSignal --c | prototype=object --- | abort=fn("abort",0,false) w-c | timeout=fn("timeout",1,false) w-c | any=fn("any",1,false) w-c
+classes true true true [class AbortSignal extends EventTarget] [class AbortController]
+controller keys 
+signal true false undefined [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:false AbortSignal { aborted: false } AbortController { signal: AbortSignal { aborted: false } } { ac: AbortController {} } [object AbortSignal] [object AbortController]
+aborted onabort:abort:true:true:Event listener:true:AbortError:This operation was aborted true true 20 [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:true [kReason]:object [kComposite]:false AbortSignal { aborted: true }
+abort(undefined) true AbortError
+abort(null) null
+signal after abort true reason
+AbortSignal.abort true AbortError This operation was aborted 5 [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:true [kReason]:object [kComposite]:false
+listener on aborted 0
+any keys [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:true [kSourceSignals]:object [kDependantSignals]:object [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:false [kDependantSignals]:object
+any true second second any:second anyOfAny:second
+any of aborted pre false [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:true
+any iterable false
+timeout keys [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:false [kTimeout]:true
+transferable true false
+transferableAbortController true false
+util.aborted bad ERR_INVALID_ARG_TYPE
+util.aborted [object Event]
+util.aborted pre undefined
+events.once AbortError ABORT_ERR cancelled
+received true false
+clone aborted remote
+timeout true TimeoutError The operation was aborted due to timeout true

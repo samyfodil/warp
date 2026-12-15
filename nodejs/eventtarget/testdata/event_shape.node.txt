@@ -1,0 +1,70 @@
+Event length=1 --c | name=Event --c | prototype=object --- | NONE=0 -e- | CAPTURING_PHASE=1 -e- | AT_TARGET=2 -e- | BUBBLING_PHASE=3 -e-
+Event.prototype constructor=fn("Event",1,true) w-c | initEvent=fn("initEvent",1,false) wec | stopImmediatePropagation=fn("stopImmediatePropagation",0,false) wec | preventDefault=fn("preventDefault",0,false) wec | target=get:fn("get target",0,false) set:undefined ec | currentTarget=get:fn("get currentTarget",0,false) set:undefined ec | srcElement=get:fn("get srcElement",0,false) set:undefined ec | type=get:fn("get type",0,false) set:undefined ec | cancelable=get:fn("get cancelable",0,false) set:undefined ec | defaultPrevented=get:fn("get defaultPrevented",0,false) set:undefined ec | timeStamp=get:fn("get timeStamp",0,false) set:undefined ec | composedPath=fn("composedPath",0,false) wec | returnValue=get:fn("get returnValue",0,false) set:undefined ec | bubbles=get:fn("get bubbles",0,false) set:undefined ec | composed=get:fn("get composed",0,false) set:undefined ec | eventPhase=get:fn("get eventPhase",0,false) set:undefined ec | cancelBubble=get:fn("get cancelBubble",0,false) set:fn("set cancelBubble",1,false) ec | stopPropagation=fn("stopPropagation",0,false) wec | isTrusted=get:fn("get isTrusted",0,false) set:undefined e- | [nodejs.util.inspect.custom]=fn("[nodejs.util.inspect.custom]",2,false) w-c | [Symbol.toStringTag]=Event --c
+Event super Function Object true [class Event] {
+  NONE: 0,
+  CAPTURING_PHASE: 1,
+  AT_TARGET: 2,
+  BUBBLING_PHASE: 3
+}
+CustomEvent length=1 --c | name=CustomEvent --c | prototype=object ---
+CustomEvent.prototype constructor=fn("CustomEvent",1,true) w-c | detail=get:fn("get detail",0,false) set:undefined ec | [Symbol.toStringTag]=CustomEvent --c
+CustomEvent super Event Event true [class CustomEvent extends Event]
+EventTarget length=0 --c | name=EventTarget --c | prototype=object --- | [nodejs.event_target]=true wec
+EventTarget.prototype constructor=fn("EventTarget",0,true) w-c | addEventListener=fn("addEventListener",2,false) wec | removeEventListener=fn("removeEventListener",2,false) wec | dispatchEvent=fn("dispatchEvent",1,false) wec | [kNewListener]=fn("[kNewListener]",7,false) w-c | [kRemoveListener]=fn("[kRemoveListener]",4,false) w-c | [kRemoveWeakListenerHelper]=fn("[kRemoveWeakListenerHelper]",2,false) w-c | [nodejs.internal.kHybridDispatch]=fn("[nodejs.internal.kHybridDispatch]",3,false) w-c | [kCreateEvent]=fn("[kCreateEvent]",2,false) w-c | [nodejs.util.inspect.custom]=fn("[nodejs.util.inspect.custom]",2,false) w-c | [Symbol.toStringTag]=EventTarget --c
+EventTarget super Function Object true [class EventTarget] { [Symbol(nodejs.event_target)]: true }
+NodeEventTarget length=0 --c | name=NodeEventTarget --c | prototype=object --- | defaultMaxListeners=10 wec | [kIsNodeEventTarget]=true wec
+NodeEventTarget.prototype constructor=fn("NodeEventTarget",0,true) w-c | setMaxListeners=fn("setMaxListeners",1,false) wec | getMaxListeners=fn("getMaxListeners",0,false) wec | eventNames=fn("eventNames",0,false) wec | listenerCount=fn("listenerCount",1,false) wec | off=fn("off",3,false) wec | removeListener=fn("removeListener",3,false) wec | on=fn("on",2,false) wec | addListener=fn("addListener",2,false) wec | emit=fn("emit",2,false) wec | once=fn("once",2,false) wec | removeAllListeners=fn("removeAllListeners",1,false) wec
+NodeEventTarget super EventTarget EventTarget true [class NodeEventTarget extends EventTarget] {
+  defaultMaxListeners: 10,
+  [Symbol(kIsNodeEventTarget)]: true
+}
+event [type]=ping wec | [kTarget]=object wec | [kIsBeingDispatched]=false wec
+event ping true true true false true 0 false null null null false number true 0 [object Event]
+inspect Event {
+  type: 'ping',
+  defaultPrevented: false,
+  cancelable: true,
+  timeStamp: N
+}
+inspect depth { a: [Object] } [Array]
+customEvent [type]=c wec | [kTarget]=object wec | [kIsBeingDispatched]=false wec | [detail]=object wec
+customEvent 1 null 0 [object CustomEvent] CustomEvent {
+  type: 'c',
+  defaultPrevented: false,
+  cancelable: false,
+  timeStamp: N
+}
+subclass own=1 wec | [type]=m wec | [kTarget]=object wec | [kIsBeingDispatched]=false wec
+subclass m true MyEvent {
+  type: 'm',
+  defaultPrevented: false,
+  cancelable: false,
+  timeStamp: N
+}
+target keys [kEvents]:object [events.maxEventTargetListeners]:number [events.maxEventTargetListenersWarned]:boolean [kHandlers]:object
+target [object EventTarget] EventTarget {} { et: EventTarget }
+target subclass MyTarget {} true
+node target keys [kEvents]:object [events.maxEventTargetListeners]:number [events.maxEventTargetListenersWarned]:boolean [kHandlers]:object
+node target NodeEventTarget {} 10 10
+AbortSignal.prototype constructor=fn("AbortSignal",0,true) w-c | aborted=get:fn("get aborted",0,false) set:undefined ec | reason=get:fn("get reason",0,false) set:undefined -c | throwIfAborted=fn("throwIfAborted",0,false) w-c | onabort=get:fn("get onabort",0,true) set:fn("set onabort",1,true) ec | [nodejs.util.inspect.custom]=fn("[nodejs.util.inspect.custom]",2,false) w-c | [kNewListener]=fn("[kNewListener]",7,false) w-c | [kRemoveListener]=fn("[kRemoveListener]",4,false) w-c | [messaging_transfer_symbol]=fn("[messaging_transfer_symbol]",0,false) w-c | [messaging_transfer_list_symbol]=fn("[messaging_transfer_list_symbol]",0,false) w-c | [messaging_deserialize_symbol]=fn("[messaging_deserialize_symbol]",1,false) w-c | [Symbol.toStringTag]=AbortSignal --c
+signal keys [kEvents]:object [events.maxEventTargetListeners]:number [events.maxEventTargetListenersWarned]:boolean [kHandlers]:object [kAborted]:boolean [kReason]:undefined [kComposite]:boolean
+onabort get onabort set onabort 0 1 true null
+inherited type ping
+inherited target null
+inherited cancelable TypeError Cannot read private member #cancelable from an object whose class did not declare it
+inherited bubbles TypeError Cannot read private member #bubbles from an object whose class did not declare it
+inherited timeStamp TypeError Cannot read private member #timestamp from an object whose class did not declare it
+isTrusted false false false
+maps [object Map] false SafeMap false SafeMap(0) [Map] {}
+initial  none
+add a size=1 next=object resist=false keys=size,next,resistStopPropagation true
+add b size=2 next=object resist=false keys=size,next,resistStopPropagation
+remove a size=1 next=object resist=false keys=size,next,resistStopPropagation true
+remove b none size=0 next=undefined
+once size=0 next=undefined resist=false keys=size,next,resistStopPropagation bar
+baz size=2 next=object resist=false keys=size,next,resistStopPropagation SafeMap(2) [Map] { 'bar' => [Object], 'baz' => [Object] }
+removeAll baz bar
+removeAll 0 0
+handler SafeMap(1) [Map] { 'abort' => [Function] } size=1 next=object resist=false keys=size,next,resistStopPropagation true eventHandler
+handler swap 1 size=1 next=object resist=false keys=size,next,resistStopPropagation true
+handler off size=0 next=object resist=false keys=size,next,resistStopPropagation null null

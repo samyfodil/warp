@@ -1,0 +1,63 @@
+new Event() TypeError ERR_MISSING_ARGS The "type" argument must be specified | at new Event (node:internal/event_target:116:13) | user | user | user
+Event() TypeError undefined Class constructor Event cannot be invoked without 'new' | user | user | user | user
+new Event(x, 5) TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at new Event (node:internal/event_target:118:7) | user | user | user
+new Event(x, []) TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received an instance of Array | at new Event (node:internal/event_target:118:7) | user | user | user
+new Event(symbol) TypeError undefined Cannot convert a Symbol value to a string | at new Event (node:internal/event_target:123:22) | user | user | user
+new CustomEvent() TypeError ERR_MISSING_ARGS The "type" argument must be specified | at new CustomEvent (node:internal/event_target:389:13) | user | user | user
+initEvent() TypeError ERR_MISSING_ARGS The "type" argument must be specified | at Event.initEvent (node:internal/event_target:139:13) | user | user | user
+get type TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get type (node:internal/event_target:216:13) | user | user | user
+get target TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get target (node:internal/event_target:189:13) | user | user | user
+get currentTarget TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get currentTarget (node:internal/event_target:198:13) | user | user | user
+get srcElement TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get srcElement (node:internal/event_target:207:13) | user | user | user
+get cancelable TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get cancelable (node:internal/event_target:225:13) | user | user | user
+get defaultPrevented TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get defaultPrevented (node:internal/event_target:234:13) | user | user | user
+get timeStamp TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get timeStamp (node:internal/event_target:243:13) | user | user | user
+get returnValue TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get returnValue (node:internal/event_target:265:13) | user | user | user
+get bubbles TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get bubbles (node:internal/event_target:274:13) | user | user | user
+get composed TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get composed (node:internal/event_target:283:13) | user | user | user
+get eventPhase TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get eventPhase (node:internal/event_target:292:13) | user | user | user
+get cancelBubble TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at get cancelBubble (node:internal/event_target:301:13) | user | user | user
+set cancelBubble TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at set cancelBubble (node:internal/event_target:310:13) | user | user | user
+stopImmediatePropagation TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at Object.stopImmediatePropagation (node:internal/event_target:170:13) | user | user | user
+preventDefault TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at Object.preventDefault (node:internal/event_target:180:13) | user | user | user
+composedPath TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at Object.composedPath (node:internal/event_target:256:13) | user | user | user
+stopPropagation TypeError ERR_INVALID_THIS Value of "this" must be of type Event | at Object.stopPropagation (node:internal/event_target:318:13) | user | user | user
+detail TypeError ERR_INVALID_THIS Value of "this" must be of type CustomEvent | at get detail (node:internal/event_target:399:13) | user | user | user
+cancelable on inherited TypeError undefined Cannot read private member #cancelable from an object whose class did not declare it | at get cancelable (node:internal/event_target:226:17) | user | user | user
+addEventListener() TypeError ERR_MISSING_ARGS The "type" and "listener" arguments must be specified | at EventTarget.addEventListener (node:internal/event_target:598:13) | user | user | user
+addEventListener this TypeError ERR_INVALID_THIS Value of "this" must be of type EventTarget | at Object.addEventListener (node:internal/event_target:596:13) | user | user | user
+addEventListener 5 TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be an instance of EventListener. Received type number (5) | at validateEventListener (node:internal/event_target:1055:9) | at EventTarget.addEventListener (node:internal/event_target:635:10) | user | user
+addEventListener options TypeError ERR_INVALID_ARG_TYPE The "options" argument must be of type object. Received type number (5) | at validateEventListenerOptions (node:internal/event_target:1064:3) | at EventTarget.addEventListener (node:internal/event_target:610:17) | user | user
+addEventListener signal TypeError ERR_INVALID_ARG_TYPE The "options.signal" property must be an instance of AbortSignal. Received type number (1) | at EventTarget.addEventListener (node:internal/event_target:621:7) | user | user | user
+addEventListener symbol TypeError ERR_INVALID_ARG_VALUE The argument 'value' is invalid. Received Symbol(s) | at Object.DOMString (node:internal/webidl:207:11) | at EventTarget.addEventListener (node:internal/event_target:648:30) | user | user
+addEventListener getter throws Error undefined once getter | user | at validateEventListenerOptions (node:internal/event_target:1066:27) | at EventTarget.addEventListener (node:internal/event_target:610:17) | user
+removeEventListener() TypeError ERR_MISSING_ARGS The "type" and "listener" arguments must be specified | at EventTarget.removeEventListener (node:internal/event_target:700:13) | user | user | user
+removeEventListener this TypeError ERR_INVALID_THIS Value of "this" must be of type EventTarget | at removeEventListener (node:internal/event_target:698:13) | user | user | user
+removeEventListener 5 TypeError ERR_INVALID_ARG_TYPE The "listener" argument must be an instance of EventListener. Received type number (5) | at validateEventListener (node:internal/event_target:1055:9) | at EventTarget.removeEventListener (node:internal/event_target:701:10) | user | user
+dispatchEvent() TypeError ERR_MISSING_ARGS The "event" argument must be specified | at EventTarget.dispatchEvent (node:internal/event_target:754:13) | user | user | user
+dispatchEvent this TypeError ERR_INVALID_THIS Value of "this" must be of type EventTarget | at Object.dispatchEvent (node:internal/event_target:752:13) | user | user | user
+dispatchEvent object TypeError ERR_INVALID_ARG_TYPE The "event" argument must be an instance of Event. Received an instance of Object | at EventTarget.dispatchEvent (node:internal/event_target:757:13) | user | user | user
+recursion Error ERR_EVENT_RECURSION The event "r" is already being dispatched | at EventTarget.dispatchEvent (node:internal/event_target:760:13) | user | user | user
+emit 5 TypeError ERR_INVALID_ARG_TYPE The "type" argument must be of type string. Received type number (5) | at NodeEventTarget.emit (node:internal/event_target:989:5) | user | user | user
+on this TypeError ERR_INVALID_THIS Value of "this" must be of type NodeEventTarget | at EventTarget.on (node:internal/event_target:964:13) | user | user | user
+setMaxListeners -1 RangeError ERR_OUT_OF_RANGE The value of "setMaxListeners" is out of range. It must be >= 0. Received -1 | at EventEmitter.setMaxListeners (node:events:304:5) | at NodeEventTarget.setMaxListeners (node:internal/event_target:895:18) | user | user
+getMaxListeners this TypeError ERR_INVALID_THIS Value of "this" must be of type NodeEventTarget | at Object.getMaxListeners (node:internal/event_target:903:13) | user | user | user
+onabort get this TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of EventTarget. Received an instance of Object | at get onabort (node:internal/event_target:1121:5) | user | user | user
+onabort set this TypeError ERR_INVALID_ARG_TYPE The "this" argument must be an instance of EventTarget. Received type number (5) | at set onabort (node:internal/event_target:1130:5) | user | user | user
+new AbortSignal TypeError ERR_ILLEGAL_CONSTRUCTOR Illegal constructor | at new AbortSignal (node:internal/abort_controller:177:13) | user | user | user
+aborted this TypeError ERR_INVALID_THIS Value of "this" must be of type AbortSignal | at validateThisAbortSignal (node:internal/abort_controller:136:11) | at get aborted (node:internal/abort_controller:200:5) | user | user
+reason this TypeError ERR_INVALID_THIS Value of "this" must be of type AbortSignal | at validateThisAbortSignal (node:internal/abort_controller:136:11) | at get reason (node:internal/abort_controller:208:5) | user | user
+throwIfAborted this TypeError ERR_INVALID_THIS Value of "this" must be of type AbortSignal | at validateThisAbortSignal (node:internal/abort_controller:136:11) | at Object.throwIfAborted (node:internal/abort_controller:213:5) | user | user
+throwIfAborted undefined undefined undefined | 
+timeout -1 RangeError ERR_OUT_OF_RANGE The value of "delay" is out of range. It must be >= 0 && <= 4294967295. Received -1 | at AbortSignal.timeout (node:internal/abort_controller:239:5) | user | user | user
+timeout x TypeError ERR_INVALID_ARG_TYPE The "delay" argument must be of type number. Received type string ('x') | at AbortSignal.timeout (node:internal/abort_controller:239:5) | user | user | user
+any 5 TypeError ERR_INVALID_ARG_TYPE signals can not be converted to sequence. | at codedTypeError (node:internal/webidl:217:15) | at makeException (node:internal/webidl:226:10) | at Object.sequence<AbortSignal> (node:internal/webidl:342:13) | at AbortSignal.any (node:internal/abort_controller:253:61)
+any [5] TypeError ERR_INVALID_ARG_TYPE The "signals[0]" argument must be an instance of AbortSignal. Received type number (5) | at node:internal/webidl:379:11 | at Object.sequence<AbortSignal> (node:internal/webidl:361:19) | at AbortSignal.any (node:internal/abort_controller:253:61) | user
+signal of {} TypeError undefined Cannot read private member #signal from an object whose class did not declare it | at get signal (node:internal/abort_controller:459:9) | user | user | user
+abort of {} TypeError undefined Cannot read private member #signal from an object whose class did not declare it | at Object.abort (node:internal/abort_controller:468:21) | user | user | user
+listener frames at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at EventTarget.dispatchEvent (node:internal/event_target:762:26)
+handleEvent frames at EventTarget.<anonymous> (node:internal/event_target:488:17) | at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at EventTarget.dispatchEvent (node:internal/event_target:762:26)
+node listener frames at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at NodeEventTarget.emit (node:internal/event_target:991:26)
+onabort frames at AbortSignal.eventHandler (node:internal/event_target:1111:12) | at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at AbortSignal.dispatchEvent (node:internal/event_target:762:26) | at runAbort (node:internal/abort_controller:449:10) | at abortSignal (node:internal/abort_controller:435:3) | at AbortController.abort (node:internal/abort_controller:468:5)
+abort listener frames at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at AbortSignal.dispatchEvent (node:internal/event_target:762:26) | at runAbort (node:internal/abort_controller:449:10) | at abortSignal (node:internal/abort_controller:435:3) | at AbortController.abort (node:internal/abort_controller:468:5)
+uncaught frames user | at [nodejs.internal.kHybridDispatch] (node:internal/event_target:827:20) | at EventTarget.dispatchEvent (node:internal/event_target:762:26) | user
