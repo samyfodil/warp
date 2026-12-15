@@ -70,14 +70,16 @@ print('any of aborted', AbortSignal.any([AbortSignal.abort('pre'), a1.signal]).r
 const iterable = new Set([new AbortController().signal]);
 print('any iterable', AbortSignal.any(iterable).aborted);
 
-// timeout: a signal aborted by an unref'd timer, after the transfer below is done; the process is
-// kept alive past it.
-const ts = AbortSignal.timeout(80);
-print('timeout keys', keys(ts));
-ts.addEventListener('abort', () => {
-  print('timeout', ts.aborted, ts.reason.name, ts.reason.message, ts.reason instanceof DOMException);
-});
-setTimeout(() => {}, 200);
+// timeout: a signal aborted by an unref'd timer, started once the transfer below is done; the
+// process is kept alive past it.
+const timeout = () => {
+  const ts = AbortSignal.timeout(80);
+  print('timeout keys', keys(ts));
+  ts.addEventListener('abort', () => {
+    print('timeout', ts.aborted, ts.reason.name, ts.reason.message, ts.reason instanceof DOMException);
+  });
+  setTimeout(() => {}, 200);
+};
 
 // util.aborted resolves once the signal aborts, holding the listener weakly on the resource.
 const uc = new AbortController();
@@ -103,6 +105,7 @@ port2.onmessage = ({ data }) => {
   data.addEventListener('abort', () => {
     print('clone aborted', data.reason);
     port1.close();
+    timeout();
   });
   tc.abort('remote');
 };

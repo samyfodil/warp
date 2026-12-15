@@ -14,7 +14,6 @@ any keys [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTar
 any true second second any:second anyOfAny:second
 any of aborted pre false [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:true
 any iterable false
-timeout keys [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:false [kTimeout]:true
 transferable true false
 transferableAbortController true false
 util.aborted bad ERR_INVALID_ARG_TYPE
@@ -23,4 +22,5 @@ util.aborted pre undefined
 events.once AbortError ABORT_ERR cancelled
 received true false
 clone aborted remote
+timeout keys [kEvents]:object [events.maxEventTargetListeners]:0 [events.maxEventTargetListenersWarned]:false [kHandlers]:object [kAborted]:false [kReason]:undefined [kComposite]:false [kTimeout]:true
 timeout true TimeoutError The operation was aborted due to timeout true
