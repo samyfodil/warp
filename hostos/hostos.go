@@ -58,9 +58,10 @@ type Symlinker interface {
 	Link(oldname, newname string) error
 }
 
-// FSStat is what statvfs(2) reports for the file system holding a path.
+// FSStat is what statvfs(2) reports for the file system holding a path, with the type statfs(2)
+// gives it (f_type; 0 where the host has none).
 type FSStat struct {
-	Bsize, Frsize, Blocks, Bfree, Bavail, Files, Ffree, Favail, Flag, Namemax, Fsid uint64
+	Bsize, Frsize, Blocks, Bfree, Bavail, Files, Ffree, Favail, Flag, Namemax, Fsid, Type uint64
 }
 
 // Chowner is a file system with owners: Chown and Lchown (which does not follow a last link) set a
@@ -106,6 +107,12 @@ type AtFS interface {
 // FdTimer is a host that sets a descriptor's times (futimens(3)); times nil set both to now.
 type FdTimer interface {
 	Futimens(fd int, times *[2]Timespec) error
+}
+
+// Lutimeser is a file system that sets a symbolic link's own times (utimensat(2) with
+// AT_SYMLINK_NOFOLLOW; on Windows SetFileTime on the reparse point itself).
+type Lutimeser interface {
+	Lutimes(name string, atime, mtime time.Time) error
 }
 
 // Flagser is a file system with BSD file flags (chflags(2), lchflags(2) when not following a last

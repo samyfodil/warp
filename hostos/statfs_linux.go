@@ -29,5 +29,5 @@ func fsStat(st *unix.Statfs_t) FSStat {
 	}
 	return FSStat{Bsize: uint64(st.Bsize), Frsize: uint64(st.Frsize), Blocks: st.Blocks, Bfree: st.Bfree,
 		Bavail: st.Bavail, Files: st.Files, Ffree: st.Ffree, Favail: st.Ffree, Flag: flag, Namemax: uint64(st.Namelen),
-		Fsid: uint64(uint32(st.Fsid.Val[0])) | uint64(uint32(st.Fsid.Val[1]))<<32}
+		Fsid: uint64(uint32(st.Fsid.Val[0])) | uint64(uint32(st.Fsid.Val[1]))<<32, Type: uint64(st.Type)}
 }

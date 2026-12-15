@@ -246,6 +246,16 @@ func (m *mountFS) Chtimes(name string, atime, mtime time.Time) error {
 	return m.base.Chtimes(name, atime, mtime)
 }
 
+func (m *mountFS) Lutimes(name string, atime, mtime time.Time) error {
+	if err := m.readOnly("lutimes", name); err != nil {
+		return err
+	}
+	if l, ok := m.base.(Lutimeser); ok {
+		return l.Lutimes(name, atime, mtime)
+	}
+	return noSys("lutimes", name)
+}
+
 func (m *mountFS) Unlink(name string) error {
 	if err := m.readOnly("unlink", name); err != nil {
 		return err

@@ -2,7 +2,11 @@
 
 package hostos
 
-import "golang.org/x/sys/unix"
+import (
+	"time"
+
+	"golang.org/x/sys/unix"
+)
 
 func atFlag(follow bool, flag int) int {
 	if follow {
@@ -30,6 +34,11 @@ func (realFs) LinkAt(oldname, newname string, follow bool) error {
 
 func (realFs) UtimesAt(name string, times *[2]Timespec, follow bool) error {
 	return unix.UtimesNanoAt(unix.AT_FDCWD, name, unixTimes(times), atFlag(follow, unix.AT_SYMLINK_NOFOLLOW))
+}
+
+func (realFs) Lutimes(name string, atime, mtime time.Time) error {
+	ts := []unix.Timespec{unix.NsecToTimespec(atime.UnixNano()), unix.NsecToTimespec(mtime.UnixNano())}
+	return unix.UtimesNanoAt(unix.AT_FDCWD, name, ts, unix.AT_SYMLINK_NOFOLLOW)
 }
 
 // unixTimes is times as utimensat(2) takes them: nil for now.
