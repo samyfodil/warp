@@ -1219,6 +1219,9 @@ func hostPromiseCtor(vm *VM, this value.Value, args []value.Value) (value.Value,
 	}
 	vm.writeU32(uint32(cell), value.PromObjOff, this.Ref())
 	vm.setObjInternal(this.Ref(), uint32(cell))
+	if vm.promiseHooksOn {
+		vm.runPromiseHook(promiseHookInit, this, value.Undefined)
+	}
 	resolve, reject, err := vm.capabilityFns(this)
 	if err != nil {
 		return value.Undefined, err
